@@ -212,10 +212,15 @@ const DIR_VISTA: Record<VistaEstandar, THREE.Vector3> = {
   abajo: new THREE.Vector3(0, -1, 0.0001),
 }
 
+// Listas vacías fijas: una lista nueva en cada dibujo ([] como valor por omisión) hacía que
+// el efecto que arma las mallas (depende de sueltos y accesorios) se repitiera sin parar
+const SIN_SUELTOS: CajaVista[] = []
+const SIN_ACCESORIOS: AccesorioVista[] = []
+
 export default function Mueble3D({
   piezas,
-  sueltos = [],
-  accesorios = [],
+  sueltos = SIN_SUELTOS,
+  accesorios = SIN_ACCESORIOS,
   seleccion,
   explotar = 0,
   rayosX = false,

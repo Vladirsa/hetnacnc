@@ -179,7 +179,10 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
       desfase: lo[k],
       grosor: g,
       origen: idxX[j],
-      indice: piezas.length + j,
+      // su lugar en la lista de piezas (y en tablerosFinales): la vista 3D resalta y devuelve
+      // este número. Antes era piezas.length + j, que contaba dos veces a los componentes
+      // (6, 8, 10…) y al elegir una puerta se resaltaba otra pieza o ninguna.
+      indice: piezas.length,
       barrenos,
       cantos: [],
       ranuras: [],

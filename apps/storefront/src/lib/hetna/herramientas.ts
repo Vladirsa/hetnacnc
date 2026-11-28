@@ -69,6 +69,7 @@ export const GRUPOS_HERRAMIENTAS: GrupoHerramientas[] = [
     puntos: ["Simular trayectorias", "Detectar colisiones", "Estimar tiempos", "Probar estrategias", "G-code para tu controlador"],
     herramientas: [
       { nombre: "Diseñador de vectores", texto: "Dibuja líneas, curvas, figuras y texto; suelda, resta, offset y copias. Pásalo al CAM o mándalo a maquilar.", href: "/cam/disenar", icono: "gcode", acceso: "gratis" },
+      { nombre: "Diseñador de muebles 3D", texto: "Ropero, cómoda, librero, alacena o buró a tu medida: 3D, lista de corte, herrajes y hojas. Mándalo a maquilar.", href: "/cam/muebles", icono: "ejes", acceso: "gratis" },
       { nombre: "DXF a G-code", texto: "Sube un DXF o SVG, arma las operaciones y simula el corte. Con tu cuenta gratis descargas 5 programas al mes.", href: "/cam/subir", icono: "gcode", acceso: "gratis" },
       { nombre: "CAM en 3, 4 y 5 ejes", texto: "STL, OBJ, STEP o IGES: simula la trayectoria con anticolisión, remoción de material y programa para tu controlador.", href: "/cam/lab", icono: "ejes", acceso: "gratis" },
       { nombre: "Torno con eje rotativo", texto: "Balaustres, patas y columnas por tramos, con G-code para Mach3 o Mach4.", href: "/cam/torno", icono: "torno", acceso: "gratis" },
