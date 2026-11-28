@@ -172,3 +172,34 @@ export function exhibidorRopa(o: { ancho: number; fondo: number; alto: number; r
   }
   return t
 }
+
+/** Góndola central de doble cara (isla de tienda): respaldo al centro y repisas de los dos lados. */
+export function gondolaDoble(o: { ancho: number; fondo: number; alto: number; repisas: number; e: number }): TableroC[] {
+  const { ancho: A, fondo: F, alto: H, e } = o // F = fondo de cada cara
+  const Ft = 2 * F + e
+  const t: TableroC[] = [
+    { nombre: "Costado izquierdo", plano: "lateral", rol: "estructura", x0: 0, x1: e, y0: 0, y1: Ft, z0: 0, z1: H },
+    { nombre: "Costado derecho", plano: "lateral", rol: "estructura", x0: A - e, x1: A, y0: 0, y1: Ft, z0: 0, z1: H },
+    { nombre: "Respaldo central", plano: "frontal", rol: "estructura", x0: e, x1: A - e, y0: F, y1: F + e, z0: 0, z1: H },
+  ]
+  const n = Math.max(2, Math.min(6, Math.round(o.repisas)))
+  for (let i = 0; i < n; i++) {
+    const z = r1(80 + ((H - e - 80) * i) / (n - 1))
+    t.push({ nombre: `Repisa ${i + 1} frente`, plano: "horizontal", rol: "estructura", x0: e, x1: A - e, y0: 0, y1: F, z0: z, z1: z + e })
+    t.push({ nombre: `Repisa ${i + 1} atrás`, plano: "horizontal", rol: "estructura", x0: e, x1: A - e, y0: F + e, y1: Ft, z0: z, z1: z + e })
+  }
+  return t
+}
+
+/** Banco de trabajo de taller: cubierta, patas de tablero, repisa baja y travesaño. */
+export function bancoTrabajo(o: { ancho: number; fondo: number; alto: number; e: number }): TableroC[] {
+  const { ancho: A, fondo: F, alto: H, e } = o
+  return [
+    { nombre: "Cubierta", plano: "horizontal", rol: "estructura", x0: 0, x1: A, y0: 0, y1: F, z0: H - e, z1: H },
+    { nombre: "Pata izquierda", plano: "lateral", rol: "estructura", x0: 60, x1: 60 + e, y0: 40, y1: F - 40, z0: 0, z1: H - e },
+    { nombre: "Pata derecha", plano: "lateral", rol: "estructura", x0: A - 60 - e, x1: A - 60, y0: 40, y1: F - 40, z0: 0, z1: H - e },
+    { nombre: "Repisa baja", plano: "horizontal", rol: "estructura", x0: 60 + e, x1: A - 60 - e, y0: 40, y1: F - 40, z0: 150, z1: 150 + e },
+    { nombre: "Travesaño trasero", plano: "frontal", rol: "estructura", x0: 60 + e, x1: A - 60 - e, y0: F - 40 - e, y1: F - 40, z0: H - e - 160, z1: H - e },
+    { nombre: "Faldón frontal", plano: "frontal", rol: "estructura", x0: 60 + e, x1: A - 60 - e, y0: 40, y1: 40 + e, z0: H - e - 120, z1: H - e },
+  ]
+}

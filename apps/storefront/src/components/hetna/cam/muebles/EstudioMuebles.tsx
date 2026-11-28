@@ -310,7 +310,7 @@ export function EstudioMuebles() {
         <aside className="flex w-full shrink-0 flex-col gap-5 border-b border-white/[0.08] p-4 lg:w-[248px] lg:overflow-y-auto lg:border-b-0 lg:border-r">
           <section>
             <Titulo>Mueble</Titulo>
-            <div role="tablist" aria-label={t("Categorías")} className="mb-2.5 grid grid-cols-4 gap-1 rounded-[10px] bg-white/[0.04] p-1 lg:grid-cols-2">
+            <div role="tablist" aria-label={t("Categorías")} className="mb-2.5 grid grid-cols-3 gap-1 rounded-[10px] bg-white/[0.04] p-1 lg:grid-cols-2">
               {CATEGORIAS.map((c) => (
                 <button
                   key={c.id}

@@ -16,16 +16,17 @@ import { listaCorte } from "@/lib/generador/planosTaller"
 import { TABLEROS_INICIO, type TipoUnion } from "@/lib/generador/tableros"
 import { dibujoDXF } from "@/lib/generador/vectores"
 
-import { cama, escritorio, exhibidorEscalonado, exhibidorRepisas, exhibidorRopa, kiosko, mampara, mesaCentro, mostrador } from "./plantillas"
+import { bancoTrabajo, cama, escritorio, exhibidorEscalonado, gondolaDoble, exhibidorRepisas, exhibidorRopa, kiosko, mampara, mesaCentro, mostrador } from "./plantillas"
 
 export type Limite = { min: number; max: number; paso: number }
 export type Param = "ancho" | "alto" | "fondo" | "repisas" | "cajones" | "zoclo"
-export type Categoria = "cocina" | "recamara" | "sala" | "negocio"
+export type Categoria = "cocina" | "recamara" | "sala" | "negocio" | "taller"
 export const CATEGORIAS: { id: Categoria; nombre: string }[] = [
   { id: "cocina", nombre: "Cocina y baño" },
   { id: "recamara", nombre: "Recámara" },
   { id: "sala", nombre: "Sala y estudio" },
   { id: "negocio", nombre: "Negocio" },
+  { id: "taller", nombre: "Taller" },
 ]
 
 // La cocina se ve en su cuarto: cada tramo girado a su pared, con muros y aparatos
@@ -147,6 +148,10 @@ const ICONOS = {
   archivero: "M6 3h12v18H6zM6 9h12M6 15h12M10 6h4M10 12h4M10 18h4",
   escalonado: "M4 20h16M4 20V8h4v12M8 20v-8h4v8M12 20v-4h4v4M16 20v-2h4",
   ropa: "M5 3h14v18H5zM5 6h14M8 6v3M12 6v3M16 6v3M5 14h14M5 17.5h14",
+  gondola: "M4 4h16v16H4zM12 4v16M4 9h16M4 14h16",
+  banco: "M3 8h18v2H3zM5 10v10M19 10v10M5 16h14",
+  herramientas: "M4 6h16v13H4zM4 10h16M4 14.5h16M10 8h4M10 12.2h4M10 16.7h4",
+  panel: "M4 3h16v14H4zM7 6v2M10 6v2M13 6v2M16 6v2M7 10h10M8 17v4M16 17v4",
 }
 
 const COCINA = { categoria: "cocina" as const, cocina: true, material: "melamina-blanca", union: "confirmat" as TipoUnion, tirador: "gola" as Tirador, frentes: [] as Frente[] }
@@ -188,8 +193,14 @@ export const PLANTILLAS: Plantilla[] = [
   { ...NEGOCIO, id: "exhibidor", nombre: "Exhibidor de repisas", nota: "Repisas, respaldo y cenefa para el logo", icono: ICONOS.repisas, limites: { ancho: L(500, 1200), alto: L(1200, 2400), fondo: L(250, 650), repisas: L(2, 8, 1) }, inicio: { ancho: 900, alto: 1800, fondo: 450, repisas: 4 }, generar: (e) => ({ tableros: exhibidorRepisas({ ancho: e.ancho, fondo: e.fondo, alto: e.alto, repisas: e.repisas, e: e.grosor }), avisos: [] }) },
   { ...NEGOCIO, id: "escalonado", nombre: "Exhibidor escalonado", nota: "Escalones para producto chico", icono: ICONOS.escalonado, limites: { ancho: L(500, 1200), alto: L(400, 1400), fondo: L(250, 600), repisas: L(2, 5, 1) }, inicio: { ancho: 900, alto: 700, fondo: 450, repisas: 3 }, generar: (e) => ({ tableros: exhibidorEscalonado({ ancho: e.ancho, fondo: e.fondo, alto: e.alto, repisas: e.repisas, e: e.grosor }), avisos: [] }) },
   { ...NEGOCIO, id: "ropa", nombre: "Exhibidor de ropa", nota: "Para colgar y entrepaños abajo", icono: ICONOS.ropa, limites: { ancho: L(600, 1200), alto: L(1500, 2200), fondo: L(350, 600), repisas: L(1, 4, 1) }, inicio: { ancho: 1000, alto: 2000, fondo: 450, repisas: 3 }, generar: (e) => ({ tableros: exhibidorRopa({ ancho: e.ancho, fondo: e.fondo, alto: e.alto, repisas: e.repisas, e: e.grosor }), avisos: ["La barra para colgar se compra aparte (tubo de 1\" con sus soportes)."] }) },
+  { ...NEGOCIO, id: "gondola", nombre: "Góndola central", nota: "Isla de doble cara para pasillo", icono: ICONOS.gondola, limites: { ancho: L(600, 1200), alto: L(900, 1800), fondo: L(250, 500), repisas: L(2, 6, 1) }, etiquetas: { fondo: "Fondo de cada cara" }, inicio: { ancho: 1000, alto: 1500, fondo: 400, repisas: 4 }, generar: (e) => ({ tableros: gondolaDoble({ ancho: e.ancho, fondo: e.fondo, alto: e.alto, repisas: e.repisas, e: e.grosor }), avisos: [] }) },
   { ...NEGOCIO, id: "kiosko", nombre: "Kiosko · demo stand", nota: "Mostrador, mampara y marquesina", icono: ICONOS.kiosko, limites: { ancho: L(600, 1150), alto: L(1700, 2350), fondo: L(350, 600) }, inicio: { ancho: 900, alto: 2100, fondo: 450 }, generar: (e) => ({ tableros: kiosko({ ancho: e.ancho, fondo: e.fondo, alto: e.alto, e: e.grosor }), avisos: [] }) },
   { ...NEGOCIO, id: "mampara", nombre: "Mampara", nota: "Backdrop con pies para vinil o logo", icono: ICONOS.mampara, limites: { ancho: L(600, 1200), alto: L(1500, 2400) }, inicio: { ancho: 1200, alto: 2000, fondo: 518 }, generar: (e) => ({ tableros: mampara({ ancho: e.ancho, alto: e.alto, e: e.grosor }), avisos: [] }) },
+  // ---- taller y carpintería ----
+  { categoria: "taller", material: "triplay-pino", union: "confirmat", tirador: "jaladera", frentes: [], id: "banco", nombre: "Banco de trabajo", nota: "Mesa de taller con repisa", icono: ICONOS.banco, limites: { ancho: L(1000, 2000), fondo: L(500, 800), alto: L(800, 1000) }, inicio: { ancho: 1500, alto: 900, fondo: 700 }, generar: (e) => ({ tableros: bancoTrabajo({ ancho: e.ancho, fondo: e.fondo, alto: e.alto, e: e.grosor }), avisos: [] }) },
+  { categoria: "taller", material: "melamina-gris", union: "confirmat", tirador: "jaladera", id: "herramientas", nombre: "Gabinete de herramientas", nota: "Cajonera de taller", icono: ICONOS.herramientas, frentes: ["cajones", "cajon-puertas", "puertas"], limites: { ancho: L(500, 1200), alto: L(700, 1000), fondo: L(450, 650), cajones: CAJONES, repisas: REPISAS(2), zoclo: ZOCLO }, inicio: { ancho: 800, alto: 900, fondo: 550, frente: "cajones", cajones: 5, zoclo: 80 }, generar: deGabinete("bajo", { techo: "completo" }) },
+  { categoria: "taller", material: "triplay-pino", union: "confirmat", tirador: "jaladera", id: "anaquel", nombre: "Anaquel de bodega", nota: "Repisas abiertas para material", icono: ICONOS.librero, frentes: ["nada"], limites: { ancho: L(600, 1200), alto: L(1200, 2400), fondo: L(300, 700), repisas: REPISAS(), zoclo: ZOCLO }, inicio: { ancho: 1200, alto: 2000, fondo: 500, frente: "nada", repisas: 4, zoclo: 60 }, generar: deGabinete("columna") },
+  { categoria: "taller", material: "mdf", union: "espiga", tirador: "jaladera", frentes: [], id: "panel", nombre: "Panel de herramientas", nota: "Tablero de pie para colgar herramienta", icono: ICONOS.panel, limites: { ancho: L(600, 1200), alto: L(1500, 2200) }, inicio: { ancho: 1200, alto: 1800, fondo: 518 }, generar: (e) => ({ tableros: mampara({ ancho: e.ancho, alto: e.alto, e: e.grosor }), avisos: [] }) },
 ]
 
 export const NOMBRE_FRENTE: Record<Frente, string> = {

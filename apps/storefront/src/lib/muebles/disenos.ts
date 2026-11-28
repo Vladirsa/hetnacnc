@@ -144,4 +144,23 @@ d("mampara", "Mampara 1.2 × 2 m", {})
 d("mampara", "Mampara alta", { alto: 2400 })
 d("mampara", "Mampara angosta", { ancho: 800, alto: 1800 })
 
+d("gondola", "Góndola central 1 m", {})
+d("gondola", "Góndola baja para abarrotes", { alto: 1200, repisas: 3 })
+d("gondola", "Góndola blanca de tienda", { ancho: 1200, alto: 1600, repisas: 5, material: "melamina-blanca", union: "minifix" })
+d("gondola", "Isla de exhibición chica", { ancho: 800, alto: 1000, repisas: 2 })
+
+// ---- taller y carpintería ----
+d("banco", "Banco de trabajo 1.5 m", {})
+d("banco", "Banco de carpintero 2 m", { ancho: 2000, fondo: 800 })
+d("banco", "Mesa de armado", { ancho: 1800, alto: 850 })
+d("banco", "Banco compacto", { ancho: 1000, fondo: 600 })
+d("herramientas", "Gabinete de 5 cajones", {})
+d("herramientas", "Gabinete de 3 cajones ancho", { ancho: 1000, cajones: 3 })
+d("herramientas", "Gabinete con puertas", { frente: "puertas", repisas: 2 })
+d("anaquel", "Anaquel de bodega 1.2 m", {})
+d("anaquel", "Anaquel alto de 6 niveles", { alto: 2400, repisas: 5 })
+d("anaquel", "Anaquel para tableros", { ancho: 1200, fondo: 700, repisas: 3 })
+d("panel", "Panel de herramientas", {})
+d("panel", "Panel angosto", { ancho: 800, alto: 1600 })
+
 export const DISENOS: Diseno[] = lista.map(([id, nombre, plantilla, cambios]) => ({ id, nombre, plantilla, cambios }))
