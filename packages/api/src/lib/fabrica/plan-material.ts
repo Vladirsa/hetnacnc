@@ -75,7 +75,7 @@ const ETIQUETA: Record<string, [string, string]> = {
   comunidad: ["Comunidad HETNA", "HETNA community"],
 }
 const LLAMADA: Record<string, [string, string]> = {
-  talleres: ["Recibe trabajos sin comisión", "Get CNC jobs, no commission"],
+  talleres: ["Recibe trabajos, cotiza gratis", "Get CNC jobs, quote for free"],
   proveedores: ["Publica tus productos", "List your products"],
   clientes_empresa: ["Cotiza tu pieza", "Get a quote"],
   clientes_particulares: ["Cotiza o compra en HETNA", "Get a quote on HETNA"],

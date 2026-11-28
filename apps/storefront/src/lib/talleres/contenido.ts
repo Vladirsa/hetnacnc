@@ -29,7 +29,7 @@ export const PREGUNTAS_TALLER: PreguntaTaller[] = [
   {
     p: "¿Tiene costo registrarse?",
     corta: true,
-    r: "No. Registrarte, tener tu perfil y recibir solicitudes es gratis. Los trabajos de fabricación que ganas pagan 1% a HETNA, más la comisión de cobro de Mercado Pago, PayPal o Stripe; en la tienda sólo se cobra una comisión cuando vendes, y la ves en tu panel antes de vender. Hay planes opcionales que ponen tus propuestas primero.",
+    r: "No. Registrarte, tener tu perfil y recibir solicitudes es gratis. Los trabajos de fabricación que ganas pagan 1% a HETNA a partir del 13 de diciembre de 2026, más la comisión de cobro de Mercado Pago, PayPal o Stripe; en la tienda sólo se cobra una comisión cuando vendes, y la ves en tu panel antes de vender. Hay planes opcionales que ponen tus propuestas primero.",
   },
   {
     p: "¿Cómo recibo proyectos?",
@@ -66,7 +66,7 @@ export const PREGUNTAS_TALLER: PreguntaTaller[] = [
   },
   {
     p: "¿Cómo me pagan?",
-    r: "Por los trabajos que ganas en solicitudes de fabricación HETNA cobra 1% por usar la plataforma, y la comisión del procesador de pago corre por tu cuenta. Si el cliente paga dentro de HETNA, el pago queda registrado y protegido: directo a tu Mercado Pago o PayPal conectado (ese servicio te descuenta su tarifa) o a HETNA como respaldo, que te lo libera cuando el cliente confirma que recibió, menos el 1% de HETNA, la comisión que Mercado Pago le cobra a HETNA por recibir el pago y las retenciones que marque la ley. Si cliente y taller acuerdan pagar por fuera, ese trato es directamente entre ustedes y no tiene la protección de HETNA. En las ventas de tu tienda el pago siempre es dentro de HETNA, con la comisión de la lista de precios.",
+    r: "Por los trabajos que ganas en solicitudes de fabricación, a partir del 13 de diciembre de 2026 HETNA cobra 1% por usar la plataforma, y la comisión del procesador de pago corre por tu cuenta. Si el cliente paga dentro de HETNA, el pago queda registrado y protegido: directo a tu Mercado Pago o PayPal conectado (ese servicio te descuenta su tarifa) o a HETNA como respaldo, que te lo libera cuando el cliente confirma que recibió, menos el 1% de HETNA, la comisión que Mercado Pago le cobra a HETNA por recibir el pago y las retenciones que marque la ley. Si cliente y taller acuerdan pagar por fuera, ese trato es directamente entre ustedes y no tiene la protección de HETNA. En las ventas de tu tienda el pago siempre es dentro de HETNA, con la comisión de la lista de precios.",
   },
   {
     p: "¿Qué pasa después de registrarme?",

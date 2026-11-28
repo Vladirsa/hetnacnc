@@ -47,7 +47,7 @@ async function asegurar(knex: any) {
 // Lo único que la IA puede afirmar de HETNA (para no inventar)
 export const DATOS_HETNA = [
   `Para cotizar una pieza: publicar la solicitud gratis en ${STORE_URL}/mx/cotizar; varios talleres mandan propuesta y el cliente elige.`,
-  "HETNA no cobra comisión en las licitaciones (solicitudes de cotización).",
+  "Cotizar y registrarse en HETNA es gratis. En las licitaciones (solicitudes de cotización), a partir del 13 de diciembre de 2026 HETNA cobra 1% sobre lo que el cliente paga dentro de la plataforma, más la comisión del procesador de pago, ambas a cargo del taller; el cliente no paga comisión.",
   `Los talleres y proveedores se registran gratis en ${STORE_URL}/mx/talleres/unete y reciben solicitudes de trabajo.`,
   `Hay talleres verificados y un ranking público con evaluaciones reales: ${STORE_URL}/mx/talleres/ranking.`,
   `Calculadora CNC gratis (router, láser, fibra, plasma, impresión 3D): ${STORE_URL}/mx/calculadora-cnc.`,

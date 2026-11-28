@@ -16,7 +16,7 @@ import { cupoLicitacion } from "../../../lib/licitacion-plan"
 import { NOMBRE_ETAPA, asegurarSeguimiento, etapaDe } from "../../../lib/seguimiento"
 import { asegurarPropuestaFormal } from "../../../lib/licitacion-propuesta"
 import { T_INVITADO, asegurarPrivacidad, modalidadDe, relacionesTaller, tallerPuedeVer, trabajoParaTaller } from "../../../lib/licitacion-privacidad"
-import { PCT_POR_PLAN, asegurarCobro, cuentaTaller, planComision } from "../../../lib/licitacion-cobro"
+import { asegurarCobro, cuentaTaller, pctComision, planComision } from "../../../lib/licitacion-cobro"
 import { asegurarExtra, preguntasDe, rangoGanador } from "../../../lib/licitacion-extra"
 import { aceptaCliente, filtroClientes, reputacionesClientes } from "../../../lib/trust"
 
@@ -226,7 +226,7 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   const cobro_taller = {
     mercadopago: Boolean(cuenta?.mp),
     paypal: Boolean(cuenta?.paypal),
-    comision_pct: PCT_POR_PLAN[plan] ?? 0,
+    comision_pct: pctComision(plan),
   }
 
   return res.json({ solicitudes, cupo, cobro_taller, filtro_clientes: { ...filtroClientes(yo?.metadata), ocultas: ocultasPorFiltro } })
