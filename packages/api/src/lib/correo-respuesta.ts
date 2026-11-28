@@ -35,7 +35,7 @@ const ESQUEMA = {
 }
 
 const EXTRA = [
-  `Taller fundador: los primeros 30 talleres o vendedores verificados reciben la insignia de Taller fundador para siempre y 6 meses del plan Pro gratis (sus propuestas salen primero). Se pide verificando el taller desde su panel. Más información: ${STORE_URL}/mx/talleres/fundadores`,
+  `Taller fundador: los primeros 30 talleres o vendedores verificados reciben la insignia de Taller fundador para siempre, 3 meses del plan Pro gratis (sus propuestas salen primero) y después el plan Taller a $299 al mes congelado de por vida (los fundadores de antes del 28 nov 2026 conservan sus 6 meses). Se pide verificando el taller desde su panel. Más información: ${STORE_URL}/mx/talleres/fundadores`,
   "Academia HETNA: los cursos que se publican en la Academia son cursos grabados (lecciones en video por secciones, con lecciones de muestra gratis). Publicar es gratis y la comisión por venta está en la lista de precios. Los cursos gratis no pagan comisión.",
   "Cursos en vivo (en línea, presenciales o en la planta del cliente): todavía no hay una sección especial; se publican como servicio en la tienda del vendedor indicando modalidad, fecha, duración, cupo y precio. El cliente paga dentro de HETNA y el vendedor imparte el curso. Paga la comisión general de productos y servicios.",
   "Software, licencias (si son distribuidores autorizados), implementación, soporte, capacitación en planta y otros servicios se pueden publicar como productos o servicios en la tienda del vendedor, con la comisión general. Publicar es gratis.",
