@@ -135,7 +135,7 @@ export function cuerpoHtml(cuerpo: string): string {
   )
   return (
     '<!doctype html><html lang="es"><head><meta charset="utf-8"></head>' +
-    '<body style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2937;max-width:640px;margin:0;padding:0 16px">' +
+    '<body style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2937;max-width:640px;margin:0;padding:16px">' +
     parrafos.map((p) => `<p>${p}</p>`).join("") +
     "</body></html>"
   )
