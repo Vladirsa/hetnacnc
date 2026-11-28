@@ -89,7 +89,7 @@ export async function guardarBusquedas(knex: any, lista: any[]) {
 let ia: Anthropic | null = null
 
 const INSTRUCCIONES =
-  "Eres el analista de mercado de HETNA CNC, marketplace mexicano de fabricación CNC (conecta clientes con talleres y proveedores; sin comisión en licitaciones; talleres verificados; ranking público). " +
+  "Eres el analista de mercado de HETNA CNC, marketplace mexicano de fabricación CNC (conecta clientes con talleres y proveedores; cotizar es gratis; talleres verificados; ranking público). " +
   "Busca en la web y devuelve SOLO hallazgos reales, recientes y con fuente pública verificable. No inventes nada: si no encuentras, devuelve una lista vacía. " +
   "No incluyas datos personales de particulares (teléfonos o correos personales); de empresas, sólo nombre, ciudad y sitio web públicos. " +
   'Responde al final con un bloque ```json con la forma {"hallazgos":[{"titulo":"","resumen":"","url":"","lugar":"","relevancia":1,"accion":"","datos":{"empresa":"","sitio":"","fecha":""}}]} ' +
@@ -184,7 +184,7 @@ export function mensajeSugerido(h: any) {
   const empresa = h.datos?.empresa || h.titulo
   const firma = process.env.RADAR_FIRMA || "el equipo de HETNA CNC"
   if (h.tipo === "taller")
-    return `Hola, equipo de ${empresa}. Les escribe ${firma} (hetnacnc.com), un marketplace mexicano donde clientes publican trabajos de corte y maquinado y los talleres cotizan sin comisión. Vi su trabajo y creo que les pueden llegar solicitudes de su zona. El registro es gratis: ${STORE_URL}/mx/talleres/unete . Si no les interesa, no les vuelvo a escribir. ¡Saludos!`
+    return `Hola, equipo de ${empresa}. Les escribe ${firma} (hetnacnc.com), un marketplace mexicano donde clientes publican trabajos de corte y maquinado y los talleres cotizan gratis. Vi su trabajo y creo que les pueden llegar solicitudes de su zona. El registro es gratis: ${STORE_URL}/mx/talleres/unete . Si no les interesa, no les vuelvo a escribir. ¡Saludos!`
   if (h.tipo === "cliente")
     return `Hola, equipo de ${empresa}. Les escribe ${firma} (hetnacnc.com). Conectamos empresas con talleres de maquinado y corte CNC verificados en México: publican su pieza y reciben varias cotizaciones. Si les sirve, pueden cotizar aquí: ${STORE_URL}/mx/cotizar . Si no es de su interés, no les vuelvo a escribir. ¡Saludos!`
   return ""

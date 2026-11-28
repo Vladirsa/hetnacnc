@@ -117,10 +117,16 @@ export const asegurarCobro = async (knex: any) => {
 //     junta para el corte mensual (PayPal).
 //   - cobra HETNA: al liquidarle se le descuentan el 1% y lo que el procesador
 //     le cobró a HETNA por ese pago (costo_cobro).
-// Antes (7 nov) estaba en 0%. Vigente desde el 28 nov 2026 (términos 1.4).
+// Antes (7 nov) estaba en 0%. Se publica el 28 nov 2026 (términos 1.8) y, como
+// dicen los términos (cláusula 17: cambios de comisión con 15 días de aviso),
+// aplica a las licitaciones que se elijan desde el 13 dic 2026. Las fechas se
+// pueden mover con COMISION_LICITACION_DESDE y COSTO_COBRO_DESDE.
 export const PCT_POR_PLAN: Record<string, number> = { gratis: 1, taller: 1, pro: 1, industrial: 1 }
+export const COMISION_DESDE = Date.parse(process.env.COMISION_LICITACION_DESDE || "2026-12-13T00:00:00-06:00")
+/** Comisión HETNA (%) que se fija hoy para ese plan: 0 antes de COMISION_DESDE. */
+export const pctComision = (plan: string) => (Date.now() >= COMISION_DESDE ? PCT_POR_PLAN[plan] ?? 0 : 0)
 
-export const COSTO_COBRO_DESDE = Date.parse(process.env.COSTO_COBRO_DESDE || "2026-11-28T00:00:00-06:00")
+export const COSTO_COBRO_DESDE = Date.parse(process.env.COSTO_COBRO_DESDE || "2026-12-13T00:00:00-06:00")
 const aplicaCostoCobro = () => Date.now() >= COSTO_COBRO_DESDE
 
 /** Plan del taller para la comisión: gratis | taller | pro | industrial. */
@@ -269,7 +275,7 @@ export async function estadoCobro(knex: any, s: any, p?: any, cuenta?: CuentaTal
 export async function prepararCobro(knex: any, s: any, p: any, logger?: any) {
   await asegurarCobro(knex)
   const plan = await planComision({ email: p.taller_email, metadata: p.taller_metadata }, logger)
-  const pct = PCT_POR_PLAN[plan] ?? 0
+  const pct = pctComision(plan)
   await knex(T_SOLICITUD).where({ id: s.id }).update({ comision_pct: pct, updated_at: knex.fn.now() })
   const cuenta = await cuentaTaller(p.taller_email, true)
   // Fase 4 (lib/fase4.ts): con FASE4_ACTIVA=1 HETNA es el único responsable y
@@ -557,12 +563,16 @@ export async function registrarPagoLicitacion(knex: any, solicitudId: string, da
     }).catch((e: Error) => logger?.error?.(`[seguimiento] ${folio} no se pudo marcar en producción: ${e.message}`))
   }
 
+  const pctHetna = pctDe(s)
+  const red = datos.proveedor === "mercadopago" ? "Mercado Pago" : "PayPal"
   const dondeLlega =
     datos.cobra === "taller"
-      ? datos.proveedor === "mercadopago"
-        ? `El dinero entra a tu Mercado Pago, completo: HETNA no cobra comisión.`
-        : `El dinero entra a tu PayPal, completo: HETNA no cobra comisión.`
-      : `HETNA guarda el pago y te lo transfiere completo cuando el cliente confirme que recibió.`
+      ? pctHetna > 0
+        ? `El dinero entra a tu ${red}, menos su comisión de cobro y la comisión HETNA de ${pctHetna}%.`
+        : `El dinero entra a tu ${red}; sólo se descuenta su comisión normal de cobro (HETNA no cobra comisión en este trabajo).`
+      : pctHetna > 0
+        ? `HETNA guarda el pago y te lo transfiere cuando el cliente confirme que recibió, menos la comisión HETNA de ${pctHetna}% y la del cobro.`
+        : `HETNA guarda el pago y te lo transfiere cuando el cliente confirme que recibió.`
   const resumen =
     `<table style="border-collapse:collapse;font-size:14px">` +
     fila("Folio", folio) +

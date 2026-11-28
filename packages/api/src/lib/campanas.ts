@@ -81,7 +81,7 @@ async function hechosDe(knex: any, que: string) {
     l.push(`Productos recientes de la tienda: ${ps.map((p: any) => p.title).join("; ")}.`)
     l.push("Pago protegido con Mercado Pago dentro de HETNA, envíos con costo y días antes de pagar, devoluciones en productos físicos sin uso.")
   } else if (que === "talleres") {
-    l.push("Registro gratis para talleres CNC. Reciben solicitudes de clientes de su zona y cotizan sin comisión en las licitaciones. Perfil verificado y ranking por evaluaciones reales.")
+    l.push("Registro gratis para talleres CNC. Reciben solicitudes de clientes de su zona y cotizar es gratis. Perfil verificado y ranking por evaluaciones reales.")
   } else if (que === "cotizar") {
     l.push("El cliente publica su pieza gratis (plano, foto o medidas), talleres de su zona le mandan cotización y elige. Pago protegido. Corte láser, router CNC, plasma, impresión 3D y maquinado.")
   } else if (que === "anunciate") {
