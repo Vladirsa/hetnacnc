@@ -15,7 +15,7 @@ test("cada plantilla arma un mueble sin errores, con sus medidas, y cabe en hoja
     assert.deepEqual(mueble.errores, [], p.id)
     assert.ok(mueble.piezas.length >= 4, p.id)
     // los gabinetes miden lo que se pide (la cama y las cocinas crecen por sus holguras y muros)
-    if (p.limites.ancho && p.limites.alto && !p.cocina && !["cama", "mampara", "mostrador", "kiosko", "exhibidor", "mesa-centro", "escalonado", "ropa", "gondola", "banco", "panel"].includes(p.id)) {
+    if (p.limites.ancho && p.limites.alto && !p.cocina && !["cama", "mampara", "mostrador", "kiosko", "exhibidor", "mesa-centro", "escalonado", "ropa", "gondola", "banco", "panel", "litera", "esquinero", "vitrina-mostrador"].includes(p.id)) {
       assert.ok(Math.abs(mueble.medidas.ancho - e.ancho) <= 1, `${p.id} ancho ${mueble.medidas.ancho}`)
       assert.ok(Math.abs(mueble.medidas.alto - e.alto) <= 1, `${p.id} alto ${mueble.medidas.alto}`)
     }
@@ -125,4 +125,13 @@ test("IA: el catálogo lleva todas las plantillas y su respuesta se acota a la p
   assert.equal(e.disenoFrente, "shaker")
   assert.deepEqual(armar(e).mueble.errores, [])
   assert.equal(estadoDesdeIA({ plantilla: "nada", nombre: "", ancho: 0, alto: 0, fondo: 0, repisas: 0, cajones: 0, frente: "", estilo: "" }), null)
+})
+
+test("vitrina mostrador: la ventana se corta con cualquier unión", () => {
+  for (const union of ["espiga", "minifix", "confirmat"] as const) {
+    const r = armar({ ...estadoDe("vitrina-mostrador"), union })
+    const p = r.mueble.piezas.find((x) => x.nombre.startsWith("Panel frontal"))!
+    assert.ok(p.huecos.length >= 1, union)
+    assert.ok(!r.avisos.some((a) => /hueco/.test(a)), union)
+  }
 })
