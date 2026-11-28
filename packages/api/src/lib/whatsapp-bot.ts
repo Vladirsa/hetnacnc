@@ -346,7 +346,10 @@ async function contestar(knex: any, numero: string, logger?: any) {
       // Lo que sabemos de su cuenta: perfil del taller, carrito, solicitudes (lib/agente-cuenta)
       const { leerCuenta, textoCuenta } = require("./agente-cuenta")
       const cuenta = textoCuenta(await leerCuenta(knex, numero).catch(() => ({})))
-      r = await redactar(historia, productos, f?.perfil || null, pedidos, cuenta)
+      // Lo que aprendió de pláticas anteriores (lib/agente-mejora)
+      const { leccionesAgente } = require("./agente-mejora")
+      const lecciones = await leccionesAgente(knex).catch(() => "")
+      r = await redactar(historia, productos, f?.perfil || null, pedidos, cuenta + lecciones)
     } catch (e) {
       // Sin IA (sin saldo, caída): el cliente no se queda sin respuesta y el dueño se entera
       const msg = (e as Error).message || ""
