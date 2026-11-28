@@ -76,6 +76,9 @@ export function GeneradorFerulas() {
     const m = medidasDeTalla(tipo, factor)
     setCirc(m.circunferencias.map(String))
     setLargos(m.largos.map(String))
+    setHueco(String(m.hueco))
+    setMargen(String(m.margen))
+    setAnchoCorrea(String(m.anchoCorrea))
     setAnchos([])
   }
 
@@ -106,13 +109,14 @@ export function GeneradorFerulas() {
   const r3 = useMemo(() => (conForma ? hacerFerula3D(opcionesDiferidas) : null), [opcionesDiferidas, conForma])
   // lo que se ve y se descarga en 3D: la pieza plana o las dos mitades con forma
   const malla3d = r3 && !r3.errores.length ? r3.malla : r.malla
-  const listo = !r.errores.length && r.malla.tris.length > 0 && (!r3 || !r3.errores.length)
+  // con forma manda la pieza con forma (la plana sólo cuenta cuando es la que se descarga)
+  const listo = r3 ? !r3.errores.length && r3.malla.tris.length > 0 : !r.errores.length && r.malla.tris.length > 0
   const nombreTipo = FERULAS.find((f) => f.id === tipo)?.nombre || "Férula"
   const archivo = `ferula-${tipo}${tipo === "antebrazo" ? `-${lado}` : ""}`
   const nPiezas = r3?.piezas || 2
   const medidas = listo ? (r3 ? `${nPiezas} piezas; armada mide ${r1(r3.medidas.ancho)} × ${r1(r3.medidas.fondo)} × ${r1(r3.medidas.alto)} mm` : `${r1(r.largo)} × ${r1(r.ancho)} × ${r1(numero(grosor))} mm`) : ""
   const colores = useMemo(() => (r3 && !r3.errores.length ? r3.malla.partes?.map((p, i) => ({ triangulos: p.triangulos, hex: COLORES_PIEZA[i % COLORES_PIEZA.length] })) : undefined), [r3])
-  const vista2d = useMemo(() => (listo ? dibujoSVG(r.dibujo, "vista") : ""), [r, listo])
+  const vista2d = useMemo(() => (listo && !conForma && !r.errores.length ? dibujoSVG(r.dibujo, "vista") : ""), [r, listo, conForma])
 
   const panel = (
     <div className="flex flex-col gap-4">
@@ -167,7 +171,7 @@ export function GeneradorFerulas() {
           </div>
         )}
         {art && (
-          <CampoNum etiqueta={`Ángulo del ${art.nombre} (de ${art.min}° a ${art.max}°; 180° sería recto)`} valor={angulo || String(art.angulo)} cambiar={setAngulo} sufijo="°" />
+          <CampoNum etiqueta={`Ángulo del ${art.nombre} (de ${art.min}° a ${art.max}°; 180° sería recto)`} valor={angulo} cambiar={setAngulo} sufijo="°" />
         )}
       </Seccion>
 
@@ -232,7 +236,7 @@ export function GeneradorFerulas() {
         </div>
       </Seccion>
 
-      {r.errores.map((e) => (
+      {(conForma ? [] : r.errores).map((e) => (
         <Aviso key={e} tipo="error">
           <T>{e}</T>
         </Aviso>
@@ -258,11 +262,17 @@ export function GeneradorFerulas() {
               ...(tipo === "antebrazo" ? ([["Pulgar", `Brazo ${lado}`]] as [string, string][]) : []),
             ]}
           />
-          <div
-            className="flex min-h-[300px] flex-1 items-center justify-center rounded-[10px] bg-[#0F151E] p-6 [&>svg]:max-h-[460px] [&>svg]:w-full [&>svg]:max-w-[560px]"
-            dangerouslySetInnerHTML={{ __html: vista2d }}
-          />
-          <p className="m-0 text-[12.5px] text-[#8A97AB]">La pieza plana, vista desde el lado que toca la piel. El extremo de abajo va hacia el cuerpo.</p>
+          {conForma ? (
+            <p className="m-0 text-[13px] text-[#8A97AB]">La férula con forma se ve en la pestaña 3D: cada pieza sale de un color para distinguirlas.</p>
+          ) : (
+            <>
+              <div
+                className="flex min-h-[300px] flex-1 items-center justify-center rounded-[10px] bg-[#0F151E] p-6 [&>svg]:max-h-[460px] [&>svg]:w-full [&>svg]:max-w-[560px]"
+                dangerouslySetInnerHTML={{ __html: vista2d }}
+              />
+              <p className="m-0 text-[12.5px] text-[#8A97AB]">La pieza plana, vista desde el lado que toca la piel. El extremo de abajo va hacia el cuerpo.</p>
+            </>
+          )}
         </>
       )}
     </div>
@@ -287,7 +297,7 @@ export function GeneradorFerulas() {
             )}
           </div>
         </TarjetaExport>
-        {!art && <TarjetaExport titulo="Plantilla de corte" nota="Para cortar en láser una placa termoplástica, o imprimirla en papel y probar la medida antes.">
+        {!art && !r.errores.length && <TarjetaExport titulo="Plantilla de corte" nota="Para cortar en láser una placa termoplástica, o imprimirla en papel y probar la medida antes.">
           <div className="flex gap-2">
             <Boton onClick={() => descargar(`${archivo}.svg`, dibujoSVG(r.dibujo), "image/svg+xml")}>SVG</Boton>
             <Boton onClick={() => descargar(`${archivo}.dxf`, dibujoDXF(r.dibujo), "application/dxf")}>DXF</Boton>

@@ -99,7 +99,7 @@ export const TIPOS: DefFerula[] = [
     piezas: ["Pieza de atrás (pasa por el codo)", "Pieza de adelante del brazo", "Pieza de adelante del antebrazo"],
     circ: [{ nombre: "Circunferencia del brazo (donde termina la férula)", valor: 290 }, { nombre: "Circunferencia del codo (en diagonal, por la punta y el pliegue)", valor: 300, forma: 0.7 }, { nombre: "Circunferencia del antebrazo (lo más grueso)", valor: 250, forma: 1.15 }, { nombre: "Circunferencia de la muñeca", valor: 170, forma: 1.5 }],
     largos: [{ nombre: "Largo por atrás: de arriba a la punta del codo", valor: 170 }, { nombre: "Largo por atrás: del codo a lo más grueso del antebrazo", valor: 75 }, { nombre: "Largo del antebrazo a la muñeca", valor: 165 }],
-    cobertura: 0.6, hueco: 16, correas: 4, anchoCorrea: 25, margen: 8,
+    cobertura: 0.6, hueco: 16, correas: 3, anchoCorrea: 25, margen: 8,
   },
   {
     id: "pierna", grupo: "pierna", nombre: "Pierna (espinilla)", detalle: "De abajo de la rodilla a arriba del tobillo", esquina: 15, circMin: 40, circMax: 700, largoMax: 500,
@@ -133,7 +133,7 @@ export const TIPOS: DefFerula[] = [
     piezas: ["Pieza de atrás (pasa por el corvejón)", "Pieza de adelante, arriba", "Pieza de adelante, abajo"],
     circ: [{ nombre: "Circunferencia arriba del corvejón (donde termina la férula)", valor: 120, forma: 0.8 }, { nombre: "Circunferencia del corvejón (en diagonal, por la punta)", valor: 140, forma: 0.6 }, { nombre: "Circunferencia abajo (donde termina)", valor: 85, forma: 1.1 }],
     largos: [{ nombre: "Largo por atrás: de arriba a la punta del corvejón", valor: 90 }, { nombre: "Largo por atrás: del corvejón a donde termina", valor: 100 }],
-    cobertura: 0.55, hueco: 10, correas: 3, anchoCorrea: 20, margen: 5,
+    cobertura: 0.55, hueco: 10, correas: 2, anchoCorrea: 20, margen: 5,
   },
 ]
 export const tipoFerula = (id: TipoFerula): DefFerula => TIPOS.find((t) => t.id === id) || TIPOS[0]
@@ -145,11 +145,20 @@ export const TALLAS: Record<"persona" | "animal", { id: string; nombre: string; 
   persona: [{ id: "nino", nombre: "Niño", factor: 0.7 }, { id: "ch", nombre: "Adulto chico", factor: 0.9 }, { id: "m", nombre: "Adulto mediano", factor: 1 }, { id: "g", nombre: "Adulto grande", factor: 1.12 }],
   animal: [{ id: "gato", nombre: "Gato", factor: 0.5 }, { id: "perro-ch", nombre: "Perro chico", factor: 0.65 }, { id: "perro-m", nombre: "Perro mediano", factor: 1 }, { id: "perro-g", nombre: "Perro grande", factor: 1.3 }],
 }
-/** Medidas de arranque de un tipo en una talla (redondeadas a 5 mm). */
-export function medidasDeTalla(tipo: TipoFerula, factor: number): { circunferencias: number[]; largos: number[] } {
+/** Medidas de arranque de un tipo en una talla (redondeadas a 5 mm). En tallas chicas también se achican
+ *  los huecos, el borde y el velcro, para que quepan. */
+export function medidasDeTalla(tipo: TipoFerula, factor: number): { circunferencias: number[]; largos: number[]; hueco: number; margen: number; anchoCorrea: number } {
   const def = tipoFerula(tipo)
   const r5 = (v: number) => Math.max(5, Math.round((v * factor) / 5) * 5)
-  return { circunferencias: def.circ.map((c) => Math.max(def.circMin, r5(c.valor))), largos: def.largos.map((l) => r5(l.valor)) }
+  const f = Math.min(1, factor)
+  const velcro = [10, 12, 16, 20, 25].filter((v) => v <= Math.max(10, def.anchoCorrea * f + 1)).pop()!
+  return {
+    circunferencias: def.circ.map((c) => Math.max(def.circMin, r5(c.valor))),
+    largos: def.largos.map((l) => r5(l.valor)),
+    hueco: Math.max(4, Math.round(def.hueco * f)),
+    margen: Math.max(3, Math.round(def.margen * f * 2) / 2),
+    anchoCorrea: velcro,
+  }
 }
 
 /** Valores de partida razonables de cada tipo (el profesional los cambia por los del paciente). */
@@ -310,14 +319,15 @@ function franja(o: OpcionesFerula, f: Franja): { dibujo: Dibujo; malla: Malla; h
     ...huecos.map((pts) => ({ pts, cerrado: true, capa: "CORTE" })),
   ]
   const dibujo: Dibujo = { trazos, avisos: [], unidades: "mm" }
-  // Para la malla, cada hueco se corre unas diezmilésimas de mm sin patrón: en filas de huecos
-  // iguales los vértices caen sobre una misma recta y la triangulación deja la tapa abierta.
+  // Para la malla, cada punto se corre unas diezmilésimas de mm sin patrón. Con puntos exactamente
+  // alineados (filas de huecos iguales, un borde recto) la triangulación deja triángulos sin área
+  // y, al partirlos para doblar la pieza, la malla queda abierta. No cambia la pieza ni el dibujo.
   const ruido = (k: number) => {
     let h = Math.imul(k + 1, 0x9e3779b1)
     h = Math.imul(h ^ (h >>> 15), 0x85ebca6b)
     return ((((h ^ (h >>> 13)) >>> 0) % 2001) - 1000) * 4e-7
   }
-  const paraMalla: Dibujo = { ...dibujo, trazos: trazos.map((t, k) => (k ? { ...t, pts: t.pts.map(([x, y]) => [x + ruido(k * 3 + 1), y + ruido(k)] as P) } : t)) }
+  const paraMalla: Dibujo = { ...dibujo, trazos: trazos.map((t, k) => ({ ...t, pts: t.pts.map(([x, y], i) => [x + ruido(k * 4099 + i * 2), y + ruido(k * 4099 + i * 2 + 1)] as P) })) }
   const ex = extruir(paraMalla, { alto: o.grosor, base: 0, margenBase: 0, redondearBase: 0, espejo: false })
   return { dibujo, malla: ex.malla, huecos: huecos.length, errores: ex.errores }
 }
@@ -422,9 +432,14 @@ const formaQ = (k: number) => Math.round(k * 256) / 256
 /** Sección en un punto: circunferencia interior P, semiejes (a = medio ancho, b = medio fondo). */
 export type Seccion = { P: number; k: number; a: number; b: number }
 function seccion(P: number, k: number): Seccion {
-  const kq = formaQ(Math.min(4, Math.max(0.35, k)))
-  const b = P / (2 * tablaArco(kq)[N_ARCO])
-  return { P, k: kq, a: kq * b, b }
+  // los semiejes cambian sin escalones a lo largo de la férula: el medio perímetro se interpola
+  // entre las dos tablas vecinas (la tabla redondeada sólo reparte el arco)
+  const kk = Math.min(4, Math.max(0.35, k))
+  const k0 = Math.floor(kk * 256) / 256, k1 = Math.min(4, k0 + 1 / 256)
+  const f = (kk - k0) * 256
+  const medio = tablaArco(k0)[N_ARCO] * (1 - f) + tablaArco(k1)[N_ARCO] * f
+  const fondo = P / (2 * medio)
+  return { P, k: formaQ(kk), a: kk * fondo, b: fondo }
 }
 /** Forma (ancho ÷ fondo) de un óvalo de circunferencia P y ancho dado. */
 export function formaDeAncho(P: number, ancho: number): number {
@@ -459,6 +474,8 @@ export type ResultadoFerula3D = {
   diametro: number
   huecos: number
   correas: number
+  /** ranuras de correa que lleva cada pieza, en el orden de `malla.partes` */
+  correasPorPieza: number[]
   piezas: number
   /** caja de las piezas armadas (mm) */
   medidas: { ancho: number; fondo: number; alto: number }
@@ -573,7 +590,7 @@ function doblar(t: number[], F: FormaFerula, abajo: boolean, fino: number): numb
  * entera y, por adelante, una pieza en cada tramo (el pliegue queda libre).
  */
 export function hacerFerula3D(o: OpcionesFerula, abertura = 4): ResultadoFerula3D {
-  const vacio = (e: string[]): ResultadoFerula3D => ({ malla: { tris: [], avisos: [] }, largo: 0, diametro: 0, huecos: 0, correas: 0, piezas: 0, medidas: { ancho: 0, fondo: 0, alto: 0 }, errores: e, avisos: [] })
+  const vacio = (e: string[]): ResultadoFerula3D => ({ malla: { tris: [], avisos: [] }, largo: 0, diametro: 0, huecos: 0, correas: 0, correasPorPieza: [], piezas: 0, medidas: { ancho: 0, fondo: 0, alto: 0 }, errores: e, avisos: [] })
   const errores = validar(o)
   if (errores.length) return vacio(errores)
   const def = tipoFerula(o.tipo)
@@ -590,11 +607,11 @@ export function hacerFerula3D(o: OpcionesFerula, abertura = 4): ResultadoFerula3
   const R = Math.min(def.esquina, L / 4, Math.min(...est.map((e) => e[1])) / 4)
   const pulgar = pulgarDe(o, def, est)
   const largoRanura = o.anchoCorrea + 2
-  const cabe = (y: number, y0: number, y1: number, r: number) => y >= y0 + r + largoRanura / 2 + 2 && y <= y1 - r - largoRanura / 2 - 2
 
   type Pieza = { nombre: string; abajo: boolean; y0: number; y1: number; correas: number[]; ladoPulgar: 1 | -1; sinHuecos: [number, number] | null }
   const piezas: Pieza[] = []
   let posCorreas: number[] = []
+  let sinPieza = false
   const lado: 1 | -1 = o.lado === "derecho" ? 1 : -1
   if (!F.zona) {
     // correas como en la pieza plana (sin pegarse a los extremos ni al pulgar)
@@ -602,7 +619,8 @@ export function hacerFerula3D(o: OpcionesFerula, abertura = 4): ResultadoFerula3
       let y = L * ((k + 0.5) / o.correas)
       y = Math.min(L - R - largoRanura / 2 - 2, Math.max(R + largoRanura / 2 + 2, y))
       if (pulgar && Math.abs(y - pulgar.yc) < pulgar.a + largoRanura / 2) y = pulgar.yc - pulgar.a - largoRanura / 2 - 4
-      posCorreas.push(y)
+      // en una férula corta dos correas caerían en el mismo sitio: se queda una
+      if (posCorreas.every((q) => Math.abs(q - y) >= largoRanura + 4)) posCorreas.push(y)
     }
     const nombres = def.piezas || ["Mitad de arriba", "Mitad de abajo"]
     // la de abajo lleva el hueco del pulgar del otro lado: al darle media vuelta los dos medios huecos coinciden
@@ -615,23 +633,30 @@ export function hacerFerula3D(o: OpcionesFerula, abertura = 4): ResultadoFerula3
     const tg = Math.tan(F.doblez / 2)
     const fin1 = ya - Math.max(0, F.seccionEn(ya).b + o.grosor - F.radio) * tg - 6
     const ini2 = yb + Math.max(0, F.seccionEn(yb).b + o.grosor - F.radio) * tg + 6
-    // correas: repartidas entre los dos tramos según su largo, fuera del doblez
-    const tramos: [number, number][] = [[0, ya - libre], [yb + libre, L]]
-    const largoT = tramos.map(([a, b]) => Math.max(0, b - a))
+    // correas: repartidas entre los dos tramos según su largo. En cada tramo van donde quepan en la
+    // pieza de adelante (o, si ese tramo no lleva pieza de adelante, en la de atrás); al menos una.
+    const sitio = R + largoRanura / 2 + 2
+    // una pieza de adelante sólo sale si le cabe su ranura
+    const minimo = Math.max(2 * R + 12, 2 * sitio + 2)
+    const hay1 = fin1 >= minimo, hay2 = L - ini2 >= minimo
+    const tramos: [number, number][] = [
+      [sitio, (hay1 ? fin1 : ya - libre) - sitio],
+      [(hay2 ? ini2 : yb + libre) + sitio, L - sitio],
+    ]
+    const largoT = [ya, L - yb]
     const n1 = o.correas <= 0 ? 0 : o.correas === 1 ? (largoT[0] >= largoT[1] ? 1 : 0) : Math.min(o.correas - 1, Math.max(1, Math.round((o.correas * largoT[0]) / (largoT[0] + largoT[1]))))
     const porTramo = [n1, Math.max(0, o.correas - n1)]
     tramos.forEach(([a, b], i) => {
-      for (let k = 0; k < porTramo[i]; k++) {
-        const y = a + (b - a) * ((k + 0.5) / porTramo[i])
-        if (cabe(y, i === 0 ? 0 : b - (b - a), i === 0 ? ya - libre + R : L, R) && y > a + largoRanura / 2 && y < b - largoRanura / 2) posCorreas.push(y)
-      }
+      if (b < a) return
+      // las que caben sin encimarse (cada ranura ocupa su largo más 6 mm)
+      const n = Math.min(porTramo[i], 1 + Math.floor((b - a) / (largoRanura + 6)))
+      for (let k = 0; k < n; k++) posCorreas.push(n === 1 ? (a + b) / 2 : a + ((b - a) * k) / (n - 1))
     })
-    posCorreas = posCorreas.filter((y) => cabe(y, 0, L, R))
     const nombres = def.piezas || ["Pieza de atrás", "Pieza de adelante, arriba", "Pieza de adelante, abajo"]
     piezas.push({ nombre: nombres[0], abajo: true, y0: 0, y1: L, correas: posCorreas, ladoPulgar: 1, sinHuecos: [ya - libre, yb + libre] })
-    const minimo = 2 * R + 12
-    if (fin1 >= minimo) piezas.push({ nombre: nombres[1], abajo: false, y0: 0, y1: fin1, correas: posCorreas.filter((y) => cabe(y, 0, fin1, R)), ladoPulgar: 1, sinHuecos: null })
-    if (L - ini2 >= minimo) piezas.push({ nombre: nombres[2], abajo: false, y0: ini2, y1: L, correas: posCorreas.filter((y) => cabe(y, ini2, L, R)), ladoPulgar: 1, sinHuecos: null })
+    if (hay1) piezas.push({ nombre: nombres[1], abajo: false, y0: 0, y1: fin1, correas: posCorreas.filter((y) => y < fin1), ladoPulgar: 1, sinHuecos: null })
+    if (hay2) piezas.push({ nombre: nombres[2], abajo: false, y0: ini2, y1: L, correas: posCorreas.filter((y) => y > ini2), ladoPulgar: 1, sinHuecos: null })
+    if (!hay1 || !hay2) sinPieza = true
   }
 
   const planas: { nombre: string; abajo: boolean; tris: number[]; huecos: number }[] = []
@@ -657,12 +682,15 @@ export function hacerFerula3D(o: OpcionesFerula, abertura = 4): ResultadoFerula3
   const avisos: string[] = []
   if (o.ventilacion !== "ninguna" && o.hueco > 0 && planas.every((p) => !p.huecos)) avisos.push("Con estas medidas no caben huecos de ventilación: baja el tamaño del hueco o el margen.")
   avisos.push(`Son ${planas.length} piezas: imprime cada una por separado (con soportes) y ciérralas con las correas.`)
+  if (posCorreas.length < o.correas) avisos.push(`Con estos largos sólo caben ${posCorreas.length} correas de las ${o.correas} pedidas.`)
+  if (piezas.some((p) => !p.correas.length)) avisos.push("Una pieza quedó sin ranura para correa: alarga ese tramo o usa un velcro más angosto, o sujétala con venda.")
+  if (sinPieza) avisos.push("Con este ángulo un tramo de adelante queda muy corto y no lleva pieza: ahí la férula se sujeta sólo con la correa.")
   if (F.zona) avisos.push(`La forma del ${def.articulacion!.nombre} sale de las medidas: pruébala sobre el acolchado antes de usarla y ajústala con calor si hace falta.`)
   const mayor = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2])
   if (mayor > 250) avisos.push(`La pieza más larga mide ${Math.round(mayor)} mm: necesitas una cama de ese tamaño (o partirla con «Partir modelo»).`)
   const secMax = Math.max(...estP.map(([y]) => 2 * Math.max(F.seccionEn(y).a, F.seccionEn(y).b))) + 2 * o.grosor
   return {
-    malla, largo: L, diametro: secMax, huecos: planas.reduce((s, p) => s + p.huecos, 0), correas: posCorreas.length, piezas: planas.length,
+    malla, largo: L, diametro: secMax, huecos: planas.reduce((s, p) => s + p.huecos, 0), correas: posCorreas.length, correasPorPieza: piezas.map((p) => p.correas.length), piezas: planas.length,
     medidas: { ancho: max[0] - min[0], fondo: max[1] - min[1], alto: max[2] - min[2] }, errores: [], avisos,
   }
 }

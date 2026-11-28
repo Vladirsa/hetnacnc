@@ -70,7 +70,7 @@ test("avisa si la pieza no cabe en una cama común", () => {
 })
 
 // ── Con forma ───────────────────────────────────────────────────────────────
-import { FERULAS, formaFerula, hacerFerula3D, medidasDeTalla, subdividir, tipoFerula } from "./ferulas"
+import { FERULAS, TALLAS, formaFerula, hacerFerula3D, medidasDeTalla, subdividir, tipoFerula } from "./ferulas"
 
 const TODOS = FERULAS.map((f) => f.id)
 const piezasDe = (r: ReturnType<typeof hacerFerula3D>) => {
@@ -100,22 +100,36 @@ test("hay férulas de brazo, de pierna y de animal, y cada una trae sus medidas 
   }
 })
 
+// Todo lo que la pantalla puede pedir de arranque: cada tipo, en cada talla, con cada ventilación
+// y la separación con la que abre la pantalla (3.5); los ángulos mínimo, de partida y máximo.
 for (const tipo of TODOS) {
-  for (const ventilacion of ["hexagonos", "ovalos", "ninguna"] as const) {
-    test(`${tipo} con forma (${ventilacion}): piezas cerradas, con las caras hacia afuera y de tamaño manejable`, () => {
-      const art = tipoFerula(tipo).articulacion
-      for (const angulo of art ? [art.min, art.angulo, art.max] : [undefined]) {
-        const r = hacerFerula3D(base(tipo, { ventilacion, angulo }))
-        assert.deepEqual(r.errores, [])
-        assert.ok(r.piezas >= 2, `${r.piezas} piezas`)
-        assert.ok(r.malla.tris.length / 9 < 100_000, `${r.malla.tris.length / 9} triángulos`)
-        for (const p of piezasDe(r)) {
-          assert.ok(volumen(p) > 100, `volumen ${volumen(p)}`)
-          assert.equal(abiertos(p), 0, `ángulo ${angulo}`)
+  test(`${tipo} con forma: en todas las tallas y ventilaciones salen piezas cerradas, con las caras hacia afuera y con su correa`, () => {
+    const d = tipoFerula(tipo), art = d.articulacion
+    for (const talla of TALLAS[d.grupo === "animal" ? "animal" : "persona"]) {
+      for (const ventilacion of ["hexagonos", "ovalos", "circulos", "ninguna"] as const) {
+        for (const angulo of art ? (ventilacion === "hexagonos" ? [art.min, art.angulo, art.max] : [art.angulo]) : [undefined]) {
+          const caso = `${talla.id} ${ventilacion} ${angulo ?? ""}`
+          const o = base(tipo, { ...medidasDeTalla(tipo, talla.factor), ventilacion, angulo, puente: 3.5 })
+          const r = hacerFerula3D(o)
+          assert.deepEqual(r.errores, [], caso)
+          assert.ok(r.piezas >= 1 && r.piezas <= 3, caso)
+          assert.ok(r.malla.tris.length / 9 < 100_000, `${caso}: ${r.malla.tris.length / 9} triángulos`)
+          const piezas = piezasDe(r)
+          piezas.forEach((p, k) => {
+            assert.ok(volumen(p) > 50, `${caso}: volumen ${volumen(p)}`)
+            assert.equal(abiertos(p), 0, `${caso}: pieza ${k} abierta`)
+          })
+          // ninguna pieza se queda sin de dónde sujetarse; si salen menos piezas o correas, se avisa
+          assert.ok(r.correasPorPieza.every((c) => c >= 1), `${caso}: correas por pieza ${r.correasPorPieza}`)
+          if (r.piezas < (art ? 3 : 2) || r.correas < o.correas) assert.ok(r.avisos.some((a) => /no lleva pieza|sólo caben/.test(a)), `${caso}: falta el aviso`)
+          if (talla.factor === 1 && angulo === art?.angulo) {
+            assert.equal(r.piezas, art ? 3 : 2, caso)
+            assert.equal(r.correas, o.correas, caso)
+          }
         }
       }
-    })
-  }
+    }
+  })
 }
 
 test("la sección mide por dentro la circunferencia del paciente más la holgura", () => {
@@ -151,7 +165,7 @@ test("con articulación, doblar no estira ni encoge la línea de atrás y el dob
       const N = 4000
       for (let k = 0; k < N; k++) { const p = atras((F.L * k) / N), q = atras((F.L * (k + 1)) / N); largo += Math.hypot(q[0] - p[0], q[1] - p[1]) }
       // por atrás se suma el cambio de grosor del miembro: por eso mide un poco más que la suma de los tramos
-      assert.ok(largo >= F.L - 0.5 && largo < F.L * 1.07, `${tipo} a ${angulo}°: ${largo} vs ${F.L}`)
+      assert.ok(largo >= F.L - 0.5 && largo < F.L * 1.03, `${tipo} a ${angulo}°: ${largo} vs ${F.L}`)
       assert.ok(Math.abs(Math.abs(F.marco(F.L).giro - F.marco(0).giro) - ((180 - angulo) * Math.PI) / 180) < 1e-6)
       return largo
     })
