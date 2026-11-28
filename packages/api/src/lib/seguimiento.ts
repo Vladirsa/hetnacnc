@@ -77,7 +77,9 @@ export const EXPLICA_ETAPA: Record<Etapa, string> = {
 export const T_EVENTO = "hetna_solicitud_evento"
 export const DIAS_PARA_CERRAR = 10
 
-export const revisionActiva = () => process.env.LICITACION_REVISION !== "0"
+// Por omisión las solicitudes salen solas a los talleres (pedido de Vlado, 28 nov 2026).
+// LICITACION_REVISION=1 vuelve a pedir la aprobación de HETNA antes de publicarlas.
+export const revisionActiva = () => process.env.LICITACION_REVISION === "1"
 export const horasRevision = () => {
   const n = Number(process.env.LICITACION_REVISION_HORAS || 24)
   return n > 0 ? n : 24

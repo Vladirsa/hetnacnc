@@ -318,6 +318,9 @@ export async function mensajeEntrante(scope: any, m: { numero: string; texto?: s
 }
 
 /** Foto que llegó por WhatsApp (Evolution la entrega en base64 a partir del id del mensaje). */
+/** Archivo o foto de un mensaje (base64), para guardarlo en una solicitud. */
+export const bajarMediaWhatsapp = (mensajeId: string) => bajarMedia(mensajeId)
+
 async function bajarMedia(mensajeId: string) {
   const d = await llamar(`/chat/getBase64FromMediaMessage/${INSTANCIA()}`, { message: { key: { id: mensajeId } }, convertToMp4: false })
   return d?.base64 || null
