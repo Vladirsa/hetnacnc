@@ -99,7 +99,7 @@ export const asegurarCobro = async (knex: any) => {
     [T_PROPUESTA, "anticipo_pct", "integer"],
     // Lo que Mercado Pago o Stripe le cobraron a HETNA por ese pago (sólo
     // cobra HETNA). Se descuenta al liquidarle al taller (decisión del dueño,
-    // 27 nov 2026: licitaciones sin comisión HETNA, pero sí la del cobro).
+    // 28 nov 2026: la comisión del procesador la paga siempre el taller).
     [T_PAGO, "costo_cobro", "numeric(12,2) not null default 0"],
   ]
   for (const [tabla, col, tipo] of cols) {
@@ -109,17 +109,18 @@ export const asegurarCobro = async (knex: any) => {
 }
 
 // ── Comisión por plan ─────────────────────────────────────────────────
-// Decisión del dueño (7 nov 2026): las licitaciones NO cobran comisión; HETNA
-// cobra sólo planes, verificaciones y certificaciones. Se deja la tabla en 0 por
-// plan (y no se borra) por si algún día se decide otra cosa.
-export const PCT_POR_PLAN: Record<string, number> = { gratis: 0, taller: 0, pro: 0, industrial: 0 }
+// Decisión del dueño (28 nov 2026): 1% de comisión HETNA "por usar la
+// plataforma" en todos los planes, y además la comisión del procesador de pago
+// (Mercado Pago, PayPal o Stripe) la paga siempre el taller, nunca HETNA:
+//   - cobra el taller (su Mercado Pago o PayPal): su cuenta ya le descuenta la
+//     comisión del procesador; el 1% va como marketplace_fee (Mercado Pago) o se
+//     junta para el corte mensual (PayPal).
+//   - cobra HETNA: al liquidarle se le descuentan el 1% y lo que el procesador
+//     le cobró a HETNA por ese pago (costo_cobro).
+// Antes (7 nov) estaba en 0%. Vigente desde el 28 nov 2026 (términos 1.4).
+export const PCT_POR_PLAN: Record<string, number> = { gratis: 1, taller: 1, pro: 1, industrial: 1 }
 
-// Decisión del dueño (27 nov 2026): sigue sin comisión HETNA, pero cuando
-// cobra HETNA se descuenta al liquidar lo que Mercado Pago o Stripe le cobran
-// por recibir el pago. Aplica 15 días después de avisar a los vendedores
-// (cláusula 17 de sus términos). Cuando cobra el taller, su Mercado Pago o
-// PayPal ya le descuenta su comisión solo.
-export const COSTO_COBRO_DESDE = Date.parse(process.env.COSTO_COBRO_DESDE || "2026-12-13T00:00:00-06:00")
+export const COSTO_COBRO_DESDE = Date.parse(process.env.COSTO_COBRO_DESDE || "2026-11-28T00:00:00-06:00")
 const aplicaCostoCobro = () => Date.now() >= COSTO_COBRO_DESDE
 
 /** Plan del taller para la comisión: gratis | taller | pro | industrial. */
