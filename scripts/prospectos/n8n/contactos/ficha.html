@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Ficha de contacto · HETNA</title>
+<style>
+  :root { --tinta:#142033; --naranja:#C2560A; --gris:#6B675C; --raya:#E7E4DC; --fondo:#F7F5F0; --verde:#17603A; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; background:var(--fondo); color:var(--tinta); font-size:16px; line-height:1.45; }
+  main { max-width:620px; margin:0 auto; padding:16px 16px 48px; }
+  h1 { font-size:22px; margin:0 0 2px; line-height:1.2; overflow-wrap:anywhere; }
+  h2 { font-size:15px; margin:0 0 10px; text-transform:uppercase; letter-spacing:.06em; color:var(--gris); }
+  .sub { color:var(--gris); font-size:14px; margin:0 0 10px; }
+  .caja { background:#fff; border:1px solid var(--raya); border-radius:14px; padding:14px; margin-top:12px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 0; }
+  .chip { font-size:12.5px; padding:3px 9px; border-radius:99px; background:#FFF1E6; color:#8A3D05; }
+  .fila { display:flex; flex-wrap:wrap; gap:8px; }
+  a.boton, button { font:inherit; font-weight:600; border-radius:10px; padding:11px 13px; min-height:46px; border:1px solid var(--raya); background:#fff; color:var(--tinta); cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; text-align:center; }
+  a.wa { background:#128C4A; border-color:#128C4A; color:#fff; flex:1 1 100%; }
+  a.tel { background:var(--tinta); border-color:var(--tinta); color:#fff; flex:1 1 100%; }
+  .otros a.boton { flex:1 1 46%; font-size:14px; font-weight:500; }
+  .res button { flex:1 1 46%; font-size:14.5px; }
+  .res button.bien { border-color:#B9DFC6; background:#F3FAF5; color:var(--verde); }
+  .res button.mal { border-color:#F0C9C4; background:#FDF4F3; color:#9B2C1F; }
+  button:disabled { opacity:.55; cursor:default; }
+  input, select { font:inherit; width:100%; padding:10px 11px; min-height:44px; border:1px solid var(--raya); border-radius:10px; background:#fff; color:var(--tinta); }
+  label { display:block; font-size:13.5px; color:var(--gris); margin:10px 0 4px; }
+  details { margin-top:8px; }
+  summary { cursor:pointer; font-weight:600; padding:6px 0; }
+  .texto { white-space:pre-wrap; background:var(--fondo); border-radius:10px; padding:10px; font-size:14.5px; margin:6px 0 0; overflow-wrap:anywhere; }
+  ul, ol { margin:6px 0 0; padding-left:20px; }
+  li { margin:4px 0; overflow-wrap:anywhere; }
+  .aviso { position:sticky; bottom:12px; margin-top:14px; padding:12px 14px; border-radius:12px; font-weight:600; display:none; }
+  .aviso.ok { display:block; background:#E3F4E8; color:var(--verde); border:1px solid #B9DFC6; }
+  .aviso.error { display:block; background:#FDECEA; color:#9B2C1F; border:1px solid #F0C9C4; }
+  .chico { font-size:13.5px; color:var(--gris); margin:8px 0 0; }
+  a { color:#A84303; }
+</style>
+</head>
+<body>
+<main id="app"><p>Cargando…</p></main>
+<script id="__data" type="application/json">__DATA_PLACEHOLDER__</script>
+<script>
+(function () {
+  var crudo = atob(document.getElementById('__data').textContent.trim());
+  var bytes = new Uint8Array(crudo.length);
+  for (var i = 0; i < crudo.length; i++) bytes[i] = crudo.charCodeAt(i);
+  var d = JSON.parse(new TextDecoder('utf-8').decode(bytes));
+  var app = document.getElementById('app');
+  app.textContent = '';
+
+  function el(tag, attrs, hijos) {
+    var e = document.createElement(tag);
+    for (var k in (attrs || {})) {
+      if (k === 'texto') e.textContent = attrs[k];
+      else if (k === 'clase') e.className = attrs[k];
+      else e.setAttribute(k, attrs[k]);
+    }
+    (hijos || []).forEach(function (h) { if (h) e.appendChild(h); });
+    return e;
+  }
+  function caja(titulo, hijos) {
+    return el('section', { clase: 'caja' }, [titulo ? el('h2', { texto: titulo }) : null].concat(hijos));
+  }
+  function wa(texto) { return 'https://wa.me/' + d.numero + '?text=' + encodeURIComponent(texto); }
+
+  // Encabezado
+  var chips = el('div', { clase: 'chips' }, (d.chips || []).map(function (c) { return el('span', { clase: 'chip', texto: c }); }));
+  app.appendChild(el('header', {}, [
+    el('h1', { texto: d.empresa }),
+    el('p', { clase: 'sub', texto: [d.tipo, d.lugar].filter(Boolean).join(' · ') }),
+    chips
+  ]));
+
+  // Contacto
+  var mensajes = [
+    ['Primer mensaje', d.mensajes.primero],
+    ['Seguimiento (no ha contestado)', d.mensajes.seguimiento],
+    ['Ya contestó: mandar la liga', d.mensajes.liga],
+    ['Recordar la demo de hoy', d.mensajes.recordatorio]
+  ];
+  var contacto = [];
+  if (d.numero) {
+    contacto.push(el('div', { clase: 'fila' }, [
+      el('a', { clase: 'boton wa', href: wa(mensajes[0][1]), target: '_blank', rel: 'noopener', texto: 'Abrir WhatsApp con el primer mensaje' }),
+      el('a', { clase: 'boton tel', href: 'tel:+' + d.numero, texto: 'Llamar al ' + d.telefono })
+    ]));
+    contacto.push(el('p', { clase: 'chico', texto: 'Otros mensajes ya escritos:' }));
+    contacto.push(el('div', { clase: 'fila otros' }, mensajes.slice(1).map(function (m) {
+      return el('a', { clase: 'boton', href: wa(m[1]), target: '_blank', rel: 'noopener', texto: m[0] });
+    })));
+    var ver = el('details', {}, [el('summary', { texto: 'Leer los mensajes' })]);
+    mensajes.forEach(function (m) {
+      ver.appendChild(el('p', { clase: 'chico', texto: m[0] }));
+      ver.appendChild(el('div', { clase: 'texto', texto: m[1] }));
+    });
+    contacto.push(ver);
+  } else {
+    contacto.push(el('p', { texto: 'Sin número de México válido: ' + (d.telefono_crudo || 'sin teléfono') }));
+  }
+  app.appendChild(caja('Contacto', contacto));
+
+  // Resultado
+  var aviso = el('div', { clase: 'aviso', role: 'status' });
+  var nota = el('input', { type: 'text', maxlength: '200', placeholder: 'Opcional: qué te dijo', id: 'nota' });
+  var demo = el('input', { type: 'datetime-local', id: 'demo' });
+  var lista = el('ul', {});
+  function pintarHistorial(notas) {
+    lista.textContent = '';
+    if (!notas.length) lista.appendChild(el('li', { texto: 'Todavía sin movimientos.' }));
+    notas.forEach(function (n) { lista.appendChild(el('li', { texto: n })); });
+  }
+  var botones = [];
+  function anotar(r, boton) {
+    var cuerpo = { id: d.id, t: d.t, r: r, nota: nota.value };
+    if (r === 'demo_agendada') {
+      if (!demo.value) { aviso.className = 'aviso error'; aviso.textContent = 'Pon el día y la hora de la demo.'; demo.focus(); return; }
+      cuerpo.demo = demo.value;
+    }
+    botones.forEach(function (b) { b.disabled = true; });
+    aviso.className = 'aviso'; aviso.textContent = '';
+    fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) })
+      .then(function (res) { return res.json().then(function (j) { return { ok: res.ok, j: j }; }); })
+      .then(function (x) {
+        if (!x.ok || !x.j.ok) throw new Error((x.j && x.j.error) || 'No se pudo anotar.');
+        aviso.className = 'aviso ok';
+        aviso.textContent = '✓ Anotado: ' + x.j.marca;
+        nota.value = '';
+        pintarHistorial(x.j.notas || []);
+      })
+      .catch(function (e) { aviso.className = 'aviso error'; aviso.textContent = e.message || 'No se pudo anotar. Intenta otra vez.'; })
+      .then(function () { botones.forEach(function (b) { b.disabled = false; }); });
+  }
+  function boton(r, texto, clase) {
+    var b = el('button', { type: 'button', texto: texto, clase: clase || '' });
+    b.addEventListener('click', function () { anotar(r, b); });
+    botones.push(b);
+    return b;
+  }
+  app.appendChild(caja('¿Qué pasó?', [
+    el('div', { clase: 'fila res' }, [
+      boton('wa', 'Le mandé WhatsApp'),
+      boton('llamada', 'Le llamé y contestó'),
+      boton('sin_respuesta', 'Le llamé y no contestó'),
+      boton('interesado', 'Le interesa', 'bien')
+    ]),
+    el('label', { for: 'demo', texto: 'Día y hora de la demo' }), demo,
+    el('div', { clase: 'fila res', style: 'margin-top:8px' }, [
+      boton('demo_agendada', 'Demo agendada', 'bien'),
+      boton('demo_hecha', 'Demo hecha', 'bien'),
+      boton('registrado', 'Ya se registró en la app', 'bien')
+    ]),
+    el('label', { for: 'nota', texto: 'Nota' }), nota,
+    el('div', { clase: 'fila res', style: 'margin-top:8px' }, [
+      boton('no_interesa', 'No le interesa', 'mal'),
+      boton('numero_malo', 'Número equivocado', 'mal'),
+      boton('no_contactar', 'Pidió que no lo contacten', 'mal')
+    ]),
+    aviso
+  ]));
+
+  // Guion
+  var emp = d.corto || d.empresa;
+  app.appendChild(caja('Guion de la llamada (30 segundos)', [
+    el('div', { clase: 'texto', texto: 'Hola, buen día, ¿hablo con el encargado de ' + emp + '? Soy Vlado, de HetNa CNC, un taller de router y láser en Tlaxcala. Le llamo rápido: hicimos una app para que los talleres coticen en 2 minutos con sus costos reales y manden el PDF por WhatsApp. Además le llegan solicitudes de clientes de su zona. Empezar es gratis. ¿Se la enseño en una videollamada de 10 minutos? ¿Le queda mejor mañana o pasado?' }),
+    el('details', {}, [
+      el('summary', { texto: 'Si te dice…' }),
+      el('ul', {}, [
+        el('li', { texto: '"Está caro": Empezar es gratis, con 5 cotizaciones al mes. El plan Taller cuesta $299 al mes; con un trabajo que gane por contestar más rápido ya se pagó.' }),
+        el('li', { texto: '"Ya uso Excel": Perfecto, entonces ya tiene sus costos. En la demo los pasamos a la app y mandamos su primer PDF ahí mismo.' }),
+        el('li', { texto: '"No tengo tiempo": Son 10 minutos y lo hacemos cuando le quede. ¿Le marco el sábado en la mañana?' }),
+        el('li', { texto: '"Mándame información": Mándale el mensaje "Ya contestó: mandar la liga" y anota "Le interesa".' })
+      ])
+    ]),
+    el('details', {}, [
+      el('summary', { texto: 'La demo de 10 minutos, paso a paso' }),
+      el('ol', {}, [
+        el('li', { texto: '1 min. Pregunta cómo cotiza hoy y cuánto tarda.' }),
+        el('li', { texto: '2 min. Arranque guiado: elige su máquina y dos materiales; la app pone costos típicos y él los ajusta.' }),
+        el('li', { texto: '3 min. Cotiza una pieza suya de verdad (que te mande un DXF o las medidas).' }),
+        el('li', { texto: '2 min. Saca el PDF con su logo y mándalo por WhatsApp a su propio número.' }),
+        el('li', { texto: '1 min. Enséñale las solicitudes de clientes de su zona y la prueba de 14 días.' }),
+        el('li', { texto: '1 min. Que la instale en su celular ahí mismo y queden de hablar en 10 días.' })
+      ])
+    ])
+  ]));
+
+  // Qué hacen
+  var info = [];
+  if (d.servicios) info.push(el('p', { texto: d.servicios, style: 'margin:0' }));
+  var ligas = (d.ligas || []).map(function (l) { return el('li', {}, [el('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer', texto: l.nombre })]); });
+  if (ligas.length) info.push(el('ul', {}, ligas));
+  if (info.length) app.appendChild(caja('Qué hacen', info));
+
+  // Historial
+  pintarHistorial(d.notas || []);
+  app.appendChild(caja('Historial', [lista]));
+})();
+</script>
+</body>
+</html>
