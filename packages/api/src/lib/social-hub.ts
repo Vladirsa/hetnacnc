@@ -73,6 +73,11 @@ export type ConfigSocial = {
   max_dia: number // publicaciones de feed al día por mercado (las historias no cuentan)
   separacion_h: number // horas mínimas entre publicaciones
   mercados_redes: string[] // mercados que salen en las cuentas de HETNA (por omisión sólo México)
+  // 28 nov 2026 (con permiso del dueño): cuentas propias por mercado. Lo que no es de México
+  // sólo sale en las redes de su mercado que estén aquí (p. ej. { us: ["facebook", "instagram"] }),
+  // nunca en las cuentas mexicanas; si su mercado no tiene cuentas, se queda en borrador.
+  // El flujo de n8n recibe "mercado" y publica con las credenciales de ese mercado.
+  cuentas_mercado: Record<string, Red[]>
   video_animado: boolean // videos del plan con HyperFrames (estilo «¿Máquina parada?»); apagado hasta que el dueño lo apruebe
   youtube_auto: boolean // YouTube conectado en n8n: los videos verticales salen solos como Shorts
   auto_respuestas: boolean // la IA contesta sola las preguntas frecuentes y los elogios en comentarios
@@ -93,6 +98,7 @@ const CONFIG_INICIAL: ConfigSocial = {
   max_dia: 3,
   separacion_h: 3,
   mercados_redes: ["mx"],
+  cuentas_mercado: {},
   video_animado: false,
   youtube_auto: false,
   auto_respuestas: false,
@@ -191,11 +197,31 @@ export async function leerConfig(knex: any): Promise<ConfigSocial> {
     max_dia: Number.isFinite(Number(v.max_dia)) ? Math.max(0, Math.min(12, Number(v.max_dia))) : 3,
     separacion_h: Number.isFinite(Number(v.separacion_h)) ? Math.max(0, Math.min(12, Number(v.separacion_h))) : 3,
     mercados_redes: Array.isArray(v.mercados_redes) && v.mercados_redes.length ? v.mercados_redes.filter((x: string) => x in MERCADOS) : ["mx"],
+    cuentas_mercado: limpiarCuentas(v.cuentas_mercado),
     video_animado: !!v.video_animado,
     youtube_auto: !!v.youtube_auto,
     auto_respuestas: !!v.auto_respuestas,
   }
 }
+
+// Mercados en otro idioma: nunca salen en las cuentas de México (en español), sólo en las suyas
+export const MERCADOS_IDIOMA_PROPIO = ["us", "br"]
+
+/** Redes en las que puede salir una publicación de este mercado; null = las de siempre (México). */
+export function redesDelMercado(cfg: ConfigSocial, mercado: string): Red[] | null {
+  const propias = cfg.cuentas_mercado?.[mercado] || []
+  if (propias.length) return propias
+  if (MERCADOS_IDIOMA_PROPIO.includes(mercado)) return []
+  return null
+}
+
+const limpiarCuentas = (v: any): Record<string, Red[]> =>
+  Object.fromEntries(
+    Object.entries(v && typeof v === "object" ? v : {})
+      .filter(([m]) => m !== "mx" && m in MERCADOS)
+      .map(([m, r]) => [m, (Array.isArray(r) ? r : []).filter((x: string) => x in REDES) as Red[]])
+      .filter(([, r]) => (r as Red[]).length)
+  )
 
 /** Revisa el horario que llega del panel. Devuelve el mensaje de error o null si está bien. */
 export function validarHorario(h: { desde?: unknown; hasta?: unknown } | null | undefined, actual: { desde: number; hasta: number }): string | null {
@@ -236,6 +262,7 @@ export async function guardarConfig(knex: any, c: Partial<ConfigSocial>) {
     max_dia: c.max_dia != null ? Math.max(0, Math.min(12, Number(c.max_dia) || 0)) : actual.max_dia,
     separacion_h: c.separacion_h != null ? Math.max(0, Math.min(12, Number(c.separacion_h) || 0)) : actual.separacion_h,
     mercados_redes: Array.isArray(c.mercados_redes) && c.mercados_redes.length ? (c.mercados_redes as string[]).filter((x) => x in MERCADOS) : actual.mercados_redes,
+    cuentas_mercado: c.cuentas_mercado != null ? limpiarCuentas(c.cuentas_mercado) : actual.cuentas_mercado,
     video_animado: c.video_animado != null ? !!c.video_animado : actual.video_animado,
     youtube_auto: c.youtube_auto != null ? !!c.youtube_auto : actual.youtube_auto,
     auto_respuestas: c.auto_respuestas != null ? !!c.auto_respuestas : actual.auto_respuestas,
@@ -552,6 +579,15 @@ export async function publicar(knex: any, postId: string, logger?: any, soloRede
   const n = await knex(T_POST).where({ id: postId }).whereIn("estado", ["programada", "borrador", "error", "parcial"]).whereRaw("(vence is null or vence > now())").update({ estado: "publicando", updated_at: knex.fn.now() })
   if (!n) return null
   const p = await knex(T_POST).where({ id: postId }).first()
+  // Otro idioma (EE. UU. en inglés, Brasil) o mercado con cuentas propias: sólo en sus cuentas,
+  // también al publicar a mano
+  const mercadoP = p.mercado || "mx"
+  const permitidas = mercadoP === "mx" ? null : redesDelMercado(await leerConfig(knex), mercadoP)
+  if (permitidas && !permitidas.length) {
+    await knex(T_POST).where({ id: postId }).update({ estado: "borrador", notas: `Es para ${MERCADOS[mercadoP]?.nombre || mercadoP.toUpperCase()}: conecta sus cuentas (Configuración → Cuentas por mercado) para publicarla; no sale en las de México.`, updated_at: knex.fn.now() })
+    return { estado: "borrador", resultado: p.resultado || {} }
+  }
+  if (permitidas) soloRedes = (soloRedes || permitidas).filter((r) => permitidas.includes(r))
   // Borradores viejos que la IA escribió con instrucciones internas: sus imágenes ya
   // salieron con ese texto (p. ej. "**CARRUSEL – Instagram…"). No se publican.
   const crudoTodo = [p.titulo, p.texto_base, ...Object.values(p.textos || {})].join("\n")
@@ -608,10 +644,10 @@ export async function publicar(knex: any, postId: string, logger?: any, soloRede
         : red === "pinterest"
         ? await publicarPinterest(knex, { texto, titulo: p.titulo, imagen: imagen || imagenes[0], liga })
         : red === "youtube"
-        ? await enviarAN8n(youtubeDe(texto, p.titulo, video, { largo: medio?.formato === "horizontal" }))
+        ? await enviarAN8n({ ...youtubeDe(texto, p.titulo, video, { largo: medio?.formato === "horizontal" }), mercado: p.mercado || "mx" })
         : red === "instagram_historia"
-        ? await enviarAN8n({ red: "instagram", historia: true, texto: texto || p.titulo, imagen: video ? "" : imagen || imagenes[0] || "", video, url: liga, post_id: p.id })
-        : await enviarAN8n({ red, texto, imagen, video, imagenes, url: liga, titulo: p.titulo, post_id: p.id })
+        ? await enviarAN8n({ red: "instagram", historia: true, texto: texto || p.titulo, imagen: video ? "" : imagen || imagenes[0] || "", video, url: liga, post_id: p.id, mercado: p.mercado || "mx" })
+        : await enviarAN8n({ red, texto, imagen, video, imagenes, url: liga, titulo: p.titulo, post_id: p.id, mercado: p.mercado || "mx" })
     if (esIg && r.pendiente && r.contenedor) {
       // Instagram procesa el archivo: fotos en segundos, reels hasta unos minutos.
       // Se espera un poco aquí; si no termina, el job lo publica después.
@@ -626,7 +662,7 @@ export async function publicar(knex: any, postId: string, logger?: any, soloRede
     }
     // Primer comentario con la liga medida (Facebook la deja tocar en comentarios)
     if (red === "facebook" && r.ok && r.id && (await leerConfig(knex)).primer_comentario) {
-      const c: any = await enviarAN8n({ red: "comentar", objeto: r.id, texto: p.mercado === "us" ? `👉 Get a quote or join here: ${liga}` : `👉 Cotiza o regístrate aquí: ${liga}` })
+      const c: any = await enviarAN8n({ red: "comentar", objeto: r.id, mercado: p.mercado || "mx", texto: p.mercado === "us" ? `👉 Get a quote or join here: ${liga}` : `👉 Cotiza o regístrate aquí: ${liga}` })
       r = { ...r, comentario: c.ok ? "ok" : String(c.error || "no se pudo").slice(0, 200) }
     }
     // TikTok en borrador: el texto no viaja con el video; se manda por Telegram para pegarlo
@@ -707,8 +743,15 @@ export async function publicarPendientes(knex: any, logger?: any) {
   const ritmo = { max: Number(cfg.max_dia ?? 3), separacion: Number(cfg.separacion_h ?? 3) }
   let n = 0
   for (const { id, mercado, redes, medios, fuente, origen } of listas) {
-    if (!mercadosOk.includes(mercado || "mx")) {
-      await knex(T_POST).where({ id }).update({ estado: "borrador", notas: `Es para el mercado ${String(mercado).toUpperCase()}; las cuentas son de México. Actívalo en Configuración si quieres publicarlo.`, updated_at: knex.fn.now() })
+    const m = mercado || "mx"
+    // Con cuentas propias (cuentas_mercado), sólo ahí; inglés y portugués, nunca en las de México
+    const cuentasM = m === "mx" ? null : redesDelMercado(cfg, m)
+    if (cuentasM && !cuentasM.length) {
+      await knex(T_POST).where({ id }).update({ estado: "borrador", notas: `Es para ${MERCADOS[m]?.nombre || m.toUpperCase()}: va en otro idioma y sale en sus propias cuentas, no en las de México. Conéctalas y actívalas en Configuración → Cuentas por mercado.`, updated_at: knex.fn.now() })
+      continue
+    }
+    if (!cuentasM && !mercadosOk.includes(m)) {
+      await knex(T_POST).where({ id }).update({ estado: "borrador", notas: `Es para el mercado ${String(m).toUpperCase()}; las cuentas son de México. Actívalo en Configuración si quieres publicarlo.`, updated_at: knex.fn.now() })
       continue
     }
     // Ritmo: pocas publicaciones al día y separadas (muchas seguidas se ven como spam y el algoritmo las castiga).
@@ -739,7 +782,7 @@ export async function publicarPendientes(knex: any, logger?: any) {
       await knex(T_POST).where({ id }).update({ programada_para: dentroDeHorario(new Date(), cfg.horario, zona) })
       continue
     }
-    await publicar(knex, id, logger)
+    await publicar(knex, id, logger, cuentasM || undefined)
     if (++n >= 5) break
   }
   await terminarPendientesIg(knex, logger).catch((e: Error) => logger?.warn?.(`[social] Instagram pendientes: ${e.message}`))

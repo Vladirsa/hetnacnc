@@ -866,6 +866,32 @@ function Configuracion({ datos, alGuardar }: { datos: Datos; alGuardar: () => vo
           })}
         </div>
       </div>
+      <div style={{ fontSize: 14, marginTop: 10 }}>
+        <b>Cuentas por mercado</b> — lo de EE. UU. (inglés) y Brasil (portugués) nunca sale en tus cuentas de México: sólo en sus
+        propias cuentas. Marca aquí las redes de cada mercado que ya conectaste en n8n; mientras no marques ninguna, esas
+        publicaciones se quedan en borrador.
+        {[["us", "EE. UU. (inglés)"], ["br", "Brasil (portugués)"]].map(([m, nombre]) => {
+          const actuales = (c.cuentas_mercado && c.cuentas_mercado[m]) || []
+          return (
+            <div key={m} style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 4, alignItems: "center" }}>
+              <span style={{ minWidth: 140 }}>{nombre}:</span>
+              {[["facebook", "Facebook"], ["instagram", "Instagram"], ["pinterest", "Pinterest"], ["telegram", "Telegram"], ["linkedin", "LinkedIn"]].map(([r, rn]) => (
+                <label key={r} style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                  <input
+                    type="checkbox"
+                    checked={actuales.includes(r)}
+                    onChange={(e) => {
+                      const sig = e.target.checked ? [...new Set([...actuales, r])] : actuales.filter((x) => x !== r)
+                      setC({ ...c, cuentas_mercado: { ...(c.cuentas_mercado || {}), [m]: sig } })
+                    }}
+                  />
+                  {rn}
+                </label>
+              ))}
+            </div>
+          )
+        })}
+      </div>
       <label style={{ display: "flex", gap: 8, fontSize: 14, alignItems: "center", marginTop: 6 }}>
         <input type="checkbox" checked={!!c.video_animado} onChange={(e) => setC({ ...c, video_animado: e.target.checked })} />
         Videos animados (estilo «¿Máquina parada?») para los reels y shorts del plan. Se hacen de 2 a 6 am los que salen en más de 24 h; si uno falla, sale el video de siempre
