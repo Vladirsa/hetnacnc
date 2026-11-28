@@ -122,8 +122,7 @@ const fechasMarca = (r, marca) => {
 const enSemana = (r, marca) => fechasMarca(r, marca).some(semana);
 const HOY = hoy.toISODate();
 const directos = filas.filter((r) => enSemana(r, 'WhatsApp enviado el') || enSemana(r, 'Llamada contestada el') || enSemana(r, 'Llamada sin respuesta el')).length;
-const demosHechas = filas.filter((r) => enSemana(r, 'Demo hecha el')).length;
-const demosPorVenir = filas.filter((r) => fechasMarca(r, 'Demo agendada para el').some((f) => f >= HOY)).length;
+const ligasSemana = filas.filter((r) => enSemana(r, 'Le mandé la liga de la app el')).length;
 const leInteresa = filas.filter((r) => enSemana(r, 'Le interesa (contacto directo) el')).length;
 const noInteresa = filas.filter((r) => enSemana(r, 'No le interesa (contacto directo) el')).length;
 
@@ -154,7 +153,7 @@ try {
 const pesosMx = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('es-MX');
 const contactados = enviados + directos;
 // La etapa más lejos de su meta semanal: ahí hay que meter mano
-const etapas = [['contactar talleres', contactados, 120], ['hacer demos', demosHechas, 10]];
+const etapas = [['contactar talleres', contactados, 120]];
 if (ra) etapas.push(['conseguir registros nuevos', ra.nuevos_7, 12], ['que quien prueba cotice 5 veces', activosPrueba, 7]);
 const floja = etapas.slice().sort((a, b) => a[1] / a[2] - b[1] / b[2])[0];
 const embudo = [
@@ -170,8 +169,7 @@ const embudo = [
   '',
   '<b>Contacto de la semana</b>',
   'Contactados: <b>' + contactados + '</b> (meta 120): ' + enviados + ' correos + ' + directos + ' por WhatsApp o llamada',
-  'Demos hechas: <b>' + demosHechas + '</b> (meta 10) · agendadas por venir: ' + demosPorVenir,
-  'Les interesó: ' + leInteresa + ' · No les interesó: ' + noInteresa,
+  'Les interesó: ' + leInteresa + ' · Les mandaste la liga de la app: ' + ligasSemana + ' · No les interesó: ' + noInteresa,
   '',
   floja[1] >= floja[2] ? '✅ Esta semana se cumplieron las metas de contacto.' : '👉 Lo que más falta: <b>' + floja[0] + '</b> (' + floja[1] + ' de ' + floja[2] + ').',
 ].filter((x) => x !== null);
