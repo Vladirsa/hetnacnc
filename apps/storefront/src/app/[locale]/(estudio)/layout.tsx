@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation"
 
+import { AvisoCafeDescargas } from "@/components/hetna/cafe/AvisoCafeDescargas"
 import { BarraEstudio } from "@/components/hetna/estudio/BarraEstudio"
 import { checkRegion } from "@/lib/helpers/check-region"
 
@@ -20,6 +21,8 @@ export default async function EstudioLayout({
       <main id="contenido" className="flex min-h-0 flex-1 flex-col">
         {children}
       </main>
+      {/* "Invítanos un café" después de cualquier descarga de las herramientas */}
+      <AvisoCafeDescargas />
     </div>
   )
 }

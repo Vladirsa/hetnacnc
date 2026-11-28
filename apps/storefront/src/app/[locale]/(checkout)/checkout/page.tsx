@@ -3,7 +3,7 @@ import { TS } from "@/i18n/TS"
 import { Suspense } from 'react';
 
 import { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
 import { TrackEvent } from '@/components/analytics/TrackEvent';
 import PaymentWrapper from '@/components/organisms/PaymentContainer/PaymentWrapper';
@@ -16,7 +16,7 @@ import { retrieveCart } from '@/lib/data/cart';
 import { retrieveCustomer } from '@/lib/data/customer';
 import { listCartShippingMethods } from '@/lib/data/fulfillment';
 import { listCartPaymentMethods } from '@/lib/data/payment';
-import { carritoSoloDigital } from '@/lib/hetna/tipo-ficha';
+import { carritoConDigital, carritoSoloDigital } from '@/lib/hetna/tipo-ficha';
 import { isPaypal } from '@/lib/constants';
 
 const metadataEs: Metadata = {
@@ -25,17 +25,20 @@ const metadataEs: Metadata = {
   robots: { index: false, follow: false }
 };
 
-export default async function CheckoutPage({}) {
+type Props = { params: Promise<{ locale: string }> };
+
+export default async function CheckoutPage({ params }: Props) {
+  const { locale } = await params;
   return (
     <Suspense
       fallback={<div className="container flex items-center justify-center" data-testid="checkout-page-loading"><TS>Cargando...</TS></div>}
     >
-      <CheckoutPageContent />
+      <CheckoutPageContent locale={locale} />
     </Suspense>
   );
 }
 
-async function CheckoutPageContent({}) {
+async function CheckoutPageContent({ locale }: { locale: string }) {
   const cart = await retrieveCart();
 
   if (!cart) {
@@ -48,6 +51,11 @@ async function CheckoutPageContent({}) {
     listCartPaymentMethods(cart.region?.id ?? ''),
     retrieveCustomer(),
   ]);
+  // Los diseños digitales se compran con cuenta (se entregan en Mis descargas):
+  // sin sesión, a iniciar sesión y de regreso aquí. Sólo físico: como invitado.
+  if (!customer && carritoConDigital(cart.items as any)) {
+    redirect(`/${locale}/login?volver=${encodeURIComponent(`/${locale}/checkout`)}`);
+  }
   // Sólo archivos o servicios: compra en un paso, sin dirección ni envío (tarea 4)
   const soloDigital = carritoSoloDigital(cart.items as any);
   // Logos de pago: sólo los que esta pasarela ofrece

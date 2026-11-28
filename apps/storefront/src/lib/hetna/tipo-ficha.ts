@@ -154,6 +154,13 @@ export function envioDelCarrito(items?: { product?: ProductoParaTipo | null }[] 
 export const carritoSoloDigital = (items?: { product?: ProductoParaTipo | null }[] | null): boolean =>
   envioDelCarrito(items) !== null
 
+/** ¿El carrito trae al menos un archivo digital (diseño para descargar)?
+ *  Los archivos se compran con cuenta: se entregan en "Mis descargas" y el
+ *  checkout no deja pagarlos como invitado. Un carrito sólo físico sigue
+ *  pudiendo comprar sin cuenta. */
+export const carritoConDigital = (items?: { product?: ProductoParaTipo | null }[] | null): boolean =>
+  !!items?.some((i) => !!i.product && tipoFicha(i.product) === "digital")
+
 /** Diseño para descargar (la ficha con galería de vistas, licencia y "Cómo
  *  funciona"). Los paquetes de créditos y los cursos también son digitales,
  *  pero no se descargan: conservan su ficha. */
