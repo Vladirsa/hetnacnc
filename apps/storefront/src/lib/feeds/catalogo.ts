@@ -118,6 +118,48 @@ const limpiar = (t: string | null | undefined, max: number) =>
     .trim()
     .slice(0, max)
 
+// Descripción para Google Shopping / Meta: las fichas traen renglones
+// («Material: Pino», «Qué incluye:», «- …») y al juntarlos en una línea salían
+// campos vacíos y sin puntos («Medidas: 25x15 cm Qué incluye: - - Para qué
+// sirve:…», revisión del 28 nov 2026). Cada renglón queda como frase, las
+// listas con contenido se juntan («Qué incluye: tablas, tornillos.») y los
+// campos sin dato se quitan.
+export function descripcionFeed(t: string | null | undefined, max: number) {
+  const renglones = String(t || "")
+    .replace(/<br\s*\/?>|<\/p>|<\/li>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .split(/\r?\n/)
+    .map((r) => r.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+  const viñeta = /^[-–•*·]\s*/
+  const frases: string[] = []
+  for (let i = 0; i < renglones.length; i++) {
+    const r = renglones[i]
+    if (viñeta.test(r)) {
+      const v = r.replace(viñeta, "").trim()
+      if (v) frases.push(v)
+      continue
+    }
+    const etiqueta = /^([^:]{1,40}):\s*[-–]*\s*$/.exec(r)
+    if (etiqueta) {
+      const items: string[] = []
+      while (i + 1 < renglones.length && viñeta.test(renglones[i + 1])) {
+        const v = renglones[++i].replace(viñeta, "").trim()
+        if (v) items.push(v.replace(/[.,;]+$/, ""))
+      }
+      if (items.length) frases.push(`${etiqueta[1]}: ${items.join(", ")}`)
+      continue
+    }
+    frases.push(r)
+  }
+  return frases
+    .map((f) => f.replace(/[,;:\s]+$/, ""))
+    .filter(Boolean)
+    .map((f) => (/[.!?…]$/.test(f) ? f : `${f}.`))
+    .join(" ")
+    .slice(0, max)
+}
+
 const absoluta = (u: string | null | undefined) => {
   if (!u) return ""
   if (u.startsWith("//")) return `https:${u}`
@@ -232,7 +274,7 @@ export async function armarCatalogo(
     items.push({
       id: p.id,
       titulo: limpiar(p.title, 150),
-      descripcion: limpiar(p.description || p.subtitle || p.title, 5000),
+      descripcion: descripcionFeed(p.description || p.subtitle || p.title, 5000) || limpiar(p.title, 5000),
       liga: `${SITIO}/${PAIS}/products/${encodeURIComponent(p.handle)}`,
       imagen: unicas[0],
       imagenesExtra: unicas.slice(1, 11),
