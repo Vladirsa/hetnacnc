@@ -78,8 +78,8 @@
   var mensajes = [
     ['Primer mensaje', d.mensajes.primero],
     ['Seguimiento (no ha contestado)', d.mensajes.seguimiento],
-    ['Ya contestó: mandar la liga', d.mensajes.liga],
-    ['Recordar la demo de hoy', d.mensajes.recordatorio]
+    ['Le interesa: mandar la liga', d.mensajes.liga],
+    ['¿Pudo entrar? Ofrecer ayuda', d.mensajes.ayuda]
   ];
   var contacto = [];
   if (d.numero) {
@@ -105,7 +105,6 @@
   // Resultado
   var aviso = el('div', { clase: 'aviso', role: 'status' });
   var nota = el('input', { type: 'text', maxlength: '200', placeholder: 'Opcional: qué te dijo', id: 'nota' });
-  var demo = el('input', { type: 'datetime-local', id: 'demo' });
   var lista = el('ul', {});
   function pintarHistorial(notas) {
     lista.textContent = '';
@@ -115,10 +114,6 @@
   var botones = [];
   function anotar(r, boton) {
     var cuerpo = { id: d.id, t: d.t, r: r, nota: nota.value };
-    if (r === 'demo_agendada') {
-      if (!demo.value) { aviso.className = 'aviso error'; aviso.textContent = 'Pon el día y la hora de la demo.'; demo.focus(); return; }
-      cuerpo.demo = demo.value;
-    }
     botones.forEach(function (b) { b.disabled = true; });
     aviso.className = 'aviso'; aviso.textContent = '';
     fetch(location.pathname, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) })
@@ -146,10 +141,8 @@
       boton('sin_respuesta', 'Le llamé y no contestó'),
       boton('interesado', 'Le interesa', 'bien')
     ]),
-    el('label', { for: 'demo', texto: 'Día y hora de la demo' }), demo,
     el('div', { clase: 'fila res', style: 'margin-top:8px' }, [
-      boton('demo_agendada', 'Demo agendada', 'bien'),
-      boton('demo_hecha', 'Demo hecha', 'bien'),
+      boton('liga', 'Le mandé la liga de la app', 'bien'),
       boton('registrado', 'Ya se registró en la app', 'bien')
     ]),
     el('label', { for: 'nota', texto: 'Nota' }), nota,
@@ -164,25 +157,23 @@
   // Guion
   var emp = d.corto || d.empresa;
   app.appendChild(caja('Guion de la llamada (30 segundos)', [
-    el('div', { clase: 'texto', texto: 'Hola, buen día, ¿hablo con el encargado de ' + emp + '? Soy Vlado, de HetNa CNC, un taller de router y láser en Tlaxcala. Le llamo rápido: hicimos una app para que los talleres coticen en 2 minutos con sus costos reales y manden el PDF por WhatsApp. Además le llegan solicitudes de clientes de su zona. Empezar es gratis. ¿Se la enseño en una videollamada de 10 minutos? ¿Le queda mejor mañana o pasado?' }),
+    el('div', { clase: 'texto', texto: 'Hola, buen día, ¿hablo con el encargado de ' + emp + '? Soy Vlado, de HetNa CNC, un taller de router y láser en Tlaxcala. Le llamo rápido: hicimos una app para que los talleres coticen en 2 minutos con sus costos reales y manden el PDF por WhatsApp. Además le llegan solicitudes de clientes de su zona. Empezar es gratis. ¿Le mando la liga por WhatsApp a este número para que la pruebe?' }),
     el('details', {}, [
       el('summary', { texto: 'Si te dice…' }),
       el('ul', {}, [
         el('li', { texto: '"Está caro": Empezar es gratis, con 5 cotizaciones al mes. El plan Taller cuesta $299 al mes; con un trabajo que gane por contestar más rápido ya se pagó.' }),
-        el('li', { texto: '"Ya uso Excel": Perfecto, entonces ya tiene sus costos. En la demo los pasamos a la app y mandamos su primer PDF ahí mismo.' }),
-        el('li', { texto: '"No tengo tiempo": Son 10 minutos y lo hacemos cuando le quede. ¿Le marco el sábado en la mañana?' }),
-        el('li', { texto: '"Mándame información": Mándale el mensaje "Ya contestó: mandar la liga" y anota "Le interesa".' })
+        el('li', { texto: '"Ya uso Excel": Perfecto, entonces ya tiene sus costos. Los pone una vez en la app y desde ahí cada cotización sale en 2 minutos con su PDF.' }),
+        el('li', { texto: '"No tengo tiempo": Le mando la liga y la prueba cuando pueda; la app le va diciendo qué poner. Si se atora, me escribe.' }),
+        el('li', { texto: '"Mándame información": Mándale el mensaje "Le interesa: mandar la liga" y toca "Le mandé la liga de la app".' })
       ])
     ]),
     el('details', {}, [
-      el('summary', { texto: 'La demo de 10 minutos, paso a paso' }),
+      el('summary', { texto: 'Si te pregunta cómo empezar' }),
       el('ol', {}, [
-        el('li', { texto: '1 min. Pregunta cómo cotiza hoy y cuánto tarda.' }),
-        el('li', { texto: '2 min. Arranque guiado: elige su máquina y dos materiales; la app pone costos típicos y él los ajusta.' }),
-        el('li', { texto: '3 min. Cotiza una pieza suya de verdad (que te mande un DXF o las medidas).' }),
-        el('li', { texto: '2 min. Saca el PDF con su logo y mándalo por WhatsApp a su propio número.' }),
-        el('li', { texto: '1 min. Enséñale las solicitudes de clientes de su zona y la prueba de 14 días.' }),
-        el('li', { texto: '1 min. Que la instale en su celular ahí mismo y queden de hablar en 10 días.' })
+        el('li', { texto: 'Entra con la liga y crea su cuenta: tiene 14 días con todo abierto.' }),
+        el('li', { texto: 'El arranque guiado le pide su máquina y dos materiales; la app pone costos típicos y él los ajusta.' }),
+        el('li', { texto: 'Cotiza una pieza suya de verdad y manda el PDF con su logo por WhatsApp.' }),
+        el('li', { texto: 'En "Solicitudes" ve los trabajos de clientes de su zona.' })
       ])
     ])
   ]));
