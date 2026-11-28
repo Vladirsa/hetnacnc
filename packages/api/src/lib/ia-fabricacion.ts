@@ -44,7 +44,13 @@ export const iaFabricacionEncendida = () =>
 export const FUNDADOR_CUENTA = true
 
 const PLANES_DE_PAGO = ["taller", "pro", "premium", "industrial", "master"]
+// Meses de Pro del fundador: los que entran desde el 28 nov 2026 traen
+// metadata.fundador_meses = 3; los de antes no lo traen y conservan 6.
 const MESES_FUNDADOR = 6
+const mesesFundador = (m: Record<string, any>) => {
+  const n = Number(m.fundador_meses)
+  return Number.isInteger(n) && n > 0 && n <= 24 ? n : MESES_FUNDADOR
+}
 
 export type PermisoIA = { ok: true; plan: string } | { ok: false; motivo: "sin_plan" | "sin_verificar"; plan?: string }
 
@@ -63,7 +69,7 @@ export async function permisoIA(seller: SellerPlan, leerApp: (correo: string) =>
   if (FUNDADOR_CUENTA && (m.fundador === true || m.fundador === "true")) {
     const desde = Date.parse(String(m.fundador_desde || ""))
     const hasta = new Date(Number.isNaN(desde) ? 0 : desde)
-    hasta.setMonth(hasta.getMonth() + MESES_FUNDADOR)
+    hasta.setMonth(hasta.getMonth() + mesesFundador(m))
     if (Number.isNaN(desde) || hasta.getTime() > Date.now()) return { ok: true, plan: "fundador" }
   }
 
