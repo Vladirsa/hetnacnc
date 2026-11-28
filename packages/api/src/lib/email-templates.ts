@@ -172,6 +172,13 @@ export function digitalDownloadEmailHtml({
       }</p>
       <p style="color:#666;font-size:13px;">Te adjuntamos el comprobante de entrega en PDF, con la licencia de uso y recomendaciones antes de maquinar.</p>
       <p style="font-size:14px;margin-top:16px;">¿Te sirvió? <a href="${STORE_URL}/mx/cafe" style="color:${BRAND_COLOR};font-weight:bold;">Invítanos un café ☕</a></p>
+      <p style="font-size:14px;margin:18px 0 6px;font-weight:bold;">También te puede servir</p>
+      <ul style="font-size:13.5px;padding-left:18px;margin:0;color:#333;">
+        <li><a href="${STORE_URL}/mx/cotizar" style="color:${BRAND_COLOR};">¿Quieres que te lo fabriquen?</a> Recibe propuestas de talleres CNC verificados.</li>
+        <li><a href="${STORE_URL}/mx/herramientas-cnc" style="color:${BRAND_COLOR};">CAM Studio</a>: del DXF o STL al G-code para tu router, láser o torno.</li>
+        <li><a href="${STORE_URL}/mx/servicios/cotizador-cnc" style="color:${BRAND_COLOR};">HETNA Cotizador</a>: cotiza en segundos y manda el PDF por WhatsApp.</li>
+        <li><a href="${STORE_URL}/mx/talleres/unete" style="color:${BRAND_COLOR};">Vende tus diseños en HETNA</a> con 1 % de comisión tus primeros meses.</li>
+      </ul>
     `
   )
 }

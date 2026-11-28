@@ -3,6 +3,7 @@ import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 
 import { InvitaCafe } from "@/components/hetna/cafe/InvitaCafe"
+import { OfertasHetna } from "@/components/hetna/cafe/OfertasHetna"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 
 // "Invítanos un café": la tarjeta del donativo y la vuelta de Mercado Pago
@@ -43,6 +44,8 @@ export default async function CafePagina({ searchParams }: Props) {
             <InvitaCafe variante="tarjeta" />
           </>
         )}
+        {/* Después del café (o de dar las gracias), lo que más le puede servir */}
+        <OfertasHetna origen="diseno" />
       </div>
     </main>
   )

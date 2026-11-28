@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 
 import { InvitaCafe } from "./InvitaCafe"
+import { OfertasHetna, type OrigenDescarga } from "./OfertasHetna"
 
 // Muestra "Invítanos un café" después de una descarga en los estudios 2D/3D.
 //
@@ -17,7 +18,7 @@ const LLAVE = "hetna_cafe_visto"
 const DIA_MS = 24 * 60 * 60 * 1000
 export const EVENTO_DESCARGA = "hetna:descarga"
 
-export function AvisoCafeDescargas() {
+export function AvisoCafeDescargas({ origen = "herramienta" }: { origen?: OrigenDescarga }) {
   const [visible, setVisible] = useState(false)
 
   useEffect(() => {
@@ -52,5 +53,10 @@ export function AvisoCafeDescargas() {
   }, [])
 
   if (!visible) return null
-  return <InvitaCafe variante="banner" onCerrar={() => setVisible(false)} />
+  // Junto al café, lo que HETNA ofrece (Cotizador, CAM, fabricar, muebles…): OfertasHetna
+  return (
+    <InvitaCafe variante="banner" onCerrar={() => setVisible(false)}>
+      <OfertasHetna origen={origen} compacta />
+    </InvitaCafe>
+  )
 }

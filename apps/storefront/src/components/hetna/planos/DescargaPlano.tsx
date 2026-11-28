@@ -92,7 +92,7 @@ export default function DescargaPlano({ slug, nombre, dxfs, conCuenta = false, c
         </div>
         <p className="m-0 text-[13px] text-[#6B6A63]"><T>El DXF trae las piezas ya acomodadas en hojas de 2440 × 1220 mm, una capa por letra de la lista de corte.</T></p>
         {/* "Invítanos un café" después de bajar el DXF */}
-        <AvisoCafeDescargas />
+        <AvisoCafeDescargas origen="plano" />
       </div>
     )
   }
