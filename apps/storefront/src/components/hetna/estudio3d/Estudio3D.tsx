@@ -701,7 +701,7 @@ export function Estudio3D({
           <section className="flex flex-col gap-2">
             {avisos.map((a) => (
               <p key={a} className="m-0 rounded-[10px] border border-[#5A4A2A] bg-[#2A2215] px-3 py-2 text-[12.5px] leading-snug text-[#F2D29B]">
-                {a}
+                <T>{a}</T>
               </p>
             ))}
           </section>

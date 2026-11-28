@@ -47,7 +47,7 @@ export function GeneradorFerulas() {
   const [correas, setCorreas] = useState(String(ini.correas))
   const [anchoCorrea, setAnchoCorrea] = useState(String(ini.anchoCorrea))
   const [aviso, setAviso] = useState("")
-  // "plana": se imprime plana y se moldea con calor; "forma": sale curva, en 2 mitades que cierran alrededor (Vlado, 28 nov 2026)
+  // "plana": se imprime plana y se moldea con calor; "forma": sale curva, en 2 o 3 piezas que cierran alrededor (Vlado, 28 nov 2026)
   const [forma, setFormaPedida] = useState<"plana" | "forma">("forma")
   const [angulo, setAngulo] = useState("")
   const [anchos, setAnchos] = useState<string[]>([])
@@ -103,20 +103,22 @@ export function GeneradorFerulas() {
     [tipo, lado, circ, largos, cobertura, holgura, grosor, margen, ventilacion, hueco, puente, correas, anchoCorrea, anchos, angulo]
   )
   const conForma = formaReal === "forma"
-  const r = useMemo(() => hacerFerula(opciones), [opciones])
-  // la de 2 piezas pesa más: se recalcula con las medidas "diferidas" para no trabar el teclado
+  // la plana sólo se calcula cuando es la que se va a ver y descargar
+  const r = useMemo(() => (conForma ? null : hacerFerula(opciones)), [opciones, conForma])
+  // la que tiene forma pesa más: se recalcula con las medidas "diferidas" para no trabar el teclado
   const opcionesDiferidas = useDeferredValue(opciones)
   const r3 = useMemo(() => (conForma ? hacerFerula3D(opcionesDiferidas) : null), [opcionesDiferidas, conForma])
-  // lo que se ve y se descarga en 3D: la pieza plana o las dos mitades con forma
-  const malla3d = r3 && !r3.errores.length ? r3.malla : r.malla
+  // lo que se ve y se descarga en 3D: la pieza plana o las piezas con forma
+  const malla3d = r3 ? r3.malla : r!.malla
   // con forma manda la pieza con forma (la plana sólo cuenta cuando es la que se descarga)
-  const listo = r3 ? !r3.errores.length && r3.malla.tris.length > 0 : !r.errores.length && r.malla.tris.length > 0
-  const nombreTipo = FERULAS.find((f) => f.id === tipo)?.nombre || "Férula"
+  const errores = r3 ? r3.errores : r!.errores
+  const listo = !errores.length && malla3d.tris.length > 0
+  const nombreTipo = def.nombre
   const archivo = `ferula-${tipo}${tipo === "antebrazo" ? `-${lado}` : ""}`
-  const nPiezas = r3?.piezas || 2
-  const medidas = listo ? (r3 ? `${nPiezas} piezas; armada mide ${r1(r3.medidas.ancho)} × ${r1(r3.medidas.fondo)} × ${r1(r3.medidas.alto)} mm` : `${r1(r.largo)} × ${r1(r.ancho)} × ${r1(numero(grosor))} mm`) : ""
+  const nPiezas = r3?.piezas || (art ? 3 : 2)
+  const medidas = listo ? (r3 ? `${nPiezas} piezas; armada mide ${r1(r3.medidas.ancho)} × ${r1(r3.medidas.fondo)} × ${r1(r3.medidas.alto)} mm` : `${r1(r!.largo)} × ${r1(r!.ancho)} × ${r1(numero(grosor))} mm`) : ""
   const colores = useMemo(() => (r3 && !r3.errores.length ? r3.malla.partes?.map((p, i) => ({ triangulos: p.triangulos, hex: COLORES_PIEZA[i % COLORES_PIEZA.length] })) : undefined), [r3])
-  const vista2d = useMemo(() => (listo && !conForma && !r.errores.length ? dibujoSVG(r.dibujo, "vista") : ""), [r, listo, conForma])
+  const vista2d = useMemo(() => (listo && r ? dibujoSVG(r.dibujo, "vista") : ""), [r, listo])
 
   const panel = (
     <div className="flex flex-col gap-4">
@@ -154,7 +156,7 @@ export function GeneradorFerulas() {
         titulo="Forma"
         nota={
           art
-            ? `Pasa por el ${art.nombre}: sale con forma, en ${nPiezas} piezas (la de atrás entera y las de adelante, una por tramo).`
+            ? `Pasa por el ${art.nombre}: sale con forma, con una pieza de atrás entera y piezas de adelante que dejan libre el pliegue.`
             : conForma
               ? "Sale curva con la forma del cuerpo, en 2 mitades que cierran alrededor con las correas."
               : "Se imprime plana y el profesional la moldea con calor sobre el paciente."
@@ -204,7 +206,7 @@ export function GeneradorFerulas() {
         )}
       </Seccion>
 
-      <Seccion titulo="Ajuste" nota="La cobertura es qué parte de la vuelta cubre: abierta para poder ponerla y quitarla. La holgura deja lugar al acolchado o la venda.">
+      <Seccion titulo="Ajuste" nota={conForma ? "La holgura deja lugar al acolchado o la venda." : "La cobertura es qué parte de la vuelta cubre: abierta para poder ponerla y quitarla. La holgura deja lugar al acolchado o la venda."}>
         <div className="grid grid-cols-2 gap-2">
           {!conForma && <CampoNum etiqueta="Cobertura (%)" valor={cobertura} cambiar={setCobertura} />}
           <CampoNum etiqueta="Holgura (mm)" valor={holgura} cambiar={setHolgura} />
@@ -236,13 +238,13 @@ export function GeneradorFerulas() {
         </div>
       </Seccion>
 
-      {(conForma ? [] : r.errores).map((e) => (
+      {errores.map((e) => (
         <Aviso key={e} tipo="error">
           <T>{e}</T>
         </Aviso>
       ))}
-      {/* con forma, los avisos de las 2 piezas salen junto a la vista 3D */}
-      {listo && !conForma && r.avisos.map((a) => <Aviso key={a}><T>{a}</T></Aviso>)}
+      {/* con forma, los avisos de las piezas salen junto a la vista 3D */}
+      {listo && r && r.avisos.map((a) => <Aviso key={a}><T>{a}</T></Aviso>)}
     </div>
   )
 
@@ -255,9 +257,9 @@ export function GeneradorFerulas() {
           <Datos
             filas={[
               [conForma ? "Con forma" : "Pieza plana", medidas],
-              ["Ventilación", ventilacion === "ninguna" ? "Sin huecos" : `${r3 ? r3.huecos : r.huecos} huecos`],
-              ["Correas", `${r3 ? r3.correas : r.correas} de ${r1(numero(anchoCorrea))} mm`],
-              ...(art ? ([[`Ángulo del ${art.nombre}`, `${Math.min(art.max, Math.max(art.min, numero(angulo) || art.angulo))}°`]] as [string, string][]) : []),
+              ["Ventilación", ventilacion === "ninguna" ? "Sin huecos" : `${r3 ? r3.huecos : r!.huecos} huecos`],
+              ["Correas", `${r3 ? r3.correas : r!.correas} de ${r1(numero(anchoCorrea))} mm`],
+              ...(art ? ([[`Ángulo del ${art.nombre}`, `${r3?.angulo || art.angulo}°`]] as [string, string][]) : []),
               ...(r3?.malla.partes || []).map((p, i) => [`Pieza ${i + 1}`, p.nombre] as [string, string]),
               ...(tipo === "antebrazo" ? ([["Pulgar", `Brazo ${lado}`]] as [string, string][]) : []),
             ]}
@@ -297,7 +299,7 @@ export function GeneradorFerulas() {
             )}
           </div>
         </TarjetaExport>
-        {!art && !r.errores.length && <TarjetaExport titulo="Plantilla de corte" nota="Para cortar en láser una placa termoplástica, o imprimirla en papel y probar la medida antes.">
+        {r && <TarjetaExport titulo="Plantilla de corte" nota="Para cortar en láser una placa termoplástica, o imprimirla en papel y probar la medida antes.">
           <div className="flex gap-2">
             <Boton onClick={() => descargar(`${archivo}.svg`, dibujoSVG(r.dibujo), "image/svg+xml")}>SVG</Boton>
             <Boton onClick={() => descargar(`${archivo}.dxf`, dibujoDXF(r.dibujo), "application/dxf")}>DXF</Boton>
@@ -311,7 +313,7 @@ export function GeneradorFerulas() {
         debe hacer o supervisar el profesional que indicó la férula.
       </Aviso>
       ) : (
-        <Aviso>{art ? `Cómo se pone: primero la pieza de atrás, que pasa por el ${art.nombre}; luego las de adelante, una en cada tramo, y se aprietan las correas por las ranuras. El pliegue queda libre.` : "Cómo se pone: se coloca la mitad de abajo, luego la de arriba encima y se aprietan las correas por las ranuras."} Pruébala con el acolchado o la venda que se va a usar. Lo debe revisar el profesional que indicó la férula.</Aviso>
+        <Aviso>{art ? `Cómo se pone: primero la pieza de atrás, que pasa por el ${art.nombre}; luego las de adelante y se aprietan las correas por las ranuras. El pliegue queda libre.` : "Cómo se pone: se coloca la mitad de abajo, luego la de arriba encima y se aprietan las correas por las ranuras."} Pruébala con el acolchado o la venda que se va a usar. Lo debe revisar el profesional que indicó la férula.</Aviso>
       )}
       <div className="flex flex-col gap-2 rounded-[12px] border border-[#C2560A]/50 bg-[#C2560A]/10 p-4">
         <span className="text-[15px] font-bold">¿No tienes impresora 3D?</span>
@@ -348,7 +350,7 @@ export function GeneradorFerulas() {
       panel={panel}
       diseno2d={diseno2d}
       exportacion={exportacion}
-      avisos={r3 ? [...r3.errores, ...r3.avisos] : []}
+      avisos={r3 ? r3.avisos : []}
       barra={listo ? <span>· <T>{medidas}</T></span> : null}
     />
   )

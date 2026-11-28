@@ -18,7 +18,7 @@ test("el ancho se interpola entre las estaciones", () => {
   assert.equal(anchoEn(999, e), 80)
 })
 
-for (const tipo of ["antebrazo", "dedo", "pata", "brazo", "pierna"] as TipoFerula[]) {
+for (const tipo of ["antebrazo", "dedo", "pata", "brazo", "pierna", "rodilla"] as TipoFerula[]) {
   test(`${tipo}: sale una malla cerrada con el ancho y el largo esperados`, () => {
     const o = base(tipo)
     const r = hacerFerula(o)
@@ -70,7 +70,7 @@ test("avisa si la pieza no cabe en una cama común", () => {
 })
 
 // ── Con forma ───────────────────────────────────────────────────────────────
-import { FERULAS, TALLAS, formaFerula, hacerFerula3D, medidasDeTalla, subdividir, tipoFerula } from "./ferulas"
+import { FERULAS, MAX_TRIANGULOS, TALLAS, formaFerula, hacerFerula3D, ladosAbiertos as abiertos, medidasDeTalla, subdividirCon, tipoFerula } from "./ferulas"
 
 const TODOS = FERULAS.map((f) => f.id)
 const piezasDe = (r: ReturnType<typeof hacerFerula3D>) => {
@@ -80,16 +80,6 @@ const piezasDe = (r: ReturnType<typeof hacerFerula3D>) => {
   return out
 }
 const volumen = (t: number[]) => { let v = 0; for (let i = 0; i < t.length; i += 9) v += (t[i] * (t[i + 4] * t[i + 8] - t[i + 5] * t[i + 7]) - t[i + 1] * (t[i + 3] * t[i + 8] - t[i + 5] * t[i + 6]) + t[i + 2] * (t[i + 3] * t[i + 7] - t[i + 4] * t[i + 6])) / 6; return v }
-/** lados que no están compartidos por exactamente dos triángulos (0 = malla cerrada) */
-const abiertos = (t: number[]) => {
-  const m = new Map<string, number>()
-  const k = (i: number) => `${t[i]},${t[i + 1]},${t[i + 2]}`
-  for (let i = 0; i < t.length; i += 9) for (let e = 0; e < 3; e++) { const c = k(i + e * 3) + "|" + k(i + ((e + 1) % 3) * 3); m.set(c, (m.get(c) || 0) + 1) }
-  let mal = 0
-  for (const [c, n] of m) { const [a, b] = c.split("|"); if (n !== 1 || m.get(b + "|" + a) !== 1) mal++ }
-  return mal
-}
-
 test("hay férulas de brazo, de pierna y de animal, y cada una trae sus medidas de partida", () => {
   assert.ok(TODOS.length >= 9)
   for (const g of ["brazo", "pierna", "animal"]) assert.ok(FERULAS.some((f) => f.grupo === g), g)
@@ -112,8 +102,9 @@ for (const tipo of TODOS) {
           const o = base(tipo, { ...medidasDeTalla(tipo, talla.factor), ventilacion, angulo, puente: 3.5 })
           const r = hacerFerula3D(o)
           assert.deepEqual(r.errores, [], caso)
-          assert.ok(r.piezas >= 1 && r.piezas <= 3, caso)
-          assert.ok(r.malla.tris.length / 9 < 100_000, `${caso}: ${r.malla.tris.length / 9} triángulos`)
+          if (art) assert.ok(r.piezas >= 1 && r.piezas <= 3, caso)
+          else assert.equal(r.piezas, 2, caso)
+          assert.ok(r.malla.tris.length / 9 <= MAX_TRIANGULOS, `${caso}: ${r.malla.tris.length / 9} triángulos`)
           const piezas = piezasDe(r)
           piezas.forEach((p, k) => {
             assert.ok(volumen(p) > 50, `${caso}: volumen ${volumen(p)}`)
@@ -121,7 +112,8 @@ for (const tipo of TODOS) {
           })
           // ninguna pieza se queda sin de dónde sujetarse; si salen menos piezas o correas, se avisa
           assert.ok(r.correasPorPieza.every((c) => c >= 1), `${caso}: correas por pieza ${r.correasPorPieza}`)
-          if (r.piezas < (art ? 3 : 2) || r.correas < o.correas) assert.ok(r.avisos.some((a) => /no lleva pieza|sólo caben/.test(a)), `${caso}: falta el aviso`)
+          if (r.piezas < (art ? 3 : 2)) assert.ok(r.avisos.some((a) => /no lleva pieza/.test(a)), `${caso}: falta el aviso de la pieza`)
+          if (r.correas < o.correas) assert.ok(r.avisos.some((a) => /sólo caben/.test(a)), `${caso}: falta el aviso de las correas`)
           if (talla.factor === 1 && angulo === art?.angulo) {
             assert.equal(r.piezas, art ? 3 : 2, caso)
             assert.equal(r.correas, o.correas, caso)
@@ -177,8 +169,8 @@ test("con articulación, las dos piezas de adelante no se enciman en el pliegue"
   for (const tipo of TODOS) {
     const art = tipoFerula(tipo).articulacion
     if (!art) continue
-    const p = piezasDe(hacerFerula3D(base(tipo, { angulo: art.min, ventilacion: "ninguna" })))
-    if (p.length < 3) continue
+    const p = piezasDe(hacerFerula3D(base(tipo, { ventilacion: "ninguna" })))
+    assert.equal(p.length, 3, tipo)
     const C = 3
     const celdas = new Set<string>()
     for (let i = 0; i < p[1].length; i += 3) celdas.add(`${Math.floor(p[1][i] / C)},${Math.floor(p[1][i + 1] / C)},${Math.floor(p[1][i + 2] / C)}`)
@@ -210,15 +202,75 @@ test("antebrazo con forma: dos mitades, una arriba y otra abajo, pegadas al óva
   for (const t of [A, B]) for (let i = 0; i < t.length; i += 3) {
     if (t[i + 1] > 3) continue
     n++
-    assert.ok((t[i] / a) ** 2 + ((t[i + 2] - medio) / b) ** 2 > 0.9, "punto dentro del brazo")
+    const e = (t[i] / a) ** 2 + ((t[i + 2] - medio) / b) ** 2
+    assert.ok(e > 0.9 && e < (1 + (o.grosor + 1.5) / Math.min(a, b)) ** 2, `punto fuera de la pared: ${e}`)
   }
   assert.ok(n > 50)
   const zA = A.filter((_, i) => i % 3 === 2), zB = B.filter((_, i) => i % 3 === 2)
   assert.ok(zA.reduce((m, v) => Math.min(m, v), Infinity) > medio - 8 && zB.reduce((m, v) => Math.max(m, v), -Infinity) < medio + 8)
 })
 
-test("subdividir no cambia el área", () => {
-  const area = (tt: number[]) => { let s = 0; for (let i = 0; i < tt.length; i += 9) { const u = [tt[i + 3] - tt[i], tt[i + 4] - tt[i + 1], tt[i + 5] - tt[i + 2]], v = [tt[i + 6] - tt[i], tt[i + 7] - tt[i + 1], tt[i + 8] - tt[i + 2]]; s += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2 } return s }
-  const tri = [0, 0, 0, 10, 0, 0, 0, 10, 0]
-  assert.ok(Math.abs(area(subdividir(tri, 2)) - area(tri)) < 1e-9)
+test("partir los triángulos deja la malla cerrada y ningún lado pasa del máximo", () => {
+  // un tetraedro: 4 caras que comparten todos sus lados
+  const A = [0, 0, 0], B = [40, 0, 0], C = [0, 30, 0], D = [0, 0, 20]
+  const tetra = [...A, ...C, ...B, ...A, ...B, ...D, ...B, ...C, ...D, ...C, ...A, ...D]
+  assert.equal(abiertos(tetra), 0)
+  const fina = subdividirCon(tetra, (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by) / 5)
+  assert.ok(fina.length > tetra.length)
+  assert.equal(abiertos(fina), 0)
+  for (let i = 0; i < fina.length; i += 9) for (let e = 0; e < 3; e++) { const p = i + e * 3, q = i + ((e + 1) % 3) * 3; assert.ok(Math.hypot(fina[p] - fina[q], fina[p + 1] - fina[q + 1]) <= 5 + 1e-9) }
+})
+
+// Lo que encontró la auditoría: medidas reales (no las de partida) que dejaban la malla abierta sin avisar
+test("con medidas cualesquiera sale una malla cerrada o un error claro, nunca una pieza rota", () => {
+  const casos: [TipoFerula, Partial<OpcionesFerula>][] = [
+    ["pierna", { circunferencias: [293, 389, 224], largos: [66, 185], ventilacion: "circulos", hueco: 16, margen: 7, anchoCorrea: 20 }],
+    ["pierna", { circunferencias: [308, 481, 244], largos: [83, 223] }],
+    ["rodilla", { circunferencias: [527, 328, 404], largos: [145, 181] }],
+    ["antebrazo", { circunferencias: [249, 189, 177], largos: [145, 77] }],
+    ["antebrazo", { correas: 6 }],
+    ["dedo", { largos: [38] }],
+    ["brazo", { circunferencias: [399, 428], margen: 3, correas: 0 }],
+  ]
+  // y medidas al azar (con semilla fija) a ±25 % de las de partida
+  let semilla = 12345
+  const azar = () => ((semilla = (Math.imul(semilla, 1103515245) + 12345) >>> 0) / 4294967296)
+  for (const tipo of TODOS) for (let k = 0; k < 6; k++) {
+    const m = MEDIDAS_INICIALES[tipo]
+    const v = (x: number) => Math.round(x * (0.75 + 0.5 * azar()))
+    casos.push([tipo, { circunferencias: m.circunferencias.map(v), largos: m.largos.map(v), ventilacion: (["hexagonos", "circulos", "ovalos"] as const)[k % 3], correas: 1 + Math.floor(azar() * 5) }])
+  }
+  for (const [tipo, extra] of casos) {
+    const o = base(tipo, extra)
+    const caso = `${tipo} ${JSON.stringify(extra)}`
+    const r3 = hacerFerula3D(o)
+    if (!r3.errores.length) for (const p of piezasDe(r3)) assert.equal(abiertos(p), 0, `con forma: ${caso}`)
+    else assert.equal(r3.malla.tris.length, 0, caso)
+    if (!tipoFerula(tipo).articulacion) {
+      const r = hacerFerula(o)
+      if (!r.errores.length) assert.equal(abiertos(r.malla.tris), 0, `plana: ${caso}`)
+      else assert.equal(r.malla.tris.length, 0, caso)
+    }
+  }
+})
+
+test("valores a medio teclear o absurdos dan error en vez de trabar o romper la pieza", () => {
+  const malos: Partial<OpcionesFerula>[] = [
+    { hueco: 1 }, { hueco: NaN }, { puente: 0 }, { puente: -16 }, { margen: -20 }, { margen: 0 }, { holgura: -165 }, { holgura: 1e9 },
+    { anchoCorrea: -8 }, { anchoCorrea: 1e7 }, { correas: 99 }, { grosor: NaN },
+  ]
+  for (const extra of malos) {
+    const t0 = Date.now()
+    for (const r of [hacerFerula(base("pierna", extra)), hacerFerula3D(base("pierna", extra))]) {
+      assert.ok(r.errores.length, JSON.stringify(extra))
+      assert.equal(r.malla.tris.length, 0)
+    }
+    assert.ok(Date.now() - t0 < 1000, `tardó de más: ${JSON.stringify(extra)}`)
+  }
+  // con forma no se pide cobertura (el campo ni se ve)
+  assert.deepEqual(hacerFerula3D(base("pierna", { cobertura: 0.95 })).errores, [])
+  // el ángulo fuera de rango se recorta y se avisa
+  const r = hacerFerula3D(base("codo", { angulo: 30 }))
+  assert.equal(r.angulo, 60)
+  assert.ok(r.avisos.some((a) => /se hizo a 60°/.test(a)))
 })
