@@ -6,7 +6,7 @@
 // que mandarlo al formulario.
 //
 // Sigue el mismo camino que una del formulario: revisión de HETNA (o directo a
-// los talleres si LICITACION_REVISION=0), anuncio en redes y Telegram (resumen
+// los talleres; con LICITACION_REVISION=1 primero la revisa HETNA), anuncio en redes y Telegram (resumen
 // sin datos del cliente) y la plática para completar datos
 // (lib/solicitud-conversacion) en el mismo chat. Sin correo: los avisos le
 // llegan por WhatsApp.
@@ -92,13 +92,18 @@ export async function crearSolicitudWhatsapp(knex: any, logger: any, numero: str
   await cambiarEtapa(knex, s, "nueva", { actor: "cliente", correo: false, nota: "Registrada desde WhatsApp por el Agente de HETNA." })
   await cambiarEtapa(knex, s, revision ? "en_revision" : "enviada_talleres", { actor: "sistema", correo: false })
   const folio = folioTexto(s.folio)
-  const avisados = revision ? 0 : await difundirSolicitud(knex, logger, s).catch(() => 0)
+  // Archivos que mandó por WhatsApp antes de tener solicitud (lib/solicitud-archivo-whatsapp)
+  const { pegarPendientes } = require("./solicitud-archivo-whatsapp")
+  const pegados = await pegarPendientes(knex, numero, s).catch(() => 0)
+  const sFinal = pegados ? (await knex(T_SOLICITUD).where({ id: s.id }).first()) || s : s
+  const avisados = revision ? 0 : await difundirSolicitud(knex, logger, sFinal).catch(() => 0)
   await mandarPrivado(knex, {
     texto:
       `🆕 Solicitud ${folio} registrada desde WhatsApp (${tipo === "suministro" ? "suministro" : "fabricación"})\n` +
       `+${numero}${contacto.nombre ? ` · ${contacto.nombre}` : ""}\n${trabajo.descripcion.slice(0, 400)}\n\n` +
+      (pegados ? `Con ${pegados} archivo(s) que mandó por WhatsApp.\n` : "") +
       (revision ? "Está en revisión: apruébala en el panel → Solicitudes." : `Enviada a ${avisados} ${tipo === "suministro" ? "proveedores" : "talleres"}.`),
   }).catch(() => null)
   logger?.info?.(`[solicitud-whatsapp] ${folio} registrada desde el chat de +${numero}`)
-  return { nueva: true, folio, liga: ligaPropuestas(s.token), solicitud: s }
+  return { nueva: true, folio, liga: ligaPropuestas(s.token), solicitud: sFinal, archivos: pegados }
 }
