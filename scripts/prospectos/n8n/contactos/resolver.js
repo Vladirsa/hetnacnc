@@ -2,7 +2,7 @@
 //   { status, tipo, cuerpo, anotar, id, notas, estatus }
 // GET  /webhook/hetna-contacto?id=&t=        -> la ficha (página)
 // GET  /webhook/hetna-contacto?id=&t=&r=wa   -> anota "WhatsApp enviado" (liga ✅ del Telegram)
-// POST /webhook/hetna-contacto {id,t,r,nota,demo} -> anota el resultado (botones de la ficha)
+// POST /webhook/hetna-contacto {id,t,r,nota} -> anota el resultado (botones de la ficha)
 // La liga va firmada (firma(id)); sin firma válida responde 404 y no dice si el id existe.
 // PAGINA (ficha.html) la pega generar_flujo.py antes de este código.
 const HTML = 'text/html; charset=utf-8';
@@ -32,13 +32,7 @@ const limpio = (v, max) => String(v || '').replace(/[|<>]/g, ' ').replace(/\s+/g
 function anotacion(resultado) {
   const marca = MARCAS[resultado];
   if (!marca) return { error: 'Resultado desconocido.' };
-  let texto = marca + ' ' + HOY;
-  if (resultado === 'demo_agendada') {
-    const d = String(q.demo || '').trim(); // "AAAA-MM-DDTHH:MM" del selector de fecha
-    if (!/^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}/.test(d)) return { error: 'Falta el día y la hora de la demo.' };
-    if (d.slice(0, 10) < HOY) return { error: 'La fecha de la demo ya pasó.' };
-    texto = marca + ' ' + d.slice(0, 10) + ' ' + d.slice(11, 16) + ' (anotado el ' + HOY + ')';
-  }
+  const texto = marca + ' ' + HOY;
   const nota = limpio(q.nota, 200);
   const actuales = notasDe(r.notas);
   // La misma marca del mismo día no se repite (dos toques al botón)
