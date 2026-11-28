@@ -32,9 +32,9 @@ import { claveDiseno } from "@/lib/generador/piezasTendidas"
 import { listaCorte, medidasPieza } from "@/lib/generador/planosTaller"
 import { dibujoDXF } from "@/lib/generador/vectores"
 import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
-import { cobrarDescargaMueble } from "@/lib/muebles/acciones"
+import { cobrarDescargaMueble, disenarMuebleDesdeTexto } from "@/lib/muebles/acciones"
 import { DISENOS } from "@/lib/muebles/disenos"
-import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, arbol, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
+import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, arbol, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
 
 const Mueble3D = dynamic(() => import("@/components/hetna/generador/Mueble3D"), { ssr: false })
 
@@ -70,6 +70,9 @@ export function EstudioMuebles() {
   const [espacio, setEspacio] = useState<Espacio>("diseno")
   const [categoria, setCategoria] = useState<Categoria>(() => plantillaDe(estado.plantilla).categoria)
   const [busca, setBusca] = useState("")
+  const [pedido, setPedido] = useState("")
+  const [pensando, setPensando] = useState(false)
+  const [respuestaIA, setRespuestaIA] = useState<{ texto: string; error?: boolean; login?: boolean } | null>(null)
   const [sel, setSel] = useState<number | null>(null)
   const [explotar, setExplotar] = useState(0)
   const [rayosX, setRayosX] = useState(false)
@@ -119,6 +122,24 @@ export function EstudioMuebles() {
     setExplotar(0)
     confirmar(d!.nombre, "inicio", e)
     setAjustar((n) => n + 1)
+  }
+  const disenarConIA = async () => {
+    if (pensando) return
+    setPensando(true)
+    setRespuestaIA(null)
+    const r = await disenarMuebleDesdeTexto(pedido, catalogoParaIA())
+    setPensando(false)
+    if (!r.ok) return setRespuestaIA({ texto: r.mensaje, error: true, login: r.noAutenticado })
+    const e = estadoDesdeIA(r.mueble)
+    if (!e) return setRespuestaIA({ texto: "No encontré un mueble del catálogo para eso. Prueba con otras palabras.", error: true })
+    setEstado(e)
+    setCategoria(plantillaDe(e.plantilla).categoria)
+    setSel(null)
+    setExplotar(0)
+    confirmar(e.nombre, "inicio", e)
+    setAjustar((n) => n + 1)
+    setEspacio("diseno")
+    setRespuestaIA({ texto: r.mueble.nota || `Listo: ${e.nombre}.` })
   }
   const elegirPlantilla = (id: string) => {
     const e = estadoDe(id)
@@ -308,6 +329,37 @@ export function EstudioMuebles() {
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* izquierda: plantillas y componentes */}
         <aside className="flex w-full shrink-0 flex-col gap-5 border-b border-white/[0.08] p-4 lg:w-[248px] lg:overflow-y-auto lg:border-b-0 lg:border-r">
+          <section>
+            <Titulo>Diseña con IA</Titulo>
+            <textarea
+              value={pedido}
+              onChange={(e) => setPedido(e.target.value.slice(0, 600))}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault()
+                  disenarConIA()
+                }
+              }}
+              rows={3}
+              placeholder={t("Ej.: ropero de 1.20 m de ancho con 2 puertas, estilo colonial")}
+              aria-label={t("Describe tu mueble")}
+              className="w-full resize-none rounded-[10px] border border-white/10 bg-white/[0.04] px-2.5 py-2 text-[12.5px] leading-snug text-white outline-none placeholder:text-white/35 focus:border-[#F07A1A]"
+            />
+            <button type="button" onClick={disenarConIA} disabled={pensando || pedido.trim().length < 3} className="mt-1.5 w-full rounded-[8px] bg-white/[0.08] px-3 py-2 text-[12px] font-semibold uppercase tracking-[0.16em] text-white transition hover:bg-[#F07A1A] hover:text-[#0B0E13] disabled:opacity-40">
+              {pensando ? t("Diseñando…") : t("Crear mueble")}
+            </button>
+            {respuestaIA && (
+              <p role="status" className={`m-0 mt-1.5 text-[11.5px] leading-snug ${respuestaIA.error ? "text-[#F6B8AE]" : "text-[#9FE0B5]"}`}>
+                <T>{respuestaIA.texto}</T>{" "}
+                {respuestaIA.login && (
+                  <Link href={`/${locale}/login`} className="underline">
+                    <T>Iniciar sesión</T>
+                  </Link>
+                )}
+              </p>
+            )}
+          </section>
+
           <section>
             <Titulo>Mueble</Titulo>
             <div role="tablist" aria-label={t("Categorías")} className="mb-2.5 grid grid-cols-3 gap-1 rounded-[10px] bg-white/[0.04] p-1 lg:grid-cols-2">

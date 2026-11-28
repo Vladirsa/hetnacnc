@@ -393,3 +393,37 @@ export function paqueteMaquila(m: MuebleCompleto, nombre: string, hojasTxt: stri
     .join(" ")
   return { proyecto: nombre, origen: "muebles", servicio: "router", nota: nota.slice(0, 900), piezas }
 }
+
+// ---------------------------------------------------------------------
+// Diseñar con texto: el catálogo que se le da a la IA y cómo se aplica su respuesta
+// ---------------------------------------------------------------------
+
+export function catalogoParaIA() {
+  return PLANTILLAS.map((p) => ({
+    id: p.id,
+    nombre: p.nombre,
+    nota: p.nota,
+    params: (Object.entries(p.limites) as [Param, Limite][]).map(([k, l]) => `${p.etiquetas?.[k] || k} ${l.min}–${l.max}`).join(", "),
+    frentes: p.frentes,
+  }))
+}
+
+/** Respuesta de la IA → estado del estudio (acotado a la plantilla; el estilo pone material y frentes). */
+export function estadoDesdeIA(r: { plantilla: string; nombre: string; ancho: number; alto: number; fondo: number; repisas: number; cajones: number; frente: string; estilo: string }): EstadoMueble | null {
+  const base = estadoValido({ plantilla: r.plantilla })
+  if (!base) return null
+  const p = plantillaDe(r.plantilla)
+  const estilo = ESTILOS.find((x) => x.id === r.estilo)
+  const medida = (k: Param, v: number) => (p.limites[k] && v > 0 ? v : base[k])
+  return estadoValido({
+    ...base,
+    nombre: r.nombre || base.nombre,
+    ancho: medida("ancho", r.ancho),
+    alto: medida("alto", r.alto),
+    fondo: medida("fondo", r.fondo),
+    repisas: p.limites.repisas ? r.repisas : base.repisas,
+    cajones: p.limites.cajones && r.cajones > 0 ? r.cajones : base.cajones,
+    frente: p.frentes.includes(r.frente as Frente) ? r.frente : base.frente,
+    ...(estilo ? { material: estilo.material, tirador: estilo.tirador, disenoFrente: estilo.disenoFrente } : {}),
+  })
+}

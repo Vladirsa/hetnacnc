@@ -17,6 +17,11 @@ export const storeMueblesMiddlewares: MiddlewareRoute[] = [
   },
   {
     method: ["POST"],
+    matcher: "/store/muebles/texto",
+    middlewares: [soloClientes],
+  },
+  {
+    method: ["POST"],
     matcher: "/store/muebles/imagen",
     // la imagen viaja en base64 dentro del JSON (máx. ~5 MB de imagen)
     bodyParser: { sizeLimit: "8mb" },

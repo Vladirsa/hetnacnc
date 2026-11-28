@@ -113,3 +113,16 @@ test("catálogo: más de 100 diseños listos y todos se arman sin errores", asyn
     assert.deepEqual(armar(e!).mueble.errores, [], d.nombre)
   }
 })
+
+test("IA: el catálogo lleva todas las plantillas y su respuesta se acota a la plantilla", async () => {
+  const { catalogoParaIA, estadoDesdeIA } = await import("./estudio")
+  const cat = catalogoParaIA()
+  assert.equal(cat.length, PLANTILLAS.length)
+  assert.ok(cat.every((c) => c.params.length > 0))
+  const e = estadoDesdeIA({ plantilla: "ropero", nombre: "Ropero de 3 m", ancho: 3000, alto: 2000, fondo: 0, repisas: 4, cajones: 0, frente: "puertas", estilo: "colonial" })!
+  assert.equal(e.ancho, 1200) // se acota al máximo de la plantilla
+  assert.equal(e.fondo, 580) // sin dato: la de la plantilla
+  assert.equal(e.disenoFrente, "shaker")
+  assert.deepEqual(armar(e).mueble.errores, [])
+  assert.equal(estadoDesdeIA({ plantilla: "nada", nombre: "", ancho: 0, alto: 0, fondo: 0, repisas: 0, cajones: 0, frente: "", estilo: "" }), null)
+})
