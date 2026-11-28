@@ -21,6 +21,7 @@ import { mandarPaqueteACotizador, materialRouterMDF, slugArchivo } from "@/lib/g
 import { mandarACam2D } from "@/lib/generador/aLaboratorio"
 import { FUENTES, cargarFuente } from "@/lib/generador/fuentes"
 import { textoATrazos } from "@/lib/generador/textoTrazos"
+import { GADGETS, type Valores, valoresIniciales } from "@/lib/disenador/gadgets"
 import { dibujoDXF, dibujoSVG, leerDXF, leerSVG } from "@/lib/generador/vectores"
 import {
   type Alineacion,
@@ -148,6 +149,9 @@ export function DisenadorVectorial() {
   const [cirCx, setCirCx] = useState("")
   const [cirCy, setCirCy] = useState("")
   const [proporcional, setProporcional] = useState(true)
+  // gadgets: generadores que dejan su dibujo en el diseño
+  const [gadgetId, setGadgetId] = useState(GADGETS[0].id)
+  const [valoresGadget, setValoresGadget] = useState<Record<string, Valores>>({})
   const [espacio, setEspacio] = useState(false)
 
   const svgRef = useRef<SVGSVGElement>(null)
@@ -784,6 +788,31 @@ export function DisenadorVectorial() {
     const r = unirAbiertas(abiertas, Math.max(0.05, 2 / vista.z))
     reemplazarSel(r, abiertas.map((f) => f.id))
   }
+  const gadget = GADGETS.find((g) => g.id === gadgetId) || GADGETS[0]
+  const vg: Valores = { ...valoresIniciales(gadget), ...(valoresGadget[gadget.id] || {}) }
+  const ponerGadget = async () => {
+    let fuente
+    if (gadget.fuente) {
+      try {
+        fuente = await cargarFuente(FUENTES.find((f) => f.id === fuenteId) || FUENTES[0])
+      } catch {
+        return setAviso("No se pudo cargar la fuente. Revisa tu conexión e intenta de nuevo.")
+      }
+    }
+    const r = gadget.generar(vg, fuente)
+    if (!r.trazos.length) return setAviso(r.avisos[0] || "Revisa las medidas del gadget.")
+    const formas = desdeTrazos(r.trazos, capaActiva, doc.capas.map((c) => c.id))
+    const b = cajaDe(formas)
+    if (!b) return
+    const g = nuevoId()
+    // al centro de la hoja, agrupado
+    const dx = doc.hoja.ancho / 2 - (b.x0 + b.x1) / 2, dy = doc.hoja.alto / 2 - (b.y0 + b.y1) / 2
+    const puestas = formas.map((f) => ({ ...mover(f, dx, dy), grupo: formas.length > 1 ? g : undefined }))
+    agregar(puestas)
+    setHerr("seleccionar")
+    if (r.avisos.length) setAviso(r.avisos[0])
+    setTimeout(() => ajustarVista(cajaDe(puestas)), 30)
+  }
   const cambiarCapaSel = (capa: string) => transformarSel((f) => ({ ...f, capa }))
 
   const accionNodo = (accion: "suave" | "esquina" | "partir") => {
@@ -1190,6 +1219,53 @@ export function DisenadorVectorial() {
               </Chip>
             ))}
           </div>
+        </Bloque>
+
+        <Bloque titulo="Gadgets">
+          <select value={gadget.id} onChange={(e) => setGadgetId(e.target.value)} className="campo" aria-label={t("Gadget")}>
+            {GADGETS.map((g) => (
+              <option key={g.id} value={g.id}>
+                {t(g.nombre)}
+              </option>
+            ))}
+          </select>
+          <Nota>{gadget.nota}</Nota>
+          <div className="grid grid-cols-2 gap-1.5">
+            {gadget.params.map((p) => {
+              const poner = (v: number | string | boolean) => setValoresGadget((x) => ({ ...x, [gadget.id]: { ...vg, [p.k]: v } }))
+              if (p.tipo === "num")
+                return <Num key={`${gadget.id}-${p.k}`} etiqueta={p.nombre} valor={String(vg[p.k])} sufijo={p.sufijo || ""} cambiar={(v) => Number.isFinite(num(v)) && poner(Math.min(p.max, Math.max(p.min, num(v))))} />
+              if (p.tipo === "opcion")
+                return (
+                  <label key={p.k} className="flex flex-col gap-1 text-[12px] text-[#C9D2E0]">
+                    <T>{p.nombre}</T>
+                    <select value={String(vg[p.k])} onChange={(e) => poner(e.target.value)} className="campo">
+                      {p.opciones.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {t(o.nombre)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )
+              if (p.tipo === "texto")
+                return (
+                  <label key={p.k} className="col-span-2 flex flex-col gap-1 text-[12px] text-[#C9D2E0]">
+                    <T>{p.nombre}</T>
+                    <input value={String(vg[p.k])} onChange={(e) => poner(e.target.value.slice(0, 120))} className="campo" />
+                  </label>
+                )
+              return (
+                <div key={p.k} className="col-span-2">
+                  <Casilla activo={!!vg[p.k]} cambiar={(v) => poner(v)}>
+                    <T>{p.nombre}</T>
+                  </Casilla>
+                </div>
+              )
+            })}
+          </div>
+          {gadget.fuente && <Nota>Usa la fuente elegida en la herramienta Texto.</Nota>}
+          <BotonPanel onClick={ponerGadget}>Insertar en el diseño</BotonPanel>
         </Bloque>
 
         {/* opciones de la herramienta */}
