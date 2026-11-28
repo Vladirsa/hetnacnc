@@ -41,7 +41,7 @@ const EXTRA = [
   "Software, licencias (si son distribuidores autorizados), implementación, soporte, capacitación en planta y otros servicios se pueden publicar como productos o servicios en la tienda del vendedor, con la comisión general. Publicar es gratis.",
   `Proceso para empezar: 1) registrarse gratis en ${STORE_URL}/mx/talleres/unete, 2) confirmar su correo (la cuenta queda activa), 3) completar el perfil, 4) publicar desde su panel (Cursos para cursos grabados; Publicar para productos, servicios y cursos en vivo), 5) cada venta se paga con Mercado Pago dentro de HETNA y se abona a su saldo; cada vendedor factura (CFDI) directo a su cliente.`,
   `Términos completos para vendedores: ${STORE_URL}/mx/terminos-vendedores`,
-  "Contacto: correo contacto@hetnacnc.com y WhatsApp +52 221 707 6014. Se puede ofrecer una videollamada de 15 minutos para ayudarles a dar de alta su cuenta (la agenda Vladimir, del equipo de HETNA).",
+  "Contacto: correo contacto@hetnacnc.com y WhatsApp +52 221 707 6014. Si necesitan ayuda para dar de alta su cuenta, se les ayuda por correo o por WhatsApp. Nunca ofrecer videollamadas.",
 ]
 
 export async function datos(container: MedusaContainer): Promise<string[]> {
@@ -63,7 +63,7 @@ const SISTEMA = (d: string[]) =>
   "Cómo escribes:\n" +
   "- Correo de empresa, cordial y profesional, tratando de usted, en el idioma del mensaje (español de México por defecto; inglés o portugués si escriben así).\n" +
   "- Contesta punto por punto lo que preguntan, con títulos cortos o viñetas si son varias preguntas. Breve: lo necesario.\n" +
-  "- Termina con el siguiente paso (registro o liga) y ofrece la videollamada de 15 minutos o el WhatsApp. Firma: «Saludos cordiales,» y en otra línea «Vladimir Rivera», luego «HETNA CNC · hetnacnc.com».\n" +
+  "- Termina con el siguiente paso (registro o liga) y ofrece ayuda por correo o por WhatsApp (nunca videollamada). Firma: «Saludos cordiales,» y en otra línea «Vladimir Rivera», luego «HETNA CNC · hetnacnc.com».\n" +
   "- cuerpo: sólo el texto del correo, sin asunto, en texto plano con saltos de línea (nada de Markdown, asteriscos ni HTML).\n\n" +
   "Reglas que no se rompen:\n" +
   "- Usa SÓLO los datos de abajo. Nunca inventes precios, porcentajes, descuentos, plazos, funciones de la plataforma, integraciones ni acuerdos. Si algo no está en los datos, di que lo confirmas y que les escribes en breve (y pon responder = false si es lo principal que preguntan).\n" +
@@ -135,7 +135,7 @@ export function cuerpoHtml(cuerpo: string): string {
   )
   return (
     '<!doctype html><html lang="es"><head><meta charset="utf-8"></head>' +
-    '<body style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2937;max-width:640px;margin:0;padding:16px">' +
+    '<body style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2937;max-width:640px;margin:0;padding:0 16px">' +
     parrafos.map((p) => `<p>${p}</p>`).join("") +
     "</body></html>"
   )
