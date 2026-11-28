@@ -8,6 +8,8 @@ import { EscanearPieza } from "@/components/hetna/disenar/EscanearPieza"
 import { Herramienta } from "@/components/hetna/estudio/Herramienta"
 import { JsonLd } from "@/components/hetna/JsonLd"
 import { ContarUsoHerramienta } from "@/components/hetna/estudio/ContarUsoHerramienta"
+import { PuertaCuenta } from "@/components/hetna/estudio/PuertaCuenta"
+import { retrieveCustomer } from "@/lib/data/customer"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 
 import { ESCANEAR, ESTUDIOS, SLUGS_GENERADORES, buscarHerramientaDiseno, estudioDe, type HerramientaDiseno } from "@/lib/hetna/disenar"
@@ -150,6 +152,23 @@ export default async function HerramientaDiseno({ params }: Props) {
   if (herramienta === ESCANEAR) return <EscanearPieza locale={locale} />
   if (!SLUGS.has(herramienta)) notFound()
   const h = buscarHerramientaDiseno(herramienta)
+  // Las herramientas se usan con cuenta (gratis): sin sesión, la puerta en lugar
+  // de la herramienta; el JSON-LD y el texto de abajo se quedan para Google.
+  const cliente = await retrieveCustomer().catch(() => null)
+  if (!cliente) {
+    return (
+      <>
+        {h && <JsonLd datos={datosHerramienta(h)} />}
+        <PuertaCuenta
+          locale={locale}
+          ruta={`/disenar/${herramienta}`}
+          nombre={h?.nombre || "esta herramienta"}
+          descripcion={h ? h.meta || descripcionCorta(h.descripcion) : undefined}
+        />
+        {h && <AcercaDe h={h} />}
+      </>
+    )
+  }
   // Las herramientas que ya tienen su propio estudio oscuro van tal cual; las
   // demás se pintan con el tema oscuro común (.tema-estudio, globals.css).
   return (

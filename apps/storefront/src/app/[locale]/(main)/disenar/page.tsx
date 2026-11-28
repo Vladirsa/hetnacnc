@@ -73,7 +73,7 @@ const FAQ = [
   },
   {
     p: "¿Necesito instalar algún programa o crear cuenta?",
-    r: "No necesitas instalar nada: todo corre en el navegador, también en el celular. Las herramientas 2D y la mayoría de las 3D se usan sin cuenta; para Imagen a 3D sí necesitas entrar, porque tus modelos se guardan en tu perfil.",
+    r: "No necesitas instalar nada: todo corre en el navegador, también en el celular. Sí necesitas tu cuenta, que es gratis: con ella usas todas las herramientas 2D y 3D, guardas tus diseños y descargas tus archivos.",
   },
   {
     p: "No tengo máquina, ¿quién me fabrica la pieza?",

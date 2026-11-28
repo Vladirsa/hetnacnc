@@ -2,6 +2,7 @@ import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 
+import { InvitaCafe } from "@/components/hetna/cafe/InvitaCafe"
 import { BotonDescarga } from "@/components/hetna/cuenta/BotonDescarga"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { UserNavigation } from "@/components/molecules/UserNavigation/UserNavigation"
@@ -74,6 +75,13 @@ export default async function DescargasPage({ params }: { params: Promise<{ loca
                 </li>
               ))}
             </ul>
+          )}
+
+          {/* "Invítanos un café": después de la lista de lo que ya bajó */}
+          {!!lista?.length && (
+            <div className="mt-6">
+              <InvitaCafe variante="tarjeta" />
+            </div>
           )}
         </div>
       </div>

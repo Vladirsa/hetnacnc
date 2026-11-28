@@ -1,4 +1,5 @@
 import { CUPON_BIENVENIDA, MINIMO, MONTO, pesos } from "./cupones"
+import { STORE_URL } from "./licitacion"
 
 const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || "HETNA CNC"
 const BRAND_COLOR = "#142033"
@@ -170,6 +171,7 @@ export function digitalDownloadEmailHtml({
           : "Si expiran, contáctanos y te generamos una liga nueva."
       }</p>
       <p style="color:#666;font-size:13px;">Te adjuntamos el comprobante de entrega en PDF, con la licencia de uso y recomendaciones antes de maquinar.</p>
+      <p style="font-size:14px;margin-top:16px;">¿Te sirvió? <a href="${STORE_URL}/mx/cafe" style="color:${BRAND_COLOR};font-weight:bold;">Invítanos un café ☕</a></p>
     `
   )
 }

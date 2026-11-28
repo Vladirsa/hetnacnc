@@ -3,6 +3,8 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { GeneradorCajas } from "@/components/hetna/disenar/GeneradorCajas"
+import { PuertaCuenta } from "@/components/hetna/estudio/PuertaCuenta"
+import { retrieveCustomer } from "@/lib/data/customer"
 import { esquemaCaja } from "@/lib/hetna/cajas"
 
 // Una caja de Boxes.py abierta dentro del 2D Studio (pantalla completa, con
@@ -11,7 +13,8 @@ const SITIO = "https://hetnacnc.com"
 
 type Props = { params: Promise<{ locale: string; generador: string }> }
 
-export const revalidate = 3600
+// Lee la sesión (la caja se usa con cuenta): se arma al momento
+export const dynamic = "force-dynamic"
 
 async function generateMetadataEs({ params }: Props): Promise<Metadata> {
   const { generador } = await params
@@ -31,6 +34,9 @@ export default async function PaginaCaja({ params }: Props) {
   const { generador, locale } = await params
   const e = await esquemaCaja(generador)
   if (!e) notFound()
+  // Las cajas se usan con cuenta (gratis); sin sesión, la puerta
+  const cliente = await retrieveCustomer().catch(() => null)
+  if (!cliente) return <PuertaCuenta locale={locale} ruta={`/disenar/cajas/${e.id}`} nombre={e.nombre} descripcion={e.descripcion || undefined} />
   return <GeneradorCajas esquema={e} locale={locale} />
 }
 
