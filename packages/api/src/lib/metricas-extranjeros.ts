@@ -11,7 +11,7 @@
 //
 // Uno por persona al mes (hetna_metricas_envio), respeta la baja de correos
 // (lib/baja.ts) y lleva su liga para darse de baja.
-// METRICAS_EXTRANJEROS_APAGADO=1 lo apaga; METRICAS_EXTRANJEROS_TOPE (80) por corrida.
+// METRICAS_EXTRANJEROS_APAGADO=1 lo apaga; METRICAS_EXTRANJEROS_TOPE (40 por corrida: el plan gratis de Resend permite 100 al día y hay que dejar lugar a los de pedidos).
 import { STORE_URL, T_SOLICITUD } from "./licitacion"
 import { PAISES_LATAM, T_LATAM, conteoLatam } from "./latam"
 import { cargarNombresPlanos, todosLosSlugs } from "./planos-correo"
@@ -212,7 +212,7 @@ export async function correrMetricasExtranjeros(knex: any, o: { probar?: boolean
   await asegurarEnvios(knex)
   const mes = new Date().toISOString().slice(0, 7)
   const m = await leerMetricas(knex)
-  const tope = Math.max(1, Number(process.env.METRICAS_EXTRANJEROS_TOPE) || 150)
+  const tope = Math.max(1, Number(process.env.METRICAS_EXTRANJEROS_TOPE) || 40)
   const ext = (await destinatariosExtranjeros(knex)).map((d) => ({ ...d, segmento: "extranjero" as Segmento }))
   const vistos = new Set(ext.map((d) => d.correo))
   let lista = [...ext, ...(await destinatariosNacionales(knex)).filter((d) => !vistos.has(d.correo))]

@@ -1,0 +1,59 @@
+# Estrategia de continuidad: qué pasa sola con cada cliente y cada taller
+
+Todo esto corre solo en el servidor (jobs en `packages/api/src/jobs`).
+Reglas para todos los mensajes:
+- Correos: nunca a quien se dio de baja, y cada uno lleva su liga de baja.
+- WhatsApp: sólo a quien nos escribió o verificó su número, y nunca a quien escribió BAJA.
+
+## Clientes (quien compra o pide fabricación)
+
+| Momento | Qué recibe | Canal | Job |
+|---|---|---|---|
+| Pide precio al instante en /cotizar y no manda solicitud | Seguimiento a los 2 y 7 días; estimados grandes → aviso a ti | Correo + Telegram | `reactivar-estimados` |
+| Manda su solicitud (página o WhatsApp) | Plática formal que completa los datos; archivos por WhatsApp a su solicitud; cierre con gracias, cupón y opinión | WhatsApp | `solicitud-whatsapp`, `solicitud-conversacion` |
+| Llega una propuesta o una pregunta de un taller | Aviso con la liga para comparar o contestar (puede contestar por WhatsApp) | WhatsApp + correo + celular | al momento |
+| Deja algo en el carrito | A las 3 h y al día siguiente (con `CARRITO_CUPON` si existe) | Correo + celular + WhatsApp | `abandoned-cart-reminder` |
+| Cuenta nueva sin compras (3 a 10 días) | Primeros pasos y cupón de bienvenida | Correo | `marketing-automatico` |
+| 7 días después de registrarse | Encuesta «¿nos recomendarías?» | Correo | `encuesta-opiniones` |
+| Compró | Califica lo que compraste | Correo | `review-request-reminder` |
+| 10 a 20 días después de comprar | Recompra (productos que van con lo que compró) | Correo | `marketing-automatico` |
+| 60 a 120 días sin comprar | Reactivación con lo nuevo | Correo | `marketing-automatico` |
+| Cada semana (si hay 3 productos nuevos o más) | Novedades | Correo | `marketing-automatico` |
+| Recomendó a un amigo que compró | Su cupón | Correo | `recomienda-recompensas` |
+| Usa las herramientas de diseño o CAM | Diseño sin bajar, créditos por acabarse, plan que le falta | Correo | `disenos-correos`, `cam-correos` |
+| Día 3 de cada mes | «Así vamos creciendo» con cifras reales | Correo | `metricas-extranjeros` |
+
+## Talleres y proveedores
+
+| Momento | Qué recibe | Canal | Job |
+|---|---|---|---|
+| Se registró y no confirmó su correo | Liga de confirmar los días 1, 3 y 7; a ti, la lista de talleres a medio registro | Correo + Telegram | `alta-recordatorios` |
+| Llenó «Únete» y no creó su cuenta | «Así vamos creciendo» con sus ventajas | Correo mensual | `metricas-extranjeros` |
+| Aprobado y sin productos | «Publica tu primer producto» | Correo | `primer-producto` |
+| Perfil incompleto | «Completa tus datos» (máximo uno cada 7 días; para si no avanza) | Correo + WhatsApp | `datos-faltantes` |
+| Sin precios de acabados | Campaña «pon tus precios» y recordatorio | Correo | `campana-precios-talleres` |
+| Llega una solicitud que encaja | Aviso al momento; a las 2 h sin propuestas, recordatorio | Correo + celular + WhatsApp | difusión, `respuesta-rapida` |
+| Contesta rápido y casi todo | Puntos: se entera antes de los trabajos nuevos e insignias para el cliente | Panel | al momento |
+| Prueba del Cotizador | Bienvenida, «te quedan 4 días», «terminó tu prueba», «ya usaste tus 5 cotizaciones» | Correo | `cotizador-correos` |
+| Usa el Cotizador con sus clientes | Seguimientos, último aviso, anticipo pendiente, gracias + reseña, reactivación | Correo (WhatsApp en «Cola de hoy») | `cotizador-marketing` |
+| Taller o proveedor extranjero pre-registrado | «Así vamos creciendo» en su idioma, con la liga de su país | Correo mensual | `metricas-extranjeros` |
+
+## El Agente de WhatsApp
+
+- **Atiende** a quien escribe: identifica quién es, pregunta lo técnico, propone y cierra con un siguiente paso.
+- **Con talleres** sigue el guion del Cotizador.
+- **Con clientes** registra la solicitud (fabricación o suministro), con sus archivos.
+- **Ve la cuenta de quien escribe:** perfil incompleto, carrito y propuestas.
+- **Aprende solo** (job `agente-mejora`, 7:13 de la mañana):
+  - una IA revisora califica las pláticas de ayer y le deja hasta 6 lecciones que aplica desde ese momento;
+  - a Telegram te llega el resumen: pláticas, calificación, solicitudes, registros y la peor plática para que la revises.
+- **Da seguimiento:** si el cliente dejó de contestar hace unas 20 h, le escribe una vez retomando donde se quedó. Es dentro de las 24 h en que WhatsApp lo permite; `AGENTE_SEGUIMIENTO=off` lo apaga.
+
+## Límite que hay que cuidar
+
+El plan gratis de Resend permite **100 correos al día**, y ahí también salen los de pedidos y contraseñas. Cada campaña tiene su tope diario:
+- marketing: 80;
+- métricas: 40;
+- perfil: 60.
+
+En un día con mucho movimiento pueden pasar de 100, y Resend dejaría de mandar los correos importantes. Con más de unos cientos de clientes y talleres registrados conviene pasar a un plan de pago de Resend o bajar los topes.
