@@ -119,3 +119,13 @@ export function zipPorColor(partes: ParteColor[], base: string): Uint8Array {
   )
   return zipSync(archivos)
 }
+
+/** ZIP con un STL por pieza (férulas en varias piezas…): cada una se imprime por separado. */
+export function zipPorPieza(m: Malla, base: string): Uint8Array {
+  const archivos: Record<string, Uint8Array> = {}
+  const limpio = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+  separarPartes(m).forEach((p, i) => {
+    if (p.tris.length >= 9) archivos[`${base}-${i + 1}-${limpio(p.nombre) || "pieza"}.stl`] = new Uint8Array(mallaSTL({ tris: p.tris, avisos: [] }))
+  })
+  return zipSync(archivos)
+}

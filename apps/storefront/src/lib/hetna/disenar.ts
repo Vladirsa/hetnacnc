@@ -106,14 +106,14 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
   },
   {
     slug: "ferulas-3d",
-    nombre: "Férulas termoformables",
-    texto: "Férulas ventiladas a la medida para mano, muñeca, dedo o pata de perro y gato: se imprimen planas y se moldean con calor.",
+    nombre: "Férulas a la medida",
+    texto: "Férulas ventiladas a la medida para brazo, codo, mano, pierna, rodilla, tobillo o pata de perro y gato: salen con la forma del cuerpo, en 2 o 3 piezas.",
     icono: "generador",
     acceso: "gratis",
-    titulo: "Férulas impresas en 3D a la medida: generador de férulas termoformables (STL)",
+    titulo: "Férulas impresas en 3D a la medida: generador para persona, perro y gato (STL)",
     descripcion:
-      "Para fisioterapeutas, terapeutas de mano, ortopedistas y veterinarios: mete las medidas del paciente y descarga la férula ventilada en STL para imprimir plana y moldear con calor. Antebrazo y muñeca con hueco para el pulgar, dedo y pata de perro o gato, con ventilación en panal, óvalos o círculos y ranuras para velcro. Si no tienes impresora, un taller de HETNA la imprime.",
-    meta: "Generador de férulas ventiladas para impresión 3D: antebrazo, muñeca, dedo y pata de mascota a la medida. Se imprimen planas y se moldean con calor.",
+      "Para fisioterapeutas, terapeutas de mano, ortopedistas y veterinarios: mete las medidas del paciente y descarga la férula ventilada en STL. Nueve tipos: antebrazo y muñeca, dedo, brazo, brazo con codo, pierna, rodilla, tobillo y pie, pata recta y pata trasera con corvejón. Sale con la forma del cuerpo en 2 o 3 piezas que cierran con velcro (los tipos rectos también planos, para moldear con calor), con ventilación en panal, óvalos o círculos. Si no tienes impresora, un taller de HETNA la imprime.",
+    meta: "Generador de férulas ventiladas para impresión 3D a la medida: brazo, codo, muñeca, dedo, pierna, rodilla, tobillo y pata de perro o gato, con la forma del cuerpo.",
   },
   {
     slug: "rompecabezas",
