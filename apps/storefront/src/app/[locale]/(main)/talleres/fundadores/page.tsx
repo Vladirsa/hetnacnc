@@ -7,16 +7,17 @@ import { listarTalleres } from "@/lib/hetna/talleres"
 
 const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/talleres/fundadores" },
-  title: "Talleres fundadores: 6 meses de plan Pro gratis",
+  title: "Talleres fundadores: 3 meses de plan Pro gratis y $299 de por vida",
   description:
-    "Únete a la red de talleres CNC de HETNA. Los primeros 30 talleres reciben la insignia de Taller fundador y 6 meses de plan Pro gratis.",
+    "Únete a la red de talleres CNC de HETNA. Los primeros 30 talleres reciben la insignia de Taller fundador, 3 meses de plan Pro gratis y después el plan Taller a $299 al mes congelado de por vida.",
 }
 
 const CUPO = 30
 
 const BENEFICIOS = [
   ["★", "Insignia de Taller fundador", "Para siempre en tu perfil. Los clientes ven que estuviste desde el inicio."],
-  ["⬆", "6 meses de plan Pro gratis", "Tus propuestas salen primero cuando un cliente compara cotizaciones."],
+  ["⬆", "3 meses de plan Pro gratis", "Tus propuestas salen primero cuando un cliente compara cotizaciones."],
+  ["🔒", "Plan Taller a $299 de por vida", "Al terminar los 3 meses, el plan Taller te queda en $299 al mes para siempre, aunque el precio suba después."],
   ["✉", "Solicitudes de clientes", "Recibes trabajos de corte, maquinado y diseño de todo México sin buscar clientes."],
   ["🏭", "Tu mini-sitio de taller", "Portada, logo, galería de trabajos, máquinas, materiales y catálogo de productos."],
   ["💳", "Cobras dentro de HETNA", "El cliente paga con Mercado Pago; tú empiezas cuando el pago está confirmado."],
@@ -36,7 +37,7 @@ export default async function FundadoresPage() {
             <TS>Sé uno de los primeros</TS> {CUPO} <TS>talleres fundadores</TS>
           </h1>
           <p className="mt-4 max-w-2xl text-lg text-white/75">
-            <TS>Registra tu taller gratis, recibe solicitudes de clientes y llévate</TS> <strong className="text-white"><TS>6 meses de plan Pro sin costo</TS></strong> <TS>y la insignia de Taller fundador.</TS>
+            <TS>Registra tu taller gratis, recibe solicitudes de clientes y llévate</TS> <strong className="text-white"><TS>3 meses de plan Pro sin costo</TS></strong><TS>, la insignia de Taller fundador y el plan Taller a $299 al mes congelado de por vida.</TS>
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-4">
             <LocalizedClientLink href="/talleres/unete" className="rounded-xl bg-[#C2560A] px-7 py-3.5 text-lg font-semibold text-white hover:brightness-110">
@@ -79,7 +80,8 @@ export default async function FundadoresPage() {
             <p className="font-bold text-[#142033]"><TS>Condiciones</TS></p>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               <li><TS>Cupo para los primeros</TS> {CUPO} <TS>talleres verificados.</TS></li>
-              <li><TS>El plan Pro gratis dura 6 meses a partir de la activación; después puedes seguir en el plan gratuito o contratar uno.</TS></li>
+              <li><TS>El plan Pro gratis dura 3 meses a partir de la activación. Después puedes seguir en el plan gratuito o contratar el plan Taller a $299 al mes: ese precio queda congelado para ti mientras mantengas tu suscripción.</TS></li>
+              <li><TS>Los talleres que ya eran fundadores antes del 28 de noviembre de 2026 conservan sus 6 meses de plan Pro gratis.</TS></li>
               <li><TS>La insignia de Taller fundador se queda para siempre.</TS></li>
               <li><TS>Los tratos y pagos con clientes de HETNA se hacen dentro de la plataforma.</TS></li>
             </ul>
