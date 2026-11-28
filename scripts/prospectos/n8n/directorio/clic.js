@@ -21,7 +21,7 @@ const digitos = (v) => String(v || '').split('').filter((c) => c >= '0' && c <= 
 let num = digitos(r.whatsapp) || digitos(r.telefono);
 if (num.length === 10 && (r.pais === 'México' || r.pais === 'Mexico')) num = '52' + num;
 if (num.length === 13 && num.startsWith('521')) num = '52' + num.slice(3);
-const textoWa = 'Hola, soy Vladimir de HETNA CNC. Vi que revisaron la información que les mandamos por correo. ¿Les ayudo a registrar su taller? Toma 5 minutos y como taller fundador tienen 6 meses del plan Pro gratis.';
+const textoWa = 'Hola, soy Vladimir de HETNA CNC. Vi que revisaron la información que les mandamos por correo. ¿Les ayudo a registrar su taller? Toma 5 minutos y como taller fundador tienen 3 meses del plan Pro gratis y después el plan Taller a $299 al mes de por vida.';
 const ligaWa = num.length >= 11 && num.length <= 13 ? 'https://wa.me/' + num + '?text=' + encodeURIComponent(textoWa) : '';
 const aviso = [
   '👀 ' + r.empresa + ' abrió tu correo y está viendo la página ahora',

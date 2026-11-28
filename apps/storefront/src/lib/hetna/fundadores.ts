@@ -2,14 +2,20 @@
 // La marca de fundador vive en los datos extra (metadata) del taller en Mercur:
 //   fundador: true | false
 //   fundador_desde: fecha en que se marcó
-//   plan_pro_hasta: fecha en que termina el plan Pro gratis (6 meses)
+//   plan_pro_hasta: fecha en que termina el plan Pro gratis
+//   fundador_meses: meses de Pro gratis que se le dieron (3 desde el 28 nov 2026;
+//     los fundadores de antes no lo tienen y conservan sus 6 meses)
+//   precio_taller_congelado_mxn: precio del plan Taller que se le respeta de por vida
 // Quien llama a marcar/quitar/listarAdmin debe haber verificado antes que es administrador.
 
 import { db } from "@/lib/foro/db"
 import { urlBackend } from "@/lib/publicidad/sesion"
 
 export const CUPO = 30
-export const MESES_PRO = 6
+// Cambio del 28 nov 2026 (plan "primeros 100 talleres"): 3 meses de Pro gratis y
+// después el plan Taller a $299 congelado. Los que ya eran fundadores siguen con 6.
+export const MESES_PRO = 3
+export const PRECIO_TALLER_CONGELADO = 299
 export const DIAS_AVISO = 30
 
 type Cabeceras = Record<string, string>
@@ -122,6 +128,8 @@ export async function marcar(h: Cabeceras, id: string): Promise<Res<{ vence: str
       fundador: true,
       fundador_desde: ahora.toISOString(),
       plan_pro_hasta: vence.toISOString(),
+      fundador_meses: MESES_PRO,
+      precio_taller_congelado_mxn: PRECIO_TALLER_CONGELADO,
     })
     if (!ok) return { ok: false, error: "No se pudo guardar el cambio en el taller." }
     // Si se vuelve a marcar, que el aviso de vencimiento pueda salir otra vez.

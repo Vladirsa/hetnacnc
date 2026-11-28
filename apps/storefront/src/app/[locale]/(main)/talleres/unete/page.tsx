@@ -35,6 +35,10 @@ const metadataEs: Metadata = {
 // fundador) salen de la base: no se inventa ninguno.
 
 const CUPO_FUNDADORES = 30
+// Decisión de Vlado (28 nov 2026, plan "primeros 100 talleres"): los conteos
+// de la red no se enseñan mientras son chicos, porque un número bajo espanta
+// más de lo que convence. Salen solos cuando la red llega a este tamaño.
+const MIN_TALLERES_VISIBLE = 20
 
 const COMO_GANAS = [
   ["Proyectos de fabricación", "Clientes que ya decidieron fabricar y buscan quién lo haga: piezas, letreros, muebles, refacciones."],
@@ -65,6 +69,7 @@ export default async function UneteTallerPage() {
   const verificados = talleres.filter((t) => t.verificado).length
   const quedanFundador = Math.max(CUPO_FUNDADORES - talleres.filter((t) => t.fundador).length, 0)
   const estados = new Set(talleres.map((t) => t.perfil.estado).filter(Boolean)).size
+  const redVisible = talleres.length >= MIN_TALLERES_VISIBLE
 
   return (
     <main className="w-full bg-[#FAF9F6]">
@@ -181,21 +186,21 @@ export default async function UneteTallerPage() {
               </div>
             ))}
           </div>
-          {(talleres.length > 0 || abiertos.total > 0) && (
+          {(redVisible || abiertos.total > 0) && (
             <dl className="mt-6 flex flex-wrap gap-x-10 gap-y-3 border-t border-white/10 pt-5">
-              {talleres.length > 0 && (
+              {redVisible && (
                 <div>
                   <dt className="text-xs uppercase tracking-wider text-white/60"><TS>Talleres en la red</TS></dt>
                   <dd className="text-2xl font-extrabold"><TS>{talleres.length}</TS></dd>
                 </div>
               )}
-              {verificados > 0 && (
+              {redVisible && verificados > 0 && (
                 <div>
                   <dt className="text-xs uppercase tracking-wider text-white/60"><TS>Verificados</TS></dt>
                   <dd className="text-2xl font-extrabold"><TS>{verificados}</TS></dd>
                 </div>
               )}
-              {estados > 0 && (
+              {redVisible && estados > 0 && (
                 <div>
                   <dt className="text-xs uppercase tracking-wider text-white/60"><TS>Estados</TS></dt>
                   <dd className="text-2xl font-extrabold"><TS>{estados}</TS></dd>
@@ -211,7 +216,7 @@ export default async function UneteTallerPage() {
           )}
           {quedanFundador > 0 && (
             <p className="mt-6 rounded-xl bg-[#C2560A] px-4 py-3 text-sm font-semibold">
-              <TS>{`Quedan ${quedanFundador} de ${CUPO_FUNDADORES} lugares de Taller fundador: insignia permanente y 6 meses de plan Pro gratis.`}</TS><TS>{" "}</TS>
+              <TS>{`Quedan ${quedanFundador} de ${CUPO_FUNDADORES} lugares de Taller fundador: insignia permanente, 3 meses de plan Pro gratis y después el plan Taller a $299 al mes congelado de por vida.`}</TS><TS>{" "}</TS>
               <LocalizedClientLink href="/talleres/fundadores" className="underline">
                 <TS>Ver detalles</TS>
               </LocalizedClientLink>
