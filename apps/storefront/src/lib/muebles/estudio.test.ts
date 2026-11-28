@@ -4,7 +4,7 @@ import { test } from "node:test"
 
 import { listaCorte } from "@/lib/generador/planosTaller"
 
-import { PLANTILLAS, acomodarMueble, arbol, areaM2, armar, estadoDe, estadoValido, paqueteMaquila } from "./estudio"
+import { ESTILOS, PLANTILLAS, acomodarMueble, arbol, areaM2, armar, estadoDe, estadoValido, paqueteMaquila } from "./estudio"
 
 const HOJA = { largo: 2440, ancho: 1220, separacion: 8, margen: 10, conVeta: false, etiquetas: false }
 
@@ -13,9 +13,12 @@ test("cada plantilla arma un mueble sin errores, con sus medidas, y cabe en hoja
     const e = estadoDe(p.id)
     const { mueble } = armar(e)
     assert.deepEqual(mueble.errores, [], p.id)
-    assert.ok(mueble.piezas.length >= 5, p.id)
-    assert.ok(Math.abs(mueble.medidas.ancho - e.ancho) <= 1, `${p.id} ancho ${mueble.medidas.ancho}`)
-    assert.ok(Math.abs(mueble.medidas.alto - e.alto) <= 1, `${p.id} alto ${mueble.medidas.alto}`)
+    assert.ok(mueble.piezas.length >= 4, p.id)
+    // los gabinetes miden lo que se pide (la cama y las cocinas crecen por sus holguras y muros)
+    if (p.limites.ancho && p.limites.alto && !p.cocina && !["cama", "mampara", "mostrador", "kiosko", "exhibidor"].includes(p.id)) {
+      assert.ok(Math.abs(mueble.medidas.ancho - e.ancho) <= 1, `${p.id} ancho ${mueble.medidas.ancho}`)
+      assert.ok(Math.abs(mueble.medidas.alto - e.alto) <= 1, `${p.id} alto ${mueble.medidas.alto}`)
+    }
     const a = acomodarMueble(mueble, HOJA)
     assert.deepEqual(a.noCaben, [], p.id)
     assert.equal(a.piezas, mueble.piezas.length, p.id)
@@ -25,14 +28,37 @@ test("cada plantilla arma un mueble sin errores, con sus medidas, y cabe en hoja
   }
 })
 
-test("en los límites de cada plantilla el mueble sigue saliendo bien", () => {
-  for (const p of PLANTILLAS)
+test("en los límites de cada plantilla el mueble sigue saliendo bien (y con cada unión)", () => {
+  for (const p of PLANTILLAS) {
     for (const k of ["min", "max"] as const) {
-      const e = { ...estadoDe(p.id), ancho: p.limites.ancho[k], alto: p.limites.alto[k], fondo: p.limites.fondo[k] }
+      const e = { ...estadoDe(p.id) }
+      for (const [param, l] of Object.entries(p.limites)) (e as Record<string, unknown>)[param] = l![k]
       const { mueble } = armar(e)
       assert.deepEqual(mueble.errores, [], `${p.id} ${k}`)
-      assert.ok(mueble.piezas.length >= 5, `${p.id} ${k}`)
+      assert.ok(mueble.piezas.length >= 4, `${p.id} ${k}`)
+      assert.deepEqual(acomodarMueble(mueble, HOJA).noCaben, [], `${p.id} ${k} hojas`)
     }
+    for (const union of ["minifix", "confirmat", "espiga"] as const) assert.deepEqual(armar({ ...estadoDe(p.id), union }).mueble.errores, [], `${p.id} ${union}`)
+  }
+})
+
+test("estilos: cada uno arma la cocina y el ropero sin errores", () => {
+  for (const est of ESTILOS)
+    for (const id of ["cocina-l", "ropero", "comoda"]) {
+      const e = { ...estadoDe(id), material: est.material, tirador: est.tirador, disenoFrente: est.disenoFrente }
+      assert.deepEqual(armar(e).mueble.errores, [], `${est.id} ${id}`)
+    }
+})
+
+test("cocinas: con su cuarto (tramos girados), sin altos y con isla", () => {
+  const l = armar(estadoDe("cocina-l"))
+  assert.equal(l.escena?.colocacion.length, 2)
+  const u = armar(estadoDe("cocina-u"))
+  assert.equal(u.escena?.colocacion.length, 3)
+  const isla = armar(estadoDe("cocina-isla"))
+  assert.ok(isla.mueble.piezas.some((p) => /isla/i.test(p.nombre)))
+  const sinAltos = armar({ ...estadoDe("cocina-recta"), conAltos: false })
+  assert.ok(sinAltos.mueble.piezas.length < armar(estadoDe("cocina-recta")).mueble.piezas.length)
 })
 
 test("cambiar una medida cambia las piezas; más repisas, más piezas", () => {

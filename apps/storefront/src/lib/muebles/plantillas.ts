@@ -1,0 +1,125 @@
+// Plantillas de tableros del estudio de muebles que no son un gabinete: cama,
+// escritorio y los muebles de negocio (mostrador, exhibidor de repisas, kiosko
+// y mampara). Cada una arma la lista de tableros a escala; las uniones, barrenos,
+// canto y herrajes los pone el mismo motor de siempre (muebleCompleto).
+//
+// Ejes: X ancho, Y fondo (0 = frente), Z alto (0 = piso). Medidas en mm.
+// Medidas de inicio: las comunes en carpintería de melamina y en stands
+// desarmables (mostrador a 1 m, mampara de 2 m, cabecera de 1.1 m, etc.).
+import type { TableroC } from "@/lib/generador/componentes"
+
+const r1 = (n: number) => Math.round(n * 10) / 10
+
+/** Cama: cabecera, piecera, largueros, travesaño al centro y base del colchón en dos tableros. */
+export function cama(o: { colchonAncho: number; colchonLargo: number; altoCabecera: number; e: number }): TableroC[] {
+  const e = o.e
+  const W = r1(o.colchonAncho + 2 * e + 10) // 5 mm de holgura por lado
+  const L = r1(o.colchonLargo + 2 * e + 10)
+  const zBase0 = 120, zBase1 = 340 // largueros: el colchón queda a unos 35 cm del piso
+  const mid = W / 2
+  return [
+    { nombre: "Cabecera", plano: "frontal", rol: "estructura", x0: 0, x1: W, y0: L - e, y1: L, z0: 0, z1: o.altoCabecera },
+    { nombre: "Piecera", plano: "frontal", rol: "estructura", x0: 0, x1: W, y0: 0, y1: e, z0: 0, z1: 420 },
+    { nombre: "Larguero izquierdo", plano: "lateral", rol: "estructura", x0: 0, x1: e, y0: e, y1: L - e, z0: zBase0, z1: zBase1 },
+    { nombre: "Larguero derecho", plano: "lateral", rol: "estructura", x0: W - e, x1: W, y0: e, y1: L - e, z0: zBase0, z1: zBase1 },
+    { nombre: "Travesaño central", plano: "lateral", rol: "estructura", x0: r1(mid - e / 2), x1: r1(mid + e / 2), y0: e, y1: L - e, z0: zBase0, z1: zBase1 },
+    { nombre: "Base izquierda", plano: "horizontal", rol: "estructura", x0: e, x1: r1(mid - e / 2), y0: e, y1: L - e, z0: zBase1 - e, z1: zBase1 },
+    { nombre: "Base derecha", plano: "horizontal", rol: "estructura", x0: r1(mid + e / 2), x1: W - e, y0: e, y1: L - e, z0: zBase1 - e, z1: zBase1 },
+  ]
+}
+
+/** Escritorio: cubierta, dos costados, pedestal con repisa y faldón trasero. */
+export function escritorio(o: { ancho: number; fondo: number; alto: number; e: number }): TableroC[] {
+  const { ancho: A, fondo: F, alto: H, e } = o
+  const xp = r1(Math.max(A * 0.55, A - 450)) // pedestal de ~40 cm a la derecha
+  return [
+    { nombre: "Cubierta", plano: "horizontal", rol: "estructura", x0: 0, x1: A, y0: 0, y1: F, z0: H - e, z1: H },
+    { nombre: "Costado izquierdo", plano: "lateral", rol: "estructura", x0: 0, x1: e, y0: 0, y1: F, z0: 0, z1: H - e },
+    { nombre: "Costado del pedestal", plano: "lateral", rol: "estructura", x0: xp, x1: xp + e, y0: 0, y1: F, z0: 0, z1: H - e },
+    { nombre: "Costado derecho", plano: "lateral", rol: "estructura", x0: A - e, x1: A, y0: 0, y1: F, z0: 0, z1: H - e },
+    { nombre: "Piso del pedestal", plano: "horizontal", rol: "estructura", x0: xp + e, x1: A - e, y0: 0, y1: F, z0: 60, z1: 60 + e },
+    { nombre: "Repisa del pedestal", plano: "horizontal", rol: "estructura", x0: xp + e, x1: A - e, y0: 0, y1: F, z0: r1(H * 0.48), z1: r1(H * 0.48) + e },
+    { nombre: "Faldón trasero", plano: "frontal", rol: "estructura", x0: e, x1: xp, y0: F - e - 40, y1: F - 40, z0: r1(H * 0.6), z1: H - e },
+  ]
+}
+
+/**
+ * Mostrador o mesa demostradora: del lado del cliente un panel cerrado (para el
+ * logo o el vinil) y del lado del vendedor abierto, con piso y una repisa.
+ */
+export function mostrador(o: { ancho: number; fondo: number; alto: number; repisas: number; e: number }): TableroC[] {
+  const { ancho: A, fondo: F, alto: H, e } = o
+  const t: TableroC[] = [
+    { nombre: "Cubierta", plano: "horizontal", rol: "estructura", x0: 0, x1: A, y0: -30, y1: F, z0: H - e, z1: H },
+    { nombre: "Costado izquierdo", plano: "lateral", rol: "estructura", x0: 0, x1: e, y0: 0, y1: F, z0: 0, z1: H - e },
+    { nombre: "Costado derecho", plano: "lateral", rol: "estructura", x0: A - e, x1: A, y0: 0, y1: F, z0: 0, z1: H - e },
+    { nombre: "Panel frontal (logo)", plano: "frontal", rol: "estructura", x0: e, x1: A - e, y0: 0, y1: e, z0: 0, z1: H - e },
+    { nombre: "Piso", plano: "horizontal", rol: "estructura", x0: e, x1: A - e, y0: e, y1: F, z0: 80, z1: 80 + e },
+  ]
+  const n = Math.max(0, Math.min(3, Math.round(o.repisas)))
+  for (let i = 1; i <= n; i++) {
+    const z = r1(80 + e + ((H - e - 80 - e) * i) / (n + 1))
+    t.push({ nombre: `Repisa ${i}`, plano: "horizontal", rol: "estructura", x0: e, x1: A - e, y0: e, y1: F, z0: z, z1: z + e })
+  }
+  return t
+}
+
+/**
+ * Exhibidor de repisas para tienda: costados, repisas, techo, respaldo y una
+ * cenefa arriba al frente para el logo. Se arma con caja y espiga (desarmable).
+ */
+export function exhibidorRepisas(o: { ancho: number; fondo: number; alto: number; repisas: number; e: number }): TableroC[] {
+  const { ancho: A, fondo: F, alto: H, e } = o
+  const cenefa = 200
+  const t: TableroC[] = [
+    { nombre: "Costado izquierdo", plano: "lateral", rol: "estructura", x0: 0, x1: e, y0: 0, y1: F, z0: 0, z1: H },
+    { nombre: "Costado derecho", plano: "lateral", rol: "estructura", x0: A - e, x1: A, y0: 0, y1: F, z0: 0, z1: H },
+    { nombre: "Techo", plano: "horizontal", rol: "estructura", x0: e, x1: A - e, y0: 0, y1: F, z0: H - e, z1: H },
+    { nombre: "Respaldo", plano: "frontal", rol: "estructura", x0: e, x1: A - e, y0: F - e, y1: F, z0: 0, z1: H - e },
+    { nombre: "Cenefa (logo)", plano: "frontal", rol: "estructura", x0: e, x1: A - e, y0: 0, y1: e, z0: H - e - cenefa, z1: H - e },
+    { nombre: "Zoclo", plano: "frontal", rol: "estructura", x0: e, x1: A - e, y0: 20, y1: 20 + e, z0: 0, z1: 80 },
+  ]
+  // la de abajo sobre el zoclo; la de arriba deja 30 cm libres bajo la cenefa
+  const n = Math.max(1, Math.min(8, Math.round(o.repisas)))
+  const z0 = 80, z1 = H - e - cenefa - 300 - e
+  for (let i = 0; i < n; i++) {
+    const z = n === 1 ? z0 : r1(z0 + ((z1 - z0) * i) / (n - 1))
+    t.push({ nombre: i === 0 ? "Repisa inferior" : `Repisa ${i + 1}`, plano: "horizontal", rol: "estructura", x0: e, x1: A - e, y0: 0, y1: F - e, z0: z, z1: z + e })
+  }
+  return t
+}
+
+/**
+ * Kiosko o demo stand: mueble bajo con panel frontal para el logo, mampara alta
+ * atrás y marquesina arriba con su letrero. Para expos, plazas y degustaciones.
+ */
+export function kiosko(o: { ancho: number; fondo: number; alto: number; e: number }): TableroC[] {
+  const { ancho: A, fondo: F, alto: H, e } = o
+  const Hb = 950 // alto del mostrador
+  const marquesina = Math.min(300, F)
+  return [
+    { nombre: "Mampara", plano: "frontal", rol: "estructura", x0: 0, x1: A, y0: F, y1: F + e, z0: 0, z1: H },
+    { nombre: "Costado izquierdo", plano: "lateral", rol: "estructura", x0: 0, x1: e, y0: 0, y1: F, z0: 0, z1: Hb - e },
+    { nombre: "Costado derecho", plano: "lateral", rol: "estructura", x0: A - e, x1: A, y0: 0, y1: F, z0: 0, z1: Hb - e },
+    { nombre: "Cubierta", plano: "horizontal", rol: "estructura", x0: 0, x1: A, y0: 0, y1: F, z0: Hb - e, z1: Hb },
+    { nombre: "Panel frontal (logo)", plano: "frontal", rol: "estructura", x0: e, x1: A - e, y0: 0, y1: e, z0: 0, z1: Hb - e },
+    { nombre: "Repisa", plano: "horizontal", rol: "estructura", x0: e, x1: A - e, y0: e, y1: F, z0: 420, z1: 420 + e },
+    { nombre: "Marquesina", plano: "horizontal", rol: "estructura", x0: 0, x1: A, y0: F - marquesina, y1: F, z0: H - e, z1: H },
+    { nombre: "Letrero de la marquesina", plano: "frontal", rol: "estructura", x0: 0, x1: A, y0: F - marquesina, y1: F - marquesina + e, z0: H - e - 180, z1: H - e },
+  ]
+}
+
+/** Mampara (backdrop) con dos pies de cada lado: para fotos, logo o vinil en eventos. */
+export function mampara(o: { ancho: number; alto: number; e: number }): TableroC[] {
+  const { ancho: A, alto: H, e } = o
+  const y = 250 // el panel va a la mitad de los pies
+  const pie = 250
+  const xs = [r1(A * 0.18), r1(A * 0.82 - e)]
+  const t: TableroC[] = [{ nombre: "Panel", plano: "frontal", rol: "estructura", x0: 0, x1: A, y0: y, y1: y + e, z0: 0, z1: H }]
+  xs.forEach((x, i) => {
+    const lado = i === 0 ? "izquierdo" : "derecho"
+    t.push({ nombre: `Pie ${lado} delantero`, plano: "lateral", rol: "estructura", x0: x, x1: x + e, y0: 0, y1: y, z0: 0, z1: pie })
+    t.push({ nombre: `Pie ${lado} trasero`, plano: "lateral", rol: "estructura", x0: x, x1: x + e, y0: y + e, y1: 2 * y + e, z0: 0, z1: pie })
+  })
+  return t
+}
