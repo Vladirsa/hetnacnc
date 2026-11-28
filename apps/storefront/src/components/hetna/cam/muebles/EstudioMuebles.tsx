@@ -33,6 +33,7 @@ import { listaCorte, medidasPieza } from "@/lib/generador/planosTaller"
 import { dibujoDXF } from "@/lib/generador/vectores"
 import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
 import { cobrarDescargaMueble } from "@/lib/muebles/acciones"
+import { DISENOS } from "@/lib/muebles/disenos"
 import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, arbol, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
 
 const Mueble3D = dynamic(() => import("@/components/hetna/generador/Mueble3D"), { ssr: false })
@@ -68,6 +69,7 @@ export function EstudioMuebles() {
   const [pos, setPos] = useState(0)
   const [espacio, setEspacio] = useState<Espacio>("diseno")
   const [categoria, setCategoria] = useState<Categoria>(() => plantillaDe(estado.plantilla).categoria)
+  const [busca, setBusca] = useState("")
   const [sel, setSel] = useState<number | null>(null)
   const [explotar, setExplotar] = useState(0)
   const [rayosX, setRayosX] = useState(false)
@@ -106,6 +108,17 @@ export function EstudioMuebles() {
     setPos(i)
     setEstado(p.estado)
     setSel(null)
+  }
+  const abrirDiseno = (id: string) => {
+    const d = DISENOS.find((x) => x.id === id)
+    const e = d ? estadoValido({ ...estadoDe(d.plantilla), ...d.cambios, nombre: d.nombre }) : null
+    if (!e) return
+    setEstado(e)
+    setCategoria(plantillaDe(e.plantilla).categoria)
+    setSel(null)
+    setExplotar(0)
+    confirmar(d!.nombre, "inicio", e)
+    setAjustar((n) => n + 1)
   }
   const elegirPlantilla = (id: string) => {
     const e = estadoDe(id)
@@ -333,6 +346,39 @@ export function EstudioMuebles() {
                 )
               })}
             </div>
+          </section>
+
+          <section>
+            <Titulo>{`Diseños listos · ${DISENOS.length}`}</Titulo>
+            <input
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder={t("Buscar: cocina, cama, mostrador…")}
+              aria-label={t("Buscar diseños")}
+              className="mb-2 w-full rounded-[8px] border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[12.5px] text-white outline-none placeholder:text-white/35 focus:border-[#F07A1A]"
+            />
+            <ul className="flex max-h-[260px] flex-col overflow-y-auto pr-1">
+              {DISENOS.filter((d) => {
+                const q = busca.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                if (q) return d.nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q)
+                return plantillaDe(d.plantilla).categoria === categoria
+              }).map((d) => (
+                <li key={d.id}>
+                  <button
+                    type="button"
+                    onClick={() => abrirDiseno(d.id)}
+                    className={`flex w-full items-center gap-2 rounded-[6px] px-2 py-1.5 text-left text-[12.5px] transition hover:bg-white/[0.05] ${estado.nombre === d.nombre ? "text-[#F7A45C]" : "text-white/70"}`}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 opacity-70">
+                      <path d={plantillaDe(d.plantilla).icono} />
+                    </svg>
+                    <span className="truncate">
+                      <T>{d.nombre}</T>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           </section>
 
           <section className="hidden min-h-0 lg:block">

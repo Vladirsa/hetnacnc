@@ -123,3 +123,52 @@ export function mampara(o: { ancho: number; alto: number; e: number }): TableroC
   })
   return t
 }
+
+/** Mesa de centro: cubierta, dos costados y repisa baja (revistero). */
+export function mesaCentro(o: { ancho: number; fondo: number; alto: number; e: number }): TableroC[] {
+  const { ancho: A, fondo: F, alto: H, e } = o
+  return [
+    { nombre: "Cubierta", plano: "horizontal", rol: "estructura", x0: 0, x1: A, y0: 0, y1: F, z0: H - e, z1: H },
+    { nombre: "Costado izquierdo", plano: "lateral", rol: "estructura", x0: 40, x1: 40 + e, y0: 30, y1: F - 30, z0: 0, z1: H - e },
+    { nombre: "Costado derecho", plano: "lateral", rol: "estructura", x0: A - 40 - e, x1: A - 40, y0: 30, y1: F - 30, z0: 0, z1: H - e },
+    { nombre: "Repisa baja", plano: "horizontal", rol: "estructura", x0: 40 + e, x1: A - 40 - e, y0: 30, y1: F - 30, z0: 90, z1: 90 + e },
+    { nombre: "Travesaño", plano: "frontal", rol: "estructura", x0: 40 + e, x1: A - 40 - e, y0: r1(F / 2 - e / 2), y1: r1(F / 2 + e / 2), z0: H - e - 100, z1: H - e },
+  ]
+}
+
+/** Exhibidor escalonado: repisas en escalera (más alta y más angosta hacia atrás) para producto chico. */
+export function exhibidorEscalonado(o: { ancho: number; fondo: number; alto: number; repisas: number; e: number }): TableroC[] {
+  const { ancho: A, fondo: F, alto: H, e } = o
+  const n = Math.max(2, Math.min(5, Math.round(o.repisas)))
+  const t: TableroC[] = [
+    { nombre: "Costado izquierdo", plano: "lateral", rol: "estructura", x0: 0, x1: e, y0: 0, y1: F, z0: 0, z1: H },
+    { nombre: "Costado derecho", plano: "lateral", rol: "estructura", x0: A - e, x1: A, y0: 0, y1: F, z0: 0, z1: H },
+    { nombre: "Respaldo", plano: "frontal", rol: "estructura", x0: e, x1: A - e, y0: F - e, y1: F, z0: 0, z1: H },
+  ]
+  const paso = (F - e) / n
+  for (let i = 0; i < n; i++) {
+    const z = r1(60 + ((H - e - 60) * i) / Math.max(1, n - 1)) - (i === n - 1 ? 0 : 0)
+    const zz = Math.min(z, H - e)
+    t.push({ nombre: `Escalón ${i + 1}`, plano: "horizontal", rol: "estructura", x0: e, x1: A - e, y0: r1(i * paso), y1: F - e, z0: zz, z1: zz + e })
+  }
+  return t
+}
+
+/** Exhibidor de ropa: espacio para colgar arriba (la barra se compra aparte), entrepaños abajo y repisa superior. */
+export function exhibidorRopa(o: { ancho: number; fondo: number; alto: number; repisas: number; e: number }): TableroC[] {
+  const { ancho: A, fondo: F, alto: H, e } = o
+  const t: TableroC[] = [
+    { nombre: "Costado izquierdo", plano: "lateral", rol: "estructura", x0: 0, x1: e, y0: 0, y1: F, z0: 0, z1: H },
+    { nombre: "Costado derecho", plano: "lateral", rol: "estructura", x0: A - e, x1: A, y0: 0, y1: F, z0: 0, z1: H },
+    { nombre: "Repisa superior", plano: "horizontal", rol: "estructura", x0: e, x1: A - e, y0: 0, y1: F, z0: H - e, z1: H },
+    { nombre: "Respaldo bajo", plano: "frontal", rol: "estructura", x0: e, x1: A - e, y0: F - e, y1: F, z0: 0, z1: r1(H * 0.45) },
+    { nombre: "Travesaño trasero", plano: "frontal", rol: "estructura", x0: e, x1: A - e, y0: F - e, y1: F, z0: H - e - 150, z1: H - e },
+  ]
+  const n = Math.max(1, Math.min(4, Math.round(o.repisas)))
+  const tope = r1(H * 0.45) - e
+  for (let i = 0; i < n; i++) {
+    const z = r1(60 + ((tope - 60) * i) / Math.max(1, n - 1))
+    t.push({ nombre: i === n - 1 ? "Entrepaño alto" : `Entrepaño ${i + 1}`, plano: "horizontal", rol: "estructura", x0: e, x1: A - e, y0: 0, y1: F - e, z0: z, z1: z + e })
+  }
+  return t
+}

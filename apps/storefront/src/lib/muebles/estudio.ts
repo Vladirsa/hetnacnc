@@ -16,13 +16,13 @@ import { listaCorte } from "@/lib/generador/planosTaller"
 import { TABLEROS_INICIO, type TipoUnion } from "@/lib/generador/tableros"
 import { dibujoDXF } from "@/lib/generador/vectores"
 
-import { cama, escritorio, exhibidorRepisas, kiosko, mampara, mostrador } from "./plantillas"
+import { cama, escritorio, exhibidorEscalonado, exhibidorRepisas, exhibidorRopa, kiosko, mampara, mesaCentro, mostrador } from "./plantillas"
 
 export type Limite = { min: number; max: number; paso: number }
 export type Param = "ancho" | "alto" | "fondo" | "repisas" | "cajones" | "zoclo"
 export type Categoria = "cocina" | "recamara" | "sala" | "negocio"
 export const CATEGORIAS: { id: Categoria; nombre: string }[] = [
-  { id: "cocina", nombre: "Cocina" },
+  { id: "cocina", nombre: "Cocina y baño" },
   { id: "recamara", nombre: "Recámara" },
   { id: "sala", nombre: "Sala y estudio" },
   { id: "negocio", nombre: "Negocio" },
@@ -44,7 +44,7 @@ export type Plantilla = {
   frentes: Frente[] // vacío: el mueble no tiene opciones de frente
   limites: Partial<Record<Param, Limite>> // los parámetros que se muestran
   etiquetas?: Partial<Record<Param, string>>
-  inicio: { ancho: number; alto: number; fondo: number; repisas?: number; cajones?: number; zoclo?: number; frente?: Frente }
+  inicio: { ancho: number; alto: number; fondo: number; repisas?: number; cajones?: number; zoclo?: number; frente?: Frente; disenoFrente?: DisenoFrente }
   cocina?: boolean
   generar: (e: EstadoMueble) => Generado
 }
@@ -137,6 +137,16 @@ const ICONOS = {
   repisas: "M5 3h14v18H5zM5 6h14M5 11h14M5 16h14M8 4.5h8",
   kiosko: "M5 3h14v3H5zM6 6v15M18 6v15M6 13h12v8H6zM9 17h6",
   mampara: "M5 3h14v15H5zM8 18v3M16 18v3M5 21h6M13 21h6",
+  bano: "M5 10h14v10H5zM12 10v10M4 10h16M9 6a3 3 0 016 0v4M10 14v2M14 14v2",
+  closet: "M3 3h18v18H3zM9 3v18M15 3v18M7 11v2M11 11v2M17 11v2",
+  tocador: "M4 12h16v7H4zM4 15.5h16M7 3h10v7H7zM11 13.7h2M11 17.2h2",
+  vitrina: "M5 3h14v18H5zM12 3v18M7 5h3v14H7zM14 5h3v14h-3zM5 12h14",
+  aparador: "M3 8h18v10H3zM9 8v10M15 8v10M3 12h6M5 18v2M19 18v2",
+  mesaCentro: "M3 9h18v2H3zM5 11v8M19 11v8M5 16h14",
+  repisa: "M3 9h18v6H3zM3 12h18",
+  archivero: "M6 3h12v18H6zM6 9h12M6 15h12M10 6h4M10 12h4M10 18h4",
+  escalonado: "M4 20h16M4 20V8h4v12M8 20v-8h4v8M12 20v-4h4v4M16 20v-2h4",
+  ropa: "M5 3h14v18H5zM5 6h14M8 6v3M12 6v3M16 6v3M5 14h14M5 17.5h14",
 }
 
 const COCINA = { categoria: "cocina" as const, cocina: true, material: "melamina-blanca", union: "confirmat" as TipoUnion, tirador: "gola" as Tirador, frentes: [] as Frente[] }
@@ -155,19 +165,29 @@ export const PLANTILLAS: Plantilla[] = [
   { ...COCINA, id: "cocina-isla", nombre: "Cocina con isla", nota: "En L con isla al centro", icono: ICONOS.cocinaIsla, limites: { ancho: L(3000, 5000, 50), fondo: L(2200, 4000, 50) }, etiquetas: ET_COCINA, inicio: { ancho: 3600, alto: 2170, fondo: 2600 }, generar: deCocina("L", true) },
   { ...COCINA, cocina: false, id: "alacena", nombre: "Alacena", nota: "Gabinete alto de pared", icono: ICONOS.alacena, frentes: ["puertas", "puerta", "abatible", "nada"], limites: { ancho: L(300, 1200), alto: L(300, 1200), fondo: L(250, 450), repisas: REPISAS(4) }, inicio: { ancho: 800, alto: 720, fondo: 320, frente: "puertas", repisas: 1 }, generar: deGabinete("alto") },
   { ...COCINA, cocina: false, id: "gabinete", nombre: "Gabinete bajo", nota: "Cocina, baño o taller", icono: ICONOS.gabinete, frentes: ["puertas", "puerta", "cajones", "cajon-puertas", "nada"], limites: { ancho: L(300, 1200), alto: L(500, 950), fondo: L(300, 700), repisas: REPISAS(3), cajones: CAJONES, zoclo: ZOCLO }, inicio: { ancho: 800, alto: 720, fondo: 560, frente: "puertas", repisas: 1, zoclo: 100 }, generar: deGabinete("bajo") },
+  { ...COCINA, cocina: false, id: "bano", nombre: "Mueble de baño", nota: "Bajo lavabo, con puertas", icono: ICONOS.bano, material: "melamina-blanca", tirador: "jaladera", frentes: ["puertas", "puerta", "cajon-puertas"], limites: { ancho: L(400, 1200), alto: L(600, 900), fondo: L(350, 550), zoclo: ZOCLO }, inicio: { ancho: 800, alto: 800, fondo: 450, frente: "puertas", zoclo: 80 }, generar: deGabinete("bajo", { fondoTipo: "sin", techo: "travesanos", repisas: 0 }) },
   // ---- recámara ----
   { ...RECAMARA, id: "ropero", nombre: "Ropero", nota: "2 puertas, con repisas", icono: ICONOS.ropero, material: "melamina-blanca", frentes: ["puertas", "puerta", "nada"], limites: { ancho: L(400, 1200), alto: L(1200, 2400), fondo: L(350, 700), repisas: REPISAS(), zoclo: ZOCLO }, inicio: { ancho: 1000, alto: 2000, fondo: 580, frente: "puertas", repisas: 3, zoclo: 80 }, generar: deGabinete("columna") },
   { ...RECAMARA, id: "cama", nombre: "Cama", nota: "Cabecera, piecera y base para colchón", icono: ICONOS.cama, material: "melamina-nogal", frentes: [], limites: { ancho: L(900, 2000), fondo: L(1900, 2100), alto: L(700, 1200) }, etiquetas: { ancho: "Ancho del colchón", fondo: "Largo del colchón", alto: "Alto de la cabecera" }, inicio: { ancho: 1350, alto: 1050, fondo: 1900 }, generar: (e) => ({ tableros: cama({ colchonAncho: e.ancho, colchonLargo: e.fondo, altoCabecera: e.alto, e: e.grosor }), avisos: [] }) },
   { ...RECAMARA, id: "comoda", nombre: "Cómoda", nota: "Cajonera de recámara", icono: ICONOS.comoda, material: "melamina-roble", frentes: ["cajones", "cajon-puertas", "puertas"], limites: { ancho: L(400, 1200), alto: L(500, 1300), fondo: L(300, 600), cajones: CAJONES, repisas: REPISAS(3), zoclo: ZOCLO }, inicio: { ancho: 900, alto: 850, fondo: 450, frente: "cajones", cajones: 4, repisas: 0, zoclo: 80 }, generar: deGabinete("bajo", { techo: "completo" }) },
   { ...RECAMARA, id: "buro", nombre: "Buró", nota: "Mesa de noche con cajones", icono: ICONOS.buro, material: "melamina-nogal", frentes: ["cajones", "cajon-puertas", "puerta"], limites: { ancho: L(300, 700), alto: L(350, 800), fondo: L(300, 550), cajones: CAJONES, repisas: REPISAS(2), zoclo: ZOCLO }, inicio: { ancho: 450, alto: 550, fondo: 400, frente: "cajones", cajones: 2, repisas: 0, zoclo: 60 }, generar: deGabinete("bajo", { techo: "completo" }) },
   { ...RECAMARA, id: "zapatera", nombre: "Zapatera", nota: "Con puertas y repisas", icono: ICONOS.zapatera, material: "melamina-gris", frentes: ["puertas", "puerta", "nada"], limites: { ancho: L(400, 1200), alto: L(600, 1400), fondo: L(250, 450), repisas: REPISAS(6), zoclo: ZOCLO }, inicio: { ancho: 800, alto: 1000, fondo: 350, frente: "puertas", repisas: 3, zoclo: 60 }, generar: deGabinete("bajo", { techo: "completo" }) },
+  { ...RECAMARA, id: "closet", nombre: "Clóset", nota: "Columna ancha con puertas y repisas", icono: ICONOS.closet, material: "melamina-roble", frentes: ["puertas", "nada"], limites: { ancho: L(800, 1200), alto: L(1800, 2400), fondo: L(450, 650), repisas: REPISAS(), zoclo: ZOCLO }, inicio: { ancho: 1200, alto: 2200, fondo: 600, frente: "puertas", repisas: 5, zoclo: 80 }, generar: deGabinete("columna") },
+  { ...RECAMARA, id: "tocador", nombre: "Tocador", nota: "Cajonera baja ancha", icono: ICONOS.tocador, material: "melamina-blanca", frentes: ["cajones", "cajon-puertas"], limites: { ancho: L(700, 1200), alto: L(700, 900), fondo: L(350, 500), cajones: L(2, 4, 1), zoclo: ZOCLO }, inicio: { ancho: 1000, alto: 780, fondo: 420, frente: "cajones", cajones: 3, zoclo: 60 }, generar: deGabinete("bajo", { techo: "completo" }) },
   // ---- sala y estudio ----
   { ...SALA, id: "librero", nombre: "Librero", nota: "Abierto o con puertas", icono: ICONOS.librero, material: "melamina-roble", frentes: ["nada", "puertas"], limites: { ancho: L(300, 1200), alto: L(600, 2400), fondo: L(200, 500), repisas: REPISAS(), zoclo: ZOCLO }, inicio: { ancho: 800, alto: 1800, fondo: 300, frente: "nada", repisas: 4, zoclo: 60 }, generar: deGabinete("columna") },
   { ...SALA, id: "centro-tv", nombre: "Centro de TV", nota: "Mueble bajo para pantalla", icono: ICONOS.tv, material: "melamina-nogal", frentes: ["puertas", "cajones", "nada"], limites: { ancho: L(800, 1200), alto: L(350, 700), fondo: L(300, 550), repisas: REPISAS(2), cajones: L(1, 3, 1), zoclo: ZOCLO }, inicio: { ancho: 1200, alto: 500, fondo: 420, frente: "puertas", repisas: 1, cajones: 2, zoclo: 60 }, generar: deGabinete("bajo", { techo: "completo" }) },
   { ...SALA, id: "escritorio", nombre: "Escritorio", nota: "Con pedestal y repisa", icono: ICONOS.escritorio, material: "melamina-blanca", frentes: [], limites: { ancho: L(900, 1800), fondo: L(450, 800), alto: L(700, 780) }, inicio: { ancho: 1200, alto: 750, fondo: 600 }, generar: (e) => ({ tableros: escritorio({ ancho: e.ancho, fondo: e.fondo, alto: e.alto, e: e.grosor }), avisos: [] }) },
+  { ...SALA, id: "vitrina", nombre: "Vitrina", nota: "Puertas con vidrio y repisas", icono: ICONOS.vitrina, material: "mdf", frentes: ["puertas", "puerta"], limites: { ancho: L(400, 1200), alto: L(1200, 2200), fondo: L(300, 500), repisas: REPISAS(6), zoclo: ZOCLO }, inicio: { ancho: 800, alto: 1800, fondo: 380, frente: "puertas", repisas: 4, zoclo: 80, disenoFrente: "vidrio" }, generar: deGabinete("columna") },
+  { ...SALA, id: "aparador", nombre: "Aparador · bufetero", nota: "Cajón y puertas para el comedor", icono: ICONOS.aparador, material: "melamina-nogal", frentes: ["cajon-puertas", "puertas", "cajones"], limites: { ancho: L(800, 1200), alto: L(700, 950), fondo: L(350, 500), repisas: REPISAS(2), cajones: L(1, 4, 1), zoclo: ZOCLO }, inicio: { ancho: 1200, alto: 850, fondo: 450, frente: "cajon-puertas", repisas: 1, cajones: 2, zoclo: 80 }, generar: deGabinete("bajo", { techo: "completo" }) },
+  { ...SALA, id: "mesa-centro", nombre: "Mesa de centro", nota: "Con repisa baja", icono: ICONOS.mesaCentro, material: "melamina-nogal", frentes: [], limites: { ancho: L(700, 1400), fondo: L(400, 800), alto: L(350, 500) }, inicio: { ancho: 1000, alto: 420, fondo: 550 }, generar: (e) => ({ tableros: mesaCentro({ ancho: e.ancho, fondo: e.fondo, alto: e.alto, e: e.grosor }), avisos: [] }) },
+  { ...SALA, id: "repisa", nombre: "Repisa de pared", nota: "Caja abierta para colgar", icono: ICONOS.repisa, material: "melamina-roble", frentes: ["nada", "abatible"], limites: { ancho: L(400, 1200), alto: L(200, 600), fondo: L(150, 350), repisas: REPISAS(2) }, inicio: { ancho: 900, alto: 300, fondo: 250, frente: "nada", repisas: 0 }, generar: deGabinete("alto") },
+  { ...SALA, id: "archivero", nombre: "Archivero", nota: "Cajones para oficina", icono: ICONOS.archivero, material: "melamina-gris", frentes: ["cajones"], limites: { ancho: L(400, 600), alto: L(600, 1400), fondo: L(450, 650), cajones: L(2, 5, 1), zoclo: ZOCLO }, inicio: { ancho: 470, alto: 720, fondo: 550, frente: "cajones", cajones: 3, zoclo: 60 }, generar: deGabinete("bajo", { techo: "completo" }) },
   // ---- negocio: stands y mobiliario comercial (desarmables, de caja y espiga) ----
   { ...NEGOCIO, id: "mostrador", nombre: "Mostrador", nota: "Panel al cliente para tu logo; abierto atrás", icono: ICONOS.mostrador, limites: { ancho: L(800, 2300), alto: L(850, 1150), fondo: L(400, 800), repisas: REPISAS(3) }, inicio: { ancho: 1200, alto: 1000, fondo: 550, repisas: 1 }, generar: (e) => ({ tableros: mostrador({ ancho: e.ancho, fondo: e.fondo, alto: e.alto, repisas: e.repisas, e: e.grosor }), avisos: [] }) },
   { ...NEGOCIO, id: "exhibidor", nombre: "Exhibidor de repisas", nota: "Repisas, respaldo y cenefa para el logo", icono: ICONOS.repisas, limites: { ancho: L(500, 1200), alto: L(1200, 2400), fondo: L(250, 650), repisas: L(2, 8, 1) }, inicio: { ancho: 900, alto: 1800, fondo: 450, repisas: 4 }, generar: (e) => ({ tableros: exhibidorRepisas({ ancho: e.ancho, fondo: e.fondo, alto: e.alto, repisas: e.repisas, e: e.grosor }), avisos: [] }) },
+  { ...NEGOCIO, id: "escalonado", nombre: "Exhibidor escalonado", nota: "Escalones para producto chico", icono: ICONOS.escalonado, limites: { ancho: L(500, 1200), alto: L(400, 1400), fondo: L(250, 600), repisas: L(2, 5, 1) }, inicio: { ancho: 900, alto: 700, fondo: 450, repisas: 3 }, generar: (e) => ({ tableros: exhibidorEscalonado({ ancho: e.ancho, fondo: e.fondo, alto: e.alto, repisas: e.repisas, e: e.grosor }), avisos: [] }) },
+  { ...NEGOCIO, id: "ropa", nombre: "Exhibidor de ropa", nota: "Para colgar y entrepaños abajo", icono: ICONOS.ropa, limites: { ancho: L(600, 1200), alto: L(1500, 2200), fondo: L(350, 600), repisas: L(1, 4, 1) }, inicio: { ancho: 1000, alto: 2000, fondo: 450, repisas: 3 }, generar: (e) => ({ tableros: exhibidorRopa({ ancho: e.ancho, fondo: e.fondo, alto: e.alto, repisas: e.repisas, e: e.grosor }), avisos: ["La barra para colgar se compra aparte (tubo de 1\" con sus soportes)."] }) },
   { ...NEGOCIO, id: "kiosko", nombre: "Kiosko · demo stand", nota: "Mostrador, mampara y marquesina", icono: ICONOS.kiosko, limites: { ancho: L(600, 1150), alto: L(1700, 2350), fondo: L(350, 600) }, inicio: { ancho: 900, alto: 2100, fondo: 450 }, generar: (e) => ({ tableros: kiosko({ ancho: e.ancho, fondo: e.fondo, alto: e.alto, e: e.grosor }), avisos: [] }) },
   { ...NEGOCIO, id: "mampara", nombre: "Mampara", nota: "Backdrop con pies para vinil o logo", icono: ICONOS.mampara, limites: { ancho: L(600, 1200), alto: L(1500, 2400) }, inicio: { ancho: 1200, alto: 2000, fondo: 518 }, generar: (e) => ({ tableros: mampara({ ancho: e.ancho, alto: e.alto, e: e.grosor }), avisos: [] }) },
 ]
@@ -210,7 +230,7 @@ export function estadoDe(id: string): EstadoMueble {
     material: p.material,
     union: p.union,
     tirador: p.tirador,
-    disenoFrente: "liso",
+    disenoFrente: p.inicio.disenoFrente ?? "liso",
     repisasMovibles: true,
     conAltos: true,
     conRefri: true,
@@ -250,7 +270,7 @@ export function estadoValido(x: unknown): EstadoMueble | null {
     material: typeof e.material === "string" && materialDe(e.material).id === e.material ? e.material : b.material,
     union: UNIONES_VALIDAS.includes(e.union as TipoUnion) ? (e.union as TipoUnion) : b.union,
     tirador: TIRADORES_VALIDOS.includes(e.tirador as Tirador) ? (e.tirador as Tirador) : b.tirador,
-    disenoFrente: DISENOS_VALIDOS.includes(e.disenoFrente as DisenoFrente) ? (e.disenoFrente as DisenoFrente) : "liso",
+    disenoFrente: DISENOS_VALIDOS.includes(e.disenoFrente as DisenoFrente) ? (e.disenoFrente as DisenoFrente) : b.disenoFrente,
     repisasMovibles: e.repisasMovibles !== false,
     conAltos: e.conAltos !== false,
     conRefri: e.conRefri !== false,

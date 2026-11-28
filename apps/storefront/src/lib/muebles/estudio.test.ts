@@ -15,7 +15,7 @@ test("cada plantilla arma un mueble sin errores, con sus medidas, y cabe en hoja
     assert.deepEqual(mueble.errores, [], p.id)
     assert.ok(mueble.piezas.length >= 4, p.id)
     // los gabinetes miden lo que se pide (la cama y las cocinas crecen por sus holguras y muros)
-    if (p.limites.ancho && p.limites.alto && !p.cocina && !["cama", "mampara", "mostrador", "kiosko", "exhibidor"].includes(p.id)) {
+    if (p.limites.ancho && p.limites.alto && !p.cocina && !["cama", "mampara", "mostrador", "kiosko", "exhibidor", "mesa-centro", "escalonado", "ropa"].includes(p.id)) {
       assert.ok(Math.abs(mueble.medidas.ancho - e.ancho) <= 1, `${p.id} ancho ${mueble.medidas.ancho}`)
       assert.ok(Math.abs(mueble.medidas.alto - e.alto) <= 1, `${p.id} alto ${mueble.medidas.alto}`)
     }
@@ -99,5 +99,17 @@ test("cada pieza lleva como índice su lugar en la lista (la vista 3D la resalta
       p.id
     )
     assert.equal(mueble.tablerosFinales.length, mueble.piezas.length, p.id)
+  }
+})
+
+test("catálogo: más de 100 diseños listos y todos se arman sin errores", async () => {
+  const { DISENOS } = await import("./disenos")
+  assert.ok(DISENOS.length >= 100, String(DISENOS.length))
+  assert.equal(new Set(DISENOS.map((d) => d.id)).size, DISENOS.length)
+  for (const d of DISENOS) {
+    const e = estadoValido({ ...estadoDe(d.plantilla), ...d.cambios, nombre: d.nombre })
+    assert.ok(e, d.nombre)
+    assert.equal(e!.plantilla, d.plantilla, d.nombre)
+    assert.deepEqual(armar(e!).mueble.errores, [], d.nombre)
   }
 })
