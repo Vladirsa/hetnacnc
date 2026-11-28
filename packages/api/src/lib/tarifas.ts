@@ -12,6 +12,7 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { MercurModules } from "@mercurjs/types"
 
 import { COMISION_TOPE, comisionPct } from "./cotizacion-liga"
+import { MESES_FUNDADOR, MESES_NORMAL, PROMO_PCT } from "./comision-promo"
 import { CUPO_GB } from "./cloud"
 import { PLANES_COTIZADOR } from "./cotizador-suscripciones"
 import { PAQUETES } from "./creditos-compra"
@@ -74,11 +75,10 @@ async function comisionGlobal(container: MedusaContainer): Promise<number | null
 }
 
 export async function tarifasHetna(container: MedusaContainer): Promise<{ actualizado: string; grupos: GrupoTarifas[] }> {
-  const [cursos, libros, general, maquinas] = await Promise.all([
+  const [cursos, libros, general] = await Promise.all([
     comisionAcademia(container, "cursos"),
     comisionAcademia(container, "libros"),
     comisionGlobal(container),
-    comisionAcademia(container, "maquinas"),
   ])
   const pct = (n: number | null) => (n === null ? "Según tu panel" : `${n}% por venta`)
 
@@ -89,8 +89,9 @@ export async function tarifasHetna(container: MedusaContainer): Promise<{ actual
       texto: "Publicar productos es gratis. Sólo se cobra una comisión cuando vendes, sobre el precio del producto (sin envío).",
       filas: [
         { concepto: "Publicar productos", precio: "Gratis" },
-        { concepto: "Máquinas CNC", precio: pct(maquinas), nota: "Routers, láser, plasma, tornos e impresoras 3D" },
-        { concepto: "Todo lo demás", precio: pct(general), nota: "Fresas, refacciones, materiales, piezas, servicios y archivos" },
+        // Comisión de bienvenida (lib/comision-promo.ts)
+        { concepto: `Tus primeros ${MESES_NORMAL} meses`, precio: `${PROMO_PCT}% por venta`, nota: `Desde tu alta. Talleres fundadores: ${MESES_FUNDADOR} meses` },
+        { concepto: "Después", precio: pct(general), nota: "En toda venta: máquinas, fresas, refacciones, materiales, piezas, servicios y archivos" },
         { concepto: "Licitaciones de fabricación", precio: "Sin comisión HETNA", nota: "Sólo se descuenta la comisión de cobro de Mercado Pago o PayPal; tú pagas tu plan" },
       ],
     },

@@ -17,6 +17,7 @@ const CUPO = 30
 const BENEFICIOS = [
   ["★", "Insignia de Taller fundador", "Para siempre en tu perfil. Los clientes ven que estuviste desde el inicio."],
   ["⬆", "6 meses de plan Pro gratis", "Tus propuestas salen primero cuando un cliente compara cotizaciones."],
+  ["％", "1 % de comisión por 6 meses", "Pagas sólo 1 % por venta en la tienda tus primeros 6 meses (los demás talleres, 3 meses). Después, 5 %."],
   ["✉", "Solicitudes de clientes", "Recibes trabajos de corte, maquinado y diseño de todo México sin buscar clientes."],
   ["🏭", "Tu mini-sitio de taller", "Portada, logo, galería de trabajos, máquinas, materiales y catálogo de productos."],
   ["💳", "Cobras dentro de HETNA", "El cliente paga con Mercado Pago; tú empiezas cuando el pago está confirmado."],

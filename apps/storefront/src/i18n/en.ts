@@ -11,6 +11,8 @@ export const EN: Record<string, string> = {
   " · Sin envío: es descarga": " · No shipping: instant download",
   "IVA incluido": "Tax included",
   "Eliminar mi cuenta": "Delete my account",
+  "1 % de comisión por 6 meses": "1% commission for 6 months",
+  "Pagas sólo 1 % por venta en la tienda tus primeros 6 meses (los demás talleres, 3 meses). Después, 5 %.": "You pay only 1% per sale in the store for your first 6 months (other shops, 3 months). After that, 5%.",
   // Primero, para que las entradas de abajo tengan prioridad
   ...EN_PAGINAS,
   ...EN_UI_AUDITORIA,
