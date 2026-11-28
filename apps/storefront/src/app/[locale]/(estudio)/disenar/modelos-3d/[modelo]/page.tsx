@@ -6,6 +6,8 @@ import { notFound } from "next/navigation"
 import { GeneradorModelos3D } from "@/components/hetna/generador/GeneradorModelos3D"
 import { ContarUsoHerramienta } from "@/components/hetna/estudio/ContarUsoHerramienta"
 import { JsonLd } from "@/components/hetna/JsonLd"
+import { PuertaCuenta } from "@/components/hetna/estudio/PuertaCuenta"
+import { retrieveCustomer } from "@/lib/data/customer"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { CATEGORIAS, MODELOS, modeloPorId, type Modelo3D } from "@/lib/generador/modelos3d"
 import { migas } from "@/lib/hetna/schema"
@@ -63,18 +65,27 @@ const datos = (m: Modelo3D) => [
 ]
 
 export default async function PaginaModelo3D({ params }: Props) {
-  const { modelo } = await params
+  const { modelo, locale } = await params
   const m = modeloPorId(modelo)
   if (!m) notFound()
   const categoria = CATEGORIAS.find((c) => c.id === m.categoria)
   const parecidos = MODELOS.filter((o) => o.categoria === m.categoria && o.id !== m.id)
+  // El generador se usa con cuenta (gratis); sin sesión, la puerta. El texto de
+  // abajo y el JSON-LD se quedan igual para Google.
+  const cliente = await retrieveCustomer().catch(() => null)
   return (
     <>
       <JsonLd datos={datos(m)} />
-      <ContarUsoHerramienta herramienta="modelos-3d" />
-      <div className="tema-estudio flex-1">
-        <GeneradorModelos3D inicial={m.id} />
-      </div>
+      {cliente ? (
+        <>
+          <ContarUsoHerramienta herramienta="modelos-3d" />
+          <div className="tema-estudio flex-1">
+            <GeneradorModelos3D inicial={m.id} />
+          </div>
+        </>
+      ) : (
+        <PuertaCuenta locale={locale} ruta={`/disenar/modelos-3d/${m.id}`} nombre={m.nombre} descripcion={m.texto} />
+      )}
       <section aria-labelledby="acerca-modelo" className="border-t border-[#2B3648] bg-[#0D1015] px-4 py-6 text-[#C9CED6] lg:px-8">
         <div className="mx-auto max-w-[920px]">
           <h2 id="acerca-modelo" className="m-0 text-[16px] font-semibold text-white"><TS>{m.nombre}</TS> <TS>para imprimir en 3D</TS></h2>

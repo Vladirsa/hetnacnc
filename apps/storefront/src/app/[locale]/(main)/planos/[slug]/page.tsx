@@ -16,6 +16,7 @@ import { cotizarPlano } from "@/lib/planos/precio"
 import { pesos, type ConfigPrecios } from "@/lib/cotizador/estimador"
 import TalleresPlano from "@/components/hetna/planos/TalleresPlano"
 import { listOffers } from "@/lib/data/offers"
+import { retrieveCustomer } from "@/lib/data/customer"
 import { listProducts } from "@/lib/data/products"
 import type { StoreOffer } from "@/lib/helpers/buybox"
 import { variantesPlano } from "@/lib/planos/tienda"
@@ -96,7 +97,7 @@ export default async function PlanoPagina({ params, searchParams }: { params: Pr
   const pl = ranurado ? conRanuras(medido) : medido
   const original = medidasDe(base.piezas, base.ruedas)
   const cambiado = medido !== base
-  const [cfg, tienda] = await Promise.all([configPrecios(), ofertasDelPlano(slug, locale)])
+  const [cfg, tienda, cliente] = await Promise.all([configPrecios(), ofertasDelPlano(slug, locale), retrieveCustomer().catch(() => null)])
 
   const m = medidasGenerales(pl)
   const { filas } = listaCorte(pl)
@@ -325,7 +326,8 @@ export default async function PlanoPagina({ params, searchParams }: { params: Pr
         ) : null}
 
         <section className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2 print:hidden">
-          <DescargaPlano slug={pl.slug} nombre={`${pl.nombre}${cambiado ? ` ${m.ancho}x${m.fondo}x${m.alto}` : ""}${ranurado ? " con ranuras" : ""}`} dxfs={dxfs} />
+          {/* Las descargas piden cuenta (gratis): sin sesión los DXF ni siquiera viajan al navegador */}
+          <DescargaPlano slug={pl.slug} nombre={`${pl.nombre}${cambiado ? ` ${m.ancho}x${m.fondo}x${m.alto}` : ""}${ranurado ? " con ranuras" : ""}`} dxfs={cliente ? dxfs : []} conCuenta={!!cliente} correo={cliente?.email || ""} locale={locale} />
           <div className="flex flex-col gap-3 rounded-2xl border border-[#E7E4DC] bg-white p-5">
             <p className="m-0 text-[16px] font-bold text-[#142033]"><TS>¿No tienes router o prefieres que te lo corten?</TS></p>
             <p className="m-0 text-[14px] text-[#40403A]"><TS>Un taller de HETNA te corta las piezas o te entrega el mueble armado. Pide propuestas con el plano: es gratis.</TS></p>

@@ -4,6 +4,7 @@ import { Metadata } from 'next';
 import { Suspense } from 'react';
 
 import { Cart } from '@/components/sections/Cart/Cart'
+import { retrieveCustomer } from '@/lib/data/customer';
 
 const metadataEs: Metadata = {
   title: 'Tu carrito',
@@ -21,10 +22,16 @@ export default function CartPage() {
           </div>
         }
       >
-        <Cart />
+        <CartConSesion />
       </Suspense>
     </main>
   );
+}
+
+// Con sesión o sin ella: los diseños digitales piden cuenta para pagarse
+async function CartConSesion() {
+  const customer = await retrieveCustomer().catch(() => null);
+  return <Cart conSesion={!!customer} />;
 }
 
 // Título y descripción en el idioma de la página (src/i18n/servidor.ts)
