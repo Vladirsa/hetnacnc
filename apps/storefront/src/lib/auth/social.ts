@@ -8,6 +8,8 @@ export const NOMBRE_RED: Record<RedSocial, string> = { google: "Google", faceboo
 // Cookies del viaje de ida y vuelta a la red (10 minutos)
 export const COOKIE_ESTADO = "hetna_social_estado"
 export const COOKIE_VOLVER = "hetna_social_volver"
+// "taller" cuando la entrada es al panel de taller (/seller) y no a la tienda
+export const COOKIE_ACTOR = "hetna_social_actor"
 
 // Dirección pública del sitio. Detrás de nginx la tienda se ve a sí misma como
 // localhost:3000: redirigir con req.nextUrl.origin mandaba al cliente a localhost.

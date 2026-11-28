@@ -152,11 +152,12 @@ module.exports = withMercur({
       adminCors: process.env.ADMIN_CORS!,
       vendorCors: process.env.VENDOR_CORS!,
       authCors: process.env.AUTH_CORS!,
-      // Las redes sociales sólo para clientes; talleres (seller, member) y administración siguen con correo y contraseña
+      // Redes sociales para clientes y para entrar al panel de taller (member: sólo entra o une
+      // a un taller existente, ver store/hetna-social/taller). Administración sólo con correo.
       authMethodsPerActor: {
         customer: ['emailpass', ...redesActivas],
         seller: ['emailpass'],
-        member: ['emailpass'],
+        member: ['emailpass', ...redesActivas],
         user: ['emailpass'],
       },
       jwtSecret: secretoSesion("JWT_SECRET"),

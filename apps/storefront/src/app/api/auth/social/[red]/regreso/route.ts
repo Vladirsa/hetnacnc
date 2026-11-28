@@ -9,7 +9,7 @@ import { revalidateTag } from "next/cache"
 import { cookies } from "next/headers"
 import { NextRequest, NextResponse } from "next/server"
 
-import { COOKIE_ESTADO, COOKIE_VOLVER, SITIO_PUBLICO, esRedSocial } from "@/lib/auth/social"
+import { COOKIE_ACTOR, COOKIE_ESTADO, COOKIE_VOLVER, SITIO_PUBLICO, esRedSocial } from "@/lib/auth/social"
 import { getCacheTag } from "@/lib/data/cookies"
 import { reenviarConfirmacion, transferCart } from "@/lib/data/customer"
 import { eventoSocial } from "@/lib/hetna/social-evento"
@@ -27,6 +27,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ red:
   const limpiar = (res: NextResponse) => {
     res.cookies.delete(COOKIE_ESTADO)
     res.cookies.delete(COOKIE_VOLVER)
+    res.cookies.delete(COOKIE_ACTOR)
     return res
   }
   const alLogin = (msg: string) => limpiar(NextResponse.redirect(new URL(`/login?social=${encodeURIComponent(msg)}`, SITIO_PUBLICO)))
@@ -34,6 +35,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ red:
   if (!esRedSocial(red)) return alLogin("Esa forma de entrar no existe.")
   if (q.get("error")) return alLogin("Cancelaste la entrada o la red no dio permiso. Puedes intentarlo otra vez.")
   if (!estadoGuardado || q.get("state") !== estadoGuardado) return alLogin("La sesión expiró o se abrió en otro navegador. Vuelve a intentarlo.")
+
+  // Entrada al panel de taller (/seller): otro actor y otra sesión
+  if (tarro.get(COOKIE_ACTOR)?.value === "taller") return regresoTaller(red, q, limpiar)
 
   try {
     // 2. Identidad de la red
@@ -84,5 +88,43 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ red:
     return limpiar(NextResponse.redirect(new URL(volver, SITIO_PUBLICO)))
   } catch {
     return alLogin("No se pudo conectar con la red social. Intenta de nuevo.")
+  }
+}
+
+/**
+ * Panel de taller: identidad de la red (actor «member») → entra o une al taller con el
+ * mismo correo (store/hetna-social/taller) → token con el miembro → sesión del panel
+ * (/auth/session; su cookie se pasa tal cual al navegador) → /seller/.
+ */
+async function regresoTaller(red: string, q: URLSearchParams, limpiar: (res: NextResponse) => NextResponse) {
+  const alPanel = (msg: string) => limpiar(NextResponse.redirect(new URL(`/seller/login?social=${encodeURIComponent(msg)}`, SITIO_PUBLICO)))
+  try {
+    const r = await fetch(`${BACKEND}/auth/member/${red}/callback?${q.toString()}`, { cache: "no-store" })
+    const d = (await r.json().catch(() => ({}))) as { token?: string }
+    if (!r.ok || !d.token) return alPanel("No se pudo comprobar tu cuenta de la red social. Intenta de nuevo.")
+
+    const c = await fetch(`${BACKEND}/store/hetna-social/taller`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${d.token}`, "x-publishable-api-key": LLAVE, "Content-Type": "application/json" },
+      body: "{}",
+      cache: "no-store",
+    })
+    const dc = (await c.json().catch(() => ({}))) as { message?: string }
+    if (!c.ok) return alPanel(dc.message || "No se pudo entrar a tu taller. Usa tu correo y contraseña.")
+
+    const t = await fetch(`${BACKEND}/auth/token/refresh`, { method: "POST", headers: { Authorization: `Bearer ${d.token}` }, cache: "no-store" })
+    const dt = (await t.json().catch(() => ({}))) as { token?: string }
+    if (!t.ok || !dt.token) return alPanel("No se pudo abrir tu sesión. Intenta de nuevo.")
+
+    // La misma sesión que abre el panel al entrar con correo
+    const sesion = await fetch(`${BACKEND}/auth/session`, { method: "POST", headers: { Authorization: `Bearer ${dt.token}` }, cache: "no-store" })
+    const galletas = typeof (sesion.headers as any).getSetCookie === "function" ? (sesion.headers as any).getSetCookie() : [sesion.headers.get("set-cookie")].filter(Boolean)
+    if (!sesion.ok || !galletas.length) return alPanel("No se pudo abrir tu sesión del panel. Intenta de nuevo.")
+
+    const res = limpiar(NextResponse.redirect(new URL("/seller/", SITIO_PUBLICO)))
+    for (const g of galletas) res.headers.append("set-cookie", g)
+    return res
+  } catch {
+    return alPanel("No se pudo conectar con la red social. Intenta de nuevo.")
   }
 }
