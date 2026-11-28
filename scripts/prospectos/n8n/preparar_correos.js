@@ -528,7 +528,9 @@ for (const c of candidatos) {
     plantilla = idioma === 'es' ? lista[(paso - 5) % lista.length](datos) : t[seg][4](datos);
   } else {
     const otras = idioma === 'es' && VARIANTES[seg] && VARIANTES[seg][paso] ? VARIANTES[seg][paso] : [];
-    const v = otras.length ? variante(r.id, otras.length + 1) : 0;
+    // Plan "primeros 100 talleres" (27 nov 2026): a los talleres (segmento vendedor) sólo
+    // les sale la versión B, la que mejor respuesta tuvo en las pruebas A/B/C.
+    const v = otras.length ? (seg === 'vendedor' ? 1 : variante(r.id, otras.length + 1)) : 0;
     const datos = { ...r, empresa, _v: otras.length ? 'abc'.charAt(v) : '' };
     plantilla = v === 0 ? t[seg][paso](datos) : otras[v - 1](datos);
   }
