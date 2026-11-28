@@ -2,7 +2,7 @@
 //
 //   Gratis   1 al mes
 //   Taller   5 al mes
-//   Pro, Industrial, prueba y fundadores (6 meses de Pro): sin límite
+//   Pro, Industrial, prueba y fundadores (3 meses de Pro; 6 los de antes del 28 nov 2026): sin límite
 //
 // Sólo cuentan las propuestas NUEVAS a solicitudes abiertas. Corregir una
 // propuesta ya enviada no cuenta, y las solicitudes dirigidas al taller (el
@@ -10,7 +10,7 @@
 //
 // De dónde sale el plan, en orden:
 //   1. seller.metadata.plan (si HETNA lo puso a mano), respetando plan_vence.
-//   2. Taller fundador: Pro durante 6 meses desde fundador_desde.
+//   2. Taller fundador: Pro durante fundador_meses (3, o 6 los antiguos) desde fundador_desde.
 //   3. El plan de la app (Supabase, tabla negocios) con el mismo correo del
 //      taller: es el plan que se cobra con Mercado Pago o PayPal.
 //   4. Si no hay nada: Gratis.
@@ -25,7 +25,13 @@ export const LIMITE_PROPUESTAS: Record<PlanLicitacion, number | null> = { gratis
 
 export const NOMBRE_PLAN: Record<PlanLicitacion, string> = { gratis: "Gratis", taller: "Taller", pro: "Pro" }
 
+// Meses de Pro del fundador: los que entran desde el 28 nov 2026 traen
+// metadata.fundador_meses = 3; los de antes no lo traen y conservan 6.
 const MESES_FUNDADOR = 6
+const mesesFundador = (m: Record<string, any>) => {
+  const n = Number(m.fundador_meses)
+  return Number.isInteger(n) && n > 0 && n <= 24 ? n : MESES_FUNDADOR
+}
 
 /** Plan de la app (Supabase negocios) del taller con ese correo. null = no tiene cuenta en la app. */
 export async function leerPlanApp(correo: string): Promise<string | null> {
@@ -64,7 +70,7 @@ export async function planLicitacion(seller: SellerPlan): Promise<{ plan: PlanLi
   if (m.fundador === true || m.fundador === "true") {
     const desde = Date.parse(String(m.fundador_desde || ""))
     const hasta = new Date(Number.isNaN(desde) ? 0 : desde)
-    hasta.setMonth(hasta.getMonth() + MESES_FUNDADOR)
+    hasta.setMonth(hasta.getMonth() + mesesFundador(m))
     if (Number.isNaN(desde) || hasta.getTime() > Date.now()) return { plan: "pro", fuente: "fundador" }
   }
 
