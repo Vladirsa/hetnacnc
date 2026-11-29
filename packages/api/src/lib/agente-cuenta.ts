@@ -19,13 +19,14 @@ export type Cuenta = {
   taller?: { nombre: string; verificado: boolean; faltan: string[]; recibe: boolean } | null
   carrito?: { productos: string[] } | null
   solicitudes?: { folio: string; etapa: string; propuestas: number; liga: string }[]
+  pedidos?: { numero: string; estado: string; paqueteria: string; guia: string; rastreo: string; liga: string }[]
 }
 
 async function hay(knex: any, t: string) {
   return knex.schema.hasTable(t).catch(() => false)
 }
 
-export async function leerCuenta(knex: any, numero: string): Promise<Cuenta> {
+export async function leerCuenta(knex: any, numero: string, contenedor?: any): Promise<Cuenta> {
   const c: Cuenta = {}
   const wa = (await hay(knex, T_WA)) ? await knex(T_WA).where({ numero }).whereNotNull("verificado_en").first("seller_id", "customer_id").catch(() => null) : null
 
@@ -55,6 +56,27 @@ export async function leerCuenta(knex: any, numero: string): Promise<Cuenta> {
       .select("i.title")
       .catch(() => [])) as { title: string }[]
     if (items.length) c.carrito = { productos: [...new Set(items.map((i) => i.title))].slice(0, 3) }
+  }
+
+  // Pedidos de la tienda: sólo de la cuenta ligada al número VERIFICADO (nunca por parecido del teléfono)
+  if (wa?.customer_id && contenedor) {
+    const filas = (await knex("order")
+      .where({ customer_id: wa.customer_id })
+      .whereNull("deleted_at")
+      .where("created_at", ">=", knex.raw("now() - interval '60 days'"))
+      .orderBy("created_at", "desc")
+      .limit(3)
+      .select("id", "canceled_at")
+      .catch(() => [])) as any[]
+    const { datosPedido, ligaPedido } = require("./whatsapp-pedidos")
+    const pedidos: NonNullable<Cuenta["pedidos"]> = []
+    for (const f of filas) {
+      const d = await datosPedido(contenedor, f.id).catch(() => null)
+      if (!d) continue
+      const estado = f.canceled_at ? "cancelado" : d.digital ? "compra digital (archivos en Mis descargas)" : d.entregado ? "entregado" : d.guia || d.rastreo ? "en camino" : "recibido, el taller lo está preparando"
+      pedidos.push({ numero: d.numero, estado, paqueteria: d.paqueteria, guia: d.guia, rastreo: d.rastreo, liga: ligaPedido(d.id) })
+    }
+    if (pedidos.length) c.pedidos = pedidos
   }
 
   if (await hay(knex, T_SOLICITUD)) {
@@ -91,6 +113,10 @@ export function textoCuenta(c: Cuenta) {
         : `Su perfil está completo. Su panel: ${LIGA_PANEL}`
     )
   }
+  for (const p of c.pedidos || [])
+    l.push(
+      `Pedido ${p.numero}: ${p.estado}${p.paqueteria ? `, paquetería ${p.paqueteria}` : ""}${p.guia ? `, guía ${p.guia}` : ""}${p.rastreo ? `, rastreo ${p.rastreo}` : ""}. Detalle: ${p.liga}`
+    )
   if (c.carrito) l.push(`Tiene un carrito sin terminar con: ${c.carrito.productos.join(", ")}. Liga: ${LIGA_CARRITO}`)
   for (const s of c.solicitudes || [])
     l.push(`Solicitud ${s.folio}: ${s.etapa}, ${s.propuestas} ${s.propuestas === 1 ? "propuesta" : "propuestas"}. Liga para verlas: ${s.liga}`)
@@ -98,6 +124,6 @@ export function textoCuenta(c: Cuenta) {
   return (
     "\n\nSu cuenta en HETNA (sólo de esta persona; úsalo para ayudarle, una cosa por mensaje y cuando encaje en la plática):\n- " +
     l.join("\n- ") +
-    "\nCómo usarlo: si es taller con perfil incompleto, motívalo a dejarlo al 100 % (sale en los filtros y páginas de su estado y le llegan más solicitudes que encajan con lo que hace) y dale la liga; si tiene carrito, ofrécele ayuda para terminar la compra con la liga; si una solicitud tiene propuestas, díselo con la liga para compararlas; si tiene pausado recibir solicitudes, pregúntale si quiere reactivarlo desde su panel. No lo menciones todo de golpe ni repitas lo que ya le dijiste."
+    "\nCómo usarlo: si es taller con perfil incompleto, motívalo a dejarlo al 100 % (sale en los filtros y páginas de su estado y le llegan más solicitudes que encajan con lo que hace) y dale la liga; si tiene carrito, ofrécele ayuda para terminar la compra con la liga; si una solicitud tiene propuestas, díselo con la liga para compararlas; si tiene pausado recibir solicitudes, pregúntale si quiere reactivarlo desde su panel; si pregunta por su pedido, dile en qué va con la guía y la liga de rastreo tal como aparecen aquí (nunca inventes fechas de entrega; si no hay guía todavía, dile que el taller lo está preparando y que le avisaremos por aquí cuando salga). No lo menciones todo de golpe ni repitas lo que ya le dijiste."
   )
 }

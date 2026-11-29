@@ -64,7 +64,7 @@ export const esPedidoDigital = (metodos?: ({ name?: string | null } | null)[] | 
 const PIE = `Escribe "Hola" en cualquier momento si tienes una duda. 💬\n_Escribe BAJA para no recibir avisos._`
 
 /** El texto de cada etapa. Corto, con el número de pedido y su liga, como las tiendas grandes. */
-export function textoPedido(etapa: EtapaPedido, d: DatosPedido): string {
+export function textoPedido(etapa: EtapaPedido, d: DatosPedido, recomienda?: { liga: string; monto: string; minimo: string } | null): string {
   const hola = d.nombre ? `¡Hola ${d.nombre}! ` : "¡Hola! "
   const arts = `${d.articulos} artículo${d.articulos === 1 ? "" : "s"}`
   const detalles = `Ve los detalles del pedido: ${ligaPedido(d.id)}`
@@ -89,6 +89,10 @@ export function textoPedido(etapa: EtapaPedido, d: DatosPedido): string {
     return (
       `✅ ${hola}Tu pedido ${d.numero} fue entregado. ¡Esperamos que te encante!\n\n` +
       `¿Nos ayudas calificando tu compra? Toma un minuto y ayuda a otros clientes: ${ligaPedido(d.id)}\n\n` +
+      // Recomienda y gana va aparte de la calificación: la recompensa no depende de calificar
+      (recomienda
+        ? `🎁 Recomienda y gana: comparte tu liga y cuando un amigo haga su primera compra con ella, te damos ${recomienda.monto} de descuento en compras de ${recomienda.minimo} o más: ${recomienda.liga}\n\n`
+        : "") +
       `¿Algún problema con tu pedido? Escríbenos aquí y te ayudamos.\n_Escribe BAJA para no recibir avisos._`
     )
   }
@@ -158,13 +162,23 @@ export async function avisarPedidoWhatsapp(container: any, orderId: string, etap
     // Una compra digital no va en camino ni se entrega por paquetería
     if (d.digital && (etapa === "en_camino" || etapa === "entregado")) return 0
     const numeros = await numerosDelCliente(knex, d)
+    // Entregado: su liga de Recomienda y gana (lib/cupones). RECOMIENDA_WHATSAPP=off la quita.
+    let recomienda: { liga: string; monto: string; minimo: string } | null = null
+    if (etapa === "entregado" && d.customerId && numeros.length && (process.env.RECOMIENDA_WHATSAPP || "").toLowerCase() !== "off") {
+      try {
+        const { codigoDe, ligaRecomienda, MONTO, MINIMO, pesos } = require("./cupones")
+        recomienda = { liga: ligaRecomienda(await codigoDe(container, d.customerId)), monto: pesos(MONTO()), minimo: pesos(MINIMO()) }
+      } catch (e) {
+        logger?.warn?.(`[whatsapp-pedido] liga de recomienda: ${(e as Error).message}`)
+      }
+    }
     let n = 0
     for (const numero of numeros) {
       // Reserva la etapa antes de mandar: si el evento llega dos veces, sale una
       const reservado = await knex(T_WA_PEDIDO).insert({ order_id: d.id, etapa, numero }).onConflict(["order_id", "etapa", "numero"]).ignore().returning("order_id")
       if (!reservado?.length) continue
       try {
-        await enviarTexto(numero, textoPedido(etapa, d))
+        await enviarTexto(numero, textoPedido(etapa, d, recomienda))
         n++
       } catch (e) {
         await knex(T_WA_PEDIDO).where({ order_id: d.id, etapa, numero }).del().catch(() => null)

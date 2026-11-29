@@ -11,7 +11,7 @@
 //   - Nada si en los últimos 3 días ya le llegó otro mensaje de HETNA (avisos,
 //     carrito, perfil, seguimiento) o si está platicando (escribió en 3 días).
 //   - Tres promociones seguidas sin respuesta y ya no se le mandan más.
-//   - Lunes a viernes de 10 a 18 h (Ciudad de México), tope de 25 al día
+//   - Lunes a viernes de 10 a 18 h (Ciudad de México), tope de 10 al día
 //     (WHATSAPP_PROMO_TOPE). WHATSAPP_PROMO=off lo apaga.
 // El texto lo arma el código con la descripción real de cada herramienta (no
 // la IA). Si contesta, el Agente ve la promoción en la plática y sigue desde ahí.
@@ -21,7 +21,7 @@ import { T_WA, enviarTexto, whatsappListo } from "./whatsapp"
 export const T_PROMO_WA = "hetna_wa_promo"
 export const T_PROACTIVO = "hetna_wa_proactivo"
 const DIAS_ENTRE = () => Number(process.env.WHATSAPP_PROMO_DIAS || 7)
-const TOPE_DIA = () => Number(process.env.WHATSAPP_PROMO_TOPE || 25)
+const TOPE_DIA = () => Number(process.env.WHATSAPP_PROMO_TOPE || 10)
 const SIN_RESPUESTA_MAX = 3
 const DIAS_QUIETO = 3
 

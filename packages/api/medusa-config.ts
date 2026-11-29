@@ -71,6 +71,16 @@ if (process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET) {
   })
 }
 
+// Tarjeta, Apple Pay y Google Pay con Stripe Checkout (clientes de EE. UU. y México).
+// Misma llave que el Cotizador; la página de pago es la de Stripe.
+if (process.env.STRIPE_SECRET_KEY && process.env.STRIPE_TIENDA !== 'false') {
+  proveedoresPago.push({
+    resolve: './src/modules/tarjeta',
+    id: 'stripe',
+    options: { storefrontUrl: process.env.STOREFRONT_URL || 'https://hetnacnc.com' },
+  })
+}
+
 const pagos = proveedoresPago.length
   ? [
       {

@@ -266,7 +266,8 @@ async function contestar(knex: any, numero: string, solicitudId: string, logger?
     const s = await knex(T_SOLICITUD).where({ id: solicitudId }).first()
     if (!s || s.wa_cierre_en) return
     const desde = new Date(s.wa_confirmada_en || s.created_at)
-    const historia = (await knex(T_MSG).where({ numero }).where("created_at", ">=", desde).orderBy("id", "desc").limit(20)).reverse()
+    // Sin los avisos automáticos: aquí sólo cuenta la plática para completar datos
+    const historia = (await knex(T_MSG).where({ numero }).whereNot("rol", "aviso").where("created_at", ">=", desde).orderBy("id", "desc").limit(20)).reverse()
     if (!historia.length || historia[historia.length - 1].rol !== "cliente") return
     const yaPidioArchivo = historia.some((h: any) => h.rol === "agente" && /archivo|boceto|foto/i.test(h.texto))
     const falta = faltantes(s.trabajo, { archivo_pedido: yaPidioArchivo })

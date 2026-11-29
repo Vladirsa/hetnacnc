@@ -8,7 +8,7 @@
 //
 // "completed" / "partially_captured" (capturado) siempre cuenta.
 // "authorized" cuenta SÓLO si el proveedor ya cobró al autorizar: Mercado Pago
-// (Checkout Pro, binary_mode) y PayPal. Medusa no los captura después. Con
+// (Checkout Pro, binary_mode), PayPal y Tarjeta (Stripe Checkout, modules/tarjeta). Medusa no los captura después. Con
 // "Pago manual" (pp_system_default) autorizado NO quiere decir cobrado: el cobro
 // lo arregla el cliente con el taller, así que ahí hace falta la captura.
 // `order.payment_status` no se puede pedir con query.graph.
@@ -24,7 +24,7 @@ export const CAMPOS_PAGO = [
 ]
 
 /** Proveedores que cobran al autorizar (prefijos de provider_id). */
-export const COBRAN_AL_AUTORIZAR = ["pp_mercadopago", "pp_paypal"]
+export const COBRAN_AL_AUTORIZAR = ["pp_mercadopago", "pp_paypal", "pp_tarjeta"]
 const CAPTURADO = ["completed", "partially_captured"]
 
 type Cobro =
