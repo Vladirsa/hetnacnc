@@ -13,7 +13,7 @@ import { updateProductsWorkflow } from "@medusajs/medusa/core-flows"
 
 import { FOTOS_FRESAS, imagenesConFotos } from "../lib/fotos-fresas"
 
-export default async function fotosFresas({ container }: ExecArgs) {
+export default async function fotosFresasV2({ container }: ExecArgs) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const { data } = await query.graph({
@@ -23,11 +23,10 @@ export default async function fotosFresas({ container }: ExecArgs) {
   })
   const cambios: { id: string; thumbnail: string; images: { url: string }[] }[] = []
   for (const p of data as { id: string; handle: string; thumbnail?: string | null; images?: { url: string }[] }[]) {
-    const portada = String(p.thumbnail || "")
-    // Sólo las que siguen con el dibujo de la importación: una sola imagen, copiada por el
-    // importador ("producto-xxxx.png") o la liga directa al dibujo. Si ya le pusieron otra, se respeta.
+    // Sólo las que siguen con una sola imagen (el dibujo de la importación). Si ya tienen
+    // más, se respeta. (v2: la primera versión exigía un nombre de archivo que el proveedor
+    // de archivos cambia con un prefijo de fecha, y no ponía nada.)
     if ((p.images || []).length > 1) continue
-    if (portada && !/\/producto-[a-z0-9]+\.png$/i.test(portada) && !portada.includes("/productos/fresas/")) continue
     const urls = imagenesConFotos(p.handle, (p.images || []).map((i) => i.url))
     if (urls) cambios.push({ id: p.id, thumbnail: urls[0], images: urls.map((url) => ({ url })) })
   }
