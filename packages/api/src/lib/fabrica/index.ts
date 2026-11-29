@@ -27,6 +27,7 @@ import { vozLocal } from "./voz-local"
 import { iconoPara, temaPara } from "./hyperframes"
 import { laminaEstilo, miniaturaEstilo } from "./poster"
 import { modeloIA } from "../ia-modelo"
+import { posterMarca } from "./poster-marca"
 
 export const T_TRABAJO = "hetna_fabrica_trabajo"
 export const T_FONDO = "hetna_fabrica_fondo"
@@ -440,7 +441,12 @@ export async function tarjetasAutomaticas(scope: any, logger?: any) {
             : p.origen === "producto"
               ? { cinta: { texto: "Nuevo en la tienda", tono: "verde" }, titulo: p.titulo, producto_url: medio?.url || null, cta: "Velo en HETNA" }
               : { cinta: { texto: "Foro CNC México" }, titulo: p.titulo, cta: "Participa en la conversación" }
-      const png = await tarjeta({ tema, foto_url: foto, liga, ...spec })
+      // Diseño de marca (azul marino, el que le gusta al dueño). Productos con su
+      // foto real; talleres y foro con foto de taller. Licitaciones con datos: ficha.
+      const marca = !ficha && p.origen !== "licitacion"
+        ? await posterMarca({ texto: p.texto_base, titulo: p.titulo, formato: "4:5", producto: p.origen === "producto", foto: p.origen === "producto" ? medio?.url || null : null, fotoRespaldo: foto }, logger).catch(() => null)
+        : null
+      const png = marca?.png || (await tarjeta({ tema, foto_url: foto, liga, ...spec }))
       const url = await subir(scope, `tarjeta-${p.id}.png`, "image/png", png)
       await knex(T_POST).where({ id: p.id }).update({ medios: JSON.stringify([{ url, tipo: "imagen" }]), tarjeta_hecha: true })
     } catch (e) {
