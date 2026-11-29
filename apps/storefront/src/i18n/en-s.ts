@@ -12,6 +12,7 @@ import { EN_S_CONTENIDO_F } from "./en-s-contenido-f"
 import { EN_S_CONTENIDO_G } from "./en-s-contenido-g"
 import { EN_S_SABER, REGLAS_S_SABER } from "./en-s-saber"
 import { EN_S_ARRANQUE } from "./en-s-arranque"
+import { EN_ANUAL } from "./en-anual"
 
 export const EN_S: Record<string, string> = {
   ...EN_S_LUGARES,
@@ -24,6 +25,7 @@ export const EN_S: Record<string, string> = {
   ...EN_S_CONTENIDO_G,
   ...EN_S_SABER,
   ...EN_S_ARRANQUE,
+  ...EN_ANUAL,
 }
 
 export const REGLAS_S: [RegExp, string][] = [

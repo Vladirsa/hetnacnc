@@ -206,6 +206,7 @@ export const CotizadorLanding = ({ locale }: { locale: string }) => {
                   <span className="text-[28px] font-bold text-[#1B1B18]">{p.precio}</span>
                   <span className="text-[13px] text-[#6B6A63]"><T>{p.nota}</T></span>
                 </div>
+                {p.anual && <p className="m-0 -mt-2 text-[12.5px] font-semibold text-[#16794F]"><T>{p.anual}</T></p>}
                 <p className="m-0 text-[13px] text-[#6B6A63]">{p.para}</p>
                 <ul className="m-0 p-0 list-none flex flex-col gap-1.5 text-[13.5px] text-[#1B1B18]">
                   {p.puntos.map((x) => (

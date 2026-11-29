@@ -31,6 +31,7 @@ export function AvisoReclamarPerfil() {
           <T>Registra tu taller abajo, de preferencia con el correo de tu empresa. Al terminar, tu perfil de HETNA (con tus
           fotos, máquinas y servicios) sustituye al perfil no reclamado y podrás cotizar las solicitudes de clientes de tu
           zona.</T>{" "}
+          <strong><T>Al reclamarlo tienes 14 días del plan Pro gratis: propuestas sin límite.</T></strong>{" "}
           <a href="#registro" className="font-semibold text-[#C2560A] underline">
             <T>Ir al registro</T>
           </a>

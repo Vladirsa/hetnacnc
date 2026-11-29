@@ -203,7 +203,7 @@ async function lugaresFundador(scope?: { resolve: (k: string) => any }): Promise
  * los primeros pasos, el lugar de taller fundador, la prueba del Cotizador CNC,
  * cómo le llegan clientes y cómo cobra. Sólo datos reales de la plataforma.
  */
-export async function avisarAprobado(t: TallerAlta, scope?: { resolve: (k: string) => any }) {
+export async function avisarAprobado(t: TallerAlta, scope?: { resolve: (k: string) => any }, extra: { pruebaHasta?: string | null } = {}) {
   if (!t.email) return
   const quedan = await lugaresFundador(scope)
   const paso = (n: number, titulo: string, texto: string, liga: string, boton_: string) =>
@@ -215,6 +215,9 @@ export async function avisarAprobado(t: TallerAlta, scope?: { resolve: (k: strin
     html: marco(
       "Tu taller ya está activo",
       `<p style="margin:0 0 12px;color:#40403A;line-height:1.5">Hola, equipo de <strong>${esc(t.name || "tu taller")}</strong>: gracias por unirse a HETNA CNC, el marketplace mexicano de fabricación CNC. Su taller ya puede publicar, recibir solicitudes de clientes y vender.</p>` +
+        (extra.pruebaHasta
+          ? `<div style="margin:0 0 14px;padding:12px 14px;border-radius:10px;background:#E8F5EC;color:#17603A"><b>Por reclamar su perfil del directorio, tienen el plan Pro gratis hasta el ${new Date(extra.pruebaHasta).toLocaleDateString("es-MX", { day: "numeric", month: "long", timeZone: "America/Mexico_City" })}</b>: propuestas sin límite a las solicitudes de clientes.</div>`
+          : "") +
         `<p style="margin:0 0 4px;color:#142033;font-weight:700">Para recibir trabajo esta semana (unos 15 minutos):</p>` +
         `<table style="border-collapse:collapse;font-size:14px;line-height:1.45">` +
         paso(1, "Completen su perfil", "Municipio, servicios, máquinas, materiales y 3 a 5 fotos de trabajos terminados. Así los clientes los encuentran y confían.", `${VENDOR_URL}/perfil-taller`, "Completar mi perfil") +
