@@ -265,6 +265,7 @@ export async function entradasMapa(archivo: ArchivoMapa): Promise<Entrada[]> {
       const modelos = (await Promise.all(conMaquinas.map((c) => categoriaMaquinas(c.slug)))).flatMap((d) => d?.maquinas || [])
       return [
         pagina("/maquinas", "daily", 0.8, hoy),
+        pagina("/maquinas/vender", "monthly", 0.6, hoy),
         ...conMaquinas.map((c) => pagina(`/maquinas/${c.slug}`, "daily", 0.8, hoy)),
         ...modelos.map((m) => pagina(rutaModelo(m), "weekly", 0.7, hoy)),
       ]

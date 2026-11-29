@@ -52,6 +52,7 @@ export function CajaOfertas({ ofertas, campos, productoId, titulo }: { ofertas: 
             d.garantia_meses != null ? `Garantía ${mostrarValor(campo("garantia_meses") || { clave: "", nombre: "", tipo: "numero", unidad: "meses" }, d.garantia_meses)}` : null,
             d.instalacion ? `Instalación: ${String(d.instalacion).toLowerCase()}` : null,
             d.financiamiento === true ? "Con financiamiento" : null,
+            d.envio ? `Envío: ${String(d.envio).toLowerCase()}` : null,
           ].filter(Boolean) as string[]
           return (
             <li key={o.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
@@ -67,7 +68,7 @@ export function CajaOfertas({ ofertas, campos, productoId, titulo }: { ofertas: 
                   {pesos(o.precio)} <span className="text-[11.5px] font-normal text-[#6B675C]">MXN{d.iva_incluido === false ? " + IVA" : ""}</span>
                 </p>
                 <div className="flex gap-2">
-                  {o.precio != null && (
+                  {o.precio != null && d.envio !== "Flete por cotizar con el vendedor" && (
                     <button type="button" onClick={() => comprar(o)} disabled={comprando !== null}
                       className="rounded-lg bg-[#C2560A] px-3.5 py-2 text-[13px] font-bold text-white hover:bg-[#A44708] disabled:opacity-60">
                       <T>{comprando === o.id ? "Agregando…" : "Comprar"}</T>
