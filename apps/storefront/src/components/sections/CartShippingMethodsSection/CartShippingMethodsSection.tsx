@@ -110,8 +110,12 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
       .filter((sm: any) => /entrega digital/i.test(String(sm?.name || '')) && sm?.shipping_profile_id)
       .map((sm: any) => sm.shipping_profile_id as string)
   );
+  // Si en todo el carrito no hay nada digital, "Entrega digital" no aplica a nadie
+  // (el carrito no siempre trae la oferta de cada renglón para saber el taller).
+  const hayDigital = ((cart?.items ?? []) as any[]).some((i) => tipoFicha(i?.product) !== 'fisico');
   const perfilCorresponde = (sm: any) => {
-    if (talleresConFisico.has(sm.seller_id) && /entrega digital/i.test(String(sm?.name || ''))) return false;
+    const esDigital = /entrega digital/i.test(String(sm?.name || ''));
+    if (esDigital && (!hayDigital || talleresConFisico.has(sm.seller_id))) return false;
     const perfiles = perfilesPorTaller.get(sm.seller_id);
     if (!perfiles || !sm.shipping_profile_id) return true;
     const fisicos = [...perfiles].filter(p => !perfilesDigitales.has(p));
