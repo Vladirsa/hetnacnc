@@ -49,7 +49,7 @@ export async function obtenerPerfilDigital(container) {
   return Array.isArray(creado) ? creado[0] : creado
 }
 
-async function perfilFisico(container) {
+export async function perfilFisico(container) {
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const { data: perfiles } = await query.graph({ entity: "shipping_profile", fields: ["id", "name"] })
   return perfiles.find((p) => p.name === PERFIL_FISICO) || perfiles.find((p) => p.name !== PERFIL_DIGITAL)

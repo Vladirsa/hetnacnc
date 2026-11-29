@@ -11,6 +11,7 @@ import { calidadTaller } from "./asignacion"
 import { capacidadVigente } from "./capacidad-libre"
 import { aceptaCliente, reputacionCliente } from "./trust"
 import { publicacionAutomatica } from "./social-hub"
+import { avisarTalleresApp } from "./te-traemos-clientes"
 import {
   T_SOLICITUD,
   type Trabajo,
@@ -243,6 +244,9 @@ export async function difundirSolicitud(
   // una privada, y con el resumen sin datos sensibles (Licitaciones 3.0 §1.3):
   // sin planos, sin presupuesto confidencial, sin contacto.
   if (!extra && abierta && s.difundir_redes) await publicarSolicitudEnRedes(knex, s, logger, trabajoTaller)
+  // Te traemos clientes: también a los talleres de la app del Cotizador en el
+  // estado del cliente (lib/te-traemos-clientes). Nunca lanza.
+  if (!extra && abierta && !suministro) await avisarTalleresApp(knex, logger, s, trabajoTaller, destinos.map((d) => d.email))
   logger.info(`[licitacion] ${folio} difundida a ${destinos.length} talleres${extra ? ` (ronda ${extra.ronda})` : ""}`)
   return destinos.length
 }

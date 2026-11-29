@@ -39,6 +39,10 @@ export const vendorAltaMiddlewares: MiddlewareRoute[] = [
   { method: ["POST"], matcher: "/vendor/offers/batch", middlewares: [publicar] },
   { method: ["POST"], matcher: "/vendor/hetna-publicar", middlewares: [publicar] },
   { method: ["POST"], matcher: "/vendor/hetna-publicar/excel", middlewares: [publicar] },
+  // Catálogo de maquinaria: alta por formulario, por Excel y cambios de oferta
+  { method: ["POST"], matcher: "/vendor/hetna-maquinas", middlewares: [publicar] },
+  { method: ["POST"], matcher: "/vendor/hetna-maquinas/excel", middlewares: [publicar] },
+  { method: ["POST"], matcher: "/vendor/hetna-maquinas/opinion", middlewares: [publicar] },
   { method: ["POST"], matcher: "/vendor/hetna-planos", middlewares: [publicar] },
   // Impresión 3D bajo pedido: poner o cambiar ofertas de los diseños de HETNA
   { method: ["POST"], matcher: "/vendor/hetna-impresion", middlewares: [publicar] },

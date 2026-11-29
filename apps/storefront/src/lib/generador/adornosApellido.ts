@@ -12,7 +12,8 @@
 // se escala al ancho pedido.
 import { type P, type Trazo, dibujo } from "./geo2d"
 import type { Fuente } from "./letreros"
-import { desplazarC, exteriores, restarC, unirC } from "./navidad2d"
+import { rectRedondo } from "./contornos"
+import { area, bez, caja as cajaC, ccw, circulo as circ, dentro as dentroP, desplazarC, estrella, exteriores, girar, rect, restarC, unirC, unirFiguras, unirTexto } from "./poligonos"
 import { textoATrazos } from "./textoTrazos"
 import type { Dibujo } from "./vectores"
 
@@ -38,31 +39,11 @@ export const FORMAS_ADORNO: { id: FormaAdorno; nombre: string }[] = [
 type Zona = { x0: number; y0: number; x1: number; y1: number }
 type Plantilla = { solido: P[][]; huecos: P[][]; texto: Zona; argolla: P | null }
 
-const circ = (cx: number, cy: number, r: number, m = 64): P[] => Array.from({ length: m }, (_, i) => [cx + r * Math.cos((i / m) * 2 * Math.PI), cy + r * Math.sin((i / m) * 2 * Math.PI)] as P)
-const rect = (x0: number, y0: number, x1: number, y1: number): P[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
-const rectR = (x0: number, y0: number, x1: number, y1: number, r: number): P[] => {
-  r = Math.min(r, (x1 - x0) / 2, (y1 - y0) / 2)
-  const pts: P[] = []
-  const esq = (cx: number, cy: number, a0: number) => { for (let i = 0; i <= 8; i++) { const a = a0 + (i / 8) * (Math.PI / 2); pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]) } }
-  esq(x1 - r, y0 + r, -Math.PI / 2); esq(x1 - r, y1 - r, 0); esq(x0 + r, y1 - r, Math.PI / 2); esq(x0 + r, y0 + r, Math.PI)
-  return pts
-}
-const estrella = (cx: number, cy: number, R: number, Ri: number, n: number, giro = Math.PI / 2): P[] =>
-  Array.from({ length: 2 * n }, (_, i) => { const t = giro + (i * Math.PI) / n; const r = i % 2 ? Ri : R; return [cx + r * Math.cos(t), cy + r * Math.sin(t)] as P })
-const girar = (p: P[], a: number, cx = 0, cy = 0): P[] => p.map(([x, y]) => [cx + (x - cx) * Math.cos(a) - (y - cy) * Math.sin(a), cy + (x - cx) * Math.sin(a) + (y - cy) * Math.cos(a)] as P)
 /** Pétalo o punta: rombo alargado desde (0,0) hacia arriba, de largo L y ancho w. */
 const petalo = (L: number, w: number): P[] => [[0, 0], [w / 2, L * 0.45], [0, L], [-w / 2, L * 0.45]]
-/** Curva de Bézier cúbica muestreada (para siluetas suaves). */
-function bez(a: P, b: P, c: P, d: P, n = 16): P[] {
-  return Array.from({ length: n + 1 }, (_, i) => {
-    const t = i / n, u = 1 - t
-    return [u * u * u * a[0] + 3 * u * u * t * b[0] + 3 * u * t * t * c[0] + t * t * t * d[0], u * u * u * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * c[1] + t * t * t * d[1]] as P
-  })
-}
-
 const PLANTILLAS: Record<FormaAdorno, () => Plantilla> = {
   esfera: () => ({
-    solido: [circ(0, 0, 50, 96), rectR(-11, 46, 11, 58, 2)],
+    solido: [circ(0, 0, 50, 96), rectRedondo(-11, 46, 11, 58, 2)],
     huecos: [
       ...[-24, 0, 24].map((x) => estrella(x, 31, 7, 3.2, 5)),
       ...[-24, 0, 24].map((x) => estrella(x, -31, 7, 3.2, 5)),
@@ -89,7 +70,7 @@ const PLANTILLAS: Record<FormaAdorno, () => Plantilla> = {
     const lado = [...bez([0, 50], [28, 50], [30, 18], [32, -10]), ...bez([32, -10], [34, -28], [44, -34], [52, -40]).slice(1)]
     const mitadIzq = [...lado].reverse().map(([x, y]) => [-x, y] as P)
     return {
-      solido: [[...lado, ...mitadIzq.slice(0, -1)], circ(0, -42, 8), rectR(-8, 46, 8, 58, 2)],
+      solido: [[...lado, ...mitadIzq.slice(0, -1)], circ(0, -42, 8), rectRedondo(-8, 46, 8, 58, 2)],
       huecos: [],
       texto: { x0: -28, y0: -26, x1: 28, y1: 18 },
       argolla: [0, 58],
@@ -98,7 +79,7 @@ const PLANTILLAS: Record<FormaAdorno, () => Plantilla> = {
   bota: () => ({
     solido: [
       [[-28, 50], [22, 50], [22, 0], [44, -22], [46, -36], [34, -48], [-6, -48], [-22, -36], [-28, -14]],
-      rectR(-34, 30, 28, 52, 4),
+      rectRedondo(-34, 30, 28, 52, 4),
     ],
     huecos: [circ(26, -32, 4), circ(-14, -36, 3.5)],
     texto: { x0: -31, y0: 32, x1: 25, y1: 50 },
@@ -108,7 +89,7 @@ const PLANTILLAS: Record<FormaAdorno, () => Plantilla> = {
     // anillo de hojas (borde ondulado), con una banda al centro para el apellido y moño arriba
     const ondas: P[] = Array.from({ length: 144 }, (_, i) => { const t = (i / 144) * 2 * Math.PI; const r = 50 + 3.5 * Math.cos(12 * t); return [r * Math.cos(t), r * Math.sin(t)] as P })
     return {
-      solido: [ondas, rectR(-56, -14, 56, 14, 4), [[0, 48], [-16, 60], [-14, 44]], [[0, 48], [16, 60], [14, 44]]],
+      solido: [ondas, rectRedondo(-56, -14, 56, 14, 4), [[0, 48], [-16, 60], [-14, 44]], [[0, 48], [16, 60], [14, 44]]],
       huecos: [
         [[-32, 16.5], [32, 16.5], [24, 34], [-24, 34]].map(([x, y]) => [x, y] as P),
         [[-32, -16.5], [-24, -34], [24, -34], [32, -16.5]].map(([x, y]) => [x, y] as P),
@@ -140,7 +121,7 @@ const PLANTILLAS: Record<FormaAdorno, () => Plantilla> = {
   regalo: () => ({
     solido: [
       rect(-44, -46, 44, 24),
-      rectR(-50, 22, 50, 36, 2),
+      rectRedondo(-50, 22, 50, 36, 2),
       girar(petalo(26, 18), -0.8).map(([x, y]) => [x, y + 34] as P),
       girar(petalo(26, 18), 0.8).map(([x, y]) => [x, y + 34] as P),
     ],
@@ -149,7 +130,7 @@ const PLANTILLAS: Record<FormaAdorno, () => Plantilla> = {
     argolla: [0, 40],
   }),
   letrero: () => ({
-    solido: [rectR(-58, -26, 58, 26, 6)],
+    solido: [rectRedondo(-58, -26, 58, 26, 6)],
     huecos: [circ(-50, 18, 2.5), circ(50, 18, 2.5), ...[-1, 1].map((s) => estrella(s * 47, -4, 7, 3.2, 5))],
     texto: { x0: -38, y0: -20, x1: 38, y1: 20 },
     argolla: null,
@@ -189,11 +170,47 @@ export type OpcionesAdorno = {
 }
 export const ADORNO_INICIO: OpcionesAdorno = { forma: "esfera", ancho: 90, arriba: "Familia", abajo: "Navidad 2026", puente: 2.5 }
 
-export type PiezaAdorno = { apellido: string; corte: P[][]; grabado: P[][]; altoLetra: number }
+export type PiezaAdorno = { apellido: string; corte: P[][]; grabado: P[][]; altoLetra: number; faltan?: string[] }
 export type ResultadoAdorno = { piezas: PiezaAdorno[]; dibujo: Dibujo; ancho: number; alto: number; avisos: string[]; errores: string[] }
 
 /** Texto a contornos dentro de la caja `z` (centrado), del tamaño más grande que quepa. */
-function textoEnCaja(fuente: Fuente, texto: string, z: Zona): { pts: P[][]; alto: number } {
+/**
+ * Texto para cortar de lado a lado: letras engrosadas `engrosa` mm por lado (los trazos delgados
+ * de la cursiva se quiebran en MDF), con los huecos de las letras respetados, y el renglón base
+ * (la mediana del pie de las letras grandes, sin las colas de la p o la j) para apoyarlas en un riel.
+ * La caja se achica lo que se engrosa: el texto ya engrosado cabe en ella.
+ */
+export function textoCalado(fuente: Fuente, texto: string, z: Zona, engrosa: number): { letras: P[][]; base: number; alto: number; ancho: number; faltan: string[] } {
+  const zi = { x0: z.x0 + engrosa, x1: z.x1 - engrosa, y0: z.y0 + engrosa, y1: z.y1 - engrosa }
+  const txt = textoEnCaja(fuente, texto, zi)
+  const crudas = unirTexto(txt.pts)
+  // sin contornos (sólo letras que la tipografía no trae): nada que calar
+  if (!crudas.length) return { letras: [], base: (z.y0 + z.y1) / 2, alto: 0, ancho: 0, faltan: letrasQueFaltan(fuente, texto) }
+  const ext = exteriores(crudas)
+  const mayor = Math.max(0, ...ext.map(area))
+  const grandes = ext.filter((e) => area(e) > mayor * 0.12).map((e) => ({ pie: cajaC([e]).y0, a: area(e) }))
+  const ct = cajaC(crudas)
+  // el renglón base es el pie que comparten más letras (las colas de la y o la p bajan de él y el
+  // punto de la i queda arriba); si empatan, el de las letras de más área (el tallo de la i, no su punto)
+  const tol = Math.max(0.5, (ct.y1 - ct.y0) * 0.08)
+  const apoyo = (y: number) => grandes.filter((g) => Math.abs(g.pie - y) <= tol)
+  const peso = (y: number) => [apoyo(y).length, apoyo(y).reduce((s, g) => s + g.a, 0)]
+  const base = grandes.length ? grandes.map((g) => g.pie).reduce((m, y) => { const [n1, a1] = peso(y), [n0, a0] = peso(m); return n1 > n0 || (n1 === n0 && a1 > a0) ? y : m }) : ct.y0
+  // huecos de letra muy chicos (la o de una letra chica) se rellenan: dejarían paredes delgadas
+  // y el láser no los corta limpio
+  const minHueco = Math.max(6, (engrosa * 7) ** 2)
+  const letras = desplazarC(crudas, engrosa).filter((c) => area(c) > 0 || -area(c) > minHueco)
+  return { letras, base, alto: txt.alto + 2 * engrosa, ancho: ct.x1 - ct.x0 + 2 * engrosa, faltan: letrasQueFaltan(fuente, texto) }
+}
+
+/** Letras que la tipografía no trae (salen vacías): emojis, símbolos raros. */
+export function letrasQueFaltan(fuente: Fuente, texto: string): string[] {
+  const f = fuente as unknown as { charToGlyph: (c: string) => { index?: number; unicode?: number } }
+  // (sin los selectores de variación ni los unidores invisibles de los emojis)
+  return [...new Set(Array.from(texto).filter((c) => c.trim() && !/[\uFE00-\uFE0F\u200B-\u200D]/.test(c) && (f.charToGlyph(c)?.index ?? 0) === 0))]
+}
+
+export function textoEnCaja(fuente: Fuente, texto: string, z: Zona): { pts: P[][]; alto: number } {
   const tr = textoATrazos(fuente, texto, 10)
   if (!tr.length) return { pts: [], alto: 0 }
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
@@ -207,12 +224,10 @@ function textoEnCaja(fuente: Fuente, texto: string, z: Zona): { pts: P[][]; alto
 export function hacerAdorno(fuente: Fuente, apellido: string, o: OpcionesAdorno): PiezaAdorno {
   const pl = PLANTILLAS[o.forma]()
   const k = o.ancho / 100
-  // todas en sentido contrario a las manecillas: con la regla de unión, una figura al revés
-  // restaría donde se enciman en vez de sumar
-  const area2 = (p: P[]) => p.reduce((a, [x, y], i) => a + x * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * y, 0)
-  const esc = (c: P[][]) => c.map((p) => p.map(([x, y]) => [x * k, y * k] as P)).map((p) => (area2(p) < 0 ? p.reverse() : p))
-  let corte = unirC(esc(pl.solido))
-  if (pl.huecos.length) corte = restarC(corte, esc(pl.huecos))
+  const esc = (c: P[][]) => c.map((p) => p.map(([x, y]) => [x * k, y * k] as P))
+  // figuras sueltas: unirFiguras las pone todas en el mismo sentido antes de unir
+  let corte = unirFiguras(esc(pl.solido))
+  if (pl.huecos.length) corte = restarC(corte, esc(pl.huecos).map(ccw))
   if (pl.argolla) {
     // argolla: aro con hueco de 4 mm arriba de la forma
     const [ax, ay] = [pl.argolla[0] * k, pl.argolla[1] * k]
@@ -270,6 +285,8 @@ export function hacerAdornos(fuente: Fuente, apellidos: string[], o: OpcionesAdo
     alto = Math.max(alto, Math.floor(i / cols) * (hMax + sep) + hMax)
     if (p.altoLetra < 5) avisos.push(`${p.apellido}: las letras quedan de ${p.altoLetra.toFixed(1)} mm; agranda la pieza o usa una letra más angosta.`)
     if (exteriores(p.corte).length !== 1) avisos.push(`${p.apellido}: la pieza quedó en partes; avísanos.`)
+    const faltan = p.faltan ?? letrasQueFaltan(fuente, p.apellido)
+    if (faltan.length) avisos.push(`La letra no trae: ${faltan.join(" ")}. Quítalos o elige otra letra.`)
   })
   return { piezas, dibujo: dibujo(trazos), ancho, alto, avisos, errores: [] }
 }
@@ -299,20 +316,6 @@ export const ADORNOS_CALADO: { id: AdornoCalado; nombre: string }[] = [
 export type OpcionesCalado = { marco: MarcoCalado; adorno: AdornoCalado; ancho: number; puente: number }
 export const CALADO_INICIO: OpcionesCalado = { marco: "aro", adorno: "copos", ancho: 90, puente: 2 }
 
-const ccw = (p: P[]) => (p.reduce((a, [x, y], i) => a + x * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * y, 0) < 0 ? [...p].reverse() : p)
-function dentroP([x, y]: P, pol: P[]) {
-  let d = false
-  for (let i = 0, j = pol.length - 1; i < pol.length; j = i++) {
-    const [xi, yi] = pol[i], [xj, yj] = pol[j]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) d = !d
-  }
-  return d
-}
-const cajaC = (c: P[][]) => {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
-  for (const p of c) for (const [x, y] of p) (x0 = Math.min(x0, x)), (y0 = Math.min(y0, y)), (x1 = Math.max(x1, x)), (y1 = Math.max(y1, y))
-  return { x0, y0, x1, y1 }
-}
 /** ¿El punto está en el material (dentro de un exterior y fuera de sus huecos)? */
 const enMaterial = (pt: P, c: P[][]) => {
   const ext = exteriores(c)
@@ -416,19 +419,13 @@ export function hacerCalado(fuente: Fuente, nombre: string, o: OpcionesCalado): 
     return x1 > x0 ? x1 - x0 : R
   })()
   const altoN = Math.min(R * 0.36, (cajaC(exteriores(mk.dentro)).y1 - cajaC(exteriores(mk.dentro)).y0) * 0.36)
-  const caja = { x0: -anchoHueco / 2 - w * 0.6 + engrosa, x1: anchoHueco / 2 + w * 0.6 - engrosa, y0: yN - altoN, y1: yN + altoN }
-  const txt = textoEnCaja(fuente, nombre, caja)
-  const crudas = unirC(txt.pts.map(ccw))
-  // renglón base: la mediana del pie de las letras grandes (sin contar colas como la de la p o la j)
-  const areaAbs = (p: P[]) => Math.abs(p.reduce((a, [x, y], i) => a + x * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * y, 0) / 2)
-  const extL = exteriores(crudas)
-  const mayorL = Math.max(0, ...extL.map(areaAbs))
-  const pies = extL.filter((e) => areaAbs(e) > mayorL * 0.12).map((e) => cajaC([e]).y0).sort((a, b) => a - b)
-  const ct = cajaC(crudas)
-  const base = pies.length ? pies[Math.floor(pies.length / 2)] : ct.y0
+  // (textoCalado ya achica la caja lo que engrosa)
+  const caja = { x0: -anchoHueco / 2 - w * 0.6, x1: anchoHueco / 2 + w * 0.6, y0: yN - altoN - engrosa, y1: yN + altoN + engrosa }
+  const tc = textoCalado(fuente, nombre, caja, engrosa)
   const hb = Math.max(o.puente * 1.2, w * 0.8)
-  const barras: P[][] = [rect(caja.x0 - 2 * w, base - hb * 0.65, caja.x1 + 2 * w, base + hb * 0.35)]
-  let letras = desplazarC(crudas, engrosa)
+  // el riel entra en el pie de las letras lo bastante para que cada una quede bien pegada
+  const barras: P[][] = [rect(caja.x0 - 2 * w, tc.base - hb * 0.5, caja.x1 + 2 * w, tc.base + Math.max(hb * 0.5, 2 * engrosa + 1))]
+  let letras = tc.letras
   // las barras no deben salirse del marco: se recortan a la silueta de afuera
   letras = unirC([...letras, ...barras])
   pieza = unirC([...pieza, ...restarC(letras, restarC([circ(0, 0, D, 8)], [mk.fuera]))])
@@ -458,22 +455,40 @@ export function hacerCalado(fuente: Fuente, nombre: string, o: OpcionesCalado): 
   const top = o.adorno === "mono" ? yArribaCentro + D * 0.03 + D * 0.085 : yArribaCentro
   const pared = Math.max(2, o.puente), ra = 2 + pared, cy = top + 2 + pared * 0.4 - (o.adorno === "mono" ? D * 0.03 : 0)
   pieza = restarC(unirC([...pieza, circ(0, cy, ra, 40), rect(-ra * 0.75, cy - ra - Math.max(4, 2 * o.puente), ra * 0.75, cy)]), [circ(0, cy, 2, 24)])
-  // lo que quedó suelto (puntos, acentos): puente hacia abajo hasta tocar material
-  for (let vuelta = 0; vuelta < 3; vuelta++) {
-    const ext = exteriores(pieza)
+  pieza = puentearIslas(pieza, D, Math.max(1.6, o.puente * 0.8), Math.max(2, o.puente))
+  return { apellido: nombre, corte: pieza, grabado: [], altoLetra: tc.alto, faltan: tc.faltan }
+}
+
+/**
+ * Lo que quedó suelto o colgando de un cuello delgado (puntos de la i, acentos que apenas tocan):
+ * se mira la pieza adelgazada `minimo / 2` por lado; cada parte que ahí queda aparte recibe un
+ * puente de `ancho` mm hacia abajo hasta tocar el resto. Pura.
+ */
+export function puentearIslas(pieza: P[][], alcance: number, minimo: number, ancho: number): P[][] {
+  for (let vuelta = 0; vuelta < 4; vuelta++) {
+    const flaca = desplazarC(pieza, -minimo / 2)
+    const ext = exteriores(flaca)
     if (ext.length <= 1) break
-    const area = (p: P[]) => Math.abs(p.reduce((a, [x, y], i) => a + x * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * y, 0) / 2)
     const mayor = ext.reduce((a, b) => (area(b) > area(a) ? b : a))
+    const resto = flaca.filter((p) => !ext.includes(p) || p === mayor)
     const puentes: P[][] = []
     for (const isla of ext.filter((e) => e !== mayor)) {
-      const c = cajaC([isla]), x = (c.x0 + c.x1) / 2
-      let y = c.y0
-      const resto = pieza.filter((p) => p !== isla)
-      while (y > -D && !enMaterial([x, y], resto)) y -= 0.3
-      const bw = Math.max(2, o.puente)
-      puentes.push(rect(x - bw / 2, y - 0.3, x + bw / 2, c.y0 + (c.y1 - c.y0) * 0.4))
+      // desde varios puntos de la orilla de la isla (los más bajos hacia abajo, los más altos hacia
+      // arriba) se busca el material más cercano; el puente sólo se pone si lo encuentra
+      const porY = [...isla].sort((a, b) => a[1] - b[1])
+      const cand: { x: number; y0: number; y1: number }[] = []
+      for (const [sentido, pts] of [[-1, porY.slice(0, 8)], [1, porY.slice(-8)]] as [number, P[]][])
+        for (const [x, yv] of pts) {
+          let y = yv + sentido * 0.3
+          while (Math.abs(y - yv) < alcance && !enMaterial([x, y], resto)) y += sentido * 0.3
+          if (Math.abs(y - yv) < alcance) cand.push({ x, y0: Math.min(y, yv), y1: Math.max(y, yv) })
+        }
+      if (!cand.length) continue
+      const b = cand.reduce((a, c) => (c.y1 - c.y0 < a.y1 - a.y0 ? c : a))
+      puentes.push(rect(b.x - ancho / 2, b.y0 - minimo, b.x + ancho / 2, b.y1 + minimo))
     }
+    if (!puentes.length) break
     pieza = unirC([...pieza, ...puentes])
   }
-  return { apellido: nombre, corte: pieza, grabado: [], altoLetra: txt.alto + 2 * engrosa }
+  return pieza
 }

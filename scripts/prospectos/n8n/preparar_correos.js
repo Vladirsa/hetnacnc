@@ -25,6 +25,12 @@ const OPINION = 'https://n8n.hetnacnc.com/webhook/hetna-prospectos-opinion';
 const NO_TOCAR = ['REGISTRADO', 'BAJA', 'RESPONDIO', 'REBOTE', 'SIN_EMAIL', 'ERROR'];
 
 const hoy = $now.setZone('America/Mexico_City').startOf('day');
+// ¿Ya hay máquinas publicadas en el catálogo? (para la invitación a distribuidores)
+let maquinasPublicadas = 0;
+try {
+  const resumen = await this.helpers.httpRequest({ method: 'GET', url: 'https://hetnacnc.com/api/pub/maquinas-resumen', json: true, timeout: 8000 });
+  maquinasPublicadas = Number(resumen && resumen.total) || 0;
+} catch (e) { maquinasPublicadas = 0; }
 const HOY = hoy.toISODate();
 const masDias = (n) => hoy.plus({ days: n }).toISODate();
 const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -69,19 +75,19 @@ function tablaComision(idioma) {
     return '<table style="border-collapse:collapse;font-size:14px;margin:12px 0">' +
       '<tr><th ' + td + '>On a $1,000 sale</th><th ' + td + '>Marketplace fee</th></tr>' +
       '<tr><td ' + td + '>Typical marketplaces (8%–20% + monthly plan)</td><td ' + td + '>$80 – $200 + monthly fee</td></tr>' +
-      '<tr><td ' + td + '><b>HETNA CNC</b> (6%, 5% on CNC machines, free listing)</td><td ' + td + '><b>$60</b></td></tr></table>';
+      '<tr><td ' + td + '><b>HETNA CNC</b> (1% in your first months, 5% after; free listing)</td><td ' + td + '><b>$10</b> (first months) · $50 after</td></tr></table>';
   }
   if (idioma === 'pt') {
     return '<table style="border-collapse:collapse;font-size:14px;margin:12px 0">' +
       '<tr><th ' + td + '>Venda de R$ 1.000</th><th ' + td + '>Comissão</th></tr>' +
       '<tr><td ' + td + '>Marketplaces tradicionais (10%–20% + taxas)</td><td ' + td + '>R$ 100 – R$ 200 + taxas</td></tr>' +
-      '<tr><td ' + td + '><b>HETNA CNC</b> (6%, 5% em máquinas, anúncio grátis)</td><td ' + td + '><b>R$ 60</b></td></tr></table>';
+      '<tr><td ' + td + '><b>HETNA CNC</b> (1% nos primeiros meses, depois 5%; anúncio grátis)</td><td ' + td + '><b>R$ 10</b> (primeiros meses) · R$ 50 depois</td></tr></table>';
   }
   return '<table style="border-collapse:collapse;font-size:14px;margin:12px 0">' +
     '<tr><th ' + td + '>Venta de $10,000 MXN</th><th ' + td + '>Te cobran aprox.</th></tr>' +
     '<tr><td ' + td + '>Mercado Libre (Premium: 12.5%–20.5% según categoría)</td><td ' + td + '>$1,250 – $2,050</td></tr>' +
     '<tr><td ' + td + '>Amazon (8%–20% + $600/mes del plan profesional)</td><td ' + td + '>$1,400 – $2,600</td></tr>' +
-    '<tr><td ' + td + '><b>HETNA CNC</b> (6%; 5% en máquinas CNC; publicar es gratis)</td><td ' + td + '><b>$600</b></td></tr></table>' +
+    '<tr><td ' + td + '><b>HETNA CNC</b> (1 % tus primeros meses, después 5 %; publicar es gratis)</td><td ' + td + '><b>$100</b> (primeros meses) · $500 después</td></tr></table>' +
     '<p style="font-size:12px;color:#6b7280">Comisiones de referencia publicadas por cada plataforma; varían por categoría y pueden cambiar.</p>';
 }
 
@@ -92,7 +98,7 @@ const T = {
     pie: (u) => 'Te escribimos porque tu empresa publica este correo como contacto comercial. Si no quieres recibir más mensajes, <a href="' + u + '">date de baja aquí</a> y no volveremos a escribirte. No compartimos ni vendemos tus datos.',
     vendedor: {
       1: (r) => ({
-        asunto: r.empresa + ': vende en línea pagando sólo 6% de comisión',
+        asunto: r.empresa + ': vende en línea con 1 % de comisión tus primeros meses',
         cuerpo: '<p>Vimos su trabajo' + (r.productos_servicios ? ' (' + esc(r.productos_servicios) + ')' : '') + ' y creemos que encaja en <b>HETNA CNC</b>, el marketplace mexicano 100% especializado en CNC: máquinas, herramientas, refacciones, piezas, servicios, archivos y cursos.</p>' +
           '<p>Publicar es <b>gratis</b> y sólo pagan comisión cuando venden. Comparado con otros marketplaces:</p>' + tablaComision('es') +
           '<p>Además reciben <b>solicitudes de cotización y licitaciones de fabricación</b> de clientes que buscan justo lo que ustedes hacen (sin comisión).</p>' +
@@ -101,7 +107,7 @@ const T = {
       }),
       2: (r) => ({
         asunto: '¿Cuánto les queda de cada venta, ' + r.empresa + '?',
-        cuerpo: '<p>Les escribí hace unos días. Un dato rápido: en una venta de $10,000 MXN, en HETNA pagan $600 de comisión; en otros marketplaces pueden pagar más de $1,500 o $2,000, más mensualidades.</p>' +
+        cuerpo: '<p>Les escribí hace unos días. Un dato rápido: en una venta de $10,000 MXN, en HETNA pagan $100 de comisión sus primeros meses y $500 después; en otros marketplaces pueden pagar más de $1,500 o $2,000, más mensualidades.</p>' +
           '<p>Dar de alta su tienda toma unos minutos: suben sus productos, fijan sus precios y empiezan a recibir pedidos y cotizaciones de todo México.</p>' +
           boton(liga('/talleres/unete', r, 2), 'Ver cómo funciona'),
       }),
@@ -115,7 +121,7 @@ const T = {
       4: (r) => ({
         asunto: r.empresa + ', ¿lo retomamos?',
         cuerpo: '<p>Hace un par de meses les contamos de HETNA CNC. Desde entonces se han sumado más talleres y clientes que buscan piezas, maquinados y herramientas.</p>' +
-          '<p>Si ahora es buen momento para vender en línea pagando sólo 6% de comisión, su tienda sigue siendo gratis:</p>' +
+          '<p>Si ahora es buen momento para vender en línea pagando 1 % de comisión sus primeros meses (después 5 %), su tienda sigue siendo gratis:</p>' +
           boton(liga('/talleres/unete', r, 4), 'Abrir mi tienda gratis'),
       }),
     },
@@ -177,13 +183,13 @@ const T = {
     pie: (u) => 'We are contacting you because your company lists this address as a business contact. If you do not want more emails, <a href="' + u + '">unsubscribe here</a> and we will not write again. We never share or sell your data.',
     vendedor: {
       1: (r) => ({
-        asunto: r.empresa + ': sell CNC products into Mexico & LatAm for a 6% fee',
+        asunto: r.empresa + ': sell CNC products into Mexico & LatAm for a 1% fee in your first months (5% after)',
         cuerpo: '<p>We came across ' + esc(r.empresa) + ' and think you would be a great fit for <b>HETNA CNC</b>, a marketplace 100% focused on CNC: machines, tooling, spare parts, machined parts, services and training, with buyers across Mexico and Latin America.</p>' +
           '<p>Listing is <b>free</b> and you only pay when you sell:</p>' + tablaComision('en') +
           '<p>You also receive <b>quote requests and manufacturing tenders</b> from buyers looking for exactly what you do. Each seller sells under its own name and invoices its customers directly.</p>' +
           boton(liga('/sell-in-mexico', r, 1), 'Open my free store'),
       }),
-      2: (r) => ({ asunto: 'Quick follow-up, ' + r.empresa, cuerpo: '<p>Following up on my last email: Mexico imports billions in CNC tooling and services every year, and HETNA connects you with those buyers for a 6% fee and no monthly plan.</p>' + boton(liga('/talleres/unete', r, 2), 'See how it works') }),
+      2: (r) => ({ asunto: 'Quick follow-up, ' + r.empresa, cuerpo: '<p>Following up on my last email: Mexico imports billions in CNC tooling and services every year, and HETNA connects you with those buyers for a 1% fee in your first months (5% after) and no monthly plan.</p>' + boton(liga('/talleres/unete', r, 2), 'See how it works') }),
       3: (r) => ({ asunto: 'Last note from HETNA CNC', cuerpo: '<p>This is my last email for now. If you would like to reach CNC buyers in Mexico and LatAm, you can join here or simply reply:</p>' + boton(liga('/talleres/unete', r, 3), 'Join HETNA CNC') }),
       4: (r) => ({ asunto: r.empresa + ', worth another look?', cuerpo: '<p>A couple of months ago we told you about HETNA CNC. More buyers have joined since then. Your store is still free:</p>' + boton(liga('/talleres/unete', r, 4), 'Open my free store') }),
     },
@@ -205,8 +211,8 @@ const T = {
     firma: 'Abraços,<br>Equipe HETNA CNC<br><a href="' + SITIO + '">hetnacnc.com</a> · WhatsApp +52 221 707 6014',
     pie: (u) => 'Escrevemos porque sua empresa publica este e-mail como contato comercial. Se não quiser receber mais mensagens, <a href="' + u + '">descadastre-se aqui</a> e não voltaremos a escrever. Não compartilhamos nem vendemos seus dados.',
     vendedor: {
-      1: (r) => ({ asunto: r.empresa + ': venda produtos CNC na América Latina com 6% de comissão', cuerpo: '<p>Conhecemos o trabalho da ' + esc(r.empresa) + ' e achamos que combina com a <b>HETNA CNC</b>, marketplace 100% focado em CNC: máquinas, ferramentas, peças, usinagem, serviços e cursos, com compradores no México e na América Latina.</p><p>Anunciar é <b>grátis</b> e você só paga quando vende:</p>' + tablaComision('pt') + '<p>Cada vendedor vende com o próprio nome e emite a nota fiscal diretamente ao seu cliente.</p>' + boton(liga('/talleres/unete', r, 1), 'Abrir minha loja grátis') }),
-      2: (r) => ({ asunto: 'Acompanhamento rápido, ' + r.empresa, cuerpo: '<p>Retomando meu último e-mail: na HETNA você paga 6% por venda, sem mensalidade, e recebe pedidos de orçamento de compradores que buscam exatamente o que você faz.</p>' + boton(liga('/talleres/unete', r, 2), 'Ver como funciona') }),
+      1: (r) => ({ asunto: r.empresa + ': venda produtos CNC na América Latina com 1% de comissão nos primeiros meses', cuerpo: '<p>Conhecemos o trabalho da ' + esc(r.empresa) + ' e achamos que combina com a <b>HETNA CNC</b>, marketplace 100% focado em CNC: máquinas, ferramentas, peças, usinagem, serviços e cursos, com compradores no México e na América Latina.</p><p>Anunciar é <b>grátis</b> e você só paga quando vende:</p>' + tablaComision('pt') + '<p>Cada vendedor vende com o próprio nome e emite a nota fiscal diretamente ao seu cliente.</p>' + boton(liga('/talleres/unete', r, 1), 'Abrir minha loja grátis') }),
+      2: (r) => ({ asunto: 'Acompanhamento rápido, ' + r.empresa, cuerpo: '<p>Retomando meu último e-mail: na HETNA você paga 1% por venda nos primeiros meses (depois 5%), sem mensalidade, e recebe pedidos de orçamento de compradores que buscam exatamente o que você faz.</p>' + boton(liga('/talleres/unete', r, 2), 'Ver como funciona') }),
       3: (r) => ({ asunto: 'Último e-mail da HETNA CNC', cuerpo: '<p>Este é o último e-mail por enquanto. Se quiser vender para compradores de CNC no México e na América Latina, cadastre-se aqui ou responda:</p>' + boton(liga('/talleres/unete', r, 3), 'Entrar na HETNA CNC') }),
       4: (r) => ({ asunto: r.empresa + ', vamos retomar?', cuerpo: '<p>Há alguns meses falamos da HETNA CNC. Sua loja continua grátis:</p>' + boton(liga('/talleres/unete', r, 4), 'Abrir minha loja grátis') }),
     },
@@ -232,14 +238,14 @@ const VARIANTES = {
       (r) => ({
         asunto: r.empresa + ': clientes que buscan talleres en ' + (r.ciudad || 'su zona'),
         cuerpo: '<p>En <b>HETNA CNC</b> los clientes publican lo que necesitan fabricar (pieza, material, medidas y archivo) y la solicitud les llega a los talleres de su zona. Ustedes cotizan sólo lo que les conviene.</p>' +
-          '<ul><li>Registrarse y publicar es gratis; sólo pagan 6% cuando venden.</li><li>Cobran protegido con Mercado Pago y facturan directo a su cliente.</li>' +
-          '<li>Los primeros 30 talleres verificados quedan como <b>Taller fundador</b>: insignia para siempre y 6 meses del plan Pro gratis.</li></ul>' +
+          '<ul><li>Registrarse y publicar es gratis; sólo pagan 1 % sus primeros meses (después 5 %) cuando venden.</li><li>Cobran protegido con Mercado Pago y facturan directo a su cliente.</li>' +
+          '<li>Los primeros 30 talleres verificados quedan como <b>Taller fundador</b>: insignia para siempre, 3 meses del plan Pro gratis y después el plan Taller a $299 al mes de por vida.</li></ul>' +
           boton(liga('/talleres/unete', r, 1), 'Quiero recibir solicitudes'),
       }),
       (r) => ({
         asunto: 'Pregunta rápida, ' + r.empresa,
         cuerpo: '<p>Soy Vladimir, de HETNA CNC, en Apizaco, Tlaxcala. Estamos armando la red de talleres CNC de México y vi su trabajo' + (r.ciudad ? ' en ' + esc(r.ciudad) : '') + '.</p>' +
-          '<p>¿Les interesaría recibir solicitudes de clientes que buscan corte, maquinado o piezas a la medida? Registrarse es gratis y sólo se cobra 6% cuando venden.</p>' +
+          '<p>¿Les interesaría recibir solicitudes de clientes que buscan corte, maquinado o piezas a la medida? Registrarse es gratis y sólo se cobra 1 % sus primeros meses (después 5 %) cuando venden.</p>' +
           '<p>Se dan de alta en 3 minutos aquí: <a href="' + liga('/talleres/unete', r, 1) + '">hetnacnc.com/talleres/unete</a>. O respondan este correo y les ayudo yo.</p>',
       }),
     ],
@@ -269,12 +275,12 @@ const NOVEDADES = {
   vendedor: [
     (r) => ({
       asunto: 'Novedades de HETNA CNC para talleres',
-      cuerpo: '<p>Los clientes ya pueden ver en HETNA un precio aproximado al instante y pedir propuestas a los talleres de su zona. Si quieren recibir esas solicitudes, regístrense gratis (sólo pagan 6% cuando venden):</p>' +
+      cuerpo: '<p>Los clientes ya pueden ver en HETNA un precio aproximado al instante y pedir propuestas a los talleres de su zona. Si quieren recibir esas solicitudes, regístrense gratis (sólo pagan 1 % sus primeros meses (después 5 %) cuando venden):</p>' +
         boton(liga('/talleres/unete', r, r._paso), 'Recibir solicitudes'),
     }),
     (r) => ({
       asunto: 'Todavía hay lugares de Taller fundador',
-      cuerpo: '<p>Los primeros 30 talleres verificados de HETNA quedan como <b>Taller fundador</b>: insignia para siempre en su perfil y <b>6 meses del plan Pro gratis</b> (sus propuestas salen primero).</p>' +
+      cuerpo: '<p>Los primeros 30 talleres verificados de HETNA quedan como <b>Taller fundador</b>: insignia para siempre en su perfil, <b>3 meses del plan Pro gratis</b> (sus propuestas salen primero) y después el plan Taller a $299 al mes congelado de por vida.</p>' +
         boton(liga('/talleres/fundadores', r, r._paso), 'Ver cómo ser fundador'),
     }),
     (r) => ({
@@ -351,7 +357,7 @@ const EXPORTADOR = {
       cuerpo: '<p>We are <b>HETNA CNC</b>, a Mexican marketplace 100% focused on CNC: machines, laser and plasma cutters, tooling, spare parts and services, with machine shops and manufacturers across Mexico buying every day.</p>' +
         '<ul><li><b>No local entity needed:</b> list in English; we help you with the Spanish listing and the buyer questions.</li>' +
         '<li><b>Ship DDP door to door</b> (DHL, FedEx, UPS or your forwarder) and <b>get paid via PayPal</b>. Your products show an «Imported» label with your country and delivery time.</li>' +
-        '<li><b>Free to list, 6% fee per sale</b> (5% on CNC machines). No monthly plan.</li>' +
+        '<li><b>Free to list, 1% fee per sale for your first months</b> (5% after, machines included). No monthly plan.</li>' +
         '<li><b>Quote requests and tenders</b> from Mexican shops looking for exactly what you make.</li>' +
         '<li>Mexico is one of the largest CNC markets in Latin America and imports most of its machines, tooling and spare parts.</li></ul>' +
         '<p>If you already ship to Mexico or have a distributor here, we can list through them too.</p>' +
@@ -359,7 +365,7 @@ const EXPORTADOR = {
     }),
     2: (r) => ({
       asunto: 'Mexican CNC buyers, ' + r.empresa,
-      cuerpo: '<p>Following up: shops on HETNA ask for machines, spindles, servo drives, end mills and laser parts every week. If you want to reach them for a 6% fee and no monthly plan, your store is free. You ship DDP from your country and we pay you via PayPal.</p>' +
+      cuerpo: '<p>Following up: shops on HETNA ask for machines, spindles, servo drives, end mills and laser parts every week. If you want to reach them for a 1% fee in your first months (5% after) and no monthly plan, your store is free. You ship DDP from your country and we pay you via PayPal.</p>' +
         '<p>Reply to this email and we will help you upload your first products.</p>' +
         boton(liga('/sell-in-mexico', r, 2), 'See how it works'),
     }),
@@ -370,18 +376,45 @@ const EXPORTADOR = {
       cuerpo: '<p>Somos <b>HETNA CNC</b>, el marketplace mexicano 100% especializado en CNC: máquinas, corte láser y plasma, herramientas, refacciones y servicios, con talleres y fabricantes de todo México comprando cada día.</p>' +
         '<ul><li><b>Sin abrir oficina para empezar:</b> publican sus productos y nosotros les ayudamos con las fichas y las preguntas de los compradores.</li>' +
         '<li><b>Envían puerta a puerta con impuestos pagados (DDP)</b> y <b>les pagamos por PayPal</b>. Sus productos salen marcados «De importación» con su país y tiempo de entrega.</li>' +
-        '<li><b>Publicar es gratis y pagan 6% por venta</b> (5% en máquinas CNC). Sin mensualidad.</li>' +
+        '<li><b>Publicar es gratis y pagan 1 % por venta sus primeros meses</b> (después 5 %, también en máquinas). Sin mensualidad.</li>' +
         '<li>Reciben <b>solicitudes de cotización y licitaciones</b> de talleres mexicanos que buscan justo lo que fabrican.</li></ul>' +
         '<p>Si ya tienen distribuidor en México, también puede publicar con nosotros.</p>' +
         boton(liga('/talleres/unete', r, 1), 'Abrir mi tienda gratis'),
     }),
     2: (r) => ({
       asunto: 'Compradores CNC en México, ' + r.empresa,
-      cuerpo: '<p>Retomo mi correo: los talleres de HETNA piden cada semana máquinas, husillos, servos, fresas y refacciones de láser. Si quieren llegar a ellos pagando sólo 6% por venta, su tienda es gratis.</p>' +
+      cuerpo: '<p>Retomo mi correo: los talleres de HETNA piden cada semana máquinas, husillos, servos, fresas y refacciones de láser. Si quieren llegar a ellos pagando sólo 1 % por venta sus primeros meses (después 5 %), su tienda es gratis.</p>' +
         '<p>Respondan este correo y les ayudamos a subir sus primeros productos.</p>' +
         boton(liga('/talleres/unete', r, 2), 'Ver cómo funciona'),
     }),
   },
+};
+
+// Distribuidores, importadores y fabricantes de MÁQUINAS CNC (catálogo de maquinaria,
+// 29 nov 2026): invitación a publicar sus máquinas. Sólo sale cuando el catálogo ya tiene
+// máquinas publicadas (lo lee de /api/pub/maquinas-resumen); si no, reciben los correos
+// de vendedor de siempre. Se miden con utm_campaign=vendedor_p1m…
+const ES_MAQUINARIA = /distribu|importad|venta de maquinaria|maquinaria cnc|venta de (router|laser|láser|plasma|cnc|equipo)|fabricante de (router|laser|láser|plasma|maquinas|máquinas)|equipos? (laser|láser|cnc|industrial)/i;
+const DISTRIBUIDOR = {
+  1: (r) => ({
+    asunto: r.empresa + ': publiquen sus máquinas CNC frente a talleres de todo México',
+    cuerpo: '<p>Soy Vladímir Rivera, de HETNA CNC. En hetnacnc.com tenemos talleres de corte láser, router y plasma de todo México que cotizan, venden y buscan crecer su equipo.</p>' +
+      '<p>Abrimos el <b>catálogo de maquinaria CNC de HETNA</b>: cada máquina con ficha técnica completa, filtros y comparador, como en Mercado Libre pero sólo para el mundo CNC. Los talleres compran en línea con pago protegido o les piden cotización directo a ustedes.</p>' +
+      '<p>Publicar es <b>gratis</b>. Sólo pagan comisión cuando venden en línea: <b>1 % sus primeros meses</b> y después 5 %. Las solicitudes de cotización les llegan sin costo.</p>' +
+      boton(liga('/maquinas', r, 1), 'Ver el catálogo') +
+      '<p>Para darse de alta como vendedor y subir sus máquinas (una por una o todas con una plantilla de Excel): <a href="' + liga('/maquinas/vender', r, 1) + '">hetnacnc.com/mx/maquinas/vender</a>. Si prefieren, mándenme su lista de precios o catálogo y les ayudamos a subirlo.</p>',
+  }),
+  2: (r) => ({
+    asunto: '¿Les ayudamos a subir su catálogo, ' + r.empresa + '?',
+    cuerpo: '<p>Les escribí hace unos días sobre el catálogo de maquinaria de HETNA. Si ya tienen su lista de precios en Excel, la plantilla de HETNA tiene una hoja por tipo de máquina (láser, router, plasma, impresoras 3D, refacciones) y listas para elegir cada dato.</p>' +
+      '<p>Si el modelo ya está publicado por otro vendedor, sólo ponen su precio, entrega y garantía, y aparecen juntos para que el cliente compare.</p>' +
+      boton(liga('/maquinas/vender', r, 2), 'Publicar mis máquinas'),
+  }),
+  3: (r) => ({
+    asunto: 'Último aviso: catálogo de maquinaria CNC de HETNA',
+    cuerpo: '<p>No quiero llenar su bandeja, así que éste es el último correo por ahora. El catálogo sigue abierto para distribuidores y fabricantes, y también los talleres que fabrican sus propias máquinas pueden publicarlas con la etiqueta «Fabricado en México».</p>' +
+      boton(liga('/maquinas/vender', r, 3), 'Ver cómo funciona'),
+  }),
 };
 
 // Talleres de servicio en México (corte láser, router, plasma, maquinado):
@@ -528,7 +561,9 @@ for (const c of candidatos) {
     plantilla = idioma === 'es' ? lista[(paso - 5) % lista.length](datos) : t[seg][4](datos);
   } else {
     const otras = idioma === 'es' && VARIANTES[seg] && VARIANTES[seg][paso] ? VARIANTES[seg][paso] : [];
-    const v = otras.length ? variante(r.id, otras.length + 1) : 0;
+    // Plan "primeros 100 talleres" (27 nov 2026): a los talleres (segmento vendedor) sólo
+    // les sale la versión B, la que mejor respuesta tuvo en las pruebas A/B/C.
+    const v = otras.length ? (seg === 'vendedor' ? 1 : variante(r.id, otras.length + 1)) : 0;
     const datos = { ...r, empresa, _v: otras.length ? 'abc'.charAt(v) : '' };
     plantilla = v === 0 ? t[seg][paso](datos) : otras[v - 1](datos);
   }
@@ -536,6 +571,7 @@ for (const c of candidatos) {
   const sTaller = idioma === 'es' && seg === 'vendedor' && TALLER_SERVICIO[paso] ? servicioTaller(r) : null;
   if (sTaller) plantilla = TALLER_SERVICIO[paso]({ ...r, empresa, _v: 'l' }, sTaller);
   if (idioma === 'es' && r.segmento === 'solicitud' && SOLICITUD[paso]) plantilla = SOLICITUD[paso]({ ...r, empresa, _v: 's' });
+  if (idioma === 'es' && seg === 'vendedor' && maquinasPublicadas > 0 && DISTRIBUIDOR[paso] && ES_MAQUINARIA.test((r.productos_servicios || '') + ' ' + (r.segmento || '') + ' ' + (r.empresa || ''))) plantilla = DISTRIBUIDOR[paso]({ ...r, empresa, _v: 'm' });
   if (idioma === 'es' && paso >= 3) plantilla = { asunto: plantilla.asunto, cuerpo: plantilla.cuerpo + encuesta(r) };
   const urlBaja = BAJA + '?id=' + encodeURIComponent(r.id) + '&t=' + encodeURIComponent(r.token || '');
   const html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#111827;max-width:600px">' +
