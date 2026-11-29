@@ -185,6 +185,31 @@ export async function vincularDesdeApp(knex: any, token: string | undefined, cod
   return { ok: true, taller: negocio.nombre || "Tu taller" }
 }
 
+/** "ve***@gmail.com": se ve de qué cuenta se trata sin mostrar el correo completo. */
+export function enmascararCorreo(correo: string): string {
+  const [u, d] = String(correo || "").split("@")
+  if (!u || !d) return ""
+  return `${u.slice(0, Math.min(2, u.length))}***@${d}`
+}
+
+/**
+ * ¿El taller de esta sesión (administrador) ya está vinculado con una cuenta de
+ * hetnacnc.com? Para que la app muestre "Vinculado" y no vuelva a pedir el código.
+ */
+export async function estadoVinculoApp(knex: any, token: string | undefined) {
+  if (!supabaseListo()) return { vinculado: false }
+  const { negocio } = await adminDesdeToken(token)
+  await asegurarTablas(knex)
+  const v = await knex(T_VINCULO).where({ negocio_id: negocio.id }).orderBy("created_at", "desc").first()
+  if (!v) return { vinculado: false }
+  const c = await knex("customer").where({ id: v.customer_id }).whereNull("deleted_at").first("email").catch(() => null)
+  return {
+    vinculado: true,
+    correo_tienda: enmascararCorreo(c?.email || ""),
+    desde: v.created_at ? new Date(v.created_at).toISOString() : null,
+  }
+}
+
 export async function desvincular(knex: any, customerId: string) {
   await asegurarTablas(knex)
   await knex(T_VINCULO).where({ customer_id: customerId }).del()
