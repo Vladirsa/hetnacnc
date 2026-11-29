@@ -10,7 +10,7 @@ import { T_WA, bajarMediaWhatsapp, enviarTexto, esPropio, mensajeEntrante, norma
 import { PREFIJO_AUDIO, proveedorOido, transcribirAudio } from "../../../lib/whatsapp-voz"
 import { describirArchivo } from "../../../lib/whatsapp-archivo-ia"
 import { ponerAlDiaPedidos } from "../../../lib/whatsapp-pedidos"
-import { fijarContenedor, intentarResponder, pausarChat } from "../../../lib/whatsapp-bot"
+import { fijarContenedor, intentarResponder, numeroChat, pausarChat } from "../../../lib/whatsapp-bot"
 import { tokenValido } from "../../../lib/social-hub-token"
 import { atenderPropuestaWhatsapp } from "../../../lib/propuesta-whatsapp"
 import { atenderSolicitud } from "../../../lib/solicitud-conversacion"
@@ -67,7 +67,7 @@ async function atenderAudio(scope: any, knex: any, logger: any, m: any) {
     if (!b64) logger.warn(`[whatsapp-voz] audio sin contenido (mensaje ${m.mensaje_id ? "con id" : "sin id"})`)
     else logger.info(`[whatsapp-voz] audio bajado (${Math.round((b64.length * 3) / 4 / 1024)} KB, ${m.mimetype || "sin tipo"}), transcribiendo con ${proveedorOido()}`)
     const texto = b64 ? await transcribirAudio(b64, m.mimetype || "audio/ogg", logger) : null
-    const numero = normalizarNumero(m.numero)
+    const numero = numeroChat(m.numero)
     if (!texto) {
       if (numero && proveedorOido()) await enviarTexto(numero, "Disculpe, no alcancé a escuchar bien su audio. ¿Me lo puede escribir o mandar otra vez?").catch(() => null)
       return
