@@ -8,8 +8,9 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { T_WA, bajarMediaWhatsapp, enviarTexto, esPropio, mensajeEntrante, normalizarNumero } from "../../../lib/whatsapp"
 import { PREFIJO_AUDIO, proveedorOido, transcribirAudio } from "../../../lib/whatsapp-voz"
+import { describirArchivo } from "../../../lib/whatsapp-archivo-ia"
 import { ponerAlDiaPedidos } from "../../../lib/whatsapp-pedidos"
-import { intentarResponder, pausarChat } from "../../../lib/whatsapp-bot"
+import { T_CHAT, botActivo, fijarContenedor, intentarResponder, numeroChat, pausarChat } from "../../../lib/whatsapp-bot"
 import { tokenValido } from "../../../lib/social-hub-token"
 import { atenderPropuestaWhatsapp } from "../../../lib/propuesta-whatsapp"
 import { atenderSolicitud } from "../../../lib/solicitud-conversacion"
@@ -21,6 +22,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   const b: any = req.body || {}
   const logger = req.scope.resolve("logger")
   const knex = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
+  fijarContenedor(req.scope)
   try {
     // Lo escribió alguien de HETNA desde el celular (no el sistema): el respondedor se calla en ese chat
     if (b.desde_mi) {
@@ -52,8 +54,25 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   }
 }
 
+/**
+ * ¿Vale la pena procesar (transcribir o ver) lo que mandó? No si el Agente está
+ * apagado, si una persona del equipo tomó el chat (pausa) o si se apagó con
+ * WHATSAPP_AUDIOS=off / WHATSAPP_VER_ARCHIVOS=off.
+ */
+async function vale(knex: any, numeroCrudo: string, interruptor: string) {
+  if ((process.env[interruptor] || "").toLowerCase() === "off") return false
+  const numero = numeroChat(numeroCrudo)
+  if (!numero || !(await botActivo(knex))) return false
+  const chat = await knex(T_CHAT).where({ numero }).first("pausa_hasta").catch(() => null)
+  return !(chat?.pausa_hasta && new Date(chat.pausa_hasta).getTime() > Date.now())
+}
+
 async function atenderAudio(scope: any, knex: any, logger: any, m: any) {
   try {
+    if (!(await vale(knex, m.numero, "WHATSAPP_AUDIOS"))) {
+      logger.info("[whatsapp-voz] audio sin procesar (Agente apagado, chat en manos del equipo o WHATSAPP_AUDIOS=off)")
+      return
+    }
     const b64 = m.base64
       ? m.base64
       : m.mensaje_id
@@ -65,7 +84,7 @@ async function atenderAudio(scope: any, knex: any, logger: any, m: any) {
     if (!b64) logger.warn(`[whatsapp-voz] audio sin contenido (mensaje ${m.mensaje_id ? "con id" : "sin id"})`)
     else logger.info(`[whatsapp-voz] audio bajado (${Math.round((b64.length * 3) / 4 / 1024)} KB, ${m.mimetype || "sin tipo"}), transcribiendo con ${proveedorOido()}`)
     const texto = b64 ? await transcribirAudio(b64, m.mimetype || "audio/ogg", logger) : null
-    const numero = normalizarNumero(m.numero)
+    const numero = numeroChat(m.numero)
     if (!texto) {
       if (numero && proveedorOido()) await enviarTexto(numero, "Disculpe, no alcancé a escuchar bien su audio. ¿Me lo puede escribir o mandar otra vez?").catch(() => null)
       return
@@ -95,9 +114,28 @@ async function procesarMensaje(scope: any, knex: any, logger: any, m: any): Prom
     if (m.tipo === "imagen" || m.tipo === "documento") {
       const a = await guardarArchivoWhatsapp(knex, m, logger).catch((e: Error) => { logger.warn(`[wa-archivo] ${e.message}`); return { manejado: false } })
       if (a.manejado) return { manejado: true, accion: "archivo" }
-      // Sin solicitud todavía: el Agente sabe que mandó un archivo (se pega al registrarla)
-      if (!m.texto) m.texto = `(Envió el archivo ${nombreArchivoWa(m)})`
+      // Sin solicitud todavía: el Agente sabe qué mandó (se pega a la solicitud al registrarla).
+      // DXF medido en el servidor; foto o PDF vistos por la IA (lib/whatsapp-archivo-ia).
+      // En segundo plano: la tienda espera 60 s como máximo.
+      const nombre = nombreArchivoWa(m)
+      if (await vale(knex, m.numero, "WHATSAPP_VER_ARCHIVOS")) {
+        setImmediate(async () => {
+          const b64 = m.base64 || (m.mensaje_id ? await bajarMediaWhatsapp(m.mensaje_id).catch(() => null) : null)
+          const visto = await describirArchivo(b64, nombre, m.mimetype, logger).catch(() => null)
+          const t = `${m.texto ? `${m.texto}\n` : ""}(Envió el archivo ${nombre}${visto ? `: ${visto}` : ""})`
+          await seguir(scope, knex, logger, { ...m, texto: t, base64: null }).catch((e: Error) => logger.warn(`[whatsapp] archivo: ${e.message}`))
+        })
+        return { manejado: true, accion: "archivo_visto" }
+      }
+      m.texto = `${m.texto ? `${m.texto}\n` : ""}(Envió el archivo ${nombre})`
     }
+    return seguir(scope, knex, logger, m, r)
+  }
+}
+
+/** Lo que sigue después de archivos: respuesta a pregunta, solicitud en plática y el Agente. */
+async function seguir(scope: any, knex: any, logger: any, m: any, r: any = { manejado: false }): Promise<any> {
+  {
     // Cliente que contesta por WhatsApp la pregunta de un taller (lib/respuesta-whatsapp)
     if (await atenderRespuestaPregunta(knex, m, logger).catch((e: Error) => { logger.warn(`[respuesta-whatsapp] ${e.message}`); return false }))
       return { manejado: true, accion: "respuesta" }

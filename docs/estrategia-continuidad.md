@@ -51,6 +51,18 @@ Reglas para todos los mensajes:
   - a Telegram te llega el resumen: pláticas, calificación, solicitudes, registros y la peor plática para que la revises.
 - **Da seguimiento:** si el cliente dejó de contestar hace unas 20 h, le escribe una vez retomando donde se quedó. Es dentro de las 24 h en que WhatsApp lo permite; `AGENTE_SEGUIMIENTO=off` lo apaga.
 
+### Lo que el Agente hace en la plática
+
+- **Cobra en el chat.** Arma el carrito con los productos de la tienda que pidió y manda la liga para pagar. Si es empresa, manda también la cotización en PDF con folio y 7 días de vigencia. Solo productos de la tienda.
+- **Fotos y planos.** Reconoce productos por foto (por ejemplo un inserto con su código). De un plano en foto o PDF lee medidas y material, y de un DXF mide tamaño, corte y perforaciones. Con eso busca en la tienda o da el precio aproximado. `WHATSAPP_VER_ARCHIVOS=off` lo apaga.
+- **Avísame cuando haya.** Si lo que quiere está agotado, le avisa por WhatsApp cuando vuelva a haber.
+- **Dónde va su pedido.** Le dice el estado, la guía y el rastreo. Solo de la cuenta ligada a su número verificado.
+- **Precios del taller.** Le pregunta máquina, costo, horas, sueldo, margen y materiales, y te los manda por Telegram para cargarlos en su Cotizador.
+- **Agenda llamadas contigo** en tu Google Calendar. Necesita en el `.env` `GOOGLE_CALENDAR_ID`, `GOOGLE_SA_EMAIL` y `GOOGLE_SA_KEY`; el horario va en `AGENDA_HORARIO` (por omisión `1-5 10-18`). Sin eso, te avisa por Telegram para que llames tú.
+- **Inglés.** Contesta en el idioma del cliente, atiende números de EE.UU. (+1) y usa las ligas de la tienda de EE.UU.
+- **Recomienda y gana.** En el aviso de pedido entregado va su liga para recomendar, aparte de la calificación. `RECOMIENDA_WHATSAPP=off` la quita.
+- **Ventas en el resumen de la mañana.** Compras con su monto, solicitudes y talleres de quienes platicaron con el Agente en los 7 días anteriores. Se cuenta con la base de datos.
+
 ### Notas de voz
 
 - **Entiende audios:** el audio se pasa a texto y el Agente contesta como si lo hubieran escrito. Queda en la plática con 🎤.
@@ -63,7 +75,7 @@ Para cuidar el número:
 - una cada 7 días por número como máximo;
 - nada si en los últimos 3 días ya le llegó otro aviso o está platicando;
 - después de 3 promociones sin respuesta ya no se le mandan;
-- lunes a viernes de 10 a 18 h, máximo 25 al día;
+- lunes a viernes de 10 a 18 h, máximo 10 al día (`WHATSAPP_PROMO_TOPE`);
 - `WHATSAPP_PROMO=off` lo apaga.
 
 ### La plática en la cuenta del cliente
