@@ -118,18 +118,21 @@ function tableroNuevo(ts: Tablero[], g: number): Tablero {
 }
 
 // enfoque "imagen": mueble desde una foto o del catálogo; "cocina": biblioteca de gabinetes de cocina y cocina completa
-export function GeneradorTableros({ cabecera, enfoque = "imagen" }: { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina" }) {
+// Diseño que llega del estudio de muebles (/cam/muebles, modo Avanzado) para editarlo pieza por pieza
+export type DisenoInicial = { nombre: string; tableros: TableroC[]; grosor: number; union: TipoUnion; material: string; tirador: Tirador; disenoFrente: DisenoFrente; varios?: boolean }
+
+export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial }) {
   const inicioCocina = enfoque === "cocina" ? gabinete(opcionesModelo(MODELOS_COCINA[1], MODELOS_COCINA[1].medidas, 18)).tableros : null
   const { locale } = useParams<{ locale: string }>()
-  const [nombre, setNombre] = useState(enfoque === "cocina" ? MODELOS_COCINA[1].nombre : EJEMPLO.nombre)
-  const [tableros, setTableros] = useState<TableroC[]>(inicioCocina || EJEMPLO.tableros)
-  const [esEjemplo, setEsEjemplo] = useState(enfoque !== "cocina")
+  const [nombre, setNombre] = useState(inicial?.nombre || (enfoque === "cocina" ? MODELOS_COCINA[1].nombre : EJEMPLO.nombre))
+  const [tableros, setTableros] = useState<TableroC[]>(inicial?.tableros || inicioCocina || EJEMPLO.tableros)
+  const [esEjemplo, setEsEjemplo] = useState(!inicial && enfoque !== "cocina")
   const [foto, setFoto] = useState<string | null>(null)
   const [leyendo, setLeyendo] = useState(false)
   const [lectura, setLectura] = useState<{ texto: string; tipo: "ok" | "aviso" | "error"; login?: boolean; creditos?: boolean } | null>(null)
   const [abierto, setAbierto] = useState<number | null>(null)
   const [textos, setTextos] = useState<Record<string, string>>({}) // lo que el cliente escribe en las medidas de cada tablero
-  const [v, setV] = useState<Record<string, string>>({ ancho: "", fondo: "", alto: "", grosor: String(EJEMPLO.grosor), holgura: "0.3", saliente: "0" })
+  const [v, setV] = useState<Record<string, string>>({ ancho: "", fondo: "", alto: "", grosor: String(inicial?.grosor || EJEMPLO.grosor), holgura: "0.3", saliente: "0" })
   const [laser, setLaser] = useState(false)
   const [herr, setHerr] = useState("base-r635") // fresa de corte (id de la base)
   const [herrRanura, setHerrRanura] = useState("base-r3")
@@ -140,7 +143,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen" }: { cabecera?:
   const [numEspigas, setNumEspigas] = useState(0)
   const [anchoEspiga, setAnchoEspiga] = useState("")
   const [esquinas, setEsquinas] = useState<{ tipo: "recta" | "redonda" | "chaflan"; medida: string }>({ tipo: "recta", medida: "10" })
-  const [union, setUnion] = useState<TipoUnion>(enfoque === "cocina" ? "confirmat" : "espiga")
+  const [union, setUnion] = useState<TipoUnion>(inicial?.union || (enfoque === "cocina" ? "confirmat" : "espiga"))
   const herrajes = useHerrajes()
   const [herraje, setHerraje] = useState<DefHerraje>(HERRAJES_BASE[0])
   // al escoger Confirmat, Minifix o Taquete se usa ese herraje (con las medidas que el cliente le haya puesto)
@@ -164,13 +167,13 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen" }: { cabecera?:
   const [ajustar, setAjustar] = useState(0)
   const [pasado, setPasado] = useState<TableroC[][]>([])
   const [futuro, setFuturo] = useState<TableroC[][]>([])
-  const [material, setMaterial] = useState("melamina-blanca")
+  const [material, setMaterial] = useState(inicial?.material || "melamina-blanca")
   const [patas, setPatas] = useState("0")
   const [cantoG, setCantoG] = useState(1)
-  const [tirador, setTirador] = useState<Tirador>("jaladera")
-  const [disenoFrente, setDisenoFrente] = useState<DisenoFrente>("liso")
+  const [tirador, setTirador] = useState<Tirador>(inicial?.tirador || "jaladera")
+  const [disenoFrente, setDisenoFrente] = useState<DisenoFrente>(inicial?.disenoFrente || "liso")
   // cocina completa en una pared
-  const [varios, setVarios] = useState(false)
+  const [varios, setVarios] = useState(!!inicial?.varios)
   const [pared, setPared] = useState("3000")
   const [conColumna, setConColumna] = useState(true)
   const [modulos, setModulos] = useState<Modulo[]>(() => proponerModulos(3000, true))

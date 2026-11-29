@@ -702,3 +702,83 @@ export function documentoValido(x: unknown): Documento | null {
     unidades: d.unidades === "in" ? "in" : "mm",
   }
 }
+
+// ---------------------------------------------------------------------
+// Editar vectores: cerrar, partir en un punto, suavizar, distribuir y duplicados
+// ---------------------------------------------------------------------
+
+export function contar(formas: Forma[]) {
+  return { cerradas: formas.filter((f) => f.cerrada).length, abiertas: formas.filter((f) => !f.cerrada).length }
+}
+
+/** Cierra las rutas abiertas con un tramo recto del último punto al primero. */
+export function cerrarRutas(formas: Forma[]): Forma[] {
+  return formas.map((f) => {
+    if (f.cerrada || f.nodos.length < 3) return f
+    const n = f.nodos.map(copiaNodo)
+    const a = n[0], z = n[n.length - 1]
+    if (Math.hypot(a.p[0] - z.p[0], a.p[1] - z.p[1]) < 1e-6) {
+      n.pop()
+      if (z.a) n[0] = { ...n[0], a: z.a }
+    }
+    return { ...f, nodos: n, cerrada: true }
+  })
+}
+
+/** Corta la forma en el punto de su línea más cercano a p (tijeras). Cerrada: queda abierta ahí. */
+export function partirEnPunto(f: Forma, p: P): Forma[] {
+  const q = puntoMasCercano(f, p)
+  const casiInicio = q.u < 1e-3, casiFin = q.u > 1 - 1e-3
+  let g = f, i = q.tramo
+  if (casiFin) i = (q.tramo + 1) % f.nodos.length
+  else if (!casiInicio) {
+    g = insertarNodo(f, q.tramo, q.u)
+    i = q.tramo + 1
+  }
+  return partirEnNodo(g, i)
+}
+
+/** Suaviza todos los nodos (curvas que pasan por los mismos puntos). */
+export function suavizarForma(f: Forma): Forma {
+  let g = f
+  for (let i = 0; i < f.nodos.length; i++) {
+    if (!g.cerrada && (i === 0 || i === g.nodos.length - 1)) continue
+    g = suavizarNodo(g, i)
+  }
+  return g
+}
+
+/** Reparte las formas (o grupos) con el mismo espacio entre ellas, de la primera a la última. */
+export function distribuir(formas: Forma[], eje: "x" | "y"): Forma[] {
+  const bloques = agruparPorGrupo(formas).map((b) => ({ b, c: cajaDe(b)! })).filter((x) => x.c)
+  if (bloques.length < 3) return formas
+  const lo = eje === "x" ? "x0" : "y0", hi = eje === "x" ? "x1" : "y1"
+  bloques.sort((a, b) => a.c[lo] - b.c[lo])
+  const total = bloques.reduce((t, x) => t + (x.c[hi] - x.c[lo]), 0)
+  const espacio = (bloques[bloques.length - 1].c[hi] - bloques[0].c[lo] - total) / (bloques.length - 1)
+  let pos = bloques[0].c[lo]
+  const out: Forma[] = []
+  for (const x of bloques) {
+    const d = pos - x.c[lo]
+    out.push(...x.b.map((f) => (eje === "x" ? mover(f, d, 0) : mover(f, 0, d))))
+    pos += x.c[hi] - x.c[lo] + espacio
+  }
+  return out
+}
+
+/** Ids de las formas repetidas (misma línea encima de otra, como deja un DXF exportado dos veces). */
+export function duplicados(formas: Forma[], tol = 0.05): string[] {
+  const firma = (f: Forma) => {
+    const pts = aplanar(f, 0.1)
+    const c = cajaDe([f])!
+    return `${f.cerrada ? 1 : 0}|${pts.length}|${[c.x0, c.y0, c.x1, c.y1].map((v) => Math.round(v / tol)).join(",")}|${Math.round(Math.abs(areaPts(pts)) / (tol * 10))}`
+  }
+  const vistos = new Set<string>()
+  const fuera: string[] = []
+  for (const f of formas) {
+    const k = firma(f)
+    if (vistos.has(k)) fuera.push(f.id)
+    else vistos.add(k)
+  }
+  return fuera
+}

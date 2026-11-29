@@ -2,7 +2,7 @@ import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 import { descripcionCorta } from "@/lib/helpers/seo"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 
 import { EscanearPieza } from "@/components/hetna/disenar/EscanearPieza"
 import { Herramienta } from "@/components/hetna/estudio/Herramienta"
@@ -150,6 +150,8 @@ function AcercaDe({ h }: { h: HerramientaDiseno }) {
 export default async function HerramientaDiseno({ params }: Props) {
   const { herramienta, locale } = await params
   if (herramienta === ESCANEAR) return <EscanearPieza locale={locale} />
+  // Un solo diseñador de muebles: el de melamina (cocina) vive ahora en HETNA Studio · Muebles, modo Avanzado
+  if (herramienta === "despiece-muebles") redirect(`/${locale}/cam/muebles?modo=avanzado`)
   if (!SLUGS.has(herramienta)) notFound()
   const h = buscarHerramientaDiseno(herramienta)
   // Las herramientas se usan con cuenta (gratis): sin sesión, la puerta en lugar
