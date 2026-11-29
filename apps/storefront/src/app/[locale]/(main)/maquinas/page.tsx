@@ -82,7 +82,7 @@ export default async function Maquinas() {
               <TS>Publica tus máquinas frente a talleres de todo México. Distribuidores e importadores, y también talleres que fabrican sus propios routers, plasmas o láseres: los fabricados en México llevan la etiqueta «Fabricado en México» y compiten en la misma comparación. Publicar es gratis; sólo pagas comisión cuando vendes.</TS>
             </p>
           </div>
-          <LocalizedClientLink href="/talleres/unete" className="rounded-xl bg-[#C2560A] px-5 py-3 text-center text-[15px] font-bold text-white hover:bg-[#A44708]"><TS>Publicar mis máquinas</TS></LocalizedClientLink>
+          <LocalizedClientLink href="/maquinas/vender" className="rounded-xl bg-[#C2560A] px-5 py-3 text-center text-[15px] font-bold text-white hover:bg-[#A44708]"><TS>Publicar mis máquinas</TS></LocalizedClientLink>
         </section>
       </div>
       <BarraComparar />

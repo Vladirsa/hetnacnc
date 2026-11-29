@@ -13,6 +13,7 @@ import { MercurModules, type CreateOfferDTO } from "@mercurjs/types"
 
 import { aprovisionarEnvios, perfilFisico } from "../envios-automaticos"
 import { slug } from "../subir-disenos"
+import { esArchivoPropio } from "../url-publica"
 import { categoriaPorSlug, handleCategoria, validarMaquina, validarOferta } from "./catalogo"
 import { asegurarCategoriasMaquinas, limpiarCacheMaquinas } from "./datos"
 
@@ -38,7 +39,11 @@ export async function publicarMaquina(container: MedusaContainer, a: AltaMaquina
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const cat = categoriaPorSlug(a.categoria)
-  const imagenes = (a.imagenes || []).map((u) => String(u).trim()).filter((u) => /^https:\/\//.test(u))
+  // Fotos: ligas https o archivos subidos a la tienda (/vendor/uploads)
+  const imagenes = (a.imagenes || []).map((u) => String(u).trim()).filter((u) => {
+    if (/^https:\/\//.test(u)) return true
+    try { return esArchivoPropio(new URL(u)) } catch { return false }
+  })
   const v = validarMaquina({ categoria: a.categoria, ficha: a.ficha, etiquetas: a.etiquetas, fotos: imagenes.length })
   const o = validarOferta(a.oferta)
   const precio = Number(String(a.oferta.precio_mxn ?? "").replace(/[^\d.]/g, ""))

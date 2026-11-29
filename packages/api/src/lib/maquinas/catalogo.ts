@@ -68,6 +68,9 @@ export const CAMPOS_OFERTA: readonly Campo[] = [
   { clave: "disponibilidad", nombre: "Disponibilidad", tipo: "opcion", opciones: ["En existencia", "Sobre pedido"], obligatorio: true, filtro: true },
   { clave: "dias_entrega", nombre: "Días de entrega", tipo: "numero", unidad: "días", obligatorio: true, mejor: "menor" },
   { clave: "ciudad_envio", nombre: "Ciudad desde donde se envía", tipo: "texto", obligatorio: true, filtro: true },
+  // Máquinas grandes van por flete: con "Flete por cotizar" la ficha no muestra "Comprar",
+  // sólo "Cotizar con este vendedor"
+  { clave: "envio", nombre: "Envío", tipo: "opcion", opciones: ["Incluido en el precio", "Con costo, se calcula al pagar", "Flete por cotizar con el vendedor", "Recoger en sucursal"], filtro: true },
   { clave: "garantia_meses", nombre: "Garantía", tipo: "numero", unidad: "meses", obligatorio: true, filtro: true, mejor: "mayor" },
   { clave: "instalacion", nombre: "Instalación y capacitación", tipo: "opcion", opciones: ["Incluida", "Con costo", "No"], obligatorio: true, filtro: true },
   { clave: "financiamiento", nombre: "Financiamiento", tipo: "si_no", obligatorio: true, filtro: true },
@@ -359,3 +362,5 @@ export function parecidas<T extends { id: string; precio: number | null; ficha: 
     .slice(0, max)
     .map((x) => x.o)
 }
+
+export const FLETE_POR_COTIZAR = "Flete por cotizar con el vendedor"

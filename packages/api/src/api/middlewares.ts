@@ -232,6 +232,12 @@ export default defineMiddlewares({
           matcher: "/vendor/hetna-publicar/excel",
           middlewares: [leerMultipart({ campos: { archivo: 1 }, maxMb: 2, forma: "lista" })],
         },
+        // Catálogo de maquinaria: plantilla de Excel llena (panel del vendedor › Mis máquinas)
+        {
+          method: ["POST"],
+          matcher: "/vendor/hetna-maquinas/excel",
+          middlewares: [leerMultipart({ campos: { archivo: 1 }, maxMb: 2, forma: "lista" })],
+        },
         {
           method: ["POST"],
           matcher: "/admin/hetna-fabrica/video",

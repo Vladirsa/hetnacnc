@@ -98,7 +98,7 @@ export default async function CategoriaMaquinas({ params, searchParams }: Props)
                 <p className="mt-2 text-[14px] text-[#40403A]">
                   <TS>{d.total ? "Quita algún filtro para ver más." : "Estamos sumando distribuidores y fabricantes. Si vendes este tipo de máquina, publícala gratis."}</TS>
                 </p>
-                {!d.total && <LocalizedClientLink href="/talleres/unete" className="mt-3 inline-block rounded-lg bg-[#C2560A] px-4 py-2 text-[14px] font-bold text-white"><TS>Publicar mis máquinas</TS></LocalizedClientLink>}
+                {!d.total && <LocalizedClientLink href="/maquinas/vender" className="mt-3 inline-block rounded-lg bg-[#C2560A] px-4 py-2 text-[14px] font-bold text-white"><TS>Publicar mis máquinas</TS></LocalizedClientLink>}
               </div>
             )}
           </div>
