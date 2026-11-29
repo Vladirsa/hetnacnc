@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from "react"
 
 type Resumen = { id: string; nombre: string; compartido: boolean; actualizado: string }
 type Props = {
-  herramienta: "2d" | "torno"
+  herramienta: "2d" | "torno" | "vectores" | "relieve"
   /** Estado actual de la herramienta, o un texto con el motivo por el que no hay nada que guardar */
   obtener: () => unknown | string
   /** Pone un proyecto en la herramienta; devuelve false si no lo pudo leer */

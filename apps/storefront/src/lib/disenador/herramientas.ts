@@ -248,18 +248,23 @@ export const BIBLIOTECA: { id: string; nombre: string; crear: () => Forma }[] = 
 // ---------------------------------------------------------------------
 // Imanes a puntos (estilo Rhino): fin, medio, centro, cuadrante, intersección, cerca
 // ---------------------------------------------------------------------
-export type TipoIman = "fin" | "medio" | "centro" | "cuadrante" | "interseccion" | "cerca"
+export type TipoIman = "fin" | "medio" | "centro" | "cuadrante" | "interseccion" | "perpendicular" | "tangente" | "cerca"
 export const IMANES: { id: TipoIman; nombre: string }[] = [
   { id: "fin", nombre: "Fin" },
   { id: "medio", nombre: "Med" },
   { id: "centro", nombre: "Cen" },
   { id: "cuadrante", nombre: "Cuad" },
   { id: "interseccion", nombre: "Int" },
+  { id: "perpendicular", nombre: "Perp" },
+  { id: "tangente", nombre: "Tan" },
   { id: "cerca", nombre: "Cerca" },
 ]
 
-/** El punto imantado más cercano a p (a menos de tol), con su tipo. */
-export function imanEn(p: P, formas: Forma[], activos: Set<TipoIman>, tol: number): { p: P; tipo: TipoIman } | null {
+/**
+ * El punto imantado más cercano a p (a menos de tol), con su tipo.
+ * desde: el punto anterior del trazo (para Perp y Tan, como en Rhino).
+ */
+export function imanEn(p: P, formas: Forma[], activos: Set<TipoIman>, tol: number, desde?: P | null): { p: P; tipo: TipoIman } | null {
   let mejor: { p: P; tipo: TipoIman; d: number } | null = null
   const probar = (q: P, tipo: TipoIman) => {
     const d = Math.hypot(q[0] - p[0], q[1] - p[1])
@@ -291,6 +296,31 @@ export function imanEn(p: P, formas: Forma[], activos: Set<TipoIman>, tol: numbe
             if (t !== null) probar([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], "interseccion")
           }
   }
+  if (desde && (activos.has("perpendicular") || activos.has("tangente")))
+    for (const f of cerca) {
+      const pl = aPolilinea(f)
+      if (activos.has("perpendicular"))
+        for (const [a, b] of segmentos(pl)) {
+          // pie de la perpendicular desde el punto anterior, si cae dentro del tramo
+          const dx = b[0] - a[0], dy = b[1] - a[1]
+          const l2 = dx * dx + dy * dy
+          if (!l2) continue
+          const t = ((desde[0] - a[0]) * dx + (desde[1] - a[1]) * dy) / l2
+          if (t >= 0 && t <= 1) probar([a[0] + t * dx, a[1] + t * dy], "perpendicular")
+        }
+      if (activos.has("tangente") && pl.pts.length >= 3) {
+        // un vértice es tangente si sus dos vecinos quedan del mismo lado de la recta desde→vértice
+        const ps = pl.pts, n = ps.length
+        for (let i = 0; i < n; i++) {
+          if (!f.cerrada && (i === 0 || i === n - 1)) continue
+          const v = ps[i], u = ps[(i - 1 + n) % n], w = ps[(i + 1) % n]
+          const ex = v[0] - desde[0], ey = v[1] - desde[1]
+          if (Math.hypot(ex, ey) < 1e-9) continue
+          const lado = (q: P) => ex * (q[1] - desde[1]) - ey * (q[0] - desde[0])
+          if (lado(u) * lado(w) > 0) probar(v, "tangente")
+        }
+      }
+    }
   if (!mejor && activos.has("cerca"))
     for (const f of cerca) {
       const pl = aPolilinea(f)

@@ -22,6 +22,7 @@ import { mandarACam2D } from "@/lib/generador/aLaboratorio"
 import { FUENTES, cargarFuente } from "@/lib/generador/fuentes"
 import { textoATrazos } from "@/lib/generador/textoTrazos"
 import { GADGETS, type Valores, valoresIniciales } from "@/lib/disenador/gadgets"
+import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
 import { BIBLIOTECA, IMANES, type TipoIman, cortarPorLimite, formasDeVector, fraccionar, imanEn, recortar, reparar } from "@/lib/disenador/herramientas"
 import { anidar, hojasComoDibujo, separarPiezas } from "@/lib/generador/anidado"
 import { gris, umbralAutomatico, vectorizar } from "@/lib/generador/trazado"
@@ -131,6 +132,7 @@ export function DisenadorVectorial() {
   const [paso, setPaso] = useState("10")
   const [iman, setIman] = useState(true)
   const [imanes, setImanes] = useState<Set<TipoIman>>(() => new Set<TipoIman>(["fin", "medio", "centro", "interseccion"]))
+  const [orto, setOrto] = useState(false)
   const [tipoImantado, setTipoImantado] = useState<TipoIman | "inicio" | null>(null)
   const [comando, setComando] = useState("")
   const [guardados, setGuardados] = useState<{ nombre: string; fecha: string }[]>([])
@@ -344,8 +346,15 @@ export function DisenadorVectorial() {
   }, [])
 
   // ---------------- imán ----------------
+  // punto de referencia del trazo en curso (para Orto, Perp y Tan)
+  const referencia = (): P | null => {
+    if (puntos.length) return puntos[puntos.length - 1].p
+    const ar = arrastre.current
+    return ar && (ar.tipo === "dibujo" || ar.tipo === "medir") ? ar.inicio : null
+  }
   const imantar = (p: P, excluir: string[] = []): P => {
     const tol = (PX_TOCAR + 3) / vista.z
+    const ref = referencia()
     if (puntos.length) {
       const q = puntos[0].p
       if (Math.hypot(q[0] - p[0], q[1] - p[1]) < tol) {
@@ -355,7 +364,7 @@ export function DisenadorVectorial() {
       }
     }
     if (imanes.size) {
-      const m = imanEn(p, visibles.filter((f) => !excluir.includes(f.id)), imanes, tol)
+      const m = imanEn(p, visibles.filter((f) => !excluir.includes(f.id)), imanes, tol, ref)
       if (m) {
         setImantado(m.p)
         setTipoImantado(m.tipo)
@@ -364,8 +373,44 @@ export function DisenadorVectorial() {
     }
     setImantado(null)
     setTipoImantado(null)
-    if (iman && cuadricula) return [Math.round(p[0] / pasoMm) * pasoMm, Math.round(p[1] / pasoMm) * pasoMm]
-    return p
+    let q: P = iman && cuadricula ? [Math.round(p[0] / pasoMm) * pasoMm, Math.round(p[1] / pasoMm) * pasoMm] : p
+    // Orto: sólo horizontal o vertical desde el punto anterior
+    if (orto && ref) q = Math.abs(q[0] - ref[0]) >= Math.abs(q[1] - ref[1]) ? [q[0], ref[1]] : [ref[0], q[1]]
+    return q
+  }
+
+  // coordenadas escritas, como en Rhino: "100,50" absoluta, "@50,0" relativa, "@80<30" distancia y ángulo
+  const leerCoordenada = (texto: string): P | null => {
+    const c = texto.replace(/\s+/g, "")
+    const rel = c.startsWith("@")
+    const cuerpo = rel ? c.slice(1) : c
+    const base: P = rel ? referencia() || [0, 0] : [0, 0]
+    const polar = cuerpo.match(/^(-?\d+(?:\.\d+)?)<(-?\d+(?:\.\d+)?)$/)
+    if (polar) {
+      const d = deU(polar[1]), ang = (Number(polar[2]) * Math.PI) / 180
+      return [base[0] + d * Math.cos(ang), base[1] + d * Math.sin(ang)]
+    }
+    const xy = cuerpo.match(/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/)
+    if (!xy) return null
+    return [base[0] + deU(xy[1]), base[1] + deU(xy[2])]
+  }
+  const ponerPunto = (q: P) => {
+    if (herr === "linea" || herr === "curva") return setPuntos((l) => [...l, { p: q }])
+    if (herr === "arco") {
+      if (puntos.length < 2) return setPuntos((l) => [...l, { p: q }])
+      const f = arco3Puntos(puntos[0].p, puntos[1].p, q, capaActiva)
+      if (f) agregar([f])
+      return setPuntos([])
+    }
+    if (herr === "texto") return ponerTexto(q)
+    if (["rect", "circulo", "elipse", "poligono", "estrella"].includes(herr)) {
+      if (!puntos.length) return setPuntos([{ p: q }])
+      const f = figuraBorrador(puntos[0].p, q)
+      if (f) agregar([f])
+      return setPuntos([])
+    }
+    setHerr("linea")
+    setPuntos([{ p: q }])
   }
 
   // forma bajo el cursor: la línea más cercana; si no, la cerrada más chica que lo contiene
@@ -555,8 +600,14 @@ export function DisenadorVectorial() {
       }
       return
     }
-    // figuras por arrastre
+    // figuras por arrastre (o, si el primer punto se escribió, este clic la termina)
     const a = imantar(p)
+    if (puntos.length) {
+      const f = figuraBorrador(puntos[0].p, a)
+      if (f) agregar([f])
+      setPuntos([])
+      return
+    }
     arrastre.current = { tipo: "dibujo", inicio: a, inicioPx: px, original: [] }
     setArrastreDibujo({ a, b: a })
   }
@@ -1018,13 +1069,19 @@ export function DisenadorVectorial() {
   const ejecutar = (texto: string) => {
     const c = texto.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     if (!c) return
+    const coord = leerCoordenada(c)
+    if (coord) {
+      ponerPunto(coord)
+      setComando("")
+      return
+    }
     const herramientas: Record<string, Herramienta> = { seleccionar: "seleccionar", v: "seleccionar", nodos: "nodos", n: "nodos", linea: "linea", l: "linea", polilinea: "linea", curva: "curva", bezier: "curva", rect: "rect", rectangulo: "rect", r: "rect", circulo: "circulo", c: "circulo", elipse: "elipse", poligono: "poligono", estrella: "estrella", arco: "arco", texto: "texto", medir: "medir", tijeras: "tijeras", recortar: "recortar", trim: "recortar", fillet: "filete", filete: "filete", mano: "mano" }
     const acciones: Record<string, () => void> = {
       unir: hacerUnirTol, join: hacerUnirTol, cerrar: hacerCerrar, soldar: hacerSoldar, union: hacerSoldar, restar: hacerRestar, intersectar: hacerIntersectar,
       offset: hacerOffset, fraccionar: hacerFraccionar, explotar: hacerFraccionar, reparar: hacerReparar, anidar: hacerAnidar, suavizar: hacerSuavizar,
       espejo: () => hacerEspejo("h"), girar: () => hacerGirar(num(giro) || 90), duplicar: () => duplicar(), borrar: borrarSel, deshacer, rehacer,
       todo: () => setSel(visibles.map((f) => f.id)), zoom: () => ajustarVista(), ver: () => ajustarVista(), agrupar, desagrupar, guardar: guardarEnNavegador,
-      cortar: hacerCortarLimite, repetidos: hacerDuplicados,
+      cortar: hacerCortarLimite, repetidos: hacerDuplicados, orto: () => setOrto((v) => !v),
     }
     if (herramientas[c]) {
       setHerr(herramientas[c])
@@ -1133,6 +1190,11 @@ export function DisenadorVectorial() {
         else deshacer()
         return
       }
+      if (e.key === "F8") {
+        e.preventDefault()
+        setOrto((v) => !v)
+        return
+      }
       if (ctrl && k === "y") {
         e.preventDefault()
         rehacer()
@@ -1235,15 +1297,18 @@ export function DisenadorVectorial() {
   }, [cuadricula, pasoMm, vista]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const borrador = useMemo(() => {
+    const ref = puntos.length ? puntos[puntos.length - 1].p : null
+    const vivo: P = imantado || (orto && ref ? (Math.abs(cursor[0] - ref[0]) >= Math.abs(cursor[1] - ref[1]) ? [cursor[0], ref[1]] : [ref[0], cursor[1]]) : cursor)
     if (arrastreDibujo) return figuraBorrador(arrastreDibujo.a, arrastreDibujo.b)
+    if (puntos.length && ["rect", "circulo", "elipse", "poligono", "estrella"].includes(herr)) return figuraBorrador(puntos[0].p, vivo)
     if ((herr === "linea" || herr === "curva") && puntos.length) {
-      const extra = herr === "linea" || !arrastre.current ? [{ p: imantado || cursor }] : []
+      const extra = herr === "linea" || !arrastre.current ? [{ p: vivo }] : []
       return { id: "borrador", nodos: [...puntos, ...extra], cerrada: false, capa: capaActiva } as Forma
     }
-    if (herr === "arco" && puntos.length === 1) return linea([puntos[0].p, imantado || cursor])
-    if (herr === "arco" && puntos.length === 2) return arco3Puntos(puntos[0].p, puntos[1].p, imantado || cursor) || linea([puntos[0].p, puntos[1].p])
+    if (herr === "arco" && puntos.length === 1) return linea([puntos[0].p, vivo])
+    if (herr === "arco" && puntos.length === 2) return arco3Puntos(puntos[0].p, puntos[1].p, vivo) || linea([puntos[0].p, puntos[1].p])
     return null
-  }, [arrastreDibujo, puntos, cursor, imantado, herr, radio, lados, puntas, interior, capaActiva]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [arrastreDibujo, puntos, cursor, imantado, orto, herr, radio, lados, puntas, interior, capaActiva]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const cajaPx = cajaSel && herr === "seleccionar" ? { a: aPx([cajaSel.x0, cajaSel.y1]), b: aPx([cajaSel.x1, cajaSel.y0]) } : null
   const asas: [string, number, number][] = cajaPx
@@ -1304,6 +1369,7 @@ export function DisenadorVectorial() {
             {sufijo}
           </label>
           <Casilla activo={iman} cambiar={setIman}><T>Imán a cuadrícula</T></Casilla>
+          <Casilla activo={orto} cambiar={setOrto}><T>Orto (F8)</T></Casilla>
           <span className="mx-1 h-5 w-px bg-white/10" />
           {IMANES.map((m) => (
             <Casilla
@@ -1806,6 +1872,24 @@ export function DisenadorVectorial() {
             </ul>
           )}
           <Nota>El archivo .hetna guarda todo el diseño (capas, curvas y hoja) para seguirlo después en cualquier equipo.</Nota>
+          <div className="mt-1 rounded-[10px] border border-white/10 p-2">
+            <p className="m-0 mb-1 text-[12px] font-semibold text-white">
+              <T>En tu cuenta (nube)</T>
+            </p>
+            <ProyectosCam
+              herramienta="vectores"
+              oscuro
+              obtener={() => (doc.formas.length ? { ...doc } : "Dibuja algo primero: el proyecto guarda tu diseño.")}
+              aplicar={(d) => {
+                const v = documentoValido(d)
+                if (!v) return false
+                cambiar(() => v)
+                setSel([])
+                setTimeout(() => ajustarVista(), 30)
+                return true
+              }}
+            />
+          </div>
         </Bloque>
 
         <Bloque titulo="Archivo">
@@ -1842,6 +1926,15 @@ export function DisenadorVectorial() {
           <button type="button" onClick={mandarAlCam} className="rounded-[8px] bg-[#C2560A] px-4 py-2.5 text-[14px] font-bold hover:bg-[#A84A08]">
             <T>Mandar al CAM</T> →
           </button>
+          <a href={`/${locale}/cam/relieve`} onClick={() => {
+            try {
+              localStorage.setItem(LLAVE, JSON.stringify(doc))
+            } catch {
+              // sin almacenamiento: el relieve no podrá traer el diseño
+            }
+          }} className="rounded-[8px] bg-[#2B3648] px-4 py-2 text-center text-[13px] font-semibold hover:bg-[#344158]">
+            <T>Relieve 3D (tallado)</T> →
+          </a>
           <button type="button" onClick={mandarAMaquilar} className="rounded-[8px] bg-[#16794F] px-4 py-2.5 text-[14px] font-bold hover:bg-[#12623F]">
             <T>Mandar a maquilar</T>
           </button>

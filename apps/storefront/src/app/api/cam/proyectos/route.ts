@@ -1,6 +1,6 @@
 // Proyectos guardados del CAM Studio. Pasa las peticiones al API con la sesión
 // del cliente (la cookie sólo se puede leer en el servidor).
-//   GET    /api/cam/proyectos?herramienta=2d|3d|torno   lista los propios
+//   GET    /api/cam/proyectos?herramienta=2d|3d|torno|vectores|relieve   lista los propios
 //   GET    /api/cam/proyectos?id=…                      abre uno (propio o compartido)
 //   POST   /api/cam/proyectos                           guarda { id?, herramienta, nombre, datos }
 //   POST   /api/cam/proyectos?id=…                      { compartido } enciende o apaga la liga
@@ -50,7 +50,7 @@ export async function GET(req: Request) {
     return pasar(`/store/cam/proyectos/${id}`)
   }
   const h = u.searchParams.get("herramienta")
-  return pasar(`/store/cam/proyectos${h === "2d" || h === "3d" || h === "torno" ? `?herramienta=${h}` : ""}`, { exigeSesion: true })
+  return pasar(`/store/cam/proyectos${h && ["2d", "3d", "torno", "vectores", "relieve"].includes(h) ? `?herramienta=${h}` : ""}`, { exigeSesion: true })
 }
 
 export async function POST(req: Request) {

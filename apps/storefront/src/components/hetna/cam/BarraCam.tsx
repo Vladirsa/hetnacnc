@@ -10,6 +10,7 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 const PESTANAS = [
   { href: "/cam/disenar", corto: "Diseñar", nombre: "vectores" },
   { href: "/cam/muebles", corto: "Muebles", nombre: "3D a tu medida" },
+  { href: "/cam/relieve", corto: "Relieve", nombre: "tallado 3D" },
   { href: "/cam/subir", corto: "2D", nombre: "Router y láser" },
   { href: "/cam/lab", corto: "3D", nombre: "3, 4 y 5 ejes" },
   { href: "/cam/torno", corto: "Torno", nombre: "eje rotativo" },

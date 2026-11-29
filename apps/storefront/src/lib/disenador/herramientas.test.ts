@@ -63,3 +63,20 @@ test("biblioteca e imanes", () => {
   assert.equal(x.tipo, "interseccion")
   cerca(x.p[0], 50, 0.01)
 })
+
+test("imanes Perp y Tan desde el punto anterior", async () => {
+  const { imanEn } = await import("./herramientas")
+  // línea horizontal y=0 de 0 a 100; desde (40, 50) la perpendicular cae en (40, 0)
+  const l = linea([[0, 0], [100, 0]])
+  const perp = imanEn([42, 2], [l], new Set(["perpendicular"]), 5, [40, 50])
+  assert.ok(perp && perp.tipo === "perpendicular" && Math.abs(perp.p[0] - 40) < 1e-6 && Math.abs(perp.p[1]) < 1e-6)
+  // círculo r=10 en el origen; desde (0, -50) las tangentes tocan cerca de (±9.8, -2)
+  const c = circulo(0, 0, 10)
+  const tan = imanEn([9.5, -2.5], [c], new Set(["tangente"]), 3, [0, -50])
+  assert.ok(tan && tan.tipo === "tangente")
+  const d = Math.hypot(tan.p[0], tan.p[1])
+  assert.ok(Math.abs(d - 10) < 0.3)
+  const dx = tan.p[0], dy = tan.p[1] + 50
+  // el radio y la recta tangente son perpendiculares
+  assert.ok(Math.abs(tan.p[0] * dx + tan.p[1] * dy) / (d * Math.hypot(dx, dy)) < 0.05)
+})
