@@ -4,6 +4,8 @@ import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 
 import { CAMPOS_OFERTA, camposDe, categoriaPorSlug, parecidas } from "../../../../../lib/maquinas/catalogo"
 import { cargarMaquinas, resumen } from "../../../../../lib/maquinas/datos"
+import { comunidadModelo } from "../../../../../lib/maquinas/comunidad"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
   const todas = await cargarMaquinas(req.scope)
@@ -18,5 +20,6 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
     campos: camposDe(cat),
     campos_oferta: CAMPOS_OFERTA,
     parecidas: parecidas(m, misma).map(resumen),
+    comunidad: await comunidadModelo(req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION), m.id).catch(() => ({ preguntas: [], opiniones: [], calificacion: null })),
   })
 }

@@ -9,6 +9,8 @@ import { notFound, permanentRedirect } from "next/navigation"
 
 import { JsonLd } from "@/components/hetna/JsonLd"
 import { CajaOfertas } from "@/components/hetna/maquinas/CajaOfertas"
+import { CostoHora } from "@/components/hetna/maquinas/CostoHora"
+import { Comunidad } from "@/components/hetna/maquinas/Comunidad"
 import { BarraComparar, BotonComparar } from "@/components/hetna/maquinas/Comparar"
 import { TarjetaMaquina } from "@/components/hetna/maquinas/TarjetaMaquina"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
@@ -65,6 +67,10 @@ export default async function ModeloMaquina({ params }: Props) {
         brand: m.ficha.marca ? { "@type": "Brand", name: String(m.ficha.marca) } : undefined,
         model: m.ficha.modelo ? String(m.ficha.modelo) : undefined,
         itemCondition: m.ficha.condicion === "Nueva" || !m.ficha.condicion ? "https://schema.org/NewCondition" : "https://schema.org/UsedCondition",
+        ...(d.comunidad?.calificacion ? {
+          aggregateRating: { "@type": "AggregateRating", ratingValue: d.comunidad.calificacion.promedio, reviewCount: d.comunidad.calificacion.total, bestRating: 5, worstRating: 1 },
+          review: d.comunidad.opiniones.slice(0, 5).map((o) => ({ "@type": "Review", author: { "@type": "Organization", name: o.taller }, reviewRating: { "@type": "Rating", ratingValue: o.estrellas, bestRating: 5 }, reviewBody: o.texto })),
+        } : {}),
         ...(precios.length ? {
           offers: {
             "@type": "AggregateOffer", priceCurrency: "MXN", lowPrice: Math.min(...precios), highPrice: Math.max(...precios), offerCount: m.ofertas.length,
@@ -148,6 +154,12 @@ export default async function ModeloMaquina({ params }: Props) {
             )}
           </div>
         </section>
+
+        {!["refacciones", "accesorios", "software"].includes(m.categoria) && (
+          <div className="mt-10"><CostoHora categoria={m.categoria} ficha={m.ficha} precio={m.precio} /></div>
+        )}
+
+        <div className="mt-10"><Comunidad productId={m.id} datos={d.comunidad} /></div>
 
         {d.parecidas.length > 0 && (
           <section className="mt-10">

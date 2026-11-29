@@ -12,7 +12,7 @@ const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/sell-in-mexico" },
   title: { absolute: "Sell CNC machines and tooling in Mexico | HETNA CNC marketplace" },
   description:
-    "Sell CNC routers, laser cutters, spindles, tooling and spare parts to Mexican machine shops. No local entity needed: ship DDP door to door and get paid via PayPal. Free to list, 6% fee per sale.",
+    "Sell CNC routers, laser cutters, spindles, tooling and spare parts to Mexican machine shops. No local entity needed: ship DDP door to door and get paid via PayPal. Free to list: 1% fee per sale for your first months, 5% after.",
 }
 
 const PASOS = [
@@ -24,7 +24,7 @@ const PASOS = [
 
 const POR_QUE = [
   ["🇲🇽", "A market that imports", "Mexico is one of the largest CNC markets in Latin America and imports most of its machines, tooling and spare parts."],
-  ["💰", "Free to list, 6% per sale", "5% on CNC machines. No monthly plan, no setup fee."],
+  ["💰", "Free to list, 1% per sale to start", "1% fee for your first months, then 5% (machines included). No monthly plan, no setup fee."],
   ["📩", "Quote requests and tenders", "Mexican shops post what they need every week: machines, spindles, servo drives, end mills, laser parts."],
   ["🛡️", "Buyers trust the platform", "Payments and disputes run through HETNA, so buyers feel safe ordering from abroad."],
 ]

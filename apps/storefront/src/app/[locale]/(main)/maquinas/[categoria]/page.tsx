@@ -12,7 +12,8 @@ import { BarraComparar } from "@/components/hetna/maquinas/Comparar"
 import { TarjetaMaquina } from "@/components/hetna/maquinas/TarjetaMaquina"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { migas } from "@/lib/hetna/schema"
-import { categoriaMaquinas, pesos, rutaModelo, type Faceta } from "@/lib/maquinas/datos"
+import { categoriaMaquinas, landingsDe, pesos, rutaModelo, type Faceta } from "@/lib/maquinas/datos"
+import { CIUDADES } from "@/lib/seo/guias"
 
 export const revalidate = 300
 const SITIO = "https://hetnacnc.com"
@@ -47,6 +48,8 @@ export default async function CategoriaMaquinas({ params, searchParams }: Props)
   const marcados = (k: string) => new Set(valor(k).split("|").filter(Boolean))
   const hayFiltros = Object.keys(sp).some((k) => k !== "orden" && valor(k))
   const url = `${SITIO}/mx/maquinas/${categoria}`
+  // Enlaces a "para <uso>" y "en <ciudad>" (sólo sin filtros: es la lista completa)
+  const landings = !hayFiltros ? landingsDe(d.maquinas, CIUDADES) : { etiquetas: [], ciudades: [] }
 
   return (
     <main className="w-full bg-[#FAF9F6] pb-24">
@@ -99,6 +102,34 @@ export default async function CategoriaMaquinas({ params, searchParams }: Props)
                   <TS>{d.total ? "Quita algún filtro para ver más." : "Estamos sumando distribuidores y fabricantes. Si vendes este tipo de máquina, publícala gratis."}</TS>
                 </p>
                 {!d.total && <LocalizedClientLink href="/maquinas/vender" className="mt-3 inline-block rounded-lg bg-[#C2560A] px-4 py-2 text-[14px] font-bold text-white"><TS>Publicar mis máquinas</TS></LocalizedClientLink>}
+              </div>
+            )}
+            {(landings.etiquetas.length > 0 || landings.ciudades.length > 0) && (
+              <div className="mt-8 grid gap-4 sm:grid-cols-2">
+                {landings.etiquetas.length > 0 && (
+                  <div>
+                    <p className="m-0 text-[14px] font-bold text-[#142033]"><TS>Por uso y material</TS></p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {landings.etiquetas.map((e) => (
+                        <LocalizedClientLink key={e.slug} href={`/maquinas/${categoria}/para/${e.slug}`} className="rounded-full border border-[#D9D5CB] bg-white px-3 py-1 text-[13px] text-[#40403A] hover:border-[#C2560A]">
+                          <TS>{e.etiqueta}</TS> <span className="text-[#9A968C]">{e.total}</span>
+                        </LocalizedClientLink>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {landings.ciudades.length > 0 && (
+                  <div>
+                    <p className="m-0 text-[14px] font-bold text-[#142033]"><TS>Por ciudad</TS></p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {landings.ciudades.map((c) => (
+                        <LocalizedClientLink key={c.slug} href={`/maquinas/${categoria}/en/${c.slug}`} className="rounded-full border border-[#D9D5CB] bg-white px-3 py-1 text-[13px] text-[#40403A] hover:border-[#C2560A]">
+                          <TS>{`En ${c.nombre}`}</TS> <span className="text-[#9A968C]">{c.total}</span>
+                        </LocalizedClientLink>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
