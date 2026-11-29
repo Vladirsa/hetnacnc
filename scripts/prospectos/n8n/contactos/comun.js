@@ -100,23 +100,23 @@ function mensajes(r) {
   const id = String(r.id || '');
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 100003;
   const primeros = [
-    'Hola, buen día. Soy Vlado, tengo un taller de router y láser CNC en Tlaxcala (HetNa CNC). Encontré ' + (emp || 'su taller') + ' buscando talleres de CNC' + enCiudad + '. Hicimos una app para cotizar trabajos en 2 minutos con tus costos reales y mandar el PDF por WhatsApp; además te llegan solicitudes de clientes de tu zona. Es gratis para empezar. ¿Te mando la liga para que la pruebes?',
-    'Hola, ¿qué tal? Te saluda Vlado, de HetNa CNC (taller de router, láser y plasma en Tlaxcala). Vi el trabajo de ' + (emp || 'su taller') + ' y quería preguntarte: ¿cómo cotizan hoy sus trabajos? Nosotros hicimos una app que saca el precio en 2 minutos con tus costos reales, manda el PDF por WhatsApp y te pasa solicitudes de clientes de tu zona. Empezar es gratis. Si te interesa, te mando la liga para que la pruebes.',
-    'Buen día. Soy Vlado, de HetNa CNC en Tlaxcala; también tengo taller. Estoy invitando a talleres' + deCiudad + ' a probar nuestra app para cotizar: pones tus costos una vez y cada cotización sale en 2 minutos, en PDF y por WhatsApp. Además recibes solicitudes de clientes de tu zona. Es gratis para empezar. ¿Te mando la liga para que la pruebes?',
+    'Hola, buen día. Soy Vladimir, de HetNa CnC. Encontré ' + (emp || 'su taller') + ' buscando talleres de CNC' + enCiudad + '. Hicimos una app para cotizar trabajos en 2 minutos con tus costos reales y mandar el PDF por WhatsApp; además te llegan solicitudes de clientes de tu zona. Es gratis para empezar. ¿Te mando la liga para que la pruebes?',
+    'Hola, ¿qué tal? Te saluda Vladimir, de HetNa CnC. Vi el trabajo de ' + (emp || 'su taller') + ' y quería preguntarte: ¿cómo cotizan hoy sus trabajos? Nosotros hicimos una app que saca el precio en 2 minutos con tus costos reales, manda el PDF por WhatsApp y te pasa solicitudes de clientes de tu zona. Empezar es gratis. Si te interesa, te mando la liga para que la pruebes.',
+    'Buen día. Soy Vladimir, de HetNa CnC. Estoy invitando a talleres' + deCiudad + ' a probar nuestra app para cotizar: pones tus costos una vez y cada cotización sale en 2 minutos, en PDF y por WhatsApp. Además recibes solicitudes de clientes de tu zona. Es gratis para empezar. ¿Te mando la liga para que la pruebes?',
   ];
-  const conCorreo = 'Hola, buen día. Soy Vlado, de HetNa CNC (taller de router y láser en Tlaxcala). Hace unos días le mandé un correo a ' + (emp || 'su taller') + ' sobre nuestra app para cotizar trabajos de CNC en 2 minutos, con tus costos reales y el PDF por WhatsApp. Te escribo por aquí porque es más fácil: ¿te mando la liga para que la pruebes? Es gratis para empezar.';
+  const conCorreo = 'Hola, buen día. Soy Vladimir, de HetNa CnC. Hace unos días le mandé un correo a ' + (emp || 'su taller') + ' sobre nuestra app para cotizar trabajos de CNC en 2 minutos, con tus costos reales y el PDF por WhatsApp. Te escribo por aquí porque es más fácil: ¿te mando la liga para que la pruebes? Es gratis para empezar.';
   // El primer mensaje cambia según lo que ya pasó con el correo
   const est = String(r.estatus || '').trim().toUpperCase();
   const yaLeLlego = ['CONTACTADO', 'PAUSA', 'FINALIZADO'].indexOf(est) >= 0 && Number(r.paso || 0) >= 1;
   let primero = primeros[h % primeros.length];
-  if (est === 'REGISTRADO') primero = 'Hola, soy Vlado de HetNa CNC. Vi que ya te registraste en HETNA, ¡gracias! ¿Te ayudo a dejar lista tu cuenta? Dime en qué te atoras y te ayudo por aquí.';
-  else if (est === 'RESPONDIO' || clicCorreo(r.notas)) primero = 'Hola, buen día. Soy Vlado, de HetNa CNC. Vi que ' + (est === 'RESPONDIO' ? 'respondiste' : 'abriste') + ' el correo que te mandé sobre HETNA. ¿Te quedó alguna duda? Con gusto te la resuelvo por aquí.';
+  if (est === 'REGISTRADO') primero = 'Hola, soy Vladimir, de HetNa CnC. Vi que ya te registraste en HETNA, ¡gracias! ¿Te ayudo a dejar lista tu cuenta? Dime en qué te atoras y te ayudo por aquí.';
+  else if (est === 'RESPONDIO' || clicCorreo(r.notas)) primero = 'Hola, buen día. Soy Vladimir, de HetNa CnC. Vi que ' + (est === 'RESPONDIO' ? 'respondiste' : 'abriste') + ' el correo que te mandé sobre HETNA. ¿Te quedó alguna duda? Con gusto te la resuelvo por aquí.';
   else if (yaLeLlego) primero = conCorreo;
   return {
     primero,
-    seguimiento: 'Hola, soy Vlado de HetNa CNC otra vez. Para no dejarlo en el aire: aquí puedes ver la app y entrar gratis: ' + LIGA_APP + NL + 'Si tienes alguna duda, escríbeme por aquí. Y si no es para ustedes, dime y ya no te molesto.',
+    seguimiento: 'Hola, soy Vladimir, de HetNa CnC, otra vez. Para no dejarlo en el aire: aquí puedes ver la app y entrar gratis: ' + LIGA_APP + NL + 'Si tienes alguna duda, escríbeme por aquí. Y si no es para ustedes, dime y ya no te molesto.',
     liga: '¡Gracias por contestar! Aquí puedes entrar gratis: ' + LIGA_APP + NL + 'Tienes 14 días con todo abierto. Al entrar, la app te guía para poner tu máquina y tus costos. Si te atoras en algo, escríbeme por aquí y te ayudo.',
-    ayuda: 'Hola, soy Vlado de HetNa CNC. ¿Pudiste entrar a la app? Si te atoraste al poner tu máquina, tus materiales o tus costos, dime y te ayudo por aquí.',
+    ayuda: 'Hola, soy Vladimir, de HetNa CnC. ¿Pudiste entrar a la app? Si te atoraste al poner tu máquina, tus materiales o tus costos, dime y te ayudo por aquí.',
   };
 }
 const wa = (num, texto) => 'https://wa.me/' + num + '?text=' + encodeURIComponent(texto);
