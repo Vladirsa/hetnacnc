@@ -75,20 +75,32 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
         }))}
       />
       <main className="container" data-testid="checkout-page">
-        {/* Izquierda: sólo lo que compras. Derecha: resumen con miniaturas,
-            cupón, tus datos, envío, forma de pago y el botón de pagar, en ese
-            orden (pedido de Vlado, nov 2026). */}
-        <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
-          <section className="lg:col-span-7" data-testid="checkout-items-container" aria-labelledby="titulo-productos">
-            <h2 id="titulo-productos" className="mb-3 text-[20px] font-extrabold text-[#111]">
-              <TS>Productos (</TS>{(cart.items ?? []).reduce((s: number, i: { quantity?: number }) => s + (i.quantity || 0), 0)})
-            </h2>
-            <CheckoutItems cart={cart} />
-          </section>
+        {/* Como las tiendas grandes (Baymard, nov 2026): a la izquierda los pasos
+            (datos y dirección, envío, pago); a la derecha el resumen con lo que
+            compras, cupón y el botón de pagar, siempre a la vista. En celular:
+            resumen plegable arriba, pasos y al final el botón de pagar. */}
+        <h1 className="mb-4 text-[24px] font-extrabold text-[#111] lg:text-[28px]"><TS>Finalizar compra</TS></h1>
+        <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[auto_1fr] lg:gap-x-8 lg:gap-y-4">
+          <aside className="order-1 lg:col-start-2 lg:row-start-1" data-testid="checkout-items-container" aria-label="Resumen de tu compra">
+            <details className="group rounded-[16px] border border-[#E7E4DC] bg-white lg:hidden">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-[15px] font-semibold text-[#111]">
+                <span><TS>Ver resumen</TS> ({(cart.items ?? []).reduce((s: number, i: { quantity?: number }) => s + (i.quantity || 0), 0)})</span>
+                <span className="flex items-center gap-2"><span data-testid="checkout-total-movil">{new Intl.NumberFormat('es-MX', { style: 'currency', currency: (cart.currency_code || 'mxn').toUpperCase() }).format(cart.total || 0)}</span><span className="transition group-open:rotate-180">▾</span></span>
+              </summary>
+              <div className="flex flex-col gap-3 border-t border-[#EDEAE2] p-3">
+                <CheckoutItems cart={cart} />
+                <ResumenCompra cart={cart} soloDigital={soloDigital} sinMiniaturas />
+                <CuponCompra cart={cart} />
+              </div>
+            </details>
+            <div className="hidden flex-col gap-3 lg:flex">
+              <CheckoutItems cart={cart} />
+              <ResumenCompra cart={cart} soloDigital={soloDigital} sinMiniaturas />
+              <CuponCompra cart={cart} />
+            </div>
+          </aside>
 
-          <div className="flex flex-col gap-4 lg:col-span-5" data-testid="checkout-steps-container">
-            <ResumenCompra cart={cart} soloDigital={soloDigital} />
-            <CuponCompra cart={cart} />
+          <div className="order-2 flex flex-col gap-4 lg:col-start-1 lg:row-span-2 lg:row-start-1" data-testid="checkout-steps-container">
             <CartAddressSection
               cart={cart}
               customer={customer}
@@ -104,9 +116,10 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
               cart={cart}
               availablePaymentMethods={paymentMethods}
             />
-            <div data-testid="checkout-review-container">
-              <PagarCompra cart={cart} conPaypal={conPaypal} soloDigital={soloDigital} />
-            </div>
+          </div>
+
+          <div className="order-3 lg:sticky lg:top-4 lg:col-start-2 lg:row-start-2 lg:self-start" data-testid="checkout-review-container">
+            <PagarCompra cart={cart} conPaypal={conPaypal} soloDigital={soloDigital} />
           </div>
         </div>
       </main>
