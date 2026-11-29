@@ -80,7 +80,7 @@ export const MODELOS_NAVIDAD: Modelo3D[] = [
   {
     id: "esfera-espiral",
     nombre: "Esfera de costillas en espiral",
-    texto: "Esfera navideña con costillas torcidas para imprimir en modo espiral (vase mode): pocos gramos y muy rápida. Sale con su tapa con argolla.",
+    texto: "Esfera navideña con costillas torcidas para imprimir en modo espiral (vase mode): pocos gramos y muy rápida. La tapa con argolla se imprime aparte, en modo normal, y se pega con una gota de pegamento.",
     categoria: "navidad",
     modoEspiral: true,
     claves: "esfera navidad adorno bola espiral twist costillas vase mode modo espiral arbol colgar",
@@ -89,7 +89,7 @@ export const MODELOS_NAVIDAD: Modelo3D[] = [
       { k: "alto", nombre: "Alto (% del diámetro)", def: 115, min: 100, max: 160, unidad: "%" },
       { k: "costillas", nombre: "Costillas (0 = lisa)", def: 12, min: 0, max: 24, unidad: "" },
       { k: "profundidad", nombre: "Profundidad de la costilla", def: 3, min: 0, max: 8, paso: 0.5 },
-      { k: "giro", nombre: "Giro (se limita para que no cuelgue)", def: 120, min: -360, max: 360, unidad: "°" },
+      { k: "giro", nombre: "Giro (se limita para que no cuelgue)", def: 75, min: -360, max: 360, unidad: "°" },
       { k: "holgura", nombre: "Holgura de la tapa", def: 0.3, min: 0.1, max: 1, paso: 0.05 },
     ],
     construir: (p, k) => {
@@ -115,7 +115,7 @@ export const MODELOS_NAVIDAD: Modelo3D[] = [
   {
     id: "esfera-facetada",
     nombre: "Esfera facetada (low-poly)",
-    texto: "Esfera de caras planas, estilo low-poly, para modo espiral. Cambia los lados y los anillos para otro facetado. Sale con su tapa con argolla.",
+    texto: "Esfera de caras planas, estilo low-poly, para modo espiral. Cambia los lados y los anillos para otro facetado. La tapa con argolla se imprime aparte, en modo normal, y se pega.",
     categoria: "navidad",
     modoEspiral: true,
     claves: "esfera navidad adorno bola facetada low poly geometrica diamante vase mode modo espiral",
@@ -203,13 +203,13 @@ export const MODELOS_NAVIDAD: Modelo3D[] = [
   {
     id: "esfera-regalo",
     nombre: "Esfera abrible para regalo",
-    texto: "Esfera de dos mitades que se abre: cabe un billete, dulces o una tarjeta. Las mitades se unen con un anillo a presión. Trae argolla.",
+    texto: "Esfera de dos mitades que se abre: cabe un billete, dulces o una tarjeta. Las mitades se unen con un anillo ajustado (si queda flojo, una vuelta de cinta al anillo). Trae argolla.",
     categoria: "navidad",
     claves: "esfera navidad abrible regalo dinero billete dulces sorpresa dos mitades contenedor colgar",
     params: [
       { k: "diametro", nombre: "Diámetro", def: 80, min: 50, max: 100 },
       { k: "pared", nombre: "Pared", def: 1.8, min: 1.5, max: 3, paso: 0.1 },
-      { k: "holgura", nombre: "Holgura del anillo", def: 0.25, min: 0.1, max: 0.6, paso: 0.05 },
+      { k: "holgura", nombre: "Holgura del anillo", def: 0.15, min: 0.1, max: 0.6, paso: 0.05 },
     ],
     construir: (p, k) => {
       const R = p.diametro / 2, w = p.pared, Ri = R - w, e = 3 // e: lo que entra el anillo en cada mitad

@@ -79,14 +79,14 @@ export function GeneradorNavidad2D({ modo, cabecera }: { modo: ModoNavidad2D; ca
   const tris3D = useMemo(() => (listo && modo !== "copo" ? armado3D(r, G, extruirEn) : null), [r, listo, modo, G])
   const colorMat = modo === "arbol" ? 0x2f7d4a : 0xd8b98e
   const t = TITULOS[modo]
-  const s = anchoRanura(num(espesor, 3), num(kerf, 0.15), num(holgura, 0.1))
+  const s = anchoRanura(num(espesor, 3), num(kerf, 0.15), num(holgura, 0.1), maquina === "laser" ? { tipo: "laser" } : { tipo: "fresa", diametro: num(fresa, 3.175) })
   const nuevoCopo = () => setSemilla(String(1 + Math.floor(Math.random() * 9999)))
 
   const encastre = (
-    <Seccion titulo="Material y encastre" nota="La ranura se dibuja del espesor menos el kerf más la holgura. Mide tu kerf con la prueba de kerf (Archivos › Pruebas) y corta primero un par de piezas.">
+    <Seccion titulo="Material y encastre" nota="Con láser la ranura se dibuja del espesor menos el kerf más la holgura (mide tu kerf con la prueba de kerf en Archivos › Pruebas); con router, del espesor más la holgura. Corta primero un par de piezas.">
       <div className="grid grid-cols-2 gap-2">
         <CampoNum etiqueta="Espesor del material" valor={espesor} cambiar={setEspesor} />
-        <CampoNum etiqueta="Kerf (lo que se come el corte)" valor={kerf} cambiar={setKerf} />
+        {maquina === "laser" && <CampoNum etiqueta="Kerf (lo que se come el corte)" valor={kerf} cambiar={setKerf} />}
         <CampoNum etiqueta="Holgura" valor={holgura} cambiar={setHolgura} />
         <CampoNum etiqueta="Puente mínimo" valor={puente} cambiar={setPuente} />
       </div>
@@ -178,7 +178,7 @@ export function GeneradorNavidad2D({ modo, cabecera }: { modo: ModoNavidad2D; ca
       }}
       vista3D={
         tris3D && tris3D.length ? (
-          <Visor3D oscuro alto="h-full">
+          <Visor3D oscuro alto="h-full min-h-[260px]">
             <Malla3D oscuro tris={tris3D} color={colorMat} />
           </Visor3D>
         ) : undefined

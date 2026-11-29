@@ -54,6 +54,10 @@ test("esfera de discos: una pieza cada disco, puentes y ranura del grueso menos 
       for (const herramienta of [{ tipo: "laser" as const }, { tipo: "fresa" as const, diametro: 3 }])
         revisarPiezas(hacerDiscos({ ...DISCOS_INICIO, patron, diametro, herramienta, espesor: 3.2 }), DISCOS_INICIO.puente, `discos ${patron} ${diametro} ${herramienta.tipo}`)
   assert.equal(anchoRanura(3, 0.15, 0.1), 2.95)
+  // con fresa no se resta el kerf: el CAM compensa la fresa
+  assert.equal(anchoRanura(3, 0.15, 0.1, { tipo: "fresa", diametro: 3 }), 3.1)
+  // con los valores de la pantalla, en router tampoco se enciman
+  assert.ok((await encimado(hacerDiscos({ ...DISCOS_INICIO, herramienta: { tipo: "fresa", diametro: 3 } }), 3)) < 1)
   // armadas, las piezas no se enciman: con holgura 0 o más sólo se tocan en el centro (< 1 mm³ de redondeo)
   assert.ok((await encimado(hacerDiscos({ ...DISCOS_INICIO, kerf: 0, holgura: 0 }), 3)) < 1)
   assert.ok((await encimado(hacerDiscos({ ...DISCOS_INICIO, kerf: 0, holgura: 0.2 }), 3)) < 1)
@@ -64,11 +68,12 @@ test("esfera de discos: una pieza cada disco, puentes y ranura del grueso menos 
 test("árbol de encastre: dos piezas de una pieza cada una, que se paran y no se enciman", async () => {
   for (const [alto, ancho, niveles] of [[200, 140, 4], [80, 40, 2], [600, 400, 6], [1500, 900, 5], [150, 160, 3]])
     for (const adornos of [true, false])
-      for (const herramienta of [{ tipo: "laser" as const }, { tipo: "fresa" as const, diametro: 2.5 }]) {
+      for (const herramienta of [{ tipo: "laser" as const }, { tipo: "fresa" as const, diametro: 3 }]) {
         const o = { ...ARBOL_INICIO, alto, ancho, niveles, adornos, herramienta, espesor: alto > 500 ? 15 : 3, puente: alto > 500 ? 8 : 3 }
         revisarPiezas(hacerArbol(o), o.puente, `árbol ${alto}×${ancho} ${niveles} ${adornos} ${herramienta.tipo}`)
       }
   assert.ok((await encimado(hacerArbol({ ...ARBOL_INICIO, kerf: 0, holgura: 0 }), 3)) < 1)
+  assert.ok((await encimado(hacerArbol({ ...ARBOL_INICIO, espesor: 15, alto: 1500, ancho: 900, puente: 8, herramienta: { tipo: "fresa", diametro: 6.35 } }), 15)) < 1)
   assert.ok((await encimado(hacerArbol({ ...ARBOL_INICIO, kerf: 0, holgura: -0.3 }), 3)) > 10)
   // las dos tocan el piso
   const t = armado3D(hacerArbol(ARBOL_INICIO), 3, extruirEn)

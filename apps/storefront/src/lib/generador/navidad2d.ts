@@ -3,10 +3,11 @@
 //  - esfera de discos encastrados: dos discos con ranura que se cruzan en volumen;
 //  - árbol de encastre: dos siluetas de pino que se cruzan y se paran solas.
 //
-// Las ranuras se dibujan a lo que mide el material menos el kerf más la holgura:
-// el láser se come el kerf al cortar, así la ranura queda del grueso del material
-// más la holgura. Con fresa, las esquinas de adentro llevan "hueso" (dog-bone)
-// para que la otra pieza entre hasta el fondo.
+// Con láser las ranuras se dibujan a lo que mide el material menos el kerf más la
+// holgura: el láser se come el kerf al cortar, así la ranura queda del grueso del
+// material más la holgura. Con fresa no se resta el kerf (el CAM compensa la fresa)
+// y las esquinas de adentro llevan "hueso" (dog-bone) para que la otra pieza entre
+// hasta el fondo.
 //
 // Todo en mm con Y hacia arriba. Cada pieza es un solo contorno exterior (más sus
 // huecos): nada suelto y con puentes de material de al menos `puente` mm.
@@ -171,14 +172,16 @@ export const PATRONES_DISCO: { id: PatronDisco; nombre: string }[] = [
 export type OpcionesDiscos = { diametro: number; espesor: number; kerf: number; holgura: number; patron: PatronDisco; puente: number; herramienta: Herramienta2D }
 export const DISCOS_INICIO: OpcionesDiscos = { diametro: 90, espesor: 3, kerf: 0.15, holgura: 0.1, patron: "copos", puente: 3, herramienta: { tipo: "laser" } }
 
-/** Ancho al que se dibuja la ranura: el grueso del material menos el kerf más la holgura. */
-export const anchoRanura = (espesor: number, kerf: number, holgura: number) => Math.max(0.5, espesor - kerf + holgura)
+/** Ancho al que se dibuja la ranura: el grueso del material menos el kerf más la holgura.
+ *  Con fresa el kerf no se resta: el CAM compensa el radio de la fresa y corta lo dibujado. */
+export const anchoRanura = (espesor: number, kerf: number, holgura: number, h: Herramienta2D = { tipo: "laser" }) =>
+  Math.max(0.5, espesor - (h.tipo === "laser" ? kerf : 0) + holgura)
 
 function validarEncastre(espesor: number, kerf: number, holgura: number, h: Herramienta2D): string | null {
   if (!(espesor >= 1 && espesor <= 25)) return "El espesor del material va de 1 a 25 mm."
   if (!(kerf >= 0 && kerf <= 1)) return "El kerf va de 0 a 1 mm (mídelo con la prueba de kerf)."
   if (!(holgura >= -0.3 && holgura <= 1)) return "La holgura va de −0.3 a 1 mm."
-  if (h.tipo === "fresa" && !(h.diametro > 0 && h.diametro <= anchoRanura(espesor, kerf, holgura))) return "La fresa debe ser más delgada que la ranura (el espesor del material)."
+  if (h.tipo === "fresa" && !(h.diametro > 0 && h.diametro <= anchoRanura(espesor, kerf, holgura, h))) return "La fresa debe ser más delgada que la ranura (el espesor del material)."
   return null
 }
 
@@ -188,8 +191,7 @@ export function hacerDiscos(o: OpcionesDiscos): Resultado2D {
   const e = validarEncastre(o.espesor, o.kerf, o.holgura, o.herramienta)
   if (e) return fallo(e)
   if (!(p >= 1.5 && p <= 10)) return fallo("El puente entre huecos va de 1.5 a 10 mm.")
-  const s = anchoRanura(o.espesor, o.kerf, o.holgura)
-  const kerf2 = o.herramienta.tipo === "laser" ? o.kerf / 2 : 0
+  const s = anchoRanura(o.espesor, o.kerf, o.holgura, o.herramienta)
   // calado: una o dos coronas de figuras, lejos del aro, del centro y de la línea de la otra pieza
   const huecos: P[][] = []
   if (o.patron !== "liso") {
@@ -218,7 +220,7 @@ export function hacerDiscos(o: OpcionesDiscos): Resultado2D {
   const arg = argolla(0, R + d / 2 + pared * 0.5, d, pared)
   const B = restarC(unirC([disco, arg.aro]), [...ranB, ...huecos, arg.hueco])
   const avisos: string[] = []
-  if (kerf2 === 0 && o.herramienta.tipo === "laser" && o.kerf === 0) avisos.push("Con kerf 0 la ranura sale del grueso exacto del material: corta primero la prueba de kerf.")
+  if (o.herramienta.tipo === "laser" && o.kerf === 0) avisos.push("Con kerf 0 la ranura sale del grueso exacto del material: corta primero la prueba de kerf.")
   return armar([{ nombre: "Disco A (ranura arriba)", contornos: A }, { nombre: "Disco B (ranura abajo, con argolla)", contornos: B }], avisos)
 }
 
@@ -266,7 +268,7 @@ export function hacerArbol(o: OpcionesArbol): Resultado2D {
   if (e) return fallo(e)
   if (!(p >= 1.5 && p <= 20)) return fallo("El puente va de 1.5 a 20 mm.")
   const n = Math.max(2, Math.min(6, Math.round(o.niveles)))
-  const s = anchoRanura(o.espesor, o.kerf, o.holgura)
+  const s = anchoRanura(o.espesor, o.kerf, o.holgura, o.herramienta)
   const tronco = Math.max(W * 0.16, s + 2 * Math.max(p, 4))
   const { contorno, yCopa, th } = siluetaPino(H, W, n, tronco)
   const yMedio = H / 2

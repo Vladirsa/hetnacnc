@@ -1681,7 +1681,7 @@
   {
     "handle": "esfera-navidad-espiral-impresa-3d",
     "titulo": "Esfera navideña de costillas en espiral",
-    "resumen": "Esfera de 7 cm con costillas torcidas, con su tapa y argolla para colgar en el árbol.",
+    "resumen": "Esfera de 7 cm con costillas torcidas, con su tapa y argolla para colgar en el árbol. Para el taller: la esfera va en modo espiral (vase mode) y la tapa aparte, en modo normal; se entrega con la tapa pegada.",
     "pieza": "modelo",
     "etiquetas": [
       "esfera navidad",
@@ -1706,8 +1706,8 @@
     "volumen_cm3": 10.8,
     "relleno": 100,
     "medidas_mm": [
-      69.4,
-      69.4,
+      69.7,
+      69.7,
       60.7
     ],
     "piezas": 2,
@@ -1719,7 +1719,7 @@
   {
     "handle": "esfera-navidad-facetada-impresa-3d",
     "titulo": "Esfera navideña facetada",
-    "resumen": "Esfera de 7 cm de caras planas, estilo low-poly, con su tapa y argolla para colgar.",
+    "resumen": "Esfera de 7 cm de caras planas, estilo low-poly, con su tapa y argolla para colgar. Para el taller: la esfera va en modo espiral (vase mode) y la tapa aparte, en modo normal; se entrega con la tapa pegada.",
     "pieza": "modelo",
     "etiquetas": [
       "esfera navidad",
@@ -1813,7 +1813,7 @@
     ],
     "modelo": "esfera-regalo",
     "valores": {},
-    "volumen_cm3": 45.5,
+    "volumen_cm3": 45.6,
     "medidas_mm": [
       80,
       80,
@@ -1824,7 +1824,7 @@
   {
     "handle": "arbol-navidad-espiral-impreso-3d",
     "titulo": "Árbol de Navidad en espiral",
-    "resumen": "Pino torcido de 15 cm para escritorio o repisa. Impreso en material translúcido, sobre una vela LED queda de lámpara.",
+    "resumen": "Pino torcido de 15 cm para escritorio o repisa. Impreso en material translúcido, sobre una vela LED queda de lámpara. Para el taller: va en modo espiral (vase mode).",
     "pieza": "modelo",
     "etiquetas": [
       "árbol de navidad",
