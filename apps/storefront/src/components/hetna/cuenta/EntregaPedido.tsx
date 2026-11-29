@@ -323,6 +323,10 @@ export function EntregaPedido({ estadoInicial, taller }: { estadoInicial: Estado
             ? ` Si no nos dices nada, se libera solo el ${fecha(estado.se_libera_en)}.`
             : ` Si no nos dices nada, se libera solo ${estado.dias_liberacion} días después de la entrega.`}
         </p>
+        {/* Que el cliente reclame aquí y no con su banco (contracargos, 29 nov 2026) */}
+        <p className="m-0 text-[13px] text-[#6B6A63]">
+          <T>Si algo salió mal, repórtalo aquí con «Tengo un problema»: lo resolvemos en días y tu dinero sigue protegido, sin trámites con tu banco.</T>
+        </p>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setVista("confirmar")} className={btnPrincipal}>
             <T>Todo bien, liberar pago</T>

@@ -17,6 +17,11 @@ export const paymentInfoMap: Record<
   string,
   { title: string; descripcion?: string; icon: React.JSX.Element }
 > = {
+  pp_tarjeta_stripe: {
+    title: "Tarjeta de crédito o débito",
+    descripcion: "Visa, Mastercard, American Express, Apple Pay o Google Pay. Pago seguro con Stripe.",
+    icon: <LogoTarjeta />,
+  },
   pp_mercadopago_mercadopago: {
     title: "Mercado Pago",
     descripcion: "Tarjeta, saldo, meses sin intereses o efectivo.",
