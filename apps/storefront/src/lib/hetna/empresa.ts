@@ -61,8 +61,8 @@ export const EMPRESA = {
   envioGratisDesde: 3000,
   actualizado: "7 de octubre de 2026",
   // Aviso de privacidad: versión y fecha en que entra en vigor (cambiar ambas al modificarlo)
-  privacidadVersion: "2.7",
-  privacidadVigencia: { es: "24 de noviembre de 2026", en: "November 24, 2026" },
+  privacidadVersion: "2.8",
+  privacidadVigencia: { es: "29 de noviembre de 2026", en: "November 29, 2026" },
 }
 
 // Línea del pie de página: nombre · razón social · RFC (si hay) · domicilio · teléfono · correo

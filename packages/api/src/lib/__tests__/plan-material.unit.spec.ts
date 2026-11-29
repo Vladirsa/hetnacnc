@@ -17,7 +17,7 @@ describe("Material del plan", () => {
   })
   it("textos en inglés para EE.UU.", () => {
     expect(textosDe("talleres", "us").perfil).toBe("link in bio")
-    expect(textosDe("talleres", "mx").cta).toBe("Recibe trabajos sin comisión")
+    expect(textosDe("talleres", "mx").cta).toBe("Recibe trabajos, cotiza gratis")
   })
   it("recorta a 2 por red y día y gana México", () => {
     const d = new Date("2026-11-16T17:00:00Z")
