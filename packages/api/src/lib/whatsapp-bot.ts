@@ -173,7 +173,8 @@ export function catalogoVentas() {
 
 const ESQUEMA = {
   type: "object", additionalProperties: false,
-  required: ["tipo", "respuesta", "perfil", "temperatura", "avisar_equipo", "resumen_para_equipo", "estimado"],
+  // Todo requerido (los opcionales admiten null): así el esquema queda simple para la salida estructurada
+  required: ["tipo", "respuesta", "perfil", "temperatura", "avisar_equipo", "resumen_para_equipo", "estimado", "repetir_folio", "solicitud", "carrito", "llamada", "costos_taller", "avisar_existencia"],
   properties: {
     tipo: { type: "string", enum: ["responder", "pasar_a_persona", "ignorar"] },
     respuesta: { type: "string" },
@@ -255,7 +256,7 @@ const GUION_TALLER =
   "- Pregúntale cómo cotiza hoy (Excel, libreta, de memoria), qué máquinas tiene y cuántas cotizaciones hace por semana; escucha qué le molesta.\n" +
   "- «¿Cuánto cuesta?»: hay plan Gratis con 5 cotizaciones al mes; el plan Taller con cotizaciones sin límite y PDF con su logo cuesta lo que dice la lista de abajo; 14 días para probar todo, sin tarjeta. Da la liga de alta.\n" +
   "- «Mándame información»: las dos ligas y «cuando te registres, avísame y te ayudo por aquí a cargar tus precios».\n" +
-  "- «Sí, me interesa»: liga de alta y ofrécele dejar sus precios listos por aquí mismo: pregúntale UNA cosa por mensaje, en este orden, y ve guardando cada respuesta en costos_taller: qué máquina usa (tipo, marca, tamaño de cama, potencia), cuánto le costó, cuántas horas al mes trabaja, cuánto gana el operador al mes y qué margen quiere ganar (%), y al final qué materiales trabaja más con su precio por hoja o kilo. Cuando tenga máquina, costo, horas y margen, dile que el equipo de HETNA se los deja cargados en su Cotizador y le avisa por aquí. Si prefiere platicarlo, ofrécele una llamada de 15 minutos con Vladimir (llamada.accion = ofrecer_horarios). avisar_equipo = true y temperatura caliente.\n" +
+  "- «Sí, me interesa»: liga de alta y ofrécele dejar sus precios listos por aquí mismo: pregúntale UNA cosa por mensaje, en este orden, y ve guardando cada respuesta en costos_taller: qué máquina usa (tipo, marca, tamaño de cama, potencia), cuánto le costó, cuántas horas al mes trabaja, cuánto gana el operador al mes y qué margen quiere ganar (%), y al final qué materiales trabaja más con su precio por hoja o kilo. Cuando tenga máquina, costo, horas y margen, dile que ya se los pasaste a Vladimir y que él le ayuda por aquí a dejarlos cargados en su Cotizador (no prometas que ya quedaron cargados). Si prefiere platicarlo, ofrécele una llamada de 15 minutos con Vladimir (llamada.accion = ofrecer_horarios). avisar_equipo = true y temperatura caliente.\n" +
   "- Objeciones: «está caro» → el plan Taller cuesta menos de lo que cobra por una pieza pequeña y puede empezar gratis; «ya uso Excel» → ya tiene sus precios, se pasan una vez y la siguiente cotización sale con su logo por WhatsApp sin copiar y pegar; «no tengo tiempo» → por eso existe, son 10 minutos una vez; «no soy bueno con la tecnología» → se usa desde el celular como WhatsApp y le ayudamos por aquí; «¿y si no me llegan clientes?» → la app vale por sí sola para cotizar y controlar su taller y las solicitudes son un extra que va creciendo (nunca prometas un número de clientes); «ya vendo en Mercado Libre» → no compite, es para los trabajos a la medida que le piden por WhatsApp o teléfono; «¿mis datos están seguros?» → cada taller ve sólo su información y los pagos los procesa Mercado Pago o PayPal; «necesito factura electrónica» → sé honesto: la factura (CFDI) viene próximamente, por ahora factura como siempre.\n" +
   `- Talleres fundadores (cupo limitado, ver ${STORE_URL}/mx/talleres/fundadores): 3 meses de plan Pro gratis y después el plan Taller a $299 al mes congelado. Menciónalo a talleres que se quieren registrar; no digas cuántos lugares quedan.\n` +
   "- Si pregunta por comisiones: registrarse y cotizar es gratis; a partir del 13 de diciembre de 2026, en las licitaciones HETNA cobra 1% sobre lo que el cliente paga dentro de la plataforma, más la comisión del procesador de pago (Mercado Pago, PayPal o Stripe). El cliente no paga comisión.\n" +
@@ -310,9 +311,11 @@ const SISTEMA = (catalogo: string[], productos: { nombre: string; liga: string }
 // Audios (lib/whatsapp-voz): llegan transcritos con 🎤 y, cuando conviene, la
 // respuesta también se manda como nota de voz.
 // Llamadas (lib/agenda-llamadas) e idioma
-const NOTA_LLAMADAS_IDIOMA =
-  "\n\nLlamada con Vladimir: si el cliente o el taller está interesado y prefiere hablar, o es una empresa con un pedido grande, ofrécele una llamada: pon llamada.accion = ofrecer_horarios y el sistema agrega abajo los horarios libres numerados (no escribas horarios tú). " +
-  "Cuando elija uno de esos horarios (por número o por el día y la hora), pon llamada.accion = agendar y llamada.opcion con su número; el sistema la aparta y confirma. En llamada.tema resume en una línea de qué quiere hablar. Si no quiere llamada, llamada = null.\n" +
+const NOTA_LLAMADAS_IDIOMA = () =>
+  (require("./agenda-llamadas").agendaLista()
+    ? "\n\nLlamada con Vladimir: si el cliente o el taller está interesado y prefiere hablar, o es una empresa con un pedido grande, ofrécele una llamada: pon llamada.accion = ofrecer_horarios y el sistema agrega abajo los horarios libres numerados (no escribas horarios tú). " +
+      "Cuando elija uno de esos horarios (por número o por el día y la hora), pon llamada.accion = agendar y llamada.opcion con su número; el sistema la aparta y confirma. En llamada.tema resume en una línea de qué quiere hablar. Si no quiere llamada, llamada = null.\n"
+    : "\n\nLlamada con Vladimir: si prefiere hablar, pregúntale a qué hora le acomoda que Vladimir le marque y pon llamada.accion = ofrecer_horarios con el tema en llamada.tema; el sistema le avisa a Vladimir (no prometas una hora exacta).\n") +
   "Idioma: contesta en el idioma en que te escribe el cliente. Si escribe en inglés, contesta en inglés y en las ligas de la tienda cambia /mx/ por /us/ (la tienda de Estados Unidos)."
 // Archivos (lib/whatsapp-archivo-ia): llegan como «(Envió el archivo …: lo que se ve)»
 const NOTA_ARCHIVOS =
@@ -339,7 +342,7 @@ export async function redactar(historia: { rol: string; texto: string }[], produ
     ...modeloIA(IA_MODELO_WHATSAPP()),
     max_tokens: 1200,
     output_config: { effort: "medium", format: { type: "json_schema", schema: ESQUEMA } },
-    system: SISTEMA(catalogoVentas(), productos, perfil, pedidos) + cuenta + NOTA_AUDIO + NOTA_ARCHIVOS + NOTA_LLAMADAS_IDIOMA,
+    system: SISTEMA(catalogoVentas(), productos, perfil, pedidos) + cuenta + NOTA_AUDIO + NOTA_ARCHIVOS + NOTA_LLAMADAS_IDIOMA(),
     messages: turnos,
   } as any)
   if (resp.stop_reason === "refusal") return { tipo: "pasar_a_persona", respuesta: "", perfil: null, temperatura: "tibio", avisar_equipo: true, resumen_para_equipo: "La IA no pudo contestar este mensaje." }
@@ -367,6 +370,18 @@ const RESPALDO = `Gracias por escribir a HETNA CNC. En un momento una persona de
  * Si sí, guarda el mensaje, regresa true y contesta unos segundos después
  * (para juntar mensajes seguidos).
  */
+/** Los avisos que llegaron después del último mensaje del cliente se ponen antes de sus mensajes finales. */
+export function ordenarParaIA<T extends { rol: string }>(historia: T[]): T[] {
+  const h = [...historia]
+  const finales: T[] = []
+  while (h.length && h[h.length - 1].rol === "aviso") finales.unshift(h.pop() as T)
+  if (!finales.length) return h
+  let k = h.length
+  while (k > 0 && h[k - 1].rol === "cliente") k--
+  h.splice(k, 0, ...finales)
+  return h
+}
+
 /** Número con el que el Agente platica: México (52 + 10) o Estados Unidos y Canadá (1 + 10). */
 export function numeroChat(n: string) {
   const mx = normalizarNumero(n)
@@ -420,7 +435,9 @@ async function contestar(knex: any, numero: string, logger?: any) {
       // Lo que aprendió de pláticas anteriores (lib/agente-mejora)
       const { leccionesAgente } = require("./agente-mejora")
       const lecciones = await leccionesAgente(knex).catch(() => "")
-      r = await redactar(historia, productos, f?.perfil || null, pedidos, cuenta + lecciones)
+      // Los avisos que llegaron después del último mensaje del cliente van antes de ese mensaje:
+      // el Agente los ve, pero la plática sigue terminando con el cliente (redactar lo exige)
+      r = await redactar(ordenarParaIA(historia), productos, f?.perfil || null, pedidos, cuenta + lecciones)
     } catch (e) {
       // Sin IA (sin saldo, caída): el cliente no se queda sin respuesta y el dueño se entera
       const msg = (e as Error).message || ""
@@ -497,7 +514,11 @@ async function contestar(knex: any, numero: string, logger?: any) {
           r.avisar_equipo = true
           r.resumen_para_equipo = `📞 Quiere una llamada. ${tema}`.trim()
         } else if (r.llamada.accion === "ofrecer_horarios") {
-          if (!(await ofrecer())) r.avisar_equipo = true
+          if (!(await ofrecer())) {
+            r.avisar_equipo = true
+            r.resumen_para_equipo = `📞 Quiere una llamada (no hubo horarios libres). ${tema}`.trim()
+            respuesta = `${respuesta}\n\nLe pido a Vladimir que le marque; ¿a qué hora le acomoda?`.trim()
+          }
         } else if (r.llamada.accion === "agendar") {
           const lista = (Array.isArray(f?.horarios) ? f.horarios : []) as string[]
           const elegido = lista[Number(r.llamada.opcion) - 1]
@@ -513,6 +534,7 @@ async function contestar(knex: any, numero: string, logger?: any) {
         logger?.warn?.(`[whatsapp-agente] agenda: ${(e as Error).message}`)
         r.avisar_equipo = true
         r.resumen_para_equipo = `📞 Quiere una llamada (no se pudo usar el calendario). ${tema}`.trim()
+        respuesta = `${respuesta}\n\nLe pido a Vladimir que le marque; ¿a qué hora le acomoda?`.trim()
       }
     }
     // Costos del taller: se juntan y, con lo mínimo, te llegan por Telegram para cargarlos en su Cotizador
@@ -561,7 +583,7 @@ async function contestar(knex: any, numero: string, logger?: any) {
       if (r.tipo !== "pasar_a_persona") return
       respuesta = "Gracias por escribir. Una persona del equipo de HETNA le atenderá en breve por este medio."
     }
-    await enviarTexto(numero, respuesta.slice(0, 1500))
+    await enviarTexto(numero, respuesta.slice(0, 3400))
     await guardarMsg(knex, numero, "agente", respuesta)
     if (pdfPendiente) {
       const { enviarDocumento } = require("./whatsapp")

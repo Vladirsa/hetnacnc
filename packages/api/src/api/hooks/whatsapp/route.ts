@@ -10,7 +10,7 @@ import { T_WA, bajarMediaWhatsapp, enviarTexto, esPropio, mensajeEntrante, norma
 import { PREFIJO_AUDIO, proveedorOido, transcribirAudio } from "../../../lib/whatsapp-voz"
 import { describirArchivo } from "../../../lib/whatsapp-archivo-ia"
 import { ponerAlDiaPedidos } from "../../../lib/whatsapp-pedidos"
-import { fijarContenedor, intentarResponder, numeroChat, pausarChat } from "../../../lib/whatsapp-bot"
+import { T_CHAT, botActivo, fijarContenedor, intentarResponder, numeroChat, pausarChat } from "../../../lib/whatsapp-bot"
 import { tokenValido } from "../../../lib/social-hub-token"
 import { atenderPropuestaWhatsapp } from "../../../lib/propuesta-whatsapp"
 import { atenderSolicitud } from "../../../lib/solicitud-conversacion"
@@ -54,8 +54,25 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   }
 }
 
+/**
+ * ¿Vale la pena procesar (transcribir o ver) lo que mandó? No si el Agente está
+ * apagado, si una persona del equipo tomó el chat (pausa) o si se apagó con
+ * WHATSAPP_AUDIOS=off / WHATSAPP_VER_ARCHIVOS=off.
+ */
+async function vale(knex: any, numeroCrudo: string, interruptor: string) {
+  if ((process.env[interruptor] || "").toLowerCase() === "off") return false
+  const numero = numeroChat(numeroCrudo)
+  if (!numero || !(await botActivo(knex))) return false
+  const chat = await knex(T_CHAT).where({ numero }).first("pausa_hasta").catch(() => null)
+  return !(chat?.pausa_hasta && new Date(chat.pausa_hasta).getTime() > Date.now())
+}
+
 async function atenderAudio(scope: any, knex: any, logger: any, m: any) {
   try {
+    if (!(await vale(knex, m.numero, "WHATSAPP_AUDIOS"))) {
+      logger.info("[whatsapp-voz] audio sin procesar (Agente apagado, chat en manos del equipo o WHATSAPP_AUDIOS=off)")
+      return
+    }
     const b64 = m.base64
       ? m.base64
       : m.mensaje_id
@@ -98,12 +115,27 @@ async function procesarMensaje(scope: any, knex: any, logger: any, m: any): Prom
       const a = await guardarArchivoWhatsapp(knex, m, logger).catch((e: Error) => { logger.warn(`[wa-archivo] ${e.message}`); return { manejado: false } })
       if (a.manejado) return { manejado: true, accion: "archivo" }
       // Sin solicitud todavía: el Agente sabe qué mandó (se pega a la solicitud al registrarla).
-      // DXF medido en el servidor; foto o PDF vistos por la IA (lib/whatsapp-archivo-ia)
+      // DXF medido en el servidor; foto o PDF vistos por la IA (lib/whatsapp-archivo-ia).
+      // En segundo plano: la tienda espera 60 s como máximo.
       const nombre = nombreArchivoWa(m)
-      const b64 = m.base64 || (m.mensaje_id ? await bajarMediaWhatsapp(m.mensaje_id).catch(() => null) : null)
-      const visto = await describirArchivo(b64, nombre, m.mimetype, logger).catch(() => null)
-      m.texto = `${m.texto ? `${m.texto}\n` : ""}(Envió el archivo ${nombre}${visto ? `: ${visto}` : ""})`
+      if (await vale(knex, m.numero, "WHATSAPP_VER_ARCHIVOS")) {
+        setImmediate(async () => {
+          const b64 = m.base64 || (m.mensaje_id ? await bajarMediaWhatsapp(m.mensaje_id).catch(() => null) : null)
+          const visto = await describirArchivo(b64, nombre, m.mimetype, logger).catch(() => null)
+          const t = `${m.texto ? `${m.texto}\n` : ""}(Envió el archivo ${nombre}${visto ? `: ${visto}` : ""})`
+          await seguir(scope, knex, logger, { ...m, texto: t, base64: null }).catch((e: Error) => logger.warn(`[whatsapp] archivo: ${e.message}`))
+        })
+        return { manejado: true, accion: "archivo_visto" }
+      }
+      m.texto = `${m.texto ? `${m.texto}\n` : ""}(Envió el archivo ${nombre})`
     }
+    return seguir(scope, knex, logger, m, r)
+  }
+}
+
+/** Lo que sigue después de archivos: respuesta a pregunta, solicitud en plática y el Agente. */
+async function seguir(scope: any, knex: any, logger: any, m: any, r: any = { manejado: false }): Promise<any> {
+  {
     // Cliente que contesta por WhatsApp la pregunta de un taller (lib/respuesta-whatsapp)
     if (await atenderRespuestaPregunta(knex, m, logger).catch((e: Error) => { logger.warn(`[respuesta-whatsapp] ${e.message}`); return false }))
       return { manejado: true, accion: "respuesta" }

@@ -41,3 +41,19 @@ describe("agenda de llamadas", () => {
     expect(numeroChat("447700900123")).toBe(null)
   })
 })
+
+import { ordenarParaIA } from "../whatsapp-bot"
+describe("avisos en la plática", () => {
+  it("un aviso después del cliente no deja al Agente sin contestar", () => {
+    const h = [
+      { rol: "agente", texto: "¿Qué medidas?" },
+      { rol: "cliente", texto: "10 x 10" },
+      { rol: "cliente", texto: "son 20" },
+      { rol: "aviso", texto: "Llegó una propuesta" },
+    ]
+    const o = ordenarParaIA(h)
+    expect(o[o.length - 1].rol).toBe("cliente")
+    expect(o.map((x) => x.rol)).toEqual(["agente", "aviso", "cliente", "cliente"])
+    expect(ordenarParaIA([{ rol: "cliente" }])).toEqual([{ rol: "cliente" }])
+  })
+})
