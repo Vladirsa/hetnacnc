@@ -31,6 +31,8 @@ async function generateMetadataEs({ params }: { params: Promise<{ locale: string
 
 export default async function CategoriaTiendaPage({ params }: { params: Promise<{ locale: string; categoria: string }> }) {
   const { locale, categoria } = await params
+  // Las máquinas tienen su catálogo con fichas técnicas, filtros y comparador
+  if (categoria === "maquinas-cnc") redirect(`/${locale}/maquinas`)
   const def = definicion(categoria)
   if (!def) redirect(`/${locale}/tienda`)
 

@@ -99,7 +99,7 @@ const MenuProductos = ({ tienda }: { tienda: MenuTienda | null }) => (
         {tienda.categorias.filter((c) => c.conteo > 0).map((c) => (
           <LocalizedClientLink
             key={c.clave}
-            href={"/tienda/" + c.clave}
+            href={c.clave === "maquinas-cnc" ? "/maquinas" : "/tienda/" + c.clave}
             className="flex items-center justify-between gap-3 rounded-[8px] px-3 py-2.5 text-[13.5px] font-semibold text-[#1B1B18] hover:bg-[#FAF6EF] hover:text-[#B34D07]"
           >
             <span><TS>{c.nombre}</TS></span>

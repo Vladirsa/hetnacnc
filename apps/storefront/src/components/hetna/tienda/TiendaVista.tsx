@@ -242,7 +242,7 @@ function TarjetaCategoria({ c }: { c: CategoriaTienda }) {
       <h3 className="fuente-condensada text-[24px] font-bold uppercase leading-none text-[#1E2329]"><T>{c.nombre}</T></h3>
       <p className="text-[14px] leading-snug text-[#5B6370]"><T>{c.descripcion}</T></p>
       <Cifras izq={textoConteo(c.conteo, c.estado)} der={textoDesde(c.desde)} />
-      <LocalizedClientLink href={`/tienda/${c.clave}`} className={`${BTN} mt-2 w-full`}>
+      <LocalizedClientLink href={c.clave === "maquinas-cnc" ? "/maquinas" : `/tienda/${c.clave}`} className={`${BTN} mt-2 w-full`}>
         <T>{ACCION[c.clave]}</T>
       </LocalizedClientLink>
     </Tarjeta>
