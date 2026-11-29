@@ -132,8 +132,8 @@ for (const t of talleresApp) {
   const nombre = String(t.nombre || 'taller');
   const cot = Number(t.cotizaciones_mes || 0);
   const texto = d3
-    ? 'Hola, soy Vlado de HETNA. Vi que abriste tu cuenta del Cotizador hace unos días. ¿Ya pudiste hacer tu primera cotización? Si te atoraste en algo (máquinas, materiales o costos) dime y te ayudo por aquí.'
-    : 'Hola, soy Vlado de HETNA. A tu prueba del Cotizador le quedan ' + t.prueba_dias + ' días. ¿Cómo te ha ido? ¿Qué te falta para que te sirva en el día a día? Si quieres te ayudo por aquí a dejarlo listo con tus costos.';
+    ? 'Hola, soy Vladimir, de HetNa CnC. Vi que abriste tu cuenta del Cotizador hace unos días. ¿Ya pudiste hacer tu primera cotización? Si te atoraste en algo (máquinas, materiales o costos) dime y te ayudo por aquí.'
+    : 'Hola, soy Vladimir, de HetNa CnC. A tu prueba del Cotizador le quedan ' + t.prueba_dias + ' días. ¿Cómo te ha ido? ¿Qué te falta para que te sirva en el día a día? Si quieres te ayudo por aquí a dejarlo listo con tus costos.';
   pruebas.push({ nombre, num: numeroMx(t.telefono), telefono: String(t.telefono || ''), motivo: (d3 ? 'Día 3 de su prueba' : 'Día 10 de su prueba: quedan ' + t.prueba_dias + ' días') + ' · ' + cot + ' cotizaci' + (cot === 1 ? 'ón' : 'ones') + ' este mes', texto });
 }
 
