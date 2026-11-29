@@ -10,6 +10,8 @@
 // fotos…) se toman del primer renglón del grupo.
 import ExcelJS from "exceljs"
 
+import { problemaMedidas } from "../dibujo-fresa"
+
 export const HOJA = "Productos"
 
 /** Columnas de la plantilla, en orden. `clave` es como la usa el código. */
@@ -36,6 +38,15 @@ export const COLUMNAS = [
   { clave: "seo_titulo", titulo: "Título SEO", ancho: 30, ayuda: "Opcional. Lo que sale en Google (máx. 70 letras). Vacío = el nombre." },
   { clave: "seo_descripcion", titulo: "Descripción SEO", ancho: 40, ayuda: "Opcional. El texto bajo el título en Google (máx. 160 letras)." },
   { clave: "etiquetas", titulo: "Etiquetas", ancho: 24, ayuda: "Opcional. Palabras para la búsqueda, separadas por coma." },
+  // Fresas y brocas: con estas medidas la tienda hace sola el dibujo con medidas de cada renglón
+  { clave: "broca_tipo", titulo: "Tipo de broca", ancho: 16, ayuda: 'Sólo fresas y brocas. Uno de: plana, bola, conica_bola, v, media_cana, redondeo, recta_madera, espiral, desbaste, piedra, diamante. Con las medidas de la derecha se hace solo el dibujo con medidas.' },
+  { clave: "broca_zanco", titulo: "Zanco mm", ancho: 10, ayuda: "Diámetro del zanco (la parte que entra en la boquilla), en mm. Ej. 3.175, 6, 8." },
+  { clave: "broca_diametro", titulo: "Diámetro de corte mm", ancho: 12, ayuda: "Diámetro de la parte que corta, en mm. En V y punta de diamante, el diámetro mayor (opcional)." },
+  { clave: "broca_radio", titulo: "Radio de punta mm", ancho: 12, ayuda: "Sólo punta bola y cónica: el radio de la punta (R), en mm. Ej. R 0.5 = 0.5." },
+  { clave: "broca_corte", titulo: "Largo de corte mm", ancho: 12, ayuda: "Largo de los filos, en mm." },
+  { clave: "broca_total", titulo: "Largo total mm", ancho: 12, ayuda: "Largo total de la fresa, en mm." },
+  { clave: "broca_filos", titulo: "Filos", ancho: 8, ayuda: "Número de filos (1, 2, 3, 4…)." },
+  { clave: "broca_angulo", titulo: "Ángulo °", ancho: 9, ayuda: "Sólo V, punta de diamante y cónica: el ángulo de la punta en grados. Ej. 30, 60, 90." },
 ] as const
 export type Clave = (typeof COLUMNAS)[number]["clave"]
 
@@ -49,6 +60,8 @@ export type VarianteImport = {
   largo_cm: number
   ancho_cm: number
   alto_cm: number
+  // Medidas de fresa/broca para el dibujo automático (lib/dibujos-fresas-auto.ts)
+  medidas_fresa?: Record<string, string | number> | null
 }
 export type ProductoImport = {
   handle: string
@@ -73,11 +86,23 @@ export type Problema = { fila: number | null; columna?: string; mensaje: string 
 export type Lectura = { productos: ProductoImport[]; errores: Problema[]; avisos: Problema[]; renglones: number }
 
 export const PRESENTACION = "Presentación"
+
+/** Medidas de fresa de un renglón (sólo si trae tipo); el dibujo valida que alcancen. */
+export function medidasDelRenglon(r: Record<string, unknown>): Record<string, string | number> | null {
+  const tipo = String(r.broca_tipo ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\s-]+/g, "_")
+  if (!tipo) return null
+  const out: Record<string, string | number> = { tipo }
+  for (const [k, c] of [["zanco", "broca_zanco"], ["diametro", "broca_diametro"], ["radio", "broca_radio"], ["corte", "broca_corte"], ["total", "broca_total"], ["filos", "broca_filos"], ["angulo", "broca_angulo"]] as const) {
+    const v = Number(String(r[c] ?? "").replace(",", ".").replace(/[^\d.]/g, ""))
+    if (isFinite(v) && v > 0) out[k] = v
+  }
+  return out
+}
 export const UNICA = "Única"
 
 const EJEMPLOS: Partial<Record<Clave, string | number>>[] = [
-  { agrupador: "fresa-recta-2-filos", condicion: "nuevo", nombre: "Fresa recta de carburo 2 filos para router CNC", descripcion: "Fresa de carburo sólido para MDF, triplay y acrílico.\n- Zanco de 1/4\"\n- Recubrimiento TiAlN", categoria: "Fresas", marca: "HETNA", variante: "Diámetro", valor: "3.175 mm", sku: "FR2F-3175", precio: 189, existencias: 25, peso: 0.05, largo: 12, ancho: 4, alto: 2, imagenes: "https://ejemplo.com/fresa-3175.jpg", estado: "publicado", seo_titulo: "Fresa recta 2 filos carburo para router CNC", seo_descripcion: "Fresa de carburo sólido de 2 filos para MDF, triplay y acrílico. Envío a todo México.", etiquetas: "fresa, carburo, router" },
-  { agrupador: "fresa-recta-2-filos", nombre: "Fresa recta de carburo 2 filos para router CNC", categoria: "Fresas", variante: "Diámetro", valor: "6 mm", sku: "FR2F-6", precio: 249, existencias: 15, peso: 0.06, largo: 12, ancho: 4, alto: 2 },
+  { agrupador: "fresa-recta-2-filos", condicion: "nuevo", nombre: "Fresa recta de carburo 2 filos para router CNC", descripcion: "Fresa de carburo sólido para MDF, triplay y acrílico.\n- Zanco de 1/4\"\n- Recubrimiento TiAlN", categoria: "Fresas", marca: "HETNA", variante: "Diámetro", valor: "3.175 mm", sku: "FR2F-3175", precio: 189, existencias: 25, peso: 0.05, largo: 12, ancho: 4, alto: 2, imagenes: "https://ejemplo.com/fresa-3175.jpg", estado: "publicado", seo_titulo: "Fresa recta 2 filos carburo para router CNC", seo_descripcion: "Fresa de carburo sólido de 2 filos para MDF, triplay y acrílico. Envío a todo México.", etiquetas: "fresa, carburo, router", broca_tipo: "plana", broca_zanco: 3.175, broca_diametro: 3.175, broca_corte: 12, broca_total: 38, broca_filos: 2 },
+  { agrupador: "fresa-recta-2-filos", nombre: "Fresa recta de carburo 2 filos para router CNC", categoria: "Fresas", variante: "Diámetro", valor: "6 mm", sku: "FR2F-6", precio: 249, existencias: 15, peso: 0.06, largo: 12, ancho: 4, alto: 2, broca_tipo: "plana", broca_zanco: 6, broca_diametro: 6, broca_corte: 22, broca_total: 50, broca_filos: 2 },
   { nombre: "Aceite soluble para corte CNC 1 L", condicion: "nuevo", mpn: "REF-SOL-1L", descripcion: "Refrigerante soluble para maquinado de aluminio y acero.", categoria: "Consumibles", marca: "HETNA", sku: "REF-1L", precio: 320, existencias: 40, peso: 1.1, largo: 10, ancho: 10, alto: 25, imagenes: "https://ejemplo.com/refrigerante.jpg" },
   { agrupador: "pla-1kg", nombre: "Filamento PLA 1.75 mm 1 kg", categoria: "Filamentos", variante: "Color", valor: "Negro", sku: "PLA-175-NEG", precio: 379, existencias: 30, peso: 1.3, largo: 21, ancho: 21, alto: 8, estado: "borrador" },
   { agrupador: "pla-1kg", nombre: "Filamento PLA 1.75 mm 1 kg", categoria: "Filamentos", variante: "Color", valor: "Blanco", sku: "PLA-175-BLA", precio: 379, existencias: 0, peso: 1.3, largo: 21, ancho: 21, alto: 8 },
@@ -395,8 +420,15 @@ export async function leerPlantilla(datos: Buffer, opc: { fotos?: Map<string, st
         largo_cm: numero(r.largo) ?? 0,
         ancho_cm: numero(r.ancho) ?? 0,
         alto_cm: numero(r.alto) ?? 0,
+        medidas_fresa: medidasDelRenglon(r),
       })),
     })
+  }
+  // Medidas de broca incompletas: se publica igual, pero sin dibujo (se avisa)
+  for (const p of productos) for (const v of p.variantes) {
+    if (!v.medidas_fresa) continue
+    const prob = problemaMedidas(v.medidas_fresa as any)
+    if (prob) avisos.push({ fila: v.fila, columna: "Tipo de broca", mensaje: `Sin dibujo con medidas: ${prob}.` })
   }
   errores.sort((a, b) => (a.fila ?? 0) - (b.fila ?? 0))
   return { productos, errores, avisos, renglones: renglones.length }
