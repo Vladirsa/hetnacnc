@@ -63,7 +63,7 @@ Para cuidar el número:
 - una cada 7 días por número como máximo;
 - nada si en los últimos 3 días ya le llegó otro aviso o está platicando;
 - después de 3 promociones sin respuesta ya no se le mandan;
-- lunes a viernes de 10 a 18 h, máximo 25 al día;
+- lunes a viernes de 10 a 18 h, máximo 10 al día (`WHATSAPP_PROMO_TOPE`);
 - `WHATSAPP_PROMO=off` lo apaga.
 
 ### La plática en la cuenta del cliente

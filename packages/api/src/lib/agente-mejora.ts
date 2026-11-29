@@ -152,7 +152,7 @@ export async function seguimientoPlaticas(knex: any, logger?: any) {
     try {
       const baja = await knex(T_WA).where({ numero: c.numero }).first("avisos").catch(() => null)
       if (baja && baja.avisos === false) continue
-      const historia = (await knex(T_MSG).where({ numero: c.numero }).orderBy("id", "desc").limit(16)).reverse()
+      const historia = (await knex(T_MSG).where({ numero: c.numero }).whereNot("rol", "aviso").orderBy("id", "desc").limit(16)).reverse()
       const ultimo = historia[historia.length - 1]
       // Sólo si lo último lo dijo el asesor (el cliente no contestó) y el cliente escribió en las últimas 24 h
       if (!ultimo || ultimo.rol !== "agente") continue

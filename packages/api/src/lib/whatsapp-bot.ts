@@ -345,7 +345,9 @@ async function contestar(knex: any, numero: string, logger?: any) {
     const f = await knex(T_CHAT).where({ numero }).first()
     if (f?.pausa_hasta && new Date(f.pausa_hasta).getTime() > Date.now()) return
     const historia = (await knex(T_MSG).where({ numero }).where("created_at", ">=", knex.raw("now() - interval '30 days'")).orderBy("id", "desc").limit(HISTORIA)).reverse()
-    if (!historia.length || historia[historia.length - 1].rol !== "cliente") return
+    // Los avisos automáticos (propuestas, promociones) no cuentan: lo que importa es si el cliente espera respuesta
+    const platica = historia.filter((x: any) => x.rol !== "aviso")
+    if (!platica.length || platica[platica.length - 1].rol !== "cliente") return
     const textoCliente = historia.filter((x: any) => x.rol === "cliente").slice(-4).map((x: any) => x.texto).join(" ")
     const productos = await productosParecidos(knex, textoCliente).catch(() => [])
     const pedidos = await pedidosDelNumero(knex, numero).catch(() => [])
@@ -421,7 +423,7 @@ async function contestar(knex: any, numero: string, logger?: any) {
     // o es el primer contacto de un taller (lib/whatsapp-voz). Después del texto.
     {
       const { motivoVoz, mandarNotaVoz } = require("./whatsapp-voz")
-      const motivo = motivoVoz({ ultimoCliente: historia[historia.length - 1]?.texto, quien: r.perfil?.quien || f?.perfil?.quien, yaBienvenida: !!f?.voz_bienvenida_en })
+      const motivo = motivoVoz({ ultimoCliente: platica[platica.length - 1]?.texto, quien: r.perfil?.quien || f?.perfil?.quien, yaBienvenida: !!f?.voz_bienvenida_en })
       if (motivo && r.tipo === "responder") void mandarNotaVoz(knex, numero, respuesta, motivo, logger)
     }
     // Aviso al dueño: cliente caliente o que necesita a una persona (no más de uno cada 6 h por chat, salvo pasar a persona)
@@ -436,7 +438,7 @@ async function contestar(knex: any, numero: string, logger?: any) {
           `${icono} WhatsApp: ${r.tipo === "pasar_a_persona" ? "necesita a una persona" : "cliente caliente"}\n` +
           `+${numero}${p.nombre ? ` · ${p.nombre}` : ""}${p.ciudad ? ` · ${p.ciudad}` : ""}\n` +
           `${r.resumen_para_equipo || p.necesidad || ""}\n\n` +
-          `Último mensaje: «${historia[historia.length - 1].texto.slice(0, 400)}»\n` +
+          `Último mensaje: «${platica[platica.length - 1].texto.slice(0, 400)}»\n` +
           `Le contestamos: «${respuesta.slice(0, 400)}»\n\n` +
           `Escríbele desde el celular de HETNA: https://wa.me/${numero} (el agente se calla 12 h en ese chat cuando escribes).`,
       }).catch(() => null)
