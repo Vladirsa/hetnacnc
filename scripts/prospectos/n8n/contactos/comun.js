@@ -80,11 +80,17 @@ const ultima = (notas, marca) => fechasDe(notas, marca).sort().pop() || '';
 const tiene = (notas, marca) => String(notas || '').indexOf(marca) >= 0;
 const clicCorreo = (notas) => ultima(notas, 'Abrió una liga del correo el');
 
-// Nombre para saludar: sin "S.A. de C.V." ni colas largas
+// Nombre para saludar: sin "S.A. de C.V." ni colas largas. Si lo que hay es el título
+// de una página ("Home", "Servicio de corte láser...") mejor no se usa: '' y el mensaje
+// dice "su taller" / "su empresa".
+const NOMBRES_GENERICOS = ['home', 'inicio', 'homepage', 'pagina de inicio', 'pagina principal', 'bienvenidos', 'welcome', 'index', 'contacto', 'nosotros', 'untitled'];
 function nombreCorto(e) {
   let s = String(e || '').trim();
   s = s.replace(/[,.]?\s*(s\.?\s?a\.?\s?(p\.?\s?i\.?\s?)?de\s?c\.?\s?v\.?|s\.?\s?de\s?r\.?\s?l\.?(\s?de\s?c\.?\s?v\.?)?|s\.?\s?a\.?\s?s\.?|s\.?\s?c\.?)\s*\.?\s*$/i, '');
-  s = s.split(' | ')[0].split(' - ')[0].split(': ')[0].trim();
+  s = s.split(' | ')[0].split(' - ')[0].split(' – ')[0].split(': ')[0].split(' (')[0].trim();
+  if (s.length > 30 && s.indexOf(', ') > 0) s = s.split(', ')[0].trim();
+  const llano = s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  if (NOMBRES_GENERICOS.indexOf(llano) >= 0 || /^(servicios? de|venta de|fabricacion de|taller de|maquinados industriales|corte (laser|cnc))\b/.test(llano)) return '';
   if (s.length > 42) s = s.slice(0, 42).replace(/\s+\S*$/, '').trim();
   return s;
 }
@@ -138,7 +144,7 @@ function mensajes(r) {
       ],
       tema: 'nuestra app para cotizar trabajos de CNC en 2 minutos, con tus costos reales y el PDF por WhatsApp',
       liga: '¡Gracias por contestar! Aquí puedes entrar gratis: ' + url + NL + 'Tienes 14 días con todo abierto. Al entrar, la app te guía para poner tu máquina y tus costos. Si te atoras en algo, escríbeme por aquí y te ayudo.',
-      ayuda: 'Hola, ' + yo + '. ¿Pudiste entrar a la app? Si te atoraste al poner tu máquina, tus materiales o tus costos, dime y te ayudo por aquí.',
+      ayuda: 'Hola, soy Vladimir, de HetNa CnC. ¿Pudiste entrar a la app? Si te atoraste al poner tu máquina, tus materiales o tus costos, dime y te ayudo por aquí.',
       guion: 'Hicimos una app para que los talleres coticen en 2 minutos con sus costos reales y manden el PDF por WhatsApp. Además le llegan solicitudes de clientes de su zona. Empezar es gratis.',
       objeciones: [
         '"Está caro": Empezar es gratis, con 5 cotizaciones al mes. El plan Taller cuesta $299 al mes; con un trabajo que gane por contestar más rápido ya se pagó.',
@@ -154,7 +160,7 @@ function mensajes(r) {
       ],
       tema: 'publicar sus cursos en la Academia HETNA y venderlos a talleres y operadores de CNC',
       liga: '¡Gracias por contestar! Aquí está la información para publicar sus cursos: ' + url + NL + 'Publicar es gratis: suben sus lecciones en video, ponen su precio y pueden dejar lecciones de muestra gratis. Cada venta les cae en su saldo. Si tienen dudas para subirlos, escríbeme por aquí.',
-      ayuda: 'Hola, ' + yo + '. ¿Pudieron ver cómo publicar sus cursos en la Academia HETNA? Si les ayudo con algo para subir el primero, dime por aquí.',
+      ayuda: 'Hola, soy Vladimir, de HetNa CnC. ¿Pudieron ver cómo publicar sus cursos en la Academia HETNA? Si les ayudo con algo para subir el primero, dime por aquí.',
       guion: 'Tenemos una Academia de CNC donde las escuelas e instructores publican sus cursos y los venden a talleres y operadores de todo México. Publicar es gratis, ustedes ponen el precio y cobran cada venta.',
       objeciones: [
         '"Ya los vendemos en nuestra página": Perfecto, HETNA es un canal más: llegan a talleres que no los conocen y siguen vendiendo en su página.',
@@ -170,7 +176,7 @@ function mensajes(r) {
       ],
       tema: 'abrir su tienda en HETNA para vender sus productos a talleres de CNC de todo México',
       liga: '¡Gracias por contestar! Aquí pueden abrir su tienda: ' + url + NL + 'Publicar es gratis y sólo pagan comisión cuando venden. El cobro es dentro de HETNA y pueden mandar con Envíos HETNA. Si tienen dudas para subir sus productos, escríbeme por aquí.',
-      ayuda: 'Hola, ' + yo + '. ¿Pudieron abrir su tienda en HETNA? Si les ayudo a subir sus primeros productos, dime por aquí.',
+      ayuda: 'Hola, soy Vladimir, de HetNa CnC. ¿Pudieron abrir su tienda en HETNA? Si les ayudo a subir sus primeros productos, dime por aquí.',
       guion: 'Tenemos una plataforma de CNC donde talleres y fabricantes de todo México compran máquinas, herramientas y consumibles. Los invito a abrir su tienda: publicar es gratis y sólo pagan una comisión cuando venden.',
       objeciones: [
         '"Ya vendemos en Mercado Libre": HETNA cobra menos comisión y todos los que entran buscan cosas de CNC.',
@@ -185,7 +191,7 @@ function mensajes(r) {
       ],
       tema: 'ofrecer sus servicios de diseño CAD y programación CAM a clientes y talleres de CNC',
       liga: '¡Gracias por contestar! Aquí pueden registrarse: ' + url + NL + 'Es gratis: publican sus servicios con un precio "desde" y los clientes les piden cotización. Si tienen dudas, escríbeme por aquí.',
-      ayuda: 'Hola, ' + yo + '. ¿Pudieron registrarse para ofrecer sus servicios de diseño en HETNA? Si les ayudo con algo, dime por aquí.',
+      ayuda: 'Hola, soy Vladimir, de HetNa CnC. ¿Pudieron registrarse para ofrecer sus servicios de diseño en HETNA? Si les ayudo con algo, dime por aquí.',
       guion: 'Tenemos una plataforma que conecta clientes con talleres y diseñadores de CNC. Los invito a ofrecer sus servicios de diseño CAD y programación CAM: los clientes les piden cotización directa y registrarse es gratis.',
       objeciones: [
         '"No tenemos máquinas": No hace falta; los diseñadores y programadores CAM son parte de la red.',
@@ -199,7 +205,7 @@ function mensajes(r) {
       ],
       tema: 'pedir cotización de sus piezas a talleres de CNC de todo México',
       liga: '¡Gracias por contestar! Aquí pueden pedir su cotización: ' + url + NL + 'Suben su archivo o medidas, material y cantidad, y les llegan propuestas de talleres. El pago queda protegido dentro de HETNA. Si tienen dudas, escríbeme por aquí.',
-      ayuda: 'Hola, ' + yo + '. ¿Pudieron pedir su cotización en HETNA? Si les ayudo con algo, dime por aquí.',
+      ayuda: 'Hola, soy Vladimir, de HetNa CnC. ¿Pudieron pedir su cotización en HETNA? Si les ayudo con algo, dime por aquí.',
       guion: 'Tenemos una plataforma que conecta empresas con talleres de corte, maquinado y láser de todo México. Si necesitan fabricar piezas, piden cotización en 2 minutos y reciben propuestas de varios talleres.',
       objeciones: ['"Ya tenemos proveedor": Pueden comparar precio y tiempos sin compromiso.'],
       pasos: ['Entra con la liga.', 'Sube su archivo o medidas, material y cantidad.', 'Recibe propuestas de talleres y elige.'],
@@ -211,7 +217,7 @@ function mensajes(r) {
   const est = String(r.estatus || '').trim().toUpperCase();
   const yaLeLlego = ['CONTACTADO', 'PAUSA', 'FINALIZADO'].indexOf(est) >= 0 && Number(r.paso || 0) >= 1;
   let primero = P.primeros[h % P.primeros.length];
-  if (est === 'REGISTRADO') primero = 'Hola, ' + yo + '. Vi que ya te registraste en HETNA, ¡gracias! ¿Te ayudo a dejar lista tu cuenta? Dime en qué te atoras y te ayudo por aquí.';
+  if (est === 'REGISTRADO') primero = 'Hola, soy Vladimir, de HetNa CnC. Vi que ya te registraste en HETNA, ¡gracias! ¿Te ayudo a dejar lista tu cuenta? Dime en qué te atoras y te ayudo por aquí.';
   else if (est === 'RESPONDIO' || clicCorreo(r.notas)) primero = 'Hola, buen día. ' + yo + '. Vi que ' + (est === 'RESPONDIO' ? 'respondiste' : 'abriste') + ' el correo que te mandé sobre ' + P.tema + '. ¿Te quedó alguna duda? Con gusto te la resuelvo por aquí.';
   else if (yaLeLlego) primero = conCorreo;
   return {
@@ -221,7 +227,7 @@ function mensajes(r) {
     seguimiento: 'Hola, soy Vladimir, de HetNa CnC, otra vez. Para no dejarlo en el aire, aquí está la liga: ' + url + NL + 'Si tienes alguna duda, escríbeme por aquí. Y si no es para ustedes, dime y ya no te molesto.',
     liga: P.liga,
     ayuda: P.ayuda,
-    guion: 'Hola, buen día, ¿hablo con el encargado de ' + emp + '? Soy Vladimir, de HetNa CnC. Le llamo rápido: ' + P.guion.charAt(0).toLowerCase() + P.guion.slice(1) + ' ¿Le mando la liga por WhatsApp a este número para que lo vea?',
+    guion: 'Hola, buen día, ¿hablo con el encargado ' + (nombreCorto(r.empresa) ? 'de ' + emp : 'del negocio') + '? Soy Vladimir, de HetNa CnC. Le llamo rápido: ' + P.guion.charAt(0).toLowerCase() + P.guion.slice(1) + ' ¿Le mando la liga por WhatsApp a este número para que lo vea?',
     objeciones: P.objeciones.concat(['"Mándame información": Mándale el mensaje "Le interesa: mandar la liga" y toca "Le mandé la liga".']),
     pasos: P.pasos,
   };
