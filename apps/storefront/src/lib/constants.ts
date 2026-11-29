@@ -19,6 +19,10 @@ export const isManual = (providerId?: string) => {
 export const isMercadoPago = (providerId?: string) => {
   return providerId?.startsWith("pp_mercadopago")
 }
+// Tarjeta, Apple Pay y Google Pay en la página de pago de Stripe (packages/api/src/modules/tarjeta)
+export const isTarjeta = (providerId?: string) => {
+  return providerId?.startsWith("pp_tarjeta")
+}
 
 // Add currencies that don't need to be divided by 100
 export const noDivisionCurrencies = [
