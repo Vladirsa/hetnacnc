@@ -111,7 +111,7 @@ export async function transcribirAudio(base64: string, mimetype = "audio/ogg", l
       const liga = await getSignedDownloadUrl(clave, 3600)
       if (!liga.ok) throw new Error(liga.reason)
       const { correr } = require("./fabrica/runpod")
-      const out = await correr({ tarea: "transcribir", media_url: liga.url, idioma: "es" }, { logger, topeMin: 5 })
+      const out = await correr({ tarea: "transcribir", media_url: liga.url, idioma: "es" }, { logger, topeMin: 12 })
       const t = (out?.segmentos || []).map((s: any) => s.texto).join(" ").replace(/\s+/g, " ").trim()
       if (!t) logger?.warn?.("[whatsapp-voz] Whisper no encontró palabras en el audio")
       return t || null
@@ -147,7 +147,7 @@ export async function sintetizarVoz(texto: string, logger?: any): Promise<string
     }
     const { correr, VOZ } = require("./fabrica/runpod")
     const clave = `whatsapp/voz/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.wav`
-    const out = await correr({ tarea: "voz", voz: process.env.WHATSAPP_VOZ_KOKORO || VOZ("es", "hombre"), idioma: "es", lotes: [{ frases: [texto], clave }] }, { logger, topeMin: 4 })
+    const out = await correr({ tarea: "voz", voz: process.env.WHATSAPP_VOZ_KOKORO || VOZ("es", "hombre"), idioma: "es", lotes: [{ frases: [texto], clave }] }, { logger, topeMin: 12 })
     const k = out?.lotes?.[0]?.clave || clave
     const liga = await getSignedDownloadUrl(k, 3600)
     if (!liga.ok) throw new Error(liga.reason)

@@ -106,12 +106,16 @@ export async function revisarPlaticas(knex: any, logger?: any, horas = 24) {
   const promedio = cal.length ? Math.round((cal.reduce((a: number, b: number) => a + b, 0) / cal.length) * 10) / 10 : null
   const cuenta = (res: string) => (d.platicas || []).filter((p: any) => p.resultado === res).length
   const peor = (d.platicas || []).filter((p: any) => p.resultado !== "no_aplica").sort((a: any, b: any) => a.calificacion - b.calificacion)[0]
+  // Ventas contadas con la base de datos (lib/agente-ventas), no con la opinión de la revisora
+  const { ventasDelAgente, textoVentas } = require("./agente-ventas")
+  const ventas = await ventasDelAgente(knex, horas).catch(() => null)
   const resumen = { platicas: platicas.length, promedio, solicitudes: cuenta("solicitud"), registros: cuenta("registro"), compras: cuenta("compra"), a_persona: cuenta("a_persona"), sin_accion: cuenta("sin_accion"), peor, lecciones }
   await mandarPrivado(knex, {
     texto:
       `🤖 Agente de WhatsApp · últimas ${horas} h\n` +
       `${resumen.platicas} pláticas · calificación ${promedio ?? "—"}/10\n` +
-      `Solicitudes ${resumen.solicitudes} · registros ${resumen.registros} · compras ${resumen.compras} · a ti ${resumen.a_persona} · sin acción ${resumen.sin_accion}\n` +
+      `Según la revisora: solicitudes ${resumen.solicitudes} · registros ${resumen.registros} · compras ${resumen.compras} · a ti ${resumen.a_persona} · sin acción ${resumen.sin_accion}\n` +
+      (ventas ? `${textoVentas(ventas)}\n` : "") +
       (peor?.falla ? `\nPara revisar (…${String(peor.numero).slice(-4)}, ${peor.calificacion}/10): ${peor.falla}\n` : "") +
       (lecciones.length ? `\nLo que aprende hoy:\n• ${lecciones.join("\n• ")}` : ""),
   }).catch(() => null)
@@ -152,7 +156,7 @@ export async function seguimientoPlaticas(knex: any, logger?: any) {
     try {
       const baja = await knex(T_WA).where({ numero: c.numero }).first("avisos").catch(() => null)
       if (baja && baja.avisos === false) continue
-      const historia = (await knex(T_MSG).where({ numero: c.numero }).orderBy("id", "desc").limit(16)).reverse()
+      const historia = (await knex(T_MSG).where({ numero: c.numero }).whereNot("rol", "aviso").orderBy("id", "desc").limit(16)).reverse()
       const ultimo = historia[historia.length - 1]
       // Sólo si lo último lo dijo el asesor (el cliente no contestó) y el cliente escribió en las últimas 24 h
       if (!ultimo || ultimo.rol !== "agente") continue

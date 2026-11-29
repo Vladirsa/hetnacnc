@@ -27,8 +27,7 @@ import {
   rutaEstado,
   rutaServicioEstado,
   servicioPorSlug,
-  serviciosEstadoIndexables,
-} from "@/lib/seo/estados"
+  serviciosEstadoIndexables, lugarSeo } from "@/lib/seo/estados"
 import { CALC_LASER, CALC_PLASMA, CALC_ROUTER } from "@/lib/seo/guias"
 
 export const revalidate = 3600
@@ -54,8 +53,8 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
   const { c, pag, f } = x
   const url = `${SITIO}/mx${rutaServicioEstado(c, x.s.clave)}`
   return {
-    title: `${pag.nombre} en ${c.estado}: talleres y cotización gratis`,
-    description: `${plural(f.total, "taller", "talleres")} de ${pag.nombre.toLowerCase()} en ${c.estado}. Publica tu trabajo gratis y recibe propuestas con precio y tiempo de entrega. Sin pagar por contacto.`,
+    title: `${pag.nombre} en ${lugarSeo(c)}: talleres y cotización gratis`,
+    description: `${plural(f.total, "taller", "talleres")} de ${pag.nombre.toLowerCase()} en ${lugarSeo(c)}. Publica tu trabajo gratis y recibe propuestas con precio y tiempo de entrega. Sin pagar por contacto.`,
     alternates: { canonical: url },
     robots: f.total >= MIN_EMPRESAS ? { index: true, follow: true } : { index: false, follow: true },
   }
@@ -151,7 +150,7 @@ export default async function ServicioEnEstado({ params }: Props) {
 
       <section className="mt-4 rounded-3xl bg-[#142033] p-6 text-white sm:p-10">
         <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl">
-          <TS>{pag.nombre}</TS> <TS>en</TS> <TS>{c.estado}</TS>
+          <TS>{pag.nombre}</TS> <TS>en</TS> <TS>{lugarSeo(c)}</TS>
         </h1>
         <p className="mt-3 max-w-2xl text-[#F2C9A5]">
           {plural(f.total, "taller", "talleres")} <TS>de</TS> {pag.nombre.toLowerCase()}

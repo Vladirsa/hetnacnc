@@ -12,6 +12,10 @@ export default async function avisosExistencia(container: MedusaContainer) {
   try {
     const r = await revisarAvisos(container.resolve(ContainerRegistrationKeys.PG_CONNECTION), container.resolve(ContainerRegistrationKeys.QUERY), logger)
     if (r.avisados) logger.info(`[aviso-existencia] ${r.avisados} clientes avisados`)
+    // Los que lo pidieron en el chat de WhatsApp (lib/whatsapp-tienda)
+    const { revisarAvisosWhatsapp } = require("../lib/whatsapp-tienda")
+    const wa = await revisarAvisosWhatsapp(container.resolve(ContainerRegistrationKeys.PG_CONNECTION), container.resolve(ContainerRegistrationKeys.QUERY), logger).catch(() => 0)
+    if (wa) logger.info(`[aviso-existencia] ${wa} avisos por WhatsApp`)
   } catch (e) {
     logger.error(`[aviso-existencia] falló: ${(e as Error).message}`)
   }

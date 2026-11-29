@@ -12,7 +12,7 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 import { NOMBRE_TIPO } from "@/lib/hetna/directorio"
 import { migas } from "@/lib/hetna/schema"
 import { ubicacion } from "@/lib/hetna/talleres"
-import { MIN_EMPRESAS, SERVICIOS_ESTADO, ciudadPorEstadoSlug, datosEstado, estadosIndexables, filtrarServicio, limpiarServicios, rutaEstado, rutaServicioEstado } from "@/lib/seo/estados"
+import { MIN_EMPRESAS, SERVICIOS_ESTADO, ciudadPorEstadoSlug, datosEstado, estadosIndexables, filtrarServicio, limpiarServicios, rutaEstado, rutaServicioEstado, lugarSeo } from "@/lib/seo/estados"
 
 export const revalidate = 3600
 
@@ -30,8 +30,8 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
   if (!d.total) return {}
   const url = `${SITIO}/mx${rutaEstado(c)}`
   return {
-    title: `Talleres CNC en ${c.estado}: láser, router y maquinado`,
-    description: `${plural(d.total, "empresa CNC", "empresas CNC")} en ${c.estado}: corte láser, router, plasma y maquinado. Compara y pide cotización a varios talleres gratis.`,
+    title: `Talleres CNC en ${lugarSeo(c)}: láser, router y maquinado`,
+    description: `${plural(d.total, "empresa CNC", "empresas CNC")} en ${lugarSeo(c)}: corte láser, router, plasma y maquinado. Compara y pide cotización a varios talleres gratis.`,
     alternates: { canonical: url },
     robots: d.total >= MIN_EMPRESAS ? { index: true, follow: true } : { index: false, follow: true },
   }
@@ -121,7 +121,7 @@ export default async function TalleresEnEstado({ params }: Props) {
       </nav>
 
       <section className="mt-4 rounded-3xl bg-[#142033] p-6 text-white sm:p-10">
-        <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl"><TS>Talleres CNC en</TS> <TS>{c.estado}</TS></h1>
+        <h1 className="text-3xl font-extrabold leading-tight sm:text-4xl"><TS>Talleres CNC en</TS> <TS>{lugarSeo(c)}</TS></h1>
         <p className="mt-3 max-w-2xl text-[#F2C9A5]">
           {plural(d.total, "empresa", "empresas")} <TS>de corte láser, router, plasma y maquinado CNC</TS>
           <TS>{top.length ? ` en ${top.slice(0, 3).join(", ")}${d.municipios.length > 3 ? " y más municipios" : ""}` : ` en ${c.estado}`}</TS>.

@@ -18,7 +18,7 @@ import { join, resolve } from "path"
 import sharp from "sharp"
 
 import { FUENTES } from "@/lib/generador/fuentes"
-import { indexar, mallaSTL, separarPiezas } from "@/lib/generador/vectores"
+import { indexar, mallaSTL, separarCuerpos, separarPiezas } from "@/lib/generador/vectores"
 import { hacerCortador } from "@/lib/generador/cortadores"
 import { OPCIONES_LLAVERO_FABRICA, hacerLlavero } from "@/lib/generador/llaveros"
 import { OPCIONES_IMPRESION_FABRICA, hacerLetrasImpresion, pararMalla } from "@/lib/generador/letras3dImpresion"
@@ -210,6 +210,17 @@ function fuente(id: string) {
   return opentype.parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))
 }
 
+/** Área de la superficie (mm²). */
+function areaMalla(t: number[]) {
+  let a = 0
+  for (let i = 0; i < t.length; i += 9) {
+    const ux = t[i + 3] - t[i], uy = t[i + 4] - t[i + 1], uz = t[i + 5] - t[i + 2]
+    const vx = t[i + 6] - t[i], vy = t[i + 7] - t[i + 1], vz = t[i + 8] - t[i + 2]
+    a += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2
+  }
+  return a
+}
+
 /** Volumen (cm³) y caja (mm) de una malla cerrada. */
 function medir(t: number[]) {
   let v = 0
@@ -239,16 +250,23 @@ for (const d of CATALOGO_IMPRESION) {
     // maceta sin su plato, la caja sin su tapa), no de todo acomodado en la cama
     const m = medir(tris)
     // de la más grande a la más chica (la maceta y luego su plato)
-    const partes = separarPiezas(tris)
+    // (un hueco cerrado por dentro se queda con su cuerpo: no es otra pieza)
+    const partes = separarCuerpos(tris)
       .map((t) => ({ t, v: medir(t).volumen_cm3 }))
       .sort((a, b) => b.v - a.v)
       .map((x) => x.t)
     const mayor = medir(partes[0])
+    // en modo espiral se imprime una sola pared (≈ 0.5 mm): el material es el área por esa pared,
+    // y se cobra como pieza llena (relleno 100); con el volumen del sólido saldría 10 veces más caro
+    // sólo la pieza grande va en espiral: las demás (la tapa) se imprimen normal, maciza al 20 % + paredes,
+    // así que entran con su volumen × 0.45 (lo mismo que gramosPieza hace con relleno 20)
+    const espiral = !!modeloPorId(d.modelo || "")?.modoEspiral
+    if (espiral) m.volumen_cm3 = Math.round((areaMalla(partes[0]) * 0.5) / 100) / 10 + Math.round(partes.slice(1).reduce((s, t) => s + medir(t).volumen_cm3, 0) * 0.45 * 10) / 10
     // cada cuerpo suelto (la maceta y su plato) de un color; hasta 8
     const cuerpos = partes.length >= 2 && partes.length <= 8 ? partes : [tris]
     const vista = await guardarVista(d.handle, ([] as number[]).concat(...cuerpos), tramosDe(d.handle, cuerpos.map((c) => ({ triangulos: c.length / 9 }))))
     console.log(`${d.handle}: ${m.volumen_cm3} cm³, ${partes.length} pieza(s), la mayor ${mayor.medidas_mm.join(" × ")} mm (foto lista)`)
-    salida.push({ handle: d.handle, titulo: d.titulo, resumen: d.resumen, pieza: d.pieza, etiquetas: d.etiquetas, herramienta_url: urlHerramienta(d), foto: `fotos/${d.handle}.png`, ...vista, modelo: d.modelo, valores: d.valores || {}, volumen_cm3: m.volumen_cm3, medidas_mm: mayor.medidas_mm, piezas: partes.length, ...(partes.length === 2 ? { grupos_color: ["Pieza grande", "Pieza chica"] } : {}) })
+    salida.push({ handle: d.handle, titulo: d.titulo, resumen: d.resumen, pieza: d.pieza, etiquetas: d.etiquetas, herramienta_url: urlHerramienta(d), foto: `fotos/${d.handle}.png`, ...vista, modelo: d.modelo, valores: d.valores || {}, volumen_cm3: m.volumen_cm3, ...(espiral ? { relleno: 100 } : {}), medidas_mm: mayor.medidas_mm, piezas: partes.length, ...(partes.length === 2 ? { grupos_color: ["Pieza grande", "Pieza chica"] } : {}) })
     continue
   }
   if (d.pieza === "mapa" && d.mapa) {
