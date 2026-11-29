@@ -19,7 +19,7 @@
 // Un agrupador o SKU de otro taller (o de HETNA) nunca se actualiza: es error.
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
-import { createProductsWorkflow, deleteProductsWorkflow, updateProductsWorkflow, uploadFilesWorkflow } from "@medusajs/medusa/core-flows"
+import { createProductsWorkflow, deleteProductsWorkflow, updateProductVariantsWorkflow, updateProductsWorkflow, uploadFilesWorkflow } from "@medusajs/medusa/core-flows"
 import { createOffersWorkflow, updateOffersWorkflow } from "@mercurjs/core/workflows"
 import { MercurModules, type CreateOfferDTO } from "@mercurjs/types"
 
@@ -159,6 +159,7 @@ export function entradaCrear(p: ProductoImport, ctx: { categoria_id: string; per
       options: { [p.opcion]: valores[i] },
       prices: [],
       weight: v.peso_kg, length: v.largo_cm, width: v.ancho_cm, height: v.alto_cm,
+      ...(v.medidas_fresa ? { metadata: { medidas_fresa: v.medidas_fresa } } : {}),
     })),
   }
 }
@@ -413,6 +414,15 @@ export async function importar(
             } as any,
           },
         })
+      }
+
+      // Medidas de broca (dibujo automático) en productos que ya existían
+      if (paso.accion === "actualizar") {
+        for (const v of p.variantes) {
+          if (!v.medidas_fresa) continue
+          const variante = variantes.find((x) => (x.sku || "").toUpperCase() === v.sku)
+          if (variante) await updateProductVariantsWorkflow(container).run({ input: { selector: { id: variante.id }, update: { metadata: { medidas_fresa: v.medidas_fresa } } } as any })
+        }
       }
 
       // Ofertas de la tienda HETNA: crear las que falten, actualizar precio y existencias
