@@ -411,9 +411,9 @@ export function hacerCalado(fuente: Fuente, nombre: string, o: OpcionesCalado): 
     return x1 > x0 ? x1 - x0 : R
   })()
   const altoN = Math.min(R * 0.36, (cajaC(exteriores(mk.dentro)).y1 - cajaC(exteriores(mk.dentro)).y0) * 0.36)
-  const caja = { x0: -anchoHueco / 2 - w * 0.6 + engrosa, x1: anchoHueco / 2 + w * 0.6 - engrosa, y0: yN - altoN, y1: yN + altoN }
+  // (textoCalado ya achica la caja lo que engrosa)
+  const caja = { x0: -anchoHueco / 2 - w * 0.6, x1: anchoHueco / 2 + w * 0.6, y0: yN - altoN - engrosa, y1: yN + altoN + engrosa }
   const tc = textoCalado(fuente, nombre, caja, engrosa)
-  const txt = { alto: tc.alto }
   const hb = Math.max(o.puente * 1.2, w * 0.8)
   // el riel entra en el pie de las letras lo bastante para que cada una quede bien pegada
   const barras: P[][] = [rect(caja.x0 - 2 * w, tc.base - hb * 0.5, caja.x1 + 2 * w, tc.base + Math.max(hb * 0.5, 2 * engrosa + 1))]
@@ -448,7 +448,7 @@ export function hacerCalado(fuente: Fuente, nombre: string, o: OpcionesCalado): 
   const pared = Math.max(2, o.puente), ra = 2 + pared, cy = top + 2 + pared * 0.4 - (o.adorno === "mono" ? D * 0.03 : 0)
   pieza = restarC(unirC([...pieza, circ(0, cy, ra, 40), rect(-ra * 0.75, cy - ra - Math.max(4, 2 * o.puente), ra * 0.75, cy)]), [circ(0, cy, 2, 24)])
   pieza = puentearIslas(pieza, D, Math.max(1.6, o.puente * 0.8), Math.max(2, o.puente))
-  return { apellido: nombre, corte: pieza, grabado: [], altoLetra: txt.alto, faltan: tc.faltan }
+  return { apellido: nombre, corte: pieza, grabado: [], altoLetra: tc.alto, faltan: tc.faltan }
 }
 
 /**

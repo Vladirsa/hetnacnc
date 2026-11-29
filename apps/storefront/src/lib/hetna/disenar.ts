@@ -438,13 +438,13 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
   {
     slug: "letreros-fiesta",
     nombre: "Letreros y toppers para fiestas",
-    texto: "Feliz 2027, Felices Reyes, nombres de pareja o de cumpleaños: calados, de una pieza y con palitos.",
+    texto: "Feliz Año Nuevo, Felices Reyes, nombres de pareja o de cumpleaños: calados, de una pieza y con palitos.",
     icono: "generador",
     acceso: "gratis",
     titulo: "Toppers y letreros calados para fiestas: Año Nuevo, Reyes, San Valentín (DXF gratis)",
     descripcion:
       "Escribe el texto (uno o dos renglones) y descarga un letrero calado para láser: las letras engrosadas y apoyadas en rieles, de una sola pieza, con uno o dos palitos para clavarlo en el pastel o en una maceta, y adornos de estrellas, corazones o coronas. Trae los textos de cada fiesta: Año Nuevo, Día de Reyes, San Valentín, Día de las Madres, cumpleaños y boda.",
-    meta: "Toppers y letreros calados para láser: Feliz 2027, Felices Reyes, nombres y fechas. De una pieza, con palitos. DXF y SVG gratis.",
+    meta: "Toppers y letreros calados para láser: Feliz Año Nuevo, Felices Reyes, nombres y fechas. De una pieza, con palitos. DXF y SVG gratis.",
   },
   {
     slug: "corona-reyes",

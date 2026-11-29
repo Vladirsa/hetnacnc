@@ -47,6 +47,7 @@ const MODOS: Modo<ModoFiestas>[] = [
   },
 ]
 
+const C = CORONA_INICIO, L = LETRERO_FIESTA_INICIO
 const LETRAS = FUENTES.filter((f) => f.grupo !== "Esténcil")
 const num = (t: string, d: number) => {
   const v = numero(t)
@@ -86,8 +87,8 @@ export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: Mo
     if (!fuente) return null
     const o = JSON.parse(clave)
     if (o.modo === "corona")
-      return hacerCoronaReyes(fuente, { ...CORONA_INICIO, cabeza: num(o.cabeza, 52) * 10, alto: num(o.alto, 90), puntas: num(o.puntas, 7), forma: o.forma, nombre: o.nombre, hoja: num(o.hoja, 60) * 10 })
-    return hacerLetreroFiesta(fuente, { ...LETRERO_FIESTA_INICIO, texto: o.texto, adorno: o.adorno, ancho: num(o.ancho, 150), palitos: num(o.palitos, 2), largoPalito: num(o.largo, 70) })
+      return hacerCoronaReyes(fuente, { ...C, cabeza: num(o.cabeza, C.cabeza / 10) * 10, alto: num(o.alto, C.alto), puntas: num(o.puntas, C.puntas), forma: o.forma, nombre: o.nombre, hoja: num(o.hoja, C.hoja / 10) * 10 })
+    return hacerLetreroFiesta(fuente, { ...L, texto: o.texto, adorno: o.adorno, ancho: num(o.ancho, L.ancho), palitos: num(o.palitos, L.palitos), largoPalito: num(o.largo, L.largoPalito) })
   }, [fuente, clave])
   const listo = !!r && !r.errores.length && r.piezas.length > 0
   const cabecera = <SelectorModos titulo="Fiestas" modos={MODOS} modo={modo} cambiar={setModo} />
@@ -98,7 +99,7 @@ export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: Mo
         <Seccion titulo="Fiesta" nota="Ordenadas por la que viene. Al elegir una se pone su texto y su adorno; cámbialos como quieras.">
           <Opciones opciones={temporadas.map((t) => ({ id: t.id, nombre: t.nombre }))} valor={temporada} cambiar={elegirTemporada} columnas={2} />
         </Seccion>
-        <Seccion titulo="Texto" nota="Separa con / para dos renglones: el de arriba sale chico y el de abajo grande (Feliz / 2027).">
+        <Seccion titulo="Texto" nota="Separa con / para dos renglones: el de arriba sale chico y el de abajo grande (Felices / Reyes).">
           <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={40} className="rounded-[8px] bg-[#1C2431] px-3 py-2.5 text-[15px] font-semibold text-white outline-none focus:ring-1 focus:ring-[#C2560A]" />
         </Seccion>
         <Seccion titulo="Adorno">
@@ -153,8 +154,8 @@ export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: Mo
       }
       dibujo={listo ? r!.dibujo : null}
       avisos={r ? [...r.errores, ...r.avisos] : []}
-      archivo={modo === "letrero" ? `letrero-${temporada}-${Math.round(num(ancho, 150))}mm` : `corona-reyes-${Math.round(num(cabeza, 52))}cm`}
-      pieza={modo === "letrero" ? `Letrero calado «${texto}»` : `Corona de Reyes de ${num(cabeza, 52)} cm${nombre.trim() ? ` con el nombre ${nombre.trim()}` : ""}`}
+      archivo={modo === "letrero" ? `letrero-${temporada}-${Math.round(num(ancho, L.ancho))}mm` : `corona-reyes-${Math.round(num(cabeza, C.cabeza / 10))}cm`}
+      pieza={modo === "letrero" ? `Letrero calado «${texto}»` : `Corona de Reyes de ${num(cabeza, C.cabeza / 10)} cm${nombre.trim() ? ` con el nombre ${nombre.trim()}` : ""}`}
       material={modo === "letrero" ? "MDF de 3 mm o acrílico" : "Cartulina o foami"}
       datos={[["Piezas", String(r?.piezas.length || 0)]]}
       vacio={!fuente && !error ? <span className="text-[13px] text-[#8A97AB]"><T>Cargando la letra…</T></span> : undefined}

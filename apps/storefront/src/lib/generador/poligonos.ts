@@ -1,12 +1,14 @@
 // Operaciones con polígonos en mm (P[][]: contornos cerrados, exteriores en sentido
 // contrario a las manecillas y huecos al revés) que comparten los generadores de
-// temporada (navidad2d, adornosApellido). Unir, restar y desplazar con clipper.
+// temporada (navidad2d, adornosApellido, fiestas). Unir, restar y desplazar con clipper.
 import ClipperLib from "clipper-lib"
 
 import { areaPts, cajaDe, circuloPts, rectPts } from "./contornos"
 import type { P } from "./geo2d"
 
-export { areaPts as area, cajaDe as caja, circuloPts as circulo, rectPts as rect }
+export { areaPts as area, cajaDe as caja, rectPts as rect }
+/** Círculo de 64 lados (los aros y argollas se ven redondos al cortar). */
+export const circulo = (cx: number, cy: number, r: number, m = 64): P[] => circuloPts(cx, cy, r, m)
 export { dentro } from "./geo2d"
 
 const ESC = 1000

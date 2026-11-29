@@ -11,7 +11,7 @@
 import { type P, type Trazo, dibujo } from "./geo2d"
 import type { Fuente } from "./letreros"
 import { letrasQueFaltan, puentearIslas, textoCalado, textoEnCaja } from "./adornosApellido"
-import { caja, circulo, corazon, desplazarC, estrella, exteriores, rect, restarC, unirC, unirFiguras, unirTexto } from "./poligonos"
+import { caja, circulo, corazon, desplazarC, estrella, exteriores, rect, restarC, unirC, unirFiguras } from "./poligonos"
 import type { Dibujo } from "./vectores"
 
 export type AdornoFiesta = "ninguno" | "estrellas" | "corazones" | "coronas"
@@ -24,7 +24,7 @@ export const ADORNOS_FIESTA: { id: AdornoFiesta; nombre: string }[] = [
 
 export type Temporada = { id: string; nombre: string; /** mes y día (MM-DD); vacío = todo el año */ fecha: string; texto: string; adorno: AdornoFiesta }
 export const TEMPORADAS: Temporada[] = [
-  { id: "anio-nuevo", nombre: "Año Nuevo", fecha: "01-01", texto: "Feliz / 2027", adorno: "estrellas" },
+  { id: "anio-nuevo", nombre: "Año Nuevo", fecha: "01-01", texto: "Feliz / {año}", adorno: "estrellas" },
   { id: "reyes", nombre: "Día de Reyes", fecha: "01-06", texto: "Felices / Reyes", adorno: "coronas" },
   { id: "san-valentin", nombre: "San Valentín", fecha: "02-14", texto: "Ana & Luis", adorno: "corazones" },
   { id: "madres", nombre: "Día de las Madres", fecha: "05-10", texto: "Te quiero / Mamá", adorno: "corazones" },
@@ -32,16 +32,22 @@ export const TEMPORADAS: Temporada[] = [
   { id: "boda", nombre: "Boda", fecha: "", texto: "Mr & Mrs", adorno: "corazones" },
 ]
 
-/** Las temporadas de la que viene a la más lejana (las de todo el año al final). */
+/** Las temporadas de la que viene a la más lejana (las de todo el año al final), con "{año}"
+ * cambiado por el año de esa fecha (el Año Nuevo que viene). */
 export function temporadasEnOrden(hoy: Date): Temporada[] {
-  const dias = (t: Temporada) => {
-    if (!t.fecha) return 400
+  const hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime()
+  const proxima = (t: Temporada) => {
+    if (!t.fecha) return null
     const [m, d] = t.fecha.split("-").map(Number)
-    let f = new Date(hoy.getFullYear(), m - 1, d)
-    if (f.getTime() < new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime()) f = new Date(hoy.getFullYear() + 1, m - 1, d)
-    return (f.getTime() - hoy.getTime()) / 86400000
+    const f = new Date(hoy.getFullYear(), m - 1, d)
+    return f.getTime() < hoy0 ? new Date(hoy.getFullYear() + 1, m - 1, d) : f
   }
-  return [...TEMPORADAS].sort((a, b) => dias(a) - dias(b))
+  return TEMPORADAS.map((t) => {
+    const f = proxima(t)
+    return { t: { ...t, texto: t.texto.replace("{año}", String((f || hoy).getFullYear())) }, dias: f ? (f.getTime() - hoy0) / 86400000 : 400 }
+  })
+    .sort((a, b) => a.dias - b.dias)
+    .map((x) => x.t)
 }
 
 export type ResultadoFiesta = { piezas: { nombre: string; corte: P[][]; grabado: P[][] }[]; dibujo: Dibujo; ancho: number; alto: number; avisos: string[]; errores: string[] }
@@ -80,15 +86,22 @@ export type OpcionesLetreroFiesta = {
   adorno: AdornoFiesta
   puente: number // mm de material mínimo
 }
-export const LETRERO_FIESTA_INICIO: OpcionesLetreroFiesta = { texto: "Feliz / 2027", ancho: 150, palitos: 2, largoPalito: 70, adorno: "estrellas", puente: 2 }
+export const LETRERO_FIESTA_INICIO: OpcionesLetreroFiesta = { texto: "Felices / Fiestas", ancho: 150, palitos: 2, largoPalito: 70, adorno: "estrellas", puente: 2 }
 
 export function hacerLetreroFiesta(fuente: Fuente, o: OpcionesLetreroFiesta): ResultadoFiesta {
-  const W = o.ancho
-  if (!(W >= 60 && W <= 600)) return fallo("El ancho va de 60 a 600 mm.")
+  if (!(o.ancho >= 60 && o.ancho <= 600)) return fallo("El ancho va de 60 a 600 mm.")
   if (!(o.puente >= 1.5 && o.puente <= 8)) return fallo("El puente va de 1.5 a 8 mm.")
   if (!(o.largoPalito >= 30 && o.largoPalito <= 300)) return fallo("El largo del palito va de 30 a 300 mm.")
   const renglones = o.texto.split("/").map((t) => t.trim()).filter(Boolean).slice(0, 2)
   if (!renglones.length) return fallo("Escribe el texto del letrero.")
+  // el ancho pedido es el de todo el letrero, adornos incluidos: se arma una vez, se mide y se
+  // ajusta (todo crece casi en proporción al ancho)
+  let r = letreroFiesta(fuente, o, renglones, o.ancho)
+  if (r.ancho > o.ancho * 1.01) r = letreroFiesta(fuente, o, renglones, (o.ancho * o.ancho) / r.ancho)
+  return r
+}
+
+function letreroFiesta(fuente: Fuente, o: OpcionesLetreroFiesta, renglones: string[], W: number): ResultadoFiesta {
   const engrosa = Math.max(0.5, o.puente * 0.4)
   const hb = Math.max(o.puente * 1.4, W * 0.025) // grueso de los rieles
   // el renglón de abajo es el grande; el de arriba (si hay) es chico
@@ -110,13 +123,7 @@ export function hacerLetreroFiesta(fuente: Fuente, o: OpcionesLetreroFiesta): Re
   const sube = Math.max(hb * 0.5, 2 * engrosa + 1)
   const barras = rieles.map((r) => rect(-xR, r.y - hb * 0.5, xR, r.y + sube))
   if (rieles.length > 1) for (const s of [-1, 1]) barras.push(rect(s * xR - (s > 0 ? hb : 0), rieles[0].y - hb * 0.5, s * xR + (s < 0 ? hb : 0), rieles[1].y + sube))
-  let corte = unirC([...unirTexto(piezas.length ? piezas : []), ...barras])
-  // palitos con punta, desde el riel de abajo
-  const yR = rieles[0].y - hb * 0.5
-  const wp = Math.max(4, W * 0.035)
-  const n = Math.max(0, Math.min(2, Math.round(o.palitos)))
-  const xs = n === 1 ? [0] : n === 2 ? [-xR * 0.55, xR * 0.55] : []
-  const palitos = xs.map((x) => [[x - wp / 2, yR + 0.1], [x - wp / 2, yR - o.largoPalito + wp], [x, yR - o.largoPalito], [x + wp / 2, yR - o.largoPalito + wp], [x + wp / 2, yR + 0.1]] as P[])
+  let corte = unirC([...piezas, ...barras])
   // adornos en las puntas de los rieles
   const ad: P[][] = []
   const s = W * 0.09
@@ -127,14 +134,23 @@ export function hacerLetreroFiesta(fuente: Fuente, o: OpcionesLetreroFiesta): Re
       else if (o.adorno === "corazones") ad.push(corazon(x, y, s * 1.2))
       else if (o.adorno === "coronas") ad.push(coronita(x, y - s * 0.3, s * 1.1))
     }
-  corte = unirC([...corte, ...unirFiguras([...palitos, ...ad])])
+  corte = unirC([...corte, ...unirFiguras(ad)])
+  // palitos con punta, desde el riel de abajo
+  const yR = rieles[0].y - hb * 0.5
+  const wp = Math.max(4, W * 0.035)
+  const n = Math.max(0, Math.min(2, Math.round(o.palitos)))
+  const xs = n === 1 ? [0] : n === 2 ? [-xR * 0.55, xR * 0.55] : []
+  // el largo libre se cuenta desde lo más bajo del letrero (las colas de la p o la f cuelgan del riel)
+  const punta = Math.min(yR, caja(corte).y0) - o.largoPalito
+  const palitos = xs.map((x) => [[x - wp / 2, yR + 0.1], [x - wp / 2, punta + wp], [x, punta], [x + wp / 2, punta + wp], [x + wp / 2, yR + 0.1]] as P[])
+  corte = unirC([...corte, ...unirFiguras(palitos)])
   corte = puentearIslas(corte, W, Math.max(1.6, o.puente * 0.8), Math.max(2, o.puente))
   const avisos: string[] = []
-  const faltan = letrasQueFaltan(fuente, renglones.join(""))
+  const faltan = [...new Set([...abajo.faltan, ...(arriba?.faltan || [])])]
   if (faltan.length) avisos.push(`La letra no trae: ${faltan.join(" ")}. Quítalos o elige otra letra.`)
   if (abajo.alto < 12) avisos.push(`Las letras quedan de ${abajo.alto.toFixed(0)} mm: con texto largo conviene dos renglones (sepáralos con /) o un letrero más ancho.`)
   if (exteriores(corte).length !== 1) avisos.push("El letrero quedó en partes; prueba otra letra o un letrero más ancho.")
-  avisos.push("Para pastel: córtalo en un material apto para alimentos o pon una base (oblea o papel) entre el letrero y el pastel.")
+  if (n > 0) avisos.push("Para pastel: el MDF no es apto para alimentos. Córtalo en acrílico apto para alimentos o pon una base (oblea o papel) entre el palito y el pastel.")
   return armar([{ nombre: "Letrero", corte, grabado: [] }], avisos)
 }
 
@@ -162,8 +178,11 @@ export function medidasCierre(hb: number) {
 }
 
 /** Una tira de corona de largo `L` (sin contar la pestaña): ranuras a la izquierda, pestaña a la derecha. */
+/** Alto de la banda de la corona (lo de abajo de los picos). */
+export const bandaCorona = (o: Pick<OpcionesCorona, "alto">) => o.alto * 0.42
+
 function tiraCorona(L: number, o: OpcionesCorona, puntas: number): P[][] {
-  const H = o.alto, hb = H * 0.42, alto = H - hb
+  const H = o.alto, hb = bandaCorona(o), alto = H - hb
   const m = medidasCierre(hb)
   // banda con la pestaña de flecha a la derecha
   const yc = hb / 2
@@ -193,7 +212,7 @@ export function hacerCoronaReyes(fuente: Fuente | null, o: OpcionesCorona): Resu
   if (!(o.traslape >= 30 && o.traslape <= 80)) return fallo("El traslape va de 30 a 80 mm.")
   if (!(o.hoja >= 250 && o.hoja <= 1500)) return fallo("El largo de la hoja va de 250 a 1500 mm.")
   const puntas = Math.max(3, Math.min(14, Math.round(o.puntas)))
-  const m = medidasCierre(o.alto * 0.42)
+  const m = medidasCierre(bandaCorona(o))
   // en una pieza: largo = cabeza + traslape; si no cabe, dos piezas de cabeza/2 + traslape cada una
   const largoUna = o.cabeza + o.traslape
   const partes = largoUna + m.largoPestana <= o.hoja ? 1 : 2
@@ -204,12 +223,13 @@ export function hacerCoronaReyes(fuente: Fuente | null, o: OpcionesCorona): Resu
     const corte = tiraCorona(L, o, partes === 1 ? puntas : Math.ceil(puntas / 2))
     let grabado: P[][] = []
     if (fuente && o.nombre.trim() && i === 0) {
-      const hb = o.alto * 0.42
+      const hb = bandaCorona(o)
       grabado = textoEnCaja(fuente, o.nombre.trim(), { x0: o.traslape + 6, x1: L - 8, y0: hb * 0.18, y1: hb * 0.82 }).pts
     }
     piezas.push({ nombre: partes === 1 ? "Corona" : `Corona, parte ${i + 1}`, corte, grabado })
   }
-  const avisos: string[] = ["Córtala en cartulina, papel kraft grueso o foami (en MDF no se dobla). El nombre va en la capa de grabado: márcalo con poca potencia."]
+  const avisos: string[] = ["Córtala en cartulina, papel kraft grueso o foami (en MDF no se dobla)."]
+  if (fuente && o.nombre.trim()) avisos.push("El nombre va en la capa de grabado: márcalo con poca potencia.")
   if (partes === 2) avisos.push("No cabe en la hoja: sale en dos partes que se unen con la misma pestaña y ranura.")
   if (fuente && o.nombre.trim()) {
     const faltan = letrasQueFaltan(fuente, o.nombre)
