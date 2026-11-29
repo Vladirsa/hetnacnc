@@ -3,7 +3,7 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 import { BotonPreferenciasCookies } from "@/components/hetna/AvisoCookies"
 import { SocialIcon } from "@/components/hetna/SocialIcon"
 import footerLinks from "@/data/footerLinks"
-import { EMPRESA } from "@/lib/hetna/empresa"
+import { EMPRESA, lineaLegal, schemaEmpresa } from "@/lib/hetna/empresa"
 
 const Columna = ({
   titulo,
@@ -168,6 +168,15 @@ export function Footer() {
           ))}
         </div>
       </div>
+      {/* Datos del responsable en todas las páginas (mismos que en Google: nombre,
+          dirección y teléfono). Se arman en empresa.ts; el RFC sale cuando se llene. */}
+      <p className="pt-3 text-[11.5px] leading-relaxed text-[#7C8AA3]" data-testid="footer-legal">
+        {lineaLegal()}
+      </p>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaEmpresa()).replace(/</g, "\\u003c") }}
+      />
     </footer>
   )
 }

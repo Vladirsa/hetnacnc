@@ -10,7 +10,7 @@ import { ShopByStyleSection } from "@/components/sections/ShopByStyle/ShopByStyl
 import type { Metadata } from "next"
 import { headers } from "next/headers"
 import { listRegions } from "@/lib/data/regions"
-import { EMPRESA } from "@/lib/hetna/empresa"
+import { EMPRESA, schemaEmpresa } from "@/lib/hetna/empresa"
 import {
   buildHreflangAlternates,
   getStorefrontLocales,
@@ -130,32 +130,16 @@ export default async function Home({
         type="application/ld+json"
         dangerouslySetInnerHTML={{
           __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "Organization",
-            "@id": `${baseUrl}/#organization`,
-            name: "HETNA CNC",
+            ...schemaEmpresa(),
             alternateName: ["HETNA", "Hetna CNC", "hetnacnc"],
-            url: baseUrl,
-            logo: `${baseUrl}/Logo.png`,
-            image: `${baseUrl}/og-hetna.png`,
             description:
               "Marketplace y software para talleres CNC: fabricación a la medida, diseños digitales, cotizador y maquila.",
-            address: {
-              "@type": "PostalAddress",
-              addressLocality: EMPRESA.ciudad,
-              addressRegion: EMPRESA.estado,
-              addressCountry: "MX",
-            },
             contactPoint: {
               "@type": "ContactPoint",
               telephone: `+${EMPRESA.whatsapp}`,
               contactType: "customer service",
               availableLanguage: ["es", "en"],
             },
-            // Solo perfiles de la marca (no la cuenta personal ni el grupo)
-            sameAs: EMPRESA.redes
-              .filter((r) => !["LinkedIn", "Grupo Router CNC México"].includes(r.nombre))
-              .map((r) => r.url),
           }).replace(/</g, "\\u003c"),
         }}
       />
