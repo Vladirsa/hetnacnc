@@ -13,7 +13,7 @@
 import { type P, type Trazo, dibujo } from "./geo2d"
 import type { Fuente } from "./letreros"
 import { rectRedondo } from "./contornos"
-import { area, bez, caja as cajaC, ccw, circulo as circ, dentro as dentroP, desplazarC, estrella, exteriores, girar, rect, restarC, unirC, unirFiguras, unirTexto } from "./poligonos"
+import { anchoEnY, area, bez, caja as cajaC, ccw, circulo as circ, dentro as dentroP, desplazarC, estrella, exteriores, girar, rect, restarC, unirC, unirFiguras, unirTexto } from "./poligonos"
 import { textoATrazos } from "./textoTrazos"
 import type { Dibujo } from "./vectores"
 
@@ -285,6 +285,7 @@ export function hacerAdornos(fuente: Fuente, apellidos: string[], o: OpcionesAdo
     alto = Math.max(alto, Math.floor(i / cols) * (hMax + sep) + hMax)
     if (p.altoLetra < 5) avisos.push(`${p.apellido}: las letras quedan de ${p.altoLetra.toFixed(1)} mm; agranda la pieza o usa una letra más angosta.`)
     if (exteriores(p.corte).length !== 1) avisos.push(`${p.apellido}: la pieza quedó en partes; avísanos.`)
+    if (calado && p.apellido.split("/").map((t) => t.trim()).filter(Boolean).length > 2) avisos.push(`${p.apellido}: lleva uno o dos renglones; lo que va después de la segunda / no sale.`)
     const faltan = p.faltan ?? letrasQueFaltan(fuente, p.apellido)
     if (faltan.length) avisos.push(`La letra no trae: ${faltan.join(" ")}. Quítalos o elige otra letra.`)
   })
@@ -410,19 +411,12 @@ export function hacerCalado(fuente: Fuente, nombre: string, o: OpcionesCalado): 
   const engrosa = Math.max(0.5, o.puente * 0.4)
   // el ancho del hueco a la altura `y` (no el más ancho: en el corazón y la huella cambia)
   const yN = mk.yNombre
-  const anchoHueco = (yy: number) => {
-    let x0 = Infinity, x1 = -Infinity
-    for (const p of exteriores(mk.dentro)) for (let i = 0; i < p.length; i++) {
-      const [ax, ay] = p[i], [bx, by] = p[(i + 1) % p.length]
-      if ((ay - yy) * (by - yy) <= 0 && ay !== by) { const x = ax + ((yy - ay) / (by - ay)) * (bx - ax); x0 = Math.min(x0, x); x1 = Math.max(x1, x) }
-    }
-    return x1 > x0 ? x1 - x0 : R
-  }
+  const anchoHueco = (yy: number) => anchoEnY(exteriores(mk.dentro), yy) || R
   const altoN = Math.min(R * 0.36, (cajaC(exteriores(mk.dentro)).y1 - cajaC(exteriores(mk.dentro)).y0) * 0.36)
   const hb = Math.max(o.puente * 1.2, w * 0.8)
   // uno o dos renglones ("Fernanda & / Alejandro"): con dos, cada uno de la mitad de alto, el primero
   // en el lugar de siempre y el segundo debajo; cada renglón lleva su riel pegado al marco
-  const renglones = nombre.split("/").map((t) => t.trim()).filter(Boolean).slice(0, 2)
+  const renglones = nombre.split("/").map((t) => t.trim()).filter(Boolean).slice(0, 2) // (un tercero se avisa en hacerAdornos)
   const cajas = renglones.length > 1
     ? [{ y0: yN - altoN * 0.45, y1: yN + altoN * 0.55 }, { y0: yN - altoN * 1.55 - hb * 1.6, y1: yN - altoN * 0.55 - hb * 1.6 }]
     : [{ y0: yN - altoN, y1: yN + altoN }]

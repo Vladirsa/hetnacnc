@@ -1,8 +1,9 @@
 "use client"
 
 // Fiestas del año (2D Studio): letreros y toppers calados con texto de cada
-// temporada, y corona de Reyes para niños. Motor: lib/generador/fiestas.ts.
-import { T } from "@/components/hetna/i18n/Idioma"
+// temporada, corona de Reyes para niños y lámpara LED con nombres.
+// Motores: lib/generador/fiestas.ts y lib/generador/lamparaLed.ts.
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { useDeferredValue, useEffect, useMemo, useState } from "react"
 
 import { CampoNum, Opciones, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
@@ -61,6 +62,7 @@ const MODOS: Modo<ModoFiestas>[] = [
 ]
 
 const C = CORONA_INICIO, L = LETRERO_FIESTA_INICIO, LA = LAMPARA_INICIO
+const campo = "rounded-[8px] bg-[#1C2431] px-3 py-2.5 text-[15px] font-semibold text-white outline-none focus:ring-1 focus:ring-[#C2560A]"
 const LETRAS = FUENTES.filter((f) => f.grupo !== "Esténcil")
 const num = (t: string, d: number) => {
   const v = numero(t)
@@ -104,6 +106,7 @@ export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: Mo
   const [fondoRanura, setFondoRanura] = useState(String(LA.fondoRanura))
   const [espejo, setEspejo] = useState(false)
   const [letra, setLetra] = useState("pacifico")
+  const t = useT()
   const { fuente, error } = useFuente(letra)
 
   const elegirTemporada = (id: string) => {
@@ -128,17 +131,16 @@ export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: Mo
   const listo = !!r && !r.errores.length && r.piezas.length > 0
   const cabecera = <SelectorModos titulo="Fiestas" modos={MODOS} modo={modo} cambiar={setModo} />
 
-  const campo = "rounded-[8px] bg-[#1C2431] px-3 py-2.5 text-[15px] font-semibold text-white outline-none focus:ring-1 focus:ring-[#C2560A]"
   const panel =
     modo === "lampara" ? (
       <div className="flex flex-col gap-4">
         <Seccion titulo="Nombres" nota="Lo grabado es lo que se ilumina.">
-          <input value={nombre1} onChange={(e) => setNombre1(e.target.value)} maxLength={24} aria-label="Primer nombre" className={campo} />
+          <input value={nombre1} onChange={(e) => setNombre1(e.target.value)} maxLength={24} aria-label={t("Primer nombre")} className={campo} />
           <Opciones opciones={SEPARADORES_LAMPARA} valor={separador} cambiar={setSeparador} columnas={3} />
-          <input value={nombre2} onChange={(e) => setNombre2(e.target.value)} maxLength={24} aria-label="Segundo nombre" className={campo} />
+          <input value={nombre2} onChange={(e) => setNombre2(e.target.value)} maxLength={24} aria-label={t("Segundo nombre")} className={campo} />
         </Seccion>
         <Seccion titulo="Fecha" nota="Renglón chico abajo. Déjalo vacío si no la quieres.">
-          <input value={fecha} onChange={(e) => setFecha(e.target.value)} maxLength={24} className={campo} />
+          <input value={fecha} onChange={(e) => setFecha(e.target.value)} maxLength={24} aria-label={t("Fecha")} className={campo} />
         </Seccion>
         <Seccion titulo="Forma">
           <Opciones opciones={FORMAS_LAMPARA} valor={formaL} cambiar={setFormaL} columnas={3} />
@@ -147,7 +149,7 @@ export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: Mo
             <CampoNum etiqueta="Alto" valor={altoL} cambiar={setAltoL} />
           </div>
         </Seccion>
-        <Seccion titulo="Ranura de tu base" nota="Mide la ranura de tu base de luz: la pestaña sale de ese largo (menos 0.4 mm de holgura) y de ese fondo. El acrílico debe ser del grueso de la ranura.">
+        <Seccion titulo="Ranura de tu base" nota="Mide la ranura de tu base de luz: la pestaña sale de ese largo (un poco más corta, para que entre) y de ese fondo. El acrílico debe ser del grueso de la ranura.">
           <div className="grid grid-cols-2 gap-2">
             <CampoNum etiqueta="Largo de la ranura" valor={largoRanura} cambiar={setLargoRanura} />
             <CampoNum etiqueta="Fondo de la ranura" valor={fondoRanura} cambiar={setFondoRanura} />
@@ -164,7 +166,7 @@ export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: Mo
           <Opciones opciones={temporadas.map((t) => ({ id: t.id, nombre: t.nombre }))} valor={temporada} cambiar={elegirTemporada} columnas={2} />
         </Seccion>
         <Seccion titulo="Texto" nota="Separa con / para dos renglones: el de arriba sale chico y el de abajo grande (Felices / Reyes).">
-          <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={40} className="rounded-[8px] bg-[#1C2431] px-3 py-2.5 text-[15px] font-semibold text-white outline-none focus:ring-1 focus:ring-[#C2560A]" />
+          <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={40} className={campo} />
         </Seccion>
         <Seccion titulo="Adorno">
           <Opciones opciones={ADORNOS_FIESTA} valor={adorno} cambiar={setAdorno} columnas={4} />
@@ -191,7 +193,7 @@ export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: Mo
           </div>
         </Seccion>
         <Seccion titulo="Nombre" nota="Se graba en la banda. Déjalo vacío si no lo quieres.">
-          <input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={24} className="rounded-[8px] bg-[#1C2431] px-3 py-2.5 text-[15px] font-semibold text-white outline-none focus:ring-1 focus:ring-[#C2560A]" />
+          <input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={24} className={campo} />
         </Seccion>
         <Seccion titulo="Hoja" nota="El largo de tu cartulina o foami. Si la corona no cabe, sale en dos partes.">
           <CampoNum etiqueta="Largo de la hoja" valor={hoja} cambiar={setHoja} sufijo="cm" />

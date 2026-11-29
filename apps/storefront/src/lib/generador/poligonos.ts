@@ -7,6 +7,15 @@ import { areaPts, cajaDe, circuloPts, rectPts } from "./contornos"
 import type { P } from "./geo2d"
 
 export { areaPts as area, cajaDe as caja, rectPts as rect }
+/** Ancho de los contornos a la altura `y`: de la orilla más a la izquierda a la más a la derecha (0 si no los corta). */
+export function anchoEnY(cs: P[][], y: number): number {
+  let x0 = Infinity, x1 = -Infinity
+  for (const c of cs) for (let i = 0; i < c.length; i++) {
+    const [ax, ay] = c[i], [bx, by] = c[(i + 1) % c.length]
+    if ((ay - y) * (by - y) <= 0 && ay !== by) { const x = ax + ((y - ay) / (by - ay)) * (bx - ax); x0 = Math.min(x0, x); x1 = Math.max(x1, x) }
+  }
+  return x1 > x0 ? x1 - x0 : 0
+}
 /** Círculo de 64 lados (los aros y argollas se ven redondos al cortar). */
 export const circulo = (cx: number, cy: number, r: number, m = 64): P[] => circuloPts(cx, cy, r, m)
 export { dentro } from "./geo2d"
