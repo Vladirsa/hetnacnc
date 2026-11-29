@@ -85,8 +85,8 @@ export function motivoVoz(o: { ultimoCliente?: string | null; quien?: string | n
 export async function transcribirAudio(base64: string, mimetype = "audio/ogg", logger?: any): Promise<string | null> {
   const datos = Buffer.from(String(base64 || "").replace(/^data:[^,]+,/, ""), "base64")
   if (!datos.length) return null
-  try {
-    if (elevenListo()) {
+  if (elevenListo()) {
+    try {
       const f = new FormData()
       f.append("model_id", process.env.ELEVENLABS_STT_MODELO || "scribe_v2")
       f.append("language_code", process.env.WHATSAPP_VOZ_IDIOMA || "es")
@@ -94,9 +94,16 @@ export async function transcribirAudio(base64: string, mimetype = "audio/ogg", l
       f.append("file", new Blob([datos], { type: mimetype.split(";")[0] || "audio/ogg" }), "audio.ogg")
       const r = await fetch(`${XI}/speech-to-text`, { method: "POST", headers: { "xi-api-key": llaveXi() }, body: f, signal: AbortSignal.timeout(90_000) })
       const d = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error(`ElevenLabs ${r.status}: ${JSON.stringify(d?.detail || d).slice(0, 200)}`)
-      return String(d?.text || "").trim() || null
+      if (!r.ok) throw new Error(`ElevenLabs ${r.status}: ${JSON.stringify(d?.detail || d).slice(0, 300)}`)
+      const t = String(d?.text || "").trim()
+      if (t) return t
+      logger?.warn?.("[whatsapp-voz] ElevenLabs no encontró palabras en el audio")
+    } catch (e) {
+      logger?.warn?.(`[whatsapp-voz] ElevenLabs no pudo transcribir: ${(e as Error).message}`)
     }
+  }
+  // Respaldo (o sin ElevenLabs): Whisper en RunPod
+  try {
     if (runpod()) {
       const clave = `whatsapp/audios/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.ogg`
       const sub = await uploadFile(datos, clave, mimetype.split(";")[0] || "audio/ogg")
@@ -105,10 +112,12 @@ export async function transcribirAudio(base64: string, mimetype = "audio/ogg", l
       if (!liga.ok) throw new Error(liga.reason)
       const { correr } = require("./fabrica/runpod")
       const out = await correr({ tarea: "transcribir", media_url: liga.url, idioma: "es" }, { logger, topeMin: 5 })
-      return (out?.segmentos || []).map((s: any) => s.texto).join(" ").replace(/\s+/g, " ").trim() || null
+      const t = (out?.segmentos || []).map((s: any) => s.texto).join(" ").replace(/\s+/g, " ").trim()
+      if (!t) logger?.warn?.("[whatsapp-voz] Whisper no encontró palabras en el audio")
+      return t || null
     }
   } catch (e) {
-    logger?.warn?.(`[whatsapp-voz] no se pudo transcribir: ${(e as Error).message}`)
+    logger?.warn?.(`[whatsapp-voz] RunPod no pudo transcribir: ${(e as Error).message}`)
   }
   return null
 }
