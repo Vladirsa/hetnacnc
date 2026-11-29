@@ -86,3 +86,13 @@ test("calado con un nombre que la letra no trae (emoji): avisa y no rompe el cá
     g.alert = antes
   }
 })
+
+test("calado con dos renglones (Fernanda & / Alejandro): una pieza y letras más grandes que en un renglón", { skip: !hay }, () => {
+  const f = fuente("pacifico")
+  for (const marco of ["aro", "gota"] as const) {
+    const uno = hacerAdornos(f, ["Fernanda & Alejandro"], ADORNO_INICIO, { ...CALADO_INICIO, marco, adorno: "ninguno" }).piezas[0]
+    const dos = hacerAdornos(f, ["Fernanda & / Alejandro"], ADORNO_INICIO, { ...CALADO_INICIO, marco, adorno: "ninguno" }).piezas[0]
+    assert.equal(exteriores(dos.corte).length, 1, marco)
+    assert.ok(dos.altoLetra > uno.altoLetra * 1.2, `${marco}: ${dos.altoLetra.toFixed(1)} contra ${uno.altoLetra.toFixed(1)} mm`)
+  }
+})

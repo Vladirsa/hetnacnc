@@ -83,6 +83,7 @@ export function GeneradorAdornos({ cabecera }: { cabecera?: React.ReactNode }) {
           className="w-full resize-y rounded-[8px] bg-[#1C2431] px-3 py-2.5 text-[15px] font-semibold text-white outline-none placeholder:text-[#5B6880] focus:ring-1 focus:ring-[#C2560A]"
         />
         <span className="text-[12px] text-[#8A97AB]"><T>Cada apellido sale en su propia pieza, todas en el mismo archivo.</T></span>
+        {estilo === "calado" && <span className="text-[12px] text-[#8A97AB]"><T>Para dos renglones en el mismo adorno sepáralos con / (Fernanda & / Alejandro).</T></span>}
         {sobran && <span className="text-[12px] text-[#F6B8AE]"><T>Sólo se usan los primeros</T> {MAX_APELLIDOS} <T>apellidos.</T></span>}
       </Seccion>
       {estilo === "grabado" && <Seccion titulo="Renglones chicos" nota="Déjalos vacíos si sólo quieres el apellido.">

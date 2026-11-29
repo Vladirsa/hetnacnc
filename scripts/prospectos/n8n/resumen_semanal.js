@@ -1,11 +1,14 @@
-// Nodo Code "Armar resumen" (Run Once for All Items). Entrada: filas de la hoja.
-// Sale un solo item con el texto (HTML de Telegram) del resumen de la campaña.
+// Nodo Code "Armar resumen" (Run Once for All Items). Entradas: «Leer prospectos»
+// (la hoja) y «Pedir talleres de la app» (/admin/hetna-cotizador; si falla, el
+// resumen sale igual sin esos números).
+// Salen dos mensajes de Telegram: el embudo rumbo a 100 talleres pagando (plan
+// del 27 nov 2026) y el resumen de la campaña de correo.
 // Sin barras invertidas ni backticks: se pega dentro de una plantilla del SDK.
 const NL = String.fromCharCode(10);
 const zona = 'America/Mexico_City';
 const hoy = $now.setZone(zona).startOf('day');
 const hace7 = hoy.minus({ days: 7 }).toISODate();
-const filas = $input.all().map((i) => i.json).filter((r) => r.id && !String(r.id).startsWith('prueba-'));
+const filas = $('Leer prospectos').all().map((i) => i.json).filter((r) => r.id && !String(r.id).startsWith('prueba-'));
 
 const cuenta = {};
 for (const r of filas) {
@@ -36,6 +39,7 @@ const porDia = 40; // desde el 13 nov 2026 salen 40 correos por día
 const segmento = (t) => (t === 'Instructor/Capacitación' ? 'instructor' : t === 'Cliente comprador' || t === 'Servicios CNC' ? 'comprador' : 'vendedor');
 const VERSIONES = { vendedor: 3, comprador: 2 };
 const INICIO_PRUEBAS = '2026-11-20';
+const SOLO_B_DESDE = '2026-11-30';
 const variante = (id, n) => {
   let h = 0;
   const x = String(id || '');
@@ -56,7 +60,8 @@ for (const r of filas) {
   if (atras === undefined || !ult) continue;
   const primero = new Date(Date.parse(ult + 'T12:00:00Z') - atras * 86400000).toISOString().slice(0, 10);
   if (primero < INICIO_PRUEBAS) continue;
-  const clave = seg + ' ' + variante(r.id, n).toUpperCase();
+  // Desde el 30 nov 2026 todos los "vendedor" reciben la versión B (preparar_correos.js)
+  const clave = seg + ' ' + (seg === 'vendedor' && primero >= SOLO_B_DESDE ? 'B' : variante(r.id, n).toUpperCase());
   const p = pruebas[clave] || (pruebas[clave] = { enviados: 0, clics: 0, registros: 0, respuestas: 0 });
   p.enviados++;
   if (conClic(r)) p.clics++;
@@ -101,6 +106,74 @@ const contar = (arr, campo) => {
   return Object.keys(c).sort((a, b) => c[b] - c[a]).slice(0, 4).map((k) => k + ' ' + c[k]).join(', ');
 };
 
+// ---- Embudo rumbo a 100 talleres pagando (plan del 27 nov 2026) ----
+// Contacto directo: marcas que deja en "notas" el flujo «Contacto directo» (contactos/comun.js)
+const fechasMarca = (r, marca) => {
+  const out = [];
+  const n = String(r.notas || '');
+  let i = n.indexOf(marca);
+  while (i >= 0) {
+    const m = n.slice(i + marca.length, i + marca.length + 14).match(/20[0-9]{2}-[0-9]{2}-[0-9]{2}/);
+    if (m) out.push(m[0]);
+    i = n.indexOf(marca, i + marca.length);
+  }
+  return out;
+};
+const enSemana = (r, marca) => fechasMarca(r, marca).some(semana);
+const HOY = hoy.toISODate();
+const directos = filas.filter((r) => enSemana(r, 'WhatsApp enviado el') || enSemana(r, 'Llamada contestada el') || enSemana(r, 'Llamada sin respuesta el')).length;
+const ligasSemana = filas.filter((r) => enSemana(r, 'Le mandé la liga de la app el')).length;
+const leInteresa = filas.filter((r) => enSemana(r, 'Le interesa (contacto directo) el')).length;
+const noInteresa = filas.filter((r) => enSemana(r, 'No le interesa (contacto directo) el')).length;
+
+// Talleres de la app por plan (lo mismo que se ve en HETNA Panel, Cotizador)
+let app = null;
+try {
+  app = $('Pedir talleres de la app').first().json;
+} catch (e) {
+  app = null;
+}
+const ra = app && app.resumen ? app.resumen : null;
+const talleresApp = app && Array.isArray(app.talleres) ? app.talleres : [];
+const activosPrueba = talleresApp.filter((t) => t.plan === 'prueba' && Number(t.cotizaciones_mes || 0) >= 5).length;
+const cancelan = talleresApp.filter((t) => t.vence).length;
+// Cuántos pagaban la semana pasada (se guarda cada lunes en la memoria del flujo)
+let pagabanAntes = null;
+try {
+  const mem = $getWorkflowStaticData('global');
+  mem.pagan = mem.pagan || {};
+  const clave = (d) => d.toFormat('kkkk') + '-S' + d.toFormat('WW');
+  if (ra) {
+    if (mem.pagan[clave(hoy.minus({ days: 7 }))] != null) pagabanAntes = Number(mem.pagan[clave(hoy.minus({ days: 7 }))]);
+    mem.pagan[clave(hoy)] = ra.pagan;
+  }
+} catch (e) {
+  pagabanAntes = null;
+}
+const pesosMx = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('es-MX');
+const contactados = enviados + directos;
+// La etapa más lejos de su meta semanal: ahí hay que meter mano
+const etapas = [['contactar talleres', contactados, 120]];
+if (ra) etapas.push(['conseguir registros nuevos', ra.nuevos_7, 12], ['que quien prueba cotice 5 veces', activosPrueba, 7]);
+const floja = etapas.slice().sort((a, b) => a[1] / a[2] - b[1] / b[2])[0];
+const embudo = [
+  '<b>🎯 Rumbo a 100 talleres pagando · semana al ' + hoy.toFormat('dd/MM') + '</b>',
+  '',
+  ra
+    ? 'Pagando: <b>' + ra.pagan + '</b> de 100' + (pagabanAntes != null ? ' (' + (ra.pagan - pagabanAntes >= 0 ? '+' : '') + (ra.pagan - pagabanAntes) + ' en la semana; meta +5)' : ' (meta: +5 por semana)')
+    : '⚠️ No se pudo leer la app: faltan los talleres por plan.',
+  ra ? 'Taller ' + ra.pagan_por_plan.taller + ' · Pro ' + ra.pagan_por_plan.pro + ' · Industrial ' + ra.pagan_por_plan.industrial + ' · ingreso mensual ' + pesosMx(ra.ingreso_mensual_mxn) + (ra.ingreso_mensual_usd ? ' + US$' + ra.ingreso_mensual_usd : '') : null,
+  ra ? 'En prueba de 14 días: <b>' + ra.en_prueba + '</b> · con 5 o más cotizaciones: <b>' + activosPrueba + '</b> (meta 7)' : null,
+  ra ? 'Registros nuevos en 7 días: <b>' + ra.nuevos_7 + '</b> (meta 12) · en plan gratis: ' + ra.gratis + (ra.cortesia ? ' · plan de cortesía: ' + ra.cortesia : '') : null,
+  ra ? 'Cancelaciones en curso: ' + cancelan + (ra.pagan ? ' (' + Math.round((cancelan * 100) / ra.pagan) + '% de los que pagan; meta: menos de 5%)' : '') : null,
+  '',
+  '<b>Contacto de la semana</b>',
+  'Contactados: <b>' + contactados + '</b> (meta 120): ' + enviados + ' correos + ' + directos + ' por WhatsApp o llamada',
+  'Les interesó: ' + leInteresa + ' · Les mandaste la liga de la app: ' + ligasSemana + ' · No les interesó: ' + noInteresa,
+  '',
+  floja[1] >= floja[2] ? '✅ Esta semana se cumplieron las metas de contacto.' : '👉 Lo que más falta: <b>' + floja[0] + '</b> (' + floja[1] + ' de ' + floja[2] + ').',
+].filter((x) => x !== null);
+
 const lista = (arr) => arr.slice(0, 8).map((r) => '• ' + String(r.empresa || r.id).replace(/[<>&]/g, '') + ' (' + (r.pais || '') + ')').join(NL);
 const partes = [
   '<b>📊 Campaña de prospección HETNA · semana al ' + hoy.toFormat('dd/MM') + '</b>',
@@ -121,6 +194,7 @@ const partes = [
   '<b>🧪 Qué versión de correo funciona (desde el inicio)</b>',
   lineasPrueba.length ? lineasPrueba.join(NL) : 'Todavía sin datos.',
   'Las diferencias cuentan cuando cada versión lleva 100 envíos o más.',
+  'Desde el 30/11 todos los talleres reciben la versión B.',
   '',
   '<b>🗳️ ¿Por qué no se registran? (encuesta)</b>',
   lineasMotivos.length ? lineasMotivos.join(NL) : 'Todavía nadie ha contestado.',
@@ -129,4 +203,4 @@ const partes = [
   '<b>🎯 Quién muestra interés (clic, respuesta o registro)</b>',
   interesados.length ? 'Por giro: ' + contar(interesados, 'tipo') + NL + 'Por ciudad: ' + contar(interesados, 'ciudad') : 'Todavía sin datos.',
 ].filter((x) => x !== null && x !== undefined);
-return [{ json: { texto: partes.join(NL).slice(0, 4000) } }];
+return [{ json: { texto: embudo.join(NL).slice(0, 4000) } }, { json: { texto: partes.join(NL).slice(0, 4000) } }];
