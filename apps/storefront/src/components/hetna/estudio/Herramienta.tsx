@@ -26,9 +26,9 @@ const MODO_DECORACION: Record<string, ModoDecoracion> = { relojes: "reloj", "mar
 // Navidad: esfera con nombre, copo de nieve, esfera de discos y árbol de encastre
 const GeneradorNavidad = dynamic(() => import("@/components/hetna/generador/GeneradorNavidad").then((m) => m.GeneradorNavidad))
 const MODO_NAVIDAD: Record<string, ModoNavidad> = { "adornos-apellido": "apellido", "esferas-navidad": "esfera", "copos-nieve": "copo", "esfera-discos": "discos", "arbol-encastre": "arbol" }
-// Fiestas: letreros y toppers calados de cada temporada y corona de Reyes
+// Fiestas: letreros y toppers calados de cada temporada, corona de Reyes y lámpara LED con nombres
 const GeneradorFiestas = dynamic(() => import("@/components/hetna/generador/GeneradorFiestas").then((m) => m.GeneradorFiestas))
-const MODO_FIESTAS: Record<string, "letrero" | "corona"> = { "letreros-fiesta": "letrero", "corona-reyes": "corona" }
+const MODO_FIESTAS: Record<string, "letrero" | "corona" | "lampara"> = { "letreros-fiesta": "letrero", "corona-reyes": "corona", "lampara-led": "lampara" }
 // Navidad en el 3D Studio: los modelos navideños de Modelos a tu medida
 const GeneradorNavidad3D = dynamic(() =>
   import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {

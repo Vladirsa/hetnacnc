@@ -75,9 +75,9 @@ export function bez(a: P, b: P, c: P, d: P, n = 16): P[] {
   })
 }
 /** Corazón (geometría propia) de ancho `w` centrado en (cx, cy). */
-export function corazon(cx: number, cy: number, w: number): P[] {
+export function corazon(cx: number, cy: number, w: number, n = 12): P[] {
   const R = w / 2
-  const lado = [...bez([0, R * 0.62], [R * 0.25, R * 1.08], [R * 1.08, R * 0.95], [R * 0.98, R * 0.25], 12), ...bez([R * 0.98, R * 0.25], [R * 0.9, -R * 0.25], [R * 0.4, -R * 0.6], [0, -R], 12).slice(1)]
+  const lado = [...bez([0, R * 0.62], [R * 0.25, R * 1.08], [R * 1.08, R * 0.95], [R * 0.98, R * 0.25], n), ...bez([R * 0.98, R * 0.25], [R * 0.9, -R * 0.25], [R * 0.4, -R * 0.6], [0, -R], n).slice(1)]
   const todo = [...lado, ...[...lado].reverse().slice(1, -1).map(([x, y]) => [-x, y] as P)]
   return ccw(todo.map(([x, y]) => [cx + x, cy + y * 0.9] as P))
 }

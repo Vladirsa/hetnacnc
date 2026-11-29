@@ -51,9 +51,9 @@ export function temporadasEnOrden(hoy: Date): Temporada[] {
 }
 
 export type ResultadoFiesta = { piezas: { nombre: string; corte: P[][]; grabado: P[][] }[]; dibujo: Dibujo; ancho: number; alto: number; avisos: string[]; errores: string[] }
-const fallo = (e: string): ResultadoFiesta => ({ piezas: [], dibujo: dibujo([]), ancho: 0, alto: 0, avisos: [], errores: [e] })
+export const fallo = (e: string): ResultadoFiesta => ({ piezas: [], dibujo: dibujo([]), ancho: 0, alto: 0, avisos: [], errores: [e] })
 
-function armar(piezas: ResultadoFiesta["piezas"], avisos: string[], vertical = false, sep = 8): ResultadoFiesta {
+export function armar(piezas: ResultadoFiesta["piezas"], avisos: string[], vertical = false, sep = 8): ResultadoFiesta {
   const trazos: Trazo[] = []
   const colocadas: ResultadoFiesta["piezas"] = []
   let cursor = 0, ancho = 0, alto = 0

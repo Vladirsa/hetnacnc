@@ -408,24 +408,44 @@ export function hacerCalado(fuente: Fuente, nombre: string, o: OpcionesCalado): 
   // Las letras se engrosan (los trazos delgados de la cursiva se quiebran en MDF) y se apoyan en un
   // riel que corre bajo el nombre y está pegado al marco: ninguna letra queda colgando de una punta.
   const engrosa = Math.max(0.5, o.puente * 0.4)
-  // el ancho del hueco a la altura del nombre (no el más ancho: en el corazón y la huella cambia)
+  // el ancho del hueco a la altura `y` (no el más ancho: en el corazón y la huella cambia)
   const yN = mk.yNombre
-  const anchoHueco = (() => {
+  const anchoHueco = (yy: number) => {
     let x0 = Infinity, x1 = -Infinity
     for (const p of exteriores(mk.dentro)) for (let i = 0; i < p.length; i++) {
       const [ax, ay] = p[i], [bx, by] = p[(i + 1) % p.length]
-      if ((ay - yN) * (by - yN) <= 0 && ay !== by) { const x = ax + ((yN - ay) / (by - ay)) * (bx - ax); x0 = Math.min(x0, x); x1 = Math.max(x1, x) }
+      if ((ay - yy) * (by - yy) <= 0 && ay !== by) { const x = ax + ((yy - ay) / (by - ay)) * (bx - ax); x0 = Math.min(x0, x); x1 = Math.max(x1, x) }
     }
     return x1 > x0 ? x1 - x0 : R
-  })()
+  }
   const altoN = Math.min(R * 0.36, (cajaC(exteriores(mk.dentro)).y1 - cajaC(exteriores(mk.dentro)).y0) * 0.36)
-  // (textoCalado ya achica la caja lo que engrosa)
-  const caja = { x0: -anchoHueco / 2 - w * 0.6, x1: anchoHueco / 2 + w * 0.6, y0: yN - altoN - engrosa, y1: yN + altoN + engrosa }
-  const tc = textoCalado(fuente, nombre, caja, engrosa)
   const hb = Math.max(o.puente * 1.2, w * 0.8)
-  // el riel entra en el pie de las letras lo bastante para que cada una quede bien pegada
-  const barras: P[][] = [rect(caja.x0 - 2 * w, tc.base - hb * 0.5, caja.x1 + 2 * w, tc.base + Math.max(hb * 0.5, 2 * engrosa + 1))]
-  let letras = tc.letras
+  // uno o dos renglones ("Fernanda & / Alejandro"): con dos, cada uno de la mitad de alto, el primero
+  // en el lugar de siempre y el segundo debajo; cada renglón lleva su riel pegado al marco
+  const renglones = nombre.split("/").map((t) => t.trim()).filter(Boolean).slice(0, 2)
+  const cajas = renglones.length > 1
+    ? [{ y0: yN - altoN * 0.45, y1: yN + altoN * 0.55 }, { y0: yN - altoN * 1.55 - hb * 1.6, y1: yN - altoN * 0.55 - hb * 1.6 }]
+    : [{ y0: yN - altoN, y1: yN + altoN }]
+  const barras: P[][] = []
+  let letras: P[][] = []
+  let altoLetra = Infinity
+  const faltan: string[] = []
+  renglones.forEach((t, i) => {
+    const c = cajas[i]
+    // un renglón: el ancho del hueco a media altura del nombre (como siempre; las puntas del nombre
+    // entran en el marco); dos: donde cada renglón es más angosto (su pie o su techo)
+    const ah = renglones.length > 1 ? Math.min(anchoHueco(c.y0), anchoHueco(c.y1), anchoHueco((c.y0 + c.y1) / 2)) : anchoHueco(yN)
+    // (textoCalado ya achica la caja lo que engrosa)
+    const caja = { x0: -ah / 2 - w * 0.6, x1: ah / 2 + w * 0.6, y0: c.y0 - engrosa, y1: c.y1 + engrosa }
+    const tc = textoCalado(fuente, t, caja, engrosa)
+    letras.push(...tc.letras)
+    altoLetra = Math.min(altoLetra, tc.alto)
+    faltan.push(...tc.faltan)
+    // el riel entra en el pie de las letras lo bastante para que cada una quede bien pegada
+    const aR = anchoHueco(tc.base) + 4 * w
+    barras.push(rect(-aR / 2, tc.base - hb * 0.5, aR / 2, tc.base + Math.max(hb * 0.5, 2 * engrosa + 1)))
+  })
+  if (!renglones.length) altoLetra = 0
   // las barras no deben salirse del marco: se recortan a la silueta de afuera
   letras = unirC([...letras, ...barras])
   pieza = unirC([...pieza, ...restarC(letras, restarC([circ(0, 0, D, 8)], [mk.fuera]))])
@@ -456,7 +476,7 @@ export function hacerCalado(fuente: Fuente, nombre: string, o: OpcionesCalado): 
   const pared = Math.max(2, o.puente), ra = 2 + pared, cy = top + 2 + pared * 0.4 - (o.adorno === "mono" ? D * 0.03 : 0)
   pieza = restarC(unirC([...pieza, circ(0, cy, ra, 40), rect(-ra * 0.75, cy - ra - Math.max(4, 2 * o.puente), ra * 0.75, cy)]), [circ(0, cy, 2, 24)])
   pieza = puentearIslas(pieza, D, Math.max(1.6, o.puente * 0.8), Math.max(2, o.puente))
-  return { apellido: nombre, corte: pieza, grabado: [], altoLetra: tc.alto, faltan: tc.faltan }
+  return { apellido: nombre, corte: pieza, grabado: [], altoLetra, faltan: [...new Set(faltan)] }
 }
 
 /**
