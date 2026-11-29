@@ -348,12 +348,83 @@ function EditarOferta({ m, campos, alGuardar }) {
   )
 }
 
+
+// ── Preguntas de clientes ─────────────────────────────────────────────────────
+function Preguntas() {
+  const [lista, setLista] = useState(null)
+  const [texto, setTexto] = useState({})
+  const [error, setError] = useState("")
+  const cargar = () => api("/vendor/hetna-maquinas/preguntas").then((d) => setLista(d.preguntas)).catch((e) => setError(e.message))
+  useEffect(() => { cargar() }, [])
+  if (!lista || lista.length === 0) return null
+  const pendientes = lista.filter((p) => p.estado === "pendiente")
+  const responder = async (p) => {
+    setError("")
+    try { await api(`/vendor/hetna-maquinas/preguntas/${p.id}`, { method: "POST", body: JSON.stringify({ respuesta: texto[p.id] || "" }) }); cargar() }
+    catch (e) { setError(e.message) }
+  }
+  return (
+    <div style={S.caja}>
+      <p style={{ fontWeight: 700, margin: "0 0 6px" }}><T>Preguntas de clientes</T> {pendientes.length > 0 && <span style={{ background: C.naranja, color: "#fff", borderRadius: 999, padding: "1px 8px", fontSize: 12 }}>{pendientes.length}</span>}</p>
+      <p style={{ fontSize: 12.5, color: C.tenue, margin: "0 0 10px" }}><T>La respuesta queda pública en la ficha de la máquina y le avisamos al cliente. Responder rápido ayuda a vender.</T></p>
+      {error && <div style={S.error}>{error}</div>}
+      {lista.map((p) => (
+        <div key={p.id} style={{ borderTop: `1px solid ${C.borde}`, padding: "10px 0" }}>
+          <div style={{ fontSize: 12.5, color: C.tenue }}>{p.titulo} · {p.nombre}</div>
+          <div style={{ fontWeight: 600, margin: "2px 0" }}>❓ {p.pregunta}</div>
+          {p.estado === "respondida" ? (
+            <div style={{ fontSize: 13.5, color: C.verde }}>↳ {p.respuesta} <span style={{ color: C.tenue }}>({p.respondio_nombre})</span></div>
+          ) : (
+            <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
+              <input style={S.input} value={texto[p.id] || ""} onChange={(e) => setTexto({ ...texto, [p.id]: e.target.value })} placeholder="Tu respuesta" />
+              <button type="button" style={S.btn} onClick={() => responder(p)}><T>Responder</T></button>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// ── Opinión del taller sobre una máquina que usa (?opinar=<product_id>) ──────────
+function Opinar({ productId, cerrar }) {
+  const [maq, setMaq] = useState(null)
+  const [estrellas, setEstrellas] = useState(5)
+  const [texto, setTexto] = useState("")
+  const [estado, setEstado] = useState({ error: "", listo: false, enviando: false })
+  useEffect(() => { api(`/vendor/hetna-maquinas/opinion?product_id=${encodeURIComponent(productId)}`).then(setMaq).catch((e) => setEstado((s) => ({ ...s, error: e.message }))) }, [productId])
+  const enviar = async () => {
+    setEstado({ error: "", listo: false, enviando: true })
+    try { await api("/vendor/hetna-maquinas/opinion", { method: "POST", body: JSON.stringify({ product_id: productId, estrellas, texto }) }); setEstado({ error: "", listo: true, enviando: false }) }
+    catch (e) { setEstado({ error: e.message, listo: false, enviando: false }) }
+  }
+  return (
+    <div style={{ ...S.caja, borderColor: C.naranja }}>
+      <p style={{ fontWeight: 700, margin: "0 0 6px" }}><T>Tu opinión como taller</T>{maq ? `: ${maq.titulo}` : ""}</p>
+      {estado.listo ? <div style={S.ok}><T>Gracias, tu opinión ya está publicada en la ficha de la máquina.</T> <button type="button" style={S.btn2} onClick={cerrar}><T>Cerrar</T></button></div> : (
+        <>
+          <div style={{ fontSize: 26, cursor: "pointer", userSelect: "none" }}>
+            {[1, 2, 3, 4, 5].map((n) => <span key={n} onClick={() => setEstrellas(n)} style={{ color: n <= estrellas ? "#E8A317" : "#D9D5CB" }}>★</span>)}
+          </div>
+          <textarea style={{ ...S.input, minHeight: 90, marginTop: 6 }} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="¿Cuánto tiempo la usas, qué trabajos haces con ella, qué tal el soporte?" />
+          {estado.error && <div style={S.error}>{estado.error}</div>}
+          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 8 }}>
+            <button type="button" style={S.btn2} onClick={cerrar}><T>Cancelar</T></button>
+            <button type="button" style={S.btn} disabled={estado.enviando} onClick={enviar}><T>Publicar opinión</T></button>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
 export default function MisMaquinas() {
   const [datos, setDatos] = useState(null)
   const [vista, setVista] = useState("lista")
   const [aviso, setAviso] = useState("")
   const [error, setError] = useState("")
   const [abierta, setAbierta] = useState(null)
+  const [opinar, setOpinar] = useState(() => { try { return new URLSearchParams(window.location.search).get("opinar") } catch { return null } })
   const cargar = () => api("/vendor/hetna-maquinas").then(setDatos).catch((e) => setError(e.message))
   useEffect(() => { cargar() }, [])
   const terminar = (msg) => { setAviso(msg); setVista("lista"); setAbierta(null); cargar() }
@@ -363,6 +434,7 @@ export default function MisMaquinas() {
     <div style={S.page}>
       <h1 style={S.h1}><T>Mis máquinas</T></h1>
       <p style={S.sub}><T>Publica tus máquinas en el catálogo de maquinaria CNC de HETNA: ficha técnica igual para todas las del mismo tipo, filtros y comparador. Los clientes compran en línea o te piden cotización.</T></p>
+      {opinar && <Opinar productId={opinar} cerrar={() => setOpinar(null)} />}
       {aviso && <div style={S.ok}>{aviso}</div>}
       {error && <div style={S.error}>{error}</div>}
       {!datos ? <p><T>Cargando…</T></p> : vista === "nueva" ? (
@@ -375,6 +447,7 @@ export default function MisMaquinas() {
             <a href="/mx/maquinas" target="_blank" rel="noopener" style={{ ...S.btn2, textDecoration: "none" }}><T>Ver el catálogo</T></a>
           </div>
           {vista === "excel" && <CargaExcel alTerminar={terminar} />}
+          <Preguntas />
           {datos.maquinas.length === 0 ? (
             <div style={{ ...S.caja, textAlign: "center", color: C.tenue }}><T>Todavía no tienes máquinas. Agrega la primera: tarda unos 5 minutos.</T></div>
           ) : datos.maquinas.map((m) => (

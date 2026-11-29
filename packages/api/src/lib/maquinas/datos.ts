@@ -67,6 +67,7 @@ export async function asegurarCategoriasMaquinas(container: any) {
 let cache: { t: number; maquinas: Maquina[] } | null = null
 export const limpiarCacheMaquinas = () => { cache = null }
 
+const sinAcentos = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
 const numero = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : null)
 
 export async function cargarMaquinas(scope: any): Promise<Maquina[]> {
@@ -180,6 +181,9 @@ export function filtrar(maquinas: Maquina[], cat: Categoria, q: Record<string, u
   }
   const etiqueta = String(q.etiqueta || "").trim()
   if (etiqueta) r = r.filter((m) => m.etiquetas.includes(etiqueta))
+  // Ciudad: ?en=monterrey|nuevo leon (alias de la ciudad); una oferta que se envía desde ahí
+  const en = String(q.en || "").split("|").map((x) => sinAcentos(x).trim()).filter(Boolean)
+  if (en.length) r = r.filter((m) => m.ofertas.some((o) => { const c = sinAcentos(String(o.datos.ciudad_envio || "")); return en.some((a) => c.includes(a)) }))
   const orden = String(q.orden || "")
   if (orden === "precio") r.sort((a, b) => (a.precio ?? Infinity) - (b.precio ?? Infinity))
   else if (orden === "precio_desc") r.sort((a, b) => (b.precio ?? -1) - (a.precio ?? -1))

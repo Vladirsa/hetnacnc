@@ -34,8 +34,52 @@ async function api<T>(ruta: string, cuerpo?: unknown): Promise<T> {
   return d
 }
 
-const ESTADOS = [{ v: "draft", t: "Por revisar" }, { v: "published", t: "Publicadas" }, { v: "rejected", t: "Rechazadas" }]
+const ESTADOS = [{ v: "draft", t: "Por revisar" }, { v: "published", t: "Publicadas" }, { v: "rejected", t: "Rechazadas" }, { v: "comunidad", t: "Preguntas y opiniones" }]
 const pesos = (n: number | null) => (n == null ? "—" : `$${Math.round(n).toLocaleString("es-MX")}`)
+
+type Moderacion = {
+  preguntas: { id: string; product_id: string; nombre: string; pregunta: string; respuesta: string | null; respondio_nombre: string | null; estado: string; created_at: string }[]
+  opiniones: { id: string; product_id: string; taller: string; estrellas: number; texto: string; verificado: boolean; estado: string; created_at: string }[]
+}
+
+function Comunidad() {
+  const [d, setD] = useState<Moderacion | null>(null)
+  const [error, setError] = useState("")
+  const cargar = () => api<Moderacion>("/comunidad").then(setD).catch((e) => setError(e.message))
+  useEffect(() => { cargar() }, [])
+  const moderar = async (tipo: "pregunta" | "opinion", id: string, ocultar: boolean) => {
+    try { await api("/comunidad", { tipo, id, ocultar }); cargar() } catch (e) { setError((e as Error).message) }
+  }
+  if (error) return <div style={{ ...caja, background: "#FCEDEB", color: C.rojo }}>{error}</div>
+  if (!d) return <p>Cargando…</p>
+  return (
+    <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))" }}>
+      <div style={caja}>
+        <p style={{ fontWeight: 700, margin: "0 0 8px" }}>Opiniones de talleres ({d.opiniones.length})</p>
+        {d.opiniones.length === 0 && <p style={{ color: C.tenue, fontSize: 13 }}>Todavía no hay.</p>}
+        {d.opiniones.map((o) => (
+          <div key={o.id} style={{ borderTop: `1px solid ${C.borde}`, padding: "8px 0", opacity: o.estado === "oculta" ? 0.5 : 1 }}>
+            <div style={{ fontSize: 13 }}><b>{o.taller}</b> {o.verificado ? "✔" : ""} · {"★".repeat(o.estrellas)} · {new Date(o.created_at).toLocaleDateString("es-MX")}</div>
+            <div style={{ fontSize: 13.5, whiteSpace: "pre-wrap" }}>{o.texto}</div>
+            <button type="button" style={{ ...btn(o.estado === "oculta" ? "normal" : "peligro"), marginTop: 4 }} onClick={() => moderar("opinion", o.id, o.estado !== "oculta")}>{o.estado === "oculta" ? "Mostrar" : "Ocultar"}</button>
+          </div>
+        ))}
+      </div>
+      <div style={caja}>
+        <p style={{ fontWeight: 700, margin: "0 0 8px" }}>Preguntas ({d.preguntas.length})</p>
+        {d.preguntas.length === 0 && <p style={{ color: C.tenue, fontSize: 13 }}>Todavía no hay.</p>}
+        {d.preguntas.map((p) => (
+          <div key={p.id} style={{ borderTop: `1px solid ${C.borde}`, padding: "8px 0", opacity: p.estado === "oculta" ? 0.5 : 1 }}>
+            <div style={{ fontSize: 12.5, color: C.tenue }}>{p.nombre} · {p.estado} · {new Date(p.created_at).toLocaleDateString("es-MX")}</div>
+            <div style={{ fontSize: 13.5 }}>❓ {p.pregunta}</div>
+            {p.respuesta && <div style={{ fontSize: 13.5, color: C.verde }}>↳ {p.respuesta} ({p.respondio_nombre})</div>}
+            <button type="button" style={{ ...btn(p.estado === "oculta" ? "normal" : "peligro"), marginTop: 4 }} onClick={() => moderar("pregunta", p.id, p.estado !== "oculta")}>{p.estado === "oculta" ? "Mostrar" : "Ocultar"}</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 export default function Maquinaria() {
   const [estado, setEstado] = useState("draft")
@@ -44,6 +88,7 @@ export default function Maquinaria() {
   const [aviso, setAviso] = useState("")
   const [motivo, setMotivo] = useState<Record<string, string>>({})
   const cargar = useCallback(() => {
+    if (estado === "comunidad") return
     setLista(null); setError("")
     api<{ maquinas: Maquina[] }>(`?estado=${estado}`).then((d) => setLista(d.maquinas)).catch((e) => setError(e.message))
   }, [estado])
@@ -73,7 +118,7 @@ export default function Maquinaria() {
       </div>
       {aviso && <div style={{ ...caja, background: "#E9F6EF", color: C.verde }}>{aviso}</div>}
       {error && <div style={{ ...caja, background: "#FCEDEB", color: C.rojo }}>{error}</div>}
-      {!lista ? <p>Cargando…</p> : lista.length === 0 ? <div style={{ ...caja, color: C.tenue }}>No hay máquinas en esta lista.</div> : lista.map((m) => (
+      {estado === "comunidad" ? <Comunidad /> : !lista ? <p>Cargando…</p> : lista.length === 0 ? <div style={{ ...caja, color: C.tenue }}>No hay máquinas en esta lista.</div> : lista.map((m) => (
         <div key={m.id} style={caja}>
           <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", maxWidth: 360 }}>

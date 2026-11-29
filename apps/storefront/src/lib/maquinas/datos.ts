@@ -72,8 +72,14 @@ export function categoriaMaquinas(slug: string, filtros: Record<string, string |
   )
 }
 
+export type Comunidad = {
+  preguntas: { id: string; nombre: string; pregunta: string; respuesta: string; respondio_nombre: string; respondida_en: string }[]
+  opiniones: { id: string; taller: string; estrellas: number; texto: string; verificado: boolean; created_at: string }[]
+  calificacion: { promedio: number; total: number } | null
+}
+
 export const modeloMaquina = (handle: string) =>
-  get<{ maquina: Maquina; categoria: CategoriaMaquina; campos: Campo[]; campos_oferta: Campo[]; parecidas: ResumenMaquina[] }>(
+  get<{ maquina: Maquina; categoria: CategoriaMaquina; campos: Campo[]; campos_oferta: Campo[]; parecidas: ResumenMaquina[]; comunidad?: Comunidad }>(
     `/store/maquinas/modelo/${encodeURIComponent(handle)}`
   )
 
@@ -112,3 +118,27 @@ export function datosTarjeta(m: ResumenMaquina): string[] {
 }
 
 export const rutaModelo = (m: { categoria: string; handle: string }) => `/maquinas/${m.categoria}/${m.handle}`
+
+export const esquemaMaquinas = () =>
+  get<{ categorias: (CategoriaMaquina & { campos: Campo[] })[]; campos_oferta: Campo[]; etiquetas: Record<string, string[]>; max_etiquetas: number; min_fotos: number }>("/store/maquinas/esquema")
+
+export const slugEtiqueta = (e: string) =>
+  e.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+
+/** Con menos máquinas que esto, una página por etiqueta o ciudad no se indexa (no es "página puerta"). */
+export const MIN_INDEXAR = 3
+
+/** Páginas "para <etiqueta>" y "en <ciudad>" de una categoría con cuántas máquinas tendrían. */
+export function landingsDe(maquinas: ResumenMaquina[], ciudades: { slug: string; nombre: string; estado: string; alias: string[] }[]) {
+  const porEtiqueta = new Map<string, number>()
+  for (const m of maquinas) for (const e of m.etiquetas) if (e !== "Fabricado en México") porEtiqueta.set(e, (porEtiqueta.get(e) || 0) + 1)
+  const sin = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+  const porCiudad = ciudades.map((c) => {
+    const alias = [...new Set([c.nombre, c.estado, ...c.alias])].map(sin).filter((a) => a.length >= 4 && a !== "mexico")
+    return { c, total: maquinas.filter((m) => m.ciudades.some((x) => alias.some((a) => sin(x).includes(a)))).length }
+  })
+  return {
+    etiquetas: [...porEtiqueta.entries()].map(([etiqueta, total]) => ({ etiqueta, slug: slugEtiqueta(etiqueta), total })).sort((a, b) => b.total - a.total),
+    ciudades: porCiudad.filter((x) => x.total > 0).map((x) => ({ slug: x.c.slug, nombre: x.c.nombre, total: x.total })).sort((a, b) => b.total - a.total),
+  }
+}

@@ -30,7 +30,7 @@ import { trabajosAbiertos } from "@/lib/trabajos/datos"
 import { SITIO_CANONICO } from "@/lib/helpers/hreflang"
 import { CIUDADES, GUIAS, enCiudad } from "@/lib/seo/guias"
 import { PROGRAMAS } from "@/lib/seo/programas"
-import { categoriaMaquinas, inicioMaquinas, rutaModelo } from "@/lib/maquinas/datos"
+import { MIN_INDEXAR, categoriaMaquinas, inicioMaquinas, landingsDe, rutaModelo } from "@/lib/maquinas/datos"
 
 type Frecuencia = "always" | "hourly" | "daily" | "weekly" | "monthly" | "yearly" | "never"
 export type Entrada = {
@@ -262,12 +262,22 @@ export async function entradasMapa(archivo: ArchivoMapa): Promise<Entrada[]> {
       const ini = await inicioMaquinas()
       if (!ini) return [pagina("/maquinas", "daily", 0.8, hoy)]
       const conMaquinas = ini.categorias.filter((c) => (c.total || 0) > 0)
-      const modelos = (await Promise.all(conMaquinas.map((c) => categoriaMaquinas(c.slug)))).flatMap((d) => d?.maquinas || [])
+      const listas = (await Promise.all(conMaquinas.map((c) => categoriaMaquinas(c.slug)))).filter(Boolean) as NonNullable<Awaited<ReturnType<typeof categoriaMaquinas>>>[]
+      const modelos = listas.flatMap((d) => d.maquinas)
+      // "para <uso>" y "en <ciudad>" sólo con suficientes máquinas (las demás llevan noindex)
+      const landings = listas.flatMap((d) => {
+        const l = landingsDe(d.maquinas, CIUDADES)
+        return [
+          ...l.etiquetas.filter((e) => e.total >= MIN_INDEXAR).map((e) => `/maquinas/${d.categoria.slug}/para/${e.slug}`),
+          ...l.ciudades.filter((c) => c.total >= MIN_INDEXAR).map((c) => `/maquinas/${d.categoria.slug}/en/${c.slug}`),
+        ]
+      })
       return [
         pagina("/maquinas", "daily", 0.8, hoy),
         pagina("/maquinas/vender", "monthly", 0.6, hoy),
         ...conMaquinas.map((c) => pagina(`/maquinas/${c.slug}`, "daily", 0.8, hoy)),
         ...modelos.map((m) => pagina(rutaModelo(m), "weekly", 0.7, hoy)),
+        ...landings.map((r) => pagina(r, "weekly", 0.6, hoy)),
       ]
     }
     case "foro": {

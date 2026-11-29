@@ -228,7 +228,7 @@ export async function avisarAprobado(t: TallerAlta, scope?: { resolve: (k: strin
           `${VENDOR_URL}/verificacion`,
           "Verificar mi taller"
         ) +
-        paso(3, "Publiquen su primer producto o servicio", "Publicar es gratis: sólo pagan 6% de comisión cuando venden (5% en máquinas CNC).", `${VENDOR_URL}/publicar`, "Publicar ahora") +
+        paso(3, "Publiquen su primer producto o servicio", "Publicar es gratis: sólo pagan 1 % de comisión por venta sus primeros meses (6 si son fundadores, 3 los demás) y después 5 %.", `${VENDOR_URL}/publicar`, "Publicar ahora") +
         `</table>` +
         `<div style="margin:18px 0;padding:14px 16px;border:2px solid #C2560A;border-radius:12px;background:#FDEEE1">` +
         `<p style="margin:0 0 6px;color:#142033;font-weight:700">🧮 Prueben el Cotizador CNC 14 días sin límite</p>` +
