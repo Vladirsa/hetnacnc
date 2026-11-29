@@ -16,7 +16,7 @@ import { listaCorte } from "@/lib/generador/planosTaller"
 import { TABLEROS_INICIO, type TipoUnion } from "@/lib/generador/tableros"
 import { dibujoDXF } from "@/lib/generador/vectores"
 
-import { bancoTrabajo, cama, escritorio, esquinero, litera, vitrinaMostrador, exhibidorEscalonado, gondolaDoble, exhibidorRepisas, exhibidorRopa, kiosko, mampara, mesaCentro, mostrador } from "./plantillas"
+import { bancoTrabajo, cama, camaCajones, escritorio, esquinero, litera, vitrinaMostrador, exhibidorEscalonado, gondolaDoble, exhibidorRepisas, exhibidorRopa, kiosko, mampara, mesaCentro, mostrador } from "./plantillas"
 
 export type Limite = { min: number; max: number; paso: number }
 export type Param = "ancho" | "alto" | "fondo" | "repisas" | "cajones" | "zoclo"
@@ -177,6 +177,7 @@ export const PLANTILLAS: Plantilla[] = [
   // ---- recámara ----
   { ...RECAMARA, id: "ropero", nombre: "Ropero", nota: "2 puertas, con repisas", icono: ICONOS.ropero, material: "melamina-blanca", frentes: ["puertas", "puerta", "nada"], limites: { ancho: L(400, 1200), alto: L(1200, 2400), fondo: L(350, 700), repisas: REPISAS(), zoclo: ZOCLO }, inicio: { ancho: 1000, alto: 2000, fondo: 580, frente: "puertas", repisas: 3, zoclo: 80 }, generar: deGabinete("columna") },
   { ...RECAMARA, id: "cama", nombre: "Cama", nota: "Cabecera, piecera y base para colchón", icono: ICONOS.cama, material: "melamina-nogal", frentes: [], limites: { ancho: L(900, 2000), fondo: L(1900, 2100), alto: L(700, 1200) }, etiquetas: { ancho: "Ancho del colchón", fondo: "Largo del colchón", alto: "Alto de la cabecera" }, inicio: { ancho: 1350, alto: 1050, fondo: 1900 }, generar: (e) => ({ tableros: cama({ colchonAncho: e.ancho, colchonLargo: e.fondo, altoCabecera: e.alto, e: e.grosor }), avisos: [] }) },
+  { ...RECAMARA, id: "cama-cajones", nombre: "Cama con cajones", nota: "Cajones grandes bajo los pies", icono: ICONOS.cama, material: "melamina-roble", frentes: [], limites: { ancho: L(900, 2000), fondo: L(1900, 2100), alto: L(700, 1200), cajones: L(1, 3, 1) }, etiquetas: { ancho: "Ancho del colchón", fondo: "Largo del colchón", alto: "Alto de la cabecera" }, inicio: { ancho: 1350, alto: 1050, fondo: 1900, cajones: 2 }, generar: (e) => ({ tableros: camaCajones({ colchonAncho: e.ancho, colchonLargo: e.fondo, altoCabecera: e.alto, cajones: e.cajones, e: e.grosor }), avisos: ["Usa correderas de extensión total de 50 cm o más; el cajón pesa con ropa de cama."] }) },
   { ...RECAMARA, id: "litera", nombre: "Litera", nota: "Dos camas, una sobre otra", icono: ICONOS.litera, material: "triplay-pino", frentes: [], limites: { ancho: L(900, 1050), fondo: L(1900, 2000), alto: L(1500, 1800) }, etiquetas: { ancho: "Ancho del colchón", fondo: "Largo del colchón", alto: "Alto total" }, inicio: { ancho: 990, alto: 1650, fondo: 1900 }, generar: (e) => ({ tableros: litera({ colchonAncho: e.ancho, colchonLargo: e.fondo, alto: e.alto, e: e.grosor }), avisos: ["La escalera se hace aparte o se compra; atorníllala a la piecera."] }) },
   { ...RECAMARA, id: "comoda", nombre: "Cómoda", nota: "Cajonera de recámara", icono: ICONOS.comoda, material: "melamina-roble", frentes: ["cajones", "cajon-puertas", "puertas"], limites: { ancho: L(400, 1200), alto: L(500, 1300), fondo: L(300, 600), cajones: CAJONES, repisas: REPISAS(3), zoclo: ZOCLO }, inicio: { ancho: 900, alto: 850, fondo: 450, frente: "cajones", cajones: 4, repisas: 0, zoclo: 80 }, generar: deGabinete("bajo", { techo: "completo" }) },
   { ...RECAMARA, id: "buro", nombre: "Buró", nota: "Mesa de noche con cajones", icono: ICONOS.buro, material: "melamina-nogal", frentes: ["cajones", "cajon-puertas", "puerta"], limites: { ancho: L(300, 700), alto: L(350, 800), fondo: L(300, 550), cajones: CAJONES, repisas: REPISAS(2), zoclo: ZOCLO }, inicio: { ancho: 450, alto: 550, fondo: 400, frente: "cajones", cajones: 2, repisas: 0, zoclo: 60 }, generar: deGabinete("bajo", { techo: "completo" }) },
@@ -304,7 +305,7 @@ export const tieneCajones = (f: Frente) => f === "cajones" || f === "cajon-puert
 /** ¿El mueble lleva puertas o frentes (para estilo, jaladera y diseño del frente)? */
 export const llevaFrentes = (e: EstadoMueble) => {
   const p = plantillaDe(e.plantilla)
-  return !!p.cocina || (p.frentes.length > 0 && e.frente !== "nada")
+  return !!p.cocina || (p.frentes.length > 0 && e.frente !== "nada") || (!p.frentes.length && !!p.limites.cajones)
 }
 
 export type MuebleArmado = { mueble: MuebleCompleto; avisos: string[]; escena?: Escena }

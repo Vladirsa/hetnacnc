@@ -28,6 +28,62 @@ export function cama(o: { colchonAncho: number; colchonLargo: number; altoCabece
   ]
 }
 
+/**
+ * Cama con cajones al pie (tipo canapé): costados cerrados hasta el piso, base
+ * del colchón en dos tableros y, bajo los pies, de 1 a 3 cajones grandes que se
+ * abren hacia el frente, con su piso, divisiones y trasera. Travesaño al centro.
+ */
+export function camaCajones(o: { colchonAncho: number; colchonLargo: number; altoCabecera: number; cajones: number; e: number }): TableroC[] {
+  const e = o.e
+  const W = r1(o.colchonAncho + 2 * e + 10)
+  const L = r1(o.colchonLargo + 2 * e + 10)
+  const zTop = 400 // el colchón queda a unos 40 cm del piso
+  const zoclo = 60
+  const mid = W / 2
+  const fondoC = r1(Math.min(700, L * 0.38)) // hondo del cajonero, desde el frente
+  const n = Math.max(1, Math.min(3, Math.round(o.cajones)))
+  const t: TableroC[] = [
+    { nombre: "Cabecera", plano: "frontal", rol: "estructura", x0: 0, x1: W, y0: L - e, y1: L, z0: 0, z1: o.altoCabecera },
+    { nombre: "Costado izquierdo", plano: "lateral", rol: "estructura", x0: 0, x1: e, y0: e, y1: L - e, z0: 0, z1: zTop },
+    { nombre: "Costado derecho", plano: "lateral", rol: "estructura", x0: W - e, x1: W, y0: e, y1: L - e, z0: 0, z1: zTop },
+    { nombre: "Zoclo del frente", plano: "frontal", rol: "estructura", x0: e, x1: W - e, y0: 20, y1: 20 + e, z0: 0, z1: zoclo },
+    { nombre: "Piso del cajonero", plano: "horizontal", rol: "estructura", x0: e, x1: W - e, y0: e, y1: fondoC, z0: zoclo, z1: zoclo + e },
+    { nombre: "Trasera del cajonero", plano: "frontal", rol: "estructura", x0: e, x1: W - e, y0: fondoC, y1: fondoC + e, z0: zoclo, z1: zTop - e },
+    { nombre: "Travesaño central", plano: "lateral", rol: "estructura", x0: r1(mid - e / 2), x1: r1(mid + e / 2), y0: fondoC + e, y1: L - e, z0: zoclo, z1: zTop - e },
+    { nombre: "Base izquierda", plano: "horizontal", rol: "estructura", x0: e, x1: r1(mid), y0: e, y1: L - e, z0: zTop - e, z1: zTop },
+    { nombre: "Base derecha", plano: "horizontal", rol: "estructura", x0: r1(mid), x1: W - e, y0: e, y1: L - e, z0: zTop - e, z1: zTop },
+  ]
+  // divisiones entre cajones y los huecos que quedan
+  const libre = W - 2 * e - (n - 1) * e
+  const bw = libre / n
+  const huecos: [number, number][] = []
+  let x = e
+  for (let i = 0; i < n; i++) {
+    huecos.push([r1(x), r1(x + bw)])
+    x += bw
+    if (i < n - 1) {
+      t.push({ nombre: `División ${i + 1}`, plano: "lateral", rol: "estructura", x0: r1(x), x1: r1(x + e), y0: e, y1: fondoC, z0: zoclo + e, z1: zTop - e })
+      x += e
+    }
+  }
+  const hz0 = zoclo + e, hz1 = zTop - e
+  huecos.forEach(([a, b], i) => {
+    const nom = n === 1 ? "Cajón" : `Cajón ${i + 1}`
+    // frente sobrepuesto con 3 mm de luz entre frentes
+    const f0 = i === 0 ? 1.5 : a - e / 2 + 1.5, f1 = i === n - 1 ? W - 1.5 : b + e / 2 - 1.5
+    t.push({ nombre: `${nom}: frente`, plano: "frontal", rol: "frente", jaladera: 128, x0: r1(f0), x1: r1(f1), y0: 0, y1: e, z0: zoclo + 3, z1: zTop - 3 })
+    // caja del cajón: 13 mm de corredera por lado
+    const g = Math.min(e, 15)
+    const bx0 = r1(a + 13), bx1 = r1(b - 13), by0 = e + 2, by1 = r1(fondoC - 20), bz0 = hz0 + 20, bz1 = r1(hz1 - 25)
+    t.push({ nombre: `${nom}: lado izquierdo`, plano: "lateral", rol: "cajon", x0: bx0, x1: bx0 + g, y0: by0, y1: by1, z0: bz0, z1: bz1 })
+    t.push({ nombre: `${nom}: lado derecho`, plano: "lateral", rol: "cajon", x0: bx1 - g, x1: bx1, y0: by0, y1: by1, z0: bz0, z1: bz1 })
+    t.push({ nombre: `${nom}: frente interior`, plano: "frontal", rol: "cajon", x0: bx0 + g, x1: bx1 - g, y0: by0, y1: by0 + g, z0: bz0, z1: bz1 })
+    t.push({ nombre: `${nom}: trasera`, plano: "frontal", rol: "cajon", x0: bx0 + g, x1: bx1 - g, y0: by1 - g, y1: by1, z0: bz0, z1: bz1 })
+    t.push({ nombre: `${nom}: fondo`, plano: "horizontal", rol: "cajon", material: "hdf", x0: bx0, x1: bx1, y0: by0, y1: by1, z0: bz0 - 3, z1: bz0 })
+  })
+  return t
+}
+
 /** Escritorio: cubierta, dos costados, pedestal con repisa y faldón trasero. */
 export function escritorio(o: { ancho: number; fondo: number; alto: number; e: number }): TableroC[] {
   const { ancho: A, fondo: F, alto: H, e } = o

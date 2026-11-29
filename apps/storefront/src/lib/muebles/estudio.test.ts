@@ -15,7 +15,7 @@ test("cada plantilla arma un mueble sin errores, con sus medidas, y cabe en hoja
     assert.deepEqual(mueble.errores, [], p.id)
     assert.ok(mueble.piezas.length >= 4, p.id)
     // los gabinetes miden lo que se pide (la cama y las cocinas crecen por sus holguras y muros)
-    if (p.limites.ancho && p.limites.alto && !p.cocina && !["cama", "mampara", "mostrador", "kiosko", "exhibidor", "mesa-centro", "escalonado", "ropa", "gondola", "banco", "panel", "litera", "esquinero", "vitrina-mostrador"].includes(p.id)) {
+    if (p.limites.ancho && p.limites.alto && !p.cocina && !["cama", "cama-cajones", "mampara", "mostrador", "kiosko", "exhibidor", "mesa-centro", "escalonado", "ropa", "gondola", "banco", "panel", "litera", "esquinero", "vitrina-mostrador"].includes(p.id)) {
       assert.ok(Math.abs(mueble.medidas.ancho - e.ancho) <= 1, `${p.id} ancho ${mueble.medidas.ancho}`)
       assert.ok(Math.abs(mueble.medidas.alto - e.alto) <= 1, `${p.id} alto ${mueble.medidas.alto}`)
     }
