@@ -458,6 +458,17 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     meta: "Corona de Reyes para niños a la medida de la cabeza, con su nombre y cierre ajustable. Para cartulina o foami. DXF y SVG gratis.",
   },
   {
+    slug: "lampara-led",
+    nombre: "Lámpara LED con nombres",
+    texto: "Dos nombres y la fecha en una placa de acrílico que se ilumina: corazón, rectángulo o arco.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Lámpara LED de acrílico con nombres para San Valentín (DXF gratis para láser)",
+    descripcion:
+      "Escribe los dos nombres y la fecha, elige la silueta (corazón, rectángulo o arco) y pon las medidas de la ranura de tu base de luz: sale la placa de acrílico con su pestaña a la medida y los nombres en la capa de grabado, que es lo que se ilumina. Con opción de grabado al revés para grabar por detrás. DXF, SVG o PDF.",
+    meta: "Lámpara LED de acrílico con nombres y fecha para San Valentín o aniversario: corazón, rectángulo o arco, con la pestaña a la medida de tu base. DXF y SVG gratis.",
+  },
+  {
     slug: "adornos-apellido",
     nombre: "Adornos navideños con apellido",
     texto: "Escribe \"Rivera\" o \"Sánchez\" y elige la forma: una pieza por familia, lista para cortar.",
@@ -708,6 +719,7 @@ export const PESTANA_DE_MODO: Record<string, string> = {
   "lamparas-capas": "relojes",
   // Fiestas
   "corona-reyes": "letreros-fiesta",
+  "lampara-led": "letreros-fiesta",
   // Navidad
   "esferas-navidad": "adornos-apellido",
   "copos-nieve": "adornos-apellido",
