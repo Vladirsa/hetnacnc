@@ -30,7 +30,7 @@ function PedidoPersonalizado({ data }) {
   return (
     <div style={{ background: "#FFF7EC", border: "1px solid #F2C98F", borderRadius: 12, padding: 16 }}>
       <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 2 }}><T>Cómo lo quiere el cliente</T></div>
-      <div style={{ fontSize: 13, color: "#6B675C", marginBottom: 10 }}><T>Imprímelo tal cual: colores y texto que eligió al comprar.</T></div>
+      <div style={{ fontSize: 13, color: "#6B675C", marginBottom: 10 }}><T>Hazlo tal cual: lo que eligió y escribió al comprar (la liga de cada imagen dura una hora; recarga la página si venció).</T></div>
       {piezas.map((p) => (
         <div key={p.id} style={{ borderTop: "1px solid #F2C98F", padding: "8px 0" }}>
           <div style={{ fontSize: 14, fontWeight: 600 }}>
@@ -38,9 +38,16 @@ function PedidoPersonalizado({ data }) {
             {p.variante ? <span style={{ fontWeight: 400, color: "#6B675C" }}> · <T>{p.variante}</T></span> : null}
             {p.cantidad > 1 ? <span style={{ fontWeight: 400, color: "#6B675C" }}> · {p.cantidad} <T>piezas</T></span> : null}
           </div>
-          {p.detalle.map(([k, v]) => (
-            <div key={k} style={{ fontSize: 14, marginTop: 2 }}>
-              <span style={{ color: "#6B675C" }}><T>{k}</T>:</span> <b><T>{v}</T></b>
+          {p.detalle.map(([k, v], n) => (
+            <div key={`${k}-${n}`} style={{ fontSize: 14, marginTop: 2 }}>
+              <span style={{ color: "#6B675C" }}><T>{k}</T>:</span> <b>{v}</b>
+            </div>
+          ))}
+          {(p.archivos || []).map((a, n) => (
+            <div key={n} style={{ fontSize: 14, marginTop: 4 }}>
+              <a href={a.url} target="_blank" rel="noopener noreferrer" style={{ color: "#C2560A", fontWeight: 600 }}>
+                ⬇ <T>Descargar</T> {a.etiqueta}: {a.nombre}
+              </a>
             </div>
           ))}
         </div>

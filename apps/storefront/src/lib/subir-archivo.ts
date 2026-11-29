@@ -9,11 +9,12 @@
 // 100 MB en datos móviles una barra quieta parece formulario trabado.
 //
 // destino "taller" guarda en la carpeta de portafolios de talleres; "envio",
-// en la de evidencia de Envíos HETNA; sin destino, en la de solicitudes.
+// en la de evidencia de Envíos HETNA; "personalizacion", la imagen de un producto
+// personalizable (sólo JPEG o PNG); sin destino, en la de solicitudes.
 import { MAX_MB_ARCHIVO_SERVIDOR } from "@/lib/fabricacion/opciones"
 
 export type ArchivoGuardado = { clave: string; nombre: string; tamano: number }
-type Destino = "taller" | "envio" | undefined
+type Destino = "taller" | "envio" | "personalizacion" | undefined
 
 function xhrSubir(
   abrir: (xhr: XMLHttpRequest) => void,

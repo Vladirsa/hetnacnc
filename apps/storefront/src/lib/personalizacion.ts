@@ -1,0 +1,92 @@
+// Productos personalizables: lo que pide la oferta del taller y lo que llena el
+// cliente en la ventana "Personalizar" (components/hetna/personalizar).
+// La regla de verdad y los topes están en el servidor
+// (packages/api/src/lib/personalizacion.ts): aquí sólo se lee lo que ya guardó
+// limpio y se avisa antes de mandarlo, para no hacer esperar al cliente.
+
+export type TipoCampo = "texto" | "imagen" | "opcion"
+export type CampoPersonalizacion = {
+  id: string
+  tipo: TipoCampo
+  etiqueta: string
+  ayuda?: string
+  obligatorio: boolean
+  max?: number
+  imagen?: string
+  opciones?: { nombre: string; imagen?: string }[]
+}
+export type ConfigPersonalizacion = { campos: CampoPersonalizacion[]; dias?: number }
+/** Lo que llenó el cliente: texto, nombre de la opción o { clave, nombre } de la imagen subida. */
+export type Respuestas = Record<string, string | { clave: string; nombre: string } | undefined>
+
+export const MAX_MB_IMAGEN = 10
+
+export function configDeOferta(oferta: unknown): ConfigPersonalizacion | null {
+  const m = (oferta as { metadata?: Record<string, unknown> | null } | null | undefined)?.metadata
+  const c = m?.personalizacion as ConfigPersonalizacion | undefined
+  if (!c || !Array.isArray(c.campos)) return null
+  const campos = c.campos.filter((x) => x && typeof x.id === "string" && typeof x.etiqueta === "string" && ["texto", "imagen", "opcion"].includes(x.tipo))
+  return campos.length ? { campos, ...(Number(c.dias) > 0 ? { dias: Number(c.dias) } : {}) } : null
+}
+
+/** ¿Este producto se personaliza? (la marca del producto, para tarjetas y botones rápidos) */
+export const productoPersonalizable = (metadata: unknown) => !!(metadata as Record<string, unknown> | null | undefined)?.con_personalizacion
+
+/** El primer problema de lo que llenó el cliente, o "" si está completo. */
+export function faltaEn(config: ConfigPersonalizacion, r: Respuestas): string {
+  for (const c of config.campos) {
+    const v = r[c.id]
+    if (c.tipo === "imagen") {
+      if (c.obligatorio && !(v && typeof v === "object" && v.clave)) return `Sube la imagen de "${c.etiqueta}".`
+      continue
+    }
+    const t = typeof v === "string" ? v.trim() : ""
+    if (!t) {
+      if (c.obligatorio) return c.tipo === "opcion" ? `Elige "${c.etiqueta}".` : `Escribe "${c.etiqueta}".`
+      continue
+    }
+    if (c.tipo === "texto" && c.max && t.length > c.max) return `"${c.etiqueta}" puede tener hasta ${c.max} caracteres.`
+  }
+  return ""
+}
+
+/** Para el carrito: { [id]: valor } sólo con lo que se llenó. */
+export function paraCarrito(config: ConfigPersonalizacion, r: Respuestas): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const c of config.campos) {
+    const v = r[c.id]
+    if (c.tipo === "imagen") {
+      if (v && typeof v === "object" && v.clave) out[c.id] = { clave: v.clave, nombre: v.nombre }
+    } else if (typeof v === "string" && v.trim()) out[c.id] = v.trim()
+  }
+  return out
+}
+
+/** Resumen corto para mostrar debajo del botón: ["Superficie: «ANA»", "Tipo de fuente: Arial", "Logo: mi-logo.png"]. */
+export function resumen(config: ConfigPersonalizacion, r: Respuestas): string[] {
+  const out: string[] = []
+  for (const c of config.campos) {
+    const v = r[c.id]
+    if (c.tipo === "imagen") {
+      if (v && typeof v === "object" && v.clave) out.push(`${c.etiqueta}: ${v.nombre}`)
+    } else if (typeof v === "string" && v.trim()) out.push(c.tipo === "texto" ? `${c.etiqueta}: «${v.trim()}»` : `${c.etiqueta}: ${v.trim()}`)
+  }
+  return out
+}
+
+/** Lo guardado en un renglón del carrito o del pedido, para mostrarlo. */
+export function filasDeRenglon(metadata: Record<string, unknown> | null | undefined): [string, string][] {
+  const lista = metadata?.personalizacion
+  if (!Array.isArray(lista)) return []
+  const filas: [string, string][] = []
+  for (const x of lista.slice(0, 8)) {
+    if (!x || typeof x !== "object") continue
+    const v = x as Record<string, unknown>
+    const etiqueta = typeof v.etiqueta === "string" ? v.etiqueta.slice(0, 60) : ""
+    const valor = typeof v.valor === "string" ? v.valor.slice(0, 200) : ""
+    if (!etiqueta || !valor) continue
+    if (v.tipo === "imagen") filas.push([etiqueta, `Imagen: ${typeof v.nombre === "string" ? v.nombre.slice(0, 80) : "subida"}`])
+    else filas.push([etiqueta, v.tipo === "texto" ? `«${valor}»` : valor])
+  }
+  return filas
+}

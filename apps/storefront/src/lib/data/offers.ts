@@ -16,7 +16,7 @@ import { idiomaServidor } from '@/i18n/servidor';
 // unprefixed field) silently yields null prices and zero stock.
 const OFFER_FIELDS =
   '+seller.logo,+seller.banner,+seller.is_premium,+seller.metadata,' +
-  '+calculated_price,+inventory_quantity,' +
+  '+metadata,+calculated_price,+inventory_quantity,' +
   '+product.id,+product.title,+product.handle,+product.thumbnail,+product.metadata';
 
 // Nombre del producto en inglés (product.metadata.en_title) si la página está en inglés.

@@ -15,6 +15,8 @@ import { BotonFavorito } from "@/components/hetna/Favoritos"
 import { DescargarGratis } from "@/components/hetna/descargas/DescargarGratis"
 import { ProductVariants } from "@/components/molecules/ProductVariants/ProductVariants"
 import { CompareOffersModal } from "@/components/organisms/CompareOffersModal/CompareOffersModal"
+import { VentanaPersonalizar } from "@/components/hetna/personalizar/VentanaPersonalizar"
+import { type Respuestas, configDeOferta, faltaEn as faltaPersonalizar, paraCarrito, resumen as resumenPersonalizacion } from "@/lib/personalizacion"
 import { useCartContext } from "@/components/providers"
 import useGetAllSearchParams from "@/hooks/useGetAllSearchParams"
 import { trackAddToCart } from "@/lib/analytics/events"
@@ -150,6 +152,11 @@ export const ProductDetailsHeader = ({
   // precio base de la variante.
   const variantOffers = getVariantOffers(offers, variantId)
   const winnerOffer = getBuyboxWinner(variantOffers)
+  // Personalización que pide el taller de esta oferta (lib/personalizacion.ts)
+  const configPer = configDeOferta(winnerOffer)
+  const [respuestas, setRespuestas] = useState<Respuestas>({})
+  const [personalizando, setPersonalizando] = useState<null | "agregar" | "comprar" | "editar">(null)
+  const personalizado = !!configPer && !faltaPersonalizar(configPer, respuestas)
   const otherOffersCount = Math.max(variantOffers.length - 1, 0)
 
   const offerAmount = winnerOffer ? getOfferAmount(winnerOffer) : null
@@ -197,8 +204,14 @@ export const ProductDetailsHeader = ({
   const noSePuedeComprar = !hayOferta || disponibles === 0
 
   // Devuelve el carrito ya actualizado (null si no se pudo agregar)
-  const agregar = async (): Promise<Cart | null | false> => {
+  const agregar = async (r: Respuestas = respuestas): Promise<Cart | null | false> => {
     if (!winnerOffer || noSePuedeComprar) return false
+    // Producto personalizable: primero la ventana "Personalizar"
+    if (configPer && faltaPersonalizar(configPer, r)) {
+      setPersonalizando("agregar")
+      return false
+    }
+    const metaPer = configPer ? { personalizacion: paraCarrito(configPer, r) } : undefined
 
     const total = (offerAmount as number) * cantidadValida
     const sinImpuesto =
@@ -215,7 +228,7 @@ export const ProductDetailsHeader = ({
         variant_id: variantId,
         product_id: product.id,
         variant: product.variants?.find(({ id }) => id === variantId),
-        metadata: { offer_id: winnerOffer.id },
+        metadata: { offer_id: winnerOffer.id, ...(metaPer || {}) },
       },
       offerCurrency
     )
@@ -225,6 +238,7 @@ export const ProductDetailsHeader = ({
         offerId: winnerOffer.id,
         quantity: cantidadValida,
         countryCode: locale,
+        ...(metaPer ? { metadata: metaPer } : {}),
       })
       trackAddToCart(
         {
@@ -251,9 +265,14 @@ export const ProductDetailsHeader = ({
   // cantidad). Si trae algo más (otra pestaña, otra oferta, piezas de antes) o
   // no se pudo leer, pasa por el carrito para que el cliente elija qué paga
   // (revisión Thermos). Antes siempre iba al carrito: un clic de más.
-  const comprarAhora = async () => {
+  const comprarAhora = () => comprarCon(respuestas)
+  const comprarCon = async (r: Respuestas) => {
+    if (configPer && faltaPersonalizar(configPer, r)) {
+      setPersonalizando("comprar")
+      return
+    }
     setComprando(true)
-    const nuevo = await agregar()
+    const nuevo = await agregar(r)
     setComprando(false)
     if (nuevo === false) return
     const renglones = nuevo?.items || []
@@ -479,6 +498,49 @@ export const ProductDetailsHeader = ({
             <T>{disponibles}</T> <T>{disponibles === 1 ? "disponible" : "disponibles"}</T>
           </span>
         </div>
+      )}
+
+      {configPer && hayOferta && !noSePuedeComprar && (
+        <div className="mt-4 rounded-[10px] border border-[#F2C98F] bg-[#FFF7EC] p-3" data-testid="product-personalizar">
+          <div className="flex items-center justify-between gap-3">
+            <p className="m-0 text-[14px] font-bold text-[#7A4A12]">
+              <T>{personalizado ? "Tu personalización" : "Este producto se personaliza"}</T>
+            </p>
+            <button
+              type="button"
+              onClick={() => setPersonalizando("editar")}
+              className="shrink-0 rounded-[8px] bg-[#C2560A] px-4 py-2 text-[14px] font-bold text-white hover:bg-[#A84A08]"
+            >
+              <T>{personalizado ? "Editar" : "Personalizar"}</T>
+            </button>
+          </div>
+          {personalizado ? (
+            <ul className="m-0 mt-2 list-none p-0 text-[13px] text-[#4A4943]">
+              {resumenPersonalizacion(configPer, respuestas).map((x) => (
+                <li key={x} className="truncate">· {x}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="m-0 mt-1 text-[13px] text-[#6B6A63]">
+              <T>Escribe el texto, elige el tipo de letra o sube tu logo antes de agregarlo.</T>
+              {configPer.dias ? <> <T>Se elabora en</T> {configPer.dias} <T>{configPer.dias === 1 ? "día" : "días"}</T>.</> : null}
+            </p>
+          )}
+        </div>
+      )}
+      {personalizando && configPer && (
+        <VentanaPersonalizar
+          config={configPer}
+          inicial={respuestas}
+          cerrar={() => setPersonalizando(null)}
+          guardar={(r) => {
+            const modo = personalizando
+            setRespuestas(r)
+            setPersonalizando(null)
+            if (modo === "agregar") void agregar(r)
+            else if (modo === "comprar") void comprarCon(r)
+          }}
+        />
       )}
 
       <div ref={botonesRef} className="mt-4 flex flex-col gap-2.5">
