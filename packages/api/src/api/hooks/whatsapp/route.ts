@@ -9,7 +9,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { T_WA, bajarMediaWhatsapp, enviarTexto, esPropio, mensajeEntrante, normalizarNumero } from "../../../lib/whatsapp"
 import { PREFIJO_AUDIO, proveedorOido, transcribirAudio } from "../../../lib/whatsapp-voz"
 import { ponerAlDiaPedidos } from "../../../lib/whatsapp-pedidos"
-import { intentarResponder, pausarChat } from "../../../lib/whatsapp-bot"
+import { fijarContenedor, intentarResponder, pausarChat } from "../../../lib/whatsapp-bot"
 import { tokenValido } from "../../../lib/social-hub-token"
 import { atenderPropuestaWhatsapp } from "../../../lib/propuesta-whatsapp"
 import { atenderSolicitud } from "../../../lib/solicitud-conversacion"
@@ -21,6 +21,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   const b: any = req.body || {}
   const logger = req.scope.resolve("logger")
   const knex = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
+  fijarContenedor(req.scope)
   try {
     // Lo escribió alguien de HETNA desde el celular (no el sistema): el respondedor se calla en ese chat
     if (b.desde_mi) {

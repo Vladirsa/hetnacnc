@@ -136,6 +136,14 @@ export async function enviarMedia(numero: string, url: string, tipo: "image" | "
   return enCola(() => llamar(`/message/sendMedia/${INSTANCIA()}`, { number: numero, mediatype: tipo, media: url, caption: String(caption).slice(0, 1000) }))
 }
 
+/** Documento (PDF de cotización…) en base64, con su nombre de archivo. */
+export async function enviarDocumento(numero: string, base64: string, nombre: string, caption = "") {
+  if (!whatsappListo()) throw new Error("WhatsApp no está configurado en el servidor")
+  return enCola(() =>
+    llamar(`/message/sendMedia/${INSTANCIA()}`, { number: numero, mediatype: "document", mimetype: "application/pdf", media: base64, fileName: nombre, caption: String(caption).slice(0, 1000) })
+  )
+}
+
 /**
  * Nota de voz (lib/whatsapp-voz). `audio` es una liga o base64 sin prefijo;
  * Evolution la convierte a ogg/opus y la manda como audio grabado (ptt).

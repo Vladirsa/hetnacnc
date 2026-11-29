@@ -35,6 +35,12 @@ const TOPE_DIA_NUMERO = 30
 const ESPERA_MS = 8000 // junta los mensajes seguidos
 const HISTORIA = 16
 
+// El contenedor de Medusa (lo fija hooks/whatsapp): con él se leen los pedidos con sus guías
+let contenedor: any = null
+export const fijarContenedor = (c: any) => {
+  if (c) contenedor = c
+}
+
 let listo = false
 export async function asegurar(knex: any) {
   if (listo) return
@@ -140,8 +146,8 @@ export async function productosParecidos(knex: any, texto: string) {
     .where((w: any) => { for (const x of ps) w.orWhereRaw(`${sinAcento} like ?`, [`%${x.replace(/(es|s)$/, "")}%`]) })
     .orderBy("p.created_at", "desc")
     .limit(6)
-    .select("p.title", "p.handle")
-  return filas.map((f: any) => ({ nombre: String(f.title).slice(0, 90), liga: `${STORE_URL}/mx/products/${f.handle}` }))
+    .select("p.id", "p.title", "p.handle")
+  return filas.map((f: any) => ({ id: f.id, nombre: String(f.title).slice(0, 90), liga: `${STORE_URL}/mx/products/${f.handle}` }))
 }
 
 /** Todo lo que el agente puede ofrecer, con datos reales del código. */
@@ -185,6 +191,21 @@ const ESQUEMA = {
     estimado: ESQUEMA_ESTIMADO,
     // Estrategia 3.5: folio del pedido anterior que el cliente quiere repetir (de la lista), o null
     repetir_folio: { anyOf: [{ type: "string" }, { type: "null" }] },
+    // Carrito con productos de la lista (por número); pdf = cotización formal (lib/whatsapp-tienda)
+    carrito: {
+      anyOf: [
+        { type: "null" },
+        {
+          type: "object", additionalProperties: false, required: ["items", "pdf"],
+          properties: {
+            items: { type: "array", items: { type: "object", additionalProperties: false, required: ["n", "cantidad"], properties: { n: { type: "integer" }, cantidad: { type: "integer" } } } },
+            pdf: { type: "boolean" },
+          },
+        },
+      ],
+    },
+    // Número (de la lista) del producto agotado del que quiere aviso, o null
+    avisar_existencia: { anyOf: [{ type: "integer" }, { type: "null" }] },
     // Solicitud que el sistema registra por el cliente (lib/solicitud-desde-whatsapp), o null
     solicitud: {
       anyOf: [
@@ -257,7 +278,9 @@ const SISTEMA = (catalogo: string[], productos: { nombre: string; liga: string }
   "\n" +
   REGLAS_ESTIMADO + catalogoEstimado() + "\n\n" +
   "Datos de HETNA (lo único que puedes afirmar):\n- " + catalogo.join("\n- ") +
-  "\n\nProductos de la tienda que coinciden con la conversación:\n" + (productos.length ? productos.map((p) => `- ${p.nombre}: ${p.liga}`).join("\n") : "(ninguno)") +
+  "\n\nProductos de la tienda que coinciden con la conversación (con número para elegir):\n" + require("./whatsapp-tienda").textoProductosChat(productos as any) +
+  "\nCarrito: si el cliente quiere comprar productos de esta lista, pon en carrito los números y cantidades (sólo de esta lista y que no estén AGOTADOS); el sistema arma el carrito y agrega abajo el resumen con precios y la liga para pagar, así que no escribas precios ni ligas de carrito. Si pide una cotización formal o un PDF para su empresa, pon además carrito.pdf = true y el sistema le manda el PDF. " +
+  "Si quiere algo que está AGOTADO, ofrécele avisarle por aquí cuando vuelva a haber y, si acepta, pon su número de la lista en avisar_existencia." +
   (perfil ? `\n\nLo que ya sabemos de este cliente: ${JSON.stringify(perfil)}` : "") +
   (pedidos.length
     ? textoPedidos(pedidos) +
@@ -349,13 +372,14 @@ async function contestar(knex: any, numero: string, logger?: any) {
     const platica = historia.filter((x: any) => x.rol !== "aviso")
     if (!platica.length || platica[platica.length - 1].rol !== "cliente") return
     const textoCliente = historia.filter((x: any) => x.rol === "cliente").slice(-4).map((x: any) => x.texto).join(" ")
-    const productos = await productosParecidos(knex, textoCliente).catch(() => [])
+    const productos = await require("./whatsapp-tienda").productosConOferta(contenedor, await productosParecidos(knex, textoCliente).catch(() => []))
+    let pdfPendiente: { base64: string; nombre: string; folio: string } | null = null
     const pedidos = await pedidosDelNumero(knex, numero).catch(() => [])
     let r: any
     try {
       // Lo que sabemos de su cuenta: perfil del taller, carrito, solicitudes (lib/agente-cuenta)
       const { leerCuenta, textoCuenta } = require("./agente-cuenta")
-      const cuenta = textoCuenta(await leerCuenta(knex, numero).catch(() => ({})))
+      const cuenta = textoCuenta(await leerCuenta(knex, numero, contenedor).catch(() => ({})))
       // Lo que aprendió de pláticas anteriores (lib/agente-mejora)
       const { leccionesAgente } = require("./agente-mejora")
       const lecciones = await leccionesAgente(knex).catch(() => "")
@@ -396,6 +420,35 @@ async function contestar(knex: any, numero: string, logger?: any) {
       r.avisar_equipo = true
       r.resumen_para_equipo = `${r.resumen_para_equipo || ""} · Quiere repetir ${repetir.folio} (${repetir.resumen}); le mandamos la liga.`.replace(/^ · /, "")
     }
+    // Carrito (y PDF) con productos de la lista: ofertas, precios y liga los pone el código (lib/whatsapp-tienda)
+    if (r.tipo === "responder" && r.carrito?.items?.length) {
+      const tiendaWa = require("./whatsapp-tienda")
+      const renglones = r.carrito.items
+        .map((it: any) => ({ p: productos.find((x: any) => x.n === Number(it.n)), cantidad: it.cantidad }))
+        .filter((x: any) => x.p?.oferta_id && x.p.disponible)
+        .map((x: any) => ({ oferta_id: x.p.oferta_id, cantidad: x.cantidad }))
+      const armado = renglones.length ? await tiendaWa.armarCarrito(knex, renglones, logger) : null
+      if (armado) {
+        respuesta = `${respuesta}\n\nSu carrito ya está listo:\n${tiendaWa.textoCarrito(armado.carrito)}\n\nPara pagar (pago protegido): ${armado.liga}`.trim()
+        r.temperatura = "caliente"
+        if (r.carrito.pdf) {
+          try {
+            const folio = tiendaWa.folioCotizacion()
+            const pdf = await tiendaWa.pdfCotizacion(armado.carrito, { folio, nombre: r.perfil?.nombre, liga: armado.liga })
+            pdfPendiente = { base64: pdf.toString("base64"), nombre: `Cotizacion-HETNA-${folio}.pdf`, folio }
+            respuesta = `${respuesta}\n\nLe envío también la cotización formal en PDF (folio ${folio}).`
+          } catch (e) {
+            logger?.warn?.(`[whatsapp-agente] PDF: ${(e as Error).message}`)
+          }
+        }
+      } else respuesta = `${respuesta}\n\nNo pude armar el carrito en este momento; puede agregar los productos desde sus ligas.`.trim()
+    }
+    // Avísame cuando haya (producto agotado de la lista)
+    if (r.tipo === "responder" && r.avisar_existencia) {
+      const p = productos.find((x: any) => x.n === Number(r.avisar_existencia))
+      if (p && !p.disponible && (await require("./whatsapp-tienda").pedirAvisoExistencia(knex, numero, p.id).catch(() => false)))
+        respuesta = `${respuesta}\n\nListo: le aviso por aquí en cuanto vuelva a haber *${p.nombre}*.`.trim()
+    }
     // Solicitud registrada por el agente: folio y liga los pone el código
     if (r.tipo === "responder" && r.solicitud) {
       const { crearSolicitudWhatsapp, datosSuficientes } = require("./solicitud-desde-whatsapp")
@@ -419,6 +472,10 @@ async function contestar(knex: any, numero: string, logger?: any) {
     }
     await enviarTexto(numero, respuesta.slice(0, 1500))
     await guardarMsg(knex, numero, "agente", respuesta)
+    if (pdfPendiente) {
+      const { enviarDocumento } = require("./whatsapp")
+      await enviarDocumento(numero, pdfPendiente.base64, pdfPendiente.nombre, `Cotización ${pdfPendiente.folio} · HETNA CNC`).catch((e: Error) => logger?.warn?.(`[whatsapp-agente] no se mandó el PDF: ${e.message}`))
+    }
     // Nota de voz con la misma idea (sin ligas) cuando conviene: contestó con audio
     // o es el primer contacto de un taller (lib/whatsapp-voz). Después del texto.
     {
