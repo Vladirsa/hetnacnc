@@ -105,6 +105,15 @@ const MODELOS_IMPRESION: DisenoCatalogo[] = [
   modelo("escuadra-armado-90-impresa-3d", "Escuadra de armado a 90°", "Escuadra para armar cajones y muebles a escuadra, con ventanas para las prensas y alivio en la esquina para el pegamento.", "escuadra-sujecion", ["escuadra 90 grados", "armado de muebles", "carpintería", "prensas"]),
   modelo("base-trofeo-acrilico-impresa-3d", "Base para trofeo de acrílico", "Base escalonada con ranura inclinada para una placa de acrílico de 3 mm. La placa con tu logo y texto se pide aparte en corte láser.", "base-trofeo", ["trofeo", "reconocimiento", "evento", "empresa"]),
   modelo("medalla-con-hueco-logo-impresa-3d", "Medalla con hueco para logo", "Medalla de 6 cm con orilla en relieve, hueco al frente para tu logo (disco de acrílico o calcomanía) y ojal para listón de 22 mm. Para torneos, carreras y escuelas.", "medalla", ["medalla", "torneo", "carrera", "escuela"]),
+  // 29 nov 2026: línea navideña (lib/generador/modelos3dNavidad.ts)
+  modelo("esfera-navidad-espiral-impresa-3d", "Esfera navideña de costillas en espiral", "Esfera de 7 cm con costillas torcidas, con su tapa y argolla para colgar en el árbol.", "esfera-espiral", ["esfera navidad", "adorno navideño", "árbol de navidad"]),
+  modelo("esfera-navidad-facetada-impresa-3d", "Esfera navideña facetada", "Esfera de 7 cm de caras planas, estilo low-poly, con su tapa y argolla para colgar.", "esfera-facetada", ["esfera navidad", "adorno geométrico", "low poly"]),
+  modelo("esfera-navidad-rodajas-impresa-3d", "Esfera navideña de rodajas", "Esfera escalonada de 6 cm hecha de rodajas, con argolla para colgar en el árbol.", "esfera-rodajas", ["esfera navidad", "adorno navideño", "árbol de navidad"]),
+  modelo("esfera-navidad-abrible-impresa-3d", "Esfera navideña abrible para regalo", "Esfera de 8 cm que se abre en dos mitades: mete un billete, dulces o una tarjeta y cuélgala en el árbol.", "esfera-regalo", ["esfera abrible", "regalo navidad", "dinero", "sorpresa"]),
+  modelo("arbol-navidad-espiral-impreso-3d", "Árbol de Navidad en espiral", "Pino torcido de 15 cm para escritorio o repisa. Impreso en material translúcido, sobre una vela LED queda de lámpara.", "arbol-espiral", ["árbol de navidad", "decoración navideña", "escritorio"]),
+  modelo("arbol-estrellas-armar-impreso-3d", "Árbol de estrellas para armar", "Árbol de 6 niveles de estrella que se ensartan en un poste, con base y estrella arriba. Se arma en un minuto.", "arbol-estrellas", ["árbol de navidad", "decoración navideña", "armable"]),
+  modelo("estrella-punta-arbol-impresa-3d", "Estrella para la punta del árbol", "Estrella facetada de 12 cm con tubo para la punta del pino.", "estrella-punta", ["estrella navidad", "punta del árbol", "topper"]),
+  modelo("casita-navidad-vela-led-impresa-3d", "Casita navideña para vela LED", "Casita con ventanas, puerta y chimenea para poner sobre una vela LED (no incluida; sólo vela LED). Junta varias para armar tu villa.", "casita-vela", ["villa navideña", "casita", "vela led", "nacimiento"]),
 ]
 
 // Llaveros y placas con nombre (25 nov 2026): se compran con el nombre que

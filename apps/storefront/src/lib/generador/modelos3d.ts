@@ -11,13 +11,14 @@
 
 import { MODELOS_CASA_ORGANIZAR } from "./modelos3dCasa"
 import { MODELOS_FABRICACION } from "./modelos3dFabricacion"
+import { MODELOS_NAVIDAD } from "./modelos3dNavidad"
 import { cargarManifold } from "./partir3d"
 
 type Wasm = any
 type S = any // un sólido de manifold
 
 export type ParamModelo = { k: string; nombre: string; def: number; min: number; max: number; paso?: number; unidad?: string }
-export type CategoriaModelo = "taller" | "electronica" | "carpinteria" | "organizar" | "casa" | "eventos"
+export type CategoriaModelo = "navidad" | "taller" | "electronica" | "carpinteria" | "organizar" | "casa" | "eventos"
 
 /** Herramientas para armar las piezas (todas en mm, ángulos en grados). */
 export type Kit = {
@@ -37,8 +38,15 @@ export type Kit = {
   envolver: (...s: S[]) => S
   mover: (s: S, x: number, y: number, z: number) => S
   girar: (s: S, rx: number, ry: number, rz: number) => S
-  /** Perfil (puntos en XY, sentido contrario a las manecillas) extruido en Z, con giro (grados) y escala arriba. */
-  extruir: (puntos: [number, number][], h: number, giro?: number, escalaArriba?: number, z0?: number) => S
+  /** Perfil (puntos en XY, sentido contrario a las manecillas) extruido en Z, con giro (grados) y escala arriba.
+   *  `divisiones`: copias intermedias (para deformarlo después); sin giro, 0 por omisión. */
+  extruir: (puntos: [number, number][], h: number, giro?: number, escalaArriba?: number, z0?: number, divisiones?: number) => S
+  /** Perfil (r, z) con r ≥ 0, sentido contrario a las manecillas, girado alrededor del eje Z. */
+  revolver: (perfil: [number, number][], lados?: number) => S
+  /** Mueve cada vértice con `f` (recibe [x, y, z] y lo cambia en su lugar). Sin cruzar caras: el sólido sigue cerrado. */
+  deformar: (s: S, f: (v: number[]) => void) => S
+  /** Envolvente convexa de puntos sueltos. */
+  envolverPuntos: (puntos: [number, number, number][]) => S
 }
 
 export type Modelo3D = {
@@ -49,9 +57,12 @@ export type Modelo3D = {
   claves?: string
   params: ParamModelo[]
   construir: (p: Record<string, number>, k: Kit) => S
+  /** Se imprime en modo espiral (una sola pared): el material sale del área, no del volumen */
+  modoEspiral?: boolean
 }
 
 export const CATEGORIAS: { id: CategoriaModelo; nombre: string }[] = [
+  { id: "navidad", nombre: "Navidad" },
   { id: "taller", nombre: "Para el taller" },
   { id: "electronica", nombre: "Electrónica" },
   { id: "carpinteria", nombre: "Carpintería" },
@@ -1013,6 +1024,7 @@ export const MODELOS: Modelo3D[] = [
   // (Gridfinity, cadena portacables, florero y pantalla: en modelos3dCasa.ts)
   ...MODELOS_CASA_ORGANIZAR,
   ...MODELOS_FABRICACION,
+  ...MODELOS_NAVIDAD,
 ]
 
 export const modeloPorId = (id: string) => MODELOS.find((m) => m.id === id)
@@ -1047,10 +1059,14 @@ function hacerKit(w: Wasm, vivos: S[]): Kit {
   const mover = (s: S, x: number, y: number, z: number) => v(s.translate([x, y, z]))
   const girar = (s: S, rx: number, ry: number, rz: number) => v(s.rotate([rx, ry, rz]))
   const envolver = (...s: S[]) => v(M.hull(s))
-  const extruir = (puntos: [number, number][], h: number, giro = 0, escalaArriba = 1, z0 = 0) =>
+  const extruir = (puntos: [number, number][], h: number, giro = 0, escalaArriba = 1, z0 = 0, divisiones?: number) =>
     // con giro, copias intermedias cada ~2 mm para que la torsión salga suave
-    v(v(M.extrude([puntos], h, giro ? Math.max(8, Math.min(120, Math.round(h / 2))) : 0, giro, [escalaArriba, escalaArriba], false)).translate([0, 0, z0]))
-  return { bloque, cil, cono, barreno, avellanado, unir, restar, mover, girar, envolver, extruir }
+    v(v(M.extrude([puntos], h, divisiones ?? (giro ? Math.max(8, Math.min(120, Math.round(h / 2))) : 0), giro, [escalaArriba, escalaArriba], false)).translate([0, 0, z0]))
+  // revolve gira alrededor de Y y deja ese eje como Z: el perfil va como (r, z)
+  const revolver = (perfil: [number, number][], lados = SEG * 2) => v(M.revolve([perfil], lados))
+  const deformar = (s: S, f: (p: number[]) => void) => v(s.warp(f))
+  const envolverPuntos = (puntos: [number, number, number][]) => v(M.hull(puntos))
+  return { bloque, cil, cono, barreno, avellanado, unir, restar, mover, girar, envolver, extruir, revolver, deformar, envolverPuntos }
 }
 
 export type MallaModelo = { tris: number[]; medidas: [number, number, number]; cerrado: boolean }

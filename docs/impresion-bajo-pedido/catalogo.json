@@ -1679,6 +1679,267 @@
     "piezas": 1
   },
   {
+    "handle": "esfera-navidad-espiral-impresa-3d",
+    "titulo": "Esfera navideña de costillas en espiral",
+    "resumen": "Esfera de 7 cm con costillas torcidas, con su tapa y argolla para colgar en el árbol.",
+    "pieza": "modelo",
+    "etiquetas": [
+      "esfera navidad",
+      "adorno navideño",
+      "árbol de navidad"
+    ],
+    "herramienta_url": "/disenar/modelos-3d/esfera-espiral",
+    "foto": "fotos/esfera-navidad-espiral-impresa-3d.png",
+    "modelo_3d": "modelos/esfera-navidad-espiral-impresa-3d.stl",
+    "vista_colores": [
+      {
+        "triangulos": 17870,
+        "hex": "#1f5fd1"
+      },
+      {
+        "triangulos": 2128,
+        "hex": "#e4e1d8"
+      }
+    ],
+    "modelo": "esfera-espiral",
+    "valores": {},
+    "volumen_cm3": 10.8,
+    "relleno": 100,
+    "medidas_mm": [
+      69.4,
+      69.4,
+      60.7
+    ],
+    "piezas": 2,
+    "grupos_color": [
+      "Pieza grande",
+      "Pieza chica"
+    ]
+  },
+  {
+    "handle": "esfera-navidad-facetada-impresa-3d",
+    "titulo": "Esfera navideña facetada",
+    "resumen": "Esfera de 7 cm de caras planas, estilo low-poly, con su tapa y argolla para colgar.",
+    "pieza": "modelo",
+    "etiquetas": [
+      "esfera navidad",
+      "adorno geométrico",
+      "low poly"
+    ],
+    "herramienta_url": "/disenar/modelos-3d/esfera-facetada",
+    "foto": "fotos/esfera-navidad-facetada-impresa-3d.png",
+    "modelo_3d": "modelos/esfera-navidad-facetada-impresa-3d.stl",
+    "vista_colores": [
+      {
+        "triangulos": 80,
+        "hex": "#f5be00"
+      },
+      {
+        "triangulos": 3030,
+        "hex": "#3a3e48"
+      }
+    ],
+    "modelo": "esfera-facetada",
+    "valores": {},
+    "volumen_cm3": 10.3,
+    "relleno": 100,
+    "medidas_mm": [
+      69.2,
+      67.5,
+      60.7
+    ],
+    "piezas": 2,
+    "grupos_color": [
+      "Pieza grande",
+      "Pieza chica"
+    ]
+  },
+  {
+    "handle": "esfera-navidad-rodajas-impresa-3d",
+    "titulo": "Esfera navideña de rodajas",
+    "resumen": "Esfera escalonada de 6 cm hecha de rodajas, con argolla para colgar en el árbol.",
+    "pieza": "modelo",
+    "etiquetas": [
+      "esfera navidad",
+      "adorno navideño",
+      "árbol de navidad"
+    ],
+    "herramienta_url": "/disenar/modelos-3d/esfera-rodajas",
+    "foto": "fotos/esfera-navidad-rodajas-impresa-3d.png",
+    "modelo_3d": "modelos/esfera-navidad-rodajas-impresa-3d.stl",
+    "vista_colores": [
+      {
+        "triangulos": 10660,
+        "hex": "#d42a2a"
+      }
+    ],
+    "modelo": "esfera-rodajas",
+    "valores": {},
+    "volumen_cm3": 43.1,
+    "medidas_mm": [
+      59.8,
+      59.8,
+      62.8
+    ],
+    "piezas": 1
+  },
+  {
+    "handle": "esfera-navidad-abrible-impresa-3d",
+    "titulo": "Esfera navideña abrible para regalo",
+    "resumen": "Esfera de 8 cm que se abre en dos mitades: mete un billete, dulces o una tarjeta y cuélgala en el árbol.",
+    "pieza": "modelo",
+    "etiquetas": [
+      "esfera abrible",
+      "regalo navidad",
+      "dinero",
+      "sorpresa"
+    ],
+    "herramienta_url": "/disenar/modelos-3d/esfera-regalo",
+    "foto": "fotos/esfera-navidad-abrible-impresa-3d.png",
+    "modelo_3d": "modelos/esfera-navidad-abrible-impresa-3d.stl",
+    "vista_colores": [
+      {
+        "triangulos": 10528,
+        "hex": "#1096a0"
+      },
+      {
+        "triangulos": 9230,
+        "hex": "#e4e1d8"
+      },
+      {
+        "triangulos": 242,
+        "hex": "#e4e1d8"
+      }
+    ],
+    "modelo": "esfera-regalo",
+    "valores": {},
+    "volumen_cm3": 45.5,
+    "medidas_mm": [
+      80,
+      80,
+      47.1
+    ],
+    "piezas": 3
+  },
+  {
+    "handle": "arbol-navidad-espiral-impreso-3d",
+    "titulo": "Árbol de Navidad en espiral",
+    "resumen": "Pino torcido de 15 cm para escritorio o repisa. Impreso en material translúcido, sobre una vela LED queda de lámpara.",
+    "pieza": "modelo",
+    "etiquetas": [
+      "árbol de navidad",
+      "decoración navideña",
+      "escritorio"
+    ],
+    "herramienta_url": "/disenar/modelos-3d/arbol-espiral",
+    "foto": "fotos/arbol-navidad-espiral-impreso-3d.png",
+    "modelo_3d": "modelos/arbol-navidad-espiral-impreso-3d.stl",
+    "vista_colores": [
+      {
+        "triangulos": 20000,
+        "hex": "#7a3fc4"
+      }
+    ],
+    "modelo": "arbol-espiral",
+    "valores": {},
+    "volumen_cm3": 14.8,
+    "relleno": 100,
+    "medidas_mm": [
+      90,
+      80.3,
+      150
+    ],
+    "piezas": 1
+  },
+  {
+    "handle": "arbol-estrellas-armar-impreso-3d",
+    "titulo": "Árbol de estrellas para armar",
+    "resumen": "Árbol de 6 niveles de estrella que se ensartan en un poste, con base y estrella arriba. Se arma en un minuto.",
+    "pieza": "modelo",
+    "etiquetas": [
+      "árbol de navidad",
+      "decoración navideña",
+      "armable"
+    ],
+    "herramienta_url": "/disenar/modelos-3d/arbol-estrellas",
+    "foto": "fotos/arbol-estrellas-armar-impreso-3d.png",
+    "modelo_3d": "modelos/arbol-estrellas-armar-impreso-3d.stl",
+    "vista_colores": [
+      {
+        "triangulos": 2794,
+        "hex": "#1f964c"
+      }
+    ],
+    "modelo": "arbol-estrellas",
+    "valores": {},
+    "volumen_cm3": 148.8,
+    "medidas_mm": [
+      104.6,
+      99.5,
+      16
+    ],
+    "piezas": 9
+  },
+  {
+    "handle": "estrella-punta-arbol-impresa-3d",
+    "titulo": "Estrella para la punta del árbol",
+    "resumen": "Estrella facetada de 12 cm con tubo para la punta del pino.",
+    "pieza": "modelo",
+    "etiquetas": [
+      "estrella navidad",
+      "punta del árbol",
+      "topper"
+    ],
+    "herramienta_url": "/disenar/modelos-3d/estrella-punta",
+    "foto": "fotos/estrella-punta-arbol-impresa-3d.png",
+    "modelo_3d": "modelos/estrella-punta-arbol-impresa-3d.stl",
+    "vista_colores": [
+      {
+        "triangulos": 474,
+        "hex": "#1096a0"
+      }
+    ],
+    "modelo": "estrella-punta",
+    "valores": {},
+    "volumen_cm3": 33.2,
+    "medidas_mm": [
+      114.1,
+      124.3,
+      22
+    ],
+    "piezas": 1
+  },
+  {
+    "handle": "casita-navidad-vela-led-impresa-3d",
+    "titulo": "Casita navideña para vela LED",
+    "resumen": "Casita con ventanas, puerta y chimenea para poner sobre una vela LED (no incluida; sólo vela LED). Junta varias para armar tu villa.",
+    "pieza": "modelo",
+    "etiquetas": [
+      "villa navideña",
+      "casita",
+      "vela led",
+      "nacimiento"
+    ],
+    "herramienta_url": "/disenar/modelos-3d/casita-vela",
+    "foto": "fotos/casita-navidad-vela-led-impresa-3d.png",
+    "modelo_3d": "modelos/casita-navidad-vela-led-impresa-3d.stl",
+    "vista_colores": [
+      {
+        "triangulos": 820,
+        "hex": "#1f964c"
+      }
+    ],
+    "modelo": "casita-vela",
+    "valores": {},
+    "volumen_cm3": 46.5,
+    "medidas_mm": [
+      75,
+      60,
+      95.8
+    ],
+    "piezas": 1
+  },
+  {
     "handle": "llavero-con-nombre-impreso-3d",
     "titulo": "Llavero con nombre",
     "resumen": "Llavero con el nombre que quieras en letra cursiva y en relieve. Escribe el nombre al agregarlo al carrito.",
