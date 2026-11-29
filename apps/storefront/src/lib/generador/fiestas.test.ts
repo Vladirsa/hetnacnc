@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
 
-import { CORONA_INICIO, FORMAS_CORONA, LETRERO_FIESTA_INICIO, TEMPORADAS, bandaCorona, hacerCoronaReyes, hacerLetreroFiesta, medidasCierre, temporadasEnOrden } from "./fiestas"
+import { CORONA_INICIO, FORMAS_CORONA, LETRERO_FIESTA_INICIO, TEMPORADAS, bandaCorona, hacerCoronaReyes, posRanuras, hacerLetreroFiesta, medidasCierre, temporadasEnOrden } from "./fiestas"
 import { area, caja, desplazarC, exteriores } from "./poligonos"
 
 const areaTotal = (c: [number, number][][]) => c.reduce((s, p) => s + area(p), 0)
@@ -54,10 +54,26 @@ test("letrero de cada temporada: una pieza, nada de menos de 1.6 mm y con sus pa
   }
   // emojis: se avisa que la letra no los trae
   const r = hacerLetreroFiesta(fuente(), { ...LETRERO_FIESTA_INICIO, texto: "Feliz 🎉 2027" })
-  assert.ok(r.avisos.some((a) => /no trae/.test(a)))
+  assert.ok(r.avisos.some((a) => /no trae: 🎉\./.test(a)))
+  // un renglón sin ninguna letra que la tipografía traiga es error (no una pieza vacía ni a medias)
+  for (const texto of ["🎉", "❤️ / Ana & Luis", "Sofía / 🎉", "\u200b / Ana"]) assert.ok(hacerLetreroFiesta(fuente(), { ...LETRERO_FIESTA_INICIO, texto }).errores.length, texto)
+  assert.ok(hacerLetreroFiesta(fuente(), { ...LETRERO_FIESTA_INICIO, texto: "Uno / Dos / Tres" }).errores.length)
+  assert.ok(hacerLetreroFiesta(fuente(), { ...LETRERO_FIESTA_INICIO, palitos: NaN }).errores.length)
 })
 
-test("corona de Reyes: mide la cabeza más el traslape, la pestaña entra en la ranura y queda trabada", { skip: !hay }, () => {
+test("los puentes sólo van a donde hay material: nada cuelga al vacío", { skip: !hay }, () => {
+  const casos: [string, string, number, string][] = [["dancing-script", "i", 300, "ninguno"], ["kaushan-script", "i", 150, "ninguno"], ["pacifico", "i", 600, "ninguno"], ["pacifico", "Feliz / 2027", 60, "estrellas"], ["anton", "Ana & Luis", 65, "estrellas"], ["kaushan-script", "¡Feliz Año Nuevo!", 600, "ninguno"]]
+  for (const [id, texto, ancho, adorno] of casos) {
+    if (!existsSync(rutaDe(id))) continue
+    const r = hacerLetreroFiesta(fuente(id), { ...LETRERO_FIESTA_INICIO, texto, ancho, palitos: 0, adorno: adorno as typeof LETRERO_FIESTA_INICIO.adorno })
+    const caso = `${id} «${texto}» ${ancho}`
+    assert.deepEqual(r.errores, [], caso)
+    assert.ok(r.alto < ancho * 0.9, `${caso}: mide ${r.alto.toFixed(0)} mm de alto`)
+    assert.equal(exteriores(r.piezas[0].corte).length, 1, `${caso}: en partes`)
+  }
+})
+
+test("corona de Reyes: rodea la cabeza pedida, la pestaña entra en la ranura y queda trabada", { skip: !hay }, () => {
   const f = fuente()
   for (const forma of FORMAS_CORONA.map((x) => x.id))
     for (const [cabeza, hoja] of [[520, 600], [560, 600], [420, 1000], [640, 400]]) {
@@ -79,11 +95,20 @@ test("corona de Reyes: mide la cabeza más el traslape, la pestaña entra en la 
         }
         const c = caja(p.corte)
         assert.ok(c.x1 - c.x0 <= hoja + 0.01, `${caso}: no cabe en la hoja`)
-        util += c.x1 - c.x0 - m.largoPestana - o.traslape
+        util += c.x1 - c.x0 - m.largoPestana - posRanuras(o.traslape)[1]
       }
-      // lo que rodea la cabeza: el largo de cada tira menos su traslape
+      // lo que rodea la cabeza: el largo de cada tira hasta la pestaña, menos hasta la ranura del medio
       assert.ok(Math.abs(util - cabeza) < 0.5, `${caso}: rodea ${util.toFixed(1)} mm`)
-      assert.equal(r.piezas.length, cabeza + o.traslape + m.largoPestana <= hoja ? 1 : 2, caso)
+      assert.equal(r.piezas.length, cabeza + posRanuras(o.traslape)[1] + m.largoPestana <= hoja ? 1 : 2, caso)
     }
   assert.ok(hacerCoronaReyes(f, { ...CORONA_INICIO, cabeza: 200 }).errores.length)
+  assert.ok(hacerCoronaReyes(f, { ...CORONA_INICIO, puntas: NaN }).errores.length)
+  // perlas en picos angostos (cabeza chica, muchas puntas): no se sueltan
+  for (const [cabeza, alto, puntas] of [[380, 110, 14], [380, 160, 11], [450, 130, 14], [450, 160, 13]]) {
+    const r = hacerCoronaReyes(f, { ...CORONA_INICIO, forma: "perlas", cabeza, alto, puntas })
+    for (const p of r.piezas) assert.equal(exteriores(p.corte).length, 1, `perlas ${cabeza} ${alto} ${puntas}`)
+  }
+  // en dos partes se reparten las puntas pedidas
+  const dos = hacerCoronaReyes(f, { ...CORONA_INICIO, puntas: 7, hoja: 400 })
+  assert.equal(dos.piezas.length, 2)
 })

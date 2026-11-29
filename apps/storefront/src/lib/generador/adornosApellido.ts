@@ -184,11 +184,14 @@ export function textoCalado(fuente: Fuente, texto: string, z: Zona, engrosa: num
   const zi = { x0: z.x0 + engrosa, x1: z.x1 - engrosa, y0: z.y0 + engrosa, y1: z.y1 - engrosa }
   const txt = textoEnCaja(fuente, texto, zi)
   const crudas = unirTexto(txt.pts)
+  // sin contornos (sólo letras que la tipografía no trae): nada que calar
+  if (!crudas.length) return { letras: [], base: (z.y0 + z.y1) / 2, alto: 0, ancho: 0, faltan: letrasQueFaltan(fuente, texto) }
   const ext = exteriores(crudas)
   const mayor = Math.max(0, ...ext.map(area))
   const pies = ext.filter((e) => area(e) > mayor * 0.12).map((e) => cajaC([e]).y0).sort((a, b) => a - b)
   const ct = cajaC(crudas)
-  const base = pies.length ? pies[Math.floor(pies.length / 2)] : ct.y0
+  // (la mediana de abajo: con dos pies, como el tallo y el punto de la i, gana el de abajo)
+  const base = pies.length ? pies[Math.floor((pies.length - 1) / 2)] : ct.y0
   // huecos de letra muy chicos (la o de una letra chica) se rellenan: dejarían paredes delgadas
   // y el láser no los corta limpio
   const minHueco = Math.max(6, (engrosa * 7) ** 2)
@@ -199,7 +202,8 @@ export function textoCalado(fuente: Fuente, texto: string, z: Zona, engrosa: num
 /** Letras que la tipografía no trae (salen vacías): emojis, símbolos raros. */
 export function letrasQueFaltan(fuente: Fuente, texto: string): string[] {
   const f = fuente as unknown as { charToGlyph: (c: string) => { index?: number; unicode?: number } }
-  return [...new Set(Array.from(texto).filter((c) => c.trim() && (f.charToGlyph(c)?.index ?? 0) === 0))]
+  // (sin los selectores de variación ni los unidores invisibles de los emojis)
+  return [...new Set(Array.from(texto).filter((c) => c.trim() && !/[\uFE00-\uFE0F\u200B-\u200D]/.test(c) && (f.charToGlyph(c)?.index ?? 0) === 0))]
 }
 
 export function textoEnCaja(fuente: Fuente, texto: string, z: Zona): { pts: P[][]; alto: number } {
@@ -465,11 +469,21 @@ export function puentearIslas(pieza: P[][], alcance: number, minimo: number, anc
     const resto = flaca.filter((p) => !ext.includes(p) || p === mayor)
     const puentes: P[][] = []
     for (const isla of ext.filter((e) => e !== mayor)) {
-      const c = cajaC([isla]), x = (c.x0 + c.x1) / 2
-      let y = c.y0
-      while (y > c.y0 - alcance && !enMaterial([x, y], resto)) y -= 0.3
-      puentes.push(rect(x - ancho / 2, y - minimo, x + ancho / 2, c.y0 + (c.y1 - c.y0) * 0.4))
+      // desde varios puntos de la orilla de la isla (los más bajos hacia abajo, los más altos hacia
+      // arriba) se busca el material más cercano; el puente sólo se pone si lo encuentra
+      const porY = [...isla].sort((a, b) => a[1] - b[1])
+      const cand: { x: number; y0: number; y1: number }[] = []
+      for (const [sentido, pts] of [[-1, porY.slice(0, 8)], [1, porY.slice(-8)]] as [number, P[]][])
+        for (const [x, yv] of pts) {
+          let y = yv + sentido * 0.3
+          while (Math.abs(y - yv) < alcance && !enMaterial([x, y], resto)) y += sentido * 0.3
+          if (Math.abs(y - yv) < alcance) cand.push({ x, y0: Math.min(y, yv), y1: Math.max(y, yv) })
+        }
+      if (!cand.length) continue
+      const b = cand.reduce((a, c) => (c.y1 - c.y0 < a.y1 - a.y0 ? c : a))
+      puentes.push(rect(b.x - ancho / 2, b.y0 - minimo, b.x + ancho / 2, b.y1 + minimo))
     }
+    if (!puentes.length) break
     pieza = unirC([...pieza, ...puentes])
   }
   return pieza

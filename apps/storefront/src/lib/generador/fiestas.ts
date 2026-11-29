@@ -92,12 +92,15 @@ export function hacerLetreroFiesta(fuente: Fuente, o: OpcionesLetreroFiesta): Re
   if (!(o.ancho >= 60 && o.ancho <= 600)) return fallo("El ancho va de 60 a 600 mm.")
   if (!(o.puente >= 1.5 && o.puente <= 8)) return fallo("El puente va de 1.5 a 8 mm.")
   if (!(o.largoPalito >= 30 && o.largoPalito <= 300)) return fallo("El largo del palito va de 30 a 300 mm.")
-  const renglones = o.texto.split("/").map((t) => t.trim()).filter(Boolean).slice(0, 2)
-  if (!renglones.length) return fallo("Escribe el texto del letrero.")
+  if (!Number.isFinite(o.palitos)) return fallo("Pon cuántos palitos lleva (0, 1 o 2).")
+  const todos = o.texto.split("/").map((t) => t.trim()).filter(Boolean)
+  if (!todos.length) return fallo("Escribe el texto del letrero.")
+  if (todos.length > 2) return fallo("El letrero lleva uno o dos renglones: usa una sola / para separarlos.")
+  const renglones = todos
   // el ancho pedido es el de todo el letrero, adornos incluidos: se arma una vez, se mide y se
   // ajusta (todo crece casi en proporción al ancho)
   let r = letreroFiesta(fuente, o, renglones, o.ancho)
-  if (r.ancho > o.ancho * 1.01) r = letreroFiesta(fuente, o, renglones, (o.ancho * o.ancho) / r.ancho)
+  if (!r.errores.length && r.ancho > o.ancho * 1.01) r = letreroFiesta(fuente, o, renglones, (o.ancho * o.ancho) / r.ancho)
   return r
 }
 
@@ -107,6 +110,7 @@ function letreroFiesta(fuente: Fuente, o: OpcionesLetreroFiesta, renglones: stri
   // el renglón de abajo es el grande; el de arriba (si hay) es chico
   const grande = renglones[renglones.length - 1], chico = renglones.length > 1 ? renglones[0] : null
   const abajo = textoCalado(fuente, grande, { x0: -W / 2, x1: W / 2, y0: 0, y1: W * 0.36 }, engrosa)
+  if (!abajo.letras.length) return fallo(`La letra no trae ${abajo.faltan.length ? abajo.faltan.join(" ") : "esas letras"}: escribe el texto con letras o elige otra letra.`)
   const piezas: P[][] = [...abajo.letras]
   const anchoAbajo = abajo.ancho
   const rieles: { y: number; x0: number; x1: number }[] = [{ y: abajo.base, x0: -anchoAbajo / 2, x1: anchoAbajo / 2 }]
@@ -115,6 +119,7 @@ function letreroFiesta(fuente: Fuente, o: OpcionesLetreroFiesta, renglones: stri
     const techo = caja(abajo.letras).y1
     const y0 = techo + hb * 1.5
     arriba = textoCalado(fuente, chico, { x0: -W * 0.46, x1: W * 0.46, y0, y1: y0 + W * 0.22 }, engrosa)
+    if (!arriba.letras.length) return fallo(`La letra no trae ${arriba.faltan.length ? arriba.faltan.join(" ") : "esas letras"} (renglón de arriba): escribe el texto con letras o elige otra letra.`)
     piezas.push(...arriba.letras)
     rieles.push({ y: arriba.base, x0: -arriba.ancho / 2, x1: arriba.ancho / 2 })
   }
@@ -178,6 +183,10 @@ export function medidasCierre(hb: number) {
 }
 
 /** Una tira de corona de largo `L` (sin contar la pestaña): ranuras a la izquierda, pestaña a la derecha. */
+/** Posición (mm desde la orilla) de las tres ranuras de cierre: la del medio da la medida pedida y
+ * las otras dos, 8 mm más floja o más apretada. */
+export const posRanuras = (traslape: number) => [traslape * 0.45 - 8, traslape * 0.45, traslape * 0.45 + 8]
+
 /** Alto de la banda de la corona (lo de abajo de los picos). */
 export const bandaCorona = (o: Pick<OpcionesCorona, "alto">) => o.alto * 0.42
 
@@ -195,14 +204,15 @@ function tiraCorona(L: number, o: OpcionesCorona, puntas: number): P[][] {
     if (o.forma === "almenas") figuras.push(rect(a + paso * 0.18, hb - 1, b - paso * 0.18, hb + alto * 0.55))
     else {
       figuras.push([[a, hb - 1], [b, hb - 1], [c, hb + alto * (o.forma === "perlas" ? 0.86 : 1)]])
-      if (o.forma === "perlas") figuras.push(circulo(c, hb + alto * 0.86, Math.max(4, paso * 0.13), 28))
+      // la perla baja sobre la punta del pico (se enciman: no se suelta al redondear)
+      if (o.forma === "perlas") { const r = Math.max(4, paso * 0.13); figuras.push(circulo(c, hb + alto * 0.86 - r * 0.6, r, 28)) }
     }
   }
   let tira = unirFiguras(figuras)
   // puntas redondeadas (no pican): se abre y se cierra 1.5 mm
   tira = desplazarC(desplazarC(tira, -1.5), 1.5)
   // ranuras de cierre en el traslape: tres, para ajustar
-  const ranuras = [0.2, 0.45, 0.7].map((f) => rect(o.traslape * f - m.anchoRanura / 2, yc - m.ranura / 2, o.traslape * f + m.anchoRanura / 2, yc + m.ranura / 2))
+  const ranuras = posRanuras(o.traslape).map((x) => rect(x - m.anchoRanura / 2, yc - m.ranura / 2, x + m.anchoRanura / 2, yc + m.ranura / 2))
   return restarC(tira, ranuras)
 }
 
@@ -211,16 +221,19 @@ export function hacerCoronaReyes(fuente: Fuente | null, o: OpcionesCorona): Resu
   if (!(o.alto >= 50 && o.alto <= 160)) return fallo("El alto va de 50 a 160 mm.")
   if (!(o.traslape >= 30 && o.traslape <= 80)) return fallo("El traslape va de 30 a 80 mm.")
   if (!(o.hoja >= 250 && o.hoja <= 1500)) return fallo("El largo de la hoja va de 250 a 1500 mm.")
+  if (!Number.isFinite(o.puntas)) return fallo("Pon cuántas puntas lleva la corona.")
   const puntas = Math.max(3, Math.min(14, Math.round(o.puntas)))
   const m = medidasCierre(bandaCorona(o))
-  // en una pieza: largo = cabeza + traslape; si no cabe, dos piezas de cabeza/2 + traslape cada una
-  const largoUna = o.cabeza + o.traslape
+  // la pestaña (en x = L) entra en la ranura del medio: lo que rodea la cabeza es L menos la posición
+  // de esa ranura. En una pieza L = cabeza + eso; si no cabe en la hoja, dos de cabeza/2 + eso.
+  const enRanura = posRanuras(o.traslape)[1]
+  const largoUna = o.cabeza + enRanura
   const partes = largoUna + m.largoPestana <= o.hoja ? 1 : 2
-  const L = partes === 1 ? largoUna : o.cabeza / 2 + o.traslape
+  const L = partes === 1 ? largoUna : o.cabeza / 2 + enRanura
   if (L + m.largoPestana > o.hoja) return fallo("No cabe ni en dos partes: usa una hoja más larga.")
   const piezas: ResultadoFiesta["piezas"] = []
   for (let i = 0; i < partes; i++) {
-    const corte = tiraCorona(L, o, partes === 1 ? puntas : Math.ceil(puntas / 2))
+    const corte = tiraCorona(L, o, partes === 1 ? puntas : i === 0 ? Math.ceil(puntas / 2) : Math.floor(puntas / 2))
     let grabado: P[][] = []
     if (fuente && o.nombre.trim() && i === 0) {
       const hb = bandaCorona(o)
@@ -230,6 +243,7 @@ export function hacerCoronaReyes(fuente: Fuente | null, o: OpcionesCorona): Resu
   }
   const avisos: string[] = ["Córtala en cartulina, papel kraft grueso o foami (en MDF no se dobla)."]
   if (fuente && o.nombre.trim()) avisos.push("El nombre va en la capa de grabado: márcalo con poca potencia.")
+  if (piezas.some((p) => exteriores(p.corte).length !== 1)) avisos.push("La corona quedó en partes: prueba menos puntas o más alto.")
   if (partes === 2) avisos.push("No cabe en la hoja: sale en dos partes que se unen con la misma pestaña y ranura.")
   if (fuente && o.nombre.trim()) {
     const faltan = letrasQueFaltan(fuente, o.nombre)

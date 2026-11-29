@@ -3,7 +3,7 @@
 // Fiestas del año (2D Studio): letreros y toppers calados con texto de cada
 // temporada, y corona de Reyes para niños. Motor: lib/generador/fiestas.ts.
 import { T } from "@/components/hetna/i18n/Idioma"
-import { useDeferredValue, useMemo, useState } from "react"
+import { useDeferredValue, useEffect, useMemo, useState } from "react"
 
 import { CampoNum, Opciones, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
 import { Estudio2D } from "@/components/hetna/estudio/Estudio2D"
@@ -56,10 +56,19 @@ const num = (t: string, d: number) => {
 
 export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: ModoFiestas }) {
   const [modo, setModo] = useState<ModoFiestas>(modoInicial)
-  const temporadas = useMemo(() => temporadasEnOrden(new Date()), [])
+  // el orden depende de la fecha y la zona del navegador: se calcula ya en el navegador (en el
+  // servidor puede ser otro día y la página no coincidiría al cargar)
+  const [temporadas, setTemporadas] = useState(() => temporadasEnOrden(new Date(2000, 11, 1)))
   const [temporada, setTemporada] = useState(temporadas[0].id)
   const [texto, setTexto] = useState(temporadas[0].texto)
   const [adorno, setAdorno] = useState<AdornoFiesta>(temporadas[0].adorno)
+  useEffect(() => {
+    const t = temporadasEnOrden(new Date())
+    setTemporadas(t)
+    setTemporada(t[0].id)
+    setTexto(t[0].texto)
+    setAdorno(t[0].adorno)
+  }, [])
   const [ancho, setAncho] = useState(String(LETRERO_FIESTA_INICIO.ancho))
   const [palitos, setPalitos] = useState(String(LETRERO_FIESTA_INICIO.palitos))
   const [largo, setLargo] = useState(String(LETRERO_FIESTA_INICIO.largoPalito))
