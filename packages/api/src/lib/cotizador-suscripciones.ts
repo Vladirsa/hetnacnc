@@ -232,11 +232,12 @@ export async function crearSuscripcion(p: { token?: string; plan: string; correo
   }
 
   const info = PLANES_COTIZADOR[plan]
-  const monto = precioPeriodo(plan, periodo)
+  // Fundador: plan Taller a $299 congelado (lib/precio-plan)
+  const { monto, fundador } = await require("./precio-plan").precioParaNegocio(negocio.id, correo, plan, "mxn", periodo)
   const pre = await mp<Preapproval>("/preapproval", {
     method: "POST",
     body: JSON.stringify({
-      reason: `Cotizador HETNA — Plan ${info.nombre}${periodo === "anual" ? " anual" : ""}`,
+      reason: `Cotizador HETNA — Plan ${info.nombre}${periodo === "anual" ? " anual" : ""}${fundador ? " (precio de fundador)" : ""}`,
       external_reference: referencia(negocio.id, plan, periodo),
       payer_email: correoPago,
       back_url: RETORNO,
@@ -310,7 +311,8 @@ export async function sincronizarSuscripcion(preapprovalId: string, logger?: Bit
   if (!ref) return null // no es del Cotizador
   const negocio = await leerNegocio(ref.negocioId)
   if (!negocio) return null
-  const precio = precioPeriodo(ref.plan, ref.periodo)
+  // Lo mínimo aceptado: lista de hoy, la de cuando se suscribió o precio de fundador (lib/precio-plan)
+  const precio = require("./precio-plan").minimoAceptado(ref.plan, "mxn", ref.periodo)
   const monto = Number(pre.auto_recurring?.transaction_amount || 0)
 
   if (pre.status === "authorized") {
