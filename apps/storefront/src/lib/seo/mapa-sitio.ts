@@ -7,6 +7,7 @@
 //   /sitemaps/talleres.xml      → perfiles de talleres
 //   /sitemaps/articulos.xml     → blog, cursos y trabajos abiertos
 //   /sitemaps/foro.xml          → Foro CNC México
+//   /sitemaps/maquinas.xml      → catálogo de maquinaria CNC
 //
 // Sólo URLs de /mx: las versiones por país sirven el mismo contenido y su
 // canónica es /mx (lib/helpers/hreflang.ts). La única excepción es la portada
@@ -29,6 +30,7 @@ import { trabajosAbiertos } from "@/lib/trabajos/datos"
 import { SITIO_CANONICO } from "@/lib/helpers/hreflang"
 import { CIUDADES, GUIAS, enCiudad } from "@/lib/seo/guias"
 import { PROGRAMAS } from "@/lib/seo/programas"
+import { MIN_INDEXAR, categoriaMaquinas, inicioMaquinas, landingsDe, rutaModelo } from "@/lib/maquinas/datos"
 
 type Frecuencia = "always" | "hourly" | "daily" | "weekly" | "monthly" | "yearly" | "never"
 export type Entrada = {
@@ -176,7 +178,7 @@ async function ciudadesIndexables(): Promise<string[]> {
   return rutas
 }
 
-export const ARCHIVOS_MAPA = ["paginas", "servicios", "categorias", "productos", "talleres", "articulos", "foro"] as const
+export const ARCHIVOS_MAPA = ["paginas", "servicios", "categorias", "productos", "talleres", "articulos", "foro", "maquinas"] as const
 export type ArchivoMapa = (typeof ARCHIVOS_MAPA)[number]
 
 export async function entradasMapa(archivo: ArchivoMapa): Promise<Entrada[]> {
@@ -254,6 +256,29 @@ export async function entradasMapa(archivo: ArchivoMapa): Promise<Entrada[]> {
         ...courses.map((c) => pagina(`/aprendizaje-cnc/cursos/${c.slug}`, "weekly", 0.7, c.published_at ? new Date(c.published_at) : hoy)),
         pagina("/trabajos", "daily", 0.8, hoy),
         ...trabajos.map((t) => pagina(`/trabajos/${t.folio}`, "daily", 0.6, new Date(t.creada))),
+      ]
+    }
+    case "maquinas": {
+      // Catálogo de maquinaria: la portada, los tipos con máquinas y cada modelo
+      const ini = await inicioMaquinas()
+      if (!ini) return [pagina("/maquinas", "daily", 0.8, hoy)]
+      const conMaquinas = ini.categorias.filter((c) => (c.total || 0) > 0)
+      const listas = (await Promise.all(conMaquinas.map((c) => categoriaMaquinas(c.slug)))).filter(Boolean) as NonNullable<Awaited<ReturnType<typeof categoriaMaquinas>>>[]
+      const modelos = listas.flatMap((d) => d.maquinas)
+      // "para <uso>" y "en <ciudad>" sólo con suficientes máquinas (las demás llevan noindex)
+      const landings = listas.flatMap((d) => {
+        const l = landingsDe(d.maquinas, CIUDADES)
+        return [
+          ...l.etiquetas.filter((e) => e.total >= MIN_INDEXAR).map((e) => `/maquinas/${d.categoria.slug}/para/${e.slug}`),
+          ...l.ciudades.filter((c) => c.total >= MIN_INDEXAR).map((c) => `/maquinas/${d.categoria.slug}/en/${c.slug}`),
+        ]
+      })
+      return [
+        pagina("/maquinas", "daily", 0.8, hoy),
+        pagina("/maquinas/vender", "monthly", 0.6, hoy),
+        ...conMaquinas.map((c) => pagina(`/maquinas/${c.slug}`, "daily", 0.8, hoy)),
+        ...modelos.map((m) => pagina(rutaModelo(m), "weekly", 0.7, hoy)),
+        ...landings.map((r) => pagina(r, "weekly", 0.6, hoy)),
       ]
     }
     case "foro": {

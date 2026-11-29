@@ -49,6 +49,9 @@ export function MobileBottomNav() {
     );
   };
 
+  // En el checkout no: tapa el botón de pagar y distrae (Baymard: checkout sin salidas)
+  if (rest.startsWith('/checkout')) return null;
+
   return (
     <>
       <nav

@@ -40,10 +40,10 @@ const aviso = [
   caliente ? 'Tiene dudas: buen momento para escribirle y explicarle en 2 minutos.' : '',
 ].filter(Boolean).join(NL);
 const gracias = {
-  ya_vendo: '<p>¡Gracias! HETNA no te cobra nada por tener tu tienda también aquí: sólo pagas 6% cuando vendes, y llegan clientes que buscan talleres de tu zona.</p>',
+  ya_vendo: '<p>¡Gracias! HETNA no te cobra nada por tener tu tienda también aquí: sólo pagas 1 % por venta tus primeros meses (después 5 %), y llegan clientes que buscan talleres de tu zona.</p>',
   sin_tiempo: '<p>¡Gracias! Te escribimos en un par de meses. Registrarte toma 3 minutos cuando quieras: <a href="https://www.hetnacnc.com/mx/talleres/unete">hetnacnc.com/talleres/unete</a>.</p>',
   no_entiendo: '<p>¡Gracias! En resumen: los clientes publican lo que necesitan fabricar, te llega a ti si estás en su zona, cotizas lo que te conviene y cobras protegido. Te escribimos para resolver tus dudas, o mándanos WhatsApp al +52 221 707 6014.</p>',
-  comision: '<p>¡Gracias por decirnos! Publicar es gratis y sólo se cobra 6% (5% en máquinas) cuando vendes, sin mensualidades. Tomamos en cuenta tu opinión.</p>',
+  comision: '<p>¡Gracias por decirnos! Publicar es gratis y sólo se cobra 1 % por venta tus primeros meses (después 5 %, también en máquinas), sin mensualidades. Tomamos en cuenta tu opinión.</p>',
   no_confio: '<p>¡Gracias! Es normal. Cada taller cobra con Mercado Pago dentro de la plataforma y factura directo a su cliente. Si quieres, te explicamos por WhatsApp al +52 221 707 6014.</p>',
   no_aplica: '<p>¡Gracias por avisarnos! Tomamos nota.</p>',
   baja: '<p>Listo, ya no te escribiremos. ¡Gracias por tu tiempo!</p>',
