@@ -89,8 +89,8 @@ export async function dibujosFresasPendientes(scope: any, logger?: any, limite =
     .join("product as p", "p.id", "v.product_id")
     .whereNull("v.deleted_at").whereNull("p.deleted_at")
     .whereRaw("v.metadata->'medidas_fresa' is not null")
-    .select("p.id as product_id", "p.metadata as pmeta", "v.metadata as vmeta", "v.variant_rank as rank", "v.created_at")
-    .orderBy([{ column: "p.id" }, { column: "v.variant_rank" }, { column: "v.created_at" }])
+    .select("p.id as product_id", "p.metadata as pmeta", "v.metadata as vmeta", "v.created_at")
+    .orderBy([{ column: "p.id" }, { column: "v.created_at" }])
   const porProducto = new Map<string, { pmeta: any; medidas: MedidasFresa[] }>()
   for (const f of filas) {
     const m = leerMedidas(f.vmeta?.medidas_fresa)
