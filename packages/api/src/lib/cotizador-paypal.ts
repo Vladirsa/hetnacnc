@@ -82,8 +82,7 @@ type PlanPaypal = {
   }[]
 }
 
-async function asegurarPlan(plan: PlanPago): Promise<string> {
-  const precio = PLANES_COTIZADOR[plan].precioUsd
+async function asegurarPlan(plan: PlanPago, precio: number = PLANES_COTIZADOR[plan].precioUsd): Promise<string> {
   const nombre = nombrePlan(plan, precio)
   const guardado = planesPorNombre.get(nombre)
   if (guardado) return guardado
@@ -138,7 +137,7 @@ async function planValido(planId: string | undefined, plan: PlanPago): Promise<{
     ciclo?.frequency?.interval_unit === "MONTH" &&
     (ciclo?.frequency?.interval_count ?? 1) === 1 &&
     precio?.currency_code === MONEDA &&
-    monto + 0.001 >= PLANES_COTIZADOR[plan].precioUsd
+    monto + 0.001 >= require("./precio-plan").minimoAceptado(plan, "usd")
   return { ok, monto, moneda: precio?.currency_code }
 }
 
@@ -157,12 +156,14 @@ export async function crearSuscripcionPaypal(p: { token?: string; plan: string }
   if (!paypalSuscripcionesListas()) throw new ErrorSuscripcion("El pago con PayPal todavía no está activo.", 503)
   if (!(p.plan in PLANES_COTIZADOR)) throw new ErrorSuscripcion("Ese plan no existe.")
   const plan = p.plan as PlanPago
-  const { negocio } = await adminDesdeToken(p.token)
+  const { negocio, correo } = await adminDesdeToken(p.token)
   if (negocio.plan === "master") throw new ErrorSuscripcion("La cuenta de HETNA ya tiene todo abierto.")
   if (negocio.plan === plan && negocio.plan_estado === "activa")
     throw new ErrorSuscripcion(`Tu taller ya tiene el plan ${PLANES_COTIZADOR[plan].nombre}.`)
 
-  const planId = await asegurarPlan(plan)
+  // Fundador: plan Taller a $29 USD congelado (lib/precio-plan)
+  const { monto: precioUsd } = await require("./precio-plan").precioParaNegocio(negocio.id, correo, plan, "usd")
+  const planId = await asegurarPlan(plan, precioUsd)
   const sub = await paypal<SuscripcionPaypal>("/v1/billing/subscriptions", {
     method: "POST",
     headers: { Prefer: "return=representation" },
@@ -188,7 +189,7 @@ export async function crearSuscripcionPaypal(p: { token?: string; plan: string }
     evento: "creada",
     plan,
     estado: "paypal",
-    monto: PLANES_COTIZADOR[plan].precioUsd,
+    monto: precioUsd,
   })
   return { url, id: sub.id }
 }

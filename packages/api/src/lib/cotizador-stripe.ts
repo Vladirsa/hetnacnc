@@ -54,17 +54,17 @@ async function guardar(negocioId: string, cambios: Record<string, unknown>) {
   await k(T_STRIPE_COTIZADOR).insert({ negocio_id: negocioId, ...cambios, updated_at: k.fn.now() }).onConflict("negocio_id").merge()
 }
 
-const lookupKey = (plan: PlanPago) => `hetna_cotizador_${plan}_mxn_${PLANES_COTIZADOR[plan].precio}`
+const lookupKey = (plan: PlanPago, monto: number) => `hetna_cotizador_${plan}_mxn_${monto}`
 
-/** El precio mensual del plan en Stripe (lo crea si no existe). */
-export async function precioDelPlan(plan: PlanPago): Promise<string> {
-  const lk = lookupKey(plan)
+/** El precio mensual del plan en Stripe (lo crea si no existe). `monto` cambia para fundadores. */
+export async function precioDelPlan(plan: PlanPago, monto: number = PLANES_COTIZADOR[plan].precio): Promise<string> {
+  const lk = lookupKey(plan, monto)
   const lista = await stripe<{ data: { id: string }[] }>("/prices", { metodo: "GET", datos: { lookup_keys: [lk], active: true, limit: 1 } })
   if (lista.data[0]) return lista.data[0].id
   const p = await stripe<{ id: string }>("/prices", {
     datos: {
       currency: "mxn",
-      unit_amount: Math.round(PLANES_COTIZADOR[plan].precio * 100),
+      unit_amount: Math.round(monto * 100),
       recurring: { interval: "month" },
       lookup_key: lk,
       product_data: { name: `Cotizador HETNA · Plan ${PLANES_COTIZADOR[plan].nombre}` },
@@ -91,10 +91,12 @@ export async function crearSuscripcionStripe(p: { token?: string; plan: string }
     throw new ErrorSuscripcion(`Tu taller ya tiene el plan ${PLANES_COTIZADOR[plan].nombre}.`)
 
   const ref = referencia(negocio.id, plan)
+  // Fundador: plan Taller a $299 congelado (lib/precio-plan)
+  const { monto } = await require("./precio-plan").precioParaNegocio(negocio.id, correo, plan, "mxn")
   const sesion = await stripe<{ id: string; url: string }>("/checkout/sessions", {
     datos: {
       mode: "subscription",
-      line_items: [{ price: await precioDelPlan(plan), quantity: 1 }],
+      line_items: [{ price: await precioDelPlan(plan, monto), quantity: 1 }],
       client_reference_id: ref,
       metadata: { ref },
       subscription_data: { metadata: { ref } },
@@ -106,7 +108,7 @@ export async function crearSuscripcionStripe(p: { token?: string; plan: string }
   })
   if (!sesion.url) throw new ErrorSuscripcion("Stripe no devolvió el enlace de pago. Intenta de nuevo.", 502)
   await guardar(negocio.id, { sesion_pendiente: sesion.id, plan })
-  await anotarEvento({ negocio_id: negocio.id, preapproval_id: sesion.id, evento: "creada", plan, estado: "stripe", monto: PLANES_COTIZADOR[plan].precio })
+  await anotarEvento({ negocio_id: negocio.id, preapproval_id: sesion.id, evento: "creada", plan, estado: "stripe", monto })
   return { url: sesion.url, id: sesion.id }
 }
 
@@ -135,7 +137,7 @@ export async function sincronizarSuscripcionStripe(id: string, logger?: Bitacora
 
   // Que lo cobrado sea el precio del plan, en pesos (no se confía en la referencia sola)
   const precio = sub.items?.data?.[0]?.price
-  const esperado = Math.round(PLANES_COTIZADOR[ref.plan].precio * 100)
+  const esperado = Math.round(require("./precio-plan").minimoAceptado(ref.plan, "mxn") * 100)
   if (!precio || precio.currency !== "mxn" || Number(precio.unit_amount) < esperado) {
     logger?.error(`[cotizador] suscripción Stripe ${id} con precio inesperado: ${precio?.unit_amount} ${precio?.currency}`)
     return null
@@ -158,8 +160,8 @@ export async function sincronizarSuscripcionStripe(id: string, logger?: Bitacora
     })
     await guardar(negocio.id, { suscripcion_id: id, plan: ref.plan, estado: "activa", ...(local?.sesion_pendiente ? { sesion_pendiente: null } : {}) })
     if (negocio.plan !== ref.plan || negocio.plan_estado !== "activa" || negocio.pago_proveedor !== "stripe" || local?.suscripcion_id !== id) {
-      await anotarEvento({ negocio_id: negocio.id, preapproval_id: id, evento: "activada", plan: ref.plan, estado: "stripe", monto: PLANES_COTIZADOR[ref.plan].precio })
-      await atribuirPago(negocio.id, PLANES_COTIZADOR[ref.plan].precio, id)
+      await anotarEvento({ negocio_id: negocio.id, preapproval_id: id, evento: "activada", plan: ref.plan, estado: "stripe", monto: Number(precio.unit_amount) / 100 })
+      await atribuirPago(negocio.id, Number(precio.unit_amount) / 100, id)
       logger?.info(`[cotizador] taller ${negocio.id} con plan ${ref.plan} (Stripe ${id})`)
     }
     return { plan: ref.plan, estado: "activa" }
