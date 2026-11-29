@@ -11,7 +11,7 @@
 //
 // Uno por persona al mes (hetna_metricas_envio), respeta la baja de correos
 // (lib/baja.ts) y lleva su liga para darse de baja.
-// METRICAS_EXTRANJEROS_APAGADO=1 lo apaga; METRICAS_EXTRANJEROS_TOPE (80) por corrida.
+// METRICAS_EXTRANJEROS_APAGADO=1 lo apaga; METRICAS_EXTRANJEROS_TOPE (40 por corrida: el plan gratis de Resend permite 100 al día y hay que dejar lugar a los de pedidos).
 import { STORE_URL, T_SOLICITUD } from "./licitacion"
 import { PAISES_LATAM, T_LATAM, conteoLatam } from "./latam"
 import { cargarNombresPlanos, todosLosSlugs } from "./planos-correo"
@@ -103,10 +103,10 @@ export function correoMetricas(m: Metricas, d: { nombre?: string; pais?: string;
         ]
   const hola = d.nombre ? `${en ? "Hi" : "Hola"} ${esc(d.nombre.split(/\s+/)[0])},` : en ? "Hi," : "Hola,"
   const intro = en
-    ? "Here is how HETNA CNC, the CNC marketplace of Mexico, is growing. Customers post what they need, shops and suppliers quote, and the customer chooses — with no commission on quotes."
+    ? "Here is how HETNA CNC, the CNC marketplace of Mexico, is growing. Customers post what they need, shops and suppliers quote, and the customer chooses. Signing up and quoting are free."
     : seg === "cliente"
       ? "Así va creciendo HETNA CNC, el marketplace CNC de México. Cada mes hay más talleres y proveedores listos para fabricarle piezas, surtirle herramienta y material o venderle lo que su taller necesita."
-      : `Así va creciendo HETNA CNC, el marketplace CNC de México${paisInfo ? `, que se prepara para llegar a ${paisInfo.nombre}` : ""}. Los clientes publican lo que necesitan, los talleres y proveedores cotizan y el cliente elige, sin comisión en las cotizaciones.`
+      : `Así va creciendo HETNA CNC, el marketplace CNC de México${paisInfo ? `, que se prepara para llegar a ${paisInfo.nombre}` : ""}. Los clientes publican lo que necesitan, los talleres y proveedores cotizan y el cliente elige. Registrarse y cotizar es gratis.`
   const ventajas = en
     ? []
     : seg === "cliente"
@@ -117,7 +117,7 @@ export function correoMetricas(m: Metricas, d: { nombre?: string; pais?: string;
           "Planos de muebles gratis con lista de corte, DXF y medidas a su gusto.",
         ]
       : [
-          "Registro gratis y solicitudes de clientes de su zona, sin comisión en las cotizaciones.",
+          "Registro gratis, cotizar gratis y solicitudes de clientes de su zona.",
           "Su tienda en HETNA para vender productos y servicios.",
           "El Cotizador para talleres: empieza gratis o con la prueba de 14 días.",
           "Quien contesta rápido gana puntos y recibe primero los trabajos nuevos.",
@@ -212,7 +212,7 @@ export async function correrMetricasExtranjeros(knex: any, o: { probar?: boolean
   await asegurarEnvios(knex)
   const mes = new Date().toISOString().slice(0, 7)
   const m = await leerMetricas(knex)
-  const tope = Math.max(1, Number(process.env.METRICAS_EXTRANJEROS_TOPE) || 150)
+  const tope = Math.max(1, Number(process.env.METRICAS_EXTRANJEROS_TOPE) || 40)
   const ext = (await destinatariosExtranjeros(knex)).map((d) => ({ ...d, segmento: "extranjero" as Segmento }))
   const vistos = new Set(ext.map((d) => d.correo))
   let lista = [...ext, ...(await destinatariosNacionales(knex)).filter((d) => !vistos.has(d.correo))]
@@ -256,7 +256,7 @@ export function textoAnuncioMetricas(m: Metricas) {
   return (
     "📈 Así va creciendo HETNA CNC, el marketplace CNC de México\n\n" +
     l.join("\n") +
-    "\n\n¿Tienes taller o vendes herramienta? Regístrate gratis y recibe solicitudes de tu zona, sin comisión.\n¿Necesitas una pieza? Pide tu cotización gratis y elige entre varios talleres.\n\n👉 {{liga}}"
+    "\n\n¿Tienes taller o vendes herramienta? Regístrate gratis, recibe solicitudes de tu zona y cotiza gratis.\n¿Necesitas una pieza? Pide tu cotización gratis y elige entre varios talleres.\n\n👉 {{liga}}"
   )
 }
 

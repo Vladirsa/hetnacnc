@@ -102,7 +102,7 @@ export const PERSONAJES = [
 export const OFERTAS = [
   "Publicar gratis tu pieza en hetnacnc.com/mx/cotizar: varios talleres de tu zona te cotizan y eliges; pago protegido",
   "HETNA Cotizador para talleres: subes tu DXF y sale el precio con tus costos; empieza gratis (5 cotizaciones al mes) o prueba 14 días",
-  "Registro gratis para talleres CNC: recibe solicitudes de trabajo de tu zona sin comisión en las licitaciones",
+  "Registro gratis para talleres CNC: recibe solicitudes de trabajo de tu zona y cotiza gratis",
   "HETNA 3D Studio: de foto a modelo 3D y de SVG a STL para imprimir o tallar; el primero del mes es gratis",
   "Tienda HETNA: diseños listos para cortar (DXF, STL) y productos de talleres mexicanos, con pago protegido",
   "Calculadora CNC gratis: RPM, avance y potencia para router, láser, fibra, plasma e impresión 3D",

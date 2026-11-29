@@ -12,6 +12,7 @@ import { OPCIONES_IMPRESION_FABRICA, hacerLetrasImpresion } from "./letras3dImpr
 import { OPCIONES_LLAVERO_FABRICA, hacerLlavero } from "./llaveros"
 import { coloresPorVertice } from "./colores-vista"
 import { archivo3MF, coloresIniciales, partesConColor, zipPorColor } from "./multicolor"
+import { zipPorPieza } from "./multicolor"
 import { hacerRodillo, hacerTexturizador, type OpcionesTexturizador } from "./texturizador"
 import { type Malla, conPartes, separarPiezas, volumenMalla } from "./vectores"
 
@@ -165,4 +166,12 @@ test("cortador: el sello sale en placa y dibujo", () => {
   })
   assert.deepEqual(r.errores, [])
   revisar(r.sello!, ["Placa del sello", "Dibujo del sello"])
+})
+
+test("zipPorPieza: un STL por pieza, con nombres limpios y sus triángulos", () => {
+  const tri = [0, 0, 0, 1, 0, 0, 0, 1, 0]
+  const m = { tris: [...tri, ...tri, ...tri], avisos: [], partes: [{ nombre: "Pieza de atrás (pasa por el codo)", triangulos: 2 }, { nombre: "Pieza del empeine", triangulos: 1 }] }
+  const z = unzipSync(zipPorPieza(m, "ferula-codo"))
+  assert.deepEqual(Object.keys(z).sort(), ["ferula-codo-1-pieza-de-atras.stl", "ferula-codo-2-pieza-del-empeine.stl"])
+  assert.equal(new DataView(z["ferula-codo-1-pieza-de-atras.stl"].buffer, z["ferula-codo-1-pieza-de-atras.stl"].byteOffset).getUint32(80, true), 2)
 })

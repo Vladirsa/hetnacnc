@@ -15,14 +15,14 @@ import { useCartContext } from "@/components/providers"
 import { filterValidCartItems } from "@/lib/helpers/filter-valid-cart-items"
 import { convertToLocale } from "@/lib/helpers/money"
 import { toast } from "@/lib/helpers/toast"
-import { envioDelCarrito } from "@/lib/hetna/tipo-ficha"
+import { carritoConDigital, envioDelCarrito } from "@/lib/hetna/tipo-ficha"
 import { HttpTypes } from "@medusajs/types"
 
 import { ResumenCarrito } from "./ResumenCarrito"
 import { calcularTotales } from "./totales"
 import { useSeleccion } from "./useSeleccion"
 
-export const Cart = () => {
+export const Cart = ({ conSesion = true }: { conSesion?: boolean }) => {
   const { cart, removeCartItem } = useCartContext()
   const [trabajando, setTrabajando] = useState<"quitar" | "guardar" | "continuar" | null>(null)
   const router = useRouter()
@@ -42,6 +42,10 @@ export const Cart = () => {
   const totalesMarcados = calcularTotales(marcados)
   // ¿Lo marcado lleva envío? La misma regla que el checkout (lib/hetna/tipo-ficha.ts)
   const sinEnvio = envioDelCarrito(marcados)
+  // Los diseños digitales se compran con cuenta (el checkout lo exige también)
+  const pideCuenta = !conSesion && carritoConDigital(items)
+  const pais = params?.locale || pathname?.split("/")[1] || "mx"
+  const volverCheckout = encodeURIComponent(`/${pais}/checkout`)
 
   const aFavorito = (i: HttpTypes.StoreCartLineItem) => ({
     id: i.product_id as string,
@@ -104,6 +108,23 @@ export const Cart = () => {
           </span>
         </h1>
       </div>
+
+      {pideCuenta && (
+        <div className="col-span-12 mb-3 rounded-[12px] border border-[#F2C9A6] bg-[#FFF6EE] px-4 py-3" data-testid="cart-pide-cuenta">
+          <p className="text-[15px] font-bold text-[#1B1B18]"><T>Para comprar diseños digitales necesitas tu cuenta</T></p>
+          <p className="mt-1 text-[13.5px] text-[#44433D]">
+            <T>Tus archivos quedan guardados en Mis descargas para bajarlos cuando quieras. Crear la cuenta es gratis.</T>
+          </p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            <a href={`/${pais}/register?volver=${volverCheckout}`} className="rounded-[10px] bg-[#C2560A] px-4 py-2 text-[14px] font-bold text-white hover:bg-[#A84A08]">
+              <T>Crear cuenta gratis</T>
+            </a>
+            <a href={`/${pais}/login?volver=${volverCheckout}`} className="rounded-[10px] border border-[#C2560A] px-4 py-2 text-[14px] font-bold text-[#B34D07] hover:bg-white">
+              <T>Ya tengo cuenta</T>
+            </a>
+          </div>
+        </div>
+      )}
 
       {/* En el teléfono el resumen queda hasta el final, después de la lista.
           Esta barra pone el total y el botón arriba, donde se ven sin bajar.

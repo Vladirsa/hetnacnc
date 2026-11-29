@@ -28,7 +28,7 @@ import { sendEmail } from "./resend"
  * VERSION en apps/storefront/src/app/[locale]/(main)/terminos-vendedores/page.tsx:
  * al publicar una versión nueva, cambia las dos y cada taller la vuelve a aceptar.
  */
-export const TERMINOS_VERSION = process.env.TERMINOS_VENDEDOR_VERSION || "1.3"
+export const TERMINOS_VERSION = process.env.TERMINOS_VENDEDOR_VERSION || "1.8"
 
 export const MONTO_VERIFICACION = 10 // MXN, se devuelve
 const MP_API = "https://api.mercadopago.com"

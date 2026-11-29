@@ -183,7 +183,7 @@ export async function generarPaquete(entrada: { guion?: string; tema?: string; m
 }
 
 async function contexto(knex: any) {
-  const partes = ["HETNA no cobra comisión en licitaciones; talleres verificados y con certificaciones; ranking público por evaluaciones reales; contratos SafeDeal opcionales; ligas en hetnacnc.com."]
+  const partes = ["Cotizar es gratis para los talleres y el cliente no paga comisión; talleres verificados y con certificaciones; ranking público por evaluaciones reales; contratos SafeDeal opcionales; ligas en hetnacnc.com."]
   const n = await knex("seller").whereNull("deleted_at").count({ n: "*" }).first().catch(() => null)
   if (n) partes.push(`Talleres registrados: ${n.n}.`)
   const { guiaParaPrompt } = require("../referencias")
@@ -257,13 +257,13 @@ export async function producir(scope: any, id: string, logger?: any) {
       estado: "borrador", programada_para: fechaPara(mercado, 3, "facebook"), mercado,
     }, logger)
     const ligaT = urlCorta(await ligaPara(knex, pt, "facebook", destino))
-    const tarj = await subir(scope, `fabrica-${id}-tarjeta.png`, "image/png", await tarjeta({ tema, foto_url: await foto(), cinta: { texto: e.publico === "talleres" ? "Para talleres" : "HETNA CNC" }, titulo: p.titulo, cta: e.publico === "talleres" ? "Recibe trabajos sin comisión" : "Cotiza tu pieza", liga: ligaT }))
+    const tarj = await subir(scope, `fabrica-${id}-tarjeta.png`, "image/png", await tarjeta({ tema, foto_url: await foto(), cinta: { texto: e.publico === "talleres" ? "Para talleres" : "HETNA CNC" }, titulo: p.titulo, cta: e.publico === "talleres" ? "Recibe trabajos, cotiza gratis" : "Cotiza tu pieza", liga: ligaT }))
     await knex(T_POST).where({ id: pt }).update({ medios: JSON.stringify([{ url: tarj, tipo: "imagen" }]) })
     piezas.posts.push(pt)
 
     // 3) Cortos (si hay FFmpeg). Con RunPod llevan voz; si falla, salen sin voz.
     const idioma = idiomaDe(mercado)
-    const cierreTxt = e.publico === "talleres" ? "¿Tienes taller? Recibe trabajos sin comisión" : "¿Necesitas algo así? Cotízalo en HETNA"
+    const cierreTxt = e.publico === "talleres" ? "¿Tienes taller? Recibe trabajos y cotiza gratis" : "¿Necesitas algo así? Cotízalo en HETNA"
     let voces: any[] = []
     if (ffmpegDisponible() && runpodListo() && e.voz !== "ninguna") {
       try {
@@ -434,7 +434,7 @@ export async function tarjetasAutomaticas(scope: any, logger?: any) {
         ficha
           ? { cinta: ficha.cinta, titulo: ficha.titulo, datos: ficha.datos, sub: ficha.sub, cta: ficha.cta }
           : p.origen === "licitacion"
-          ? { cinta: { texto: "Se busca taller" }, titulo: p.titulo, sub: lineaDe(p.texto_base, "📍") || undefined, cta: "Envía tu propuesta sin comisión" }
+          ? { cinta: { texto: "Se busca taller" }, titulo: p.titulo, sub: lineaDe(p.texto_base, "📍") || undefined, cta: "Regístrate gratis y cotiza" }
           : p.origen === "taller"
             ? { cinta: { texto: "Nuevo taller en HETNA", tono: "oro" }, titulo: p.titulo, sub: lineaDe(p.texto_base, "📍") || undefined, cta: "Conoce sus trabajos y cotiza" }
             : p.origen === "producto"

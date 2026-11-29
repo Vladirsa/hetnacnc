@@ -93,7 +93,7 @@ export function mensajeTaller(d: PiezaGrupo): string {
     `Hola, vi que ofreciste fabricar ${d.pieza ? `el ${d.pieza.toLowerCase()}` : "la pieza"} en el grupo${lugar}. ` +
     "Soy Vladimir, de HETNA CNC: una plataforma mexicana donde los clientes publican piezas así (con medidas y archivo) y les llegan sólo a los talleres de su zona. " +
     "Registrarte y publicar es gratis; sólo pagas 6% cuando vendes, y cobras protegido con Mercado Pago. " +
-    "Los primeros 30 talleres verificados quedan como Taller fundador, con 6 meses del plan Pro gratis. " +
+    "Los primeros 30 talleres verificados quedan como Taller fundador, con 3 meses del plan Pro gratis y después el plan Taller a $299 al mes de por vida. " +
     `¿Te interesa? ${STORE_URL}/mx/talleres/unete?utm_source=facebook_grupo&utm_medium=messenger`
   )
 }

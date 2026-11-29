@@ -3,6 +3,8 @@
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useState } from "react"
 
+import { InvitaCafe } from "@/components/hetna/cafe/InvitaCafe"
+import { OfertasHetna } from "@/components/hetna/cafe/OfertasHetna"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import {
   descargarArchivoGratis,
@@ -33,9 +35,13 @@ export function DescargarGratis({ productId }: { productId: string }) {
   const [bajando, setBajando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sinSesion, setSinSesion] = useState(false)
+  const [descargado, setDescargado] = useState(false)
+  // A dónde regresar después de entrar o crear la cuenta: esta misma ficha
+  const [volver, setVolver] = useState("")
 
   useEffect(() => {
     let vivo = true
+    setVolver(encodeURIComponent(window.location.pathname))
     miCupoDeDescargas().then((e) => {
       if (vivo) setEstado(e)
     })
@@ -51,6 +57,7 @@ export function DescargarGratis({ productId }: { productId: string }) {
     setBajando(false)
     if (r.ok) {
       setEstado(r.estado)
+      setDescargado(true)
       // La liga es de B2 y trae el nombre del archivo: el navegador la baja
       // sin salir de la ficha.
       window.location.href = r.url
@@ -81,13 +88,16 @@ export function DescargarGratis({ productId }: { productId: string }) {
         {pedirCuenta ? (
           <>
             <LocalizedClientLink
-              href="/login"
+              href={volver ? `/login?volver=${volver}` : "/login"}
               className="w-full rounded-sm bg-[#C2560A] py-3.5 text-center text-[16px] font-bold text-white hover:bg-[#A84A08]"
             >
               <T>Entrar para descargar</T>
             </LocalizedClientLink>
             <p className="text-center text-[13px] text-[#6B6A63]">
-              <T>¿No tienes cuenta? Es gratis y es la misma de la tienda.</T>
+              <T>¿No tienes cuenta? Es gratis y es la misma de la tienda.</T>{" "}
+              <LocalizedClientLink href={volver ? `/register?volver=${volver}` : "/register"} className="font-semibold text-[#B34D07] hover:underline">
+                <T>Crear cuenta gratis</T>
+              </LocalizedClientLink>
             </p>
           </>
         ) : (
@@ -113,6 +123,10 @@ export function DescargarGratis({ productId }: { productId: string }) {
         )}
 
         {error && !sinCupo && <p className="text-[13px] font-semibold text-[#9B3225]">{error}</p>}
+
+        {/* Después de bajar el archivo: el café, por si quiere apoyar */}
+        {descargado && <OfertasHetna origen="diseno" />}
+        {descargado && <InvitaCafe variante="tarjeta" />}
       </div>
     </div>
   )

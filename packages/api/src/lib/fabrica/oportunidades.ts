@@ -136,14 +136,14 @@ export async function radarEstado(scope: any, logger?: any) {
   const url = `${STORE_URL}/mx/trabajos${e ? `?estado=${encodeURIComponent(e.estado)}` : ""}`
   return publicarDato(scope, {
     tipo: "radar_estado", ref: lugar, titulo: `${lugar}: ${plural(total, "solicitud abierta", "solicitudes abiertas")}`, url, tema: temaDe(filas[0]?.[0] || "taller"),
-    texto: `${lugar}: ${plural(total, "solicitud CNC abierta", "solicitudes CNC abiertas")} hoy en HETNA.\n\n${filas.map(([k, v]) => `• ${k}: ${v}`).join("\n")}\n\n¿Tienes taller? Cotiza gratis, sin comisión: {{liga}}\n\nMándaselo a un taller que ande buscando trabajo.`,
-    tarjeta: { cinta: "Trabajo para talleres", titulo: `${lugar}: ${plural(total, "solicitud CNC abierta", "solicitudes CNC abiertas")}`, datos: filas, cta: "Cotiza gratis, sin comisión" },
+    texto: `${lugar}: ${plural(total, "solicitud CNC abierta", "solicitudes CNC abiertas")} hoy en HETNA.\n\n${filas.map(([k, v]) => `• ${k}: ${v}`).join("\n")}\n\n¿Tienes taller? Regístrate y cotiza gratis: {{liga}}\n\nMándaselo a un taller que ande buscando trabajo.`,
+    tarjeta: { cinta: "Trabajo para talleres", titulo: `${lugar}: ${plural(total, "solicitud CNC abierta", "solicitudes CNC abiertas")}`, datos: filas, cta: "Regístrate y cotiza gratis" },
     cuadros: [
       { cinta: "Para talleres CNC", numero: String(total), etiqueta: `${total === 1 ? "solicitud abierta" : "solicitudes abiertas"} hoy en ${lugar}` },
       { cinta: lugar, etiqueta: "¿Qué están pidiendo?", filas },
       { cinta: "HETNA CNC", numero: "0%", etiqueta: "de comisión por cotizar y ganar el trabajo" },
     ],
-    frases: [`${lugar}: ${plural(total, "solicitud abierta", "solicitudes abiertas")} hoy.`, `Piden ${filas.slice(0, 3).map(([k]) => k.toLowerCase()).join(", ")}.`, "Cotizas gratis y sin comisión."],
+    frases: [`${lugar}: ${plural(total, "solicitud abierta", "solicitudes abiertas")} hoy.`, `Piden ${filas.slice(0, 3).map(([k]) => k.toLowerCase()).join(", ")}.`, "Registrarte y cotizar es gratis."],
     cierre: "Entra y cotiza hoy",
   }, logger)
 }

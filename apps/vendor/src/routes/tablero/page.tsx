@@ -1313,18 +1313,40 @@ function PrimerProducto() {
 // de los Términos para vendedores). Plegada para no estorbar el tablero.
 type GrupoTarifas = { id: string; titulo: string; texto?: string; filas: { concepto: string; precio: string; nota?: string }[] }
 
+type MiComision = { pct: number; promo: boolean; hasta: string | null; despues: number; fundador: boolean }
+
 function Tarifas() {
   const [grupos, setGrupos] = useState<GrupoTarifas[] | null>(null)
+  const [mia, setMia] = useState<MiComision | null>(null)
   useEffect(() => {
     fetch("/vendor/hetna-tarifas", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setGrupos(d?.grupos || []))
+      .then((d) => {
+        setGrupos(d?.grupos || [])
+        setMia(d?.mi_comision || null)
+      })
       .catch(() => setGrupos([]))
   }, [])
   if (!grupos?.length) return null
   return (
     <div style={S.card}>
       <h2 style={S.h2}><T>Precios y comisiones de HETNA</T></h2>
+      {/* Comisión de bienvenida (lib/comision-promo.ts): lo que paga HOY este taller */}
+      {mia && (
+        <p style={{ margin: "6px 0 10px", padding: "10px 12px", borderRadius: 8, background: mia.promo ? "#FDEEE1" : "#F3F1EA", fontSize: 14 }}>
+          {mia.promo ? (
+            <>
+              <b><T>Tu comisión de bienvenida:</T> {mia.pct}%</b> <T>por venta hasta el</T>{" "}
+              {new Date(mia.hasta as string).toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" })}
+              {mia.fundador ? <> (<T>taller fundador</T>)</> : null}. <T>Después,</T> {mia.despues}%.
+            </>
+          ) : (
+            <>
+              <b><T>Tu comisión por venta:</T> {mia.pct}%</b>
+            </>
+          )}
+        </p>
+      )}
       <p style={S.nota}>
         <T>Lo que cuesta cada servicio. Es la misma lista de los</T><T>{" "}</T>
         <a href="https://hetnacnc.com/mx/terminos-vendedores#tarifas" target="_blank" rel="noreferrer" style={{ color: "#B34D07" }}>

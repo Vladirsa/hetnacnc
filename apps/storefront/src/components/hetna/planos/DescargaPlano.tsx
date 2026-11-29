@@ -3,6 +3,7 @@
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useState } from "react"
 
+import { AvisoCafeDescargas } from "@/components/hetna/cafe/AvisoCafeDescargas"
 import { pedirPlanoCorreo } from "@/lib/planos/acciones"
 
 const LLAVE = "hetna_planos_correo"
@@ -10,9 +11,12 @@ const LLAVE = "hetna_planos_correo"
 // Descarga del plano: primero el correo (con permiso), luego PDF (imprimir la
 // lámina) y DXF para router CNC. El correo queda guardado en este navegador
 // para no pedirlo otra vez en los demás planos.
-export default function DescargaPlano({ slug, nombre, dxfs }: { slug: string; nombre: string; dxfs: { nombre: string; dxf: string }[] }) {
+// Descargar pide cuenta (gratis): sin sesión, invitación a entrar o crearla y
+// de regreso al mismo plano con sus medidas.
+export default function DescargaPlano({ slug, nombre, dxfs, conCuenta = false, correo = "", locale = "mx" }: { slug: string; nombre: string; dxfs: { nombre: string; dxf: string }[]; conCuenta?: boolean; correo?: string; locale?: string }) {
   const [listo, setListo] = useState(false)
-  const [email, setEmail] = useState("")
+  const [email, setEmail] = useState(correo)
+  const [volver, setVolver] = useState(encodeURIComponent(`/${locale}/planos/${slug}`))
   const [acepta, setAcepta] = useState(false)
   const [promos, setPromos] = useState(false)
   const [trampa, setTrampa] = useState("")
@@ -20,6 +24,11 @@ export default function DescargaPlano({ slug, nombre, dxfs }: { slug: string; no
   const [error, setError] = useState("")
 
   useEffect(() => {
+    setVolver(encodeURIComponent(window.location.pathname + window.location.search))
+  }, [])
+
+  useEffect(() => {
+    if (!conCuenta) return
     try {
       const guardado = localStorage.getItem(LLAVE)
       if (guardado) {
@@ -32,7 +41,7 @@ export default function DescargaPlano({ slug, nombre, dxfs }: { slug: string; no
         }
       }
     } catch {}
-  }, [slug])
+  }, [slug, conCuenta])
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault()
@@ -56,6 +65,19 @@ export default function DescargaPlano({ slug, nombre, dxfs }: { slug: string; no
 
   const boton = "inline-flex items-center rounded-[12px] px-5 py-3 text-[15px] font-bold"
 
+  if (!conCuenta) {
+    return (
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#E7E4DC] bg-white p-5 print:hidden" data-testid="plano-pide-cuenta">
+        <p className="m-0 text-[16px] font-bold text-[#142033]"><T>Crea tu cuenta gratis para bajar este plano</T></p>
+        <p className="m-0 text-[13px] text-[#6B6A63]"><T>Con tu cuenta bajas el PDF y el DXF para router CNC, y guardas tus diseños.</T></p>
+        <div className="flex flex-wrap gap-2">
+          <a href={`/${locale}/register?volver=${volver}`} className={`${boton} bg-[#FF6A1A] text-white`}><T>Crear cuenta gratis</T></a>
+          <a href={`/${locale}/login?volver=${volver}`} className={`${boton} border border-[#142033] text-[#142033]`}><T>Ya tengo cuenta</T></a>
+        </div>
+      </div>
+    )
+  }
+
   if (listo) {
     return (
       <div className="flex flex-col gap-3 rounded-2xl border border-[#E7E4DC] bg-white p-5 print:hidden">
@@ -69,6 +91,8 @@ export default function DescargaPlano({ slug, nombre, dxfs }: { slug: string; no
           ))}
         </div>
         <p className="m-0 text-[13px] text-[#6B6A63]"><T>El DXF trae las piezas ya acomodadas en hojas de 2440 × 1220 mm, una capa por letra de la lista de corte.</T></p>
+        {/* "Invítanos un café" después de bajar el DXF */}
+        <AvisoCafeDescargas origen="plano" />
       </div>
     )
   }

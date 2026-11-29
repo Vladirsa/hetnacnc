@@ -55,7 +55,7 @@ export const TEMAS_PROGRAMADOS: { id: string; tema: string; cierre: number }[] =
   { id: "polea-gt2", tema: "Poleas GT2 y acopladores de ejes: cómo elegir dientes, barreno y ancho de banda para tu impresora 3D o tu CNC", cierre: 4 },
   { id: "plantillas-carpinteria", tema: "Tres plantillas que ahorran tiempo en carpintería: bisagra de cazoleta de 35 mm, guía de jaladeras y escuadra de armado", cierre: 4 },
   { id: "trofeos", tema: "Trofeos y medallas para tu evento o empresa: base impresa en 3D y placa de acrílico cortada en láser con tu logo", cierre: 0 },
-  { id: "ferulas", tema: "Férulas termoformables impresas en 3D: cómo se imprimen planas y se moldean con calor, y por qué las debe indicar y colocar un profesional", cierre: 4 },
+  { id: "ferulas", tema: "Férulas impresas en 3D a la medida para personas, perros y gatos: con la forma del cuerpo en 2 o 3 piezas o planas para moldear con calor, y por qué las debe indicar y colocar un profesional", cierre: 4 },
 ]
 export const FRASE_FINAL = "*Guarda este video* y síguenos para el siguiente."
 export const FRASE_FINAL_LARGO = "Si te sirvió, *suscríbete* y déjanos en los comentarios qué tema quieres para el siguiente video."

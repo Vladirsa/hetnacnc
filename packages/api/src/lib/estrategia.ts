@@ -45,7 +45,7 @@ export const PUBLICOS: Publico[] = [
   {
     clave: "talleres", nombre: "Talleres", objetivo: "que se registren", destino: "/mx/talleres/unete",
     pilares: [
-      "Oportunidades de trabajo en tu estado", "Cómo ganar licitaciones sin comisión", "Talleres destacados del ranking", "Tips de máquinas, materiales y procesos", "Cuánto cobrar por tu trabajo",
+      "Oportunidades de trabajo en tu estado", "Cómo ganar más licitaciones", "Talleres destacados del ranking", "Tips de máquinas, materiales y procesos", "Cuánto cobrar por tu trabajo",
       // Novedades de HETNA (temas que el dueño quiere desarrollar con talleres, proveedores y clientes)
       "Mejoras nuevas de HETNA y cómo te ayudan", "La calculadora CNC: qué calcula y cómo usarla en tu taller", "Vende diseños y productos digitales en HETNA (subirlos es fácil)",
       "Envíos más baratos y rápidos desde HETNA", "Facturación y verificación: por qué un taller verificado vende más", "Lo básico que necesita un taller para recibir trabajo por internet",
@@ -84,24 +84,24 @@ export const PUBLICOS: Publico[] = [
 // ---------------------------------------------------------------------
 // Mapa emocional (fórmula del dueño, 11 nov 2026): cada publicación vende una
 // emoción. Se escribe a la aspiración, no a la condición de quien la ve; sólo
-// se promete lo verificable (trabajo disponible, sin comisión, talleres
+// se promete lo verificable (trabajo disponible, cotizar gratis, talleres
 // verificados, cotizar gratis): nada de "hazte rico" ni cifras de ganancias, y
 // nada dirigido a menores ("sueños" = jóvenes emprendedores y padres).
 // ---------------------------------------------------------------------
 
 export type Emocion = { clave: string; nombre: string; publicos: string[]; como: string; prueba: string }
 export const EMOCIONES: Emocion[] = [
-  { clave: "deseo", nombre: "Deseo", publicos: ["talleres", "proveedores"], como: "el taller con trabajos que dan orgullo, la máquina que no para, clientes que regresan", prueba: "solicitudes reales de clientes y cotizar sin comisión" },
+  { clave: "deseo", nombre: "Deseo", publicos: ["talleres", "proveedores"], como: "el taller con trabajos que dan orgullo, la máquina que no para, clientes que regresan", prueba: "solicitudes reales de clientes y cotizar gratis" },
   { clave: "belleza", nombre: "Belleza", publicos: ["clientes_particulares"], como: "piezas y diseños bonitos: decoración, regalos personalizados, acabados que lucen", prueba: "trabajos reales de talleres y diseños de la tienda" },
   { clave: "tranquilidad", nombre: "Tranquilidad", publicos: ["clientes_particulares", "clientes_empresa"], como: "encargar sin miedo: taller verificado, condiciones claras, todo por escrito", prueba: "talleres verificados, reseñas reales y contrato SafeDeal opcional" },
   { clave: "suenos", nombre: "Sueños", publicos: ["talleres", "clientes_particulares"], como: "emprender con una máquina, convertir una idea en negocio, el primer cliente", prueba: "registro gratis, calculadora y diseños para empezar" },
   { clave: "seguridad", nombre: "Seguridad", publicos: ["clientes_empresa", "proveedores"], como: "proveedores confiables para producir sin sorpresas: calidad, plazos y respaldo", prueba: "ranking por evaluaciones reales, certificaciones y SafeDeal" },
-  { clave: "esperanza", nombre: "Esperanza", publicos: ["talleres", "proveedores"], como: "empezar con poco y crecer: oportunidades cerca, sin pagar por entrar", prueba: "registro gratis, sin comisión y solicitudes abiertas en su estado" },
+  { clave: "esperanza", nombre: "Esperanza", publicos: ["talleres", "proveedores"], como: "empezar con poco y crecer: oportunidades cerca, sin pagar por entrar", prueba: "registro gratis, cotizar gratis y solicitudes abiertas en su estado" },
 ]
 export const REGLAS_EMOCION =
   "Cada pieza transmite UNA emoción del mapa emocional de HETNA y la muestra con una escena o historia (no la nombra). " +
   "Se escribe a la aspiración, nunca a la condición de quien la ve (no 'si eres pobre', no 'para mujeres'). " +
-  "Sólo se promete lo verificable: trabajo disponible, cotizar gratis, sin comisión, talleres verificados; prohibido prometer riqueza, ingresos o cifras de ganancias. " +
+  "Sólo se promete lo verificable: trabajo disponible, registro y cotización gratis, talleres verificados (nunca «sin comisión» para talleres: desde el 13 dic 2026 hay 1% en licitaciones); prohibido prometer riqueza, ingresos o cifras de ganancias. " +
   "Nada dirigido a menores de edad: 'sueños' es para jóvenes emprendedores y para padres que apoyan a sus hijos."
 export const emocionesDe = (publico: string) => EMOCIONES.filter((e) => e.publicos.includes(publico))
 
@@ -373,7 +373,7 @@ async function ideaPara(slot: any, cfg: ConfigEstrategia, contexto: string, logg
   const plantilla =
     publico.clave === "comunidad"
       ? `${slot.pilar}\n\n¿A ti te ha pasado? Cuéntanos en comentarios. 👇`
-      : `${slot.pilar}\n\n${publico.objetivo === "que se registren" ? "¿Tienes taller CNC? Recibe solicitudes de trabajo sin comisión:" : "Cotiza tu pieza en HETNA CNC:"} {{liga}}`
+      : `${slot.pilar}\n\n${publico.objetivo === "que se registren" ? "¿Tienes taller CNC? Recibe solicitudes de trabajo y cotiza gratis:" : "Cotiza tu pieza en HETNA CNC:"} {{liga}}`
   if (!iaSocial()) return { texto: plantilla, ia: false }
   try {
     ia ??= new Anthropic()
@@ -402,7 +402,7 @@ async function ideaPara(slot: any, cfg: ConfigEstrategia, contexto: string, logg
         "Incluye la marca {{liga}} donde va la liga. Sin teléfonos ni correos. " +
         "Diseño que funciona (docs/investigacion-disenos-virales.md): primera línea de máximo 8 palabras que se entienda sola y, si hay un dato real en el contexto, con número; " +
         "habla de un estado o proceso concreto cuando el contexto lo permita; una sola llamada a la acción; pide que lo manden a quien lo necesita (nunca 'comenta SÍ' ni 'etiqueta a'); " +
-        "a talleres muéstrales la necesidad del cliente (trabajo disponible, sin comisión) y a clientes que ya hay talleres listos para cotizar. " +
+        "a talleres muéstrales la necesidad del cliente (trabajo disponible, registro y cotización gratis) y a clientes que ya hay talleres listos para cotizar. " +
         "Público Comunidad: habla del lado humano de emprender un taller con empatía o humor (personifica el problema, situaciones que todos reconocen) y termina con una pregunta para que comenten; nada de vender. " +
         REGLAS_EMOCION + " " +
         "Temas de salud mental (depresión, ansiedad, abuso): con respeto, sin diagnósticos ni consejos médicos, sin burla; invita a buscar apoyo y, en México, menciona la Línea de la Vida 800 911 2000.",
@@ -443,7 +443,7 @@ async function contextoReal(knex: any) {
   const { guiaParaPrompt } = require("./referencias")
   const guia = await guiaParaPrompt(knex)
   if (guia) partes.push(guia.trim())
-  partes.push("HETNA no cobra comisión en licitaciones; los talleres pueden estar verificados y tener certificaciones; hay ranking público por evaluaciones reales; contratos SafeDeal opcionales.")
+  partes.push("Cotizar es gratis para los talleres y el cliente no paga comisión; los talleres pueden estar verificados y tener certificaciones; hay ranking público por evaluaciones reales; contratos SafeDeal opcionales.")
   return partes.join("\n")
 }
 
