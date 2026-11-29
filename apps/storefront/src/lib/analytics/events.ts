@@ -225,7 +225,7 @@ export function trackPurchase(
 }
 
 // Herramientas de diseño y CAM (/cam/*, /disenar/*): qué se usa y qué termina
-// en dinero. Un solo evento con la herramienta (la ruta) y la acción:
+// en dinero. Evento herramienta_<acción> con la herramienta (la ruta):
 //   cam        lo pasó al CAM 2D o 3D (siguiente paso para quien maquina)
 //   maquilar   lo mandó al cotizador para que un taller lo haga (venta)
 //   descarga   bajó los archivos de corte pagando créditos (venta)
@@ -235,6 +235,8 @@ export type AccionHerramienta = 'cam' | 'maquilar' | 'descarga' | 'ia'
 export function trackHerramienta(accion: AccionHerramienta, herramienta?: string) {
   if (typeof window === 'undefined') return
   const h = herramienta || window.location.pathname.replace(/^\/[a-z]{2}(?=\/)/, '').replace(/^\//, '') || 'inicio'
-  gtagEvent('herramienta_cam', { herramienta: h, accion })
+  // Un nombre por acción: así en GA4 se marcan como conversión sólo
+  // herramienta_maquilar y herramienta_descarga (las que son venta).
+  gtagEvent(`herramienta_${accion}`, { herramienta: h })
   if (window.fbq) window.fbq('trackCustom', 'HerramientaCam', { herramienta: h, accion })
 }

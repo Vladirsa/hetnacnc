@@ -46,7 +46,7 @@ export const CIERRES = [
   { titulo: "Calculadora CNC gratis", sub: "RPM, avance y potencia", voz: "Calcula RPM, avance y potencia gratis con la calculadora de hetnacnc.com.", ruta: "/mx/calculadora-cnc" },
   { titulo: "Diséñala gratis a tu medida", sub: "3D Studio · o un taller te la imprime", voz: "En hetnacnc.com la diseñas gratis a tu medida en el 3D Studio, o un taller te la imprime y te la manda.", ruta: "/mx/disenar" },
   { titulo: "Diseña tu mueble gratis", sub: "Despiece y hojas · o un taller te lo corta", voz: "En hetnacnc.com diseñas tu mueble gratis con su despiece, y un taller te lo corta y te lo manda.", ruta: "/mx/cam/muebles" },
-  { titulo: "Tu dibujo en relieve 3D", sub: "CAM Studio gratis · o un taller lo talla", voz: "En hetnacnc.com conviertes tu dibujo en relieve 3D gratis, y un taller te lo talla en madera.", ruta: "/mx/cam/relieve" },
+  { titulo: "Tu dibujo en relieve 3D", sub: "CAM Studio · listo para tallar en CNC", voz: "En hetnacnc.com conviertes tu dibujo en relieve 3D gratis y lo pasas al CAM para tallarlo.", ruta: "/mx/cam/relieve" },
 ]
 
 // Temas programados (27 nov 2026): el explicativo diario los toma en orden, uno por día,
@@ -61,7 +61,7 @@ export const TEMAS_PROGRAMADOS: { id: string; tema: string; cierre: number }[] =
   { id: "cocina-melamina", tema: "Cómo diseñar tu cocina integral de melamina: medidas estándar de gabinetes bajos y altos, el despiece y cuántas hojas de 2.44 × 1.22 vas a necesitar", cierre: 5 },
   { id: "cama-cajones", tema: "Cama con cajones al pie: cómo ganar espacio en la recámara, qué correderas usar y cómo sale el despiece de cada tabla", cierre: 5 },
   { id: "relieve-3d", tema: "Cómo pasar un logo o un dibujo a relieve 3D para tallarlo en CNC: perfil domo, redondo y bisel, y cuándo usar cada uno", cierre: 6 },
-  { id: "stand-expo", tema: "Stands y exhibidores desarmables para expos y tiendas: mostrador, mampara y góndola cortados en CNC que se arman sin herramienta", cierre: 5 },
+  { id: "stand-expo", tema: "Stands y exhibidores desarmables para expos y tiendas: mostrador, mampara y góndola cortados en CNC con uniones desarmables", cierre: 5 },
 ]
 export const FRASE_FINAL = "*Guarda este video* y síguenos para el siguiente."
 export const FRASE_FINAL_LARGO = "Si te sirvió, *suscríbete* y déjanos en los comentarios qué tema quieres para el siguiente video."

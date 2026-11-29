@@ -56,7 +56,7 @@ export const PROGRAMAS: Programa[] = [
     meta: "Gabinetes, roperos, libreros, cómodas y burós a tu medida: despiece, lista de corte con canto, acomodo en hojas y DXF para CNC.",
     intro:
       "Elige un mueble del catálogo o de la biblioteca de cocina, cambia ancho, alto y fondo, y sale el despiece completo: cada pieza con su medida, canto, barrenos de herrajes y ranura de fondo, acomodadas en hojas de 2440 × 1220 para gastar menos material.",
-    herramienta: { nombre: "Muebles de melamina", href: "/cam/muebles", boton: "Hacer mi despiece gratis" },
+    herramienta: { nombre: "Muebles de melamina", href: "/cam/muebles?modo=avanzado", boton: "Hacer mi despiece gratis" },
     pasos: [
       { t: "Elige el mueble", d: "Gabinete bajo o alto, alacena, ropero, librero, cómoda, buró, zapatera o mueble de TV." },
       { t: "Ponle tus medidas", d: "Ancho, alto, fondo, grosor del tablero, repisas, cajones, puertas y herrajes." },
@@ -154,7 +154,7 @@ export const PROGRAMAS: Programa[] = [
     meta: "Saca los planos de taller con vistas acotadas, la lista de corte, etiquetas con QR y el presupuesto en PDF para tu cliente.",
     intro:
       "Del mismo diseño salen los planos de taller (vistas de frente, lado y planta acotadas, lista de corte y un plano por pieza con sus barrenos), etiquetas con QR para cada pieza y el presupuesto para tu cliente con tu margen.",
-    herramienta: { nombre: "Muebles y cocinas", href: "/cam/muebles", boton: "Hacer mi presupuesto" },
+    herramienta: { nombre: "Muebles y cocinas", href: "/cam/muebles?modo=avanzado", boton: "Hacer mi presupuesto" },
     pasos: [
       { t: "Diseña el mueble o la cocina", d: "Con tus medidas, material y herrajes." },
       { t: "Pon tus precios", d: "Precio por hoja, por metro de canto, herrajes, mano de obra y utilidad." },
@@ -208,7 +208,7 @@ PROGRAMAS.push(
     pasos: [
       { t: "Trae tu diseño", d: "Desde el diseñador de vectores o abriendo un DXF, SVG o .hetna con formas cerradas." },
       { t: "Dale perfil a cada forma", d: "Domo, redondo, ángulo o plano; altura, base y cómo se combina con lo demás. Espesor del bloque, suavizado y calidad." },
-      { t: "Tállalo", d: "Descarga el STL o mándalo al CAM 3D para el desbaste y el acabado con fresa de bola, o pídeselo a un taller." },
+      { t: "Tállalo", d: "Descarga el STL o mándalo al CAM 3D para el desbaste y el acabado con fresa de bola." },
     ],
     incluye: [
       "Perfiles domo, redondo, ángulo (bisel) y plano por componente",
@@ -218,10 +218,10 @@ PROGRAMAS.push(
       "STL listo para el CAM 3D",
       "Guardar el proyecto en tu cuenta",
     ],
-    precio: "Hacer el relieve, verlo y descargar el STL es gratis.",
+    precio: "Hacer el relieve y verlo en 4 vistas es gratis.",
     preguntas: [
       { p: "¿Qué archivo necesito?", r: "Formas cerradas: las que dibujas en el diseñador de vectores, o un DXF o SVG. Las líneas abiertas no levantan relieve." },
-      { p: "¿Cómo se talla?", r: "En el CAM 3D eliges desbaste y acabado con fresa de bola; si no tienes máquina, un taller de HETNA te lo puede tallar." },
+      { p: "¿Cómo se talla?", r: "En el CAM 3D eliges desbaste y acabado con fresa de bola; si no tienes máquina, puedes pedir que un taller de HETNA te cotice la pieza." },
       { p: "¿Puedo grabar en vez de levantar?", r: "Sí: con «Restar (grabar)» la forma baja desde la cara de arriba del bloque." },
     ],
     palabras: ["relieve 3d cnc", "logo en relieve", "tallado cnc", "stl para router", "artcam alternativa"],
@@ -234,7 +234,7 @@ PROGRAMAS.push(
       "Elige el mueble de recámara, ponle la medida de tu colchón o de tu pared y sale completo en 3D con su despiece: cama con cabecera, cama con 1 a 3 cajones grandes al pie, litera, ropero, clóset, cómoda, buró, tocador y zapatera, con el estilo y el frente que quieras.",
     herramienta: { nombre: "Muebles de recámara", href: "/cam/muebles", boton: "Diseñar mi mueble gratis" },
     pasos: [
-      { t: "Elige el mueble", d: "Recámara: cama, cama con cajones, litera, ropero, clóset, cómoda, buró, tocador o zapatera. También puedes describirlo y la IA lo arma." },
+      { t: "Elige el mueble", d: "Recámara: cama, cama con cajones, litera, ropero, clóset, cómoda, buró, tocador o zapatera." },
       { t: "Pon tus medidas y estilo", d: "Ancho y largo del colchón, alto de la cabecera, número de cajones; estilo, material, jaladera y diseño del frente." },
       { t: "Fabrícalo", d: "Ve el despiece y el acomodo en hojas gratis; baja los archivos con créditos o mándalo a maquilar con un taller." },
     ],
