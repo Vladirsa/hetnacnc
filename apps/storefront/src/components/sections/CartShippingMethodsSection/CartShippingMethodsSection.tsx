@@ -1,6 +1,8 @@
 'use client';
 
 import { tipoFicha } from '@/lib/hetna/tipo-ficha';
+import { filterValidCartItems } from '@/lib/helpers/filter-valid-cart-items';
+import { ListaCompacta } from '@/components/sections/CartReview/ListaCompacta';
 import { T } from "@/components/hetna/i18n/Idioma"
 import { Fragment, useEffect, useRef, useState, useTransition, type FC } from 'react';
 
@@ -82,7 +84,10 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
   const router = useRouter();
   const pathname = usePathname();
 
-  const isOpen = searchParams.get('step') === 'delivery';
+  // Estilo AliExpress: el envío se elige en la misma página en cuanto hay
+  // dirección (ya no es un paso que se abre y se cierra).
+  const hayDireccion = Boolean(cart?.shipping_address?.postal_code && cart?.shipping_address?.address_1);
+  const isOpen = hayDireccion;
 
   // Perfil de envío de las ofertas de cada taller en el carrito (misma regla que
   // perfilValido en api/store/envio-perfil/middlewares.ts). Una opción de
@@ -296,169 +301,105 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
   // se dice aquí mismo y no sólo en el resumen de la derecha.
   const faltaElegir = !allSellersHaveMethod
 
-  return (
-    <PasoCheckout
-      numero={2}
-      titulo="Envío"
-      listo={(cart.shipping_methods?.length ?? 0) > 0 && !isOpen}
-      onEditar={isEditEnabled ? handleEdit : undefined}
-      alerta={
-        isOpen && faltaElegir && filteredGroupedBySellerId.length > 0
-          ? filteredGroupedBySellerId.length > 1
-            ? "Elige cómo te envía cada taller. Son envíos distintos porque cada pieza sale de un taller distinto."
-            : "Falta elegir cómo te lo enviamos. Sin eso no se puede calcular el total ni pagar."
-          : undefined
-      }
-    >
-      {isOpen ? (
-        <>
-          <div className="grid">
-            <div data-testid="delivery-options-container">
-              <div className="pb-8 pt-2 md:pt-0">
-                {filteredGroupedBySellerId.length === 0
-                  ? 'Todavía no hay envíos disponibles para tu dirección. Escríbenos y lo resolvemos.'
-                  : filteredGroupedBySellerId.map(key => {
-                      const selectedMethod = getSelectedMethodForSeller(key);
+  const items = filterValidCartItems(cart?.items as any) as HttpTypes.StoreCartLineItem[];
+  const sellerDe = (it: any) => {
+    const o = Array.isArray(it?.offer) ? it.offer[0] : it?.offer;
+    return o?.seller_id || o?.seller?.id || '';
+  };
+  // Renglones de cada taller; si el carrito no trae la oferta (pasa), con un
+  // solo taller van todos ahí
+  const itemsDe = (key: string) => {
+    const propios = items.filter(it => sellerDe(it) === key);
+    return propios.length || filteredGroupedBySellerId.length > 1 ? propios : items;
+  };
+  const precioOpcion = (option: any) =>
+    option.price_type === 'flat' ? option.amount : calculatedPricesMap[option.id];
+  const dinero = (n: number) => convertToLocale({ amount: n, currency_code: cart?.currency_code });
+  const faltaGratis = Math.max(0, 3000 - (cart?.item_subtotal || 0));
+  // "Envío económico" es el nombre guardado en las opciones de cada taller; al
+  // cliente se le dice "Envío estándar", como en /servicios/envios-hetna
+  const nombreEnvio = (n: string) => (/env[ií]o econ[oó]mico/i.test(n) ? 'Envío estándar' : n);
+  const etaEnvio = (n: string) =>
+    /econ[oó]mico|est[aá]ndar/i.test(n) ? 'Llega en 5 a 10 días hábiles'
+    : /express/i.test(n) ? 'Más rápido, con la paquetería express'
+    : /recoger/i.test(n) ? 'Pasas por él al taller'
+    : '';
 
-                      return (
-                      <div
-                        key={key}
-                        className="mb-4"
-                      >
-                        <Heading
-                          level="h3"
-                          className="mb-2"
-                        >
-                          {groupedBySellerId[key][0].seller_name}
-                        </Heading>
-                        <Listbox
-                          value={selectedMethod?.shipping_option_id ?? null}
-                          onChange={value => {
-                            handleSetShippingMethod(value);
-                          }}
-                        >
-                          <div className="relative">
-                            <Listbox.Button
-                              className={clsx(
-                                'text-base-regular relative flex h-12 w-full cursor-default items-center justify-between rounded-lg border bg-component-secondary px-4 text-left focus:outline-none focus-visible:border-gray-300 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-opacity-75 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-300'
-                              )}
-                            >
-                              {({ open }) => (
-                                <>
-                                  <span className="block truncate">
-                                    {selectedMethod?.name ?? 'Elige cómo te lo enviamos'}
-                                  </span>
-                                  <ChevronUpDown
-                                    className={clx('transition-rotate duration-200', {
-                                      'rotate-180 transform': open
-                                    })}
-                                  />
-                                </>
-                              )}
-                            </Listbox.Button>
-                            <Transition
-                              as={Fragment}
-                              leave="transition ease-in duration-100"
-                              leaveFrom="opacity-100"
-                              leaveTo="opacity-0"
-                            >
-                              <Listbox.Options
-                                className="text-small-regular border-top-0 absolute z-20 max-h-60 w-full overflow-auto rounded-lg border bg-white focus:outline-none sm:text-sm"
-                                data-testid="shipping-address-options"
-                              >
-                                {groupedBySellerId[key].map((option: any) => (
-                                  <Listbox.Option
-                                    className="relative cursor-pointer select-none border-b py-4 pl-6 pr-10 hover:bg-gray-50"
-                                    value={option.id}
-                                    key={option.id}
-                                  >
-                                    {option.name}
-                                    {' - '}
-                                    {option.price_type === 'flat' ? (
-                                      convertToLocale({
-                                        amount: option.amount!,
-                                        currency_code: cart?.currency_code
-                                      })
-                                    ) : calculatedPricesMap[option.id] ? (
-                                      convertToLocale({
-                                        amount: calculatedPricesMap[option.id],
-                                        currency_code: cart?.currency_code
-                                      })
-                                    ) : isLoadingPrices ? (
-                                      <Loader />
-                                    ) : (
-                                      '-'
-                                    )}
-                                  </Listbox.Option>
-                                ))}
-                              </Listbox.Options>
-                            </Transition>
-                          </div>
-                        </Listbox>
-                      </div>
-                      );
-                    })}
-                {!!cart?.shipping_methods?.length && (
-                  <div className="flex flex-col">
-                    {cart.shipping_methods?.map(method => (
-                      <CartShippingMethodRow
-                        key={method.id}
-                        method={method}
-                        sellerName={
-                          method.shipping_option_id
-                            ? sellerNameByOptionId.get(method.shipping_option_id)
-                            : undefined
-                        }
-                        currency_code={cart.currency_code}
-                        onRemoveShippingMethod={handleRemoveShippingMethod}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-          <div>
-            <ErrorMessage
-              error={error}
-              data-testid="delivery-option-error-message"
-            />
-            <Button
-              className="px-6 py-2.5"
-              onClick={handleSubmit}
-              disabled={!allSellersHaveMethod || isPendingDeleteRow}
-              loading={isLoadingPrices}
-            >
-              <T>Continuar al pago</T>
-            </Button>
-          </div>
+  return (
+    <section className="rounded-[16px] border border-[#E7E4DC] bg-white p-4 sm:p-5" data-testid="checkout-step-delivery">
+      <h2 className="mb-3 text-[17px] font-bold text-[#1B1B18]"><T>Lo que compras y su envío</T></h2>
+
+      {!hayDireccion || filteredGroupedBySellerId.length === 0 ? (
+        <>
+          <ListaCompacta items={items} moneda={cart?.currency_code} />
+          <p className="mt-3 rounded-[10px] bg-[#F7F6F2] px-3 py-2.5 text-[13px] text-[#44433D]">
+            {!hayDireccion ? (
+              <T>Escribe tu dirección arriba y aquí eliges el envío.</T>
+            ) : isLoadingPrices ? (
+              <span className="inline-flex items-center gap-2"><Loader /> <T>Buscando envíos para tu dirección…</T></span>
+            ) : (
+              <T>Todavía no hay envíos disponibles para tu dirección. Escríbenos y lo resolvemos.</T>
+            )}
+          </p>
         </>
       ) : (
-        <div>
-          <div className="text-small-regular">
-            {cart && (cart.shipping_methods?.length ?? 0) > 0 && (
-              <div className="flex flex-col">
-                {cart.shipping_methods?.map(method => (
-                  <div
-                    key={method.id}
-                    className="mb-4 rounded-md border p-4"
-                  >
-                    <Text className="txt-medium-plus text-ui-fg-base mb-1"><T>Método</T></Text>
-                    <Text className="txt-medium text-ui-fg-subtle">
-                      {method.name}{' '}
-                      {convertToLocale({
-                        amount: method.amount!,
-                        currency_code: cart?.currency_code
-                      })}
-                    </Text>
-                  </div>
-                ))}
+        <div className="flex flex-col gap-5" data-testid="delivery-options-container">
+          {filteredGroupedBySellerId.map(key => {
+            const selected = getSelectedMethodForSeller(key);
+            return (
+              <div key={key}>
+                <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-[#6B6A63]">
+                  <T>Tienda</T>: {groupedBySellerId[key][0].seller_name}
+                </p>
+                <ListaCompacta items={itemsDe(key)} moneda={cart?.currency_code} />
+                <p className="mb-2 mt-4 text-[12px] font-semibold uppercase tracking-wide text-[#6B6A63]"><T>Envío de esta tienda</T></p>
+                <div className="flex flex-col gap-2" role="radiogroup" aria-label="Envío" data-testid="shipping-address-options">
+                  {groupedBySellerId[key].map((option: any) => {
+                    const elegido = selected?.shipping_option_id === option.id;
+                    const monto = precioOpcion(option);
+                    return (
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={elegido}
+                        key={option.id}
+                        disabled={isLoadingPrices || isPendingDeleteRow}
+                        onClick={() => !elegido && handleSetShippingMethod(option.id)}
+                        className={clsx(
+                          'flex w-full items-center gap-3 rounded-[12px] border-[1.5px] px-4 py-3 text-left transition-colors disabled:cursor-wait',
+                          elegido ? 'border-[#C2560A] bg-[#FFF6EC]' : 'border-[#E7E4DC] bg-white hover:border-[#C2560A]'
+                        )}
+                      >
+                        <span className={clsx('h-[18px] w-[18px] shrink-0 rounded-full', elegido ? 'border-[5px] border-[#C2560A]' : 'border-2 border-[#B9B5AA]')} />
+                        <span className="flex-1">
+                          <span className="block text-[14.5px] font-semibold text-[#1B1B18]">{nombreEnvio(option.name)}</span>
+                          {etaEnvio(option.name) && <span className="block text-[12.5px] text-[#6B6A63]">{etaEnvio(option.name)}</span>}
+                        </span>
+                        <span className="text-[14.5px] font-bold text-[#111]">
+                          {monto === undefined || monto === null || isNaN(Number(monto)) ? (
+                            isLoadingPrices ? <Loader /> : '—'
+                          ) : Number(monto) === 0 ? (
+                            <span className="text-[#17803F]"><T>Gratis</T></span>
+                          ) : (
+                            dinero(Number(monto))
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            )}
-          </div>
+            );
+          })}
+          {faltaGratis > 0 && (
+            <p className="text-[13px] text-[#44433D]">
+              💡 <T>Agrega</T> {dinero(faltaGratis)} <T>más y tu envío estándar es</T> <b className="text-[#17803F]"><T>gratis</T></b>.
+            </p>
+          )}
         </div>
       )}
-    </PasoCheckout>
+      <ErrorMessage error={error} data-testid="delivery-option-error-message" />
+    </section>
   );
 };
 
