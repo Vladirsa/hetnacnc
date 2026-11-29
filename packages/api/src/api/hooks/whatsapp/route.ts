@@ -8,6 +8,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { T_WA, bajarMediaWhatsapp, enviarTexto, esPropio, mensajeEntrante, normalizarNumero } from "../../../lib/whatsapp"
 import { PREFIJO_AUDIO, proveedorOido, transcribirAudio } from "../../../lib/whatsapp-voz"
+import { describirArchivo } from "../../../lib/whatsapp-archivo-ia"
 import { ponerAlDiaPedidos } from "../../../lib/whatsapp-pedidos"
 import { fijarContenedor, intentarResponder, pausarChat } from "../../../lib/whatsapp-bot"
 import { tokenValido } from "../../../lib/social-hub-token"
@@ -96,8 +97,12 @@ async function procesarMensaje(scope: any, knex: any, logger: any, m: any): Prom
     if (m.tipo === "imagen" || m.tipo === "documento") {
       const a = await guardarArchivoWhatsapp(knex, m, logger).catch((e: Error) => { logger.warn(`[wa-archivo] ${e.message}`); return { manejado: false } })
       if (a.manejado) return { manejado: true, accion: "archivo" }
-      // Sin solicitud todavía: el Agente sabe que mandó un archivo (se pega al registrarla)
-      if (!m.texto) m.texto = `(Envió el archivo ${nombreArchivoWa(m)})`
+      // Sin solicitud todavía: el Agente sabe qué mandó (se pega a la solicitud al registrarla).
+      // DXF medido en el servidor; foto o PDF vistos por la IA (lib/whatsapp-archivo-ia)
+      const nombre = nombreArchivoWa(m)
+      const b64 = m.base64 || (m.mensaje_id ? await bajarMediaWhatsapp(m.mensaje_id).catch(() => null) : null)
+      const visto = await describirArchivo(b64, nombre, m.mimetype, logger).catch(() => null)
+      m.texto = `${m.texto ? `${m.texto}\n` : ""}(Envió el archivo ${nombre}${visto ? `: ${visto}` : ""})`
     }
     // Cliente que contesta por WhatsApp la pregunta de un taller (lib/respuesta-whatsapp)
     if (await atenderRespuestaPregunta(knex, m, logger).catch((e: Error) => { logger.warn(`[respuesta-whatsapp] ${e.message}`); return false }))

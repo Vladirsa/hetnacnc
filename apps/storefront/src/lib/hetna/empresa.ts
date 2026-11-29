@@ -47,7 +47,7 @@ export const EMPRESA = {
   entregaTotal: "5 a 10", // días hábiles en total
   actualizado: "7 de octubre de 2026",
   // Aviso de privacidad: versión y fecha en que entra en vigor (cambiar ambas al modificarlo)
-  privacidadVersion: "2.8",
+  privacidadVersion: "2.9",
   privacidadVigencia: { es: "29 de noviembre de 2026", en: "November 29, 2026" },
 }
 

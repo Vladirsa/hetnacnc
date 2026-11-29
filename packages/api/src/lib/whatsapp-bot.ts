@@ -289,6 +289,10 @@ const SISTEMA = (catalogo: string[], productos: { nombre: string; liga: string }
 
 // Audios (lib/whatsapp-voz): llegan transcritos con 🎤 y, cuando conviene, la
 // respuesta también se manda como nota de voz.
+// Archivos (lib/whatsapp-archivo-ia): llegan como «(Envió el archivo …: lo que se ve)»
+const NOTA_ARCHIVOS =
+  "\n\nArchivos: «(Envió el archivo …)» trae lo que el sistema vio en la foto, PDF o DXF. Si es un producto, búscalo en la lista de la tienda (por código o nombre) y ofrécelo; si no está, ofrece registrar una solicitud de suministro. " +
+  "Si es un plano o una pieza, usa esas medidas, material y cantidad para el precio aproximado (estimado) y pregunta sólo lo que falte; el archivo se pega solo a la solicitud cuando la registres. Si la lectura dice algo que no cuadra con lo que dice el cliente, confírmalo con él."
 const NOTA_AUDIO =
   "\n\nAudios: los mensajes que empiezan con 🎤 son notas de voz del cliente, ya pasadas a texto (puede haber palabras mal entendidas; si algo no cuadra, pregúntalo). " +
   "Cuando el cliente habla por audio, o es el primer contacto de un taller, tu respuesta también se le manda como nota de voz: escríbela como se platica, con frases cortas, sin listas; las ligas van escritas y no se leen en voz alta, así que menciónalas como «te dejo la liga aquí abajo»."
@@ -310,7 +314,7 @@ export async function redactar(historia: { rol: string; texto: string }[], produ
     ...modeloIA(IA_MODELO_WHATSAPP()),
     max_tokens: 1200,
     output_config: { effort: "medium", format: { type: "json_schema", schema: ESQUEMA } },
-    system: SISTEMA(catalogoVentas(), productos, perfil, pedidos) + cuenta + NOTA_AUDIO,
+    system: SISTEMA(catalogoVentas(), productos, perfil, pedidos) + cuenta + NOTA_AUDIO + NOTA_ARCHIVOS,
     messages: turnos,
   } as any)
   if (resp.stop_reason === "refusal") return { tipo: "pasar_a_persona", respuesta: "", perfil: null, temperatura: "tibio", avisar_equipo: true, resumen_para_equipo: "La IA no pudo contestar este mensaje." }
