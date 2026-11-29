@@ -68,14 +68,14 @@ const datosDe = (cart: any, soloDigital: boolean) => {
 }
 
 /** Resumen: miniaturas y desglose. */
-export const ResumenCompra = ({ cart, soloDigital = false }: { cart: any; soloDigital?: boolean }) => {
+export const ResumenCompra = ({ cart, soloDigital = false, sinMiniaturas = false }: { cart: any; soloDigital?: boolean; sinMiniaturas?: boolean }) => {
   const d = datosDe(cart, soloDigital)
-  const visibles = d.items.slice(0, 5)
+  const visibles = sinMiniaturas ? [] : d.items.slice(0, 5)
   const resto = d.items.length - visibles.length
 
   return (
     <section className="rounded-[16px] border border-[#E7E4DC] bg-white p-4 sm:p-5" data-testid="cart-summary" aria-labelledby="titulo-resumen">
-      <h2 id="titulo-resumen" className="text-[24px] font-extrabold text-[#111]">
+      <h2 id="titulo-resumen" className={sinMiniaturas ? "text-[18px] font-extrabold text-[#111]" : "text-[24px] font-extrabold text-[#111]"}>
         <T>Resumen</T>
       </h2>
 
@@ -127,7 +127,12 @@ export const ResumenCompra = ({ cart, soloDigital = false }: { cart: any; soloDi
           ) : d.allSellersHaveShipping ? (
             <span className="font-bold text-[#111]">{d.envio === 0 ? <span className="text-[#17803F]"><T>Gratis</T></span> : d.precio(d.envio)}</span>
           ) : (
-            <span className="text-[13px] text-[#6B6A63]"><T>Se calcula al elegir el envío</T></span>
+            // Lo mismo que cobra el checkout (packages/api/src/lib/envio-hetna.ts)
+            d.subtotalArticulos >= 3000 ? (
+              <span className="text-[13px] font-semibold text-[#17803F]"><T>Gratis en envío estándar</T></span>
+            ) : (
+              <span className="text-[13px] text-[#6B6A63]"><T>Estándar $199 · gratis desde $3,000</T></span>
+            )
           )}
         </Fila>
 
@@ -179,12 +184,12 @@ export const PagarCompra = ({ cart, conPaypal = false, soloDigital = false }: { 
             <PaymentButton cart={cart} data-testid="submit-order-button" />
           ) : (
             // Se nombra lo que falta, no "completa los pasos"
-            <div role="alert" className="rounded-[10px] border border-[#E6C4BE] bg-[#FBF0EE] px-3 py-2.5">
-              <p className="text-[13px] font-semibold text-[#9B3225]">{d.falta.length === 1 ? "Falta un paso:" : "Faltan estos pasos:"}</p>
+            <div className="rounded-[10px] border border-[#E7E4DC] bg-[#F7F6F2] px-3 py-2.5">
+              <p className="text-[13px] font-semibold text-[#44433D]">{d.falta.length === 1 ? "Para pagar, sólo falta:" : "Para pagar, sólo falta:"}</p>
               <ul className="mt-1 flex flex-col gap-1">
                 {d.falta.map((f) => (
                   <li key={f.paso}>
-                    <LocalizedClientLink href={`/checkout?step=${f.paso}`} className="text-[13px] font-medium text-[#9B3225] underline">
+                    <LocalizedClientLink href={`/checkout?step=${f.paso}`} className="text-[13px] font-medium text-[#C2560A] underline">
                       <T>{f.texto}</T>
                     </LocalizedClientLink>
                   </li>
