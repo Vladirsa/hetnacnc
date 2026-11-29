@@ -233,7 +233,7 @@ const VARIANTES = {
         asunto: r.empresa + ': clientes que buscan talleres en ' + (r.ciudad || 'su zona'),
         cuerpo: '<p>En <b>HETNA CNC</b> los clientes publican lo que necesitan fabricar (pieza, material, medidas y archivo) y la solicitud les llega a los talleres de su zona. Ustedes cotizan sólo lo que les conviene.</p>' +
           '<ul><li>Registrarse y publicar es gratis; sólo pagan 6% cuando venden.</li><li>Cobran protegido con Mercado Pago y facturan directo a su cliente.</li>' +
-          '<li>Los primeros 30 talleres verificados quedan como <b>Taller fundador</b>: insignia para siempre y 6 meses del plan Pro gratis.</li></ul>' +
+          '<li>Los primeros 30 talleres verificados quedan como <b>Taller fundador</b>: insignia para siempre, 3 meses del plan Pro gratis y después el plan Taller a $299 al mes de por vida.</li></ul>' +
           boton(liga('/talleres/unete', r, 1), 'Quiero recibir solicitudes'),
       }),
       (r) => ({
@@ -274,7 +274,7 @@ const NOVEDADES = {
     }),
     (r) => ({
       asunto: 'Todavía hay lugares de Taller fundador',
-      cuerpo: '<p>Los primeros 30 talleres verificados de HETNA quedan como <b>Taller fundador</b>: insignia para siempre en su perfil y <b>6 meses del plan Pro gratis</b> (sus propuestas salen primero).</p>' +
+      cuerpo: '<p>Los primeros 30 talleres verificados de HETNA quedan como <b>Taller fundador</b>: insignia para siempre en su perfil, <b>3 meses del plan Pro gratis</b> (sus propuestas salen primero) y después el plan Taller a $299 al mes congelado de por vida.</p>' +
         boton(liga('/talleres/fundadores', r, r._paso), 'Ver cómo ser fundador'),
     }),
     (r) => ({
