@@ -7,8 +7,8 @@ export const EMPRESA = {
   // Tipo de persona del responsable. Cuando se constituya la persona moral, cambiar
   // a "moral", poner su razón social arriba y su RFC.
   tipoPersona: "física" as "física" | "moral",
-  // RFC: solo si se quiere publicar. PENDIENTE.
-  rfc: "",
+  // RFC del responsable (publicado por decisión de Vlado, 29 nov 2026)
+  rfc: "RISR830214R64",
   // Correo oficial único. PENDIENTE: mientras esté vacío se usa WhatsApp.
   correo: "contacto@hetnacnc.com",
   // Correo para solicitudes de datos personales (derechos ARCO, privacidad).
