@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { Visor3D } from "@/components/hetna/generador/Visor3D"
 import { mandarArchivosAFabricar } from "@/lib/generador/aCotizador"
 import { CATEGORIAS, MODELOS, construirMalla, limpiarValores, modeloPorId, valoresIniciales, type MallaModelo, type Modelo3D } from "@/lib/generador/modelos3d"
-import { conPartes, mallaSTL, separarPiezas } from "@/lib/generador/vectores"
+import { conPartes, mallaSTL, separarCuerpos } from "@/lib/generador/vectores"
 
 import { PanelColores, TarjetaColores, useMulticolor } from "./Multicolor"
 
@@ -135,7 +135,7 @@ export function GeneradorModelos3D({ inicial }: { inicial?: string } = {}) {
   // tapa) es una parte; con más de 8 no tiene caso (p. ej. un juego de separadores)
   const enPiezas = useMemo(() => {
     if (!malla) return null
-    const piezas = separarPiezas(malla.tris)
+    const piezas = separarCuerpos(malla.tris)
     return piezas.length >= 2 && piezas.length <= 8 ? conPartes(...piezas.map((t, i) => [`Pieza ${i + 1}`, t] as [string, number[]])) : null
   }, [malla])
   const mc = useMulticolor(enPiezas)
@@ -148,7 +148,7 @@ export function GeneradorModelos3D({ inicial }: { inicial?: string } = {}) {
       medidas: `${malla.medidas.map(r1).join(" × ")} mm`,
       proceso: "Impresión 3D",
       cantidad: "1",
-      nota: `Modelo paramétrico de HETNA «${modelo.nombre}» con: ${modelo.params.map((p) => `${p.nombre.toLowerCase()} ${r1(valores[p.k])}${p.unidad ?? " mm"}`).join(", ")}.`,
+      nota: `Modelo paramétrico de HETNA «${modelo.nombre}» con: ${modelo.params.map((p) => `${p.nombre.toLowerCase()} ${r1(valores[p.k])}${p.unidad ?? " mm"}`).join(", ")}.${modelo.modoEspiral ? " Se imprime en modo espiral (vase mode); si trae tapa, la tapa va aparte en modo normal y se pega." : ""}`,
     })
     if (!ok) setAviso("No se pudo mandar. Descarga el STL y súbelo en la solicitud.")
   }

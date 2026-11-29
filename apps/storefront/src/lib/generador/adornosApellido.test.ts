@@ -1,0 +1,72 @@
+// Pruebas: FUENTES_DIR=/ruta/@fontsource OPENTYPE_JS=/ruta/opentype.js npx tsx --tsconfig tsconfig.json --test src/lib/generador/adornosApellido.test.ts
+// (sin las fuentes locales se saltan, como las de llaveros)
+import assert from "node:assert/strict"
+import { existsSync, readFileSync } from "node:fs"
+import { join } from "node:path"
+import { test } from "node:test"
+
+import { ADORNO_INICIO, ADORNOS_CALADO, CALADO_INICIO, FORMAS_ADORNO, MARCOS_CALADO, hacerAdornos } from "./adornosApellido"
+import { desplazarC, exteriores } from "./navidad2d"
+
+const DIR = process.env.FUENTES_DIR || ""
+const rutaDe = (id: string, peso = 400) => join(DIR, id, "files", `${id}-latin-${peso}-normal.woff`)
+const hay = !!DIR && existsSync(rutaDe("anton")) && !!process.env.OPENTYPE_JS
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const fuente = (id = "anton", peso = 400) => { const b = readFileSync(rutaDe(id, peso)); return require(process.env.OPENTYPE_JS!).parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)) }
+
+const dentro = ([x, y]: [number, number], pol: [number, number][]) => {
+  let d = false
+  for (let i = 0, j = pol.length - 1; i < pol.length; j = i++) {
+    const [xi, yi] = pol[i], [xj, yj] = pol[j]
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) d = !d
+  }
+  return d
+}
+
+test("cada forma: una sola pieza por apellido, con puentes, y el texto sobre material", { skip: !hay }, () => {
+  const f = fuente()
+  for (const { id } of FORMAS_ADORNO)
+    for (const ancho of [60, 90, 200]) {
+      const r = hacerAdornos(f, ["Rivera", "Sánchez", "De la Garza"], { ...ADORNO_INICIO, forma: id, ancho })
+      assert.deepEqual(r.errores, [], id)
+      assert.equal(r.piezas.length, 3)
+      for (const p of r.piezas) {
+        const caso = `${id} ${ancho} ${p.apellido}`
+        assert.equal(exteriores(p.corte).length, 1, `${caso}: piezas sueltas`)
+        assert.equal(exteriores(desplazarC(p.corte, -ADORNO_INICIO.puente * 0.49)).length, 1, `${caso}: cuello de menos del puente`)
+        assert.ok(p.grabado.length > 0, caso)
+        // cada punto del texto cae dentro del material (no en un calado ni fuera)
+        const ext = exteriores(p.corte)[0], huecos = p.corte.filter((c) => c !== ext)
+        for (const c of p.grabado) for (const pt of c) assert.ok(dentro(pt, ext) && !huecos.some((h) => dentro(pt, h)), `${caso}: texto fuera del material`)
+        assert.ok(p.altoLetra > (ancho >= 90 ? 6 : 3), `${caso}: letra de ${p.altoLetra.toFixed(1)} mm`)
+      }
+    }
+})
+
+test("sin apellidos o con medidas raras avisa en vez de hacer una pieza", { skip: !hay }, () => {
+  const f = fuente()
+  assert.ok(hacerAdornos(f, ["  "], ADORNO_INICIO).errores.length)
+  assert.ok(hacerAdornos(f, ["Rivera"], { ...ADORNO_INICIO, ancho: 10 }).errores.length)
+  // letra cursiva y renglones vacíos también salen
+  const r = hacerAdornos(fuente("pacifico"), ["Rivera"], { ...ADORNO_INICIO, arriba: "", abajo: "" })
+  assert.deepEqual(r.errores, [])
+  assert.ok(r.piezas[0].grabado.length > 0)
+})
+
+test("calado: cada marco con cada adorno sale de una sola pieza, con nombres cursivos o de molde", { skip: !hay }, () => {
+  for (const [id, peso] of [["pacifico", 400], ["anton", 400]] as [string, number][]) {
+    const f = fuente(id, peso)
+    for (const m of MARCOS_CALADO)
+      for (const a of ADORNOS_CALADO)
+        for (const ancho of [70, 120]) {
+          const r = hacerAdornos(f, ["Rocío", "Familia López", "Ana"], { ...ADORNO_INICIO, ancho }, { ...CALADO_INICIO, marco: m.id, adorno: a.id })
+          assert.deepEqual(r.errores, [])
+          for (const p of r.piezas) {
+            const caso = `${id} ${m.id} ${a.id} ${ancho} ${p.apellido}`
+            assert.equal(exteriores(p.corte).length, 1, `${caso}: piezas sueltas`)
+            // ningún trazo ni unión de menos de 1.6 mm (las letras no se quiebran)
+            assert.equal(exteriores(desplazarC(p.corte, -0.8)).length, 1, `${caso}: algo queda de menos de 1.6 mm`)
+          }
+        }
+  }
+})
