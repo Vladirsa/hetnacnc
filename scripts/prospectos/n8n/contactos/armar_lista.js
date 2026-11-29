@@ -42,7 +42,8 @@ for (const r of filas) {
   if (!esMexico(r)) continue;
   const num = numeroMx(r.whatsapp) || numeroMx(r.telefono);
   if (!num) continue;
-  const esTaller = TIPOS_TALLER.indexOf(String(r.tipo || '')) >= 0;
+  // Talleres, escuelas, proveedores y diseñadores: a cada quien se le ofrece lo suyo (mensajes de comun.js)
+  const esTaller = String(r.tipo || '').toLowerCase().indexOf('comprador') < 0;
   const uWa = fWa.slice().sort().pop() || '';
   const uLl = fLl.slice().sort().pop() || '';
   const uSr = fSr.slice().sort().pop() || '';
@@ -57,7 +58,7 @@ for (const r of filas) {
   if (tiene(notas, MARCAS.no_interesa) || tiene(notas, MARCAS.no_contactar) || tiene(notas, MARCAS.numero_malo) || tiene(notas, 'Descartado')) continue;
 
   const m = mensajes(r);
-  const item = { id: r.id, empresa: String(r.empresa || r.id), lugar: [r.ciudad, r.region].filter(Boolean).join(', '), num, tipo: String(r.tipo || ''), texto: m.primero, motivo: '' };
+  const item = { id: r.id, empresa: String(r.empresa || r.id), lugar: [r.ciudad, r.region].filter(Boolean).join(', '), num, tipo: String(r.tipo || ''), oferta: m.nombrePerfil, texto: m.primero, motivo: '' };
 
   // Ya registrado en la app: de aquí en adelante lo cubre la sección de pruebas de la app
   if (tiene(notas, MARCAS.registrado)) continue;
@@ -68,7 +69,7 @@ for (const r of filas) {
       const motivo = est === 'REGISTRADO' ? 'Ya se registró en HETNA' : est === 'RESPONDIO' ? 'Respondió tu correo' : 'Abrió tu correo el ' + corta(clic);
       calientes.push({ ...item, motivo, orden: clic || '9999' });
     } else if (est === 'SIN_EMAIL' && esTaller) {
-      nuevos.push({ ...item, motivo: 'Sólo teléfono', orden: [TIPOS_TALLER.indexOf(item.tipo), ordenEstado(r), revuelto(r.id)] });
+      nuevos.push({ ...item, motivo: 'Sólo teléfono', orden: [TIPOS_TALLER.indexOf(item.tipo) < 0 ? TIPOS_TALLER.length : TIPOS_TALLER.indexOf(item.tipo), ordenEstado(r), revuelto(r.id)] });
     } else if (esTaller && Number(r.paso || 0) >= 1 && ['CONTACTADO', 'PAUSA', 'FINALIZADO'].indexOf(est) >= 0) {
       const u = String(r.ultimo_contacto || '').slice(0, 10);
       if (esFecha(u) && diasDesde(u) >= 2) {
@@ -166,6 +167,7 @@ function bloque(titulo, lista) {
       return [
         '<b>' + n + '. ' + esc(x.empresa.slice(0, 60)) + '</b>' + (x.lugar ? ' · ' + esc(x.lugar) : ''),
         esc(x.motivo) + ' · 📞 ' + bonito(x.num),
+        '🎯 Ofrécele: ' + esc(x.oferta),
         enlace(wa(x.num, x.texto), '💬 WhatsApp') + '  ·  ' + enlace(ficha + '&r=wa', '✅ Ya le escribí') + '  ·  ' + enlace(ficha, '📋 Ficha'),
       ].join(NL);
     });
