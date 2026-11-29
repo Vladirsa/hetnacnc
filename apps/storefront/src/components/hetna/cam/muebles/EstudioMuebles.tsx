@@ -35,6 +35,7 @@ import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
 import { cobrarDescargaMueble, disenarMuebleDesdeTexto } from "@/lib/muebles/acciones"
 import { DISENOS } from "@/lib/muebles/disenos"
 import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, arbol, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
+import { trackHerramienta } from "@/lib/analytics/events"
 
 const Mueble3D = dynamic(() => import("@/components/hetna/generador/Mueble3D"), { ssr: false })
 // Modo Avanzado: el editor pieza por pieza (cocinas en su cuarto, huecos, molduras de frente, planos, presupuesto)
@@ -135,6 +136,7 @@ export function EstudioMuebles() {
     if (pensando) return
     setPensando(true)
     setRespuestaIA(null)
+    trackHerramienta("ia")
     const r = await disenarMuebleDesdeTexto(pedido, catalogoParaIA())
     setPensando(false)
     if (!r.ok) return setRespuestaIA({ texto: r.mensaje, error: true, login: r.noAutenticado })
@@ -260,6 +262,7 @@ export function EstudioMuebles() {
       setCobrando(false)
       if (!r.ok) return setAviso({ texto: r.mensaje, login: r.noAutenticado, creditos: r.saldoInsuficiente })
       setPagados((p) => ({ ...p, [clave]: true }))
+      trackHerramienta("descarga")
     }
     const dxf = dxfHojas()
     if (dxf) bajar(`${nombreArchivo}-hojas.dxf`, dxf)

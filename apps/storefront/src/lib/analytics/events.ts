@@ -223,3 +223,18 @@ export function trackPurchase(
     orderId
   );
 }
+
+// Herramientas de diseño y CAM (/cam/*, /disenar/*): qué se usa y qué termina
+// en dinero. Un solo evento con la herramienta (la ruta) y la acción:
+//   cam        lo pasó al CAM 2D o 3D (siguiente paso para quien maquina)
+//   maquilar   lo mandó al cotizador para que un taller lo haga (venta)
+//   descarga   bajó los archivos de corte pagando créditos (venta)
+//   ia         pidió un diseño a la IA
+// En Meta va como evento propio para armar públicos ("diseñó y no mandó a maquilar").
+export type AccionHerramienta = 'cam' | 'maquilar' | 'descarga' | 'ia'
+export function trackHerramienta(accion: AccionHerramienta, herramienta?: string) {
+  if (typeof window === 'undefined') return
+  const h = herramienta || window.location.pathname.replace(/^\/[a-z]{2}(?=\/)/, '').replace(/^\//, '') || 'inicio'
+  gtagEvent('herramienta_cam', { herramienta: h, accion })
+  if (window.fbq) window.fbq('trackCustom', 'HerramientaCam', { herramienta: h, accion })
+}

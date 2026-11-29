@@ -272,7 +272,7 @@ export function Academia({
         </LocalizedClientLink>
 
         <LocalizedClientLink
-          href="/disenar/despiece-muebles"
+          href="/cam/muebles"
           className="group flex flex-col justify-between gap-4 rounded-[18px] bg-[#142033] p-6 text-white transition hover:-translate-y-0.5 sm:flex-row sm:items-center lg:p-8"
         >
           <span className="flex flex-col gap-1.5">

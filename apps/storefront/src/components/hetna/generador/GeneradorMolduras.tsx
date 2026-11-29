@@ -23,6 +23,7 @@ import { cobrarDescargaMueble } from "@/lib/muebles/acciones"
 import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
 import Link from "next/link"
 import { Visor3D } from "./Visor3D"
+import { trackHerramienta } from "@/lib/analytics/events"
 
 const Malla3D = dynamic(() => import("./Malla3D"), { ssr: false })
 
@@ -168,6 +169,7 @@ export function GeneradorMolduras({ cabecera }: { cabecera?: React.ReactNode }) 
       return false
     }
     setPagados((p) => ({ ...p, [claveCobro]: true }))
+    trackHerramienta("descarga")
     return true
   }
 

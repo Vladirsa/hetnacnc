@@ -3,6 +3,7 @@
 // y este lo carga solo en su botón de "subir archivo". Nada se sube a un servidor.
 
 import { avisarUso } from "./uso"
+import { trackHerramienta } from "@/lib/analytics/events"
 
 const CLAVE = "hetna-archivo-para-cotizar"
 const VIGENCIA = 10 * 60 * 1000 // 10 minutos
@@ -139,6 +140,7 @@ export function mandarPaqueteACotizador(paquete: PaqueteCotizacion, locale: stri
   } catch {
     return false
   }
+  trackHerramienta("maquilar")
   const guardado = {
     ...paquete,
     t,

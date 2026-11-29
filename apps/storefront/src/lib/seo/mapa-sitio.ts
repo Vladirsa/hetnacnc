@@ -73,7 +73,7 @@ const FIJAS: [string, Frecuencia, number][] = [
   ["/disenar", "weekly", 0.9],
   ["/disenar/cajas", "weekly", 0.9],
   ["/cam/disenar", "weekly", 0.6],
-  ["/cam/muebles", "weekly", 0.6],
+  ["/cam/muebles", "weekly", 0.8],
   ["/cam/relieve", "weekly", 0.6],
   ["/cam/subir", "weekly", 0.6],
   ["/cam/lab", "weekly", 0.6],
@@ -193,7 +193,8 @@ export async function entradasMapa(archivo: ArchivoMapa): Promise<Entrada[]> {
           return [{ url: `${US}/cotizador`, lastModified: hoy, changeFrequency: "weekly" as Frecuencia, priority: 0.7, alternates: app }]
         })(),
         ...FIJAS.filter(([r]) => r !== "").map(([r, f, p]) => pagina(r, f, p, hoy)),
-        ...HERRAMIENTAS_DISENO.map((h) => pagina(`/disenar/${h.slug}`, "weekly", 0.8, hoy)),
+        // despiece-muebles redirige al estudio de muebles (/cam/muebles): fuera del mapa
+        ...HERRAMIENTAS_DISENO.filter((h) => h.slug !== "despiece-muebles").map((h) => pagina(`/disenar/${h.slug}`, "weekly", 0.8, hoy)),
         // Una página por modelo 3D paramétrico (STL gratis a la medida)
         ...MODELOS.map((m) => pagina(`/disenar/modelos-3d/${m.id}`, "monthly", 0.7, hoy)),
         // Guías CNC; de las ciudades sólo las que tienen talleres de ese

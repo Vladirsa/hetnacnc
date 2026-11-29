@@ -18,6 +18,7 @@ import { claveDiseno, piezasTendidas } from "@/lib/generador/piezasTendidas"
 import { type LecturaMueble, cobrarDescargaMueble, disenarMuebleDesdeImagen } from "@/lib/muebles/acciones"
 
 import { Visor3D } from "./Visor3D"
+import { trackHerramienta } from "@/lib/analytics/events"
 
 const Mueble3D = dynamic(() => import("./Mueble3D"), { ssr: false })
 const TABLERO = { ancho: 1220, largo: 2440 }
@@ -334,6 +335,7 @@ export function GeneradorEnsamble({ cabecera }: { cabecera?: React.ReactNode }) 
                   setCobrando(false)
                   if (!r.ok) return setAvisoCobro({ texto: r.mensaje, login: r.noAutenticado, creditos: r.saldoInsuficiente })
                   setPagados((p) => ({ ...p, [clave]: true }))
+                  trackHerramienta("descarga")
                   exportar("dxf")
                 }}
                 className="rounded-[8px] bg-[#C2560A] px-3 py-2.5 text-[13.5px] font-semibold text-white hover:bg-[#A84A08] disabled:opacity-50"
