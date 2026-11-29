@@ -436,6 +436,50 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     meta: "Esferas navideñas personalizadas con nombre: elige el diseño, escribe uno o varios nombres y descarga gratis el DXF o SVG para láser.",
   },
   {
+    slug: "copos-nieve",
+    nombre: "Copos de nieve para láser",
+    texto: "Copos de nieve de una pieza: cada número de diseño da un copo distinto.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Copos de nieve para corte láser: generador gratis (DXF y SVG)",
+    descripcion:
+      "Generador de copos de nieve de seis brazos para corte láser o router: cada número de diseño da un copo distinto y de una sola pieza, con el grueso del trazo que aguante tu material y argolla para colgar. Descarga DXF, SVG o PDF gratis.",
+    meta: "Copos de nieve para corte láser: cada número da un copo distinto, de una pieza y con argolla. DXF y SVG gratis para MDF o acrílico.",
+  },
+  {
+    slug: "esfera-discos",
+    nombre: "Esfera de discos encastrados",
+    texto: "Dos discos con ranura que se cruzan y forman una esfera navideña, sin pegamento.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Esfera navideña 3D de discos encastrados para láser (DXF gratis)",
+    descripcion:
+      "Esfera navideña de dos discos que se encastran en cruz y forman volumen: elige el diámetro y el calado (copos, estrellas o círculos), pon el espesor, el kerf y la holgura de tu material, y descarga el DXF o SVG. Para láser o router, con hueso en las esquinas si usas fresa.",
+    meta: "Esfera navideña de discos encastrados: diámetro, calado, espesor, kerf y holgura de tu material. DXF y SVG gratis para láser o router.",
+  },
+  {
+    slug: "arbol-encastre",
+    nombre: "Árbol de Navidad de encastre",
+    texto: "Dos pinos que se cruzan y se paran solos: de adorno de mesa a árbol de jardín.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Árbol de Navidad de encastre para láser y router (DXF gratis)",
+    descripcion:
+      "Pino de dos piezas que se encastran en cruz y se para solo, sin pegamento: elige el alto, el ancho, los niveles y si lleva esferas caladas; pon el espesor, el kerf y la holgura de tu material. De 8 cm en MDF a 1.8 m en triplay con router. Descarga DXF o SVG gratis.",
+    meta: "Árbol de Navidad de encastre: alto, niveles, esferas caladas, espesor y kerf. Se para solo. DXF y SVG gratis para láser o router.",
+  },
+  {
+    slug: "navidad-3d",
+    nombre: "Adornos navideños para imprimir en 3D",
+    texto: "Esferas, árboles, estrella para la punta y casitas para vela LED, a tu medida.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Adornos navideños para imprimir en 3D: STL gratis a tu medida",
+    descripcion:
+      "Esferas de costillas en espiral, facetadas, de rodajas y abribles para regalo; árbol en espiral y árbol de estrellas para armar; estrella para la punta y casitas para vela LED. Mueve las medidas y descarga el STL gratis, pensado para imprimir sin soportes. O pide que un taller te lo imprima.",
+    meta: "Adornos navideños para impresión 3D a tu medida: esferas, árboles, estrella y casitas para vela LED. STL gratis, sin soportes.",
+  },
+  {
     slug: "organizador-herramientas",
     nombre: "Organizador de herramientas desde foto",
     texto: "Toma una foto de tus herramientas sobre una hoja y te damos el inserto con la silueta de cada una.",
@@ -571,6 +615,7 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
   "3d": {
     nombre: "3D Studio",
     herramientas: [
+      { slug: "navidad-3d", corto: "Navidad" }, // temporada: se baja al final después del 6 de enero
       { slug: ESCANEAR, corto: "Imagen a 3D" },
       { slug: "letras-3d", corto: "Letras 3D" },
       { slug: "llaveros", corto: "Llaveros y placas" },
@@ -586,6 +631,7 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
   "2d": {
     nombre: "2D Studio",
     herramientas: [
+      { slug: "esferas-navidad", corto: "Navidad" }, // esfera con nombre + copo + discos + árbol; temporada
       { slug: "caja-con-juntas", corto: "Cajas" },
       { slug: "vectorizador", corto: "Imagen" }, // vectorizador + foto a grabado + litofanía
       { slug: "letreros", corto: "Letreros y placas" }, // letreros + esténcil + código QR
@@ -626,7 +672,10 @@ export const PESTANA_DE_MODO: Record<string, string> = {
   // Decoración
   "marcos-portarretratos": "relojes",
   "lamparas-capas": "relojes",
-  "esferas-navidad": "relojes",
+  // Navidad
+  "copos-nieve": "esferas-navidad",
+  "esfera-discos": "esferas-navidad",
+  "arbol-encastre": "esferas-navidad",
   "reloj-palabras": "relojes",
   "mapa-topografico": "relojes",
   // Muebles

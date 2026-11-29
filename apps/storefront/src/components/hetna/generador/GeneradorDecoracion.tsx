@@ -1,7 +1,7 @@
 "use client"
 
-// Decoración (2D Studio): relojes de pared, marcos y portarretratos, y
-// lámparas por capas en una sola herramienta. Las tres son piezas decorativas
+// Decoración (2D Studio): relojes de pared, marcos y portarretratos,
+// lámparas por capas (las esferas navideñas pasaron a la pestaña Navidad) en una sola herramienta. Las tres son piezas decorativas
 // para regalo o venta. Cada modo es la herramienta de antes tal cual (mismo
 // motor y mismos archivos). Las direcciones viejas siguen vivas y abren su modo.
 import dynamic from "next/dynamic"
@@ -9,7 +9,6 @@ import { useState } from "react"
 
 import { SelectorModos, type Modo } from "./SelectorModos"
 // Cada modo se baja sólo cuando se abre (antes se bajaban todos juntos)
-const GeneradorEsferas = dynamic(() => import("./GeneradorEsferas").then((x) => x.GeneradorEsferas))
 const GeneradorLamparas = dynamic(() => import("./GeneradorLamparas").then((x) => x.GeneradorLamparas))
 const GeneradorMarcos = dynamic(() => import("./GeneradorMarcos").then((x) => x.GeneradorMarcos))
 const GeneradorRelojes = dynamic(() => import("./GeneradorRelojes").then((x) => x.GeneradorRelojes))
@@ -17,7 +16,7 @@ const GeneradorRelojPalabras = dynamic(() => import("./GeneradorRelojPalabras").
 const GeneradorMapaTopo = dynamic(() => import("./GeneradorMapaTopo").then((x) => x.GeneradorMapaTopo))
 
 
-export type ModoDecoracion = "reloj" | "marco" | "lampara" | "esfera" | "palabras" | "mapa"
+export type ModoDecoracion = "reloj" | "marco" | "lampara" | "palabras" | "mapa"
 
 const MODOS: Modo<ModoDecoracion>[] = [
   {
@@ -57,18 +56,6 @@ const MODOS: Modo<ModoDecoracion>[] = [
     ),
   },
   {
-    id: "esfera",
-    slug: "esferas-navidad",
-    nombre: "Esfera con nombre",
-    nota: "Adornos navideños, uno por nombre",
-    icono: (
-      <>
-        <circle cx="20" cy="23" r="12" />
-        <path d="M16 11h8V8h-8zM20 8V5M8 21h24M8 26h24" />
-      </>
-    ),
-  },
-  {
     id: "palabras",
     slug: "reloj-palabras",
     nombre: "Reloj de palabras",
@@ -99,7 +86,6 @@ export function GeneradorDecoracion({ modoInicial = "reloj" }: { modoInicial?: M
   const cabecera = <SelectorModos titulo="Decoración" modos={MODOS} modo={modo} cambiar={setModo} />
   if (modo === "marco") return <GeneradorMarcos cabecera={cabecera} />
   if (modo === "lampara") return <GeneradorLamparas cabecera={cabecera} />
-  if (modo === "esfera") return <GeneradorEsferas cabecera={cabecera} />
   if (modo === "palabras") return <GeneradorRelojPalabras cabecera={cabecera} />
   if (modo === "mapa") return <GeneradorMapaTopo cabecera={cabecera} />
   return <GeneradorRelojes cabecera={cabecera} />
