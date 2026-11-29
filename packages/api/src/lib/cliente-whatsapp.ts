@@ -10,6 +10,8 @@ export async function avisarClienteWhatsapp(knex: any, s: any, texto: string, lo
     const fila = await knex(T_WA).where({ numero }).first("avisos").catch(() => null)
     if (fila && fila.avisos === false) return false
     await enviarTexto(numero, texto)
+    await require("./whatsapp-promo").anotarProactivo(knex, numero, "aviso_cliente")
+    await require("./whatsapp-bot").asegurar(knex).then(() => require("./whatsapp-bot").guardarMsg(knex, numero, "aviso", texto)).catch(() => null)
     return true
   } catch (e) {
     logger?.warn?.(`[cliente-whatsapp] ${(e as Error).message}`)

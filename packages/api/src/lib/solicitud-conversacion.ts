@@ -305,6 +305,9 @@ async function contestar(knex: any, numero: string, solicitudId: string, logger?
     if (!resp) return
     await enviarTexto(numero, resp.slice(0, 1500))
     await guardarMsg(knex, numero, "agente", resp)
+    // Si el cliente habló por audio, también se le contesta con nota de voz (lib/whatsapp-voz)
+    const { esAudio, mandarNotaVoz } = require("./whatsapp-voz")
+    if (esAudio(historia[historia.length - 1]?.texto)) void mandarNotaVoz(knex, numero, resp, "contesta_audio", logger)
   } catch (e) {
     logger?.warn?.(`[solicitud-conversacion] ${numero}: ${(e as Error).message}`)
   }

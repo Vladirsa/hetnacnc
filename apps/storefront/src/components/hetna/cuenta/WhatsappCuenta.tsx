@@ -40,7 +40,7 @@ export function WhatsappCuenta({ telefono }: { telefono?: string | null }) {
       <section className={caja}>
         <h2 className="m-0 text-[19px] font-bold text-[#1E7B3A]"><T>✓ WhatsApp verificado</T></h2>
         <p className="m-0 mt-1 text-[14px] text-[#40403A]">
-          +{e.numero}<T>. Te avisamos por ahí de tus cotizaciones y pedidos.</T>{e.avisos === false ? " Tienes los avisos en pausa: escribe ALTA al WhatsApp de HETNA para reactivarlos." : " Escribe BAJA si ya no quieres avisos."}
+          +{e.numero}<T>. Te avisamos por ahí de tus cotizaciones y pedidos, y de vez en cuando de novedades.</T>{e.avisos === false ? " Tienes los avisos en pausa: escribe ALTA al WhatsApp de HETNA para reactivarlos." : " Escribe BAJA si ya no quieres avisos."}
         </p>
       </section>
     )
@@ -48,7 +48,7 @@ export function WhatsappCuenta({ telefono }: { telefono?: string | null }) {
     <section className={caja}>
       <h2 className="m-0 text-[19px] font-bold text-[#142033]"><T>💬 Avisos por WhatsApp</T></h2>
       <p className="m-0 mb-3 mt-1 text-[14px] text-[#6B6A63]">
-        <T>Verifica tu WhatsApp y te avisamos ahí cuando un taller te cotice o tu pedido avance. Toca el botón: se abre WhatsApp con un mensaje listo para HETNA, sólo dale Enviar.</T>
+        <T>Verifica tu WhatsApp y te avisamos ahí cuando un taller te cotice o tu pedido avance; de vez en cuando también te contamos de herramientas y novedades de HETNA (escribe BAJA cuando quieras dejar de recibirlas). Toca el botón: se abre WhatsApp con un mensaje listo para HETNA, sólo dale Enviar.</T>
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <input value={num} onChange={(x) => setNum(x.target.value)} inputMode="tel" placeholder="Celular a 10 dígitos" className="rounded-lg border border-[#E7E4DC] px-3 py-2 text-[14px]" />
