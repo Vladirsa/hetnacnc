@@ -39,7 +39,8 @@ test("las temporadas salen de la que viene a la más lejana", () => {
   assert.equal(temporadasEnOrden(new Date(2027, 2, 15))[0].id, "pascua")
   assert.equal(temporadasEnOrden(new Date(2027, 2, 29))[0].id, "nino")
   // la graduación lleva el año que viene
-  assert.equal(temporadasEnOrden(new Date(2027, 5, 26)).find((t) => t.id === "graduacion")!.texto, "Generación / 2028")
+  assert.equal(temporadasEnOrden(new Date(2027, 6, 16)).find((t) => t.id === "graduacion")!.texto, "Generación / 2028")
+  assert.equal(temporadasEnOrden(new Date(2027, 5, 26)).find((t) => t.id === "graduacion")!.texto, "Generación / 2027")
 })
 
 test("letrero de cada temporada: una pieza, nada de menos de 1.6 mm y con sus palitos", { skip: !hay }, () => {

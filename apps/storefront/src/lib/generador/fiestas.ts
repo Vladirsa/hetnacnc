@@ -51,13 +51,13 @@ export const TEMPORADAS: Temporada[] = [
   { id: "madres", nombre: "Día de las Madres", fecha: "05-10", texto: "Te quiero / Mamá", adorno: "flores" },
   { id: "maestro", nombre: "Día del Maestro", fecha: "05-15", texto: "Gracias / Maestra", adorno: "flores" },
   { id: "padre", nombre: "Día del Padre", fecha: diaDelPadre, texto: "Feliz día / Papá", adorno: "estrellas" },
-  { id: "graduacion", nombre: "Graduación", fecha: "06-25", texto: "Generación / {año}", adorno: "birretes" },
+  { id: "graduacion", nombre: "Graduación", fecha: "07-15", texto: "Generación / {año}", adorno: "birretes" },
   { id: "cumple", nombre: "Cumpleaños", fecha: "", texto: "Feliz cumple / Sofía", adorno: "estrellas" },
   { id: "boda", nombre: "Boda", fecha: "", texto: "Mr & Mrs", adorno: "corazones" },
 ]
 
 /** Las temporadas de la que viene a la más lejana (las de todo el año al final), con "{año}"
- * cambiado por el año de esa fecha (el Año Nuevo que viene). */
+ * cambiado por el año de la fecha que viene de cada una (el Año Nuevo, la graduación…). */
 export function temporadasEnOrden(hoy: Date): Temporada[] {
   const hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime()
   const enAnio = (t: Temporada, anio: number) => {

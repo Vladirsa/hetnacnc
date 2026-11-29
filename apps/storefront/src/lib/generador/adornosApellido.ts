@@ -203,12 +203,31 @@ export function textoCalado(fuente: Fuente, texto: string, z: Zona, engrosa: num
   return { letras, base, alto: txt.alto + 2 * engrosa, ancho: ct.x1 - ct.x0 + 2 * engrosa, faltan: letrasQueFaltan(fuente, texto) }
 }
 
+/** Caracteres invisibles: los unidores y los selectores de variación de los emojis. */
+const INVISIBLES = /[\u200B-\u200D\uFE00-\uFE0F]/g
+/** Lo que se escribe, sin caracteres invisibles ni espacios a las orillas. */
+export const visible = (t: string) => t.replace(INVISIBLES, "").trim()
+
 /** Letras que la tipografía no trae (salen vacías): emojis, símbolos raros. */
 export function letrasQueFaltan(fuente: Fuente, texto: string): string[] {
   const f = fuente as unknown as { charToGlyph: (c: string) => { index?: number; unicode?: number } }
-  // (sin los selectores de variación ni los unidores invisibles de los emojis)
-  return [...new Set(Array.from(texto).filter((c) => c.trim() && !/[\uFE00-\uFE0F\u200B-\u200D]/.test(c) && (f.charToGlyph(c)?.index ?? 0) === 0))]
+  return [...new Set(Array.from(visible(texto)).filter((c) => c.trim() && (f.charToGlyph(c)?.index ?? 0) === 0))]
 }
+
+/**
+ * Revisa que la tipografía traiga las letras de cada texto: si a un texto no le queda ninguna, da
+ * el error para mostrar; si sólo faltan algunas, las junta para un aviso (`avisoFaltan`).
+ */
+export function revisarLetras(fuente: Fuente, textos: string[]): { error?: string; faltan: string[] } {
+  const faltan = new Set<string>()
+  for (const t of textos.map(visible).filter(Boolean)) {
+    const f = letrasQueFaltan(fuente, t)
+    if (Array.from(t).filter((ch) => ch.trim()).every((ch) => f.includes(ch))) return { error: `La letra no trae ${f.join(" ")}: escribe el texto con letras o elige otra letra.`, faltan: f }
+    f.forEach((ch) => faltan.add(ch))
+  }
+  return { faltan: [...faltan] }
+}
+export const avisoFaltan = (faltan: string[]) => `La letra no trae: ${faltan.join(" ")}. Quítalos o elige otra letra.`
 
 export function textoEnCaja(fuente: Fuente, texto: string, z: Zona): { pts: P[][]; alto: number } {
   const tr = textoATrazos(fuente, texto, 10)
@@ -417,14 +436,20 @@ export function hacerCalado(fuente: Fuente, nombre: string, o: OpcionesCalado): 
   const hb = Math.max(o.puente * 1.2, w * 0.8)
   // uno o dos renglones ("Fernanda & / Alejandro"): con dos, cada uno de la mitad de alto, el primero
   // en el lugar de siempre y el segundo debajo; cada renglón lleva su riel pegado al marco
-  const renglones = nombre.split("/").map((t) => t.trim()).filter(Boolean).slice(0, 2) // (un tercero se avisa en hacerAdornos)
+  // (un renglón sin ninguna letra que la tipografía traiga no cuenta: sólo se avisa; un tercero se avisa en hacerAdornos)
+  const faltan: string[] = []
+  const renglones = nombre.split("/").map((t) => t.trim()).filter((t) => {
+    if (!visible(t)) return false
+    const r = revisarLetras(fuente, [t])
+    faltan.push(...r.faltan)
+    return !r.error
+  }).slice(0, 2)
   const cajas = renglones.length > 1
     ? [{ y0: yN - altoN * 0.45, y1: yN + altoN * 0.55 }, { y0: yN - altoN * 1.55 - hb * 1.6, y1: yN - altoN * 0.55 - hb * 1.6 }]
     : [{ y0: yN - altoN, y1: yN + altoN }]
   const barras: P[][] = []
   let letras: P[][] = []
   let altoLetra = Infinity
-  const faltan: string[] = []
   renglones.forEach((t, i) => {
     const c = cajas[i]
     // un renglón: el ancho del hueco a media altura del nombre (como siempre; las puntas del nombre

@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { test } from "node:test"
 
 import { ADORNOS_SEPARADOR, FORMAS_SEPARADOR, MARGEN_SEPARADOR, MAX_SEPARADORES, SEPARADOR_INICIO, hacerSeparadores } from "./separador"
-import { area, caja, desplazarC, exteriores, restarC } from "./poligonos"
+import { area, caja, ccw, desplazarC, exteriores, restarC } from "./poligonos"
 
 const DIR = process.env.FUENTES_DIR || ""
 const rutaDe = (id: string) => join(DIR, id, "files", `${id}-latin-400-normal.woff`)
@@ -14,7 +14,6 @@ const hay = !!DIR && existsSync(rutaDe("pacifico")) && !!process.env.OPENTYPE_JS
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const fuente = (id = "pacifico") => { const b = readFileSync(rutaDe(id)); return require(process.env.OPENTYPE_JS!).parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)) }
 const areaTotal = (c: [number, number][][]) => c.reduce((s, p) => s + area(p), 0)
-const ccw = (q: [number, number][]) => (area(q) < 0 ? [...q].reverse() : q)
 
 test("separador: uno por nombre, de la medida pedida, con barreno y el grabado dentro de la tira", { skip: !hay }, () => {
   for (const id of ["pacifico", "anton"]) {
@@ -50,7 +49,13 @@ test("separador: medidas raras, nombres sin letras y de más", { skip: !hay }, (
   const medio = hacerSeparadores(f, { ...SEPARADOR_INICIO, nombres: ["Ana🎉"] })
   assert.deepEqual(medio.errores, [])
   assert.ok(medio.avisos.some((a) => /no trae: 🎉\./.test(a)))
-  // sin frase: el nombre ocupa más
-  const con = hacerSeparadores(f, { ...SEPARADOR_INICIO, nombres: ["Ana"] }), sin = hacerSeparadores(f, { ...SEPARADOR_INICIO, nombres: ["Ana"], frase: "" })
-  assert.ok(caja(sin.piezas[0].grabado).x1 - caja(sin.piezas[0].grabado).x0 >= caja(con.piezas[0].grabado).x1 - caja(con.piezas[0].grabado).x0 - 0.5)
+  // sin frase el nombre sale más alto: a lo ancho de la tira (el texto va girado) ocupa más
+  const o = { ...SEPARADOR_INICIO, nombres: ["Ana"], adorno: "ninguno" as const }
+  const con = hacerSeparadores(f, o), sin = hacerSeparadores(f, { ...o, frase: "" })
+  const cx = (q: [number, number][]) => (caja([q]).x0 + caja([q]).x1) / 2
+  const xCentro = (caja(con.piezas[0].corte).x0 + caja(con.piezas[0].corte).x1) / 2
+  // con frase, el nombre es lo que queda a la derecha de la frase (la frase va a la izquierda)
+  const nombreCon = con.piezas[0].grabado.filter((q) => cx(q) > xCentro - 5)
+  const anchoDe = (cs: [number, number][][]) => caja(cs).x1 - caja(cs).x0
+  assert.ok(anchoDe(sin.piezas[0].grabado) > anchoDe(nombreCon) * 1.2, `${anchoDe(sin.piezas[0].grabado).toFixed(1)} contra ${anchoDe(nombreCon).toFixed(1)}`)
 })

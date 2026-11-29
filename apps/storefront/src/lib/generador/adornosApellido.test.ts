@@ -105,6 +105,6 @@ test("calado: un renglón que sólo trae / no cuenta y uno sin letras no deja ri
   assert.ok(r.avisos.some((a) => /no trae/.test(a)))
   assert.ok(!r.avisos.some((a) => /0\.0 mm/.test(a)))
   assert.equal(exteriores(r.piezas[0].corte).length, 1)
-  // el renglón vacío no agrega riel: la pieza tiene los mismos huecos que con un solo renglón de la mitad de alto o menos
-  assert.ok(r.piezas[0].corte.length <= solo.piezas[0].corte.length + 2)
+  // el renglón sin letras no cuenta: la pieza es la misma que con "Ana" sola
+  assert.deepEqual(r.piezas[0].corte, solo.piezas[0].corte)
 })
