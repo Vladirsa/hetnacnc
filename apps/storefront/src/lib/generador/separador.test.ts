@@ -45,6 +45,20 @@ test("separador: medidas raras, nombres sin letras y de más", { skip: !hay }, (
     assert.ok(hacerSeparadores(f, { ...SEPARADOR_INICIO, ...m }).errores.length, JSON.stringify(m))
   const muchos = hacerSeparadores(f, { ...SEPARADOR_INICIO, nombres: Array.from({ length: MAX_SEPARADORES + 5 }, (_, i) => `Niño ${i}`) })
   assert.equal(muchos.piezas.length, MAX_SEPARADORES)
+  // en filas de 10 (una fila de 40 no cabe en la cama de un láser), sin encimarse
+  assert.ok(muchos.ancho < 10 * (SEPARADOR_INICIO.ancho + 6) && muchos.alto > 3 * SEPARADOR_INICIO.largo, `${muchos.ancho}×${muchos.alto}`)
+  const cajas = muchos.piezas.map((p) => caja(p.corte))
+  for (let i = 0; i < cajas.length; i++) for (let j = i + 1; j < cajas.length; j++) {
+    const a = cajas[i], b = cajas[j]
+    assert.ok(a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0, `se enciman ${i} y ${j}`)
+  }
+  // un nombre sin letras se salta con aviso; los demás sí salen
+  const salta = hacerSeparadores(f, { ...SEPARADOR_INICIO, nombres: ["Ana", "🎉", "Luis", "\u200e"] })
+  assert.deepEqual(salta.errores, [])
+  assert.equal(salta.piezas.length, 2)
+  assert.ok(salta.avisos.some((a) => /Se saltaron.*🎉/.test(a)))
+  // el barreno más grande con decimales
+  assert.deepEqual(hacerSeparadores(f, { ...SEPARADOR_INICIO, ancho: 33, largo: 100, barreno: 11.5 }).errores, [])
   assert.ok(muchos.avisos.some((a) => /Sólo se usan los primeros/.test(a)))
   const medio = hacerSeparadores(f, { ...SEPARADOR_INICIO, nombres: ["Ana🎉"] })
   assert.deepEqual(medio.errores, [])

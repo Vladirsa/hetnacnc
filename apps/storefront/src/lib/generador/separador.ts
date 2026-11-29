@@ -41,6 +41,8 @@ export const MARGEN_SEPARADOR = 4
 const muesca = (o: OpcionesSeparador) => (o.forma === "punta" ? Math.min(o.ancho * 0.45, o.largo * 0.12) : 0)
 /** Altura del centro del barreno. */
 const yBarreno = (o: OpcionesSeparador) => o.largo - Math.max(o.barreno, o.ancho * 0.18) - (o.forma === "arco" ? o.ancho * 0.12 : 0)
+/** El barreno más grande para el ancho (mm, con un decimal). */
+export const barrenoMaximo = (ancho: number) => Math.floor(ancho * 3.5 + 1e-9) / 10
 
 /** Silueta de la tira, de x ∈ [-W/2, W/2] y y ∈ [0, L] (y = L arriba, donde va el barreno). */
 function tira(o: OpcionesSeparador): P[] {
@@ -62,7 +64,8 @@ function comun(fuente: Fuente, o: OpcionesSeparador) {
   const sil = tira(o)
   const corte = o.barreno > 0 ? restarC([sil], [circulo(0, yBarreno(o), o.barreno / 2, 32)]) : [sil]
   // zona del texto: de arriba del adorno (y la muesca) hasta debajo del barreno
-  const techo = o.barreno > 0 ? yBarreno(o) - o.barreno / 2 - m : o.largo - m - (o.forma === "arco" ? W * 0.3 : 0)
+  // (en el arco, no más arriba de donde empieza la curva: ahí la tira ya es más angosta)
+  const techo = Math.min(o.barreno > 0 ? yBarreno(o) - o.barreno / 2 - m : o.largo - m, o.forma === "arco" ? o.largo - W / 2 : Infinity)
   const piso = muesca(o) + m + (o.adorno !== "ninguno" ? W * 0.55 : 0)
   const fijo: P[][] = []
   // adorno abajo, centrado
@@ -84,14 +87,19 @@ export function hacerSeparadores(fuente: Fuente, o: OpcionesSeparador): Resultad
   if (!(o.ancho >= 25 && o.ancho <= 100)) return fallo("El ancho va de 25 a 100 mm.")
   if (!(o.largo >= 100 && o.largo <= 300)) return fallo("El largo va de 100 a 300 mm.")
   if (!(o.largo >= o.ancho * 2)) return fallo("El largo debe ser al menos el doble del ancho.")
-  if (!(o.barreno === 0 || (o.barreno >= 3 && o.barreno <= o.ancho * 0.35))) return fallo(`El barreno va de 3 a ${Math.floor(o.ancho * 0.35)} mm (0 = sin barreno).`)
+  if (!(o.barreno === 0 || (o.barreno >= 3 && o.barreno <= barrenoMaximo(o.ancho)))) return fallo(`El barreno va de 3 a ${barrenoMaximo(o.ancho)} mm (0 = sin barreno).`)
   const todos = o.nombres.map(visible).filter(Boolean)
   if (!todos.length) return fallo("Escribe al menos un nombre.")
-  const nombres = todos.slice(0, MAX_SEPARADORES)
-  const letras = revisarLetras(fuente, [o.frase, ...nombres])
-  if (letras.error) return fallo(letras.error)
+  const frase = revisarLetras(fuente, [o.frase])
+  if (frase.error) return fallo(frase.error)
+  // un nombre sin ninguna letra que la tipografía traiga se salta (con aviso), sin tumbar los demás
   const avisos: string[] = []
-  if (todos.length > MAX_SEPARADORES) avisos.push(`Sólo se usan los primeros ${MAX_SEPARADORES} nombres.`)
+  const sinLetras = todos.filter((n) => revisarLetras(fuente, [n]).error)
+  const nombres = todos.filter((n) => !sinLetras.includes(n)).slice(0, MAX_SEPARADORES)
+  if (!nombres.length) return fallo(revisarLetras(fuente, [todos[0]]).error!)
+  if (sinLetras.length) avisos.push(`Se saltaron porque la letra no trae ninguna de sus letras: ${sinLetras.join(", ")}.`)
+  const letras = revisarLetras(fuente, [o.frase, ...nombres])
+  if (todos.length - sinLetras.length > MAX_SEPARADORES) avisos.push(`Sólo se usan los primeros ${MAX_SEPARADORES} nombres.`)
   const c = comun(fuente, o)
   let chicas = 0
   const piezas: ResultadoFiesta["piezas"] = nombres.map((n) => {
@@ -104,5 +112,6 @@ export function hacerSeparadores(fuente: Fuente, o: OpcionesSeparador): Resultad
   if (letras.faltan.length) avisos.push(avisoFaltan(letras.faltan))
   if (chicas) avisos.push(chicas === 1 ? "En 1 separador el nombre queda de menos de 6 mm: con nombres largos conviene un separador más largo o más ancho." : `En ${chicas} separadores el nombre queda de menos de 6 mm: con nombres largos conviene un separador más largo o más ancho.`)
   avisos.push("Corta la silueta y graba el nombre. En MDF de 3 mm o acrílico; el listón pasa por el barreno.")
-  return armar(piezas, avisos)
+  // en filas de 10: una sola fila de 40 no cabe en ninguna cama láser
+  return armar(piezas, avisos, false, 6, 10)
 }

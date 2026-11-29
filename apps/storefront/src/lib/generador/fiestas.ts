@@ -80,21 +80,28 @@ export function temporadasEnOrden(hoy: Date): Temporada[] {
 export type ResultadoFiesta = { piezas: { nombre: string; corte: P[][]; grabado: P[][] }[]; dibujo: Dibujo; ancho: number; alto: number; avisos: string[]; errores: string[] }
 export const fallo = (e: string): ResultadoFiesta => ({ piezas: [], dibujo: dibujo([]), ancho: 0, alto: 0, avisos: [], errores: [e] })
 
-export function armar(piezas: ResultadoFiesta["piezas"], avisos: string[], vertical = false, sep = 8): ResultadoFiesta {
+export function armar(piezas: ResultadoFiesta["piezas"], avisos: string[], vertical = false, sep = 8, porFila = Infinity): ResultadoFiesta {
+  // en fila (o en columna, con `vertical`); con `porFila`, en varias filas de arriba abajo
   const trazos: Trazo[] = []
   const colocadas: ResultadoFiesta["piezas"] = []
+  const cajas = piezas.map((p) => caja(p.corte))
+  const altoFila = Math.max(0, ...cajas.map((c) => c.y1 - c.y0))
+  const filas = vertical ? 1 : Math.max(1, Math.ceil(piezas.length / Math.max(1, porFila)))
   let cursor = 0, ancho = 0, alto = 0
-  for (const p of piezas) {
-    const c = caja(p.corte)
-    const dx = vertical ? -c.x0 : cursor - c.x0, dy = vertical ? cursor - c.y0 : -c.y0
+  piezas.forEach((p, i) => {
+    const c = cajas[i]
+    const enFila = vertical ? 0 : Math.floor(i / Math.max(1, porFila))
+    if (!vertical && i > 0 && i % Math.max(1, porFila) === 0) cursor = 0
+    const y0 = (filas - 1 - enFila) * (altoFila + sep)
+    const dx = vertical ? -c.x0 : cursor - c.x0, dy = vertical ? cursor - c.y0 : y0 - c.y0
     const mov = (cs: P[][]) => cs.map((q) => q.map(([x, y]) => [x + dx, y + dy] as P))
     const pz = { nombre: p.nombre, corte: mov(p.corte), grabado: mov(p.grabado) }
     colocadas.push(pz)
     for (const q of pz.corte) trazos.push({ pts: q, cerrado: true, capa: "corte" })
     for (const q of pz.grabado) trazos.push({ pts: q, cerrado: true, capa: "grabado" })
     if (vertical) { cursor += c.y1 - c.y0 + sep; ancho = Math.max(ancho, c.x1 - c.x0); alto = cursor - sep }
-    else { cursor += c.x1 - c.x0 + sep; alto = Math.max(alto, c.y1 - c.y0); ancho = cursor - sep }
-  }
+    else { cursor += c.x1 - c.x0 + sep; ancho = Math.max(ancho, cursor - sep); alto = filas * altoFila + (filas - 1) * sep }
+  })
   return { piezas: colocadas, dibujo: dibujo(trazos), ancho, alto, avisos, errores: [] }
 }
 
@@ -148,8 +155,13 @@ export function hacerLetreroFiesta(fuente: Fuente, o: OpcionesLetreroFiesta): Re
   const renglones = todos
   // el ancho pedido es el de todo el letrero, adornos incluidos: se arma una vez, se mide y se
   // ajusta (todo crece casi en proporción al ancho)
-  let r = letreroFiesta(fuente, o, renglones, o.ancho)
-  if (!r.errores.length && r.ancho > o.ancho * 1.01) r = letreroFiesta(fuente, o, renglones, (o.ancho * o.ancho) / r.ancho)
+  let W = o.ancho
+  let r = letreroFiesta(fuente, o, renglones, W)
+  // (con mínimos fijos —rieles, puentes— no todo crece en proporción: se reajusta hasta tres veces)
+  for (let i = 0; i < 3 && !r.errores.length && r.ancho > o.ancho * 1.01; i++) {
+    W *= o.ancho / r.ancho
+    r = letreroFiesta(fuente, o, renglones, W)
+  }
   return r
 }
 

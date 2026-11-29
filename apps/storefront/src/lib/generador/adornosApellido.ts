@@ -203,8 +203,8 @@ export function textoCalado(fuente: Fuente, texto: string, z: Zona, engrosa: num
   return { letras, base, alto: txt.alto + 2 * engrosa, ancho: ct.x1 - ct.x0 + 2 * engrosa, faltan: letrasQueFaltan(fuente, texto) }
 }
 
-/** Caracteres invisibles: los unidores y los selectores de variación de los emojis. */
-const INVISIBLES = /[\u200B-\u200D\uFE00-\uFE0F]/g
+/** Caracteres invisibles: los de formato (unidores, marcas de dirección, guion suave…) y los selectores de variación de los emojis. */
+const INVISIBLES = /[\p{Cf}\u034F\uFE00-\uFE0F]/gu
 /** Lo que se escribe, sin caracteres invisibles ni espacios a las orillas. */
 export const visible = (t: string) => t.replace(INVISIBLES, "").trim()
 
