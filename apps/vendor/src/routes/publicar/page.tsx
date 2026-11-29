@@ -192,10 +192,11 @@ const faltaEn = (paso, d, fondoBlanco) => {
   if (paso === 3 && d.es_broca) {
     if (!d.medidas.length) return "Agrega al menos una medida."
     for (const [i, m] of d.medidas.entries()) {
+      if (m.sumada) continue
       const falta = faltaEnMedida(m)
       if (falta) return `Medida ${i + 1}: falta ${falta}.`
     }
-    if (!d.medidas.some((m) => Number(m.existencias) >= 1)) return "Pon piezas disponibles (al menos 1) en alguna medida."
+    if (!d.medidas.some((m) => !m.sumada && Number(m.existencias) >= 1)) return "Pon piezas disponibles (al menos 1) en alguna medida."
   } else if (paso === 3) {
     if (!(Number(d.precio) > 0)) return "Escribe el precio en pesos."
     if (!(Number(d.existencias) >= 1)) return "Escribe cuántas piezas tienes (al menos 1)."
@@ -246,6 +247,56 @@ const PublicarPage = () => {
       guardarBorrador({ ...n, fotos: n.fotos.filter((f) => !f.subiendo) })
       return n
     })
+
+  // ---- ¿Esta broca ya está en la tienda? (medidas iguales a otro producto) ----
+  const [iguales, setIguales] = useState([])
+  const [sumando, setSumando] = useState("")
+  const firmaMedidas = JSON.stringify(d.es_broca ? d.medidas.map((m) => (m.sumada ? {} : [m.tipo, m.zanco, m.diametro, m.radio, m.corte, m.total, m.filos, m.angulo])) : [])
+  useEffect(() => {
+    if (paso !== 3 || !d.es_broca) return setIguales([])
+    const t = setTimeout(() => {
+      fetch("/vendor/hetna-publicar/iguales", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ medidas: d.medidas.map((m) => (m.sumada ? {} : m)) }),
+      })
+        .then((r) => (r.ok ? r.json() : { iguales: [] }))
+        .then((j) => setIguales(j.iguales || []))
+        .catch(() => setIguales([]))
+    }, 700)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paso, d.es_broca, firmaMedidas])
+
+  const sumarme = async (c) => {
+    const m = d.medidas[c.indice]
+    if (!m || !(Number(m.precio) > 0)) return setError(`Medida ${c.indice + 1}: escribe tu precio para venderla.`)
+    setSumando(c.variant_id)
+    setError("")
+    try {
+      const r = await fetch("/vendor/hetna-publicar/sumarse", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lista: [{ variant_id: c.variant_id, precio: m.precio, existencias: m.existencias || "0" }] }),
+      })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j.message || "No se pudo agregar tu oferta.")
+      const medidas = d.medidas.map((x, j2) => (j2 === c.indice ? { ...x, sumada: c.handle } : x))
+      cambiar({ medidas })
+      setIguales((l) => l.filter((x) => x.indice !== c.indice))
+      // Si ya se sumó a todas, no hay nada más que publicar
+      if (medidas.every((x) => x.sumada)) {
+        borrarBorrador()
+        setListo({ handle: c.handle })
+      }
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setSumando("")
+    }
+  }
 
   // ---- Fotos ----
   const agregarFotos = async (lista) => {
@@ -350,7 +401,7 @@ const PublicarPage = () => {
           descripcion: d.descripcion,
           ...(d.es_broca && d.medidas.length
             ? {
-                medidas: d.medidas.map((m) => ({
+                medidas: d.medidas.filter((m) => !m.sumada).map((m) => ({
                   precio: m.precio,
                   existencias: m.existencias || "0",
                   medidas_fresa: { tipo: m.tipo, zanco: m.zanco, diametro: m.diametro, radio: m.radio, corte: m.corte, total: m.total, filos: m.filos, angulo: m.angulo },
@@ -570,7 +621,10 @@ const PublicarPage = () => {
                   return (
                     <div key={i} style={{ border: "1px solid #E7E4DC", borderRadius: 12, padding: 12, marginBottom: 10 }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                        <strong style={{ fontSize: 14 }}><T>Medida</T> {i + 1}</strong>
+                        <strong style={{ fontSize: 14 }}>
+                          <T>Medida</T> {i + 1}
+                          {m.sumada && <span style={{ color: "#2E9E57", fontWeight: 600 }}> · <T>ya la vendes en la ficha existente</T></span>}
+                        </strong>
                         {d.medidas.length > 1 && (
                           <button type="button" style={{ ...opcion(false), padding: "4px 10px" }} onClick={() => cambiar({ medidas: d.medidas.filter((_, j) => j !== i) })}>
                             <T>Quitar</T>
@@ -606,6 +660,33 @@ const PublicarPage = () => {
                 >
                   <T>+ Agregar otra medida</T>
                 </button>
+                {iguales.length > 0 && (
+                  <div style={{ marginTop: 14, border: "1px solid #F2A25F", background: "#FFF6EC", borderRadius: 12, padding: 12 }}>
+                    <strong style={{ fontSize: 14 }}><T>Esta medida ya está en la tienda</T></strong>
+                    <p style={{ ...S.ayuda, margin: "4px 0 10px" }}>
+                      <T>Puedes venderla tú también en la misma ficha, con tu precio y tus piezas: no se duplica el producto ni sus fotos y el cliente ve tu oferta junto a las demás.</T>
+                    </p>
+                    {iguales.map((c) => (
+                      <div key={c.variant_id} style={{ display: "flex", gap: 10, alignItems: "center", padding: "8px 0", borderTop: "1px solid #F3E2CF" }}>
+                        {c.thumbnail ? <img src={c.thumbnail} alt="" style={{ width: 52, height: 52, objectFit: "contain", background: "#fff", borderRadius: 8 }} /> : null}
+                        <div style={{ flex: 1, minWidth: 0, fontSize: 13 }}>
+                          <div style={{ fontWeight: 600 }}>{c.titulo}</div>
+                          <div style={{ color: "#6B675C" }}>
+                            <T>Medida</T> {c.indice + 1}: {c.variante} · {c.talleres} <T>{c.talleres === 1 ? "taller la vende" : "talleres la venden"}</T>
+                          </div>
+                          <a href={`/mx/products/${c.handle}`} target="_blank" rel="noreferrer" style={{ fontSize: 12 }}><T>Ver ficha</T></a>
+                        </div>
+                        {c.ya_la_vendes ? (
+                          <span style={{ fontSize: 12, color: "#2E9E57" }}><T>Ya la vendes</T></span>
+                        ) : (
+                          <button type="button" style={{ ...S.btn, padding: "8px 12px", fontSize: 13 }} disabled={!!sumando} onClick={() => sumarme(c)}>
+                            {sumando === c.variant_id ? <T>Agregando…</T> : <T>Venderla con mi precio</T>}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
             {!d.es_broca && (
