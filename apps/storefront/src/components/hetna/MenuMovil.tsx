@@ -85,6 +85,7 @@ const Ligero = () => (
       ))}
     </div>
     <LocalizedClientLink href="/tienda" className={ENLACE_SIMPLE}><T>Tienda</T></LocalizedClientLink>
+    <LocalizedClientLink href="/maquinas" className={ENLACE_SIMPLE}><T>Máquinas CNC</T></LocalizedClientLink>
     <LocalizedClientLink href="/fabricacion" className={ENLACE_SIMPLE}><T>Fabricación</T></LocalizedClientLink>
     <LocalizedClientLink href="/herramientas-cnc" className={ENLACE_SIMPLE}><T>Herramientas CNC</T></LocalizedClientLink>
     <LocalizedClientLink href="/talleres" className={ENLACE_SIMPLE}><T>Talleres</T></LocalizedClientLink>
