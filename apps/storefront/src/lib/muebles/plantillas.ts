@@ -203,3 +203,54 @@ export function bancoTrabajo(o: { ancho: number; fondo: number; alto: number; e:
     { nombre: "Faldón frontal", plano: "frontal", rol: "estructura", x0: 60 + e, x1: A - 60 - e, y0: 40, y1: 40 + e, z0: H - e - 120, z1: H - e },
   ]
 }
+
+/** Litera: dos camas una sobre otra, con cabecera y piecera altas y barandal arriba (la escalera se compra o se hace aparte). */
+export function litera(o: { colchonAncho: number; colchonLargo: number; alto: number; e: number }): TableroC[] {
+  const e = o.e
+  const W = r1(o.colchonAncho + 2 * e + 10), L = r1(o.colchonLargo + 2 * e + 10)
+  const H = o.alto
+  const mid = W / 2
+  const t: TableroC[] = [
+    { nombre: "Cabecera", plano: "frontal", rol: "estructura", x0: 0, x1: W, y0: L - e, y1: L, z0: 0, z1: H },
+    { nombre: "Piecera", plano: "frontal", rol: "estructura", x0: 0, x1: W, y0: 0, y1: e, z0: 0, z1: H },
+  ]
+  const nivel = (z0: number, z1: number, n: string, barandal: boolean) => {
+    t.push({ nombre: `Larguero izquierdo ${n}`, plano: "lateral", rol: "estructura", x0: 0, x1: e, y0: e, y1: L - e, z0, z1: barandal ? z1 + 280 : z1 })
+    t.push({ nombre: `Larguero derecho ${n}`, plano: "lateral", rol: "estructura", x0: W - e, x1: W, y0: e, y1: L - e, z0, z1 })
+    t.push({ nombre: `Travesaño ${n}`, plano: "lateral", rol: "estructura", x0: r1(mid - e / 2), x1: r1(mid + e / 2), y0: e, y1: L - e, z0, z1 })
+    t.push({ nombre: `Base izquierda ${n}`, plano: "horizontal", rol: "estructura", x0: e, x1: r1(mid - e / 2), y0: e, y1: L - e, z0: z1 - e, z1 })
+    t.push({ nombre: `Base derecha ${n}`, plano: "horizontal", rol: "estructura", x0: r1(mid + e / 2), x1: W - e, y0: e, y1: L - e, z0: z1 - e, z1 })
+  }
+  nivel(120, 320, "abajo", false)
+  const zArriba = r1(Math.max(1100, H - 450))
+  nivel(zArriba - 200, zArriba, "arriba", true)
+  return t
+}
+
+/** Mueble esquinero: dos costados en escuadra y repisas cuadradas entre ellos, para una esquina. */
+export function esquinero(o: { lado: number; alto: number; repisas: number; e: number }): TableroC[] {
+  const { lado: S, alto: H, e } = o
+  const t: TableroC[] = [
+    { nombre: "Costado izquierdo", plano: "lateral", rol: "estructura", x0: 0, x1: e, y0: 0, y1: S, z0: 0, z1: H },
+    { nombre: "Costado del fondo", plano: "frontal", rol: "estructura", x0: e, x1: S, y0: S - e, y1: S, z0: 0, z1: H },
+  ]
+  const n = Math.max(2, Math.min(8, Math.round(o.repisas)))
+  for (let i = 0; i < n; i++) {
+    const z = r1(60 + ((H - e - 60) * i) / (n - 1))
+    t.push({ nombre: i === 0 ? "Piso" : i === n - 1 ? "Techo" : `Repisa ${i}`, plano: "horizontal", rol: "estructura", x0: e, x1: S, y0: r1(S * 0.25), y1: S - e, z0: z, z1: z + e })
+  }
+  return t
+}
+
+/** Vitrina mostrador: mostrador con ventanas al frente para vidrio (el vidrio se compra aparte). */
+export function vitrinaMostrador(o: { ancho: number; fondo: number; alto: number; repisas: number; e: number }): TableroC[] {
+  const t = mostrador(o)
+  const panel = t.find((x) => x.nombre.startsWith("Panel frontal"))!
+  const w = panel.x1 - panel.x0, h = panel.z1 - panel.z0
+  // ventana: 80 mm de marco a los lados y arriba, 250 mm de zoclo abajo
+  panel.nombre = "Panel frontal con ventana"
+  // las repisas no llegan al panel (si no, su unión cae dentro de la ventana)
+  for (const x of t) if (x.nombre.startsWith("Repisa")) x.y0 = o.e + 30
+  panel.aberturas = [{ u0: 80, v0: 250, u1: w - 80, v1: h - 80 }]
+  return t
+}

@@ -118,7 +118,7 @@ export async function LoQueDebesSaber() {
             </li>
             <li className={LI}>
               <span aria-hidden="true">％</span>
-              <span><TS>En las solicitudes de fabricación HETNA cobra por usar la plataforma 1% tus primeros 3 meses (6 si eres fundador) y después 5%, más la comisión de cobro de Mercado Pago, PayPal o Stripe, que siempre paga el taller.</TS></span>
+              <span><TS>En las solicitudes de fabricación, a partir del 13 de diciembre de 2026, HETNA cobra por usar la plataforma 1% tus primeros 3 meses (6 si eres fundador) y después 5%, más la comisión de cobro de Mercado Pago, PayPal o Stripe, que siempre paga el taller.</TS></span>
             </li>
           </ul>
           <LocalizedClientLink href="/terminos-vendedores" className="mt-3 inline-block text-sm font-semibold text-[#B34D07] hover:underline">

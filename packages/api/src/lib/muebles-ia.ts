@@ -260,3 +260,82 @@ export function normalizarTableros(d: Partial<LecturaTableros>): LecturaTableros
     notas: typeof d.notas === "string" ? d.notas.slice(0, 600) : "",
   }
 }
+
+// ---------------------------------------------------------------------
+// Mueble desde texto (HETNA Studio · Muebles): la IA elige una plantilla del
+// catálogo del estudio y sus medidas; el estudio arma el mueble con su motor
+// (y acota todo a los límites de la plantilla). No dibuja piezas: así siempre
+// sale algo que se puede fabricar.
+// ---------------------------------------------------------------------
+
+export const MODELO_TEXTO_MUEBLES = "claude-sonnet-5-5"
+export type PlantillaCatalogo = { id: string; nombre: string; nota: string; params: string; frentes: string[] }
+export type MuebleDeTexto = { plantilla: string; nombre: string; ancho: number; alto: number; fondo: number; repisas: number; cajones: number; frente: string; estilo: string; nota: string }
+
+const FRENTES_TEXTO = ["nada", "puerta", "puertas", "cajones", "cajon-puertas", "abatible"]
+const ESTILOS_TEXTO = ["ninguno", "moderno", "futurista", "nordico", "industrial", "colonial", "rustico"]
+
+export async function muebleDesdeTexto(texto: string, catalogo: PlantillaCatalogo[]): Promise<MuebleDeTexto> {
+  cliente ??= new Anthropic()
+  const ids = catalogo.map((p) => p.id)
+  const lista = catalogo.map((p) => `- ${p.id}: ${p.nombre} (${p.nota}). Medidas: ${p.params}.${p.frentes.length ? ` Frentes: ${p.frentes.join(", ")}.` : ""}`).join("\n")
+  const sistema = `Eres un diseñador de muebles para carpinterías y talleres CNC en México. El cliente describe el mueble que quiere con sus palabras. Elige la plantilla del catálogo que mejor le queda y llena sus medidas en milímetros (respeta los rangos de cada plantilla; si el cliente da metros o centímetros, conviértelos). Si no dice una medida, usa una común para ese mueble. "frente" sólo si la plantilla tiene frentes (si no, "nada"). "estilo": el que pida o sugiera el cliente (moderno, futurista, nórdico, industrial, colonial o rústico) o "ninguno". "nombre": nombre corto del mueble en español. "nota": una frase corta en español que explique qué elegiste (y si algo de lo pedido no se puede, dilo).
+
+Catálogo:
+${lista}`
+  const esquema = {
+    type: "object",
+    additionalProperties: false,
+    required: ["plantilla", "nombre", "ancho", "alto", "fondo", "repisas", "cajones", "frente", "estilo", "nota"],
+    properties: {
+      plantilla: { type: "string", enum: ids },
+      nombre: { type: "string" },
+      ancho: { type: "number" },
+      alto: { type: "number" },
+      fondo: { type: "number" },
+      repisas: { type: "integer" },
+      cajones: { type: "integer" },
+      frente: { type: "string", enum: FRENTES_TEXTO },
+      estilo: { type: "string", enum: ESTILOS_TEXTO },
+      nota: { type: "string" },
+    },
+  }
+  let respuesta: Anthropic.Beta.BetaMessage
+  try {
+    respuesta = await cliente.beta.messages.create({
+      model: MODELO_TEXTO_MUEBLES,
+      max_tokens: 2000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: "low", format: { type: "json_schema", schema: esquema } },
+      system: sistema,
+      messages: [{ role: "user", content: texto }],
+    })
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError) throw new ErrorLectura("La IA no está configurada en el servidor.", true)
+    if (e instanceof Anthropic.RateLimitError) throw new ErrorLectura("La IA está ocupada. Intenta de nuevo en un minuto.", true)
+    throw new ErrorLectura("La IA no respondió. Intenta de nuevo.", true)
+  }
+  if (respuesta.stop_reason === "refusal") throw new ErrorLectura("La IA no pudo con esa descripción. Prueba con otras palabras.", true)
+  const t = respuesta.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("")
+  let d: Partial<MuebleDeTexto>
+  try {
+    d = JSON.parse(t)
+  } catch {
+    throw new ErrorLectura("La respuesta llegó dañada. Intenta de nuevo.", true)
+  }
+  if (!d.plantilla || !ids.includes(d.plantilla)) throw new ErrorLectura("No encontré un mueble del catálogo para eso. Prueba con otras palabras.", true)
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0)
+  return {
+    plantilla: d.plantilla,
+    nombre: String(d.nombre || "").slice(0, 60),
+    ancho: num(d.ancho),
+    alto: num(d.alto),
+    fondo: num(d.fondo),
+    repisas: Math.round(num(d.repisas)),
+    cajones: Math.round(num(d.cajones)),
+    frente: FRENTES_TEXTO.includes(String(d.frente)) ? String(d.frente) : "nada",
+    estilo: ESTILOS_TEXTO.includes(String(d.estilo)) ? String(d.estilo) : "ninguno",
+    nota: String(d.nota || "").slice(0, 300),
+  }
+}
