@@ -35,6 +35,9 @@ describe("asistente de IA para talleres", () => {
     }
     expect((await permisoIA({ metadata: { fundador: true, fundador_desde: hace(2) } }, app(null))).ok).toBe(true)
     expect((await permisoIA({ metadata: { fundador: true, fundador_desde: hace(7) } }, app(null))).ok).toBe(false)
+    // Fundadores nuevos (28 nov 2026): 3 meses
+    expect((await permisoIA({ metadata: { fundador: true, fundador_desde: hace(2), fundador_meses: 3 } }, app(null))).ok).toBe(true)
+    expect((await permisoIA({ metadata: { fundador: true, fundador_desde: hace(4), fundador_meses: 3 } }, app(null))).ok).toBe(false)
   })
 
   it("calcula el costo con caché y cobra como el más caro a un modelo desconocido", () => {

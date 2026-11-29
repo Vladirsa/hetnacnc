@@ -12,6 +12,7 @@ import { DIAS_CIERRE_AUTOMATICO, DIAS_HABILES_DECISION_DISPUTA, DIAS_RETRASO_CAN
 // Versión 1.7 · 25 nov 2026 (el cliente libera el pago o reporta un problema con evidencia; reclamos hasta 7 días con descuento al taller, cláusulas 8 y 11).
 // Versión 1.6 · 19 nov 2026 (artículos de instructores en el blog bajan la comisión de cursos, cláusula 8).
 // Versión 1.5 · 12 nov 2026 (cancelaciones, retrasos, disputas y liberación de pagos en solicitudes de fabricación, cláusula 8).
+// Versión 1.5 · 28 nov 2026 (licitaciones: 1% HETNA + comisión del procesador por cuenta del taller, cláusula 8).
 // Versión 1.4 · 12 nov 2026 (licitaciones como conexión sin comisión y protección sólo en pagos dentro, cláusula 8).
 // Versión 1.3 · 4 nov 2026 (aceptación expresa en el panel y verificación de tarjeta, cláusulas 2 y 3).
 // Versión 1.2 · 3 nov 2026 (libros y PDF de la Academia y lista de precios, cláusula 8).
@@ -21,8 +22,8 @@ import { DIAS_CIERRE_AUTOMATICO, DIAS_HABILES_DECISION_DISPUTA, DIAS_RETRASO_CAN
 // y avisa a los vendedores con 15 días de anticipación (cláusula 17).
 // La misma versión va en TERMINOS_VERSION de packages/api/src/lib/requisitos-vendedor.ts:
 // al cambiarla, cada vendedor la vuelve a aceptar en su panel.
-const VERSION = "1.3"
-const VIGENCIA = "4 de noviembre de 2026"
+const VERSION = "1.5"
+const VIGENCIA = "28 de noviembre de 2026"
 
 const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/terminos-vendedores" },
@@ -124,7 +125,7 @@ export default function TerminosVendedores() {
         <li><TS>Al publicar un libro, PDF o curso declaras que el contenido es tuyo o que tienes permiso para venderlo. HETNA puede retirar el que infrinja derechos de terceros (cláusula 7).</TS></li>
         <li><TS>Los cambios de comisión o de plan se avisan con al menos 15 días de anticipación y no afectan pedidos ya pagados.</TS></li>
         <li><TS>Ventas de la tienda y de la Academia: está prohibido cerrarlas fuera de la plataforma o pedir al cliente que pague por otro medio. Hacerlo puede causar la suspensión de la cuenta.</TS></li>
-        <li><TS>Solicitudes de fabricación (licitaciones): son una conexión con el cliente y no pagan comisión a HETNA; lo que pagas son tus planes de suscripción (lista de precios, abajo). Antes de que el cliente te elija, la comunicación va por HETNA y no puedes pedir ni dar datos de contacto. Si te elige y comparte su contacto, pueden acordar el pago dentro o fuera de la plataforma. Sólo el pago hecho dentro de HETNA (directo a tu Mercado Pago o PayPal conectado, o a HETNA como respaldo, que te lo libera cuando el cliente confirma que recibió; a partir del 13 de diciembre de 2026, cuando cobra HETNA se descuenta la comisión que el procesador de pago le cobra por recibir ese pago) queda registrado y protegido; lo acordado por fuera es directamente entre tú y el cliente.</TS></li>
+        <li><TS>Solicitudes de fabricación (licitaciones): HETNA cobra una comisión por usar la plataforma sobre lo que el cliente paga dentro de ella: 1% tus primeros 3 meses (6 si eres taller fundador) y después 5%, y la comisión del procesador de pago (Mercado Pago, PayPal o Stripe) siempre corre por tu cuenta: si cobras directo, tu cuenta te la descuenta; si cobra HETNA, se descuenta al liberarte el pago. Además pagas tus planes de suscripción (lista de precios, abajo). Antes de que el cliente te elija, la comunicación va por HETNA y no puedes pedir ni dar datos de contacto. Si te elige y comparte su contacto, pueden acordar el pago dentro o fuera de la plataforma. Sólo el pago hecho dentro de HETNA (directo a tu Mercado Pago o PayPal conectado, o a HETNA como respaldo, que te lo libera cuando el cliente confirma que recibió) queda registrado y protegido; lo acordado por fuera es directamente entre tú y el cliente.</TS></li>
         <li>
           <TS>Protección en solicitudes de fabricación pagadas dentro de HETNA: si el cliente cancela antes de que reportes avance
           de fabricación en tu panel, se le devuelve el 100 % de lo que pagó. Si pasan</TS> {DIAS_RETRASO_CANCELACION} <TS>días de la

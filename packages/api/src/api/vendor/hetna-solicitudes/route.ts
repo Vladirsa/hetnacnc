@@ -1,4 +1,5 @@
 import { T_CONTRA, asegurarVersiones } from "../../../lib/licitacion-versiones"
+import { comisionDelTaller } from "../../../lib/comision-promo"
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
@@ -226,7 +227,8 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   const cobro_taller = {
     mercadopago: Boolean(cuenta?.mp),
     paypal: Boolean(cuenta?.paypal),
-    comision_pct: PCT_POR_PLAN[plan] ?? 0,
+    // Comisión de bienvenida de este taller (lib/comision-promo.ts)
+    comision_pct: seller ? comisionDelTaller(seller as any).pct : PCT_POR_PLAN[plan] ?? 0,
   }
 
   return res.json({ solicitudes, cupo, cobro_taller, filtro_clientes: { ...filtroClientes(yo?.metadata), ocultas: ocultasPorFiltro } })

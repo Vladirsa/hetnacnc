@@ -11,6 +11,7 @@ import { EN_S_CONTENIDO_E } from "./en-s-contenido-e"
 import { EN_S_CONTENIDO_F } from "./en-s-contenido-f"
 import { EN_S_CONTENIDO_G } from "./en-s-contenido-g"
 import { EN_S_SABER, REGLAS_S_SABER } from "./en-s-saber"
+import { EN_S_ARRANQUE } from "./en-s-arranque"
 
 export const EN_S: Record<string, string> = {
   ...EN_S_LUGARES,
@@ -22,6 +23,7 @@ export const EN_S: Record<string, string> = {
   ...EN_S_CONTENIDO_F,
   ...EN_S_CONTENIDO_G,
   ...EN_S_SABER,
+  ...EN_S_ARRANQUE,
 }
 
 export const REGLAS_S: [RegExp, string][] = [
@@ -54,7 +56,7 @@ export const REGLAS_S: [RegExp, string][] = [
   ],
   // Talleres fundadores (mismo número en /talleres/fundadores y /talleres/unete)
   [/^Quedan (\d+) de (\d+) lugares de fundador$/, "$1 of $2 founding spots left"],
-  [/^Quedan (\d+) de (\d+) lugares de Taller fundador: insignia permanente y 6 meses de plan Pro gratis\.$/, "$1 of $2 Founding Shop spots left: permanent badge and 6 months of the Pro plan free."],
+  [/^Quedan (\d+) de (\d+) lugares de Taller fundador: insignia permanente, 3 meses de plan Pro gratis y después el plan Taller a \$299 al mes congelado de por vida\.$/, "$1 of $2 Founding Shop spots left: permanent badge, 3 months of the Pro plan free, then the Shop plan at MXN $$299 per month locked for life."],
   // Modelos 3D y anuncios
   [/^(.+): modelo 3D a tu medida$/, "⟪$1⟫: custom-size 3D model"],
   [/^(\d+) días en (.+)$/, "$1 days on ⟪$2⟫"],

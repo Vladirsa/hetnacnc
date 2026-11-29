@@ -52,7 +52,7 @@ export const HERRAMIENTAS: Record<string, [string, boolean]> = {
   "marcos-portarretratos": ["Marcos y portarretratos", false],
   "esferas-navidad": ["Esferas navideñas con nombre", false],
   "cortadores-galletas": ["Cortadores de galletas", false],
-  "ferulas-3d": ["Férulas termoformables", false],
+  "ferulas-3d": ["Férulas a la medida", false],
   "patrones-3d": ["Patrones paramétricos 3D", false],
   "organizador-herramientas": ["Organizador de herramientas desde foto", false],
   "reloj-palabras": ["Reloj de palabras", false],

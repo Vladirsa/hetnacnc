@@ -19,6 +19,10 @@ const LI = "flex gap-2 text-sm leading-relaxed text-[#40403A]"
 // Del backend: lib/reclamos-pedido.ts DIAS_HABILES_RESPUESTA
 const DIAS_HABILES_RESPUESTA_TALLER = 3
 
+// Decisión de Vlado (28 nov 2026): los conteos de solicitudes no se enseñan
+// hasta que haya suficientes para que el reparto por material y estado diga algo.
+const MIN_SOLICITUDES_VISIBLE = 30
+
 const fila = (nombre: string) => FUNCIONES_PLANES.find((f) => f.nombre === nombre)?.planes
 const celda = (v: boolean | string | undefined) => (v === true ? "Sí" : v === false ? "No" : v || "—")
 
@@ -114,7 +118,7 @@ export async function LoQueDebesSaber() {
             </li>
             <li className={LI}>
               <span aria-hidden="true">％</span>
-              <span><TS>En las solicitudes de fabricación HETNA no cobra comisión: sólo se descuenta la comisión de cobro de Mercado Pago o PayPal.</TS></span>
+              <span><TS>En las solicitudes de fabricación HETNA cobra por usar la plataforma 1% tus primeros 3 meses (6 si eres fundador) y después 5%, más la comisión de cobro de Mercado Pago, PayPal o Stripe, que siempre paga el taller.</TS></span>
             </li>
           </ul>
           <LocalizedClientLink href="/terminos-vendedores" className="mt-3 inline-block text-sm font-semibold text-[#B34D07] hover:underline">
@@ -152,7 +156,7 @@ export async function LoQueDebesSaber() {
         {/* Solicitudes por material y estado */}
         <div className={TARJETA}>
           <h3 className={H3}><TS>Solicitudes que han llegado a HETNA</TS></h3>
-          {resumen && resumen.total > 0 ? (
+          {resumen && resumen.total >= MIN_SOLICITUDES_VISIBLE ? (
             <>
               <p className="mt-1 text-sm text-[#6B675C]">
                 <TS>Total desde el inicio:</TS> <strong className="text-[#142033]">{resumen.total}</strong>
@@ -167,7 +171,7 @@ export async function LoQueDebesSaber() {
             </>
           ) : (
             <p className="mt-3 text-sm text-[#6B675C]">
-              <TS>Estamos juntando los primeros datos. Mientras tanto, mira los trabajos que están esperando precio más abajo.</TS>
+              <TS>Aquí vas a ver cuántas solicitudes llegan por material y por estado en cuanto haya suficientes datos. Mientras tanto, mira los trabajos que están esperando precio más abajo.</TS>
             </p>
           )}
         </div>

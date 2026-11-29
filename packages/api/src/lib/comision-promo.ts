@@ -121,3 +121,16 @@ export async function sincronizarComisionPromo(container: MedusaContainer) {
   }
   return salida
 }
+
+/**
+ * Comisión HETNA de una licitación (1 % en la bienvenida, después la general), para el
+ * taller con este correo. Si el correo no corresponde a un taller registrado en la tienda
+ * se cobra la de bienvenida (no se le puede calcular el periodo y se le cobra lo menor).
+ */
+export async function pctLicitacionPorCorreo(knex: any, email?: string | null): Promise<number> {
+  const correo = String(email || "").trim().toLowerCase()
+  if (!correo) return PROMO_PCT
+  const t = await knex("seller").whereNull("deleted_at").whereRaw("lower(email) = ?", [correo]).first("id", "created_at", "metadata").catch(() => null)
+  if (!t) return PROMO_PCT
+  return comisionDelTaller({ ...t, metadata: typeof t.metadata === "string" ? JSON.parse(t.metadata) : t.metadata }).pct
+}

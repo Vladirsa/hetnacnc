@@ -12,7 +12,7 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { MercurModules } from "@mercurjs/types"
 
 import { COMISION_TOPE, comisionPct } from "./cotizacion-liga"
-import { MESES_FUNDADOR, MESES_NORMAL, PROMO_PCT } from "./comision-promo"
+import { COMISION_GENERAL_PCT, MESES_FUNDADOR, MESES_NORMAL, PROMO_PCT } from "./comision-promo"
 import { CUPO_GB } from "./cloud"
 import { PLANES_COTIZADOR } from "./cotizador-suscripciones"
 import { PAQUETES } from "./creditos-compra"
@@ -89,10 +89,10 @@ export async function tarifasHetna(container: MedusaContainer): Promise<{ actual
       texto: "Publicar productos es gratis. Sólo se cobra una comisión cuando vendes, sobre el precio del producto (sin envío).",
       filas: [
         { concepto: "Publicar productos", precio: "Gratis" },
-        // Comisión de bienvenida (lib/comision-promo.ts)
+        // Comisión de bienvenida (lib/comision-promo.ts): tienda y licitaciones
         { concepto: `Tus primeros ${MESES_NORMAL} meses`, precio: `${PROMO_PCT}% por venta`, nota: `Desde tu alta. Talleres fundadores: ${MESES_FUNDADOR} meses` },
         { concepto: "Después", precio: pct(general), nota: "En toda venta: máquinas, fresas, refacciones, materiales, piezas, servicios y archivos" },
-        { concepto: "Licitaciones de fabricación", precio: "Sin comisión HETNA", nota: "Sólo se descuenta la comisión de cobro de Mercado Pago o PayPal; tú pagas tu plan" },
+        { concepto: "Licitaciones de fabricación", precio: `${PROMO_PCT}% tus primeros ${MESES_NORMAL} meses (fundadores ${MESES_FUNDADOR}), después ${COMISION_GENERAL_PCT}%`, nota: "Por usar la plataforma, más la comisión de cobro de Mercado Pago, PayPal o Stripe" },
       ],
     },
     {

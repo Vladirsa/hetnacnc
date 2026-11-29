@@ -17,7 +17,7 @@ import { EN_FASE4_B } from "./en-fase4-b"
 import { EN_FASE4_C } from "./en-fase4-c"
 import { EN_FASE4_D } from "./en-fase4-d"
 import { EN_FASE4_E } from "./en-fase4-e"
-import { EN_FASE4_F } from "./en-fase4-f"
+import { EN_FASE4_F, REGLAS_FASE4_F } from "./en-fase4-f"
 import { EN_PROMO } from "./en-promo"
 
 export const EN: Record<string, string> = {
@@ -40,4 +40,4 @@ export const EN: Record<string, string> = {
   ...EN_BASE,
 }
 
-export const REGLAS: [RegExp, string][] = [...REGLAS_BASE, ...REGLAS_FASE1, ...REGLAS_FASE3]
+export const REGLAS: [RegExp, string][] = [...REGLAS_BASE, ...REGLAS_FASE1, ...REGLAS_FASE3, ...REGLAS_FASE4_F]

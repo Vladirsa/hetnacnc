@@ -1,6 +1,6 @@
 // Puerta de entrada de la pantalla "Fundadores" del /dashboard.
 //   GET  /api/pub/fundadores/lista    -> talleres, cupo y fechas
-//   POST /api/pub/fundadores/marcar   -> { id }  marca como fundador (6 meses de Pro)
+//   POST /api/pub/fundadores/marcar   -> { id }  marca como fundador (3 meses de Pro y plan Taller a $299 congelado)
 //   POST /api/pub/fundadores/quitar   -> { id }  quita la marca
 // Solo responde a administradores del dashboard (se verifica con Medusa).
 

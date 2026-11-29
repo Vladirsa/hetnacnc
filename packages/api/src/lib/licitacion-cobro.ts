@@ -33,6 +33,7 @@
 //     "revisar" y se avisa a HETNA, sin mover la solicitud.
 //   · Cada pago se anota con la fila de la solicitud bloqueada (FOR UPDATE).
 //   · Si algo falla, el aviso responde 500 para que Mercado Pago lo reintente.
+import { pctLicitacionPorCorreo } from "./comision-promo"
 import { cambiarEtapa } from "./seguimiento"
 import { sendEmail } from "./resend"
 import { paypal, paypalListo } from "./paypal-api"
@@ -99,7 +100,7 @@ export const asegurarCobro = async (knex: any) => {
     [T_PROPUESTA, "anticipo_pct", "integer"],
     // Lo que Mercado Pago o Stripe le cobraron a HETNA por ese pago (sólo
     // cobra HETNA). Se descuenta al liquidarle al taller (decisión del dueño,
-    // 27 nov 2026: licitaciones sin comisión HETNA, pero sí la del cobro).
+    // 28 nov 2026: la comisión del procesador la paga siempre el taller).
     [T_PAGO, "costo_cobro", "numeric(12,2) not null default 0"],
   ]
   for (const [tabla, col, tipo] of cols) {
@@ -109,17 +110,21 @@ export const asegurarCobro = async (knex: any) => {
 }
 
 // ── Comisión por plan ─────────────────────────────────────────────────
-// Decisión del dueño (7 nov 2026): las licitaciones NO cobran comisión; HETNA
-// cobra sólo planes, verificaciones y certificaciones. Se deja la tabla en 0 por
-// plan (y no se borra) por si algún día se decide otra cosa.
-export const PCT_POR_PLAN: Record<string, number> = { gratis: 0, taller: 0, pro: 0, industrial: 0 }
+// Decisión del dueño (28 nov 2026): 1% de comisión HETNA "por usar la
+// plataforma" en todos los planes, y además la comisión del procesador de pago
+// (Mercado Pago, PayPal o Stripe) la paga siempre el taller, nunca HETNA:
+//   - cobra el taller (su Mercado Pago o PayPal): su cuenta ya le descuenta la
+//     comisión del procesador; el 1% va como marketplace_fee (Mercado Pago) o se
+//     junta para el corte mensual (PayPal).
+//   - cobra HETNA: al liquidarle se le descuentan el 1% y lo que el procesador
+//     le cobró a HETNA por ese pago (costo_cobro).
+// Antes (7 nov) estaba en 0%. Vigente desde el 28 nov 2026 (términos 1.4).
+// 28 nov 2026 (después): el 1 % ya no es fijo; es la comisión de bienvenida de cada taller
+// (lib/comision-promo.ts: 1 % los primeros 3 meses, 6 los fundadores, y luego 5 %).
+// PCT_POR_PLAN se queda sólo como referencia del 1 % de bienvenida.
+export const PCT_POR_PLAN: Record<string, number> = { gratis: 1, taller: 1, pro: 1, industrial: 1 }
 
-// Decisión del dueño (27 nov 2026): sigue sin comisión HETNA, pero cuando
-// cobra HETNA se descuenta al liquidar lo que Mercado Pago o Stripe le cobran
-// por recibir el pago. Aplica 15 días después de avisar a los vendedores
-// (cláusula 17 de sus términos). Cuando cobra el taller, su Mercado Pago o
-// PayPal ya le descuenta su comisión solo.
-export const COSTO_COBRO_DESDE = Date.parse(process.env.COSTO_COBRO_DESDE || "2026-12-13T00:00:00-06:00")
+export const COSTO_COBRO_DESDE = Date.parse(process.env.COSTO_COBRO_DESDE || "2026-11-28T00:00:00-06:00")
 const aplicaCostoCobro = () => Date.now() >= COSTO_COBRO_DESDE
 
 /** Plan del taller para la comisión: gratis | taller | pro | industrial. */
@@ -267,8 +272,9 @@ export async function estadoCobro(knex: any, s: any, p?: any, cuenta?: CuentaTal
  *  se vuelve a intentar al pedir la liga de pago. */
 export async function prepararCobro(knex: any, s: any, p: any, logger?: any) {
   await asegurarCobro(knex)
-  const plan = await planComision({ email: p.taller_email, metadata: p.taller_metadata }, logger)
-  const pct = PCT_POR_PLAN[plan] ?? 0
+  // Comisión de bienvenida (28 nov 2026, lib/comision-promo.ts): 1 % los primeros 3 meses
+  // (6 los fundadores) y después la general. Se fija aquí, al elegir la propuesta.
+  const pct = await pctLicitacionPorCorreo(knex, p.taller_email)
   await knex(T_SOLICITUD).where({ id: s.id }).update({ comision_pct: pct, updated_at: knex.fn.now() })
   const cuenta = await cuentaTaller(p.taller_email, true)
   // Fase 4 (lib/fase4.ts): con FASE4_ACTIVA=1 HETNA es el único responsable y

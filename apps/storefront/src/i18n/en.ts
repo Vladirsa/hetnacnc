@@ -41,7 +41,7 @@ export const EN: Record<string, string> = {
   "IVA incluido": "Tax included",
   "Eliminar mi cuenta": "Delete my account",
   "1 % de comisión por 6 meses": "1% commission for 6 months",
-  "Pagas sólo 1 % por venta en la tienda tus primeros 6 meses (los demás talleres, 3 meses). Después, 5 %.": "You pay only 1% per sale in the store for your first 6 months (other shops, 3 months). After that, 5%.",
+  "Pagas sólo 1 % por venta en la tienda y en licitaciones tus primeros 6 meses (los demás talleres, 3 meses). Después, 5 %.": "You pay only 1% per sale in the store and on manufacturing bids for your first 6 months (other shops, 3 months). After that, 5%.",
   // Cuenta para herramientas y descargas, e "Invítanos un café" (28 nov 2026)
   "Herramienta gratis con tu cuenta": "Free tool with your account",
   "Crea tu cuenta gratis para usar": "Create your free account to use",
