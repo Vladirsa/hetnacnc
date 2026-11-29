@@ -66,6 +66,8 @@ if (est === 'RESPONDIO') chips.push('Respondió tu correo');
 if (est === 'REGISTRADO') chips.push('Registrado en HETNA');
 if (est === 'BAJA') chips.push('Pidió no recibir correos');
 if (clic) chips.push('Abrió tu correo el ' + corta(clic));
+const m = mensajes(r);
+chips.unshift('Ofrécele: ' + m.nombrePerfil);
 const url = (v) => {
   const s = String(v || '').trim();
   if (!s) return '';
@@ -89,7 +91,7 @@ const datos = {
   servicios: limpio(r.productos_servicios, 600),
   ligas,
   notas: notasDe(r.notas),
-  mensajes: mensajes(r),
+  mensajes: m,
 };
 const b64 = Buffer.from(JSON.stringify(datos), 'utf8').toString('base64');
 return sale({ cuerpo: PAGINA.replace('__DATA_PLACEHOLDER__', b64) });
