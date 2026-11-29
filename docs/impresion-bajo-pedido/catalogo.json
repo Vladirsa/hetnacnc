@@ -1703,7 +1703,7 @@
     ],
     "modelo": "esfera-espiral",
     "valores": {},
-    "volumen_cm3": 10.8,
+    "volumen_cm3": 16.7,
     "relleno": 100,
     "medidas_mm": [
       69.7,
@@ -1741,7 +1741,7 @@
     ],
     "modelo": "esfera-facetada",
     "valores": {},
-    "volumen_cm3": 10.3,
+    "volumen_cm3": 16.3,
     "relleno": 100,
     "medidas_mm": [
       69.2,
@@ -1866,13 +1866,13 @@
     "modelo_3d": "modelos/arbol-estrellas-armar-impreso-3d.stl",
     "vista_colores": [
       {
-        "triangulos": 2794,
+        "triangulos": 2776,
         "hex": "#1f964c"
       }
     ],
     "modelo": "arbol-estrellas",
     "valores": {},
-    "volumen_cm3": 148.8,
+    "volumen_cm3": 169.4,
     "medidas_mm": [
       104.6,
       99.5,

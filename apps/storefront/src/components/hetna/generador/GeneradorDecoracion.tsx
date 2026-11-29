@@ -1,7 +1,7 @@
 "use client"
 
 // Decoración (2D Studio): relojes de pared, marcos y portarretratos,
-// lámparas por capas (las esferas navideñas pasaron a la pestaña Navidad) en una sola herramienta. Las tres son piezas decorativas
+// lámparas por capas, reloj de palabras y mapa topográfico en una sola herramienta (las esferas navideñas pasaron a la pestaña Navidad). Son piezas decorativas
 // para regalo o venta. Cada modo es la herramienta de antes tal cual (mismo
 // motor y mismos archivos). Las direcciones viejas siguen vivas y abren su modo.
 import dynamic from "next/dynamic"

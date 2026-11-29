@@ -6,6 +6,7 @@ import dynamic from "next/dynamic"
 
 import type { ModoArchivos } from "@/components/hetna/generador/GeneradorArchivos"
 import type { ModoDecoracion } from "@/components/hetna/generador/GeneradorDecoracion"
+import type { ModoNavidad } from "@/components/hetna/generador/GeneradorNavidad"
 import type { ModoImagen } from "@/components/hetna/generador/GeneradorImagen"
 import type { ModoLetrero } from "@/components/hetna/generador/GeneradorLetrerosPlacas"
 import type { ModoLlaveroPlaca } from "@/components/hetna/generador/GeneradorLlaverosPlacas"
@@ -24,7 +25,7 @@ const GeneradorDecoracion = dynamic(() => import("@/components/hetna/generador/G
 const MODO_DECORACION: Record<string, ModoDecoracion> = { relojes: "reloj", "marcos-portarretratos": "marco", "lamparas-capas": "lampara", "reloj-palabras": "palabras", "mapa-topografico": "mapa" }
 // Navidad: esfera con nombre, copo de nieve, esfera de discos y árbol de encastre
 const GeneradorNavidad = dynamic(() => import("@/components/hetna/generador/GeneradorNavidad").then((m) => m.GeneradorNavidad))
-const MODO_NAVIDAD: Record<string, "esfera" | "copo" | "discos" | "arbol"> = { "esferas-navidad": "esfera", "copos-nieve": "copo", "esfera-discos": "discos", "arbol-encastre": "arbol" }
+const MODO_NAVIDAD: Record<string, ModoNavidad> = { "adornos-apellido": "apellido", "esferas-navidad": "esfera", "copos-nieve": "copo", "esfera-discos": "discos", "arbol-encastre": "arbol" }
 // Navidad en el 3D Studio: los modelos navideños de Modelos a tu medida
 const GeneradorNavidad3D = dynamic(() =>
   import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {

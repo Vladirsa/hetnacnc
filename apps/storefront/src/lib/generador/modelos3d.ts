@@ -43,7 +43,7 @@ export type Kit = {
   extruir: (puntos: [number, number][], h: number, giro?: number, escalaArriba?: number, z0?: number, divisiones?: number) => S
   /** Perfil (r, z) con r ≥ 0, sentido contrario a las manecillas, girado alrededor del eje Z. */
   revolver: (perfil: [number, number][], lados?: number) => S
-  /** Mueve cada vértice con `f` (recibe [x, y, z] y lo cambia en su lugar). Sin cruzar caras: el sólido sigue cerrado. */
+  /** Mueve cada vértice con `f` (recibe [x, y, z] y lo cambia en su lugar). Quien llama debe cuidar que no se crucen caras. */
   deformar: (s: S, f: (v: number[]) => void) => S
   /** Envolvente convexa de puntos sueltos. */
   envolverPuntos: (puntos: [number, number, number][]) => S

@@ -115,7 +115,7 @@ export const COPO_INICIO: OpcionesCopo = { diametro: 90, trazo: 3, ramas: 3, sem
 export function hacerCopo(o: OpcionesCopo): Resultado2D {
   const D = o.diametro, w = o.trazo
   if (!(D >= 40 && D <= 400)) return fallo("El diámetro va de 40 a 400 mm.")
-  if (!(w >= 1.5 && w <= D / 12)) return fallo(`El grueso del trazo va de 1.5 a ${Math.floor(D / 12)} mm para este tamaño.`)
+  if (!(w >= 1.5 && w <= Math.floor(D / 12))) return fallo(`El grueso del trazo va de 1.5 a ${Math.floor(D / 12)} mm para este tamaño.`)
   const R = D / 2 - w / 2
   const rnd = azar(o.semilla)
   const medio: P[][] = [[[0, 0], [R, 0]]] // medio brazo, sobre el eje X, de 0° a 30°
@@ -150,7 +150,9 @@ export function hacerCopo(o: OpcionesCopo): Resultado2D {
   // centro: hexágono lleno con hueco hexagonal si cabe
   const rc = Math.max(w * 1.6, R * 0.14)
   copo = unirC([...copo, estrella(0, 0, rc, rc * Math.cos(Math.PI / 6), 6, Math.PI / 2)])
-  if (rc - w > w * 1.2) copo = restarC(copo, [estrella(0, 0, rc - w, (rc - w) * 0.6, 6, Math.PI / 2)])
+  // el hueco del centro deja al menos el trazo junto a cada vértice del hexágono
+  const rh = rc - w / Math.cos(Math.PI / 6)
+  if (rh > w * 1.2) copo = restarC(copo, [estrella(0, 0, rh, rh * 0.6, 6, Math.PI / 2)])
   const avisos: string[] = []
   if (o.argolla) {
     const d = 4, pared = Math.max(2, w)
@@ -179,7 +181,7 @@ export const anchoRanura = (espesor: number, kerf: number, holgura: number, h: H
 
 function validarEncastre(espesor: number, kerf: number, holgura: number, h: Herramienta2D): string | null {
   if (!(espesor >= 1 && espesor <= 25)) return "El espesor del material va de 1 a 25 mm."
-  if (!(kerf >= 0 && kerf <= 1)) return "El kerf va de 0 a 1 mm (mídelo con la prueba de kerf)."
+  if (h.tipo === "laser" && !(kerf >= 0 && kerf <= 1)) return "El kerf va de 0 a 1 mm (mídelo con la prueba de kerf)."
   if (!(holgura >= -0.3 && holgura <= 1)) return "La holgura va de −0.3 a 1 mm."
   if (h.tipo === "fresa" && !(h.diametro > 0 && h.diametro <= anchoRanura(espesor, kerf, holgura, h))) return "La fresa debe ser más delgada que la ranura (el espesor del material)."
   return null
@@ -221,6 +223,7 @@ export function hacerDiscos(o: OpcionesDiscos): Resultado2D {
   const B = restarC(unirC([disco, arg.aro]), [...ranB, ...huecos, arg.hueco])
   const avisos: string[] = []
   if (o.herramienta.tipo === "laser" && o.kerf === 0) avisos.push("Con kerf 0 la ranura sale del grueso exacto del material: corta primero la prueba de kerf.")
+  if (exteriores(A).length !== 1 || exteriores(B).length !== 1) return fallo("El material es muy grueso para un disco de este tamaño: agranda el disco o usa material más delgado.")
   return armar([{ nombre: "Disco A (ranura arriba)", contornos: A }, { nombre: "Disco B (ranura abajo, con argolla)", contornos: B }], avisos)
 }
 
@@ -305,6 +308,8 @@ export function hacerArbol(o: OpcionesArbol): Resultado2D {
     }
   }
   if (W / H > 0.85) avisos.push("Muy ancho para su alto: las puntas de los niveles quedan largas; revisa que no se doblen.")
+  // con material grueso en un pino chico la ranura corta los niveles: mejor avisar que entregar pedazos
+  if (exteriores(A).length !== 1 || exteriores(B).length !== 1) return fallo("El material es muy grueso para un pino de este tamaño: agranda el pino o usa material más delgado.")
   return armar([{ nombre: "Pino A (ranura arriba)", contornos: A }, { nombre: "Pino B (ranura abajo, con estrella)", contornos: B }], avisos, 10)
 }
 
@@ -328,7 +333,7 @@ export function armado3D(r: Resultado2D, espesor: number, extruir: (c: P[][], al
     const t = extruir(moverP(pz.contornos, -cx, -y0), espesor, -espesor / 2)
     for (let k = 0; k < t.length; k += 3) {
       const [x, y, z] = [t[k], t[k + 1], t[k + 2]]
-      // A: (x, y, z) → (x, z, y); B: girada 90° → (−z, x, y). El sentido de las caras se conserva.
+      // A: (x, y, z) → (x, −z, y); B: girada 90° → (z, x, y). Las dos son giros: el sentido de las caras se conserva.
       if (i === 0) out.push(x, -z, y)
       else out.push(z, x, y)
     }

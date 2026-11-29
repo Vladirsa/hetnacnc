@@ -436,6 +436,17 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     meta: "Esferas navideñas personalizadas con nombre: elige el diseño, escribe uno o varios nombres y descarga gratis el DXF o SVG para láser.",
   },
   {
+    slug: "adornos-apellido",
+    nombre: "Adornos navideños con apellido",
+    texto: "Escribe \"Rivera\" o \"Sánchez\" y elige la forma: una pieza por familia, lista para cortar.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Esferas y adornos navideños con nombre o apellido para láser (DXF gratis)",
+    descripcion:
+      "Para quien no sabe diseñar: escribe uno o varios nombres o apellidos y descarga una pieza por cada uno. Calado: el nombre en cursiva cortado de lado a lado y apoyado en el marco (aro, gota, copo, corona de hojas, corazón o huella de mascota) con copos, moño, hojas o estrellas. Grabado: 12 formas (esfera, estrella, pino, campana, bota, corona, copo, casita, regalo, letrero, nochebuena o piñata) con el texto para grabar. DXF, SVG, PDF o STL.",
+    meta: "Esferas y adornos navideños con nombre o apellido: calados o grabados, más de 40 combinaciones. Escribe el nombre y descarga gratis el DXF o SVG.",
+  },
+  {
     slug: "copos-nieve",
     nombre: "Copos de nieve para láser",
     texto: "Copos de nieve de una pieza: cada número de diseño da un copo distinto.",
@@ -631,7 +642,7 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
   "2d": {
     nombre: "2D Studio",
     herramientas: [
-      { slug: "esferas-navidad", corto: "Navidad" }, // esfera con nombre + copo + discos + árbol; temporada
+      { slug: "adornos-apellido", corto: "Navidad" }, // con apellido + esfera con nombre + copo + discos + árbol; temporada
       { slug: "caja-con-juntas", corto: "Cajas" },
       { slug: "vectorizador", corto: "Imagen" }, // vectorizador + foto a grabado + litofanía
       { slug: "letreros", corto: "Letreros y placas" }, // letreros + esténcil + código QR
@@ -673,9 +684,10 @@ export const PESTANA_DE_MODO: Record<string, string> = {
   "marcos-portarretratos": "relojes",
   "lamparas-capas": "relojes",
   // Navidad
-  "copos-nieve": "esferas-navidad",
-  "esfera-discos": "esferas-navidad",
-  "arbol-encastre": "esferas-navidad",
+  "esferas-navidad": "adornos-apellido",
+  "copos-nieve": "adornos-apellido",
+  "esfera-discos": "adornos-apellido",
+  "arbol-encastre": "adornos-apellido",
   "reloj-palabras": "relojes",
   "mapa-topografico": "relojes",
   // Muebles

@@ -72,7 +72,7 @@ function tapaConArgolla(k: Kit, dTapon: number, dAla: number): S {
   return k.unir(tapon, transicion, ala, aro)
 }
 
-/** Agujero para pasar un listón: tubo horizontal a la altura z (para las piezas que se cuelgan sin tapa). */
+/** Argolla (aro) para colgar, apoyada a la altura z (para las piezas que se cuelgan sin tapa). */
 const argollaArriba = (k: Kit, z: number, d = 4, grueso = 2.6) => k.mover(argolla(k, d, grueso), 0, 0, z + d / 2 + grueso / 2 - 0.8)
 
 export const MODELOS_NAVIDAD: Modelo3D[] = [
@@ -223,7 +223,7 @@ export const MODELOS_NAVIDAD: Modelo3D[] = [
       const s45 = Math.sqrt(Math.max(0, (R - 1.2) ** 2 - Ri * Ri))
       const zTecho = Ri / Math.SQRT2 + s45 / Math.SQRT2
       const rTecho = Ri / Math.SQRT2 - s45 / Math.SQRT2
-      const exterior: P2[] = [[0, 0], ...arco(R, 0, Math.PI / 2, 48).map(([x, y]) => [x, y] as P2)]
+      const exterior: P2[] = [[0, 0], ...arco(R, 0, Math.PI / 2, 48)]
       const cuarto = arco(Ri, Math.asin(e / Ri), Math.PI / 4, 24)
       const interior: P2[] = [[0, -0.01], [Ri, -0.01], [Ri, e], ...cuarto, [rTecho, zTecho], [0, zTecho]]
       const mitad = () => k.restar(k.revolver(exterior, 96), k.revolver(interior, 96))
@@ -274,8 +274,10 @@ export const MODELOS_NAVIDAD: Modelo3D[] = [
     ],
     construir: (p, k) => {
       const n = Math.round(p.niveles), pts = Math.round(p.puntas), hN = p.nivel
-      const R0 = p.diametro / 2, Rn = Math.max(14, R0 * 0.28)
       const hueco = p.poste + 2 * p.holgura
+      // el nivel de arriba debe dejar pared alrededor del poste hasta en los valles de su estrella
+      // (el valle mide 0.5 R abajo y 0.5 × 0.55 R arriba)
+      const R0 = p.diametro / 2, Rn = Math.min(R0, Math.max(14, R0 * 0.28, (hueco / 2 + 2) / 0.275))
       const piezas: S[] = []
       // niveles: estrella truncada con la cara ancha abajo (pared a 45° o menos)
       const radios = Array.from({ length: n }, (_, i) => R0 + ((Rn - R0) * i) / Math.max(1, n - 1))
@@ -387,5 +389,5 @@ function estrellaConTubo(k: Kit, n: number, R: number, relieve: number, dPunta: 
   const tubo = k.mover(k.girar(k.cil(dExt, largo), 90, 0, 0), 0, y0, zc)
   const bore = k.mover(k.girar(k.cil(dPunta, largo - 3), 90, 0, 0), 0, y0 - 3.01, zc)
   const bajoCama = k.bloque(4 * R, 4 * R + 2 * largo, 20, -2 * R, -2 * R - 2 * largo, -20)
-  return k.restar(k.unir(placa, ...puntas, tubo), k.mover(bore, 0, 0, 0), bajoCama)
+  return k.restar(k.unir(placa, ...puntas, tubo), bore, bajoCama)
 }

@@ -63,10 +63,13 @@ export function GeneradorNavidad2D({ modo, cabecera }: { modo: ModoNavidad2D; ca
   const [fresa, setFresa] = useState("3.175")
   const [puente, setPuente] = useState("3")
 
-  const opciones = useDeferredValue({ modo, semilla, ramas, trazo, argolla, diametro, alto, ancho, niveles, adornos, patron, espesor, kerf, holgura, maquina, fresa, puente })
+  // se difiere un texto (no un objeto nuevo en cada render): así el cálculo corre sólo cuando algo cambió
+  const clave = useDeferredValue(JSON.stringify({ modo, semilla, ramas, trazo, argolla, diametro, alto, ancho, niveles, adornos, patron, espesor, kerf, holgura, maquina, fresa, puente }))
+  const opciones = useMemo(() => JSON.parse(clave) as { modo: ModoNavidad2D; semilla: string; ramas: string; trazo: string; argolla: boolean; diametro: string; alto: string; ancho: string; niveles: string; adornos: boolean; patron: PatronDisco; espesor: string; kerf: string; holgura: string; maquina: "laser" | "fresa"; fresa: string; puente: string }, [clave])
+  const herramientaDe = (o: typeof opciones): Herramienta2D => (o.maquina === "laser" ? { tipo: "laser" } : { tipo: "fresa", diametro: num(o.fresa, 3.175) })
   const r = useMemo(() => {
     const o = opciones
-    const h: Herramienta2D = o.maquina === "laser" ? { tipo: "laser" } : { tipo: "fresa", diametro: num(o.fresa, 3.175) }
+    const h = herramientaDe(o)
     const enc = { espesor: num(o.espesor, 3), kerf: num(o.kerf, 0.15), holgura: num(o.holgura, 0.1), puente: num(o.puente, 3), herramienta: h }
     if (o.modo === "copo") return hacerCopo({ diametro: num(o.diametro, 90), trazo: num(o.trazo, 3), ramas: num(o.ramas, 3), semilla: num(o.semilla, 7), argolla: o.argolla })
     if (o.modo === "discos") return hacerDiscos({ ...enc, diametro: num(o.diametro, 90), patron: o.patron })
@@ -74,12 +77,13 @@ export function GeneradorNavidad2D({ modo, cabecera }: { modo: ModoNavidad2D; ca
   }, [opciones])
 
   const listo = !r.errores.length && r.piezas.length > 0
-  const G = num(espesor, 3)
+  // todo lo que se muestra sale del mismo valor diferido que el dibujo
+  const G = num(opciones.espesor, 3)
   // armado en 3D (encastres): se arma al momento, es liviano
   const tris3D = useMemo(() => (listo && modo !== "copo" ? armado3D(r, G, extruirEn) : null), [r, listo, modo, G])
   const colorMat = modo === "arbol" ? 0x2f7d4a : 0xd8b98e
   const t = TITULOS[modo]
-  const s = anchoRanura(num(espesor, 3), num(kerf, 0.15), num(holgura, 0.1), maquina === "laser" ? { tipo: "laser" } : { tipo: "fresa", diametro: num(fresa, 3.175) })
+  const s = anchoRanura(num(opciones.espesor, 3), num(opciones.kerf, 0.15), num(opciones.holgura, 0.1), herramientaDe(opciones))
   const nuevoCopo = () => setSemilla(String(1 + Math.floor(Math.random() * 9999)))
 
   const encastre = (
@@ -131,7 +135,7 @@ export function GeneradorNavidad2D({ modo, cabecera }: { modo: ModoNavidad2D; ca
       )}
       {modo === "arbol" && (
         <>
-          <Seccion titulo="Tamaño" nota="De adorno de mesa (20 cm, MDF de 3 mm) a pino de jardín (1.5 m, triplay de 15 mm con router).">
+          <Seccion titulo="Tamaño" nota="De adorno de mesa (8 a 30 cm, MDF de 3 mm) a pino de jardín (hasta 1.8 m, triplay de 15 mm con router).">
             <div className="grid grid-cols-2 gap-2">
               <CampoNum etiqueta="Alto" valor={alto} cambiar={setAlto} />
               <CampoNum etiqueta="Ancho" valor={ancho} cambiar={setAncho} />

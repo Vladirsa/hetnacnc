@@ -12,7 +12,7 @@ function revisarPiezas(r: Resultado2D, puente: number, caso: string) {
   assert.ok(r.piezas.length > 0, caso)
   for (const p of r.piezas) {
     assert.equal(exteriores(p.contornos).length, 1, `${caso} · ${p.nombre}: piezas sueltas`)
-    assert.equal(exteriores(desplazarC(p.contornos, -puente * 0.45)).length, 1, `${caso} · ${p.nombre}: un puente de menos de ${puente} mm`)
+    assert.equal(exteriores(desplazarC(p.contornos, -puente * 0.49)).length, 1, `${caso} · ${p.nombre}: un puente de menos de ${puente} mm`)
   }
 }
 
@@ -75,11 +75,14 @@ test("árbol de encastre: dos piezas de una pieza cada una, que se paran y no se
   assert.ok((await encimado(hacerArbol({ ...ARBOL_INICIO, kerf: 0, holgura: 0 }), 3)) < 1)
   assert.ok((await encimado(hacerArbol({ ...ARBOL_INICIO, espesor: 15, alto: 1500, ancho: 900, puente: 8, herramienta: { tipo: "fresa", diametro: 6.35 } }), 15)) < 1)
   assert.ok((await encimado(hacerArbol({ ...ARBOL_INICIO, kerf: 0, holgura: -0.3 }), 3)) > 10)
-  // las dos tocan el piso
-  const t = armado3D(hacerArbol(ARBOL_INICIO), 3, extruirEn)
-  let zmin = Infinity
-  for (let i = 2; i < t.length; i += 3) zmin = Math.min(zmin, t[i])
-  assert.ok(Math.abs(zmin) < 1e-3)
+  // las dos tocan el piso, cada una
+  const r = hacerArbol(ARBOL_INICIO)
+  const t = armado3D(r, 3, extruirEn), nA = extruirEn(r.piezas[0].contornos, 3, 0).length
+  for (const pz of [t.slice(0, nA), t.slice(nA)]) {
+    let zmin = Infinity
+    for (let i = 2; i < pz.length; i += 3) zmin = Math.min(zmin, pz[i])
+    assert.ok(Math.abs(zmin) < 1e-3)
+  }
 })
 
 test("medidas fuera de rango dan error y no una pieza rara", () => {

@@ -853,3 +853,26 @@ export function separarPiezas(t: number[]): number[][] {
   }
   return [...grupos.values()]
 }
+
+/**
+ * Cuerpos sueltos de verdad: como separarPiezas, pero la cara de adentro de un hueco
+ * cerrado (volumen negativo, p. ej. una esfera hueca) se queda con el cuerpo que la
+ * contiene en vez de contar como otra pieza. Así cada cuerpo sigue siendo un sólido cerrado.
+ */
+export function separarCuerpos(t: number[]): number[][] {
+  const piezas = separarPiezas(t)
+  const caja = (x: number[]) => {
+    const c = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]
+    for (let i = 0; i < x.length; i++) { const e = i % 3; c[e] = Math.min(c[e], x[i]); c[e + 3] = Math.max(c[e + 3], x[i]) }
+    return c
+  }
+  const llenos = piezas.filter((p) => volumenMalla(p) > 0)
+  if (!llenos.length) return piezas
+  const cajas = llenos.map(caja)
+  for (const h of piezas.filter((p) => volumenMalla(p) <= 0)) {
+    const ch = caja(h)
+    const i = Math.max(0, cajas.findIndex((c) => c[0] <= ch[0] && c[1] <= ch[1] && c[2] <= ch[2] && c[3] >= ch[3] && c[4] >= ch[4] && c[5] >= ch[5]))
+    for (const v of h) llenos[i].push(v)
+  }
+  return llenos
+}

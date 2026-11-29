@@ -38,7 +38,7 @@ export function cuerpos(t: number[]): number {
   return new Set(padre.map((_, i) => raiz(i))).size
 }
 
-/** Área de apoyo en la cama y área que cuelga más de 50° (cara hacia abajo, fuera de la cama), en mm². */
+/** Área de apoyo en la cama y área que cuelga más de 46° (cara hacia abajo, fuera de la cama), en mm². */
 function apoyoYVoladizo(t: number[]) {
   let apoyo = 0, voladizo = 0
   for (let i = 0; i < t.length; i += 9) {
@@ -50,7 +50,7 @@ function apoyoYVoladizo(t: number[]) {
     const cz = nz / (2 * a)
     const zMax = Math.max(t[i + 2], t[i + 5], t[i + 8])
     if (zMax < 1e-4 && cz < -0.99) apoyo += a
-    else if (cz < -Math.cos((40 * Math.PI) / 180)) voladizo += a
+    else if (cz < -Math.cos((44 * Math.PI) / 180)) voladizo += a
   }
   return { apoyo, voladizo }
 }
@@ -66,10 +66,18 @@ const PIEZAS: Record<string, (v: Record<string, number>) => number> = {
   "estrella-punta": () => 1,
   "casita-vela": () => 1,
 }
-// voladizo que se acepta (mm²): puentes cortos de ventanas, techo de la esfera abrible, argollas, tubos
-const VOLADIZO_MAX: Record<string, number> = {
-  "esfera-espiral": 60, "esfera-facetada": 60, "esfera-rodajas": 60, "esfera-regalo": 2 * Math.PI * 34 ** 2,
-  "arbol-espiral": 10, "arbol-estrellas": 2500, "estrella-punta": 2600, "casita-vela": 1600,
+// voladizo que se acepta (mm²): sólo puentes cortos que la impresora tiende sin soportes —
+// la parte de arriba del hueco de las argollas, el techo plano de la esfera abrible, el
+// tubo acostado de la estrella y los arcos de las ventanas de la casita
+const VOLADIZO_MAX: Record<string, (v: Record<string, number>) => number> = {
+  "esfera-espiral": () => 120,
+  "esfera-facetada": () => 120,
+  "esfera-rodajas": () => 60,
+  "esfera-regalo": (v) => 2 * Math.PI * (0.62 * v.diametro / 2) ** 2,
+  "arbol-espiral": () => 10,
+  "arbol-estrellas": (v) => 60 * v.niveles + 40 * v.poste ** 2,
+  "estrella-punta": (v) => Math.PI * (v.punta / 2 + 2.4) * v.largo * 1.1 + 300,
+  "casita-vela": () => 1600,
 }
 
 test("los modelos navideños están en el catálogo, en su categoría", () => {
@@ -93,7 +101,7 @@ for (const m of MODELOS_NAVIDAD) {
       assert.equal(cuerpos(r.tris), PIEZAS[m.id](v), `${caso}: piezas`)
       const { apoyo, voladizo } = apoyoYVoladizo(r.tris)
       assert.ok(apoyo > 30, `${caso}: apoyo en la cama ${apoyo.toFixed(0)} mm²`)
-      assert.ok(voladizo <= VOLADIZO_MAX[m.id], `${caso}: voladizo ${voladizo.toFixed(0)} mm²`)
+      assert.ok(voladizo <= VOLADIZO_MAX[m.id](v), `${caso}: voladizo ${voladizo.toFixed(0)} mm²`)
       assert.ok(r.tris.length / 9 < 250_000, `${caso}: ${r.tris.length / 9} triángulos`)
       if (process.env.VERBOSO) console.log(m.id, JSON.stringify(v), `${r.tris.length / 9}t ${ms}ms apoyo ${apoyo.toFixed(0)} voladizo ${voladizo.toFixed(0)} medidas ${r.medidas.map((x) => x.toFixed(0)).join("x")}`)
     }
