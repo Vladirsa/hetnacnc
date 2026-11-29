@@ -181,6 +181,19 @@ export default function EnviosHetnaPage() {
     <main className="mx-auto w-full max-w-[1100px] px-4 py-8 lg:px-6">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faq).replace(/</g, "\\u003c") }} />
 
+      {/* Envío de compras en la tienda: lo mismo que cobra el checkout
+          (packages/api/src/lib/envio-hetna.ts). Montos en empresa.ts */}
+      <div className="mb-5 rounded-2xl border border-[#F2A25F]/50 bg-[#FFF6EC] px-5 py-4 text-[15px] text-[#142033]" data-testid="envio-estandar">
+        <p className="font-bold">
+          <TS>Envío estándar a todo México:</TS> ${EMPRESA.envioEstandar} MXN. <TS>Gratis en compras desde</TS> $
+          {EMPRESA.envioGratisDesde.toLocaleString("en-US")} MXN.
+        </p>
+        <p className="mt-1 text-[#4A4740]">
+          <TS>Preparación de</TS> {EMPRESA.entregaPreparacion} <TS>días hábiles y entrega de</TS> {EMPRESA.entregaTransporte}{" "}
+          <TS>días con la paquetería.</TS>
+        </p>
+      </div>
+
       {/* Hero */}
       <header className="overflow-hidden rounded-3xl bg-[#142033] p-8 text-white sm:p-14" style={{ backgroundImage: REJILLA }}>
         <p className="text-xs font-bold uppercase tracking-[.2em] text-[#F2A25F]"><TS>Envíos HETNA</TS></p>

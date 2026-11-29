@@ -4,7 +4,9 @@ import type { Metadata } from "next"
 
 import PaginaInfo from "@/components/hetna/PaginaInfo"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
-import { EMPRESA, ubicacionEmpresa } from "@/lib/hetna/empresa"
+import Image from "next/image"
+
+import { EMPRESA, schemaEmpresa, ubicacionEmpresa } from "@/lib/hetna/empresa"
 
 const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/quienes-somos" },
@@ -31,18 +33,7 @@ export default function QuienesSomos() {
         url: "https://hetnacnc.com/mx/quienes-somos",
         name: "Quiénes somos | HETNA CNC",
         inLanguage: "es-MX",
-        mainEntity: {
-          "@type": "Organization",
-          "@id": "https://hetnacnc.com/#organization",
-          name: EMPRESA.nombreComercial,
-          url: EMPRESA.sitio,
-          logo: `${EMPRESA.sitio}/Logo.png`,
-          address: { "@type": "PostalAddress", addressLocality: EMPRESA.ciudad, addressRegion: EMPRESA.estado, addressCountry: "MX" },
-          telephone: `+${EMPRESA.telefono}`,
-          email: EMPRESA.correo,
-          areaServed: { "@type": "Country", name: "México" },
-          sameAs: EMPRESA.redes.filter((r) => !r.url.includes("/groups/") && !r.url.includes("linkedin.com/in/")).map((r) => r.url),
-        },
+        mainEntity: schemaEmpresa(),
       }}
     >
       <p className="text-lg font-semibold text-[#142033]">
@@ -65,6 +56,40 @@ export default function QuienesSomos() {
           </div>
         ))}
       </div>
+
+      <h2><TS>Quién está detrás</TS></h2>
+      <p>
+        <TS>HETNA CNC fue fundada por Roberto Vladímir Rivera en Apizaco, Tlaxcala. Desde 2018 opera un taller propio de router
+        CNC, láser CO2 y plasma, y hoy conecta a clientes de todo México con talleres CNC.</TS>
+      </p>
+      <p>
+        <TS>Cuando compras en hetnacnc.com, el pago lo recibe HETNA CNC, que da seguimiento a tu pedido, al envío y a las
+        devoluciones. Los talleres aliados fabrican y entregan a la paquetería.</TS>
+      </p>
+      <a
+        href={EMPRESA.googleMaps}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="my-3 inline-flex items-center gap-2 rounded-full border border-[#E7E4DC] bg-white px-4 py-2 text-sm font-semibold text-[#142033] no-underline hover:bg-[#F3F1EA]"
+      >
+        <span className="text-[#E8A317]" aria-hidden="true">★</span>
+        {EMPRESA.googleCalificacion} ★ <TS>en Google</TS> ({EMPRESA.googleOpiniones} <TS>opiniones</TS>)
+      </a>
+      {EMPRESA.fotosTaller.length > 0 && (
+        <div className="my-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {EMPRESA.fotosTaller.map((f) => (
+            <Image
+              key={f.src}
+              src={f.src}
+              alt={f.alt}
+              width={600}
+              height={450}
+              sizes="(min-width: 640px) 30vw, 50vw"
+              className="aspect-[4/3] w-full rounded-2xl object-cover"
+            />
+          ))}
+        </div>
+      )}
 
       <h2><TS>Para talleres</TS></h2>
       <p>
