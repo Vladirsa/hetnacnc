@@ -1,5 +1,6 @@
 'use client';
 
+import { tipoFicha } from '@/lib/hetna/tipo-ficha';
 import { T } from "@/components/hetna/i18n/Idioma"
 import { Fragment, useEffect, useRef, useState, useTransition, type FC } from 'react';
 
@@ -89,9 +90,14 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
   // muestra: Mercur rechazaría el pedido al final, ya con el pago hecho. El
   // servidor también lo frena (api/store/envio-perfil/middlewares.ts).
   const perfilesPorTaller = new Map<string, Set<string>>();
+  // Talleres con algún producto físico: a ellos nunca se les ofrece "Entrega
+  // digital" $0, aunque la opción esté en el mismo perfil de envío (si no, el
+  // cliente se ahorraría el envío de algo que sí hay que mandar).
+  const talleresConFisico = new Set<string>();
   for (const item of (cart?.items ?? []) as any[]) {
     const oferta = Array.isArray(item?.offer) ? item.offer[0] : item?.offer;
     const taller = oferta?.seller_id || oferta?.seller?.id;
+    if (taller && tipoFicha(item?.product) === 'fisico') talleresConFisico.add(taller);
     if (!taller || !oferta?.shipping_profile_id) continue;
     if (!perfilesPorTaller.has(taller)) perfilesPorTaller.set(taller, new Set());
     perfilesPorTaller.get(taller)!.add(oferta.shipping_profile_id);
@@ -105,6 +111,7 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
       .map((sm: any) => sm.shipping_profile_id as string)
   );
   const perfilCorresponde = (sm: any) => {
+    if (talleresConFisico.has(sm.seller_id) && /entrega digital/i.test(String(sm?.name || ''))) return false;
     const perfiles = perfilesPorTaller.get(sm.seller_id);
     if (!perfiles || !sm.shipping_profile_id) return true;
     const fisicos = [...perfiles].filter(p => !perfilesDigitales.has(p));
