@@ -58,7 +58,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     tipo: imagen ? "imagen" : documento ? "documento" : audio ? "audio" : "texto",
     mensaje_id: key.id || null,
     // Las fotos van como antes; los documentos (pueden pesar MB) los baja el backend con el id del mensaje
-    base64: imagen ? msg.base64 || data?.base64 || null : null,
+    base64: imagen || audio ? msg.base64 || data?.base64 || null : null,
     nombre_archivo: documento?.fileName || documento?.title || null,
     mimetype: (imagen || documento || audio)?.mimetype || null,
   }

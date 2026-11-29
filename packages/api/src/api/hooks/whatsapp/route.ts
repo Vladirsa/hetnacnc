@@ -54,7 +54,16 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
 
 async function atenderAudio(scope: any, knex: any, logger: any, m: any) {
   try {
-    const b64 = m.mensaje_id ? await bajarMediaWhatsapp(m.mensaje_id).catch(() => null) : null
+    const b64 = m.base64
+      ? m.base64
+      : m.mensaje_id
+      ? await bajarMediaWhatsapp(m.mensaje_id).catch((e: Error) => {
+          logger.warn(`[whatsapp-voz] no se pudo bajar el audio de WhatsApp: ${e.message}`)
+          return null
+        })
+      : null
+    if (!b64) logger.warn(`[whatsapp-voz] audio sin contenido (mensaje ${m.mensaje_id ? "con id" : "sin id"})`)
+    else logger.info(`[whatsapp-voz] audio bajado (${Math.round((b64.length * 3) / 4 / 1024)} KB, ${m.mimetype || "sin tipo"}), transcribiendo con ${proveedorOido()}`)
     const texto = b64 ? await transcribirAudio(b64, m.mimetype || "audio/ogg", logger) : null
     const numero = normalizarNumero(m.numero)
     if (!texto) {
