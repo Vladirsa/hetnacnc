@@ -134,7 +134,7 @@ async function procesarMensaje(scope: any, knex: any, logger: any, m: any): Prom
 }
 
 /** Lo que sigue después de archivos: respuesta a pregunta, solicitud en plática y el Agente. */
-async function seguir(scope: any, knex: any, logger: any, m: any, r: any = { manejado: false }): Promise<any> {
+async function seguir(_scope: any, knex: any, logger: any, m: any, r: any = { manejado: false }): Promise<any> {
   {
     // Cliente que contesta por WhatsApp la pregunta de un taller (lib/respuesta-whatsapp)
     if (await atenderRespuestaPregunta(knex, m, logger).catch((e: Error) => { logger.warn(`[respuesta-whatsapp] ${e.message}`); return false }))

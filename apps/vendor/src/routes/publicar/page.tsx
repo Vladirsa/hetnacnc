@@ -43,6 +43,38 @@ const VACIO = {
   ancho_cm: "",
   alto_cm: "",
   descripcion: "",
+  // Fresas y brocas: varias medidas, cada una con su precio y piezas. Con ellas la
+  // tienda hace sola el dibujo con medidas (packages/api/src/lib/dibujos-fresas-auto.ts)
+  es_broca: false,
+  medidas: [],
+}
+
+const TIPOS_BROCA = [
+  ["plana", "Plana (end mill)"],
+  ["bola", "Punta bola (ball nose)"],
+  ["conica_bola", "Cónica punta bola"],
+  ["v", "En V"],
+  ["media_cana", "Media caña"],
+  ["redondeo", "Redondeo"],
+  ["recta_madera", "Recta para madera"],
+  ["espiral", "Espiral 1 filo"],
+  ["desbaste", "Desbaste"],
+  ["piedra", "Para piedra"],
+  ["diamante", "Punta de diamante"],
+]
+const CON_ANGULO = ["v", "diamante", "conica_bola"]
+const CON_RADIO = ["bola", "conica_bola"]
+const MEDIDA_VACIA = { tipo: "plana", zanco: "", diametro: "", radio: "", corte: "", total: "", filos: "2", angulo: "", precio: "", existencias: "1" }
+
+/** Qué le falta a una medida para publicarse con dibujo ("" = completa). */
+const faltaEnMedida = (m) => {
+  if (!(Number(m.precio) > 0)) return "el precio"
+  if (!(Number(m.zanco) > 0) || !(Number(m.corte) > 0) || !(Number(m.total) > 0)) return "zanco, largo de corte y largo total"
+  if (Number(m.corte) >= Number(m.total)) return "un largo de corte menor que el total"
+  if (CON_ANGULO.includes(m.tipo) && m.tipo !== "conica_bola" && !(Number(m.angulo) > 0)) return "el ángulo"
+  if (CON_RADIO.includes(m.tipo) && !(Number(m.radio) > 0)) return "el radio de la punta"
+  if (!CON_RADIO.includes(m.tipo) && !["v", "diamante"].includes(m.tipo) && !(Number(m.diametro) > 0)) return "el diámetro de corte"
+  return ""
 }
 
 // Paquetes comunes, para no tener que medir
@@ -157,7 +189,15 @@ const faltaEn = (paso, d, fondoBlanco) => {
     if (t.length > 120) return "El título es muy largo (máximo 120 letras)."
   }
   if (paso === 2 && !d.categoria_id) return "Elige una categoría."
-  if (paso === 3) {
+  if (paso === 3 && d.es_broca) {
+    if (!d.medidas.length) return "Agrega al menos una medida."
+    for (const [i, m] of d.medidas.entries()) {
+      if (m.sumada) continue
+      const falta = faltaEnMedida(m)
+      if (falta) return `Medida ${i + 1}: falta ${falta}.`
+    }
+    if (!d.medidas.some((m) => !m.sumada && Number(m.existencias) >= 1)) return "Pon piezas disponibles (al menos 1) en alguna medida."
+  } else if (paso === 3) {
     if (!(Number(d.precio) > 0)) return "Escribe el precio en pesos."
     if (!(Number(d.existencias) >= 1)) return "Escribe cuántas piezas tienes (al menos 1)."
   }
@@ -207,6 +247,56 @@ const PublicarPage = () => {
       guardarBorrador({ ...n, fotos: n.fotos.filter((f) => !f.subiendo) })
       return n
     })
+
+  // ---- ¿Esta broca ya está en la tienda? (medidas iguales a otro producto) ----
+  const [iguales, setIguales] = useState([])
+  const [sumando, setSumando] = useState("")
+  const firmaMedidas = JSON.stringify(d.es_broca ? d.medidas.map((m) => (m.sumada ? {} : [m.tipo, m.zanco, m.diametro, m.radio, m.corte, m.total, m.filos, m.angulo])) : [])
+  useEffect(() => {
+    if (paso !== 3 || !d.es_broca) return setIguales([])
+    const t = setTimeout(() => {
+      fetch("/vendor/hetna-publicar/iguales", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ medidas: d.medidas.map((m) => (m.sumada ? {} : m)) }),
+      })
+        .then((r) => (r.ok ? r.json() : { iguales: [] }))
+        .then((j) => setIguales(j.iguales || []))
+        .catch(() => setIguales([]))
+    }, 700)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paso, d.es_broca, firmaMedidas])
+
+  const sumarme = async (c) => {
+    const m = d.medidas[c.indice]
+    if (!m || !(Number(m.precio) > 0)) return setError(`Medida ${c.indice + 1}: escribe tu precio para venderla.`)
+    setSumando(c.variant_id)
+    setError("")
+    try {
+      const r = await fetch("/vendor/hetna-publicar/sumarse", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lista: [{ variant_id: c.variant_id, precio: m.precio, existencias: m.existencias || "0" }] }),
+      })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j.message || "No se pudo agregar tu oferta.")
+      const medidas = d.medidas.map((x, j2) => (j2 === c.indice ? { ...x, sumada: c.handle } : x))
+      cambiar({ medidas })
+      setIguales((l) => l.filter((x) => x.indice !== c.indice))
+      // Si ya se sumó a todas, no hay nada más que publicar
+      if (medidas.every((x) => x.sumada)) {
+        borrarBorrador()
+        setListo({ handle: c.handle })
+      }
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setSumando("")
+    }
+  }
 
   // ---- Fotos ----
   const agregarFotos = async (lista) => {
@@ -309,6 +399,15 @@ const PublicarPage = () => {
           ancho_cm: d.ancho_cm,
           alto_cm: d.alto_cm,
           descripcion: d.descripcion,
+          ...(d.es_broca && d.medidas.length
+            ? {
+                medidas: d.medidas.filter((m) => !m.sumada).map((m) => ({
+                  precio: m.precio,
+                  existencias: m.existencias || "0",
+                  medidas_fresa: { tipo: m.tipo, zanco: m.zanco, diametro: m.diametro, radio: m.radio, corte: m.corte, total: m.total, filos: m.filos, angulo: m.angulo },
+                })),
+              }
+            : {}),
         }),
       })
       const j = await r.json().catch(() => ({}))
@@ -501,6 +600,96 @@ const PublicarPage = () => {
           <>
             <h2 style={S.h2}><T>Precio y existencias</T></h2>
             <p style={S.ayuda}><T>El precio es por pieza, en pesos mexicanos, con IVA incluido.</T></p>
+            <label style={{ display: "flex", gap: 8, alignItems: "center", margin: "4px 0 14px", fontSize: 14, cursor: "pointer" }}>
+              <input
+                type="checkbox"
+                checked={d.es_broca}
+                onChange={(e) => cambiar({ es_broca: e.target.checked, medidas: e.target.checked && !d.medidas.length ? [{ ...MEDIDA_VACIA, precio: d.precio, existencias: d.existencias || "1" }] : d.medidas })}
+              />
+              <span><T>Es fresa o broca: tengo una o varias medidas (la tienda hace sola el dibujo con medidas)</T></span>
+            </label>
+            {d.es_broca && (
+              <div>
+                {d.medidas.map((m, i) => {
+                  const poner = (c) => cambiar({ medidas: d.medidas.map((x, j) => (j === i ? { ...x, ...c } : x)) })
+                  const campo = (k, titulo, ej) => (
+                    <div>
+                      <label style={S.label}><T>{titulo}</T></label>
+                      <input style={S.input} inputMode="decimal" value={m[k]} placeholder={ej} onChange={(e) => poner({ [k]: e.target.value.replace(/[^0-9.]/g, "") })} />
+                    </div>
+                  )
+                  return (
+                    <div key={i} style={{ border: "1px solid #E7E4DC", borderRadius: 12, padding: 12, marginBottom: 10 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+                        <strong style={{ fontSize: 14 }}>
+                          <T>Medida</T> {i + 1}
+                          {m.sumada && <span style={{ color: "#2E9E57", fontWeight: 600 }}> · <T>ya la vendes en la ficha existente</T></span>}
+                        </strong>
+                        {d.medidas.length > 1 && (
+                          <button type="button" style={{ ...opcion(false), padding: "4px 10px" }} onClick={() => cambiar({ medidas: d.medidas.filter((_, j) => j !== i) })}>
+                            <T>Quitar</T>
+                          </button>
+                        )}
+                      </div>
+                      <label style={S.label}><T>Tipo de broca</T></label>
+                      <select style={S.input} value={m.tipo} onChange={(e) => poner({ tipo: e.target.value })}>
+                        {TIPOS_BROCA.map(([v, t]) => (
+                          <option key={v} value={v}>{traducir(t)}</option>
+                        ))}
+                      </select>
+                      <div style={{ ...S.grid, marginTop: 8 }}>
+                        {campo("zanco", "Zanco (mm)", "6")}
+                        {CON_RADIO.includes(m.tipo) ? campo("radio", "Radio de punta R (mm)", "0.5") : campo("diametro", ["v", "diamante"].includes(m.tipo) ? "Diámetro mayor (mm, opcional)" : "Diámetro de corte (mm)", "6")}
+                        {campo("corte", "Largo de corte (mm)", "22")}
+                        {campo("total", "Largo total (mm)", "50")}
+                        {campo("filos", "Filos", "2")}
+                        {CON_ANGULO.includes(m.tipo) && campo("angulo", m.tipo === "conica_bola" ? "Ángulo (°, opcional)" : "Ángulo de la punta (°)", "30")}
+                        {campo("precio", "Precio (MXN)", "349")}
+                        <div>
+                          <label style={S.label}><T>Piezas disponibles</T></label>
+                          <input style={S.input} inputMode="numeric" value={m.existencias} onChange={(e) => poner({ existencias: e.target.value.replace(/\D/g, "") })} />
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+                <button
+                  type="button"
+                  style={opcion(false)}
+                  onClick={() => cambiar({ medidas: [...d.medidas, { ...(d.medidas[d.medidas.length - 1] || MEDIDA_VACIA), precio: "", corte: "", total: "" }] })}
+                >
+                  <T>+ Agregar otra medida</T>
+                </button>
+                {iguales.length > 0 && (
+                  <div style={{ marginTop: 14, border: "1px solid #F2A25F", background: "#FFF6EC", borderRadius: 12, padding: 12 }}>
+                    <strong style={{ fontSize: 14 }}><T>Esta medida ya está en la tienda</T></strong>
+                    <p style={{ ...S.ayuda, margin: "4px 0 10px" }}>
+                      <T>Puedes venderla tú también en la misma ficha, con tu precio y tus piezas: no se duplica el producto ni sus fotos y el cliente ve tu oferta junto a las demás.</T>
+                    </p>
+                    {iguales.map((c) => (
+                      <div key={c.variant_id} style={{ display: "flex", gap: 10, alignItems: "center", padding: "8px 0", borderTop: "1px solid #F3E2CF" }}>
+                        {c.thumbnail ? <img src={c.thumbnail} alt="" style={{ width: 52, height: 52, objectFit: "contain", background: "#fff", borderRadius: 8 }} /> : null}
+                        <div style={{ flex: 1, minWidth: 0, fontSize: 13 }}>
+                          <div style={{ fontWeight: 600 }}>{c.titulo}</div>
+                          <div style={{ color: "#6B675C" }}>
+                            <T>Medida</T> {c.indice + 1}: {c.variante} · {c.talleres} <T>{c.talleres === 1 ? "taller la vende" : "talleres la venden"}</T>
+                          </div>
+                          <a href={`/mx/products/${c.handle}`} target="_blank" rel="noreferrer" style={{ fontSize: 12 }}><T>Ver ficha</T></a>
+                        </div>
+                        {c.ya_la_vendes ? (
+                          <span style={{ fontSize: 12, color: "#2E9E57" }}><T>Ya la vendes</T></span>
+                        ) : (
+                          <button type="button" style={{ ...S.btn, padding: "8px 12px", fontSize: 13 }} disabled={!!sumando} onClick={() => sumarme(c)}>
+                            {sumando === c.variant_id ? <T>Agregando…</T> : <T>Venderla con mi precio</T>}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            {!d.es_broca && (
             <div style={S.grid}>
               <div>
                 <label style={S.label}><T>Precio (MXN)</T></label>
@@ -511,6 +700,7 @@ const PublicarPage = () => {
                 <input style={S.input} inputMode="numeric" value={d.existencias} onChange={(e) => cambiar({ existencias: e.target.value.replace(/\D/g, "") })} />
               </div>
             </div>
+            )}
             <label style={{ ...S.label, marginTop: 16 }}><T>Condición</T></label>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               {[
@@ -599,9 +789,16 @@ const PublicarPage = () => {
               <div style={{ aspectRatio: "1/1", borderRadius: 12, border: "1px solid #E7E4DC", background: `#fff center/contain no-repeat url(${d.fotos[0]?.url || ""})` }} />
               <div>
                 <p style={{ fontSize: 18, fontWeight: 700, margin: "0 0 6px" }}><T>{d.titulo}</T></p>
-                <p style={{ fontSize: 24, fontWeight: 800, margin: "0 0 6px" }}>{pesos(d.precio)}</p>
+                <p style={{ fontSize: 24, fontWeight: 800, margin: "0 0 6px" }}>
+                  {d.es_broca && d.medidas.length ? <><T>Desde</T> {pesos(Math.min(...d.medidas.map((m) => Number(m.precio) || Infinity)))}</> : pesos(d.precio)}
+                </p>
                 <p style={{ ...S.ayuda, margin: 0 }}>
-                  {({ nuevo: "Nuevo", usado: "Usado", reacondicionado: "Reacondicionado" })[d.condicion]} · <T>{d.existencias}</T> <T>disponibles</T>
+                  {({ nuevo: "Nuevo", usado: "Usado", reacondicionado: "Reacondicionado" })[d.condicion]} ·{" "}
+                  {d.es_broca && d.medidas.length ? (
+                    <><T>{String(d.medidas.length)}</T> <T>medidas · el dibujo con medidas se agrega solo</T></>
+                  ) : (
+                    <><T>{d.existencias}</T> <T>disponibles</T></>
+                  )}
                 </p>
                 <p style={{ ...S.ayuda, margin: "4px 0 0" }}><T>{categoria?.ruta}</T></p>
                 <p style={{ ...S.ayuda, margin: "4px 0 0" }}>

@@ -24,7 +24,7 @@ const ErrorMessage = ({ error, "data-testid": testId }: { error?: string | null;
       </p>
     </div>
   ) : null
-import { isManual, isMercadoPago, isPaypal, isStripe } from "../../../lib/constants"
+import { isManual, isMercadoPago, isPaypal, isStripe, isTarjeta } from "../../../lib/constants"
 import { placeOrder } from "@/lib/data/cart"
 import { HttpTypes } from "@medusajs/types"
 import { useElements, useStripe } from "@stripe/react-stripe-js"
@@ -63,6 +63,14 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
     case isPaypal(paymentSession?.provider_id):
       return (
         <PayPalPaymentButton
+          notReady={notReady}
+          cart={cart}
+          data-testid={dataTestId}
+        />
+      )
+    case isTarjeta(paymentSession?.provider_id):
+      return (
+        <TarjetaPaymentButton
           notReady={notReady}
           cart={cart}
           data-testid={dataTestId}
@@ -184,6 +192,56 @@ const PayPalPaymentButton = ({
       <ErrorMessage
         error={errorMessage}
         data-testid="paypal-payment-error-message"
+      />
+    </>
+  )
+}
+
+// Manda al cliente a la página segura de Stripe (tarjeta, Apple Pay o Google Pay).
+// Al terminar, Stripe lo regresa a /checkout/tarjeta, donde se crea el pedido.
+const TarjetaPaymentButton = ({
+  cart,
+  notReady,
+  "data-testid": dataTestId,
+}: {
+  cart: HttpTypes.StoreCart
+  notReady: boolean
+  "data-testid"?: string
+}) => {
+  const [submitting, setSubmitting] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  const session = cart.payment_collection?.payment_sessions?.find(
+    (s) => isTarjeta(s.provider_id) && s.status === "pending"
+  )
+  const checkoutUrl = (session?.data as Record<string, unknown> | undefined)
+    ?.checkout_url as string | undefined
+
+  const handlePayment = () => {
+    if (!checkoutUrl) {
+      setErrorMessage(
+        "No se pudo preparar el pago. Regresa al paso de Pago y pulsa «Continuar a revisión» otra vez."
+      )
+      return
+    }
+    setSubmitting(true)
+    window.location.href = checkoutUrl
+  }
+
+  return (
+    <>
+      <Button
+        disabled={notReady}
+        onClick={handlePayment}
+        loading={submitting}
+        className="w-full rounded-full !bg-[#E5322D] py-3.5 text-[16px] font-bold !text-white shadow-sm hover:!bg-[#C9221D]"
+        data-testid={dataTestId}
+      >
+        <T>Pagar con tarjeta</T>
+      </Button>
+      <ErrorMessage
+        error={errorMessage}
+        data-testid="tarjeta-payment-error-message"
       />
     </>
   )

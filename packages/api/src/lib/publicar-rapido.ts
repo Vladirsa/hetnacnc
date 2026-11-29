@@ -36,6 +36,26 @@ export type DatosPublicar = {
   ancho_cm: number
   alto_cm: number
   sku?: string
+  // Fresas y brocas: varias medidas = varias presentaciones, cada una con su precio,
+  // existencias y medidas (de ahí sale solo el dibujo con medidas)
+  medidas?: MedidaPublicar[]
+}
+
+export type MedidaPublicar = {
+  valor: string
+  precio: number
+  existencias: number
+  sku?: string
+  medidas_fresa: Record<string, string | number>
+}
+
+/** Nombre corto de una medida: "Ø 6 mm · corte 22 mm · total 50 mm". */
+export function nombreMedida(m: Record<string, unknown>): string {
+  const n = (x: unknown) => (Number(x) > 0 ? `${+Number(x).toFixed(3)} mm` : "")
+  const punta = ["v", "diamante"].includes(String(m.tipo)) && Number(m.angulo) > 0
+    ? `${m.angulo}°`
+    : Number(m.radio) > 0 ? `R ${n(m.radio)}` : Number(m.diametro) > 0 ? `Ø ${n(m.diametro)}` : ""
+  return [punta, Number(m.corte) > 0 ? `corte ${n(m.corte)}` : "", Number(m.total) > 0 ? `total ${n(m.total)}` : ""].filter(Boolean).join(" · ").slice(0, 60)
 }
 
 const CONDICIONES = { nuevo: "Nuevo", usado: "Usado", reacondicionado: "Reacondicionado" } as const
@@ -107,6 +127,11 @@ export function validar(cuerpo: Record<string, unknown>): DatosPublicar {
   const categoria_id = String(cuerpo.categoria_id || "").trim()
   if (!categoria_id) throw new ErrorPublicar("Elige la categoría del producto.")
 
+  const conMedidas = Array.isArray(cuerpo.medidas) && cuerpo.medidas.length > 0
+  if (conMedidas) {
+    const ms = validarMedidas(cuerpo.medidas)!
+    cuerpo = { ...cuerpo, precio: ms[0].precio, existencias: Math.max(1, ...ms.map((m) => m.existencias)) }
+  }
   const precio = Math.round(num(cuerpo.precio) * 100) / 100
   if (!(precio > 0)) throw new ErrorPublicar("Escribe el precio en pesos.")
   if (precio > 5_000_000) throw new ErrorPublicar("Revisa el precio: parece demasiado alto.")
@@ -128,7 +153,32 @@ export function validar(cuerpo: Record<string, unknown>): DatosPublicar {
   const descripcion = String(cuerpo.descripcion || "").slice(0, 8000)
   const sku = String(cuerpo.sku || "").replace(/[^A-Za-z0-9._-]/g, "").slice(0, 40) || undefined
 
-  return { titulo, descripcion, categoria_id, fotos, precio, existencias, condicion, peso_kg, largo_cm, ancho_cm, alto_cm, sku }
+  return { titulo, descripcion, categoria_id, fotos, precio, existencias, condicion, peso_kg, largo_cm, ancho_cm, alto_cm, sku, medidas: validarMedidas(cuerpo.medidas) }
+}
+
+/** Revisa la lista de medidas (fresas y brocas). */
+export function validarMedidas(crudo: unknown): MedidaPublicar[] | undefined {
+  if (!Array.isArray(crudo) || !crudo.length) return undefined
+  if (crudo.length > 30) throw new ErrorPublicar("Máximo 30 medidas por producto.")
+  const out: MedidaPublicar[] = []
+  const vistos = new Set<string>()
+  for (const [i, x] of crudo.entries()) {
+    const o = (x || {}) as Record<string, unknown>
+    const mf = (o.medidas_fresa || {}) as Record<string, unknown>
+    const medidas_fresa: Record<string, string | number> = { tipo: String(mf.tipo || "").slice(0, 20) }
+    for (const k of ["zanco", "diametro", "radio", "corte", "total", "filos", "angulo"]) if (num(mf[k]) > 0) medidas_fresa[k] = num(mf[k])
+    const precio = Math.round(num(o.precio) * 100) / 100
+    if (!(precio > 0)) throw new ErrorPublicar(`Medida ${i + 1}: escribe el precio.`)
+    const existencias = Math.floor(num(o.existencias))
+    if (!(existencias >= 0) || existencias > 100_000) throw new ErrorPublicar(`Medida ${i + 1}: revisa las existencias.`)
+    const valor = (String(o.valor || "").replace(/\s+/g, " ").trim() || nombreMedida(medidas_fresa) || `Medida ${i + 1}`).slice(0, 60)
+    if (vistos.has(valor.toLowerCase())) throw new ErrorPublicar(`La medida "${valor}" está repetida.`)
+    vistos.add(valor.toLowerCase())
+    const sku = String(o.sku || "").replace(/[^A-Za-z0-9._-]/g, "").slice(0, 40) || undefined
+    out.push({ valor, precio, existencias, sku, medidas_fresa })
+  }
+  if (!out.some((m) => m.existencias >= 1)) throw new ErrorPublicar("Pon existencias (al menos 1) en alguna medida.")
+  return out
 }
 
 /** Categorías para elegir, con su ruta ("Herramientas › Fresas"). Sin las internas ni las apagadas. */
@@ -235,10 +285,15 @@ export async function publicarRapido(
   const handle = `${slug(d.titulo)}-${randomBytes(2).toString("hex")}`
   const medidas = { weight: d.peso_kg, length: d.largo_cm, width: d.ancho_cm, height: d.alto_cm }
   const condicion = CONDICIONES[d.condicion || "nuevo"]
-  const presentacion = "Única"
+  // Sin medidas: una sola presentación (lo que vende el 90% de los talleres).
+  // Con medidas (fresas y brocas): una presentación por medida, cada una con su
+  // precio, existencias y medidas en metadata (de ahí sale el dibujo automático).
+  const lista: MedidaPublicar[] = d.medidas?.length
+    ? d.medidas
+    : [{ valor: "Única", precio: d.precio, existencias: d.existencias, sku: d.sku, medidas_fresa: undefined as any }]
+  const opcion = d.medidas?.length ? "Medida" : "Presentación"
+  const skus = lista.map((m, i) => m.sku || (i === 0 ? sku : `${sku}-${i + 1}`))
 
-  // Flujo de Medusa, igual que publicar-diseno.ts: una sola presentación sin
-  // atributos del catálogo, que es lo que vende el 90% de los talleres.
   const { result } = await createProductsWorkflow(container).run({
     input: {
       products: [
@@ -256,18 +311,17 @@ export async function publicarRapido(
           ...medidas,
           // seller_id: el suscriptor de redes lo lee sin esperar el vínculo producto↔taller
           metadata: { condicion, publicado_con: "publicar-facil", seller_id: sellerId },
-          options: [{ title: "Presentación", values: [presentacion] }],
-          variants: [
-            {
-              title: presentacion,
-              sku,
-              // Las existencias viven en la oferta (Mercur), no en la variante
-              manage_inventory: false,
-              options: { Presentación: presentacion },
-              prices: [],
-              ...medidas,
-            },
-          ],
+          options: [{ title: opcion, values: lista.map((m) => m.valor) }],
+          variants: lista.map((m, i) => ({
+            title: m.valor,
+            sku: skus[i],
+            // Las existencias viven en la oferta (Mercur), no en la variante
+            manage_inventory: false,
+            options: { [opcion]: m.valor },
+            prices: [],
+            ...medidas,
+            ...(m.medidas_fresa?.tipo ? { metadata: { medidas_fresa: m.medidas_fresa } } : {}),
+          })),
         },
       ],
     },
@@ -286,30 +340,34 @@ export async function publicarRapido(
   const aceptadas = new Set(
     ((stores[0]?.supported_currencies ?? []) as { currency_code?: string }[]).map((c) => c?.currency_code)
   )
-  const precios = [{ currency_code: "mxn", amount: d.precio }]
-  if (aceptadas.has("usd")) precios.push({ currency_code: "usd", amount: precioEnDolares(d.precio) })
+  const preciosDe = (precio: number) => {
+    const pr = [{ currency_code: "mxn", amount: precio }]
+    if (aceptadas.has("usd")) pr.push({ currency_code: "usd", amount: precioEnDolares(precio) })
+    return pr
+  }
 
   let offerId: string | null = null
-  const variantId = p.variants?.[0]?.id
-  if (variantId) {
+  for (const [i, m] of lista.entries()) {
+    const variante = (p.variants || []).find((v: { sku?: string | null }) => v.sku === skus[i])
+    if (!variante) continue
     const { result: ofertas } = await createOffersWorkflow(container).run({
       input: {
         offers: [
           {
             seller_id: seller.id,
             created_by: memberId || "publicar-facil",
-            sku,
-            variant_id: variantId,
+            sku: skus[i],
+            variant_id: variante.id,
             shipping_profile_id: perfil.id,
             manage_inventory: true,
             allow_backorder: false,
-            inventory_items: [{ sku, stock_levels: [{ location_id: locationId, stocked_quantity: d.existencias }] }],
-            prices: precios,
+            inventory_items: [{ sku: skus[i], stock_levels: [{ location_id: locationId, stocked_quantity: m.existencias }] }],
+            prices: preciosDe(m.precio),
           } as CreateOfferDTO,
         ],
       },
     })
-    offerId = (ofertas as { id: string }[] | undefined)?.[0]?.id ?? null
+    offerId ??= (ofertas as { id: string }[] | undefined)?.[0]?.id ?? null
   }
 
   await aprovisionarEnvios(container, {

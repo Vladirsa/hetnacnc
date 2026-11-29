@@ -16,7 +16,8 @@ import { iniciarMercadoPago } from '@/lib/data/mercadopago';
 import {
   isMercadoPago as isMercadoPagoFunc,
   isPaypal as isPaypalFunc,
-  isStripe as isStripeFunc
+  isStripe as isStripeFunc,
+  isTarjeta as isTarjetaFunc
 } from '../../../lib/constants';
 import { paymentInfoMap } from '../../../lib/pagos';
 import { PasoCheckout } from '../CartAddressSection/PasoCheckout';
@@ -99,11 +100,11 @@ const CartPaymentSection = ({
 
       const checkActiveSession = activeSession?.provider_id === selectedPaymentMethod;
 
-      if (isMercadoPagoFunc(selectedPaymentMethod) || isPaypalFunc(selectedPaymentMethod)) {
-        // Siempre renovamos la sesión para que el monto en Mercado Pago / PayPal coincida con el carrito.
-        // Al terminar de pagar, el cliente regresa a /checkout/mercadopago o /checkout/paypal.
+      if (isMercadoPagoFunc(selectedPaymentMethod) || isPaypalFunc(selectedPaymentMethod) || isTarjetaFunc(selectedPaymentMethod)) {
+        // Siempre renovamos la sesión para que el monto en Mercado Pago / PayPal / Stripe coincida con el carrito.
+        // Al terminar de pagar, el cliente regresa a /checkout/mercadopago, /checkout/paypal o /checkout/tarjeta.
         const locale = pathname.split('/')[1] || 'mx';
-        const rutaRetorno = isPaypalFunc(selectedPaymentMethod) ? 'paypal' : 'mercadopago';
+        const rutaRetorno = isPaypalFunc(selectedPaymentMethod) ? 'paypal' : isTarjetaFunc(selectedPaymentMethod) ? 'tarjeta' : 'mercadopago';
         const res = await iniciarMercadoPago(
           cart,
           selectedPaymentMethod,
@@ -242,6 +243,8 @@ const CartPaymentSection = ({
                         ? 'Pagarás en Mercado Pago'
                         : isPaypalFunc(selectedPaymentMethod)
                           ? 'Pagarás en PayPal'
+                          : isTarjetaFunc(selectedPaymentMethod)
+                            ? 'Pagarás en la página segura de Stripe'
                           : 'Se confirma en el siguiente paso'}
                   </Text>
                 </div>

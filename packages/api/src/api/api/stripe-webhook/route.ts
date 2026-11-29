@@ -5,11 +5,13 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { sincronizarSesionStripe, sincronizarSuscripcionStripe } from "../../../lib/cotizador-stripe"
 import { avisoStripeLicitacion } from "../../../lib/licitacion-cobro"
 import { registrarCobroStripe } from "../../../lib/cotizador-facturacion"
+import { contracargoStripe } from "../../../lib/contracargos"
 
 // Aviso de Stripe: https://hetnacnc.com/api/stripe-webhook
 // (Stripe > Desarrolladores > Webhooks > Agregar destino; eventos checkout.session.completed,
 // checkout.session.async_payment_succeeded/failed, checkout.session.expired,
-// customer.subscription.created/updated/deleted e invoice.paid).
+// customer.subscription.created/updated/deleted e invoice.paid; y charge.dispute.created/
+// updated/closed para los contracargos de la tienda, lib/contracargos.ts).
 //
 // No se confía en el cuerpo: sólo se toma el id del objeto y se vuelve a consultar a
 // Stripe con nuestra llave; sólo cuenta lo que trae la referencia "cotizador:<taller>:<plan>".
@@ -27,6 +29,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
         await avisoStripeLicitacion(knex, o.id, logger)
       } else if (tipo === "checkout.session.completed") await sincronizarSesionStripe(o.id, logger)
     }
+    else if (tipo.startsWith("charge.dispute.") && typeof o.id === "string") await contracargoStripe(req.scope as any, o.id)
     else if (tipo.startsWith("customer.subscription.") && typeof o.id === "string") await sincronizarSuscripcionStripe(o.id, logger)
     else if (tipo.startsWith("invoice.")) {
       const sub = o.subscription || o.parent?.subscription_details?.subscription
