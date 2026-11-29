@@ -436,6 +436,28 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     meta: "Esferas navideñas personalizadas con nombre: elige el diseño, escribe uno o varios nombres y descarga gratis el DXF o SVG para láser.",
   },
   {
+    slug: "letreros-fiesta",
+    nombre: "Letreros y toppers para fiestas",
+    texto: "Feliz 2027, Felices Reyes, nombres de pareja o de cumpleaños: calados, de una pieza y con palitos.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Toppers y letreros calados para fiestas: Año Nuevo, Reyes, San Valentín (DXF gratis)",
+    descripcion:
+      "Escribe el texto (uno o dos renglones) y descarga un letrero calado para láser: las letras engrosadas y apoyadas en rieles, de una sola pieza, con uno o dos palitos para clavarlo en el pastel o en una maceta, y adornos de estrellas, corazones o coronas. Trae los textos de cada fiesta: Año Nuevo, Día de Reyes, San Valentín, Día de las Madres, cumpleaños y boda.",
+    meta: "Toppers y letreros calados para láser: Feliz 2027, Felices Reyes, nombres y fechas. De una pieza, con palitos. DXF y SVG gratis.",
+  },
+  {
+    slug: "corona-reyes",
+    nombre: "Corona de Reyes para niños",
+    texto: "Corona a la medida de la cabeza, con el nombre grabado y cierre ajustable, en cartulina o foami.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Corona de Reyes para niños con nombre, para corte láser (DXF gratis)",
+    descripcion:
+      "Pon el contorno de la cabeza y el nombre: sale la corona de Reyes con picos, picos con perla o almenas, el nombre en la capa de grabado y un cierre de pestaña con tres ranuras para ajustarla. Si no cabe en tu hoja, sale en dos partes. Para cartulina, papel kraft grueso o foami. DXF, SVG o PDF.",
+    meta: "Corona de Reyes para niños a la medida de la cabeza, con su nombre y cierre ajustable. Para cartulina o foami. DXF y SVG gratis.",
+  },
+  {
     slug: "adornos-apellido",
     nombre: "Adornos navideños con apellido",
     texto: "Escribe \"Rivera\" o \"Sánchez\" y elige la forma: una pieza por familia, lista para cortar.",
@@ -643,6 +665,7 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
     nombre: "2D Studio",
     herramientas: [
       { slug: "adornos-apellido", corto: "Navidad" }, // con apellido + esfera con nombre + copo + discos + árbol; temporada
+      { slug: "letreros-fiesta", corto: "Fiestas" }, // letreros y toppers de cada temporada + corona de Reyes
       { slug: "caja-con-juntas", corto: "Cajas" },
       { slug: "vectorizador", corto: "Imagen" }, // vectorizador + foto a grabado + litofanía
       { slug: "letreros", corto: "Letreros y placas" }, // letreros + esténcil + código QR
@@ -683,6 +706,8 @@ export const PESTANA_DE_MODO: Record<string, string> = {
   // Decoración
   "marcos-portarretratos": "relojes",
   "lamparas-capas": "relojes",
+  // Fiestas
+  "corona-reyes": "letreros-fiesta",
   // Navidad
   "esferas-navidad": "adornos-apellido",
   "copos-nieve": "adornos-apellido",
