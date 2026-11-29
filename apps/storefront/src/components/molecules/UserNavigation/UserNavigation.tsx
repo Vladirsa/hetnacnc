@@ -51,6 +51,7 @@ const GRUPOS: { titulo: string; items: Item[] }[] = [
     items: [
       { label: "Recomienda y gana", href: "/user/recomienda", icono: "regalo" },
       { label: "Mensajes con talleres", href: "/mensajes", icono: "mensajes", insignia: "chat" },
+      { label: "Mi WhatsApp con HETNA", href: "/user/whatsapp", icono: "mensajes" },
       { label: "Talleres que sigo", href: "/foro-cnc/red?ver=siguiendo", icono: "siguiendo" },
       { label: "Mi perfil del foro", href: "/foro-cnc/mi-perfil", icono: "foro" },
     ],

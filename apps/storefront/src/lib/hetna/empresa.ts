@@ -3,12 +3,12 @@
 export const EMPRESA = {
   nombreComercial: "HETNA CNC",
   // Nombre o razón social del responsable (persona física o moral). PENDIENTE de Vlado.
-  razonSocial: "Roberto Rivera Sanchez",
+  razonSocial: "Roberto Rivera Sánchez",
   // Tipo de persona del responsable. Cuando se constituya la persona moral, cambiar
   // a "moral", poner su razón social arriba y su RFC.
   tipoPersona: "física" as "física" | "moral",
-  // RFC: solo si se quiere publicar. PENDIENTE.
-  rfc: "",
+  // RFC del responsable (publicado por decisión de Vlado, 29 nov 2026)
+  rfc: "RISR830214R64",
   // Correo oficial único. PENDIENTE: mientras esté vacío se usa WhatsApp.
   correo: "contacto@hetnacnc.com",
   // Correo para solicitudes de datos personales (derechos ARCO, privacidad).
@@ -17,9 +17,20 @@ export const EMPRESA = {
   // Domicilio a mostrar. Mínimo ciudad y estado.
   ciudad: "Apizaco",
   estado: "Tlaxcala",
-  // Por seguridad no se publica calle ni número de un domicilio particular. Ver
-  // "Paquete legal" (pregunta al abogado: domicilio para oír y recibir notificaciones).
-  domicilioCompleto: "Col. Centro, Apizaco, Tlaxcala, México",
+  // Domicilio del taller (publicado por decisión de Vlado, 29 nov 2026). Igual que en
+  // el Perfil de Empresa de Google: nombre, dirección y teléfono deben coincidir.
+  calle: "Francisco I. Madero 1000",
+  colonia: "Col. Centro",
+  codigoPostal: "90300",
+  domicilioCompleto: "Francisco I. Madero 1000, Col. Centro, Apizaco, Tlax., C.P. 90300",
+  // Perfil de Empresa en Google (reseñas). Calificación copiada a mano del perfil:
+  // actualizarla cuando cambie (no inventar).
+  googleMaps: "https://maps.app.goo.gl/2ohLhbSJsxPq7HBd8",
+  googleCalificacion: "4.9",
+  googleOpiniones: 16,
+  // Fotos REALES del taller de Apizaco (en public/img/taller/). Vacío = no se muestra
+  // la galería en Quiénes somos. No usar fotos generadas ni de internet.
+  fotosTaller: [] as { src: string; alt: string }[],
   whatsapp: "522217076014",
   whatsappVisible: "+52 221 707 6014",
   // Teléfono de atención (llamadas)
@@ -45,11 +56,56 @@ export const EMPRESA = {
   entregaPreparacion: "3 a 5", // días hábiles para que el taller prepare el pedido
   entregaTransporte: "2 a 5", // días hábiles de paquetería
   entregaTotal: "5 a 10", // días hábiles en total
+  // Envío estándar de la tienda (debe coincidir con packages/api/src/lib/envio-hetna.ts)
+  envioEstandar: 199,
+  envioGratisDesde: 3000,
   actualizado: "7 de octubre de 2026",
   // Aviso de privacidad: versión y fecha en que entra en vigor (cambiar ambas al modificarlo)
-  privacidadVersion: "2.7",
-  privacidadVigencia: { es: "24 de noviembre de 2026", en: "November 24, 2026" },
+  privacidadVersion: "2.8",
+  privacidadVigencia: { es: "29 de noviembre de 2026", en: "November 29, 2026" },
 }
+
+// Línea del pie de página: nombre · razón social · RFC (si hay) · domicilio · teléfono · correo
+export const lineaLegal = () =>
+  [
+    EMPRESA.nombreComercial,
+    EMPRESA.razonSocial,
+    EMPRESA.rfc ? `RFC ${EMPRESA.rfc}` : "",
+    EMPRESA.domicilioCompleto,
+    EMPRESA.telefonoVisible.replace(/^\+52\s*/, ""),
+    EMPRESA.correo,
+  ]
+    .filter(Boolean)
+    .join(" · ")
+
+// Schema.org de la empresa (Organization + LocalBusiness), igual en todo el sitio
+export const schemaEmpresa = () => ({
+  "@context": "https://schema.org",
+  "@type": ["Organization", "LocalBusiness"],
+  "@id": `${EMPRESA.sitio}/#organization`,
+  name: EMPRESA.nombreComercial,
+  legalName: EMPRESA.razonSocial || undefined,
+  ...(EMPRESA.rfc ? { taxID: EMPRESA.rfc } : {}),
+  url: EMPRESA.sitio,
+  logo: `${EMPRESA.sitio}/Logo.png`,
+  image: `${EMPRESA.sitio}/og-hetna.png`,
+  email: EMPRESA.correo,
+  telephone: EMPRESA.telefonoVisible,
+  address: {
+    "@type": "PostalAddress",
+    streetAddress: `${EMPRESA.calle}, ${EMPRESA.colonia}`,
+    addressLocality: EMPRESA.ciudad,
+    addressRegion: EMPRESA.estado,
+    postalCode: EMPRESA.codigoPostal,
+    addressCountry: "MX",
+  },
+  hasMap: EMPRESA.googleMaps,
+  // Perfil de Google y redes de la marca (no la cuenta personal ni el grupo)
+  sameAs: [
+    EMPRESA.googleMaps,
+    ...EMPRESA.redes.filter((r) => !["LinkedIn", "Grupo Router CNC México"].includes(r.nombre)).map((r) => r.url),
+  ],
+})
 
 export const ubicacionEmpresa = () => `${EMPRESA.ciudad}, ${EMPRESA.estado}, México`
 

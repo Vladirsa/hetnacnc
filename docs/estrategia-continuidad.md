@@ -22,6 +22,7 @@ Reglas para todos los mensajes:
 | Recomendó a un amigo que compró | Su cupón | Correo | `recomienda-recompensas` |
 | Usa las herramientas de diseño o CAM | Diseño sin bajar, créditos por acabarse, plan que le falta | Correo | `disenos-correos`, `cam-correos` |
 | Día 3 de cada mes | «Así vamos creciendo» con cifras reales | Correo | `metricas-extranjeros` |
+| Número verificado, cada 7 días como máximo | Una herramienta que todavía no usa (primero pedir cotización, luego 3D Studio y las demás) | WhatsApp | `whatsapp-promo` |
 
 ## Talleres y proveedores
 
@@ -37,6 +38,7 @@ Reglas para todos los mensajes:
 | Prueba del Cotizador | Bienvenida, «te quedan 4 días», «terminó tu prueba», «ya usaste tus 5 cotizaciones» | Correo | `cotizador-correos` |
 | Usa el Cotizador con sus clientes | Seguimientos, último aviso, anticipo pendiente, gracias + reseña, reactivación | Correo (WhatsApp en «Cola de hoy») | `cotizador-marketing` |
 | Taller o proveedor extranjero pre-registrado | «Así vamos creciendo» en su idioma, con la liga de su país | Correo mensual | `metricas-extranjeros` |
+| Número verificado, cada 7 días como máximo | Una herramienta que todavía no usa (primero la prueba del Cotizador si no lo usa, luego el CAM y las demás) | WhatsApp | `whatsapp-promo` |
 
 ## El Agente de WhatsApp
 
@@ -48,6 +50,25 @@ Reglas para todos los mensajes:
   - una IA revisora califica las pláticas de ayer y le deja hasta 6 lecciones que aplica desde ese momento;
   - a Telegram te llega el resumen: pláticas, calificación, solicitudes, registros y la peor plática para que la revises.
 - **Da seguimiento:** si el cliente dejó de contestar hace unas 20 h, le escribe una vez retomando donde se quedó. Es dentro de las 24 h en que WhatsApp lo permite; `AGENTE_SEGUIMIENTO=off` lo apaga.
+
+### Notas de voz
+
+- **Entiende audios:** el audio se pasa a texto y el Agente contesta como si lo hubieran escrito. Queda en la plática con 🎤.
+- **Contesta con nota de voz** (después del texto con las ligas) cuando el cliente habló por audio o es el primer contacto de un taller.
+- Voz más natural: ElevenLabs (`ELEVENLABS_API_KEY` y `ELEVENLABS_VOZ`). Sin eso usa la voz de RunPod de la Fábrica. `WHATSAPP_VOZ=off` apaga las notas de voz.
+
+### Promociones por WhatsApp (`whatsapp-promo`)
+
+Para cuidar el número:
+- una cada 7 días por número como máximo;
+- nada si en los últimos 3 días ya le llegó otro aviso o está platicando;
+- después de 3 promociones sin respuesta ya no se le mandan;
+- lunes a viernes de 10 a 18 h, máximo 25 al día;
+- `WHATSAPP_PROMO=off` lo apaga.
+
+### La plática en la cuenta del cliente
+
+En «Mi WhatsApp con HETNA» (`/user/whatsapp`) el cliente ve su plática completa: lo que escribió, sus audios ya en texto, lo que contestó el Agente o el equipo y los avisos. Sólo la de su número verificado. Si el número pasa a otra cuenta, la nueva cuenta la ve desde ese momento.
 
 ## Límite que hay que cuidar
 

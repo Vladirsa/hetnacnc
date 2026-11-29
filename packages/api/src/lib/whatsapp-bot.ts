@@ -49,7 +49,7 @@ export async function asegurar(knex: any) {
       t.timestamp("updated_at").defaultTo(knex.fn.now())
     })
   }
-  for (const [col, tipo] of [["perfil", "jsonb"], ["temperatura", "text"], ["avisado_en", "timestamp"], ["created_at", "timestamp"]] as const) {
+  for (const [col, tipo] of [["perfil", "jsonb"], ["temperatura", "text"], ["avisado_en", "timestamp"], ["created_at", "timestamp"], ["voz_bienvenida_en", "timestamp"]] as const) {
     if (!(await knex.schema.hasColumn(T_CHAT, col))) await knex.schema.alterTable(T_CHAT, (t: any) => (tipo === "jsonb" ? t.jsonb(col) : tipo === "timestamp" ? t.timestamp(col) : t.text(col)))
   }
   if (!(await knex.schema.hasTable(T_MSG))) {
@@ -264,6 +264,12 @@ const SISTEMA = (catalogo: string[], productos: { nombre: string; liga: string }
       "\nRepetir un pedido: si pide volver a pedir algo («otras 200 como la vez pasada», «lo mismo que en octubre», «repetir»), pon en repetir_folio el folio de la lista que corresponde y en respuesta dile que abajo va su pedido ya lleno para que confirme la cantidad y lo mande (no escribas ninguna liga: la pone el sistema). Si no está claro cuál, pregúntale cuál de los de la lista (por su descripción) y deja repetir_folio en null. Nunca inventes folios ni pedidos que no estén en la lista. Un cliente que repite es caliente."
     : "")
 
+// Audios (lib/whatsapp-voz): llegan transcritos con 🎤 y, cuando conviene, la
+// respuesta también se manda como nota de voz.
+const NOTA_AUDIO =
+  "\n\nAudios: los mensajes que empiezan con 🎤 son notas de voz del cliente, ya pasadas a texto (puede haber palabras mal entendidas; si algo no cuadra, pregúntalo). " +
+  "Cuando el cliente habla por audio, o es el primer contacto de un taller, tu respuesta también se le manda como nota de voz: escríbela como se platica, con frases cortas, sin listas; las ligas van escritas y no se leen en voz alta, así que menciónalas como «te dejo la liga aquí abajo»."
+
 let ia: Anthropic | null = null
 export async function redactar(historia: { rol: string; texto: string }[], productos: { nombre: string; liga: string }[], perfil: any, pedidos: PedidoAnterior[] = [], cuenta = "") {
   ia ??= new Anthropic()
@@ -271,7 +277,7 @@ export async function redactar(historia: { rol: string; texto: string }[], produ
   const turnos: any[] = []
   for (const m of historia) {
     const role = m.rol === "cliente" ? "user" : "assistant"
-    const texto = m.rol === "equipo" ? `(Respondió una persona del equipo) ${m.texto}` : m.texto
+    const texto = m.rol === "equipo" ? `(Respondió una persona del equipo) ${m.texto}` : m.rol === "aviso" ? `(Mensaje automático de novedades que le mandó HETNA) ${m.texto}` : m.texto
     if (turnos.length && turnos[turnos.length - 1].role === role) turnos[turnos.length - 1].content += `\n${texto}`
     else turnos.push({ role, content: texto })
   }
@@ -281,7 +287,7 @@ export async function redactar(historia: { rol: string; texto: string }[], produ
     ...modeloIA(IA_MODELO_WHATSAPP()),
     max_tokens: 1200,
     output_config: { effort: "medium", format: { type: "json_schema", schema: ESQUEMA } },
-    system: SISTEMA(catalogoVentas(), productos, perfil, pedidos) + cuenta,
+    system: SISTEMA(catalogoVentas(), productos, perfil, pedidos) + cuenta + NOTA_AUDIO,
     messages: turnos,
   } as any)
   if (resp.stop_reason === "refusal") return { tipo: "pasar_a_persona", respuesta: "", perfil: null, temperatura: "tibio", avisar_equipo: true, resumen_para_equipo: "La IA no pudo contestar este mensaje." }
@@ -411,6 +417,13 @@ async function contestar(knex: any, numero: string, logger?: any) {
     }
     await enviarTexto(numero, respuesta.slice(0, 1500))
     await guardarMsg(knex, numero, "agente", respuesta)
+    // Nota de voz con la misma idea (sin ligas) cuando conviene: contestó con audio
+    // o es el primer contacto de un taller (lib/whatsapp-voz). Después del texto.
+    {
+      const { motivoVoz, mandarNotaVoz } = require("./whatsapp-voz")
+      const motivo = motivoVoz({ ultimoCliente: historia[historia.length - 1]?.texto, quien: r.perfil?.quien || f?.perfil?.quien, yaBienvenida: !!f?.voz_bienvenida_en })
+      if (motivo && r.tipo === "responder") void mandarNotaVoz(knex, numero, respuesta, motivo, logger)
+    }
     // Aviso al dueño: cliente caliente o que necesita a una persona (no más de uno cada 6 h por chat, salvo pasar a persona)
     const reciente = f?.avisado_en && Date.now() - new Date(f.avisado_en).getTime() < 6 * 3_600_000
     if (r.tipo === "pasar_a_persona" || (r.avisar_equipo && !reciente)) {

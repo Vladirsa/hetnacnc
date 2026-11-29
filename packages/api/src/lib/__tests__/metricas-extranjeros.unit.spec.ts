@@ -39,7 +39,7 @@ describe("correos nacionales y anuncio en redes", () => {
   it("talleres nacionales: ventajas y terminar su registro", () => {
     const c = correoMetricas(m, { nombre: "Ana", idioma: "es", segmento: "taller" })
     expect(c.html).toContain("Termina tu registro")
-    expect(c.html).toContain("Registro gratis y solicitudes de clientes de su zona")
+    expect(c.html).toContain("Registro gratis, cotizar gratis y solicitudes de clientes de su zona")
     expect(c.html).toContain("/mx/herramientas-cnc")
     expect(c.html).not.toContain("/mx/latinoamerica/")
   })

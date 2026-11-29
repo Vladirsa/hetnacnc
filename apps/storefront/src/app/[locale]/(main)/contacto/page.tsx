@@ -4,7 +4,7 @@ import type { Metadata } from "next"
 
 import PaginaInfo from "@/components/hetna/PaginaInfo"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
-import { EMPRESA, ligaWhatsApp, ubicacionEmpresa } from "@/lib/hetna/empresa"
+import { EMPRESA, ligaWhatsApp, schemaEmpresa, ubicacionEmpresa } from "@/lib/hetna/empresa"
 
 const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/contacto" },
@@ -15,22 +15,7 @@ const metadataEs: Metadata = {
 const TARJETA = "rounded-2xl border border-[#E7E4DC] p-5"
 
 export default function Contacto() {
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    name: EMPRESA.nombreComercial,
-    url: EMPRESA.sitio,
-    logo: `${EMPRESA.sitio}/Logo.png`,
-    telephone: `+${EMPRESA.telefono}`,
-    ...(EMPRESA.correo ? { email: EMPRESA.correo } : {}),
-    address: {
-      "@type": "PostalAddress",
-      addressLocality: EMPRESA.ciudad,
-      addressRegion: EMPRESA.estado,
-      addressCountry: "MX",
-    },
-    sameAs: EMPRESA.redes.map((r) => r.url),
-  }
+  const jsonLd = schemaEmpresa()
 
   return (
     <PaginaInfo etiqueta="HETNA CNC" titulo="Contacto" resumen="Estamos para ayudarte con compras, cotizaciones y envíos." jsonLd={jsonLd}>
@@ -62,7 +47,15 @@ export default function Contacto() {
           <p className="text-xs font-bold uppercase tracking-wider text-[#6B675C]"><TS>Ubicación</TS></p>
           <p className="mt-1 font-semibold text-[#142033]">{EMPRESA.domicilioCompleto || ubicacionEmpresa()}</p>
           <p className="text-sm text-[#6B675C]"><TS>Envíos a toda la República Mexicana</TS></p>
-          {EMPRESA.razonSocial && <p className="mt-2 text-sm text-[#6B675C]"><TS>Responsable:</TS> <TS>{EMPRESA.razonSocial}</TS></p>}
+          {EMPRESA.razonSocial && (
+            <p className="mt-2 text-sm text-[#6B675C]">
+              <TS>Razón social:</TS> {EMPRESA.razonSocial}
+              {EMPRESA.rfc ? <> — RFC {EMPRESA.rfc}</> : null}
+            </p>
+          )}
+          <a href={EMPRESA.googleMaps} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block">
+            <TS>Ver reseñas en Google</TS> ({EMPRESA.googleCalificacion} ★) →
+          </a>
         </div>
       </div>
 

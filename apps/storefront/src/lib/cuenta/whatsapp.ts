@@ -29,3 +29,15 @@ export async function codigoWhatsapp(numero: string) {
 export async function confirmarWhatsapp(numero: string, codigo: string) {
   return pedir({ accion: "confirmar", numero, codigo })
 }
+
+/** La plática de WhatsApp con HETNA del número verificado de esta cuenta. */
+export async function conversacionWhatsapp() {
+  const r = await fetch(`${MEDUSA_BACKEND_URL}/store/customers/me/whatsapp/conversacion`, {
+    headers: { "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY as string, ...(await getAuthHeaders()) },
+    cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
+  })
+  const d = await r.json().catch(() => ({}))
+  if (!r.ok) return { error: String(d?.message || `Error ${r.status}`), verificado: false, mensajes: [] }
+  return d as { verificado: boolean; numero?: string; mensajes: { de: "tu" | "hetna"; texto: string; fecha: string; audio: boolean; persona: boolean }[] }
+}
