@@ -267,7 +267,10 @@ export async function middleware(request: NextRequest) {
     const redirectPath = pathname === '/' ? '' : pathname;
     const queryString = request.nextUrl.search ? request.nextUrl.search : '';
     const redirectUrl = `${request.nextUrl.origin}/${countryCode}${redirectPath}${queryString}`;
-    return NextResponse.redirect(redirectUrl, 307);
+    // 308 (permanente): sin Vercel el país siempre es el predeterminado (mx), así que
+    // /talleres/... siempre lleva a /mx/talleres/... Con 307 Google guardaba las dos
+    // direcciones (110 páginas duplicadas en Search Console, nov 2026).
+    return NextResponse.redirect(redirectUrl, request.headers.get('x-vercel-ip-country') ? 307 : 308);
   }
 
   return response;

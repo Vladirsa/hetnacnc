@@ -45,6 +45,13 @@ export const slugEstado = (estado: string) =>
 export const ciudadPorEstadoSlug = (slug: string) => CIUDADES.find((c) => slugEstado(c.estado) === slug)
 export const rutaEstado = (c: Ciudad) => `/talleres/en/${slugEstado(c.estado)}`
 
+// Cómo se busca: "router cnc monterrey", no "router cnc nuevo león" (Search Console,
+// nov 2026: Monterrey salía en la posición 40+ porque la página sólo decía el estado).
+// En títulos y encabezados va la ciudad principal junto al estado: "Monterrey, Nuevo
+// León"; si la ciudad ya lleva el nombre del estado (Puebla, CDMX), sólo el estado.
+const sinAcentos = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+export const lugarSeo = (c: Ciudad) => (sinAcentos(c.nombre).includes(sinAcentos(c.estado)) ? c.estado : `${c.nombre}, ${c.estado}`)
+
 export async function datosEstado(c: Ciudad): Promise<DatosEstado> {
   const [directorio, registrados] = await Promise.all([directorioMexico(), listarTalleres().catch(() => [] as Taller[])])
   const empresas = directorio
