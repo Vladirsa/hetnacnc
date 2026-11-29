@@ -12,6 +12,7 @@ export const PasoCheckout = ({
   onEditar,
   alerta,
   testId,
+  textoEditar = "Modificar",
   children,
 }: {
   numero: number
@@ -20,6 +21,7 @@ export const PasoCheckout = ({
   onEditar?: () => void
   alerta?: string
   testId?: string
+  textoEditar?: string
   children: React.ReactNode
 }) => (
   <section
@@ -28,14 +30,14 @@ export const PasoCheckout = ({
   >
     <div className="mb-3 flex items-center justify-between gap-3">
       <h2 className="flex items-center gap-2.5 text-[17px] font-bold text-[#1B1B18]">
-        <span
+        {numero > 0 && <span
           className={`flex h-6 w-6 items-center justify-center rounded-full text-[12px] font-bold ${
             listo ? "bg-[#1E7A52] text-white" : "bg-[#C2560A] text-white"
           }`}
           aria-hidden="true"
         >
           {listo ? "✓" : numero}
-        </span>
+        </span>}
         <T>{titulo}</T>
       </h2>
       {onEditar && (
@@ -44,7 +46,7 @@ export const PasoCheckout = ({
           onClick={onEditar}
           className="shrink-0 text-[13px] font-semibold text-[#B34D07] underline"
         >
-          <T>Modificar</T>
+          <T>{textoEditar}</T>
         </button>
       )}
     </div>

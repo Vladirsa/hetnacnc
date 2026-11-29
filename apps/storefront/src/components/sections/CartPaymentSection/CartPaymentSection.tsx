@@ -1,7 +1,7 @@
 'use client';
 
 import { T } from "@/components/hetna/i18n/Idioma"
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { RadioGroup } from '@headlessui/react';
 import { CreditCard } from '@medusajs/icons';
@@ -36,12 +36,15 @@ type StoreCardPaymentMethod = any & {
 const CartPaymentSection = ({
   cart,
   availablePaymentMethods,
-  soloDigital = false
+  soloDigital = false,
+  talleres = 1
 }: {
   cart: any;
   availablePaymentMethods: StoreCardPaymentMethod[] | null;
   // Compra digital: sin paso de envío, el pago es el paso 2 (tarea 4)
   soloDigital?: boolean;
+  // Talleres del carrito (cada uno necesita su envío antes de abrir el pago)
+  talleres?: number;
 }) => {
   const activeSession = cart.payment_collection?.payment_sessions?.find(
     (paymentSession: any) => paymentSession.status === 'pending'
@@ -59,7 +62,9 @@ const CartPaymentSection = ({
   const router = useRouter();
   const pathname = usePathname();
 
-  const isOpen = searchParams.get('step') === 'payment';
+  // Estilo AliExpress: la forma de pago siempre está a la vista; se elige con
+  // un clic y la sesión de pago se abre sola cuando ya hay envío.
+  const isOpen = true;
 
   const isStripe = isStripeFunc(selectedPaymentMethod);
 
@@ -70,7 +75,9 @@ const CartPaymentSection = ({
       await initiatePaymentSession(cart, {
         provider_id: method
       });
+      return;
     }
+    if (enviosCompletos) await prepararPago(method);
   };
 
   const paidByGiftcard = cart?.gift_cards && cart?.gift_cards?.length > 0 && cart?.total === 0;
@@ -93,42 +100,51 @@ const CartPaymentSection = ({
     });
   };
 
-  const handleSubmit = async () => {
+  // La sesión sirve sólo si es del método elegido y por el total de hoy
+  const enviosCompletos = (cart?.shipping_methods?.length ?? 0) >= Math.max(1, talleres);
+  const montoSesion = Number(activeSession?.amount ?? cart?.payment_collection?.amount ?? NaN);
+  const sesionAlDia = !!activeSession && activeSession.provider_id === selectedPaymentMethod && Math.abs(montoSesion - Number(cart?.total ?? 0)) < 0.01;
+
+  // Abre (o renueva) la sesión de pago del método elegido, por el monto actual
+  // del carrito. Al terminar de pagar, el cliente regresa a /checkout/mercadopago,
+  // /checkout/paypal o /checkout/tarjeta.
+  const prepararPago = async (method: string) => {
     setIsLoading(true);
+    setError(null);
     try {
-      const shouldInputCard = isStripeFunc(selectedPaymentMethod) && !activeSession;
-
-      const checkActiveSession = activeSession?.provider_id === selectedPaymentMethod;
-
-      if (isMercadoPagoFunc(selectedPaymentMethod) || isPaypalFunc(selectedPaymentMethod) || isTarjetaFunc(selectedPaymentMethod)) {
-        // Siempre renovamos la sesión para que el monto en Mercado Pago / PayPal / Stripe coincida con el carrito.
-        // Al terminar de pagar, el cliente regresa a /checkout/mercadopago, /checkout/paypal o /checkout/tarjeta.
+      if (isMercadoPagoFunc(method) || isPaypalFunc(method) || isTarjetaFunc(method)) {
         const locale = pathname.split('/')[1] || 'mx';
-        const rutaRetorno = isPaypalFunc(selectedPaymentMethod) ? 'paypal' : isTarjetaFunc(selectedPaymentMethod) ? 'tarjeta' : 'mercadopago';
-        const res = await iniciarMercadoPago(
-          cart,
-          selectedPaymentMethod,
-          `${window.location.origin}/${locale}/checkout/${rutaRetorno}`
-        );
-        if (!res.ok) {
-          throw new Error(res.error);
-        }
-      } else if (!checkActiveSession) {
-        await initiatePaymentSession(cart, {
-          provider_id: selectedPaymentMethod
-        });
+        const rutaRetorno = isPaypalFunc(method) ? 'paypal' : isTarjetaFunc(method) ? 'tarjeta' : 'mercadopago';
+        const res = await iniciarMercadoPago(cart, method, `${window.location.origin}/${locale}/checkout/${rutaRetorno}`);
+        if (!res.ok) throw new Error(res.error);
+      } else if (activeSession?.provider_id !== method || !sesionAlDia) {
+        await initiatePaymentSession(cart, { provider_id: method });
       }
-
-      if (!shouldInputCard) {
-        return router.push(pathname + '?' + createQueryString('step', 'review'), {
-          scroll: false
-        });
-      }
+      router.refresh();
     } catch (err: any) {
       setError(err.message);
     } finally {
       setIsLoading(false);
     }
+  };
+
+  // Si cambia el envío o el total, Medusa tira la sesión de pago: se vuelve a
+  // abrir sola con el método que el cliente ya eligió (una vez por monto).
+  const preparadoPara = useRef('');
+  useEffect(() => {
+    if (!selectedPaymentMethod || isStripeFunc(selectedPaymentMethod) || isLoading) return;
+    if (!enviosCompletos) return;
+    if (sesionAlDia) return;
+    const clave = `${selectedPaymentMethod}|${cart?.total}|${(cart?.shipping_methods ?? []).map((m: any) => m.shipping_option_id).join(',')}`;
+    if (preparadoPara.current === clave) return;
+    preparadoPara.current = clave;
+    prepararPago(selectedPaymentMethod);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPaymentMethod, activeSession?.provider_id, montoSesion, cart?.total, cart?.shipping_methods?.length, enviosCompletos]);
+
+  const handleSubmit = async () => {
+    // Sólo para tarjeta con Stripe en la página (pide los datos antes)
+    await prepararPago(selectedPaymentMethod);
   };
 
   useEffect(() => {
@@ -139,131 +155,71 @@ const CartPaymentSection = ({
 
   // Sin método de envío elegido no se puede abrir una sesión de pago por el
   // monto correcto, así que se dice aquí en vez de dejar que el botón falle.
-  const faltaEnvio = (cart?.shipping_methods?.length ?? 0) === 0
+  const faltaEnvio = (cart?.shipping_methods?.length ?? 0) < Math.max(1, talleres)
+
+  const listoPago = sesionAlDia && enviosCompletos;
 
   return (
-    <PasoCheckout
-      numero={soloDigital ? 2 : 3}
-      titulo="Forma de pago"
-      listo={!isOpen && paymentReady}
-      onEditar={isEditEnabled ? handleEdit : undefined}
-      alerta={isOpen && faltaEnvio ? (soloDigital ? "Primero escribe tu correo y tu nombre arriba." : "Primero elige el envío de arriba.") : undefined}
-      testId="checkout-step-payment"
-    >
-      <div>
-        <div className={isOpen ? 'block' : 'hidden'}>
-          {!paidByGiftcard && availablePaymentMethods?.length && (
-            <>
-              <RadioGroup
-                value={selectedPaymentMethod}
-                onChange={(value: string) => setPaymentMethod(value)}
-              >
-                {availablePaymentMethods.map(paymentMethod => (
-                  <div key={paymentMethod.id}>
-                    {isStripeFunc(paymentMethod.id) ? (
-                      <StripeCardContainer
-                        paymentProviderId={paymentMethod.id}
-                        selectedPaymentOptionId={selectedPaymentMethod}
-                        paymentInfoMap={paymentInfoMap}
-                        setCardBrand={setCardBrand}
-                        setError={setError}
-                        setCardComplete={setCardComplete}
-                      />
-                    ) : (
-                      <PaymentContainer
-                        paymentInfoMap={paymentInfoMap}
-                        paymentProviderId={paymentMethod.id}
-                        selectedPaymentOptionId={selectedPaymentMethod}
-                      />
-                    )}
-                  </div>
-                ))}
-              </RadioGroup>
-            </>
-          )}
-
-          {paidByGiftcard && (
-            <div className="flex w-1/3 flex-col">
-              <Text className="txt-medium-plus text-ui-fg-base mb-1"><T>Método de pago</T></Text>
-              <Text
-                className="txt-medium text-ui-fg-subtle"
-                data-testid="payment-method-summary"
-              >
-                <T>Tarjeta de regalo</T>
-              </Text>
+    <section className="rounded-[16px] border border-[#E7E4DC] bg-white p-4 sm:p-5" data-testid="checkout-step-payment">
+      <h2 className="mb-3 text-[17px] font-bold text-[#1B1B18]"><T>Forma de pago</T></h2>
+      {faltaEnvio && !paidByGiftcard && (
+        <p className="mb-3 rounded-[10px] bg-[#F7F6F2] px-3 py-2.5 text-[13px] text-[#44433D]">
+          {soloDigital ? <T>Primero escribe tu correo y tu nombre arriba.</T> : <T>Elige cómo pagar; tu pago queda listo en cuanto elijas el envío.</T>}
+        </p>
+      )}
+      {!paidByGiftcard && availablePaymentMethods?.length ? (
+        <RadioGroup value={selectedPaymentMethod} onChange={(value: string) => setPaymentMethod(value)} className="grid gap-2 sm:grid-cols-2">
+          {availablePaymentMethods.map(paymentMethod => (
+            <div key={paymentMethod.id} className={isStripeFunc(paymentMethod.id) ? 'sm:col-span-2' : ''}>
+              {isStripeFunc(paymentMethod.id) ? (
+                <StripeCardContainer
+                  paymentProviderId={paymentMethod.id}
+                  selectedPaymentOptionId={selectedPaymentMethod}
+                  paymentInfoMap={paymentInfoMap}
+                  setCardBrand={setCardBrand}
+                  setError={setError}
+                  setCardComplete={setCardComplete}
+                />
+              ) : (
+                <PaymentContainer
+                  paymentInfoMap={paymentInfoMap}
+                  paymentProviderId={paymentMethod.id}
+                  selectedPaymentOptionId={selectedPaymentMethod}
+                />
+              )}
             </div>
-          )}
+          ))}
+        </RadioGroup>
+      ) : null}
 
-          <ErrorMessage
-            error={error}
-            data-testid="payment-method-error-message"
-          />
+      {paidByGiftcard && (
+        <Text className="txt-medium text-ui-fg-subtle" data-testid="payment-method-summary"><T>Tarjeta de regalo</T></Text>
+      )}
 
-          <Button
-            className="mt-4 px-6 py-2.5"
-            onClick={handleSubmit}
-            loading={isLoading}
-            disabled={
-              faltaEnvio ||
-              (isStripe && !cardComplete) ||
-              (!selectedPaymentMethod && !paidByGiftcard)
-            }
-          >
-            {!activeSession && isStripeFunc(selectedPaymentMethod)
-              ? 'Ingresar datos de la tarjeta'
-              : 'Continuar a revisión'}
-          </Button>
-        </div>
+      <ErrorMessage error={error} data-testid="payment-method-error-message" />
 
-        <div className={isOpen ? 'hidden' : 'block'}>
-          {cart && paymentReady && activeSession ? (
-            <div className="flex w-full items-start gap-x-1">
-              <div className="flex w-1/3 flex-col">
-                <Text className="txt-medium-plus text-ui-fg-base mb-1"><T>Método de pago</T></Text>
-                <Text
-                  className="txt-medium text-ui-fg-subtle"
-                  data-testid="payment-method-summary"
-                >
-                  {paymentInfoMap[activeSession?.provider_id]?.title || activeSession?.provider_id}
-                </Text>
-              </div>
-              <div className="flex w-1/3 flex-col">
-                <Text className="txt-medium-plus text-ui-fg-base mb-1"><T>Datos de pago</T></Text>
-                <div
-                  className="txt-medium text-ui-fg-subtle flex items-center gap-2"
-                  data-testid="payment-details-summary"
-                >
-                  <Container className="bg-ui-button-neutral-hover flex h-7 w-fit items-center p-2"     data-testid="payment-details-summary">
-                    {paymentInfoMap[selectedPaymentMethod]?.icon || <CreditCard />}
-                  </Container>
-                  <Text>
-                    {isStripeFunc(selectedPaymentMethod) && cardBrand
-                      ? cardBrand
-                      : isMercadoPagoFunc(selectedPaymentMethod)
-                        ? 'Pagarás en Mercado Pago'
-                        : isPaypalFunc(selectedPaymentMethod)
-                          ? 'Pagarás en PayPal'
-                          : isTarjetaFunc(selectedPaymentMethod)
-                            ? 'Pagarás en la página segura de Stripe'
-                          : 'Se confirma en el siguiente paso'}
-                  </Text>
-                </div>
-              </div>
-            </div>
-          ) : paidByGiftcard ? (
-            <div className="flex w-1/3 flex-col">
-              <Text className="txt-medium-plus text-ui-fg-base mb-1"><T>Método de pago</T></Text>
-              <Text
-                className="txt-medium text-ui-fg-subtle"
-                data-testid="payment-method-summary"
-              >
-                <T>Tarjeta de regalo</T>
-              </Text>
-            </div>
-          ) : null}
-        </div>
-      </div>
-    </PasoCheckout>
+      {isLoading ? (
+        <p className="mt-3 text-[13px] text-[#6B6A63]"><T>Preparando tu pago…</T></p>
+      ) : listoPago ? (
+        <p className="mt-3 text-[13px] font-medium text-[#17803F]" data-testid="payment-details-summary">
+          ✓{' '}
+          {isMercadoPagoFunc(selectedPaymentMethod)
+            ? 'Listo: al realizar el pedido pagas en Mercado Pago.'
+            : isPaypalFunc(selectedPaymentMethod)
+              ? 'Listo: al realizar el pedido pagas en PayPal.'
+              : isTarjetaFunc(selectedPaymentMethod)
+                ? 'Listo: al realizar el pedido pagas en la página segura de Stripe.'
+                : `Listo: ${paymentInfoMap[selectedPaymentMethod]?.title || 'forma de pago elegida'}.`}
+        </p>
+      ) : null}
+
+      {/* Tarjeta con Stripe en la página: hay que capturar la tarjeta primero */}
+      {isStripe && !activeSession && (
+        <Button className="mt-4 px-6 py-2.5" onClick={handleSubmit} loading={isLoading} disabled={faltaEnvio || !cardComplete}>
+          <T>Usar esta tarjeta</T>
+        </Button>
+      )}
+    </section>
   );
 };
 

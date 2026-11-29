@@ -67,7 +67,7 @@ const DatosDigital = ({
 
   return (
     <PasoCheckout
-      numero={1}
+      numero={0}
       titulo="Tus datos"
       listo={(listo || manual) && !abierto}
       onEditar={(listo || manual) && !abierto ? () => router.replace(`${pathname}?step=address`) : undefined}
@@ -147,7 +147,7 @@ const DireccionFisica = ({
   )
 
   const paso = searchParams.get("step")
-  const abierto = paso === "address" || (!paso && !hayDireccion)
+  const abierto = paso === "address" || !hayDireccion
 
   const { state: sameAsBilling, toggle: toggleSameAsBilling } = useToggleState(
     cart?.shipping_address && cart?.billing_address
@@ -169,8 +169,9 @@ const DireccionFisica = ({
 
   return (
     <PasoCheckout
-      numero={1}
-      titulo="Dirección de entrega"
+      numero={0}
+      titulo="📍 Dirección de envío"
+      textoEditar="Cambiar"
       listo={hayDireccion && !abierto}
       onEditar={
         hayDireccion && !abierto

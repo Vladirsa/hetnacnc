@@ -9,7 +9,7 @@ import { TrackEvent } from '@/components/analytics/TrackEvent';
 import PaymentWrapper from '@/components/organisms/PaymentContainer/PaymentWrapper';
 import { CartAddressSection } from '@/components/sections/CartAddressSection/CartAddressSection';
 import CartPaymentSection from '@/components/sections/CartPaymentSection/CartPaymentSection';
-import { CartItems as CheckoutItems } from '@/components/sections/CartReview/CartItems';
+import { ListaCompacta } from '@/components/sections/CartReview/ListaCompacta';
 import { CuponCompra, PagarCompra, ResumenCompra } from '@/components/sections/CartReview/CartReview';
 import CartShippingMethodsSection from '@/components/sections/CartShippingMethodsSection/CartShippingMethodsSection';
 import { retrieveCart } from '@/lib/data/cart';
@@ -60,6 +60,8 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
   const soloDigital = carritoSoloDigital(cart.items as any);
   // Logos de pago: sólo los que esta pasarela ofrece
   const conPaypal = (paymentMethods ?? []).some((m: { id: string }) => isPaypal(m.id));
+  // Talleres con opciones de envío: cada uno necesita su envío antes de pagar
+  const talleres = new Set(((shippingMethods ?? []) as { seller_id?: string }[]).map((o) => o.seller_id).filter(Boolean)).size;
 
   return (
     <PaymentWrapper cart={cart}>
@@ -75,39 +77,56 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
         }))}
       />
       <main className="container" data-testid="checkout-page">
-        {/* Izquierda: sólo lo que compras. Derecha: resumen con miniaturas,
-            cupón, tus datos, envío, forma de pago y el botón de pagar, en ese
-            orden (pedido de Vlado, nov 2026). */}
-        <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
-          <section className="lg:col-span-7" data-testid="checkout-items-container" aria-labelledby="titulo-productos">
-            <h2 id="titulo-productos" className="mb-3 text-[20px] font-extrabold text-[#111]">
-              <TS>Productos (</TS>{(cart.items ?? []).reduce((s: number, i: { quantity?: number }) => s + (i.quantity || 0), 0)})
-            </h2>
-            <CheckoutItems cart={cart} />
-          </section>
-
-          <div className="flex flex-col gap-4 lg:col-span-5" data-testid="checkout-steps-container">
-            <ResumenCompra cart={cart} soloDigital={soloDigital} />
-            <CuponCompra cart={cart} />
+        {/* Estilo AliExpress (Vlado eligió la opción B, 29 nov 2026): todo en una
+            página, sin pasos que se abren y cierran. Izquierda: dirección, lo que
+            compras con su envío por taller y la forma de pago. Derecha: resumen
+            fijo con el total y el botón de pagar. En celular, el total y un
+            botón que lleva al pago quedan fijos abajo. */}
+        <h1 className="mb-4 text-[24px] font-extrabold text-[#111] lg:text-[28px]"><TS>Finalizar compra</TS></h1>
+        <div className="grid gap-5 pb-24 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-8 lg:pb-0">
+          <div className="flex min-w-0 flex-col gap-4" data-testid="checkout-steps-container">
             <CartAddressSection
               cart={cart}
               customer={customer}
               soloDigital={soloDigital}
             />
-            <CartShippingMethodsSection
-              cart={cart}
-              availableShippingMethods={shippingMethods as any}
-              soloDigital={soloDigital}
-            />
+            {soloDigital ? (
+              <section className="rounded-[16px] border border-[#E7E4DC] bg-white p-4" data-testid="checkout-items-container">
+                <ListaCompacta items={(cart.items ?? []) as any} moneda={cart.currency_code} />
+              </section>
+            ) : (
+              <CartShippingMethodsSection
+                cart={cart}
+                availableShippingMethods={shippingMethods as any}
+                soloDigital={soloDigital}
+              />
+            )}
             <CartPaymentSection
               soloDigital={soloDigital}
               cart={cart}
               availablePaymentMethods={paymentMethods}
+              talleres={soloDigital ? 0 : talleres}
             />
-            <div data-testid="checkout-review-container">
-              <PagarCompra cart={cart} conPaypal={conPaypal} soloDigital={soloDigital} />
-            </div>
           </div>
+
+          <aside className="flex flex-col gap-4 lg:sticky lg:top-4 lg:self-start" aria-label="Resumen de tu compra">
+            <ResumenCompra cart={cart} soloDigital={soloDigital} sinMiniaturas />
+            <CuponCompra cart={cart} />
+            <div id="pagar" data-testid="checkout-review-container">
+              <PagarCompra cart={cart} conPaypal={conPaypal} soloDigital={soloDigital} talleres={soloDigital ? 0 : talleres} />
+            </div>
+          </aside>
+        </div>
+
+        {/* Celular: total y botón siempre a la vista */}
+        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-[#E7E4DC] bg-white px-4 py-3 lg:hidden">
+          <div className="leading-tight">
+            <span className="block text-[12px] text-[#6B6A63]"><TS>Total</TS></span>
+            <span className="text-[20px] font-extrabold text-[#111]">
+              {new Intl.NumberFormat('es-MX', { style: 'currency', currency: (cart.currency_code || 'mxn').toUpperCase() }).format(cart.total || 0)}
+            </span>
+          </div>
+          <a href="#pagar" className="flex-1 rounded-[12px] bg-[#C2560A] py-3.5 text-center text-[16px] font-extrabold text-white"><TS>Realizar pedido</TS></a>
         </div>
       </main>
     </PaymentWrapper>
