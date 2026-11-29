@@ -443,7 +443,7 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     acceso: "gratis",
     titulo: "Toppers y letreros calados para fiestas: Año Nuevo, Reyes, San Valentín (DXF gratis)",
     descripcion:
-      "Escribe el texto (uno o dos renglones) y descarga un letrero calado para láser: las letras engrosadas y apoyadas en rieles, de una sola pieza, con uno o dos palitos para clavarlo en el pastel o en una maceta, y adornos de estrellas, corazones o coronas. Trae los textos de cada fiesta: Año Nuevo, Día de Reyes, San Valentín, Día de las Madres, cumpleaños y boda.",
+      "Escribe el texto (uno o dos renglones) y descarga un letrero calado para láser: las letras engrosadas y apoyadas en rieles, de una sola pieza, con uno o dos palitos para clavarlo en el pastel o en una maceta, y adornos de estrellas, corazones, coronas, flores, huevos de Pascua o birretes. Trae los textos de cada fiesta: Año Nuevo, Día de Reyes, San Valentín, Semana Santa, Día del Niño, Día de las Madres, Día del Maestro, Día del Padre, graduación, cumpleaños y boda.",
     meta: "Toppers y letreros calados para láser: Feliz Año Nuevo, Felices Reyes, nombres y fechas. De una pieza, con palitos. DXF y SVG gratis.",
   },
   {
@@ -467,6 +467,17 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     descripcion:
       "Escribe los dos nombres y la fecha, elige la silueta (corazón, rectángulo o arco) y pon las medidas de la ranura de tu base de luz: sale la placa de acrílico con su pestaña a la medida y los nombres en la capa de grabado, que es lo que se ilumina. Con opción de grabado al revés para grabar por detrás. DXF, SVG o PDF.",
     meta: "Lámpara LED de acrílico con nombres y fecha para San Valentín o aniversario: corazón, rectángulo o arco, con la pestaña a la medida de tu base. DXF y SVG gratis.",
+  },
+  {
+    slug: "separador-libro",
+    nombre: "Separadores de libro con nombre",
+    texto: "Uno por alumno con su nombre grabado: el regalo del salón para el Día del Maestro.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Separadores de libro con nombre para corte láser: regalo del Día del Maestro (DXF gratis)",
+    descripcion:
+      "Escribe los nombres, uno por renglón, y descarga un separador por cada uno en el mismo archivo: el nombre grabado a lo largo, una frase chica (\"Gracias, maestra\"), un adorno abajo y el barreno para el listón. Formas recta, cola de listón o arco. En MDF de 3 mm o acrílico. DXF, SVG o PDF.",
+    meta: "Separadores de libro con nombre para láser: uno por alumno, con frase y barreno para el listón. Regalo del Día del Maestro. DXF y SVG gratis.",
   },
   {
     slug: "adornos-apellido",
@@ -720,6 +731,7 @@ export const PESTANA_DE_MODO: Record<string, string> = {
   // Fiestas
   "corona-reyes": "letreros-fiesta",
   "lampara-led": "letreros-fiesta",
+  "separador-libro": "letreros-fiesta",
   // Navidad
   "esferas-navidad": "adornos-apellido",
   "copos-nieve": "adornos-apellido",
