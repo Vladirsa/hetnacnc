@@ -112,6 +112,8 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
     fotos,
     // De dónde llegó (anuncio, correo…): lib/origen-visita.ts
     origen: require("../../../lib/origen-visita").limpiarOrigen(b.origen),
+    // Perfil del directorio que reclama (lib/prueba-reclamo.ts: 14 días de Pro al aprobarse)
+    perfil: /^[a-z0-9-]{3,120}$/.test(String(b.perfil || "")) ? String(b.perfil) : undefined,
   }
 
   try {

@@ -66,16 +66,18 @@ export const FUNCIONES_PLANES: FuncionPlan[] = [
 ]
 
 // Lo que va aparte de los planes, para decirlo junto a la tabla.
-export const NOTA_PLANES = "En el CAM Studio calcular y simular siempre es gratis: el plan cuenta los programas que descargas. Imagen a 3D con IA y el escaneo 3D se pagan con créditos. Las solicitudes de fabricación no cobran comisión: sólo pagas tu plan."
+export const NOTA_PLANES = "En el CAM Studio calcular y simular siempre es gratis: el plan cuenta los programas que descargas. Imagen a 3D con IA y el escaneo 3D se pagan con créditos. En las solicitudes de fabricación HETNA cobra 1% más la comisión de cobro de Mercado Pago, PayPal o Stripe."
 
 export type PuntoPlan = { texto: string; estado: EstadoFuncion }
-export type PlanApp = { clave: "gratis" | "taller" | "pro" | "industrial"; nombre: string; precio: string; nota: string; para: string; destacado?: boolean; puntos: PuntoPlan[] }
+// anual: el mismo plan pagado por año, 12 meses al precio de 10 (Mercado Pago;
+// packages/api/src/lib/cotizador-suscripciones.ts precioAnual)
+export type PlanApp = { clave: "gratis" | "taller" | "pro" | "industrial"; nombre: string; precio: string; nota: string; anual?: string; para: string; destacado?: boolean; puntos: PuntoPlan[] }
 
 const BASE_PLANES: Omit<PlanApp, "puntos">[] = [
   { clave: "gratis", nombre: "Gratis", precio: "$0", nota: "para siempre", para: "Para empezar a cotizar hoy." },
-  { clave: "taller", nombre: "Taller", precio: "$299", nota: "al mes", para: "Para el taller que cotiza todos los días.", destacado: true },
-  { clave: "pro", nombre: "Pro", precio: "$599", nota: "al mes", para: "Para crecer con control y datos." },
-  { clave: "industrial", nombre: "Industrial", precio: "$1,199", nota: "al mes", para: "Para empresas con varias máquinas y sistemas." },
+  { clave: "taller", nombre: "Taller", precio: "$299", nota: "al mes", anual: "o $2,990 al año (2 meses gratis)", para: "Para el taller que cotiza todos los días.", destacado: true },
+  { clave: "pro", nombre: "Pro", precio: "$599", nota: "al mes", anual: "o $5,990 al año (2 meses gratis)", para: "Para crecer con control y datos." },
+  { clave: "industrial", nombre: "Industrial", precio: "$1,199", nota: "al mes", anual: "o $11,990 al año (2 meses gratis)", para: "Para empresas con varias máquinas y sistemas." },
 ]
 
 const textoPunto = (f: FuncionPlan, c: Celda) => (c === true ? f.nombre : `${f.nombre}: ${c}`)

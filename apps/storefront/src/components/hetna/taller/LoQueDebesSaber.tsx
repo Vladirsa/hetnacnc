@@ -80,6 +80,7 @@ export async function LoQueDebesSaber() {
                     <td className="py-2 pr-2 font-bold text-[#142033]"><TS>{p.nombre}</TS></td>
                     <td className="py-2 pr-2 whitespace-nowrap text-[#40403A]">
                       {p.precio} <span className="text-[12px] text-[#8A887F]"><TS>{p.nota}</TS></span>
+                      {p.anual && <span className="block text-[12px] text-[#16794F]"><TS>{p.anual}</TS></span>}
                     </td>
                     <td className="py-2 pr-2 text-[#40403A]"><TS>{celda(propuestas?.[i])}</TS></td>
                     <td className="py-2 text-[#40403A]"><TS>{celda(cotizaciones?.[i])}</TS></td>

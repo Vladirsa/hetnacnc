@@ -133,6 +133,8 @@ export default function FormRegistroTaller() {
       comentarios: v("comentarios"),
       fotos: fotos.flatMap((f) => (f.subida ? [{ clave: f.subida.clave, nombre: f.subida.nombre }] : [])),
       sitio_web: v("sitio_web"),
+      // Reclamar un perfil del directorio da 14 días del plan Pro (lib/prueba-reclamo.ts del backend)
+      perfil: new URLSearchParams(window.location.search).get("perfil") || undefined,
     })
     if (r.ok) {
       if (rastreo) trackRegistroTaller(eventoId, servicios)
