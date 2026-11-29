@@ -39,6 +39,12 @@ import {
   borrarNodo,
   cajaDe,
   centro,
+  cerrarRutas,
+  contar,
+  distribuir,
+  duplicados,
+  partirEnPunto,
+  suavizarForma,
   circulo,
   copiaForma,
   desdeTrazos,
@@ -70,7 +76,7 @@ import {
   unirAbiertas,
 } from "@/lib/disenador/geometria"
 
-type Herramienta = "seleccionar" | "nodos" | "mano" | "linea" | "curva" | "rect" | "circulo" | "elipse" | "poligono" | "estrella" | "arco" | "texto" | "medir"
+type Herramienta = "seleccionar" | "nodos" | "tijeras" | "mano" | "linea" | "curva" | "rect" | "circulo" | "elipse" | "poligono" | "estrella" | "arco" | "texto" | "medir"
 type Vista = { z: number; tx: number; ty: number }
 type NodoSel = { id: string; i: number } | null
 
@@ -80,6 +86,7 @@ const PX_TOCAR = 7
 const HERRAMIENTAS: { id: Herramienta; nombre: string; tecla: string; icono: string }[] = [
   { id: "seleccionar", nombre: "Seleccionar y mover", tecla: "V", icono: "M5 3l14 8-6 1.5L10 19z" },
   { id: "nodos", nombre: "Editar nodos", tecla: "N", icono: "M4 18C8 6 16 6 20 18M4 18h0M12 9h0M20 18h0" },
+  { id: "tijeras", nombre: "Tijeras: cortar un vector", tecla: "X", icono: "M6 9a3 3 0 100-6 3 3 0 000 6zM6 21a3 3 0 100-6 3 3 0 000 6zM8.1 7.9L20 20M8.1 16.1L20 4" },
   { id: "mano", nombre: "Mover la vista", tecla: "H", icono: "M8 13V5a1.5 1.5 0 013 0v6m0-1V4a1.5 1.5 0 013 0v7m0-5a1.5 1.5 0 013 0v7c0 4-2 7-6 7s-6-3-7-6l-1-3a1.5 1.5 0 012.6-1.4L8 13" },
   { id: "linea", nombre: "Línea y polilínea", tecla: "L", icono: "M4 18l6-10 5 6 5-9" },
   { id: "curva", nombre: "Curva (Bézier)", tecla: "P", icono: "M4 18C6 6 18 18 20 6" },
@@ -151,6 +158,7 @@ export function DisenadorVectorial() {
   const [proporcional, setProporcional] = useState(true)
   // gadgets: generadores que dejan su dibujo en el diseño
   const [gadgetId, setGadgetId] = useState(GADGETS[0].id)
+  const [tolUnir, setTolUnir] = useState("0.1")
   const [valoresGadget, setValoresGadget] = useState<Record<string, Valores>>({})
   const [espacio, setEspacio] = useState(false)
 
@@ -468,6 +476,14 @@ export function DisenadorVectorial() {
       const f = formaEn(p)
       setSel(f ? [f.id] : [])
       setNodoSel(null)
+      return
+    }
+    if (herr === "tijeras") {
+      const f = formaEn(p)
+      if (!f || distanciaAForma(p, f) * vista.z > PX_TOCAR * 1.5) return setAviso("Toca la línea del vector donde quieres cortarlo.")
+      const partes = partirEnPunto(f, p)
+      cambiar((d) => ({ ...d, formas: [...d.formas.filter((x) => x.id !== f.id), ...partes] }))
+      setSel(partes.map((x) => x.id))
       return
     }
     if (herr === "medir") {
@@ -813,6 +829,42 @@ export function DisenadorVectorial() {
     if (r.avisos.length) setAviso(r.avisos[0])
     setTimeout(() => ajustarVista(cajaDe(puestas)), 30)
   }
+  const objetivo = () => (formasSel.length ? formasSel : visibles)
+  const hacerUnirTol = () => {
+    const abiertas = objetivo().filter((f) => !f.cerrada)
+    if (!abiertas.length) return setAviso("No hay vectores abiertos para unir.")
+    const tol = Math.max(0.001, deU(tolUnir) || 0.1)
+    const r = unirAbiertas(abiertas, tol)
+    reemplazarSel(r, abiertas.map((f) => f.id))
+    const antes = contar(abiertas), despues = contar(r)
+    setAviso(`${t("Unir")}: ${antes.abiertas} ${t("abiertos")} → ${despues.cerradas} ${t("cerrados")} + ${despues.abiertas} ${t("abiertos")}.`)
+  }
+  const hacerCerrar = () => {
+    const abiertas = objetivo().filter((f) => !f.cerrada && f.nodos.length >= 3)
+    if (!abiertas.length) return setAviso("No hay vectores abiertos de 3 puntos o más.")
+    const r = cerrarRutas(abiertas)
+    const m = new Map(r.map((f) => [f.id, f]))
+    cambiar((d) => ({ ...d, formas: d.formas.map((f) => m.get(f.id) || f) }))
+    setSel(r.map((f) => f.id))
+  }
+  const hacerSuavizar = () => {
+    if (!formasSel.length) return setAviso("Elige los vectores que quieres suavizar.")
+    transformarSel((f) => suavizarForma(f))
+  }
+  const hacerDistribuir = (eje: "x" | "y") => {
+    if (formasSel.length < 3) return setAviso("Elige al menos tres formas (o grupos) para repartir.")
+    const r = distribuir(formasSel, eje)
+    const m = new Map(r.map((f) => [f.id, f]))
+    cambiar((d) => ({ ...d, formas: d.formas.map((f) => m.get(f.id) || f) }))
+  }
+  const hacerDuplicados = () => {
+    const fuera = duplicados(objetivo())
+    if (!fuera.length) return setAviso("No hay vectores repetidos.")
+    cambiar((d) => ({ ...d, formas: d.formas.filter((f) => !fuera.includes(f.id)) }))
+    setSel((s) => s.filter((id) => !fuera.includes(id)))
+    setAviso(`${t("Se quitaron")} ${fuera.length} ${t("vectores repetidos")}.`)
+  }
+  const cuentaObj = contar(objetivo())
   const cambiarCapaSel = (capa: string) => transformarSel((f) => ({ ...f, capa }))
 
   const accionNodo = (accion: "suave" | "esquina" | "partir") => {
@@ -1037,7 +1089,7 @@ export function DisenadorVectorial() {
         ["w", cajaPx.a[0], (cajaPx.a[1] + cajaPx.b[1]) / 2],
       ]
     : []
-  const cursorLienzo = espacio || herr === "mano" ? "grab" : herr === "seleccionar" ? "default" : herr === "nodos" ? "pointer" : "crosshair"
+  const cursorLienzo = espacio || herr === "mano" ? "grab" : herr === "seleccionar" ? "default" : herr === "nodos" || herr === "tijeras" ? "pointer" : "crosshair"
   const formaNodos = herr === "nodos" && sel.length === 1 ? doc.formas.find((f) => f.id === sel[0]) : null
   const largoSel = formasSel.reduce((s, f) => s + largo(f), 0)
 
@@ -1218,6 +1270,34 @@ export function DisenadorVectorial() {
                 {un === "mm" ? t("Milímetros") : t("Pulgadas")}
               </Chip>
             ))}
+          </div>
+        </Bloque>
+
+        <Bloque titulo="Editar objetos">
+          <div className="grid grid-cols-4 gap-1.5">
+            <Icono titulo="Soldar" onClick={hacerSoldar} d="M8 12a5 5 0 1010 0 5 5 0 10-10 0zM3 12a5 5 0 1010 0" />
+            <Icono titulo="Restar" onClick={hacerRestar} d="M4 6h12v12H4zM14 10h6v10h-6" />
+            <Icono titulo="Intersectar" onClick={hacerIntersectar} d="M9 12a5 5 0 1010 0 5 5 0 10-10 0zM5 12a5 5 0 1010 0 5 5 0 10-10 0z" />
+            <Icono titulo="Cerrar vectores" onClick={hacerCerrar} d="M5 18V8l7-4 7 4v7M19 15l-7 3" />
+            <Icono titulo="Suavizar (curvas por los mismos puntos)" onClick={hacerSuavizar} d="M3 17l5-8 5 6 5-9 3 4M3 17C6 5 12 19 21 10" />
+            <Icono titulo="Repartir a lo ancho" onClick={() => hacerDistribuir("x")} d="M4 6v12M20 6v12M9 9h2v6H9zM13 9h2v6h-2z" />
+            <Icono titulo="Repartir a lo alto" onClick={() => hacerDistribuir("y")} d="M6 4h12M6 20h12M9 9h6v2H9zM9 13h6v2H9z" />
+            <Icono titulo="Quitar vectores repetidos" onClick={hacerDuplicados} d="M8 8h11v11H8zM5 5h11M5 5v11M11 11l5 5M16 11l-5 5" />
+          </div>
+          <div className="rounded-[10px] border border-white/10 p-2.5">
+            <p className="m-0 mb-1.5 text-[12.5px] font-semibold text-white">
+              <T>Unir vectores</T>
+            </p>
+            <p className="m-0 text-[11.5px] leading-snug text-[#8A97AB]">
+              {formasSel.length ? t("Seleccionados") : t("Todos")}: {cuentaObj.cerradas} {t("cerrados")} · {cuentaObj.abiertas} {t("abiertos")}
+            </p>
+            <div className="mt-1.5 flex items-end gap-1.5">
+              <Num etiqueta="Tolerancia" valor={tolUnir} sufijo={sufijo} cambiar={setTolUnir} />
+              <BotonPanel onClick={hacerUnirTol}>Unir</BotonPanel>
+            </div>
+            <p className="m-0 mt-1.5 text-[11px] leading-snug text-[#8A97AB]">
+              <T>Une los extremos que estén más cerca que la tolerancia y cierra los que regresan al inicio. Sin selección, trabaja con todo el dibujo.</T>
+            </p>
           </div>
         </Bloque>
 
@@ -1593,6 +1673,17 @@ function BotonPanel({ onClick, children, peligro }: { onClick: () => void; child
   )
 }
 
+function Icono({ titulo, onClick, d }: { titulo: string; onClick: () => void; d: string }) {
+  const t = useT()
+  return (
+    <button type="button" onClick={onClick} title={t(titulo)} aria-label={t(titulo)} className="flex h-10 items-center justify-center rounded-[8px] bg-[#1C2431] text-[#7DB4FF] transition hover:bg-[#2B3648] hover:text-white">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={d} />
+      </svg>
+    </button>
+  )
+}
+
 function Chip({ activo, onClick, children }: { activo: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={activo} className={`flex-1 rounded-[8px] px-2 py-1.5 text-[12.5px] font-semibold ${activo ? "bg-[#F07A1A] text-white" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#252F3F]"}`}>
@@ -1615,6 +1706,7 @@ const AYUDA: Partial<Record<Herramienta, string>> = {
   arco: "Clic en el inicio, clic en el fin y clic en un punto por donde pasa.",
   texto: "Toca la hoja donde va el centro del texto.",
   medir: "Arrastra para medir distancia y ángulo.",
+  tijeras: "Toca la línea de un vector para cortarlo en ese punto (una forma cerrada queda abierta ahí).",
 }
 
 function AyudaHerramienta({ herr, puntos }: { herr: Herramienta; puntos: number }) {
