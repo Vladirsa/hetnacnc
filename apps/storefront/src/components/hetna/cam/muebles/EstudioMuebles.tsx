@@ -34,9 +34,11 @@ import { dibujoDXF } from "@/lib/generador/vectores"
 import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
 import { cobrarDescargaMueble, disenarMuebleDesdeTexto } from "@/lib/muebles/acciones"
 import { DISENOS } from "@/lib/muebles/disenos"
-import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, arbol, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
+import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, arbol, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
 
 const Mueble3D = dynamic(() => import("@/components/hetna/generador/Mueble3D"), { ssr: false })
+// Modo Avanzado: el editor pieza por pieza (cocinas en su cuarto, huecos, molduras de frente, planos, presupuesto)
+const GeneradorTableros = dynamic(() => import("@/components/hetna/generador/GeneradorTableros").then((x) => x.GeneradorTableros), { ssr: false })
 
 const LLAVE = "hetna_estudio_muebles_v1"
 const NAR = "#F07A1A"
@@ -68,6 +70,12 @@ export function EstudioMuebles() {
   const [pasos, setPasos] = useState<Paso[]>(() => [{ estado: estadoDe("ropero"), etiqueta: "Ropero", tipo: "inicio" }])
   const [pos, setPos] = useState(0)
   const [espacio, setEspacio] = useState<Espacio>("diseno")
+  // Guiado (plantillas y parámetros) o Avanzado (el editor pieza por pieza con el diseño de aquí)
+  const [modo, setModo] = useState<"guiado" | "avanzado">("guiado")
+  const [vueltaAvanzado, setVueltaAvanzado] = useState(0)
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("modo") === "avanzado") setModo("avanzado")
+  }, [])
   const [categoria, setCategoria] = useState<Categoria>(() => plantillaDe(estado.plantilla).categoria)
   const [busca, setBusca] = useState("")
   const [pedido, setPedido] = useState("")
@@ -294,6 +302,23 @@ export function EstudioMuebles() {
     <div className="hs flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0B0E13] text-[#E6ECF5] lg:h-[calc(100dvh-3.5rem)]">
       {/* barra del estudio */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-white/[0.08] px-4 py-2.5">
+        <div role="tablist" aria-label={t("Modo")} className="flex rounded-[10px] bg-white/[0.05] p-1">
+          {(["guiado", "avanzado"] as const).map((x) => (
+            <button
+              key={x}
+              type="button"
+              role="tab"
+              aria-selected={modo === x}
+              onClick={() => {
+                if (x === "avanzado" && modo !== "avanzado") setVueltaAvanzado((n) => n + 1)
+                setModo(x)
+              }}
+              className={`rounded-[7px] px-3 py-1.5 text-[12px] font-semibold transition ${modo === x ? "bg-[#F07A1A] text-[#0B0E13]" : "text-white/55 hover:text-white"}`}
+            >
+              <T>{x === "guiado" ? "Guiado" : "Avanzado"}</T>
+            </button>
+          ))}
+        </div>
         <input
           value={estado.nombre}
           onChange={(e) => setEstado((s) => ({ ...s, nombre: e.target.value.slice(0, 60) }))}
@@ -301,6 +326,8 @@ export function EstudioMuebles() {
           aria-label={t("Nombre del mueble")}
           className="w-[190px] rounded-[6px] border border-transparent bg-transparent px-1.5 py-1 text-[14px] font-semibold tracking-wide text-white outline-none hover:border-white/15 focus:border-[#F07A1A]"
         />
+        {modo === "guiado" && (
+        <>
         <nav aria-label={t("Espacio de trabajo")} className="mx-auto flex items-center gap-1">
           {ESPACIOS.map((x) => (
             <button
@@ -324,8 +351,19 @@ export function EstudioMuebles() {
             {m.piezas.length} <T>piezas</T>
           </span>
         </div>
+        </>
+        )}
       </div>
 
+      {modo === "avanzado" ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <GeneradorTableros
+            key={vueltaAvanzado}
+            enfoque="cocina"
+            inicial={{ nombre: estado.nombre, ...tablerosDe(estado), grosor: estado.grosor, union: estado.union, material: estado.material, tirador: estado.tirador, disenoFrente: estado.disenoFrente }}
+          />
+        </div>
+      ) : (
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* izquierda: plantillas y componentes */}
         <aside className="flex w-full shrink-0 flex-col gap-5 border-b border-white/[0.08] p-4 lg:w-[248px] lg:overflow-y-auto lg:border-b-0 lg:border-r">
@@ -845,11 +883,13 @@ export function EstudioMuebles() {
             )}
             <p className="m-0 text-[11.5px] leading-snug text-white/40">
               <T>Diseñar y cotizar con talleres es gratis.</T>{" "}
-              <Link href={`/${locale}/disenar/despiece-muebles`} className="text-white/60 underline hover:text-white"><T>Editor avanzado y cocinas</T></Link>
+              <button type="button" onClick={() => { setVueltaAvanzado((n) => n + 1); setModo("avanzado") }} className="text-white/60 underline hover:text-white"><T>Editar pieza por pieza (Avanzado)</T></button>
             </p>
           </div>
         </aside>
       </div>
+
+      )}
 
       <style>{`
         .hs-rango{-webkit-appearance:none;appearance:none;height:2px;border-radius:2px;outline:none;cursor:pointer;background:linear-gradient(90deg,#F07A1A var(--p,0%),rgba(255,255,255,.16) var(--p,0%))}

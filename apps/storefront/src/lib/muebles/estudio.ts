@@ -437,3 +437,9 @@ export function estadoDesdeIA(r: { plantilla: string; nombre: string; ancho: num
     ...(estilo ? { material: estilo.material, tirador: estilo.tirador, disenoFrente: estilo.disenoFrente } : {}),
   })
 }
+
+/** Los tableros de la plantilla (sin uniones) para abrirlos en el editor avanzado pieza por pieza. */
+export function tablerosDe(e: EstadoMueble) {
+  const g = plantillaDe(e.plantilla).generar(e)
+  return { tableros: g.tableros, varios: !!g.varios }
+}
