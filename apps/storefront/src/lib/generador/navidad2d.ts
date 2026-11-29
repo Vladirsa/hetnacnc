@@ -11,60 +11,16 @@
 //
 // Todo en mm con Y hacia arriba. Cada pieza es un solo contorno exterior (más sus
 // huecos): nada suelto y con puentes de material de al menos `puente` mm.
-import ClipperLib from "clipper-lib"
+import { type P, type Trazo, dentro as dentroDe, dibujo, trazo } from "./geo2d"
+import { area, circulo as circuloP, desplazarC, engrosar, estrella, exteriores, girar, moverC as moverP, rect as rectP, restarC, unirC } from "./poligonos"
 
-import { type P, type Trazo, dibujo, trazo } from "./geo2d"
+// (las operaciones con polígonos viven en poligonos.ts; se reexportan para quien ya las usaba de aquí)
+export { desplazarC, exteriores, restarC, unirC }
 import type { Dibujo } from "./vectores"
 
-const ESC = 1000
-type C = { X: number; Y: number }[]
-const aC = (p: P[]): { X: number; Y: number }[] => p.map(([x, y]) => ({ X: Math.round(x * ESC), Y: Math.round(y * ESC) }))
-const deC = (p: C): P[] => p.map((q) => [q.X / ESC, q.Y / ESC] as P)
-
-function operar(tipo: number, a: P[][], b: P[][] = []): P[][] {
-  const cl = new ClipperLib.Clipper()
-  cl.AddPaths(a.map(aC), ClipperLib.PolyType.ptSubject, true)
-  if (b.length) cl.AddPaths(b.map(aC), ClipperLib.PolyType.ptClip, true)
-  const sol: C[] = []
-  cl.Execute(tipo, sol, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero)
-  return sol.filter((p) => p.length >= 3).map(deC)
-}
-export const unirC = (a: P[][]) => operar(ClipperLib.ClipType.ctUnion, a)
-export const restarC = (a: P[][], b: P[][]) => (b.length ? operar(ClipperLib.ClipType.ctDifference, a, b) : a)
-
-/** Agranda (o achica, con d < 0) los contornos d mm, con esquinas redondas. */
-export function desplazarC(a: P[][], d: number): P[][] {
-  const o = new ClipperLib.ClipperOffset(2, 0.02 * ESC)
-  o.AddPaths(a.map(aC), ClipperLib.JoinType.jtRound, ClipperLib.EndType.etClosedPolygon)
-  const sol: C[] = []
-  o.Execute(sol, d * ESC)
-  return sol.filter((p) => p.length >= 3).map(deC)
-}
-
-/** Líneas abiertas engrosadas a `ancho` mm con puntas redondas, ya unidas. */
-function engrosar(lineas: P[][], ancho: number): P[][] {
-  const o = new ClipperLib.ClipperOffset(2, 0.02 * ESC)
-  o.AddPaths(lineas.filter((l) => l.length >= 2).map(aC), ClipperLib.JoinType.jtRound, ClipperLib.EndType.etOpenRound)
-  const sol: C[] = []
-  o.Execute(sol, (ancho / 2) * ESC)
-  return unirC(sol.filter((p) => p.length >= 3).map(deC))
-}
-
-const area = (p: P[]) => p.reduce((s, [x, y], i) => s + x * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * y, 0) / 2
-/** Contornos exteriores (área positiva) de un resultado de clipper. */
-export const exteriores = (c: P[][]) => c.filter((p) => area(p) > 0)
-
-const circulo = (cx: number, cy: number, r: number, m = 40): P[] =>
-  Array.from({ length: m }, (_, i) => [cx + r * Math.cos((i / m) * 2 * Math.PI), cy + r * Math.sin((i / m) * 2 * Math.PI)] as P)
-const rect = (x0: number, y0: number, x1: number, y1: number): P[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
-const estrella = (cx: number, cy: number, R: number, Ri: number, n: number, giro = Math.PI / 2): P[] =>
-  Array.from({ length: 2 * n }, (_, i) => {
-    const t = giro + (i * Math.PI) / n
-    const r = i % 2 ? Ri : R
-    return [cx + r * Math.cos(t), cy + r * Math.sin(t)] as P
-  })
-const girarP = (p: P[], a: number): P[] => p.map(([x, y]) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)] as P)
-const moverP = (c: P[][], dx: number, dy: number): P[][] => c.map((p) => p.map(([x, y]) => [x + dx, y + dy] as P))
+const circulo = circuloP
+const rect = rectP
+const girarP = (p: P[], a: number) => girar(p, a)
 
 /** Azar repetible (la misma semilla da el mismo copo). */
 function azar(semilla: number) {
@@ -313,14 +269,6 @@ export function hacerArbol(o: OpcionesArbol): Resultado2D {
   return armar([{ nombre: "Pino A (ranura arriba)", contornos: A }, { nombre: "Pino B (ranura abajo, con estrella)", contornos: B }], avisos, 10)
 }
 
-function dentroDe([x, y]: P, pol: P[]) {
-  let d = false
-  for (let i = 0, j = pol.length - 1; i < pol.length; j = i++) {
-    const [xi, yi] = pol[i], [xj, yj] = pol[j]
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) d = !d
-  }
-  return d
-}
 
 /** Las dos piezas de un encastre armadas en 3D (A en el plano XZ, B en el YZ), centradas. */
 export function armado3D(r: Resultado2D, espesor: number, extruir: (c: P[][], alto: number, z0: number) => number[]): number[] {
