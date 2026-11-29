@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { Footer } from '@/components/organisms/Footer/Footer'
 import { Header } from '@/components/organisms/Header/Header'
 import { HetnaHeader } from '@/components/hetna/HetnaHeader';
+import { OfertasEmergentes } from '@/components/hetna/OfertasEmergentes';
 import { retrieveCustomer } from '@/lib/data/customer';
 import { checkRegion } from '@/lib/helpers/check-region';
 
@@ -41,6 +42,7 @@ export default async function RootLayout({
         <span id="contenido" tabIndex={-1} />
         {children}
         <Footer />
+        <OfertasEmergentes />
       </>
     );
 
@@ -58,6 +60,7 @@ export default async function RootLayout({
         <span id="contenido" tabIndex={-1} />
       {children}
       <Footer />
+      <OfertasEmergentes />
     </TalkJsProvider>
   );
 }

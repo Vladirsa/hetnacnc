@@ -1,0 +1,89 @@
+// Qué oferta emergente va en cada página (components/hetna/OfertasEmergentes).
+// Ofertas REALES de HETNA; si cambia una (monto, cupo, plazos), cámbiala aquí.
+// Pruebas: en apps/storefront, `npx tsx --tsconfig tsconfig.json --test src/lib/hetna/ofertas-emergentes.test.ts`
+export type Oferta = {
+  clave: string
+  rutas: RegExp
+  etiqueta: string
+  titulo: string
+  texto: string
+  nota?: string
+  codigo?: string
+  boton: string
+  liga: string
+}
+
+const ALTA_COTIZADOR = "/mx/register?volver=%2Fapi%2Fapp%2Fentrar-cotizador"
+
+export const OFERTAS: Oferta[] = [
+  {
+    clave: "fundadores",
+    rutas: /^\/(talleres\/(unete|fundadores)|sell-in-mexico|anunciate|latinoamerica|trabajos|distribuidores)(\/|$)/,
+    etiqueta: "Talleres fundadores",
+    titulo: "3 meses del plan Pro gratis",
+    texto: "Y después el plan Taller a $299 al mes congelado de por vida, con la insignia de Taller fundador para siempre.",
+    nota: "Cupo limitado a los primeros 30 talleres verificados.",
+    boton: "Quiero mi lugar",
+    liga: "/mx/talleres/fundadores",
+  },
+  {
+    clave: "cotizador",
+    rutas: /^\/(herramientas-cnc|calculadora-cnc|servicios\/cotizador-cnc|programas|laboratorio-cam|cotizador)(\/|$)/,
+    etiqueta: "Para talleres CNC",
+    titulo: "Prueba el Cotizador 14 días gratis",
+    texto: "Mete tus costos una vez y cada cotización sale en 2 minutos, en PDF con tu logo y lista para mandar por WhatsApp.",
+    nota: "Sin tarjeta. Después puedes seguir en el plan Gratis.",
+    boton: "Empezar gratis",
+    liga: ALTA_COTIZADOR,
+  },
+  {
+    clave: "estudio3d",
+    rutas: /^\/disenar(\/|$)/,
+    etiqueta: "HETNA 3D Studio",
+    titulo: "De una foto a un modelo 3D",
+    texto: "Sube la foto de una figura o pieza y la IA arma el modelo en 3 a 5 minutos, listo en STL para imprimir o maquinar.",
+    nota: "La primera conversión de cada mes es gratis.",
+    boton: "Probar gratis",
+    liga: "/mx/disenar/imagen-a-3d",
+  },
+  {
+    clave: "bienvenida",
+    rutas: /^\/(products|categories|collections|tienda|c|novedades|favoritos|planos)(\/|$)/,
+    etiqueta: "Primera compra",
+    titulo: "$100 de descuento",
+    texto: "En tu primera compra en HETNA CNC, en compras de $800 o más en productos. Pago protegido con Mercado Pago o PayPal.",
+    nota: "Escribe el código al pagar. Uno por cuenta.",
+    codigo: "BIENVENIDA",
+    boton: "Seguir comprando",
+    liga: "",
+  },
+  {
+    clave: "cotizar",
+    rutas: /^\/?$|^\/(talleres|servicios|fabricacion|maquinas|cnc|aprendizaje-cnc|foro-cnc)(\/|$)/,
+    etiqueta: "Piezas a la medida",
+    titulo: "Cotiza tu pieza gratis",
+    texto: "Publica tu plano, foto o medidas y recibe propuestas de talleres CNC de tu zona. Comparas y eliges; tú no pagas comisión.",
+    nota: "Corte láser, router, plasma, torno, fresado e impresión 3D.",
+    boton: "Pedir cotización",
+    liga: "/mx/cotizar",
+  },
+]
+
+const NUNCA = /^\/(cart|checkout|user|login|register|order|orders|panel|seller|dashboard|eliminar-cuenta|r\/|api\/)/
+export const DIAS = 7
+export const CLAVE_VISTO = (c: string) => `hetna_oferta_${c}`
+export const CLAVE_SESION = "hetna_oferta_sesion"
+
+/** "/mx/products/abc" → { pais: "mx", ruta: "/products/abc" } */
+export function separarRuta(pathname: string) {
+  const m = /^\/([a-z]{2})(?=\/|$)(.*)$/.exec(pathname || "")
+  return m ? { pais: m[1], ruta: m[2] || "/" } : { pais: "", ruta: pathname || "/" }
+}
+
+/** La oferta que va en esta página (o null). */
+export function ofertaPara(pathname: string): Oferta | null {
+  const { pais, ruta } = separarRuta(pathname)
+  if (pais !== "mx" || NUNCA.test(ruta)) return null
+  return OFERTAS.find((o) => o.rutas.test(ruta)) || null
+}
+
