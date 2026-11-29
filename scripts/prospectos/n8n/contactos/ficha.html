@@ -154,27 +154,16 @@
     aviso
   ]));
 
-  // Guion
-  var emp = d.corto || d.empresa;
+  // Guion (cambia según lo que hace: taller, cursos, proveedor, diseño o cliente)
   app.appendChild(caja('Guion de la llamada (30 segundos)', [
-    el('div', { clase: 'texto', texto: 'Hola, buen día, ¿hablo con el encargado de ' + emp + '? Soy Vladimir, de HetNa CnC. Le llamo rápido: hicimos una app para que los talleres coticen en 2 minutos con sus costos reales y manden el PDF por WhatsApp. Además le llegan solicitudes de clientes de su zona. Empezar es gratis. ¿Le mando la liga por WhatsApp a este número para que la pruebe?' }),
+    el('div', { clase: 'texto', texto: d.mensajes.guion }),
     el('details', {}, [
       el('summary', { texto: 'Si te dice…' }),
-      el('ul', {}, [
-        el('li', { texto: '"Está caro": Empezar es gratis, con 5 cotizaciones al mes. El plan Taller cuesta $299 al mes; con un trabajo que gane por contestar más rápido ya se pagó.' }),
-        el('li', { texto: '"Ya uso Excel": Perfecto, entonces ya tiene sus costos. Los pone una vez en la app y desde ahí cada cotización sale en 2 minutos con su PDF.' }),
-        el('li', { texto: '"No tengo tiempo": Le mando la liga y la prueba cuando pueda; la app le va diciendo qué poner. Si se atora, me escribe.' }),
-        el('li', { texto: '"Mándame información": Mándale el mensaje "Le interesa: mandar la liga" y toca "Le mandé la liga de la app".' })
-      ])
+      el('ul', {}, (d.mensajes.objeciones || []).map(function (o) { return el('li', { texto: o }); }))
     ]),
     el('details', {}, [
       el('summary', { texto: 'Si te pregunta cómo empezar' }),
-      el('ol', {}, [
-        el('li', { texto: 'Entra con la liga y crea su cuenta: tiene 14 días con todo abierto.' }),
-        el('li', { texto: 'El arranque guiado le pide su máquina y dos materiales; la app pone costos típicos y él los ajusta.' }),
-        el('li', { texto: 'Cotiza una pieza suya de verdad y manda el PDF con su logo por WhatsApp.' }),
-        el('li', { texto: 'En "Solicitudes" ve los trabajos de clientes de su zona.' })
-      ])
+      el('ol', {}, (d.mensajes.pasos || []).map(function (p) { return el('li', { texto: p }); }))
     ])
   ]));
 
