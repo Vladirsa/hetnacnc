@@ -23,23 +23,30 @@ import PaymentButton from "./PaymentButton"
 // producto trae de verdad un precio de comparación más alto; nunca se inventa
 // un descuento.
 
-const datosDe = (cart: any, soloDigital: boolean) => {
+const datosDe = (cart: any, soloDigital: boolean, talleres = 0) => {
   const moneda = cart?.currency_code || "mxn"
   const precio = (amount: number) => convertToLocale({ amount, currency_code: moneda })
   const items: any[] = filterValidCartItems(cart?.items || [])
 
   const paidByGiftcard = cart?.gift_cards && cart?.gift_cards?.length > 0 && cart?.total === 0
   // Cada taller del carrito necesita su método de envío
-  const cartSellerCount = new Set(items.map((item: any) => item.offer?.seller_id).filter(Boolean)).size
+  // El carrito no siempre trae la oferta de cada renglón: la página manda también
+  // cuántos talleres tienen opciones de envío y se usa el mayor
+  const cartSellerCount = Math.max(talleres, new Set(items.map((item: any) => item.offer?.seller_id).filter(Boolean)).size)
   const allSellersHaveShipping = cart.shipping_methods.length > 0 && cart.shipping_methods.length >= cartSellerCount
-  const previousStepsCompleted = cart.shipping_address && allSellersHaveShipping && (cart.payment_collection || paidByGiftcard)
+  // El pago sólo está listo si hay una sesión pendiente por el total de hoy (si
+  // cambia el envío o el cupón, la forma de pago la renueva sola)
+  const sesion = cart.payment_collection?.payment_sessions?.find((s: any) => s.status === "pending")
+  const montoSesion = Number(sesion?.amount ?? cart.payment_collection?.amount ?? NaN)
+  const pagoAlDia = paidByGiftcard || (!!sesion && Math.abs(montoSesion - Number(cart.total ?? 0)) < 0.01)
+  const previousStepsCompleted = cart.shipping_address && allSellersHaveShipping && pagoAlDia
 
   const falta: { paso: string; texto: string }[] = []
   if (soloDigital && (!cart.email || !allSellersHaveShipping)) falta.push({ paso: "address", texto: "Escribe tu correo y tu nombre" })
   else if (!cart.shipping_address) falta.push({ paso: "address", texto: "Captura tu dirección de entrega" })
   if (!soloDigital && !allSellersHaveShipping)
     falta.push({ paso: "delivery", texto: cartSellerCount > 1 ? "Elige cómo te envía cada taller" : "Elige cómo te lo enviamos" })
-  if (!cart.payment_collection && !paidByGiftcard) falta.push({ paso: "payment", texto: "Elige tu forma de pago" })
+  if (!pagoAlDia) falta.push({ paso: "payment", texto: sesion ? "Actualizando tu pago al total nuevo…" : "Elige tu forma de pago" })
 
   const subtotalArticulos = cart?.item_subtotal || 0
   // Precio normal: el de comparación si es más alto que lo que se cobra
@@ -170,8 +177,8 @@ export const ResumenCompra = ({ cart, soloDigital = false, sinMiniaturas = false
 }
 
 /** Pagar: total y botón (o lo que falta para poder pagar). */
-export const PagarCompra = ({ cart, conPaypal = false, soloDigital = false }: { cart: any; conPaypal?: boolean; soloDigital?: boolean }) => {
-  const d = datosDe(cart, soloDigital)
+export const PagarCompra = ({ cart, conPaypal = false, soloDigital = false, talleres = 0 }: { cart: any; conPaypal?: boolean; soloDigital?: boolean; talleres?: number }) => {
+  const d = datosDe(cart, soloDigital, talleres)
   return (
     <div className="flex flex-col gap-4">
       <section className="rounded-[16px] border border-[#E7E4DC] bg-white p-4 sm:p-5" aria-label="Pagar">
