@@ -107,3 +107,12 @@ export async function disenarTablerosDesdeImagen(imagen: string, medio: "image/j
   if (imagen.length > 950_000) return { ok: false, mensaje: "La imagen es muy grande." } as Fallo
   return llamar<{ lectura: LecturaTableros; cobrado: number; saldo: number | null }>("/store/muebles/tableros", { imagen, medio })
 }
+
+// ---- HETNA Studio · Muebles: describir el mueble con texto (gratis con cuenta, con tope diario) ----
+export type MuebleDeTexto = { plantilla: string; nombre: string; ancho: number; alto: number; fondo: number; repisas: number; cajones: number; frente: string; estilo: string; nota: string }
+export type PlantillaParaIA = { id: string; nombre: string; nota: string; params: string; frentes: string[] }
+export async function disenarMuebleDesdeTexto(texto: string, catalogo: PlantillaParaIA[]) {
+  const t = String(texto || "").trim().slice(0, 600)
+  if (t.length < 3) return { ok: false, mensaje: "Describe tu mueble en unas palabras." } as Fallo
+  return llamar<{ mueble: MuebleDeTexto }>("/store/muebles/texto", { texto: t, catalogo: catalogo.slice(0, 80) })
+}
