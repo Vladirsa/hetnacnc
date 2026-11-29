@@ -295,7 +295,7 @@ export function EstudioMuebles() {
       />
     )
   }
-  const conCajones = !!plantilla.limites.cajones && tieneCajones(estado.frente)
+  const conCajones = !!plantilla.limites.cajones && (!plantilla.frentes.length || tieneCajones(estado.frente))
   const frentes = llevaFrentes(estado)
 
   return (

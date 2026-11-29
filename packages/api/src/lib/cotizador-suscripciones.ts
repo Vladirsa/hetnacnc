@@ -46,24 +46,34 @@ export const RETORNO = process.env.COTIZADOR_URL_RETORNO || "https://hetnacnc.co
 
 // precio: MXN al mes con Mercado Pago (mismos que lib/services/planes.dart de la
 // app y hetnacnc.com). precioUsd: USD al mes con PayPal.
+// precioAnual: MXN al año con Mercado Pago, 12 meses al precio de 10 (plan
+// "primeros 100 talleres", 28 nov 2026). Por ahora el anual sólo se paga con Mercado Pago.
 export const PLANES_COTIZADOR = {
   taller: {
     nombre: "Taller",
     precio: Number(process.env.COTIZADOR_PRECIO_TALLER || 299),
     precioUsd: Number(process.env.COTIZADOR_PRECIO_USD_TALLER || 29),
+    precioAnual: Number(process.env.COTIZADOR_PRECIO_ANUAL_TALLER || 2990),
   },
   pro: {
     nombre: "Pro",
     precio: Number(process.env.COTIZADOR_PRECIO_PRO || 599),
     precioUsd: Number(process.env.COTIZADOR_PRECIO_USD_PRO || 59),
+    precioAnual: Number(process.env.COTIZADOR_PRECIO_ANUAL_PRO || 5990),
   },
   industrial: {
     nombre: "Industrial",
     precio: Number(process.env.COTIZADOR_PRECIO_INDUSTRIAL || 1199),
     precioUsd: Number(process.env.COTIZADOR_PRECIO_USD_INDUSTRIAL || 99),
+    precioAnual: Number(process.env.COTIZADOR_PRECIO_ANUAL_INDUSTRIAL || 11990),
   },
 } as const
 export type PlanPago = keyof typeof PLANES_COTIZADOR
+export type Periodo = "mensual" | "anual"
+export const leerPeriodo = (v: unknown): Periodo => (v === "anual" ? "anual" : "mensual")
+/** Lo que se cobra en cada periodo (MXN, Mercado Pago). */
+export const precioPeriodo = (plan: PlanPago, periodo: Periodo) =>
+  periodo === "anual" ? PLANES_COTIZADOR[plan].precioAnual : PLANES_COTIZADOR[plan].precio
 
 export class ErrorSuscripcion extends Error {
   constructor(mensaje: string, public status = 400) {
@@ -78,8 +88,10 @@ export const supabaseListo = () => Boolean(supaKey())
 export function preciosCotizador() {
   return {
     planes: Object.fromEntries(
-      Object.entries(PLANES_COTIZADOR).map(([k, v]) => [k, { nombre: v.nombre, mxn: v.precio, usd: v.precioUsd }])
+      Object.entries(PLANES_COTIZADOR).map(([k, v]) => [k, { nombre: v.nombre, mxn: v.precio, usd: v.precioUsd, mxn_anual: v.precioAnual }])
     ),
+    // El plan anual se paga con Mercado Pago (cobro cada 12 meses)
+    anual: suscripcionesListas(),
     mercadopago: suscripcionesListas(),
     paypal: Boolean(supaKey() && paypalListo()),
     stripe: stripeSuscripcionesListas(),
@@ -190,14 +202,16 @@ type Preapproval = {
   auto_recurring?: { transaction_amount?: number; currency_id?: string }
 }
 
-export const referencia = (negocioId: string, plan: PlanPago) => `cotizador:${negocioId}:${plan}`
-export function leerReferencia(ref: string | undefined): { negocioId: string; plan: PlanPago } | null {
-  const m = /^cotizador:([0-9a-f-]{36}):(taller|pro|industrial)$/i.exec(ref || "")
-  return m ? { negocioId: m[1], plan: m[2].toLowerCase() as PlanPago } : null
+// El anual lleva ":anual" al final; las referencias de siempre (sin nada) son mensuales.
+export const referencia = (negocioId: string, plan: PlanPago, periodo: Periodo = "mensual") =>
+  `cotizador:${negocioId}:${plan}${periodo === "anual" ? ":anual" : ""}`
+export function leerReferencia(ref: string | undefined): { negocioId: string; plan: PlanPago; periodo: Periodo } | null {
+  const m = /^cotizador:([0-9a-f-]{36}):(taller|pro|industrial)(:anual)?$/i.exec(ref || "")
+  return m ? { negocioId: m[1], plan: m[2].toLowerCase() as PlanPago, periodo: m[3] ? "anual" : "mensual" } : null
 }
 
 /** Crea la suscripción en Mercado Pago y devuelve el enlace para pagar. */
-export async function crearSuscripcion(p: { token?: string; plan: string; correoPago?: string }) {
+export async function crearSuscripcion(p: { token?: string; plan: string; correoPago?: string; periodo?: string }) {
   if (!suscripcionesListas()) throw new ErrorSuscripcion("El cobro en línea todavía no está activo. Escríbenos por WhatsApp.", 503)
   if (!(p.plan in PLANES_COTIZADOR)) throw new ErrorSuscripcion("Ese plan no existe.")
   const plan = p.plan as PlanPago
@@ -205,22 +219,32 @@ export async function crearSuscripcion(p: { token?: string; plan: string; correo
   const correoPago = (p.correoPago || correo).trim().toLowerCase()
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correoPago)) throw new ErrorSuscripcion("Revisa el correo de tu cuenta de Mercado Pago.")
   if (negocio.plan === "master") throw new ErrorSuscripcion("La cuenta de HETNA ya tiene todo abierto.")
-  if (negocio.plan === plan && negocio.plan_estado === "activa")
-    throw new ErrorSuscripcion(`Tu taller ya tiene el plan ${PLANES_COTIZADOR[plan].nombre}.`)
+  const periodo = leerPeriodo(p.periodo)
+  if (negocio.plan === plan && negocio.plan_estado === "activa") {
+    // Del mismo plan sí se puede pasar de mensual a anual (y al revés): la anterior
+    // se cancela sola cuando se active la nueva (sincronizarSuscripcion).
+    const actual = negocio.mp_suscripcion_id
+      ? await mp<Preapproval & { auto_recurring?: { frequency?: number } }>(`/preapproval/${negocio.mp_suscripcion_id}`).catch(() => null)
+      : null
+    const actualAnual = Number(actual?.auto_recurring?.frequency || 1) >= 12
+    if (!actual || actualAnual === (periodo === "anual"))
+      throw new ErrorSuscripcion(`Tu taller ya tiene el plan ${PLANES_COTIZADOR[plan].nombre}${actualAnual ? " anual" : ""}.`)
+  }
 
   const info = PLANES_COTIZADOR[plan]
+  const monto = precioPeriodo(plan, periodo)
   const pre = await mp<Preapproval>("/preapproval", {
     method: "POST",
     body: JSON.stringify({
-      reason: `Cotizador HETNA — Plan ${info.nombre}`,
-      external_reference: referencia(negocio.id, plan),
+      reason: `Cotizador HETNA — Plan ${info.nombre}${periodo === "anual" ? " anual" : ""}`,
+      external_reference: referencia(negocio.id, plan, periodo),
       payer_email: correoPago,
       back_url: RETORNO,
       status: "pending",
       auto_recurring: {
-        frequency: 1,
+        frequency: periodo === "anual" ? 12 : 1,
         frequency_type: "months",
-        transaction_amount: info.precio,
+        transaction_amount: monto,
         currency_id: "MXN",
       },
     }),
@@ -228,7 +252,7 @@ export async function crearSuscripcion(p: { token?: string; plan: string; correo
   if (!pre.init_point) throw new ErrorSuscripcion("Mercado Pago no devolvió el enlace de pago. Intenta de nuevo.", 502)
 
   await actualizarNegocio(negocio.id, { mp_suscripcion_pendiente: pre.id, mp_correo_pago: correoPago })
-  await anotarEvento({ negocio_id: negocio.id, preapproval_id: pre.id, evento: "creada", plan, estado: pre.status, monto: info.precio })
+  await anotarEvento({ negocio_id: negocio.id, preapproval_id: pre.id, evento: "creada", plan, estado: periodo === "anual" ? "pending:anual" : pre.status, monto })
   return { url: pre.init_point, id: pre.id }
 }
 
@@ -286,7 +310,7 @@ export async function sincronizarSuscripcion(preapprovalId: string, logger?: Bit
   if (!ref) return null // no es del Cotizador
   const negocio = await leerNegocio(ref.negocioId)
   if (!negocio) return null
-  const precio = PLANES_COTIZADOR[ref.plan].precio
+  const precio = precioPeriodo(ref.plan, ref.periodo)
   const monto = Number(pre.auto_recurring?.transaction_amount || 0)
 
   if (pre.status === "authorized") {

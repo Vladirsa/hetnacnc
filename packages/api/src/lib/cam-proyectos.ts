@@ -12,7 +12,7 @@ import { NOMBRE_PLAN, type PlanCam, REGLAS_CAM } from "./cam-cupo"
 import { planDelCliente } from "./descargas-gratis"
 
 const T = "hetna_cam_proyecto"
-export const HERRAMIENTAS_PROYECTO = ["2d", "3d", "torno"] as const
+export const HERRAMIENTAS_PROYECTO = ["2d", "3d", "torno", "vectores", "relieve"] as const
 export type HerramientaProyecto = (typeof HERRAMIENTAS_PROYECTO)[number]
 // Un DXF con sus operaciones o un diseño de torno con su grabado caben de sobra
 export const MAX_BYTES_PROYECTO = 1_500_000

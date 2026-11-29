@@ -14,6 +14,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import * as flujos from "@mercurjs/core/workflows"
 
 import { avisarAprobado, type TallerAlta } from "./alta-taller"
+import { activarPruebaPorReclamo } from "./prueba-reclamo"
 import { STORE_URL } from "./licitacion"
 import { publicacionAutomatica } from "./social-hub"
 
@@ -58,7 +59,12 @@ export async function aprobarTaller(scope: Scope, t: TallerAlta & { photo?: stri
 /** Correo de bienvenida y anuncio en redes del taller recién aprobado. Llamar
  *  sólo con la marca de bienvenida tomada (reclamarBienvenida). */
 export async function extrasAprobacion(scope: Scope, t: TallerAlta & { photo?: string | null }, opc: { automatica?: boolean } = {}) {
-  await avisarAprobado(t, scope).catch((e: Error) =>
+  // Reclamó un perfil del directorio: 14 días de Pro (va antes de la bienvenida, que lo menciona)
+  const pruebaHasta = await activarPruebaPorReclamo(scope, t as any).catch((e: Error) => {
+    scope.resolve("logger").error(`[alta-taller] no se pudo activar la prueba por reclamo de ${t.email}: ${e.message}`)
+    return null
+  })
+  await avisarAprobado(t, scope, { pruebaHasta }).catch((e: Error) =>
     scope.resolve("logger").error(`[alta-taller] no se mandó la bienvenida a ${t.email} (no se reintenta): ${e.message}`)
   )
   // Fase 5A: anuncio del taller nuevo en redes, un día después para que

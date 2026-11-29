@@ -30,6 +30,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   const imagen = msg.imageMessage
   // Diseños y planos (DXF, PDF, SVG…) llegan como documento, a veces con su leyenda
   const documento = msg.documentMessage || msg.documentWithCaptionMessage?.message?.documentMessage
+  // Audios y notas de voz: el backend los baja con el id del mensaje y los pasa a texto
+  const audio = msg.audioMessage
   const texto = msg.conversation || msg.extendedTextMessage?.text || imagen?.caption || documento?.caption || ""
   // Rastro mínimo (sin texto ni números completos) para revisar con pm2 logs hetna-web
   console.log(`[wa] evento=${body?.event || "?"} propio=${!!key.fromMe} jid=${String(key.remoteJid || "").replace(/^\d+(?=\d{4}@)/, "…")} alt=${key.remoteJidAlt || key.senderPn ? "sí" : "no"}`)
@@ -53,12 +55,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   const mensaje = {
     numero: jid.replace("@s.whatsapp.net", "").replace(/\D/g, ""),
     texto: String(texto).slice(0, 2000),
-    tipo: imagen ? "imagen" : documento ? "documento" : "texto",
+    tipo: imagen ? "imagen" : documento ? "documento" : audio ? "audio" : "texto",
     mensaje_id: key.id || null,
     // Las fotos van como antes; los documentos (pueden pesar MB) los baja el backend con el id del mensaje
-    base64: imagen ? msg.base64 || data?.base64 || null : null,
+    base64: imagen || audio ? msg.base64 || data?.base64 || null : null,
     nombre_archivo: documento?.fileName || documento?.title || null,
-    mimetype: (imagen || documento)?.mimetype || null,
+    mimetype: (imagen || documento || audio)?.mimetype || null,
   }
   let manejado = false
   try {

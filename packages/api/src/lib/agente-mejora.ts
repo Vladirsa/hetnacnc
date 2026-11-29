@@ -74,7 +74,8 @@ let ia: Anthropic | null = null
 export async function revisarPlaticas(knex: any, logger?: any, horas = 24) {
   if (!iaSocial()) return null
   await asegurarChat(knex)
-  const msgs = (await knex(T_MSG).where("created_at", ">=", knex.raw(`now() - interval '${horas} hours'`)).orderBy("id", "asc").select("numero", "rol", "texto")) as any[]
+  // Sin los avisos automáticos (propuestas, promociones): se califica lo que platicó el Agente
+  const msgs = (await knex(T_MSG).where("created_at", ">=", knex.raw(`now() - interval '${horas} hours'`)).whereNot("rol", "aviso").orderBy("id", "asc").select("numero", "rol", "texto")) as any[]
   const porNumero = new Map<string, any[]>()
   for (const m of msgs) {
     if (!porNumero.has(m.numero)) porNumero.set(m.numero, [])

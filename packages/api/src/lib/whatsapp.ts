@@ -58,9 +58,9 @@ export async function asegurarWhatsapp(knex: any) {
   }
   if (!columnasCodigoListas) {
     // Código que se manda AL teléfono (distinto del de la liga) e intentos fallidos
-    for (const [col, tipo] of [["codigo_enviado", "text"], ["intentos", "integer"]] as const) {
+    for (const [col, tipo] of [["codigo_enviado", "text"], ["intentos", "integer"], ["historia_desde", "timestamp"]] as const) {
       if (!(await knex.schema.hasColumn(T_WA, col))) {
-        await knex.schema.alterTable(T_WA, (t: any) => (tipo === "text" ? t.text(col) : t.integer(col).defaultTo(0)))
+        await knex.schema.alterTable(T_WA, (t: any) => (tipo === "text" ? t.text(col) : tipo === "timestamp" ? t.timestamp(col, { useTz: true }) : t.integer(col).defaultTo(0)))
       }
     }
     columnasCodigoListas = true
@@ -136,6 +136,16 @@ export async function enviarMedia(numero: string, url: string, tipo: "image" | "
   return enCola(() => llamar(`/message/sendMedia/${INSTANCIA()}`, { number: numero, mediatype: tipo, media: url, caption: String(caption).slice(0, 1000) }))
 }
 
+/**
+ * Nota de voz (lib/whatsapp-voz). `audio` es una liga o base64 sin prefijo;
+ * Evolution la convierte a ogg/opus y la manda como audio grabado (ptt).
+ */
+export async function enviarAudio(numero: string, audio: string) {
+  if (!whatsappListo()) throw new Error("WhatsApp no está configurado en el servidor")
+  const limpio = /^https?:\/\//.test(audio) ? audio : String(audio).replace(/^data:[^,]+,/, "")
+  return enCola(() => llamar(`/message/sendWhatsAppAudio/${INSTANCIA()}`, { number: numero, audio: limpio, encoding: true }))
+}
+
 // ---------------------------------------------------------------------
 // Verificación
 // ---------------------------------------------------------------------
@@ -198,7 +208,12 @@ export async function mandarCodigo(knex: any, numeroCrudo: string) {
 async function marcarVerificado(knex: any, f0: any) {
   // Ahora sí: el número queda ligado a la cuenta que lo pidió
   const f = { ...f0, quien: f0.pend_quien || f0.quien, seller_id: f0.pend_seller_id || f0.seller_id, customer_id: f0.pend_customer_id || f0.customer_id }
+  // Desde cuándo esta cuenta ve la plática en su página (lib/whatsapp-historia):
+  // si el número pasa a OTRA cuenta, empieza de cero para no mostrarle lo anterior
+  const otraCuenta = (f0.customer_id && f.customer_id && f0.customer_id !== f.customer_id) || (f0.seller_id && f.seller_id && f0.seller_id !== f.seller_id)
+  const historiaDesde = otraCuenta ? new Date() : f0.historia_desde || new Date(Date.now() - 30 * 864e5)
   await knex(T_WA).where({ numero: f.numero }).update({
+    historia_desde: historiaDesde,
     quien: f.quien, seller_id: f.seller_id || null, customer_id: f.customer_id || null, pend_quien: null, pend_seller_id: null, pend_customer_id: null,
     verificado_en: new Date(), codigo: null, codigo_enviado: null, intentos: 0, codigo_hasta: null, avisos: true, esperando_fotos: f.quien === "taller" && !!f.seller_id, updated_at: new Date(),
   })
@@ -358,6 +373,10 @@ export async function avisarWhatsapp(knex: any, a: { sellerIds?: string[]; custo
       try {
         await enviarTexto(f.numero, texto)
         n++
+        // Para no juntarle una promoción encima (lib/whatsapp-promo)
+        await require("./whatsapp-promo").anotarProactivo(knex, f.numero, "aviso")
+        // En su plática (la ve en su cuenta y el Agente sabe qué se le avisó)
+        await require("./whatsapp-bot").asegurar(knex).then(() => require("./whatsapp-bot").guardarMsg(knex, f.numero, "aviso", texto)).catch(() => null)
       } catch (e) {
         logger?.warn?.(`[whatsapp] aviso: ${(e as Error).message}`)
         if (/tope diario/i.test((e as Error).message)) break

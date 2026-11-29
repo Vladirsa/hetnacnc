@@ -1,4 +1,4 @@
-// POST /hooks/whatsapp { numero, texto?, tipo?, mensaje_id?, base64? }  (con x-hetna-token)
+// POST /hooks/whatsapp { numero, texto?, tipo? (texto|imagen|documento|audio), mensaje_id?, base64? }  (con x-hetna-token)
 // La tienda (hetnacnc.com/r/wa/<token>) pasa aquí cada mensaje que llega al
 // WhatsApp de HETNA. Responde { manejado } : si era verificación, BAJA/ALTA o
 // fotos del taller, ya se contestó; si no, sigue el flujo normal (n8n).
@@ -6,7 +6,8 @@ import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
-import { T_WA, esPropio, mensajeEntrante, normalizarNumero } from "../../../lib/whatsapp"
+import { T_WA, bajarMediaWhatsapp, enviarTexto, esPropio, mensajeEntrante, normalizarNumero } from "../../../lib/whatsapp"
+import { PREFIJO_AUDIO, proveedorOido, transcribirAudio } from "../../../lib/whatsapp-voz"
 import { ponerAlDiaPedidos } from "../../../lib/whatsapp-pedidos"
 import { intentarResponder, pausarChat } from "../../../lib/whatsapp-bot"
 import { tokenValido } from "../../../lib/social-hub-token"
@@ -38,34 +39,73 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
       nombre_archivo: b.nombre_archivo ? String(b.nombre_archivo).slice(0, 200) : null,
       mimetype: b.mimetype ? String(b.mimetype).slice(0, 100) : null,
     }
-    const r = await mensajeEntrante(req.scope, m, logger)
+    // Audio o nota de voz: se contesta ya (la tienda espera 60 s como máximo) y
+    // en segundo plano se pasa a texto y sigue el mismo camino (lib/whatsapp-voz)
+    if (m.tipo === "audio") {
+      setImmediate(() => void atenderAudio(req.scope, knex, logger, m))
+      return res.json({ manejado: true, accion: "audio" })
+    }
+    res.json(await procesarMensaje(req.scope, knex, logger, m))
+  } catch (e) {
+    logger.warn(`[whatsapp] entrante: ${(e as Error).message}`)
+    res.json({ manejado: false })
+  }
+}
+
+async function atenderAudio(scope: any, knex: any, logger: any, m: any) {
+  try {
+    const b64 = m.base64
+      ? m.base64
+      : m.mensaje_id
+      ? await bajarMediaWhatsapp(m.mensaje_id).catch((e: Error) => {
+          logger.warn(`[whatsapp-voz] no se pudo bajar el audio de WhatsApp: ${e.message}`)
+          return null
+        })
+      : null
+    if (!b64) logger.warn(`[whatsapp-voz] audio sin contenido (mensaje ${m.mensaje_id ? "con id" : "sin id"})`)
+    else logger.info(`[whatsapp-voz] audio bajado (${Math.round((b64.length * 3) / 4 / 1024)} KB, ${m.mimetype || "sin tipo"}), transcribiendo con ${proveedorOido()}`)
+    const texto = b64 ? await transcribirAudio(b64, m.mimetype || "audio/ogg", logger) : null
+    const numero = normalizarNumero(m.numero)
+    if (!texto) {
+      if (numero && proveedorOido()) await enviarTexto(numero, "Disculpe, no alcancé a escuchar bien su audio. ¿Me lo puede escribir o mandar otra vez?").catch(() => null)
+      return
+    }
+    // Con 🎤: el Agente sabe que fue audio y contesta también con nota de voz
+    const r = await procesarMensaje(scope, knex, logger, { ...m, tipo: "texto", texto: `${PREFIJO_AUDIO}${texto}`.slice(0, 2000), base64: null })
+    logger.info(`[whatsapp] audio transcrito (${texto.length} letras) → ${r?.accion || (r?.manejado ? "manejado" : "sin respuesta")}`)
+  } catch (e) {
+    logger.warn(`[whatsapp] audio: ${(e as Error).message}`)
+  }
+}
+
+/** El camino de cada mensaje (escrito o audio ya transcrito). */
+async function procesarMensaje(scope: any, knex: any, logger: any, m: any): Promise<any> {
+  {
+    const r = await mensajeEntrante(scope, m, logger)
     // Recién verificado: si es cliente, le mandamos cómo van sus pedidos abiertos (después de la bienvenida)
     if (r.manejado && (r as any).accion === "verificado") {
       const fila = await knex(T_WA).where({ numero: normalizarNumero(m.numero) }).first().catch(() => null)
-      if (fila?.customer_id) setTimeout(() => void ponerAlDiaPedidos(req.scope, fila.customer_id, logger), 5000)
+      if (fila?.customer_id) setTimeout(() => void ponerAlDiaPedidos(scope, fila.customer_id, logger), 5000)
     }
-    if (r.manejado) return res.json(r)
+    if (r.manejado) return r
     // Taller verificado que contesta un aviso con precio y días: su propuesta (lib/propuesta-whatsapp)
-    if (await atenderPropuestaWhatsapp(req.scope, knex, logger, m).catch((e: Error) => { logger.warn(`[propuesta-whatsapp] ${e.message}`); return false }))
-      return res.json({ manejado: true, accion: "propuesta" })
+    if (await atenderPropuestaWhatsapp(scope, knex, logger, m).catch((e: Error) => { logger.warn(`[propuesta-whatsapp] ${e.message}`); return false }))
+      return { manejado: true, accion: "propuesta" }
     // Diseño o foto del cliente: a su solicitud (lib/solicitud-archivo-whatsapp)
     if (m.tipo === "imagen" || m.tipo === "documento") {
       const a = await guardarArchivoWhatsapp(knex, m, logger).catch((e: Error) => { logger.warn(`[wa-archivo] ${e.message}`); return { manejado: false } })
-      if (a.manejado) return res.json({ manejado: true, accion: "archivo" })
+      if (a.manejado) return { manejado: true, accion: "archivo" }
       // Sin solicitud todavía: el Agente sabe que mandó un archivo (se pega al registrarla)
       if (!m.texto) m.texto = `(Envió el archivo ${nombreArchivoWa(m)})`
     }
     // Cliente que contesta por WhatsApp la pregunta de un taller (lib/respuesta-whatsapp)
     if (await atenderRespuestaPregunta(knex, m, logger).catch((e: Error) => { logger.warn(`[respuesta-whatsapp] ${e.message}`); return false }))
-      return res.json({ manejado: true, accion: "respuesta" })
+      return { manejado: true, accion: "respuesta" }
     // Cliente con solicitud en plática: completa sus datos (lib/solicitud-conversacion)
     if (await atenderSolicitud(knex, m, logger).catch((e: Error) => { logger.warn(`[solicitud-conversacion] ${e.message}`); return false }))
-      return res.json({ manejado: true, accion: "solicitud" })
+      return { manejado: true, accion: "solicitud" }
     // Si no era verificación, BAJA/ALTA ni fotos: el respondedor (si está encendido)
-    if (await intentarResponder(knex, m, logger).catch(() => false)) return res.json({ manejado: true, accion: "respondedor" })
-    res.json(r)
-  } catch (e) {
-    logger.warn(`[whatsapp] entrante: ${(e as Error).message}`)
-    res.json({ manejado: false })
+    if (await intentarResponder(knex, m, logger).catch(() => false)) return { manejado: true, accion: "respondedor" }
+    return r
   }
 }

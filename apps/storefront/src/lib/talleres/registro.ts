@@ -23,6 +23,8 @@ export type RegistroTallerInput = {
   comentarios?: string
   fotos: { clave: string; nombre: string }[]
   sitio_web?: string
+  /** Perfil del directorio que está reclamando (/talleres/unete?perfil=<slug>): le da 14 días de Pro */
+  perfil?: string
 }
 
 export async function registrarTaller(
