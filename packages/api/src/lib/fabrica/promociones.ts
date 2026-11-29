@@ -23,6 +23,7 @@ import { laminaEstilo, poster } from "./poster"
 import { posterPro } from "./poster-pro"
 import { posterLimpio } from "./poster-limpio"
 import { cuatroPalabras, guionista, hfDisponible, horaTranquila, iconoPara, paraVoz, temaPara, videoHF } from "./hyperframes"
+import { posterMarca } from "./poster-marca"
 
 export const T_PROMO = "hetna_promo"
 const IMG = (f: string) => `${STORE_URL}/img/herramientas/${f}`
@@ -350,6 +351,8 @@ async function publicarPar(scope: any, d: { tipo: string; ref: string; titulo: s
     // Estilo nuevo (fondos de tema, como los videos); si no se puede, la tarjeta de siempre
     const cfgImg = await leerConfig(knex)
     const png =
+      // Diseño de marca (azul marino, 29 nov 2026: el que le gusta al dueño). Productos con su foto real
+      (cfgImg.imagen_pro !== false && (await posterMarca({ texto: d.texto, titulo: d.titulo, formato: "4:5", producto: d.tipo === "producto" && !!d.producto_url, foto: d.tipo === "producto" ? d.producto_url || null : null, fotoRespaldo: d.fotos.find((u) => u) || null }, logger))?.png) ||
       // Imagen pro (foto con IA) para herramientas, Cotizador y blog; los productos llevan su foto real
       // Estilo limpio (fondo blanco, el que le gusta al dueño) salvo que se pida el oscuro
       (cfgImg.imagen_pro !== false && d.tipo !== "producto" && process.env.POSTER_ESTILO !== "oscuro" && (await posterLimpio({ texto: d.texto, titulo: d.titulo, formato: "4:5" }, logger))?.png) ||
