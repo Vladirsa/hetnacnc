@@ -1,0 +1,177 @@
+"use client"
+// Ventanas emergentes con una oferta (pedido de Vlado, 29 nov 2026). Cada
+// sección de la tienda tiene la suya y todas son ofertas REALES de HETNA (sin
+// cuentas regresivas inventadas):
+//   bienvenida  tienda y productos   $100 en la primera compra (código BIENVENIDA, compras de $800+)
+//   cotizar     inicio y talleres    pieza a la medida: solicitud gratis y propuestas de talleres
+//   fundadores  vender / únete       3 meses de Pro gratis y plan Taller a $299 de por vida (cupo limitado)
+//   cotizador   herramientas         Cotizador 14 días gratis, sin tarjeta
+//   estudio3d   diseñar              imagen a 3D: la primera del mes gratis
+//
+// Para no estorbar ni perder posiciones en Google:
+//   - nunca al entrar: a los 25 s, al intentar salir (computadora) o al bajar
+//     media página después de 15 s (celular);
+//   - en celular sale como hoja abajo (no tapa toda la pantalla);
+//   - una sola por visita y cada oferta máximo una vez cada 7 días;
+//   - nunca en carrito, pago, cuenta, registro ni paneles; sólo en /mx.
+// NEXT_PUBLIC_OFERTAS_EMERGENTES=off las apaga.
+import { T } from "@/components/hetna/i18n/Idioma"
+import { usePathname } from "next/navigation"
+import { useCallback, useEffect, useRef, useState } from "react"
+
+import { CLAVE_SESION, CLAVE_VISTO, DIAS, ofertaPara, type Oferta } from "@/lib/hetna/ofertas-emergentes"
+
+const vistaReciente = (clave: string) => {
+  try {
+    const t = Number(localStorage.getItem(CLAVE_VISTO(clave)) || 0)
+    return Date.now() - t < DIAS * 864e5
+  } catch {
+    return true
+  }
+}
+
+const medir = (evento: string, clave: string) => {
+  try {
+    const w = window as any
+    w.gtag?.("event", evento, { oferta: clave })
+    w.dataLayer?.push?.({ event: evento, oferta: clave })
+  } catch {}
+}
+
+export function OfertasEmergentes() {
+  const pathname = usePathname() || ""
+  const [oferta, setOferta] = useState<Oferta | null>(null)
+  const [copiado, setCopiado] = useState(false)
+  const mostrada = useRef(false)
+  const botonCerrar = useRef<HTMLButtonElement>(null)
+
+  const cerrar = useCallback(() => {
+    if (oferta) medir("oferta_cerrada", oferta.clave)
+    setOferta(null)
+  }, [oferta])
+
+  useEffect(() => {
+    if ((process.env.NEXT_PUBLIC_OFERTAS_EMERGENTES || "").toLowerCase() === "off") return
+    const o = ofertaPara(pathname)
+    if (!o || mostrada.current) return
+    try {
+      if (sessionStorage.getItem(CLAVE_SESION)) return
+    } catch {}
+    if (vistaReciente(o.clave)) return
+
+    const inicio = Date.now()
+    const celular = window.matchMedia("(max-width: 640px)").matches
+    const mostrar = () => {
+      if (mostrada.current) return
+      mostrada.current = true
+      try {
+        sessionStorage.setItem(CLAVE_SESION, o.clave)
+        localStorage.setItem(CLAVE_VISTO(o.clave), String(Date.now()))
+      } catch {}
+      setOferta(o)
+      medir("oferta_vista", o.clave)
+      quitar()
+    }
+    const alSalir = (e: MouseEvent) => {
+      if (!e.relatedTarget && e.clientY <= 0 && Date.now() - inicio > 5000) mostrar()
+    }
+    const alBajar = () => {
+      const bajado = window.scrollY / Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+      if (bajado > 0.5 && Date.now() - inicio > 15000) mostrar()
+    }
+    const reloj = window.setTimeout(mostrar, 25000)
+    if (celular) window.addEventListener("scroll", alBajar, { passive: true })
+    else document.addEventListener("mouseout", alSalir)
+    function quitar() {
+      window.clearTimeout(reloj)
+      window.removeEventListener("scroll", alBajar)
+      document.removeEventListener("mouseout", alSalir)
+    }
+    return quitar
+  }, [pathname])
+
+  // Al cambiar de página se cierra
+  useEffect(() => {
+    setOferta(null)
+  }, [pathname])
+
+  useEffect(() => {
+    if (!oferta) return
+    botonCerrar.current?.focus()
+    const tecla = (e: KeyboardEvent) => e.key === "Escape" && cerrar()
+    document.addEventListener("keydown", tecla)
+    return () => document.removeEventListener("keydown", tecla)
+  }, [oferta, cerrar])
+
+  if (!oferta) return null
+
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(oferta.codigo || "")
+      setCopiado(true)
+      medir("oferta_codigo_copiado", oferta.clave)
+    } catch {}
+  }
+
+  return (
+    <div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center" role="presentation">
+      <button type="button" aria-label="Cerrar" tabIndex={-1} onClick={cerrar} className="absolute inset-0 bg-[#142033]/55 backdrop-blur-[1px]" />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="oferta-titulo"
+        className="relative w-full max-w-[420px] overflow-hidden rounded-t-[22px] bg-[#FBFAF6] shadow-[0_24px_60px_-12px_rgba(20,32,51,0.45)] sm:rounded-[22px]"
+      >
+        <div className="relative bg-[#C2560A] px-6 pb-6 pt-5 text-white">
+          <svg aria-hidden="true" className="absolute -right-6 -top-6 h-32 w-32 opacity-15" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="40" fill="none" stroke="currentColor" strokeWidth="10" strokeDasharray="12 9" />
+            <circle cx="50" cy="50" r="14" fill="currentColor" />
+          </svg>
+          <button
+            ref={botonCerrar}
+            type="button"
+            onClick={cerrar}
+            aria-label="Cerrar"
+            className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-white/20 text-[20px] leading-none text-white hover:bg-white/30"
+          >
+            ×
+          </button>
+          <p className="m-0 text-[12px] font-bold uppercase tracking-[0.12em] text-white/85"><T>{oferta.etiqueta}</T></p>
+          <h2 id="oferta-titulo" className="m-0 mt-1 pr-8 text-[28px] font-extrabold leading-[1.1]"><T>{oferta.titulo}</T></h2>
+        </div>
+        <div className="px-6 pb-6 pt-5">
+          <p className="m-0 text-[15px] leading-[1.5] text-[#40403A]"><T>{oferta.texto}</T></p>
+          {oferta.codigo && (
+            <button
+              type="button"
+              onClick={copiar}
+              className="mt-4 flex w-full items-center justify-between rounded-[12px] border-2 border-dashed border-[#C2560A] bg-white px-4 py-3 text-left"
+            >
+              <span className="font-mono text-[20px] font-extrabold tracking-[0.08em] text-[#142033]">{oferta.codigo}</span>
+              <span className="text-[13px] font-bold text-[#C2560A]">{copiado ? <T>✓ Copiado</T> : <T>Copiar</T>}</span>
+            </button>
+          )}
+          {oferta.nota && <p className="m-0 mt-3 text-[12.5px] text-[#6B6A63]"><T>{oferta.nota}</T></p>}
+          <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
+            {oferta.liga ? (
+              <a
+                href={oferta.liga}
+                onClick={() => medir("oferta_clic", oferta.clave)}
+                className="flex-1 rounded-[12px] bg-[#142033] px-5 py-3 text-center text-[15px] font-bold text-white no-underline hover:bg-[#1f2f4a]"
+              >
+                <T>{oferta.boton}</T>
+              </a>
+            ) : (
+              <button type="button" onClick={cerrar} className="flex-1 rounded-[12px] bg-[#142033] px-5 py-3 text-[15px] font-bold text-white hover:bg-[#1f2f4a]">
+                <T>{oferta.boton}</T>
+              </button>
+            )}
+            <button type="button" onClick={cerrar} className="rounded-[12px] px-5 py-3 text-[14px] font-semibold text-[#6B6A63] hover:text-[#142033]">
+              <T>Ahora no</T>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
