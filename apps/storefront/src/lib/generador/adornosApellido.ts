@@ -188,10 +188,14 @@ export function textoCalado(fuente: Fuente, texto: string, z: Zona, engrosa: num
   if (!crudas.length) return { letras: [], base: (z.y0 + z.y1) / 2, alto: 0, ancho: 0, faltan: letrasQueFaltan(fuente, texto) }
   const ext = exteriores(crudas)
   const mayor = Math.max(0, ...ext.map(area))
-  const pies = ext.filter((e) => area(e) > mayor * 0.12).map((e) => cajaC([e]).y0).sort((a, b) => a - b)
+  const grandes = ext.filter((e) => area(e) > mayor * 0.12).map((e) => ({ pie: cajaC([e]).y0, a: area(e) }))
   const ct = cajaC(crudas)
-  // (la mediana de abajo: con dos pies, como el tallo y el punto de la i, gana el de abajo)
-  const base = pies.length ? pies[Math.floor((pies.length - 1) / 2)] : ct.y0
+  // el renglón base es el pie que comparten más letras (las colas de la y o la p bajan de él y el
+  // punto de la i queda arriba); si empatan, el de las letras de más área (el tallo de la i, no su punto)
+  const tol = Math.max(0.5, (ct.y1 - ct.y0) * 0.08)
+  const apoyo = (y: number) => grandes.filter((g) => Math.abs(g.pie - y) <= tol)
+  const peso = (y: number) => [apoyo(y).length, apoyo(y).reduce((s, g) => s + g.a, 0)]
+  const base = grandes.length ? grandes.map((g) => g.pie).reduce((m, y) => { const [n1, a1] = peso(y), [n0, a0] = peso(m); return n1 > n0 || (n1 === n0 && a1 > a0) ? y : m }) : ct.y0
   // huecos de letra muy chicos (la o de una letra chica) se rellenan: dejarían paredes delgadas
   // y el láser no los corta limpio
   const minHueco = Math.max(6, (engrosa * 7) ** 2)

@@ -205,7 +205,14 @@ function tiraCorona(L: number, o: OpcionesCorona, puntas: number): P[][] {
     else {
       figuras.push([[a, hb - 1], [b, hb - 1], [c, hb + alto * (o.forma === "perlas" ? 0.86 : 1)]])
       // la perla baja sobre la punta del pico (se enciman: no se suelta al redondear)
-      if (o.forma === "perlas") { const r = Math.max(4, paso * 0.13); figuras.push(circulo(c, hb + alto * 0.86 - r * 0.6, r, 28)) }
+      if (o.forma === "perlas") {
+        const r = Math.max(4, paso * 0.13), punta = hb + alto * 0.86
+        figuras.push(circulo(c, punta - r * 0.6, r, 28))
+        // cuello de 4.5 mm bajo la perla hasta donde el pico ya es así de ancho (los picos angostos
+        // se adelgazan junto a la perla y el redondeo de 1.5 mm los cortaría)
+        const d = (4.5 * alto * 0.86) / Math.max(1, b - a)
+        figuras.push(rect(c - 2.25, punta - d - 1, c + 2.25, punta - r * 0.6))
+      }
     }
   }
   let tira = unirFiguras(figuras)

@@ -246,7 +246,12 @@ export const EN_NAVIDAD: Record<string, string> = {
   "El traslape va de 30 a 80 mm.": "The overlap goes from 30 to 80 mm.",
   "El largo de la hoja va de 250 a 1500 mm.": "Sheet length goes from 250 to 1500 mm.",
   "No cabe ni en dos partes: usa una hoja más larga.": "It doesn't fit even in two parts: use a longer sheet.",
-  "Córtala en cartulina, papel kraft grueso o foami (en MDF no se dobla). El nombre va en la capa de grabado: márcalo con poca potencia.": "Cut it in cardstock, thick kraft paper or craft foam (MDF doesn't bend). The name is on the engraving layer: mark it at low power.",
+  "Córtala en cartulina, papel kraft grueso o foami (en MDF no se dobla).": "Cut it in cardstock, thick kraft paper or craft foam (MDF doesn't bend).",
+  "El nombre va en la capa de grabado: márcalo con poca potencia.": "The name is on the engraving layer: mark it at low power.",
+  "La corona quedó en partes: prueba menos puntas o más alto.": "The crown came out in pieces: try fewer points or a taller crown.",
+  "Pon cuántas puntas lleva la corona.": "Enter how many points the crown has.",
+  "Pon cuántos palitos lleva (0, 1 o 2).": "Enter how many sticks it has (0, 1 or 2).",
+  "El letrero lleva uno o dos renglones: usa una sola / para separarlos.": "The sign has one or two lines: use a single / to separate them.",
   "No cabe en la hoja: sale en dos partes que se unen con la misma pestaña y ranura.": "It doesn't fit on the sheet: it comes out in two parts joined with the same tab and slot.",
   "Letreros y toppers para fiestas": "Celebration signs and toppers",
   "Feliz Año Nuevo, Felices Reyes, nombres de pareja o de cumpleaños: calados, de una pieza y con palitos.": "Happy New Year, Three Kings, couple or birthday names: cut-out, one piece, with sticks.",
@@ -265,6 +270,8 @@ export const EN_NAVIDAD: Record<string, string> = {
 // Frases con números o nombres (⟪$1⟫ = traduce también esa parte)
 export const REGLAS_NAVIDAD: [RegExp, string][] = [
   [/^La letra no trae: (.+)\. Quítalos o elige otra letra\.$/, "The font doesn't have: $1. Remove them or choose another font."],
+  [/^La letra no trae (.+) \(renglón de arriba\): escribe el texto con letras o elige otra letra\.$/, "The font doesn't have $1 (top line): write the text with letters or choose another font."],
+  [/^La letra no trae (.+): escribe el texto con letras o elige otra letra\.$/, "The font doesn't have $1: write the text with letters or choose another font."],
   [/^Las letras quedan de (\d+) mm: con texto largo conviene dos renglones \(sepáralos con \/\) o un letrero más ancho\.$/, "Letters end up $1 mm tall: for long text use two lines (separate them with /) or a wider sign."],
   [/^Letrero calado «(.+)»$/, "Cut-out sign «$1»"],
   [/^Corona de Reyes de ([\d.]+) cm con el nombre (.+)$/, "Three Kings crown, $1 cm, with the name $2"],

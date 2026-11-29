@@ -70,3 +70,19 @@ test("calado: cada marco con cada adorno sale de una sola pieza, con nombres cur
         }
   }
 })
+
+test("calado con un nombre que la letra no trae (emoji): avisa y no rompe el cálculo", { skip: !hay }, () => {
+  const g = globalThis as unknown as { alert?: (m: string) => void }
+  const antes = g.alert
+  let alertas = 0
+  g.alert = () => alertas++
+  try {
+    for (const nombre of ["🎄", "❤️", "​"]) {
+      const r = hacerAdornos(fuente("pacifico"), [nombre], ADORNO_INICIO, CALADO_INICIO)
+      assert.ok(r.errores.length || r.avisos.some((a) => /no trae/.test(a)) || nombre === "​", nombre)
+    }
+    assert.equal(alertas, 0, "clipper no debe fallar (saca ventanas de alerta)")
+  } finally {
+    g.alert = antes
+  }
+})

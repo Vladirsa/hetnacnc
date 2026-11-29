@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
 
-import { CORONA_INICIO, FORMAS_CORONA, LETRERO_FIESTA_INICIO, TEMPORADAS, bandaCorona, hacerCoronaReyes, posRanuras, hacerLetreroFiesta, medidasCierre, temporadasEnOrden } from "./fiestas"
+import { CORONA_INICIO, FORMAS_CORONA, LETRERO_FIESTA_INICIO, bandaCorona, hacerCoronaReyes, posRanuras, hacerLetreroFiesta, medidasCierre, temporadasEnOrden } from "./fiestas"
 import { area, caja, desplazarC, exteriores } from "./poligonos"
 
 const areaTotal = (c: [number, number][][]) => c.reduce((s, p) => s + area(p), 0)
@@ -32,7 +32,7 @@ test("las temporadas salen de la que viene a la más lejana", () => {
 test("letrero de cada temporada: una pieza, nada de menos de 1.6 mm y con sus palitos", { skip: !hay }, () => {
   for (const [id, peso] of [["pacifico", 400], ["anton", 400]] as [string, number][]) {
     const f = fuente(id, peso)
-    for (const t of TEMPORADAS)
+    for (const t of temporadasEnOrden(new Date(2026, 10, 29)))
       for (const ancho of [90, 150, 300])
         for (const palitos of [0, 1, 2]) {
           const caso = `${id} ${t.id} ${ancho} ${palitos}`
