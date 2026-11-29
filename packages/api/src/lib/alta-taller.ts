@@ -221,7 +221,7 @@ export async function avisarAprobado(t: TallerAlta, scope?: { resolve: (k: strin
         paso(
           2,
           "Pidan su lugar de taller fundador",
-          `Los primeros ${CUPO_FUNDADORES} talleres verificados reciben la insignia de Taller fundador para siempre y <b>3 meses del plan Pro gratis</b> (sus propuestas salen primero) y después el plan Taller a $299 al mes congelado de por vida.${quedan !== null ? ` Quedan <b>${quedan}</b> lugares.` : ""} Sólo revisamos que el taller sea real.`,
+          `Los primeros ${CUPO_FUNDADORES} talleres verificados reciben la insignia de Taller fundador para siempre, <b>3 meses del plan Pro gratis</b> (sus propuestas salen primero), después el plan Taller a $299 al mes congelado de por vida, y <b>1 % de comisión durante 6 meses</b> en la tienda y en licitaciones (los demás talleres, 3 meses; después, 5 %).${quedan !== null ? ` Quedan <b>${quedan}</b> lugares.` : ""} Sólo revisamos que el taller sea real.`,
           `${VENDOR_URL}/verificacion`,
           "Verificar mi taller"
         ) +

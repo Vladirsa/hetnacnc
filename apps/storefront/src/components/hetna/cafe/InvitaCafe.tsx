@@ -11,7 +11,7 @@ import { pedirLigaCafe } from "@/lib/cafe/acciones"
 // Cada botón pide al API la liga de Mercado Pago y manda ahí al visitante.
 const MONTOS = [20, 50, 100, 200] as const
 
-export function InvitaCafe({ variante = "tarjeta", onCerrar }: { variante?: "tarjeta" | "banner"; onCerrar?: () => void }) {
+export function InvitaCafe({ variante = "tarjeta", onCerrar, children }: { variante?: "tarjeta" | "banner"; onCerrar?: () => void; children?: React.ReactNode }) {
   const t = useT()
   const [cargando, setCargando] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -77,7 +77,7 @@ export function InvitaCafe({ variante = "tarjeta", onCerrar }: { variante?: "tar
       <div
         role="dialog"
         aria-label={t("Invítanos un café")}
-        className="fixed inset-x-3 bottom-3 z-[60] mx-auto max-w-[560px] rounded-[16px] border border-[#C2560A]/60 bg-[#12161D] p-4 shadow-[0_12px_40px_rgba(0,0,0,0.55)]"
+        className="fixed inset-x-3 bottom-3 z-[60] mx-auto max-h-[85vh] max-w-[560px] overflow-y-auto rounded-[16px] border border-[#C2560A]/60 bg-[#12161D] p-4 shadow-[0_12px_40px_rgba(0,0,0,0.55)]"
       >
         <button
           type="button"
@@ -88,6 +88,7 @@ export function InvitaCafe({ variante = "tarjeta", onCerrar }: { variante?: "tar
           ×
         </button>
         {contenido}
+        {children}
       </div>
     )
   }
@@ -95,6 +96,7 @@ export function InvitaCafe({ variante = "tarjeta", onCerrar }: { variante?: "tar
   return (
     <section aria-label={t("Invítanos un café")} className="rounded-[16px] border border-[#C2560A]/50 bg-[#12161D] p-4">
       {contenido}
+      {children}
     </section>
   )
 }

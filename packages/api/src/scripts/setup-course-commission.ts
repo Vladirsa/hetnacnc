@@ -15,7 +15,7 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { MercurModules } from "@mercurjs/types"
 
 const COMISION = 5
-const COMISION_GENERAL = 6
+const COMISION_GENERAL = 5 // 28 nov 2026: 5 % en todo (la de bienvenida de 1 % vive en lib/comision-promo.ts)
 const COMISION_MAQUINAS = 5
 // Categorías de máquinas (por handle); se incluyen sus subcategorías.
 const MAQUINAS = ["maquinas-cnc", "routers-cnc", "laser-cnc", "plasma-cnc", "tornos-cnc", "impresoras-3d"]

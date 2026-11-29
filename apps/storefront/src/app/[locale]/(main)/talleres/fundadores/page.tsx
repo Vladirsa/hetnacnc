@@ -18,6 +18,7 @@ const BENEFICIOS = [
   ["★", "Insignia de Taller fundador", "Para siempre en tu perfil. Los clientes ven que estuviste desde el inicio."],
   ["⬆", "3 meses de plan Pro gratis", "Tus propuestas salen primero cuando un cliente compara cotizaciones."],
   ["🔒", "Plan Taller a $299 de por vida", "Al terminar los 3 meses, el plan Taller te queda en $299 al mes para siempre, aunque el precio suba después."],
+  ["％", "1 % de comisión por 6 meses", "Pagas sólo 1 % por venta en la tienda y en licitaciones tus primeros 6 meses (los demás talleres, 3 meses). Después, 5 %."],
   ["✉", "Solicitudes de clientes", "Recibes trabajos de corte, maquinado y diseño de todo México sin buscar clientes."],
   ["🏭", "Tu mini-sitio de taller", "Portada, logo, galería de trabajos, máquinas, materiales y catálogo de productos."],
   ["💳", "Cobras dentro de HETNA", "El cliente paga con Mercado Pago; tú empiezas cuando el pago está confirmado."],

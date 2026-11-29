@@ -4,6 +4,7 @@ import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useState } from "react"
 
 import { InvitaCafe } from "@/components/hetna/cafe/InvitaCafe"
+import { OfertasHetna } from "@/components/hetna/cafe/OfertasHetna"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import {
   descargarArchivoGratis,
@@ -124,6 +125,7 @@ export function DescargarGratis({ productId }: { productId: string }) {
         {error && !sinCupo && <p className="text-[13px] font-semibold text-[#9B3225]">{error}</p>}
 
         {/* Después de bajar el archivo: el café, por si quiere apoyar */}
+        {descargado && <OfertasHetna origen="diseno" />}
         {descargado && <InvitaCafe variante="tarjeta" />}
       </div>
     </div>

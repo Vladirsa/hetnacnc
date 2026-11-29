@@ -33,6 +33,7 @@
 //     "revisar" y se avisa a HETNA, sin mover la solicitud.
 //   · Cada pago se anota con la fila de la solicitud bloqueada (FOR UPDATE).
 //   · Si algo falla, el aviso responde 500 para que Mercado Pago lo reintente.
+import { pctLicitacionPorCorreo } from "./comision-promo"
 import { cambiarEtapa } from "./seguimiento"
 import { sendEmail } from "./resend"
 import { paypal, paypalListo } from "./paypal-api"
@@ -275,7 +276,9 @@ export async function estadoCobro(knex: any, s: any, p?: any, cuenta?: CuentaTal
 export async function prepararCobro(knex: any, s: any, p: any, logger?: any) {
   await asegurarCobro(knex)
   const plan = await planComision({ email: p.taller_email, metadata: p.taller_metadata }, logger)
-  const pct = pctComision(plan)
+  // Desde el 13 dic 2026 (pctComision > 0): la comisión de bienvenida de cada taller
+  // (lib/comision-promo.ts: 1 % los primeros 3 meses, 6 los fundadores, y luego 5 %).
+  const pct = pctComision(plan) > 0 ? await pctLicitacionPorCorreo(knex, p.taller_email) : 0
   await knex(T_SOLICITUD).where({ id: s.id }).update({ comision_pct: pct, updated_at: knex.fn.now() })
   const cuenta = await cuentaTaller(p.taller_email, true)
   // Fase 4 (lib/fase4.ts): con FASE4_ACTIVA=1 HETNA es el único responsable y

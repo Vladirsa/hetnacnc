@@ -226,7 +226,7 @@ export const EN_FASE1: Record<string, string> = {
   "6% por venta (5% en máquinas CNC). Publicar es gratis.": "6% per sale (5% on CNC machines). Listing is free.",
   "• Vendes con el nombre de tu taller y": "• You sell under your shop's name and",
   "emites tu factura (CFDI) directamente a tu cliente": "issue your invoice (CFDI) directly to your customer",
-  "• Las solicitudes de fabricación (licitaciones) que ganes pagan 1% a HETNA a partir del 13 de diciembre de 2026, más la comisión de cobro de Mercado Pago, PayPal o Stripe.": "• Manufacturing requests (bids) you win pay 1% to HETNA starting December 13, 2026, plus the Mercado Pago, PayPal, or Stripe payment processing fee.",
+  "• Las solicitudes de fabricación (licitaciones) que ganes pagan a HETNA, a partir del 13 de diciembre de 2026, 1% tus primeros 3 meses (6 si eres fundador) y después 5%, más la comisión de cobro de Mercado Pago, PayPal o Stripe.": "• Manufacturing requests (bids) you win pay HETNA, starting December 13, 2026, 1% for your first 3 months (6 if you are a founding shop) and 5% after that, plus the Mercado Pago, PayPal, or Stripe payment processing fee.",
   "Ver todas las tarifas": "See all rates",
   "• Comisiones de Mercado Libre y Amazon: referencias publicadas por cada plataforma; varían por categoría y pueden cambiar.": "• Mercado Libre and Amazon commissions: references published by each platform; they vary by category and may change.",
   "Talleres en la red": "Shops in the network",
