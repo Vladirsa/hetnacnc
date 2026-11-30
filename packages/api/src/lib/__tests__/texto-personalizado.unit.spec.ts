@@ -1,4 +1,4 @@
-import { MAX_TEXTO, revisarTexto } from "../../api/store/carts/texto-personalizado"
+import { MAX_TEXTO, faltaConfigPersonalizada, revisarTexto } from "../../api/store/carts/texto-personalizado"
 
 describe("texto del cliente en productos personalizables", () => {
   const llavero = { personalizable: true, max: 20 }
@@ -44,5 +44,20 @@ describe("colores por parte en piezas a dos colores", () => {
     expect(m.colores).toBeUndefined()
     expect(m.color).toBe("Rojo")
     expect(revisarColores({ colores: { a: 1 } }, null)).toBeNull()
+  })
+})
+
+describe("productos que sólo se venden personalizados", () => {
+  it("la oferta sin campos de un adorno con nombre no se compra", () => {
+    const nombre = { campos: [{ id: "nombre", obligatorio: true }] } as any
+    expect(faltaConfigPersonalizada({ soloPersonalizado: true, delDueno: true, personalizacion: null })).toMatch(/nombre/)
+    expect(faltaConfigPersonalizada({ soloPersonalizado: true, delDueno: true, personalizacion: { campos: [] } as any })).toMatch(/nombre/)
+    // un campo opcional no basta
+    expect(faltaConfigPersonalizada({ soloPersonalizado: true, delDueno: true, personalizacion: { campos: [{ id: "x", obligatorio: false }] } as any })).toMatch(/nombre/)
+    // la oferta de otro taller, aunque pida campos, no
+    expect(faltaConfigPersonalizada({ soloPersonalizado: true, delDueno: false, personalizacion: nombre })).toMatch(/nombre/)
+    expect(faltaConfigPersonalizada({ soloPersonalizado: true, delDueno: true, personalizacion: nombre })).toBeNull()
+    expect(faltaConfigPersonalizada({ soloPersonalizado: false, delDueno: false, personalizacion: null })).toBeNull()
+    expect(faltaConfigPersonalizada(null)).toBeNull()
   })
 })

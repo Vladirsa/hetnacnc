@@ -15,6 +15,7 @@
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { STORE_URL, VENDOR_URL, boton, esc, marco } from "./licitacion"
+import { ligaRenglon } from "./personalizados-laser"
 import { sendEmail } from "./resend"
 import { T_GUIAS } from "./guias"
 import { CAMPOS_PAGO, pedidoPagado } from "./pago-pedido"
@@ -39,7 +40,8 @@ async function asegurar(knex: any) {
 const dinero = (n: unknown, moneda = "mxn") =>
   Number(n || 0).toLocaleString("es-MX", { style: "currency", currency: String(moneda || "mxn").toUpperCase() })
 
-export type Renglon = { titulo: string; presentacion: string; cantidad: number; precio: string; foto: string }
+/** `diseno`: liga que abre en la herramienta el diseño que eligió el cliente (personalizados de corte láser) */
+export type Renglon = { titulo: string; presentacion: string; cantidad: number; precio: string; foto: string; diseno?: string }
 export type Pedido = {
   id: string
   numero: string
@@ -71,6 +73,7 @@ export async function datosCorreoPedido(container: any, orderId: string): Promis
       "shipping_address.first_name", "shipping_address.last_name", "shipping_address.address_1", "shipping_address.address_2",
       "shipping_address.city", "shipping_address.province", "shipping_address.postal_code", "shipping_address.phone",
       "items.title", "items.product_title", "items.variant_title", "items.quantity", "items.unit_price", "items.thumbnail", "items.metadata",
+      "items.variant.metadata", "items.variant.product.metadata",
       "shipping_methods.name",
       "fulfillments.canceled_at", "fulfillments.labels.tracking_number", "fulfillments.labels.tracking_url",
       ...CAMPOS_PAGO,
@@ -119,6 +122,7 @@ export async function datosCorreoPedido(container: any, orderId: string): Promis
       cantidad: Number(i.quantity || 0),
       precio: dinero(Number(i.unit_price || 0) * Number(i.quantity || 0), moneda),
       foto: String(i.thumbnail || ""),
+      ...(ligaRenglon(i) ? { diseno: ligaRenglon(i)! } : {}),
     })),
     subtotal: dinero(o.item_total, moneda),
     envioCosto: dinero(o.shipping_total, moneda),
@@ -138,12 +142,12 @@ export async function datosCorreoPedido(container: any, orderId: string): Promis
 
 const p = (t: string) => `<p style="margin:0 0 12px;color:#40403A;line-height:1.5">${t}</p>`
 
-function tablaRenglones(d: Pedido) {
+function tablaRenglones(d: Pedido, conDiseno = false) {
   const filas = d.renglones
     .map(
       (r) => `<tr>
   <td style="padding:8px 0;border-bottom:1px solid #eee;width:56px">${r.foto ? `<img src="${esc(r.foto)}" width="48" height="48" alt="" style="border-radius:6px;object-fit:cover;display:block">` : ""}</td>
-  <td style="padding:8px;border-bottom:1px solid #eee">${esc(r.titulo)}${r.presentacion ? `<br><span style="color:#6B6A63;font-size:12px">${esc(r.presentacion)}</span>` : ""}<br><span style="color:#6B6A63;font-size:12px">Cantidad: ${r.cantidad}</span></td>
+  <td style="padding:8px;border-bottom:1px solid #eee">${esc(r.titulo)}${r.presentacion ? `<br><span style="color:#6B6A63;font-size:12px">${esc(r.presentacion)}</span>` : ""}<br><span style="color:#6B6A63;font-size:12px">Cantidad: ${r.cantidad}</span>${conDiseno && r.diseno ? `<br><a href="${esc(r.diseno)}" style="color:#C2560A;font-size:13px;font-weight:600">Abrir el diseño para cortar</a>` : ""}</td>
   <td style="padding:8px 0;border-bottom:1px solid #eee;text-align:right;white-space:nowrap">${esc(r.precio)}</td>
 </tr>`
     )
@@ -224,7 +228,7 @@ export function correoTaller(d: Pedido): { asunto: string; html: string } {
             ? "Este pedido no lleva envío por paquetería. Revisa los detalles en tu panel."
             : "Tienes un pedido nuevo para preparar. Cuando lo tengas listo, genera la guía desde tu panel: al cliente le llega el aviso de que va en camino.")
       ) +
-        tablaRenglones(d) +
+        tablaRenglones(d, true) +
         bloqueDireccion(d) +
         boton("Ver el pedido en mi panel", `${VENDOR_URL}/orders/${d.id}`)
     ),

@@ -147,9 +147,9 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto }: 
                 )}
                 <p className="m-0 text-[15px] font-bold text-[#1B1B18]">
                   {c.obligatorio && <span className="text-[#C2410C]">*</span>}
-                  {c.etiqueta}
+                  <T>{c.etiqueta}</T>
                 </p>
-                {c.ayuda && <p className="mb-2 mt-0.5 text-[13px] text-[#6B6A63]">{c.ayuda}</p>}
+                {c.ayuda && <p className="mb-2 mt-0.5 text-[13px] text-[#6B6A63]"><T>{c.ayuda}</T></p>}
                 {c.tipo === "texto" && (
                   <div className="mt-1.5 flex items-center rounded-[10px] border border-[#D9D5CC] px-3 focus-within:border-[#C2560A]">
                     <input
@@ -179,7 +179,7 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto }: 
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={o.imagen} alt="" className="h-[72px] w-[72px] rounded-[6px] object-cover" loading="lazy" />
                           )}
-                          <span className="px-1.5 py-0.5">{o.nombre}</span>
+                          <span className="px-1.5 py-0.5"><T>{o.nombre}</T></span>
                         </button>
                       )
                     })}

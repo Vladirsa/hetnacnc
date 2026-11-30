@@ -20,6 +20,11 @@ describe("llaveDeProductoValida", () => {
 })
 
 describe("blindarProducto", () => {
+  it("un taller no quita ni pone la marca de personalizado láser", () => {
+    expect(blindarProducto({ x: 1 }, { personalizado_laser: true, herramienta_url: "/disenar/a" })).toEqual({ x: 1, personalizado_laser: true, herramienta_url: "/disenar/a" })
+    expect(blindarProducto({ personalizado_laser: true, herramienta_url: "/disenar/a" }, {})).toEqual({})
+  })
+
   it("un producto nuevo no puede traer llaves de HETNA", () => {
     const out = blindarProducto({ archivo_storage_key: "libros/x/1.pdf", archivo_gratis: true, producto_digital: true, precio_mxn: 1, color: "rojo" }, {})
     expect(out).toEqual({ color: "rojo" })

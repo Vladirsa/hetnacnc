@@ -18,6 +18,10 @@ export const LLAVES_PRODUCTO_PROTEGIDAS = [
   "creditos_otorgados",
   // Lo pone Publicar rápido; el suscriptor de redes decide con él si el taller está verificado
   "seller_id",
+  // Los personalizados de corte láser (scripts/sembrar-personalizados-laser.ts): sin la marca, otro
+  // taller podría venderlo sin pedir el nombre (gancho de ofertas y carrito); la herramienta, la liga
+  "personalizado_laser",
+  "herramienta_url",
 ]
 
 type Meta = Record<string, unknown>
