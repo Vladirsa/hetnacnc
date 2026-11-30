@@ -9,6 +9,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { T_WA, bajarMediaWhatsapp, enviarTexto, esPropio, mensajeEntrante, normalizarNumero } from "../../../lib/whatsapp"
 import { PREFIJO_AUDIO, proveedorOido, transcribirAudio } from "../../../lib/whatsapp-voz"
 import { describirArchivo } from "../../../lib/whatsapp-archivo-ia"
+import { atenderRespuestaSeguimiento } from "../../../lib/seguimiento-cotizacion"
 import { ponerAlDiaPedidos } from "../../../lib/whatsapp-pedidos"
 import { T_CHAT, botActivo, fijarContenedor, intentarResponder, numeroChat, pausarChat } from "../../../lib/whatsapp-bot"
 import { tokenValido } from "../../../lib/social-hub-token"
@@ -139,6 +140,9 @@ async function seguir(_scope: any, knex: any, logger: any, m: any, r: any = { ma
     // Cliente que contesta por WhatsApp la pregunta de un taller (lib/respuesta-whatsapp)
     if (await atenderRespuestaPregunta(knex, m, logger).catch((e: Error) => { logger.warn(`[respuesta-whatsapp] ${e.message}`); return false }))
       return { manejado: true, accion: "respuesta" }
+    // Respuesta al seguimiento de su cotización («¿ya le resolvieron?», lib/seguimiento-cotizacion)
+    if (await atenderRespuestaSeguimiento(knex, m, logger).catch((e: Error) => { logger.warn(`[seguimiento-cotizacion] ${e.message}`); return false }))
+      return { manejado: true, accion: "seguimiento_cotizacion" }
     // Cliente con solicitud en plática: completa sus datos (lib/solicitud-conversacion)
     if (await atenderSolicitud(knex, m, logger).catch((e: Error) => { logger.warn(`[solicitud-conversacion] ${e.message}`); return false }))
       return { manejado: true, accion: "solicitud" }

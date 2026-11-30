@@ -100,16 +100,20 @@ export async function candidatosAbiertos(knex: any, s: any, excluir?: string | n
   // Estrategia 2.1: si pide acabados (pintura, doblez, roscado…), primero los
   // talleres que dicen hacerlos en su perfil.
   const pideAcabados = acabadosPedidos((trabajo as any).acabado, trabajo.descripcion)
+  // La cercanía manda (decidido por Vlado el 30 nov 2026: «la prioridad siempre
+  // van a ser talleres cercanos a la solicitud»): mismo municipio, luego mismo
+  // estado, y después el material, los acabados y la máquina libre.
+  const mismoEstado = (p: any) => Boolean(trabajo.estado_mx) && p?.estado === trabajo.estado_mx
   const prioridad = (x: { metadata: any }) =>
+    (mismoMunicipio(x.metadata?.perfil) ? -6 : 0) +
+    (mismoEstado(x.metadata?.perfil) ? 0 : 4) +
     (trabajaMaterial(x.metadata?.perfil?.materiales, trabajo.material) ||
     (suministro && trabajaMaterial(x.metadata?.perfil?.marcas, `${trabajo.marca || ""} ${trabajo.material || ""}`))
       ? 0
       : 2) +
-    (mismoMunicipio(x.metadata?.perfil) ? -1 : 0) +
     (haceAcabados(x.metadata?.perfil, pideAcabados) ? -1 : 0) +
     // Estrategia 3.4: con máquina libre esta semana, se entera antes
-    (capacidadVigente(x.metadata) ? -1 : 0) +
-    (Boolean(trabajo.estado_mx) && x.metadata?.perfil?.estado === trabajo.estado_mx ? 0 : 1)
+    (capacidadVigente(x.metadata) ? -1 : 0)
   // Fase 3: a igual prioridad, primero los mejor posicionados (plan,
   // verificación y certificaciones). No cambia su calificación.
   // Estrategia 3.3: a igual prioridad, también cuenta lo que el taller ha
