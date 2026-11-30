@@ -277,12 +277,16 @@ export function hacerAdornos(fuente: Fuente, apellidos: string[], o: OpcionesAdo
   if (!(o.ancho >= 50 && o.ancho <= 400)) return vacio("El ancho va de 50 a 400 mm.")
   if (!(o.puente >= 1.5 && o.puente <= 10)) return vacio("El puente va de 1.5 a 10 mm.")
   // (un renglón que sólo trae "/" no es un nombre)
-  const lista = apellidos.map((a) => a.trim()).filter((a) => a.split("/").some((t) => t.trim()))
-  if (!lista.length) return vacio("Escribe al menos un apellido.")
+  const todos = apellidos.map((a) => a.trim()).filter((a) => a.split("/").some((t) => t.trim()))
+  if (!todos.length) return vacio("Escribe al menos un apellido.")
+  // un nombre sin ninguna letra que la tipografía traiga (sólo emojis) se salta con aviso
+  const sinLetras = todos.filter((a) => a.split("/").every((t) => !visible(t) || revisarLetras(fuente, [t]).error))
+  const lista = todos.filter((a) => !sinLetras.includes(a))
+  if (!lista.length) return vacio(revisarLetras(fuente, [todos[0].replace(/\//g, " ")]).error || "Escribe al menos un apellido.")
   const cols = Math.max(1, Math.ceil(Math.sqrt(lista.length)))
   const piezas: PiezaAdorno[] = []
   const trazos: Trazo[] = []
-  const avisos: string[] = []
+  const avisos: string[] = sinLetras.length ? [`Se saltaron porque la letra no trae ninguna de sus letras: ${sinLetras.join(", ")}.`] : []
   let ancho = 0, alto = 0
   const sep = 6
   const hechas = lista.map((a) => (calado ? hacerCalado(fuente, a, { ...calado, ancho: o.ancho }) : hacerAdorno(fuente, a, o)))
