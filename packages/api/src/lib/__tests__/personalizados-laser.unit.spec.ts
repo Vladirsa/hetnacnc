@@ -1,7 +1,7 @@
 import { readFileSync } from "fs"
 import { join } from "path"
 
-import { envioTamano, ligaDiseno, ligaRenglon, precioReferencia, precioTamano, type PersonalizadoLaser } from "../personalizados-laser"
+import { envioTamano, ligaDiseno, ligaRenglon, ofertasAjenas, precioReferencia, precioTamano, type PersonalizadoLaser } from "../personalizados-laser"
 import { leerConfig, revisarPersonalizacion } from "../personalizacion"
 
 const catalogo = JSON.parse(readFileSync(join(__dirname, "../../../../../docs/personalizados-laser/catalogo.json"), "utf8")) as PersonalizadoLaser[]
@@ -71,5 +71,15 @@ describe("personalizados de corte láser", () => {
     expect(ligaRenglon({})).toBeNull()
     // sin nombre no hay liga (abriría el diseño de ejemplo)
     expect(ligaRenglon({ ...item, metadata: {} })).toBeNull()
+  })
+
+  it("sólo el taller dueño crea ofertas de un personalizado", () => {
+    const dueno = new Map<string, string | null>([["v1", "sel_hetna"], ["v2", null]])
+    expect(ofertasAjenas([{ variant_id: "v1", seller_id: "sel_hetna" }], dueno)).toEqual([])
+    expect(ofertasAjenas([{ variant_id: "v1", seller_id: "sel_otro" }], dueno)).toEqual(["v1"])
+    // sin dueño anotado, nadie
+    expect(ofertasAjenas([{ variant_id: "v2", seller_id: "sel_hetna" }], dueno)).toEqual(["v2"])
+    // otros productos, libres
+    expect(ofertasAjenas([{ variant_id: "v9", seller_id: "sel_otro" }], dueno)).toEqual([])
   })
 })

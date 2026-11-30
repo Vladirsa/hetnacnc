@@ -66,17 +66,21 @@ function copiarLimpio(req: MedusaRequest, metadata: Record<string, unknown> | un
   }
 }
 
-type InfoOferta = { personalizable: boolean; max: number; colores: InfoColores; personalizacion: ConfigPersonalizacion | null; soloPersonalizado: boolean }
+type InfoOferta = { personalizable: boolean; max: number; colores: InfoColores; personalizacion: ConfigPersonalizacion | null; soloPersonalizado: boolean; delDueno: boolean }
 
-/** Un producto que sólo se vende personalizado (metadata.personalizado_laser) no se compra por una oferta sin campos. */
-export function faltaConfigPersonalizada(info: Pick<InfoOferta, "personalizacion" | "soloPersonalizado"> | null): string | null {
-  if (info?.soloPersonalizado && !info.personalizacion?.campos?.length) return "Esta pieza se hace con tu nombre: elige la oferta que lo pide."
+/**
+ * Un producto que sólo se vende personalizado (metadata.personalizado_laser) sólo se compra por la
+ * oferta del taller dueño (metadata.seller_id) y con campos que pedir (un respaldo del gancho
+ * workflows/hooks/oferta-personalizado.ts, que no deja a otro taller crear ofertas).
+ */
+export function faltaConfigPersonalizada(info: Pick<InfoOferta, "personalizacion" | "soloPersonalizado" | "delDueno"> | null): string | null {
+  if (info?.soloPersonalizado && (!info.delDueno || !info.personalizacion?.campos?.some((c) => c.obligatorio))) return "Esta pieza se hace con tu nombre: elígela en la tienda HETNA."
   return null
 }
 
 async function productoDeOferta(req: MedusaRequest, offerId: string): Promise<InfoOferta | null> {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
-  const { data: ofertas } = await query.graph({ entity: "offer", fields: ["id", "product_id", "variant_id", "metadata"], filters: { id: offerId } as any })
+  const { data: ofertas } = await query.graph({ entity: "offer", fields: ["id", "product_id", "variant_id", "seller_id", "metadata"], filters: { id: offerId } as any })
   const oferta = (ofertas as any[])[0]
   if (!oferta?.product_id) return null
   const { data: productos } = await query.graph({ entity: "product", fields: ["id", "metadata", "variants.id", "variants.title"], filters: { id: oferta.product_id } })
@@ -93,6 +97,7 @@ async function productoDeOferta(req: MedusaRequest, offerId: string): Promise<In
     personalizacion: leerConfig(oferta.metadata?.personalizacion, hostsImagenes()),
     // (la oferta de otro taller sobre un adorno "con nombre" no trae los campos: no se vende por ahí)
     soloPersonalizado: m.personalizado_laser === true,
+    delDueno: typeof m.seller_id === "string" && m.seller_id === oferta.seller_id,
   }
 }
 

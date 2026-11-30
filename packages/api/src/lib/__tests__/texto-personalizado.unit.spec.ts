@@ -49,10 +49,15 @@ describe("colores por parte en piezas a dos colores", () => {
 
 describe("productos que sólo se venden personalizados", () => {
   it("la oferta sin campos de un adorno con nombre no se compra", () => {
-    expect(faltaConfigPersonalizada({ soloPersonalizado: true, personalizacion: null })).toMatch(/nombre/)
-    expect(faltaConfigPersonalizada({ soloPersonalizado: true, personalizacion: { campos: [] } as any })).toMatch(/nombre/)
-    expect(faltaConfigPersonalizada({ soloPersonalizado: true, personalizacion: { campos: [{ id: "nombre" }] } as any })).toBeNull()
-    expect(faltaConfigPersonalizada({ soloPersonalizado: false, personalizacion: null })).toBeNull()
+    const nombre = { campos: [{ id: "nombre", obligatorio: true }] } as any
+    expect(faltaConfigPersonalizada({ soloPersonalizado: true, delDueno: true, personalizacion: null })).toMatch(/nombre/)
+    expect(faltaConfigPersonalizada({ soloPersonalizado: true, delDueno: true, personalizacion: { campos: [] } as any })).toMatch(/nombre/)
+    // un campo opcional no basta
+    expect(faltaConfigPersonalizada({ soloPersonalizado: true, delDueno: true, personalizacion: { campos: [{ id: "x", obligatorio: false }] } as any })).toMatch(/nombre/)
+    // la oferta de otro taller, aunque pida campos, no
+    expect(faltaConfigPersonalizada({ soloPersonalizado: true, delDueno: false, personalizacion: nombre })).toMatch(/nombre/)
+    expect(faltaConfigPersonalizada({ soloPersonalizado: true, delDueno: true, personalizacion: nombre })).toBeNull()
+    expect(faltaConfigPersonalizada({ soloPersonalizado: false, delDueno: false, personalizacion: null })).toBeNull()
     expect(faltaConfigPersonalizada(null)).toBeNull()
   })
 })

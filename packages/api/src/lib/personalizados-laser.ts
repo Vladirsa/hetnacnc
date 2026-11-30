@@ -84,3 +84,17 @@ export function ligaRenglon(item: any, base = STORE_URL): string | null {
   if (!valores.some((v) => v.id === "nombre" && v.valor.trim())) return null
   return ligaDiseno(base, prod.herramienta_url, item?.variant?.metadata?.parametros, valores)
 }
+
+/** Las ofertas que no se pueden crear: variantes de un personalizado de otro taller. */
+export function ofertasAjenas(
+  ofertas: { variant_id?: string; seller_id?: string }[],
+  dueno: Map<string, string | null>,
+): string[] {
+  return ofertas
+    .filter((o) => {
+      if (!o.variant_id || !dueno.has(o.variant_id)) return false
+      const d = dueno.get(o.variant_id)
+      return !d || d !== o.seller_id
+    })
+    .map((o) => o.variant_id!)
+}

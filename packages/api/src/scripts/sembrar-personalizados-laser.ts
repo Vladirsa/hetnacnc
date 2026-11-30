@@ -6,7 +6,8 @@
 // Uso (en packages/api):
 //   ./node_modules/.bin/medusa exec ./src/scripts/sembrar-personalizados-laser.ts
 // CATEGORIA=handle: la categoría donde va (si no, una de regalos o decoración si existe).
-// Sólo la tienda HETNA lo puede vender (liga producto↔taller).
+// Sólo la tienda HETNA lo puede vender (liga producto↔taller, y el gancho workflows/hooks/oferta-personalizado.ts
+// que no deja a otro taller crear ofertas; el carrito también lo revisa).
 //
 // Es idempotente: un producto que ya existe actualiza su título, descripción y datos (y la foto si
 // cambió y la portada era la del script); un tamaño nuevo en el catálogo NO se agrega a un producto
@@ -138,7 +139,7 @@ export default async function sembrarPersonalizadosLaser({ container }: ExecArgs
       producto = result[0]
       logger.info(`[personalizados] ${d.handle}: creado`)
     }
-    // Sólo la tienda HETNA lo vende (liga producto↔taller de Mercur, como los servicios CAM): la
+    // Liga producto↔taller (para el panel; quien de verdad frena a otro taller es el gancho de ofertas): la
     // personalización y la liga al diseño viven en SU oferta; la de otro taller no pediría el nombre.
     {
       const link = container.resolve(ContainerRegistrationKeys.LINK)
