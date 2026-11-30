@@ -41,7 +41,7 @@ export const PICADO_INICIO: OpcionesPicado = { texto: "Día de Muertos", motivo:
 /** Con más celdas que esto, las figuras se separan (la hoja no queda medio vacía). */
 export const MAX_FIGURAS = 160
 
-const cacheHuecos = new Map<string, P[][]>()
+const cacheHuecos = new Map<string, P[][]>() // (las figuras no dependen de la letra)
 /** El hueco de la figura ya trasladado a (cx, cy): se arma una vez por figura y tamaño. */
 function huecoEn(m: MotivoPicado, cx: number, cy: number, s: number, puente: number): P[][] {
   const k = `${m}|${s}|${puente}`

@@ -8,7 +8,7 @@
 import { T } from "./idioma"
 
 export const MAX_CAMPOS = 8
-export const PERSONALIZACION_VACIA = { activa: false, dias: "", campos: [] }
+export const PERSONALIZACION_VACIA = { activa: false, dias: "", campos: [], cargo: "" }
 
 let contador = 0
 const nuevoId = () => `c${Date.now().toString(36)}${(contador++).toString(36)}`
@@ -24,6 +24,7 @@ export const PLANTILLAS_CAMPO = [
 export function faltaEnPersonalizacion(p) {
   if (!p?.activa) return ""
   if (!p.campos?.length) return "Agrega al menos un campo para personalizar, o desactiva la personalización."
+  if (String(p.cargo || "").trim() && !(Number(p.cargo) >= 0)) return "Revisa el cargo por personalizar: escribe sólo el monto en pesos."
   for (const [i, c] of p.campos.entries()) {
     if (!String(c.etiqueta || "").trim()) return `Ponle nombre al campo ${i + 1}.`
     if (c.tipo === "texto" && !(Number(c.max) >= 1)) return `Pon el máximo de caracteres de "${c.etiqueta}".`
@@ -100,7 +101,8 @@ function SubirImagen({ url, subir, cambiar, texto }) {
   )
 }
 
-export function EditorPersonalizacion({ valor, cambiar, subirImagen }) {
+/** conCargo: en "Publicar producto" se puede cobrar extra por personalizar (dos presentaciones). */
+export function EditorPersonalizacion({ valor, cambiar, subirImagen, conCargo = false }) {
   const p = valor || PERSONALIZACION_VACIA
   const poner = (c) => cambiar({ ...p, ...c })
   const ponerCampo = (i, c) => poner({ campos: p.campos.map((x, j) => (j === i ? { ...x, ...c } : x)) })
@@ -188,6 +190,18 @@ export function EditorPersonalizacion({ valor, cambiar, subirImagen }) {
               </div>
             </div>
           ))}
+          {conCargo && (
+            <div style={{ maxWidth: 360, marginTop: 14 }}>
+              <label style={S.label}><T>Cobrar extra por personalizar (opcional)</T></label>
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <span style={{ fontWeight: 700 }}>$</span>
+                <input style={S.input} inputMode="decimal" value={p.cargo || ""} onChange={(e) => poner({ cargo: e.target.value.replace(/[^0-9.]/g, "").slice(0, 10) })} placeholder="50" />
+              </div>
+              <p style={{ ...S.ayuda, margin: "6px 0 0" }}>
+                <T>Si pones un monto, el producto sale en dos presentaciones: «Sin personalizar» con tu precio y «Personalizado» con tu precio más este cargo. Sólo la personalizada pide los campos.</T>
+              </p>
+            </div>
+          )}
           <div style={{ maxWidth: 260, marginTop: 14 }}>
             <label style={S.label}><T>Días para elaborarlo (opcional)</T></label>
             <input style={S.input} inputMode="numeric" value={p.dias || ""} onChange={(e) => poner({ dias: e.target.value.replace(/\D/g, "").slice(0, 2) })} placeholder="3" />

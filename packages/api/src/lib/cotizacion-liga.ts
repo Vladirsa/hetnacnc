@@ -238,7 +238,7 @@ async function asegurarPedido(c, montoPagado: number, logger?: any) {
   }
 }
 
-async function negocioDe(id: string) {
+export async function negocioDe(id: string) {
   // codigo_referido viene de supabase/referidos.sql del Cotizador; si ese SQL
   // aún no se corre, se lee sin él.
   try {
@@ -250,7 +250,7 @@ async function negocioDe(id: string) {
   }
 }
 
-async function configDe(negocioId: string) {
+export async function configDe(negocioId: string) {
   const base = "nombre_comercial,telefono1,correo,logo_url,sitio_web,direccion"
   // `moneda` la agrega supabase/moneda_impuesto.sql; si no se corrió, MXN.
   for (const campos of [`${base},moneda`, base]) {
@@ -790,6 +790,11 @@ export async function registrarPago(paymentId: string, mpUserId: string | undefi
       throw e
     }
   }
+  // Venta de mostrador del punto de venta (lib/venta-mostrador-mp.ts)
+  const { leerReferenciaVenta, registrarPagoVenta } = require("./venta-mostrador-mp")
+  const ventaId = leerReferenciaVenta(pago?.external_reference) || (pago?.metadata?.venta_id ? String(pago.metadata.venta_id) : null)
+  if (ventaId) return registrarPagoVenta(paymentId, ventaId, logger)
+
   let cotId = leerReferenciaCot(pago?.external_reference)
   if (!cotId && pago?.metadata?.cotizacion_id) cotId = String(pago.metadata.cotizacion_id)
   if (!cotId) return null

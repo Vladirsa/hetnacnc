@@ -39,7 +39,7 @@ export const generadorListo = () => {
   return (process.env.PUBLICIDAD_BANNERS || "").toLowerCase() !== "off" && googleListo() && carpetasDrive().length > 0
 }
 
-export type BannerMes = { etiqueta: string; titulo: string; texto: string; boton: string; liga: string; busqueda?: string; tono: string }
+export type BannerMes = { etiqueta: string; titulo: string; texto: string; boton: string; liga: string; busqueda?: string; tono: string; cupon?: { codigo: string; condiciones: string } }
 export type FotoDrive = { id: string; nombre: string; mime: string }
 
 // ---------------------------------------------------------------------
@@ -115,10 +115,12 @@ export function htmlBanner(b: BannerMes, foto: string | null, fuentes: string) {
 html, body { width: ${W}px; height: ${H}px; overflow: hidden; }
 body { background: linear-gradient(120deg, ${c1}, ${c2}); color: #fff; font-family: "A5", sans-serif; position: relative; }
 .rueda { position: absolute; left: -120px; bottom: -160px; width: 420px; height: 420px; border-radius: 50%; border: 46px dashed rgba(255,255,255,0.10); }
-.texto { position: absolute; left: 64px; top: 0; bottom: 0; width: 620px; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.texto { position: absolute; left: 64px; top: 72px; bottom: 22px; width: 620px; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
 .etiqueta { font-family: "A8"; font-size: 20px; letter-spacing: 3px; text-transform: uppercase; opacity: .88; }
 .titulo { font-family: "A9"; font-size: ${tt}px; line-height: 1.02; letter-spacing: -1.5px; }
 .sub { font-size: 25px; line-height: 1.3; opacity: .94; max-width: 560px; }
+.cupon { font-size: 16px; line-height: 1.35; opacity: .95; max-width: 580px; }
+.cupon b { display: inline-block; border: 2px dashed rgba(255,255,255,.85); border-radius: 8px; padding: 2px 10px; margin-right: 8px; font-family: "A9"; font-size: 20px; letter-spacing: 1.5px; }
 .boton { margin-top: 10px; align-self: flex-start; background: #fff; color: #142033; font-family: "A8"; font-size: 23px; padding: 14px 28px; border-radius: 999px; }
 .marca { position: absolute; left: 64px; top: 34px; font-family: "A9"; font-size: 22px; letter-spacing: 1px; opacity: .95; }
 .marca b { color: #FFD9BF; }
@@ -132,6 +134,7 @@ body { background: linear-gradient(120deg, ${c1}, ${c2}); color: #fff; font-fami
   <div class="etiqueta">${esc(b.etiqueta)}</div>
   <div class="titulo">${esc(b.titulo)}</div>
   <div class="sub">${esc(b.texto)}</div>
+  ${b.cupon ? `<div class="cupon"><b>${esc(b.cupon.codigo)}</b>${esc(b.cupon.condiciones)}</div>` : ""}
   <div class="boton">${esc(b.boton)} →</div>
 </div>
 ${foto ? `<div class="foto"><img src="${esc(foto)}"></div>` : ""}
@@ -163,6 +166,21 @@ export async function fotosDeDrive(): Promise<FotoDrive[]> {
     }
   }
   return fotos
+}
+
+/** Foto de un producto publicado de la tienda que coincide con el banner (su palabra de búsqueda). */
+export async function fotoDeTienda(knex: any, b: BannerMes): Promise<string | null> {
+  const q = norm(b.busqueda || "").trim()
+  if (!q) return null
+  const fila = await knex("product")
+    .whereNull("deleted_at")
+    .where("status", "published")
+    .whereNotNull("thumbnail")
+    .whereRaw("lower(translate(title, 'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun')) like ?", [`%${q}%`])
+    .orderBy("created_at", "desc")
+    .first("thumbnail")
+  const url = String(fila?.thumbnail || "")
+  return /^https:\/\//.test(url) ? url : null
 }
 
 const tienda = (ruta: string, init: RequestInit = {}) =>
@@ -212,8 +230,21 @@ export async function generarBannersMes(scope: any, logger?: any, o: { forzar?: 
   const piezas: any[] = []
   try {
     for (const [i, b] of banners.entries()) {
-      const f = elegidas[i]
+      // Una foto de Drive sólo si tiene que ver con el banner (herramientas, resinas…);
+      // si no, la de un producto real de la tienda que coincide con el banner, o sin foto
+      const f = elegidas[i] && puntajeFoto(elegidas[i], b) > 0 ? elegidas[i] : null
+      if (!f) elegidas[i] = null
       let rutaFoto: string | null = null
+      if (!f) {
+        const url = await fotoDeTienda(knex, b).catch(() => null)
+        if (url) {
+          const r = await fetch(url, { signal: AbortSignal.timeout(30_000) }).catch(() => null)
+          if (r?.ok) {
+            rutaFoto = path.join(dir, `tienda-${i}.${/\.png(\?|$)/i.test(url) ? "png" : "jpg"}`)
+            fs.writeFileSync(rutaFoto, Buffer.from(await r.arrayBuffer()))
+          }
+        }
+      }
       if (f) {
         const buf = Buffer.from(await (await drive(`/files/${f.id}?alt=media&supportsAllDrives=true`)).arrayBuffer())
         rutaFoto = path.join(dir, `foto-${i}.${f.mime.split("/")[1] === "jpeg" ? "jpg" : f.mime.split("/")[1]}`)
@@ -238,6 +269,6 @@ export async function generarBannersMes(scope: any, logger?: any, o: { forzar?: 
     T_CONFIG_S,
     JSON.stringify({ mes, ids: elegidas.filter(Boolean).map((f: any) => f.id) }),
   ])
-  logger?.info?.(`[publicidad-banners] ${mes}: ${piezas.length} banners con fotos de Drive (${elegidas.map((f: any) => f?.nombre || "sin foto").join(", ")})`)
+  logger?.info?.(`[publicidad-banners] ${mes}: ${piezas.length} banners con fotos de Drive (${elegidas.map((f: any) => f?.nombre || "foto de la tienda o sin foto").join(", ")})`)
   return { hecho: true, mes, piezas: piezas.length }
 }
