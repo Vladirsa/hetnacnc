@@ -4,7 +4,7 @@ import { OfferDTO } from '@mercurjs/types';
 
 import { sdk } from '../client';
 import { getAuthHeaders } from './cookies';
-import { CACHE_TAGS, getGlobalCacheOptions } from './cache-tags';
+import { CACHE_TAGS, getGlobalCacheOptions, getScopedCacheOptions } from './cache-tags';
 import { getRegion } from './regions';
 import { productoEn } from '@/i18n/datos';
 import { idiomaServidor } from '@/i18n/servidor';
@@ -53,10 +53,9 @@ export const listOffers = async ({
       ? await getRegion(countryCode)
       : null;
 
-  const next = getGlobalCacheOptions(
-    CACHE_TAGS.offers,
-    productId ? CACHE_TAGS.productOffers(productId) : undefined
-  );
+  const next = productId
+    ? getScopedCacheOptions(CACHE_TAGS.productOffers(productId))
+    : getGlobalCacheOptions(CACHE_TAGS.offers);
 
   return (
     sdk.store.offers.query({
@@ -97,7 +96,7 @@ export const retrieveOffer = async (
       fetchOptions: {
         headers: { ...(await getAuthHeaders()) },
         cache: 'force-cache',
-        next: getGlobalCacheOptions(CACHE_TAGS.offers, CACHE_TAGS.offer(id)),
+        next: getScopedCacheOptions(CACHE_TAGS.offer(id)),
       },
     } as never) as unknown as Promise<{ offer: OfferDTO }>
   )

@@ -82,6 +82,24 @@ export default async function storefrontCacheRevalidateHandler({
     return
   }
 
+  // Las etiquetas globales ("products", "offers") tiran el caché de TODO el
+  // catálogo (listados). En una edición o un cambio de existencias basta con la
+  // ficha de ese producto: las globales se mandan como mucho cada 10 minutos.
+  // Altas, publicaciones y rechazos sí las mandan de inmediato.
+  const inmediato = !/\.updated$/.test(event.name)
+  const enviarYa = [...tagSet].filter((t) => inmediato || !GLOBALES.has(t))
+  const globalesDiferidas = [...tagSet].filter((t) => !inmediato && GLOBALES.has(t))
+  if (globalesDiferidas.length) diferirGlobales(globalesDiferidas, url, secret)
+  if (enviarYa.length) await mandar(url, secret, enviarYa)
+}
+
+const GLOBALES = new Set(["products", "offers"])
+const VENTANA_MS = 10 * 60 * 1000
+const pendientes = new Set<string>()
+let ultimoGlobal = 0
+let temporizador: ReturnType<typeof setTimeout> | null = null
+
+async function mandar(url: string, secret: string, tags: string[]) {
   try {
     await fetch(url, {
       method: "POST",
@@ -89,11 +107,26 @@ export default async function storefrontCacheRevalidateHandler({
         "Content-Type": "application/json",
         "x-revalidate-secret": secret,
       },
-      body: JSON.stringify({ tags: [...tagSet] }),
+      body: JSON.stringify({ tags }),
     })
   } catch (error) {
     console.error("[storefront-cache-revalidate] revalidation failed:", error)
   }
+}
+
+/** Junta las globales y las manda una vez por ventana (exportada para probarla). */
+export function diferirGlobales(tags: string[], url: string, secret: string, ahora = Date.now()) {
+  tags.forEach((t) => pendientes.add(t))
+  if (temporizador) return
+  const espera = Math.max(0, ultimoGlobal + VENTANA_MS - ahora)
+  temporizador = setTimeout(() => {
+    temporizador = null
+    ultimoGlobal = Date.now()
+    const lote = [...pendientes]
+    pendientes.clear()
+    if (lote.length) void mandar(url, secret, lote)
+  }, espera)
+  ;(temporizador as any).unref?.()
 }
 
 export const config: SubscriberConfig = {

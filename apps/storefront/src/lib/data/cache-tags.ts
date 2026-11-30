@@ -32,3 +32,15 @@ export const getGlobalCacheOptions = (
   const tags = scoped ? [base, scoped] : [base];
   return { revalidate: false, tags };
 };
+
+/**
+ * Caché de UNA ficha (un producto, sus ofertas, una oferta): sólo con su
+ * etiqueta propia, sin la global. Así, cuando cambia un producto, se renueva
+ * sólo ese y no se tira el caché de todo el catálogo (antes cada venta o ajuste
+ * de existencias de cualquier producto dejaba todas las fichas en ~1 s de nuevo).
+ * Se renueva sola cada hora por si algún aviso se pierde.
+ */
+export const getScopedCacheOptions = (tag: string): { revalidate: number; tags: string[] } => ({
+  revalidate: 3600,
+  tags: [tag],
+});

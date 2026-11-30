@@ -8,7 +8,7 @@ import { SortOptions } from '@/types/product';
 
 import { sdk } from '../client';
 import { getAuthHeaders } from './cookies';
-import { CACHE_TAGS, getGlobalCacheOptions } from './cache-tags';
+import { CACHE_TAGS, getGlobalCacheOptions, getScopedCacheOptions } from './cache-tags';
 import { getRegion, retrieveRegion } from './regions';
 import { localizarProducto, localizarProductos } from '@/i18n/datos';
 
@@ -136,7 +136,11 @@ export const listProducts = async ({
       fetchOptions: {
         headers: { ...auth },
         cache: 'force-cache',
-        next: getGlobalCacheOptions(CACHE_TAGS.products),
+        // Una sola ficha (por handle): caché propio; listados: el global
+        next:
+          queryParams?.handle?.length === 1 && !category_id && !collection_id
+            ? getScopedCacheOptions(CACHE_TAGS.product(String(queryParams.handle[0])))
+            : getGlobalCacheOptions(CACHE_TAGS.products),
       },
     } as never) as unknown as Promise<{ products: HttpTypes.StoreProduct[]; count: number }>
   )
@@ -224,10 +228,7 @@ export const listProductsWithSort = async ({
 };
 
 export const getProductByHandle = async (handle: string, regionId: string) => {
-  const next = getGlobalCacheOptions(
-    CACHE_TAGS.products,
-    CACHE_TAGS.product(handle)
-  );
+  const next = getScopedCacheOptions(CACHE_TAGS.product(handle));
 
   return (
     sdk.store.products.query({
