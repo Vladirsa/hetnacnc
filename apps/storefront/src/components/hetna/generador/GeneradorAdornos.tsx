@@ -4,7 +4,8 @@
 // los apellidos (uno por renglón) y sale una pieza por familia, con el texto en la
 // capa de grabado. Para quien no sabe diseñar. Motor: lib/generador/adornosApellido.ts.
 import { T } from "@/components/hetna/i18n/Idioma"
-import { useDeferredValue, useMemo, useState } from "react"
+import { useDeferredValue, useEffect, useMemo, useState } from "react"
+import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 
 import { CampoNum, Opciones, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
 import { Estudio2D } from "@/components/hetna/estudio/Estudio2D"
@@ -12,6 +13,8 @@ import { ADORNO_INICIO, ADORNOS_CALADO, CALADO_INICIO, FORMAS_ADORNO, MARCOS_CAL
 import { extruirEn } from "@/lib/generador/contornos"
 import { FUENTES } from "@/lib/generador/fuentes"
 import { mallaSTL } from "@/lib/generador/vectores"
+import { personalizadoALaVenta } from "@/lib/data/personalizados"
+import { ADORNO_CALADO_PERSONALIZADO, idDeOpcion } from "@/lib/impresion/personalizados-laser"
 
 import { useFuente } from "./useFuente"
 
@@ -35,6 +38,32 @@ export function GeneradorAdornos({ cabecera }: { cabecera?: React.ReactNode }) {
   const [ancho, setAncho] = useState(String(ADORNO_INICIO.ancho))
   const [grosor, setGrosor] = useState("3")
   const { fuente, error } = useFuente(letra)
+  // Un diseño que llega en la dirección (la liga del pedido de un adorno comprado, o "compartir"):
+  // ?nombre=Rivera&marco=Corazón&adorno=Copos&letra=Pacifico&ancho=90 (opciones por id o por nombre)
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    const nombre = q.get("nombre")
+    if (!nombre) return
+    setEstilo("calado")
+    setApellidos(nombre.slice(0, 120))
+    const m = idDeOpcion(MARCOS_CALADO, q.get("marco"))
+    const a = idDeOpcion(ADORNOS_CALADO, q.get("adorno"))
+    const l = idDeOpcion(LETRAS.map((f) => ({ id: f.id, nombre: f.nombre })), q.get("letra"))
+    const w = Number(q.get("ancho"))
+    if (m) setMarco(m)
+    if (a) setAdorno(a)
+    if (l) setLetraCalado(l)
+    if (Number.isFinite(w) && w >= 50 && w <= 400) setAncho(String(w))
+  }, [])
+  // "Comprarlo hecho": sólo si el adorno ya está a la venta en la tienda
+  const [aLaVenta, setALaVenta] = useState(false)
+  useEffect(() => {
+    let vivo = true
+    personalizadoALaVenta(ADORNO_CALADO_PERSONALIZADO.handle).then((v) => vivo && setALaVenta(v)).catch(() => {})
+    return () => {
+      vivo = false
+    }
+  }, [])
 
   const lineas = apellidos.split("\n").map((a) => a.trim()).filter(Boolean)
   const sobran = lineas.length > MAX_APELLIDOS
@@ -59,6 +88,11 @@ export function GeneradorAdornos({ cabecera }: { cabecera?: React.ReactNode }) {
           <T>{estilo === "calado" ? "El nombre se corta de lado a lado dentro del marco, en letra cursiva. Todo sale de una pieza." : "El texto se graba sobre la forma; arriba y abajo van los renglones chicos."}</T>
         </span>
       </Seccion>
+      {estilo === "calado" && aLaVenta && (
+        <LocalizedClientLink href={`/products/${ADORNO_CALADO_PERSONALIZADO.handle}`} className="rounded-[10px] bg-[#C2560A] px-3 py-2.5 text-center text-[14px] font-semibold text-white hover:bg-[#A9480A]">
+          <T>¿No tienes láser? Cómpralo hecho con tu nombre</T>
+        </LocalizedClientLink>
+      )}
       {estilo === "calado" ? (
         <>
           <Seccion titulo="Marco">

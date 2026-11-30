@@ -1,0 +1,147 @@
+[
+  {
+    "handle": "adorno-navideno-calado-con-nombre",
+    "titulo": "Adorno navideño calado con nombre",
+    "resumen": "Esfera de MDF con el nombre o el apellido calado de lado a lado y apoyado en el marco. Elige el tamaño, escribe el nombre (o dos renglones separados con /) y el diseño; lo cortamos en láser y te lo enviamos.",
+    "etiquetas": [
+      "adorno navideño con nombre",
+      "esfera con nombre",
+      "navidad",
+      "regalo",
+      "personalizado",
+      "MDF"
+    ],
+    "herramienta_url": "/disenar/adornos-apellido",
+    "material": "MDF de 3 mm",
+    "dias": 3,
+    "foto": "fotos/adorno-navideno-calado-con-nombre.png",
+    "max_texto": 16,
+    "campos": [
+      {
+        "id": "nombre",
+        "tipo": "texto",
+        "etiqueta": "Nombre o apellido",
+        "ayuda": "Como quieres que se lea. Para dos renglones sepáralos con / (Fernanda & / Alejandro).",
+        "obligatorio": true,
+        "max": 16,
+        "caracteres": "latinos"
+      },
+      {
+        "id": "marco",
+        "tipo": "opcion",
+        "etiqueta": "Marco",
+        "obligatorio": true,
+        "opciones": [
+          {
+            "nombre": "Aro"
+          },
+          {
+            "nombre": "Gota"
+          },
+          {
+            "nombre": "Copo"
+          },
+          {
+            "nombre": "Corona de hojas"
+          },
+          {
+            "nombre": "Corazón"
+          },
+          {
+            "nombre": "Huella (mascota)"
+          }
+        ]
+      },
+      {
+        "id": "adorno",
+        "tipo": "opcion",
+        "etiqueta": "Adorno",
+        "obligatorio": true,
+        "opciones": [
+          {
+            "nombre": "Sin adorno"
+          },
+          {
+            "nombre": "Copos"
+          },
+          {
+            "nombre": "Moño"
+          },
+          {
+            "nombre": "Hojas"
+          },
+          {
+            "nombre": "Estrellas"
+          }
+        ]
+      },
+      {
+        "id": "letra",
+        "tipo": "opcion",
+        "etiqueta": "Letra",
+        "obligatorio": true,
+        "opciones": [
+          {
+            "nombre": "Pacifico"
+          },
+          {
+            "nombre": "Lobster"
+          },
+          {
+            "nombre": "Dancing Script"
+          },
+          {
+            "nombre": "Kaushan"
+          },
+          {
+            "nombre": "Anton"
+          },
+          {
+            "nombre": "Cinzel"
+          }
+        ]
+      }
+    ],
+    "tamanos": [
+      {
+        "valor": "Chico (7 cm)",
+        "ancho": 70,
+        "precio": 60,
+        "corte_mm": 961,
+        "perforaciones": 19,
+        "medidas_mm": [
+          70,
+          86,
+          3
+        ],
+        "letra_min_mm": 5.9
+      },
+      {
+        "valor": "Mediano (9 cm)",
+        "ancho": 90,
+        "precio": 80,
+        "corte_mm": 1369,
+        "perforaciones": 17,
+        "medidas_mm": [
+          90,
+          109,
+          3
+        ],
+        "letra_min_mm": 7.1
+      },
+      {
+        "valor": "Grande (12 cm)",
+        "ancho": 120,
+        "precio": 100,
+        "corte_mm": 1959,
+        "perforaciones": 21,
+        "medidas_mm": [
+          120,
+          142,
+          3
+        ],
+        "letra_min_mm": 9
+      }
+    ]
+  }
+]

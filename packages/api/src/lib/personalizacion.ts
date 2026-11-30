@@ -28,12 +28,15 @@ export type CampoPersonalizacion = {
   ayuda?: string
   obligatorio: boolean
   max?: number // texto: caracteres
+  caracteres?: "latinos" // texto: sólo letras que trae cualquier tipografía latina (para cortar el texto, sin emojis)
   imagen?: string // referencia
   opciones?: OpcionCampo[] // opcion
 }
 export type ConfigPersonalizacion = { campos: CampoPersonalizacion[]; dias?: number }
 export type ValorPersonalizado = { id: string; tipo: TipoCampo; etiqueta: string; valor: string; nombre?: string }
 
+/** Letras, números y signos de las tipografías latinas (ASCII imprimible, acentos, ñ, ¡ ¿). */
+export const CARACTERES_LATINOS = /^[ -~\u00A1\u00BF\u00C0-\u00FF\u2018\u2019]+$/
 export const MAX_CAMPOS = 8
 export const MAX_OPCIONES = 12
 export const MAX_TEXTO_CAMPO = 120
@@ -96,6 +99,7 @@ export function leerConfig(crudo: unknown, hosts: string[] = []): ConfigPersonal
     if (tipo === "texto") {
       const max = Math.round(Number(f.max))
       campo.max = Number.isFinite(max) && max >= 1 ? Math.min(max, MAX_TEXTO_CAMPO) : 30
+      if (f.caracteres === "latinos") campo.caracteres = "latinos"
     }
     if (tipo === "opcion") {
       const opciones: OpcionCampo[] = []
@@ -148,6 +152,7 @@ export function revisarPersonalizacion(config: ConfigPersonalizacion | null, ent
         continue
       }
       if (t.length > (c.max || 30)) return { ok: false, error: `"${c.etiqueta}" puede tener hasta ${c.max} caracteres.` }
+      if (c.caracteres === "latinos" && !CARACTERES_LATINOS.test(t)) return { ok: false, error: `"${c.etiqueta}" sólo puede llevar letras, números y signos comunes (sin emojis ni símbolos especiales).` }
       valores.push({ id: c.id, tipo: "texto", etiqueta: c.etiqueta, valor: t })
     } else if (c.tipo === "opcion") {
       const t = limpiarTexto(v, 60)

@@ -43,6 +43,13 @@ function PedidoPersonalizado({ data }) {
               <span style={{ color: "#6B675C" }}><T>{k}</T>:</span> <b>{v}</b>
             </div>
           ))}
+          {p.diseno ? (
+            <div style={{ fontSize: 14, marginTop: 4 }}>
+              <a href={p.diseno} target="_blank" rel="noopener noreferrer" style={{ color: "#C2560A", fontWeight: 600 }}>
+                ✂ <T>Abrir el diseño para cortar</T>
+              </a>
+            </div>
+          ) : null}
           {(p.archivos || []).map((a, n) => (
             <div key={n} style={{ fontSize: 14, marginTop: 4 }}>
               <a href={a.url} target="_blank" rel="noopener noreferrer" style={{ color: "#C2560A", fontWeight: 600 }}>

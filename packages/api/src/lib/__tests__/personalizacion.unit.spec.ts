@@ -65,4 +65,15 @@ describe("personalización de productos", () => {
   it("al leer un renglón guardado descarta lo que no tiene forma válida", () => {
     expect(leerValores([{ id: "a", tipo: "texto", etiqueta: "Nombre", valor: "Ana" }, { tipo: "imagen", etiqueta: "Logo", valor: "otra/carpeta.png" }, "x"])).toEqual([{ id: "a", tipo: "texto", etiqueta: "Nombre", valor: "Ana" }])
   })
+
+  it("un texto con caracteres latinos no acepta emojis ni símbolos raros, sí acentos, ñ, & y /", () => {
+    const adorno = leerConfig({ campos: [{ id: "nombre", tipo: "texto", etiqueta: "Nombre", max: 16, caracteres: "latinos" }] })!
+    expect(adorno.campos[0].caracteres).toBe("latinos")
+    for (const ok of ["Familia Núñez", "Fernanda & / Ale", "O'Brien", "¡Feliz!"]) expect(revisarPersonalizacion(adorno, { nombre: ok }).ok).toBe(true)
+    for (const no of ["Ana 🎉", "Ana ❤️", "李", "Ana\u200b"]) expect(revisarPersonalizacion(adorno, { nombre: no }).ok).toBe(false)
+    // sin la marca, el texto acepta lo que sea (como antes)
+    const libre = leerConfig({ campos: [{ id: "nombre", tipo: "texto", etiqueta: "Nombre", max: 16, caracteres: "otra" }] })!
+    expect(libre.campos[0].caracteres).toBeUndefined()
+    expect(revisarPersonalizacion(libre, { nombre: "Ana 🎉" }).ok).toBe(true)
+  })
 })
