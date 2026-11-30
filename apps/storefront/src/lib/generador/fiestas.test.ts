@@ -20,10 +20,10 @@ const fuente = (id = "pacifico", peso = 400) => { const b = readFileSync(rutaDe(
 
 test("las temporadas salen de la que viene a la más lejana", () => {
   const orden = temporadasEnOrden(new Date(2026, 10, 29)).map((t) => t.id)
-  assert.deepEqual(orden.slice(0, 3), ["anio-nuevo", "reyes", "san-valentin"])
+  assert.deepEqual(orden.slice(0, 4), ["guadalupe", "anio-nuevo", "reyes", "san-valentin"])
   assert.equal(temporadasEnOrden(new Date(2027, 0, 2))[0].id, "reyes")
   // el Año Nuevo lleva el año que viene
-  assert.equal(temporadasEnOrden(new Date(2026, 10, 29))[0].texto, "Feliz / 2027")
+  assert.equal(temporadasEnOrden(new Date(2026, 10, 29)).find((t) => t.id === "anio-nuevo")!.texto, "Feliz / 2027")
   assert.equal(temporadasEnOrden(new Date(2027, 0, 1))[0].texto, "Feliz / 2027")
   assert.equal(temporadasEnOrden(new Date(2027, 0, 2)).find((t) => t.id === "anio-nuevo")!.texto, "Feliz / 2028")
   assert.ok(orden.indexOf("cumple") > orden.indexOf("madres"), "las de todo el año van al final")
