@@ -270,6 +270,39 @@ export async function subirCsd(token: string | undefined, archivos: Record<strin
   return estadoCfdi(token)
 }
 
+// ── Ventas de mostrador (Punto de venta del Cotizador) ─────────────────
+// Una venta de mostrador (ventas_mostrador + venta_mostrador_items, ver
+// supabase/punto_venta.sql en el Cotizador) se factura con sus partidas: cada
+// una con su precio sin impuesto (si el taller capturó precios con impuesto
+// incluido, se le quita), el descuento repartido en proporción y sin IVA las
+// que el taller marcó sin impuesto (objeto de impuesto 01). La forma de pago
+// sale de cómo se cobró. Pura (se prueba).
+export type ConceptoCfdi = { descripcion: string; cantidad: number; precio: number; tasa: number }
+export const FORMA_PAGO_VENTA: Record<string, string> = { efectivo: "01", tarjeta: "04", transferencia: "03" }
+const r6 = (n: number) => Math.round(n * 1e6) / 1e6
+
+export function conceptosDeVenta(venta: any, items: any[]): { conceptos: ConceptoCfdi[]; subtotal: number; iva: number } {
+  const tasa = Math.max(0, Math.min(100, Number(venta?.impuesto_pct) || 0)) / 100
+  const conImpuesto = venta?.precios_con_impuesto === true
+  const bruto = items.reduce((s, i) => s + (Number(i.importe) || 0), 0)
+  const desc = Math.min(Math.max(Number(venta?.descuento) || 0, 0), bruto)
+  const factor = bruto > 0 ? (bruto - desc) / bruto : 0
+  const conceptos: ConceptoCfdi[] = []
+  let subtotal = 0
+  let iva = 0
+  for (const i of items) {
+    const cantidad = Number(i.cantidad) || 1
+    const neto = (Number(i.importe) || 0) * factor
+    if (neto <= 0) continue
+    const t = i.aplica_impuesto === false ? 0 : tasa
+    const base = conImpuesto && t > 0 ? neto / (1 + t) : neto
+    conceptos.push({ descripcion: limpio(i.nombre, 1000) || "Producto", cantidad, precio: r6(base / cantidad), tasa: t })
+    subtotal += base
+    iva += base * t
+  }
+  return { conceptos, subtotal: r2(subtotal), iva: r2(iva) }
+}
+
 // ── Emitir ─────────────────────────────────────────────────────────────
 // Un pedido sólo se timbra una vez a la vez: con dos clics seguidos (o dos
 // pestañas) las dos peticiones pasaban la revisión de "ya tiene factura" antes
@@ -278,7 +311,7 @@ export async function subirCsd(token: string | undefined, archivos: Record<strin
 const timbrando = new Set<string>()
 
 export async function emitirFactura(token: string | undefined, b: Record<string, any>, logger?: any) {
-  const llaveCandado = String(b?.pedido_id || "")
+  const llaveCandado = String(b?.pedido_id || b?.venta_id || "")
   if (llaveCandado && timbrando.has(llaveCandado)) {
     throw new ErrorSuscripcion("Esta factura ya se está emitiendo. Espera unos segundos.", 409)
   }
@@ -314,12 +347,26 @@ async function emitirFacturaUnaVez(token: string | undefined, b: Record<string, 
   if (cp.length !== 5) throw new ErrorSuscripcion("El código postal fiscal del cliente debe tener 5 dígitos.")
   if (!REGIMENES[regimen]) throw new ErrorSuscripcion("Elige el régimen fiscal del cliente.")
 
-  // Pedido y su cotización (del taller)
-  const pedidoId = String(b.pedido_id || "")
-  if (!/^[0-9a-f-]{36}$/i.test(pedidoId)) throw new ErrorSuscripcion("Elige el pedido a facturar.")
-  const ped = (await supa<any[]>(`/rest/v1/pedidos?id=eq.${pedidoId}&negocio_id=eq.${n.id}&select=id,folio,cotizacion_id,cliente_id,total&limit=1`))[0]
-  if (!ped) throw new ErrorSuscripcion("No encontramos ese pedido.", 404)
-  let previas = await supa<any[]>(`/rest/v1/cfdi_emitidos?pedido_id=eq.${pedidoId}&estado=neq.cancelada&modo=eq.${modo}&select=id,uuid,estado,facturapi_id`)
+  // Lo que se factura: un pedido (con su cotización) o una venta de mostrador
+  const ventaId = String(b.venta_id || "")
+  const esVenta = !!ventaId
+  let ped: any = null
+  let venta: any = null
+  if (esVenta) {
+    if (!/^[0-9a-f-]{36}$/i.test(ventaId)) throw new ErrorSuscripcion("Elige la venta a facturar.")
+    venta = (
+      await supa<any[]>(`/rest/v1/ventas_mostrador?id=eq.${ventaId}&negocio_id=eq.${n.id}&select=id,folio,cliente_id,total,estado,metodo,descuento,impuesto_pct,precios_con_impuesto&limit=1`)
+    )[0]
+    if (!venta) throw new ErrorSuscripcion("No encontramos esa venta.", 404)
+    if (venta.estado !== "pagada") throw new ErrorSuscripcion("Esa venta está cancelada: no se puede facturar.", 409)
+  } else {
+    const pedidoId = String(b.pedido_id || "")
+    if (!/^[0-9a-f-]{36}$/i.test(pedidoId)) throw new ErrorSuscripcion("Elige el pedido a facturar.")
+    ped = (await supa<any[]>(`/rest/v1/pedidos?id=eq.${pedidoId}&negocio_id=eq.${n.id}&select=id,folio,cotizacion_id,cliente_id,total&limit=1`))[0]
+    if (!ped) throw new ErrorSuscripcion("No encontramos ese pedido.", 404)
+  }
+  const filtroDoc = esVenta ? `venta_id=eq.${venta.id}` : `pedido_id=eq.${ped.id}`
+  let previas = await supa<any[]>(`/rest/v1/cfdi_emitidos?${filtroDoc}&estado=neq.cancelada&modo=eq.${modo}&select=id,uuid,estado,facturapi_id`)
   if (previas.some((p) => p.estado === "cancelacion_pendiente")) {
     const llavePrev = await llaveDe(reg, modo)
     const estados = await Promise.all(previas.map((p) => (p.estado === "cancelacion_pendiente" ? refrescarCancelacion(p, llavePrev) : p.estado)))
@@ -328,10 +375,10 @@ async function emitirFacturaUnaVez(token: string | undefined, b: Record<string, 
   // Ya no se acepta "forzar" desde el cliente: para otra factura, cancelar
   // primero o sustituirla (motivo 01).
   const anterior = sustituye ? previas.find((p) => p.id === sustituye && p.estado !== "cancelacion_pendiente") : null
-  if (sustituye && !anterior?.uuid) throw new ErrorSuscripcion("La factura a sustituir no es una factura vigente de este pedido.", 409)
+  if (sustituye && !anterior?.uuid) throw new ErrorSuscripcion(`La factura a sustituir no es una factura vigente de ${esVenta ? "esta venta" : "este pedido"}.`, 409)
   if (anterior) previas = previas.filter((p) => p.id !== anterior.id)
-  if (previas.length) throw new ErrorSuscripcion("Este pedido ya tiene una factura vigente. Cancélala primero si necesitas otra.", 409)
-  const cot = ped.cotizacion_id
+  if (previas.length) throw new ErrorSuscripcion(`${esVenta ? "Esta venta" : "Este pedido"} ya tiene una factura vigente. Cancélala primero si necesitas otra.`, 409)
+  const cot = ped?.cotizacion_id
     ? (await supa<any[]>(`/rest/v1/cotizaciones?id=eq.${ped.cotizacion_id}&select=id,descuento_pct,descuento_fijo,iva_pct,costo_envio,subtotal,total&limit=1`))[0]
     : null
   const items = cot ? await supa<any[]>(`/rest/v1/cotizacion_items?cotizacion_id=eq.${cot.id}&select=nombre_producto,descripcion,cantidad,precio_unitario,descuento_item_pct,subtotal&order=orden.asc`) : []
@@ -347,7 +394,7 @@ async function emitirFacturaUnaVez(token: string | undefined, b: Record<string, 
     cantidad: Number(i.cantidad) || 1,
     importe: Number(i.subtotal) || (Number(i.cantidad) || 1) * (Number(i.precio_unitario) || 0) * (1 - (Number(i.descuento_item_pct) || 0) / 100),
   }))
-  if (!conceptos.length) {
+  if (!conceptos.length && !esVenta) {
     const total = Number(ped.total) || 0
     conceptos = [{ descripcion: `Pedido ${ped.folio}`, cantidad: 1, importe: r2(total / (1 + tasa)) }]
   }
@@ -355,6 +402,19 @@ async function emitirFacturaUnaVez(token: string | undefined, b: Record<string, 
   const descuento = cot ? suma * (Number(cot.descuento_pct) || 0) / 100 + (Number(cot.descuento_fijo) || 0) : 0
   const factor = suma > 0 ? Math.max(0, (suma - descuento) / suma) : 1
   if (cot && Number(cot.costo_envio) > 0) conceptos.push({ descripcion: "Envío", cantidad: 1, importe: Number(cot.costo_envio) / factor })
+
+  // Partidas finales para Facturapi (precio sin impuesto por pieza y su IVA)
+  let partidas: ConceptoCfdi[]
+  let totalesVenta: { subtotal: number; iva: number } | null = null
+  if (esVenta) {
+    const its = await supa<any[]>(`/rest/v1/venta_mostrador_items?venta_id=eq.${venta.id}&select=nombre,cantidad,precio_unitario,aplica_impuesto,importe&order=orden.asc`)
+    const cv = conceptosDeVenta(venta, its)
+    if (!cv.conceptos.length) throw new ErrorSuscripcion("La venta no tiene partidas con importe para facturar.")
+    partidas = cv.conceptos
+    totalesVenta = { subtotal: cv.subtotal, iva: cv.iva }
+  } else {
+    partidas = conceptos.filter((c) => c.importe > 0).map((c) => ({ descripcion: c.descripcion || "Servicio de maquinado CNC", cantidad: c.cantidad, precio: r2((c.importe * factor) / c.cantidad), tasa }))
+  }
 
   const cuerpo = {
     customer: {
@@ -364,21 +424,20 @@ async function emitirFacturaUnaVez(token: string | undefined, b: Record<string, 
       address: { zip: cp },
       ...(correo ? { email: correo } : {}),
     },
-    items: conceptos
-      .filter((c) => c.importe > 0)
-      .map((c) => ({
-        quantity: c.cantidad,
-        product: {
-          description: c.descripcion || "Servicio de maquinado CNC",
-          product_key: claveProducto,
-          unit_key: claveUnidad,
-          price: r2((c.importe * factor) / c.cantidad),
-          tax_included: false,
-          taxes: [{ type: "IVA", rate: tasa }],
-        },
-      })),
+    items: partidas.map((c) => ({
+      quantity: c.cantidad,
+      product: {
+        description: c.descripcion,
+        product_key: claveProducto,
+        unit_key: claveUnidad,
+        price: c.precio,
+        tax_included: false,
+        // sin impuesto: "no objeto de impuesto" (01)
+        ...(c.tasa > 0 ? { taxes: [{ type: "IVA", rate: c.tasa }] } : { taxes: [], taxability: "01" }),
+      },
+    })),
     use: uso,
-    payment_form: /^\d{2}$/.test(String(b.forma_pago || "")) ? String(b.forma_pago) : "03",
+    payment_form: /^\d{2}$/.test(String(b.forma_pago || "")) ? String(b.forma_pago) : esVenta ? FORMA_PAGO_VENTA[venta.metodo] || "01" : "03",
     payment_method: b.metodo_pago === "PPD" ? "PPD" : "PUE",
     series: cfg.serie || "A",
     currency: "MXN",
@@ -396,9 +455,10 @@ async function emitirFacturaUnaVez(token: string | undefined, b: Record<string, 
 
   const fila = {
     negocio_id: n.id,
-    pedido_id: ped.id,
+    pedido_id: ped?.id || null,
+    ...(esVenta ? { venta_id: venta.id } : {}),
     cotizacion_id: cot?.id || null,
-    cliente_id: ped.cliente_id || null,
+    cliente_id: (esVenta ? venta.cliente_id : ped.cliente_id) || null,
     facturapi_id: inv.id,
     uuid: inv.uuid || null,
     serie: inv.series || cuerpo.series,
@@ -406,8 +466,8 @@ async function emitirFacturaUnaVez(token: string | undefined, b: Record<string, 
     receptor_rfc: rfc,
     receptor_nombre: razon,
     receptor_correo: correo || null,
-    subtotal: r2(Number(inv.total || 0) / (1 + tasa)),
-    iva: r2(Number(inv.total || 0) - Number(inv.total || 0) / (1 + tasa)),
+    subtotal: totalesVenta ? totalesVenta.subtotal : r2(Number(inv.total || 0) / (1 + tasa)),
+    iva: totalesVenta ? r2(Number(inv.total || 0) - totalesVenta.subtotal) : r2(Number(inv.total || 0) - Number(inv.total || 0) / (1 + tasa)),
     total: Number(inv.total || 0),
     modo,
     extra,
@@ -426,11 +486,12 @@ async function emitirFacturaUnaVez(token: string | undefined, b: Record<string, 
     )
     if (!guardada && intento < 3) await new Promise((r) => setTimeout(r, 1000 * intento))
   }
-  if (!guardada) logger?.error?.(`[cfdi] CFDI TIMBRADO SIN REGISTRO: facturapi=${inv.id} uuid=${inv.uuid || "?"} negocio=${n.id} pedido=${ped.id}. Regístralo a mano en cfdi_emitidos.`)
+  if (!guardada) logger?.error?.(`[cfdi] CFDI TIMBRADO SIN REGISTRO: facturapi=${inv.id} uuid=${inv.uuid || "?"} negocio=${n.id} ${esVenta ? `venta=${venta.id}` : `pedido=${ped.id}`}. Regístralo a mano en cfdi_emitidos.`)
 
   // Datos fiscales del cliente para la próxima vez
-  if (ped.cliente_id) {
-    supa(`/rest/v1/clientes?id=eq.${ped.cliente_id}`, {
+  const clienteFiscal = esVenta ? venta.cliente_id : ped.cliente_id
+  if (clienteFiscal) {
+    supa(`/rest/v1/clientes?id=eq.${clienteFiscal}`, {
       method: "PATCH",
       headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ rfc_fiscal: rfc, razon_social: razon, cp_fiscal: cp, regimen_fiscal: regimen, uso_cfdi: uso }),
