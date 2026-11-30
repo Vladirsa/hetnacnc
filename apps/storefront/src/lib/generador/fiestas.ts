@@ -11,10 +11,10 @@
 import { type P, type Trazo, dibujo } from "./geo2d"
 import type { Fuente } from "./letreros"
 import { letrasQueFaltan, puentearIslas, textoCalado, textoEnCaja } from "./adornosApellido"
-import { caja, circulo, corazon, desplazarC, estrella, exteriores, rect, restarC, unirC, unirFiguras } from "./poligonos"
+import { area, caja, circulo, corazon, desplazarC, estrella, exteriores, rect, restarC, unirC, unirFiguras } from "./poligonos"
 import type { Dibujo } from "./vectores"
 
-export type AdornoFiesta = "ninguno" | "estrellas" | "corazones" | "coronas" | "flores" | "huevos" | "birretes"
+export type AdornoFiesta = "ninguno" | "estrellas" | "corazones" | "coronas" | "flores" | "huevos" | "birretes" | "calaveras" | "calabazas"
 export const ADORNOS_FIESTA: { id: AdornoFiesta; nombre: string }[] = [
   { id: "ninguno", nombre: "Sin adorno" },
   { id: "estrellas", nombre: "Estrellas" },
@@ -23,6 +23,8 @@ export const ADORNOS_FIESTA: { id: AdornoFiesta; nombre: string }[] = [
   { id: "flores", nombre: "Flores" },
   { id: "huevos", nombre: "Huevos de Pascua" },
   { id: "birretes", nombre: "Birretes" },
+  { id: "calaveras", nombre: "Calaveritas" },
+  { id: "calabazas", nombre: "Calabazas" },
 ]
 
 /** Mes y día (MM-DD), una fecha que cambia cada año (función del año → [mes, día]) o vacío = todo el año. */
@@ -52,6 +54,9 @@ export const TEMPORADAS: Temporada[] = [
   { id: "maestro", nombre: "Día del Maestro", fecha: "05-15", texto: "Gracias / Maestra", adorno: "flores" },
   { id: "padre", nombre: "Día del Padre", fecha: diaDelPadre, texto: "Feliz día / Papá", adorno: "estrellas" },
   { id: "graduacion", nombre: "Graduación", fecha: "07-15", texto: "Generación / {año}", adorno: "birretes" },
+  { id: "patrias", nombre: "Fiestas Patrias", fecha: "09-16", texto: "¡Viva / México!", adorno: "estrellas" },
+  { id: "halloween", nombre: "Halloween", fecha: "10-31", texto: "Feliz / Halloween", adorno: "calabazas" },
+  { id: "muertos", nombre: "Día de Muertos", fecha: "11-02", texto: "Día de / Muertos", adorno: "calaveras" },
   { id: "cumple", nombre: "Cumpleaños", fecha: "", texto: "Feliz cumple / Sofía", adorno: "estrellas" },
   { id: "boda", nombre: "Boda", fecha: "", texto: "Mr & Mrs", adorno: "corazones" },
 ]
@@ -127,6 +132,28 @@ const birrete = (cx: number, y: number, w: number): P[] => {
   return unirFiguras([tapa, gorro, borla])[0]
 }
 
+/**
+ * Calaverita de ancho `w` centrada en (cx, cy): cráneo redondo y quijada, con los ojos y la nariz
+ * calados sólo si caben con pared de 1.6 mm (en chico sale la silueta sola). Devuelve el contorno
+ * y sus huecos.
+ */
+export function calaverita(cx: number, cy: number, w: number): P[][] {
+  const R = w / 2
+  const silueta = unirFiguras([circulo(cx, cy + R * 0.15, R, 48), rect(cx - R * 0.55, cy - R * 0.95, cx + R * 0.55, cy - R * 0.2)])
+  const ojo = R * 0.26
+  // paredes: entre los ojos quedan 0.8R − 2·ojo = 0.28R; del ojo a la orilla, más
+  if (ojo * 2 < 3 || R * 0.8 - ojo * 2 < 1.6) return silueta
+  const huecos = [circulo(cx - R * 0.4, cy + R * 0.05, ojo, 24), circulo(cx + R * 0.4, cy + R * 0.05, ojo, 24), [[cx, cy - R * 0.2], [cx - R * 0.12, cy - R * 0.45], [cx + R * 0.12, cy - R * 0.45]] as P[]]
+  return restarC(silueta, huecos)
+}
+/** Calabaza sólida de ancho `w` centrada en (cx, cy): tres gajos y el tallo. */
+export const calabaza = (cx: number, cy: number, w: number): P[] => {
+  const h = w * 0.78
+  const gajo = (dx: number, k: number): P[] => Array.from({ length: 40 }, (_, i) => { const t = (i / 40) * 2 * Math.PI; return [cx + dx + Math.cos(t) * w * 0.26 * k, cy + Math.sin(t) * h / 2] as P })
+  const tallo = rect(cx - w * 0.06, cy + h * 0.38, cx + w * 0.07, cy + h * 0.62)
+  return unirFiguras([gajo(-w * 0.22, 1), gajo(w * 0.22, 1), gajo(0, 1.05), tallo])[0]
+}
+
 /** Corona de rey sólida (adorno), de ancho w con la base en (cx, y). */
 const coronita = (cx: number, y: number, w: number): P[] => {
   const h = w * 0.7
@@ -191,8 +218,9 @@ function letreroFiesta(fuente: Fuente, o: OpcionesLetreroFiesta, renglones: stri
   if (rieles.length > 1) for (const s of [-1, 1]) barras.push(rect(s * xR - (s > 0 ? hb : 0), rieles[0].y - hb * 0.5, s * xR + (s < 0 ? hb : 0), rieles[1].y + sube))
   let corte = unirC([...piezas, ...barras])
   // adornos en las puntas de los rieles
-  const ad: P[][] = []
-  const s = W * 0.09
+  const ad: P[][] = [], huecosAd: P[][] = []
+  // (con un mínimo: en letreros chicos un adorno de proporción quedaría con puntas de menos de 1.6 mm)
+  const s = Math.max(W * 0.09, 8)
   for (const r of rieles.length > 1 ? [rieles[1]] : rieles)
     for (const sx of [-1, 1]) {
       const x = sx * (xR + s * 0.35), y = r.y + hb * 0.2
@@ -202,8 +230,16 @@ function letreroFiesta(fuente: Fuente, o: OpcionesLetreroFiesta, renglones: stri
       else if (o.adorno === "flores") ad.push(florecita(x, y, s * 1.45))
       else if (o.adorno === "huevos") ad.push(huevo(x, y, s * 1.25))
       else if (o.adorno === "birretes") ad.push(birrete(x, y - s * 0.25, s * 1.7))
+      else if (o.adorno === "calaveras") {
+        // la silueta se une; los ojos y la nariz se restan después (la unión los llenaría)
+        const k = calaverita(x, y, s * 1.3)
+        ad.push(...k.filter((q) => area(q) > 0))
+        huecosAd.push(...k.filter((q) => area(q) < 0).map((q) => [...q].reverse()))
+      }
+      else if (o.adorno === "calabazas") ad.push(calabaza(x, y, s * 1.4))
     }
   corte = unirC([...corte, ...unirFiguras(ad)])
+  if (huecosAd.length) corte = restarC(corte, huecosAd)
   // palitos con punta, desde el riel de abajo
   const yR = rieles[0].y - hb * 0.5
   const wp = Math.max(4, W * 0.035)
