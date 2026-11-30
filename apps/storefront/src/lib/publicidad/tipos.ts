@@ -11,6 +11,7 @@ export type EspacioId =
   | "listado_productos"
   | "directorio_talleres"
   | "cotizar_disenar"
+  | "inicio_banners"
 
 export type ConfigEspacio = {
   nombre: string // nombre que ve el administrador
@@ -29,6 +30,17 @@ export type ConfigEspacio = {
 // Si quedó algún anuncio guardado en ellos, el panel /dashboard/publicidad lo
 // enseña aparte para moverlo a otro espacio o borrarlo.
 export const ESPACIOS: Record<EspacioId, ConfigEspacio> = {
+  inicio_banners: {
+    nombre: "Inicio: los 2 banners del mes",
+    medidas: "1200 × 520 px",
+    anchoMax: 1200,
+    max: 2,
+    ratio: "1200 / 520",
+    publicidad: false,
+    ayuda:
+      "Los dos banners debajo de la portada del inicio, lado a lado en computadora y uno sobre otro en celular. Salen por su orden. Ponles fecha de fin (el último día del mes o de la promoción): al vencer, vuelven solos los del calendario del mes. Deja el texto importante a la izquierda.",
+    donde: "Inicio de hetnacnc.com, debajo de la portada.",
+  },
   foro_lateral: {
     nombre: "Publicidad: columna derecha del foro",
     medidas: "600 × 500 px",

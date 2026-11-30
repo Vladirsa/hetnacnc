@@ -19,6 +19,8 @@ import CategoriasVisuales from "./CategoriasVisuales"
 import EstadisticasConfianza from "@/components/hetna/EstadisticasConfianza"
 import { CifrasHetna } from "@/components/hetna/CifrasHetna"
 import { FilasProductos } from "@/components/hetna/FilasProductos"
+import BannersInicio from "./BannersInicio"
+import CarruselTalleres from "./CarruselTalleres"
 import { listCategories } from "@/lib/data/categories"
 import { categoriasConProductos, podarArbol } from "@/lib/hetna/catalogo"
 import { listLearningArticles } from "@/lib/data/learning-articles"
@@ -353,8 +355,11 @@ export const HetnaHome = async ({ locale }: { locale: string }) => {
           4. Cómo funciona y categorías
           5. Casos reales, aprendizaje y vender con nosotros */}
       <HeroFijo />
+      {/* Los 2 banners del mes, fijos (lib/hetna/banners-mes.ts o Publicidad → inicio_banners) */}
+      <BannersInicio locale={locale} />
       <BarraConfianza />
       <FilasProductos locale={locale} />
+      <CarruselTalleres />
       {/* Aviso de productos nuevos en el celular, sin cuenta (28 nov 2026) */}
       <div className="px-4 pb-2 lg:px-16">
         <AvisosNovedades compacto />

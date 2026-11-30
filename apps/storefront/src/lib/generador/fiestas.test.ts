@@ -47,7 +47,7 @@ test("letrero de cada temporada: una pieza, nada de menos de 1.6 mm y con sus pa
   for (const [id, peso] of [["pacifico", 400], ["anton", 400]] as [string, number][]) {
     const f = fuente(id, peso)
     for (const t of temporadasEnOrden(new Date(2026, 10, 29)))
-      for (const ancho of [90, 150, 300])
+      for (const ancho of [60, 90, 150, 300])
         for (const palitos of [0, 1, 2]) {
           const caso = `${id} ${t.id} ${ancho} ${palitos}`
           const r = hacerLetreroFiesta(f, { ...LETRERO_FIESTA_INICIO, texto: t.texto, adorno: t.adorno, ancho, palitos })

@@ -22,7 +22,7 @@ describe("avisos de pedido por WhatsApp", () => {
     expect(t).toContain("¡Hola Laura! Tu pedido #1023 con 2 artículos ha sido recibido 📦")
     expect(t).toContain("$1,250.00")
     expect(t).toContain("/mx/user/orders/order_01ABC")
-    expect(t).toContain("BAJA")
+    expect(t).not.toContain("BAJA")
   })
 
   it("compra digital: manda a descargas", () => {

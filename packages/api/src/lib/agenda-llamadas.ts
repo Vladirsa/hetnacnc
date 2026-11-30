@@ -75,13 +75,16 @@ export const textoHorario = (d: Date) =>
 // Google
 // ---------------------------------------------------------------------
 
-let token: { valor: string; vence: number } | null = null
-async function tokenGoogle() {
+const tokens = new Map<string, { valor: string; vence: number }>()
+/** Token de la cuenta de servicio para un permiso (calendario por omisión; Drive lo usa el generador de banners). */
+export const googleListo = () => !!(process.env.GOOGLE_SA_EMAIL && process.env.GOOGLE_SA_KEY)
+export async function tokenGoogle(permiso = "https://www.googleapis.com/auth/calendar") {
+  const token = tokens.get(permiso)
   if (token && token.vence > Date.now() + 60_000) return token.valor
   const b64 = (o: any) => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).toString("base64url")
   const ahora = Math.floor(Date.now() / 1000)
   const cabeza = b64({ alg: "RS256", typ: "JWT" })
-  const cuerpo = b64({ iss: process.env.GOOGLE_SA_EMAIL, scope: "https://www.googleapis.com/auth/calendar", aud: "https://oauth2.googleapis.com/token", iat: ahora, exp: ahora + 3600 })
+  const cuerpo = b64({ iss: process.env.GOOGLE_SA_EMAIL, scope: permiso, aud: "https://oauth2.googleapis.com/token", iat: ahora, exp: ahora + 3600 })
   const firma = createSign("RSA-SHA256").update(`${cabeza}.${cuerpo}`).sign(String(process.env.GOOGLE_SA_KEY).replace(/\\n/g, "\n"), "base64url")
   const r = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -91,8 +94,8 @@ async function tokenGoogle() {
   })
   const d = await r.json().catch(() => ({}))
   if (!r.ok || !d.access_token) throw new Error(`Google token ${r.status}: ${String(d.error_description || d.error || "").slice(0, 150)}`)
-  token = { valor: d.access_token, vence: Date.now() + Number(d.expires_in || 3600) * 1000 }
-  return token.valor
+  tokens.set(permiso, { valor: d.access_token, vence: Date.now() + Number(d.expires_in || 3600) * 1000 })
+  return d.access_token as string
 }
 
 async function google(ruta: string, cuerpo: any) {

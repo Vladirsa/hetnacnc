@@ -36,7 +36,7 @@ export const FORMAS_ADORNO: { id: FormaAdorno; nombre: string }[] = [
   { id: "pinata", nombre: "Piñata" },
 ]
 
-type Zona = { x0: number; y0: number; x1: number; y1: number }
+export type Zona = { x0: number; y0: number; x1: number; y1: number }
 type Plantilla = { solido: P[][]; huecos: P[][]; texto: Zona; argolla: P | null }
 
 /** Pétalo o punta: rombo alargado desde (0,0) hacia arriba, de largo L y ancho w. */
@@ -227,6 +227,11 @@ export function revisarLetras(fuente: Fuente, textos: string[]): { error?: strin
   }
   return { faltan: [...faltan] }
 }
+/** Separa los nombres que no traen ninguna letra de la tipografía (sólo emojis): se saltan con este aviso. */
+export function separarSinLetras(fuente: Fuente, nombres: string[]): { lista: string[]; sinLetras: string[]; aviso?: string } {
+  const sinLetras = nombres.filter((a) => a.split("/").every((t) => !visible(t) || revisarLetras(fuente, [t]).error))
+  return { lista: nombres.filter((a) => !sinLetras.includes(a)), sinLetras, aviso: sinLetras.length ? `Se saltaron porque la letra no trae ninguna de sus letras: ${sinLetras.join(", ")}.` : undefined }
+}
 export const avisoFaltan = (faltan: string[]) => `La letra no trae: ${faltan.join(" ")}. Quítalos o elige otra letra.`
 
 export function textoEnCaja(fuente: Fuente, texto: string, z: Zona): { pts: P[][]; alto: number } {
@@ -277,12 +282,15 @@ export function hacerAdornos(fuente: Fuente, apellidos: string[], o: OpcionesAdo
   if (!(o.ancho >= 50 && o.ancho <= 400)) return vacio("El ancho va de 50 a 400 mm.")
   if (!(o.puente >= 1.5 && o.puente <= 10)) return vacio("El puente va de 1.5 a 10 mm.")
   // (un renglón que sólo trae "/" no es un nombre)
-  const lista = apellidos.map((a) => a.trim()).filter((a) => a.split("/").some((t) => t.trim()))
-  if (!lista.length) return vacio("Escribe al menos un apellido.")
+  const todos = apellidos.map((a) => a.trim()).filter((a) => a.split("/").some((t) => t.trim()))
+  if (!todos.length) return vacio("Escribe al menos un apellido.")
+  // un nombre sin ninguna letra que la tipografía traiga (sólo emojis) se salta con aviso
+  const { lista, aviso: avisoSin } = separarSinLetras(fuente, todos)
+  if (!lista.length) return vacio(revisarLetras(fuente, [todos[0].replace(/\//g, " ")]).error || "Escribe al menos un apellido.")
   const cols = Math.max(1, Math.ceil(Math.sqrt(lista.length)))
   const piezas: PiezaAdorno[] = []
   const trazos: Trazo[] = []
-  const avisos: string[] = []
+  const avisos: string[] = avisoSin ? [avisoSin] : []
   let ancho = 0, alto = 0
   const sep = 6
   const hechas = lista.map((a) => (calado ? hacerCalado(fuente, a, { ...calado, ancho: o.ancho }) : hacerAdorno(fuente, a, o)))

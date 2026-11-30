@@ -132,9 +132,12 @@ const MenuProductos = ({ tienda }: { tienda: MenuTienda | null }) => (
 )
 
 const MegaCategorias = ({ raices, tienda }: { raices: Raiz[]; tienda: MenuTienda | null }) => {
-  // Catálogo honesto: si ninguna categoría del catálogo tiene productos
-  // anidados, el menú muestra las categorías de la tienda con su conteo
-  if (!raices.length) return <MenuProductos tienda={tienda} />
+  // Decisión de Vlado (29 nov 2026): el menú de computadora siempre es
+  // "Todos los productos" con las categorías de la tienda y su conteo, que
+  // cubren todos los productos. El árbol de categorías sólo se usa si el
+  // conteo de la tienda no está disponible. (Antes cambiaba solo al árbol en
+  // cuanto un producto caía en una subcategoría, y el menú quedaba con una.)
+  if (tienda || !raices.length) return <MenuProductos tienda={tienda} />
   const primero = raices[0]?.grupos[0]?.id
   return (
     <div className="group relative h-full flex items-center shrink-0">

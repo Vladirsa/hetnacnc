@@ -108,3 +108,14 @@ test("calado: un renglón que sólo trae / no cuenta y uno sin letras no deja ri
   // el renglón sin letras no cuenta: la pieza es la misma que con "Ana" sola
   assert.deepEqual(r.piezas[0].corte, solo.piezas[0].corte)
 })
+
+test("adornos: un nombre sólo de emojis se salta con aviso y los demás sí salen", { skip: !hay }, () => {
+  const f = fuente("pacifico")
+  for (const calado of [CALADO_INICIO, undefined]) {
+    const r = hacerAdornos(f, ["Ana", "🎉", "Luis"], ADORNO_INICIO, calado)
+    assert.deepEqual(r.errores, [])
+    assert.equal(r.piezas.length, 2)
+    assert.ok(r.avisos.some((a) => /Se saltaron.*🎉/.test(a)))
+    assert.ok(hacerAdornos(f, ["🎉"], ADORNO_INICIO, calado).errores.length)
+  }
+})

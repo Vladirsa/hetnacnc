@@ -5,7 +5,7 @@
 // la capa de grabado: en una tira angosta, un nombre calado se rompería. Pura (sin DOM).
 import type { P } from "./geo2d"
 import type { Fuente } from "./letreros"
-import { avisoFaltan, revisarLetras, textoEnCaja, visible } from "./adornosApellido"
+import { avisoFaltan, revisarLetras, separarSinLetras, textoEnCaja, visible } from "./adornosApellido"
 import { type ResultadoFiesta, armar, fallo, florecita } from "./fiestas"
 import { caja, circulo, corazon, desplazarC, estrella, rect, restarC } from "./poligonos"
 
@@ -94,10 +94,11 @@ export function hacerSeparadores(fuente: Fuente, o: OpcionesSeparador): Resultad
   if (frase.error) return fallo(frase.error)
   // un nombre sin ninguna letra que la tipografía traiga se salta (con aviso), sin tumbar los demás
   const avisos: string[] = []
-  const sinLetras = todos.filter((n) => revisarLetras(fuente, [n]).error)
-  const nombres = todos.filter((n) => !sinLetras.includes(n)).slice(0, MAX_SEPARADORES)
+  const sep = separarSinLetras(fuente, todos)
+  const sinLetras = sep.sinLetras
+  const nombres = sep.lista.slice(0, MAX_SEPARADORES)
   if (!nombres.length) return fallo(revisarLetras(fuente, [todos[0]]).error!)
-  if (sinLetras.length) avisos.push(`Se saltaron porque la letra no trae ninguna de sus letras: ${sinLetras.join(", ")}.`)
+  if (sep.aviso) avisos.push(sep.aviso)
   const letras = revisarLetras(fuente, [o.frase, ...nombres])
   if (todos.length - sinLetras.length > MAX_SEPARADORES) avisos.push(`Sólo se usan los primeros ${MAX_SEPARADORES} nombres.`)
   const c = comun(fuente, o)

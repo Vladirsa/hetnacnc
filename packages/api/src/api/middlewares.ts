@@ -24,6 +24,7 @@ import { storeForoMiddlewares } from "./store/foro/middlewares";
 import { storeRastreoMiddlewares } from "./store/hetna-rastreo/middlewares";
 import { storeCotizadorVinculoMiddlewares } from "./store/cotizador-vinculo/middlewares";
 import { storeEnvioPerfilMiddlewares } from "./store/envio-perfil/middlewares";
+import { storePagosActivosMiddlewares } from "./store/pagos-activos/middlewares";
 import { storeVerificacionMiddlewares } from "./store/verificacion/middlewares";
 import { storeHetnaSocialMiddlewares } from "./store/hetna-social/middlewares";
 import { storeCustomersMiddlewares } from "./store/customers/proteger-metadata";
@@ -317,6 +318,7 @@ export default defineMiddlewares({
         ...storeRastreoMiddlewares,
         ...storeCotizadorVinculoMiddlewares,
         ...storeEnvioPerfilMiddlewares,
+        ...storePagosActivosMiddlewares,
         ...storeVerificacionMiddlewares,
         ...storeHetnaSocialMiddlewares,
         ...storeCustomersMiddlewares,

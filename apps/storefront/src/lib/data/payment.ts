@@ -6,8 +6,11 @@ import { sdk } from '../client';
 import { getAuthHeaders, getCacheOptions } from './cookies';
 
 export const listCartPaymentMethods = async (regionId: string) => {
+  // Cada 5 minutos se vuelve a preguntar: si una forma de pago deja de estar
+  // lista (p. ej. PayPal restringido), desaparece del checkout sin redesplegar
   const next = {
-    ...(await getCacheOptions('payment_providers'))
+    ...(await getCacheOptions('payment_providers')),
+    revalidate: 300
   };
 
   return (sdk.store.paymentProviders
@@ -15,8 +18,7 @@ export const listCartPaymentMethods = async (regionId: string) => {
       region_id: regionId,
       fetchOptions: {
         headers: { ...(await getAuthHeaders()) },
-        next,
-        cache: 'force-cache'
+        next
       }
     } as never) as unknown as Promise<HttpTypes.StorePaymentProviderListResponse>)
     .then(({ payment_providers }) =>

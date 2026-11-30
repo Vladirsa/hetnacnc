@@ -32,7 +32,8 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     }
   }
   const r = await listar()
-  return r.ok ? json({ ...r, espacios: ESPACIOS, orden: ORDEN_ESPACIOS }) : json(r, 500)
+  // El panel también ve los banners del inicio (de HETNA; no están a la venta en /anunciate)
+  return r.ok ? json({ ...r, espacios: ESPACIOS, orden: ["inicio_banners", ...ORDEN_ESPACIOS] }) : json(r, 500)
 }
 
 export async function POST(req: NextRequest, ctx: Ctx) {
