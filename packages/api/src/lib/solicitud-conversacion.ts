@@ -118,8 +118,6 @@ export function textoInicio(s: { folio: number | string; trabajo?: any; contacto
     preguntas.length
       ? `Para que las cotizaciones sean precisas, ¿nos podría indicar ${preguntas.join(" y ")}?`
       : "En cuanto recibamos propuestas se las haremos saber por este medio.",
-    "",
-    "_Si prefiere no recibir mensajes por WhatsApp, responda BAJA._",
   ].join("\n")
 }
 

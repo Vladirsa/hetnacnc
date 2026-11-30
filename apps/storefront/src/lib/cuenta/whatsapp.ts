@@ -26,6 +26,18 @@ export async function iniciarWhatsapp(numero: string) {
 export async function codigoWhatsapp(numero: string) {
   return pedir({ accion: "codigo", numero })
 }
+/** Pausar (false) o reactivar (true) los avisos por WhatsApp. */
+export async function avisosWhatsapp(activo: boolean) {
+  const r = await fetch(`${MEDUSA_BACKEND_URL}/store/customers/me/whatsapp`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY as string, ...(await getAuthHeaders()) },
+    body: JSON.stringify({ accion: "avisos", activo }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(20_000),
+  })
+  const d = await r.json().catch(() => ({}))
+  return r.ok ? d : { error: String(d?.message || `Error ${r.status}`) }
+}
 export async function confirmarWhatsapp(numero: string, codigo: string) {
   return pedir({ accion: "confirmar", numero, codigo })
 }

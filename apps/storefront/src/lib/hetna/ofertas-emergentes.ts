@@ -1,5 +1,7 @@
 // Qué oferta emergente va en cada página (components/hetna/OfertasEmergentes).
 // Ofertas REALES de HETNA; si cambia una (monto, cupo, plazos), cámbiala aquí.
+import { temporadaActiva } from "./ofertas-temporada"
+
 // Pruebas: en apps/storefront, `npx tsx --tsconfig tsconfig.json --test src/lib/hetna/ofertas-emergentes.test.ts`
 export type Oferta = {
   clave: string
@@ -80,10 +82,28 @@ export function separarRuta(pathname: string) {
   return m ? { pais: m[1], ruta: m[2] || "/" } : { pais: "", ruta: pathname || "/" }
 }
 
-/** La oferta que va en esta página (o null). */
-export function ofertaPara(pathname: string): Oferta | null {
+// En temporada (lib/hetna/ofertas-temporada), estas páginas muestran la de la fecha
+const RUTAS_TEMPORADA = /^\/?$|^\/(products|categories|collections|tienda|c|novedades|favoritos)(\/|$)/
+
+/** La oferta que va en esta página (o null). Temporada de su país primero; si no, la de la sección (sólo /mx). */
+export function ofertaPara(pathname: string, hoy = new Date()): Oferta | null {
   const { pais, ruta } = separarRuta(pathname)
-  if (pais !== "mx" || NUNCA.test(ruta)) return null
+  if (!pais || NUNCA.test(ruta)) return null
+  if (RUTAS_TEMPORADA.test(ruta)) {
+    const t = temporadaActiva(pais, hoy)
+    if (t)
+      return {
+        clave: `temporada_${pais}_${t.clave}_${hoy.getFullYear()}`,
+        rutas: RUTAS_TEMPORADA,
+        etiqueta: "De temporada",
+        titulo: t.titulo,
+        texto: t.texto,
+        nota: "¿No encuentras lo que buscas? Cotiza gratis una pieza a la medida con talleres de tu zona.",
+        boton: "Ver ideas",
+        liga: `/${pais}/categories?query=${encodeURIComponent(t.busqueda)}`,
+      }
+  }
+  if (pais !== "mx") return null
   return OFERTAS.find((o) => o.rutas.test(ruta)) || null
 }
 

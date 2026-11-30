@@ -283,8 +283,21 @@ function WhatsappTaller() {
         <p style={{ margin: 0, fontWeight: 700, fontSize: 15, color: "#1E7B3A" }}><T>✓ WhatsApp verificado: +</T><T>{e.numero}</T></p>
         <p style={{ margin: "4px 0 0", fontSize: 14, color: "#40403A" }}>
           <T>Te avisamos por ahí de solicitudes de trabajo en tu zona.</T><T>{e.fotos ? ` Recibimos ${e.fotos} foto(s) de tu taller por WhatsApp.` : " Si quieres, mándanos por WhatsApp 3 fotos (frente del taller, tus máquinas y un trabajo terminado) y se agregan aquí."}</T>
-          <T>{e.avisos === false ? " (Tienes los avisos en pausa: escribe ALTA al WhatsApp de HETNA para reactivarlos.)" : ""}</T>
         </p>
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
+          <span style={{ fontSize: 14, fontWeight: 600, color: e.avisos === false ? "#B42318" : "#1E7B3A" }}>
+            {e.avisos === false ? <T>Avisos por WhatsApp en pausa</T> : <T>Avisos por WhatsApp activos</T>}
+          </span>
+          <button
+            type="button"
+            disabled={ocupado}
+            onClick={() => hacer({ accion: "avisos", activo: e.avisos === false }, e.avisos === false ? "Listo, volverás a recibir avisos por WhatsApp." : "Listo, ya no te mandaremos avisos ni novedades por WhatsApp.")}
+            style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #D9D6CC", background: "#fff", fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+          >
+            {e.avisos === false ? <T>Reactivar avisos</T> : <T>Pausar avisos</T>}
+          </button>
+        </div>
+        {nota && <p style={{ margin: "8px 0 0", fontSize: 13, color: nota.ok ? "#1E7B3A" : "#B42318" }}><T>{nota.t}</T></p>}
       </section>
     )
   return (

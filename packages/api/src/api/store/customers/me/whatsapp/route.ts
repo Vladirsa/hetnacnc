@@ -6,7 +6,7 @@
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
-import { confirmarCodigo, estadoDe, iniciarVerificacion, mandarCodigo } from "../../../../../lib/whatsapp"
+import { cambiarAvisos, confirmarCodigo, estadoDe, iniciarVerificacion, mandarCodigo } from "../../../../../lib/whatsapp"
 import { ponerAlDiaPedidos } from "../../../../../lib/whatsapp-pedidos"
 
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
@@ -32,6 +32,8 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
       setTimeout(() => void ponerAlDiaPedidos(req.scope, customerId, req.scope.resolve("logger")), 5000)
       return res.json(r)
     }
+    // Pausar o reactivar los avisos desde la página
+    if (b.accion === "avisos") return res.json(await cambiarAvisos(knex, { customer_id: customerId }, b.activo !== false))
     res.status(400).json({ message: "Acción no válida." })
   } catch (e) {
     res.status(400).json({ message: (e as Error).message })

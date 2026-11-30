@@ -61,7 +61,7 @@ export function correoTaller(nombre?: string) {
     `<p style="color:#40403A;line-height:1.5">Hola${nombre ? ` ${esc(nombre)}` : ""}, ahora HETNA te puede avisar por <b>WhatsApp</b> cuando llegue una solicitud de trabajo en tu zona o un pedido nuevo, para que contestes antes que nadie.</p>
      <p style="color:#40403A;line-height:1.5">Sólo verifica tu número: entra a tu panel, toca <b>«Verificar mi WhatsApp»</b> y dale Enviar al mensaje que se abre. Toma menos de un minuto. También puedes mandarnos por ahí las fotos de tu taller para tu verificación.</p>
      ${boton("Verificar mi WhatsApp", `${VENDOR_URL}/verificacion`)}
-     <p style="color:#6B675C;font-size:12px;margin-top:18px">Sólo te escribimos de trabajos y pedidos tuyos. Escribe BAJA en el chat cuando quieras dejar de recibir avisos.</p>`,
+     <p style="color:#6B675C;font-size:12px;margin-top:18px">Sólo te escribimos de trabajos y pedidos tuyos. Los pausas cuando quieras desde tu panel.</p>`,
   )
 }
 export function correoCliente(nombre?: string) {
@@ -70,7 +70,7 @@ export function correoCliente(nombre?: string) {
     `<p style="color:#40403A;line-height:1.5">Hola${nombre ? ` ${esc(nombre)}` : ""}, en HETNA ya te podemos avisar por <b>WhatsApp</b> cuando un taller te mande cotización o cuando tu pedido vaya en camino.</p>
      <p style="color:#40403A;line-height:1.5">Verifica tu número en tu cuenta: toca <b>«Verificar mi WhatsApp»</b> y dale Enviar al mensaje que se abre.</p>
      ${boton("Verificar mi WhatsApp", `${STORE_URL}/mx/user/settings`)}
-     <p style="color:#6B675C;font-size:12px;margin-top:18px">Sólo avisos de tus pedidos y cotizaciones. Escribe BAJA en el chat cuando quieras dejar de recibirlos.</p>`,
+     <p style="color:#6B675C;font-size:12px;margin-top:18px">Sólo avisos de tus pedidos y cotizaciones. Los pausas cuando quieras desde tu cuenta.</p>`,
   )
 }
 
