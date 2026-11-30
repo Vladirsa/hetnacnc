@@ -71,7 +71,7 @@ async function fapi<T = any>(ruta: string, llave: string, init: RequestInit = {}
 }
 
 // ── Sesión: cualquier usuario activo del taller ────────────────────────
-async function tallerDeSesion(token: string | undefined, soloAdmin = false) {
+export async function tallerDeSesion(token: string | undefined, soloAdmin = false) {
   if (!token) throw new ErrorSuscripcion("Inicia sesión en el Cotizador.", 401)
   const r = await fetch(`${supaUrl()}/auth/v1/user`, {
     headers: { apikey: supaKey(), Authorization: `Bearer ${token}` },
