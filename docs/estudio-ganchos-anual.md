@@ -34,13 +34,13 @@ El calendario vive en el código y cambia solo cada mes:
 |---|---|---|---|
 | Enero | Arranca el año con tu proyecto: letreros y placas, cotiza gratis | Cotizador 14 días gratis | Propósitos de año nuevo; los talleres ordenan sus precios para el año |
 | Febrero | San Valentín: regalos personalizados | Fundadores: 3 meses de Pro | Fecha de regalo fuerte; febrero es tranquilo para los talleres |
-| Marzo | $100 en tu primera compra (BIENVENIDA) | Fresas, brocas y cortadores | Mes sin fecha fuerte: buen momento para captar compradores nuevos |
+| Marzo | $100 en tu primera compra (BIENVENIDA) | ¿Necesitas fresas o brocas? Los proveedores te cotizan | Mes sin fecha fuerte: buen momento para captar compradores nuevos |
 | Abril | Día del Niño: juguetes de madera | 3D Studio: de foto a modelo 3D | 30 de abril |
 | Mayo | 10 de mayo: regalos para mamá | Talleres: reciban trabajos de su zona | Fecha más fuerte del año en regalos; FABTECH México del 4 al 6 de mayo de 2027 en Monterrey ([FABTECH](https://mexico.fabtechexpo.com/)) |
-| Junio | Día del Padre: llaveros y regalos grabados | Herramientas de corte | Tercer domingo de junio |
+| Junio | Día del Padre: llaveros y regalos grabados | ¿Necesitas fresas o brocas? Los proveedores te cotizan | Tercer domingo de junio |
 | Julio | Vacaciones: diseños DXF/STL listos para cortar | Cotizador 14 días gratis | La gente hace proyectos en casa |
 | Agosto | Regreso a clases: maquetas y proyectos escolares | Fundadores | Corte láser e impresión 3D para escuelas |
-| Septiembre | Mes patrio: letreros y decoración a la medida | Herramientas de corte | 15 y 16 de septiembre |
+| Septiembre | Mes patrio: letreros y decoración a la medida | ¿Necesitas fresas o brocas? Los proveedores te cotizan | 15 y 16 de septiembre |
 | Octubre | Día de Muertos: piezas para el altar | Cotizador 14 días gratis | 1 y 2 de noviembre; se anuncia desde mediados de octubre |
 | Noviembre | Regalos corporativos de fin de año | Fundadores | Empresas compran placas y reconocimientos; Buen Fin |
 | Diciembre | Navidad: regalos hechos en CNC | Recomienda y gana | Temporada de regalos; los clientes invitan amigos |
