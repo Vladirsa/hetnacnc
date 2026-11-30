@@ -30,8 +30,8 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
   if (!d.total) return {}
   const url = `${SITIO}/mx${rutaEstado(c)}`
   return {
-    title: `Talleres CNC en ${lugarSeo(c)}: láser, router y maquinado`,
-    description: `${plural(d.total, "empresa CNC", "empresas CNC")} en ${lugarSeo(c)}: corte láser, router, plasma y maquinado. Compara y pide cotización a varios talleres gratis.`,
+    title: `${plural(d.total, "taller CNC", "talleres CNC")} en ${lugarSeo(c)}: cotiza gratis hoy`,
+    description: `Corte láser, router, plasma y maquinado en ${lugarSeo(c)}. Compara precio y tiempo de entrega de ${plural(d.total, "taller", "talleres")} y pide tu cotización gratis, sin pagar por contacto.`,
     alternates: { canonical: url },
     robots: d.total >= MIN_EMPRESAS ? { index: true, follow: true } : { index: false, follow: true },
   }
