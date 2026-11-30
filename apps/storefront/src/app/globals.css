@@ -251,3 +251,11 @@ body { background: #FAF9F6; }
   background-size: 18px 18px;
   border-radius: 10px;
 }
+
+/* Secciones de abajo de la portada: el navegador no las acomoda ni las pinta
+   hasta que el cliente se acerca a ellas (en celular la portada tardaba ~2.7 s
+   en responder al primer toque por acomodar ~1,850 elementos de golpe). */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 640px;
+}

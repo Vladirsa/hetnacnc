@@ -81,7 +81,9 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
   const conPrecio = todos.filter(sePuedeComprar)
   // Dos hileras por fila (pedido del dueño, 30 nov 2026: «que se vean más productos»):
   // las filas con muchos productos enseñan hasta 24 en dos renglones.
-  const MAX = 24
+  // 12 por fila: lo demás casi nadie lo ve (está al final del carrusel) y
+  // duplicaba lo que el celular tenía que preparar en la portada
+  const MAX = 12
   const HILERAS_DESDE = 8
 
   // Rebajados de verdad: el precio de hoy es menor que el de lista
@@ -182,8 +184,8 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
 
   return (
     <div className="w-full py-2" data-testid="filas-productos">
-      {finales.map((f) => (
-        <section key={f.titulo} className="px-4 lg:px-16 py-4">
+      {finales.map((f, i) => (
+        <section key={f.titulo} className={`px-4 lg:px-16 py-4${i > 0 ? " cv-auto" : ""}`}>
           <div className="mb-3 flex items-end justify-between gap-3">
             <div>
               <h2 className="font-display m-0 text-[20px] font-bold text-[#142033]"><TS>{f.titulo}</TS></h2>
