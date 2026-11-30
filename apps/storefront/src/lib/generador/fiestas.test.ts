@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
 
-import { CORONA_INICIO, FORMAS_CORONA, LETRERO_FIESTA_INICIO, bandaCorona, hacerCoronaReyes, posRanuras, hacerLetreroFiesta, medidasCierre, temporadasEnOrden } from "./fiestas"
+import { CORONA_INICIO, FORMAS_CORONA, LETRERO_FIESTA_INICIO, bandaCorona, hacerCoronaReyes, posRanuras, hacerLetreroFiesta, medidasCierre, temporadasEnOrden, domingoDePascua, diaDelPadre } from "./fiestas"
 import { area, caja, desplazarC, exteriores } from "./poligonos"
 
 const areaTotal = (c: [number, number][][]) => c.reduce((s, p) => s + area(p), 0)
@@ -27,6 +27,20 @@ test("las temporadas salen de la que viene a la más lejana", () => {
   assert.equal(temporadasEnOrden(new Date(2027, 0, 1))[0].texto, "Feliz / 2027")
   assert.equal(temporadasEnOrden(new Date(2027, 0, 2)).find((t) => t.id === "anio-nuevo")!.texto, "Feliz / 2028")
   assert.ok(orden.indexOf("cumple") > orden.indexOf("madres"), "las de todo el año van al final")
+  // fechas que cambian: Pascua y Día del Padre (tercer domingo de junio)
+  assert.deepEqual(domingoDePascua(2027), [3, 28])
+  assert.deepEqual(domingoDePascua(2026), [4, 5])
+  assert.deepEqual(domingoDePascua(2028), [4, 16])
+  assert.deepEqual(domingoDePascua(2030), [4, 21])
+  assert.deepEqual(diaDelPadre(2027), [6, 20])
+  assert.deepEqual(diaDelPadre(2026), [6, 21])
+  assert.deepEqual(diaDelPadre(2025), [6, 15])
+  // a mediados de marzo de 2027 la que sigue es Semana Santa; el 29 de marzo ya pasó
+  assert.equal(temporadasEnOrden(new Date(2027, 2, 15))[0].id, "pascua")
+  assert.equal(temporadasEnOrden(new Date(2027, 2, 29))[0].id, "nino")
+  // la graduación lleva el año que viene
+  assert.equal(temporadasEnOrden(new Date(2027, 6, 16)).find((t) => t.id === "graduacion")!.texto, "Generación / 2028")
+  assert.equal(temporadasEnOrden(new Date(2027, 5, 26)).find((t) => t.id === "graduacion")!.texto, "Generación / 2027")
 })
 
 test("letrero de cada temporada: una pieza, nada de menos de 1.6 mm y con sus palitos", { skip: !hay }, () => {

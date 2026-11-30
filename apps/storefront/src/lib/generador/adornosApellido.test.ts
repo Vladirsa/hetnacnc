@@ -96,3 +96,15 @@ test("calado con dos renglones (Fernanda & / Alejandro): una pieza y letras más
     assert.ok(dos.altoLetra > uno.altoLetra * 1.2, `${marco}: ${dos.altoLetra.toFixed(1)} contra ${uno.altoLetra.toFixed(1)} mm`)
   }
 })
+
+test("calado: un renglón que sólo trae / no cuenta y uno sin letras no deja riel suelto", { skip: !hay }, () => {
+  const f = fuente("pacifico")
+  assert.ok(hacerAdornos(f, ["/", " // ", " / "], ADORNO_INICIO, CALADO_INICIO).errores.length)
+  const r = hacerAdornos(f, ["🎉 / Ana"], ADORNO_INICIO, CALADO_INICIO)
+  const solo = hacerAdornos(f, ["Ana"], ADORNO_INICIO, CALADO_INICIO)
+  assert.ok(r.avisos.some((a) => /no trae/.test(a)))
+  assert.ok(!r.avisos.some((a) => /0\.0 mm/.test(a)))
+  assert.equal(exteriores(r.piezas[0].corte).length, 1)
+  // el renglón sin letras no cuenta: la pieza es la misma que con "Ana" sola
+  assert.deepEqual(r.piezas[0].corte, solo.piezas[0].corte)
+})
