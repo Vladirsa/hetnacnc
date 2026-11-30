@@ -36,10 +36,13 @@ test("regla: marcas a cada milímetro exacto desde el 0, una regla por nombre y 
         assert.ok(Math.abs(xs[0] - c.x0 - MARGEN_REGLA) < 1e-6, `${caso}: el 0 está a ${xs[0] - c.x0} mm`)
         for (let i = 1; i < xs.length; i++) assert.ok(Math.abs(xs[i] - xs[i - 1] - 1) < 1e-6, `${caso}: marca ${i}`)
         // centímetros más largos que medios y medios más largos que milímetros
-        const alto = (i: number) => caja([marcas.find((q) => Math.abs((caja([q]).x0 + caja([q]).x1) / 2 - xs[i]) < 1e-6)!]).y1 - caja([marcas.find((q) => Math.abs((caja([q]).x0 + caja([q]).x1) / 2 - xs[i]) < 1e-6)!]).y0
+        const alto = (i: number) => { const k = caja([marcas.find((q) => Math.abs((caja([q]).x0 + caja([q]).x1) / 2 - xs[i]) < 1e-6)!]); return k.y1 - k.y0 }
         assert.ok(alto(10) > alto(5) && alto(5) > alto(1), `${caso}: largos de las marcas`)
-        // el grabado no se sale de la regla
-        assert.ok(areaTotal(restarC(p.grabado.map(ccw), desplazarC(p.corte, 0.01))) < 0.05, `${caso}: grabado fuera`)
+        // el grabado no se sale de la regla (ni una marca de 0.35 mm corrida)
+        assert.ok(areaTotal(restarC(p.grabado.map(ccw), desplazarC(p.corte, 0.01))) < 0.005, `${caso}: grabado fuera`)
+        // el nombre está grabado: hay grabado en la zona del nombre, abajo de los números
+        const enZona = p.grabado.filter((q) => { const k = caja([q]); return k.y1 <= c.y0 + ancho * 0.36 && k.y0 >= c.y0 + ancho * 0.08 })
+        assert.ok(enZona.length > 0, `${caso}: sin nombre`)
       }
     }
   }
@@ -47,8 +50,11 @@ test("regla: marcas a cada milímetro exacto desde el 0, una regla por nombre y 
 
 test("regla: medidas raras, nombres sin letras y de más", { skip: !hay }, () => {
   const f = fuente()
-  for (const m of [{ largo: 9 }, { largo: 15.5 }, { largo: NaN }, { largo: 41 }, { ancho: 20 }, { ancho: NaN }, { nombres: [] }, { nombres: ["🎉"] }, { nombres: [" ", "​"] }])
-    assert.ok(hacerReglas(f, { ...REGLA_INICIO, ...m }).errores.every(Boolean) && hacerReglas(f, { ...REGLA_INICIO, ...m }).errores.length, JSON.stringify(m))
+  for (const [m, re] of [[{ largo: 9 }, /largo/], [{ largo: 15.5 }, /largo/], [{ largo: NaN }, /largo/], [{ largo: 41 }, /largo/], [{ ancho: 20 }, /ancho/], [{ ancho: NaN }, /ancho/], [{ nombres: [] }, /nombre/], [{ nombres: ["\u{1F389}"] }, /no trae/], [{ nombres: [" ", "\u200b"] }, /nombre/]] as [Partial<typeof REGLA_INICIO>, RegExp][]) {
+    const e = hacerReglas(f, { ...REGLA_INICIO, ...m }).errores
+    assert.equal(e.length, 1, JSON.stringify(m))
+    assert.match(e[0], re, JSON.stringify(m))
+  }
   const muchos = hacerReglas(f, { ...REGLA_INICIO, nombres: Array.from({ length: MAX_REGLAS + 3 }, (_, i) => `Niño ${i}`) })
   assert.equal(muchos.piezas.length, MAX_REGLAS)
   assert.ok(muchos.avisos.some((a) => /Sólo se usan los primeros/.test(a)))

@@ -22,11 +22,14 @@ export const MARGEN_REGLA = 6
 /** Grueso de las marcas grabadas (mm). */
 export const GRUESO_MARCA = 0.35
 
-const cacheEscala = new Map<string, P[][]>()
+// (por fuente: cada letra tiene sus números)
+const cacheEscala = new WeakMap<Fuente, Map<string, P[][]>>()
 /** Marcas y números de la escala (el 0 en x = 0, las marcas bajan desde y = `alto`). */
 function escala(fuente: Fuente, cm: number, alto: number): P[][] {
-  const k = `${cm}|${alto}|${(fuente as { names?: { fullName?: { en?: string } } }).names?.fullName?.en || ""}`
-  const hecha = cacheEscala.get(k)
+  const k = `${cm}|${alto}`
+  let deFuente = cacheEscala.get(fuente)
+  if (!deFuente) cacheEscala.set(fuente, (deFuente = new Map()))
+  const hecha = deFuente.get(k)
   if (hecha) return hecha
   const marcas: P[][] = []
   for (let mm = 0; mm <= cm * 10; mm++) {
@@ -39,8 +42,8 @@ function escala(fuente: Fuente, cm: number, alto: number): P[][] {
     const t = textoEnCaja(fuente, String(c), { x0: c * 10 - 4, x1: c * 10 + 4, y0: pie - hN * 1.25, y1: pie - hN * 0.25 })
     marcas.push(...t.pts)
   }
-  if (cacheEscala.size > 16) cacheEscala.clear()
-  cacheEscala.set(k, marcas)
+  if (deFuente.size > 16) deFuente.clear()
+  deFuente.set(k, marcas)
   return marcas
 }
 
@@ -75,6 +78,7 @@ export function hacerReglas(fuente: Fuente, o: OpcionesRegla): ResultadoFiesta {
   if (letras.faltan.length) avisos.push(avisoFaltan(letras.faltan))
   if (chicas) avisos.push(chicas === 1 ? "En 1 regla el nombre queda de menos de 4 mm: usa una regla más ancha." : `En ${chicas} reglas el nombre queda de menos de 4 mm: usa una regla más ancha.`)
   avisos.push("Corta la silueta y graba las marcas y el nombre. En MDF de 3 mm o acrílico. Revisa la escala con una regla de verdad antes de cortar muchas: la máquina debe estar bien calibrada.")
-  // de 3 en fondo (reglas largas): caben en una cama de láser
+  // por fila, las que quepan en 600 mm de ancho (las de 15 cm, de 3 en 3; las de 30 o 40, una por fila);
+  // para repartir en varias hojas está "Acomodar en hojas" de la pantalla
   return armar(piezas, avisos, false, 6, Math.max(1, Math.floor(600 / (x1 - x0 + 6))))
 }

@@ -493,7 +493,7 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
   {
     slug: "regla-nombre",
     nombre: "Reglas escolares con nombre",
-    texto: "Regla de 15, 20 o 30 cm con milímetros y el nombre grabados: una por alumno para el regreso a clases.",
+    texto: "Regla de 10 a 40 cm con milímetros y el nombre grabados: una por alumno para el regreso a clases.",
     icono: "generador",
     acceso: "gratis",
     titulo: "Reglas escolares con nombre para corte láser: regreso a clases (DXF gratis)",
