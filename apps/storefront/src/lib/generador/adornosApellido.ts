@@ -203,12 +203,31 @@ export function textoCalado(fuente: Fuente, texto: string, z: Zona, engrosa: num
   return { letras, base, alto: txt.alto + 2 * engrosa, ancho: ct.x1 - ct.x0 + 2 * engrosa, faltan: letrasQueFaltan(fuente, texto) }
 }
 
+/** Caracteres invisibles: los de formato (unidores, marcas de dirección, guion suave…) y los selectores de variación de los emojis. */
+const INVISIBLES = /[\p{Cf}\u034F\uFE00-\uFE0F]/gu
+/** Lo que se escribe, sin caracteres invisibles ni espacios a las orillas. */
+export const visible = (t: string) => t.replace(INVISIBLES, "").trim()
+
 /** Letras que la tipografía no trae (salen vacías): emojis, símbolos raros. */
 export function letrasQueFaltan(fuente: Fuente, texto: string): string[] {
   const f = fuente as unknown as { charToGlyph: (c: string) => { index?: number; unicode?: number } }
-  // (sin los selectores de variación ni los unidores invisibles de los emojis)
-  return [...new Set(Array.from(texto).filter((c) => c.trim() && !/[\uFE00-\uFE0F\u200B-\u200D]/.test(c) && (f.charToGlyph(c)?.index ?? 0) === 0))]
+  return [...new Set(Array.from(visible(texto)).filter((c) => c.trim() && (f.charToGlyph(c)?.index ?? 0) === 0))]
 }
+
+/**
+ * Revisa que la tipografía traiga las letras de cada texto: si a un texto no le queda ninguna, da
+ * el error para mostrar; si sólo faltan algunas, las junta para un aviso (`avisoFaltan`).
+ */
+export function revisarLetras(fuente: Fuente, textos: string[]): { error?: string; faltan: string[] } {
+  const faltan = new Set<string>()
+  for (const t of textos.map(visible).filter(Boolean)) {
+    const f = letrasQueFaltan(fuente, t)
+    if (Array.from(t).filter((ch) => ch.trim()).every((ch) => f.includes(ch))) return { error: `La letra no trae ${f.join(" ")}: escribe el texto con letras o elige otra letra.`, faltan: f }
+    f.forEach((ch) => faltan.add(ch))
+  }
+  return { faltan: [...faltan] }
+}
+export const avisoFaltan = (faltan: string[]) => `La letra no trae: ${faltan.join(" ")}. Quítalos o elige otra letra.`
 
 export function textoEnCaja(fuente: Fuente, texto: string, z: Zona): { pts: P[][]; alto: number } {
   const tr = textoATrazos(fuente, texto, 10)
@@ -257,7 +276,8 @@ export function hacerAdornos(fuente: Fuente, apellidos: string[], o: OpcionesAdo
   const vacio = (e: string): ResultadoAdorno => ({ piezas: [], dibujo: dibujo([]), ancho: 0, alto: 0, avisos: [], errores: [e] })
   if (!(o.ancho >= 50 && o.ancho <= 400)) return vacio("El ancho va de 50 a 400 mm.")
   if (!(o.puente >= 1.5 && o.puente <= 10)) return vacio("El puente va de 1.5 a 10 mm.")
-  const lista = apellidos.map((a) => a.trim()).filter(Boolean)
+  // (un renglón que sólo trae "/" no es un nombre)
+  const lista = apellidos.map((a) => a.trim()).filter((a) => a.split("/").some((t) => t.trim()))
   if (!lista.length) return vacio("Escribe al menos un apellido.")
   const cols = Math.max(1, Math.ceil(Math.sqrt(lista.length)))
   const piezas: PiezaAdorno[] = []
@@ -283,7 +303,7 @@ export function hacerAdornos(fuente: Fuente, apellidos: string[], o: OpcionesAdo
     for (const c of pz.grabado) trazos.push({ pts: c, cerrado: true, capa: "grabado" })
     ancho = Math.max(ancho, (i % cols) * (wMax + sep) + wMax)
     alto = Math.max(alto, Math.floor(i / cols) * (hMax + sep) + hMax)
-    if (p.altoLetra < 5) avisos.push(`${p.apellido}: las letras quedan de ${p.altoLetra.toFixed(1)} mm; agranda la pieza o usa una letra más angosta.`)
+    if (p.altoLetra > 0 && p.altoLetra < 5) avisos.push(`${p.apellido}: las letras quedan de ${p.altoLetra.toFixed(1)} mm; agranda la pieza o usa una letra más angosta.`)
     if (exteriores(p.corte).length !== 1) avisos.push(`${p.apellido}: la pieza quedó en partes; avísanos.`)
     if (calado && p.apellido.split("/").map((t) => t.trim()).filter(Boolean).length > 2) avisos.push(`${p.apellido}: lleva uno o dos renglones; lo que va después de la segunda / no sale.`)
     const faltan = p.faltan ?? letrasQueFaltan(fuente, p.apellido)
@@ -416,14 +436,20 @@ export function hacerCalado(fuente: Fuente, nombre: string, o: OpcionesCalado): 
   const hb = Math.max(o.puente * 1.2, w * 0.8)
   // uno o dos renglones ("Fernanda & / Alejandro"): con dos, cada uno de la mitad de alto, el primero
   // en el lugar de siempre y el segundo debajo; cada renglón lleva su riel pegado al marco
-  const renglones = nombre.split("/").map((t) => t.trim()).filter(Boolean).slice(0, 2) // (un tercero se avisa en hacerAdornos)
+  // (un renglón sin ninguna letra que la tipografía traiga no cuenta: sólo se avisa; un tercero se avisa en hacerAdornos)
+  const faltan: string[] = []
+  const renglones = nombre.split("/").map((t) => t.trim()).filter((t) => {
+    if (!visible(t)) return false
+    const r = revisarLetras(fuente, [t])
+    faltan.push(...r.faltan)
+    return !r.error
+  }).slice(0, 2)
   const cajas = renglones.length > 1
     ? [{ y0: yN - altoN * 0.45, y1: yN + altoN * 0.55 }, { y0: yN - altoN * 1.55 - hb * 1.6, y1: yN - altoN * 0.55 - hb * 1.6 }]
     : [{ y0: yN - altoN, y1: yN + altoN }]
   const barras: P[][] = []
   let letras: P[][] = []
   let altoLetra = Infinity
-  const faltan: string[] = []
   renglones.forEach((t, i) => {
     const c = cajas[i]
     // un renglón: el ancho del hueco a media altura del nombre (como siempre; las puntas del nombre
@@ -432,14 +458,16 @@ export function hacerCalado(fuente: Fuente, nombre: string, o: OpcionesCalado): 
     // (textoCalado ya achica la caja lo que engrosa)
     const caja = { x0: -ah / 2 - w * 0.6, x1: ah / 2 + w * 0.6, y0: c.y0 - engrosa, y1: c.y1 + engrosa }
     const tc = textoCalado(fuente, t, caja, engrosa)
+    faltan.push(...tc.faltan)
+    // un renglón sin ninguna letra que la tipografía traiga: ni riel ni medida (sólo el aviso)
+    if (!tc.letras.length) return
     letras.push(...tc.letras)
     altoLetra = Math.min(altoLetra, tc.alto)
-    faltan.push(...tc.faltan)
     // el riel entra en el pie de las letras lo bastante para que cada una quede bien pegada
     const aR = anchoHueco(tc.base) + 4 * w
     barras.push(rect(-aR / 2, tc.base - hb * 0.5, aR / 2, tc.base + Math.max(hb * 0.5, 2 * engrosa + 1)))
   })
-  if (!renglones.length) altoLetra = 0
+  if (!Number.isFinite(altoLetra)) altoLetra = 0
   // las barras no deben salirse del marco: se recortan a la silueta de afuera
   letras = unirC([...letras, ...barras])
   pieza = unirC([...pieza, ...restarC(letras, restarC([circ(0, 0, D, 8)], [mk.fuera]))])

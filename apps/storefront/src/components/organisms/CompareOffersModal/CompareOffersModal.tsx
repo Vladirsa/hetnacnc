@@ -10,6 +10,7 @@ import { Modal } from "@/components/molecules/Modal/Modal"
 import { useCartContext } from "@/components/providers"
 import { convertToLocale } from "@/lib/helpers/money"
 import { toast } from "@/lib/helpers/toast"
+import { configDeOferta } from "@/lib/personalizacion"
 import {
   getOfferAmount,
   getOfferStock,
@@ -35,6 +36,11 @@ export const CompareOffersModal = ({
   const ranked = rankOffers(offers)
 
   const handleAdd = async (offer: StoreOffer) => {
+    // Personalizable: se pide desde el botón "Personalizar" de la página (lib/personalizacion)
+    if (configDeOferta(offer)) {
+      toast.info({ title: "Este taller lo personaliza", description: "Cierra esta ventana y usa el botón Personalizar." })
+      return
+    }
     setAddingId(offer.id)
     try {
       await addToCart({ offerId: offer.id, quantity: 1, countryCode: locale })

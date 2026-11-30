@@ -18,6 +18,7 @@ import { BotonAgregarRapido } from "./BotonAgregarRapido"
 import { DistintivoEnvioGratis } from "./envios/DistintivoEnvioGratis"
 import { DistintivoVolumen } from "./precios/EscalonesVolumen"
 import { Estrellas } from "./resenas/Estrellas"
+import { productoPersonalizable } from "@/lib/personalizacion"
 
 // Lo que la lista ya sabe de cada producto: quién lo vende y cuál es su mejor
 // oferta. La consulta de ofertas ya se hacía para poner "Vendido por"; ahora
@@ -279,7 +280,7 @@ export default function TarjetaProducto({
           válido y el clic se iría a la ficha. Se coloca sobre la esquina de la
           foto, a la altura que mide el recuadro de la imagen. */}
       {/* Sin atajo en lo que se pide con texto (llaveros, letras): el texto se escribe en la ficha */}
-      {vendedor?.ofertaId && precioOferta !== null && !agotado && !(product.metadata as Record<string, unknown> | null)?.personalizable && (
+      {vendedor?.ofertaId && precioOferta !== null && !agotado && !(product.metadata as Record<string, unknown> | null)?.personalizable && !productoPersonalizable(product.metadata) && (
         <div className="absolute right-2 top-[96px] z-20 sm:top-[111px]">
           <BotonAgregarRapido
             ofertaId={vendedor.ofertaId}

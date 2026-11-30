@@ -192,6 +192,9 @@ export async function addToCart({
   const currentItem = cart.items?.find(
     item =>
       item.metadata?.offer_id === offerId &&
+      // Una pieza personalizada es siempre su propio renglón (lib/personalizacion.ts)
+      metadata?.personalizacion === undefined &&
+      item.metadata?.personalizacion === undefined &&
       Object.entries(metadata || {}).every(([k, v]) => item.metadata?.[k] === v)
   );
 

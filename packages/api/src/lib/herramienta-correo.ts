@@ -55,6 +55,7 @@ export const HERRAMIENTAS: Record<string, [string, boolean]> = {
   "letreros-fiesta": ["Letreros y toppers para fiestas", false],
   "corona-reyes": ["Corona de Reyes para niños", false],
   "lampara-led": ["Lámpara LED con nombres", false],
+  "separador-libro": ["Separadores de libro con nombre", false],
   "copos-nieve": ["Copos de nieve para láser", false],
   "esfera-discos": ["Esfera de discos encastrados", false],
   "arbol-encastre": ["Árbol de Navidad de encastre", false],

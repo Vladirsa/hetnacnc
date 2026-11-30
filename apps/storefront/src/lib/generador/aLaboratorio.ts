@@ -3,6 +3,7 @@
 // navegador (IndexedDB, porque un relieve pesa decenas de MB), se abre el
 // laboratorio y su marco se la entrega cuando el laboratorio avisa que está
 // listo. Nada sale del navegador hasta que el cliente pida el servicio.
+import { trackHerramienta } from "@/lib/analytics/events"
 
 const IDB = "hetna-laboratorio"
 const ALMACEN = "piezas"
@@ -26,6 +27,7 @@ export async function mandarALaboratorio(nombre: string, stl: ArrayBuffer, local
       tx.onerror = () => mal(tx.error)
     })
     db.close()
+    trackHerramienta("cam")
     window.location.href = `/${locale}/cam/lab?pieza=1`
     return true
   } catch {
@@ -71,6 +73,7 @@ export async function mandarACam2D(nombre: string, dxf: string, locale: string, 
       tx.onerror = () => mal(tx.error)
     })
     db.close()
+    trackHerramienta("cam")
     window.location.href = `/${locale}/cam/subir?pieza=1`
     return true
   } catch {

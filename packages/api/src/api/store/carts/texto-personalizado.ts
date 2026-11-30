@@ -11,6 +11,7 @@ import type { MedusaNextFunction, MedusaRequest, MedusaResponse, MiddlewareRoute
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { gruposColor, leerMaterial } from "../../../lib/impresion-bajo-pedido"
+import { type ConfigPersonalizacion, hostsImagenes, leerConfig, revisarPersonalizacion } from "../../../lib/personalizacion"
 
 export const MAX_TEXTO = 40
 
@@ -59,13 +60,13 @@ function copiarLimpio(req: MedusaRequest, metadata: Record<string, unknown> | un
   const v = (req as unknown as { validatedBody?: { metadata?: Record<string, unknown> } }).validatedBody
   if (!metadata || !v?.metadata) return
   if (typeof metadata.texto === "string" && typeof v.metadata.texto === "string") v.metadata.texto = metadata.texto
-  for (const k of ["colores", "color"]) {
+  for (const k of ["colores", "color", "personalizacion"]) {
     if (k in metadata) v.metadata[k] = metadata[k]
     else delete v.metadata[k]
   }
 }
 
-type InfoOferta = { personalizable: boolean; max: number; colores: InfoColores }
+type InfoOferta = { personalizable: boolean; max: number; colores: InfoColores; personalizacion: ConfigPersonalizacion | null }
 
 async function productoDeOferta(req: MedusaRequest, offerId: string): Promise<InfoOferta | null> {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
@@ -82,6 +83,8 @@ async function productoDeOferta(req: MedusaRequest, offerId: string): Promise<In
     personalizable: m.personalizable === true,
     max: Number.isInteger(max) && max > 0 && max <= MAX_TEXTO ? max : MAX_TEXTO,
     colores: { dosColores: leerMaterial(variante?.title || "").dosColores, grupos: gruposColor(producto), colores },
+    // Lo que el taller pide personalizar en su oferta (lib/personalizacion.ts)
+    personalizacion: leerConfig(oferta.metadata?.personalizacion, hostsImagenes()),
   }
 }
 
@@ -91,6 +94,11 @@ async function validar(req: MedusaRequest, res: MedusaResponse, next: MedusaNext
     const producto = typeof body.offer_id === "string" ? await productoDeOferta(req, body.offer_id) : null
     const error = revisarTexto(body.metadata, producto) || revisarColores(body.metadata, producto?.colores ?? null)
     if (error) return res.status(400).json({ type: "invalid_data", message: error })
+    // Personalización: la oferta que pide campos exige que vengan; sin campos, no se acepta
+    const per = revisarPersonalizacion(producto?.personalizacion ?? null, body.metadata?.personalizacion)
+    if (!per.ok) return res.status(400).json({ type: "invalid_data", message: per.error })
+    if (per.valores.length) body.metadata!.personalizacion = per.valores
+    else if (body.metadata) delete body.metadata.personalizacion
     copiarLimpio(req, body.metadata)
   } catch {
     // si no se pudo revisar, sigue (nunca se frena una venta por un fallo técnico),
@@ -98,6 +106,10 @@ async function validar(req: MedusaRequest, res: MedusaResponse, next: MedusaNext
     const m = ((req.body || {}) as { metadata?: Record<string, unknown> }).metadata
     if (m && typeof m === "object" && "colores" in m) {
       return res.status(503).json({ type: "unexpected_state", message: "No pudimos revisar los colores. Intenta de nuevo en un momento." })
+    }
+    // ni una personalización (lleva claves de archivos que luego ve el taller)
+    if (m && typeof m === "object" && "personalizacion" in m) {
+      return res.status(503).json({ type: "unexpected_state", message: "No pudimos revisar la personalización. Intenta de nuevo en un momento." })
     }
   }
   next()
@@ -107,6 +119,9 @@ async function validar(req: MedusaRequest, res: MedusaResponse, next: MedusaNext
 // los colores no se cambian aquí (se revisan contra la oferta al agregar)
 async function validarEdicion(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
   const body = (req.body || {}) as { metadata?: Record<string, unknown> }
+  if (body.metadata && "personalizacion" in body.metadata) {
+    return res.status(400).json({ type: "invalid_data", message: "Para cambiar la personalización, quita la pieza del carrito y agrégala de nuevo." })
+  }
   if (body.metadata && "colores" in body.metadata) {
     return res.status(400).json({ type: "invalid_data", message: "Para cambiar los colores, quita la pieza del carrito y agrégala de nuevo." })
   }

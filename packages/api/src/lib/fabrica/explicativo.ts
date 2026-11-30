@@ -40,11 +40,13 @@ const MIN_SEG = 62 // duración mínima (monetización en TikTok/Facebook pide m
 // ---------------------------------------------------------------------
 
 export const CIERRES = [
-  { titulo: "Cotiza gratis tu pieza", sub: "Varios talleres te mandan su propuesta", voz: "En hetnacnc.com publicas tu pieza gratis y varios talleres de tu zona te mandan su propuesta." },
-  { titulo: "¿Tienes taller CNC?", sub: "Regístrate gratis y recibe trabajos", voz: "¿Tienes taller? Regístrate gratis en hetnacnc.com y recibe solicitudes de trabajo de tu zona." },
-  { titulo: "Cotiza con tus costos", sub: "HETNA Cotizador · empieza gratis", voz: "Con el Cotizador de HETNA subes tu DXF y sale el precio con tus costos. Empieza gratis." },
-  { titulo: "Calculadora CNC gratis", sub: "RPM, avance y potencia", voz: "Calcula RPM, avance y potencia gratis con la calculadora de hetnacnc.com." },
-  { titulo: "Diséñala gratis a tu medida", sub: "3D Studio · o un taller te la imprime", voz: "En hetnacnc.com la diseñas gratis a tu medida en el 3D Studio, o un taller te la imprime y te la manda." },
+  { titulo: "Cotiza gratis tu pieza", sub: "Varios talleres te mandan su propuesta", voz: "En hetnacnc.com publicas tu pieza gratis y varios talleres de tu zona te mandan su propuesta.", ruta: "/mx/cotizar" },
+  { titulo: "¿Tienes taller CNC?", sub: "Regístrate gratis y recibe trabajos", voz: "¿Tienes taller? Regístrate gratis en hetnacnc.com y recibe solicitudes de trabajo de tu zona.", ruta: "/mx/talleres/unete" },
+  { titulo: "Cotiza con tus costos", sub: "HETNA Cotizador · empieza gratis", voz: "Con el Cotizador de HETNA subes tu DXF y sale el precio con tus costos. Empieza gratis.", ruta: "/mx/servicios/cotizador-cnc" },
+  { titulo: "Calculadora CNC gratis", sub: "RPM, avance y potencia", voz: "Calcula RPM, avance y potencia gratis con la calculadora de hetnacnc.com.", ruta: "/mx/calculadora-cnc" },
+  { titulo: "Diséñala gratis a tu medida", sub: "3D Studio · o un taller te la imprime", voz: "En hetnacnc.com la diseñas gratis a tu medida en el 3D Studio, o un taller te la imprime y te la manda.", ruta: "/mx/disenar" },
+  { titulo: "Diseña tu mueble gratis", sub: "Despiece y hojas · o un taller te lo corta", voz: "En hetnacnc.com diseñas tu mueble gratis con su despiece, y un taller te lo corta y te lo manda.", ruta: "/mx/cam/muebles" },
+  { titulo: "Tu dibujo en relieve 3D", sub: "CAM Studio · listo para tallar en CNC", voz: "En hetnacnc.com conviertes tu dibujo en relieve 3D gratis y lo pasas al CAM para tallarlo.", ruta: "/mx/cam/relieve" },
 ]
 
 // Temas programados (27 nov 2026): el explicativo diario los toma en orden, uno por día,
@@ -56,6 +58,10 @@ export const TEMAS_PROGRAMADOS: { id: string; tema: string; cierre: number }[] =
   { id: "plantillas-carpinteria", tema: "Tres plantillas que ahorran tiempo en carpintería: bisagra de cazoleta de 35 mm, guía de jaladeras y escuadra de armado", cierre: 4 },
   { id: "trofeos", tema: "Trofeos y medallas para tu evento o empresa: base impresa en 3D y placa de acrílico cortada en láser con tu logo", cierre: 0 },
   { id: "ferulas", tema: "Férulas impresas en 3D a la medida para personas, perros y gatos: con la forma del cuerpo en 2 o 3 piezas o planas para moldear con calor, y por qué las debe indicar y colocar un profesional", cierre: 4 },
+  { id: "cocina-melamina", tema: "Cómo diseñar tu cocina integral de melamina: medidas estándar de gabinetes bajos y altos, el despiece y cuántas hojas de 2.44 × 1.22 vas a necesitar", cierre: 5 },
+  { id: "cama-cajones", tema: "Cama con cajones al pie: cómo ganar espacio en la recámara, qué correderas usar y cómo sale el despiece de cada tabla", cierre: 5 },
+  { id: "relieve-3d", tema: "Cómo pasar un logo o un dibujo a relieve 3D para tallarlo en CNC: perfil domo, redondo y bisel, y cuándo usar cada uno", cierre: 6 },
+  { id: "stand-expo", tema: "Stands y exhibidores desarmables para expos y tiendas: mostrador, mampara y góndola cortados en CNC con uniones desarmables", cierre: 5 },
 ]
 export const FRASE_FINAL = "*Guarda este video* y síguenos para el siguiente."
 export const FRASE_FINAL_LARGO = "Si te sirvió, *suscríbete* y déjanos en los comentarios qué tema quieres para el siguiente video."
@@ -75,7 +81,7 @@ const ESQUEMA = {
     titulo_seo: S("título para YouTube con la palabra clave al inicio, sin clickbait falso", 70),
     descripcion: S("2 a 4 líneas con palabras clave; termina con {{liga}}"),
     hashtags: { type: "array", items: S() },
-    cierre: { type: "integer", description: "oferta del cierre que mejor conecta con el tema: 0 = publicar pieza y recibir cotizaciones (clientes); 1 = registro de talleres; 2 = Cotizador para talleres; 3 = calculadora CNC gratis; 4 = diseñarla gratis en el 3D Studio" },
+    cierre: { type: "integer", description: "oferta del cierre que mejor conecta con el tema: 0 = publicar pieza y recibir cotizaciones (clientes); 1 = registro de talleres; 2 = Cotizador para talleres; 3 = calculadora CNC gratis; 4 = diseñarla gratis en el 3D Studio; 5 = diseñar un mueble (cocina, closet, cama, stand) en el estudio de muebles; 6 = convertir un dibujo o logo en relieve 3D para tallar" },
     escenas: {
       type: "array",
       description: "de 7 a 9 escenas; la primera es tipo portada (el gancho)",
@@ -724,7 +730,8 @@ export async function borradorExplicativo(knex: any, f: { id: string; guion: any
   const textos = textosRedes(g)
   const post = await crearPublicacion(knex, {
     origen: "manual", fuente: "estudio", titulo: `${largo ? "🎬 YouTube largo" : "📐 Explicativo"} · ${g.tema}`, texto_base: textos.facebook,
-    textos, url: `${STORE_URL}/mx`,
+    // la liga lleva a la herramienta del cierre (la misma que dice la voz)
+    textos, url: `${STORE_URL}${CIERRES[g.cierre]?.ruta || "/mx"}`,
     // El horizontal no sirve para Reels, TikTok ni Shorts: sólo YouTube (video normal) y Facebook
     redes: largo ? ["youtube", "facebook"] : ["youtube", "instagram", "tiktok", "facebook"],
     medios: [{ url: f.video_url, tipo: "video", ...(largo ? { formato: "horizontal" } : {}) }],

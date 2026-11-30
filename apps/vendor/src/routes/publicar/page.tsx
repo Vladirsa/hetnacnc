@@ -11,6 +11,7 @@ import { T, traducir } from "../../lib/idioma"
 import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 import type { RouteConfig } from "@mercurjs/dashboard-sdk"
+import { EditorPersonalizacion, PERSONALIZACION_VACIA, aServidor, faltaEnPersonalizacion } from "../../lib/editor-personalizacion"
 
 const Icono = (props) => (
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
@@ -47,6 +48,8 @@ const VACIO = {
   // tienda hace sola el dibujo con medidas (packages/api/src/lib/dibujos-fresas-auto.ts)
   es_broca: false,
   medidas: [],
+  // Producto personalizable (lib/editor-personalizacion): lo que se le pide al cliente
+  personalizacion: PERSONALIZACION_VACIA,
 }
 
 const TIPOS_BROCA = [
@@ -92,7 +95,7 @@ Qué incluye:
 - 
 Para qué sirve: `
 
-const PASOS = ["Fotos", "Título", "Categoría", "Precio", "Envío", "Descripción", "Publicar"]
+const PASOS = ["Fotos", "Título", "Categoría", "Precio", "Envío", "Descripción", "Personalizar", "Publicar"]
 
 const S = {
   page: { maxWidth: 760, margin: "0 auto", padding: "24px 16px 80px", fontFamily: "inherit", color: "#142033" },
@@ -205,6 +208,7 @@ const faltaEn = (paso, d, fondoBlanco) => {
     if (!(Number(d.peso_kg) > 0)) return "Escribe el peso del paquete en kilos o elige un paquete."
     if (!(Number(d.largo_cm) > 0 && Number(d.ancho_cm) > 0 && Number(d.alto_cm) > 0)) return "Escribe las medidas del paquete en centímetros."
   }
+  if (paso === 6) return faltaEnPersonalizacion(d.personalizacion)
   return ""
 }
 
@@ -399,6 +403,7 @@ const PublicarPage = () => {
           ancho_cm: d.ancho_cm,
           alto_cm: d.alto_cm,
           descripcion: d.descripcion,
+          ...(aServidor(d.personalizacion) ? { personalizacion: aServidor(d.personalizacion) } : {}),
           ...(d.es_broca && d.medidas.length
             ? {
                 medidas: d.medidas.filter((m) => !m.sumada).map((m) => ({
@@ -783,6 +788,16 @@ const PublicarPage = () => {
 
         {paso === 6 && (
           <>
+            <h2 style={S.h2}><T>Personalización (opcional)</T></h2>
+            <p style={S.ayuda}>
+              <T>Para piezas con nombre, logo o foto del cliente: grabados, llaveros, gafetes, letreros. Si tu producto no se personaliza, sigue al siguiente paso.</T>
+            </p>
+            <EditorPersonalizacion valor={d.personalizacion} cambiar={(v) => cambiar({ personalizacion: v })} subirImagen={subirFoto} />
+          </>
+        )}
+
+        {paso === 7 && (
+          <>
             <h2 style={S.h2}><T>Revisa y publica</T></h2>
             <p style={S.ayuda}><T>Así se va a ver. Si algo está mal, regresa al paso con "Cambiar".</T></p>
             <div style={{ display: "grid", gridTemplateColumns: "minmax(140px,220px) 1fr", gap: 18, alignItems: "start" }}>
@@ -801,13 +816,18 @@ const PublicarPage = () => {
                   )}
                 </p>
                 <p style={{ ...S.ayuda, margin: "4px 0 0" }}><T>{categoria?.ruta}</T></p>
+                {aServidor(d.personalizacion) && (
+                  <p style={{ ...S.ayuda, margin: "4px 0 0" }}>
+                    <T>Personalizable:</T> <T>{d.personalizacion.campos.map((c) => c.etiqueta).join(", ")}</T>
+                  </p>
+                )}
                 <p style={{ ...S.ayuda, margin: "4px 0 0" }}>
                   <T>Paquete:</T> <T>{d.largo_cm}</T>×<T>{d.ancho_cm}</T>×<T>{d.alto_cm}</T> <T>cm ·</T> <T>{d.peso_kg}</T> <T>kg</T>
                 </p>
               </div>
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 16 }}>
-              {PASOS.slice(0, 6).map((nombre, i) => (
+              {PASOS.slice(0, 7).map((nombre, i) => (
                 <button key={nombre} type="button" style={{ ...S.btn2, padding: "6px 12px", fontSize: 12 }} onClick={() => setPaso(i)}>
                   <T>Cambiar</T> {nombre.toLowerCase()}
                 </button>

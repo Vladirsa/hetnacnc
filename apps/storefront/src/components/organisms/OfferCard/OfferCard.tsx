@@ -10,6 +10,7 @@ import { useCartContext } from "@/components/providers"
 import { getOfferAmount, getOfferStock, type StoreOffer } from "@/lib/helpers/buybox"
 import { convertToLocale } from "@/lib/helpers/money"
 import { cn } from "@/lib/utils"
+import { configDeOferta } from "@/lib/personalizacion"
 
 export const OfferCard = ({
   offer,
@@ -45,6 +46,12 @@ export const OfferCard = ({
     const total = amount as number
     const subtotal =
       offer.calculated_price?.calculated_amount_without_tax ?? total
+
+    // Personalizable: se pide desde el botón "Personalizar" de la página (lib/personalizacion)
+    if (configDeOferta(offer)) {
+      toast.info({ title: "Este taller lo personaliza", description: "Elige su oferta y usa el botón Personalizar de arriba." })
+      return
+    }
 
     onAddToCart(
       {

@@ -4,7 +4,7 @@
 // corazón o "&" entre ellos y, si se quiere, la fecha. Pura (sin DOM).
 import type { P } from "./geo2d"
 import type { Fuente } from "./letreros"
-import { letrasQueFaltan, textoEnCaja } from "./adornosApellido"
+import { avisoFaltan, revisarLetras, textoEnCaja, visible } from "./adornosApellido"
 import { type ResultadoFiesta, armar, fallo } from "./fiestas"
 import { anchoEnY, area, caja, corazon, desplazarC, rect, restarC, unirFiguras } from "./poligonos"
 
@@ -73,9 +73,6 @@ function silueta(forma: FormaLampara, W: number, H: number, piso: number): P[] {
   return unirFiguras([enMedida, base]).sort((a, z) => area(z) - area(a))[0]
 }
 
-/** Lo que se escribe sin los caracteres invisibles (unidores y selectores de los emojis). */
-const visible = (t: string) => t.replace(/[\u200B-\u200D\uFE00-\uFE0F]/g, "").trim()
-
 type Fila = { tipo: "nombre" | "separador" | "fecha"; t: string; peso: number }
 
 export function hacerLampara(fuente: Fuente, o: OpcionesLampara): ResultadoFiesta {
@@ -87,12 +84,8 @@ export function hacerLampara(fuente: Fuente, o: OpcionesLampara): ResultadoFiest
   const n1 = visible(o.nombre1), n2 = visible(o.nombre2), fecha = visible(o.fecha)
   if (!n1 && !n2) return fallo("Escribe al menos un nombre.")
   // lo que la letra no trae: si es todo el renglón, error; si es una parte, aviso
-  const faltan = new Set<string>()
-  for (const t of [n1, n2, fecha].filter(Boolean)) {
-    const f = letrasQueFaltan(fuente, t)
-    if (Array.from(t).filter((ch) => ch.trim()).every((ch) => f.includes(ch))) return fallo(`La letra no trae ${f.join(" ")}: escribe el texto con letras o elige otra letra.`)
-    f.forEach((ch) => faltan.add(ch))
-  }
+  const letras = revisarLetras(fuente, [n1, n2, fecha])
+  if (letras.error) return fallo(letras.error)
   const W = o.ancho, H = o.alto
   const largoPestana = o.largoRanura - HOLGURA_PESTANA
   // la placa: silueta con base plana de la pestaña más el hombro de cada lado, y la pestaña abajo
@@ -133,7 +126,7 @@ export function hacerLampara(fuente: Fuente, o: OpcionesLampara): ResultadoFiest
     `La pestaña mide ${largoPestana.toFixed(1)} × ${o.fondoRanura.toFixed(1)} mm: mide la ranura de tu base y pon su largo y su fondo (las medidas de partida son un ejemplo). El acrílico debe ser del grueso de la ranura.`,
     "Corta la silueta y graba los nombres: lo grabado es lo que se ilumina.",
   ]
-  if (faltan.size) avisos.push(`La letra no trae: ${[...faltan].join(" ")}. Quítalos o elige otra letra.`)
+  if (letras.faltan.length) avisos.push(avisoFaltan(letras.faltan))
   if (o.espejo) avisos.push("El grabado sale al revés, para grabarlo por detrás de la placa: así se ve derecho por el frente.")
   if (altoNombre < 10) avisos.push(`Los nombres quedan de ${altoNombre.toFixed(0)} mm: con nombres largos conviene una placa más ancha.`)
   return armar([{ nombre: "Lámpara", corte, grabado }], avisos)

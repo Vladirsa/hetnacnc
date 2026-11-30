@@ -8,6 +8,10 @@ import { uploadFile } from "../../../lib/backblaze"
 import { T_SUBIDA, asegurarSubidas, revisarArchivo } from "../../../lib/archivo-seguro"
 import { ipCliente } from "../../../lib/ip-cliente"
 import { EXT_ARCHIVO_SOLICITUD, MAX_MB_ARCHIVO_SOLICITUD } from "../../../lib/licitacion"
+import { CARPETA_IMAGENES, EXT_IMAGEN, MAX_MB_IMAGEN } from "../../../lib/personalizacion"
+
+// La foto o el logo para personalizar un producto: JPEG o PNG de verdad (por su contenido)
+const esImagen = (b: Buffer) => (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) || (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47)
 
 // POST /store/solicitud-archivos  (multipart, campo "archivo")
 //
@@ -38,6 +42,12 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   }
 
   const ext = (archivo.originalname.split(".").pop() || "").toLowerCase()
+  const destino = String((req.body as Record<string, string> | undefined)?.destino || "")
+  // destino=personalizacion: la foto o el logo que el cliente sube en "Personalizar"
+  if (destino === "personalizacion") {
+    if (!EXT_IMAGEN.includes(ext) || !esImagen(archivo.buffer)) return res.status(400).json({ message: "Sube una imagen JPEG o PNG." })
+    if (archivo.size > MAX_MB_IMAGEN * 1024 * 1024) return res.status(400).json({ message: `La imagen puede pesar hasta ${MAX_MB_IMAGEN} MB.` })
+  }
   if (!EXT_ARCHIVO_SOLICITUD.includes(ext)) {
     return res.status(400).json({
       message: `Ese tipo de archivo no se acepta. Sube ${EXT_ARCHIVO_SOLICITUD.slice(0, 12).join(", ")}…`,
@@ -49,9 +59,9 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
 
   // destino=taller: fotos del portafolio de un taller que se registra. Van
   // a otra carpeta para no mezclarlas con los planos de los clientes.
-  const destino = String((req.body as Record<string, string> | undefined)?.destino || "")
   // destino=envio: evidencia de un paquete de Envíos HETNA (medidas y báscula).
-  const carpeta = destino === "taller" ? "talleres" : destino === "envio" ? "envios" : "solicitudes"
+  // destino=personalizacion: imagen para personalizar un producto (lib/personalizacion).
+  const carpeta = destino === "taller" ? "talleres" : destino === "envio" ? "envios" : destino === "personalizacion" ? CARPETA_IMAGENES : "solicitudes"
   const mes = new Date().toISOString().slice(0, 7)
   const nombre = nombreSeguro(archivo.originalname)
   const clave = `${carpeta}/${mes}/${randomBytes(12).toString("hex")}/${nombre}`

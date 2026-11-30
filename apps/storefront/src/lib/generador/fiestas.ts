@@ -14,33 +14,60 @@ import { letrasQueFaltan, puentearIslas, textoCalado, textoEnCaja } from "./ador
 import { caja, circulo, corazon, desplazarC, estrella, exteriores, rect, restarC, unirC, unirFiguras } from "./poligonos"
 import type { Dibujo } from "./vectores"
 
-export type AdornoFiesta = "ninguno" | "estrellas" | "corazones" | "coronas"
+export type AdornoFiesta = "ninguno" | "estrellas" | "corazones" | "coronas" | "flores" | "huevos" | "birretes"
 export const ADORNOS_FIESTA: { id: AdornoFiesta; nombre: string }[] = [
   { id: "ninguno", nombre: "Sin adorno" },
   { id: "estrellas", nombre: "Estrellas" },
   { id: "corazones", nombre: "Corazones" },
   { id: "coronas", nombre: "Coronas" },
+  { id: "flores", nombre: "Flores" },
+  { id: "huevos", nombre: "Huevos de Pascua" },
+  { id: "birretes", nombre: "Birretes" },
 ]
 
-export type Temporada = { id: string; nombre: string; /** mes y día (MM-DD); vacío = todo el año */ fecha: string; texto: string; adorno: AdornoFiesta }
+/** Mes y día (MM-DD), una fecha que cambia cada año (función del año → [mes, día]) o vacío = todo el año. */
+export type FechaFiesta = string | ((anio: number) => [number, number])
+export type Temporada = { id: string; nombre: string; fecha: FechaFiesta; texto: string; adorno: AdornoFiesta }
+
+/** Domingo de Pascua (Resurrección) del año, calendario gregoriano (algoritmo de Meeus/Jones/Butcher). */
+export function domingoDePascua(anio: number): [number, number] {
+  const a = anio % 19, b = Math.floor(anio / 100), c = anio % 100, d = Math.floor(b / 4), e = b % 4
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451)
+  const mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1
+  return [mes, dia]
+}
+/** Día del Padre en México: tercer domingo de junio. */
+export function diaDelPadre(anio: number): [number, number] {
+  const primero = new Date(anio, 5, 1).getDay() // 0 = domingo
+  return [6, 1 + ((7 - primero) % 7) + 14]
+}
 export const TEMPORADAS: Temporada[] = [
   { id: "anio-nuevo", nombre: "Año Nuevo", fecha: "01-01", texto: "Feliz / {año}", adorno: "estrellas" },
   { id: "reyes", nombre: "Día de Reyes", fecha: "01-06", texto: "Felices / Reyes", adorno: "coronas" },
   { id: "san-valentin", nombre: "San Valentín", fecha: "02-14", texto: "Ana & Luis", adorno: "corazones" },
-  { id: "madres", nombre: "Día de las Madres", fecha: "05-10", texto: "Te quiero / Mamá", adorno: "corazones" },
+  { id: "pascua", nombre: "Semana Santa", fecha: domingoDePascua, texto: "Felices / Pascuas", adorno: "huevos" },
+  { id: "nino", nombre: "Día del Niño", fecha: "04-30", texto: "Feliz día / Mateo", adorno: "estrellas" },
+  { id: "madres", nombre: "Día de las Madres", fecha: "05-10", texto: "Te quiero / Mamá", adorno: "flores" },
+  { id: "maestro", nombre: "Día del Maestro", fecha: "05-15", texto: "Gracias / Maestra", adorno: "flores" },
+  { id: "padre", nombre: "Día del Padre", fecha: diaDelPadre, texto: "Feliz día / Papá", adorno: "estrellas" },
+  { id: "graduacion", nombre: "Graduación", fecha: "07-15", texto: "Generación / {año}", adorno: "birretes" },
   { id: "cumple", nombre: "Cumpleaños", fecha: "", texto: "Feliz cumple / Sofía", adorno: "estrellas" },
   { id: "boda", nombre: "Boda", fecha: "", texto: "Mr & Mrs", adorno: "corazones" },
 ]
 
 /** Las temporadas de la que viene a la más lejana (las de todo el año al final), con "{año}"
- * cambiado por el año de esa fecha (el Año Nuevo que viene). */
+ * cambiado por el año de la fecha que viene de cada una (el Año Nuevo, la graduación…). */
 export function temporadasEnOrden(hoy: Date): Temporada[] {
   const hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime()
+  const enAnio = (t: Temporada, anio: number) => {
+    const [m, d] = typeof t.fecha === "function" ? t.fecha(anio) : t.fecha.split("-").map(Number)
+    return new Date(anio, m - 1, d)
+  }
   const proxima = (t: Temporada) => {
     if (!t.fecha) return null
-    const [m, d] = t.fecha.split("-").map(Number)
-    const f = new Date(hoy.getFullYear(), m - 1, d)
-    return f.getTime() < hoy0 ? new Date(hoy.getFullYear() + 1, m - 1, d) : f
+    const f = enAnio(t, hoy.getFullYear())
+    return f.getTime() < hoy0 ? enAnio(t, hoy.getFullYear() + 1) : f
   }
   return TEMPORADAS.map((t) => {
     const f = proxima(t)
@@ -53,22 +80,51 @@ export function temporadasEnOrden(hoy: Date): Temporada[] {
 export type ResultadoFiesta = { piezas: { nombre: string; corte: P[][]; grabado: P[][] }[]; dibujo: Dibujo; ancho: number; alto: number; avisos: string[]; errores: string[] }
 export const fallo = (e: string): ResultadoFiesta => ({ piezas: [], dibujo: dibujo([]), ancho: 0, alto: 0, avisos: [], errores: [e] })
 
-export function armar(piezas: ResultadoFiesta["piezas"], avisos: string[], vertical = false, sep = 8): ResultadoFiesta {
+export function armar(piezas: ResultadoFiesta["piezas"], avisos: string[], vertical = false, sep = 8, porFila = Infinity): ResultadoFiesta {
+  // en fila (o en columna, con `vertical`); con `porFila`, en varias filas de arriba abajo
   const trazos: Trazo[] = []
   const colocadas: ResultadoFiesta["piezas"] = []
+  const cajas = piezas.map((p) => caja(p.corte))
+  const altoFila = Math.max(0, ...cajas.map((c) => c.y1 - c.y0))
+  const filas = vertical ? 1 : Math.max(1, Math.ceil(piezas.length / Math.max(1, porFila)))
   let cursor = 0, ancho = 0, alto = 0
-  for (const p of piezas) {
-    const c = caja(p.corte)
-    const dx = vertical ? -c.x0 : cursor - c.x0, dy = vertical ? cursor - c.y0 : -c.y0
+  piezas.forEach((p, i) => {
+    const c = cajas[i]
+    const enFila = vertical ? 0 : Math.floor(i / Math.max(1, porFila))
+    if (!vertical && i > 0 && i % Math.max(1, porFila) === 0) cursor = 0
+    const y0 = (filas - 1 - enFila) * (altoFila + sep)
+    const dx = vertical ? -c.x0 : cursor - c.x0, dy = vertical ? cursor - c.y0 : y0 - c.y0
     const mov = (cs: P[][]) => cs.map((q) => q.map(([x, y]) => [x + dx, y + dy] as P))
     const pz = { nombre: p.nombre, corte: mov(p.corte), grabado: mov(p.grabado) }
     colocadas.push(pz)
     for (const q of pz.corte) trazos.push({ pts: q, cerrado: true, capa: "corte" })
     for (const q of pz.grabado) trazos.push({ pts: q, cerrado: true, capa: "grabado" })
     if (vertical) { cursor += c.y1 - c.y0 + sep; ancho = Math.max(ancho, c.x1 - c.x0); alto = cursor - sep }
-    else { cursor += c.x1 - c.x0 + sep; alto = Math.max(alto, c.y1 - c.y0); ancho = cursor - sep }
-  }
+    else { cursor += c.x1 - c.x0 + sep; ancho = Math.max(ancho, cursor - sep); alto = filas * altoFila + (filas - 1) * sep }
+  })
   return { piezas: colocadas, dibujo: dibujo(trazos), ancho, alto, avisos, errores: [] }
+}
+
+/** Flor sólida de cinco pétalos de ancho `w`, centrada en (cx, cy). */
+export const florecita = (cx: number, cy: number, w: number): P[] => {
+  const r = w * 0.22
+  return unirFiguras([circulo(cx, cy, r * 1.1, 32), ...[0, 1, 2, 3, 4].map((i) => { const a = Math.PI / 2 + (i * 2 * Math.PI) / 5; return circulo(cx + Math.cos(a) * r * 1.25, cy + Math.sin(a) * r * 1.25, r, 32) })])[0]
+}
+/** Huevo de Pascua sólido de alto `h` (más ancho abajo), centrado en (cx, cy). */
+const huevo = (cx: number, cy: number, h: number): P[] =>
+  Array.from({ length: 64 }, (_, i) => {
+    const t = (i / 64) * 2 * Math.PI, y = Math.sin(t)
+    // más angosto arriba que abajo
+    const k = 0.72 * (1 - 0.18 * y)
+    return [cx + (h / 2) * k * Math.cos(t), cy + (h / 2) * y] as P
+  })
+/** Birrete sólido de ancho `w`: tapa en rombo, gorro abajo y la borla colgando junto al gorro. */
+const birrete = (cx: number, y: number, w: number): P[] => {
+  const h = w * 0.28
+  const tapa: P[] = [[cx - w / 2, y + h], [cx, y + h * 1.6], [cx + w / 2, y + h], [cx, y + h * 0.4]]
+  const gorro: P[] = [[cx - w * 0.3, y + h * 0.75], [cx - w * 0.3, y], [cx, y - h * 0.25], [cx + w * 0.3, y], [cx + w * 0.3, y + h * 0.75]]
+  const borla = rect(cx + w * 0.27, y - h * 0.45, cx + w * 0.27 + Math.max(2.6, w * 0.09), y + h * 0.9)
+  return unirFiguras([tapa, gorro, borla])[0]
 }
 
 /** Corona de rey sólida (adorno), de ancho w con la base en (cx, y). */
@@ -99,8 +155,13 @@ export function hacerLetreroFiesta(fuente: Fuente, o: OpcionesLetreroFiesta): Re
   const renglones = todos
   // el ancho pedido es el de todo el letrero, adornos incluidos: se arma una vez, se mide y se
   // ajusta (todo crece casi en proporción al ancho)
-  let r = letreroFiesta(fuente, o, renglones, o.ancho)
-  if (!r.errores.length && r.ancho > o.ancho * 1.01) r = letreroFiesta(fuente, o, renglones, (o.ancho * o.ancho) / r.ancho)
+  let W = o.ancho
+  let r = letreroFiesta(fuente, o, renglones, W)
+  // (con mínimos fijos —rieles, puentes— no todo crece en proporción: se reajusta hasta tres veces)
+  for (let i = 0; i < 3 && !r.errores.length && r.ancho > o.ancho * 1.01; i++) {
+    W *= o.ancho / r.ancho
+    r = letreroFiesta(fuente, o, renglones, W)
+  }
   return r
 }
 
@@ -138,6 +199,9 @@ function letreroFiesta(fuente: Fuente, o: OpcionesLetreroFiesta, renglones: stri
       if (o.adorno === "estrellas") ad.push(estrella(x, y, s * 0.75, s * 0.33, 5))
       else if (o.adorno === "corazones") ad.push(corazon(x, y, s * 1.2))
       else if (o.adorno === "coronas") ad.push(coronita(x, y - s * 0.3, s * 1.1))
+      else if (o.adorno === "flores") ad.push(florecita(x, y, s * 1.45))
+      else if (o.adorno === "huevos") ad.push(huevo(x, y, s * 1.25))
+      else if (o.adorno === "birretes") ad.push(birrete(x, y - s * 0.25, s * 1.7))
     }
   corte = unirC([...corte, ...unirFiguras(ad)])
   // palitos con punta, desde el riel de abajo

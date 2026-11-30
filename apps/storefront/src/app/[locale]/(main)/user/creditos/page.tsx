@@ -120,7 +120,7 @@ export default async function CreditosPage({
                     <TS>Muebles</TS>
                   </LocalizedClientLink><TS>{" "}</TS>
                   y<TS>{" "}</TS>
-                  <LocalizedClientLink href="/disenar/despiece-muebles" className="font-semibold text-[#B34D07] underline">
+                  <LocalizedClientLink href="/cam/muebles?modo=avanzado" className="font-semibold text-[#B34D07] underline">
                     <TS>cocina integral</TS>
                   </LocalizedClientLink>
                   <TS>: diseñar, editar, cotizar y guardar es gratis. Bajar archivos, planos y etiquetas: 1 crédito por cada 40 piezas (un mueble, 1; una cocina, unos 5). Leer una imagen con IA: 2 (se regresan si no sirve).</TS>

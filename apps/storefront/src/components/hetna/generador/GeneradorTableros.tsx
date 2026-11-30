@@ -40,6 +40,7 @@ import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
 import type { AmbienteVista, CajaVista, ColocacionVista, VistaEstandar } from "./Mueble3D"
 import { SelectorFresa, useFresas } from "./SelectorFresa"
 import { Visor3D } from "./Visor3D"
+import { trackHerramienta } from "@/lib/analytics/events"
 
 const Mueble3D = dynamic(() => import("./Mueble3D"), { ssr: false })
 type Pt = [number, number, number]
@@ -1744,6 +1745,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
                 setRecargaSaldo((n) => n + 1)
                 if (!r.ok) return setAvisoCobro({ texto: r.mensaje, login: r.noAutenticado, creditos: r.saldoInsuficiente })
                 setPagados((p) => ({ ...p, [claveCobro]: true }))
+                trackHerramienta("descarga")
                 exportar("dxf")
               }}
               className="rounded-[8px] bg-[#C2560A] px-3 py-2.5 text-[13.5px] font-semibold text-white hover:bg-[#A84A08] disabled:opacity-50"

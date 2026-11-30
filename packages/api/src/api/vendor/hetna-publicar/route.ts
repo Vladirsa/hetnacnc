@@ -6,7 +6,11 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 
 import { LEYENDA, fondoBlancoModo, revisarFoto } from "../fondo-blanco/middlewares"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+
 import { ErrorPublicar, categoriasParaPublicar, publicarRapido, validar } from "../../../lib/publicar-rapido"
+import { leerConfig } from "../../../lib/personalizacion"
+import { guardarPersonalizacion } from "../../../lib/personalizacion-oferta"
 
 
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
@@ -34,8 +38,21 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
         }
       }
     }
+    // Personalización (opcional): se revisa antes de publicar para no dejar el producto a medias
+    const crudoPer = (req.body as Record<string, unknown> | undefined)?.personalizacion
+    if (crudoPer && !leerConfig(crudoPer)) throw new ErrorPublicar("Revisa la personalización: cada campo necesita su nombre y, si es para elegir, al menos dos opciones.")
     const memberId = ctx?.seller_member?.member_id || req.auth_context?.actor_id
-    res.json(await publicarRapido(req.scope, sellerId, memberId, datos))
+    const r = await publicarRapido(req.scope, sellerId, memberId, datos)
+    if (crudoPer) {
+      // a todas las ofertas del taller en este producto (varias medidas = varias ofertas)
+      const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
+      const { data } = await query.graph({ entity: "offer", fields: ["id"], filters: { seller_id: sellerId, product_id: r.product_id } as any })
+      for (const o of data as { id: string }[]) {
+        const g = await guardarPersonalizacion(req.scope, sellerId, o.id, crudoPer).catch((e: Error) => ({ error: e.message }))
+        if ("error" in g) req.scope.resolve("logger").warn(`[publicar] personalización de ${o.id}: ${g.error}`)
+      }
+    }
+    res.json(r)
   } catch (e) {
     if (e instanceof ErrorPublicar) return res.status(400).json({ message: e.message })
     req.scope.resolve("logger").error(`[publicar] ${sellerId}: ${(e as Error).message}`)

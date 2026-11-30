@@ -27,7 +27,7 @@ export const PROGRAMAS: Programa[] = [
     meta: "Diseña tu cocina integral recta, en L o en U con isla, ventanas y electrodomésticos. Despiece, planos de taller y archivos para router CNC.",
     intro:
       "Arma la cocina en el cuarto: pared recta, en L o en U, con isla, ventanas, puertas, refrigerador, estufa o parrilla y lavavajillas. El programa pone esquineros, deja libre donde hay puertas, el fregadero bajo la ventana y saca el despiece de cada gabinete listo para cortar en melamina o MDF.",
-    herramienta: { nombre: "Cocina integral", href: "/disenar/despiece-muebles", boton: "Diseñar mi cocina gratis" },
+    herramienta: { nombre: "Cocina integral", href: "/cam/muebles", boton: "Diseñar mi cocina gratis" },
     pasos: [
       { t: "Mide el cuarto", d: "Escribe el largo de las paredes, dónde están la ventana y la puerta, y si quieres isla, refri y estufa." },
       { t: "Ajusta en 3D", d: "Ves la cocina en el cuarto y la editas pared por pared: medidas, frentes, tiradores, herrajes y material." },
@@ -56,7 +56,7 @@ export const PROGRAMAS: Programa[] = [
     meta: "Gabinetes, roperos, libreros, cómodas y burós a tu medida: despiece, lista de corte con canto, acomodo en hojas y DXF para CNC.",
     intro:
       "Elige un mueble del catálogo o de la biblioteca de cocina, cambia ancho, alto y fondo, y sale el despiece completo: cada pieza con su medida, canto, barrenos de herrajes y ranura de fondo, acomodadas en hojas de 2440 × 1220 para gastar menos material.",
-    herramienta: { nombre: "Muebles de melamina", href: "/disenar/despiece-muebles", boton: "Hacer mi despiece gratis" },
+    herramienta: { nombre: "Muebles de melamina", href: "/cam/muebles?modo=avanzado", boton: "Hacer mi despiece gratis" },
     pasos: [
       { t: "Elige el mueble", d: "Gabinete bajo o alto, alacena, ropero, librero, cómoda, buró, zapatera o mueble de TV." },
       { t: "Ponle tus medidas", d: "Ancho, alto, fondo, grosor del tablero, repisas, cajones, puertas y herrajes." },
@@ -154,7 +154,7 @@ export const PROGRAMAS: Programa[] = [
     meta: "Saca los planos de taller con vistas acotadas, la lista de corte, etiquetas con QR y el presupuesto en PDF para tu cliente.",
     intro:
       "Del mismo diseño salen los planos de taller (vistas de frente, lado y planta acotadas, lista de corte y un plano por pieza con sus barrenos), etiquetas con QR para cada pieza y el presupuesto para tu cliente con tu margen.",
-    herramienta: { nombre: "Muebles y cocinas", href: "/disenar/despiece-muebles", boton: "Hacer mi presupuesto" },
+    herramienta: { nombre: "Muebles y cocinas", href: "/cam/muebles?modo=avanzado", boton: "Hacer mi presupuesto" },
     pasos: [
       { t: "Diseña el mueble o la cocina", d: "Con tus medidas, material y herrajes." },
       { t: "Pon tus precios", d: "Precio por hoja, por metro de canto, herrajes, mano de obra y utilidad." },
@@ -166,5 +166,94 @@ export const PROGRAMAS: Programa[] = [
     palabras: ["planos de taller", "presupuesto de muebles", "etiquetas de piezas"],
   },
 ]
+
+
+// Agregados el 29 nov 2026 con el CAM Studio: diseñador de vectores, relieve 3D y estudio de muebles
+PROGRAMAS.push(
+  {
+    slug: "disenador-de-vectores-para-cnc",
+    titulo: "Diseñador de vectores para router CNC y láser gratis en línea",
+    meta: "Dibuja y edita vectores para CNC: soldar, recortar, offset, filete, nodos, texto, imanes, coordenadas escritas y anidado. Sale a DXF o directo al CAM.",
+    intro:
+      "Un programa de dibujo para maquinar, en el navegador: figuras, líneas, curvas y texto con capas de corte, cajeado, grabado y barrenos. Editas nodos, sueldas, restas, recortas y redondeas esquinas como en los programas de escritorio, con imanes a fin, medio, centro, intersección, perpendicular y tangente, modo orto y coordenadas escritas. Lo mandas al CAM 2D por capas, lo descargas en DXF o lo mandas a un taller.",
+    herramienta: { nombre: "Diseñar vectores", href: "/cam/disenar", boton: "Abrir el diseñador gratis" },
+    pasos: [
+      { t: "Dibuja o importa", d: "Figuras, texto con varias fuentes, la biblioteca de formas y gadgets (cajas, engranes, rompecabezas, celosías), o abre tu DXF, SVG o una imagen para pasarla a vectores." },
+      { t: "Edita para maquinar", d: "Une, cierra, suelda, resta, recorta, offset y filete; pon cada forma en su capa (corte, cajeado, grabado o barrenos) y anídalas en la hoja." },
+      { t: "Mándalo a cortar", d: "Al CAM 2D con una operación por capa, en DXF para tu programa, o a un taller de HETNA para que te lo maquile." },
+    ],
+    incluye: [
+      "Línea, curva Bézier, rectángulo, círculo, elipse, polígono, estrella, arco y texto",
+      "Soldar, restar, intersectar, offset, redondear esquinas, recortar, tijeras y filete",
+      "Imanes: fin, medio, centro, cuadrante, intersección, perpendicular, tangente y cerca",
+      "Modo orto (F8) y coordenadas escritas: 100,50 · @50,0 · @80<30",
+      "Línea de comandos, deshacer, grupos, capas y anidado en la hoja",
+      "Guardar en el navegador, en archivo .hetna o en tu cuenta",
+    ],
+    precio: "Diseñar, guardar y mandar a cotizar con talleres es gratis. Las operaciones de maquinado se configuran en el CAM.",
+    preguntas: [
+      { p: "¿Necesito instalar algo?", r: "No. Funciona en el navegador de tu computadora; tu diseño se guarda en el navegador, en un archivo .hetna o en tu cuenta." },
+      { p: "¿Puedo abrir mis archivos DXF o SVG?", r: "Sí. Importas DXF y SVG, los editas y los vuelves a sacar en DXF o los pasas directo al CAM 2D." },
+      { p: "¿Sirve para láser?", r: "Sí. El DXF sirve para router CNC y para corte láser; las capas te ayudan a separar corte de grabado." },
+    ],
+    palabras: ["diseñador de vectores", "programa para cnc", "dxf para router", "vectores para láser", "diseño cnc gratis"],
+  },
+  {
+    slug: "relieve-3d-desde-vectores-cnc",
+    titulo: "Relieve 3D desde vectores para tallar en CNC (domo, redondo y bisel)",
+    meta: "Convierte tu logo o dibujo en relieve 3D: perfil de domo, redondo, ángulo o plano por cada forma, en 4 vistas. Descarga el STL o mándalo al CAM 3D.",
+    intro:
+      "Toma las formas cerradas de tu diseño y levanta cada una con su perfil: domo, redondo (bordes de cuarto de círculo), ángulo (bisel o letra en V) o plano. Las letras agrupadas suben con sus huecos. Combinas formas sumando, quedándote con lo más alto o restando para grabar, y lo ves en 4 vistas antes de tallarlo.",
+    herramienta: { nombre: "Relieve 3D", href: "/cam/relieve", boton: "Hacer mi relieve gratis" },
+    pasos: [
+      { t: "Trae tu diseño", d: "Desde el diseñador de vectores o abriendo un DXF, SVG o .hetna con formas cerradas." },
+      { t: "Dale perfil a cada forma", d: "Domo, redondo, ángulo o plano; altura, base y cómo se combina con lo demás. Espesor del bloque, suavizado y calidad." },
+      { t: "Tállalo", d: "Descarga el STL o mándalo al CAM 3D para el desbaste y el acabado con fresa de bola." },
+    ],
+    incluye: [
+      "Perfiles domo, redondo, ángulo (bisel) y plano por componente",
+      "Sumar, quedarse con lo más alto o restar (grabado)",
+      "Vista superior, frontal, derecha y perspectiva",
+      "Espesor del bloque, suavizado y tres calidades",
+      "STL listo para el CAM 3D",
+      "Guardar el proyecto en tu cuenta",
+    ],
+    precio: "Hacer el relieve y verlo en 4 vistas es gratis.",
+    preguntas: [
+      { p: "¿Qué archivo necesito?", r: "Formas cerradas: las que dibujas en el diseñador de vectores, o un DXF o SVG. Las líneas abiertas no levantan relieve." },
+      { p: "¿Cómo se talla?", r: "En el CAM 3D eliges desbaste y acabado con fresa de bola; si no tienes máquina, puedes pedir que un taller de HETNA te cotice la pieza." },
+      { p: "¿Puedo grabar en vez de levantar?", r: "Sí: con «Restar (grabar)» la forma baja desde la cara de arriba del bloque." },
+    ],
+    palabras: ["relieve 3d cnc", "logo en relieve", "tallado cnc", "stl para router", "artcam alternativa"],
+  },
+  {
+    slug: "disenar-cama-y-muebles-de-recamara",
+    titulo: "Diseña tu cama, cama con cajones, ropero y litera para cortar en CNC",
+    meta: "Cama, cama con cajones al pie, litera, ropero, clóset, cómoda y buró a tu medida: despiece, acomodo en hojas y archivos para CNC o mandar a maquilar.",
+    intro:
+      "Elige el mueble de recámara, ponle la medida de tu colchón o de tu pared y sale completo en 3D con su despiece: cama con cabecera, cama con 1 a 3 cajones grandes al pie, litera, ropero, clóset, cómoda, buró, tocador y zapatera, con el estilo y el frente que quieras.",
+    herramienta: { nombre: "Muebles de recámara", href: "/cam/muebles", boton: "Diseñar mi mueble gratis" },
+    pasos: [
+      { t: "Elige el mueble", d: "Recámara: cama, cama con cajones, litera, ropero, clóset, cómoda, buró, tocador o zapatera." },
+      { t: "Pon tus medidas y estilo", d: "Ancho y largo del colchón, alto de la cabecera, número de cajones; estilo, material, jaladera y diseño del frente." },
+      { t: "Fabrícalo", d: "Ve el despiece y el acomodo en hojas gratis; baja los archivos con créditos o mándalo a maquilar con un taller." },
+    ],
+    incluye: [
+      "Cama individual, matrimonial, queen y king",
+      "Cama con 1, 2 o 3 cajones al pie, con su caja completa",
+      "Litera, ropero, clóset, cómoda, buró, tocador y zapatera",
+      "Frentes lisos, shaker, estriados o con vidrio",
+      "Despiece y acomodo en hojas de 2440 × 1220",
+      "Mandar a maquilar sin costo",
+    ],
+    precio: CREDITOS,
+    preguntas: [
+      { p: "¿La cama con cajones lleva correderas?", r: "Sí, cada cajón se arma para correderas laterales; usa de extensión total de 50 cm o más porque el cajón pesa con ropa de cama." },
+      { p: "¿Qué medida de colchón pongo?", r: "La de tu colchón: el programa le suma la holgura y el grosor de los tableros. Individual 99 × 190, matrimonial 135 × 190, queen 153 × 203 y king 193 × 203 cm." },
+      { p: "¿Puedo mandarlo a hacer?", r: "Sí. «Mandar a maquilar» no cuesta y los talleres de HETNA te mandan su cotización." },
+    ],
+    palabras: ["cama con cajones", "diseñar cama", "planos de cama de melamina", "litera de madera", "ropero a la medida"],
+  },
+)
 
 export const programaDe = (slug: string) => PROGRAMAS.find((p) => p.slug === slug) || null

@@ -19,7 +19,8 @@ describe("respuesta rápida a grupos de Facebook", () => {
     expect(r.comentario).toContain("León")
     expect(r.comentario).toContain(r.liga)
     expect(r.mensaje_taller).toContain("/mx/talleres/unete")
-    expect(r.mensaje_taller).toContain("6%")
+    expect(r.mensaje_taller).toContain("1 % por venta")
+    expect(r.mensaje_taller).toContain("después 5 %")
   })
 
   it("sin pieza usa un nombre genérico y la cantidad va en medidas", () => {
