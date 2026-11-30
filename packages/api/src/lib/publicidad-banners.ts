@@ -165,6 +165,21 @@ export async function fotosDeDrive(): Promise<FotoDrive[]> {
   return fotos
 }
 
+/** Foto de un producto publicado de la tienda que coincide con el banner (su palabra de búsqueda). */
+export async function fotoDeTienda(knex: any, b: BannerMes): Promise<string | null> {
+  const q = norm(b.busqueda || "").trim()
+  if (!q) return null
+  const fila = await knex("product")
+    .whereNull("deleted_at")
+    .where("status", "published")
+    .whereNotNull("thumbnail")
+    .whereRaw("lower(translate(title, 'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun')) like ?", [`%${q}%`])
+    .orderBy("created_at", "desc")
+    .first("thumbnail")
+  const url = String(fila?.thumbnail || "")
+  return /^https:\/\//.test(url) ? url : null
+}
+
 const tienda = (ruta: string, init: RequestInit = {}) =>
   fetch(`${STORE_URL}${ruta}`, {
     ...init,
@@ -212,8 +227,21 @@ export async function generarBannersMes(scope: any, logger?: any, o: { forzar?: 
   const piezas: any[] = []
   try {
     for (const [i, b] of banners.entries()) {
-      const f = elegidas[i]
+      // Una foto de Drive sólo si tiene que ver con el banner (herramientas, resinas…);
+      // si no, la de un producto real de la tienda que coincide con el banner, o sin foto
+      const f = elegidas[i] && puntajeFoto(elegidas[i], b) > 0 ? elegidas[i] : null
+      if (!f) elegidas[i] = null
       let rutaFoto: string | null = null
+      if (!f) {
+        const url = await fotoDeTienda(knex, b).catch(() => null)
+        if (url) {
+          const r = await fetch(url, { signal: AbortSignal.timeout(30_000) }).catch(() => null)
+          if (r?.ok) {
+            rutaFoto = path.join(dir, `tienda-${i}.${/\.png(\?|$)/i.test(url) ? "png" : "jpg"}`)
+            fs.writeFileSync(rutaFoto, Buffer.from(await r.arrayBuffer()))
+          }
+        }
+      }
       if (f) {
         const buf = Buffer.from(await (await drive(`/files/${f.id}?alt=media&supportsAllDrives=true`)).arrayBuffer())
         rutaFoto = path.join(dir, `foto-${i}.${f.mime.split("/")[1] === "jpeg" ? "jpg" : f.mime.split("/")[1]}`)
@@ -238,6 +266,6 @@ export async function generarBannersMes(scope: any, logger?: any, o: { forzar?: 
     T_CONFIG_S,
     JSON.stringify({ mes, ids: elegidas.filter(Boolean).map((f: any) => f.id) }),
   ])
-  logger?.info?.(`[publicidad-banners] ${mes}: ${piezas.length} banners con fotos de Drive (${elegidas.map((f: any) => f?.nombre || "sin foto").join(", ")})`)
+  logger?.info?.(`[publicidad-banners] ${mes}: ${piezas.length} banners con fotos de Drive (${elegidas.map((f: any) => f?.nombre || "foto de la tienda o sin foto").join(", ")})`)
   return { hecho: true, mes, piezas: piezas.length }
 }
