@@ -110,4 +110,7 @@ export const EN_OFERTAS: Record<string, string> = {
   "Afiliar mi taller →": "Join with my shop →",
   "Ofertas": "Deals",
   "Productos con precio rebajado por el taller": "Products discounted by the shop",
+  "Con el juego completo llegas al envío gratis de este taller.": "With the complete set you reach this shop's free shipping.",
+  "Son del mismo taller: llegan juntos en un solo envío.": "They're from the same shop: they arrive together in one shipment.",
+  "Lo que suele ir con este producto. Agrégalos todos de una vez.": "What usually goes with this product. Add them all at once.",
 }

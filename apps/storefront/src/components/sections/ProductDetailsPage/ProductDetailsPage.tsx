@@ -400,6 +400,18 @@ export const ProductDetailsPage = async ({
               vistas={extra.vistas_7d}
               compraPropia={compraImpresion}
             />
+            {/* Compra el juego completo, en la columna de compra: llena el hueco
+                que quedaba a la derecha (pedido de Vlado, 30 nov 2026) */}
+            {!descarga && (
+              <CompraJunto
+                product={prod as never}
+                ofertaId={winnerOffer?.id}
+                precio={winnerOffer ? getOfferAmount(winnerOffer) : null}
+                vendedorId={vendedor?.id || null}
+                candidatos={[...delTaller, ...relacionados] as never}
+                locale={locale}
+              />
+            )}
           </div>
         </div>
 
@@ -453,16 +465,6 @@ export const ProductDetailsPage = async ({
       />
       {extra.video && <VideoProducto url={extra.video} titulo={prod.title} />}
 
-      {/* Compra el juego completo: este producto + 2 que le van (mismo taller primero) */}
-      {!descarga && (
-        <CompraJunto
-          product={prod as never}
-          ofertaId={winnerOffer?.id}
-          precio={winnerOffer ? getOfferAmount(winnerOffer) : null}
-          candidatos={[...delTaller, ...relacionados] as never}
-          locale={locale}
-        />
-      )}
 
       {/* Dos listas distintas y con el nombre que les toca. La de abajo decía
           "Productos similares" pero enseñaba los del MISMO taller, que no es
