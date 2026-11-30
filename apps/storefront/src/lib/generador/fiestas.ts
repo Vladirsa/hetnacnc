@@ -155,7 +155,8 @@ export const engranito = (cx: number, cy: number, w: number): P[] => {
   const R = w / 2, r = R * 0.74, n = 8, pts: P[] = []
   for (let i = 0; i < n; i++) {
     const a = (i / n) * 2 * Math.PI, d = Math.PI / n
-    for (const [ang, rad] of [[a - d * 0.55, r], [a - d * 0.32, R], [a + d * 0.32, R], [a + d * 0.55, r]] as [number, number][]) pts.push([cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad])
+    // (la punta del diente, de ±0.42·d: con el engrane más chico, 11.2 mm, mide más de 1.6 mm)
+    for (const [ang, rad] of [[a - d * 0.62, r], [a - d * 0.42, R], [a + d * 0.42, R], [a + d * 0.62, r]] as [number, number][]) pts.push([cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad])
   }
   return pts
 }

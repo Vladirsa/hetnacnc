@@ -202,7 +202,7 @@ export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: Mo
         <Seccion titulo="Tamaño" nota="Largo de la escala en centímetros enteros (15, 20, 30…).">
           <div className="grid grid-cols-2 gap-2">
             <CampoNum etiqueta="Largo de la escala" valor={largoR} cambiar={setLargoR} sufijo="cm" />
-            <CampoNum etiqueta="Ancho" valor={anchoR} cambiar={setAnchoR} />
+            <CampoNum etiqueta="Ancho" valor={anchoR} cambiar={setAnchoR} sufijo="mm" />
           </div>
           <Opciones opciones={[{ id: "si", nombre: "Con barreno" }, { id: "no", nombre: "Sin barreno" }]} valor={barrenoR ? "si" : "no"} cambiar={(v) => setBarrenoR(v === "si")} />
         </Seccion>
