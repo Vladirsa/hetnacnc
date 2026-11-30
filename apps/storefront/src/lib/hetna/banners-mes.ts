@@ -35,13 +35,14 @@ const FUNDADORES: BannerMes = {
   liga: "/talleres/fundadores",
   tono: "azul",
 }
+// La tienda todavía no vende fresas ni brocas (30 nov 2026): el banner invita a
+// pedirlas y que los proveedores las coticen (solicitud de suministro), que sí existe.
 const HERRAMIENTAS: BannerMes = {
-  etiqueta: "Herramientas de corte",
-  titulo: "Fresas, brocas y cortadores",
-  texto: "Para router, láser y fresadora, con envío a todo México.",
-  boton: "Ver herramientas",
-  liga: "/categories?query=fresa",
-  busqueda: "fresa",
+  etiqueta: "Herramientas e insumos",
+  titulo: "¿Necesitas fresas o brocas?",
+  texto: "Pídelas aquí y los proveedores de HETNA te cotizan. También lámina, MDF y acrílico.",
+  boton: "Pedir cotización",
+  liga: "/cotizar/suministro",
   tono: "verde",
 }
 const COTIZA_PIEZA: BannerMes = {
