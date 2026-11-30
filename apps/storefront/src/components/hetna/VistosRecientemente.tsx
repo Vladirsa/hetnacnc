@@ -32,14 +32,14 @@ export function RegistrarVisto({ p }: { p: Visto }) {
   return null
 }
 
-export default function VistosRecientemente() {
+export default function VistosRecientemente({ excluir, titulo = "Vistos recientemente", sinMargen = false }: { excluir?: string; titulo?: string; sinMargen?: boolean } = {}) {
   const [lista, setLista] = useState<Visto[]>([])
-  useEffect(() => setLista(leer()), [])
-  if (lista.length < 2) return null
+  useEffect(() => setLista(leer().filter((v) => v.id !== excluir)), [excluir])
+  if (lista.length < (excluir ? 1 : 2)) return null
   return (
-    <section className="px-4 py-4 lg:px-16" aria-label="Vistos recientemente">
+    <section className={sinMargen ? "mt-6 py-2" : "px-4 py-4 lg:px-16"} aria-label="Vistos recientemente">
       <div className="mb-3 flex items-end justify-between gap-3">
-        <h2 className="font-display m-0 text-[20px] font-bold text-[#142033]"><T>Vistos recientemente</T></h2>
+        <h2 className="font-display m-0 text-[20px] font-bold text-[#142033]"><T>{titulo}</T></h2>
         <button
           type="button"
           onClick={() => {
