@@ -2,10 +2,10 @@ import { IA_MODELO_WHATSAPP, modeloIA } from "../ia-modelo"
 import { correoCliente, correoTaller } from "../invitar-whatsapp"
 
 describe("invitación a verificar WhatsApp y modelos de IA", () => {
-  it("los correos llevan su botón al lugar correcto y explican BAJA", () => {
+  it("los correos llevan su botón al lugar correcto y explican cómo pausar los avisos", () => {
     expect(correoTaller("Taller Uno")).toContain("/verificacion")
     expect(correoCliente()).toContain("/mx/user/settings")
-    expect(correoTaller()).toContain("BAJA")
+    expect(correoTaller()).toContain("Los pausas cuando quieras")
   })
   it("el agente usa Sonnet hasta el 1 de diciembre y luego el modelo general", () => {
     delete process.env.IA_MODELO_WHATSAPP

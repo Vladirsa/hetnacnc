@@ -14,6 +14,9 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 import AnunciosEspacio from "@/components/hetna/publicidad/AnunciosEspacio"
 import { Breadcrumbs } from "@/components/atoms/Breadcrumbs/Breadcrumbs"
 import { Explorar } from "@/components/hetna/explorar/Explorar"
+import PortadaCatalogo from "@/components/hetna/explorar/PortadaCatalogo"
+import { FilasCatalogo } from "@/components/hetna/explorar/FilasCatalogo"
+import { todosLosPlanos } from "@/lib/planos/fuente"
 import { paramsDe } from "@/lib/helpers/busqueda-listado"
 import { IMAGEN_OG } from "@/lib/helpers/seo"
 import { SITIO_CANONICO, buildHreflangAlternates } from "@/lib/helpers/hreflang"
@@ -70,6 +73,19 @@ export default async function TodosLosProductos({ params, searchParams }: Props)
       : Promise.resolve([]),
   ])
   const info = PESTANAS.find((p) => p.id === r.pestana)!
+  // Vista inicial (pestaña Todo, sin búsqueda ni filtros): portada con banner,
+  // buscador y una fila por sección (opción C, 29 nov 2026)
+  const inicial = r.pestana === "todo" && [...sp.keys()].length === 0
+  const planos = await todosLosPlanos().catch(() => [])
+  const filas = inicial
+    ? await Promise.all(
+        (["disenos", "medida", "productos"] as const).map((t) =>
+          explorar(locale, new URLSearchParams({ tipo: t }))
+            .then((x) => ({ lista: x.productos, total: x.total }))
+            .catch(() => ({ lista: [], total: 0 }))
+        )
+      )
+    : null
   const url = `${SITIO_CANONICO}/mx/categories${r.pestana === "todo" ? "" : `?tipo=${r.pestana}`}`
 
   const lista =
@@ -103,14 +119,29 @@ export default async function TodosLosProductos({ params, searchParams }: Props)
         <Breadcrumbs items={migas} />
       </div>
 
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-[26px] font-black leading-tight tracking-tight text-[#142033] sm:text-[32px]"><TS>{info.h1}</TS></h1>
-        <LocalizedClientLink href="/tienda" className="mb-1 text-[14px] font-bold text-[#B34D07] hover:underline">
-          <TS>Ver la tienda por categorías →</TS>
-        </LocalizedClientLink>
-      </div>
-
-      <AnunciosEspacio espacio="listado_productos" className="my-4" />
+      {inicial ? (
+        <>
+          <h1 className="sr-only"><TS>{info.h1}</TS></h1>
+          <PortadaCatalogo r={r} locale={locale} query="" planos={planos} />
+          {filas && <FilasCatalogo planos={planos} disenos={filas[0]} medida={filas[1]} productos={filas[2]} />}
+          <div className="mt-12 flex flex-wrap items-end justify-between gap-3 border-t border-[#E7E4DC] pt-8">
+            <h2 className="font-display m-0 text-[24px] font-bold uppercase leading-none text-[#142033] sm:text-[30px]"><TS>Todo el catálogo</TS></h2>
+            <LocalizedClientLink href="/tienda" className="text-[14px] font-bold text-[#B34D07] hover:underline">
+              <TS>Ver la tienda por categorías →</TS>
+            </LocalizedClientLink>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <h1 className="text-[26px] font-black leading-tight tracking-tight text-[#142033] sm:text-[32px]"><TS>{info.h1}</TS></h1>
+            <LocalizedClientLink href="/tienda" className="mb-1 text-[14px] font-bold text-[#B34D07] hover:underline">
+              <TS>Ver la tienda por categorías →</TS>
+            </LocalizedClientLink>
+          </div>
+          <AnunciosEspacio espacio="listado_productos" className="my-4" />
+        </>
+      )}
 
       <Explorar r={r} sp={sp} locale={locale} sugerencias={sugerencias} estados={estados} />
     </main>

@@ -284,7 +284,7 @@ export const avisoEs = (d: Datos): Seccion[] => [
       {
         ul: [
           "Correos de promociones: usa el enlace para darte de baja que viene en cada correo.",
-          "WhatsApp: responde \"BAJA\" o escríbenos para no recibir más mensajes promocionales.",
+          "WhatsApp: pausa los avisos desde tu cuenta (Mi WhatsApp con HETNA) o, si eres taller, desde Verificación en tu panel; también puedes responder \"BAJA\" o escribirnos.",
           "Cookies: elige \"Solo necesarias\" en el aviso de cookies o en el botón de abajo.",
           "En México también puedes inscribirte en el Registro Público para Evitar Publicidad (REPEP) de PROFECO.",
         ],
@@ -620,7 +620,7 @@ export const avisoEn = (d: Datos): Seccion[] => [
       {
         ul: [
           "Promotional email: use the unsubscribe link included in every email.",
-          "WhatsApp: reply \"STOP\" or contact us to stop receiving promotional messages.",
+          "WhatsApp: pause messages from your account (Mi WhatsApp con HETNA) or, if you are a shop, from Verificación in your dashboard; you can also reply \"BAJA\" or contact us.",
           "Cookies: choose \"Only necessary\" in the cookie notice or with the button below.",
           "In Mexico you can also sign up for PROFECO's Public Registry to Avoid Advertising (REPEP).",
         ],

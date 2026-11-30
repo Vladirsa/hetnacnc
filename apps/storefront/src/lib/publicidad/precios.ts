@@ -28,6 +28,8 @@ export const PRECIO_30_DIAS: Record<EspacioId, number> = {
   listado_productos: 200,
   directorio_talleres: 250,
   cotizar_disenar: 250,
+  // Sólo de HETNA (banners del mes del inicio): no está a la venta
+  inicio_banners: 0,
 }
 
 export const PLANES = [
@@ -60,6 +62,7 @@ export const PRECIO_MIL_VISTAS: Record<EspacioId, number> = {
   listado_productos: 110,
   directorio_talleres: 120,
   cotizar_disenar: 120,
+  inicio_banners: 0,
 }
 
 export const PAQUETES_VISTAS = [1000, 5000, 10000, 25000] as const
