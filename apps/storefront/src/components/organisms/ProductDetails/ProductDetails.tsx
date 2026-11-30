@@ -6,6 +6,7 @@ import { ProductDetailsShipping } from "@/components/cells/ProductDetailsShippin
 import { ProductPageDetails } from "@/components/cells/ProductPageDetails/ProductPageDetails"
 import ConfianzaProducto from "@/components/hetna/ConfianzaProducto"
 import { VenderMas } from "@/components/hetna/VenderMas"
+import { PagoAMeses, PrecioEnvio } from "@/components/hetna/envios/PrecioEnvio"
 import { DistintivoEnvioGratis } from "@/components/hetna/envios/DistintivoEnvioGratis"
 import { EscalonesVolumen } from "@/components/hetna/precios/EscalonesVolumen"
 import { AvisoPack } from "@/components/hetna/packs/AvisoPack"
@@ -13,7 +14,7 @@ import { ContarVista } from "@/components/hetna/vistas/ContarVista"
 import { PuntosDestacados } from "@/components/hetna/PuntosDestacados"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { getBuyboxWinner, rankOffers, StoreOffer } from "@/lib/helpers/buybox"
-import { umbralesDeEnvioGratis } from "@/lib/envios/envio-gratis"
+import { preciosDeEnvio, umbralesDeEnvioGratis } from "@/lib/envios/envio-gratis"
 import { escalonesDeOferta } from "@/lib/helpers/volumen"
 import { packsDeTalleres } from "@/lib/packs/acciones"
 import { AdditionalAttributeProps } from "@/types/product"
@@ -68,9 +69,11 @@ export const ProductDetails = async ({ product, locale, offers = [], vistas = 0,
   // un adorno de confianza.
   // Umbral y packs del taller se piden al mismo tiempo: la ficha no espera
   // una consulta detrás de la otra.
-  const [umbrales, todosLosPacks] = seller?.id
-    ? await Promise.all([umbralesDeEnvioGratis([seller.id]), packsDeTalleres([seller.id])])
-    : [{} as Awaited<ReturnType<typeof umbralesDeEnvioGratis>>, [] as Awaited<ReturnType<typeof packsDeTalleres>>]
+  const [umbrales, todosLosPacks, preciosEnvio] = seller?.id
+    ? await Promise.all([umbralesDeEnvioGratis([seller.id]), packsDeTalleres([seller.id]), preciosDeEnvio([seller.id])])
+    : [{} as Awaited<ReturnType<typeof umbralesDeEnvioGratis>>, [] as Awaited<ReturnType<typeof packsDeTalleres>>, {} as Awaited<ReturnType<typeof preciosDeEnvio>>]
+  // Precio de envío estándar del taller, a la vista antes del carrito («sin sorpresas»)
+  const precioEnvio = seller?.id ? preciosEnvio[seller.id]?.precio ?? null : null
   const envioGratisDesde = seller?.id ? umbrales[seller.id]?.gratis_desde : null
   const moneda = ganadora?.calculated_price?.currency_code || "mxn"
 
@@ -136,6 +139,8 @@ export const ProductDetails = async ({ product, locale, offers = [], vistas = 0,
       )}
 
       {tipo === "fisico" && <DistintivoEnvioGratis desde={envioGratisDesde} currency_code={moneda} />}
+      {tipo === "fisico" && <PrecioEnvio precio={precioEnvio} gratisDesde={envioGratisDesde} currency_code={moneda} />}
+      <PagoAMeses precio={precioUnitario} />
 
       <ConfianzaProducto tipo={tipo} />
 

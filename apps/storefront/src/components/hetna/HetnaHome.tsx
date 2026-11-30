@@ -21,6 +21,8 @@ import { CifrasHetna } from "@/components/hetna/CifrasHetna"
 import { FilasProductos } from "@/components/hetna/FilasProductos"
 import BannersInicio from "./BannersInicio"
 import CarruselTalleres from "./CarruselTalleres"
+import ResenasInicio from "./ResenasInicio"
+import VistosRecientemente from "./VistosRecientemente"
 import { listCategories } from "@/lib/data/categories"
 import { categoriasConProductos, podarArbol } from "@/lib/hetna/catalogo"
 import { listLearningArticles } from "@/lib/data/learning-articles"
@@ -359,6 +361,7 @@ export const HetnaHome = async ({ locale }: { locale: string }) => {
       <BannersInicio locale={locale} />
       <BarraConfianza />
       <FilasProductos locale={locale} />
+      <VistosRecientemente />
       <CarruselTalleres />
       {/* Aviso de productos nuevos en el celular, sin cuenta (28 nov 2026) */}
       <div className="px-4 pb-2 lg:px-16">
@@ -366,6 +369,7 @@ export const HetnaHome = async ({ locale }: { locale: string }) => {
       </div>
       <CarruselColeccion locale={locale} handle="de-talleres" titulo="Productos de nuestros talleres" subtitulo="Fabricados y vendidos por talleres y proveedores de México" />
       <CarruselColeccion locale={locale} handle="mejor-calificados" titulo="Los mejor calificados" subtitulo="Lo que más recomiendan nuestros clientes" fondo />
+      <ResenasInicio />
       <ProcesoClienteTaller />
 
       <CategoriasVisuales categorias={podarArbol(parentCategories, await categoriasConProductos())} />

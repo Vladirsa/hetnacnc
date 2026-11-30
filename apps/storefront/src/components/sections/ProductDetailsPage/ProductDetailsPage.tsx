@@ -7,6 +7,8 @@ import TalleresPlano from "@/components/hetna/planos/TalleresPlano"
 import { variantesPlano } from "@/lib/planos/tienda"
 import { getBuyboxWinner, getOfferAmount, getOfferStock, rankOffers, StoreOffer } from "@/lib/helpers/buybox"
 import { getProductPrice } from "@/lib/helpers/get-product-price"
+import { RegistrarVisto } from "@/components/hetna/VistosRecientemente"
+import CompraJunto from "@/components/hetna/CompraJunto"
 import { TrackEvent } from "@/components/analytics/TrackEvent"
 import { JsonLd } from "@/components/hetna/JsonLd"
 import { ResenasProducto } from "@/components/hetna/resenas/ResenasProducto"
@@ -315,6 +317,8 @@ export const ProductDetailsPage = async ({
 
   return (
     <>
+      {/* «Vistos recientemente» del inicio (components/hetna/VistosRecientemente) */}
+      <RegistrarVisto p={{ id: prod.id, handle: prod.handle || "", titulo: prod.title || "", foto: prod.thumbnail || null, precio: cheapestPrice?.calculated_price || "" }} />
       <TrackEvent
         event="view_item"
         currency={eventCurrency}
@@ -448,6 +452,17 @@ export const ProductDetailsPage = async ({
         omitirFaq={descarga}
       />
       {extra.video && <VideoProducto url={extra.video} titulo={prod.title} />}
+
+      {/* Compra el juego completo: este producto + 2 que le van (mismo taller primero) */}
+      {!descarga && (
+        <CompraJunto
+          product={prod as never}
+          ofertaId={winnerOffer?.id}
+          precio={winnerOffer ? getOfferAmount(winnerOffer) : null}
+          candidatos={[...delTaller, ...relacionados] as never}
+          locale={locale}
+        />
+      )}
 
       {/* Dos listas distintas y con el nombre que les toca. La de abajo decía
           "Productos similares" pero enseñaba los del MISMO taller, que no es

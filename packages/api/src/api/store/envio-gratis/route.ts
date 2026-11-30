@@ -1,6 +1,6 @@
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 
-import { umbralesDeEnvioGratis } from "../../../lib/envio-gratis"
+import { preciosDeEnvio, umbralesDeEnvioGratis } from "../../../lib/envio-gratis"
 
 // GET /store/envio-gratis?seller_ids=sel_1,sel_2
 //
@@ -25,9 +25,11 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
   ].slice(0, 30)
 
   if (!sellerIds.length) {
-    return res.json({ talleres: {} })
+    return res.json({ talleres: {}, precios: {} })
   }
 
-  const talleres = await umbralesDeEnvioGratis(req.scope, sellerIds)
-  res.json({ talleres })
+  // ?precios=1: además, el precio de envío estándar de cada taller (ficha del producto)
+  const conPrecios = String(req.query.precios || "") === "1"
+  const [talleres, precios] = await Promise.all([umbralesDeEnvioGratis(req.scope, sellerIds), conPrecios ? preciosDeEnvio(req.scope, sellerIds) : Promise.resolve({})])
+  res.json({ talleres, precios })
 }

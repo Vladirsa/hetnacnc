@@ -24,7 +24,7 @@ export const paymentInfoMap: Record<
   },
   pp_mercadopago_mercadopago: {
     title: "Mercado Pago",
-    descripcion: "Tarjeta, saldo, meses sin intereses o efectivo.",
+    descripcion: "Tarjeta de crédito o débito y saldo de Mercado Pago. Con tarjeta de crédito puedes pagar a meses (con el costo de financiamiento que te muestre Mercado Pago).",
     icon: <LogoMercadoPago grande />,
   },
   "pp_card_stripe-connect": {
