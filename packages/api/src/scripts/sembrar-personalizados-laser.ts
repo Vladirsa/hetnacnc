@@ -86,7 +86,7 @@ export default async function sembrarPersonalizadosLaser({ container }: ExecArgs
     }
     const { data: existe } = await query.graph({ entity: "product", fields: ["id", "thumbnail", "images.url", "metadata", "variants.id", "variants.title", "variants.metadata"], filters: { handle: d.handle } })
     let producto = (existe as any[])[0]
-    if (producto && (producto.metadata || {}).personalizado_laser !== true) {
+    if (producto && ((producto.metadata || {}).personalizado_laser !== true || (producto.metadata || {}).seller_id !== hetna.id)) {
       // un producto con el mismo handle que no creó este script (p. ej. de otro taller): no se toca
       throw new Error(`[personalizados] ${d.handle}: ya existe un producto con ese handle que no es de este catálogo; revísalo en el panel antes de volver a correr`)
     }
