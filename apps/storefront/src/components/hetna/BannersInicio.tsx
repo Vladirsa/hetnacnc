@@ -44,6 +44,12 @@ function BannerPropio({ b, foto, primero }: { b: BannerMes; foto: string | null;
         <span className="text-[11.5px] font-bold uppercase tracking-[0.12em] text-white/85"><TS>{b.etiqueta}</TS></span>
         <span className="font-display text-[22px] font-extrabold leading-[1.1] sm:text-[28px]"><TS>{b.titulo}</TS></span>
         <span className="text-[13.5px] leading-snug text-white/90 sm:text-[14.5px]"><TS>{b.texto}</TS></span>
+        {b.cupon && (
+          <span className="mt-1 text-[12px] leading-snug text-white/90">
+            <span className="mr-1 inline-block rounded-md border border-dashed border-white/80 px-1.5 py-0.5 font-mono font-bold tracking-wider text-white">{b.cupon.codigo}</span>
+            <TS>{b.cupon.condiciones}</TS>
+          </span>
+        )}
         <span className="mt-2 inline-flex w-fit items-center rounded-full bg-white px-4 py-2 text-[13.5px] font-bold text-[#142033] transition group-hover:translate-x-0.5">
           <TS>{b.boton}</TS> →
         </span>

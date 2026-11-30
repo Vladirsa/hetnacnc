@@ -28,13 +28,21 @@ El calendario vive en el código y cambia solo cada mes:
    Una promoción nueva (por ejemplo 10% en fresas) primero se crea como cupón en la tienda y después se anuncia.
 4. **Probar y medir.** Las ventanas emergentes ya mandan los eventos `oferta_vista` y `oferta_clic`. Conviene comparar qué banner da más clics cada mes y repetir lo que funciona.
 
+## Cupón del mes
+
+Cada mes hay un cupón real que paga HETNA, igual que BIENVENIDA:
+- **Códigos:** ANIONUEVO, AMOR, PRIMAVERA, NINOS, MAMA, PAPA, VERANO, ESCUELA, PATRIA, MUERTOS, FINDEANIO y NAVIDAD, más los dos dígitos del año (por ejemplo NAVIDAD26).
+- **Condiciones:** $100 en compras de $800 o más en productos. Solo durante su mes, uno por cuenta y un cupón de HETNA por compra.
+- **Cupo:** 30 usos al mes (`CUPON_MES_CUPO`), así que el costo máximo es de $3,000 al mes. `CUPON_MES=off` lo apaga.
+- **Dónde se anuncia:** el banner 1 del mes lo muestra con sus condiciones, su vigencia y su cupo, como pide la Ley Federal de Protección al Consumidor (artículos 46 a 49).
+
 ## Calendario mes por mes (México)
 
 | Mes | Banner 1: clientes y productos | Banner 2: talleres y herramientas | Por qué |
 |---|---|---|---|
 | Enero | Arranca el año con tu proyecto: letreros y placas, cotiza gratis | Cotizador 14 días gratis | Propósitos de año nuevo; los talleres ordenan sus precios para el año |
 | Febrero | San Valentín: regalos personalizados | Fundadores: 3 meses de Pro | Fecha de regalo fuerte; febrero es tranquilo para los talleres |
-| Marzo | $100 en tu primera compra (BIENVENIDA) | ¿Necesitas fresas o brocas? Los proveedores te cotizan | Mes sin fecha fuerte: buen momento para captar compradores nuevos |
+| Marzo | Primavera: ordena tu taller o tu casa (organizadores) | ¿Necesitas fresas o brocas? Los proveedores te cotizan | Mes sin fecha fuerte: buen momento para captar compradores nuevos |
 | Abril | Día del Niño: juguetes de madera | 3D Studio: de foto a modelo 3D | 30 de abril |
 | Mayo | 10 de mayo: regalos para mamá | Talleres: reciban trabajos de su zona | Fecha más fuerte del año en regalos; FABTECH México del 4 al 6 de mayo de 2027 en Monterrey ([FABTECH](https://mexico.fabtechexpo.com/)) |
 | Junio | Día del Padre: llaveros y regalos grabados | ¿Necesitas fresas o brocas? Los proveedores te cotizan | Tercer domingo de junio |

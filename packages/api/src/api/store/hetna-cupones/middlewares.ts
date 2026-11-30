@@ -16,7 +16,7 @@ import type {
 } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
-import { asegurarBienvenida, esBienvenida, esCuponHetna, motivoCupon, type CarritoCupon } from "../../../lib/cupones"
+import { asegurarBienvenida, asegurarCuponMes, esBienvenida, esCuponHetna, esCuponMes, motivoCupon, type CarritoCupon } from "../../../lib/cupones"
 
 const CAMPOS = ["id", "customer_id", "email", "items.unit_price", "items.quantity", "promotions.code"]
 
@@ -42,9 +42,16 @@ async function revisarAlAplicar(req: MedusaRequest, res: MedusaResponse, next: M
     if (r.body && Array.isArray(r.body.promo_codes)) r.body.promo_codes = mayus
     if (r.validatedBody && Array.isArray(r.validatedBody.promo_codes)) r.validatedBody.promo_codes = mayus
     if (mayus.some(esBienvenida)) await asegurarBienvenida(req.scope)
+    for (const c of mayus.filter(esCuponMes)) await asegurarCuponMes(req.scope, c)
 
     const carrito = await leerCarrito(req)
     if (!carrito) return next()
+    // Un solo cupón de HETNA por compra (BIENVENIDA, Recomienda y gana o el del mes)
+    // (POST /carts/:id/promotions agrega a los que ya tiene; POST /carts/:id los reemplaza)
+    const agrega = /\/promotions\/?$/.test(String(req.path || req.url || "").split("?")[0])
+    const juntos = new Set([...(agrega ? (carrito.promotions || []).map((p) => String(p?.code || "").toUpperCase()) : []), ...mayus].filter(esCuponHetna))
+    if (juntos.size > 1)
+      return res.status(400).json({ type: "invalid_data", message: "Solo se puede usar un cupón de HETNA por compra. Quita el otro para usar éste.", codigo: "cupon_no_aplica" })
     for (const c of mayus.filter(esCuponHetna)) {
       const motivo = await motivoCupon(req.scope, carrito, c)
       if (motivo) return res.status(400).json({ type: "invalid_data", message: motivo, codigo: "cupon_no_aplica" })
@@ -61,6 +68,8 @@ async function revisarAlPagar(req: MedusaRequest, res: MedusaResponse, next: Med
     const carrito = await leerCarrito(req)
     const nuestros = (carrito?.promotions || []).map((p) => p?.code || "").filter(esCuponHetna)
     if (!carrito || !nuestros.length) return next()
+    if (new Set(nuestros.map((c) => c.toUpperCase())).size > 1)
+      return res.status(400).json({ type: "invalid_data", message: "Solo se puede usar un cupón de HETNA por compra. Quita uno para continuar.", codigo: "cupon_no_aplica" })
     for (const c of nuestros) {
       const motivo = await motivoCupon(req.scope, carrito, c)
       if (motivo) {
