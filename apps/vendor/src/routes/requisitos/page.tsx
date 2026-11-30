@@ -36,10 +36,14 @@ export default function RequisitosPage() {
       // Regreso de Mercado Pago: trae el número de pago en la dirección
       const q = new URLSearchParams(window.location.search)
       const pago = q.get("payment_id") || q.get("collection_id") || ""
-      const d = await leerRequisitos(/^\d{5,24}$/.test(pago) ? `?mp_pago=${pago}` : "")
+      const sesion = q.get("stripe") || ""
+      const d = await leerRequisitos(
+        sesion.startsWith("cs_") ? `?stripe_sesion=${encodeURIComponent(sesion)}` : /^\d{5,24}$/.test(pago) ? `?mp_pago=${pago}` : ""
+      )
       setE(d)
-      if (q.get("mp") || q.get("paypal")) {
-        if (d.tarjeta.ok) toast.success("¡Tarjeta verificada! El cargo de prueba ya se devolvió.")
+      if (q.get("mp") || q.get("paypal") || q.get("stripe")) {
+        if (d.tarjeta.ok) toast.success(q.get("stripe") ? "¡Tarjeta verificada! No se te cobró nada." : "¡Tarjeta verificada! El cargo de prueba ya se devolvió.")
+        else if (q.get("stripe") === "cancelado") toast.info("Cancelaste la verificación.")
         else if (d.aviso) toast.error(d.aviso)
         else if (q.get("mp") === "error" || q.get("paypal") === "error") toast.error("No se pudo verificar la tarjeta. Intenta otra vez o usa otra tarjeta.")
         else if (q.get("paypal") === "cancelado") toast.info("Cancelaste el pago con PayPal.")
@@ -156,30 +160,39 @@ export default function RequisitosPage() {
           <div>
             <Heading level="h2"><T>2. Verifica tu tarjeta de débito o crédito (para cotizar y cobrar)</T></Heading>
             <Text className="mt-1 text-ui-fg-subtle">
+              {e.metodos.stripe ? (
+                <T>Sin costo: el banco confirma que la tarjeta es real y no se te cobra nada. HETNA no ve ni guarda el número de tu tarjeta.</T>
+              ) : (<>
               <T>Se hace un cargo de $</T><T>{e.monto_verificacion}</T> <T>MXN que se devuelve al momento (puede tardar unos días en verse en tu estado de cuenta). Sólo
               comprueba que la tarjeta es real: HETNA no ve ni guarda el número y no se te cobra nada más.</T>
+              </>)}
             </Text>
           </div>
           <Badge color={e.tarjeta.ok ? "green" : "grey"}><T>{e.tarjeta.ok ? "Verificada" : "Pendiente"}</T></Badge>
         </div>
         {e.tarjeta.ok ? (
           <Text size="small" className="mt-2 text-ui-fg-subtle">
-            <T>Verificada con</T> <T>{e.tarjeta.proveedor === "paypal" ? "PayPal" : "Mercado Pago"}</T>
+            <T>Verificada con</T> <T>{e.tarjeta.proveedor === "paypal" ? "PayPal" : e.tarjeta.proveedor === "stripe" ? "Stripe" : "Mercado Pago"}</T>
             <T>{e.tarjeta.detalle ? ` (${e.tarjeta.detalle})` : ""}</T> <T>el</T> {fecha(e.tarjeta.en)}.
           </Text>
         ) : (
           <div className="mt-4 flex flex-wrap gap-3">
-            {e.metodos.mercadopago && (
+            {e.metodos.stripe && (
+              <Button onClick={() => verificar("stripe")} isLoading={ocupado === "stripe"} disabled={Boolean(ocupado)}>
+                <T>Verificar tarjeta (sin costo)</T>
+              </Button>
+            )}
+            {!e.metodos.stripe && e.metodos.mercadopago && (
               <Button onClick={() => verificar("mercadopago")} isLoading={ocupado === "mercadopago"} disabled={Boolean(ocupado)}>
                 <T>Verificar con Mercado Pago (México)</T>
               </Button>
             )}
-            {e.metodos.paypal && (
+            {!e.metodos.stripe && e.metodos.paypal && (
               <Button variant="secondary" onClick={() => verificar("paypal")} isLoading={ocupado === "paypal"} disabled={Boolean(ocupado)}>
                 <T>Verificar con PayPal (otros países)</T>
               </Button>
             )}
-            {!e.metodos.mercadopago && !e.metodos.paypal && (
+            {!e.metodos.stripe && !e.metodos.mercadopago && !e.metodos.paypal && (
               <Text className="text-ui-fg-error"><T>Los pagos no están disponibles ahora. Intenta más tarde.</T></Text>
             )}
           </div>

@@ -1,9 +1,10 @@
-// POST /vendor/hetna-requisitos/tarjeta { proveedor: "mercadopago" | "paypal" }
+// POST /vendor/hetna-requisitos/tarjeta { proveedor: "stripe" | "mercadopago" | "paypal" }
+// stripe: verificación sin cargo.
 // Devuelve la liga para verificar la tarjeta con un cargo de $10 que se devuelve.
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
-import { ligaMercadoPago, ligaPayPal } from "../../../../lib/requisitos-vendedor"
+import { ligaMercadoPago, ligaPayPal, ligaStripe } from "../../../../lib/requisitos-vendedor"
 
 export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
   const knex = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
@@ -14,7 +15,7 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
   if (!seller) return res.status(404).json({ message: "Taller no encontrado." })
   const proveedor = String((req.body as any)?.proveedor || "")
   try {
-    const url = proveedor === "paypal" ? await ligaPayPal(seller) : await ligaMercadoPago(seller)
+    const url = proveedor === "stripe" ? await ligaStripe(seller) : proveedor === "paypal" ? await ligaPayPal(seller) : await ligaMercadoPago(seller)
     return res.json({ url })
   } catch (e) {
     logger.error(`[requisitos] no se generó la liga de verificación (${proveedor}) de ${sellerId}: ${(e as Error).message}`)
