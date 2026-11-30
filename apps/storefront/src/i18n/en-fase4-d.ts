@@ -78,6 +78,7 @@ export const EN_FASE4_D: Record<string, string> = {
   "1 de muestra": "1 sample",
   "En la cotización de muestra": "In the sample quote",
   "Factura electrónica CFDI": "CFDI electronic invoice",
+  "Factura electrónica CFDI (sólo México)": "CFDI electronic invoice (Mexico only)",
   "Propuestas a solicitudes de clientes": "Proposals to customer requests",
   "Sin límite, con grabado 2D y 3D sobre la pieza": "Unlimited, with 2D and 3D engraving on the part",
   "CAM de 4 y 5 ejes": "4- and 5-axis CAM",

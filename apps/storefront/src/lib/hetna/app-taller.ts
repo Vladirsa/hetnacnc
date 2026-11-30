@@ -50,7 +50,8 @@ export const FUNCIONES_PLANES: FuncionPlan[] = [
   { nombre: "Mantenimiento de máquinas con avisos", estado: "disponible", planes: [false, true, true, true] },
   { nombre: "Gastos y compras", estado: "disponible", planes: [false, true, true, true] },
   // Pospuesta a Cotizador 3.0 (falta el CSD): no se vende como incluida
-  { nombre: "Factura electrónica CFDI", estado: "proximamente", planes: [false, "30 al mes", "150 al mes", "Sin límite"] },
+  // CFDI 4.0 del SAT: sólo para talleres en México (la app lo avisa en otros países)
+  { nombre: "Factura electrónica CFDI (sólo México)", estado: "proximamente", planes: [false, "30 al mes", "150 al mes", "Sin límite"] },
   { nombre: "Inventario", estado: "disponible", planes: [false, false, true, true] },
   { nombre: "Marketing: segmentos de clientes y plantillas de WhatsApp", estado: "disponible", planes: [false, false, true, true] },
   { nombre: "Marketing en piloto automático", estado: "disponible", planes: [false, false, true, true] },
