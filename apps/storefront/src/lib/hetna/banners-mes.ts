@@ -6,6 +6,8 @@
 // 3D gratis al mes, cotizar gratis). Si en el panel de Publicidad hay banners
 // vigentes en el espacio «inicio_banners», salen ésos en lugar de estos.
 // La foto la pone el inicio con un producto real que coincide con `busqueda`.
+import { cuponDelMes, type CuponMes } from "./cupon-mes"
+
 // Pruebas: en apps/storefront, `npx tsx --tsconfig tsconfig.json --test src/lib/hetna/banners-mes.test.ts`
 
 export type BannerMes = {
@@ -16,6 +18,8 @@ export type BannerMes = {
   liga: string
   /** Palabra para buscar el producto cuya foto va en el banner (opcional). */
   busqueda?: string
+  /** Cupón del mes con sus condiciones (lo pone bannersDelMes en el banner 1). */
+  cupon?: CuponMes
   tono: "naranja" | "azul" | "verde" | "rojo" | "morado"
 }
 
@@ -65,7 +69,7 @@ export const BANNERS_DEL_ANIO: Record<number, [BannerMes, BannerMes]> = {
     FUNDADORES,
   ],
   3: [
-    { etiqueta: "Primera compra", titulo: "$100 de descuento", texto: "Con el código BIENVENIDA, en compras de $800 o más.", boton: "Ir a la tienda", liga: "/tienda", busqueda: "grabado", tono: "naranja" },
+    { etiqueta: "Primavera", titulo: "Ordena tu taller o tu casa", texto: "Organizadores, repisas y piezas hechas en CNC.", boton: "Ver ideas", liga: "/categories?query=organizador", busqueda: "organizador", tono: "naranja" },
     HERRAMIENTAS,
   ],
   4: [
@@ -109,7 +113,9 @@ export const BANNERS_DEL_ANIO: Record<number, [BannerMes, BannerMes]> = {
 /** Los 2 banners del mes de la fecha dada (hora de México). */
 export function bannersDelMes(hoy = new Date()): [BannerMes, BannerMes] {
   const mes = Number(new Date(hoy.getTime() - 6 * 3_600_000).getUTCMonth()) + 1
-  return BANNERS_DEL_ANIO[mes]
+  const [b1, b2] = BANNERS_DEL_ANIO[mes]
+  // El banner de clientes anuncia el cupón real del mes (lo cobra packages/api/src/lib/cupones.ts)
+  return [{ ...b1, cupon: cuponDelMes(hoy) }, b2]
 }
 
 // Re-exportado para pruebas

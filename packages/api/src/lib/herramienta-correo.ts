@@ -57,6 +57,7 @@ export const HERRAMIENTAS: Record<string, [string, boolean]> = {
   "lampara-led": ["Lámpara LED con nombres", false],
   "separador-libro": ["Separadores de libro con nombre", false],
   "papel-picado": ["Papel picado en MDF", false],
+  "regla-nombre": ["Reglas escolares con nombre", false],
   "copos-nieve": ["Copos de nieve para láser", false],
   "esfera-discos": ["Esfera de discos encastrados", false],
   "arbol-encastre": ["Árbol de Navidad de encastre", false],

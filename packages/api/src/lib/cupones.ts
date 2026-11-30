@@ -40,7 +40,34 @@ type Scope = { resolve: (k: string) => any }
 
 export const esBienvenida = (code?: string | null) => (code || "").trim().toUpperCase() === CUPON_BIENVENIDA()
 export const esRecompensa = (code?: string | null) => (code || "").trim().toUpperCase().startsWith(PREFIJO_RECOMPENSA)
-export const esCuponHetna = (code?: string | null) => esBienvenida(code) || esRecompensa(code)
+// ── Cupón del mes (decidido por Vlado el 30 nov 2026: «agrégalas tú») ──────────
+// Un código por mes (NAVIDAD26, REYES27…): $100 en compras de $800 o más, uno por
+// cuenta, sólo durante su mes y con cupo (CUPON_MES_CUPO usos al mes, 30 por
+// omisión = máximo $3,000 al mes). Lo paga HETNA como BIENVENIDA. Los banners del
+// inicio lo anuncian con sus condiciones (apps/storefront/src/lib/hetna/cupon-mes.ts
+// tiene la MISMA lista: si cambias una, cambia la otra). CUPON_MES=off lo apaga.
+export const BASES_CUPON_MES: Record<number, string> = {
+  1: "ANIONUEVO", 2: "AMOR", 3: "PRIMAVERA", 4: "NINOS", 5: "MAMA", 6: "PAPA",
+  7: "VERANO", 8: "ESCUELA", 9: "PATRIA", 10: "MUERTOS", 11: "FINDEANIO", 12: "NAVIDAD",
+}
+export const CUPO_CUPON_MES = () => Number(process.env.CUPON_MES_CUPO || 30)
+const cuponMesActivo = () => (process.env.CUPON_MES || "").toLowerCase() !== "off"
+/** El cupón del mes de esa fecha (hora de México). */
+export function cuponDelMes(fecha = new Date()) {
+  const mx = new Date(fecha.getTime() - 6 * 3_600_000)
+  const anio = mx.getUTCFullYear(), mes = mx.getUTCMonth() + 1
+  return {
+    code: `${BASES_CUPON_MES[mes]}${String(anio).slice(2)}`,
+    mes: `${anio}-${String(mes).padStart(2, "0")}`,
+    desde: new Date(Date.UTC(anio, mes - 1, 1, 6)),
+    hasta: new Date(Date.UTC(anio, mes, 1, 6)),
+  }
+}
+const RE_CUPON_MES = new RegExp(`^(${Object.values(BASES_CUPON_MES).join("|")})\\d{2}$`)
+/** ¿Es un cupón del mes (de cualquier mes)? Al aplicarlo se revisa que sea el de este mes. */
+export const esCuponMes = (code?: string | null) => cuponMesActivo() && RE_CUPON_MES.test((code || "").trim().toUpperCase())
+
+export const esCuponHetna = (code?: string | null) => esBienvenida(code) || esRecompensa(code) || esCuponMes(code)
 
 export const pesos = (n: number) => `$${Math.round(Number(n) || 0).toLocaleString("es-MX")}`
 
@@ -117,6 +144,22 @@ export async function asegurarBienvenida(scope: Scope): Promise<void> {
   bienvenidaLista = true
 }
 
+/** Crea la promoción del cupón de este mes si todavía no existe (con su cupo). */
+export async function asegurarCuponMes(scope: Scope, code: string): Promise<void> {
+  const c = cuponDelMes()
+  if (code.trim().toUpperCase() !== c.code) return
+  if (await buscarPromo(scope, c.code)) return
+  await crearPromo(scope, { code: c.code, limit: CUPO_CUPON_MES(), metadata: { tipo: "mes", mes: c.mes, lo_paga: "hetna" } })
+  scope.resolve("logger").info(`[cupones] cupón del mes ${c.code} creado (cupo ${CUPO_CUPON_MES()})`)
+}
+
+/** ¿Este cliente ya usó ese código en una compra (no cancelada)? */
+async function yaUsoCodigo(scope: Scope, clienteId: string, code: string): Promise<boolean> {
+  const query = scope.resolve(ContainerRegistrationKeys.QUERY)
+  const { data } = await query.graph({ entity: "order", fields: ["id", "status", "promotions.code"], filters: { customer_id: clienteId } })
+  return (data || []).some((o: any) => o.status !== "canceled" && (o.promotions || []).some((p: any) => String(p?.code || "").toUpperCase() === code))
+}
+
 // ── Reglas al aplicar y al pagar ──────────────────────────────────────────────
 
 export type CarritoCupon = {
@@ -161,6 +204,12 @@ export async function motivoCupon(scope: Scope, carrito: CarritoCupon, code: str
     if (m.cliente_id !== cliente.id) return `El cupón ${codigo} es de otra cuenta.`
     if (typeof promo.limit === "number" && Number(promo.used || 0) >= promo.limit) return `El cupón ${codigo} ya se usó.`
     if (m.vence && new Date(String(m.vence)).getTime() < Date.now()) return `El cupón ${codigo} ya venció.`
+  } else if (esCuponMes(codigo)) {
+    const c = cuponDelMes()
+    if (codigo !== c.code) return `El cupón ${codigo} ya no está vigente. El de este mes es ${c.code}.`
+    const promo = await buscarPromo(scope, codigo)
+    if (promo && typeof promo.limit === "number" && Number(promo.used || 0) >= promo.limit) return `Ya se agotaron los cupones ${codigo} de este mes.`
+    if (await yaUsoCodigo(scope, cliente.id, codigo)) return `Ya usaste el cupón ${codigo}: es uno por cuenta.`
   } else {
     return null
   }

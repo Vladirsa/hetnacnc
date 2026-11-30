@@ -20,6 +20,7 @@ import {
   temporadasEnOrden,
 } from "@/lib/generador/fiestas"
 import { FUENTES } from "@/lib/generador/fuentes"
+import { MAX_REGLAS, REGLA_INICIO, hacerReglas } from "@/lib/generador/regla"
 import { MOTIVOS_PICADO, ORILLAS_PICADO, PICADO_INICIO, type MotivoPicado, type OrillaPicado, hacerPapelPicado } from "@/lib/generador/papelPicado"
 import { ADORNOS_SEPARADOR, FORMAS_SEPARADOR, MAX_SEPARADORES, SEPARADOR_INICIO, type AdornoSeparador, type FormaSeparador, hacerSeparadores } from "@/lib/generador/separador"
 import { FORMAS_LAMPARA, LAMPARA_INICIO, SEPARADORES_LAMPARA, type FormaLampara, type SeparadorLampara, hacerLampara } from "@/lib/generador/lamparaLed"
@@ -27,7 +28,7 @@ import { FORMAS_LAMPARA, LAMPARA_INICIO, SEPARADORES_LAMPARA, type FormaLampara,
 import { SelectorModos, type Modo } from "./SelectorModos"
 import { useFuente } from "./useFuente"
 
-export type ModoFiestas = "letrero" | "corona" | "lampara" | "separador" | "picado"
+export type ModoFiestas = "letrero" | "corona" | "lampara" | "separador" | "picado" | "regla"
 
 const MODOS: Modo<ModoFiestas>[] = [
   {
@@ -81,9 +82,21 @@ const MODOS: Modo<ModoFiestas>[] = [
       </>
     ),
   },
+  {
+    id: "regla",
+    slug: "regla-nombre",
+    nombre: "Regla con nombre",
+    nota: "Regreso a clases: una por alumno",
+    icono: (
+      <>
+        <path d="M4 14h32v12H4z" />
+        <path d="M9 14v5M14 14v3M19 14v5M24 14v3M29 14v5" />
+      </>
+    ),
+  },
 ]
 
-const C = CORONA_INICIO, L = LETRERO_FIESTA_INICIO, LA = LAMPARA_INICIO, SE = SEPARADOR_INICIO, PI = PICADO_INICIO
+const C = CORONA_INICIO, L = LETRERO_FIESTA_INICIO, LA = LAMPARA_INICIO, SE = SEPARADOR_INICIO, PI = PICADO_INICIO, RE = REGLA_INICIO
 const campo = "rounded-[8px] bg-[#1C2431] px-3 py-2.5 text-[15px] font-semibold text-white outline-none focus:ring-1 focus:ring-[#C2560A]"
 const LETRAS = FUENTES.filter((f) => f.grupo !== "Esténcil")
 const num = (t: string, d: number) => {
@@ -143,6 +156,11 @@ export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: Mo
   const [altoP, setAltoP] = useState(String(PI.alto))
   const [figura, setFigura] = useState(String(PI.figura))
   const [puenteP, setPuenteP] = useState(String(PI.puente))
+  // regla
+  const [nombresR, setNombresR] = useState(RE.nombres.join("\n"))
+  const [largoR, setLargoR] = useState(String(RE.largo))
+  const [anchoR, setAnchoR] = useState(String(RE.ancho))
+  const [barrenoR, setBarrenoR] = useState(RE.barreno)
   const [letra, setLetra] = useState("pacifico")
   const t = useT()
   const { fuente, error } = useFuente(letra)
@@ -156,10 +174,12 @@ export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: Mo
   }
 
   // se difiere un texto (no un objeto nuevo en cada render): el cálculo corre sólo cuando algo cambió
-  const clave = useDeferredValue(JSON.stringify({ modo, texto, adorno, ancho, palitos, largo, cabeza, alto, puntas, forma, nombre, hoja, formaL, nombre1, nombre2, separador, fecha, anchoL, altoL, largoRanura, fondoRanura, espejo, nombresSep, frase, formaS, adornoS, anchoS, largoS, barreno, textoP, motivo, orilla, anchoP, altoP, figura, puenteP }))
+  const clave = useDeferredValue(JSON.stringify({ modo, texto, adorno, ancho, palitos, largo, cabeza, alto, puntas, forma, nombre, hoja, formaL, nombre1, nombre2, separador, fecha, anchoL, altoL, largoRanura, fondoRanura, espejo, nombresSep, frase, formaS, adornoS, anchoS, largoS, barreno, textoP, motivo, orilla, anchoP, altoP, figura, puenteP, nombresR, largoR, anchoR, barrenoR }))
   const r = useMemo(() => {
     if (!fuente) return null
     const o = JSON.parse(clave)
+    if (o.modo === "regla")
+      return hacerReglas(fuente, { ...RE, nombres: String(o.nombresR).split("\n"), largo: num(o.largoR, RE.largo), ancho: num(o.anchoR, RE.ancho), barreno: o.barrenoR })
     if (o.modo === "picado")
       return hacerPapelPicado(fuente, { ...PI, texto: o.textoP, motivo: o.motivo, orilla: o.orilla, ancho: num(o.anchoP, PI.ancho), alto: num(o.altoP, PI.alto), figura: num(o.figura, PI.figura), puente: num(o.puenteP, PI.puente) })
     if (o.modo === "separador")
@@ -174,7 +194,21 @@ export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: Mo
   const cabecera = <SelectorModos titulo="Fiestas" modos={MODOS} modo={modo} cambiar={setModo} />
 
   const panel =
-    modo === "picado" ? (
+    modo === "regla" ? (
+      <div className="flex flex-col gap-4">
+        <Seccion titulo={`Nombres (uno por renglón, hasta ${MAX_REGLAS})`} nota="Sale una regla por cada nombre, todas en el mismo archivo.">
+          <textarea value={nombresR} onChange={(e) => setNombresR(e.target.value)} rows={5} maxLength={1200} aria-label={t("Nombres")} className={`${campo} w-full resize-y`} />
+        </Seccion>
+        <Seccion titulo="Tamaño" nota="Largo de la escala en centímetros enteros (15, 20, 30…).">
+          <div className="grid grid-cols-2 gap-2">
+            <CampoNum etiqueta="Largo de la escala" valor={largoR} cambiar={setLargoR} sufijo="cm" />
+            <CampoNum etiqueta="Ancho" valor={anchoR} cambiar={setAnchoR} sufijo="mm" />
+          </div>
+          <Opciones opciones={[{ id: "si", nombre: "Con barreno" }, { id: "no", nombre: "Sin barreno" }]} valor={barrenoR ? "si" : "no"} cambiar={(v) => setBarrenoR(v === "si")} />
+        </Seccion>
+        <Letra letra={letra} setLetra={setLetra} error={error} />
+      </div>
+    ) : modo === "picado" ? (
       <div className="flex flex-col gap-4">
         <Seccion titulo="Texto" nota="Va calado en una ventana al centro. Déjalo vacío para que sean puras figuras.">
           <input value={textoP} onChange={(e) => setTextoP(e.target.value)} maxLength={30} aria-label={t("Texto")} className={campo} />
@@ -288,9 +322,9 @@ export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: Mo
 
   return (
     <Estudio2D
-      titulo={modo === "picado" ? "Papel picado" : modo === "letrero" ? "Letreros y toppers" : modo === "lampara" ? "Lámpara LED con nombres" : modo === "separador" ? "Separadores de libro" : "Corona de Reyes"}
+      titulo={modo === "regla" ? "Reglas con nombre" : modo === "picado" ? "Papel picado" : modo === "letrero" ? "Letreros y toppers" : modo === "lampara" ? "Lámpara LED con nombres" : modo === "separador" ? "Separadores de libro" : "Corona de Reyes"}
       acento="2D"
-      subtitulo={modo === "picado" ? "Figuras caladas y tu texto al centro, de una sola pieza" : modo === "letrero" ? "Escribe el texto: sale calado, de una pieza, con palitos" : modo === "separador" ? "Escribe los nombres: un separador por cada uno, con el nombre grabado" : modo === "lampara" ? "Los nombres grabados en acrílico, con la pestaña a la medida de tu base" : "A la medida de la cabeza, con su nombre"}
+      subtitulo={modo === "regla" ? "Las marcas de milímetros y el nombre grabados, una por alumno" : modo === "picado" ? "Figuras caladas y tu texto al centro, de una sola pieza" : modo === "letrero" ? "Escribe el texto: sale calado, de una pieza, con palitos" : modo === "separador" ? "Escribe los nombres: un separador por cada uno, con el nombre grabado" : modo === "lampara" ? "Los nombres grabados en acrílico, con la pestaña a la medida de tu base" : "A la medida de la cabeza, con su nombre"}
       icono={
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M4 18h16V8l-4 4-4-7-4 7-4-4z" />
@@ -304,9 +338,9 @@ export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: Mo
       }
       dibujo={listo ? r!.dibujo : null}
       avisos={r ? [...r.errores, ...r.avisos] : []}
-      archivo={modo === "picado" ? `papel-picado-${motivo}-${Math.round(num(anchoP, PI.ancho))}x${Math.round(num(altoP, PI.alto))}mm` : modo === "letrero" ? `letrero-${temporada}-${Math.round(num(ancho, L.ancho))}mm` : modo === "separador" ? `separadores-${formaS}-${Math.round(num(anchoS, SE.ancho))}x${Math.round(num(largoS, SE.largo))}mm` : modo === "lampara" ? `lampara-led-${formaL}-${Math.round(num(anchoL, LA.ancho))}mm` : `corona-reyes-${Math.round(num(cabeza, C.cabeza / 10))}cm`}
-      pieza={modo === "picado" ? (textoP.trim() ? `Papel picado «${textoP.trim()}»` : "Papel picado") : modo === "letrero" ? `Letrero calado «${texto}»` : modo === "separador" ? `${r?.piezas.length || 1} separador${(r?.piezas.length || 1) === 1 ? "" : "es"} de libro con nombre` : modo === "lampara" ? `Lámpara LED «${[nombre1.trim(), nombre2.trim()].filter(Boolean).join(" y ")}»` : `Corona de Reyes de ${num(cabeza, C.cabeza / 10)} cm${nombre.trim() ? ` con el nombre ${nombre.trim()}` : ""}`}
-      material={modo === "picado" ? "MDF de 3 mm, cartulina o vinil" : modo === "letrero" || modo === "separador" ? "MDF de 3 mm o acrílico" : modo === "lampara" ? "Acrílico transparente del grueso de la ranura" : "Cartulina o foami"}
+      archivo={modo === "regla" ? `reglas-${Math.round(num(largoR, RE.largo))}cm` : modo === "picado" ? `papel-picado-${motivo}-${Math.round(num(anchoP, PI.ancho))}x${Math.round(num(altoP, PI.alto))}mm` : modo === "letrero" ? `letrero-${temporada}-${Math.round(num(ancho, L.ancho))}mm` : modo === "separador" ? `separadores-${formaS}-${Math.round(num(anchoS, SE.ancho))}x${Math.round(num(largoS, SE.largo))}mm` : modo === "lampara" ? `lampara-led-${formaL}-${Math.round(num(anchoL, LA.ancho))}mm` : `corona-reyes-${Math.round(num(cabeza, C.cabeza / 10))}cm`}
+      pieza={modo === "regla" ? `${r?.piezas.length || 1} regla${(r?.piezas.length || 1) === 1 ? "" : "s"} de ${Math.round(num(largoR, RE.largo))} cm con nombre` : modo === "picado" ? (textoP.trim() ? `Papel picado «${textoP.trim()}»` : "Papel picado") : modo === "letrero" ? `Letrero calado «${texto}»` : modo === "separador" ? `${r?.piezas.length || 1} separador${(r?.piezas.length || 1) === 1 ? "" : "es"} de libro con nombre` : modo === "lampara" ? `Lámpara LED «${[nombre1.trim(), nombre2.trim()].filter(Boolean).join(" y ")}»` : `Corona de Reyes de ${num(cabeza, C.cabeza / 10)} cm${nombre.trim() ? ` con el nombre ${nombre.trim()}` : ""}`}
+      material={modo === "picado" ? "MDF de 3 mm, cartulina o vinil" : modo === "letrero" || modo === "separador" || modo === "regla" ? "MDF de 3 mm o acrílico" : modo === "lampara" ? "Acrílico transparente del grueso de la ranura" : "Cartulina o foami"}
       datos={[["Piezas", String(r?.piezas.length || 0)]]}
       vacio={!fuente && !error ? <span className="text-[13px] text-[#8A97AB]"><T>Cargando la letra…</T></span> : undefined}
     />
