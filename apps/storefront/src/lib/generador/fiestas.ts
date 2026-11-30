@@ -14,7 +14,7 @@ import { letrasQueFaltan, puentearIslas, textoCalado, textoEnCaja } from "./ador
 import { area, caja, circulo, corazon, desplazarC, estrella, exteriores, rect, restarC, unirC, unirFiguras } from "./poligonos"
 import type { Dibujo } from "./vectores"
 
-export type AdornoFiesta = "ninguno" | "estrellas" | "corazones" | "coronas" | "flores" | "huevos" | "birretes" | "calaveras" | "calabazas"
+export type AdornoFiesta = "ninguno" | "estrellas" | "corazones" | "coronas" | "flores" | "huevos" | "birretes" | "calaveras" | "calabazas" | "engranes"
 export const ADORNOS_FIESTA: { id: AdornoFiesta; nombre: string }[] = [
   { id: "ninguno", nombre: "Sin adorno" },
   { id: "estrellas", nombre: "Estrellas" },
@@ -25,6 +25,7 @@ export const ADORNOS_FIESTA: { id: AdornoFiesta; nombre: string }[] = [
   { id: "birretes", nombre: "Birretes" },
   { id: "calaveras", nombre: "Calaveritas" },
   { id: "calabazas", nombre: "Calabazas" },
+  { id: "engranes", nombre: "Engranes" },
 ]
 
 /** Mes y día (MM-DD), una fecha que cambia cada año (función del año → [mes, día]) o vacío = todo el año. */
@@ -53,10 +54,13 @@ export const TEMPORADAS: Temporada[] = [
   { id: "madres", nombre: "Día de las Madres", fecha: "05-10", texto: "Te quiero / Mamá", adorno: "flores" },
   { id: "maestro", nombre: "Día del Maestro", fecha: "05-15", texto: "Gracias / Maestra", adorno: "flores" },
   { id: "padre", nombre: "Día del Padre", fecha: diaDelPadre, texto: "Feliz día / Papá", adorno: "estrellas" },
+  { id: "ingeniero", nombre: "Día del Ingeniero", fecha: "07-01", texto: "Feliz día / Ingeniero", adorno: "engranes" },
   { id: "graduacion", nombre: "Graduación", fecha: "07-15", texto: "Generación / {año}", adorno: "birretes" },
+  { id: "clases", nombre: "Regreso a clases", fecha: "08-30", texto: "Regreso a / clases", adorno: "estrellas" },
   { id: "patrias", nombre: "Fiestas Patrias", fecha: "09-16", texto: "¡Viva / México!", adorno: "estrellas" },
   { id: "halloween", nombre: "Halloween", fecha: "10-31", texto: "Feliz / Halloween", adorno: "calabazas" },
   { id: "muertos", nombre: "Día de Muertos", fecha: "11-02", texto: "Día de / Muertos", adorno: "calaveras" },
+  { id: "guadalupe", nombre: "Día de la Virgen de Guadalupe", fecha: "12-12", texto: "Feliz día / Lupita", adorno: "flores" },
   { id: "cumple", nombre: "Cumpleaños", fecha: "", texto: "Feliz cumple / Sofía", adorno: "estrellas" },
   { id: "boda", nombre: "Boda", fecha: "", texto: "Mr & Mrs", adorno: "corazones" },
 ]
@@ -145,6 +149,15 @@ export function calaverita(cx: number, cy: number, w: number): P[][] {
   if (ojo * 2 < 3 || R * 0.8 - ojo * 2 < 1.6) return silueta
   const huecos = [circulo(cx - R * 0.4, cy + R * 0.05, ojo, 24), circulo(cx + R * 0.4, cy + R * 0.05, ojo, 24), [[cx, cy - R * 0.2], [cx - R * 0.12, cy - R * 0.45], [cx + R * 0.12, cy - R * 0.45]] as P[]]
   return restarC(silueta, huecos)
+}
+/** Engrane sólido de ancho `w` centrado en (cx, cy): ocho dientes trapezoidales. */
+export const engranito = (cx: number, cy: number, w: number): P[] => {
+  const R = w / 2, r = R * 0.74, n = 8, pts: P[] = []
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 2 * Math.PI, d = Math.PI / n
+    for (const [ang, rad] of [[a - d * 0.55, r], [a - d * 0.32, R], [a + d * 0.32, R], [a + d * 0.55, r]] as [number, number][]) pts.push([cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad])
+  }
+  return pts
 }
 /** Calabaza sólida de ancho `w` centrada en (cx, cy): tres gajos y el tallo. */
 export const calabaza = (cx: number, cy: number, w: number): P[] => {
@@ -238,6 +251,7 @@ function letreroFiesta(fuente: Fuente, o: OpcionesLetreroFiesta, renglones: stri
         huecosAd.push(...k.filter((q) => area(q) < 0).map((q) => [...q].reverse()))
       }
       else if (o.adorno === "calabazas") ad.push(calabaza(x, y, s * 1.4))
+      else if (o.adorno === "engranes") ad.push(engranito(x, y, s * 1.4))
     }
   corte = unirC([...corte, ...unirFiguras(ad)])
   if (huecosAd.length) corte = restarC(corte, huecosAd)

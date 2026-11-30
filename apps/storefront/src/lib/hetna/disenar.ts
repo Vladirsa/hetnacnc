@@ -443,7 +443,7 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     acceso: "gratis",
     titulo: "Toppers y letreros calados para fiestas: Año Nuevo, Reyes, San Valentín (DXF gratis)",
     descripcion:
-      "Escribe el texto (uno o dos renglones) y descarga un letrero calado para láser: las letras engrosadas y apoyadas en rieles, de una sola pieza, con uno o dos palitos para clavarlo en el pastel o en una maceta, y adornos de estrellas, corazones, coronas, flores, huevos de Pascua, birretes, calaveritas o calabazas. Trae los textos de cada fiesta: Año Nuevo, Día de Reyes, San Valentín, Semana Santa, Día del Niño, Día de las Madres, Día del Maestro, Día del Padre, graduación, Fiestas Patrias, Halloween, Día de Muertos, cumpleaños y boda.",
+      "Escribe el texto (uno o dos renglones) y descarga un letrero calado para láser: las letras engrosadas y apoyadas en rieles, de una sola pieza, con uno o dos palitos para clavarlo en el pastel o en una maceta, y adornos de estrellas, corazones, coronas, flores, huevos de Pascua, birretes, calaveritas, calabazas o engranes. Trae los textos de cada fiesta: Año Nuevo, Día de Reyes, San Valentín, Semana Santa, Día del Niño, Día de las Madres, Día del Maestro, Día del Padre, Día del Ingeniero, graduación, regreso a clases, Fiestas Patrias, Halloween, Día de Muertos, Virgen de Guadalupe, cumpleaños y boda.",
     meta: "Toppers y letreros calados para láser: Feliz Año Nuevo, Felices Reyes, nombres y fechas. De una pieza, con palitos. DXF y SVG gratis.",
   },
   {
@@ -489,6 +489,17 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     descripcion:
       "Elige las figuras (calaveras, flores, estrellas, corazones o rombos), la orilla de abajo (ondas, picos o recta) y escribe el texto del centro: sale el papel picado calado de una sola pieza, con barrenos arriba para el cordón. Tú pones el tamaño y el puente mínimo entre calados. En MDF de 3 mm, cartulina o vinil. DXF, SVG o PDF.",
     meta: "Papel picado para láser con calaveras, flores o estrellas y tu texto: Día de Muertos, Fiestas Patrias. De una pieza, con barrenos para el cordón. DXF y SVG gratis.",
+  },
+  {
+    slug: "regla-nombre",
+    nombre: "Reglas escolares con nombre",
+    texto: "Regla de 15, 20 o 30 cm con milímetros y el nombre grabados: una por alumno para el regreso a clases.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Reglas escolares con nombre para corte láser: regreso a clases (DXF gratis)",
+    descripcion:
+      "Escribe los nombres, uno por renglón, y elige el largo: sale una regla por cada alumno, con las marcas de milímetros, medios y centímetros a la medida exacta, los números y el nombre grabados, y un barreno para colgarla. Todas en el mismo archivo, acomodadas para la cama del láser. En MDF de 3 mm o acrílico. DXF, SVG o PDF.",
+    meta: "Reglas escolares con nombre para láser: milímetros y centímetros exactos, una por alumno, con barreno. Regreso a clases. DXF y SVG gratis.",
   },
   {
     slug: "adornos-apellido",
@@ -744,6 +755,7 @@ export const PESTANA_DE_MODO: Record<string, string> = {
   "lampara-led": "letreros-fiesta",
   "separador-libro": "letreros-fiesta",
   "papel-picado": "letreros-fiesta",
+  "regla-nombre": "letreros-fiesta",
   // Navidad
   "esferas-navidad": "adornos-apellido",
   "copos-nieve": "adornos-apellido",
