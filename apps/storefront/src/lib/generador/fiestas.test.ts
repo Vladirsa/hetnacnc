@@ -54,7 +54,7 @@ test("letrero de cada temporada: una pieza, nada de menos de 1.6 mm y con sus pa
           assert.deepEqual(r.errores, [], caso)
           const p = r.piezas[0]
           assert.equal(exteriores(p.corte).length, 1, `${caso}: en partes`)
-          assert.ok(r.ancho <= ancho * 1.03 && r.ancho > ancho * 0.85, `${caso}: mide ${r.ancho.toFixed(0)} mm de ancho`)
+          assert.ok(r.ancho <= ancho * 1.012 && r.ancho > ancho * 0.85, `${caso}: mide ${r.ancho.toFixed(0)} mm de ancho`)
           assert.equal(exteriores(desplazarC(p.corte, -0.8)).length, 1, `${caso}: algo de menos de 1.6 mm parte la pieza`)
           assert.ok(delgado(p.corte) < 0.02, `${caso}: ${(delgado(p.corte) * 100).toFixed(1)} % de partes delgadas`)
           if (palitos) {

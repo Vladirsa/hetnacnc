@@ -184,8 +184,9 @@ export function hacerLetreroFiesta(fuente: Fuente, o: OpcionesLetreroFiesta): Re
   // ajusta (todo crece casi en proporción al ancho)
   let W = o.ancho
   let r = letreroFiesta(fuente, o, renglones, W)
-  // (con mínimos fijos —rieles, puentes— no todo crece en proporción: se reajusta hasta tres veces)
-  for (let i = 0; i < 3 && !r.errores.length && r.ancho > o.ancho * 1.01; i++) {
+  // (con mínimos fijos —rieles, puentes, el tamaño mínimo de los adornos— no todo crece en
+  // proporción: se reajusta hasta que quede dentro del 1 %)
+  for (let i = 0; i < 8 && !r.errores.length && r.ancho > o.ancho * 1.01; i++) {
     W *= o.ancho / r.ancho
     r = letreroFiesta(fuente, o, renglones, W)
   }

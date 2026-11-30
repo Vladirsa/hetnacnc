@@ -94,10 +94,10 @@ export function hacerSeparadores(fuente: Fuente, o: OpcionesSeparador): Resultad
   if (frase.error) return fallo(frase.error)
   // un nombre sin ninguna letra que la tipografía traiga se salta (con aviso), sin tumbar los demás
   const avisos: string[] = []
-  const sep = separarSinLetras(fuente, todos)
+  const sep = separarSinLetras(fuente, todos, false)
   const sinLetras = sep.sinLetras
   const nombres = sep.lista.slice(0, MAX_SEPARADORES)
-  if (!nombres.length) return fallo(revisarLetras(fuente, [todos[0]]).error!)
+  if (!nombres.length) return fallo(revisarLetras(fuente, [todos[0]]).error || "Escribe al menos un nombre.")
   if (sep.aviso) avisos.push(sep.aviso)
   const letras = revisarLetras(fuente, [o.frase, ...nombres])
   if (todos.length - sinLetras.length > MAX_SEPARADORES) avisos.push(`Sólo se usan los primeros ${MAX_SEPARADORES} nombres.`)
