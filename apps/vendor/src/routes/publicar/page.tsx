@@ -404,6 +404,7 @@ const PublicarPage = () => {
           alto_cm: d.alto_cm,
           descripcion: d.descripcion,
           ...(aServidor(d.personalizacion) ? { personalizacion: aServidor(d.personalizacion) } : {}),
+          ...(aServidor(d.personalizacion) && !d.es_broca && Number(d.personalizacion.cargo) > 0 ? { cargo_personalizacion: d.personalizacion.cargo } : {}),
           ...(d.es_broca && d.medidas.length
             ? {
                 medidas: d.medidas.filter((m) => !m.sumada).map((m) => ({
@@ -792,7 +793,7 @@ const PublicarPage = () => {
             <p style={S.ayuda}>
               <T>Para piezas con nombre, logo o foto del cliente: grabados, llaveros, gafetes, letreros. Si tu producto no se personaliza, sigue al siguiente paso.</T>
             </p>
-            <EditorPersonalizacion valor={d.personalizacion} cambiar={(v) => cambiar({ personalizacion: v })} subirImagen={subirFoto} />
+            <EditorPersonalizacion valor={d.personalizacion} cambiar={(v) => cambiar({ personalizacion: v })} subirImagen={subirFoto} conCargo={!d.es_broca} />
           </>
         )}
 
@@ -819,6 +820,7 @@ const PublicarPage = () => {
                 {aServidor(d.personalizacion) && (
                   <p style={{ ...S.ayuda, margin: "4px 0 0" }}>
                     <T>Personalizable:</T> <T>{d.personalizacion.campos.map((c) => c.etiqueta).join(", ")}</T>
+                    {Number(d.personalizacion.cargo) > 0 && !d.es_broca ? <> · <T>Personalizado:</T> {pesos(Number(d.precio) + Number(d.personalizacion.cargo))}</> : null}
                   </p>
                 )}
                 <p style={{ ...S.ayuda, margin: "4px 0 0" }}>

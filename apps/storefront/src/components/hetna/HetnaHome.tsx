@@ -362,22 +362,23 @@ export const HetnaHome = async ({ locale }: { locale: string }) => {
       <BarraConfianza />
       <FilasProductos locale={locale} />
       <VistosRecientemente />
-      <CarruselTalleres />
+      <div className="cv-auto"><CarruselTalleres /></div>
       {/* Aviso de productos nuevos en el celular, sin cuenta (28 nov 2026) */}
       <div className="px-4 pb-2 lg:px-16">
         <AvisosNovedades compacto />
       </div>
-      <CarruselColeccion locale={locale} handle="de-talleres" titulo="Productos de nuestros talleres" subtitulo="Fabricados y vendidos por talleres y proveedores de México" />
-      <CarruselColeccion locale={locale} handle="mejor-calificados" titulo="Los mejor calificados" subtitulo="Lo que más recomiendan nuestros clientes" fondo />
-      <ResenasInicio />
-      <ProcesoClienteTaller />
+      {/* Lo de abajo no se acomoda ni se pinta hasta que el cliente se acerca (.cv-auto) */}
+      <div className="cv-auto"><CarruselColeccion locale={locale} handle="de-talleres" titulo="Productos de nuestros talleres" subtitulo="Fabricados y vendidos por talleres y proveedores de México" /></div>
+      <div className="cv-auto"><CarruselColeccion locale={locale} handle="mejor-calificados" titulo="Los mejor calificados" subtitulo="Lo que más recomiendan nuestros clientes" fondo /></div>
+      <div className="cv-auto"><ResenasInicio /></div>
+      <div className="cv-auto"><ProcesoClienteTaller /></div>
 
-      <CategoriasVisuales categorias={podarArbol(parentCategories, await categoriasConProductos())} />
-      <CasosReales />
+      <div className="cv-auto"><CategoriasVisuales categorias={podarArbol(parentCategories, await categoriasConProductos())} /></div>
+      <div className="cv-auto"><CasosReales /></div>
 
       {/* Aprendizaje CNC: artículos reales, solo si ya hay contenido publicado */}
       {articulosAprendizaje.length > 0 && (
-        <section className="px-4 lg:px-16 pb-10">
+        <section className="cv-auto px-4 lg:px-16 pb-10">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-display text-[20px] font-semibold m-0">
               <TS>Aprendizaje CNC</TS>
@@ -419,8 +420,8 @@ export const HetnaHome = async ({ locale }: { locale: string }) => {
 
       {/* <EstadisticasConfianza /> oculto: datos de relleno hasta tener cifras reales */}
       {/* Cifras reales: sólo aparece con 10 talleres o más */}
-      <CifrasHetna />
-      <VenderConNosotros />
+      <div className="cv-auto"><CifrasHetna /></div>
+      <div className="cv-auto"><VenderConNosotros /></div>
     </div>
   )
 }
