@@ -16,8 +16,9 @@ import {
 } from "@/lib/data/categories"
 import { listCollections } from "@/lib/data/collections"
 import { listProducts } from "@/lib/data/products"
+import { temporadaActiva } from "@/lib/hetna/ofertas-temporada"
 
-const LIMITE = 10
+const LIMITE = 24
 
 type Filtro = { category_id?: string[]; collection_id?: string }
 
@@ -48,7 +49,7 @@ const traer = async (locale: string, filtro: Filtro) => {
 // salió antes; una fila que se queda con menos de MIN_FILA productos no se
 // dibuja. Lo que sobre va al final en "Más productos", para que nada se pierda.
 // Así la portada es más corta y no repite lo mismo tres veces.
-type Fila = { titulo: string; subtitulo?: string; href?: string; productos: HttpTypes.StoreProduct[]; min?: number }
+type Fila = { titulo: string; subtitulo?: string; href?: string; productos: HttpTypes.StoreProduct[]; min?: number; hileras?: 1 | 2 }
 const MIN_FILA = 3
 
 const esCreditos = (p: HttpTypes.StoreProduct) => {
@@ -78,7 +79,19 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
   const sePuedeComprar = (p: HttpTypes.StoreProduct) =>
     precioMinimo(p) !== null || (p.metadata as Record<string, unknown> | null)?.archivo_gratis === true
   const conPrecio = todos.filter(sePuedeComprar)
-  const MAX = 14
+  // Dos hileras por fila (pedido del dueño, 30 nov 2026: «que se vean más productos»):
+  // las filas con muchos productos enseñan hasta 24 en dos renglones.
+  const MAX = 24
+  const HILERAS_DESDE = 8
+
+  // Rebajados de verdad: el precio de hoy es menor que el de lista
+  const rebajado = (p: HttpTypes.StoreProduct) =>
+    (p.variants || []).some((v) => {
+      const c = v?.calculated_price as { calculated_amount?: number; original_amount?: number } | undefined
+      return typeof c?.calculated_amount === "number" && typeof c?.original_amount === "number" && c.original_amount > c.calculated_amount + 0.01
+    })
+  // De temporada: la búsqueda de la fecha del país (lib/hetna/ofertas-temporada)
+  const temporada = temporadaActiva(locale)
 
   // Más vendidos y las categorías se piden en paralelo (auditoría Thermos)
   const masVendidos = cols.collections.find((c) => c.handle === "mas-vendidos")
@@ -86,12 +99,21 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
   const conCategoria = ["Máquinas y equipos", "Herramientas y componentes", "Materiales y consumibles", "Diseños CNC", "Productos"]
     .map((nombre) => todas.find((x) => normaliza(x.name) === normaliza(nombre)))
     .filter((c): c is NonNullable<typeof c> => !!c)
-  const [vendidos, porCategoria] = await Promise.all([
+  const [vendidos, porCategoria, deTemporada] = await Promise.all([
     masVendidos ? traer(locale, { collection_id: masVendidos.id }) : Promise.resolve([] as HttpTypes.StoreProduct[]),
     Promise.all(conCategoria.map((c) => traer(locale, { category_id: collectCategorySubtreeIds(c) }))),
+    temporada?.busqueda
+      ? listProducts({ countryCode: locale, queryParams: { q: temporada.busqueda, limit: 24 } as never })
+          .then((r) => r.response.products.filter(sePuedeComprar))
+          .catch(() => [] as HttpTypes.StoreProduct[])
+      : Promise.resolve([] as HttpTypes.StoreProduct[]),
   ])
 
   const filas: Fila[] = []
+  if (temporada && deTemporada.length)
+    filas.push({ titulo: temporada.titulo, subtitulo: temporada.texto, href: `/categories?query=${encodeURIComponent(temporada.busqueda || "")}`, productos: deTemporada })
+  const ofertas = conPrecio.filter(rebajado)
+  filas.push({ titulo: "Ofertas", subtitulo: "Productos con precio rebajado por el taller", href: "/categories", productos: ofertas })
   if (masVendidos) filas.push({ titulo: "Más vendidos", productos: vendidos })
 
   const digitales = todos.filter((p) => tipo(p) === "digital" && !esCreditos(p))
@@ -147,7 +169,7 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
     const nuevos = f.productos.filter((p) => !yaSalio.has(p.id)).slice(0, MAX)
     if (nuevos.length < (f.min ?? MIN_FILA)) continue
     nuevos.forEach((p) => yaSalio.add(p.id))
-    finales.push({ ...f, productos: nuevos })
+    finales.push({ ...f, productos: nuevos, hileras: nuevos.length >= HILERAS_DESDE ? 2 : 1 })
   }
   // Sin catálogo físico real todavía (menos de 3), en su lugar va "Próximamente"
   const hayFisicos = todos.filter((p) => tipo(p) === "fisico" && !esCreditos(p)).length >= MIN_FILA
@@ -173,7 +195,7 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
               </LocalizedClientLink>
             )}
           </div>
-          <CarruselFila>
+          <CarruselFila hileras={f.hileras}>
             {f.productos.map((p) => (
               <TarjetaProducto key={p.id} product={p} vendedor={mapa.get(p.id)} calificacion={calificaciones.get(p.id)} locale={locale} />
             ))}

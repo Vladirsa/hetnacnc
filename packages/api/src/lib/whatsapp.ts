@@ -229,8 +229,8 @@ async function marcarVerificado(knex: any, f0: any) {
     f.quien === "taller"
       ? "✓ Tu WhatsApp quedó verificado. Por aquí te avisaremos de solicitudes de trabajo en tu zona.\n\n" +
         (f.seller_id ? "Para que tu taller salga como *verificado*, mándanos 3 fotos: 1) el frente del taller, 2) tus máquinas y 3) un trabajo terminado. Las guardamos en privado para revisarlas.\n\n" : "") +
-        "Si algún día ya no quieres avisos, escribe BAJA."
-      : "✓ Tu WhatsApp quedó verificado. Por aquí te avisaremos de tus cotizaciones y pedidos en HETNA CNC.\n\nSi ya no quieres avisos, escribe BAJA."
+        `Si algún día ya no quieres avisos, los pausas en tu panel: ${ligaAvisos("taller")}`
+      : `✓ Tu WhatsApp quedó verificado. Por aquí te avisaremos de tus cotizaciones y pedidos en HETNA CNC.\n\nSi ya no quieres avisos, los pausas en tu cuenta: ${ligaAvisos("cliente")}`
   await enviarTexto(f.numero, bienvenida).catch(() => null)
 }
 
@@ -356,7 +356,25 @@ async function bajarMedia(mensajeId: string) {
 /** Texto de un aviso tal como llega por WhatsApp. */
 export function textoAviso(aviso: { titulo: string; cuerpo: string; url?: string }) {
   const liga = aviso.url ? (/^https?:\/\//.test(aviso.url) ? aviso.url : `${STORE_URL}${aviso.url.startsWith("/") ? "" : "/"}${aviso.url}`) : ""
-  return `*${aviso.titulo}*\n${aviso.cuerpo}${liga ? `\n\n${liga}` : ""}\n\n_Escribe BAJA para no recibir avisos._`
+  return `*${aviso.titulo}*\n${aviso.cuerpo}${liga ? `\n\n${liga}` : ""}`
+}
+
+/**
+ * Dónde se pausan o reactivan los avisos por WhatsApp (decidido por Vlado el
+ * 30 nov 2026: desde la página, sin «escribe BAJA» en cada mensaje; BAJA y ALTA
+ * siguen funcionando si alguien las escribe).
+ */
+export const ligaAvisos = (quien: "taller" | "cliente") => (quien === "taller" ? `${STORE_URL}/seller/verificacion` : `${STORE_URL}/mx/user/whatsapp`)
+
+/** Pausa o reactiva los avisos por WhatsApp de una cuenta (desde su página). */
+export async function cambiarAvisos(knex: any, d: { seller_id?: string | null; customer_id?: string | null }, activo: boolean) {
+  await asegurarWhatsapp(knex)
+  const q = knex(T_WA).whereNotNull("verificado_en")
+  if (d.seller_id) q.where({ seller_id: d.seller_id })
+  else if (d.customer_id) q.where({ customer_id: d.customer_id })
+  else return { ok: false }
+  const n = await q.update({ avisos: !!activo, updated_at: new Date() })
+  return { ok: n > 0, avisos: !!activo }
 }
 
 /** Aviso a talleres / clientes con WhatsApp verificado y avisos activos. Nunca truena el flujo que lo llama. */

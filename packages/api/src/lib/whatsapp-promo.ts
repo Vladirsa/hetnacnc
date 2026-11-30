@@ -86,13 +86,13 @@ export function elegirHerramienta(herramientas: any[], quien: "taller" | "client
 }
 
 /** El mensaje: corto, con la descripción real, la liga y cómo darse de baja. */
-export function textoPromo(h: any, nombre?: string | null) {
+export function textoPromo(h: any, nombre?: string | null, quien: "taller" | "cliente" = "cliente") {
   const saludo = nombre ? `Hola ${String(nombre).split(" ")[0]}, ` : "Hola, "
   return (
     `${saludo}le escribe HETNA CNC. Una herramienta que todavía no ha probado y le puede servir:\n\n` +
     `*${h.nombre}*: ${h.texto}\n\n` +
     `${STORE_URL}${h.ruta}\n\n` +
-    "Si tiene dudas, contésteme por aquí. Si ya no quiere recibir novedades, escriba BAJA."
+    `Si tiene dudas, contésteme por aquí. Si ya no quiere recibir novedades, las pausa en ${require("./whatsapp").ligaAvisos(quien)}`
   )
 }
 
@@ -190,7 +190,7 @@ export async function correrPromosWhatsapp(knex: any, logger?: any, o: { forzarH
       const h = elegirHerramienta(HERRAMIENTAS, quien, await familiasUsadas(knex, f), ofrecidas)
       if (!h) continue
       const nombre = chat?.perfil?.nombre || (f.customer_id ? (await knex("customer").where({ id: f.customer_id }).first("first_name").catch(() => null))?.first_name : null)
-      const texto = textoPromo(h, nombre)
+      const texto = textoPromo(h, nombre, quien)
       await enviarTexto(f.numero, texto)
       await knex(T_PROMO_WA).insert({ numero: f.numero, clave: h.clave })
       await anotarProactivo(knex, f.numero, "promo")

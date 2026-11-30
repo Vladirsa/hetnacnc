@@ -61,7 +61,7 @@ export const ligaPedido = (id: string) => `${STORE_URL}/mx/user/orders/${id}`
  */
 export const esPedidoDigital = (metodos?: ({ name?: string | null } | null)[] | null) =>
   !(metodos || []).length || (metodos || []).every((m) => /entrega digital/i.test(String(m?.name || "")))
-const PIE = `Escribe "Hola" en cualquier momento si tienes una duda. 💬\n_Escribe BAJA para no recibir avisos._`
+const PIE = `Escribe "Hola" en cualquier momento si tienes una duda. 💬`
 
 /** El texto de cada etapa. Corto, con el número de pedido y su liga, como las tiendas grandes. */
 export function textoPedido(etapa: EtapaPedido, d: DatosPedido, recomienda?: { liga: string; monto: string; minimo: string } | null): string {
@@ -93,7 +93,7 @@ export function textoPedido(etapa: EtapaPedido, d: DatosPedido, recomienda?: { l
       (recomienda
         ? `🎁 Recomienda y gana: comparte tu liga y cuando un amigo haga su primera compra con ella, te damos ${recomienda.monto} de descuento en compras de ${recomienda.minimo} o más: ${recomienda.liga}\n\n`
         : "") +
-      `¿Algún problema con tu pedido? Escríbenos aquí y te ayudamos.\n_Escribe BAJA para no recibir avisos._`
+      `¿Algún problema con tu pedido? Escríbenos aquí y te ayudamos.`
     )
   }
   return (

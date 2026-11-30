@@ -7,7 +7,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { SITIO } from "@/lib/foro/tipos"
 import { crearPedido, guardarPreferencia, lugaresLibres } from "@/lib/publicidad/pedidos"
 import { calcularMonto, DIAS_PAQUETE_VISTAS, DIAS_VALIDOS, miles, montoVistas, PAQUETES_VISTAS } from "@/lib/publicidad/precios"
-import { enlaceInterno, ESPACIOS, esEspacio, type TipoAnunciante } from "@/lib/publicidad/tipos"
+import { enlaceInterno, ESPACIOS, esEspacio, ORDEN_ESPACIOS, type TipoAnunciante } from "@/lib/publicidad/tipos"
 import { ipDe } from "@/lib/seguridad/ip-cliente"
 
 export const dynamic = "force-dynamic"
@@ -45,7 +45,8 @@ export async function POST(req: NextRequest) {
   try {
     const f = await req.formData()
     const espacio = texto(f.get("espacio"), 40)
-    if (!esEspacio(espacio)) return NextResponse.json({ error: "Elige un espacio." }, { status: 400 })
+    // Sólo los espacios que están a la venta (los banners del inicio son de HETNA)
+    if (!esEspacio(espacio) || !ORDEN_ESPACIOS.includes(espacio)) return NextResponse.json({ error: "Elige un espacio." }, { status: 400 })
     // Por periodo (7, 30, 90 o 365 días) o por un paquete de vistas
     const modalidad = texto(f.get("modalidad"), 10) === "vistas" ? "vistas" : "periodo"
     const vistasCompradas = modalidad === "vistas" ? Number(texto(f.get("vistas"), 6)) : null

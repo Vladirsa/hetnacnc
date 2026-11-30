@@ -2,6 +2,7 @@
 
 // Fila de productos que se desliza, con flechas en computadora (en celular se
 // desliza con el dedo). Las tarjetas las dibuja el servidor; esto sólo mueve.
+// hileras={2}: dos renglones de tarjetas que se deslizan juntos (más productos a la vista).
 import { useRef } from "react"
 
 const Flecha = ({ lado, onClick }: { lado: "izq" | "der"; onClick: () => void }) => (
@@ -19,13 +20,16 @@ const Flecha = ({ lado, onClick }: { lado: "izq" | "der"; onClick: () => void })
   </button>
 )
 
-export default function CarruselFila({ children }: { children: React.ReactNode }) {
+export default function CarruselFila({ children, hileras = 1 }: { children: React.ReactNode; hileras?: 1 | 2 }) {
   const caja = useRef<HTMLDivElement>(null)
   const mover = (dir: 1 | -1) => caja.current?.scrollBy({ left: dir * caja.current.clientWidth * 0.85, behavior: "smooth" })
   return (
     <div className="relative">
       <Flecha lado="izq" onClick={() => mover(-1)} />
-      <div ref={caja} className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 scroll-smooth [scrollbar-width:thin]">
+      <div
+        ref={caja}
+        className={`${hileras === 2 ? "grid grid-flow-col grid-rows-2 auto-cols-max" : "flex"} gap-3 overflow-x-auto snap-x snap-mandatory pb-2 scroll-smooth [scrollbar-width:thin]`}
+      >
         {children}
       </div>
       <Flecha lado="der" onClick={() => mover(1)} />

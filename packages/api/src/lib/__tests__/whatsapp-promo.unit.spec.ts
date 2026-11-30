@@ -40,6 +40,7 @@ describe("promoción de herramientas por WhatsApp", () => {
     expect(t).toMatch(/^Hola Eréndira,/)
     expect(t).toContain("https://")
     expect(t).toContain("/mx/disenar/imagen-a-3d")
-    expect(t).toMatch(/BAJA/)
+    expect(t).not.toMatch(/BAJA/)
+    expect(t).toContain("/mx/user/whatsapp")
   })
 })

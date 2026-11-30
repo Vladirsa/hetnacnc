@@ -21,6 +21,7 @@ import { EN_FASE4_F, REGLAS_FASE4_F } from "./en-fase4-f"
 import { EN_NAVIDAD, REGLAS_NAVIDAD } from "./en-navidad"
 import { EN_PROMO } from "./en-promo"
 import { EN_ANUAL } from "./en-anual"
+import { EN_OFERTAS } from "./en-ofertas"
 
 export const EN: Record<string, string> = {
   ...EN_FASE1,
@@ -40,6 +41,7 @@ export const EN: Record<string, string> = {
   ...EN_NAVIDAD,
   ...EN_PROMO,
   ...EN_ANUAL,
+  ...EN_OFERTAS,
   // Lo de en.ts manda si una frase está en los dos
   ...EN_BASE,
 }
