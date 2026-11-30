@@ -98,7 +98,7 @@ https://hetnacnc.com/mx/talleres/directorio
 
 ## Día 7 — Las que Google todavía no reconoce o no ha rastreado
 
-Pide esta tanda y después revisa las que digan "Duplicada" (abajo) por separado: ésas no se arreglan pidiendo indexación, sino quitando el duplicado o corrigiendo la canónica.
+Pide esta tanda y sigue con el Día 8.
 
 ```
 https://hetnacnc.com/mx/disenar/costillas-desde-imagen
@@ -113,9 +113,9 @@ https://hetnacnc.com/mx/disenar/celosias
 https://hetnacnc.com/mx/disenar/engranes
 ```
 
-### Pendiente de revisión técnica (no son de indexación)
+## Día 8 — Las marcadas "Duplicada" (ya se revisó el código, está bien)
 
-Search Console marcó estas como "Duplicada: Google eligió otra versión canónica" o "el usuario no ha indicado ninguna versión canónica". Pedir su indexación no sirve de mucho hasta que el sitio diga claramente cuál versión es la buena (con `rel=canonical` o quitando la duplicada):
+Search Console las marcó "Duplicada: Google eligió otra versión canónica" o "el usuario no ha indicado ninguna versión canónica". Se revisó el código de las 13 (30 nov 2026) y **todas ya tienen su `rel=canonical` puesto correctamente** apuntando a sí mismas — no hace falta tocar nada ahí. El estatus es de un rastreo anterior a ese código; pide su indexación igual que las demás tandas y Google debe corregirlo solo en unos días.
 
 ```
 https://hetnacnc.com/mx/disenar/patrones-radiales
@@ -128,6 +128,11 @@ https://hetnacnc.com/mx/disenar/letras-3d
 https://hetnacnc.com/mx/disenar/litofania-relieve
 https://hetnacnc.com/mx/disenar/molduras-tallados
 https://hetnacnc.com/mx/disenar/muebles-ensamble
+```
+
+## Día 9 — El resto de las "Duplicada"
+
+```
 https://hetnacnc.com/mx/disenar/partir-3d
 https://hetnacnc.com/mx/disenar/svg-a-stl
 https://hetnacnc.com/mx/disenar/vectorizador
