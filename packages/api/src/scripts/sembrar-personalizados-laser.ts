@@ -35,7 +35,7 @@ const mm = ([x, y, z]: number[]) => `${x} × ${y} × ${z} mm`
 const descripcion = (d: PersonalizadoLaser) =>
   [
     `<p>${esc(d.resumen)}</p>`,
-    `<ul>${d.tamanos.map((t) => `<li>${esc(t.valor)}: ${mm(t.medidas_mm)}</li>`).join("")}<li>${esc(d.material)}, cortado en láser por HETNA.</li><li>Hasta ${d.max_texto} letras. Para dos renglones, sepáralos con /.</li></ul>`,
+    `<ul>${d.tamanos.map((t) => `<li>${esc(t.valor)}: ${mm(t.medidas_mm)}, hasta ${t.max_texto || d.max_texto} letras</li>`).join("")}<li>${esc(d.material)}, cortado en láser por HETNA.</li><li>Para dos renglones, sepáralos con /.</li></ul>`,
     `<p>¿Tienes láser? Diseña el tuyo y descarga el archivo gratis en la herramienta de HETNA.</p>`,
   ].join("")
 
