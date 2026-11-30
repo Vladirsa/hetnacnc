@@ -11,6 +11,7 @@
 //
 // Todo el dinero cae en la cuenta PayPal de HETNA. Como el cobro ocurre en
 // authorizePayment, capturePayment no hace llamadas: solo registra la captura en Medusa.
+import { avisarErrorPaypal } from "../../lib/pagos-activos"
 import crypto from "crypto"
 
 import {
@@ -272,7 +273,17 @@ class PayPalProviderService extends AbstractPaymentProvider<Opciones> {
     const monto = redondear(aNumero(input.amount))
     const moneda = (input.currency_code || "mxn").toUpperCase()
 
-    const nuevos = await this.crearOrden(monto, moneda, datos, sessionId)
+    let nuevos: DatosSesion
+    try {
+      nuevos = await this.crearOrden(monto, moneda, datos, sessionId)
+    } catch (e) {
+      // Cuenta de PayPal restringida: se esconde PayPal del checkout un rato
+      // (lib/pagos-activos.ts) y el cliente ve un mensaje en español
+      if (avisarErrorPaypal(String((e as Error)?.message || ""))) {
+        throw new Error("PayPal no está disponible en este momento. Elige Mercado Pago u otra forma de pago.")
+      }
+      throw e
+    }
 
     return {
       id: nuevos.paypal_order_id as string,
