@@ -9,7 +9,8 @@ import { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { convertToLocale } from "@/lib/helpers/money"
 
-import { vendedoresPorProducto } from "./TarjetaProducto"
+import { listOffers } from "@/lib/data/offers"
+import { getBuyboxWinner, getOfferAmount, getOfferStock, rankOffers, type StoreOffer } from "@/lib/helpers/buybox"
 import { BotonCompraJunto } from "./BotonCompraJunto"
 
 type Pieza = { id: string; titulo: string; handle: string; foto: string | null; ofertaId: string; precio: number }
@@ -28,15 +29,34 @@ export default async function CompraJunto({
   locale: string
 }) {
   if (!ofertaId || !(typeof precio === "number" && precio > 0)) return null
-  const mapa = await vendedoresPorProducto(locale).catch(() => new Map())
-  const extras: Pieza[] = []
-  for (const c of candidatos) {
-    if (extras.length >= 2 || c.id === product.id || extras.some((x) => x.id === c.id)) continue
-    const v = mapa.get(c.id)
+  // Las ofertas de cada candidato se piden directo (la lista general sólo trae 100)
+  const vistos = new Set<string>([product.id])
+  const posibles = candidatos.filter((c) => {
     const meta = (c.metadata || {}) as Record<string, unknown>
-    if (!v?.ofertaId || !(typeof v.precio === "number" && v.precio > 0) || (v.existencias ?? 1) <= 0 || meta.personalizable) continue
-    extras.push({ id: c.id, titulo: c.title || "", handle: c.handle || "", foto: c.thumbnail || null, ofertaId: v.ofertaId, precio: v.precio })
-  }
+    if (vistos.has(c.id) || meta.personalizable) return false
+    vistos.add(c.id)
+    return true
+  }).slice(0, 6)
+  const conOferta = await Promise.all(
+    posibles.map(async (c) => {
+      try {
+        const { offers } = await listOffers({ productId: c.id, countryCode: locale })
+        const o = getBuyboxWinner(rankOffers(offers as StoreOffer[]))
+        if (!o) return null
+        // Se puede comprar si hay existencias, o si se fabrica sobre pedido (sin inventario o con pedido pendiente)
+        const sinInventario = (o as { manage_inventory?: boolean | null; allow_backorder?: boolean | null }).manage_inventory === false || !!(o as { allow_backorder?: boolean | null }).allow_backorder
+        if (!o || (!sinInventario && getOfferStock(o) <= 0)) return null
+        const precio = getOfferAmount(o)
+        return typeof precio === "number" && precio > 0 ? { c, ofertaId: o.id, precio } : null
+      } catch {
+        return null
+      }
+    })
+  )
+  const extras: Pieza[] = conOferta
+    .filter((x): x is NonNullable<typeof x> => !!x)
+    .slice(0, 2)
+    .map(({ c, ofertaId: oid, precio: p }) => ({ id: c.id, titulo: c.title || "", handle: c.handle || "", foto: c.thumbnail || null, ofertaId: oid, precio: p }))
   if (!extras.length) return null
   const piezas: Pieza[] = [{ id: product.id, titulo: product.title || "", handle: product.handle || "", foto: product.thumbnail || null, ofertaId, precio }, ...extras]
   const total = piezas.reduce((s, p) => s + p.precio, 0)
