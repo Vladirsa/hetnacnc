@@ -23,6 +23,9 @@ import { precioEnDolares } from "./publicar-diseno"
 
 export class ErrorPublicar extends Error {}
 
+export const PRESENTACION_SIN_PERSONALIZAR = "Sin personalizar"
+export const PRESENTACION_PERSONALIZADA = "Personalizado"
+
 export type DatosPublicar = {
   titulo: string
   descripcion?: string
@@ -39,6 +42,10 @@ export type DatosPublicar = {
   // Fresas y brocas: varias medidas = varias presentaciones, cada una con su precio,
   // existencias y medidas (de ahí sale solo el dibujo con medidas)
   medidas?: MedidaPublicar[]
+  // Cargo extra por personalizar: se publica en dos presentaciones,
+  // "Sin personalizar" (precio) y "Personalizado" (precio + cargo); la
+  // personalización (lib/personalizacion.ts) se pide sólo en la segunda.
+  cargo_personalizacion?: number
 }
 
 export type MedidaPublicar = {
@@ -153,7 +160,18 @@ export function validar(cuerpo: Record<string, unknown>): DatosPublicar {
   const descripcion = String(cuerpo.descripcion || "").slice(0, 8000)
   const sku = String(cuerpo.sku || "").replace(/[^A-Za-z0-9._-]/g, "").slice(0, 40) || undefined
 
-  return { titulo, descripcion, categoria_id, fotos, precio, existencias, condicion, peso_kg, largo_cm, ancho_cm, alto_cm, sku, medidas: validarMedidas(cuerpo.medidas) }
+  // Cargo extra por personalizar (opcional; no con varias medidas)
+  let cargo_personalizacion: number | undefined
+  if (cuerpo.cargo_personalizacion !== undefined && cuerpo.cargo_personalizacion !== null && String(cuerpo.cargo_personalizacion).trim() !== "") {
+    const c = Math.round(num(cuerpo.cargo_personalizacion) * 100) / 100
+    if (c > 0) {
+      if (conMedidas) throw new ErrorPublicar("El cargo por personalizar no se puede usar con varias medidas.")
+      if (c > 1_000_000) throw new ErrorPublicar("Revisa el cargo por personalizar: parece demasiado alto.")
+      cargo_personalizacion = c
+    }
+  }
+
+  return { titulo, descripcion, categoria_id, fotos, precio, existencias, condicion, peso_kg, largo_cm, ancho_cm, alto_cm, sku, medidas: validarMedidas(cuerpo.medidas), cargo_personalizacion }
 }
 
 /** Revisa la lista de medidas (fresas y brocas). */
@@ -249,7 +267,7 @@ export async function publicarRapido(
   sellerId: string,
   memberId: string | undefined,
   d: DatosPublicar
-): Promise<{ product_id: string; handle: string; offer_id: string | null }> {
+): Promise<{ product_id: string; handle: string; offer_id: string | null; ofertas: { id: string; valor: string }[] }> {
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
 
@@ -290,8 +308,13 @@ export async function publicarRapido(
   // precio, existencias y medidas en metadata (de ahí sale el dibujo automático).
   const lista: MedidaPublicar[] = d.medidas?.length
     ? d.medidas
-    : [{ valor: "Única", precio: d.precio, existencias: d.existencias, sku: d.sku, medidas_fresa: undefined as any }]
-  const opcion = d.medidas?.length ? "Medida" : "Presentación"
+    : d.cargo_personalizacion
+      ? [
+          { valor: PRESENTACION_SIN_PERSONALIZAR, precio: d.precio, existencias: d.existencias, sku: d.sku, medidas_fresa: undefined as any },
+          { valor: PRESENTACION_PERSONALIZADA, precio: Math.round((d.precio + d.cargo_personalizacion) * 100) / 100, existencias: d.existencias, medidas_fresa: undefined as any },
+        ]
+      : [{ valor: "Única", precio: d.precio, existencias: d.existencias, sku: d.sku, medidas_fresa: undefined as any }]
+  const opcion = d.medidas?.length ? "Medida" : d.cargo_personalizacion ? "Personalización" : "Presentación"
   const skus = lista.map((m, i) => m.sku || (i === 0 ? sku : `${sku}-${i + 1}`))
 
   const { result } = await createProductsWorkflow(container).run({
@@ -347,10 +370,11 @@ export async function publicarRapido(
   }
 
   let offerId: string | null = null
+  const ofertas: { id: string; valor: string }[] = []
   for (const [i, m] of lista.entries()) {
     const variante = (p.variants || []).find((v: { sku?: string | null }) => v.sku === skus[i])
     if (!variante) continue
-    const { result: ofertas } = await createOffersWorkflow(container).run({
+    const { result: creadas } = await createOffersWorkflow(container).run({
       input: {
         offers: [
           {
@@ -367,7 +391,9 @@ export async function publicarRapido(
         ],
       },
     })
-    offerId ??= (ofertas as { id: string }[] | undefined)?.[0]?.id ?? null
+    const nueva = (creadas as { id: string }[] | undefined)?.[0]?.id ?? null
+    offerId ??= nueva
+    if (nueva) ofertas.push({ id: nueva, valor: m.valor })
   }
 
   await aprovisionarEnvios(container, {
@@ -376,5 +402,5 @@ export async function publicarRapido(
   }).catch((e) => logger.warn(`[publicar] envíos de ${seller.name}: ${(e as Error).message}`))
 
   logger.info(`[publicar] ${seller.name} publicó ${p.handle}`)
-  return { product_id: p.id, handle: p.handle, offer_id: offerId }
+  return { product_id: p.id, handle: p.handle, offer_id: offerId, ofertas }
 }

@@ -29,3 +29,17 @@ describe("publicar con varias medidas", () => {
     expect(validar({ ...base, precio: 99, existencias: 3 }).medidas).toBeUndefined()
   })
 })
+
+describe("cargo extra por personalizar", () => {
+  const { validar } = require("../publicar-rapido")
+  const base = { titulo: "Llavero grabado de madera", fotos: ["https://hetnacnc.com/a.jpg"], categoria_id: "pcat_1", precio: 80, existencias: 10, peso_kg: 0.2, largo_cm: 10, ancho_cm: 8, alto_cm: 2 }
+  it("acepta un cargo positivo y lo redondea a centavos", () => {
+    expect(validar({ ...base, cargo_personalizacion: "50.555" }).cargo_personalizacion).toBe(50.56)
+    expect(validar({ ...base }).cargo_personalizacion).toBeUndefined()
+    expect(validar({ ...base, cargo_personalizacion: 0 }).cargo_personalizacion).toBeUndefined()
+  })
+  it("no se combina con varias medidas", () => {
+    const medidas = [{ precio: 100, existencias: 1, medidas_fresa: { tipo: "plana", zanco: 6, diametro: 6, corte: 22, total: 50, filos: 2 } }]
+    expect(() => validar({ ...base, medidas, cargo_personalizacion: 30 })).toThrow()
+  })
+})

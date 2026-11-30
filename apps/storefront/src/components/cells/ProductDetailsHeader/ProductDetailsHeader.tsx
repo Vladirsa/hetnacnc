@@ -157,6 +157,9 @@ export const ProductDetailsHeader = ({
   const [respuestas, setRespuestas] = useState<Respuestas>({})
   const [personalizando, setPersonalizando] = useState<null | "agregar" | "comprar" | "editar">(null)
   const personalizado = !!configPer && !faltaPersonalizar(configPer, respuestas)
+  // Con cargo por personalizar el taller publica "Sin personalizar" y "Personalizado":
+  // en la primera se le avisa al cliente que existe la otra
+  const otraSePersonaliza = !configPer && offers.some((o) => configDeOferta(o))
   const otherOffersCount = Math.max(variantOffers.length - 1, 0)
 
   const offerAmount = winnerOffer ? getOfferAmount(winnerOffer) : null
@@ -500,6 +503,11 @@ export const ProductDetailsHeader = ({
         </div>
       )}
 
+      {otraSePersonaliza && (
+        <p className="mt-3 rounded-[8px] bg-[#FFF7EC] px-3 py-2 text-[13px] text-[#7A4A12]" data-testid="aviso-personalizado">
+          <T>¿Lo quieres con tu nombre o tu logo? Elige la presentación «Personalizado».</T>
+        </p>
+      )}
       {configPer && hayOferta && !noSePuedeComprar && (
         <div className="mt-4 rounded-[10px] border border-[#F2C98F] bg-[#FFF7EC] p-3" data-testid="product-personalizar">
           <div className="flex items-center justify-between gap-3">
@@ -532,6 +540,7 @@ export const ProductDetailsHeader = ({
         <VentanaPersonalizar
           config={configPer}
           inicial={respuestas}
+          foto={product.thumbnail || undefined}
           cerrar={() => setPersonalizando(null)}
           guardar={(r) => {
             const modo = personalizando

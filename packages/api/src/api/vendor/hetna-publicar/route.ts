@@ -8,7 +8,7 @@ import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/frame
 import { LEYENDA, fondoBlancoModo, revisarFoto } from "../fondo-blanco/middlewares"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
-import { ErrorPublicar, categoriasParaPublicar, publicarRapido, validar } from "../../../lib/publicar-rapido"
+import { ErrorPublicar, PRESENTACION_PERSONALIZADA, categoriasParaPublicar, publicarRapido, validar } from "../../../lib/publicar-rapido"
 import { leerConfig } from "../../../lib/personalizacion"
 import { guardarPersonalizacion } from "../../../lib/personalizacion-oferta"
 
@@ -41,12 +41,15 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
     // Personalización (opcional): se revisa antes de publicar para no dejar el producto a medias
     const crudoPer = (req.body as Record<string, unknown> | undefined)?.personalizacion
     if (crudoPer && !leerConfig(crudoPer)) throw new ErrorPublicar("Revisa la personalización: cada campo necesita su nombre y, si es para elegir, al menos dos opciones.")
+    if (datos.cargo_personalizacion && !crudoPer) throw new ErrorPublicar("Para cobrar extra por personalizar, agrega qué se personaliza.")
     const memberId = ctx?.seller_member?.member_id || req.auth_context?.actor_id
     const r = await publicarRapido(req.scope, sellerId, memberId, datos)
     if (crudoPer) {
-      // a todas las ofertas del taller en este producto (varias medidas = varias ofertas)
+      // a todas las ofertas del taller en este producto (varias medidas = varias ofertas);
+      // con cargo por personalizar, sólo a la presentación "Personalizado"
       const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
-      const { data } = await query.graph({ entity: "offer", fields: ["id"], filters: { seller_id: sellerId, product_id: r.product_id } as any })
+      const { data: todas } = await query.graph({ entity: "offer", fields: ["id"], filters: { seller_id: sellerId, product_id: r.product_id } as any })
+      const data = datos.cargo_personalizacion ? r.ofertas.filter((o) => o.valor === PRESENTACION_PERSONALIZADA) : (todas as { id: string }[])
       for (const o of data as { id: string }[]) {
         const g = await guardarPersonalizacion(req.scope, sellerId, o.id, crudoPer).catch((e: Error) => ({ error: e.message }))
         if ("error" in g) req.scope.resolve("logger").warn(`[publicar] personalización de ${o.id}: ${g.error}`)

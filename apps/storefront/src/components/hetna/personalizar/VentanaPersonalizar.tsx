@@ -1,6 +1,9 @@
 "use client"
 
-// Ventana "Personalizar" (como en AliExpress): por cada campo que pide el
+// Ventana "Personalizar" (como en AliExpress), con VISTA PREVIA EN VIVO: el
+// texto que escribe el cliente aparece sobre la foto del producto con el tipo
+// de letra que elige, y el logo que sube, en su lugar (es una guía, no el
+// acabado final). Por cada campo que pide el
 // taller, su imagen de referencia, su nombre con * si es obligatorio, la
 // explicación y el cuadro con contador (0/6), las opciones con miniatura (tipo
 // de letra) o la subida de imagen (JPEG o PNG de hasta 10 MB). "Guardar"
@@ -11,9 +14,64 @@ import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { type ConfigPersonalizacion, MAX_MB_IMAGEN, type Respuestas, faltaEn } from "@/lib/personalizacion"
 import { subirArchivo } from "@/lib/subir-archivo"
 
-export function VentanaPersonalizar({ config, inicial, cerrar, guardar }: { config: ConfigPersonalizacion; inicial: Respuestas; cerrar: () => void; guardar: (r: Respuestas) => void }) {
+/** Tipo de letra de la vista previa según el nombre de la opción (Arial, Script, Old English…). */
+export function fuenteCss(nombre: string | undefined): string {
+  const n = (nombre || "").toLowerCase()
+  if (/script|cursiva|manuscrita|brush|caligraf/.test(n)) return "'Brush Script MT', 'Segoe Script', cursive"
+  if (/old english|gótica|gotica|fraktur|blackletter/.test(n)) return "'Old English Text MT', 'UnifrakturMaguntia', 'Times New Roman', serif"
+  if (/times|serif|romana|georgia|clásica|clasica/.test(n) && !/sans/.test(n)) return "Georgia, 'Times New Roman', serif"
+  if (/mono|courier|máquina|maquina/.test(n)) return "'Courier New', monospace"
+  if (/impact|bold|negrita|block|stencil/.test(n)) return "Impact, 'Arial Black', sans-serif"
+  return "Arial, Helvetica, sans-serif"
+}
+
+/** Vista previa: la foto con los textos del cliente encima, su tipo de letra y su logo. */
+function VistaPrevia({ foto, config, r, logos }: { foto?: string; config: ConfigPersonalizacion; r: Respuestas; logos: Record<string, string> }) {
+  const opcion = config.campos.find((c) => c.tipo === "opcion" && /letra|fuente|tipograf|font/i.test(c.etiqueta))
+  const familia = fuenteCss(opcion ? (r[opcion.id] as string | undefined) : undefined)
+  const textos = config.campos.filter((c) => c.tipo === "texto").map((c) => (typeof r[c.id] === "string" ? (r[c.id] as string).trim() : "")).filter(Boolean)
+  const logo = config.campos.filter((c) => c.tipo === "imagen").map((c) => logos[c.id]).find(Boolean)
+  if (!foto && !textos.length && !logo) return null
+  return (
+    // fija arriba: se sigue viendo mientras el cliente escribe en los campos de abajo
+    <div className="sticky -top-4 z-10 -mx-5 -mt-4 mb-4 border-b border-[#E7E4DC] bg-white px-5 pb-3 pt-4">
+    <div className="relative overflow-hidden rounded-[12px] border border-[#E7E4DC] bg-[#F4F2EC]" data-testid="vista-previa">
+      {foto ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={foto} alt="" className="block max-h-[170px] w-full object-contain sm:max-h-[220px]" />
+      ) : (
+        <div className="h-[150px]" />
+      )}
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 p-4 text-center">
+        {logo && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logo} alt="" className="max-h-[38%] max-w-[50%] rounded-[4px] object-contain shadow-sm" />
+        )}
+        {textos.map((x, i) => (
+          <span
+            key={i}
+            className="max-w-full break-words rounded-[6px] bg-black/55 px-2.5 py-0.5 leading-tight text-white"
+            style={{ fontFamily: familia, fontSize: i === 0 ? "clamp(20px, 6vw, 34px)" : "clamp(14px, 4vw, 20px)" }}
+          >
+            {x}
+          </span>
+        ))}
+      </div>
+      <span className="absolute bottom-1.5 right-2 rounded-[6px] bg-white/85 px-1.5 py-0.5 text-[10.5px] font-semibold text-[#6B6A63]">
+        <T>Vista previa · el acabado real lo hace el taller</T>
+      </span>
+    </div>
+    </div>
+  )
+}
+
+export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto }: { config: ConfigPersonalizacion; inicial: Respuestas; cerrar: () => void; guardar: (r: Respuestas) => void; foto?: string }) {
   const t = useT()
   const [r, setR] = useState<Respuestas>(inicial)
+  // La imagen que sube el cliente se ve en la vista previa desde su propio navegador
+  const [logos, setLogos] = useState<Record<string, string>>({})
+  const urls = useRef<string[]>([])
+  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []) // al cerrar la ventana
   const [error, setError] = useState("")
   const [subiendo, setSubiendo] = useState<Record<string, number>>({})
   const caja = useRef<HTMLDivElement>(null)
@@ -40,6 +98,9 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar }: { conf
     if (!/^image\/(jpeg|png)$/.test(f.type)) return setError(t("Sube una imagen JPEG o PNG."))
     if (f.size > MAX_MB_IMAGEN * 1024 * 1024) return setError(`${t("La imagen puede pesar hasta")} ${MAX_MB_IMAGEN} MB.`)
     setSubiendo((s) => ({ ...s, [id]: 0 }))
+    const local = URL.createObjectURL(f)
+    urls.current.push(local)
+    setLogos((l) => ({ ...l, [id]: local }))
     try {
       const g = await subirArchivo(f, (n) => setSubiendo((s) => ({ ...s, [id]: n })), "personalizacion")
       poner(id, { clave: g.clave, nombre: g.nombre })
@@ -69,6 +130,7 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar }: { conf
           <button type="button" onClick={cerrar} aria-label={t("Cerrar")} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F4F2EC] text-[18px] text-[#4A4943] hover:bg-[#E7E4DC]">×</button>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">
+          <VistaPrevia foto={foto} config={config} r={r} logos={logos} />
           {config.dias ? (
             <p className="mb-4 rounded-[8px] bg-[#FFF7EC] px-3 py-2 text-[13px] text-[#7A4A12]">
               <T>El taller lo elabora en</T> {config.dias} <T>{config.dias === 1 ? "día" : "días"}</T> <T>después de tu pago, antes de enviarlo.</T>
@@ -128,7 +190,7 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar }: { conf
                     {v && typeof v === "object" ? (
                       <div className="flex items-center gap-3 rounded-[10px] border border-[#CFE6D7] bg-[#EEF7F0] px-3 py-2.5 text-[14px]">
                         <span className="min-w-0 flex-1 truncate font-semibold text-[#17633A]">✓ {v.nombre}</span>
-                        <button type="button" onClick={() => poner(c.id, undefined)} className="text-[13px] font-semibold text-[#9B3225]"><T>Quitar</T></button>
+                        <button type="button" onClick={() => { poner(c.id, undefined); setLogos((l) => { const x = { ...l }; delete x[c.id]; return x }) }} className="text-[13px] font-semibold text-[#9B3225]"><T>Quitar</T></button>
                       </div>
                     ) : (
                       <label className="flex h-[120px] w-[160px] cursor-pointer flex-col items-center justify-center gap-1 rounded-[10px] border border-dashed border-[#C9C5BA] bg-[#F8F7F3] text-[13px] text-[#6B6A63] hover:border-[#C2560A]">
