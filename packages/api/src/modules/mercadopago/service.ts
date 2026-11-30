@@ -199,6 +199,10 @@ class MercadoPagoProviderService extends AbstractPaymentProvider<Opciones> {
           // pendientes porque se pagan después y necesitan confirmación por webhook.
           payment_methods: {
             excluded_payment_types: [{ id: "ticket" }, { id: "atm" }, { id: "bank_transfer" }],
+            // Pago a meses con tarjeta de crédito (decidido por Vlado el 30 nov 2026):
+            // hasta 12, con el costo de financiamiento a cargo del comprador (no se
+            // configura «sin intereses»: eso lo pagaría HETNA). MP_MESES lo cambia; 1 lo quita.
+            installments: Math.max(1, Math.min(24, Number(process.env.MP_MESES || 12))),
           },
         }),
       }
