@@ -21,7 +21,7 @@
         "id": "nombre",
         "tipo": "texto",
         "etiqueta": "Nombre o apellido",
-        "ayuda": "Como quieres que se lea. Para dos renglones sepáralos con / (Fernanda & / Alejandro).",
+        "ayuda": "Como quieres que se lea. Para dos renglones sepáralos con / (Ana & / Luis).",
         "obligatorio": true,
         "max": 16,
         "caracteres": "latinos"
@@ -107,40 +107,303 @@
         "valor": "Chico (7 cm)",
         "ancho": 70,
         "precio": 60,
-        "corte_mm": 961,
-        "perforaciones": 19,
+        "maxTexto": 10,
+        "max_texto": 10,
+        "campos": [
+          {
+            "id": "nombre",
+            "tipo": "texto",
+            "etiqueta": "Nombre o apellido",
+            "ayuda": "Como quieres que se lea. Para dos renglones sepáralos con / (Ana & / Luis).",
+            "obligatorio": true,
+            "max": 10,
+            "caracteres": "latinos"
+          },
+          {
+            "id": "marco",
+            "tipo": "opcion",
+            "etiqueta": "Marco",
+            "obligatorio": true,
+            "opciones": [
+              {
+                "nombre": "Aro"
+              },
+              {
+                "nombre": "Gota"
+              },
+              {
+                "nombre": "Copo"
+              },
+              {
+                "nombre": "Corona de hojas"
+              },
+              {
+                "nombre": "Corazón"
+              },
+              {
+                "nombre": "Huella (mascota)"
+              }
+            ]
+          },
+          {
+            "id": "adorno",
+            "tipo": "opcion",
+            "etiqueta": "Adorno",
+            "obligatorio": true,
+            "opciones": [
+              {
+                "nombre": "Sin adorno"
+              },
+              {
+                "nombre": "Copos"
+              },
+              {
+                "nombre": "Moño"
+              },
+              {
+                "nombre": "Hojas"
+              },
+              {
+                "nombre": "Estrellas"
+              }
+            ]
+          },
+          {
+            "id": "letra",
+            "tipo": "opcion",
+            "etiqueta": "Letra",
+            "obligatorio": true,
+            "opciones": [
+              {
+                "nombre": "Pacifico"
+              },
+              {
+                "nombre": "Lobster"
+              },
+              {
+                "nombre": "Dancing Script"
+              },
+              {
+                "nombre": "Kaushan"
+              },
+              {
+                "nombre": "Anton"
+              },
+              {
+                "nombre": "Cinzel"
+              }
+            ]
+          }
+        ],
+        "corte_mm": 893,
+        "perforaciones": 21,
         "medidas_mm": [
           70,
           86,
           3
         ],
-        "letra_min_mm": 5.9
+        "letra_min_mm": 5.8
       },
       {
         "valor": "Mediano (9 cm)",
         "ancho": 90,
         "precio": 80,
-        "corte_mm": 1369,
-        "perforaciones": 17,
+        "maxTexto": 14,
+        "max_texto": 14,
+        "campos": [
+          {
+            "id": "nombre",
+            "tipo": "texto",
+            "etiqueta": "Nombre o apellido",
+            "ayuda": "Como quieres que se lea. Para dos renglones sepáralos con / (Ana & / Luis).",
+            "obligatorio": true,
+            "max": 14,
+            "caracteres": "latinos"
+          },
+          {
+            "id": "marco",
+            "tipo": "opcion",
+            "etiqueta": "Marco",
+            "obligatorio": true,
+            "opciones": [
+              {
+                "nombre": "Aro"
+              },
+              {
+                "nombre": "Gota"
+              },
+              {
+                "nombre": "Copo"
+              },
+              {
+                "nombre": "Corona de hojas"
+              },
+              {
+                "nombre": "Corazón"
+              },
+              {
+                "nombre": "Huella (mascota)"
+              }
+            ]
+          },
+          {
+            "id": "adorno",
+            "tipo": "opcion",
+            "etiqueta": "Adorno",
+            "obligatorio": true,
+            "opciones": [
+              {
+                "nombre": "Sin adorno"
+              },
+              {
+                "nombre": "Copos"
+              },
+              {
+                "nombre": "Moño"
+              },
+              {
+                "nombre": "Hojas"
+              },
+              {
+                "nombre": "Estrellas"
+              }
+            ]
+          },
+          {
+            "id": "letra",
+            "tipo": "opcion",
+            "etiqueta": "Letra",
+            "obligatorio": true,
+            "opciones": [
+              {
+                "nombre": "Pacifico"
+              },
+              {
+                "nombre": "Lobster"
+              },
+              {
+                "nombre": "Dancing Script"
+              },
+              {
+                "nombre": "Kaushan"
+              },
+              {
+                "nombre": "Anton"
+              },
+              {
+                "nombre": "Cinzel"
+              }
+            ]
+          }
+        ],
+        "corte_mm": 1269,
+        "perforaciones": 14,
         "medidas_mm": [
           90,
           109,
           3
         ],
-        "letra_min_mm": 7.1
+        "letra_min_mm": 5.5
       },
       {
         "valor": "Grande (12 cm)",
         "ancho": 120,
         "precio": 100,
-        "corte_mm": 1959,
-        "perforaciones": 21,
+        "max_texto": 16,
+        "campos": [
+          {
+            "id": "nombre",
+            "tipo": "texto",
+            "etiqueta": "Nombre o apellido",
+            "ayuda": "Como quieres que se lea. Para dos renglones sepáralos con / (Ana & / Luis).",
+            "obligatorio": true,
+            "max": 16,
+            "caracteres": "latinos"
+          },
+          {
+            "id": "marco",
+            "tipo": "opcion",
+            "etiqueta": "Marco",
+            "obligatorio": true,
+            "opciones": [
+              {
+                "nombre": "Aro"
+              },
+              {
+                "nombre": "Gota"
+              },
+              {
+                "nombre": "Copo"
+              },
+              {
+                "nombre": "Corona de hojas"
+              },
+              {
+                "nombre": "Corazón"
+              },
+              {
+                "nombre": "Huella (mascota)"
+              }
+            ]
+          },
+          {
+            "id": "adorno",
+            "tipo": "opcion",
+            "etiqueta": "Adorno",
+            "obligatorio": true,
+            "opciones": [
+              {
+                "nombre": "Sin adorno"
+              },
+              {
+                "nombre": "Copos"
+              },
+              {
+                "nombre": "Moño"
+              },
+              {
+                "nombre": "Hojas"
+              },
+              {
+                "nombre": "Estrellas"
+              }
+            ]
+          },
+          {
+            "id": "letra",
+            "tipo": "opcion",
+            "etiqueta": "Letra",
+            "obligatorio": true,
+            "opciones": [
+              {
+                "nombre": "Pacifico"
+              },
+              {
+                "nombre": "Lobster"
+              },
+              {
+                "nombre": "Dancing Script"
+              },
+              {
+                "nombre": "Kaushan"
+              },
+              {
+                "nombre": "Anton"
+              },
+              {
+                "nombre": "Cinzel"
+              }
+            ]
+          }
+        ],
+        "corte_mm": 1860,
+        "perforaciones": 22,
         "medidas_mm": [
           120,
           142,
           3
         ],
-        "letra_min_mm": 9
+        "letra_min_mm": 6.2
       }
     ]
   }

@@ -35,9 +35,10 @@ mkdirSync(join(SALIDA, "fotos"), { recursive: true })
 const p = ADORNO_CALADO_PERSONALIZADO
 const fuentes = new Map(LETRAS_PERSONALIZADO.map((l) => [l.id, fuente(l.id)]))
 // el peor caso de letras: el largo máximo y con dos renglones
-const LARGO = "Familia Hernández".slice(0, p.maxTexto)
-const nombres = [LARGO, "Fernanda & / Alejandro".slice(0, p.maxTexto + 3)]
 const tamanos = p.tamanos.map((t) => {
+  // el peor caso: el largo máximo de este tamaño (con letras anchas) y con dos renglones
+  const max = t.maxTexto || p.maxTexto
+  const nombres = ["Familia Hernández".slice(0, max), "WMWMWMWMWMWMWMWM".slice(0, max), "Fernanda & / Alejandro".slice(0, max)]
   let corte = 0, barrenos = 0, w = 0, h = 0, letraMin = Infinity
   for (const [, f] of fuentes)
     for (const m of MARCOS_CALADO)
@@ -52,7 +53,7 @@ const tamanos = p.tamanos.map((t) => {
           if (r.altoLetra > 0) letraMin = Math.min(letraMin, r.altoLetra)
         }
   console.log(`${t.valor}: corte ${Math.round(corte)} mm, ${barrenos} barrenos, ${w.toFixed(0)}×${h.toFixed(0)} mm, letra mínima ${letraMin.toFixed(1)} mm`)
-  return { ...t, corte_mm: Math.round(corte), perforaciones: barrenos, medidas_mm: [Math.ceil(w), Math.ceil(h), 3], letra_min_mm: Math.round(letraMin * 10) / 10 }
+  return { ...t, max_texto: max, campos: camposAdorno(p, max), corte_mm: Math.round(corte), perforaciones: barrenos, medidas_mm: [Math.ceil(w), Math.ceil(h), 3], letra_min_mm: Math.round(letraMin * 10) / 10 }
 })
 
 // foto: tres adornos de muestra en MDF sobre blanco

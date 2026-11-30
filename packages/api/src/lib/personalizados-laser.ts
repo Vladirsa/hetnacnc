@@ -18,7 +18,7 @@ export const MATERIAL_LASER_PRECIO = "MDF/Madera (3-5mm)"
 const DENSIDAD_MDF = 0.75
 const EMPAQUE_G = 120
 
-export type TamanoLaser = { valor: string; ancho: number; precio?: number; corte_mm: number; perforaciones: number; medidas_mm: [number, number, number]; letra_min_mm?: number }
+export type TamanoLaser = { valor: string; ancho: number; precio?: number; max_texto?: number; campos?: unknown[]; corte_mm: number; perforaciones: number; medidas_mm: [number, number, number]; letra_min_mm?: number }
 export type PersonalizadoLaser = {
   handle: string
   titulo: string
@@ -79,5 +79,8 @@ export function ligaDiseno(base: string, herramienta: unknown, parametros: unkno
 export function ligaRenglon(item: any, base = STORE_URL): string | null {
   const prod = item?.variant?.product?.metadata || {}
   if (!prod.personalizado_laser) return null
-  return ligaDiseno(base, prod.herramienta_url, item?.variant?.metadata?.parametros, leerValores(item?.metadata?.personalizacion))
+  const valores = leerValores(item?.metadata?.personalizacion)
+  // sin nombre, la herramienta abriría el diseño de ejemplo: mejor sin liga
+  if (!valores.some((v) => v.id === "nombre" && v.valor.trim())) return null
+  return ligaDiseno(base, prod.herramienta_url, item?.variant?.metadata?.parametros, valores)
 }

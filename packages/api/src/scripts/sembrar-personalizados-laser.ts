@@ -6,10 +6,11 @@
 // Uso (en packages/api):
 //   ./node_modules/.bin/medusa exec ./src/scripts/sembrar-personalizados-laser.ts
 //
-// Es idempotente: un producto que ya existe sólo actualiza sus datos (y la foto si cambió y la
-// portada era la del script); una oferta de HETNA que ya existe NO se toca: el precio que pongas
-// en tu panel se respeta. ACTUALIZAR_PERSONALIZACION=1 vuelve a poner la personalización del
-// catálogo en las ofertas de HETNA que ya existen (sin tocar su precio).
+// Es idempotente: un producto que ya existe actualiza su título, descripción y datos (y la foto si
+// cambió y la portada era la del script); un tamaño nuevo en el catálogo NO se agrega a un producto
+// que ya existe. Una oferta de HETNA que ya existe no cambia de precio: el que pongas en tu panel
+// se respeta. A la oferta que no tenga personalización se le pone siempre;
+// ACTUALIZAR_PERSONALIZACION=1 la vuelve a poner también en las que ya la tienen.
 import { createHash, randomBytes } from "crypto"
 import { existsSync, readFileSync } from "fs"
 import { join, resolve } from "path"
@@ -164,12 +165,16 @@ export default async function sembrarPersonalizadosLaser({ container }: ExecArgs
       const { data: ya } = await query.graph({ entity: "offer", fields: ["id", "variant_id"], filters: { seller_id: hetna.id, product_id: producto.id } as any })
       for (const o of ya as any[]) tiene.set(o.variant_id, o.id)
     }
-    // la personalización: en las ofertas nuevas siempre; en las que ya estaban, sólo si se pide
-    const nuevasIds = new Set(crear.map((v) => tiene.get(v.id)))
-    for (const [, ofertaId] of tiene) {
-      if (!nuevasIds.has(ofertaId) && !ACTUALIZAR_PERSONALIZACION) continue
-      const r = await guardarPersonalizacion(container, hetna.id, ofertaId, { campos: d.campos, dias: d.dias })
-      if ((r as any)?.error) logger.error(`[personalizados] ${d.handle}: no se guardó la personalización: ${(r as any).error}`)
+    // la personalización: en toda oferta de HETNA que no la tenga (sin ella se podría pagar el adorno
+    // sin nombre); en las que ya la tienen, sólo si se pide (ACTUALIZAR_PERSONALIZACION=1)
+    const { data: conMeta } = await query.graph({ entity: "offer", fields: ["id", "metadata"], filters: { seller_id: hetna.id, product_id: producto.id } as any })
+    const sinPersonalizar = new Set((conMeta as any[]).filter((o) => !o.metadata?.personalizacion).map((o) => o.id))
+    for (const [varianteId, ofertaId] of tiene) {
+      if (!sinPersonalizar.has(ofertaId) && !ACTUALIZAR_PERSONALIZACION) continue
+      // (cada tamaño con su máximo de letras: en el chico caben menos)
+      const t = d.tamanos.find((x) => x.valor === variantes.find((v) => v.id === varianteId)?.title)
+      const r = await guardarPersonalizacion(container, hetna.id, ofertaId, { campos: t?.campos || d.campos, dias: d.dias })
+      if ((r as any)?.error) throw new Error(`[personalizados] ${d.handle}: no se guardó la personalización (${(r as any).error}); vuelve a correr el script`)
     }
     for (const t of d.tamanos) logger.info(`[personalizados] ${t.valor}: precio del catálogo $${precioTamano(t)} MXN (el de la oferta, si ya existía, no se cambió); costo de corte por pieza en lote de 10: $${precioReferencia(t, 10)}`)
   }

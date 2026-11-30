@@ -363,7 +363,7 @@ export const EN_NAVIDAD: Record<string, string> = {
   "Reglas escolares con nombre para láser: milímetros y centímetros exactos, una por alumno, con barreno. Regreso a clases. DXF y SVG gratis.": "School rulers with names for laser: exact millimeters and centimeters, one per student, with a hole. Back to school. Free DXF and SVG.",
   "¿No tienes láser? Cómpralo hecho con tu nombre": "No laser? Buy it made with your name",
   "Nombre o apellido": "Name or last name",
-  "Como quieres que se lea. Para dos renglones sepáralos con / (Fernanda & / Alejandro).": "As you want it to read. For two lines separate them with / (Fernanda & / Alejandro).",
+  "Como quieres que se lea. Para dos renglones sepáralos con / (Ana & / Luis).": "As you want it to read. For two lines separate them with / (Ana & / Luis).",
   "Pon cuántas puntas lleva la corona.": "Enter how many points the crown has.",
   "Pon cuántos palitos lleva (0, 1 o 2).": "Enter how many sticks it has (0, 1 or 2).",
   "El letrero lleva uno o dos renglones: usa una sola / para separarlos.": "The sign has one or two lines: use a single / to separate them.",

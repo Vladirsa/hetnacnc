@@ -70,7 +70,7 @@ describe("personalización de productos", () => {
     const adorno = leerConfig({ campos: [{ id: "nombre", tipo: "texto", etiqueta: "Nombre", max: 16, caracteres: "latinos" }] })!
     expect(adorno.campos[0].caracteres).toBe("latinos")
     for (const ok of ["Familia Núñez", "Fernanda & / Ale", "O'Brien", "¡Feliz!"]) expect(revisarPersonalizacion(adorno, { nombre: ok }).ok).toBe(true)
-    for (const no of ["Ana 🎉", "Ana ❤️", "李", "Ana\u200b", "a{b}", "x^2", "3×4", "~Ana"]) expect(revisarPersonalizacion(adorno, { nombre: no }).ok).toBe(false)
+    for (const no of ["Ana 🎉", "Ana ❤️", "李", "Ana\u200b", "a{b}", "x^2", "3×4", "~Ana", "/", "///", " / ", "Ana/Luis/Pepe", "Ana /"]) expect(revisarPersonalizacion(adorno, { nombre: no }).ok).toBe(false)
     // sin la marca, el texto acepta lo que sea (como antes)
     const libre = leerConfig({ campos: [{ id: "nombre", tipo: "texto", etiqueta: "Nombre", max: 16, caracteres: "otra" }] })!
     expect(libre.campos[0].caracteres).toBeUndefined()

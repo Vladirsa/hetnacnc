@@ -44,7 +44,7 @@ export function aServidor(p) {
       ayuda: c.ayuda || undefined,
       obligatorio: c.obligatorio !== false,
       imagen: c.imagen || undefined,
-      ...(c.tipo === "texto" ? { max: Number(c.max) || 20 } : {}),
+      ...(c.tipo === "texto" ? { max: Number(c.max) || 20, ...(c.caracteres ? { caracteres: c.caracteres } : {}) } : {}),
       ...(c.tipo === "opcion" ? { opciones: (c.opciones || []).filter((o) => String(o.nombre || "").trim()).map((o) => ({ nombre: o.nombre, imagen: o.imagen || undefined })) } : {}),
     })),
   }

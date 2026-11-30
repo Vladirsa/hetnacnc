@@ -69,5 +69,7 @@ describe("personalizados de corte láser", () => {
     expect(u.searchParams.get("marco")).toBe("Aro")
     expect(ligaRenglon({ ...item, variant: { ...item.variant, product: { metadata: { herramienta_url: "/disenar/x" } } } })).toBeNull()
     expect(ligaRenglon({})).toBeNull()
+    // sin nombre no hay liga (abriría el diseño de ejemplo)
+    expect(ligaRenglon({ ...item, metadata: {} })).toBeNull()
   })
 })

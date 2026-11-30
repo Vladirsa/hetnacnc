@@ -16,6 +16,12 @@ test("el catálogo publicado está al día con la definición (si falla: corre s
   assert.deepEqual(d.campos, camposAdorno(ADORNO_CALADO_PERSONALIZADO))
   assert.deepEqual(d.tamanos.map((t: { valor: string; ancho: number; precio: number }) => [t.valor, t.ancho, t.precio]), ADORNO_CALADO_PERSONALIZADO.tamanos.map((t) => [t.valor, t.ancho, t.precio]))
   assert.equal(d.max_texto, ADORNO_CALADO_PERSONALIZADO.maxTexto)
+  for (const t of ADORNO_CALADO_PERSONALIZADO.tamanos) {
+    const j = d.tamanos.find((x: { valor: string }) => x.valor === t.valor)
+    assert.deepEqual(j.campos, camposAdorno(ADORNO_CALADO_PERSONALIZADO, t.maxTexto || ADORNO_CALADO_PERSONALIZADO.maxTexto), t.valor)
+    // con el peor nombre que se puede escribir, las letras no quedan chicas
+    assert.ok(j.letra_min_mm >= 5.5, `${t.valor}: letras de ${j.letra_min_mm} mm`)
+  }
 })
 
 const DIR = process.env.FUENTES_DIR || ""

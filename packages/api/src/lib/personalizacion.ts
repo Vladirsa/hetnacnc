@@ -153,6 +153,8 @@ export function revisarPersonalizacion(config: ConfigPersonalizacion | null, ent
       }
       if (t.length > (c.max || 30)) return { ok: false, error: `"${c.etiqueta}" puede tener hasta ${c.max} caracteres.` }
       if (c.caracteres === "latinos" && !CARACTERES_LATINOS.test(t)) return { ok: false, error: `"${c.etiqueta}" sólo puede llevar letras, números y signos comunes (sin emojis ni símbolos especiales).` }
+      // (para cortar: dos renglones a lo más, cada uno con alguna letra o número)
+      if (c.caracteres === "latinos" && (t.split("/").length > 2 || t.split("/").some((r) => !/[A-Za-z0-9\u00C0-\u00FF]/.test(r)))) return { ok: false, error: `"${c.etiqueta}": escribe letras; para dos renglones, sepáralos con una sola /.` }
       valores.push({ id: c.id, tipo: "texto", etiqueta: c.etiqueta, valor: t })
     } else if (c.tipo === "opcion") {
       const t = limpiarTexto(v, 60)

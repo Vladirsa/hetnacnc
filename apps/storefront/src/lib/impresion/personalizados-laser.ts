@@ -17,7 +17,8 @@ export const LETRAS_PERSONALIZADO: { id: string; nombre: string }[] = IDS_LETRAS
 })
 
 /** `precio`: lo que se cobra (MXN con IVA), decidido por el dueño (30 nov 2026: costo en lote más margen). */
-export type TamanoPersonalizado = { valor: string; ancho: number; precio: number }
+/** `maxTexto`: letras que caben en este tamaño sin que queden de menos de ~5.5 mm (si no, las del producto). */
+export type TamanoPersonalizado = { valor: string; ancho: number; precio: number; maxTexto?: number }
 export type PersonalizadoLaser = {
   handle: string
   titulo: string
@@ -40,8 +41,8 @@ export const ADORNO_CALADO_PERSONALIZADO: PersonalizadoLaser = {
   etiquetas: ["adorno navideño con nombre", "esfera con nombre", "navidad", "regalo", "personalizado", "MDF"],
   herramienta: "/disenar/adornos-apellido",
   tamanos: [
-    { valor: "Chico (7 cm)", ancho: 70, precio: 60 },
-    { valor: "Mediano (9 cm)", ancho: 90, precio: 80 },
+    { valor: "Chico (7 cm)", ancho: 70, precio: 60, maxTexto: 10 },
+    { valor: "Mediano (9 cm)", ancho: 90, precio: 80, maxTexto: 14 },
     { valor: "Grande (12 cm)", ancho: 120, precio: 100 },
   ],
   maxTexto: 16,
@@ -50,9 +51,9 @@ export const ADORNO_CALADO_PERSONALIZADO: PersonalizadoLaser = {
 }
 
 /** Campos de la personalización de la oferta (mismo formato que lib/personalizacion del API). */
-export function camposAdorno(p: PersonalizadoLaser) {
+export function camposAdorno(p: PersonalizadoLaser, max = p.maxTexto) {
   return [
-    { id: "nombre", tipo: "texto", etiqueta: "Nombre o apellido", ayuda: "Como quieres que se lea. Para dos renglones sepáralos con / (Fernanda & / Alejandro).", obligatorio: true, max: p.maxTexto, caracteres: "latinos" },
+    { id: "nombre", tipo: "texto", etiqueta: "Nombre o apellido", ayuda: "Como quieres que se lea. Para dos renglones sepáralos con / (Ana & / Luis).", obligatorio: true, max, caracteres: "latinos" },
     { id: "marco", tipo: "opcion", etiqueta: "Marco", obligatorio: true, opciones: MARCOS_CALADO.map((m) => ({ nombre: m.nombre })) },
     { id: "adorno", tipo: "opcion", etiqueta: "Adorno", obligatorio: true, opciones: ADORNOS_CALADO.map((a) => ({ nombre: a.nombre })) },
     { id: "letra", tipo: "opcion", etiqueta: "Letra", obligatorio: true, opciones: LETRAS_PERSONALIZADO.map((l) => ({ nombre: l.nombre })) },
