@@ -7,6 +7,7 @@ import dynamic from "next/dynamic"
 import type { ModoArchivos } from "@/components/hetna/generador/GeneradorArchivos"
 import type { ModoDecoracion } from "@/components/hetna/generador/GeneradorDecoracion"
 import type { ModoNavidad } from "@/components/hetna/generador/GeneradorNavidad"
+import type { ModoFiestas } from "@/components/hetna/generador/GeneradorFiestas"
 import type { ModoImagen } from "@/components/hetna/generador/GeneradorImagen"
 import type { ModoLetrero } from "@/components/hetna/generador/GeneradorLetrerosPlacas"
 import type { ModoLlaveroPlaca } from "@/components/hetna/generador/GeneradorLlaverosPlacas"
@@ -28,7 +29,7 @@ const GeneradorNavidad = dynamic(() => import("@/components/hetna/generador/Gene
 const MODO_NAVIDAD: Record<string, ModoNavidad> = { "adornos-apellido": "apellido", "esferas-navidad": "esfera", "copos-nieve": "copo", "esfera-discos": "discos", "arbol-encastre": "arbol" }
 // Fiestas: letreros y toppers calados de cada temporada, corona de Reyes, lámpara LED con nombres, separadores de libro y papel picado
 const GeneradorFiestas = dynamic(() => import("@/components/hetna/generador/GeneradorFiestas").then((m) => m.GeneradorFiestas))
-const MODO_FIESTAS: Record<string, "letrero" | "corona" | "lampara" | "separador" | "picado"> = { "letreros-fiesta": "letrero", "corona-reyes": "corona", "lampara-led": "lampara", "separador-libro": "separador", "papel-picado": "picado" }
+const MODO_FIESTAS: Record<string, ModoFiestas> = { "letreros-fiesta": "letrero", "corona-reyes": "corona", "lampara-led": "lampara", "separador-libro": "separador", "papel-picado": "picado" }
 // Navidad en el 3D Studio: los modelos navideños de Modelos a tu medida
 const GeneradorNavidad3D = dynamic(() =>
   import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {

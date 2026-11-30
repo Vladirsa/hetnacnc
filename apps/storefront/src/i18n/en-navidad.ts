@@ -373,7 +373,7 @@ export const REGLAS_NAVIDAD: [RegExp, string][] = [
   [/^Lámpara LED «(.+)»$/, "LED lamp «$1»"],
   [/^Papel picado «(.+)»$/, "Papel picado «$1»"],
   [/^El tamaño de cada figura va de 10 a (\d+) mm\.$/, "Each figure's size goes from 10 to $1 mm."],
-  [/^Sólo caben (\d+) figuras: agranda las figuras o achica la hoja\.$/, "Only $1 figures fit: make the figures bigger or the sheet smaller."],
+  [/^Las figuras se separaron para que no pasen de (\d+): agrándalas si las quieres más juntas\.$/, "The figures were spread out so there are no more than $1: make them bigger if you want them closer together."],
   [/^Las letras quedan de (\d+) mm: con texto largo conviene una hoja más ancha\.$/, "Letters end up $1 mm tall: for long text use a wider sheet."],
   [/^Nombres \(uno por renglón, hasta (\d+)\)$/, "Names (one per line, up to $1)"],
   [/^El barreno va de 3 a ([\d.]+) mm \(0 = sin barreno\)\.$/, "The hole goes from 3 to $1 mm (0 = no hole)."],

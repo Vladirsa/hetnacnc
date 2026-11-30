@@ -30,8 +30,9 @@ test("papel picado: una pieza de la medida pedida, con figuras, barrenos y nada 
           assert.ok(Math.abs(c.x1 - c.x0 - ancho) < 0.5 && Math.abs(c.y1 - c.y0 - alto) < 0.5, `${caso}: mide ${(c.x1 - c.x0).toFixed(1)}×${(c.y1 - c.y0).toFixed(1)}`)
           // muchos huecos (figuras y barrenos)
           assert.ok(p.corte.length > 6, `${caso}: ${p.corte.length} contornos`)
-          // nada más delgado que el puente: al abrir (quitar y volver a poner) casi menos de la mitad del puente no se pierde casi nada
-          const d = Math.min(0.8, puente * 0.4)
+          // nada más delgado que el puente: al abrir (quitar y volver a poner) un poco menos de medio puente
+          // no se pierde casi nada. Con texto, las letras y sus puentes sólo aseguran max(1.6, 0.8·puente).
+          const d = texto ? Math.max(0.8, puente * 0.4) - 0.05 : puente / 2 - 0.05
           const abierto = areaTotal(desplazarC(desplazarC(p.corte, -d), d))
           assert.ok(1 - abierto / areaTotal(p.corte) < 0.02, `${caso}: ${((1 - abierto / areaTotal(p.corte)) * 100).toFixed(1)} % delgado`)
           assert.equal(exteriores(desplazarC(p.corte, -d)).length, 1, `${caso}: algo delgado parte la pieza`)
@@ -41,10 +42,16 @@ test("papel picado: una pieza de la medida pedida, con figuras, barrenos y nada 
 
 test("papel picado: límite de figuras, tiempo, medidas raras y texto sin letras", { skip: !hay }, () => {
   const f = fuente()
+  // el caso caro: hoja grande y texto con acentos y ¡ (las letras sueltas se unen)
   const t0 = Date.now()
+  hacerPapelPicado(f, { ...PICADO_INICIO, ancho: 800, alto: 800, figura: 30, texto: "¡Viva México, señoras!" })
+  assert.ok(Date.now() - t0 < 5000, `tardó ${Date.now() - t0} ms`)
+  // muchas celdas: las figuras se separan hasta MAX_FIGURAS, repartidas por toda la hoja
   const r = hacerPapelPicado(f, { ...PICADO_INICIO, ancho: 800, alto: 800, figura: 10, texto: "" })
-  assert.ok(Date.now() - t0 < 3000, `tardó ${Date.now() - t0} ms`)
-  assert.ok(r.avisos.some((a) => new RegExp(`Sólo caben ${MAX_FIGURAS}`).test(a)))
+  assert.ok(r.avisos.some((a) => /se separaron/.test(a)))
+  assert.ok(r.piezas[0].corte.length - 1 <= MAX_FIGURAS * 2 + 12, `${r.piezas[0].corte.length} contornos`)
+  const c = r.piezas[0].corte.filter((q) => area(q) < 0).map((q) => caja([q]))
+  assert.ok(Math.max(...c.map((k) => k.y1)) > 600 && Math.min(...c.map((k) => k.y0)) < 200, "las figuras cubren la hoja")
   for (const m of [{ ancho: 50 }, { ancho: NaN }, { alto: 900 }, { puente: 1 }, { figura: 5 }, { figura: 200 }, { texto: "🎉" }])
     assert.ok(hacerPapelPicado(f, { ...PICADO_INICIO, ...m }).errores.length, JSON.stringify(m))
   const medio = hacerPapelPicado(f, { ...PICADO_INICIO, texto: "Ana 🎉" })

@@ -141,7 +141,8 @@ export function calaverita(cx: number, cy: number, w: number): P[][] {
   const R = w / 2
   const silueta = unirFiguras([circulo(cx, cy + R * 0.15, R, 48), rect(cx - R * 0.55, cy - R * 0.95, cx + R * 0.55, cy - R * 0.2)])
   const ojo = R * 0.26
-  if (ojo * 2 < 3 || R * 0.55 - ojo * 2 < 1.6) return silueta
+  // paredes: entre los ojos quedan 0.8R − 2·ojo = 0.28R; del ojo a la orilla, más
+  if (ojo * 2 < 3 || R * 0.8 - ojo * 2 < 1.6) return silueta
   const huecos = [circulo(cx - R * 0.4, cy + R * 0.05, ojo, 24), circulo(cx + R * 0.4, cy + R * 0.05, ojo, 24), [[cx, cy - R * 0.2], [cx - R * 0.12, cy - R * 0.45], [cx + R * 0.12, cy - R * 0.45]] as P[]]
   return restarC(silueta, huecos)
 }
