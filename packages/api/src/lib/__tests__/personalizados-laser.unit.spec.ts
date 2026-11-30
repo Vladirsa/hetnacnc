@@ -1,7 +1,7 @@
 import { readFileSync } from "fs"
 import { join } from "path"
 
-import { envioTamano, ligaDiseno, precioReferencia, precioTamano, type PersonalizadoLaser } from "../personalizados-laser"
+import { envioTamano, ligaDiseno, ligaRenglon, precioReferencia, precioTamano, type PersonalizadoLaser } from "../personalizados-laser"
 import { leerConfig, revisarPersonalizacion } from "../personalizacion"
 
 const catalogo = JSON.parse(readFileSync(join(__dirname, "../../../../../docs/personalizados-laser/catalogo.json"), "utf8")) as PersonalizadoLaser[]
@@ -10,8 +10,6 @@ describe("personalizados de corte láser", () => {
   it("cada tamaño tiene precio, que crece con el tamaño, y peso y caja de envío", () => {
     for (const d of catalogo) {
       const precios = d.tamanos.map((t) => precioTamano(t))
-      // (se imprime para el reporte al dueño)
-      console.log(d.handle, d.tamanos.map((t, i) => `${t.valor}: $${precios[i]}`).join(", "))
       expect(precios.every((p) => typeof p === "number" && p >= 10 && p % 10 === 0)).toBe(true)
       for (let i = 1; i < precios.length; i++) expect(precios[i]!).toBeGreaterThan(precios[i - 1]!)
       // el precio cubre el costo de corte en lote de 10 (y deja margen)
@@ -55,5 +53,21 @@ describe("personalizados de corte láser", () => {
     expect(ligaDiseno("https://hetnacnc.com", "https://otro.com/x", {}, [])).toBeNull()
     expect(ligaDiseno("https://hetnacnc.com", "/cuenta/borrar", {}, [])).toBeNull()
     expect(ligaDiseno("https://hetnacnc.com", undefined, {}, [])).toBeNull()
+    // ids y parámetros raros no entran a la liga
+    const rara = new URL(ligaDiseno("https://hetnacnc.com", "/disenar/adornos-apellido", { ancho: 90, "x y": 1, mal: { a: 1 } }, [{ id: "<script>", valor: "x" }, { id: "nombre", valor: "Ana" }])!)
+    expect([...rara.searchParams.keys()].sort()).toEqual(["ancho", "nombre"])
+  })
+
+  it("el renglón del pedido: liga sólo si el producto es un personalizado de corte láser", () => {
+    const item = {
+      metadata: { personalizacion: [{ id: "nombre", tipo: "texto", etiqueta: "Nombre", valor: "Rivera" }, { id: "marco", tipo: "opcion", etiqueta: "Marco", valor: "Aro" }] },
+      variant: { metadata: { parametros: { ancho: 70 } }, product: { metadata: { personalizado_laser: true, herramienta_url: "/disenar/adornos-apellido" } } },
+    }
+    const u = new URL(ligaRenglon(item, "https://hetnacnc.com")!)
+    expect(u.searchParams.get("ancho")).toBe("70")
+    expect(u.searchParams.get("nombre")).toBe("Rivera")
+    expect(u.searchParams.get("marco")).toBe("Aro")
+    expect(ligaRenglon({ ...item, variant: { ...item.variant, product: { metadata: { herramienta_url: "/disenar/x" } } } })).toBeNull()
+    expect(ligaRenglon({})).toBeNull()
   })
 })

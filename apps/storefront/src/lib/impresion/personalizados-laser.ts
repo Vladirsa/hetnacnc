@@ -7,16 +7,14 @@
 // la foto y docs/personalizados-laser/catalogo.json, que el API publica
 // (packages/api/src/scripts/sembrar-personalizados-laser.ts).
 import { ADORNOS_CALADO, MARCOS_CALADO } from "@/lib/generador/adornosApellido"
+import { FUENTES } from "@/lib/generador/fuentes"
 
 /** Letras que se ofrecen (las que salen firmes caladas; máximo 12 por la personalización). */
-export const LETRAS_PERSONALIZADO: { id: string; nombre: string }[] = [
-  { id: "pacifico", nombre: "Pacifico" },
-  { id: "lobster", nombre: "Lobster" },
-  { id: "dancing-script", nombre: "Dancing Script" },
-  { id: "kaushan-script", nombre: "Kaushan" },
-  { id: "anton", nombre: "Anton" },
-  { id: "cinzel", nombre: "Cinzel" },
-]
+const IDS_LETRAS = ["pacifico", "lobster", "dancing-script", "kaushan-script", "anton", "cinzel"]
+export const LETRAS_PERSONALIZADO: { id: string; nombre: string }[] = IDS_LETRAS.map((id) => {
+  const f = FUENTES.find((x) => x.id === id)!
+  return { id: f.id, nombre: f.nombre }
+})
 
 /** `precio`: lo que se cobra (MXN con IVA), decidido por el dueño (30 nov 2026: costo en lote más margen). */
 export type TamanoPersonalizado = { valor: string; ancho: number; precio: number }

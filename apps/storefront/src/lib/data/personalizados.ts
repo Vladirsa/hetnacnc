@@ -6,10 +6,10 @@
 import { getProductByHandle } from './products';
 import { getRegion } from './regions';
 
-export async function personalizadoALaVenta(handle: string, countryCode = 'mx'): Promise<boolean> {
+export async function personalizadoALaVenta(handle: string): Promise<boolean> {
   if (!/^[a-z0-9-]{3,80}$/.test(handle)) return false;
   try {
-    const region = await getRegion(countryCode);
+    const region = await getRegion('mx');
     if (!region) return false;
     const p = await getProductByHandle(handle, region.id);
     return !!p?.id;

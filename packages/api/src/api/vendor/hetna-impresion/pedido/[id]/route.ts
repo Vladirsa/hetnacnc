@@ -8,8 +8,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { getSignedDownloadUrl } from "../../../../../lib/backblaze"
 import { detalleRenglon } from "../../../../../lib/detalle-renglon"
-import { STORE_URL } from "../../../../../lib/licitacion"
-import { ligaDiseno } from "../../../../../lib/personalizados-laser"
+import { ligaRenglon } from "../../../../../lib/personalizados-laser"
 import { claveImagenValida, leerValores } from "../../../../../lib/personalizacion"
 
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
@@ -40,9 +39,7 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
           detalle: detalleRenglon(i.metadata),
           archivos,
           // personalizado de corte láser: la liga que abre el diseño del cliente en la herramienta
-          diseno: i.variant?.product?.metadata?.personalizado_laser
-            ? ligaDiseno(STORE_URL, i.variant.product.metadata.herramienta_url, i.variant?.metadata?.parametros, leerValores(i.metadata?.personalizacion))
-            : null,
+          diseno: ligaRenglon(i),
         }
       })
     )

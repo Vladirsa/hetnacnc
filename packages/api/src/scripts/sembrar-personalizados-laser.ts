@@ -22,6 +22,7 @@ import type { CreateOfferDTO } from "@mercurjs/types"
 import { camSellerHandle } from "../modules/cam/catalog"
 import { guardarPersonalizacion } from "../lib/personalizacion-oferta"
 import { OPCION_TAMANO, envioTamano, precioReferencia, precioTamano, type PersonalizadoLaser } from "../lib/personalizados-laser"
+import { aprovisionarEnvios } from "../lib/envios-automaticos"
 import { almacenDelTaller } from "../lib/publicar-rapido"
 
 const MONEDA = "mxn"
@@ -158,6 +159,8 @@ export default async function sembrarPersonalizadosLaser({ container }: ExecArgs
           }),
         },
       })
+      // las opciones de envío de la tienda HETNA (como al publicar una oferta de impresión)
+      await aprovisionarEnvios(container, { sellerId: hetna.id, log: (m: string) => logger.info(`[envios-auto] ${m}`) }).catch((e: Error) => logger.warn(`[personalizados] envíos: ${e.message}`))
       const { data: ya } = await query.graph({ entity: "offer", fields: ["id", "variant_id"], filters: { seller_id: hetna.id, product_id: producto.id } as any })
       for (const o of ya as any[]) tiene.set(o.variant_id, o.id)
     }
@@ -168,6 +171,6 @@ export default async function sembrarPersonalizadosLaser({ container }: ExecArgs
       const r = await guardarPersonalizacion(container, hetna.id, ofertaId, { campos: d.campos, dias: d.dias })
       if ((r as any)?.error) logger.error(`[personalizados] ${d.handle}: no se guardó la personalización: ${(r as any).error}`)
     }
-    for (const t of d.tamanos) logger.info(`[personalizados] ${t.valor}: precio $${precioTamano(t)} MXN; costo de corte por pieza en lote de 10: $${precioReferencia(t, 10)}`)
+    for (const t of d.tamanos) logger.info(`[personalizados] ${t.valor}: precio del catálogo $${precioTamano(t)} MXN (el de la oferta, si ya existía, no se cambió); costo de corte por pieza en lote de 10: $${precioReferencia(t, 10)}`)
   }
 }

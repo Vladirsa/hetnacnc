@@ -35,8 +35,8 @@ export type CampoPersonalizacion = {
 export type ConfigPersonalizacion = { campos: CampoPersonalizacion[]; dias?: number }
 export type ValorPersonalizado = { id: string; tipo: TipoCampo; etiqueta: string; valor: string; nombre?: string }
 
-/** Letras, números y signos de las tipografías latinas (ASCII imprimible, acentos, ñ, ¡ ¿). */
-export const CARACTERES_LATINOS = /^[ -~\u00A1\u00BF\u00C0-\u00FF\u2018\u2019]+$/
+/** Letras (con acentos, ñ, ü), números y los signos de un nombre o una frase corta. */
+export const CARACTERES_LATINOS = /^[A-Za-z0-9 .,'&/!?¡¿:()\-\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF\u2019]+$/
 export const MAX_CAMPOS = 8
 export const MAX_OPCIONES = 12
 export const MAX_TEXTO_CAMPO = 120

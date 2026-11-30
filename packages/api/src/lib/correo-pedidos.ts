@@ -15,8 +15,7 @@
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { STORE_URL, VENDOR_URL, boton, esc, marco } from "./licitacion"
-import { leerValores } from "./personalizacion"
-import { ligaDiseno } from "./personalizados-laser"
+import { ligaRenglon } from "./personalizados-laser"
 import { sendEmail } from "./resend"
 import { T_GUIAS } from "./guias"
 import { CAMPOS_PAGO, pedidoPagado } from "./pago-pedido"
@@ -123,7 +122,7 @@ export async function datosCorreoPedido(container: any, orderId: string): Promis
       cantidad: Number(i.quantity || 0),
       precio: dinero(Number(i.unit_price || 0) * Number(i.quantity || 0), moneda),
       foto: String(i.thumbnail || ""),
-      ...ligaRenglon(i),
+      ...(ligaRenglon(i) ? { diseno: ligaRenglon(i)! } : {}),
     })),
     subtotal: dinero(o.item_total, moneda),
     envioCosto: dinero(o.shipping_total, moneda),
@@ -140,14 +139,6 @@ export async function datosCorreoPedido(container: any, orderId: string): Promis
 }
 
 // ── HTML ───────────────────────────────────────────────────────────────────
-
-/** La liga al diseño de un renglón de un personalizado de corte láser (si lo es). */
-function ligaRenglon(i: any): { diseno?: string } {
-  const prod = i?.variant?.product?.metadata || {}
-  if (!prod.personalizado_laser) return {}
-  const l = ligaDiseno(STORE_URL, prod.herramienta_url, i?.variant?.metadata?.parametros, leerValores(i?.metadata?.personalizacion))
-  return l ? { diseno: l } : {}
-}
 
 const p = (t: string) => `<p style="margin:0 0 12px;color:#40403A;line-height:1.5">${t}</p>`
 

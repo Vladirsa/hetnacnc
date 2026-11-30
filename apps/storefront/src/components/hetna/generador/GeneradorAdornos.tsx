@@ -45,7 +45,8 @@ export function GeneradorAdornos({ cabecera }: { cabecera?: React.ReactNode }) {
     const nombre = q.get("nombre")
     if (!nombre) return
     setEstilo("calado")
-    setApellidos(nombre.slice(0, 120))
+    // (un adorno: sólo el primer renglón de la dirección)
+    setApellidos(nombre.split(/\r?\n/)[0].slice(0, 40))
     const m = idDeOpcion(MARCOS_CALADO, q.get("marco"))
     const a = idDeOpcion(ADORNOS_CALADO, q.get("adorno"))
     const l = idDeOpcion(LETRAS.map((f) => ({ id: f.id, nombre: f.nombre })), q.get("letra"))

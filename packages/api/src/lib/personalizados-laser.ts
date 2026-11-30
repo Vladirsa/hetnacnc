@@ -1,11 +1,15 @@
 // Personalizados de corte láser que HETNA vende hechos (30 nov 2026): el adorno navideño calado
-// con nombre y los que sigan. El catálogo y las medidas de corte de cada tamaño salen de la
+// con nombre y los que sigan. El catálogo (precios, tamaños, opciones) y las medidas de corte de cada tamaño salen de la
 // tienda (apps/storefront/scripts/generar-personalizados-laser.ts → docs/personalizados-laser/
-// catalogo.json); el script scripts/sembrar-personalizados-laser.ts los publica.
+// catalogo.json); el script scripts/sembrar-personalizados-laser.ts los publica. Si cambian las
+// opciones del generador (marcos, adornos, letras) o el precio, hay que volver a correr el
+// generador (con FUENTES_DIR y OPENTYPE_JS) y luego el sembrado.
 //
 // El cliente elige el tamaño (una variante por tamaño), llena la personalización de la oferta de
 // HETNA (nombre, marco, adorno, letra: lib/personalizacion) y paga. En el pedido llega una liga
 // que abre ese diseño en la herramienta (ligaDiseno), de donde se baja el archivo para cortar.
+import { STORE_URL } from "./licitacion"
+import { leerValores } from "./personalizacion"
 import { precioInstantaneo } from "./precio-instantaneo"
 
 export const OPCION_TAMANO = "Tamaño"
@@ -65,4 +69,15 @@ export function ligaDiseno(base: string, herramienta: unknown, parametros: unkno
   if (parametros && typeof parametros === "object") for (const [k, v] of Object.entries(parametros as Record<string, unknown>)) if (/^[a-z_]{1,20}$/.test(k) && (typeof v === "number" || typeof v === "string")) q.set(k, String(v))
   for (const v of valores) if (/^[A-Za-z0-9_-]{1,24}$/.test(v.id)) q.set(v.id, v.valor)
   return `${base.replace(/\/$/, "")}/mx${herramienta}?${q.toString()}`
+}
+
+/**
+ * La liga al diseño de un renglón del pedido (con `variant.metadata` y `variant.product.metadata`
+ * consultados), o null si no es un personalizado de corte láser. La usan el correo del pedido y
+ * el panel del taller.
+ */
+export function ligaRenglon(item: any, base = STORE_URL): string | null {
+  const prod = item?.variant?.product?.metadata || {}
+  if (!prod.personalizado_laser) return null
+  return ligaDiseno(base, prod.herramienta_url, item?.variant?.metadata?.parametros, leerValores(item?.metadata?.personalizacion))
 }

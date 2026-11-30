@@ -1,7 +1,8 @@
 // Genera docs/personalizados-laser/catalogo.json y la foto de cada personalizado de corte láser
 // (src/lib/impresion/personalizados-laser.ts). Mide, para cada tamaño, el peor caso entre todos
 // los marcos, adornos y letras con un nombre del largo máximo: los milímetros de corte, los
-// barrenos y la caja de la pieza. Con eso el API pone el precio de cada tamaño.
+// barrenos y la caja de la pieza (para el peso de envío y el costo de referencia; el precio que se
+// cobra es el de cada tamaño en la definición).
 //
 // Uso (en apps/storefront):
 //   FUENTES_DIR=/ruta/con/@fontsource OPENTYPE_JS=/ruta/opentype.js/dist/opentype.js npx tsx scripts/generar-personalizados-laser.ts
