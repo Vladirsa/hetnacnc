@@ -21,7 +21,7 @@
         "id": "nombre",
         "tipo": "texto",
         "etiqueta": "Nombre o apellido",
-        "ayuda": "Como quieres que se lea. Para dos renglones sepáralos con / (Ana & / Luis).",
+        "ayuda": "Como quieres que se lea. Para dos renglones sepáralos con / (Ana / Luis).",
         "obligatorio": true,
         "max": 16,
         "caracteres": "latinos"
@@ -114,7 +114,7 @@
             "id": "nombre",
             "tipo": "texto",
             "etiqueta": "Nombre o apellido",
-            "ayuda": "Como quieres que se lea. Para dos renglones sepáralos con / (Ana & / Luis).",
+            "ayuda": "Como quieres que se lea. Para dos renglones sepáralos con / (Ana / Luis).",
             "obligatorio": true,
             "max": 10,
             "caracteres": "latinos"
@@ -215,7 +215,7 @@
             "id": "nombre",
             "tipo": "texto",
             "etiqueta": "Nombre o apellido",
-            "ayuda": "Como quieres que se lea. Para dos renglones sepáralos con / (Ana & / Luis).",
+            "ayuda": "Como quieres que se lea. Para dos renglones sepáralos con / (Ana / Luis).",
             "obligatorio": true,
             "max": 14,
             "caracteres": "latinos"
@@ -315,7 +315,7 @@
             "id": "nombre",
             "tipo": "texto",
             "etiqueta": "Nombre o apellido",
-            "ayuda": "Como quieres que se lea. Para dos renglones sepáralos con / (Ana & / Luis).",
+            "ayuda": "Como quieres que se lea. Para dos renglones sepáralos con / (Ana / Luis).",
             "obligatorio": true,
             "max": 16,
             "caracteres": "latinos"

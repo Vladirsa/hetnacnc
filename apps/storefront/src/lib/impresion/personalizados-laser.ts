@@ -53,7 +53,7 @@ export const ADORNO_CALADO_PERSONALIZADO: PersonalizadoLaser = {
 /** Campos de la personalización de la oferta (mismo formato que lib/personalizacion del API). */
 export function camposAdorno(p: PersonalizadoLaser, max = p.maxTexto) {
   return [
-    { id: "nombre", tipo: "texto", etiqueta: "Nombre o apellido", ayuda: "Como quieres que se lea. Para dos renglones sepáralos con / (Ana & / Luis).", obligatorio: true, max, caracteres: "latinos" },
+    { id: "nombre", tipo: "texto", etiqueta: "Nombre o apellido", ayuda: "Como quieres que se lea. Para dos renglones sepáralos con / (Ana / Luis).", obligatorio: true, max, caracteres: "latinos" },
     { id: "marco", tipo: "opcion", etiqueta: "Marco", obligatorio: true, opciones: MARCOS_CALADO.map((m) => ({ nombre: m.nombre })) },
     { id: "adorno", tipo: "opcion", etiqueta: "Adorno", obligatorio: true, opciones: ADORNOS_CALADO.map((a) => ({ nombre: a.nombre })) },
     { id: "letra", tipo: "opcion", etiqueta: "Letra", obligatorio: true, opciones: LETRAS_PERSONALIZADO.map((l) => ({ nombre: l.nombre })) },

@@ -5,6 +5,8 @@
 //
 // Uso (en packages/api):
 //   ./node_modules/.bin/medusa exec ./src/scripts/sembrar-personalizados-laser.ts
+// CATEGORIA=handle: la categoría donde va (si no, una de regalos o decoración si existe).
+// Sólo la tienda HETNA lo puede vender (liga producto↔taller).
 //
 // Es idempotente: un producto que ya existe actualiza su título, descripción y datos (y la foto si
 // cambió y la portada era la del script); un tamaño nuevo en el catálogo NO se agrega a un producto
@@ -18,7 +20,7 @@ import type { ExecArgs } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createProductsWorkflow, updateProductsWorkflow } from "@medusajs/medusa/core-flows"
 import { createOffersWorkflow } from "@mercurjs/core/workflows"
-import type { CreateOfferDTO } from "@mercurjs/types"
+import { MercurModules, type CreateOfferDTO } from "@mercurjs/types"
 
 import { camSellerHandle } from "../modules/cam/catalog"
 import { guardarPersonalizacion } from "../lib/personalizacion-oferta"
@@ -60,8 +62,13 @@ export default async function sembrarPersonalizadosLaser({ container }: ExecArgs
   const perfil = ((perfiles as any[]).find((x) => x.name === "Marketplace Shipping") || (perfiles as any[]).find((x) => x.name !== "Producto digital")) as { id: string }
   const { data: canales } = await query.graph({ entity: "sales_channel", fields: ["id"] })
   const { data: cats } = await query.graph({ entity: "product_category", fields: ["id", "name", "handle", "is_active", "is_internal"] })
-  const categoria = (cats as any[]).find((c) => c.is_active !== false && !c.is_internal && (/l[aá]ser/i.test(c.handle) || /l[aá]ser/i.test(c.name)))
-  if (!categoria) logger.warn("[personalizados] no hay categoría de corte láser: el producto queda sin categoría")
+  // categoría: la que digas (CATEGORIA=handle) o una de regalos o decoración si existe; NUNCA una
+  // de máquinas (p. ej. "laser-cnc"), donde un adorno no va
+  const activas = (cats as any[]).filter((c) => c.is_active !== false && !c.is_internal)
+  const pedida = String(process.env.CATEGORIA || "").trim()
+  const categoria = pedida ? activas.find((c) => c.handle === pedida) : ["productos-personalizados", "personalizados", "regalos", "decoracion", "navidad"].map((h) => activas.find((c) => c.handle === h)).find(Boolean)
+  if (pedida && !categoria) logger.warn(`[personalizados] no existe la categoría ${pedida}`)
+  if (!categoria) logger.warn("[personalizados] el producto queda sin categoría (ponle una en el panel o corre con CATEGORIA=handle)")
   const archivos = container.resolve(Modules.FILE)
   const subir = async (filename: string, bytes: Buffer) => (await archivos.createFiles([{ filename, mimeType: "image/png", content: bytes.toString("base64"), access: "public" }]))[0]
 
@@ -126,6 +133,14 @@ export default async function sembrarPersonalizadosLaser({ container }: ExecArgs
       })
       producto = result[0]
       logger.info(`[personalizados] ${d.handle}: creado`)
+    }
+    // Sólo la tienda HETNA lo vende (liga producto↔taller de Mercur, como los servicios CAM): la
+    // personalización y la liga al diseño viven en SU oferta; la de otro taller no pediría el nombre.
+    {
+      const link = container.resolve(ContainerRegistrationKeys.LINK)
+      const { data: ligados } = await query.graph({ entity: "product", fields: ["id", "sellers.id"], filters: { id: producto.id } })
+      const ya = ((ligados as any[])[0]?.sellers || []).some((x: any) => x?.id === hetna.id)
+      if (!ya) await link.create({ [Modules.PRODUCT]: { product_id: producto.id }, [MercurModules.SELLER]: { seller_id: hetna.id } })
     }
 
     // ofertas de HETNA: una por tamaño que no la tenga (las que existen no se tocan)
