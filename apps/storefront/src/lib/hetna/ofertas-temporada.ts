@@ -11,7 +11,8 @@ export type Temporada = {
   clave: string
   titulo: string
   texto: string
-  busqueda: string
+  /** Palabra para buscar en la tienda (con productos reales). Sin ella, lleva a cotizar una pieza a la medida. */
+  busqueda?: string
   /** Mes (1-12) y día; o la n-ésima vez de un día de la semana (0 = domingo; n = -1 es el último). */
   fecha: { mes: number; dia: number } | { mes: number; semana: number; n: number }
   anticipacion: number
@@ -21,62 +22,62 @@ const fija = (mes: number, dia: number) => ({ mes, dia })
 const nDomingo = (mes: number, n: number) => ({ mes, semana: 0, n })
 
 const NAVIDAD: Temporada = { clave: "navidad", titulo: "Regalos de Navidad", texto: "Adornos, regalos personalizados y piezas hechas en CNC para esta Navidad.", busqueda: "navidad", fecha: fija(12, 24), anticipacion: 24 }
-const ANIO_NUEVO: Temporada = { clave: "anio_nuevo", titulo: "Empieza el año con tu proyecto", texto: "Letreros, regalos y piezas a la medida para arrancar el año. Cotiza gratis con talleres de tu zona.", busqueda: "letrero", fecha: fija(12, 31), anticipacion: 6 }
-const SAN_VALENTIN: Temporada = { clave: "san_valentin", titulo: "Regala algo único", texto: "Regalos personalizados con nombre, corte láser y grabado para el 14 de febrero.", busqueda: "personalizado", fecha: fija(2, 14), anticipacion: 14 }
-const REYES: Temporada = { clave: "reyes", titulo: "Regalos de Reyes", texto: "Juguetes de madera, regalos con nombre y detalles hechos en CNC para el Día de Reyes.", busqueda: "juguete", fecha: fija(1, 6), anticipacion: 5 }
+const ANIO_NUEVO: Temporada = { clave: "anio_nuevo", titulo: "Empieza el año con tu proyecto", texto: "Letreros, regalos y piezas a la medida para arrancar el año. Cotiza gratis con talleres de tu zona.", busqueda: "placa", fecha: fija(12, 31), anticipacion: 6 }
+const SAN_VALENTIN: Temporada = { clave: "san_valentin", titulo: "Regala algo único", texto: "Regalos personalizados con nombre, corte láser y grabado para el 14 de febrero.", busqueda: "corazon", fecha: fija(2, 14), anticipacion: 14 }
+const REYES: Temporada = { clave: "reyes", titulo: "Regalos de Reyes", texto: "Juguetes de madera, regalos con nombre y detalles hechos en CNC para el Día de Reyes.", busqueda: "madera", fecha: fija(1, 6), anticipacion: 5 }
 
 /** Calendario de cada país (código de la tienda: mx, us, es, co, ar, cl, pe…). */
 export const CALENDARIO: Record<string, Temporada[]> = {
   mx: [
     ANIO_NUEVO, REYES, SAN_VALENTIN,
     { clave: "dia_nino", titulo: "Día del Niño", texto: "Juguetes de madera, rompecabezas y regalos con nombre para el 30 de abril.", busqueda: "juguete", fecha: fija(4, 30), anticipacion: 14 },
-    { clave: "dia_madre", titulo: "Para mamá este 10 de mayo", texto: "Regalos personalizados, portarretratos y detalles grabados hechos en CNC.", busqueda: "personalizado", fecha: fija(5, 10), anticipacion: 21 },
+    { clave: "dia_madre", titulo: "Para mamá este 10 de mayo", texto: "Regalos personalizados, portarretratos y detalles grabados hechos en CNC.", busqueda: "regalo", fecha: fija(5, 10), anticipacion: 21 },
     { clave: "dia_maestro", titulo: "Gracias, maestro", texto: "Detalles grabados y personalizados para el 15 de mayo.", busqueda: "grabado", fecha: fija(5, 15), anticipacion: 4 },
     { clave: "dia_padre", titulo: "Para papá", texto: "Llaveros, organizadores, letreros y regalos grabados para el Día del Padre.", busqueda: "llavero", fecha: nDomingo(6, 3), anticipacion: 20 },
-    { clave: "patrio", titulo: "¡Viva México!", texto: "Decoración y piezas para celebrar las fiestas patrias.", busqueda: "mexico", fecha: fija(9, 16), anticipacion: 15 },
-    { clave: "muertos", titulo: "Día de Muertos", texto: "Piezas para tu altar, calaveras y decoración cortada en CNC.", busqueda: "muertos", fecha: fija(11, 2), anticipacion: 21 },
+    { clave: "patrio", titulo: "¡Viva México!", texto: "Decoración y piezas para celebrar las fiestas patrias.", fecha: fija(9, 16), anticipacion: 15 },
+    { clave: "muertos", titulo: "Día de Muertos", texto: "Piezas para tu altar, calaveras y decoración cortada en CNC.", fecha: fija(11, 2), anticipacion: 21 },
     NAVIDAD,
   ],
   us: [
-    { ...ANIO_NUEVO, titulo: "Start the year with your project" },
+    ANIO_NUEVO,
     SAN_VALENTIN,
-    { clave: "dia_madre", titulo: "Para mamá", texto: "Regalos personalizados y detalles grabados para el Día de las Madres.", busqueda: "personalizado", fecha: nDomingo(5, 2), anticipacion: 21 },
+    { clave: "dia_madre", titulo: "Para mamá", texto: "Regalos personalizados y detalles grabados para el Día de las Madres.", busqueda: "regalo", fecha: nDomingo(5, 2), anticipacion: 21 },
     { clave: "dia_padre", titulo: "Para papá", texto: "Llaveros, organizadores, letreros y regalos grabados para el Día del Padre.", busqueda: "llavero", fecha: nDomingo(6, 3), anticipacion: 20 },
-    { clave: "independencia_us", titulo: "4 de julio", texto: "Letreros y decoración cortada en CNC para el 4 de julio.", busqueda: "letrero", fecha: fija(7, 4), anticipacion: 14 },
-    { clave: "halloween", titulo: "Halloween", texto: "Decoración de Halloween cortada en láser y router.", busqueda: "halloween", fecha: fija(10, 31), anticipacion: 21 },
+    { clave: "independencia_us", titulo: "4 de julio", texto: "Letreros y decoración cortada en CNC para el 4 de julio.", fecha: fija(7, 4), anticipacion: 14 },
+    { clave: "halloween", titulo: "Halloween", texto: "Decoración de Halloween cortada en láser y router.", fecha: fija(10, 31), anticipacion: 21 },
     NAVIDAD,
   ],
   es: [
     ANIO_NUEVO, REYES, SAN_VALENTIN,
-    { clave: "dia_madre", titulo: "Para mamá", texto: "Regalos personalizados y detalles grabados para el Día de la Madre.", busqueda: "personalizado", fecha: nDomingo(5, 1), anticipacion: 21 },
+    { clave: "dia_madre", titulo: "Para mamá", texto: "Regalos personalizados y detalles grabados para el Día de la Madre.", busqueda: "regalo", fecha: nDomingo(5, 1), anticipacion: 21 },
     { clave: "dia_padre", titulo: "Para papá", texto: "Regalos grabados y personalizados para el Día del Padre (19 de marzo).", busqueda: "llavero", fecha: fija(3, 19), anticipacion: 20 },
     NAVIDAD,
   ],
   co: [
     ANIO_NUEVO, REYES,
-    { clave: "dia_madre", titulo: "Para mamá", texto: "Regalos personalizados y detalles grabados para el Día de la Madre.", busqueda: "personalizado", fecha: nDomingo(5, 2), anticipacion: 21 },
+    { clave: "dia_madre", titulo: "Para mamá", texto: "Regalos personalizados y detalles grabados para el Día de la Madre.", busqueda: "regalo", fecha: nDomingo(5, 2), anticipacion: 21 },
     { clave: "dia_padre", titulo: "Para papá", texto: "Regalos grabados y personalizados para el Día del Padre.", busqueda: "llavero", fecha: nDomingo(6, 3), anticipacion: 20 },
-    { clave: "amor_amistad_co", titulo: "Amor y Amistad", texto: "Regalos personalizados con nombre para Amor y Amistad.", busqueda: "personalizado", fecha: { mes: 9, semana: 6, n: 3 }, anticipacion: 14 },
+    { clave: "amor_amistad_co", titulo: "Amor y Amistad", texto: "Regalos personalizados con nombre para Amor y Amistad.", busqueda: "regalo", fecha: { mes: 9, semana: 6, n: 3 }, anticipacion: 14 },
     NAVIDAD,
   ],
   ar: [
     ANIO_NUEVO, REYES, SAN_VALENTIN,
     { clave: "dia_padre", titulo: "Para papá", texto: "Regalos grabados y personalizados para el Día del Padre.", busqueda: "llavero", fecha: nDomingo(6, 3), anticipacion: 20 },
-    { clave: "dia_madre", titulo: "Para mamá", texto: "Regalos personalizados y detalles grabados para el Día de la Madre.", busqueda: "personalizado", fecha: nDomingo(10, 3), anticipacion: 21 },
+    { clave: "dia_madre", titulo: "Para mamá", texto: "Regalos personalizados y detalles grabados para el Día de la Madre.", busqueda: "regalo", fecha: nDomingo(10, 3), anticipacion: 21 },
     NAVIDAD,
   ],
   cl: [
     ANIO_NUEVO, SAN_VALENTIN,
-    { clave: "dia_madre", titulo: "Para mamá", texto: "Regalos personalizados y detalles grabados para el Día de la Madre.", busqueda: "personalizado", fecha: nDomingo(5, 2), anticipacion: 21 },
+    { clave: "dia_madre", titulo: "Para mamá", texto: "Regalos personalizados y detalles grabados para el Día de la Madre.", busqueda: "regalo", fecha: nDomingo(5, 2), anticipacion: 21 },
     { clave: "dia_padre", titulo: "Para papá", texto: "Regalos grabados y personalizados para el Día del Padre.", busqueda: "llavero", fecha: nDomingo(6, 3), anticipacion: 20 },
-    { clave: "fiestas_patrias_cl", titulo: "Fiestas Patrias", texto: "Decoración y piezas para celebrar el 18.", busqueda: "chile", fecha: fija(9, 18), anticipacion: 15 },
+    { clave: "fiestas_patrias_cl", titulo: "Fiestas Patrias", texto: "Decoración y piezas para celebrar el 18.", fecha: fija(9, 18), anticipacion: 15 },
     NAVIDAD,
   ],
   pe: [
     ANIO_NUEVO, SAN_VALENTIN,
-    { clave: "dia_madre", titulo: "Para mamá", texto: "Regalos personalizados y detalles grabados para el Día de la Madre.", busqueda: "personalizado", fecha: nDomingo(5, 2), anticipacion: 21 },
+    { clave: "dia_madre", titulo: "Para mamá", texto: "Regalos personalizados y detalles grabados para el Día de la Madre.", busqueda: "regalo", fecha: nDomingo(5, 2), anticipacion: 21 },
     { clave: "dia_padre", titulo: "Para papá", texto: "Regalos grabados y personalizados para el Día del Padre.", busqueda: "llavero", fecha: nDomingo(6, 3), anticipacion: 20 },
-    { clave: "fiestas_patrias_pe", titulo: "Fiestas Patrias", texto: "Decoración y piezas para celebrar el 28 de julio.", busqueda: "peru", fecha: fija(7, 28), anticipacion: 15 },
+    { clave: "fiestas_patrias_pe", titulo: "Fiestas Patrias", texto: "Decoración y piezas para celebrar el 28 de julio.", fecha: fija(7, 28), anticipacion: 15 },
     NAVIDAD,
   ],
 }

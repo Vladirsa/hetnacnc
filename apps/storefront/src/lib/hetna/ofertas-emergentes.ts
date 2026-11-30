@@ -99,8 +99,8 @@ export function ofertaPara(pathname: string, hoy = new Date()): Oferta | null {
         titulo: t.titulo,
         texto: t.texto,
         nota: "¿No encuentras lo que buscas? Cotiza gratis una pieza a la medida con talleres de tu zona.",
-        boton: "Ver ideas",
-        liga: `/${pais}/categories?query=${encodeURIComponent(t.busqueda)}`,
+        boton: t.busqueda ? "Ver ideas" : "Cotizar mi pieza",
+        liga: t.busqueda ? `/${pais}/categories?query=${encodeURIComponent(t.busqueda)}` : `/${pais}/cotizar`,
       }
   }
   if (pais !== "mx") return null
