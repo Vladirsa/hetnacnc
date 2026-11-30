@@ -50,7 +50,10 @@ const traer = async (locale: string, filtro: Filtro) => {
 // dibuja. Lo que sobre va al final en "Más productos", para que nada se pierda.
 // Así la portada es más corta y no repite lo mismo tres veces.
 type Fila = { titulo: string; subtitulo?: string; href?: string; productos: HttpTypes.StoreProduct[]; min?: number; hileras?: 1 | 2 }
-const MIN_FILA = 3
+// Una fila necesita al menos 6 productos para llenar el ancho en computadora
+// (6 tarjetas por renglón, 30 nov 2026); lo que no alcanza pasa a "Más productos".
+const MIN_FILA = 6
+const MIN_FISICOS = 3
 
 const esCreditos = (p: HttpTypes.StoreProduct) => {
   const m = (p.metadata || {}) as Record<string, unknown>
@@ -84,7 +87,9 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
   // 12 por fila: lo demás casi nadie lo ve (está al final del carrusel) y
   // duplicaba lo que el celular tenía que preparar en la portada
   const MAX = 12
-  const HILERAS_DESDE = 8
+  // Dos hileras sólo si alcanzan para llenar 6 × 2; con menos, una hilera
+  // que se desliza (si no, la rejilla quedaba con huecos, 30 nov 2026)
+  const HILERAS_DESDE = 12
 
   // Rebajados de verdad: el precio de hoy es menor que el de lista
   const rebajado = (p: HttpTypes.StoreProduct) =>
@@ -174,7 +179,7 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
     finales.push({ ...f, productos: nuevos, hileras: nuevos.length >= HILERAS_DESDE ? 2 : 1 })
   }
   // Sin catálogo físico real todavía (menos de 3), en su lugar va "Próximamente"
-  const hayFisicos = todos.filter((p) => tipo(p) === "fisico" && !esCreditos(p)).length >= MIN_FILA
+  const hayFisicos = todos.filter((p) => tipo(p) === "fisico" && !esCreditos(p)).length >= MIN_FISICOS
   if (!finales.length) return hayFisicos ? null : <ProximamenteFisicos />
 
   const mapa = await vendedoresPorProducto(locale)
