@@ -13,7 +13,7 @@
 import { type P, type Trazo, dibujo } from "./geo2d"
 import type { Fuente } from "./letreros"
 import { rectRedondo } from "./contornos"
-import { anchoEnY, area, bez, caja as cajaC, ccw, circulo as circ, dentro as dentroP, desplazarC, estrella, exteriores, girar, rect, restarC, unirC, unirFiguras, unirTexto } from "./poligonos"
+import { anchoEnY, area, bez, caja as cajaC, ccw, circulo as circ, desplazarC, estrella, exteriores, girar, rect, restarC, unirC, unirFiguras, unirTexto } from "./poligonos"
 import { textoATrazos } from "./textoTrazos"
 import type { Dibujo } from "./vectores"
 
@@ -228,8 +228,9 @@ export function revisarLetras(fuente: Fuente, textos: string[]): { error?: strin
   return { faltan: [...faltan] }
 }
 /** Separa los nombres que no traen ninguna letra de la tipografía (sólo emojis): se saltan con este aviso. */
-export function separarSinLetras(fuente: Fuente, nombres: string[]): { lista: string[]; sinLetras: string[]; aviso?: string } {
-  const sinLetras = nombres.filter((a) => a.split("/").every((t) => !visible(t) || revisarLetras(fuente, [t]).error))
+export function separarSinLetras(fuente: Fuente, nombres: string[], renglones = true): { lista: string[]; sinLetras: string[]; aviso?: string } {
+  // (con `renglones`, cada parte separada por "/" es un renglón aparte, como en el calado)
+  const sinLetras = nombres.filter((a) => (renglones ? a.split("/") : [a]).every((t) => !visible(t) || revisarLetras(fuente, [t]).error))
   return { lista: nombres.filter((a) => !sinLetras.includes(a)), sinLetras, aviso: sinLetras.length ? `Se saltaron porque la letra no trae ninguna de sus letras: ${sinLetras.join(", ")}.` : undefined }
 }
 export const avisoFaltan = (faltan: string[]) => `La letra no trae: ${faltan.join(" ")}. Quítalos o elige otra letra.`
@@ -345,11 +346,6 @@ export const ADORNOS_CALADO: { id: AdornoCalado; nombre: string }[] = [
 export type OpcionesCalado = { marco: MarcoCalado; adorno: AdornoCalado; ancho: number; puente: number }
 export const CALADO_INICIO: OpcionesCalado = { marco: "aro", adorno: "copos", ancho: 90, puente: 2 }
 
-/** ¿El punto está en el material (dentro de un exterior y fuera de sus huecos)? */
-const enMaterial = (pt: P, c: P[][]) => {
-  const ext = exteriores(c)
-  return ext.some((e) => dentroP(pt, e)) && !c.filter((h) => !ext.includes(h)).some((h) => dentroP(pt, h))
-}
 
 /** Copito de 6 brazos (sólido) de radio r. */
 function copito(cx: number, cy: number, r: number, w: number): P[][] {
@@ -522,16 +518,34 @@ export function puentearIslas(pieza: P[][], alcance: number, minimo: number, anc
     const mayor = ext.reduce((a, b) => (area(b) > area(a) ? b : a))
     const resto = flaca.filter((p) => !ext.includes(p) || p === mayor)
     const puentes: P[][] = []
-    for (const isla of ext.filter((e) => e !== mayor)) {
+    // (las cajas de los contornos, para descartar rápido los que la vertical no cruza)
+    const cajas = resto.map((c) => cajaC([c]))
+    // primer cruce de la vertical en x, desde yv hacia `sentido`, con la orilla del material: desde
+    // fuera del material, la primera orilla que se cruza es la entrada (a un exterior o desde un hueco)
+    const cruce = (x: number, yv: number, sentido: number): number | null => {
+      let mejor: number | null = null
+      resto.forEach((c, k) => {
+        if (x < cajas[k].x0 || x > cajas[k].x1) return
+        for (let i = 0; i < c.length; i++) {
+          const [ax, ay] = c[i], [bx, by] = c[(i + 1) % c.length]
+          if ((ax - x) * (bx - x) > 0 || ax === bx) continue
+          const y = ay + ((x - ax) / (bx - ax)) * (by - ay), d = (y - yv) * sentido
+          if (d > 1e-6 && d < alcance && (mejor === null || d < (mejor - yv) * sentido)) mejor = y
+        }
+      })
+      return mejor
+    }
+    for (const isla of ext.filter((e) => e !== mayor).slice(0, 80)) {
       // desde varios puntos de la orilla de la isla (los más bajos hacia abajo, los más altos hacia
       // arriba) se busca el material más cercano; el puente sólo se pone si lo encuentra
       const porY = [...isla].sort((a, b) => a[1] - b[1])
       const cand: { x: number; y0: number; y1: number }[] = []
       for (const [sentido, pts] of [[-1, porY.slice(0, 8)], [1, porY.slice(-8)]] as [number, P[]][])
         for (const [x, yv] of pts) {
-          let y = yv + sentido * 0.3
-          while (Math.abs(y - yv) < alcance && !enMaterial([x, y], resto)) y += sentido * 0.3
-          if (Math.abs(y - yv) < alcance) cand.push({ x, y0: Math.min(y, yv), y1: Math.max(y, yv) })
+          const yc = cruce(x, yv, sentido)
+          if (yc === null) continue
+          const y = yc + sentido * 0.3 // un poco dentro del material
+          cand.push({ x, y0: Math.min(y, yv), y1: Math.max(y, yv) })
         }
       if (!cand.length) continue
       const b = cand.reduce((a, c) => (c.y1 - c.y0 < a.y1 - a.y0 ? c : a))

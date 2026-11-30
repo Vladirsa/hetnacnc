@@ -4,7 +4,8 @@
 // Se arma como una hoja sólida menos huecos. Las figuras y los barrenos no encierran material y
 // entre uno y otro, y hasta la orilla, queda al menos el puente. En la ventana del texto las letras
 // son de material sobre un riel; lo que quede suelto (el punto de la i, los acentos, el ¡) se une
-// con puentearIslas, que asegura max(1.6, 0.8·puente). Si aun así algo queda suelto, se avisa.
+// con puentes de max(1.6, 0.8·puente) de ancho (las paredes dentro de una letra pueden quedar más
+// delgadas, sin soltar nada). Si aun así algo queda suelto, se avisa.
 // Pura (sin DOM).
 import type { P } from "./geo2d"
 import type { Fuente } from "./letreros"

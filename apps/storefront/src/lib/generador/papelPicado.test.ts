@@ -58,3 +58,16 @@ test("papel picado: límite de figuras, tiempo, medidas raras y texto sin letras
   assert.deepEqual(medio.errores, [])
   assert.ok(medio.avisos.some((a) => /no trae: 🎉\./.test(a)))
 })
+
+test("papel picado: textos que dejan muchas partes sueltas (¡¡¡, iii) no tardan", { skip: !hay }, () => {
+  for (const id of ["kaushan-script", "dancing-script"]) {
+    if (!existsSync(rutaDe(id))) continue
+    const f = fuente(id)
+    for (const texto of ["¡¡¡¡¡¡¡¡¡¡¡¡¡¡¡!!!!!!!!!!!!!!!", "iiiiiiiiiiiiiiiiiiiiiiiiiiiiii"]) {
+      const t0 = Date.now()
+      const r = hacerPapelPicado(f, { ...PICADO_INICIO, ancho: 800, alto: 800, figura: 266, puente: 1.5, texto })
+      assert.ok(Date.now() - t0 < 2500, `${id} «${texto}»: tardó ${Date.now() - t0} ms`)
+      assert.deepEqual(r.errores, [])
+    }
+  }
+})

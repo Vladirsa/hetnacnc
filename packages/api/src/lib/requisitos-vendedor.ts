@@ -21,6 +21,8 @@ import { randomBytes } from "crypto"
 import { correosDeLaCasa } from "./cuentas-casa"
 import { STORE_URL, VENDOR_URL, esc } from "./licitacion"
 import { paypal, paypalListo } from "./paypal-api"
+import { pagoActivo } from "./pagos-activos"
+import { stripe, stripeListo } from "./stripe-api"
 import { sendEmail } from "./resend"
 
 /**
@@ -42,7 +44,7 @@ export type EstadoRequisitos = {
   exento: boolean
   terminos: { ok: boolean; version_vigente: string; version_aceptada: string | null; en: string | null }
   tarjeta: { ok: boolean; proveedor: string | null; detalle: string | null; en: string | null }
-  metodos: { mercadopago: boolean; paypal: boolean }
+  metodos: { mercadopago: boolean; paypal: boolean; stripe: boolean }
   completo: boolean
 }
 
@@ -68,7 +70,10 @@ export function estadoRequisitos(s: any): EstadoRequisitos {
       detalle: t ? [t.marca, t.ultimos4 ? `terminación ${t.ultimos4}` : null, t.tipo].filter(Boolean).join(" · ") || null : null,
       en: m.tarjeta_verificada_en || null,
     },
-    metodos: { mercadopago: Boolean(mpToken()), paypal: paypalListo() },
+    // Stripe primero: verifica la tarjeta SIN cobrar (30 nov 2026). El cargo de
+    // $10 de Mercado Pago o PayPal le costaba a HETNA ~$5 de comisión cada vez
+    // (no se devuelve al reembolsar) y PayPal limitó la cuenta por esos cobros.
+    metodos: { mercadopago: Boolean(mpToken()), paypal: paypalListo() && pagoActivo("paypal"), stripe: stripeListo() },
     completo: exento || (terminosOk && tarjetaOk),
   }
 }
@@ -82,7 +87,7 @@ export function motivoRequisitos(s: any, opc: { tarjeta?: boolean; para?: string
   const conTarjeta = opc.tarjeta !== false
   const falta = [
     !e.terminos.ok && (e.terminos.version_aceptada ? "aceptar la versión nueva de los Términos para vendedores" : "aceptar los Términos para vendedores"),
-    conTarjeta && !e.tarjeta.ok && "verificar una tarjeta de débito o crédito (se cobra $10 y se devuelven al momento)",
+    conTarjeta && !e.tarjeta.ok && (e.metodos.stripe ? "verificar una tarjeta de débito o crédito (sin costo)" : "verificar una tarjeta de débito o crédito (se cobra $10 y se devuelven al momento)"),
   ].filter(Boolean)
   if (!falta.length) return null
   return `Para ${opc.para || (conTarjeta ? "publicar o cotizar" : "publicar")} en HETNA falta ${falta.join(" y ")}. Hazlo en tu panel, en "Activa tu cuenta".`
@@ -210,6 +215,67 @@ export async function confirmarPagoMP(knex: any, pagoId: string, logger?: any): 
     logger?.info?.(`[requisitos] tarjeta verificada con Mercado Pago: ${seller.name || sellerId}`)
   }
   await devolver()
+  return { ok: true, sellerId }
+}
+
+// ---------------------------------------------------------------------
+// Stripe: verificación SIN cargo (Checkout en modo "setup")
+// ---------------------------------------------------------------------
+//
+// Stripe valida la tarjeta con el banco sin cobrar nada (no hay comisión ni
+// devolución). No se guarda la tarjeta: al confirmar se desliga del cliente.
+
+export async function ligaStripe(seller: any): Promise<string> {
+  if (!stripeListo()) throw Object.assign(new Error("La verificación con tarjeta no está disponible ahora. Usa Mercado Pago."), { status: 503 })
+  const ses = await stripe<any>("/checkout/sessions", {
+    datos: {
+      mode: "setup",
+      currency: "mxn",
+      payment_method_types: ["card"],
+      client_reference_id: referencia(seller.id),
+      ...(seller.email ? { customer_email: seller.email } : {}),
+      success_url: `${PAGINA}?stripe={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${PAGINA}?stripe=cancelado`,
+      locale: "es",
+      metadata: { tipo: "verificacion_tarjeta", seller_id: seller.id },
+    },
+  })
+  if (!ses?.url) throw new Error("Stripe no devolvió la liga")
+  return ses.url
+}
+
+/** Revisa la sesión con Stripe (no se confía en el regreso) y marca la tarjeta. Idempotente. */
+export async function confirmarStripe(knex: any, sesionId: string, logger?: any): Promise<{ ok: boolean; sellerId: string | null; motivo?: string }> {
+  if (!/^cs_(live|test)_[A-Za-z0-9]{10,200}$/.test(sesionId) || !stripeListo()) return { ok: false, sellerId: null, motivo: "sesión inválida" }
+  const ses = await stripe<any>(`/checkout/sessions/${sesionId}?expand%5B%5D=setup_intent.payment_method`)
+  const sellerId = leerRef(ses.client_reference_id)
+  if (!sellerId) return { ok: false, sellerId: null, motivo: "no es una verificación" }
+  const seller = await knex("seller").where({ id: sellerId }).first("id", "email", "name", "metadata")
+  if (!seller) return { ok: false, sellerId: null, motivo: "taller no encontrado" }
+  const si = ses.setup_intent
+  if (ses.mode !== "setup" || ses.status !== "complete" || si?.status !== "succeeded") {
+    return { ok: false, sellerId, motivo: "La tarjeta no se pudo verificar. Intenta otra vez o usa otra tarjeta." }
+  }
+  const pm = si.payment_method || {}
+  const tarjeta = pm.card || {}
+  const tipos: Record<string, string> = { credit: "crédito", debit: "débito", prepaid: "prepago" }
+  const ya = meta(seller).tarjeta
+  if (!(ya && ya.pago === `stripe:${si.id}`)) {
+    await guardar(knex, sellerId, {
+      tarjeta_verificada_en: new Date().toISOString(),
+      tarjeta: {
+        proveedor: "stripe",
+        tipo: tipos[tarjeta.funding] || null,
+        marca: String(tarjeta.brand || "").toUpperCase() || null,
+        ultimos4: tarjeta.last4 || null,
+        pais: tarjeta.country || null,
+        pago: `stripe:${si.id}`,
+      },
+    })
+    logger?.info?.(`[requisitos] tarjeta verificada con Stripe (sin cargo): ${seller.name || sellerId}`)
+  }
+  // No guardamos la tarjeta: se desliga del cliente de Stripe
+  if (pm.id && pm.customer) await stripe(`/payment_methods/${pm.id}/detach`, { metodo: "POST", datos: {} }).catch(() => {})
   return { ok: true, sellerId }
 }
 

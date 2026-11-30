@@ -57,6 +57,9 @@ test("separador: medidas raras, nombres sin letras y de más", { skip: !hay }, (
   assert.deepEqual(salta.errores, [])
   assert.equal(salta.piezas.length, 2)
   assert.ok(salta.avisos.some((a) => /Se saltaron.*🎉/.test(a)))
+  // un nombre con "/" es un nombre (no dos renglones) y "/" solo no da un error vacío
+  assert.equal(hacerSeparadores(f, { ...SEPARADOR_INICIO, nombres: ["Ana", "/"] }).piezas.length, 2)
+  assert.ok(hacerSeparadores(f, { ...SEPARADOR_INICIO, nombres: ["🎉"] }).errores.every(Boolean))
   // el barreno más grande con decimales
   assert.deepEqual(hacerSeparadores(f, { ...SEPARADOR_INICIO, ancho: 33, largo: 100, barreno: 11.5 }).errores, [])
   assert.ok(muchos.avisos.some((a) => /Sólo se usan los primeros/.test(a)))
