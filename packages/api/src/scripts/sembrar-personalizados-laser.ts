@@ -85,6 +85,10 @@ export default async function sembrarPersonalizadosLaser({ container }: ExecArgs
     }
     const { data: existe } = await query.graph({ entity: "product", fields: ["id", "thumbnail", "images.url", "metadata", "variants.id", "variants.title", "variants.metadata"], filters: { handle: d.handle } })
     let producto = (existe as any[])[0]
+    if (producto && (producto.metadata || {}).personalizado_laser !== true) {
+      // un producto con el mismo handle que no creó este script (p. ej. de otro taller): no se toca
+      throw new Error(`[personalizados] ${d.handle}: ya existe un producto con ese handle que no es de este catálogo; revísalo en el panel antes de volver a correr`)
+    }
     if (producto) {
       const previa = (producto.metadata || {}) as Record<string, any>
       const cambios: Record<string, any> = { title: d.titulo, description: descripcion(d) }
@@ -177,15 +181,15 @@ export default async function sembrarPersonalizadosLaser({ container }: ExecArgs
       })
       // las opciones de envío de la tienda HETNA (como al publicar una oferta de impresión)
       await aprovisionarEnvios(container, { sellerId: hetna.id, log: (m: string) => logger.info(`[envios-auto] ${m}`) }).catch((e: Error) => logger.warn(`[personalizados] envíos: ${e.message}`))
-      const { data: ya } = await query.graph({ entity: "offer", fields: ["id", "variant_id"], filters: { seller_id: hetna.id, product_id: producto.id } as any })
-      for (const o of ya as any[]) tiene.set(o.variant_id, o.id)
     }
     // la personalización: en toda oferta de HETNA que no la tenga (sin ella se podría pagar el adorno
     // sin nombre); en las que ya la tienen, sólo si se pide (ACTUALIZAR_PERSONALIZACION=1)
-    const { data: conMeta } = await query.graph({ entity: "offer", fields: ["id", "metadata"], filters: { seller_id: hetna.id, product_id: producto.id } as any })
-    const sinPersonalizar = new Set((conMeta as any[]).filter((o) => !o.metadata?.personalizacion).map((o) => o.id))
-    for (const [varianteId, ofertaId] of tiene) {
-      if (!sinPersonalizar.has(ofertaId) && !ACTUALIZAR_PERSONALIZACION) continue
+    // (todas las ofertas de HETNA, también una segunda que se haya creado a mano en el panel)
+    const { data: conMeta } = await query.graph({ entity: "offer", fields: ["id", "variant_id", "metadata"], filters: { seller_id: hetna.id, product_id: producto.id } as any })
+    for (const o of conMeta as any[]) {
+      const varianteId = o.variant_id
+      const ofertaId = o.id
+      if (o.metadata?.personalizacion && !ACTUALIZAR_PERSONALIZACION) continue
       // (cada tamaño con su máximo de letras: en el chico caben menos)
       const t = d.tamanos.find((x) => x.valor === variantes.find((v) => v.id === varianteId)?.title)
       const r = await guardarPersonalizacion(container, hetna.id, ofertaId, { campos: t?.campos || d.campos, dias: d.dias })

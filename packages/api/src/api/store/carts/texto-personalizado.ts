@@ -66,7 +66,13 @@ function copiarLimpio(req: MedusaRequest, metadata: Record<string, unknown> | un
   }
 }
 
-type InfoOferta = { personalizable: boolean; max: number; colores: InfoColores; personalizacion: ConfigPersonalizacion | null }
+type InfoOferta = { personalizable: boolean; max: number; colores: InfoColores; personalizacion: ConfigPersonalizacion | null; soloPersonalizado: boolean }
+
+/** Un producto que sólo se vende personalizado (metadata.personalizado_laser) no se compra por una oferta sin campos. */
+export function faltaConfigPersonalizada(info: Pick<InfoOferta, "personalizacion" | "soloPersonalizado"> | null): string | null {
+  if (info?.soloPersonalizado && !info.personalizacion?.campos?.length) return "Esta pieza se hace con tu nombre: elige la oferta que lo pide."
+  return null
+}
 
 async function productoDeOferta(req: MedusaRequest, offerId: string): Promise<InfoOferta | null> {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
@@ -85,6 +91,8 @@ async function productoDeOferta(req: MedusaRequest, offerId: string): Promise<In
     colores: { dosColores: leerMaterial(variante?.title || "").dosColores, grupos: gruposColor(producto), colores },
     // Lo que el taller pide personalizar en su oferta (lib/personalizacion.ts)
     personalizacion: leerConfig(oferta.metadata?.personalizacion, hostsImagenes()),
+    // (la oferta de otro taller sobre un adorno "con nombre" no trae los campos: no se vende por ahí)
+    soloPersonalizado: m.personalizado_laser === true,
   }
 }
 
@@ -92,7 +100,7 @@ async function validar(req: MedusaRequest, res: MedusaResponse, next: MedusaNext
   try {
     const body = (req.body || {}) as { offer_id?: unknown; metadata?: Record<string, unknown> }
     const producto = typeof body.offer_id === "string" ? await productoDeOferta(req, body.offer_id) : null
-    const error = revisarTexto(body.metadata, producto) || revisarColores(body.metadata, producto?.colores ?? null)
+    const error = faltaConfigPersonalizada(producto) || revisarTexto(body.metadata, producto) || revisarColores(body.metadata, producto?.colores ?? null)
     if (error) return res.status(400).json({ type: "invalid_data", message: error })
     // Personalización: la oferta que pide campos exige que vengan; sin campos, no se acepta
     const per = revisarPersonalizacion(producto?.personalizacion ?? null, body.metadata?.personalizacion)

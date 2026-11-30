@@ -1,4 +1,4 @@
-import { MAX_TEXTO, revisarTexto } from "../../api/store/carts/texto-personalizado"
+import { MAX_TEXTO, faltaConfigPersonalizada, revisarTexto } from "../../api/store/carts/texto-personalizado"
 
 describe("texto del cliente en productos personalizables", () => {
   const llavero = { personalizable: true, max: 20 }
@@ -44,5 +44,15 @@ describe("colores por parte en piezas a dos colores", () => {
     expect(m.colores).toBeUndefined()
     expect(m.color).toBe("Rojo")
     expect(revisarColores({ colores: { a: 1 } }, null)).toBeNull()
+  })
+})
+
+describe("productos que sólo se venden personalizados", () => {
+  it("la oferta sin campos de un adorno con nombre no se compra", () => {
+    expect(faltaConfigPersonalizada({ soloPersonalizado: true, personalizacion: null })).toMatch(/nombre/)
+    expect(faltaConfigPersonalizada({ soloPersonalizado: true, personalizacion: { campos: [] } as any })).toMatch(/nombre/)
+    expect(faltaConfigPersonalizada({ soloPersonalizado: true, personalizacion: { campos: [{ id: "nombre" }] } as any })).toBeNull()
+    expect(faltaConfigPersonalizada({ soloPersonalizado: false, personalizacion: null })).toBeNull()
+    expect(faltaConfigPersonalizada(null)).toBeNull()
   })
 })
