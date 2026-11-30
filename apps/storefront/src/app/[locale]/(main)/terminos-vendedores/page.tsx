@@ -9,6 +9,7 @@ import { TablaTarifas } from "@/components/hetna/TablaTarifas"
 import { DIAS_CIERRE_AUTOMATICO, DIAS_HABILES_DECISION_DISPUTA, DIAS_RETRASO_CANCELACION } from "@/lib/hetna/promesas"
 
 // Términos y condiciones para vendedores y talleres (contrato del marketplace).
+// Versión 1.9 · 30 nov 2026 (verificación de tarjeta sin costo con Stripe, cláusula 3).
 // Versión 1.8 · 28 nov 2026 (licitaciones: 1% HETNA + comisión del procesador por cuenta del taller desde el 13 dic 2026, cláusula 8).
 // Versión 1.7 · 25 nov 2026 (el cliente libera el pago o reporta un problema con evidencia; reclamos hasta 7 días con descuento al taller, cláusulas 8 y 11).
 // Versión 1.6 · 19 nov 2026 (artículos de instructores en el blog bajan la comisión de cursos, cláusula 8).
@@ -22,8 +23,8 @@ import { DIAS_CIERRE_AUTOMATICO, DIAS_HABILES_DECISION_DISPUTA, DIAS_RETRASO_CAN
 // y avisa a los vendedores con 15 días de anticipación (cláusula 17).
 // La misma versión va en TERMINOS_VERSION de packages/api/src/lib/requisitos-vendedor.ts:
 // al cambiarla, cada vendedor la vuelve a aceptar en su panel.
-const VERSION = "1.8"
-const VIGENCIA = "28 de noviembre de 2026"
+const VERSION = "1.9"
+const VIGENCIA = "30 de noviembre de 2026"
 
 const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/terminos-vendedores" },
@@ -72,7 +73,7 @@ export default function TerminosVendedores() {
         <li><TS>Personas mayores de edad con capacidad legal para contratar, o empresas legalmente constituidas, representadas por alguien con facultades.</TS></li>
         <li><TS>Debes dar datos verdaderos y mantenerlos al día: nombre o razón social, contacto, domicilio del taller y, para recibir pagos y aplicar retenciones, tu RFC y tus datos bancarios.</TS></li>
         <li><TS>Eres responsable de lo que se haga con tu cuenta y de mantener segura tu contraseña. Si invitas a otras personas a tu cuenta, respondes por ellas.</TS></li>
-        <li><TS>Para publicar productos, cursos o libros y para cotizar solicitudes debes tener sesión iniciada y verificar una tarjeta de débito o crédito a tu nombre o de tu negocio, con Mercado Pago o PayPal. Se hace un cargo de $10 MXN que se devuelve al momento; sólo sirve para comprobar que la cuenta es real. HETNA no ve ni guarda el número de la tarjeta y no la usa para otros cobros.</TS></li>
+        <li><TS>Para publicar productos, cursos o libros y para cotizar solicitudes debes tener sesión iniciada y verificar una tarjeta de débito o crédito a tu nombre o de tu negocio. La verificación es sin costo: la hace Stripe consultando a tu banco, sin cobrarte nada, y sólo sirve para comprobar que la cuenta es real. Si Stripe no estuviera disponible, se puede verificar con Mercado Pago o PayPal con un cargo de $10 MXN que se devuelve. HETNA no ve ni guarda el número de la tarjeta y no la usa para otros cobros.</TS></li>
       </ul>
 
       <h2><TS>4. Verificación del taller</TS></h2>
