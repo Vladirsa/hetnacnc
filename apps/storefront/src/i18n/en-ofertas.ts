@@ -113,4 +113,5 @@ export const EN_OFERTAS: Record<string, string> = {
   "Con el juego completo llegas al envío gratis de este taller.": "With the complete set you reach this shop's free shipping.",
   "Son del mismo taller: llegan juntos en un solo envío.": "They're from the same shop: they arrive together in one shipment.",
   "Lo que suele ir con este producto. Agrégalos todos de una vez.": "What usually goes with this product. Add them all at once.",
+  "Tu historial: productos que has visto": "Your history: products you've viewed",
 }

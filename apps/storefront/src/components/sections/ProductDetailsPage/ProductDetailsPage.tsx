@@ -7,7 +7,7 @@ import TalleresPlano from "@/components/hetna/planos/TalleresPlano"
 import { variantesPlano } from "@/lib/planos/tienda"
 import { getBuyboxWinner, getOfferAmount, getOfferStock, rankOffers, StoreOffer } from "@/lib/helpers/buybox"
 import { getProductPrice } from "@/lib/helpers/get-product-price"
-import { RegistrarVisto } from "@/components/hetna/VistosRecientemente"
+import VistosRecientemente, { RegistrarVisto } from "@/components/hetna/VistosRecientemente"
 import CompraJunto from "@/components/hetna/CompraJunto"
 import { TrackEvent } from "@/components/analytics/TrackEvent"
 import { JsonLd } from "@/components/hetna/JsonLd"
@@ -145,7 +145,7 @@ export const ProductDetailsPage = async ({
     // Visitas de la semana y el video de redes del producto (no frena la ficha: 2.5 s máximo y caché)
     productoExtra(prod.id),
     // Lo más nuevo de toda la tienda, para cerrar la ficha invitando a ver más
-    listProducts({ countryCode: locale, queryParams: { limit: 16, order: "-created_at" } as never })
+    listProducts({ countryCode: locale, queryParams: { limit: 48, order: "-created_at" } as never })
       .then(({ response }) => response.products)
       .catch(() => []),
     // "Más de este taller" con precio y foto (el taller trae sólo lo básico)
@@ -160,7 +160,11 @@ export const ProductDetailsPage = async ({
   const relacionados = variados(candidatos, prod.title || "", 8)
   // Sin repetir lo que ya sale en "Más de este taller" o en los similares
   const yaMostrados = new Set([prod.id, ...relacionados.map((p) => p.id), ...delTaller.map((p) => p.id), ...((prod.seller?.products ?? []) as { id: string }[]).map((p) => p.id)])
-  const masProductos = recientes.filter((p) => !yaMostrados.has(p.id)).slice(0, 12)
+  // Renglones completos (pedido de Vlado, 30 nov 2026): la cuadrícula es de 3, 4, 6 u
+  // 8 columnas según la pantalla; 24 llena todas, si no 16 u 8 (computadora).
+  const sinMostrar = recientes.filter((p) => !yaMostrados.has(p.id))
+  const cuantos = [24, 16, 8].find((n) => sinMostrar.length >= n) ?? sinMostrar.length
+  const masProductos = sinMostrar.slice(0, cuantos)
 
   const { cheapestPrice } = getProductPrice({ product: prod })
   const eventPrice = cheapestPrice?.calculated_price_number ?? 0
@@ -498,6 +502,9 @@ export const ProductDetailsPage = async ({
           <ProductosCompactos titulo="Descubre más productos" productos={masProductos as never} />
         </div>
       )}
+
+      {/* Historial: lo que esta persona ha visto (en su navegador), sin el producto actual */}
+      <VistosRecientemente excluir={prod.id} titulo="Tu historial: productos que has visto" sinMargen />
       </div>
     </>
   )
