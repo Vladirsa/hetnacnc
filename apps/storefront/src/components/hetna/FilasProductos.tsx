@@ -17,6 +17,7 @@ import { temporadaActiva } from "@/lib/hetna/ofertas-temporada"
 import { categoriasConProductos, ordenarDestacados, pesoTaller, tallerPagoDestacado, type Senales } from "@/lib/hetna/destacados"
 import { anunciantesPagados } from "@/lib/publicidad/consultas"
 import { origenDe } from "@/lib/hetna/origen"
+import { FilaCategorias, type CategoriaConFoto } from "./FilaCategorias"
 import { memoConVigencia } from "@/lib/hetna/memo-vigencia"
 import { getAuthHeaders } from "@/lib/data/cookies"
 import { idiomaServidor } from "@/i18n/servidor"
@@ -117,7 +118,7 @@ const datosPortada = async (locale: string) => {
   return datosPortadaGuardados(`${locale}|${await idiomaServidor()}`)
 }
 
-export const FilasProductos = async ({ locale }: { locale: string }) => {
+export const FilasProductos = async ({ locale, despuesDePrimera }: { locale: string; despuesDePrimera?: React.ReactNode }) => {
   const { cats, todos, masVendidos, vendidos, deTemporada, mapa, pagados, calificaciones } = await datosPortada(locale)
   const tipo = (p: HttpTypes.StoreProduct) => tipoFicha(p as never)
   const sePuedeComprar = (p: HttpTypes.StoreProduct) =>
@@ -267,14 +268,31 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
   }
   // Sin catálogo físico real todavía (menos de 3), en su lugar va "Próximamente"
   const hayFisicos = todos.filter((p) => tipo(p) === "fisico" && !esCreditos(p)).length >= MIN_FISICOS
-  if (!finales.length) return hayFisicos ? null : <ProximamenteFisicos />
+  // Sin filas, los banners del mes siguen saliendo
+  if (!finales.length) return hayFisicos ? <div>{despuesDePrimera}</div> : <div>{despuesDePrimera}<ProximamenteFisicos /></div>
+
+  // Fila de categorías con foto (diseño parte 2): las que de verdad tienen
+  // productos, con la foto de uno de ellos. Mismos datos ya cargados, sin otra consulta.
+  const filaCategorias: CategoriaConFoto[] = categoriasConProductos(
+    todos as (HttpTypes.StoreProduct & { id: string })[],
+    todas as never,
+    { min: 2, max: 10 }
+  ).map((g) => ({
+    handle: String(g.categoria.handle),
+    nombre: String(g.categoria.name),
+    foto: g.productos.find((p) => p.thumbnail)?.thumbnail || null,
+  }))
 
   // Los promedios de todas las filas ya vinieron en una sola llamada (arriba):
   // una por tarjeta serían veinte peticiones donde más importa la velocidad.
 
   return (
-    <div className="w-full py-2" data-testid="filas-productos">
-      {finales.map((f, i) => (
+    <div className="w-full pb-2" data-testid="filas-productos">
+      <FilaCategorias categorias={filaCategorias} />
+      {/* Los banners del mes y la franja de confianza van después de la
+          primera fila: así hay productos en la primera pantalla */}
+      {finales.flatMap((f, i) => [
+        ...(i === 1 && despuesDePrimera ? [<div key="despues-de-primera">{despuesDePrimera}</div>] : []),
         <section key={(f.antes || "") + f.titulo} className={`px-4 lg:px-16 py-4${i > 0 ? " cv-auto" : ""}`}>
           <div className="mb-3 flex items-end justify-between gap-3">
             <div>
@@ -292,8 +310,9 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
               <TarjetaProducto key={p.id} product={p} vendedor={mapa.get(p.id)} calificacion={calificaciones.get(p.id)} locale={locale} distintivo={distintivoDe(p)} />
             ))}
           </CarruselFila>
-        </section>
-      ))}
+        </section>,
+      ])}
+      {finales.length < 2 && despuesDePrimera}
       {!hayFisicos && <ProximamenteFisicos />}
     </div>
   )

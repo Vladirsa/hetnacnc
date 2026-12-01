@@ -27,31 +27,31 @@ export default function HeroFijo() {
       aria-label="Portada de HETNA CNC"
       data-testid="hero-fijo"
     >
-      <div className="mx-auto flex max-w-[1280px] items-center gap-10 px-4 pb-10 pt-8 lg:px-16 lg:pb-12 lg:pt-12">
-        <div className="flex flex-1 flex-col gap-4">
-          <h1 className="font-display m-0 text-[28px] font-bold leading-[1.1] tracking-[-0.01em] md:text-[38px] lg:text-[44px]">
+      <div className="mx-auto flex max-w-[1280px] items-center gap-10 px-4 pb-5 pt-5 md:pb-8 md:pt-8 lg:px-16 lg:pb-9 lg:pt-9">
+        <div className="flex flex-1 flex-col gap-3 md:gap-4">
+          <h1 className="font-display m-0 text-[22px] font-bold leading-[1.12] tracking-[-0.015em] md:text-[34px] lg:text-[40px] lg:tracking-[-0.02em]">
             <TS>Fabricación CNC a medida en México</TS>
           </h1>
-          <p className="m-0 max-w-[560px] text-[15px] leading-[1.55] text-[#C9D2E0] md:text-[17px]">
+          <p className="m-0 hidden max-w-[560px] text-[15px] leading-[1.55] text-[#C9D2E0] sm:block md:text-[17px]">
             <TS>Cotiza tu pieza sin registro: corte láser, router, plasma, maquinado e impresión 3D con talleres de todo
             México.</TS>
           </p>
-          <div className="mt-1 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 md:mt-1">
             <LocalizedClientLink
               href="/cotizar"
-              className="rounded-[12px] bg-[#C2560A] px-7 py-4 text-[17px] font-bold text-white shadow-[0_10px_24px_-10px_rgba(217,96,11,0.9)] hover:bg-[#A84A08]"
+              className="rounded-[12px] bg-[#C2560A] px-5 py-3 text-[15px] font-bold text-white shadow-[0_10px_24px_-10px_rgba(217,96,11,0.9)] hover:bg-[#A84A08] md:px-7 md:py-4 md:text-[17px]"
               data-testid="hero-accion-principal"
             >
               <TS>Cotiza tu pieza en 2 minutos</TS>
             </LocalizedClientLink>
             <LocalizedClientLink
               href="/categories"
-              className="inline-block py-3 text-[15px] font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white"
+              className="inline-block py-2 text-[14px] font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white md:py-3 md:text-[15px]"
             >
               <TS>Ver diseños desde $30</TS>
             </LocalizedClientLink>
           </div>
-          <p className="m-0 text-[13px] text-[#C9D2E0]">
+          <p className="m-0 hidden text-[13px] text-[#C9D2E0] sm:block">
             <a
               href={`https://wa.me/${EMPRESA.whatsapp}?text=${encodeURIComponent("Hola HETNA CNC, quiero cotizar una pieza")}`}
               target="_blank"

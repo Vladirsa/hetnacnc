@@ -357,10 +357,18 @@ export const HetnaHome = async ({ locale }: { locale: string }) => {
           4. Cómo funciona y categorías
           5. Casos reales, aprendizaje y vender con nosotros */}
       <HeroFijo />
-      {/* Los 2 banners del mes, fijos (lib/hetna/banners-mes.ts o Publicidad → inicio_banners) */}
-      <BannersInicio locale={locale} />
-      <BarraConfianza />
-      <FilasProductos locale={locale} />
+      {/* Diseño parte 2 (1 dic 2026): categorías y la primera fila de productos
+          en la primera pantalla; los 2 banners del mes (lib/hetna/banners-mes.ts o
+          Publicidad → inicio_banners) y la franja de confianza, después de la primera fila */}
+      <FilasProductos
+        locale={locale}
+        despuesDePrimera={
+          <>
+            <BannersInicio locale={locale} />
+            <BarraConfianza />
+          </>
+        }
+      />
       <VistosRecientemente />
       <div className="cv-auto"><CarruselTalleres /></div>
       {/* Aviso de productos nuevos en el celular, sin cuenta (28 nov 2026) */}
