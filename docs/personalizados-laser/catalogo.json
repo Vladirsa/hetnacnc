@@ -167,14 +167,14 @@
             ]
           }
         ],
-        "corte_mm": 1009,
+        "corte_mm": 986,
         "perforaciones": 11,
         "medidas_mm": [
           70,
           83,
           3
         ],
-        "letra_min_mm": 10.8
+        "letra_min_mm": 9.8
       },
       {
         "valor": "Mediano (9 cm)",
@@ -256,14 +256,14 @@
             ]
           }
         ],
-        "corte_mm": 1406,
-        "perforaciones": 18,
+        "corte_mm": 1388,
+        "perforaciones": 17,
         "medidas_mm": [
           90,
           109,
           3
         ],
-        "letra_min_mm": 8.2
+        "letra_min_mm": 7.3
       },
       {
         "valor": "Grande (12 cm)",
@@ -344,14 +344,14 @@
             ]
           }
         ],
-        "corte_mm": 2087,
-        "perforaciones": 23,
+        "corte_mm": 2073,
+        "perforaciones": 22,
         "medidas_mm": [
           120,
           142,
           3
         ],
-        "letra_min_mm": 9.6
+        "letra_min_mm": 8.7
       }
     ]
   }
