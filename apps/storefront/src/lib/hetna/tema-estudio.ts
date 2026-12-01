@@ -39,6 +39,20 @@ export function escucharOtrasVentanas(): () => void {
   return () => window.removeEventListener("storage", alCambiar)
 }
 
+// Al entrar a un estudio navegando dentro del sitio (sin recargar) el guion del layout no corre:
+// el botón de la barra aplica aquí el tema guardado al montarse
+export function aplicarTemaGuardado() {
+  let claro = false
+  try {
+    claro = localStorage.getItem(CLAVE_TEMA) === "claro"
+  } catch {
+    return
+  }
+  if (claro === temaClaro()) return
+  document.querySelectorAll(".zona-estudio").forEach((z) => (claro ? z.setAttribute("data-tema", "claro") : z.removeAttribute("data-tema")))
+  window.dispatchEvent(new Event(AVISO))
+}
+
 function suscribir(cb: () => void) {
   window.addEventListener(AVISO, cb)
   return () => window.removeEventListener(AVISO, cb)
@@ -74,7 +88,8 @@ export function tintaEnClaro(color: string): string {
   const [rr, gg, bb] = h < 1 ? [C, X, 0] : h < 2 ? [X, C, 0] : h < 3 ? [0, C, X] : h < 4 ? [0, X, C] : h < 5 ? [X, 0, C] : [C, 0, X]
   return "#" + [rr, gg, bb].map((v) => Math.round((v + o) * 255).toString(16).padStart(2, "0")).join("").toUpperCase()
 }
+const tintaIgual = (c: string) => c
+// (función estable en cada tema, para poder ponerla en las dependencias de un useMemo)
 export function useTinta(): (color: string) => string {
-  const claro = useTemaClaro()
-  return claro ? tintaEnClaro : (c) => c
+  return useTemaClaro() ? tintaEnClaro : tintaIgual
 }

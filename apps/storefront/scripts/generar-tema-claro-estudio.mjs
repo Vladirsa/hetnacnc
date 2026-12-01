@@ -48,7 +48,8 @@ function texto(c) {
 }
 function borde(c, variante) {
   const x = hsl(hexRgb(c))
-  if (fuerte(x) || x[2] >= 0.45) return null
+  // (el borde azul marino es el de los botones azul marino y de los botones con contorno: se queda)
+  if (FONDO_FIJO.has(c.toUpperCase()) || fuerte(x) || x[2] >= 0.45) return null
   if (neutro(x)) return variante ? "#C9C4B8" : "#E7E4DC"
   return hex([x[0], Math.min(x[1], 0.6), 0.8])
 }
@@ -96,19 +97,24 @@ for (const t of tokens) {
     prop === "outline" ? `outline-color: ${valor}` : `border-color: ${valor}`
   reglas.push({ sel: prop === "divide" ? `${sel} > :not([hidden]) ~ :not([hidden])` : sel, decl, variante: hayVariante })
 }
-// texto blanco que se queda blanco: sobre botones de color y fondos fijos (también sus hijos)
+// texto blanco que se queda blanco: sobre botones de color y fondos fijos (también sus hijos). Los
+// velos negros translúcidos (fondo de diálogos) sólo en el mismo elemento: el panel blanco que
+// llevan adentro sí cambia a texto oscuro.
+const esVelo = (t) => /^bg-black\//.test(t)
 const FIJOS = tokens.filter((t) => {
   const m = t.match(/^bg-(?:\[#([0-9A-Fa-f]{6})\]|(black))(?:\/.+)?$/)
   if (!m) return false
   if (m[2]) return true
   const x = hsl(hexRgb(m[1]))
   return FONDO_FIJO.has(m[1].toUpperCase()) || (fuerte(x) && !/^bg-\[#[0-9A-Fa-f]{6}\]\/(\[0?\.[0-2]|[0-2]\d?$)/.test(t))
-}).concat(["from-\\[\\#F07A1A\\]"].length ? [] : [])
-const lista = FIJOS.map((t) => "." + esc(t)).join(", ")
+})
+const listaVelos = FIJOS.filter(esVelo).map((t) => "." + esc(t)).join(", ")
+const lista = FIJOS.filter((t) => !esVelo(t)).map((t) => "." + esc(t)).join(", ")
 const blancos = tokens.filter((t) => /^text-white\/.+$/.test(t))
 const conAlfaBlanco = blancos.map((t) => `${Z} :is(${lista}) .${esc(t)}, ${Z} :is(${lista}).${esc(t)} { color: rgb(255 255 255 / ${alfa(t.match(/\/(.+)$/)[1])}); }`)
 const restaurar = [
   `${Z} :is(${lista}):is(.text-white, .hover\\:text-white:hover),\n${Z} :is(${lista}) :is(.text-white, .hover\\:text-white:hover) { color: #FFFFFF; }`,
+  ...(listaVelos ? [`${Z} :is(${listaVelos}):is(.text-white, .hover\\:text-white:hover) { color: #FFFFFF; }`] : []),
   ...conAlfaBlanco,
 ]
 const css = `/* ── Fondo blanco de los estudios (3D Studio, 2D Studio y CAM Studio) ─────────────

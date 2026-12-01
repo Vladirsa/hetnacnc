@@ -203,7 +203,7 @@ export function Estudio2D({
         }),
     ]
     return { W, H, paths }
-  }, [dibujo, b])
+  }, [dibujo, b, tinta])
 
   const exportar = (tipo: "dxf" | "svg" | "pdf") => {
     if (!alArchivo?.trazos.length) return

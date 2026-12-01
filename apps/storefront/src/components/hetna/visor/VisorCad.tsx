@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from "react"
 
 import type { GeoCad } from "@/lib/cotizador/archivo-cad"
+import { useTemaClaro } from "@/lib/hetna/tema-estudio"
 import { type TramoColor, coloresPorVertice } from "@/lib/generador/colores-vista"
 
 const mm = (n: number) => (n >= 100 ? Math.round(n) : Math.round(n * 10) / 10).toLocaleString("es-MX")
@@ -19,7 +20,10 @@ export function resumenGeo(g: GeoCad) {
 }
 
 // `colores`: tramos de la malla y su color (piezas a varios colores); si no cuadran, va de un color
-export function VisorCad({ geo, alto = 260, oscuro = false, colores }: { geo: GeoCad; alto?: number; oscuro?: boolean; colores?: TramoColor[] | null }) {
+export function VisorCad({ geo, alto = 260, oscuro: pideOscuro = false, colores }: { geo: GeoCad; alto?: number; oscuro?: boolean; colores?: TramoColor[] | null }) {
+  // dentro de un estudio con el fondo blanco elegido (botón ☀️/🌙) se ve en su versión clara
+  const claro = useTemaClaro()
+  const oscuro = pideOscuro && !claro
   return (
     <div
       className="relative w-full overflow-hidden rounded-xl border"

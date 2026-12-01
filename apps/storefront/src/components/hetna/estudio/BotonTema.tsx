@@ -4,12 +4,15 @@
 import { useT } from "@/components/hetna/i18n/Idioma"
 import { useEffect } from "react"
 
-import { escucharOtrasVentanas, fijarTemaClaro, useTemaClaro } from "@/lib/hetna/tema-estudio"
+import { aplicarTemaGuardado, escucharOtrasVentanas, fijarTemaClaro, useTemaClaro } from "@/lib/hetna/tema-estudio"
 
 export function BotonTema() {
   const t = useT()
   const claro = useTemaClaro()
-  useEffect(() => escucharOtrasVentanas(), [])
+  useEffect(() => {
+    aplicarTemaGuardado()
+    return escucharOtrasVentanas()
+  }, [])
   const texto = claro ? t("Cambiar a fondo negro") : t("Cambiar a fondo blanco")
   return (
     <button
