@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Script from 'next/script';
 
 import { EVENTO_CONSENTIMIENTO, permiteRastreo, senalNoRastrear } from '@/lib/hetna/consentimiento';
+import { escucharClicsMedidos } from '@/lib/analytics/events';
 
 // Google Analytics usa el Modo de consentimiento v2 de Google: el gtag carga
 // siempre, pero arranca con todo "denied" (sin cookies ni identificadores);
@@ -60,6 +61,9 @@ export function Analytics() {
       eventos.forEach((e) => window.removeEventListener(e, despertar));
     };
   }, [despierto]);
+
+  // Clics del menú y de tarjetas marcados con data-evento
+  useEffect(() => escucharClicsMedidos(), []);
 
   useEffect(() => {
     setNoRastrear(senalNoRastrear());

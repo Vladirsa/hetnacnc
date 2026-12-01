@@ -139,7 +139,7 @@ const Contenido = ({ arbol, herramientas }: { arbol: NodoMenu[]; herramientas: H
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#8A887F]"><T>{g.titulo}</T></p>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {g.enlaces.map((e) => (
-                <LocalizedClientLink key={e.href} href={e.href} className="rounded-full border border-[#E7E4DC] bg-white px-3 py-1.5 text-[13px] text-[#142033]">
+                <LocalizedClientLink key={e.href} href={e.href} data-evento={e.evento} className="rounded-full border border-[#E7E4DC] bg-white px-3 py-1.5 text-[13px] text-[#142033]">
                   <T>{e.texto}</T>
                 </LocalizedClientLink>
               ))}

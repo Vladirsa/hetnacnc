@@ -6,7 +6,9 @@
 // tipo de proceso), Herramientas CNC, Talleres y Foro CNC. Más dos accesos
 // rápidos: cotizar un trabajo y vender en HETNA.
 
-export type EnlaceMenu = { texto: string; href: string; detalle?: string }
+// evento: nombre del evento de GA4 que se manda al dar clic (ver
+// escucharClicsMedidos en lib/analytics/events.ts).
+export type EnlaceMenu = { texto: string; href: string; detalle?: string; evento?: string }
 export type GrupoMenu = { titulo: string; enlaces: EnlaceMenu[] }
 
 // Fabricación por tipo de proceso: cada enlace lleva a la página del servicio
@@ -34,7 +36,7 @@ export const FABRICACION: GrupoMenu[] = [
     enlaces: [
       { texto: "Impresión 3D", href: "/categories/impresion-3d" },
       { texto: "Prototipos", href: "/categories/prototipado" },
-      { texto: "Maquila por lotes", href: "/categories/maquila" },
+      { texto: "Maquila por lotes", href: "/categories/maquila", evento: "clic_menu_maquila" },
     ],
   },
   {

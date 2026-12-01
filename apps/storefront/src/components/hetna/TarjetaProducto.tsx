@@ -179,6 +179,8 @@ export default function TarjetaProducto({
       <LocalizedClientLink
         href={"/products/" + product.handle}
         className="flex flex-1 flex-col"
+        data-evento={tipo === "descarga" ? "clic_tarjeta_descarga" : undefined}
+        data-evento-detalle={tipo === "descarga" ? product.handle : undefined}
       >
         <div className="relative h-[140px] bg-[#F4F1EA] sm:h-[155px]">
           <div className="absolute left-2 top-2 z-10 flex flex-col items-start gap-1">

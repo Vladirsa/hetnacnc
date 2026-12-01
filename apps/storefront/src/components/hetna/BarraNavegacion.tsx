@@ -275,7 +275,7 @@ const MenuFabricacion = () => (
           <div key={g.titulo}>
             <p className="pb-1 text-[11px] font-bold uppercase tracking-wider text-[#8A887F]"><TS>{g.titulo}</TS></p>
             {g.enlaces.map((e) => (
-              <LocalizedClientLink key={e.href} href={e.href} className="block rounded-[8px] py-1.5 text-[13.5px] text-[#1B1B18] hover:text-[#B34D07]">
+              <LocalizedClientLink key={e.href} href={e.href} data-evento={e.evento} className="block rounded-[8px] py-1.5 text-[13.5px] text-[#1B1B18] hover:text-[#B34D07]">
                 <TS>{e.texto}</TS>
               </LocalizedClientLink>
             ))}

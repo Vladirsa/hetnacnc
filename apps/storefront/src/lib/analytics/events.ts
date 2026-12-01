@@ -240,3 +240,27 @@ export function trackHerramienta(accion: AccionHerramienta, herramienta?: string
   gtagEvent(`herramienta_${accion}`, { herramienta: h })
   if (window.fbq) window.fbq('trackCustom', 'HerramientaCam', { herramienta: h, accion })
 }
+
+// Clics que se miden sin volver cliente cada componente: el enlace lleva
+// data-evento="..." (y opcional data-evento-detalle) y aquí se escucha un solo
+// clic en todo el documento. Sólo se mandan los nombres de la lista.
+// Son visitas, no ventas: herramienta_maquilar y herramienta_descarga (los
+// eventos clave) siguen saliendo sólo de las acciones reales en las herramientas.
+const CLICS_MEDIDOS = new Set(['clic_menu_maquila', 'clic_tarjeta_descarga']);
+
+export function escucharClicsMedidos() {
+  if (typeof document === 'undefined') return () => {};
+  const alClic = (e: MouseEvent) => {
+    const el = (e.target as Element | null)?.closest?.('[data-evento]') as HTMLElement | null;
+    const nombre = el?.dataset.evento;
+    if (!el || !nombre || !CLICS_MEDIDOS.has(nombre)) return;
+    const detalle = el.dataset.eventoDetalle;
+    gtagEvent(nombre, {
+      pagina: window.location.pathname,
+      ...(detalle ? { detalle } : {}),
+      transport_type: 'beacon',
+    });
+  };
+  document.addEventListener('click', alClic, { capture: true });
+  return () => document.removeEventListener('click', alClic, { capture: true });
+}
