@@ -249,9 +249,24 @@ function sobreexponer(loc: Float32Array, w: number, h: number, lado: number): Fl
   return bn
 }
 
+// El boceto sólo depende de la foto y del tamaño: se guarda el último, así mover brillo, contraste o
+// gamma no lo vuelve a dibujar (en un celular lento cada ajuste tardaba segundos)
+let ultimoBoceto: { clave: string; r: Float32Array } | null = null
+function huella(g: Float32Array, w: number, h: number): string {
+  let a = 0
+  const paso = Math.max(1, Math.floor(g.length / 4096))
+  for (let i = 0; i < g.length; i += paso) a = (a * 31 + Math.round(g[i])) | 0
+  return `${w}x${h}:${a}`
+}
+function bocetoGuardado(g: Float32Array, w: number, h: number): Float32Array {
+  const clave = huella(g, w, h)
+  if (ultimoBoceto?.clave !== clave) ultimoBoceto = { clave, r: boceto(g, w, h) }
+  return ultimoBoceto.r
+}
+
 // Resultado en gris 0–255 (0 = quemar a fondo)
 export function grabar(gris: Float32Array, w: number, h: number, o: OpcionesGrabado): Uint8Array {
-  const base = o.estilo === "boceto" ? boceto(gris, w, h) : gris
+  const base = o.estilo === "boceto" ? bocetoGuardado(gris, w, h) : gris
   const g = ajustar(base, w, h, o)
   if (o.estilo === "tramado") return tramar(g, w, h, o.difusion)
   if (o.estilo === "semitono") return semitono(g, w, h, o.semitono)
