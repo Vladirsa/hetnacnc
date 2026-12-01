@@ -1,4 +1,4 @@
-import { anguloDeLaSemana, angulos, destinoDe, semanaIso } from "../cotizador-semanal"
+import { anguloDeLaSemana, angulos, destinoDe, guionVideo, semanaIso } from "../cotizador-semanal"
 
 describe("publicación semanal del Cotizador", () => {
   it("semana ISO en hora del centro de México", () => {
@@ -21,5 +21,16 @@ describe("publicación semanal del Cotizador", () => {
     const fundador = angulos().find((a) => a.clave === "fundador")!
     expect(fundador.texto).toContain("3 meses del plan Pro gratis")
     expect(fundador.texto).toContain("$299")
+  })
+  it("cada ángulo tiene su video con la escena de la app y cifras que sí se dicen", () => {
+    for (const a of angulos()) {
+      const g = guionVideo(a)
+      expect(g.some((b) => b.tipo === "app")).toBe(true)
+      expect(g[g.length - 1].tipo).toBe("cierre")
+      for (const b of g) {
+        expect(b.texto.split(/\s+/).length).toBeLessThanOrEqual(4)
+        if (b.cifra) expect(b.narracion).toContain(b.cifra)
+      }
+    }
   })
 })
