@@ -30,6 +30,7 @@ import { storeHetnaSocialMiddlewares } from "./store/hetna-social/middlewares";
 import { storeCustomersMiddlewares } from "./store/customers/proteger-metadata";
 import { storeVendedoresMiddlewares } from "./store/proteger-vendedores";
 import { storeTextoPersonalizadoMiddlewares } from "./store/carts/texto-personalizado";
+import { storePaquetesMiddlewares } from "./store/carts/paquetes";
 import { storeHetnaPedidosMiddlewares } from "./store/hetna-pedidos/middlewares";
 import { vendorAltaMiddlewares } from "./vendor/hetna-alta/middlewares";
 import { vendorAltaCuentaMiddlewares } from "./vendor/hetna-alta-cuenta/middlewares";
@@ -324,6 +325,7 @@ export default defineMiddlewares({
         ...storeCustomersMiddlewares,
         ...storeVendedoresMiddlewares,
         ...storeTextoPersonalizadoMiddlewares,
+        ...storePaquetesMiddlewares,
         ...storeHetnaPedidosMiddlewares,
         ...storeSolicitudesTallerMiddlewares,
         ...storeCuponesMiddlewares,
