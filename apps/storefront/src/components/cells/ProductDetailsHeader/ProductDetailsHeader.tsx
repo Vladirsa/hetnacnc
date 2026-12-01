@@ -230,11 +230,13 @@ export const ProductDetailsHeader = ({
       return false
     }
     const piezas = piezasDe(r, variosNombres)
-    if (piezas.length * cantidadValida > disponibles) {
-      toast.error({ title: t("No hay tantas piezas"), description: t(avisoInventario(disponibles, piezas.length * cantidadValida)) })
+    // con varios nombres, una pieza por nombre (el selector de cantidad no multiplica la lista)
+    const porPieza = piezas.length > 1 ? 1 : cantidadValida
+    if (piezas.length * porPieza > disponibles) {
+      toast.error({ title: t("No hay tantas piezas"), description: t(avisoInventario(disponibles, piezas.length * porPieza)) })
       return false
     }
-    const res = await agregarEnSerie(piezas, agregarUna)
+    const res = await agregarEnSerie(piezas, (p) => agregarUna(p, porPieza))
     if (piezas.length === 1) {
       if (res.fallaron.length)
         toast.error({ title: t("No se pudo agregar al carrito"), description: res.error || t("Esta oferta no tiene inventario suficiente.") })
@@ -246,23 +248,24 @@ export const ProductDetailsHeader = ({
     ;(aviso.ok ? toast.success : toast.error)({ title: t(aviso.titulo), description: t(aviso.detalle) })
     // en la lista se quedan sólo los que no entraron: al volver a agregar no se repiten los demás
     if (res.fallaron.length && res.bien.length) setRespuestas({ ...r, [campo.id]: res.fallaron.map(nombre).join("\n") })
-    return res.bien.length ? res.ultimo : false
+    // (si faltó alguno, "Comprar ahora" no se va de la ficha: aquí quedan los que hay que revisar)
+    return res.fallaron.length ? false : res.ultimo
   }
 
   // Una pieza (con su personalización, si la lleva); si el servidor la rechaza, lanza el error
-  const agregarUna = async (r: Respuestas): Promise<Cart | null> => {
+  const agregarUna = async (r: Respuestas, cantidadPieza: number): Promise<Cart | null> => {
     const oferta = winnerOffer!
     const metaPer = configPer ? { personalizacion: paraCarrito(configPer, r) } : undefined
 
-    const total = (offerAmount as number) * cantidadValida
+    const total = (offerAmount as number) * cantidadPieza
     const sinImpuesto =
-      (precios?.calculated_amount_without_tax ?? (offerAmount as number)) * cantidadValida
+      (precios?.calculated_amount_without_tax ?? (offerAmount as number)) * cantidadPieza
 
     onAddToCart(
       {
         thumbnail: product.thumbnail || "",
         product_title: product.title,
-        quantity: cantidadValida,
+        quantity: cantidadPieza,
         subtotal: sinImpuesto,
         total,
         tax_total: total - sinImpuesto,
@@ -276,7 +279,7 @@ export const ProductDetailsHeader = ({
 
     const nuevo = await addToCart({
       offerId: oferta.id,
-      quantity: cantidadValida,
+      quantity: cantidadPieza,
       countryCode: locale,
       ...(metaPer ? { metadata: metaPer } : {}),
     })
@@ -285,7 +288,7 @@ export const ProductDetailsHeader = ({
         item_id: product.id,
         item_name: product.title,
         price: offerAmount as number,
-        quantity: cantidadValida,
+        quantity: cantidadPieza,
       },
       offerCurrency
     )
