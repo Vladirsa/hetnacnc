@@ -4,7 +4,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { enIngles, licenciaComercial, leerPolyHaven, leerSketchfab, ligasExternas, limpiarConsulta, mezclar } from "./fuentes"
+import { enIngles, licenciaComercial, quitarFueraDeTema, leerPolyHaven, leerSketchfab, ligasExternas, limpiarConsulta, mezclar } from "./fuentes"
 
 const SKETCHFAB = {
   results: [
@@ -73,7 +73,7 @@ test("licencias que permiten uso comercial", () => {
 test("consulta limpia, traducción y ligas a otros sitios", () => {
   assert.equal(limpiarConsulta("  <script>Engrane</script>  "), "script engrane script")
   assert.equal(limpiarConsulta("x".repeat(100)).length, 60)
-  assert.equal(enIngles("engrane"), "gear")
+  assert.equal(enIngles("engrane"), "mechanical gear")
   assert.equal(enIngles("soporte celular"), "phone stand")
   assert.equal(enIngles("Lámpara"), "lamp")
   assert.equal(enIngles("dragon"), null)
@@ -87,4 +87,14 @@ test("mezclar alterna fuentes y no repite", () => {
   const b = leerPolyHaven(POLY, ["chair"])
   const m = mezclar([a, b, a])
   assert.deepEqual(m.map((x) => x.fuente), ["Sketchfab", "Poly Haven", "Sketchfab", "Poly Haven"])
+})
+
+test("quita armas y equipo táctico, salvo que se busquen", () => {
+  const base = leerSketchfab(SKETCHFAB)[0]
+  const m = ["15 - Engrane", "Soldier Full Tactical Gear", "AWP", "Mauser C96", "Hypoid Gear", "Glue Gun Holder", "Toy soldier", "Gun"].map((titulo, i) => ({ ...base, id: String(i), titulo }))
+  assert.deepEqual(quitarFueraDeTema(m, ["engrane", "mechanical gear"]).map((x) => x.titulo), ["15 - Engrane", "Hypoid Gear", "Glue Gun Holder", "Toy soldier"])
+  assert.equal(quitarFueraDeTema(m, ["rifle"]).length, 8)
+  assert.equal(quitarFueraDeTema(m, ["pistola de juguete"]).length, 8)
+  // "desarmador" no es una búsqueda de armas
+  assert.equal(quitarFueraDeTema(m, ["desarmador"]).length, 4)
 })

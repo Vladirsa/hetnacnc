@@ -53,9 +53,10 @@ export function limpiarConsulta(q: unknown): string {
 const ES_EN: Record<string, string> = {
   "soporte celular": "phone stand",
   portacelular: "phone stand",
-  engrane: "gear",
-  engranaje: "gear",
-  engranes: "gears",
+  // ("gear" solo también es "equipo": salían chalecos tácticos y armas)
+  engrane: "mechanical gear",
+  engranaje: "mechanical gear",
+  engranes: "mechanical gears",
   tornillo: "screw",
   tuerca: "nut",
   rondana: "washer",
@@ -203,6 +204,16 @@ export function leerPolyHaven(json: unknown, consultas: string[], max = 12): Mod
     })
   }
   return hallados.sort((x, y) => y.puntos - x.puntos).slice(0, max).map((h) => h.m)
+}
+
+// Armas y equipo táctico: se cuelan por palabras con doble sentido ("gear" también es "equipo"). Se quitan, salvo
+// que la búsqueda sea justo de eso.
+// (no "gun" de herramientas: soporte de pistola de silicón, de calor, de clavos…)
+const FUERA_DE_TEMA = /\b(tactical|weapons?|rifles?|sniper|awp|mauser|ak-?47|grenades?)\b|(?<!\b(?:glue|heat|nail|caulk|spray|grease|nerf|hot|caulking) )\bguns?\b/i
+const BUSCA_ARMAS = /\b(armas?|pistolas?|rifles?|militar(?:es)?|soldados?|granadas?|weapons?|guns?|tactical)\b/
+export function quitarFueraDeTema(modelos: Modelo[], consultas: string[]): Modelo[] {
+  if (consultas.some((q) => BUSCA_ARMAS.test(q))) return modelos
+  return modelos.filter((m) => !FUERA_DE_TEMA.test(m.titulo))
 }
 
 // Junta resultados sin repetir, alternando fuentes para que ninguna tape a la otra
