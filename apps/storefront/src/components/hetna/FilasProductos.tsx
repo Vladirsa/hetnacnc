@@ -10,27 +10,20 @@ import { ProximamenteFisicos } from "./ProximamenteFisicos"
 import { tipoFicha } from "@/lib/hetna/tipo-ficha"
 import { licenciaDe } from "@/lib/hetna/licencias"
 import { precioMinimo } from "@/lib/helpers/filtrar-listado"
-import {
-  collectCategorySubtreeIds,
-  listCategories,
-} from "@/lib/data/categories"
+import { listCategories } from "@/lib/data/categories"
 import { listCollections } from "@/lib/data/collections"
 import { listProducts } from "@/lib/data/products"
 import { temporadaActiva } from "@/lib/hetna/ofertas-temporada"
-import { ordenarDestacados, pesoTaller, tallerPagoDestacado, type Senales } from "@/lib/hetna/destacados"
+import { categoriasConProductos, ordenarDestacados, pesoTaller, tallerPagoDestacado, type Senales } from "@/lib/hetna/destacados"
 import { anunciantesPagados } from "@/lib/publicidad/consultas"
 import { origenDe } from "@/lib/hetna/origen"
 
 const LIMITE = 24
+// Los campos de siempre del listado (lib/data/products.ts) más sus categorías
+const CAMPOS_CON_CATEGORIAS =
+  "*variants.calculated_price,+variants.inventory_quantity,*variants.options,*attribute_values,*attribute_values.attribute,*categories"
 
 type Filtro = { category_id?: string[]; collection_id?: string }
-
-const normaliza = (t?: string | null) =>
-  (t || "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .trim()
 
 const traer = async (locale: string, filtro: Filtro, limite = LIMITE) => {
   const { response } = await listProducts({
@@ -76,11 +69,16 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
       collections: [] as HttpTypes.StoreCollection[],
       count: 0,
     })),
-    listProducts({ countryCode: locale, queryParams: { limit: 100, order: "-created_at" } }).catch(() => ({
-      response: { products: [] as HttpTypes.StoreProduct[], count: 0 },
-    })),
+    // Con sus categorías, para los carruseles «Destacados en …» (hasta 200 productos)
+    Promise.all(
+      [1, 2].map((pagina) =>
+        listProducts({ countryCode: locale, pageParam: pagina, queryParams: { limit: 100, order: "-created_at", fields: CAMPOS_CON_CATEGORIAS } as never })
+          .then((r) => r.response.products)
+          .catch(() => [] as HttpTypes.StoreProduct[])
+      )
+    ),
   ])
-  const todos = (todosResp as { response: { products: HttpTypes.StoreProduct[] } }).response.products
+  const todos = [...new Map(todosResp.flat().map((p) => [p.id, p])).values()]
   const tipo = (p: HttpTypes.StoreProduct) => tipoFicha(p as never)
   const sePuedeComprar = (p: HttpTypes.StoreProduct) =>
     precioMinimo(p) !== null || (p.metadata as Record<string, unknown> | null)?.archivo_gratis === true
@@ -106,14 +104,16 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
   // Más vendidos y las categorías se piden en paralelo (auditoría Thermos)
   const masVendidos = cols.collections.find((c) => c.handle === "mas-vendidos")
   const todas = [...cats.categories, ...cats.parentCategories]
-  const conCategoria = ["Máquinas y equipos", "Herramientas y componentes", "Materiales y consumibles", "Diseños CNC", "Productos"]
-    .map((nombre) => todas.find((x) => normaliza(x.name) === normaliza(nombre)))
-    .filter((c): c is NonNullable<typeof c> => !!c)
-  // Para los «Destacados en …» se piden más productos por categoría (48) y de
-  // ahí se escogen al azar con ventaja para patrocinados y talleres destacados.
-  const [vendidos, porCategoria, deTemporada, mapa, pagados] = await Promise.all([
+  // Los «Destacados en …» salen de las categorías que sí tienen productos
+  // (1 dic 2026: con 5 nombres fijos no salía ninguno) y se ordenan al azar
+  // con ventaja para patrocinados y talleres destacados.
+  const grupos = categoriasConProductos(
+    todos.filter((p) => tipo(p) !== "fisico" || sePuedeComprar(p)) as (HttpTypes.StoreProduct & { id: string })[],
+    todas as never,
+    { min: MIN_FILA, max: 6 }
+  )
+  const [vendidos, deTemporada, mapa, pagados] = await Promise.all([
     masVendidos ? traer(locale, { collection_id: masVendidos.id }) : Promise.resolve([] as HttpTypes.StoreProduct[]),
-    Promise.all(conCategoria.map((c) => traer(locale, { category_id: collectCategorySubtreeIds(c) }, 48).catch(() => [] as HttpTypes.StoreProduct[]))),
     temporada?.busqueda
       ? listProducts({ countryCode: locale, queryParams: { q: temporada.busqueda, limit: 24 } as never })
           .then((r) => r.response.products.filter(sePuedeComprar))
@@ -124,7 +124,7 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
   ])
 
   // Señales reales de cada producto para el orden de «Destacados»
-  const candidatos = [...new Map([...todos, ...porCategoria.flat(), ...vendidos, ...deTemporada].map((p) => [p.id, p])).values()]
+  const candidatos = [...new Map([...todos, ...vendidos, ...deTemporada].map((p) => [p.id, p])).values()]
   const calificaciones = await promediosDeProductos(candidatos.map((p) => p.id))
   const talleresPagados = new Set(pagados.talleres)
   const productosPagados = new Set(pagados.productos)
@@ -198,12 +198,12 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
   // Carruseles por categoría (1 dic 2026): lo destacado de cada una, al azar.
   // Van después de las filas por tipo (diseños, CAM, 3D) para no dejarlas
   // sin productos: cada producto sale una sola vez en la portada.
-  conCategoria.forEach((c, i) =>
+  grupos.forEach((g) =>
     filas.push({
-      titulo: c.name,
+      titulo: String(g.categoria.name),
       antes: "Destacados en",
-      href: `/categories/${c.handle}`,
-      productos: destacar(porCategoria[i].filter((p) => tipo(p) !== "fisico" || sePuedeComprar(p))),
+      href: `/categories/${g.categoria.handle}`,
+      productos: destacar(g.productos),
     })
   )
   filas.push({

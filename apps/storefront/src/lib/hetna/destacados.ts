@@ -103,3 +103,47 @@ export function ordenarDestacados<T>(items: T[], senales: (x: T) => Senales, aza
     .sort((a, b) => (a.pat === b.pat ? b.k - a.k : a.pat ? -1 : 1))
     .map((e) => e.x)
 }
+
+type Cat = { id: string; name?: string | null; handle?: string | null; parent_category_id?: string | null }
+type ConCategorias = { id: string; categories?: Cat[] | null }
+
+/**
+ * Las categorías que de verdad tienen productos, para armar un carrusel por
+ * cada una (antes eran 5 nombres fijos y casi ningún producto estaba en
+ * ellas, así que no salía ninguno). Un producto cuenta en su categoría y en
+ * las de arriba. Gana la que más productos tiene; se salta la que repite casi
+ * los mismos productos de una ya escogida (una subcategoría que es toda su
+ * categoría madre, por ejemplo).
+ */
+export function categoriasConProductos<P extends ConCategorias>(
+  productos: P[],
+  todas: Cat[],
+  { min = 6, max = 6 }: { min?: number; max?: number } = {}
+): { categoria: Cat; productos: P[] }[] {
+  const porId = new Map(todas.map((c) => [c.id, c]))
+  const grupos = new Map<string, { categoria: Cat; productos: P[] }>()
+  for (const p of productos) {
+    const vistas = new Set<string>()
+    for (const c0 of p.categories || []) {
+      let c: Cat | undefined = porId.get(c0.id) || c0
+      for (let n = 0; c && n < 6 && !vistas.has(c.id); n++) {
+        vistas.add(c.id)
+        const g = grupos.get(c.id) || { categoria: c, productos: [] }
+        g.productos.push(p)
+        grupos.set(c.id, g)
+        c = c.parent_category_id ? porId.get(c.parent_category_id) : undefined
+      }
+    }
+  }
+  const elegidas: { categoria: Cat; productos: P[] }[] = []
+  for (const g of [...grupos.values()].filter((x) => x.productos.length >= min && x.categoria.name && x.categoria.handle).sort((a, b) => b.productos.length - a.productos.length)) {
+    const ids = new Set(g.productos.map((p) => p.id))
+    const repetida = elegidas.some((e) => {
+      const comunes = e.productos.filter((p) => ids.has(p.id)).length
+      return comunes >= 0.8 * Math.min(ids.size, e.productos.length)
+    })
+    if (!repetida) elegidas.push(g)
+    if (elegidas.length >= max) break
+  }
+  return elegidas
+}

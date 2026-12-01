@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { handlesDeLigas, ordenarDestacados, pesoTaller, puntos, tallerPagoDestacado, type Senales } from "./destacados"
+import { categoriasConProductos, handlesDeLigas, ordenarDestacados, pesoTaller, puntos, tallerPagoDestacado, type Senales } from "./destacados"
 
 const base: Senales = { patrocinado: false, pesoTaller: 0, rebaja: 0, pocas: false, envioGratis: false, nuevo: false }
 
@@ -38,4 +38,24 @@ test("más puntos → adelante más seguido, pero hay variedad", () => {
   }
   assert.ok(primero > 2000 * 0.4, `primero ${primero}`)
   assert.ok(primero < 2000, "no siempre el mismo")
+})
+
+test("categorías que sí tienen productos", () => {
+  const todas = [
+    { id: "a", name: "Impresión 3D", handle: "impresion-3d" },
+    { id: "a1", name: "Figuras", handle: "figuras", parent_category_id: "a" },
+    { id: "b", name: "Corte láser", handle: "corte-laser" },
+    { id: "c", name: "Vacía", handle: "vacia" },
+  ]
+  const P = (id: string, cats: string[]) => ({ id, categories: cats.map((c) => ({ id: c })) })
+  const productos = [
+    ...Array.from({ length: 7 }, (_, i) => P(`f${i}`, ["a1"])),
+    ...Array.from({ length: 6 }, (_, i) => P(`l${i}`, ["b"])),
+    P("x", ["a"]),
+    P("sin", []),
+  ]
+  const r = categoriasConProductos(productos, todas)
+  // «Impresión 3D» (8: sus 7 figuras + 1) gana; «Figuras» repite casi lo mismo y se salta
+  assert.deepEqual(r.map((g) => g.categoria.handle), ["impresion-3d", "corte-laser"])
+  assert.equal(r[0].productos.length, 8)
 })
