@@ -175,10 +175,10 @@ export type ResultadoAdorno = { piezas: PiezaAdorno[]; dibujo: Dibujo; ancho: nu
 
 /** Texto a contornos dentro de la caja `z` (centrado), del tamaño más grande que quepa. */
 /**
- * Texto para cortar de lado a lado: letras engrosadas `engrosa` mm por lado (los trazos delgados
- * de la cursiva se quiebran en MDF), con los huecos de las letras respetados, y el renglón base
- * (la mediana del pie de las letras grandes, sin las colas de la p o la j) para apoyarlas en un riel.
- * La caja se achica lo que se engrosa: el texto ya engrosado cabe en ella.
+ * Texto para cortar de lado a lado: letras engrosadas hasta `engrosa` mm por lado, sólo las de trazo
+ * delgado (los trazos delgados de la cursiva se quiebran en MDF), con los huecos de las letras
+ * respetados, y el renglón base (la mediana del pie de las letras grandes, sin las colas de la p o la
+ * j) para apoyarlas en un riel. La caja se achica `engrosa` (el tope): el texto engrosado cabe en ella.
  */
 export function textoCalado(fuente: Fuente, texto: string, z: Zona, engrosa: number): { letras: P[][]; base: number; alto: number; ancho: number; faltan: string[] } {
   const zi = { x0: z.x0 + engrosa, x1: z.x1 - engrosa, y0: z.y0 + engrosa, y1: z.y1 - engrosa }
@@ -196,15 +196,25 @@ export function textoCalado(fuente: Fuente, texto: string, z: Zona, engrosa: num
   const apoyo = (y: number) => grandes.filter((g) => Math.abs(g.pie - y) <= tol)
   const peso = (y: number) => [apoyo(y).length, apoyo(y).reduce((s, g) => s + g.a, 0)]
   const base = grandes.length ? grandes.map((g) => g.pie).reduce((m, y) => { const [n1, a1] = peso(y), [n0, a0] = peso(m); return n1 > n0 || (n1 === n0 && a1 > a0) ? y : m }) : ct.y0
-  // sólo se rellena un hueco de letra en el que el láser no cabe (menos de ~1.2 mm de ancho): los de
-  // la a, la e y la o se cortan, si no la letra se vuelve una mancha y no se lee
-  // sólo se engruesa lo que haga falta: una letra de trazo grueso (Anton, Cinzel) no lo necesita, y
-  // engrosarla le cierra los huecos (el trazo medio es ~2 × área / perímetro)
+  // una letra de trazo grueso (Anton) no se engruesa: no lo necesita y se le cierran los huecos (el
+  // trazo medio es ~2 × área / perímetro). Las demás sí, aunque su trazo medio sea bueno: las uniones
+  // delgadas de una cursiva (Lobster) se quiebran
   const per = crudas.reduce((t, c) => t + c.reduce((u, q, i) => u + Math.hypot(c[(i + 1) % c.length][0] - q[0], c[(i + 1) % c.length][1] - q[1]), 0), 0)
   const trazo = per > 0 ? (2 * crudas.reduce((t, c) => t + area(c), 0)) / per : 0
-  const eng = Math.max(0, Math.min(engrosa, (1.6 - trazo) / 2))
-  const letras = (eng > 0.05 ? desplazarC(crudas, eng) : crudas).filter((c) => area(c) > 0 || desplazarC([[...c].reverse()], -0.6).some((h) => area(h) > 0.05))
-  return { letras, base, alto: txt.alto + 2 * engrosa, ancho: ct.x1 - ct.x0 + 2 * engrosa, faltan: letrasQueFaltan(fuente, texto) }
+  const eng = trazo >= 2.4 ? 0 : engrosa
+  // sólo se rellena un hueco de letra en el que el láser no cabe (menos de ~1.2 mm de ancho): los de
+  // la a, la e y la o se cortan, si no la letra se vuelve una mancha y no se lee
+  const cabeLaser = (hueco: P[]) => desplazarC([[...hueco].reverse()], -0.6).some((h) => area(h) > 0.05)
+  let letras = (eng > 0.05 ? desplazarC(crudas, eng) : crudas).filter((c) => area(c) > 0 || cabeLaser(c))
+  // al engrosar, el hueco de una letra chica (la e de Lobster) se cierra: se vuelve a abrir con lo
+  // más que se pueda achicar sin bajar de lo que corta el láser (la pared de ese lado queda como venía)
+  if (eng > 0.05) {
+    const nucleos = crudas.filter((c) => area(c) < 0).map((c) => [...c].reverse())
+      .map((h) => [eng, eng / 2, 0].map((d) => (d ? desplazarC([h], -d) : [h])).find((n) => n.some((x) => cabeLaser([...x].reverse()))) || [])
+      .flat()
+    if (nucleos.length) letras = restarC(letras, nucleos)
+  }
+  return { letras, base, alto: txt.alto + 2 * eng, ancho: ct.x1 - ct.x0 + 2 * eng, faltan: letrasQueFaltan(fuente, texto) }
 }
 
 /** Caracteres invisibles: los de formato (unidores, marcas de dirección, guion suave…) y los selectores de variación de los emojis. */
@@ -470,7 +480,7 @@ export function hacerCalado(fuente: Fuente, nombre: string, o: OpcionesCalado): 
     // (en el corazón o la huella, a media altura es más ancho que arriba: medido sólo ahí, el nombre
     // se salía de la silueta y quedaba mocho)
     const ah = renglones.length > 1 || (o.marco !== "aro" && o.marco !== "corona") ? Math.min(anchoHueco(c.y0), anchoHueco(c.y1), anchoHueco((c.y0 + c.y1) / 2)) : anchoHueco(yN)
-    // (textoCalado ya achica la caja lo que engrosa)
+    // (textoCalado ya achica la caja lo que puede engrosar)
     const caja = { x0: -ah / 2 - w * 0.6, x1: ah / 2 + w * 0.6, y0: c.y0 - engrosa, y1: c.y1 + engrosa }
     const tc = textoCalado(fuente, t, caja, engrosa)
     faltan.push(...tc.faltan)

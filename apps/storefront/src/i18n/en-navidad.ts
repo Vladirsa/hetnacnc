@@ -363,6 +363,7 @@ export const EN_NAVIDAD: Record<string, string> = {
   "Reglas escolares con nombre para láser: milímetros y centímetros exactos, una por alumno, con barreno. Regreso a clases. DXF y SVG gratis.": "School rulers with names for laser: exact millimeters and centimeters, one per student, with a hole. Back to school. Free DXF and SVG.",
   "¿No tienes láser? Cómpralo hecho con tu nombre": "No laser? Buy it made with your name",
   "Así se corta tu adorno": "This is how your ornament is cut",
+  "Tu apellido": "Your last name",
   "Cargando vista previa…": "Loading preview…",
   "No se pudo cargar la vista previa.": "The preview could not be loaded.",
   "Nombre o apellido": "Name or last name",

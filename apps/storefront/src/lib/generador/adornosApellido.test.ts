@@ -5,8 +5,11 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
 
+import { LETRAS_PERSONALIZADO } from "@/lib/impresion/personalizados-laser"
+import { area } from "./poligonos"
 import { ADORNO_INICIO, ADORNOS_CALADO, CALADO_INICIO, FORMAS_ADORNO, MARCOS_CALADO, hacerAdornos } from "./adornosApellido"
 import { desplazarC, exteriores } from "./navidad2d"
+import { FUENTES } from "./fuentes"
 
 const DIR = process.env.FUENTES_DIR || ""
 const rutaDe = (id: string, peso = 400) => join(DIR, id, "files", `${id}-latin-${peso}-normal.woff`)
@@ -54,8 +57,9 @@ test("sin apellidos o con medidas raras avisa en vez de hacer una pieza", { skip
 })
 
 test("calado: cada marco con cada adorno sale de una sola pieza, con nombres cursivos o de molde", { skip: !hay }, () => {
-  for (const [id, peso] of [["pacifico", 400], ["anton", 400]] as [string, number][]) {
-    const f = fuente(id, peso)
+  // (las letras que se venden y Anton, que sigue en la herramienta)
+  for (const id of [...LETRAS_PERSONALIZADO.map((l) => l.id), "anton"]) {
+    const f = fuente(id, FUENTES.find((x) => x.id === id)!.peso)
     for (const m of MARCOS_CALADO)
       for (const a of ADORNOS_CALADO)
         for (const ancho of [70, 120]) {
@@ -117,5 +121,19 @@ test("adornos: un nombre sólo de emojis se salta con aviso y los demás sí sal
     assert.equal(r.piezas.length, 2)
     assert.ok(r.avisos.some((a) => /Se saltaron.*🎉/.test(a)))
     assert.ok(hacerAdornos(f, ["🎉"], ADORNO_INICIO, calado).errores.length)
+  }
+})
+
+test("calado: la a, la e y la o conservan su hueco (si no, la letra es una mancha)", { skip: !hay }, () => {
+  for (const l of LETRAS_PERSONALIZADO) {
+    const f = fuente(l.id, FUENTES.find((x) => x.id === l.id)!.peso)
+    // (a 7 cm en el corazón o la huella el nombre queda más chico: ahí se mide a 9 cm)
+    for (const [marco, ancho] of [["aro", 70], ["corazon", 90], ["huella", 90]] as const) {
+      const sin = hacerAdornos(f, ["I"], { ...ADORNO_INICIO, ancho }, { ...CALADO_INICIO, marco, adorno: "ninguno" }).piezas[0]
+      const con = hacerAdornos(f, ["Ieo"], { ...ADORNO_INICIO, ancho }, { ...CALADO_INICIO, marco, adorno: "ninguno" }).piezas[0]
+      const huecos = (p: { corte: [number, number][][] }) => p.corte.filter((c) => area(c) < -2).length
+      // "Ieo" trae al menos dos huecos más que "I" sola (la e y la o)
+      assert.ok(huecos(con) >= huecos(sin) + 2, `${l.id} ${marco} ${ancho}: ${huecos(con)} vs ${huecos(sin)}`)
+    }
   }
 })

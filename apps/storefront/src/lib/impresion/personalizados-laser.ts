@@ -71,3 +71,18 @@ export function idDeOpcion<T extends { id: string; nombre: string }>(lista: T[],
   const v = valor.trim().toLowerCase()
   return lista.find((x) => x.id.toLowerCase() === v || x.nombre.toLowerCase() === v)?.id
 }
+
+/**
+ * El ancho en mm del adorno de la variante elegida (para la vista previa de la ficha), o null si el
+ * producto no es este adorno. Lo toma de `metadata.parametros.ancho` (lo pone el sembrado) o, si
+ * falta, del tamaño del catálogo con el mismo título.
+ */
+export function anchoAdornoDeVariante(
+  metaProducto: Record<string, unknown>,
+  variante: { title?: string | null; metadata?: Record<string, unknown> | null } | undefined,
+): number | null {
+  if (metaProducto.personalizado_laser !== true || metaProducto.herramienta_url !== ADORNO_CALADO_PERSONALIZADO.herramienta) return null
+  const p = variante?.metadata?.parametros as { ancho?: unknown } | undefined
+  const a = Number(p?.ancho) || ADORNO_CALADO_PERSONALIZADO.tamanos.find((t) => t.valor === variante?.title)?.ancho
+  return a && a >= 50 && a <= 400 ? a : ADORNO_CALADO_PERSONALIZADO.tamanos[0].ancho
+}
