@@ -224,9 +224,9 @@ export function GeneradorModelos3D({ inicial }: { inicial?: string } = {}) {
                         max={p.max}
                         step={paso}
                         onChange={(e) => setValores({ ...valores, [p.k]: Number(e.target.value) })}
-                        className="w-[76px] rounded-[6px] border border-[#E7E4DC] px-2 py-0.5 text-right text-[13px]"
-                        // Fondo y letra fijos: dentro del estudio oscuro (.tema-estudio) el texto salía blanco sobre blanco
-                        style={{ background: "#1C2431", color: "#E6EBF2", borderColor: "#2B3648" }}
+                        // Fondo y letra del estudio oscuro (dentro de .tema-estudio el texto salía blanco sobre blanco);
+                        // con el fondo blanco elegido, tema-claro-estudio.css los aclara
+                        className="w-[76px] rounded-[6px] border border-[#2B3648] bg-[#1C2431] px-2 py-0.5 text-right text-[13px] text-[#E6EBF2]"
                       />
                       <span className="w-6 text-[12px] text-[#6B675C]"><T>{p.unidad ?? "mm"}</T></span>
                     </span>

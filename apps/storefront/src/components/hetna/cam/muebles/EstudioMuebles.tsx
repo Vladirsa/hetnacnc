@@ -522,7 +522,7 @@ export function EstudioMuebles() {
                 </div>
               )}
               {/* viñeta: funde la vista con el resto de la pantalla */}
-              <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at 50% 45%, transparent 58%, #0B0E13 100%)" }} />
+              <div className="vineta-estudio pointer-events-none absolute inset-0" />
 
               {/* cubo de vistas */}
               <CuboVistas actual={vista.cual} elegir={(cual) => setVista((v) => ({ cual, n: v.n + 1 }))} />
@@ -895,6 +895,7 @@ export function EstudioMuebles() {
       )}
 
       <style>{`
+        .vineta-estudio{background:radial-gradient(ellipse at 50% 45%,transparent 58%,#0B0E13 100%)}
         .hs-rango{-webkit-appearance:none;appearance:none;height:2px;border-radius:2px;outline:none;cursor:pointer;background:linear-gradient(90deg,#F07A1A var(--p,0%),rgba(255,255,255,.16) var(--p,0%))}
         .hs-rango::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:14px;height:14px;border-radius:50%;background:#0B0E13;border:2px solid #F07A1A;box-shadow:0 0 0 0 rgba(240,122,26,.35);transition:box-shadow .15s}
         .hs-rango::-moz-range-thumb{width:10px;height:10px;border-radius:50%;background:#0B0E13;border:2px solid #F07A1A}

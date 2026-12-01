@@ -10,6 +10,7 @@ import { type Difusion, type Estilo, type OpcionesGrabado, aGris, cobertura, gra
 
 const LIMITE = 20 * 1024 * 1024
 const MAX_PX = 25_000_000 // imagen final
+const MAX_PX_BOCETO = 12_000_000 // el boceto a lápiz usa varias capas: con más, el navegador se queda sin memoria
 const MAX_VISTA = 1_200_000 // vista previa
 const DPIS = [127, 254, 318, 423, 508]
 const ESTILOS: { id: Estilo; nombre: string }[] = [
@@ -124,7 +125,7 @@ export function GeneradorGrabado({ cabecera }: { cabecera?: React.ReactNode }) {
   const W = Math.max(1, Math.round(anchoMM * pxmm))
   const H = Math.max(1, Math.round(altoMM * pxmm))
   const tamOk = anchoMM > 0 && anchoMM <= 2000
-  const muyGrande = W * H > MAX_PX
+  const muyGrande = W * H > (estilo === "boceto" ? MAX_PX_BOCETO : MAX_PX)
 
   const opciones = (escala: number): OpcionesGrabado => ({
     ...aj,
@@ -173,7 +174,7 @@ export function GeneradorGrabado({ cabecera }: { cabecera?: React.ReactNode }) {
       const h = Math.max(1, Math.round(H * k))
       const g = grisDe(img, w, h)
       if (g && lienzo.current) {
-        const r = grabar(g, w, h, opciones(k))
+        const r = grabar(g, w, h, opciones(k), String(version))
         pintar(lienzo.current, r, w, h)
         setInfo({ cobertura: cobertura(r), reducida: k < 1 })
       }
@@ -190,14 +191,20 @@ export function GeneradorGrabado({ cabecera }: { cabecera?: React.ReactNode }) {
     if (!img || !tamOk || muyGrande) return
     setPreparando(true)
     window.setTimeout(() => {
-      const g = grisDe(img, W, H)
-      if (!g) return setPreparando(false)
-      const c = document.createElement("canvas")
-      pintar(c, grabar(g, W, H, opciones(1)), W, H)
-      c.toBlob(async (b) => {
-        if (b) listo(pngConDPI(new Uint8Array(await b.arrayBuffer()), dpi))
+      try {
+        const g = grisDe(img, W, H)
+        if (!g) return setPreparando(false)
+        const c = document.createElement("canvas")
+        pintar(c, grabar(g, W, H, opciones(1)), W, H)
+        c.toBlob(async (b) => {
+          if (b) listo(pngConDPI(new Uint8Array(await b.arrayBuffer()), dpi))
+          setPreparando(false)
+        }, "image/png")
+      } catch {
+        // (sin memoria con una imagen muy grande: que los botones no se queden apagados)
         setPreparando(false)
-      }, "image/png")
+        setError("No alcanzó la memoria del navegador para esta imagen. Baja el tamaño o la resolución.")
+      }
     }, 50)
   }
   const bajarPNG = () => final((png) => bajar(`${archivo}.png`, new Blob([png.buffer as ArrayBuffer], { type: "image/png" })))

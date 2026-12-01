@@ -139,20 +139,130 @@ function semitono(g: Float32Array, w: number, h: number, celda: number): Uint8Ar
   return out
 }
 
-// Boceto a lápiz: sobreexposición de la imagen contra su negativo desenfocado
-function boceto(g: Float32Array, w: number, h: number): Float32Array {
-  const neg = new Float32Array(g.length)
-  for (let i = 0; i < g.length; i++) neg[i] = 255 - g[i]
-  const r = Math.max(2, Math.round(Math.min(w, h) / 120))
-  const b = desenfocar(neg, w, h, r)
-  const out = new Float32Array(g.length)
-  for (let i = 0; i < g.length; i++) out[i] = Math.min(255, (g[i] * 255) / Math.max(1, 255 - b[i]))
-  return out
+// Desenfoque gaussiano aproximado (tres pasadas de caja)
+function gauss(g: Float32Array, w: number, h: number, sigma: number): Float32Array {
+  const r = Math.max(1, Math.round(Math.sqrt((12 * sigma * sigma) / 3 + 1) / 2 - 0.5))
+  return desenfocar(desenfocar(desenfocar(g, w, h, r), w, h, r), w, h, r)
+}
+
+function percentil(g: Float32Array, p: number): number {
+  const hist = new Uint32Array(256)
+  for (let i = 0; i < g.length; i++) hist[Math.max(0, Math.min(255, g[i] | 0))]++
+  let n = 0
+  const lim = g.length * p
+  for (let i = 0; i < 256; i++) {
+    n += hist[i]
+    if (n >= lim) return i
+  }
+  return 255
+}
+
+// Ruido suave y fijo (misma semilla: la vista previa y la descarga salen iguales)
+function ruidoSuave(w: number, h: number, r: number): Float32Array {
+  let s = 7
+  const n = new Float32Array(w * h)
+  for (let i = 0; i < n.length; i++) n[i] = (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff
+  const b = gauss(n, w, h, r)
+  let mn = Infinity
+  let mx = -Infinity
+  for (let i = 0; i < b.length; i++) {
+    if (b[i] < mn) mn = b[i]
+    if (b[i] > mx) mx = b[i]
+  }
+  for (let i = 0; i < b.length; i++) b[i] = (b[i] - mn) / (mx - mn || 1) - 0.5
+  return b
+}
+
+// Boceto a lápiz, en cuatro capas:
+// 1) contraste por zonas, para que caras y cabello tengan detalle aunque la foto sea plana u oscura;
+// 2) líneas de contorno (diferencia de gaussianas con umbral suave);
+// 3) el tono de lápiz clásico (la imagen contra su negativo desenfocado);
+// 4) sombra rayada a 45° (y cruzada en lo más oscuro) sólo donde la foto es oscura: lo claro queda
+//    en blanco, como en un dibujo. Todas las medidas van en proporción al tamaño de la imagen, así
+//    la vista previa (reducida) y la descarga se ven igual.
+function boceto(g0: Float32Array, w: number, h: number): Float32Array {
+  const lado = Math.min(w, h)
+  // (las capas 1 a 3 en su función: lo intermedio se suelta al terminarla y la memoria no se junta)
+  const loc = contrasteZonas(g0, w, h, lado)
+  const lin = lineasContorno(loc, w, h, lado)
+  const tonoLapiz = sobreexponer(loc, w, h, lado)
+  const sp = Math.max(2.5, lado / 200) // rayas de al menos 2.5 px para que el láser las marque
+  const tono = gauss(loc, w, h, Math.max(1, sp * 0.6))
+  const nz = ruidoSuave(w, h, Math.max(3, sp * 2.5))
+  const paso = sp * Math.SQRT2
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x
+      const d = Math.min(1, Math.max(0, (0.72 - tono[i] / 255) / 0.62)) ** 1.1
+      const r1 = Math.abs((((x + y) / paso + nz[i] * 0.35) % 1) - 0.5) * 2
+      const r2 = Math.abs((((x - y + 100000) / paso + nz[i] * 0.35) % 1) - 0.5) * 2
+      let s = 255
+      if (r1 < d) s = Math.min(s, 255 * (r1 / Math.max(0.01, d)) ** 0.7)
+      const d2 = Math.max(0, d - 0.5) * 2
+      if (r2 < d2) s = Math.min(s, 255 * (r2 / Math.max(0.01, d2)) ** 0.7)
+      s = 255 - (255 - s) * 0.8
+      lin[i] = Math.min(lin[i], tonoLapiz[i], s) // (el resultado se escribe sobre las líneas)
+    }
+  }
+  return lin
+}
+
+// 1) contraste por zonas, sobre la foto con el histograma estirado
+function contrasteZonas(g0: Float32Array, w: number, h: number, lado: number): Float32Array {
+  const N = g0.length
+  const lo = percentil(g0, 0.01)
+  const hi = percentil(g0, 0.99)
+  const g = new Float32Array(N)
+  for (let i = 0; i < N; i++) g[i] = Math.max(0, Math.min(255, ((g0[i] - lo) * 255) / Math.max(1, hi - lo)))
+  const R = Math.max(4, lado / 14)
+  const m = gauss(g, w, h, R)
+  const cuad = new Float32Array(N)
+  for (let i = 0; i < N; i++) cuad[i] = g[i] * g[i]
+  const m2 = gauss(cuad, w, h, R)
+  for (let i = 0; i < N; i++) {
+    const sd = Math.sqrt(Math.max(0, m2[i] - m[i] * m[i]))
+    g[i] = Math.max(0, Math.min(255, 0.4 * g[i] + 0.6 * (128 + ((g[i] - m[i]) * 60) / (sd + 18))))
+  }
+  return g
+}
+
+// 2) líneas de contorno: diferencia de gaussianas sobre la foto suavizada (sin pecas ni poros),
+//    con umbral suave para que salgan como trazo de lápiz y no como manchas negras
+function lineasContorno(loc: Float32Array, w: number, h: number, lado: number): Float32Array {
+  const liso = gauss(loc, w, h, Math.max(1, lado / 350))
+  const sg = Math.max(0.8, lado / 700)
+  const a = gauss(liso, w, h, sg)
+  const b = gauss(liso, w, h, sg * 1.6)
+  for (let i = 0; i < a.length; i++) {
+    const d = a[i] - 0.99 * b[i]
+    a[i] = d >= -1 ? 255 : Math.max(40, 255 * (1 + Math.tanh(0.3 * (d + 1))))
+  }
+  return a
+}
+
+// 3) tono de lápiz: la imagen contra su negativo desenfocado, un poco más cargado en lo oscuro
+function sobreexponer(loc: Float32Array, w: number, h: number, lado: number): Float32Array {
+  const neg = new Float32Array(loc.length)
+  for (let i = 0; i < loc.length; i++) neg[i] = 255 - loc[i]
+  const bn = gauss(neg, w, h, Math.max(2, lado / 110))
+  for (let i = 0; i < loc.length; i++) bn[i] = 255 * Math.pow(Math.min(255, (loc[i] * 255) / Math.max(1, 255 - bn[i])) / 255, 1.8)
+  return bn
+}
+
+// El boceto sólo depende de la foto y del tamaño: la vista previa guarda el último con la clave que
+// le da la herramienta (foto y tamaño), así mover brillo, contraste o gamma no lo vuelve a dibujar
+// (en un celular lento cada ajuste tardaba segundos)
+let ultimoBoceto: { clave: string; r: Float32Array } | null = null
+function bocetoGuardado(g: Float32Array, w: number, h: number, clave: string): Float32Array {
+  if (ultimoBoceto?.clave !== clave) ultimoBoceto = { clave, r: boceto(g, w, h) }
+  return ultimoBoceto.r
 }
 
 // Resultado en gris 0–255 (0 = quemar a fondo)
-export function grabar(gris: Float32Array, w: number, h: number, o: OpcionesGrabado): Uint8Array {
-  const base = o.estilo === "boceto" ? boceto(gris, w, h) : gris
+// `claveBoceto` (foto y tamaño): sólo la vista previa la pasa y guarda el boceto; la descarga, de
+// hasta 12 MP, no se queda en memoria
+export function grabar(gris: Float32Array, w: number, h: number, o: OpcionesGrabado, claveBoceto?: string): Uint8Array {
+  const base = o.estilo === "boceto" ? (claveBoceto ? bocetoGuardado(gris, w, h, `${claveBoceto}|${w}x${h}`) : boceto(gris, w, h)) : gris
   const g = ajustar(base, w, h, o)
   if (o.estilo === "tramado") return tramar(g, w, h, o.difusion)
   if (o.estilo === "semitono") return semitono(g, w, h, o.semitono)

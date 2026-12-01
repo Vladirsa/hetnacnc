@@ -494,12 +494,7 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
         )}
         <div
           ref={cajaRef}
-          className={`${pestana === "plano" ? "" : "hidden"} relative flex-1 cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing`}
-          style={{
-            backgroundColor: "#0B0F15",
-            backgroundImage: "linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px)",
-            backgroundSize: "24px 24px",
-          }}
+          className={`${pestana === "plano" ? "" : "hidden"} hoja-estudio relative flex-1 cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing`}
           onPointerDown={(e) => {
             ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
             punteros.current.set(e.pointerId, { x: e.clientX, y: e.clientY })

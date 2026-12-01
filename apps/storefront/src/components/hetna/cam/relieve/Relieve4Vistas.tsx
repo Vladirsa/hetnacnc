@@ -4,6 +4,8 @@
 // Frontal, Derecha (ortogonales) y Perspectiva (se gira con el ratón). Con
 // "una vista" sólo la perspectiva, a pantalla completa. Ejes: X ancho, Y fondo, Z alto.
 import { useEffect, useRef } from "react"
+import { temaClaro } from "@/lib/hetna/tema-estudio"
+import { alCambiarTema } from "@/lib/hetna/tema-escena"
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
@@ -65,7 +67,8 @@ export default function Relieve4Vistas({ malla, espesor, cuatro }: { malla: Mall
       for (const [cam, x, y, vw, vh] of vistas) {
         r.setViewport(x, y, vw, vh)
         r.setScissor(x, y, vw, vh)
-        r.setClearColor(cam === s.persp ? 0x0f151e : 0x121a26)
+        // fondo blanco o negro según el botón de la barra
+        r.setClearColor(temaClaro() ? (cam === s.persp ? 0xf4f2ec : 0xebe7de) : cam === s.persp ? 0x0f151e : 0x121a26)
         if (cam instanceof THREE.PerspectiveCamera) {
           cam.aspect = vw / Math.max(1, vh)
           cam.updateProjectionMatrix()
@@ -83,8 +86,10 @@ export default function Relieve4Vistas({ malla, espesor, cuatro }: { malla: Mall
       }
     }
     cuadro()
+    const quitarTema = alCambiarTema(() => st.current && (st.current.sucio = true))
     return () => {
       vivo = false
+      quitarTema()
       ro.disconnect()
       ctl.dispose()
       r.dispose()

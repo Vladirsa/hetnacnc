@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
@@ -40,6 +41,7 @@ export default function Partir3DVista({ modelo, piezas, cortes, marcas = [], mod
     if (!el) return
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(0x0f151e)
+    pintarEscena(scene) // fondo blanco o negro según el botón de la barra
     const camera = new THREE.PerspectiveCamera(40, Math.max(1, el.clientWidth) / alto, 0.5, 50000)
     const renderer = new THREE.WebGLRenderer({ antialias: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
@@ -97,7 +99,12 @@ export default function Partir3DVista({ modelo, piezas, cortes, marcas = [], mod
     renderer.domElement.addEventListener("pointerup", alSubir)
 
     estado.current = { scene, camera, grupo, render, tam: 0, listo: false, blanco: null }
+    const quitarTema = alCambiarTema(() => {
+      pintarEscena(scene)
+      render()
+    })
     return () => {
+      quitarTema()
       obs.disconnect()
       renderer.domElement.removeEventListener("pointerdown", alBajar)
       renderer.domElement.removeEventListener("pointerup", alSubir)

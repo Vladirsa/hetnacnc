@@ -9,6 +9,7 @@
 // la pestaña (three.js pesa ~150 kB).
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useRef, useState } from "react"
+import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
@@ -170,6 +171,9 @@ export default function Piezas3D({ svg, espesor }: { svg: string; espesor: numbe
     piso.receiveShadow = true
     escena.add(piso)
     escena.add(new THREE.GridHelper(Math.ceil(lado * 2), 30, 0x2e3a4e, 0x1a2230))
+    // fondo blanco o negro según el botón de la barra
+    pintarEscena(escena)
+    const quitarTema = alCambiarTema(() => pintarEscena(escena))
     luz.position.set(lado * 0.6, lado * 1.4, lado * 0.9)
     const sc = luz.shadow.camera
     sc.left = sc.bottom = -lado
@@ -205,6 +209,7 @@ export default function Piezas3D({ svg, espesor }: { svg: string; espesor: numbe
     animar()
 
     return () => {
+      quitarTema()
       cancelAnimationFrame(cuadro)
       obs.disconnect()
       controles.dispose()
