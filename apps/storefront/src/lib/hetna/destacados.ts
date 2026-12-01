@@ -140,8 +140,23 @@ export function categoriasConProductos<P extends ConCategorias>(
       }
     }
   }
+  const validas = [...grupos.values()].filter((x) => x.productos.length >= min && x.categoria.name && x.categoria.handle && !esGenerica(x.categoria))
+  // Si una subcategoría ya alcanza para su propio carrusel, se usa ella y no la
+  // categoría madre («Servicios» juntaba Impresión 3D y todas las piezas, y
+  // dejaba sin productos a las filas de abajo).
+  // Si la subcategoría es casi toda la madre (80 % o más), se queda la madre,
+  // que tiene mejor nombre, y la regla de abajo salta la subcategoría.
+  const madres = new Set<string>()
+  for (const g of validas) {
+    let c = g.categoria.parent_category_id ? porId.get(g.categoria.parent_category_id) : undefined
+    for (let n = 0; c && n < 6; n++) {
+      const total = grupos.get(c.id)?.productos.length || 0
+      if (g.productos.length < 0.8 * total) madres.add(c.id)
+      c = c.parent_category_id ? porId.get(c.parent_category_id) : undefined
+    }
+  }
   const elegidas: { categoria: Cat; productos: P[] }[] = []
-  for (const g of [...grupos.values()].filter((x) => x.productos.length >= min && x.categoria.name && x.categoria.handle && !esGenerica(x.categoria)).sort((a, b) => b.productos.length - a.productos.length)) {
+  for (const g of validas.filter((x) => !madres.has(x.categoria.id)).sort((a, b) => b.productos.length - a.productos.length)) {
     const ids = new Set(g.productos.map((p) => p.id))
     const repetida = elegidas.some((e) => {
       const comunes = e.productos.filter((p) => ids.has(p.id)).length
