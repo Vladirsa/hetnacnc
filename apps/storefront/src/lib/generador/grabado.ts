@@ -193,11 +193,9 @@ function boceto(g0: Float32Array, w: number, h: number): Float32Array {
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x
-      // (en los medios tonos claros no se raya: saldrían rayitas sueltas como puntos en la piel)
-      const d0 = Math.min(1, Math.max(0, (0.72 - tono[i] / 255) / 0.62)) ** 1.1
-      const d = d0 < 0.22 ? 0 : (d0 - 0.22) / 0.78
-      const r1 = Math.abs((((x + y) / paso + nz[i] * 1.2) % 1) - 0.5) * 2
-      const r2 = Math.abs((((x - y + 100000) / paso + nz[i] * 1.2) % 1) - 0.5) * 2
+      const d = Math.min(1, Math.max(0, (0.72 - tono[i] / 255) / 0.62)) ** 1.1
+      const r1 = Math.abs((((x + y) / paso + nz[i] * 0.35) % 1) - 0.5) * 2
+      const r2 = Math.abs((((x - y + 100000) / paso + nz[i] * 0.35) % 1) - 0.5) * 2
       let s = 255
       if (r1 < d) s = Math.min(s, 255 * (r1 / Math.max(0.01, d)) ** 0.7)
       const d2 = Math.max(0, d - 0.5) * 2
@@ -228,15 +226,16 @@ function contrasteZonas(g0: Float32Array, w: number, h: number, lado: number): F
   return g
 }
 
-// 2) líneas de contorno: diferencia de gaussianas con umbral suave
+// 2) líneas de contorno: diferencia de gaussianas sobre la foto suavizada (sin pecas ni poros),
+//    con umbral suave para que salgan como trazo de lápiz y no como manchas negras
 function lineasContorno(loc: Float32Array, w: number, h: number, lado: number): Float32Array {
-  // (sigma y umbral para quedarse con contornos y no con los poros de la piel)
-  const sg = Math.max(0.7, lado / 650)
-  const a = gauss(loc, w, h, sg)
-  const b = gauss(loc, w, h, sg * 1.6)
+  const liso = gauss(loc, w, h, Math.max(1, lado / 350))
+  const sg = Math.max(0.8, lado / 700)
+  const a = gauss(liso, w, h, sg)
+  const b = gauss(liso, w, h, sg * 1.6)
   for (let i = 0; i < a.length; i++) {
-    const d = a[i] - 0.985 * b[i]
-    a[i] = d >= -2.5 ? 255 : 255 * (1 + Math.tanh(0.7 * (d + 2.5)))
+    const d = a[i] - 0.99 * b[i]
+    a[i] = d >= -1 ? 255 : Math.max(40, 255 * (1 + Math.tanh(0.3 * (d + 1))))
   }
   return a
 }
