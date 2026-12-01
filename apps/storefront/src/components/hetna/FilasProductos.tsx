@@ -17,6 +17,9 @@ import { temporadaActiva } from "@/lib/hetna/ofertas-temporada"
 import { categoriasConProductos, ordenarDestacados, pesoTaller, tallerPagoDestacado, type Senales } from "@/lib/hetna/destacados"
 import { anunciantesPagados } from "@/lib/publicidad/consultas"
 import { origenDe } from "@/lib/hetna/origen"
+import { memoConVigencia } from "@/lib/hetna/memo-vigencia"
+import { getAuthHeaders } from "@/lib/data/cookies"
+import { idiomaServidor } from "@/i18n/servidor"
 
 const LIMITE = 24
 // Los campos de siempre del listado (lib/data/products.ts) más sus categorías
@@ -56,7 +59,10 @@ const esCreditos = (p: HttpTypes.StoreProduct) => {
   return m.producto_creditos_3d === true || m.producto_creditos_3d === "true"
 }
 
-export const FilasProductos = async ({ locale }: { locale: string }) => {
+// Todo lo que el inicio pide al API, en una sola función para guardarlo en
+// memoria (ver memo-vigencia). El orden al azar NO se guarda: se calcula en
+// cada visita con estos datos.
+const traerDatosPortada = async (locale: string) => {
   const [cats, cols, todosResp] = await Promise.all([
     listCategories({ query: { include_ancestors_tree: true } }).catch(() => ({
       categories: [],
@@ -79,6 +85,40 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
     ),
   ])
   const todos = [...new Map(todosResp.flat().map((p) => [p.id, p])).values()]
+  const sePuedeComprar = (p: HttpTypes.StoreProduct) =>
+    precioMinimo(p) !== null || (p.metadata as Record<string, unknown> | null)?.archivo_gratis === true
+  const temporada = temporadaActiva(locale)
+  const masVendidos = cols.collections.find((c) => c.handle === "mas-vendidos")
+  const [vendidos, deTemporada, mapa, pagados] = await Promise.all([
+    masVendidos ? traer(locale, { collection_id: masVendidos.id }) : Promise.resolve([] as HttpTypes.StoreProduct[]),
+    temporada?.busqueda
+      ? listProducts({ countryCode: locale, queryParams: { q: temporada.busqueda, limit: 24 } as never })
+          .then((r) => r.response.products.filter(sePuedeComprar))
+          .catch(() => [] as HttpTypes.StoreProduct[])
+      : Promise.resolve([] as HttpTypes.StoreProduct[]),
+    vendedoresPorProducto(locale),
+    anunciantesPagados(),
+  ])
+
+  const candidatos = [...new Map([...todos, ...vendidos, ...deTemporada].map((p) => [p.id, p])).values()]
+  const calificaciones = await promediosDeProductos(candidatos.map((p) => p.id))
+  return { cats, todos, masVendidos, vendidos, deTemporada, mapa, pagados, calificaciones }
+}
+
+// Sólo visitantes sin sesión: con sesión, los precios pueden ser del cliente
+// y no se le enseñan a nadie más. La llave lleva país e idioma.
+const datosPortadaGuardados = memoConVigencia(
+  (llave: string) => traerDatosPortada(llave.split("|")[0]),
+  { fresco: 60_000, maximo: 10 * 60_000, guardarSi: (d) => d.todos.length > 0 }
+)
+const datosPortada = async (locale: string) => {
+  const auth = await getAuthHeaders().catch(() => ({}))
+  if ("authorization" in auth) return traerDatosPortada(locale)
+  return datosPortadaGuardados(`${locale}|${await idiomaServidor()}`)
+}
+
+export const FilasProductos = async ({ locale }: { locale: string }) => {
+  const { cats, todos, masVendidos, vendidos, deTemporada, mapa, pagados, calificaciones } = await datosPortada(locale)
   const tipo = (p: HttpTypes.StoreProduct) => tipoFicha(p as never)
   const sePuedeComprar = (p: HttpTypes.StoreProduct) =>
     precioMinimo(p) !== null || (p.metadata as Record<string, unknown> | null)?.archivo_gratis === true
@@ -102,7 +142,6 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
   const temporada = temporadaActiva(locale)
 
   // Más vendidos y las categorías se piden en paralelo (auditoría Thermos)
-  const masVendidos = cols.collections.find((c) => c.handle === "mas-vendidos")
   const todas = [...cats.categories, ...cats.parentCategories]
   // Los «Destacados en …» salen de las categorías que sí tienen productos
   // (1 dic 2026: con 5 nombres fijos no salía ninguno) y se ordenan al azar
@@ -112,20 +151,7 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
     todas as never,
     { min: MIN_FILA, max: 6 }
   )
-  const [vendidos, deTemporada, mapa, pagados] = await Promise.all([
-    masVendidos ? traer(locale, { collection_id: masVendidos.id }) : Promise.resolve([] as HttpTypes.StoreProduct[]),
-    temporada?.busqueda
-      ? listProducts({ countryCode: locale, queryParams: { q: temporada.busqueda, limit: 24 } as never })
-          .then((r) => r.response.products.filter(sePuedeComprar))
-          .catch(() => [] as HttpTypes.StoreProduct[])
-      : Promise.resolve([] as HttpTypes.StoreProduct[]),
-    vendedoresPorProducto(locale),
-    anunciantesPagados(),
-  ])
-
   // Señales reales de cada producto para el orden de «Destacados»
-  const candidatos = [...new Map([...todos, ...vendidos, ...deTemporada].map((p) => [p.id, p])).values()]
-  const calificaciones = await promediosDeProductos(candidatos.map((p) => p.id))
   const talleresPagados = new Set(pagados.talleres)
   const productosPagados = new Set(pagados.productos)
   const senales = new Map<string, Senales>()
