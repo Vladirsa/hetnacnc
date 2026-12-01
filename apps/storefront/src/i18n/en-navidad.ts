@@ -415,6 +415,7 @@ export const REGLAS_NAVIDAD: [RegExp, string][] = [
   [/^Quedan (\d+); pediste (\d+)\.$/, "Only $1 left; you asked for $2."],
   [/^(\d+) \/ (\d+) nombres · hasta (\d+) caracteres cada uno$/, "$1 / $2 names · up to $3 characters each"],
   [/^Guardar · (\d+) piezas$/, "Save · $1 pieces"],
+  [/^Cantidad: (\d+) piezas, una por nombre$/, "Quantity: $1 pieces, one per name"],
   [/^(\d+) piezas?: (.+)$/, "$1 pieces: $2"],
   [/^Puedes pedir hasta (\d+) nombres de una vez\.$/, "You can order up to $1 names at once."],
   [/^Escribe "(.+)": un nombre por renglón\.$/, "Type \"$1\": one name per line."],

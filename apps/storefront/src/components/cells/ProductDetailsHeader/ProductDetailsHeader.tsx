@@ -505,7 +505,13 @@ export const ProductDetailsHeader = ({
 
       <T>{antesDeComprar}</T>
 
-      {fisico && hayOferta && disponibles > 0 && (
+      {fisico && hayOferta && disponibles > 0 && piezasDe(respuestas, varios).length > 1 && (
+        // con varios nombres no hay cantidad: va una pieza por nombre
+        <p className="mt-4 text-[14px] font-semibold text-[#4A4943]" data-testid="cantidad-por-nombre">
+          {t(`Cantidad: ${piezasDe(respuestas, varios).length} piezas, una por nombre`)}
+        </p>
+      )}
+      {fisico && hayOferta && disponibles > 0 && piezasDe(respuestas, varios).length <= 1 && (
         <div className="mt-4 flex items-center gap-3">
           <span className="text-[14px] font-semibold text-[#4A4943]"><T>Cantidad</T></span>
           <div className="flex items-center overflow-hidden rounded-[8px] border border-[#E7E4DC]">
