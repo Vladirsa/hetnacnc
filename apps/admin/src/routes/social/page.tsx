@@ -892,6 +892,10 @@ function Configuracion({ datos, alGuardar }: { datos: Datos; alGuardar: () => vo
           )
         })}
       </div>
+      <label style={{ display: "flex", gap: 8, fontSize: 14, alignItems: "center", marginTop: 6, fontWeight: 700 }}>
+        <input type="checkbox" checked={c.solo_imagenes !== false} onChange={(e) => setC({ ...c, solo_imagenes: e.target.checked })} />
+        Sólo imágenes: no hacer videos automáticos (ni del plan, ni promociones, ni Estudio diario). Los botones manuales del Estudio siguen funcionando
+      </label>
       <label style={{ display: "flex", gap: 8, fontSize: 14, alignItems: "center", marginTop: 6 }}>
         <input type="checkbox" checked={!!c.video_animado} onChange={(e) => setC({ ...c, video_animado: e.target.checked })} />
         Videos animados (estilo «¿Máquina parada?») para los reels y shorts del plan. Se hacen de 2 a 6 am los que salen en más de 24 h; si uno falla, sale el video de siempre
