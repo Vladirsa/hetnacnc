@@ -11,6 +11,7 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 import { bannersDelMes, type BannerMes } from "@/lib/hetna/banners-mes"
 import { listProducts } from "@/lib/data/products"
 import { piezasDe } from "@/lib/publicidad/consultas"
+import type { Pieza } from "@/lib/publicidad/tipos"
 
 import { EnlacePub, EtiquetaPublicidad, ImagenPieza } from "./publicidad/PiezasBase"
 import PubVista from "./publicidad/PubVista"
@@ -77,6 +78,26 @@ function BannerPropio({ b, foto, primero }: { b: BannerMes; foto: string | null;
   )
 }
 
+// Texto escrito por la página encima de la foto (opción «Escribir el texto
+// encima de la imagen» en Publicidad, 30 nov 2026): así se cambia la promoción
+// desde el panel sin editar la imagen. Va a la izquierda, sobre un degradado
+// oscuro para que se lea con cualquier foto.
+function TextoEncima({ p }: { p: Pieza }) {
+  return (
+    <div className="absolute inset-0 z-10 flex items-center bg-[linear-gradient(90deg,rgba(20,32,51,0.92)_0%,rgba(20,32,51,0.75)_45%,rgba(20,32,51,0)_80%)] text-white">
+      <div className="flex w-[70%] flex-col gap-1.5 p-5 sm:w-[62%] sm:p-7">
+        {p.titulo && <span className="font-display text-[20px] font-extrabold leading-[1.1] sm:text-[28px]"><TS>{p.titulo}</TS></span>}
+        {p.subtitulo && <span className="text-[13px] leading-snug text-white/90 sm:text-[14.5px]"><TS>{p.subtitulo}</TS></span>}
+        {p.boton && (
+          <span className="mt-2 inline-flex w-fit items-center rounded-full bg-white px-4 py-2 text-[13px] font-bold text-[#142033] sm:text-[13.5px]">
+            <TS>{p.boton}</TS> →
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export default async function BannersInicio({ locale }: { locale: string }) {
   const piezas = (await piezasDe("inicio_banners").catch(() => [])).slice(0, 2)
   if (piezas.length) {
@@ -86,6 +107,7 @@ export default async function BannersInicio({ locale }: { locale: string }) {
           {piezas.map((p, i) => (
             <EnlacePub key={p.id} id={p.id} publicidad={p.es_publicidad} className="relative block aspect-[1200/520] overflow-hidden rounded-[18px] bg-[#F4F1EA]">
               <ImagenPieza p={p} prioridad={i === 0} sizes="(min-width: 768px) 50vw, 100vw" />
+              {p.texto_encima && (p.titulo || p.subtitulo || p.boton) && <TextoEncima p={p} />}
               {p.es_publicidad && <EtiquetaPublicidad />}
             </EnlacePub>
           ))}
