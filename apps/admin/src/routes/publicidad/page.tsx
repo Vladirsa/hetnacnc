@@ -36,6 +36,7 @@ type Pieza = {
   clics: number
   vistas_objetivo?: number | null
   pedido_id?: string | null
+  texto_encima?: boolean | null
 }
 
 // Pedidos que pagaron los anunciantes en /mx/anunciate
@@ -76,6 +77,7 @@ type Borrador = {
   desde: string // aaaa-mm-dd
   hasta: string // aaaa-mm-dd
   activo: boolean
+  texto_encima: boolean
 }
 
 type Datos = { piezas: Pieza[]; espacios: Record<string, Config>; orden: string[] }
@@ -137,6 +139,7 @@ const vacio = (espacio: string, cfg?: Config): Borrador => ({
   desde: "",
   hasta: "",
   activo: true,
+  texto_encima: false,
 })
 
 const aBorrador = (p: Pieza): Borrador => ({
@@ -155,6 +158,7 @@ const aBorrador = (p: Pieza): Borrador => ({
   desde: p.desde.slice(0, 10),
   hasta: p.hasta ? p.hasta.slice(0, 10) : "",
   activo: p.activo,
+  texto_encima: Boolean(p.texto_encima),
 })
 
 const C = {
@@ -446,12 +450,37 @@ export default function PaginaPublicidad() {
 
         <CampoImagen
           titulo="Imagen"
-          ayuda="Se reduce sola a WebP para que cargue rápido. Si la imagen ya trae el texto, deja vacíos título y botón."
+          ayuda={
+            editando.espacio === "inicio_banners"
+              ? "Se reduce sola a WebP para que cargue rápido. Si marcas «Escribir el texto encima», sube sólo la foto de fondo (sin letras) y escribe abajo el título, el subtítulo y el botón."
+              : "Se reduce sola a WebP para que cargue rápido. Si la imagen ya trae el texto, deja vacíos título y botón."
+          }
           valor={editando.imagen_url}
           anchoMax={cfg?.anchoMax ?? 1200}
           onCambio={(u) => cambia("imagen_url", u)}
           jpg={editando.espacio === "vista_whatsapp"}
         />
+
+        {/* Banners del inicio: la página puede escribir el texto encima de la foto,
+            así se cambia la promoción sin editar la imagen (30 nov 2026) */}
+        {editando.espacio === "inicio_banners" && (
+          <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 14, color: C.texto }}>
+            <input
+              type="checkbox"
+              style={{ width: 20, height: 20, marginTop: 2 }}
+              checked={editando.texto_encima}
+              onChange={(e) => cambia("texto_encima", e.target.checked)}
+            />
+            <span>
+              <strong>Escribir el texto encima de la imagen</strong>
+              <br />
+              <span style={{ fontSize: 13, color: C.tenue }}>
+                La página pone el título, el subtítulo y el botón sobre la foto, del lado izquierdo y con un fondo oscuro para que se lean. Déjalo
+                apagado si tu imagen ya trae las letras.
+              </span>
+            </span>
+          </label>
+        )}
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 16 }}>
           <Campo titulo="Título (opcional)">

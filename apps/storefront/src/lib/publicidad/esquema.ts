@@ -5,6 +5,7 @@
 //   piezas.vistas_objetivo   paquete de vistas: el anuncio sale hasta llegar a esa cifra
 //   piezas.pedido_id         el pedido pagado que lo creó
 //   piezas.tipo_anunciante   'hetna' (de la casa), 'cnc' (taller/proveedor) o 'marca' (otro giro)
+//   piezas.texto_encima      la página escribe título, subtítulo y botón encima de la imagen
 //   pedidos.modalidad        'periodo' (días) o 'vistas' (paquete de vistas)
 //   pedidos.vistas_compradas cuántas vistas compró (sólo modalidad 'vistas')
 //   pedidos.tipo_anunciante  'cnc' o 'marca'
@@ -18,6 +19,7 @@ const SQL = `
 alter table publicidad.piezas add column if not exists vistas_objetivo int;
 alter table publicidad.piezas add column if not exists pedido_id uuid;
 alter table publicidad.piezas add column if not exists tipo_anunciante text not null default 'hetna';
+alter table publicidad.piezas add column if not exists texto_encima boolean not null default false;
 alter table publicidad.pedidos add column if not exists modalidad text not null default 'periodo';
 alter table publicidad.pedidos add column if not exists vistas_compradas int;
 alter table publicidad.pedidos add column if not exists tipo_anunciante text not null default 'cnc';

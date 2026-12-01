@@ -174,6 +174,7 @@ export type Pieza = {
   // Publicidad 2.0 (pueden faltar en filas viejas)
   vistas_objetivo?: number | null
   tipo_anunciante?: string | null
+  texto_encima?: boolean | null // la página escribe título, subtítulo y botón encima de la imagen
   pedido_id?: string | null
 }
 
@@ -212,6 +213,7 @@ export type DatosPieza = {
   desde: string // fecha ISO o vacío (= ahora)
   hasta: string // fecha ISO o vacío (= sin fin)
   activo: boolean
+  texto_encima?: boolean
 }
 
 /** Nombre del espacio para el anunciante, sin el "Publicidad: " del panel ("Franja del inicio"). */
