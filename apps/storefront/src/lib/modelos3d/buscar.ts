@@ -53,5 +53,8 @@ export async function buscarModelos(consulta: string): Promise<ResultadoBusqueda
   ]
   const r = await Promise.allSettled(pedidos.map((x) => x.p))
   const fallaron = [...new Set(pedidos.filter((_, i) => r[i].status === "rejected").map((x) => x.fuente))]
-  return { consulta, enIngles: ingles, modelos: quitarFueraDeTema(mezclar(r.map((x) => (x.status === "fulfilled" ? x.value : []))), [consulta, ingles || ""]), fallaron }
+  // (se filtra cada lista antes de juntarlas, así el tope de 36 no se queda corto)
+  const consultas = ingles ? [consulta, ingles] : [consulta]
+  const listas = r.map((x) => (x.status === "fulfilled" ? quitarFueraDeTema(x.value, consultas) : []))
+  return { consulta, enIngles: ingles, modelos: mezclar(listas), fallaron }
 }

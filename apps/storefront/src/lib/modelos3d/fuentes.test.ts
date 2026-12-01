@@ -91,7 +91,10 @@ test("mezclar alterna fuentes y no repite", () => {
 
 test("quita armas y equipo táctico, salvo que se busquen", () => {
   const base = leerSketchfab(SKETCHFAB)[0]
-  const m = ["15 - Engrane", "Soldier Full Tactical Gear", "AWP", "Mauser C96", "Hypoid Gear"].map((titulo, i) => ({ ...base, id: String(i), titulo }))
-  assert.deepEqual(quitarFueraDeTema(m, ["engrane", "mechanical gear"]).map((x) => x.titulo), ["15 - Engrane", "Hypoid Gear"])
-  assert.equal(quitarFueraDeTema(m, ["rifle"]).length, 5)
+  const m = ["15 - Engrane", "Soldier Full Tactical Gear", "AWP", "Mauser C96", "Hypoid Gear", "Glue Gun Holder", "Toy soldier", "Gun"].map((titulo, i) => ({ ...base, id: String(i), titulo }))
+  assert.deepEqual(quitarFueraDeTema(m, ["engrane", "mechanical gear"]).map((x) => x.titulo), ["15 - Engrane", "Hypoid Gear", "Glue Gun Holder", "Toy soldier"])
+  assert.equal(quitarFueraDeTema(m, ["rifle"]).length, 8)
+  assert.equal(quitarFueraDeTema(m, ["pistola de juguete"]).length, 8)
+  // "desarmador" no es una búsqueda de armas
+  assert.equal(quitarFueraDeTema(m, ["desarmador"]).length, 4)
 })
