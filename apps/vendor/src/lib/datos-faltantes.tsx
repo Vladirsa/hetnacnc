@@ -7,7 +7,8 @@
 // talleres sin estado ni máquinas, así que los filtros salían vacíos.
 // Este aviso dice exactamente qué falta y lleva a llenarlo:
 //   - Perfil público: estado y ciudad, máquinas (no aplica a proveedores),
-//     materiales que trabaja y si emite factura.
+//     materiales que trabaja, si emite factura y la ficha técnica (1 dic 2026;
+//     no aplica a proveedores; con un dato basta).
 //   - Cada producto: foto, material, medida, tipo de producto y tiempo de
 //     entrega (los dos últimos sólo en productos físicos; los servicios no
 //     piden material ni medida).
@@ -33,6 +34,12 @@ export function faltantesProducto(p) {
   return falta
 }
 
+// ¿Puso algo en su ficha técnica? (misma regla que packages/api/src/lib/aviso-ficha-tecnica.ts)
+const tieneFicha = (t) =>
+  !!t &&
+  typeof t === "object" &&
+  Object.values(t).some((v) => (Array.isArray(v) ? v.length > 0 : typeof v === "boolean" ? v : typeof v === "number" ? v > 0 : typeof v === "string" ? v.trim() !== "" : false))
+
 /** Lo que le falta al perfil público (metadata.perfil del vendedor). */
 export function faltantesPerfil(perfil) {
   const p = perfil || {}
@@ -41,6 +48,7 @@ export function faltantesPerfil(perfil) {
   if (p.tipo_cuenta !== "proveedor" && !(Array.isArray(p.maquinas) && p.maquinas.length)) falta.push("máquinas")
   if (!(Array.isArray(p.materiales) && p.materiales.length)) falta.push("materiales que trabajas")
   if (!["si", "no"].includes(p.factura)) falta.push("si emites factura")
+  if (p.tipo_cuenta !== "proveedor" && !tieneFicha(p.tecnica)) falta.push("ficha técnica")
   return falta
 }
 

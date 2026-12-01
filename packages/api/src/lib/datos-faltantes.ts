@@ -33,6 +33,7 @@ import { correosDeLaCasa } from "./cuentas-casa"
 import { leerFicha } from "./ficha-extendida"
 import { VENDOR_URL, boton, esc, marco } from "./licitacion"
 import { sendEmail } from "./resend"
+import { tieneFichaTecnica } from "./aviso-ficha-tecnica"
 
 const DIA = 86_400_000
 export const CADA_DIAS = 7
@@ -83,6 +84,8 @@ export function faltantesPerfil(perfil: Record<string, any> | null | undefined):
   if (p.tipo_cuenta !== "proveedor" && !(Array.isArray(p.maquinas) && p.maquinas.length)) falta.push("máquinas")
   if (!(Array.isArray(p.materiales) && p.materiales.length)) falta.push("materiales que trabajas")
   if (!["si", "no"].includes(p.factura)) falta.push("si emites factura")
+  // Ficha técnica (1 dic 2026): tolerancias, tamaño máximo, capacidad… Con un dato basta.
+  if (p.tipo_cuenta !== "proveedor" && !tieneFichaTecnica(p)) falta.push("ficha técnica")
   return falta
 }
 
