@@ -43,6 +43,86 @@ const RFC = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/
 const limpio = (v, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max)
 const r2 = (n: number) => Math.round(n * 100) / 100
 
+// ── Receptor de la factura ─────────────────────────────────────────────
+// Tres casos (reglas del SAT para CFDI 4.0, como las pide Facturapi):
+//  - nacional: RFC, razón social, CP y régimen de su Constancia.
+//  - publico: RFC genérico XAXX010101000, régimen 616, uso S01 y sin CP
+//    (Facturapi pone el del taller). Si va a nombre de "PUBLICO EN GENERAL"
+//    el SAT pide los datos de factura global: se manda diaria, del mes y año
+//    de hoy (hora de México). Con el nombre del cliente va sin global.
+//  - extranjero: razón social y país (ISO de 3 letras, distinto de MEX);
+//    su número fiscal en su país es opcional. Facturapi pone XEXX010101000,
+//    régimen 616 y uso S01.
+export const RFC_PUBLICO = "XAXX010101000"
+export const RFC_EXTRANJERO = "XEXX010101000"
+export const NOMBRE_PUBLICO = "PUBLICO EN GENERAL"
+export type TipoReceptor = "nacional" | "publico" | "extranjero"
+
+export function tipoReceptor(b: Record<string, any>): TipoReceptor {
+  const t = String(b?.tipo_receptor || "")
+  if (t === "publico" || t === "extranjero") return t
+  const rfc = String(b?.rfc || "").toUpperCase().replace(/\s/g, "")
+  if (rfc === RFC_PUBLICO) return "publico"
+  if (rfc === RFC_EXTRANJERO) return "extranjero"
+  return "nacional"
+}
+
+export function receptorCfdi(b: Record<string, any>, ahora = new Date()) {
+  const tipo = tipoReceptor(b)
+  const correo = limpio(b.correo, 160).toLowerCase()
+  const conCorreo = correo ? { email: correo } : {}
+  if (tipo === "publico") {
+    const razon = limpio(b.razon_social, 254).toUpperCase() || NOMBRE_PUBLICO
+    const partes = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City", year: "numeric", month: "2-digit" }).formatToParts(ahora)
+    const mes = partes.find((p) => p.type === "month")?.value || "01"
+    const anio = Number(partes.find((p) => p.type === "year")?.value) || ahora.getFullYear()
+    return {
+      tipo,
+      customer: { legal_name: razon, tax_id: RFC_PUBLICO, tax_system: "616", ...conCorreo },
+      uso: "S01",
+      global: razon === NOMBRE_PUBLICO ? { periodicity: "day", months: mes, year: anio } : null,
+      guardar: { rfc: RFC_PUBLICO, razon, cp: "", regimen: "616", correo },
+    }
+  }
+  if (tipo === "extranjero") {
+    const razon = limpio(b.razon_social, 254).toUpperCase()
+    const pais = String(b.pais || "").toUpperCase().trim()
+    const idFiscal = limpio(b.id_fiscal, 40).toUpperCase().replace(/[^A-Z0-9-]/g, "")
+    const cp = limpio(b.cp, 12).toUpperCase().replace(/[^A-Z0-9 -]/g, "")
+    if (!razon) throw new ErrorSuscripcion("Escribe el nombre o razón social del cliente extranjero.")
+    if (!/^[A-Z]{3}$/.test(pais) || pais === "MEX") throw new ErrorSuscripcion("Elige el país del cliente extranjero.")
+    return {
+      tipo,
+      customer: {
+        legal_name: razon,
+        ...(idFiscal ? { tax_id: idFiscal } : {}),
+        tax_system: "616",
+        address: { country: pais, ...(cp ? { zip: cp } : {}) },
+        ...conCorreo,
+      },
+      uso: "S01",
+      global: null,
+      guardar: { rfc: RFC_EXTRANJERO, razon, cp, regimen: "616", correo, pais, id_fiscal: idFiscal },
+    }
+  }
+  const rfc = String(b.rfc || "").toUpperCase().replace(/\s/g, "")
+  const razon = limpio(b.razon_social, 254).toUpperCase()
+  const cp = String(b.cp || "").replace(/\D/g, "")
+  const regimen = String(b.regimen || "")
+  const uso = String(b.uso || "G03")
+  if (!RFC.test(rfc)) throw new ErrorSuscripcion("El RFC del cliente no es válido.")
+  if (!razon) throw new ErrorSuscripcion("Escribe la razón social del cliente como aparece en su Constancia de Situación Fiscal.")
+  if (cp.length !== 5) throw new ErrorSuscripcion("El código postal fiscal del cliente debe tener 5 dígitos.")
+  if (!REGIMENES[regimen]) throw new ErrorSuscripcion("Elige el régimen fiscal del cliente.")
+  return {
+    tipo,
+    customer: { legal_name: razon, tax_id: rfc, tax_system: regimen, address: { zip: cp }, ...conCorreo },
+    uso,
+    global: null,
+    guardar: { rfc, razon, cp, regimen, correo },
+  }
+}
+
 // ── Facturapi ──────────────────────────────────────────────────────────
 async function fapi<T = any>(ruta: string, llave: string, init: RequestInit = {}, binario = false): Promise<T> {
   const r = await fetch(`${API}${ruta}`, {
@@ -335,17 +415,10 @@ async function emitirFacturaUnaVez(token: string | undefined, b: Record<string, 
   if (!reg?.razon_social) throw new ErrorSuscripcion("Primero configura tus datos fiscales y tu CSD en Configuración → Factura electrónica.")
   const modo = modoCfdi()
 
-  // Receptor
-  const rfc = String(b.rfc || "").toUpperCase().replace(/\s/g, "")
-  const razon = limpio(b.razon_social, 254).toUpperCase()
-  const cp = String(b.cp || "").replace(/\D/g, "")
-  const regimen = String(b.regimen || "")
-  const uso = String(b.uso || "G03")
-  const correo = limpio(b.correo, 160).toLowerCase()
-  if (!RFC.test(rfc)) throw new ErrorSuscripcion("El RFC del cliente no es válido.")
-  if (!razon) throw new ErrorSuscripcion("Escribe la razón social del cliente como aparece en su Constancia de Situación Fiscal.")
-  if (cp.length !== 5) throw new ErrorSuscripcion("El código postal fiscal del cliente debe tener 5 dígitos.")
-  if (!REGIMENES[regimen]) throw new ErrorSuscripcion("Elige el régimen fiscal del cliente.")
+  // Receptor (nacional, público en general o extranjero)
+  const receptor = receptorCfdi(b)
+  const { rfc, razon, cp, regimen, correo } = receptor.guardar
+  const uso = receptor.uso
 
   // Lo que se factura: un pedido (con su cotización) o una venta de mostrador
   const ventaId = String(b.venta_id || "")
@@ -417,13 +490,7 @@ async function emitirFacturaUnaVez(token: string | undefined, b: Record<string, 
   }
 
   const cuerpo = {
-    customer: {
-      legal_name: razon,
-      tax_id: rfc,
-      tax_system: regimen,
-      address: { zip: cp },
-      ...(correo ? { email: correo } : {}),
-    },
+    customer: receptor.customer,
     items: partidas.map((c) => ({
       quantity: c.cantidad,
       product: {
@@ -441,6 +508,7 @@ async function emitirFacturaUnaVez(token: string | undefined, b: Record<string, 
     payment_method: b.metodo_pago === "PPD" ? "PPD" : "PUE",
     series: cfg.serie || "A",
     currency: "MXN",
+    ...(receptor.global ? { global: receptor.global } : {}),
   }
   if (cuerpo.payment_method === "PPD") cuerpo.payment_form = "99"
   // Relación 04: sustitución de los CFDI previos
@@ -490,7 +558,7 @@ async function emitirFacturaUnaVez(token: string | undefined, b: Record<string, 
 
   // Datos fiscales del cliente para la próxima vez
   const clienteFiscal = esVenta ? venta.cliente_id : ped.cliente_id
-  if (clienteFiscal) {
+  if (clienteFiscal && receptor.tipo === "nacional") {
     supa(`/rest/v1/clientes?id=eq.${clienteFiscal}`, {
       method: "PATCH",
       headers: { Prefer: "return=minimal" },
