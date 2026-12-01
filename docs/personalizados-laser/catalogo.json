@@ -94,9 +94,6 @@
             "nombre": "Kaushan"
           },
           {
-            "nombre": "Anton"
-          },
-          {
             "nombre": "Cinzel"
           }
         ]
@@ -187,16 +184,13 @@
                 "nombre": "Kaushan"
               },
               {
-                "nombre": "Anton"
-              },
-              {
                 "nombre": "Cinzel"
               }
             ]
           }
         ],
-        "corte_mm": 893,
-        "perforaciones": 21,
+        "corte_mm": 1212,
+        "perforaciones": 28,
         "medidas_mm": [
           70,
           86,
@@ -288,16 +282,13 @@
                 "nombre": "Kaushan"
               },
               {
-                "nombre": "Anton"
-              },
-              {
                 "nombre": "Cinzel"
               }
             ]
           }
         ],
-        "corte_mm": 1269,
-        "perforaciones": 14,
+        "corte_mm": 1469,
+        "perforaciones": 32,
         "medidas_mm": [
           90,
           109,
@@ -388,22 +379,19 @@
                 "nombre": "Kaushan"
               },
               {
-                "nombre": "Anton"
-              },
-              {
                 "nombre": "Cinzel"
               }
             ]
           }
         ],
-        "corte_mm": 1860,
-        "perforaciones": 22,
+        "corte_mm": 2104,
+        "perforaciones": 39,
         "medidas_mm": [
           120,
           142,
           3
         ],
-        "letra_min_mm": 6.2
+        "letra_min_mm": 6.4
       }
     ]
   }

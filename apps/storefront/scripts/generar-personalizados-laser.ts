@@ -38,7 +38,7 @@ const fuentes = new Map(LETRAS_PERSONALIZADO.map((l) => [l.id, fuente(l.id)]))
 const tamanos = p.tamanos.map((t) => {
   // el peor caso: el largo máximo de este tamaño (con letras anchas) y con dos renglones
   const max = t.maxTexto || p.maxTexto
-  const nombres = ["Familia Hernández".slice(0, max), "WMWMWMWMWMWMWMWM".slice(0, max), "Fernanda & / Alejandro".slice(0, max)]
+  const nombres = ["Familia Hernández".slice(0, max), "Guillermo Martínez".slice(0, max), "Maximiliano Moreno".slice(0, max), "Fernanda & / Alejandro".slice(0, max)]
   let corte = 0, barrenos = 0, w = 0, h = 0, letraMin = Infinity
   for (const [, f] of fuentes)
     for (const m of MARCOS_CALADO)

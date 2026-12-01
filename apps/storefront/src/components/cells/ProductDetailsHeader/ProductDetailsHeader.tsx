@@ -146,6 +146,13 @@ export const ProductDetailsHeader = ({
     )?.id || ""
 
   const { variantPrice } = getProductPrice({ product, variantId })
+  // Adorno con nombre de corte láser: la ventana de personalizar dibuja la pieza real del tamaño elegido
+  const adornoLaser = (() => {
+    if (metaProducto.personalizado_laser !== true || metaProducto.herramienta_url !== "/disenar/adornos-apellido") return undefined
+    const v = (product.variants || []).find((x: any) => x.id === variantId) || product.variants?.[0]
+    const a = Number((v as any)?.metadata?.parametros?.ancho) || Number(/\((\d+(?:\.\d+)?)\s*cm\)/.exec((v as any)?.title || "")?.[1]) * 10
+    return Number.isFinite(a) && a >= 50 && a <= 400 ? { ancho: a } : { ancho: 90 }
+  })()
 
   // Buybox: la oferta ganadora de la variante elegida manda el precio y es la
   // que se agrega al carrito. Los productos se venden por oferta, no por el
@@ -541,6 +548,7 @@ export const ProductDetailsHeader = ({
           config={configPer}
           inicial={respuestas}
           foto={product.thumbnail || undefined}
+          adorno={adornoLaser}
           cerrar={() => setPersonalizando(null)}
           guardar={(r) => {
             const modo = personalizando

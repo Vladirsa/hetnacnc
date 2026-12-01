@@ -8,11 +8,15 @@
 // explicación y el cuadro con contador (0/6), las opciones con miniatura (tipo
 // de letra) o la subida de imagen (JPEG o PNG de hasta 10 MB). "Guardar"
 // revisa que esté completo; el servidor lo vuelve a revisar al agregarlo.
+import dynamic from "next/dynamic"
 import { useEffect, useRef, useState } from "react"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { type ConfigPersonalizacion, MAX_MB_IMAGEN, type Respuestas, faltaEn } from "@/lib/personalizacion"
 import { subirArchivo } from "@/lib/subir-archivo"
+
+// el adorno con nombre se dibuja con el generador (tipografías y geometría): sólo se carga si hace falta
+const VistaAdorno = dynamic(() => import("./VistaAdorno").then((m) => m.VistaAdorno), { ssr: false })
 
 /** Tipo de letra de la vista previa según el nombre de la opción (Arial, Script, Old English…). */
 export function fuenteCss(nombre: string | undefined): string {
@@ -65,7 +69,8 @@ function VistaPrevia({ foto, config, r, logos }: { foto?: string; config: Config
   )
 }
 
-export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto }: { config: ConfigPersonalizacion; inicial: Respuestas; cerrar: () => void; guardar: (r: Respuestas) => void; foto?: string }) {
+/** `adorno`: el producto es un adorno con nombre de corte láser (la vista previa es la pieza real, de `ancho` mm). */
+export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto, adorno }: { config: ConfigPersonalizacion; inicial: Respuestas; cerrar: () => void; guardar: (r: Respuestas) => void; foto?: string; adorno?: { ancho: number } }) {
   const t = useT()
   const [r, setR] = useState<Respuestas>(inicial)
   // La imagen que sube el cliente se ve en la vista previa desde su propio navegador
@@ -130,7 +135,7 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto }: 
           <button type="button" onClick={cerrar} aria-label={t("Cerrar")} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F4F2EC] text-[18px] text-[#4A4943] hover:bg-[#E7E4DC]">×</button>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          <VistaPrevia foto={foto} config={config} r={r} logos={logos} />
+          {adorno ? <VistaAdorno r={r} ancho={adorno.ancho} /> : <VistaPrevia foto={foto} config={config} r={r} logos={logos} />}
           {config.dias ? (
             <p className="mb-4 rounded-[8px] bg-[#FFF7EC] px-3 py-2 text-[13px] text-[#7A4A12]">
               <T>El taller lo elabora en</T> {config.dias} <T>{config.dias === 1 ? "día" : "días"}</T> <T>después de tu pago, antes de enviarlo.</T>

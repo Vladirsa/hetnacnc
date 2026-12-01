@@ -10,7 +10,8 @@ import { ADORNOS_CALADO, MARCOS_CALADO } from "@/lib/generador/adornosApellido"
 import { FUENTES } from "@/lib/generador/fuentes"
 
 /** Letras que se ofrecen (las que salen firmes caladas; máximo 12 por la personalización). */
-const IDS_LETRAS = ["pacifico", "lobster", "dancing-script", "kaushan-script", "anton", "cinzel"]
+// (sin Anton: tan gruesa que a 7 cm el hueco de la e queda de menos de 1 mm y no se puede cortar)
+const IDS_LETRAS = ["pacifico", "lobster", "dancing-script", "kaushan-script", "cinzel"]
 export const LETRAS_PERSONALIZADO: { id: string; nombre: string }[] = IDS_LETRAS.map((id) => {
   const f = FUENTES.find((x) => x.id === id)!
   return { id: f.id, nombre: f.nombre }
