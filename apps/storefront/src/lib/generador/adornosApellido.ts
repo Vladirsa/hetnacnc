@@ -481,7 +481,10 @@ export function hacerCalado(fuente: Fuente, nombre: string, o: OpcionesCalado): 
     // se salía de la silueta y quedaba mocho)
     const ah = renglones.length > 1 || (o.marco !== "aro" && o.marco !== "corona") ? Math.min(anchoHueco(c.y0), anchoHueco(c.y1), anchoHueco((c.y0 + c.y1) / 2)) : anchoHueco(yN)
     // (textoCalado ya achica la caja lo que puede engrosar)
-    const caja = { x0: -ah / 2 - w * 0.6, x1: ah / 2 + w * 0.6, y0: c.y0 - engrosa, y1: c.y1 + engrosa }
+    // el nombre no se mete en el marco por los lados: con letras de molde la primera y la última se
+    // fundían con el aro (la M se leía V); se apoya en el riel, que sí está pegado al marco
+    const holgura = Math.max(1, o.puente * 0.6)
+    const caja = { x0: -ah / 2 + holgura, x1: ah / 2 - holgura, y0: c.y0 - engrosa, y1: c.y1 + engrosa }
     const tc = textoCalado(fuente, t, caja, engrosa)
     faltan.push(...tc.faltan)
     // un renglón sin ninguna letra que la tipografía traiga: ni riel ni medida (sólo el aviso)
