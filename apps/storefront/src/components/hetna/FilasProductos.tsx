@@ -45,7 +45,7 @@ const traer = async (locale: string, filtro: Filtro, limite = LIMITE) => {
 // salió antes; una fila que se queda con menos de MIN_FILA productos no se
 // dibuja. Lo que sobre va al final en "Más productos", para que nada se pierda.
 // Así la portada es más corta y no repite lo mismo tres veces.
-type Fila = { titulo: string; subtitulo?: string; href?: string; productos: HttpTypes.StoreProduct[]; min?: number; hileras?: 1 | 2; antes?: string }
+type Fila = { titulo: string; subtitulo?: string; href?: string; productos: HttpTypes.StoreProduct[]; min?: number; hileras?: 1 | 2; antes?: string; max?: number }
 // Una fila necesita al menos 6 productos para llenar el ancho en computadora
 // (6 tarjetas por renglón, 30 nov 2026); lo que no alcanza pasa a "Más productos".
 const MIN_FILA = 6
@@ -204,6 +204,9 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
       antes: "Destacados en",
       href: `/categories/${g.categoria.handle}`,
       productos: destacar(g.productos),
+      // 8 y no 12: con 12 se llevaban casi todas las piezas y la fila
+      // «Piezas listas para comprar» desaparecía
+      max: 8,
     })
   )
   filas.push({
@@ -228,7 +231,7 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
   const yaSalio = new Set<string>()
   const finales: Fila[] = []
   for (const f of filas) {
-    const nuevos = f.productos.filter((p) => !yaSalio.has(p.id)).slice(0, MAX)
+    const nuevos = f.productos.filter((p) => !yaSalio.has(p.id)).slice(0, f.max ?? MAX)
     if (nuevos.length < (f.min ?? MIN_FILA)) continue
     nuevos.forEach((p) => yaSalio.add(p.id))
     finales.push({ ...f, productos: nuevos, hileras: nuevos.length >= HILERAS_DESDE ? 2 : 1 })
