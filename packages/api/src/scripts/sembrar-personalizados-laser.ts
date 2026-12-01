@@ -84,7 +84,7 @@ export default async function sembrarPersonalizadosLaser({ container }: ExecArgs
       medidas: d.tamanos.map((t) => `${t.valor}: ${mm(t.medidas_mm)}`).join("; "),
       palabras_clave: d.etiquetas.join(", "),
     }
-    const { data: existe } = await query.graph({ entity: "product", fields: ["id", "thumbnail", "images.url", "metadata", "variants.id", "variants.title", "variants.metadata"], filters: { handle: d.handle } })
+    const { data: existe } = await query.graph({ entity: "product", fields: ["id", "thumbnail", "images.url", "metadata", "categories.id", "variants.id", "variants.title", "variants.metadata"], filters: { handle: d.handle } })
     let producto = (existe as any[])[0]
     if (producto && ((producto.metadata || {}).personalizado_laser !== true || (producto.metadata || {}).seller_id !== hetna.id)) {
       // un producto con el mismo handle que no creó este script (p. ej. de otro taller): no se toca
@@ -93,6 +93,8 @@ export default async function sembrarPersonalizadosLaser({ container }: ExecArgs
     if (producto) {
       const previa = (producto.metadata || {}) as Record<string, any>
       const cambios: Record<string, any> = { title: d.titulo, description: descripcion(d) }
+      // la categoría: se agrega si el producto no tiene ninguna (la que pongas en el panel se respeta)
+      if (categoria && !((producto.categories || []) as { id: string }[]).length) cambios.category_ids = [categoria.id]
       if (previa.foto_sha !== shaFoto && (!producto.thumbnail || producto.thumbnail === previa.foto_url)) {
         const archivo = await subir(`${d.handle}.png`, bytesFoto)
         const otras = ((producto.images || []) as { url: string }[]).filter((i) => i.url !== producto.thumbnail).map((i) => ({ url: i.url }))

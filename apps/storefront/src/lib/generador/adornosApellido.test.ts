@@ -5,8 +5,11 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
 
+import { ADORNO_CALADO_PERSONALIZADO, LETRAS_PERSONALIZADO, marcosDe } from "@/lib/impresion/personalizados-laser"
+import { area } from "./poligonos"
 import { ADORNO_INICIO, ADORNOS_CALADO, CALADO_INICIO, FORMAS_ADORNO, MARCOS_CALADO, hacerAdornos } from "./adornosApellido"
 import { desplazarC, exteriores } from "./navidad2d"
+import { FUENTES } from "./fuentes"
 
 const DIR = process.env.FUENTES_DIR || ""
 const rutaDe = (id: string, peso = 400) => join(DIR, id, "files", `${id}-latin-${peso}-normal.woff`)
@@ -54,8 +57,9 @@ test("sin apellidos o con medidas raras avisa en vez de hacer una pieza", { skip
 })
 
 test("calado: cada marco con cada adorno sale de una sola pieza, con nombres cursivos o de molde", { skip: !hay }, () => {
-  for (const [id, peso] of [["pacifico", 400], ["anton", 400]] as [string, number][]) {
-    const f = fuente(id, peso)
+  // (las letras que se venden y Anton, que sigue en la herramienta)
+  for (const id of [...LETRAS_PERSONALIZADO.map((l) => l.id), "anton"]) {
+    const f = fuente(id, FUENTES.find((x) => x.id === id)!.peso)
     for (const m of MARCOS_CALADO)
       for (const a of ADORNOS_CALADO)
         for (const ancho of [70, 120]) {
@@ -117,5 +121,21 @@ test("adornos: un nombre sólo de emojis se salta con aviso y los demás sí sal
     assert.equal(r.piezas.length, 2)
     assert.ok(r.avisos.some((a) => /Se saltaron.*🎉/.test(a)))
     assert.ok(hacerAdornos(f, ["🎉"], ADORNO_INICIO, calado).errores.length)
+  }
+})
+
+test("calado: la a, la e y la o conservan su hueco (si no, la letra es una mancha)", { skip: !hay }, () => {
+  for (const l of LETRAS_PERSONALIZADO) {
+    const f = fuente(l.id, FUENTES.find((x) => x.id === l.id)!.peso)
+    // (cada tamaño con los marcos que se ofrecen en él)
+    for (const t of ADORNO_CALADO_PERSONALIZADO.tamanos) for (const { id: marco } of marcosDe(t)) {
+      const ancho = t.ancho
+      const huecos = (n: string, m: typeof marco, w: number) => hacerAdornos(f, [n], { ...ADORNO_INICIO, ancho: w }, { ...CALADO_INICIO, marco: m, adorno: "ninguno" }).piezas[0].corte.filter((c) => area(c) < -1).length
+      // los huecos de "Ieo" (los de la e y la o; en Cinzel, de mayúsculas, sólo la O) son los mismos
+      // que en un adorno enorme, donde nada se cierra
+      const esperados = huecos("Ieo", "aro", 300) - huecos("I", "aro", 300)
+      const quedan = huecos("Ieo", marco, ancho) - huecos("I", marco, ancho)
+      assert.ok(quedan >= esperados, `${l.id} ${marco} ${ancho}: ${quedan} de ${esperados} huecos`)
+    }
   }
 })

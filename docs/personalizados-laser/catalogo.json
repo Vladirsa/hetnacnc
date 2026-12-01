@@ -82,22 +82,10 @@
         "obligatorio": true,
         "opciones": [
           {
-            "nombre": "Pacifico"
-          },
-          {
-            "nombre": "Lobster"
-          },
-          {
-            "nombre": "Dancing Script"
-          },
-          {
             "nombre": "Kaushan"
           },
           {
-            "nombre": "Anton"
-          },
-          {
-            "nombre": "Cinzel"
+            "nombre": "Lobster"
           }
         ]
       }
@@ -108,6 +96,11 @@
         "ancho": 70,
         "precio": 60,
         "maxTexto": 10,
+        "marcos": [
+          "aro",
+          "copo",
+          "corona"
+        ],
         "max_texto": 10,
         "campos": [
           {
@@ -129,19 +122,10 @@
                 "nombre": "Aro"
               },
               {
-                "nombre": "Gota"
-              },
-              {
                 "nombre": "Copo"
               },
               {
                 "nombre": "Corona de hojas"
-              },
-              {
-                "nombre": "Corazón"
-              },
-              {
-                "nombre": "Huella (mascota)"
               }
             ]
           },
@@ -175,34 +159,22 @@
             "obligatorio": true,
             "opciones": [
               {
-                "nombre": "Pacifico"
-              },
-              {
-                "nombre": "Lobster"
-              },
-              {
-                "nombre": "Dancing Script"
-              },
-              {
                 "nombre": "Kaushan"
               },
               {
-                "nombre": "Anton"
-              },
-              {
-                "nombre": "Cinzel"
+                "nombre": "Lobster"
               }
             ]
           }
         ],
-        "corte_mm": 893,
-        "perforaciones": 21,
+        "corte_mm": 1009,
+        "perforaciones": 11,
         "medidas_mm": [
           70,
-          86,
+          83,
           3
         ],
-        "letra_min_mm": 5.8
+        "letra_min_mm": 10.8
       },
       {
         "valor": "Mediano (9 cm)",
@@ -276,34 +248,22 @@
             "obligatorio": true,
             "opciones": [
               {
-                "nombre": "Pacifico"
-              },
-              {
-                "nombre": "Lobster"
-              },
-              {
-                "nombre": "Dancing Script"
-              },
-              {
                 "nombre": "Kaushan"
               },
               {
-                "nombre": "Anton"
-              },
-              {
-                "nombre": "Cinzel"
+                "nombre": "Lobster"
               }
             ]
           }
         ],
-        "corte_mm": 1269,
-        "perforaciones": 14,
+        "corte_mm": 1406,
+        "perforaciones": 18,
         "medidas_mm": [
           90,
           109,
           3
         ],
-        "letra_min_mm": 5.5
+        "letra_min_mm": 8.2
       },
       {
         "valor": "Grande (12 cm)",
@@ -376,34 +336,22 @@
             "obligatorio": true,
             "opciones": [
               {
-                "nombre": "Pacifico"
-              },
-              {
-                "nombre": "Lobster"
-              },
-              {
-                "nombre": "Dancing Script"
-              },
-              {
                 "nombre": "Kaushan"
               },
               {
-                "nombre": "Anton"
-              },
-              {
-                "nombre": "Cinzel"
+                "nombre": "Lobster"
               }
             ]
           }
         ],
-        "corte_mm": 1860,
-        "perforaciones": 22,
+        "corte_mm": 2087,
+        "perforaciones": 23,
         "medidas_mm": [
           120,
           142,
           3
         ],
-        "letra_min_mm": 6.2
+        "letra_min_mm": 9.6
       }
     ]
   }

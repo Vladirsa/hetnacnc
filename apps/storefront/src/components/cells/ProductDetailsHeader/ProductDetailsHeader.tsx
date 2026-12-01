@@ -16,6 +16,7 @@ import { DescargarGratis } from "@/components/hetna/descargas/DescargarGratis"
 import { ProductVariants } from "@/components/molecules/ProductVariants/ProductVariants"
 import { CompareOffersModal } from "@/components/organisms/CompareOffersModal/CompareOffersModal"
 import { VentanaPersonalizar } from "@/components/hetna/personalizar/VentanaPersonalizar"
+import { anchoAdornoDeVariante } from "@/lib/impresion/personalizados-laser"
 import { type Respuestas, configDeOferta, faltaEn as faltaPersonalizar, paraCarrito, resumen as resumenPersonalizacion } from "@/lib/personalizacion"
 import { useCartContext } from "@/components/providers"
 import useGetAllSearchParams from "@/hooks/useGetAllSearchParams"
@@ -146,6 +147,9 @@ export const ProductDetailsHeader = ({
     )?.id || ""
 
   const { variantPrice } = getProductPrice({ product, variantId })
+  // Adorno con nombre de corte láser: la ventana de personalizar dibuja la pieza real del tamaño elegido
+  const anchoAdorno = anchoAdornoDeVariante(metaProducto, (product.variants || []).find((x) => x.id === variantId) || product.variants?.[0])
+  const adornoLaser = anchoAdorno ? { ancho: anchoAdorno } : undefined
 
   // Buybox: la oferta ganadora de la variante elegida manda el precio y es la
   // que se agrega al carrito. Los productos se venden por oferta, no por el
@@ -541,6 +545,7 @@ export const ProductDetailsHeader = ({
           config={configPer}
           inicial={respuestas}
           foto={product.thumbnail || undefined}
+          adorno={adornoLaser}
           cerrar={() => setPersonalizando(null)}
           guardar={(r) => {
             const modo = personalizando

@@ -32,7 +32,7 @@ export function GeneradorAdornos({ cabecera }: { cabecera?: React.ReactNode }) {
   const [arriba, setArriba] = useState(ADORNO_INICIO.arriba)
   const [abajo, setAbajo] = useState(ADORNO_INICIO.abajo)
   const [letraGrabado, setLetraGrabado] = useState("anton")
-  const [letraCalado, setLetraCalado] = useState("pacifico")
+  const [letraCalado, setLetraCalado] = useState("kaushan-script") // (la que mejor deja abiertos los huecos de la e, la a y la o al calar)
   const letra = estilo === "calado" ? letraCalado : letraGrabado
   const setLetra = estilo === "calado" ? setLetraCalado : setLetraGrabado
   const [ancho, setAncho] = useState(String(ADORNO_INICIO.ancho))

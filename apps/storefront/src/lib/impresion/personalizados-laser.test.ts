@@ -21,8 +21,8 @@ test("el catálogo publicado está al día con la definición (si falla: corre s
   assert.ok(ejemplo && ejemplo.length <= Math.min(...ADORNO_CALADO_PERSONALIZADO.tamanos.map((t) => t.maxTexto || ADORNO_CALADO_PERSONALIZADO.maxTexto)), ejemplo)
   for (const t of ADORNO_CALADO_PERSONALIZADO.tamanos) {
     const j = d.tamanos.find((x: { valor: string }) => x.valor === t.valor)
-    assert.deepEqual(j.campos, camposAdorno(ADORNO_CALADO_PERSONALIZADO, t.maxTexto || ADORNO_CALADO_PERSONALIZADO.maxTexto), t.valor)
-    // con el peor nombre que se puede escribir, las letras no quedan chicas
+    assert.deepEqual(j.campos, camposAdorno(ADORNO_CALADO_PERSONALIZADO, t.maxTexto || ADORNO_CALADO_PERSONALIZADO.maxTexto, t.marcos), t.valor)
+    // con nombres reales largos, las letras no quedan chicas
     assert.ok(j.letra_min_mm >= 5.5, `${t.valor}: letras de ${j.letra_min_mm} mm`)
   }
 })

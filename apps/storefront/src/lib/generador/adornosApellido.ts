@@ -175,10 +175,10 @@ export type ResultadoAdorno = { piezas: PiezaAdorno[]; dibujo: Dibujo; ancho: nu
 
 /** Texto a contornos dentro de la caja `z` (centrado), del tamaño más grande que quepa. */
 /**
- * Texto para cortar de lado a lado: letras engrosadas `engrosa` mm por lado (los trazos delgados
- * de la cursiva se quiebran en MDF), con los huecos de las letras respetados, y el renglón base
- * (la mediana del pie de las letras grandes, sin las colas de la p o la j) para apoyarlas en un riel.
- * La caja se achica lo que se engrosa: el texto ya engrosado cabe en ella.
+ * Texto para cortar de lado a lado: letras engrosadas hasta `engrosa` mm por lado, sólo las de trazo
+ * delgado (los trazos delgados de la cursiva se quiebran en MDF), con los huecos de las letras
+ * respetados, y el renglón base (la mediana del pie de las letras grandes, sin las colas de la p o la
+ * j) para apoyarlas en un riel. La caja se achica `engrosa` (el tope): el texto engrosado cabe en ella.
  */
 export function textoCalado(fuente: Fuente, texto: string, z: Zona, engrosa: number): { letras: P[][]; base: number; alto: number; ancho: number; faltan: string[] } {
   const zi = { x0: z.x0 + engrosa, x1: z.x1 - engrosa, y0: z.y0 + engrosa, y1: z.y1 - engrosa }
@@ -196,11 +196,25 @@ export function textoCalado(fuente: Fuente, texto: string, z: Zona, engrosa: num
   const apoyo = (y: number) => grandes.filter((g) => Math.abs(g.pie - y) <= tol)
   const peso = (y: number) => [apoyo(y).length, apoyo(y).reduce((s, g) => s + g.a, 0)]
   const base = grandes.length ? grandes.map((g) => g.pie).reduce((m, y) => { const [n1, a1] = peso(y), [n0, a0] = peso(m); return n1 > n0 || (n1 === n0 && a1 > a0) ? y : m }) : ct.y0
-  // huecos de letra muy chicos (la o de una letra chica) se rellenan: dejarían paredes delgadas
-  // y el láser no los corta limpio
-  const minHueco = Math.max(6, (engrosa * 7) ** 2)
-  const letras = desplazarC(crudas, engrosa).filter((c) => area(c) > 0 || -area(c) > minHueco)
-  return { letras, base, alto: txt.alto + 2 * engrosa, ancho: ct.x1 - ct.x0 + 2 * engrosa, faltan: letrasQueFaltan(fuente, texto) }
+  // una letra de trazo grueso (Anton) no se engruesa: no lo necesita y se le cierran los huecos (el
+  // trazo medio es ~2 × área / perímetro). Las demás sí, aunque su trazo medio sea bueno: las uniones
+  // delgadas de una cursiva (Lobster) se quiebran
+  const per = crudas.reduce((t, c) => t + c.reduce((u, q, i) => u + Math.hypot(c[(i + 1) % c.length][0] - q[0], c[(i + 1) % c.length][1] - q[1]), 0), 0)
+  const trazo = per > 0 ? (2 * crudas.reduce((t, c) => t + area(c), 0)) / per : 0
+  const eng = trazo >= 2.4 ? 0 : engrosa
+  // sólo se rellena un hueco de letra en el que el láser no cabe (menos de ~1.2 mm de ancho): los de
+  // la a, la e y la o se cortan, si no la letra se vuelve una mancha y no se lee
+  const cabeLaser = (hueco: P[]) => desplazarC([[...hueco].reverse()], -0.6).some((h) => area(h) > 0.05)
+  let letras = (eng > 0.05 ? desplazarC(crudas, eng) : crudas).filter((c) => area(c) > 0 || cabeLaser(c))
+  // al engrosar, el hueco de una letra chica (la e de Lobster) se cierra: se vuelve a abrir con lo
+  // más que se pueda achicar sin bajar de lo que corta el láser (la pared de ese lado queda como venía)
+  if (eng > 0.05) {
+    const nucleos = crudas.filter((c) => area(c) < 0).map((c) => [...c].reverse())
+      .map((h) => [eng, eng / 2, 0].map((d) => (d ? desplazarC([h], -d) : [h])).find((n) => n.some((x) => cabeLaser([...x].reverse()))) || [])
+      .flat()
+    if (nucleos.length) letras = restarC(letras, nucleos)
+  }
+  return { letras, base, alto: txt.alto + 2 * eng, ancho: ct.x1 - ct.x0 + 2 * eng, faltan: letrasQueFaltan(fuente, texto) }
 }
 
 /** Caracteres invisibles: los de formato (unidores, marcas de dirección, guion suave…) y los selectores de variación de los emojis. */
@@ -432,7 +446,8 @@ export function hacerCalado(fuente: Fuente, nombre: string, o: OpcionesCalado): 
   // nombre: tan ancho como el hueco y entrando en el marco por los dos lados, centrado un poco abajo.
   // Las letras se engrosan (los trazos delgados de la cursiva se quiebran en MDF) y se apoyan en un
   // riel que corre bajo el nombre y está pegado al marco: ninguna letra queda colgando de una punta.
-  const engrosa = Math.max(0.5, o.puente * 0.4)
+  // (poco: más cierra los huecos de las letras y en las tipografías gruesas las pega entre sí)
+  const engrosa = Math.min(0.5, Math.max(0.3, o.puente * 0.2))
   // el ancho del hueco a la altura `y` (no el más ancho: en el corazón y la huella cambia)
   const yN = mk.yNombre
   const anchoHueco = (yy: number) => anchoEnY(exteriores(mk.dentro), yy) || R
@@ -448,9 +463,13 @@ export function hacerCalado(fuente: Fuente, nombre: string, o: OpcionesCalado): 
     faltan.push(...r.faltan)
     return !r.error
   }).slice(0, 2)
-  const cajas = renglones.length > 1
+  // (el nombre no sube más allá del techo del hueco: en la huella el hueco es bajo y las letras se
+  // fundían con el marco)
+  const techo = cajaC(exteriores(mk.dentro)).y1 - w * 0.4
+  const cajas0 = renglones.length > 1
     ? [{ y0: yN - altoN * 0.45, y1: yN + altoN * 0.55 }, { y0: yN - altoN * 1.55 - hb * 1.6, y1: yN - altoN * 0.55 - hb * 1.6 }]
     : [{ y0: yN - altoN, y1: yN + altoN }]
+  const cajas = cajas0.map((c) => ({ y0: c.y0, y1: Math.max(c.y0 + altoN * 0.6, Math.min(c.y1, techo)) }))
   const barras: P[][] = []
   let letras: P[][] = []
   let altoLetra = Infinity
@@ -458,8 +477,10 @@ export function hacerCalado(fuente: Fuente, nombre: string, o: OpcionesCalado): 
     const c = cajas[i]
     // un renglón: el ancho del hueco a media altura del nombre (como siempre; las puntas del nombre
     // entran en el marco); dos: donde cada renglón es más angosto (su pie o su techo)
-    const ah = renglones.length > 1 ? Math.min(anchoHueco(c.y0), anchoHueco(c.y1), anchoHueco((c.y0 + c.y1) / 2)) : anchoHueco(yN)
-    // (textoCalado ya achica la caja lo que engrosa)
+    // (en el corazón o la huella, a media altura es más ancho que arriba: medido sólo ahí, el nombre
+    // se salía de la silueta y quedaba mocho)
+    const ah = renglones.length > 1 || (o.marco !== "aro" && o.marco !== "corona") ? Math.min(anchoHueco(c.y0), anchoHueco(c.y1), anchoHueco((c.y0 + c.y1) / 2)) : anchoHueco(yN)
+    // (textoCalado ya achica la caja lo que puede engrosar)
     const caja = { x0: -ah / 2 - w * 0.6, x1: ah / 2 + w * 0.6, y0: c.y0 - engrosa, y1: c.y1 + engrosa }
     const tc = textoCalado(fuente, t, caja, engrosa)
     faltan.push(...tc.faltan)
@@ -502,6 +523,12 @@ export function hacerCalado(fuente: Fuente, nombre: string, o: OpcionesCalado): 
   const pared = Math.max(2, o.puente), ra = 2 + pared, cy = top + 2 + pared * 0.4 - (o.adorno === "mono" ? D * 0.03 : 0)
   pieza = restarC(unirC([...pieza, circ(0, cy, ra, 40), rect(-ra * 0.75, cy - ra - Math.max(4, 2 * o.puente), ra * 0.75, cy)]), [circ(0, cy, 2, 24)])
   pieza = puentearIslas(pieza, D, Math.max(1.6, o.puente * 0.8), Math.max(2, o.puente))
+  // (una isla tan chica que al adelgazarla desaparece, como el acento de una letra gruesa, también lleva su puente)
+  // (el puente entra 1.2 mm en la isla y en el resto: unido sólo por la punta, el acento se quiebra)
+  pieza = puentearIslas(pieza, D, 0.1, Math.max(2, o.puente), 1.2)
+  // rendijas de menos de 1 mm (donde una letra apenas toca el riel o el marco): el láser sólo
+  // quemaría una marca; se rellenan y esa unión queda más firme
+  pieza = pieza.filter((c) => area(c) > 0 || desplazarC([[...c].reverse()], -0.5).some((x) => area(x) > 0.01))
   return { apellido: nombre, corte: pieza, grabado: [], altoLetra, faltan: [...new Set(faltan)] }
 }
 
@@ -510,7 +537,7 @@ export function hacerCalado(fuente: Fuente, nombre: string, o: OpcionesCalado): 
  * se mira la pieza adelgazada `minimo / 2` por lado; cada parte que ahí queda aparte recibe un
  * puente de `ancho` mm hacia abajo hasta tocar el resto. Pura.
  */
-export function puentearIslas(pieza: P[][], alcance: number, minimo: number, ancho: number): P[][] {
+export function puentearIslas(pieza: P[][], alcance: number, minimo: number, ancho: number, entra = minimo): P[][] {
   for (let vuelta = 0; vuelta < 4; vuelta++) {
     const flaca = desplazarC(pieza, -minimo / 2)
     const ext = exteriores(flaca)
@@ -549,7 +576,7 @@ export function puentearIslas(pieza: P[][], alcance: number, minimo: number, anc
         }
       if (!cand.length) continue
       const b = cand.reduce((a, c) => (c.y1 - c.y0 < a.y1 - a.y0 ? c : a))
-      puentes.push(rect(b.x - ancho / 2, b.y0 - minimo, b.x + ancho / 2, b.y1 + minimo))
+      puentes.push(rect(b.x - ancho / 2, b.y0 - entra, b.x + ancho / 2, b.y1 + entra))
     }
     if (!puentes.length) break
     pieza = unirC([...pieza, ...puentes])
