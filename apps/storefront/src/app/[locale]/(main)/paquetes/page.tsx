@@ -71,7 +71,7 @@ export default async function PaquetesPage({ params }: { params: Promise<{ local
           locale={locale}
           productos={lista}
           escalones={reglas.escalones}
-          enCarrito={reglas.estado?.contados ?? 0}
+          enCarrito={reglas.estado?.productos ?? []}
           condiciones={textoCondiciones(reglas.escalones, reglas.precio_minimo)}
         />
       </div>

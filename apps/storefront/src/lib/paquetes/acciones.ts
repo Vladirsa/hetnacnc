@@ -12,7 +12,7 @@ export type ReglasPaquete = {
   activo: boolean
   escalones: { min: number; pct: number }[]
   precio_minimo: number
-  estado: { contados: number; pct: number; siguiente: { faltan: number; pct: number } | null } | null
+  estado: { contados: number; pct: number; siguiente: { faltan: number; pct: number } | null; productos?: string[] } | null
 }
 
 export async function reglasPaquete(conCarrito = false): Promise<ReglasPaquete | null> {

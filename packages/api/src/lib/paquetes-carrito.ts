@@ -19,7 +19,8 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { updateLineItemInCartWorkflow } from "@medusajs/medusa/core-flows"
 
 import { esServicio } from "./datos-faltantes"
-import { ESCALONES, calcularPaquete, paquetesActivos, type LineaPaquete, type ResultadoPaquete } from "./paquetes"
+import { esCuentaDeLaCasa } from "./cuentas-casa"
+import { ESCALONES, calcularPaquete, cuenta, modoPaquetes, type LineaPaquete, type ResultadoPaquete } from "./paquetes"
 
 export const HANDLE_CASA = () => (process.env.HETNA_SELLER_HANDLE || "hetna-cnc").toLowerCase()
 const talleresActivos = () => ["on", "1", "true", "si"].includes(String(process.env.PAQUETES_TALLERES || "").toLowerCase())
@@ -51,6 +52,7 @@ async function leerCarrito(container: MedusaContainer, cartId: string) {
       "currency_code",
       "region_id",
       "completed_at",
+      "customer_id",
       "items.id",
       "items.quantity",
       "items.unit_price",
@@ -62,7 +64,7 @@ async function leerCarrito(container: MedusaContainer, cartId: string) {
     filters: { id: cartId },
   })
   return data?.[0] as unknown as
-    | { id: string; currency_code: string; region_id?: string | null; completed_at?: string | null; items?: Renglon[] }
+    | { id: string; currency_code: string; region_id?: string | null; completed_at?: string | null; customer_id?: string | null; items?: Renglon[] }
     | undefined
 }
 
@@ -105,7 +107,15 @@ export function esPrecioDelPaquete(r: { unit_price: number; metadata?: Record<st
   return Math.abs(Math.round(base * (1 - pct / 100) * 100) / 100 - Number(r.unit_price)) < 0.005
 }
 
-export type EstadoPaquete = ResultadoPaquete & { cambios: number }
+export type EstadoPaquete = ResultadoPaquete & { cambios: number; activo: boolean; productos: string[] }
+
+/** ¿El paquete aplica a este carrito? (PAQUETES=on para todos; =casa sólo cuentas de la casa) */
+export async function paqueteAplica(container: MedusaContainer, customerId?: string | null): Promise<boolean> {
+  const modo = modoPaquetes()
+  if (modo === "on") return true
+  if (modo === "casa") return esCuentaDeLaCasa(container, customerId)
+  return false
+}
 
 /**
  * Recalcula el paquete del carrito y corrige los precios que no cuadren.
@@ -114,7 +124,21 @@ export type EstadoPaquete = ResultadoPaquete & { cambios: number }
 export async function reconciliarPaquete(container: MedusaContainer, cartId: string, { aplicar = true } = {}): Promise<EstadoPaquete | null> {
   const carrito = await leerCarrito(container, cartId)
   if (!carrito || carrito.completed_at) return null
+  // El mínimo de $100 es en pesos: otra moneda no lleva paquete
+  if (String(carrito.currency_code).toLowerCase() !== "mxn") return null
+  // Apagado (o cliente fuera del modo de prueba): se recalcula con descuento 0,
+  // así se le quita el precio de paquete a lo que ya lo tenía.
+  const activo = await paqueteAplica(container, carrito.customer_id)
+  const logger = (() => {
+    try {
+      return container.resolve("logger") as any
+    } catch {
+      return null
+    }
+  })()
   const renglones = carrito.items || []
+  // Apagado y sin nada que quitar: no hay nada que hacer
+  if (!activo && !renglones.some((r) => r.metadata?.paquete)) return null
   const ofertas = await leerOfertas(
     container,
     [...new Set(renglones.map((r) => r.metadata?.offer_id).filter((x): x is string => typeof x === "string"))]
@@ -130,20 +154,28 @@ export async function reconciliarPaquete(container: MedusaContainer, cartId: str
     if (!of?.priceSet || ajeno || (!esCasa && !talleresActivos())) continue
     const precio = await precioDeOferta(container, carrito, String(r.metadata!.offer_id), of.priceSet, r.quantity).catch(() => null)
     if (!precio) continue
+    // Comprobación: en un renglón con su precio normal, la base calculada tiene
+    // que ser ese mismo precio. Si no cuadra, algo del precio no se entiende
+    // aquí (otra regla, otro canal): no se toca y se avisa en el registro.
+    if (!r.is_custom_price && Math.abs(Number(r.unit_price) - precio.base) > 0.01) {
+      logger?.warn?.(`[paquetes] base distinta en ${r.id}: renglón ${r.unit_price}, calculado ${precio.base}; no se toca`)
+      continue
+    }
     lineas.push({
       id: r.id,
       producto: String(r.product_id || r.id),
       base: precio.base,
       rebajado: precio.rebajado,
       excluido: esServicio(metaP) || verdadero(metaP.archivo_gratis),
-      tope: esCasa ? TOPE_CASA : topeDeProducto(metaP),
+      tope: !activo ? 0 : esCasa ? TOPE_CASA : topeDeProducto(metaP),
       renglon: r,
     })
   }
 
   const resultado = calcularPaquete(lineas)
+  const productos = [...new Set(lineas.filter(cuenta).map((l) => l.producto))]
   let cambios = 0
-  if (aplicar) {
+  {
     for (const l of lineas) {
       const objetivo = resultado.lineas.find((x) => x.id === l.id)!
       const r = l.renglon
@@ -156,6 +188,9 @@ export async function reconciliarPaquete(container: MedusaContainer, cartId: str
         Number(r.metadata?.paquete?.pct) === objetivo.pct
       if (yaCuadra) continue
       const metadata = { ...(r.metadata || {}), paquete: { pct: objetivo.pct, base: l.base } }
+      cambios++
+      // Sólo revisar (aplicar: false): se cuenta lo que no cuadra, sin tocar nada
+      if (!aplicar) continue
       await updateLineItemInCartWorkflow(container).run({
         input: {
           cart_id: cartId,
@@ -164,8 +199,7 @@ export async function reconciliarPaquete(container: MedusaContainer, cartId: str
           update: { quantity: r.quantity, unit_price: objetivo.precio, metadata },
         } as any,
       })
-      cambios++
     }
   }
-  return { ...resultado, cambios }
+  return { ...resultado, cambios, activo, productos }
 }

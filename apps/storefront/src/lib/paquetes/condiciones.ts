@@ -18,7 +18,7 @@ export function textoCondiciones(escalones: Escalon[], minimo: number): string {
   const lista = escalones.map((e) => `${e.pct} % con ${e.min}`).join(", ")
   return (
     `Descuento por paquete en productos de la tienda HETNA CNC: ${lista} productos distintos de $${minimo} o más cada uno. ` +
-    "Se aplica en el carrito sobre el precio vigente. Cada producto cuenta una vez, sin importar cuántas piezas lleves. " +
+    "Se aplica en el carrito sobre el precio vigente. Cada producto cuenta una vez, sin importar cuántas piezas lleves, y el descuento aplica a todas las piezas de ese producto. " +
     "Los productos ya rebajados cuentan para llegar al escalón pero no reciben descuento extra; servicios, créditos 3D y productos gratis no cuentan. " +
     "Se puede usar junto con los cupones de HETNA. Sin límite de paquetes por cliente. Vigente desde el 1 de diciembre de 2026 y hasta nuevo aviso en esta página."
   )

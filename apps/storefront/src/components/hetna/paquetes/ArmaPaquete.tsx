@@ -39,7 +39,8 @@ export function ArmaPaquete({
   locale: string
   productos: ProductoPaquete[]
   escalones: Escalon[]
-  enCarrito: number
+  /** Productos que ya están en el carrito y cuentan (los cuenta el servidor) */
+  enCarrito: string[]
   condiciones: string
 }) {
   const router = useRouter()
@@ -51,7 +52,8 @@ export function ArmaPaquete({
 
   const porId = useMemo(() => new Map(productos.map((p) => [p.id, p])), [productos])
   const visibles = productos.filter((p) => filtro === "todos" || (filtro === "digital" ? p.digital : !p.digital))
-  const total = elegidos.length + enCarrito
+  const yaEnCarrito = useMemo(() => new Set(enCarrito), [enCarrito])
+  const total = elegidos.length + yaEnCarrito.size
   const pct = escalonPara(total, escalones)
   const prox = siguienteEscalon(total, escalones)
   const moneda = productos[0]?.moneda || "mxn"
@@ -62,6 +64,7 @@ export function ArmaPaquete({
   const faltanMeta = Math.max(0, meta - total)
 
   const alternar = (id: string) =>
+    !yaEnCarrito.has(id) &&
     setElegidos((xs) => (xs.includes(id) ? xs.filter((x) => x !== id) : xs.length >= MAX ? xs : [...xs, id]))
 
   const agregar = () => {
@@ -121,9 +124,9 @@ export function ArmaPaquete({
         })}
       </div>
 
-      {enCarrito > 0 && (
+      {yaEnCarrito.size > 0 && (
         <p className="m-0 mt-3 text-[13.5px] text-[#4A4A44]">
-          <T>Ya tienes en tu carrito</T> {enCarrito} <T>productos que cuentan para el paquete.</T>
+          <T>Ya tienes en tu carrito</T> {yaEnCarrito.size} <T>productos que cuentan para el paquete.</T>
         </p>
       )}
 
@@ -149,13 +152,15 @@ export function ArmaPaquete({
       ) : (
         <ul className="m-0 mt-4 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
           {visibles.map((p) => {
-            const sel = elegidos.includes(p.id)
+            const enCarro = yaEnCarrito.has(p.id)
+            const sel = enCarro || elegidos.includes(p.id)
             return (
               <li key={p.id}>
                 <button
                   type="button"
                   onClick={() => alternar(p.id)}
                   aria-pressed={sel}
+                  disabled={enCarro}
                   className={`relative flex w-full flex-col overflow-hidden rounded-[14px] border bg-white text-left transition ${
                     sel ? "border-[#C2560A] ring-2 ring-[#C2560A]" : "border-[#E7E4DC] hover:border-[#C2560A]"
                   }`}
@@ -174,6 +179,11 @@ export function ArmaPaquete({
                   <span className="block p-2.5">
                     <span className="line-clamp-2 block text-[13px] font-semibold leading-snug text-[#142033]">{p.titulo}</span>
                     <span className="mt-1 block text-[14px] font-bold">{dinero(p.precio, p.moneda)}</span>
+                    {enCarro && (
+                      <span className="block text-[11.5px] font-semibold text-[#1B7F3B]">
+                        <T>Ya está en tu carrito</T>
+                      </span>
+                    )}
                     {p.rebajado && (
                       <span className="block text-[11.5px] text-[#8A877E]">
                         <T>Ya rebajado: cuenta, sin descuento extra</T>

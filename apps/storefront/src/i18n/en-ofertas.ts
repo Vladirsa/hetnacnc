@@ -209,4 +209,5 @@ export const EN_OFERTAS: Record<string, string> = {
   "Paquete HETNA:": "HETNA bundle:",
   "aplicado": "applied",
   "Arma tu paquete →": "Build your bundle →",
+  "Ya está en tu carrito": "Already in your cart",
 }

@@ -14,7 +14,8 @@
 //   - El descuento lo pone el vendedor: el precio del renglón baja y Mercur
 //     cobra la comisión sobre el precio ya rebajado (lib/paquetes-carrito.ts).
 //
-// Este archivo es la regla, pura y probada. Se apaga y se prende con PAQUETES=on.
+// Este archivo es la regla, pura y probada. Interruptor PAQUETES:
+//   off (o vacío) apagado · casa = sólo las cuentas de la casa, para probar en producción · on = todos.
 
 export type Escalon = { min: number; pct: number }
 export const ESCALONES: Escalon[] = [
@@ -25,7 +26,13 @@ export const ESCALONES: Escalon[] = [
 ]
 export const PRECIO_MINIMO = 100
 
-export const paquetesActivos = () => ["on", "1", "true", "si"].includes(String(process.env.PAQUETES || "").toLowerCase())
+export type ModoPaquetes = "off" | "casa" | "on"
+export function modoPaquetes(): ModoPaquetes {
+  const v = String(process.env.PAQUETES || "").trim().toLowerCase()
+  if (["on", "1", "true", "si"].includes(v)) return "on"
+  if (v === "casa") return "casa"
+  return "off"
+}
 
 export type LineaPaquete = {
   id: string
