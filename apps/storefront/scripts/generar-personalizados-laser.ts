@@ -14,7 +14,7 @@ import { ADORNOS_CALADO, CALADO_INICIO, MARCOS_CALADO, hacerCalado } from "@/lib
 import { FUENTES } from "@/lib/generador/fuentes"
 import { area, caja } from "@/lib/generador/poligonos"
 import type { P } from "@/lib/generador/geo2d"
-import { ADORNO_CALADO_PERSONALIZADO, LETRAS_PERSONALIZADO, camposAdorno } from "@/lib/impresion/personalizados-laser"
+import { ADORNO_CALADO_PERSONALIZADO, LETRAS_PERSONALIZADO, camposAdorno, marcosDe } from "@/lib/impresion/personalizados-laser"
 
 const DIR = process.env.FUENTES_DIR || ""
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -42,7 +42,7 @@ const tamanos = p.tamanos.map((t) => {
   const nombres = ["Familia Hernández".slice(0, max), "Guillermo Martínez".slice(0, max), "Maximiliano Moreno".slice(0, max), "Fernanda & / Alejandro".slice(0, max)]
   let corte = 0, barrenos = 0, w = 0, h = 0, letraMin = Infinity
   for (const [, f] of fuentes)
-    for (const m of MARCOS_CALADO)
+    for (const m of marcosDe(t))
       for (const a of ADORNOS_CALADO)
         for (const n of nombres) {
           const r = hacerCalado(f, n, { ...CALADO_INICIO, marco: m.id, adorno: a.id, ancho: t.ancho })
@@ -54,14 +54,14 @@ const tamanos = p.tamanos.map((t) => {
           if (r.altoLetra > 0) letraMin = Math.min(letraMin, r.altoLetra)
         }
   console.log(`${t.valor}: corte ${Math.round(corte)} mm, ${barrenos} barrenos, ${w.toFixed(0)}×${h.toFixed(0)} mm, letra mínima ${letraMin.toFixed(1)} mm`)
-  return { ...t, max_texto: max, campos: camposAdorno(p, max), corte_mm: Math.round(corte), perforaciones: barrenos, medidas_mm: [Math.ceil(w), Math.ceil(h), 3], letra_min_mm: Math.round(letraMin * 10) / 10 }
+  return { ...t, max_texto: max, campos: camposAdorno(p, max, t.marcos), corte_mm: Math.round(corte), perforaciones: barrenos, medidas_mm: [Math.ceil(w), Math.ceil(h), 3], letra_min_mm: Math.round(letraMin * 10) / 10 }
 })
 
 // foto: tres adornos de muestra en MDF sobre blanco
 const muestras: [string, string, string, string][] = [
-  ["Rivera", "aro", "copos", "pacifico"],
+  ["Rebeca", "aro", "copos", "kaushan-script"],
   ["Sánchez", "corazon", "hojas", "lobster"],
-  ["Ana / Luis", "gota", "estrellas", "dancing-script"],
+  ["Ana / Leo", "corona", "estrellas", "kaushan-script"],
 ]
 const piezas = muestras.map(([n, m, a, f]) => hacerCalado(fuentes.get(f)!, n, { ...CALADO_INICIO, marco: m as never, adorno: a as never, ancho: 90 }))
 const camino = (cs: P[][], dx: number, dy: number) => cs.map((c) => "M" + c.map(([x, y]) => `${(x + dx).toFixed(2)},${(-y + dy).toFixed(2)}`).join("L") + "Z").join("")

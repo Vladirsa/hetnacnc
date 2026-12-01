@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
 
-import { LETRAS_PERSONALIZADO } from "@/lib/impresion/personalizados-laser"
+import { ADORNO_CALADO_PERSONALIZADO, LETRAS_PERSONALIZADO, marcosDe } from "@/lib/impresion/personalizados-laser"
 import { area } from "./poligonos"
 import { ADORNO_INICIO, ADORNOS_CALADO, CALADO_INICIO, FORMAS_ADORNO, MARCOS_CALADO, hacerAdornos } from "./adornosApellido"
 import { desplazarC, exteriores } from "./navidad2d"
@@ -127,13 +127,15 @@ test("adornos: un nombre sólo de emojis se salta con aviso y los demás sí sal
 test("calado: la a, la e y la o conservan su hueco (si no, la letra es una mancha)", { skip: !hay }, () => {
   for (const l of LETRAS_PERSONALIZADO) {
     const f = fuente(l.id, FUENTES.find((x) => x.id === l.id)!.peso)
-    // (a 7 cm en el corazón o la huella el nombre queda más chico: ahí se mide a 9 cm)
-    for (const [marco, ancho] of [["aro", 70], ["corazon", 90], ["huella", 90]] as const) {
-      const sin = hacerAdornos(f, ["I"], { ...ADORNO_INICIO, ancho }, { ...CALADO_INICIO, marco, adorno: "ninguno" }).piezas[0]
-      const con = hacerAdornos(f, ["Ieo"], { ...ADORNO_INICIO, ancho }, { ...CALADO_INICIO, marco, adorno: "ninguno" }).piezas[0]
-      const huecos = (p: { corte: [number, number][][] }) => p.corte.filter((c) => area(c) < -2).length
-      // "Ieo" trae al menos dos huecos más que "I" sola (la e y la o)
-      assert.ok(huecos(con) >= huecos(sin) + 2, `${l.id} ${marco} ${ancho}: ${huecos(con)} vs ${huecos(sin)}`)
+    // (cada tamaño con los marcos que se ofrecen en él)
+    for (const t of ADORNO_CALADO_PERSONALIZADO.tamanos) for (const { id: marco } of marcosDe(t)) {
+      const ancho = t.ancho
+      const huecos = (n: string, m: typeof marco, w: number) => hacerAdornos(f, [n], { ...ADORNO_INICIO, ancho: w }, { ...CALADO_INICIO, marco: m, adorno: "ninguno" }).piezas[0].corte.filter((c) => area(c) < -1).length
+      // los huecos de "Ieo" (los de la e y la o; en Cinzel, de mayúsculas, sólo la O) son los mismos
+      // que en un adorno enorme, donde nada se cierra
+      const esperados = huecos("Ieo", "aro", 300) - huecos("I", "aro", 300)
+      const quedan = huecos("Ieo", marco, ancho) - huecos("I", marco, ancho)
+      assert.ok(quedan >= esperados, `${l.id} ${marco} ${ancho}: ${quedan} de ${esperados} huecos`)
     }
   }
 })

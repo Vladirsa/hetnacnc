@@ -6,12 +6,15 @@
 // De aquí salen (scripts/generar-personalizados-laser.ts) las medidas de corte de cada tamaño,
 // la foto y docs/personalizados-laser/catalogo.json, que el API publica
 // (packages/api/src/scripts/sembrar-personalizados-laser.ts).
-import { ADORNOS_CALADO, MARCOS_CALADO } from "@/lib/generador/adornosApellido"
+import { ADORNOS_CALADO, MARCOS_CALADO, type MarcoCalado } from "@/lib/generador/adornosApellido"
 import { FUENTES } from "@/lib/generador/fuentes"
 
-/** Letras que se ofrecen (las que salen firmes caladas; máximo 12 por la personalización). */
-// (sin Anton: tan gruesa que a 7 cm el hueco de la e queda de menos de 1 mm y no se puede cortar)
-const IDS_LETRAS = ["pacifico", "lobster", "dancing-script", "kaushan-script", "cinzel"]
+/** Letras que se ofrecen (máximo 12 por la personalización). */
+// Sólo las que, caladas en el adorno, conservan el hueco de la a, la e y la o (medido el 1 dic 2026
+// con nombres reales en los 6 marcos y los 3 tamaños): Pacifico y Dancing Script los cierran (la
+// letra se vuelve una mancha), Anton es tan gruesa que el hueco de la e no se puede cortar y
+// Cinzel (mayúsculas) junta las letras entre sí en el chico.
+const IDS_LETRAS = ["kaushan-script", "lobster"]
 export const LETRAS_PERSONALIZADO: { id: string; nombre: string }[] = IDS_LETRAS.map((id) => {
   const f = FUENTES.find((x) => x.id === id)!
   return { id: f.id, nombre: f.nombre }
@@ -19,7 +22,9 @@ export const LETRAS_PERSONALIZADO: { id: string; nombre: string }[] = IDS_LETRAS
 
 /** `precio`: lo que se cobra (MXN con IVA), decidido por el dueño (30 nov 2026: costo en lote más margen). */
 /** `maxTexto`: letras que caben en este tamaño sin que queden de menos de ~5.5 mm (si no, las del producto). */
-export type TamanoPersonalizado = { valor: string; ancho: number; precio: number; maxTexto?: number }
+/** `marcos`: los que se ofrecen en este tamaño (si no, todos): en el chico, el corazón, la huella y
+ *  la gota dejan el nombre tan chico que se cierran los huecos de las letras. */
+export type TamanoPersonalizado = { valor: string; ancho: number; precio: number; maxTexto?: number; marcos?: MarcoCalado[] }
 export type PersonalizadoLaser = {
   handle: string
   titulo: string
@@ -42,7 +47,7 @@ export const ADORNO_CALADO_PERSONALIZADO: PersonalizadoLaser = {
   etiquetas: ["adorno navideño con nombre", "esfera con nombre", "navidad", "regalo", "personalizado", "MDF"],
   herramienta: "/disenar/adornos-apellido",
   tamanos: [
-    { valor: "Chico (7 cm)", ancho: 70, precio: 60, maxTexto: 10 },
+    { valor: "Chico (7 cm)", ancho: 70, precio: 60, maxTexto: 10, marcos: ["aro", "copo", "corona"] },
     { valor: "Mediano (9 cm)", ancho: 90, precio: 80, maxTexto: 14 },
     { valor: "Grande (12 cm)", ancho: 120, precio: 100 },
   ],
@@ -51,11 +56,14 @@ export const ADORNO_CALADO_PERSONALIZADO: PersonalizadoLaser = {
   dias: 3,
 }
 
+/** Los marcos que se ofrecen en un tamaño. */
+export const marcosDe = (t: TamanoPersonalizado) => MARCOS_CALADO.filter((m) => !t.marcos || t.marcos.includes(m.id))
+
 /** Campos de la personalización de la oferta (mismo formato que lib/personalizacion del API). */
-export function camposAdorno(p: PersonalizadoLaser, max = p.maxTexto) {
+export function camposAdorno(p: PersonalizadoLaser, max = p.maxTexto, marcos?: MarcoCalado[]) {
   return [
     { id: "nombre", tipo: "texto", etiqueta: "Nombre o apellido", ayuda: "Como quieres que se lea. Para dos renglones sepáralos con / (Ana / Luis).", obligatorio: true, max, caracteres: "latinos" },
-    { id: "marco", tipo: "opcion", etiqueta: "Marco", obligatorio: true, opciones: MARCOS_CALADO.map((m) => ({ nombre: m.nombre })) },
+    { id: "marco", tipo: "opcion", etiqueta: "Marco", obligatorio: true, opciones: MARCOS_CALADO.filter((m) => !marcos || marcos.includes(m.id)).map((m) => ({ nombre: m.nombre })) },
     { id: "adorno", tipo: "opcion", etiqueta: "Adorno", obligatorio: true, opciones: ADORNOS_CALADO.map((a) => ({ nombre: a.nombre })) },
     { id: "letra", tipo: "opcion", etiqueta: "Letra", obligatorio: true, opciones: LETRAS_PERSONALIZADO.map((l) => ({ nombre: l.nombre })) },
   ]
