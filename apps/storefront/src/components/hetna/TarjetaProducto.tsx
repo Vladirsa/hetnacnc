@@ -124,7 +124,7 @@ const DIA = 86400000
 const EXISTENCIAS_BAJAS = 10
 
 const CARD =
-  "group relative snap-start shrink-0 w-[170px] sm:w-[190px] bg-white border border-[#E7E4DC] rounded-[14px] overflow-hidden flex flex-col transition hover:-translate-y-0.5 hover:border-[#C2560A] hover:shadow-lg"
+  "group relative snap-start shrink-0 w-[170px] sm:w-[190px] bg-white border border-[#E7E4DC] rounded-[14px] overflow-hidden flex flex-col transition duration-150 hover:-translate-y-0.5 hover:border-[#C2560A] hover:shadow-lg active:translate-y-0 active:scale-[0.98] active:duration-75"
 
 export default function TarjetaProducto({
   product,
@@ -196,7 +196,7 @@ export default function TarjetaProducto({
         data-evento={tipo === "descarga" ? "clic_tarjeta_descarga" : undefined}
         data-evento-detalle={tipo === "descarga" ? product.handle : undefined}
       >
-        <div className="relative h-[140px] bg-[#F4F1EA] sm:h-[155px]">
+        <div className="relative h-[140px] bg-white sm:h-[155px]">
           <div className="absolute left-2 top-2 z-10 flex flex-col items-start gap-1">
             {esNuevo && (
               <span className="rounded-md bg-[#C2560A] px-2 py-0.5 text-[11px] font-bold text-white">
@@ -240,7 +240,8 @@ export default function TarjetaProducto({
         <div className="flex flex-col gap-1 p-3">
           {/* Qué es y quién lo vende, de un vistazo */}
           <span className="flex flex-wrap items-center gap-1 text-[10.5px] font-bold">
-            <span className={`rounded px-1.5 py-0.5 ${ETIQUETA_TIPO.clase}`}><TS>{ETIQUETA_TIPO.texto}</TS></span>
+            {/* «Producto» es lo normal: sólo se marca lo que no lo es (descarga, servicio, créditos) */}
+            {tipo !== "fisico" && <span className={`rounded px-1.5 py-0.5 ${ETIQUETA_TIPO.clase}`}><TS>{ETIQUETA_TIPO.texto}</TS></span>}
             {vendedor &&
               (vendedor.total > 1 ? (
                 <span className="rounded px-1.5 py-0.5 text-[#44433D] ring-1 ring-[#E0DCD2]"><TS>Varios talleres</TS></span>
@@ -258,17 +259,17 @@ export default function TarjetaProducto({
 
           {descarga && (
             <span className="flex flex-wrap items-center gap-1 text-[10.5px] font-semibold">
-              {fmts.slice(0, 3).map((f) => (
+              {/* La licencia se detalla en la ficha: en la tarjeta sólo los formatos */}
+              {fmts.slice(0, 2).map((f) => (
                 <span key={f} className="rounded border border-[#D4D9DF] px-1.5 py-0.5 text-[#1E2329]">
                   <TS>{f}</TS>
                 </span>
               ))}
-              {licencia && <span className="text-[#6B6A63]"><TS>Lic.</TS> <TS>{licencia}</TS></span>}
             </span>
           )}
 
           <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
-            <span className="text-[17px] font-extrabold text-[#142033]">{precio}</span>
+            <span className="text-[18px] font-extrabold tracking-[-0.01em] text-[#142033]">{precio}</span>
             {hayDescuento && (
               <span className="text-[12px] text-[#8A8780] line-through">
                 {convertToLocale({ amount: lista as number, currency_code: moneda })}
@@ -294,11 +295,12 @@ export default function TarjetaProducto({
 
           <DistintivoVolumen escalon={vendedor?.escalon} compacto />
 
-          <DistintivoEnvioGratis
-            desde={vendedor?.envioGratisDesde}
-            currency_code={moneda}
-            compacto
-          />
+          {/* «Envío gratis desde $3,000» se repetía en todas las tarjetas y dejó de
+              decir algo: sólo se enseña cuando este producto solo ya llega gratis.
+              El umbral completo sigue en la ficha y en el carrito. */}
+          {typeof vendedor?.envioGratisDesde === "number" && precioOferta !== null && precioOferta >= vendedor.envioGratisDesde && (
+            <DistintivoEnvioGratis desde={vendedor.envioGratisDesde} currency_code={moneda} compacto />
+          )}
         </div>
       </LocalizedClientLink>
 

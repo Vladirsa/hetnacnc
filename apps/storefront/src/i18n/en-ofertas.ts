@@ -210,4 +210,5 @@ export const EN_OFERTAS: Record<string, string> = {
   "aplicado": "applied",
   "Arma tu paquete →": "Build your bundle →",
   "Ya está en tu carrito": "Already in your cart",
+  "Elegir taller": "Choose a shop",
 }

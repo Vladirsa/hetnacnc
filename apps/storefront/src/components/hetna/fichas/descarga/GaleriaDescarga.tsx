@@ -56,11 +56,12 @@ export function GaleriaDescarga({ vistas, titulo, digital = true, nota }: { vist
           <T>Descarga inmediata</T>
         </span>}
 
-        <span className={`pointer-events-none absolute ${v.tipo === "modelo" ? "right-3 top-3" : "bottom-3 left-3"} max-w-[80%] rounded bg-white/95 px-2.5 py-1 text-[12.5px] font-semibold text-[#1E2329] shadow-sm`}>
+        {/* «Foto 1» no dice nada: la etiqueta sólo sale en esquemas y modelos 3D */}
+        {v.tipo !== "foto" && <span className={`pointer-events-none absolute ${v.tipo === "modelo" ? "right-3 top-3" : "bottom-3 left-3"} max-w-[80%] rounded bg-white/95 px-2.5 py-1 text-[12.5px] font-semibold text-[#1E2329] shadow-sm`}>
           <T>{v.titulo}</T>
           {v.tipo === "esquema" && <span className="font-normal text-[#5B6370]"> <T>· esquema con las medidas del archivo</T></span>}
           {v.tipo === "modelo" && <span className="font-normal text-[#5B6370]">{digital ? " · modelo de muestra del vendedor" : " · gírala con el dedo o el mouse"}</span>}
-        </span>
+        </span>}
 
         {vistas.length > 1 && (
           <>

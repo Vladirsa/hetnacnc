@@ -8,7 +8,7 @@ import LocalizedClientLink from '@/components/molecules/LocalizedLink/LocalizedL
 
 const HOME = { href: '/', label: 'Inicio', d: 'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V11z' };
 const FAV = { href: '/favoritos', label: 'Favoritos', d: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z' };
-const CART = { href: '/cart', label: 'Cesta', d: 'M6 6h15l-1.5 9h-12L6 6zm0 0L5 3H2M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm9 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2z' };
+const CART = { href: '/cart', label: 'Carrito', d: 'M6 6h15l-1.5 9h-12L6 6zm0 0L5 3H2M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm9 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2z' };
 const USER = { href: '/user', label: 'Cuenta', d: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' };
 // La app de cotizar para talleres (Flutter, la sirve nginx en /cotizador/,
 // fuera del enrutado por idioma): por eso es un <a> normal y no un enlace

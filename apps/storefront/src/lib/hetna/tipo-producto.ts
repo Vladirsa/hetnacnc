@@ -175,8 +175,9 @@ export function especificaciones(p: Producto): Fila[] {
   agrega(tipo === "a_medida" ? "Tiempo de producción" : "Entrega", primero(texto(m.tiempo_produccion), texto(m.entrega), texto(m.tiempo_entrega)))
   agrega("Garantía", texto(m.garantia))
   for (const a of p.attribute_values || []) agrega(texto(a?.attribute?.name), texto(a?.value))
-  // Con sólo "Tipo" (y quizá SKU) no vale la pena una tabla
-  return filas.length > 2 ? filas : []
+  // Con sólo "Tipo" no vale la pena una tabla. Con SKU sí: desde el 1 dic 2026
+  // el SKU ya no sale bajo el título, así que aquí es donde se consulta.
+  return filas.length > 2 || vistos.has("sku") ? filas : []
 }
 
 /** Qué incluye / qué no incluye (metadata del taller). */
