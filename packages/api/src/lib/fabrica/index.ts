@@ -266,7 +266,9 @@ export async function producir(scope: any, id: string, logger?: any) {
     const idioma = idiomaDe(mercado)
     const cierreTxt = e.publico === "talleres" ? "¿Tienes taller? Recibe trabajos y cotiza gratis" : "¿Necesitas algo así? Cotízalo en HETNA"
     let voces: any[] = []
-    if (ffmpegDisponible() && runpodListo() && e.voz !== "ninguna") {
+    // "Sólo imágenes" (1 dic 2026): sin cortos ni voz (no se gasta en RunPod)
+    const conVideo = ffmpegDisponible() && !(await leerConfig(knex)).solo_imagenes
+    if (conVideo && runpodListo() && e.voz !== "ninguna") {
       try {
         const out = await correr({
           tarea: "voz", voz: VOZ(idioma, e.voz), idioma,
@@ -280,7 +282,7 @@ export async function producir(scope: any, id: string, logger?: any) {
       }
     }
     // Sin voz de RunPod: voz local de respaldo (Piper) para que los cortos no salgan mudos
-    if (ffmpegDisponible() && e.voz !== "ninguna") {
+    if (conVideo && e.voz !== "ninguna") {
       for (let i = 0; i < p.cortos.length; i++) {
         if (voces[i]?.url) continue
         const c = p.cortos[i]
@@ -288,7 +290,7 @@ export async function producir(scope: any, id: string, logger?: any) {
         if (v) voces[i] = v
       }
     }
-    if (ffmpegDisponible()) {
+    if (conVideo) {
       for (let i = 0; i < p.cortos.length; i++) {
         const c = p.cortos[i]
         const pid = await crearPublicacion(knex, {
