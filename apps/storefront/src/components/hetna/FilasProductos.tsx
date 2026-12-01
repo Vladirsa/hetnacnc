@@ -17,6 +17,8 @@ import {
 import { listCollections } from "@/lib/data/collections"
 import { listProducts } from "@/lib/data/products"
 import { temporadaActiva } from "@/lib/hetna/ofertas-temporada"
+import { ordenarDestacados, pesoTaller, tallerPagoDestacado, type Senales } from "@/lib/hetna/destacados"
+import { anunciantesPagados } from "@/lib/publicidad/consultas"
 
 const LIMITE = 24
 
@@ -29,12 +31,12 @@ const normaliza = (t?: string | null) =>
     .replace(/\p{Diacritic}/gu, "")
     .trim()
 
-const traer = async (locale: string, filtro: Filtro) => {
+const traer = async (locale: string, filtro: Filtro, limite = LIMITE) => {
   const { response } = await listProducts({
     countryCode: locale,
     category_id: filtro.category_id,
     collection_id: filtro.collection_id,
-    queryParams: { limit: LIMITE, order: "-created_at" },
+    queryParams: { limit: limite, order: "-created_at" },
   })
   return response.products
 }
@@ -49,7 +51,7 @@ const traer = async (locale: string, filtro: Filtro) => {
 // salió antes; una fila que se queda con menos de MIN_FILA productos no se
 // dibuja. Lo que sobre va al final en "Más productos", para que nada se pierda.
 // Así la portada es más corta y no repite lo mismo tres veces.
-type Fila = { titulo: string; subtitulo?: string; href?: string; productos: HttpTypes.StoreProduct[]; min?: number; hileras?: 1 | 2 }
+type Fila = { titulo: string; subtitulo?: string; href?: string; productos: HttpTypes.StoreProduct[]; min?: number; hileras?: 1 | 2; antes?: string }
 // Una fila necesita al menos 6 productos para llenar el ancho en computadora
 // (6 tarjetas por renglón, 30 nov 2026); lo que no alcanza pasa a "Más productos".
 const MIN_FILA = 6
@@ -106,22 +108,72 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
   const conCategoria = ["Máquinas y equipos", "Herramientas y componentes", "Materiales y consumibles", "Diseños CNC", "Productos"]
     .map((nombre) => todas.find((x) => normaliza(x.name) === normaliza(nombre)))
     .filter((c): c is NonNullable<typeof c> => !!c)
-  const [vendidos, porCategoria, deTemporada] = await Promise.all([
+  // Para los «Destacados en …» se piden más productos por categoría (48) y de
+  // ahí se escogen al azar con ventaja para patrocinados y talleres destacados.
+  const [vendidos, porCategoria, deTemporada, mapa, pagados] = await Promise.all([
     masVendidos ? traer(locale, { collection_id: masVendidos.id }) : Promise.resolve([] as HttpTypes.StoreProduct[]),
-    Promise.all(conCategoria.map((c) => traer(locale, { category_id: collectCategorySubtreeIds(c) }))),
+    Promise.all(conCategoria.map((c) => traer(locale, { category_id: collectCategorySubtreeIds(c) }, 48).catch(() => [] as HttpTypes.StoreProduct[]))),
     temporada?.busqueda
       ? listProducts({ countryCode: locale, queryParams: { q: temporada.busqueda, limit: 24 } as never })
           .then((r) => r.response.products.filter(sePuedeComprar))
           .catch(() => [] as HttpTypes.StoreProduct[])
       : Promise.resolve([] as HttpTypes.StoreProduct[]),
+    vendedoresPorProducto(locale),
+    anunciantesPagados(),
   ])
+
+  // Señales reales de cada producto para el orden de «Destacados»
+  const candidatos = [...new Map([...todos, ...porCategoria.flat()].map((p) => [p.id, p])).values()]
+  const calificaciones = await promediosDeProductos(candidatos.map((p) => p.id))
+  const talleresPagados = new Set(pagados.talleres)
+  const productosPagados = new Set(pagados.productos)
+  const senales = new Map<string, Senales>()
+  const senalesDe = (p: HttpTypes.StoreProduct): Senales => {
+    const previo = senales.get(p.id)
+    if (previo) return previo
+    const v = mapa.get(p.id)
+    const meta = v?.metaTaller
+    const precio = v?.precio ?? null
+    const lista = v?.precioLista ?? null
+    const creado = p.created_at ? new Date(p.created_at).getTime() : 0
+    const s: Senales = {
+      patrocinado: productosPagados.has((p.handle || "").toLowerCase()) || (!!v?.handle && v.total === 1 && talleresPagados.has(v.handle.toLowerCase())),
+      pesoTaller: pesoTaller(meta) + (tallerPagoDestacado(meta) ? 4 : 0),
+      rebaja: precio !== null && lista !== null && lista > precio ? (lista - precio) / lista : rebajado(p) ? 0.1 : 0,
+      calificacion: calificaciones.get(p.id),
+      pocas: typeof v?.existencias === "number" && v.existencias > 0 && v.existencias <= 10,
+      envioGratis: typeof v?.envioGratisDesde === "number",
+      nuevo: creado > 0 && Date.now() - creado < 30 * 86400000,
+    }
+    senales.set(p.id, s)
+    return s
+  }
+  const distintivoDe = (p: HttpTypes.StoreProduct): "patrocinado" | "destacado" | undefined => {
+    const s = senalesDe(p)
+    return s.patrocinado ? "patrocinado" : s.pesoTaller >= 3 ? "destacado" : undefined
+  }
+  const destacar = (lista: HttpTypes.StoreProduct[]) => ordenarDestacados(lista, senalesDe)
 
   const filas: Fila[] = []
   if (temporada && deTemporada.length)
     filas.push({ titulo: temporada.titulo, subtitulo: temporada.texto, href: `/categories?query=${encodeURIComponent(temporada.busqueda || "")}`, productos: deTemporada })
+  // Una sola fila general de destacados arriba, y sólo si hay patrocinados o
+  // talleres destacados; si no, sería otra fila al azar sin razón.
+  const conVentaja = conPrecio.filter((p) => senalesDe(p).patrocinado || senalesDe(p).pesoTaller >= 3)
+  if (conVentaja.length >= MIN_FILA)
+    filas.push({ titulo: "Destacados para ti", subtitulo: "De talleres destacados y verificados de HETNA", href: "/categories", productos: destacar(conVentaja) })
   const ofertas = conPrecio.filter(rebajado)
-  filas.push({ titulo: "Ofertas", subtitulo: "Productos con precio rebajado por el taller", href: "/categories", productos: ofertas })
+  filas.push({ titulo: "Ofertas", subtitulo: "Productos con precio rebajado por el taller", href: "/categories", productos: destacar(ofertas) })
   if (masVendidos) filas.push({ titulo: "Más vendidos", productos: vendidos })
+  // Carruseles por categoría (1 dic 2026): lo destacado de cada una, al azar
+  conCategoria.forEach((c, i) =>
+    filas.push({
+      titulo: c.name,
+      antes: "Destacados en",
+      href: `/categories/${c.handle}`,
+      productos: destacar(porCategoria[i].filter((p) => tipo(p) !== "fisico" || sePuedeComprar(p))),
+    })
+  )
 
   const digitales = todos.filter((p) => tipo(p) === "digital" && !esCreditos(p))
   filas.push({
@@ -161,9 +213,6 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
     productos: conPrecio.filter((p) => tipo(p) === "fisico" && !esCreditos(p)).slice(0, MAX),
   })
 
-  // Y las categorías que sí tienen productos
-  conCategoria.forEach((c, i) => filas.push({ titulo: c.name, href: `/categories/${c.handle}`, productos: porCategoria[i].filter((p) => tipo(p) !== "fisico" || sePuedeComprar(p)) }))
-
   // Y al final, lo que no cupo en ninguna fila
   // Sólo lo que ya se puede comprar: lo que aún no tiene precio (muebles
   // "Próximamente") no sale en la portada hasta que se pueda pagar (27 nov 2026).
@@ -182,18 +231,16 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
   const hayFisicos = todos.filter((p) => tipo(p) === "fisico" && !esCreditos(p)).length >= MIN_FISICOS
   if (!finales.length) return hayFisicos ? null : <ProximamenteFisicos />
 
-  const mapa = await vendedoresPorProducto(locale)
-  // Los promedios de TODAS las filas en una sola llamada. Una por tarjeta
-  // serían veinte peticiones en la pantalla donde más importa la velocidad.
-  const calificaciones = await promediosDeProductos([...new Set(finales.flatMap((f) => f.productos.map((p) => p.id)))])
+  // Los promedios de todas las filas ya vinieron en una sola llamada (arriba):
+  // una por tarjeta serían veinte peticiones donde más importa la velocidad.
 
   return (
     <div className="w-full py-2" data-testid="filas-productos">
       {finales.map((f, i) => (
-        <section key={f.titulo} className={`px-4 lg:px-16 py-4${i > 0 ? " cv-auto" : ""}`}>
+        <section key={(f.antes || "") + f.titulo} className={`px-4 lg:px-16 py-4${i > 0 ? " cv-auto" : ""}`}>
           <div className="mb-3 flex items-end justify-between gap-3">
             <div>
-              <h2 className="font-display m-0 text-[20px] font-bold text-[#142033]"><TS>{f.titulo}</TS></h2>
+              <h2 className="font-display m-0 text-[20px] font-bold text-[#142033]">{f.antes && <><TS>{f.antes}</TS>{" "}</>}<TS>{f.titulo}</TS></h2>
               {f.subtitulo && <p className="m-0 mt-0.5 text-[13px] text-[#6B6A63]"><TS>{f.subtitulo}</TS></p>}
             </div>
             {f.href && (
@@ -204,7 +251,7 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
           </div>
           <CarruselFila hileras={f.hileras}>
             {f.productos.map((p) => (
-              <TarjetaProducto key={p.id} product={p} vendedor={mapa.get(p.id)} calificacion={calificaciones.get(p.id)} locale={locale} />
+              <TarjetaProducto key={p.id} product={p} vendedor={mapa.get(p.id)} calificacion={calificaciones.get(p.id)} locale={locale} distintivo={distintivoDe(p)} />
             ))}
           </CarruselFila>
         </section>

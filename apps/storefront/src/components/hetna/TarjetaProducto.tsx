@@ -45,6 +45,9 @@ export type Vendedor = {
   envioGratisDesde?: number | null
   // El primer escalón de precio por cantidad de la oferta ganadora, si tiene.
   escalon?: Escalon | null
+  // Metadata pública del taller de la oferta ganadora (plan vigente,
+  // verificado, destacados pagados): la usan los carruseles «Destacados».
+  metaTaller?: Record<string, unknown> | null
 }
 
 export const vendedoresPorProducto = async (
@@ -54,9 +57,16 @@ export const vendedoresPorProducto = async (
   const mejorOferta = new Map<string, StoreOffer>()
 
   try {
-    const { offers } = await listOffers({ countryCode: locale, limit: 100 })
+    // Todas las ofertas, de 100 en 100 (con una sola página, los productos
+    // después de la oferta 100 se quedaban sin taller ni botón de agregar)
+    const offers: StoreOffer[] = []
+    for (let pagina = 0; pagina < 10; pagina++) {
+      const r = await listOffers({ countryCode: locale, limit: 100, offset: pagina * 100 })
+      offers.push(...(r.offers as StoreOffer[]))
+      if (r.offers.length < 100 || offers.length >= (r.count || 0)) break
+    }
 
-    for (const oferta of offers as StoreOffer[]) {
+    for (const oferta of offers) {
       const id =
         (oferta as { product_id?: string }).product_id ||
         (oferta as { product?: { id?: string } }).product?.id
@@ -91,6 +101,7 @@ export const vendedoresPorProducto = async (
         precioLista: precios?.original_amount ?? null,
         moneda: precios?.currency_code || "mxn",
         existencias: getOfferStock(campeona),
+        metaTaller: ((campeona.seller as { metadata?: Record<string, unknown> } | undefined)?.metadata) ?? null,
       })
     }
   } catch {
@@ -120,11 +131,14 @@ export default function TarjetaProducto({
   vendedor,
   calificacion,
   locale = "mx",
+  distintivo,
 }: {
   product: HttpTypes.StoreProduct
   vendedor?: Vendedor
   calificacion?: Calificacion
   locale?: string
+  // «Patrocinado» (pagó publicidad: la ley pide que se note) o «Taller destacado»
+  distintivo?: "patrocinado" | "destacado"
 }) {
   const moneda = vendedor?.moneda || "mxn"
   // Los archivos gratis no llevan oferta ni carrito: se bajan desde la ficha.
@@ -195,6 +209,16 @@ export default function TarjetaProducto({
               </span>
             )}
           </div>
+
+          {distintivo && (
+            <span
+              className={`absolute right-2 top-2 z-10 rounded-md px-1.5 py-0.5 text-[10.5px] font-bold ${
+                distintivo === "patrocinado" ? "bg-white/90 text-[#44433D] ring-1 ring-[#D4D0C6]" : "bg-[#142033] text-white"
+              }`}
+            >
+              <TS>{distintivo === "patrocinado" ? "Patrocinado" : "★ Taller destacado"}</TS>
+            </span>
+          )}
 
           <Image
             src={foto || "/images/placeholder.svg"}

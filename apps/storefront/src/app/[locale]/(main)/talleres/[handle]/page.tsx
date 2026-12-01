@@ -15,6 +15,8 @@ import { Suspense } from "react"
 import BotonPreguntarTaller from "@/components/hetna/chat/BotonPreguntarTaller"
 import FormSolicitudTaller from "@/components/hetna/taller/FormSolicitudTaller"
 import { ListaPaquetes } from "@/components/hetna/taller/PaquetesServicio"
+import { FichaTecnicaTaller, datosClave } from "@/components/hetna/taller/FichaTecnicaTaller"
+import { tieneFicha } from "@/lib/hetna/taller-tecnico"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { ProductListingSkeleton } from "@/components/organisms/ProductListingSkeleton/ProductListingSkeleton"
 import { SellerOffersListing } from "@/components/sections/SellerOffersListing/SellerOffersListing"
@@ -365,9 +367,19 @@ function Inicio({
         </section>
       )}
 
-      {(p.servicios.length > 0 || p.maquinas.length > 0) && (
+      {(p.servicios.length > 0 || p.maquinas.length > 0 || datosClave(p).length > 0) && (
         <section className={CAJA}>
           <h2 className={H2}><TS>Lo que hace</TS></h2>
+          {datosClave(p).length > 0 && (
+            <dl className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {datosClave(p).slice(0, 4).map(([k, v]) => (
+                <div key={k} className="rounded-xl bg-[#FAF9F5] px-3 py-2">
+                  <dt className="text-xs text-[#6B675C]"><TS>{k}</TS></dt>
+                  <dd className="text-sm font-bold text-[#142033]"><TS>{v}</TS></dd>
+                </div>
+              ))}
+            </dl>
+          )}
           <div className="flex flex-wrap gap-2">
             {p.servicios.map((x) => (
               <span key={x} className="rounded-full bg-[#142033] px-3 py-1 text-sm font-medium text-white">
@@ -436,7 +448,8 @@ function Nosotros({ t, donde }: { t: Taller; donde: string }) {
 
 function Capacidades({ t }: { t: Taller }) {
   const p = t.perfil
-  const vacio = !p.capacidades.length && !p.maquinas.length && !p.materiales.length && !p.servicios.length && !p.acabados.length
+  const vacio =
+    !p.capacidades.length && !p.maquinas.length && !p.materiales.length && !p.servicios.length && !p.acabados.length && !tieneFicha(p.tecnica) && !datosClave(p).length
   if (vacio) {
     return (
       <section className={CAJA}>
@@ -446,6 +459,7 @@ function Capacidades({ t }: { t: Taller }) {
   }
   return (
     <>
+      <FichaTecnicaTaller p={p} />
       {(p.capacidades.length > 0 || p.servicios.length > 0) && (
         <section className={CAJA}>
           <h2 className={H2}><TS>Capacidades y servicios</TS></h2>
