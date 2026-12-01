@@ -365,6 +365,7 @@ export const EN_NAVIDAD: Record<string, string> = {
   "Así se corta tu adorno": "This is how your ornament is cut",
   "Tu apellido": "Your last name",
   "Varios nombres": "Several names",
+  "Esta letra es muy angosta para calar: los huecos de la A, la O y la U salen de menos de 1 mm y se cierran. Usa Montserrat o Cinzel, o una cursiva.": "This font is too narrow to cut out: the holes in A, O and U come out under 1 mm and close. Use Montserrat or Cinzel, or a script font.",
   "En cursiva se lee mejor así: Miss Malou (mayúscula sólo al inicio).": "Script reads better like this: Miss Malou (capital only at the start).",
   "En letra cursiva los nombres en MAYÚSCULAS se leen mal: escríbelos así, Miss Malou (mayúscula sólo al inicio).": "In script, names in CAPITALS read poorly: write them like Miss Malou (capital only at the start).",
   "Varios nombres: un archivo por nombre (ZIP)": "Several names: one file per name (ZIP)",

@@ -167,14 +167,14 @@
             ]
           }
         ],
-        "corte_mm": 986,
+        "corte_mm": 939,
         "perforaciones": 11,
         "medidas_mm": [
           70,
           83,
           3
         ],
-        "letra_min_mm": 9.8
+        "letra_min_mm": 9.3
       },
       {
         "valor": "Mediano (9 cm)",

@@ -21,6 +21,8 @@ import { useFuente } from "./useFuente"
 const MAX_APELLIDOS = 20
 // las de esténcil no van bien para grabar un apellido
 const LETRAS = FUENTES.filter((f) => f.grupo !== "Esténcil")
+/** Letras de molde tan angostas que caladas a tamaño de adorno se les cierran los huecos. */
+const LETRAS_ANGOSTAS = ["anton", "bebas-neue", "oswald"]
 
 export function GeneradorAdornos({ cabecera }: { cabecera?: React.ReactNode }) {
   // calado: el nombre cortado de lado a lado dentro de un marco; grabado: el texto grabado sobre la forma
@@ -69,13 +71,14 @@ export function GeneradorAdornos({ cabecera }: { cabecera?: React.ReactNode }) {
   const lineas = apellidos.split("\n").map((a) => a.trim()).filter(Boolean)
   const sobran = lineas.length > MAX_APELLIDOS
   // se difiere un texto (no un objeto nuevo en cada render): el cálculo corre sólo cuando algo cambió
-  const clave = useDeferredValue(JSON.stringify({ estilo, marco, adorno, forma, lista: lineas.slice(0, MAX_APELLIDOS).join("\n"), arriba, abajo, ancho }))
-  const pedido = useMemo(() => JSON.parse(clave) as { estilo: "calado" | "grabado"; marco: MarcoCalado; adorno: AdornoCalado; forma: FormaAdorno; lista: string; arriba: string; abajo: string; ancho: string }, [clave])
+  const molde = LETRAS.find((f) => f.id === letra)?.grupo === "Molde"
+  const clave = useDeferredValue(JSON.stringify({ estilo, marco, adorno, forma, lista: lineas.slice(0, MAX_APELLIDOS).join("\n"), arriba, abajo, ancho, molde }))
+  const pedido = useMemo(() => JSON.parse(clave) as { estilo: "calado" | "grabado"; marco: MarcoCalado; adorno: AdornoCalado; forma: FormaAdorno; lista: string; arriba: string; abajo: string; ancho: string; molde: boolean }, [clave])
   const r = useMemo(() => {
     if (!fuente) return null
     const W = numero(pedido.ancho)
     const o = { ...ADORNO_INICIO, forma: pedido.forma, arriba: pedido.arriba, abajo: pedido.abajo, ancho: Number.isFinite(W) ? W : ADORNO_INICIO.ancho }
-    return hacerAdornos(fuente, pedido.lista.split("\n"), o, pedido.estilo === "calado" ? { ...CALADO_INICIO, marco: pedido.marco, adorno: pedido.adorno } : undefined)
+    return hacerAdornos(fuente, pedido.lista.split("\n"), o, pedido.estilo === "calado" ? { ...CALADO_INICIO, marco: pedido.marco, adorno: pedido.adorno, molde: pedido.molde } : undefined)
   }, [fuente, pedido])
   const listo = !!r && !r.errores.length && r.piezas.length > 0
   const G = Math.max(1, Math.min(20, numero(grosor) || 3))
@@ -173,7 +176,13 @@ export function GeneradorAdornos({ cabecera }: { cabecera?: React.ReactNode }) {
         </>
       }
       dibujo={listo ? r!.dibujo : null}
-      avisos={r ? [...r.errores, ...r.avisos, ...(estilo === "calado" && LETRAS.find((f) => f.id === letra)?.grupo === "Cursiva" && apellidos.split("\n").some(todoMayusculas) ? ["En letra cursiva los nombres en MAYÚSCULAS se leen mal: escríbelos así, Miss Malou (mayúscula sólo al inicio)."] : [])] : []}
+      avisos={r ? [
+        ...r.errores,
+        ...r.avisos,
+        ...(estilo === "calado" && LETRAS.find((f) => f.id === letra)?.grupo === "Cursiva" && apellidos.split("\n").some(todoMayusculas) ? ["En letra cursiva los nombres en MAYÚSCULAS se leen mal: escríbelos así, Miss Malou (mayúscula sólo al inicio)."] : []),
+        // (letras de molde muy angostas: a tamaño de adorno los huecos de la A, la O y la U miden menos de 1 mm)
+        ...(estilo === "calado" && LETRAS_ANGOSTAS.includes(letra) ? ["Esta letra es muy angosta para calar: los huecos de la A, la O y la U salen de menos de 1 mm y se cierran. Usa Montserrat o Cinzel, o una cursiva."] : []),
+      ] : []}
       archivo={`adornos-${estilo === "calado" ? `calado-${marco}` : forma}-${Math.round(numero(ancho) || 90)}mm`}
       pieza={`${r?.piezas.length || 1} adorno${(r?.piezas.length || 1) === 1 ? "" : "s"} navideño${(r?.piezas.length || 1) === 1 ? "" : "s"} (${nombreForma}) con apellido`}
       material={estilo === "calado" ? "MDF de 3 mm" : "MDF de 3 mm, texto grabado"}

@@ -180,9 +180,9 @@ export type ResultadoAdorno = { piezas: PiezaAdorno[]; dibujo: Dibujo; ancho: nu
  * respetados, y el renglón base (la mediana del pie de las letras grandes, sin las colas de la p o la
  * j) para apoyarlas en un riel. La caja se achica `engrosa` (el tope): el texto engrosado cabe en ella.
  */
-export function textoCalado(fuente: Fuente, texto: string, z: Zona, engrosa: number): { letras: P[][]; base: number; alto: number; ancho: number; faltan: string[] } {
+export function textoCalado(fuente: Fuente, texto: string, z: Zona, engrosa: number, espaciado = 0): { letras: P[][]; base: number; alto: number; ancho: number; faltan: string[] } {
   const zi = { x0: z.x0 + engrosa, x1: z.x1 - engrosa, y0: z.y0 + engrosa, y1: z.y1 - engrosa }
-  const txt = textoEnCaja(fuente, texto, zi)
+  const txt = textoEnCaja(fuente, texto, zi, espaciado)
   const crudas = unirTexto(txt.pts)
   // sin contornos (sólo letras que la tipografía no trae): nada que calar
   if (!crudas.length) return { letras: [], base: (z.y0 + z.y1) / 2, alto: 0, ancho: 0, faltan: letrasQueFaltan(fuente, texto) }
@@ -258,8 +258,8 @@ export function separarSinLetras(fuente: Fuente, nombres: string[], renglones = 
 }
 export const avisoFaltan = (faltan: string[]) => `La letra no trae: ${faltan.join(" ")}. Quítalos o elige otra letra.`
 
-export function textoEnCaja(fuente: Fuente, texto: string, z: Zona): { pts: P[][]; alto: number } {
-  const tr = textoATrazos(fuente, texto, 10)
+export function textoEnCaja(fuente: Fuente, texto: string, z: Zona, espaciado = 0): { pts: P[][]; alto: number } {
+  const tr = textoATrazos(fuente, texto, 10, "grabado", espaciado)
   if (!tr.length) return { pts: [], alto: 0 }
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
   for (const t of tr) for (const [x, y] of t.pts) (x0 = Math.min(x0, x)), (y0 = Math.min(y0, y)), (x1 = Math.max(x1, x)), (y1 = Math.max(y1, y))
@@ -366,7 +366,9 @@ export const ADORNOS_CALADO: { id: AdornoCalado; nombre: string }[] = [
   { id: "hojas", nombre: "Hojas" },
   { id: "estrellas", nombre: "Estrellas" },
 ]
-export type OpcionesCalado = { marco: MarcoCalado; adorno: AdornoCalado; ancho: number; puente: number }
+/** `molde`: la letra es de molde (no cursiva): las letras se separan un poco (en una letra condensada
+ *  como Anton o Bebas Neue se tocaban y el nombre se volvía un bloque). */
+export type OpcionesCalado = { marco: MarcoCalado; adorno: AdornoCalado; ancho: number; puente: number; molde?: boolean }
 export const CALADO_INICIO: OpcionesCalado = { marco: "aro", adorno: "copos", ancho: 90, puente: 2 }
 
 
@@ -486,15 +488,15 @@ export function hacerCalado(fuente: Fuente, nombre: string, o: OpcionesCalado): 
     const c = cajas[i]
     // un renglón: el ancho del hueco a media altura del nombre (como siempre; las puntas del nombre
     // entran en el marco); dos: donde cada renglón es más angosto (su pie o su techo)
-    // (en el corazón o la huella, a media altura es más ancho que arriba: medido sólo ahí, el nombre
-    // se salía de la silueta y quedaba mocho)
-    const ah = renglones.length > 1 || (o.marco !== "aro" && o.marco !== "corona") ? Math.min(anchoHueco(c.y0), anchoHueco(c.y1), anchoHueco((c.y0 + c.y1) / 2)) : anchoHueco(yN)
+    // donde el hueco es más angosto (arriba o abajo del nombre): medido a media altura, las esquinas
+    // de una letra alta y cuadrada (Bebas Neue) tocaban el aro y se fundían con él
+    const ah = Math.min(anchoHueco(c.y0), anchoHueco(c.y1), anchoHueco((c.y0 + c.y1) / 2))
     // (textoCalado ya achica la caja lo que puede engrosar)
     // el nombre no se mete en el marco por los lados: con letras de molde la primera y la última se
     // fundían con el aro (la M se leía V); se apoya en el riel, que sí está pegado al marco
     const holgura = Math.max(1, o.puente * 0.6)
     const caja = { x0: -ah / 2 + holgura, x1: ah / 2 - holgura, y0: c.y0 - engrosa, y1: c.y1 + engrosa }
-    const tc = textoCalado(fuente, t, caja, engrosa)
+    const tc = textoCalado(fuente, t, caja, engrosa, o.molde ? 0.9 : 0)
     faltan.push(...tc.faltan)
     // un renglón sin ninguna letra que la tipografía traiga: ni riel ni medida (sólo el aviso)
     if (!tc.letras.length) return
