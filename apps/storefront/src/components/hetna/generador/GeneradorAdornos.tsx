@@ -9,7 +9,7 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 
 import { CampoNum, Opciones, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
 import { Estudio2D } from "@/components/hetna/estudio/Estudio2D"
-import { ADORNO_INICIO, ADORNOS_CALADO, CALADO_INICIO, FORMAS_ADORNO, MARCOS_CALADO, type AdornoCalado, type FormaAdorno, type MarcoCalado, hacerAdornos } from "@/lib/generador/adornosApellido"
+import { ADORNO_INICIO, ADORNOS_CALADO, CALADO_INICIO, FORMAS_ADORNO, MARCOS_CALADO, type AdornoCalado, type FormaAdorno, type MarcoCalado, hacerAdornos, todoMayusculas } from "@/lib/generador/adornosApellido"
 import { extruirEn } from "@/lib/generador/contornos"
 import { FUENTES } from "@/lib/generador/fuentes"
 import { mallaSTL } from "@/lib/generador/vectores"
@@ -173,7 +173,7 @@ export function GeneradorAdornos({ cabecera }: { cabecera?: React.ReactNode }) {
         </>
       }
       dibujo={listo ? r!.dibujo : null}
-      avisos={r ? [...r.errores, ...r.avisos] : []}
+      avisos={r ? [...r.errores, ...r.avisos, ...(estilo === "calado" && LETRAS.find((f) => f.id === letra)?.grupo === "Cursiva" && apellidos.split("\n").some(todoMayusculas) ? ["En letra cursiva los nombres en MAYÚSCULAS se leen mal: escríbelos así, Miss Malou (mayúscula sólo al inicio)."] : [])] : []}
       archivo={`adornos-${estilo === "calado" ? `calado-${marco}` : forma}-${Math.round(numero(ancho) || 90)}mm`}
       pieza={`${r?.piezas.length || 1} adorno${(r?.piezas.length || 1) === 1 ? "" : "s"} navideño${(r?.piezas.length || 1) === 1 ? "" : "s"} (${nombreForma}) con apellido`}
       material={estilo === "calado" ? "MDF de 3 mm" : "MDF de 3 mm, texto grabado"}

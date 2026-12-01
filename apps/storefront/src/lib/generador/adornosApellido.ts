@@ -217,6 +217,15 @@ export function textoCalado(fuente: Fuente, texto: string, z: Zona, engrosa: num
   return { letras, base, alto: txt.alto + 2 * eng, ancho: ct.x1 - ct.x0 + 2 * eng, faltan: letrasQueFaltan(fuente, texto) }
 }
 
+/**
+ * ¿Un nombre escrito todo en mayúsculas ("MISS MALOU")? En letra cursiva se lee mal (las
+ * mayúsculas cursivas llevan adornos y a ese tamaño se confunden): se avisa que se escriba "Miss Malou".
+ */
+export const todoMayusculas = (texto: string) => {
+  const letras = texto.replace(/[^\p{L}]/gu, "")
+  return letras.length >= 3 && letras === letras.toLocaleUpperCase("es") && letras !== letras.toLocaleLowerCase("es")
+}
+
 /** Caracteres invisibles: los de formato (unidores, marcas de dirección, guion suave…) y los selectores de variación de los emojis. */
 const INVISIBLES = /[\p{Cf}\u034F\uFE00-\uFE0F]/gu
 /** Lo que se escribe, sin caracteres invisibles ni espacios a las orillas. */
