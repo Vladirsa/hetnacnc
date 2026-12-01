@@ -365,7 +365,7 @@ export const ProductDetailsHeader = ({
             <T>{creditosDelPaquete
               ? `${creditosDelPaquete} créditos para el escaneo 3D y el cotizador. `
               : "Créditos para el escaneo 3D y el cotizador. "}</T>
-            <T>Se pagan con Mercado Pago o PayPal y se acreditan en tu cuenta.</T>
+            <T>Se pagan con Mercado Pago y se acreditan en tu cuenta.</T>
           </p>
           <LocalizedClientLink
             href="/user/creditos"

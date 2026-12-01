@@ -2,7 +2,7 @@ import { TS } from "@/i18n/TS"
 import { BadgeCheck, Headset, ShieldCheck, Truck } from "lucide-react"
 
 const BADGES = [
-  { icono: ShieldCheck, titulo: "Pago seguro", texto: "Mercado Pago y PayPal" },
+  { icono: ShieldCheck, titulo: "Pago seguro", texto: "Mercado Pago y tarjeta" },
   { icono: Truck, titulo: "Envíos HETNA", texto: "Guías y rastreo de tu pedido" },
   { icono: BadgeCheck, titulo: "Talleres verificados", texto: "Garantía del taller y ranking" },
   { icono: Headset, titulo: "Soporte en horario", texto: "Lun a Vie, 9:00 a 18:00 h" },

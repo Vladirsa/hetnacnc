@@ -16,8 +16,15 @@ export default function FormasDePago() {
     <PaginaInfo etiqueta="Ayuda" titulo="Formas de pago" resumen="Pagos seguros dentro de HETNA, en pesos mexicanos.">
       <h2><TS>Mercado Pago</TS></h2>
       <p>
-        <TS>Todas las compras de la tienda se pagan con Mercado Pago: tarjeta de débito o crédito y los demás medios que
-        Mercado Pago te muestre al pagar. Tus datos bancarios los procesa Mercado Pago; HETNA no los ve ni los guarda.</TS>
+        <TS>Las compras de la tienda se pueden pagar con Mercado Pago: tarjeta de débito o crédito, meses sin intereses,
+        saldo o efectivo, según lo que Mercado Pago te muestre al pagar. Tus datos bancarios los procesa Mercado Pago; HETNA
+        no los ve ni los guarda.</TS>
+      </p>
+
+      <h2><TS>Tarjeta de crédito o débito</TS></h2>
+      <p>
+        <TS>También puedes pagar directo con tarjeta Visa, Mastercard o American Express, Apple Pay o Google Pay, en la
+        página segura de Stripe. HETNA no ve ni guarda el número de tu tarjeta.</TS>
       </p>
 
       <h2><TS>Transferencia SPEI</TS></h2>
@@ -30,12 +37,12 @@ export default function FormasDePago() {
       <h2><TS>Trabajos fabricados a la medida</TS></h2>
       <p>
         <TS>Cada cotización indica si se paga completa al aceptarla o con anticipo y el resto cuando el trabajo está listo,
-        antes de enviarlo. Las solicitudes de fabricación se pagan con Mercado Pago o con PayPal, a HETNA o directo a la
+        antes de enviarlo. Las solicitudes de fabricación se pagan con Mercado Pago o con tarjeta, a HETNA o directo a la
         cuenta del taller conectada a HETNA, según lo que muestre la propuesta.</TS>
       </p>
 
       <h2><TS>Suscripciones del Cotizador para talleres</TS></h2>
-      <p><TS>Los planes del Cotizador se pagan cada mes con Mercado Pago o con PayPal.</TS></p>
+      <p><TS>Los planes del Cotizador se pagan cada mes con Mercado Pago o con tarjeta.</TS></p>
 
       <h2><TS>Paga siempre dentro de HETNA</TS></h2>
       <p>
