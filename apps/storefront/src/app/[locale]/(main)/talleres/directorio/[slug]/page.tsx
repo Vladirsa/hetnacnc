@@ -9,6 +9,7 @@ import { descripcionCorta } from "@/lib/helpers/seo"
 import { NOMBRE_TIPO, empresaPorSlug, nombreVisible, slugCanonico } from "@/lib/hetna/directorio"
 import { listarTalleres } from "@/lib/hetna/talleres"
 import { CIUDADES, guiaPorSlug, h1EnCiudad } from "@/lib/seo/guias"
+import { PAGINAS_SERVICIO, SERVICIOS_ESTADO, lugarSeo, rutaEstado, rutaServicioEstado } from "@/lib/seo/estados"
 
 // Perfil NO RECLAMADO de una empresa del directorio (lib/hetna/directorio.ts).
 // Confianza ante todo: dice claramente que la empresa no es parte de HETNA, de
@@ -72,6 +73,20 @@ function guiaDeCiudad(estado: string | undefined, texto: string): { href: string
   return guia ? { href: `/cnc/${slug}/${ciudad.slug}`, texto: h1EnCiudad(guia, ciudad), ciudad: ciudad.nombre } : null
 }
 
+// Página "<servicio> en <estado>" para la que este perfil es relevante (SEO, 30 nov
+// 2026): los perfiles salen en Google para "router cnc monterrey" y similares; el
+// enlace lleva esa relevancia a la página de la ciudad, que compara varios talleres.
+function paginasDeEstado(estado: string | undefined, texto: string, esTaller: boolean) {
+  const ciudad = estado ? CIUDADES.find((c) => c.estado === estado) : undefined
+  if (!ciudad) return null
+  // Sólo talleres: la página de servicio cuenta talleres (un proveedor no la abre)
+  const servicios = esTaller ? SERVICIOS_ESTADO.filter((s) => s.patron.test(texto)).slice(0, 2) : []
+  return {
+    estado: { href: rutaEstado(ciudad), texto: `Talleres CNC en ${lugarSeo(ciudad)}` },
+    servicios: servicios.map((s) => ({ href: rutaServicioEstado(ciudad, s.clave), texto: `${PAGINAS_SERVICIO[s.clave].nombre} en ${lugarSeo(ciudad)}` })),
+  }
+}
+
 export default async function PerfilDirectorioPage({ params }: Props) {
   const { slug } = await params
   const e = await empresaPorSlug(slug)
@@ -79,6 +94,7 @@ export default async function PerfilDirectorioPage({ params }: Props) {
   const donde = [e.ciudad, e.estado].filter(Boolean).join(", ")
   const calculadora = calculadoraDe(`${e.empresa} ${e.servicios || ""} ${e.segmento || ""}`)
   const guiaCiudad = guiaDeCiudad(e.estado, `${e.empresa} ${e.servicios || ""} ${e.segmento || ""}`)
+  const enEstado = paginasDeEstado(e.estado, `${e.empresa} ${e.servicios || ""}`, e.tipo === "taller")
   const cercanos = e.estado
     ? (await listarTalleres().catch(() => [])).filter((t) => t.perfil.estado === e.estado).slice(0, 4)
     : []
@@ -87,9 +103,15 @@ export default async function PerfilDirectorioPage({ params }: Props) {
     <main className="mx-auto w-full max-w-[1000px] px-4 py-8 lg:px-8">
       <nav className="mb-4 text-sm text-[#6B675C]">
         <LocalizedClientLink href="/talleres" className="hover:text-[#C2560A]"><TS>Talleres</TS></LocalizedClientLink> ›<TS>{" "}</TS>
-        <LocalizedClientLink href={e.estado ? `/talleres/directorio?estado=${encodeURIComponent(e.estado)}` : "/talleres/directorio"} className="hover:text-[#C2560A]">
-          <TS>Directorio</TS><TS>{e.estado ? ` · ${e.estado}` : ""}</TS>
-        </LocalizedClientLink>
+        {enEstado ? (
+          <LocalizedClientLink href={enEstado.estado.href} className="hover:text-[#C2560A]">
+            <TS>{enEstado.estado.texto}</TS>
+          </LocalizedClientLink>
+        ) : (
+          <LocalizedClientLink href={e.estado ? `/talleres/directorio?estado=${encodeURIComponent(e.estado)}` : "/talleres/directorio"} className="hover:text-[#C2560A]">
+            <TS>Directorio</TS><TS>{e.estado ? ` · ${e.estado}` : ""}</TS>
+          </LocalizedClientLink>
+        )}
       </nav>
 
       <header className={CAJA}>
@@ -165,12 +187,22 @@ export default async function PerfilDirectorioPage({ params }: Props) {
         </section>
       )}
 
-      {guiaCiudad && (
+      {(guiaCiudad || enEstado?.servicios.length) && (
         <p className="mt-6 text-sm text-[#40403A]">
           <TS>Compara con otras opciones:</TS>{" "}
-          <LocalizedClientLink href={guiaCiudad.href} className="font-semibold text-[#C2560A] hover:underline">
-            <TS>{guiaCiudad.texto}</TS>
-          </LocalizedClientLink>
+          {enEstado?.servicios.map((s) => (
+            <span key={s.href}>
+              <LocalizedClientLink href={s.href} className="font-semibold text-[#C2560A] hover:underline">
+                <TS>{s.texto}</TS>
+              </LocalizedClientLink>
+              {" · "}
+            </span>
+          ))}
+          {guiaCiudad && (
+            <LocalizedClientLink href={guiaCiudad.href} className="font-semibold text-[#C2560A] hover:underline">
+              <TS>{guiaCiudad.texto}</TS>
+            </LocalizedClientLink>
+          )}
         </p>
       )}
 

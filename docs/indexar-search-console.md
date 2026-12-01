@@ -96,6 +96,48 @@ https://hetnacnc.com/mx/laboratorio-cam
 https://hetnacnc.com/mx/talleres/directorio
 ```
 
+## Día 7 — Las que Google todavía no reconoce o no ha rastreado
+
+Pide esta tanda y sigue con el Día 8.
+
+```
+https://hetnacnc.com/mx/disenar/costillas-desde-imagen
+https://hetnacnc.com/mx/disenar/bisagra-viva
+https://hetnacnc.com/mx/cotizar/corte-laser
+https://hetnacnc.com/mx/servicios/generador-2d-3d/conversion-de-formatos
+https://hetnacnc.com/mx/servicios/generador-2d-3d/diseno-desde-cero
+https://hetnacnc.com/mx/servicios/generador-2d-3d/modificacion-de-archivos
+https://hetnacnc.com/mx/servicios/generador-2d-3d/preparacion-para-cam
+https://hetnacnc.com/mx/servicios/generador-2d-3d/vectorizacion
+https://hetnacnc.com/mx/disenar/celosias
+https://hetnacnc.com/mx/disenar/engranes
+```
+
+## Día 8 — Las marcadas "Duplicada" (ya se revisó el código, está bien)
+
+Search Console las marcó "Duplicada: Google eligió otra versión canónica" o "el usuario no ha indicado ninguna versión canónica". Se revisó el código de las 13 (30 nov 2026) y **todas ya tienen su `rel=canonical` puesto correctamente** apuntando a sí mismas — no hace falta tocar nada ahí. El estatus es de un rastreo anterior a ese código; pide su indexación igual que las demás tandas y Google debe corregirlo solo en unos días.
+
+```
+https://hetnacnc.com/mx/disenar/patrones-radiales
+https://hetnacnc.com/mx/servicios
+https://hetnacnc.com/mx/servicios/aprendizaje-cnc
+https://hetnacnc.com/mx/servicios/envios-hetna
+https://hetnacnc.com/mx/disenar/anidado-piezas
+https://hetnacnc.com/mx/disenar/convertidor
+https://hetnacnc.com/mx/disenar/letras-3d
+https://hetnacnc.com/mx/disenar/litofania-relieve
+https://hetnacnc.com/mx/disenar/molduras-tallados
+https://hetnacnc.com/mx/disenar/muebles-ensamble
+```
+
+## Día 9 — El resto de las "Duplicada"
+
+```
+https://hetnacnc.com/mx/disenar/partir-3d
+https://hetnacnc.com/mx/disenar/svg-a-stl
+https://hetnacnc.com/mx/disenar/vectorizador
+```
+
 ## Cada vez que publiques algo nuevo
 
 Una guía, un producto importante o una herramienta nueva: pide su indexación el mismo día. Lo demás lo recoge el mapa del sitio.

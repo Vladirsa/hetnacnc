@@ -8,6 +8,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { getSignedDownloadUrl } from "../../../../../lib/backblaze"
 import { detalleRenglon } from "../../../../../lib/detalle-renglon"
+import { ligaRenglon } from "../../../../../lib/personalizados-laser"
 import { claveImagenValida, leerValores } from "../../../../../lib/personalizacion"
 
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
@@ -18,7 +19,7 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const { data: ligas } = await query.graph({ entity: "order_seller", fields: ["seller_id"], filters: { order_id: orderId } as any })
   if (!(ligas as any[]).some((l) => l.seller_id === sellerId)) return res.status(404).json({ message: "No encontramos ese pedido." })
-  const { data: pedidos } = await query.graph({ entity: "order", fields: ["id", "items.id", "items.title", "items.product_title", "items.variant_title", "items.quantity", "items.metadata"], filters: { id: orderId } })
+  const { data: pedidos } = await query.graph({ entity: "order", fields: ["id", "items.id", "items.title", "items.product_title", "items.variant_title", "items.quantity", "items.metadata", "items.variant.metadata", "items.variant.product.metadata"], filters: { id: orderId } })
   const renglones = ((pedidos as any[])[0]?.items || []) as any[]
   const piezas = (
     await Promise.all(
@@ -37,6 +38,8 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
           cantidad: Number(i.quantity || 0),
           detalle: detalleRenglon(i.metadata),
           archivos,
+          // personalizado de corte láser: la liga que abre el diseño del cliente en la herramienta
+          diseno: ligaRenglon(i),
         }
       })
     )

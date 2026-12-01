@@ -46,3 +46,20 @@ export async function umbralesDeEnvioGratis(
     return {}
   }
 }
+
+
+/** Precio de envío estándar de cada taller (sólo los que tienen precio fijo). */
+export async function preciosDeEnvio(sellerIds: string[]): Promise<Record<string, { precio: number; gratis_desde: number | null }>> {
+  const ids = [...new Set(sellerIds.filter(Boolean))]
+  if (!ids.length) return {}
+  try {
+    const res = await fetch(`${MEDUSA_BACKEND_URL}/store/envio-gratis?precios=1&seller_ids=${encodeURIComponent(ids.join(","))}`, {
+      headers: { "Content-Type": "application/json", "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY as string },
+      next: { revalidate: 300 },
+    })
+    if (!res.ok) return {}
+    return ((await res.json()) as { precios?: Record<string, { precio: number; gratis_desde: number | null }> }).precios || {}
+  } catch {
+    return {}
+  }
+}

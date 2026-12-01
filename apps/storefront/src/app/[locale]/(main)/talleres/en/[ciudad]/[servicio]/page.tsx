@@ -53,8 +53,8 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
   const { c, pag, f } = x
   const url = `${SITIO}/mx${rutaServicioEstado(c, x.s.clave)}`
   return {
-    title: `${pag.nombre} en ${lugarSeo(c)}: talleres y cotización gratis`,
-    description: `${plural(f.total, "taller", "talleres")} de ${pag.nombre.toLowerCase()} en ${lugarSeo(c)}. Publica tu trabajo gratis y recibe propuestas con precio y tiempo de entrega. Sin pagar por contacto.`,
+    title: `${pag.nombre} en ${lugarSeo(c)}: ${plural(f.total, "taller", "talleres")}, cotiza gratis`,
+    description: `${plural(f.total, "taller", "talleres")} de ${pag.nombre.toLowerCase()} en ${lugarSeo(c)}. Publica tu trabajo gratis y recibe propuestas con precio y tiempo de entrega, sin pagar por contacto.`,
     alternates: { canonical: url },
     robots: f.total >= MIN_EMPRESAS ? { index: true, follow: true } : { index: false, follow: true },
   }

@@ -41,6 +41,7 @@ export const PANEL_EN_F: Record<string, string> = {
   "que se devuelve al momento (Mercado Pago o PayPal).": "that is refunded immediately (Mercado Pago or PayPal).",
   "Ver lista completa": "View full list",
   "Cómo lo quiere el cliente": "How the customer wants it",
+  "Abrir el diseño para cortar": "Open the design to cut",
   "Imprímelo tal cual: colores y texto que eligió al comprar.": "Print it exactly as is: colors and text they chose when buying.",
   "Activa tu cuenta": "Activate your account",
   "Envíos": "Shipping",

@@ -165,3 +165,26 @@ export async function subirFotoResena(imagen: string): Promise<{ ok: true; id: s
     return { ok: false, mensaje: "No se pudo subir la foto." }
   }
 }
+
+export type ResenaReciente = {
+  id: string
+  calificacion: number
+  comentario: string | null
+  creado: string
+  fotos: string[]
+  producto: { id: string; title: string; handle: string; thumbnail: string | null }
+}
+
+/** Reseñas publicadas recientes de toda la tienda (inicio y galería de fotos de clientes). */
+export async function resenasRecientes(o: { limite?: number; conFotos?: boolean } = {}): Promise<ResenaReciente[]> {
+  try {
+    const res = await fetch(`${MEDUSA_BACKEND_URL}/store/resenas/recientes?limit=${o.limite || 12}${o.conFotos ? "&con_fotos=1" : ""}`, {
+      headers: cabeceras(),
+      next: { revalidate: 300 },
+    })
+    if (!res.ok) return []
+    return ((await res.json()) as { resenas: ResenaReciente[] }).resenas || []
+  } catch {
+    return []
+  }
+}

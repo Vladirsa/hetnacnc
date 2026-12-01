@@ -169,3 +169,25 @@ export async function umbralesDeEnvioGratis(
 
   return resultado
 }
+
+
+// Precio de envío estándar de cada taller (el más barato de sus opciones de
+// envío físico con precio fijo), para enseñarlo en la ficha del producto antes
+// de llegar al carrito (pedido de Vlado, 30 nov 2026: «precios sin sorpresas»).
+// Los talleres sin precio fijo (envío calculado) no vienen en el mapa.
+export async function preciosDeEnvio(container, sellerIds: string[]): Promise<Record<string, { precio: number; gratis_desde: number | null }>> {
+  if (!sellerIds.length) return {}
+  const porTaller = await opcionesFisicasPorTaller(container, sellerIds)
+  const resultado: Record<string, { precio: number; gratis_desde: number | null }> = {}
+  await Promise.all(
+    [...porTaller.entries()].map(async ([tallerId, opciones]) => {
+      const precios = await Promise.all(opciones.map((o) => leerPreciosDeOpcion(container, o.id)))
+      for (const p of precios) {
+        if (typeof p.precio !== "number" || p.precio < 0) continue
+        const previo = resultado[tallerId]
+        if (!previo || p.precio < previo.precio) resultado[tallerId] = { precio: p.precio, gratis_desde: p.gratis_desde ?? previo?.gratis_desde ?? null }
+      }
+    })
+  )
+  return resultado
+}
