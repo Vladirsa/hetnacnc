@@ -59,6 +59,7 @@ export const EN_META_F: Record<string, string> = {
   "Taller de router CNC en Toluca | HETNA CNC": "CNC Router Shop in Toluca | HETNA CNC",
   "Taller de router CNC en Toluca: 13 talleres y empresas en Estado de México, espesores, cómo preparar tu archivo y precio al instante.": "CNC Router Shop in Toluca: 13 shops and businesses in Estado de México, thicknesses, how to prepare your file and instant pricing.",
   "Talleres CNC en México": "CNC Shops in Mexico",
+  "Talleres CNC en México: corte láser, router, maquinado y 3D": "CNC Shops in Mexico: Laser Cutting, Router, Machining and 3D",
   "Talleres de maquinado, corte láser, router y plasma CNC, proveedores e instructores de todo México. Pide cotización y recibe propuestas de la red HETNA.": "Machining, laser cutting, CNC router and plasma shops, suppliers and instructors across Mexico. Request a quote and receive proposals from the HETNA network.",
   "Talleres fundadores: 3 meses de plan Pro gratis y $299 de por vida": "Founding Shops: 3 Months of the Pro Plan Free and $299 for Life",
   "Talleres fundadores: 3 meses de plan Pro gratis y $299 de por vida | HETNA CNC": "Founding Shops: 3 Months of the Pro Plan Free and $299 for Life | HETNA CNC",

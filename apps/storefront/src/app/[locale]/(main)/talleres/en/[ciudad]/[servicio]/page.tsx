@@ -33,7 +33,7 @@ import { CALC_LASER, CALC_PLASMA, CALC_ROUTER } from "@/lib/seo/guias"
 export const revalidate = 3600
 
 const SITIO = "https://hetnacnc.com"
-const CALCULADORA = { laser: CALC_LASER, router: CALC_ROUTER, plasma: CALC_PLASMA, maquinado: null } as const
+const CALCULADORA = { laser: CALC_LASER, router: CALC_ROUTER, plasma: CALC_PLASMA, maquinado: null, impresion3d: null } as const
 
 type Props = { params: Promise<{ locale: string; ciudad: string; servicio: string }> }
 

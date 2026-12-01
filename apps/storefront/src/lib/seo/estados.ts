@@ -18,6 +18,9 @@ export const SERVICIOS_ESTADO = [
   { clave: "router", nombre: "Router CNC y carpintería", patron: /router|madera|\bmdf\b|carpinter/i, guia: "taller-router-cnc-mexico" },
   { clave: "plasma", nombre: "Corte plasma", patron: /plasma/i, guia: "corte-plasma" },
   { clave: "maquinado", nombre: "Maquinado, torno y fresado", patron: /maquin|mecaniz|torno|fresad/i, guia: null },
+  // 1 dic 2026: «impresión 3d» salió con 96 impresiones en posición 20 en Search
+  // Console y no tenía página por ciudad
+  { clave: "impresion3d", nombre: "Impresión 3D", patron: /impresi[oó]n(es)? 3d|impresoras? 3d|3d print|manufactura aditiva/i, guia: "impresion-3d" },
 ] as const
 
 export type ClaveServicio = (typeof SERVICIOS_ESTADO)[number]["clave"]
@@ -131,6 +134,14 @@ export const PAGINAS_SERVICIO: Record<
     cotizar: null,
     queHacen: "maquinado CNC en centro de maquinado, torno y fresadora: piezas de aluminio, acero, latón y plásticos de ingeniería, refacciones, prototipos y producción en serie",
     enviar: ["Plano con medidas y tolerancias (PDF) y, si tienes, el modelo STEP", "Material (por ejemplo aluminio 6061 o acero 1018)", "Cantidad y fecha en que lo necesitas", "Acabado o tratamiento (anodizado, pavonado, temple…)"],
+  },
+  impresion3d: {
+    slug: "impresion-3d",
+    nombre: "Impresión 3D",
+    servicioSolicitud: "Impresión 3D",
+    cotizar: "/cotizar/impresion-3d",
+    queHacen: "impresión 3D en PLA, PETG, ABS, TPU y resina: prototipos, refacciones, piezas funcionales, maquetas, figuras y producción de piezas pequeñas en serie",
+    enviar: ["Archivo STL, 3MF o STEP (o una foto con medidas y el taller lo modela)", "Material y color (por ejemplo PLA negro o PETG)", "Medidas, cantidad y para qué se va a usar la pieza", "Acabado: tal cual sale, lijado o pintado"],
   },
 }
 
