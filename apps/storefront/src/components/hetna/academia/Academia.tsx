@@ -250,6 +250,13 @@ export function Academia({
               </span>
               <span className="rounded-[10px] bg-[#FF6A1A] px-4 py-2 text-[14px] font-bold"><TS>Ver planos</TS></span>
             </LocalizedClientLink>
+            <LocalizedClientLink href="/modelos-3d-gratis" className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E7E4DC] bg-white p-5 hover:border-[#FF6A1A]">
+              <span>
+                <span className="block text-[16px] font-bold text-[#142033]"><TS>Buscador de modelos 3D gratis</TS></span>
+                <span className="block text-[13.5px] text-[#40403A]"><TS>Busca en español en Sketchfab, Poly Haven, Printables, Thingiverse y más, con la licencia de cada modelo.</TS></span>
+              </span>
+              <span className="rounded-[10px] bg-[#142033] px-4 py-2 text-[14px] font-bold text-white"><TS>Buscar modelos</TS></span>
+            </LocalizedClientLink>
             <BibliotecaRecursos recursos={recursos} />
           </section>
         )}

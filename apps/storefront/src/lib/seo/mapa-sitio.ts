@@ -100,6 +100,7 @@ const FIJAS: [string, Frecuencia, number][] = [
   ["/servicios/envios-hetna", "monthly", 0.6],
   ["/servicios/envios-hetna/condiciones", "yearly", 0.3],
   ["/planos", "weekly", 0.7],
+  ["/modelos-3d-gratis", "monthly", 0.6],
   ...(PLANOS.map((p) => [`/planos/${p.slug}`, "monthly", 0.6]) as [string, Frecuencia, number][]),
   ["/anunciate", "monthly", 0.6],
   ["/quienes-somos", "monthly", 0.5],

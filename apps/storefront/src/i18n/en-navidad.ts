@@ -480,4 +480,9 @@ export const REGLAS_NAVIDAD: [RegExp, string][] = [
   [/^(\d+) adornos? navideños? \((.+)\) con apellido$/, "$1 Christmas ornament(s) (⟪$2⟫) with a name"],
   [/^(.+) calado$/, "Cut-out ⟪$1⟫"],
   [/^(Nombres|Apellidos) \(uno por renglón, hasta (\d+)\)$/, "⟪$1⟫ (one per line, up to $2)"],
+  // (buscador de modelos 3D gratis)
+  [/^(\d+) modelos gratis para "(.+)"$/, '$1 free models for "$2"'],
+  [/^Sin resultados para "(.+)" en Sketchfab y Poly Haven$/, 'No results for "$1" on Sketchfab and Poly Haven'],
+  [/^También buscamos "(.+)" \(casi todo está en inglés\)\.$/, 'We also searched "$1" (most models are in English).'],
+  [/^(.+) no respondi(?:ó|eron) esta vez; prueba de nuevo en un momento\.$/, "$1 did not respond this time; try again in a moment."],
 ]
