@@ -10,6 +10,9 @@ import { FUENTES } from "@/lib/generador/fuentes"
 import { OPCIONES_PLACA_REDONDA as FABRICA, hacerPlacaRedonda } from "@/lib/generador/letreros2d"
 import { ICONOS_TEXTURA, type IconoTextura } from "@/lib/generador/texturizador"
 
+import { dibujoDXF, dibujoSVG } from "@/lib/generador/vectores"
+
+import { ListaNombresZip } from "./ListaNombresZip"
 import { useFuente } from "./useFuente"
 
 const campo = "w-full rounded-[8px] bg-[#1C2431] px-3 py-2.5 text-[15px] font-semibold text-white outline-none focus:ring-1 focus:ring-[#C2560A]"
@@ -24,7 +27,9 @@ export function GeneradorPlacaRedonda({ cabecera }: { cabecera?: React.ReactNode
   const [adorno, setAdorno] = useState<IconoTextura | "">(FABRICA.adorno)
   const [letra, setLetra] = useState("montserrat")
   const { fuente, error } = useFuente(letra)
-  const r = useMemo(() => hacerPlacaRedonda(fuente, { arriba, abajo, centro, diametro: numero(diametro) || FABRICA.diametro, borde, adorno }), [fuente, arriba, abajo, centro, diametro, borde, adorno])
+  // (las de pantalla; "Varios nombres" cambia sólo el texto de arriba)
+  const opcionesDe = (textoArriba: string) => ({ arriba: textoArriba, abajo, centro, diametro: numero(diametro) || FABRICA.diametro, borde, adorno })
+  const r = useMemo(() => hacerPlacaRedonda(fuente, opcionesDe(arriba)), [fuente, arriba, abajo, centro, diametro, borde, adorno]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const panel = (
     <div className="flex flex-col gap-4">
@@ -32,6 +37,23 @@ export function GeneradorPlacaRedonda({ cabecera }: { cabecera?: React.ReactNode
       <Seccion titulo="Texto de arriba">
         <input value={arriba} maxLength={40} onChange={(e) => setArriba(e.target.value)} className={campo} />
       </Seccion>
+      <ListaNombresZip
+        oscuro
+        prefijo="placas-redondas-hetna"
+        nota="Una placa por nombre: cada nombre va en el texto de arriba; el centro, lo de abajo y las medidas, como los tienes (DXF y SVG)."
+        generar={
+          fuente
+            ? (n) => {
+                const placa = hacerPlacaRedonda(fuente, opcionesDe(n))
+                if (placa.errores.length) throw new Error(placa.errores[0])
+                return [
+                  { nombre: "placa.dxf", datos: dibujoDXF(placa.dibujo) },
+                  { nombre: "placa.svg", datos: dibujoSVG(placa.dibujo, "corte") },
+                ]
+              }
+            : null
+        }
+      />
       <Seccion titulo="Al centro" nota="Iniciales, un monograma o un texto corto.">
         <input value={centro} maxLength={12} onChange={(e) => setCentro(e.target.value)} className={campo} />
       </Seccion>

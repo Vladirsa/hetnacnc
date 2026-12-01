@@ -47,16 +47,23 @@ export type PaqueteCotizacion = ContextoCotizacion & { proyecto: string; origen:
 export const slugArchivo = (texto: string, respaldo = "archivo") =>
   (texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || respaldo).slice(0, 40)
 
-/** Nombre de archivo limpio y único dentro de un proyecto ("Lateral izquierdo" → "lateral-izquierdo.dxf"). */
-export function nombresDeArchivo(nombres: string[], ext: string): string[] {
-  const usados = new Map<string, number>()
+/**
+ * Nombres limpios y únicos ("Ana", "Ana" → "ana", "ana-2"). Un sufijo nunca pisa a quien ya se
+ * llama así ("Ana", "Ana", "Ana 2" → "ana", "ana-2", "ana-2-2").
+ */
+export function nombresUnicos(nombres: string[], respaldo = "pieza"): string[] {
+  const usados = new Set<string>()
   return nombres.map((n) => {
-    const base = slugArchivo(n, "pieza")
-    const k = (usados.get(base) || 0) + 1
-    usados.set(base, k)
-    return `${k > 1 ? `${base}-${k}` : base}.${ext}`
+    const base = slugArchivo(n, respaldo)
+    let c = base
+    for (let k = 2; usados.has(c); k++) c = `${base}-${k}`
+    usados.add(c)
+    return c
   })
 }
+
+/** Nombre de archivo limpio y único dentro de un proyecto ("Lateral izquierdo" → "lateral-izquierdo.dxf"). */
+export const nombresDeArchivo = (nombres: string[], ext: string): string[] => nombresUnicos(nombres).map((n) => `${n}.${ext}`)
 
 /** Material del router en el cotizador: el MDF de lista más cercano al espesor (mm). */
 export const materialRouterMDF = (mm: number) => `MDF ${[3, 9, 15, 18].reduce((a, b) => (Math.abs(b - mm) < Math.abs(a - mm) ? b : a))}mm`

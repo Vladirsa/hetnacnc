@@ -14,6 +14,8 @@ import * as jscad from "@jscad/modeling"
 import { type Fuente } from "@/lib/generador/letreros"
 import type { Curva, Pt } from "@/lib/generador/trazado"
 import type { Dibujo, Malla, P, Trazo } from "@/lib/generador/vectores"
+import { mallaSTL } from "@/lib/generador/vectores"
+import { type PiezaAnidar, type ResultadoAnidado, anidar } from "@/lib/generador/anidado"
 
 import { ShapeUtils, Vector2 } from "three"
 
@@ -451,3 +453,25 @@ export function resumenMateriales(r: ResultadoLetras3D) {
 }
 
 export type { Malla }
+
+/**
+ * Las piezas acomodadas en hojas de `hoja` mm, un grupo por material y espesor ("MDF 6 mm"): lo
+ * que muestra la herramienta y lo que baja "Varios nombres". `resultado.noCaben`: las que no caben.
+ */
+export function cortesPorMaterial(piezas: PiezaLetra[], hoja: { ancho: number; alto: number }): { material: string; resultado: ResultadoAnidado }[] {
+  const por = new Map<string, PiezaAnidar[]>()
+  for (const p of piezas) {
+    const material = `${p.material} ${p.espesor} mm`
+    por.set(material, [...(por.get(material) || []), { id: p.id, nombre: `${p.letra} · ${p.rol}`, dibujo: piezaComoDibujo(p), cantidad: p.cantidad }])
+  }
+  return [...por.entries()].map(([material, lista]) => ({
+    material,
+    resultado: anidar(lista, { hoja: { ancho: hoja.ancho, alto: hoja.alto }, separacion: 4, margen: 5, girar: true }),
+  }))
+}
+
+/** El modelo 3D de las letras armadas (con el acrílico, si lo llevan), en STL. */
+export function stlLetras(r: ResultadoLetras3D): ArrayBuffer {
+  const m = mallaLetras(r, 0)
+  return mallaSTL({ tris: [...m.tris, ...m.acrilico], avisos: [] })
+}

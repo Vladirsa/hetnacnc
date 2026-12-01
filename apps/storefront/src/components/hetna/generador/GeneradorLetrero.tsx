@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useParams } from "next/navigation"
 
 import { mandarACotizador } from "@/lib/generador/aCotizador"
+import { ListaNombresZip } from "./ListaNombresZip"
 import { PrecioFabricar } from "./PrecioFabricar"
 import { type Fuente, type Letrero, type OpcionesLetrero, hacerLetrero, vistaLetrero } from "@/lib/generador/letreros"
 import { vectorDXF, vectorSVG } from "@/lib/generador/trazado"
@@ -236,6 +237,22 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
             />
             <span className="text-[12px] text-[#6B6A63]"><T>Usa Enter para hacer otro renglón.</T></span>
           </label>
+          <ListaNombresZip
+            prefijo="letreros-hetna"
+            nota="Un letrero por nombre, con la letra y las medidas de arriba (DXF y SVG)."
+            generar={
+              fuente
+                ? (n) => {
+                    const letrero = hacerLetrero(fuente, { ...opciones, texto: n })
+                    if (!(letrero.ancho > 0)) throw new Error("La letra no trae esas letras.")
+                    return [
+                      { nombre: "letrero.dxf", datos: vectorDXF(letrero.vector, letrero.ancho) },
+                      { nombre: "letrero.svg", datos: vectorSVG(letrero.vector, letrero.ancho) },
+                    ]
+                  }
+                : null
+            }
+          />
 
           <div className="flex flex-col gap-2">
             <span className="text-[13px] font-semibold text-[#1B1B18]"><T>Tipografía</T> {cargando && <span className="font-normal text-[#6B6A63]"><T>(cargando...)</T></span>}</span>
