@@ -23,6 +23,7 @@ import {
 } from "@/lib/generador/letras3d"
 import type { Fuente } from "@/lib/generador/letreros"
 import { BotonesCam } from "./BotonesCam"
+import { ListaNombresZip } from "./ListaNombresZip"
 import { LetrasImpresion3D } from "./LetrasImpresion3D"
 import { dibujoDXF, dibujoSVG, mallaSTL } from "@/lib/generador/vectores"
 
@@ -407,6 +408,38 @@ function LetrasCapas({ selector }: { selector: React.ReactNode }) {
         })}
       </div>
 
+      <ListaNombresZip
+        oscuro
+        prefijo="letras-3d-hetna"
+        listo={!!fuente}
+        nota="Un juego de letras por nombre, con la tipografía y las medidas de arriba: el archivo de corte de cada material y el modelo 3D (STL)."
+        generar={(n) => {
+          const r2 = hacerLetras3D(fuente!, {
+            texto: n,
+            alto: numero(alto),
+            espaciado: numero(espaciado) || 0,
+            profundidad: numero(profundidad),
+            espesor: numero(espesor),
+            espesorFrente: numero(espesorFrente),
+            pared: numero(pared),
+            construccion,
+            cable: numero(cable) || 0,
+          })
+          if (r2.errores.length) throw new Error(r2.errores[0])
+          // por material y espesor, sus hojas acomodadas (como los botones de arriba)
+          const por = new Map<string, PiezaAnidar[]>()
+          for (const p of r2.piezas) {
+            const k = `${p.material} ${p.espesor} mm`
+            por.set(k, [...(por.get(k) || []), { id: p.id, nombre: `${p.letra} · ${p.rol}`, dibujo: piezaComoDibujo(p), cantidad: p.cantidad }])
+          }
+          const cortes = [...por.entries()].map(([material, piezas]) => {
+            const d = hojasComoDibujo(anidar(piezas, { hoja: { ancho: hoja.ancho, alto: hoja.alto }, separacion: 4, margen: 5, girar: true }), { ancho: hoja.ancho, alto: hoja.alto })
+            return { nombre: `${material.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-").toLowerCase()}.dxf`, datos: dibujoDXF(d) }
+          })
+          const m = mallaLetras(r2, 0)
+          return [...cortes, { nombre: "modelo.stl", datos: mallaSTL({ tris: [...m.tris, ...m.acrilico], avisos: [] }) }]
+        }}
+      />
       <div className="rounded-[12px] bg-[#1C2431] border border-[#2B3648] p-4 flex flex-col gap-2">
         <span className="text-[15px] font-bold"><T>Modelo 3D (STL)</T></span>
         <span className="text-[12.5px] text-[#8A97AB]"><T>Para revisarlo en tu programa o imprimir una maqueta.</T></span>

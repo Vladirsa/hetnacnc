@@ -10,6 +10,9 @@ import { FUENTES } from "@/lib/generador/fuentes"
 import { OPCIONES_PLACA_REDONDA as FABRICA, hacerPlacaRedonda } from "@/lib/generador/letreros2d"
 import { ICONOS_TEXTURA, type IconoTextura } from "@/lib/generador/texturizador"
 
+import { dibujoDXF, dibujoSVG } from "@/lib/generador/vectores"
+
+import { ListaNombresZip } from "./ListaNombresZip"
 import { useFuente } from "./useFuente"
 
 const campo = "w-full rounded-[8px] bg-[#1C2431] px-3 py-2.5 text-[15px] font-semibold text-white outline-none focus:ring-1 focus:ring-[#C2560A]"
@@ -32,6 +35,20 @@ export function GeneradorPlacaRedonda({ cabecera }: { cabecera?: React.ReactNode
       <Seccion titulo="Texto de arriba">
         <input value={arriba} maxLength={40} onChange={(e) => setArriba(e.target.value)} className={campo} />
       </Seccion>
+      <ListaNombresZip
+        oscuro
+        prefijo="placas-redondas-hetna"
+        listo={!!fuente}
+        nota="Una placa por nombre: cada nombre va en el texto de arriba; el centro, lo de abajo y las medidas, como los tienes (DXF y SVG)."
+        generar={(n) => {
+          const p = hacerPlacaRedonda(fuente, { arriba: n, abajo, centro, diametro: numero(diametro) || FABRICA.diametro, borde, adorno })
+          if (p.errores.length) throw new Error(p.errores[0])
+          return [
+            { nombre: "placa.dxf", datos: dibujoDXF(p.dibujo) },
+            { nombre: "placa.svg", datos: dibujoSVG(p.dibujo, "corte") },
+          ]
+        }}
+      />
       <Seccion titulo="Al centro" nota="Iniciales, un monograma o un texto corto.">
         <input value={centro} maxLength={12} onChange={(e) => setCentro(e.target.value)} className={campo} />
       </Seccion>
