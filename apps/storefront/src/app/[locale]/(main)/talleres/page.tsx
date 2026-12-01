@@ -21,7 +21,8 @@ import { redPorEstado } from "@/lib/foro/red"
 
 const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/talleres" },
-  title: "Talleres CNC en México",
+  // «taller cnc» (219 impresiones, posición 37) y «taller de maquinado cnc»: el título nombra los servicios
+  title: "Talleres CNC en México: corte láser, router, maquinado y 3D",
   description:
     "Encuentra talleres de corte, grabado y maquinado CNC en México y pide cotización. ¿Tienes taller? Únete gratis a HETNA y recibe solicitudes de trabajo.",
 }
