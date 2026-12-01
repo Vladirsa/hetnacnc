@@ -75,6 +75,32 @@ const ACABADOS = [
 const PROCESOS_TARIFA = ["Corte láser", "Corte CNC", "Corte plasma"]
 const TARIFA_VACIA = { m2: "", metro: "", minimo: "" }
 
+// Ficha técnica (1 dic 2026): mismas listas que apps/storefront/src/lib/hetna/taller-tecnico.ts
+const VOLUMENES = [
+  ["prototipo", "Prototipos y piezas únicas"],
+  ["lote_corto", "Lotes cortos (10 a 100 piezas)"],
+  ["produccion", "Producción en serie (100 o más)"],
+]
+const INSPECCION = [
+  "Vernier / calibrador", "Micrómetro", "Altímetro (height gauge)", "Comparador / indicador de carátula",
+  "Calibradores pasa / no pasa", "Rugosímetro", "Comparador óptico", "Máquina de medición por coordenadas (CMM)", "Escáner 3D",
+]
+const FORMATOS = ["DXF", "DWG", "STEP / STP", "IGES", "STL", "3MF", "SVG", "AI / PDF vectorial", "Parasolid (X_T)", "Código G"]
+const INDUSTRIAS = [
+  "Automotriz", "Aeroespacial", "Médica", "Alimentos y bebidas", "Minería", "Agrícola", "Construcción",
+  "Muebles y carpintería", "Publicidad y señalética", "Electrónica", "Educación", "Arte y decoración",
+  "Moldes y troqueles", "Mantenimiento industrial",
+]
+const DOCUMENTOS = [
+  "Factura CFDI", "Reporte de medición (dimensional)", "Inspección de primera pieza (FAI)",
+  "Certificado de material", "Certificado de conformidad", "Fotos del avance",
+]
+const TECNICA_VACIA = {
+  tolerancia: "", pieza_max: "", espesor_max: "", lote_min: "", capacidad_mes: "", empleados: "", turnos: "",
+  superficie_m2: "", software: "", volumenes: [], inspeccion: [], formatos: [], industrias: [], documentos: [],
+  urgentes: false, confidencialidad: false,
+}
+
 const ESTADOS = [
   "Aguascalientes", "Baja California", "Baja California Sur", "Campeche", "Chiapas", "Chihuahua",
   "Ciudad de México", "Coahuila", "Colima", "Durango", "Estado de México", "Guanajuato", "Guerrero",
@@ -192,9 +218,13 @@ export default function PerfilTallerPage() {
     tarifas: {}, tipo_cuenta: "taller", marcas: "",
     // { clave: "precio desde" (texto libre, opcional) } de los acabados que hace
     acabados: {},
+    tecnica: TECNICA_VACIA,
   })
 
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }))
+  const setT = (k, v) => setF((p) => ({ ...p, tecnica: { ...p.tecnica, [k]: v } }))
+  const alternarT = (k, v) =>
+    setF((p) => ({ ...p, tecnica: { ...p.tecnica, [k]: p.tecnica[k].includes(v) ? p.tecnica[k].filter((x) => x !== v) : [...p.tecnica[k], v] } }))
   const alternar = (k, v) =>
     setF((p) => ({ ...p, [k]: p[k].includes(v) ? p[k].filter((x) => x !== v) : [...p[k], v] }))
 
@@ -240,6 +270,20 @@ export default function PerfilTallerPage() {
               .filter((a) => a && ACABADOS.some(([c]) => c === a.clave))
               .map((a) => [a.clave, a.precio || ""])
           ),
+          tecnica: (() => {
+            const t = p.tecnica || {}
+            const arr = (v, lista) => (Array.isArray(v) ? v.filter((x) => !lista || lista.includes(x)) : [])
+            return {
+              ...TECNICA_VACIA,
+              tolerancia: t.tolerancia || "", pieza_max: t.pieza_max || "", espesor_max: t.espesor_max || "",
+              lote_min: t.lote_min ?? "", capacidad_mes: t.capacidad_mes || "", empleados: t.empleados ?? "",
+              turnos: t.turnos ?? "", superficie_m2: t.superficie_m2 ?? "",
+              software: (Array.isArray(t.software) ? t.software : []).join(", "),
+              volumenes: arr(t.volumenes, VOLUMENES.map(([k]) => k)), inspeccion: arr(t.inspeccion, INSPECCION),
+              formatos: arr(t.formatos, FORMATOS), industrias: arr(t.industrias, INDUSTRIAS), documentos: arr(t.documentos, DOCUMENTOS),
+              urgentes: t.urgentes === true, confidencialidad: t.confidencialidad === true,
+            }
+          })(),
           // Las máquinas de antes sólo traían el área en texto ("1500 x 3000 mm")
           maquinas: (Array.isArray(p.maquinas) ? p.maquinas : []).map((m) => {
             // Sólo si parecen milímetros (en metros o cm se deja para que lo capture)
@@ -311,6 +355,19 @@ export default function PerfilTallerPage() {
           }
         }),
       galeria,
+      tecnica: (() => {
+        const t = f.tecnica
+        const tx = (v, max = 80) => String(v || "").trim().slice(0, max) || undefined
+        const n = (v, max) => (Number(v) > 0 ? Math.min(Math.round(Number(v)), max) : undefined)
+        return {
+          tolerancia: tx(t.tolerancia, 40), pieza_max: tx(t.pieza_max), espesor_max: tx(t.espesor_max),
+          lote_min: n(t.lote_min, 1000000), capacidad_mes: tx(t.capacidad_mes), empleados: n(t.empleados, 100000),
+          turnos: n(t.turnos, 3), superficie_m2: n(t.superficie_m2, 1000000),
+          software: String(t.software || "").split(",").map((x) => x.trim().slice(0, 60)).filter(Boolean).slice(0, 10),
+          volumenes: t.volumenes, inspeccion: t.inspeccion, formatos: t.formatos, industrias: t.industrias, documentos: t.documentos,
+          urgentes: !!t.urgentes, confidencialidad: !!t.confidencialidad,
+        }
+      })(),
       tarifas: Object.fromEntries(
         PROCESOS_TARIFA.flatMap((k) => {
           const t = f.tarifas[k] || TARIFA_VACIA
@@ -671,6 +728,59 @@ export default function PerfilTallerPage() {
         <input style={S.input} value={f.otrosMateriales} onChange={(e) => set("otrosMateriales", e.target.value)} placeholder={traducir("Corcho, hule")} />
       </section>
 
+      <section style={S.card}>
+        <h2 style={S.h2}><T>Ficha técnica</T></h2>
+        <p style={{ ...S.hint, marginTop: -6, marginBottom: 12 }}>
+          <T>Lo que revisa un comprador antes de mandarte su plano. Sale en tu página pública; llena sólo lo que puedas cumplir.</T>
+        </p>
+        <div style={S.grid}>
+          {[
+            ["tolerancia", "Tolerancia que sostienes", "±0.05 mm"],
+            ["pieza_max", "Pieza más grande que haces", "1220 x 2440 x 100 mm"],
+            ["espesor_max", "Espesor máximo de corte", "Acero 12 mm · MDF 30 mm"],
+            ["capacidad_mes", "Capacidad aproximada", "2,000 piezas al mes"],
+          ].map(([k, l, ph]) => (
+            <div key={k}>
+              <label style={S.label}><T>{l}</T></label>
+              <input style={S.input} value={f.tecnica[k]} onChange={(e) => setT(k, e.target.value)} placeholder={traducir(ph)} />
+            </div>
+          ))}
+          {[
+            ["lote_min", "Pedido mínimo (piezas)", "1"],
+            ["empleados", "Personas en el taller", "5"],
+            ["turnos", "Turnos (1 a 3)", "1"],
+            ["superficie_m2", "Superficie del taller (m²)", "120"],
+          ].map(([k, l, ph]) => (
+            <div key={k}>
+              <label style={S.label}><T>{l}</T></label>
+              <input style={S.input} type="number" min="0" value={f.tecnica[k]} onChange={(e) => setT(k, e.target.value)} placeholder={ph} />
+            </div>
+          ))}
+        </div>
+        <label style={{ ...S.label, marginTop: 12 }}><T>Software CAD/CAM (separados por coma)</T></label>
+        <input style={S.input} value={f.tecnica.software} onChange={(e) => setT("software", e.target.value)} placeholder="Fusion 360, Aspire, SolidWorks" />
+        {[
+          ["volumenes", "Volúmenes que aceptas", VOLUMENES],
+          ["inspeccion", "Equipo de medición e inspección", INSPECCION.map((x) => [x, x])],
+          ["formatos", "Formatos de archivo que recibes", FORMATOS.map((x) => [x, x])],
+          ["industrias", "Industrias que atiendes", INDUSTRIAS.map((x) => [x, x])],
+          ["documentos", "Documentos que entregas", DOCUMENTOS.map((x) => [x, x])],
+        ].map(([k, l, opciones]) => (
+          <div key={k} style={{ marginTop: 14 }}>
+            <label style={S.label}><T>{l}</T></label>
+            <div style={S.chips}>
+              {opciones.map(([v, n]) => (
+                <button type="button" key={v} style={chip(f.tecnica[k].includes(v))} onClick={() => alternarT(k, v)}><T>{n}</T></button>
+              ))}
+            </div>
+          </div>
+        ))}
+        <div style={{ ...S.chips, marginTop: 14 }}>
+          <button type="button" style={chip(f.tecnica.urgentes)} onClick={() => setT("urgentes", !f.tecnica.urgentes)}><T>Acepto trabajos urgentes</T></button>
+          <button type="button" style={chip(f.tecnica.confidencialidad)} onClick={() => setT("confidencialidad", !f.tecnica.confidencialidad)}><T>Firmo acuerdo de confidencialidad (NDA)</T></button>
+        </div>
+      </section>
+
       <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
         <button type="button" style={{ ...S.btn, opacity: guardando ? 0.6 : 1 }} disabled={guardando} onClick={guardar}>
           <T>{guardando ? "Guardando..." : "Guardar perfil"}</T>
@@ -694,6 +804,7 @@ function VistaPrevia({ nombre, handle, logo, banner, f, galeria }) {
     ["Materiales", (f.materiales || []).length > 0],
     ["Máquinas", (f.maquinas || []).length > 0],
     ["Galería", (galeria || []).length >= 3],
+    ["Ficha técnica", !!(f.tecnica && (f.tecnica.tolerancia || f.tecnica.formatos.length || f.tecnica.inspeccion.length))],
   ]
   const hechos = pasos.filter(([, ok]) => ok).length
   const pct = Math.round((hechos / pasos.length) * 100)

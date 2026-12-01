@@ -66,19 +66,28 @@ export async function promediosDeProductos(
   const mapa = new Map<string, { promedio: number; total: number }>()
   if (!ids.length) return mapa
 
-  try {
-    const res = await fetch(
-      `${MEDUSA_BACKEND_URL}/store/resenas/promedios?product_ids=${encodeURIComponent(ids.join(","))}`,
-      { headers: cabeceras(), next: { revalidate: 300 } }
-    )
-    if (!res.ok) return mapa
-    const { promedios } = (await res.json()) as {
-      promedios: Record<string, { promedio: number; total: number }>
-    }
-    for (const [id, datos] of Object.entries(promedios || {})) mapa.set(id, datos)
-  } catch {
-    return mapa
-  }
+  // La API contesta hasta 60 productos por llamada: se piden en tandas de 60
+  // a la vez (antes, del producto 61 en adelante se quedaban sin estrellas).
+  const unicos = [...new Set(ids)]
+  const tandas: string[][] = []
+  for (let i = 0; i < unicos.length && tandas.length < 10; i += 60) tandas.push(unicos.slice(i, i + 60))
+  await Promise.all(
+    tandas.map(async (tanda) => {
+      try {
+        const res = await fetch(
+          `${MEDUSA_BACKEND_URL}/store/resenas/promedios?product_ids=${encodeURIComponent(tanda.join(","))}`,
+          { headers: cabeceras(), next: { revalidate: 300 } }
+        )
+        if (!res.ok) return
+        const { promedios } = (await res.json()) as {
+          promedios: Record<string, { promedio: number; total: number }>
+        }
+        for (const [id, datos] of Object.entries(promedios || {})) mapa.set(id, datos)
+      } catch {
+        // Sin estrellas en esa tanda; la página sigue
+      }
+    })
+  )
   return mapa
 }
 

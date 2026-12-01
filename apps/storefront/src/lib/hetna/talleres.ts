@@ -3,6 +3,7 @@ import { type Tarifas, leerTarifas } from "@/lib/hetna/estimado"
 import { type AcabadoTaller, leerAcabados } from "@/lib/hetna/acabados"
 import { capacidadVigente, type CapacidadLibre } from "@/lib/hetna/capacidad-libre"
 import { urlPropia } from "@/lib/hetna/ficha-tecnica"
+import { leerFichaTecnica, type FichaTecnica } from "@/lib/hetna/taller-tecnico"
 
 // Tipos de máquina (mismos valores que apps/vendor/src/routes/perfil-taller)
 export const TIPOS_MAQUINA: [string, string][] = [
@@ -73,6 +74,10 @@ export type Perfil = {
   // Acabados que hace (pintura, doblez, roscado…) y su "precio desde" (estrategia 2.1)
   acabados: AcabadoTaller[]
   galeria: string[]
+  // Ficha técnica que declara el taller (lib/hetna/taller-tecnico.ts)
+  tecnica: FichaTecnica
+  // ¿Emite factura? (lo marca el taller en su panel)
+  factura?: "si" | "no"
 }
 
 export type Medido = {
@@ -225,6 +230,8 @@ export const leerPerfil = (metadata?: Record<string, unknown> | null): Perfil =>
     medido: leerMedido(p.medido),
     acabados: leerAcabados(p.acabados),
     galeria: lista(p.galeria).filter((u) => /^https?:\/\//.test(u)).slice(0, 12),
+    tecnica: leerFichaTecnica(p.tecnica),
+    factura: p.factura === "si" || p.factura === "no" ? p.factura : undefined,
   }
 }
 

@@ -8,6 +8,7 @@ import { db } from "@/lib/foro/db"
 
 import { asegurarEsquema } from "./esquema"
 import { ESPACIOS, esEspacio, type Pieza } from "./tipos"
+import { handlesDeLigas } from "@/lib/hetna/destacados"
 
 const COLUMNAS = `id, espacio, titulo, subtitulo, boton, enlace, imagen_url, imagen_movil_url, video_url,
   anunciante, es_publicidad, orden, desde::text as desde, hasta::text as hasta, activo, vistas, clics,
@@ -100,3 +101,29 @@ export const metricasEspacios = unstable_cache(
   ["publicidad-metricas"],
   { revalidate: 3600, tags: ["publicidad"] }
 )
+
+/**
+ * Talleres y productos que hoy tienen un anuncio PAGADO y aprobado (pieza
+ * activa que salió de un pedido). Se sacan de la liga del anuncio:
+ * /talleres/<handle>, /sellers/<handle> o /products/<handle>. Los carruseles
+ * del inicio los ponen primero con la etiqueta «Patrocinado» (1 dic 2026).
+ */
+export const anunciantesPagados = unstable_cache(
+  async (): Promise<{ talleres: string[]; productos: string[] }> => {
+    try {
+      await asegurarEsquema()
+      const r = await db().query(
+        `select enlace from publicidad.piezas
+         where pedido_id is not null and activo and desde <= now() and (hasta is null or hasta > now())
+           and (vistas_objetivo is null or vistas < vistas_objetivo)
+         limit 200`
+      )
+      return handlesDeLigas((r.rows as { enlace: string }[]).map((x) => x.enlace))
+    } catch {
+      return { talleres: [], productos: [] }
+    }
+  },
+  ["publicidad-anunciantes"],
+  { revalidate: 300, tags: ["publicidad"] }
+)
+

@@ -21,13 +21,33 @@ const METADATA_PRIVADA =
 type Obj = Record<string, unknown>
 const esObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v)
 
+// Plan que el taller tiene HOY (taller, pro o industrial), o null. La fecha de
+// vencimiento es privada, así que la tienda no podía saber si el plan seguía
+// vigente; aquí se calcula y se publica sólo el resultado (carruseles del
+// inicio, 1 dic 2026). Los fundadores tienen Pro mientras dure plan_pro_hasta.
+// Nunca se toma lo que el taller haya guardado con este nombre.
+const PLANES = ["taller", "pro", "industrial"]
+export function planVigente(m: Obj, ahora = Date.now()): string | null {
+  const vigente = (f: unknown) => {
+    if (f == null || f === "") return true
+    const t = Date.parse(String(f))
+    return Number.isNaN(t) || t > ahora
+  }
+  const plan = String(m.plan ?? "").toLowerCase()
+  if (PLANES.includes(plan) && vigente(m.plan_vence)) return plan
+  const proHasta = m.plan_pro_hasta ? Date.parse(String(m.plan_pro_hasta)) : NaN
+  if (m.fundador === true && !Number.isNaN(proHasta) && proHasta > ahora) return "pro"
+  return null
+}
+
 export function limpiarTaller(s: unknown): unknown {
   if (!esObj(s)) return s
   const out: Obj = { ...s }
   for (const k of CAMPOS_PRIVADOS) delete out[k]
   if (esObj(out.metadata)) {
     const m: Obj = {}
-    for (const [k, v] of Object.entries(out.metadata)) if (!METADATA_PRIVADA.test(k)) m[k] = v
+    for (const [k, v] of Object.entries(out.metadata)) if (!METADATA_PRIVADA.test(k) && k !== "plan_vigente") m[k] = v
+    m.plan_vigente = planVigente(out.metadata)
     out.metadata = m
   }
   return out
