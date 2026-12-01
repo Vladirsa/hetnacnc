@@ -104,6 +104,11 @@ export function ordenarDestacados<T>(items: T[], senales: (x: T) => Senales, aza
     .map((e) => e.x)
 }
 
+// Categorías contenedor: juntan de todo y su carrusel repetiría la fila de
+// diseños DXF y STL; en su lugar compiten sus subcategorías.
+const GENERICAS = new Set(["tienda", "todos", "todo", "productos", "catalogo", "shop", "store"])
+const esGenerica = (c: Cat) => GENERICAS.has(String(c.handle || "").toLowerCase()) || GENERICAS.has(String(c.name || "").trim().toLowerCase())
+
 type Cat = { id: string; name?: string | null; handle?: string | null; parent_category_id?: string | null }
 type ConCategorias = { id: string; categories?: Cat[] | null }
 
@@ -136,7 +141,7 @@ export function categoriasConProductos<P extends ConCategorias>(
     }
   }
   const elegidas: { categoria: Cat; productos: P[] }[] = []
-  for (const g of [...grupos.values()].filter((x) => x.productos.length >= min && x.categoria.name && x.categoria.handle).sort((a, b) => b.productos.length - a.productos.length)) {
+  for (const g of [...grupos.values()].filter((x) => x.productos.length >= min && x.categoria.name && x.categoria.handle && !esGenerica(x.categoria)).sort((a, b) => b.productos.length - a.productos.length)) {
     const ids = new Set(g.productos.map((p) => p.id))
     const repetida = elegidas.some((e) => {
       const comunes = e.productos.filter((p) => ids.has(p.id)).length
