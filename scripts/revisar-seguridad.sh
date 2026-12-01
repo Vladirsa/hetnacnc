@@ -112,7 +112,7 @@ abiertos=$(ss -tlnH 2>/dev/null | awk '{print $4}' | grep -vE '^(127\.|\[::1\])'
 echo "  puertos abiertos hacia fuera: $abiertos"
 for p in 5432 6379 9000 3000 5678; do echo " $abiertos " | grep -q " $p " && falla "el puerto $p (base de datos, Redis, API, tienda o n8n) escucha hacia fuera: debe ser sólo 127.0.0.1"; done
 command -v clamscan >/dev/null || command -v clamdscan >/dev/null && bien "antivirus ClamAV instalado" || aviso "ClamAV no está instalado: los .rar y .7z se rechazan y los demás archivos se revisan sin antivirus"
-[ -f /etc/nginx/conf.d/hetna-limites.conf ] && { grep -q hetna_costosa /etc/nginx/conf.d/hetna-limites.conf && bien "límites de nginx al día" || aviso "hetna-limites.conf es la versión anterior: vuelve a copiarlo"; } || falla "falta /etc/nginx/conf.d/hetna-limites.conf"
+[ -f /etc/nginx/conf.d/hetna-limites.conf ] && { grep -q hetna_modelos3d /etc/nginx/conf.d/hetna-limites.conf && bien "límites de nginx al día" || aviso "hetna-limites.conf es la versión anterior: vuelve a copiarlo"; } || falla "falta /etc/nginx/conf.d/hetna-limites.conf"
 grep -rqs hetna-static-seguro /etc/nginx/sites-enabled/ && bien "nginx bloquea páginas en /static" || aviso "falta incluir infra/nginx/hetna-static-seguro.conf en el server de hetnacnc.com"
 [ "$(id -un)" = root ] && aviso "esto corre como root: lo ideal es un usuario propio para la tienda"
 

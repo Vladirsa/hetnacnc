@@ -1,0 +1,57 @@
+import "server-only"
+
+// Buscador de modelos 3D gratis (sólo servidor): pregunta a Sketchfab y Poly Haven en paralelo, cada
+// una con su tiempo límite, y guarda las respuestas (una búsqueda repetida no vuelve a salir a la red):
+// la lista de Poly Haven en la caché de Next y las búsquedas de Sketchfab en memoria, con tope. Si una fuente falla o tarda, se muestran las demás.
+import { type Modelo, enIngles, leerPolyHaven, leerSketchfab, mezclar } from "./fuentes"
+
+// Poly Haven pide un User-Agent propio que identifique al programa
+const CABECERAS = { "User-Agent": "HETNA-Modelos3D/1.0 (+https://hetnacnc.com/mx/modelos-3d-gratis)", Accept: "application/json" }
+
+// `revalidar`: segundos en la caché de Next, o false para no guardar ahí
+async function pedir(url: string, segundos: number, revalidar: number | false): Promise<unknown> {
+  const r = await fetch(url, {
+    headers: CABECERAS,
+    signal: AbortSignal.timeout(segundos * 1000),
+    ...(revalidar === false ? { cache: "no-store" as const } : { next: { revalidate: revalidar } }),
+  })
+  if (!r.ok) throw new Error(`${new URL(url).hostname} ${r.status}`)
+  return r.json()
+}
+
+// Sketchfab: una consulta por búsqueda distinta. No va a la caché de Next (en disco no tiene tope):
+// se guarda aquí en memoria, las últimas 300 búsquedas por 6 horas
+const MEMORIA = new Map<string, { hasta: number; m: Modelo[] }>()
+const MAX_MEMORIA = 300
+async function sketchfab(q: string): Promise<Modelo[]> {
+  const guardado = MEMORIA.get(q)
+  if (guardado && guardado.hasta > Date.now()) return guardado.m
+  const u = `https://api.sketchfab.com/v3/search?type=models&downloadable=true&count=24&q=${encodeURIComponent(q)}`
+  const m = leerSketchfab(await pedir(u, 6, false))
+  MEMORIA.delete(q)
+  MEMORIA.set(q, { hasta: Date.now() + 6 * 3600 * 1000, m })
+  while (MEMORIA.size > MAX_MEMORIA) MEMORIA.delete(MEMORIA.keys().next().value as string)
+  return m
+}
+
+// la lista completa de modelos de Poly Haven (~500) cambia poco: se guarda un día y se filtra aquí
+async function polyHaven(consultas: string[]): Promise<Modelo[]> {
+  return leerPolyHaven(await pedir("https://api.polyhaven.com/assets?t=models", 6, 60 * 60 * 24), consultas)
+}
+
+export type ResultadoBusqueda = { consulta: string; enIngles: string | null; modelos: Modelo[]; fallaron: string[] }
+
+// `consulta` ya limpia (limpiarConsulta) y de 2 letras o más: la página lo revisa
+export async function buscarModelos(consulta: string): Promise<ResultadoBusqueda> {
+  const ingles = enIngles(consulta)
+  // en el orden en que se muestran: en inglés primero (más y mejores resultados), luego en español,
+  // luego Poly Haven
+  const pedidos: { fuente: string; p: Promise<Modelo[]> }[] = [
+    ...(ingles ? [{ fuente: "Sketchfab", p: sketchfab(ingles) }] : []),
+    { fuente: "Sketchfab", p: sketchfab(consulta) },
+    { fuente: "Poly Haven", p: polyHaven(ingles ? [consulta, ingles] : [consulta]) },
+  ]
+  const r = await Promise.allSettled(pedidos.map((x) => x.p))
+  const fallaron = [...new Set(pedidos.filter((_, i) => r[i].status === "rejected").map((x) => x.fuente))]
+  return { consulta, enIngles: ingles, modelos: mezclar(r.map((x) => (x.status === "fulfilled" ? x.value : []))), fallaron }
+}
