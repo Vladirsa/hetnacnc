@@ -486,8 +486,6 @@ export function hacerCalado(fuente: Fuente, nombre: string, o: OpcionesCalado): 
   let altoLetra = Infinity
   renglones.forEach((t, i) => {
     const c = cajas[i]
-    // un renglón: el ancho del hueco a media altura del nombre (como siempre; las puntas del nombre
-    // entran en el marco); dos: donde cada renglón es más angosto (su pie o su techo)
     // donde el hueco es más angosto (arriba o abajo del nombre): medido a media altura, las esquinas
     // de una letra alta y cuadrada (Bebas Neue) tocaban el aro y se fundían con él
     const ah = Math.min(anchoHueco(c.y0), anchoHueco(c.y1), anchoHueco((c.y0 + c.y1) / 2))

@@ -182,7 +182,7 @@ function ruidoSuave(w: number, h: number, r: number): Float32Array {
 //    la vista previa (reducida) y la descarga se ven igual.
 function boceto(g0: Float32Array, w: number, h: number): Float32Array {
   const lado = Math.min(w, h)
-  // (cada capa en su función: lo intermedio se suelta al terminarla y la memoria no se junta)
+  // (las capas 1 a 3 en su función: lo intermedio se suelta al terminarla y la memoria no se junta)
   const loc = contrasteZonas(g0, w, h, lado)
   const lin = lineasContorno(loc, w, h, lado)
   const tonoLapiz = sobreexponer(loc, w, h, lado)
@@ -249,24 +249,20 @@ function sobreexponer(loc: Float32Array, w: number, h: number, lado: number): Fl
   return bn
 }
 
-// El boceto sólo depende de la foto y del tamaño: se guarda el último, así mover brillo, contraste o
-// gamma no lo vuelve a dibujar (en un celular lento cada ajuste tardaba segundos)
+// El boceto sólo depende de la foto y del tamaño: la vista previa guarda el último con la clave que
+// le da la herramienta (foto y tamaño), así mover brillo, contraste o gamma no lo vuelve a dibujar
+// (en un celular lento cada ajuste tardaba segundos)
 let ultimoBoceto: { clave: string; r: Float32Array } | null = null
-function huella(g: Float32Array, w: number, h: number): string {
-  let a = 0
-  const paso = Math.max(1, Math.floor(g.length / 4096))
-  for (let i = 0; i < g.length; i += paso) a = (a * 31 + Math.round(g[i])) | 0
-  return `${w}x${h}:${a}`
-}
-function bocetoGuardado(g: Float32Array, w: number, h: number): Float32Array {
-  const clave = huella(g, w, h)
+function bocetoGuardado(g: Float32Array, w: number, h: number, clave: string): Float32Array {
   if (ultimoBoceto?.clave !== clave) ultimoBoceto = { clave, r: boceto(g, w, h) }
   return ultimoBoceto.r
 }
 
 // Resultado en gris 0–255 (0 = quemar a fondo)
-export function grabar(gris: Float32Array, w: number, h: number, o: OpcionesGrabado): Uint8Array {
-  const base = o.estilo === "boceto" ? bocetoGuardado(gris, w, h) : gris
+// `claveBoceto` (foto y tamaño): sólo la vista previa la pasa y guarda el boceto; la descarga, de
+// hasta 12 MP, no se queda en memoria
+export function grabar(gris: Float32Array, w: number, h: number, o: OpcionesGrabado, claveBoceto?: string): Uint8Array {
+  const base = o.estilo === "boceto" ? (claveBoceto ? bocetoGuardado(gris, w, h, `${claveBoceto}|${w}x${h}`) : boceto(gris, w, h)) : gris
   const g = ajustar(base, w, h, o)
   if (o.estilo === "tramado") return tramar(g, w, h, o.difusion)
   if (o.estilo === "semitono") return semitono(g, w, h, o.semitono)

@@ -104,6 +104,12 @@ function Vista2D({ trazos, oscuro }: { trazos: GeoCad["trazos"]; oscuro: boolean
 function Vista3D({ malla, oscuro, colores }: { malla: Float32Array; oscuro: boolean; colores?: TramoColor[] | null }) {
   const ref = useRef<HTMLDivElement>(null)
   const claveColores = colores?.map((c) => `${c.triangulos}${c.hex}`).join(",") || ""
+  // el tema (botón ☀️/🌙 de los estudios) sólo repinta fondo y rejilla: no rehace la escena ni
+  // pierde el giro del cliente (cada escena nueva es un contexto WebGL más)
+  const oscuroRef = useRef(oscuro)
+  oscuroRef.current = oscuro
+  const pintarTema = useRef<(o: boolean) => void>(() => {})
+  useEffect(() => pintarTema.current(oscuro), [oscuro])
   useEffect(() => {
     const el = ref.current
     if (!el) return
@@ -112,6 +118,7 @@ function Vista3D({ malla, oscuro, colores }: { malla: Float32Array; oscuro: bool
     import("three").then((THREE) => {
       if (!vivo || !el) return
       const esc = new THREE.Scene()
+      const oscuro = oscuroRef.current
       esc.background = new THREE.Color(oscuro ? 0x0b0f15 : 0xffffff)
       const cam = new THREE.PerspectiveCamera(40, el.clientWidth / Math.max(1, el.clientHeight), 0.1, 100000)
       const ren = new THREE.WebGLRenderer({ antialias: true })
@@ -141,8 +148,12 @@ function Vista3D({ malla, oscuro, colores }: { malla: Float32Array; oscuro: bool
       const luz = new THREE.DirectionalLight(0xffffff, 1.1)
       luz.position.set(1, 2, 1.5)
       esc.add(luz)
-      const rejilla = new THREE.GridHelper(radio * 3, 12, oscuro ? 0x2b3648 : 0xd8d4c8, oscuro ? 0x1f2937 : 0xe7e4dc)
-      rejilla.position.y = -tam.z / 2
+      const hacerRejilla = (o: boolean) => {
+        const r = new THREE.GridHelper(radio * 3, 12, o ? 0x2b3648 : 0xd8d4c8, o ? 0x1f2937 : 0xe7e4dc)
+        r.position.y = -tam.z / 2
+        return r
+      }
+      let rejilla = hacerRejilla(oscuro)
       esc.add(rejilla)
       let dist = radio * 2.2
       let giroY = 0.6
@@ -153,6 +164,14 @@ function Vista3D({ malla, oscuro, colores }: { malla: Float32Array; oscuro: bool
         ren.render(esc, cam)
       }
       poner()
+      pintarTema.current = (o) => {
+        esc.background = new THREE.Color(o ? 0x0b0f15 : 0xffffff)
+        esc.remove(rejilla)
+        rejilla.geometry.dispose()
+        rejilla = hacerRejilla(o)
+        esc.add(rejilla)
+        poner()
+      }
       let arr: { x: number; y: number } | null = null
       const abajo = (e: PointerEvent) => {
         arr = { x: e.clientX, y: e.clientY }
@@ -185,7 +204,9 @@ function Vista3D({ malla, oscuro, colores }: { malla: Float32Array; oscuro: bool
       window.addEventListener("resize", redim)
       limpiar = () => {
         window.removeEventListener("resize", redim)
+        pintarTema.current = () => {}
         ren.dispose()
+        ren.forceContextLoss()
         geo.dispose()
         el.removeChild(ren.domElement)
       }
@@ -195,6 +216,6 @@ function Vista3D({ malla, oscuro, colores }: { malla: Float32Array; oscuro: bool
       limpiar()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [malla, oscuro, claveColores])
+  }, [malla, claveColores])
   return <div ref={ref} className="h-full w-full" />
 }

@@ -89,7 +89,6 @@ export default function Visor3DTorno({ segmentos, tallados, anchoFresa, bloque, 
     const enEstudio = !!el.closest(".tema-estudio")
     scene.background = new THREE.Color(enEstudio ? 0x0f151e : 0xf7f5ef)
     if (enEstudio) pintarEscena(scene)
-    const quitarTema = enEstudio ? alCambiarTema(() => pintarEscena(scene)) : () => {}
     const camera = new THREE.PerspectiveCamera(35, Math.max(1, el.clientWidth) / Math.max(1, el.clientHeight), 1, 20000)
     let renderer: THREE.WebGLRenderer
     try {
@@ -98,6 +97,8 @@ export default function Visor3DTorno({ segmentos, tallados, anchoFresa, bloque, 
       el.textContent = "Tu navegador no puede mostrar la vista 3D. Usa la pestaña Perfil."
       return
     }
+    // (después de crear el renderizador: si no hay WebGL no queda un aviso suelto)
+    const quitarTema = enEstudio ? alCambiarTema(() => pintarEscena(scene)) : () => {}
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
     renderer.setSize(el.clientWidth || 300, el.clientHeight || 300)
     el.appendChild(renderer.domElement)

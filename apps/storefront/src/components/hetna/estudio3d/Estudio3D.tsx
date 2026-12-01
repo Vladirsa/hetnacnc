@@ -241,14 +241,14 @@ export function Estudio3D({
 
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(0x10151d)
+    const camara = new THREE.PerspectiveCamera(40, 1, 0.1, 50000)
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
     // fondo blanco o negro según el botón de la barra (y se repinta si lo cambian)
     pintarEscena(scene)
     const quitarTema = alCambiarTema(() => {
       pintarEscena(scene)
       sucio.current = true
     })
-    const camara = new THREE.PerspectiveCamera(40, 1, 0.1, 50000)
-    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 0.95

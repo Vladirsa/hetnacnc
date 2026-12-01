@@ -15,25 +15,33 @@ export function temaClaro(): boolean {
   return document.querySelector(".zona-estudio")?.getAttribute("data-tema") === "claro"
 }
 
-export function fijarTemaClaro(claro: boolean) {
+// Pone o quita data-tema="claro" en la envoltura de los estudios y avisa a quien lo siga
+function aplicar(claro: boolean) {
   document.querySelectorAll(".zona-estudio").forEach((z) => (claro ? z.setAttribute("data-tema", "claro") : z.removeAttribute("data-tema")))
+  window.dispatchEvent(new Event(AVISO))
+}
+
+// Las vistas 3D y los lienzos se repintan con esto al cambiar el tema
+export function alCambiarTema(cb: () => void): () => void {
+  window.addEventListener(AVISO, cb)
+  return () => window.removeEventListener(AVISO, cb)
+}
+
+export function fijarTemaClaro(claro: boolean) {
+  aplicar(claro)
   try {
     // ("oscuro" y no borrar: el laboratorio CAM, en su marco, todavía lee su clave vieja si ésta falta)
     localStorage.setItem(CLAVE_TEMA, claro ? "claro" : "oscuro")
   } catch {
     // (modo privado: sólo dura esta visita)
   }
-  window.dispatchEvent(new Event(AVISO))
 }
 
 // El laboratorio CAM (otro documento, en un marco) también cambia el tema con su propio botón:
 // llega como aviso "storage" y se aplica aquí. Lo escucha el botón de la barra.
 export function escucharOtrasVentanas(): () => void {
   const alCambiar = (e: StorageEvent) => {
-    if (e.key !== CLAVE_TEMA) return
-    const claro = e.newValue === "claro"
-    document.querySelectorAll(".zona-estudio").forEach((z) => (claro ? z.setAttribute("data-tema", "claro") : z.removeAttribute("data-tema")))
-    window.dispatchEvent(new Event(AVISO))
+    if (e.key === CLAVE_TEMA) aplicar(e.newValue === "claro")
   }
   window.addEventListener("storage", alCambiar)
   return () => window.removeEventListener("storage", alCambiar)
@@ -44,22 +52,17 @@ export function escucharOtrasVentanas(): () => void {
 export function aplicarTemaGuardado() {
   let claro = false
   try {
+    // quien eligió claro en el laboratorio CAM antes de este botón (su clave vieja) arranca en claro
+    if (localStorage.getItem(CLAVE_TEMA) === null && localStorage.getItem("hetna-cam-tema") === "light") localStorage.setItem(CLAVE_TEMA, "claro")
     claro = localStorage.getItem(CLAVE_TEMA) === "claro"
   } catch {
     return
   }
-  if (claro === temaClaro()) return
-  document.querySelectorAll(".zona-estudio").forEach((z) => (claro ? z.setAttribute("data-tema", "claro") : z.removeAttribute("data-tema")))
-  window.dispatchEvent(new Event(AVISO))
-}
-
-function suscribir(cb: () => void) {
-  window.addEventListener(AVISO, cb)
-  return () => window.removeEventListener(AVISO, cb)
+  if (claro !== temaClaro()) aplicar(claro)
 }
 
 export function useTemaClaro(): boolean {
-  return useSyncExternalStore(suscribir, temaClaro, () => false)
+  return useSyncExternalStore(alCambiarTema, temaClaro, () => false)
 }
 
 // Fondo de las vistas 3D y lienzos: el gris azulado de siempre o un blanco hueso (no blanco puro,

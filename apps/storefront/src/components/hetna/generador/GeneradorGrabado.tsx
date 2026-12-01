@@ -174,7 +174,7 @@ export function GeneradorGrabado({ cabecera }: { cabecera?: React.ReactNode }) {
       const h = Math.max(1, Math.round(H * k))
       const g = grisDe(img, w, h)
       if (g && lienzo.current) {
-        const r = grabar(g, w, h, opciones(k))
+        const r = grabar(g, w, h, opciones(k), String(version))
         pintar(lienzo.current, r, w, h)
         setInfo({ cobertura: cobertura(r), reducida: k < 1 })
       }
@@ -191,14 +191,20 @@ export function GeneradorGrabado({ cabecera }: { cabecera?: React.ReactNode }) {
     if (!img || !tamOk || muyGrande) return
     setPreparando(true)
     window.setTimeout(() => {
-      const g = grisDe(img, W, H)
-      if (!g) return setPreparando(false)
-      const c = document.createElement("canvas")
-      pintar(c, grabar(g, W, H, opciones(1)), W, H)
-      c.toBlob(async (b) => {
-        if (b) listo(pngConDPI(new Uint8Array(await b.arrayBuffer()), dpi))
+      try {
+        const g = grisDe(img, W, H)
+        if (!g) return setPreparando(false)
+        const c = document.createElement("canvas")
+        pintar(c, grabar(g, W, H, opciones(1)), W, H)
+        c.toBlob(async (b) => {
+          if (b) listo(pngConDPI(new Uint8Array(await b.arrayBuffer()), dpi))
+          setPreparando(false)
+        }, "image/png")
+      } catch {
+        // (sin memoria con una imagen muy grande: que los botones no se queden apagados)
         setPreparando(false)
-      }, "image/png")
+        setError("No alcanzó la memoria del navegador para esta imagen. Baja el tamaño o la resolución.")
+      }
     }, 50)
   }
   const bajarPNG = () => final((png) => bajar(`${archivo}.png`, new Blob([png.buffer as ArrayBuffer], { type: "image/png" })))

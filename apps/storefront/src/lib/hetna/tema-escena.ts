@@ -6,12 +6,7 @@ import * as THREE from "three"
 
 import { fondoVista, temaClaro } from "./tema-estudio"
 
-const AVISO = "hetna-tema"
-
-export function alCambiarTema(cb: () => void): () => void {
-  window.addEventListener(AVISO, cb)
-  return () => window.removeEventListener(AVISO, cb)
-}
+export { alCambiarTema } from "./tema-estudio"
 
 // Color de una línea de rejilla en el fondo claro: lo que contrastaba más en negro, contrasta más
 // en blanco (en tono gris cálido, como el resto del tema claro)

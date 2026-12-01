@@ -3,6 +3,8 @@
   "version": "2.3.6-canary.1",
   "private": true,
   "scripts": {
+    "tema:claro": "node scripts/generar-tema-claro-estudio.mjs \"src/app/[locale]/tema-claro-estudio.css\"",
+    "tema:claro:revisar": "node scripts/generar-tema-claro-estudio.mjs \"src/app/[locale]/tema-claro-estudio.css\" --revisar",
     "dev": "next dev --turbopack",
     "build": "next build --no-lint",
     "start": "next start",

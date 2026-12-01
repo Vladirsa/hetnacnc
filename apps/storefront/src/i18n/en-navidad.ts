@@ -365,6 +365,7 @@ export const EN_NAVIDAD: Record<string, string> = {
   "Así se corta tu adorno": "This is how your ornament is cut",
   "Tu apellido": "Your last name",
   "Varios nombres": "Several names",
+  "No alcanzó la memoria del navegador para esta imagen. Baja el tamaño o la resolución.": "The browser ran out of memory for this image. Lower the size or resolution.",
   "Cambiar a fondo blanco": "Switch to white background",
   "Cambiar a fondo negro": "Switch to black background",
   "Esta letra es muy angosta para calar: los huecos de la A, la O y la U salen de menos de 1 mm y se cierran. Usa Montserrat o Cinzel, o una cursiva.": "This font is too narrow to cut out: the holes in A, O and U come out under 1 mm and close. Use Montserrat or Cinzel, or a script font.",

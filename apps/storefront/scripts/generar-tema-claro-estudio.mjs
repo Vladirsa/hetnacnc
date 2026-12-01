@@ -1,9 +1,10 @@
 // Genera src/app/[locale]/tema-claro-estudio.css (fondo blanco de los estudios) a partir de las clases
 // de color oscuras que usan los componentes de los estudios. Volver a correrlo cuando se agreguen
 // colores oscuros nuevos a esas carpetas:
-//   node scripts/generar-tema-claro-estudio.mjs src/app/[locale]/tema-claro-estudio.css
+//   npm run tema:claro            (vuelve a escribir el CSS)
+//   npm run tema:claro:revisar    (falla si el CSS ya no corresponde a las clases de hoy)
 import { execSync } from "node:child_process"
-import { writeFileSync } from "node:fs"
+import { readFileSync, writeFileSync } from "node:fs"
 const SRC = new URL("../src", import.meta.url).pathname
 const dirs = [...["generador", "cam", "disenar", "estudio", "estudio3d", "simulador", "visor", "cafe", "cuenta", "impresion", "planos", "escanear", "herramientas"].map((d) => `components/hetna/${d}`), "app/[locale]/(estudio)", "app/[locale]/(cam)"].map((d) => `'${d}'`).join(" ")
 const re = String.raw`[a-z:-]*(bg|text|border|ring|divide|placeholder:text|outline)-(\[#[0-9A-Fa-f]{6}\]|white|black)(/(\[[0-9.]+\]|[0-9]+))?`
@@ -118,7 +119,7 @@ const restaurar = [
   ...conAlfaBlanco,
 ]
 const css = `/* ── Fondo blanco de los estudios (3D Studio, 2D Studio y CAM Studio) ─────────────
-   GENERADO por un guion a partir de las clases de color oscuras de components/hetna y de los layouts
+   GENERADO por scripts/generar-tema-claro-estudio.mjs (npm run tema:claro) a partir de las clases de color oscuras de components/hetna y de los layouts
    (estudio) y (cam): cada clase oscura tiene aquí su versión clara. Sólo aplica dentro de
    .zona-estudio[data-tema="claro"] (botón ☀️/🌙 de la barra, lib/hetna/tema-estudio.ts); el oscuro de
    siempre no cambia. Los botones naranjas, verdes y azul marino se quedan como están, con su texto
@@ -147,5 +148,11 @@ ${Z} .reja-linea { stroke: #E4DFD4; }
 ${Z} .reja-eje { stroke: #B9B2A3; }
 ${Z} select option { background: #FFFFFF; color: #1B1B18; }
 `
-writeFileSync(process.argv[2], css)
+const destino = process.argv[2]
+if (process.argv.includes("--revisar")) {
+  if (readFileSync(destino, "utf8") !== css) {
+    console.error("tema-claro-estudio.css está desactualizado: corre npm run tema:claro")
+    process.exit(1)
+  }
+} else writeFileSync(destino, css)
 console.log("tokens", tokens.length, "reglas", reglas.length, "fijos", FIJOS.length, "sin regla", sinRegla.join(" "))

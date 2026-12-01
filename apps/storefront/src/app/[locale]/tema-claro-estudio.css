@@ -1,5 +1,5 @@
 /* ── Fondo blanco de los estudios (3D Studio, 2D Studio y CAM Studio) ─────────────
-   GENERADO por un guion a partir de las clases de color oscuras de components/hetna y de los layouts
+   GENERADO por scripts/generar-tema-claro-estudio.mjs (npm run tema:claro) a partir de las clases de color oscuras de components/hetna y de los layouts
    (estudio) y (cam): cada clase oscura tiene aquí su versión clara. Sólo aplica dentro de
    .zona-estudio[data-tema="claro"] (botón ☀️/🌙 de la barra, lib/hetna/tema-estudio.ts); el oscuro de
    siempre no cambia. Los botones naranjas, verdes y azul marino se quedan como están, con su texto

@@ -284,13 +284,13 @@ export default function Mueble3D({
     if (!el) return
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(0x0f151e)
+    const camera = new THREE.PerspectiveCamera(40, Math.max(1, el.clientWidth) / Math.max(1, el.clientHeight), 1, 50000)
+    const renderer = new THREE.WebGLRenderer({ antialias: true })
     pintarEscena(scene) // fondo blanco o negro según el botón de la barra
     const quitarTema = alCambiarTema(() => {
       pintarEscena(scene)
       if (st.current) st.current.sucio = Math.max(st.current.sucio, 2)
     })
-    const camera = new THREE.PerspectiveCamera(40, Math.max(1, el.clientWidth) / Math.max(1, el.clientHeight), 1, 50000)
-    const renderer = new THREE.WebGLRenderer({ antialias: true })
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
