@@ -12,7 +12,7 @@ import dynamic from "next/dynamic"
 import { useEffect, useRef, useState } from "react"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
-import { type ConfigPersonalizacion, MAX_MB_IMAGEN, MAX_NOMBRES, type Respuestas, campoDeLista, faltaEn, nombresDeLista, problemaEnLista } from "@/lib/personalizacion"
+import { type ConfigPersonalizacion, MAX_MB_IMAGEN, MAX_NOMBRES, MAX_TEXTO_DEFECTO, type Respuestas, campoDeLista, faltaEn, nombresDeLista, problemaEnLista } from "@/lib/personalizacion"
 import { subirArchivo } from "@/lib/subir-archivo"
 
 // el adorno con nombre se dibuja con el generador (tipografías y geometría): sólo se carga si hace falta
@@ -210,7 +210,7 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto, ad
                       data-testid="lista-nombres"
                     />
                     <p className="m-0 mt-1 text-[12px] text-[#6B6A63]">
-                      {nombres.length} / {MAX_NOMBRES} <T>{nombres.length === 1 ? "nombre" : "nombres"}</T> · <T>hasta</T> {c.max || 30} <T>caracteres cada uno</T>
+                      {t(`${nombres.length} / ${MAX_NOMBRES} nombres · hasta ${c.max || MAX_TEXTO_DEFECTO} caracteres cada uno`)}
                     </p>
                   </div>
                 )}
@@ -218,13 +218,13 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto, ad
                   <div className="mt-1.5 flex items-center rounded-[10px] border border-[#D9D5CC] px-3 focus-within:border-[#C2560A]">
                     <input
                       value={texto}
-                      maxLength={c.max || 30}
+                      maxLength={c.max || MAX_TEXTO_DEFECTO}
                       onChange={(e) => poner(c.id, e.target.value)}
                       placeholder={t("Escribe aquí tu texto")}
                       className="h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none"
                       aria-label={c.etiqueta}
                     />
-                    <span className="shrink-0 pl-2 text-[12px] text-[#6B6A63]">{texto.length} / {c.max || 30}</span>
+                    <span className="shrink-0 pl-2 text-[12px] text-[#6B6A63]">{texto.length} / {c.max || MAX_TEXTO_DEFECTO}</span>
                   </div>
                 )}
                 {c.tipo === "opcion" && (
@@ -274,7 +274,7 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto, ad
           {error && <p role="alert" className="mb-2 mt-0 rounded-[8px] bg-[#FDECEA] px-3 py-2 text-[13px] text-[#9B3225]">{error}</p>}
           <p className="mb-2 mt-0 text-[11.5px] text-[#6B6A63]"><T>Revisa la ortografía: el taller lo hace tal como lo escribas.</T></p>
           <button type="button" onClick={alGuardar} className="w-full rounded-[10px] bg-[#C2560A] py-3 text-[16px] font-bold text-white hover:bg-[#A84A08]">
-            {nombres.length > 1 ? <>{t("Guardar")} · {nombres.length} {t("piezas")}</> : <T>Guardar</T>}
+            {nombres.length > 1 ? t(`Guardar · ${nombres.length} piezas`) : <T>Guardar</T>}
           </button>
         </div>
       </div>

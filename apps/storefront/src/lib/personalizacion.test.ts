@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { MAX_NOMBRES, campoDeLista, configDeOferta, faltaEn, faltaEnLista, filasDeRenglon, nombresDeLista, paraCarrito, productoPersonalizable, respuestasDeLista, resumen } from "./personalizacion"
+import { MAX_NOMBRES, campoDeLista, problemaEnLista, resumenDeLista, configDeOferta, faltaEn, faltaEnLista, filasDeRenglon, nombresDeLista, paraCarrito, productoPersonalizable, respuestasDeLista, resumen } from "./personalizacion"
 
 const oferta = {
   metadata: {
@@ -49,7 +49,9 @@ test("varios nombres: una pieza por renglón, cada nombre revisado como lo revis
   // con dos textos no se sabe cuál cambia: no hay lista
   assert.equal(campoDeLista(configDeOferta(oferta)!), null)
   assert.deepEqual(nombresDeLista(" Ana \n\n Luis\r\nAna / Leo \n"), ["Ana", "Luis", "Ana / Leo"])
-  assert.equal(nombresDeLista(Array.from({ length: 30 }, (_, i) => `N${i}`).join("\n")).length, MAX_NOMBRES)
+  // no se corta en silencio: el tope lo revisa problemaEnLista
+  assert.equal(nombresDeLista(Array.from({ length: 30 }, (_, i) => `N${i}`).join("\n")).length, 30)
+  assert.deepEqual(nombresDeLista(undefined), [])
   const r = { nombre: "Ana\nLuis", letra: "Kaushan" }
   assert.deepEqual(respuestasDeLista(adorno, r), [{ nombre: "Ana", letra: "Kaushan" }, { nombre: "Luis", letra: "Kaushan" }])
   assert.equal(faltaEnLista(adorno, r), "")
@@ -59,4 +61,26 @@ test("varios nombres: una pieza por renglón, cada nombre revisado como lo revis
   assert.match(faltaEnLista(adorno, { nombre: "\n \n", letra: "Kaushan" }), /un nombre por renglón/)
   assert.match(faltaEnLista(adorno, { nombre: "Ana", letra: "" }), /Elige "Letra"/)
   assert.match(faltaEnLista(adorno, { nombre: Array.from({ length: 21 }, () => "Ana").join("\n"), letra: "Kaushan" }), /hasta 20/)
+})
+
+test("lista: sin campo de lista vale como un nombre; el resumen y el problema dicen qué nombre", () => {
+  const c = configDeOferta(oferta)!
+  const r = { sup: "ANA", letra: "Arial" }
+  assert.deepEqual(respuestasDeLista(c, r), [r])
+  assert.equal(problemaEnLista(c, { sup: "ANA" })?.error, 'Elige "Tipo de fuente".')
+  assert.equal(problemaEnLista(c, { sup: "ANA" })?.nombre, undefined)
+  const adorno = { campos: [{ id: "nombre", tipo: "texto" as const, etiqueta: "Nombre", obligatorio: true, max: 10, caracteres: "latinos" as const }, { id: "letra", tipo: "opcion" as const, etiqueta: "Letra", obligatorio: true }] }
+  assert.deepEqual(problemaEnLista(adorno, { nombre: "Ana\nAna 🎄", letra: "K" }), { nombre: "Ana 🎄", error: '"Nombre" sólo puede llevar letras, números y signos comunes (sin emojis ni símbolos especiales).' })
+  assert.deepEqual(resumenDeLista(adorno, { nombre: "Ana\nLeo", letra: "K" }, true), ["2 piezas: Ana, Leo", "Letra: K"])
+  assert.deepEqual(resumenDeLista(adorno, { nombre: "Ana", letra: "K" }, true), ["1 pieza: Ana", "Letra: K"])
+  assert.deepEqual(resumenDeLista(adorno, { nombre: "Ana", letra: "K" }, false), ["Nombre: «Ana»", "Letra: K"])
+})
+
+test("un solo nombre: regla de caracteres y largo por defecto como en el servidor", () => {
+  const sinMax = { campos: [{ id: "n", tipo: "texto" as const, etiqueta: "Nombre", obligatorio: true }] }
+  assert.match(faltaEn(sinMax, { n: "x".repeat(31) }), /30 caracteres/)
+  assert.equal(faltaEn(sinMax, { n: "x".repeat(30) }), "")
+  const lat = { campos: [{ id: "n", tipo: "texto" as const, etiqueta: "Nombre", obligatorio: true, caracteres: "latinos" as const }] }
+  for (const no of ["/", "Ana/", "A / B / C", "Ana 🎉"]) assert.notEqual(faltaEn(lat, { n: no }), "", no)
+  for (const si of ["Ana / Luis", "José Ñúñez", "O'Brien"]) assert.equal(faltaEn(lat, { n: si }), "", si)
 })

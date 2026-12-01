@@ -5,7 +5,7 @@
 // destacados (pagan por salir primero) llevan insignia. La lista va debajo de
 // las fotos; en la columna de compra va ResumenImpresion (precio desde y la
 // liga para bajar el archivo gratis o cambiarle las medidas).
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { useMemo, useState } from "react"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
@@ -14,6 +14,7 @@ import { trackAddToCart } from "@/lib/analytics/events"
 import type { DatosImpresion, OfertaImpresion } from "@/lib/data/impresion"
 import { toast } from "@/lib/helpers/toast"
 import { detalleRenglon } from "@/lib/impresion/detalle-renglon"
+import { agregarEnSerie, avisoDeSerie } from "@/lib/agregar-en-serie"
 import { MAX_NOMBRES, nombresDeLista } from "@/lib/personalizacion"
 import { TuUbicacion } from "@/components/hetna/ubicacion/TuUbicacion"
 import { ETIQUETA_NIVEL, conNivel, textoUbicacion, type Nivel } from "@/lib/ubicacion/cercania"
@@ -25,8 +26,10 @@ const pesos = (n: number) => n.toLocaleString("es-MX", { style: "currency", curr
 const MAX_TEXTO = 40
 
 /** `textos`: el nombre de la pieza, o varios (una pieza por nombre). */
-function Oferta({ o, locale, producto, nivel, textos }: { o: OfertaImpresion; locale: string; producto: { id: string; titulo: string; personalizable: boolean; max: number; grupos: [string, string] | null }; nivel: Nivel; textos: string[] }) {
+/** `quedan`: con varios nombres, los que no entraron (se quedan en la lista para volver a intentar). */
+function Oferta({ o, locale, producto, nivel, textos, quedan }: { o: OfertaImpresion; locale: string; producto: { id: string; titulo: string; personalizable: boolean; max: number; grupos: [string, string] | null }; nivel: Nivel; textos: string[]; quedan: (nombres: string[]) => void }) {
   const { addToCart, isAddingItem } = useCartContext()
+  const t = useT()
   const [color, setColor] = useState(o.colores[0] || "")
   // a dos colores: un color por parte, de arranque los dos primeros del taller
   const grupos = o.dos_colores && producto.grupos ? producto.grupos : null
@@ -39,37 +42,39 @@ function Oferta({ o, locale, producto, nivel, textos }: { o: OfertaImpresion; lo
       // con varios nombres, una pieza por nombre
       const lista = producto.personalizable ? textos.map((x) => x.trim()).filter(Boolean) : [""]
       if (producto.personalizable && !lista.length) {
-        toast.error({ title: "Falta el texto", description: "Escribe arriba el nombre o el texto que quieres en la pieza." })
+        toast.error({ title: t("Falta el texto"), description: t("Escribe arriba el nombre o el texto que quieres en la pieza.") })
         document.getElementById("texto-personalizado")?.focus()
+        return
+      }
+      if (lista.length > MAX_NOMBRES) {
+        toast.error({ title: t("Demasiados nombres"), description: t(`Puedes pedir hasta ${MAX_NOMBRES} nombres de una vez.`) })
         return
       }
       const largo = lista.find((x) => x.length > producto.max)
       if (largo) {
-        toast.error({ title: "Nombre muy largo", description: `«${largo}» tiene más de ${producto.max} letras.` })
+        toast.error({ title: t("Nombre muy largo"), description: t(`«${largo}» tiene más de ${producto.max} letras.`) })
         return
       }
       const elegido = grupos ? { colores: { [grupos[0]]: porParte[0], [grupos[1]]: porParte[1] } } : color ? { color } : {}
       const tono = detalleRenglon(elegido).map(([k, v]) => ` · ${k === "Color" ? v : `${k}: ${v}`}`).join("")
-      const fallaron: string[] = []
-      let error = ""
-      // una tras otra (el servidor revisa cada una)
-      for (const t of lista) {
-        const metadata = { ...elegido, ...(producto.personalizable ? { texto: t } : {}) }
-        try {
-          await addToCart({ offerId: o.offer_id, quantity: 1, countryCode: locale, metadata: Object.keys(metadata).length ? metadata : undefined })
-          trackAddToCart({ item_id: producto.id, item_name: producto.titulo, price: o.precio, quantity: 1 }, "mxn")
-        } catch (e) {
-          fallaron.push(t)
-          error = e instanceof Error ? e.message : ""
-        }
-      }
-      if (fallaron.length === lista.length) {
-        toast.error({ title: "No se pudo agregar", description: error || "Intenta de nuevo." })
+      const res = await agregarEnSerie(lista, async (texto) => {
+        const metadata = { ...elegido, ...(producto.personalizable ? { texto } : {}) }
+        await addToCart({ offerId: o.offer_id, quantity: 1, countryCode: locale, metadata: Object.keys(metadata).length ? metadata : undefined })
+        trackAddToCart({ item_id: producto.id, item_name: producto.titulo, price: o.precio, quantity: 1 }, "mxn")
+      })
+      if (!res.bien.length) {
+        toast.error({ title: t("No se pudo agregar"), description: res.error || t("Intenta de nuevo.") })
         return
       }
       setListo(true)
-      if (fallaron.length) toast.error({ title: `${lista.length - fallaron.length} de ${lista.length} agregados`, description: `No entraron: ${fallaron.join(", ")}. ${error}` })
-      else toast.success({ title: lista.length > 1 ? `${lista.length} piezas agregadas` : "Agregado al carrito", description: `${o.material}${tono}${producto.personalizable ? ` · ${lista.map((x) => `«${x}»`).join(", ")}` : ""} · ${o.taller.nombre}` })
+      if (lista.length === 1) {
+        toast.success({ title: t("Agregado al carrito"), description: `${o.material}${tono}${producto.personalizable ? ` · «${lista[0]}»` : ""} · ${o.taller.nombre}` })
+        return
+      }
+      const aviso = avisoDeSerie(lista, res.fallaron, res.error)
+      ;(aviso.ok ? toast.success : toast.error)({ title: t(aviso.titulo), description: aviso.ok ? `${o.material}${tono} · ${aviso.detalle} · ${o.taller.nombre}` : t(aviso.detalle) })
+      // en la lista se quedan sólo los que no entraron: al volver a agregar no se repiten los demás
+      if (res.fallaron.length) quedan(res.fallaron)
     } catch (e) {
       toast.error({ title: "No se pudo agregar", description: e instanceof Error ? e.message : "Intenta de nuevo." })
     }
@@ -204,6 +209,7 @@ export function TalleresImpresion({ datos, locale }: { datos: DatosImpresion; lo
   const conOferta = useMemo(() => new Set(datos.ofertas.map((o) => o.material)), [datos.ofertas])
   const [material, setMaterial] = useState<string>("")
   const { ubicacion, ponerCp, aviso } = useUbicacion()
+  const t = useT()
   const [texto, setTexto] = useState("")
   // "Varios nombres": un nombre por renglón, una pieza por nombre
   const [varios, setVarios] = useState(false)
@@ -231,7 +237,7 @@ export function TalleresImpresion({ datos, locale }: { datos: DatosImpresion; lo
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label htmlFor="texto-personalizado" className="text-[13.5px] font-bold text-[#142033]"><T>{varios ? "Nombres para tus piezas" : "Nombre o texto para tu pieza"}</T></label>
-            <div className="flex gap-1" role="group" aria-label="¿Cuántos nombres?" data-testid="modo-nombres">
+            <div className="flex gap-1" role="group" aria-label={t("¿Cuántos nombres?")} data-testid="modo-nombres">
               {[false, true].map((v) => (
                 <button
                   key={String(v)}
@@ -254,7 +260,7 @@ export function TalleresImpresion({ datos, locale }: { datos: DatosImpresion; lo
               value={texto}
               onChange={(e) => setTexto(e.target.value)}
               rows={5}
-              placeholder="Un nombre por renglón"
+              placeholder={t("Un nombre por renglón")}
               className="rounded-[10px] border border-[#D9D5C9] bg-white px-3 py-2 text-[15px] outline-none focus:border-[#C2560A]"
               data-testid="texto-personalizado"
             />
@@ -271,7 +277,7 @@ export function TalleresImpresion({ datos, locale }: { datos: DatosImpresion; lo
           )}
           <span className="text-[12px] text-[#6B6A63]">
             {varios ? (
-              <>{textos.length} / {MAX_NOMBRES} <T>{textos.length === 1 ? "nombre" : "nombres"}</T> · <T>Una pieza por nombre, igual material y color.</T> <T>Hasta</T> {maxTexto} <T>letras cada uno.</T></>
+              <>{t(`${textos.length} / ${MAX_NOMBRES} nombres · hasta ${maxTexto} caracteres cada uno`)} · <T>Una pieza por nombre, igual material y color.</T></>
             ) : (
               <><T>Hasta</T> {maxTexto} <T>{maxTexto === 1 ? "letra" : "letras"}</T> ({texto.trim().length}/{maxTexto}<T>). Sale con la forma y la letra de la foto; revisa mayúsculas y acentos: se imprime tal cual.</T></>
             )}
@@ -309,7 +315,7 @@ export function TalleresImpresion({ datos, locale }: { datos: DatosImpresion; lo
       {lista.length ? (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {lista.map(({ o, nivel }) => (
-            <Oferta key={o.offer_id} o={o} nivel={nivel} textos={textos} locale={locale} producto={{ id: datos.producto.id, titulo: datos.producto.titulo, personalizable: datos.producto.personalizable, max: maxTexto, grupos: datos.producto.grupos_color || null }} />
+            <Oferta key={o.offer_id} o={o} nivel={nivel} textos={textos} quedan={(n) => setTexto(n.join("\n"))} locale={locale} producto={{ id: datos.producto.id, titulo: datos.producto.titulo, personalizable: datos.producto.personalizable, max: maxTexto, grupos: datos.producto.grupos_color || null }} />
           ))}
         </ul>
       ) : (

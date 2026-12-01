@@ -17,7 +17,8 @@ import { ProductVariants } from "@/components/molecules/ProductVariants/ProductV
 import { CompareOffersModal } from "@/components/organisms/CompareOffersModal/CompareOffersModal"
 import { VentanaPersonalizar } from "@/components/hetna/personalizar/VentanaPersonalizar"
 import { anchoAdornoDeVariante } from "@/lib/impresion/personalizados-laser"
-import { type Respuestas, campoDeLista, configDeOferta, faltaEn, faltaEnLista, paraCarrito, respuestasDeLista, resumen as resumenPersonalizacion } from "@/lib/personalizacion"
+import { type Respuestas, campoDeLista, configDeOferta, faltaEn, faltaEnLista, paraCarrito, respuestasDeLista, resumenDeLista } from "@/lib/personalizacion"
+import { agregarEnSerie, avisoDeSerie, avisoInventario } from "@/lib/agregar-en-serie"
 import { useCartContext } from "@/components/providers"
 import useGetAllSearchParams from "@/hooks/useGetAllSearchParams"
 import { trackAddToCart } from "@/lib/analytics/events"
@@ -163,8 +164,9 @@ export const ProductDetailsHeader = ({
   const [personalizando, setPersonalizando] = useState<null | "agregar" | "comprar" | "editar">(null)
   // "Varios nombres": una pieza por nombre de la lista, con lo demás igual (lib/personalizacion)
   const [varios, setVarios] = useState(false)
-  const faltaPersonalizar = (c: NonNullable<typeof configPer>, r: Respuestas, v = varios) => (v && campoDeLista(c) ? faltaEnLista(c, r) : faltaEn(c, r))
-  const personalizado = !!configPer && !faltaPersonalizar(configPer, respuestas)
+  // (faltaEnLista ya revisa como un solo nombre si la personalización no admite lista)
+  const faltaPersonalizar = (c: NonNullable<typeof configPer>, r: Respuestas, variosNombres: boolean) => (variosNombres ? faltaEnLista(c, r) : faltaEn(c, r))
+  const personalizado = !!configPer && !faltaPersonalizar(configPer, respuestas, varios)
   // Con cargo por personalizar el taller publica "Sin personalizar" y "Personalizado":
   // en la primera se le avisa al cliente que existe la otra
   const otraSePersonaliza = !configPer && offers.some((o) => configDeOferta(o))
@@ -216,45 +218,40 @@ export const ProductDetailsHeader = ({
   const noSePuedeComprar = !hayOferta || disponibles === 0
 
   // Devuelve el carrito ya actualizado (null si no se pudo agregar)
-  const agregar = async (r: Respuestas = respuestas, v = varios): Promise<Cart | null | false> => {
+  // Las piezas a agregar: una, o una por nombre con "Varios nombres" (lo demás igual para todas)
+  const piezasDe = (r: Respuestas, variosNombres: boolean): Respuestas[] =>
+    configPer && variosNombres && campoDeLista(configPer) ? respuestasDeLista(configPer, r) : [r]
+
+  const agregar = async (r: Respuestas = respuestas, variosNombres = varios): Promise<Cart | null | false> => {
     if (!winnerOffer || noSePuedeComprar) return false
     // Producto personalizable: primero la ventana "Personalizar"
-    if (configPer && faltaPersonalizar(configPer, r, v)) {
+    if (configPer && faltaPersonalizar(configPer, r, variosNombres)) {
       setPersonalizando("agregar")
       return false
     }
-    if (configPer && v && campoDeLista(configPer)) return agregarVarios(r)
-    return agregarUna(r)
-  }
-
-  // Varios nombres: una pieza por nombre, una tras otra (el servidor revisa cada una); al final se
-  // dice cuáles entraron y cuáles no, para que ninguna se pierda sin aviso
-  const agregarVarios = async (r: Respuestas): Promise<Cart | null | false> => {
-    const campo = configPer ? campoDeLista(configPer) : null
-    const piezas = configPer ? respuestasDeLista(configPer, r) : []
-    if (!campo || !piezas.length) return false
+    const piezas = piezasDe(r, variosNombres)
     if (piezas.length * cantidadValida > disponibles) {
-      toast.error({ title: t("No hay tantas piezas"), description: `${t("Quedan")} ${disponibles}; ${t("pediste")} ${piezas.length * cantidadValida}.` })
+      toast.error({ title: t("No hay tantas piezas"), description: t(avisoInventario(disponibles, piezas.length * cantidadValida)) })
       return false
     }
-    let ultimo: Cart | null | false = false
-    const fallaron: string[] = []
-    for (const p of piezas) {
-      const c = await agregarUna(p, false)
-      if (c === false) fallaron.push(String(p[campo.id] ?? ""))
-      else ultimo = c
+    const res = await agregarEnSerie(piezas, agregarUna)
+    if (piezas.length === 1) {
+      if (res.fallaron.length)
+        toast.error({ title: t("No se pudo agregar al carrito"), description: res.error || t("Esta oferta no tiene inventario suficiente.") })
+      return res.ultimo ?? (res.fallaron.length ? false : null)
     }
-    const bien = piezas.length - fallaron.length
+    const campo = campoDeLista(configPer!)!
+    const nombre = (p: Respuestas) => String(p[campo.id] ?? "")
+    const aviso = avisoDeSerie(piezas.map(nombre), res.fallaron.map(nombre), res.error)
+    ;(aviso.ok ? toast.success : toast.error)({ title: t(aviso.titulo), description: t(aviso.detalle) })
     // en la lista se quedan sólo los que no entraron: al volver a agregar no se repiten los demás
-    if (fallaron.length && bien) setRespuestas({ ...r, [campo.id]: fallaron.join("\n") })
-    if (fallaron.length) toast.error({ title: `${bien} ${t("de")} ${piezas.length} ${t("agregados")}`, description: `${t("No entraron:")} ${fallaron.join(", ")}. ${t("Revísalos y agrégalos otra vez.")}` })
-    else toast.success({ title: `${bien} ${t("piezas agregadas")}`, description: piezas.map((p) => String(p[campo.id] ?? "")).join(", ") })
-    return ultimo
+    if (res.fallaron.length && res.bien.length) setRespuestas({ ...r, [campo.id]: res.fallaron.map(nombre).join("\n") })
+    return res.bien.length ? res.ultimo : false
   }
 
-  // Una pieza (con su personalización, si la lleva); `avisar`: mostrar el error de esta pieza
-  const agregarUna = async (r: Respuestas, avisar = true): Promise<Cart | null | false> => {
-    if (!winnerOffer) return false
+  // Una pieza (con su personalización, si la lleva); si el servidor la rechaza, lanza el error
+  const agregarUna = async (r: Respuestas): Promise<Cart | null> => {
+    const oferta = winnerOffer!
     const metaPer = configPer ? { personalizacion: paraCarrito(configPer, r) } : undefined
 
     const total = (offerAmount as number) * cantidadValida
@@ -272,37 +269,27 @@ export const ProductDetailsHeader = ({
         variant_id: variantId,
         product_id: product.id,
         variant: product.variants?.find(({ id }) => id === variantId),
-        metadata: { offer_id: winnerOffer.id, ...(metaPer || {}) },
+        metadata: { offer_id: oferta.id, ...(metaPer || {}) },
       },
       offerCurrency
     )
 
-    try {
-      const nuevo = await addToCart({
-        offerId: winnerOffer.id,
+    const nuevo = await addToCart({
+      offerId: oferta.id,
+      quantity: cantidadValida,
+      countryCode: locale,
+      ...(metaPer ? { metadata: metaPer } : {}),
+    })
+    trackAddToCart(
+      {
+        item_id: product.id,
+        item_name: product.title,
+        price: offerAmount as number,
         quantity: cantidadValida,
-        countryCode: locale,
-        ...(metaPer ? { metadata: metaPer } : {}),
-      })
-      trackAddToCart(
-        {
-          item_id: product.id,
-          item_name: product.title,
-          price: offerAmount as number,
-          quantity: cantidadValida,
-        },
-        offerCurrency
-      )
-      return nuevo
-    } catch (error) {
-      if (avisar)
-        toast.error({
-          title: "No se pudo agregar al carrito",
-          description:
-            error instanceof Error ? error.message : "Esta oferta no tiene inventario suficiente.",
-        })
-      return false
-    }
+      },
+      offerCurrency
+    )
+    return nuevo
   }
 
   // "Comprar ahora": agrega y va directo a pagar, pero sólo si el carrito que
@@ -311,17 +298,17 @@ export const ProductDetailsHeader = ({
   // no se pudo leer, pasa por el carrito para que el cliente elija qué paga
   // (revisión Thermos). Antes siempre iba al carrito: un clic de más.
   const comprarAhora = () => comprarCon(respuestas)
-  const comprarCon = async (r: Respuestas, v = varios) => {
-    if (configPer && faltaPersonalizar(configPer, r, v)) {
+  const comprarCon = async (r: Respuestas, variosNombres = varios) => {
+    if (configPer && faltaPersonalizar(configPer, r, variosNombres)) {
       setPersonalizando("comprar")
       return
     }
     setComprando(true)
-    const nuevo = await agregar(r, v)
+    const nuevo = await agregar(r, variosNombres)
     setComprando(false)
     if (nuevo === false) return
     // (varias piezas: al carrito, para ver que estén todas)
-    if (v && configPer && campoDeLista(configPer)) return router.push(`/${locale}/cart`)
+    if (piezasDe(r, variosNombres).length > 1) return router.push(`/${locale}/cart`)
     const renglones = nuevo?.items || []
     const unico = renglones.length === 1 ? renglones[0] : null
     const ofertaDe = (r: NonNullable<typeof unico>) =>
@@ -568,10 +555,7 @@ export const ProductDetailsHeader = ({
           </div>
           {personalizado ? (
             <ul className="m-0 mt-2 list-none p-0 text-[13px] text-[#4A4943]">
-              {(varios && campoDeLista(configPer)
-                ? [`${respuestasDeLista(configPer, respuestas).length} ${t(respuestasDeLista(configPer, respuestas).length === 1 ? "pieza" : "piezas")}: ${respuestasDeLista(configPer, respuestas).map((p) => p[campoDeLista(configPer)!.id]).join(", ")}`, ...resumenPersonalizacion(configPer, { ...respuestas, [campoDeLista(configPer)!.id]: "" })]
-                : resumenPersonalizacion(configPer, respuestas)
-              ).map((x) => (
+              {resumenDeLista(configPer, respuestas, varios).map((x) => (
                 <li key={x} className="truncate">· {x}</li>
               ))}
             </ul>

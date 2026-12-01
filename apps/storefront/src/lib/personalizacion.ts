@@ -24,6 +24,8 @@ export type Respuestas = Record<string, string | { clave: string; nombre: string
 export const MAX_MB_IMAGEN = 10
 /** Nombres que se pueden pedir de una vez (una pieza por nombre). */
 export const MAX_NOMBRES = 20
+/** Largo de un texto si la oferta no trae el suyo (el servidor usa el mismo). */
+export const MAX_TEXTO_DEFECTO = 30
 /** La misma regla que el servidor (packages/api/src/lib/personalizacion.ts). */
 export const CARACTERES_LATINOS = /^[A-Za-z0-9 .,'&/!?¡¿:()\-\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u00FF\u2019]+$/
 
@@ -51,7 +53,7 @@ export function faltaEn(config: ConfigPersonalizacion, r: Respuestas): string {
       if (c.obligatorio) return c.tipo === "opcion" ? `Elige "${c.etiqueta}".` : `Escribe "${c.etiqueta}".`
       continue
     }
-    if (c.tipo === "texto" && c.max && t.length > c.max) return `"${c.etiqueta}" puede tener hasta ${c.max} caracteres.`
+    if (c.tipo === "texto" && t.length > (c.max || MAX_TEXTO_DEFECTO)) return `"${c.etiqueta}" puede tener hasta ${c.max || MAX_TEXTO_DEFECTO} caracteres.`
     // (lo mismo que revisa el servidor, para no fallar a media lista)
     if (c.tipo === "texto" && c.caracteres === "latinos") {
       if (!CARACTERES_LATINOS.test(t)) return `"${c.etiqueta}" sólo puede llevar letras, números y signos comunes (sin emojis ni símbolos especiales).`
@@ -70,10 +72,11 @@ export function campoDeLista(config: ConfigPersonalizacion): CampoPersonalizacio
   return textos.length === 1 ? textos[0] : null
 }
 
-/** La lista que escribió el cliente: un nombre por renglón, sin renglones vacíos, hasta `MAX_NOMBRES`. */
+/** La lista que escribió el cliente: un nombre por renglón, sin renglones vacíos (el tope de
+ *  `MAX_NOMBRES` lo revisa `problemaEnLista`: aquí no se corta en silencio). */
 export function nombresDeLista(texto: unknown): string[] {
   if (typeof texto !== "string") return []
-  return texto.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, MAX_NOMBRES)
+  return texto.split(/\r?\n/).map((x) => x.trim()).filter(Boolean)
 }
 
 /** Las respuestas de cada pieza: las mismas, con un nombre distinto en el campo de la lista. */
@@ -90,9 +93,8 @@ export function problemaEnLista(config: ConfigPersonalizacion, r: Respuestas): {
     const f = faltaEn(config, r)
     return f ? { error: f } : null
   }
-  const lineas = typeof r[campo.id] === "string" ? (r[campo.id] as string).split(/\r?\n/).filter((x) => x.trim()) : []
-  if (lineas.length > MAX_NOMBRES) return { error: `Puedes pedir hasta ${MAX_NOMBRES} nombres de una vez.` }
   const piezas = respuestasDeLista(config, r)
+  if (piezas.length > MAX_NOMBRES) return { error: `Puedes pedir hasta ${MAX_NOMBRES} nombres de una vez.` }
   if (!piezas.length) return { error: `Escribe "${campo.etiqueta}": un nombre por renglón.` }
   for (const p of piezas) {
     const f = faltaEn(config, p)
@@ -129,6 +131,14 @@ export function resumen(config: ConfigPersonalizacion, r: Respuestas): string[] 
     } else if (typeof v === "string" && v.trim()) out.push(c.tipo === "texto" ? `${c.etiqueta}: «${v.trim()}»` : `${c.etiqueta}: ${v.trim()}`)
   }
   return out
+}
+
+/** Resumen de la ficha: con varios nombres, primero las piezas ("3 piezas: Ana, Luis, Leo") y luego lo que comparten. */
+export function resumenDeLista(config: ConfigPersonalizacion, r: Respuestas, varios: boolean): string[] {
+  const campo = varios ? campoDeLista(config) : null
+  if (!campo) return resumen(config, r)
+  const nombres = nombresDeLista(r[campo.id])
+  return [`${nombres.length} ${nombres.length === 1 ? "pieza" : "piezas"}: ${nombres.join(", ")}`, ...resumen(config, { ...r, [campo.id]: "" })]
 }
 
 /** Lo guardado en un renglón del carrito o del pedido, para mostrarlo. */
