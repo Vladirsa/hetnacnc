@@ -267,3 +267,25 @@ body { background: #FAF9F6; }
   content-visibility: auto;
   contain-intrinsic-size: auto 640px;
 }
+
+/* Respuesta al tocar (reglas de Apple, 1 dic 2026): el botón responde en el
+   instante en que se presiona, no al soltarlo. Se usa la propiedad `scale`
+   (no `transform`) para no pisar los translate de Tailwind; :where() deja
+   la especificidad en cero, así cualquier clase del componente manda. */
+:where(button, [role="button"], a[class*="rounded"]):not(:disabled):active {
+  scale: 0.97;
+}
+
+/* Quien pidió en su teléfono «reducir movimiento»: sin deslizamientos,
+   rebotes ni scroll animado; los cambios de color y opacidad quedan casi al
+   instante para que se siga notando qué pasó. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

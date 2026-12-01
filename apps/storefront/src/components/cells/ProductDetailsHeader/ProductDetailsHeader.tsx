@@ -37,6 +37,7 @@ import type { TipoFicha } from "@/lib/hetna/tipo-ficha"
 import type { Fila, TipoProducto } from "@/lib/hetna/tipo-producto"
 import type { Cart } from "@/types/cart"
 import { SellerDTO } from "@mercurjs/types"
+import { BarraCompraFija } from "@/components/hetna/fichas/BarraCompraFija"
 
 // A partir de cuántas piezas deja de ser urgente decirlo. Arriba de esto el
 // número no cambia la decisión de nadie; abajo, sí.
@@ -377,10 +378,16 @@ export const ProductDetailsHeader = ({
       <h1 className="text-[22px] font-bold leading-snug text-[#1B1B18] lg:text-[26px]" data-testid="product-title">
         <T>{product.title}</T>
       </h1>
-      {universal?.sku && (
-        <p className="mt-1 text-[12px] text-[#6B6A63]" data-testid="product-sku">
-          <T>SKU:</T> <span className="font-mono"><T>{universal.sku}</T></span>
-        </p>
+      {/* El SKU ya no va bajo el título (distrae del precio): sigue en Especificaciones */}
+
+      {/* Ancla del bloque de compra: la barra fija del celular lleva aquí */}
+      <div id="compra-principal" className="scroll-mt-24" />
+      {!esGratis && hayOferta && (
+        <BarraCompraFija
+          titulo={product.title || ""}
+          precio={precioTexto(offerAmount as number)}
+          accion={compraPropia ? "Elegir taller" : esCreditos ? "Comprar créditos" : "Comprar"}
+        />
       )}
 
       {esGratis ? (
