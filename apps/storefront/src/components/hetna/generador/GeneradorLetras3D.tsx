@@ -10,22 +10,23 @@ import { useEffect, useMemo, useState } from "react"
 import { useParams } from "next/navigation"
 import dynamic from "next/dynamic"
 
-import { mandarAFabricar } from "@/lib/generador/aCotizador"
-import { type PiezaAnidar, anidar, hojaAnidadaSVG, hojasComoDibujo } from "@/lib/generador/anidado"
+import { mandarAFabricar, slugArchivo } from "@/lib/generador/aCotizador"
+import { hojaAnidadaSVG, hojasComoDibujo } from "@/lib/generador/anidado"
 import { FUENTES, cargarFuente } from "@/lib/generador/fuentes"
 import {
   CONSTRUCCIONES,
   type Construccion,
   hacerLetras3D,
   mallaLetras,
-  piezaComoDibujo,
+  cortesPorMaterial,
   resumenMateriales,
+  stlLetras,
 } from "@/lib/generador/letras3d"
 import type { Fuente } from "@/lib/generador/letreros"
 import { BotonesCam } from "./BotonesCam"
 import { ListaNombresZip } from "./ListaNombresZip"
 import { LetrasImpresion3D } from "./LetrasImpresion3D"
-import { dibujoDXF, dibujoSVG, mallaSTL } from "@/lib/generador/vectores"
+import { dibujoDXF, dibujoSVG } from "@/lib/generador/vectores"
 
 const Estudio3D = dynamic(() => import("@/components/hetna/estudio3d/Estudio3D").then((m) => m.Estudio3D), { ssr: false })
 
@@ -141,22 +142,24 @@ function LetrasCapas({ selector }: { selector: React.ReactNode }) {
     }
   }, [fuenteId])
 
+  // las opciones de la pieza con un texto dado (la de pantalla y las de "Varios nombres")
+  const opcionesDe = (t: string) => ({
+    texto: t,
+    alto: numero(alto),
+    espaciado: numero(espaciado) || 0,
+    profundidad: numero(profundidad),
+    espesor: numero(espesor),
+    espesorFrente: numero(espesorFrente),
+    pared: numero(pared),
+    construccion,
+    cable: numero(cable) || 0,
+  })
   const r = useMemo(() => {
     if (!fuente) return null
     // Una tipografía con contornos raros no debe tumbar la herramienta: si la
     // geometría truena, se avisa y se puede probar otra letra o tamaño.
     try {
-    return hacerLetras3D(fuente, {
-      texto,
-      alto: numero(alto),
-      espaciado: numero(espaciado) || 0,
-      profundidad: numero(profundidad),
-      espesor: numero(espesor),
-      espesorFrente: numero(espesorFrente),
-      pared: numero(pared),
-      construccion,
-      cable: numero(cable) || 0,
-    })
+    return hacerLetras3D(fuente, opcionesDe(texto))
     } catch (e) {
       console.error("[letras-3d]", e)
       return {
@@ -178,20 +181,7 @@ function LetrasCapas({ selector }: { selector: React.ReactNode }) {
   const hoja = elegida.id === "otra" ? { ...elegida, ancho: lado(hojaAncho), alto: lado(hojaAlto) } : elegida
 
   // Anidado por material: cada material y espesor va en sus propias hojas
-  const grupos = useMemo(() => {
-    if (!listo) return []
-    const por = new Map<string, PiezaAnidar[]>()
-    for (const p of r!.piezas) {
-      const k = `${p.material} ${p.espesor} mm`
-      const lista = por.get(k) || []
-      lista.push({ id: p.id, nombre: `${p.letra} · ${p.rol}`, dibujo: piezaComoDibujo(p), cantidad: p.cantidad })
-      por.set(k, lista)
-    }
-    return Array.from(por.entries()).map(([material, piezas]) => ({
-      material,
-      resultado: anidar(piezas, { hoja: { ancho: hoja.ancho, alto: hoja.alto }, separacion: 4, margen: 5, girar: true }),
-    }))
-  }, [listo, r, hoja])
+  const grupos = useMemo(() => (listo ? cortesPorMaterial(r!.piezas, hoja) : []), [listo, r, hoja])
 
   const hojas = grupos.flatMap((g) => g.resultado.hojas.map((h, i) => ({ material: g.material, h, i, total: g.resultado.hojas.length })))
   const noCaben = grupos.flatMap((g) => g.resultado.noCaben)
@@ -386,7 +376,7 @@ function LetrasCapas({ selector }: { selector: React.ReactNode }) {
       <div className="grid sm:grid-cols-2 gap-3">
         {grupos.map((g) => {
           const d = hojasComoDibujo(g.resultado, { ancho: hoja.ancho, alto: hoja.alto })
-          const nombre = `${archivo}-${g.material.replace(/\s+/g, "-").toLowerCase()}`
+          const nombre = `${archivo}-${slugArchivo(g.material)}`
           return (
             <div key={g.material} className="rounded-[12px] bg-[#1C2431] border border-[#2B3648] p-4 flex flex-col gap-2">
               <span className="text-[15px] font-bold">{g.material}</span>
@@ -411,34 +401,22 @@ function LetrasCapas({ selector }: { selector: React.ReactNode }) {
       <ListaNombresZip
         oscuro
         prefijo="letras-3d-hetna"
-        listo={!!fuente}
         nota="Un juego de letras por nombre, con la tipografía y las medidas de arriba: el archivo de corte de cada material y el modelo 3D (STL)."
-        generar={(n) => {
-          const r2 = hacerLetras3D(fuente!, {
-            texto: n,
-            alto: numero(alto),
-            espaciado: numero(espaciado) || 0,
-            profundidad: numero(profundidad),
-            espesor: numero(espesor),
-            espesorFrente: numero(espesorFrente),
-            pared: numero(pared),
-            construccion,
-            cable: numero(cable) || 0,
-          })
-          if (r2.errores.length) throw new Error(r2.errores[0])
-          // por material y espesor, sus hojas acomodadas (como los botones de arriba)
-          const por = new Map<string, PiezaAnidar[]>()
-          for (const p of r2.piezas) {
-            const k = `${p.material} ${p.espesor} mm`
-            por.set(k, [...(por.get(k) || []), { id: p.id, nombre: `${p.letra} · ${p.rol}`, dibujo: piezaComoDibujo(p), cantidad: p.cantidad }])
-          }
-          const cortes = [...por.entries()].map(([material, piezas]) => {
-            const d = hojasComoDibujo(anidar(piezas, { hoja: { ancho: hoja.ancho, alto: hoja.alto }, separacion: 4, margen: 5, girar: true }), { ancho: hoja.ancho, alto: hoja.alto })
-            return { nombre: `${material.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "-").toLowerCase()}.dxf`, datos: dibujoDXF(d) }
-          })
-          const m = mallaLetras(r2, 0)
-          return [...cortes, { nombre: "modelo.stl", datos: mallaSTL({ tris: [...m.tris, ...m.acrilico], avisos: [] }) }]
-        }}
+        generar={
+          fuente
+            ? (n) => {
+                const piezas = hacerLetras3D(fuente, opcionesDe(n))
+                if (piezas.errores.length) throw new Error(piezas.errores[0])
+                const cortes = cortesPorMaterial(piezas.piezas, hoja)
+                const noCabe = cortes.flatMap((g) => g.resultado.noCaben)
+                if (noCabe.length) throw new Error("Hay piezas que no caben en el área de corte: elige un área más grande o baja el alto.")
+                return [
+                  ...cortes.map((g) => ({ nombre: `${slugArchivo(g.material)}.dxf`, datos: dibujoDXF(hojasComoDibujo(g.resultado, { ancho: hoja.ancho, alto: hoja.alto })) })),
+                  { nombre: "modelo.stl", datos: stlLetras(piezas) },
+                ]
+              }
+            : null
+        }
       />
       <div className="rounded-[12px] bg-[#1C2431] border border-[#2B3648] p-4 flex flex-col gap-2">
         <span className="text-[15px] font-bold"><T>Modelo 3D (STL)</T></span>
@@ -446,8 +424,7 @@ function LetrasCapas({ selector }: { selector: React.ReactNode }) {
         <button
           type="button"
           onClick={() => {
-            const m = mallaLetras(r!, 0)
-            descargar(`${archivo}.stl`, mallaSTL({ tris: [...m.tris, ...m.acrilico], avisos: [] }), "model/stl")
+            descargar(`${archivo}.stl`, stlLetras(r!), "model/stl")
           }}
           className="self-start rounded-[8px] bg-[#2B3648] hover:bg-[#344158] px-4 py-2 text-[13px] font-semibold"
         >
@@ -455,10 +432,7 @@ function LetrasCapas({ selector }: { selector: React.ReactNode }) {
         </button>
         <BotonesCam
           nombre={archivo}
-          stl={() => {
-            const m = mallaLetras(r!, 0)
-            return mallaSTL({ tris: [...m.tris, ...m.acrilico], avisos: [] })
-          }}
+          stl={() => stlLetras(r!)}
         />
       </div>
 

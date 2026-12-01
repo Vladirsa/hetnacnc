@@ -239,16 +239,19 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
           </label>
           <ListaNombresZip
             prefijo="letreros-hetna"
-            listo={!!fuente}
             nota="Un letrero por nombre, con la letra y las medidas de arriba (DXF y SVG)."
-            generar={(n) => {
-              const r = hacerLetrero(fuente!, { ...opciones, texto: n })
-              if (!(r.ancho > 0)) throw new Error("vacío")
-              return [
-                { nombre: "letrero.dxf", datos: vectorDXF(r.vector, r.ancho) },
-                { nombre: "letrero.svg", datos: vectorSVG(r.vector, r.ancho) },
-              ]
-            }}
+            generar={
+              fuente
+                ? (n) => {
+                    const letrero = hacerLetrero(fuente, { ...opciones, texto: n })
+                    if (!(letrero.ancho > 0)) throw new Error("La letra no trae esas letras.")
+                    return [
+                      { nombre: "letrero.dxf", datos: vectorDXF(letrero.vector, letrero.ancho) },
+                      { nombre: "letrero.svg", datos: vectorSVG(letrero.vector, letrero.ancho) },
+                    ]
+                  }
+                : null
+            }
           />
 
           <div className="flex flex-col gap-2">

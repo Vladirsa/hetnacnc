@@ -27,7 +27,9 @@ export function GeneradorPlacaRedonda({ cabecera }: { cabecera?: React.ReactNode
   const [adorno, setAdorno] = useState<IconoTextura | "">(FABRICA.adorno)
   const [letra, setLetra] = useState("montserrat")
   const { fuente, error } = useFuente(letra)
-  const r = useMemo(() => hacerPlacaRedonda(fuente, { arriba, abajo, centro, diametro: numero(diametro) || FABRICA.diametro, borde, adorno }), [fuente, arriba, abajo, centro, diametro, borde, adorno])
+  // (las de pantalla; "Varios nombres" cambia sólo el texto de arriba)
+  const opcionesDe = (textoArriba: string) => ({ arriba: textoArriba, abajo, centro, diametro: numero(diametro) || FABRICA.diametro, borde, adorno })
+  const r = useMemo(() => hacerPlacaRedonda(fuente, opcionesDe(arriba)), [fuente, arriba, abajo, centro, diametro, borde, adorno]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const panel = (
     <div className="flex flex-col gap-4">
@@ -38,16 +40,19 @@ export function GeneradorPlacaRedonda({ cabecera }: { cabecera?: React.ReactNode
       <ListaNombresZip
         oscuro
         prefijo="placas-redondas-hetna"
-        listo={!!fuente}
         nota="Una placa por nombre: cada nombre va en el texto de arriba; el centro, lo de abajo y las medidas, como los tienes (DXF y SVG)."
-        generar={(n) => {
-          const p = hacerPlacaRedonda(fuente, { arriba: n, abajo, centro, diametro: numero(diametro) || FABRICA.diametro, borde, adorno })
-          if (p.errores.length) throw new Error(p.errores[0])
-          return [
-            { nombre: "placa.dxf", datos: dibujoDXF(p.dibujo) },
-            { nombre: "placa.svg", datos: dibujoSVG(p.dibujo, "corte") },
-          ]
-        }}
+        generar={
+          fuente
+            ? (n) => {
+                const placa = hacerPlacaRedonda(fuente, opcionesDe(n))
+                if (placa.errores.length) throw new Error(placa.errores[0])
+                return [
+                  { nombre: "placa.dxf", datos: dibujoDXF(placa.dibujo) },
+                  { nombre: "placa.svg", datos: dibujoSVG(placa.dibujo, "corte") },
+                ]
+              }
+            : null
+        }
       />
       <Seccion titulo="Al centro" nota="Iniciales, un monograma o un texto corto.">
         <input value={centro} maxLength={12} onChange={(e) => setCentro(e.target.value)} className={campo} />
