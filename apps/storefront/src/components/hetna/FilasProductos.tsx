@@ -19,6 +19,7 @@ import { listProducts } from "@/lib/data/products"
 import { temporadaActiva } from "@/lib/hetna/ofertas-temporada"
 import { ordenarDestacados, pesoTaller, tallerPagoDestacado, type Senales } from "@/lib/hetna/destacados"
 import { anunciantesPagados } from "@/lib/publicidad/consultas"
+import { origenDe } from "@/lib/hetna/origen"
 
 const LIMITE = 24
 
@@ -123,7 +124,7 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
   ])
 
   // Señales reales de cada producto para el orden de «Destacados»
-  const candidatos = [...new Map([...todos, ...porCategoria.flat()].map((p) => [p.id, p])).values()]
+  const candidatos = [...new Map([...todos, ...porCategoria.flat(), ...vendidos, ...deTemporada].map((p) => [p.id, p])).values()]
   const calificaciones = await promediosDeProductos(candidatos.map((p) => p.id))
   const talleresPagados = new Set(pagados.talleres)
   const productosPagados = new Set(pagados.productos)
@@ -150,7 +151,10 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
   }
   const distintivoDe = (p: HttpTypes.StoreProduct): "patrocinado" | "destacado" | undefined => {
     const s = senalesDe(p)
-    return s.patrocinado ? "patrocinado" : s.pesoTaller >= 3 ? "destacado" : undefined
+    if (s.patrocinado) return "patrocinado"
+    // La tienda de HETNA no se anuncia a sí misma como «taller destacado»
+    const v = mapa.get(p.id)
+    return s.pesoTaller >= 3 && v?.total === 1 && origenDe({ handle: v.handle, name: v.nombre }) !== "hetna" ? "destacado" : undefined
   }
   const destacar = (lista: HttpTypes.StoreProduct[]) => ordenarDestacados(lista, senalesDe)
 
@@ -159,21 +163,12 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
     filas.push({ titulo: temporada.titulo, subtitulo: temporada.texto, href: `/categories?query=${encodeURIComponent(temporada.busqueda || "")}`, productos: deTemporada })
   // Una sola fila general de destacados arriba, y sólo si hay patrocinados o
   // talleres destacados; si no, sería otra fila al azar sin razón.
-  const conVentaja = conPrecio.filter((p) => senalesDe(p).patrocinado || senalesDe(p).pesoTaller >= 3)
+  const conVentaja = conPrecio.filter((p) => distintivoDe(p) !== undefined)
   if (conVentaja.length >= MIN_FILA)
     filas.push({ titulo: "Destacados para ti", subtitulo: "De talleres destacados y verificados de HETNA", href: "/categories", productos: destacar(conVentaja) })
   const ofertas = conPrecio.filter(rebajado)
   filas.push({ titulo: "Ofertas", subtitulo: "Productos con precio rebajado por el taller", href: "/categories", productos: destacar(ofertas) })
   if (masVendidos) filas.push({ titulo: "Más vendidos", productos: vendidos })
-  // Carruseles por categoría (1 dic 2026): lo destacado de cada una, al azar
-  conCategoria.forEach((c, i) =>
-    filas.push({
-      titulo: c.name,
-      antes: "Destacados en",
-      href: `/categories/${c.handle}`,
-      productos: destacar(porCategoria[i].filter((p) => tipo(p) !== "fisico" || sePuedeComprar(p))),
-    })
-  )
 
   const digitales = todos.filter((p) => tipo(p) === "digital" && !esCreditos(p))
   filas.push({
@@ -200,6 +195,17 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
     href: "/categories?licencia=comercial",
     productos: digitales.filter((p) => licenciaDe(p.metadata as Record<string, unknown> | null).licencia.clave !== "personal").slice(0, MAX),
   })
+  // Carruseles por categoría (1 dic 2026): lo destacado de cada una, al azar.
+  // Van después de las filas por tipo (diseños, CAM, 3D) para no dejarlas
+  // sin productos: cada producto sale una sola vez en la portada.
+  conCategoria.forEach((c, i) =>
+    filas.push({
+      titulo: c.name,
+      antes: "Destacados en",
+      href: `/categories/${c.handle}`,
+      productos: destacar(porCategoria[i].filter((p) => tipo(p) !== "fisico" || sePuedeComprar(p))),
+    })
+  )
   filas.push({
     titulo: "Precios bajos",
     subtitulo: "Lo más accesible de la tienda",

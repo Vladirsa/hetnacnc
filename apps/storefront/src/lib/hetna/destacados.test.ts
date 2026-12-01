@@ -5,7 +5,7 @@ import { handlesDeLigas, ordenarDestacados, pesoTaller, puntos, tallerPagoDestac
 const base: Senales = { patrocinado: false, pesoTaller: 0, rebaja: 0, pocas: false, envioGratis: false, nuevo: false }
 
 test("ligas de anuncios → handles", () => {
-  const r = handlesDeLigas(["https://hetnacnc.com/mx/talleres/taller-uno", "/sellers/Dos", "/mx/products/llavero-x?ref=1", "/talleres/unete", "/categories"])
+  const r = handlesDeLigas(["https://hetnacnc.com/mx/talleres/taller-uno", "/sellers/Dos", "/mx/products/llavero-x?ref=1", "/talleres/unete", "/categories", "https://otra.com/products/ajeno", "//otra.com/talleres/x"])
   assert.deepEqual(r.talleres, ["taller-uno", "dos"])
   assert.deepEqual(r.productos, ["llavero-x"])
 })

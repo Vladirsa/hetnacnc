@@ -19,10 +19,21 @@ const PESO_PLAN: Record<string, number> = { industrial: 3, pro: 2, taller: 1 }
 const NO_SON_TALLER = ["unete", "fundadores", "ranking", "cerca", "directorio", "mundo", "en"]
 
 /** Handles de talleres y productos a los que lleva cada liga de anuncio. */
+// Sólo ligas de este sitio: un anuncio de otra marca que lleve a
+// otrositio.com/products/x no debe marcar como patrocinado al producto «x».
+const esDelSitio = (l: string) => {
+  if (l.startsWith("/") && !l.startsWith("//")) return true
+  try {
+    return /(^|\.)hetnacnc\.com$/i.test(new URL(l).hostname)
+  } catch {
+    return false
+  }
+}
+
 export function handlesDeLigas(ligas: string[]): { talleres: string[]; productos: string[] } {
   const talleres = new Set<string>()
   const productos = new Set<string>()
-  for (const l of ligas) {
+  for (const l of ligas.map((x) => String(x || "").trim()).filter(esDelSitio)) {
     const t = String(l || "").match(/\/(?:talleres|sellers)\/([a-z0-9][a-z0-9-]*)/i)
     if (t && !NO_SON_TALLER.includes(t[1].toLowerCase())) talleres.add(t[1].toLowerCase())
     const p = String(l || "").match(/\/products\/([a-z0-9][a-z0-9-]*)/i)

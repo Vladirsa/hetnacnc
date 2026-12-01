@@ -1,9 +1,10 @@
 // Ficha técnica del taller (pedido del dueño, 1 dic 2026: «que vean más de lo
-// normal»). Lo que revisan los compradores de manufactura antes de mandar un
-// plano, según las guías para elegir taller y los directorios industriales
-// (GlobalSpec, Xometry, Thomasnet): tolerancia que sostiene, tamaño máximo de
-// pieza, equipo de medición, formatos de archivo, volúmenes que acepta,
-// capacidad, industrias que atiende y documentos que entrega.
+// normal»). Lo que muestran los directorios industriales (fichas de talleres
+// en GlobalSpec: procesos, certificaciones, tamaño de pieza, volúmenes y
+// procesos secundarios) y lo que piden las guías para elegir taller (Xometry,
+// Modus Advanced, JLCCNC): tolerancias, equipo de medición (CMM y reportes),
+// certificaciones por industria y capacidad. Formatos de archivo y pedido
+// mínimo se agregan porque son las dudas típicas antes de cotizar.
 // El taller lo llena en su panel (apps/vendor/src/routes/perfil-taller): las
 // listas de abajo son las mismas que ahí. Todo es declarado por el taller;
 // la página lo dice así.
