@@ -219,7 +219,10 @@ export const FilasProductos = async ({ locale }: { locale: string }) => {
     titulo: "Piezas listas para comprar",
     subtitulo: "Hechas por talleres de HETNA, con precio y envío",
     href: "/categories",
-    productos: conPrecio.filter((p) => tipo(p) === "fisico" && !esCreditos(p)).slice(0, MAX),
+    // Sin recortar aquí: el recorte a MAX se hace después de quitar lo que ya
+    // salió arriba; si se recortaba antes, según el azar de los carruseles a
+    // veces quedaban menos de 6 y la fila no salía.
+    productos: conPrecio.filter((p) => tipo(p) === "fisico" && !esCreditos(p)),
   })
 
   // Y al final, lo que no cupo en ninguna fila
