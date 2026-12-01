@@ -71,3 +71,15 @@ test("la categoría contenedor «Tienda» no se vuelve carrusel; sí su subcateg
   const r = categoriasConProductos(productos, todas)
   assert.deepEqual(r.map((g) => g.categoria.handle), ["disenos-dxf"])
 })
+
+test("se prefiere la subcategoría que ya alcanza a la categoría madre", () => {
+  const todas = [
+    { id: "s", name: "Servicios", handle: "servicios" },
+    { id: "s1", name: "Impresión 3D", handle: "impresion-3d", parent_category_id: "s" },
+    { id: "s2", name: "Corte láser", handle: "corte-laser", parent_category_id: "s" },
+  ]
+  const P = (id: string, c: string) => ({ id, categories: [{ id: c }] })
+  const productos = [...Array.from({ length: 6 }, (_, i) => P(`i${i}`, "s1")), ...Array.from({ length: 4 }, (_, i) => P(`l${i}`, "s2"))]
+  const r = categoriasConProductos(productos, todas)
+  assert.deepEqual(r.map((g) => g.categoria.handle), ["impresion-3d"])
+})
