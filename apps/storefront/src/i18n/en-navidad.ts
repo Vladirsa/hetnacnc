@@ -364,6 +364,7 @@ export const EN_NAVIDAD: Record<string, string> = {
   "¿No tienes láser? Cómpralo hecho con tu nombre": "No laser? Buy it made with your name",
   "Así se corta tu adorno": "This is how your ornament is cut",
   "Tu apellido": "Your last name",
+  "Esta letra ya no está disponible para el adorno: elige otra.": "This font is no longer available for the ornament: choose another.",
   "Cargando vista previa…": "Loading preview…",
   "No se pudo cargar la vista previa.": "The preview could not be loaded.",
   "Nombre o apellido": "Name or last name",

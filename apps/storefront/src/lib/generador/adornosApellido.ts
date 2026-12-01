@@ -524,7 +524,11 @@ export function hacerCalado(fuente: Fuente, nombre: string, o: OpcionesCalado): 
   pieza = restarC(unirC([...pieza, circ(0, cy, ra, 40), rect(-ra * 0.75, cy - ra - Math.max(4, 2 * o.puente), ra * 0.75, cy)]), [circ(0, cy, 2, 24)])
   pieza = puentearIslas(pieza, D, Math.max(1.6, o.puente * 0.8), Math.max(2, o.puente))
   // (una isla tan chica que al adelgazarla desaparece, como el acento de una letra gruesa, también lleva su puente)
-  pieza = puentearIslas(pieza, D, 0.1, Math.max(2, o.puente))
+  // (el puente entra 1.2 mm en la isla y en el resto: unido sólo por la punta, el acento se quiebra)
+  pieza = puentearIslas(pieza, D, 0.1, Math.max(2, o.puente), 1.2)
+  // rendijas de menos de 1 mm (donde una letra apenas toca el riel o el marco): el láser sólo
+  // quemaría una marca; se rellenan y esa unión queda más firme
+  pieza = pieza.filter((c) => area(c) > 0 || desplazarC([[...c].reverse()], -0.5).some((x) => area(x) > 0.01))
   return { apellido: nombre, corte: pieza, grabado: [], altoLetra, faltan: [...new Set(faltan)] }
 }
 
@@ -533,7 +537,7 @@ export function hacerCalado(fuente: Fuente, nombre: string, o: OpcionesCalado): 
  * se mira la pieza adelgazada `minimo / 2` por lado; cada parte que ahí queda aparte recibe un
  * puente de `ancho` mm hacia abajo hasta tocar el resto. Pura.
  */
-export function puentearIslas(pieza: P[][], alcance: number, minimo: number, ancho: number): P[][] {
+export function puentearIslas(pieza: P[][], alcance: number, minimo: number, ancho: number, entra = minimo): P[][] {
   for (let vuelta = 0; vuelta < 4; vuelta++) {
     const flaca = desplazarC(pieza, -minimo / 2)
     const ext = exteriores(flaca)
@@ -572,7 +576,7 @@ export function puentearIslas(pieza: P[][], alcance: number, minimo: number, anc
         }
       if (!cand.length) continue
       const b = cand.reduce((a, c) => (c.y1 - c.y0 < a.y1 - a.y0 ? c : a))
-      puentes.push(rect(b.x - ancho / 2, b.y0 - minimo, b.x + ancho / 2, b.y1 + minimo))
+      puentes.push(rect(b.x - ancho / 2, b.y0 - entra, b.x + ancho / 2, b.y1 + entra))
     }
     if (!puentes.length) break
     pieza = unirC([...pieza, ...puentes])

@@ -21,7 +21,10 @@ export function VistaAdorno({ r, ancho }: { r: Respuestas; ancho: number }) {
   const nombre = useDeferredValue(texto)
   const marco = idDeOpcion(MARCOS_CALADO, r.marco as string | undefined) || CALADO_INICIO.marco
   const adorno = idDeOpcion(ADORNOS_CALADO, r.adorno as string | undefined) || CALADO_INICIO.adorno
-  const letra = idDeOpcion(LETRAS_PERSONALIZADO, r.letra as string | undefined) || LETRAS_PERSONALIZADO[0].id
+  const elegida = idDeOpcion(LETRAS_PERSONALIZADO, r.letra as string | undefined)
+  // una letra que ya no se vende (una oferta vieja todavía la ofrece): se avisa, no se dibuja otra
+  const letraRara = typeof r.letra === "string" && !!r.letra && !elegida
+  const letra = elegida || LETRAS_PERSONALIZADO[0].id
   const { fuente, error } = useFuente(letra)
   const d = useMemo(() => {
     if (!fuente) return null
@@ -41,7 +44,9 @@ export function VistaAdorno({ r, ancho }: { r: Respuestas; ancho: number }) {
   return (
     <div className="sticky -top-4 z-10 -mx-5 -mt-4 mb-4 border-b border-[#E7E4DC] bg-white px-5 pb-3 pt-4">
       <div className="relative flex h-[200px] items-center justify-center overflow-hidden rounded-[12px] border border-[#E7E4DC] bg-[#F4F2EC] sm:h-[240px]" data-testid="vista-adorno">
-        {d && d !== "error" ? (
+        {letraRara ? (
+          <span className="px-4 text-center text-[13px] text-[#9B3225]"><T>Esta letra ya no está disponible para el adorno: elige otra.</T></span>
+        ) : d && d !== "error" ? (
           <svg viewBox={d.vb} className="h-full max-h-[184px] w-auto max-w-full sm:max-h-[224px]" role="img" aria-label={nombre}>
             <path d={d.camino} fill="#D2A26B" fillRule="evenodd" stroke="#8B5A2B" strokeWidth={0.25} />
           </svg>
