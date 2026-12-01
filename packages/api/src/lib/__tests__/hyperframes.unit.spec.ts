@@ -86,4 +86,11 @@ describe("videos HyperFrames", () => {
     const com = new Set(Array.from({ length: 60 }, (_, i) => temaPara(`p${i}`, false, { publico: "comunidad", fecha: new Date("2026-12-15T18:00:00Z") })))
     expect([...com].every((t) => ["papel", "salvia", "noche", "pizarron"].includes(t))).toBe(true)
   })
+  it("escena de la app: celular, PDF y WhatsApp, sin cifras", () => {
+    const { html } = componer([{ tipo: "app", texto: "PDF por WhatsApp", narracion: "Sale tu cotización en PDF." }, { tipo: "cierre", texto: "Pruébalo", narracion: "Pruébalo" }] as any, { duraciones: [3, 3] })
+    expect(html).toContain('class="tel"')
+    expect(html).toContain("tel-wa")
+    expect(html).toContain("Cotizador HETNA")
+    expect(html).not.toMatch(/\$\d/)
+  })
 })
