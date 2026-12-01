@@ -364,8 +364,8 @@ async function publicarPar(scope: any, d: { tipo: string; ref: string; titulo: s
   }
   await knex(T_POST).where({ id: p1 }).update({ medios: JSON.stringify(medios) })
   posts.push(p1)
-  // 2) Video vertical (Reels, TikTok, Shorts) al día siguiente
-  if (ffmpegDisponible()) {
+  // 2) Video vertical (Reels, TikTok, Shorts) al día siguiente (no con "Sólo imágenes")
+  if (ffmpegDisponible() && !(await leerConfig(knex)).solo_imagenes) {
     const c2 = await cuando(knex, 26, mercado)
     const p2 = await crearPublicacion(knex, { origen: "manual", fuente: "promo", titulo: `Promo video · ${d.titulo}`, texto_base: d.texto, url: d.url, redes: ["instagram", "instagram_historia", "facebook", "tiktok", "youtube"], estado: c2.estado, programada_para: c2.fecha, mercado }, logger)
     const liga2 = urlCorta(await ligaPara(knex, p2, "instagram", d.url))
