@@ -7,7 +7,7 @@ import { useDeferredValue, useMemo } from "react"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { useFuente } from "@/components/hetna/generador/useFuente"
-import { ADORNO_INICIO, ADORNOS_CALADO, CALADO_INICIO, MARCOS_CALADO, hacerAdornos } from "@/lib/generador/adornosApellido"
+import { ADORNO_INICIO, ADORNOS_CALADO, CALADO_INICIO, MARCOS_CALADO, hacerAdornos, todoMayusculas } from "@/lib/generador/adornosApellido"
 import { caja } from "@/lib/generador/poligonos"
 import { LETRAS_PERSONALIZADO, idDeOpcion } from "@/lib/impresion/personalizados-laser"
 import type { Respuestas } from "@/lib/personalizacion"
@@ -52,6 +52,12 @@ export function VistaAdorno({ r, ancho }: { r: Respuestas; ancho: number }) {
           </svg>
         ) : (
           <span className="text-[13px] text-[#6B6A63]">{error || d === "error" ? <T>No se pudo cargar la vista previa.</T> : <T>Cargando vista previa…</T>}</span>
+        )}
+        {todoMayusculas(nombre) && (
+          // (las letras del adorno a la venta son cursivas)
+          <span className="absolute left-2 top-2 right-2 rounded-[6px] bg-[#FFF3EC] px-2 py-1 text-[12px] font-semibold text-[#9A3F06]" data-testid="aviso-mayusculas">
+            <T>En cursiva se lee mejor así: Miss Malou (mayúscula sólo al inicio).</T>
+          </span>
         )}
         <span className="absolute bottom-1.5 right-2 rounded-[6px] bg-white/85 px-1.5 py-0.5 text-[10.5px] font-semibold text-[#6B6A63]">
           <T>Así se corta tu adorno</T> · {Math.round(ancho / 10)} cm

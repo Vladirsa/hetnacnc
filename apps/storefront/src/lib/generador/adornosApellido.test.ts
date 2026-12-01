@@ -139,3 +139,9 @@ test("calado: la a, la e y la o conservan su hueco (si no, la letra es una manch
     }
   }
 })
+
+test("nombre todo en mayúsculas (en cursiva se avisa)", async () => {
+  const { todoMayusculas } = await import("./adornosApellido")
+  for (const si of ["MISS MALOU", "RIVERA", "PÉREZ / ÑAÑEZ"]) assert.ok(todoMayusculas(si), si)
+  for (const no of ["Miss Malou", "Rivera", "AB", "123", "DJ ana"]) assert.ok(!todoMayusculas(no), no)
+})
