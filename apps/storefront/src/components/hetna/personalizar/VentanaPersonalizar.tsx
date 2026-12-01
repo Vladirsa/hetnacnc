@@ -12,7 +12,7 @@ import dynamic from "next/dynamic"
 import { useEffect, useRef, useState } from "react"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
-import { type ConfigPersonalizacion, MAX_MB_IMAGEN, type Respuestas, faltaEn } from "@/lib/personalizacion"
+import { type ConfigPersonalizacion, MAX_MB_IMAGEN, MAX_NOMBRES, MAX_TEXTO_DEFECTO, type Respuestas, campoDeLista, faltaEn, nombresDeLista, problemaEnLista } from "@/lib/personalizacion"
 import { subirArchivo } from "@/lib/subir-archivo"
 
 // el adorno con nombre se dibuja con el generador (tipografías y geometría): sólo se carga si hace falta
@@ -69,10 +69,28 @@ function VistaPrevia({ foto, config, r, logos }: { foto?: string; config: Config
   )
 }
 
-/** `adorno`: el producto es un adorno con nombre de corte láser (la vista previa es la pieza real, de `ancho` mm). */
-export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto, adorno }: { config: ConfigPersonalizacion; inicial: Respuestas; cerrar: () => void; guardar: (r: Respuestas) => void; foto?: string; adorno?: { ancho: number } }) {
+/**
+ * `adorno`: el producto es un adorno con nombre de corte láser (la vista previa es la pieza real, de `ancho` mm).
+ * `varios`: "Varios nombres": el texto de la personalización es una lista, un nombre por renglón, y
+ * se agrega una pieza por nombre (lo demás, igual para todas). Sólo si la personalización pide un solo texto.
+ */
+export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto, adorno, varios: variosInicial = false }: { config: ConfigPersonalizacion; inicial: Respuestas; cerrar: () => void; guardar: (r: Respuestas, varios: boolean) => void; foto?: string; adorno?: { ancho: number }; varios?: boolean }) {
   const t = useT()
   const [r, setR] = useState<Respuestas>(inicial)
+  const campoLista = campoDeLista(config)
+  const [varios, setVarios] = useState(variosInicial && !!campoLista)
+  const nombres = varios && campoLista ? nombresDeLista(r[campoLista.id]) : []
+  // en la vista previa, uno a la vez (dibujar todos a cada tecla trabaría el teléfono)
+  const [verNombre, setVerNombre] = useState(0)
+  const enVista = Math.min(verNombre, Math.max(nombres.length - 1, 0))
+  const rVista = varios && campoLista ? { ...r, [campoLista.id]: nombres[enVista] || "" } : r
+  const cambiarModo = (v: boolean) => {
+    if (!campoLista || v === varios) return
+    // al volver a un solo nombre se queda el primero de la lista
+    if (!v) poner(campoLista.id, nombresDeLista(r[campoLista.id])[0] || "")
+    setVarios(v)
+    setError("")
+  }
   // La imagen que sube el cliente se ve en la vista previa desde su propio navegador
   const [logos, setLogos] = useState<Record<string, string>>({})
   const urls = useRef<string[]>([])
@@ -122,9 +140,14 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto, ad
 
   const alGuardar = () => {
     if (Object.keys(subiendo).length) return setError(t("Espera a que termine de subir la imagen."))
+    if (varios) {
+      const p = problemaEnLista(config, r)
+      if (p) return setError(p.nombre ? `«${p.nombre}»: ${t(p.error)}` : t(p.error))
+      return guardar(r, true)
+    }
     const falta = faltaEn(config, r)
     if (falta) return setError(t(falta))
-    guardar(r)
+    guardar(r, false)
   }
 
   return (
@@ -135,7 +158,27 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto, ad
           <button type="button" onClick={cerrar} aria-label={t("Cerrar")} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F4F2EC] text-[18px] text-[#4A4943] hover:bg-[#E7E4DC]">×</button>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          {adorno ? <VistaAdorno r={r} ancho={adorno.ancho} /> : <VistaPrevia foto={foto} config={config} r={r} logos={logos} />}
+          {adorno ? <VistaAdorno r={rVista} ancho={adorno.ancho} /> : <VistaPrevia foto={foto} config={config} r={rVista} logos={logos} />}
+          {nombres.length > 1 && (
+            <div className="-mt-2 mb-4 flex flex-wrap items-center gap-1.5" data-testid="ver-nombre">
+              <span className="text-[12px] text-[#6B6A63]"><T>Ver:</T></span>
+              {nombres.map((n, i) => (
+                <button key={`${i}-${n}`} type="button" onClick={() => setVerNombre(i)} aria-pressed={i === enVista} className={`rounded-full border px-2.5 py-0.5 text-[12.5px] ${i === enVista ? "border-[#C2560A] bg-[#FFF3EC] font-semibold text-[#9A3F06]" : "border-[#E7E4DC] text-[#4A4943]"}`}>
+                  {n}
+                </button>
+              ))}
+            </div>
+          )}
+          {campoLista && (
+            <div className="mb-4 grid grid-cols-2 gap-2" role="group" aria-label={t("¿Cuántos nombres?")} data-testid="modo-nombres">
+              {[false, true].map((v) => (
+                <button key={String(v)} type="button" onClick={() => cambiarModo(v)} aria-pressed={varios === v} className={`rounded-[10px] border-2 px-3 py-2 text-[14px] font-semibold ${varios === v ? "border-[#C2560A] bg-[#FFF3EC] text-[#9A3F06]" : "border-[#E7E4DC] text-[#4A4943]"}`}>
+                  <T>{v ? "Varios nombres" : "Un nombre"}</T>
+                  <span className="block text-[11.5px] font-normal text-[#6B6A63]"><T>{v ? "Una pieza por nombre, igual diseño" : "Una pieza"}</T></span>
+                </button>
+              ))}
+            </div>
+          )}
           {config.dias ? (
             <p className="mb-4 rounded-[8px] bg-[#FFF7EC] px-3 py-2 text-[13px] text-[#7A4A12]">
               <T>El taller lo elabora en</T> {config.dias} <T>{config.dias === 1 ? "día" : "días"}</T> <T>después de tu pago, antes de enviarlo.</T>
@@ -155,17 +198,33 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto, ad
                   <T>{c.etiqueta}</T>
                 </p>
                 {c.ayuda && <p className="mb-2 mt-0.5 text-[13px] text-[#6B6A63]"><T>{c.ayuda}</T></p>}
-                {c.tipo === "texto" && (
+                {c.tipo === "texto" && varios && c.id === campoLista?.id && (
+                  <div className="mt-1.5">
+                    <textarea
+                      value={texto}
+                      onChange={(e) => poner(c.id, e.target.value)}
+                      rows={5}
+                      placeholder={t("Un nombre por renglón")}
+                      className="w-full rounded-[10px] border border-[#D9D5CC] px-3 py-2 text-[15px] outline-none focus:border-[#C2560A]"
+                      aria-label={c.etiqueta}
+                      data-testid="lista-nombres"
+                    />
+                    <p className="m-0 mt-1 text-[12px] text-[#6B6A63]">
+                      {t(`${nombres.length} / ${MAX_NOMBRES} nombres · hasta ${c.max || MAX_TEXTO_DEFECTO} caracteres cada uno`)}
+                    </p>
+                  </div>
+                )}
+                {c.tipo === "texto" && !(varios && c.id === campoLista?.id) && (
                   <div className="mt-1.5 flex items-center rounded-[10px] border border-[#D9D5CC] px-3 focus-within:border-[#C2560A]">
                     <input
                       value={texto}
-                      maxLength={c.max || 30}
+                      maxLength={c.max || MAX_TEXTO_DEFECTO}
                       onChange={(e) => poner(c.id, e.target.value)}
                       placeholder={t("Escribe aquí tu texto")}
                       className="h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none"
                       aria-label={c.etiqueta}
                     />
-                    <span className="shrink-0 pl-2 text-[12px] text-[#6B6A63]">{texto.length} / {c.max || 30}</span>
+                    <span className="shrink-0 pl-2 text-[12px] text-[#6B6A63]">{texto.length} / {c.max || MAX_TEXTO_DEFECTO}</span>
                   </div>
                 )}
                 {c.tipo === "opcion" && (
@@ -215,7 +274,7 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto, ad
           {error && <p role="alert" className="mb-2 mt-0 rounded-[8px] bg-[#FDECEA] px-3 py-2 text-[13px] text-[#9B3225]">{error}</p>}
           <p className="mb-2 mt-0 text-[11.5px] text-[#6B6A63]"><T>Revisa la ortografía: el taller lo hace tal como lo escribas.</T></p>
           <button type="button" onClick={alGuardar} className="w-full rounded-[10px] bg-[#C2560A] py-3 text-[16px] font-bold text-white hover:bg-[#A84A08]">
-            <T>Guardar</T>
+            {nombres.length > 1 ? t(`Guardar · ${nombres.length} piezas`) : <T>Guardar</T>}
           </button>
         </div>
       </div>
