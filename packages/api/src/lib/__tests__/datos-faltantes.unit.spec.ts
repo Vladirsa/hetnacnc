@@ -11,7 +11,7 @@ const completo = {
   status: "published",
   metadata: { material: "Acero", medida_principal: "80 mm", tipo_producto: "herramienta", entrega: "2 días" },
 }
-const perfilCompleto = { estado: "Tlaxcala", ciudad: "Apizaco", maquinas: [{ tipo: "router" }], materiales: ["MDF"], factura: "no" }
+const perfilCompleto = { estado: "Tlaxcala", ciudad: "Apizaco", maquinas: [{ tipo: "router" }], materiales: ["MDF"], factura: "no", tecnica: { tolerancia: "±0.1 mm" } }
 
 describe("qué le falta a cada producto", () => {
   it("físico: material, tipo y entrega; digital: material y medida; servicio: sólo la foto", () => {
@@ -24,11 +24,17 @@ describe("qué le falta a cada producto", () => {
 
 describe("qué le falta al perfil", () => {
   it("estado y ciudad, máquinas, materiales y factura", () => {
-    expect(faltantesPerfil({})).toEqual(["estado y ciudad", "máquinas", "materiales que trabajas", "si emites factura"])
+    expect(faltantesPerfil({})).toEqual(["estado y ciudad", "máquinas", "materiales que trabajas", "si emites factura", "ficha técnica"])
     expect(faltantesPerfil(perfilCompleto)).toEqual([])
   })
   it("a un proveedor no se le piden máquinas", () => {
     expect(faltantesPerfil({ ...perfilCompleto, maquinas: [], tipo_cuenta: "proveedor" })).toEqual([])
+    // ni ficha técnica
+    expect(faltantesPerfil({ ...perfilCompleto, tecnica: {}, tipo_cuenta: "proveedor" })).toEqual([])
+  })
+  it("la ficha técnica cuenta con un solo dato", () => {
+    expect(faltantesPerfil({ ...perfilCompleto, tecnica: { formatos: [] } })).toEqual(["ficha técnica"])
+    expect(faltantesPerfil({ ...perfilCompleto, tecnica: { formatos: ["DXF"] } })).toEqual([])
   })
 })
 
@@ -57,9 +63,9 @@ describe("el correo", () => {
   const t = { id: "s1", name: "Corta.mx", email: "a@b.mx", status: "open", metadata: { perfil: {} }, products: [fisico, digital, completo] }
   it("junta perfil y productos, con ligas directas al panel", () => {
     const f = faltantesTaller(t)
-    expect(f.perfil).toHaveLength(4)
+    expect(f.perfil).toHaveLength(5)
     expect(f.productos.map((p) => p.id)).toEqual(["p1", "p2"])
-    expect(f.total).toBe(4 + 3 + 2)
+    expect(f.total).toBe(5 + 3 + 2)
     expect(asunto(f)).toMatch(/filtros/)
     const html = cuerpoCorreo(t, f)
     expect(html).toContain("/perfil-taller")
