@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef } from "react"
+import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
@@ -21,6 +22,8 @@ export default function Malla3D({ tris, alto, oscuro = false, color = 0xff6a1a, 
 
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(oscuro ? 0x0f151e : 0xf7f3ee)
+    // en los estudios (oscuro) sigue el botón ☀️/🌙 de la barra
+    if (oscuro) pintarEscena(scene)
 
     const geo = new THREE.BufferGeometry()
     geo.setAttribute("position", new THREE.Float32BufferAttribute(tris, 3))
@@ -91,9 +94,16 @@ export default function Malla3D({ tris, alto, oscuro = false, color = 0xff6a1a, 
     }
     const ro = new ResizeObserver(onResize)
     ro.observe(el)
+    const quitarTema = oscuro
+      ? alCambiarTema(() => {
+          pintarEscena(scene)
+          sucio = 2
+        })
+      : () => {}
 
     return () => {
       activo = false
+      quitarTema()
       ro.disconnect()
       controls.dispose()
       geo.dispose()

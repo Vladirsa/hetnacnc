@@ -4,6 +4,7 @@
 // costados), la fresa y las trayectorias (rápidos en naranja, cortes en azul).
 // Se dibuja sólo cuando algo cambia. Ejes: X a la derecha, Y al fondo, Z arriba.
 import { useEffect, useRef } from "react"
+import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
@@ -45,6 +46,7 @@ export default function Vista3DSimulador({ material, fresa, bloque, version, mov
     if (!el) return
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(0x0f151e)
+    pintarEscena(scene) // fondo blanco o negro según el botón de la barra
     const camera = new THREE.PerspectiveCamera(40, Math.max(1, el.clientWidth) / alto, 0.5, 20000)
     const renderer = new THREE.WebGLRenderer({ antialias: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
@@ -78,7 +80,12 @@ export default function Vista3DSimulador({ material, fresa, bloque, version, mov
     obs.observe(el)
     st.current = { scene, camera, render, malla: null, sup: null, fresa: null, lineas: null }
     ;(st.current as any).controles = controles
+    const quitarTema = alCambiarTema(() => {
+      pintarEscena(scene)
+      render()
+    })
     return () => {
+      quitarTema()
       obs.disconnect()
       controles.dispose()
       renderer.dispose()

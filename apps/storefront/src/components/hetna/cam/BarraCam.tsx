@@ -6,6 +6,7 @@ import { T } from "@/components/hetna/i18n/Idioma"
 import { usePathname } from "next/navigation"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
+import { BotonTema } from "@/components/hetna/estudio/BotonTema"
 
 const PESTANAS = [
   { href: "/cam/disenar", corto: "Diseñar", nombre: "vectores" },
@@ -59,6 +60,7 @@ export function BarraCam() {
           <LocalizedClientLink href="/user/cam" className="rounded-[8px] px-2.5 py-1.5 text-white/65 hover:bg-white/10 hover:text-white">
             <T>Mis trabajos</T>
           </LocalizedClientLink>
+          <BotonTema />
         </div>
       </div>
     </header>

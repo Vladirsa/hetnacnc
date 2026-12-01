@@ -12,6 +12,7 @@
 // enlaces firmados de almacenamiento) o una malla ya armada en `tris`.
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useCallback, useEffect, useRef, useState } from "react"
+import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js"
@@ -240,6 +241,12 @@ export function Estudio3D({
 
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(0x10151d)
+    // fondo blanco o negro según el botón de la barra (y se repinta si lo cambian)
+    pintarEscena(scene)
+    const quitarTema = alCambiarTema(() => {
+      pintarEscena(scene)
+      sucio.current = true
+    })
     const camara = new THREE.PerspectiveCamera(40, 1, 0.1, 50000)
     const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
@@ -302,6 +309,7 @@ export function Estudio3D({
 
       const grid = new THREE.GridHelper(Math.ceil(lado0 * 3), 30, 0x2e3a4e, 0x1a2230)
       scene.add(grid)
+      pintarEscena(scene)
       const cajaAyuda = new THREE.Box3Helper(cajaPieza.clone(), new THREE.Color(0xf2a65a))
       scene.add(cajaAyuda)
 
@@ -490,6 +498,7 @@ export function Estudio3D({
 
     return () => {
       vivo = false
+      quitarTema()
       // guarda hacia dónde mira la cámara para la siguiente pieza
       const { camara: cam, controles: ctl, distancia: dist } = estado.current
       if (cam && ctl && dist) {

@@ -27,6 +27,7 @@ import { BIBLIOTECA, IMANES, type TipoIman, cortarPorLimite, formasDeVector, fra
 import { anidar, hojasComoDibujo, separarPiezas } from "@/lib/generador/anidado"
 import { gris, umbralAutomatico, vectorizar } from "@/lib/generador/trazado"
 import { dibujoDXF, dibujoSVG, leerDXF, leerSVG } from "@/lib/generador/vectores"
+import { useTinta } from "@/lib/hetna/tema-estudio"
 import {
   type Alineacion,
   type Caja,
@@ -117,6 +118,8 @@ const red = (x: number, d = 2) => {
 
 export function DisenadorVectorial() {
   const t = useT()
+  // figuras más oscuras si el fondo es blanco (botón ☀️/🌙 de la barra)
+  const tinta = useTinta()
   const params = useParams() as { locale?: string }
   const locale = params?.locale || "mx"
 
@@ -1287,11 +1290,11 @@ export function DisenadorVectorial() {
     let i = 0
     for (let x = x0; x <= x1 && i < 600; x += pasoV, i++) {
       const [px] = aPx([x, 0])
-      ls.push(<line key={`x${i}`} x1={px} y1={0} x2={px} y2={h} stroke={Math.abs(x) < 1e-6 ? "#3B4A61" : "#1A2230"} strokeWidth={1} />)
+      ls.push(<line key={`x${i}`} x1={px} y1={0} x2={px} y2={h} className={Math.abs(x) < 1e-6 ? "reja-eje" : "reja-linea"} stroke={Math.abs(x) < 1e-6 ? "#3B4A61" : "#1A2230"} strokeWidth={1} />)
     }
     for (let y = y1; y >= y0 && i < 1200; y -= pasoV, i++) {
       const [, py] = aPx([0, y])
-      ls.push(<line key={`y${i}`} x1={0} y1={py} x2={w} y2={py} stroke={Math.abs(y) < 1e-6 ? "#3B4A61" : "#1A2230"} strokeWidth={1} />)
+      ls.push(<line key={`y${i}`} x1={0} y1={py} x2={w} y2={py} className={Math.abs(y) < 1e-6 ? "reja-eje" : "reja-linea"} stroke={Math.abs(y) < 1e-6 ? "#3B4A61" : "#1A2230"} strokeWidth={1} />)
     }
     return ls
   }, [cuadricula, pasoMm, vista]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -1421,9 +1424,9 @@ export function DisenadorVectorial() {
                   <path
                     key={f.id}
                     d={rutaSVG(f)}
-                    fill={f.cerrada ? c?.color || "#fff" : "none"}
+                    fill={f.cerrada ? tinta(c?.color || "#FFFFFF") : "none"}
                     fillOpacity={f.cerrada ? (elegida ? 0.18 : 0.06) : 0}
-                    stroke={elegida ? "#FFFFFF" : c?.color || "#fff"}
+                    stroke={tinta(elegida ? "#FFFFFF" : c?.color || "#FFFFFF")}
                     strokeWidth={elegida ? 2 : 1.4}
                     strokeDasharray={c?.maquinar === false ? "4 3" : undefined}
                     vectorEffect="non-scaling-stroke"
@@ -1462,7 +1465,7 @@ export function DisenadorVectorial() {
                         const q = aPx(m)
                         return (
                           <g key={k}>
-                            <line x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} stroke="#7DD3FC" strokeWidth={1} pointerEvents="none" />
+                            <line x1={p[0]} y1={p[1]} x2={q[0]} y2={q[1]} stroke={tinta("#7DD3FC")} strokeWidth={1} pointerEvents="none" />
                             <circle data-nodo={`${formaNodos.id}|${i}|${k}`} cx={q[0]} cy={q[1]} r={4.5} fill="#0D1015" stroke="#7DD3FC" strokeWidth={1.5} />
                           </g>
                         )
@@ -1486,7 +1489,7 @@ export function DisenadorVectorial() {
             })()}
             {medida && (() => {
               const a = aPx(medida.a), b = aPx(medida.b)
-              return <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="#F7B27A" strokeWidth={1.5} pointerEvents="none" />
+              return <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={tinta("#F7B27A")} strokeWidth={1.5} pointerEvents="none" />
             })()}
             {imantado && (() => {
               const p = aPx(imantado)

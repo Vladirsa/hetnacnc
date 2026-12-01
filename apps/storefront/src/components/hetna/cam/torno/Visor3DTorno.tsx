@@ -5,6 +5,7 @@
 // usa el generador de G-code.
 
 import { useEffect, useRef } from "react"
+import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
@@ -84,8 +85,11 @@ export default function Visor3DTorno({ segmentos, tallados, anchoFresa, bloque, 
     const el = ref.current
     if (!el) return
     const scene = new THREE.Scene()
-    // Dentro del CAM Studio (tema oscuro) el fondo también va oscuro
-    scene.background = new THREE.Color(el.closest(".tema-estudio") ? 0x0f151e : 0xf7f5ef)
+    // Dentro del CAM Studio (tema oscuro) el fondo también va oscuro, o blanco si así lo eligieron
+    const enEstudio = !!el.closest(".tema-estudio")
+    scene.background = new THREE.Color(enEstudio ? 0x0f151e : 0xf7f5ef)
+    if (enEstudio) pintarEscena(scene)
+    const quitarTema = enEstudio ? alCambiarTema(() => pintarEscena(scene)) : () => {}
     const camera = new THREE.PerspectiveCamera(35, Math.max(1, el.clientWidth) / Math.max(1, el.clientHeight), 1, 20000)
     let renderer: THREE.WebGLRenderer
     try {
@@ -130,6 +134,7 @@ export default function Visor3DTorno({ segmentos, tallados, anchoFresa, bloque, 
 
     return () => {
       activo = false
+      quitarTema()
       ro.disconnect()
       controls.dispose()
       renderer.dispose()

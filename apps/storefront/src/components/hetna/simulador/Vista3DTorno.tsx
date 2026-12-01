@@ -4,6 +4,7 @@
 // el chuck, el inserto y las trayectorias. Ejes de la vista: Z del torno a lo
 // largo (a la derecha está la cara de la pieza), X del torno hacia arriba.
 import { useEffect, useRef } from "react"
+import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
@@ -43,6 +44,7 @@ export default function Vista3DTorno({ barra, perfil, version, movimientos, herr
     if (!el) return
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(0x0f151e)
+    pintarEscena(scene) // fondo blanco o negro según el botón de la barra
     const camera = new THREE.PerspectiveCamera(38, Math.max(1, el.clientWidth) / alto, 0.5, 20000)
     const renderer = new THREE.WebGLRenderer({ antialias: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
@@ -80,7 +82,12 @@ export default function Vista3DTorno({ barra, perfil, version, movimientos, herr
     obs.observe(el)
     st.current = { scene, camera, render, pieza: null, anillos: [], lineas: null, inserto: null, giro }
     ;(st.current as any).controles = controles
+    const quitarTema = alCambiarTema(() => {
+      pintarEscena(scene)
+      render()
+    })
     return () => {
+      quitarTema()
       obs.disconnect()
       controles.dispose()
       renderer.dispose()

@@ -2,6 +2,9 @@ import { redirect } from "next/navigation"
 
 import { BarraCam } from "@/components/hetna/cam/BarraCam"
 import { checkRegion } from "@/lib/helpers/check-region"
+import { GUION_TEMA } from "@/lib/hetna/tema-estudio-guion"
+
+import "../tema-claro-estudio.css"
 
 // CAM Studio: el CAM ocupa toda la pantalla, como un programa (igual que los
 // estudios 3D y 2D de /disenar): sin el encabezado ni el pie del sitio, sólo
@@ -17,7 +20,9 @@ export default async function CamLayout({
   const { locale } = await params
   if (!(await checkRegion(locale))) return redirect("/")
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-[#0D1015]">
+    // data-tema="claro" lo pone el guion (fondo blanco elegido con el botón de la barra; lib/hetna/tema-estudio)
+    <div className="zona-estudio flex min-h-[100dvh] flex-col bg-[#0D1015]" suppressHydrationWarning>
+      <script dangerouslySetInnerHTML={{ __html: GUION_TEMA }} />
       <BarraCam />
       <main id="contenido" className="flex min-h-0 flex-1 flex-col">
         {children}

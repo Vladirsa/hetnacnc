@@ -7,6 +7,7 @@ import { useEffect } from "react"
 import { useParams, usePathname } from "next/navigation"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
+import { BotonTema } from "./BotonTema"
 import { ESTUDIOS, estudioDe, pestanaDe, type Estudio } from "@/lib/hetna/disenar"
 
 export function BarraEstudio() {
@@ -58,6 +59,7 @@ export function BarraEstudio() {
           <LocalizedClientLink href="/user" className="rounded-[8px] px-2.5 py-1.5 text-white/65 hover:bg-white/10 hover:text-white">
             <T>Mi cuenta</T>
           </LocalizedClientLink>
+          <BotonTema />
         </div>
       </div>
       <nav aria-label="Herramientas" className="border-t border-white/5 px-3 pb-2 pt-1 lg:hidden">

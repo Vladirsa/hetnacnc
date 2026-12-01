@@ -30,6 +30,7 @@ import { FRESAS_BASE, guardarBase, leerBase, porGrupo } from "@/lib/hetna/base-h
 import { type Dibujo, dibujoDXF, dibujoSVG, leerDXF, leerSVG } from "@/lib/generador/vectores"
 import { abrirDocumento } from "@/lib/generador/planosTaller"
 import { mandarPaqueteACotizador, materialRouterMDF } from "@/lib/generador/aCotizador"
+import { useTinta } from "@/lib/hetna/tema-estudio"
 
 const MATERIALES = [
   { id: "mdf", nombre: "MDF" },
@@ -574,6 +575,8 @@ export function EstudioCam2D() {
   }, [corriendo]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Lo que se dibuja: la pieza por capas, o la trayectoria sobre la pieza
+  // trazos más oscuros si el fondo es blanco (botón ☀️/🌙 de la barra)
+  const tinta = useTinta()
   const lienzo = useMemo(() => {
     // real: el ancho va en mm (el de la fresa), no en píxeles; relleno: polígono
     type Linea = { pts: [number, number][]; color: string; ancho: number; dash?: string; real?: boolean; relleno?: string }
@@ -1119,7 +1122,7 @@ ${plan.advertencias.length ? `<h2>Avisos</h2><ul>${plan.advertencias.map((a) => 
             <span className="ml-2 flex flex-wrap gap-2 text-[11.5px] text-[#8A97AB]">
               {capas.map((c, i) => (
                 <span key={c} className="flex items-center gap-1">
-                  <span className="h-2 w-2 rounded-full" style={{ background: COLORES_CAPA[i % COLORES_CAPA.length] }} />
+                  <span className="h-2 w-2 rounded-full" style={{ background: tinta(COLORES_CAPA[i % COLORES_CAPA.length]) }} />
                   <T>{c}</T>
                 </span>
               ))}
@@ -1138,14 +1141,7 @@ ${plan.advertencias.length ? `<h2>Avisos</h2><ul>${plan.advertencias.map((a) => 
             </span>
           )}
         </div>
-        <div
-          className="relative flex-1 overflow-hidden"
-          style={{
-            backgroundColor: "#0B0F15",
-            backgroundImage: "linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px)",
-            backgroundSize: "24px 24px",
-          }}
-        >
+        <div className="hoja-estudio relative flex-1 overflow-hidden">
           {lienzo ? (
             <svg viewBox={`0 0 ${f2(lienzo.W)} ${f2(lienzo.H)}`} className="absolute inset-0 h-full w-full p-6" role="img" aria-label={vista === "pieza" ? "Vista de la pieza" : "Trayectoria de la herramienta"}>
               {lienzo.lineas.map((c, i) => (
@@ -1153,7 +1149,7 @@ ${plan.advertencias.length ? `<h2>Avisos</h2><ul>${plan.advertencias.map((a) => 
                   key={i}
                   points={c.pts.map(([x, y]) => `${X(x)},${Y(y)}`).join(" ")}
                   fill={c.relleno || "none"}
-                  stroke={c.color}
+                  stroke={tinta(c.color)}
                   strokeWidth={c.ancho}
                   strokeDasharray={c.dash}
                   vectorEffect={c.real ? undefined : "non-scaling-stroke"}

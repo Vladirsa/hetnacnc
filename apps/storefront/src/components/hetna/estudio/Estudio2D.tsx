@@ -24,6 +24,7 @@ import { cajaDibujo, largoCorte } from "@/lib/generador/geo2d"
 import { dibujoDXF, dibujoSVG, type Dibujo } from "@/lib/generador/vectores"
 import { capaFinal } from "@/lib/generador/capas"
 import { BotonesCam } from "@/components/hetna/generador/BotonesCam"
+import { useTinta } from "@/lib/hetna/tema-estudio"
 
 // marcar: línea de guía que se raya (no se corta), p. ej. dónde va la capa de arriba en el mapa topográfico
 const COLORES: Record<string, string> = { corte: "#FF7A2E", grabado: "#5FA8F5", interior: "#FFB067", doblez: "#5FA8F5", marcar: "#9BE3B8", hoja: "#3A4658", guia: "#3A4658", texto: "#9BE3B8" }
@@ -177,6 +178,8 @@ export function Estudio2D({
   const clave = b ? `${Math.round(b.x1 - b.x0)}x${Math.round(b.y1 - b.y0)}` : ""
   useEffect(() => setVista({ x: 0, y: 0, k: 1 }), [clave])
 
+  // trazos más oscuros si el fondo es blanco (botón ☀️/🌙 de la barra)
+  const tinta = useTinta()
   const svg = useMemo(() => {
     if (!dibujo || !b) return null
     const mar = Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.06 + 2
@@ -190,13 +193,13 @@ export function Estudio2D({
     const grabado = dibujo.trazos.filter((t) => t.capa === "grabado" && t.cerrado)
     const paths = [
       grabado.length ? (
-        <path key="grabado" d={grabado.map((t) => camino(t.pts, true)).join("")} fill={COLORES.grabado + "88"} stroke={COLORES.grabado} strokeWidth={1} vectorEffect="non-scaling-stroke" fillRule="evenodd" />
+        <path key="grabado" d={grabado.map((t) => camino(t.pts, true)).join("")} fill={tinta(COLORES.grabado) + "88"} stroke={tinta(COLORES.grabado)} strokeWidth={1} vectorEffect="non-scaling-stroke" fillRule="evenodd" />
       ) : null,
       ...dibujo.trazos
         .filter((t) => !(t.capa === "grabado" && t.cerrado))
         .map((t, i) => {
           const col = COLORES[t.capa] || (t.capa === "ETIQUETA" ? "#9BE3B8" : t.capa.startsWith("RANURA") ? "#F5C451" : t.capa.startsWith("BARRENO") ? (t.capa.includes("_ABAJO") ? "#B58CFF" : "#5FA8F5") : t.capa.startsWith("CANTO") ? "#9BE3B8" : COLORES.corte)
-          return <path key={i} d={camino(t.pts, t.cerrado)} fill="none" stroke={col} strokeWidth={t.capa === "hoja" ? 1 : 1.3} vectorEffect="non-scaling-stroke" strokeDasharray={t.capa === "doblez" || t.capa === "guia" || t.capa === "marcar" ? "6 4" : undefined} />
+          return <path key={i} d={camino(t.pts, t.cerrado)} fill="none" stroke={tinta(col)} strokeWidth={t.capa === "hoja" ? 1 : 1.3} vectorEffect="non-scaling-stroke" strokeDasharray={t.capa === "doblez" || t.capa === "guia" || t.capa === "marcar" ? "6 4" : undefined} />
         }),
     ]
     return { W, H, paths }
@@ -408,13 +411,7 @@ export function Estudio2D({
         {en3D && <div className="relative flex min-h-0 flex-1 flex-col">{vista3D}</div>}
         <div
           ref={cajaRef}
-          className={`relative flex-1 cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing ${en3D ? "hidden" : ""}`}
-          style={{
-            backgroundColor: "#0B0F15",
-            backgroundImage:
-              "linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px)",
-            backgroundSize: "24px 24px",
-          }}
+          className={`hoja-estudio relative flex-1 cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing ${en3D ? "hidden" : ""}`}
           onPointerDown={(e) => {
             ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
             punteros.current.set(e.pointerId, { x: e.clientX, y: e.clientY })

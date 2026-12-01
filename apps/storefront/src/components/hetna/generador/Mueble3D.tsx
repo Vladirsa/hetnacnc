@@ -15,6 +15,7 @@
 
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useRef, useState } from "react"
+import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
@@ -283,6 +284,11 @@ export default function Mueble3D({
     if (!el) return
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(0x0f151e)
+    pintarEscena(scene) // fondo blanco o negro según el botón de la barra
+    const quitarTema = alCambiarTema(() => {
+      pintarEscena(scene)
+      if (st.current) st.current.sucio = Math.max(st.current.sucio, 2)
+    })
     const camera = new THREE.PerspectiveCamera(40, Math.max(1, el.clientWidth) / Math.max(1, el.clientHeight), 1, 50000)
     const renderer = new THREE.WebGLRenderer({ antialias: true })
     renderer.shadowMap.enabled = true
@@ -438,6 +444,7 @@ export default function Mueble3D({
 
     return () => {
       activo = false
+      quitarTema()
       ro.disconnect()
       renderer.domElement.removeEventListener("pointerdown", abajo)
       renderer.domElement.removeEventListener("pointermove", mueve)
@@ -606,6 +613,7 @@ export default function Mueble3D({
     rej.position.set(centro.x, pisoY - 0.5, centro.z)
     s.scene.add(rej)
     s.rejilla = rej
+    pintarEscena(s.scene)
     const lado = Math.max(tam.x, tam.z) * 4
     s.piso.scale.set(lado, lado, 1)
     s.piso.position.set(centro.x, pisoY - 0.2, centro.z)

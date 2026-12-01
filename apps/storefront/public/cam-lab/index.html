@@ -7,7 +7,7 @@
 </head>
 <body>
 <title>Hetna CAM Lab</title>
-<script>try{if(localStorage.getItem('hetna-cam-tema')==='light')document.documentElement.dataset.theme='light';}catch(e){}</script>
+<script>/* tema compartido con los estudios del sitio (hetna-tema-estudio); hetna-cam-tema es el de antes */try{var t=localStorage.getItem('hetna-tema-estudio');if(t==='claro'||(!t&&localStorage.getItem('hetna-cam-tema')==='light'))document.documentElement.dataset.theme='light';}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
@@ -846,9 +846,13 @@ label.c input{width:17px;height:17px}
 (function(){
   const guarda=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){/* sin almacenamiento */}},lee=k=>{try{return localStorage.getItem(k);}catch(e){return null;}};
   const q=id=>document.getElementById(id);if(!q('btnTheme'))return;
+  const pinta=claro=>{if(claro===(document.documentElement.dataset.theme==='light'))return;
+    if(claro)document.documentElement.dataset.theme='light';else delete document.documentElement.dataset.theme;
+    setTimeout(()=>{try{if(typeof S!=='undefined'&&S.moves)buildPathObjects();}catch(e){/* la trayectoria se repinta al recalcular */}},60);};
   q('btnTheme').addEventListener('click',()=>{const claro=document.documentElement.dataset.theme==='light';
-    if(claro)delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme='light';guarda('hetna-cam-tema',claro?'dark':'light');
-    setTimeout(()=>{try{if(typeof S!=='undefined'&&S.moves)buildPathObjects();}catch(e){/* la trayectoria se repinta al recalcular */}},60);});
+    pinta(!claro);guarda('hetna-tema-estudio',claro?'oscuro':'claro');});
+  // el botón ☀️/🌙 de la barra del CAM Studio (fuera de este marco) cambia la misma clave
+  window.addEventListener('storage',e=>{if(e.key==='hetna-tema-estudio')pinta(e.newValue==='claro');});
   const panel=(btn,cls,k)=>{const pon=on=>{document.body.classList.toggle(cls,!on);q(btn).classList.toggle('off',!on);q(btn).setAttribute('aria-pressed',String(on));};
     pon(lee(k)!=='0');q(btn).addEventListener('click',()=>{const on=document.body.classList.contains(cls);pon(on);guarda(k,on?'1':'0');});};
   // la parte ya recorrida de la simulación se pinta en la barra
