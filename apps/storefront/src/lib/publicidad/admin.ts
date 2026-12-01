@@ -6,6 +6,7 @@ import { revalidateTag } from "next/cache"
 import { db } from "@/lib/foro/db"
 
 import { todasLasPiezas } from "./consultas"
+import { asegurarEsquema } from "./esquema"
 import { ESPACIOS, esEspacio, type DatosPieza, type Pieza } from "./tipos"
 
 export type Res<T = object> = ({ ok: true } & T) | { ok: false; error: string }
@@ -106,24 +107,26 @@ export async function guardar(d: DatosPieza & { forzar?: boolean }): Promise<Res
     desde,
     hasta,
     Boolean(d.activo),
+    Boolean(d.texto_encima),
   ]
 
   try {
+    await asegurarEsquema()
     let id = d.id || ""
     if (id) {
       if (!UUID.test(id)) return { ok: false, error: "Anuncio no válido." }
       await db().query(
         `update publicidad.piezas set espacio=$1, titulo=$2, subtitulo=$3, boton=$4, enlace=$5, imagen_url=$6,
            imagen_movil_url=$7, video_url=$8, anunciante=$9, es_publicidad=$10, orden=$11,
-           desde=coalesce($12::timestamptz, desde), hasta=$13::timestamptz, activo=$14
-         where id=$15`,
+           desde=coalesce($12::timestamptz, desde), hasta=$13::timestamptz, activo=$14, texto_encima=$15
+         where id=$16`,
         [...valores, id]
       )
     } else {
       const r = await db().query(
         `insert into publicidad.piezas (espacio, titulo, subtitulo, boton, enlace, imagen_url, imagen_movil_url,
-           video_url, anunciante, es_publicidad, orden, desde, hasta, activo)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11, coalesce($12::timestamptz, now()), $13::timestamptz, $14)
+           video_url, anunciante, es_publicidad, orden, desde, hasta, activo, texto_encima)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11, coalesce($12::timestamptz, now()), $13::timestamptz, $14, $15)
          returning id`,
         valores
       )
