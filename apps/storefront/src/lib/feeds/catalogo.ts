@@ -32,7 +32,8 @@ const SITIO = (process.env.NEXT_PUBLIC_BASE_URL || EMPRESA.sitio).replace(/\/$/,
 const PAIS = (process.env.FEED_PAIS || "mx").toLowerCase()
 
 // Una hora: lo que tarda en reflejarse un cambio, y lo que se ahorra el backend
-const REVALIDAR_S = 3600
+// 15 min: Merchant Center debe ver el precio y la disponibilidad del día
+const REVALIDAR_S = 900
 
 // Categorías (por nombre o handle) que son servicio o archivo digital
 const CAT_SERVICIO = new RegExp(
@@ -73,6 +74,7 @@ export type ItemCatalogo = {
   moneda: string
   marca: string
   condicion: "new" | "used" | "refurbished"
+  categoriaGoogle: string | null
   tipo: string
   taller: string
   gtin: string | null
@@ -176,7 +178,8 @@ const rutaCategoria = (c: Categoria): string => {
 
 function condicionDe(p: Producto): ItemCatalogo["condicion"] {
   const m = p.metadata || {}
-  const valores = [m.condicion, m.condition, m.estado, ...(p.attribute_values || [])
+  const maquina = (m.maquina && typeof m.maquina === "object" ? (m.maquina as any).ficha : null) || {}
+  const valores = [m.condicion, m.condition, m.estado, maquina.condicion, ...(p.attribute_values || [])
     .filter((a) => /condici|condition|estado/i.test(`${a.attribute?.name} ${a.attribute?.handle}`))
     .map((a) => a.value)]
     .filter(Boolean)
@@ -184,6 +187,23 @@ function condicionDe(p: Producto): ItemCatalogo["condicion"] {
   if (valores.some((v) => /reacond|refurb/.test(v))) return "refurbished"
   if (valores.some((v) => /usad|used|seminuev|segunda/.test(v))) return "used"
   return "new"
+}
+
+/**
+ * Categoría de la taxonomía de Google (google_product_category), sólo cuando es
+ * clara: máquinas CNC, impresoras 3D y herramientas/accesorios (fresas, brocas,
+ * refacciones). En lo demás se omite y Google la deduce del título.
+ */
+export function categoriaGoogle(p: { metadata?: Record<string, unknown> | null; categories?: { name?: string | null; handle?: string | null }[] | null; title?: string | null }): string | null {
+  const m = p.metadata || {}
+  const maq = m.maquina && typeof m.maquina === "object" ? (m.maquina as any) : null
+  const cats = (p.categories || []).map((c) => `${c.name || ""} ${c.handle || ""}`).join(" ").toLowerCase()
+  const texto = `${cats} ${String(maq?.categoria || "")} ${String(p.title || "")}`.toLowerCase()
+  if (/software/.test(cats)) return null
+  if (/impresora|impresoras-3d|3d printer/.test(texto) && (maq || /maquin/.test(cats))) return "Electronics > Print, Copy, Scan & Fax > 3D Printers"
+  if (/refacci|accesori|fresa|broca|end mill|ball nose|cortador/.test(texto)) return "Hardware > Tool Accessories"
+  if (maq || /maquinaria|laser-co2|laser-fibra|router-cnc|plasma-cnc/.test(cats)) return "Business & Industrial > Manufacturing"
+  return null
 }
 
 const rangoPrecio = (n: number) => (n < 500 ? "menos-500" : n < 2000 ? "500-2000" : n < 10000 ? "2000-10000" : n < 50000 ? "10000-50000" : "mas-50000")
@@ -284,6 +304,7 @@ export async function armarCatalogo(
       moneda: (cp.currency_code || region.currency_code || "mxn").toUpperCase(),
       marca: limpiar(typeof marcaMeta === "string" && marcaMeta.trim() ? marcaMeta : taller, 70),
       condicion: condicionDe(p),
+      categoriaGoogle: categoriaGoogle(p),
       tipo: categoriaPrincipal ? rutaCategoria(categoriaPrincipal) : p.type?.value || "",
       taller: limpiar(taller, 100),
       gtin,
@@ -325,6 +346,7 @@ export function catalogoXml(items: ItemCatalogo[], titulo: string): string {
         it.precioOferta ? linea("sale_price", precioTexto(it.precioOferta, it.moneda)) : "",
         linea("brand", it.marca),
         linea("condition", it.condicion),
+        it.categoriaGoogle ? linea("google_product_category", it.categoriaGoogle) : "",
         it.gtin ? linea("gtin", it.gtin) : "",
         it.mpn ? linea("mpn", it.mpn) : "",
         !it.gtin && !it.mpn ? linea("identifier_exists", "no") : "",
