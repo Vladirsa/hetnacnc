@@ -1,4 +1,4 @@
-import { metaEnIdioma } from "@/i18n/servidor"
+import { metaEnIdioma, traductor } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 import { Suspense } from "react"
@@ -17,7 +17,8 @@ const SUGERENCIAS = ["engrane", "maceta", "llavero", "soporte celular", "calaver
 type Props = { searchParams: Promise<{ q?: string | string[] }> }
 
 async function metadataEs({ searchParams }: Props): Promise<Metadata> {
-  const q = limpiarConsulta((await searchParams).q)
+  const limpia = limpiarConsulta((await searchParams).q)
+  const q = limpia.length >= 2 ? limpia : ""
   return {
     title: q ? `Modelos 3D gratis de "${q}"` : "Buscador de modelos 3D gratis: Sketchfab, Poly Haven, Printables y más",
     description:
@@ -34,7 +35,9 @@ export async function generateMetadata(props: Props) {
 }
 
 export default async function Modelos3DGratis({ searchParams }: Props) {
-  const q = limpiarConsulta((await searchParams).q)
+  const limpia = limpiarConsulta((await searchParams).q)
+  const q = limpia.length >= 2 ? limpia : ""
+  const t = await traductor()
   return (
     <main className="w-full bg-[#FAF9F6]">
       <div className="mx-auto w-full max-w-[1180px] px-4 py-8 lg:px-6">
@@ -50,8 +53,8 @@ export default async function Modelos3DGratis({ searchParams }: Props) {
               name="q"
               defaultValue={q}
               maxLength={60}
-              placeholder="Ej.: engrane, maceta, llavero…"
-              aria-label="Qué modelo buscas"
+              placeholder={t("Ej.: engrane, maceta, llavero…")}
+              aria-label={t("Qué modelo buscas")}
               className="min-w-0 flex-1 rounded-[12px] border-0 bg-white px-4 py-3 text-[16px] text-[#1B1B18] outline-none focus:ring-2 focus:ring-[#FF6A1A]"
             />
             <button type="submit" className="rounded-[12px] bg-[#FF6A1A] px-5 py-3 text-[15px] font-bold text-white hover:bg-[#E65C12]">
@@ -61,7 +64,7 @@ export default async function Modelos3DGratis({ searchParams }: Props) {
           <div className="mt-3 flex flex-wrap gap-2">
             {SUGERENCIAS.map((s) => (
               <a key={s} href={`?q=${encodeURIComponent(s)}`} className="rounded-full bg-white/10 px-3 py-1 text-[13px] text-white/85 hover:bg-white/20">
-                <TS>{s}</TS>
+                {s}
               </a>
             ))}
           </div>
@@ -103,7 +106,7 @@ export default async function Modelos3DGratis({ searchParams }: Props) {
 async function Resultados({ q }: { q: string }) {
   const r = await buscarModelos(q)
   return (
-    <section className="mt-8" aria-live="polite">
+    <section className="mt-8">
       <h2 className="font-display m-0 text-[22px] font-bold text-[#142033]">
         <TS>{r.modelos.length ? `${r.modelos.length} modelos gratis para "${r.consulta}"` : `Sin resultados para "${r.consulta}" en Sketchfab y Poly Haven`}</TS>
       </h2>
@@ -112,11 +115,11 @@ async function Resultados({ q }: { q: string }) {
           <TS>{`También buscamos "${r.enIngles}" (casi todo está en inglés).`}</TS>
         </p>
       )}
-      {r.fallaron.length > 0 && (
-        <p className="m-0 mt-1 text-[13px] text-[#8A1C1C]">
-          <TS>{`${r.fallaron.join(" y ")} ${r.fallaron.length > 1 ? "no respondieron" : "no respondió"} esta vez; prueba de nuevo en un momento.`}</TS>
+      {r.fallaron.map((f) => (
+        <p key={f} className="m-0 mt-1 text-[13px] text-[#8A1C1C]">
+          <TS>{`${f} no respondió esta vez; prueba de nuevo en un momento.`}</TS>
         </p>
-      )}
+      ))}
       <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
         {r.modelos.map((m) => (
           <article key={m.id} className="flex flex-col overflow-hidden rounded-2xl border border-[#E7E4DC] bg-white">
@@ -124,7 +127,7 @@ async function Resultados({ q }: { q: string }) {
               <div className="aspect-[4/3] w-full overflow-hidden bg-[#F4F2EC]">
                 {m.miniatura ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={m.miniatura} alt={m.titulo} loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover transition group-hover:scale-[1.03]" />
+                  <img src={m.miniatura} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover transition group-hover:scale-[1.03]" />
                 ) : (
                   <div className="grid h-full place-items-center text-[13px] text-[#6B6A63]"><TS>Sin vista previa</TS></div>
                 )}

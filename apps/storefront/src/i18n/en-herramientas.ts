@@ -146,11 +146,13 @@ export const EN_HERRAMIENTAS: Record<string, string> = {
   "Sube DXF, SVG, STL u OBJ: plano con medidas en la cotización": "Upload DXF, SVG, STL or OBJ: dimensioned drawing in the quote",
   "Cotizaciones (5 al mes)": "Quotes (5 per month)",
   // Buscador de modelos 3D gratis (/modelos-3d-gratis)
+  "Buscador de modelos 3D gratis: Sketchfab, Poly Haven, Printables y más": "Free 3D model finder: Sketchfab, Poly Haven, Printables and more",
+  "Busca modelos 3D gratis en español: resultados de Sketchfab y Poly Haven con su licencia y autor, y ligas a Printables, Thingiverse, Cults3D y MyMiniFactory para imprimir en 3D. Si no tienes impresora, un taller de HETNA te lo imprime.": "Search free 3D models: results from Sketchfab and Poly Haven with license and author, plus links to Printables, Thingiverse, Cults3D and MyMiniFactory for 3D printing. No printer? A HETNA shop prints it for you.",
   "Biblioteca HETNA · Recursos gratis": "HETNA Library · Free resources",
   "Buscador de modelos 3D gratis": "Free 3D model finder",
   "Escribe lo que buscas en español. Te mostramos modelos gratis de Sketchfab y Poly Haven con su autor y su licencia, y ligas para buscar lo mismo en los sitios de impresión 3D.": "Type what you are looking for. We show free models from Sketchfab and Poly Haven with their author and license, plus links to search the same on 3D printing sites.",
-  "Buscar": "Search",
-  "engrane": "gear", "maceta": "planter", "llavero": "keychain", "soporte celular": "phone stand", "calavera": "skull", "silla": "chair", "dragón": "dragon", "organizador": "organizer",
+  "Ej.: engrane, maceta, llavero…": "E.g.: gear, planter, keychain…",
+  "Qué modelo buscas": "What model are you looking for",
   "¿Encontraste tu modelo y no tienes impresora 3D?": "Found your model but don't have a 3D printer?",
   "Súbelo y un taller de HETNA te lo imprime y te lo manda.": "Upload it and a HETNA shop will print it and ship it to you.",
   "Cotizar impresión": "Get a print quote",
@@ -162,11 +164,26 @@ export const EN_HERRAMIENTAS: Record<string, string> = {
   "HETNA no guarda ni vuelve a publicar estos archivos: sólo te ayuda a encontrarlos.": "HETNA does not store or republish these files: it only helps you find them.",
   "Resultados de Sketchfab y Powered by Poly Haven (modelos CC0).": "Results from Sketchfab and Powered by Poly Haven (CC0 models).",
   "Sin vista previa": "No preview",
+  "Ver licencia en el sitio": "See license on the site",
   "Que un taller te lo fabrique →": "Have a shop make it →",
   "Revisa la licencia en el sitio antes de venderlo": "Check the license on the site before selling it",
   "Busca lo mismo en sitios de impresión 3D": "Search the same on 3D printing sites",
   "Estos sitios no permiten mostrar sus resultados aquí: se abren en su página, ya con tu búsqueda.": "These sites don't allow showing their results here: they open on their own page with your search.",
-  "impresión 3D (STL, 3MF)": "3D printing (STL, 3MF)", "impresión 3D (STL)": "3D printing (STL)", "impresión 3D, gratis y de pago": "3D printing, free and paid", "impresión 3D, figuras": "3D printing, figurines", "busca en varios sitios a la vez": "searches several sites at once", "naves y planetas, sin derechos de autor": "spacecraft and planets, copyright-free",
+  "impresión 3D (STL, 3MF)": "3D printing (STL, 3MF)",
+  "impresión 3D (STL)": "3D printing (STL)",
+  "impresión 3D, gratis y de pago": "3D printing, free and paid",
+  "impresión 3D, figuras": "3D printing, figurines",
+  "busca en varios sitios a la vez": "searches several sites at once",
+  "naves y planetas, sin derechos de autor": "spacecraft and planets, copyright-free",
   "Busca en español en Sketchfab, Poly Haven, Printables, Thingiverse y más, con la licencia de cada modelo.": "Search Sketchfab, Poly Haven, Printables, Thingiverse and more, with each model's license.",
   "Buscar modelos": "Search models",
 }
+
+export const REGLAS_HERRAMIENTAS: [RegExp, string][] = [
+  // (buscador de modelos 3D gratis)
+  [/^Modelos 3D gratis de "(.+)"$/, 'Free 3D models of "$1"'],
+  [/^(\d+) modelos gratis para "(.+)"$/, '$1 free models for "$2"'],
+  [/^Sin resultados para "(.+)" en Sketchfab y Poly Haven$/, 'No results for "$1" on Sketchfab and Poly Haven'],
+  [/^También buscamos "(.+)" \(casi todo está en inglés\)\.$/, 'We also searched "$1" (most models are in English).'],
+  [/^(.+) no respondió esta vez; prueba de nuevo en un momento\.$/, "$1 did not respond this time; try again in a moment."],
+]

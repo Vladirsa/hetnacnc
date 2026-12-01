@@ -34,43 +34,112 @@ function urlSegura(u: unknown, hosts: string[]): string | null {
 
 const texto = (v: unknown, max = 140) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "")
 
-// Licencias de Creative Commons que permiten uso comercial: CC0, CC BY y CC BY-SA (no las "NC" ni ND
-// para modificar). "Free Standard" y demás licencias propias: hay que verlas en el sitio.
+// ¿La licencia deja imprimirlo y vender la pieza? Sí: CC0, dominio público y CC BY / BY-SA / BY-ND (ND
+// sólo prohíbe modificarlo; imprimirlo tal cual no es modificar). No: cualquier "NonCommercial" (NC)
+// y las licencias propias de cada sitio ("Standard", etc.), que hay que leer allá.
 export function licenciaComercial(etiqueta: string): boolean {
   const l = etiqueta.toLowerCase()
   if (/non-?commercial|\bnc\b/.test(l)) return false
-  return /cc0|public domain|dominio p[uú]blico|cc attribution|\bcc by\b/.test(l) && !/noderivs|\bnd\b/.test(l)
+  return /cc0|public domain|dominio p[uú]blico|cc attribution|\bcc by\b/.test(l)
 }
 
-// Consulta: corta, sin caracteres raros
+// Consulta: corta, en minúsculas ("Engrane" y "engrane" son la misma búsqueda), sin caracteres raros
 export function limpiarConsulta(q: unknown): string {
-  return typeof q === "string" ? q.normalize("NFKC").replace(/[^\p{L}\p{N} \-.]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60) : ""
+  return typeof q === "string" ? q.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N} \-.]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60) : ""
 }
 
-// Casi todo en esos sitios está en inglés: las palabras comunes de taller se buscan también en inglés
+// Casi todo en esos sitios está en inglés: las palabras comunes de taller se buscan también en inglés.
+// Las claves van sin acentos (la consulta se compara sin acentos); primero se busca la frase completa.
 const ES_EN: Record<string, string> = {
-  engrane: "gear", engranaje: "gear", engranes: "gears", tornillo: "screw", tuerca: "nut", rondana: "washer",
-  soporte: "stand", caja: "box", llavero: "keychain", maceta: "planter", florero: "vase",
-  lampara: "lamp", lámpara: "lamp", silla: "chair", mesa: "table", banco: "stool", cajon: "drawer", cajón: "drawer",
-  estante: "shelf", repisa: "shelf", organizador: "organizer", gancho: "hook", bisagra: "hinge", polea: "pulley",
-  rueda: "wheel", carro: "car", coche: "car", avion: "airplane", avión: "airplane", barco: "boat",
-  casa: "house", edificio: "building", arbol: "tree", árbol: "tree", flor: "flower", perro: "dog", gato: "cat",
-  caballo: "horse", pajaro: "bird", pájaro: "bird", dragon: "dragon", dragón: "dragon", calavera: "skull",
-  craneo: "skull", cráneo: "skull", mano: "hand", cabeza: "head", busto: "bust", figura: "figure", juguete: "toy",
-  ajedrez: "chess", dado: "dice", celular: "phone", telefono: "phone", teléfono: "phone", funda: "case",
-  audifonos: "headphones", audífonos: "headphones", herramienta: "tool", llave: "wrench", martillo: "hammer",
-  pinza: "clamp", prensa: "clamp", motor: "motor", ventilador: "fan", tubo: "pipe", conector: "connector",
-  adaptador: "adapter", taza: "mug", vaso: "cup", plato: "plate", botella: "bottle", reloj: "clock", anillo: "ring",
-  arete: "earring", espada: "sword", escudo: "shield", casco: "helmet", mascara: "mask", máscara: "mask",
-  robot: "robot", nave: "spaceship", cohete: "rocket", navidad: "christmas", esfera: "ornament", estrella: "star",
-  corazon: "heart", corazón: "heart", letra: "letter", letrero: "sign", logo: "logo", molde: "mold", cortador: "cutter",
-  galleta: "cookie", porta: "holder", portacelular: "phone stand", mueble: "furniture",
+  "soporte celular": "phone stand",
+  portacelular: "phone stand",
+  engrane: "gear",
+  engranaje: "gear",
+  engranes: "gears",
+  tornillo: "screw",
+  tuerca: "nut",
+  rondana: "washer",
+  soporte: "stand",
+  caja: "box",
+  llavero: "keychain",
+  maceta: "planter",
+  florero: "vase",
+  lampara: "lamp",
+  silla: "chair",
+  mesa: "table",
+  banco: "stool",
+  cajon: "drawer",
+  estante: "shelf",
+  repisa: "shelf",
+  organizador: "organizer",
+  gancho: "hook",
+  bisagra: "hinge",
+  polea: "pulley",
+  rueda: "wheel",
+  carro: "car",
+  coche: "car",
+  avion: "airplane",
+  barco: "boat",
+  casa: "house",
+  edificio: "building",
+  arbol: "tree",
+  flor: "flower",
+  perro: "dog",
+  gato: "cat",
+  caballo: "horse",
+  pajaro: "bird",
+  calavera: "skull",
+  craneo: "skull",
+  mano: "hand",
+  cabeza: "head",
+  busto: "bust",
+  figura: "figure",
+  juguete: "toy",
+  ajedrez: "chess",
+  dado: "dice",
+  celular: "phone",
+  telefono: "phone",
+  funda: "case",
+  audifonos: "headphones",
+  herramienta: "tool",
+  llave: "wrench",
+  martillo: "hammer",
+  pinza: "clamp",
+  prensa: "clamp",
+  ventilador: "fan",
+  tubo: "pipe",
+  conector: "connector",
+  adaptador: "adapter",
+  taza: "mug",
+  vaso: "cup",
+  plato: "plate",
+  botella: "bottle",
+  reloj: "clock",
+  anillo: "ring",
+  arete: "earring",
+  espada: "sword",
+  escudo: "shield",
+  casco: "helmet",
+  mascara: "mask",
+  nave: "spaceship",
+  cohete: "rocket",
+  navidad: "christmas",
+  esfera: "ornament",
+  estrella: "star",
+  corazon: "heart",
+  letra: "letter",
+  letrero: "sign",
+  molde: "mold",
+  cortador: "cutter",
+  galleta: "cookie",
+  porta: "holder",
+  mueble: "furniture",
 }
+const sinAcentos = (t: string) => t.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "")
 export function enIngles(q: string): string | null {
-  const partes = q.toLowerCase().split(" ")
-  const tr = partes.map((p) => ES_EN[p] || p)
-  const r = tr.join(" ")
-  return r !== q.toLowerCase() ? r : null
+  const base = sinAcentos(q)
+  const r = ES_EN[base] || base.split(" ").map((p) => ES_EN[p] || p).join(" ")
+  return r !== base ? r : null
 }
 
 // Sketchfab /v3/search?type=models: { results: [{ uid, name, viewerUrl, thumbnails: { images: [{ url, width }] },
@@ -84,7 +153,7 @@ export function leerSketchfab(json: unknown): Modelo[] {
     const url = urlSegura(x.viewerUrl, HOSTS_PAGINA)
     const titulo = texto(x.name)
     if (!url || !titulo || typeof x.uid !== "string") continue
-    const imgs = Array.isArray(x.thumbnails?.images) ? (x.thumbnails.images as { url?: string; width?: number }[]) : []
+    const imgs = (Array.isArray(x.thumbnails?.images) ? (x.thumbnails.images as unknown[]) : []).filter((i): i is { url?: string; width?: number } => !!i && typeof i === "object")
     // la miniatura más cercana a 256 px de ancho
     const img = [...imgs].sort((a, b) => Math.abs((a.width || 0) - 256) - Math.abs((b.width || 0) - 256))[0]
     const licencia = texto(x.license?.label, 60) || "Ver licencia en el sitio"
@@ -155,12 +224,13 @@ export function mezclar(listas: Modelo[][], max = 36): Modelo[] {
 // Sitios de impresión 3D sin búsqueda pública: liga a su propia búsqueda
 export function ligasExternas(q: string): { nombre: string; url: string; para: string }[] {
   const e = encodeURIComponent(q)
+  // (".." en la ruta de Thangs llevaría a su portada: sin letras ni números se busca la palabra tal cual en su buscador)
   return [
     { nombre: "Printables", url: `https://www.printables.com/search/models?q=${e}`, para: "impresión 3D (STL, 3MF)" },
     { nombre: "Thingiverse", url: `https://www.thingiverse.com/search?q=${e}&type=things`, para: "impresión 3D (STL)" },
     { nombre: "Cults3D", url: `https://cults3d.com/en/search?q=${e}`, para: "impresión 3D, gratis y de pago" },
     { nombre: "MyMiniFactory", url: `https://www.myminifactory.com/search/?query=${e}`, para: "impresión 3D, figuras" },
-    { nombre: "Thangs", url: `https://thangs.com/search/${e}?scope=all`, para: "busca en varios sitios a la vez" },
+    { nombre: "Thangs", url: /[\p{L}\p{N}]/u.test(q) ? `https://thangs.com/search/${e}?scope=all` : "https://thangs.com/", para: "busca en varios sitios a la vez" },
     { nombre: "NASA 3D", url: "https://github.com/nasa/NASA-3D-Resources", para: "naves y planetas, sin derechos de autor" },
   ]
 }

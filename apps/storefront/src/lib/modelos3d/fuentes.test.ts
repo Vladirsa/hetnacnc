@@ -1,5 +1,6 @@
 // Pruebas: `npx tsx --tsconfig tsconfig.json --test src/lib/modelos3d/fuentes.test.ts`
-// Las respuestas son reales (Sketchfab y Poly Haven, 1 dic 2026), recortadas.
+// Las respuestas son reales (Sketchfab y Poly Haven, 1 dic 2026), recortadas, más casos maliciosos
+// (dominios ajenos, ligas javascript:) para probar que no se pintan.
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
@@ -46,6 +47,8 @@ test("Sketchfab: lee título, autor, licencia y miniatura; descarta ligas e imá
   assert.equal(m[1].comercial, false) // NonCommercial
   assert.equal(m[1].miniatura, null) // imagen fuera de media.sketchfab.com
   assert.deepEqual(leerSketchfab({ nada: 1 }), [])
+  // una miniatura vacía no tira los demás resultados
+  assert.equal(leerSketchfab({ results: [{ ...SKETCHFAB.results[0], thumbnails: { images: [null, { width: 256, url: SKETCHFAB.results[0].thumbnails!.images[0].url }] } }] }).length, 1)
 })
 
 test("Poly Haven: filtra por nombre y etiquetas, CC0 y página pública", () => {
@@ -62,15 +65,18 @@ test("licencias que permiten uso comercial", () => {
   assert.equal(licenciaComercial("CC0 Public Domain"), true)
   assert.equal(licenciaComercial("CC Attribution-ShareAlike"), true)
   assert.equal(licenciaComercial("CC Attribution-NonCommercial"), false)
-  assert.equal(licenciaComercial("CC Attribution-NoDerivs"), false)
+  assert.equal(licenciaComercial("CC Attribution-NoDerivs"), true) // imprimirlo tal cual no es modificarlo
+  assert.equal(licenciaComercial("CC Attribution-NonCommercial-NoDerivs"), false)
   assert.equal(licenciaComercial("Standard"), false)
 })
 
 test("consulta limpia, traducción y ligas a otros sitios", () => {
-  assert.equal(limpiarConsulta("  <script>engrane</script>  "), "script engrane script")
+  assert.equal(limpiarConsulta("  <script>Engrane</script>  "), "script engrane script")
   assert.equal(limpiarConsulta("x".repeat(100)).length, 60)
   assert.equal(enIngles("engrane"), "gear")
-  assert.equal(enIngles("soporte celular"), "stand phone")
+  assert.equal(enIngles("soporte celular"), "phone stand")
+  assert.equal(enIngles("Lámpara"), "lamp")
+  assert.equal(enIngles("dragon"), null)
   assert.equal(enIngles("benchy"), null)
   assert.ok(ligasExternas("maceta grande").every((l) => l.url.startsWith("https://")))
   assert.match(ligasExternas("maceta grande")[0].url, /q=maceta%20grande/)
