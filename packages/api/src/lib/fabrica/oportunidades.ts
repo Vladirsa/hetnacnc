@@ -14,7 +14,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { STORE_URL, T_PROPUESTA, T_SOLICITUD, ligaTrabajo, nuevoId } from "../licitacion"
 import { materialClaro, privacidadDe, trabajoPublicoPrivado } from "../licitacion-privacidad"
-import { T_POST, crearPublicacion, ligaPara, urlCorta } from "../social-hub"
+import { T_POST, crearPublicacion, leerConfig, ligaPara, urlCorta } from "../social-hub"
 import { fondoDe, musicaAlAzar, subir, temaDe } from "./index"
 import { T_PROMO, cuandoPromo, vozPara } from "./promociones"
 import { cuadroDato, cuadroVideo, tarjeta } from "./render"
@@ -105,7 +105,7 @@ async function publicarDato(scope: any, d: {
   const png = await tarjeta({ tema: d.tema, foto_url: await fondoDe(knex, d.tema), cinta: { texto: d.tarjeta.cinta }, titulo: d.tarjeta.titulo, datos: d.tarjeta.datos, sub: nota, cta: d.tarjeta.cta, liga: liga1 })
   await knex(T_POST).where({ id: p1 }).update({ medios: JSON.stringify([{ url: await subir(scope, `oportunidad-${p1}.png`, "image/png", png), tipo: "imagen" }]) })
   posts.push(p1)
-  if (ffmpegDisponible()) {
+  if (ffmpegDisponible() && !(await leerConfig(knex)).solo_imagenes) {
     const c2 = await cuandoPromo(knex, 5)
     const p2 = await crearPublicacion(knex, { origen: "manual", fuente: "promo", titulo: `Oportunidad video · ${d.titulo}`, texto_base: d.texto, url: d.url, redes: ["instagram", "instagram_historia", "facebook", "tiktok", "youtube"], estado: c2.estado, programada_para: c2.fecha, mercado: "mx" }, logger)
     const liga2 = urlCorta(await ligaPara(knex, p2, "instagram", d.url))
