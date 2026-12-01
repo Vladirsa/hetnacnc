@@ -11,7 +11,7 @@ import { ESPACIOS, esEspacio, type Pieza } from "./tipos"
 
 const COLUMNAS = `id, espacio, titulo, subtitulo, boton, enlace, imagen_url, imagen_movil_url, video_url,
   anunciante, es_publicidad, orden, desde::text as desde, hasta::text as hasta, activo, vistas, clics,
-  creado::text as creado, vistas_objetivo, tipo_anunciante, pedido_id`
+  creado::text as creado, vistas_objetivo, tipo_anunciante, pedido_id, texto_encima`
 
 const leerEspacio = unstable_cache(
   async (espacio: string): Promise<Pieza[]> => {
