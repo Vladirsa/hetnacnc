@@ -9,6 +9,7 @@ import { BarraEnvioGratis } from "@/components/hetna/envios/BarraEnvioGratis"
 import { useUmbralesEnvio } from "@/components/hetna/envios/useUmbralesEnvio"
 import { AvancePack, piezasQueCuentan } from "@/components/hetna/packs/AvancePack"
 import { usePacks } from "@/components/hetna/packs/usePacks"
+import { AvancePaquete } from "@/components/hetna/paquetes/AvancePaquete"
 import { filterValidCartItems } from "@/lib/helpers/filter-valid-cart-items"
 import { Cart } from "@/types/cart"
 
@@ -47,6 +48,7 @@ export const CartItems = ({
 
   return (
     <div className="flex flex-col gap-4">
+      <AvancePaquete llave={(cart.items || []).map((i) => `${i.id}:${i.quantity}`).join(",")} />
       {grupos.map((grupo) => {
         const ids = grupo.items.map((item) => item.id)
         // El subtotal del taller cuenta sólo lo marcado, igual que el resumen de
