@@ -758,6 +758,8 @@ export async function hacerExplicativo(scope: any, logger?: any, o: { forzar?: b
   await est.asegurarEstudio(knex)
   if (!explicativoListo()) return { hecho: false, motivo: "Falta FAL_KEY, la IA, FFmpeg o Chrome en el servidor" }
   if (est.VUELTA.activa) return { hecho: false, motivo: "Ya se está haciendo un video" }
+  // "Sólo imágenes" (1 dic 2026): el automático no gasta en videos; el botón sí funciona
+  if (!o.forzar && (await require("../social-hub").leerConfig(knex)).solo_imagenes) return { hecho: false, motivo: "Sólo imágenes: los videos automáticos están apagados" }
   if (!o.forzar) {
     if (o.largo) {
       // El largo es semanal: si ya hay uno de los últimos 6 días, no se hace otro

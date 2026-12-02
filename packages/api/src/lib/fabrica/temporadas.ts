@@ -199,7 +199,7 @@ export async function piezaDeFecha(scope: any, f: FechaEspecial, p: { anio: numb
 
   // 2) Video vertical con los productos (HyperFrames si está encendido; si no, FFmpeg)
   const c2 = await cuandoAntesDe(knex, 26, vence)
-  if (c2 && ffmpegDisponible()) {
+  if (c2 && ffmpegDisponible() && !(await leerConfig(knex)).solo_imagenes) {
     const p2 = await crearPublicacion(knex, { origen: "manual", fuente: "temporada", vence, titulo: `${f.nombre} · video`, texto_base: texto, url, redes: ["instagram", "instagram_historia", "facebook", "tiktok", "youtube"], estado: c2.estado, programada_para: c2.fecha, mercado: "mx" } as any, logger)
     const liga = urlCorta(await ligaPara(knex, p2, "instagram", url))
     const descr = (x: any) => palabras(oraciones(limpiar(String(x.description || "").replace(/<[^>]+>/g, " ")))[0] || "", 12)

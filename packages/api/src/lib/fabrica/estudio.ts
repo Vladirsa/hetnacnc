@@ -480,6 +480,8 @@ export async function videoDelDia(scope: any, logger?: any, o: { forzar?: boolea
   await asegurarEstudio(knex)
   if (!estudioListo()) return { hecho: false, motivo: !FAL() ? "Falta FAL_KEY en el .env del backend" : !iaSocial() ? "Falta la IA (ANTHROPIC_API_KEY)" : "Falta FFmpeg en el servidor" }
   if (VUELTA.activa) return { hecho: false, motivo: "Ya se está haciendo uno" }
+  // "Sólo imágenes" (1 dic 2026): el automático no gasta en videos; el botón sí funciona
+  if (!o.forzar && (await require("../social-hub").leerConfig(knex)).solo_imagenes) return { hecho: false, motivo: "Sólo imágenes: los videos automáticos están apagados" }
   const hoy = diaMx()
   if (!o.forzar && (await knex(T_ESTUDIO).where({ dia: hoy }).whereNotIn("tipo", ["explicativo", "explicativo_largo"]).whereIn("estado", ["listo", "haciendo"]).first())) return { hecho: false, motivo: "Ya se hizo el video de hoy" }
   // Freno: si los dos últimos fallaron, el automático no gasta más hasta que alguien lo revise (el botón sí funciona)

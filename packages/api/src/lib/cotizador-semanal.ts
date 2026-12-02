@@ -123,3 +123,116 @@ export async function publicarCotizadorSemanal(knex: any, logger?: any, ahora = 
   logger?.info?.(`[cotizador-semanal] ${semana}: "${a.clave}" programada`)
   return { creada: true, id, angulo: a.clave }
 }
+
+// ---------------------------------------------------------------------
+// Video de la semana (1 dic 2026): reel animado con HyperFrames + GSAP del
+// mismo ángulo, con la escena nueva "app" (el celular arma la cotización y la
+// manda por WhatsApp). Guion escrito a mano por ángulo, sólo datos reales.
+// Se arma de madrugada (job de las 3:13) y sale como publicación aparte en
+// Instagram, Historias, Facebook, TikTok y YouTube Shorts.
+// ---------------------------------------------------------------------
+
+type BloqueV = { tipo: string; texto: string; narracion: string; acento?: string; icono?: string; cifra?: string; items?: string[]; mal?: string; bien?: string }
+
+/** Guion del video por ángulo. La escena "app" va siempre en medio. */
+export function guionVideo(a: Angulo): BloqueV[] {
+  const taller = PLANES_COTIZADOR.taller.precio
+  const app: BloqueV = { tipo: "app", texto: "PDF por WhatsApp", narracion: "Sale tu cotización en PDF con tu logo, directo al WhatsApp de tu cliente." }
+  const cierre = (t: string): BloqueV => ({ tipo: "cierre", texto: t, narracion: `${t}. Búscalo en hetnacnc.com` })
+  const g: Record<string, BloqueV[]> = {
+    pdf: [
+      { tipo: "pregunta", texto: "¿Cotizas en Excel?", acento: "Excel", narracion: "¿Todavía cotizas a mano o en Excel?", icono: "calculadora" },
+      { tipo: "lista", texto: "Así de fácil", narracion: "Subes tu DXF, eliges material y máquina.", items: ["Sube tu DXF", "Elige material", "Elige máquina"] },
+      app,
+      cierre("Prueba gratis 14 días"),
+    ],
+    clientes: [
+      { tipo: "gancho", texto: "¿Tienes taller CNC?", acento: "CNC", narracion: "¿Tienes un taller CNC?", icono: "taller" },
+      { tipo: "accion", texto: "Clientes de tu estado", narracion: "Cuando un cliente de tu estado pide fabricar algo, la app te avisa en el celular.", icono: "pin" },
+      app,
+      cierre("Cotizar es gratis"),
+    ],
+    costos: [
+      { tipo: "gancho", texto: "¿Cobras lo justo?", acento: "justo", narracion: "¿Estás cobrando lo justo por tu trabajo?", icono: "dinero" },
+      { tipo: "comparar", texto: "Costo real", narracion: "Deja de adivinar: calcula material, tiempo de máquina y desperdicio.", mal: "Adivinar el precio", bien: "Tu costo real" },
+      app,
+      cierre("Pruébalo gratis"),
+    ],
+    seguimiento: [
+      { tipo: "pregunta", texto: "¿Ya no contestó?", acento: "contestó", narracion: "¿Mandaste la cotización y el cliente ya no contestó?", icono: "reloj" },
+      { tipo: "dato", texto: "Seguimiento automático", cifra: "3, 5 y 7", narracion: "La app te recuerda dar seguimiento a los 3, 5 y 7 días.", icono: "reloj" },
+      app,
+      cierre("Pruébalo gratis"),
+    ],
+    fundador: [
+      { tipo: "gancho", texto: "Taller Fundador HETNA", acento: "Fundador", narracion: "Los primeros talleres verificados quedan como Taller Fundador.", icono: "escudo" },
+      { tipo: "dato", texto: "Plan Taller congelado", cifra: `$${taller}`, narracion: `Tres meses de Pro gratis y después el plan Taller a $${taller} al mes, congelado.`, icono: "dinero" },
+      app,
+      cierre("Aparta tu lugar"),
+    ],
+    gratis: [
+      { tipo: "gancho", texto: "Router, láser, plasma", acento: "plasma", narracion: "Router, láser, plasma o impresión 3D.", icono: "laser" },
+      { tipo: "dato", texto: "Cotizaciones gratis al mes", cifra: String(LIMITE_GRATIS), narracion: `Empieza gratis con ${LIMITE_GRATIS} cotizaciones al mes.`, icono: "factura" },
+      app,
+      cierre("Descárgalo gratis"),
+    ],
+  }
+  return g[a.clave] || g.pdf
+}
+
+/** Crea la publicación con el video de la semana (si toca y no existe). */
+export async function videoCotizadorSemanal(scope: any, logger?: any, ahora = new Date()) {
+  if (cotizadorSemanalApagado()) return { creada: false, motivo: "apagado" }
+  const { ContainerRegistrationKeys } = require("@medusajs/framework/utils")
+  const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
+  await asegurarSocial(knex)
+  const cfg: any = await leerConfig(knex)
+  const hf = require("./fabrica/hyperframes")
+  if (cfg.solo_imagenes || !cfg.video_animado) return { creada: false, motivo: "videos apagados (Sólo imágenes)" }
+  if (!hf.hfDisponible() || !hf.horaTranquila(ahora)) return { creada: false, motivo: "sin HyperFrames o fuera de la madrugada" }
+  const semana = semanaIso(ahora)
+  const origenId = `cotizador-video-${semana}`
+  if (await knex(T_POST).where({ origen: "manual", origen_id: origenId }).first("id")) return { creada: false, motivo: "ya existe" }
+  const a = anguloDeLaSemana(semana)
+  const destino = destinoDe(a).replace("utm_medium=organico", "utm_medium=video")
+  const id = await crearPublicacion(
+    knex,
+    {
+      origen: "manual",
+      origen_id: origenId,
+      titulo: `Cotizador semanal (video): ${a.titulo}`,
+      texto_base: a.texto,
+      url: destino,
+      redes: ["instagram", "instagram_historia", "facebook", "tiktok", "youtube"],
+      estado: "borrador",
+      programada_para: null,
+    },
+    logger
+  )
+  try {
+    const liga = urlCorta(await ligaPara(knex, id, "instagram", destino))
+    const bloques = guionVideo(a)
+    const { vozPara } = require("./fabrica/promociones")
+    const { segundosPara } = require("./fabrica/video")
+    const { musicaAlAzar, subir } = require("./fabrica/index")
+    const voz: any = await vozPara(`cotizador-${semana}`, bloques.map((b) => hf.paraVoz(b.narracion, "es")), "mx", logger).catch(() => null)
+    const v = await hf.videoHF(bloques, {
+      duraciones: voz?.duraciones?.length === bloques.length ? voz.duraciones : bloques.map((b) => segundosPara(b.narracion, 1.8, 4.5)),
+      voz: voz?.url || null, musica: await musicaAlAzar(knex), liga, tema: hf.temaPara(`cotizador-${semana}`), idioma: "es", logger,
+    })
+    if (!v) throw new Error("no salió el video")
+    const url = await subir(scope, `cotizador-${semana}.mp4`, "video/mp4", v.buf)
+    // Sale la tarde del mismo martes (la del texto sale a las 11)
+    await knex(T_POST).where({ id }).update({
+      medios: JSON.stringify([{ url, tipo: "video" }]),
+      estado: "programada",
+      programada_para: dentroDeHorario(new Date(ahora.getTime() + 14 * 3600_000), cfg.horario),
+    })
+    logger?.info?.(`[cotizador-semanal] video ${semana}: "${a.clave}" programado`)
+    return { creada: true, id, angulo: a.clave }
+  } catch (e) {
+    // Queda en borrador para que el dueño lo vea; no sale sin video
+    logger?.warn?.(`[cotizador-semanal] video ${semana}: ${(e as Error).message}`)
+    return { creada: false, id, motivo: (e as Error).message }
+  }
+}

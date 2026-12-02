@@ -161,7 +161,7 @@ async function hacerMaterial(scope: any, logger?: any, limite = 6) {
   await knex.raw(`alter table ?? add column if not exists material text`, [T_PLAN]).catch(() => {})
   // Videos animados: sólo si el dueño los activó en Configuración y HyperFrames está instalado
   const cfgFab = await leerConfig(knex)
-  const animado = !!cfgFab.video_animado && hfDisponible()
+  const animado = !!cfgFab.video_animado && !cfgFab.solo_imagenes && hfDisponible()
   const imagenNueva = cfgFab.imagen_nueva !== false
   const imagenPro = (await leerConfig(knex)).imagen_pro !== false
   let filas = await knex(`${T_PLAN} as h`)
@@ -188,7 +188,16 @@ async function hacerMaterial(scope: any, logger?: any, limite = 6) {
     filas = filas.filter((f: any) => !FORMATOS_VIDEO.includes(f.formato))
     if (!filas.length) return { hechos: 0 }
   }
-  const hayVideo = ffmpegDisponible()
+  // "Sólo imágenes" (1 dic 2026): los reels y shorts del plan salen como imagen; los de
+  // TikTok, YouTube e Historias (que sólo aceptan video) se descartan y los hace el dueño a mano
+  const soloImagenes = !!cfgFab.solo_imagenes
+  if (soloImagenes) {
+    const sinImagen = filas.filter((f: any) => FORMATOS_VIDEO.includes(f.formato) && ["tiktok", "youtube", "instagram_historia"].includes(f.red))
+    for (const f of sinImagen) await knex(T_POST).where({ id: f.id }).update({ estado: "descartada", notas: "Sólo imágenes: este video lo haces tú a mano.", updated_at: new Date() })
+    filas = filas.filter((f: any) => !sinImagen.includes(f))
+    if (!filas.length) return { hechos: 0 }
+  }
+  const hayVideo = ffmpegDisponible() && !soloImagenes
   const musica = hayVideo ? await musicaAlAzar(knex) : null
 
   // Voz: una sola llamada a RunPod para todos los videos de esta vuelta

@@ -78,6 +78,7 @@ export type ConfigSocial = {
   // nunca en las cuentas mexicanas; si su mercado no tiene cuentas, se queda en borrador.
   // El flujo de n8n recibe "mercado" y publica con las credenciales de ese mercado.
   cuentas_mercado: Record<string, Red[]>
+  solo_imagenes: boolean // 1 dic 2026: el dueño pidió no hacer videos automáticos (cuestan y salían malos); sólo imágenes. Los videos los hace él a mano
   video_animado: boolean // videos del plan con HyperFrames (estilo «¿Máquina parada?»); apagado hasta que el dueño lo apruebe
   youtube_auto: boolean // YouTube conectado en n8n: los videos verticales salen solos como Shorts
   auto_respuestas: boolean // la IA contesta sola las preguntas frecuentes y los elogios en comentarios
@@ -99,6 +100,7 @@ const CONFIG_INICIAL: ConfigSocial = {
   separacion_h: 3,
   mercados_redes: ["mx"],
   cuentas_mercado: {},
+  solo_imagenes: true,
   video_animado: false,
   youtube_auto: false,
   auto_respuestas: false,
@@ -198,6 +200,7 @@ export async function leerConfig(knex: any): Promise<ConfigSocial> {
     separacion_h: Number.isFinite(Number(v.separacion_h)) ? Math.max(0, Math.min(12, Number(v.separacion_h))) : 3,
     mercados_redes: Array.isArray(v.mercados_redes) && v.mercados_redes.length ? v.mercados_redes.filter((x: string) => x in MERCADOS) : ["mx"],
     cuentas_mercado: limpiarCuentas(v.cuentas_mercado),
+    solo_imagenes: v.solo_imagenes != null ? !!v.solo_imagenes : true,
     video_animado: !!v.video_animado,
     youtube_auto: !!v.youtube_auto,
     auto_respuestas: !!v.auto_respuestas,
@@ -263,6 +266,7 @@ export async function guardarConfig(knex: any, c: Partial<ConfigSocial>) {
     separacion_h: c.separacion_h != null ? Math.max(0, Math.min(12, Number(c.separacion_h) || 0)) : actual.separacion_h,
     mercados_redes: Array.isArray(c.mercados_redes) && c.mercados_redes.length ? (c.mercados_redes as string[]).filter((x) => x in MERCADOS) : actual.mercados_redes,
     cuentas_mercado: c.cuentas_mercado != null ? limpiarCuentas(c.cuentas_mercado) : actual.cuentas_mercado,
+    solo_imagenes: c.solo_imagenes != null ? !!c.solo_imagenes : actual.solo_imagenes,
     video_animado: c.video_animado != null ? !!c.video_animado : actual.video_animado,
     youtube_auto: c.youtube_auto != null ? !!c.youtube_auto : actual.youtube_auto,
     auto_respuestas: c.auto_respuestas != null ? !!c.auto_respuestas : actual.auto_respuestas,

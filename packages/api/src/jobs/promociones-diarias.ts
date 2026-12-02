@@ -1,4 +1,6 @@
-// Cada día (10:29, centro de México): imagen y video de un producto de la tienda;
+// Cada día (3:29 am, centro de México): imagen y video de un producto de la tienda;
+// De madrugada para que el video salga animado (HyperFrames sólo trabaja de 2 a 6 am;
+// a las 10:29 siempre salía el video viejo de diapositivas. Cambio del 1 dic 2026).
 // martes y viernes de un artículo del blog; lunes y jueves de una herramienta.
 import { MedusaContainer } from "@medusajs/framework/types"
 
@@ -13,4 +15,4 @@ export default async function promocionesDiarias(container: MedusaContainer) {
   }
 }
 
-export const config = { name: "promociones-diarias", schedule: "29 16 * * *" }
+export const config = { name: "promociones-diarias", schedule: "29 9 * * *" }

@@ -61,7 +61,7 @@ export function horaTranquila(d = new Date()) {
 
 export const TIPOS = ["gancho", "dato", "lista", "comparar", "accion", "pregunta"] as const
 export type Bloque = {
-  tipo: (typeof TIPOS)[number] | "cierre" | "producto"
+  tipo: (typeof TIPOS)[number] | "cierre" | "producto" | "app"
   texto: string // lo que se VE (máx. 4 palabras)
   acento?: string // palabra de `texto` que va en naranja
   narracion: string // lo que se DICE
@@ -510,6 +510,23 @@ export function componer(bloques: Bloque[], o: Opciones) {
         // Foto del producto en su tarjeta (sin desenfoque ni zoom: rápido de hacer)
         html += `<div id="${id}-p" class="prod"><img src="${esc(b.foto)}" alt=""></div>`
         A(`tl.fromTo("#${id}-p", {y:80, opacity:0, rotation:-3}, {y:0, opacity:1, rotation:0, duration:.55, ease:"back.out(1.4)"}, ${f(t + 0.15)});`)
+      } else if (b.tipo === "app") {
+        // La app del Cotizador funcionando (1 dic 2026): el celular sube, se
+        // llena la cotización, sale el PDF con tu logo y llega por WhatsApp.
+        // Sin cifras: las líneas son barras, para no inventar precios.
+        const en2 = o.idioma === "en"
+        html +=
+          `<div id="${id}-tel" class="tel"><div class="tel-barra">${en2 ? "HETNA Quote" : "Cotizador HETNA"}</div>` +
+          `<div id="${id}-doc" class="tel-doc"><div class="tel-logo"></div><div class="tel-tit">${en2 ? "Quote" : "Cotización"}</div>` +
+          [0, 1, 2].map((j) => `<div class="tel-linea" id="${id}-l${j}" style="width:${[86, 70, 78][j]}%"></div>`).join("") +
+          `<div id="${id}-pdf" class="tel-pdf">PDF</div></div>` +
+          `<div id="${id}-wa" class="tel-wa"><div class="tel-wa-ic">PDF</div><div><div class="tel-wa-n">${en2 ? "Quote" : "Cotización"}.pdf</div><div id="${id}-ok" class="tel-ok">✓✓</div></div></div></div>`
+        A(`tl.fromTo("#${id}-tel", {y:140, opacity:0}, {y:0, opacity:1, duration:.55, ease:"back.out(1.3)"}, ${f(t + 0.15)});`)
+        A(`tl.fromTo("#${id}-tel .tel-linea", {scaleX:0}, {scaleX:1, duration:.3, stagger:.18, ease:"power2.out", transformOrigin:"0% 50%"}, ${f(t + 0.6)});`)
+        A(`tl.fromTo("#${id}-pdf", {scale:.3, opacity:0}, {scale:1, opacity:1, duration:.35, ease:"back.out(2)"}, ${f(Math.max(t + 1.3, clave - 0.5))});`)
+        A(`tl.to("#${id}-doc", {y:-40, scale:.9, opacity:.35, duration:.35, ease:"power2.in"}, ${f(Math.max(t + 1.7, clave))});`)
+        A(`tl.fromTo("#${id}-wa", {y:60, opacity:0}, {y:0, opacity:1, duration:.4, ease:"back.out(1.6)"}, ${f(Math.max(t + 1.8, clave + 0.1))});`)
+        A(`tl.fromTo("#${id}-ok", {color:"#9aa3ad"}, {color:"#34B7F1", duration:.2}, ${f(Math.max(t + 2.3, clave + 0.6))});`)
       } else if (b.tipo === "dato" && b.cifra) {
         html += `<div id="${id}-cifra" class="cifra" style="font-size:${Math.max(90, Math.min(240, Math.floor(980 / (b.cifra.length * 0.62))))}px">${esc(b.cifra)}</div>` + icono(ic === "maquina" ? "engrane" : ic, `${id}-ic`, 260, 410, 920)
         A(`tl.fromTo("#${id}-cifra", {scale:.2, opacity:0}, {scale:1, opacity:1, duration:.7, ease:"expo.out"}, ${clave});`)
@@ -584,6 +601,17 @@ html, body { width:1080px; height:1920px; overflow:hidden; background:var(--fond
 .acento { color:var(--acento); }
 .prod { position:absolute; left:170px; top:600px; width:740px; height:640px; background:#ffffff; border:6px solid var(--trazo); border-radius:36px; box-shadow:0 18px 0 var(--sombra); display:flex; align-items:center; justify-content:center; overflow:hidden; }
 .prod img { width:100%; height:100%; object-fit:contain; display:block; }
+.tel { position:absolute; left:340px; top:540px; width:400px; height:700px; background:#ffffff; border:10px solid var(--trazo); border-radius:56px; box-shadow:0 18px 0 var(--sombra); overflow:hidden; font-family:"Archivo XB"; color:${INK}; }
+.tel-barra { height:96px; background:var(--acento); color:var(--sobre-acento); display:flex; align-items:flex-end; justify-content:center; padding-bottom:18px; font-size:28px; }
+.tel-doc { position:absolute; left:34px; top:130px; width:312px; height:380px; border:4px solid #d6dbe1; border-radius:20px; padding:26px 22px; background:#fff; }
+.tel-logo { width:64px; height:64px; border-radius:14px; background:var(--acento); }
+.tel-tit { font-size:34px; margin:18px 0 22px; }
+.tel-linea { height:18px; border-radius:9px; background:#c9d1da; margin-bottom:20px; }
+.tel-pdf { position:absolute; right:-14px; bottom:-14px; width:96px; height:96px; border-radius:22px; background:#C62828; color:#fff; font-size:30px; display:flex; align-items:center; justify-content:center; }
+.tel-wa { position:absolute; left:34px; top:420px; width:312px; height:150px; background:#DCF8C6; border-radius:22px 22px 4px 22px; display:flex; align-items:center; gap:18px; padding:0 22px; }
+.tel-wa-ic { width:70px; height:84px; border-radius:12px; background:#C62828; color:#fff; font-size:22px; display:flex; align-items:center; justify-content:center; flex:none; }
+.tel-wa-n { font-size:28px; }
+.tel-ok { font-size:26px; margin-top:8px; color:#9aa3ad; }
 .cifra { position:absolute; left:0; width:1080px; top:620px; text-align:center; font-size:240px; line-height:1; color:var(--acento); white-space:nowrap; }
 .tarj { position:absolute; left:120px; width:840px; height:170px; background:var(--tarjeta); color:var(--tarjeta-texto); border:6px solid var(--trazo); border-radius:24px; display:flex; align-items:center; gap:30px; padding:0 34px; box-shadow:0 14px 0 var(--sombra); }
 .tarj .ico { width:100px; height:100px; border-radius:20px; background:var(--acento); color:var(--sobre-acento); font-size:60px; display:flex; align-items:center; justify-content:center; flex:none; }
