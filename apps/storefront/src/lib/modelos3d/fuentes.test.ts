@@ -4,7 +4,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { enIngles, licenciaComercial, quitarFueraDeTema, leerPolyHaven, leerSketchfab, ligasExternas, limpiarConsulta, mezclar } from "./fuentes"
+import { conPalabra, enIngles, licenciaComercial, quitarFueraDeTema, leerPolyHaven, leerSketchfab, ligasExternas, limpiarConsulta, mezclar } from "./fuentes"
 
 const SKETCHFAB = {
   results: [
@@ -97,4 +97,11 @@ test("quita armas y equipo táctico, salvo que se busquen", () => {
   assert.equal(quitarFueraDeTema(m, ["pistola de juguete"]).length, 8)
   // "desarmador" no es una búsqueda de armas
   assert.equal(quitarFueraDeTema(m, ["desarmador"]).length, 4)
+})
+
+test("de la búsqueda en español sólo quedan los que traen la palabra completa", () => {
+  const base = leerSketchfab(SKETCHFAB)[0]
+  const m = ["15 - Engrane Diente Exterior", "Engraved Sword", "Engranes rectos", "1911A1 Engraved", "Mechanical Howitzer"].map((titulo, i) => ({ ...base, id: String(i), titulo }))
+  assert.deepEqual(conPalabra(m, "engrane").map((x) => x.titulo), ["15 - Engrane Diente Exterior", "Engranes rectos"])
+  assert.deepEqual(quitarFueraDeTema(m, ["engrane", "mechanical gear"]).map((x) => x.titulo), ["15 - Engrane Diente Exterior", "Engraved Sword", "Engranes rectos"])
 })

@@ -3,7 +3,7 @@ import "server-only"
 // Buscador de modelos 3D gratis (sólo servidor): pregunta a Sketchfab y Poly Haven en paralelo, cada
 // una con su tiempo límite, y guarda las respuestas (una búsqueda repetida no vuelve a salir a la red):
 // la lista de Poly Haven en la caché de Next y las búsquedas de Sketchfab en memoria, con tope. Si una fuente falla o tarda, se muestran las demás.
-import { type Modelo, enIngles, leerPolyHaven, leerSketchfab, mezclar, quitarFueraDeTema } from "./fuentes"
+import { type Modelo, conPalabra, enIngles, leerPolyHaven, leerSketchfab, mezclar, quitarFueraDeTema } from "./fuentes"
 
 // Poly Haven pide un User-Agent propio que identifique al programa
 const CABECERAS = { "User-Agent": "HETNA-Modelos3D/1.0 (+https://hetnacnc.com/mx/modelos-3d-gratis)", Accept: "application/json" }
@@ -48,7 +48,8 @@ export async function buscarModelos(consulta: string): Promise<ResultadoBusqueda
   // luego Poly Haven
   const pedidos: { fuente: string; p: Promise<Modelo[]> }[] = [
     ...(ingles ? [{ fuente: "Sketchfab", p: sketchfab(ingles) }] : []),
-    { fuente: "Sketchfab", p: sketchfab(consulta) },
+    // (en español, si ya se buscó en inglés, sólo los que traen la palabra: Sketchfab busca "parecido")
+    { fuente: "Sketchfab", p: sketchfab(consulta).then((m) => (ingles ? conPalabra(m, consulta) : m)) },
     { fuente: "Poly Haven", p: polyHaven(ingles ? [consulta, ingles] : [consulta]) },
   ]
   const r = await Promise.allSettled(pedidos.map((x) => x.p))
