@@ -10,6 +10,14 @@ import { SERVICIOS_SOLICITUD } from "@/lib/trabajos/servicios"
 
 export const revalidate = 120
 
+const SITUACIONES: [string, string][] = [
+  ["abiertas", "Abiertas (reciben propuestas)"],
+  ["asignadas", "Ya con taller"],
+  ["cerradas", "Cerradas"],
+  ["todas", "Todas"],
+]
+const POR_PAGINA = 24
+
 const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/trabajos" },
   title: "Trabajos de fabricación CNC abiertos en México",
@@ -23,16 +31,37 @@ const metadataEs: Metadata = {
 //
 // Los filtros son un <form method="get"> normal: funcionan sin JavaScript y
 // cada combinación es una URL que se puede compartir.
+//
+// 5 dic 2026 (Vlado): todas las licitaciones (abiertas, con taller y cerradas),
+// búsqueda, material y páginas. La lista la ve cualquiera; el detalle de cada
+// trabajo pide sesión de cliente o de taller (trabajos/[folio]).
 export default async function TrabajosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ servicio?: string; estado?: string }>
+  searchParams: Promise<{ servicio?: string; estado?: string; situacion?: string; material?: string; q?: string; pagina?: string }>
 }) {
   const sp = await searchParams
   const servicio = SERVICIOS_SOLICITUD.includes(sp.servicio || "") ? sp.servicio : undefined
   const estado = ESTADOS_MX.includes(sp.estado || "") ? sp.estado : undefined
-  const { trabajos, total } = await trabajosAbiertos({ servicio, estado_mx: estado, limit: 48 })
-  const filtrado = Boolean(servicio || estado)
+  const situacion = SITUACIONES.some(([k]) => k === sp.situacion) ? (sp.situacion as string) : "abiertas"
+  const material = String(sp.material || "").trim().slice(0, 60) || undefined
+  const q = String(sp.q || "").trim().slice(0, 80) || undefined
+  const pagina = Math.max(1, Math.min(200, Number(sp.pagina) || 1))
+  const { trabajos, total } = await trabajosAbiertos({ servicio, estado_mx: estado, situacion, material, q, limit: POR_PAGINA, offset: (pagina - 1) * POR_PAGINA })
+  const filtrado = Boolean(servicio || estado || material || q || situacion !== "abiertas")
+  const paginas = Math.max(1, Math.ceil(total / POR_PAGINA))
+  const ligaPagina = (n: number) => {
+    const u = new URLSearchParams()
+    if (servicio) u.set("servicio", servicio)
+    if (estado) u.set("estado", estado)
+    if (situacion !== "abiertas") u.set("situacion", situacion)
+    if (material) u.set("material", material)
+    if (q) u.set("q", q)
+    if (n > 1) u.set("pagina", String(n))
+    const t = u.toString()
+    return `/trabajos${t ? `?${t}` : ""}`
+  }
+  const nombreSituacion = situacion === "abiertas" ? "abierto" : situacion === "asignadas" ? "con taller" : situacion === "cerradas" ? "cerrado" : ""
 
   return (
     <main className="mx-auto w-full max-w-[1280px] px-4 py-8 lg:px-8">
@@ -63,6 +92,18 @@ export default async function TrabajosPage({
       </header>
 
       <form method="get" className="mb-6 flex flex-wrap items-end gap-3">
+        <label className="flex min-w-[220px] flex-1 flex-col gap-1 text-sm font-semibold text-[#142033]">
+          <TS>Buscar</TS>
+          <input name="q" defaultValue={q || ""} placeholder='Ej. "letrero", "Puebla", "HET-00009"' className="h-10 rounded-lg border border-[#D9D5C9] bg-white px-3 font-normal" />
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-semibold text-[#142033]">
+          <TS>Situación</TS>
+          <select name="situacion" defaultValue={situacion} className="h-10 rounded-lg border border-[#D9D5C9] bg-white px-3 font-normal">
+            {SITUACIONES.map(([k, l]) => (
+              <option key={k} value={k}>{l}</option>
+            ))}
+          </select>
+        </label>
         <label className="flex flex-col gap-1 text-sm font-semibold text-[#142033]">
           <TS>Servicio</TS>
           <select name="servicio" defaultValue={servicio || ""} className="h-10 rounded-lg border border-[#D9D5C9] bg-white px-3 font-normal">
@@ -81,6 +122,10 @@ export default async function TrabajosPage({
             ))}
           </select>
         </label>
+        <label className="flex flex-col gap-1 text-sm font-semibold text-[#142033]">
+          <TS>Material</TS>
+          <input name="material" defaultValue={material || ""} placeholder="MDF, acrílico, acero…" className="h-10 w-[170px] rounded-lg border border-[#D9D5C9] bg-white px-3 font-normal" />
+        </label>
         <button type="submit" className="h-10 rounded-lg bg-[#142033] px-5 font-semibold text-white">
           <TS>Filtrar</TS>
         </button>
@@ -90,7 +135,7 @@ export default async function TrabajosPage({
           </LocalizedClientLink>
         )}
         <span className="ml-auto self-center text-sm text-[#6B675C]">
-          <TS>{total === 1 ? "1 trabajo abierto" : `${total} trabajos abiertos`}</TS>
+          <TS>{total === 1 ? `1 trabajo${nombreSituacion ? ` ${nombreSituacion}` : ""}` : `${total} trabajos${nombreSituacion ? ` ${nombreSituacion}s` : ""}`}</TS>
         </span>
       </form>
 
@@ -100,10 +145,26 @@ export default async function TrabajosPage({
             <TarjetaTrabajo key={t.folio} trabajo={t} />
           ))}
         </div>
-      ) : (
+      ) : null}
+      {trabajos.length > 0 && paginas > 1 && (
+        <nav aria-label="Páginas" className="mt-6 flex items-center justify-center gap-3 text-sm font-semibold">
+          {pagina > 1 && (
+            <LocalizedClientLink href={ligaPagina(pagina - 1)} className="rounded-lg border border-[#D9D5C9] bg-white px-4 py-2 text-[#142033]">
+              <TS>← Anteriores</TS>
+            </LocalizedClientLink>
+          )}
+          <span className="text-[#6B675C]"><TS>Página</TS> <TS>{pagina}</TS> <TS>de</TS> <TS>{paginas}</TS></span>
+          {pagina < paginas && (
+            <LocalizedClientLink href={ligaPagina(pagina + 1)} className="rounded-lg border border-[#D9D5C9] bg-white px-4 py-2 text-[#142033]">
+              <TS>Siguientes →</TS>
+            </LocalizedClientLink>
+          )}
+        </nav>
+      )}
+      {trabajos.length ? null : (
         <div className="rounded-2xl border border-[#E7E4DC] bg-white p-8 text-center">
           <p className="font-bold text-[#142033]">
-            <TS>{filtrado ? "No hay trabajos abiertos con ese filtro." : "Ahora mismo no hay trabajos abiertos."}</TS>
+            <TS>{filtrado ? "No hay trabajos con esos filtros." : "Ahora mismo no hay trabajos abiertos."}</TS>
           </p>
           <p className="mt-1 text-sm text-[#6B675C]">
             <TS>¿Necesitas fabricar algo? Publícalo y los talleres te mandan propuestas en días.</TS>
