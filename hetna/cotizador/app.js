@@ -50,7 +50,12 @@
   let conf = inicial();
   try {
     const g = JSON.parse(localStorage.getItem("hetna-cotizador") || "null");
-    if (g && g.tarifas) conf = { ...inicial(), ...g, taller: { ...inicial().taller, ...g.taller }, costos: { ...DATOS.costos, ...g.costos } };
+    if (g && g.tarifas) {
+      const base = inicial();
+      // Servicio por servicio: así un servicio nuevo (los oficios, 5 dic 2026) aparece aunque ya hubiera tarifas guardadas
+      conf = { ...base, ...g, taller: { ...base.taller, ...g.taller }, costos: { ...DATOS.costos, ...g.costos },
+        tarifas: Object.fromEntries(Object.entries(base.tarifas).map(([k, v]) => [k, { ...v, ...(g.tarifas[k] || {}) }])) };
+    }
   } catch (e) { /* sin almacenamiento: se trabaja en memoria */ }
   let tGuardar = null;
   const guardarConf = () => {
@@ -88,7 +93,8 @@
   const serviciosVisibles = () => {
     const tipoArchivo = st.medidas?.tipo;
     const lista = tipoArchivo === "2d" ? SERV_2D : tipoArchivo === "3d" ? SERV_3D : DATOS.servicios.map((s) => s.clave);
-    return DATOS.servicios.filter((s) => lista.includes(s.clave));
+    // Los oficios (albañilería, talla, soldadura…) se cotizan con o sin plano: siempre a la mano
+    return DATOS.servicios.filter((s) => lista.includes(s.clave) || s.oficio);
   };
   const sugerido = () => (st.medidas?.tipo === "3d" ? "impresion_3d" : st.medidas?.tipo === "2d" ? "laser_co2" : null);
   const tiposVisibles = () => {
@@ -518,9 +524,9 @@
     $("campos-medidas").innerHTML = nec.map((k) => {
       const v = st.campos[k] ?? "";
       const desdeArchivo = st.camposArchivo[k] !== undefined && Math.abs(num(st.camposArchivo[k]) - num(v)) < 1e-9;
-      return `<div class="campo"><label for="c-${k}">${CAMPOS[k][0]}</label><input id="c-${k}" data-campo="${k}" type="number" min="0" step="${CAMPOS[k][1]}" inputmode="decimal" value="${v === "" ? "" : Math.round(num(v) * 100) / 100}">${desdeArchivo ? '<span class="del-archivo">Leído del archivo</span>' : ""}</div>`;
+      return `<div class="campo"><label for="c-${k}">${(t && t.etq && t.etq[k]) || CAMPOS[k][0]}</label><input id="c-${k}" data-campo="${k}" type="number" min="0" step="${CAMPOS[k][1]}" inputmode="decimal" value="${v === "" ? "" : Math.round(num(v) * 100) / 100}">${desdeArchivo ? '<span class="del-archivo">Leído del archivo</span>' : ""}</div>`;
     }).join("");
-    $("bloque-material").hidden = !servicio() || ["diseno", "impresion_3d"].includes(servicio().clave) || t?.f === "por_hora";
+    $("bloque-material").hidden = !servicio() || ["diseno", "impresion_3d"].includes(servicio().clave) || t?.f === "por_hora" || !!servicio().oficio;
     pintarInfoMaterial();
   };
 
@@ -576,10 +582,27 @@
     else $("mat-info").innerHTML = `${esc(grupo)} a ${dinero(precio)}/m² × ${fmt(area, 3)} m² por pieza, más 15% de merma.`;
   };
 
+  // Oficios (5 dic 2026): vienen con tarifas en 0 para que cada artesano ponga las
+  // suyas. Mientras falte la de este tipo de trabajo no se calcula: el motor usaría
+  // un precio de respaldo que no es del artesano.
+  const TARIFA_DE_FORMULA = { por_area: "tarifa_m2_normal", por_hora: "tarifa_hora", por_metro: "tarifa_metro", por_pieza: "tarifa_pieza" };
+  const faltaTarifaOficio = () => {
+    const s = servicio(), t = tipo();
+    if (!s || !t || !s.oficio) return null;
+    const k = TARIFA_DE_FORMULA[t.f];
+    if (!k) return null;
+    return num((conf.tarifas[s.clave] || {})[k]) > 0 ? null : (s.etiquetas[k] || k);
+  };
+
   // ---------- Calculo con el motor de Vlado ----------
   const calcular = () => {
     const s = servicio(), t = tipo();
     if (!s || !t) return;
+    if (faltaTarifaOficio()) {
+      st.resultado = null;
+      pintarPrecio(null, { cantidad: st.cantidad });
+      return;
+    }
     if (!enProyecto()) {
       const p = paramsDe(st, st.cantidad);
       let r;
@@ -611,7 +634,7 @@
     const costos = { ...conf.costos, get costoHoraTotal() { return this.costoHoraTaller + this.costoHoraMaquina + this.costoHoraOperador; } };
     const { grupo, precio } = precioMaterial();
     const areaPieza = (num(o.campos.largo) * num(o.campos.ancho)) / 10000;
-    const usaMaterial = !["diseno", "impresion_3d"].includes(s.clave) && t.f !== "por_hora";
+    const usaMaterial = !["diseno", "impresion_3d"].includes(s.clave) && t.f !== "por_hora" && !s.oficio;
     const tipoLaser = /corte/i.test(t.n) && /grab/i.test(t.n) ? "ambos" : /grab/i.test(t.n) ? "grabado" : "corte";
     const matPlasma = /inox/i.test(st.material) ? "inox" : /alumin/i.test(st.material) ? "aluminio" : "acero_negro";
     const acabado = (s.acabados || [])[st.acabadoIdx];
@@ -676,7 +699,10 @@
     $("precio-nota").textContent = st.iva ? "con IVA" : "sin IVA";
     if (!r || !(r.pvRecomendado > 0)) {
       $("opciones").innerHTML = "";
-      $("aviso-precio").innerHTML = `<div class="aviso">Faltan datos para calcular: revisa las medidas${tipo()?.f === "precio_fijo" ? " o el precio por pieza" : ""}.</div>`;
+      const falta = faltaTarifaOficio();
+      $("aviso-precio").innerHTML = falta
+        ? `<div class="aviso">Antes de cotizar pon tus precios: falta <b>${esc(falta)}</b> de ${esc(nombreServicio(servicio()))}. Entra a <b>Mi taller → Tarifas por servicio</b>; HETNA no pone precios por ti.</div>`
+        : `<div class="aviso">Faltan datos para calcular: revisa las medidas${tipo()?.f === "precio_fijo" ? " o el precio por pieza" : ""}.</div>`;
       $("kpis").innerHTML = ""; $("desglose").innerHTML = "";
       actualizarMensaje();
       return;
