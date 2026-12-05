@@ -1,7 +1,9 @@
 // Expediente digital de fabricación: el historial completo de un proyecto en
 // una sola página (datos técnicos, archivos, propuesta, responsables, línea de
 // tiempo y entrega). Lo abre el cliente desde su liga o el taller elegido desde
-// su panel. Se imprime o se guarda como PDF desde el navegador.
+// su panel. Se imprime o se guarda como PDF desde el navegador: impreso sale
+// como reporte ejecutivo de una hoja (sin la línea de tiempo completa, demo
+// HET-00009 del 2 dic 2026); en pantalla se ve todo.
 // Backend: packages/api/src/lib/expediente.ts
 import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
@@ -54,6 +56,8 @@ const TRABAJO: [string, string][] = [
   ["tolerancia", "Tolerancia"],
   ["acabado", "Acabado"],
   ["para", "Para cuándo"],
+  ["entrega_en", "Entrega en"],
+  ["archivo_cliente", "Archivo del cliente"],
 ]
 
 export default async function PaginaExpediente({ params }: { params: Promise<{ clave: string }> }) {
@@ -62,7 +66,9 @@ export default async function PaginaExpediente({ params }: { params: Promise<{ c
   if (!e) notFound()
 
   return (
-    <main className="mx-auto w-full max-w-[960px] px-4 pb-16 pt-6 print:max-w-none print:p-0">
+    <main className="mx-auto w-full max-w-[960px] px-4 pb-16 pt-6 print:max-w-none print:p-0 print:text-[11px] print:leading-snug [&_section]:print:mt-2 [&_section]:print:break-inside-avoid [&_section]:print:p-2.5">
+      {/* Hoja carta con márgenes cortos al imprimir */}
+      <style>{`@media print { @page { size: letter; margin: 12mm; } }`}</style>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm font-semibold uppercase tracking-wider text-[#C2560A]"><TS>Expediente digital de fabricación</TS></p>
@@ -81,10 +87,10 @@ export default async function PaginaExpediente({ params }: { params: Promise<{ c
         </div>
       </div>
 
-      <div className="mt-6 grid gap-4 md:grid-cols-3">
+      <div className="mt-6 grid gap-4 md:grid-cols-3 print:mt-3 print:grid-cols-3 print:gap-2">
         <section className="rounded-2xl border border-[#E7E4DC] bg-white p-4 md:col-span-2">
           <h2 className="text-base font-extrabold text-[#142033]"><TS>El trabajo</TS></h2>
-          {e.trabajo.descripcion && <p className="mt-2 whitespace-pre-line text-sm text-[#40403A]"><TS>{e.trabajo.descripcion}</TS></p>}
+          {e.trabajo.descripcion && <p className="mt-2 whitespace-pre-line text-sm text-[#40403A] print:line-clamp-6 print:text-[11px]"><TS>{e.trabajo.descripcion}</TS></p>}
           <dl className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
             {TRABAJO.filter(([k]) => e.trabajo[k]).map(([k, l]) => (
               <div key={k}>
@@ -93,6 +99,12 @@ export default async function PaginaExpediente({ params }: { params: Promise<{ c
               </div>
             ))}
           </dl>
+          {e.trabajo.personalizacion && (
+            <div className="mt-3 rounded-xl bg-[#FFF8F1] p-3 text-sm print:p-2">
+              <p className="font-semibold text-[#C2560A]"><TS>Grabado o personalización</TS></p>
+              <p className="mt-1 whitespace-pre-line text-[#142033]"><TS>{e.trabajo.personalizacion}</TS></p>
+            </div>
+          )}
         </section>
         <section className="rounded-2xl border border-[#E7E4DC] bg-white p-4">
           <h2 className="text-base font-extrabold text-[#142033]"><TS>Responsables</TS></h2>
@@ -164,23 +176,33 @@ export default async function PaginaExpediente({ params }: { params: Promise<{ c
                 <th className="py-1 pr-2 font-normal"><TS>Archivo</TS></th>
                 <th className="py-1 pr-2 font-normal"><TS>De</TS></th>
                 <th className="py-1 pr-2 font-normal"><TS>Fecha</TS></th>
-                <th className="py-1 font-normal"><TS>Huella</TS></th>
+                <th className="py-1 font-normal print:hidden"><TS>Huella</TS></th>
               </tr>
             </thead>
             <tbody>
               {e.archivos.map((a, i) => (
                 <tr key={i} className="border-t border-[#E7E4DC]">
                   <td className="py-1.5 pr-2 text-[#142033]">
-                    <TS>{a.nombre}</TS> <span className="text-[#6B675C]">({peso(a.tamano)})</span>
+                    {a.url ? (
+                      <a href={a.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#C2560A] underline print:text-[#142033] print:no-underline">
+                        <TS>{a.nombre}</TS>
+                      </a>
+                    ) : (
+                      <TS>{a.nombre}</TS>
+                    )}{" "}
+                    <span className="text-[#6B675C]">({peso(a.tamano)})</span>
                     {a.borrado && <span className="ml-1 text-xs text-[#B3261E]"><TS>borrado</TS></span>}
                   </td>
                   <td className="py-1.5 pr-2 text-[#40403A]"><TS>{a.de}</TS></td>
                   <td className="py-1.5 pr-2 text-[#40403A]">{fecha(a.fecha, false)}</td>
-                  <td className="py-1.5 font-mono text-xs text-[#6B675C]"><TS>{a.huella || "—"}</TS></td>
+                  <td className="py-1.5 font-mono text-xs text-[#6B675C] print:hidden"><TS>{a.huella || "—"}</TS></td>
                 </tr>
               ))}
             </tbody>
           </table>
+        )}
+        {e.visor === "taller" && e.archivos.some((a) => a.url) && (
+          <p className="mt-2 text-xs text-[#6B675C] print:hidden"><TS>Toca el nombre para descargar. Las ligas duran 1 hora; si vence, vuelve a abrir el expediente desde tu panel.</TS></p>
         )}
         {e.visor === "cliente" && e.archivos.some((a) => !a.borrado) && (
           <p className="mt-2 text-xs text-[#6B675C] print:hidden"><TS>Las descargas de tus archivos aparecen en la línea de tiempo.</TS></p>
@@ -196,7 +218,20 @@ export default async function PaginaExpediente({ params }: { params: Promise<{ c
         </section>
       )}
 
-      <section className="mt-4 rounded-2xl border border-[#E7E4DC] bg-white p-4">
+      {/* Impreso: sólo los últimos movimientos (reporte de una hoja) */}
+      <section className="mt-4 hidden rounded-2xl border border-[#E7E4DC] bg-white p-4 print:block">
+        <h2 className="text-base font-extrabold text-[#142033]"><TS>Últimos movimientos</TS></h2>
+        <ul className="mt-1 grid gap-0.5">
+          {e.linea.slice(-5).map((s, i) => (
+            <li key={i} className="truncate">
+              <span className="text-[#6B675C]">{fecha(s.fecha)} · <TS>{s.quien}</TS>:</span> <TS>{s.texto}</TS>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-1 text-[#6B675C]"><TS>Historial completo:</TS> <TS>{e.linea.length}</TS> <TS>movimientos en hetnacnc.com</TS></p>
+      </section>
+
+      <section className="mt-4 rounded-2xl border border-[#E7E4DC] bg-white p-4 print:hidden">
         <h2 className="text-base font-extrabold text-[#142033]"><TS>Línea de tiempo</TS></h2>
         <ol className="mt-3 grid gap-2.5">
           {e.linea.map((s, i) => (
@@ -211,7 +246,7 @@ export default async function PaginaExpediente({ params }: { params: Promise<{ c
         </ol>
       </section>
 
-      <p className="mt-6 text-xs text-[#6B675C]">
+      <p className="mt-6 text-xs text-[#6B675C] print:mt-2 print:text-[9px]">
         <TS>Generado el</TS> {fecha(e.generado)} <TS>por HETNA CNC. Huella del expediente:</TS> <span className="break-all font-mono"><TS>{e.huella}</TS></span><TS>. Si dos copias tienen la misma
         huella, dicen lo mismo.</TS>
       </p>
