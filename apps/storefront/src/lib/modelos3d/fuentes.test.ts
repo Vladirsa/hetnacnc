@@ -4,7 +4,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { enIngles, licenciaComercial, quitarFueraDeTema, leerPolyHaven, leerSketchfab, ligasExternas, limpiarConsulta, mezclar } from "./fuentes"
+import { conPalabra, enIngles, licenciaComercial, quitarFueraDeTema, leerPolyHaven, leerSketchfab, ligasExternas, limpiarConsulta, mezclar } from "./fuentes"
 
 const SKETCHFAB = {
   results: [
@@ -97,4 +97,31 @@ test("quita armas y equipo táctico, salvo que se busquen", () => {
   assert.equal(quitarFueraDeTema(m, ["pistola de juguete"]).length, 8)
   // "desarmador" no es una búsqueda de armas
   assert.equal(quitarFueraDeTema(m, ["desarmador"]).length, 4)
+})
+
+test("de la búsqueda en español sólo quedan los que traen la palabra completa", () => {
+  const base = leerSketchfab(SKETCHFAB)[0]
+  const m = ["15 - Engrane Diente Exterior", "Engraved Sword", "Engranes rectos", "1911A1 Engraved", "Mechanical Howitzer"].map((titulo, i) => ({ ...base, id: String(i), titulo }))
+  assert.deepEqual(conPalabra(m, "engrane").map((x) => x.titulo), ["15 - Engrane Diente Exterior", "Engranes rectos"])
+  assert.deepEqual(quitarFueraDeTema(m, ["engrane", "mechanical gear"]).map((x) => x.titulo), ["15 - Engrane Diente Exterior", "Engraved Sword", "Engranes rectos"])
+})
+
+test("conPalabra: varias palabras, acentos, relleno y entradas raras", () => {
+  const base = leerSketchfab(SKETCHFAB)[0]
+  const m = ["Soporte para Celular", "Piñón 20T", "Macetas", "Lámpara", "Titanic 1911", "Engraved"].map((titulo, i) => ({ ...base, id: String(i), titulo }))
+  const t = (q: string) => conPalabra(m, q).map((x) => x.titulo)
+  assert.deepEqual(t("soporte para celular"), ["Soporte para Celular"]) // "para" no cuenta
+  assert.deepEqual(t("piñón"), ["Piñón 20T"])
+  assert.deepEqual(t("maceta grande"), ["Macetas"])
+  assert.deepEqual(t("engrane."), []) // el punto del final no rompe la búsqueda
+  assert.equal(t("ab").length, m.length) // sin palabras de 3 letras: no filtra
+  assert.doesNotThrow(() => conPalabra(m, "(( [a] *"))
+})
+
+test("armas: los términos nuevos se pueden buscar a propósito; los modelos históricos se quedan", () => {
+  const base = leerSketchfab(SKETCHFAB)[0]
+  const m = ["Colt Revolver", "Glock 19", "Titanic 1911", "Colt 1911A1"].map((titulo, i) => ({ ...base, id: String(i), titulo }))
+  assert.deepEqual(quitarFueraDeTema(m, ["barco"]).map((x) => x.titulo), ["Titanic 1911"])
+  assert.equal(quitarFueraDeTema(m, ["revolver"]).length, 4)
+  assert.equal(quitarFueraDeTema(m, ["cañón"]).length, 4)
 })

@@ -209,11 +209,28 @@ export function leerPolyHaven(json: unknown, consultas: string[], max = 12): Mod
 // Armas y equipo táctico: se cuelan por palabras con doble sentido ("gear" también es "equipo"). Se quitan, salvo
 // que la búsqueda sea justo de eso.
 // (no "gun" de herramientas: soporte de pistola de silicón, de calor, de clavos…)
-const FUERA_DE_TEMA = /\b(tactical|weapons?|rifles?|sniper|awp|mauser|ak-?47|grenades?)\b|(?<!\b(?:glue|heat|nail|caulk|spray|grease|nerf|hot|caulking) )\bguns?\b/i
-const BUSCA_ARMAS = /\b(armas?|pistolas?|rifles?|militar(?:es)?|soldados?|granadas?|weapons?|guns?|tactical)\b/
+const FUERA_DE_TEMA = /\b(tactical|weapons?|rifles?|sniper|awp|mauser|ak-?47|grenades?|howitzers?|cannons?|revolvers?|glock|1911a1)\b|(?<!\b(?:glue|heat|nail|caulk|spray|grease|nerf|hot|caulking) )\bguns?\b/i
+const BUSCA_ARMAS = /\b(armas?|pistolas?|rifles?|militar(?:es)?|soldados?|granadas?|weapons?|guns?|tactical|revolver(?:es|s)?|glock|canon(?:es)?|cannons?|obus(?:es)?|howitzers?)\b/
 export function quitarFueraDeTema(modelos: Modelo[], consultas: string[]): Modelo[] {
-  if (consultas.some((q) => BUSCA_ARMAS.test(q))) return modelos
+  if (consultas.some((q) => BUSCA_ARMAS.test(sinAcentos(q)))) return modelos
   return modelos.filter((m) => !FUERA_DE_TEMA.test(m.titulo))
+}
+
+// Sketchfab busca "parecido": con "engrane" trae "Engraved Sword". Cuando la palabra tiene traducción
+// (ya se buscó en inglés), de la búsqueda en español sólo se quedan los modelos cuyo título trae la
+// palabra completa (o su plural).
+// (palabras de relleno que no dicen qué es el modelo)
+const RELLENO = new Set(["para", "con", "los", "las", "del", "una", "uno", "por", "sin"])
+export function conPalabra(modelos: Modelo[], consulta: string): Modelo[] {
+  const palabras = sinAcentos(consulta)
+    .split(" ")
+    .map((p) => p.replace(/^[.\-]+|[.\-]+$/g, ""))
+    .filter((p) => p.length >= 3 && !RELLENO.has(p))
+  if (!palabras.length) return modelos
+  const lista = palabras.map((p) => p.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&")).join("|")
+  // (fronteras Unicode: \b sólo entiende letras ASCII)
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(${lista})(s|es)?(?![\\p{L}\\p{N}])`, "u")
+  return modelos.filter((m) => re.test(sinAcentos(m.titulo)))
 }
 
 // Junta resultados sin repetir, alternando fuentes para que ninguna tape a la otra
