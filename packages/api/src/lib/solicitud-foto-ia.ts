@@ -15,7 +15,7 @@ export const MEDIOS_FOTO = ["image/jpeg", "image/png", "image/webp", "image/gif"
 export type MedioFoto = (typeof MEDIOS_FOTO)[number]
 
 // Mismas listas que el formulario (apps/storefront: lib/trabajos/servicios.ts y lib/fabricacion/opciones.ts)
-export const PROCESOS = ["Corte CNC", "Corte láser", "Corte plasma", "Grabado", "Fresado de madera", "Fresado de metal", "Maquinado", "Impresión 3D", "Diseño CAD/CAM", "Otro"] as const
+export const PROCESOS = ["Corte CNC", "Corte láser", "Corte plasma", "Grabado", "Fresado de madera", "Fresado de metal", "Maquinado", "Impresión 3D", "Diseño CAD/CAM", "Carpintería", "Herrería", "Talla en madera", "Albañilería", "Maquinado convencional (torno y fresa)", "Soldadura", "Cantería", "Tapicería", "Artesanías por encargo", "Otro"] as const
 export const ACABADOS = ["Sin acabado (tal como sale de la máquina)", "Lijado", "Pintura o barniz", "Pintura electrostática", "Anodizado / galvanizado", "Doblez de lámina", "Roscado / machuelado", "Grabado (láser o fresa)", "Soldadura", "Ensamble", "No sé, que me recomienden"] as const
 
 export type LecturaFoto = {

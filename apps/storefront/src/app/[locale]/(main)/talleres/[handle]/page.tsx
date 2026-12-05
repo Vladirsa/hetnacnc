@@ -137,6 +137,17 @@ export default async function MiniSitioTaller({ params, searchParams }: Props) {
               </ul>
             )}
             {p.lema && <p className="mt-0.5 text-[#40403A]"><TS>{p.lema}</TS></p>}
+            {/* Artesanos y oficios (2 dic 2026) */}
+            {(p.tipo_cuenta === "artesano" || (p.oficios && p.oficios.length > 0)) && (
+              <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Oficios">
+                {p.tipo_cuenta === "artesano" && (
+                  <li className="rounded-full bg-[#7A4A1E] px-3 py-1 text-xs font-bold text-white"><TS>🛠️ Artesano</TS></li>
+                )}
+                {(p.oficios || []).map((o) => (
+                  <li key={o} className="rounded-full border border-[#E2CDB4] bg-[#FBF5EC] px-3 py-1 text-xs font-semibold text-[#7A4A1E]"><TS>{o}</TS></li>
+                ))}
+              </ul>
+            )}
             {p.marcas && p.marcas.length > 0 && <p className="mt-1 text-sm text-[#40403A]"><b><TS>Marcas que distribuye:</TS></b> <TS>{p.marcas.join(", ")}</TS></p>}
             <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-[#6B675C]">
               {donde && <span>📍 <TS>{donde}</TS></span>}

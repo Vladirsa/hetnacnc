@@ -2,7 +2,10 @@
 // lista para el formulario y para los filtros del tablero de trabajos: el
 // backend compara el texto literal contra el perfil de cada taller, así que
 // si las dos listas se separan, un filtro deja de encontrar nada.
-export const SERVICIOS_SOLICITUD = [
+// Los servicios de oficio (carpintería, herrería…) salen de lib/hetna/oficios.ts.
+import { SERVICIOS_OFICIO } from "@/lib/hetna/oficios"
+
+export const SERVICIOS_SOLICITUD: string[] = [
   "Corte CNC",
   "Corte láser",
   "Corte plasma",
@@ -12,5 +15,6 @@ export const SERVICIOS_SOLICITUD = [
   "Maquinado",
   "Impresión 3D",
   "Diseño CAD/CAM",
+  ...SERVICIOS_OFICIO,
   "Otro",
 ]

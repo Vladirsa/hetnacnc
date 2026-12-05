@@ -360,8 +360,9 @@ export async function explorar(locale: string, sp: URLSearchParams): Promise<Res
       {
         clave: "cuenta",
         elegidos: valores(sp, "cuenta"),
-        cumple: (t, v) => (t.perfil.tipo_cuenta === "ambos" ? true : (t.perfil.tipo_cuenta ?? "taller") === v),
+        cumple: (t, v) => (t.perfil.tipo_cuenta === "ambos" ? v !== "artesano" : (t.perfil.tipo_cuenta ?? "taller") === v),
       },
+      { clave: "oficio", elegidos: valores(sp, "oficio"), cumple: (t, v) => (t.perfil.oficios || []).some((o) => slug(o) === v) },
     ]
     const chips = grupo("maquina", "Tipo de máquina", talleresVisibles, filtrosT, (t) => [...maquinasDeTaller(t)].map((m) => [m, nombreTipoMaquina(m) || m]))
     const grupos = [
@@ -370,8 +371,11 @@ export async function explorar(locale: string, sp: URLSearchParams): Promise<Res
       grupo("cuenta", "Tipo de cuenta", talleresVisibles, filtrosT, (t) =>
         t.perfil.tipo_cuenta === "ambos"
           ? [["taller", "Taller (fabrica)"], ["proveedor", "Proveedor (vende)"]]
-          : [[t.perfil.tipo_cuenta === "proveedor" ? "proveedor" : "taller", t.perfil.tipo_cuenta === "proveedor" ? "Proveedor (vende)" : "Taller (fabrica)"]]
+          : t.perfil.tipo_cuenta === "artesano"
+            ? [["artesano", "Artesano u oficio"]]
+            : [[t.perfil.tipo_cuenta === "proveedor" ? "proveedor" : "taller", t.perfil.tipo_cuenta === "proveedor" ? "Proveedor (vende)" : "Taller (fabrica)"]]
       ),
+      grupo("oficio", "Oficio", talleresVisibles, filtrosT, (t) => (t.perfil.oficios || []).map((o) => [slug(o), o] as [string, string])),
     ].filter(util)
     const lista = talleresVisibles
       .filter((t) => cumpleTodos(t, filtrosT))

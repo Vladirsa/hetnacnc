@@ -45,10 +45,12 @@ export function faltantesPerfil(perfil) {
   const p = perfil || {}
   const falta = []
   if (!texto(p.estado) || !texto(p.ciudad)) falta.push("estado y ciudad")
-  if (p.tipo_cuenta !== "proveedor" && !(Array.isArray(p.maquinas) && p.maquinas.length)) falta.push("máquinas")
+  // Proveedores y artesanos (oficio) no necesitan máquinas CNC ni ficha técnica
+  const fabricaCnc = p.tipo_cuenta !== "proveedor" && p.tipo_cuenta !== "artesano"
+  if (fabricaCnc && !(Array.isArray(p.maquinas) && p.maquinas.length)) falta.push("máquinas")
   if (!(Array.isArray(p.materiales) && p.materiales.length)) falta.push("materiales que trabajas")
   if (!["si", "no"].includes(p.factura)) falta.push("si emites factura")
-  if (p.tipo_cuenta !== "proveedor" && !tieneFicha(p.tecnica)) falta.push("ficha técnica")
+  if (fabricaCnc && !tieneFicha(p.tecnica)) falta.push("ficha técnica")
   return falta
 }
 
