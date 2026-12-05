@@ -14,7 +14,7 @@
 // si dos copias impresas tienen la misma huella, dicen lo mismo.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto"
 
-import { T_ACCESO_ARCHIVO } from "./archivo-acceso"
+import { T_ACCESO_ARCHIVO, ligaArchivo } from "./archivo-acceso"
 import { T_SUBIDA } from "./archivo-seguro"
 import { T_PROPUESTA, T_SOLICITUD, folioTexto, ocultarContacto } from "./licitacion"
 import { T_PAGO } from "./licitacion-cobro"
@@ -122,6 +122,9 @@ export async function armarExpediente(knex: any, s: any, visor: Visor) {
       material: t.material || null,
       cantidad: t.cantidad || null,
       medidas: t.medidas || t.medidas_archivo || null,
+      personalizacion: t.personalizacion ? corto(t.personalizacion, 600) : null,
+      archivo_cliente: t.tiene_archivo || null,
+      entrega_en: [t.ciudad, t.estado_mx, t.cp && `CP ${t.cp}`].filter(Boolean).join(", ") || null,
       tolerancia: t.tolerancia || null,
       acabado: t.acabado || null,
       para: t.fecha || null,
@@ -149,7 +152,22 @@ export async function armarExpediente(knex: any, s: any, visor: Visor) {
     linea,
   }
   const huella = createHash("sha256").update(JSON.stringify(cuerpo)).digest("hex")
-  return { ...cuerpo, visor: visor.tipo, huella, generado: new Date().toISOString() }
+  // Taller elegido: ligas de 1 hora para bajar los archivos del cliente desde el
+  // expediente (fuera de la huella: cambian en cada vista). Demo HET-00009.
+  const ligas: Record<string, string> = {}
+  if (visor.tipo === "taller" && elegida?.seller_id === visor.sellerId) {
+    for (const a of (t.archivos || []) as any[]) {
+      const url = a?.clave ? ligaArchivo({ s: s.id, k: a.clave, a: "taller", i: visor.sellerId }) : null
+      if (url) ligas[a.nombre] = url
+    }
+  }
+  return {
+    ...cuerpo,
+    archivos: archivos.map((a) => ({ ...a, url: !a.borrado && a.de === "Cliente" ? ligas[a.nombre] || null : null })),
+    visor: visor.tipo,
+    huella,
+    generado: new Date().toISOString(),
+  }
 }
 
 // ---------- Liga firmada para el taller elegido ----------
