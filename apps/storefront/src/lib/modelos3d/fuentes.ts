@@ -221,16 +221,30 @@ export function quitarFueraDeTema(modelos: Modelo[], consultas: string[]): Model
 // palabra completa (o su plural).
 // (palabras de relleno que no dicen qué es el modelo)
 const RELLENO = new Set(["para", "con", "los", "las", "del", "una", "uno", "por", "sin"])
+// Con varias palabras se exigen todas ("soporte celular" no deja pasar "Pared Celular", y "phone stand"
+// no deja pasar "Katana Stand" ni "Payphone").
 export function conPalabra(modelos: Modelo[], consulta: string): Modelo[] {
   const palabras = sinAcentos(consulta)
     .split(" ")
     .map((p) => p.replace(/^[.\-]+|[.\-]+$/g, ""))
     .filter((p) => p.length >= 3 && !RELLENO.has(p))
   if (!palabras.length) return modelos
-  const lista = palabras.map((p) => p.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&")).join("|")
   // (fronteras Unicode: \b sólo entiende letras ASCII)
-  const re = new RegExp(`(?<![\\p{L}\\p{N}])(${lista})(s|es)?(?![\\p{L}\\p{N}])`, "u")
-  return modelos.filter((m) => re.test(sinAcentos(m.titulo)))
+  const res = palabras.map((p) => new RegExp(`(?<![\\p{L}\\p{N}])${p.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&")}(s|es)?(?![\\p{L}\\p{N}])`, "u"))
+  return modelos.filter((m) => {
+    const t = sinAcentos(m.titulo)
+    return res.every((re) => re.test(t))
+  })
+}
+
+// Para filtrar los resultados en inglés sólo cuentan las palabras traducidas ("maceta grande" →
+// "planter grande": se exige "planter", no "grande"), y de las traducciones con palabras de apoyo
+// ("mechanical gear" encuentra mejores engranes) sólo la que dice qué es
+const CLAVE_INGLES: Record<string, string> = { "mechanical gear": "gear", "mechanical gears": "gear" }
+export function claveIngles(ingles: string, consulta = ""): string {
+  const originales = new Set(sinAcentos(consulta).split(" "))
+  const traducidas = ingles.split(" ").filter((p) => !originales.has(p)).join(" ")
+  return CLAVE_INGLES[traducidas] || traducidas || ingles
 }
 
 // Junta resultados sin repetir, alternando fuentes para que ninguna tape a la otra
