@@ -3,7 +3,7 @@ import "server-only"
 // Buscador de modelos 3D gratis (sólo servidor): pregunta a Sketchfab y Poly Haven en paralelo, cada
 // una con su tiempo límite, y guarda las respuestas (una búsqueda repetida no vuelve a salir a la red):
 // la lista de Poly Haven en la caché de Next y las búsquedas de Sketchfab en memoria, con tope. Si una fuente falla o tarda, se muestran las demás.
-import { type Modelo, conPalabra, enIngles, leerPolyHaven, leerSketchfab, mezclar, quitarFueraDeTema } from "./fuentes"
+import { type Modelo, claveIngles, conPalabra, enIngles, leerPolyHaven, leerSketchfab, mezclar, quitarFueraDeTema } from "./fuentes"
 
 // Poly Haven pide un User-Agent propio que identifique al programa
 const CABECERAS = { "User-Agent": "HETNA-Modelos3D/1.0 (+https://hetnacnc.com/mx/modelos-3d-gratis)", Accept: "application/json" }
@@ -41,7 +41,8 @@ async function polyHaven(consultas: string[]): Promise<Modelo[]> {
 
 export type ResultadoBusqueda = { consulta: string; enIngles: string | null; modelos: Modelo[]; fallaron: string[] }
 
-// En español: si ya se buscó en inglés, sólo los que traen la palabra (Sketchfab busca "parecido")
+// En español: si ya se buscó en inglés, sólo los que traen todas las palabras (Sketchfab busca
+// "parecido"). La rama en inglés se filtra con claveIngles al armar los pedidos.
 async function sketchfabEnEspanol(consulta: string, yaEnIngles: boolean): Promise<Modelo[]> {
   const m = await sketchfab(consulta)
   return yaEnIngles ? conPalabra(m, consulta) : m
@@ -53,7 +54,7 @@ export async function buscarModelos(consulta: string): Promise<ResultadoBusqueda
   // en el orden en que se muestran: en inglés primero (más y mejores resultados), luego en español,
   // luego Poly Haven
   const pedidos: { fuente: string; p: Promise<Modelo[]> }[] = [
-    ...(ingles ? [{ fuente: "Sketchfab", p: sketchfab(ingles) }] : []),
+    ...(ingles ? [{ fuente: "Sketchfab", p: sketchfab(ingles).then((m) => conPalabra(m, claveIngles(ingles, consulta))) }] : []),
     { fuente: "Sketchfab", p: sketchfabEnEspanol(consulta, !!ingles) },
     { fuente: "Poly Haven", p: polyHaven(ingles ? [consulta, ingles] : [consulta]) },
   ]

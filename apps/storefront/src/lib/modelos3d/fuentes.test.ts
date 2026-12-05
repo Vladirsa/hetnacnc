@@ -4,7 +4,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { conPalabra, enIngles, licenciaComercial, quitarFueraDeTema, leerPolyHaven, leerSketchfab, ligasExternas, limpiarConsulta, mezclar } from "./fuentes"
+import { claveIngles, conPalabra, enIngles, licenciaComercial, quitarFueraDeTema, leerPolyHaven, leerSketchfab, ligasExternas, limpiarConsulta, mezclar } from "./fuentes"
 
 const SKETCHFAB = {
   results: [
@@ -111,11 +111,14 @@ test("conPalabra: varias palabras, acentos, relleno y entradas raras", () => {
   const m = ["Soporte para Celular", "Piñón 20T", "Macetas", "Lámpara", "Titanic 1911", "Engraved"].map((titulo, i) => ({ ...base, id: String(i), titulo }))
   const t = (q: string) => conPalabra(m, q).map((x) => x.titulo)
   assert.deepEqual(t("soporte para celular"), ["Soporte para Celular"]) // "para" no cuenta
+  assert.deepEqual(t("soporte celular grande"), []) // con varias palabras se exigen todas
   assert.deepEqual(t("piñón"), ["Piñón 20T"])
-  assert.deepEqual(t("maceta grande"), ["Macetas"])
+  assert.deepEqual(t("macetas"), ["Macetas"])
+  assert.deepEqual(t("maceta grande"), []) // en español se exigen todas
   assert.deepEqual(t("engrane."), []) // el punto del final no rompe la búsqueda
   assert.equal(t("ab").length, m.length) // sin palabras de 3 letras: no filtra
   assert.doesNotThrow(() => conPalabra(m, "(( [a] *"))
+  assert.doesNotThrow(() => conPalabra(m, "soporte t-rex"))
 })
 
 test("armas: los términos nuevos se pueden buscar a propósito; los modelos históricos se quedan", () => {
@@ -124,4 +127,19 @@ test("armas: los términos nuevos se pueden buscar a propósito; los modelos his
   assert.deepEqual(quitarFueraDeTema(m, ["barco"]).map((x) => x.titulo), ["Titanic 1911"])
   assert.equal(quitarFueraDeTema(m, ["revolver"]).length, 4)
   assert.equal(quitarFueraDeTema(m, ["cañón"]).length, 4)
+})
+
+test("en inglés: todas las palabras de la clave", () => {
+  const base = leerSketchfab(SKETCHFAB)[0]
+  const m = ["Phone Stand V1.0", "Korean Public Payphone 01", "Katana Stand 01", "Classic Nightstand 01", "Monster Phone Stand", "Gear Column", "Vintage Pocket Watch", "Gears"].map((titulo, i) => ({ ...base, id: String(i), titulo }))
+  assert.deepEqual(conPalabra(m, claveIngles("phone stand")).map((x) => x.titulo), ["Phone Stand V1.0", "Monster Phone Stand"])
+  assert.deepEqual(conPalabra(m, claveIngles("mechanical gear", "engrane")).map((x) => x.titulo), ["Gear Column", "Gears"])
+  // sólo cuentan las palabras traducidas: "maceta grande" → "planter grande" exige "planter"
+  assert.equal(claveIngles("planter grande", "maceta grande"), "planter")
+})
+
+test("traducción: nombres del prototipo y puntos en las orillas", () => {
+  assert.equal(enIngles("constructor"), null)
+  assert.equal(enIngles("soporte celular."), "phone stand")
+  assert.equal(claveIngles("stand constructor", "soporte constructor"), "stand")
 })
