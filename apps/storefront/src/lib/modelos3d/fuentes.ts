@@ -137,9 +137,16 @@ const ES_EN: Record<string, string> = {
   mueble: "furniture",
 }
 const sinAcentos = (t: string) => t.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "")
+// (Object.hasOwn: "constructor" y demás nombres del prototipo no son traducciones)
+const traduce = (p: string) => (Object.hasOwn(ES_EN, p) ? ES_EN[p] : undefined)
 export function enIngles(q: string): string | null {
+  // sin puntos ni guiones en las orillas: "soporte celular." es la misma frase
   const base = sinAcentos(q)
-  const r = ES_EN[base] || base.split(" ").map((p) => ES_EN[p] || p).join(" ")
+    .split(" ")
+    .map((p) => p.replace(/^[.\-]+|[.\-]+$/g, ""))
+    .filter(Boolean)
+    .join(" ")
+  const r = traduce(base) || base.split(" ").map((p) => traduce(p) || p).join(" ")
   return r !== base ? r : null
 }
 
@@ -230,7 +237,7 @@ export function conPalabra(modelos: Modelo[], consulta: string): Modelo[] {
     .filter((p) => p.length >= 3 && !RELLENO.has(p))
   if (!palabras.length) return modelos
   // (fronteras Unicode: \b sólo entiende letras ASCII)
-  const res = palabras.map((p) => new RegExp(`(?<![\\p{L}\\p{N}])${p.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&")}(s|es)?(?![\\p{L}\\p{N}])`, "u"))
+  const res = palabras.map((p) => new RegExp(`(?<![\\p{L}\\p{N}])${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(s|es)?(?![\\p{L}\\p{N}])`, "u"))
   return modelos.filter((m) => {
     const t = sinAcentos(m.titulo)
     return res.every((re) => re.test(t))
@@ -244,7 +251,7 @@ const CLAVE_INGLES: Record<string, string> = { "mechanical gear": "gear", "mecha
 export function claveIngles(ingles: string, consulta = ""): string {
   const originales = new Set(sinAcentos(consulta).split(" "))
   const traducidas = ingles.split(" ").filter((p) => !originales.has(p)).join(" ")
-  return CLAVE_INGLES[traducidas] || traducidas || ingles
+  return (Object.hasOwn(CLAVE_INGLES, traducidas) ? CLAVE_INGLES[traducidas] : "") || traducidas || ingles
 }
 
 // Junta resultados sin repetir, alternando fuentes para que ninguna tape a la otra

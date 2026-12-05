@@ -118,6 +118,7 @@ test("conPalabra: varias palabras, acentos, relleno y entradas raras", () => {
   assert.deepEqual(t("engrane."), []) // el punto del final no rompe la búsqueda
   assert.equal(t("ab").length, m.length) // sin palabras de 3 letras: no filtra
   assert.doesNotThrow(() => conPalabra(m, "(( [a] *"))
+  assert.doesNotThrow(() => conPalabra(m, "soporte t-rex"))
 })
 
 test("armas: los términos nuevos se pueden buscar a propósito; los modelos históricos se quedan", () => {
@@ -135,4 +136,10 @@ test("en inglés: todas las palabras de la clave", () => {
   assert.deepEqual(conPalabra(m, claveIngles("mechanical gear", "engrane")).map((x) => x.titulo), ["Gear Column", "Gears"])
   // sólo cuentan las palabras traducidas: "maceta grande" → "planter grande" exige "planter"
   assert.equal(claveIngles("planter grande", "maceta grande"), "planter")
+})
+
+test("traducción: nombres del prototipo y puntos en las orillas", () => {
+  assert.equal(enIngles("constructor"), null)
+  assert.equal(enIngles("soporte celular."), "phone stand")
+  assert.equal(claveIngles("stand constructor", "soporte constructor"), "stand")
 })

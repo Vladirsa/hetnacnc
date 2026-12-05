@@ -41,8 +41,8 @@ async function polyHaven(consultas: string[]): Promise<Modelo[]> {
 
 export type ResultadoBusqueda = { consulta: string; enIngles: string | null; modelos: Modelo[]; fallaron: string[] }
 
-// Sketchfab busca "parecido": de las búsquedas traducidas sólo quedan los modelos que traen las palabras
-// (en inglés, la palabra clave de la traducción; en español, las de la consulta)
+// En español: si ya se buscó en inglés, sólo los que traen todas las palabras (Sketchfab busca
+// "parecido"). La rama en inglés se filtra con claveIngles al armar los pedidos.
 async function sketchfabEnEspanol(consulta: string, yaEnIngles: boolean): Promise<Modelo[]> {
   const m = await sketchfab(consulta)
   return yaEnIngles ? conPalabra(m, consulta) : m
