@@ -143,3 +143,11 @@ test("traducción: nombres del prototipo y puntos en las orillas", () => {
   assert.equal(enIngles("soporte celular."), "phone stand")
   assert.equal(claveIngles("stand constructor", "soporte constructor"), "stand")
 })
+
+test("Poly Haven: palabra completa en el nombre", () => {
+  const poly = {
+    KoreanPublicPayphone_01: { name: "Korean Public Payphone 01", tags: ["telephone"], categories: ["props"] },
+    PhoneStand_01: { name: "Phone Stand 01", tags: [], categories: [] },
+  }
+  assert.deepEqual(leerPolyHaven(poly, ["phone"]).map((x) => x.titulo), ["Phone Stand 01"])
+})

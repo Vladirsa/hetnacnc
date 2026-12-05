@@ -56,7 +56,8 @@ export async function buscarModelos(consulta: string): Promise<ResultadoBusqueda
   const pedidos: { fuente: string; p: Promise<Modelo[]> }[] = [
     ...(ingles ? [{ fuente: "Sketchfab", p: sketchfab(ingles).then((m) => conPalabra(m, claveIngles(ingles, consulta))) }] : []),
     { fuente: "Sketchfab", p: sketchfabEnEspanol(consulta, !!ingles) },
-    { fuente: "Poly Haven", p: polyHaven(ingles ? [consulta, ingles] : [consulta]) },
+    // (Poly Haven también: sólo los que traen todas las palabras traducidas)
+    { fuente: "Poly Haven", p: polyHaven(ingles ? [consulta, ingles] : [consulta]).then((m) => (ingles ? conPalabra(m, claveIngles(ingles, consulta)) : m)) },
   ]
   const r = await Promise.allSettled(pedidos.map((x) => x.p))
   const fallaron = [...new Set(pedidos.filter((_, i) => r[i].status === "rejected").map((x) => x.fuente))]

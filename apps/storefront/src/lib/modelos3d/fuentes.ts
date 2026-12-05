@@ -192,7 +192,8 @@ export function leerPolyHaven(json: unknown, consultas: string[], max = 12): Mod
     const etiquetas = [...(Array.isArray(a.tags) ? a.tags : []), ...(Array.isArray(a.categories) ? a.categories : [])].map((t) => String(t).toLowerCase())
     let puntos = 0
     for (const p of palabras) {
-      if (nombre.includes(p)) puntos += 3
+      // (palabra completa: "phone" no es "payphone")
+      if (new RegExp(`(?<![\\p{L}\\p{N}])${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(s|es)?(?![\\p{L}\\p{N}])`, "u").test(nombre)) puntos += 3
       if (etiquetas.some((t) => t === p || t === p + "s" || t + "s" === p)) puntos += 2
     }
     if (!puntos) continue
