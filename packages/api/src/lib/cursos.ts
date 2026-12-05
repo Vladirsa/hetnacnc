@@ -24,6 +24,7 @@ import { enrollCustomerInCourseWorkflow } from "../workflows/enroll-customer-in-
 import { aprovisionarEnvios, obtenerPerfilDigital } from "./envios-automaticos"
 import { precioEnDolares } from "./publicar-diseno"
 import { CAMPOS_PAGO, pedidoPagado } from "./pago-pedido"
+import { idTiendaHetna, lineaDeVendedor } from "./vendedor-legitimo"
 
 // ---- Video: YouTube / Vimeo ----------------------------------------------
 
@@ -252,7 +253,7 @@ export async function inscribirPorPedido(c: MedusaContainer, orderId: string): P
   const query = c.resolve(ContainerRegistrationKeys.QUERY)
   const { data: pedidos } = await query.graph({
     entity: "order",
-    fields: ["id", "status", ...CAMPOS_PAGO, "customer_id", "items.product_id"],
+    fields: ["id", "status", ...CAMPOS_PAGO, "customer_id", "items.product_id", "items.offer.seller_id"],
     filters: { id: orderId },
   })
   const o = pedidos[0] as any
@@ -262,13 +263,23 @@ export async function inscribirPorPedido(c: MedusaContainer, orderId: string): P
 
   const { data: prods } = await query.graph({
     entity: "product",
-    fields: ["id", "course.id"],
+    fields: ["id", "course.id", "course.seller_id"],
     filters: { id: productIds },
   })
   let n = 0
+  let tienda: string | null | undefined
   for (const p of prods as any[]) {
     const courseId = p?.course?.id
-    if (courseId && (await inscribir(c, o.customer_id, courseId, o.id))) n++
+    if (!courseId) continue
+    // Un curso sin taller (lo publicó HETNA) se vende desde la tienda HETNA
+    const dueno = p.course.seller_id || (tienda === undefined ? (tienda = await idTiendaHetna(c)) : tienda)
+    // La línea debe venir de la oferta del taller que imparte el curso (auditoría run-1)
+    const deSuTaller = ((o.items || []) as any[]).some((i) => i.product_id === p.id && lineaDeVendedor(i, dueno))
+    if (!deSuTaller) {
+      c.resolve(ContainerRegistrationKeys.LOGGER).warn(`[cursos] pedido ${o.id}: el curso ${courseId} no se compró al taller que lo imparte; no se inscribe`)
+      continue
+    }
+    if (await inscribir(c, o.customer_id, courseId, o.id)) n++
   }
   return n
 }
