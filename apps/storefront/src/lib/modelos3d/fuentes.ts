@@ -136,6 +136,11 @@ const ES_EN: Record<string, string> = {
   porta: "holder",
   mueble: "furniture",
 }
+// La palabra completa (o su plural), con fronteras Unicode: \b sólo entiende letras ASCII. Sin escapar el
+// guion: con la bandera u, "\-" fuera de corchetes no es válido.
+function rePalabra(p: string): RegExp {
+  return new RegExp(`(?<![\\p{L}\\p{N}])${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(s|es)?(?![\\p{L}\\p{N}])`, "u")
+}
 const sinAcentos = (t: string) => t.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "")
 // (Object.hasOwn: "constructor" y demás nombres del prototipo no son traducciones)
 const traduce = (p: string) => (Object.hasOwn(ES_EN, p) ? ES_EN[p] : undefined)
@@ -183,17 +188,18 @@ export function leerSketchfab(json: unknown): Modelo[] {
 // No tiene búsqueda por texto: se filtra aquí por nombre, etiquetas y categorías.
 export function leerPolyHaven(json: unknown, consultas: string[], max = 12): Modelo[] {
   if (!json || typeof json !== "object") return []
-  const palabras = consultas.flatMap((q) => q.toLowerCase().split(" ")).filter((p) => p.length >= 3)
+  const palabras = [...new Set(consultas.flatMap((q) => sinAcentos(q).split(" ")).map((p) => p.replace(/^[.\-]+|[.\-]+$/g, "")).filter((p) => p.length >= 3))]
   if (!palabras.length) return []
+  const res = palabras.map(rePalabra)
   const hallados: { m: Modelo; puntos: number }[] = []
   for (const [id, a] of Object.entries(json as Record<string, any>)) {
     if (!/^[A-Za-z0-9_-]{1,80}$/.test(id) || !a) continue
     const nombre = texto(a.name).toLowerCase()
     const etiquetas = [...(Array.isArray(a.tags) ? a.tags : []), ...(Array.isArray(a.categories) ? a.categories : [])].map((t) => String(t).toLowerCase())
     let puntos = 0
-    for (const p of palabras) {
+    for (const [i, p] of palabras.entries()) {
       // (palabra completa: "phone" no es "payphone")
-      if (new RegExp(`(?<![\\p{L}\\p{N}])${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(s|es)?(?![\\p{L}\\p{N}])`, "u").test(nombre)) puntos += 3
+      if (res[i].test(nombre)) puntos += 3
       if (etiquetas.some((t) => t === p || t === p + "s" || t + "s" === p)) puntos += 2
     }
     if (!puntos) continue
@@ -238,7 +244,7 @@ export function conPalabra(modelos: Modelo[], consulta: string): Modelo[] {
     .filter((p) => p.length >= 3 && !RELLENO.has(p))
   if (!palabras.length) return modelos
   // (fronteras Unicode: \b sólo entiende letras ASCII)
-  const res = palabras.map((p) => new RegExp(`(?<![\\p{L}\\p{N}])${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(s|es)?(?![\\p{L}\\p{N}])`, "u"))
+  const res = palabras.map(rePalabra)
   return modelos.filter((m) => {
     const t = sinAcentos(m.titulo)
     return res.every((re) => re.test(t))
