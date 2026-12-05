@@ -41,6 +41,12 @@ async function polyHaven(consultas: string[]): Promise<Modelo[]> {
 
 export type ResultadoBusqueda = { consulta: string; enIngles: string | null; modelos: Modelo[]; fallaron: string[] }
 
+// En español: si ya se buscó en inglés, sólo los que traen la palabra (Sketchfab busca "parecido")
+async function sketchfabEnEspanol(consulta: string, yaEnIngles: boolean): Promise<Modelo[]> {
+  const m = await sketchfab(consulta)
+  return yaEnIngles ? conPalabra(m, consulta) : m
+}
+
 // `consulta` ya limpia (limpiarConsulta) y de 2 letras o más: la página lo revisa
 export async function buscarModelos(consulta: string): Promise<ResultadoBusqueda> {
   const ingles = enIngles(consulta)
@@ -48,8 +54,7 @@ export async function buscarModelos(consulta: string): Promise<ResultadoBusqueda
   // luego Poly Haven
   const pedidos: { fuente: string; p: Promise<Modelo[]> }[] = [
     ...(ingles ? [{ fuente: "Sketchfab", p: sketchfab(ingles) }] : []),
-    // (en español, si ya se buscó en inglés, sólo los que traen la palabra: Sketchfab busca "parecido")
-    { fuente: "Sketchfab", p: sketchfab(consulta).then((m) => (ingles ? conPalabra(m, consulta) : m)) },
+    { fuente: "Sketchfab", p: sketchfabEnEspanol(consulta, !!ingles) },
     { fuente: "Poly Haven", p: polyHaven(ingles ? [consulta, ingles] : [consulta]) },
   ]
   const r = await Promise.allSettled(pedidos.map((x) => x.p))
