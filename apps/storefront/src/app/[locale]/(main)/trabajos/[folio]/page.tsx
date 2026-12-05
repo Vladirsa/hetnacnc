@@ -1,12 +1,33 @@
 import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
+import { cookies } from "next/headers"
 import { notFound } from "next/navigation"
+
+import { retrieveCustomer } from "@/lib/data/customer"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { diasRestantes, lugarTrabajo, tituloTrabajo, trabajoPorFolio, type TrabajoPublico } from "@/lib/trabajos/datos"
 
-export const revalidate = 120
+// Con sesión (5 dic 2026): el detalle depende de quién lo ve, ya no se guarda en caché
+export const dynamic = "force-dynamic"
+
+const BACKEND = process.env.MEDUSA_BACKEND_URL || "http://localhost:9000"
+
+/** ¿Hay sesión de cliente o de taller? (Vlado, 5 dic 2026: sin sesión no se ven los detalles). */
+async function haySesion(): Promise<boolean> {
+  const cliente = await retrieveCustomer().catch(() => null)
+  if (cliente) return true
+  // Taller: la sesión del panel vive en la cookie del mismo dominio; se pregunta al backend
+  try {
+    const galletas = (await cookies()).getAll().map((c) => `${c.name}=${c.value}`).join("; ")
+    if (!galletas) return false
+    const r = await fetch(`${BACKEND}/vendor/sellers/me?fields=id`, { headers: { cookie: galletas }, cache: "no-store" })
+    return r.ok
+  } catch {
+    return false
+  }
+}
 
 async function generateMetadataEs({
   params,
@@ -41,6 +62,7 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
   const t = await trabajoPorFolio(folio)
   if (!t) notFound()
 
+  const conSesion = await haySesion()
   const dias = diasRestantes(t)
   const lugar = lugarTrabajo(t)
   const abierta = t.estado === "abierta"
@@ -69,27 +91,43 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
         <h1 className="mt-2 text-2xl font-extrabold leading-snug text-[#142033] sm:text-3xl">{tituloTrabajo(t)}</h1>
         {lugar && <p className="mt-1 text-[#6B675C]"><TS>📍 Entrega en</TS> <TS>{lugar}</TS></p>}
 
-        {t.descripcion ? (
+        {!conSesion ? (
+          <div className="mt-5 rounded-2xl border border-[#E7E4DC] bg-[#FBFAF6] p-5">
+            <p className="font-extrabold text-[#142033]"><TS>🔒 Inicia sesión para ver los detalles de este trabajo</TS></p>
+            <p className="mt-1 text-sm text-[#44433D]">
+              <TS>La descripción, las medidas, la cantidad y las preguntas del trabajo las ven los clientes y talleres registrados en HETNA. Registrarse es gratis.</TS>
+            </p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <LocalizedClientLink href="/user" className="rounded-xl bg-[#142033] px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110">
+                <TS>Entrar o crear mi cuenta</TS>
+              </LocalizedClientLink>
+              {/* El panel del taller no vive bajo /mx */}
+              <a href="/seller/solicitudes" className="rounded-xl border-2 border-[#C2560A] px-5 py-2 text-sm font-semibold text-[#C2560A] hover:bg-[#FFF3EC]">
+                <TS>Soy taller: entrar a mi panel</TS>
+              </a>
+            </div>
+          </div>
+        ) : t.descripcion ? (
           <p className="mt-5 whitespace-pre-line text-[#2B2A26]"><TS>{t.descripcion}</TS></p>
         ) : (
           <p className="mt-5 rounded-xl bg-[#F3F1EA] px-4 py-3 text-sm text-[#40403A]">
             <TS>🔒 El cliente reservó la descripción completa para los talleres que autorice. Regístrate como taller y pide acceso desde tu panel.</TS>
           </p>
         )}
-        {t.presupuesto && <p className="mt-3 text-sm text-[#40403A]"><b><TS>Presupuesto del cliente:</TS></b> <TS>{t.presupuesto}</TS></p>}
+        {conSesion && t.presupuesto && <p className="mt-3 text-sm text-[#40403A]"><b><TS>Presupuesto del cliente:</TS></b> <TS>{t.presupuesto}</TS></p>}
         {t.modalidad === "restringida" && (
           <p className="mt-3 text-sm text-[#40403A]"><TS>🔐 Licitación restringida: los planos se comparten sólo con los talleres que el cliente autoriza.</TS></p>
         )}
 
         <dl className="mt-6 grid gap-x-6 gap-y-3 border-t border-[#E7E4DC] pt-5 sm:grid-cols-2">
-          {DETALLES.filter(([k]) => t[k]).map(([k, etiqueta]) => (
+          {DETALLES.filter(([k]) => t[k] && (conSesion || k === "servicio")).map(([k, etiqueta]) => (
             <div key={k}>
               <dt className="text-xs font-semibold uppercase tracking-wide text-[#6B675C]"><TS>{etiqueta}</TS></dt>
               <dd className="font-semibold text-[#142033]">{String(t[k])}</dd>
             </div>
           ))}
         </dl>
-        {(t.preguntas || []).length > 0 && (
+        {conSesion && (t.preguntas || []).length > 0 && (
           <section className="mt-6 border-t border-[#E7E4DC] pt-5">
             <h2 className="text-base font-extrabold text-[#142033]"><TS>Preguntas de talleres y respuestas del cliente</TS></h2>
             <ul className="mt-3 grid gap-3">
