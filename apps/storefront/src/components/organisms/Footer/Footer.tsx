@@ -49,6 +49,7 @@ export function Footer() {
     { label: "Cotizador para tu taller", path: "/servicios/cotizador-cnc" },
     { label: "Planos de muebles para taller", path: "/planos" },
     { label: "Talleres fundadores", path: "/talleres/fundadores" },
+    { label: "Artesanos y oficios", path: "/artesanos" },
     { label: "HETNA en Latinoamérica, EUA y España", path: "/latinoamerica" },
     { label: "Anúnciate en HETNA", path: "/anunciate" },
     { label: "Términos para vendedores", path: "/terminos-vendedores" },

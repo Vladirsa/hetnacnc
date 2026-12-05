@@ -4,6 +4,7 @@ import { type AcabadoTaller, leerAcabados } from "@/lib/hetna/acabados"
 import { capacidadVigente, type CapacidadLibre } from "@/lib/hetna/capacidad-libre"
 import { urlPropia } from "@/lib/hetna/ficha-tecnica"
 import { leerFichaTecnica, type FichaTecnica } from "@/lib/hetna/taller-tecnico"
+import { leerOficios } from "./oficios"
 
 // Tipos de máquina (mismos valores que apps/vendor/src/routes/perfil-taller)
 export const TIPOS_MAQUINA: [string, string][] = [
@@ -41,8 +42,11 @@ export type Importacion = { pais: string; entrega_min?: number; entrega_max?: nu
 export type Perfil = {
   // Si vende desde otro país: sus productos se marcan «De importación»
   importacion?: Importacion
-  // Licitaciones 3.0: taller (fabrica), proveedor (vende productos) o ambos
-  tipo_cuenta?: "taller" | "proveedor" | "ambos"
+  // Licitaciones 3.0: taller (fabrica), proveedor (vende productos) o ambos.
+  // Artesano (2 dic 2026): vende artesanías o trabajos de oficio, sin CNC.
+  tipo_cuenta?: "taller" | "proveedor" | "ambos" | "artesano"
+  // Oficios con los que se presenta (lib/hetna/oficios.ts)
+  oficios?: string[]
   marcas?: string[]
   ciudad?: string
   estado?: string
@@ -206,7 +210,8 @@ export const leerPerfil = (metadata?: Record<string, unknown> | null): Perfil =>
   const pais = texto(imp?.pais)
   return {
     importacion: pais && !/^m[eé]xico$/i.test(pais) ? { pais, entrega_min: num(imp?.entrega_min), entrega_max: num(imp?.entrega_max) } : undefined,
-    tipo_cuenta: p.tipo_cuenta === "proveedor" || p.tipo_cuenta === "ambos" ? p.tipo_cuenta : "taller",
+    tipo_cuenta: p.tipo_cuenta === "proveedor" || p.tipo_cuenta === "ambos" || p.tipo_cuenta === "artesano" ? p.tipo_cuenta : "taller",
+    oficios: leerOficios(p.oficios),
     marcas: lista(p.marcas).slice(0, 20),
     ciudad: texto(p.ciudad),
     estado: texto(p.estado),

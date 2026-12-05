@@ -30,6 +30,36 @@ const SERVICIOS = [
   "Pintura y acabados",
   "Instalación de máquinas",
   "Reparación y mantenimiento",
+  // Servicios de oficio: misma lista que apps/storefront/src/lib/hetna/oficios.ts (SERVICIOS_OFICIO)
+  "Carpintería",
+  "Herrería",
+  "Talla en madera",
+  "Albañilería",
+  "Maquinado convencional (torno y fresa)",
+  "Soldadura",
+  "Cantería",
+  "Tapicería",
+  "Artesanías por encargo",
+]
+
+// Oficios del artesano: misma lista que apps/storefront/src/lib/hetna/oficios.ts (OFICIOS)
+const OFICIOS = [
+  "Artesanías",
+  "Tallador en madera",
+  "Carpintero",
+  "Ebanista",
+  "Herrero",
+  "Forja artística",
+  "Albañil",
+  "Cantero",
+  "Maquinista (torno y fresa)",
+  "Soldador",
+  "Alfarero o ceramista",
+  "Talabartero (piel)",
+  "Vidriero",
+  "Platero u orfebre",
+  "Tapicero",
+  "Hojalatero",
 ]
 
 const MATERIALES = [
@@ -215,7 +245,7 @@ export default function PerfilTallerPage() {
     lema: "", ciudad: "", estado: "", cp: "", ofrece: [], entrega: "", horario: "", anos: "", factura: "",
     imp_activo: false, imp_pais: "", imp_min: "", imp_max: "", paypal: "",
     servicios: [], materiales: [], otrosMateriales: "", capacidades: "", maquinas: [],
-    tarifas: {}, tipo_cuenta: "taller", marcas: "",
+    tarifas: {}, tipo_cuenta: "taller", marcas: "", oficios: [],
     // { clave: "precio desde" (texto libre, opcional) } de los acabados que hace
     acabados: {},
     tecnica: TECNICA_VACIA,
@@ -259,7 +289,8 @@ export default function PerfilTallerPage() {
           anos: p.anos ?? "",
           servicios: Array.isArray(p.servicios) ? p.servicios : [],
           // Licitaciones 3.0: taller (fabrica), proveedor (vende productos) o ambos
-          tipo_cuenta: ["taller", "proveedor", "ambos"].includes(p.tipo_cuenta) ? p.tipo_cuenta : "taller",
+          tipo_cuenta: ["taller", "proveedor", "ambos", "artesano"].includes(p.tipo_cuenta) ? p.tipo_cuenta : "taller",
+          oficios: (Array.isArray(p.oficios) ? p.oficios : []).filter((o) => OFICIOS.includes(o)),
           marcas: (Array.isArray(p.marcas) ? p.marcas : []).join(", "),
           materiales: mats.filter((m) => MATERIALES.includes(m)),
           otrosMateriales: mats.filter((m) => !MATERIALES.includes(m)).join(", "),
@@ -332,6 +363,7 @@ export default function PerfilTallerPage() {
       whatsapp: undefined,
       servicios: f.servicios,
       tipo_cuenta: f.tipo_cuenta,
+      oficios: f.oficios.filter((o) => OFICIOS.includes(o)),
       marcas: f.marcas.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 20),
       materiales: [...f.materiales, ...otros],
       capacidades: lineas(f.capacidades),
@@ -542,14 +574,23 @@ export default function PerfilTallerPage() {
       <section style={S.card}>
         <h2 style={S.h2}><T>Tipo de cuenta</T></h2>
         <p style={{ margin: "0 0 8px", fontSize: 13, color: "#6B675C" }}>
-          <T>Taller: fabricas piezas y recibes licitaciones. Proveedor: vendes productos e insumos (materiales, herramientas, máquinas) y recibirás licitaciones de suministro. Ambos: las dos cosas.</T>
+          <T>Taller: fabricas piezas y recibes licitaciones. Proveedor: vendes productos e insumos (materiales, herramientas, máquinas) y recibirás licitaciones de suministro. Ambos: las dos cosas. Artesano u oficio: vendes artesanías o trabajos hechos a mano (carpintería, herrería, talla, albañilería…) y recibes solicitudes de tu oficio; no necesitas máquinas CNC.</T>
         </p>
         <div style={S.chips}>
-          {[["taller", "🏭 Taller"], ["proveedor", "📦 Proveedor"], ["ambos", "🏭📦 Ambos"]].map(([v, l]) => (
+          {[["taller", "🏭 Taller"], ["proveedor", "📦 Proveedor"], ["ambos", "🏭📦 Ambos"], ["artesano", "🛠️ Artesano u oficio"]].map(([v, l]) => (
             <button type="button" key={v} style={chip(f.tipo_cuenta === v)} onClick={() => set("tipo_cuenta", v)}><T>{l}</T></button>
           ))}
         </div>
-        {f.tipo_cuenta !== "taller" && (
+        <label style={{ ...S.label, marginTop: 12 }}><T>Tus oficios</T></label>
+        <p style={{ margin: "0 0 8px", fontSize: 12, color: "#6B675C" }}>
+          <T>Salen en tu página y en el directorio de artesanos. Un taller CNC también puede marcarlos si los hace.</T>
+        </p>
+        <div style={S.chips}>
+          {OFICIOS.map((o) => (
+            <button type="button" key={o} style={chip(f.oficios.includes(o))} onClick={() => alternar("oficios", o)}><T>{o}</T></button>
+          ))}
+        </div>
+        {(f.tipo_cuenta === "proveedor" || f.tipo_cuenta === "ambos") && (
           <>
             <label style={{ ...S.label, marginTop: 12 }}><T>Marcas que distribuyes (separadas por coma)</T></label>
             <input style={S.input} value={f.marcas} onChange={(e) => set("marcas", e.target.value)} placeholder={traducir("Ej. Onsrud, Amana Tool, Ruida")} />

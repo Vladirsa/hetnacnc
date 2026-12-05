@@ -100,6 +100,11 @@ export function procesoDeServicio(servicio?: ContextoCotizacion["servicio"]): st
       return "Corte CNC"
     case "impresion_3d":
       return "Impresión 3D"
+    // Oficios: la solicitud les llega a carpinteros y herreros de la red
+    case "carpinteria":
+      return "Carpintería"
+    case "herreria":
+      return "Herrería"
     default:
       return undefined
   }

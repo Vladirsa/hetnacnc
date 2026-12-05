@@ -49,7 +49,7 @@ async function pendientes(knex: any, limite: number) {
     .whereNull("s.deleted_at")
     .whereNotNull("s.email")
     .whereNull("a.seller_id")
-    .whereRaw(`coalesce(s.metadata->'perfil'->>'tipo_cuenta', 'taller') <> 'proveedor'`)
+    .whereRaw(`coalesce(s.metadata->'perfil'->>'tipo_cuenta', 'taller') not in ('proveedor', 'artesano')`)
     .whereRaw(`coalesce((s.metadata->>'prueba')::boolean, false) = false`)
     .orderBy("s.created_at", "asc")
     .limit(limite * 4)

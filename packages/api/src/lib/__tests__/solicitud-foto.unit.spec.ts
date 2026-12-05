@@ -2,7 +2,7 @@ import { frenoFotos, normalizarLecturaFoto } from "../solicitud-foto-ia"
 
 describe("solicitud desde foto", () => {
   it("normaliza lo que regresa la IA sin inventar", () => {
-    const l = normalizarLecturaFoto({ pieza: "  Soporte  ", proceso: "Soldadura", acabado: "Cromado", preguntas: ["¿Grosor?", "", 3, "a", "b", "c"], confianza: "x" })
+    const l = normalizarLecturaFoto({ pieza: "  Soporte  ", proceso: "Teletransportación", acabado: "Cromado", preguntas: ["¿Grosor?", "", 3, "a", "b", "c"], confianza: "x" })
     expect(l.pieza).toBe("Soporte")
     expect(l.proceso).toBe("Otro")
     expect(l.acabado).toBeNull()

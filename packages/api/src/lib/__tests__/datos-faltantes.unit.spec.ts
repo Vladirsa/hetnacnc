@@ -73,3 +73,10 @@ describe("el correo", () => {
     expect(html).toContain("Corta.mx")
   })
 })
+
+describe("artesanos", () => {
+  it("a un artesano no se le piden máquinas ni ficha técnica", () => {
+    const { faltantesPerfil } = require("../datos-faltantes")
+    expect(faltantesPerfil({ estado: "Oaxaca", ciudad: "Oaxaca", materiales: ["Madera"], factura: "no", tipo_cuenta: "artesano" })).toEqual([])
+  })
+})
