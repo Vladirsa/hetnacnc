@@ -11,7 +11,7 @@ describe("la tienda no muestra datos privados del taller", () => {
     expect(s.email).toBeUndefined()
     expect(s.phone).toBeUndefined()
     expect(s.payment_details).toBeUndefined()
-    expect(s.metadata).toEqual({ perfil: { calificacion: 5 }, verificado: true })
+    expect(s.metadata).toEqual({ perfil: { calificacion: 5 }, verificado: true, plan_vigente: null })
     expect(s.name).toBe("Taller X")
   })
   it("limpia el taller dentro de productos y ofertas", () => {
