@@ -38,7 +38,7 @@ const ESTADOS_ABIERTA = ["abierta", "revision", "por_aprobar"]
 // Qué le falta a una solicitud
 // ---------------------------------------------------------------------
 
-export type Dato = "medidas" | "material" | "cantidad" | "archivo" | "fecha" | "lugar" | "acabado"
+export type Dato = "medidas" | "material" | "cantidad" | "archivo" | "personalizacion" | "fecha" | "lugar" | "acabado"
 const vacio = (v: unknown) => !String(v ?? "").trim() || /^(no s[eé]|n\/a|-|ninguno)$/i.test(String(v).trim())
 
 export const PREGUNTA: Record<Dato, string> = {
@@ -46,10 +46,15 @@ export const PREGUNTA: Record<Dato, string> = {
   material: "material y espesor (por ejemplo MDF 6 mm, acrílico 3 mm, acero cal. 14)",
   cantidad: "cantidad de piezas",
   archivo: "si cuenta con archivo (DXF, DWG, SVG, PDF o STL), un boceto o una foto de referencia; puede enviarlo por este chat",
+  personalizacion: "los detalles del grabado o la personalización: el texto exacto, el tipo de letra (puede mandar una foto del estilo que le gusta) y una imagen de referencia del diseño",
   fecha: "fecha en que necesita las piezas",
   lugar: "ciudad y código postal de entrega",
   acabado: "acabado que requiere (tal como sale de la máquina, lijado, pintado, etc.)",
 }
+
+/** ¿El trabajo lleva grabado, texto, nombre, letras o logo? */
+export const llevaPersonalizacion = (t: any = {}) =>
+  /grab|letr[ae]|texto|nombre|logo|personaliz|tipograf|frase|leyenda|iniciales|monograma|placa conmemorativa/i.test(`${t.descripcion || ""} ${t.servicio || ""} ${t.necesidad || ""}`)
 
 /** Datos que faltan, en el orden en que conviene pedirlos. */
 export function faltantes(t: any = {}, ya: { archivo_pedido?: boolean } = {}): Dato[] {
@@ -59,6 +64,8 @@ export function faltantes(t: any = {}, ya: { archivo_pedido?: boolean } = {}): D
   if (vacio(t.cantidad)) f.push("cantidad")
   const tieneArchivo = (t.archivos || []).length > 0 || /^https?:\/\//i.test(String(t.archivo || "")) || /profesional|boceto|foto|no tengo|dise/i.test(String(t.tiene_archivo || ""))
   if (!tieneArchivo && !ya.archivo_pedido) f.push("archivo")
+  // Grabados, letreros, nombres o logos: el taller necesita el texto exacto, la letra y una referencia (demo HET-00009)
+  if (llevaPersonalizacion(t) && vacio(t.personalizacion)) f.push("personalizacion")
   if (vacio(t.fecha)) f.push("fecha")
   if (vacio(t.ciudad) && vacio(t.cp)) f.push("lugar")
   if (vacio(t.acabado)) f.push("acabado")
@@ -152,10 +159,10 @@ const ESQUEMA = {
     // Lo que el cliente dio en ESTA conversación (vacío si no lo dio)
     datos: {
       type: "object", additionalProperties: false,
-      required: ["medidas", "material", "cantidad", "tiene_archivo", "fecha", "ciudad", "cp", "acabado", "notas"],
+      required: ["medidas", "material", "cantidad", "tiene_archivo", "personalizacion", "fecha", "ciudad", "cp", "acabado", "notas"],
       properties: {
         medidas: { type: "string" }, material: { type: "string" }, cantidad: { type: "string" },
-        tiene_archivo: { type: "string" }, fecha: { type: "string" }, ciudad: { type: "string" },
+        tiene_archivo: { type: "string" }, personalizacion: { type: "string" }, fecha: { type: "string" }, ciudad: { type: "string" },
         cp: { type: "string" }, acabado: { type: "string" }, notas: { type: "string" },
       },
     },
@@ -172,6 +179,7 @@ const SISTEMA = (s: any, falta: Dato[]) =>
   "- Si un dato es ambiguo, pide la precisión técnica (unidades, espesor, tolerancia), sin interrogar de más.\n" +
   "- Si dice que no sabe o no tiene un dato, acéptalo, anota «no sabe» en ese campo y sigue con el siguiente.\n" +
   "- Si envía archivo o foto, agradécelo (en tiene_archivo pon «Envió archivo o foto por WhatsApp»).\n" +
+  "- personalizacion: el texto exacto a grabar o cortar (respeta mayúsculas y acentos), el tipo de letra o estilo y la imagen de referencia que describa o mande.\n" +
   "- Nunca des precios, plazos ni descuentos: los talleres cotizan y HETNA le avisará. No prometas nada que no esté aquí.\n" +
   "- Cuando ya no falte nada, deja respuesta vacía: el sistema manda el agradecimiento.\n" +
   "- Nunca digas que la solicitud ya está completa o lista para publicar: HETNA revisa y actualiza los datos antes de publicarla.\n" +
@@ -183,7 +191,7 @@ const SISTEMA = (s: any, falta: Dato[]) =>
   "- resumen_para_equipo: una línea con lo que se completó o por qué pasa a una persona.\n\n" +
   `Solicitud ${folioTexto(s.folio)}. Lo que ya tiene: ${JSON.stringify({
     servicio: s.trabajo?.servicio, descripcion: String(s.trabajo?.descripcion || "").slice(0, 600), material: s.trabajo?.material, medidas: s.trabajo?.medidas,
-    cantidad: s.trabajo?.cantidad, fecha: s.trabajo?.fecha, ciudad: s.trabajo?.ciudad, cp: s.trabajo?.cp, acabado: s.trabajo?.acabado, archivo: s.trabajo?.tiene_archivo,
+    cantidad: s.trabajo?.cantidad, personalizacion: s.trabajo?.personalizacion, fecha: s.trabajo?.fecha, ciudad: s.trabajo?.ciudad, cp: s.trabajo?.cp, acabado: s.trabajo?.acabado, archivo: s.trabajo?.tiene_archivo,
   })}\n` +
   `Le falta (en este orden): ${falta.length ? falta.map((d) => PREGUNTA[d]).join("; ") : "nada"}.`
 
@@ -213,7 +221,7 @@ async function entender(s: any, falta: Dato[], historia: { rol: string; texto: s
 export function combinar(t: any, d: any = {}) {
   const nuevo = { ...t }
   const cambios: string[] = []
-  for (const k of ["medidas", "material", "cantidad", "tiene_archivo", "fecha", "ciudad", "cp", "acabado"]) {
+  for (const k of ["medidas", "material", "cantidad", "tiene_archivo", "personalizacion", "fecha", "ciudad", "cp", "acabado"]) {
     const v = String(d[k] || "").trim().slice(0, 300)
     if (v && v !== String(t[k] || "").trim()) {
       nuevo[k] = v
