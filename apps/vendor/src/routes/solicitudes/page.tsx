@@ -1332,7 +1332,7 @@ export default function SolicitudesPage() {
   // lo que de verdad hay, y no hay otra lista de servicios que mantener.
   const opciones = (campo) =>
     [...new Set(datos.map((s) => (s.trabajo || {})[campo]).filter(Boolean))].sort()
-  const sinAcentos = (v) => String(v || "").normalize("NFD").replace(/[\u005cu0300-\u005cu036f]/g, "").toLowerCase()
+  const sinAcentos = (v) => String(v || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
   const pasaBusqueda = (s) => {
     const q = sinAcentos(fBuscar).trim()
     if (!q) return true
