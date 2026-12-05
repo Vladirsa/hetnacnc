@@ -15,6 +15,7 @@ import { T_CHAT, botActivo, fijarContenedor, intentarResponder, numeroChat, paus
 import { tokenValido } from "../../../lib/social-hub-token"
 import { atenderPropuestaWhatsapp } from "../../../lib/propuesta-whatsapp"
 import { atenderSolicitud } from "../../../lib/solicitud-conversacion"
+import { atenderClienteConTaller, ligaDeSolicitud } from "../../../lib/conversacion-whatsapp"
 import { atenderRespuestaPregunta } from "../../../lib/respuesta-whatsapp"
 import { guardarArchivoWhatsapp, nombreArchivoWa } from "../../../lib/solicitud-archivo-whatsapp"
 
@@ -143,6 +144,12 @@ async function seguir(_scope: any, knex: any, logger: any, m: any, r: any = { ma
     // Respuesta al seguimiento de su cotización («¿ya le resolvieron?», lib/seguimiento-cotizacion)
     if (await atenderRespuestaSeguimiento(knex, m, logger).catch((e: Error) => { logger.warn(`[seguimiento-cotizacion] ${e.message}`); return false }))
       return { manejado: true, accion: "seguimiento_cotizacion" }
+    // Cliente que pide otra vez la liga de su solicitud o dice que no puede entrar (lib/conversacion-whatsapp)
+    if (await ligaDeSolicitud(knex, m, logger).catch((e: Error) => { logger.warn(`[conversacion-wa] liga: ${e.message}`); return false }))
+      return { manejado: true, accion: "liga_solicitud" }
+    // Cliente con taller elegido: lo que escribe le llega al taller en la conversación del proyecto
+    if (await atenderClienteConTaller(knex, m, logger).catch((e: Error) => { logger.warn(`[conversacion-wa] ${e.message}`); return false }))
+      return { manejado: true, accion: "conversacion_taller" }
     // Cliente con solicitud en plática: completa sus datos (lib/solicitud-conversacion)
     if (await atenderSolicitud(knex, m, logger).catch((e: Error) => { logger.warn(`[solicitud-conversacion] ${e.message}`); return false }))
       return { manejado: true, accion: "solicitud" }
