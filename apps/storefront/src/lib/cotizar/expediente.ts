@@ -21,7 +21,7 @@ export type Expediente = {
   } | null
   contrato: { version: number; estado: string; firmado_en: string | null } | null
   entrega: { paqueteria: string | null; guia: string | null }
-  archivos: { nombre: string; tamano: number; de: string; fecha: string; huella: string | null; borrado: boolean }[]
+  archivos: { nombre: string; tamano: number; de: string; fecha: string; huella: string | null; borrado: boolean; url?: string | null }[]
   linea: SucesoExpediente[]
   visor: "cliente" | "taller"
   huella: string
