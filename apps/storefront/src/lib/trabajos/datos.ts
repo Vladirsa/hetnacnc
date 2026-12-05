@@ -38,10 +38,16 @@ export type TrabajoPublico = {
 export async function trabajosAbiertos(filtros: {
   servicio?: string
   estado_mx?: string
+  situacion?: string
+  material?: string
+  q?: string
   limit?: number
   offset?: number
 } = {}): Promise<{ trabajos: TrabajoPublico[]; total: number }> {
   const q = new URLSearchParams()
+  if (filtros.situacion) q.set("situacion", filtros.situacion)
+  if (filtros.material) q.set("material", filtros.material)
+  if (filtros.q) q.set("q", filtros.q)
   if (filtros.servicio) q.set("servicio", filtros.servicio)
   if (filtros.estado_mx) q.set("estado_mx", filtros.estado_mx)
   if (filtros.limit) q.set("limit", String(filtros.limit))
