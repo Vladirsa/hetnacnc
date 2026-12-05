@@ -77,7 +77,7 @@ function PanelLateral({ titulo, sub, alCerrar, children }) {
 
 const CAMPOS = [
   ["necesidad", "Necesita"], ["tiene_archivo", "Archivo"], ["servicio", "Servicio"], ["material", "Material"], ["cantidad", "Cantidad"], ["medidas", "Medidas"],
-  ["marca", "Marca preferida"], ["unidad", "Unidad"], ["acabado", "Acabado"], ["tolerancia", "Tolerancia"], ["medidas_archivo", "Leído del archivo"], ["fecha", "Para cuándo"], ["frecuencia", "Frecuencia"], ["presupuesto", "Presupuesto"], ["acepta_envio", "Acepta envío"],
+  ["personalizacion", "Grabado / personalización"], ["marca", "Marca preferida"], ["unidad", "Unidad"], ["acabado", "Acabado"], ["tolerancia", "Tolerancia"], ["medidas_archivo", "Leído del archivo"], ["fecha", "Para cuándo"], ["frecuencia", "Frecuencia"], ["presupuesto", "Presupuesto"], ["acepta_envio", "Acepta envío"],
 ]
 
 const pesos = (n) => "$" + Number(n).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -1284,6 +1284,9 @@ export default function SolicitudesPage() {
   const [noPuedo, setNoPuedo] = useState(null)
   const [fServicio, setFServicio] = useState("")
   const [fEstado, setFEstado] = useState("")
+  // Filtros de "Mis propuestas" (demo HET-00009): resultado, cliente y búsqueda libre
+  const [fResultado, setFResultado] = useState("")
+  const [fBuscar, setFBuscar] = useState("")
   // Cupo del mes según el plan (packages/api/src/lib/licitacion-plan.ts). null = sin dato.
   const [cupo, setCupo] = useState(null)
   // Cómo cobra si gana: cuenta conectada en la app y comisión de su plan
@@ -1329,15 +1332,24 @@ export default function SolicitudesPage() {
   // lo que de verdad hay, y no hay otra lista de servicios que mantener.
   const opciones = (campo) =>
     [...new Set(datos.map((s) => (s.trabajo || {})[campo]).filter(Boolean))].sort()
+  const sinAcentos = (v) => String(v || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+  const pasaBusqueda = (s) => {
+    const q = sinAcentos(fBuscar).trim()
+    if (!q) return true
+    const t = s.trabajo || {}
+    return sinAcentos([s.folio, t.cliente, t.descripcion, t.servicio, t.material, t.ciudad, t.estado_mx, t.necesidad].filter(Boolean).join(" ")).includes(q)
+  }
   const pasaFiltros = (s) =>
-    (!fServicio || s.trabajo?.servicio === fServicio) && (!fEstado || s.trabajo?.estado_mx === fEstado)
+    (!fServicio || s.trabajo?.servicio === fServicio) && (!fEstado || s.trabajo?.estado_mx === fEstado) && pasaBusqueda(s)
+  const resultadoDe = (s) => (s.mi_propuesta?.estado === "elegida" ? "ganada" : s.mi_propuesta?.estado === "descartada" ? "no_elegida" : "esperando")
 
   // "Necesito más información" no la descarta: sigue por cotizar.
   const descartada = (s) => s.mi_respuesta && s.mi_respuesta.motivo !== "mas_info"
   const nuevas = datos.filter((s) => s.estado === "abierta" && !s.mi_propuesta && !descartada(s) && pasaFiltros(s))
   const enviadas = datos.filter((s) => s.mi_propuesta)
   const descartadas = datos.filter((s) => !s.mi_propuesta && descartada(s))
-  const lista = vista === "nuevas" ? nuevas : vista === "enviadas" ? enviadas : descartadas
+  const enviadasFiltradas = enviadas.filter((s) => pasaFiltros(s) && (!fResultado || resultadoDe(s) === fResultado))
+  const lista = vista === "nuevas" ? nuevas : vista === "enviadas" ? enviadasFiltradas : descartadas.filter(pasaFiltros)
   const ganadas = enviadas.filter((s) => s.mi_propuesta?.estado === "elegida").length
   const urgentes = nuevas.filter((s) => s.cierra_en && (new Date(s.cierra_en).getTime() - Date.now()) / 3600000 < 24).length
   const solAbierta = abierta ? datos.find((s) => s.id === abierta) : null
@@ -1396,8 +1408,17 @@ export default function SolicitudesPage() {
         )}
       </div>
 
-      {vista === "nuevas" && (opciones("servicio").length > 1 || opciones("estado_mx").length > 1) && (
+      {(vista !== "nuevas" || opciones("servicio").length > 1 || opciones("estado_mx").length > 1) && (
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
+          <input style={{ ...S.input, width: "auto", minWidth: 220, flex: "1 1 220px" }} value={fBuscar} onChange={(e) => setFBuscar(e.target.value)} placeholder="Buscar folio, cliente, material, ciudad…" />
+          {vista === "enviadas" && (
+            <select style={{ ...S.input, width: "auto", minWidth: 180 }} value={fResultado} onChange={(e) => setFResultado(e.target.value)}>
+              <option value="">Todas mis propuestas</option>
+              <option value="esperando">Esperando al cliente</option>
+              <option value="ganada">Ganadas</option>
+              <option value="no_elegida">No elegidas</option>
+            </select>
+          )}
           <select style={{ ...S.input, width: "auto", minWidth: 180 }} value={fServicio} onChange={(e) => setFServicio(e.target.value)}>
             <option value="">Todos los servicios</option>
             {opciones("servicio").map((v) => <option key={v} value={v}>{v}</option>)}
@@ -1411,7 +1432,9 @@ export default function SolicitudesPage() {
 
       {!lista.length && (
         <div style={{ ...S.card, textAlign: "center", color: "#6B675C" }}>
-          <T>{vista === "nuevas"
+          <T>{(fBuscar || fServicio || fEstado || (vista === "enviadas" && fResultado))
+            ? "Ninguna solicitud coincide con los filtros."
+            : vista === "nuevas"
             ? "Por ahora no hay solicitudes nuevas. Te avisamos por correo cuando llegue una."
             : vista === "enviadas"
               ? "Aún no has enviado propuestas."

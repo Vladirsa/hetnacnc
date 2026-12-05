@@ -58,7 +58,7 @@ async function solicitudAbierta(knex: any, numero: string) {
     .where("created_at", ">=", knex.raw("now() - interval '30 days'"))
     .orderBy("created_at", "desc")
     .limit(100)
-    .select("id", "folio", "trabajo", "contacto")) as any[]
+    .select("id", "folio", "trabajo", "contacto", "estado", "propuesta_elegida", "token", "compartir_contacto", "contactos_liberados", "cliente_id")) as any[]
   return filas.find((s) => normalizarNumero(s.contacto?.whatsapp || s.contacto?.telefono || "") === numero) || null
 }
 
@@ -131,7 +131,13 @@ export async function guardarArchivoWhatsapp(
     const s = await solicitudAbierta(knex, numero)
     if (s) {
       await pegarArchivo(knex, s, { clave, nombre, tamano: b.length })
-      await responder(`Recibimos «${nombre}» y ya quedó en su solicitud *${folioTexto(s.folio)}*. Los talleres lo verán para cotizarle con precisión.`)
+      // Con taller elegido: se le avisa en la conversación del proyecto (lib/conversacion-whatsapp)
+      const alTaller = await require("./conversacion-whatsapp").avisarArchivoAlTaller(knex, s, nombre, logger).catch(() => false)
+      await responder(
+        alTaller
+          ? `Recibimos «${nombre}» y ya quedó en su solicitud *${folioTexto(s.folio)}*. Ya le avisamos al taller.`
+          : `Recibimos «${nombre}» y ya quedó en su solicitud *${folioTexto(s.folio)}*. Los talleres lo verán para cotizarle con precisión.`
+      )
       logger?.info?.(`[wa-archivo] ${folioTexto(s.folio)}: ${nombre}`)
       return { manejado: true, folio: folioTexto(s.folio) }
     }

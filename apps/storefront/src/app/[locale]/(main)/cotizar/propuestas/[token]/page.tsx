@@ -26,6 +26,7 @@ const ETIQUETAS: [string, string][] = [
   ["material", "Material"],
   ["cantidad", "Cantidad"],
   ["medidas", "Medidas"],
+  ["personalizacion", "Grabado o personalización"],
   ["acabado", "Acabado"],
   ["tolerancia", "Tolerancia"],
   ["fecha", "Fecha requerida"],

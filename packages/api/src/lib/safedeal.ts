@@ -189,6 +189,10 @@ export async function enviarMensaje(knex: any, s: any, parte: Parte, texto: stri
     .whereNot({ id })
     .where("created_at", ">", knex.raw("now() - interval '30 minutes'"))
     .first("id")
+  // Cliente sin cuenta (llegó por WhatsApp): cada mensaje del taller le llega por
+  // WhatsApp; la liga sólo en el primero de cada 30 min (lib/conversacion-whatsapp)
+  if (parte === "taller")
+    await require("./conversacion-whatsapp").avisoACliente(knex, s, { taller: p.taller, texto: t, conLiga: !reciente }, logger).catch(() => {})
   if (!reciente) {
     const folio = folioTexto(s.folio)
     if (parte === "taller") {
