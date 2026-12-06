@@ -1,4 +1,5 @@
 "use client"
+import { ElegirArchivo } from "@/components/hetna/ElegirArchivo"
 
 // Patrones paramétricos 3D: subes tu modelo (STL u OBJ: una maceta, un
 // florero, una pantalla…) o empiezas con uno de los nuestros, y le das un
@@ -153,11 +154,11 @@ export function GeneradorParametrico() {
             </button>
           ))}
         </div>
-        <label className="mt-2 flex flex-col gap-1.5">
+        <div className="mt-2 flex flex-col gap-1.5">
           <Etiqueta>O sube el tuyo (STL u OBJ)</Etiqueta>
-          <input type="file" accept=".stl,.obj" onChange={(e) => subir(e.target.files?.[0])} className="text-[13px] text-[#C9D2E0]" />
+          <ElegirArchivo oscuro accept=".stl,.obj" onChange={(e) => subir(e.target.files?.[0])} />
           {fuente.tipo === "archivo" && <span className="text-[11.5px] text-[#8A97AB]">Cargado: <T>{fuente.nombre}</T></span>}
-        </label>
+        </div>
         {fuente.tipo === "archivo" && (
           <div className="mt-2 grid grid-cols-3 gap-1.5">
             {(["z", "y", "x"] as const).map((e) => (

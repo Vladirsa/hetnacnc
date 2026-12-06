@@ -1,4 +1,5 @@
 "use client"
+import { ElegirArchivo } from "@/components/hetna/ElegirArchivo"
 
 // Grabado 2D (DXF o SVG) y relieve 3D (STL) envueltos sobre la pieza ya
 // torneada. Aquí sólo se lee el archivo y se capturan las medidas; el programa
@@ -160,7 +161,7 @@ export function GrabadoTorno({ grabado, relieve, cambiarGrabado, cambiarRelieve,
             <p className="mt-2 text-[12.5px] leading-snug text-[#6B6A63]">
               <T>El dibujo se enrolla sobre la pieza terminada: su ancho va a lo largo y su alto alrededor. La fresa sigue las líneas a la profundidad que indiques; para letras y adornos usa fresa en V o de bola delgada.</T>
             </p>
-            <input type="file" accept=".dxf,.svg" onChange={(e) => subirDibujo(e.target.files?.[0])} className="mt-2 text-[13px] text-[#4A4943] file:mr-3 file:rounded-[8px] file:border-0 file:bg-[#142033] file:px-3 file:py-2 file:text-[13px] file:font-semibold file:text-white" />
+            <ElegirArchivo className="mt-2" accept=".dxf,.svg" onChange={(e) => subirDibujo(e.target.files?.[0])} />
             {grabado.trazos.length > 0 && (
               <div className="mt-2 flex items-center gap-3">
                 <svg viewBox="-0.03 -0.03 1.06 1.06" preserveAspectRatio="none" className="h-20 w-40 rounded-[8px] border border-[#E7E4DC] bg-[#FAF9F6]" aria-label="Dibujo que se va a grabar">
@@ -192,7 +193,7 @@ export function GrabadoTorno({ grabado, relieve, cambiarGrabado, cambiarRelieve,
             <p className="mt-2 text-[12.5px] leading-snug text-[#6B6A63]">
               <T>Sube un relieve visto desde arriba (X a lo largo, Y alrededor, Z la altura). Lo más alto queda a ras de la pieza y el fondo baja la profundidad que indiques. Usa fresa de bola.</T>
             </p>
-            <input type="file" accept=".stl" onChange={(e) => subirModelo(e.target.files?.[0])} className="mt-2 text-[13px] text-[#4A4943] file:mr-3 file:rounded-[8px] file:border-0 file:bg-[#142033] file:px-3 file:py-2 file:text-[13px] file:font-semibold file:text-white" />
+            <ElegirArchivo className="mt-2" accept=".stl" onChange={(e) => subirModelo(e.target.files?.[0])} />
             {relieve.nx > 0 && <p className="mt-2 text-[12.5px] text-[#4A4943]"><T>Relieve leído: cuadrícula de</T> {relieve.nx} × {relieve.ny} <T>puntos.</T></p>}
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
               {zona(relieve, cambiarRelieve, propRelieve)}

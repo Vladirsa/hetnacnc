@@ -55,6 +55,9 @@ export const vendedoresPorProducto = async (
 ): Promise<Map<string, Vendedor>> => {
   const mapa = new Map<string, Vendedor>()
   const mejorOferta = new Map<string, StoreOffer>()
+  // «total» cuenta TALLERES distintos, no ofertas: con dos ofertas del mismo
+  // taller la tarjeta decía «Varios talleres» y la ficha «1 taller» (ronda 3).
+  const talleresPorProducto = new Map<string, Set<string>>()
 
   try {
     // Todas las ofertas, de 100 en 100 (con una sola página, los productos
@@ -102,10 +105,16 @@ export const vendedoresPorProducto = async (
         | { calculated_amount?: number; original_amount?: number; currency_code?: string }
         | undefined
 
+      const talleres = talleresPorProducto.get(id) ?? new Set<string>()
+      talleres.add(sellerId || handle || nombre)
+      talleresPorProducto.set(id, talleres)
+      const campeonaSeller = campeona.seller as { name?: string; handle?: string } | undefined
+
       mapa.set(id, {
-        nombre: previo ? previo.nombre : nombre,
-        handle: previo ? previo.handle : handle,
-        total: previo ? previo.total + 1 : 1,
+        // El nombre que se enseña es el del taller de la oferta ganadora
+        nombre: campeonaSeller?.name || (previo ? previo.nombre : nombre),
+        handle: campeonaSeller?.handle || (previo ? previo.handle : handle),
+        total: talleres.size,
         // El taller que se nombra y el umbral que se enseña son los de la
         // oferta ganadora, no los del primero que llegó.
         sellerId: campeona.seller?.id ?? sellerId,
@@ -258,7 +267,7 @@ export default function TarjetaProducto({
             {tipo !== "fisico" && <span className={`rounded px-1.5 py-0.5 ${ETIQUETA_TIPO.clase}`}><TS>{ETIQUETA_TIPO.texto}</TS></span>}
             {vendedor &&
               (vendedor.total > 1 ? (
-                <span className="rounded px-1.5 py-0.5 text-[#44433D] ring-1 ring-[#E0DCD2]"><TS>Varios talleres</TS></span>
+                <span className="rounded px-1.5 py-0.5 text-[#44433D] ring-1 ring-[#E0DCD2]"><TS>{String(vendedor.total)}</TS> <TS>talleres</TS></span>
               ) : origen === "hetna" ? (
                 <span className="rounded bg-[#C2560A] px-1.5 py-0.5 text-white"><TS>HETNA oficial</TS></span>
               ) : (

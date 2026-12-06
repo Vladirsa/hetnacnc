@@ -6,7 +6,7 @@
 //   lista de corte, hojas y maquila
 // Cambiar una medida vuelve a calcular todo: no hay nada dibujado a mano que se pierda.
 import { type HojaAcomodada, type Veta, acomodarEnTablero } from "@/lib/generador/acomodoHojas"
-import type { PaqueteCotizacion } from "@/lib/generador/aCotizador"
+import { type PaqueteCotizacion, materialRouterDePiezas } from "@/lib/generador/aCotizador"
 import { type Aparato, type CajaAmbiente, type Colocacion, type FormaCocina, HABITACION_INICIO, habitacion } from "@/lib/generador/cocina"
 import { type DisenoFrente, type MuebleCompleto, type TableroC, type Tirador, materialDe, muebleCompleto } from "@/lib/generador/componentes"
 import { type Frente, GABINETE_INICIO, type OpcionesGabinete, type TipoGabinete, gabinete } from "@/lib/generador/gabinete"
@@ -402,7 +402,8 @@ export function paqueteMaquila(m: MuebleCompleto, nombre: string, hojasTxt: stri
   ]
     .filter(Boolean)
     .join(" ")
-  return { proyecto: nombre, origen: "muebles", servicio: "router", nota: nota.slice(0, 900), piezas }
+  const material = materialRouterDePiezas(m.piezas)
+  return { proyecto: nombre, origen: "muebles", servicio: "router", ...(material ? { material } : {}), nota: nota.slice(0, 900), piezas }
 }
 
 // ---------------------------------------------------------------------

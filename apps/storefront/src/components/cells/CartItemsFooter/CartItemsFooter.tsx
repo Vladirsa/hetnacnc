@@ -17,11 +17,14 @@ export const CartItemsFooter = ({
   // Cuando debajo va la barra de envío gratis, la esquina redondeada le toca a
   // ella: dos bloques pegados con la de arriba redondeada se ven partidos.
   ultimo = true,
+  // Grupo sólo de archivos para descargar: no hay envío que calcular
+  descarga = false,
 }: {
   currency_code: string
   subtotal: number
   envio?: number | null
   ultimo?: boolean
+  descarga?: boolean
 }) => {
   return (
     <div
@@ -30,7 +33,9 @@ export const CartItemsFooter = ({
       }`}
     >
       <p className="text-[12px] text-[#6B6A63]">
-        {typeof envio === "number" ? (
+        {descarga ? (
+          <span className="font-semibold text-[#1E7B3A]"><T>Descarga inmediata después del pago</T></span>
+        ) : typeof envio === "number" ? (
           <>
             <T>Envío de este taller:</T>{" "}
             <span className="font-semibold text-[#1B1B18]">

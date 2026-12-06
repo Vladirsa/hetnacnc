@@ -21,7 +21,7 @@ import { type DefHerraje, HERRAJE_DE_UNION, HERRAJES_BASE } from "@/lib/generado
 import { CAPAS_INICIO, type PlantillasCapas, capaFinal } from "@/lib/generador/capas"
 import { dibujoDXF } from "@/lib/generador/vectores"
 import { hacerZip } from "@/lib/generador/zip"
-import { mandarPaqueteACotizador, materialRouterMDF } from "@/lib/generador/aCotizador"
+import { mandarPaqueteACotizador, materialRouterDePiezas } from "@/lib/generador/aCotizador"
 import { listaCorte } from "@/lib/generador/planosTaller"
 import { type DatosPresupuesto, abrirDocumento, htmlEtiquetas, htmlPlanos, htmlPresupuesto } from "@/lib/generador/planosTaller"
 import { GRUPOS_MODELO, MODELOS_COCINA, opcionesModelo } from "@/lib/generador/bibliotecaCocina"
@@ -482,10 +482,8 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
     const hojasTxt = costo.filas.map((f) => `${f.hojas} ${f.hojas === 1 ? "hoja" : "hojas"} de ${f.nombre}`)
     const herr = m.compras.filter((c) => !/^Canto/.test(c.nombre)).slice(0, 6).map((c) => `${c.cantidad} ${c.nombre}`)
     const nota = [`${nombre}: ${m.piezas.length} piezas, ${Math.round(m.medidas.ancho)} × ${Math.round(m.medidas.fondo)} × ${Math.round(m.medidas.alto)} mm.`, `Material: ${hojasTxt.join(", ")}.`, m.cantoMetros ? `Canto: ${m.cantoMetros} m.` : "", herr.length ? `Herrajes: ${herr.join(", ")}.` : ""].filter(Boolean).join(" ")
-    // si todo es MDF del mismo grosor, el cotizador ya sabe el material
-    const mats = new Set(m.piezas.map((p) => `${p.material}|${Math.round(p.grosor)}`))
-    const unico = mats.size === 1 ? [...mats][0].split("|") : null
-    const material = unico && unico[0].startsWith("mdf") ? materialRouterMDF(Number(unico[1])) : undefined
+    // El tablero que más se usa (melamina incluida) al MDF de lista de su grosor
+    const material = materialRouterDePiezas(m.piezas)
     const ok = mandarPaqueteACotizador({ proyecto: nombre, origen: "muebles", servicio: "router", ...(material ? { material } : {}), nota: nota.slice(0, 900), piezas: piezasPaq }, locale)
     if (!ok) setAvisoCotiz("El proyecto es muy grande para mandarlo así. Descarga los archivos y súbelos en el cotizador.")
   }

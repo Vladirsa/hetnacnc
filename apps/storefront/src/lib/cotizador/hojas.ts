@@ -15,6 +15,9 @@ export type ResultadoHojas = {
   aprovechamientoPct: number
   girada: boolean
   cabe: boolean
+  /** Medidas de la hoja usada (mm) */
+  hojaL: number
+  hojaA: number
 }
 
 // Hoja estándar de MDF, triplay, acrílico y lámina en México: 4 × 8 pies
@@ -64,12 +67,18 @@ export function calcularHojas(o: { pzL: number; pzA: number; piezas: number; mat
     aprovechamientoPct: area > 0 ? Math.round(((n * o.pzL * o.pzA) / area) * 1000) / 10 : 0,
     girada: mejor.girada,
     cabe: mejor.total > 0,
+    hojaL: matL,
+    hojaA: matA,
   }
 }
 
+const metros = (mm: number) => (mm / 1000).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
 /** Texto corto para mostrar al cliente. */
 export function textoHojas(r: ResultadoHojas): string {
-  if (!r.cabe) return "La pieza no cabe en una hoja de 1.22 × 2.44 m: se hace en partes o con un taller de mesa grande"
+  const medida = `${metros(Math.min(r.hojaL, r.hojaA))} × ${metros(Math.max(r.hojaL, r.hojaA))} m`
+  // Sin "caben 1": la pieza no cabe y se hace en secciones unidas (ronda 3, dic 2026)
+  if (!r.cabe) return `La pieza es más grande que la hoja de ${medida}: se hace en secciones unidas o en material de mayor formato`
   const h = r.hojas === 1 ? "1 hoja" : `${r.hojas} hojas`
-  return `Caben ${r.porHoja} por hoja de 1.22 × 2.44 m · tu pedido usa ${h} (${r.aprovechamientoPct}% aprovechado${r.sobranEnUltima ? `, ${r.sobranEnUltima === 1 ? "queda 1 lugar libre" : `quedan ${r.sobranEnUltima} lugares libres`} en la última` : ""})`
+  return `Caben ${r.porHoja} por hoja de ${medida} · tu pedido usa ${h} (${r.aprovechamientoPct}% aprovechado${r.sobranEnUltima ? `, ${r.sobranEnUltima === 1 ? "queda 1 lugar libre" : `quedan ${r.sobranEnUltima} lugares libres`} en la última` : ""})`
 }

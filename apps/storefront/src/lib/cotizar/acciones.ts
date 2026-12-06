@@ -84,7 +84,7 @@ export type PrecioEnVivo = {
   aplica_minimo: boolean
   por_volumen: { cantidad: number; unitario: number; total: number }[]
   /** Hoja del material con que se calculó (mm), si se cobra por hoja */
-  hoja?: { largo: number; ancho: number; por_hoja: number; hojas: number }
+  hoja?: { largo: number; ancho: number; por_hoja: number; hojas: number; secciones?: number }
 }
 
 export async function precioEnVivo(

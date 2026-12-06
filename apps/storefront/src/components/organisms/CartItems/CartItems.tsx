@@ -11,6 +11,7 @@ import { AvancePack, piezasQueCuentan } from "@/components/hetna/packs/AvancePac
 import { usePacks } from "@/components/hetna/packs/usePacks"
 import { AvancePaquete } from "@/components/hetna/paquetes/AvancePaquete"
 import { filterValidCartItems } from "@/lib/helpers/filter-valid-cart-items"
+import { envioDelCarrito } from "@/lib/hetna/tipo-ficha"
 import { Cart } from "@/types/cart"
 
 import { EmptyCart } from "./EmptyCart"
@@ -90,6 +91,7 @@ export const CartItems = ({
             <CartItemsFooter
               currency_code={cart.currency_code}
               subtotal={subtotal}
+              descarga={envioDelCarrito(grupo.items as any) === "descarga"}
               ultimo={!umbral && !packsDelGrupo.length}
             />
             {packsDelGrupo.map(({ pack, cuentan }, i) => (

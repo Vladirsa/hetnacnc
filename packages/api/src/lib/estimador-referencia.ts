@@ -264,6 +264,10 @@ export type Estimado = {
   tiempoTotalMin: number
   hojas: number
   piezasPorHoja: number
+  /** Si la pieza no cabe en la hoja: en cuántas secciones se parte (0 si cabe) */
+  secciones: number
+  /** Metros de corte por pieza usados en el precio */
+  metrosCortePieza: number
   /** Medidas de la hoja o tabla del material (mm) */
   hojaMaterial: { largo: number; ancho: number } | null
   gramos: number
@@ -349,7 +353,7 @@ export function estimar(p: {
   }
 
   // Material
-  let unidades = 0, gramos = 0, hojas = 0, porHoja = 0
+  let unidades = 0, gramos = 0, hojas = 0, porHoja = 0, secciones = 0
   if (material.unidad === "kg") {
     const alto = servicio === "impresora_3d" ? 0 : pieza.alto > 0 ? pieza.alto : material.espesor
     const vol = servicio === "impresora_3d" ? pieza.volumenCm3 * Math.min(1, (p.relleno ?? 20) / 100 + 0.25) * 1.05 : (pieza.largo * pieza.ancho * alto) / 1000
@@ -386,9 +390,16 @@ export function estimar(p: {
         porHoja = porTabla / tiras
         avisos.push(`La pieza (${Math.round(pieza.largo)}×${Math.round(pieza.ancho)} mm) es más ancha que una tabla: el taller pega ${tiras} tiras para formar el panel.`)
       } else {
-        const porPieza = Math.ceil(((pieza.largo * pieza.ancho) / (hl * ha)) * 1.1)
-        avisos.push(`La pieza (${Math.round(pieza.largo)}×${Math.round(pieza.ancho)} mm) es más grande que la ${material.clave === "madera" ? "tabla" : "hoja"} de ${material.nombre}; el taller la hará en secciones.`)
-        porHoja = 1 / porPieza
+        // Se parte en secciones que sí caben y se unen (o se usa material de
+        // mayor formato). Antes se cobraba una hoja entera por pieza y el
+        // desglose decía "caben 1 por hoja" junto a "no cabe en una hoja"
+        // (prueba con 20 celulares, ronda 3, dic 2026: 3000 × 100 mm).
+        const sL = Math.max(1, Math.ceil(largo / largoUtil)), sA = Math.max(1, Math.ceil(corto / anchoUtil))
+        secciones = sL * sA
+        const secL = largo / sL, secA = corto / sA
+        const porHojaSec = Math.max(acomodo(secL, secA), acomodo(secA, secL), 1)
+        porHoja = porHojaSec / secciones
+        avisos.push(`La pieza (${Math.round(pieza.largo)}×${Math.round(pieza.ancho)} mm) es más grande que la hoja de ${material.nombre}: se hace en ${secciones} secciones unidas (o en material de mayor formato, si el taller lo tiene).`)
       }
     }
     unidades = n / porHoja
@@ -425,6 +436,8 @@ export function estimar(p: {
     tiempoTotalMin: tTotal,
     hojas,
     piezasPorHoja: porHoja,
+    secciones,
+    metrosCortePieza: pieza.metrosCorte,
     hojaMaterial: material.unidad !== "kg" && material.hoja ? { largo: Math.max(...material.hoja), ancho: Math.min(...material.hoja) } : null,
     gramos,
     explicacion: como,

@@ -4,7 +4,10 @@ import { cookies, headers } from 'next/headers';
 
 import './globals.css';
 
-import { Toaster } from '@medusajs/ui';
+// El Toaster de @medusajs/ui trae su propia copia de sonner (1.x) y la tienda
+// lanza los avisos con sonner 2.x: eran dos almacenes distintos y NINGÚN aviso
+// se veía (ronda 3: «Agregado · Ver carrito» nunca salió). Uno solo: sonner.
+import { Toaster } from 'sonner';
 
 import { Analytics } from '@/components/analytics/Analytics';
 import { RastreoCorreo } from '@/components/hetna/RastreoCorreo';
@@ -145,7 +148,7 @@ export default async function RootLayout({
           </Providers>
           {!esWidget && <AvisoCookies />}
         </IdiomaProvider>
-        <Toaster position="top-right" />
+        <Toaster position="top-center" />
       </body>
     </html>
   );

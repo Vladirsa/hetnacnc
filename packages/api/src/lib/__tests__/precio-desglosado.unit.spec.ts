@@ -35,6 +35,40 @@ describe("precio desglosado", () => {
     expect(media).toBeLessThan(placa)
   })
 
+  it("los metros de corte salen del contorno de la pieza y cambian con las medidas", () => {
+    const linea = (ancho: number, largo: number) => {
+      const r = precioDesglosado({ servicio: "router", material: "MDF 15mm", ancho, largo, cantidad: 3 })
+      if (!r.ok) throw new Error(r.mensaje)
+      return r.precio.calculo.find((l) => l.startsWith("Corte por pieza")) || ""
+    }
+    // 600 × 400 mm: 2 m de contorno; 100 × 100 mm: 0.4 m
+    expect(linea(60, 40)).toContain("2 m de contorno")
+    expect(linea(10, 10)).toContain("0.4 m de contorno")
+    expect(linea(60, 40)).not.toEqual(linea(10, 10))
+    const archivo = precioDesglosado({ servicio: "router", material: "MDF 15mm", ancho: 60, largo: 40, cantidad: 1, corte_mm: 3200 })
+    expect(archivo.ok && archivo.precio.calculo.some((l) => l.includes("3.2 m (medido en tu archivo)"))).toBe(true)
+  })
+  it("una pieza más larga que la hoja se hace en secciones, sin 'caben 1 por hoja'", () => {
+    const r = precioDesglosado({ servicio: "router", material: "MDF 15mm", ancho: 10, largo: 300, cantidad: 1 })
+    if (!r.ok) throw new Error(r.mensaje)
+    const texto = r.precio.calculo.join(" | ")
+    expect(texto).toContain("2 secciones unidas")
+    expect(texto).not.toMatch(/caben 1 por hoja/)
+    expect(r.precio.hoja?.secciones).toBe(2)
+    // Dos tiras de 1500 × 100 caben de sobra en una hoja: no se cobra una hoja por pieza de más
+    expect(r.precio.hoja?.hojas).toBe(1)
+  })
+  it("los montos del desglose van en pesos enteros", () => {
+    const r = precioDesglosado({ servicio: "router", material: "MDF 15mm", ancho: 300, largo: 10, cantidad: 40 })
+    if (!r.ok) throw new Error(r.mensaje)
+    for (const l of r.precio.calculo) {
+      for (const m of l.match(/\$[\d,]+(\.\d+)?/g) || []) {
+        const n = Number(m.replace(/[$,]/g, ""))
+        if (n >= 100) expect(m).not.toMatch(/\./)
+      }
+    }
+  })
+
   it("rechaza datos incompletos", () => {
     expect(precioDesglosado({ servicio: "laser_co2", ancho: 0, largo: 10, cantidad: 1 }).ok).toBe(false)
     expect(precioDesglosado({ servicio: "otro", ancho: 10, largo: 10, cantidad: 1 }).ok).toBe(false)

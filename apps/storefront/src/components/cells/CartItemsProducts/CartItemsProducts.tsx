@@ -12,6 +12,7 @@ import { UpdateCartItemButton } from "@/components/molecules/UpdateCartItemButto
 import { filterValidCartItems } from "@/lib/helpers/filter-valid-cart-items"
 import { convertToLocale } from "@/lib/helpers/money"
 import { detalleRenglon } from "@/lib/impresion/detalle-renglon"
+import { tipoFicha } from "@/lib/hetna/tipo-ficha"
 
 // Cuántas piezas quedan para que valga la pena avisarlo. Arriba de esto el
 // número no cambia la decisión de nadie; abajo, sí.
@@ -208,7 +209,13 @@ export const CartItemsProducts = ({
                   )}
                 </div>
 
-                {change_quantity ? (
+                {/* Un archivo digital es una licencia: no tiene caso pedir 2 (ronda 3).
+                    Si ya quedó con más de 1, se deja el selector para bajarlo. */}
+                {(product as any).product && tipoFicha((product as any).product) === "digital" && product.quantity <= 1 ? (
+                  <p className="text-[13px] text-[#6B6A63]">
+                    <T>Archivo digital · 1 licencia</T>
+                  </p>
+                ) : change_quantity ? (
                   <UpdateCartItemButton
                     quantity={product.quantity}
                     lineItemId={product.id}

@@ -12,7 +12,7 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 import { useCartContext } from "@/components/providers"
 import { trackAddToCart } from "@/lib/analytics/events"
 import type { DatosImpresion, OfertaImpresion } from "@/lib/data/impresion"
-import { toast } from "@/lib/helpers/toast"
+import { avisoAgregado, toast } from "@/lib/helpers/toast"
 import { detalleRenglon } from "@/lib/impresion/detalle-renglon"
 import { agregarEnSerie, avisoDeSerie } from "@/lib/agregar-en-serie"
 import { MAX_NOMBRES, nombresDeLista } from "@/lib/personalizacion"
@@ -68,7 +68,7 @@ function Oferta({ o, locale, producto, nivel, textos, quedan }: { o: OfertaImpre
       }
       setListo(true)
       if (lista.length === 1) {
-        toast.success({ title: t("Agregado al carrito"), description: `${o.material}${tono}${producto.personalizable ? ` · «${lista[0]}»` : ""} · ${o.taller.nombre}` })
+        avisoAgregado({ titulo: `${o.material}${tono}${producto.personalizable ? ` · «${lista[0]}»` : ""} · ${o.taller.nombre}`, irAlCarrito: () => window.location.assign(`/${locale}/cart`), textos: { agregado: t("Agregado al carrito"), ver: t("Ver carrito") } })
         return
       }
       const aviso = avisoDeSerie(lista, res.fallaron, res.error)

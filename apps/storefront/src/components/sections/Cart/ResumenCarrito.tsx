@@ -128,7 +128,7 @@ export const ResumenCarrito = ({
         </dl>
 
         <div className="mt-3 flex items-baseline justify-between border-t border-[#EDEAE2] pt-3">
-          <span className="text-[14px] font-semibold text-[#1B1B18]"><T>Estimación total</T></span>
+          <span className="text-[14px] font-semibold text-[#1B1B18]">{sinEnvio ? <T>Total</T> : <T>Estimación total</T>}</span>
           <span className="text-[24px] font-bold text-[#1B1B18]" data-testid="cart-total">
             {precio(t.total)}
           </span>
@@ -194,7 +194,8 @@ export const ResumenCarrito = ({
 
       <PromoCode cart={cart} />
 
-      <ConfianzaCompra />
+      {/* Sólo archivos: sin promesas de envío, devolución en días ni dirección (ronda 3) */}
+      <ConfianzaCompra soloDigital={sinEnvio === "descarga"} />
     </div>
   )
 }

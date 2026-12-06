@@ -1,4 +1,5 @@
 "use client"
+import { ElegirArchivo } from "@/components/hetna/ElegirArchivo"
 
 // Caja de la compra cuando el pedido llega: "Todo bien, liberar pago" o
 // "Tengo un problema" (con fotos o video). Si el cliente no hace nada, el pago
@@ -201,14 +202,13 @@ function Formulario({ estado, alEnviar, alCancelar }: { estado: EstadoEntrega; a
         <p className="m-0 text-[13px] font-semibold text-[#40403A]">
           <T>Fotos o video</T> {pideEvidencia ? "(obligatorio)" : "(opcional)"} <T>· hasta</T> {MAX_ARCHIVOS}<T>, máx.</T> {MAX_MB} <T>MB cada uno</T>
         </p>
-        <input
-          ref={input}
-          type="file"
+        <ElegirArchivo
           multiple
+          texto="Elegir fotos o video"
+          aria-label="Fotos o video de la entrega"
           accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm"
           onChange={(e) => subir(e.target.files)}
           disabled={Boolean(subiendo) || pendiente}
-          className="text-[13px]"
         />
         {subiendo && <p className="m-0 text-[13px] text-[#6B6A63]"><T>Subiendo «</T>{subiendo}»…</p>}
         {archivos.length > 0 && (

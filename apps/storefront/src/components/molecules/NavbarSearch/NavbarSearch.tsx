@@ -37,6 +37,17 @@ export const NavbarSearch = ({ className }: Props) => {
   const [activa, setActiva] = useState(-1)
   const ultima = useRef(0)
   const caja = useRef<HTMLDivElement>(null)
+  // Prueba 3 (dic 2026): en la página de resultados Enter "no hacía nada".
+  // La lista abierta bajo el dedo marcaba una sugerencia con mouseenter y
+  // Enter iba a ella en vez de buscar. Ahora Enter sólo abre una sugerencia
+  // si se eligió con las flechas.
+  const conFlechas = useRef(false)
+  const consulta = searchParams.get("query") || ""
+
+  // Al cambiar la búsqueda en la URL (otra página de resultados), el campo la sigue
+  useEffect(() => {
+    setTexto(consulta)
+  }, [consulta])
 
   // País de la URL (/mx/...) para que la búsqueda no pierda el prefijo
   const pais = ruta?.match(/^\/([a-z]{2})(\/|$)/i)?.[1] || "mx"
@@ -80,22 +91,29 @@ export const NavbarSearch = ({ className }: Props) => {
 
   const buscar = () => {
     const q = texto.trim()
-    ir(q ? `/categories?query=${encodeURIComponent(q)}` : "/categories")
+    const destino = `/${pais}${q ? `/categories?query=${encodeURIComponent(q)}` : "/categories"}`
+    setAbierta(false)
+    // En la página de resultados se carga completa: la navegación suave a la
+    // misma ruta con otra búsqueda a veces no cambiaba nada (prueba 3, Sam).
+    if (/^\/[a-z]{2}\/categories\/?$/i.test(ruta || "")) window.location.assign(destino)
+    else router.push(destino)
   }
 
   const alTeclear = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown" && lista.length) {
       e.preventDefault()
+      conFlechas.current = true
       setAbierta(true)
       setActiva((a) => (a + 1) % lista.length)
     } else if (e.key === "ArrowUp" && lista.length) {
       e.preventDefault()
+      conFlechas.current = true
       setActiva((a) => (a <= 0 ? lista.length - 1 : a - 1))
     } else if (e.key === "Escape") {
       setAbierta(false)
     } else if (e.key === "Enter") {
       e.preventDefault()
-      if (abierta && activa >= 0 && lista[activa]) ir(lista[activa].href)
+      if (abierta && conFlechas.current && activa >= 0 && lista[activa]) ir(lista[activa].href)
       else buscar()
     }
   }
@@ -131,6 +149,7 @@ export const NavbarSearch = ({ className }: Props) => {
             autoComplete="off"
             value={texto}
             onChange={(e) => {
+              conFlechas.current = false
               setTexto(e.target.value)
               setAbierta(true)
             }}

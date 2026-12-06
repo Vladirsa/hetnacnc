@@ -9,7 +9,7 @@ import { SellerAvatar } from "@/components/cells/SellerAvatar/SellerAvatar"
 import { Modal } from "@/components/molecules/Modal/Modal"
 import { useCartContext } from "@/components/providers"
 import { convertToLocale } from "@/lib/helpers/money"
-import { toast } from "@/lib/helpers/toast"
+import { avisoAgregado, toast } from "@/lib/helpers/toast"
 import { configDeOferta } from "@/lib/personalizacion"
 import {
   getOfferAmount,
@@ -44,7 +44,7 @@ export const CompareOffersModal = ({
     setAddingId(offer.id)
     try {
       await addToCart({ offerId: offer.id, quantity: 1, countryCode: locale })
-      toast.success({ title: "Agregado al carrito" })
+      avisoAgregado({ irAlCarrito: () => window.location.assign(`/${locale}/cart`) })
     } catch (error) {
       toast.error({
         title: "Error al agregar al carrito",

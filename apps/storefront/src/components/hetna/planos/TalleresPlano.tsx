@@ -16,7 +16,7 @@ import { useMemo, useState } from "react"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { useCartContext } from "@/components/providers"
 import { getOfferAmount, isPurchasable, type StoreOffer } from "@/lib/helpers/buybox"
-import { toast } from "@/lib/helpers/toast"
+import { avisoAgregado, toast } from "@/lib/helpers/toast"
 import { TuUbicacion } from "@/components/hetna/ubicacion/TuUbicacion"
 import { ETIQUETA_NIVEL, conNivel, textoUbicacion, ubicacionDePerfil } from "@/lib/ubicacion/cercania"
 import { useUbicacion } from "@/lib/ubicacion/useUbicacion"
@@ -83,7 +83,7 @@ export default function TalleresPlano({
     setAgregando(o.id)
     try {
       await addToCart({ offerId: o.id, quantity: 1, countryCode: locale })
-      toast.success({ title: "Agregado al carrito" })
+      avisoAgregado({ irAlCarrito: () => window.location.assign(`/${locale}/cart`) })
     } catch (e) {
       toast.error({ title: (e as Error)?.message || "No se pudo agregar al carrito" })
     } finally {

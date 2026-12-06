@@ -4,7 +4,7 @@ import { useState } from "react"
 
 import { useCartContext } from "@/components/providers"
 import { trackAddToCart } from "@/lib/analytics/events"
-import { toast } from "@/lib/helpers/toast"
+import { avisoAgregado, toast } from "@/lib/helpers/toast"
 
 // El "+" de la tarjeta: agregar al carrito sin entrar al producto.
 //
@@ -48,6 +48,7 @@ export const BotonAgregarRapido = ({
       )
       setListo(true)
       setTimeout(() => setListo(false), 1800)
+      avisoAgregado({ titulo, irAlCarrito: () => window.location.assign(`/${locale}/cart`) })
     } catch (error) {
       toast.error({
         title: "No se pudo agregar",

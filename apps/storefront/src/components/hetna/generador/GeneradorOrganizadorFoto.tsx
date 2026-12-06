@@ -1,4 +1,5 @@
 "use client"
+import { ElegirArchivo } from "@/components/hetna/ElegirArchivo"
 
 // Organizador de herramientas desde una foto (2D Studio · Imagen). La foto no
 // sale de tu equipo: todo se calcula en el navegador. Motor: lib/generador/organizadorFoto.ts.
@@ -42,7 +43,7 @@ export function GeneradorOrganizadorFoto({ cabecera }: { cabecera?: React.ReactN
     <div className="flex flex-col gap-4">
       {cabecera}
       <Seccion titulo="1. La foto" nota="Pon las herramientas sobre una hoja blanca, la hoja sobre una mesa oscura, y toma la foto desde arriba, derecho y con buena luz (sin flash). La hoja da la medida.">
-        <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => abrir(e.target.files?.[0])} className="text-[12.5px] text-[#C9D2E0]" />
+        <ElegirArchivo oscuro texto="Elegir foto" accept="image/png,image/jpeg,image/webp" onChange={(e) => abrir(e.target.files?.[0])} />
         {subida && <img src={subida.url} alt="Tu foto" className="mt-1 max-h-[140px] w-auto self-start rounded-[6px]" />}
       </Seccion>
       <Seccion titulo="Tamaño de la hoja">

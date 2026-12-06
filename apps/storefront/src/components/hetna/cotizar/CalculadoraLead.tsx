@@ -1,4 +1,6 @@
 "use client"
+import { validacionEnEspanol } from "@/lib/hetna/validacion-es"
+import { ElegirArchivo } from "@/components/hetna/ElegirArchivo"
 
 import { T } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
@@ -15,6 +17,7 @@ import { permiteRastreo } from "@/lib/hetna/consentimiento"
 import { acabadosReferencia, cotizarLead, precioEnVivo, type AcabadoReferencia, type CotizarLeadInput, type PrecioEnVivo } from "@/lib/cotizar/acciones"
 import { mandarAFabricar } from "@/lib/generador/aCotizador"
 import { EMPRESA } from "@/lib/hetna/empresa"
+import { PLAZO_PRIMERA_RESPUESTA } from "@/lib/hetna/promesas"
 import { whatsappConTexto } from "@/lib/hetna/navegacion"
 
 type Props = {
@@ -108,7 +111,9 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
       // "Caben N por hoja" con la hoja del material que usó el precio (melamina,
       // acrílico y tablas de madera no miden 1.22 × 2.44): así cuadra con la
       // línea "Material" del desglose.
-      if (r?.hoja) setHojas(hojaDe(r.hoja))
+      // Si la pieza no cabe, el desglose ya dice en cuántas secciones se hace
+      if (r?.hoja?.secciones) setHojas("")
+      else if (r?.hoja) setHojas(hojaDe(r.hoja))
     }, 350)
   }, [servicio, pideAlto, opcion])
   useEffect(() => {
@@ -300,6 +305,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
 
   return (
     <form
+      {...validacionEnEspanol}
       ref={formRef}
       onChange={recalcular}
       action={enviar}
@@ -308,15 +314,14 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
       <p className="m-0 text-[15px] font-bold text-[#1B1B18]"><T>Calcula tu precio de</T> <T>{tituloServicio}</T></p>
 
       <div className="flex flex-col gap-2 rounded-[10px] border border-dashed border-[#C9C4B8] bg-[#FAF9F6] p-3">
-        <label className="flex cursor-pointer flex-col gap-1 text-[13.5px] font-medium text-[#1B1B18]">
+        <div className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
           <T>¿Tienes el archivo de tu pieza? Súbelo para verla y tomar sus medidas (opcional)</T>
-          <input
-            type="file"
+          <ElegirArchivo
             accept=".dxf,.svg,.stl,.obj,.step,.stp"
+            aria-label="Archivo de tu pieza"
             onChange={(e) => elegirArchivo(e.target.files?.[0])}
-            className="text-[13px] font-normal text-[#4A4943] file:mr-3 file:rounded-[8px] file:border-0 file:bg-[#142033] file:px-3 file:py-2 file:text-[13px] file:font-semibold file:text-white"
           />
-        </label>
+        </div>
         <span className="text-[12px] text-[#6B6A63]"><T>DXF, SVG, STL, OBJ o STEP (lámina con dobleces). Se lee en tu navegador: no se sube ni se guarda.</T></span>
         {pieza && (
           <>
@@ -486,6 +491,10 @@ function PanelPrecioVivo({ p, calculando, hojas }: { p: PrecioEnVivo | null; cal
       )}
       <p className="m-0 text-[11.5px] text-[#7A776E]">
         <T>Estimado con tarifas de referencia de la red, sin envío. El precio final lo dan los talleres en sus propuestas (material, acabado y envío incluidos o no, según cada uno).</T>
+      </p>
+      {/* Plazo: sólo lo que HETNA puede prometer (ronda 3, dic 2026: "no dice cuándo") */}
+      <p className="m-0 text-[12px] text-[#40403A]">
+        <b className="text-[#1B1B18]"><T>Plazo:</T></b> <T>primeras propuestas de talleres en</T> <T>{PLAZO_PRIMERA_RESPUESTA}</T><T>; cada taller indica en su propuesta cuántos días tarda en fabricarlo.</T>
       </p>
     </div>
   )

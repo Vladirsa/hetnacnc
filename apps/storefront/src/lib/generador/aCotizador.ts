@@ -68,6 +68,23 @@ export const nombresDeArchivo = (nombres: string[], ext: string): string[] => no
 /** Material del router en el cotizador: el MDF de lista más cercano al espesor (mm). */
 export const materialRouterMDF = (mm: number) => `MDF ${[3, 9, 15, 18].reduce((a, b) => (Math.abs(b - mm) < Math.abs(a - mm) ? b : a))}mm`
 
+/**
+ * Material del router para un mueble: el tablero que más piezas usa (MDF,
+ * melamina o triplay) al MDF de lista más cercano a su grosor. El Cotizador no
+ * tiene melamina: sin esto abría con "MDF 3mm" (ronda 3, dic 2026); el
+ * material real va en la nota.
+ */
+export function materialRouterDePiezas(piezas: { material: string; grosor: number }[]): string | undefined {
+  const cuenta = new Map<string, number>()
+  for (const p of piezas) {
+    if (!/^(mdf|melamina|triplay)/.test(p.material) || !(p.grosor > 0)) continue
+    const k = String(Math.round(p.grosor))
+    cuenta.set(k, (cuenta.get(k) || 0) + 1)
+  }
+  const mas = [...cuenta.entries()].sort((a, b) => b[1] - a[1])[0]
+  return mas ? materialRouterMDF(Number(mas[0])) : undefined
+}
+
 export const materialLaserPorEspesor = (mm: number): "mdf_fino" | "mdf_medio" | "otros" => (mm <= 4.5 ? "mdf_fino" : mm <= 7.5 ? "mdf_medio" : "otros")
 
 // ── Precio en vivo (/store/precio-instantaneo): su vocabulario de materiales ──

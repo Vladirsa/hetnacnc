@@ -35,7 +35,7 @@ import { getRegion } from "@/lib/data/regions"
 import { PRODUCT_LIMIT } from "@/const"
 import { estadoMx } from "@/lib/hetna/directorio"
 import { listarTalleres, nombreTipoMaquina, type Taller } from "@/lib/hetna/talleres"
-import { coincide, terminos } from "@/lib/hetna/busqueda"
+import { puntaje, relevantes, terminos } from "@/lib/hetna/busqueda"
 import { tipoProducto } from "@/lib/hetna/tipo-producto"
 import { cumpleLicencia, filtrarYOrdenar, leerFiltros, ordenValido, precioMinimo } from "@/lib/helpers/filtrar-listado"
 
@@ -325,21 +325,24 @@ export async function explorar(locale: string, sp: URLSearchParams): Promise<Res
   // encuentra "láser", "fresadora" el router). La de Medusa distingue acentos.
   // Se trae el mismo catálogo que sin búsqueda, así que sale de la misma caché.
   const consulta = query ? terminos(query) : null
-  const textoProducto = (p: HttpTypes.StoreProduct) => {
+  // Prueba 3 (dic 2026): coincidencia parcial con relevancia. Antes se exigían
+  // todas las palabras ("grabado laser regalo" daba 0); ahora cuenta cada
+  // palabra, pesa más el título que la descripción y se ordena por relevancia.
+  const camposProducto = (p: HttpTypes.StoreProduct) => {
     const x = p as HttpTypes.StoreProduct & { categories?: { name?: string }[] | null; tags?: { value?: string }[] | null; type?: { value?: string } | null }
     return [
-      x.title,
-      x.subtitle,
-      x.description,
-      x.type?.value,
-      ...(x.tags ?? []).map((t) => t.value),
-      ...(x.categories ?? []).map((c) => c.name),
-      ...[...materialesDe(p).values()],
+      { texto: [x.title, x.subtitle].filter(Boolean).join(" "), peso: 3 },
+      {
+        texto: [x.type?.value, ...(x.tags ?? []).map((t) => t.value), ...(x.categories ?? []).map((c) => c.name), ...[...materialesDe(p).values()]]
+          .filter(Boolean)
+          .join(" "),
+        peso: 2,
+      },
+      { texto: x.description || "", peso: 1 },
     ]
-      .filter(Boolean)
-      .join(" ")
   }
-  const encontrados = consulta ? productos.filter((p) => coincide(textoProducto(p), consulta)) : productos
+  const encontrados = consulta ? relevantes(productos, consulta, (p) => puntaje(camposProducto(p), consulta)) : productos
+  const rango = new Map(encontrados.map((p, i) => [p.id, i]))
 
   const items: Item[] = encontrados.map((p) => {
     const ts = [...(vendedores.get(p.id) ?? [])].map((id) => tallerPorId.get(id)).filter((t): t is Taller => !!t)
@@ -360,7 +363,9 @@ export async function explorar(locale: string, sp: URLSearchParams): Promise<Res
   // Con búsqueda, la pestaña Talleres (y su conteo) sólo cuenta los que coinciden
   const textoTaller = (t: Taller) =>
     [t.nombre, t.perfil.ciudad, estadoDeTaller(t), ...t.perfil.materiales, ...(t.perfil.oficios || []), ...[...maquinasDeTaller(t)].map((m) => `${m} ${nombreTipoMaquina(m) || ""}`)].join(" ")
-  const talleresVisibles = consulta ? todosTalleres.filter((t) => coincide(textoTaller(t), consulta)) : todosTalleres
+  const talleresVisibles = consulta
+    ? relevantes(todosTalleres, consulta, (t) => puntaje([{ texto: t.nombre, peso: 3 }, { texto: textoTaller(t), peso: 2 }], consulta))
+    : todosTalleres
   const totales: Record<Pestana, number> = {
     todo: items.length,
     productos: items.filter((i) => i.pestana === "productos").length,
@@ -485,11 +490,13 @@ export async function explorar(locale: string, sp: URLSearchParams): Promise<Res
     if (pestana === "disenos" ? util(g) : g.opciones.some((o) => o.activa)) grupos.push(g)
   }
 
-  const filtrados = filtrarYOrdenar(
+  const ordenados = filtrarYOrdenar(
     base.filter((i) => cumpleTodos(i, filtros)).map((i) => i.p),
     { min: precio.min, max: precio.max, disponible: pestana === "productos" && precio.disponible },
     orden
   )
+  // Con búsqueda y sin orden elegido: primero lo más relevante
+  const filtrados = consulta && !orden ? [...ordenados].sort((a, b) => (rango.get(a.id) ?? 0) - (rango.get(b.id) ?? 0)) : ordenados
   const paginas = Math.max(1, Math.ceil(filtrados.length / PRODUCT_LIMIT))
   const pagina = Math.min(Math.max(1, Number(sp.get("page")) || 1), paginas)
 

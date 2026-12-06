@@ -1,4 +1,5 @@
 "use client"
+import { ElegirArchivo } from "@/components/hetna/ElegirArchivo"
 
 // Incrustaciones (2D Studio · Letreros y placas): de un texto o un dibujo,
 // el bolsillo (hembra) y la pieza que entra (macho), compensados por la fresa.
@@ -85,10 +86,10 @@ export function GeneradorIncrustacion({ cabecera }: { cabecera?: React.ReactNode
               </select>
             </Seccion>
           </div>
-          <label className="flex flex-col gap-1 text-[12.5px] text-[#C9D2E0]">
+          <div className="flex flex-col gap-1 text-[12.5px] text-[#C9D2E0]">
             O sube tu dibujo (SVG o DXF con contornos cerrados)
-            <input type="file" accept=".svg,.dxf" onChange={(e) => subir(e.target.files?.[0])} className="text-[12px]" />
-          </label>
+            <ElegirArchivo oscuro accept=".svg,.dxf" onChange={(e) => subir(e.target.files?.[0])} />
+          </div>
         </>
       )}
       <Seccion titulo="Fresa" nota="La misma para el bolsillo y para la pieza.">

@@ -30,6 +30,8 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
+const meta = (title: string): Metadata => ({ title })
+
 async function generateMetadataEs({ params, searchParams }: Props): Promise<Metadata> {
   const { locale } = await params
   const sp = paramsDe(await searchParams)
@@ -45,6 +47,8 @@ async function generateMetadataEs({ params, searchParams }: Props): Promise<Meta
   const { canonical, languages } = buildHreflangAlternates({ path: `/categories${sufijo}`, locale })
 
   const titulo = pagina > 1 && indexable ? `${info.titulo} (página ${pagina})` : info.titulo
+  const q = sp.get("query")?.trim()
+  if (q) return { ...meta(`Resultados para «${q.slice(0, 60)}»`), alternates: { canonical, languages }, robots: { index: false, follow: true } }
   return {
     title: titulo,
     description: info.descripcion,
@@ -134,7 +138,16 @@ export default async function TodosLosProductos({ params, searchParams }: Props)
       ) : (
         <>
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <h1 className="text-[26px] font-black leading-tight tracking-tight text-[#142033] sm:text-[32px]"><TS>{info.h1}</TS></h1>
+            {/* Prueba 3 (dic 2026): con búsqueda decía "Todos los productos" */}
+            <h1 className="text-[26px] font-black leading-tight tracking-tight text-[#142033] sm:text-[32px]">
+              {sp.get("query") ? (
+                <>
+                  <TS>Resultados para</TS> «{sp.get("query")}»
+                </>
+              ) : (
+                <TS>{info.h1}</TS>
+              )}
+            </h1>
             <LocalizedClientLink href="/tienda" className="mb-1 text-[14px] font-bold text-[#B34D07] hover:underline">
               <TS>Ver la tienda por categorías →</TS>
             </LocalizedClientLink>

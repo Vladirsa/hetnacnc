@@ -14,15 +14,32 @@
 //   - en celular sale como hoja abajo (no tapa toda la pantalla);
 //   - nunca encima del aviso de cookies: sale 20 s después de contestarlo
 //     (prueba con 20 celulares, dic 2026: 17 de 20 vieron las dos capas juntas);
-//   - nunca con el menú u otro diálogo abierto, ni justo después de un toque;
+//   - nunca con el menú u otro diálogo abierto, ni justo después de un toque,
+//     ni mientras se escribe en un campo (buscador), ni con una búsqueda en la
+//     URL (tapaba los resultados); si se abre, el toque que venía en camino no
+//     la cierra (prueba 3 con 20 celulares, dic 2026);
 //   - una sola por visita y cada oferta máximo una vez cada 7 días;
-//   - nunca en carrito, pago, cuenta, registro ni paneles; sólo en /mx.
+//   - nunca en carrito, pago, cuenta, registro, paneles, ayuda ni páginas
+//     legales; sólo en /mx (la de temporada en cada país).
 // NEXT_PUBLIC_OFERTAS_EMERGENTES=off las apaga.
 import { T } from "@/components/hetna/i18n/Idioma"
 import { usePathname } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
 
-import { CLAVE_SESION, CLAVE_VISTO, DIAS, ofertaPara, type Oferta } from "@/lib/hetna/ofertas-emergentes"
+import { CLAVE_SESION, CLAVE_VISTO, DIAS, hayBusqueda, ofertaPara, type Oferta } from "@/lib/hetna/ofertas-emergentes"
+
+// Tiempo sin tocar ni teclear antes de poder abrirla, y tiempo en que el fondo
+// ignora clics recién abierta (el dedo que ya venía bajando no la cierra).
+const CALMA_MS = 5000
+const GRACIA_FONDO_MS = 600
+
+/** ¿Hay un campo de texto con el cursor dentro? (buscador, formulario) */
+const escribiendo = () => {
+  const el = document.activeElement as HTMLElement | null
+  if (!el || el === document.body) return false
+  const tag = el.tagName
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable
+}
 
 const vistaReciente = (clave: string) => {
   try {
@@ -46,6 +63,7 @@ export function OfertasEmergentes() {
   const [oferta, setOferta] = useState<Oferta | null>(null)
   const [copiado, setCopiado] = useState(false)
   const mostrada = useRef(false)
+  const abiertaEn = useRef(0)
   const botonCerrar = useRef<HTMLButtonElement>(null)
 
   const cerrar = useCallback(() => {
@@ -55,7 +73,7 @@ export function OfertasEmergentes() {
 
   useEffect(() => {
     if ((process.env.NEXT_PUBLIC_OFERTAS_EMERGENTES || "").toLowerCase() === "off") return
-    const o = ofertaPara(pathname)
+    const o = ofertaPara(pathname, new Date(), window.location.search)
     if (!o || mostrada.current) return
     try {
       if (sessionStorage.getItem(CLAVE_SESION)) return
@@ -71,6 +89,7 @@ export function OfertasEmergentes() {
         sessionStorage.setItem(CLAVE_SESION, o.clave)
         localStorage.setItem(CLAVE_VISTO(o.clave), String(Date.now()))
       } catch {}
+      abiertaEn.current = Date.now()
       setOferta(o)
       medir("oferta_vista", o.clave)
       quitar()
@@ -86,7 +105,8 @@ export function OfertasEmergentes() {
     // dic 2026: 12 de 20 tocaron la oferta sin querer justo al cerrar cookies):
     //   - con el aviso de cookies abierto espera, y sale 20 s DESPUÉS de cerrarlo;
     //   - con el menú del celular u otro diálogo abierto espera;
-    //   - si la persona tocó o tecleó hace menos de 4 s, espera.
+    //   - si la persona tocó, tecleó o entró a un campo hace menos de 5 s, o
+    //     está escribiendo, o hay una búsqueda en la URL, espera (prueba 3).
     let reloj = 0
     let cookiesCerradas = 0
     let ultimoToque = 0
@@ -107,18 +127,24 @@ export function OfertasEmergentes() {
       if (cookiesCerradas === -1) cookiesCerradas = Date.now()
       if (cookiesCerradas > 0 && Date.now() - cookiesCerradas < 20000)
         return reintentar(20000 - (Date.now() - cookiesCerradas))
-      if (otraCapa() || Date.now() - ultimoToque < 4000) return reintentar(4000)
+      if (otraCapa() || escribiendo() || hayBusqueda(window.location.search)) return reintentar(4000)
+      const calma = Date.now() - ultimoToque
+      if (calma < CALMA_MS) return reintentar(CALMA_MS - calma + 50)
       mostrar()
     }
     document.addEventListener("pointerdown", alTocar, { passive: true })
+    document.addEventListener("touchstart", alTocar, { passive: true })
     document.addEventListener("keydown", alTocar)
+    document.addEventListener("focusin", alTocar)
     reloj = window.setTimeout(intentar, 25000)
     if (celular) window.addEventListener("scroll", alBajar, { passive: true })
     else document.addEventListener("mouseout", alSalir)
     function quitar() {
       window.clearTimeout(reloj)
       document.removeEventListener("pointerdown", alTocar)
+      document.removeEventListener("touchstart", alTocar)
       document.removeEventListener("keydown", alTocar)
+      document.removeEventListener("focusin", alTocar)
       window.removeEventListener("scroll", alBajar)
       document.removeEventListener("mouseout", alSalir)
     }
@@ -150,7 +176,12 @@ export function OfertasEmergentes() {
 
   return (
     <div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center" role="presentation">
-      <button type="button" aria-label="Cerrar" tabIndex={-1} onClick={cerrar} className="absolute inset-0 bg-[#142033]/55 backdrop-blur-[1px]" />
+      <button
+        type="button"
+        aria-label="Cerrar"
+        tabIndex={-1}
+        onClick={() => Date.now() - abiertaEn.current > GRACIA_FONDO_MS && cerrar()}
+        className="absolute inset-0 bg-[#142033]/55 backdrop-blur-[1px]" />
       <div
         role="dialog"
         aria-modal="true"

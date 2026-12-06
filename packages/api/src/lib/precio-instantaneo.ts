@@ -167,10 +167,11 @@ export type PrecioDesglosado = {
   aplica_minimo: boolean
   por_volumen: { cantidad: number; unitario: number; total: number }[]
   /** Hoja del material (mm) y cuántas piezas caben, si se cobra por hoja */
-  hoja?: { largo: number; ancho: number; por_hoja: number; hojas: number }
+  hoja?: { largo: number; ancho: number; por_hoja: number; hojas: number; secciones?: number }
 }
 
-const pesos = (n: number) => `$${(Math.round(n * 100) / 100).toLocaleString("es-MX", { maximumFractionDigits: 2 })}`
+// Pesos enteros (centavos sólo abajo de $100): "$15,097.2" se leía raro
+const pesos = (n: number) => `$${(n < 100 ? Math.round(n * 100) / 100 : Math.round(n)).toLocaleString("es-MX", { maximumFractionDigits: n < 100 ? 2 : 0 })}`
 const CANTIDADES_VOLUMEN = [1, 10, 50, 100]
 
 export function precioDesglosado(e: EntradaPrecio, cfg?: ConfigPrecios | null): { ok: true; precio: PrecioDesglosado } | { ok: false; mensaje: string } {
@@ -179,12 +180,39 @@ export function precioDesglosado(e: EntradaPrecio, cfg?: ConfigPrecios | null): 
   const cantidad = Math.max(1, Math.round(Number(e.cantidad) || 1))
   const est = p.estimado
   const aplica_minimo = est.partePrep >= 0.35
-  const calculo = [
-    `Tiempo de máquina: ${est.explicacion}`,
+  // Metros de corte: del archivo, o estimados con el contorno de la pieza más
+  // sus cortes interiores. Antes sólo salía "5.00 m de corte" y en la prueba de
+  // la ronda 3 (dic 2026) parecía un número fijo que no cuadraba con 600 × 400.
+  const deArchivo = Number(e.corte_mm) > 0
+  const contorno = (2 * (Number(e.ancho) + Number(e.largo)) * 10) / 1000
+  const mts = (n: number) => `${n.toLocaleString("es-MX", { maximumFractionDigits: 2 })} m`
+  const corteLinea =
+    est.metrosCortePieza > 0 && e.servicio !== "impresion_3d"
+      ? deArchivo
+        ? `Corte por pieza: ${mts(est.metrosCortePieza)} (medido en tu archivo)`
+        : `Corte por pieza: ${mts(contorno)} de contorno + cortes interiores estimados = ${mts(est.metrosCortePieza)}. Sube tu archivo para medir el corte real`
+      : ""
+  const horas = est.tiempoTotalMin / 60
+  const tiempoPedido =
+    est.tiempoTotalMin > 0
+      ? `Tiempo de máquina del pedido (${cantidad} ${cantidad === 1 ? "pieza" : "piezas"}, con preparación): ${horas >= 1 ? `${horas.toLocaleString("es-MX", { maximumFractionDigits: 1 })} h` : `${Math.max(1, Math.round(est.tiempoTotalMin))} min`}`
+      : ""
+  const lineaMaterial =
     est.hojas > 0
-      ? `Material: ${est.piezasPorHoja >= 1 ? `caben ${est.piezasPorHoja} por hoja` : "la pieza ocupa más de una hoja"}, ${pesos(est.costoMaterial)} incluido` : est.gramos > 0 ? `Material: ${Math.round(est.gramos)} g, ${pesos(est.costoMaterial)} incluido` : "",
+      ? est.secciones > 0
+        ? `Material: la pieza se hace en ${est.secciones} secciones unidas; tu pedido usa ${est.hojas} ${est.hojas === 1 ? "hoja" : "hojas"}, ${pesos(est.costoMaterial)} incluido`
+        : `Material: caben ${Math.floor(est.piezasPorHoja)} por hoja, ${pesos(est.costoMaterial)} incluido`
+      : est.gramos > 0
+        ? `Material: ${Math.round(est.gramos)} g, ${pesos(est.costoMaterial)} incluido`
+        : ""
+  const calculo = [
+    corteLinea,
+    `Tiempo de máquina por pieza: ${est.explicacion}`,
+    tiempoPedido,
+    lineaMaterial,
     aplica_minimo ? "La preparación de la máquina pesa mucho en pedidos chicos: con más piezas baja el precio de cada una" : "",
-    ...p.avisos,
+    // El aviso de secciones ya va en la línea de material
+    ...p.avisos.filter((a) => !(est.secciones > 0 && /secciones unidas/.test(a))),
   ].filter(Boolean)
   const cantidades = [...new Set([...CANTIDADES_VOLUMEN, cantidad])].sort((a, b) => a - b)
   const por_volumen = cantidades
@@ -206,7 +234,7 @@ export function precioDesglosado(e: EntradaPrecio, cfg?: ConfigPrecios | null): 
       calculo,
       aplica_minimo,
       por_volumen,
-      ...(est.hojas > 0 && est.hojaMaterial ? { hoja: { ...est.hojaMaterial, por_hoja: est.piezasPorHoja, hojas: est.hojas } } : {}),
+      ...(est.hojas > 0 && est.hojaMaterial ? { hoja: { ...est.hojaMaterial, por_hoja: est.piezasPorHoja, hojas: est.hojas, secciones: est.secciones } } : {}),
     },
   }
 }

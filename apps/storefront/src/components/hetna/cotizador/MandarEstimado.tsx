@@ -1,4 +1,5 @@
 "use client"
+import { validacionEnEspanol } from "@/lib/hetna/validacion-es"
 
 // "Mándame este estimado por correo" (cotizador de /cotizar): quien ve su
 // precio y todavía no pide propuestas puede guardarlo en su correo. Con su
@@ -54,7 +55,7 @@ export function MandarEstimado(p: { servicio: string; material: string; largoMm:
   }
 
   return (
-    <form onSubmit={enviar} className="mt-3 grid gap-2 rounded-xl border border-[#E7E4DC] bg-white p-3">
+    <form {...validacionEnEspanol} onSubmit={enviar} className="mt-3 grid gap-2 rounded-xl border border-[#E7E4DC] bg-white p-3">
       <label className="flex flex-col gap-1 text-[13px] font-medium text-[#1B1B18]">
         <T>Tu correo</T>
         <input name="email" type="email" required defaultValue={p.emailInicial} autoComplete="email" className="rounded-lg border border-[#D9D5CA] px-3 py-2 text-[15px]" />
