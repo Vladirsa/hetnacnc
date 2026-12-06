@@ -78,6 +78,7 @@ export async function panelRolesAdmin(req: any, res: any, next: any) {
     usuarios: lista,
     duenos: duenosDeEnv(process.env.PANEL_DUENOS),
     interruptor: process.env.PANEL_ROLES_API,
+    listaLlaves: process.env.LLAVES_API_LISTA,
   })
   if (d.pasa) return next()
   res.status(d.estado).json({ type: "not_allowed", message: d.mensaje })
