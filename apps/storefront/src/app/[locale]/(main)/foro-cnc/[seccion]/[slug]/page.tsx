@@ -1,4 +1,5 @@
-import { TITULOS_SEO_FORO } from "@/lib/seo/titulos-foro"
+import { DESCRIPCIONES_SEO_FORO, TITULOS_SEO_FORO } from "@/lib/seo/titulos-foro"
+import { textoJsonLd } from "@/lib/hetna/schema"
 import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
@@ -49,9 +50,10 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
     const r = (await leerRespuestas(t.id).catch(() => [])).find((x) => x.id === t.mejorRespuestaId)
     if (r) respuesta = extracto(r.cuerpo, 150)
   }
-  const descripcion = respuesta
-    ? extracto(`${extracto(pregunta, 60)} Respuesta: ${respuesta}`, 155)
-    : extracto(pregunta || t.cuerpo, 155)
+  // 5 dic 2026: primero la respuesta (es lo que hace clic), luego el tema
+  const descripcion =
+    DESCRIPCIONES_SEO_FORO[slug] ||
+    (respuesta ? extracto(`${respuesta} — ${extracto(pregunta, 50)}`, 155) : extracto(pregunta || t.cuerpo, 155))
   return {
     title: { absolute: TITULOS_SEO_FORO[slug] || `${t.titulo} | Foro CNC México` },
     description: descripcion,
@@ -230,7 +232,7 @@ export default async function ForoTema({ params, searchParams }: Props) {
   return (
     <main className="w-full bg-[#FAF9F6]">
       {t.estado === "publicado" && (
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(datosEstructurados(t, rs)).replace(/</g, "\\u003c") }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: textoJsonLd(datosEstructurados(t, rs)) }} />
       )}
       <div className="max-w-[1180px] mx-auto px-4 lg:px-16 xl:px-0 py-6 lg:py-8 flex flex-col gap-5">
         <Migas items={[{ nombre: "Foro CNC", href: "/foro-cnc" }, { nombre: t.seccion.nombre, href: `/foro-cnc/${t.seccion.slug}` }, { nombre: t.titulo }]} />

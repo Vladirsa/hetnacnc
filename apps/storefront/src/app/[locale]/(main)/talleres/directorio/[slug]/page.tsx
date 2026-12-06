@@ -27,12 +27,23 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
   const donde = [e.ciudad, e.estado].filter(Boolean).join(", ")
   // Nombre limpio ("Inicio" del sitio fuera) y título corto: Google corta en ~60 caracteres
   const nombre = nombreVisible(e)
-  const conLugar = `${nombre}${e.ciudad ? ` · ${e.ciudad}` : ""}`
-  const titulo = conLugar.length <= 44 ? `${conLugar} | Directorio CNC` : conLugar.length <= 60 ? conLugar : nombre
+  // SEO 5 dic 2026: la gente busca la empresa por nombre + ciudad ("maqma celaya")
+  // y quiere saber dónde está, qué hace y cómo pedirle precio. Salíamos en 5.º-9.º
+  // lugar con 0 clics: el título ahora dice eso. Google corta en ~60 caracteres.
+  const lugarCorto = e.ciudad || e.estado || ""
+  const conLugar = `${nombre}${lugarCorto ? ` en ${lugarCorto}` : ""}`
+  const titulo =
+    conLugar.length <= 30 ? `${conLugar}: servicios, ubicación y cotización`
+    : conLugar.length <= 42 ? `${conLugar}: servicios y cotización`
+    : conLugar.length <= 60 ? conLugar
+    : nombre
   const canonico = await slugCanonico(e)
+  const queHace = (e.servicios || NOMBRE_TIPO[e.tipo] || "").replace(/\s+/g, " ").trim()
   return {
-    title: titulo,
-    description: descripcionCorta(`${nombre}: ${e.servicios || NOMBRE_TIPO[e.tipo]}${donde ? ` en ${donde}` : ""}. Pide cotización con HETNA CNC.`),
+    title: { absolute: titulo.length <= 52 ? `${titulo} | HETNA` : titulo },
+    description: descripcionCorta(
+      `${nombre}${donde ? ` (${donde})` : ""}: ${queHace}. Ve sus servicios y zona, y pide cotización gratis; compárala con otros talleres CNC cercanos en HETNA.`
+    ),
     alternates: { canonical: `https://hetnacnc.com/mx/talleres/directorio/${canonico}` },
     // Perfil vacío fuera de Google (plan SEO del 27 nov 2026, riesgo 1): se indexa
     // con servicios y lugar, o con una descripción de servicios con sustancia. La
