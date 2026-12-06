@@ -32,6 +32,7 @@ import {
 import { getProductPrice } from "@/lib/helpers/get-product-price"
 import { convertToLocale } from "@/lib/helpers/money"
 import { toast } from "@/lib/helpers/toast"
+import { toast as sonnerToast } from "sonner"
 import { HttpTypes } from "@medusajs/types"
 import type { TipoFicha } from "@/lib/hetna/tipo-ficha"
 import type { Fila, TipoProducto } from "@/lib/hetna/tipo-producto"
@@ -253,6 +254,19 @@ export const ProductDetailsHeader = ({
     return res.fallaron.length ? false : res.ultimo
   }
 
+  // Botón "Agregar al carrito": confirma con un aviso que lleva al carrito
+  // (prueba 2 con 20 celulares, dic 2026: no se notaba que sí se agregó).
+  // Varias piezas ya tienen su propio aviso en agregar().
+  const agregarAlCarrito = async (r: Respuestas = respuestas, variosNombres = varios) => {
+    const nuevo = await agregar(r, variosNombres)
+    if (nuevo === false || piezasDe(r, variosNombres).length > 1) return
+    sonnerToast.success(t("Agregado al carrito"), {
+      description: product.title || undefined,
+      duration: 6000,
+      action: { label: t("Ver carrito"), onClick: () => router.push(`/${locale}/cart`) },
+    })
+  }
+
   // Una pieza (con su personalización, si la lleva); si el servidor la rechaza, lanza el error
   const agregarUna = async (r: Respuestas, cantidadPieza: number): Promise<Cart | null> => {
     const oferta = winnerOffer!
@@ -391,6 +405,7 @@ export const ProductDetailsHeader = ({
           titulo={product.title || ""}
           precio={precioTexto(offerAmount as number)}
           accion={compraPropia ? "Elegir taller" : "Comprar créditos"}
+          destino={compraPropia ? "talleres-impresion" : "compra-principal"}
         />
       )}
 
@@ -448,6 +463,8 @@ export const ProductDetailsHeader = ({
             {descarga ? (
               <p className="mt-1 text-[12.5px] text-[#6B6A63]" data-testid="product-precio-nota">
                 {universal?.notaPrecio ? <><T>{universal.notaPrecio}</T>{" · "}</> : ivaIncluido ? <><T>IVA incluido</T>{" · "}</> : null}<T>Sin envío: es descarga</T>
+                {/* Aviso antes del muro de cuenta del pago (prueba 2, dic 2026) */}
+                <span className="block" data-testid="aviso-cuenta-descarga"><T>Necesitas una cuenta gratis para comprar y descargar el archivo.</T></span>
               </p>
             ) : universal?.notaPrecio ? (
               <p className="mt-1 text-[12px] text-[#6B6A63]" data-testid="product-precio-nota">
@@ -511,6 +528,13 @@ export const ProductDetailsHeader = ({
         // Archivo o servicio: cantidad fija en 1, sin existencias ni envío
         <p className="mt-4 rounded-[8px] bg-[#EEF7F0] px-3 py-2 text-[14px] font-semibold text-[#17633A]" data-testid="product-entrega-digital">
           <T>{tipo === "digital" ? "⬇️ Descarga inmediata tras el pago" : "🧑‍💻 Servicio en línea: no se envía nada por paquetería"}</T>
+          {tipo === "digital" && (
+            // Aviso ANTES del muro: el pago de un archivo pide entrar (checkout/page.tsx)
+            // y la gente se enteraba hasta el final (prueba 2 con 20 celulares, dic 2026)
+            <span className="mt-0.5 block text-[12.5px] font-normal text-[#40403A]" data-testid="aviso-cuenta-digital">
+              <T>Necesitas una cuenta gratis para comprarlo: lo que compras queda en tu cuenta.</T>
+            </span>
+          )}
         </p>
       )}
 
@@ -600,7 +624,7 @@ export const ProductDetailsHeader = ({
             setRespuestas(r)
             setVarios(v)
             setPersonalizando(null)
-            if (modo === "agregar") void agregar(r, v)
+            if (modo === "agregar") void agregarAlCarrito(r, v)
             else if (modo === "comprar") void comprarCon(r, v)
           }}
         />
@@ -619,7 +643,7 @@ export const ProductDetailsHeader = ({
 
         <button
           type="button"
-          onClick={() => void agregar()}
+          onClick={() => void agregarAlCarrito()}
           disabled={noSePuedeComprar || isAddingItem}
           className="w-full rounded-sm border-2 border-[#C2560A] py-3 text-[15px] font-bold text-[#C2560A] hover:bg-[#FFF3EC] disabled:border-[#D9D5CC] disabled:text-[#B6B3AB] disabled:hover:bg-transparent"
           data-testid="product-add-to-cart-button"

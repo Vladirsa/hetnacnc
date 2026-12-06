@@ -33,7 +33,7 @@ export const SellerInfo = ({
       {showArrow ? (
         <LocalizedClientLink
           href={`/sellers/${seller.handle}`}
-          aria-label={`View ${name} seller`}
+          aria-label={`Ver vendedor ${name}`}
         >
           <TS>{headerContent}</TS>
         </LocalizedClientLink>

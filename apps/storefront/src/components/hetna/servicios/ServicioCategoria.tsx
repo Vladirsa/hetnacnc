@@ -36,7 +36,7 @@ import { GUIAS } from "@/lib/seo/guias"
 // Los trabajos abiertos le hablan también al taller que cae aquí buscando
 // trabajo: es la mitad del mercado que esta página tiene que atraer.
 
-type Info = { titulo: string; texto: string; servicio: string; coincide: string[]; calculadora?: string }
+type Info = { titulo: string; texto: string; servicio: string; necesidad?: string; coincide: string[]; calculadora?: string }
 
 const SERVICIOS: Record<string, Info> = {
   servicios: {
@@ -113,7 +113,10 @@ const SERVICIOS: Record<string, Info> = {
   maquila: {
     titulo: "Maquila CNC",
     texto: "Producción por lotes con talleres de la red: corte, maquinado y acabados.",
-    servicio: "Corte CNC",
+    // Antes mandaba servicio=Corte CNC y la solicitud abría con 1 pieza: la maquila
+    // es por volumen y el servicio lo elige el cliente (prueba 2, dic 2026)
+    servicio: "",
+    necesidad: "Producción por volumen",
     coincide: ["Corte CNC", "Maquinado", "Corte láser", "Corte plasma"],
   },
 }
@@ -223,7 +226,8 @@ export default async function ServicioCategoria({ handle }: { handle: string }) 
   const conPaquetes = handle === "diseno-2d-3d" || handle === "programacion-cam"
   // Guías CNC que tratan este servicio; en la página general, todas.
   const guias = GUIAS.filter((g) => raiz || g.coincide.some((c) => info.coincide.includes(c))).slice(0, 4)
-  const cotizar = `/cotizar${info.servicio ? `?servicio=${encodeURIComponent(info.servicio)}` : ""}`
+  const qCotizar = new URLSearchParams({ ...(info.servicio ? { servicio: info.servicio } : {}), ...(info.necesidad ? { necesidad: info.necesidad } : {}) }).toString()
+  const cotizar = `/cotizar${qCotizar ? `?${qCotizar}` : ""}`
 
   const caminos = [
     {

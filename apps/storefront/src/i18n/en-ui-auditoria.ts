@@ -22,6 +22,7 @@ export const EN_UI_AUDITORIA: Record<string, string> = {
   "Diseños": "Designs",
   "A tu medida": "Made to measure",
   "Muebles para armar": "Furniture to assemble",
+  "Ordenar y filtrar": "Sort and filter",
   "¿Hablas español?": "Do you speak Spanish?",
   "Ver la app HETNA CNC en español": "See the HETNA CNC app in Spanish",
   // Cotizar
@@ -34,6 +35,9 @@ export const EN_UI_AUDITORIA: Record<string, string> = {
   "Lámina y placa de acero, inoxidable, aluminio": "Steel, stainless and aluminum sheet and plate",
   "Láser de fibra": "Fiber laser",
   "Lámina metálica con acabado fino": "Sheet metal with a fine finish",
+  "Láser CO₂: MDF, madera y acrílico delgados, grabado": "CO₂ laser: thin MDF, wood and acrylic, engraving",
+  "Corte láser de metal (fibra)": "Metal laser cutting (fiber)",
+  "Láser de fibra: lámina de acero, inoxidable y aluminio con acabado fino": "Fiber laser: steel, stainless and aluminum sheet with a fine finish",
   "Piezas en PLA, PETG, ABS, resina": "Parts in PLA, PETG, ABS, resin",
   "Sube tu archivo o escribe las medidas y aquí aparece el estimado al instante.": "Upload your file or enter the measurements and the estimate appears here instantly.",
   "¿Necesitas diseño, grabado, producción por volumen o no tienes medidas? Llena la solicitud completa":

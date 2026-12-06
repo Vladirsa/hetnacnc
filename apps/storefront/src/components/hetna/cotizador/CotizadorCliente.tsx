@@ -45,7 +45,9 @@ const NUM = "grid h-6 w-6 place-items-center rounded-full bg-[#142033] text-[12p
 
 const mm = (v: number) => (v >= 100 ? Math.round(v) : v.toFixed(1))
 
-export function CotizadorCliente({ email, nombre }: { email?: string; nombre?: string }) {
+// servicioInicial: el de /cotizar?servicio=... cuando tiene precio al instante
+// (antes ?servicio=Corte plasma abría en Router + MDF).
+export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: string; nombre?: string; servicioInicial?: TipoMaquina | null }) {
   const entrada = useRef<HTMLInputElement>(null)
   const [archivo, setArchivo] = useState<File | null>(null)
   const [geo, setGeo] = useState<GeoCad | null>(null)
@@ -53,7 +55,7 @@ export function CotizadorCliente({ email, nombre }: { email?: string; nombre?: s
   const [aMano, setAMano] = useState(false)
   const [dims, setDims] = useState({ largo: "", ancho: "", alto: "" })
   const [complejidad, setComplejidad] = useState<"sencillo" | "normal" | "calado">("normal")
-  const [servicio, setServicio] = useState<TipoMaquina>("router")
+  const [servicio, setServicio] = useState<TipoMaquina>(servicioInicial || "router")
   const [materialIdx, setMaterialIdx] = useState<number>(() => MATERIALES.findIndex((m) => m.nombre === "MDF 6 mm"))
   const [cantidad, setCantidad] = useState(1)
   const [acabado, setAcabado] = useState("")

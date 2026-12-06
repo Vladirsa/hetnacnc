@@ -187,10 +187,12 @@ function refreshOutputs(){
 }
 /* Descargar o copiar: el servidor entrega el programa completo si el plan lo incluye. */
 const PLANES_URL='/mx/servicios/cotizador-cnc#planes';
+// Al entrar, de regreso a esta misma página (antes mandaba a /mx/cam/lab)
+function paginaActual(){try{const l=window.top.location;return l.pathname+l.search;}catch(e){return location.pathname;}}
 function showGate(d){
   const el=$('#o_gate');if(!d){el.hidden=true;el.innerHTML='';return;}
   el.hidden=false;el.textContent=d.mensaje||'No se pudo entregar el programa.';
-  const link=d.codigo==='sesion'?['/mx/login?volver='+encodeURIComponent('/mx/cam/lab'),'Entrar o crear mi cuenta']:(d.codigo==='plan'||d.codigo==='cupo')?[PLANES_URL,'Ver los planes']:null;
+  const link=d.codigo==='sesion'?['/mx/login?volver='+encodeURIComponent(paginaActual()),'Entrar o crear mi cuenta gratis']:(d.codigo==='plan'||d.codigo==='cupo')?[PLANES_URL,'Ver los planes']:null;
   if(link){const a=document.createElement('a');a.href=link[0];a.target='_top';a.className='btn sm primary';a.style.marginLeft='8px';a.textContent=link[1];el.appendChild(a);}
 }
 async function refreshCupo(){
@@ -198,7 +200,7 @@ async function refreshCupo(){
   const st=d&&d.estado;if(!st){el.textContent='';return;}
   const multi=KIN_AXES[S.machine.kin].length>0,c=st.basico;
   if(multi&&!st.multieje)el.textContent=`Calcular y simular es libre. Los programas de 4 y 5 ejes se descargan con el plan Industrial${d.sesion?` (tu plan es ${st.plan_nombre})`:''}.`;
-  else if(!d.sesion)el.textContent=`Calcular y simular es libre. Para descargar entra a tu cuenta: tienes ${c.limite} programas gratis al mes en 2D y 3D.`;
+  else if(!d.sesion)el.textContent=`Calcular y simular es libre. Necesitas una cuenta gratis para descargar o copiar el programa: ${c.limite} programas gratis al mes en 2D y 3D.`;
   else if(multi||c.restantes===null)el.textContent=`Plan ${st.plan_nombre}: descargas sin límite.`;
   else el.textContent=`Plan ${st.plan_nombre}: te quedan ${c.restantes} de ${c.limite} programas este mes.`;
 }
@@ -243,7 +245,9 @@ function initPostUI(){
 function showTab(k){$$('.steps button').forEach(b=>b.classList.toggle('on',b.dataset.tab===k));$$('.pane').forEach(p=>p.hidden=p.dataset.pane!==k);if(k==='post'){refreshOutputs();askPreview();refreshCupo();refreshProven();}}
 function initChrome(){
   $$('.steps button').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
-  $('#btnGoPost').addEventListener('click',()=>{showTab('post');S.post.out='gcode';refreshOutputs();askPreview();});
+  $('#btnGoPost').addEventListener('click',()=>{showTab('post');S.post.out='gcode';refreshOutputs();askPreview();
+    // En celular el panel queda abajo del visor 3D: sin esto el botón "no hacía nada" (prueba con 20 celulares, dic 2026)
+    if(matchMedia('(max-width:860px)').matches){const p=document.querySelector('.pane[data-pane="post"]');if(p)requestAnimationFrame(()=>p.scrollIntoView({behavior:'smooth',block:'start'}));}});
   $('#btnCompute').addEventListener('click',compute);$('#btnCompute2').addEventListener('click',compute);
   $('#viewToggles').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.v;VIS[k]=!VIS[k];b.classList.toggle('on',VIS[k]);applyVisibility();});
   $$('[data-cam]').forEach(b=>b.addEventListener('click',()=>fitView(b.dataset.cam)));

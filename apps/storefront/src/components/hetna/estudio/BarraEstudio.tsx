@@ -27,10 +27,12 @@ export function BarraEstudio() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0A0C10]/95 text-white backdrop-blur">
-      <div className="flex h-14 items-center gap-3 px-3 lg:px-4">
+      {/* En celular cabe justo: gap menor y la palabra HETNA sólo desde 400 px
+          (la barra se salía hasta 38 px; prueba 2 con 20 celulares, dic 2026) */}
+      <div className="flex h-14 min-w-0 items-center gap-2 px-3 sm:gap-3 lg:px-4">
         <LocalizedClientLink href="/" className="flex shrink-0 items-center gap-2 text-[15px] font-extrabold tracking-wide" aria-label="Ir a HETNA CNC">
           <span className="h-2.5 w-2.5 rounded-full bg-[#F07A1A] shadow-[0_0_12px_#F07A1A]" />
-          <T>HETNA</T>
+          <span className="hidden min-[400px]:inline"><T>HETNA</T></span>
         </LocalizedClientLink>
 
         <nav aria-label="Estudio" className="flex shrink-0 rounded-[10px] bg-white/[0.06] p-1">
@@ -52,11 +54,11 @@ export function BarraEstudio() {
           <Pestanas estudio={estudio} actual={actual} />
         </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-1 text-[13px] font-semibold">
+        <div className="ml-auto flex shrink-0 items-center gap-0.5 text-[13px] font-semibold sm:gap-1">
           <LocalizedClientLink href="/disenar" className="hidden rounded-[8px] px-2.5 py-1.5 text-white/65 hover:bg-white/10 hover:text-white sm:block">
             <T>Todas</T>
           </LocalizedClientLink>
-          <LocalizedClientLink href="/user" className="rounded-[8px] px-2.5 py-1.5 text-white/65 hover:bg-white/10 hover:text-white">
+          <LocalizedClientLink href="/user" className="whitespace-nowrap rounded-[8px] px-2 py-1.5 text-white/65 sm:px-2.5 hover:bg-white/10 hover:text-white">
             <T>Mi cuenta</T>
           </LocalizedClientLink>
           <BotonTema />

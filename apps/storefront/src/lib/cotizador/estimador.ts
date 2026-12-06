@@ -12,19 +12,34 @@
 //
 // Corre en el navegador: nada se manda al servidor hasta que el cliente pide
 // propuestas.
-import { SEPARACION_HOJA } from "./hojas"
+import { calcularHojas, SEPARACION_HOJA } from "./hojas"
 import type { GeoCad } from "@/lib/cotizador/archivo-cad"
 
 export type TipoMaquina = "router" | "laser_co2" | "plasma" | "laser_fibra" | "router_3d" | "impresora_3d"
 
 export const SERVICIOS: { clave: TipoMaquina; nombre: string; emoji: string; solicitud: string; descripcion: string }[] = [
   { clave: "router", nombre: "Router CNC", emoji: "🪚", solicitud: "Corte CNC", descripcion: "Corte de MDF, triplay, acrílico, PVC, aluminio" },
-  { clave: "laser_co2", nombre: "Corte láser", emoji: "🔦", solicitud: "Corte láser", descripcion: "MDF y acrílico delgados, grabado" },
+  { clave: "laser_co2", nombre: "Corte láser", emoji: "🔦", solicitud: "Corte láser", descripcion: "Láser CO₂: MDF, madera y acrílico delgados, grabado" },
   { clave: "plasma", nombre: "Corte plasma", emoji: "🔥", solicitud: "Corte plasma", descripcion: "Lámina y placa de acero, inoxidable, aluminio" },
-  { clave: "laser_fibra", nombre: "Láser de fibra", emoji: "⚡", solicitud: "Corte láser", descripcion: "Lámina metálica con acabado fino" },
+  // También es corte láser, pero de metal: el nombre lo dice para que no se
+  // confunda con "Corte láser" (CO₂, madera y acrílico). Prueba 2, dic 2026.
+  { clave: "laser_fibra", nombre: "Corte láser de metal (fibra)", emoji: "⚡", solicitud: "Corte láser", descripcion: "Láser de fibra: lámina de acero, inoxidable y aluminio con acabado fino" },
   { clave: "router_3d", nombre: "Relieve 3D", emoji: "🗿", solicitud: "Fresado de madera", descripcion: "Tallado de relieves y moldes en madera o espuma" },
   { clave: "impresora_3d", nombre: "Impresión 3D", emoji: "🖨️", solicitud: "Impresión 3D", descripcion: "Piezas en PLA, PETG, ABS, resina" },
 ]
+
+/** El servicio de la solicitud (/cotizar?servicio=...) que tiene precio al
+ *  instante, o null si sólo se cotiza con talleres (Maquinado, Grabado, Diseño…). */
+export function tipoDeServicio(servicio?: string | null): TipoMaquina | null {
+  const MAPA: Record<string, TipoMaquina> = {
+    "Corte CNC": "router",
+    "Corte láser": "laser_co2",
+    "Corte plasma": "plasma",
+    "Fresado de madera": "router_3d",
+    "Impresión 3D": "impresora_3d",
+  }
+  return (servicio && MAPA[servicio]) || null
+}
 
 export type MaterialRef = {
   clave: string // mdf, acrilico…
@@ -362,11 +377,9 @@ export function estimar(p: {
   } else if (material.hoja) {
     const [hl, ha] = material.hoja
     const { sep, orilla: marg } = SEPARACION_HOJA // la misma del texto "caben X por hoja"
-    const cols = (pl: number) => Math.floor((hl - 2 * marg + sep) / (pl + sep))
-    const rows = (pa: number) => Math.floor((ha - 2 * marg + sep) / (pa + sep))
-    const a = Math.max(0, cols(pieza.largo)) * Math.max(0, rows(pieza.ancho))
-    const b = Math.max(0, cols(pieza.ancho)) * Math.max(0, rows(pieza.largo))
-    porHoja = Math.max(a, b)
+    // El mismo acomodo que el texto "Caben N por hoja" (con la franja de lo que
+    // sobra): antes salía "8 por hoja" junto a "Caben 9 por hoja"
+    porHoja = calcularHojas({ pzL: pieza.largo, pzA: pieza.ancho, piezas: 1, matL: Math.max(hl, ha), matA: Math.min(hl, ha), sep, orilla: marg }).porHoja
     if (porHoja <= 0) {
       // Más grande que la hoja o la tabla: se cobra el área que ocupa (en
       // madera sólida el taller pega tablas para hacer el panel)

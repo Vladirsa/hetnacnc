@@ -58,7 +58,12 @@ function materialPara(servicio: string, material = "", calibre = ""): { m: Mater
     if (mdf) return { m: mat(`MDF ${mdf[1]} mm`) || mat("MDF 15 mm") }
     if (/acr[ií]lico/i.test(material)) return { m: mat("Acrílico 6 mm") }
     if (/aluminio/i.test(material)) return { m: mat("Aluminio 3 mm") }
-    if (/triplay|contrachapad/i.test(material)) return { m: mat("Triplay 18 mm") }
+    // Triplay, melamina y PVC con su grosor (antes no estaban en /cotizar/router-cnc
+    // aunque /cotizar sí los tenía: prueba 2 con 20 celulares, dic 2026)
+    const grueso = material.match(/(\d+)\s*mm/i)?.[1]
+    if (/triplay|contrachapad/i.test(material)) return { m: mat(`Triplay ${grueso} mm`) || mat("Triplay 18 mm") }
+    if (/melamina/i.test(material)) return { m: mat("Melamina 16 mm") }
+    if (/pvc/i.test(material)) return { m: mat(`PVC espumado ${grueso} mm`) || mat("PVC espumado 3 mm") }
     // Maderas sólidas: cada una con su precio real por tabla (antes todas salían con el del triplay:
     // un encino de 30×60 cm costaba $255 en vez de ~$985)
     const madera = material.match(/pino|cedro|parota|encino/i)?.[0]?.toLowerCase()
@@ -161,6 +166,8 @@ export type PrecioDesglosado = {
   /** La preparación de la máquina pesa mucho: pedir más piezas baja el precio unitario */
   aplica_minimo: boolean
   por_volumen: { cantidad: number; unitario: number; total: number }[]
+  /** Hoja del material (mm) y cuántas piezas caben, si se cobra por hoja */
+  hoja?: { largo: number; ancho: number; por_hoja: number; hojas: number }
 }
 
 const pesos = (n: number) => `$${(Math.round(n * 100) / 100).toLocaleString("es-MX", { maximumFractionDigits: 2 })}`
@@ -174,7 +181,8 @@ export function precioDesglosado(e: EntradaPrecio, cfg?: ConfigPrecios | null): 
   const aplica_minimo = est.partePrep >= 0.35
   const calculo = [
     `Tiempo de máquina: ${est.explicacion}`,
-    est.hojas > 0 ? `Material: ${est.piezasPorHoja} pieza(s) por hoja, ${pesos(est.costoMaterial)} incluido` : est.gramos > 0 ? `Material: ${Math.round(est.gramos)} g, ${pesos(est.costoMaterial)} incluido` : "",
+    est.hojas > 0
+      ? `Material: ${est.piezasPorHoja >= 1 ? `caben ${est.piezasPorHoja} por hoja` : "la pieza ocupa más de una hoja"}, ${pesos(est.costoMaterial)} incluido` : est.gramos > 0 ? `Material: ${Math.round(est.gramos)} g, ${pesos(est.costoMaterial)} incluido` : "",
     aplica_minimo ? "La preparación de la máquina pesa mucho en pedidos chicos: con más piezas baja el precio de cada una" : "",
     ...p.avisos,
   ].filter(Boolean)
@@ -198,6 +206,7 @@ export function precioDesglosado(e: EntradaPrecio, cfg?: ConfigPrecios | null): 
       calculo,
       aplica_minimo,
       por_volumen,
+      ...(est.hojas > 0 && est.hojaMaterial ? { hoja: { ...est.hojaMaterial, por_hoja: est.piezasPorHoja, hojas: est.hojas } } : {}),
     },
   }
 }

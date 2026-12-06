@@ -269,7 +269,7 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
   );
 
   // Si un taller tiene UNA sola opción de envío (por ejemplo "Entrega digital" $0),
-  // la elegimos sola para ahorrarle un paso al cliente. Una a la vez y sólo una
+  // o varias con un único "Envío estándar", la elegimos sola para ahorrarle un paso al cliente. Una a la vez y sólo una
   // vez por opción.
   //
   // El efecto NO puede quedarse sin lista de dependencias (así estaba): correría
@@ -287,8 +287,12 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
     if (idsConPrecioCalculado && preciosDe !== `${cart.id}|${idsConPrecioCalculado}`) return;
     for (const key of filteredGroupedBySellerId) {
       const opciones = groupedBySellerId?.[key] ?? [];
-      if (opciones.length !== 1) continue;
-      const unica = opciones[0];
+      // Con varias opciones se preselecciona el envío estándar (el que anuncian
+      // la ficha y el resumen); el cliente lo puede cambiar. Si no hay uno
+      // estándar claro, se deja elegir.
+      const estandar = opciones.filter((o: any) => /econ[oó]mico|est[aá]ndar/i.test(String(o?.name || '')));
+      const unica = opciones.length === 1 ? opciones[0] : estandar.length === 1 ? estandar[0] : null;
+      if (!unica) continue;
       if (getSelectedMethodForSeller(key) || autoSeleccionadas.current.has(unica.id)) continue;
       autoSeleccionadas.current.add(unica.id);
       handleSetShippingMethod(unica.id);
@@ -326,7 +330,7 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
     : '';
 
   return (
-    <section className="rounded-[16px] border border-[#E7E4DC] bg-white p-4 sm:p-5" data-testid="checkout-step-delivery">
+    <section id="envio" className="scroll-mt-4 rounded-[16px] border border-[#E7E4DC] bg-white p-4 sm:p-5" data-testid="checkout-step-delivery">
       <h2 className="mb-3 text-[17px] font-bold text-[#1B1B18]"><T>Lo que compras y su envío</T></h2>
 
       {!hayDireccion || filteredGroupedBySellerId.length === 0 ? (

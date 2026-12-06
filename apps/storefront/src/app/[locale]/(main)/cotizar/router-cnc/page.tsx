@@ -13,11 +13,18 @@ async function generateMetadataEs(): Promise<Metadata> {
     alternates: { canonical: "https://hetnacnc.com/mx/cotizar/router-cnc" },
     title: "Precio de corte en Router CNC | Cotiza en línea",
     description:
-      "Calcula al instante el precio de tu corte en router CNC: MDF, acrílico, pino, cedro y más. Pon tus medidas y cantidad, y recibe el estimado por correo.",
+      "Calcula al instante el precio de tu corte en router CNC: MDF, triplay, melamina, PVC, acrílico, maderas y más. Pon tus medidas y cantidad, y recibe el estimado por correo.",
   }
 }
 
-const MATERIALES = ["MDF 3mm", "MDF 9mm", "MDF 15mm", "MDF 18mm", "Acrilico", "Pino", "Cedro", "Parota", "Encino", "Aluminio"]
+// Los mismos que el estimador de /cotizar (lib/cotizador/estimador.ts y, en el
+// backend, estimador-referencia.ts), con su precio de referencia por hoja
+const MATERIALES = [
+  "MDF 3 mm", "MDF 6 mm", "MDF 9 mm", "MDF 12 mm", "MDF 15 mm", "MDF 18 mm",
+  "Triplay 6 mm", "Triplay 12 mm", "Triplay 18 mm", "Melamina 16 mm",
+  "PVC espumado 3 mm", "PVC espumado 6 mm", "Acrílico 6 mm",
+  "Pino", "Cedro", "Parota", "Encino", "Aluminio 3 mm",
+]
 
 export default async function CotizarRouterCnc() {
   return (
@@ -43,7 +50,7 @@ export default async function CotizarRouterCnc() {
             <TS>¿Cuánto cuesta tu corte en router CNC?</TS>
           </h1>
           <p className="m-0 text-[15px] lg:text-[16px] text-[#C9D2E0] max-w-[520px] leading-relaxed">
-            <TS>Pon material, medidas y cantidad. Te damos un estimado al instante, sin subir archivo ni crear cuenta.</TS>
+            <TS>Pon material, medidas (en mm) y cantidad. Te damos un estimado al instante, sin subir archivo ni crear cuenta.</TS>
           </p>
         </div>
         <CalculadoraLead servicio="router" tituloServicio="router CNC" materiales={MATERIALES} servicioSolicitud="Corte CNC" />

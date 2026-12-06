@@ -90,7 +90,7 @@ export const OfferCard = ({
       <div className="relative w-full h-full bg-primary aspect-square" data-testid="offer-card-image-container">
         <LocalizedClientLink
           href={`/products/${product?.handle}`}
-          aria-label={`View ${productName}`}
+          aria-label={`Ver ${productName}`}
           title={`View ${productName}`}
           data-testid="offer-card-link"
         >

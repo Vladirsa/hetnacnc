@@ -1,4 +1,4 @@
-// GET /api/ubicacion: estado y ciudad APROXIMADOS del visitante por su IP, para
+// GET /api/taller/ubicacion: estado y ciudad APROXIMADOS del visitante por su IP, para
 // ordenar "talleres cerca de ti" antes de que escriba su código postal.
 //
 // La IP no sale del servidor: se busca en una base local de DB-IP ("IP to City
@@ -7,6 +7,9 @@
 // el archivo contesta {} y la tienda sólo usa el código postal.
 //
 // Respuesta privada y sin caché: depende de quién pregunta.
+//
+// Vive bajo /api/taller/ porque nginx en el VPS sólo pasa a la tienda los
+// prefijos /api/ que conoce; un /api/<nuevo> cae en el backend y da 404.
 import { readFile, stat } from "fs/promises"
 import { homedir } from "os"
 import { join } from "path"

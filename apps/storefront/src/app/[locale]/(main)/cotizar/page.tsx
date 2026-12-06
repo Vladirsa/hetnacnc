@@ -12,6 +12,7 @@ import { vistaPreviaWhatsapp } from "@/lib/publicidad/vista-previa"
 import FormSolicitudTaller from "@/components/hetna/taller/FormSolicitudTaller"
 import { verSolicitud } from "@/lib/cotizar/solicitud-taller"
 import { CotizadorCliente } from "@/components/hetna/cotizador/CotizadorCliente"
+import { tipoDeServicio } from "@/lib/cotizador/estimador"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { BloquePublicidad } from "@/components/hetna/disenar/BloquePublicidad"
 import { TalleresCerca } from "@/components/hetna/taller/TalleresCerca"
@@ -99,6 +100,13 @@ export default async function CotizarPage({
       }
     : desde && pieza ? { desde, pieza, medidas, material, archivo: archivo?.startsWith("/") ? archivo : undefined, proceso, cantidad: texto(cantidad, 60), descripcion: texto(nota, 1500) } : undefined
 
+  // Con un servicio que sí tiene precio al instante, la calculadora abre en él;
+  // con uno que no (Maquinado, Grabado, Diseño…) o pedido por volumen, va
+  // directo la solicitud a talleres (antes ?servicio=Maquinado abría en
+  // Router + MDF: prueba 2 con 20 celulares, dic 2026).
+  const tipo = tipoDeServicio(servicio)
+  const soloSolicitud = Boolean((servicio && !tipo) || necesidad === "Producción por volumen")
+
   return (
     <main className="w-full bg-[#FAF9F6]">
       <JsonLd
@@ -122,19 +130,19 @@ export default async function CotizarPage({
           </p>
           {/* Tarea 6 de la auditoría de mejoras: el plazo, visible antes del formulario */}
           <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#EEF7F0] px-3 py-1.5 text-[14px] font-semibold text-[#17633A]" data-testid="plazo-respuesta">
-            <TS>⏱ Te respondemos en</TS> {PLAZO_PRIMERA_RESPUESTA}<TS>. Sin registro: sólo tu nombre y correo.</TS>
+            <TS>⏱ Primeras propuestas en</TS> {PLAZO_PRIMERA_RESPUESTA}<TS>; tu solicitud queda abierta</TS> {DIAS_SOLICITUD_ABIERTA} <TS>días. Sin registro: sólo tu nombre y correo.</TS>
           </p>
         </header>
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-          {t || prellenado ? (
+          {t || prellenado || soloSolicitud ? (
             <FormSolicitudTaller taller={t?.handle} nombreTaller={t?.nombre} servicioInicial={servicio} necesidadInicial={necesidad} descripcionInicial={descripcionInicial} prellenado={prellenado} />
           ) : (
             // Sin taller ni datos prellenados: primero el estimado al instante (lo que
             // prometen los anuncios y los correos a compradores) y, para diseño,
             // grabado, volumen o trabajos sin medidas, la solicitud completa.
             <div className="grid content-start gap-6">
-              <CotizadorCliente />
+              <CotizadorCliente servicioInicial={tipo} />
               <details className="rounded-[18px] border border-[#E7E4DC] bg-white p-5" open={Boolean(servicio || necesidad || descripcionInicial)}>
                 <summary className="cursor-pointer text-[16px] font-bold text-[#142033]">
                   <TS>¿Necesitas diseño, grabado, producción por volumen o no tienes medidas? Llena la solicitud completa</TS>

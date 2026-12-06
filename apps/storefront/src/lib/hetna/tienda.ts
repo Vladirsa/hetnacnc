@@ -13,6 +13,7 @@
 import "server-only"
 
 import { listProducts } from "@/lib/data/products"
+import { vendedoresPorProducto } from "@/components/hetna/TarjetaProducto"
 import { listarPaquetes } from "@/lib/creditos/acciones"
 import { tipoFicha } from "@/lib/hetna/tipo-ficha"
 import { listarTalleres } from "@/lib/hetna/talleres"
@@ -161,6 +162,18 @@ export async function menuTienda(countryCode: string): Promise<MenuTienda | null
 
 export async function catalogoTienda(countryCode: string): Promise<CatalogoTienda> {
   const { productos, fallo } = await leerProductos(countryCode)
+
+  // En Mercur el precio vive en la oferta del taller, no en la variante: sin
+  // esto, productos con precio fijo salían como "Precio por cotización" (prueba
+  // 2 con 20 celulares, dic 2026). Mismo precio que la tarjeta y la ficha.
+  if (productos.some((p) => p.precio == null)) {
+    const ofertas = await vendedoresPorProducto(countryCode).catch(() => null)
+    if (ofertas)
+      for (const p of productos) {
+        const precio = p.precio == null ? ofertas.get(p.id)?.precio : null
+        if (typeof precio === "number" && precio >= 0) p.precio = precio
+      }
+  }
 
   // Los paquetes de créditos no tienen oferta en el carrito: su precio sale de su catálogo
   const creditos = productos.some((p) => p.categoria === "creditos-3d") ? await listarPaquetes().catch(() => null) : null

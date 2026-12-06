@@ -84,7 +84,16 @@ const Ayuda = () => (
         </LocalizedClientLink>
       ))}
       <a
-        href={whatsappConTexto(EMPRESA.whatsapp, "Hola HETNA CNC, necesito ayuda con")}
+        href={whatsappConTexto(EMPRESA.whatsapp, "Hola HETNA CNC, tengo una duda sobre su página.")}
+        // Frase completa y con la página donde estaba (prueba 2 con 20
+        // celulares, dic 2026: "necesito ayuda con" llegaba cortado).
+        onClick={(e) => {
+          const pagina = (document.title || "").split("|")[0].trim()
+          e.currentTarget.href = whatsappConTexto(
+            EMPRESA.whatsapp,
+            `Hola HETNA CNC, tengo una duda sobre ${pagina ? `"${pagina}"` : "su página"} (${window.location.href}).`
+          )
+        }}
         target="_blank"
         rel="noopener noreferrer"
         className="rounded-full bg-[#1FA855] px-3.5 py-2.5 text-[13.5px] font-bold text-white"

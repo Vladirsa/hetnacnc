@@ -5,15 +5,16 @@
 //   bienvenida  tienda y productos   $100 en la primera compra (código BIENVENIDA, compras de $800+)
 //   cotizar     inicio y talleres    pieza a la medida: solicitud gratis y propuestas de talleres
 //   fundadores  vender / únete       3 meses de Pro gratis y plan Taller a $299 de por vida (cupo limitado)
-//   cotizador   herramientas         Cotizador 14 días gratis, sin tarjeta
+//   cotizador   calculadora/cotizador Cotizador 14 días gratis, sin tarjeta
 //   estudio3d   diseñar              imagen a 3D: la primera del mes gratis
 //
 // Para no estorbar ni perder posiciones en Google:
 //   - nunca al entrar: a los 25 s, al intentar salir (computadora) o al bajar
 //     media página después de 15 s (celular);
 //   - en celular sale como hoja abajo (no tapa toda la pantalla);
-//   - nunca encima del aviso de cookies: espera a que la persona lo conteste
+//   - nunca encima del aviso de cookies: sale 20 s después de contestarlo
 //     (prueba con 20 celulares, dic 2026: 17 de 20 vieron las dos capas juntas);
+//   - nunca con el menú u otro diálogo abierto, ni justo después de un toque;
 //   - una sola por visita y cada oferta máximo una vez cada 7 días;
 //   - nunca en carrito, pago, cuenta, registro ni paneles; sólo en /mx.
 // NEXT_PUBLIC_OFERTAS_EMERGENTES=off las apaga.
@@ -81,21 +82,43 @@ export function OfertasEmergentes() {
       const bajado = window.scrollY / Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
       if (bajado > 0.5 && Date.now() - inicio > 15000) intentar()
     }
-    // Con el aviso de cookies abierto no se muestra: se vuelve a intentar cada 5 s
+    // Nunca encima de otra capa ni robando un toque (prueba 2 con 20 celulares,
+    // dic 2026: 12 de 20 tocaron la oferta sin querer justo al cerrar cookies):
+    //   - con el aviso de cookies abierto espera, y sale 20 s DESPUÉS de cerrarlo;
+    //   - con el menú del celular u otro diálogo abierto espera;
+    //   - si la persona tocó o tecleó hace menos de 4 s, espera.
     let reloj = 0
+    let cookiesCerradas = 0
+    let ultimoToque = 0
+    const alTocar = () => {
+      ultimoToque = Date.now()
+    }
+    const reintentar = (ms: number) => {
+      window.clearTimeout(reloj)
+      reloj = window.setTimeout(intentar, ms)
+    }
+    const otraCapa = () =>
+      !!document.querySelector('input[data-menu-movil]:checked, [role="dialog"][aria-modal="true"], dialog[open]')
     const intentar = () => {
       if (document.querySelector('[data-testid="aviso-cookies"]')) {
-        window.clearTimeout(reloj)
-        reloj = window.setTimeout(intentar, 5000)
-        return
+        cookiesCerradas = -1 // estaba abierto: contar desde que se cierre
+        return reintentar(2000)
       }
+      if (cookiesCerradas === -1) cookiesCerradas = Date.now()
+      if (cookiesCerradas > 0 && Date.now() - cookiesCerradas < 20000)
+        return reintentar(20000 - (Date.now() - cookiesCerradas))
+      if (otraCapa() || Date.now() - ultimoToque < 4000) return reintentar(4000)
       mostrar()
     }
+    document.addEventListener("pointerdown", alTocar, { passive: true })
+    document.addEventListener("keydown", alTocar)
     reloj = window.setTimeout(intentar, 25000)
     if (celular) window.addEventListener("scroll", alBajar, { passive: true })
     else document.addEventListener("mouseout", alSalir)
     function quitar() {
       window.clearTimeout(reloj)
+      document.removeEventListener("pointerdown", alTocar)
+      document.removeEventListener("keydown", alTocar)
       window.removeEventListener("scroll", alBajar)
       document.removeEventListener("mouseout", alSalir)
     }

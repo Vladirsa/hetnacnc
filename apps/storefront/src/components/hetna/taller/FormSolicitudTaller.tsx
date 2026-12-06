@@ -33,7 +33,7 @@ import { ligaWhatsApp } from "@/lib/hetna/empresa"
 import { tomarArchivoGrandeParaFabricar, tomarArchivoParaFabricar, tomarArchivosParaFabricar } from "@/lib/generador/aCotizador"
 import { type MedidaPieza, leerCantidad, medirArchivo } from "@/lib/hetna/estimado"
 import { subirArchivo } from "@/lib/subir-archivo"
-import { DIAS_CONSERVACION_ARCHIVOS, PLAZO_PRIMERA_RESPUESTA } from "@/lib/hetna/promesas"
+import { DIAS_CONSERVACION_ARCHIVOS, DIAS_SOLICITUD_ABIERTA, PLAZO_PRIMERA_RESPUESTA } from "@/lib/hetna/promesas"
 import { SERVICIOS_SOLICITUD } from "@/lib/trabajos/servicios"
 
 const SERVICIOS = SERVICIOS_SOLICITUD
@@ -234,6 +234,10 @@ export default function FormSolicitudTaller({
   }, [prellenado])
 
   const opcionArchivo = TIENE_ARCHIVO.find((t) => t.valor === tieneArchivo)
+  // Ya hay archivo (traído del estimado o de una herramienta): no se vuelve a
+  // preguntar "¿tienes archivo?" ni se muestra la zona grande para subir
+  const conArchivo = archivos.some((a) => !a.error)
+  const archivoTraido = Boolean(prellenado) && conArchivo
   const subiendo = archivos.some((a) => !a.subido && !a.error)
 
   // La IA leyó una foto o un boceto: llena los campos (el cliente los revisa).
@@ -403,7 +407,7 @@ export default function FormSolicitudTaller({
           <T>Te enviamos un correo con una liga privada. Ahí verás las propuestas</T>
           <T>{nombreTaller ? ` de ${nombreTaller}` : " de los talleres"}</T> <T>conforme lleguen, las comparas y eliges la que más te convenga.</T>
         </p>
-        <p className="mx-auto mt-2 max-w-md text-sm font-semibold text-[#17633A]"><T>Te respondemos en</T> {PLAZO_PRIMERA_RESPUESTA}.</p>
+        <p className="mx-auto mt-2 max-w-md text-sm font-semibold text-[#17633A]"><T>Primeras propuestas en</T> {PLAZO_PRIMERA_RESPUESTA}<T>; tu solicitud queda abierta</T> {DIAS_SOLICITUD_ABIERTA} <T>días.</T></p>
         <ol className="mx-auto mt-5 grid max-w-md gap-2 text-left text-sm text-[#40403A]">
           <li><strong className="text-[#142033]">1.</strong> <T>Los talleres que hacen ese trabajo la reciben y te mandan precio y tiempo.</T></li>
           <li><strong className="text-[#142033]">2.</strong> <T>Si a un taller le falta un dato, te escribimos por correo o WhatsApp.</T></li>
@@ -445,10 +449,17 @@ export default function FormSolicitudTaller({
         </div>
       )}
       {prellenado && !(prellenado.desde === "producto" && !prellenado.archivos?.length) && (
+        // "Ya viene cargado" sólo si de verdad llegó un archivo: desde la
+        // calculadora sin archivo antes lo decía y luego lo pedía (prueba 2, dic 2026)
         <div className="rounded-xl border-2 border-[#19B374] bg-[#E7F5EC] px-4 py-3 text-sm text-[#0F5F36]">
-          <strong className="text-[#0F7A4A]"><T>{prellenado.archivos?.length ? "Tu archivo ya viene cargado:" : "Tu diseño ya viene cargado:"}</T></strong> <T>{prellenado.pieza}</T>
+          <strong className="text-[#0F7A4A]"><T>{conArchivo ? (prellenado.archivos?.length ? "Tu archivo ya viene cargado:" : "Tu diseño ya viene cargado:") : "Tus datos ya vienen llenos:"}</T></strong> <T>{prellenado.pieza}</T>
           <T>{prellenado.medidas ? ` · ${prellenado.medidas}` : ""}</T>
-          <T>{prellenado.material ? ` · ${prellenado.material}` : ""}</T><T>. Revisa la cantidad, pon tu ciudad y envía: los talleres reciben el archivo tal cual</T> <T>{prellenado.archivos?.length ? "lo subiste" : "lo generaste"}</T>.
+          <T>{prellenado.material ? ` · ${prellenado.material}` : ""}</T>
+          {conArchivo ? (
+            <><T>. Revisa la cantidad, pon tu ciudad y envía: los talleres reciben el archivo tal cual</T> <T>{prellenado.archivos?.length ? "lo subiste" : "lo generaste"}</T>.</>
+          ) : (
+            <T>. Revisa la cantidad, sube tu archivo si lo tienes (o descríbela), pon tu ciudad y envía.</T>
+          )}
         </div>
       )}
 
@@ -476,9 +487,9 @@ export default function FormSolicitudTaller({
       {/* 2. Archivo */}
       <fieldset className="grid gap-3">
         <legend className={PASO}>
-          <span className={NUM}>2</span> <T>¿Tienes archivo o diseño?</T>
+          <span className={NUM}>2</span> <T>{archivoTraido ? "Tu archivo" : "¿Tienes archivo o diseño?"}</T>
         </legend>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <div className={`mt-3 grid gap-2 sm:grid-cols-2 ${archivoTraido ? "hidden" : ""}`}>
           {TIENE_ARCHIVO.map((t) => (
             <button
               type="button"
@@ -504,6 +515,11 @@ export default function FormSolicitudTaller({
 
         {(!opcionArchivo || opcionArchivo.pideArchivo) && (
           <div className="grid gap-2">
+            {archivoTraido && (
+              <label htmlFor="archivos" className="cursor-pointer justify-self-start text-sm font-semibold text-[#C2560A] hover:underline">
+                <T>+ Agregar otro archivo</T>
+              </label>
+            )}
             <label
               htmlFor="archivos"
               onDragOver={(e) => e.preventDefault()}
@@ -511,7 +527,7 @@ export default function FormSolicitudTaller({
                 e.preventDefault()
                 elegirArchivos(e.dataTransfer.files)
               }}
-              className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[#D9D5CA] bg-[#FAF9F6] px-4 py-6 text-center hover:border-[#C2560A]"
+              className={`${archivoTraido ? "hidden" : "flex"} cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[#D9D5CA] bg-[#FAF9F6] px-4 py-6 text-center hover:border-[#C2560A]`}
             >
               <span className="text-sm font-bold text-[#142033]"><T>Sube tu archivo o fotos</T></span>
               <span className="text-xs text-[#6B675C]">
@@ -635,28 +651,6 @@ export default function FormSolicitudTaller({
             <input ref={medidasRef} id="medidas" name="medidas" className={CAMPO} placeholder="Ej. 30 x 20 cm, espesor 6 mm" defaultValue={prellenado?.medidas} />
           </div>
           <div>
-            <label className={ETIQUETA} htmlFor="acabado"><T>Acabado</T></label>
-            <select id="acabado" name="acabado" className={CAMPO} defaultValue="">
-              <option value="">Selecciona</option>
-              {ACABADOS.map((a) => (
-                <option key={a}>{a}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={ETIQUETA} htmlFor="tolerancia"><T>Tolerancia</T></label>
-            <select id="tolerancia" name="tolerancia" className={CAMPO} defaultValue="">
-              <option value="">Selecciona</option>
-              {TOLERANCIAS.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={ETIQUETA} htmlFor="fecha"><T>¿Para cuándo lo necesitas?</T></label>
-            <input id="fecha" name="fecha" type="date" className={CAMPO} />
-          </div>
-          <div>
             <label className={ETIQUETA} htmlFor="servicio"><T>Proceso (si lo sabes)</T></label>
             <select
               id="servicio"
@@ -670,63 +664,96 @@ export default function FormSolicitudTaller({
               ))}
             </select>
           </div>
-          <div>
-            <label className={ETIQUETA} htmlFor="frecuencia"><T>¿Cada cuánto lo necesitas?</T></label>
-            <select id="frecuencia" name="frecuencia" className={CAMPO} defaultValue="">
-              <option value="">Selecciona</option>
-              <option>Una sola vez</option>
-              <option>Cada mes</option>
-              <option>Producción recurrente</option>
-            </select>
-          </div>
-          <div>
-            <label className={ETIQUETA} htmlFor="presupuesto"><T>Presupuesto aproximado (opcional)</T></label>
-            <input id="presupuesto" name="presupuesto" className={CAMPO} placeholder="Ej. $3,000 MXN" />
-          </div>
-          <div className="sm:col-span-2">
-            <label className={ETIQUETA} htmlFor="archivo_url"><T>¿Tus archivos están en la nube? Pega la liga (opcional)</T></label>
-            <input
-              id="archivo_url"
-              name="archivo_url"
-              type="url"
-              className={CAMPO}
-              placeholder="Google Drive, Dropbox o WeTransfer"
-            />
-          </div>
-          {/* «Que HETNA elija por mí» (lib/hetna-elige en el backend). Sólo si la solicitud es abierta a varios talleres */}
-          {(!taller || abiertaOtros) && (
-            <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3">
-              <label className="flex items-start gap-2 text-sm text-[#40403A]">
-                <input type="checkbox" name="hetna_elige" value="1" className="mt-1 accent-[#C2560A]" onChange={(e) => setEligeHetna(e.target.checked)} />
-                <span>
-                  <b className="text-[#142033]"><T>Que HETNA elija por mí.</T></b> <T>Cuando lleguen propuestas, te mandamos la que mejor equilibra precio, tiempo y
-                  cumplimiento del taller. Tú sólo confirmas y pagas.</T>
-                </span>
-              </label>
-              {eligeHetna && (
-                <div className="mt-2 pl-6">
-                  <label className={ETIQUETA} htmlFor="tope_precio"><T>Lo más que quieres pagar (opcional, los talleres no lo ven)</T></label>
-                  <input id="tope_precio" name="tope_precio" inputMode="numeric" className={CAMPO} placeholder="Ej. 3000" />
+          {/* Lo opcional, plegado: con todo abierto la solicitud después del estimado
+              medía ~10 000 px en celular (prueba 2 con 20 celulares, dic 2026).
+              Los campos plegados se envían igual. */}
+          <details className="group sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-white" open={necesidad === "Producción por volumen"}>
+            <summary className="cursor-pointer list-none px-4 py-3 text-sm font-bold text-[#142033]">
+              <span className="text-[#C2560A] group-open:hidden">+ </span><span className="hidden text-[#C2560A] group-open:inline">− </span>
+              <T>Más detalles (opcional): acabado, tolerancia, fecha, frecuencia, presupuesto, factura</T>
+            </summary>
+            <div className="grid gap-4 px-4 pb-4 sm:grid-cols-2">
+              <div>
+                <label className={ETIQUETA} htmlFor="acabado"><T>Acabado</T></label>
+                <select id="acabado" name="acabado" className={CAMPO} defaultValue="">
+                  <option value="">Selecciona</option>
+                  {ACABADOS.map((a) => (
+                    <option key={a}>{a}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={ETIQUETA} htmlFor="tolerancia"><T>Tolerancia</T></label>
+                <select id="tolerancia" name="tolerancia" className={CAMPO} defaultValue="">
+                  <option value="">Selecciona</option>
+                  {TOLERANCIAS.map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={ETIQUETA} htmlFor="fecha"><T>¿Para cuándo lo necesitas?</T></label>
+                <input id="fecha" name="fecha" type="date" className={CAMPO} />
+              </div>
+              <div>
+                <label className={ETIQUETA} htmlFor="frecuencia"><T>¿Cada cuánto lo necesitas?</T></label>
+                <select id="frecuencia" name="frecuencia" className={CAMPO} defaultValue="">
+                  <option value="">Selecciona</option>
+                  <option>Una sola vez</option>
+                  <option>Cada mes</option>
+                  <option>Producción recurrente</option>
+                </select>
+              </div>
+              <div>
+                <label className={ETIQUETA} htmlFor="presupuesto"><T>Presupuesto aproximado (opcional)</T></label>
+                <input id="presupuesto" name="presupuesto" className={CAMPO} placeholder="Ej. $3,000 MXN" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className={ETIQUETA} htmlFor="archivo_url"><T>¿Tus archivos están en la nube? Pega la liga (opcional)</T></label>
+                <input
+                  id="archivo_url"
+                  name="archivo_url"
+                  type="url"
+                  className={CAMPO}
+                  placeholder="Google Drive, Dropbox o WeTransfer"
+                />
+              </div>
+              {/* «Que HETNA elija por mí» (lib/hetna-elige en el backend). Sólo si la solicitud es abierta a varios talleres */}
+              {(!taller || abiertaOtros) && (
+                <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3">
+                  <label className="flex items-start gap-2 text-sm text-[#40403A]">
+                    <input type="checkbox" name="hetna_elige" value="1" className="mt-1 accent-[#C2560A]" onChange={(e) => setEligeHetna(e.target.checked)} />
+                    <span>
+                      <b className="text-[#142033]"><T>Que HETNA elija por mí.</T></b> <T>Cuando lleguen propuestas, te mandamos la que mejor equilibra precio, tiempo y
+                      cumplimiento del taller. Tú sólo confirmas y pagas.</T>
+                    </span>
+                  </label>
+                  {eligeHetna && (
+                    <div className="mt-2 pl-6">
+                      <label className={ETIQUETA} htmlFor="tope_precio"><T>Lo más que quieres pagar (opcional, los talleres no lo ven)</T></label>
+                      <input id="tope_precio" name="tope_precio" inputMode="numeric" className={CAMPO} placeholder="Ej. 3000" />
+                    </div>
+                  )}
+                </div>
+              )}
+              {/* Empresas (estrategia 2.4): orden de compra y factura con los datos de Mi empresa */}
+              <div>
+                <label className={ETIQUETA} htmlFor="orden_compra"><T>Orden de compra (opcional)</T></label>
+                <input id="orden_compra" name="orden_compra" className={CAMPO} maxLength={60} placeholder="Ej. OC-2026-0154" />
+              </div>
+              {conSesion && (
+                <div className="flex items-end">
+                  <label className="flex items-start gap-2 text-sm text-[#40403A]">
+                    <input type="checkbox" name="con_factura" value="1" className="mt-1 accent-[#C2560A]" />
+                    <span>
+                      <T>Necesito factura (CFDI) con los datos de</T><T>{" "}</T>
+                      <a href="/mx/user/empresa" target="_blank" className="font-semibold text-[#C2560A] underline"><T>Mi empresa</T></a>
+                    </span>
+                  </label>
                 </div>
               )}
             </div>
-          )}
-          {/* Empresas (estrategia 2.4): orden de compra y factura con los datos de Mi empresa */}
-          <div>
-            <label className={ETIQUETA} htmlFor="orden_compra"><T>Orden de compra (opcional)</T></label>
-            <input id="orden_compra" name="orden_compra" className={CAMPO} maxLength={60} placeholder="Ej. OC-2026-0154" />
-          </div>
-          {conSesion && (
-            <div className="flex items-end">
-              <label className="flex items-start gap-2 text-sm text-[#40403A]">
-                <input type="checkbox" name="con_factura" value="1" className="mt-1 accent-[#C2560A]" />
-                <span>
-                  <T>Necesito factura (CFDI) con los datos de</T><T>{" "}</T>
-                  <a href="/mx/user/empresa" target="_blank" className="font-semibold text-[#C2560A] underline"><T>Mi empresa</T></a>
-                </span>
-              </label>
-            </div>
-          )}
+          </details>
         </div>
       </fieldset>
 

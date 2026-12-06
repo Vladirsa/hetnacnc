@@ -103,6 +103,22 @@ const ShippingAddress = ({
     }
   }, [addressSnapshot])
 
+  // El CP que ya escribió en la ficha o en las listas de talleres
+  // (lib/ubicacion/useUbicacion, localStorage "hetna_ubicacion"): no se le pide
+  // dos veces (prueba 2 con 20 celulares). Sólo si el formulario no trae uno.
+  useEffect(() => {
+    if (cart?.shipping_address?.postal_code) return
+    try {
+      const v = JSON.parse(window.localStorage.getItem("hetna_ubicacion") || "null")
+      const guardado = String(v?.cp || "").replace(/\D/g, "")
+      if (guardado.length !== 5 || (v?.hasta && v.hasta < Date.now())) return
+      setFormData((prev) => (prev["shipping_address.postal_code"] ? prev : { ...prev, "shipping_address.postal_code": guardado }))
+    } catch {
+      // almacenamiento bloqueado: lo escribe a mano
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const handleChange = (
     e: React.ChangeEvent<
       HTMLInputElement | HTMLInputElement | HTMLSelectElement
