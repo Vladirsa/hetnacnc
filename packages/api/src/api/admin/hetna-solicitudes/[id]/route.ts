@@ -25,9 +25,9 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   ])
 
   const adminId = String((req as any).auth_context?.actor_id || "admin")
-  const archivos: { nombre: string; tamano: number; url: string | null }[] = []
+  const archivos: { clave: string; nombre: string; tamano: number; url: string | null }[] = []
   for (const a of s.trabajo?.archivos || []) {
-    archivos.push({ nombre: a.nombre, tamano: a.tamano, url: ligaArchivo({ s: s.id, k: a.clave, a: "hetna", i: adminId }) })
+    archivos.push({ clave: a.clave, nombre: a.nombre, tamano: a.tamano, url: ligaArchivo({ s: s.id, k: a.clave, a: "hetna", i: adminId }) })
   }
   const accesos = await accesosDe(knex, s.id).catch(() => [])
 
