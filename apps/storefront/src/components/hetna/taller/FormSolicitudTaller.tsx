@@ -1,4 +1,5 @@
 "use client"
+import { validacionEnEspanol } from "@/lib/hetna/validacion-es"
 
 import { T } from "@/components/hetna/i18n/Idioma"
 import { EVENTO as EVENTO_UBICACION } from "@/lib/ubicacion/useUbicacion"
@@ -434,7 +435,7 @@ export default function FormSolicitudTaller({
     }`
 
   return (
-    <form onSubmit={enviar} className="grid gap-7 rounded-2xl border border-[#E7E4DC] bg-white p-5 sm:p-7">
+    <form {...validacionEnEspanol} onSubmit={enviar} className="grid gap-7 rounded-2xl border border-[#E7E4DC] bg-white p-5 sm:p-7">
       {nombreTaller && (
         <p className="rounded-xl bg-[#F3F1EA] px-4 py-3 text-sm text-[#40403A]">
           <T>Cotizando con</T> <strong className="text-[#142033]"><T>{nombreTaller}</T></strong>

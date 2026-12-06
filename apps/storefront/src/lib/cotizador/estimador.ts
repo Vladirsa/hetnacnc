@@ -19,11 +19,12 @@ export type TipoMaquina = "router" | "laser_co2" | "plasma" | "laser_fibra" | "r
 
 export const SERVICIOS: { clave: TipoMaquina; nombre: string; emoji: string; solicitud: string; descripcion: string }[] = [
   { clave: "router", nombre: "Router CNC", emoji: "🪚", solicitud: "Corte CNC", descripcion: "Corte de MDF, triplay, acrílico, PVC, aluminio" },
-  { clave: "laser_co2", nombre: "Corte láser", emoji: "🔦", solicitud: "Corte láser", descripcion: "Láser CO₂: MDF, madera y acrílico delgados, grabado" },
-  { clave: "plasma", nombre: "Corte plasma", emoji: "🔥", solicitud: "Corte plasma", descripcion: "Lámina y placa de acero, inoxidable, aluminio" },
+  { clave: "laser_co2", nombre: "Corte láser", emoji: "🔦", solicitud: "Corte láser", descripcion: "Láser CO₂: MDF, madera y acrílico. ¿Metal? Láser de fibra o plasma" },
   // También es corte láser, pero de metal: el nombre lo dice para que no se
   // confunda con "Corte láser" (CO₂, madera y acrílico). Prueba 2, dic 2026.
+  // Va junto al CO₂ para que se vea sin bajar (ronda 3: Beto no la encontró).
   { clave: "laser_fibra", nombre: "Corte láser de metal (fibra)", emoji: "⚡", solicitud: "Corte láser", descripcion: "Láser de fibra: lámina de acero, inoxidable y aluminio con acabado fino" },
+  { clave: "plasma", nombre: "Corte plasma", emoji: "🔥", solicitud: "Corte plasma", descripcion: "Lámina y placa de acero, inoxidable, aluminio" },
   { clave: "router_3d", nombre: "Relieve 3D", emoji: "🗿", solicitud: "Fresado de madera", descripcion: "Tallado de relieves y moldes en madera o espuma" },
   { clave: "impresora_3d", nombre: "Impresión 3D", emoji: "🖨️", solicitud: "Impresión 3D", descripcion: "Piezas en PLA, PETG, ABS, resina" },
 ]
@@ -392,9 +393,13 @@ export function estimar(p: {
         porHoja = porTabla / tiras
         avisos.push(`La pieza (${Math.round(pieza.largo)}×${Math.round(pieza.ancho)} mm) es más ancha que una tabla: el taller pega ${tiras} tiras para formar el panel.`)
       } else {
-        const porPieza = Math.ceil(((pieza.largo * pieza.ancho) / (hl * ha)) * 1.1)
-        avisos.push(`La pieza (${Math.round(pieza.largo)}×${Math.round(pieza.ancho)} mm) es más grande que la ${material.clave === "madera" ? "tabla" : "hoja"} de ${material.nombre}; el taller la hará en secciones.`)
-        porHoja = 1 / porPieza
+        // Secciones que sí caben, unidas (igual que estimador-referencia.ts del
+        // backend). Antes se cobraba una hoja entera por pieza y decía "caben 1".
+        const sL = Math.max(1, Math.ceil(largo / largoUtil)), sA = Math.max(1, Math.ceil(corto / anchoUtil))
+        const secciones = sL * sA
+        const porHojaSec = Math.max(1, calcularHojas({ pzL: largo / sL, pzA: corto / sA, piezas: 1, matL: Math.max(hl, ha), matA: Math.min(hl, ha), sep, orilla: marg }).porHoja)
+        avisos.push(`La pieza (${Math.round(pieza.largo)}×${Math.round(pieza.ancho)} mm) es más grande que la hoja de ${material.nombre}: se hace en ${secciones} secciones unidas (o en material de mayor formato, si el taller lo tiene).`)
+        porHoja = porHojaSec / secciones
       }
     }
     unidades = n / porHoja

@@ -68,6 +68,9 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
   const [materialIdx, setMaterialIdx] = useState<number>(() => MATERIALES.findIndex((m) => m.nombre === "MDF 6 mm"))
   const [cantidad, setCantidad] = useState(1)
   const [acabado, setAcabado] = useState("")
+  // Letreros de acrílico con luz (ronda 3, dic 2026): el estimado no tiene precio
+  // de LED, así que sólo se avisa y va escrito en la solicitud para el taller.
+  const [conLed, setConLed] = useState(false)
   const [relleno, setRelleno] = useState(20)
   const [subiendo, setSubiendo] = useState<number | null>(null)
   const [subido, setSubido] = useState<ArchivoSubido | null>(null)
@@ -148,8 +151,9 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
       ? `${mm(pieza.largo)} × ${mm(pieza.ancho)}${pieza.alto ? ` × ${mm(pieza.alto)}` : ""} mm`
       : ""
 
+  const esAcrilico = /acr[ií]lico/i.test(material?.nombre || "")
   const descripcionSolicitud = est?.ok
-    ? `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"} de ${material.nombre} en ${srv.nombre}${acabado ? `, acabado: ${ACABADOS.find((a) => a.clave === acabado)?.nombre.toLowerCase()}` : ""}. ${geoTexto ? `Medidas: ${geoTexto}. ` : ""}Estimado HETNA de referencia: ${pesos(est.min)} – ${pesos(est.max)} MXN en total (${pesos(est.precioPieza)} por pieza). ${archivo ? "El archivo va adjunto." : "No tengo archivo; las medidas van arriba."}`
+    ? `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"} de ${material.nombre} en ${srv.nombre}${acabado ? `, acabado: ${ACABADOS.find((a) => a.clave === acabado)?.nombre.toLowerCase()}` : ""}. ${geoTexto ? `Medidas: ${geoTexto}. ` : ""}Estimado HETNA de referencia: ${pesos(est.min)} – ${pesos(est.max)} MXN en total (${pesos(est.precioPieza)} por pieza). ${archivo ? "El archivo va adjunto." : "No tengo archivo; las medidas van arriba."}${conLed && esAcrilico ? " Lleva iluminación LED: cotízala aparte, por favor." : ""}`
     : ""
 
   return (
@@ -248,6 +252,16 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
           </div>
         </fieldset>
 
+        {esAcrilico && (
+          <label className="flex items-start gap-2 rounded-xl bg-[#F3F1EA] px-4 py-3 text-sm text-[#40403A]">
+            <input type="checkbox" checked={conLed} onChange={(e) => setConLed(e.target.checked)} className="mt-0.5 accent-[#C2560A]" />
+            <span>
+              <T>¿Lleva iluminación LED?</T>{" "}
+              <span className="text-[#6B675C]"><T>El estimado no incluye el LED: si lo marcas, va en tu solicitud y cada taller lo cotiza aparte.</T></span>
+            </span>
+          </label>
+        )}
+
         {error && <p className="rounded-xl bg-[#FDECEA] px-4 py-3 text-sm text-[#B3261E]"><Tr>{error}</Tr></p>}
 
         {/* Resultado */}
@@ -267,7 +281,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
               </div>
               <div className="text-right text-sm text-[#40403A]">
                 <p>⏱ <Tr>{est.tiempoPiezaMin < 1 ? `${Math.round(est.tiempoPiezaMin * 60)} s` : `${est.tiempoPiezaMin.toFixed(1)} min`}</Tr> <T>de máquina por pieza</T></p>
-                {est.hojas > 0 && <p>📐 <Tr>{est.piezasPorHoja}</Tr> <T>por hoja ·</T> <Tr>{est.hojas}</Tr> <Tr>{est.hojas === 1 ? "hoja" : "hojas"}</Tr> <T>de</T> <Tr>{material.nombre}</Tr></p>}
+                {est.hojas > 0 && <p>📐 {est.piezasPorHoja >= 1 ? <><Tr>{Math.floor(est.piezasPorHoja)}</Tr> <T>por hoja ·</T></> : <T>En secciones unidas ·</T>} <Tr>{est.hojas}</Tr> <Tr>{est.hojas === 1 ? "hoja" : "hojas"}</Tr> <T>de</T> <Tr>{material.nombre}</Tr></p>}
                 {est.gramos > 0 && <p>⚖️ ≈ <Tr>{est.gramos >= 1000 ? `${(est.gramos / 1000).toFixed(2)} kg` : `${Math.round(est.gramos)} g`}</Tr> <T>de material</T></p>}
               </div>
             </div>
@@ -330,7 +344,8 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
             prellenado={{
               pieza: pieza!.nombre,
               medidas: geoTexto,
-              material: material.nombre,
+              // La solicitud sólo tiene "Corte láser": el material dice que es de fibra (ronda 3, dic 2026)
+              material: servicio === "laser_fibra" ? `${material.nombre} (láser de fibra)` : material.nombre,
               proceso: srv.solicitud,
               archivos: subido ? [{ ...subido, geo: geoTexto }] : [],
               cantidad: `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"}`,

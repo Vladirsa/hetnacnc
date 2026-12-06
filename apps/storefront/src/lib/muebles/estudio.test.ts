@@ -88,6 +88,9 @@ test("paquete para maquila: un DXF por pieza distinta y las cantidades suman tod
   assert.equal(paq.piezas.reduce((t, p) => t + (p.cantidad || 1), 0), mueble.piezas.length)
   assert.ok(paq.piezas.every((p) => typeof p.contenido === "string" && p.contenido.includes("POLYLINE")))
   assert.ok(paq.nota!.includes("Cómoda") && paq.nota!.length <= 900)
+  // Router con el tablero del mueble (melamina → MDF de su grosor), no "MDF 3mm"
+  assert.equal(paq.servicio, "router")
+  assert.match(paq.material || "", /^MDF (15|18)mm$/)
 })
 
 test("cada pieza lleva como índice su lugar en la lista (la vista 3D la resalta con ese número)", () => {
