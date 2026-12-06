@@ -78,6 +78,7 @@ export async function panelPrecioFirme(knex: any, seller: { id: string; email?: 
     tipos,
     horas_confirmar: HORAS_CONFIRMAR,
     estado_mx: fila?.estado_mx || seller?.metadata?.perfil?.estado || null,
+    pendientes: await pendientesDeConfirmar(knex, seller.id).catch(() => []),
   }
 }
 
@@ -108,7 +109,7 @@ export async function guardarPrecioFirme(knex: any, seller: { id: string; email?
 // ── Firma de las ofertas ────────────────────────────────────────────────
 const secreto = () => process.env.PRECIO_FIRME_SECRETO || process.env.JWT_SECRET || process.env.COOKIE_SECRET || "hetna-precio-firme"
 const b64 = (s: string) => Buffer.from(s).toString("base64url")
-export type DatosOferta = { s: string; t: string; v: ServicioPF; m: Medidas; c: number; total: number; sub: number; iva: number; dias: number; exp: number }
+export type DatosOferta = { s: string; t: string; n?: string; v: ServicioPF; m: Medidas; c: number; total: number; sub: number; iva: number; dias: number; exp: number }
 
 export function firmarOferta(d: DatosOferta) {
   const cuerpo = b64(JSON.stringify(d))
@@ -184,7 +185,7 @@ export async function preciosFirmes(
         if (!r.estimable) continue
         const total = r2(r.recomendado + r.iva)
         if (mejor && total >= mejor.total) continue
-        const datos: DatosOferta = { s: f.seller_id, t: o.tipo_id, v: p.servicio, m: p.medidas, c: cantidad, total, sub: r.recomendado, iva: r.iva, dias: o.dias, exp: Date.now() + VIGENCIA_MS }
+        const datos: DatosOferta = { s: f.seller_id, t: o.tipo_id, n: o.tipo_nombre, v: p.servicio, m: p.medidas, c: cantidad, total, sub: r.recomendado, iva: r.iva, dias: o.dias, exp: Date.now() + VIGENCIA_MS }
         mejor = {
           oferta: firmarOferta(datos),
           taller: { nombre: f.nombre || "Taller HETNA", handle: f.handle || null, estado_mx: f.estado_mx || null, logo: f.logo || null },
@@ -204,4 +205,170 @@ export async function preciosFirmes(
   return salida
     .sort((a, b) => Number(b.mismo_estado) - Number(a.mismo_estado) || a.total - b.total)
     .slice(0, MAX_OFERTAS)
+}
+
+// ── Solicitudes con precio firme (partes 2 y 3) ─────────────────────────
+// Columnas en la solicitud: precio_firme (marca), confirmar_antes (12 h desde el
+// pago), confirmada_en y aviso_vencido (para no avisar dos veces).
+let listoSol = false
+export async function asegurarColumnasPF(knex: any) {
+  if (listoSol) return
+  const { T_SOLICITUD } = require("./licitacion")
+  for (const [col, tipo] of [["precio_firme", "boolean"], ["confirmar_antes", "fecha"], ["confirmada_en", "fecha"], ["aviso_vencido", "fecha"]] as const) {
+    if (!(await knex.schema.hasColumn(T_SOLICITUD, col)))
+      await knex.schema.alterTable(T_SOLICITUD, (t: any) => (tipo === "boolean" ? t.boolean(col).nullable() : t.timestamp(col, { useTz: true }).nullable()))
+  }
+  listoSol = true
+}
+
+export async function marcarPrecioFirme(knex: any, solicitudId: string) {
+  await asegurarColumnasPF(knex)
+  const { T_SOLICITUD } = require("./licitacion")
+  await knex(T_SOLICITUD).where({ id: solicitudId }).update({ precio_firme: true })
+}
+
+// ── Parte 3: el taller confirma en 12 horas ─────────────────────────────
+const hora = (d: Date) => d.toLocaleString("es-MX", { timeZone: "America/Mexico_City", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
+
+async function whatsappA(numero: string | null | undefined, texto: string) {
+  const { enviarTexto, normalizarNumero, whatsappListo } = require("./whatsapp")
+  const n = normalizarNumero(String(numero || ""))
+  if (!n || !whatsappListo()) return false
+  await enviarTexto(n, texto).catch(() => null)
+  return true
+}
+
+async function telegramVlado(knex: any, texto: string) {
+  await require("./social-telegram").mandarPrivado(knex, { texto }).catch(() => null)
+}
+
+/** Primer pago aprobado de un pedido con precio firme: arranca el reloj de 12 horas y le avisa al taller. */
+export async function alPagarPrecioFirme(knex: any, s: any, p: any, logger?: any) {
+  await asegurarColumnasPF(knex)
+  const { T_SOLICITUD, folioTexto, VENDOR_URL, marco, boton } = require("./licitacion")
+  const fila = await knex(T_SOLICITUD).where({ id: s.id }).first("precio_firme", "confirmar_antes")
+  if (!fila?.precio_firme || fila.confirmar_antes) return false
+  const limite = new Date(Date.now() + HORAS_CONFIRMAR * 3600_000)
+  await knex(T_SOLICITUD).where({ id: s.id }).update({ confirmar_antes: limite })
+  const folio = folioTexto(s.folio)
+  const liga = `${VENDOR_URL}/precio-firme`
+  const texto = `⚡ Precio firme ${folio} PAGADO (${s.trabajo?.servicio || ""} · ${s.trabajo?.cantidad || 1} pzas · $${Number(p?.precio || 0).toLocaleString("es-MX")}).\nConfírmalo antes del ${hora(limite)} o pasa a otro taller:\n${liga}`
+  const v = await knex("seller").where({ id: p.seller_id }).first("phone", "email", "name").catch(() => null)
+  await whatsappA(v?.phone, texto)
+  await require("./push")
+    .pushATalleres(knex, [p.seller_id], { titulo: "⚡ Confirma tu pedido con precio firme", cuerpo: `${folio}: tienes ${HORAS_CONFIRMAR} horas para confirmarlo.`, url: "/seller/precio-firme", etiqueta: `pf-${s.id}` }, logger)
+    .catch(() => null)
+  if (v?.email)
+    await require("./resend")
+      .sendEmail({
+        to: v.email,
+        subject: `[${folio}] Confirma tu pedido con precio firme (${HORAS_CONFIRMAR} h)`,
+        html: marco(
+          "Te pagaron un pedido con precio firme",
+          `<p style="color:#40403A">El cliente ya pagó <strong>${folio}</strong> al precio calculado con tus tarifas. Confírmalo antes del <strong>${hora(limite)}</strong>; si no, el pedido pasa a otro taller.</p>` +
+            boton("Confirmar en mi panel", liga)
+        ),
+      })
+      .catch(() => null)
+  logger?.info?.(`[precio-firme] ${folio}: pagado, confirmar antes de ${limite.toISOString()}`)
+  return true
+}
+
+/** Pedidos pagados que el taller todavía tiene que confirmar. */
+export async function pendientesDeConfirmar(knex: any, sellerId: string) {
+  await asegurarColumnasPF(knex)
+  const { T_SOLICITUD, T_PROPUESTA, folioTexto } = require("./licitacion")
+  const filas = (await knex(`${T_SOLICITUD} as s`)
+    .join(`${T_PROPUESTA} as p`, "p.id", "s.propuesta_elegida")
+    .where("p.seller_id", sellerId)
+    .where("s.precio_firme", true)
+    .whereNotNull("s.confirmar_antes")
+    .whereNull("s.confirmada_en")
+    .whereNull("s.aviso_vencido")
+    .orderBy("s.confirmar_antes", "asc")
+    .select("s.id", "s.folio", "s.trabajo", "s.confirmar_antes", "p.precio", "p.dias")) as any[]
+  return filas.map((f) => ({
+    id: f.id,
+    folio: folioTexto(f.folio),
+    servicio: f.trabajo?.servicio || "",
+    tipo: f.trabajo?.material || "",
+    cantidad: f.trabajo?.cantidad || "1",
+    medidas: f.trabajo?.medidas || "",
+    precio: Number(f.precio),
+    dias: f.dias,
+    confirmar_antes: new Date(f.confirmar_antes).toISOString(),
+  }))
+}
+
+/** El taller confirma: se le avisa al cliente. */
+export async function confirmarPrecioFirme(knex: any, sellerId: string, solicitudId: string, logger?: any) {
+  await asegurarColumnasPF(knex)
+  const { T_SOLICITUD, T_PROPUESTA, folioTexto, ligaPropuestas, marco, boton } = require("./licitacion")
+  const s = await knex(`${T_SOLICITUD} as s`)
+    .join(`${T_PROPUESTA} as p`, "p.id", "s.propuesta_elegida")
+    .join("seller as v", "v.id", "p.seller_id")
+    .where({ "s.id": solicitudId, "p.seller_id": sellerId, "s.precio_firme": true })
+    .first("s.*", "p.dias", "v.name as taller")
+  if (!s) throw Object.assign(new Error("No encontramos ese pedido."), { status: 404 })
+  if (s.confirmada_en) return { ok: true, ya: true }
+  if (s.aviso_vencido) throw Object.assign(new Error("Se venció el tiempo para confirmarlo; HETNA ya está buscando otro taller. Escríbenos si quieres hacerlo."), { status: 409 })
+  if (!s.confirmar_antes) throw Object.assign(new Error("Este pedido todavía no se paga."), { status: 409 })
+  const n = await knex(T_SOLICITUD).where({ id: s.id }).whereNull("confirmada_en").whereNull("aviso_vencido").update({ confirmada_en: new Date() })
+  if (!n) return { ok: true, ya: true }
+  const folio = folioTexto(s.folio)
+  await whatsappA(s.contacto?.whatsapp || s.contacto?.telefono, `✅ ${s.taller} confirmó tu pedido ${folio}. Entrega estimada: ${s.dias} días. Ver tu pedido: ${ligaPropuestas(s.token)}`)
+  if (s.contacto?.email)
+    await require("./resend")
+      .sendEmail({
+        to: s.contacto.email,
+        subject: `[${folio}] ${s.taller} confirmó tu pedido`,
+        html: marco("¡Tu pedido está confirmado!", `<p style="color:#40403A">${s.taller} confirmó tu pedido con precio firme y empieza a fabricarlo. Entrega estimada: ${s.dias} días.</p>` + boton("Ver mi pedido", ligaPropuestas(s.token))),
+      })
+      .catch(() => null)
+  logger?.info?.(`[precio-firme] ${folio}: confirmado por el taller`)
+  return { ok: true }
+}
+
+/** Job: pedidos pagados que no se confirmaron a tiempo. Avisa a HETNA, al cliente y al taller (una vez). */
+export async function revisarVencidos(knex: any, logger?: any) {
+  await asegurarColumnasPF(knex)
+  const { T_SOLICITUD, T_PROPUESTA, folioTexto, ligaPropuestas, marco } = require("./licitacion")
+  const filas = (await knex(`${T_SOLICITUD} as s`)
+    .join(`${T_PROPUESTA} as p`, "p.id", "s.propuesta_elegida")
+    .join("seller as v", "v.id", "p.seller_id")
+    .where("s.precio_firme", true)
+    .whereNull("s.confirmada_en")
+    .whereNull("s.aviso_vencido")
+    .where("s.confirmar_antes", "<", new Date())
+    .limit(50)
+    .select("s.*", "p.precio", "v.name as taller", "v.email as taller_email")) as any[]
+  for (const s of filas) {
+    const n = await knex(T_SOLICITUD).where({ id: s.id }).whereNull("aviso_vencido").whereNull("confirmada_en").update({ aviso_vencido: new Date() })
+    if (!n) continue
+    const folio = folioTexto(s.folio)
+    const cliente = [s.contacto?.nombre, s.contacto?.whatsapp || s.contacto?.telefono, s.contacto?.email].filter(Boolean).join(" · ")
+    await telegramVlado(
+      knex,
+      `⚠️ Precio firme ${folio}: ${s.taller} NO confirmó en ${HORAS_CONFIRMAR} h.\nPagado: $${Number(s.precio).toLocaleString("es-MX")}\nCliente: ${cliente}\nOfrécele otro taller o devuélvele su dinero desde Mercado Pago/Stripe.`
+    )
+    const leads = process.env.HETNA_LEADS_EMAIL
+    if (leads)
+      await require("./resend")
+        .sendEmail({ to: leads, subject: `[${folio}] Precio firme sin confirmar: reasignar o devolver`, html: marco("El taller no confirmó a tiempo", `<p>${s.taller} no confirmó en ${HORAS_CONFIRMAR} horas. Pagado: $${Number(s.precio).toLocaleString("es-MX")}. Cliente: ${cliente}.</p><p>Ofrécele otro taller o devuélvele su dinero.</p>`) })
+        .catch(() => null)
+    await whatsappA(
+      s.contacto?.whatsapp || s.contacto?.telefono,
+      `Hola, el taller de tu pedido ${folio} no confirmó a tiempo. Tu dinero está seguro: en breve te escribimos para ofrecerte otro taller o devolvértelo. Tu pedido: ${ligaPropuestas(s.token)}`
+    )
+    if (s.contacto?.email)
+      await require("./resend")
+        .sendEmail({ to: s.contacto.email, subject: `[${folio}] Estamos buscando otro taller para tu pedido`, html: marco("Tu dinero está seguro", `<p style="color:#40403A">El taller no confirmó tu pedido a tiempo. En breve te escribimos para ofrecerte otro taller o devolverte tu dinero.</p>`) })
+        .catch(() => null)
+    if (s.taller_email)
+      await require("./resend")
+        .sendEmail({ to: s.taller_email, subject: `[${folio}] Se venció el tiempo para confirmar`, html: marco("El pedido pasó a otro taller", `<p style="color:#40403A">No confirmaste el pedido con precio firme ${folio} en ${HORAS_CONFIRMAR} horas, así que HETNA lo está pasando a otro taller. Si lo puedes hacer, escríbenos de inmediato.</p>`) })
+        .catch(() => null)
+    logger?.warn?.(`[precio-firme] ${folio}: vencido sin confirmar`)
+  }
+  return filas.length
 }
