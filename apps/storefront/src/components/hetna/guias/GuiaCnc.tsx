@@ -109,12 +109,17 @@ export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad
           <LocalizedClientLink href={g.cta.href} className="rounded-xl bg-[#C2560A] px-5 py-3 font-semibold text-white hover:bg-[#A84A08]">
             <TS>{g.cta.texto}</TS>
           </LocalizedClientLink>
-          <LocalizedClientLink
-            href={`/cotizar?servicio=${encodeURIComponent(g.servicio)}`}
-            className="rounded-xl border border-white/30 px-5 py-3 font-semibold text-white hover:bg-white/10"
-          >
-            <TS>Publicar mi trabajo gratis</TS>
-          </LocalizedClientLink>
+          {/* Si el botón principal ya lleva a la solicitud, el segundo hacía lo mismo
+              con otro nombre (ronda 3: Raúl vio "Pedir propuestas" y "Publicar mi
+              trabajo gratis" y no supo cuál) */}
+          {!g.cta.href.startsWith("/cotizar?") && (
+            <LocalizedClientLink
+              href={`/cotizar?servicio=${encodeURIComponent(g.servicio)}`}
+              className="rounded-xl border border-white/30 px-5 py-3 font-semibold text-white hover:bg-white/10"
+            >
+              <TS>Publicar mi trabajo gratis</TS>
+            </LocalizedClientLink>
+          )}
         </div>
       </section>
 

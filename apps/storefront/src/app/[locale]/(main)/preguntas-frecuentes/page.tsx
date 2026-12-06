@@ -45,7 +45,7 @@ const PREGUNTAS: { p: string; r: string }[] = [
   },
   {
     p: "¿Cómo rastreo mi pedido?",
-    r: "Entra a tu cuenta, en Mis pedidos, para ver el estado de cada compra.",
+    r: "Sin cuenta: en Rastrear mi pedido, con tu número de pedido y el correo con el que compraste. Con cuenta: en Mis pedidos.",
   },
   {
     p: "Tengo un taller, ¿cómo vendo en HETNA?",
@@ -87,7 +87,8 @@ export default function PreguntasFrecuentes() {
         ))}
       </div>
       <p className="mt-6">
-        <TS>Más información en</TS> <LocalizedClientLink href="/devoluciones"><TS>Devoluciones</TS></LocalizedClientLink>,<TS>{" "}</TS>
+        <TS>Más información en</TS> <LocalizedClientLink href="/rastrear"><TS>Rastrear mi pedido</TS></LocalizedClientLink>,<TS>{" "}</TS>
+        <LocalizedClientLink href="/devoluciones"><TS>Devoluciones</TS></LocalizedClientLink>,<TS>{" "}</TS>
         <LocalizedClientLink href="/formas-de-pago"><TS>Formas de pago</TS></LocalizedClientLink> y<TS>{" "}</TS>
         <LocalizedClientLink href="/servicios/envios-hetna"><TS>Envíos HETNA</TS></LocalizedClientLink>.
       </p>

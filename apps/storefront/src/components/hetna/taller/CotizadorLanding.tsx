@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { hayArchivoPendiente } from "@/lib/generador/aCotizador"
-import { APP_TALLER, DIAS_PRUEBA, ETIQUETA_ESTADO, type EstadoFuncion, FUNCIONES_PLANES, LIMITE_COTIZACIONES_GRATIS, NOTA_PLANES, PLANES_APP } from "@/lib/hetna/app-taller"
+import { APP_TALLER, registroConPlan, DIAS_PRUEBA, ETIQUETA_ESTADO, type EstadoFuncion, FUNCIONES_PLANES, LIMITE_COTIZACIONES_GRATIS, NOTA_PLANES, PLANES_APP } from "@/lib/hetna/app-taller"
 import { trackLeadCotizador } from "@/lib/analytics/events"
 
 import { FranjaAyuda } from "../ServicioPagina"
@@ -49,6 +49,10 @@ const PREGUNTAS = [
 export const CotizadorLanding = ({ locale }: { locale: string }) => {
   const [demo, setDemo] = useState(false)
   const cerrar = useCallback(() => setDemo(false), [])
+  const abrirDemo = useCallback(() => {
+    setDemo(true)
+    window.scrollTo({ top: 0 })
+  }, [])
 
   // si viene un archivo del espacio Diseñar, se abre el cotizador rápido con ese archivo
   useEffect(() => {
@@ -62,13 +66,22 @@ export const CotizadorLanding = ({ locale }: { locale: string }) => {
   const alClic = (e: React.MouseEvent) => {
     const a = (e.target as HTMLElement).closest("a")
     const href = a?.getAttribute("href") || ""
-    if ([APP_TALLER.registro, APP_TALLER.web, APP_TALLER.android].includes(href)) {
-      trackLeadCotizador(href === APP_TALLER.registro ? "registro" : href === APP_TALLER.android ? "apk" : "abrir_app")
+    const esRegistro = href.startsWith(APP_TALLER.registro)
+    if (esRegistro || [APP_TALLER.web, APP_TALLER.android].includes(href)) {
+      trackLeadCotizador(esRegistro ? "registro" : href === APP_TALLER.android ? "apk" : "abrir_app")
     }
   }
 
   return (
     <main className="w-full bg-[#FAF9F6]" onClickCapture={alClic}>
+      {/* Ronda 3 (dic 2026): la pestaña "Cotizar" del menú es para clientes y
+          esta página es para talleres; se dice arriba para que nadie se pierda. */}
+      <div className="px-4 lg:px-16 pt-3">
+        <p className="m-0 rounded-[10px] border border-[#E7E4DC] bg-white px-4 py-2.5 text-[13.5px] text-[#1B1B18] flex flex-wrap gap-x-4 gap-y-1">
+          <span><T>¿Eres cliente y quieres que te fabriquen algo?</T> <LocalizedClientLink href="/cotizar" className="font-semibold text-[#B34D07] underline underline-offset-2"><T>Cotiza tu pieza aquí</T></LocalizedClientLink></span>
+          <span><T>¿Eres taller?</T> <a href="#demo" className="font-semibold text-[#B34D07] underline underline-offset-2"><T>Prueba el Cotizador sin cuenta</T></a></span>
+        </p>
+      </div>
       <div className="px-4 lg:px-16 pt-5 text-[13px] text-[#6B6A63] flex flex-wrap gap-1.5">
         <LocalizedClientLink href="/" className="hover:text-[#B34D07]"><T>Inicio</T></LocalizedClientLink>
         <span>/</span>
@@ -91,9 +104,12 @@ export const CotizadorLanding = ({ locale }: { locale: string }) => {
               <T>HETNA CNC es el sistema de gestión para talleres de router, láser, plasma e impresión 3D: cotizaciones con tus costos reales, clientes, avances, gastos, inventario y equipo. Gratis para empezar y conectado con todo hetnacnc.com.</T>
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
-              <a href={APP_TALLER.registro} className="inline-flex items-center bg-[#FF6A1A] hover:bg-[#E65C12] text-white font-extrabold px-5 py-3 rounded-[10px] text-[15px]">
+              <a href={registroConPlan("prueba")} className="inline-flex items-center bg-[#FF6A1A] hover:bg-[#E65C12] text-white font-extrabold px-5 py-3 rounded-[10px] text-[15px]">
                 <T>Crear mi taller gratis</T>
               </a>
+              <button type="button" onClick={abrirDemo} className="inline-flex items-center border border-[#3A4A63] hover:border-white text-white font-semibold px-5 py-3 rounded-[10px] text-[15px]">
+                <T>Probar la demo sin cuenta</T>
+              </button>
               <a href={APP_TALLER.web} className="inline-flex items-center border border-[#3A4A63] hover:border-white text-white font-semibold px-5 py-3 rounded-[10px] text-[15px]">
                 <T>Abrir la app</T>
               </a>
@@ -126,6 +142,8 @@ export const CotizadorLanding = ({ locale }: { locale: string }) => {
       </section>
 
       <div className="px-4 lg:px-16 pb-12 flex flex-col gap-12">
+        <DemoSinCuenta onAbrir={abrirDemo} />
+
         <CalculadoraTiempo />
 
         {/* Cómo funciona */}
@@ -218,7 +236,7 @@ export const CotizadorLanding = ({ locale }: { locale: string }) => {
                     </li>
                   ))}
                 </ul>
-                <a href={APP_TALLER.registro} className={`mt-auto text-center font-semibold px-4 py-2.5 rounded-[10px] text-[14px] ${p.destacado ? "bg-[#FF6A1A] hover:bg-[#E65C12] text-white" : "border border-[#E7E4DC] hover:border-[#C2560A] text-[#1B1B18]"}`}>
+                <a href={registroConPlan(p.clave)} className={`mt-auto text-center font-semibold px-4 py-2.5 rounded-[10px] text-[14px] ${p.destacado ? "bg-[#FF6A1A] hover:bg-[#E65C12] text-white" : "border border-[#E7E4DC] hover:border-[#C2560A] text-[#1B1B18]"}`}>
                   <Tr>{p.nombre === "Gratis" ? "Empezar gratis" : "Probar 14 días gratis"}</Tr>
                 </a>
               </div>
@@ -270,11 +288,12 @@ function TablaPlanes() {
       <summary className="cursor-pointer list-none px-5 py-4 text-[15px] font-bold text-[#1B1B18] min-h-[44px]">
         <T>Comparar todos los planes</T> <span className="text-[#C2560A] group-open:hidden">+</span><span className="hidden text-[#C2560A] group-open:inline">−</span>
       </summary>
+      <p className="m-0 px-5 pb-2 text-[12px] text-[#9A978C] sm:hidden"><T>Desliza la tabla para ver todos los planes →</T></p>
       <div className="overflow-x-auto px-2 pb-4 sm:px-5">
         <table className="w-full min-w-[640px] border-collapse text-[13.5px]">
           <thead>
             <tr className="border-b border-[#E7E4DC] text-left">
-              <th scope="col" className="py-2 pr-3 font-semibold text-[#6B6A63]"><T>Función</T></th>
+              <th scope="col" className="sticky left-0 z-10 bg-white py-2 pr-3 font-semibold text-[#6B6A63] shadow-[1px_0_0_#E7E4DC]"><T>Función</T></th>
               {PLANES_APP.map((p) => (
                 <th key={p.clave} scope="col" className="px-2 py-2 text-center font-bold text-[#1B1B18]">
                   {p.nombre}
@@ -286,7 +305,7 @@ function TablaPlanes() {
           <tbody>
             {FUNCIONES_PLANES.map((f) => (
               <tr key={f.nombre} className="border-b border-[#F1EFE9] align-top">
-                <th scope="row" className="py-2 pr-3 text-left font-normal text-[#1B1B18]">
+                <th scope="row" className="sticky left-0 z-10 bg-white min-w-[150px] max-w-[190px] py-2 pr-3 text-left font-normal text-[#1B1B18] shadow-[1px_0_0_#E7E4DC]">
                   {f.nombre} <Estado estado={f.estado} />
                 </th>
                 {f.planes.map((c, i) => (
@@ -310,5 +329,46 @@ function TablaPlanes() {
         </p>
       </div>
     </details>
+  )
+}
+
+/**
+ * Demo sin cuenta (ronda 3, dic 2026: los talleres no podían ver la app sin
+ * registrarse). Abre el cotizador rápido en modo demostración, que calcula en
+ * el navegador y no guarda nada, y muestra una cotización de ejemplo marcada
+ * como tal (los mismos datos del ejemplo del encabezado).
+ */
+function DemoSinCuenta({ onAbrir }: { onAbrir: () => void }) {
+  return (
+    <section id="demo" className="scroll-mt-24 grid gap-5 rounded-[14px] border border-[#E7E4DC] bg-white p-5 lg:grid-cols-[1fr_340px] lg:p-6">
+      <div className="flex flex-col gap-3">
+        <h2 className="font-display text-[24px] font-bold m-0 text-[#1B1B18]"><T>Pruébalo sin crear cuenta</T></h2>
+        <p className="m-0 text-[14.5px] text-[#6B6A63] leading-relaxed max-w-[620px]">
+          <T>Abre el cotizador en modo demostración: sube un DXF o escribe medidas, elige material y máquina y mira el precio. Calcula en tu navegador y no guarda nada. Para guardar cotizaciones, mandar el PDF con tu logo y usar tus costos reales, crea tu taller gratis.</T>
+        </p>
+        <div className="flex flex-wrap gap-3 pt-1">
+          <button type="button" onClick={onAbrir} className="inline-flex min-h-[44px] items-center bg-[#142033] hover:bg-[#0F1826] text-white font-semibold px-5 py-2.5 rounded-[10px] text-[15px]">
+            <T>Abrir la demo</T>
+          </button>
+          <a href="#planes" className="inline-flex min-h-[44px] items-center border border-[#142033] text-[#142033] hover:bg-[#F2F0EA] font-semibold px-5 py-2.5 rounded-[10px] text-[15px]">
+            <T>Ver planes</T>
+          </a>
+        </div>
+      </div>
+      <div className="flex flex-col gap-2 rounded-[12px] border border-[#E7E4DC] bg-[#FAF9F6] p-4 text-[13px] text-[#1B1B18]">
+        <span className="self-start rounded-full bg-[#FDEEE1] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#B34D07]"><T>Ejemplo</T></span>
+        <span className="font-bold text-[14px]"><T>Cotización COT-0148</T></span>
+        <span className="text-[#6B6A63]"><T>Letrero MDF 18 mm · 120 × 60 cm · 2 piezas</T></span>
+        <div className="grid grid-cols-3 gap-1 pt-1">
+          {[["Económico", "$1,850"], ["Estándar", "$2,300"], ["Express", "$2,950"]].map(([n, p]) => (
+            <div key={n} className={`rounded-[8px] border p-1.5 text-center ${n === "Estándar" ? "border-[#FF6A1A] bg-[#FFF3EA]" : "border-[#E7E4DC] bg-white"}`}>
+              <div className="text-[11px] text-[#6B6A63]"><Tr>{n}</Tr></div>
+              <div className="font-bold">{p}</div>
+            </div>
+          ))}
+        </div>
+        <span className="text-[12px] text-[#6B6A63]"><T>Datos de ejemplo. En la app cada precio sale de tus costos de máquina, material y mano de obra, con tu margen.</T></span>
+      </div>
+    </section>
   )
 }

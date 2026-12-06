@@ -53,6 +53,14 @@ export function PuertaCuenta({
               <TS>Ya tengo cuenta</TS>
             </a>
           </div>
+          {/* Ronda 3 (dic 2026): quien busca un letrero o una pieza no siempre
+              quiere diseñarla; sin cuenta puede pedir que se la fabriquen. */}
+          <p className="m-0 mt-4 border-t border-white/10 pt-3 text-[14px] text-white/65">
+            <TS>¿Prefieres que un taller te lo haga?</TS>{" "}
+            <a href={`/${locale}/cotizar`} className="font-semibold text-[#F59A4A] underline underline-offset-2">
+              <TS>Que me lo fabriquen: cotiza sin cuenta</TS>
+            </a>
+          </p>
         </div>
       </div>
     </div>

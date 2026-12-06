@@ -153,7 +153,7 @@ const PAGINAS_FIJAS: PaginaBuscada[] = [
   { titulo: "Vender en HETNA", detalle: "Abre tu tienda o registra tu taller", href: "/talleres/unete", tipo: "ayuda", extra: "vender vendedor planes comision" },
   // Prueba 3 (dic 2026): preguntas que la gente escribe en el buscador
   { titulo: "Envíos", detalle: "Costos, tiempos y paqueterías", href: "/servicios/envios-hetna", tipo: "ayuda", extra: "envio cuanto cuesta llega shipping" },
-  { titulo: "Rastrear mi pedido", detalle: "Estado de tus compras", href: "/user/orders", tipo: "ayuda", extra: "donde esta mi pedido rastrear track order" },
+  { titulo: "Rastrear mi pedido", detalle: "Con tu número de pedido y correo, sin cuenta", href: "/rastrear", tipo: "ayuda", extra: "donde esta mi pedido rastrear track order" },
   { titulo: "Factura (CFDI)", detalle: "Escríbenos y te decimos cómo pedir tu factura", href: "/contacto?tema=factura", tipo: "ayuda", extra: "factura cfdi facturacion rfc invoice" },
   { titulo: "Contacto y WhatsApp", detalle: "Teléfono, WhatsApp, correo y horario", href: "/contacto", tipo: "ayuda", extra: "whatsapp telefono contacto contact phone" },
   { titulo: "Comprar créditos", detalle: "Créditos para las herramientas (requiere cuenta)", href: "/user/creditos", tipo: "ayuda", extra: "creditos credits" },

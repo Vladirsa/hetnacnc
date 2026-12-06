@@ -3,6 +3,7 @@
 // Alta y edición de una fresa con su ficha técnica completa. Los parámetros de
 // corte se pueden capturar a mano o pedir a la Calculadora CNC (el mismo motor
 // de /calculadora-cnc), que los saca de la ficha, el material y la máquina.
+import { conPais, usePais } from "@/lib/hetna/con-pais"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useMemo, useState } from "react"
 
@@ -48,6 +49,7 @@ export function avisosDeFicha(f: FresaCam): string[] {
 }
 
 export function FichaFresa({ inicial, guardar, cancelar, grupos = [] }: { inicial?: FresaCam; guardar: (f: FresaCam) => void; cancelar?: () => void; grupos?: string[] }) {
+  const pais = usePais()
   const base = inicial ?? FRESA_NUEVA
   const [nombre, setNombre] = useState(base.nombre)
   const [tipo, setTipo] = useState<FresaCam["tipo"]>(base.tipo)
@@ -170,7 +172,7 @@ export function FichaFresa({ inicial, guardar, cancelar, grupos = [] }: { inicia
         {calculo?.avisos.map((a) => (
           <span key={a} className="text-[12px] leading-snug text-[#F6C79B]"><T>{a}</T></span>
         ))}
-        <a href="/mx/calculadora-cnc" target="_blank" rel="noreferrer" className="text-[12px] text-[#F28A3C] underline">
+        <a href={conPais(pais, "/mx/calculadora-cnc")} target="_blank" rel="noreferrer" className="text-[12px] text-[#F28A3C] underline">
           <T>Abrir la Calculadora CNC completa (potencia, par, tiempo…)</T>
         </a>
       </div>
@@ -184,7 +186,7 @@ export function FichaFresa({ inicial, guardar, cancelar, grupos = [] }: { inicia
       <span className="text-[11.5px] leading-snug text-[#8A97AB]"><T>Un campo vacío usa el valor recomendado para el material al generar el G-code.</T></span>
       <textarea value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Notas (marca, proveedor, para qué la usas…)" maxLength={200} rows={2} className={campoTexto} />
       {n("diametro") > 0 && (
-        <a href={ligaTienda({ tipo, diametro: n("diametro"), angulo: n("angulo") || 90 })} target="_blank" rel="noreferrer" className="rounded-[8px] border border-[#2B3648] px-3 py-2 text-center text-[13px] font-semibold text-[#F28A3C] hover:border-[#F28A3C]">
+        <a href={conPais(pais, ligaTienda({ tipo, diametro: n("diametro"), angulo: n("angulo") || 90 }))} target="_blank" rel="noreferrer" className="rounded-[8px] border border-[#2B3648] px-3 py-2 text-center text-[13px] font-semibold text-[#F28A3C] hover:border-[#F28A3C]">
           <T>¿No la tienes? Búscala en la tienda HETNA</T>
         </a>
       )}

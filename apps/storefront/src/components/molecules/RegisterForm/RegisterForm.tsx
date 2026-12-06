@@ -30,6 +30,15 @@ const leerVolver = () => {
   return v ? destinoSeguro(v, "") || null : null
 }
 
+// HETNA: plan del Cotizador que el taller eligió en la página de planes
+// (?plan=taller). Sólo se muestra: la prueba es igual para todos.
+const PLANES_REGISTRO: Record<string, string> = { gratis: "Gratis", prueba: "", taller: "Taller", pro: "Pro", industrial: "Industrial" }
+const leerPlan = () => {
+  if (typeof window === "undefined") return null
+  const p = new URLSearchParams(window.location.search).get("plan") || ""
+  return p in PLANES_REGISTRO ? p : null
+}
+
 // Lada por país. México primero (casi todos los clientes); EE. UU. y Canadá
 // comparten +1.
 const LADAS: [string, string][] = [
@@ -80,6 +89,8 @@ const Form = () => {
   })
   const [volver, setVolver] = useState<string | null>(null)
   useEffect(() => setVolver(leerVolver()), [])
+  const [plan, setPlan] = useState<string | null>(null)
+  useEffect(() => setPlan(leerPlan()), [])
   // Cuenta creada: falta confirmar el correo (no hay sesión hasta entonces)
   const [revisa, setRevisa] = useState<string | null>(null)
   // Trampa para robots (campo escondido que una persona nunca llena)
@@ -177,9 +188,22 @@ const Form = () => {
   return (
     <main className="container" data-testid="register-page">
       <Container className="border max-w-xl mx-auto mt-8 p-4" data-testid="register-form-container">
-        <h1 className="heading-md text-primary uppercase mb-8">
-          <T>Crear cuenta</T>
+        <h1 className={`heading-md text-primary uppercase ${plan ? "mb-3" : "mb-8"}`}>
+          {plan ? <T>Crea la cuenta de tu taller</T> : <T>Crear cuenta</T>}
         </h1>
+        {plan && (
+          <p className="mb-6 rounded-[10px] border border-[#F3C9A8] bg-[#FFF3EA] px-3 py-2.5 text-[14px] text-[#1B1B18]" data-testid="register-plan">
+            {plan === "gratis" ? (
+              <T>Vas a crear tu cuenta con el plan Gratis del Cotizador: empiezas con 14 días con todo abierto, sin tarjeta, y después sigues en Gratis para siempre.</T>
+            ) : plan === "prueba" ? (
+              <T>Vas a crear tu cuenta del Cotizador con 14 días de prueba con todo abierto, sin tarjeta. Al terminar eliges tu plan o sigues en Gratis.</T>
+            ) : (
+              <>
+                <T>Vas a crear tu cuenta con el plan</T> <strong>{PLANES_REGISTRO[plan]}</strong> <T>del Cotizador: empiezas con 14 días con todo abierto, sin tarjeta. Al terminar lo activas desde la app o sigues en Gratis.</T>
+              </>
+            )}
+          </p>
+        )}
         <BotonesSociales destino={volver || "/user"} />
         <form onSubmit={enviar} noValidate data-testid="register-form">
           {/* Trampa para robots: fuera de la vista y del teclado; si llega llena, no se crea la cuenta */}

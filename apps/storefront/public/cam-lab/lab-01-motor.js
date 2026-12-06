@@ -1,6 +1,8 @@
 'use strict';
 /* ---- Conexión con la tienda (Medusa) ---- */
 const QS=new URLSearchParams(location.search);
+// País de la página que contiene el laboratorio (/mx o /us): los enlaces no deben saltar de /us a /mx
+const PAIS_LAB=(()=>{try{const m=window.top.location.pathname.match(/^\/(mx|us)(?=\/|$)/i);return '/'+(m?m[1].toLowerCase():'mx');}catch(e){return '/mx';}})();
 const HETNA={backend:(QS.get('backend')||'').replace(/\/$/,''),key:QS.get('key')||'',embedded:window.parent!==window};
 const HETNA_ON=!!(HETNA.backend&&HETNA.key);
 /* =========================================================

@@ -352,7 +352,7 @@ export default function LaboratorioCam() {
           <Ejemplo
             titulo="Relieve en madera · 3 ejes"
             texto="Desbaste y acabado de un relieve: aquí va a la mitad, con el material ya retirado. 3:57 min estimados."
-            href="/cam/lab"
+            href="/cam/lab?muestra=relief"
             cta="Abrir esta pieza"
             real
           >
@@ -361,7 +361,7 @@ export default function LaboratorioCam() {
           <Ejemplo
             titulo="Álabe de turbina · 5 ejes"
             texto="Acabado normal a la superficie con reorientación automática para librar la pieza."
-            href="/cam/lab"
+            href="/cam/lab?muestra=blade"
             cta="Abrir esta pieza"
             real
           >

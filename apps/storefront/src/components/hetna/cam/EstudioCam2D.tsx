@@ -13,6 +13,7 @@
 // El cálculo vive en el servidor (POST /api/cam/gcode con "config" → motor
 // infra/cam/bridges/cam2d.py). Las máquinas y fresas se guardan en la cuenta
 // del cliente (lib/data/cam-maquinas) o, sin sesión, en este navegador.
+import { conPais, usePais } from "@/lib/hetna/con-pais"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useMemo, useRef, useState } from "react"
 
@@ -196,6 +197,7 @@ function Select({ valor, cambiar, children, etiqueta }: { valor: string; cambiar
 }
 
 export function EstudioCam2D() {
+  const pais = usePais()
   const [archivo, setArchivo] = useState<File | null>(null)
   // La pieza tal como viene en el archivo, y lo que se corta: sus copias acomodadas en la hoja
   const [pieza, setDibujo] = useState<Dibujo | null>(null)
@@ -1272,7 +1274,7 @@ ${plan.advertencias.length ? `<h2>Avisos</h2><ul>${plan.advertencias.map((a) => 
                   <span className={`text-[12px] leading-snug ${nube.estado === "ok" ? "text-[#9BE3B8]" : "text-[#F28A3C]"}`}>
                     <T>{nube.texto}</T><T>{" "}</T>
                     {nube.estado === "ok" && <a href="/seller/nube" className="underline"><T>Abrir mi nube</T></a>}
-                    {nube.sinTaller && <a href="/mx/talleres/unete" className="underline"><T>Abrir mi taller</T></a>}
+                    {nube.sinTaller && <a href={conPais(pais, "/mx/talleres/unete")} className="underline"><T>Abrir mi taller</T></a>}
                   </span>
                 )}
               </div>
@@ -1282,8 +1284,8 @@ ${plan.advertencias.length ? `<h2>Avisos</h2><ul>${plan.advertencias.map((a) => 
         )}
         <Seccion titulo="¿Necesitas más?" nota="3D, 4 o 5 ejes, o que un taller te lo corte.">
           <div className="flex flex-col gap-2">
-            <Boton href="/mx/cam/lab"><T>CAM 3, 4 y 5 ejes</T></Boton>
-            <Boton tipo="verde" href="/mx/fabricacion">
+            <Boton href={conPais(pais, "/mx/cam/lab")}><T>CAM 3, 4 y 5 ejes</T></Boton>
+            <Boton tipo="verde" href={conPais(pais, "/mx/fabricacion")}>
               <T>Que un taller lo corte</T>
             </Boton>
           </div>

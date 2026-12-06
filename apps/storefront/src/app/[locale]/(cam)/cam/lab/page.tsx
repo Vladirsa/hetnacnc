@@ -13,8 +13,9 @@ const metadataEs: Metadata = {
     "Sube tu STL, OBJ o STEP, configura tu máquina y genera trayectorias de 3, 4 y 5 ejes con anticolisión, simulación y G-code para Mach3, LinuxCNC, GRBL, Fanuc y más.",
 }
 
+// Con el código de moneda ("MXN 450", "USD 100"): con "$" solo no se sabía si eran pesos o dólares (ronda 3)
 const pesos = (n: number, moneda: string) =>
-  new Intl.NumberFormat("es-MX", { style: "currency", currency: moneda.toUpperCase(), maximumFractionDigits: 0 }).format(n)
+  new Intl.NumberFormat("es-MX", { style: "currency", currency: moneda.toUpperCase(), currencyDisplay: "code", maximumFractionDigits: 0 }).format(n)
 
 // Sin guardia de sesión: el laboratorio se prueba gratis. La cuenta se pide
 // hasta pagar, igual que cualquier otra compra. El laboratorio llena la

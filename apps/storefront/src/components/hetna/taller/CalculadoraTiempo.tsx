@@ -4,7 +4,7 @@ import { T as Tr } from "@/components/hetna/i18n/Idioma"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useState } from "react"
 
-import { APP_TALLER, PLANES_APP } from "@/lib/hetna/app-taller"
+import { PLANES_APP, registroConPlan } from "@/lib/hetna/app-taller"
 
 // "¿Cuánto pierdes cotizando a mano?": el taller pone sus propios números
 // (cotizaciones a la semana, minutos por cotización, cuánto vale su hora) y ve
@@ -78,7 +78,7 @@ export function CalculadoraTiempo() {
               <><T>Con tan pocas cotizaciones, el plan</T> <b className="text-white"><T>Gratis</T></b> <T>(5 al mes) te puede bastar. Empieza ahí sin pagar nada.</T></>
             )}
           </div>
-          <a href={APP_TALLER.registro} className="mt-auto text-center bg-[#FF6A1A] hover:bg-[#E65C12] text-white font-extrabold px-5 py-3 rounded-[10px] text-[15px]">
+          <a href={registroConPlan("prueba")} className="mt-auto text-center bg-[#FF6A1A] hover:bg-[#E65C12] text-white font-extrabold px-5 py-3 rounded-[10px] text-[15px]">
             <T>Probar 14 días gratis, sin tarjeta</T>
           </a>
         </div>

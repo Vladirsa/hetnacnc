@@ -4,6 +4,10 @@ import { EN_HERRAMIENTAS } from "./en-herramientas"
 import { EN_PAGINAS } from "./en-paginas"
 import { EN_UI_AUDITORIA, REGLAS_UI_AUDITORIA } from "./en-ui-auditoria"
 import { EN_BUSQUEDA, REGLAS_BUSQUEDA } from "./en-busqueda"
+import { EN_US_COMPLETO, REGLAS_US_COMPLETO } from "./en-us-completo"
+import { EN_FORMULARIOS } from "./en-formularios"
+import { EN_COTIZADOR_DEMO } from "./en-cotizador-demo"
+import { EN_RASTREO } from "./en-rastreo"
 
 export const EN: Record<string, string> = {
   // "También te puede servir" después de una descarga (OfertasHetna)
@@ -70,6 +74,10 @@ export const EN: Record<string, string> = {
   ...EN_PAGINAS,
   ...EN_UI_AUDITORIA,
   ...EN_BUSQUEDA,
+  ...EN_US_COMPLETO,
+  ...EN_FORMULARIOS,
+  ...EN_COTIZADOR_DEMO,
+  ...EN_RASTREO,
   // Menú principal y buscador (problema 5 de la auditoría)
   "Fabricación": "Manufacturing",
   "Cotizar un trabajo": "Get a quote",
@@ -1724,6 +1732,7 @@ export const REGLAS: [RegExp, string][] = [
   ...REGLAS_PUBLICADO,
   ...REGLAS_UI_AUDITORIA,
   ...REGLAS_BUSQUEDA,
+  ...REGLAS_US_COMPLETO,
   [/^Enviar a (.+)$/, "Deliver to $1"],
   [/^CP (.+)$/, "ZIP $1"],
   [/^Comparar otras (\d+) ofertas$/, "Compare $1 other offers"],

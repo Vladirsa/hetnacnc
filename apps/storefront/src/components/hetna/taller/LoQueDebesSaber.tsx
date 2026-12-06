@@ -64,11 +64,12 @@ export async function LoQueDebesSaber() {
         {/* Planes y precios */}
         <div className={TARJETA}>
           <h3 className={H3}><TS>Planes y precios</TS></h3>
-          <div className="mt-3 overflow-x-auto">
+          <p className="mt-1 text-[12px] text-[#8A887F] sm:hidden"><TS>Desliza la tabla para ver todas las columnas →</TS></p>
+          <div className="mt-3 -mx-1 overflow-x-auto px-1 [-webkit-overflow-scrolling:touch]">
             <table className="w-full min-w-[420px] border-collapse text-sm">
               <thead>
                 <tr className="text-left text-[12px] uppercase tracking-wider text-[#8A887F]">
-                  <th className="py-2 pr-2 font-bold"><TS>Plan</TS></th>
+                  <th className="sticky left-0 z-10 bg-white py-2 pr-2 font-bold shadow-[1px_0_0_#F1EEE7]"><TS>Plan</TS></th>
                   <th className="py-2 pr-2 font-bold"><TS>Precio</TS></th>
                   <th className="py-2 pr-2 font-bold"><TS>Propuestas a solicitudes</TS></th>
                   <th className="py-2 font-bold"><TS>Cotizaciones</TS></th>
@@ -77,7 +78,7 @@ export async function LoQueDebesSaber() {
               <tbody>
                 {PLANES_APP.map((p, i) => (
                   <tr key={p.clave} className="border-t border-[#F1EEE7] align-top">
-                    <td className="py-2 pr-2 font-bold text-[#142033]"><TS>{p.nombre}</TS></td>
+                    <th scope="row" className="sticky left-0 z-10 bg-white py-2 pr-2 text-left font-bold text-[#142033] shadow-[1px_0_0_#F1EEE7]"><TS>{p.nombre}</TS></th>
                     <td className="py-2 pr-2 whitespace-nowrap text-[#40403A]">
                       {p.precio} <span className="text-[12px] text-[#8A887F]"><TS>{p.nota}</TS></span>
                       {p.anual && <span className="block text-[12px] text-[#16794F]"><TS>{p.anual}</TS></span>}

@@ -1,4 +1,5 @@
 import { TS } from "@/i18n/TS"
+import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { Headphones, Package, Truck, Users } from "lucide-react"
 
 const ITEMS = [
@@ -21,6 +22,8 @@ const ITEMS = [
     icono: Headphones,
     titulo: "Soporte en español",
     texto: "Atención y asesoría",
+    // Ronda 3 (dic 2026): se veía como enlace y no llevaba a ningún lado
+    href: "/contacto",
   },
 ]
 
@@ -38,15 +41,28 @@ export default function BarraConfianza() {
               key={it.titulo}
               className="flex items-center gap-3 lg:justify-center lg:border-l lg:border-[#E7E4DC] lg:py-3.5 lg:first:border-l-0"
             >
-              <span className="shrink-0 text-[#C2560A]">
-                <Ico size={22} strokeWidth={1.75} />
-              </span>
-              <span className="flex flex-col leading-tight">
-                <span className="text-[13px] font-semibold text-[#142033]">
-                  <TS>{it.titulo}</TS>
-                </span>
-                <span className="text-[11.5px] text-[#6B6A63]"><TS>{it.texto}</TS></span>
-              </span>
+              {(() => {
+                const contenido = (
+                  <>
+                    <span className="shrink-0 text-[#C2560A]">
+                      <Ico size={22} strokeWidth={1.75} />
+                    </span>
+                    <span className="flex flex-col leading-tight">
+                      <span className={`text-[13px] font-semibold text-[#142033] ${"href" in it ? "underline decoration-[#C2560A]/40 underline-offset-2" : ""}`}>
+                        <TS>{it.titulo}</TS>
+                      </span>
+                      <span className="text-[11.5px] text-[#6B6A63]"><TS>{it.texto}</TS></span>
+                    </span>
+                  </>
+                )
+                return "href" in it && it.href ? (
+                  <LocalizedClientLink href={it.href} className="flex min-h-[44px] items-center gap-3">
+                    {contenido}
+                  </LocalizedClientLink>
+                ) : (
+                  contenido
+                )
+              })()}
             </li>
           )
         })}

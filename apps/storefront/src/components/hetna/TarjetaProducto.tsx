@@ -340,6 +340,7 @@ export default function TarjetaProducto({
             precio={precioOferta}
             moneda={moneda}
             locale={locale}
+            digital={descarga || tipoFicha(product as never) === "digital"}
           />
         </div>
       )}

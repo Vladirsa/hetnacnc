@@ -67,11 +67,15 @@ export const ACCESOS_RAPIDOS: EnlaceMenu[] = [
 // ni Contacto y estaban sólo en el pie, a ~9,000 px. Lupita, Marisol y Gaby
 // casi se van por eso. Va en el menú de celular, con WhatsApp aparte.
 export const AYUDA: EnlaceMenu[] = [
-  { texto: "Rastrear mi pedido", href: "/user/orders" },
+  { texto: "Rastrear mi pedido", href: "/rastrear" },
   { texto: "Devoluciones", href: "/devoluciones" },
   { texto: "Envíos", href: "/servicios/envios-hetna" },
   { texto: "Preguntas frecuentes", href: "/preguntas-frecuentes" },
   { texto: "Contacto", href: "/contacto" },
+  // Ronda 3 (dic 2026): quien desconfía busca quiénes somos y la privacidad, y
+  // sólo estaban en el pie de página.
+  { texto: "Quiénes somos", href: "/quienes-somos" },
+  { texto: "Aviso de privacidad", href: "/aviso-de-privacidad" },
 ]
 
 // WhatsApp con el mensaje ya escrito: el chat en blanco no dice de dónde viene

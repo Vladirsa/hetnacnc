@@ -8,7 +8,12 @@ import { useParams, usePathname } from "next/navigation"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { BotonTema } from "./BotonTema"
-import { ESTUDIOS, estudioDe, pestanaDe, type Estudio } from "@/lib/hetna/disenar"
+import { ESCANEAR, ESTUDIOS, estudioDe, pestanaDe, type Estudio } from "@/lib/hetna/disenar"
+
+// Con qué herramienta abre cada estudio desde el botón 3D/2D. No la primera
+// pestaña: en temporada es la de Navidad y "2D Studio" abría Adornos navideños
+// (ronda 3, dic 2026).
+const INICIO_ESTUDIO: Record<Estudio, string> = { "3d": ESCANEAR, "2d": "caja-con-juntas" }
 
 export function BarraEstudio() {
   const params = useParams()
@@ -30,7 +35,7 @@ export function BarraEstudio() {
       {/* En celular cabe justo: gap menor y la palabra HETNA sólo desde 400 px
           (la barra se salía hasta 38 px; prueba 2 con 20 celulares, dic 2026) */}
       <div className="flex h-14 min-w-0 items-center gap-2 px-3 sm:gap-3 lg:px-4">
-        <LocalizedClientLink href="/" className="flex shrink-0 items-center gap-2 text-[15px] font-extrabold tracking-wide" aria-label="Ir a HETNA CNC">
+        <LocalizedClientLink href="/" className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-2 text-[15px] font-extrabold tracking-wide" aria-label="Ir a HETNA CNC">
           <span className="h-2.5 w-2.5 rounded-full bg-[#F07A1A] shadow-[0_0_12px_#F07A1A]" />
           <span className="hidden min-[400px]:inline"><T>HETNA</T></span>
         </LocalizedClientLink>
@@ -39,7 +44,7 @@ export function BarraEstudio() {
           {(["3d", "2d"] as const).map((e) => (
             <LocalizedClientLink
               key={e}
-              href={`/disenar/${ESTUDIOS[e].herramientas[0].slug}`}
+              href={`/disenar/${INICIO_ESTUDIO[e]}`}
               aria-current={estudio === e ? "page" : undefined}
               className={`rounded-[8px] px-2.5 py-1 text-[13px] font-bold transition sm:px-3 ${
                 estudio === e ? "bg-[#F07A1A] text-white" : "text-white/65 hover:text-white"

@@ -53,11 +53,51 @@ const recorrer = (nodo: Node) => {
   const el = nodo as HTMLElement
   if (IGNORAR.has(el.tagName) || el.isContentEditable) return
   for (const a of ATRIBUTOS) traducirAtributo(el, a)
-  if (el instanceof HTMLInputElement && ["submit", "button"].includes(el.type)) {
-    const r = traducir(el.value)
-    if (r !== null && r !== el.value) el.value = r
+  // (tagName y no instanceof: también recorre el documento del iframe del CAM Lab, que es otro "realm")
+  if (el.tagName === "INPUT" && ["submit", "button"].includes((el as HTMLInputElement).type)) {
+    const inp = el as HTMLInputElement
+    const r = traducir(inp.value)
+    if (r !== null && r !== inp.value) inp.value = r
   }
   el.childNodes.forEach(recorrer)
+}
+
+let cargaDic: Promise<void> | null = null
+const cargarDiccionario = () =>
+  (cargaDic ??= import("@/i18n/diccionario").then((m) => {
+    EN = m.EN
+    REGLAS = m.REGLAS
+  }))
+
+/**
+ * Traduce otro documento del mismo dominio (el iframe del CAM Lab,
+ * public/cam-lab) con el mismo diccionario, y lo sigue traduciendo cuando
+ * cambia. Sólo si la página va en inglés. Devuelve la función para soltarlo.
+ */
+export function traducirDocumento(doc: Document): () => void {
+  if (leerIdioma() !== "en" || !doc?.body) return () => {}
+  let activo = true
+  let observador: MutationObserver | null = null
+  cargarDiccionario()
+    .then(() => {
+      if (!activo) return
+      recorrer(doc.body)
+      if (!doc.documentElement.lang.startsWith("en")) doc.documentElement.lang = "en-US"
+      const Observador = (doc.defaultView as (Window & typeof globalThis) | null)?.MutationObserver ?? MutationObserver
+      observador = new Observador((cambios) => {
+        for (const c of cambios) {
+          if (c.type === "childList") c.addedNodes.forEach(recorrer)
+          else if (c.type === "characterData") recorrer(c.target)
+          else if (c.type === "attributes" && c.attributeName) traducirAtributo(c.target as Element, c.attributeName)
+        }
+      })
+      observador.observe(doc.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATRIBUTOS })
+    })
+    .catch(() => {})
+  return () => {
+    activo = false
+    observador?.disconnect()
+  }
 }
 
 const quitarVelo = () => document.getElementById("hetna-en-velo")?.remove()
@@ -80,11 +120,9 @@ export const Traductor = () => {
       if (!document.documentElement.lang.startsWith("en")) document.documentElement.lang = "en-US"
     }
 
-    import("@/i18n/diccionario")
-      .then((m) => {
+    cargarDiccionario()
+      .then(() => {
         if (!activo) return
-        EN = m.EN
-        REGLAS = m.REGLAS
 
         recorrer(document.body)
         titulo()
