@@ -18,13 +18,40 @@ const rutaDePais = (pais: string) => {
 }
 import { listarTalleres } from "@/lib/hetna/talleres"
 import { redPorEstado } from "@/lib/foro/red"
+import { ServicioNacional } from "@/components/hetna/seo/ServicioNacional"
+
+// SEO 5 dic 2026: «taller cnc» (posición 43.8) y «taller de maquinado cnc» (51.6).
+// Título y encabezado con esas palabras exactas y un bloque de texto con
+// preguntas frecuentes antes de la sección para dueños de taller.
+const PREGUNTAS_TALLER = [
+  {
+    p: "¿Qué hace un taller CNC?",
+    r: "Un taller CNC fabrica piezas con máquinas de control numérico: corta y graba con láser, corta madera y plásticos con router, corta metal con plasma, maquina piezas de precisión en torno y fresadora, e imprime en 3D. Tú mandas el archivo o un dibujo con medidas y el taller programa la máquina.",
+  },
+  {
+    p: "¿Cómo encuentro un taller CNC cerca de mí?",
+    r: "Busca tu estado en el mapa y la lista de esta página, o publica tu trabajo gratis con tu ciudad: los talleres de HETNA cercanos te mandan su precio y tiempo de entrega para que compares.",
+  },
+  {
+    p: "¿Qué es un taller de maquinado CNC?",
+    r: "Es un taller con centros de maquinado, tornos y fresadoras CNC que fabrica piezas de metal y plásticos de ingeniería con tolerancias cerradas: refacciones, prototipos, moldes y producción en serie. Para cotizar necesitan el plano con medidas y tolerancias y, si lo tienes, el modelo STEP.",
+  },
+  {
+    p: "¿Cuánto cobra un taller CNC?",
+    r: "Cada taller cobra según el tiempo de máquina, el material, la preparación del programa y la cantidad; muchos tienen un mínimo por trabajo. En HETNA puedes calcular un estimado al instante para corte láser, router, plasma e impresión 3D, y recibir propuestas reales de varios talleres.",
+  },
+  {
+    p: "¿Los talleres aceptan pedidos de una pieza?",
+    r: "Muchos sí. Al publicar tu trabajo en HETNA indicas la cantidad, aunque sea una pieza, y te contestan los talleres a los que les interesa.",
+  },
+]
 
 const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/talleres" },
-  // «taller cnc» (219 impresiones, posición 37) y «taller de maquinado cnc»: el título nombra los servicios
-  title: "Talleres CNC en México: corte láser, router, maquinado y 3D",
+  // «taller cnc» (posición 43.8 al 5 dic 2026) y «taller de maquinado cnc» (51.6): las palabras exactas al inicio
+  title: "Taller CNC cerca de ti: corte láser, router y maquinado",
   description:
-    "Encuentra talleres de corte, grabado y maquinado CNC en México y pide cotización. ¿Tienes taller? Únete gratis a HETNA y recibe solicitudes de trabajo.",
+    "Encuentra un taller CNC o un taller de maquinado CNC en tu estado: corte láser, router, plasma, torno y 3D. Compara precios de varios talleres y cotiza gratis.",
 }
 
 export default async function TalleresPage({
@@ -46,7 +73,7 @@ export default async function TalleresPage({
       >
         <p className="text-xs font-semibold uppercase tracking-[.2em] text-[#C2560A]"><TS>Directorio HETNA</TS></p>
         <h1 className="mt-2 max-w-2xl text-3xl font-extrabold leading-tight sm:text-5xl">
-          <TS>Talleres CNC en todo México</TS>
+          <TS>Encuentra un taller CNC cerca de ti</TS>
         </h1>
         <p className="mt-3 max-w-xl text-white/70">
           <TS>Elige un taller por capacidad, máquina o material. Pide cotización directa y recibe envío con Envíos HETNA.</TS>
@@ -105,6 +132,13 @@ export default async function TalleresPage({
       <AnunciosEspacio espacio="directorio_talleres" titulo="Talleres destacados" columnas invitar className="mb-6" />
 
       <DirectorioTalleres talleres={talleres} locale={locale} red={red} porUnirse={contarPorEstado(directorio)} paises={paises.map((x) => ({ ...x, ruta: rutaDePais(x.pais) }))} />
+
+      <ServicioNacional
+        clave="maquinado"
+        titulo="Taller CNC y taller de maquinado CNC en México"
+        intro="HETNA junta talleres CNC de todo el país: corte láser, router, plasma, impresión 3D y talleres de maquinado CNC con torno y fresadora. Publicas tu trabajo una vez, recibes propuestas con precio y tiempo de entrega, y eliges el taller que más te conviene."
+        preguntas={PREGUNTAS_TALLER}
+      />
 
       {/* Para dueños de taller: cómo funciona, beneficios, perfiles,
           preguntas y registro, aquí mismo (la versión completa vive en
