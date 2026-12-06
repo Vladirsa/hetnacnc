@@ -16,6 +16,7 @@ import { ComparativaComisiones } from "@/components/hetna/taller/ComparativaComi
 import { LoQueDebesSaber } from "@/components/hetna/taller/LoQueDebesSaber"
 import { TarjetaTrabajo } from "@/components/hetna/trabajos/TarjetaTrabajo"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
+import { AnclaSinHistorial } from "@/components/hetna/AnclaSinHistorial"
 import { listarTalleres } from "@/lib/hetna/talleres"
 import { trabajosAbiertos } from "@/lib/trabajos/datos"
 
@@ -86,19 +87,19 @@ export default async function UneteTallerPage() {
             <TS>Únete a la red HETNA y recibe solicitudes de fabricación, corte, maquila y producción CNC de clientes de todo México.</TS>
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
-            <a href="#registro" className={BTN}>
+            <AnclaSinHistorial href="#registro" className={BTN}>
               <TS>Registrar mi taller</TS>
-            </a>
-            <a href="#como-funciona-taller" className="inline-flex items-center rounded-xl border border-white/40 px-6 py-3 font-semibold text-white hover:bg-white/10">
+            </AnclaSinHistorial>
+            <AnclaSinHistorial href="#como-funciona-taller" className="inline-flex items-center rounded-xl border border-white/40 px-6 py-3 font-semibold text-white hover:bg-white/10">
               <TS>Ver cómo funciona</TS>
-            </a>
+            </AnclaSinHistorial>
           </div>
           <ul className="mt-7 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/80">
             <li><TS>✓ Registro gratis</TS></li>
             <li>
-              <a href="#comisiones" className="underline decoration-white/40 underline-offset-2 hover:text-white">
+              <AnclaSinHistorial href="#comisiones" className="underline decoration-white/40 underline-offset-2 hover:text-white">
                 <TS>✓ Comisión más baja que Mercado Libre y Amazon</TS>
-              </a>
+              </AnclaSinHistorial>
             </li>
             <li><TS>✓ Tú eliges qué cotizar</TS></li>
             <li><TS>✓ Cobro seguro antes de fabricar</TS></li>

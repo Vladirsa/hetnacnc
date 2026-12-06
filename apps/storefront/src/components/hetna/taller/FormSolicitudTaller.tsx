@@ -1,4 +1,6 @@
 "use client"
+import { usePais } from "@/lib/hetna/con-pais"
+import { AvisoEnvioFueraMexico } from "@/components/hetna/AvisoEnvioFueraMexico"
 import { validacionEnEspanol } from "@/lib/hetna/validacion-es"
 
 import { T } from "@/components/hetna/i18n/Idioma"
@@ -36,6 +38,8 @@ import { type MedidaPieza, leerCantidad, medirArchivo } from "@/lib/hetna/estima
 import { subirArchivo } from "@/lib/subir-archivo"
 import { DIAS_CONSERVACION_ARCHIVOS, DIAS_SOLICITUD_ABIERTA, PLAZO_PRIMERA_RESPUESTA } from "@/lib/hetna/promesas"
 import { SERVICIOS_SOLICITUD } from "@/lib/trabajos/servicios"
+import { claveDe } from "@/lib/hetna/formulario-guardado"
+import { useFormularioDomGuardado, useFormularioGuardado } from "@/lib/hetna/useFormularioGuardado"
 
 const SERVICIOS = SERVICIOS_SOLICITUD
 
@@ -94,6 +98,30 @@ export type Prellenado = {
   repiteFolio?: string
 }
 
+// Con ?servicio=… el tipo de proyecto ya se sabe (ronda 3: Raúl llegó desde
+// Maquinado y el paso 1 no traía nada elegido)
+const NECESIDAD_POR_SERVICIO: Record<string, string> = {
+  "Corte CNC": "Cortar piezas",
+  "Corte láser": "Cortar piezas",
+  "Corte plasma": "Cortar piezas",
+  "Fresado de madera": "Cortar piezas",
+  Grabado: "Grabar o marcar",
+  Maquinado: "Pieza terminada",
+  "Fresado de metal": "Pieza terminada",
+  "Impresión 3D": "Pieza terminada",
+  "Diseño CAD/CAM": "Diseño",
+}
+
+// La descripción automática del estimado decía "No tengo archivo" aunque luego
+// el cliente eligiera boceto o foto (ronda 3, Beto)
+const SIN_ARCHIVO = /(No tengo archivo|Sin archivo por ahora); las medidas van arriba\./
+export const descripcionConArchivo = (texto: string, tiene: string) =>
+  tiene === "Tengo boceto o foto"
+    ? texto.replace(SIN_ARCHIVO, "Adjunto boceto o foto; las medidas van arriba.")
+    : tiene === "Tengo archivo profesional"
+      ? texto.replace(SIN_ARCHIVO, "Adjunto el archivo; las medidas van arriba.")
+      : texto
+
 const pesoLegible = (b: number) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(b / 1024)} KB`)
 
 export default function FormSolicitudTaller({
@@ -130,7 +158,7 @@ export default function FormSolicitudTaller({
   // Resumen para el mensaje de WhatsApp de después: la solicitud ya quedó
   // registrada con todos sus datos, el WhatsApp sólo la acompaña.
   const [resumen, setResumen] = useState("")
-  const [necesidad, setNecesidad] = useState<string>(
+  const necesidadPuesta =
     NECESIDADES.some((n) => n.valor === necesidadInicial)
       ? necesidadInicial!
       : // Un modelo para imprimir en 3D no se «corta»: sale como pieza terminada
@@ -138,9 +166,23 @@ export default function FormSolicitudTaller({
         ? "Pieza terminada"
         : prellenado
           ? "Cortar piezas"
-          : ""
+          : (servicioInicial && NECESIDAD_POR_SERVICIO[servicioInicial]) || ""
+  const [necesidad, setNecesidad] = useState<string>(necesidadPuesta)
+  // Si ya viene el tipo de proyecto (del estimado o del servicio), el paso 1 se
+  // resume en una línea con "Cambiar" en vez de volver a preguntarlo
+  const [verTipos, setVerTipos] = useState(!necesidadPuesta)
+  // Un estimado sin archivo (archivos: []) no es "archivo profesional": que el cliente elija
+  const [tieneArchivo, setTieneArchivo] = useState<string>(
+    prellenado && !(prellenado.archivos && !prellenado.archivos.length && !prellenado.archivo) ? "Tengo archivo profesional" : ""
   )
-  const [tieneArchivo, setTieneArchivo] = useState<string>(prellenado ? "Tengo archivo profesional" : "")
+  // Solicitud corta: ya trae estimado, herramienta o servicio. Lo opcional
+  // (privacidad, acuerdo de confidencialidad, redes, licitación, cuenta) se pliega.
+  const corta = Boolean(prellenado || servicioInicial || necesidadInicial)
+
+  // Lo escrito no se pierde al ir a otra página y volver con «Atrás» (ronda 3)
+  const formRef = useRef<HTMLFormElement>(null)
+  const claveForm = claveDe("solicitud", taller, servicioInicial, necesidadInicial, prellenado?.pieza, prellenado?.medidas, prellenado?.material, prellenado?.cantidad, descripcionInicial)
+  const [controlados, setControlados] = useState({ necesidad: "", tieneArchivo: "", cp: "", ciudad: "", estadoMx: "", crearCuenta: false, abiertaOtros: false })
   const [archivos, setArchivos] = useState<Pendiente[]>(() =>
     (prellenado?.archivos || []).map((a, i) => ({ id: `ini-${i}`, nombre: a.nombre, tamano: a.tamano, avance: 100, subido: a, geo: a.geo }))
   )
@@ -152,11 +194,36 @@ export default function FormSolicitudTaller({
   const medidasRef = useRef<HTMLInputElement>(null)
   const archivoPrellenado = useRef(false)
   const [cp, setCp] = useState("")
+  // En /us: ZIP de EUA y estado libre (ronda 3: rechazaba el ZIP 78205 con un error en español)
+  const pais = usePais()
+  const enEua = pais === "us"
   const [ciudad, setCiudad] = useState("")
   const [estadoMx, setEstadoMx] = useState("")
   const [avisoCp, setAvisoCp] = useState("")
   // Con taller elegido: ¿también quiere propuestas de otros? (si no, es privada)
   const [abiertaOtros, setAbiertaOtros] = useState(false)
+  const guardadoControlados = useFormularioGuardado(claveForm, controlados, (g) => {
+    if (g.necesidad) setNecesidad(g.necesidad)
+    if (g.tieneArchivo) setTieneArchivo(g.tieneArchivo)
+    if (g.cp) setCp(g.cp)
+    if (g.ciudad) setCiudad(g.ciudad)
+    if (g.estadoMx) setEstadoMx(g.estadoMx)
+    setCrearCuenta(g.crearCuenta)
+    setAbiertaOtros(g.abiertaOtros)
+    setControlados(g)
+  })
+  useEffect(() => {
+    setControlados({ necesidad, tieneArchivo, cp, ciudad, estadoMx, crearCuenta, abiertaOtros })
+  }, [necesidad, tieneArchivo, cp, ciudad, estadoMx, crearCuenta, abiertaOtros])
+  const guardadoDom = useFormularioDomGuardado(claveForm, formRef, {
+    excluir: ["cp", "ciudad", "estado_mx", "abierta"],
+    alRestaurar: (g) => setEligeHetna(g.hetna_elige === true),
+  })
+  // Al elegir boceto o archivo se corrige "No tengo archivo" en la descripción
+  useEffect(() => {
+    const desc = document.getElementById("descripcion") as HTMLTextAreaElement | null
+    if (desc) desc.value = descripcionConArchivo(desc.value, tieneArchivo)
+  }, [tieneArchivo])
   // Medidas de la pieza (área y metros de corte) para el estimado por taller
   // de TalleresCerca; se avisan por el evento "hetna:pieza" junto con la cantidad.
   const medida = useRef<MedidaPieza | null>(null)
@@ -177,7 +244,7 @@ export default function FormSolicitudTaller({
     const limpio = v.replace(/\D/g, "").slice(0, 5)
     setCp(limpio)
     setAvisoCp("")
-    if (limpio.length !== 5) return
+    if (limpio.length !== 5 || enEua) return
     const r = await buscarCP(limpio)
     if (!r.ok) {
       setAvisoCp(r.mensaje)
@@ -374,6 +441,8 @@ export default function FormSolicitudTaller({
       invitados: v("invitados"),
     })
     if (r.ok) {
+      guardadoControlados.borrar()
+      guardadoDom.borrar()
       if (rastreo) trackSolicitudFabricacion(r.folio || "", v("servicio") || necesidad)
       alEnviar?.({
         folio: r.folio || "",
@@ -429,13 +498,28 @@ export default function FormSolicitudTaller({
     )
   }
 
+  const cajaCuenta = (
+    <label className="flex items-start gap-2 rounded-xl border border-[#F2C98F] bg-[#FFF8EE] p-3 text-sm text-[#40403A] sm:col-span-2">
+      <input
+        type="checkbox"
+        checked={crearCuenta}
+        onChange={(e) => setCrearCuenta(e.target.checked)}
+        className="mt-1 accent-[#C2560A]"
+      />
+      <span>
+        <b className="text-[#142033]"><T>Crear mi cuenta gratis con estos datos</T></b> <T>y recibir mi número de afiliado HETNA,
+        más</T> <b><T>$100 de descuento</T></b> <T>en mi primera compra. Sólo tendré que elegir mi contraseña.</T>
+      </span>
+    </label>
+  )
+
   const chip = (activo: boolean) =>
     `rounded-xl border px-3 py-2.5 text-left transition ${
       activo ? "border-[#C2560A] bg-[#FDEEE1] ring-1 ring-[#C2560A]" : "border-[#E7E4DC] bg-white hover:border-[#C2560A]"
     }`
 
   return (
-    <form {...validacionEnEspanol} onSubmit={enviar} className="grid gap-7 rounded-2xl border border-[#E7E4DC] bg-white p-5 sm:p-7">
+    <form {...validacionEnEspanol} ref={formRef} onSubmit={enviar} className="grid gap-7 rounded-2xl border border-[#E7E4DC] bg-white p-5 sm:p-7">
       {nombreTaller && (
         <p className="rounded-xl bg-[#F3F1EA] px-4 py-3 text-sm text-[#40403A]">
           <T>Cotizando con</T> <strong className="text-[#142033]"><T>{nombreTaller}</T></strong>
@@ -469,6 +553,15 @@ export default function FormSolicitudTaller({
         <legend className={PASO}>
           <span className={NUM}>1</span> <T>¿Qué tipo de proyecto es?</T>
         </legend>
+        {!verTipos && necesidad ? (
+          <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-[#40403A]">
+            <span className="rounded-lg bg-[#FDEEE1] px-3 py-1.5 font-semibold text-[#142033]"><T>{necesidad}</T></span>
+            {servicioInicial && <span className="text-[#6B675C]"><T>· Servicio:</T> <T>{servicioInicial}</T></span>}
+            <button type="button" onClick={() => setVerTipos(true)} className="font-semibold text-[#C2560A] underline">
+              <T>Cambiar</T>
+            </button>
+          </p>
+        ) : (
         <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {NECESIDADES.map((n) => (
             <button
@@ -483,6 +576,7 @@ export default function FormSolicitudTaller({
             </button>
           ))}
         </div>
+        )}
       </fieldset>
 
       {/* 2. Archivo */}
@@ -505,7 +599,7 @@ export default function FormSolicitudTaller({
           ))}
         </div>
 
-        {!prellenado && <LeerFotoIA alLeer={llenarDesdeFoto} adjuntar={(f) => elegirArchivos([f])} />}
+        {!prellenado && !conArchivo && tieneArchivo !== "Tengo archivo profesional" && <LeerFotoIA alLeer={llenarDesdeFoto} adjuntar={(f) => elegirArchivos([f])} />}
 
         {opcionArchivo && !opcionArchivo.pideArchivo && (
           <p className="rounded-xl bg-[#F3F1EA] px-4 py-3 text-sm text-[#40403A]">
@@ -767,7 +861,7 @@ export default function FormSolicitudTaller({
           <div>
             <label className={ETIQUETA} htmlFor="cp"><T>Código postal de entrega</T></label>
             <input id="cp" name="cp" className={CAMPO} inputMode="numeric" placeholder="5 dígitos" value={cp} onChange={(e) => cambiarCp(e.target.value)} autoComplete="postal-code" />
-            <span className="mt-1 block text-xs text-[#6B675C]"><T>{avisoCp || "Con él te mostramos los talleres más cercanos."}</T></span>
+            <span className="mt-1 block text-xs text-[#6B675C]"><T>{avisoCp || (enEua ? "ZIP de 5 dígitos." : "Con él te mostramos los talleres más cercanos.")}</T></span>
           </div>
           <div>
             <label className={ETIQUETA} htmlFor="ciudad"><T>Ciudad de entrega</T></label>
@@ -775,13 +869,18 @@ export default function FormSolicitudTaller({
           </div>
           <div>
             <label className={ETIQUETA} htmlFor="estado_mx"><T>Estado</T></label>
-            <select id="estado_mx" name="estado_mx" className={CAMPO} value={estadoMx} onChange={(e) => setEstadoMx(e.target.value)}>
-              <option value="">Selecciona</option>
-              {ESTADOS.map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
+            {enEua ? (
+              <input id="estado_mx" name="estado_mx" className={CAMPO} autoComplete="address-level1" value={estadoMx} onChange={(e) => setEstadoMx(e.target.value)} />
+            ) : (
+              <select id="estado_mx" name="estado_mx" className={CAMPO} value={estadoMx} onChange={(e) => setEstadoMx(e.target.value)}>
+                <option value="">Selecciona</option>
+                {ESTADOS.map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+            )}
           </div>
+          {enEua && <AvisoEnvioFueraMexico className="sm:col-span-2" />}
           <div>
             <label className={ETIQUETA} htmlFor="acepta_envio"><T>¿Aceptas envío por paquetería?</T></label>
             <select id="acepta_envio" name="acepta_envio" className={CAMPO} defaultValue="Sí">
@@ -813,33 +912,35 @@ export default function FormSolicitudTaller({
               <T>También quiero recibir propuestas de otros talleres de la red para comparar.</T>
             </label>
           )}
-          {!conSesion && (
-            <label className="flex items-start gap-2 rounded-xl border border-[#F2C98F] bg-[#FFF8EE] p-3 text-sm text-[#40403A] sm:col-span-2">
-              <input
-                type="checkbox"
-                checked={crearCuenta}
-                onChange={(e) => setCrearCuenta(e.target.checked)}
-                className="mt-1 accent-[#C2560A]"
-              />
-              <span>
-                <b className="text-[#142033]"><T>Crear mi cuenta gratis con estos datos</T></b> <T>y recibir mi número de afiliado HETNA,
-                más</T> <b><T>$100 de descuento</T></b> <T>en mi primera compra. Sólo tendré que elegir mi contraseña.</T>
-              </span>
-            </label>
-          )}
+          {!conSesion && !corta && cajaCuenta}
           <input type="text" name="sitio_web" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
         </div>
       </fieldset>
 
-      {/* 5. Privacidad (Licitaciones 3.0) */}
-      <fieldset className="grid gap-3">
-        <legend className={PASO}>
-          <span className={NUM}>5</span> <T>Privacidad: tú decides qué se ve</T>
-        </legend>
-        <div className="mt-3">
-          <PrivacidadSolicitud dirigida={!!taller && !abiertaOtros} estado={estadoMx} />
-        </div>
-      </fieldset>
+      {/* 5. Privacidad (Licitaciones 3.0). Con solicitud corta (ya trae estimado o
+          servicio) va plegada junto con la cuenta: la solicitud medía de 4,000 a
+          7,000 px en celular (ronda 3). Plegada se envía igual, con lo de siempre. */}
+      {corta ? (
+        <details className="group rounded-xl border border-[#E7E4DC] bg-white">
+          <summary className="cursor-pointer list-none px-4 py-3 text-sm font-bold text-[#142033]">
+            <span className="text-[#C2560A] group-open:hidden">+ </span><span className="hidden text-[#C2560A] group-open:inline">− </span>
+            <T>Más opciones (opcional): privacidad, acuerdo de confidencialidad, redes, licitación y cuenta</T>
+          </summary>
+          <div className="grid gap-4 px-4 pb-4">
+            <PrivacidadSolicitud dirigida={!!taller && !abiertaOtros} estado={estadoMx} />
+            {!conSesion && cajaCuenta}
+          </div>
+        </details>
+      ) : (
+        <fieldset className="grid gap-3">
+          <legend className={PASO}>
+            <span className={NUM}>5</span> <T>Privacidad: tú decides qué se ve</T>
+          </legend>
+          <div className="mt-3">
+            <PrivacidadSolicitud dirigida={!!taller && !abiertaOtros} estado={estadoMx} />
+          </div>
+        </fieldset>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <button
@@ -856,7 +957,7 @@ export default function FormSolicitudTaller({
                 : "Enviar y recibir propuestas"}</T>
         </button>
         <span className="text-xs text-[#6B675C]">
-          <T>Es gratis y sin compromiso. Tu correo y WhatsApp sólo los ve HETNA: los talleres reciben lo que tú permitas en el paso 5, nunca tus datos sin tu autorización.</T>
+          <T>Es gratis y sin compromiso. Tu correo y WhatsApp sólo los ve HETNA: los talleres reciben lo que tú permitas en la privacidad, nunca tus datos sin tu autorización.</T>
         </span>
       </div>
       {estado === "error" && <p className="text-sm text-[#B3261E]"><T>{mensaje}</T></p>}

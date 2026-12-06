@@ -1,7 +1,7 @@
 const links = {
   customerServices: [
     { label: 'Preguntas frecuentes', path: '/preguntas-frecuentes' },
-    { label: 'Rastrear pedido', path: '/user/orders' },
+    { label: 'Rastrear pedido', path: '/rastrear' },
     { label: 'Devoluciones', path: '/devoluciones' },
     { label: 'Reclamaciones', path: '/reclamaciones' },
     { label: 'Envíos', path: '/servicios/envios-hetna' },

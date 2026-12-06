@@ -67,7 +67,7 @@ function syncToolExtras(){
   const w=toolWarnings(t);$('#o_toolwarn').hidden=!w.length;$('#o_toolwarn').textContent=w.join(' ');
   // la misma fresa, buscada en la tienda
   const shop={ball:'fresa punta bola',flat:'fresa recta',bull:'fresa toroidal',taperball:'fresa conica bola',vbit:'fresa V',drill:'broca'}[t.type]||'fresa';
-  $('#t_shop').href='/mx/categories?query='+encodeURIComponent(shop+' '+(t.type==='vbit'?t.angle+' grados':t.D+' mm'));
+  $('#t_shop').href=PAIS_LAB+'/categories?query='+encodeURIComponent(shop+' '+(t.type==='vbit'?t.angle+' grados':t.D+' mm'));
 }
 /* La Calculadora CNC del sitio vive en la página que envuelve al laboratorio: se le pide el cálculo por mensaje. */
 const CALC_MAT={mdf:'mdf',pino:'madera_blanda',dura:'madera_dura',acrilico:'acrilico',hdpe:'hdpe',aluminio:'aluminio',laton:'laton',acero:'acero_dulce',cera:'cera'};

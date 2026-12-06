@@ -1,10 +1,12 @@
 "use client"
+import { AvisoEnvioFueraMexico } from "@/components/hetna/AvisoEnvioFueraMexico"
 import { validacionEnEspanol } from "@/lib/hetna/validacion-es"
 import { ElegirArchivo } from "@/components/hetna/ElegirArchivo"
 
 import { T } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
 import { useCallback, useEffect, useRef, useState } from "react"
+import { useFormularioDomGuardado, useFormularioGuardado } from "@/lib/hetna/useFormularioGuardado"
 import { useParams } from "next/navigation"
 
 import type { GeoCad } from "@/lib/cotizador/archivo-cad"
@@ -119,6 +121,14 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
   useEffect(() => {
     recalcular()
   }, [medidas, recalcular])
+
+  // Lo capturado no se pierde al ir a otra página y volver con «Atrás» (ronda 3:
+  // a Fernando se le borraba). El archivo no se guarda: se vuelve a elegir. No se
+  // borra al recibir el estimado: es un cálculo, no un envío, y al volver de la
+  // solicitud formal el cliente quiere ajustar medidas o cantidad (caduca a las 2 h).
+  const claveForm = `calc:${servicio}:${tituloServicio}`
+  useFormularioGuardado(claveForm, medidas, setMedidas)
+  useFormularioDomGuardado(claveForm, formRef, { excluir: ["ancho", "largo", "alto"], alRestaurar: () => recalcular() })
 
   // Metros de corte y volumen reales del archivo, a la escala de las medidas
   // capturadas (si el cliente cambió el ancho, se escalan en proporción).
@@ -452,12 +462,13 @@ function PanelPrecioVivo({ p, calculando, hojas }: { p: PrecioEnVivo | null; cal
       <div>
         <p className="m-0 text-[12px] font-semibold uppercase tracking-wide text-[#8A3D06]"><T>Precio estimado al momento</T></p>
         <p className="m-0 text-[26px] font-extrabold text-[#1B1B18] leading-tight">
-          {pesos(p.minimo)} – {pesos(p.maximo)} <span className="text-[13px] font-semibold text-[#6B6A63]"><T>+ IVA</T></span>
+          {pesos(p.minimo)} – {pesos(p.maximo)} <span className="text-[13px] font-semibold text-[#6B6A63]">MXN <T>+ IVA</T></span>
         </p>
         <p className="m-0 text-[12.5px] text-[#6B6A63]">
           <T>Precio típico</T> {pesos(p.recomendado)} <T>+ IVA (</T>{pesos(p.iva)}) = <b className="text-[#1B1B18]">{pesos(p.total)}</b>
         </p>
       </div>
+      <AvisoEnvioFueraMexico />
       {p.calculo.length > 0 && (
         <div>
           <p className="m-0 text-[12.5px] font-bold text-[#1B1B18]"><T>Cómo se calcula</T></p>

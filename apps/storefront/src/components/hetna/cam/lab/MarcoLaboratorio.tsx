@@ -9,6 +9,7 @@ import { addCamJobToCart } from "@/lib/data/cam"
 import type { FresaCam } from "@/lib/data/cam-maquinas"
 import { tomarPiezaParaLaboratorio } from "@/lib/generador/aLaboratorio"
 import { guardarBase, leerBase } from "@/lib/hetna/base-herramientas"
+import { traducirDocumento } from "@/components/hetna/Traductor"
 
 type TrabajoCreado = {
   type: "hetna-cam:job-created"
@@ -35,6 +36,8 @@ export function MarcoLaboratorio({
   pantallaCompleta?: boolean
 }) {
   const marco = useRef<HTMLIFrameElement>(null)
+  const soltarTraduccion = useRef<(() => void) | null>(null)
+  useEffect(() => () => soltarTraduccion.current?.(), [])
   const router = useRouter()
   const [src, setSrc] = useState<string | null>(null)
   const [aviso, setAviso] = useState<{ tono: "info" | "error"; texto: string } | null>(null)
@@ -131,6 +134,12 @@ export function MarcoLaboratorio({
           title="Laboratorio CAM 3, 4 y 5 ejes"
           className={`block w-full border-0 bg-[#0F1115] ${pantallaCompleta ? "h-[calc(100dvh-3.5rem)] min-h-[560px]" : "h-[calc(100vh-64px)] min-h-[720px]"}`}
           allow="fullscreen; clipboard-write"
+          // En /us (o con EN elegido) el laboratorio se traduce con el diccionario del sitio
+          onLoad={() => {
+            soltarTraduccion.current?.()
+            const doc = marco.current?.contentDocument
+            if (doc) soltarTraduccion.current = traducirDocumento(doc)
+          }}
         />
       ) : (
         <div className={`flex w-full items-center ${pantallaCompleta ? "h-[calc(100dvh-3.5rem)]" : "h-[720px]"} justify-center bg-[#0F1115] text-[14px] text-[#A5A29A]`}>

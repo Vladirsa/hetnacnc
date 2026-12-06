@@ -186,13 +186,13 @@ function refreshOutputs(){
   $('#outSize').textContent=`${o.kb.toLocaleString('es-MX')} KB · ${o.total.toLocaleString('es-MX')} líneas`;
 }
 /* Descargar o copiar: el servidor entrega el programa completo si el plan lo incluye. */
-const PLANES_URL='/mx/servicios/cotizador-cnc#planes';
+const PLANES_URL=PAIS_LAB+'/servicios/cotizador-cnc#planes';
 // Al entrar, de regreso a esta misma página (antes mandaba a /mx/cam/lab)
 function paginaActual(){try{const l=window.top.location;return l.pathname+l.search;}catch(e){return location.pathname;}}
 function showGate(d){
   const el=$('#o_gate');if(!d){el.hidden=true;el.innerHTML='';return;}
   el.hidden=false;el.textContent=d.mensaje||'No se pudo entregar el programa.';
-  const link=d.codigo==='sesion'?['/mx/login?volver='+encodeURIComponent(paginaActual()),'Entrar o crear mi cuenta gratis']:(d.codigo==='plan'||d.codigo==='cupo')?[PLANES_URL,'Ver los planes']:null;
+  const link=d.codigo==='sesion'?[PAIS_LAB+'/login?volver='+encodeURIComponent(paginaActual()),'Entrar o crear mi cuenta gratis']:(d.codigo==='plan'||d.codigo==='cupo')?[PLANES_URL,'Ver los planes']:null;
   if(link){const a=document.createElement('a');a.href=link[0];a.target='_top';a.className='btn sm primary';a.style.marginLeft='8px';a.textContent=link[1];el.appendChild(a);}
 }
 async function refreshCupo(){
@@ -381,6 +381,11 @@ function initPiezaExterna(){
 function boot(){
   if(!window.THREE||!THREE.OrbitControls){document.body.insertAdjacentHTML('afterbegin','<p style="padding:16px">No se pudo cargar el motor 3D. Revisa tu conexión.</p>');return;}
   libInit();init3D();initChrome();initMachineUI();initToolUI();initStratUI();initPostUI();initOrderUI();initExtrasUI();buildToolMesh();
-  loadSample('blade');
+  // ?muestra=relief|column|blade (de la página del marco o de la propia): los ejemplos de /laboratorio-cam abren su pieza
+  let muestra=null;try{muestra=new URLSearchParams(window.parent.location.search).get('muestra');}catch(e){}
+  muestra=muestra||QS.get('muestra');
+  loadSample(muestra&&SAMPLES[muestra]?muestra:'blade');
+  // Enlaces fijos del HTML a /mx: al país de la página (en /us no deben saltar a /mx)
+  if(PAIS_LAB!=='/mx')document.querySelectorAll('a[href^="/mx/"]').forEach(a=>a.setAttribute('href',PAIS_LAB+a.getAttribute('href').slice(3)));
   initPiezaExterna();
 }

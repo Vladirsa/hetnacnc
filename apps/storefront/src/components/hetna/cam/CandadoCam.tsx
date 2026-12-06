@@ -3,6 +3,7 @@
 // Lo que ve quien quiere descargar un programa y su plan no alcanza: por qué,
 // y el paso que sigue (entrar a su cuenta o ver los planes). También la línea
 // de "te quedan N este mes".
+import { conPais, usePais } from "@/lib/hetna/con-pais"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useState } from "react"
 
@@ -38,17 +39,18 @@ export function textoCupo(sesion: boolean, c: CupoVista | undefined, plan: strin
 
 export function CandadoCam({ negado, oscuro = false, regreso }: { negado: NegadoCam; oscuro?: boolean; regreso: string }) {
   const caja = oscuro ? "border-[#6a3a14] bg-[#2a1a0c] text-[#F6C79B]" : "border-[#F2A65A] bg-[#FDEEE1] text-[#1B1B18]"
+  const pais = usePais()
   const boton = "inline-flex items-center justify-center rounded-[8px] bg-[#C2560A] px-4 py-2 text-[13.5px] font-semibold text-white hover:bg-[#A84A08]"
   return (
     <div role="alert" className={`flex flex-col gap-2 rounded-[10px] border p-3 text-[13.5px] leading-snug ${caja}`}>
       <span><T>{negado.mensaje}</T></span>
       {negado.codigo === "sesion" && (
-        <a href={`/mx/login?volver=${encodeURIComponent(regreso)}`} className={boton}>
+        <a href={conPais(pais, `/mx/login?volver=${encodeURIComponent(conPais(pais, regreso))}`)} className={boton}>
           <T>Entrar o crear mi cuenta</T>
         </a>
       )}
       {(negado.codigo === "plan" || negado.codigo === "cupo") && (
-        <a href={PLANES} className={boton}>
+        <a href={conPais(pais, PLANES)} className={boton}>
           <T>Ver los planes</T>
         </a>
       )}

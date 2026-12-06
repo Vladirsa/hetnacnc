@@ -14,6 +14,14 @@ export const APP_TALLER = {
   androidDirecto: "https://github.com/Vladirsa/Cotizador/releases/latest/download/HetnaCNC_arm64.apk",
 }
 
+/**
+ * Registro recordando el plan que el taller eligió (ronda 3, dic 2026: "Probar
+ * 14 días" abría el registro genérico sin decir con qué plan). La prueba es la
+ * misma para todos (14 días con todo abierto); el plan sólo se muestra en el
+ * registro para que el taller sepa qué sigue.
+ */
+export const registroConPlan = (plan: "gratis" | "prueba" | "taller" | "pro" | "industrial") => `${APP_TALLER.registro}&plan=${plan}`
+
 // ── Planes del Cotizador: ÚNICA fuente ────────────────────────────────
 // Auditoría del 20 nov 2026: todas las páginas que hablan de los planes
 // (landing del Cotizador, calculadora, panel del taller, cuenta, tienda)

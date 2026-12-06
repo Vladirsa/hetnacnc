@@ -6,6 +6,7 @@
 //
 // Una liga compartida (?proyecto=ID) abre una COPIA: quien la recibe puede
 // cambiarla y guardarla como suya, sin tocar la original.
+import { conPais, usePais } from "@/lib/hetna/con-pais"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useCallback, useEffect, useState } from "react"
 
@@ -22,6 +23,7 @@ type Props = {
 const fecha = (iso: string) => new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short" })
 
 export function ProyectosCam({ herramienta, obtener, aplicar, oscuro = false }: Props) {
+  const pais = usePais()
   const [lista, setLista] = useState<Resumen[] | null>(null) // null = sin sesión o sin cargar
   const [sesion, setSesion] = useState(true)
   const [nombre, setNombre] = useState("")
@@ -108,7 +110,7 @@ export function ProyectosCam({ herramienta, obtener, aplicar, oscuro = false }: 
       <b className="text-[13px]"><T>Mis proyectos</T></b>
       {!sesion ? (
         <span className={`text-[12.5px] leading-snug ${c.suave}`}>
-          <a href={`/mx/login?volver=${encodeURIComponent(typeof window === "undefined" ? "/mx" : window.location.pathname)}`} className="font-semibold text-[#C2560A] underline"><T>Entra a tu cuenta</T></a> <T>para guardar tu trabajo, retomarlo después y compartirlo con una liga.</T>
+          <a href={conPais(pais, `/mx/login?volver=${encodeURIComponent(typeof window === "undefined" ? conPais(pais, "/mx") : window.location.pathname)}`)} className="font-semibold text-[#C2560A] underline"><T>Entra a tu cuenta</T></a> <T>para guardar tu trabajo, retomarlo después y compartirlo con una liga.</T>
         </span>
       ) : (
         <>

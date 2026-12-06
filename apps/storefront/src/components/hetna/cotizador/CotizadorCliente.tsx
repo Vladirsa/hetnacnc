@@ -6,6 +6,7 @@
 // de la app, con valores de referencia de HETNA). Con "Pedir propuestas" el
 // archivo ya subido y los datos pasan a la licitación (FormSolicitudTaller) y
 // los talleres mandan su precio real.
+import { AvisoEnvioFueraMexico } from "@/components/hetna/AvisoEnvioFueraMexico"
 import { T as Tr } from "@/components/hetna/i18n/Idioma"
 import { T } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
@@ -153,7 +154,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
 
   const esAcrilico = /acr[ií]lico/i.test(material?.nombre || "")
   const descripcionSolicitud = est?.ok
-    ? `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"} de ${material.nombre} en ${srv.nombre}${acabado ? `, acabado: ${ACABADOS.find((a) => a.clave === acabado)?.nombre.toLowerCase()}` : ""}. ${geoTexto ? `Medidas: ${geoTexto}. ` : ""}Estimado HETNA de referencia: ${pesos(est.min)} – ${pesos(est.max)} MXN en total (${pesos(est.precioPieza)} por pieza). ${archivo ? "El archivo va adjunto." : "No tengo archivo; las medidas van arriba."}${conLed && esAcrilico ? " Lleva iluminación LED: cotízala aparte, por favor." : ""}`
+    ? `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"} de ${material.nombre} en ${srv.nombre}${acabado ? `, acabado: ${ACABADOS.find((a) => a.clave === acabado)?.nombre.toLowerCase()}` : ""}. ${geoTexto ? `Medidas: ${geoTexto}. ` : ""}Estimado HETNA de referencia: ${pesos(est.min)} – ${pesos(est.max)} MXN en total (${pesos(est.precioPieza)} por pieza). ${archivo ? "El archivo va adjunto." : "Sin archivo por ahora; las medidas van arriba."}${conLed && esAcrilico ? " Lleva iluminación LED: cotízala aparte, por favor." : ""}`
     : ""
 
   return (
@@ -274,7 +275,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
             <p className="text-xs font-semibold uppercase tracking-wider text-[#6B675C]"><T>Estimado HETNA · referencia, no es un precio final</T></p>
             <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="text-[30px] font-extrabold leading-none text-[#142033]">{pesos(est.min)} – {pesos(est.max)}</p>
+                <p className="text-[30px] font-extrabold leading-none text-[#142033]">{pesos(est.min)} – {pesos(est.max)} <span className="text-[14px] font-bold text-[#6B675C]">MXN</span></p>
                 <p className="mt-1 text-sm text-[#40403A]">
                   <T>por</T> {cantidad} <Tr>{cantidad === 1 ? "pieza" : "piezas"}</Tr> · ≈ {pesos(est.precioPieza)} <T>cada una · sin IVA ni envío</T>
                 </p>
@@ -286,6 +287,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
               </div>
             </div>
             <p className="mt-2 text-xs text-[#6B675C]"><T>Tiempo:</T> <Tr>{est.explicacion}</Tr><T>. Costos de referencia de talleres en México; cada taller cotiza con los suyos.</T></p>
+            <AvisoEnvioFueraMexico className="mt-2" />
             {est.avisos.map((a) => (
               <p key={a} className="mt-1 text-xs text-[#B45309]">⚠ <Tr>{a}</Tr></p>
             ))}

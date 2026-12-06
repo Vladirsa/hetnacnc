@@ -1,7 +1,8 @@
 "use client"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
-import { useRef, useState } from "react"
+import { useMemo, useRef, useState } from "react"
+import { useFormularioDomGuardado, useFormularioGuardado } from "@/lib/hetna/useFormularioGuardado"
 
 import { ligaWhatsApp } from "@/lib/hetna/empresa"
 import { subirArchivo, type ArchivoGuardado } from "@/lib/subir-archivo"
@@ -78,6 +79,15 @@ export default function FormRegistroTaller() {
   const [panel, setPanel] = useState("/seller")
   const entrada = useRef<HTMLInputElement>(null)
   const subiendo = fotos.some((f) => !f.subida && !f.error)
+  // Lo escrito no se pierde al ir a otra parte de la página o a otra página y
+  // volver con «Atrás» (ronda 3, Jorge). Las fotos no se guardan.
+  const formRef = useRef<HTMLFormElement>(null)
+  const elegidos = useMemo(() => ({ servicios, materiales }), [servicios, materiales])
+  const guardadoElegidos = useFormularioGuardado("registro-taller", elegidos, (g) => {
+    setServicios(g.servicios)
+    setMateriales(g.materiales)
+  })
+  const guardadoDom = useFormularioDomGuardado("registro-taller", formRef)
 
   const elegirFotos = (lista: FileList | null) => {
     if (!lista) return
@@ -137,6 +147,8 @@ export default function FormRegistroTaller() {
       perfil: new URLSearchParams(window.location.search).get("perfil") || undefined,
     })
     if (r.ok) {
+      guardadoElegidos.borrar()
+      guardadoDom.borrar()
       if (rastreo) trackRegistroTaller(eventoId, servicios)
       setPanel(r.panel)
       setEstado("ok")
@@ -169,7 +181,7 @@ export default function FormRegistroTaller() {
   }
 
   return (
-    <form onSubmit={enviar} className="grid gap-7 rounded-2xl border border-[#E7E4DC] bg-white p-5 sm:p-7">
+    <form ref={formRef} onSubmit={enviar} className="grid gap-7 rounded-2xl border border-[#E7E4DC] bg-white p-5 sm:p-7">
       <fieldset className="grid gap-3">
         <legend className={PASO}>
           <span className={NUM}>1</span> <T>Tu taller</T>

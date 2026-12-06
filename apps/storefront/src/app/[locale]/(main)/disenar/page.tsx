@@ -175,7 +175,7 @@ export default function DisenarInicio() {
       >
         <div className="mx-auto max-w-[1240px]">
           <span className="inline-block rounded-full bg-[#F07A1A]/15 px-3 py-1 text-[12px] font-extrabold uppercase tracking-wide text-[#F59A4A]">
-            <TS>Gratis · en tu navegador · listo para fabricar</TS>
+            <TS>Gratis con tu cuenta · en tu navegador · listo para fabricar</TS>
           </span>
           <h1 className="m-0 mt-4 max-w-[880px] text-[34px] font-extrabold leading-[1.05] text-white lg:text-[54px]">
             <TS>Diseña en 3D y 2D para tu CNC, láser o impresora 3D</TS>
@@ -183,6 +183,13 @@ export default function DisenarInicio() {
           <p className="m-0 mt-4 max-w-[720px] text-[16.5px] leading-relaxed text-white/70">
             <TS>Convierte una foto en modelo 3D con IA, crea letras 3D y llaveros, o arma cajas, letreros y vectores DXF. Descarga el
             archivo o mándalo a fabricar con un taller de HETNA.</TS>
+          </p>
+          {/* Ronda 3 (dic 2026): las herramientas piden cuenta y no se avisaba antes */}
+          <p className="m-0 mt-3 max-w-[720px] text-[14px] text-white/60">
+            <TS>Las herramientas se abren con tu cuenta gratis: la creas en un minuto, sin tarjeta, y guardas tus diseños.</TS>{" "}
+            <LocalizedClientLink href="/register?volver=%2Fmx%2Fdisenar" className="font-semibold text-[#F59A4A] underline underline-offset-2">
+              <TS>Crear mi cuenta gratis</TS>
+            </LocalizedClientLink>
           </p>
 
           <div className="mt-8 grid gap-4 lg:grid-cols-2">
@@ -200,7 +207,7 @@ export default function DisenarInicio() {
               texto="Cajas, empaques, letreros y vectorizado para láser, router y plasma. DXF, SVG o PDF en segundos."
               puntos={[["Cajas con juntas", "caja-con-juntas"], ["Vectorizador", "vectorizador"], ["Letreros", "letreros"], ["Muebles", "despiece-muebles"], ["Empaques", "plantillas-empaque"], ["Anidado", "anidado-piezas"]]}
               acento="#0EA5E9"
-              principal={ESTUDIOS["2d"].herramientas[0].slug}
+              principal="caja-con-juntas"
             />
           </div>
 
@@ -236,7 +243,7 @@ export default function DisenarInicio() {
           etiqueta="HETNA 2D Studio"
           titulo="Corta en 2D: cajas, letreros, vectores y muebles"
           texto="Archivos DXF, SVG y PDF para corte láser, router CNC y plasma, con medidas exactas."
-          abrir={ESTUDIOS["2d"].herramientas[0].slug}
+          abrir="caja-con-juntas"
           herramientas={tarjetas("2d")}
           acento="#0EA5E9"
         />

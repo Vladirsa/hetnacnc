@@ -1,5 +1,6 @@
 "use client"
 
+import { AvisoEnvioFueraMexico } from "@/components/hetna/AvisoEnvioFueraMexico"
 import { T } from "@/components/hetna/i18n/Idioma"
 import Image from "@/lib/imagenes/Imagen"
 
@@ -139,6 +140,7 @@ export const ResumenCarrito = ({
             <T>Falta el envío. Lo ves completo antes de pagar, nunca después.</T>
           </p>
         )}
+        {!sinEnvio && <AvisoEnvioFueraMexico className="mt-2" />}
 
         {t.ahorro > 0 && (
           <p className="mt-2 rounded-[8px] bg-[#FBEAE6] px-3 py-2 text-[13px] font-semibold text-[#9B3225]">

@@ -4,7 +4,7 @@ import type { Metadata } from "next"
 
 import PaginaInfo from "@/components/hetna/PaginaInfo"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
-import { EMPRESA, medioContacto } from "@/lib/hetna/empresa"
+import { EMPRESA, ligaWhatsApp } from "@/lib/hetna/empresa"
 
 // Política de devoluciones y reembolsos (reescrita el 25 nov 2026 a pedido del
 // dueño: más casos, siempre cuidando a la plataforma). Idea central: HETNA es
@@ -55,6 +55,11 @@ export default function Devoluciones() {
           después sólo queda la garantía.</TS>
         </li>
       </ul>
+
+      <p>
+        <a href="#como-solicitarla"><TS>Cómo solicitar una devolución →</TS></a>{" "}·{" "}
+        <LocalizedClientLink href="/rastrear"><TS>Rastrear mi pedido sin cuenta</TS></LocalizedClientLink>
+      </p>
 
       <h2><TS>Motivos y qué procede</TS></h2>
 
@@ -173,7 +178,7 @@ export default function Devoluciones() {
         </li>
       </ul>
 
-      <h2><TS>Cómo solicitarla</TS></h2>
+      <h2 id="como-solicitarla"><TS>Cómo solicitarla</TS></h2>
       <ol>
         <li>
           <TS>Entra a</TS> <LocalizedClientLink href="/user/orders"><TS>Mis compras</TS></LocalizedClientLink><TS>, abre el pedido y toca «Tengo un problema».
@@ -188,7 +193,26 @@ export default function Devoluciones() {
           correo y lo ves en tu compra.</TS>
         </li>
       </ol>
-      <p><TS>Si no puedes entrar a tu cuenta, escríbenos por</TS> {medioContacto()} <TS>con tu número de pedido.</TS></p>
+      <p>
+        <TS>¿Compraste sin cuenta o no puedes entrar? Revisa el estado en</TS>{" "}
+        <LocalizedClientLink href="/rastrear"><TS>Rastrear mi pedido</TS></LocalizedClientLink>{" "}
+        <TS>y escríbenos con tu número de pedido:</TS>
+      </p>
+      <ul>
+        <li>
+          <a href={ligaWhatsApp("Hola HETNA CNC, quiero reportar un problema con mi pedido número ")} target="_blank" rel="noopener noreferrer">
+            <TS>WhatsApp</TS> {EMPRESA.whatsappVisible}
+          </a>
+        </li>
+        {EMPRESA.correo && (
+          <li>
+            <a href={`mailto:${EMPRESA.correo}?subject=${encodeURIComponent("Problema con mi pedido")}`}><TS>Correo</TS> {EMPRESA.correo}</a>
+          </li>
+        )}
+        <li>
+          <a href={`tel:+${EMPRESA.telefono}`}><TS>Teléfono</TS> {EMPRESA.telefonoVisible}</a>
+        </li>
+      </ul>
       <p><TS>Atendemos en horario:</TS> <TS>{EMPRESA.horario}</TS>.</p>
 
       <h2><TS>Garantía</TS></h2>

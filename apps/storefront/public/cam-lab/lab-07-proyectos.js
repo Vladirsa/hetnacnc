@@ -136,7 +136,7 @@ async function projSave(asNew){
   if(!r||!r.ok){if(r&&r.codigo==='sesion'){PROY.session=false;projRender();}projMsg((r&&r.mensaje)||'No se pudo guardar.');return;}
   PROY.current=r.proyecto.id;projMsg(datos.exact?'Guardado en tu cuenta.':'Guardado en tu cuenta. La malla era pesada y se guardó con un redondeo de milésimas.');projLoadList();
 }
-function projLink(id){let path='/mx/cam/lab';try{if(window.parent!==window)path=window.parent.location.pathname;}catch(e){/* otro origen: se usa la ruta normal */}return location.origin+path+'?proyecto='+encodeURIComponent(id);}
+function projLink(id){let path=PAIS_LAB+'/cam/lab';try{if(window.parent!==window)path=window.parent.location.pathname;}catch(e){/* otro origen: se usa la ruta normal */}return location.origin+path+'?proyecto='+encodeURIComponent(id);}
 async function projAct(id,act){
   const p=(PROY.list||[]).find(x=>x.id===id);if(!p)return;
   if(act==='open')return projOpen(id,false);
@@ -154,8 +154,8 @@ async function projAct(id,act){
 }
 (function projInit(){
   if(!$('#pj_list'))return;
-  let volver='/mx/cam/lab';try{if(window.parent!==window)volver=window.parent.location.pathname;}catch(e){/* se queda la ruta normal */}
-  $('#pj_loginLink').href='/mx/login?volver='+encodeURIComponent(volver);$('#pj_loginLink').target='_top';
+  let volver=PAIS_LAB+'/cam/lab';try{if(window.parent!==window)volver=window.parent.location.pathname;}catch(e){/* se queda la ruta normal */}
+  $('#pj_loginLink').href=PAIS_LAB+'/login?volver='+encodeURIComponent(volver);$('#pj_loginLink').target='_top';
   $('#pj_save').addEventListener('click',()=>projSave(false));$('#pj_saveNew').addEventListener('click',()=>projSave(true));
   $('#pj_list').addEventListener('click',e=>{const b=e.target.closest('[data-act]'),row=e.target.closest('.pjrow');if(b&&row)projAct(row.dataset.id,b.dataset.act);});
   projLoadList();
