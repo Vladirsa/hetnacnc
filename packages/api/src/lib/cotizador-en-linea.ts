@@ -54,7 +54,7 @@ async function paginaDe(negocioId: string) {
   return intentar(async () => (await supa<any[]>(`/rest/v1/negocios_pagina?negocio_id=eq.${negocioId}&select=*&limit=1`))[0] || null, null)
 }
 
-async function configDe(negocioId: string) {
+export async function configDe(negocioId: string) {
   const base = "nombre_comercial,telefono1,correo,logo_url,sitio_web,direccion"
   for (const campos of [`${base},moneda,impuesto_pct`, base]) {
     const r = await intentar(() => supa<any[]>(`/rest/v1/configuracion_empresa?negocio_id=eq.${negocioId}&select=${campos}&limit=1`), null)
@@ -64,7 +64,7 @@ async function configDe(negocioId: string) {
 }
 
 /** Servicios del simulador del taller (los suyos y, si no tiene, los de base). */
-async function serviciosDe(negocioId: string) {
+export async function serviciosDe(negocioId: string) {
   let filas = await intentar(
     () =>
       supa<any[]>(
@@ -83,7 +83,7 @@ async function serviciosDe(negocioId: string) {
   return [...porNombre.values()]
 }
 
-async function tiposDe(servicioIds: string[]) {
+export async function tiposDe(servicioIds: string[]) {
   if (!servicioIds.length) return []
   const filas = await intentar(() => supa<any[]>(`/rest/v1/sim_tipos_trabajo?servicio_id=in.(${servicioIds.join(",")})&select=*`), [])
   return filas
@@ -102,7 +102,7 @@ const medidasQuePide = (formula: string) =>
   formula === "por_volumen" ? "3d" : ["por_area", "por_minuto", "por_metro"].includes(formula) ? "2d" : "ninguna"
 
 const costosCache = new Map<string, { valor: any; vence: number }>()
-async function costosDe(negocioId: string) {
+export async function costosDe(negocioId: string) {
   const c = costosCache.get(negocioId)
   if (c && c.vence > Date.now()) return c.valor
   const cfg = (await intentar(() => supa<any[]>(`/rest/v1/empresa_config?negocio_id=eq.${negocioId}&select=*&limit=1`), []))[0] || {}
@@ -185,7 +185,7 @@ export async function perfilPublico(slug: string) {
   }
 }
 
-async function tarifasDe(servicioId: string) {
+export async function tarifasDe(servicioId: string) {
   const [tar, ran] = await Promise.all([
     intentar(() => supa<any[]>(`/rest/v1/sim_tarifas?servicio_id=eq.${servicioId}&select=clave,valor`), []),
     intentar(() => supa<any[]>(`/rest/v1/sim_rangos?servicio_id=eq.${servicioId}&select=*&order=indice_desde.asc`), []),
@@ -401,7 +401,7 @@ export async function solicitar(slug: string, campos: Record<string, any>, archi
   const descripcion = [med, archivoGuardado ? `Archivo: ${archivoGuardado.nombre}` : "", d.mensaje].filter(Boolean).join("\n")
   // Revisión automática del archivo hecha en el navegador del cliente
   // (contornos abiertos, duplicados, textos...): el taller la ve en las notas.
-  const revision = String(campos.revision || "").replace(/[\u0000-\u001f]/g, " ").slice(0, 600).trim()
+  const revision = String(campos.revision || "").replace(/\p{Cc}/gu, " ").slice(0, 600).trim()
   const desdeWidget = String(campos.origen || "") === "widget"
   const notas =
     (desdeWidget ? `🌐 Solicitud desde el cotizador en tu página web (widget HETNA).\n` : `🌐 Solicitud desde tu cotizador en línea.\n`) +
