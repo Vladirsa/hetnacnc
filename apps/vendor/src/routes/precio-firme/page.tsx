@@ -62,6 +62,29 @@ export default function PrecioFirmePage() {
   const [estado, setEstado] = useState("")
   const [guardando, setGuardando] = useState(false)
   const [msg, setMsg] = useState(null)
+  const [confirmando, setConfirmando] = useState("")
+  const [msgPend, setMsgPend] = useState(null)
+
+  async function confirmar(id) {
+    setConfirmando(id)
+    setMsgPend(null)
+    try {
+      const r = await fetch("/vendor/hetna-precio-firme/confirmar", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ solicitud_id: id }),
+      })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j.message || "No se pudo confirmar.")
+      setD((x) => ({ ...x, pendientes: (x.pendientes || []).filter((p) => p.id !== id) }))
+      setMsgPend({ ok: true, t: "Confirmado. Ya le avisamos al cliente." })
+    } catch (e) {
+      setMsgPend({ ok: false, t: e.message })
+    } finally {
+      setConfirmando("")
+    }
+  }
 
   useEffect(() => {
     fetch("/vendor/hetna-precio-firme", { credentials: "include" })
@@ -113,6 +136,28 @@ export default function PrecioFirmePage() {
 
       {error && <p style={S.err}><T>{error}</T></p>}
       {!d && !error && <p style={S.sub}><T>Cargando…</T></p>}
+
+      {d && (d.pendientes || []).length > 0 && (
+        <section style={{ ...S.card, border: "2px solid #C2560A" }}>
+          <p style={S.titulo}>⚡ <T>Pedidos pagados por confirmar</T></p>
+          {d.pendientes.map((p) => (
+            <div key={p.id} style={{ ...S.fila, justifyContent: "space-between", borderTop: "1px solid #F0EDE5", paddingTop: 10 }}>
+              <div style={{ fontSize: 14 }}>
+                <b>{p.folio}</b> · {p.servicio} · {p.tipo} · {p.cantidad} <T>pzas</T> · {p.medidas}
+                <div style={{ color: "#6B675C", fontSize: 13 }}>
+                  ${Number(p.precio).toLocaleString("es-MX")} · {p.dias} <T>días</T> · <T>confirma antes del</T>{" "}
+                  {new Date(p.confirmar_antes).toLocaleString("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+                </div>
+              </div>
+              <button type="button" style={S.btn} disabled={confirmando === p.id} onClick={() => confirmar(p.id)}>
+                <T>{confirmando === p.id ? "Confirmando…" : "Confirmar pedido"}</T>
+              </button>
+            </div>
+          ))}
+          <p style={S.hint}><T>El archivo y los datos del cliente están en Bolsa de proyectos → Mis propuestas → Ganadas.</T></p>
+        </section>
+      )}
+      {msgPend && <p style={msgPend.ok ? S.ok : S.err}><T>{msgPend.t}</T></p>}
 
       {d && !d.app && (
         <section style={S.card}>
