@@ -46,8 +46,8 @@ test("Sketchfab: lee título, autor y licencia, sin miniatura; descarta ligas de
   assert.equal(m[0].miniatura, null) // sin miniaturas de Sketchfab (sus términos)
   assert.equal(m[1].comercial, false) // NonCommercial
   assert.deepEqual(leerSketchfab({ nada: 1 }), [])
-  // una miniatura vacía no tira los demás resultados
-  assert.equal(leerSketchfab({ results: [{ ...SKETCHFAB.results[0], thumbnails: { images: [null, { width: 256, url: SKETCHFAB.results[0].thumbnails!.images[0].url }] } }] }).length, 1)
+  // aunque llegue una miniatura válida de Sketchfab, no se usa (sus términos)
+  assert.ok(leerSketchfab(SKETCHFAB).every((x) => x.miniatura === null))
 })
 
 test("Poly Haven: filtra por nombre y etiquetas, CC0 y página pública", () => {

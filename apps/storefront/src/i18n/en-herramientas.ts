@@ -163,7 +163,6 @@ export const EN_HERRAMIENTAS: Record<string, string> = {
   "Sketchfab y Poly Haven son modelos para render y animación (glTF, FBX). Para imprimir en 3D suelen servir mejor Printables y Thingiverse (STL, 3MF).": "Sketchfab and Poly Haven are models for rendering and animation (glTF, FBX). For 3D printing, Printables and Thingiverse (STL, 3MF) usually work better.",
   "HETNA no guarda ni vuelve a publicar estos archivos: sólo te ayuda a encontrarlos.": "HETNA does not store or republish these files: it only helps you find them.",
   "Resultados de Sketchfab y Powered by Poly Haven (modelos CC0).": "Results from Sketchfab and Powered by Poly Haven (CC0 models).",
-  "Sin vista previa": "No preview",
   "Ver licencia en el sitio": "See license on the site",
   "Que un taller te lo fabrique →": "Have a shop make it →",
   "Revisa la licencia en el sitio antes de venderlo": "Check the license on the site before selling it",
@@ -182,7 +181,7 @@ export const EN_HERRAMIENTAS: Record<string, string> = {
 export const REGLAS_HERRAMIENTAS: [RegExp, string][] = [
   // (buscador de modelos 3D gratis)
   [/^Modelos 3D gratis de "(.+)"$/, 'Free 3D models of "$1"'],
-  [/^Ver en (.+) ↗$/, "View on $1 ↗"],
+  [/^Ver en (Sketchfab|Poly Haven)$/, "View on $1"],
   [/^(\d+) modelos gratis para "(.+)"$/, '$1 free models for "$2"'],
   [/^Sin resultados para "(.+)" en Sketchfab y Poly Haven$/, 'No results for "$1" on Sketchfab and Poly Haven'],
   [/^También buscamos "(.+)" \(casi todo está en inglés\)\.$/, 'We also searched "$1" (most models are in English).'],
