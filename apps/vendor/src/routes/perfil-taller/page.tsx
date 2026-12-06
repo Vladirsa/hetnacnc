@@ -439,6 +439,18 @@ export default function PerfilTallerPage() {
       </p>
 
       <VistaPrevia nombre={nombre} handle={handle} logo={logo} banner={banner} f={f} galeria={galeria} />
+      {handle && (
+        <div style={{ ...S.card, display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
+          <img src="https://hetnacnc.com/sello-hetna.svg" alt="Taller en la red HETNA CNC" width={150} height={48} />
+          <div style={{ flex: "1 1 260px", fontSize: 14 }}>
+            <b><T>Sello para tu página web</T></b>
+            <div style={{ color: "#6B675C" }}><T>Pégalo en tu página o tu Facebook: tus clientes llegan a tu perfil y Google te encuentra mejor.</T></div>
+          </div>
+          <a href={`https://hetnacnc.com/mx/talleres/sello?taller=${handle}`} target="_blank" rel="noreferrer" style={{ ...S.btn2, textDecoration: "none" }}>
+            <T>Copiar el código del sello</T>
+          </a>
+        </div>
+      )}
 
       <section style={S.card}>
         <h2 style={S.h2}><T>Imagen de tu taller</T></h2>
