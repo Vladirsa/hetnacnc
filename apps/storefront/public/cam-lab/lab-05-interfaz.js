@@ -243,7 +243,9 @@ function initPostUI(){
 function showTab(k){$$('.steps button').forEach(b=>b.classList.toggle('on',b.dataset.tab===k));$$('.pane').forEach(p=>p.hidden=p.dataset.pane!==k);if(k==='post'){refreshOutputs();askPreview();refreshCupo();refreshProven();}}
 function initChrome(){
   $$('.steps button').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
-  $('#btnGoPost').addEventListener('click',()=>{showTab('post');S.post.out='gcode';refreshOutputs();askPreview();});
+  $('#btnGoPost').addEventListener('click',()=>{showTab('post');S.post.out='gcode';refreshOutputs();askPreview();
+    // En celular el panel queda abajo del visor 3D: sin esto el botón "no hacía nada" (prueba con 20 celulares, dic 2026)
+    if(matchMedia('(max-width:860px)').matches){const p=document.querySelector('.pane[data-pane="post"]');if(p)requestAnimationFrame(()=>p.scrollIntoView({behavior:'smooth',block:'start'}));}});
   $('#btnCompute').addEventListener('click',compute);$('#btnCompute2').addEventListener('click',compute);
   $('#viewToggles').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.v;VIS[k]=!VIS[k];b.classList.toggle('on',VIS[k]);applyVisibility();});
   $$('[data-cam]').forEach(b=>b.addEventListener('click',()=>fitView(b.dataset.cam)));

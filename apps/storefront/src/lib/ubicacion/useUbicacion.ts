@@ -5,7 +5,7 @@
 // las ve):
 //   1. Lo que ya dijo antes: su código postal (localStorage "hetna_ubicacion",
 //      vence a los 90 días).
-//   2. Si no, el estado aproximado por su IP (/api/ubicacion), una vez por visita.
+//   2. Si no, el estado aproximado por su IP (/api/taller/ubicacion), una vez por visita.
 //   3. Cuando escribe su código postal aquí o en /cotizar (FormSolicitudTaller)
 //      se avisa con EVENTO, se guarda y manda sobre lo de la IP.
 // Todas las listas de la página reciben lo mismo (EVENTO y EVENTO_IP).
@@ -68,7 +68,7 @@ export function useUbicacion() {
     if (guardada) setU(guardada)
     else if (almacen("session") && almacen("session")?.getItem(CLAVE_IP) === null) {
       guardar("session", CLAVE_IP, null) // una sola consulta por visita
-      fetch("/api/ubicacion", { cache: "no-store" })
+      fetch("/api/taller/ubicacion", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : {}))
         .then((d: { estado?: string; ciudad?: string }) => {
           if (!d?.estado) return

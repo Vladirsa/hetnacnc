@@ -30,7 +30,10 @@ export const OFERTAS: Oferta[] = [
   },
   {
     clave: "cotizador",
-    rutas: /^\/(herramientas-cnc|calculadora-cnc|programas|laboratorio-cam|cotizador)(\/|$)/,
+    // Sólo donde el visitante es un taller (calculadora de costos). En las
+    // herramientas gratis (CAM, G-code, programas) la usa cualquiera y la
+    // ventana estorbaba (prueba 2 con 20 celulares, dic 2026).
+    rutas: /^\/(calculadora-cnc|cotizador)(\/|$)/,
     etiqueta: "Para talleres CNC",
     titulo: "Prueba el Cotizador 14 días gratis",
     texto: "Mete tus costos una vez y cada cotización sale en 2 minutos, en PDF con tu logo y lista para mandar por WhatsApp.",
