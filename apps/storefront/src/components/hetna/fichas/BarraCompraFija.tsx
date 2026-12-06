@@ -12,22 +12,47 @@ import { useEffect, useState } from "react"
 
 import { T } from "@/components/hetna/i18n/Idioma"
 
-export function BarraCompraFija({ titulo, precio, accion = "Comprar" }: { titulo: string; precio: string | null; accion?: string }) {
+// `destino`: id del bloque al que lleva y que, mientras se ve en pantalla, la
+// esconde. Con taller propio es la LISTA de talleres (prueba 2 con 20
+// celulares, dic 2026: "Elegir taller" llevaba a otro botón y la barra tapaba
+// la lista). Sin destino, el ancla #compra-principal.
+export function BarraCompraFija({
+  titulo,
+  precio,
+  accion = "Comprar",
+  destino = "compra-principal",
+}: {
+  titulo: string
+  precio: string | null
+  accion?: string
+  destino?: string
+}) {
   const [visible, setVisible] = useState(false)
 
+  // Se esconde mientras se ve el bloque de compra o el destino (una lista alta:
+  // basta con que asome)
   useEffect(() => {
-    const ancla = document.getElementById("compra-principal")
-    if (!ancla || typeof IntersectionObserver === "undefined") return
-    const obs = new IntersectionObserver(([e]) => setVisible(!e.isIntersecting), { rootMargin: "0px 0px -80px 0px" })
-    obs.observe(ancla)
+    if (typeof IntersectionObserver === "undefined") return
+    const ids = Array.from(new Set(["compra-principal", destino]))
+    const els = ids.map((id) => document.getElementById(id)).filter((e): e is HTMLElement => !!e)
+    if (!els.length) return
+    const viendo = new Map<Element, boolean>()
+    const obs = new IntersectionObserver(
+      (entradas) => {
+        entradas.forEach((e) => viendo.set(e.target, e.isIntersecting))
+        setVisible(![...viendo.values()].some(Boolean))
+      },
+      { rootMargin: "0px 0px -80px 0px" }
+    )
+    els.forEach((e) => obs.observe(e))
     return () => obs.disconnect()
-  }, [])
+  }, [destino])
 
   const ir = () => {
-    const ancla = document.getElementById("compra-principal")
+    const ancla = document.getElementById(destino)
     if (!ancla) return
     const reducir = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    ancla.scrollIntoView({ behavior: reducir ? "auto" : "smooth", block: "center" })
+    ancla.scrollIntoView({ behavior: reducir ? "auto" : "smooth", block: destino === "compra-principal" ? "center" : "start" })
   }
 
   if (!precio) return null
