@@ -47,7 +47,12 @@ export default async function PaquetesPage({ params }: { params: Promise<{ local
     const v = mapa.get(p.id)
     const m = (p.metadata || {}) as Record<string, unknown>
     if (!v?.ofertaId || typeof v.precio !== "number") continue
-    if (origenDe({ handle: v.handle, name: v.nombre }) !== "hetna") continue
+    // Tienda de HETNA: todo el escalón. Talleres (parte 2, con PAQUETES_TALLERES): sólo
+    // los productos a los que les pusieron tope en su panel, hasta ese %.
+    const esCasa = origenDe({ handle: v.handle, name: v.nombre }) === "hetna"
+    const topes = (v.metaTaller as Record<string, unknown> | null | undefined)?.paquete_topes as Record<string, unknown> | undefined
+    const tope = esCasa ? null : Math.min(20, Math.max(0, Math.round(Number(topes?.[p.id]) || 0)))
+    if (!esCasa && (!reglas.talleres || !tope)) continue
     if (v.precio < reglas.precio_minimo) continue
     if (verdadero(m.archivo_gratis) || verdadero(m.producto_servicio) || verdadero(m.producto_creditos_3d) || m.hetna_cam_service) continue
     if (typeof v.existencias === "number" && v.existencias <= 0) continue
@@ -60,6 +65,8 @@ export default async function PaquetesPage({ params }: { params: Promise<{ local
       precio: v.precio,
       moneda: v.moneda || "mxn",
       rebajado: typeof v.precioLista === "number" && v.precioLista > v.precio + 0.01,
+      tope,
+      taller: esCasa ? null : v.nombre || null,
       digital: verdadero(m.producto_digital),
     })
   }
@@ -72,7 +79,7 @@ export default async function PaquetesPage({ params }: { params: Promise<{ local
           productos={lista}
           escalones={reglas.escalones}
           enCarrito={reglas.estado?.productos ?? []}
-          condiciones={textoCondiciones(reglas.escalones, reglas.precio_minimo)}
+          condiciones={textoCondiciones(reglas.escalones, reglas.precio_minimo, !!reglas.talleres)}
         />
       </div>
     </main>

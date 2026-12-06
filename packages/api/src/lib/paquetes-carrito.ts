@@ -12,13 +12,15 @@
 // vendedor cambia su precio con el paquete en el carrito, aquí se corrige.
 //
 // No toca renglones con precio propio que no puso el paquete (CAM, cotizaciones…).
-// Parte 1 (1 dic 2026): sólo la tienda de HETNA da descuento de paquete; los
-// productos de talleres todavía no cuentan ni reciben (PAQUETES_TALLERES=on en la parte 2).
+// La tienda de HETNA da todo el escalón. Los talleres (parte 2, 6 dic 2026)
+// entran con PAQUETES_TALLERES=on: cuentan para el escalón y reciben el menor
+// entre el escalón y el tope que pusieron en su panel (lib/paquetes-topes.ts).
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { updateLineItemInCartWorkflow } from "@medusajs/medusa/core-flows"
 
 import { esServicio } from "./datos-faltantes"
+import { topeDelTaller } from "./paquetes-topes"
 import { esCuentaDeLaCasa } from "./cuentas-casa"
 import { ESCALONES, calcularPaquete, cuenta, modoPaquetes, type LineaPaquete, type ResultadoPaquete } from "./paquetes"
 
@@ -27,11 +29,6 @@ const talleresActivos = () => ["on", "1", "true", "si"].includes(String(process.
 const TOPE_CASA = ESCALONES[ESCALONES.length - 1].pct
 const verdadero = (v: unknown) => v === true || v === "true"
 
-/** Tope del taller para un producto (parte 2): metadata.paquete_tope, 0 a 20. */
-export function topeDeProducto(meta: Record<string, any> | null | undefined): number {
-  const n = Number(meta?.paquete_tope)
-  return Number.isFinite(n) ? Math.max(0, Math.min(TOPE_CASA, Math.round(n))) : 0
-}
 
 type Renglon = {
   id: string
@@ -69,15 +66,15 @@ async function leerCarrito(container: MedusaContainer, cartId: string) {
 }
 
 async function leerOfertas(container: MedusaContainer, ids: string[]) {
-  if (!ids.length) return new Map<string, { seller: string; priceSet?: string }>()
+  if (!ids.length) return new Map<string, { seller: string; metaTaller?: Record<string, any> | null; priceSet?: string }>()
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const { data } = await query.graph({
     entity: "offer",
-    fields: ["id", "seller.handle", "product_variant.price_set.id"],
+    fields: ["id", "seller.handle", "seller.metadata", "product_variant.price_set.id"],
     filters: { id: ids },
   })
   return new Map(
-    (data as any[]).map((o) => [o.id, { seller: String(o.seller?.handle || "").toLowerCase(), priceSet: o.product_variant?.price_set?.id }])
+    (data as any[]).map((o) => [o.id, { seller: String(o.seller?.handle || "").toLowerCase(), metaTaller: (o.seller?.metadata || null) as Record<string, any> | null, priceSet: o.product_variant?.price_set?.id }])
   )
 }
 
@@ -167,7 +164,8 @@ export async function reconciliarPaquete(container: MedusaContainer, cartId: str
       base: precio.base,
       rebajado: precio.rebajado,
       excluido: esServicio(metaP) || verdadero(metaP.archivo_gratis),
-      tope: !activo ? 0 : esCasa ? TOPE_CASA : topeDeProducto(metaP),
+      // Parte 2: el tope lo pone cada taller por producto (lib/paquetes-topes.ts)
+      tope: !activo ? 0 : esCasa ? TOPE_CASA : topeDelTaller(of.metaTaller, r.product_id),
       renglon: r,
     })
   }

@@ -10,6 +10,8 @@ const MEDUSA_BACKEND_URL = process.env.MEDUSA_BACKEND_URL || "http://localhost:9
 
 export type ReglasPaquete = {
   activo: boolean
+  /** Parte 2: los productos de talleres con tope también entran */
+  talleres?: boolean
   escalones: { min: number; pct: number }[]
   precio_minimo: number
   estado: { contados: number; pct: number; siguiente: { faltan: number; pct: number } | null; productos?: string[] } | null

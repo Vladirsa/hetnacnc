@@ -155,4 +155,13 @@ export const PANEL_EN_F: Record<string, string> = {
   "Artesanías por encargo": "Custom crafts",
   "Diseñador gráfico": "Graphic designer",
   "Diseño gráfico y vectores": "Graphic design and vectors",
+  "Paquetes": "Bundles",
+  "Cuando un cliente arma un paquete con productos distintos de la tienda, recibe descuento por escalones:": "When a customer builds a bundle of different products from the store, they get a tiered discount:",
+  "Aquí decides cuánto aceptas dar en cada uno de tus productos. Se aplica el menor entre el escalón y tu tope; con 0 % tu producto cuenta para que el cliente llegue al escalón, pero no le haces descuento. El descuento sale de tu precio y la comisión de HETNA se cobra sobre el precio ya rebajado.": "Here you decide how much you accept to give on each of your products. The lower of the tier and your cap applies; at 0% your product counts toward the customer's tier but you give no discount. The discount comes from your price and HETNA's commission is charged on the discounted price.",
+  "Los paquetes con productos de talleres todavía no están abiertos a los clientes. Ya puedes dejar tus topes listos: se aplicarán en cuanto HETNA los abra.": "Bundles with shop products are not open to customers yet. You can set your caps now: they will apply as soon as HETNA opens them.",
+  "Todavía no tienes productos con oferta publicada.": "You don't have products with a published offer yet.",
+  "Poner a todos:": "Set all:",
+  "Descuento máximo en paquete": "Maximum bundle discount",
+  "Guardar topes": "Save caps",
+  "No se pudieron cargar tus productos.": "Your products could not be loaded.",
 }
