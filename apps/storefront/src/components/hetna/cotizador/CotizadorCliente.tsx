@@ -32,6 +32,15 @@ import type { ArchivoSubido } from "@/lib/cotizar/solicitud-taller"
 import { subirArchivo } from "@/lib/subir-archivo"
 import FormSolicitudTaller from "@/components/hetna/taller/FormSolicitudTaller"
 import { MandarEstimado } from "@/components/hetna/cotizador/MandarEstimado"
+import { PreciosFirmes } from "@/components/hetna/cotizador/PreciosFirmes"
+
+// Precio firme HETNA (5 dic 2026): servicios del cotizador que tienen precio firme
+const SERVICIO_PF: Partial<Record<TipoMaquina, "laser" | "router" | "plasma" | "impresion3d">> = {
+  laser_co2: "laser",
+  router: "router",
+  plasma: "plasma",
+  impresora_3d: "impresion3d",
+}
 
 // El cliente piensa en medidas: ancho × alto (y profundidad si es 3D), no en "largo"
 const ETIQ_MEDIDA = { largo: "Ancho", ancho: "Alto", alto: "Profundidad" } as const
@@ -281,6 +290,19 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
               </button>
               <p className="text-xs text-[#6B675C]"><T>Gratis. Los talleres verificados de HETNA te mandan su precio y tiempo real; tú eliges y pagas protegido por HETNA.</T></p>
             </div>
+            {/* Precio firme: sólo con archivo leído (medidas reales) */}
+            {geo && !aMano && SERVICIO_PF[servicio] && (
+              <PreciosFirmes
+                servicio={SERVICIO_PF[servicio]!}
+                medidas={{ largo: geo.largo, ancho: geo.ancho, alto: geo.tipo === "3d" ? geo.alto : 0, corte_mm: geo.corte_mm, perforaciones: geo.perforaciones, volumen_cm3: geo.volumen_cm3 }}
+                cantidad={cantidad}
+                archivo={archivo}
+                subido={subido}
+                alSubir={setSubido}
+                email={email}
+                nombre={nombre}
+              />
+            )}
             {!pedir && (
               <MandarEstimado
                 key={`${servicio}|${material.nombre}|${cantidad}|${Math.round(est.min)}`}
