@@ -10,6 +10,7 @@ import ProductListingNoResultsView from "@/components/molecules/ProductListingNo
 import { paraTarjeta } from "@/lib/helpers/tarjeta-producto"
 import { nombreTipoMaquina, type Taller } from "@/lib/hetna/talleres"
 import { estadoMx } from "@/lib/hetna/directorio"
+import { paginasPara, type PaginaBuscada } from "@/lib/hetna/busqueda"
 import { PESTANAS, aPestana, conOpcion, sinFiltros, type Grupo, type ResultadoExplorar } from "@/lib/hetna/explorar"
 
 import { OrdenarExplorar, PanelFiltros } from "./PanelFiltros"
@@ -130,6 +131,32 @@ function TarjetaTaller({ t }: { t: Taller }) {
   )
 }
 
+const ETIQUETA_PAGINA: Record<PaginaBuscada["tipo"], string> = { herramienta: "Herramienta", servicio: "Servicio", ayuda: "Ayuda" }
+
+// Herramientas, servicios y páginas de ayuda que responden a la búsqueda
+// (lib/hetna/busqueda): antes buscar "CAM" o "devoluciones" no daba nada.
+function PaginasEncontradas({ paginas }: { paginas: PaginaBuscada[] }) {
+  if (!paginas.length) return null
+  return (
+    <section aria-label="Páginas y herramientas" className="mt-4" data-testid="busqueda-paginas">
+      <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+        {paginas.map((p) => (
+          <li key={p.href} className="shrink-0">
+            <LocalizedClientLink
+              href={p.href}
+              className="flex min-h-[44px] max-w-[280px] items-center gap-2 rounded-xl border border-[#D4D9DF] bg-white px-3 py-2 hover:border-[#C2560A]"
+            >
+              <span className="rounded-full bg-[#FFF1E6] px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.04em] text-[#A84303]"><TS>{ETIQUETA_PAGINA[p.tipo]}</TS></span>
+              <span className="truncate text-[14px] font-bold text-[#142033]"><TS>{p.titulo}</TS></span>
+              <span aria-hidden className="text-[#B34D07]">›</span>
+            </LocalizedClientLink>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 export function Explorar({
   r,
   sp,
@@ -190,6 +217,8 @@ export function Explorar({
           </LocalizedClientLink>
         </p>
       )}
+
+      {query && <PaginasEncontradas paginas={paginasPara(query)} />}
 
       {/* Pestañas: se deslizan de lado en celular */}
       <nav aria-label="Qué buscas" className="-mx-4 mt-5 overflow-x-auto border-b border-[#E2E5E9] px-4 sm:mx-0 sm:px-0">

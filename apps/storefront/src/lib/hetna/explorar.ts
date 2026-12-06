@@ -35,6 +35,7 @@ import { getRegion } from "@/lib/data/regions"
 import { PRODUCT_LIMIT } from "@/const"
 import { estadoMx } from "@/lib/hetna/directorio"
 import { listarTalleres, nombreTipoMaquina, type Taller } from "@/lib/hetna/talleres"
+import { coincide, terminos } from "@/lib/hetna/busqueda"
 import { tipoProducto } from "@/lib/hetna/tipo-producto"
 import { cumpleLicencia, filtrarYOrdenar, leerFiltros, ordenValido, precioMinimo } from "@/lib/helpers/filtrar-listado"
 
@@ -142,12 +143,11 @@ const CAMPOS_PRODUCTO =
   "*variants.calculated_price,+variants.inventory_quantity,*variants.options," +
   "*attribute_values,*attribute_values.attribute,*categories,*tags,*type,+metadata"
 
-async function traerProductos(regionId: string, query?: string): Promise<{ productos: HttpTypes.StoreProduct[]; fallo: boolean }> {
+async function traerProductos(regionId: string): Promise<{ productos: HttpTypes.StoreProduct[]; fallo: boolean }> {
   const productos: HttpTypes.StoreProduct[] = []
   try {
     for (let offset = 0; offset < 300; offset += 100) {
       const r = (await tienda().products.query({
-        q: query || undefined,
         region_id: regionId,
         order: "-created_at",
         limit: 100,
@@ -302,7 +302,7 @@ export async function explorar(locale: string, sp: URLSearchParams): Promise<Res
   const regionId = region?.id
 
   const [{ productos, fallo }, vendedores, cats, todosTalleres] = await Promise.all([
-    regionId ? traerProductos(regionId, query) : Promise.resolve({ productos: [] as HttpTypes.StoreProduct[], fallo: true }),
+    regionId ? traerProductos(regionId) : Promise.resolve({ productos: [] as HttpTypes.StoreProduct[], fallo: true }),
     regionId ? vendedoresPorProducto(regionId) : Promise.resolve(new Map<string, Set<string>>()),
     traerCategorias(),
     listarTalleres(),
@@ -321,7 +321,27 @@ export async function explorar(locale: string, sp: URLSearchParams): Promise<Res
     return out
   }
 
-  const items: Item[] = productos.map((p) => {
+  // Búsqueda local (lib/hetna/busqueda): sin acentos y con sinónimos ("laser"
+  // encuentra "láser", "fresadora" el router). La de Medusa distingue acentos.
+  // Se trae el mismo catálogo que sin búsqueda, así que sale de la misma caché.
+  const consulta = query ? terminos(query) : null
+  const textoProducto = (p: HttpTypes.StoreProduct) => {
+    const x = p as HttpTypes.StoreProduct & { categories?: { name?: string }[] | null; tags?: { value?: string }[] | null; type?: { value?: string } | null }
+    return [
+      x.title,
+      x.subtitle,
+      x.description,
+      x.type?.value,
+      ...(x.tags ?? []).map((t) => t.value),
+      ...(x.categories ?? []).map((c) => c.name),
+      ...[...materialesDe(p).values()],
+    ]
+      .filter(Boolean)
+      .join(" ")
+  }
+  const encontrados = consulta ? productos.filter((p) => coincide(textoProducto(p), consulta)) : productos
+
+  const items: Item[] = encontrados.map((p) => {
     const ts = [...(vendedores.get(p.id) ?? [])].map((id) => tallerPorId.get(id)).filter((t): t is Taller => !!t)
     const propias = ((p as { categories?: Cat[] | null }).categories ?? []).map((c) => catPorId.get(c.id) ?? c)
     const handles = new Set(propias.flatMap((c) => ancestros(c).map((a) => a.handle)))
@@ -337,7 +357,10 @@ export async function explorar(locale: string, sp: URLSearchParams): Promise<Res
   })
 
   // Talleres que se muestran (sólo cuentas que fabrican o venden; sin pruebas)
-  const talleresVisibles = todosTalleres
+  // Con búsqueda, la pestaña Talleres (y su conteo) sólo cuenta los que coinciden
+  const textoTaller = (t: Taller) =>
+    [t.nombre, t.perfil.ciudad, estadoDeTaller(t), ...t.perfil.materiales, ...(t.perfil.oficios || []), ...[...maquinasDeTaller(t)].map((m) => `${m} ${nombreTipoMaquina(m) || ""}`)].join(" ")
+  const talleresVisibles = consulta ? todosTalleres.filter((t) => coincide(textoTaller(t), consulta)) : todosTalleres
   const totales: Record<Pestana, number> = {
     todo: items.length,
     productos: items.filter((i) => i.pestana === "productos").length,
