@@ -1,3 +1,4 @@
+import { Suspense } from "react"
 // Pasa por ImagenSegura: estas direcciones vienen de la base o del
 // navegador, y next/image TRUENA con las que no empiezan en "/" o
 // "https://" (una vista previa "blob:", por ejemplo).
@@ -222,17 +223,22 @@ const confianza = [
   { texto: "Hecho en México", icono: "mexico" },
 ]
 
+// Cada sección de abajo llega por su cuenta (streaming): antes la portada no
+// mandaba nada hasta que terminaba la más lenta (talleres, ofertas, reseñas…).
+async function CategoriasConProductos({ parentCategories }: { parentCategories: HttpTypes.StoreProductCategory[] }) {
+  return <CategoriasVisuales categorias={podarArbol(parentCategories, await categoriasConProductos())} />
+}
+
 export const HetnaHome = async ({ locale }: { locale: string }) => {
-  const { categories, parentCategories } = (await listCategories({
-    query: { include_ancestors_tree: true },
-  }).catch(() => ({ categories: [], parentCategories: [] }))) as {
+  // Categorías y artículos no dependen entre sí: se piden a la vez
+  const [cats, { learning_articles: articulosAprendizaje }] = await Promise.all([
+    listCategories({ query: { include_ancestors_tree: true } }).catch(() => ({ categories: [], parentCategories: [] })),
+    listLearningArticles({ limit: 3 }),
+  ])
+  const { categories, parentCategories } = cats as {
     categories: HttpTypes.StoreProductCategory[]
     parentCategories: HttpTypes.StoreProductCategory[]
   }
-
-  const { learning_articles: articulosAprendizaje } = await listLearningArticles({
-    limit: 3,
-  })
 
   // Busca una categoria por nombre para ligar las tarjetas de "Asi trabajamos"
   const ligaCategoria = (nombre: string) => {
@@ -370,19 +376,19 @@ export const HetnaHome = async ({ locale }: { locale: string }) => {
         }
       />
       <VistosRecientemente />
-      <div className="cv-auto"><CarruselTalleres /></div>
+      <div className="cv-auto"><Suspense fallback={null}><CarruselTalleres /></Suspense></div>
       {/* Aviso de productos nuevos en el celular, sin cuenta (28 nov 2026) */}
       <div className="px-4 pb-2 lg:px-16">
         <AvisosNovedades compacto />
       </div>
       {/* Lo de abajo no se acomoda ni se pinta hasta que el cliente se acerca (.cv-auto) */}
-      <div className="cv-auto"><CarruselColeccion locale={locale} handle="de-talleres" titulo="Productos de nuestros talleres" subtitulo="Fabricados y vendidos por talleres y proveedores de México" /></div>
-      <div className="cv-auto"><CarruselColeccion locale={locale} handle="mejor-calificados" titulo="Los mejor calificados" subtitulo="Lo que más recomiendan nuestros clientes" fondo /></div>
-      <div className="cv-auto"><ResenasInicio /></div>
+      <div className="cv-auto"><Suspense fallback={null}><CarruselColeccion locale={locale} handle="de-talleres" titulo="Productos de nuestros talleres" subtitulo="Fabricados y vendidos por talleres y proveedores de México" /></Suspense></div>
+      <div className="cv-auto"><Suspense fallback={null}><CarruselColeccion locale={locale} handle="mejor-calificados" titulo="Los mejor calificados" subtitulo="Lo que más recomiendan nuestros clientes" fondo /></Suspense></div>
+      <div className="cv-auto"><Suspense fallback={null}><ResenasInicio /></Suspense></div>
       <div className="cv-auto"><ProcesoClienteTaller /></div>
 
-      <div className="cv-auto"><CategoriasVisuales categorias={podarArbol(parentCategories, await categoriasConProductos())} /></div>
-      <div className="cv-auto"><CasosReales /></div>
+      <div className="cv-auto"><Suspense fallback={null}><CategoriasConProductos parentCategories={parentCategories} /></Suspense></div>
+      <div className="cv-auto"><Suspense fallback={null}><CasosReales /></Suspense></div>
 
       {/* Aprendizaje CNC: artículos reales, solo si ya hay contenido publicado */}
       {articulosAprendizaje.length > 0 && (
@@ -428,7 +434,7 @@ export const HetnaHome = async ({ locale }: { locale: string }) => {
 
       {/* <EstadisticasConfianza /> oculto: datos de relleno hasta tener cifras reales */}
       {/* Cifras reales: sólo aparece con 10 talleres o más */}
-      <div className="cv-auto"><CifrasHetna /></div>
+      <div className="cv-auto"><Suspense fallback={null}><CifrasHetna /></Suspense></div>
       <div className="cv-auto"><VenderConNosotros /></div>
     </div>
   )
