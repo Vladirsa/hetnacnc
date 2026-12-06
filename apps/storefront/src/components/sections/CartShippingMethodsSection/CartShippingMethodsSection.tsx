@@ -291,7 +291,20 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
       // la ficha y el resumen); el cliente lo puede cambiar. Si no hay uno
       // estándar claro, se deja elegir.
       const estandar = opciones.filter((o: any) => /econ[oó]mico|est[aá]ndar/i.test(String(o?.name || '')));
-      const unica = opciones.length === 1 ? opciones[0] : estandar.length === 1 ? estandar[0] : null;
+      // A domicilio antes que "Recoger en taller": quien llegó hasta aquí con su
+      // dirección espera que se la manden (ronda 3: con las dos opciones no se
+      // elegía ninguna y la barra no sumaba el envío). Entre varias a domicilio,
+      // la más barata; el cliente la puede cambiar.
+      const aDomicilio = opciones
+        .filter((o: any) => !/recoger|pick ?up|en tienda|en taller/i.test(String(o?.name || '')))
+        .map((o: any) => ({ o, precio: Number(o.price_type === 'flat' ? o.amount : calculatedPricesMap[o.id]) }))
+        .filter(({ precio }: { precio: number }) => Number.isFinite(precio))
+        .sort((a: { precio: number }, b: { precio: number }) => a.precio - b.precio);
+      const unica =
+        opciones.length === 1 ? opciones[0]
+        : estandar.length === 1 ? estandar[0]
+        : aDomicilio.length ? aDomicilio[0].o
+        : null;
       if (!unica) continue;
       if (getSelectedMethodForSeller(key) || autoSeleccionadas.current.has(unica.id)) continue;
       autoSeleccionadas.current.add(unica.id);
@@ -328,6 +341,16 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
     : /express/i.test(n) ? 'Más rápido, con la paquetería express'
     : /recoger/i.test(n) ? 'Pasas por él al taller'
     : '';
+  // "Recoger en taller" dice dónde, con la dirección del almacén del taller
+  // (service_zone.fulfillment_set.location.address, ya viene en la consulta).
+  // Si el taller no la tiene capturada no se inventa: se avisa al confirmar.
+  const detalleOpcion = (option: any): string => {
+    const n = String(option?.name || '');
+    if (!/recoger|pick ?up/i.test(n)) return etaEnvio(n);
+    const dir = option?.service_zone?.fulfillment_set?.location?.address;
+    const lugar = [dir?.address_1, dir?.city, dir?.province].filter((x: unknown) => typeof x === 'string' && x.trim()).join(', ');
+    return lugar ? `Recoges en: ${lugar}` : 'Te avisamos dónde recoger al confirmar';
+  };
 
   return (
     <section id="envio" className="scroll-mt-4 rounded-[16px] border border-[#E7E4DC] bg-white p-4 sm:p-5" data-testid="checkout-step-delivery">
@@ -377,7 +400,7 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
                         <span className={clsx('h-[18px] w-[18px] shrink-0 rounded-full', elegido ? 'border-[5px] border-[#C2560A]' : 'border-2 border-[#B9B5AA]')} />
                         <span className="flex-1">
                           <span className="block text-[14.5px] font-semibold text-[#1B1B18]">{nombreEnvio(option.name)}</span>
-                          {etaEnvio(option.name) && <span className="block text-[12.5px] text-[#6B6A63]">{etaEnvio(option.name)}</span>}
+                          {detalleOpcion(option) && <span className="block text-[12.5px] text-[#6B6A63]"><T>{detalleOpcion(option)}</T></span>}
                         </span>
                         <span className="text-[14.5px] font-bold text-[#111]">
                           {monto === undefined || monto === null || isNaN(Number(monto)) ? (

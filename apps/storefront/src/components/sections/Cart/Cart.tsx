@@ -15,7 +15,7 @@ import { useCartContext } from "@/components/providers"
 import { filterValidCartItems } from "@/lib/helpers/filter-valid-cart-items"
 import { convertToLocale } from "@/lib/helpers/money"
 import { toast } from "@/lib/helpers/toast"
-import { carritoConDigital, envioDelCarrito } from "@/lib/hetna/tipo-ficha"
+import { carritoConDigital, envioDelCarrito, tipoFicha } from "@/lib/hetna/tipo-ficha"
 import { HttpTypes } from "@medusajs/types"
 
 import { ResumenCarrito } from "./ResumenCarrito"
@@ -44,6 +44,11 @@ export const Cart = ({ conSesion = true }: { conSesion?: boolean }) => {
   const sinEnvio = envioDelCarrito(marcados)
   // Los diseños digitales se compran con cuenta (el checkout lo exige también)
   const pideCuenta = !conSesion && carritoConDigital(items)
+  // Carrito mixto: los archivos piden cuenta, lo físico no. En vez de mandar
+  // sólo al login, se ofrece quitar los archivos (quedan en favoritos) y pagar
+  // lo físico como invitado (ronda 3).
+  const digitales = items.filter((i) => !!(i as any).product && tipoFicha((i as any).product) === "digital")
+  const hayFisico = items.some((i) => !(i as any).product || tipoFicha((i as any).product) === "fisico")
   const pais = params?.locale || pathname?.split("/")[1] || "mx"
   const volverCheckout = encodeURIComponent(`/${pais}/checkout`)
 
@@ -123,6 +128,27 @@ export const Cart = ({ conSesion = true }: { conSesion?: boolean }) => {
               <T>Ya tengo cuenta</T>
             </a>
           </div>
+          {hayFisico && digitales.length > 0 && (
+            <div className="mt-3 border-t border-[#F2C9A6] pt-2.5" data-testid="cart-mixto-invitado">
+              <p className="text-[13.5px] text-[#44433D]">
+                <T>Los archivos digitales necesitan cuenta gratis para descargarse. Lo físico lo puedes pagar como invitado: quita los archivos (se guardan en tus favoritos) y continúa.</T>
+              </p>
+              <button
+                type="button"
+                disabled={trabajando !== null}
+                onClick={() =>
+                  accion("guardar", async () => {
+                    guardarEnFavoritos(digitales)
+                    await quitar(digitales)
+                    toast.success({ title: "Archivos guardados en tus favoritos", description: "Ya puedes pagar lo físico como invitado." })
+                  })
+                }
+                className="mt-2 rounded-[10px] border border-[#44433D] bg-white px-4 py-2 text-[14px] font-bold text-[#1B1B18] hover:bg-[#F7F6F2] disabled:opacity-60"
+              >
+                {trabajando === "guardar" ? <T>Quitando…</T> : <T>Quitar los archivos y pagar como invitado</T>}
+              </button>
+            </div>
+          )}
         </div>
       )}
 

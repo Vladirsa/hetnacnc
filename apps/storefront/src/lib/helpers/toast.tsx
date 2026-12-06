@@ -49,3 +49,21 @@ export const toast = {
     });
   }
 };
+
+// «Agregado · Ver carrito»: el mismo aviso para la ficha, la barra fija, el
+// «+» de las tarjetas y las ofertas (ronda 3: sólo cambiaba el contador).
+export const avisoAgregado = ({
+  titulo,
+  irAlCarrito,
+  textos = { agregado: 'Agregado al carrito', ver: 'Ver carrito' },
+}: {
+  titulo?: string | null
+  irAlCarrito: () => void
+  textos?: { agregado: string; ver: string }
+}) => {
+  sonnerToast.success(textos.agregado, {
+    description: titulo || undefined,
+    duration: 6000,
+    action: { label: textos.ver, onClick: irAlCarrito },
+  })
+}

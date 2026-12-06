@@ -4,7 +4,7 @@ import { T } from "@/components/hetna/i18n/Idioma"
 import Image from "@/lib/imagenes/Imagen"
 
 import { Button } from "@/components/atoms/Button/Button"
-import { toast } from "@/lib/helpers/toast"
+import { avisoAgregado, toast } from "@/lib/helpers/toast"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { useCartContext } from "@/components/providers"
 import { getOfferAmount, getOfferStock, type StoreOffer } from "@/lib/helpers/buybox"
@@ -70,6 +70,7 @@ export const OfferCard = ({
 
     try {
       await addToCart({ offerId: offer.id, quantity: 1, countryCode: locale })
+      avisoAgregado({ titulo: product?.title, irAlCarrito: () => window.location.assign(`/${locale}/cart`) })
     } catch (error) {
       toast.error({
         title: "Error al agregar al carrito",

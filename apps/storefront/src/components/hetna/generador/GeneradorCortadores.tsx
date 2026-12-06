@@ -1,4 +1,5 @@
 "use client"
+import { ElegirArchivo } from "@/components/hetna/ElegirArchivo"
 
 // Cortadores de galletas dentro del 3D Studio: eliges la forma (ícono, figura
 // clásica, un nombre o tu propio dibujo en SVG), la medida y, si quieres, un
@@ -221,9 +222,9 @@ export function GeneradorCortadores() {
           </label>
         )}
         {tipo === "svg" && (
-          <label className="mt-2 flex flex-col gap-1.5">
+          <div className="mt-2 flex flex-col gap-1.5">
             <Etiqueta><T>Tu dibujo en SVG</T></Etiqueta>
-            <input type="file" accept=".svg,image/svg+xml" onChange={(e) => subirSvg(e.target.files?.[0])} className="text-[13px] text-[#C9D2E0]" />
+            <ElegirArchivo oscuro accept=".svg,image/svg+xml" onChange={(e) => subirSvg(e.target.files?.[0])} />
             <span className="text-[11.5px] text-[#8A97AB]">
               <T>{svg ? `Cargado: ${svg.nombre}` : "La silueta como trazo cerrado. ¿Tienes una foto?"}</T><T>{" "}</T>
               {!svg && (
@@ -232,7 +233,7 @@ export function GeneradorCortadores() {
                 </a>
               )}
             </span>
-          </label>
+          </div>
         )}
       </Seccion>
 

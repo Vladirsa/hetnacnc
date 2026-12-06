@@ -22,19 +22,22 @@ export const SellerHeading = ({
   const s = seller as any
   const foto: string | undefined = s.photo || s.logo || s.image || undefined
   const ubicacion = [s.city || s.address?.city, s.state || s.address?.province].filter(Boolean).join(", ")
-  const desde = seller.created_at
-    ? new Date(seller.created_at as any).toLocaleDateString("es-MX", { month: "long", year: "numeric" })
-    : null
+  // Una fecha que no se puede leer salía como «Invalid Date»: mejor nada
+  const fechaAlta = seller.created_at ? new Date(seller.created_at as any) : null
+  const desde =
+    fechaAlta && Number.isFinite(fechaAlta.getTime())
+      ? fechaAlta.toLocaleDateString("es-MX", { month: "long", year: "numeric" })
+      : null
 
   return (
     <div className="border-b border-[#E7E4DC]">
       <div className="h-[110px] md:h-[160px] bg-gradient-to-br from-[#142033] via-[#1B2A42] to-[#C2560A]" />
       <div className="px-5 md:px-8 pb-5">
         <div className="flex flex-col md:flex-row md:items-end gap-4 -mt-12 md:-mt-14">
-          <span className="w-24 h-24 md:w-28 md:h-28 rounded-2xl ring-4 ring-white bg-[#C2560A] text-white text-[40px] font-bold flex items-center justify-center overflow-hidden shrink-0">
+          <span className={`w-24 h-24 md:w-28 md:h-28 rounded-2xl ring-4 ring-white ${foto ? "bg-white" : "bg-[#C2560A]"} text-white text-[40px] font-bold flex items-center justify-center overflow-hidden shrink-0`}>
             {foto ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <Image src={foto} alt={seller.name} className="w-full h-full object-cover" width={300} height={300} />
+              <Image src={foto} alt={seller.name} className="w-full h-full object-contain p-1.5" width={300} height={300} />
             ) : (
               (seller.name?.trim()[0] || "?").toUpperCase()
             )}

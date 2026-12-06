@@ -224,8 +224,21 @@ export const ProductDetailsHeader = ({
   const piezasDe = (r: Respuestas, variosNombres: boolean): Respuestas[] =>
     configPer && variosNombres && campoDeLista(configPer) ? respuestasDeLista(configPer, r) : [r]
 
+  // Un archivo digital es una licencia: si ya está en el carrito no se suma
+  // otro (ronda 3: quedaba con cantidad 2 y cobraba el doble).
+  const digitalYaEnCarrito =
+    tipo === "digital" && (cart?.items || []).some((item) => item.product_id === product.id)
+
   const agregar = async (r: Respuestas = respuestas, variosNombres = varios): Promise<Cart | null | false> => {
     if (!winnerOffer || noSePuedeComprar) return false
+    if (digitalYaEnCarrito) {
+      sonnerToast.info(t("Ya está en tu carrito"), {
+        description: t("Los archivos digitales se compran una vez: una licencia por archivo."),
+        duration: 6000,
+        action: { label: t("Ver carrito"), onClick: () => router.push(`/${locale}/cart`) },
+      })
+      return false
+    }
     // Producto personalizable: primero la ventana "Personalizar"
     if (configPer && faltaPersonalizar(configPer, r, variosNombres)) {
       setPersonalizando("agregar")
@@ -321,6 +334,8 @@ export const ProductDetailsHeader = ({
       setPersonalizando("comprar")
       return
     }
+    // Archivo que ya está en el carrito: directo a pagar lo que hay
+    if (digitalYaEnCarrito) return router.push(`/${locale}/cart`)
     setComprando(true)
     const nuevo = await agregar(r, variosNombres)
     setComprando(false)

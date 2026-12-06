@@ -6,6 +6,22 @@ export const EN_UI_AUDITORIA: Record<string, string> = {
   "Gratis": "Free",
   "Envío gratis desde": "Free shipping from",
   "Varios talleres": "Multiple shops",
+  // Carrito, checkout y archivos (ronda 3 con 20 celulares, dic 2026)
+  "Archivo digital · 1 licencia": "Digital file · 1 license",
+  "Descarga inmediata después del pago": "Instant download after payment",
+  "Subtotal (falta envío)": "Subtotal (shipping not included)",
+  "Estimación total": "Estimated total",
+  "Los archivos digitales se compran una vez: una licencia por archivo.": "Digital files are bought once: one license per file.",
+  "Elegir archivo": "Choose file",
+  "Ningún archivo elegido": "No file chosen",
+  "Elegir fotos o video": "Choose photos or video",
+  "Elegir imagen": "Choose image",
+  "Elegir foto": "Choose photo",
+  "Te avisamos dónde recoger al confirmar": "We'll tell you where to pick it up when we confirm",
+  "Pasas por él al taller": "You pick it up at the shop",
+  "Quitar los archivos y pagar como invitado": "Remove the files and pay as a guest",
+  "Quitando…": "Removing…",
+  "Los archivos digitales necesitan cuenta gratis para descargarse. Lo físico lo puedes pagar como invitado: quita los archivos (se guardan en tus favoritos) y continúa.": "Digital files need a free account to download. You can pay for physical items as a guest: remove the files (they're saved to your favorites) and continue.",
   "Créditos": "Credits",
   "Más productos": "More products",
   "Máquinas, herramientas y materiales bajo cotización": "Machines, tools and materials on request",
@@ -36,6 +52,9 @@ export const EN_UI_AUDITORIA: Record<string, string> = {
   "Láser de fibra": "Fiber laser",
   "Lámina metálica con acabado fino": "Sheet metal with a fine finish",
   "Láser CO₂: MDF, madera y acrílico delgados, grabado": "CO₂ laser: thin MDF, wood and acrylic, engraving",
+  "Láser CO₂: MDF, madera y acrílico. ¿Metal? Láser de fibra o plasma": "CO₂ laser: MDF, wood and acrylic. Metal? Fiber laser or plasma",
+  "¿Lleva iluminación LED?": "Does it have LED lighting?",
+  "El estimado no incluye el LED: si lo marcas, va en tu solicitud y cada taller lo cotiza aparte.": "The estimate does not include LEDs: if you tick it, it goes in your request and each shop quotes it separately.",
   "Corte láser de metal (fibra)": "Metal laser cutting (fiber)",
   "Láser de fibra: lámina de acero, inoxidable y aluminio con acabado fino": "Fiber laser: steel, stainless and aluminum sheet with a fine finish",
   "Piezas en PLA, PETG, ABS, resina": "Parts in PLA, PETG, ABS, resin",
@@ -59,4 +78,5 @@ export const EN_UI_AUDITORIA: Record<string, string> = {
 // Frases con números o lugares
 export const REGLAS_UI_AUDITORIA: [RegExp, string][] = [
   [/^· (\d+) a (\d+) días$/, "· $1 to $2 days"],
+  [/^Recoges en: (.+)$/, "Pick up at: $1"],
 ]

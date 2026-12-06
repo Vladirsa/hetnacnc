@@ -124,7 +124,7 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
         {/* Celular: total y botón siempre a la vista */}
         <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-[#E7E4DC] bg-white px-4 py-3 lg:hidden">
           <div className="leading-tight">
-            <span className="block text-[12px] text-[#6B6A63]">{envioListo ? <TS>Total</TS> : <TS>Subtotal + envío</TS>}</span>
+            <span className="block text-[12px] text-[#6B6A63]">{envioListo ? <TS>Total</TS> : <TS>Subtotal (falta envío)</TS>}</span>
             <span className="text-[20px] font-extrabold text-[#111]">
               {new Intl.NumberFormat('es-MX', { style: 'currency', currency: (cart.currency_code || 'mxn').toUpperCase() }).format(cart.total || 0)}
             </span>

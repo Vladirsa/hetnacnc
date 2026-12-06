@@ -16,7 +16,8 @@ import {
 import { ProfilePasswordFormData, profilePasswordSchema } from "./schema"
 import { useState } from "react"
 import { updateCustomerPassword } from "@/lib/data/customer"
-import { Heading, toast } from "@medusajs/ui"
+import { Heading } from "@medusajs/ui"
+import { toast } from "sonner"
 import LocalizedClientLink from "../LocalizedLink/LocalizedLink"
 import { PasswordValidator } from "@/components/cells/PasswordValidator/PasswordValidator"
 

@@ -1,4 +1,5 @@
 "use client"
+import { ElegirArchivo } from "@/components/hetna/ElegirArchivo"
 
 // Formulario para comprar publicidad en HETNA. Cuatro pasos: quién se anuncia,
 // dónde, cómo paga (por periodo o por vistas) y el anuncio. La imagen se revisa
@@ -250,7 +251,7 @@ export default function FormAnunciate({ espacios, inicial }: { espacios: Espacio
         <label className="text-[14px] font-semibold text-[#1B1B18]" htmlFor="archivo-anuncio">
           <T>Imagen (</T><T>{espacio.medidas}</T>)
         </label>
-        <input id="archivo-anuncio" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => elegirArchivo(e.target.files?.[0])} className="text-[14px]" />
+        <ElegirArchivo id="archivo-anuncio" texto="Elegir imagen" accept="image/jpeg,image/png,image/webp" onChange={(e) => elegirArchivo(e.target.files?.[0])} />
         {errorImg && <p className="m-0 text-[13.5px] text-[#A42A2A]"><T>{errorImg}</T></p>}
         {vista && <Imagen src={vista} alt="Vista previa de tu anuncio" className="w-full max-w-[520px] rounded-[10px] border border-[#E7E4DC]" width={300} height={300} />}
       </div>
