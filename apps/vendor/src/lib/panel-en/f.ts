@@ -153,4 +153,6 @@ export const PANEL_EN_F: Record<string, string> = {
   "Cantería": "Stonework",
   "Tapicería": "Upholstery",
   "Artesanías por encargo": "Custom crafts",
+  "Diseñador gráfico": "Graphic designer",
+  "Diseño gráfico y vectores": "Graphic design and vectors",
 }

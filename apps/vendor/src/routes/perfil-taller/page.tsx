@@ -40,6 +40,7 @@ const SERVICIOS = [
   "Cantería",
   "Tapicería",
   "Artesanías por encargo",
+  "Diseño gráfico y vectores",
 ]
 
 // Oficios del artesano: misma lista que apps/storefront/src/lib/hetna/oficios.ts (OFICIOS)
@@ -60,6 +61,7 @@ const OFICIOS = [
   "Platero u orfebre",
   "Tapicero",
   "Hojalatero",
+  "Diseñador gráfico",
 ]
 
 const MATERIALES = [
