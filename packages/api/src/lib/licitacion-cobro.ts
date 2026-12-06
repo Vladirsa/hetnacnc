@@ -618,6 +618,8 @@ export async function registrarPagoLicitacion(knex: any, solicitudId: string, da
     if (!r.sent) logger?.info?.(`[licitacion] aviso de pago no enviado: ${r.reason}`)
     await new Promise((r) => setTimeout(r, 600))
   }
+  // Precio firme: con el primer pago arranca el reloj de 12 horas para que el taller confirme
+  if (primero) await require("./precio-firme").alPagarPrecioFirme(knex, s, p, logger).catch((e: Error) => logger?.warn?.(`[precio-firme] ${folio}: ${e.message}`))
   logger?.info?.(`[licitacion] ${folio} ${datos.tipo} ${datos.proveedor}/${datos.cobra} ${pesos(datos.monto)} (comisión ${pesos(datos.comision)})`)
   return { recien: true, completo }
 }
