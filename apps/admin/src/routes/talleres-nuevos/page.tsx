@@ -66,6 +66,13 @@ async function api<T>(ruta: string, cuerpo?: unknown): Promise<T> {
 
 const fecha = (s: string) => new Date(s).toLocaleString("es-MX")
 const soloDigitos = (t?: string) => (t || "").replace(/\D/g, "")
+// Registros viejos (de antes de validar bien el formulario) a veces guardaron
+// "servicios"/"materiales" como texto en vez de lista — eso es lo que tronaba
+// la pantalla en blanco al abrir "Ver servicios, máquinas y fotos" (.join no
+// existe en un string). Aquí se normaliza para que nunca truene, venga como
+// venga el dato.
+const comoLista = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "") : typeof v === "string" && v.trim() ? [v.trim()] : []
 
 const ESTADOS: { v: Prospecto["estado"] | "todos"; t: string; color: "blue" | "orange" | "green" | "grey" }[] = [
   { v: "nuevo", t: "Nuevos", color: "blue" },
@@ -77,11 +84,30 @@ const ESTADOS: { v: Prospecto["estado"] | "todos"; t: string; color: "blue" | "o
 const colorDe = (estado: string) => ESTADOS.find((e) => e.v === estado)?.color || "grey"
 const nombreDe = (estado: string) => ESTADOS.find((e) => e.v === estado)?.t.replace(/^Ya se |s$/g, "") || estado
 
+// "Marcado como registrado" es algo que tú mismo le pones al prospecto a mano
+// (no una verificación real). Esto detecta cuando ese marcado NO coincide con
+// lo que de verdad hay en la base de vendedores, para que no se te pierda un
+// taller que crees que ya terminó su alta pero en realidad nunca creó su cuenta.
+const marcadoSinCuenta = (p: Prospecto) => p.estado === "registrado" && !p.ya_tiene_cuenta
+
+// Mensaje de WhatsApp para pedirle al taller que termine de darse de alta.
+// Sigue las reglas de prospección de HETNA: se presenta como "Vladímir, de
+// HetNa CnC" (nunca "Vlado"), sin mencionar Tlaxcala ni "tengo un taller en…",
+// y en vez de ofrecer una llamada, manda la liga para darse de alta solo.
+const mensajeRecordatorio = (p: Prospecto) =>
+  `Hola${p.contacto ? ` ${p.contacto}` : ""}, soy Vladímir, de HetNa CnC. ` +
+  `Vi que ${p.nombre_taller} ya está en nuestra lista de talleres interesados, pero todavía no creas tu cuenta en el panel para empezar a recibir cotizaciones. ` +
+  `Puedes darte de alta aquí, es rápido: https://hetnacnc.com/seller (usa el mismo correo: ${p.email}). Cualquier duda, con gusto te ayudo por aquí.`
+
 function Tarjeta({ p, alCambiar }: { p: Prospecto; alCambiar: () => void }) {
   const [ocupado, setOcupado] = useState(false)
   const [detalle, setDetalle] = useState(false)
   const wa = soloDigitos(p.whatsapp)
-  const hayDetalle = !!(p.servicios?.length || p.materiales?.length || p.maquinas || p.capacidad || p.portafolio || p.comentarios || p.fotos.length)
+  const servicios = comoLista(p.servicios)
+  const materiales = comoLista(p.materiales)
+  const hayDetalle = !!(servicios.length || materiales.length || p.maquinas || p.capacidad || p.portafolio || p.comentarios || p.fotos.length)
+  const sinCuenta = marcadoSinCuenta(p)
+  const waRecordatorio = wa ? `https://wa.me/${wa}?text=${encodeURIComponent(mensajeRecordatorio(p))}` : null
 
   const cambiarEstado = async (estado: string) => {
     setOcupado(true)
@@ -102,6 +128,7 @@ function Tarjeta({ p, alCambiar }: { p: Prospecto; alCambiar: () => void }) {
           <Heading level="h2">{p.nombre_taller}</Heading>
           <StatusBadge color={colorDe(p.estado)}>{nombreDe(p.estado)}</StatusBadge>
           {p.ya_tiene_cuenta && <Badge color="green" size="2xsmall">Ya creó su cuenta</Badge>}
+          {sinCuenta && <Badge color="red" size="2xsmall">⚠ Marcado registrado pero sin cuenta real</Badge>}
           {p.perfil && <Badge color="orange" size="2xsmall">Reclama directorio: {p.perfil}</Badge>}
         </div>
         <Text size="small" className="text-ui-fg-subtle">Registrado {fecha(p.creado)}</Text>
@@ -122,6 +149,25 @@ function Tarjeta({ p, alCambiar }: { p: Prospecto; alCambiar: () => void }) {
         )}
       </div>
 
+      {sinCuenta && (
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-ui-tag-red-bg px-6 py-3">
+          <Text size="small" className="text-ui-tag-red-text">
+            Lo marcaste como "ya se registró", pero todavía no tiene cuenta real de vendedor: no le llegan cotizaciones ni aparece en el mapa.
+          </Text>
+          {waRecordatorio ? (
+            <Button asChild variant="secondary" size="small">
+              <a href={waRecordatorio} target="_blank" rel="noreferrer">Pedir por WhatsApp que termine su alta</a>
+            </Button>
+          ) : (
+            <Button asChild variant="secondary" size="small">
+              <a href={`mailto:${p.email}?subject=${encodeURIComponent("Termina tu registro en HETNA CnC")}&body=${encodeURIComponent(mensajeRecordatorio(p))}`}>
+                Pedir por correo que termine su alta
+              </a>
+            </Button>
+          )}
+        </div>
+      )}
+
       {hayDetalle && (
         <>
           <div className="px-6 py-4">
@@ -131,8 +177,8 @@ function Tarjeta({ p, alCambiar }: { p: Prospecto; alCambiar: () => void }) {
           </div>
           {detalle && (
             <div className="flex flex-col gap-2 px-6 py-4">
-              {!!p.servicios?.length && <Text size="small"><span className="text-ui-fg-subtle">Servicios:</span> {p.servicios.join(", ")}</Text>}
-              {!!p.materiales?.length && <Text size="small"><span className="text-ui-fg-subtle">Materiales:</span> {p.materiales.join(", ")}</Text>}
+              {!!servicios.length && <Text size="small"><span className="text-ui-fg-subtle">Servicios:</span> {servicios.join(", ")}</Text>}
+              {!!materiales.length && <Text size="small"><span className="text-ui-fg-subtle">Materiales:</span> {materiales.join(", ")}</Text>}
               {p.maquinas && <Text size="small"><span className="text-ui-fg-subtle">Máquinas:</span> {p.maquinas}</Text>}
               {p.capacidad && <Text size="small"><span className="text-ui-fg-subtle">Capacidad:</span> {p.capacidad}</Text>}
               {p.portafolio && (
