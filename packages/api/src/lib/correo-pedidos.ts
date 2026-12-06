@@ -163,6 +163,10 @@ function tablaRenglones(d: Pedido, conDiseno = false) {
   )
 }
 
+// Al taller va sin el teléfono del comprador: el contacto va por el chat de HETNA
+// (mismo escudo que en el panel, lib/clientes-taller.ts).
+const sinTelefono = (d: Pedido): Pedido => ({ ...d, direccion: d.direccion.filter((x) => !/^Tel\. /.test(x)) })
+
 const bloqueDireccion = (d: Pedido) =>
   d.digital || !d.direccion.length
     ? ""
@@ -223,13 +227,13 @@ export function correoTaller(d: Pedido): { asunto: string; html: string } {
     html: marco(
       `Pedido nuevo ${d.numero}`,
       p(
-        (d.pagado ? "" : "<b>Pago pendiente:</b> ponte de acuerdo con el cliente antes de preparar el pedido. ") +
+        (d.pagado ? "" : "<b>Pago pendiente:</b> ponte de acuerdo con el cliente por el chat de HETNA antes de preparar el pedido. ") +
           (d.digital
             ? "Este pedido no lleva envío por paquetería. Revisa los detalles en tu panel."
             : "Tienes un pedido nuevo para preparar. Cuando lo tengas listo, genera la guía desde tu panel: al cliente le llega el aviso de que va en camino.")
       ) +
         tablaRenglones(d, true) +
-        bloqueDireccion(d) +
+        bloqueDireccion(sinTelefono(d)) +
         boton("Ver el pedido en mi panel", `${VENDOR_URL}/orders/${d.id}`)
     ),
   }
