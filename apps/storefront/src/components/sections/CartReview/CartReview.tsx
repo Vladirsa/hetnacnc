@@ -167,7 +167,8 @@ export const ResumenCompra = ({ cart, soloDigital = false, sinMiniaturas = false
       )}
 
       <div className="mt-4 flex items-baseline justify-between border-t border-[#EDEAE2] pt-3">
-        <span className="text-[18px] font-extrabold text-[#111]">{d.allSellersHaveShipping || soloDigital ? "Total" : "Estimación total"}</span>
+        {/* Sin envío elegido el total todavía no es el final: se dice (prueba 2 con 20 celulares) */}
+        <span className="text-[18px] font-extrabold text-[#111]">{d.allSellersHaveShipping || soloDigital ? <T>Total</T> : <T>Subtotal + envío</T>}</span>
         <span className="text-[26px] font-extrabold text-[#111]" data-testid="checkout-total">
           {d.precio(cart?.total || 0)}
         </span>
@@ -183,7 +184,7 @@ export const PagarCompra = ({ cart, conPaypal = false, soloDigital = false, tall
     <div className="flex flex-col gap-4">
       <section className="rounded-[16px] border border-[#E7E4DC] bg-white p-4 sm:p-5" aria-label="Pagar">
         <div className="flex items-baseline justify-between">
-          <span className="text-[16px] font-bold text-[#111]"><T>Total a pagar</T></span>
+          <span className="text-[16px] font-bold text-[#111]">{d.allSellersHaveShipping || soloDigital ? <T>Total a pagar</T> : <T>Subtotal + envío</T>}</span>
           <span className="text-[24px] font-extrabold text-[#111]">{d.precio(cart?.total || 0)}</span>
         </div>
         <div className="mt-3">

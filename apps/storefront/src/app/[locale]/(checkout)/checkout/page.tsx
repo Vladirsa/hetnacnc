@@ -62,6 +62,9 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
   const conPaypal = (paymentMethods ?? []).some((m: { id: string }) => isPaypal(m.id));
   // Talleres con opciones de envío: cada uno necesita su envío antes de pagar
   const talleres = new Set(((shippingMethods ?? []) as { seller_id?: string }[]).map((o) => o.seller_id).filter(Boolean)).size;
+  // Sin envío elegido, el total de abajo aún no es el final (prueba 2 con 20
+  // celulares: "Total $180 · Realizar pedido" antes de elegir envío confundía)
+  const envioListo = soloDigital || ((cart.shipping_methods?.length ?? 0) > 0 && (cart.shipping_methods?.length ?? 0) >= talleres);
 
   return (
     <PaymentWrapper cart={cart}>
@@ -121,12 +124,12 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
         {/* Celular: total y botón siempre a la vista */}
         <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-[#E7E4DC] bg-white px-4 py-3 lg:hidden">
           <div className="leading-tight">
-            <span className="block text-[12px] text-[#6B6A63]"><TS>Total</TS></span>
+            <span className="block text-[12px] text-[#6B6A63]">{envioListo ? <TS>Total</TS> : <TS>Subtotal + envío</TS>}</span>
             <span className="text-[20px] font-extrabold text-[#111]">
               {new Intl.NumberFormat('es-MX', { style: 'currency', currency: (cart.currency_code || 'mxn').toUpperCase() }).format(cart.total || 0)}
             </span>
           </div>
-          <a href="#pagar" className="flex-1 rounded-[12px] bg-[#C2560A] py-3.5 text-center text-[16px] font-extrabold text-white"><TS>Realizar pedido</TS></a>
+          <a href={envioListo ? "#pagar" : "#envio"} className="flex-1 rounded-[12px] bg-[#C2560A] py-3.5 text-center text-[16px] font-extrabold text-white">{envioListo ? <TS>Realizar pedido</TS> : <TS>Elegir envío</TS>}</a>
         </div>
       </main>
     </PaymentWrapper>
