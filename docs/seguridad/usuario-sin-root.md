@@ -58,7 +58,7 @@ sudo -iu hetna bash -c 'curl -fsSL https://bun.sh/install | bash' && sudo -iu he
 ## 4. Su única regla de sudo: vaciar la microcaché de nginx al desplegar
 
 ```bash
-echo 'hetna ALL=(root) NOPASSWD: /usr/bin/find /var/cache/nginx/hetna-paginas -type f -delete' > /etc/sudoers.d/hetna-cache && chmod 440 /etc/sudoers.d/hetna-cache && visudo -c
+printf '%s\n' 'hetna ALL=(root) NOPASSWD: /usr/bin/find /var/cache/nginx/hetna-paginas -type f -delete' 'hetna ALL=(root) NOPASSWD: /usr/bin/find /var/cache/nginx/hetna-fichas -type f -delete' > /etc/sudoers.d/hetna-cache && chmod 440 /etc/sudoers.d/hetna-cache && visudo -c
 ```
 
 Debe terminar con `parsed OK`.

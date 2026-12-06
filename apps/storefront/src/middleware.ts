@@ -131,6 +131,9 @@ async function getCountryCode(
 const COOKIE_IDIOMA = 'hetna_lang';
 const COOKIE_REF = 'hetna_ref';
 
+// Carga completa de una página (no navegación interna de Next ni formularios)
+const esCargaCompleta = (request: NextRequest) => request.method === 'GET' && !request.headers.get('rsc');
+
 const continuar = (request: NextRequest, locale: string | null) => {
   const cabeceras = new Headers(request.headers);
   if (locale) cabeceras.set('x-hetna-locale', locale.toLowerCase());
@@ -140,7 +143,7 @@ const continuar = (request: NextRequest, locale: string | null) => {
   // a Cloudflare que no meta su script de detección de bots (JS detections),
   // que en el plan gratis no se puede apagar y le costaba ~400 ms a cada página.
   // Lo demás queda igual que lo que Next ya mandaba (sin guardar copia).
-  if (request.method === 'GET' && !request.headers.get('rsc')) {
+  if (esCargaCompleta(request)) {
     response.headers.set('Cache-Control', 'private, no-cache, no-store, max-age=0, must-revalidate, no-transform');
   }
   // Carritos creados antes de la cookie hetna_carrito (lib/data/cookies.ts):
@@ -148,7 +151,10 @@ const continuar = (request: NextRequest, locale: string | null) => {
   if (request.cookies.get('_medusa_cart_id')?.value && !request.cookies.get('hetna_carrito')) {
     response.cookies.set('hetna_carrito', '1', { path: '/', maxAge: 60 * 60 * 24 * 7, sameSite: 'lax' });
   }
-  if (locale && locale.toLowerCase() !== 'us' && !request.cookies.get(COOKIE_IDIOMA)) {
+  // En la carga completa de una página la pone el navegador (SCRIPT_GALLETAS en
+  // i18n/idioma.ts): una respuesta con Set-Cookie nunca entra a la microcaché de
+  // nginx, y así el visitante nuevo (anuncios) tampoco la llenaba.
+  if (!esCargaCompleta(request) && locale && locale.toLowerCase() !== 'us' && !request.cookies.get(COOKIE_IDIOMA)) {
     response.cookies.set(COOKIE_IDIOMA, 'es', { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' });
   }
   // Recomienda y gana: la liga de un cliente (?ref=CODIGO) se recuerda 30 días;
@@ -252,7 +258,8 @@ export async function middleware(request: NextRequest) {
 
   let response = continuar(request, looksLikeLocale ? urlSegment : null);
 
-  if (!cacheIdCookie) {
+  // Igual que el idioma: en la carga completa la pone el navegador (SCRIPT_GALLETAS)
+  if (!cacheIdCookie && !esCargaCompleta(request)) {
     response.cookies.set('_medusa_cache_id', cacheId, {
       maxAge: 60 * 60 * 24
     });

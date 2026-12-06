@@ -15,7 +15,7 @@ import { HtmlLangSetter } from '@/components/atoms/HtmlLangSetter/HtmlLangSetter
 import { AvisoCookies } from '@/components/hetna/AvisoCookies';
 import { Traductor } from '@/components/hetna/Traductor';
 import { IdiomaProvider } from '@/components/hetna/i18n/Idioma';
-import { COOKIE_IDIOMA, SCRIPT_VELO } from '@/i18n/idioma';
+import { COOKIE_IDIOMA, SCRIPT_GALLETAS, SCRIPT_VELO } from '@/i18n/idioma';
 import { idiomaServidor, metaEnIdioma } from '@/i18n/servidor';
 import { toHreflang } from '@/lib/helpers/hreflang';
 import { retrieveCart } from '@/lib/data/cart';
@@ -134,6 +134,7 @@ export default async function RootLayout({
     >
       <body className={`${funnelDisplay.className} ${hetnaDisplay.variable} relative bg-primary text-secondary antialiased ${esWidget ? '' : 'pb-16 md:pb-0'}`}>
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_VELO }} />
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_GALLETAS }} />
         <Analytics />
         <RastreoCorreo />
         <HtmlLangSetter />
