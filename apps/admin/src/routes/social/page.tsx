@@ -7,6 +7,7 @@ import { C, api, boton, caja, campo, copiar, fecha, aLocal, cabeceras, ORIGEN, E
 import type { RedInfo, Pub, Config, Datos } from "../../lib/social/comun"
 import { Resultados } from "../../lib/social/resultados"
 import { CampanasAds, Estrategia, Fabrica, Puntaje, Radar } from "../../lib/social/estudio"
+import { CalendarioSemanal } from "../../lib/social/calendario"
 
 function Chips({ redes, todas, alCambiar }: { redes: string[]; todas: RedInfo[]; alCambiar: (r: string[]) => void }) {
   return (
@@ -102,7 +103,7 @@ function Nueva({ redes, config, alCrear, mercados }: { redes: RedInfo[]; config:
   )
 }
 
-function Tarjeta({ p, redes, alCambiar }: { p: Pub; redes: RedInfo[]; alCambiar: () => void }) {
+export function Tarjeta({ p, redes, alCambiar }: { p: Pub; redes: RedInfo[]; alCambiar: () => void }) {
   const [abierta, setAbierta] = useState(p.estado === "borrador" || p.estado === "error")
   const [textos, setTextos] = useState<Record<string, string>>(p.textos || {})
   const [sel, setSel] = useState<string[]>(p.redes)
@@ -1053,15 +1054,7 @@ export default function SocialHubPage() {
     if (vista === "publicada") return ps.filter((p) => p.estado === "publicada")
     return []
   }, [datos, vista, pasa])
-  const calendario = useMemo(() => {
-    const ps = (datos?.publicaciones || []).filter((p) => p.estado === "programada" && pasa(p)).sort((a, b) => String(a.programada_para).localeCompare(String(b.programada_para)))
-    const dias: Record<string, Pub[]> = {}
-    for (const p of ps) {
-      const d = p.programada_para ? new Date(p.programada_para).toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" }) : "Sin fecha"
-      ;(dias[d] ||= []).push(p)
-    }
-    return Object.entries(dias)
-  }, [datos, pasa])
+  const programadasFiltradas = useMemo(() => (datos?.publicaciones || []).filter(pasa), [datos, pasa])
 
   return (
     <div style={{ padding: 24, maxWidth: 1000, margin: "0 auto", color: C.texto }}>
@@ -1108,7 +1101,7 @@ export default function SocialHubPage() {
         <Configuracion datos={datos} alGuardar={() => void cargar()} />
       ) : (
         <>
-          {vista === "pendientes" && <Nueva redes={datos.redes} config={datos.config} mercados={datos.mercados} alCrear={() => void cargar()} />}
+          {(vista === "pendientes" || vista === "calendario") && <Nueva redes={datos.redes} config={datos.config} mercados={datos.mercados} alCrear={() => void cargar()} />}
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", margin: "10px 0" }}>
             <b style={{ fontSize: 13 }}>Filtrar:</b>
             {[["", "Todas"], ...datos.redes.filter((r) => (datos.publicaciones || []).some((p) => (p.redes || []).includes(r.clave))).map((r) => [r.clave, r.nombre])].map(([clave, nom]) => {
@@ -1132,18 +1125,7 @@ export default function SocialHubPage() {
             </select>
           </div>
           {vista === "calendario" ? (
-            calendario.length === 0 ? (
-              <p style={{ color: C.tenue }}>No hay publicaciones programadas.</p>
-            ) : (
-              calendario.map(([dia, ps]) => (
-                <div key={dia}>
-                  <h3 style={{ fontSize: 14, textTransform: "capitalize", margin: "16px 0 6px" }}>{dia}</h3>
-                  {ps.map((p) => (
-                    <Tarjeta key={p.id} p={p} redes={datos.redes} alCambiar={() => void cargar()} />
-                  ))}
-                </div>
-              ))
-            )
+            <CalendarioSemanal publicaciones={programadasFiltradas} redes={datos.redes} alCambiar={() => void cargar()} />
           ) : lista.length === 0 ? (
             <p style={{ color: C.tenue }}>{vista === "pendientes" ? "Nada pendiente: todo lo automático está saliendo solo." : "Todavía no hay publicaciones."}</p>
           ) : (
