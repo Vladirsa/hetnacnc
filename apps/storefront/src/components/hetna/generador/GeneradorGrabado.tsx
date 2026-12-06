@@ -168,30 +168,46 @@ export function GeneradorGrabado({ cabecera }: { cabecera?: React.ReactNode }) {
     img.src = url
   }
 
-  // La foto, reducida a 1024 px, va a la IA; el dibujo que regresa toma su lugar en la vista previa
+  // La foto, reducida (abajo de ~650 KB: las server actions de Next aceptan 1 MB), va a la IA; el dibujo
+  // que regresa toma su lugar en la vista previa
   const dibujarIA = async () => {
     const img = originalRef.current
     if (!img || dibujando) return
     setAvisoIA("")
     setDibujando(true)
-    try {
-      const k = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight))
+    let foto = ""
+    for (const [lado, calidad] of [[1024, 0.85], [900, 0.75], [768, 0.7]] as const) {
+      const k = Math.min(1, lado / Math.max(img.naturalWidth, img.naturalHeight))
       const c = document.createElement("canvas")
       c.width = Math.max(1, Math.round(img.naturalWidth * k))
       c.height = Math.max(1, Math.round(img.naturalHeight * k))
       const g = c.getContext("2d")
-      if (!g) throw new Error()
+      if (!g) break
       g.fillStyle = "#fff"
       g.fillRect(0, 0, c.width, c.height)
       g.drawImage(img, 0, 0, c.width, c.height)
-      const r = await pedirDibujoIA(c.toDataURL("image/jpeg", 0.85))
+      foto = c.toDataURL("image/jpeg", calidad)
+      if (foto.length < 900_000) break
+      foto = ""
+    }
+    if (!foto) {
+      setAvisoIA("No se pudo preparar la foto para la IA. Prueba con otra.")
+      setDibujando(false)
+      return
+    }
+    try {
+      const r = await pedirDibujoIA(foto)
       if (!r.ok) {
         setAvisoIA(r.mensaje)
         cupoDibujoIA().then(setCupoIA)
         return
       }
+      setCupoIA((c0) => (c0 ? { ...c0, quedan: r.quedan } : c0))
+      // si mientras tanto subió otra foto, este dibujo ya no le corresponde
+      if (originalRef.current !== img) return
       const dibujo = new Image()
       dibujo.onload = () => {
+        if (originalRef.current !== img) return
         imgRef.current = dibujo
         setProporcion(dibujo.naturalHeight / dibujo.naturalWidth)
         setConIA(true)
@@ -201,9 +217,10 @@ export function GeneradorGrabado({ cabecera }: { cabecera?: React.ReactNode }) {
       }
       dibujo.onerror = () => setAvisoIA("No se pudo abrir el dibujo. Prueba de nuevo.")
       dibujo.src = r.imagen
-      setCupoIA((c0) => (c0 ? { ...c0, quedan: r.quedan } : c0))
     } catch {
-      setAvisoIA("No se pudo preparar la foto para la IA.")
+      // se cayó la conexión con la tienda: el intento pudo contarse
+      setAvisoIA("Se perdió la conexión. Revisa tu internet y prueba de nuevo; tu cupo de hoy se actualiza abajo.")
+      cupoDibujoIA().then(setCupoIA)
     } finally {
       setDibujando(false)
     }
@@ -318,7 +335,7 @@ export function GeneradorGrabado({ cabecera }: { cabecera?: React.ReactNode }) {
             <span className="text-[12px] text-[#6B6A63]"><T>JPG, PNG o WebP · hasta 20 MB · también con Ctrl+V</T></span>
             <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" className="hidden" onChange={(e) => abrir(e.target.files?.[0])} />
           </label>
-          {error && <p className="m-0 text-[13.5px] text-[#8A1C1C]">{error}</p>}
+          {error && <p className="m-0 text-[13.5px] text-[#8A1C1C]"><T>{error}</T></p>}
 
           {nombre && cupoIA?.disponible && (
             <div className="flex flex-col gap-2 rounded-[12px] border border-[#F2C98F] bg-[#FDEEE1] p-3" data-testid="dibujo-ia">
@@ -335,7 +352,7 @@ export function GeneradorGrabado({ cabecera }: { cabecera?: React.ReactNode }) {
                 <>
                   <label className="flex items-start gap-2 text-[12.5px] text-[#4A4943]">
                     <input type="checkbox" checked={aceptaIA} onChange={(e) => setAceptaIA(e.target.checked)} className="mt-0.5" />
-                    <span><T>Acepto que mi foto se envíe a un servicio de inteligencia artificial para dibujarla. HETNA no la guarda.</T></span>
+                    <span><T>Acepto que mi foto se envíe a un servicio externo de inteligencia artificial (fal.ai) para dibujarla. HETNA no la guarda.</T></span>
                   </label>
                   <button
                     type="button"
@@ -343,11 +360,11 @@ export function GeneradorGrabado({ cabecera }: { cabecera?: React.ReactNode }) {
                     disabled={!aceptaIA || dibujando || cupoIA.quedan <= 0}
                     className="rounded-[10px] bg-[#C2560A] px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-[#A84A08] disabled:opacity-50"
                   >
-                    {dibujando ? <T>Dibujando… (hasta 1 minuto)</T> : <T>Dibujar con IA</T>}
+                    {dibujando ? <T>Dibujando… (hasta 2 minutos)</T> : <T>Dibujar con IA</T>}
                   </button>
                 </>
               )}
-              {avisoIA && <span role="alert" className="text-[12.5px] text-[#8A1C1C]">{avisoIA}</span>}
+              {avisoIA && <span role="alert" className="text-[12.5px] text-[#8A1C1C]"><T>{avisoIA}</T></span>}
             </div>
           )}
 

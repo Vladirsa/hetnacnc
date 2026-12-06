@@ -1,14 +1,17 @@
-// Grabado de fotos: dibujo a lápiz con IA (fal.ai, el mismo modelo de imagen que la fábrica de
-// contenido). El cliente sube su foto y la IA la redibuja como dibujo a lápiz con fondo blanco; el
+// Grabado de fotos: dibujo a lápiz con IA (fal.ai, flux-pro/kontext, el mismo modelo que mejora las
+// imágenes al subir diseños). El cliente sube su foto y la IA la redibuja como dibujo a lápiz con fondo blanco; el
 // resultado entra al flujo normal del grabado en la tienda (tramado, pizarra, PNG con DPI).
 //
-// Gratis con tope: 3 dibujos por cuenta cada 24 horas (cada uno le cuesta a HETNA unos centavos de
-// dólar). La foto no se guarda: se manda a fal y se regresa el dibujo. Llave: FAL_KEY.
+// Gratis con tope: 3 dibujos por cuenta cada 24 horas y un techo de toda la tienda (cada uno le cuesta
+// a HETNA unos centavos de dólar; el techo frena a quien cree cuentas en serie). La foto no se guarda: se manda a fal y se regresa el dibujo. Llave: FAL_KEY.
 import { fal } from "./fabrica/fal"
+export { FalError, falListo } from "./fabrica/fal"
 
 export const T_GRABADO_IA = "hetna_grabado_ia_uso"
 export const LIMITE_DIARIO = 3
-const MAX_BYTES = 3 * 1024 * 1024 // foto ya reducida en el navegador (~1024 px): sobra
+export const LIMITE_GLOBAL = Number(process.env.GRABADO_IA_LIMITE_GLOBAL) || 200
+// la foto llega por una server action de Next (tope de 1 MB): el navegador la deja abajo de ~650 KB
+const MAX_BYTES = 1024 * 1024
 const MAX_RESULTADO = 12 * 1024 * 1024
 
 export const PROMPT_LAPIZ =
@@ -17,18 +20,24 @@ export const PROMPT_LAPIZ =
   "Clean confident outlines, soft realistic pencil shading and fine cross-hatching in the shadows, high contrast, " +
   "black and grey only, no color, no background scenery, no text, no frame. Suitable for laser engraving."
 
+let tablaLista = false
 export async function asegurarGrabadoIA(knex: any) {
-  if (await knex.schema.hasTable(T_GRABADO_IA)) return
-  await knex.schema.createTable(T_GRABADO_IA, (t: any) => {
-    t.increments("id")
-    t.string("customer_id").notNullable().index()
-    t.timestamp("creado").notNullable().defaultTo(knex.fn.now())
-  })
+  if (tablaLista) return
+  // "if not exists": dos peticiones a la vez tras el despliegue no chocan
+  await knex.raw(`create table if not exists ${T_GRABADO_IA} (
+    id serial primary key,
+    customer_id text not null,
+    creado timestamptz not null default now()
+  )`)
+  await knex.raw(`create index if not exists ${T_GRABADO_IA}_cliente_idx on ${T_GRABADO_IA} (customer_id, creado)`)
+  await knex.raw(`create index if not exists ${T_GRABADO_IA}_creado_idx on ${T_GRABADO_IA} (creado)`)
+  tablaLista = true
 }
 
-export async function usadosHoy(knex: any, customerId: string): Promise<number> {
+// usos de las últimas 24 horas: de un cliente o, sin cliente, de toda la tienda
+export async function usadosHoy(knex: any, customerId?: string): Promise<number> {
   const fila = await knex(T_GRABADO_IA)
-    .where({ customer_id: customerId })
+    .modify((q: any) => customerId && q.where({ customer_id: customerId }))
     .andWhere("creado", ">", knex.raw("now() - interval '24 hours'"))
     .count({ n: "*" })
     .first()
@@ -56,7 +65,7 @@ export function urlResultadoValida(u: unknown): string | null {
 }
 
 export async function dibujarConIA(imagen: string): Promise<string> {
-  const r = await fal("fal-ai/flux-pro/kontext", { prompt: PROMPT_LAPIZ, image_url: imagen, output_format: "png", safety_tolerance: "2" }, 3)
+  const r = await fal("fal-ai/flux-pro/kontext", { prompt: PROMPT_LAPIZ, image_url: imagen, output_format: "png", safety_tolerance: "2" }, 1.5)
   const u = urlResultadoValida(r?.images?.[0]?.url)
   if (!u) throw new Error("La IA no regresó el dibujo.")
   const res = await fetch(u, { signal: AbortSignal.timeout(60_000) })
