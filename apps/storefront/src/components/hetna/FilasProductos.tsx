@@ -296,7 +296,7 @@ export const FilasProductos = async ({ locale, despuesDePrimera }: { locale: str
         <section key={(f.antes || "") + f.titulo} className={`px-4 lg:px-16 py-4${i > 0 ? " cv-auto" : ""}`}>
           <div className="mb-3 flex items-end justify-between gap-3">
             <div>
-              <h2 className="font-display m-0 text-[20px] font-bold text-[#142033]">{f.antes && <><TS>{f.antes}</TS>{" "}</>}<TS>{f.titulo}</TS></h2>
+              <h2 className="font-display m-0 text-[20px] font-bold tracking-[-0.01em] text-[#142033] md:text-[22px]">{f.antes && <><TS>{f.antes}</TS>{" "}</>}<TS>{f.titulo}</TS></h2>
               {f.subtitulo && <p className="m-0 mt-0.5 text-[13px] text-[#6B6A63]"><TS>{f.subtitulo}</TS></p>}
             </div>
             {f.href && (

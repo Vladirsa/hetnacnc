@@ -108,9 +108,18 @@ export const HetnaHeader = async ({ locale }: { locale: string }) => {
       {/* En celular se oculta al bajar; solo queda el buscador. En computadora siempre visible. */}
       <OcultarAlBajar>
       {/* Barra principal (z-50: sus menus, como el carrito, quedan por encima de la barra azul) */}
-      <div className="relative z-50 bg-white border-b border-[#E7E4DC] px-4 max-[359px]:px-3 lg:px-16 py-3 lg:py-4 flex items-center gap-3 max-[359px]:gap-2 md:gap-4 lg:gap-8">
+      <div className="barra-translucida relative z-50 border-b border-[#E7E4DC]/80 px-4 max-[359px]:px-3 lg:px-16 py-3 lg:py-4 flex items-center gap-3 max-[359px]:gap-2 md:gap-4 lg:gap-8">
         {/* Celular y tableta (hasta lg): menú de 3 rayitas */}
-        <MenuMovil arbol={arbolMenu} herramientas={herramientasMenu} />
+        <MenuMovil
+          arbol={arbolMenu}
+          herramientas={herramientasMenu}
+          ajustes={
+            <>
+              <IdiomaSelector />
+              <MonedaSelector regions={regions} />
+            </>
+          }
+        />
         <LocalizedClientLink
           href="/"
           className="shrink-0 flex items-center"
@@ -149,20 +158,17 @@ export const HetnaHeader = async ({ locale }: { locale: string }) => {
           />
           <CartDropdown />
         </div>
-        {/* Celular: campanita de mensajes, idioma y moneda. En pantallas de menos de
-            360 px (celulares chicos) se aprietan logo y espacios para que la fila
-            quepa y la página no se arrastre hacia los lados. */}
+        {/* Celular: sólo la campanita. Idioma y moneda pasaron al menú de 3 rayitas
+            (diseño parte 3, 6 dic 2026): ocupaban el mejor lugar del encabezado. */}
         <div className="ml-auto flex md:hidden items-center gap-2 max-[359px]:gap-1">
           <CampanitaChat isLoggedIn={isLoggedIn} compacto />
-          <IdiomaSelector />
-          <MonedaSelector regions={regions} />
         </div>
       </div>
       </OcultarAlBajar>
 
       {/* Buscador en celular (siempre visible), con el saldo de créditos al
           lado: en la fila de arriba, junto a la moneda, ya no cabe. */}
-      <div className="md:hidden bg-white border-b border-[#E7E4DC] px-4 pb-3 flex items-center gap-2">
+      <div className="barra-translucida relative z-40 md:hidden border-b border-[#E7E4DC]/80 px-4 pb-3 flex items-center gap-2">
         <div className="min-w-0 flex-1">
           <Suspense fallback={null}>
             <NavbarSearch />

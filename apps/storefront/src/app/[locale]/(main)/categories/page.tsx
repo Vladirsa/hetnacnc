@@ -125,7 +125,7 @@ export default async function TodosLosProductos({ params, searchParams }: Props)
           <PortadaCatalogo r={r} locale={locale} query="" planos={planos} />
           {filas && <FilasCatalogo planos={planos} disenos={filas[0]} medida={filas[1]} productos={filas[2]} />}
           <div className="mt-12 flex flex-wrap items-end justify-between gap-3 border-t border-[#E7E4DC] pt-8">
-            <h2 className="font-display m-0 text-[24px] font-bold uppercase leading-none text-[#142033] sm:text-[30px]"><TS>Todo el catálogo</TS></h2>
+            <h2 className="font-display m-0 text-[22px] font-bold leading-tight tracking-[-0.01em] text-[#142033] sm:text-[26px]"><TS>Todo el catálogo</TS></h2>
             <LocalizedClientLink href="/tienda" className="text-[14px] font-bold text-[#B34D07] hover:underline">
               <TS>Ver la tienda por categorías →</TS>
             </LocalizedClientLink>

@@ -192,7 +192,7 @@ const Contenido = ({ arbol, herramientas }: { arbol: NodoMenu[]; herramientas: H
   </div>
 )
 
-export const MenuMovil = ({ arbol, herramientas }: { arbol: NodoMenu[]; herramientas: HerramientaMenu[] }) => {
+export const MenuMovil = ({ arbol, herramientas, ajustes }: { arbol: NodoMenu[]; herramientas: HerramientaMenu[]; ajustes?: React.ReactNode }) => {
   // Se dibuja la primera vez que se abre y se queda (abrir de nuevo es instantáneo)
   const [abierto, setAbierto] = useState(false)
 
@@ -223,6 +223,13 @@ export const MenuMovil = ({ arbol, herramientas }: { arbol: NodoMenu[]; herramie
             <span className="sr-only"><T>Cerrar menú</T></span>
           </label>
         </div>
+        {/* Idioma y moneda: salieron del encabezado del celular (6 dic 2026) */}
+        {ajustes && (
+          <div className="flex items-center justify-between gap-3 border-b border-[#E7E4DC] px-4 py-2.5">
+            <span className="text-[13px] font-semibold text-[#44433D]"><T>Idioma y moneda</T></span>
+            <div className="flex items-center gap-2">{ajustes}</div>
+          </div>
+        )}
         {abierto ? <Contenido arbol={arbol} herramientas={herramientas} /> : <Ligero />}
       </div>
     </div>
