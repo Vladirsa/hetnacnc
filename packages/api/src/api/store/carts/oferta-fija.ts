@@ -12,15 +12,19 @@ const objeto = (v: unknown): Fila | null => (v && typeof v === "object" && !Arra
 
 /** Deja metadata.offer_id igual al guardado (o lo quita si el renglón no tenía). */
 export function fijarOferta(cuerpo: unknown, guardada: unknown) {
-  const meta = objeto(objeto(cuerpo)?.metadata)
-  if (!meta) return
+  const b = objeto(cuerpo)
+  if (!b || !("metadata" in b)) return
+  // metadata: null (o no-objeto) borraría el offer_id guardado: se trata como {}
+  if (!objeto(b.metadata)) b.metadata = {}
+  const meta = b.metadata as Fila
   if (typeof guardada === "string" && guardada) meta.offer_id = guardada
   else delete meta.offer_id
 }
 
 async function ofertaFija(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
   const r = req as unknown as { body?: unknown; validatedBody?: unknown; params?: { id?: string; line_id?: string } }
-  if (!objeto(objeto(r.body)?.metadata) && !objeto(objeto(r.validatedBody)?.metadata)) return next()
+  const traeMeta = (c: unknown) => !!objeto(c) && "metadata" in (c as Fila)
+  if (!traeMeta(r.body) && !traeMeta(r.validatedBody)) return next()
   try {
     const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
     const { data } = await query.graph({ entity: "cart", fields: ["items.id", "items.metadata"], filters: { id: r.params?.id } })

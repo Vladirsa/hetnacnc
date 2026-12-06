@@ -16,4 +16,9 @@ describe("offer_id del renglón del carrito", () => {
     fijarOferta(b, "o")
     expect(b).toEqual({ quantity: 1 })
   })
+  it("metadata null no borra la oferta guardada", () => {
+    const b: any = { metadata: null }
+    fijarOferta(b, "offer_real")
+    expect(b.metadata).toEqual({ offer_id: "offer_real" })
+  })
 })

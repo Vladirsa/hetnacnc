@@ -4,7 +4,8 @@
 // sacaba de "Más vendidos" (portada) los productos de otros y metía los suyos, o los
 // arrancaba de su colección. En /vendor/sales-channels/:id/products Mercur revisa `add`
 // pero no `remove`. Además, categorías, colecciones y canales aceptan ?fields libres y
-// devolvían productos de todos los talleres (borradores y metadata incluidos).
+// devolvían productos de todos los talleres (borradores y metadata incluidos). El listado
+// de colecciones no: Mercur ya lo arma sólo con los productos del taller.
 import type {
   MedusaNextFunction,
   MedusaRequest,
@@ -27,8 +28,29 @@ export function idsPedidos(cuerpos: unknown[], campos: Campo[]): string[] {
   return [...salida]
 }
 
-/** Quita de ?fields todo lo que pase por los productos del catálogo compartido. */
-export const sinProductos = (campos: string[]) => campos.filter((f) => !/(^|[.*+-])products(_link)?(\.|$)/.test(f))
+/** Ids de los productos que vienen en arreglos `products` de la respuesta. */
+export function idsEnRespuesta(cuerpo: unknown, salida = new Set<string>()): Set<string> {
+  if (Array.isArray(cuerpo)) cuerpo.forEach((x) => idsEnRespuesta(x, salida))
+  else if (cuerpo && typeof cuerpo === "object") {
+    for (const [k, v] of Object.entries(cuerpo as Record<string, unknown>)) {
+      if (k === "products" && Array.isArray(v)) for (const p of v) if (p && typeof p === "object" && typeof (p as { id?: unknown }).id === "string") salida.add((p as { id: string }).id)
+      idsEnRespuesta(v, salida)
+    }
+  }
+  return salida
+}
+
+/** Deja en cada arreglo `products` sólo los productos de `ok`. */
+export function dejarPropios(cuerpo: unknown, ok: Set<string>): void {
+  if (Array.isArray(cuerpo)) cuerpo.forEach((x) => dejarPropios(x, ok))
+  else if (cuerpo && typeof cuerpo === "object") {
+    const o = cuerpo as Record<string, unknown>
+    for (const [k, v] of Object.entries(o)) {
+      if (k === "products" && Array.isArray(v)) o[k] = v.filter((p) => p && typeof p === "object" && ok.has((p as { id?: string }).id || ""))
+      else dejarPropios(v, ok)
+    }
+  }
+}
 
 async function propios(req: MedusaRequest, sellerId: string, pedidos: string[]): Promise<Set<string>> {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
@@ -62,20 +84,32 @@ const exigir = (campos: Campo[]) => async (req: MedusaRequest, res: MedusaRespon
   next()
 }
 
-const recortarCampos = (req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) => {
-  const qc = (req as unknown as { queryConfig?: { fields?: string[] } }).queryConfig
-  if (qc?.fields) qc.fields = sinProductos(qc.fields)
+// La respuesta trae los productos de todos los talleres en la categoría o canal: se dejan
+// sólo los del taller (si no se puede revisar, ninguno).
+const soloPropios = (req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) => {
+  const sellerId = (req as unknown as { seller_context?: { seller_id?: string } }).seller_context?.seller_id
+  const original = res.json.bind(res)
+  res.json = ((cuerpo: unknown) => {
+    const ids = [...idsEnRespuesta(cuerpo)]
+    if (!ids.length || res.statusCode >= 400) return original(cuerpo)
+    ;(sellerId ? propios(req, sellerId, ids) : Promise.resolve(new Set<string>()))
+      .catch(() => new Set<string>())
+      .then((ok) => {
+        dejarPropios(cuerpo, ok)
+        original(cuerpo)
+      })
+    return res
+  }) as typeof res.json
   next()
 }
 
 export const vendorCatalogoDuenoMiddlewares: MiddlewareRoute[] = [
-  { method: ["POST"], matcher: "/vendor/collections/:id/products", middlewares: [exigir(["add", "remove"]), recortarCampos] },
-  { method: ["POST"], matcher: "/vendor/sales-channels/:id/products", middlewares: [exigir(["remove"]), recortarCampos] },
-  { method: ["POST"], matcher: "/vendor/product-categories/:id/products", middlewares: [recortarCampos] },
-  { method: ["GET"], matcher: "/vendor/product-categories", middlewares: [recortarCampos] },
-  { method: ["GET"], matcher: "/vendor/product-categories/:id", middlewares: [recortarCampos] },
-  { method: ["GET"], matcher: "/vendor/collections", middlewares: [recortarCampos] },
-  { method: ["GET"], matcher: "/vendor/collections/:id", middlewares: [recortarCampos] },
-  { method: ["GET"], matcher: "/vendor/sales-channels", middlewares: [recortarCampos] },
-  { method: ["GET"], matcher: "/vendor/sales-channels/:id", middlewares: [recortarCampos] },
+  { method: ["POST"], matcher: "/vendor/collections/:id/products", middlewares: [exigir(["add", "remove"]), soloPropios] },
+  { method: ["POST"], matcher: "/vendor/sales-channels/:id/products", middlewares: [exigir(["remove"]), soloPropios] },
+  { method: ["POST"], matcher: "/vendor/product-categories/:id/products", middlewares: [soloPropios] },
+  { method: ["GET"], matcher: "/vendor/product-categories", middlewares: [soloPropios] },
+  { method: ["GET"], matcher: "/vendor/product-categories/:id", middlewares: [soloPropios] },
+  { method: ["GET"], matcher: "/vendor/collections/:id", middlewares: [soloPropios] },
+  { method: ["GET"], matcher: "/vendor/sales-channels", middlewares: [soloPropios] },
+  { method: ["GET"], matcher: "/vendor/sales-channels/:id", middlewares: [soloPropios] },
 ]

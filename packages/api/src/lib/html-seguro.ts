@@ -36,7 +36,8 @@ function atributo(atributos: string, nombre: string): string {
   const m = atributos.match(new RegExp(`\\s${nombre}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"))
   return (m?.[2] ?? m?.[3] ?? m?.[4] ?? "").trim()
 }
-const atr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+// Sin escapar "&": así limpiar dos veces (al guardar y al pintar) da lo mismo
+const atr = (v: string) => v.replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
 /** Para artículos del blog: lo mismo que htmlSeguro, más <img> con src https y <figure>. */
 export function htmlArticulo(html: string | null | undefined): string {
@@ -74,7 +75,9 @@ export function htmlSeguro(html: string | null | undefined, opc: { imagenes?: bo
     }
     if (nombre === "a") {
       const href = hrefSeguro(m[2])
-      out += href ? `<a href="${href}" rel="nofollow noopener noreferrer" target="_blank">` : "<a>"
+      // En artículos, las ligas al propio sitio quedan normales (sin nofollow ni pestaña nueva)
+      const interna = !!href && opc.imagenes && (/^\/(?!\/)/.test(href) || /^https:\/\/(www\.)?hetnacnc\.com(\/|$)/i.test(href))
+      out += !href ? "<a>" : interna ? `<a href="${href}">` : `<a href="${href}" rel="nofollow noopener noreferrer" target="_blank">`
       continue
     }
     out += VACIAS.has(nombre) ? `<${nombre}>` : `<${nombre}>`

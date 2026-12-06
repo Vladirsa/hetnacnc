@@ -11,4 +11,12 @@ describe("HTML del blog", () => {
   it("no deja ligas javascript:", () => {
     expect(htmlArticulo(`<a href="jav&#x61;script:alert(1)">x</a>`)).toBe("<a>x</a>")
   })
+  it("limpiar dos veces da lo mismo y respeta ligas internas", () => {
+    const x = `<p>a &amp; b</p><img src="https://f.hetnacnc.com/a.jpg?w=800&q=80" alt="A & B"><a href="/tienda/x">x</a><a href="https://otro.com">y</a>`
+    const una = htmlArticulo(x)
+    expect(htmlArticulo(una)).toBe(una)
+    expect(una).toContain(`<a href="/tienda/x">x</a>`)
+    expect(una).toContain(`rel="nofollow noopener noreferrer"`)
+    expect(una).toContain(`?w=800&q=80`)
+  })
 })
