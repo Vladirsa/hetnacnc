@@ -171,7 +171,7 @@ export async function conciliarMercadoPago(
        from cart_payment_collection cpc
        where cpc.cart_id = ? and cpc.deleted_at is null and ps.payment_collection_id = cpc.payment_collection_id
          and ps.provider_id like 'pp_mercadopago%' and ps.deleted_at is null`,
-      [JSON.stringify({ payment_id: pago.id }), cartId]
+      [JSON.stringify({ payment_id: pago.id, referencia_conciliada: pago.external_reference }), cartId]
     )
     // Igual que al completar desde la tienda (api/store/envio-perfil)
     await marcarDigitalesSinEnvio(container, cartId).catch((e) => logger.warn(`[conciliar-mp] ${cartId}: no se marcaron los digitales: ${(e as Error).message}`))

@@ -5,7 +5,8 @@
 //    (checkout_url) en los datos de la sesión.
 // 2. El storefront manda al cliente a esa liga. El cliente paga con tarjeta o saldo.
 // 3. Mercado Pago lo regresa a /checkout/mercadopago y el storefront completa el carrito.
-// 4. authorizePayment busca el pago por su referencia y lo da por autorizado si está aprobado.
+// 4. authorizePayment busca el pago y lo da por autorizado sólo si está aprobado, cubre el
+//    total y su external_reference es la de esta sesión.
 //
 // Todo el dinero cae en la cuenta de HETNA. Checkout Pro cobra al momento, por eso
 // capturePayment no hace llamadas: solo registra la captura en Medusa.
@@ -53,13 +54,21 @@ type DatosSesion = Record<string, unknown> & {
   referencia?: string
   preference_id?: string
   checkout_url?: string
-  payment_id?: string | number
+  payment_id?: string | number | null
   monto?: number
   session_id?: string
   cart_id?: string
   email?: string
   return_url?: string
+  // La escribe solo la conciliación (lib/conciliar-mercadopago.ts) cuando el cliente
+  // pagó una preferencia anterior del mismo carrito.
+  referencia_conciliada?: string | null
 }
+
+// Del cliente sólo aceptamos estos datos al abrir la sesión. Medusa guarda
+// {...datos del cliente, ...datos del proveedor}, así que todo lo que el proveedor
+// decide (payment_id, referencia, monto...) se regresa siempre de forma explícita.
+const DATOS_DEL_CLIENTE = ["cart_id", "email", "return_url", "session_id"] as const
 
 type PagoMP = {
   id: number
@@ -223,7 +232,11 @@ class MercadoPagoProviderService extends AbstractPaymentProvider<Opciones> {
   // ---------- métodos del proveedor ----------
 
   async initiatePayment(input: InitiatePaymentInput): Promise<InitiatePaymentOutput> {
-    const datos = (input.data || {}) as DatosSesion
+    const crudos = (input.data || {}) as DatosSesion
+    const datos: DatosSesion = {}
+    for (const k of DATOS_DEL_CLIENTE) {
+      if (typeof crudos[k] === "string") datos[k] = crudos[k] as string
+    }
     const contexto = (input.context || {}) as Record<string, unknown>
     const sessionId = (datos.session_id as string) || (contexto.idempotency_key as string) || undefined
     const monto = redondear(aNumero(input.amount))
@@ -234,7 +247,8 @@ class MercadoPagoProviderService extends AbstractPaymentProvider<Opciones> {
     return {
       id: nuevos.preference_id as string,
       status: PaymentSessionStatus.PENDING,
-      data: nuevos,
+      // payment_id y referencia_conciliada en null: si el cliente los mandó, no se guardan
+      data: { ...nuevos, payment_id: null, referencia_conciliada: null },
     }
   }
 
@@ -261,6 +275,18 @@ class MercadoPagoProviderService extends AbstractPaymentProvider<Opciones> {
     }
 
     let status = this.estado(pago.status)
+
+    // El pago tiene que ser de ESTA sesión: su external_reference es la que generó el
+    // servidor al crear la preferencia (o la que fijó la conciliación para este carrito).
+    // Sin esto, un payment_id aprobado de otra compra autorizaría cualquier carrito.
+    const ref = String(pago.external_reference || "")
+    const propia = !!ref && (ref === datos.referencia || ref === datos.referencia_conciliada)
+    if (status === PaymentSessionStatus.AUTHORIZED && !propia) {
+      this.logger_?.error(
+        `Mercado Pago: el pago ${pago.id} (referencia ${ref || "vacía"}) no corresponde a esta sesión (${datos.referencia || "sin referencia"})`
+      )
+      status = PaymentSessionStatus.ERROR
+    }
 
     // Defensa extra: el pago debe cubrir el monto del carrito
     if (

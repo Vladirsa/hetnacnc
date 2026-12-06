@@ -3,6 +3,7 @@ import type { IOrderModuleService, MedusaContainer } from "@medusajs/framework/t
 
 import { grantCreditsWorkflow } from "../workflows/grant-credits"
 import { CAMPOS_PAGO, pedidoPagado } from "./pago-pedido"
+import { idTiendaHetna, lineaDeVendedor } from "./vendedor-legitimo"
 
 // Mismo patron que digital-delivery.ts: dos disparadores posibles
 // (order.placed / payment.captured), metadata.creditos_otorgados_en en la
@@ -26,6 +27,7 @@ export async function grantCreditsForOrder(container: MedusaContainer, orderId: 
       "items.title",
       "items.product_id",
       "items.quantity",
+      "items.offer.seller_id",
       ...CAMPOS_PAGO,
     ],
     filters: { id: orderId },
@@ -58,6 +60,22 @@ export async function grantCreditsForOrder(container: MedusaContainer, orderId: 
     filters: { id: productIds },
   })
 
+  // Sólo el taller asignado al paquete (o la tienda HETNA si no tiene) vende créditos:
+  // una oferta de otro taller sobre el mismo producto no acredita nada.
+  const { data: asignaciones } = await query.graph({
+    entity: "product_seller",
+    fields: ["product_id", "seller_id"],
+    filters: { product_id: productIds },
+  })
+  let tiendaId: string | null | undefined
+  const vendedoresDe = async (productId: string): Promise<(string | null)[]> => {
+    const propios = (asignaciones as { product_id?: string; seller_id?: string }[])
+      .filter((a) => a.product_id === productId && a.seller_id)
+      .map((a) => a.seller_id as string)
+    if (propios.length) return propios
+    if (tiendaId === undefined) tiendaId = await idTiendaHetna(container)
+    return [tiendaId]
+  }
   let grantedAny = false
 
   for (const item of order.items || []) {
@@ -70,6 +88,12 @@ export async function grantCreditsForOrder(container: MedusaContainer, orderId: 
     const creditosPorUnidad = Number(metadata.creditos_otorgados)
 
     if (metadata.producto_creditos_3d !== true || !creditosPorUnidad) {
+      continue
+    }
+
+    const vendedores = await vendedoresDe(item.product_id as string)
+    if (!vendedores.some((v) => lineaDeVendedor(item as any, v))) {
+      logger.warn(`[credit-delivery] orden ${order.id}: la línea ${item.id} no es del taller dueño del paquete; no se acreditan créditos`)
       continue
     }
 
