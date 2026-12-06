@@ -2,8 +2,15 @@
 // la red" (/talleres/unete → api/store/talleres-registro). Antes de esta
 // pantalla esos registros sólo llegaban por correo y no había dónde verlos
 // ni darles seguimiento desde el dashboard.
+//
+// Construida con los componentes de Medusa UI (los mismos que usan Pedidos,
+// Productos, etc.) en vez de estilos propios, para que se vea y se sienta
+// igual que el resto del panel — y hereda el tema de marca HETNA
+// (hetna-theme.css) sin necesidad de repetir colores aquí.
 import { useCallback, useEffect, useState } from "react"
-import type { CSSProperties } from "react"
+import { Badge, Button, Container, Heading, StatusBadge, Tabs, Text, toast } from "@medusajs/ui"
+import { Buildings } from "@medusajs/icons"
+import type { RouteConfig } from "@mercurjs/dashboard-sdk"
 
 type Prospecto = {
   id: string
@@ -59,136 +66,119 @@ async function api<T>(ruta: string, cuerpo?: unknown): Promise<T> {
 
 const fecha = (s: string) => new Date(s).toLocaleString("es-MX")
 const soloDigitos = (t?: string) => (t || "").replace(/\D/g, "")
-const C = {
-  borde: "var(--border-base, #e5e5e5)",
-  fondo: "var(--bg-base, #ffffff)",
-  suave: "var(--bg-subtle, #f7f7f5)",
-  texto: "var(--fg-base, #1b1b18)",
-  tenue: "var(--fg-subtle, #6b6a63)",
-  naranja: "#C2560A",
-  rojo: "#b42318",
-  verde: "#1E7B3A",
-}
-const caja: CSSProperties = { background: C.fondo, border: `1px solid ${C.borde}`, borderRadius: 12, padding: 16, marginBottom: 14 }
-const boton = (tipo: "primario" | "normal" | "peligro"): CSSProperties => ({
-  cursor: "pointer",
-  borderRadius: 10,
-  padding: "7px 12px",
-  fontSize: 13,
-  fontWeight: 700,
-  border: tipo === "normal" ? `1px solid ${C.borde}` : "none",
-  background: tipo === "primario" ? C.verde : tipo === "peligro" ? C.rojo : C.fondo,
-  color: tipo === "normal" ? C.texto : "#fff",
-})
 
-const PESTANAS: { v: string; t: string }[] = [
-  { v: "nuevo", t: "Nuevos" },
-  { v: "contactado", t: "Contactados" },
-  { v: "registrado", t: "Ya se registraron" },
-  { v: "descartado", t: "Descartados" },
-  { v: "", t: "Todos" },
+const ESTADOS: { v: Prospecto["estado"] | "todos"; t: string; color: "blue" | "orange" | "green" | "grey" }[] = [
+  { v: "nuevo", t: "Nuevos", color: "blue" },
+  { v: "contactado", t: "Contactados", color: "orange" },
+  { v: "registrado", t: "Ya se registraron", color: "green" },
+  { v: "descartado", t: "Descartados", color: "grey" },
+  { v: "todos", t: "Todos", color: "grey" },
 ]
+const colorDe = (estado: string) => ESTADOS.find((e) => e.v === estado)?.color || "grey"
+const nombreDe = (estado: string) => ESTADOS.find((e) => e.v === estado)?.t.replace(/^Ya se |s$/g, "") || estado
 
 function Tarjeta({ p, alCambiar }: { p: Prospecto; alCambiar: () => void }) {
   const [ocupado, setOcupado] = useState(false)
-  const [msg, setMsg] = useState<string | null>(null)
+  const [detalle, setDetalle] = useState(false)
   const wa = soloDigitos(p.whatsapp)
+  const hayDetalle = !!(p.servicios?.length || p.materiales?.length || p.maquinas || p.capacidad || p.portafolio || p.comentarios || p.fotos.length)
 
   const cambiarEstado = async (estado: string) => {
     setOcupado(true)
-    setMsg(null)
     try {
       await api(`/${p.id}`, { estado })
       alCambiar()
     } catch (e) {
-      setMsg((e as Error).message)
+      toast.error("No se pudo actualizar", { description: (e as Error).message })
     } finally {
       setOcupado(false)
     }
   }
 
   return (
-    <div style={caja}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <strong style={{ fontSize: 15 }}>{p.nombre_taller}</strong>
-          {p.ya_tiene_cuenta && (
-            <span style={{ background: "#E8F5E9", color: C.verde, borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700 }}>
-              Ya creó su cuenta
-            </span>
-          )}
-          {p.perfil && (
-            <span style={{ background: "#FFF1E6", color: C.naranja, borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700 }}>
-              Reclama directorio: {p.perfil}
-            </span>
-          )}
+    <Container className="divide-y p-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-4">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <Heading level="h2">{p.nombre_taller}</Heading>
+          <StatusBadge color={colorDe(p.estado)}>{nombreDe(p.estado)}</StatusBadge>
+          {p.ya_tiene_cuenta && <Badge color="green" size="2xsmall">Ya creó su cuenta</Badge>}
+          {p.perfil && <Badge color="orange" size="2xsmall">Reclama directorio: {p.perfil}</Badge>}
         </div>
-        <span style={{ color: C.tenue, fontSize: 12 }}>Registrado {fecha(p.creado)}</span>
+        <Text size="small" className="text-ui-fg-subtle">Registrado {fecha(p.creado)}</Text>
       </div>
 
-      <div style={{ marginTop: 8, fontSize: 13, color: C.tenue }}>
-        Contacto: <strong style={{ color: C.texto }}>{p.contacto || "—"}</strong> ·{" "}
-        <a href={`mailto:${p.email}`} style={{ color: C.naranja }}>{p.email}</a>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-6 py-4">
+        <Text size="small" className="text-ui-fg-subtle">
+          Contacto: <span className="text-ui-fg-base font-medium">{p.contacto || "—"}</span>
+        </Text>
+        <a href={`mailto:${p.email}`} className="text-ui-fg-interactive hover:text-ui-fg-interactive-hover txt-compact-small">{p.email}</a>
         {wa && (
-          <>
-            {" · "}
-            <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" style={{ color: C.naranja }}>
-              WhatsApp {p.whatsapp}
-            </a>
-          </>
+          <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" className="text-ui-fg-interactive hover:text-ui-fg-interactive-hover txt-compact-small">
+            WhatsApp {p.whatsapp}
+          </a>
         )}
-        {(p.ciudad || p.estado_mx) && <> · {[p.ciudad, p.estado_mx].filter(Boolean).join(", ")}</>}
+        {(p.ciudad || p.estado_mx) && (
+          <Text size="small" className="text-ui-fg-subtle">{[p.ciudad, p.estado_mx].filter(Boolean).join(", ")}</Text>
+        )}
       </div>
 
-      <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
-        {!!p.servicios?.length && <span><span style={{ color: C.tenue }}>Servicios:</span> {p.servicios.join(", ")}</span>}
-        {!!p.materiales?.length && <span><span style={{ color: C.tenue }}>Materiales:</span> {p.materiales.join(", ")}</span>}
-        {p.maquinas && <span><span style={{ color: C.tenue }}>Máquinas:</span> {p.maquinas}</span>}
-        {p.capacidad && <span><span style={{ color: C.tenue }}>Capacidad:</span> {p.capacidad}</span>}
-        {p.portafolio && (
-          <span>
-            <span style={{ color: C.tenue }}>Portafolio:</span>{" "}
-            <a href={p.portafolio} target="_blank" rel="noreferrer" style={{ color: C.naranja }}>{p.portafolio}</a>
-          </span>
-        )}
-        {p.comentarios && <span style={{ whiteSpace: "pre-line" }}><span style={{ color: C.tenue }}>Comentarios:</span> {p.comentarios}</span>}
-        {p.origen && <span style={{ color: C.tenue }}>Origen: {p.origen}</span>}
-      </div>
-
-      {p.fotos.length > 0 && (
-        <div style={{ marginTop: 10, fontSize: 13 }}>
-          <span style={{ color: C.tenue }}>Fotos </span>
-          <span style={{ color: C.tenue }}>(liga de 1 hora):</span>{" "}
-          {p.fotos.map((f, i) => (
-            <span key={i}>
-              {f.url ? <a href={f.url} target="_blank" rel="noreferrer" style={{ color: C.naranja }}>⬇ {f.nombre}</a> : `${f.nombre} (no disponible)`}
-              {i < p.fotos.length - 1 ? " · " : ""}
-            </span>
-          ))}
-        </div>
+      {hayDetalle && (
+        <>
+          <div className="px-6 py-4">
+            <Button variant="transparent" size="small" onClick={() => setDetalle((v) => !v)} className="text-ui-fg-interactive">
+              {detalle ? "Ocultar detalles ↑" : "Ver servicios, máquinas y fotos ↓"}
+            </Button>
+          </div>
+          {detalle && (
+            <div className="flex flex-col gap-2 px-6 py-4">
+              {!!p.servicios?.length && <Text size="small"><span className="text-ui-fg-subtle">Servicios:</span> {p.servicios.join(", ")}</Text>}
+              {!!p.materiales?.length && <Text size="small"><span className="text-ui-fg-subtle">Materiales:</span> {p.materiales.join(", ")}</Text>}
+              {p.maquinas && <Text size="small"><span className="text-ui-fg-subtle">Máquinas:</span> {p.maquinas}</Text>}
+              {p.capacidad && <Text size="small"><span className="text-ui-fg-subtle">Capacidad:</span> {p.capacidad}</Text>}
+              {p.portafolio && (
+                <Text size="small">
+                  <span className="text-ui-fg-subtle">Portafolio:</span>{" "}
+                  <a href={p.portafolio} target="_blank" rel="noreferrer" className="text-ui-fg-interactive hover:text-ui-fg-interactive-hover">{p.portafolio}</a>
+                </Text>
+              )}
+              {p.comentarios && <Text size="small" className="whitespace-pre-line"><span className="text-ui-fg-subtle">Comentarios:</span> {p.comentarios}</Text>}
+              {p.origen && <Text size="small" className="text-ui-fg-subtle">Origen: {p.origen}</Text>}
+              {p.fotos.length > 0 && (
+                <Text size="small">
+                  <span className="text-ui-fg-subtle">Fotos (liga de 1 hora):</span>{" "}
+                  {p.fotos.map((f, i) => (
+                    <span key={i}>
+                      {f.url ? <a href={f.url} target="_blank" rel="noreferrer" className="text-ui-fg-interactive hover:text-ui-fg-interactive-hover">⬇ {f.nombre}</a> : `${f.nombre} (no disponible)`}
+                      {i < p.fotos.length - 1 ? " · " : ""}
+                    </span>
+                  ))}
+                </Text>
+              )}
+            </div>
+          )}
+        </>
       )}
 
-      <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      <div className="flex flex-wrap gap-2 px-6 py-4">
         {p.estado !== "contactado" && (
-          <button type="button" disabled={ocupado} style={boton("normal")} onClick={() => cambiarEstado("contactado")}>Marcar contactado</button>
+          <Button variant="secondary" size="small" disabled={ocupado} onClick={() => cambiarEstado("contactado")}>Marcar contactado</Button>
         )}
         {p.estado !== "registrado" && (
-          <button type="button" disabled={ocupado} style={boton("primario")} onClick={() => cambiarEstado("registrado")}>Marcar registrado</button>
+          <Button variant="primary" size="small" disabled={ocupado} onClick={() => cambiarEstado("registrado")}>Marcar registrado</Button>
         )}
         {p.estado !== "descartado" && (
-          <button type="button" disabled={ocupado} style={boton("peligro")} onClick={() => cambiarEstado("descartado")}>Descartar</button>
+          <Button variant="danger" size="small" disabled={ocupado} onClick={() => cambiarEstado("descartado")}>Descartar</Button>
         )}
         {p.estado !== "nuevo" && (
-          <button type="button" disabled={ocupado} style={boton("normal")} onClick={() => cambiarEstado("nuevo")}>Regresar a nuevo</button>
+          <Button variant="secondary" size="small" disabled={ocupado} onClick={() => cambiarEstado("nuevo")}>Regresar a nuevo</Button>
         )}
-        {msg && <span style={{ color: C.rojo, fontSize: 13 }}>{msg}</span>}
       </div>
-    </div>
+    </Container>
   )
 }
 
 export default function TalleresNuevosPage() {
-  const [estado, setEstado] = useState("nuevo")
+  const [estado, setEstado] = useState<string>("nuevo")
   const [lista, setLista] = useState<Prospecto[] | null>(null)
   const [totales, setTotales] = useState<Record<string, number>>({})
   const [error, setError] = useState("")
@@ -196,7 +186,8 @@ export default function TalleresNuevosPage() {
   const cargar = useCallback(async () => {
     setError("")
     try {
-      const d = await api<{ prospectos: Prospecto[]; totales: Record<string, number> }>(estado ? `?estado=${estado}` : "")
+      const filtro = estado === "todos" ? "" : estado
+      const d = await api<{ prospectos: Prospecto[]; totales: Record<string, number> }>(filtro ? `?estado=${filtro}` : "")
       setLista(d.prospectos)
       setTotales(d.totales || {})
     } catch (e) {
@@ -210,45 +201,43 @@ export default function TalleresNuevosPage() {
   }, [cargar])
 
   return (
-    <div style={{ padding: 16, maxWidth: 1000, color: C.texto }}>
-      <h1 style={{ fontSize: 22, fontWeight: 800, margin: "0 0 4px" }}>Talleres nuevos</h1>
-      <p style={{ color: C.tenue, margin: "0 0 14px", fontSize: 14 }}>
-        Talleres que llenaron el formulario "Únete a la red" en el sitio. Todavía no tienen cuenta en el panel de taller — contáctalos
-        para que la creen, o márcalos como ya registrados en cuanto veas que lo hicieron.
-      </p>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
-        {PESTANAS.map((e) => (
-          <button
-            key={e.v}
-            type="button"
-            onClick={() => setEstado(e.v)}
-            style={{
-              cursor: "pointer", borderRadius: 999, padding: "6px 12px", fontSize: 13, fontWeight: 600, border: "none",
-              background: estado === e.v ? "#142033" : C.suave, color: estado === e.v ? "#fff" : C.texto,
-            }}
-          >
-            {e.t}{e.v && totales[e.v] ? ` (${totales[e.v]})` : ""}
-          </button>
-        ))}
+    <Container className="divide-y p-0">
+      <div className="flex flex-col gap-y-1 px-6 py-4">
+        <Heading level="h1">Talleres nuevos</Heading>
+        <Text size="small" className="text-ui-fg-subtle">
+          Talleres que llenaron el formulario "Únete a la red" en el sitio. Todavía no tienen cuenta en el panel de taller — contáctalos
+          para que la creen, o márcalos como ya registrados en cuanto veas que lo hicieron.
+        </Text>
       </div>
-      {error ? (
-        <p style={{ color: C.rojo }}>{error}</p>
-      ) : !lista ? (
-        <p style={{ color: C.tenue }}>Cargando…</p>
-      ) : lista.length === 0 ? (
-        <p style={{ color: C.tenue }}>No hay registros en esta lista.</p>
-      ) : (
-        lista.map((p) => <Tarjeta key={p.id} p={p} alCambiar={() => void cargar()} />)
-      )}
-    </div>
+
+      <div className="px-6 py-4">
+        <Tabs value={estado} onValueChange={setEstado}>
+          <Tabs.List>
+            {ESTADOS.map((e) => (
+              <Tabs.Trigger key={e.v} value={e.v}>
+                {e.t}{e.v !== "todos" && totales[e.v] ? ` (${totales[e.v]})` : ""}
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
+        </Tabs>
+      </div>
+
+      <div className="flex flex-col gap-y-3 bg-ui-bg-subtle px-6 py-4">
+        {error ? (
+          <Text className="text-ui-fg-error">{error}</Text>
+        ) : !lista ? (
+          <Text size="small" className="text-ui-fg-subtle">Cargando…</Text>
+        ) : lista.length === 0 ? (
+          <Text size="small" className="text-ui-fg-subtle">No hay registros en esta lista.</Text>
+        ) : (
+          lista.map((p) => <Tarjeta key={p.id} p={p} alCambiar={() => void cargar()} />)
+        )}
+      </div>
+    </Container>
   )
 }
 
-export const config = {
+export const config: RouteConfig = {
   label: "Talleres nuevos",
-  icon: () => (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6" />
-    </svg>
-  ),
+  icon: Buildings,
 }
