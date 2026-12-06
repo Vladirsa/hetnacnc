@@ -11,13 +11,24 @@
 // (GET /admin/hetna-categorias-vacias).
 import { sdk } from "@/lib/client"
 import { esCategoriaServicio } from "@/components/hetna/servicios/ServicioCategoria"
+import { memoConVigencia } from "@/lib/hetna/memo-vigencia"
 
 type Cat = { id: string; handle: string; category_children?: Cat[] | null }
 // El cliente de Medusa no trae tipos para estas consultas (igual que en lib/seo/mapa-sitio)
 const tienda = () => (sdk as unknown as { store: Record<string, { query: (p: unknown) => Promise<unknown> }> }).store
 
 /** Ids de las categorías que tienen asignado al menos un producto publicado. */
-export async function categoriasConProductos(): Promise<Set<string> | null> {
+// Copia en memoria de 5 min (renovada por detrás hasta 30): el encabezado de
+// cada página la pide, y sin copia cada borrado de caché de productos hacía
+// que el siguiente visitante esperara hasta 10 lecturas del catálogo.
+const conProductosGuardados = memoConVigencia(() => leerCategoriasConProductos(), {
+  fresco: 5 * 60_000,
+  maximo: 30 * 60_000,
+  guardarSi: (v) => v !== null,
+})
+export const categoriasConProductos = (): Promise<Set<string> | null> => conProductosGuardados("todas")
+
+async function leerCategoriasConProductos(): Promise<Set<string> | null> {
   try {
     const ids = new Set<string>()
     for (let offset = 0; offset < 2000; offset += 200) {
