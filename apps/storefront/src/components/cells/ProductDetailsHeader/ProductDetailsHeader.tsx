@@ -382,11 +382,15 @@ export const ProductDetailsHeader = ({
 
       {/* Ancla del bloque de compra: la barra fija del celular lleva aquí */}
       <div id="compra-principal" className="scroll-mt-24" />
-      {!esGratis && hayOferta && (
+      {/* Una sola barra fija: en la compra normal ya está la de "Comprar ahora"
+          (más abajo, compra directo). Antes salían las dos encimadas y la de
+          abajo tapaba el menú inferior y cortaba "Comprar" (prueba con 20
+          celulares, dic 2026). Ésta queda sólo para taller propio y créditos. */}
+      {!esGratis && hayOferta && (compraPropia || esCreditos) && (
         <BarraCompraFija
           titulo={product.title || ""}
           precio={precioTexto(offerAmount as number)}
-          accion={compraPropia ? "Elegir taller" : esCreditos ? "Comprar créditos" : "Comprar"}
+          accion={compraPropia ? "Elegir taller" : "Comprar créditos"}
         />
       )}
 
@@ -624,7 +628,11 @@ export const ProductDetailsHeader = ({
         </button>
       </div>
       {botonesFuera && !noSePuedeComprar && (
-        <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-t border-[#E7E4DC] bg-white/95 px-4 py-3 shadow-[0_-8px_24px_-12px_rgba(20,32,51,0.35)] backdrop-blur lg:hidden">
+        <div
+          className="fixed inset-x-0 z-30 flex items-center gap-3 border-t border-[#E7E4DC] bg-white/95 px-4 py-2.5 shadow-[0_-8px_24px_-12px_rgba(20,32,51,0.35)] backdrop-blur md:hidden"
+          // Encima del menú inferior del celular (58 px), no sobre él
+          style={{ bottom: "calc(58px + env(safe-area-inset-bottom))" }}
+        >
           <div className="min-w-0 flex-1">
             <p className="m-0 truncate text-[12.5px] text-[#6B6A63]"><T>{product.title}</T></p>
             {typeof offerAmount === "number" && (

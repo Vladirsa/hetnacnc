@@ -42,8 +42,9 @@ const MODALIDADES: { valor: string; titulo: string; texto: string }[] = [
 export function PrivacidadSolicitud({ dirigida, servicio, material, estado }: { dirigida: boolean; servicio?: string; material?: string; estado?: string }) {
   const [modalidad, setModalidad] = useState("publica")
   const [p, setP] = useState<Record<string, string>>(INICIAL)
-  // Marcada de inicio: el anuncio trae más talleres (y altas nuevas). Quien no quiere, la desmarca.
-  const [redes, setRedes] = useState(true)
+  // Desmarcada de inicio: difundir es consentimiento expreso (LFPDPPP). En la
+  // prueba con 20 celulares (dic 2026) verla ya marcada fue lo que más desconfianza dio.
+  const [redes, setRedes] = useState(false)
   const [abierto, setAbierto] = useState(false)
   // Fase 3: privada, restringida y "sólo verificados" son de la Membresía Empresarial
   const [miembro, setMiembro] = useState(false)

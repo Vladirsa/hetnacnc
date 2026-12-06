@@ -62,3 +62,19 @@ export const ACCESOS_RAPIDOS: EnlaceMenu[] = [
   { texto: "Precio al instante", href: "/cotizar/corte-laser", detalle: "Láser, router, plasma y 3D" },
   { texto: "Calculadora CNC", href: "/calculadora-cnc", detalle: "Avance y RPM" },
 ]
+
+// Ayuda y pedidos (prueba con 20 celulares, dic 2026): el menú no tenía Ayuda
+// ni Contacto y estaban sólo en el pie, a ~9,000 px. Lupita, Marisol y Gaby
+// casi se van por eso. Va en el menú de celular, con WhatsApp aparte.
+export const AYUDA: EnlaceMenu[] = [
+  { texto: "Rastrear mi pedido", href: "/user/orders" },
+  { texto: "Devoluciones", href: "/devoluciones" },
+  { texto: "Envíos", href: "/servicios/envios-hetna" },
+  { texto: "Preguntas frecuentes", href: "/preguntas-frecuentes" },
+  { texto: "Contacto", href: "/contacto" },
+]
+
+// WhatsApp con el mensaje ya escrito: el chat en blanco no dice de dónde viene
+// ni qué preguntar.
+export const whatsappConTexto = (numero: string, texto: string) =>
+  `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`

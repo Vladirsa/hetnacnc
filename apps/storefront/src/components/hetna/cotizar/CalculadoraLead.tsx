@@ -14,6 +14,8 @@ import { nuevoEventoEstimado, trackEstimadoInstantaneo } from "@/lib/analytics/e
 import { permiteRastreo } from "@/lib/hetna/consentimiento"
 import { acabadosReferencia, cotizarLead, precioEnVivo, type AcabadoReferencia, type CotizarLeadInput, type PrecioEnVivo } from "@/lib/cotizar/acciones"
 import { mandarAFabricar } from "@/lib/generador/aCotizador"
+import { EMPRESA } from "@/lib/hetna/empresa"
+import { whatsappConTexto } from "@/lib/hetna/navegacion"
 
 type Props = {
   servicio: CotizarLeadInput["servicio"]
@@ -389,6 +391,22 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
       >
         <T>{estado.paso === "cargando" ? "Calculando…" : vivo ? "Recibir mi estimado y pedir precio formal" : "Ver mi precio"}</T>
       </button>
+      {/* Para quien prefiere no llenar formularios: el mensaje ya trae el servicio
+          y las medidas que capturó (prueba con 20 celulares, dic 2026). */}
+      <a
+        href={whatsappConTexto(
+          EMPRESA.whatsapp,
+          `Hola HETNA CNC, quiero cotizar ${tituloServicio.toLowerCase()}` +
+            (medidas.ancho && medidas.largo ? ` de ${medidas.ancho} x ${medidas.largo} cm` : "") +
+            (pieza ? ` (tengo el archivo ${pieza.nombre})` : "") +
+            "."
+        )}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center justify-center gap-2 rounded-[10px] border border-[#1FA855] px-5 py-3 text-[15px] font-semibold text-[#137A3D]"
+      >
+        <T>Prefiero cotizar por WhatsApp</T>
+      </a>
     </form>
   )
 }

@@ -125,9 +125,13 @@ export default async function UneteTallerPage() {
           </div>
         </section>
 
-        <ComparativaComisiones />
-
-        <LoQueDebesSaber />
+        {/* El ancla vive aquí y no dentro de la tabla: si las tarifas no cargan,
+            la tabla no sale y "✓ Comisión más baja…" no bajaba a ningún lado. Así
+            cae en la tabla o, sin ella, en "Lo que debes saber" (comisión y pagos). */}
+        <div id="comisiones" className="scroll-mt-24">
+          <ComparativaComisiones />
+          <LoQueDebesSaber />
+        </div>
 
         <PasosTaller />
         <BeneficiosTaller />

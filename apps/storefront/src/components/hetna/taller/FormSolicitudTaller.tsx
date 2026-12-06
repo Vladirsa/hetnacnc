@@ -120,7 +120,8 @@ export default function FormSolicitudTaller({
   const [eligeHetna, setEligeHetna] = useState(false)
   // Alta rápida con número de afiliado: sólo se ofrece sin sesión
   const [conSesion, setConSesion] = useState(true)
-  const [crearCuenta, setCrearCuenta] = useState(true)
+  // Desmarcada: el formulario promete "Sin registro"; quien quiere la cuenta la marca.
+  const [crearCuenta, setCrearCuenta] = useState(false)
   const [afiliacion, setAfiliacion] = useState<AfiliacionNueva | null>(null)
   useEffect(() => {
     haySesionCliente().then(setConSesion).catch(() => setConSesion(false))

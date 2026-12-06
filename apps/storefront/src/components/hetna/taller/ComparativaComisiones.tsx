@@ -51,7 +51,7 @@ export async function ComparativaComisiones() {
     },
   ]
   return (
-    <section className="mt-12" id="comisiones">
+    <section className="mt-12">
       <h2 className="text-2xl font-extrabold text-[#142033] sm:text-3xl"><TS>Cuánto te queda de cada venta</TS></h2>
       <p className="mt-1 text-[#6B675C]"><TS>Ejemplo con una venta de</TS> {pesos(VENTA)} <TS>MXN.</TS></p>
       <div className="mt-4 overflow-hidden rounded-2xl border border-[#E7E4DC] bg-white">
