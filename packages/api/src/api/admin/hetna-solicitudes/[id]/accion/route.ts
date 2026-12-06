@@ -8,6 +8,12 @@
 //       interna = la nota sólo la ve HETNA: no sale en la liga del cliente ni en su correo.
 //       A "enviada_talleres" desde la revisión = aprobar (avisa a los talleres).
 //   { accion: "nota", nota, interna? }         → sólo anota en el historial
+//   { accion: "quitar_archivo", clave }        → quita un archivo de trabajo.archivos (por
+//                                                ejemplo, uno que llegó por WhatsApp y se pegó
+//                                                a la solicitud equivocada — ver
+//                                                lib/solicitud-archivo-whatsapp). No borra el
+//                                                archivo del almacenamiento, sólo lo
+//                                                desvincula de esta solicitud.
 //   { accion: "difundir_redes" }               → anuncio en redes y Telegram (Social Hub) para
 //                                                que más talleres se registren y coticen. Para
 //                                                las que el cliente no marcó la casilla: HETNA
@@ -27,7 +33,7 @@ import { ETAPAS, type Etapa, anotar, asegurarSeguimiento, cambiarEtapa, etapaDe 
 import { propuestaElegida } from "../../../../../lib/licitacion-cobro"
 import { avisarLiquidacion } from "../../../../../lib/liquidacion-aviso"
 
-type Body = { accion?: string; etapa?: string; nota?: string; interna?: boolean; decision?: string }
+type Body = { accion?: string; etapa?: string; nota?: string; interna?: boolean; decision?: string; clave?: string }
 
 const DECISION: Record<string, string> = {
   liberar: "HETNA resolvió el problema a favor del taller: se le libera el pago.",
@@ -114,6 +120,17 @@ export const POST = async (req: AuthenticatedMedusaRequest<Body>, res: MedusaRes
     case "nota": {
       if (!nota) return res.status(400).json({ message: "Escribe la nota." })
       await anotar(knex, s.id, "hetna", nota, !b.interna)
+      return res.json({ ok: true })
+    }
+    case "quitar_archivo": {
+      const clave = String(b.clave || "")
+      if (!clave) return res.status(400).json({ message: "Falta decir cuál archivo." })
+      const archivos: any[] = Array.isArray(s.trabajo?.archivos) ? s.trabajo.archivos : []
+      const quitado = archivos.find((a) => a.clave === clave)
+      if (!quitado) return res.status(404).json({ message: "Ese archivo ya no está en la solicitud." })
+      const trabajo = { ...(s.trabajo || {}), archivos: archivos.filter((a) => a.clave !== clave) }
+      await knex(T_SOLICITUD).where({ id: s.id }).update({ trabajo: JSON.stringify(trabajo), updated_at: knex.fn.now() })
+      await anotar(knex, s.id, "hetna", `HETNA quitó de esta solicitud el archivo «${quitado.nombre}» (se había pegado por error, no era del cliente).`, false)
       return res.json({ ok: true })
     }
     case "resolver_disputa": {

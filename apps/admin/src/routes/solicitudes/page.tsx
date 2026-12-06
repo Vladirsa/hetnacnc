@@ -36,7 +36,7 @@ type Solicitud = {
   liga_cliente: string
 }
 type Detalle = {
-  archivos: { nombre: string; tamano: number; url: string | null }[]
+  archivos: { clave: string; nombre: string; tamano: number; url: string | null }[]
   archivos_borrados_en?: string | null
   accesos?: { fecha: string; archivo: string; quien: string; actor: string; accion: string; ip: string | null }[]
   eventos: { fecha: string; etapa: string | null; etapa_nombre: string | null; actor: string; nota: string | null; visible_cliente: boolean }[]
@@ -302,7 +302,20 @@ function Tarjeta({ s, alCambiar }: { s: Solicitud; alCambiar: () => void }) {
                 <div style={{ marginBottom: 12, fontSize: 13 }}>
                   <strong>Archivos</strong> <span style={{ color: C.tenue }}>(ligas de 1 hora; tu descarga queda registrada y el cliente la ve)</span>
                   {det.archivos.map((a, i) => (
-                    <div key={i}>{a.url ? <a href={a.url} target="_blank" rel="noreferrer" style={{ color: C.naranja }}>⬇ {a.nombre}</a> : `${a.nombre} (no disponible)`}</div>
+                    <div key={i} style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      {a.url ? <a href={a.url} target="_blank" rel="noreferrer" style={{ color: C.naranja }}>⬇ {a.nombre}</a> : <span>{a.nombre} (no disponible)</span>}
+                      <button
+                        type="button"
+                        disabled={ocupado}
+                        style={{ background: "none", border: "none", color: C.tenue, fontSize: 12, cursor: "pointer", textDecoration: "underline", padding: 0 }}
+                        onClick={() => {
+                          if (!window.confirm(`¿Quitar «${a.nombre}» de esta solicitud? No se borra el archivo, sólo se desvincula de aquí (por ejemplo, si se pegó por error).`)) return
+                          accion({ accion: "quitar_archivo", clave: a.clave }, "Archivo quitado.", () => {})
+                        }}
+                      >
+                        Quitar
+                      </button>
+                    </div>
                   ))}
                 </div>
               )}
