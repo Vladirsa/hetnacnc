@@ -33,6 +33,7 @@ const QUE_CNC: { oficio: string; usa: string }[] = [
   { oficio: "Tallador y artesano", usa: "Desbaste en router para terminar a mano, relieves y grabados" },
   { oficio: "Albañil y cantero", usa: "Plantillas, letreros y celosías decorativas para obra" },
   { oficio: "Maquinista", usa: "Piezas que salen más rápido en CNC y diseños CAD/CAM" },
+  { oficio: "Diseñador gráfico", usa: "Tus vectores se vuelven piezas: logos, letreros y patrones cortados o grabados" },
 ]
 
 export default async function ArtesanosPage() {

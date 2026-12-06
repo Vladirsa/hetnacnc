@@ -29,6 +29,7 @@ export const OFICIOS = [
   "Platero u orfebre",
   "Tapicero",
   "Hojalatero",
+  "Diseñador gráfico",
 ] as const
 
 /** Servicios de oficio que un cliente puede pedir en una solicitud. */
@@ -42,6 +43,7 @@ export const SERVICIOS_OFICIO = [
   "Cantería",
   "Tapicería",
   "Artesanías por encargo",
+  "Diseño gráfico y vectores",
 ] as const
 
 export function leerOficios(v: unknown): string[] {
