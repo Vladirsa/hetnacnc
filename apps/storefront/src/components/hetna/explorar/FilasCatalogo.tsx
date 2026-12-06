@@ -17,7 +17,7 @@ const POR_FILA = 5
 function Encabezado({ titulo, n, href, ver }: { titulo: string; n: number; href: string; ver: string }) {
   return (
     <div className="mb-4 mt-10 flex items-end justify-between gap-3">
-      <h2 className="font-display m-0 text-[24px] font-bold uppercase leading-none text-[#142033] sm:text-[30px]">
+      <h2 className="font-display m-0 text-[22px] font-bold leading-tight tracking-[-0.01em] text-[#142033] sm:text-[26px]">
         <TS>{titulo}</TS> <span className="ml-1 align-middle font-mono text-[13px] font-normal text-[#6B6A63]"><TS>{n}</TS></span>
       </h2>
       <LocalizedClientLink href={href} className="shrink-0 text-[14px] font-bold text-[#B34D07] hover:underline">

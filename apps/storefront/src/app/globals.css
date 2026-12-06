@@ -289,3 +289,26 @@ body { background: #FAF9F6; }
     scroll-behavior: auto !important;
   }
 }
+
+/* Barras translúcidas del encabezado (diseño parte 3, reglas de Apple: un
+   material por el que se ve pasar el contenido). El desenfoque va en una capa
+   ::before y NO en la barra: backdrop-filter en la barra encerraría dentro de
+   ella al menú de celular y a los buscadores, que son position: fixed. La barra
+   debe tener position y z-index (forma su propio contexto). */
+.barra-translucida::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: rgba(255, 255, 255, 0.86);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+}
+/* Quien pidió menos transparencia en su sistema las ve sólidas */
+@media (prefers-reduced-transparency: reduce) {
+  .barra-translucida::before {
+    background-color: #fff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

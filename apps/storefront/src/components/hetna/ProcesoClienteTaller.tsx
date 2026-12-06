@@ -106,7 +106,7 @@ export default function ProcesoClienteTaller() {
   return (
     <section className="px-4 lg:px-16 py-10 md:py-14">
       <div className="mx-auto mb-8 max-w-[760px] text-center">
-        <h2 className="text-[34px] md:text-[48px] font-extrabold leading-[1.05] text-[#142033]">
+        <h2 className="text-[24px] md:text-[30px] font-extrabold leading-[1.1] tracking-[-0.015em] text-[#142033]">
           <TS>Nuestro</TS> <span className="text-[#C2560A]"><TS>proceso</TS></span>
         </h2>
         <p className="mt-3 text-[15px] md:text-[17px] text-[#6B6A63]">
