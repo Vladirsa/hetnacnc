@@ -129,7 +129,14 @@ async function Resultados({ q }: { q: string }) {
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={m.miniatura} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover transition group-hover:scale-[1.03]" />
                 ) : (
-                  <div className="grid h-full place-items-center text-[13px] text-[#6B6A63]"><TS>Sin vista previa</TS></div>
+                  // portada de HETNA si no hay miniatura (hoy, Sketchfab: no permite usar las suyas en un sitio comercial sin permiso)
+                  <div className="flex h-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#142033] to-[#2F4A70] text-white/90">
+                    <svg viewBox="0 0 24 24" className="h-10 w-10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 2.8 20 7.2v9.6L12 21.2 4 16.8V7.2L12 2.8Z" />
+                      <path d="M4 7.2 12 11.6l8-4.4M12 11.6v9.6" />
+                    </svg>
+                    <span className="text-[12.5px] font-semibold"><TS>{`Ver en ${m.fuente}`}</TS> <span aria-hidden="true">↗</span></span>
+                  </div>
                 )}
               </div>
               <div className="p-3 pb-1">

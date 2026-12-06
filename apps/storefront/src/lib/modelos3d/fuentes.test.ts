@@ -36,19 +36,18 @@ const POLY = {
   modified_thermos: { name: "Thermos", categories: ["props"], tags: ["survival gear", "bottle"], authors: { X: "All" } },
 }
 
-test("Sketchfab: lee título, autor, licencia y miniatura; descarta ligas e imágenes de otros dominios", () => {
+test("Sketchfab: lee título, autor y licencia, sin miniatura; descarta ligas de otros dominios", () => {
   const m = leerSketchfab(SKETCHFAB)
   assert.equal(m.length, 2)
   assert.equal(m[0].titulo, "15 - Engrane Diente Exterior")
   assert.equal(m[0].autor, "Ing. Gerardo Huerta Bringas")
   assert.equal(m[0].licencia, "CC Attribution")
   assert.equal(m[0].comercial, true)
-  assert.match(m[0].miniatura!, /^https:\/\/media\.sketchfab\.com\//)
+  assert.equal(m[0].miniatura, null) // sin miniaturas de Sketchfab (sus términos)
   assert.equal(m[1].comercial, false) // NonCommercial
-  assert.equal(m[1].miniatura, null) // imagen fuera de media.sketchfab.com
   assert.deepEqual(leerSketchfab({ nada: 1 }), [])
-  // una miniatura vacía no tira los demás resultados
-  assert.equal(leerSketchfab({ results: [{ ...SKETCHFAB.results[0], thumbnails: { images: [null, { width: 256, url: SKETCHFAB.results[0].thumbnails!.images[0].url }] } }] }).length, 1)
+  // aunque llegue una miniatura válida de Sketchfab, no se usa (sus términos)
+  assert.ok(leerSketchfab(SKETCHFAB).every((x) => x.miniatura === null))
 })
 
 test("Poly Haven: filtra por nombre y etiquetas, CC0 y página pública", () => {
