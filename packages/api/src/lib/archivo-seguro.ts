@@ -243,6 +243,8 @@ export async function asegurarSubidas(knex: any) {
 const PREFIJOS_PRIVADOS = [
   "solicitudes/", "propuestas/", "avances/", "guias/", "facturas/", "certificaciones/", "cloud/",
   "contratos/", "cotizaciones-pdf/", "escaneos3d/", "pruebas/", "verificacion", "talleres/", "envios/",
+  // Fotos/STL de Escanear, audios de WhatsApp y textos de personalización: son de clientes
+  "escanear/", "whatsapp/", "personalizacion/",
 ]
 export function llaveDeProductoValida(llave: unknown): llave is string {
   if (typeof llave !== "string" || !llave || llave.length > 500) return false

@@ -7,6 +7,7 @@
 // y se guarda como HTML. Los artículos que ya existen se editan en HTML.
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { CSSProperties } from "react"
+import { htmlArticulo } from "../../lib/html-seguro"
 
 type Articulo = {
   id: string
@@ -254,7 +255,7 @@ function Editor({ inicial, alSalir }: { inicial: Borrador; alSalir: (guardado: b
         />
         <div style={{ ...campo, minHeight: 420, overflow: "auto", background: C.suave, lineHeight: 1.6 }}>
           <div style={{ fontSize: 12, color: C.tenue, marginBottom: 6 }}>Vista previa</div>
-          <div dangerouslySetInnerHTML={{ __html: html || "<p style='color:#999'>Aquí se ve cómo queda.</p>" }} />
+          <div dangerouslySetInnerHTML={{ __html: htmlArticulo(html) || "<p style='color:#999'>Aquí se ve cómo queda.</p>" }} />
         </div>
       </div>
 
@@ -349,7 +350,7 @@ export default function BlogPage() {
           <p style={{ color: C.tenue, fontSize: 13, margin: 0 }}>{nombreSeccion(leyendo.categoria)} · {leyendo.excerpt}</p>
           {leyendo.cover_image_url && <img src={leyendo.cover_image_url} alt="" style={{ maxWidth: "100%", borderRadius: 8, marginTop: 10 }} />}
           {/* el HTML lo arma el servidor escapando todo lo que escribió el taller (lib/blog-instructores.ts) */}
-          <div style={{ ...campo, marginTop: 10, background: C.suave, lineHeight: 1.6 }} dangerouslySetInnerHTML={{ __html: leyendo.content_html }} />
+          <div style={{ ...campo, marginTop: 10, background: C.suave, lineHeight: 1.6 }} dangerouslySetInnerHTML={{ __html: htmlArticulo(leyendo.content_html) }} />
           <p style={{ fontSize: 12.5, color: C.tenue }}>El contenido lo corrige el instructor desde su panel. Si algo no va, recházalo y dile qué cambiar.</p>
           {leyendo.revision === "pendiente" && (
             <div style={{ display: "flex", gap: 8 }}>

@@ -22,6 +22,9 @@ export const LLAVES_PRODUCTO_PROTEGIDAS = [
   // taller podría venderlo sin pedir el nombre (gancho de ofertas y carrito); la herramienta, la liga
   "personalizado_laser",
   "herramienta_url",
+  // Ficha de máquina: el sello «Fabricado en México verificado», la ficha aprobada y creado_por
+  // los pone HETNA al revisar (lib/maquinas/revision.ts); el taller edita por vendor/hetna-maquinas
+  "maquina",
 ]
 
 type Meta = Record<string, unknown>

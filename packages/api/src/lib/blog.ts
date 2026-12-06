@@ -1,3 +1,4 @@
+import { htmlArticulo } from "./html-seguro"
 // Blog del foro: artículos y guías (módulo learning, modelo learning_article).
 // Las rutas /admin/hetna-blog (escribir) y /store/blog (leer) usan esto.
 import type { MedusaContainer } from "@medusajs/framework/types"
@@ -40,7 +41,7 @@ export function leerArticulo(b: Entrada, parcial = false): { datos?: Record<stri
   if (!parcial && contenido.trim().length < 50) return { error: "El artículo está muy corto." }
   const datos: Record<string, unknown> = {}
   if (titulo) datos.title = titulo
-  if (contenido) datos.content_html = contenido
+  if (contenido) datos.content_html = htmlArticulo(contenido)
   const slug = slugDe(texto(b.slug, 120) || titulo)
   if (slug) datos.slug = slug
   if ("excerpt" in b || !parcial) datos.excerpt = texto(b.excerpt, 400) || titulo

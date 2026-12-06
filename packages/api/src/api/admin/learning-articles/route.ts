@@ -1,3 +1,4 @@
+import { htmlArticulo } from "../../../lib/html-seguro"
 import {
   AuthenticatedMedusaRequest,
   MedusaResponse,
@@ -45,6 +46,7 @@ export const POST = async (
   const { result } = await createLearningArticleWorkflow(req.scope).run({
     input: {
       ...rest,
+      ...(typeof rest.content_html === "string" ? { content_html: htmlArticulo(rest.content_html) } : {}),
       published_at: published === false ? null : new Date().toISOString(),
     },
   })
