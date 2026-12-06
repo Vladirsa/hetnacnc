@@ -199,6 +199,13 @@ export async function licitacionGobierno(knex: any, id: string) {
   return knex(T_LICITACION_GOB).where({ id }).first()
 }
 
+/** ids de licitaciones en las que este taller ya avisó su interés. */
+export async function misInteresesGobierno(knex: any, sellerId: string): Promise<Set<string>> {
+  await asegurarGobierno(knex)
+  const filas = await knex(T_INTERES_GOB).where({ seller_id: sellerId }).select("licitacion_id")
+  return new Set(filas.map((f: { licitacion_id: string }) => f.licitacion_id))
+}
+
 /** Para el panel de HETNA: quién ya avisó que le interesa cuál licitación. */
 export async function interesesDeGobierno(knex: any) {
   await asegurarGobierno(knex)
@@ -228,7 +235,7 @@ export class ErrorPlanGobierno extends Error {
   }
 }
 
-function esPlanPago(metadata: unknown): boolean {
+export function esPlanPago(metadata: unknown): boolean {
   const m = (typeof metadata === "string" ? JSON.parse(metadata || "{}") : metadata) as Record<string, unknown> | null
   const plan = String((m as any)?.plan || "").toLowerCase()
   const vence = (m as any)?.plan_vence ? Date.parse(String((m as any).plan_vence)) : NaN

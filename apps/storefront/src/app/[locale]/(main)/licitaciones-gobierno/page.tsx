@@ -101,7 +101,7 @@ export default async function LicitacionesGobiernoPage() {
                         </a>
                       )}
                       <a
-                        href={`${VENDOR_URL}/hetna-gobierno/${encodeURIComponent(lic.id)}`}
+                        href={`${VENDOR_URL}/licitaciones-gobierno`}
                         className="rounded-lg bg-[#C2560A] px-4 py-2 text-sm font-medium text-white"
                       >
                         <TS>Quiero participar</TS>
