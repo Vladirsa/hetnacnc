@@ -63,7 +63,17 @@ const PROTEGIDAS = [
   // Taller destacado en los planos de la tienda: sólo lo escribe el pago (lib/planos-destacado.ts)
   "destacado_planos",
 ]
-const PROTEGIDAS_PERFIL = ["calificacion", "resenas"]
+// Puntajes medidos por HETNA (lib/trust.ts, asignación): el taller no los escribe
+const PROTEGIDAS_PERFIL = [
+  "calificacion",
+  "resenas",
+  "resenas_hetna",
+  "indicadores",
+  "reputacion_comercial",
+  "capacidad_tecnica",
+  "historial_suficiente",
+  "medido",
+]
 
 type Meta = Record<string, unknown>
 const objeto = (v: unknown): Meta => (v && typeof v === "object" && !Array.isArray(v) ? (v as Meta) : {})

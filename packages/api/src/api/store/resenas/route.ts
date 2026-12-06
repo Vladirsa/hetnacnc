@@ -1,3 +1,4 @@
+import { CAMPOS_ORDEN_PENDIENTES, estaPagada, type OrdenLigera } from "../../../lib/resenas-pendientes"
 import { AuthenticatedMedusaRequest, MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { createReviewWorkflow } from "@mercurjs/core/workflows"
@@ -111,6 +112,24 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
   }
   if (!Number.isInteger(calificacion) || calificacion < 1 || calificacion > 5) {
     return res.status(400).json({ message: "La calificación va de 1 a 5 estrellas." })
+  }
+
+  // El workflow sólo revisa que la orden sea del cliente. Aquí además: que esté
+  // pagada y que el producto venga en ella (si no, se reseñaba cualquier producto
+  // con cualquier pedido propio, aunque fuera de otra cosa o sin pagar).
+  try {
+    const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
+    const { data } = await query.graph({
+      entity: "order",
+      fields: CAMPOS_ORDEN_PENDIENTES,
+      filters: { id: cuerpo.order_id },
+    })
+    const orden = (data as unknown as OrdenLigera[])[0]
+    const compro = !!orden && orden.customer_id === customerId && (orden.items || []).some((i) => i?.product_id === cuerpo.product_id)
+    if (!compro) return res.status(400).json({ message: "Sólo puedes reseñar productos que compraste en ese pedido." })
+    if (!estaPagada(orden)) return res.status(400).json({ message: "Podrás reseñar cuando el pedido esté pagado." })
+  } catch {
+    return res.status(503).json({ message: "No se pudo revisar tu pedido en este momento. Intenta de nuevo." })
   }
 
   try {

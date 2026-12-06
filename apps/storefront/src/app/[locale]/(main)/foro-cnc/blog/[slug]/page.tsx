@@ -4,6 +4,7 @@ import type { Metadata } from "next"
 import { enlacesPorTema } from "@/lib/hetna/enlaces-tema"
 import { IMAGEN_OG } from "@/lib/helpers/seo"
 import { notFound } from "next/navigation"
+import { htmlArticulo } from "@/lib/seguridad/html-seguro"
 
 import { BotonesServicio, TarjetaArticulo } from "@/components/hetna/foro/Blog"
 import { LATERAL_FIJO } from "@/components/hetna/foro/Feed"
@@ -103,7 +104,7 @@ export default async function ArticuloBlog({ params }: Props) {
             )}
             <div
               className="prose-blog text-[15.5px] leading-[1.75] text-[#1B1B18]"
-              dangerouslySetInnerHTML={{ __html: a.content_html }}
+              dangerouslySetInnerHTML={{ __html: htmlArticulo(a.content_html) }}
             />
             <CompartirRedes url={url} titulo={a.title} />
           </article>

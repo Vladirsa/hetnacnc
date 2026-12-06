@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { htmlArticulo } from "../html-seguro"
 // Marketing HETNA — Fábrica de contenido (Fase A: en el servidor, sin GPU).
 //
 // Entra un guion (o un tema) y sale el paquete completo como borradores del
@@ -354,7 +355,7 @@ export async function producir(scope: any, id: string, logger?: any) {
     try {
       const { createLearningArticleWorkflow } = require("../../workflows/create-learning-article")
       const slug = `${p.articulo.titulo}`.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70) + `-${id.slice(-5)}`
-      await (createLearningArticleWorkflow as any)(scope).run({ input: { slug, title: p.articulo.titulo, excerpt: p.articulo.resumen, content_html: p.articulo.html, cover_image_url: mini, source: "fabrica", published_at: null } })
+      await (createLearningArticleWorkflow as any)(scope).run({ input: { slug, title: p.articulo.titulo, excerpt: p.articulo.resumen, content_html: htmlArticulo(String(p.articulo.html || "")), cover_image_url: mini, source: "fabrica", published_at: null } })
       piezas.articulo = slug
     } catch (er) {
       piezas.articulo_error = (er as Error).message

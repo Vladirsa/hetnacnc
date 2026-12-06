@@ -31,12 +31,16 @@ import { storeCustomersMiddlewares } from "./store/customers/proteger-metadata";
 import { storeVendedoresMiddlewares } from "./store/proteger-vendedores";
 import { storeTextoPersonalizadoMiddlewares } from "./store/carts/texto-personalizado";
 import { storePaquetesMiddlewares } from "./store/carts/paquetes";
+import { storeOfertaFijaMiddlewares } from "./store/carts/oferta-fija";
 import { storeHetnaPedidosMiddlewares } from "./store/hetna-pedidos/middlewares";
 import { vendorAltaMiddlewares } from "./vendor/hetna-alta/middlewares";
 import { vendorProtegerInvitacionesMiddlewares } from "./vendor/proteger-invitaciones/middlewares";
 import { vendorProductoDuenoMiddlewares } from "./vendor/hetna-producto-dueno/middlewares";
 import { vendorLotesDuenoMiddlewares } from "./vendor/hetna-lotes-dueno/middlewares";
 import { vendorAlmacenDuenoMiddlewares } from "./vendor/hetna-almacen-dueno/middlewares";
+import { vendorCambiosDuenoMiddlewares } from "./vendor/hetna-cambios-dueno/middlewares";
+import { vendorCatalogoDuenoMiddlewares } from "./vendor/hetna-catalogo-dueno/middlewares";
+import { storeReviewsCerradasMiddlewares } from "./store/hetna-reviews-cerradas/middlewares";
 import { vendorAltaCuentaMiddlewares } from "./vendor/hetna-alta-cuenta/middlewares";
 import { adminSubirDisenosMiddlewares } from "./admin/hetna-subir-disenos/middlewares";
 import { storeCuponesMiddlewares } from "./store/hetna-cupones/middlewares";
@@ -119,9 +123,12 @@ export default defineMiddlewares({
             middlewares: [],
         },
         { method: ["GET"], matcher: "/vendor/customers*", middlewares: [escudoContacto] },
-        { method: ["GET"], matcher: "/vendor/customer-groups*", middlewares: [escudoContacto] },
+        { method: ["GET", "POST"], matcher: "/vendor/customer-groups*", middlewares: [escudoContacto] },
         { method: ["GET"], matcher: "/vendor/orders*", middlewares: [escudoContacto] },
         { method: ["GET"], matcher: "/vendor/order-groups*", middlewares: [escudoContacto] },
+        { method: ["GET"], matcher: "/vendor/exchanges*", middlewares: [escudoContacto] },
+        { method: ["GET"], matcher: "/vendor/claims*", middlewares: [escudoContacto] },
+        { method: ["GET"], matcher: "/vendor/returns*", middlewares: [escudoContacto] },
         {
             matcher: "/api/admin/*",
             middlewares: [],
@@ -193,6 +200,9 @@ export default defineMiddlewares({
         ...vendorProductoDuenoMiddlewares,
         ...vendorLotesDuenoMiddlewares,
         ...vendorAlmacenDuenoMiddlewares,
+        ...vendorCambiosDuenoMiddlewares,
+        ...vendorCatalogoDuenoMiddlewares,
+        ...storeReviewsCerradasMiddlewares,
         ...vendorAltaCuentaMiddlewares,
         ...storeSolicitudArchivosMiddlewares,
         // Factura del pedido (PDF + XML del CFDI) desde el panel del taller
@@ -334,6 +344,7 @@ export default defineMiddlewares({
         ...storeVendedoresMiddlewares,
         ...storeTextoPersonalizadoMiddlewares,
         ...storePaquetesMiddlewares,
+        ...storeOfertaFijaMiddlewares,
         ...storeHetnaPedidosMiddlewares,
         ...storeSolicitudesTallerMiddlewares,
         ...storeCuponesMiddlewares,

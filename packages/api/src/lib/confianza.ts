@@ -232,7 +232,8 @@ export async function esMiembroEmpresarial(knex: any, cliente: { customerId?: st
 
 /** HETNA activa o quita la membresía a un cliente por su correo. */
 export async function cambiarMembresia(knex: any, email: string, activa: boolean, quien?: string, hasta?: string | null) {
-  const filas = await knex("customer").whereRaw("lower(email) = ?", [email.trim().toLowerCase()]).whereNull("deleted_at").select("id", "metadata")
+  // Sólo cuentas registradas: un carrito de invitado con ese correo no es la empresa
+  const filas = await knex("customer").whereRaw("lower(email) = ?", [email.trim().toLowerCase()]).whereNull("deleted_at").where({ has_account: true }).select("id", "metadata")
   if (!filas.length) throw Object.assign(new Error("No hay ningún cliente registrado con ese correo."), { status: 404 })
   for (const f of filas) {
     const m = f.metadata && typeof f.metadata === "object" ? f.metadata : {}

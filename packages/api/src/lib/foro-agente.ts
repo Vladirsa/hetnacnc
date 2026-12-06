@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { htmlArticulo } from "./html-seguro"
 // Agente del foro y la Academia. Dos trabajos, y NADA se publica sin el dueño:
 //
 //   1. Respondedor (cada 2 horas): preguntas del foro con 6 horas o más sin
@@ -207,7 +208,7 @@ export async function correrInvestigador(container, o: { probar?: boolean } = {}
 
   const fuentes = (a.fuentes || []).filter((f) => /^https?:\/\//.test(f.url)).slice(0, 8)
   const html =
-    String(a.secciones_html || "") +
+    htmlArticulo(String(a.secciones_html || "")) +
     (fuentes.length ? `<h2>Fuentes consultadas</h2><ul>${fuentes.map((f) => `<li><a href="${esc(f.url)}" rel="nofollow noopener" target="_blank">${esc(f.titulo)}</a></li>`).join("")}</ul>` : "")
   const blog = container.resolve(LEARNING_MODULE)
   const [art] = await blog.createLearningArticles([

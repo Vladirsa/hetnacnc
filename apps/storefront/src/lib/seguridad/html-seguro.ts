@@ -32,7 +32,18 @@ function hrefSeguro(atributos: string): string | null {
   return valor.replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 }
 
-export function htmlSeguro(html: string | null | undefined): string {
+function atributo(atributos: string, nombre: string): string {
+  const m = atributos.match(new RegExp(`\\s${nombre}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"))
+  return (m?.[2] ?? m?.[3] ?? m?.[4] ?? "").trim()
+}
+const atr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+
+/** Para artículos del blog: lo mismo que htmlSeguro, más <img> con src https y <figure>. */
+export function htmlArticulo(html: string | null | undefined): string {
+  return htmlSeguro(html, { imagenes: true })
+}
+
+export function htmlSeguro(html: string | null | undefined, opc: { imagenes?: boolean } = {}): string {
   if (!html) return ""
   const sinPeligrosos = String(html)
     .replace(/<!--[\s\S]*?-->/g, "")
@@ -46,6 +57,15 @@ export function htmlSeguro(html: string | null | undefined): string {
     out += escaparTexto(sinPeligrosos.slice(ultimo, m.index))
     ultimo = etiqueta.lastIndex
     const nombre = m[1].toLowerCase()
+    if (opc.imagenes && nombre === "img") {
+      const src = atributo(m[2], "src")
+      if (/^https:\/\/[^\s"'<>]+$/i.test(src)) out += `<img src="${atr(src)}" alt="${atr(atributo(m[2], "alt"))}" loading="lazy">`
+      continue
+    }
+    if (opc.imagenes && (nombre === "figure" || nombre === "figcaption")) {
+      out += m[0].startsWith("</") ? `</${nombre}>` : `<${nombre}>`
+      continue
+    }
     if (!PERMITIDAS.has(nombre)) continue
     const cierre = m[0].startsWith("</")
     if (cierre) {
