@@ -81,23 +81,26 @@ const FAQ = [
   },
 ]
 
+// Cada chip abre su herramienta (antes eran texto y toda la tarjeta llevaba a
+// la primera pestaña: en temporada "Imagen a 3D con IA" abría Adornos
+// navideños). La tarjeta sigue entera clicable con el enlace del título
+// estirado (after:inset-0); los chips van encima con z-10.
 const TarjetaEstudioGrande = ({
   e,
   titulo,
   texto,
   puntos,
   acento,
+  principal,
 }: {
   e: Estudio
   titulo: string
   texto: string
-  puntos: string[]
+  puntos: [string, string][]
   acento: string
+  principal: string
 }) => (
-  <LocalizedClientLink
-    href={`/disenar/${ESTUDIOS[e].herramientas[0].slug}`}
-    className="group relative flex flex-col overflow-hidden rounded-[20px] border border-white/10 bg-[#141922] p-6 transition hover:-translate-y-1 hover:border-white/25 lg:p-7"
-  >
+  <div className="group relative flex flex-col overflow-hidden rounded-[20px] border border-white/10 bg-[#141922] p-6 transition hover:-translate-y-1 hover:border-white/25 lg:p-7">
     <span
       className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full opacity-40 blur-3xl transition group-hover:opacity-60"
       style={{ background: acento }}
@@ -106,19 +109,28 @@ const TarjetaEstudioGrande = ({
     <span className="relative text-[13px] font-extrabold uppercase tracking-[0.14em]" style={{ color: acento }}>
       <TS>HETNA</TS> <TS>{ESTUDIOS[e].nombre}</TS>
     </span>
-    <span className="relative mt-2 text-[24px] font-extrabold leading-tight text-white lg:text-[28px]"><TS>{titulo}</TS></span>
+    <LocalizedClientLink
+      href={`/disenar/${principal}`}
+      className="relative mt-2 text-[24px] font-extrabold leading-tight text-white after:absolute after:inset-0 after:content-[''] lg:text-[28px]"
+    >
+      <TS>{titulo}</TS>
+    </LocalizedClientLink>
     <span className="relative mt-2 text-[14.5px] leading-relaxed text-white/65"><TS>{texto}</TS></span>
-    <span className="relative mt-4 flex flex-wrap gap-1.5">
-      {puntos.map((p) => (
-        <span key={p} className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[12px] font-semibold text-white/75">
+    <span className="relative z-10 mt-4 flex flex-wrap gap-1.5">
+      {puntos.map(([p, slug]) => (
+        <LocalizedClientLink
+          key={p}
+          href={`/disenar/${slug}`}
+          className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-[12.5px] font-semibold text-white/80 hover:border-white/30 hover:text-white"
+        >
           <TS>{p}</TS>
-        </span>
+        </LocalizedClientLink>
       ))}
     </span>
-    <span className="relative mt-6 inline-flex self-start rounded-[10px] px-5 py-3 text-[15px] font-extrabold text-white" style={{ background: acento }}>
+    <span className="relative mt-6 inline-flex self-start rounded-[10px] px-5 py-3 text-[15px] font-extrabold text-white" style={{ background: acento }} aria-hidden="true">
       <TS>Abrir</TS> <TS>{ESTUDIOS[e].nombre}</TS> →
     </span>
-  </LocalizedClientLink>
+  </div>
 )
 
 export default function DisenarInicio() {
@@ -178,15 +190,17 @@ export default function DisenarInicio() {
               e="3d"
               titulo="De una foto a un modelo 3D"
               texto="Modelos con textura para mostrar, imprimir o maquinar. Visor 3D profesional y descarga en STL o GLB."
-              puntos={["Imagen a 3D con IA", "Letras 3D", "Llaveros", "Litofanías", "SVG a STL"]}
+              puntos={[["Imagen a 3D con IA", ESCANEAR], ["Letras 3D", "letras-3d"], ["Llaveros", "llaveros"], ["Litofanías", "litofania-relieve"], ["SVG a STL", "svg-a-stl"]]}
               acento="#F07A1A"
+              principal={ESCANEAR}
             />
             <TarjetaEstudioGrande
               e="2d"
               titulo="Vectores listos para cortar"
               texto="Cajas, empaques, letreros y vectorizado para láser, router y plasma. DXF, SVG o PDF en segundos."
-              puntos={["Cajas con juntas", "Vectorizador", "Letreros", "Muebles", "Empaques", "Anidado"]}
+              puntos={[["Cajas con juntas", "caja-con-juntas"], ["Vectorizador", "vectorizador"], ["Letreros", "letreros"], ["Muebles", "despiece-muebles"], ["Empaques", "plantillas-empaque"], ["Anidado", "anidado-piezas"]]}
               acento="#0EA5E9"
+              principal={ESTUDIOS["2d"].herramientas[0].slug}
             />
           </div>
 

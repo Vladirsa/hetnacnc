@@ -13,7 +13,7 @@ test("cada sección tiene su oferta", () => {
   assert.equal(clave("/mx/talleres/unete"), "fundadores")
   assert.equal(clave("/mx/trabajos"), "fundadores")
   assert.equal(clave("/mx/herramientas-cnc"), "cotizador")
-  assert.equal(clave("/mx/servicios/cotizador-cnc"), "cotizador")
+  assert.equal(clave("/mx/servicios/cotizador-cnc"), null)
   assert.equal(clave("/mx/servicios/corte-laser"), "cotizar")
   assert.equal(clave("/mx/disenar/imagen-a-3d"), "estudio3d")
   assert.equal(clave("/mx/talleres/taller-x"), "cotizar")

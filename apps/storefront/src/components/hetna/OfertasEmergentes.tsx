@@ -12,6 +12,8 @@
 //   - nunca al entrar: a los 25 s, al intentar salir (computadora) o al bajar
 //     media página después de 15 s (celular);
 //   - en celular sale como hoja abajo (no tapa toda la pantalla);
+//   - nunca encima del aviso de cookies: espera a que la persona lo conteste
+//     (prueba con 20 celulares, dic 2026: 17 de 20 vieron las dos capas juntas);
 //   - una sola por visita y cada oferta máximo una vez cada 7 días;
 //   - nunca en carrito, pago, cuenta, registro ni paneles; sólo en /mx.
 // NEXT_PUBLIC_OFERTAS_EMERGENTES=off las apaga.
@@ -73,13 +75,23 @@ export function OfertasEmergentes() {
       quitar()
     }
     const alSalir = (e: MouseEvent) => {
-      if (!e.relatedTarget && e.clientY <= 0 && Date.now() - inicio > 5000) mostrar()
+      if (!e.relatedTarget && e.clientY <= 0 && Date.now() - inicio > 5000) intentar()
     }
     const alBajar = () => {
       const bajado = window.scrollY / Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
-      if (bajado > 0.5 && Date.now() - inicio > 15000) mostrar()
+      if (bajado > 0.5 && Date.now() - inicio > 15000) intentar()
     }
-    const reloj = window.setTimeout(mostrar, 25000)
+    // Con el aviso de cookies abierto no se muestra: se vuelve a intentar cada 5 s
+    let reloj = 0
+    const intentar = () => {
+      if (document.querySelector('[data-testid="aviso-cookies"]')) {
+        window.clearTimeout(reloj)
+        reloj = window.setTimeout(intentar, 5000)
+        return
+      }
+      mostrar()
+    }
+    reloj = window.setTimeout(intentar, 25000)
     if (celular) window.addEventListener("scroll", alBajar, { passive: true })
     else document.addEventListener("mouseout", alSalir)
     function quitar() {

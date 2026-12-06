@@ -30,7 +30,7 @@ export const OFERTAS: Oferta[] = [
   },
   {
     clave: "cotizador",
-    rutas: /^\/(herramientas-cnc|calculadora-cnc|servicios\/cotizador-cnc|programas|laboratorio-cam|cotizador)(\/|$)/,
+    rutas: /^\/(herramientas-cnc|calculadora-cnc|programas|laboratorio-cam|cotizador)(\/|$)/,
     etiqueta: "Para talleres CNC",
     titulo: "Prueba el Cotizador 14 días gratis",
     texto: "Mete tus costos una vez y cada cotización sale en 2 minutos, en PDF con tu logo y lista para mandar por WhatsApp.",
@@ -71,7 +71,9 @@ export const OFERTAS: Oferta[] = [
   },
 ]
 
-const NUNCA = /^\/(cart|checkout|user|login|register|order|orders|panel|seller|dashboard|eliminar-cuenta|r\/|api\/)/
+// servicios/cotizador-cnc: la página ya vende el Cotizador; su ventana "Prueba el
+// Cotizador 14 días" encima de ella sólo estorbaba (prueba con 20 celulares, dic 2026)
+const NUNCA = /^\/(cart|checkout|user|login|register|order|orders|panel|seller|dashboard|eliminar-cuenta|r\/|api\/|servicios\/cotizador-cnc(\/|$))/
 export const DIAS = 7
 export const CLAVE_VISTO = (c: string) => `hetna_oferta_${c}`
 export const CLAVE_SESION = "hetna_oferta_sesion"

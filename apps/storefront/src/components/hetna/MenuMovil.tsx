@@ -17,7 +17,8 @@ import { T } from "@/components/hetna/i18n/Idioma"
 import { useState } from "react"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
-import { ACCESOS_RAPIDOS, FABRICACION, FABRICACION_EXTRA } from "@/lib/hetna/navegacion"
+import { ACCESOS_RAPIDOS, AYUDA, FABRICACION, FABRICACION_EXTRA, whatsappConTexto } from "@/lib/hetna/navegacion"
+import { EMPRESA } from "@/lib/hetna/empresa"
 
 import { CerrarMenus } from "./CerrarMenus"
 import { ServicioIcono } from "./ServicioIcono"
@@ -72,6 +73,28 @@ const ENLACE_SIMPLE = "block border-b border-[#E7E4DC] px-4 py-4 text-[15px] fon
 const TITULO_ACORDEON =
   "flex cursor-pointer list-none items-center justify-between border-b border-[#E7E4DC] px-4 py-4 text-[15px] font-bold text-[#142033] [&::-webkit-details-marker]:hidden"
 
+// Ayuda y pedidos: siempre a la vista (sin acordeón), al final del menú
+const Ayuda = () => (
+  <div className="border-b border-[#E7E4DC] px-4 py-4">
+    <p className="m-0 mb-2 text-[15px] font-bold text-[#142033]"><T>Ayuda y pedidos</T></p>
+    <div className="flex flex-wrap gap-2">
+      {AYUDA.map((a) => (
+        <LocalizedClientLink key={a.href} href={a.href} className="rounded-full border border-[#E7E4DC] bg-white px-3.5 py-2.5 text-[13.5px] font-semibold text-[#142033]">
+          <T>{a.texto}</T>
+        </LocalizedClientLink>
+      ))}
+      <a
+        href={whatsappConTexto(EMPRESA.whatsapp, "Hola HETNA CNC, necesito ayuda con")}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="rounded-full bg-[#1FA855] px-3.5 py-2.5 text-[13.5px] font-bold text-white"
+      >
+        <T>WhatsApp</T>
+      </a>
+    </div>
+  </div>
+)
+
 // Primer nivel, siempre en la página: así el panel nunca sale vacío aunque el
 // JavaScript no haya cargado (o falle). Al abrirlo con JS se cambia por el
 // menú completo con acordeones.
@@ -91,6 +114,7 @@ const Ligero = () => (
     <LocalizedClientLink href="/talleres" className={ENLACE_SIMPLE}><T>Talleres</T></LocalizedClientLink>
     <LocalizedClientLink href="/foro-cnc" className={ENLACE_SIMPLE}><T>Foro CNC</T></LocalizedClientLink>
     <LocalizedClientLink href="/servicios/aprendizaje-cnc" className={ENLACE_SIMPLE}><T>Academia</T></LocalizedClientLink>
+    <Ayuda />
   </div>
 )
 
@@ -184,6 +208,12 @@ const Contenido = ({ arbol, herramientas }: { arbol: NodoMenu[]; herramientas: H
     </LocalizedClientLink>
     <LocalizedClientLink href="/servicios/aprendizaje-cnc" className={ENLACE_SIMPLE}>
       <T>Academia y guías CNC</T>
+    </LocalizedClientLink>
+    <Ayuda />
+    {/* La app Cotizador es para talleres: antes estaba en la barra de abajo y los
+        compradores caían en su login. Ahora vive aquí, junto a vender. */}
+    <LocalizedClientLink href="/servicios/cotizador-cnc" className={ENLACE_SIMPLE}>
+      <T>Cotizador para talleres</T>
     </LocalizedClientLink>
 
     <LocalizedClientLink href="/talleres/unete" className="mx-4 my-5 block rounded-full bg-[#C2560A] py-3 text-center text-[14.5px] font-bold text-white">

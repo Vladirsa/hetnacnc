@@ -134,7 +134,7 @@ export function Footer() {
           </a>
         ) : null}
         <a
-          href={`https://wa.me/${EMPRESA.whatsapp}`}
+          href={`https://wa.me/${EMPRESA.whatsapp}?text=${encodeURIComponent("Hola HETNA CNC, tengo una pregunta:")}`}
           target="_blank"
           rel="noopener noreferrer"
           className="hover:text-white"
