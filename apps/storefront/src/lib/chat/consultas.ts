@@ -103,7 +103,9 @@ export async function conversacionDelTaller(token: string): Promise<Conversacion
   if (!foroConfigurado() || !/^[0-9a-f]{64}$/.test(token)) return null
   try {
     const { rows } = await db().query(
-      `select ${COLS}, c.sin_leer_taller from chat.conversaciones c where c.token_taller = $1`,
+      // El enlace privado del taller vence a los 180 días sin mensajes (cada mensaje lo renueva)
+      `select ${COLS}, c.sin_leer_taller from chat.conversaciones c
+        where c.token_taller = $1 and coalesce(c.ultimo_mensaje, c.creado) > now() - interval '180 days'`,
       [token]
     )
     return rows[0] ? aConversacion(rows[0], Number(rows[0].sin_leer_taller) || 0) : null

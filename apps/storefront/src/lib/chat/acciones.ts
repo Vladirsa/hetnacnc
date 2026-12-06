@@ -54,6 +54,17 @@ async function registrarBloqueo(
   }
 }
 
+// Tope de intentos bloqueados: con 15 en 30 días, esa persona ya no escribe hasta que
+// HETNA lo revise (antes podía seguir probando variantes sin límite).
+const TOPE_BLOQUEOS = 15
+async function enPausa(autorClave: string): Promise<boolean> {
+  const { rows } = await db().query(
+    `select count(*)::int as n from chat.bloqueos where autor_clave = $1 and creado > now() - interval '30 days'`,
+    [autorClave]
+  )
+  return rows[0].n >= TOPE_BLOQUEOS
+}
+
 // Máximo 40 mensajes por hora por conversación y por lado
 async function demasiados(conversacionId: string, de: Autor): Promise<boolean> {
   const { rows } = await db().query(
@@ -112,6 +123,12 @@ export async function iniciarChat(d: {
   // El taller se valida contra el catálogo real: el navegador no puede inventar talleres
   const taller = await tallerPorHandle(texto(d.tallerHandle, 120))
   if (!taller) return { ok: false, error: "taller_no_existe" }
+
+  try {
+    if (await enPausa(`c:${s.clienteId}`)) return { ok: false, error: "pausado" }
+  } catch (e) {
+    return fallo(e)
+  }
 
   const filtro = revisarMensaje(cuerpo)
   if (filtro.bloqueado) {
@@ -197,6 +214,7 @@ export async function enviarMensaje(d: {
 
   const filtro = revisarMensaje(cuerpo)
   try {
+    if (await enPausa(autorClave)) return { ok: false, error: "pausado" }
     if (filtro.bloqueado) {
       const n = await registrarBloqueo(conv.id, autorClave, filtro.motivos, cuerpo)
       return { ok: false, error: "bloqueado", motivos: filtro.motivos, intentos: n }
