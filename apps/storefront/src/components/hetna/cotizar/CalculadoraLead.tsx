@@ -33,7 +33,10 @@ type Props = {
 
 // El visor (y three.js) se cargan sólo cuando alguien sube su archivo
 const VisorCad = dynamic(() => import("@/components/hetna/visor/VisorCad").then((m) => m.VisorCad), { ssr: false })
-const cm = (mm: number, min = 1) => String(Math.max(min, Math.round(mm) / 10))
+// Las medidas se capturan en mm, igual que en /cotizar (prueba 2 con 20 celulares,
+// dic 2026: aquí eran cm y allá mm). El precio en el servidor sigue en cm.
+const mmTexto = (mm: number, min = 1) => String(Math.max(min, Math.round(mm * 10) / 10))
+const aCm = (v: unknown) => Number(v) / 10
 
 type Estado =
   | { paso: "form" }
@@ -76,14 +79,16 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
       const f = formRef.current
       if (!f) return
       const d = new FormData(f)
-      const ancho = Number(d.get("ancho")), largo = Number(d.get("largo")), cantidad = Number(d.get("cantidad"))
-      const alto = pideAlto ? Number(d.get("alto")) : 0
+      const ancho = aCm(d.get("ancho")), largo = aCm(d.get("largo")), cantidad = Number(d.get("cantidad"))
+      const alto = pideAlto ? aCm(d.get("alto")) : 0
       if (!(ancho > 0 && largo > 0 && cantidad > 0) || (pideAlto && !(alto > 0))) {
         setVivo(null)
         return
       }
       const s = SEPARACION[servicio]
-      setHojas(s ? textoHojas(calcularHojas({ pzL: largo * 10, pzA: ancho * 10, piezas: cantidad, sep: s.sep, orilla: s.orilla })) : "")
+      const hojaDe = (h?: { largo: number; ancho: number }) =>
+        s ? textoHojas(calcularHojas({ pzL: largo * 10, pzA: ancho * 10, piezas: cantidad, sep: s.sep, orilla: s.orilla, matL: h?.largo, matA: h?.ancho })) : ""
+      setHojas(hojaDe())
       const mio = ++turno.current
       setCalculandoVivo(true)
       const r = await precioEnVivo({
@@ -100,6 +105,10 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
       if (mio !== turno.current) return // llegó una respuesta vieja
       setCalculandoVivo(false)
       setVivo(r)
+      // "Caben N por hoja" con la hoja del material que usó el precio (melamina,
+      // acrílico y tablas de madera no miden 1.22 × 2.44): así cuadra con la
+      // línea "Material" del desglose.
+      if (r?.hoja) setHojas(hojaDe(r.hoja))
     }, 350)
   }, [servicio, pideAlto, opcion])
   useEffect(() => {
@@ -148,13 +157,13 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
       const lam = geo.lamina?.esLamina && (servicio === "plasma" || servicio === "laser_co2") ? geo.lamina : null
       if (lam) {
         const lado = Math.sqrt(lam.areaPlana)
-        setMedidas({ ancho: cm(lado), largo: cm(lado), alto: "" })
+        setMedidas({ ancho: mmTexto(lado), largo: mmTexto(lado), alto: "" })
         const n = lam.dobleces.length
         setAvisoArchivo(
-          `Lámina de ${lam.espesor} mm${n ? ` con ${n} ${n === 1 ? "doblez" : "dobleces"}` : ""}: el precio de corte usa el área de la lámina extendida (${Math.round(lam.areaPlana / 100).toLocaleString("es-MX")} cm², como un cuadro de ${cm(lado)} × ${cm(lado)} cm).${n ? " Los dobleces los cotiza el taller." : ""}`
+          `Lámina de ${lam.espesor} mm${n ? ` con ${n} ${n === 1 ? "doblez" : "dobleces"}` : ""}: el precio de corte usa el área de la lámina extendida (${Math.round(lam.areaPlana / 100).toLocaleString("es-MX")} cm², como un cuadro de ${mmTexto(lado)} × ${mmTexto(lado)} mm).${n ? " Los dobleces los cotiza el taller." : ""}`
         )
       } else {
-        setMedidas({ ancho: cm(geo.ancho), largo: cm(geo.largo), alto: geo.tipo === "3d" ? cm(geo.alto, 0.1) : "" })
+        setMedidas({ ancho: mmTexto(geo.ancho), largo: mmTexto(geo.largo), alto: geo.tipo === "3d" ? mmTexto(geo.alto, 0.1) : "" })
       }
       if (pideAlto && geo.tipo !== "3d") setAvisoArchivo("Es un plano 2D: captura la altura de la pieza.")
     } catch (e) {
@@ -165,14 +174,14 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
 
   const enviar = async (formData: FormData) => {
     setEstado({ paso: "cargando" })
-    const ancho = Number(formData.get("ancho"))
-    const largo = Number(formData.get("largo"))
+    const ancho = aCm(formData.get("ancho"))
+    const largo = aCm(formData.get("largo"))
     const cantidad = Number(formData.get("cantidad"))
     const piezasMes = formData.get("piezas_mes") ? Number(formData.get("piezas_mes")) : undefined
-    const alto = pideAlto ? Number(formData.get("alto")) : 0
+    const alto = pideAlto ? aCm(formData.get("alto")) : 0
     capturado.current = {
       material: String(formData.get("material") || ""),
-      medidas: `${ancho} × ${largo}${alto ? ` × ${alto}` : ""} cm`,
+      medidas: `${formData.get("ancho")} × ${formData.get("largo")}${alto ? ` × ${formData.get("alto")}` : ""} mm`,
       cantidad,
     }
 
@@ -185,7 +194,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
       material: String(formData.get("material") || ""),
       ancho,
       largo,
-      ...(pideAlto ? { alto: Number(formData.get("alto")) } : {}),
+      ...(pideAlto ? { alto } : {}),
       ...datosArchivo(ancho),
       ...(opcion ? { [opcion.campo]: String(formData.get(opcion.campo) || "") } : {}),
       cantidad,
@@ -207,6 +216,25 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
       volumenAlto: r.volumenAlto,
       whatsappUrl: r.whatsappUrl,
     })
+  }
+
+  // Mensaje de WhatsApp con todo lo capturado: servicio, material, medidas,
+  // cantidad, archivo y el estimado que vio (prueba 2 con 20 celulares, dic
+  // 2026: el mensaje llegaba sin material ni cantidad y había que preguntar todo).
+  const mensajeWhatsApp = () => {
+    const d = formRef.current ? new FormData(formRef.current) : null
+    const material = String(d?.get("material") || "").trim()
+    const cantidad = Number(d?.get("cantidad") || 0)
+    const partes = [`Hola HETNA CNC, quiero cotizar ${tituloServicio.toLowerCase()}`]
+    if (material) partes.push(`en ${material}`)
+    if (medidas.ancho && medidas.largo)
+      partes.push(`de ${medidas.ancho} x ${medidas.largo}${pideAlto && medidas.alto ? ` x ${medidas.alto}` : ""} mm`)
+    if (cantidad > 0) partes.push(`${cantidad} pieza${cantidad === 1 ? "" : "s"}`)
+    let texto = partes.join(", ") + "."
+    if (pieza) texto += ` Tengo el archivo ${pieza.nombre}.`
+    const est = estado.paso === "resultado" ? { min: estado.min, max: estado.max } : vivo ? { min: vivo.minimo, max: vivo.maximo } : null
+    if (est) texto += ` La calculadora me dio un estimado de ${formatoMXN(est.min)} a ${formatoMXN(est.max)}.`
+    return whatsappConTexto(EMPRESA.whatsapp, texto)
   }
 
   // Precio formal: abre la solicitud con material, medidas, cantidad y (si lo
@@ -316,19 +344,19 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
 
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
-          <T>Ancho (cm)</T>
-          <input name="ancho" type="number" min={1} step="0.1" required value={medidas.ancho} onChange={(e) => setMedidas({ ...medidas, ancho: e.target.value })} className="border border-[#E7E4DC] rounded-[8px] px-3 py-2.5 text-[14px]" />
+          <T>Ancho (mm)</T>
+          <input name="ancho" type="number" min={1} step="0.1" inputMode="decimal" required value={medidas.ancho} onChange={(e) => setMedidas({ ...medidas, ancho: e.target.value })} className="border border-[#E7E4DC] rounded-[8px] px-3 py-2.5 text-[14px]" />
         </label>
         <label className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
-          <T>Alto (cm)</T>
-          <input name="largo" type="number" min={1} step="0.1" required value={medidas.largo} onChange={(e) => setMedidas({ ...medidas, largo: e.target.value })} className="border border-[#E7E4DC] rounded-[8px] px-3 py-2.5 text-[14px]" />
+          <T>Alto (mm)</T>
+          <input name="largo" type="number" min={1} step="0.1" inputMode="decimal" required value={medidas.largo} onChange={(e) => setMedidas({ ...medidas, largo: e.target.value })} className="border border-[#E7E4DC] rounded-[8px] px-3 py-2.5 text-[14px]" />
         </label>
       </div>
 
       {pideAlto && (
         <label className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
-          <T>Profundidad (cm)</T>
-          <input name="alto" type="number" min={0.1} step="0.1" required value={medidas.alto} onChange={(e) => setMedidas({ ...medidas, alto: e.target.value })} className="border border-[#E7E4DC] rounded-[8px] px-3 py-2.5 text-[14px]" />
+          <T>Profundidad (mm)</T>
+          <input name="alto" type="number" min={0.1} step="0.1" inputMode="decimal" required value={medidas.alto} onChange={(e) => setMedidas({ ...medidas, alto: e.target.value })} className="border border-[#E7E4DC] rounded-[8px] px-3 py-2.5 text-[14px]" />
         </label>
       )}
 
@@ -394,13 +422,12 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
       {/* Para quien prefiere no llenar formularios: el mensaje ya trae el servicio
           y las medidas que capturó (prueba con 20 celulares, dic 2026). */}
       <a
-        href={whatsappConTexto(
-          EMPRESA.whatsapp,
-          `Hola HETNA CNC, quiero cotizar ${tituloServicio.toLowerCase()}` +
-            (medidas.ancho && medidas.largo ? ` de ${medidas.ancho} x ${medidas.largo} cm` : "") +
-            (pieza ? ` (tengo el archivo ${pieza.nombre})` : "") +
-            "."
-        )}
+        href={mensajeWhatsApp()}
+        // El href se arma otra vez al tocar: material y cantidad viven en el
+        // formulario (no en el estado) y pudieron cambiar desde el último render.
+        onClick={(e) => {
+          e.currentTarget.href = mensajeWhatsApp()
+        }}
         target="_blank"
         rel="noopener noreferrer"
         className="inline-flex items-center justify-center gap-2 rounded-[10px] border border-[#1FA855] px-5 py-3 text-[15px] font-semibold text-[#137A3D]"

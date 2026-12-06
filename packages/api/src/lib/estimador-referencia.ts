@@ -264,6 +264,8 @@ export type Estimado = {
   tiempoTotalMin: number
   hojas: number
   piezasPorHoja: number
+  /** Medidas de la hoja o tabla del material (mm) */
+  hojaMaterial: { largo: number; ancho: number } | null
   gramos: number
   explicacion: string
   avisos: string[]
@@ -356,11 +358,22 @@ export function estimar(p: {
   } else if (material.hoja) {
     const [hl, ha] = material.hoja
     const sep = 6, marg = 10 // igual que SEPARACION_HOJA del sitio (storefront lib/cotizador/hojas.ts)
-    const cols = (pl: number) => Math.floor((hl - 2 * marg + sep) / (pl + sep))
-    const rows = (pa: number) => Math.floor((ha - 2 * marg + sep) / (pa + sep))
-    const a = Math.max(0, cols(pieza.largo)) * Math.max(0, rows(pieza.ancho))
-    const b = Math.max(0, cols(pieza.ancho)) * Math.max(0, rows(pieza.largo))
-    porHoja = Math.max(a, b)
+    // Mismo acomodo que calcularHojas del sitio (filas × columnas, derecha y
+    // girada, más una franja con lo que sobra): antes aquí faltaba la franja y el
+    // desglose decía "8 por hoja" junto a "Caben 9 por hoja".
+    const cuantas = (disp: number, pz: number) => (pz <= 0 || disp < pz ? 0 : Math.floor((disp + sep) / (pz + sep)))
+    const uL = hl - 2 * marg, uA = ha - 2 * marg
+    const acomodo = (l: number, a: number) => {
+      const cols = cuantas(uL, l), filas = cuantas(uA, a)
+      let total = cols * filas
+      if (total > 0) {
+        const f1 = cuantas(uL - cols * (l + sep), a) * cuantas(uA, l)
+        const f2 = cuantas(uL, a) * cuantas(uA - filas * (a + sep), l)
+        total += Math.max(f1, f2)
+      }
+      return total
+    }
+    porHoja = Math.max(acomodo(pieza.largo, pieza.ancho), acomodo(pieza.ancho, pieza.largo))
     if (porHoja <= 0) {
       // Más grande que la hoja o la tabla: se cobra el área que ocupa (en
       // madera sólida el taller pega tablas para hacer el panel)
@@ -412,6 +425,7 @@ export function estimar(p: {
     tiempoTotalMin: tTotal,
     hojas,
     piezasPorHoja: porHoja,
+    hojaMaterial: material.unidad !== "kg" && material.hoja ? { largo: Math.max(...material.hoja), ancho: Math.min(...material.hoja) } : null,
     gramos,
     explicacion: como,
     avisos,

@@ -463,6 +463,8 @@ export const ProductDetailsHeader = ({
             {descarga ? (
               <p className="mt-1 text-[12.5px] text-[#6B6A63]" data-testid="product-precio-nota">
                 {universal?.notaPrecio ? <><T>{universal.notaPrecio}</T>{" · "}</> : ivaIncluido ? <><T>IVA incluido</T>{" · "}</> : null}<T>Sin envío: es descarga</T>
+                {/* Aviso antes del muro de cuenta del pago (prueba 2, dic 2026) */}
+                <span className="block" data-testid="aviso-cuenta-descarga"><T>Necesitas una cuenta gratis para comprar y descargar el archivo.</T></span>
               </p>
             ) : universal?.notaPrecio ? (
               <p className="mt-1 text-[12px] text-[#6B6A63]" data-testid="product-precio-nota">
@@ -526,6 +528,13 @@ export const ProductDetailsHeader = ({
         // Archivo o servicio: cantidad fija en 1, sin existencias ni envío
         <p className="mt-4 rounded-[8px] bg-[#EEF7F0] px-3 py-2 text-[14px] font-semibold text-[#17633A]" data-testid="product-entrega-digital">
           <T>{tipo === "digital" ? "⬇️ Descarga inmediata tras el pago" : "🧑‍💻 Servicio en línea: no se envía nada por paquetería"}</T>
+          {tipo === "digital" && (
+            // Aviso ANTES del muro: el pago de un archivo pide entrar (checkout/page.tsx)
+            // y la gente se enteraba hasta el final (prueba 2 con 20 celulares, dic 2026)
+            <span className="mt-0.5 block text-[12.5px] font-normal text-[#40403A]" data-testid="aviso-cuenta-digital">
+              <T>Necesitas una cuenta gratis para comprarlo: lo que compras queda en tu cuenta.</T>
+            </span>
+          )}
         </p>
       )}
 

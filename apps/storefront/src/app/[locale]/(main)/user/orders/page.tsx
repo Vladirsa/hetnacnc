@@ -6,6 +6,7 @@ import { ParcelAccordion } from '@/components/molecules/ParcelAccordion/ParcelAc
 import { UserNavigation } from '@/components/molecules/UserNavigation/UserNavigation'
 import { OrdersPagination } from '@/components/organisms/OrdersPagination/OrdersPagination'
 import { retrieveCustomer } from '@/lib/data/customer';
+import { EMPRESA, ligaWhatsApp } from '@/lib/hetna/empresa';
 import { listOrders } from '@/lib/data/orders';
 
 const LIMIT = 10;
@@ -17,7 +18,24 @@ export default async function UserPage({
 }) {
   const user = await retrieveCustomer();
 
-  if (!user) return <LoginForm />;
+  // Sin sesión: se explica por qué pide entrar (prueba 2 con 20 celulares, dic
+  // 2026: "Rastrear mi pedido" llevaba directo a un login sin decir nada) y qué
+  // hacer si se compró como invitado.
+  if (!user)
+    return (
+      <>
+        <div className="mx-auto mt-6 max-w-[520px] rounded-[12px] border border-[#E7E4DC] bg-[#FAF9F6] px-4 py-3 text-[14px] text-[#40403A]" data-testid="aviso-cuenta-pedidos">
+          <p className="m-0 font-semibold text-[#142033]"><TS>Para ver y rastrear tus pedidos, entra a tu cuenta.</TS></p>
+          <p className="m-0 mt-1">
+            <TS>¿Compraste sin cuenta? Escríbenos por WhatsApp con tu número de pedido y te decimos cómo va:</TS>{" "}
+            <a href={ligaWhatsApp("Hola HETNA CNC, quiero saber cómo va mi pedido número ")} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#137A3D] underline">
+              {EMPRESA.whatsappVisible}
+            </a>
+          </p>
+        </div>
+        <LoginForm />
+      </>
+    );
 
   const orders = await listOrders();
 
