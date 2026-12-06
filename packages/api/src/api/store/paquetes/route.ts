@@ -21,5 +21,6 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
     }
   }
   res.setHeader("Cache-Control", "no-store")
-  res.json({ activo, escalones: ESCALONES, precio_minimo: PRECIO_MINIMO, estado })
+  const talleres = ["on", "1", "true", "si"].includes(String(process.env.PAQUETES_TALLERES || "").toLowerCase())
+  res.json({ activo, talleres, escalones: ESCALONES, precio_minimo: PRECIO_MINIMO, estado })
 }

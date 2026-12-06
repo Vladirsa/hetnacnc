@@ -24,6 +24,9 @@ export type ProductoPaquete = {
   moneda: string
   rebajado: boolean
   digital: boolean
+  /** null = tienda de HETNA (todo el escalón); número = tope del taller */
+  tope?: number | null
+  taller?: string | null
 }
 
 const MAX = 24
@@ -59,7 +62,8 @@ export function ArmaPaquete({
   const moneda = productos[0]?.moneda || "mxn"
   const ahorro = elegidos.reduce((s, id) => {
     const p = porId.get(id)
-    return p && !p.rebajado ? s + p.precio * (pct / 100) : s
+    const pctP = p ? (typeof p.tope === "number" ? Math.min(pct, p.tope) : pct) : 0
+    return p && !p.rebajado ? s + p.precio * (pctP / 100) : s
   }, 0)
   const faltanMeta = Math.max(0, meta - total)
 
@@ -182,6 +186,11 @@ export function ArmaPaquete({
                     {enCarro && (
                       <span className="block text-[11.5px] font-semibold text-[#1B7F3B]">
                         <T>Ya está en tu carrito</T>
+                      </span>
+                    )}
+                    {p.taller && (
+                      <span className="block truncate text-[11.5px] text-[#6B6A63]">
+                        <T>Taller</T> · {p.taller} · <T>hasta</T> −{p.tope}%
                       </span>
                     )}
                     {p.rebajado && (

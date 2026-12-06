@@ -257,4 +257,6 @@ export const EN_OFERTAS: Record<string, string> = {
   "Diseñador gráfico": "Graphic designer",
   "Diseño gráfico y vectores": "Graphic design and vectors",
   "Idioma y moneda": "Language and currency",
+  "hasta": "up to",
+  "Taller": "Shop",
 }

@@ -58,7 +58,8 @@ describe("Arma tu paquete", () => {
   })
 })
 
-import { esPrecioDelPaquete, topeDeProducto } from "../paquetes-carrito"
+import { esPrecioDelPaquete } from "../paquetes-carrito"
+import { normalizarTopes, topeDelTaller } from "../paquetes-topes"
 
 describe("marca del paquete en el renglón", () => {
   it("sólo es del paquete si el precio cuadra con base × (1 − pct)", () => {
@@ -69,7 +70,13 @@ describe("marca del paquete en el renglón", () => {
     expect(esPrecioDelPaquete({ unit_price: 80, metadata: { paquete: { pct: 90, base: 800 } } })).toBe(false)
     expect(esPrecioDelPaquete({ unit_price: 100, metadata: {} })).toBe(false)
   })
-  it("tope del taller entre 0 y 20", () => {
-    expect([undefined, "x", -5, 7.4, 15, 50].map((v) => topeDeProducto({ paquete_tope: v }))).toEqual([0, 0, 0, 7, 15, 20])
+  it("tope del taller por producto, entre 0 y 20", () => {
+    const meta = { paquete_topes: { prod_1: 10, prod_2: 50, prod_3: -5, prod_4: "x" } }
+    expect(["prod_1", "prod_2", "prod_3", "prod_4", "prod_9"].map((id) => topeDelTaller(meta, id))).toEqual([10, 20, 0, 0, 0])
+    expect(topeDelTaller(null, "prod_1")).toBe(0)
+  })
+  it("normaliza lo que manda el panel", () => {
+    expect(normalizarTopes({ prod_A1: 7.4, prod_B: 0, malo: 10, prod_C: 99 })).toEqual({ prod_A1: 7, prod_C: 20 })
+    expect(() => normalizarTopes([1])).toThrow()
   })
 })
