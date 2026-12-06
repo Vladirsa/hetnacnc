@@ -114,6 +114,8 @@ export default defineMiddlewares({
         { matcher: "/api/cotizacion-liga/*", middlewares: [limitarLiga] },
         // Respuesta rápida a grupos de Facebook: puede traer la captura de la publicación
         { method: ["POST"], matcher: "/admin/hetna-grupos", bodyParser: { sizeLimit: "8mb" } },
+        // Grabado con IA (lib/grabado-ia.ts): la foto viaja en base64, ya reducida en el navegador
+        { method: ["POST"], matcher: "/store/grabado-ia", bodyParser: { sizeLimit: "5mb" } },
         // Solicitud desde foto (la imagen viaja en base64 dentro del JSON)
         { method: ["POST"], matcher: "/store/solicitud-foto", bodyParser: { sizeLimit: "8mb" } },
         // "Mándamelo por correo" de las herramientas: trae el DXF (tope en lib/herramienta-correo.ts)
@@ -308,6 +310,12 @@ export default defineMiddlewares({
         {
           method: ["GET", "POST"],
           matcher: "/store/proveedor*",
+          middlewares: [authenticate("customer", ["session", "bearer"])],
+        },
+        // Grabado con IA: sólo clientes con sesión (el tope de 3 al día es por cuenta)
+        {
+          method: ["GET", "POST"],
+          matcher: "/store/grabado-ia",
           middlewares: [authenticate("customer", ["session", "bearer"])],
         },
         // Escanear (ingeniería inversa, lib/escanear.ts): sólo clientes con sesión;

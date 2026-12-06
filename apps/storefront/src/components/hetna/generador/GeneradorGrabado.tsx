@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react"
 import { useParams } from "next/navigation"
 
 import { mandarAFabricar } from "@/lib/generador/aCotizador"
+import { cupoDibujoIA, pedirDibujoIA } from "@/lib/generador/grabado-ia"
 
 import { type Difusion, type Estilo, type OpcionesGrabado, aGris, cobertura, grabar, pngConDPI } from "@/lib/generador/grabado"
 
@@ -118,6 +119,16 @@ export function GeneradorGrabado({ cabecera }: { cabecera?: React.ReactNode }) {
   const { locale } = useParams<{ locale: string }>()
   const [avisoFabricar, setAvisoFabricar] = useState("")
   const [acercar, setAcercar] = useState(false)
+  // dibujo a lápiz con IA (gratis, 3 al día por cuenta; la foto va a la IA y no se guarda)
+  const originalRef = useRef<HTMLImageElement | null>(null)
+  const [conIA, setConIA] = useState(false)
+  const [aceptaIA, setAceptaIA] = useState(false)
+  const [dibujando, setDibujando] = useState(false)
+  const [cupoIA, setCupoIA] = useState<{ quedan: number; limite: number; disponible: boolean } | null>(null)
+  const [avisoIA, setAvisoIA] = useState("")
+  useEffect(() => {
+    cupoDibujoIA().then(setCupoIA)
+  }, [])
 
   const anchoMM = numero(ancho)
   const altoMM = anchoMM * proporcion
@@ -143,14 +154,84 @@ export function GeneradorGrabado({ cabecera }: { cabecera?: React.ReactNode }) {
     const url = URL.createObjectURL(f)
     const img = new Image()
     img.onload = () => {
-      if (imgRef.current) URL.revokeObjectURL(imgRef.current.src)
+      if (originalRef.current && originalRef.current !== imgRef.current) URL.revokeObjectURL(originalRef.current.src)
+      if (imgRef.current?.src.startsWith("blob:")) URL.revokeObjectURL(imgRef.current.src)
       imgRef.current = img
+      originalRef.current = img
+      setConIA(false)
+      setAvisoIA("")
       setProporcion(img.naturalHeight / img.naturalWidth)
       setNombre(f.name.replace(/\.[^.]+$/, "") || "foto")
       setVersion((v) => v + 1)
     }
     img.onerror = () => setError("No se pudo abrir la foto.")
     img.src = url
+  }
+
+  // La foto, reducida (abajo de ~650 KB: las server actions de Next aceptan 1 MB), va a la IA; el dibujo
+  // que regresa toma su lugar en la vista previa
+  const dibujarIA = async () => {
+    const img = originalRef.current
+    if (!img || dibujando) return
+    setAvisoIA("")
+    setDibujando(true)
+    let foto = ""
+    for (const [lado, calidad] of [[1024, 0.85], [900, 0.75], [768, 0.7]] as const) {
+      const k = Math.min(1, lado / Math.max(img.naturalWidth, img.naturalHeight))
+      const c = document.createElement("canvas")
+      c.width = Math.max(1, Math.round(img.naturalWidth * k))
+      c.height = Math.max(1, Math.round(img.naturalHeight * k))
+      const g = c.getContext("2d")
+      if (!g) break
+      g.fillStyle = "#fff"
+      g.fillRect(0, 0, c.width, c.height)
+      g.drawImage(img, 0, 0, c.width, c.height)
+      foto = c.toDataURL("image/jpeg", calidad)
+      if (foto.length < 900_000) break
+      foto = ""
+    }
+    if (!foto) {
+      setAvisoIA("No se pudo preparar la foto para la IA. Prueba con otra.")
+      setDibujando(false)
+      return
+    }
+    try {
+      const r = await pedirDibujoIA(foto)
+      if (!r.ok) {
+        setAvisoIA(r.mensaje)
+        cupoDibujoIA().then(setCupoIA)
+        return
+      }
+      setCupoIA((c0) => (c0 ? { ...c0, quedan: r.quedan } : c0))
+      // si mientras tanto subió otra foto, este dibujo ya no le corresponde
+      if (originalRef.current !== img) return
+      const dibujo = new Image()
+      dibujo.onload = () => {
+        if (originalRef.current !== img) return
+        imgRef.current = dibujo
+        setProporcion(dibujo.naturalHeight / dibujo.naturalWidth)
+        setConIA(true)
+        // el dibujo ya trae los trazos: se graba tramado, no como boceto otra vez
+        setEstilo((e) => (e === "boceto" ? "tramado" : e))
+        setVersion((v) => v + 1)
+      }
+      dibujo.onerror = () => setAvisoIA("No se pudo abrir el dibujo. Prueba de nuevo.")
+      dibujo.src = r.imagen
+    } catch {
+      // se cayó la conexión con la tienda: el intento pudo contarse
+      setAvisoIA("Se perdió la conexión. Revisa tu internet y prueba de nuevo; tu cupo de hoy se actualiza abajo.")
+      cupoDibujoIA().then(setCupoIA)
+    } finally {
+      setDibujando(false)
+    }
+  }
+  const volverAFoto = () => {
+    const img = originalRef.current
+    if (!img) return
+    imgRef.current = img
+    setProporcion(img.naturalHeight / img.naturalWidth)
+    setConIA(false)
+    setVersion((v) => v + 1)
   }
 
   // pegar con Ctrl+V
@@ -234,7 +315,7 @@ export function GeneradorGrabado({ cabecera }: { cabecera?: React.ReactNode }) {
         <span className="inline-block text-[12px] font-bold tracking-wide uppercase bg-[#E6F4EC] text-[#16794F] px-3 py-1 rounded-full"><T>Gratis</T></span>
         <h1 className="font-display text-[26px] lg:text-[34px] font-bold m-0 mt-2 text-[#1B1B18]"><T>Foto para grabado láser</T></h1>
         <p className="m-0 mt-1 text-[15px] text-[#6B6A63] max-w-[720px]">
-          <T>Convierte una foto en una imagen lista para grabar en madera, MDF, piel, pizarra o acrílico, al tamaño y la resolución de tu láser. Tu foto no se sube a ningún servidor.</T>
+          <T>Convierte una foto en una imagen lista para grabar en madera, MDF, piel, pizarra o acrílico, al tamaño y la resolución de tu láser. Tu foto no se sube a ningún servidor, salvo que elijas el dibujo con IA.</T>
         </p>
       </section>
 
@@ -254,7 +335,38 @@ export function GeneradorGrabado({ cabecera }: { cabecera?: React.ReactNode }) {
             <span className="text-[12px] text-[#6B6A63]"><T>JPG, PNG o WebP · hasta 20 MB · también con Ctrl+V</T></span>
             <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" className="hidden" onChange={(e) => abrir(e.target.files?.[0])} />
           </label>
-          {error && <p className="m-0 text-[13.5px] text-[#8A1C1C]">{error}</p>}
+          {error && <p className="m-0 text-[13.5px] text-[#8A1C1C]"><T>{error}</T></p>}
+
+          {nombre && cupoIA?.disponible && (
+            <div className="flex flex-col gap-2 rounded-[12px] border border-[#F2C98F] bg-[#FDEEE1] p-3" data-testid="dibujo-ia">
+              <span className="text-[14px] font-semibold text-[#1B1B18]"><T>Dibujo a lápiz con IA</T></span>
+              <span className="text-[12.5px] text-[#4A4943]">
+                <T>La IA redibuja tu foto como un dibujo a lápiz con fondo blanco, ideal para grabar caras y fotos familiares.</T>{" "}
+                <T>{`Gratis: te quedan ${cupoIA.quedan} de ${cupoIA.limite} hoy.`}</T>
+              </span>
+              {conIA ? (
+                <button type="button" onClick={volverAFoto} className="self-start text-[13px] font-semibold text-[#B34D07] hover:underline">
+                  <T>Volver a mi foto original</T>
+                </button>
+              ) : (
+                <>
+                  <label className="flex items-start gap-2 text-[12.5px] text-[#4A4943]">
+                    <input type="checkbox" checked={aceptaIA} onChange={(e) => setAceptaIA(e.target.checked)} className="mt-0.5" />
+                    <span><T>Acepto que mi foto se envíe a un servicio externo de inteligencia artificial (fal.ai) para dibujarla. HETNA no la guarda.</T></span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => void dibujarIA()}
+                    disabled={!aceptaIA || dibujando || cupoIA.quedan <= 0}
+                    className="rounded-[10px] bg-[#C2560A] px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-[#A84A08] disabled:opacity-50"
+                  >
+                    {dibujando ? <T>Dibujando… (hasta 2 minutos)</T> : <T>Dibujar con IA</T>}
+                  </button>
+                </>
+              )}
+              {avisoIA && <span role="alert" className="text-[12.5px] text-[#8A1C1C]"><T>{avisoIA}</T></span>}
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-2">
             <label className="flex flex-col gap-1">

@@ -176,9 +176,33 @@ export const EN_HERRAMIENTAS: Record<string, string> = {
   "naves y planetas, sin derechos de autor": "spacecraft and planets, copyright-free",
   "Busca en español en Sketchfab, Poly Haven, Printables, Thingiverse y más, con la licencia de cada modelo.": "Search Sketchfab, Poly Haven, Printables, Thingiverse and more, with each model's license.",
   "Buscar modelos": "Search models",
+  // Grabado de fotos: dibujo a lápiz con IA
+  "Convierte una foto en una imagen lista para grabar en madera, MDF, piel, pizarra o acrílico, al tamaño y la resolución de tu láser. Tu foto no se sube a ningún servidor, salvo que elijas el dibujo con IA.": "Turn a photo into an image ready to engrave on wood, MDF, leather, slate or acrylic, at your laser's size and resolution. Your photo isn't uploaded to any server unless you choose the AI drawing.",
+  "Dibujo a lápiz con IA": "AI pencil drawing",
+  "La IA redibuja tu foto como un dibujo a lápiz con fondo blanco, ideal para grabar caras y fotos familiares.": "AI redraws your photo as a pencil drawing on a white background, ideal for engraving faces and family photos.",
+  "Volver a mi foto original": "Back to my original photo",
+  "Acepto que mi foto se envíe a un servicio externo de inteligencia artificial (fal.ai) para dibujarla. HETNA no la guarda.": "I agree that my photo is sent to an external artificial intelligence service (fal.ai) to draw it. HETNA does not keep it.",
+  "Dibujando… (hasta 2 minutos)": "Drawing… (up to 2 minutes)",
+  "No se pudo preparar la foto para la IA. Prueba con otra.": "Could not prepare the photo for the AI. Try another one.",
+  "No se pudo abrir el dibujo. Prueba de nuevo.": "Could not open the drawing. Try again.",
+  "Se perdió la conexión. Revisa tu internet y prueba de nuevo; tu cupo de hoy se actualiza abajo.": "The connection was lost. Check your internet and try again; today's allowance is updated below.",
+  "Entra a tu cuenta para usar el dibujo con IA.": "Sign in to your account to use the AI drawing.",
+  "La IA no pudo dibujar tu foto. Prueba de nuevo.": "The AI could not draw your photo. Try again.",
+  "La IA no pudo dibujar tu foto esta vez. No se te descontó el intento; prueba de nuevo.": "The AI could not draw your photo this time. The attempt was not counted; try again.",
+  "La IA tardó demasiado o el dibujo no llegó. Prueba de nuevo en un rato.": "The AI took too long or the drawing did not arrive. Try again in a while.",
+  "El dibujo con IA llegó a su límite de hoy. Prueba mañana o usa el estilo Boceto, que es gratis y sin límite.": "The AI drawing reached its limit for today. Try tomorrow or use the Sketch style, which is free and unlimited.",
+  "El dibujo con IA no está disponible por ahora.": "The AI drawing is not available right now.",
+  "Sube una foto JPG, PNG o WebP.": "Upload a JPG, PNG or WebP photo.",
+  "Sube una foto JPG, PNG, WebP, GIF o BMP.": "Upload a JPG, PNG, WebP, GIF or BMP photo.",
+  "La foto pesa más de 20 MB.": "The photo is larger than 20 MB.",
+  "No se pudo abrir la foto.": "Could not open the photo.",
+  "No alcanzó la memoria del navegador para esta imagen. Baja el tamaño o la resolución.": "The browser ran out of memory for this image. Lower the size or the resolution.",
+  "Dibujar con IA": "Draw with AI",
 }
 
 export const REGLAS_HERRAMIENTAS: [RegExp, string][] = [
+  // (grabado de fotos con IA)
+  [/^Ya usaste tus (\d+) dibujos con IA de hoy\. Vuelve mañana o usa el estilo Boceto, que es gratis y sin límite\.$/, "You used your $1 AI drawings for today. Come back tomorrow or use the Sketch style, which is free and unlimited."],
   // (buscador de modelos 3D gratis)
   [/^Modelos 3D gratis de "(.+)"$/, 'Free 3D models of "$1"'],
   [/^Ver en (Sketchfab|Poly Haven)$/, "View on $1"],
@@ -186,4 +210,5 @@ export const REGLAS_HERRAMIENTAS: [RegExp, string][] = [
   [/^Sin resultados para "(.+)" en Sketchfab y Poly Haven$/, 'No results for "$1" on Sketchfab and Poly Haven'],
   [/^También buscamos "(.+)" \(casi todo está en inglés\)\.$/, 'We also searched "$1" (most models are in English).'],
   [/^(.+) no respondió esta vez; prueba de nuevo en un momento\.$/, "$1 did not respond this time; try again in a moment."],
+  [/^Gratis: te quedan (\d+) de (\d+) hoy\.$/, "Free: $1 of $2 left today."],
 ]

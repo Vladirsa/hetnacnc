@@ -16,6 +16,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { uploadFile } from "./backblaze"
 import { problemaArchivoDiseno } from "./revisar-archivo-diseno"
 import { fal } from "./fabrica/estudio"
+import { falListo } from "./fabrica/fal"
 import { subir } from "./fabrica/index"
 import { IA_MODELO_WHATSAPP, modeloIA } from "./ia-modelo"
 import { iaSocial } from "./social-hub"
@@ -44,7 +45,7 @@ export const LICENCIA_DUENO = (LICENCIAS as readonly string[]).includes(String(p
   ? (process.env.DISENOS_LICENCIA as (typeof LICENCIAS)[number])
   : "comercial_ampliada"
 
-export const falListo = () => !!(process.env.FAL_KEY || "").trim()
+export { falListo }
 
 /** SKU nuevo y único para un diseño subido desde el panel. */
 export function nuevoSku(ahora = new Date()) {
