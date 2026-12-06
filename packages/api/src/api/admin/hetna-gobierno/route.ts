@@ -1,0 +1,24 @@
+// GET  /admin/hetna-gobierno            -> licitaciones guardadas + quién avisó interés
+// POST /admin/hetna-gobierno { accion: "sincronizar" } -> jala la fuente oficial ahora mismo
+import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { interesesDeGobierno, listarLicitacionesGobierno, sincronizarLicitacionesGobierno } from "../../../lib/licitaciones-gobierno"
+
+export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
+  const knex = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
+  const { estado } = req.query as { estado?: string }
+  const [licitaciones, intereses] = await Promise.all([
+    listarLicitacionesGobierno(knex, { estado: estado || "todas", limit: 200 }),
+    interesesDeGobierno(knex),
+  ])
+  res.json({ licitaciones, intereses })
+}
+
+export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
+  const knex = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
+  const logger = req.scope.resolve("logger") as any
+  const b = (req.body || {}) as { accion?: string }
+  if (b.accion !== "sincronizar") return res.status(400).json({ message: "Acción no válida." })
+  await sincronizarLicitacionesGobierno(knex, logger)
+  res.json({ ok: true })
+}
