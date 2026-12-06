@@ -26,6 +26,7 @@ export const ERRORES: Record<string, string> = {
   conversacion_cerrada: "Esta conversación está cerrada.",
   mensaje_vacio: "Escribe tu mensaje.",
   demasiados: "Estás enviando muchos mensajes. Espera un poco e inténtalo de nuevo.",
+  pausado: "Tu chat está en pausa por varios intentos de compartir datos de contacto. El equipo de HETNA lo revisará.",
   error: "No se pudo enviar. Inténtalo de nuevo.",
 }
 

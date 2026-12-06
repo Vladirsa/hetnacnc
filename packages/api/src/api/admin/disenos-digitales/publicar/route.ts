@@ -47,6 +47,12 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, parsed.error.message)
   }
 
+  // El archivo a entregar sólo puede venir de originales/ (donde lo deja Digital Factory y
+  // Subir diseños): así no se publica como descarga un libro de pago o un archivo de cliente.
+  if (!/^originales\/[^/]/.test(parsed.data.archivo_storage_key) || parsed.data.archivo_storage_key.includes("..")) {
+    throw new MedusaError(MedusaError.Types.INVALID_DATA, "archivo_storage_key debe estar en originales/")
+  }
+
   const resultado = await publicarDiseno(req.scope, parsed.data)
   res.status(resultado.creado ? 201 : 200).json(resultado)
 }

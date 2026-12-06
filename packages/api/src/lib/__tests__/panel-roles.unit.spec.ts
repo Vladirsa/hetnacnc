@@ -46,13 +46,20 @@ describe("panel-roles: decisión", () => {
   const beto = u("user_3", "beto@hetna.mx", "2025-07-01T00:00:00Z")
   const base = { duenos: [] as string[] }
 
-  it("clave API secreta pasa siempre, aunque haya roles", () => {
-    const usuarios = [dueno, u("user_2", "ana@hetna.mx", "2025-06-01", "soporte")]
-    for (const url of ["/admin/users", "/admin/api-keys", "/admin/products?limit=5"]) {
-      expect(decidir({ ...base, auth: { actor_type: "api-key", actor_id: "apk_1" }, metodo: "POST", url, usuarios }).pasa).toBe(true)
+  it("clave API secreta: sólo las rutas de los flujos de n8n", () => {
+    const llave = { actor_type: "api-key", actor_id: "apk_1" }
+    const pasa = (metodo: string, url: string, extra = {}) => decidir({ ...base, auth: llave, metodo, url, usuarios: null, ...extra }).pasa
+    expect(pasa("GET", "/admin/abandoned-carts?limit=50&fields=id")).toBe(true)
+    expect(pasa("GET", "/admin/hetna-control?dias=30")).toBe(true)
+    expect(pasa("POST", "/admin/disenos-digitales/publicar")).toBe(true)
+    expect(pasa("POST", "/admin/products/prod_01JABC")).toBe(true)
+    expect(pasa("GET", "/admin/sellers/sel_01JABC")).toBe(true)
+    // Lo demás, no: aunque sea dueño-only o de usuarios
+    for (const [m, url] of [["POST", "/admin/hetna-membresias"], ["POST", "/admin/hetna-conta/token"], ["POST", "/admin/users"], ["POST", "/admin/api-keys"], ["DELETE", "/admin/products/prod_1"], ["GET", "/admin/sellers"], ["POST", "/admin/learning-articles"]]) {
+      expect(pasa(m, url)).toBe(false)
     }
-    // Ni siquiera necesita la lista de usuarios
-    expect(decidir({ ...base, auth: { actor_type: "api-key", actor_id: "apk_1" }, metodo: "DELETE", url: "/admin/users/x", usuarios: null }).pasa).toBe(true)
+    // Emergencia: LLAVES_API_LISTA=off
+    expect(pasa("POST", "/admin/hetna-membresias", { listaLlaves: "off" })).toBe(true)
   })
 
   it("sin sesión de usuario (invitación sin aceptar, ruta pública) pasa", () => {

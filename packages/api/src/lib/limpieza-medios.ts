@@ -23,6 +23,22 @@ export function candidatos(archivos: { nombre: string; mtimeMs: number }[], dias
   return archivos.filter((a) => GENERADOS.test(a.nombre) && a.mtimeMs < limite)
 }
 
+/** Texto con todas las URLs/metadata que usa la tienda (productos, ofertas, talleres). */
+export async function usadosEnTienda(knex: any): Promise<string[]> {
+  const consultas = [
+    `select url as t from image where deleted_at is null`,
+    `select thumbnail as t from product where thumbnail is not null and deleted_at is null`,
+    `select coalesce(metadata::text, '') as t from product where metadata is not null and deleted_at is null`,
+    `select row_to_json(s)::text as t from seller s where deleted_at is null`,
+  ]
+  const salida: string[] = []
+  for (const q of consultas) {
+    const r = await knex.raw(q)
+    for (const f of r.rows || []) if (f.t) salida.push(String(f.t))
+  }
+  return salida
+}
+
 export async function limpiarMedios(knex: any, logger?: any, o: { dias?: number; simular?: boolean } = {}) {
   const cfg: any = await leerConfig(knex)
   const dias = o.dias ?? Number(cfg.borrar_medios_dias ?? 30)
@@ -35,7 +51,18 @@ export async function limpiarMedios(knex: any, logger?: any, o: { dias?: number;
   if (!lista.length) return { borrados: 0, mb: 0, dias }
   // Lo que sigue en una publicación pendiente no se borra
   const pendientes = await knex(T_POST).whereIn("estado", ["borrador", "programada", "publicando"]).pluck("medios").catch(() => [])
-  const enUso = JSON.stringify(pendientes)
+  // Lo que usa la tienda tampoco: el proveedor de archivos nombra TODA subida como
+  // "<marca de tiempo>-<nombre>", así que la foto "plan-mesa.png" de un taller también
+  // encaja en GENERADOS. Se revisan fotos y miniaturas de productos y lo del taller.
+  // Si no se puede revisar, no se borra nada.
+  let tienda: string[]
+  try {
+    tienda = await usadosEnTienda(knex)
+  } catch (e) {
+    logger?.warn?.(`[limpieza] no pude revisar qué usa la tienda; no se borra nada: ${(e as Error)?.message || e}`)
+    return { borrados: 0, mb: 0, dias }
+  }
+  const enUso = JSON.stringify(pendientes) + "\n" + tienda.join("\n")
   let borrados = 0, bytes = 0
   for (const a of lista) {
     if (enUso.includes(a.nombre)) continue

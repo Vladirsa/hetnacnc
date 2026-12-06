@@ -22,8 +22,9 @@ async function llamar<T>(ruta: string, cuerpo: unknown): Promise<({ ok: true } &
   try {
     const res = await fetch(`${MEDUSA_BACKEND_URL}${ruta}`, { method: "POST", headers: await encabezados(), body: JSON.stringify(cuerpo), cache: "no-store" })
     if (res.status === 401) return { ok: false, mensaje: "Tu sesión expiró. Vuelve a iniciar sesión.", noAutenticado: true }
-    const datos = (await res.json().catch(() => null)) as ({ ok?: boolean; mensaje?: string; saldoInsuficiente?: boolean } & T) | null
-    if (!res.ok || !datos?.ok) return { ok: false, mensaje: datos?.mensaje || "No se pudo completar. Intenta de nuevo.", saldoInsuficiente: !!datos?.saldoInsuficiente }
+    const datos = (await res.json().catch(() => null)) as ({ ok?: boolean; mensaje?: string; message?: string; saldoInsuficiente?: boolean } & T) | null
+    // `message`: el aviso de "confirma tu correo" (403) que manda el backend antes de gastar créditos
+    if (!res.ok || !datos?.ok) return { ok: false, mensaje: datos?.mensaje || datos?.message || "No se pudo completar. Intenta de nuevo.", saldoInsuficiente: !!datos?.saldoInsuficiente }
     return { ...datos, ok: true }
   } catch (e) {
     console.error(`[muebles] ${ruta}`, e)

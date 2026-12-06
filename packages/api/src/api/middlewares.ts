@@ -38,8 +38,10 @@ import { vendorProtegerInvitacionesMiddlewares } from "./vendor/proteger-invitac
 import { vendorProductoDuenoMiddlewares } from "./vendor/hetna-producto-dueno/middlewares";
 import { vendorLotesDuenoMiddlewares } from "./vendor/hetna-lotes-dueno/middlewares";
 import { vendorAlmacenDuenoMiddlewares } from "./vendor/hetna-almacen-dueno/middlewares";
+import { vendorSubidasTopeMiddlewares } from "./vendor/hetna-subidas-tope/middlewares";
 import { vendorCambiosDuenoMiddlewares } from "./vendor/hetna-cambios-dueno/middlewares";
 import { vendorCatalogoDuenoMiddlewares } from "./vendor/hetna-catalogo-dueno/middlewares";
+import { storePedidoDuenoMiddlewares } from "./store/hetna-pedido-dueno/middlewares";
 import { storeReviewsCerradasMiddlewares } from "./store/hetna-reviews-cerradas/middlewares";
 import { vendorAltaCuentaMiddlewares } from "./vendor/hetna-alta-cuenta/middlewares";
 import { adminSubirDisenosMiddlewares } from "./admin/hetna-subir-disenos/middlewares";
@@ -203,8 +205,10 @@ export default defineMiddlewares({
         ...vendorLotesDuenoMiddlewares,
         ...vendorAlmacenDuenoMiddlewares,
         ...vendorCambiosDuenoMiddlewares,
+        ...vendorSubidasTopeMiddlewares,
         ...vendorCatalogoDuenoMiddlewares,
         ...storeReviewsCerradasMiddlewares,
+        ...storePedidoDuenoMiddlewares,
         ...vendorAltaCuentaMiddlewares,
         ...storeSolicitudArchivosMiddlewares,
         // Factura del pedido (PDF + XML del CFDI) desde el panel del taller

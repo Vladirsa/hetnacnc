@@ -91,6 +91,31 @@ export const RUTAS_ACCION: Record<string, Regla[]> = {
   distribuidores: [r("POST", "/admin/hetna-distribuidores"), r("POST", "/admin/hetna-creadores")],
 }
 
+/**
+ * Lista blanca de las claves API secretas (n8n, bots). Sólo lo que usan los flujos
+ * ACTIVOS de n8n (inventario del 6 dic 2026); todo lo demás de /admin (contabilidad,
+ * membresías, certificaciones, precios, blog, usuarios, llaves…) queda sólo para
+ * sesiones de administrador. Un flujo nuevo que necesite otra ruta se agrega aquí.
+ * Emergencia: LLAVES_API_LISTA=off en el .env vuelve al comportamiento anterior.
+ */
+export const RUTAS_LLAVE: Regla[] = [
+  r("GET", "/admin/abandoned-carts"),
+  r("GET", "/admin/hetna-cotizador"),
+  r("GET", "/admin/hetna-control"),
+  r("GET", "/admin/hetna-saldos"),
+  r("GET", "/admin/disenos-digitales/lista"),
+  r("POST", "/admin/disenos-digitales/publicar"),
+  r("GET", "/admin/product-categories"),
+  r("POST", `/admin/products/${ID}`),
+  r("GET", `/admin/sellers/${ID}`),
+  r("POST", "/admin/hetna-materiales/importar"),
+  r("POST", "/admin/hetna-soporte-correo"),
+  r("POST", "/admin/hetna-responder-correo"),
+]
+
+export const MSG_LLAVE_FUERA =
+  "Esta clave API no puede usar esta función. Si un flujo de n8n la necesita, hay que agregarla a RUTAS_LLAVE (lib/panel-roles.ts)."
+
 /** Toda sesión de administrador puede saber quién es (la tienda lo necesita). */
 export const RUTAS_TODOS: Regla[] = [r("GET", "/admin/users/me")]
 
@@ -168,6 +193,7 @@ export type Entrada = {
   usuarios: UsuarioAdmin[] | null // null: no se pudo leer la lista
   duenos: string[]
   interruptor?: string
+  listaLlaves?: string // LLAVES_API_LISTA: "off" desactiva la lista blanca de claves API
 }
 
 export const MSG_SIN_PERMISO =
@@ -184,6 +210,11 @@ export function decidir(e: Entrada): Decision {
   // Sólo sesiones de un usuario administrador. Claves API secretas
   // (actor_type "api-key"), invitaciones sin aceptar (sin actor_id) y rutas
   // públicas pasan sin cambios.
+  if (e.auth?.actor_type === "api-key" && !apagado(e.listaLlaves)) {
+    return coincide(RUTAS_LLAVE, e.metodo.toUpperCase(), rutaSinConsulta(e.url))
+      ? { pasa: true, motivo: "llave_lista_blanca" }
+      : { pasa: false, estado: 403, mensaje: MSG_LLAVE_FUERA }
+  }
   if (e.auth?.actor_type !== "user" || !e.auth?.actor_id) return { pasa: true, motivo: "no_es_usuario" }
   if (!e.usuarios) {
     return { pasa: false, estado: 503, mensaje: "No pude revisar tu rol del HETNA Panel en este momento. Intenta de nuevo en un minuto." }

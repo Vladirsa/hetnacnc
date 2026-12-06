@@ -67,7 +67,13 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
   if (!esPdf && !esImg) return res.status(400).json({ message: "Sube el certificado en PDF, JPG o PNG." })
 
   const id = `cert_${randomBytes(10).toString("hex")}`
-  const subida = await uploadFile(archivo.buffer, `certificaciones/${sellerId}/${id}-${nombreArchivo.replace(/\s+/g, "_")}`, esPdf ? "application/pdf" : "b2/x-auto")
+  // Extensión y tipo según los bytes, no según el nombre: un "x.html" que empieza con
+  // FFD8 se servía como página desde B2 al abrirlo el dueño.
+  const esPng = archivo.buffer[0] === 0x89
+  const ext = esPdf ? ".pdf" : esPng ? ".png" : ".jpg"
+  const mime = esPdf ? "application/pdf" : esPng ? "image/png" : "image/jpeg"
+  const base = nombreArchivo.replace(/\s+/g, "_").replace(/\.[^.]*$/, "").slice(0, 100) || "certificado"
+  const subida = await uploadFile(archivo.buffer, `certificaciones/${sellerId}/${id}-${base}${ext}`, mime)
   if (!subida.ok) {
     req.scope.resolve("logger").error(`[certificaciones] B2 ${sellerId}: ${subida.reason}`)
     return res.status(502).json({ message: "No se pudo guardar el archivo. Intenta de nuevo." })

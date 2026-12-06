@@ -33,6 +33,11 @@ describe("Correos del pedido", () => {
     expect(correoTaller(base).html).toContain("/orders/order_1")
     expect(correoTaller({ ...base, digital: true }).html).toContain("no lleva envío por paquetería")
     expect(correoTaller({ ...base, pagado: false }).html).toContain("Pago pendiente")
+    // El taller no recibe el teléfono del comprador; el cliente sí ve su dirección completa
+    const conTel = { ...base, direccion: [...base.direccion, "Tel. 2221234567"] }
+    expect(correoTaller(conTel).html).not.toContain("2221234567")
+    expect(correoTaller(conTel).html).toContain("Calle 1")
+    expect(correoCliente("recibido", conTel).html).toContain("2221234567")
     // personalizado de corte láser: al taller le llega la liga al diseño; al cliente no
     const conDiseno = { ...base, renglones: [{ ...base.renglones[0], diseno: "https://hetnacnc.com/mx/disenar/adornos-apellido?nombre=Rivera&marco=Aro" }] }
     expect(correoTaller(conDiseno).html).toContain("Abrir el diseño para cortar")

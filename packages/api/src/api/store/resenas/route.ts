@@ -1,4 +1,4 @@
-import { CAMPOS_ORDEN_PENDIENTES, estaPagada, type OrdenLigera } from "../../../lib/resenas-pendientes"
+import { CAMPOS_ORDEN_PENDIENTES, estaPagada, productosResenadosPor, type OrdenLigera } from "../../../lib/resenas-pendientes"
 import { AuthenticatedMedusaRequest, MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { createReviewWorkflow } from "@mercurjs/core/workflows"
@@ -121,13 +121,17 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
     const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
     const { data } = await query.graph({
       entity: "order",
-      fields: CAMPOS_ORDEN_PENDIENTES,
+      fields: [...CAMPOS_ORDEN_PENDIENTES, "status"],
       filters: { id: cuerpo.order_id },
     })
-    const orden = (data as unknown as OrdenLigera[])[0]
+    const orden = (data as unknown as (OrdenLigera & { status?: string })[])[0]
     const compro = !!orden && orden.customer_id === customerId && (orden.items || []).some((i) => i?.product_id === cuerpo.product_id)
     if (!compro) return res.status(400).json({ message: "Sólo puedes reseñar productos que compraste en ese pedido." })
     if (!estaPagada(orden)) return res.status(400).json({ message: "Podrás reseñar cuando el pedido esté pagado." })
+    if (orden.status === "canceled") return res.status(400).json({ message: "Ese pedido está cancelado." })
+    // Una reseña por producto y cliente, aunque lo haya comprado en varios pedidos
+    if ((await productosResenadosPor(req.scope, customerId)).has(cuerpo.product_id))
+      return res.status(400).json({ message: "Ya reseñaste este producto. ¡Gracias!" })
   } catch {
     return res.status(503).json({ message: "No se pudo revisar tu pedido en este momento. Intenta de nuevo." })
   }
