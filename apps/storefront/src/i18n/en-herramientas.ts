@@ -182,6 +182,7 @@ export const EN_HERRAMIENTAS: Record<string, string> = {
 export const REGLAS_HERRAMIENTAS: [RegExp, string][] = [
   // (buscador de modelos 3D gratis)
   [/^Modelos 3D gratis de "(.+)"$/, 'Free 3D models of "$1"'],
+  [/^Ver en (.+) ↗$/, "View on $1 ↗"],
   [/^(\d+) modelos gratis para "(.+)"$/, '$1 free models for "$2"'],
   [/^Sin resultados para "(.+)" en Sketchfab y Poly Haven$/, 'No results for "$1" on Sketchfab and Poly Haven'],
   [/^También buscamos "(.+)" \(casi todo está en inglés\)\.$/, 'We also searched "$1" (most models are in English).'],

@@ -20,7 +20,7 @@ export type Modelo = {
 
 // Sólo ligas e imágenes https de los dominios esperados (lo que venga raro en una respuesta no se pinta)
 const HOSTS_PAGINA = ["sketchfab.com", "polyhaven.com"]
-const HOSTS_IMAGEN = ["media.sketchfab.com", "cdn.polyhaven.com"]
+const HOSTS_IMAGEN = ["cdn.polyhaven.com"]
 function urlSegura(u: unknown, hosts: string[]): string | null {
   if (typeof u !== "string") return null
   try {
@@ -155,7 +155,7 @@ export function enIngles(q: string): string | null {
   return r !== base ? r : null
 }
 
-// Sketchfab /v3/search?type=models: { results: [{ uid, name, viewerUrl, thumbnails: { images: [{ url, width }] },
+// Sketchfab /v3/search?type=models: { results: [{ uid, name, viewerUrl, thumbnails (no se usan),
 // user: { username, displayName }, license: { label }, isDownloadable }] }
 export function leerSketchfab(json: unknown): Modelo[] {
   const r = (json as { results?: unknown[] })?.results
@@ -166,16 +166,15 @@ export function leerSketchfab(json: unknown): Modelo[] {
     const url = urlSegura(x.viewerUrl, HOSTS_PAGINA)
     const titulo = texto(x.name)
     if (!url || !titulo || typeof x.uid !== "string") continue
-    const imgs = (Array.isArray(x.thumbnails?.images) ? (x.thumbnails.images as unknown[]) : []).filter((i): i is { url?: string; width?: number } => !!i && typeof i === "object")
-    // la miniatura más cercana a 256 px de ancho
-    const img = [...imgs].sort((a, b) => Math.abs((a.width || 0) - 256) - Math.abs((b.width || 0) - 256))[0]
     const licencia = texto(x.license?.label, 60) || "Ver licencia en el sitio"
     out.push({
       id: `sk:${x.uid}`,
       fuente: "Sketchfab",
       titulo,
       url,
-      miniatura: urlSegura(img?.url, HOSTS_IMAGEN),
+      // sin miniatura: sus términos piden permiso por escrito para uso comercial; la tarjeta lleva la
+      // portada de HETNA y la liga al modelo en Sketchfab
+      miniatura: null,
       autor: texto(x.user?.displayName, 60) || texto(x.user?.username, 60) || null,
       licencia,
       comercial: licenciaComercial(licencia),
