@@ -33,7 +33,7 @@ import { ligaWhatsApp } from "@/lib/hetna/empresa"
 import { tomarArchivoGrandeParaFabricar, tomarArchivoParaFabricar, tomarArchivosParaFabricar } from "@/lib/generador/aCotizador"
 import { type MedidaPieza, leerCantidad, medirArchivo } from "@/lib/hetna/estimado"
 import { subirArchivo } from "@/lib/subir-archivo"
-import { DIAS_CONSERVACION_ARCHIVOS, PLAZO_PRIMERA_RESPUESTA } from "@/lib/hetna/promesas"
+import { DIAS_CONSERVACION_ARCHIVOS, DIAS_SOLICITUD_ABIERTA, PLAZO_PRIMERA_RESPUESTA } from "@/lib/hetna/promesas"
 import { SERVICIOS_SOLICITUD } from "@/lib/trabajos/servicios"
 
 const SERVICIOS = SERVICIOS_SOLICITUD
@@ -403,7 +403,7 @@ export default function FormSolicitudTaller({
           <T>Te enviamos un correo con una liga privada. Ahí verás las propuestas</T>
           <T>{nombreTaller ? ` de ${nombreTaller}` : " de los talleres"}</T> <T>conforme lleguen, las comparas y eliges la que más te convenga.</T>
         </p>
-        <p className="mx-auto mt-2 max-w-md text-sm font-semibold text-[#17633A]"><T>Te respondemos en</T> {PLAZO_PRIMERA_RESPUESTA}.</p>
+        <p className="mx-auto mt-2 max-w-md text-sm font-semibold text-[#17633A]"><T>Primeras propuestas en</T> {PLAZO_PRIMERA_RESPUESTA}<T>; tu solicitud queda abierta</T> {DIAS_SOLICITUD_ABIERTA} <T>días.</T></p>
         <ol className="mx-auto mt-5 grid max-w-md gap-2 text-left text-sm text-[#40403A]">
           <li><strong className="text-[#142033]">1.</strong> <T>Los talleres que hacen ese trabajo la reciben y te mandan precio y tiempo.</T></li>
           <li><strong className="text-[#142033]">2.</strong> <T>Si a un taller le falta un dato, te escribimos por correo o WhatsApp.</T></li>

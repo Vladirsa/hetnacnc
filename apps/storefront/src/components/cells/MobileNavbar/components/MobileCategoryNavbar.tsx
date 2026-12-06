@@ -99,7 +99,7 @@ export const MobileCategoryNavbar = ({
                   <button
                     onClick={() => handleCategoryClick(id)}
                     className="px-4 py-3 hover:bg-secondary/10 transition-colors"
-                    aria-label={`View ${name} subcategories`}
+                    aria-label={`Ver subcategorías de ${name}`}
                   >
                     <CollapseIcon size={18} className="-rotate-90" />
                   </button>

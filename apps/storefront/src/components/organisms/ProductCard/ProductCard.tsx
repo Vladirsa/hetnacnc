@@ -39,7 +39,7 @@ export const ProductCard = ({
       <div className="relative w-full h-full bg-primary aspect-square" data-testid="product-card-image-container">
         <LocalizedClientLink
           href={`/products/${product.handle}`}
-          aria-label={`View ${productName}`}
+          aria-label={`Ver ${productName}`}
           title={`View ${productName}`}
           data-testid="product-card-link"
         >
