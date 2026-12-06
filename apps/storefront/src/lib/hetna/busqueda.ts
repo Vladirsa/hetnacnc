@@ -24,34 +24,55 @@ export const normalizar = (t: string) =>
 // Cada fila: palabras que significan lo mismo para quien busca (ya normalizadas).
 const SINONIMOS: string[][] = [
   ["laser", "lasser"],
-  ["router", "fresadora", "ruteadora", "router cnc"],
+  ["router", "fresadora", "ruteadora", "router cnc", "cnc router"],
   ["plasma", "oxicorte"],
   ["torno", "torneado", "torneria"],
   ["fresa", "fresas", "cortador", "cortadores", "broca", "brocas"],
   ["mdf", "fibrofacil", "aglomerado"],
   ["triplay", "contrachapado", "plywood"],
   ["acrilico", "plexiglas", "metacrilato"],
-  ["cotizar", "cotizacion", "cotizador", "presupuesto"],
+  ["cotizar", "cotizacion", "cotizador", "presupuesto", "quote", "quotation"],
   ["gcode", "g code", "codigo g"],
-  ["cam", "laboratorio cam", "trayectoria", "postprocesador"],
+  ["cam", "laboratorio cam", "trayectoria", "trayectorias", "postprocesador", "toolpath"],
   ["dxf", "svg", "vector", "vectores"],
   ["impresion 3d", "impresora 3d"],
-  ["envio", "envios", "paqueteria", "entrega"],
-  ["devolucion", "devoluciones", "reembolso", "garantia"],
-  ["pago", "pagos", "formas de pago", "tarjeta", "mercado pago", "paypal"],
-  ["pedido", "pedidos", "rastrear", "rastreo", "orden"],
-  ["ayuda", "preguntas", "faq", "soporte", "contacto"],
-  ["taller", "talleres", "maquila", "maquilar"],
-  ["disenar", "diseno", "disenos", "plano", "planos"],
+  ["envio", "envios", "paqueteria", "entrega", "shipping", "ship", "delivery"],
+  ["devolucion", "devoluciones", "reembolso", "garantia", "refund", "return", "warranty"],
+  ["pago", "pagos", "formas de pago", "tarjeta", "mercado pago", "paypal", "payment"],
+  ["pedido", "pedidos", "rastrear", "rastreo", "orden", "track", "tracking", "order"],
+  ["ayuda", "preguntas", "faq", "soporte", "help", "support"],
+  ["contacto", "contactar", "telefono", "whatsapp", "llamar", "contact", "phone"],
+  ["factura", "facturacion", "facturar", "cfdi", "rfc", "invoice", "billing"],
+  ["credito", "creditos", "credit", "credits"],
+  ["plan", "planes", "precio", "precios", "membresia", "suscripcion", "pricing", "price"],
+  ["taller", "talleres", "maquila", "maquilar", "shop"],
+  ["disenar", "diseno", "disenos", "plano", "planos", "design"],
+  ["caja", "cajas", "box", "boxes"],
+  ["generador", "generator"],
+  ["letrero", "letreros", "anuncio", "sign", "signs"],
+  ["grabado", "grabar", "engraving", "engrave"],
+  ["regalo", "regalos", "gift", "gifts"],
 ]
 
 // Palabras que no aportan ("una caja de mdf" → "caja", "mdf")
-const VACIAS = new Set(["de", "del", "la", "el", "los", "las", "un", "una", "y", "o", "para", "en", "con", "por", "mi", "a"])
+const VACIAS = new Set([
+  "de", "del", "la", "el", "los", "las", "un", "una", "y", "o", "para", "en", "con", "por", "mi", "a", "al", "que", "como",
+  "donde", "esta", "es", "se", "me", "lo", "quiero", "busco", "necesito", "hay",
+  // inglés (/us)
+  "free", "the", "an", "for", "of", "to", "and", "my", "with", "in", "on", "how", "where", "is", "online",
+])
+
+// Frases que se parten mal al normalizar ("g-code" → "g code")
+const FRASES: [RegExp, string][] = [
+  [/\bg code\b/g, "gcode"],
+  [/\bcodigo g\b/g, "gcode"],
+]
 
 /** "corte laser mdf" → [["corte"], ["laser","co2","fibra"], ["mdf","fibrofacil",…]] */
 export function terminos(consulta: string): string[][] {
-  const palabras = normalizar(consulta)
-    .split(" ")
+  let n = normalizar(consulta)
+  for (const [re, por] of FRASES) n = n.replace(re, por)
+  const palabras = [...new Set(n.split(" "))]
     .filter((w) => w.length >= 2 && !VACIAS.has(w))
   return palabras.map((w) => {
     // singular simple: "fresas" también encuentra "fresa"
@@ -70,6 +91,57 @@ export function coincide(texto: string, consulta: string | string[][]): boolean 
   return t.every((alts) => alts.some((a) => x.includes(` ${a}`)))
 }
 
+const tiene = (x: string, alts: string[]) => alts.some((a) => x.includes(` ${a}`))
+
+/** Cuántas palabras de la consulta aparecen en el texto (0 = ninguna). */
+export function coincidencias(texto: string, t: string[][]): number {
+  const x = ` ${normalizar(texto)} `
+  return t.reduce((n, alts) => n + (tiene(x, alts) ? 1 : 0), 0)
+}
+
+/**
+ * Puntaje de relevancia por campos con peso (título 3, categorías y etiquetas
+ * 2, descripción 1). Prueba 3 (dic 2026): "grabado laser regalo" daba 0
+ * porque se exigían todas las palabras; ahora cuenta cada palabra que aparece,
+ * en el campo de más peso donde aparezca.
+ */
+export function puntaje(campos: { texto: string; peso: number }[], t: string[][]): { n: number; puntos: number } {
+  const xs = campos.map((c) => ({ x: ` ${normalizar(c.texto)} `, peso: c.peso }))
+  let n = 0
+  let puntos = 0
+  for (const alts of t) {
+    let mejor = 0
+    for (const c of xs) if (c.peso > mejor && tiene(c.x, alts)) mejor = c.peso
+    if (mejor) {
+      n++
+      puntos += mejor
+    }
+  }
+  return { n, puntos }
+}
+
+/**
+ * De una lista con puntaje, se queda con lo relevante y lo ordena:
+ * - si algo tiene todas las palabras, sólo eso (más una palabra de holgura en
+ *   consultas de 3 o más);
+ * - si no, lo que tenga más palabras en común (nunca 0 si alguna coincide);
+ * - y se quitan los que tienen menos de la mitad de los puntos del mejor
+ *   (una palabra suelta en la descripción no gana a una en el título).
+ */
+export function relevantes<T>(lista: T[], t: string[][], puntuar: (x: T) => { n: number; puntos: number }): T[] {
+  if (!t.length) return lista
+  const con = lista.map((x) => ({ x, ...puntuar(x) })).filter((r) => r.n > 0)
+  if (!con.length) return []
+  const maxN = Math.max(...con.map((r) => r.n))
+  const minN = maxN === t.length && t.length >= 3 ? maxN - 1 : maxN
+  const quedan = con.filter((r) => r.n >= minN)
+  const maxP = Math.max(...quedan.map((r) => r.puntos))
+  return quedan
+    .filter((r) => r.puntos >= maxP / 2)
+    .sort((a, b) => b.n - a.n || b.puntos - a.puntos)
+    .map((r) => r.x)
+}
+
 export type TipoPagina = "herramienta" | "servicio" | "ayuda"
 export type PaginaBuscada = { titulo: string; detalle?: string; href: string; tipo: TipoPagina; extra?: string }
 
@@ -78,7 +150,16 @@ const PAGINAS_FIJAS: PaginaBuscada[] = [
   { titulo: "Talleres CNC", detalle: "Directorio de talleres por estado y máquina", href: "/talleres", tipo: "servicio" },
   { titulo: "Herramientas CNC", detalle: "Todas las herramientas gratis en un lugar", href: "/herramientas-cnc", tipo: "herramienta" },
   { titulo: "Laboratorio CAM", detalle: "DXF a G-code, CAM 3 a 5 ejes y torno", href: "/laboratorio-cam", tipo: "herramienta", extra: "gcode cam" },
-  { titulo: "Vender en HETNA", detalle: "Abre tu tienda o registra tu taller", href: "/talleres/unete", tipo: "ayuda", extra: "vender vendedor" },
+  { titulo: "Vender en HETNA", detalle: "Abre tu tienda o registra tu taller", href: "/talleres/unete", tipo: "ayuda", extra: "vender vendedor planes comision" },
+  // Prueba 3 (dic 2026): preguntas que la gente escribe en el buscador
+  { titulo: "Envíos", detalle: "Costos, tiempos y paqueterías", href: "/servicios/envios-hetna", tipo: "ayuda", extra: "envio cuanto cuesta llega shipping" },
+  { titulo: "Rastrear mi pedido", detalle: "Estado de tus compras", href: "/user/orders", tipo: "ayuda", extra: "donde esta mi pedido rastrear track order" },
+  { titulo: "Factura (CFDI)", detalle: "Escríbenos y te decimos cómo pedir tu factura", href: "/contacto?tema=factura", tipo: "ayuda", extra: "factura cfdi facturacion rfc invoice" },
+  { titulo: "Contacto y WhatsApp", detalle: "Teléfono, WhatsApp, correo y horario", href: "/contacto", tipo: "ayuda", extra: "whatsapp telefono contacto contact phone" },
+  { titulo: "Comprar créditos", detalle: "Créditos para las herramientas (requiere cuenta)", href: "/user/creditos", tipo: "ayuda", extra: "creditos credits" },
+  { titulo: "Planes de la app para talleres", detalle: "Gratis, Taller, Pro e Industrial", href: "/servicios/cotizador-cnc", tipo: "herramienta", extra: "planes precios cotizador taller pricing" },
+  { titulo: "Generador de cajas", detalle: "Cajas a tu medida para láser y router", href: "/disenar/cajas", tipo: "herramienta", extra: "caja generador box generator" },
+  { titulo: "DXF a G-code", detalle: "Genera el G-code de tu DXF o SVG", href: "/cam/subir", tipo: "herramienta", extra: "gcode generador generator cam" },
 ]
 
 let cache: PaginaBuscada[] | null = null
@@ -102,13 +183,14 @@ export function indicePaginas(): PaginaBuscada[] {
 export function paginasPara(consulta: string, max = 8): PaginaBuscada[] {
   const t = terminos(consulta)
   if (!t.length) return []
-  const res: { p: PaginaBuscada; peso: number }[] = []
-  for (const p of indicePaginas()) {
-    if (coincide(p.titulo, t)) res.push({ p, peso: 2 })
-    else if (coincide(`${p.titulo} ${p.detalle || ""} ${p.extra || ""}`, t)) res.push({ p, peso: 1 })
-  }
-  return res
-    .sort((a, b) => b.peso - a.peso)
-    .slice(0, max)
-    .map((r) => r.p)
+  return relevantes(indicePaginas(), t, (p) =>
+    puntaje(
+      [
+        { texto: p.titulo, peso: 3 },
+        { texto: `${p.extra || ""}`, peso: 2 },
+        { texto: `${p.detalle || ""}`, peso: 1 },
+      ],
+      t
+    )
+  ).slice(0, max)
 }

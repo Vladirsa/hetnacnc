@@ -208,11 +208,11 @@ export function Explorar({
 
   return (
     <div data-testid="explorar">
-      <p className="mt-2 max-w-[75ch] text-[15px] leading-relaxed text-[#40403A]"><TS>{info.intro}</TS></p>
+      {/* Con búsqueda, el título ya dice qué se buscó: la intro del catálogo sobra */}
+      {!query && <p className="mt-2 max-w-[75ch] text-[15px] leading-relaxed text-[#40403A]"><TS>{info.intro}</TS></p>}
       {query && (
         <p className="mt-2 text-[14px] text-[#40403A]">
-          <TS>Resultados de «</TS><strong className="text-[#142033]"><TS>{query}</TS></strong>» ·<TS>{" "}</TS>
-          <LocalizedClientLink href={base} className="font-bold text-[#B34D07] underline">
+          <LocalizedClientLink href={base} className="inline-flex min-h-[32px] items-center font-bold text-[#B34D07] underline">
             <TS>Quitar búsqueda</TS>
           </LocalizedClientLink>
         </p>
