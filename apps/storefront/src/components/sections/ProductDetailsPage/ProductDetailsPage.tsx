@@ -132,7 +132,13 @@ export const ProductDetailsPage = async ({
     .filter((p) => p.id !== prod.id && p.handle)
     .map((p) => p.handle as string)
     .slice(0, 8)
-  const [{ offers }, resenas, pendientes, candidatos, extra, recientes, delTaller] = await Promise.all([
+  // Impresión 3D y "Talleres que te lo hacen" también van en el mismo lote: antes se
+  // esperaban después, cada uno sumando su tiempo al de la ficha.
+  const esImpresion = esImpresionBajoPedido(prod.metadata)
+  const metaTemprana = (prod.metadata || {}) as Record<string, unknown>
+  const esPlano = metaTemprana.origen === "plano" && typeof metaTemprana.plano_slug === "string" && !!metaTemprana.plano_slug
+  const pideTalleres = !esPlano && tipoProducto(prod as never) !== "servicio"
+  const [{ offers }, resenas, pendientes, candidatos, extra, recientes, delTaller, impresionPedida, talleresTodos] = await Promise.all([
     listOffers({ productId: prod.id, countryCode: locale }),
     resenasDeProducto(prod.id),
     resenasPendientes(),
@@ -154,6 +160,8 @@ export const ProductDetailsPage = async ({
           .then(({ response }) => response.products)
           .catch(() => [])
       : Promise.resolve([]),
+    esImpresion ? datosImpresion(prod.id) : Promise.resolve(null),
+    pideTalleres ? listarTalleres().catch(() => [] as Taller[]) : Promise.resolve([] as Taller[]),
   ])
   // Similares variados: si una familia tiene muchos casi iguales (p. ej. 40
   // rodillos texturizadores que sólo cambian el dibujo), no llenan la fila.
@@ -215,7 +223,7 @@ export const ProductDetailsPage = async ({
     tipoProd === "tallado" ? "router" : tipoProd === "corte" ? "laser_co2" : undefined
   // Impresión 3D bajo pedido: en vez de "Fabrícalo", los talleres que ya lo
   // imprimen (cada uno con su oferta) y la liga para bajarlo gratis.
-  const impresion = esImpresionBajoPedido(prod.metadata) ? await datosImpresion(prod.id) : null
+  const impresion = impresionPedida
   // (va en la columna de compra, en lugar de los botones genéricos: así el
   // destacado sale primero donde se compra y el color viaja al carrito)
   // 25 nov 2026 (Vlado): la lista de talleres va debajo de las fotos (sin
@@ -235,7 +243,7 @@ export const ProductDetailsPage = async ({
   // ficha está en caché y no puede llevar la ubicación de quien la ve.
   const procesosProd = impresion || planoSlug || tipoProd === "servicio" ? [] : procesosDeProducto(prod as never)
   const talleresQueLoHacen = procesosProd.length
-    ? (await listarTalleres().catch(() => [] as Taller[])).filter((t) => t.id !== vendedor?.id && tallerHace(t, procesosProd)).slice(0, 300).map(tallerLigero)
+    ? talleresTodos.filter((t) => t.id !== vendedor?.id && tallerHace(t, procesosProd)).slice(0, 300).map(tallerLigero)
     : []
   const queryCotizar = new URLSearchParams({
     ...(procesosProd[0] ? { servicio: PROCESOS[procesosProd[0]].cotizar } : {}),

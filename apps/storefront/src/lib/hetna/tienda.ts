@@ -11,6 +11,7 @@
 // Los planes del Cotizador y los talleres del directorio NO son productos de
 // la tienda: van en tarjetas aparte y la página lo aclara.
 import "server-only"
+import { memoConVigencia } from "@/lib/hetna/memo-vigencia"
 
 import { listProducts } from "@/lib/data/products"
 import { vendedoresPorProducto } from "@/components/hetna/TarjetaProducto"
@@ -151,7 +152,16 @@ async function leerProductos(countryCode: string): Promise<{ productos: Producto
 export type MenuTienda = { total: number; categorias: { clave: ClaveCategoria; nombre: string; conteo: number }[] }
 
 /** Lo que muestra el menú "Todos los productos" (computadora): categorías de la tienda con su conteo real. */
-export async function menuTienda(countryCode: string): Promise<MenuTienda | null> {
+// Sólo conteos (no precios), así que una copia en memoria sirve a todos: sin ella el
+// encabezado de cada página leía el catálogo completo (hasta 10 páginas en fila).
+const menuGuardado = memoConVigencia((pais: string) => calcularMenuTienda(pais), {
+  fresco: 5 * 60_000,
+  maximo: 30 * 60_000,
+  guardarSi: (v) => v !== null,
+})
+export const menuTienda = (countryCode: string): Promise<MenuTienda | null> => menuGuardado(countryCode)
+
+async function calcularMenuTienda(countryCode: string): Promise<MenuTienda | null> {
   const { productos, fallo } = await leerProductos(countryCode)
   if (fallo) return null
   return {

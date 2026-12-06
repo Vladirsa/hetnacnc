@@ -32,21 +32,26 @@ import { SaldoCreditos } from "./SaldoCreditos"
 // barra azul se esconden y solo quedan: logo, dirección, buscador, favoritos,
 // mis compras, campanita de mensajes, login y carrito.
 export const HetnaHeader = async ({ locale }: { locale: string }) => {
-  const user = await retrieveCustomer().catch(() => null)
+  // Todo lo del encabezado se pide a la vez: antes eran 5 esperas en fila en
+  // cada página, y el catálogo (conteos y menú) se leía después de las demás.
+  const [user, regionesRes, cats, conProductos, menu] = await Promise.all([
+    retrieveCustomer().catch(() => null),
+    listRegions().catch(() => []),
+    listCategories({ query: { include_ancestors_tree: true } }).catch(() => ({ categories: [], parentCategories: [] })),
+    categoriasConProductos(),
+    menuTienda(locale).catch(() => null),
+  ])
   const isLoggedIn = Boolean(user)
-  const regions = (await listRegions().catch(() => [])) || []
+  const regions = regionesRes || []
 
-  const { categories, parentCategories } = (await listCategories({
-    query: { include_ancestors_tree: true },
-  }).catch(() => ({ categories: [], parentCategories: [] }))) as {
+  const { categories, parentCategories } = cats as {
     categories: HttpTypes.StoreProductCategory[]
     parentCategories: HttpTypes.StoreProductCategory[]
   }
 
   // Catálogo honesto: sin categorías vacías en la barra ni en el menú de celular
-  const navCategories = podarArbol(parentCategories, await categoriasConProductos())
+  const navCategories = podarArbol(parentCategories, conProductos)
   // Menú "Todos los productos" en computadora: categorías de la tienda con conteo real
-  const menu = await menuTienda(locale).catch(() => null)
   // Para el menú de celular: árbol mínimo (sin "Servicios", que vive en
   // Fabricación) y herramientas reducidas. Ver MenuMovil.
   const aNodo = (c: HttpTypes.StoreProductCategory): NodoMenu => ({

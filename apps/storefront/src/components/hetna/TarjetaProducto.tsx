@@ -59,11 +59,25 @@ export const vendedoresPorProducto = async (
   try {
     // Todas las ofertas, de 100 en 100 (con una sola página, los productos
     // después de la oferta 100 se quedaban sin taller ni botón de agregar)
-    const offers: StoreOffer[] = []
-    for (let pagina = 0; pagina < 10; pagina++) {
-      const r = await listOffers({ countryCode: locale, limit: 100, offset: pagina * 100 })
-      offers.push(...(r.offers as StoreOffer[]))
-      if (r.offers.length < 100 || offers.length >= (r.count || 0)) break
+    // La primera página dice cuántas hay; las demás se piden todas a la vez
+    // (antes iban una tras otra y cada página sumaba su espera).
+    const primera = await listOffers({ countryCode: locale, limit: 100, offset: 0 })
+    const offers: StoreOffer[] = [...(primera.offers as StoreOffer[])]
+    const total = Math.min(Number(primera.count) || 0, 1000)
+    if (primera.offers.length >= 100 && total > 100) {
+      const resto = await Promise.all(
+        Array.from({ length: Math.ceil(total / 100) - 1 }, (_, i) =>
+          listOffers({ countryCode: locale, limit: 100, offset: (i + 1) * 100 })
+        )
+      )
+      for (const r of resto) offers.push(...(r.offers as StoreOffer[]))
+    } else if (primera.offers.length >= 100 && !total) {
+      // Sin conteo en la respuesta: de una en una, como antes
+      for (let pagina = 1; pagina < 10; pagina++) {
+        const r = await listOffers({ countryCode: locale, limit: 100, offset: pagina * 100 })
+        offers.push(...(r.offers as StoreOffer[]))
+        if (r.offers.length < 100) break
+      }
     }
 
     for (const oferta of offers) {
