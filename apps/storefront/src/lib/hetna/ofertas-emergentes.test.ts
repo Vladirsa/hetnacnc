@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { ofertaPara } from "./ofertas-emergentes"
+import { hayBusqueda, ofertaPara } from "./ofertas-emergentes"
 
 // 1 de marzo: ninguna temporada de México corriendo
 const SIN_TEMPORADA = new Date(2026, 2, 1)
@@ -10,7 +10,7 @@ const clave = (p: string, hoy = SIN_TEMPORADA) => ofertaPara(p, hoy)?.clave ?? n
 test("cada sección tiene su oferta", () => {
   assert.equal(clave("/mx"), "cotizar")
   assert.equal(clave("/mx/products/inserto-ccmt"), "bienvenida")
-  assert.equal(clave("/mx/talleres/unete"), "fundadores")
+  assert.equal(clave("/mx/sell-in-mexico"), "fundadores")
   assert.equal(clave("/mx/trabajos"), "fundadores")
   assert.equal(clave("/mx/calculadora-cnc"), "cotizador")
   assert.equal(clave("/mx/herramientas-cnc"), null)
@@ -31,4 +31,43 @@ test("en temporada, tienda e inicio muestran la de la fecha de su país", () => 
   assert.equal(clave("/us", nov30), "temporada_us_navidad_2026")
   assert.equal(clave("/mx/calculadora-cnc", nov30), "cotizador")
   assert.match(ofertaPara("/co/categories", nov30)?.liga || "", /^\/co\/categories\?query=navidad$/)
+})
+
+test("nunca en ayuda, legales, vendedor ni donde ya hay franja de fundadores", () => {
+  for (const p of [
+    "/mx/talleres/unete",
+    "/mx/talleres/fundadores",
+    "/mx/preguntas-frecuentes",
+    "/mx/contacto",
+    "/mx/devoluciones",
+    "/mx/aviso-de-privacidad",
+    "/mx/terminos-y-condiciones",
+    "/mx/terminos-vendedores",
+    "/mx/quienes-somos",
+    "/mx/reclamaciones",
+    "/mx/formas-de-pago",
+    "/mx/servicios/envios-hetna",
+    "/mx/sellers/hetna-cnc",
+    "/mx/user/orders",
+    "/mx/register",
+  ])
+    assert.equal(clave(p, new Date(2026, 11, 6)), null, p)
+})
+
+test("con búsqueda en la URL no sale ninguna", () => {
+  assert.equal(hayBusqueda("?query=grabado"), true)
+  assert.equal(hayBusqueda("query=%20"), false)
+  assert.equal(hayBusqueda("?q=router"), true)
+  assert.equal(hayBusqueda(""), false)
+  assert.equal(ofertaPara("/mx/categories", new Date(2026, 11, 6), "?query=letrero"), null)
+  assert.equal(ofertaPara("/mx/categories", SIN_TEMPORADA, "?query=letrero"), null)
+})
+
+test("categorías de servicio para empresas: cotizar, nunca la de temporada", () => {
+  const dic6 = new Date(2026, 11, 6)
+  for (const p of ["/mx/categories/maquila", "/mx/categories/maquinado-cnc", "/mx/categories/maquinado-4-y-5-ejes", "/mx/categories/torneado-cnc", "/mx/categories/corte-plasma"])
+    assert.equal(clave(p, dic6), "cotizar", p)
+  assert.equal(clave("/us/categories/maquila", dic6), null)
+  assert.equal(clave("/mx/categories/adornos", dic6), "temporada_mx_navidad_2026")
+  assert.equal(clave("/mx/categories", dic6), "temporada_mx_navidad_2026")
 })

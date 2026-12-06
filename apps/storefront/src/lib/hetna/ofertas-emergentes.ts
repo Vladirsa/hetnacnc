@@ -20,7 +20,10 @@ const ALTA_COTIZADOR = "/mx/register?volver=%2Fapi%2Fapp%2Fentrar-cotizador"
 export const OFERTAS: Oferta[] = [
   {
     clave: "fundadores",
-    rutas: /^\/(talleres\/(unete|fundadores)|sell-in-mexico|anunciate|latinoamerica|trabajos|distribuidores)(\/|$)/,
+    // /talleres/unete y /talleres/fundadores ya traen esta oferta en una franja
+    // naranja y la ventana tapaba la tabla de precios (prueba 3 con 20
+    // celulares, dic 2026): ahí no sale ninguna (ver NUNCA).
+    rutas: /^\/(sell-in-mexico|anunciate|latinoamerica|trabajos|distribuidores)(\/|$)/,
     etiqueta: "Talleres fundadores",
     titulo: "3 meses del plan Pro gratis",
     texto: "Y después el plan Taller a $299 al mes congelado de por vida, con la insignia de Taller fundador para siempre.",
@@ -75,8 +78,28 @@ export const OFERTAS: Oferta[] = [
 ]
 
 // servicios/cotizador-cnc: la página ya vende el Cotizador; su ventana "Prueba el
-// Cotizador 14 días" encima de ella sólo estorbaba (prueba con 20 celulares, dic 2026)
-const NUNCA = /^\/(cart|checkout|user|login|register|order|orders|panel|seller|dashboard|eliminar-cuenta|r\/|api\/|servicios\/cotizador-cnc(\/|$))/
+// Cotizador 14 días" encima de ella sólo estorbaba (prueba con 20 celulares, dic 2026).
+// Páginas de ayuda, legales y de vendedor: quien llega ahí está leyendo o
+// resolviendo algo; la ventana tapaba el texto (prueba 3, dic 2026).
+const NUNCA = new RegExp(
+  "^/(" +
+    [
+      "cart", "checkout", "user", "login", "register", "activar", "forgot-password", "reset-password",
+      "order", "orders", "panel", "seller", "sellers", "vendedor", "dashboard", "eliminar-cuenta", "r/", "api/",
+      "mensajes", "chat-taller", "opinion",
+      "servicios/cotizador-cnc(/|$)", "servicios/envios-hetna",
+      "talleres/(unete|fundadores)(/|$)",
+      "ayuda", "preguntas-frecuentes", "faq", "contacto", "devoluciones", "envios", "formas-de-pago",
+      "aviso-de-privacidad", "privacidad", "terminos", "quienes-somos", "reclamaciones", "rastrear",
+      "licencias-disenos",
+    ].join("|") +
+    ")"
+)
+// Categorías de servicios para empresas: ahí no va la oferta de temporada
+// (regalos de Navidad en Maquila o Maquinado, prueba 3, dic 2026) ni el
+// descuento de tienda; va la de cotizar una pieza.
+const CATEGORIAS_SERVICIO =
+  /^\/categories\/(maquila|maquinado[a-z0-9-]*|torneado[a-z0-9-]*|fresado[a-z0-9-]*|corte-(laser|plasma|agua|router)[a-z0-9-]*|router-cnc|impresion-3d|prototipado|programacion-cam|diseno-2d-3d|inyeccion[a-z0-9-]*|soldadura[a-z0-9-]*|doblez[a-z0-9-]*)(\/|$)/
 export const DIAS = 7
 export const CLAVE_VISTO = (c: string) => `hetna_oferta_${c}`
 export const CLAVE_SESION = "hetna_oferta_sesion"
@@ -90,10 +113,18 @@ export function separarRuta(pathname: string) {
 // En temporada (lib/hetna/ofertas-temporada), estas páginas muestran la de la fecha
 const RUTAS_TEMPORADA = /^\/?$|^\/(products|categories|collections|tienda|c|novedades|favoritos)(\/|$)/
 
+/** ¿La URL trae una búsqueda? ("?query=…" o "?q=…"). Con búsqueda no sale ninguna:
+ *  la ventana tapaba los resultados (prueba 3, dic 2026). */
+export function hayBusqueda(search = ""): boolean {
+  const p = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search)
+  return !!((p.get("query") || "").trim() || (p.get("q") || "").trim())
+}
+
 /** La oferta que va en esta página (o null). Temporada de su país primero; si no, la de la sección (sólo /mx). */
-export function ofertaPara(pathname: string, hoy = new Date()): Oferta | null {
+export function ofertaPara(pathname: string, hoy = new Date(), search = ""): Oferta | null {
   const { pais, ruta } = separarRuta(pathname)
-  if (!pais || NUNCA.test(ruta)) return null
+  if (!pais || NUNCA.test(ruta) || hayBusqueda(search)) return null
+  if (CATEGORIAS_SERVICIO.test(ruta)) return pais === "mx" ? OFERTAS.find((o) => o.clave === "cotizar") || null : null
   if (RUTAS_TEMPORADA.test(ruta)) {
     const t = temporadaActiva(pais, hoy)
     if (t)
