@@ -346,11 +346,15 @@ if [ -d /var/cache/nginx/hetna-paginas ]; then
   done
   # Sin root (usuario hetna, docs/seguridad/usuario-sin-root.md) se usa la única
   # regla de sudo que tiene: borrar las copias de esta carpeta.
-  if [ "$(id -u)" = 0 ]; then
-    find /var/cache/nginx/hetna-paginas -type f -delete 2>/dev/null || true
-  else
-    sudo -n /usr/bin/find /var/cache/nginx/hetna-paginas -type f -delete 2>/dev/null || true
-  fi
+  # hetna-fichas: segunda zona (inicio, fichas y categorías), desde dic 2026.
+  for carpeta in /var/cache/nginx/hetna-paginas /var/cache/nginx/hetna-fichas; do
+    [ -d "$carpeta" ] || continue
+    if [ "$(id -u)" = 0 ]; then
+      find "$carpeta" -type f -delete 2>/dev/null || true
+    else
+      sudo -n /usr/bin/find "$carpeta" -type f -delete 2>/dev/null || true
+    fi
+  done
   echo "   microcaché de nginx vaciada (tienda nueva: ${codigo_web:-000} en $(( $(date +%s) - inicio_web ))s)"
 fi
 echo "$DIST_NUEVA" > apps/storefront/.dist-actual
