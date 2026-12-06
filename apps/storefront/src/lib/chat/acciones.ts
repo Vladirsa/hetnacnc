@@ -63,6 +63,21 @@ async function demasiados(conversacionId: string, de: Autor): Promise<boolean> {
   return rows[0].n >= 40
 }
 
+// Máximo de conversaciones nuevas por cliente al día: abrir una por producto o por
+// taller no sirve para brincar el límite de mensajes ni para mandar avisos en masa.
+const CONVERSACIONES_POR_DIA = 10
+async function demasiadasConversaciones(clienteId: string): Promise<boolean> {
+  const { rows } = await db().query(
+    `select count(*)::int as n from chat.conversaciones where cliente_id = $1 and creado > now() - interval '1 day'`,
+    [clienteId]
+  )
+  return rows[0].n >= CONVERSACIONES_POR_DIA
+}
+
+// Texto que llega del navegador y se le enseña al taller (título del producto, nombre
+// del cliente): si trae datos de contacto, no se guarda.
+const limpioDeContacto = (t: string | null) => (t && !revisarMensaje(t).bloqueado ? t : null)
+
 async function guardarMensaje(conversacionId: string, de: Autor, cuerpo: string): Promise<{ mensaje: Mensaje; sinLeer: number }> {
   const m = await db().query(
     `insert into chat.mensajes (conversacion_id, de, cuerpo) values ($1, $2, $3) returning id, de, cuerpo, creado`,
@@ -108,17 +123,30 @@ export async function iniciarChat(d: {
     }
   }
 
-  const productoHandle = texto(d.productoHandle, 200) || null
-  const productoTitulo = texto(d.productoTitulo, 200) || null
+  // El handle sólo puede ser un handle; el título y el nombre pasan por el mismo filtro
+  // que los mensajes (antes eran un canal para colar un teléfono al taller)
+  const handleCrudo = texto(d.productoHandle, 200)
+  const productoHandle = /^[a-z0-9][a-z0-9-]*$/.test(handleCrudo) ? handleCrudo : null
+  const productoTitulo = limpioDeContacto(texto(d.productoTitulo, 200) || null)
+  const clienteNombre = limpioDeContacto(s.nombre) || "Cliente"
   try {
+    // ¿Ya existe? Una conversación cerrada (por moderación) no la reabre el cliente
+    const { rows: previas } = await db().query(
+      `select id, estado from chat.conversaciones
+        where cliente_id = $1 and taller_id = $2 and producto_handle is not distinct from $3 limit 1`,
+      [s.clienteId, taller.id, productoHandle]
+    )
+    if (previas[0]?.estado === "cerrada") return { ok: false, error: "conversacion_cerrada" }
+    if (!previas[0] && (await demasiadasConversaciones(s.clienteId))) return { ok: false, error: "demasiados" }
     const { rows } = await db().query(
       `insert into chat.conversaciones (cliente_id, cliente_nombre, cliente_correo, taller_id, taller_handle, taller_nombre, producto_handle, producto_titulo)
        values ($1, $2, $3, $4, $5, $6, $7, $8)
-       on conflict (cliente_id, taller_id, producto_clave) do update set estado = 'abierta'
-       returning id, token_taller`,
-      [s.clienteId, s.nombre, s.correo, taller.id, taller.handle, taller.nombre, productoHandle, productoTitulo]
+       on conflict (cliente_id, taller_id, producto_clave) do update set ultimo_mensaje = chat.conversaciones.ultimo_mensaje
+       returning id, token_taller, estado`,
+      [s.clienteId, clienteNombre, s.correo, taller.id, taller.handle, taller.nombre, productoHandle, productoTitulo]
     )
     const { id, token_taller } = rows[0]
+    if (rows[0].estado === "cerrada") return { ok: false, error: "conversacion_cerrada" }
     if (await demasiados(id, "cliente")) return { ok: false, error: "demasiados" }
     const { sinLeer } = await guardarMensaje(id, "cliente", cuerpo)
     if (sinLeer === 1)
@@ -127,7 +155,7 @@ export async function iniciarChat(d: {
         tallerId: taller.id,
         tallerHandle: taller.handle,
         tallerNombre: taller.nombre,
-        clienteNombre: s.nombre,
+        clienteNombre,
         producto: productoTitulo || undefined,
         vistaPrevia: cuerpo.slice(0, 160),
         url: `${SITIO}/chat-taller/${token_taller}`,

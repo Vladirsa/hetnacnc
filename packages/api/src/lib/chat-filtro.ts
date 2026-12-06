@@ -18,6 +18,10 @@ export type ResultadoFiltro = { bloqueado: boolean; motivos: string[] }
 
 const quitarAcentos = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "")
 
+// NFKC convierte letras y cifras "disfrazadas" a las normales: ５５, 𝟓𝟓, ①, ｇｍａｉｌ, 𝐠𝐦𝐚𝐢𝐥.
+// Las cifras de otros alfabetos (٥٥, ५५) cuentan como cifra (sólo se cuentan, no se leen).
+const normalizar = (s: string) => s.normalize("NFKC").replace(/[^\x00-\x7F]/g, (c) => (/\p{Nd}/u.test(c) ? "0" : c))
+
 const NUMEROS: Record<string, string> = {
   cero: "0", uno: "1", una: "1", dos: "2", tres: "3", cuatro: "4",
   cinco: "5", seis: "6", siete: "7", ocho: "8", nueve: "9",
@@ -75,6 +79,9 @@ const CORREO = [
   /[a-z0-9._+-]+\s*(@|\(at\)|\[at\]|\barroba\b)\s*[a-z0-9-]+/,
   /\b(gmail|hotmail|outlook|yahoo|icloud|prodigy|live\.com)\b/,
   /\bpunto\s*(com|mx|net|org)\b/,
+  /\bdot\s*(com|mx|net|org)\b/,
+  // "juan at empresa dot mx", "juan (arroba) empresa (punto) mx"
+  /\b[a-z0-9._-]{2,}\s*[([{]?\s*(at|arroba)\s*[)\]}]?\s*[a-z0-9-]{2,}\s*[([{]?\s*(dot|punto)\b/,
 ]
 
 const USUARIO = /(^|\s)@[a-z0-9_.]{3,}/
@@ -124,7 +131,7 @@ function digitosEnCompacto(t: string): number {
 
 export function revisarMensaje(entrada: string): ResultadoFiltro {
   // Quita acentos, mayúsculas y caracteres invisibles que se usan para esconder datos
-  const t = quitarAcentos(entrada.toLowerCase())
+  const t = quitarAcentos(normalizar(entrada).toLowerCase())
     .replace(/[​-‏⁠﻿]/g, "")
     .replace(/\s+/g, " ")
   const motivos = new Set<string>()
