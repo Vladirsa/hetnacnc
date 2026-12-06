@@ -165,8 +165,10 @@ export default function DirectorioTalleres({
         )}
       </p>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <div className="order-2 grid content-start gap-4 lg:order-1">
+      {/* minmax(0,1fr): sin columnas explícitas la rejilla crecía al ancho del
+          contenido y la página se desbordaba ~20 px en celular (prueba 2, dic 2026) */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <div className="order-2 grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 lg:order-1">
           {filtrados.length === 0 && (
             <div className="rounded-2xl border border-dashed border-[#E7E4DC] p-8 text-center text-[#6B675C]">
               <T>No hay talleres con esos filtros.</T>
@@ -234,7 +236,7 @@ export default function DirectorioTalleres({
           ))}
         </div>
 
-        <div className="order-1 lg:sticky lg:top-24 lg:order-2 lg:self-start">
+        <div className="order-1 min-w-0 lg:sticky lg:top-24 lg:order-2 lg:self-start">
           <MapaTalleres
             talleres={filtrados}
             red={red}

@@ -417,7 +417,9 @@ export default function MapaTalleres({
       <div
         ref={ref}
         style={{ height: altura }}
-        className="w-full overflow-hidden rounded-2xl border border-[#E7E4DC] bg-[#F3F1EA]"
+        // isolate + z-0: las capas de Leaflet (z-index 400 a 1000) quedan dentro del
+        // mapa y no tapan la barra inferior del celular (z-40)
+        className="relative z-0 isolate w-full overflow-hidden rounded-2xl border border-[#E7E4DC] bg-[#F3F1EA]"
         role="region"
         aria-label="Mapa de la red CNC por estado"
       />

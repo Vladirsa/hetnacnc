@@ -22,6 +22,7 @@ export const EN_UI_AUDITORIA: Record<string, string> = {
   "Diseños": "Designs",
   "A tu medida": "Made to measure",
   "Muebles para armar": "Furniture to assemble",
+  "Ordenar y filtrar": "Sort and filter",
   "¿Hablas español?": "Do you speak Spanish?",
   "Ver la app HETNA CNC en español": "See the HETNA CNC app in Spanish",
   // Cotizar
