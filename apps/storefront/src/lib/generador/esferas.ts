@@ -726,3 +726,141 @@ export function armarEsferaDeCabeza(marco: MarcoEsfera, nombre: NombreEsfera | n
   const { ancho, alto } = marco.medidas
   return { ...e, trazos: e.trazos.map((t) => ({ ...t, pts: t.pts.map(([x, y]) => [ancho - x + dx, alto - y + dy] as P) })) }
 }
+
+// ---------- esfera con inicial (monograma) — 7 dic 2026 ----------
+// Aro delgado con argolla, la inicial grande cruzando el aro (arriba y abajo
+// entra en el aro, y si es ancha sale por los lados) y ramitas con hojas que
+// corren por dentro del aro. Todo se une en una sola pieza: la letra toca el
+// aro, las ramitas tocan el aro y lo que queda suelto se descarta.
+
+export type OpcionesInicial = { diametro: number; ramitas: boolean }
+export type EsferaInicial = { contornos: Curva[]; ancho: number; alto: number; x0: number; y0: number; faltan: boolean }
+
+/** Una hoja en forma de gota: base en (x, y), apuntando al ángulo a. */
+const hojaP = (x: number, y: number, a: number, largo: number, ancho: number): P[] => {
+  const pts: P[] = []
+  for (let i = 0; i <= 24; i++) {
+    const s = i / 24
+    // perfil de hoja: angosta en la base y en la punta
+    const w = (ancho / 2) * Math.sin(Math.PI * s) * (0.55 + 0.45 * (1 - s))
+    pts.push([s * largo, w])
+  }
+  for (let i = 23; i >= 1; i--) {
+    const s = i / 24
+    const w = (ancho / 2) * Math.sin(Math.PI * s) * (0.55 + 0.45 * (1 - s))
+    pts.push([s * largo, -w])
+  }
+  return pts.map(([u, v]) => [x + u * Math.cos(a) - v * Math.sin(a), y + u * Math.sin(a) + v * Math.cos(a)] as P)
+}
+
+/**
+ * Ramita que nace del aro (radio r0) en el ángulo a0 y se mete hacia adentro
+ * hasta el radio r1 en a1 (Y hacia abajo). Hojas en pares, inclinadas hacia la
+ * punta, con huecos entre ellas: así se ven como en los adornos de madera.
+ */
+function ramita(r0: number, r1: number, a0: number, a1: number, grueso: number, hoja: number): Curva[] {
+  const out: Curva[] = []
+  const radio = (s: number) => r0 + (r1 - r0) * (s * s * (3 - 2 * s))
+  const punto = (s: number): P => {
+    const a = a0 + (a1 - a0) * s
+    return [radio(s) * Math.cos(a), radio(s) * Math.sin(a)]
+  }
+  const pasos = 40
+  // tallo: se adelgaza hacia la punta
+  const izq: P[] = []
+  const der: P[] = []
+  for (let i = 0; i <= pasos; i++) {
+    const s = i / pasos
+    const [x, y] = punto(s)
+    const [x2, y2] = punto(Math.min(1, s + 0.01))
+    const [x1, y1] = punto(Math.max(0, s - 0.01))
+    const tx = x2 - x1, ty = y2 - y1
+    const l = Math.hypot(tx, ty) || 1
+    const g = (grueso / 2) * (1 - 0.45 * s)
+    izq.push([x - (ty / l) * g, y + (tx / l) * g])
+    der.push([x + (ty / l) * g, y - (tx / l) * g])
+  }
+  out.push(fig([...izq, ...der.reverse()]))
+  // pares de hojas
+  const pares = 3
+  for (let k = 0; k < pares; k++) {
+    const s = 0.3 + (0.5 * k) / (pares - 1 || 1)
+    const [x, y] = punto(s)
+    const [xa, ya] = punto(Math.min(1, s + 0.02))
+    const ang = Math.atan2(ya - y, xa - x)
+    const largo = hoja * (1 - 0.15 * k)
+    for (const lado of [-1, 1]) out.push(fig(hojaP(x, y, ang + lado * 0.85, largo, largo * 0.5)))
+  }
+  // hoja en la punta y un botón
+  const [xp, yp] = punto(1)
+  const [xq, yq] = punto(0.97)
+  out.push(fig(hojaP(xp, yp, Math.atan2(yp - yq, xp - xq), hoja * 0.75, hoja * 0.42)))
+  return out
+}
+
+export function esferaInicial(fuente: Fuente, letra: string, o: OpcionesInicial, pxmm: number): EsferaInicial {
+  const D = o.diametro
+  const R = D / 2
+  const b = Math.max(2.2, 0.045 * D) // aro
+  const Ri = R - b
+  const rt = Math.max(3.6, 0.065 * D) // argolla
+  const ty = -R - rt * 0.35
+  const rh = Math.max(1.6, rt * 0.48)
+  // la letra: alto = diámetro interior + medio aro arriba y abajo (así toca el aro)
+  const em = fuente.unitsPerEm
+  const ch = Array.from(letra.trim())[0] || ""
+  const curvasL = ch ? curvasGlifo(fuente.charToGlyph(ch).getPath(0, 0, em).commands as Cmd[]) : []
+  const bl = limites(curvasL)
+  let letraC: Curva[] = []
+  let anchoL = 0
+  if (bl) {
+    const s = (2 * Ri + b) / (bl.y1 - bl.y0)
+    anchoL = (bl.x1 - bl.x0) * s
+    const cx = (bl.x0 + bl.x1) / 2
+    letraC = transformar(curvasL, ([x, y]) => [(x - cx) * s, -Ri - b / 2 + (y - bl.y0) * s])
+  }
+  const medio = Math.max(R, anchoL / 2) + 2
+  const g = rejilla(-medio, ty - rt - 2, medio, R + 2, pxmm)
+  const solido = llenar(g, [fig(circ(0, 0, R)), fig(circ(0, ty, rt))])
+  const huecoAro = llenar(g, [fig(circ(0, 0, Ri))])
+  const huecoArg = llenar(g, [fig(circ(0, ty, rh))])
+  for (let k = 0; k < solido.length; k++) if (huecoAro[k] || huecoArg[k]) solido[k] = 0
+  if (letraC.length) {
+    const m = llenar(g, letraC)
+    for (let k = 0; k < m.length; k++) if (m[k]) solido[k] = 1
+  }
+  if (o.ramitas) {
+    const grueso = Math.max(1.4, 0.028 * D)
+    const hoja = Math.max(6, 0.15 * D)
+    const g2 = (a: number) => (a * Math.PI) / 180
+    // nacen del aro y se meten hacia la letra: arriba a la derecha y abajo a la izquierda (como el adorno clásico)
+    const ramas = [
+      ...ramita(Ri + b * 0.5, Ri - hoja * 0.7, g2(-5), g2(-72), grueso, hoja),
+      ...ramita(Ri + b * 0.5, Ri - hoja * 0.7, g2(175), g2(108), grueso, hoja),
+    ]
+    const m = llenar(g, ramas)
+    // sólo dentro del aro: nada de la ramita sale por fuera de la esfera
+    const dentro = llenar(g, [fig(circ(0, 0, R - b * 0.5))])
+    for (let k = 0; k < m.length; k++) if (m[k] && dentro[k] && !huecoArg[k]) solido[k] = 1
+    // la argolla siempre libre
+    for (let k = 0; k < solido.length; k++) if (huecoArg[k]) solido[k] = 0
+  }
+  abrir(solido, g.w, g.h, 0.3 * pxmm)
+  soloLaMayor(solido, g.w, g.h)
+  const curvas = aMM(g, curvasDeMascara(solido, g.w, g.h, { tolerancia: 0.5, manchas: Math.max(2, (0.8 * pxmm) ** 2), suave: false }))
+  const lim = limites(curvas)
+  return {
+    contornos: curvas,
+    ancho: lim ? lim.x1 - lim.x0 : D,
+    alto: lim ? lim.y1 - lim.y0 : D,
+    x0: lim ? lim.x0 : -R,
+    y0: lim ? lim.y0 : ty - rt,
+    faltan: !!ch && !bl,
+  }
+}
+
+/** Trazos de la esfera con inicial con su esquina de abajo a la izquierda en (dx, dy), Y hacia arriba. */
+export function trazosInicial(e: EsferaInicial, dx = 0, dy = 0): Trazo[] {
+  const y1 = e.y0 + e.alto
+  return curvasATrazos(e.contornos, "corte").map((tr) => ({ ...tr, pts: tr.pts.map(([x, y]) => [x - e.x0 + dx, y1 - y + dy] as P) }))
+}

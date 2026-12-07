@@ -18,6 +18,9 @@ import {
   acomodarEsferas,
   armarEsfera,
   armarEsferaDeCabeza,
+  type EsferaInicial,
+  esferaInicial,
+  trazosInicial,
   marcoEsfera,
   nombreEsfera,
   resolucionEsfera,
@@ -85,10 +88,15 @@ export function GeneradorEsferas({ cabecera }: { cabecera?: React.ReactNode }) {
   const [hojaAlto, setHojaAlto] = useState("400")
   const [separacion, setSeparacion] = useState("3")
   const [margen, setMargen] = useState("5")
+  // Esfera con inicial (monograma): aro, letra grande y ramitas (7 dic 2026)
+  const [modo, setModo] = useState<"nombre" | "inicial">("nombre")
+  const [iniciales, setIniciales] = useState("A 3\nI 1")
+  const [letraIni, setLetraIni] = useState("cinzel")
+  const [ramitas, setRamitas] = useState(true)
   const [ver3D, setVer3D] = useState(false)
   const [tris, setTris] = useState<number[] | null>(null)
   const [aviso3D, setAviso3D] = useState("")
-  const { fuente, error } = useFuente(letra)
+  const { fuente, error } = useFuente(modo === "inicial" ? letraIni : letra)
   const tipo = LETRAS.find((f) => f.id === letra) || LETRAS[0]
   const cursiva = tipo.grupo === "Cursiva"
 
@@ -119,7 +127,7 @@ export function GeneradorEsferas({ cabecera }: { cabecera?: React.ReactNode }) {
   // cada nombre se calcula una sola vez aunque se repita o se agreguen más
   const cacheNombres = useMemo(() => new Map<string, NombreEsfera | null>(), [fuente, diseno, D, px, cursiva])
   const hojaClave = hoja ? `${hoja.ancho}x${hoja.alto}m${hoja.margen}` : "sin"
-  const r = useMemo(() => {
+  const rNom = useMemo(() => {
     const avisos: string[] = []
     const vacio = { d: null, avisos, n: 0, alto: marco.medidas.alto, soportes: 0, porHoja: 0, hojas: 0, patron: "" }
     if (!fuente) return vacio
@@ -166,6 +174,73 @@ export function GeneradorEsferas({ cabecera }: { cabecera?: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fuente, clave, nCopias, sep, hojaClave, diseno, D, px, cursiva, marco, cacheNombres])
 
+  // ---- Iniciales: "A 3" = tres esferas con la A. Se acomodan en filas por su caja.
+  const listaIni = useDeferredValue(iniciales)
+  const cacheIni = useMemo(() => new Map<string, EsferaInicial>(), [fuente, D, ramitas])
+  const rIni = useMemo(() => {
+    const avisos: string[] = []
+    const vacio = { d: null, avisos, n: 0, alto: D, soportes: 0, porHoja: 0, hojas: 0, patron: "" }
+    if (!fuente) return vacio
+    const piezas: string[] = []
+    for (const lin of listaIni.split("\n")) {
+      const t = lin.trim()
+      if (!t) continue
+      const m = t.match(/^(\d+)\s*[x×*]?\s*(\S)$/i) || t.match(/^(\S)\s*[x×*]?\s*(\d+)?\s*(pzas?|piezas?)?$/i)
+      if (!m) continue
+      const [ch, cant] = /^\d+$/.test(m[1]) && m[2] && !/^\d$/.test(m[2]) ? [m[2], Number(m[1])] : [m[1], Number(m[2] || 1)]
+      const letraOk = ch.toLocaleUpperCase("es-MX")
+      for (let i = 0; i < Math.max(1, Math.min(500, cant || 1)); i++) piezas.push(letraOk)
+    }
+    if (!piezas.length) return { ...vacio, avisos: ["Escribe una letra por renglón con sus piezas, por ejemplo: A 3"] }
+    const pxI = Math.max(3, Math.min(14, 1200 / (D * 1.3)))
+    const formas = piezas.map((ch) => {
+      let e = cacheIni.get(ch)
+      if (!e) {
+        e = esferaInicial(fuente, ch, { diametro: D, ramitas }, pxI)
+        cacheIni.set(ch, e)
+      }
+      return e
+    })
+    const faltan = [...new Set(piezas.filter((_, i) => formas[i].faltan))]
+    if (faltan.length) avisos.push(`La tipografía no tiene: ${faltan.join(" ")}. Elige otra letra.`)
+    // acomodo en filas (por la caja de cada pieza), hoja por hoja
+    const W = hoja ? hoja.ancho - 2 * hoja.margen : Math.ceil(Math.sqrt(piezas.length)) * (Math.max(...formas.map((f) => f.ancho)) + sep)
+    const H = hoja ? hoja.alto - 2 * hoja.margen : Infinity
+    const mar0 = hoja ? hoja.margen : 0
+    const paso = (hoja?.ancho || 0) + ENTRE_HOJAS
+    const trazos: Trazo[] = []
+    let hojaN = 0
+    let x = 0
+    let y = 0
+    let filaAlto = 0
+    let porHoja = 0
+    let enEsta = 0
+    for (const f of formas) {
+      if (f.ancho > W + 0.01 || f.alto > H + 0.01) return { ...vacio, avisos: ["La esfera no cabe en la hoja con ese margen."] }
+      if (x > 0 && x + f.ancho > W + 0.01) {
+        x = 0
+        y += filaAlto + sep
+        filaAlto = 0
+      }
+      if (y + f.alto > H + 0.01) {
+        porHoja = Math.max(porHoja, enEsta)
+        enEsta = 0
+        hojaN++
+        x = 0
+        y = 0
+        filaAlto = 0
+      }
+      trazos.push(...trazosInicial(f, mar0 + hojaN * paso + x, mar0 + y))
+      x += f.ancho + sep
+      filaAlto = Math.max(filaAlto, f.alto)
+      enEsta++
+    }
+    porHoja = Math.max(porHoja, enEsta)
+    if (hoja) for (let h = 0; h <= hojaN; h++) trazos.push({ pts: [[h * paso, 0], [h * paso + hoja.ancho, 0], [h * paso + hoja.ancho, hoja.alto], [h * paso, hoja.alto]], cerrado: true, capa: "hoja" } as Trazo)
+    return { d: dibujo(trazos), avisos, n: piezas.length, alto: Math.max(...formas.map((f) => f.alto)), soportes: 0, porHoja: hoja ? porHoja : 0, hojas: hoja ? hojaN + 1 : 0, patron: "En filas" }
+  }, [fuente, listaIni, D, ramitas, cacheIni, sep, hojaClave])
+  const r = modo === "inicial" ? rIni : rNom
+
   const G = Math.max(1, Math.min(20, numero(grosor) || 3))
   useEffect(() => {
     if (!ver3D || !r.d) return
@@ -193,6 +268,44 @@ export function GeneradorEsferas({ cabecera }: { cabecera?: React.ReactNode }) {
 
   const panel = (
     <div className="flex flex-col gap-4">
+      <Seccion titulo="Tipo de esfera">
+        <Opciones
+          opciones={[{ id: "nombre", nombre: "Con nombre" }, { id: "inicial", nombre: "Con inicial" }]}
+          valor={modo}
+          cambiar={(v) => setModo(v as typeof modo)}
+        />
+      </Seccion>
+      {modo === "inicial" && (
+        <Seccion titulo="Iniciales (letra y piezas, una por renglón)">
+          <textarea
+            value={iniciales}
+            onChange={(e) => setIniciales(e.target.value)}
+            rows={4}
+            maxLength={5000}
+            placeholder={"A 3\nI 1"}
+            className="w-full resize-y rounded-[8px] bg-[#1C2431] px-3 py-2.5 text-[15px] font-semibold text-white outline-none placeholder:text-[#5B6880] focus:ring-1 focus:ring-[#C2560A]"
+          />
+          <span className="text-[12px] text-[#8A97AB]"><T>Ejemplo: «A 3» son tres esferas con la A.</T></span>
+          <select
+            value={letraIni}
+            onChange={(e) => setLetraIni(e.target.value)}
+            className="w-full rounded-[8px] bg-[#1C2431] px-3 py-2.5 text-[14px] text-white outline-none focus:ring-1 focus:ring-[#C2560A]"
+          >
+            {LETRAS.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.nombre}
+              </option>
+            ))}
+          </select>
+          <Opciones
+            opciones={[{ id: "si", nombre: "Con ramitas" }, { id: "no", nombre: "Sólo aro y letra" }]}
+            valor={ramitas ? "si" : "no"}
+            cambiar={(v) => setRamitas(v === "si")}
+          />
+        </Seccion>
+      )}
+      {modo === "nombre" && (
+      <>
       <Seccion titulo="Diseño">
         <Opciones opciones={DISENOS_ESFERA} valor={diseno} cambiar={setDiseno} columnas={4} />
       </Seccion>
@@ -208,6 +321,8 @@ export function GeneradorEsferas({ cabecera }: { cabecera?: React.ReactNode }) {
         <span className="text-[12px] text-[#8A97AB]"><T>Cada nombre sale en su propia esfera, todas en el mismo archivo.</T></span>
         <CampoNum etiqueta="Copias de cada nombre" valor={copias} cambiar={setCopias} />
       </Seccion>
+      </>
+      )}
       <Seccion titulo="Hoja y acomodo">
         <select
           value={hojaId}
@@ -245,6 +360,7 @@ export function GeneradorEsferas({ cabecera }: { cabecera?: React.ReactNode }) {
           </span>
         )}
       </Seccion>
+      {modo === "nombre" && (
       <Seccion titulo="Letra">
         <select
           value={letra}
@@ -270,10 +386,11 @@ export function GeneradorEsferas({ cabecera }: { cabecera?: React.ReactNode }) {
         )}
         {error && <span className="text-[12px] text-[#F6B8AE]"><T>No se pudo cargar la letra. Revisa tu conexión o elige otra.</T></span>}
       </Seccion>
+      )}
       <Seccion titulo="Tamaño">
         <CampoNum etiqueta="Ancho de la esfera" valor={ancho} cambiar={setAncho} sufijo="mm" />
         <span className="text-[12px] text-[#8A97AB]">
-          {Math.round(D)} × {Math.round(marco.medidas.alto)} <T>mm con la argolla. De 40 a 300 mm.</T>
+          {Math.round(D)} × {Math.round(modo === "inicial" ? r.alto : marco.medidas.alto)} <T>mm con la argolla. De 40 a 300 mm.</T>
         </span>
       </Seccion>
       <Seccion titulo="3D e impresión 3D">
@@ -352,7 +469,7 @@ export function GeneradorEsferas({ cabecera }: { cabecera?: React.ReactNode }) {
         const m = await extruirEsferas(r.d, G)
         return m.errores.length || !m.malla.tris.length ? null : mallaSTL(m.malla)
       }}
-      titulo="Esferas navideñas con nombre"
+      titulo={modo === "inicial" ? "Esferas navideñas con inicial" : "Esferas navideñas con nombre"}
       acento="2D"
       subtitulo="Una pieza por nombre, lista para corte láser"
       icono={
@@ -369,11 +486,11 @@ export function GeneradorEsferas({ cabecera }: { cabecera?: React.ReactNode }) {
       }
       dibujo={r.d}
       avisos={r.avisos}
-      archivo={`esferas-${diseno}-${Math.round(D)}mm`}
-      pieza={`${r.n || 1} esfera${r.n === 1 ? "" : "s"} navideña${r.n === 1 ? "" : "s"} de ${Math.round(D)} mm con nombre`}
+      archivo={modo === "inicial" ? `esferas-inicial-${Math.round(D)}mm` : `esferas-${diseno}-${Math.round(D)}mm`}
+      pieza={`${r.n || 1} esfera${r.n === 1 ? "" : "s"} navideña${r.n === 1 ? "" : "s"} de ${Math.round(D)} mm con ${modo === "inicial" ? "inicial" : "nombre"}`}
       material="MDF de 3 mm"
       datos={[
-        ["Medida de cada esfera", `${Math.round(D)} × ${Math.round(r.alto)} mm`],
+        ["Medida de cada esfera", modo === "inicial" ? `${Math.round(D)} mm de aro (${Math.round(r.alto)} mm con la argolla)` : `${Math.round(D)} × ${Math.round(r.alto)} mm`],
         ["Esferas", String(r.n)],
         ...(r.hojas ? ([["Hojas", `${r.hojas} (${r.porHoja} por hoja, ${r.patron.toLowerCase()})`]] as [string, string][]) : []),
         ...(r.soportes ? ([["Soportes agregados", String(r.soportes)]] as [string, string][]) : []),
