@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 
+import { AvisoBeta } from "@/components/hetna/comun/InsigniaBeta"
 import { T } from "@/components/hetna/i18n/Idioma"
 
 // Ronda 8 (dic 2026, decisión del dueño): las herramientas de IA se prueban
@@ -50,6 +51,7 @@ export function PruebaIaSinCuenta({
       <div className="mx-auto grid w-full max-w-[1100px] gap-6 lg:grid-cols-2">
         <div>
           <h1 className="text-[26px] font-bold leading-tight">{nombre}</h1>
+          <AvisoBeta className="mt-2" />
           <p className="mt-2 text-[15px] text-white/75">
             <T>Pruébala sin cuenta: elige tu foto y mira el ejemplo de lo que obtienes. La cuenta (gratis) se pide sólo al procesar con IA.</T>
           </p>
