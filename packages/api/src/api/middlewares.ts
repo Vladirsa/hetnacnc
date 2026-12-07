@@ -114,6 +114,7 @@ export default defineMiddlewares({
         // observarLlaves sólo anota qué usa cada clave API (n8n, bot); no bloquea.
         { matcher: "/admin/*", middlewares: [bitacoraAdmin, observarLlaves, panelRolesAdmin] },
         { matcher: "/api/cotizacion-liga/*", middlewares: [limitarLiga] },
+        { matcher: "/api/comprobante/*", middlewares: [limitarLiga] },
         // Respuesta rápida a grupos de Facebook: puede traer la captura de la publicación
         { method: ["POST"], matcher: "/admin/hetna-grupos", bodyParser: { sizeLimit: "8mb" } },
         // Grabado con IA (lib/grabado-ia.ts): la foto viaja en base64, ya reducida en el navegador
@@ -377,6 +378,12 @@ export default defineMiddlewares({
           method: ["POST"],
           matcher: "/api/cotizacion-liga/:token/posventa",
           middlewares: [leerMultipart({ campos: { fotos: 3 }, maxMb: 8 })],
+        },
+        // Comprobante de transferencia o depósito desde la liga (lib/cotizacion-comprobante.ts)
+        {
+          method: ["POST"],
+          matcher: "/api/cotizacion-liga/:token/comprobante",
+          middlewares: [leerMultipart({ campos: { archivo: 1 }, maxMb: 10 })],
         },
         // Relieve con profundidad IA: la foto ya reducida en el navegador (lib/relieve-ia/servicio.ts)
         {
