@@ -3,6 +3,8 @@
 import { T as Tr } from "@/components/hetna/i18n/Idioma"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useMemo, useRef, useState } from "react"
+
+import { useCamposGuardados } from "@/lib/hetna/useFormularioGuardado"
 import { useParams } from "next/navigation"
 
 import { mandarACotizador } from "@/lib/generador/aCotizador"
@@ -136,6 +138,15 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
   const [barreno, setBarreno] = useState("5")
   const [maquina, setMaquina] = useState<"laser" | "router">("router")
   const [fresa, setFresa] = useState("3.175")
+  // Texto, tipografía, modo placa y medidas se conservan al recargar o volver
+  // del cotizador (ronda 5: a Ana se le regresaba al ejemplo). La tipografía
+  // propia (archivo) no se guarda.
+  useCamposGuardados("gen:letrero", {
+    texto: [texto, setTexto], fuenteId: [fuenteId, setFuenteId], tipo: [tipo, setTipo], alto: [alto, setAlto],
+    espaciado: [espaciado, setEspaciado], interlineado: [interlineado, setInterlineado], alineacion: [alineacion, setAlineacion],
+    conBarra: [conBarra, setConBarra], barra: [barra, setBarra], margen: [margen, setMargen], radio: [radio, setRadio],
+    barreno: [barreno, setBarreno], maquina: [maquina, setMaquina], fresa: [fresa, setFresa],
+  })
   const [res, setRes] = useState<Letrero | null>(null)
   const [calculando, setCalculando] = useState(false)
   const [aviso, setAviso] = useState("")
@@ -223,8 +234,8 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
         </p>
       </section>
 
-      <div className="px-4 lg:px-8 pb-12 grid lg:grid-cols-[400px_1fr] gap-5 items-start">
-        <section className="bg-white border border-[#E7E4DC] rounded-[14px] p-4 lg:p-5 flex flex-col gap-4">
+      <div className="px-4 lg:px-8 pb-12 grid lg:grid-cols-[400px_1fr] lg:grid-rows-[auto_1fr] gap-5 items-start">
+        <section className="order-2 lg:order-none lg:row-span-2 bg-white border border-[#E7E4DC] rounded-[14px] p-4 lg:p-5 flex flex-col gap-4">
           {cabecera}
           <label className="flex flex-col gap-1">
             <span className="text-[13px] font-semibold text-[#1B1B18]"><T>Texto</T></span>
@@ -237,6 +248,26 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
             />
             <span className="text-[12px] text-[#6B6A63]"><T>Usa Enter para hacer otro renglón.</T></span>
           </label>
+          <div className="flex flex-col gap-2">
+            <span className="text-[13px] font-semibold text-[#1B1B18]"><T>Máquina</T></span>
+            {/* arriba: los avisos de fresa sólo aplican al router (ronda 5, Paola con láser) */}
+            <div className="flex flex-wrap gap-2">
+              <Opcion activa={maquina === "router"} onClick={() => setMaquina("router")}><T>Router (revisar fresa)</T></Opcion>
+              <Opcion activa={maquina === "laser"} onClick={() => setMaquina("laser")}><T>Láser o plasma</T></Opcion>
+            </div>
+            {maquina === "router" && (
+              <>
+                <div className="flex flex-wrap gap-1.5">
+                  {FRESAS.map((x) => (
+                    <button key={x.etiqueta} type="button" onClick={() => setFresa(String(x.mm))} className={`text-[12px] font-semibold border px-2.5 py-1 rounded-full ${numero(fresa) === x.mm ? "bg-[#142033] text-white border-[#142033]" : "bg-[#FAF9F6] text-[#1B1B18] border-[#E7E4DC] hover:border-[#C2560A]"}`}>
+                      <T>{x.etiqueta}</T>
+                    </button>
+                  ))}
+                </div>
+                <Campo etiqueta="Diámetro de la fresa" valor={fresa} cambiar={setFresa} />
+              </>
+            )}
+          </div>
           <ListaNombresZip
             prefijo="letreros-hetna"
             nota="Un letrero por nombre, con la letra y las medidas de arriba (DXF y SVG)."
@@ -321,34 +352,15 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
             </div>
           )}
 
-          <div className="flex flex-col gap-2">
-            <span className="text-[13px] font-semibold text-[#1B1B18]"><T>Máquina</T></span>
-            <div className="flex flex-wrap gap-2">
-              <Opcion activa={maquina === "router"} onClick={() => setMaquina("router")}><T>Router (revisar fresa)</T></Opcion>
-              <Opcion activa={maquina === "laser"} onClick={() => setMaquina("laser")}><T>Láser o plasma</T></Opcion>
-            </div>
-            {maquina === "router" && (
-              <>
-                <div className="flex flex-wrap gap-1.5">
-                  {FRESAS.map((x) => (
-                    <button key={x.etiqueta} type="button" onClick={() => setFresa(String(x.mm))} className={`text-[12px] font-semibold border px-2.5 py-1 rounded-full ${numero(fresa) === x.mm ? "bg-[#142033] text-white border-[#142033]" : "bg-[#FAF9F6] text-[#1B1B18] border-[#E7E4DC] hover:border-[#C2560A]"}`}>
-                      <T>{x.etiqueta}</T>
-                    </button>
-                  ))}
-                </div>
-                <Campo etiqueta="Diámetro de la fresa" valor={fresa} cambiar={setFresa} />
-              </>
-            )}
-          </div>
           {error && <p className="m-0 text-[13.5px] text-[#8A1C1C]">{error}</p>}
         </section>
 
-        <section className="flex flex-col gap-4 min-w-0 order-first lg:order-none">
+        <section className="order-1 lg:order-none flex flex-col gap-4 min-w-0">
           <div className="flex items-center justify-between">
             <span className="text-[13px] text-[#6B6A63]"><T>Vista previa</T><Tr>{maquina === "router" && numero(fresa) > 0 ? " · en rojo lo que la fresa no alcanza" : ""}</Tr></span>
             <span className="text-[13px] text-[#6B6A63]" aria-live="polite"><Tr>{calculando || cargando ? "Calculando..." : ""}</Tr></span>
           </div>
-          <div className="vista-clara bg-white border border-[#E7E4DC] rounded-[14px] p-4 flex items-center justify-center min-h-[220px]">
+          <div className="vista-clara bg-white border border-[#E7E4DC] rounded-[14px] p-4 flex items-center justify-center min-h-[220px]" style={{ backgroundColor: "#FFFFFF" }}>
             {vista ? (
               <div className={`w-full [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-[460px] ${calculando ? "opacity-60" : ""}`} dangerouslySetInnerHTML={{ __html: vista }} />
             ) : (
@@ -376,6 +388,12 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
             </ul>
           )}
 
+        </section>
+
+        {/* Precio y descargas DEBAJO del editor en el celular (ronda 5, Paola y Ana:
+            había que bajar mucho para encontrar dónde escribir) */}
+        <section className="order-3 lg:order-none lg:col-start-2 flex flex-col gap-4 min-w-0">
+          <p className="m-0 text-[12.5px] text-[#6B6A63]"><T>Bajar el archivo: gratis con tu cuenta · no gasta créditos.</T></p>
           {res && listo && (
             <>
               <button
@@ -388,7 +406,15 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
               </button>
               {/* Barra delgada de precio (como en el Studio de cajas, 23 nov 2026): la tarjeta grande ocupaba media columna */}
               <div className="rounded-[12px] [&>div]:rounded-[12px] [&>div]:border-t-0">
-                <PrecioFabricar barra dxf={vectorDXF(res.vector, res.ancho)} nombreArchivo={archivo} pieza="Letrero" maquina={maquina} />
+                <PrecioFabricar
+                  barra
+                  dxf={vectorDXF(res.vector, res.ancho)}
+                  nombreArchivo={archivo}
+                  pieza={tipo === "placa" ? `Placa con texto grabado "${texto.split("\n")[0].slice(0, 40)}"` : `Letrero "${texto.split("\n")[0].slice(0, 40)}"`}
+                  medidas={`${r1(res.ancho)} × ${r1(res.alto)} mm`}
+                  maquina={maquina}
+                  trabajo={tipo === "placa" ? "Lleva corte del contorno (capa PLACA) y grabado de las letras (capa GRABADO), no sólo corte." : undefined}
+                />
               </div>
               {aviso && <p className="m-0 text-[13px] text-[#8A1C1C]">{aviso}</p>}
               <div className="grid grid-cols-2 gap-2">

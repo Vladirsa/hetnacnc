@@ -72,6 +72,7 @@ export function Estudio2D({
   renombrarCapa,
   stl,
   camBloqueado,
+  alCotizar,
 }: {
   titulo: string
   acento?: string
@@ -107,6 +108,9 @@ export function Estudio2D({
   stl?: () => ArrayBuffer | null | Promise<ArrayBuffer | null>
   // mensaje cuando todavía no se puede mandar al CAM (p. ej. falta pagar la descarga)
   camBloqueado?: string
+  // la herramienta manda su propio paquete al Cotizador (p. ej. muebles: cada pieza
+  // con su cantidad en vez del acomodo entero como una sola pieza; ronda 5)
+  alCotizar?: () => void
 }) {
   // herramienta: el slug de /disenar/[herramienta], para "Mándamelo por correo"
   // (el servidor rechaza un slug que no está en su lista)
@@ -319,7 +323,7 @@ export function Estudio2D({
           )}
         </section>
 
-        <Seccion titulo="Descargar">
+        <Seccion titulo="Descargar" nota={descargas ? undefined : "Gratis con tu cuenta · no gasta créditos."}>
           {descargas ? (
             descargas(exportar)
           ) : (
@@ -355,6 +359,7 @@ export function Estudio2D({
             </Boton>
             <Boton
               onClick={() => {
+                if (alCotizar) return alCotizar()
                 if (!paraExportar?.trazos.length) return
                 if (!mandarACotizador(`${archivo}.dxf`, dibujoDXF(alArchivo!), locale, { origen: "2D Studio", ...cotizar }))
                   setAviso("El archivo es muy grande para mandarlo así. Descárgalo y súbelo al cotizador.")
@@ -363,6 +368,9 @@ export function Estudio2D({
               <T>Cotizar</T>
             </Boton>
           </div>
+          <p className="mt-2 text-[12px] text-[#5B6B82]">
+            <T>Cotizar abre la app para talleres: calcula con tus tarifas lo que cobrarías a tu cliente. Si quieres que HETNA te lo corte, usa Fabrícamelo.</T>
+          </p>
           {herramientaSlug && (
             <MandarDisenoCorreo
               herramienta={herramientaSlug}

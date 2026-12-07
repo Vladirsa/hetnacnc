@@ -132,6 +132,7 @@ export function Estudio3D({
   pestanaInicial,
   medidasReales,
   pie,
+  notaPrecio = "Bajar el archivo: gratis con tu cuenta · no gasta créditos.",
   barraFabricar,
 }: {
   titulo: string
@@ -174,6 +175,8 @@ export function Estudio3D({
   medidasReales?: { ancho: number; fondo: number; alto: number }
   // acciones fijas al pie del panel (descargas, fabricar)
   pie?: React.ReactNode
+  // línea de precio junto a las descargas del pie (ronda 5: nadie sabía si bajar costaba)
+  notaPrecio?: string
   // barra debajo de la vista, sólo en computadora (p. ej. precio y "Mandar a fabricar")
   barraFabricar?: React.ReactNode
 }) {
@@ -653,7 +656,7 @@ export function Estudio3D({
   return (
     <div ref={marcoRef} className={`bg-[#0B1017] text-white ${llenar && !completa ? "lg:overflow-hidden" : "overflow-hidden"} grid lg:grid-cols-[280px_1fr] ${completa ? "h-screen rounded-none" : llenar ? "flex-1 min-h-[calc(100dvh-3.5rem)] rounded-none" : "rounded-[16px]"}`}>
       {/* ---- Panel de ajustes ---- */}
-      <aside className={`order-2 lg:order-none bg-[#121923] border-t lg:border-t-0 lg:border-b-0 lg:border-r border-[#1F2937] p-4 flex flex-col gap-5 lg:overflow-y-auto [&>*]:shrink-0 ${llenar ? "lg:sticky lg:top-14 lg:max-h-[calc(100dvh-3.5rem)]" : "lg:max-h-[720px]"}`}>
+      <aside className={`order-2 lg:order-none bg-[#121923] border-t lg:border-t-0 lg:border-b-0 lg:border-r border-[#1F2937] p-4 flex flex-col gap-5 lg:overflow-y-auto [&>*]:shrink-0 ${llenar ? "max-lg:[&_input]:scroll-mt-[calc(34vh+9rem)] max-lg:[&_select]:scroll-mt-[calc(34vh+9rem)] max-lg:[&_button]:scroll-mt-[calc(34vh+9rem)] " : ""}${llenar ? "lg:sticky lg:top-14 lg:max-h-[calc(100dvh-3.5rem)]" : "lg:max-h-[720px]"}`}>
         <div className="flex items-center gap-2.5">
           <span className="w-9 h-9 rounded-[10px] bg-[#C2560A]/15 text-[#F28A3C] flex items-center justify-center" aria-hidden="true">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
@@ -717,10 +720,14 @@ export function Estudio3D({
           </section>
         )}
 
+        {/* Ronda 5 (Kevin): con la vista pegada arriba, un campo enfocado quedaba
+            detrás de ella y el toque caía en otro control. scroll-mt deja cada
+            campo debajo de la vista al enfocarlo, y la vista es más baja (34vh). */}
         {pie && (
           // pegado abajo sólo en computadora: en el celular el precio es alto y, con la vista
           // pegada arriba, tapaba los controles del diseño (Vlado, 28 nov 2026)
           <div className="lg:sticky lg:bottom-0 z-10 -mx-4 -mb-4 mt-auto flex flex-col gap-2 border-t border-[#1F2937] bg-[#121923] px-4 pb-4 pt-3 lg:shadow-[0_-8px_16px_rgba(0,0,0,0.35)]">
+            {notaPrecio && <p className="m-0 text-[12px] text-[#9AA6B8]"><T>{notaPrecio}</T></p>}
             {pie}
           </div>
         )}
@@ -765,7 +772,7 @@ export function Estudio3D({
           </div>
         </div>
 
-        <div className={`relative ${pestana === "vista" ? "" : "hidden"} ${completa ? "flex-1" : llenar ? "h-[42vh] lg:h-auto lg:flex-1" : "h-[420px] lg:h-[560px]"}`}>
+        <div className={`relative ${pestana === "vista" ? "" : "hidden"} ${completa ? "flex-1" : llenar ? "h-[34vh] lg:h-auto lg:flex-1" : "h-[420px] lg:h-[560px]"}`}>
           <div ref={contRef} className="absolute inset-0" />
           {cargando && (
             <div className="absolute inset-0 flex items-center justify-center text-[14px] text-[#8A97AB]"><T>Cargando la pieza…</T></div>
@@ -858,8 +865,22 @@ export function Estudio3D({
               >
                 <T>Descargar</T> <span aria-hidden="true">{menuDescarga ? "▴" : "▾"}</span>
               </button>
+            </div>
+          </div>
               {menuDescarga && (
-                <div className="absolute bottom-full right-0 mb-2 min-w-[150px] rounded-[10px] bg-[#0B1017] border border-[#2B3648] py-1 shadow-xl">
+                <div className="absolute bottom-[64px] right-3 z-30 min-w-[170px] rounded-[10px] bg-[#0B1017] border border-[#2B3648] py-1 shadow-xl">
+                  {exportacion && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPestana("exportar")
+                        setMenuDescarga(false)
+                      }}
+                      className="block w-full text-left px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-[#1C2431]"
+                    >
+                      <T>Archivos para cortar (DXF, SVG, PDF)</T>
+                    </button>
+                  )}
                   {descargas.map((d) => (
                     <a key={d.href} href={d.href} onClick={() => setMenuDescarga(false)} className="block px-3.5 py-2 text-[13px] text-white hover:bg-[#1C2431]">
                       {d.etiqueta.replace(/^Descargar\s*/i, "")}
@@ -877,12 +898,10 @@ export function Estudio3D({
                   </button>
                 </div>
               )}
-            </div>
-          </div>
         </div>
 
         {pestana === "diseno" && diseno2d && (
-          <div className={`overflow-auto bg-[#0B1017] ${completa ? "flex-1" : llenar ? "h-[42vh] lg:h-auto lg:flex-1" : "h-[420px] lg:h-[560px]"}`}>{diseno2d}</div>
+          <div className={`overflow-auto bg-[#0B1017] ${completa ? "flex-1" : llenar ? "h-[34vh] lg:h-auto lg:flex-1" : "h-[420px] lg:h-[560px]"}`}>{diseno2d}</div>
         )}
 
         {pestana === "exportar" && exportacion && (

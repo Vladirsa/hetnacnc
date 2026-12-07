@@ -108,7 +108,7 @@ export default async function CotizarPage({
   const soloSolicitud = Boolean((servicio && !tipo) || necesidad === "Producción por volumen")
 
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full overflow-x-clip bg-[#FAF9F6]">
       <JsonLd
         datos={[
           servicioSchema({ nombre: "Cotización de trabajos CNC", descripcion: "Describe tu trabajo de corte, grabado, maquinado o impresión 3D y recibe propuestas de talleres CNC de México.", ruta: "/mx/cotizar", tipo: "Fabricación CNC" }),
@@ -142,7 +142,8 @@ export default async function CotizarPage({
           </p>
         </header>
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        {/* [&>*]:min-w-0: en el celular la tarjeta del archivo traído del generador ensanchaba la página (ronda 5, Ana) */}
+        <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           {t || prellenado || soloSolicitud ? (
             <FormSolicitudTaller taller={t?.handle} nombreTaller={t?.nombre} servicioInicial={servicio} necesidadInicial={necesidad} descripcionInicial={descripcionInicial} prellenado={prellenado} />
           ) : (

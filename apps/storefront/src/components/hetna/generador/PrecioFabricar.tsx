@@ -27,10 +27,12 @@ type Props = {
   /** Barra delgada debajo de la vista 3D (computadora). En el panel tapaba
    *  los controles del diseño (Vlado, 23 nov 2026). */
   barra?: boolean
+  /** Qué necesita el taller además de cortar (p. ej. "corte + grabado") */
+  trabajo?: string
 }
 
 
-export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, espesorMm, barra = false }: Props) {
+export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, espesorMm, barra = false, trabajo }: Props) {
   const { locale } = useParams<{ locale: string }>()
   const [cantidad, setCantidad] = useState(1)
   const [aviso, setAviso] = useState("")
@@ -60,6 +62,12 @@ export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, es
       medidas,
       material,
       proceso: procesoDeServicio(servicio),
+      // Ronda 5 (Ana): la placa llegaba como "sólo que la corten" y sin el precio que ya vio
+      nota: [
+        `Pieza diseñada con las herramientas de HETNA: ${pieza}${medidas ? `, ${medidas}` : ""}.`,
+        trabajo || "El archivo de corte va adjunto; sólo necesito que la corten.",
+        precio ? `Precio aproximado que vi en HETNA: ${pesos(precio.minimo)} – ${pesos(precio.maximo)} + IVA (${cantidad} ${cantidad === 1 ? "pieza" : "piezas"}).` : "",
+      ].filter(Boolean).join(" "),
     })
     if (!ok) setAviso("El archivo es muy grande para mandarlo. Descárgalo y súbelo en la solicitud.")
   }
@@ -105,7 +113,7 @@ export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, es
           >
             <T>{problemas ? `⚠ ${problemas === 1 ? "1 cosa por corregir" : `${problemas} cosas por corregir`}` : revisar ? `• ${revisar} por revisar` : "✓ Archivo revisado"}</T>
           </summary>
-          <div className="absolute bottom-full left-0 z-20 mb-2 flex w-[340px] flex-col gap-2 rounded-[12px] border border-[#F2C9A5] bg-[#FFF8F1] p-3 text-[#1B1B18] shadow-xl">
+          <div className="fixed inset-x-3 bottom-[calc(80px+env(safe-area-inset-bottom))] z-[70] max-h-[60vh] overflow-y-auto sm:absolute sm:inset-x-auto sm:bottom-full sm:left-0 sm:z-20 sm:mb-2 sm:max-h-none sm:w-[340px] flex flex-col gap-2 rounded-[12px] border border-[#F2C9A5] bg-[#FFF8F1] p-3 text-[#1B1B18] shadow-xl">
             {geo.largo > 0 && (
               <p className="m-0 rounded-[8px] bg-white px-3 py-2 text-[12.5px] text-[#40403A]">
                 <b className="text-[#1B1B18]"><T>Material:</T></b><T>{" "}</T>
