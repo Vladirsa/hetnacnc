@@ -209,6 +209,9 @@ export function Estudio2D({
     return { W, H, paths, mar, ancho: b.x1 - b.x0, alto: b.y1 - b.y0 }
   }, [dibujo, b, tinta])
 
+  // (memorizada: no se vuelve a armar en cada arrastre o zoom)
+  const reglaSvg = useMemo(() => (svg && regla ? <ReglaMm W={svg.W} H={svg.H} mar={svg.mar} ancho={svg.ancho} alto={svg.alto} claro={claro} /> : null), [svg, regla, claro])
+
   const exportar = (tipo: "dxf" | "svg" | "pdf") => {
     if (!alArchivo?.trazos.length) return
     if (tipo === "dxf") return descargar(`${archivo}.dxf`, dibujoDXF(alArchivo), "application/dxf")
@@ -402,8 +405,12 @@ export function Estudio2D({
           ) : (
             <span className="mr-auto font-semibold text-[#C9D2E0]"><T>Vista 2D</T></span>
           )}
+          {!en3D && (
+            <button type="button" onClick={() => setRegla((r) => !r)} aria-pressed={regla} className="rounded-[7px] px-2.5 py-1 hover:bg-[#1C2431] hover:text-white">
+              <T>{regla ? "Ocultar regla" : "Regla mm"}</T>
+            </button>
+          )}
           {(en3D ? [] : [
-            [regla ? "Ocultar regla" : "Regla mm", () => setRegla((r) => !r)],
             ["Ajustar", () => setVista({ x: 0, y: 0, k: 1 })],
             ["Acercar", () => zoomEn(vista.k * 1.3, 0, 0)],
             ["Alejar", () => zoomEn(vista.k / 1.3, 0, 0)],
@@ -457,7 +464,7 @@ export function Estudio2D({
               role="img"
               aria-label={`Vista previa: ${titulo}`}
             >
-              {regla && <ReglaMm W={svg.W} H={svg.H} mar={svg.mar} ancho={svg.ancho} alto={svg.alto} claro={claro} />}
+              {reglaSvg}
               {svg.paths}
             </svg>
           ) : (

@@ -9,7 +9,9 @@ export function ReglaMm({ W, H, mar, ancho, alto, claro }: { W: number; H: numbe
   const cada = cadaNumero(Math.max(mx.length, my.length))
   const x0 = mar
   const y0 = H - mar
-  const fuente = mar * 0.34
+  // que los números de 4 cifras de la izquierda quepan en el margen
+  const cifras = String(Math.max(...my, ...mx)).length
+  const fuente = Math.min(mar * 0.34, (mar * 0.62) / (cifras * 0.62))
   const linea = claro ? "#E2DED4" : "#1C2533"
   const fuerte = claro ? "#CFC9BC" : "#2A3648"
   const numero = claro ? "#8A857A" : "#5B6B82"

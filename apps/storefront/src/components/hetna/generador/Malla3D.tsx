@@ -1,10 +1,10 @@
 "use client"
 
-import { T, useT } from "@/components/hetna/i18n/Idioma"
+import { T, useIdioma, useT } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useRef, useState } from "react"
 import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
-import { temaClaro } from "@/lib/hetna/tema-estudio"
-import { CAMAS, type Cama, cabe, camaAuto, crearMesa, medidasDe, medir, ponerEnCama } from "@/lib/hetna/mesa-3d"
+import { useTemaClaro } from "@/lib/hetna/tema-estudio"
+import { CAMAS, type Cama, cabe, camaAuto, crearMesa, girar, medidasDe, medir } from "@/lib/hetna/mesa-3d"
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
@@ -17,6 +17,9 @@ import { type TramoColor, coloresPorVertice } from "@/lib/generador/colores-vist
 // números, regla de altura, ejes X/Y/Z y el volumen de trabajo (lib/hetna/mesa-3d). Se elige la
 // cama (o "auto", la más chica donde cabe), se cambia la vista (arriba, frente, lado, 3D) y abajo
 // se ven las medidas, los triángulos y si cabe.
+//
+// El visor (escena, cámara, controles, WebGL) se crea una vez; al mover un control sólo se cambia
+// la pieza, y la mesa sólo si cambia la cama o el tema.
 
 type Vista = "iso" | "arriba" | "frente" | "lado" | "cama"
 const VISTAS: [Vista, string][] = [
@@ -26,8 +29,19 @@ const VISTAS: [Vista, string][] = [
   ["lado", "Lado"],
   ["cama", "Cama"],
 ]
+// direcciones de la cámara en three (Y arriba; el frente de la máquina mira hacia +Z de three)
+const DIRECCION: Record<Vista, THREE.Vector3> = {
+  iso: new THREE.Vector3(0.75, 0.75, 1).normalize(),
+  arriba: new THREE.Vector3(0, 1, 0.0001).normalize(),
+  frente: new THREE.Vector3(0, 0.12, 1).normalize(),
+  lado: new THREE.Vector3(1, 0.12, 0).normalize(),
+  cama: new THREE.Vector3(0.55, 0.85, 1).normalize(),
+}
 
 const mm = (n: number) => (n >= 100 ? Math.round(n) : Math.round(n * 10) / 10)
+
+type Visor = { scene: THREE.Scene; camera: THREE.PerspectiveCamera; controls: OrbitControls; redibujar: () => void }
+type Info = { medidas: { x: number; y: number; z: number }; cama: Cama; auto: Cama; cabe: boolean; girada: boolean }
 
 // Sin `alto` llena el contenedor (Visor3D); con `alto` mide eso en px.
 // `colores`: piezas de varios colores, tramos de `tris` en orden (triángulos y #rrggbb)
@@ -47,61 +61,26 @@ export default function Malla3D({
   mesa?: boolean
 }) {
   const t = useT()
+  const idioma = useIdioma()
+  const claro = useTemaClaro()
   const ref = useRef<HTMLDivElement>(null)
+  const visorRef = useRef<Visor | null>(null)
   const verRef = useRef<(v: Vista) => void>(() => {})
+  const encuadreRef = useRef("")
   const [camaId, setCamaId] = useState("auto")
-  const [info, setInfo] = useState<{ medidas: { x: number; y: number; z: number }; cama: Cama; cabe: boolean; girada: boolean } | null>(null)
+  const [info, setInfo] = useState<Info | null>(null)
   const claveColores = colores?.map((c) => `${c.triangulos}${c.hex}`).join(",") || ""
 
+  // 1) el visor: una vez por montaje (o si la página cambia de oscuro a claro)
   useEffect(() => {
     const el = ref.current
-    if (!el || tris.length < 9) return
-
+    if (!el) return
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(oscuro ? 0x0f151e : 0xf7f3ee)
     // en los estudios (oscuro) sigue el botón ☀️/🌙 de la barra
     if (oscuro) pintarEscena(scene)
 
-    const caja = medir(tris)
-    const medidas = medidasDe(caja)
-    const cama = mesa ? (camaId === "auto" ? camaAuto(medidas) : CAMAS.find((c) => c.id === camaId) ?? camaAuto(medidas)) : null
-    const pos = cama ? ponerEnCama(tris, cama, caja) : new Float32Array(tris)
-
-    const geo = new THREE.BufferGeometry()
-    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3))
-    geo.computeVertexNormals()
-    const col = coloresPorVertice(colores, tris.length / 9)
-    const pintar = !!col
-    if (col) geo.setAttribute("color", new THREE.BufferAttribute(col, 3))
-    const mat = new THREE.MeshStandardMaterial({ color: pintar ? 0xffffff : color, vertexColors: pintar, roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide })
-    const malla = new THREE.Mesh(geo, mat)
-    // el dibujo está en XY con Z arriba; three mira con Y arriba
-    malla.rotation.x = -Math.PI / 2
-    const grupo = new THREE.Group()
-    grupo.add(malla)
-    if (!cama) {
-      // sin mesa: la pieza al centro, sobre una rejilla simple
-      const c = new THREE.Box3().setFromObject(grupo).getCenter(new THREE.Vector3())
-      grupo.position.sub(c)
-    }
-    scene.add(grupo)
-
-    const cajaVista = new THREE.Box3().setFromObject(grupo)
-    const centro = cajaVista.getCenter(new THREE.Vector3())
-    const tamPieza = cajaVista.getSize(new THREE.Vector3()).length() || 1
-
-    let mesaActual = cama ? crearMesa(cama, !oscuro || temaClaro()) : null
-    if (mesaActual) scene.add(mesaActual.grupo)
-    let rejilla: THREE.GridHelper | null = null
-    if (!cama) {
-      rejilla = new THREE.GridHelper(Math.ceil(tamPieza * 1.5), 20, 0xd9d5c9, 0xe7e4dc)
-      rejilla.position.y = -cajaVista.getSize(new THREE.Vector3()).y / 2 - 0.5
-      scene.add(rejilla)
-    }
-
-    const tamCama = mesaActual?.tam ?? tamPieza
-    const camera = new THREE.PerspectiveCamera(42, Math.max(1, el.clientWidth) / Math.max(1, el.clientHeight), 0.5, Math.max(20000, tamCama * 20))
-
+    const camera = new THREE.PerspectiveCamera(42, Math.max(1, el.clientWidth) / Math.max(1, el.clientHeight), 0.5, 20000)
     const renderer = new THREE.WebGLRenderer({ antialias: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.setSize(el.clientWidth || 300, el.clientHeight || 300)
@@ -118,38 +97,9 @@ export default function Malla3D({
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enableDamping = true
 
-    let sucio = 3
-    // Distancia justa para que una esfera de diámetro `tam` llene la vista sin salirse
-    const distancia = (tam: number) => {
-      const vfov = (camera.fov * Math.PI) / 180
-      const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect)
-      return Math.max(tam / 2 / Math.sin(vfov / 2), tam / 2 / Math.sin(hfov / 2)) * 1.05
-    }
-    // la pieza bien visible, pero que se alcance a ver la cama alrededor
-    const tamVista = cama ? Math.max(tamPieza * 2, Math.hypot(cama.x, cama.y) * 0.4) : tamPieza
-    const ver = (v: Vista) => {
-      // direcciones en three (Y arriba; el frente de la máquina mira hacia +Z de three)
-      const dir = { iso: [0.75, 0.75, 1], arriba: [0, 1, 0.0001], frente: [0, 0.12, 1], lado: [1, 0.12, 0], cama: [0.55, 0.85, 1] }[v]
-      const objetivo = v === "cama" && cama ? new THREE.Vector3(cama.x / 2, 0, -cama.y / 2) : centro
-      const d = distancia(v === "cama" && mesaActual ? mesaActual.tam * 1.05 : tamVista)
-      controls.target.copy(objetivo)
-      camera.position.copy(new THREE.Vector3(...(dir as [number, number, number])).normalize().multiplyScalar(d).add(objetivo))
-      camera.lookAt(objetivo)
-      controls.update()
-      sucio = 3
-    }
-    verRef.current = ver
-    ver("iso")
-
-    if (cama) {
-      const derecho = cabe(cama, medidas)
-      const girada = !derecho && cabe(cama, { x: medidas.y, y: medidas.x, z: medidas.z })
-      setInfo({ medidas, cama, cabe: derecho || girada, girada })
-    }
-    else setInfo(null)
-
     let activo = true
-    // se dibuja sólo cuando la cámara se mueve (o al abrir y al cambiar de tamaño)
+    // se dibuja sólo cuando la cámara se mueve (o al cambiar algo)
+    let sucio = 3
     const animar = () => {
       if (!activo) return
       if (controls.update() || sucio > 0) {
@@ -159,60 +109,157 @@ export default function Malla3D({
       requestAnimationFrame(animar)
     }
     animar()
+    visorRef.current = { scene, camera, controls, redibujar: () => (sucio = 3) }
 
-    const onResize = () => {
+    const ro = new ResizeObserver(() => {
       const w = el.clientWidth || 300
       const h = el.clientHeight || 300
       renderer.setSize(w, h)
       camera.aspect = w / h
       camera.updateProjectionMatrix()
       sucio = 3
-    }
-    const ro = new ResizeObserver(onResize)
+    })
     ro.observe(el)
     const quitarTema = oscuro
       ? alCambiarTema(() => {
           pintarEscena(scene)
-          if (cama && mesaActual) {
-            scene.remove(mesaActual.grupo)
-            mesaActual.liberar()
-            mesaActual = crearMesa(cama, temaClaro())
-            scene.add(mesaActual.grupo)
-          }
           sucio = 2
         })
       : () => {}
 
     return () => {
       activo = false
-      verRef.current = () => {}
+      visorRef.current = null
+      encuadreRef.current = ""
       quitarTema()
       ro.disconnect()
       controls.dispose()
-      geo.dispose()
-      mat.dispose()
-      mesaActual?.liberar()
-      rejilla?.geometry.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
       if (renderer.domElement.parentNode === el) el.removeChild(renderer.domElement)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tris, color, oscuro, claveColores, mesa, camaId])
+  }, [oscuro])
 
-  const boton = oscuro
+  const caja = tris.length >= 9 ? medir(tris) : null
+  const medidas = caja ? medidasDe(caja) : null
+  const auto = medidas ? camaAuto(medidas) : null
+  const cama = mesa && auto ? (camaId === "auto" ? auto : CAMAS.find((c) => c.id === camaId) ?? auto) : null
+  const mesaClara = !oscuro || claro
+
+  // 2) la mesa: sólo cuando cambia la cama o el tema
+  useEffect(() => {
+    const v = visorRef.current
+    if (!v || !cama) return
+    const m = crearMesa(cama, mesaClara)
+    // planos de la cámara a la medida de la cama (en la CNC, el cercano más lejos: menos parpadeo)
+    v.camera.near = Math.max(0.5, m.tam / 2000)
+    v.camera.far = Math.max(20000, m.tam * 20)
+    v.camera.updateProjectionMatrix()
+    v.scene.add(m.grupo)
+    v.redibujar()
+    return () => {
+      v.scene.remove(m.grupo)
+      m.liberar()
+      v.redibujar()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cama?.id, mesaClara, oscuro])
+
+  // 3) la pieza: cada vez que cambian los triángulos o los colores
+  useEffect(() => {
+    const v = visorRef.current
+    if (!v || !caja || !medidas) {
+      setInfo(null)
+      return
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(tris, 3))
+    geo.computeVertexNormals()
+    const col = coloresPorVertice(colores, tris.length / 9)
+    if (col) geo.setAttribute("color", new THREE.BufferAttribute(col, 3))
+    const mat = new THREE.MeshStandardMaterial({ color: col ? 0xffffff : color, vertexColors: !!col, roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide })
+    const malla = new THREE.Mesh(geo, mat)
+
+    // en coordenadas de máquina: la pieza centrada en su caja y apoyada en Z = 0 …
+    malla.position.set(-(caja.x0 + caja.x1) / 2, -(caja.y0 + caja.y1) / 2, -caja.z0)
+    const derecho = cama ? cabe(cama, medidas) : true
+    const girada = !!cama && !derecho && cabe(cama, girar(medidas))
+    const pivote = new THREE.Group()
+    pivote.add(malla)
+    // … girada 90° si sólo así cabe, y al centro de la cama (o al origen, sin mesa)
+    if (girada) pivote.rotation.z = Math.PI / 2
+    if (cama) pivote.position.set(cama.x / 2, cama.y / 2, 0)
+    else pivote.position.set(0, 0, -medidas.z / 2)
+    // el dibujo está en XY con Z arriba; three mira con Y arriba
+    const grupo = new THREE.Group()
+    grupo.rotation.x = -Math.PI / 2
+    grupo.add(pivote)
+    v.scene.add(grupo)
+
+    const tamPieza = Math.hypot(medidas.x, medidas.y, medidas.z) || 1
+    let rejilla: THREE.GridHelper | null = null
+    if (!cama) {
+      rejilla = new THREE.GridHelper(Math.ceil(tamPieza * 1.5), 20, 0xd9d5c9, 0xe7e4dc)
+      rejilla.position.y = -medidas.z / 2 - 0.5
+      v.scene.add(rejilla)
+    }
+
+    // centro de la pieza en three: máquina (x, y, z) → three (x, z, −y)
+    const centro = cama ? new THREE.Vector3(cama.x / 2, medidas.z / 2, -cama.y / 2) : new THREE.Vector3(0, 0, 0)
+    // la pieza bien visible, pero que se alcance a ver la cama alrededor
+    const tamVista = cama ? Math.max(tamPieza * 2, Math.hypot(cama.x, cama.y) * 0.4) : tamPieza
+    const ver = (vista: Vista) => {
+      const { camera, controls } = v
+      const vfov = (camera.fov * Math.PI) / 180
+      const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect)
+      const tam = vista === "cama" && cama ? Math.hypot(cama.x, cama.y) * 1.05 : tamVista
+      const d = Math.max(tam / 2 / Math.sin(vfov / 2), tam / 2 / Math.sin(hfov / 2)) * 1.05
+      const objetivo = vista === "cama" && cama ? new THREE.Vector3(cama.x / 2, 0, -cama.y / 2) : centro
+      controls.target.copy(objetivo)
+      camera.position.copy(DIRECCION[vista]).multiplyScalar(d).add(objetivo)
+      camera.lookAt(objetivo)
+      controls.update()
+      v.redibujar()
+    }
+    verRef.current = ver
+    // se encuadra al abrir y al cambiar de cama; al mover un control, la cámara se queda donde está
+    const clave = cama?.id ?? "sin-mesa"
+    if (encuadreRef.current !== clave) {
+      encuadreRef.current = clave
+      ver("iso")
+    }
+    v.redibujar()
+    setInfo(cama && auto ? { medidas, cama, auto, cabe: derecho || girada, girada } : null)
+
+    return () => {
+      v.scene.remove(grupo)
+      if (rejilla) {
+        v.scene.remove(rejilla)
+        rejilla.geometry.dispose()
+        ;(rejilla.material as THREE.Material).dispose()
+      }
+      geo.dispose()
+      mat.dispose()
+      verRef.current = () => {}
+      v.redibujar()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tris, color, claveColores, cama?.id, oscuro])
+
+  const enOscuro = oscuro && !claro
+  const boton = enOscuro
     ? "bg-[#0F151E]/85 text-[#C9D2E0] hover:bg-[#1C2431] hover:text-white border-[#2A3648]"
     : "bg-white/90 text-[#142033] hover:bg-white border-[#E2DED4]"
 
   return (
-    <div style={alto ? { height: alto } : undefined} className="relative w-full h-full min-h-[300px] rounded-[12px] overflow-hidden">
+    <div style={alto ? { height: alto } : undefined} className="relative w-full h-full min-h-[260px] rounded-[12px] overflow-hidden">
       <div ref={ref} className="absolute inset-0 cursor-grab active:cursor-grabbing" />
       {mesa && info && (
         <>
-          <label className={`absolute top-2 left-2 z-10 flex items-center gap-1.5 rounded-[8px] border px-2 py-1 text-[12px] ${boton}`}>
+          <label className={`absolute top-2 left-2 z-10 flex max-w-[calc(100%-11rem)] items-center gap-1.5 rounded-[8px] border px-2 py-1 text-[12px] ${boton}`}>
             <span className="font-semibold"><T>Cama</T></span>
-            <select value={camaId} onChange={(e) => setCamaId(e.target.value)} className="bg-transparent text-[12px] outline-none" aria-label={t("Cama de la máquina")}>
-              <option value="auto">{t("Automática")} ({info.cama.x} × {info.cama.y})</option>
+            <select value={camaId} onChange={(e) => setCamaId(e.target.value)} className="min-w-0 truncate bg-transparent text-[12px] outline-none" aria-label={t("Cama de la máquina")}>
+              <option value="auto">{t("Automática")} ({info.auto.x} × {info.auto.y})</option>
               {CAMAS.map((c) => (
                 <option key={c.id} value={c.id}>
                   {t(c.nombre)}
@@ -227,9 +274,14 @@ export default function Malla3D({
               </button>
             ))}
           </div>
-          <div data-testid="datos-mesa" className={`pointer-events-none absolute bottom-2 right-2 z-10 max-w-[62%] rounded-[6px] text-right px-2 py-1 text-[11.5px] ${oscuro ? "bg-black/55 text-[#C9D2E0]" : "bg-white/85 text-[#4A4943]"}`}>
-            <b>{mm(info.medidas.x)} × {mm(info.medidas.y)} × {mm(info.medidas.z)}</b> <T>mm</T> · {Math.round(tris.length / 9).toLocaleString("es-MX")} <T>triángulos</T> ·{" "}
-            {info.cabe ? <span className="text-[#30A46C]"><T>{info.girada ? "Cabe en la cama si la giras 90°" : "Cabe en la cama"}</T></span> : <span className="text-[#E5484D]"><T>No cabe en esta cama</T></span>}
+          {/* en móvil, arriba de la ayuda de Visor3D (abajo a la izquierda); en pantalla ancha, a su lado */}
+          <div data-testid="datos-mesa" className={`pointer-events-none absolute bottom-10 right-2 z-10 max-w-[calc(100%-1rem)] rounded-[6px] px-2 py-1 text-right text-[11.5px] sm:bottom-2 sm:max-w-[62%] ${enOscuro ? "bg-black/55 text-[#C9D2E0]" : "bg-white/85 text-[#4A4943]"}`}>
+            <b>{mm(info.medidas.x)} × {mm(info.medidas.y)} × {mm(info.medidas.z)}</b> <T>mm</T> · {Math.round(tris.length / 9).toLocaleString(idioma === "en" ? "en-US" : "es-MX")} <T>triángulos</T> ·{" "}
+            {info.cabe ? (
+              <span className="text-[#30A46C]"><T>{info.girada ? "Cabe en la cama girada 90°" : "Cabe en la cama"}</T></span>
+            ) : (
+              <span className="text-[#E5484D]"><T>No cabe en esta cama</T></span>
+            )}
           </div>
         </>
       )}

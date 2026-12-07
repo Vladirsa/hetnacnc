@@ -23,11 +23,12 @@ export function cabe(cama: Cama, d: { x: number; y: number; z: number }) {
   return d.x <= cama.x + 1e-6 && d.y <= cama.y + 1e-6 && d.z <= cama.z + 1e-6
 }
 
-// La cama más chica donde cabe la pieza (acostada como viene, o girada 90° en la cama); si no cabe
-// en ninguna, la más grande
+export const girar = (d: { x: number; y: number; z: number }) => ({ x: d.y, y: d.x, z: d.z })
+
+// La cama más chica donde cabe la pieza, como viene o girada 90° (la vista la gira); si no cabe en
+// ninguna, la más grande
 export function camaAuto(d: { x: number; y: number; z: number }): Cama {
-  const girada = { x: d.y, y: d.x, z: d.z }
-  return CAMAS.find((c) => cabe(c, d) || cabe(c, girada)) ?? CAMAS[CAMAS.length - 1]
+  return CAMAS.find((c) => cabe(c, d) || cabe(c, girar(d))) ?? CAMAS[CAMAS.length - 1]
 }
 
 const COLORES = {
@@ -71,7 +72,9 @@ export function crearMesa(cama: Cama, claro: boolean): Mesa {
   maquina.rotation.x = -Math.PI / 2 // máquina Z arriba → three Y arriba
 
   // cama (un poco abajo de 0 para que la pieza no parpadee contra ella)
-  const placa = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshBasicMaterial({ color: col.cama, side: THREE.DoubleSide }))
+  // (sin escribir profundidad y dibujada primero: la cuadrícula no parpadea contra ella en camas grandes)
+  const placa = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshBasicMaterial({ color: col.cama, side: THREE.DoubleSide, depthWrite: false }))
+  placa.renderOrder = -1
   placa.position.set(W / 2, D / 2, -0.4)
   maquina.add(placa)
 
@@ -113,7 +116,8 @@ export function crearMesa(cama: Cama, claro: boolean): Mesa {
     s.position.set(-letra * 1.8, n, 0)
     maquina.add(s)
   })
-  const pz = pasoRegla(Z, 10)
+  // (en camas bajas, como el láser o la CNC, menos números para que no se encimen)
+  const pz = pasoRegla(Z, Math.max(1, Math.min(10, Z / (letra * 1.6))))
   const nz = marcas(Z, pz)
   const tics: number[] = []
   nz.forEach((n, i) => {
@@ -141,8 +145,7 @@ export function crearMesa(cama: Cama, claro: boolean): Mesa {
     maquina.add(s)
   }
 
-  const grupo = new THREE.Group()
-  grupo.add(maquina)
+  const grupo = maquina
   return {
     grupo,
     tam: Math.hypot(W, D),
@@ -176,16 +179,3 @@ export function medir(tris: ArrayLike<number>): Caja3 {
 }
 
 export const medidasDe = (c: Caja3) => ({ x: c.x1 - c.x0, y: c.y1 - c.y0, z: c.z1 - c.z0 })
-
-// Mueve la malla (triángulos en mm, Z arriba) para que quede centrada en la cama y apoyada en Z = 0
-export function ponerEnCama(tris: ArrayLike<number>, cama: Cama, c: Caja3 = medir(tris)): Float32Array {
-  const dx = cama.x / 2 - (c.x0 + c.x1) / 2
-  const dy = cama.y / 2 - (c.y0 + c.y1) / 2
-  const out = new Float32Array(tris.length)
-  for (let i = 0; i + 2 < tris.length; i += 3) {
-    out[i] = tris[i] + dx
-    out[i + 1] = tris[i + 1] + dy
-    out[i + 2] = tris[i + 2] - c.z0
-  }
-  return out
-}

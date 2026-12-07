@@ -194,7 +194,7 @@ export const EN_HERRAMIENTAS: Record<string, string> = {
   "Vistas": "Views",
   "Lado": "Side",
   "Cabe en la cama": "Fits on the bed",
-  "Cabe en la cama si la giras 90°": "Fits on the bed if you rotate it 90°",
+  "Cabe en la cama girada 90°": "Fits on the bed rotated 90°",
   "No cabe en esta cama": "Does not fit on this bed",
   "Impresora chica 180 × 180": "Small printer 180 × 180",
   "Impresora 220 × 220": "Printer 220 × 220",
