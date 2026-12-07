@@ -257,6 +257,7 @@ export function EstudioCam2D() {
   const [espesor, setEspesor] = useState("18")
   const [mias, setMias] = useState<DatosCam>({ maquinas: [], fresas: [] })
   const [sesion, setSesion] = useState(false)
+  const [sesionLista, setSesionLista] = useState(false)
   const [maquinaId, setMaquinaId] = useState("base-mach3")
   const [ops, setOps] = useState<Op[]>(() => [nuevaOp("corte", "18")])
   const [trabajando, setTrabajando] = useState(false)
@@ -317,6 +318,7 @@ export function EstudioCam2D() {
   useEffect(() => {
     leerBase().then((r) => {
       setSesion(r.sesion)
+      setSesionLista(true)
       setMias(r.datos)
       if (r.datos.maquinas[0]) setMaquinaId(r.datos.maquinas[0].id)
     })
@@ -517,6 +519,34 @@ export function EstudioCam2D() {
     }
     setTrabajando(false)
   }
+
+  // Sin sesión: el dibujo y su configuración se guardan en esta pestaña
+  // (sessionStorage, máx. 1 MB) para que al volver de entrar no se pierdan.
+  const CLAVE_TEMPORAL = "hetna-cam2d-temporal"
+  const guardarTemporal = () => {
+    try {
+      const p = proyectoActual()
+      if (typeof p === "string") return
+      const txt = JSON.stringify(p)
+      if (txt.length < 1_000_000) sessionStorage.setItem(CLAVE_TEMPORAL, txt)
+      else sessionStorage.removeItem(CLAVE_TEMPORAL)
+    } catch {}
+  }
+  const restaurado = useRef(false)
+  useEffect(() => {
+    if (restaurado.current || !sesionLista) return
+    restaurado.current = true
+    if (new URLSearchParams(window.location.search).has("pieza") || pieza) return
+    try {
+      const txt = sessionStorage.getItem(CLAVE_TEMPORAL)
+      if (txt) aplicarProyecto(JSON.parse(txt))
+    } catch {}
+  }, [sesionLista]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!restaurado.current || !pieza) return
+    const t = setTimeout(guardarTemporal, 800)
+    return () => clearTimeout(t)
+  }, [pieza, material, espesor, maquinaId, origen, ops, hoja, anidarHojas, extras]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const descargar = async () => {
     if (!pedido.current || bajando) return
@@ -1286,9 +1316,21 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
         ))}
         {gcode && (
           <Seccion titulo="G-code" nota="Pruébalo primero en vacío y con avance reducido: los parámetros dependen de tu máquina.">
-            <Boton tipo="primario" onClick={descargar}>
-              {bajando ? tr("Preparando…") : `${tr("Descargar")} .${EXTENSION[maquina.post]}`}
-            </Boton>
+            {sesionLista && !sesion ? (
+              <Boton
+                tipo="primario"
+                onClick={() => {
+                  guardarTemporal()
+                  window.location.href = `/mx/login?volver=${encodeURIComponent(window.location.pathname)}`
+                }}
+              >
+                <T>Entrar para descargar (gratis)</T>
+              </Boton>
+            ) : (
+              <Boton tipo="primario" onClick={descargar}>
+                {bajando ? tr("Preparando…") : `${tr("Descargar")} .${EXTENSION[maquina.post]}`}
+              </Boton>
+            )}
             {negado ? (
               <CandadoCam negado={negado} oscuro regreso="/mx/cam/subir" />
             ) : (

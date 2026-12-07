@@ -5,7 +5,7 @@
 // archivo, 1.1), muestra el precio en vivo con la cantidad (1.2) y lo manda a
 // la solicitud de fabricación con el archivo ya cargado.
 import { T } from "@/components/hetna/i18n/Idioma"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useParams } from "next/navigation"
 
 import { RevisionArchivo } from "@/components/hetna/cotizar/RevisionArchivo"
@@ -36,6 +36,27 @@ export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, es
   const { locale } = useParams<{ locale: string }>()
   const [cantidad, setCantidad] = useState(1)
   const [aviso, setAviso] = useState("")
+  // La hoja "por revisar" debe poder cerrarse: X, tocar fuera, Escape o scroll.
+  const hojaRef = useRef<HTMLDetailsElement>(null)
+  const [hojaAbierta, setHojaAbierta] = useState(false)
+  useEffect(() => {
+    if (!hojaAbierta) return
+    const cerrar = () => setHojaAbierta(false)
+    const fuera = (e: PointerEvent) => {
+      if (hojaRef.current && !hojaRef.current.contains(e.target as Node)) cerrar()
+    }
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") cerrar() }
+    const y0 = window.scrollY
+    const scroll = () => { if (Math.abs(window.scrollY - y0) > 40) cerrar() }
+    document.addEventListener("pointerdown", fuera)
+    document.addEventListener("keydown", tecla)
+    window.addEventListener("scroll", scroll, { passive: true })
+    return () => {
+      document.removeEventListener("pointerdown", fuera)
+      document.removeEventListener("keydown", tecla)
+      window.removeEventListener("scroll", scroll)
+    }
+  }, [hojaAbierta])
 
   const geo: GeoCad | null = useMemo(() => {
     try {
@@ -105,7 +126,12 @@ export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, es
           />
         </label>
         {/* Revisión del archivo y hojas de material: se abren al tocar */}
-        <details className="relative">
+        <details
+          ref={hojaRef}
+          className="relative"
+          open={hojaAbierta}
+          onToggle={(e) => setHojaAbierta((e.currentTarget as HTMLDetailsElement).open)}
+        >
           <summary
             className={`cursor-pointer list-none rounded-full border px-3 py-1.5 text-[12.5px] font-semibold ${
               problemas ? "border-[#7A2A22] text-[#F6B8AE]" : revisar ? "border-[#6B5A2A] text-[#F2D29B]" : "border-[#245236] text-[#9FE0B5]"
@@ -114,8 +140,16 @@ export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, es
             <T>{problemas ? `⚠ ${problemas === 1 ? "1 cosa por corregir" : `${problemas} cosas por corregir`}` : revisar ? `• ${revisar} por revisar` : "✓ Archivo revisado"}</T>
           </summary>
           <div className="fixed inset-x-3 bottom-[calc(80px+env(safe-area-inset-bottom))] z-[70] max-h-[60vh] overflow-y-auto sm:absolute sm:inset-x-auto sm:bottom-full sm:left-0 sm:z-20 sm:mb-2 sm:max-h-none sm:w-[340px] flex flex-col gap-2 rounded-[12px] border border-[#F2C9A5] bg-[#FFF8F1] p-3 text-[#1B1B18] shadow-xl">
+            <button
+              type="button"
+              aria-label="Cerrar"
+              onClick={() => setHojaAbierta(false)}
+              className="ml-auto flex h-9 w-9 items-center justify-center rounded-full border border-[#E5D3C0] bg-white text-[18px] font-bold leading-none text-[#1B1B18]"
+            >
+              ×
+            </button>
             {geo.largo > 0 && (
-              <p className="m-0 rounded-[8px] bg-white px-3 py-2 text-[12.5px] text-[#40403A]">
+              <p className="m-0 rounded-[8px] bg-white px-3 py-2 text-[13px] text-[#1B1B18]">
                 <b className="text-[#1B1B18]"><T>Material:</T></b><T>{" "}</T>
                 {textoHojas(calcularHojas({ pzL: geo.largo, pzA: geo.ancho, piezas: cantidad, ...SEPARACION[servicio] }))}.
               </p>

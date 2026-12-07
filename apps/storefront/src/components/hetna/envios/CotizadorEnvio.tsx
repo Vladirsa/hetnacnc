@@ -1,6 +1,6 @@
 "use client"
 
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useState, useTransition } from "react"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
@@ -31,6 +31,7 @@ function CampoCP({ id, titulo, cp, setCp, colonia, setColonia, setInfo }: {
   setInfo: (v: InfoCP | null) => void
 }) {
   const [info, setLocal] = useState<InfoCP | null>(null)
+  const tr = useT()
   const [error, setError] = useState("")
   const [buscando, setBuscando] = useState(false)
 
@@ -68,7 +69,7 @@ function CampoCP({ id, titulo, cp, setCp, colonia, setColonia, setInfo }: {
           inputMode="numeric"
           required
           className={CAMPO}
-          placeholder="Ej. 64000"
+          placeholder={tr("Ej. 64000")}
         />
         {buscando && <p className="mt-1 text-xs text-[#6B675C]"><T>Buscando colonias…</T></p>}
         {error && <p className="mt-1 text-xs text-[#B3261E]"><T>{error}</T></p>}
@@ -82,7 +83,7 @@ function CampoCP({ id, titulo, cp, setCp, colonia, setColonia, setInfo }: {
         <div>
           <label className={ETIQUETA} htmlFor={`col_${id}`}><T>Colonia</T></label>
           <select id={`col_${id}`} value={colonia} onChange={(e) => setColonia(e.target.value)} required className={CAMPO}>
-            <option value="">Elige la colonia…</option>
+            <option value="">{tr("Elige la colonia…")}</option>
             {info.colonias.map((c) => (
               <option key={c.nombre} value={c.nombre}>
                 {c.nombre}

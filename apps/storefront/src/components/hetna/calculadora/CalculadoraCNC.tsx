@@ -89,7 +89,7 @@ const CampoInput = ({ f, valor, cambiar }: { f: Campo; valor: unknown; cambiar: 
             placeholder={f.req ? "necesario" : "opcional"}
             className="w-full min-w-0 bg-transparent px-3 py-2.5 font-mono text-[16px] text-[#142033] outline-none placeholder:font-sans placeholder:text-[#C5C2B8]"
           />
-          {f.unidad && <span className="pr-3 text-[13px] text-[#9A978C] whitespace-nowrap"><T>{f.unidad}</T></span>}
+          {f.unidad && <span className="pr-3 text-[13px] text-[#9A978C] whitespace-nowrap"><T>{f.unidad === "mm" && pulgadasAMm(valor) !== null ? "pulg" : f.unidad}</T></span>}
         </span>
       )}
       {f.unidad === "mm" && f.tipo !== "opcion" && String(valor ?? "").trim() !== "" && (() => {
@@ -100,6 +100,9 @@ const CampoInput = ({ f, valor, cambiar }: { f: Campo; valor: unknown; cambiar: 
           return <span className="text-[12px] font-semibold text-[#16794F]">= {mm} mm</span>
         return null
       })()}
+      {f.k === "espesor" && f.inicial !== undefined && (String(valor ?? "").trim() === "" || String(valor) === String(f.inicial)) && (
+        <span className="text-[12px] text-[#8A5A12]"><T>{`Suponemos ${f.inicial} mm; cámbialo si tu material es de otro espesor.`}</T></span>
+      )}
       {f.ayuda && <span className="text-[12px] text-[#6B6A63]"><T>{f.ayuda}</T></span>}
     </label>
   )
@@ -129,10 +132,11 @@ const Confianza = ({ v, avisos = [] }: { v: number; avisos?: string[] }) => {
 }
 
 // Barra que muestra dónde cae un valor respecto a su rango sano (la zona verde).
+const dentroDeRango = (m: Medidor) => m.valor >= m.okMin - 1e-9 && m.valor <= m.okMax + 1e-9
 const MedidorBarra = ({ m }: { m: Medidor }) => {
   const ancho = Math.max(1e-9, m.escalaMax - m.escalaMin)
   const pct = (x: number) => Math.min(100, Math.max(0, ((x - m.escalaMin) / ancho) * 100))
-  const dentro = m.valor >= m.okMin - 1e-9 && m.valor <= m.okMax + 1e-9
+  const dentro = dentroDeRango(m)
   const lejos = m.valor > m.okMax * 1.5 || (m.okMin > 0 && m.valor < m.okMin * 0.6)
   const color = dentro ? "#16794F" : lejos ? "#C8322B" : "#C77A0A"
   return (
@@ -511,9 +515,9 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
                       type="button"
                       onClick={() => aplicarPreset(p.valores)}
                       title={p.nombre}
-                      className={`rounded-full border px-3 py-1.5 text-[12px] font-semibold transition ${puesto ? "border-[#C2560A] bg-[#FFF3EA] text-[#A84A08]" : "border-[#E7E4DC] bg-white text-[#1B1B18] hover:border-[#C2560A]"}`}
+                      className={`max-w-full whitespace-normal break-words rounded-[14px] border px-3 py-1.5 text-left text-[12px] font-semibold leading-snug transition ${puesto ? "border-[#C2560A] bg-[#FFF3EA] text-[#A84A08]" : "border-[#E7E4DC] bg-white text-[#1B1B18] hover:border-[#C2560A]"}`}
                     >
-                      <T>{p.nombre.length > 34 ? p.nombre.slice(0, 32) + "…" : p.nombre}</T>
+                      <T>{p.nombre}</T>
                     </button>
                   )
                 })}
@@ -609,16 +613,22 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
                   <div key={b.titulo} className="rounded-[16px] border border-[#E7E4DC] bg-white p-4">
                     <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#9A978C]"><T>{n === 0 ? "Detalle del corte" : b.titulo}</T></span>
                     <dl className="m-0 mt-2 grid gap-x-6 sm:grid-cols-2">
-                      {filas.map((f) => (
-                        <div key={f.etiqueta} className={`flex flex-col gap-1 border-t border-[#F0EEE7] py-2.5 ${f.destacado ? "sm:col-span-2" : ""}`}>
+                      {filas.map((f) => {
+                        const fuera = !!f.medidor && !dentroDeRango(f.medidor)
+                        return (
+                        <div key={f.etiqueta} className={`flex flex-col gap-1 border-t border-[#F0EEE7] py-2.5 ${f.destacado ? "sm:col-span-2" : ""} ${fuera ? "-mx-2 rounded-[8px] bg-[#FFF6E8] px-2" : ""}`}>
                           <div className="flex items-baseline justify-between gap-3">
-                            <dt className="text-[13px] text-[#6B6A63]"><T>{f.etiqueta}</T></dt>
-                            <dd className={`m-0 text-right font-bold text-[#142033] ${/^[≈<>\d$-]/.test(f.valor) ? "font-mono" : ""} ${f.destacado ? "text-[20px]" : "text-[15px]"}`}><T>{f.valor}</T></dd>
+                            <dt className="text-[13px] text-[#6B6A63]">
+                              <T>{f.etiqueta}</T>
+                              {fuera && <span className="ml-1.5 rounded-full bg-[#FBE3C0] px-1.5 py-0.5 text-[10.5px] font-bold uppercase text-[#8A5A12]"><T>Fuera de rango</T></span>}
+                            </dt>
+                            <dd className={`m-0 text-right font-bold ${fuera ? "text-[#A15C07]" : "text-[#142033]"} ${/^[≈<>\d$-]/.test(f.valor) ? "font-mono" : ""} ${f.destacado ? "text-[20px]" : "text-[15px]"}`}><T>{f.valor}</T></dd>
                           </div>
                           {f.medidor && <MedidorBarra m={f.medidor} />}
                           {f.nota && <dd className="m-0 text-[11.5px] leading-snug text-[#9A978C]"><T>{f.nota}</T></dd>}
                         </div>
-                      ))}
+                        )
+                      })}
                     </dl>
                   </div>
                 )

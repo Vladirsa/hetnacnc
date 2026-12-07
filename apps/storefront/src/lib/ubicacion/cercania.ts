@@ -87,5 +87,30 @@ export const ETIQUETA_NIVEL: Record<Nivel, string | null> = {
   4: null,
 }
 
+// Capital de cada estado (lat, lng aproximadas) para ordenar por distancia a
+// los talleres que quedan más allá de los estados vecinos (ronda 6: para
+// Monterrey salían primero Tlaxcala, Edomex y Ensenada).
+const CAPITAL: Record<string, [number, number]> = {
+  "Aguascalientes": [21.88, -102.29], "Baja California": [32.62, -115.45], "Baja California Sur": [24.14, -110.31],
+  "Campeche": [19.85, -90.53], "Coahuila": [25.42, -101.0], "Colima": [19.24, -103.72], "Chiapas": [16.75, -93.12],
+  "Chihuahua": [28.63, -106.07], "Ciudad de México": [19.43, -99.13], "Durango": [24.02, -104.66],
+  "Guanajuato": [21.02, -101.26], "Guerrero": [17.55, -99.5], "Hidalgo": [20.12, -98.73], "Jalisco": [20.67, -103.35],
+  "Estado de México": [19.29, -99.65], "Michoacán": [19.7, -101.19], "Morelos": [18.92, -99.23], "Nayarit": [21.5, -104.89],
+  "Nuevo León": [25.67, -100.31], "Oaxaca": [17.06, -96.72], "Puebla": [19.04, -98.21], "Querétaro": [20.59, -100.39],
+  "Quintana Roo": [18.5, -88.3], "San Luis Potosí": [22.15, -100.98], "Sinaloa": [24.81, -107.39], "Sonora": [29.07, -110.96],
+  "Tabasco": [17.99, -92.93], "Tamaulipas": [23.74, -99.15], "Tlaxcala": [19.32, -98.24], "Veracruz": [19.54, -96.91],
+  "Yucatán": [20.97, -89.62], "Zacatecas": [22.77, -102.58],
+}
+
+/** Kilómetros aproximados entre las capitales de dos estados (Infinity si no se sabe). */
+export function kmEntreEstados(a?: string, b?: string): number {
+  const pa = CAPITAL[normalizarEstado(a)], pb = CAPITAL[normalizarEstado(b)]
+  if (!pa || !pb) return Infinity
+  const r = Math.PI / 180
+  const dLat = (pb[0] - pa[0]) * r, dLng = (pb[1] - pa[1]) * r
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(pa[0] * r) * Math.cos(pb[0] * r) * Math.sin(dLng / 2) ** 2
+  return 2 * 6371 * Math.asin(Math.sqrt(h))
+}
+
 /** ¿Hay al menos uno en el municipio o en el estado del cliente? */
 export const hayCerca = (niveles: Nivel[]) => niveles.some((n) => n <= 1)

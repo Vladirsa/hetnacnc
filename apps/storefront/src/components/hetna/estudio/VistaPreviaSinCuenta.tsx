@@ -73,7 +73,7 @@ export function VistaPreviaSinCuenta({ locale, ruta, nombre }: { locale: string;
               <T>Crea tu cuenta gratis para descargar</T>
             </p>
             <p className="m-0 mt-1.5 text-[14px] leading-relaxed text-white/65">
-              <T>Descargar</T> <T>{nombre}</T> <T>es gratis con tu cuenta. Al entrar regresas a esta herramienta; si tu diseño no se guarda, vuelve a poner tus medidas.</T>
+              <T>Descargar</T> <T>{nombre}</T> <T>es gratis con tu cuenta. Tu diseño queda guardado en este dispositivo.</T>
             </p>
             <div className="mt-4 flex flex-col gap-2">
               <a href={`/${locale}/register?volver=${volver}`} className="inline-flex justify-center rounded-[10px] bg-gradient-to-r from-[#F07A1A] to-[#E0480F] px-5 py-3 text-[15px] font-semibold text-white">

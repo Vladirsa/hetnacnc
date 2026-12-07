@@ -1,6 +1,12 @@
 "use client"
 
 import { ReactNode, useEffect, useRef, useState } from "react"
+import { usePathname } from "next/navigation"
+
+// En las herramientas de diseño (/disenar/...) no se oculta: al cambiar la
+// altura del encabezado la vista fija se movía y los toques caían ~43 px
+// abajo de donde el cliente tocaba (ronda 6, caja-con-juntas).
+const SIN_OCULTAR = /\/disenar\/./
 
 // Oculta su contenido cuando el cliente baja por la página y lo vuelve a
 // mostrar al regresar arriba.
@@ -32,6 +38,7 @@ export const OcultarAlBajar = ({
   tambienEscritorio?: boolean
 }) => {
   const [oculto, setOculto] = useState(false)
+  const fijo = SIN_OCULTAR.test(usePathname() || "")
   const contenido = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -58,6 +65,15 @@ export const OcultarAlBajar = ({
         setOculto((prev) => (prev ? y > 10 : y > umbral))
       })
     }
+    if (fijo) {
+      setOculto(false)
+      alturas.set(id, 0)
+      return () => {
+        window.removeEventListener("resize", medir)
+        ro?.disconnect()
+        alturas.delete(id)
+      }
+    }
     revisar()
     window.addEventListener("scroll", revisar, { passive: true })
     return () => {
@@ -67,7 +83,7 @@ export const OcultarAlBajar = ({
       ro?.disconnect()
       alturas.delete(id)
     }
-  }, [tambienEscritorio])
+  }, [tambienEscritorio, fijo])
 
   const soloCelular = tambienEscritorio ? "" : "md:max-h-none md:overflow-visible"
 

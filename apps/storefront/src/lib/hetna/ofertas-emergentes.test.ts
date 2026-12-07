@@ -12,12 +12,14 @@ test("cada sección tiene su oferta", () => {
   assert.equal(clave("/mx/categories/adornos"), "bienvenida")
   assert.equal(clave("/mx/sell-in-mexico"), "fundadores")
   assert.equal(clave("/mx/trabajos"), "fundadores")
-  assert.equal(clave("/mx/calculadora-cnc"), "cotizador")
+  assert.equal(clave("/mx/calculadora-cnc"), null)
+  assert.equal(clave("/mx/cotizador"), "cotizador")
   assert.equal(clave("/mx/herramientas-cnc"), null)
   assert.equal(clave("/mx/laboratorio-cam"), null)
   assert.equal(clave("/mx/servicios/cotizador-cnc"), null)
   assert.equal(clave("/mx/servicios/corte-laser"), "cotizar")
-  assert.equal(clave("/mx/disenar/imagen-a-3d"), "estudio3d")
+  assert.equal(clave("/mx/disenar/imagen-a-3d"), null)
+  assert.equal(clave("/mx/disenar"), null)
 })
 
 test("nunca en carrito, pago, cuenta ni fuera de México", () => {
@@ -28,7 +30,7 @@ test("en temporada, tienda e inicio muestran la de la fecha de su país", () => 
   const nov30 = new Date(2026, 10, 30)
   assert.equal(clave("/mx/tienda", nov30), "temporada_mx_navidad_2026")
   assert.equal(clave("/us", nov30), "temporada_us_navidad_2026")
-  assert.equal(clave("/mx/calculadora-cnc", nov30), "cotizador")
+  assert.equal(clave("/mx/calculadora-cnc", nov30), null)
   assert.match(ofertaPara("/co/categories", nov30)?.liga || "", /^\/co\/categories\?query=navidad$/)
 })
 

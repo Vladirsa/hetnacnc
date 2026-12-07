@@ -45,5 +45,16 @@ export function textoCostoModeloIa(): string {
 
 /** Herramientas con créditos que descargan archivos (no IA): desde 1 crédito. */
 export function textoCostoDescargaDesde(): string {
-  return `Vista previa con tu cuenta; descargar cuesta desde 1 crédito (${precioCreditosTexto(1)})`
+  return `Ver y editar es gratis con tu cuenta; descargar cuesta desde 1 crédito (${precioCreditosTexto(1)})`
+}
+
+// Mueble desde una imagen: igual que el API (packages/api/src/api/store/muebles/cobro-ia.ts
+// CREDITOS_IMAGEN_MUEBLE = 2; lib/precios-diseno.ts: 1 crédito por cada 40 piezas, máximo 8).
+export const CREDITOS_IMAGEN_MUEBLE = 2
+export const PIEZAS_POR_CREDITO_DESCARGA = 40
+export const MAX_CREDITOS_DESCARGA_MUEBLE = 8
+
+/** "Leer la imagen con IA: 2 créditos ($10 MXN)…; bajar archivos: 1 crédito por cada 40 piezas" */
+export function textoCostoMuebleImagen(): string {
+  return `Leer la imagen con IA: ${CREDITOS_IMAGEN_MUEBLE} créditos (${precioCreditosTexto(CREDITOS_IMAGEN_MUEBLE)}), se regresan si no sirve. Ver y editar en 3D es gratis con tu cuenta; bajar los archivos: 1 crédito (${precioCreditosTexto(1)}) por cada ${PIEZAS_POR_CREDITO_DESCARGA} piezas, máximo ${MAX_CREDITOS_DESCARGA_MUEBLE}`
 }

@@ -868,7 +868,7 @@ export function Estudio3D({
             </div>
           </div>
               {menuDescarga && (
-                <div className="absolute bottom-[64px] right-3 z-30 min-w-[170px] rounded-[10px] bg-[#0B1017] border border-[#2B3648] py-1 shadow-xl">
+                <div className="absolute bottom-[64px] right-3 z-50 isolate min-w-[170px] rounded-[10px] bg-[#0B1017] bg-opacity-100 opacity-100 border border-[#2B3648] py-1 shadow-xl">
                   {exportacion && (
                     <button
                       type="button"

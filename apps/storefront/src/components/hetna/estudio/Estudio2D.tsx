@@ -19,7 +19,7 @@ import { Aviso, Boton, Interruptor, Seccion } from "@/components/hetna/estudio3d
 import { anidar, hojasComoDibujo, separarPiezas } from "@/lib/generador/anidado"
 import { type PedidoPrecio, PrecioEstudio } from "@/components/hetna/estudio/PrecioEstudio"
 import { MandarDisenoCorreo } from "@/components/hetna/estudio/MandarDisenoCorreo"
-import { type ContextoCotizacion, mandarACotizador, mandarAFabricar, procesoDeServicio } from "@/lib/generador/aCotizador"
+import { type ContextoCotizacion, mandarAFabricar, procesoDeServicio } from "@/lib/generador/aCotizador"
 import { cajaDibujo, largoCorte } from "@/lib/generador/geo2d"
 import { dibujoDXF, dibujoSVG, type Dibujo } from "@/lib/generador/vectores"
 import { capaFinal } from "@/lib/generador/capas"
@@ -73,6 +73,8 @@ export function Estudio2D({
   stl,
   camBloqueado,
   alCotizar,
+  medidasFabricar,
+  cantidadFabricar,
 }: {
   titulo: string
   acento?: string
@@ -111,6 +113,10 @@ export function Estudio2D({
   // la herramienta manda su propio paquete al Cotizador (p. ej. muebles: cada pieza
   // con su cantidad en vez del acomodo entero como una sola pieza; ronda 5)
   alCotizar?: () => void
+  /** Medidas reales de lo diseñado (p. ej. el mueble), en vez de las hojas del acomodo */
+  medidasFabricar?: string
+  /** Cantidad de piezas, p. ej. "14 piezas" */
+  cantidadFabricar?: string
 }) {
   // herramienta: el slug de /disenar/[herramienta], para "Mándamelo por correo"
   // (el servidor rechaza un slug que no está en su lista)
@@ -348,10 +354,10 @@ export function Estudio2D({
               tipo="verde"
               onClick={() => {
                 if (!paraExportar?.trazos.length) return
-                const medidasTxt = anidado?.hojas.length
+                const medidasTxt = medidasFabricar || (anidado?.hojas.length
                   ? `${anidado.hojas.length} ${anidado.hojas.length === 1 ? "hoja" : "hojas"} de ${HOJAS[hojaSel].ancho} × ${HOJAS[hojaSel].alto} mm (${anidado.totalPiezas} piezas, ${Math.round(anidado.aprovechamiento * 100)}% aprovechado)`
-                  : `${Math.round(ancho)} × ${Math.round(alto)} mm`
-                if (!mandarAFabricar(`${archivo}.dxf`, dibujoDXF(alArchivo!), locale, { pieza, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio) }))
+                  : `${Math.round(ancho)} × ${Math.round(alto)} mm`)
+                if (!mandarAFabricar(`${archivo}.dxf`, dibujoDXF(alArchivo!), locale, { pieza, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio), ...(cantidadFabricar ? { nota: `${pieza}. Cantidad: ${cantidadFabricar}.` } : {}) }))
                   setAviso("El archivo es muy grande para mandarlo así. Descárgalo y súbelo en Fabrícamelo.")
               }}
             >
@@ -361,15 +367,18 @@ export function Estudio2D({
               onClick={() => {
                 if (alCotizar) return alCotizar()
                 if (!paraExportar?.trazos.length) return
-                if (!mandarACotizador(`${archivo}.dxf`, dibujoDXF(alArchivo!), locale, { origen: "2D Studio", ...cotizar }))
-                  setAviso("El archivo es muy grande para mandarlo así. Descárgalo y súbelo al cotizador.")
+                // Precio de cliente: la solicitud de /cotizar con medidas y piezas puestas
+                // (antes abría la app del taller, con margen y "Mi taller").
+                const medidasTxt = medidasFabricar || `${Math.round(ancho)} × ${Math.round(alto)} mm`
+                if (!mandarAFabricar(`${archivo}.dxf`, dibujoDXF(alArchivo!), locale, { pieza, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio), nota: `${pieza}. Medidas: ${medidasTxt}${cantidadFabricar ? `. Cantidad: ${cantidadFabricar}` : ""}. Quiero el precio del corte.` }))
+                  setAviso("El archivo es muy grande para mandarlo así. Descárgalo y súbelo en la solicitud.")
               }}
             >
               <T>Cotizar</T>
             </Boton>
           </div>
           <p className="mt-2 text-[12px] text-[#5B6B82]">
-            <T>Cotizar abre la app para talleres: calcula con tus tarifas lo que cobrarías a tu cliente. Si quieres que HETNA te lo corte, usa Fabrícamelo.</T>
+            <T>Cotizar abre la solicitud con tus medidas y piezas puestas: los talleres de HETNA te mandan su precio para que compares.</T>
           </p>
           {herramientaSlug && (
             <MandarDisenoCorreo

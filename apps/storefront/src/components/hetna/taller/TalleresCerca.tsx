@@ -7,7 +7,7 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 import { CreditoIp, TuUbicacion } from "@/components/hetna/ubicacion/TuUbicacion"
 import { type MedidaPieza, estimar, pesos } from "@/lib/hetna/estimado"
 import type { Taller } from "@/lib/hetna/talleres"
-import { ETIQUETA_NIVEL, conNivel, hayCerca, textoUbicacion, type Nivel } from "@/lib/ubicacion/cercania"
+import { ETIQUETA_NIVEL, conNivel, hayCerca, kmEntreEstados, textoUbicacion, type Nivel } from "@/lib/ubicacion/cercania"
 import { nombreProcesos, type Proceso } from "@/lib/ubicacion/procesos"
 import { useUbicacion } from "@/lib/ubicacion/useUbicacion"
 
@@ -81,6 +81,8 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5 }
       .sort(
         (a, b) =>
           a.nivel - b.nivel ||
+          // más allá de los vecinos: el más cercano primero (por capital del estado)
+          (a.nivel === 3 && b.nivel === 3 ? kmEntreEstados(u?.estado, a.item.perfil.estado) - kmEntreEstados(u?.estado, b.item.perfil.estado) : 0) ||
           lejosSinEnvio(a.nivel, a.item) - lejosSinEnvio(b.nivel, b.item) ||
           Number(b.item.verificado) - Number(a.item.verificado) ||
           (b.item.perfil.calificacion || 0) - (a.item.perfil.calificacion || 0)
@@ -110,7 +112,11 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5 }
         <>
           <p className="text-[11px] font-bold uppercase tracking-wide text-[#B34D07]"><T>Talleres cerca de ti</T></p>
           <p className="mt-1 text-[13px] text-[#6B675C]">
-            <T>{u ? `Para ${textoUbicacion(u)}. Elige uno y le llega tu solicitud primero.` : "Escribe tu código postal en el formulario y los ordenamos por cercanía."}</T>
+            <T>{!u
+              ? "Escribe tu código postal en el formulario y los ordenamos por cercanía."
+              : cerca
+                ? `Para ${textoUbicacion(u)}. Elige uno y le llega tu solicitud primero.`
+                : `No hay talleres en ${u.estado || textoUbicacion(u)} todavía; estos son los más cercanos y te lo mandan por paquetería. Elige uno o deja que te contesten todos.`}</T>
             {u?.fuente === "ip" && <CreditoIp />}
           </p>
         </>

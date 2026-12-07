@@ -78,6 +78,19 @@ export const CotizadorLanding = ({ locale }: { locale: string }) => {
     }
   }, [])
 
+  // Demo abierta: se marca para que al recargar con #demo vuelva a abrirse (ronda 6);
+  // al cerrarla se borra la marca y la recarga ya no la abre.
+  useEffect(() => {
+    try {
+      if (demo) {
+        sessionStorage.setItem(DEMO_ABIERTA, String(Date.now()))
+        if (window.location.hash !== "#demo") window.history.replaceState(window.history.state, "", "#demo")
+      } else sessionStorage.removeItem(DEMO_ABIERTA)
+    } catch {
+      /* sin almacenamiento */
+    }
+  }, [demo])
+
   if (demo) return <CotizadorEmbebido modo="demo" locale={locale} onCerrar={cerrar} />
 
   // Cada clic que lleva a la app (registro, abrir, APK) cuenta como interesado
@@ -312,7 +325,7 @@ function TablaPlanes() {
         <table className="w-full min-w-[640px] border-collapse text-[13.5px]">
           <thead>
             <tr className="border-b border-[#E7E4DC] text-left">
-              <th scope="col" className="sticky left-0 z-10 bg-white py-2 pr-3 font-semibold text-[#6B6A63] shadow-[1px_0_0_#E7E4DC]"><T>Función</T></th>
+              <th scope="col" className="sticky left-0 z-20 bg-white bg-clip-padding py-2 pr-3 font-semibold text-[#6B6A63] shadow-[-24px_0_0_#fff,1px_0_0_#E7E4DC]"><T>Función</T></th>
               {PLANES_APP.map((p) => (
                 <th key={p.clave} scope="col" className="px-2 py-2 text-center font-bold text-[#1B1B18]">
                   {p.nombre}
@@ -324,7 +337,7 @@ function TablaPlanes() {
           <tbody>
             {FUNCIONES_PLANES.map((f) => (
               <tr key={f.nombre} className="border-b border-[#F1EFE9] align-top">
-                <th scope="row" className="sticky left-0 z-10 bg-white min-w-[150px] max-w-[190px] py-2 pr-3 text-left font-normal text-[#1B1B18] shadow-[1px_0_0_#E7E4DC]">
+                <th scope="row" className="sticky left-0 z-20 bg-white bg-clip-padding min-w-[150px] max-w-[190px] py-2 pr-3 text-left font-normal text-[#1B1B18] shadow-[-24px_0_0_#fff,1px_0_0_#E7E4DC]">
                   {f.nombre} <Estado estado={f.estado} />
                 </th>
                 {f.planes.map((c, i) => (

@@ -42,7 +42,8 @@ import { claveDe } from "@/lib/hetna/formulario-guardado"
 import { descripcionConProceso, textoFactura } from "@/lib/cotizador/solicitud-texto"
 import { useFormularioDomGuardado, useFormularioGuardado } from "@/lib/hetna/useFormularioGuardado"
 
-const SERVICIOS = SERVICIOS_SOLICITUD
+// "Corte láser de fibra" (metal) va junto a "Corte láser"; el backend lo guarda como texto
+const SERVICIOS = SERVICIOS_SOLICITUD.flatMap((s) => (s === "Corte láser" ? [s, "Corte láser de fibra"] : [s]))
 
 const ESTADOS = [
   "Aguascalientes", "Baja California", "Baja California Sur", "Campeche", "Chiapas", "Chihuahua",
@@ -537,7 +538,7 @@ export default function FormSolicitudTaller({
     }`
 
   return (
-    <form {...validacionEnEspanol} ref={formRef} onSubmit={enviar} className="grid gap-7 rounded-2xl border border-[#E7E4DC] bg-white p-5 sm:p-7">
+    <form {...validacionEnEspanol} ref={formRef} onSubmit={enviar} className="grid min-w-0 gap-7 rounded-2xl border border-[#E7E4DC] bg-white p-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:p-7 lg:pb-7">
       {nombreTaller && (
         <p className="rounded-xl bg-[#F3F1EA] px-4 py-3 text-sm text-[#40403A]">
           <T>Cotizando con</T> <strong className="text-[#142033]"><T>{nombreTaller}</T></strong>
@@ -621,8 +622,9 @@ export default function FormSolicitudTaller({
 
         {opcionArchivo && !opcionArchivo.pideArchivo && (
           <p className="rounded-xl bg-[#F3F1EA] px-4 py-3 text-sm text-[#40403A]">
-            <T>Sin problema. Descríbela lo mejor que puedas abajo (para qué sirve, medidas, dónde va).
-            Los talleres que también diseñan te cotizan el diseño junto con la fabricación.</T>
+            <T>{tieneArchivo === "Sólo tengo medidas"
+              ? "Perfecto. Revisa las medidas, el material y la cantidad abajo; el taller te cotiza con eso y, si hace falta, te pide el dibujo."
+              : "Sin problema. Descríbela lo mejor que puedas abajo (para qué sirve, medidas, dónde va). Los talleres que también diseñan te cotizan el diseño junto con la fabricación."}</T>
           </p>
         )}
 
@@ -660,10 +662,10 @@ export default function FormSolicitudTaller({
             {archivos.length > 0 && (
               <ul className="grid gap-2">
                 {archivos.map((a) => (
-                  <li key={a.id} className="rounded-xl border border-[#E7E4DC] text-sm">
-                    <div className="flex items-center gap-3 px-3 py-2">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold text-[#142033]"><T>{a.nombre}</T></span>
+                  <li key={a.id} className="min-w-0 max-w-full overflow-hidden rounded-xl border border-[#E7E4DC] text-sm">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2">
+                    <span className="min-w-0 flex-1 basis-40">
+                      <span className="block break-all font-semibold text-[#142033] sm:truncate"><T>{a.nombre}</T></span>
                       {a.error ? (
                         <span className="block text-xs text-[#B3261E]"><T>{a.error}</T></span>
                       ) : a.subido ? (
@@ -682,7 +684,7 @@ export default function FormSolicitudTaller({
                         aria-label={`Quién ve ${a.nombre}`}
                         value={a.soloElegido ? "elegido" : "todos"}
                         onChange={(e) => setArchivos((xs) => xs.map((x) => (x.id === a.id ? { ...x, soloElegido: e.target.value === "elegido" } : x)))}
-                        className="max-w-[46%] shrink-0 rounded-lg border border-[#E7E4DC] bg-white px-2 py-1 text-xs text-[#142033]"
+                        className="w-full min-w-0 max-w-full rounded-lg sm:w-auto sm:max-w-[46%] sm:shrink-0 border border-[#E7E4DC] bg-white px-2 py-1 text-xs text-[#142033]"
                       >
                         <option value="todos">Lo ven los talleres que cotizan</option>
                         <option value="elegido">Sólo el taller que elija</option>
@@ -702,7 +704,7 @@ export default function FormSolicitudTaller({
                     </button>
                     </div>
                     {a.cad && a.verCad && !a.error && (
-                      <div className="px-3 pb-3">
+                      <div className="min-w-0 max-w-full overflow-hidden break-words px-3 pb-3">
                         <VisorCad geo={a.cad} alto={240} />
                         <p className="mt-1 text-xs text-[#6B675C]"><T>Revisa que sea la pieza correcta: así la verá el taller al cotizar.</T></p>
                         <div className="mt-2">
@@ -737,7 +739,7 @@ export default function FormSolicitudTaller({
               required
               minLength={10}
               maxLength={3000}
-              rows={4}
+              rows={3}
               placeholder="Ej. 50 letreros de MDF de 30 x 20 cm con el logo grabado, para la entrada de una tienda"
               defaultValue={
                 prellenado?.descripcion
@@ -748,7 +750,7 @@ export default function FormSolicitudTaller({
                   ? `Busco: ${descripcionInicial.slice(0, 200)}. `
                   : undefined
               }
-              className="w-full rounded-xl border border-[#E7E4DC] bg-white p-3 text-sm text-[#142033] outline-none focus:border-[#C2560A]"
+              className="max-h-40 w-full resize-y rounded-xl border border-[#E7E4DC] bg-white p-3 text-sm text-[#142033] outline-none focus:border-[#C2560A]"
             />
           </div>
           <div>
