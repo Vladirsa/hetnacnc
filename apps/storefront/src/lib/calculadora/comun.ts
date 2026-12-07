@@ -43,6 +43,10 @@ export type Resultado = {
   datos: Record<string, number | string>
   // 0–100: qué tan confiable es la recomendación con los datos dados
   confianza: number
+  // Ronda 9: un solo veredicto claro cuando el único "fuera de rango" es por el tope de la máquina
+  veredicto?: string
+  // Ronda 9: ajuste que se aplica con un toque (ej. fresa de 1 filo)
+  sugerencia?: { texto: string; campos: Record<string, string | number> }
 }
 export type Entrada = Record<string, unknown>
 export type Calculadora = {
