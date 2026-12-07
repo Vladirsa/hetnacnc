@@ -2,7 +2,6 @@
 
 import { HttpTypes } from '@medusajs/types';
 
-import { sortProducts } from '@/lib/helpers/sort-products';
 import { filtrarYOrdenar, type FiltroLicencia } from '@/lib/helpers/filtrar-listado';
 import { SortOptions } from '@/types/product';
 
@@ -179,52 +178,43 @@ export const listProducts = async ({
   };
 };
 
-export const listProductsWithSort = async ({
-  page = 1,
-  queryParams,
-  sortBy = 'created_at',
+// Lo que necesita una tarjeta del catálogo y los filtros de precio, existencia y
+// licencia: precio, existencias y los campos por omisión (título, foto, handle,
+// metadata, etiquetas, tipo). Sin atributos ni opciones de variante, que eran
+// la mayor parte de la respuesta y la tarjeta no usa.
+const CAMPOS_TARJETA = '*variants.calculated_price,+variants.inventory_quantity';
+// Tope del listado del servidor (igual que searchProducts): de 100 en 100.
+const TOPE_LISTADO = 300;
+
+/**
+ * Todos los productos con precio de una categoría o colección (hasta 300, los
+ * más nuevos primero), con los campos de tarjeta. ProductListing los filtra,
+ * ordena y pagina (la API no filtra por precio ni existencia).
+ */
+export const listarProductosDeListado = async ({
   countryCode,
   category_id,
   collection_id,
 }: {
-  page?: number;
-  queryParams?: HttpTypes.FindParams & HttpTypes.StoreProductParams;
-  sortBy?: SortOptions;
   countryCode: string;
   category_id?: string | string[];
   collection_id?: string;
-}): Promise<{
-  response: { products: HttpTypes.StoreProduct[]; count: number };
-  nextPage: number | null;
-  queryParams?: HttpTypes.FindParams & HttpTypes.StoreProductParams;
-}> => {
-  const limit = queryParams?.limit || 12;
-
-  const {
-    response: { products, count },
-  } = await listProducts({
-    pageParam: 0,
-    queryParams: { ...queryParams, limit: 100 },
-    category_id,
-    collection_id,
-    countryCode,
-  });
-
-  const pricedProducts = products.filter(prod =>
+}): Promise<HttpTypes.StoreProduct[]> => {
+  const todos: HttpTypes.StoreProduct[] = [];
+  for (let pagina = 1; todos.length < TOPE_LISTADO; pagina++) {
+    const { response } = await listProducts({
+      pageParam: pagina,
+      queryParams: { limit: 100, order: '-created_at', fields: CAMPOS_TARJETA } as never,
+      category_id,
+      collection_id,
+      countryCode,
+    });
+    todos.push(...response.products);
+    if (response.products.length < 100 || todos.length >= response.count) break;
+  }
+  return todos.filter(prod =>
     prod.variants?.some(variant => variant.calculated_price !== null)
   );
-
-  const sortedProducts = sortProducts(pricedProducts, sortBy);
-
-  const pageParam = (page - 1) * limit;
-  const nextPage = count > pageParam + limit ? pageParam + limit : null;
-  const paginatedProducts = sortedProducts.slice(pageParam, pageParam + limit);
-
-  return {
-    response: { products: paginatedProducts, count },
-    nextPage,
-    queryParams,
-  };
 };
 
 export const getProductByHandle = async (handle: string, regionId: string) => {

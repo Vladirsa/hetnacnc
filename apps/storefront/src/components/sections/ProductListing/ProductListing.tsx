@@ -6,7 +6,7 @@ import { ProductsPagination } from "@/components/organisms/ProductsPagination/Pr
 import { PRODUCT_LIMIT } from "@/const"
 import ProductListingNoResultsView from "@/components/molecules/ProductListingNoResultsView/ProductListingNoResultsView"
 import { categoriasSugeridas } from "@/lib/hetna/catalogo"
-import { listProductsWithSort } from "@/lib/data/products"
+import { listarProductosDeListado } from "@/lib/data/products"
 import { filtrarYOrdenar, leerFiltros, ordenValido } from "@/lib/helpers/filtrar-listado"
 
 export const ProductListing = async ({
@@ -23,19 +23,12 @@ export const ProductListing = async ({
   // ?page, ?sortBy, ?min_price, ?max_price, ?disponible=1
   searchParams?: Record<string, string | string[] | undefined>
 }) => {
-  // Se traen hasta 100 y aquí se filtran, ordenan y paginan (la API no filtra
-  // por precio ni existencia): lib/helpers/filtrar-listado.ts
-  const { response } = await listProductsWithSort({
-    category_id,
-    collection_id,
-    countryCode: locale,
-    sortBy: "created_at",
-    queryParams: {
-      limit: 100,
-    },
-  })
+  // Se traen hasta 300 (los más nuevos) sólo con lo que pide la tarjeta y aquí
+  // se filtran, ordenan y paginan (la API no filtra por precio ni existencia):
+  // lib/helpers/filtrar-listado.ts
+  const productos = await listarProductosDeListado({ category_id, collection_id, countryCode: locale })
 
-  const todos = filtrarYOrdenar(response.products, leerFiltros(searchParams), ordenValido(searchParams?.sortBy))
+  const todos = filtrarYOrdenar(productos, leerFiltros(searchParams), ordenValido(searchParams?.sortBy))
   const count = todos.length
   const pages = Math.ceil(count / PRODUCT_LIMIT) || 1
   const pagina = Math.min(Math.max(1, Number(searchParams?.page) || 1), pages)
