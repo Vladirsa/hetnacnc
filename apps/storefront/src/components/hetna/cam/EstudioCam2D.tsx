@@ -261,6 +261,9 @@ export function EstudioCam2D() {
   const [maquinaId, setMaquinaId] = useState("base-mach3")
   const [ops, setOps] = useState<Op[]>(() => [nuevaOp("corte", "18")])
   const [trabajando, setTrabajando] = useState(false)
+  // Al volver de entrar, se recalcula solo la trayectoria (ronda 7: se perdía)
+  const [recalcular, setRecalcular] = useState(false)
+  const [ejemploListo, setEjemploListo] = useState(false)
   const [plan, setPlan] = useState<Plan | null>(null)
   // Al calcular llega el dibujo de la trayectoria; el programa se pide al descargar
   const [movimientos, setMovimientos] = useState<Movimiento[]>([])
@@ -523,6 +526,7 @@ export function EstudioCam2D() {
   // Sin sesión: el dibujo y su configuración se guardan en esta pestaña
   // (sessionStorage, máx. 1 MB) para que al volver de entrar no se pierdan.
   const CLAVE_TEMPORAL = "hetna-cam2d-temporal"
+  const CLAVE_RECALCULAR = "hetna-cam2d-recalcular"
   const guardarTemporal = () => {
     try {
       const p = proyectoActual()
@@ -539,9 +543,15 @@ export function EstudioCam2D() {
     if (new URLSearchParams(window.location.search).has("pieza") || pieza) return
     try {
       const txt = sessionStorage.getItem(CLAVE_TEMPORAL)
-      if (txt) aplicarProyecto(JSON.parse(txt))
+      if (txt && aplicarProyecto(JSON.parse(txt)) !== false && sessionStorage.getItem(CLAVE_RECALCULAR)) setRecalcular(true)
+      sessionStorage.removeItem(CLAVE_RECALCULAR)
     } catch {}
   }, [sesionLista]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!recalcular || !archivo || !dibujo || trabajando) return
+    setRecalcular(false)
+    generar()
+  }, [recalcular, archivo, dibujo, trabajando]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!restaurado.current || !pieza) return
     const t = setTimeout(guardarTemporal, 800)
@@ -782,13 +792,21 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
         {!archivo && (
           <button
             type="button"
-            onClick={() => abrir(new File([PIEZA_EJEMPLO_SVG], "placa-ejemplo.svg", { type: "image/svg+xml" }))}
+            onClick={() => {
+              abrir(new File([PIEZA_EJEMPLO_SVG], "placa-ejemplo.svg", { type: "image/svg+xml" }))
+              // Confirmación visible: se lleva la vista a la pieza (ronda 7: sólo cambiaba el nombre)
+              setEjemploListo(true)
+              window.setTimeout(() => document.getElementById("cam2d-vista")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150)
+            }}
             className="min-h-[44px] rounded-[10px] border border-[#2B3648] px-3 py-2 text-[13.5px] font-semibold text-white hover:border-[#C2560A]"
           >
             <T>Probar con una pieza de ejemplo</T>
           </button>
         )}
         <p className="m-0 text-[11.5px] leading-snug text-[#8A97AB]">
+          {ejemploListo && archivo && (
+            <span className="mb-1 block font-semibold text-[#7BD88F]">✓ <T>Pieza de ejemplo cargada. Revisa la vista y toca «Calcular trayectoria».</T></span>
+          )}
           <T>Calcular y ver la trayectoria es gratis y sin cuenta. Descargar el G-code pide tu cuenta gratis: 5 programas al mes.</T>
         </p>
         {archivo && !esSVG && <Interruptor etiqueta="Mover el dibujo al origen (0,0)" activo={origen} cambiar={setOrigen} />}
@@ -1163,7 +1181,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
       </aside>
 
       {/* Vista */}
-      <section className="relative flex min-h-[60vh] flex-1 flex-col">
+      <section id="cam2d-vista" className="relative flex min-h-[60vh] flex-1 scroll-mt-16 flex-col">
         <div className="flex items-center gap-2 border-b border-[#1F2937] bg-[#0F141C] px-3 py-2 text-[12.5px]">
           {(["pieza", "trayectoria", ...(laser ? [] : (["material"] as const))] as const).map((v) => (
             <button
@@ -1258,6 +1276,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
           {lienzo && (
             <span>
               <T>Medidas:</T> <b className="text-white">{Math.round(lienzo.ancho)} × {Math.round(lienzo.alto)} <T>mm</T></b>
+              {plan && <span> <T>(con la trayectoria: incluye el ancho de la fresa por fuera de la pieza)</T></span>}
             </span>
           )}
           {dibujo && (
@@ -1278,15 +1297,24 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
               <div className="rounded-[12px] bg-[#1C2431] p-3">
                 <span className="block text-[11px] uppercase tracking-wide text-[#8A97AB]"><T>Tiempo estimado</T></span>
                 <span className="text-[26px] font-bold leading-tight">{reloj(plan.tiempo_estimado_min)} <T>min</T></span>
+                <span className="mt-1 block text-[11.5px] leading-snug text-[#8A97AB]">
+                  <T>Incluye corte, movimientos rápidos y cambios de herramienta; por eso es mayor que la suma de las operaciones de abajo.</T>
+                </span>
               </div>
               <Datos
                 filas={[
                   ["Corte", `${(plan.largo_corte_mm / 1000).toFixed(2)} m`],
                   ["Rápidos", `${(plan.recorrido_rapido_mm / 1000).toFixed(2)} m`],
-                  ...(costo ? ([["Costo de máquina", `$${Math.round(costo).toLocaleString("es-MX")} MXN`]] as [string, string][]) : []),
                   ["Postprocesador", POSTS.find((p) => p.id === maquina.post)?.nombre || maquina.post],
                 ]}
               />
+              {costo ? (
+                <div className="rounded-[10px] border border-[#2B3648] px-3 py-2 text-[12.5px] leading-snug">
+                  <span className="text-[#8A97AB]"><T>Costo estimado de tu máquina (tu tarifa por hora × tiempo):</T></span>{" "}
+                  <b className="text-white">${Math.round(costo).toLocaleString("es-MX")} MXN</b>
+                  <span className="block text-[11px] text-[#8A97AB]"><T>Es lo que te cuesta correrla, no el precio de la descarga.</T></span>
+                </div>
+              ) : null}
               <ol className="m-0 flex flex-col gap-1.5 p-0">
                 {plan.operaciones.map((o, i) => (
                   <li key={i} className="flex list-none items-baseline justify-between gap-2 rounded-[8px] bg-[#151C27] px-2.5 py-1.5 text-[12.5px]">
@@ -1321,6 +1349,9 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
                 tipo="primario"
                 onClick={() => {
                   guardarTemporal()
+                  try {
+                    sessionStorage.setItem(CLAVE_RECALCULAR, "1")
+                  } catch {}
                   window.location.href = `/mx/login?volver=${encodeURIComponent(window.location.pathname)}`
                 }}
               >

@@ -302,7 +302,7 @@ export const HetnaHome = async ({ locale }: { locale: string }) => {
       foto: fotoHero("hero-laser.jpg"),
       alt: "Láser CO2 cortando triplay",
       botones: [
-        { texto: "Cotizar corte láser", href: "/servicios/cotizador-cnc" },
+        { texto: "Cotizar corte láser", href: "/servicios/cotizador-cnc?servicio=laser" },
         { texto: "Ver diseños", href: ligaCategoria("Diseños CNC") },
       ],
     },
@@ -314,7 +314,7 @@ export const HetnaHome = async ({ locale }: { locale: string }) => {
       foto: fotoHero("hero-plasma.jpg"),
       alt: "Mesa de plasma CNC cortando placa de acero",
       botones: [
-        { texto: "Cotizar corte plasma", href: "/servicios/cotizador-cnc" },
+        { texto: "Cotizar corte plasma", href: "/servicios/cotizador-cnc?servicio=plasma" },
         { texto: "Ver plasma", href: ligaCategoria("Plasma CNC") },
       ],
     },
