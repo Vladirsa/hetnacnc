@@ -42,6 +42,7 @@ import FormSolicitudTaller from "@/components/hetna/taller/FormSolicitudTaller"
 import { MandarEstimado } from "@/components/hetna/cotizador/MandarEstimado"
 import { PreciosFirmes } from "@/components/hetna/cotizador/PreciosFirmes"
 import { medidaMm } from "@/lib/hetna/pulgadas"
+import { PrecioUsd } from "@/components/hetna/moneda/PrecioUsd"
 
 // Precio firme HETNA (5 dic 2026): servicios del cotizador que tienen precio firme
 const SERVICIO_PF: Partial<Record<TipoMaquina, "laser" | "router" | "plasma" | "impresion3d">> = {
