@@ -9,7 +9,7 @@ import { Herramienta } from "@/components/hetna/estudio/Herramienta"
 import { JsonLd } from "@/components/hetna/JsonLd"
 import { ContarUsoHerramienta } from "@/components/hetna/estudio/ContarUsoHerramienta"
 import { PuertaCuenta } from "@/components/hetna/estudio/PuertaCuenta"
-import { textoCostoDescargaDesde, textoCostoModeloIa } from "@/lib/hetna/precio-credito"
+import { textoCostoDescargaDesde, textoCostoModeloIa, textoCostoMuebleImagen } from "@/lib/hetna/precio-credito"
 import { VistaPreviaSinCuenta } from "@/components/hetna/estudio/VistaPreviaSinCuenta"
 import { retrieveCustomer } from "@/lib/data/customer"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
@@ -186,7 +186,7 @@ export default async function HerramientaDiseno({ params }: Props) {
           ruta={`/disenar/${herramienta}`}
           nombre={h?.nombre || "esta herramienta"}
           descripcion={h ? h.meta || descripcionCorta(h.descripcion) : undefined}
-          costo={h?.acceso === "creditos" ? (herramienta === "imagen-a-3d" ? textoCostoModeloIa() : textoCostoDescargaDesde()) : undefined}
+          costo={h?.acceso === "creditos" ? (herramienta === "imagen-a-3d" ? textoCostoModeloIa() : herramienta === "muebles-desde-imagen" ? textoCostoMuebleImagen() : textoCostoDescargaDesde()) : undefined}
         />
         {h && <AcercaDe h={h} />}
       </>

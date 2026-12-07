@@ -3,8 +3,7 @@ import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 
 import PaginaInfo from "@/components/hetna/PaginaInfo"
-import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
-import { CREDITOS_MODELO_IA, PRECIO_CREDITO_MXN, precioCreditosTexto } from "@/lib/hetna/precio-credito"
+import { CREDITOS_IMAGEN_MUEBLE, CREDITOS_MODELO_IA, MAX_CREDITOS_DESCARGA_MUEBLE, PIEZAS_POR_CREDITO_DESCARGA, PRECIO_CREDITO_MXN, precioCreditosTexto } from "@/lib/hetna/precio-credito"
 
 // Precios públicos de los créditos (ronda 5, dic 2026): "Ayuda · Comprar
 // créditos" llevaba directo al login. Los paquetes son los mismos que vende
@@ -24,12 +23,18 @@ const PAQUETES = [
 
 const USOS = [
   ["Imagen a 3D con IA", `1 modelo gratis al mes; después ${CREDITOS_MODELO_IA} créditos por modelo`],
-  ["Diseñador de muebles y Mueble desde una imagen", "Ver en 3D es gratis; descargar archivos cuesta desde 1 crédito"],
+  ["Diseñador de muebles", `Ver y editar en 3D es gratis con tu cuenta; bajar los archivos cuesta 1 crédito por cada ${PIEZAS_POR_CREDITO_DESCARGA} piezas (máximo ${MAX_CREDITOS_DESCARGA_MUEBLE})`],
+  ["Mueble desde una imagen", `Leer la imagen con IA: ${CREDITOS_IMAGEN_MUEBLE} créditos (se regresan si no sirve); bajar los archivos, igual que el diseñador de muebles`],
   ["Molduras", "1 crédito por descarga"],
   ["Generadores 2D (letreros, cajas, adornos)", "Gratis con tu cuenta, no gastan créditos"],
 ]
 
-export default function PreciosCreditos() {
+export default async function PreciosCreditos({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params
+  // Sin sesión, /user/creditos manda a /login sin regresar: entra por /login con
+  // volver (si ya hay sesión, /login redirige directo) y el paquete para el aviso.
+  const comprar = (paquete?: string) =>
+    `/${locale}/login?volver=${encodeURIComponent(`/${locale}/user/creditos`)}${paquete ? `&paquete=${encodeURIComponent(paquete)}` : ""}`
   return (
     <PaginaInfo
       etiqueta="Créditos"
@@ -51,7 +56,10 @@ export default function PreciosCreditos() {
                 {" "}
                 (<TS>pagas</TS> {p.pagados} × ${PRECIO_CREDITO_MXN} <TS>y te regalamos</TS> {p.regalo})
               </>
-            )}
+            )}{" "}
+            · <a href={comprar(p.nombre)} className="font-semibold underline" data-testid="comprar-paquete">
+              <TS>Comprar este paquete</TS>
+            </a>
           </li>
         ))}
       </ul>
@@ -70,9 +78,9 @@ export default function PreciosCreditos() {
       </ul>
       <p>
         <TS>Para comprar necesitas tu cuenta gratis.</TS>{" "}
-        <LocalizedClientLink href="/user/creditos" className="font-semibold underline">
+        <a href={comprar()} className="font-semibold underline">
           <TS>Comprar créditos</TS>
-        </LocalizedClientLink>
+        </a>
       </p>
     </PaginaInfo>
   )

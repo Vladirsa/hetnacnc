@@ -1,6 +1,6 @@
 'use client';
 
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { destinoSeguro as destinoSeguroBase } from '@/lib/seguridad/destino-seguro';
 import { useState, type FormEvent } from 'react';
 
@@ -93,7 +93,12 @@ const Form = () => {
     isAuthError && setIsAuthError(false);
   };
 
+  const paquete = searchParams.get('paquete');
   const getAuthMessage = () => {
+    // Ronda 6: quien toca "Comprar" en /creditos sabe qué iba a comprar y que regresa ahí.
+    if (paquete) {
+      return `Inicia sesión para comprar el paquete ${paquete.slice(0, 40)}. Después regresas a tus créditos.`;
+    }
     if (isSessionExpired) {
       return 'Tu sesión venció. Vuelve a iniciar sesión.';
     }
@@ -103,6 +108,7 @@ const Form = () => {
     return null;
   };
 
+  const tr = useT();
   const authMessage = getAuthMessage();
 
   return (
@@ -113,7 +119,7 @@ const Form = () => {
       <div className="mx-auto mt-6 w-full max-w-xl space-y-4">
         {authMessage && (
           <Alert
-            title={authMessage}
+            title={tr(authMessage)}
             className="w-full"
             icon
             data-testid="login-auth-alert"

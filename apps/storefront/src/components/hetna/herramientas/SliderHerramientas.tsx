@@ -18,7 +18,17 @@ type Diapositiva = {
   acento: string
 }
 
+// Ronda 6: el área de la imagen tiene alto fijo; antes el teléfono del
+// cotizador (más alto) empujaba y tapaba el contenido al cambiar de diapositiva.
 const DIAPOSITIVAS: Diapositiva[] = [
+  {
+    etiqueta: "CAM Studio 2D · generador de G-code gratis",
+    titulo: "De tu DXF a G-code listo para tu router, en el navegador",
+    texto: "Sube tu dibujo, elige la fresa y la profundidad, y descarga el G-code para tu máquina. Sin instalar nada.",
+    boton: { texto: "Abrir CAM Studio", href: "/cam" },
+    imagen: { src: "/productos/cam/servicio-cam-3-ejes.jpg", ancho: 1080, alto: 1080, alt: "CAM Studio 2D de HETNA, generador de G-code gratis para router CNC" },
+    acento: "#7C3AED",
+  },
   {
     etiqueta: "Calculadora CNC profesional · gratis",
     titulo: "RPM, avance y pasadas exactas para tu router",
@@ -129,10 +139,10 @@ export function SliderHerramientas() {
           </div>
         </div>
 
-        <div key={`i${i}`} className="relative flex min-h-[300px] items-center justify-center animate-[aparecer_.6s_ease] motion-reduce:animate-none lg:min-h-[460px]">
+        <div key={`i${i}`} className="relative flex h-[340px] items-center justify-center overflow-hidden animate-[aparecer_.6s_ease] motion-reduce:animate-none lg:h-[460px]">
           <div className="pointer-events-none absolute inset-6 rounded-full opacity-50 blur-3xl" style={{ background: d.acento }} aria-hidden="true" />
           {d.imagen.telefono ? (
-            <div className="relative w-[240px] rounded-[38px] border-[10px] border-[#1C2230] bg-[#1C2230] shadow-2xl lg:w-[270px]">
+            <div className="relative w-[150px] rounded-[38px] border-[10px] border-[#1C2230] bg-[#1C2230] shadow-2xl lg:w-[205px]">
               <Image src={d.imagen.src} alt={d.imagen.alt} width={d.imagen.ancho} height={d.imagen.alto} className="h-auto w-full rounded-[28px]" priority={i === 0} sizes="270px" />
             </div>
           ) : (
@@ -141,9 +151,9 @@ export function SliderHerramientas() {
                 <span className="h-2.5 w-2.5 rounded-full bg-[#FF5F57]" />
                 <span className="h-2.5 w-2.5 rounded-full bg-[#FEBC2E]" />
                 <span className="h-2.5 w-2.5 rounded-full bg-[#28C840]" />
-                <span className="ml-3 truncate rounded-md bg-white/5 px-3 py-0.5 text-[11px] text-white/50"><T>hetnacnc.com/calculadora-cnc</T></span>
+                <span className="ml-3 truncate rounded-md bg-white/5 px-3 py-0.5 text-[11px] text-white/50">hetnacnc.com{d.boton.href}</span>
               </div>
-              <Image src={d.imagen.src} alt={d.imagen.alt} width={d.imagen.ancho} height={d.imagen.alto} className="h-auto w-full" priority={i === 0} sizes="(min-width: 1024px) 640px, 100vw" />
+              <Image src={d.imagen.src} alt={d.imagen.alt} width={d.imagen.ancho} height={d.imagen.alto} className="h-auto max-h-[280px] w-full object-cover object-top lg:max-h-[400px]" priority={i === 0} sizes="(min-width: 1024px) 640px, 100vw" />
             </div>
           )}
         </div>

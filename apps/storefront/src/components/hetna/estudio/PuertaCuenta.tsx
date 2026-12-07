@@ -45,7 +45,7 @@ export function PuertaCuenta({
             <TS>Crea tu cuenta gratis para usar</TS> <TS>{nombre}</TS>
           </p>
           <p className="m-0 mt-1.5 text-[14px] leading-relaxed text-white/60">
-            {costo ? <TS>La cuenta es gratis y guardas tus diseños. Los créditos se compran en paquetes desde $25 MXN.</TS> : <TS>Es gratis, guardas tus diseños y descargas en DXF, STL y SVG.</TS>}
+            {costo ? <><TS>La cuenta es gratis y guardas tus diseños.</TS>{" "}<a href={`/${locale}/creditos`} className="font-semibold text-[#F59A4A] underline underline-offset-2" data-testid="enlace-creditos"><TS>Los créditos se compran en paquetes desde $25 MXN.</TS></a></> : <TS>Es gratis, guardas tus diseños y descargas en DXF, STL y SVG.</TS>}
           </p>
           <div className="mt-4 flex flex-col gap-2">
             <a

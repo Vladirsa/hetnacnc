@@ -39,6 +39,7 @@ import { subirArchivo } from "@/lib/subir-archivo"
 import FormSolicitudTaller from "@/components/hetna/taller/FormSolicitudTaller"
 import { MandarEstimado } from "@/components/hetna/cotizador/MandarEstimado"
 import { PreciosFirmes } from "@/components/hetna/cotizador/PreciosFirmes"
+import { medidaMm } from "@/lib/hetna/pulgadas"
 
 // Precio firme HETNA (5 dic 2026): servicios del cotizador que tienen precio firme
 const SERVICIO_PF: Partial<Record<TipoMaquina, "laser" | "router" | "plasma" | "impresion3d">> = {
@@ -66,6 +67,8 @@ const CAMPO = "h-11 w-full rounded-xl border border-[#E7E4DC] bg-white px-3 text
 const ETIQUETA = "mb-1 block text-[13px] font-semibold text-[#142033]"
 const PASO = "flex items-center gap-2 text-[15px] font-extrabold text-[#142033]"
 const NUM = "grid h-6 w-6 place-items-center rounded-full bg-[#142033] text-[12px] font-bold text-white"
+
+const METALES_MAQUINADO = ["Aluminio 6061", "Aluminio 7075", "Acero 1018", "Acero inoxidable", "Latón", "Otro (lo indico abajo)"]
 
 const mm = (v: number) => (v >= 100 ? Math.round(v) : v.toFixed(1))
 
@@ -96,13 +99,16 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
   // Maquinado (fresado de metal): no tiene precio al instante (ronda 4, Raúl:
   // llegó desde "Maquinado CNC" y le salió precio de corte en router)
   const [maquinado, setMaquinado] = useState(false)
+  // Metal del maquinado (ronda 6, Raúl: no podía decir "aluminio" y el material
+  // llegaba vacío a la solicitud). Sin precio: sólo viaja como texto.
+  const [metalMaq, setMetalMaq] = useState("")
 
   // Lo capturado no se borra al salir y volver o al recargar (ronda 4: Beto y
   // Kevin). El archivo no se guarda; sin archivo, la solicitud se vuelve a abrir
   // y FormSolicitudTaller restaura lo que el cliente ya escribió.
   const guardable = useMemo(
-    () => ({ aMano, dims, complejidad, servicio, materialIdx, cantidad, acabado, conLed, relleno, maquinado, pedir: pedir && !archivo }),
-    [aMano, dims, complejidad, servicio, materialIdx, cantidad, acabado, conLed, relleno, maquinado, pedir, archivo]
+    () => ({ aMano, dims, complejidad, servicio, materialIdx, cantidad, acabado, conLed, relleno, maquinado, metalMaq, pedir: pedir && !archivo }),
+    [aMano, dims, complejidad, servicio, materialIdx, cantidad, acabado, conLed, relleno, maquinado, metalMaq, pedir, archivo]
   )
   useFormularioGuardado("cotizador-cliente", guardable, (g) => {
     setAMano(g.aMano)
@@ -116,6 +122,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
     setConLed(g.conLed)
     setRelleno(g.relleno)
     setMaquinado(g.maquinado)
+    if (typeof g.metalMaq === "string") setMetalMaq(g.metalMaq)
     setPedir(g.pedir)
   }, { scroll: true })
 
@@ -125,18 +132,35 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
   const materialPorDefecto = servicio === "laser_fibra" || servicio === "plasma" ? materiales.find((m) => m.clave === "acero") || materiales[0] : materiales[0]
   const material: MaterialRef = MATERIALES[materialIdx] && materiales.includes(MATERIALES[materialIdx]) ? MATERIALES[materialIdx] : materialPorDefecto
   const es3d = servicio === "impresora_3d" || servicio === "router_3d"
-  // Espesor escrito en una pieza plana → material de ese grosor (misma familia si existe)
+  // Espesor escrito en una pieza plana → material de ese grosor (misma familia si existe).
+  // Acepta pulgadas (ronda 6, Beto: escribió 1/4" y quedó "Acero cal. 14"); el
+  // grosor nominal de la lista (6.4 para 1/4") se acepta con tolerancia.
+  const espesorMm = medidaMm(dims.alto)
+  const materialDeEspesor = (lista: MaterialRef[], esp: number | null, actual?: MaterialRef) => {
+    if (!esp) return null
+    const cerca = lista
+      .map((m) => ({ m, d: Math.abs(m.espesor - esp) }))
+      .filter((x) => x.d <= Math.max(0.6, esp * 0.08))
+      .sort((a, b) => a.d - b.d || (a.m.clave === actual?.clave ? -1 : b.m.clave === actual?.clave ? 1 : 0))
+    const misma = cerca.find((x) => x.m.clave === actual?.clave && x.d === cerca[0]?.d)
+    return (misma || cerca[0])?.m || null
+  }
   const cambiarEspesor = (valor: string) => {
-    const mm = Number(valor)
-    if (es3d || !mm || materialTocado) return
-    const mismos = materiales.filter((m) => m.espesor === mm)
-    const elegido = mismos.find((m) => m.clave === material.clave) || mismos[0]
+    if (es3d || materialTocado) return
+    const elegido = materialDeEspesor(materiales, medidaMm(valor), material)
     if (elegido) setMaterialIdx(MATERIALES.indexOf(elegido))
   }
+  // Al cambiar de proceso (router → fibra) el espesor ya escrito vuelve a elegir material
+  useEffect(() => {
+    if (es3d || materialTocado || !aMano) return
+    const elegido = materialDeEspesor(materiales, espesorMm, material)
+    if (elegido && elegido !== material) setMaterialIdx(MATERIALES.indexOf(elegido))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [servicio, espesorMm])
 
   const pieza = useMemo(() => {
     if (geo && !aMano) return piezaDeGeo(geo, archivo?.name || "pieza")
-    const l = Number(dims.largo), a = Number(dims.ancho), h = Number(dims.alto)
+    const l = medidaMm(dims.largo) || 0, a = medidaMm(dims.ancho) || 0, h = medidaMm(dims.alto) || 0
     if (!(l > 0 && a > 0)) return null
     return piezaAMano(l, a, h, complejidad, servicio === "impresora_3d" || servicio === "router_3d")
   }, [geo, aMano, dims, complejidad, servicio, archivo])
@@ -208,7 +232,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
   const textoWhatsApp = est?.ok
     ? `Hola HETNA, tengo una duda sobre este estimado: ${pzas(cantidad)} de ${material.nombre} en ${srv.nombre}${medidasTexto ? `, ${medidasTexto}` : ""}, ${pesos(est.min)} – ${pesos(est.max)} MXN.`
     : `Hola HETNA, quiero cotizar maquinado CNC (fresado de metal)${medidasTexto ? ` de ${medidasTexto}` : ""}, ${pzas(cantidad)}.`
-  const descripcionMaquinado = `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"} de maquinado CNC (fresado de metal).${medidasTexto ? ` Medidas: ${medidasTexto}.` : ""} ${archivo ? "El archivo va adjunto." : "Sin archivo por ahora; las medidas van arriba."} Material y tolerancia: los indico abajo.`
+  const descripcionMaquinado = `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"} de maquinado CNC (fresado de metal).${medidasTexto ? ` Medidas: ${medidasTexto}.` : ""} ${archivo ? "El archivo va adjunto." : "Sin archivo por ahora; las medidas van arriba."} ${metalMaq ? `Material: ${metalMaq}. Tolerancia: la indico abajo.` : "Material y tolerancia: los indico abajo."}`
   const descripcionSolicitud = est?.ok
     ? `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"} de ${material.nombre} en ${srv.nombre}${acabado ? `, acabado: ${ACABADOS.find((a) => a.clave === acabado)?.nombre.toLowerCase()}` : ""}. ${geoTexto ? `Medidas: ${geoTexto}. ` : ""}Estimado HETNA de referencia: ${pesos(est.min)} – ${pesos(est.max)} MXN en total (${pesos(est.precioPieza)} por pieza). ${archivo ? "El archivo va adjunto." : "Sin archivo por ahora; las medidas van arriba."}${conLed && esAcrilico ? " Lleva iluminación LED: se cotiza con el taller, aparte del corte." : ""}`
     : ""
@@ -221,7 +245,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
           <legend className={PASO}><span className={NUM}>1</span> <T>Tu pieza</T></legend>
           <div className="flex flex-wrap items-center gap-2">
             <input ref={entrada} type="file" accept={EXTENSIONES_ARCHIVO.map((e) => `.${e}`).join(",")} className="hidden" onChange={(e) => elegirArchivo(e.target.files?.[0])} />
-            <button type="button" onClick={() => entrada.current?.click()} className="rounded-xl border-2 border-[#C2560A] px-4 py-2.5 text-sm font-bold text-[#C2560A] hover:bg-[#FDEEE1]">
+            <button type="button" onClick={() => entrada.current?.click()} className={`rounded-xl px-4 py-2.5 text-sm hover:bg-[#FDEEE1] ${aMano && !archivo ? "border border-[#E7E4DC] font-semibold text-[#40403A]" : "border-2 border-[#C2560A] font-bold text-[#C2560A]"}`}>
               <Tr>{archivo ? `📄 ${archivo.name}` : "Subir DXF, SVG, STL, OBJ o STEP"}</Tr>
             </button>
             <button type="button" onClick={() => { setAMano((v) => !v); if (!aMano) setGeo(null) }} className={`rounded-xl border px-3 py-2.5 text-sm font-semibold ${aMano ? "border-[#C2560A] bg-[#FDEEE1] text-[#C2560A]" : "border-[#E7E4DC] text-[#40403A]"}`}>
@@ -315,7 +339,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
             <div className="flex gap-1">
               <input id="cc-cantidad" className={CAMPO} inputMode="numeric" value={cantidad} onChange={(e) => setCantidad(Math.max(1, Number(e.target.value.replace(/\D/g, "")) || 1))} />
               {[1, 10, 50].map((n) => (
-                <button key={n} type="button" aria-label={`${n} ${n === 1 ? "pieza" : "piezas"}`} onClick={() => setCantidad(n)} className="min-w-[40px] rounded-xl border border-[#E7E4DC] px-2 text-xs font-semibold text-[#40403A] hover:border-[#C2560A]">{n}</button>
+                <button key={n} type="button" aria-label={`${n} ${n === 1 ? "pieza" : "piezas"}`} onPointerDown={(e) => { if (e.pointerType !== "mouse") { e.preventDefault(); setCantidad(n) } }} onClick={() => setCantidad(n)} className="min-h-[40px] min-w-[40px] touch-manipulation rounded-xl border border-[#E7E4DC] px-2 text-xs font-semibold text-[#40403A] hover:border-[#C2560A]">{n}</button>
               ))}
             </div>
           </div>
@@ -334,6 +358,13 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
           <div className="grid gap-3 rounded-2xl border-2 border-[#142033] bg-[#F8F7F2] p-5">
             <p className="text-[15px] font-bold text-[#142033]"><T>El maquinado (fresado de metal) no tiene precio al instante: pide propuestas a talleres.</T></p>
             <p className="text-sm text-[#40403A]"><T>Depende del material en barra o placa, la tolerancia y las operaciones. Manda tu plano (PDF, DWG o STEP) y los talleres con centro de maquinado o torno te cotizan.</T></p>
+            <div>
+              <label className={ETIQUETA} htmlFor="cc-metal-maq"><T>Material</T></label>
+              <select id="cc-metal-maq" className={`${CAMPO} max-w-[320px]`} value={metalMaq} onChange={(e) => setMetalMaq(e.target.value)}>
+                <option value="">{"Elige el metal (opcional)"}</option>
+                {METALES_MAQUINADO.map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </div>
             <div>
               <label className={ETIQUETA} htmlFor="cc-cantidad-maq"><T>Cantidad</T></label>
               <input id="cc-cantidad-maq" className={`${CAMPO} max-w-[160px]`} inputMode="numeric" value={cantidad} onChange={(e) => setCantidad(Math.max(1, Number(e.target.value.replace(/\D/g, "")) || 1))} />
@@ -391,7 +422,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
                 <T>Por volumen:</T><Tr>{" "}</Tr>
                 {cantidadesVolumen(cantidad).map((n) => {
                   const e = estimar({ servicio, pieza, material, cantidad: n, acabado, relleno, cfg })
-                  return e.ok ? <button key={n} type="button" onClick={() => setCantidad(n)} className="mr-1 min-h-[32px] rounded-lg px-1.5 underline decoration-dotted hover:text-[#C2560A]"><Tr>{pzas(n)}</Tr> ≈ {pesos(e.precioPieza)} c/u</button> : null
+                  return e.ok ? <button key={n} type="button" onPointerDown={(ev) => { if (ev.pointerType !== "mouse") { ev.preventDefault(); setCantidad(n) } }} onClick={() => setCantidad(n)} className="touch-manipulation mr-1 min-h-[32px] rounded-lg px-1.5 underline decoration-dotted hover:text-[#C2560A]"><Tr>{pzas(n)}</Tr> ≈ {pesos(e.precioPieza)} c/u</button> : null
                 })}
               </p>
             )}
@@ -443,6 +474,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
               pieza: geo && !aMano ? pieza?.nombre || "Pieza maquinada" : "Pieza maquinada",
               medidas: geoTexto || undefined,
               proceso: "Maquinado",
+              material: metalMaq || undefined,
               archivos: subido ? [{ ...subido, geo: geoTexto }] : [],
               cantidad: `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"}`,
               descripcion: descripcionMaquinado,
