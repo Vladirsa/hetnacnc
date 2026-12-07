@@ -34,7 +34,7 @@ const Tarjeta = ({ t }: { t: TarjetaDiseno }) => (
       >
         {/* Las herramientas de /disenar piden cuenta (PuertaCuenta): se dice aquí,
             antes de entrar, y no hasta el muro (prueba 2 con 20 celulares, dic 2026) */}
-        <T>{t.acceso === "gratis" ? "Gratis con tu cuenta" : "Con tu cuenta · vista previa gratis, descarga con créditos"}</T>
+        <T>{t.acceso === "gratis" ? "Gratis, sin cuenta" : "Prueba sin cuenta · procesar con IA usa créditos"}</T>
       </span>
     </span>
   </LocalizedClientLink>

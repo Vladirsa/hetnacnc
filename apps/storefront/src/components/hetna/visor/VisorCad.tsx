@@ -17,6 +17,7 @@ export function resumenGeo(g: GeoCad) {
   return g.tipo === "3d"
     ? `${mm(g.largo)} × ${mm(g.ancho)} × ${mm(g.alto)} mm${g.volumen_cm3 ? ` · ${mm(g.volumen_cm3)} cm³` : ""}`
     : `${mm(g.largo)} × ${mm(g.ancho)} mm · ${(g.corte_mm / 1000).toLocaleString("es-MX", { maximumFractionDigits: 2 })} m de corte` +
+        (g.grabado_mm ? ` · ${(g.grabado_mm / 1000).toLocaleString("es-MX", { maximumFractionDigits: 2 })} m de grabado` : "") +
         (g.perforaciones ? ` · ${g.perforaciones} perforaciones` : "")
 }
 
@@ -41,7 +42,7 @@ export function VisorCad({ geo, alto = 260, oscuro: pideOscuro = false, colores 
       >
         📐 {resumenGeo(geo)}
       </span>
-      <span className={`pointer-events-none absolute bottom-2 right-2 text-[10.5px] ${geo.tipo === "3d" && geo.malla ? "hidden" : ""}`} style={{ color: oscuro ? "#8A97AB" : "#6B675C" }}>
+      <span className={`pointer-events-none absolute top-2 right-2 max-w-[60%] text-right text-[10.5px] leading-tight ${geo.tipo === "3d" && geo.malla ? "hidden" : ""}`} style={{ color: oscuro ? "#8A97AB" : "#6B675C" }}>
         {/* En celular no hay rueda: ahí se pellizca (ronda 5, Héctor). */}
         <span className="[@media(pointer:coarse)]:hidden">{geo.tipo === "3d" ? "arrastra para girar · rueda para acercar" : "rueda para acercar · arrastra para mover"}</span>
         <span className="hidden [@media(pointer:coarse)]:inline">{geo.tipo === "3d" ? "arrastra para girar · pellizca para acercar" : "pellizca para acercar · arrastra para mover"}</span>

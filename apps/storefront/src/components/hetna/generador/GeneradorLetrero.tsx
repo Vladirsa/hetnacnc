@@ -7,7 +7,6 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useCamposGuardados } from "@/lib/hetna/useFormularioGuardado"
 import { useParams } from "next/navigation"
 
-import { mandarAFabricar } from "@/lib/generador/aCotizador"
 import { ListaNombresZip } from "./ListaNombresZip"
 import { PrecioFabricar } from "./PrecioFabricar"
 import { type Fuente, type Letrero, type OpcionesLetrero, hacerLetrero, vistaLetrero } from "@/lib/generador/letreros"
@@ -230,7 +229,7 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
         <span className="inline-block text-[12px] font-bold tracking-wide uppercase bg-[#E6F4EC] text-[#16794F] px-3 py-1 rounded-full"><T>Gratis</T></span>
         <h1 className="font-display text-[26px] lg:text-[34px] font-bold m-0 mt-2 text-[#1B1B18]"><T>Generador de letreros y nombres</T></h1>
         <p className="m-0 mt-1 text-[15px] text-[#6B6A63] max-w-[720px]">
-          <T>Escribe el texto, elige la letra y descarga el DXF listo para cortar en router, láser o plasma. Las letras que se tocan salen unidas en una sola pieza.</T>
+          <T>Escribe el texto, elige la letra y descarga el DXF listo para cortar en router, láser o plasma. Las letras que se tocan salen unidas en una sola pieza; las que quedan separadas salen como piezas sueltas (el aviso te dice cuántas).</T>
         </p>
       </section>
 
@@ -397,30 +396,6 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
           <p className="m-0 text-[12.5px] text-[#6B6A63]"><T>Bajar el archivo: gratis con tu cuenta · no gasta créditos.</T></p>
           {res && listo && (
             <>
-              <button
-                type="button"
-                onClick={() => {
-                  // Vista de CLIENTE (/cotizar), no el Cotizador del taller (ronda 7, Mariana)
-                  const primera = texto.split("\n")[0].slice(0, 40)
-                  const medidas = `${r1(res.ancho)} × ${r1(res.alto)} mm`
-                  const material = maquina === "router" ? "MDF 15 mm" : "MDF 3 mm"
-                  const placa = tipo === "placa"
-                  if (
-                    !mandarAFabricar(`${archivo}.dxf`, vectorDXF(res.vector, res.ancho), locale, {
-                      pieza: placa ? `Placa con texto grabado "${primera}"` : `Letrero "${primera}"`,
-                      medidas,
-                      material,
-                      proceso: placa ? "Grabado" : maquina === "router" ? "Corte CNC" : "Corte láser",
-                      nota: `${placa ? `Placa con texto grabado "${primera}": corte del contorno (capa PLACA) y grabado de las letras (capa GRABADO)` : `Letrero "${primera}"`} de ${medidas} en ${material}. El archivo va adjunto; quiero el precio.`,
-                    })
-                  )
-                    setAviso("El archivo es muy grande para mandarlo. Descárgalo y súbelo en la solicitud.")
-                }}
-                className="w-full bg-[#16794F] hover:bg-[#12623F] text-white font-semibold py-3.5 rounded-[10px] text-[15px] flex items-center justify-center gap-2"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5M9 13h7M9 17h4" /></svg>
-                <T>Pedir precio a talleres</T>
-              </button>
               {/* Barra delgada de precio (como en el Studio de cajas, 23 nov 2026): la tarjeta grande ocupaba media columna */}
               <div className="rounded-[12px] [&>div]:rounded-[12px] [&>div]:border-t-0">
                 <PrecioFabricar
@@ -431,8 +406,10 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
                   medidas={`${r1(res.ancho)} × ${r1(res.alto)} mm`}
                   maquina={maquina}
                   trabajo={tipo === "placa" ? "Lleva corte del contorno (capa PLACA) y grabado de las letras (capa GRABADO), no sólo corte." : undefined}
+                  proceso={tipo === "placa" ? "Grabado" : maquina === "router" ? "Corte CNC" : "Corte láser"}
                 />
               </div>
+              <p className="m-0 text-[12.5px] text-[#6B6A63]"><T>«Mandar a fabricar» abre la solicitud a talleres con tu archivo y estos datos ya puestos; ellos te dan su precio final.</T></p>
               {aviso && <p className="m-0 text-[13px] text-[#8A1C1C]">{aviso}</p>}
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => descargar(`${archivo}.dxf`, vectorDXF(res.vector, res.ancho), "application/dxf")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">

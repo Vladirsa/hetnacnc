@@ -184,9 +184,15 @@ export function AbajoDescarga({
   const fmt = formatos(product)
   const programas = programasPara(formatosDe(product))
   const otros = filas.filter(([k]) => k !== "Formatos incluidos")
+  // Ronda 8 (Paola): en un diseño gratis no se habla de pago, Mercado Pago ni devoluciones.
+  const gratis = m.archivo_gratis === true
+  const cuando = gratis ? "en cuanto entras con tu cuenta gratis." : "en cuanto se confirma el pago."
+  const pasos = gratis
+    ? [{ n: "01", t: "Entras", d: "Con tu cuenta gratis de HETNA. No pagas nada." }, ...PASOS.slice(1)]
+    : PASOS
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 max-w-full flex-col gap-6">
       <Pestanas
         pestanas={[
           {
@@ -250,11 +256,15 @@ export function AbajoDescarga({
                   ))}
                 </ul>
                 <p className="m-0 mt-3 text-[13px] text-[#5B6370]">
-                  <TS>Sin devolución una vez descargado, salvo que el archivo esté dañado o no corresponda a lo anunciado.</TS><TS>{" "}</TS>
-                  <LocalizedClientLink href="/devoluciones" className="underline">
-                    <TS>Ver política</TS>
-                  </LocalizedClientLink><TS>{" "}</TS>
-                  ·<TS>{" "}</TS>
+                  {!gratis && (
+                    <>
+                      <TS>Sin devolución una vez descargado, salvo que el archivo esté dañado o no corresponda a lo anunciado.</TS><TS>{" "}</TS>
+                      <LocalizedClientLink href="/devoluciones" className="underline">
+                        <TS>Ver política</TS>
+                      </LocalizedClientLink><TS>{" "}</TS>
+                      ·<TS>{" "}</TS>
+                    </>
+                  )}
                   <LocalizedClientLink href="/licencias-disenos" className="underline">
                     <TS>Comparar las tres licencias</TS>
                   </LocalizedClientLink>
@@ -299,7 +309,7 @@ export function AbajoDescarga({
                   <LocalizedClientLink href="/user/descargas" className="font-semibold underline">
                     <TS>Mi cuenta › Mis descargas</TS>
                   </LocalizedClientLink><TS>{" "}</TS>
-                  <TS>en cuanto se confirma el pago.</TS>
+                  <TS>{cuando}</TS>
                 </span>
               </li>
               <li className="flex gap-2">
@@ -320,7 +330,7 @@ export function AbajoDescarga({
           <TS>Cómo funciona</TS>
         </h2>
         <ol className="mt-4 grid gap-4 sm:grid-cols-3">
-          {PASOS.map((p) => (
+          {pasos.map((p) => (
             <li key={p.n} className="flex gap-3 sm:flex-col sm:gap-2">
               <span className="fuente-mono flex h-10 w-10 shrink-0 items-center justify-center rounded bg-[#E85D04] text-[15px] font-bold text-white">{p.n}</span>
               <div>
@@ -332,7 +342,7 @@ export function AbajoDescarga({
                       <LocalizedClientLink href="/user/descargas" className="font-semibold text-[#1E2329] underline">
                         <TS>Mi cuenta › Mis descargas</TS>
                       </LocalizedClientLink><TS>{" "}</TS>
-                      <TS>en cuanto se confirma el pago.</TS>
+                      <TS>{cuando}</TS>
                     </>
                   ) : (
                     p.d

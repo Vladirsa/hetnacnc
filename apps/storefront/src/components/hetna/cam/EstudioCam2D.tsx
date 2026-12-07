@@ -468,6 +468,8 @@ export function EstudioCam2D() {
     setError(null)
     setPlan(null)
     setGcode(null)
+    // deja pintar «Calculando…» antes del trabajo síncrono del DXF (en celular parecía que no hacía nada)
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)))
     // con varias copias siempre se manda el dibujo ya acomodado, no el archivo original
     const cuerpo = esSVG || origen || variasCopias ? new Blob([dibujoDXF(dibujo)], { type: "application/dxf" }) : archivo
     const config = {
@@ -1169,8 +1171,10 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
           type="button"
           onClick={generar}
           disabled={trabajando || !archivo}
-          className="rounded-[10px] bg-[#C2560A] px-4 py-3 text-[14px] font-bold text-white hover:bg-[#A84A08] disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-2 rounded-[10px] bg-[#C2560A] px-4 py-3 text-[14px] font-bold text-white hover:bg-[#A84A08] disabled:opacity-50"
+          aria-busy={trabajando}
         >
+          {trabajando && <span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
           <T>{trabajando ? "Calculando…" : "Calcular trayectoria"}</T>
         </button>
         {error && (

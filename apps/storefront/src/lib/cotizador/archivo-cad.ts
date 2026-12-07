@@ -17,6 +17,8 @@ export type GeoCad = {
   ancho: number
   alto: number
   corte_mm: number
+  /** mm de trazos en capas de grabado (GRABADO/ENGRAVE): no se cuentan como corte */
+  grabado_mm?: number
   contornos: number
   perforaciones: number
   volumen_cm3: number
@@ -240,6 +242,9 @@ export function leerDxf(texto: string): GeoCad {
   }
   let poli: { x: number; y: number; b: number }[] | null = null
   let poliCerrada = false
+  let poliGrabado = false
+  let grabado = 0
+  const esCapaGrabado = (d: [number, string][]) => /GRAB|ENGRAV/i.test(d.find((x) => x[0] === 8)?.[1] || "")
   while (i < lista.length) {
     if (lista[i][0] !== 0) {
       i++
@@ -247,6 +252,9 @@ export function leerDxf(texto: string): GeoCad {
     }
     if (lista[i][1] === "ENDSEC") break
     const { tipo, datos } = leerEntidad()
+    const n0 = trazos.length, s0 = sueltos.length
+    const enGrabado = tipo === "SEQEND" ? poliGrabado : esCapaGrabado(datos)
+    if (tipo === "POLYLINE") poliGrabado = enGrabado
     switch (tipo) {
       case "LINE":
         sueltos.push([
@@ -320,9 +328,15 @@ export function leerDxf(texto: string): GeoCad {
       default:
         contarOmitido(omitidos, tipo)
     }
+    if (enGrabado) for (const t of trazos.slice(n0).concat(sueltos.slice(s0))) grabado += largoTrazo(t)
   }
   const todos = trazos.concat(unirSegmentos(sueltos)).map((t) => t.map(([x, y]) => [x * escala, y * escala] as [number, number]))
-  return resumen2d(todos, avisos, omitidos)
+  const geo = resumen2d(todos, avisos, omitidos)
+  if (grabado > 0) {
+    geo.grabado_mm = grabado * escala
+    geo.corte_mm = Math.max(0, geo.corte_mm - geo.grabado_mm)
+  }
+  return geo
 }
 
 // ── SVG (con el navegador) ──────────────────────────────────────────────

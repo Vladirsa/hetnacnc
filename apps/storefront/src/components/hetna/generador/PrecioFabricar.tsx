@@ -29,10 +29,14 @@ type Props = {
   barra?: boolean
   /** Qué necesita el taller además de cortar (p. ej. "corte + grabado") */
   trabajo?: string
+  /** Proceso a prellenar (p. ej. "Grabado"); si falta, se deduce de la máquina */
+  proceso?: string
 }
 
 
-export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, espesorMm, barra = false, trabajo }: Props) {
+const IVA = 1.16
+
+export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, espesorMm, barra = false, trabajo, proceso }: Props) {
   const { locale } = useParams<{ locale: string }>()
   const [cantidad, setCantidad] = useState(1)
   const [aviso, setAviso] = useState("")
@@ -82,12 +86,12 @@ export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, es
       pieza: cantidad > 1 ? `${cantidad} × ${pieza}` : pieza,
       medidas,
       material,
-      proceso: procesoDeServicio(servicio),
+      proceso: proceso || procesoDeServicio(servicio),
       // Ronda 5 (Ana): la placa llegaba como "sólo que la corten" y sin el precio que ya vio
       nota: [
         `Pieza diseñada con las herramientas de HETNA: ${pieza}${medidas ? `, ${medidas}` : ""}.`,
         trabajo || "El archivo de corte va adjunto; sólo necesito que la corten.",
-        precio ? `Precio aproximado que vi en HETNA: ${pesos(precio.minimo)} – ${pesos(precio.maximo)} + IVA (${cantidad} ${cantidad === 1 ? "pieza" : "piezas"}).` : "",
+        precio ? `Precio aproximado que vi en HETNA: ${pesos(precio.minimo * IVA)} – ${pesos(precio.maximo * IVA)} con IVA incluido (${cantidad} ${cantidad === 1 ? "pieza" : "piezas"}).` : "",
       ].filter(Boolean).join(" "),
     })
     if (!ok) setAviso("El archivo es muy grande para mandarlo. Descárgalo y súbelo en la solicitud.")
@@ -104,10 +108,10 @@ export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, es
           {precio ? (
             <>
               <b className="text-[18px] text-white">
-                {pesos(precio.minimo)} – {pesos(precio.maximo)}
+                {pesos(precio.minimo * IVA)} – {pesos(precio.maximo * IVA)}
               </b>
               <span className="text-[12px] text-[#9AA6B8]">
-                <T>+ IVA</T><T>{cantidad > 1 ? ` · ≈ ${pesos(precio.recomendado / cantidad)} c/u` : ""}</T>
+                <T>IVA incluido</T><T>{cantidad > 1 ? ` · ≈ ${pesos((precio.recomendado * IVA) / cantidad)} c/u` : ""}</T>
               </span>
             </>
           ) : (
@@ -179,13 +183,13 @@ export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, es
           <p className="m-0 text-[12px] font-semibold uppercase tracking-wide text-[#8A3D06]"><T>Precio para fabricarlo</T></p>
           {precio ? (
             <p className={`m-0 text-[24px] font-extrabold leading-tight text-[#1B1B18] ${cargando ? "opacity-60" : ""}`}>
-              {pesos(precio.minimo)} – {pesos(precio.maximo)} <span className="text-[13px] font-semibold text-[#6B6A63]"><T>+ IVA</T></span>
+              {pesos(precio.minimo * IVA)} – {pesos(precio.maximo * IVA)} <span className="text-[13px] font-semibold text-[#6B6A63]"><T>IVA incluido</T></span>
             </p>
           ) : (
             <p className="m-0 text-[14px] text-[#6B6A63]"><T>{cargando ? "Calculando…" : "Sin estimado para este diseño"}</T></p>
           )}
           {precio && cantidad > 1 && (
-            <p className="m-0 text-[12px] text-[#6B6A63]">≈ {pesos(precio.recomendado / cantidad)} <T>cada uno + IVA</T></p>
+            <p className="m-0 text-[12px] text-[#6B6A63]">≈ {pesos((precio.recomendado * IVA) / cantidad)} <T>cada uno, IVA incluido</T></p>
           )}
         </div>
         <label className="flex flex-col gap-1 text-[12.5px] font-medium text-[#1B1B18]">
