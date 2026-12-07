@@ -3,6 +3,8 @@ import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 
 import PaginaInfo from "@/components/hetna/PaginaInfo"
+import { obtenerTipoCambio } from "@/lib/moneda/tipo-cambio"
+import { LEYENDA_COBRO_MXN, esLocaleUsd, soloUsd } from "@/lib/moneda/formato"
 import { CREDITOS_IMAGEN_MUEBLE, CREDITOS_MODELO_IA, MAX_CREDITOS_DESCARGA_MUEBLE, PIEZAS_POR_CREDITO_DESCARGA, PRECIO_CREDITO_MXN, precioCreditosTexto } from "@/lib/hetna/precio-credito"
 
 // Precios públicos de los créditos (ronda 5, dic 2026): "Ayuda · Comprar
@@ -31,6 +33,8 @@ const USOS = [
 
 export default async function PreciosCreditos({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params
+  const tc = esLocaleUsd(locale) ? await obtenerTipoCambio() : null
+  const usd = (mxn: number) => soloUsd(mxn, locale, tc)
   // Sin sesión, /user/creditos manda a /login sin regresar: entra por /login con
   // volver (si ya hay sesión, /login redirige directo) y el paquete para el aviso.
   // Ronda 9 (Irene): quien compra créditos por primera vez no tiene cuenta;
@@ -46,11 +50,16 @@ export default async function PreciosCreditos({ params }: { params: Promise<{ lo
       <h2>
         <TS>Paquetes</TS>
       </h2>
+      {tc && esLocaleUsd(locale) && (
+        <p className="text-[13px] text-[#6B6A63]">
+          {LEYENDA_COBRO_MXN} 1 USD = {tc.mxnPorUsd.toFixed(2)} MXN.
+        </p>
+      )}
       <ul>
         {PAQUETES.map((p) => (
           <li key={p.nombre}>
             <strong>
-              <TS>{p.nombre}</TS>: {precioCreditosTexto(p.pagados)}
+              <TS>{p.nombre}</TS>: {precioCreditosTexto(p.pagados)}{usd(p.pagados * PRECIO_CREDITO_MXN) && ` (≈ ${usd(p.pagados * PRECIO_CREDITO_MXN)} USD)`}
             </strong>{" "}
             · {p.pagados + p.regalo} <TS>créditos</TS>
             {p.regalo > 0 && (

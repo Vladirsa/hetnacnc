@@ -71,3 +71,38 @@ export const USOS_CFDI = [
   "I08 Otra maquinaria y equipo",
   "S01 Sin efectos fiscales",
 ]
+
+/**
+ * Ronda 9 (dic 2026): en /us el comentario prellenado salía en español.
+ * Traduce las frases fijas que arma el estimado; nombres de material y
+ * proceso quedan como están (el taller los entiende igual).
+ */
+type Reemplazo = string | ((m: string, ...g: string[]) => string)
+const FRASES_EN: [RegExp, Reemplazo][] = [
+  [/(\d+) piezas? de maquinado CNC \(fresado de metal\)\./g, (_m: string, n: string) => `${n} ${n === "1" ? "part" : "parts"} of CNC machining (metal milling).`],
+  [/\b(\d+) pieza de /g, "$1 part of "],
+  [/\b(\d+) piezas de /g, "$1 parts of "],
+  [/ en (Corte láser de metal \(fibra\)|Corte láser|Router CNC|Corte plasma|Relieve 3D|Impresión 3D)/g, " on $1"],
+  [/, acabado: /g, ", finish: "],
+  [/ Letrero con iluminación LED \(tira por el contorno, fuente y armado\)\./g, " Illuminated LED sign (strip along the outline, power supply and assembly)."],
+  [/Medidas: /g, "Dimensions: "],
+  [/Estimado HETNA de referencia: /g, "HETNA reference estimate: "],
+  [/ MXN en total, sin IVA \(/g, " MXN total, before VAT ("],
+  [/ por pieza sin IVA\)/g, " per part before VAT)"],
+  [/El archivo va adjunto\./g, "The file is attached."],
+  [/Sin archivo por ahora; las medidas van arriba\./g, "No file yet; dimensions are above."],
+  [/ LED de referencia: /g, " LED reference: "],
+  [/Total aproximado corte \+ LED: /g, "Approximate total cutting + LED: "],
+  [/ MXN sin IVA/g, " MXN before VAT"],
+  [/ con IVA\)/g, " with VAT)"],
+  [/Material: lo indico en el campo Material\./g, "Material: see the Material field."],
+  [/Referencia HETNA: /g, "HETNA reference: "],
+  [/; el taller da el precio final\./g, "; the shop gives the final price."],
+]
+
+export function comentarioEnIdioma(texto: string, ingles: boolean): string {
+  if (!ingles || !texto) return texto
+  let t = texto
+  for (const [re, rep] of FRASES_EN) t = typeof rep === "string" ? t.replace(re, rep) : t.replace(re, rep as (m: string, ...g: string[]) => string)
+  return t
+}

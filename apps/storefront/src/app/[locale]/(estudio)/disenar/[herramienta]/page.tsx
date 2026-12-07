@@ -1,4 +1,5 @@
 import { metaEnIdioma } from "@/i18n/servidor"
+import { AvisoBeta, HERRAMIENTAS_BETA } from "@/components/hetna/comun/InsigniaBeta"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 import { descripcionCorta } from "@/lib/helpers/seo"
@@ -167,7 +168,12 @@ export default async function HerramientaDiseno({ params }: Props) {
         </>
       )
     }
-    return <EscanearPieza locale={locale} />
+    return (
+      <>
+        <div className="border-b border-[#2B3648] bg-[#0F1520] px-4 py-2"><AvisoBeta className="mx-auto max-w-6xl text-[#C9B8F0]" /></div>
+        <EscanearPieza locale={locale} />
+      </>
+    )
   }
   // Un solo diseñador de muebles: el de melamina (cocina) vive ahora en HETNA Studio · Muebles, modo Avanzado
   if (herramienta === "despiece-muebles") redirect(`/${locale}/cam/muebles?modo=avanzado`)
@@ -225,6 +231,7 @@ export default async function HerramientaDiseno({ params }: Props) {
     <>
       {h && <JsonLd datos={datosHerramienta(h)} />}
       <ContarUsoHerramienta herramienta={herramienta} />
+      {HERRAMIENTAS_BETA.has(herramienta) && <div className="border-b border-[#2B3648] bg-[#0F1520] px-4 py-2"><AvisoBeta className="mx-auto max-w-6xl text-[#C9B8F0]" /></div>}
       {!CLARAS.has(herramienta) ? (
         <Herramienta slug={herramienta} />
       ) : (
