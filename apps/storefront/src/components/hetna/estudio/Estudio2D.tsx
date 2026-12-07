@@ -24,7 +24,8 @@ import { cajaDibujo, largoCorte } from "@/lib/generador/geo2d"
 import { dibujoDXF, dibujoSVG, type Dibujo } from "@/lib/generador/vectores"
 import { capaFinal } from "@/lib/generador/capas"
 import { BotonesCam } from "@/components/hetna/generador/BotonesCam"
-import { useTinta } from "@/lib/hetna/tema-estudio"
+import { useTemaClaro, useTinta } from "@/lib/hetna/tema-estudio"
+import { ReglaMm } from "@/components/hetna/estudio/ReglaMm"
 
 // marcar: línea de guía que se raya (no se corta), p. ej. dónde va la capa de arriba en el mapa topográfico
 const COLORES: Record<string, string> = { corte: "#FF7A2E", grabado: "#5FA8F5", interior: "#FFB067", doblez: "#5FA8F5", marcar: "#9BE3B8", hoja: "#3A4658", guia: "#3A4658", texto: "#9BE3B8" }
@@ -190,6 +191,9 @@ export function Estudio2D({
 
   // trazos más oscuros si el fondo es blanco (botón ☀️/🌙 de la barra)
   const tinta = useTinta()
+  const claro = useTemaClaro()
+  // cuadrícula con regla en mm detrás del dibujo (0 en la esquina de abajo a la izquierda del dibujo)
+  const [regla, setRegla] = useState(true)
   const svg = useMemo(() => {
     if (!dibujo || !b) return null
     const mar = Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.06 + 2
@@ -212,8 +216,11 @@ export function Estudio2D({
           return <path key={i} d={camino(t.pts, t.cerrado)} fill="none" stroke={tinta(col)} strokeWidth={t.capa === "hoja" ? 1 : 1.3} vectorEffect="non-scaling-stroke" strokeDasharray={t.capa === "doblez" || t.capa === "guia" || t.capa === "marcar" ? "6 4" : undefined} />
         }),
     ]
-    return { W, H, paths }
+    return { W, H, paths, mar, ancho: b.x1 - b.x0, alto: b.y1 - b.y0 }
   }, [dibujo, b, tinta])
+
+  // (memorizada: no se vuelve a armar en cada arrastre o zoom)
+  const reglaSvg = useMemo(() => (svg && regla ? <ReglaMm W={svg.W} H={svg.H} mar={svg.mar} ancho={svg.ancho} alto={svg.alto} claro={claro} /> : null), [svg, regla, claro])
 
   const exportar = (tipo: "dxf" | "svg" | "pdf") => {
     if (!alArchivo?.trazos.length) return
@@ -415,13 +422,18 @@ export function Estudio2D({
           ) : (
             <span className="mr-auto font-semibold text-[#C9D2E0]"><T>Vista 2D</T></span>
           )}
+          {!en3D && (
+            <button type="button" onClick={() => setRegla((r) => !r)} aria-pressed={regla} className="rounded-[7px] px-2.5 py-1 hover:bg-[#1C2431] hover:text-white">
+              <T>{regla ? "Ocultar regla" : "Regla mm"}</T>
+            </button>
+          )}
           {(en3D ? [] : [
             ["Ajustar", () => setVista({ x: 0, y: 0, k: 1 })],
             ["Acercar", () => zoomEn(vista.k * 1.3, 0, 0)],
             ["Alejar", () => zoomEn(vista.k / 1.3, 0, 0)],
           ]).map(([t, fn]) => (
             <button key={t as string} type="button" onClick={fn as () => void} className="rounded-[7px] px-2.5 py-1 hover:bg-[#1C2431] hover:text-white">
-              {t as string}
+              <T>{t as string}</T>
             </button>
           ))}
         </div>
@@ -469,6 +481,7 @@ export function Estudio2D({
               role="img"
               aria-label={`Vista previa: ${titulo}`}
             >
+              {reglaSvg}
               {svg.paths}
             </svg>
           ) : (
@@ -501,3 +514,4 @@ export function Estudio2D({
     </div>
   )
 }
+
