@@ -25,7 +25,7 @@ export default async function reviewRequestReminder(container: MedusaContainer) 
   }
 
   logger.info(
-    `[resenas-correo] ${reporte.elegibles} órdenes elegibles, ${reporte.yaResenadas} ya reseñadas, ${reporte.enviados} correos enviados`
+    `[resenas-correo] ${reporte.elegibles} órdenes elegibles, ${reporte.yaResenadas} ya reseñadas, ${reporte.enviados} correos enviados, ${reporte.whatsapps || 0} por WhatsApp`
   )
 }
 
