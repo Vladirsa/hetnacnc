@@ -31,7 +31,7 @@ export default async function CamStudio3D({ params }: { params: Promise<{ locale
         publishableKey={process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || ""}
         pantallaCompleta
       />
-      <details className="group absolute bottom-4 right-4 z-20 max-w-[min(420px,calc(100vw-2rem))] text-white">
+      <details className="group absolute bottom-28 right-3 z-20 sm:bottom-4 sm:right-4 max-w-[min(420px,calc(100vw-2rem))] text-white">
         <summary className="ml-auto flex w-fit cursor-pointer list-none items-center gap-2 rounded-full bg-[#C2560A] px-4 py-2 text-[13px] font-bold shadow-lg hover:bg-[#A84A08] [&::-webkit-details-marker]:hidden">
           <span className="group-open:hidden"><TS>Precios del servicio</TS></span>
           <span className="hidden group-open:inline"><TS>Cerrar precios</TS></span>

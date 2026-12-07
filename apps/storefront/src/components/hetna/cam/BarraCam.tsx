@@ -68,7 +68,7 @@ export function BarraCam() {
           <LocalizedClientLink href="/disenar" className="hidden rounded-[8px] px-2.5 py-1.5 text-white/65 hover:bg-white/10 hover:text-white sm:block">
             <T>Diseñar</T>
           </LocalizedClientLink>
-          <LocalizedClientLink href="/user/cam" className="rounded-[8px] px-2.5 py-1.5 text-white/65 hover:bg-white/10 hover:text-white">
+          <LocalizedClientLink href="/user/cam" className="hidden rounded-[8px] px-2.5 py-1.5 text-white/65 min-[420px]:block hover:bg-white/10 hover:text-white">
             <T>Mis trabajos</T>
           </LocalizedClientLink>
           <BotonTema />

@@ -33,8 +33,10 @@ export default async function PreciosCreditos({ params }: { params: Promise<{ lo
   const { locale } = await params
   // Sin sesión, /user/creditos manda a /login sin regresar: entra por /login con
   // volver (si ya hay sesión, /login redirige directo) y el paquete para el aviso.
+  // Ronda 9 (Irene): quien compra créditos por primera vez no tiene cuenta;
+  // ahora entra por /register (con sesión, /register redirige directo a volver).
   const comprar = (paquete?: string) =>
-    `/${locale}/login?volver=${encodeURIComponent(`/${locale}/user/creditos`)}${paquete ? `&paquete=${encodeURIComponent(paquete)}` : ""}`
+    `/${locale}/register?volver=${encodeURIComponent(`/${locale}/user/creditos`)}${paquete ? `&paquete=${encodeURIComponent(paquete)}` : ""}`
   return (
     <PaginaInfo
       etiqueta="Créditos"
