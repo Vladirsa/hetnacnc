@@ -120,14 +120,15 @@ export function Opciones<T extends string>({
   )
 }
 
-export const Chips = ({ items, onClick }: { items: { id: string; nombre: string }[]; onClick: (id: string) => void }) => (
-  <div className="flex flex-wrap gap-1.5">
+export const Chips = ({ items, onClick, activo }: { items: { id: string; nombre: string }[]; onClick: (id: string) => void; activo?: string }) => (
+  <div className="flex flex-wrap gap-2">
     {items.map((i) => (
       <button
         key={i.id}
         type="button"
         onClick={() => onClick(i.id)}
-        className="rounded-full bg-[#1C2431] px-2.5 py-1 text-[11.5px] font-semibold text-[#C9D2E0] hover:bg-[#243045] hover:text-white"
+        aria-pressed={activo === undefined ? undefined : activo === i.id}
+        className={`min-h-[36px] rounded-full px-3 py-1.5 text-[12.5px] font-semibold ${activo === i.id ? "bg-[#C2560A] text-white" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045] hover:text-white"}`}
       >
         {i.nombre}
       </button>

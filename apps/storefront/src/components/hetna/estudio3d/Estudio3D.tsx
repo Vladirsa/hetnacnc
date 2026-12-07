@@ -666,9 +666,9 @@ export function Estudio3D({
           </span>
           <div className="min-w-0">
             <p className="m-0 font-display text-[16px] font-bold leading-tight">
-              <T>Estudio</T> <span className="text-[#F28A3C]">3D</span>
+              {diseno2d && titulo ? <T>{titulo}</T> : <><T>Estudio</T> <span className="text-[#F28A3C]">3D</span></>}
             </p>
-            <p className="m-0 text-[12px] text-[#8A97AB] truncate">{subtitulo || titulo}</p>
+            <p className="m-0 text-[12px] text-[#8A97AB] truncate">{diseno2d && titulo ? subtitulo : subtitulo || titulo}</p>
           </div>
         </div>
 
@@ -868,7 +868,9 @@ export function Estudio3D({
             </div>
           </div>
               {menuDescarga && (
-                <div className="absolute bottom-[64px] right-3 z-50 isolate min-w-[170px] rounded-[10px] bg-[#0B1017] bg-opacity-100 opacity-100 border border-[#2B3648] py-1 shadow-xl">
+                <>
+                <button type="button" aria-label="Cerrar menú" onClick={() => setMenuDescarga(false)} className="fixed inset-0 z-[55] bg-black/40 lg:hidden" />
+                <div className="max-lg:fixed max-lg:inset-x-3 max-lg:bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-lg:z-[60] max-lg:py-2 lg:absolute lg:bottom-[64px] lg:right-3 lg:z-50 isolate min-w-[170px] rounded-[10px] bg-[#0B1017] bg-opacity-100 opacity-100 border border-[#2B3648] py-1 shadow-xl">
                   {exportacion && (
                     <button
                       type="button"
@@ -897,6 +899,7 @@ export function Estudio3D({
                     <T>Imagen (PNG)</T>
                   </button>
                 </div>
+                </>
               )}
         </div>
 
@@ -905,7 +908,7 @@ export function Estudio3D({
         )}
 
         {pestana === "exportar" && exportacion && (
-          <div className={`p-5 lg:p-8 ${completa ? "flex-1" : llenar ? "max-lg:max-h-[70vh] max-lg:overflow-y-auto lg:flex-1" : "min-h-[420px] lg:min-h-[560px]"}`}>{exportacion}</div>
+          <div className={`relative isolate bg-[#0D1015] p-5 lg:p-8 ${completa ? "flex-1" : llenar ? "max-lg:max-h-[70vh] max-lg:overflow-y-auto max-lg:overscroll-contain lg:flex-1" : "min-h-[420px] lg:min-h-[560px]"}`}>{exportacion}</div>
         )}
 
         {pestana === "exportar" && !exportacion && (
