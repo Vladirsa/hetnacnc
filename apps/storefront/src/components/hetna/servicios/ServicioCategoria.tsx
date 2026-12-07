@@ -123,11 +123,6 @@ const SERVICIOS: Record<string, Info> = {
 
 export const esCategoriaServicio = (handle?: string | null) => Boolean(handle && SERVICIOS[handle])
 
-const CALCULADORAS = [
-  { href: "/cotizar/corte-laser", texto: "Corte láser" },
-  { href: "/cotizar/router-cnc", texto: "Router CNC" },
-]
-
 // Lo que de verdad pasa hoy, sin prometer de más: ver lib licitacion del API.
 export const PREGUNTAS_FABRICACION: { p: string; r: string }[] = [
   {
@@ -243,7 +238,8 @@ export default async function ServicioCategoria({ handle }: { handle: string }) 
             titulo: "Es algo sencillo",
             texto: "Pon medidas, material y cantidad y ve el precio al instante.",
             cta: "Precio al instante",
-            href: info.calculadora || CALCULADORAS[0].href,
+            // Sin calculadora propia (maquila, maquinado…) va al cotizador general, no al de láser (ronda 4, Carmen)
+            href: info.calculadora || "/cotizar",
             principal: false,
           },
         ]

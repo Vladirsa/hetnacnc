@@ -126,8 +126,16 @@ export default async function CotizarPage({
               ? `Describe tu trabajo y ${t.nombre} te manda su propuesta. Te llega una liga por correo para verla, elegir y pagar dentro de HETNA.`
               : prellenado
                 ? `Cuéntanos qué necesitas, sube tu archivo (o descríbelo si no tienes) y los talleres de la red te mandan propuestas durante ${DIAS_SOLICITUD_ABIERTA} días. Te llega una liga por correo para compararlas, elegir y pagar dentro de HETNA.`
-                : `Sube tu archivo o escribe las medidas y ve un precio aproximado al instante. Si te conviene, pide propuestas: los talleres de la red te cotizan durante ${DIAS_SOLICITUD_ABIERTA} días y tú eliges y pagas dentro de HETNA.`}</TS>
+                : soloSolicitud
+                  // Sin calculadora no se promete precio al instante (ronda 4, Carmen: maquila por volumen)
+                  ? `Cuéntanos qué necesitas y sube tu plano o fotos: los talleres de la red te mandan propuestas durante ${DIAS_SOLICITUD_ABIERTA} días. Te llega una liga por correo para compararlas, elegir y pagar dentro de HETNA.`
+                  : `Sube tu archivo o escribe las medidas y ve un precio aproximado al instante. Si te conviene, pide propuestas: los talleres de la red te cotizan durante ${DIAS_SOLICITUD_ABIERTA} días y tú eliges y pagas dentro de HETNA.`}</TS>
           </p>
+          {soloSolicitud && /maquinad|fresado de metal/i.test(servicio || "") && (
+            <p className="mt-3 rounded-xl border border-[#F2C9A5] bg-[#FFF8F1] px-4 py-3 text-[14px] text-[#5A3A1E]">
+              <TS>El maquinado (fresado de metal) no tiene precio al instante: pide propuestas a talleres. Manda tu plano en PDF, DWG o STEP con material y tolerancia.</TS>
+            </p>
+          )}
           {/* Tarea 6 de la auditoría de mejoras: el plazo, visible antes del formulario */}
           <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#EEF7F0] px-3 py-1.5 text-[14px] font-semibold text-[#17633A]" data-testid="plazo-respuesta">
             <TS>⏱ Primeras propuestas en</TS> {PLAZO_PRIMERA_RESPUESTA}<TS>; tu solicitud queda abierta</TS> {DIAS_SOLICITUD_ABIERTA} <TS>días. Sin registro: sólo tu nombre y correo.</TS>

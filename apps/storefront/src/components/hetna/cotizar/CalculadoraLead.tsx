@@ -76,6 +76,8 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
     acabadosReferencia().then(setAcabados).catch(() => {})
   }, [servicio])
   const [calculandoVivo, setCalculandoVivo] = useState(false)
+  // 0 piezas daba el formulario sin precio y sin decir por qué (ronda 4, Fernando)
+  const [avisoCantidad, setAvisoCantidad] = useState("")
   const pausa = useRef<ReturnType<typeof setTimeout> | null>(null)
   const turno = useRef(0)
   const recalcular = useCallback(() => {
@@ -86,6 +88,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
       const d = new FormData(f)
       const ancho = aCm(d.get("ancho")), largo = aCm(d.get("largo")), cantidad = Number(d.get("cantidad"))
       const alto = pideAlto ? aCm(d.get("alto")) : 0
+      setAvisoCantidad(String(d.get("cantidad") ?? "").trim() !== "" && !(cantidad >= 1) ? "Pon al menos 1 pieza." : "")
       if (!(ancho > 0 && largo > 0 && cantidad > 0) || (pideAlto && !(alto > 0))) {
         setVivo(null)
         return
@@ -322,6 +325,19 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
       className="bg-white border border-[#E7E4DC] rounded-[14px] p-6 flex flex-col gap-4"
     >
       <p className="m-0 text-[15px] font-bold text-[#1B1B18]"><T>Calcula tu precio de</T> <T>{tituloServicio}</T></p>
+      {/* WhatsApp también arriba: abajo se movía cuando aparecía el precio en vivo
+          y el toque caía en otro lado (ronda 4, Gaby) */}
+      <a
+        href={mensajeWhatsApp()}
+        onClick={(e) => {
+          e.currentTarget.href = mensajeWhatsApp()
+        }}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="-mt-2 inline-flex min-h-[40px] items-center self-start text-[13.5px] font-semibold text-[#137A3D] underline"
+      >
+        <T>¿Prefieres WhatsApp? Escríbenos con tus medidas</T>
+      </a>
 
       <div className="flex flex-col gap-2 rounded-[10px] border border-dashed border-[#C9C4B8] bg-[#FAF9F6] p-3">
         <div className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
@@ -332,7 +348,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
             onChange={(e) => elegirArchivo(e.target.files?.[0])}
           />
         </div>
-        <span className="text-[12px] text-[#6B6A63]"><T>DXF, SVG, STL, OBJ o STEP (lámina con dobleces). Se lee en tu navegador: no se sube ni se guarda.</T></span>
+        <span className="text-[12px] text-[#6B6A63]"><T>DXF, SVG, STL, OBJ o STEP (lámina con dobleces). Se lee en tu navegador: no se sube ni se guarda.</T> <T>¿Plano en PDF o DWG? Captura las medidas y súbelo al pedir precio formal.</T></span>
         {pieza && (
           <>
             <VisorCad geo={pieza.geo} alto={260} />
@@ -403,7 +419,8 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
 
       <label className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
         <T>Cantidad de piezas</T>
-        <input name="cantidad" type="number" min={1} step="1" defaultValue={1} required className="border border-[#E7E4DC] rounded-[8px] px-3 py-2.5 text-[14px]" />
+        <input name="cantidad" type="number" min={1} step="1" defaultValue={1} required aria-invalid={avisoCantidad ? true : undefined} className="border border-[#E7E4DC] rounded-[8px] px-3 py-2.5 text-[14px]" />
+        {avisoCantidad && <span className="text-[12.5px] text-[#B34D07]" role="alert"><T>{avisoCantidad}</T></span>}
       </label>
 
       <PanelPrecioVivo p={vivo} calculando={calculandoVivo} hojas={hojas} />

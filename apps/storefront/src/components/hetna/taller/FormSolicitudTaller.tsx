@@ -39,6 +39,7 @@ import { subirArchivo } from "@/lib/subir-archivo"
 import { DIAS_CONSERVACION_ARCHIVOS, DIAS_SOLICITUD_ABIERTA, PLAZO_PRIMERA_RESPUESTA } from "@/lib/hetna/promesas"
 import { SERVICIOS_SOLICITUD } from "@/lib/trabajos/servicios"
 import { claveDe } from "@/lib/hetna/formulario-guardado"
+import { descripcionConProceso, textoFactura } from "@/lib/cotizador/solicitud-texto"
 import { useFormularioDomGuardado, useFormularioGuardado } from "@/lib/hetna/useFormularioGuardado"
 
 const SERVICIOS = SERVICIOS_SOLICITUD
@@ -132,7 +133,10 @@ export default function FormSolicitudTaller({
   descripcionInicial,
   prellenado,
   alEnviar,
+  etiquetaServicio,
 }: {
+  /** Cómo se ve el servicio en el resumen cuando el valor de la lista es más general (láser de fibra → "Corte láser"). */
+  etiquetaServicio?: string
   taller?: string
   nombreTaller?: string
   servicioInicial?: string
@@ -147,6 +151,10 @@ export default function FormSolicitudTaller({
   const [mensaje, setMensaje] = useState("")
   const [folio, setFolio] = useState("")
   const [eligeHetna, setEligeHetna] = useState(false)
+  // Factura sin sesión (ronda 4, Raúl): cada taller emite su CFDI; los datos van en el comentario
+  const [facturaInvitado, setFacturaInvitado] = useState(false)
+  // La fecha se muestra en dd/mm/aaaa aunque el navegador esté en inglés (ronda 4, Carmen)
+  const [fechaTexto, setFechaTexto] = useState("")
   // Alta rápida con número de afiliado: sólo se ofrece sin sesión
   const [conSesion, setConSesion] = useState(true)
   // Desmarcada: el formulario promete "Sin registro"; quien quiere la cuenta la marca.
@@ -429,7 +437,7 @@ export default function FormSolicitudTaller({
       material: v("material"),
       cantidad: v("cantidad"),
       fecha: v("fecha"),
-      descripcion: v("descripcion"),
+      descripcion: facturaInvitado && !conSesion ? `${v("descripcion")}\n\n${textoFactura(v("rfc"), v("razon_social"))}`.slice(0, 3000) : v("descripcion"),
       archivo_url: v("archivo_url"),
       sitio_web: v("sitio_web"),
       // Licitaciones 3.0: privacidad y modalidad (PrivacidadSolicitud)
@@ -556,7 +564,7 @@ export default function FormSolicitudTaller({
         {!verTipos && necesidad ? (
           <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-[#40403A]">
             <span className="rounded-lg bg-[#FDEEE1] px-3 py-1.5 font-semibold text-[#142033]"><T>{necesidad}</T></span>
-            {servicioInicial && <span className="text-[#6B675C]"><T>· Servicio:</T> <T>{servicioInicial}</T></span>}
+            {servicioInicial && <span className="text-[#6B675C]"><T>· Servicio:</T> <T>{etiquetaServicio || servicioInicial}</T></span>}
             <button type="button" onClick={() => setVerTipos(true)} className="font-semibold text-[#C2560A] underline">
               <T>Cambiar</T>
             </button>
@@ -751,6 +759,12 @@ export default function FormSolicitudTaller({
               id="servicio"
               name="servicio"
               className={CAMPO}
+              // El comentario que escribió el estimado sigue al proceso elegido
+              // (ronda 4: decía "en Router CNC" con Maquinado elegido)
+              onChange={(e) => {
+                const desc = document.getElementById("descripcion") as HTMLTextAreaElement | null
+                if (desc) desc.value = descripcionConProceso(desc.value, e.target.value)
+              }}
               defaultValue={servicioInicial && SERVICIOS.includes(servicioInicial) ? servicioInicial : prellenado?.proceso && SERVICIOS.includes(prellenado.proceso) ? prellenado.proceso : ""}
             >
               <option value="">No sé, que me recomienden</option>
@@ -788,7 +802,18 @@ export default function FormSolicitudTaller({
               </div>
               <div>
                 <label className={ETIQUETA} htmlFor="fecha"><T>¿Para cuándo lo necesitas?</T></label>
-                <input id="fecha" name="fecha" type="date" className={CAMPO} />
+                <input
+                  id="fecha"
+                  name="fecha"
+                  type="date"
+                  lang="es-MX"
+                  className={CAMPO}
+                  onChange={(e) => {
+                    const [a, m, d] = e.target.value.split("-")
+                    setFechaTexto(a && m && d ? `${d}/${m}/${a}` : "")
+                  }}
+                />
+                {fechaTexto && <span className="mt-1 block text-xs text-[#6B675C]"><T>Elegiste el</T> {fechaTexto} <T>(día/mes/año)</T></span>}
               </div>
               <div>
                 <label className={ETIQUETA} htmlFor="frecuencia"><T>¿Cada cuánto lo necesitas?</T></label>
@@ -836,6 +861,29 @@ export default function FormSolicitudTaller({
                 <label className={ETIQUETA} htmlFor="orden_compra"><T>Orden de compra (opcional)</T></label>
                 <input id="orden_compra" name="orden_compra" className={CAMPO} maxLength={60} placeholder="Ej. OC-2026-0154" />
               </div>
+              {!conSesion && (
+                <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3">
+                  <label className="flex items-start gap-2 text-sm text-[#40403A]">
+                    <input type="checkbox" checked={facturaInvitado} onChange={(e) => setFacturaInvitado(e.target.checked)} className="mt-1 accent-[#C2560A]" />
+                    <span>
+                      <b className="text-[#142033]"><T>Necesito factura (CFDI)</T></b>{" "}
+                      <T>La emite el taller que haga tu trabajo; así cotiza con IVA.</T>
+                    </span>
+                  </label>
+                  {facturaInvitado && (
+                    <div className="mt-2 grid gap-3 pl-6 sm:grid-cols-2">
+                      <div>
+                        <label className={ETIQUETA} htmlFor="rfc"><T>RFC (opcional)</T></label>
+                        <input id="rfc" name="rfc" className={CAMPO} maxLength={13} autoComplete="off" placeholder="XAXX010101000" />
+                      </div>
+                      <div>
+                        <label className={ETIQUETA} htmlFor="razon_social"><T>Razón social (opcional)</T></label>
+                        <input id="razon_social" name="razon_social" className={CAMPO} maxLength={160} autoComplete="organization" />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
               {conSesion && (
                 <div className="flex items-end">
                   <label className="flex items-start gap-2 text-sm text-[#40403A]">
@@ -843,6 +891,7 @@ export default function FormSolicitudTaller({
                     <span>
                       <T>Necesito factura (CFDI) con los datos de</T><T>{" "}</T>
                       <a href="/mx/user/empresa" target="_blank" className="font-semibold text-[#C2560A] underline"><T>Mi empresa</T></a>
+                      <T>. La emite el taller que haga tu trabajo.</T>
                     </span>
                   </label>
                 </div>

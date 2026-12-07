@@ -27,6 +27,9 @@ export const HOJA_ESTANDAR = { largo: 2440, ancho: 1220 }
 // (estimador.ts y, en el backend, estimador-referencia.ts): antes el texto
 // "caben X por hoja" usaba 10/15 mm y el precio 6/10 mm, y no cuadraban.
 export const SEPARACION_HOJA = { sep: 6, orilla: 10 }
+/** Lo que el texto "Caben N por hoja" deja libre, dicho al cliente. */
+export const MARGEN_TEXTO = `dejando ${SEPARACION_HOJA.orilla / 10} cm de orilla y ${SEPARACION_HOJA.sep} mm entre piezas para la herramienta`
+
 export const SEPARACION: Record<string, { sep: number; orilla: number }> = {
   laser_co2: SEPARACION_HOJA,
   router: SEPARACION_HOJA,
@@ -80,5 +83,6 @@ export function textoHojas(r: ResultadoHojas): string {
   // Sin "caben 1": la pieza no cabe y se hace en secciones unidas (ronda 3, dic 2026)
   if (!r.cabe) return `La pieza es más grande que la hoja de ${medida}: se hace en secciones unidas o en material de mayor formato`
   const h = r.hojas === 1 ? "1 hoja" : `${r.hojas} hojas`
-  return `Caben ${r.porHoja} por hoja de ${medida} · tu pedido usa ${h} (${r.aprovechamientoPct}% aprovechado${r.sobranEnUltima ? `, ${r.sobranEnUltima === 1 ? "queda 1 lugar libre" : `quedan ${r.sobranEnUltima} lugares libres`} en la última` : ""})`
+  // "Caben 9" cuando a ojo caben 12 (ronda 4, Fernando): se explica el margen
+  return `Caben ${r.porHoja} por hoja de ${medida} (${MARGEN_TEXTO}) · tu pedido usa ${h} (${r.aprovechamientoPct}% aprovechado${r.sobranEnUltima ? `, ${r.sobranEnUltima === 1 ? "queda 1 lugar libre" : `quedan ${r.sobranEnUltima} lugares libres`} en la última` : ""})`
 }
