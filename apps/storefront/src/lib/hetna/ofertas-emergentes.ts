@@ -36,7 +36,9 @@ export const OFERTAS: Oferta[] = [
     // Sólo donde el visitante es un taller (calculadora de costos). En las
     // herramientas gratis (CAM, G-code, programas) la usa cualquiera y la
     // ventana estorbaba (prueba 2 con 20 celulares, dic 2026).
-    rutas: /^\/(calculadora-cnc|cotizador)(\/|$)/,
+    // Ronda 6 (dic 2026): en /calculadora-cnc salía a media captura y se
+    // tragaba el toque de la máquina; ahí ya no sale (ver NUNCA).
+    rutas: /^\/cotizador(\/|$)/,
     etiqueta: "Para talleres CNC",
     titulo: "Prueba el Cotizador 14 días gratis",
     texto: "Mete tus costos una vez y cada cotización sale en 2 minutos, en PDF con tu logo y lista para mandar por WhatsApp.",
@@ -46,7 +48,9 @@ export const OFERTAS: Oferta[] = [
   },
   {
     clave: "estudio3d",
-    rutas: /^\/disenar(\/|$)/,
+    // Ronda 6: en /disenar tapaba los chips (Letreros, Cajas) y no abría la
+    // herramienta. Las herramientas no llevan ventana (ver NUNCA).
+    rutas: /^\/(escaneos|modelos-3d)(\/|$)/,
     etiqueta: "HETNA 3D Studio",
     titulo: "De una foto a un modelo 3D",
     texto: "Sube la foto de una figura o pieza y la IA arma el modelo en 3 a 5 minutos, listo en STL para imprimir o maquinar.",
@@ -94,6 +98,8 @@ const NUNCA = new RegExp(
       "ayuda", "preguntas-frecuentes", "faq", "contacto", "devoluciones", "envios", "formas-de-pago",
       "aviso-de-privacidad", "privacidad", "terminos", "quienes-somos", "reclamaciones", "rastrear",
       "licencias-disenos",
+      // Herramientas: quien está capturando no debe ver una ventana encima (ronda 6).
+      "calculadora-cnc", "cotizar", "disenar", "cam(/|$)", "herramientas-cnc",
     ].join("|") +
     ")"
 )
