@@ -146,7 +146,7 @@ export function useMesaEscena({
     }
     verRef.current = ver
     // se encuadra al abrir y al cambiar de cama; al cambiar la pieza, la cámara se queda
-    const idCama = `${cama.id}:${cama.x}x${cama.y}`
+    const idCama = `${cama.id}:${cama.x}x${cama.y}x${cama.z}`
     if (encuadrar && encuadreRef.current !== idCama) {
       encuadreRef.current = idCama
       ver("iso")

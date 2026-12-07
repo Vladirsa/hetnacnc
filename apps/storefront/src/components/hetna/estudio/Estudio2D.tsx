@@ -27,8 +27,8 @@ import { BotonesCam } from "@/components/hetna/generador/BotonesCam"
 import { useTemaClaro, useTinta } from "@/lib/hetna/tema-estudio"
 import { ReglaMm } from "@/components/hetna/estudio/ReglaMm"
 import { SelectorCama } from "@/components/hetna/estudio3d/SelectorCama"
-import { cabePlano, camasDe, useCamaElegida } from "@/lib/hetna/cama-elegida"
-import { CAMAS } from "@/lib/hetna/mesa-3d"
+import { cabePlano, camaPara, useCamaElegida } from "@/lib/hetna/cama-elegida"
+import { CAMAS_PLANAS } from "@/lib/hetna/mesa-3d"
 
 // marcar: línea de guía que se raya (no se corta), p. ej. dónde va la capa de arriba en el mapa topográfico
 const COLORES: Record<string, string> = { corte: "#FF7A2E", grabado: "#5FA8F5", interior: "#FFB067", doblez: "#5FA8F5", marcar: "#9BE3B8", hoja: "#3A4658", guia: "#3A4658", texto: "#9BE3B8" }
@@ -299,9 +299,7 @@ export function Estudio2D({
   const elegida = useCamaElegida()
   const cama2D = useMemo(() => {
     if (!medidas) return null
-    const planas = CAMAS.filter((c) => c.id === "laser" || c.id === "cnc")
-    const auto = planas.find((c) => cabePlano(c, ancho, alto)) ?? planas[planas.length - 1]
-    const cama = elegida.id === "auto" ? auto : camasDe(elegida).find((c) => c.id === elegida.id) ?? auto
+    const { cama, auto } = camaPara(elegida, { x: ancho, y: alto, z: 0 }, CAMAS_PLANAS)
     return { auto, cabe: cabePlano(cama, ancho, alto) }
   }, [medidas, ancho, alto, elegida])
 

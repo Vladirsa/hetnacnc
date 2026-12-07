@@ -79,11 +79,24 @@ export function GeneradorPartir3D() {
   const [cargando, setCargando] = useState("")
   const [impresora, setImpresora] = useState(0)
   const [cama, setCama] = useState(["220", "220", "250"])
+  // la cama escrita a mano se guarda al dejar de teclear y si es válida (no "25" a medio escribir "250")
+  const tecleada = useRef(false)
+  useEffect(() => {
+    if (!tecleada.current) return
+    const [x, y, z] = cama.map(numero)
+    if (![x, y, z].every((v) => v >= 30 && v <= 2000)) return
+    const t = setTimeout(() => {
+      tecleada.current = false
+      ponerCamaPropia(x, y, z)
+    }, 800)
+    return () => clearTimeout(t)
+  }, [cama])
   // la impresora que ya eligió (aquí o en otro visor) se carga al abrir; la que elija aquí queda
   // como "Tu máquina" en todos los visores 2D y 3D
   useEffect(() => {
     const p = camaGuardada().propia
-    if (!p) return
+    // (sólo si es una cama que este formulario acepta)
+    if (!p || ![p.x, p.y, p.z].every((v) => v >= 30 && v <= 2000)) return
     const i = IMPRESORAS.findIndex((m) => m.cama[0] === p.x && m.cama[1] === p.y && m.cama[2] === p.z)
     setImpresora(i >= 0 ? i : IMPRESORAS.length)
     setCama([p.x, p.y, p.z].map(String))
@@ -321,8 +334,7 @@ export function GeneradorPartir3D() {
                         setImpresora(IMPRESORAS.length)
                         const nueva = cama.map((x, j) => (j === i ? v : x))
                         setCama(nueva)
-                        const [cx, cy, cz] = nueva.map(numero)
-                        ponerCamaPropia(cx, cy, cz)
+                        tecleada.current = true
                       }} />)}
                 </div>
                 <button type="button" disabled={!camaOk} onClick={() => repartir()} className="self-start text-[13px] font-semibold text-[#C2560A] hover:underline disabled:opacity-50">

@@ -4,7 +4,7 @@
 // "Partir modelo" al elegir la impresora).
 import { useSyncExternalStore } from "react"
 
-import { CAMAS, type Cama, cabe, camaAuto, girar } from "./mesa-3d"
+import { CAMAS, type Cama, cabe, girar } from "./mesa-3d"
 
 const CLAVE = "hetna-cama"
 const AVISO = "hetna-cama"
@@ -14,7 +14,8 @@ export type CamaElegida = { id: string; propia: Cama | null }
 const INICIAL: CamaElegida = { id: "auto", propia: null }
 let actual: CamaElegida | null = null
 
-const medida = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 10 && n <= 5000
+// (de 30 mm, como pide Partir modelo, a 5 m: más que la CNC más grande)
+const medida = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n >= 30 && n <= 5000
 
 function leer(): CamaElegida {
   if (actual) return actual
@@ -81,9 +82,11 @@ export function ponerCamaPropia(x: number, y: number, z: number) {
 // Las camas para el selector: la propia primero (si hay) y luego las comunes
 export const camasDe = (e: CamaElegida): Cama[] => (e.propia ? [e.propia, ...CAMAS] : CAMAS)
 
-// La cama que toca para una pieza: la elegida, o la automática
-export function camaPara(e: CamaElegida, medidas: { x: number; y: number; z: number }): { cama: Cama; auto: Cama } {
-  const auto = camaAuto(medidas)
+// La cama que toca para una pieza: la elegida, o la automática (la más chica de `candidatas` donde
+// cabe, como viene o girada; si no cabe en ninguna, la más grande)
+export function camaPara(e: CamaElegida, medidas: { x: number; y: number; z: number }, candidatas: Cama[] = CAMAS): { cama: Cama; auto: Cama } {
+  const lista = candidatas.length ? candidatas : CAMAS
+  const auto = lista.find((c) => cabe(c, medidas) || cabe(c, girar(medidas))) ?? lista[lista.length - 1]
   const cama = e.id === "auto" ? auto : camasDe(e).find((c) => c.id === e.id) ?? auto
   return { cama, auto }
 }
