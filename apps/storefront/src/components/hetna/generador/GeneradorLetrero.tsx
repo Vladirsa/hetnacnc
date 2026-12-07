@@ -137,6 +137,8 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
   const [barreno, setBarreno] = useState("5")
   const [maquina, setMaquina] = useState<"laser" | "router">("router")
   const [fresa, setFresa] = useState("3.175")
+  // Ronda 9 (Ana): el precio usaba MDF sin decirlo ni dejar elegir el espesor
+  const [espesor, setEspesor] = useState("6")
   // Texto, tipografía, modo placa y medidas se conservan al recargar o volver
   // del cotizador (ronda 5: a Ana se le regresaba al ejemplo). La tipografía
   // propia (archivo) no se guarda.
@@ -144,7 +146,7 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
     texto: [texto, setTexto], fuenteId: [fuenteId, setFuenteId], tipo: [tipo, setTipo], alto: [alto, setAlto],
     espaciado: [espaciado, setEspaciado], interlineado: [interlineado, setInterlineado], alineacion: [alineacion, setAlineacion],
     conBarra: [conBarra, setConBarra], barra: [barra, setBarra], margen: [margen, setMargen], radio: [radio, setRadio],
-    barreno: [barreno, setBarreno], maquina: [maquina, setMaquina], fresa: [fresa, setFresa],
+    barreno: [barreno, setBarreno], maquina: [maquina, setMaquina], fresa: [fresa, setFresa], espesor: [espesor, setEspesor],
   })
   const [res, setRes] = useState<Letrero | null>(null)
   const [calculando, setCalculando] = useState(false)
@@ -248,6 +250,14 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
             <span className="text-[12px] text-[#6B6A63]"><T>Usa Enter para hacer otro renglón.</T></span>
           </label>
           <div className="flex flex-col gap-2">
+            <span className="text-[13px] font-semibold text-[#1B1B18]"><T>Tipo de letrero</T></span>
+            <div className="flex flex-wrap gap-2">
+              <Opcion activa={tipo === "recorte"} onClick={() => setTipo("recorte")}><T>Letras recortadas</T></Opcion>
+              <Opcion activa={tipo === "placa"} onClick={() => setTipo("placa")}><T>Placa con texto grabado</T></Opcion>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2">
             <span className="text-[13px] font-semibold text-[#1B1B18]"><T>Máquina</T></span>
             {/* arriba: los avisos de fresa sólo aplican al router (ronda 5, Paola con láser) */}
             <div className="flex flex-wrap gap-2">
@@ -266,6 +276,15 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
                 <Campo etiqueta="Diámetro de la fresa" valor={fresa} cambiar={setFresa} />
               </>
             )}
+          </div>
+          <div className="flex flex-col gap-2">
+            <span className="text-[13px] font-semibold text-[#1B1B18]"><T>Material (MDF)</T></span>
+            <div className="flex flex-wrap gap-2">
+              {["3", "6", "9", "15"].map((mm) => (
+                <Opcion key={mm} activa={espesor === mm} onClick={() => setEspesor(mm)}>{`MDF ${mm} mm`}</Opcion>
+              ))}
+            </div>
+            <span className="text-[12px] text-[#6B6A63]"><T>El precio de referencia se calcula en este material; en la solicitud puedes pedir acrílico u otro.</T></span>
           </div>
           <ListaNombresZip
             prefijo="letreros-hetna"
@@ -307,14 +326,6 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
               <Tr>{propia ? `Usando tu tipografía: ${propia.nombre} (cambiar)` : "Usar mi propia tipografía (TTF, OTF o WOFF)"}</Tr>
             </button>
             <input ref={archivoRef} type="file" accept=".ttf,.otf,.woff" className="hidden" onChange={(e) => subirFuente(e.target.files?.[0])} />
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <span className="text-[13px] font-semibold text-[#1B1B18]"><T>Tipo de letrero</T></span>
-            <div className="flex flex-wrap gap-2">
-              <Opcion activa={tipo === "recorte"} onClick={() => setTipo("recorte")}><T>Letras recortadas</T></Opcion>
-              <Opcion activa={tipo === "placa"} onClick={() => setTipo("placa")}><T>Placa con texto grabado</T></Opcion>
-            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
@@ -393,7 +404,7 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
         {/* Precio y descargas DEBAJO del editor en el celular (ronda 5, Paola y Ana:
             había que bajar mucho para encontrar dónde escribir) */}
         <section className="order-3 lg:order-none lg:col-start-2 flex flex-col gap-4 min-w-0">
-          <p className="m-0 text-[12.5px] text-[#6B6A63]"><T>Bajar el archivo: gratis con tu cuenta · no gasta créditos.</T></p>
+          <p className="m-0 text-[12.5px] text-[#6B6A63]"><T>Bajar el archivo: gratis, sin cuenta · no gasta créditos.</T></p>
           {res && listo && (
             <>
               {/* Barra delgada de precio (como en el Studio de cajas, 23 nov 2026): la tarjeta grande ocupaba media columna */}
@@ -405,6 +416,7 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
                   pieza={tipo === "placa" ? `Placa con texto grabado "${texto.split("\n")[0].slice(0, 40)}"` : `Letrero "${texto.split("\n")[0].slice(0, 40)}"`}
                   medidas={`${r1(res.ancho)} × ${r1(res.alto)} mm`}
                   maquina={maquina}
+                  espesorMm={Number(espesor) || 6}
                   trabajo={tipo === "placa" ? "Lleva corte del contorno (capa PLACA) y grabado de las letras (capa GRABADO), no sólo corte." : undefined}
                   proceso={tipo === "placa" ? "Grabado" : maquina === "router" ? "Corte CNC" : "Corte láser"}
                 />

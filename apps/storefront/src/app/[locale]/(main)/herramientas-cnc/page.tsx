@@ -226,6 +226,29 @@ export default function HerramientasCnc() {
         </div>
       </section>
 
+      {/* Generadores gratis (ronda 9, Elena: aquí no aparecían cajas, letreros, llaveros…) */}
+      <section className="px-4 py-12 lg:px-10">
+        <div className="mx-auto max-w-[1180px]">
+          <span className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-[#B34D07]"><TS>Generadores gratis · sin cuenta</TS></span>
+          <h2 className="m-0 mt-2 text-[26px] font-extrabold leading-tight text-[#1B1B18] lg:text-[32px]"><TS>Diseña y baja el archivo listo para cortar</TS></h2>
+          <p className="m-0 mt-2 max-w-[640px] text-[15px] leading-relaxed text-[#5B5A54]"><TS>DXF, SVG o PDF gratis y sin crear cuenta.</TS></p>
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {[
+              ["Cajas con juntas", "/disenar/caja-con-juntas"],
+              ["Letreros", "/disenar/letreros"],
+              ["Llaveros y placas", "/disenar/llaveros"],
+              ["Patrones y mandalas", "/disenar/patrones-radiales"],
+              ["Adornos", "/disenar/adornos-apellido"],
+              ["Ver todos", "/disenar"],
+            ].map(([t, h]) => (
+              <LocalizedClientLink key={h} href={h} className="flex min-h-[56px] items-center justify-center rounded-[12px] border border-[#E4E1D8] bg-white px-3 py-3 text-center text-[14.5px] font-bold text-[#1B1B18] hover:border-[#C2560A]">
+                <TS>{t}</TS>
+              </LocalizedClientLink>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* 2. Cotizador */}
       <section
         id="cotizador"
