@@ -24,6 +24,7 @@ const ETIQUETA: Record<Sugerencia["tipo"], string> = {
   servicio: "Fabricación",
   guia: "Guía",
   herramienta: "Herramienta",
+  ayuda: "Ayuda",
 }
 
 export const NavbarSearch = ({ className }: Props) => {

@@ -71,19 +71,24 @@ const ORDENES: [string, string][] = [
   ["price_desc", "Precio: mayor a menor"],
 ]
 
-export function OrdenarExplorar({ valor }: { valor: string }) {
+// Ronda 4 (dic 2026): con búsqueda, la lista ya va por relevancia, pero el
+// selector decía "Más recientes". Ahora con búsqueda hay opción "Relevancia"
+// (la de entrada) y elegir "Más recientes" se guarda en la dirección.
+export function OrdenarExplorar({ valor, conBusqueda = false }: { valor: string; conBusqueda?: boolean }) {
   const router = useRouter()
   const pathname = usePathname()
   const sp = useSearchParams()
+  const opciones: [string, string][] = conBusqueda ? [["relevancia", "Relevancia"], ...ORDENES] : ORDENES
+  const porDefecto = conBusqueda ? "relevancia" : "created_at"
   return (
     <label className="flex items-center gap-2 text-[13px] text-[#40403A]">
       <span className="hidden sm:inline"><T>Ordenar:</T></span>
       <select
-        value={valor}
+        value={valor || porDefecto}
         onChange={(e) => {
           const out = new URLSearchParams(sp.toString())
           out.delete("page")
-          if (e.target.value === "created_at") out.delete("sortBy")
+          if (e.target.value === porDefecto) out.delete("sortBy")
           else out.set("sortBy", e.target.value)
           const q = out.toString()
           router.push(q ? `${pathname}?${q}` : pathname, { scroll: false })
@@ -91,7 +96,7 @@ export function OrdenarExplorar({ valor }: { valor: string }) {
         className="h-9 rounded-lg border border-[#D4D9DF] bg-white px-2.5 text-[13px] font-semibold text-[#1E2329]"
         aria-label="Ordenar"
       >
-        {ORDENES.map(([v, t]) => (
+        {opciones.map(([v, t]) => (
           <option key={v} value={v}>
             {t}
           </option>

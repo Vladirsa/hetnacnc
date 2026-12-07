@@ -79,6 +79,9 @@ export type ProductoTienda = {
   categoria: ClaveCategoria
   /** MXN con IVA. 0 = gratis. null = sin precio en línea */
   precio: number | null
+  /** Tipo, etiquetas y categorías: para que el buscador de /tienda encuentre
+   * lo mismo que la búsqueda principal (ronda 4, dic 2026) */
+  etiquetas?: string
 }
 
 export type CategoriaTienda = DefCategoria & {
@@ -142,6 +145,10 @@ async function leerProductos(countryCode: string): Promise<{ productos: Producto
         imagen: p.thumbnail || null,
         categoria: categoriaDe(p),
         precio: precioDe(p),
+        etiquetas: [p.type?.value, ...(p.tags || []).map((t: any) => t?.value), ...(p.categories || []).map((c: any) => c?.name)]
+          .filter(Boolean)
+          .join(" ")
+          .slice(0, 300),
       })
     }
     if (!r.nextPage) break

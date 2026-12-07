@@ -64,3 +64,40 @@ test("prueba 3: ayuda y sinónimos en inglés", () => {
   assert.ok(hrefs("precio plan cotizador taller").includes("/servicios/cotizador-cnc"), "planes")
   assert.ok(hrefs("devoluciones").includes("/devoluciones"), "devoluciones")
 })
+
+test("ronda 4: relevancia mínima con varias palabras", () => {
+  const t = terminos("letrero acrílico con luz")
+  const lista = [
+    { id: "calavera", titulo: "Calavera con huesos cruzados", etiquetas: "SVG", desc: "Ideal para cortar en acrílico" },
+    { id: "cruz", titulo: "Cruz ornamental de lazos", etiquetas: "acrílico", desc: "" },
+    { id: "letrero", titulo: "Letrero LED de acrílico", etiquetas: "", desc: "" },
+  ]
+  const punt = (x: (typeof lista)[number]) =>
+    puntaje([{ texto: x.titulo, peso: 3 }, { texto: x.etiquetas, peso: 2 }, { texto: x.desc, peso: 1 }], t)
+  assert.deepEqual(relevantes(lista, t, punt).map((x) => x.id), ["letrero"])
+  // Sin el letrero, lo suelto no sale: mejor 0 con salida a cotizar
+  assert.deepEqual(relevantes(lista.slice(0, 2), t, punt), [])
+  // Sinónimos de letrero y de luz
+  assert.ok(coincide("Anuncio luminoso para negocio", "letrero con luz"))
+  assert.ok(coincide("Señalética de acrílico", "letrero acrilico"))
+})
+
+test("ronda 4: ayuda para contacto, devoluciones y factura", () => {
+  const primero = (q: string) => paginasPara(q)[0]?.href
+  assert.equal(primero("como devuelvo mi pedido"), "/devoluciones")
+  assert.equal(primero("devolucion"), "/devoluciones")
+  assert.ok(!paginasPara("como devuelvo mi pedido").some((p) => p.href === "/rastrear"))
+  assert.ok(paginasPara("hablar con una persona").some((p) => p.href === "/contacto"))
+  assert.ok(paginasPara("contacto").some((p) => p.href === "/contacto"))
+  assert.equal(primero("factura"), "/contacto?tema=factura")
+})
+
+test("ronda 4: enlace a cotizar desde la búsqueda", async () => {
+  const { enlaceCotizar } = await import("./busqueda")
+  const u = new URL(`https://x${enlaceCotizar("letrero acrílico con luz")}`)
+  assert.equal(u.pathname, "/cotizar")
+  assert.equal(u.searchParams.get("descripcion"), "letrero acrílico con luz")
+  assert.equal(u.searchParams.get("servicio"), "Corte láser")
+  assert.equal(new URL(`https://x${enlaceCotizar("mueble de mdf")}`).searchParams.get("servicio"), "Corte CNC")
+  assert.equal(enlaceCotizar(""), "/cotizar")
+})

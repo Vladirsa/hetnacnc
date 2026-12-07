@@ -10,7 +10,7 @@ import ProductListingNoResultsView from "@/components/molecules/ProductListingNo
 import { paraTarjeta } from "@/lib/helpers/tarjeta-producto"
 import { nombreTipoMaquina, type Taller } from "@/lib/hetna/talleres"
 import { estadoMx } from "@/lib/hetna/directorio"
-import { paginasPara, type PaginaBuscada } from "@/lib/hetna/busqueda"
+import { enlaceCotizar, paginasPara, type PaginaBuscada } from "@/lib/hetna/busqueda"
 import { PESTANAS, aPestana, conOpcion, sinFiltros, type Grupo, type ResultadoExplorar } from "@/lib/hetna/explorar"
 
 import { OrdenarExplorar, PanelFiltros } from "./PanelFiltros"
@@ -131,6 +131,26 @@ function TarjetaTaller({ t }: { t: Taller }) {
   )
 }
 
+// Ronda 4 (dic 2026): con resultados no había salida a "pedirlo a la medida"
+// (sólo en el estado vacío de la pestaña A tu medida). Luis buscó un letrero
+// y sólo vio diseños; ahora siempre hay un camino al Cotizador con lo buscado.
+function TarjetaAMedida({ query }: { query: string }) {
+  return (
+    <LocalizedClientLink
+      href={enlaceCotizar(query)}
+      className="mb-4 flex min-h-[56px] items-center gap-3 rounded-xl border border-[#F2C9A6] bg-[#FFF7F0] px-4 py-3 hover:border-[#C2560A]"
+      data-testid="busqueda-a-medida"
+    >
+      <span aria-hidden className="text-[22px]">📐</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-extrabold leading-snug text-[#142033]"><TS>¿Lo quieres a tu medida? Cotiza en 2 minutos</TS></span>
+        <span className="block text-[13px] leading-snug text-[#6B6A63]"><TS>Escribe las medidas y el material, y ve un precio aproximado al instante. Sin cuenta.</TS></span>
+      </span>
+      <span aria-hidden className="shrink-0 text-[15px] font-bold text-[#B34D07]">›</span>
+    </LocalizedClientLink>
+  )
+}
+
 const ETIQUETA_PAGINA: Record<PaginaBuscada["tipo"], string> = { herramienta: "Herramienta", servicio: "Servicio", ayuda: "Ayuda" }
 
 // Herramientas, servicios y páginas de ayuda que responden a la búsqueda
@@ -221,9 +241,13 @@ export function Explorar({
       {query && <PaginasEncontradas paginas={paginasPara(query)} />}
 
       {/* Pestañas: se deslizan de lado en celular */}
+      {/* Ronda 4 (dic 2026): "A tu medida" quedaba cortada en el celular sin
+          señal de que había más. Con búsqueda se esconden las pestañas en 0
+          (salvo la activa) y un desvanecido a la derecha indica que se desliza. */}
+      <div className="relative">
       <nav aria-label="Qué buscas" className="-mx-4 mt-5 overflow-x-auto border-b border-[#E2E5E9] px-4 sm:mx-0 sm:px-0">
-        <ul className="flex min-w-max gap-6 sm:gap-8">
-          {PESTANAS.map((p) => {
+        <ul className="flex min-w-max gap-5 pr-8 sm:gap-8 sm:pr-0">
+          {PESTANAS.filter((p) => !query || p.id === "todo" || p.id === r.pestana || r.totales[p.id] > 0).map((p) => {
             const activa = p.id === r.pestana
             return (
               <li key={p.id}>
@@ -243,6 +267,8 @@ export function Explorar({
           })}
         </ul>
       </nav>
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 -right-4 w-10 bg-gradient-to-l from-white to-transparent sm:hidden" />
+      </div>
 
       {/* Atajos: categorías (o tipos de máquina en Talleres) */}
       {r.chips.length > 1 || r.chips.some((c) => c.activa) ? (
@@ -315,7 +341,7 @@ export function Explorar({
             </span>
             {r.pestana !== "talleres" && (
               <div className="ml-auto">
-                <OrdenarExplorar valor={sp.get("sortBy") || "created_at"} />
+                <OrdenarExplorar valor={sp.get("sortBy") || ""} conBusqueda={Boolean(query)} />
               </div>
             )}
           </div>
@@ -338,6 +364,8 @@ export function Explorar({
               </p>
             )
           ) : r.productos.length ? (
+            <>
+            {query && <TarjetaAMedida query={query} />}
             <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
               {r.productos.map((p, i) => (
                 <li key={p.id} className="min-w-0">
@@ -345,8 +373,9 @@ export function Explorar({
                 </li>
               ))}
             </ul>
+            </>
           ) : (
-            <ProductListingNoResultsView busqueda={query || undefined} sugerencias={sugerencias} />
+            <ProductListingNoResultsView busqueda={query || undefined} sugerencias={sugerencias} conAyuda={paginasPara(query).length > 0} cotizarHref={query ? enlaceCotizar(query) : undefined} />
           )}
 
           {r.paginas > 1 && <ProductsPagination pages={r.paginas} />}

@@ -37,11 +37,11 @@ const SINONIMOS: string[][] = [
   ["dxf", "svg", "vector", "vectores"],
   ["impresion 3d", "impresora 3d"],
   ["envio", "envios", "paqueteria", "entrega", "shipping", "ship", "delivery"],
-  ["devolucion", "devoluciones", "reembolso", "garantia", "refund", "return", "warranty"],
+  ["devolucion", "devoluciones", "devolver", "devuelvo", "regresar", "reembolso", "garantia", "refund", "return", "warranty"],
   ["pago", "pagos", "formas de pago", "tarjeta", "mercado pago", "paypal", "payment"],
   ["pedido", "pedidos", "rastrear", "rastreo", "orden", "track", "tracking", "order"],
   ["ayuda", "preguntas", "faq", "soporte", "help", "support"],
-  ["contacto", "contactar", "telefono", "whatsapp", "llamar", "contact", "phone"],
+  ["contacto", "contactar", "telefono", "whatsapp", "llamar", "hablar", "persona", "asesor", "humano", "contact", "phone"],
   ["factura", "facturacion", "facturar", "cfdi", "rfc", "invoice", "billing"],
   ["credito", "creditos", "credit", "credits"],
   ["plan", "planes", "precio", "precios", "membresia", "suscripcion", "pricing", "price"],
@@ -49,7 +49,10 @@ const SINONIMOS: string[][] = [
   ["disenar", "diseno", "disenos", "plano", "planos", "design"],
   ["caja", "cajas", "box", "boxes"],
   ["generador", "generator"],
-  ["letrero", "letreros", "anuncio", "sign", "signs"],
+  // Ronda 4 (dic 2026): "letrero acrílico con luz" (Luis)
+  ["letrero", "letreros", "anuncio", "anuncios", "senaletica", "senalizacion", "rotulo", "luminoso", "placa", "sign", "signs", "signage"],
+  ["luz", "led", "leds", "iluminacion", "iluminado", "luminoso", "light", "lighted"],
+  ["decoracion", "decorativo", "decorativa", "decorar", "decor", "decoration"],
   ["grabado", "grabar", "engraving", "engrave"],
   ["regalo", "regalos", "gift", "gifts"],
 ]
@@ -57,7 +60,8 @@ const SINONIMOS: string[][] = [
 // Palabras que no aportan ("una caja de mdf" → "caja", "mdf")
 const VACIAS = new Set([
   "de", "del", "la", "el", "los", "las", "un", "una", "y", "o", "para", "en", "con", "por", "mi", "a", "al", "que", "como",
-  "donde", "esta", "es", "se", "me", "lo", "quiero", "busco", "necesito", "hay",
+  "donde", "esta", "es", "se", "me", "lo", "quiero", "busco", "necesito", "hay", "su", "sus", "mis", "tu", "tus",
+  "algo", "unos", "unas", "puedo", "hacen", "venden", "tienen",
   // inglés (/us)
   "free", "the", "an", "for", "of", "to", "and", "my", "with", "in", "on", "how", "where", "is", "online",
 ])
@@ -126,7 +130,9 @@ export function puntaje(campos: { texto: string; peso: number }[], t: string[][]
  *   consultas de 3 o más);
  * - si no, lo que tenga más palabras en común (nunca 0 si alguna coincide);
  * - y se quitan los que tienen menos de la mitad de los puntos del mejor
- *   (una palabra suelta en la descripción no gana a una en el título).
+ *   (una palabra suelta en la descripción no gana a una en el título);
+ * - con varias palabras, uno con menos de la mitad de ellas necesita tener
+ *   alguna en el título.
  */
 export function relevantes<T>(lista: T[], t: string[][], puntuar: (x: T) => { n: number; puntos: number }): T[] {
   if (!t.length) return lista
@@ -134,7 +140,13 @@ export function relevantes<T>(lista: T[], t: string[][], puntuar: (x: T) => { n:
   if (!con.length) return []
   const maxN = Math.max(...con.map((r) => r.n))
   const minN = maxN === t.length && t.length >= 3 ? maxN - 1 : maxN
-  const quedan = con.filter((r) => r.n >= minN)
+  // Ronda 4 (dic 2026): "letrero acrílico con luz" traía una calavera porque
+  // "acrílico" salía en su descripción. Con varias palabras, un resultado que
+  // tiene menos de la mitad de ellas sólo se queda si al menos una está en el
+  // título (o sea, no es una coincidencia suelta en etiquetas o descripción).
+  const mitad = Math.ceil(t.length / 2)
+  const quedan = con.filter((r) => r.n >= minN && (t.length < 2 || r.n >= mitad || r.puntos >= 3))
+  if (!quedan.length) return []
   const maxP = Math.max(...quedan.map((r) => r.puntos))
   return quedan
     .filter((r) => r.puntos >= maxP / 2)
@@ -153,9 +165,12 @@ const PAGINAS_FIJAS: PaginaBuscada[] = [
   { titulo: "Vender en HETNA", detalle: "Abre tu tienda o registra tu taller", href: "/talleres/unete", tipo: "ayuda", extra: "vender vendedor planes comision" },
   // Prueba 3 (dic 2026): preguntas que la gente escribe en el buscador
   { titulo: "Envíos", detalle: "Costos, tiempos y paqueterías", href: "/servicios/envios-hetna", tipo: "ayuda", extra: "envio cuanto cuesta llega shipping" },
+  // Ronda 4 (dic 2026): "como devuelvo mi pedido" llevaba a Rastrear
+  { titulo: "Devoluciones", detalle: "Cómo devolver un pedido y cuándo te reembolsan", href: "/devoluciones", tipo: "ayuda", extra: "devolver pedido regresar cambio reembolso garantia return refund" },
   { titulo: "Rastrear mi pedido", detalle: "Con tu número de pedido y correo, sin cuenta", href: "/rastrear", tipo: "ayuda", extra: "donde esta mi pedido rastrear track order" },
-  { titulo: "Factura (CFDI)", detalle: "Escríbenos y te decimos cómo pedir tu factura", href: "/contacto?tema=factura", tipo: "ayuda", extra: "factura cfdi facturacion rfc invoice" },
-  { titulo: "Contacto y WhatsApp", detalle: "Teléfono, WhatsApp, correo y horario", href: "/contacto", tipo: "ayuda", extra: "whatsapp telefono contacto contact phone" },
+  // Decisión del dueño (dic 2026): la factura la emite cada taller
+  { titulo: "Factura (CFDI)", detalle: "La emite cada taller que te vende", href: "/contacto?tema=factura", tipo: "ayuda", extra: "factura cfdi facturacion rfc invoice" },
+  { titulo: "Contacto y WhatsApp", detalle: "Habla con una persona: WhatsApp, teléfono y correo", href: "/contacto", tipo: "ayuda", extra: "whatsapp telefono contacto hablar persona asesor contact phone" },
   { titulo: "Comprar créditos", detalle: "Créditos para las herramientas (requiere cuenta)", href: "/user/creditos", tipo: "ayuda", extra: "creditos credits" },
   { titulo: "Planes de la app para talleres", detalle: "Gratis, Taller, Pro e Industrial", href: "/servicios/cotizador-cnc", tipo: "herramienta", extra: "planes precios cotizador taller pricing" },
   { titulo: "Generador de cajas", detalle: "Cajas a tu medida para láser y router", href: "/disenar/cajas", tipo: "herramienta", extra: "caja generador box generator" },
@@ -193,4 +208,30 @@ export function paginasPara(consulta: string, max = 8): PaginaBuscada[] {
       t
     )
   ).slice(0, max)
+}
+
+/**
+ * Ronda 4 (dic 2026): desde cualquier búsqueda, un camino a pedirlo a la
+ * medida. Pasa lo buscado como descripción a /cotizar y, si se nota el
+ * proceso (láser, acrílico, router, plasma, 3D), abre la calculadora en él.
+ * Sólo usa parámetros que /cotizar ya entiende (descripcion, servicio).
+ */
+export function enlaceCotizar(consulta: string): string {
+  const q = consulta.trim().slice(0, 200)
+  const out = new URLSearchParams()
+  if (q) out.set("descripcion", q)
+  const x = ` ${normalizar(q)} `
+  const hay = (...ws: string[]) => ws.some((w) => x.includes(` ${w}`))
+  const servicio = hay("plasma", "oxicorte")
+    ? "Corte plasma"
+    : hay("impresion 3d", "impresora 3d", "3d", "stl", "pla", "petg")
+      ? "Impresión 3D"
+      : hay("laser", "acrilico", "grabado", "grabar", "letrero", "anuncio", "senaletica")
+        ? "Corte láser"
+        : hay("router", "fresadora", "mdf", "triplay", "madera", "melamina")
+          ? "Corte CNC"
+          : ""
+  if (servicio) out.set("servicio", servicio)
+  const s = out.toString()
+  return s ? `/cotizar?${s}` : "/cotizar"
 }

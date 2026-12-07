@@ -236,8 +236,14 @@ function pestanaDe(p: HttpTypes.StoreProduct, deServicios: boolean): Item["pesta
   if (m.producto_creditos_3d === true || m.producto_creditos_3d === "true") return "medida"
   const t = tipoProducto(p as never)
   if (t === "digital") return "disenos"
-  if (deServicios) return "medida"
-  if (t === "a_medida" || t === "servicio") return "medida"
+  if (t === "servicio") return "medida"
+  // Ronda 4 (dic 2026): piezas con precio fijo que se agregan directo al
+  // carrito (adornos, casitas navideñas) salían en "A tu medida" y la pestaña
+  // Productos decía 0. Lo que se compra directo con precio es un producto;
+  // "A tu medida" queda para lo que el taller cotiza.
+  const precio = precioMinimo(p)
+  if (precio !== null && precio > 0) return "productos"
+  if (deServicios || t === "a_medida") return "medida"
   return "productos"
 }
 
