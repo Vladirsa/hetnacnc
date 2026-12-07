@@ -26,7 +26,7 @@ const USOS = [
   ["Diseñador de muebles", `Ver y editar en 3D es gratis con tu cuenta; bajar los archivos cuesta 1 crédito por cada ${PIEZAS_POR_CREDITO_DESCARGA} piezas (máximo ${MAX_CREDITOS_DESCARGA_MUEBLE})`],
   ["Mueble desde una imagen", `Leer la imagen con IA: ${CREDITOS_IMAGEN_MUEBLE} créditos (se regresan si no sirve); bajar los archivos, igual que el diseñador de muebles`],
   ["Molduras", "1 crédito por descarga"],
-  ["Generadores 2D (letreros, cajas, adornos)", "Gratis con tu cuenta, no gastan créditos"],
+  ["Generadores 2D (letreros, cajas, adornos)", "Gratis, sin cuenta; no gastan créditos"],
 ]
 
 export default async function PreciosCreditos({ params }: { params: Promise<{ locale: string }> }) {

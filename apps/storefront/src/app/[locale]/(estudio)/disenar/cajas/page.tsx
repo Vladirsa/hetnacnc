@@ -64,7 +64,7 @@ export default async function CatalogoCajas({ params }: { params: Promise<{ loca
       </LocalizedClientLink>
       <div className="flex flex-wrap items-end gap-4">
         <div className="min-w-0 flex-1">
-          <span className="inline-block rounded-full bg-[#FF6A1A] px-3 py-1 text-[11.5px] font-bold uppercase tracking-wide text-white"><TS>Gratis con tu cuenta · sin instalar</TS></span>
+          <span className="inline-block rounded-full bg-[#FF6A1A] px-3 py-1 text-[11.5px] font-bold uppercase tracking-wide text-white"><TS>Gratis, sin cuenta · sin instalar</TS></span>
           <h1 className="mt-2 text-[28px] lg:text-[36px] font-bold leading-[1.08] text-white"><TS>Cajas de madera y acrílico para láser y router</TS></h1>
           <p className="mt-2 max-w-[720px] text-[15.5px] leading-relaxed text-[#C9D2E0]">
             <TS>{generadores.length > 0 ? `${generadores.length} diseños` : "Más de 170 diseños"}</TS> <TS>que se ajustan a tus medidas y al espesor de tu material: pones los números, ves la pieza y

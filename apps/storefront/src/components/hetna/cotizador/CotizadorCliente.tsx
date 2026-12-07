@@ -27,6 +27,7 @@ import {
   piezaAMano,
   piezaDeGeo,
 } from "@/lib/cotizador/estimador"
+import { LEYENDA_REFERENCIA, estimarLed, estimarMaquinado, metalDeNombre } from "@/lib/cotizador/referencias-dueno"
 import { useConfigPrecios } from "@/lib/cotizador/config-precios"
 import { MARGEN_TEXTO } from "@/lib/cotizador/hojas"
 import { cantidadesVolumen, pzas } from "@/lib/cotizador/solicitud-texto"
@@ -96,7 +97,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
   const [subido, setSubido] = useState<ArchivoSubido | null>(null)
   const [pedir, setPedir] = useState(false)
   const [error, setError] = useState("")
-  // Maquinado (fresado de metal): no tiene precio al instante (ronda 4, Raúl:
+  // Maquinado (fresado de metal): ronda 8 da rango de referencia (antes sin precio; ronda 4, Raúl:
   // llegó desde "Maquinado CNC" y le salió precio de corte en router)
   const [maquinado, setMaquinado] = useState(false)
   // Metal del maquinado (ronda 6, Raúl: no podía decir "aluminio" y el material
@@ -174,6 +175,11 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
   const cfg = useConfigPrecios()
   const est = useMemo(() => (pieza && material && !maquinado ? estimar({ servicio, pieza, material, cantidad, acabado, relleno, cfg }) : null), [pieza, material, servicio, cantidad, acabado, relleno, cfg, maquinado])
 
+  // Ronda 8: rangos de referencia del dueño (LED y maquinado), referencias-dueno.ts
+  const metalRef = metalDeNombre(metalMaq)
+  const rangoMaq = useMemo(() => (maquinado && pieza && metalRef ? estimarMaquinado(pieza.largo, pieza.ancho, pieza.alto, metalRef, cantidad) : null), [maquinado, pieza, metalRef, cantidad])
+  const rangoLed = useMemo(() => (conLed && pieza ? estimarLed(pieza.largo, pieza.ancho, cantidad) : null), [conLed, pieza, cantidad])
+
   // Medición: una vez por visita, la primera vez que aparece un estimado
   const medido = useRef(false)
   useEffect(() => {
@@ -238,9 +244,9 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
   const textoWhatsApp = est?.ok
     ? `Hola HETNA, tengo una duda sobre este estimado: ${pzas(cantidad)} de ${material.nombre} en ${srv.nombre}${medidasTexto ? `, ${medidasTexto}` : ""}, ${pesos(est.min)} – ${pesos(est.max)} MXN sin IVA.`
     : `Hola HETNA, quiero cotizar maquinado CNC (fresado de metal)${medidasTexto ? ` de ${medidasTexto}` : ""}, ${pzas(cantidad)}.`
-  const descripcionMaquinado = `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"} de maquinado CNC (fresado de metal).${medidasTexto ? ` Medidas: ${medidasTexto}.` : ""} ${archivo ? "El archivo va adjunto." : "Sin archivo por ahora; las medidas van arriba."} ${metalMaq ? `Material: ${metalMaq}. Tolerancia: la indico abajo.` : "Material y tolerancia: los indico abajo."}`
+  const descripcionMaquinado = `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"} de maquinado CNC (fresado de metal).${medidasTexto ? ` Medidas: ${medidasTexto}.` : ""} ${archivo ? "El archivo va adjunto." : "Sin archivo por ahora; las medidas van arriba."} ${metalMaq ? `Material: ${metalMaq}. Tolerancia: la indico abajo.` : "Material y tolerancia: los indico abajo."}${rangoMaq ? ` Referencia HETNA: ${pesos(rangoMaq.min)} – ${pesos(rangoMaq.max)} MXN sin IVA; el taller da el precio final.` : ""}`
   const descripcionSolicitud = est?.ok
-    ? `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"} de ${material.nombre} en ${srv.nombre}${acabado ? `, acabado: ${ACABADOS.find((a) => a.clave === acabado)?.nombre.toLowerCase()}` : ""}. ${geoTexto ? `Medidas: ${geoTexto}. ` : ""}Estimado HETNA de referencia: ${pesos(est.min)} – ${pesos(est.max)} MXN en total, sin IVA (${pesos(est.precioPieza)} por pieza sin IVA). ${archivo ? "El archivo va adjunto." : "Sin archivo por ahora; las medidas van arriba."}${conLed && esAcrilico ? " Lleva iluminación LED: se cotiza con el taller, aparte del corte." : ""}`
+    ? `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"} de ${material.nombre} en ${srv.nombre}${acabado ? `, acabado: ${ACABADOS.find((a) => a.clave === acabado)?.nombre.toLowerCase()}` : ""}. ${geoTexto ? `Medidas: ${geoTexto}. ` : ""}Estimado HETNA de referencia: ${pesos(est.min)} – ${pesos(est.max)} MXN en total, sin IVA (${pesos(est.precioPieza)} por pieza sin IVA). ${archivo ? "El archivo va adjunto." : "Sin archivo por ahora; las medidas van arriba."}${conLed && esAcrilico ? ` Lleva iluminación LED${rangoLed ? ` (referencia ${pesos(rangoLed.min)} – ${pesos(rangoLed.max)} MXN sin IVA, aparte del corte)` : ", aparte del corte"}.` : ""}`
     : ""
 
   return (
@@ -362,8 +368,8 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
 
         {maquinado && (
           <div className="grid gap-3 rounded-2xl border-2 border-[#142033] bg-[#F8F7F2] p-5">
-            <p className="text-[15px] font-bold text-[#142033]"><T>El maquinado (fresado de metal) no tiene precio al instante: pide propuestas a talleres.</T></p>
-            <p className="text-sm text-[#40403A]"><T>Depende del material en barra o placa, la tolerancia y las operaciones. Manda tu plano (PDF, DWG o STEP) y los talleres con centro de maquinado o torno te cotizan.</T></p>
+            <p className="text-[15px] font-bold text-[#142033]"><T>Maquinado (fresado de metal): rango de referencia al instante.</T></p>
+            <p className="text-sm text-[#40403A]"><T>Da las medidas del bloque (largo, ancho y alto) y elige aluminio o acero. El precio final depende de la tolerancia y las operaciones: manda tu plano (PDF, DWG o STEP) y los talleres te cotizan.</T></p>
             <div>
               <label className={ETIQUETA} htmlFor="cc-metal-maq"><T>Material</T></label>
               <select id="cc-metal-maq" className={`${CAMPO} max-w-[320px]`} value={metalMaq} onChange={(e) => setMetalMaq(e.target.value)}>
@@ -375,6 +381,15 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
               <label className={ETIQUETA} htmlFor="cc-cantidad-maq"><T>Cantidad</T></label>
               <input id="cc-cantidad-maq" className={`${CAMPO} max-w-[160px]`} inputMode="numeric" value={cantidad} onChange={(e) => setCantidad(Math.max(1, Number(e.target.value.replace(/\D/g, "")) || 1))} />
             </div>
+            {rangoMaq ? (
+              <div className="rounded-xl bg-white p-4" data-testid="rango-maquinado">
+                <p className="text-[26px] font-extrabold leading-none text-[#142033]">{pesos(rangoMaq.min)} – {pesos(rangoMaq.max)} <span className="text-[13px] font-bold text-[#6B675C]">MXN</span></p>
+                <p className="mt-1 text-sm text-[#40403A]"><T>por</T> {cantidad} <Tr>{cantidad === 1 ? "pieza" : "piezas"}</Tr> <T>· material, fresado y preparación · sin IVA ni envío</T></p>
+                <p className="mt-1 text-xs text-[#6B675C]"><T>{LEYENDA_REFERENCIA}</T></p>
+              </div>
+            ) : (
+              <p className="text-xs text-[#6B675C]">{metalMaq && !metalRef ? <T>Ese metal lo cotiza el taller directamente.</T> : <T>Con medidas y metal (aluminio o acero) te damos un rango de referencia.</T>}</p>
+            )}
             <div className="flex flex-wrap items-center gap-3">
               <button type="button" onClick={pedirPropuestas} disabled={subiendo !== null || pedir} className="rounded-xl bg-[#C2560A] px-5 py-3 text-[15px] font-bold text-white hover:bg-[#A84A08] disabled:opacity-60">
                 <Tr>{subiendo !== null ? `Subiendo archivo… ${subiendo}%` : pedir ? "Llena tus datos abajo ↓" : "Pedir propuestas de maquinado"}</Tr>
@@ -389,7 +404,12 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
             <input type="checkbox" checked={conLed} onChange={(e) => setConLed(e.target.checked)} className="mt-0.5 accent-[#C2560A]" />
             <span>
               <T>¿Lleva iluminación LED?</T>{" "}
-              <span className="text-[#6B675C]"><T>El LED se cotiza con el taller: no entra en este estimado. Si lo marcas, va en tu solicitud.</T></span>
+              <span className="text-[#6B675C]"><T>Tira LED por el contorno, fuente y armado. Va aparte del corte y en tu solicitud.</T></span>
+              {rangoLed && (
+                <span className="mt-1 block font-semibold text-[#142033]" data-testid="rango-led">
+                  <T>LED:</T> {pesos(rangoLed.min)} – {pesos(rangoLed.max)} MXN <span className="font-normal text-[#6B675C]"><T>sin IVA. {LEYENDA_REFERENCIA}</T></span>
+                </span>
+              )}
             </span>
           </label>
         )}

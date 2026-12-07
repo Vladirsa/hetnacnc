@@ -845,7 +845,7 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
         <Boton onClick={() => listo && descargar(`${nombreArchivo}.svg`, aSVG(r.piezas, "corte"), "image/svg+xml")}><T>SVG</T></Boton>
         <Boton onClick={() => listo && imprimir()}><T>PDF</T></Boton>
       </div>
-      <p className="m-0 text-[12px] text-[#8A97AB]"><T>Gratis con tu cuenta · no gasta créditos</T></p>
+      <p className="m-0 text-[12px] text-[#8A97AB]"><T>Gratis, sin cuenta · no gasta créditos</T></p>
       {/* En celular el precio va aquí; en computadora, en la barra debajo de la
           vista, para no tapar los controles del diseño (Vlado, 23 nov 2026) */}
       {/* Alto reservado: al recalcular, el precio aparecía y desaparecía y la

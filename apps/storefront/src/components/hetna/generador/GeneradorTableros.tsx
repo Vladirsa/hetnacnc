@@ -37,6 +37,7 @@ import { claveDiseno, piezasTendidas, reducirImagen } from "./GeneradorEnsamble"
 import { BibliotecaHerrajes, useHerrajes } from "./BibliotecaHerrajes"
 import { MisDisenos, PanelCreditos } from "./PanelCuenta"
 import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
+import { HOJA_MELAMINA_16, HOJA_TRIPLAY_15 } from "@/lib/cotizador/referencias-dueno"
 import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 import type { AmbienteVista, CajaVista, ColocacionVista, VistaEstandar } from "./Mueble3D"
 import { SelectorFresa, useFresas } from "./SelectorFresa"
@@ -78,6 +79,15 @@ const EJEMPLO: { nombre: string; grosor: number; tableros: Tablero[] } = {
 
 // tablero nuevo: una repisa al centro del mueble actual
 const VISTAS: [VistaEstandar, string][] = [["iso", "Iso"], ["arriba", "Arriba"], ["frente", "Frente"], ["derecha", "Derecha"], ["atras", "Atrás"], ["izquierda", "Izquierda"], ["abajo", "Abajo"]]
+
+// Ronda 8 (dic 2026): precio inicial por hoja que dio el dueño. Sólo se usa si
+// la persona no ha escrito (ni guardado) un precio para ese material: lo suyo manda.
+function precioInicialHoja(k: string): string | undefined {
+  const [id, g] = k.split("|")
+  if (id.startsWith("melamina")) return String(HOJA_MELAMINA_16)
+  if (id.startsWith("triplay") && Number(g) === 15) return String(HOJA_TRIPLAY_15)
+  return undefined
+}
 
 // valor guardado en el navegador (precios, capas): se lee al abrir y se guarda al cambiar
 function useGuardado<T>(clave: string, inicio: T): [T, (f: (x: T) => T) => void] {
@@ -469,7 +479,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
     const filas = [...grupos.entries()].map(([k, g]) => {
       const exacto = acomodoReal?.grupos.find((x) => x.nombre === g.nombre)?.r.hojas.length
       const hojas = exacto ?? Math.max(1, Math.ceil((g.area * veces) / hojaM2 / 0.8))
-      const precio = numero(precios[k] || "") || 0
+      const precio = numero((precios[k] ?? precioInicialHoja(k)) || "") || 0
       return { k, nombre: g.nombre, hojas, exacto: exacto !== undefined, precio, total: hojas * precio }
     })
     const metrosCanto = (m.compras.find((c) => c.nombre.startsWith("Canto de PVC"))?.cantidad || 0) * veces
@@ -1254,7 +1264,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
               </span>
               <label className="flex items-center gap-1 text-[11.5px] text-[#8A97AB]">
                 $/hoja
-                <input value={precios[f.k] ?? ""} onChange={(e) => setPrecios((x) => ({ ...x, [f.k]: e.target.value }))} inputMode="decimal" className="w-20 rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-right text-white" aria-label={`Precio por hoja de ${f.nombre}`} />
+                <input value={precios[f.k] ?? precioInicialHoja(f.k) ?? ""} onChange={(e) => setPrecios((x) => ({ ...x, [f.k]: e.target.value }))} inputMode="decimal" className="w-20 rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-right text-white" aria-label={`Precio por hoja de ${f.nombre}`} />
               </label>
               <span className="w-20 text-right text-white">{f.precio ? pesos(f.total) : "—"}</span>
             </div>

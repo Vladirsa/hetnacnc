@@ -9,6 +9,7 @@ import { Herramienta } from "@/components/hetna/estudio/Herramienta"
 import { JsonLd } from "@/components/hetna/JsonLd"
 import { ContarUsoHerramienta } from "@/components/hetna/estudio/ContarUsoHerramienta"
 import { PuertaCuenta } from "@/components/hetna/estudio/PuertaCuenta"
+import { PruebaIaSinCuenta } from "@/components/hetna/estudio/PruebaIaSinCuenta"
 import { textoCostoDescargaDesde, textoCostoModeloIa, textoCostoMuebleImagen } from "@/lib/hetna/precio-credito"
 import { VistaPreviaSinCuenta } from "@/components/hetna/estudio/VistaPreviaSinCuenta"
 import { retrieveCustomer } from "@/lib/data/customer"
@@ -165,7 +166,7 @@ export default async function HerramientaDiseno({ params }: Props) {
     return (
       <>
         <JsonLd datos={datosHerramienta(h)} />
-        <VistaPreviaSinCuenta locale={locale} ruta={`/disenar/${herramienta}`} nombre={h.nombre} />
+        <VistaPreviaSinCuenta locale={locale} ruta={`/disenar/${herramienta}`} />
         {!CLARAS.has(herramienta) ? (
           <Herramienta slug={herramienta} />
         ) : (
@@ -181,6 +182,15 @@ export default async function HerramientaDiseno({ params }: Props) {
     return (
       <>
         {h && <JsonLd datos={datosHerramienta(h)} />}
+        {herramienta === "imagen-a-3d" || herramienta === "muebles-desde-imagen" ? (
+          <PruebaIaSinCuenta
+            locale={locale}
+            ruta={`/disenar/${herramienta}`}
+            herramienta={herramienta}
+            nombre={h?.nombre || "Herramienta de IA"}
+            costo={herramienta === "imagen-a-3d" ? textoCostoModeloIa() : textoCostoMuebleImagen()}
+          />
+        ) : (
         <PuertaCuenta
           locale={locale}
           ruta={`/disenar/${herramienta}`}
@@ -188,6 +198,7 @@ export default async function HerramientaDiseno({ params }: Props) {
           descripcion={h ? h.meta || descripcionCorta(h.descripcion) : undefined}
           costo={h?.acceso === "creditos" ? (herramienta === "imagen-a-3d" ? textoCostoModeloIa() : herramienta === "muebles-desde-imagen" ? textoCostoMuebleImagen() : textoCostoDescargaDesde()) : undefined}
         />
+        )}
         {h && <AcercaDe h={h} />}
       </>
     )

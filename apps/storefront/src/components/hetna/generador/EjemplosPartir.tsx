@@ -107,7 +107,7 @@ export function EjemplosPartir() {
             </li>
           ))}
         </ul>
-        <p className="m-0 mt-3 text-[13px] text-[#6B6A63]"><T>Gratis con tu cuenta y sin marca de agua. Tu archivo no sale de tu navegador.</T></p>
+        <p className="m-0 mt-3 text-[13px] text-[#6B6A63]"><T>Gratis, sin cuenta y sin marca de agua. Tu archivo no sale de tu navegador.</T></p>
       </div>
     </div>
   )
