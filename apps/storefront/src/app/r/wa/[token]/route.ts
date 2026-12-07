@@ -4,7 +4,9 @@
 // que contesta la verificación, BAJA/ALTA y las fotos del taller. Si no era
 // nada de eso y está configurado N8N_WHATSAPP_WEBHOOK, se reenvía a n8n
 // (respondedor de catálogo). Siempre responde 200 para que Evolution no reintente.
-import { timingSafeEqual } from "crypto"
+import { secretoIgual } from "@/lib/seguridad/secreto-igual"
+import { anotarFallo, ipBloqueada, tokenLigaWhatsapp } from "@/lib/seguridad/fallos-token"
+import { ipDe } from "@/lib/seguridad/ip-cliente"
 
 const MEDUSA_BACKEND_URL = process.env.MEDUSA_BACKEND_URL || "http://localhost:9000"
 const limpio = (v: string) => String(v || "").trim().replace(/^["']|["']$/g, "")
@@ -12,12 +14,15 @@ const ok = () => Response.json({ ok: true })
 
 export async function POST(req: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
+  // Token de la liga: WA_WEBHOOK_TOKEN (propio de este webhook) o, mientras no
+  // exista, N8N_REDES_TOKEN. Al backend siempre se le habla con N8N_REDES_TOKEN.
+  const liga = tokenLigaWhatsapp()
   const esperado = limpio(process.env.N8N_REDES_TOKEN || "")
-  const dado = Buffer.from(String(token || ""))
-  const bueno = Buffer.from(esperado)
-  // Se comparan bytes, no caracteres: con acentos o emojis en la liga, timingSafeEqual
-  // tronaba (500) porque los largos en caracteres coincidían y en bytes no.
-  if (!esperado || dado.length !== bueno.length || !timingSafeEqual(dado, bueno)) {
+  const ip = ipDe(req.headers)
+  if (ipBloqueada(ip)) return Response.json({ message: "Demasiados intentos." }, { status: 429 })
+  // secretoIgual compara bytes (con acentos o emojis en la liga no truena)
+  if (!liga.token || !secretoIgual(String(token || ""), liga.token)) {
+    anotarFallo(ip)
     return Response.json({ message: "No autorizado." }, { status: 401 })
   }
   const crudo = await req.text()
