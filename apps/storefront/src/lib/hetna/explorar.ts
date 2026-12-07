@@ -231,9 +231,10 @@ function materialesDe(p: HttpTypes.StoreProduct): Map<string, string> {
 }
 
 function pestanaDe(p: HttpTypes.StoreProduct, deServicios: boolean): Item["pestana"] {
-  // Los paquetes de créditos 3D pagan el servicio de escaneo: no son un producto físico
+  // Los paquetes de créditos (digitales, precio fijo de $5 MXN por crédito) se
+  // compran directo: van en Productos, no en "A tu medida" (ronda 5, dic 2026).
   const m = (p.metadata || {}) as Record<string, unknown>
-  if (m.producto_creditos_3d === true || m.producto_creditos_3d === "true") return "medida"
+  if (m.producto_creditos_3d === true || m.producto_creditos_3d === "true") return "productos"
   const t = tipoProducto(p as never)
   if (t === "digital") return "disenos"
   if (t === "servicio") return "medida"

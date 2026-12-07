@@ -1,0 +1,15 @@
+// Respuestas a las dudas que deciden una compra, con las decisiones del dueño
+// (dic 2026). Se usan en Preguntas frecuentes, Contacto, la ficha y Envíos,
+// para que digan lo mismo en todos lados. No agregar plazos ni costos que el
+// dueño no haya decidido.
+
+/** Quién factura: cada taller (vendedor) emite su CFDI. */
+export const RESPUESTA_FACTURA =
+  "La factura (CFDI) la emite el taller que te vende o fabrica, no HETNA. Pídela al taller desde tu pedido o por el chat, con tus datos fiscales."
+
+/** Envío a EUA: con el cotizador de Skydropx; costo y plazo los pone la paquetería. */
+export const RESPUESTA_ENVIO_EUA =
+  "Sí. Usamos el cotizador de Skydropx; el costo y el plazo los determina la paquetería al cotizar tu envío."
+
+/** Licencia Personal de los diseños digitales. */
+export const LICENCIA_PERSONAL = "Licencia personal: puedes usar, gozar y disfrutar el producto comprado"

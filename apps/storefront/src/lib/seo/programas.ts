@@ -1,3 +1,4 @@
+import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 // Páginas para buscadores de las herramientas de diseño y CAM (/mx/programas/...).
 // Las herramientas son aplicaciones (no tienen texto que Google pueda leer):
 // estas páginas explican qué hace cada una con las palabras que la gente busca,
@@ -18,7 +19,7 @@ export type Programa = {
 }
 
 const CREDITOS =
-  "Diseñar, editar en 3D, ver medidas, costo y presupuesto es gratis. Pagas al bajar los archivos para fabricar: 1 crédito por cada 40 piezas (un mueble suelto, 1; una cocina completa, unos 5). Al abrir tu cuenta recibes 5 créditos de regalo y un diseño que ya pagaste no se vuelve a cobrar."
+  `Diseñar, editar en 3D, ver medidas, costo y presupuesto es gratis. Pagas al bajar los archivos para fabricar: 1 crédito (${precioCreditosTexto(1)}) por cada 40 piezas (un mueble suelto, 1; una cocina completa, unos 5). Al abrir tu cuenta recibes 5 créditos de regalo y un diseño que ya pagaste no se vuelve a cobrar.`
 
 export const PROGRAMAS: Programa[] = [
   {

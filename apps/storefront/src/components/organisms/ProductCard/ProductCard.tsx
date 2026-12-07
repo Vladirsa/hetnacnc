@@ -1,6 +1,7 @@
 "use client"
 
 import { T } from "@/components/hetna/i18n/Idioma"
+import { precioPaqueteCreditos } from "@/lib/hetna/precio-credito"
 import Image from "@/lib/imagenes/Imagen"
 import { Button } from "@/components/atoms/Button/Button"
 import { HttpTypes } from "@medusajs/types"
@@ -93,7 +94,7 @@ export const ProductCard = ({
                 {((product as { metadata?: Record<string, unknown> | null }).metadata)?.archivo_gratis === true
                   ? "Gratis"
                   : !cheapestPrice || !(Number(cheapestPrice.calculated_price_number) > 0)
-                    ? <span className="text-[#6B6A63]"><T>Próximamente</T></span>
+                    ? precioPaqueteCreditos(product as never) || <span className="text-[#6B6A63]"><T>Próximamente</T></span>
                     : cheapestPrice.calculated_price}
               </p>
               {Number(cheapestPrice?.calculated_price_number) > 0 && cheapestPrice?.calculated_price !==

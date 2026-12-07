@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from "react"
 
 import { type Paquete, type Proveedor, iniciarCompraCreditos, listarPaquetes, saldoBreve } from "@/lib/creditos/acciones"
 import { CREDITOS_BIENVENIDA, textoCreditos } from "@/lib/hetna/precios-diseno"
+import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 import { type DisenoGuardado, abrirMiDiseno, borrarMiDiseno, guardarMiDiseno, listarMisDisenos } from "@/lib/muebles/acciones"
 
 const pesos = (n: number) => `$${n.toLocaleString("es-MX", { maximumFractionDigits: 0 })}`
@@ -53,6 +54,12 @@ export function PanelCreditos({ costo, pagado, antesDePagar, recarga = 0 }: { co
           <T>Este diseño:</T> <b className="text-white"><T>{pagado ? "pagado" : textoCreditos(costo)}</T></b>
         </span>
       </div>
+      {/* El precio en pesos a la vista (ronda 4: nadie sabía cuánto costaba un crédito) */}
+      {!pagado && (
+        <span className="text-[12px] text-[#8A97AB]" data-testid="precio-credito-panel">
+          <T>{`1 crédito = ${precioCreditosTexto(1)} · bajar este diseño: ${precioCreditosTexto(costo)}`}</T>
+        </span>
+      )}
       {sinSesion ? (
         <span className="text-[12px] text-[#8A97AB]">
           <Link href={`/${locale}/login`} className="font-semibold text-[#FFB27A] underline">

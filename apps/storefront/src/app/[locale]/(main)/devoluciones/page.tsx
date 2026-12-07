@@ -181,7 +181,7 @@ export default function Devoluciones() {
       <h2 id="como-solicitarla"><TS>Cómo solicitarla</TS></h2>
       <ol>
         <li>
-          <TS>Entra a</TS> <LocalizedClientLink href="/user/orders"><TS>Mis compras</TS></LocalizedClientLink><TS>, abre el pedido y toca «Tengo un problema».
+          <TS>Entra a</TS> <LocalizedClientLink href="/user/orders"><TS>Mis pedidos</TS></LocalizedClientLink><TS>, abre el pedido y toca «Tengo un problema».
           Elige el motivo, explica qué pasó y sube fotos o video (obligatorio, salvo si no te llegó).</TS>
         </li>
         <li>

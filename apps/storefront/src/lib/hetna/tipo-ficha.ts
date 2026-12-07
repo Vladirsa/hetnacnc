@@ -23,6 +23,9 @@ const si = (v: unknown) => v === true || v === "true" || v === "1"
 export function tipoFicha(p: ProductoParaTipo | null | undefined): TipoFicha {
   const m = (p?.metadata || {}) as Record<string, unknown>
   if (si(m.producto_servicio) || si(m.es_servicio) || typeof m.hetna_cam_service === "string") return "servicio"
+  // Un paquete de créditos no se envía: la ficha decía "Producto físico" y
+  // pedía código postal para el envío (ronda 4 de pruebas, dic 2026).
+  if (si(m.producto_creditos_3d)) return "digital"
   const tipo = String(p?.type?.value || "").toLowerCase()
   if (si(m.producto_digital) || tipo.includes("digital") || (p?.tags || []).some((t) => String(t?.value || "").toLowerCase() === "digital"))
     return "digital"

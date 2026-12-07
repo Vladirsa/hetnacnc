@@ -34,19 +34,20 @@ export async function TablaTarifas() {
             <h3 className="m-0 text-[15px] font-bold text-[#142033]"><TS>{g.titulo}</TS></h3>
             {g.texto && <p className="m-0 mt-0.5 text-[13px] text-[#5B5A54]"><TS>{g.texto}</TS></p>}
           </div>
-          <table className="w-full text-left text-sm">
-            <tbody>
-              {g.filas.map((f) => (
-                <tr key={f.concepto} className="border-t border-[#E7E4DC] align-top">
-                  <td className="px-4 py-2.5 font-medium text-[#142033]">
-                    <TS>{f.concepto}</TS>
-                    {f.nota && <span className="mt-0.5 block text-[12.5px] font-normal text-[#6B6A63]"><TS>{f.nota}</TS></span>}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-2.5 text-right font-semibold text-[#1B1B18]">{f.precio}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {/* En celular cada fila se apila (concepto arriba, precio abajo): con
+              tabla y precio sin saltos de línea el precio se salía de la pantalla
+              y "Gratis" no se veía (ronda 4 de pruebas, dic 2026). */}
+          <ul className="m-0 list-none p-0 text-left text-sm">
+            {g.filas.map((f) => (
+              <li key={f.concepto} className="flex flex-col gap-1 border-t border-[#E7E4DC] px-4 py-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                <span className="min-w-0 font-medium text-[#142033]">
+                  <TS>{f.concepto}</TS>
+                  {f.nota && <span className="mt-0.5 block text-[12.5px] font-normal text-[#6B6A63]"><TS>{f.nota}</TS></span>}
+                </span>
+                <span className="font-semibold text-[#B34D07] sm:max-w-[45%] sm:text-right sm:text-[#1B1B18]"><TS>{f.precio}</TS></span>
+              </li>
+            ))}
+          </ul>
         </section>
       ))}
       <p className="m-0 text-[12.5px] text-[#6B6A63]"><TS>Precios en pesos mexicanos, con IVA incluido salvo que se indique otra cosa.</TS></p>

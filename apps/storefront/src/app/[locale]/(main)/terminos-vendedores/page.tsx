@@ -139,7 +139,7 @@ export default function TerminosVendedores() {
         </li>
       </ul>
 
-      <h3 id="tarifas"><TS>Lista de precios y comisiones</TS></h3>
+      <h3 id="tarifas" className="scroll-mt-28 text-[20px] font-extrabold text-[#142033]"><TS>Lista de precios y comisiones</TS></h3>
       <p><TS>Lo que cuesta cada servicio de HETNA. La misma lista aparece en la portada de tu panel de vendedor.</TS></p>
       <TablaTarifas />
 

@@ -1,4 +1,5 @@
 import { metaEnIdioma } from "@/i18n/servidor"
+import { RESPUESTA_ENVIO_EUA } from "@/lib/hetna/respuestas-confianza"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 
@@ -127,6 +128,9 @@ const PREGUNTAS: [string, string][] = [
     "¿Hacen envíos a todo México?",
     "Sí, a cualquier código postal donde llegue la paquetería. Algunas zonas alejadas tienen menos opciones o tardan más días; lo ves en la cotización.",
   ],
+  // Decisión del dueño (dic 2026): sí se envía a EUA con Skydropx; costo y
+  // plazo los da la paquetería, no se inventan aquí.
+  ["¿Envían a Estados Unidos?", RESPUESTA_ENVIO_EUA],
   [
     "¿Cuánto tarda la entrega?",
     "Cada opción muestra los días hábiles estimados. Dependen de la paquetería, el servicio (económico o rápido) y el destino.",

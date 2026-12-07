@@ -6,6 +6,7 @@ import { useState, type FormEvent } from 'react';
 
 import { zodResolver } from '@/lib/helpers/zod-resolver';
 import Link from 'next/link';
+import LocalizedClientLink from '@/components/molecules/LocalizedLink/LocalizedLink';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FieldError, FieldValues, FormProvider, useForm, useFormContext } from 'react-hook-form';
 import { copiarAutollenado } from '@/lib/helpers/autollenado';
@@ -207,6 +208,24 @@ const Form = () => {
               <T>Crear cuenta</T>
             </Button>
           </Link>
+        </div>
+
+        {/* Quien compró sin cuenta llegaba aquí desde "Mis pedidos" o la
+            campana y no tenía salida (ronda 4 de pruebas, dic 2026). */}
+        <div className="rounded-sm border p-4 text-[14px] leading-relaxed text-[#40403A]" data-testid="login-sin-cuenta">
+          <h2 className="m-0 text-[16px] font-bold text-[#142033]"><T>¿Compraste sin cuenta?</T></h2>
+          <p className="m-0 mt-1">
+            <T>Rastrea tu pedido con tu número de pedido y el correo con el que compraste.</T>{' '}
+            <LocalizedClientLink href="/rastrear" className="font-semibold text-[#B34D07] underline">
+              <T>Rastrear mi pedido</T>
+            </LocalizedClientLink>
+          </p>
+          <p className="m-0 mt-2">
+            <T>Para una devolución, escríbenos con tu número de pedido.</T>{' '}
+            <LocalizedClientLink href="/devoluciones" className="font-semibold text-[#B34D07] underline">
+              <T>Cómo funcionan las devoluciones</T>
+            </LocalizedClientLink>
+          </p>
         </div>
       </div>
     </main>

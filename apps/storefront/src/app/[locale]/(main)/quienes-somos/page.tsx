@@ -63,8 +63,9 @@ export default function QuienesSomos() {
         CNC, láser CO2 y plasma, y hoy conecta a clientes de todo México con talleres CNC.</TS>
       </p>
       <p>
-        <TS>Cuando compras en hetnacnc.com, el pago lo recibe HETNA CNC, que da seguimiento a tu pedido, al envío y a las
-        devoluciones. Los talleres aliados fabrican y entregan a la paquetería.</TS>
+        <TS>Cuando compras en hetnacnc.com, el pago lo recibe HETNA CNC y lo guarda hasta que confirmas que te llegó bien. Los
+        talleres aliados fabrican, envían y resuelven las devoluciones; HETNA intermedia, revisa la evidencia y, si no se ponen de
+        acuerdo, decide.</TS>
       </p>
       <a
         href={EMPRESA.googleMaps}

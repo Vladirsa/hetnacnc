@@ -32,7 +32,7 @@ export const LICENCIAS: Record<ClaveLicencia, Licencia> = {
   personal: {
     clave: "personal",
     nombre: "Personal",
-    resumen: "Para fabricar piezas para ti. No incluye vender las piezas.",
+    resumen: "Puedes usar, gozar y disfrutar el producto comprado: fabricar piezas para ti. No incluye vender las piezas.",
     permisos: [
       { que: "Fabricar piezas para uso propio", si: true },
       { que: "Modificar el diseño para tu uso", si: true },
