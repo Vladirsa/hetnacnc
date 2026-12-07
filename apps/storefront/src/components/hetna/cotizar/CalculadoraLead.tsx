@@ -5,7 +5,7 @@ import { ElegirArchivo } from "@/components/hetna/ElegirArchivo"
 
 import { T } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useFormularioDomGuardado, useFormularioGuardado } from "@/lib/hetna/useFormularioGuardado"
 import { useParams } from "next/navigation"
 
@@ -138,6 +138,15 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
   // solicitud formal el cliente quiere ajustar medidas o cantidad (caduca a las 2 h).
   const claveForm = `calc:${servicio}:${tituloServicio}`
   useFormularioGuardado(claveForm, medidas, setMedidas, { scroll: true })
+  // Ronda 6: la complejidad también vuelve al recargar (antes regresaba a "normal").
+  const complejidadGuardable = useMemo(() => ({ complejidad }), [complejidad])
+  const restaurarComplejidad = useCallback((g: { complejidad: string }) => {
+    if (g.complejidad === "sencillo" || g.complejidad === "normal" || g.complejidad === "calado") {
+      complejidadRef.current = g.complejidad
+      setComplejidad(g.complejidad)
+    }
+  }, [])
+  useFormularioGuardado(`${claveForm}:complejidad`, complejidadGuardable, restaurarComplejidad)
   useFormularioDomGuardado(claveForm, formRef, { excluir: ["ancho", "largo", "alto"], alRestaurar: () => recalcular() })
 
   // Metros de corte y volumen reales del archivo, a la escala de las medidas
@@ -465,7 +474,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
       {/* El precio ya salió arriba sin correo: el correo es sólo para recibirlo
           (ronda 5, Marisol: "Tu correo" junto a "Ver mi precio" la asustó) */}
       <div className="rounded-[10px] bg-[#F3F1EA] px-3 py-2 text-[13px] text-[#40403A]">
-        <b className="text-[#1B1B18]"><T>Tu precio sale arriba al poner las medidas, sin correo ni cuenta.</T></b>{" "}
+        <b className="text-[#1B1B18]"><T>Tu precio aparece en el recuadro naranja en cuanto pones las medidas, sin correo ni cuenta.</T></b>{" "}
         <T>Deja tu correo sólo si quieres recibir el estimado y pedir precio formal a talleres.</T>
       </div>
 
@@ -521,17 +530,16 @@ function PanelPrecioVivo({ p, calculando, hojas }: { p: PrecioEnVivo | null; cal
   if (!p) return null
   const pesos = (n: number) => n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: n < 100 ? 2 : 0 })
   return (
-    <div className={`rounded-[12px] border border-[#F2C9A5] bg-[#FFF8F1] p-4 flex flex-col gap-3 transition-opacity ${calculando ? "opacity-60" : ""}`} aria-live="polite">
+    <div className={`rounded-[12px] border border-[#F2C9A5] bg-[#FFF8F1] p-4 flex flex-col gap-3 transition-opacity ${calculando ? "opacity-40" : ""}`} aria-live="polite">
       <div>
         <p className="m-0 text-[12px] font-semibold uppercase tracking-wide text-[#8A3D06]"><T>{calculando ? "Calculando…" : "Precio estimado al momento"}</T></p>
-        <p className="m-0 text-[26px] font-extrabold text-[#1B1B18] leading-tight">
-          {pesos(p.minimo)} – {pesos(p.maximo)} <span className="text-[13px] font-semibold text-[#6B6A63]">MXN <T>+ IVA</T></span>
+        {/* Ronda 6: un solo número destacado, con IVA; el rango sin IVA queda secundario */}
+        <p className={`m-0 text-[28px] font-extrabold leading-tight ${calculando ? "text-[#9A978E]" : "text-[#1B1B18]"}`}>
+          {pesos(p.total)} <span className="text-[13px] font-semibold text-[#6B6A63]">MXN <T>con IVA</T></span>
         </p>
         <p className="m-0 text-[12.5px] text-[#6B6A63]">
-          <T>Precio típico</T> {pesos(p.recomendado)} <T>+ IVA (</T>{pesos(p.iva)}) = <b className="text-[#1B1B18]">{pesos(p.total)}</b> <T>con IVA</T>
+          <T>Precio típico</T> {pesos(p.recomendado)} <T>+ IVA</T> ({pesos(p.iva)}). <T>Rango sin IVA:</T> {pesos(p.minimo)} – {pesos(p.maximo)}
         </p>
-        {/* Ronda 5 (Marisol): el total con IVA quedaba arriba del tope del rango y confundía */}
-        <p className="m-0 text-[11.5px] text-[#7A776E]"><T>El rango de arriba es sin IVA.</T></p>
       </div>
       <AvisoEnvioFueraMexico />
       {p.calculo.length > 0 && (
