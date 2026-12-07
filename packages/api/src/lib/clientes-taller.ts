@@ -23,13 +23,18 @@ const pool = (): Pool => {
   return g.__hetnaChatPoolApi
 }
 
+export const TOPE_BLOQUEOS = 15
+
 export class ErrorClientes extends Error {
   constructor(msg: string, public status = 400, public extra: Record<string, unknown> = {}) { super(msg) }
 }
 
-// Primer nombre + inicial del apellido (igual que el chat del lado del cliente)
-const nombreCorto = (first?: string | null, last?: string | null) => {
-  const primero = String(first || "").trim().split(/\s+/)[0]
+// Primer nombre + inicial del apellido (igual que el chat del lado del cliente).
+// El nombre lo escribe el cliente: si trae datos de contacto (teléfono, correo…)
+// no se le enseña al taller, igual que en la tienda (lib/chat/acciones.ts).
+export const nombreCorto = (first?: string | null, last?: string | null) => {
+  const crudo = String(first || "").trim().split(/\s+/)[0]
+  const primero = crudo && !revisarMensaje(crudo).bloqueado ? crudo : ""
   const inicial = String(last || "").trim().charAt(0)
   return [primero, inicial ? inicial.toUpperCase() + "." : ""].filter(Boolean).join(" ") || "Cliente"
 }
@@ -146,6 +151,16 @@ export async function iniciarChatTaller(container: MedusaContainer, sellerId: st
   // Sólo a clientes que de verdad le compraron a este taller
   const pedidos = await pedidosDelTaller(container, sellerId)
   if (!pedidos.some((o) => o.customer_id === clienteId)) throw new ErrorClientes("Sólo puedes escribir a clientes que te han comprado.", 403)
+
+  // Tope de intentos bloqueados (igual que en la tienda): con 15 en 30 días el
+  // taller ya no puede abrir chats nuevos hasta que HETNA lo revise.
+  const { rows: previos } = await pool().query(
+    `select count(*)::int as n from chat.bloqueos where autor_clave = $1 and creado > now() - interval '30 days'`,
+    [`t:${sellerId}`]
+  )
+  if ((previos[0]?.n ?? 0) >= TOPE_BLOQUEOS) {
+    throw new ErrorClientes("Tus mensajes están en pausa por varios intentos de compartir datos de contacto. Escríbenos a soporte para revisarlo.", 429)
+  }
 
   const filtro = revisarMensaje(cuerpo)
   if (filtro.bloqueado) {
