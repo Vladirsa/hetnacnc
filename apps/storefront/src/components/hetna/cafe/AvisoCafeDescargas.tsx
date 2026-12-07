@@ -28,6 +28,7 @@ function descargaBloqueada(): boolean {
 
 export function AvisoCafeDescargas({ origen = "herramienta" }: { origen?: OrigenDescarga }) {
   const [visible, setVisible] = useState(false)
+  const [aviso, setAviso] = useState("")
 
   useEffect(() => {
     const original = HTMLAnchorElement.prototype.click
@@ -43,7 +44,12 @@ export function AvisoCafeDescargas({ origen = "herramienta" }: { origen?: Origen
       }
     }
 
-    const alDescargar = () => {
+    const alDescargar = (e: Event) => {
+      // Confirmación visible (ronda 9: Kevin, Elena, Paola, Mariana no sabían si se bajó)
+      const archivo = String((e as CustomEvent).detail?.archivo || "")
+      const ext = (archivo.split(".").pop() || "").toUpperCase()
+      setAviso(ext && ext.length <= 4 ? `Tu ${ext} se descargó` : "Tu archivo se descargó")
+      window.setTimeout(() => setAviso(""), 3500)
       let ultimo = 0
       try {
         ultimo = Number(localStorage.getItem(LLAVE) || 0)
@@ -53,7 +59,7 @@ export function AvisoCafeDescargas({ origen = "herramienta" }: { origen?: Origen
         localStorage.setItem(LLAVE, String(Date.now()))
       } catch {}
       // Un respiro para que la descarga arranque antes de mostrar el banner
-      window.setTimeout(() => setVisible(true), 800)
+      window.setTimeout(() => setVisible(true), 4000)
     }
     window.addEventListener(EVENTO_DESCARGA, alDescargar)
 
@@ -63,11 +69,23 @@ export function AvisoCafeDescargas({ origen = "herramienta" }: { origen?: Origen
     }
   }, [])
 
-  if (!visible) return null
+  const toast = aviso ? (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed left-1/2 top-20 z-[70] -translate-x-1/2 rounded-full bg-emerald-600 px-4 py-2 text-[14px] font-semibold text-white shadow-lg"
+    >
+      ✓ {aviso}
+    </div>
+  ) : null
+  if (!visible) return toast
   // Junto al café, lo que HETNA ofrece (Cotizador, CAM, fabricar, muebles…): OfertasHetna
   return (
+    <>
+    {toast}
     <InvitaCafe variante="banner" onCerrar={() => setVisible(false)}>
       <OfertasHetna origen={origen} compacta />
     </InvitaCafe>
+    </>
   )
 }

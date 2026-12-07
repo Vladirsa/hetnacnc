@@ -64,6 +64,11 @@ export function SliderHerramientas() {
   const [quieto, setQuieto] = useState(false)
   useEffect(() => {
     const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)")
+    // Ronda 9 (Sam, /us): en celular el carrusel seguía cambiando entre la
+    // captura y el toque, y "Open CAM Studio" terminaba en la calculadora. En
+    // pantallas táctiles ya no avanza solo; se cambia con flechas o puntos.
+    const tactil = window.matchMedia?.("(hover: none)")?.matches ?? false
+    if (tactil) { setQuieto(true); return }
     if (!mq) return
     setQuieto(mq.matches)
     const f = () => setQuieto(mq.matches)

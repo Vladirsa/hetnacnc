@@ -72,6 +72,45 @@ const CORRER = new vm.Script(`(function (e) {
   return postProcess().text;
 })`)
 
+// Ronda 9 (Sam, /us): los comentarios del G-code salían en español. Si la
+// página es la de EE. UU. (/us/...), se traducen las frases fijas.
+const COMENTARIOS_EN: [RegExp, string][] = [
+  [/VERIFICAR EN VACIO CON AVANCE REDUCIDO ANTES DE CORTAR/g, "DRY RUN WITH REDUCED FEED BEFORE CUTTING"],
+  [/VERIFICAR EN VACIO ANTES DE CORTAR/g, "DRY RUN BEFORE CUTTING"],
+  [/verificar en vacio antes de cortar/g, "dry run before cutting"],
+  [/Generado con post Hetna - verificar en vacio/g, "Generated with Hetna post - dry run first"],
+  [/HERRAMIENTAS: MIDE EL LARGO DE CADA UNA ANTES DE CORRER/g, "TOOLS: MEASURE THE LENGTH OF EACH ONE BEFORE RUNNING"],
+  [/TCP: ACTIVA LA CINEMATICA TCP DE TU CONFIGURACION LINUXCNC ANTES DE EJECUTAR/g, "TCP: ENABLE TCP KINEMATICS IN YOUR LINUXCNC CONFIG BEFORE RUNNING"],
+  [/CAMBIO MANUAL: MONTA T(\d+), VUELVE A MEDIR EL CERO EN Z Y CONTINUA/g, "MANUAL CHANGE: LOAD T$1, RE-TOUCH Z ZERO AND CONTINUE"],
+  [/CAMBIO MANUAL DE HERRAMIENTA/g, "MANUAL TOOL CHANGE"],
+  [/Cambio manual T/g, "Manual change T"],
+  [/CAMBIO A T/g, "CHANGE TO T"],
+  [/CERO DE PIEZA: /g, "WORK ZERO: "],
+  [/CENTRO ARRIBA DEL MATERIAL/g, "CENTER, TOP OF STOCK"],
+  [/ESQUINA FRONTAL IZQUIERDA ARRIBA/g, "FRONT LEFT CORNER, TOP"],
+  [/ESQUINA FRONTAL IZQUIERDA SOBRE LA MESA/g, "FRONT LEFT CORNER, ON TABLE"],
+  [/CENTRO SOBRE LA MESA/g, "CENTER, ON TABLE"],
+  [/EJE DE GIRO AL CENTRO DE LA PIEZA/g, "ROTARY AXIS AT PART CENTER"],
+  [/EJE DE GIRO EN EL EXTREMO DEL PLATO/g, "ROTARY AXIS AT CHUCK END"],
+  [/EJE DE GIRO EN EL EXTREMO DEL CONTRAPUNTO/g, "ROTARY AXIS AT TAILSTOCK END"],
+  [/ VOLADIZO /g, " STICKOUT "],
+  [/MAQUINA /g, "MACHINE "],
+  [/ - CONTROL /g, " - CONTROLLER "],
+  [/PIVOTE T/g, "PIVOT T"],
+  [/Herramienta: /g, "Tool: "],
+  [/ cabezal BC/g, " head BC"],
+  [/ mesa (AC|BC)/g, " table $1"],
+  [/(\d) ejes/g, "$1-axis"],
+]
+function traducirComentarios(texto: string, req: Request) {
+  const ref = req.headers.get("referer") || ""
+  let ruta = ""
+  try { ruta = new URL(ref).pathname } catch {}
+  // El laboratorio va en un iframe (/cam-lab/...): manda el país en X-Hetna-Pais
+  if (req.headers.get("x-hetna-pais") !== "/us" && !/^\/us(\/|$)/.test(ruta)) return texto
+  return COMENTARIOS_EN.reduce((t, [re, en]) => t.replace(re, en), texto)
+}
+
 const mal = (mensaje: string, status = 400) => NextResponse.json({ ok: false, mensaje }, { status })
 
 export async function POST(req: Request) {
@@ -125,6 +164,7 @@ export async function POST(req: Request) {
     return mal(m === "entrada" ? "Los datos de máquina o de controlador no son válidos. Recarga el laboratorio." : "No se pudo armar el programa. Vuelve a calcular la trayectoria.", m === "entrada" ? 400 : 500)
   }
   if (typeof texto !== "string" || !texto) return mal("No se pudo armar el programa.", 500)
+  texto = traducirComentarios(texto, req)
 
   const lineas = texto.split("\n")
   if (!cab.descargar) {

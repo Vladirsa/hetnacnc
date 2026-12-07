@@ -188,6 +188,7 @@ export const calcRouter = (e: Entrada): Resultado => {
     }
   }
   const vcReal = (Math.PI * D * rpm) / 1000
+  let lentoPorMaquina = false
   // Ronda 7: con la velocidad de corte fuera de rango decía "Confiable"; ahora baja la confianza
   // y el aviso explica la causa real (avance máximo de la máquina o tope de RPM del spindle).
   if (vcReal > M.vc[1] * MF.vc * 1.3) {
@@ -202,9 +203,13 @@ export const calcRouter = (e: Entrada): Resultado => {
   } else if (vcReal < M.vc[0] * MF.vc) {
     // Ronda 8 (Lupita, Elena): 197 y 252 m/min junto a "típico 300–900" seguía diciendo "Confiable" sin explicar
     R.avisos.push(rpmBajadaPorAvance
-      ? `Velocidad de corte un poco baja (${fmt(vcReal)} m/min; lo típico es ${fmt(M.vc[0] * MF.vc)}–${fmt(M.vc[1] * MF.vc)}): es por el tope de avance de tu máquina (${fmt(avMax)} mm/min), así que bajé las RPM para no quemar. Corta bien, sólo más despacio.`
+      ? `Seguro, pero más lento que lo ideal: tu máquina sólo avanza ${fmt(avMax)} mm/min, así que bajé las RPM para no quemar (velocidad de corte ${fmt(vcReal)} m/min; lo típico es ${fmt(M.vc[0] * MF.vc)}–${fmt(M.vc[1] * MF.vc)}).`
       : `Velocidad de corte un poco baja (${fmt(vcReal)} m/min; lo típico es ${fmt(M.vc[0] * MF.vc)}–${fmt(M.vc[1] * MF.vc)}): con esta fresa el spindle no da más de ${fmt(rpmMax)} RPM. Corta bien; una fresa más grande acercaría la velocidad a lo típico.`)
     R.confianza -= 10
+    if (rpmBajadaPorAvance) {
+      lentoPorMaquina = true
+      if (Z > 1) R.sugerencia = { texto: "Probar con fresa de 1 filo", campos: { filos: 1 } }
+    }
   }
 
   // --- potencia y par ---
@@ -314,10 +319,14 @@ export const calcRouter = (e: Entrada): Resultado => {
   R.datos = { ...R.datos, rpm, avance, entrada, carga_viruta: r(clProg, 3), profundidad_pasada: r(docReal, 2), pasadas, paso: r(ae, 2), potencia_kw: r(potW / 1000, 2), deflexion_mm: r(defl, 3), material: M.nombre }
   // Ronda 8 (Lupita): con la deflexión en FUERA DE RANGO la etiqueta seguía en "Confiable".
   // Cualquier medidor fuera de su rango baja la confianza debajo de "confiable" y se nombra.
-  const fuera = R.bloques.flatMap((b) => b.filas).filter((f) => f.medidor && (f.medidor.valor < f.medidor.okMin || f.medidor.valor > f.medidor.okMax))
+  // Ronda 9 (Lupita): la velocidad baja por el tope de avance de la máquina salía "FUERA DE RANGO"
+  // y a la vez "corta bien". Ese caso ya no cuenta como fuera de rango: es seguro, sólo más lento.
+  const fuera = R.bloques.flatMap((b) => b.filas).filter((f) => f.medidor && (f.medidor.valor < f.medidor.okMin || f.medidor.valor > f.medidor.okMax) && !(lentoPorMaquina && f.etiqueta === "Velocidad de corte"))
   if (fuera.length) {
     R.confianza = Math.min(R.confianza, 70)
-    R.avisos.unshift(`Fuera de rango: ${fuera.map((f) => `${f.etiqueta.toLowerCase()} (${f.valor})`).join(", ")}. Revisa los avisos de abajo antes de cortar.`)
+    R.avisos.unshift(`Fuera de rango: ${fuera.map((f) => `${f.etiqueta.toLowerCase()} (${f.valor})`).join(", ")}. Revísalo antes de cortar.`)
+  } else if (lentoPorMaquina) {
+    R.veredicto = "Seguro, pero más lento que lo ideal"
   }
   R.confianza = clamp(R.confianza, 20, 100)
   return R

@@ -152,7 +152,23 @@ function AcercaDe({ h }: { h: HerramientaDiseno }) {
 
 export default async function HerramientaDiseno({ params }: Props) {
   const { herramienta, locale } = await params
-  if (herramienta === ESCANEAR) return <EscanearPieza locale={locale} />
+  if (herramienta === ESCANEAR) {
+    // Ronda 9 (Irene): Imagen a 3D salía directo con «Iniciar sesión / Crear
+    // cuenta». Sin sesión, la misma prueba que Mueble desde imagen: elegir la
+    // foto y ver el ejemplo; la cuenta se pide hasta procesar con IA.
+    const conSesion = await retrieveCustomer().catch(() => null)
+    if (!conSesion) {
+      const hi = buscarHerramientaDiseno(herramienta)
+      return (
+        <>
+          {hi && <JsonLd datos={datosHerramienta(hi)} />}
+          <PruebaIaSinCuenta locale={locale} ruta={`/disenar/${herramienta}`} herramienta={herramienta} nombre={hi?.nombre || "Imagen a 3D con IA"} costo={textoCostoModeloIa()} />
+          {hi && <AcercaDe h={hi} />}
+        </>
+      )
+    }
+    return <EscanearPieza locale={locale} />
+  }
   // Un solo diseñador de muebles: el de melamina (cocina) vive ahora en HETNA Studio · Muebles, modo Avanzado
   if (herramienta === "despiece-muebles") redirect(`/${locale}/cam/muebles?modo=avanzado`)
   if (!SLUGS.has(herramienta)) notFound()

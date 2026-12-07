@@ -31,6 +31,7 @@ test("la tabla de volumen llega arriba de lo pedido y no repite la cantidad", ()
 
 test("factura sin sesión: RFC en mayúsculas y quién la emite", () => {
   assert.match(textoFactura("risr830214r64", "Mi Empresa SA"), /RFC RISR830214R64, razón social Mi Empresa SA/)
+  assert.match(textoFactura("x", "", { regimen: "626 RESICO", uso: "G03 Gastos en general", cp: "64000" }), /régimen fiscal 626 RESICO, uso de CFDI G03 Gastos en general, CP fiscal 64000/)
   assert.match(textoFactura("", ""), /^Necesito factura \(CFDI\)\. La factura la emite el taller/)
 })
 
