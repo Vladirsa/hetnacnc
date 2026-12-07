@@ -103,6 +103,13 @@ const CampoInput = ({ f, valor, cambiar }: { f: Campo; valor: unknown; cambiar: 
       {f.k === "espesor" && f.inicial !== undefined && (String(valor ?? "").trim() === "" || String(valor) === String(f.inicial)) && (
         <span className="text-[12px] text-[#8A5A12]"><T>{`Suponemos ${f.inicial} mm; cámbialo si tu material es de otro espesor.`}</T></span>
       )}
+      {f.k === "diametro" && (
+        <span className="flex flex-wrap gap-1.5" data-testid="diametro-pulgadas">
+          {["1/8\"", "1/4\"", "1/2\""].map((p) => (
+            <button key={p} type="button" onClick={(ev) => { ev.preventDefault(); cambiar(p) }} className={`min-h-[36px] rounded-full border px-3 text-[13px] font-semibold ${String(valor) === p ? "border-[#C2560A] bg-[#FFF3EA] text-[#C2560A]" : "border-[#DEDACF] bg-white text-[#40403A]"}`}>{p}</button>
+          ))}
+        </span>
+      )}
       {f.ayuda && <span className="text-[12px] text-[#6B6A63]"><T>{f.ayuda}</T></span>}
     </label>
   )
@@ -346,11 +353,14 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
 
   const poner = (k: string, v: string) => setEntradas((prev) => ({ ...prev, [calc.id]: { ...(prev[calc.id] || valoresIniciales(calc)), [k]: v } }))
 
+  const formularioRef = useRef<HTMLElement | null>(null)
   const elegirProceso = (id: string) => {
     const p = procesoPorId(id)
     setProcesoId(p.id)
     setModoId(p.modos[0].id)
     setCopiado(false)
+    // Ronda 7 (Lupita): al tocar el proceso no se veía ningún cambio; bajamos al formulario.
+    requestAnimationFrame(() => formularioRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }))
   }
 
   const aplicarPreset = (valores: Record<string, string | number>) => {
@@ -402,6 +412,8 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
     return [...m.entries()]
   }, [calc, e])
   const tieneMaquina = calc.campos.some((f) => f.maquina)
+  const campoMaquina = calc.campos.find((f) => f.k === "maquina" && f.tipo === "opcion")
+  const nombreMaquina = campoMaquina ? campoMaquina.opciones?.find((o) => String(o.v) === String(e.maquina ?? campoMaquina.inicial))?.t : undefined
 
   // Productos de la tienda para este trabajo: sólo los que de verdad coinciden; si no hay, no se muestra nada
   const busqueda = busquedaTienda(proceso.id, calc, e)
@@ -488,7 +500,7 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,410px)_minmax(0,1fr)]">
         {/* formulario */}
-        <section className="flex flex-col gap-4 rounded-[16px] border border-[#E7E4DC] bg-white p-4 shadow-[0_1px_2px_rgba(20,32,51,0.04)] lg:p-5">
+        <section ref={formularioRef} className="scroll-mt-20 flex flex-col gap-4 rounded-[16px] border border-[#E7E4DC] bg-white p-4 shadow-[0_1px_2px_rgba(20,32,51,0.04)] lg:p-5">
           <div>
             <h2 className="m-0 font-display text-[18px] font-bold text-[#142033]"><T>{proceso.nombre}</T></h2>
             <p className="m-0 mt-0.5 text-[13px] leading-snug text-[#6B6A63]"><T>{proceso.texto}</T></p>
@@ -526,7 +538,7 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
           )}
 
           {secciones.map(([titulo, campos], n) => (
-            <div key={titulo} className="flex flex-col gap-2.5 border-t border-[#EEECE5] pt-4">
+            <div key={titulo} id={titulo === "Máquina" ? "calc-maquina" : undefined} className="scroll-mt-20 flex flex-col gap-2.5 border-t border-[#EEECE5] pt-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.08em] text-[#142033]">
                   <span className="grid h-5 w-5 place-items-center rounded-full bg-[#142033] text-[10px] text-white">{n + 1}</span>
@@ -579,6 +591,12 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
                     <div className="min-w-0">
                       <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#FFB27A]"><T>{principal.titulo}</T></span>
                       <h2 className="m-0 font-display text-[19px] font-bold leading-tight"><T>{R.titulo}</T></h2>
+                      {nombreMaquina && (
+                        <p className="m-0 mt-1 text-[12.5px] text-white/75" data-testid="calculado-para">
+                          <T>Calculado para:</T> <strong className="text-white"><T>{nombreMaquina}</T></strong>{" "}
+                          <a href="#calc-maquina" onClick={(ev) => { ev.preventDefault(); document.getElementById("calc-maquina")?.scrollIntoView({ behavior: "smooth", block: "start" }) }} className="inline-block min-h-[24px] text-[#FFB27A] underline"><T>cambiar</T></a>
+                        </p>
+                      )}
                     </div>
                     <div className="flex gap-2">
                       <button type="button" onClick={copiar} className="rounded-[10px] border border-white/20 bg-white/10 px-3 py-2 text-[13px] font-semibold text-white hover:bg-white/20">
@@ -592,8 +610,8 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
                   </div>
                   {grandes.length > 0 && (
                     <dl className={`m-0 grid gap-px bg-white/10 mt-4 ${grandes.length >= 3 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2"}`}>
-                      {grandes.map((f) => (
-                        <div key={f.etiqueta} className="min-w-0 bg-[#142033] px-5 py-4">
+                      {grandes.map((f, i) => (
+                        <div key={f.etiqueta} className={`min-w-0 bg-[#142033] px-5 py-4 ${grandes.length % 2 === 1 && i === grandes.length - 1 ? "col-span-2 sm:col-span-1" : ""}`}>
                           <dt className="text-[12px] font-semibold text-white/60"><T>{f.etiqueta}</T></dt>
                           <dd className={`m-0 mt-1 break-words font-bold leading-none tracking-tight text-white ${/^[≈<>\d$-]/.test(f.valor) ? "font-mono text-[26px] sm:text-[30px]" : "text-[19px] leading-tight sm:text-[21px]"}`}><T>{f.valor}</T></dd>
                           {f.nota && <dd className="m-0 mt-1.5 text-[11.5px] leading-snug text-white/55"><T>{f.nota}</T></dd>}

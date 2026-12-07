@@ -470,9 +470,18 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
     const metrosCanto = (m.compras.find((c) => c.nombre.startsWith("Canto de PVC"))?.cantidad || 0) * veces
     const pCanto = numero(precios.canto || "") || 0
     const herr = m.compras.filter((c) => c.precio).map((c) => ({ nombre: c.nombre, cantidad: c.cantidad * veces, total: c.cantidad * veces * (c.precio || 0) }))
-    const total = filas.reduce((t, f) => t + f.total, 0) + metrosCanto * pCanto + herr.reduce((t, h) => t + h.total, 0)
-    const faltan = filas.some((f) => !f.precio) || (metrosCanto > 0 && !pCanto)
-    return { filas, metrosCanto, pCanto, herr, total, faltan, veces }
+    // Ronda 7 (Héctor): bisagras, jaladeras y demás compras sin precio quedaban fuera del costo.
+    // Ahora cada una lleva su precio unitario editable; sin precio cuenta como "falta precio".
+    const otras = m.compras
+      .filter((c) => !c.precio && !/^Canto/.test(c.nombre))
+      .map((c) => {
+        const k = `h:${c.nombre}`
+        const unit = numero(precios[k] || "") || 0
+        return { k, nombre: c.nombre, cantidad: c.cantidad * veces, unit, total: c.cantidad * veces * unit }
+      })
+    const total = filas.reduce((t, f) => t + f.total, 0) + metrosCanto * pCanto + herr.reduce((t, h) => t + h.total, 0) + otras.reduce((t, o) => t + o.total, 0)
+    const faltan = filas.some((f) => !f.precio) || (metrosCanto > 0 && !pCanto) || otras.some((o) => !o.unit)
+    return { filas, metrosCanto, pCanto, herr, otras, total, faltan, veces }
   }, [m, acomodo, copias, hoja.largo, hoja.ancho, precios])
   const pesos = (n: number) => `$${n.toLocaleString("es-MX", { maximumFractionDigits: 2 })}`
 
@@ -499,8 +508,10 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
     if (!ok) setAvisoCotiz("El proyecto es muy grande para mandarlo así. Descarga los archivos y súbelos en la solicitud.")
   }
   // ---- precios: los del cotizador del taller llenan el costo del mueble ----
+  const [avisoPrecios, setAvisoPrecios] = useState("")
   const traerPreciosCotizador = async () => {
     setAvisoCotiz("")
+    setAvisoPrecios("")
     // Precios del cotizador rápido de este navegador (el esquema viejo
     // taller.* que los guardaba por cuenta se retiró)
     let mats: Record<string, number | null> = {}
@@ -516,8 +527,10 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
       const precioM2 = Number(mats[grupoDe(f.k.split("|")[0])]) || 0
       if (precioM2 > 0) nuevos[f.k] = String(Math.round(precioM2 * hojaM2))
     }
-    if (!Object.keys(nuevos).length) return setAvisoCotiz("Tu cotizador todavía no tiene precios de material (MDF, melamina, triplay o madera por m²). Ponlos en Cotizador → Precios de materiales.")
+    // Ronda 7: el aviso salía lejos (junto a Cotizar) y parecía que el botón no hacía nada.
+    if (!Object.keys(nuevos).length) return setAvisoPrecios("No hay precios guardados en tu cotizador de este navegador (MDF, melamina, triplay o madera por m²). Ponlos en Cotizador → Precios de materiales, o escríbelos aquí arriba.")
     setPrecios((x) => ({ ...x, ...nuevos }))
+    setAvisoPrecios(`Traje ${Object.keys(nuevos).length === 1 ? "1 precio" : `${Object.keys(nuevos).length} precios`}: ${costo.filas.filter((f) => nuevos[f.k]).map((f) => `${f.nombre} $${nuevos[f.k]}/hoja`).join(", ")}.`)
     setAvisoCotiz(`Listo: ${Object.keys(nuevos).length} ${Object.keys(nuevos).length === 1 ? "precio" : "precios"} por hoja desde tu cotizador (precio por m² × hoja de ${TABLERO.largo} × ${TABLERO.ancho}).`)
   }
 
@@ -543,7 +556,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
     const partidas = [
       ...costo.filas.filter((f) => f.precio).map((f) => ({ concepto: `${f.nombre} (${f.hojas} ${f.hojas === 1 ? "hoja" : "hojas"})`, importe: f.total })),
       ...(costo.pCanto && costo.metrosCanto ? [{ concepto: `Canto (${costo.metrosCanto} m)`, importe: costo.metrosCanto * costo.pCanto }] : []),
-      ...(costo.herr.length ? [{ concepto: "Herrajes", importe: costo.herr.reduce((t, h) => t + h.total, 0) }] : []),
+      ...(costo.herr.length || costo.otras.some((o) => o.unit) ? [{ concepto: "Herrajes", importe: costo.herr.reduce((t, h) => t + h.total, 0) + costo.otras.reduce((t, o) => t + o.total, 0) }] : []),
     ]
     abrir(htmlPresupuesto(datosDoc(), { ...presu, cliente, nota: "", material: costo.total, partidas }))
   }
@@ -1244,14 +1257,29 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
               <span className="w-20 text-right text-white">{pesos(h.total)}</span>
             </div>
           ))}
+          {costo.otras.map((o) => (
+            <div key={o.k} className="flex items-center gap-2">
+              <span className="min-w-0 flex-1">
+                {o.cantidad} × {o.nombre}
+              </span>
+              <label className="flex items-center gap-1 text-[11.5px] text-[#8A97AB]">
+                $/pza
+                <input value={precios[o.k] ?? ""} onChange={(e) => setPrecios((x) => ({ ...x, [o.k]: e.target.value }))} inputMode="decimal" className="w-20 rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-right text-white" aria-label={`Precio por pieza de ${o.nombre}`} />
+              </label>
+              <span className={`w-20 text-right ${o.unit ? "text-white" : "text-[#F6D58E]"}`}>{o.unit ? pesos(o.total) : "falta precio"}</span>
+            </div>
+          ))}
           <div className="mt-1 flex items-center justify-between border-t border-[#2A3546] pt-1.5 text-[13.5px] font-semibold text-white">
             <span>Costo de material{costo.faltan ? " (faltan precios)" : ""}</span>
             <span>{pesos(costo.total)}</span>
           </div>
         </div>
-        <button type="button" onClick={traerPreciosCotizador} className="self-start rounded-[7px] bg-[#1C2431] px-2 py-1 text-[12px] font-semibold text-[#C9D2E0] hover:bg-[#243045]">
+        <button type="button" onClick={traerPreciosCotizador} className="self-start min-h-[36px] rounded-[7px] bg-[#1C2431] px-3 py-1.5 text-[12.5px] font-semibold text-[#C9D2E0] hover:bg-[#243045]">
           Traer precios de mi cotizador
         </button>
+        {avisoPrecios && (
+          <span role="status" className="text-[12px] text-[#F6D58E]" data-testid="aviso-traer-precios">{avisoPrecios}</span>
+        )}
         <span className="text-[11.5px] text-[#8A97AB]">El precio de cada herraje se cambia en Uniones → Ajustar medidas. No incluye mano de obra ni corte.</span>
       </Seccion>
 
@@ -1318,8 +1346,8 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
             const total = sub * (presu.iva ? 1.16 : 1)
             return (
               <div className="flex items-center justify-between text-[13px] text-white">
-                <span>Precio al cliente{costo.faltan ? <span className="text-[11.5px] text-[#F6D58E]"> (faltan precios arriba)</span> : null}</span>
-                <b>{pesos(Math.round(total * 100) / 100)}</b>
+                <span>Precio al cliente{costo.faltan ? <span className="block text-[11.5px] text-[#F6D58E]">Incompleto: faltan precios en Costo del mueble</span> : null}</span>
+                {costo.faltan ? <span className="text-[12px] text-[#8A97AB] line-through decoration-[#F6D58E]/60" title="Faltan precios">{pesos(Math.round(total * 100) / 100)}</span> : <b>{pesos(Math.round(total * 100) / 100)}</b>}
               </div>
             )
           })()}

@@ -1,6 +1,6 @@
 "use client"
 
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { useMemo, useState } from "react"
 
 import { useParams, usePathname, useRouter } from "next/navigation"
@@ -23,6 +23,7 @@ import { calcularTotales } from "./totales"
 import { useSeleccion } from "./useSeleccion"
 
 export const Cart = ({ conSesion = true }: { conSesion?: boolean }) => {
+  const tr = useT()
   const { cart, removeCartItem } = useCartContext()
   const [trabajando, setTrabajando] = useState<"quitar" | "guardar" | "continuar" | null>(null)
   const router = useRouter()
@@ -188,7 +189,7 @@ export const Cart = ({ conSesion = true }: { conSesion?: boolean }) => {
             checked={seleccion.todosSeleccionados}
             indeterminate={seleccion.algunoSeleccionado && !seleccion.todosSeleccionados}
             onChange={seleccion.alternarTodos}
-            label={`Seleccionar todo (${ids.length})`}
+            label={`${tr("Seleccionar todo")} (${ids.length})`}
             data-testid="cart-select-all"
           />
 
@@ -205,7 +206,7 @@ export const Cart = ({ conSesion = true }: { conSesion?: boolean }) => {
               disabled={!marcados.length || trabajando !== null}
               className="text-[13px] font-medium text-[#4A4943] underline hover:text-[#B34D07] disabled:text-[#B6B3AB] disabled:no-underline"
             >
-              {trabajando === "guardar" ? "Guardando…" : "Guardar en favoritos"}
+              {trabajando === "guardar" ? tr("Guardando…") : tr("Guardar en favoritos")}
             </button>
             <button
               type="button"
@@ -215,8 +216,8 @@ export const Cart = ({ conSesion = true }: { conSesion?: boolean }) => {
               data-testid="cart-delete-selected"
             >
               {trabajando === "quitar"
-                ? "Quitando…"
-                : `Quitar seleccionados${marcados.length ? ` (${marcados.length})` : ""}`}
+                ? tr("Quitando…")
+                : `${tr("Quitar seleccionados")}${marcados.length ? ` (${marcados.length})` : ""}`}
             </button>
           </div>
         </div>

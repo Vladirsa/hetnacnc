@@ -171,7 +171,9 @@ export const calcRouter = (e: Entrada): Resultado => {
   const rpmIdeal = (vcMedia * 1000) / (Math.PI * D)
   let rpm = clamp(rpmIdeal, rpmMin, rpmMax)
   let avance = rpm * Z * clProg
+  let rpmBajadaPorAvance = false
   if (avance > avMax) {
+    rpmBajadaPorAvance = true
     const rpm2 = avMax / (Z * clProg)
     if (rpm2 >= rpmMin) {
       rpm = rpm2
@@ -186,8 +188,18 @@ export const calcRouter = (e: Entrada): Resultado => {
     }
   }
   const vcReal = (Math.PI * D * rpm) / 1000
-  if (vcReal > M.vc[1] * MF.vc * 1.3) R.avisos.push(`Velocidad de corte alta (${fmt(vcReal)} m/min) para ${M.nombre}: si la fresa se calienta, baja RPM y conserva la carga de viruta.`)
-  if (vcReal < M.vc[0] * MF.vc * 0.6) R.avisos.push(`Velocidad de corte baja (${fmt(vcReal)} m/min): el spindle no sube más RPM; está bien, pero baja el avance en proporción si vibra.`)
+  // Ronda 7: con la velocidad de corte fuera de rango decía "Confiable"; ahora baja la confianza
+  // y el aviso explica la causa real (avance máximo de la máquina o tope de RPM del spindle).
+  if (vcReal > M.vc[1] * MF.vc * 1.3) {
+    R.avisos.push(`Velocidad de corte alta (${fmt(vcReal)} m/min) para ${M.nombre}: si la fresa se calienta, baja RPM y conserva la carga de viruta.`)
+    R.confianza -= 25
+  }
+  if (vcReal < M.vc[0] * MF.vc * 0.6) {
+    R.avisos.push(rpmBajadaPorAvance
+      ? `Velocidad de corte baja (${fmt(vcReal)} m/min, fuera de rango): bajé las RPM porque tu máquina sólo avanza ${fmt(avMax)} mm/min. Corta, pero más despacio de lo ideal; si quema, usa una fresa de menos filos o menor diámetro.`
+      : `Velocidad de corte baja (${fmt(vcReal)} m/min, fuera de rango): el spindle no sube de ${fmt(rpmMax)} RPM. Baja el avance en proporción si vibra.`)
+    R.confianza -= 25
+  }
 
   // --- potencia y par ---
   // Spindle de router con variador: la potencia baja en proporción a las RPM. El motor de una
@@ -240,7 +252,7 @@ export const calcRouter = (e: Entrada): Resultado => {
 
   const b1 = bloque(R, "Parámetros de corte")
   b1.filas.push({ etiqueta: "RPM", valor: fmt(rpm), destacado: true })
-  b1.filas.push({ etiqueta: "Avance", valor: `${fmt(avance)} mm/min`, nota: `rango sano ${fmt(rpm * Z * clMin)}–${fmt(rpm * Z * clMax)}`, destacado: true })
+  b1.filas.push({ etiqueta: "Avance", valor: `${fmt(avance)} mm/min`, nota: `rango sano ${fmt(Math.min(rpm * Z * clMin, avMax))}–${fmt(Math.min(rpm * Z * clMax, avMax))}${rpm * Z * clMax > avMax ? " (tope de tu máquina)" : ""}`, destacado: true })
   b1.filas.push({ etiqueta: "Avance de entrada (plunge)", valor: `${fmt(entrada)} mm/min`, nota: `mejor en rampa de ${anguloRampa}°` })
   b1.filas.push({ etiqueta: "Carga de viruta por filo", valor: `${fmt(clProg, 3)} mm`, nota: ae < D / 2 ? `viruta real ${fmt(cl, 3)} mm (recomendado ${fmt(clMin, 3)}–${fmt(clMax, 3)})` : `recomendado ${fmt(clMin, 3)}–${fmt(clMax, 3)}`, medidor: { valor: avance / (rpm * Z) / (clProg / cl), escalaMin: 0, escalaMax: clMax * 1.6, okMin: clMin, okMax: clMax } })
   if (pasadas) {

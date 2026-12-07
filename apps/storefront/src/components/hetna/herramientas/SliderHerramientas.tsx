@@ -4,7 +4,7 @@
 // cotizador con capturas reales. Avanza solo cada 6 s (se pausa al pasar el
 // mouse o al tocar) y se puede cambiar con los puntos o las flechas.
 import { T } from "@/components/hetna/i18n/Idioma"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Image from "@/lib/imagenes/Imagen"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
@@ -71,9 +71,31 @@ export function SliderHerramientas() {
     return () => mq.removeEventListener?.("change", f)
   }, [])
 
+  const detenido = useRef(false)
+  // Ronda 7 (Sam, /us): el carrusel cambió de diapositiva justo al tocar "Open CAM
+  // Studio" y abrió la calculadora. Ahora se detiene en cuanto la persona desplaza
+  // la página o toca cualquier cosa, y un toque que llega justo después de un
+  // cambio automático no abre el enlace nuevo.
+  useEffect(() => {
+    const parar = () => {
+      detenido.current = true
+      setPausa(true)
+    }
+    window.addEventListener("scroll", parar, { passive: true, once: true })
+    window.addEventListener("pointerdown", parar, { passive: true, once: true })
+    return () => {
+      window.removeEventListener("scroll", parar)
+      window.removeEventListener("pointerdown", parar)
+    }
+  }, [])
+  const cambioAuto = useRef(0)
+
   useEffect(() => {
     if (pausa || quieto) return
-    const t = setTimeout(() => setI((x) => (x + 1) % n), 6000)
+    const t = setTimeout(() => {
+      cambioAuto.current = Date.now()
+      setI((x) => (x + 1) % n)
+    }, 6000)
     return () => clearTimeout(t)
   }, [i, pausa, quieto, n])
 
@@ -83,8 +105,10 @@ export function SliderHerramientas() {
     <div
       className="relative"
       onMouseEnter={() => setPausa(true)}
-      onMouseLeave={() => setPausa(false)}
+      onMouseLeave={() => { if (!detenido.current) setPausa(false) }}
       onTouchStart={() => setPausa(true)}
+      onPointerDown={() => setPausa(true)}
+      onFocusCapture={() => setPausa(true)}
       aria-roledescription="carrusel"
     >
       <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
@@ -97,6 +121,12 @@ export function SliderHerramientas() {
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <LocalizedClientLink
               href={d.boton.href}
+              onClickCapture={(ev: React.MouseEvent) => {
+                if (Date.now() - cambioAuto.current < 800) {
+                  ev.preventDefault()
+                  ev.stopPropagation()
+                }
+              }}
               className="rounded-[12px] px-6 py-3.5 text-[15.5px] font-extrabold text-white shadow-lg hover:brightness-110"
               style={{ background: d.acento }}
             >

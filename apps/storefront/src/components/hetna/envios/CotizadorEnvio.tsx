@@ -5,7 +5,8 @@ import { useEffect, useState, useTransition } from "react"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { buscarCP, cotizarEnvio, type InfoCP, type OpcionEnvio } from "@/lib/envios/cotizar"
-import { ligaWhatsApp } from "@/lib/hetna/empresa"
+import { EMPRESA, ligaWhatsApp } from "@/lib/hetna/empresa"
+import { usePais } from "@/lib/hetna/con-pais"
 
 const CAMPO =
   "h-11 w-full rounded-xl border border-[#E7E4DC] bg-white px-3 text-sm text-[#142033] outline-none focus:border-[#C2560A] disabled:bg-[#F3F1EA]"
@@ -122,8 +123,16 @@ export default function CotizadorEnvio() {
 
   const faltaColonia = (i: InfoCP | null, c: string) => Boolean(i && i.colonias.length > 0 && !c)
 
+  // Ronda 7 (Diego, /us): el ZIP 78205 salía "No encontramos el código postal" en
+  // español. Este cotizador sólo conoce códigos postales de México, así que en /us
+  // se elige el país de destino y, para EUA, se cotiza con nosotros (sin inventar tarifa).
+  const pais = usePais()
+  const [destinoEua, setDestinoEua] = useState(pais !== "mx")
+  const [zip, setZip] = useState("")
+
   const enviar = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (destinoEua) return
     if (!infoO || !infoD) return setError("Revisa los códigos postales de origen y destino.")
     if (faltaColonia(infoO, colO) || faltaColonia(infoD, colD)) return setError("Elige la colonia de origen y de destino.")
     iniciar(async () => {
@@ -151,8 +160,52 @@ export default function CotizadorEnvio() {
       <form onSubmit={enviar} className="mt-5 grid gap-4">
         <div className="grid gap-4 md:grid-cols-2">
           <CampoCP id="o" titulo="Origen" cp={cpO} setCp={setCpO} colonia={colO} setColonia={setColO} setInfo={setInfoO} />
-          <CampoCP id="d" titulo="Destino" cp={cpD} setCp={setCpD} colonia={colD} setColonia={setColD} setInfo={setInfoD} />
+          {destinoEua ? (
+            <fieldset className="grid gap-3 rounded-2xl border border-[#E7E4DC] p-4" data-testid="destino-eua">
+              <legend className="px-1 text-sm font-extrabold text-[#142033]"><T>Destino</T></legend>
+              <div>
+                <label className={ETIQUETA} htmlFor="zip_d"><T>ZIP code (Estados Unidos)</T></label>
+                <input id="zip_d" value={zip} onChange={(e) => setZip(e.target.value.replace(/\D/g, "").slice(0, 5))} inputMode="numeric" className={CAMPO} placeholder="78205" />
+              </div>
+              <button type="button" onClick={() => setDestinoEua(false)} className="justify-self-start text-[13px] font-semibold text-[#C2560A] underline min-h-[24px]">
+                <T>El destino es en México</T>
+              </button>
+            </fieldset>
+          ) : (
+            <div className="grid gap-2">
+              <CampoCP id="d" titulo="Destino" cp={cpD} setCp={setCpD} colonia={colD} setColonia={setColD} setInfo={setInfoD} />
+              {pais !== "mx" && (
+                <button type="button" onClick={() => setDestinoEua(true)} className="justify-self-start text-[13px] font-semibold text-[#C2560A] underline min-h-[24px]">
+                  <T>El destino es en Estados Unidos</T>
+                </button>
+              )}
+            </div>
+          )}
         </div>
+        {destinoEua && (
+          <div className="rounded-2xl border border-[#F2C9A5] bg-[#FFF8F1] p-4 text-sm text-[#5A3A1E]" role="status" data-testid="aviso-eua">
+            <p className="m-0 font-semibold"><T>Sí enviamos a Estados Unidos, pero esta calculadora sólo da precio al instante dentro de México.</T></p>
+            <p className="m-0 mt-1"><T>Para EUA la paquetería pone el costo y el plazo: mándanos tu ZIP y el paquete y te lo cotizamos.</T></p>
+            <div className="mt-3 flex flex-wrap gap-3">
+              <a
+                href={ligaWhatsApp(`Hola, quiero cotizar un envío a Estados Unidos (ZIP ${zip || "—"}) desde ${cpO || "—"}: ${tipo}, ${m.largo || "?"}×${m.ancho || "?"}×${m.alto || "?"} cm, ${m.peso || "?"} kg.`)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center rounded-xl bg-[#19B374] px-4 font-semibold text-white"
+              >
+                <T>Cotizar por WhatsApp</T>
+              </a>
+              {EMPRESA.correo && (
+                <a
+                  href={`mailto:${EMPRESA.correo}?subject=${encodeURIComponent("Envío a Estados Unidos")}&body=${encodeURIComponent(`ZIP: ${zip}\nOrigen (CP): ${cpO}\nPaquete: ${tipo}, ${m.largo}×${m.ancho}×${m.alto} cm, ${m.peso} kg`)}`}
+                  className="inline-flex min-h-[44px] items-center rounded-xl border border-[#C2560A] px-4 font-semibold text-[#C2560A]"
+                >
+                  <T>Cotizar por correo</T>
+                </a>
+              )}
+            </div>
+          </div>
+        )}
 
         <fieldset className="grid gap-3 rounded-2xl border border-[#E7E4DC] p-4">
           <legend className="px-1 text-sm font-extrabold text-[#142033]"><T>Paquete</T></legend>
@@ -207,7 +260,7 @@ export default function CotizadorEnvio() {
 
         <button
           type="submit"
-          disabled={pendiente}
+          disabled={pendiente || destinoEua}
           className="h-12 w-full rounded-xl bg-[#C2560A] px-4 font-semibold text-white hover:brightness-110 disabled:opacity-60 sm:w-auto sm:justify-self-end sm:px-10"
         >
           <T>{pendiente ? "Cotizando…" : "Cotizar envío"}</T>

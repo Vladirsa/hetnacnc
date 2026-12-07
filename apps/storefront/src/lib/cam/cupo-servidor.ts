@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto"
 
 import { getAuthHeaders } from "@/lib/data/cookies"
+import { PRECIO_PLAN } from "@/lib/hetna/app-taller"
 
 const BACKEND = process.env.MEDUSA_BACKEND_URL || "http://localhost:9000"
 const PK = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY as string
@@ -41,7 +42,7 @@ export async function autorizarDescarga(tipo: TipoCam, ref: string): Promise<{ n
     // aviso decía "gratis, 5 al mes" sin aclarar que esa no entra en el Gratis.
     const mensaje =
       tipo === "multieje"
-        ? "Entra a tu cuenta para descargar. Este programa es de 4 o 5 ejes: se descarga con el plan Industrial. Con la cuenta gratis bajas 5 programas al mes de 2D y 3D (3 ejes)."
+        ? `Entra a tu cuenta para descargar. Este programa es de 4 o 5 ejes: se descarga con el plan Industrial (${PRECIO_PLAN.industrial} MXN al mes, en la página de planes del Cotizador). Con la cuenta gratis bajas 5 programas al mes de 2D y 3D (3 ejes).`
         : "Entra a tu cuenta para descargar el programa. Es gratis y tienes 5 al mes en 2D y 3D."
     return { status: 401, negado: { ok: false, candado: true, codigo: "sesion", mensaje } }
   }
