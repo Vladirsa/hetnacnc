@@ -7,6 +7,7 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 import { ComprarPaquetes } from "@/components/hetna/creditos/ComprarPaquetes"
 import { Movimientos } from "@/components/hetna/creditos/Movimientos"
 import { listarPaquetes, obtenerSaldo } from "@/lib/creditos/acciones"
+import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 
 const metadataEs: Metadata = {
   title: "Mis créditos",
@@ -23,18 +24,46 @@ export default async function CreditosPage({
   const [res, { paquetes, proveedores }] = await Promise.all([obtenerSaldo(), listarPaquetes()])
 
   if (!res.ok && res.noAutenticado) {
+    // Sin cuenta: antes sólo decía "Entra a tu cuenta" y la gente no sabía
+    // qué costaba un crédito (ronda 4 de pruebas, dic 2026). Ahora la
+    // información es pública y la cuenta se pide sólo para comprar.
     return (
       <main className="container">
-        <div className="mx-auto max-w-[460px] py-16 text-center">
-          <h1 className="text-[24px] font-bold text-[#1B1B18]"><TS>Entra a tu cuenta</TS></h1>
+        <div className="mx-auto max-w-[640px] py-12">
+          <h1 className="text-[26px] font-bold text-[#1B1B18]"><TS>Créditos HETNA</TS></h1>
           <p className="mt-2 text-[15px] leading-relaxed text-[#4A4943]">
-            <TS>Los créditos viven en tu cuenta: ahí se guardan y desde ahí se gastan.</TS>
+            <TS>Los créditos pagan las herramientas de HETNA: bajar archivos de muebles y cocinas, molduras y tallados, escaneo 3D. No son dinero, no caducan y no se pueden retirar.</TS>
+          </p>
+          <p className="mt-4 rounded-[12px] bg-[#142033] px-4 py-3 text-[18px] font-bold text-white" data-testid="precio-credito">
+            <TS>{`1 crédito = ${precioCreditosTexto(1)}`}</TS>
+          </p>
+          {paquetes.length > 0 && (
+            <ul className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {paquetes.map((p) => (
+                <li key={p.handle} className="rounded-[10px] border border-[#E7E4DC] bg-white px-4 py-3">
+                  <p className="m-0 text-[14px] font-semibold text-[#1B1B18]"><TS>{p.titulo}</TS></p>
+                  <p className="m-0 mt-1 text-[15px] font-bold text-[#B34D07]">
+                    <TS>{`${p.creditos} créditos · $${p.precio.toLocaleString("es-MX")} MXN`}</TS>
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+          <h2 className="mt-6 text-[16px] font-bold text-[#1B1B18]"><TS>¿En qué se gastan?</TS></h2>
+          <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5 text-[14px] leading-relaxed text-[#4A4943]">
+            <li><TS>Muebles y cocina integral: diseñar, editar y cotizar es gratis. Bajar archivos, planos y etiquetas: 1 crédito por cada 40 piezas (un mueble, 1; una cocina, unos 5).</TS></li>
+            <li><TS>Molduras: 1 crédito; panel tallado: 2. El mismo diseño nunca se cobra dos veces.</TS></li>
+            <li><TS>Escaneo 3D: se cobra en créditos por pieza. La vista previa es gratis.</TS></li>
+            <li><TS>El Laboratorio CAM es gratis y sin cuenta.</TS></li>
+          </ul>
+          <p className="mt-4 text-[14px] text-[#4A4943]">
+            <TS>Para comprar créditos necesitas una cuenta gratis: ahí se guardan y desde ahí se gastan.</TS>
           </p>
           <LocalizedClientLink
-            href="/login"
-            className="mt-6 inline-block rounded-[10px] bg-[#C2560A] px-6 py-3 text-[15px] font-semibold text-white hover:bg-[#A84A08]"
+            href={`/login?volver=/${locale}/user/creditos`}
+            className="mt-5 inline-flex min-h-[48px] items-center rounded-[10px] bg-[#C2560A] px-6 py-3 text-[15px] font-semibold text-white hover:bg-[#A84A08]"
           >
-            <TS>Iniciar sesión</TS>
+            <TS>Entra para comprar</TS>
           </LocalizedClientLink>
         </div>
       </main>
@@ -98,6 +127,7 @@ export default async function CreditosPage({
               <TS>Eliges el paquete y pagas al momento con Mercado Pago o PayPal. Al confirmarse
               el pago, los créditos entran solos a tu cuenta.</TS>
             </p>
+            <p className="mt-1 text-[14px] font-bold text-[#142033]"><TS>{`1 crédito = ${precioCreditosTexto(1)}`}</TS></p>
             <ComprarPaquetes
               paquetes={paquetes}
               proveedores={proveedores}

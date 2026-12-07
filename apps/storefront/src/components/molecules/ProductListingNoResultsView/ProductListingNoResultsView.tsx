@@ -14,6 +14,10 @@ type Props = {
   busqueda?: string
   /** Categorías con productos (las arma el servidor con lib/hetna/catalogo) */
   sugerencias?: { nombre: string; handle: string }[]
+  /** Ronda 4: arriba ya salió una página de ayuda que responde la búsqueda */
+  conAyuda?: boolean
+  /** Ronda 4: /cotizar con lo buscado ya escrito */
+  cotizarHref?: string
 }
 
 // Si no llegan sugerencias (listado del lado del navegador), estas siempre existen
@@ -31,7 +35,7 @@ const AYUDA = [
   { nombre: "Contacto y WhatsApp", href: "/contacto" },
 ]
 
-const ProductListingNoResultsView = ({ busqueda, sugerencias }: Props) => {
+const ProductListingNoResultsView = ({ busqueda, sugerencias, conAyuda = false, cotizarHref }: Props) => {
   const texto = busqueda
     ? `Hola HETNA CNC, busco "${busqueda}" y no lo encontré en la tienda. ¿Me lo pueden cotizar?`
     : "Hola HETNA CNC, busco un producto que no encontré en la tienda. ¿Me lo pueden cotizar?"
@@ -44,7 +48,11 @@ const ProductListingNoResultsView = ({ busqueda, sugerencias }: Props) => {
       data-testid="product-listing-no-results-view"
     >
       <h2 className="text-2xl font-extrabold text-[#142033]">
-        {busqueda ? (
+        {busqueda && conAyuda ? (
+          // Ronda 4 (dic 2026): buscar "devolucion" mostraba la tarjeta de
+          // Devoluciones y a la vez "No encontramos «devolucion»"
+          <T>No hay productos con esas palabras</T>
+        ) : busqueda ? (
           <>
             <T>No encontramos</T> «{busqueda}»
           </>
@@ -53,7 +61,9 @@ const ProductListingNoResultsView = ({ busqueda, sugerencias }: Props) => {
         )}
       </h2>
       <p className="mx-auto mt-3 max-w-xl text-[15px] text-[#6B675C]">
-        {busqueda ? (
+        {busqueda && conAyuda ? (
+          <T>La página que buscas está arriba. Si es una pieza o un producto, pídelo y te lo cotizamos con talleres y proveedores de todo México.</T>
+        ) : busqueda ? (
           <T>Prueba con otras palabras o revisa las herramientas y la ayuda de abajo. Si es una pieza o un producto, pídelo y te lo cotizamos con talleres y proveedores de todo México.</T>
         ) : (
           <T>Pídelo y te lo cotizamos con talleres y proveedores de todo México.</T>
@@ -61,7 +71,7 @@ const ProductListingNoResultsView = ({ busqueda, sugerencias }: Props) => {
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
         <LocalizedClientLink
-          href="/cotizar"
+          href={cotizarHref || "/cotizar"}
           className="rounded-xl bg-[#C2560A] px-5 py-3 text-sm font-semibold text-white hover:brightness-110"
         >
           <T>Pedir cotización</T>

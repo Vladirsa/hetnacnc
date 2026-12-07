@@ -197,6 +197,7 @@ export default function MapaTalleres({
   const mapaRef = useRef<import("leaflet").Map | undefined>(undefined)
 
   // Se guarda la función en una ref para no rehacer el mapa cuando cambia
+  const [mapaActivo, setMapaActivo] = useState(false)
   const alElegir = useRef(onEstado)
   alElegir.current = onEstado
 
@@ -209,7 +210,17 @@ export default function MapaTalleres({
       if (!activo || !ref.current) return
 
       // Abre en México; al alejar se ven los puntos de los demás países
-      mapa = L.map(ref.current, { scrollWheelZoom: false, maxZoom: 7, minZoom: 1, worldCopyJump: true }).setView([23.6, -102.5], 5)
+      // En pantalla táctil el mapa atrapaba el dedo al bajar la página (ronda 4,
+      // Gaby): no se arrastra hasta que la persona lo toca una vez.
+      const tactil = window.matchMedia("(pointer: coarse)").matches
+      mapa = L.map(ref.current, { scrollWheelZoom: false, dragging: !tactil, maxZoom: 7, minZoom: 1, worldCopyJump: true }).setView([23.6, -102.5], 5)
+      if (tactil) {
+        const m = mapa
+        m.once("click", () => {
+          m.dragging.enable()
+          setMapaActivo(true)
+        })
+      }
       mapaRef.current = mapa
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 7,
@@ -414,6 +425,11 @@ export default function MapaTalleres({
 
   return (
     <div>
+      {!mapaActivo && (
+        <p className="mb-2 text-center text-[13px] text-[#6B675C] [@media(pointer:fine)]:hidden">
+          <T>Toca el mapa para moverlo</T>
+        </p>
+      )}
       <div
         ref={ref}
         style={{ height: altura }}

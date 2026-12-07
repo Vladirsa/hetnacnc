@@ -5,6 +5,7 @@ import type { Metadata } from "next"
 import PaginaInfo from "@/components/hetna/PaginaInfo"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { EMPRESA, ligaWhatsApp, schemaEmpresa, ubicacionEmpresa } from "@/lib/hetna/empresa"
+import { RESPUESTA_ENVIO_EUA, RESPUESTA_FACTURA } from "@/lib/hetna/respuestas-confianza"
 
 const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/contacto" },
@@ -14,11 +15,28 @@ const metadataEs: Metadata = {
 
 const TARJETA = "rounded-2xl border border-[#E7E4DC] p-5"
 
-export default function Contacto() {
+// Los atajos de ayuda de la búsqueda llegan con ?tema=: primero la respuesta,
+// después los medios de contacto. Antes "Factura (CFDI)" abría la página de
+// contacto de siempre sin decir nada de facturas (ronda 4 de pruebas).
+const RESPUESTAS: Record<string, { titulo: string; texto: string }> = {
+  factura: { titulo: "¿Me dan factura (CFDI)?", texto: RESPUESTA_FACTURA },
+  envio: { titulo: "¿Envían a Estados Unidos?", texto: RESPUESTA_ENVIO_EUA },
+}
+
+export default async function Contacto({ searchParams }: { searchParams: Promise<{ tema?: string | string[] }> }) {
   const jsonLd = schemaEmpresa()
+  const { tema } = await searchParams
+  const respuesta = RESPUESTAS[String(Array.isArray(tema) ? tema[0] : tema || "")]
 
   return (
     <PaginaInfo etiqueta="HETNA CNC" titulo="Contacto" resumen="Estamos para ayudarte con compras, cotizaciones y envíos." jsonLd={jsonLd}>
+      {respuesta && (
+        <div className="mb-5 rounded-2xl border border-[#F2DCC8] bg-[#FFF8F1] p-5" data-testid="respuesta-tema">
+          <p className="m-0 text-lg font-bold text-[#142033]"><TS>{respuesta.titulo}</TS></p>
+          <p className="m-0 mt-1 text-[#40403A]"><TS>{respuesta.texto}</TS></p>
+          <p className="m-0 mt-2 text-sm text-[#6B675C]"><TS>¿Te queda otra duda? Escríbenos por cualquiera de estos medios.</TS></p>
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <div className={TARJETA}>
           <p className="text-xs font-bold uppercase tracking-wider text-[#6B675C]"><TS>WhatsApp</TS></p>

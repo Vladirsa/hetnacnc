@@ -1,6 +1,8 @@
 'use client';
 
 import { T } from "@/components/hetna/i18n/Idioma"
+import { mensajeAmable } from '@/lib/hetna/accion-vieja';
+import { recargarSiEsVersionVieja } from '@/lib/hetna/recarga-version';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { RadioGroup } from '@headlessui/react';
@@ -122,7 +124,8 @@ const CartPaymentSection = ({
       }
       router.refresh();
     } catch (err: any) {
-      setError(err.message);
+      // Página vieja tras un despliegue: recarga sola; nunca el texto técnico
+      if (!recargarSiEsVersionVieja(err)) setError(mensajeAmable(err, 'No se pudo preparar el pago. Inténtalo de nuevo.'));
     } finally {
       setIsLoading(false);
     }

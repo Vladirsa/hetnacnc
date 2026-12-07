@@ -88,10 +88,15 @@ const Ayuda = () => (
         // Frase completa y con la página donde estaba (prueba 2 con 20
         // celulares, dic 2026: "necesito ayuda con" llegaba cortado).
         onClick={(e) => {
-          const pagina = (document.title || "").split("|")[0].trim()
+          // En páginas de cuenta (login, registro…) el título no es el tema:
+          // salía 'duda sobre "Iniciar sesión"' (ronda 4, Gaby)
+          const cuenta = /^\/[a-z]{2}\/(login|register|forgot-password|reset-password|activar|sin-cuenta|user)(\/|$)/.test(window.location.pathname)
+          const pagina = cuenta ? "" : (document.title || "").split("|")[0].trim()
           e.currentTarget.href = whatsappConTexto(
             EMPRESA.whatsapp,
-            `Hola HETNA CNC, tengo una duda sobre ${pagina ? `"${pagina}"` : "su página"} (${window.location.href}).`
+            cuenta
+              ? "Hola HETNA CNC, necesito ayuda con mi cuenta."
+              : `Hola HETNA CNC, tengo una duda sobre ${pagina ? `"${pagina}"` : "su página"} (${window.location.href}).`
           )
         }}
         target="_blank"

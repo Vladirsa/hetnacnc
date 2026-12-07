@@ -33,17 +33,23 @@ export const Seccion = ({ titulo, children, nota }: { titulo: string; children: 
   </div>
 )
 
+// Campos que cuentan cosas: sin "mm" aunque no se pase sufijo (ronda 4, dic
+// 2026: "Repisas: 1 mm", "Muebles: 1 mm").
+const ES_CONTEO = /^(cu[aá]nt|cantidad|repisas|cajones|muebles|copias|piezas|dientes|n[uú]mero|puertas|filas|columnas|vueltas|lados|juegos)/i
+
 export const CampoNum = ({
   etiqueta,
   valor,
   cambiar,
-  sufijo = "mm",
+  sufijo: sufijoDado,
 }: {
   etiqueta: string
   valor: string
   cambiar: (v: string) => void
   sufijo?: string
-}) => (
+}) => {
+  const sufijo = sufijoDado ?? (ES_CONTEO.test(etiqueta) ? "" : "mm")
+  return (
   <label className="flex min-w-0 flex-col gap-1">
     {etiqueta && <span className="text-[12.5px] text-[#C9D2E0]"><T>{etiqueta}</T></span>}
     <span className="flex items-center rounded-[8px] bg-[#1C2431] focus-within:ring-1 focus-within:ring-[#C2560A]">
@@ -57,7 +63,8 @@ export const CampoNum = ({
       {sufijo && <span className="pr-2.5 text-[12px] text-[#8A97AB]">{sufijo}</span>}
     </span>
   </label>
-)
+  )
+}
 
 export const CampoTexto = ({
   valor,

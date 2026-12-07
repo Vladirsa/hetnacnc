@@ -5,6 +5,7 @@
 // imagen, con ranuras o varillas para armar y las piezas numeradas en hojas.
 // El motor está en lib/generador/costillas.ts. La imagen no sale del navegador
 // (salvo si se pide la profundidad con IA, que se calcula en el servidor de HETNA).
+import { mensajeAmable } from "@/lib/hetna/accion-vieja"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useDeferredValue, useEffect, useMemo, useState } from "react"
 import dynamic from "next/dynamic"
@@ -81,7 +82,7 @@ export function GeneradorCostillas({ cabecera }: { cabecera?: React.ReactNode })
       .catch((e: Error) => {
         if (control.signal.aborted) return
         setEstadoIA("error")
-        setErrorIA(e.message)
+        setErrorIA(mensajeAmable(e, "No se pudo calcular la profundidad. Inténtalo de nuevo."))
       })
     return () => control.abort()
   }, [altura, subida, intentoIA]) // eslint-disable-line react-hooks/exhaustive-deps

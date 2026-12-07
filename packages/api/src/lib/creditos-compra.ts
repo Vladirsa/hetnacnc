@@ -32,37 +32,39 @@ export const T_COMPRAS = "hetna_compra_creditos"
 // Paquetes a la venta. El título y los créditos se leen del producto del
 // catálogo (mismo handle) si existe; el precio se puede cambiar desde el panel
 // poniendo metadata.precio_mxn en el producto. Si no, vale el de aquí.
-// Escalera de precio por crédito: $23.8 → $19.9 → $18 → $15.4 (el paquete más
-// grande siempre sale más barato por crédito). En el panel se puede cambiar
-// con metadata del producto (creditos_otorgados, precio_mxn).
+// Precio: $5 MXN por crédito pagado (decisión del dueño, dic 2026); los
+// paquetes grandes regalan créditos extra. En el panel se puede cambiar con
+// metadata del producto (creditos_otorgados, precio_mxn): si un producto trae
+// precio_mxn, ese manda sobre este.
+export const PRECIO_CREDITO_MXN = 5
 export const PAQUETES: { handle: string; titulo: string; descripcion: string; creditos: number; precio: number }[] = [
   {
     handle: "creditos-3d-prueba",
     titulo: "Paquete Prueba — 5 créditos",
     descripcion: "Para empezar: hasta 5 muebles o una cocina completa.",
     creditos: 5,
-    precio: 119,
+    precio: 5 * PRECIO_CREDITO_MXN,
   },
   {
     handle: "creditos-3d-basico",
     titulo: "Paquete Básico — 10 créditos",
     descripcion: "10 créditos para las herramientas de HETNA.",
     creditos: 10,
-    precio: 199,
+    precio: 10 * PRECIO_CREDITO_MXN,
   },
   {
     handle: "creditos-3d-estandar",
     titulo: "Paquete Estándar — 20 créditos + 5 de regalo",
     descripcion: "Compra 20 créditos y te damos 25.",
     creditos: 25,
-    precio: 449,
+    precio: 20 * PRECIO_CREDITO_MXN,
   },
   {
     handle: "creditos-3d-pro",
     titulo: "Paquete Pro — 50 créditos + 15 de regalo",
-    descripcion: "Compra 50 créditos y te damos 65: el mejor precio por crédito.",
+    descripcion: "Compra 50 créditos y te damos 65.",
     creditos: 65,
-    precio: 999,
+    precio: 50 * PRECIO_CREDITO_MXN,
   },
 ]
 

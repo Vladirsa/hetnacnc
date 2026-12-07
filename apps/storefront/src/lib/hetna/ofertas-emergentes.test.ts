@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { hayBusqueda, ofertaPara } from "./ofertas-emergentes"
+import { agregadoReciente, hayBusqueda, ofertaPara } from "./ofertas-emergentes"
 
 // 1 de marzo: ninguna temporada de México corriendo
 const SIN_TEMPORADA = new Date(2026, 2, 1)
@@ -9,7 +9,7 @@ const clave = (p: string, hoy = SIN_TEMPORADA) => ofertaPara(p, hoy)?.clave ?? n
 
 test("cada sección tiene su oferta", () => {
   assert.equal(clave("/mx"), "cotizar")
-  assert.equal(clave("/mx/products/inserto-ccmt"), "bienvenida")
+  assert.equal(clave("/mx/categories/adornos"), "bienvenida")
   assert.equal(clave("/mx/sell-in-mexico"), "fundadores")
   assert.equal(clave("/mx/trabajos"), "fundadores")
   assert.equal(clave("/mx/calculadora-cnc"), "cotizador")
@@ -18,7 +18,6 @@ test("cada sección tiene su oferta", () => {
   assert.equal(clave("/mx/servicios/cotizador-cnc"), null)
   assert.equal(clave("/mx/servicios/corte-laser"), "cotizar")
   assert.equal(clave("/mx/disenar/imagen-a-3d"), "estudio3d")
-  assert.equal(clave("/mx/talleres/taller-x"), "cotizar")
 })
 
 test("nunca en carrito, pago, cuenta ni fuera de México", () => {
@@ -27,7 +26,7 @@ test("nunca en carrito, pago, cuenta ni fuera de México", () => {
 
 test("en temporada, tienda e inicio muestran la de la fecha de su país", () => {
   const nov30 = new Date(2026, 10, 30)
-  assert.equal(clave("/mx/products/x", nov30), "temporada_mx_navidad_2026")
+  assert.equal(clave("/mx/tienda", nov30), "temporada_mx_navidad_2026")
   assert.equal(clave("/us", nov30), "temporada_us_navidad_2026")
   assert.equal(clave("/mx/calculadora-cnc", nov30), "cotizador")
   assert.match(ofertaPara("/co/categories", nov30)?.liga || "", /^\/co\/categories\?query=navidad$/)
@@ -63,11 +62,28 @@ test("con búsqueda en la URL no sale ninguna", () => {
   assert.equal(ofertaPara("/mx/categories", SIN_TEMPORADA, "?query=letrero"), null)
 })
 
-test("categorías de servicio para empresas: cotizar, nunca la de temporada", () => {
+test("categorías de servicio para empresas: ninguna (ronda 4: se comía el toque en las FAQ)", () => {
   const dic6 = new Date(2026, 11, 6)
-  for (const p of ["/mx/categories/maquila", "/mx/categories/maquinado-cnc", "/mx/categories/maquinado-4-y-5-ejes", "/mx/categories/torneado-cnc", "/mx/categories/corte-plasma"])
-    assert.equal(clave(p, dic6), "cotizar", p)
+  for (const p of ["/mx/categories/maquila", "/mx/categories/maquinado-cnc", "/mx/categories/maquinado-4-y-5-ejes", "/mx/categories/torneado-cnc", "/mx/categories/corte-plasma", "/mx/categories/produccion-por-volumen"])
+    assert.equal(clave(p, dic6), null, p)
   assert.equal(clave("/us/categories/maquila", dic6), null)
   assert.equal(clave("/mx/categories/adornos", dic6), "temporada_mx_navidad_2026")
   assert.equal(clave("/mx/categories", dic6), "temporada_mx_navidad_2026")
+})
+
+test("ronda 4: nunca en ficha de producto, talleres ni la página de cuenta sin sesión", () => {
+  const dic6 = new Date(2026, 11, 6)
+  for (const p of ["/mx/products/celosia-hexagonal", "/mx/talleres", "/mx/talleres/taller-x", "/mx/talleres/directorio", "/mx/sin-cuenta"]) {
+    assert.equal(clave(p, dic6), null, p)
+    assert.equal(clave(p), null, p)
+  }
+})
+
+test("15 s después de agregar al carrito no sale ninguna", () => {
+  const ahora = 1_000_000
+  assert.equal(agregadoReciente(String(ahora - 2000), ahora), true)
+  assert.equal(agregadoReciente(ahora - 14_999, ahora), true)
+  assert.equal(agregadoReciente(ahora - 15_000, ahora), false)
+  assert.equal(agregadoReciente(null, ahora), false)
+  assert.equal(agregadoReciente("basura", ahora), false)
 })

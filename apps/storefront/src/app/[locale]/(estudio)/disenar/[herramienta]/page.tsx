@@ -9,6 +9,7 @@ import { Herramienta } from "@/components/hetna/estudio/Herramienta"
 import { JsonLd } from "@/components/hetna/JsonLd"
 import { ContarUsoHerramienta } from "@/components/hetna/estudio/ContarUsoHerramienta"
 import { PuertaCuenta } from "@/components/hetna/estudio/PuertaCuenta"
+import { VistaPreviaSinCuenta } from "@/components/hetna/estudio/VistaPreviaSinCuenta"
 import { retrieveCustomer } from "@/lib/data/customer"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 
@@ -157,6 +158,24 @@ export default async function HerramientaDiseno({ params }: Props) {
   // Las herramientas se usan con cuenta (gratis): sin sesión, la puerta en lugar
   // de la herramienta; el JSON-LD y el texto de abajo se quedan para Google.
   const cliente = await retrieveCustomer().catch(() => null)
+  // Las gratis se pueden probar sin cuenta (ronda 4, dic 2026): sólo bajar el
+  // archivo pide cuenta. Las de créditos (usan IA de pago) siguen con la puerta.
+  if (!cliente && h?.acceso === "gratis") {
+    return (
+      <>
+        <JsonLd datos={datosHerramienta(h)} />
+        <VistaPreviaSinCuenta locale={locale} ruta={`/disenar/${herramienta}`} nombre={h.nombre} />
+        {!CLARAS.has(herramienta) ? (
+          <Herramienta slug={herramienta} />
+        ) : (
+          <div className="tema-estudio flex-1">
+            <Herramienta slug={herramienta} />
+          </div>
+        )}
+        <AcercaDe h={h} />
+      </>
+    )
+  }
   if (!cliente) {
     return (
       <>

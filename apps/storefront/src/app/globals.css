@@ -312,3 +312,15 @@ body { background: #FAF9F6; }
     backdrop-filter: none;
   }
 }
+
+/* Anclas (#comisiones, #como-funciona-taller, «Cómo solicitar»…): el título
+   quedaba tapado por el encabezado fijo (ronda 4 con 20 celulares). Al bajar,
+   en celular sólo queda la fila del buscador; en computadora, la barra principal. */
+html {
+  scroll-padding-top: 88px;
+}
+@media (min-width: 768px) {
+  html {
+    scroll-padding-top: 112px;
+  }
+}

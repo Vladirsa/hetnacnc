@@ -15,6 +15,7 @@
 // Ver y medir es gratis; los archivos de corte y el paso al CAM se cobran igual
 // que en /disenar/despiece-muebles (créditos); mandar a maquilar no cuesta.
 import dynamic from "next/dynamic"
+import { cobrarSinTrabarse } from "@/lib/muebles/cobro-seguro"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
@@ -32,6 +33,7 @@ import { claveDiseno } from "@/lib/generador/piezasTendidas"
 import { listaCorte, medidasPieza } from "@/lib/generador/planosTaller"
 import { dibujoDXF } from "@/lib/generador/vectores"
 import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
+import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 import { cobrarDescargaMueble, disenarMuebleDesdeTexto } from "@/lib/muebles/acciones"
 import { DISENOS } from "@/lib/muebles/disenos"
 import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, arbol, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
@@ -258,7 +260,10 @@ export function EstudioMuebles() {
     if (!pagado) {
       setCobrando(true)
       setAviso(null)
-      const r = await cobrarDescargaMueble(clave, `${estado.nombre} ${mm(m.medidas.ancho)} × ${mm(m.medidas.fondo)} × ${mm(m.medidas.alto)} mm, ${estado.grosor} mm`, "mueble", m.piezas.length)
+      // Nunca se queda en "Cobrando…": cualquier falla regresa un aviso (ronda 4)
+      const r = await cobrarSinTrabarse(() =>
+        cobrarDescargaMueble(clave, `${estado.nombre} ${mm(m.medidas.ancho)} × ${mm(m.medidas.fondo)} × ${mm(m.medidas.alto)} mm, ${estado.grosor} mm`, "mueble", m.piezas.length)
+      )
       setCobrando(false)
       if (!r.ok) return setAviso({ texto: r.mensaje, login: r.noAutenticado, creditos: r.saldoInsuficiente })
       setPagados((p) => ({ ...p, [clave]: true }))
@@ -322,6 +327,7 @@ export function EstudioMuebles() {
             </button>
           ))}
         </div>
+        {modo === "guiado" && (
         <input
           value={estado.nombre}
           onChange={(e) => setEstado((s) => ({ ...s, nombre: e.target.value.slice(0, 60) }))}
@@ -329,6 +335,7 @@ export function EstudioMuebles() {
           aria-label={t("Nombre del mueble")}
           className="w-[190px] rounded-[6px] border border-transparent bg-transparent px-1.5 py-1 text-[14px] font-semibold tracking-wide text-white outline-none hover:border-white/15 focus:border-[#F07A1A]"
         />
+        )}
         {modo === "guiado" && (
         <>
         <nav aria-label={t("Espacio de trabajo")} className="mx-auto flex items-center gap-1">
@@ -346,7 +353,7 @@ export function EstudioMuebles() {
           ))}
         </nav>
         <div className="flex items-center gap-3 font-mono text-[11.5px] tracking-wider text-white/55">
-          <span>
+          <span title={m.medidas.fondo > estado.fondo ? t(`Fondo total con puertas y frentes. El cuerpo mide ${mm(estado.fondo)} mm de fondo.`) : undefined}>
             {mm(m.medidas.ancho)} × {mm(m.medidas.fondo)} × {mm(m.medidas.alto)} mm
           </span>
           <span className="h-3 w-px bg-white/15" />
@@ -539,7 +546,7 @@ export function EstudioMuebles() {
                   <dl className="m-0 mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12px]">
                     <dt className="text-white/45"><T>Medida</T></dt>
                     <dd className="m-0 text-right font-mono text-white/90">
-                      {medSel.largo} × {medSel.ancho} × {medSel.grosor}
+                      {medSel.largo} × {medSel.ancho} · {medSel.grosor} mm
                     </dd>
                     <dt className="text-white/45"><T>Material</T></dt>
                     <dd className="m-0 truncate text-right text-white/90"><T>{materialDe(piezaSel.material).nombre}</T></dd>
@@ -555,12 +562,12 @@ export function EstudioMuebles() {
 
               {/* controles de la vista: en su franja, debajo del mueble */}
               <div className="flex justify-center bg-[#0B0E13] px-3 pb-3 pt-1">
-              <div className="flex max-w-full flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2">
-                <label className="flex items-center gap-2.5 text-[10.5px] font-semibold uppercase tracking-[0.22em] text-white/55">
+              <div className="flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-2 rounded-[18px] border border-white/10 bg-white/[0.03] px-2.5 py-2 sm:gap-x-4 sm:rounded-full sm:px-4">
+                <label className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-white/55 sm:gap-2.5 sm:tracking-[0.22em]">
                   <T>Explotar</T>
-                  <input type="range" min={0} max={1} step={0.01} value={explotar} onChange={(e) => setExplotar(Number(e.target.value))} className="hs-rango w-[130px]" style={{ ["--p" as string]: `${explotar * 100}%` }} aria-label={t("Separar las piezas")} />
+                  <input type="range" min={0} max={1} step={0.01} value={explotar} onChange={(e) => setExplotar(Number(e.target.value))} className="hs-rango w-[92px] sm:w-[130px]" style={{ ["--p" as string]: `${explotar * 100}%` }} aria-label={t("Separar las piezas")} />
                 </label>
-                <span className="h-4 w-px bg-white/12" />
+                <span className="hidden h-4 w-px bg-white/12 sm:block" />
                 <Pastilla activo={rayosX} onClick={() => setRayosX(!rayosX)}>Rayos X</Pastilla>
                 <Pastilla activo={cotas} onClick={() => setCotas(!cotas)}>Cotas</Pastilla>
                 <Pastilla activo={false} onClick={() => setAjustar((n) => n + 1)}>Encuadrar</Pastilla>
@@ -611,6 +618,11 @@ export function EstudioMuebles() {
               <p className="mt-3 text-[12px] text-white/40">
                 <T>Canto: L = orillas largas, C = orillas cortas. Medidas en mm. «+2» junto al nombre: hay otras piezas iguales (pasa el cursor para verlas).</T>
               </p>
+              {m.medidas.fondo > estado.fondo && (
+                <p className="mt-1.5 text-[12px] text-white/40">
+                  <T>{`El fondo que eliges (${mm(estado.fondo)} mm) es el del cuerpo: costados y piso miden eso. Arriba dice ${mm(m.medidas.fondo)} mm porque las puertas y frentes suman su grueso al frente.`}</T>
+                </p>
+              )}
               {herrajes.length > 0 && (
                 <>
                   <div className="mt-7" />
@@ -871,7 +883,7 @@ export function EstudioMuebles() {
             </button>
             <div className="grid grid-cols-2 gap-2">
               <button type="button" onClick={descargar} disabled={!ok || cobrando} className="rounded-[10px] border border-white/15 px-3 py-2.5 text-[12px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-40">
-                {cobrando ? t("Cobrando…") : pagado ? t("Descargar DXF") : `${t("Archivos de corte")} · ${textoCreditos(costo)}`}
+                {cobrando ? t("Cobrando…") : pagado ? t("Descargar DXF") : `${t("Archivos de corte")} · ${textoCreditos(costo)} (${precioCreditosTexto(costo)})`}
               </button>
               <button type="button" onClick={alCam} disabled={!pagado} title={pagado ? undefined : t("Se activa al descargar los archivos de corte.")} className="rounded-[10px] border border-white/15 px-3 py-2.5 text-[12px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-35">
                 <T>Abrir en el CAM</T> →
@@ -991,7 +1003,7 @@ function Opcion({ activo, onClick, children, titulo }: { activo: boolean; onClic
 
 function Pastilla({ activo, onClick, children }: { activo: boolean; onClick: () => void; children: string }) {
   return (
-    <button type="button" aria-pressed={activo} onClick={onClick} className={`text-[10.5px] font-semibold uppercase tracking-[0.22em] transition ${activo ? "text-[#F07A1A]" : "text-white/55 hover:text-white"}`}>
+    <button type="button" aria-pressed={activo} onClick={onClick} className={`text-[10.5px] font-semibold uppercase py-1 tracking-[0.12em] transition sm:tracking-[0.22em] ${activo ? "text-[#F07A1A]" : "text-white/55 hover:text-white"}`}>
       <T>{children}</T>
     </button>
   )

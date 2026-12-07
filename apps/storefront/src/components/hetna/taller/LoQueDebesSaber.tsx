@@ -123,7 +123,7 @@ export async function LoQueDebesSaber() {
               <span><TS>En las solicitudes de fabricación, a partir del 13 de diciembre de 2026, HETNA cobra por usar la plataforma 1% tus primeros 3 meses (6 si eres fundador) y después 5%, más la comisión de cobro de Mercado Pago, PayPal o Stripe, que siempre paga el taller.</TS></span>
             </li>
           </ul>
-          <LocalizedClientLink href="/terminos-vendedores" className="mt-3 inline-block text-sm font-semibold text-[#B34D07] hover:underline">
+          <LocalizedClientLink href="/terminos-vendedores#tarifas" className="mt-3 inline-block text-sm font-semibold text-[#B34D07] hover:underline">
             <TS>Ver la lista de precios completa →</TS>
           </LocalizedClientLink>
         </div>
@@ -184,7 +184,7 @@ export async function LoQueDebesSaber() {
         <span aria-hidden="true" className="text-xl">🔒</span>
         <p className="m-0">
           <strong><TS>Todo dentro de HETNA, todo protegido.</TS></strong>{" "}
-          <TS>Si el cliente paga dentro de HETNA, el pago queda registrado y protegido: cuando cobra HETNA, el dinero se queda guardado hasta que el cliente confirma que recibió, y si hay un problema HETNA lo revisa y decide antes de soltarlo. Las reseñas y la calificación de tu taller sólo cuentan con trabajos pagados dentro. Si cliente y taller hacen el trato por fuera, HETNA no puede ayudar ni responder por esa transacción.</TS>
+          <TS>Si el cliente paga dentro de HETNA, el pago queda registrado y protegido: cuando cobra HETNA, el dinero se queda guardado hasta que el cliente confirma que recibió, y si hay un problema HETNA lo revisa y decide antes de soltarlo. Las reseñas y la calificación de tu taller sólo cuentan con trabajos pagados dentro. Si el cliente y el taller hacen el trato por fuera, HETNA no puede ayudar ni responder por esa transacción.</TS>
         </p>
       </div>
     </section>

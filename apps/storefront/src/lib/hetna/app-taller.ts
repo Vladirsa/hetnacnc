@@ -49,7 +49,7 @@ export const FUNCIONES_PLANES: FuncionPlan[] = [
   // Configuración → Diseño de tu cotización (Cotizador, PR #62 y #65)
   { nombre: "Plantillas de cotización", estado: "disponible", planes: ["2: ticket para WhatsApp y clásica", "4, con QR para aceptar en línea", "Las 10: visual, por volumen, bilingüe, corporativa…", "Las 10: visual, por volumen, bilingüe, corporativa…"] },
   { nombre: "Cotización profesional (formato internacional)", estado: "disponible", planes: ["1 de muestra", "Sin límite", "Sin límite", "Sin límite"] },
-  { nombre: "Sube DXF, SVG, STL u OBJ: medidas, plano y precio desde el archivo", estado: "disponible", planes: ["En la cotización de muestra", true, true, true] },
+  { nombre: "Sube DXF, SVG, STL u OBJ: medidas, plano y precio desde el archivo", estado: "disponible", planes: ["Solo en tu cotización de muestra", true, true, true] },
   { nombre: "Clientes, productos y avances", estado: "disponible", planes: [true, true, true, true] },
   { nombre: "Alertas y seguimiento por WhatsApp", estado: "disponible", planes: [true, true, true, true] },
   { nombre: "Simulador de costos", estado: "disponible", planes: [false, true, true, true] },

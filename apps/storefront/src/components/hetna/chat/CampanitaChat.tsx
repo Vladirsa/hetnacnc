@@ -41,7 +41,8 @@ export const CampanitaChat = ({
 
   return (
     <LocalizedClientLink
-      href={isLoggedIn ? "/mensajes" : "/login"}
+      // Sin sesión: página que explica y ofrece opciones de invitado (ronda 4)
+      href={isLoggedIn ? "/mensajes" : "/sin-cuenta?para=mensajes"}
       aria-label={etiqueta}
       title={etiqueta}
       className={

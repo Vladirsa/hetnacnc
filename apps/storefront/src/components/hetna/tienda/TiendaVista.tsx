@@ -10,13 +10,12 @@ import { useMemo, useState } from "react"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { trackCotizarBusqueda } from "@/lib/analytics/events"
+import { coincidencias, puntaje, relevantes, terminos } from "@/lib/hetna/busqueda"
 import type { CatalogoTienda, CategoriaTienda, ProductoTienda } from "@/lib/hetna/tienda"
 import { BTN, BTN2, Etiqueta, Patron, mxn, textoConteo, textoDesde } from "./piezas"
 
 type Proceso = { nombre: string; servicio: string; texto: string; imagen: string }
 type Filtro = "todo" | "comprar" | "cotizar" | "digital" | "proximamente"
-
-const sinAcentos = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
 
 const cotizarHref = (p: { servicio?: string; descripcion?: string; origen?: string }) => {
   const q = new URLSearchParams()
@@ -52,19 +51,26 @@ export function TiendaVista({
   ]
 
   const termino = q.trim()
+  // Ronda 4 (dic 2026): este buscador exigía todas las palabras y daba 0 con
+  // "decoración pared láser" mientras el de arriba daba 4. Ahora usa el mismo
+  // criterio (lib/hetna/busqueda): sinónimos, palabras vacías y relevancia.
   const busqueda = useMemo(() => {
     if (!termino) return null
-    const t = sinAcentos(termino)
-    const palabras = t.split(/\s+/).filter((w) => w.length >= 2)
-    const coincide = (texto: string) => {
-      const x = sinAcentos(texto)
-      return palabras.length ? palabras.every((w) => x.includes(w)) : x.includes(t)
-    }
+    const t = terminos(termino)
+    if (!t.length) return { productos: [], categorias: [], procesos: [] }
     const nombreCat = (c: CategoriaTienda) => `${c.nombre} ${c.descripcion}`
     return {
-      productos: catalogo.productos.filter((p) => coincide(`${p.titulo} ${cats.find((c) => c.clave === p.categoria)?.nombre || ""}`)),
-      categorias: cats.filter((c) => coincide(nombreCat(c))),
-      procesos: procesos.filter((p) => coincide(`${p.nombre} ${p.texto}`)),
+      productos: relevantes(catalogo.productos, t, (p) =>
+        puntaje(
+          [
+            { texto: p.titulo, peso: 3 },
+            { texto: `${p.etiquetas || ""} ${cats.find((c) => c.clave === p.categoria)?.nombre || ""}`, peso: 2 },
+          ],
+          t
+        )
+      ),
+      categorias: cats.filter((c) => coincidencias(nombreCat(c), t) >= Math.ceil(t.length / 2)),
+      procesos: procesos.filter((p) => coincidencias(`${p.nombre} ${p.texto}`, t) >= Math.ceil(t.length / 2)),
     }
   }, [termino, catalogo.productos, cats, procesos])
 
@@ -390,6 +396,14 @@ function Resultados({
         <T>{r.productos.length}</T> <T>{r.productos.length === 1 ? "producto" : "productos"}</T> <T>para «</T><T>{termino}</T>»
       </p>
 
+      {/* Ronda 4: la búsqueda principal también mira descripciones, talleres y ayuda */}
+      <LocalizedClientLink
+        href={`/categories?query=${encodeURIComponent(termino)}`}
+        className="mt-1 inline-flex min-h-[44px] items-center text-[14px] font-bold text-[#B34D07] underline"
+      >
+        <T>Buscar «</T><T>{termino}</T><T>» en todo el catálogo →</T>
+      </LocalizedClientLink>
+
       {r.productos.length > 0 && (
         <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {r.productos.map((p) => (
@@ -429,9 +443,9 @@ function Resultados({
 
       {nada && (
         <div className="mt-4 rounded-md border-2 border-dashed border-[#E85D04] bg-white p-5 sm:p-6">
-          <h3 className="fuente-condensada text-[26px] font-bold uppercase leading-none text-[#1E2329]"><T>Todavía no vendemos «</T><T>{termino}</T>»</h3>
+          <h3 className="fuente-condensada text-[26px] font-bold uppercase leading-none text-[#1E2329]"><T>No encontramos «</T><T>{termino}</T><T>» en estas categorías</T></h3>
           <p className="mt-2 max-w-xl text-[15px] text-[#5B6370]">
-            <T>Pero te lo podemos conseguir: cotízalo y los talleres de HETNA te mandan su precio. Ya llevamos escrito lo que buscaste.</T>
+            <T>Revisa la búsqueda en todo el catálogo (arriba) o cotízalo: los talleres de HETNA te mandan su precio. Ya llevamos escrito lo que buscaste.</T>
           </p>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
             <LocalizedClientLink href={cotizarHref({ descripcion: termino, origen: "tienda-busqueda" })} onClick={cotizar} className={BTN}>

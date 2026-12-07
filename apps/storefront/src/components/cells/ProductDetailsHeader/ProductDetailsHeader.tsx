@@ -1,6 +1,9 @@
 "use client"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
+import { precioCreditosTexto, precioPaqueteCreditos } from "@/lib/hetna/precio-credito"
+import { LICENCIA_PERSONAL } from "@/lib/hetna/respuestas-confianza"
+import { licenciaDe, nombreLicencia } from "@/lib/hetna/licencias"
 import { origenDe } from "@/lib/hetna/origen"
 import { ligaWhatsApp } from "@/lib/hetna/empresa"
 import { useEffect, useRef, useState } from "react"
@@ -438,6 +441,12 @@ export const ProductDetailsHeader = ({
               : "Créditos para el escaneo 3D y el cotizador. "}</T>
             <T>Se pagan con Mercado Pago y se acreditan en tu cuenta.</T>
           </p>
+          <p className="mt-2 text-[15px] font-bold text-[#142033]" data-testid="product-precio-credito">
+            <T>{precioPaqueteCreditos(product as never)
+              ? `${precioPaqueteCreditos(product as never)} · 1 crédito = ${precioCreditosTexto(1)}`
+              : `1 crédito = ${precioCreditosTexto(1)}`}</T>
+          </p>
+          <p className="mt-1 text-[12.5px] text-[#6B6A63]"><T>Es digital: no se envía nada. Necesitas una cuenta gratis para comprarlos.</T></p>
           <LocalizedClientLink
             href="/user/creditos"
             className="mt-3 flex w-full items-center justify-center rounded-sm bg-[#C2560A] py-3.5 text-[16px] font-bold text-white hover:bg-[#A9480A]"
@@ -479,7 +488,16 @@ export const ProductDetailsHeader = ({
               <p className="mt-1 text-[12.5px] text-[#6B6A63]" data-testid="product-precio-nota">
                 {universal?.notaPrecio ? <><T>{universal.notaPrecio}</T>{" · "}</> : ivaIncluido ? <><T>IVA incluido</T>{" · "}</> : null}<T>Sin envío: es descarga</T>
                 {/* Aviso antes del muro de cuenta del pago (prueba 2, dic 2026) */}
-                <span className="block" data-testid="aviso-cuenta-descarga"><T>Necesitas una cuenta gratis para comprar y descargar el archivo.</T></span>
+                <span className="block" data-testid="aviso-cuenta-descarga"><T>Necesitas una cuenta gratis para comprar; tu descarga queda en Mi cuenta.</T></span>
+                {/* La licencia junto al precio: sólo estaba en Especificaciones (ronda 4) */}
+                <span className="mt-1 block text-[#40403A]" data-testid="licencia-junto-precio">
+                  <T>{licenciaDe(metaProducto).licencia.clave === "personal"
+                    ? LICENCIA_PERSONAL
+                    : `Licencia ${nombreLicencia(metaProducto)}`}</T>{" · "}
+                  <LocalizedClientLink href="/licencias-disenos" className="font-semibold text-[#B34D07] underline">
+                    <T>Qué permite</T>
+                  </LocalizedClientLink>
+                </span>
               </p>
             ) : universal?.notaPrecio ? (
               <p className="mt-1 text-[12px] text-[#6B6A63]" data-testid="product-precio-nota">

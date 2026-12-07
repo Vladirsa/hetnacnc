@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useEffect, useRef, useState, useTransition } from "react"
 
 import { T, useIdioma, useT } from "@/components/hetna/i18n/Idioma"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
@@ -31,6 +31,14 @@ export default function RastrearPedido() {
   const [resultado, setResultado] = useState<PedidoRastreado | null>(null)
   const [pendiente, iniciar] = useTransition()
   const idioma = useIdioma()
+  const avisoError = useRef<HTMLParagraphElement>(null)
+
+  useEffect(() => {
+    if (!error) return
+    ;(document.activeElement as HTMLElement | null)?.blur?.()
+    avisoError.current?.scrollIntoView({ block: "center", behavior: "smooth" })
+    avisoError.current?.focus({ preventScroll: true })
+  }, [error])
 
   const enviar = (e: React.FormEvent) => {
     e.preventDefault()
@@ -74,6 +82,19 @@ export default function RastrearPedido() {
             className="h-12 rounded-md border border-[#CFCABD] px-3 text-base font-normal"
           />
         </label>
+        {/* Antes del botón, grande y con foco: debajo quedaba fuera de la
+            pantalla con el teclado abierto y parecía que el botón no hacía
+            nada (ronda 4, Marisol). */}
+        {error && (
+          <p
+            ref={avisoError}
+            role="alert"
+            tabIndex={-1}
+            className="m-0 rounded-md border border-[#F1B5AE] bg-[#FDECEA] px-3 py-3 text-base font-semibold text-[#9B1C12] outline-none"
+          >
+            <T>{error}</T>
+          </p>
+        )}
         <button
           type="submit"
           disabled={pendiente}
@@ -81,11 +102,6 @@ export default function RastrearPedido() {
         >
           {pendiente ? <T>Buscando…</T> : <T>Ver estado del pedido</T>}
         </button>
-        {error && (
-          <p role="alert" className="text-sm text-[#B42318]">
-            <T>{error}</T>
-          </p>
-        )}
         <p className="text-sm text-[#6B675C]">
           <T>¿Tienes cuenta?</T>{" "}
           <LocalizedClientLink href="/user/orders" className="font-semibold text-[#B34D07] underline">

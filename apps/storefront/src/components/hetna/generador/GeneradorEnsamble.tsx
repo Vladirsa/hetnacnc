@@ -4,6 +4,7 @@
 // gabinete y repisas, de ranura y espiga, listo para router CNC o láser.
 // Ver en 3D, medidas y material es gratis; la descarga de archivos va con créditos.
 // También se puede diseñar desde una foto o plano: la IA llena las medidas.
+import { cobrarSinTrabarse } from "@/lib/muebles/cobro-seguro"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useMemo, useState } from "react"
 import dynamic from "next/dynamic"
@@ -331,7 +332,7 @@ export function GeneradorEnsamble({ cabecera }: { cabecera?: React.ReactNode }) 
                 onClick={async () => {
                   setCobrando(true)
                   setAvisoCobro(null)
-                  const r = await cobrarDescargaMueble(clave, `Exhibidor ${Math.round(m.medidas.ancho)} × ${Math.round(m.medidas.fondo)} × ${Math.round(m.medidas.alto)} mm, ${opciones.grosor} mm`)
+                  const r = await cobrarSinTrabarse(() => cobrarDescargaMueble(clave, `Exhibidor ${Math.round(m.medidas.ancho)} × ${Math.round(m.medidas.fondo)} × ${Math.round(m.medidas.alto)} mm, ${opciones.grosor} mm`))
                   setCobrando(false)
                   if (!r.ok) return setAvisoCobro({ texto: r.mensaje, login: r.noAutenticado, creditos: r.saldoInsuficiente })
                   setPagados((p) => ({ ...p, [clave]: true }))

@@ -72,9 +72,11 @@ export const OfferCard = ({
       await addToCart({ offerId: offer.id, quantity: 1, countryCode: locale })
       avisoAgregado({ titulo: product?.title, irAlCarrito: () => window.location.assign(`/${locale}/cart`) })
     } catch (error) {
+      // El mensaje ya viene en español desde CartProvider (antes siempre decía
+      // "sin inventario", aunque la falla fuera otra)
       toast.error({
-        title: "Error al agregar al carrito",
-        description: "Esta oferta no tiene inventario suficiente",
+        title: "No se pudo agregar al carrito",
+        description: error instanceof Error ? error.message : "Inténtalo de nuevo.",
       })
     }
   }

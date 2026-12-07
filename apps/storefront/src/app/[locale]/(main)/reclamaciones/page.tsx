@@ -49,7 +49,7 @@ export default function Reclamaciones() {
           evidencia, más rápida la decisión.</TS>
         </li>
         <li>
-          <strong><TS>En compras de la tienda</TS></strong><TS>, desde</TS> <LocalizedClientLink href="/user/orders"><TS>Mis compras</TS></LocalizedClientLink><TS>: abre el pedido y toca
+          <strong><TS>En compras de la tienda</TS></strong><TS>, desde</TS> <LocalizedClientLink href="/user/orders"><TS>Mis pedidos</TS></LocalizedClientLink><TS>: abre el pedido y toca
           «Tengo un problema», elige el motivo, explícalo y sube fotos o video. Puedes hacerlo hasta</TS> <TS>{EMPRESA.diasDevolucion}</TS> <TS>días naturales después de la
           entrega (después, sólo garantía). Si no puedes entrar a tu cuenta, escríbenos por</TS> {medioContacto()}<TS>. Los plazos de devolución están en la</TS><TS>{" "}</TS>
           <LocalizedClientLink href="/devoluciones"><TS>Política de devoluciones</TS></LocalizedClientLink>.

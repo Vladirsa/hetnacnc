@@ -37,6 +37,7 @@ import { claveDiseno, piezasTendidas, reducirImagen } from "./GeneradorEnsamble"
 import { BibliotecaHerrajes, useHerrajes } from "./BibliotecaHerrajes"
 import { MisDisenos, PanelCreditos } from "./PanelCuenta"
 import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
+import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 import type { AmbienteVista, CajaVista, ColocacionVista, VistaEstandar } from "./Mueble3D"
 import { SelectorFresa, useFresas } from "./SelectorFresa"
 import { Visor3D } from "./Visor3D"
@@ -53,6 +54,13 @@ const PLANOS: { id: Plano; nombre: string }[] = [
 ]
 
 // Ejemplo mientras no hay imagen: un librero
+// Medida de un tablero como la pide el taller: largo × ancho · grueso (ronda 5,
+// Héctor: con las tres medidas en x·y·z el grueso salía en medio).
+function medidaTablero(t: { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }) {
+  const [largo, ancho, grueso] = [t.x1 - t.x0, t.y1 - t.y0, t.z1 - t.z0].map((n) => Math.round(Math.abs(n))).sort((a, b) => b - a)
+  return `${largo} × ${ancho} · ${grueso} mm`
+}
+
 const EJEMPLO: { nombre: string; grosor: number; tableros: Tablero[] } = {
   nombre: "Librero (ejemplo)",
   grosor: 18,
@@ -758,6 +766,8 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
                   onClick={() => {
                     setModeloSel(x.id)
                     setMedModelo({ ancho: String(x.medidas.ancho), alto: String(x.medidas.alto), fondo: String(x.medidas.fondo) })
+                    // Ronda 4 (dic 2026): el panel de medidas salía ~900 px abajo, fuera de la vista
+                    window.setTimeout(() => document.getElementById("panel-modelo-elegido")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60)
                   }}
                   className={`flex flex-col items-center gap-0.5 rounded-[9px] p-1.5 text-center ring-1 ${modeloSel === x.id ? "bg-[#2A1C12] ring-[#C2560A]" : "bg-[#141B26] ring-[#2A3546] hover:ring-[#3A4A63]"}`}
                 >
@@ -770,7 +780,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
           </div>
         ))}
         {modeloActual && (
-          <div className="flex flex-col gap-2 rounded-[10px] border border-[#C2560A] bg-[#1A1410] p-2.5">
+          <div id="panel-modelo-elegido" className="flex scroll-mt-24 flex-col gap-2 rounded-[10px] border border-[#C2560A] bg-[#1A1410] p-2.5">
             <b className="text-[13px] text-white">{modeloActual.nombre}</b>
             <div className="grid grid-cols-3 gap-2">
               <CampoNum etiqueta="Ancho" valor={medModelo.ancho} cambiar={(x) => setMedModelo((m0) => ({ ...m0, ancho: x }))} sufijo="mm" />
@@ -789,7 +799,13 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
                 if (union === "espiga" || union === "dedos") setUnion("confirmat")
                 setPunto(null)
                 setAjustar((k) => k + 1)
-                setLectura(g.avisos.length ? { texto: g.avisos.join(" "), tipo: "aviso" } : null)
+                setLectura(
+                  g.avisos.length
+                    ? { texto: g.avisos.join(" "), tipo: "aviso" }
+                    : { texto: `Listo: «${modeloActual.nombre}» ya está en el editor 3D. Cambia material, puertas o repisas, o baja a ver las piezas.`, tipo: "ok" },
+                )
+                // De regreso al 3D para que se vea el cambio
+                window.setTimeout(() => document.querySelector("canvas")?.scrollIntoView({ behavior: "smooth", block: "center" }), 80)
               }}
               className="rounded-[8px] bg-[#C2560A] px-3 py-2.5 text-[13.5px] font-semibold text-white hover:bg-[#A84A08]"
             >
@@ -1053,7 +1069,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
           <div className="flex flex-col gap-2 rounded-[10px] border border-[#C2560A] bg-[#1A1410] p-2.5">
             <div className="flex items-center justify-between gap-2 text-[12.5px]">
               <b className="truncate text-white">{selT.nombre}</b>
-              <span className="text-[#C9D2E0]">{Math.round(selT.x1 - selT.x0)} × {Math.round(selT.y1 - selT.y0)} × {Math.round(selT.z1 - selT.z0)} mm</span>
+              <span className="text-[#C9D2E0]">{medidaTablero(selT)}</span>
             </div>
             <label className="flex items-center justify-between gap-2 text-[12px] text-[#C9D2E0]">
               Es
@@ -1172,7 +1188,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
         )}
         {union !== "espiga" && union !== "dedos" && (
           <span className="text-[12px] text-[#8A97AB]">
-            Las piezas van a tope. Los barrenos de cara salen en el archivo, en capas BARRENO con su diámetro y profundidad (ABAJO = voltea la pieza). Los de canto van marcados en la orilla (capas CANTO) y se hacen con taladro y guía.
+            Las piezas van a tope. Los barrenos de la cara salen en el archivo con su diámetro y profundidad (los marcados «abajo» se hacen volteando la pieza). Los del canto van marcados en la orilla y se hacen con taladro y guía.
           </span>
         )}
         {m.compras.length > 0 && (
@@ -1556,7 +1572,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
                 <button type="button" onClick={() => setAbierto(abierto === i ? null : i)} className="flex w-full items-center gap-2 px-2.5 py-2 text-left text-[12.5px]">
                   <span className={`flex-1 truncate font-semibold ${fuera ? "text-[#F6B8AE] line-through" : "text-white"}`}>{t.nombre}</span>
                   <span className="text-[#8A97AB]">
-                    {Math.round(t.x1 - t.x0)} × {Math.round(t.y1 - t.y0)} × {Math.round(t.z1 - t.z0)}
+                    {medidaTablero(t)}
                   </span>
                 </button>
                 {abierto === i && (
@@ -1748,7 +1764,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
               }}
               className="rounded-[8px] bg-[#C2560A] px-3 py-2.5 text-[13.5px] font-semibold text-white hover:bg-[#A84A08] disabled:opacity-50"
             >
-              {cobrando ? "Cobrando…" : `Descargar archivos, planos y etiquetas · ${textoCreditos(costoCreditos)}`}
+              {cobrando ? "Cobrando…" : `Descargar archivos, planos y etiquetas · ${textoCreditos(costoCreditos)} (${precioCreditosTexto(costoCreditos)})`}
             </button>
             {avisoCobro && (
               <span className="text-[12px] text-[#F6B8AE]">

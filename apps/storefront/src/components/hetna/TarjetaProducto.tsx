@@ -17,6 +17,7 @@ import { origenDe } from "@/lib/hetna/origen"
 import { BotonAgregarRapido } from "./BotonAgregarRapido"
 import { DistintivoEnvioGratis } from "./envios/DistintivoEnvioGratis"
 import { DistintivoVolumen } from "./precios/EscalonesVolumen"
+import { precioPaqueteCreditos } from "@/lib/hetna/precio-credito"
 import { Estrellas } from "./resenas/Estrellas"
 import { productoPersonalizable } from "@/lib/personalizacion"
 
@@ -171,7 +172,8 @@ export default function TarjetaProducto({
     ? "Gratis"
     : precioOferta !== null
       ? convertToLocale({ amount: precioOferta, currency_code: moneda })
-      : getProductPrice({ product }).cheapestPrice?.calculated_price
+      : getProductPrice({ product }).cheapestPrice?.calculated_price ||
+        precioPaqueteCreditos(product as never)
 
   const lista = vendedor?.precioLista ?? null
   const hayDescuento = precioOferta !== null && lista !== null && lista > precioOferta

@@ -36,7 +36,7 @@ export default async function CamStudio3D({ params }: { params: Promise<{ locale
           <span className="group-open:hidden"><TS>Precios del servicio</TS></span>
           <span className="hidden group-open:inline"><TS>Cerrar precios</TS></span>
         </summary>
-        <div className="mb-2 max-h-[60vh] overflow-y-auto rounded-[14px] border border-[#2B3648] bg-[#111722]/97 p-4 shadow-2xl">
+        <div className="mb-2 max-h-[60vh] overflow-y-auto rounded-[14px] border border-[#2B3648] bg-[#111722] p-4 shadow-2xl">
           <p className="m-0 text-[13px] leading-relaxed text-[#C9D2E0]">
             <TS>Prueba gratis. Cuando la trayectoria te convenza, pide el programa listo para tu controlador. El nivel
             (Básica, Media o Alta) se asigna solo, según el tiempo de mecanizado. Se entrega en tu cuenta.</TS>

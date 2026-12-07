@@ -6,6 +6,9 @@ import type { Metadata } from "next"
 import PaginaInfo from "@/components/hetna/PaginaInfo"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { EMPRESA } from "@/lib/hetna/empresa"
+import { comisiones, textoComision } from "@/components/hetna/taller/ComparativaComisiones"
+import { LICENCIA_PERSONAL, RESPUESTA_ENVIO_EUA, RESPUESTA_FACTURA } from "@/lib/hetna/respuestas-confianza"
+import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 
 const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/preguntas-frecuentes" },
@@ -14,7 +17,9 @@ const metadataEs: Metadata = {
     "Respuestas sobre compras, envíos, pagos, cotizaciones de maquila CNC y cómo vender tu taller en HETNA CNC.",
 }
 
-const PREGUNTAS: { p: string; r: string }[] = [
+type Pregunta = { p: string; r: string; id?: string; enlace?: { texto: string; href: string } }
+
+const PREGUNTAS: Pregunta[] = [
   {
     p: "¿Qué es HETNA CNC?",
     r: "Un marketplace mexicano especializado en CNC: servicios de fabricación (corte láser, router, plasma, maquinado e impresión 3D) con talleres de todo México y diseños digitales listos para cortar. Las máquinas, herramientas y materiales se cotizan con proveedores mientras se suma inventario publicado.",
@@ -46,10 +51,40 @@ const PREGUNTAS: { p: string; r: string }[] = [
   {
     p: "¿Cómo rastreo mi pedido?",
     r: "Sin cuenta: en Rastrear mi pedido, con tu número de pedido y el correo con el que compraste. Con cuenta: en Mis pedidos.",
+    enlace: { texto: "Rastrear mi pedido", href: "/rastrear" },
   },
   {
+    id: "factura",
+    p: "¿Me dan factura (CFDI)?",
+    r: RESPUESTA_FACTURA,
+  },
+  {
+    id: "envio-estados-unidos",
+    p: "¿Envían a Estados Unidos?",
+    r: RESPUESTA_ENVIO_EUA,
+  },
+  {
+    id: "cuenta",
+    p: "¿Necesito cuenta para comprar?",
+    r: "Para comprar diseños y archivos digitales necesitas una cuenta gratis: tu descarga queda en Mi cuenta. Con cuenta también ves todos tus pedidos en Mis pedidos. Rastrear un pedido sí se puede sin cuenta.",
+  },
+  {
+    id: "licencia",
+    p: "¿Qué puedo hacer con un diseño que compro?",
+    r: `${LICENCIA_PERSONAL}.`,
+    enlace: { texto: "Ver licencias de diseños", href: "/licencias-disenos" },
+  },
+  {
+    id: "creditos",
+    p: "¿Cuánto cuesta un crédito?",
+    r: `1 crédito = ${precioCreditosTexto(1)}. Los créditos pagan las herramientas de diseño (bajar archivos de muebles y cocinas, molduras, escaneo 3D). Diseñar y ver la vista previa es gratis; no caducan.`,
+    enlace: { texto: "Ver paquetes de créditos", href: "/user/creditos" },
+  },
+  {
+    id: "talleres",
     p: "Tengo un taller, ¿cómo vendo en HETNA?",
-    r: "Regístrate como vendedor, completa tu Perfil público (servicios, máquinas, materiales y tiempos de entrega) y publica tus productos. Tu taller aparece en el directorio de talleres por estado.",
+    r: "Registra tu taller gratis, verifica tu WhatsApp y tu correo, sube la información básica de tu taller y publica tus productos. Tu taller aparece en el directorio de talleres por estado. Publicar es gratis: sólo se cobra comisión cuando vendes.",
+    enlace: { texto: "Registrar mi taller", href: "/talleres/unete" },
   },
   {
     p: "¿Cuál es el horario de atención?",
@@ -57,11 +92,16 @@ const PREGUNTAS: { p: string; r: string }[] = [
   },
 ]
 
-export default function PreguntasFrecuentes() {
+export default async function PreguntasFrecuentes() {
+  // La comisión real de la tienda, de la misma lista que los Términos para vendedores
+  const c = await comisiones()
+  const preguntas = PREGUNTAS.map((x) =>
+    x.id === "talleres" && c ? { ...x, r: `${x.r} Comisión: ${textoComision(c)}.` } : x
+  )
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    mainEntity: PREGUNTAS.map((x) => ({
+    mainEntity: preguntas.map((x) => ({
       "@type": "Question",
       name: x.p,
       acceptedAnswer: { "@type": "Answer", text: x.r },
@@ -76,16 +116,28 @@ export default function PreguntasFrecuentes() {
       jsonLd={jsonLd}
     >
       <div className="divide-y divide-[#E7E4DC]">
-        {PREGUNTAS.map((x) => (
-          <details key={x.p} className="group py-4 first:pt-0">
+        {preguntas.map((x) => (
+          <details key={x.p} id={x.id} className="group scroll-mt-28 py-4 first:pt-0">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-bold text-[#142033]">
               <TS>{x.p}</TS>
               <span className="text-[#C2560A] transition group-open:rotate-45">+</span>
             </summary>
             <p className="mt-2 text-[#40403A]"><TS>{x.r}</TS></p>
+            {x.enlace && (
+              <LocalizedClientLink href={x.enlace.href} className="mt-1 inline-block font-semibold text-[#B34D07] underline">
+                <TS>{x.enlace.texto}</TS> →
+              </LocalizedClientLink>
+            )}
           </details>
         ))}
       </div>
+      {/* Un enlace a /preguntas-frecuentes#factura abre esa respuesta */}
+      <script
+        dangerouslySetInnerHTML={{
+          __html:
+            "(function(){var h=decodeURIComponent(location.hash.slice(1));if(!h)return;var d=document.getElementById(h);if(d&&d.tagName==='DETAILS')d.open=true})()",
+        }}
+      />
       <p className="mt-6">
         <TS>Más información en</TS> <LocalizedClientLink href="/rastrear"><TS>Rastrear mi pedido</TS></LocalizedClientLink>,<TS>{" "}</TS>
         <LocalizedClientLink href="/devoluciones"><TS>Devoluciones</TS></LocalizedClientLink>,<TS>{" "}</TS>

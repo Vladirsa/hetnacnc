@@ -31,7 +31,7 @@ export function TarjetaTrabajo({ trabajo: t }: { trabajo: TrabajoPublico }) {
       <h3 className="font-extrabold leading-snug text-[#142033]">{tituloTrabajo(t)}</h3>
       <p className="line-clamp-3 text-sm text-[#44433D]"><T>{t.descripcion || "🔒 Descripción reservada para talleres autorizados."}</T></p>
       <div className="mt-auto flex flex-wrap gap-x-3 gap-y-1 pt-2 text-xs text-[#6B675C]">
-        {t.cantidad && <span>📦 <T>{/^\d+$/.test(t.cantidad) ? `${t.cantidad} pzas` : t.cantidad}</T></span>}
+        {t.cantidad && <span>📦 <T>{/^\d+$/.test(t.cantidad) ? `${t.cantidad} ${t.cantidad === "1" ? "pza" : "pzas"}` : t.cantidad}</T></span>}
         {lugar && <span>📍 {lugar}</span>}
         <span>💬 <T>{t.propuestas === 1 ? "1 propuesta" : `${t.propuestas} propuestas`}</T></span>
       </div>

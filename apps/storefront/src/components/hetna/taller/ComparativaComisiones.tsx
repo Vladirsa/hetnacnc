@@ -17,7 +17,12 @@ const pct = (s?: string) => {
   return m ? Number(m[1]) : null
 }
 
-async function comisiones(): Promise<{ general: number; maquinas: number | null } | null> {
+export type Comisiones = { general: number; maquinas: number | null; promo: number | null; mesesPromo: number | null }
+
+// La tabla del backend tiene "Tus primeros N meses" (promo) y "Después"
+// (general). Antes se buscaba "Todo lo demás", que ya no existe, y la
+// sección no salía: Jorge no encontró el % en la landing (ronda 4).
+export async function comisiones(): Promise<Comisiones | null> {
   try {
     const res = await fetch(`${MEDUSA_BACKEND_URL}/store/hetna-tarifas`, {
       headers: { "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY as string },
@@ -26,12 +31,22 @@ async function comisiones(): Promise<{ general: number; maquinas: number | null 
     if (!res.ok) return null
     const { grupos = [] } = (await res.json()) as { grupos?: Grupo[] }
     const ventas = grupos.find((g) => g.id === "ventas")
-    const general = pct(ventas?.filas.find((f) => /todo lo dem/i.test(f.concepto))?.precio)
-    const maquinas = pct(ventas?.filas.find((f) => /m[aá]quinas/i.test(f.concepto))?.precio)
-    return general === null ? null : { general, maquinas }
+    const general = pct(ventas?.filas.find((f) => /^despu[eé]s$|todo lo dem/i.test(f.concepto.trim()))?.precio)
+    const maquinas = pct(ventas?.filas.find((f) => /^m[aá]quinas/i.test(f.concepto))?.precio)
+    const filaPromo = ventas?.filas.find((f) => /primeros\s+\d+\s+meses/i.test(f.concepto))
+    const promo = pct(filaPromo?.precio)
+    const mesesPromo = Number(filaPromo?.concepto.match(/(\d+)\s+meses/i)?.[1]) || null
+    return general === null ? null : { general, maquinas, promo, mesesPromo }
   } catch {
     return null
   }
+}
+
+/** "1% tus primeros 3 meses, después 5% por venta" o "5% por venta". */
+export function textoComision(c: Comisiones): string {
+  return c.promo !== null && c.mesesPromo && c.promo < c.general
+    ? `${c.promo}% tus primeros ${c.mesesPromo} meses, después ${c.general}% por venta`
+    : `${c.general}% por venta`
 }
 
 const pesos = (n: number) =>
@@ -45,7 +60,7 @@ export async function ComparativaComisiones() {
     { quien: "Amazon", regla: "8% a 20% por venta + $600 al mes del plan profesional", cobro: `${pesos(VENTA * 0.08 + 600)} – ${pesos(VENTA * 0.2 + 600)}` },
     {
       quien: "HETNA CNC",
-      regla: `${c.general}% por venta${c.maquinas !== null ? ` (${c.maquinas}% en máquinas CNC)` : ""}. Publicar es gratis.`,
+      regla: `${textoComision(c)}${c.maquinas !== null ? ` (${c.maquinas}% en máquinas CNC)` : ""}. Publicar es gratis.`,
       cobro: pesos((VENTA * c.general) / 100),
       hetna: true,
     },
@@ -83,7 +98,7 @@ export async function ComparativaComisiones() {
         </li>
         <li>
           <TS>• Las solicitudes de fabricación (licitaciones) que ganes pagan a HETNA, a partir del 13 de diciembre de 2026, 1% tus primeros 3 meses (6 si eres fundador) y después 5%, más la comisión de cobro de Mercado Pago, PayPal o Stripe.</TS><TS>{" "}</TS>
-          <LocalizedClientLink href="/terminos-vendedores" className="font-semibold text-[#C2560A] underline">
+          <LocalizedClientLink href="/terminos-vendedores#tarifas" className="font-semibold text-[#C2560A] underline">
             <TS>Ver todas las tarifas</TS>
           </LocalizedClientLink>
         </li>

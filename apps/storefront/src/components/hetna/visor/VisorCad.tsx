@@ -37,7 +37,9 @@ export function VisorCad({ geo, alto = 260, oscuro: pideOscuro = false, colores 
         📐 {resumenGeo(geo)}
       </span>
       <span className="pointer-events-none absolute bottom-2 right-2 text-[10.5px]" style={{ color: oscuro ? "#8A97AB" : "#6B675C" }}>
-        {geo.tipo === "3d" ? "arrastra para girar · rueda para acercar" : "rueda para acercar · arrastra para mover"}
+        {/* En celular no hay rueda: ahí se pellizca (ronda 5, Héctor). */}
+        <span className="[@media(pointer:coarse)]:hidden">{geo.tipo === "3d" ? "arrastra para girar · rueda para acercar" : "rueda para acercar · arrastra para mover"}</span>
+        <span className="hidden [@media(pointer:coarse)]:inline">{geo.tipo === "3d" ? "arrastra para girar · pellizca para acercar" : "pellizca para acercar · arrastra para mover"}</span>
       </span>
     </div>
   )

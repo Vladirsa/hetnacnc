@@ -274,7 +274,7 @@ export function GeneradorExtruir({ cabecera }: { cabecera?: React.ReactNode }) {
                   <div className="w-full [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-[420px]" dangerouslySetInnerHTML={{ __html: vista2d }} />
                 )}
               </div>
-              {vista === "3d" && <p className="m-0 -mt-2 text-[12.5px] text-[#6B6A63]"><T>Arrastra para rotar, rueda del mouse para acercar.</T></p>}
+              {vista === "3d" && <p className="m-0 -mt-2 text-[12.5px] text-[#6B6A63]"><T>Arrastra para rotar; acerca con la rueda del mouse o pellizcando.</T></p>}
 
               {med && r && (
                 <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 m-0">

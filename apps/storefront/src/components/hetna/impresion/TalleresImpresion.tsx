@@ -76,7 +76,7 @@ function Oferta({ o, locale, producto, nivel, textos, quedan }: { o: OfertaImpre
       // en la lista se quedan sólo los que no entraron: al volver a agregar no se repiten los demás
       if (res.fallaron.length) quedan(res.fallaron)
     } catch (e) {
-      toast.error({ title: "No se pudo agregar", description: e instanceof Error ? e.message : "Intenta de nuevo." })
+      toast.error({ title: t("No se pudo agregar"), description: t(e instanceof Error ? e.message : "Intenta de nuevo.") })
     }
   }
 

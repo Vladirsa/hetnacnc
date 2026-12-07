@@ -67,9 +67,11 @@ export const BotonAgregarRapido = ({
       setTimeout(() => setListo(false), 1800)
       avisoAgregado({ titulo, irAlCarrito: () => window.location.assign(`/${locale}/cart`) })
     } catch (error) {
+      // CartProvider ya convierte el error en un mensaje en español (y recarga
+      // sola si la página quedó vieja tras un despliegue)
       toast.error({
-        title: "No se pudo agregar",
-        description: error instanceof Error ? error.message : "Vuelve a intentarlo.",
+        title: t("No se pudo agregar"),
+        description: t(error instanceof Error ? error.message : "Vuelve a intentarlo."),
       })
     } finally {
       setTrabajando(false)

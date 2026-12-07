@@ -21,6 +21,7 @@ import { CampanitaChat } from "./chat/CampanitaChat"
 import { MenuMovil, type HerramientaMenu, type NodoMenu } from "./MenuMovil"
 import { GRUPOS_HERRAMIENTAS } from "@/lib/hetna/herramientas"
 import { OcultarAlBajar } from "./OcultarAlBajar"
+import { BotonMenuFijo } from "./BotonMenuFijo"
 import { IdiomaSelector, MonedaSelector } from "./Selectores"
 import { listRegions } from "@/lib/data/regions"
 import { EnvioA } from "./EnvioA"
@@ -174,6 +175,7 @@ export const HetnaHeader = async ({ locale }: { locale: string }) => {
       {/* Buscador en celular (siempre visible), con el saldo de créditos al
           lado: en la fila de arriba, junto a la moneda, ya no cabe. */}
       <div className="barra-translucida relative z-40 md:hidden border-b border-[#E7E4DC]/80 px-4 pb-3 flex items-center gap-2">
+        <BotonMenuFijo />
         <div className="min-w-0 flex-1">
           <Suspense fallback={null}>
             <NavbarSearch />

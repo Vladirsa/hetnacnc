@@ -1,6 +1,7 @@
 import { toast as sonnerToast } from 'sonner';
 
 import { DoneIcon, ErrorIcon, CloseIcon } from '@/icons';
+import { CLAVE_AGREGADO } from '@/lib/hetna/ofertas-emergentes';
 
 export const toast = {
   info: ({ description, title }: { description?: string; title: string }) => {
@@ -61,9 +62,16 @@ export const avisoAgregado = ({
   irAlCarrito: () => void
   textos?: { agregado: string; ver: string }
 }) => {
+  // La ventana de ofertas espera 15 s después de esto (ronda 4: salía
+  // encima del aviso). Ver lib/hetna/ofertas-emergentes CLAVE_AGREGADO.
+  try {
+    sessionStorage.setItem(CLAVE_AGREGADO, String(Date.now()))
+    window.dispatchEvent(new Event('hetna:agregado'))
+  } catch {}
   sonnerToast.success(textos.agregado, {
     description: titulo || undefined,
-    duration: 6000,
+    // Ronda 4: se iba antes de alcanzar a tocar «Ver carrito»
+    duration: 8000,
     action: { label: textos.ver, onClick: irAlCarrito },
   })
 }

@@ -1,5 +1,6 @@
 "use client"
 
+import { mensajeAmable } from "@/lib/hetna/accion-vieja"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { BotonesCam } from "./BotonesCam"
 import { useEffect, useRef, useState } from "react"
@@ -212,7 +213,7 @@ export function GeneradorRelieve({ cabecera }: { cabecera?: React.ReactNode }) {
       .catch((e: Error) => {
         if (control.signal.aborted) return
         setEstadoIA("error")
-        setErrorIA(e.message)
+        setErrorIA(mensajeAmable(e, "No se pudo calcular la profundidad. Inténtalo de nuevo."))
       })
     return () => control.abort()
   }, [usarIA, version, intentoIA]) // eslint-disable-line react-hooks/exhaustive-deps

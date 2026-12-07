@@ -5,6 +5,7 @@ import { useEffect } from "react"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { EMPRESA, ligaWhatsApp } from "@/lib/hetna/empresa"
+import { recargarSiEsVersionVieja } from "@/lib/hetna/recarga-version"
 
 // Red de seguridad para cualquier página de la tienda.
 //
@@ -25,6 +26,8 @@ export default function ErrorDeSeccion({
 }) {
   useEffect(() => {
     console.error("[storefront] error de dibujado:", error)
+    // Página vieja tras un despliegue: se arregla sola recargando una vez
+    recargarSiEsVersionVieja(error)
   }, [error])
 
   return (

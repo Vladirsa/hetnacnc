@@ -12,7 +12,7 @@ import {
 } from "@/components/hetna/taller/ParaTalleres"
 import { AvisoReclamarPerfil } from "@/components/hetna/taller/AvisoReclamarPerfil"
 import { GuardarInvitacion } from "@/components/hetna/taller/GuardarInvitacion"
-import { ComparativaComisiones } from "@/components/hetna/taller/ComparativaComisiones"
+import { ComparativaComisiones, comisiones, textoComision } from "@/components/hetna/taller/ComparativaComisiones"
 import { LoQueDebesSaber } from "@/components/hetna/taller/LoQueDebesSaber"
 import { TarjetaTrabajo } from "@/components/hetna/trabajos/TarjetaTrabajo"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
@@ -63,9 +63,10 @@ const BTN = "inline-flex items-center justify-center rounded-xl bg-[#C2560A] px-
 const H2 = "text-2xl font-extrabold text-[#142033] sm:text-3xl"
 
 export default async function UneteTallerPage() {
-  const [talleres, abiertos] = await Promise.all([
+  const [talleres, abiertos, comision] = await Promise.all([
     listarTalleres().catch(() => []),
     trabajosAbiertos({ limit: 3 }).catch(() => ({ trabajos: [], total: 0 })),
+    comisiones(),
   ])
   const verificados = talleres.filter((t) => t.verificado).length
   const quedanFundador = Math.max(CUPO_FUNDADORES - talleres.filter((t) => t.fundador).length, 0)
@@ -100,6 +101,12 @@ export default async function UneteTallerPage() {
               <AnclaSinHistorial href="#comisiones" className="underline decoration-white/40 underline-offset-2 hover:text-white">
                 <TS>✓ Comisión más baja que Mercado Libre y Amazon</TS>
               </AnclaSinHistorial>
+              {/* La cifra junto a la promesa (ronda 4: Jorge tuvo que leer los términos) */}
+              {comision && (
+                <span className="block text-[13px] font-semibold text-[#F2A25F]" data-testid="comision-tienda">
+                  <TS>{`Ventas en tienda: ${textoComision(comision)}`}</TS>
+                </span>
+              )}
             </li>
             <li><TS>✓ Tú eliges qué cotizar</TS></li>
             <li><TS>✓ Cobro seguro antes de fabricar</TS></li>
@@ -230,6 +237,30 @@ export default async function UneteTallerPage() {
         </section>
 
         <PreguntasTaller todas />
+
+        {/* Requisitos y siguiente paso, antes del formulario (ronda 4 de
+            pruebas). Requisitos: decisión del dueño, dic 2026. "Qué pasa
+            después" es lo que hace FormRegistroTaller hoy: correo de
+            bienvenida y cuenta del panel con el mismo correo. */}
+        <section className="mt-12 grid gap-4 sm:grid-cols-2" data-testid="requisitos-taller">
+          <div className="rounded-2xl border border-[#E7E4DC] bg-white p-5">
+            <h2 className="text-xl font-extrabold text-[#142033]"><TS>Qué necesitas para empezar</TS></h2>
+            <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-5 text-[15px] text-[#44433D]">
+              <li><TS>Verificar tu WhatsApp.</TS></li>
+              <li><TS>Verificar tu correo.</TS></li>
+              <li><TS>Subir la información básica de tu taller: nombre, servicios, materiales y fotos de tu trabajo.</TS></li>
+            </ul>
+          </div>
+          <div className="rounded-2xl border border-[#E7E4DC] bg-white p-5">
+            <h2 className="text-xl font-extrabold text-[#142033]"><TS>Qué pasa después de registrarte</TS></h2>
+            <ol className="mt-3 flex list-decimal flex-col gap-1.5 pl-5 text-[15px] text-[#44433D]">
+              <li><TS>Te mandamos un correo de bienvenida.</TS></li>
+              <li><TS>Creas tu cuenta en el panel de talleres con el mismo correo y completas tu perfil.</TS></li>
+              <li><TS>Con eso empiezas a recibir solicitudes que sí puedes hacer.</TS></li>
+            </ol>
+          </div>
+        </section>
+
         <RegistroTaller />
       </div>
       <div className="h-12" />

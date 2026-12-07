@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react"
 import { usarAltoLibre } from "../usarAltoLibre"
 
 import { cargarEnCotizador } from "@/lib/generador/aCotizador"
-import { APP_TALLER } from "@/lib/hetna/app-taller"
+import { registroConPlan } from "@/lib/hetna/app-taller"
 
 // Abre el Cotizador CNC rápido (public/hetna-cotizador/app.html) a todo lo
 // ancho, debajo del encabezado de la tienda. Sólo en modo demostración: calcula
@@ -15,6 +15,9 @@ import { APP_TALLER } from "@/lib/hetna/app-taller"
 // manda a registrarse.
 
 type Modo = "demo"
+
+/** Marca en sessionStorage: la demo estaba abierta cuando el taller se fue a registrarse. */
+export const DEMO_ABIERTA = "hetna-demo-abierta"
 
 declare global {
   interface Window {
@@ -44,10 +47,20 @@ export const CotizadorEmbebido = ({
         if (destino === "cerrar" && onCerrar) return onCerrar()
         const rutas: Record<string, string> = {
           tienda: `/${locale}`,
-          // Para guardar cotizaciones: la app del Cotizador (la demo no guarda)
-          registro: APP_TALLER.registro,
+          // Para guardar cotizaciones: la app del Cotizador (la demo no guarda).
+          // Con el plan, el registro explica los 14 días (ronda 4, dic 2026).
+          registro: registroConPlan("prueba"),
           entrar: `/${locale}/login?volver=${encodeURIComponent(aqui)}`,
           cuenta: `/${locale}/user`,
+        }
+        if (destino === "registro" || destino === "entrar") {
+          // Al regresar con "atrás" se vuelve a abrir la demo con lo que probó
+          try {
+            sessionStorage.setItem(DEMO_ABIERTA, String(Date.now()))
+            window.history.replaceState(window.history.state, "", `${aqui}#demo`)
+          } catch {
+            /* sin almacenamiento */
+          }
         }
         window.location.href = rutas[destino] || `/${locale}`
       },

@@ -13,8 +13,9 @@ import { HERRAMIENTAS_DISENO } from "@/lib/hetna/disenar"
 import { FABRICACION } from "@/lib/hetna/navegacion"
 import { GUIAS } from "@/lib/seo/guias"
 import { categoriasConProductos, tieneContenido } from "@/lib/hetna/catalogo"
+import { coincidencias, paginasPara, terminos } from "@/lib/hetna/busqueda"
 
-export type Sugerencia = { tipo: "producto" | "categoria" | "servicio" | "guia" | "herramienta"; texto: string; href: string; imagen?: string | null }
+export type Sugerencia = { tipo: "producto" | "categoria" | "servicio" | "guia" | "herramienta" | "ayuda"; texto: string; href: string; imagen?: string | null }
 
 const normal = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim()
 
@@ -74,8 +75,23 @@ export async function sugerencias(consulta: string): Promise<Sugerencia[]> {
   const vistos = new Set<string>()
   const unico = (s: Sugerencia) => (vistos.has(s.href) ? false : (vistos.add(s.href), true))
 
+  // Ronda 4 (dic 2026): "contacto" sugería rodillos texturizadores (Medusa
+  // busca también en la descripción) y "hablar con una persona" esferas. Ahora
+  // van primero las páginas de ayuda y servicio que responden (las mismas de
+  // la página de resultados) y sólo los productos con la palabra en el título.
+  const t = terminos(q)
+  const ayuda: Sugerencia[] = paginasPara(q, 3).map((p) => ({
+    tipo: p.tipo === "ayuda" ? ("ayuda" as const) : p.tipo === "servicio" ? ("servicio" as const) : ("herramienta" as const),
+    texto: p.titulo,
+    href: p.href,
+  }))
+  const enTitulo = (titulo: string) => !t.length || coincidencias(titulo, t) >= Math.ceil(t.length / 2)
+
   return [
-    ...productos.map((p) => ({ tipo: "producto" as const, texto: p.title, href: `/products/${p.handle}`, imagen: p.thumbnail || null })),
+    ...ayuda,
+    ...productos
+      .filter((p) => enTitulo(p.title))
+      .map((p) => ({ tipo: "producto" as const, texto: p.title, href: `/products/${p.handle}`, imagen: p.thumbnail || null })),
     ...categorias
       .filter((c) => !c.vacia && c.handle !== "servicios" && coincide(c.name, palabras))
       .slice(0, 4)

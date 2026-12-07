@@ -85,7 +85,7 @@ export default async function UserPage({
           data-testid="orders-container"
         >
           <div>
-            <h1 className="m-0 text-[26px] font-extrabold text-[#142033]"><TS>Mis compras</TS></h1>
+            <h1 className="m-0 text-[26px] font-extrabold text-[#142033]"><TS>Mis pedidos</TS></h1>
             <p className="m-0 mt-1 text-[14.5px] text-[#6B6A63]">
               <TS>Rastrea tus pedidos, revisa su estado y pide factura desde el detalle de cada compra.</TS>
             </p>

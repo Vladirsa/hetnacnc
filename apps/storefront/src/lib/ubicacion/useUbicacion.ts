@@ -1,5 +1,7 @@
 "use client"
 
+import { recargarSiEsVersionVieja } from "@/lib/hetna/recarga-version"
+
 // Dónde está el cliente, para ordenar talleres por cercanía. Todo pasa en el
 // navegador (las fichas se guardan en caché y no pueden llevar datos de quien
 // las ve):
@@ -52,7 +54,15 @@ const guardar = (tipo: "local" | "session", k: string, v: unknown) => {
 
 /** Busca el código postal y avisa a todas las listas (y al formulario) de la página. */
 export async function avisarUbicacion(cp: string): Promise<{ ok: true; municipio: string; estado: string } | { ok: false; mensaje: string }> {
-  const r = await buscarCP(cp)
+  let r: Awaited<ReturnType<typeof buscarCP>>
+  try {
+    r = await buscarCP(cp)
+  } catch (e) {
+    // Página vieja tras un despliegue (ronda 4: Beto, Kevin, Carmen): recarga
+    // sola y la ciudad se llena al volver; nunca un fallo mudo
+    if (recargarSiEsVersionVieja(e)) return { ok: false, mensaje: "Actualizamos el sitio. Recargando…" }
+    return { ok: false, mensaje: "No pudimos buscar ese código postal. Escribe tu ciudad y estado." }
+  }
   if (!r.ok) return r
   const municipio = r.info.municipio || r.info.ciudad
   window.dispatchEvent(new CustomEvent(EVENTO, { detail: { cp, municipio, estado: r.info.estado } }))
