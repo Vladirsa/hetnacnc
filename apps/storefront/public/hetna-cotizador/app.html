@@ -327,7 +327,7 @@ details.desglose summary { cursor: pointer; font-weight: 600; font-size: 14px; }
   <main id="vista-historial" class="pila" hidden>
     <section class="paso">
       <div class="paso-h"><h2>Historial de cotizaciones</h2><span class="extra" id="hist-cuenta"></span></div>
-      <p class="ayuda">Se guardan en este celular. En la versión completa se guardan en tu cuenta y las ves desde cualquier dispositivo.</p>
+      <p class="ayuda" id="hist-ayuda">Se guardan en este celular. En la versión completa se guardan en tu cuenta y las ves desde cualquier dispositivo.</p>
       <div id="historial" class="checks"></div>
     </section>
   </main>
@@ -347,7 +347,7 @@ details.desglose summary { cursor: pointer; font-weight: 600; font-size: 14px; }
     </section>
     <section class="paso">
       <div class="paso-h"><h2>Márgenes y costos por hora</h2></div>
-      <p class="ayuda">Vienen de tu app Cotizador. Económico usa el margen mínimo, Estándar el recomendado y Express suma 15 puntos.</p>
+      <p class="ayuda">Vienen de tu app Cotizador. Económico usa el margen mínimo y Estándar el recomendado. Express cobra 15% más que Estándar si cotizas por tarifa (minuto, metro o m²), o suma 15 puntos a tu margen si cotizas por costos.</p>
       <div class="campos" id="costos"></div>
     </section>
     <section class="paso">
@@ -2514,7 +2514,12 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
       const formula = d.minutos_estimados && d.tarifa_min ? ` (${fmt(d.minutos_estimados, 3)} min × ${dinero(d.tarifa_min)}/min)`
         : d.metros && d.tarifa_metro ? ` (${fmt(d.metros * p.cantidad, 2)} m × ${dinero(d.tarifa_metro)}/m)`
         : d.area_m2 && d.tarifa_m2 && !d.minimo_apertura ? ` (${fmt(d.area_m2, 3)} m² × ${dinero(d.tarifa_m2)}/m² por pieza)` : "";
-      sumar(`Trabajo de máquina${formula}`, r.maquila);
+      // Ronda 8 (Sofía): "1.42 min × $10 = $14.25" no cuadraba; lo que no sale de la fórmula va en su propia línea
+      const porFormula = d.minutos_estimados && d.tarifa_min ? Math.round(d.minutos_estimados * d.tarifa_min * 100) / 100 : 0;
+      if (porFormula > 0 && Math.abs(porFormula - r.maquila) >= 0.01) {
+        sumar(`Trabajo de máquina${formula}`, porFormula);
+        sumar("Ajuste de tarifa (redondeo de tiempo y entradas)", r.maquila - porFormula);
+      } else sumar(`Trabajo de máquina${formula}`, r.maquila);
       for (const k of EXTRAS_SUMAN) if (d[k]) sumar(esc(ETIQ[k] || k), d[k]);
       if (r.cm > 0) sumar(`Material${r.materialNombre ? " (" + esc(r.materialNombre) + ")" : ""}`, r.cm);
       if (r.ca > 0) sumar("Acabado", r.ca);
@@ -2531,6 +2536,12 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     if (factorMinimo(r) > 1) {
       filas.push(`<tr><td>Ajuste a tu cobro mínimo</td><td>${dinero(r.pvRecomendado * (factorMinimo(r) - 1))}</td></tr>`);
       filas.push(`<tr><td><b>Subtotal con tu mínimo</b></td><td><b>${dinero(r.pvRecomendado * factorMinimo(r))}</b></td></tr>`);
+    }
+    // Ronda 8 (Sofía, Tomás): el desglose terminaba en $150 y la tarjeta decía $174
+    if (st.iva) {
+      const sub = r.pvRecomendado * factorMinimo(r);
+      filas.push(`<tr><td>IVA ${fmt(conf.costos.ivaPct, 0)}%</td><td>${dinero(sub * conf.costos.ivaPct / 100)}</td></tr>`);
+      filas.push(`<tr><td><b>Total Estándar con IVA</b></td><td><b>${dinero(sub * (1 + conf.costos.ivaPct / 100))}</b></td></tr>`);
     }
     const datos = r.lineas ? [] : Object.entries(d).filter(([k, v]) => v !== 0 && !EXTRAS_SUMAN.includes(k));
     if (datos.length) {
@@ -2916,6 +2927,8 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     catch (e) { const d = $("mensaje").closest("details"); d.open = true; const r = document.createRange(); r.selectNodeContents($("mensaje")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); aviso("Selecciona y copia el mensaje."); }
   });
   $("btn-guardar").addEventListener("click", guardarHist);
+  // Ronda 8 (Jorge): en la prueba sin cuenta guardar pide cuenta; el Historial decía que se guardaba en el celular
+  if (MODO === "demo" && $("hist-ayuda")) $("hist-ayuda").textContent = "En la prueba sin cuenta no se guardan cotizaciones. Crea tu cuenta gratis para guardarlas y verlas desde cualquier dispositivo.";
 
   // ---------- PDF de la cotizacion ----------
   let descargas = null;
