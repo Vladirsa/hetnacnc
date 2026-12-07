@@ -159,6 +159,42 @@ export async function updateCart(data: HttpTypes.StoreUpdateCart) {
     .catch(medusaError);
 }
 
+/**
+ * Guarda el correo y el teléfono del pago en cuanto el cliente los escribe (al
+ * salir de cada campo), sin esperar a que complete la dirección. Antes sólo se
+ * guardaban al enviar el formulario completo, y quien se iba a la mitad se
+ * perdía: el recordatorio de carrito abandonado no tenía a quién escribir.
+ *
+ * El teléfono sólo se guarda si el carrito todavía no tiene dirección (así no
+ * se reemplaza una dirección ya capturada por una que sólo trae el teléfono).
+ * Nunca truena: si algo falla, el formulario completo lo vuelve a mandar.
+ */
+export async function guardarContactoCarrito(datos: { email?: string; telefono?: string }) {
+  try {
+    const cartId = await getCartId();
+    if (!cartId) return;
+    const email = String(datos.email || '').trim().toLowerCase();
+    const telefono = String(datos.telefono || '').trim();
+    const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) && email.length <= 200;
+    const digitos = telefono.replace(/\D/g, '');
+    const telefonoValido = digitos.length >= 10 && digitos.length <= 13 && telefono.length <= 30;
+    if (!emailValido && !telefonoValido) return;
+
+    const cart = await retrieveCart(cartId);
+    if (!cart || cart.completed_at) return;
+
+    const cambios: HttpTypes.StoreUpdateCart = {};
+    if (emailValido && cart.email !== email) cambios.email = email;
+    if (telefonoValido && !cart.shipping_address) {
+      cambios.shipping_address = { phone: telefono } as HttpTypes.StoreAddAddress;
+    }
+    if (!Object.keys(cambios).length) return;
+    await updateCart(cambios);
+  } catch {
+    // Sin consecuencias: se vuelve a mandar con el formulario completo
+  }
+}
+
 export async function addToCart({
   offerId,
   quantity,
