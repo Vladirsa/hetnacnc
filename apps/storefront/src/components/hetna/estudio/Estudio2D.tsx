@@ -359,7 +359,7 @@ export function Estudio2D({
           )}
         </section>
 
-        <Seccion titulo="Descargar" nota={descargas ? undefined : "Gratis con tu cuenta · no gasta créditos."}>
+        <Seccion titulo="Descargar" nota={descargas ? undefined : "Gratis, sin cuenta · no gasta créditos."}>
           {descargas ? (
             descargas(exportar)
           ) : (

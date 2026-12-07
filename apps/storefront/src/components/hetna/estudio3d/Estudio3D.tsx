@@ -221,6 +221,21 @@ export function Estudio3D({
   rejillaRef.current = rejilla
   const [medidas, setMedidas] = useState(!dePie)
   const [girar, setGirar] = useState(false)
+  // Ronda 8 (Kevin): en el celular la vista pegada arriba quedaba debajo del
+  // encabezado (101 px, no 56). Se pega justo debajo de él, y se puede achicar.
+  const [topPegado, setTopPegado] = useState(56)
+  const [vistaChica, setVistaChica] = useState(false)
+  useEffect(() => {
+    if (!llenar) return
+    const medir = () => {
+      const h = document.querySelector("header")
+      const b = h ? Math.round(h.getBoundingClientRect().height) : 56
+      setTopPegado((x) => (x === b ? x : b))
+    }
+    medir()
+    window.addEventListener("resize", medir)
+    return () => window.removeEventListener("resize", medir)
+  }, [llenar])
   const [completa, setCompleta] = useState(false)
   const [cargando, setCargando] = useState(true)
   // sube cada vez que se arma la escena: los ajustes (material, modo, luz,
@@ -270,6 +285,14 @@ export function Estudio3D({
     el.appendChild(renderer.domElement)
     const controles = new OrbitControls(camara, renderer.domElement)
     controles.enableDamping = true
+    // Ronda 8 (Kevin): en el celular, deslizar un dedo sobre la vista giraba la
+    // pieza en vez de bajar la página. Un dedo ahora mueve la página y la pieza
+    // se gira con dos dedos (o con "Girar sola").
+    if (window.matchMedia?.("(max-width: 1023px)").matches) {
+      ;(controles.touches as { ONE?: THREE.TOUCH; TWO?: THREE.TOUCH }).ONE = undefined
+      controles.touches.TWO = THREE.TOUCH.DOLLY_ROTATE
+      renderer.domElement.style.touchAction = "pan-y"
+    }
     const marcar = () => { sucio.current = true }
     controles.addEventListener("change", marcar)
 
@@ -757,9 +780,12 @@ export function Estudio3D({
       </aside>
 
       {/* ---- Zona principal ---- */}
-      <div className={`order-1 lg:order-none flex flex-col min-w-0 ${llenar ? "max-lg:sticky max-lg:top-14 max-lg:z-10" : ""}`}>
-        <div className="flex items-center justify-between gap-3 px-3 py-2.5 border-b border-[#1F2937] bg-[#0F151E]">
-          <div className="flex gap-1">
+      <div
+        className={`order-1 lg:order-none flex flex-col min-w-0 ${llenar ? "max-lg:sticky max-lg:top-[var(--top-pegado)] max-lg:z-10" : ""}`}
+        style={llenar ? ({ "--top-pegado": `${topPegado}px` } as import("react").CSSProperties) : undefined}
+      >
+        <div className="flex items-center justify-between gap-2 px-2 py-2 lg:gap-3 lg:px-3 lg:py-2.5 border-b border-[#1F2937] bg-[#0F151E]">
+          <div className="flex min-w-0 gap-0.5 overflow-x-auto lg:gap-1">
             {(
               [
                 ...(diseno2d ? ([["diseno", "Diseño 2D"]] as const) : []),
@@ -772,7 +798,7 @@ export function Estudio3D({
                 type="button"
                 onClick={() => setPestana(id)}
                 aria-pressed={pestana === id}
-                className={`whitespace-nowrap rounded-[8px] px-2.5 py-1.5 text-[13px] font-semibold lg:px-3.5 lg:py-2 lg:text-[13.5px] ${
+                className={`whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[12px] font-semibold lg:px-3.5 lg:py-2 lg:text-[13.5px] ${
                   pestana === id ? "bg-[#C2560A]/20 text-[#F28A3C] ring-1 ring-[#C2560A]/50" : "text-[#C9D2E0] hover:bg-[#1C2431]"
                 }`}
               >
@@ -780,22 +806,34 @@ export function Estudio3D({
               </button>
             ))}
           </div>
-          <div className="flex rounded-[8px] bg-[#1C2431] p-0.5">
+          <div className="flex shrink-0 items-center gap-1">
+          {llenar && pestana !== "exportar" && (
+            <button
+              type="button"
+              onClick={() => setVistaChica((x) => !x)}
+              aria-pressed={vistaChica}
+              className="lg:hidden rounded-[6px] px-2 py-1 text-[12px] font-semibold text-[#C9D2E0] ring-1 ring-[#2B3648]"
+            >
+              {vistaChica ? <T>Agrandar</T> : <T>Achicar</T>}
+            </button>
+          )}
+          <div className="flex shrink-0 rounded-[8px] bg-[#1C2431] p-0.5">
             {(["mm", "in"] as const).map((u) => (
               <button
                 key={u}
                 type="button"
                 onClick={() => setUnidad(u)}
                 aria-pressed={unidad === u}
-                className={`rounded-[6px] px-3 py-1 text-[13px] font-semibold ${unidad === u ? "bg-[#2B3648] text-white" : "text-[#8A97AB]"}`}
+                className={`rounded-[6px] px-2 py-1 text-[13px] font-semibold lg:px-3 ${unidad === u ? "bg-[#2B3648] text-white" : "text-[#8A97AB]"}`}
               >
                 {u}
               </button>
             ))}
           </div>
+          </div>
         </div>
 
-        <div className={`relative ${pestana === "vista" ? "" : "hidden"} ${completa ? "flex-1" : llenar ? "h-[34vh] lg:h-auto lg:flex-1" : "h-[420px] lg:h-[560px]"}`}>
+        <div className={`relative ${pestana === "vista" ? "" : "hidden"} ${completa ? "flex-1" : llenar ? `${vistaChica ? "h-[18vh]" : "h-[34vh]"} lg:h-auto lg:flex-1` : "h-[420px] lg:h-[560px]"}`}>
           <div ref={contRef} className="absolute inset-0" />
           {mesa}
           {cargando && (
@@ -928,7 +966,7 @@ export function Estudio3D({
         </div>
 
         {pestana === "diseno" && diseno2d && (
-          <div className={`overflow-auto bg-[#0B1017] ${completa ? "flex-1" : llenar ? "h-[34vh] lg:h-auto lg:flex-1" : "h-[420px] lg:h-[560px]"}`}>{diseno2d}</div>
+          <div className={`overflow-auto bg-[#0B1017] ${completa ? "flex-1" : llenar ? `${vistaChica ? "h-[18vh]" : "h-[34vh]"} lg:h-auto lg:flex-1` : "h-[420px] lg:h-[560px]"}`}>{diseno2d}</div>
         )}
 
         {pestana === "exportar" && exportacion && (

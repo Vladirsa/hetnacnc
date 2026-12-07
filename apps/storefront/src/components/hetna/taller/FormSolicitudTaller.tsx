@@ -389,6 +389,7 @@ export default function FormSolicitudTaller({
               : g.tipo === "3d"
                 ? `${mm(g.largo)} × ${mm(g.ancho)} × ${mm(g.alto)} mm${g.volumen_cm3 ? ` · ${mm(g.volumen_cm3)} cm³` : ""}`
                 : `${mm(g.largo)} × ${mm(g.ancho)} mm · ${(g.corte_mm / 1000).toLocaleString("es-MX", { maximumFractionDigits: 2 })} m de corte` +
+        (g.grabado_mm ? ` · ${(g.grabado_mm / 1000).toLocaleString("es-MX", { maximumFractionDigits: 2 })} m de grabado` : "") +
                   (g.perforaciones ? ` · ${g.perforaciones} perforaciones` : "")
             // La revisión automática del archivo viaja con las medidas: así el
             // taller ve de una vez si el archivo trae contornos abiertos, textos...
@@ -592,7 +593,12 @@ export default function FormSolicitudTaller({
               type="button"
               key={n.valor}
               aria-pressed={necesidad === n.valor}
-              onClick={() => setNecesidad(necesidad === n.valor ? "" : n.valor)}
+              onClick={() => {
+                const nueva = necesidad === n.valor ? "" : n.valor
+                setNecesidad(nueva)
+                // Ronda 8 (Luis): la lista seguía abierta después de elegir
+                if (nueva) setVerTipos(false)
+              }}
               className={chip(necesidad === n.valor)}
             >
               <span className="block text-sm font-bold text-[#142033]"><T>{n.valor}</T></span>

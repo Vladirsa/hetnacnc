@@ -74,7 +74,7 @@ const FAQ = [
   },
   {
     p: "¿Necesito instalar algún programa o crear cuenta?",
-    r: "No necesitas instalar nada: todo corre en el navegador, también en el celular. Sí necesitas tu cuenta, que es gratis: con ella usas todas las herramientas 2D y 3D, guardas tus diseños y descargas tus archivos.",
+    r: "No necesitas instalar nada: todo corre en el navegador, también en el celular. Tampoco necesitas cuenta: las herramientas gratis diseñan y descargan sin registrarte. La cuenta, también gratis, sirve para guardar tus diseños y para lo que usa créditos, como la IA.",
   },
   {
     p: "No tengo máquina, ¿quién me fabrica la pieza?",
@@ -176,7 +176,7 @@ export default function DisenarInicio() {
       >
         <div className="mx-auto max-w-[1240px]">
           <span className="inline-block rounded-full bg-[#F07A1A]/15 px-3 py-1 text-[12px] font-extrabold uppercase tracking-wide text-[#F59A4A]">
-            <TS>Gratis con tu cuenta · en tu navegador · listo para fabricar</TS>
+            <TS>Gratis, sin cuenta · en tu navegador · listo para fabricar</TS>
           </span>
           <h1 className="m-0 mt-4 max-w-[880px] text-[34px] font-extrabold leading-[1.05] text-white lg:text-[54px]">
             <TS>Diseña en 3D y 2D para tu CNC, láser o impresora 3D</TS>
@@ -188,7 +188,7 @@ export default function DisenarInicio() {
           {/* Ronda 3: se avisa la cuenta. Ronda 7 (Ana): pero diseñar y ver la vista previa
               es sin cuenta; la cuenta sólo se pide al descargar */}
           <p className="m-0 mt-3 max-w-[720px] text-[14px] text-white/60">
-            <TS>Prueba cualquier herramienta y ve la vista previa sin cuenta. Para descargar el archivo pedimos tu cuenta gratis: la creas en un minuto, sin tarjeta, y guardas tus diseños.</TS>{" "}
+            <TS>Las herramientas gratis diseñan y descargan sin cuenta. Si quieres guardar tus diseños o usar la IA, crea tu cuenta gratis: un minuto, sin tarjeta.</TS>{" "}
             <LocalizedClientLink href="/register?volver=%2Fmx%2Fdisenar" className="font-semibold text-[#F59A4A] underline underline-offset-2">
               <TS>Crear mi cuenta gratis</TS>
             </LocalizedClientLink>

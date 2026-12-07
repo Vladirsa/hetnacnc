@@ -328,7 +328,7 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
       {/* Zona principal */}
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F2937] bg-[#0F151E] px-3 py-2.5">
-          <div className="flex gap-1">
+          <div className="flex min-w-0 max-w-full gap-0.5 overflow-x-auto lg:gap-1">
             {(
               [
                 ["comparar", "Comparar"],
@@ -342,7 +342,7 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
                 type="button"
                 onClick={() => setVista(id)}
                 aria-pressed={vista === id}
-                className={`rounded-[8px] px-3.5 py-2 text-[13.5px] font-semibold ${
+                className={`whitespace-nowrap rounded-[8px] px-2.5 py-2 text-[12.5px] font-semibold lg:px-3.5 lg:text-[13.5px] ${
                   vista === id ? "bg-[#C2560A]/20 text-[#F28A3C] ring-1 ring-[#C2560A]/50" : "text-[#C9D2E0] hover:bg-[#1C2431]"
                 }`}
               >

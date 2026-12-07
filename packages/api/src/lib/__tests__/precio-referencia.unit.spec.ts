@@ -1,4 +1,4 @@
-import { precioInstantaneo } from "../precio-instantaneo"
+import { precioInstantaneo, precioDesglosado } from "../precio-instantaneo"
 import { estimar, MATERIALES, piezaAMano } from "../estimador-referencia"
 
 // Mismos resultados que la calculadora de /cotizar (apps/storefront/src/lib/cotizador/estimador.ts).
@@ -62,5 +62,23 @@ describe("precio de referencia igual al de /cotizar", () => {
     const caro = estimar({ servicio: "router", pieza: piezaAMano(600, 400, 0, "normal", false), material: encino, cantidad: 1 })
     if (!caro.ok) throw new Error(caro.motivo)
     expect(caro.total).toBeGreaterThan(panel.total)
+  })
+})
+
+describe("piezas por hoja respetan orilla y separación (ronda 8, dic 2026)", () => {
+  it("600×400 en hoja 1220×2440: 5 derechas + 4 giradas en la franja = 9", () => {
+    // Útil 1200×2420 (orilla 10 mm). Columna de 600: 5 piezas (5×400 + 4×6 = 2024).
+    // Sobran 1200 − 606 = 594 mm: caben piezas giradas de 400 de ancho, 4 de alto
+    // (4×600 + 3×6 = 2418 ≤ 2420). Ancho total 600 + 6 + 400 = 1006 ≤ 1200.
+    const r = precioDesglosado({ servicio: "router", material: "Triplay 12mm", ancho: 60, largo: 40, cantidad: 10 } as any)
+    if (!r.ok) throw new Error(r.mensaje)
+    const hoja = (r.precio as any).hoja
+    expect(Math.floor(hoja.por_hoja)).toBe(9)
+    expect(hoja.hojas).toBe(2)
+  })
+  it("el texto explica que se cobra la parte de hoja usada", () => {
+    const r = precioDesglosado({ servicio: "router", material: "MDF 9mm", ancho: 30, largo: 20, cantidad: 1 } as any)
+    if (!r.ok) throw new Error(r.mensaje)
+    expect(r.precio.calculo.join(" ")).toContain("parte de hoja que usan tus piezas")
   })
 })

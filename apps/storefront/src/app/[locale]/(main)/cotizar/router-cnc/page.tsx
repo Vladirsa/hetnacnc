@@ -21,7 +21,7 @@ async function generateMetadataEs(): Promise<Metadata> {
 // backend, estimador-referencia.ts), con su precio de referencia por hoja
 const MATERIALES = [
   "MDF 3 mm", "MDF 6 mm", "MDF 9 mm", "MDF 12 mm", "MDF 15 mm", "MDF 18 mm",
-  "Triplay 6 mm", "Triplay 12 mm", "Triplay 18 mm", "Melamina 16 mm",
+  "Triplay 6 mm", "Triplay 12 mm", "Triplay 15 mm", "Triplay 18 mm", "Melamina 16 mm",
   "PVC espumado 3 mm", "PVC espumado 6 mm", "Acrílico 6 mm",
   "Pino", "Cedro", "Parota", "Encino", "Aluminio 3 mm",
 ]

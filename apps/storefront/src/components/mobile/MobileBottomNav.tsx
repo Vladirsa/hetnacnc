@@ -51,6 +51,8 @@ export function MobileBottomNav() {
 
   // En el checkout no: tapa el botón de pagar y distrae (Baymard: checkout sin salidas)
   if (rest.startsWith('/checkout')) return null;
+  // Ni en las apps de CAM: tapa los controles de reproducción y el aviso de descarga.
+  if (/^\/cam\/(lab|subir|torno)/.test(rest)) return null;
 
   return (
     <>

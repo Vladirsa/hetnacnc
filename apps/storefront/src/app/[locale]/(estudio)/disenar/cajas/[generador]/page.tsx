@@ -3,7 +3,7 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { GeneradorCajas } from "@/components/hetna/disenar/GeneradorCajas"
-import { PuertaCuenta } from "@/components/hetna/estudio/PuertaCuenta"
+import { VistaPreviaSinCuenta } from "@/components/hetna/estudio/VistaPreviaSinCuenta"
 import { retrieveCustomer } from "@/lib/data/customer"
 import { esquemaCaja } from "@/lib/hetna/cajas"
 
@@ -34,10 +34,15 @@ export default async function PaginaCaja({ params }: Props) {
   const { generador, locale } = await params
   const e = await esquemaCaja(generador)
   if (!e) notFound()
-  // Las cajas se usan con cuenta (gratis); sin sesión, la puerta
+  // Ronda 8: las cajas son gratis y se descargan sin cuenta; sin sesión sólo
+  // se sugiere crearla para guardar diseños.
   const cliente = await retrieveCustomer().catch(() => null)
-  if (!cliente) return <PuertaCuenta locale={locale} ruta={`/disenar/cajas/${e.id}`} nombre={e.nombre} descripcion={e.descripcion || undefined} />
-  return <GeneradorCajas esquema={e} locale={locale} />
+  return (
+    <>
+      {!cliente && <VistaPreviaSinCuenta locale={locale} ruta={`/disenar/cajas/${e.id}`} />}
+      <GeneradorCajas esquema={e} locale={locale} />
+    </>
+  )
 }
 
 // Título y descripción en el idioma de la página (src/i18n/servidor.ts)

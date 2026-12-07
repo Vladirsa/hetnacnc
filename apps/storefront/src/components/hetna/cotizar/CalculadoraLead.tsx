@@ -529,6 +529,12 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
 function PanelPrecioVivo({ p, calculando, hojas }: { p: PrecioEnVivo | null; calculando: boolean; hojas?: string }) {
   if (!p) return null
   const pesos = (n: number) => n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: n < 100 ? 2 : 0 })
+  // Ronda 8 (Fernando): el material salía dos veces (línea del desglose y
+  // recuadro de acomodo). Si hay recuadro, la línea del desglose se quita y su
+  // costo se muestra en el recuadro.
+  const lineaMaterial = hojas ? p.calculo.find((l) => l.startsWith("Material: caben")) : undefined
+  const costoMaterial = lineaMaterial?.match(/(\$[\d,.]+) de material/)?.[1]
+  const calculo = lineaMaterial ? p.calculo.filter((l) => l !== lineaMaterial) : p.calculo
   return (
     <div className={`rounded-[12px] border border-[#F2C9A5] bg-[#FFF8F1] p-4 flex flex-col gap-3 transition-opacity ${calculando ? "opacity-40" : ""}`} aria-live="polite">
       <div>
@@ -542,11 +548,11 @@ function PanelPrecioVivo({ p, calculando, hojas }: { p: PrecioEnVivo | null; cal
         </p>
       </div>
       <AvisoEnvioFueraMexico />
-      {p.calculo.length > 0 && (
+      {calculo.length > 0 && (
         <div>
           <p className="m-0 text-[12.5px] font-bold text-[#1B1B18]"><T>Cómo se calcula</T></p>
           <ul className="m-0 mt-1 pl-4 text-[12.5px] text-[#40403A] list-disc flex flex-col gap-0.5">
-            {p.calculo.map((l) => (
+            {calculo.map((l) => (
               <li key={l}>
                 {l.includes("Sube tu archivo para medir el corte real") ? (
                   <>
@@ -565,6 +571,12 @@ function PanelPrecioVivo({ p, calculando, hojas }: { p: PrecioEnVivo | null; cal
       {hojas && (
         <p className="m-0 rounded-[8px] bg-white px-3 py-2 text-[12.5px] text-[#40403A]">
           <b className="text-[#1B1B18]"><T>Material:</T></b> <T>{hojas}</T>.
+          {costoMaterial && (
+            <>
+              {" "}
+              <T>Se cobra sólo la parte de hoja que usan tus piezas:</T> {costoMaterial} <T>de material, ya incluido.</T>
+            </>
+          )}
         </p>
       )}
       {p.por_volumen.length > 1 && (
