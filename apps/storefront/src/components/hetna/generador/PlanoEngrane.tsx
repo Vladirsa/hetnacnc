@@ -5,7 +5,7 @@
 // circunferencia primitiva en trazo y punto, el barreno y las cotas. Todo en mm, en un SVG que se
 // acerca con la rueda y se arrastra (como la vista 2D).
 import { T, useT } from "@/components/hetna/i18n/Idioma"
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 
 import { engrane, type OpcionesEngrane } from "@/lib/generador/engranes"
 import type { DatosTecnicos } from "@/lib/generador/engranes-tecnico"
@@ -20,6 +20,7 @@ export function PlanoEngrane({ opciones, espesor, datos }: { opciones: OpcionesE
   const t = useT()
   const claro = useTemaClaro()
   const [vista, setVista] = useState({ x: 0, y: 0, k: 1 })
+  const arrastre = useRef<{ x0: number; y0: number; v0: typeof vista } | null>(null)
   const z = Math.round(Math.max(6, Math.min(200, opciones.dientes)))
   const g = useMemo(() => engrane(z, opciones, opciones.barreno), [z, opciones])
 
@@ -83,17 +84,15 @@ export function PlanoEngrane({ opciones, espesor, datos }: { opciones: OpcionesE
         className="relative min-h-0 flex-1 cursor-grab touch-none overflow-hidden active:cursor-grabbing"
         onWheel={(e) => setVista((v) => ({ ...v, k: Math.min(20, Math.max(0.5, v.k * (e.deltaY < 0 ? 1.15 : 1 / 1.15))) }))}
         onPointerDown={(e) => {
-          const x0 = e.clientX
-          const y0 = e.clientY
-          const v0 = vista
-          const mover = (ev: PointerEvent) => setVista({ ...v0, x: v0.x + ev.clientX - x0, y: v0.y + ev.clientY - y0 })
-          const soltar = () => {
-            window.removeEventListener("pointermove", mover)
-            window.removeEventListener("pointerup", soltar)
-          }
-          window.addEventListener("pointermove", mover)
-          window.addEventListener("pointerup", soltar)
+          e.currentTarget.setPointerCapture(e.pointerId)
+          arrastre.current = { x0: e.clientX, y0: e.clientY, v0: vista }
         }}
+        onPointerMove={(e) => {
+          const a = arrastre.current
+          if (a) setVista({ ...a.v0, x: a.v0.x + e.clientX - a.x0, y: a.v0.y + e.clientY - a.y0 })
+        }}
+        onPointerUp={() => (arrastre.current = null)}
+        onPointerCancel={() => (arrastre.current = null)}
         onDoubleClick={() => setVista({ x: 0, y: 0, k: 1 })}
       >
         <svg

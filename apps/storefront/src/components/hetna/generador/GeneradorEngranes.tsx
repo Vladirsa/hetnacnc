@@ -40,14 +40,15 @@ export function GeneradorEngranes({ cabecera }: { cabecera?: React.ReactNode }) 
   const [par, setPar] = useState(true)
   const [dientesPar, setDientesPar] = useState("12")
   const [barrenoPar, setBarrenoPar] = useState("6")
-  const [kElegido, setKElegido] = useState<number | null>(null)
+  // k elegido a mano, ligado a los dientes y la presión con que se eligió
+  const [kElegido, setKElegido] = useState<{ k: number; clave: string } | null>(null)
 
   const opciones: OpcionesEngrane = useMemo(
     () => ({
       dientes: numero(dientes) || 24,
       modulo: Math.max(0.3, numero(modulo) || 2),
       presion: numero(presion),
-      juego: Math.max(0, numero(juego) || 0),
+      juego: Math.min(Math.max(0, numero(juego) || 0), 2),
       barreno: Math.max(0, numero(barreno) || 0),
       cunero,
       rayos: Math.round(numero(rayos) || 0),
@@ -78,7 +79,21 @@ export function GeneradorEngranes({ cabecera }: { cabecera?: React.ReactNode }) 
       }),
     [z, z2, opciones, b, proceso, boquilla, fresa, par],
   )
-  const k = kElegido && kElegido >= 2 && kElegido <= Math.max(2, Math.floor(z / 2)) ? kElegido : tec.k
+  // sólo los k en que las bocas del calibrador tocan la evolvente: db ≤ √(db² + Wk²) ≤ da
+  const kValidos = useMemo(() => {
+    const m = opciones.modulo
+    const db = m * z * Math.cos((opciones.presion * Math.PI) / 180)
+    const da = m * z + 2 * m
+    const lista: number[] = []
+    for (let n = 2; n <= Math.max(2, Math.floor(z / 2)); n++) {
+      const w = medidaSobreDientes(z, m, opciones.presion, n)
+      if (Math.hypot(db, w) <= da) lista.push(n)
+    }
+    if (!lista.includes(tec.k)) lista.push(tec.k)
+    return lista.sort((x, y) => x - y)
+  }, [z, opciones.modulo, opciones.presion, tec.k])
+  const claveK = `${z}/${opciones.presion}`
+  const k = kElegido && kElegido.clave === claveK && kValidos.includes(kElegido.k) ? kElegido.k : tec.k
   const wk = medidaSobreDientes(z, opciones.modulo, opciones.presion, k, opciones.juego)
   const wkSinJuego = medidaSobreDientes(z, opciones.modulo, opciones.presion, k)
 
@@ -156,14 +171,14 @@ export function GeneradorEngranes({ cabecera }: { cabecera?: React.ReactNode }) 
         <div className="mt-1 rounded-[10px] bg-[#1C2431] p-2.5 text-[12.5px]">
           <div className="flex flex-wrap items-center gap-2 text-white">
             <b><T>Medida sobre</T></b>
-            <select value={k} onChange={(e) => setKElegido(Number(e.target.value))} className="rounded-[6px] bg-[#0F151E] px-1.5 py-0.5 text-white" aria-label={t("Dientes que abarca el calibrador")}>
-              {Array.from({ length: Math.max(1, Math.floor(z / 2) - 1) }, (_, i) => i + 2).map((n) => (
+            <select value={k} onChange={(e) => setKElegido({ k: Number(e.target.value), clave: claveK })} className="rounded-[6px] bg-[#0F151E] px-1.5 py-0.5 text-white" aria-label={t("Dientes que abarca el calibrador")}>
+              {kValidos.map((n) => (
                 <option key={n} value={n}>
                   {n}
                 </option>
               ))}
             </select>
-            <b><T>dientes</T>: {mm2(wk)}</b>
+            <b><T>dientes</T>: {wk > 0 ? mm2(wk) : "—"}</b>
           </div>
           <p className="m-0 mt-1 text-[11.5px] leading-snug text-[#8A97AB]">
             <T>{`Mide con calibrador sobre ${k} dientes, con las bocas planas en los flancos. Con el juego de ${opciones.juego} mm debe dar ${mm2(wk)} (sin juego: ${mm2(wkSinJuego)}).`}</T>
@@ -220,7 +235,7 @@ export function GeneradorEngranes({ cabecera }: { cabecera?: React.ReactNode }) 
       datos={[
         ["Ø exterior", mm2(tec.cabeza)],
         ["Ø pie", mm2(tec.pie)],
-        [`W${k}`, mm2(wk)],
+        [`W${k}`, wk > 0 ? mm2(wk) : "—"],
         ...(tec.par ? ([["Entre centros", mm2(tec.par.distancia)]] as [string, string][]) : []),
       ]}
       nombre3D="Engrane 3D"
