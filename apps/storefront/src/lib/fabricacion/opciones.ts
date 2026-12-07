@@ -15,6 +15,8 @@ export const NECESIDADES = [
 
 // Qué tiene el cliente para mostrar la pieza. Decide si se le pide archivo.
 export const TIENE_ARCHIVO = [
+  // Ronda 5 (Beto): quien viene del cotizador sólo tiene medidas; ninguna opción lo decía
+  { valor: "Sólo tengo medidas", detalle: "Las medidas ya van; no necesito diseño", pideArchivo: false },
   { valor: "Tengo archivo profesional", detalle: "DXF, DWG, SVG, AI, STL, STEP…", pideArchivo: true },
   { valor: "Tengo boceto o foto", detalle: "Un dibujo a mano o fotos de la pieza", pideArchivo: true },
   { valor: "Tengo idea o referencia", detalle: "Una imagen de internet o una pieza parecida", pideArchivo: true },

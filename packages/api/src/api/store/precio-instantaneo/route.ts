@@ -25,6 +25,7 @@ export const POST = async (req: MedusaRequest<EntradaPrecio>, res: MedusaRespons
     corte_mm: Number(b.corte_mm) > 0 ? Math.min(5_000_000, Number(b.corte_mm)) : undefined,
     perforaciones: Number(b.perforaciones) > 0 ? Math.min(100_000, Number(b.perforaciones)) : undefined,
     volumen_cm3: Number(b.volumen_cm3) > 0 ? Math.min(1_000_000, Number(b.volumen_cm3)) : undefined,
+    complejidad: b.complejidad === "sencillo" || b.complejidad === "calado" || b.complejidad === "normal" ? b.complejidad : undefined,
   }
   entrada.precio_material = await precioMaterialParaCotizar(req.scope, entrada.servicio!, entrada.material, entrada.calibre)
   const { cfg } = await leerConfigPrecios(req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION))
