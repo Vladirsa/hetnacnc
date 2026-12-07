@@ -5,6 +5,8 @@ import type { Metadata } from "next"
 import { MarcoLaboratorio } from "@/components/hetna/cam/lab/MarcoLaboratorio"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { listarServiciosCam } from "@/lib/data/cam"
+import { obtenerTipoCambio } from "@/lib/moneda/tipo-cambio"
+import { esLocaleUsd, soloUsd } from "@/lib/moneda/formato"
 
 const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/cam/lab" },
@@ -23,6 +25,11 @@ const pesos = (n: number, moneda: string) =>
 export default async function CamStudio3D({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params
   const servicios = await listarServiciosCam(locale)
+  const tc = esLocaleUsd(locale) ? await obtenerTipoCambio() : null
+  const desde = (n: number, moneda: string) => {
+    const u = moneda.toUpperCase() === "MXN" ? soloUsd(n, locale, tc) : null
+    return u ? `${u} USD (≈ ${pesos(n, moneda)})` : pesos(n, moneda)
+  }
 
   return (
     <div className="relative">
@@ -31,7 +38,7 @@ export default async function CamStudio3D({ params }: { params: Promise<{ locale
         publishableKey={process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || ""}
         pantallaCompleta
       />
-      <details className="group absolute bottom-4 right-4 z-20 max-w-[min(420px,calc(100vw-2rem))] text-white">
+      <details className="group absolute bottom-28 right-3 z-20 sm:bottom-4 sm:right-4 max-w-[min(420px,calc(100vw-2rem))] text-white">
         <summary className="ml-auto flex w-fit cursor-pointer list-none items-center gap-2 rounded-full bg-[#C2560A] px-4 py-2 text-[13px] font-bold shadow-lg hover:bg-[#A84A08] [&::-webkit-details-marker]:hidden">
           <span className="group-open:hidden"><TS>Precios del servicio</TS></span>
           <span className="hidden group-open:inline"><TS>Cerrar precios</TS></span>
@@ -48,7 +55,7 @@ export default async function CamStudio3D({ params }: { params: Promise<{ locale
                   <div className="flex items-baseline justify-between gap-3">
                     <b className="text-[14px]"><TS>{s.titulo}</TS></b>
                     <span className="shrink-0 text-[14px] font-bold text-[#F28A3C]">
-                      <TS>{s.desde !== null ? `Desde ${pesos(s.desde, s.moneda)}` : "Cotización"}</TS>
+                      <TS>{s.desde !== null ? `Desde ${desde(s.desde, s.moneda)}` : "Cotización"}</TS>
                     </span>
                   </div>
                   {s.subtitulo && <p className="m-0 text-[12px] text-[#8A97AB]"><TS>{s.subtitulo}</TS></p>}

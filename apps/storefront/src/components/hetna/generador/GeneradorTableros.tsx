@@ -516,7 +516,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
     const nota = [`${nombre}: ${m.piezas.length} piezas, ${Math.round(m.medidas.ancho)} × ${Math.round(m.medidas.fondo)} × ${Math.round(m.medidas.alto)} mm.`, `Material: ${hojasTxt.join(", ")}.`, m.cantoMetros ? `Canto: ${m.cantoMetros} m.` : "", herr.length ? `Herrajes: ${herr.join(", ")}.` : ""].filter(Boolean).join(" ")
     // Precio de cliente: la solicitud de /cotizar con el mueble, su material
     // (melamina tal cual, como texto) y sus piezas; ya no la app del taller.
-    const datos = { pieza: `${nombre} (${m.piezas.length} piezas)`, medidas: medidasTxt, material: materialTexto, proceso: "Corte CNC", cantidad: `${m.piezas.length} piezas`, nota: nota.slice(0, 1400) }
+    const datos = { pieza: `${nombre} (${m.piezas.length} piezas)`, medidas: medidasTxt, material: materialTexto, proceso: "Corte CNC", cantidad: `${copias} ${copias === 1 ? "mueble" : "muebles"} (${m.piezas.length} piezas cada uno)`, nota: nota.slice(0, 1400) }
     const ok = piezasPaq.length <= MAX_ARCHIVOS_FABRICAR
       ? mandarArchivosAFabricar(piezasPaq.map((p) => ({ nombre: p.nombre, contenido: p.contenido })), locale, datos)
       : mandarAFabricar(`mueble-${m.medidas.ancho}x${m.medidas.alto}.dxf`, dibujoDXF({ ...d, trazos: d.trazos.filter((t) => t.capa === "corte") }), locale, datos)
@@ -612,7 +612,11 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
   }
 
   const editar = (i: number, cambio: Partial<Tablero>) => setTableros((ts) => ts.map((t, j) => (j === i ? { ...t, ...cambio } : t)))
-  const medidasTxt = `${m.medidas.ancho} × ${m.medidas.fondo} × ${m.medidas.alto} mm`
+  // Ronda 9 (Héctor): escribió fondo 560 y el resumen decía 578 sin explicar: el fondo del armado
+  // suma puertas/frentes. Se dice cuál es cuál.
+  const fondoEscrito = numero(v.fondo) || numero(gabTxt.fondo ?? "") || 0
+  const fondoDistinto = fondoEscrito > 0 && Math.abs(fondoEscrito - m.medidas.fondo) > 1
+  const medidasTxt = `${m.medidas.ancho} × ${m.medidas.fondo} × ${m.medidas.alto} mm${fondoDistinto ? ` (fondo total con puertas; el cuerpo mide ${fondoEscrito})` : ""}`
   // Material real de las piezas como texto (p. ej. "Melamina blanca 16 mm"), no "Triplay o MDF"
   const materialTexto = [...new Set(m.piezas.map((p) => `${materialDe(p.material).nombre} ${p.grosor} mm`))].slice(0, 3).join(", ") || `Melamina de ${opciones.grosor} mm`
   const avisos = [...m.errores, ...m.avisos]
@@ -728,13 +732,24 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
   const panel = (
     <div className="flex flex-col gap-4">
       {/* Ronda 8 (Héctor): la página mide ~8,500 px y Descargar quedaba al fondo */}
-      <button
-        type="button"
-        onClick={() => document.getElementById("descargar-mueble")?.scrollIntoView({ behavior: "smooth", block: "center" })}
-        className="min-h-[40px] rounded-[8px] bg-[#1C2431] px-3 py-2 text-left text-[13px] font-semibold text-white ring-1 ring-[#C2560A]/60 hover:bg-[#243045]"
-      >
-        Ir a descargar ↓
-      </button>
+      {/* Ronda 9 (Héctor): el costo quedaba a ~6,000 px de arriba */}
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => document.getElementById("costo-mueble")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          className="min-h-[40px] rounded-[8px] bg-[#1C2431] px-3 py-2 text-left text-[13px] font-semibold text-white ring-1 ring-[#2A3546] hover:bg-[#243045]"
+          data-testid="ver-costo-mueble"
+        >
+          Ver costo{m.piezas.length ? `: ${pesos(costo.total)}` : ""} ↓
+        </button>
+        <button
+          type="button"
+          onClick={() => document.getElementById("descargar-mueble")?.scrollIntoView({ behavior: "smooth", block: "center" })}
+          className="min-h-[40px] rounded-[8px] bg-[#1C2431] px-3 py-2 text-left text-[13px] font-semibold text-white ring-1 ring-[#C2560A]/60 hover:bg-[#243045]"
+        >
+          Ir a descargar ↓
+        </button>
+      </div>
       {panelCuenta}
       {enfoque === "imagen" && (
         <>
@@ -1244,6 +1259,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
         )}
       </Seccion>
 
+      <div id="costo-mueble" className="scroll-mt-20" />
       <Seccion titulo="Costo del mueble">
         <span className="text-[11.5px] text-[#8A97AB]">
           Pon tus precios: se guardan en este navegador.{" "}
@@ -1781,11 +1797,11 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
       pieza={`${nombre}: ${medidasTxt}, ${m.piezas.length} piezas, unión ${nombreUnion.toLowerCase()}`}
       material={materialTexto}
       medidasFabricar={medidasTxt}
-      cantidadFabricar={`${m.piezas.length} piezas`}
+      cantidadFabricar={`${copias} ${copias === 1 ? "mueble" : "muebles"}`}
       alCotizar={cotizarMueble}
       datos={[
         ["Armado", medidasTxt],
-        ["Nota de medidas", "El fondo es el del cajón; con puertas y jaladeras la cota del 3D y del armado sale un poco mayor."],
+        ["Nota de medidas", `El fondo que escribes es el del cuerpo (cajón)${fondoEscrito ? `: ${fondoEscrito} mm` : ""}. Fondo total con puertas: ${m.medidas.fondo} mm; con jaladeras la cota del 3D sale un poco mayor.`],
         ["Piezas", String(m.piezas.length)],
         acomodo
           ? ["Hojas", `${acomodo.hojas.length} de ${hoja.largo} × ${hoja.ancho} · ${Math.round(acomodo.aprovechamiento * 100)}% aprovechado${copias > 1 ? ` · ${copias} muebles` : ""}`]

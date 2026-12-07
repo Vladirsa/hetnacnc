@@ -4,6 +4,7 @@ import { validacionEnEspanol } from "@/lib/hetna/validacion-es"
 import { ElegirArchivo } from "@/components/hetna/ElegirArchivo"
 
 import { T } from "@/components/hetna/i18n/Idioma"
+import { PrecioUsd } from "@/components/hetna/moneda/PrecioUsd"
 import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useFormularioDomGuardado, useFormularioGuardado } from "@/lib/hetna/useFormularioGuardado"
@@ -12,6 +13,7 @@ import { useParams } from "next/navigation"
 import type { GeoCad } from "@/lib/cotizador/archivo-cad"
 import { procesoDe } from "@/lib/cotizador/revision-archivo"
 import { calcularHojas, SEPARACION, textoHojas } from "@/lib/cotizador/hojas"
+import AcomodoHoja from "./AcomodoHoja"
 import { RevisionArchivo } from "./RevisionArchivo"
 
 import { nuevoEventoEstimado, trackEstimadoInstantaneo } from "@/lib/analytics/events"
@@ -69,6 +71,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
   const [vivo, setVivo] = useState<PrecioEnVivo | null>(null)
   // Acomodo en hoja de 1.22 × 2.44 m (estrategia 3.2): láser, router y plasma
   const [hojas, setHojas] = useState("")
+  const [acomodo, setAcomodo] = useState<{ pzL: number; pzA: number; matL?: number; matA?: number; sep: number; orilla: number } | null>(null)
   // Acabados con precio de referencia de los talleres (estrategia 2.1)
   const [acabados, setAcabados] = useState<AcabadoReferencia[]>([])
   useEffect(() => {
@@ -100,8 +103,10 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
         return
       }
       const s = SEPARACION[servicio]
-      const hojaDe = (h?: { largo: number; ancho: number }) =>
-        s ? textoHojas(calcularHojas({ pzL: largo * 10, pzA: ancho * 10, piezas: cantidad, sep: s.sep, orilla: s.orilla, matL: h?.largo, matA: h?.ancho })) : ""
+      const hojaDe = (h?: { largo: number; ancho: number }) => {
+        setAcomodo(s ? { pzL: largo * 10, pzA: ancho * 10, matL: h?.largo, matA: h?.ancho, sep: s.sep, orilla: s.orilla } : null)
+        return s ? textoHojas(calcularHojas({ pzL: largo * 10, pzA: ancho * 10, piezas: cantidad, sep: s.sep, orilla: s.orilla, matL: h?.largo, matA: h?.ancho })) : ""
+      }
       setHojas(hojaDe())
       const mio = ++turno.current
       setCalculandoVivo(true)
@@ -124,7 +129,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
       // acrílico y tablas de madera no miden 1.22 × 2.44): así cuadra con la
       // línea "Material" del desglose.
       // Si la pieza no cabe, el desglose ya dice en cuántas secciones se hace
-      if (r?.hoja?.secciones) setHojas("")
+      if (r?.hoja?.secciones) { setHojas(""); setAcomodo(null) }
       else if (r?.hoja) setHojas(hojaDe(r.hoja))
     }, 350)
   }, [servicio, pideAlto, opcion])
@@ -302,6 +307,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
         <p className="m-0 text-[32px] font-bold text-[#1B1B18]">
           {formatoMXN(estado.min)} – {formatoMXN(estado.max)}
         </p>
+        <PrecioUsd mxn={estado.min} hasta={estado.max} />
         <p className="m-0 text-[13px] text-[#6B6A63]">
           <T>Precio aproximado. Te mandamos este estimado a tu correo también.</T>
         </p>
@@ -464,7 +470,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
         </fieldset>
       )}
 
-      <PanelPrecioVivo p={vivo} calculando={calculandoVivo} hojas={hojas} />
+      <PanelPrecioVivo p={vivo} calculando={calculandoVivo} hojas={hojas} acomodo={acomodo} />
 
       <label className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
         <T>¿Lo necesitas seguido? Piezas al mes aprox. (opcional)</T>
@@ -526,7 +532,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
 }
 
 /** Precio que cambia en vivo: rango, cómo se calculó y precio por volumen. */
-function PanelPrecioVivo({ p, calculando, hojas }: { p: PrecioEnVivo | null; calculando: boolean; hojas?: string }) {
+function PanelPrecioVivo({ p, calculando, hojas, acomodo }: { p: PrecioEnVivo | null; calculando: boolean; hojas?: string; acomodo?: { pzL: number; pzA: number; matL?: number; matA?: number; sep: number; orilla: number } | null }) {
   if (!p) return null
   const pesos = (n: number) => n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: n < 100 ? 2 : 0 })
   // Ronda 8 (Fernando): el material salía dos veces (línea del desglose y
@@ -543,6 +549,7 @@ function PanelPrecioVivo({ p, calculando, hojas }: { p: PrecioEnVivo | null; cal
         <p className={`m-0 text-[28px] font-extrabold leading-tight ${calculando ? "text-[#9A978E]" : "text-[#1B1B18]"}`}>
           {calculando ? "…" : pesos(p.total)} <span className="text-[13px] font-semibold text-[#6B6A63]">MXN <T>con IVA</T></span>
         </p>
+        {!calculando && <PrecioUsd mxn={p.total} />}
         <p className="m-0 text-[12.5px] text-[#6B6A63]">
           <T>Son</T> {pesos(p.recomendado)} <T>+ IVA</T> {pesos(p.iva)}. <T>Puede variar entre</T> {pesos(p.minimo * (p.total / p.recomendado))} <T>y</T> {pesos(p.maximo * (p.total / p.recomendado))} <T>con IVA según el taller.</T>
         </p>
@@ -578,6 +585,9 @@ function PanelPrecioVivo({ p, calculando, hojas }: { p: PrecioEnVivo | null; cal
             </>
           )}
         </p>
+      )}
+      {hojas && acomodo && (
+        <AcomodoHoja {...acomodo} />
       )}
       {p.por_volumen.length > 1 && (
         <div>

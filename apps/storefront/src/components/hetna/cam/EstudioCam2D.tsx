@@ -515,6 +515,7 @@ export function EstudioCam2D() {
       if (!r.ok) setError({ mensaje: r.mensaje || "No se pudo generar el G-code.", remedio: r.remedio || "" })
       else {
         setPlan(r.plan)
+        setVistaG(typeof r.vista === "string" ? { texto: r.vista, total: Number(r.lineas) || 0 } : null)
         setMovimientos(r.trayectoria || [])
         setVista("trayectoria")
         setAvance(1)
@@ -635,6 +636,7 @@ export function EstudioCam2D() {
   // Lo que se dibuja: la pieza por capas, o la trayectoria sobre la pieza
   // trazos más oscuros si el fondo es blanco (botón ☀️/🌙 de la barra)
   const tinta = useTinta()
+  const [vistaG, setVistaG] = useState<{ texto: string; total: number } | null>(null)
   const lienzo = useMemo(() => {
     // real: el ancho va en mm (el de la fresa), no en píxeles; relleno: polígono
     type Linea = { pts: [number, number][]; color: string; ancho: number; dash?: string; real?: boolean; relleno?: string }
@@ -657,6 +659,14 @@ export function EstudioCam2D() {
         const pts = (t.cerrado ? [...t.pts, t.pts[0]] : t.pts).map(([x, y]) => [x + dx, y + dy] as [number, number])
         lineas.push({ pts, color: vista === "pieza" ? COLORES_CAPA[i % COLORES_CAPA.length] : "#2C4A6E", ancho: vista === "pieza" ? 1.3 : 1 })
       }
+    }
+    // Ronda 9 (Gaby): la medida cambiaba por pestaña (200×120, 206×126, 212×132).
+    // La pieza se mide siempre sobre el dibujo; aparte se dice el área de corte.
+    let pz: [number, number] | null = null
+    if (lineas.length) {
+      let p0 = Infinity, q0 = Infinity, p1 = -Infinity, q1 = -Infinity
+      for (const c of lineas) for (const [x, y] of c.pts) { if (x < p0) p0 = x; if (x > p1) p1 = x; if (y < q0) q0 = y; if (y > q1) q1 = y }
+      pz = [p1 - p0, q1 - q0]
     }
     if (vista === "material" && lineas.length) {
       // La hoja (el rectángulo de la pieza con margen de una fresa) y, encima,
@@ -701,7 +711,7 @@ export function EstudioCam2D() {
     const W = x1 - x0 + 2 * mar
     const H = y1 - y0 + 2 * mar
     const ult = vista !== "pieza" && movimientos.length ? movimientos[Math.max(0, Math.min(movimientos.length - 1, Math.floor(movimientos.length * avance) - 1))] : null
-    return { lineas, x0, y0, W, H, mar, ancho: x1 - x0, alto: y1 - y0, punta: ult ? ult.pts[ult.pts.length - 1] : null }
+    return { lineas, x0, y0, W, H, mar, ancho: x1 - x0, alto: y1 - y0, pieza: pz, punta: ult ? ult.pts[ult.pts.length - 1] : null }
   }, [vista, dibujo, movimientos, avance, capas, origen, esSVG, zMin, espesor])
 
   const X = (x: number) => f2(x - (lienzo?.x0 || 0) + (lienzo?.mar || 0))
@@ -1279,8 +1289,10 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
         <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-[#1F2937] bg-[#0F141C] px-4 py-2 text-[12.5px] text-[#8A97AB]">
           {lienzo && (
             <span>
-              <T>Medidas:</T> <b className="text-white">{Math.round(lienzo.ancho)} × {Math.round(lienzo.alto)} <T>mm</T></b>
-              {plan && <span> <T>(con la trayectoria: incluye el ancho de la fresa por fuera de la pieza)</T></span>}
+              <T>Pieza:</T> <b className="text-white">{Math.round(lienzo.pieza?.[0] ?? lienzo.ancho)} × {Math.round(lienzo.pieza?.[1] ?? lienzo.alto)} <T>mm</T></b>
+              {vista !== "pieza" && (
+                <span> · <T>{vista === "material" ? "Hoja mínima (con margen de fresa):" : "Área de corte (incluye la fresa):"}</T> {Math.round(lienzo.ancho)} × {Math.round(lienzo.alto)} <T>mm</T></span>
+              )}
             </span>
           )}
           {dibujo && (
@@ -1348,6 +1360,13 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
         ))}
         {gcode && (
           <Seccion titulo="G-code" nota="Pruébalo primero en vacío y con avance reducido: los parámetros dependen de tu máquina.">
+            {vistaG?.texto && (
+              <details className="rounded-[8px] border border-[#2B3648] bg-[#0B0F15]">
+                <summary className="cursor-pointer px-3 py-2 text-[12.5px] font-semibold text-[#C9D2E0]"><T>Ver las primeras líneas (gratis, sin cuenta)</T></summary>
+                <pre className="m-0 max-h-[220px] overflow-auto px-3 pb-2 text-[11px] leading-snug text-[#9BE3B8]">{vistaG.texto}</pre>
+                {vistaG.total > 20 && <p className="m-0 px-3 pb-2 text-[11px] text-[#8A97AB]"><T>{`… y ${vistaG.total - 20} líneas más en el archivo completo.`}</T></p>}
+              </details>
+            )}
             {sesionLista && !sesion ? (
               <Boton
                 tipo="primario"

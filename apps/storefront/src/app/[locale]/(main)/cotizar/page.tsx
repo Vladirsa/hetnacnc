@@ -157,7 +157,7 @@ export default async function CotizarPage({
             // prometen los anuncios y los correos a compradores) y, para diseño,
             // grabado, volumen o trabajos sin medidas, la solicitud completa.
             <div className="grid content-start gap-6">
-              <CotizadorCliente servicioInicial={tipo} />
+              <CotizadorCliente servicioInicial={tipo} antesDeEnviar={<TalleresCerca talleres={talleres.filter((x) => x.handle !== t?.handle)} proceso={proceso || servicio} query={query} />} />
               <details className="rounded-[18px] border border-[#E7E4DC] bg-white p-5" open={Boolean(servicio || necesidad || descripcionInicial)}>
                 <summary className="cursor-pointer text-[16px] font-bold text-[#142033]">
                   <TS>¿Necesitas diseño, grabado, producción por volumen o no tienes medidas? Llena la solicitud completa</TS>

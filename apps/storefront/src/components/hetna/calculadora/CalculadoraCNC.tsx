@@ -63,6 +63,13 @@ const CampoInput = ({ f, valor, cambiar }: { f: Campo; valor: unknown; cambiar: 
         <T>{f.etiqueta}</T>
         {f.req && <span className="text-[#C2560A]"> *</span>}
       </span>
+      {f.k === "diametro" && (
+        <span className="flex flex-wrap gap-1.5" data-testid="diametro-pulgadas">
+          {["1/8\"", "1/4\"", "1/2\""].map((p) => (
+            <button key={p} type="button" onClick={(ev) => { ev.preventDefault(); cambiar(p) }} className={`min-h-[36px] rounded-full border px-3 text-[13px] font-semibold ${String(valor) === p ? "border-[#C2560A] bg-[#FFF3EA] text-[#C2560A]" : "border-[#DEDACF] bg-white text-[#40403A]"}`}>{p}</button>
+          ))}
+        </span>
+      )}
       {f.tipo === "opcion" ? (
         <span className="flex items-center rounded-[10px] border border-[#DEDACF] bg-[#FBFAF7] transition focus-within:border-[#C2560A] focus-within:bg-white focus-within:shadow-[0_0_0_3px_rgba(194,86,10,0.14)]">
           <select value={String(valor ?? "")} onChange={(e) => cambiar(e.target.value)} className="w-full min-w-0 px-3 py-2.5 text-[15px] text-[#1B1B18] bg-transparent outline-none">
@@ -86,7 +93,7 @@ const CampoInput = ({ f, valor, cambiar }: { f: Campo; valor: unknown; cambiar: 
             inputMode={f.tipo === "numero" && f.unidad !== "mm" ? "decimal" : "text"}
             value={valor === undefined || valor === null ? "" : String(valor)}
             onChange={(e) => cambiar(e.target.value)}
-            placeholder={f.req ? "necesario" : "opcional"}
+            placeholder={f.req ? "necesario" : f.unidad && f.unidad.length > 6 ? "auto" : "opcional"}
             className="w-full min-w-0 bg-transparent px-3 py-2.5 font-mono text-[16px] text-[#142033] outline-none placeholder:font-sans placeholder:text-[#C5C2B8]"
           />
           {f.unidad && <span className="pr-3 text-[13px] text-[#9A978C] whitespace-nowrap"><T>{f.unidad === "mm" && pulgadasAMm(valor) !== null ? "pulg" : f.unidad}</T></span>}
@@ -103,13 +110,6 @@ const CampoInput = ({ f, valor, cambiar }: { f: Campo; valor: unknown; cambiar: 
       {f.k === "espesor" && f.inicial !== undefined && (String(valor ?? "").trim() === "" || String(valor) === String(f.inicial)) && (
         <span className="text-[12px] text-[#8A5A12]"><T>{`Suponemos ${f.inicial} mm; cámbialo si tu material es de otro espesor.`}</T></span>
       )}
-      {f.k === "diametro" && (
-        <span className="flex flex-wrap gap-1.5" data-testid="diametro-pulgadas">
-          {["1/8\"", "1/4\"", "1/2\""].map((p) => (
-            <button key={p} type="button" onClick={(ev) => { ev.preventDefault(); cambiar(p) }} className={`min-h-[36px] rounded-full border px-3 text-[13px] font-semibold ${String(valor) === p ? "border-[#C2560A] bg-[#FFF3EA] text-[#C2560A]" : "border-[#DEDACF] bg-white text-[#40403A]"}`}>{p}</button>
-          ))}
-        </span>
-      )}
       {f.ayuda && <span className="text-[12px] text-[#6B6A63]"><T>{f.ayuda}</T></span>}
     </label>
   )
@@ -117,10 +117,10 @@ const CampoInput = ({ f, valor, cambiar }: { f: Campo; valor: unknown; cambiar: 
 
 // Ronda 5: decía "confiable" con un dato fuera de rango y el aviso quedaba una
 // pantalla abajo. Con avisos, la etiqueta lo dice y el primero va aquí mismo.
-const Confianza = ({ v, avisos = [] }: { v: number; avisos?: string[] }) => {
-  const conAvisos = v >= 80 && avisos.length > 0
-  const color = v >= 80 && !conAvisos ? "#3FD08A" : v >= 50 ? "#F5B13D" : "#FF7A70"
-  const texto = conAvisos
+const Confianza = ({ v, avisos = [], veredicto, sugerencia, aplicar }: { v: number; avisos?: string[]; veredicto?: string; sugerencia?: { texto: string; campos: Record<string, string | number> }; aplicar?: (c: Record<string, string | number>) => void }) => {
+  const conAvisos = v >= 80 && avisos.length > 0 && !veredicto
+  const color = veredicto ? "#3FD08A" : v >= 80 && !conAvisos ? "#3FD08A" : v >= 50 ? "#F5B13D" : "#FF7A70"
+  const texto = veredicto ? veredicto : conAvisos
     ? `Confiable, con ${avisos.length === 1 ? "un ajuste" : `${avisos.length} ajustes`}: revisa abajo`
     : v >= 80 ? "Punto de partida confiable" : v >= 50 ? "Revisa los avisos antes de cortar" : "Caso fuera de lo normal: prueba con cuidado"
   return (
@@ -132,7 +132,12 @@ const Confianza = ({ v, avisos = [] }: { v: number; avisos?: string[] }) => {
         <span className="text-right text-[12px] font-semibold" style={{ color }}><T>{texto}</T></span>
       </div>
       {avisos[0] && (
-        <p className="m-0 text-[12.5px] leading-snug text-[#F5D08A]" data-testid="aviso-junto-rpm">⚠️ <T>{avisos[0]}</T></p>
+        <p className="m-0 text-[12.5px] leading-snug text-[#F5D08A]" data-testid="aviso-junto-rpm">{veredicto ? "ℹ️" : "⚠️"} <T>{avisos[0]}</T></p>
+      )}
+      {sugerencia && aplicar && (
+        <button type="button" onClick={() => aplicar(sugerencia.campos)} className="self-start min-h-[40px] rounded-full border border-white/30 bg-white/10 px-4 text-[13px] font-semibold text-white hover:bg-white/20" data-testid="aplicar-sugerencia">
+          <T>{sugerencia.texto}</T> →
+        </button>
       )}
     </div>
   )
@@ -620,7 +625,7 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
                     </dl>
                   )}
                   <div className="border-t border-white/10 px-5 py-3.5">
-                    <Confianza v={R.confianza} avisos={R.avisos} />
+                    <Confianza v={R.confianza} avisos={R.avisos} veredicto={R.veredicto} sugerencia={R.sugerencia} aplicar={(c) => Object.entries(c).forEach(([k, v]) => poner(k, String(v)))} />
                   </div>
                 </div>
               )}
@@ -632,7 +637,7 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
                     <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#9A978C]"><T>{n === 0 ? "Detalle del corte" : b.titulo}</T></span>
                     <dl className="m-0 mt-2 grid gap-x-6 sm:grid-cols-2">
                       {filas.map((f) => {
-                        const fuera = !!f.medidor && !dentroDeRango(f.medidor)
+                        const fuera = !!f.medidor && !dentroDeRango(f.medidor) && !(R.veredicto && f.etiqueta === "Velocidad de corte")
                         return (
                         <div key={f.etiqueta} className={`flex flex-col gap-1 border-t border-[#F0EEE7] py-2.5 ${f.destacado ? "sm:col-span-2" : ""} ${fuera ? "-mx-2 rounded-[8px] bg-[#FFF6E8] px-2" : ""}`}>
                           <div className="flex items-baseline justify-between gap-3">

@@ -86,3 +86,38 @@ export function textoHojas(r: ResultadoHojas): string {
   // "Caben 9" cuando a ojo caben 12 (ronda 4, Fernando): se explica el margen
   return `Caben ${r.porHoja} por hoja de ${medida} (${MARGEN_TEXTO}) · tu pedido usa ${h} (${r.aprovechamientoPct}% aprovechado${r.sobranEnUltima ? `, ${r.sobranEnUltima === 1 ? "queda 1 lugar libre" : `quedan ${r.sobranEnUltima} lugares libres`} en la última` : ""})`
 }
+
+export type RectAcomodo = { x: number; y: number; l: number; a: number }
+/**
+ * Ronda 9 (Fernando): "Caben 9 por hoja" sin dibujo hacía pensar que cabían 12.
+ * Devuelve las posiciones (mm, desde la esquina de la hoja) del mismo acomodo que
+ * cuenta calcularHojas, para dibujarlo.
+ */
+export function posicionesAcomodo(o: { pzL: number; pzA: number; matL?: number; matA?: number; sep?: number; orilla?: number }): RectAcomodo[] {
+  const matL = o.matL ?? HOJA_ESTANDAR.largo
+  const matA = o.matA ?? HOJA_ESTANDAR.ancho
+  const sep = o.sep ?? 0
+  const orilla = o.orilla ?? 0
+  const uL = matL - 2 * orilla
+  const uA = matA - 2 * orilla
+  const plan = (l: number, a: number) => {
+    const out: RectAcomodo[] = []
+    const cols = cuantas(uL, l, sep)
+    const filas = cuantas(uA, a, sep)
+    if (!cols || !filas) return out
+    for (let i = 0; i < cols; i++) for (let j = 0; j < filas; j++) out.push({ x: orilla + i * (l + sep), y: orilla + j * (a + sep), l, a })
+    // franja sobrante con la pieza girada (la mejor de las dos, como en calcularHojas)
+    const x0 = cols * (l + sep), y0 = filas * (a + sep)
+    const c1 = cuantas(uL - x0, a, sep), r1 = cuantas(uA, l, sep)
+    const c2 = cuantas(uL, a, sep), r2 = cuantas(uA - y0, l, sep)
+    if (c1 * r1 >= c2 * r2) {
+      for (let i = 0; i < c1; i++) for (let j = 0; j < r1; j++) out.push({ x: orilla + x0 + i * (a + sep), y: orilla + j * (l + sep), l: a, a: l })
+    } else {
+      for (let i = 0; i < c2; i++) for (let j = 0; j < r2; j++) out.push({ x: orilla + i * (a + sep), y: orilla + y0 + j * (l + sep), l: a, a: l })
+    }
+    return out
+  }
+  const p1 = plan(o.pzL, o.pzA)
+  const p2 = plan(o.pzA, o.pzL)
+  return p2.length > p1.length ? p2 : p1
+}

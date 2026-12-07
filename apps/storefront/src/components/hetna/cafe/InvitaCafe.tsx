@@ -77,7 +77,7 @@ export function InvitaCafe({ variante = "tarjeta", onCerrar, children }: { varia
       <div
         role="dialog"
         aria-label={t("Invítanos un café")}
-        className="fixed inset-x-3 bottom-3 z-[60] mx-auto max-h-[85vh] max-w-[560px] overflow-y-auto rounded-[16px] border border-[#C2560A]/60 bg-[#12161D] p-4 shadow-[0_12px_40px_rgba(0,0,0,0.55)]"
+        className="fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-[60] mx-auto max-h-[55vh] md:bottom-3 md:max-h-[85vh] max-w-[560px] overflow-y-auto rounded-[16px] border border-[#C2560A]/60 bg-[#12161D] p-4 shadow-[0_12px_40px_rgba(0,0,0,0.55)]"
       >
         <button
           type="button"

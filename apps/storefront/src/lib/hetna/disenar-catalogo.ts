@@ -18,6 +18,8 @@ export type TarjetaDiseno = {
   icono: string
   color: string
   acceso: "gratis" | "creditos"
+  // en prueba: se marca "Beta" (ronda 10, dic 2026)
+  beta?: boolean
   para: Proceso[]
   // palabras extra para el buscador
   claves?: string
@@ -88,7 +90,7 @@ export const SECCIONES: SeccionDiseno[] = [
       { nombre: "Partir modelo 3D", texto: "No cabe en tu impresora: en piezas con pernos.", href: "/disenar/partir-3d", icono: "partir", color: AZUL, acceso: "gratis", para: ["3d"], claves: "dividir cortar stl grande piezas pernos imanes split cama impresora" },
       { nombre: "Generador de moldes 3D", texto: "Tu pieza en un molde de 2 partes o caja para silicona.", href: "/disenar/moldes-3d", icono: "partir", color: AZUL, acceso: "gratis", para: ["3d"], claves: "molde moldes silicona resina yeso concreto jabón jabon vela chocolate colado vaciado stl negativo" },
       { nombre: "SVG o DXF a STL", texto: "Extruye logos y letras; llaveros con placa.", href: "/disenar/svg-a-stl", icono: "extruir", color: MORADO, acceso: "gratis", para: ["3d", "router"], claves: "llavero sello 3d" },
-      { nombre: "Imagen a 3D con IA", texto: "Una foto → modelo 3D con textura.", href: "/disenar/imagen-a-3d", icono: "ia", color: AMARILLO, acceso: "creditos", para: ["3d", "router"], claves: "escaneo refacción" },
+      { nombre: "Imagen a 3D con IA", texto: "Una foto → modelo 3D con textura.", href: "/disenar/imagen-a-3d", icono: "ia", color: AMARILLO, acceso: "creditos", beta: true, para: ["3d", "router"], claves: "escaneo refacción" },
     ],
   },
   {
@@ -123,7 +125,7 @@ export const SECCIONES: SeccionDiseno[] = [
     tarjetas: [
       { nombre: "Molduras y tallados", texto: "Perfiles y paneles tallados en 3D.", href: "/disenar/molduras-tallados", icono: "mueble", color: "#C2560A", acceso: "gratis", para: ["router"], claves: "moldura tallado relieve panel puerta rosetón perfil fresa bola stl" },
       { nombre: "Costillas desde imagen", texto: "Pared paramétrica o banca que sigue tu imagen.", href: "/disenar/costillas-desde-imagen", icono: "mueble", color: "#C2560A", acceso: "gratis", para: ["router", "laser"], claves: "costillas paramétrico parametrico pared muro cabecera banca banco mesa ola relieve rebanado slice waffle imagen" },
-      { nombre: "Mueble desde una imagen", texto: "Foto o plano → piezas listas, vistas armadas.", href: "/disenar/muebles-desde-imagen", icono: "mueble", color: "#C2560A", acceso: "creditos", para: ["router", "laser"], claves: "foto plano imagen ia mueble mesa librero banco repisa ranura espiga" },
+      { nombre: "Mueble desde una imagen", texto: "Foto o plano → piezas listas, vistas armadas.", href: "/disenar/muebles-desde-imagen", icono: "mueble", color: "#C2560A", acceso: "creditos", beta: true, para: ["router", "laser"], claves: "foto plano imagen ia mueble mesa librero banco repisa ranura espiga" },
       { nombre: "Muebles de ensamble", texto: "Exhibidores y libreros sin tornillos, del catálogo.", href: "/disenar/muebles-desde-imagen", icono: "mueble", color: "#C2560A", acceso: "gratis", para: ["router", "laser"], claves: "exhibidor repisa estante librero ranura espiga sin tornillos stand" },
       { nombre: "Cocina y muebles de melamina", texto: "Gabinetes, libreros, roperos y cómodas a tu medida, con despiece y hojas.", href: "/cam/muebles?modo=avanzado", icono: "mueble", color: "#C2560A", acceso: "gratis", para: ["router"], claves: "gabinete closet ropero librero comoda buro zapatera mueble tv cocina melamina planos despiece" },
       { nombre: "Anidado de piezas", texto: "Tus DXF acomodados en la hoja.", href: "/disenar/anidado-piezas", icono: "anidado", color: MARINO, acceso: "gratis", para: ["laser", "router"], claves: "nesting hoja" },

@@ -116,7 +116,7 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5 }
               ? "Escribe tu código postal en el formulario y los ordenamos por cercanía."
               : cerca
                 ? `Para ${textoUbicacion(u)}. Elige uno y le llega tu solicitud primero.`
-                : `No hay talleres en ${u.estado || textoUbicacion(u)} todavía; estos son los más cercanos y te lo mandan por paquetería. Elige uno o deja que te contesten todos.`}</T>
+                : `No hay talleres en ${u.estado || textoUbicacion(u)} todavía; estos son los más cercanos y te lo mandan por paquetería. Elige uno o deja que te contesten todos. HETNA también puede fabricarlo y enviártelo; plazo y envío se confirman en tu propuesta.`}</T>
             <T>{" Si no eliges, tu solicitud se envía a los talleres de la lista."}</T>
             {u?.fuente === "ip" && <CreditoIp />}
           </p>
@@ -181,7 +181,7 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5 }
         <div className="mt-3 rounded-xl bg-[#FFF4EA] px-3 py-2.5 text-[13px] text-[#5A3A12]" data-testid="sin-talleres-cerca">
           <T>{cerca
             ? "No hay uno en tu municipio, pero los de tu estado te lo mandan o lo recoges cerca."
-            : `Todavía no hay talleres de ${nombreProcesos(procesos)} en ${u.estado}. Los de arriba te lo mandan por paquetería.`}</T><T>{" "}</T>
+            : `Todavía no hay talleres de ${nombreProcesos(procesos)} en ${u.estado}. Los de arriba te lo mandan por paquetería, o HETNA puede fabricarlo y enviártelo; plazo y envío se confirman en tu propuesta.`}</T><T>{" "}</T>
           <T>También puedes</T><T>{" "}</T>
           <LocalizedClientLink href={`/cotizar${query ? `?${query}` : ""}`} className="font-bold text-[#B34D07] underline">
             <T>pedir cotización a toda la red</T>

@@ -1,4 +1,5 @@
 import { metaEnIdioma } from "@/i18n/servidor"
+import { AvisoBeta, HERRAMIENTAS_BETA } from "@/components/hetna/comun/InsigniaBeta"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 import { descripcionCorta } from "@/lib/helpers/seo"
@@ -152,7 +153,28 @@ function AcercaDe({ h }: { h: HerramientaDiseno }) {
 
 export default async function HerramientaDiseno({ params }: Props) {
   const { herramienta, locale } = await params
-  if (herramienta === ESCANEAR) return <EscanearPieza locale={locale} />
+  if (herramienta === ESCANEAR) {
+    // Ronda 9 (Irene): Imagen a 3D salía directo con «Iniciar sesión / Crear
+    // cuenta». Sin sesión, la misma prueba que Mueble desde imagen: elegir la
+    // foto y ver el ejemplo; la cuenta se pide hasta procesar con IA.
+    const conSesion = await retrieveCustomer().catch(() => null)
+    if (!conSesion) {
+      const hi = buscarHerramientaDiseno(herramienta)
+      return (
+        <>
+          {hi && <JsonLd datos={datosHerramienta(hi)} />}
+          <PruebaIaSinCuenta locale={locale} ruta={`/disenar/${herramienta}`} herramienta={herramienta} nombre={hi?.nombre || "Imagen a 3D con IA"} costo={textoCostoModeloIa()} />
+          {hi && <AcercaDe h={hi} />}
+        </>
+      )
+    }
+    return (
+      <>
+        <div className="border-b border-[#2B3648] bg-[#0F1520] px-4 py-2"><AvisoBeta className="mx-auto max-w-6xl text-[#C9B8F0]" /></div>
+        <EscanearPieza locale={locale} />
+      </>
+    )
+  }
   // Un solo diseñador de muebles: el de melamina (cocina) vive ahora en HETNA Studio · Muebles, modo Avanzado
   if (herramienta === "despiece-muebles") redirect(`/${locale}/cam/muebles?modo=avanzado`)
   if (!SLUGS.has(herramienta)) notFound()
@@ -209,6 +231,7 @@ export default async function HerramientaDiseno({ params }: Props) {
     <>
       {h && <JsonLd datos={datosHerramienta(h)} />}
       <ContarUsoHerramienta herramienta={herramienta} />
+      {HERRAMIENTAS_BETA.has(herramienta) && <div className="border-b border-[#2B3648] bg-[#0F1520] px-4 py-2"><AvisoBeta className="mx-auto max-w-6xl text-[#C9B8F0]" /></div>}
       {!CLARAS.has(herramienta) ? (
         <Herramienta slug={herramienta} />
       ) : (

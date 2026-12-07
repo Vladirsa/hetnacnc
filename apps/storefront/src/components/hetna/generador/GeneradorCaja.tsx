@@ -290,7 +290,7 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
   const [espesor, setEspesor] = useState(sep0 ? "6" : "3")
   const [chipEsp, setChipEsp] = useState<string>("")
   // Deslizar la página encima de un deslizador no debe cambiar la medida
-  const arrastre = useRef<{ x: number; y: number; vertical: boolean } | null>(null)
+  const arrastre = useRef<{ x: number; y: number; vertical: boolean; horizontal: boolean; pendiente: string | null } | null>(null)
   const [dedo, setDedo] = useState("12")
   const [dedoAuto, setDedoAuto] = useState(true)
   const [tipo, setTipo] = useState<TipoCaja>(tipoInicial || "cerrada")
@@ -542,8 +542,11 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
     const w = window.open("", "_blank")
     if (!w) return
     w.document.write(
-      `<!doctype html><title>${nombreArchivo}</title><style>@page{margin:5mm}body{margin:0}</style>` +
-        `<p style="font:12px sans-serif">Imprime al 100% (sin "ajustar a la página"). Medidas en mm.</p>` +
+      // Ronda 9 (Kevin, Mariana): en pantalla el SVG 1:1 se salía a la derecha. En pantalla se ajusta al
+      // ancho; al imprimir vuelve a tamaño real (mm).
+      `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>${nombreArchivo}</title>` +
+        `<style>@page{margin:5mm}body{margin:0;padding:8px;overflow-x:hidden}@media screen{svg{max-width:100%;height:auto}}</style>` +
+        `<p style="font:13px sans-serif">Vista para imprimir. En pantalla se ve reducida; al imprimir sale a tamaño real (100%, sin "ajustar a la página"). Medidas en mm.</p>` +
         aSVG(r.piezas, "corte")
     )
     w.document.close()
@@ -686,14 +689,23 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
               max={maxMed}
               step={unidad === "mm" ? 1 : 0.1}
               value={Math.min(maxMed, Math.max(minMed, numero(e.valor) || minMed))}
-              onPointerDown={(ev) => { arrastre.current = { x: ev.clientX, y: ev.clientY, vertical: false } }}
+              // Ronda 9 (Kevin): deslizar la página sobre el slider cambiaba Fondo 150→631.
+              // Con dedo el valor sólo se aplica tras confirmar arrastre horizontal o al soltar sin scroll.
+              onPointerDown={(ev) => { arrastre.current = { x: ev.clientX, y: ev.clientY, vertical: false, horizontal: ev.pointerType !== "touch", pendiente: null } }}
               onPointerMove={(ev) => {
                 const g = arrastre.current
-                if (g && !g.vertical && Math.abs(ev.clientY - g.y) > 8 && Math.abs(ev.clientY - g.y) > Math.abs(ev.clientX - g.x)) g.vertical = true
+                if (!g || g.vertical || g.horizontal) return
+                const dy = Math.abs(ev.clientY - g.y), dx = Math.abs(ev.clientX - g.x)
+                if (dy > 6 && dy >= dx) g.vertical = true
+                else if (dx > 6) { g.horizontal = true; if (g.pendiente != null) e.cambiar(g.pendiente) }
               }}
-              onPointerUp={() => { arrastre.current = null }}
+              onPointerUp={() => { const g = arrastre.current; if (g && !g.vertical && !g.horizontal && g.pendiente != null) e.cambiar(g.pendiente); arrastre.current = null }}
               onPointerCancel={() => { arrastre.current = null }}
-              onChange={(ev) => { if (!arrastre.current?.vertical) e.cambiar(ev.target.value) }}
+              onChange={(ev) => {
+                const g = arrastre.current
+                if (!g || g.horizontal) e.cambiar(ev.target.value)
+                else if (!g.vertical) g.pendiente = ev.target.value
+              }}
               aria-label={`${e.nombre} (${unidad})`}
               className="w-full touch-pan-y"
               style={{ accentColor: e.color }}

@@ -1,5 +1,6 @@
 "use client"
 
+import { InsigniaBeta } from "@/components/hetna/comun/InsigniaBeta"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useMemo, useState } from "react"
 
@@ -25,7 +26,7 @@ const Tarjeta = ({ t }: { t: TarjetaDiseno }) => (
       <ServicioIcono nombre={t.icono} size={46} />
     </span>
     <span className="flex flex-1 flex-col p-3.5">
-      <span className="text-[15px] font-bold leading-tight text-[#1B1B18] group-hover:text-[#B34D07]">{t.nombre}</span>
+      <span className="text-[15px] font-bold leading-tight text-[#1B1B18] group-hover:text-[#B34D07]">{t.nombre}{t.beta ? <InsigniaBeta className="ml-1.5 align-middle" /> : null}</span>
       <span className="mt-1 flex-1 text-[13px] leading-snug text-[#4A4943]"><T>{t.texto}</T></span>
       <span
         className={`mt-3 self-start rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${
