@@ -145,7 +145,13 @@ export default async function CotizarPage({
         {/* [&>*]:min-w-0: en el celular la tarjeta del archivo traído del generador ensanchaba la página (ronda 5, Ana) */}
         <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           {t || prellenado || soloSolicitud ? (
+            <div className="grid content-start gap-6">
+              {/* En el celular la lista de talleres va antes del botón Enviar (ronda 6: quedaba debajo) */}
+              <div className="lg:hidden">
+                <TalleresCerca talleres={talleres.filter((x) => x.handle !== t?.handle)} proceso={proceso || servicio} query={query} />
+              </div>
             <FormSolicitudTaller taller={t?.handle} nombreTaller={t?.nombre} servicioInicial={servicio} necesidadInicial={necesidad} descripcionInicial={descripcionInicial} prellenado={prellenado} />
+            </div>
           ) : (
             // Sin taller ni datos prellenados: primero el estimado al instante (lo que
             // prometen los anuncios y los correos a compradores) y, para diseño,
@@ -165,7 +171,9 @@ export default async function CotizarPage({
 
           <aside className="grid content-start gap-4">
             <EjemploCotizacion />
-            <TalleresCerca talleres={talleres.filter((x) => x.handle !== t?.handle)} proceso={proceso || servicio} query={query} />
+            <div className={t || prellenado || soloSolicitud ? "hidden lg:block" : ""}>
+              <TalleresCerca talleres={talleres.filter((x) => x.handle !== t?.handle)} proceso={proceso || servicio} query={query} />
+            </div>
             <LocalizedClientLink
               href="/cotizar/suministro"
               className="rounded-2xl border border-[#1E7B3A]/30 bg-[#EEF6F0] p-5 transition hover:-translate-y-0.5 hover:shadow-lg"

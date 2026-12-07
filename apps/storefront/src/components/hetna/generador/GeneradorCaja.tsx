@@ -31,7 +31,7 @@ import {
   r1,
 } from "@/components/hetna/estudio3d/Controles"
 import { grupoATris } from "@/components/hetna/estudio3d/grupoATris"
-import { contextoMDF, mandarAFabricar, mandarPaqueteACotizador, nombresDeArchivo, procesoDeServicio } from "@/lib/generador/aCotizador"
+import { mandarAFabricar, procesoDeServicio } from "@/lib/generador/aCotizador"
 import { PrecioFabricar } from "./PrecioFabricar"
 import { aDXF, aSVG, acomodar, areaMaterial, dedoAutomatico, generarCaja, piezasPrueba, type Pieza, type TipoCaja } from "@/lib/generador/caja"
 import { piezasAGrupo3D } from "@/lib/generador/caja3d"
@@ -548,13 +548,19 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
     setTimeout(() => w.print(), 300)
   }
 
-  const fabricar = () => {
+  // Fabrícamelo y Cotizar mandan la caja como está AHORA (medidas, tipo con o
+  // sin tapa y piezas), no los valores con que abrió el generador.
+  const fabricar = (paraPrecio = false) => {
     if (!listo) return
+    const medidasTxt = `${r1(ext.ancho)} × ${r1(ext.fondo)} × ${r1(ext.alto)} mm`
+    const tipoTxt = `${nombreTipo.toLowerCase()}${tapa ? ", con tapa" : ", sin tapa"}`
     if (
       !mandarAFabricar(`${nombreArchivo}.dxf`, aDXF(r.piezas), locale, {
-        pieza: `Caja con juntas de dedo (${nombreTipo.toLowerCase()})`,
-        medidas: `${r1(ext.ancho)} × ${r1(ext.fondo)} × ${r1(ext.alto)} mm`,
+        pieza: `Caja con juntas de dedo (${tipoTxt})`,
+        medidas: medidasTxt,
+        material: `MDF ${r1(esp)} mm`,
         proceso: procesoDeServicio(maquina === "router" ? "router" : "laser_co2"),
+        nota: `Caja con juntas de dedo (${tipoTxt}) de ${medidasTxt} en ${r1(esp)} mm, ${r.piezas.length} piezas. El archivo de corte va adjunto${paraPrecio ? "; quiero el precio del corte" : ""}.`,
       })
     )
       setAviso("El archivo es muy grande para mandarlo. Descárgalo y súbelo en la solicitud.")
@@ -824,6 +830,7 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
         <Boton onClick={() => listo && descargar(`${nombreArchivo}.svg`, aSVG(r.piezas, "corte"), "image/svg+xml")}><T>SVG</T></Boton>
         <Boton onClick={() => listo && imprimir()}><T>PDF</T></Boton>
       </div>
+      <p className="m-0 text-[12px] text-[#8A97AB]"><T>Gratis con tu cuenta · no gasta créditos</T></p>
       {/* En celular el precio va aquí; en computadora, en la barra debajo de la
           vista, para no tapar los controles del diseño (Vlado, 23 nov 2026) */}
       {/* Alto reservado: al recalcular, el precio aparecía y desaparecía y la
@@ -892,34 +899,10 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
             <Boton onClick={imprimir}><T>PDF</T></Boton>
           </div>
         </TarjetaExport>
-        <TarjetaExport titulo="¿Cuánto cuesta cortarla?" nota="Ve el precio al instante en el Cotizador.">
+        <TarjetaExport titulo="¿Cuánto cuesta cortarla?" nota="Pide el precio con tus medidas y piezas ya puestas; los talleres te mandan su propuesta.">
           <div className="flex gap-2">
-            <Boton
-              tipo="verde"
-              onClick={() => {
-                // Cada pieza con su medida; las iguales (dos laterales) van juntas con su cantidad
-                const grupos: { nombres: string[]; pieza: Pieza; cantidad: number }[] = []
-                const red = (l: [number, number][]) => l.map(([x, y]) => [Math.round(x * 10), Math.round(y * 10)])
-                const firma = (p: Pieza) => JSON.stringify([red(p.contorno), (p.huecos || []).map(red)])
-                const vistas = new Map<string, number>()
-                for (const p of r.piezas) {
-                  const k = firma(p)
-                  const i = vistas.get(k)
-                  if (i === undefined) { vistas.set(k, grupos.length); grupos.push({ nombres: [p.nombre], pieza: p, cantidad: 1 }) }
-                  else { grupos[i].cantidad++; grupos[i].nombres.push(p.nombre) }
-                }
-                const nombres = nombresDeArchivo(grupos.map((g) => (g.nombres.length > 2 ? g.nombres[0] : g.nombres.join(" y "))), "dxf")
-                if (!mandarPaqueteACotizador({
-                    proyecto: nombreArchivo,
-                    origen: "Cajas",
-                    ...contextoMDF(maquina === "router" ? "router" : "laser", esp),
-                    nota: `Caja de ${r1(ext.ancho)} × ${r1(ext.fondo)} × ${r1(ext.alto)} mm en ${r1(esp)} mm, ${r.piezas.length} piezas.`,
-                    piezas: grupos.map((g, i) => ({ nombre: nombres[i], contenido: aDXF([g.pieza]), cantidad: g.cantidad })),
-                  }, locale))
-                  setAviso("El archivo es muy grande para pasarlo al Cotizador. Descárgalo y súbelo ahí.")
-              }}
-            >
-              <T>Cotizador</T>
+            <Boton tipo="verde" onClick={() => fabricar(true)}>
+              <T>Cotizar</T>
             </Boton>
           </div>
         </TarjetaExport>
@@ -931,7 +914,7 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
         <div>
           <Boton
             tipo="primario"
-            onClick={fabricar}
+            onClick={() => fabricar()}
           >
             <T>Fabrícamelo</T>
           </Boton>

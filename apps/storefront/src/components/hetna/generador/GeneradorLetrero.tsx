@@ -373,7 +373,8 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
               {[
                 ["Tamaño final", `${r1(res.ancho)} × ${r1(res.alto)} mm`],
                 [tipo === "placa" ? "Capas" : "Piezas", tipo === "placa" ? "PLACA y GRABADO" : String(res.piezas)],
-                ["Fresa", maquina === "router" && numero(fresa) > 0 ? (res.problema.length ? `${res.problema.length} zona${res.problema.length === 1 ? "" : "s"} sin alcanzar` : "Todo se alcanza") : "Sin revisión"],
+                // con láser no hay fresa: no se muestra nada de fresas (ronda 6)
+                ...(maquina === "router" ? [["Fresa", numero(fresa) > 0 ? (res.problema.length ? `${res.problema.length} zona${res.problema.length === 1 ? "" : "s"} sin alcanzar` : "Todo se alcanza") : "Sin revisión"]] : []),
               ].map(([k, v]) => (
                 <div key={k} className="bg-white border border-[#E7E4DC] rounded-[12px] px-3 py-2.5">
                   <dt className="text-[12px] text-[#6B6A63]">{k}</dt>
@@ -427,7 +428,7 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
               </div>
               <p className="m-0 text-[12.5px] text-[#6B6A63]">
                 <Tr>{tipo === "placa"
-                  ? "En el DXF: capa PLACA con el contorno y los barrenos (corte) y capa GRABADO con las letras (bolsillo o grabado)."
+                  ? (maquina === "router" ? "En el DXF: capa PLACA con el contorno y los barrenos (corte) y capa GRABADO con las letras (bolsillo o grabado)." : "En el DXF: capa PLACA con el contorno y los barrenos (corte) y capa GRABADO con las letras (grabado).")
                   : "En el DXF: capa CORTE con el contorno de las letras ya unidas, en mm."}</Tr>
               </p>
             </>

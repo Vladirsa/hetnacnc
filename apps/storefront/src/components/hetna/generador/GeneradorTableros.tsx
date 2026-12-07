@@ -21,7 +21,7 @@ import { type DefHerraje, HERRAJE_DE_UNION, HERRAJES_BASE } from "@/lib/generado
 import { CAPAS_INICIO, type PlantillasCapas, capaFinal } from "@/lib/generador/capas"
 import { dibujoDXF } from "@/lib/generador/vectores"
 import { hacerZip } from "@/lib/generador/zip"
-import { mandarPaqueteACotizador, materialRouterDePiezas } from "@/lib/generador/aCotizador"
+import { mandarAFabricar, mandarArchivosAFabricar, MAX_ARCHIVOS_FABRICAR } from "@/lib/generador/aCotizador"
 import { listaCorte } from "@/lib/generador/planosTaller"
 import { type DatosPresupuesto, abrirDocumento, htmlEtiquetas, htmlPlanos, htmlPresupuesto } from "@/lib/generador/planosTaller"
 import { GRUPOS_MODELO, MODELOS_COCINA, opcionesModelo } from "@/lib/generador/bibliotecaCocina"
@@ -490,12 +490,13 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
     const hojasTxt = costo.filas.map((f) => `${f.hojas} ${f.hojas === 1 ? "hoja" : "hojas"} de ${f.nombre}`)
     const herr = m.compras.filter((c) => !/^Canto/.test(c.nombre)).slice(0, 6).map((c) => `${c.cantidad} ${c.nombre}`)
     const nota = [`${nombre}: ${m.piezas.length} piezas, ${Math.round(m.medidas.ancho)} × ${Math.round(m.medidas.fondo)} × ${Math.round(m.medidas.alto)} mm.`, `Material: ${hojasTxt.join(", ")}.`, m.cantoMetros ? `Canto: ${m.cantoMetros} m.` : "", herr.length ? `Herrajes: ${herr.join(", ")}.` : ""].filter(Boolean).join(" ")
-    // El tablero que más se usa (melamina incluida) al MDF de lista de su grosor
-    const material = materialRouterDePiezas(m.piezas)
-    // El Cotizador no tiene melamina: se avisa en la nota en vez de inventar un precio (ronda 5)
-    const avisoMel = m.piezas.some((p) => /^melamina/.test(p.material)) ? "Ojo: la lista del Cotizador no tiene melamina; va como MDF del mismo grosor. Ajusta el precio del material en Mi taller. " : ""
-    const ok = mandarPaqueteACotizador({ proyecto: nombre, origen: "muebles", servicio: "router", ...(material ? { material } : {}), nota: (avisoMel + nota).slice(0, 900), piezas: piezasPaq }, locale)
-    if (!ok) setAvisoCotiz("El proyecto es muy grande para mandarlo así. Descarga los archivos y súbelos en el cotizador.")
+    // Precio de cliente: la solicitud de /cotizar con el mueble, su material
+    // (melamina tal cual, como texto) y sus piezas; ya no la app del taller.
+    const datos = { pieza: `${nombre} (${m.piezas.length} piezas)`, medidas: medidasTxt, material: materialTexto, proceso: "Corte CNC", cantidad: `${m.piezas.length} piezas`, nota: nota.slice(0, 1400) }
+    const ok = piezasPaq.length <= MAX_ARCHIVOS_FABRICAR
+      ? mandarArchivosAFabricar(piezasPaq.map((p) => ({ nombre: p.nombre, contenido: p.contenido })), locale, datos)
+      : mandarAFabricar(`mueble-${m.medidas.ancho}x${m.medidas.alto}.dxf`, dibujoDXF({ ...d, trazos: d.trazos.filter((t) => t.capa === "corte") }), locale, datos)
+    if (!ok) setAvisoCotiz("El proyecto es muy grande para mandarlo así. Descarga los archivos y súbelos en la solicitud.")
   }
   // ---- precios: los del cotizador del taller llenan el costo del mueble ----
   const traerPreciosCotizador = async () => {
@@ -584,6 +585,8 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
 
   const editar = (i: number, cambio: Partial<Tablero>) => setTableros((ts) => ts.map((t, j) => (j === i ? { ...t, ...cambio } : t)))
   const medidasTxt = `${m.medidas.ancho} × ${m.medidas.fondo} × ${m.medidas.alto} mm`
+  // Material real de las piezas como texto (p. ej. "Melamina blanca 16 mm"), no "Triplay o MDF"
+  const materialTexto = [...new Set(m.piezas.map((p) => `${materialDe(p.material).nombre} ${p.grosor} mm`))].slice(0, 3).join(", ") || `Melamina de ${opciones.grosor} mm`
   const avisos = [...m.errores, ...m.avisos]
 
   // ---- créditos: cuánto cuesta bajar este diseño (según sus piezas) ----
@@ -1719,7 +1722,9 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
       avisos={avisos}
       archivo={`mueble-${m.medidas.ancho}x${m.medidas.alto}-${opciones.grosor}mm`}
       pieza={`${nombre}: ${medidasTxt}, ${m.piezas.length} piezas, unión ${nombreUnion.toLowerCase()}`}
-      material={`Triplay o MDF de ${opciones.grosor} mm`}
+      material={materialTexto}
+      medidasFabricar={medidasTxt}
+      cantidadFabricar={`${m.piezas.length} piezas`}
       alCotizar={cotizarMueble}
       datos={[
         ["Armado", medidasTxt],
