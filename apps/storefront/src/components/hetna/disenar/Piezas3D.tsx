@@ -120,6 +120,7 @@ export default function Piezas3D({ svg, espesor }: { svg: string; espesor: numbe
     const lista = piezas(cerrados)
     if (!lista.length) {
       setInfo("No se encontraron piezas cerradas en este plano.")
+      setVersion((n) => n + 1) // quita la mesa y las medidas de la pieza anterior
       return
     }
     const t = espesor > 0 ? espesor : 3
@@ -219,6 +220,7 @@ export default function Piezas3D({ svg, espesor }: { svg: string; espesor: numbe
     return () => {
       visorRef.current = null
       grupoRef.current = null
+      setVersion((n) => n + 1)
       quitarTema()
       cancelAnimationFrame(cuadro)
       obs.disconnect()

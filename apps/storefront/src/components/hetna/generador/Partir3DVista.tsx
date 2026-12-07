@@ -27,7 +27,10 @@ type Props = {
   alTocar?: (p: [number, number, number]) => void
 }
 
-export default function Partir3DVista({ modelo, piezas, cortes, marcas = [], modo = "piezas", separar, alto = 460, alTocar }: Props) {
+// (constante: un [] nuevo en cada render volvería a correr el efecto del contenido sin fin)
+const SIN_MARCAS: Marca[] = []
+
+export default function Partir3DVista({ modelo, piezas, cortes, marcas = SIN_MARCAS, modo = "piezas", separar, alto = 460, alTocar }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   // piezas escondidas en la vista explotada (para ver los pernos o coples de las de atrás)
   const [ocultas, setOcultas] = useState<number[]>([])
@@ -63,7 +66,9 @@ export default function Partir3DVista({ modelo, piezas, cortes, marcas = [], mod
     const controles = new OrbitControls(camera, renderer.domElement)
     controles.enableDamping = true
     let pedir = 0
+    let vivo = true // (la mesa puede pedir un último dibujo después de desmontar)
     const render = () => {
+      if (!vivo) return
       cancelAnimationFrame(pedir)
       pedir = requestAnimationFrame(() => {
         controles.update()
@@ -102,6 +107,7 @@ export default function Partir3DVista({ modelo, piezas, cortes, marcas = [], mod
     renderer.domElement.addEventListener("pointerup", alSubir)
 
     estado.current = { scene, camera, controles, grupo, render, tam: 0, listo: false, blanco: null }
+    setVersion((n) => n + 1)
     const quitarTema = alCambiarTema(() => {
       pintarEscena(scene)
       render()
@@ -113,8 +119,11 @@ export default function Partir3DVista({ modelo, piezas, cortes, marcas = [], mod
       renderer.domElement.removeEventListener("pointerup", alSubir)
       controles.dispose()
       renderer.dispose()
+      vivo = false
+      cancelAnimationFrame(pedir)
       el.removeChild(renderer.domElement)
       estado.current = null
+      setVersion((n) => n + 1)
     }
   }, [alto])
 
@@ -229,7 +238,8 @@ export default function Partir3DVista({ modelo, piezas, cortes, marcas = [], mod
     clave: version,
     oscuro: true,
     armado: explotada,
-    clases: explotada ? { datos: "bottom-14 right-2" } : { datos: "bottom-2 right-2" },
+    // (el selector abajo de los avisos "Partiendo…" / "Armando el molde…" de arriba a la izquierda)
+    clases: { cama: "top-12 left-2", datos: explotada ? "bottom-14 right-2" : "bottom-2 right-2" },
   })
   return (
     <div className="relative">

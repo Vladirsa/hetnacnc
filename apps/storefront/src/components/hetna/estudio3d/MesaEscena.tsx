@@ -119,6 +119,8 @@ export function useMesaEscena({
     mesa.grupo.position.set(-cama.x / 2, 0, cama.y / 2)
     pivote.add(mesa.grupo)
     v.scene.add(pivote)
+    // (se guardan los planos del visor y se devuelven al quitar la mesa)
+    const { near, far } = v.camera
     v.camera.near = Math.max(0.5, mesa.tam / 2000)
     v.camera.far = Math.max(20000, mesa.tam * 20)
     v.camera.updateProjectionMatrix()
@@ -151,6 +153,9 @@ export function useMesaEscena({
     return () => {
       v.scene.remove(pivote)
       mesa.liberar()
+      v.camera.near = near
+      v.camera.far = far
+      v.camera.updateProjectionMatrix()
       v.redibujar()
     }
   }, [clave, camaId, mesaClara, activa])

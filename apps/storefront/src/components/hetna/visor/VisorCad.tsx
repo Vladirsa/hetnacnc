@@ -31,7 +31,7 @@ export function VisorCad({ geo, alto = 260, oscuro: pideOscuro = false, colores 
       style={{ height: alto, background: oscuro ? "#0B0F15" : "#FFFFFF", borderColor: oscuro ? "#2B3648" : "#E7E4DC" }}
     >
       {geo.tipo === "3d" && geo.malla ? (
-        <Malla3D tris={geo.malla} oscuro={pideOscuro} colores={colores || undefined} color={0xd9a066} />
+        <Malla3D tris={geo.malla} alto={alto} oscuro={pideOscuro} colores={colores || undefined} color={0xd9a066} />
       ) : (
         <Vista2D trazos={geo.trazos} oscuro={oscuro} />
       )}

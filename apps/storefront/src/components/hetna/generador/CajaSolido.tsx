@@ -103,6 +103,7 @@ export default function CajaSolido({ piezas, espesor, exterior, nombreArchivo }:
           activo = false
           visorRef.current = null
           grupoRef.current = null
+          setVersion((n) => n + 1)
           ro.disconnect()
           controls.dispose()
           renderer.dispose()
