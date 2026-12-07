@@ -4,6 +4,7 @@ import { validacionEnEspanol } from "@/lib/hetna/validacion-es"
 import { ElegirArchivo } from "@/components/hetna/ElegirArchivo"
 
 import { T } from "@/components/hetna/i18n/Idioma"
+import { PrecioUsd } from "@/components/hetna/moneda/PrecioUsd"
 import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useFormularioDomGuardado, useFormularioGuardado } from "@/lib/hetna/useFormularioGuardado"
@@ -306,6 +307,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
         <p className="m-0 text-[32px] font-bold text-[#1B1B18]">
           {formatoMXN(estado.min)} – {formatoMXN(estado.max)}
         </p>
+        <PrecioUsd mxn={estado.min} hasta={estado.max} />
         <p className="m-0 text-[13px] text-[#6B6A63]">
           <T>Precio aproximado. Te mandamos este estimado a tu correo también.</T>
         </p>
@@ -547,6 +549,7 @@ function PanelPrecioVivo({ p, calculando, hojas, acomodo }: { p: PrecioEnVivo | 
         <p className={`m-0 text-[28px] font-extrabold leading-tight ${calculando ? "text-[#9A978E]" : "text-[#1B1B18]"}`}>
           {calculando ? "…" : pesos(p.total)} <span className="text-[13px] font-semibold text-[#6B6A63]">MXN <T>con IVA</T></span>
         </p>
+        {!calculando && <PrecioUsd mxn={p.total} />}
         <p className="m-0 text-[12.5px] text-[#6B6A63]">
           <T>Son</T> {pesos(p.recomendado)} <T>+ IVA</T> {pesos(p.iva)}. <T>Puede variar entre</T> {pesos(p.minimo * (p.total / p.recomendado))} <T>y</T> {pesos(p.maximo * (p.total / p.recomendado))} <T>con IVA según el taller.</T>
         </p>

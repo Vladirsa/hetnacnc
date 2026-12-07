@@ -9,7 +9,7 @@ import type React from "react"
 // los talleres mandan su precio real.
 import { AvisoEnvioFueraMexico } from "@/components/hetna/AvisoEnvioFueraMexico"
 import { T as Tr } from "@/components/hetna/i18n/Idioma"
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useIdioma } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
 import { useEffect, useMemo, useRef, useState } from "react"
 
@@ -31,7 +31,7 @@ import {
 import { LEYENDA_REFERENCIA, estimarLed, estimarMaquinado, metalDeNombre } from "@/lib/cotizador/referencias-dueno"
 import { useConfigPrecios } from "@/lib/cotizador/config-precios"
 import { MARGEN_TEXTO } from "@/lib/cotizador/hojas"
-import { cantidadesVolumen, pzas } from "@/lib/cotizador/solicitud-texto"
+import { cantidadesVolumen, comentarioEnIdioma, pzas } from "@/lib/cotizador/solicitud-texto"
 import { useFormularioGuardado } from "@/lib/hetna/useFormularioGuardado"
 import { EMPRESA } from "@/lib/hetna/empresa"
 import { whatsappConTexto } from "@/lib/hetna/navegacion"
@@ -243,6 +243,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial, antesDeEnviar
       : `${mm(geo.largo)} × ${mm(geo.ancho)} mm, ${(geo.corte_mm / 1000).toFixed(2)} m de corte, ${geo.contornos} contornos`
     : medidasTexto
 
+  const idioma = useIdioma()
   const esAcrilico = /acr[ií]lico/i.test(material?.nombre || "")
   const textoWhatsApp = est?.ok
     ? `Hola HETNA, tengo una duda sobre este estimado: ${pzas(cantidad)} de ${material.nombre} en ${srv.nombre}${medidasTexto ? `, ${medidasTexto}` : ""}, ${pesos(est.min)} – ${pesos(est.max)} MXN sin IVA.`
@@ -386,7 +387,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial, antesDeEnviar
             </div>
             {rangoMaq ? (
               <div className="rounded-xl bg-white p-4" data-testid="rango-maquinado">
-                <p className="text-[26px] font-extrabold leading-none text-[#142033]">{pesos(rangoMaq.min)} – {pesos(rangoMaq.max)} <span className="text-[13px] font-bold text-[#6B675C]">MXN</span></p>
+                <p className="text-[26px] font-extrabold leading-none text-[#142033]">{pesos(rangoMaq.min)} – {pesos(rangoMaq.max)} <span className="text-[13px] font-bold text-[#6B675C]">MXN</span></p><PrecioUsd mxn={rangoMaq.min} hasta={rangoMaq.max} />
                 <p className="mt-1 text-sm text-[#40403A]"><T>por</T> {cantidad} <Tr>{cantidad === 1 ? "pieza" : "piezas"}</Tr> <T>· material, fresado y preparación · sin IVA ni envío</T></p>
                 <p className="mt-1 text-xs text-[#6B675C]"><T>{LEYENDA_REFERENCIA}</T></p>
               </div>
@@ -436,7 +437,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial, antesDeEnviar
             <p className="text-xs font-semibold uppercase tracking-wider text-[#6B675C]"><T>Estimado HETNA · referencia, no es un precio final</T></p>
             <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="text-[30px] font-extrabold leading-none text-[#142033]">{pesos(est.min)} – {pesos(est.max)} <span className="text-[14px] font-bold text-[#6B675C]">MXN</span></p>
+                <p className="text-[30px] font-extrabold leading-none text-[#142033]">{pesos(est.min)} – {pesos(est.max)} <span className="text-[14px] font-bold text-[#6B675C]">MXN</span></p><PrecioUsd mxn={est.min} hasta={est.max} />
                 <p className="mt-1 text-sm text-[#40403A]">
                   <b><T>Total por</T> {cantidad} <Tr>{cantidad === 1 ? "pieza" : "piezas"}</Tr></b> · ≈ {pesos(est.precioPieza)} <T>c/u · sin IVA ni envío</T>
                 </p>
@@ -518,7 +519,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial, antesDeEnviar
               material: metalMaq || undefined,
               archivos: subido ? [{ ...subido, geo: geoTexto }] : [],
               cantidad: `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"}`,
-              descripcion: descripcionMaquinado,
+              descripcion: comentarioEnIdioma(descripcionMaquinado, idioma === "en"),
             }}
           />
         </div>
@@ -543,7 +544,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial, antesDeEnviar
               proceso: servicio === "laser_fibra" ? "Corte láser de fibra" : srv.solicitud,
               archivos: subido ? [{ ...subido, geo: geoTexto }] : [],
               cantidad: `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"}`,
-              descripcion: descripcionSolicitud,
+              descripcion: comentarioEnIdioma(descripcionSolicitud, idioma === "en"),
               acabado: ACABADO_SOLICITUD[acabado],
             }}
           />

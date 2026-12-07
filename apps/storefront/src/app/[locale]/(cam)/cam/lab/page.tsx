@@ -5,6 +5,8 @@ import type { Metadata } from "next"
 import { MarcoLaboratorio } from "@/components/hetna/cam/lab/MarcoLaboratorio"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { listarServiciosCam } from "@/lib/data/cam"
+import { obtenerTipoCambio } from "@/lib/moneda/tipo-cambio"
+import { esLocaleUsd, soloUsd } from "@/lib/moneda/formato"
 
 const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/cam/lab" },
@@ -23,6 +25,11 @@ const pesos = (n: number, moneda: string) =>
 export default async function CamStudio3D({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params
   const servicios = await listarServiciosCam(locale)
+  const tc = esLocaleUsd(locale) ? await obtenerTipoCambio() : null
+  const desde = (n: number, moneda: string) => {
+    const u = moneda.toUpperCase() === "MXN" ? soloUsd(n, locale, tc) : null
+    return u ? `${u} USD (≈ ${pesos(n, moneda)})` : pesos(n, moneda)
+  }
 
   return (
     <div className="relative">
@@ -48,7 +55,7 @@ export default async function CamStudio3D({ params }: { params: Promise<{ locale
                   <div className="flex items-baseline justify-between gap-3">
                     <b className="text-[14px]"><TS>{s.titulo}</TS></b>
                     <span className="shrink-0 text-[14px] font-bold text-[#F28A3C]">
-                      <TS>{s.desde !== null ? `Desde ${pesos(s.desde, s.moneda)}` : "Cotización"}</TS>
+                      <TS>{s.desde !== null ? `Desde ${desde(s.desde, s.moneda)}` : "Cotización"}</TS>
                     </span>
                   </div>
                   {s.subtitulo && <p className="m-0 text-[12px] text-[#8A97AB]"><TS>{s.subtitulo}</TS></p>}
