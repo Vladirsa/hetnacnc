@@ -41,9 +41,33 @@ export function cantidadesVolumen(cantidad: number): number[] {
 }
 
 /** Texto para quien pide factura sin sesión: va en el comentario de la solicitud. */
-export function textoFactura(rfc: string, razon: string): string {
+export function textoFactura(rfc: string, razon: string, extra: { regimen?: string; uso?: string; cp?: string } = {}): string {
   const r = rfc.trim().toUpperCase()
   const z = razon.trim()
-  const datos = [r && `RFC ${r}`, z && `razón social ${z}`].filter(Boolean).join(", ")
+  const datos = [
+    r && `RFC ${r}`,
+    z && `razón social ${z}`,
+    extra.regimen?.trim() && `régimen fiscal ${extra.regimen.trim()}`,
+    extra.uso?.trim() && `uso de CFDI ${extra.uso.trim()}`,
+    extra.cp?.trim() && `CP fiscal ${extra.cp.trim()}`,
+  ].filter(Boolean).join(", ")
   return `Necesito factura (CFDI)${datos ? `: ${datos}` : ""}. La factura la emite el taller que haga el trabajo.`
 }
+
+/** Catálogos SAT más comunes para la factura de quien pide sin sesión (CFDI 4.0). */
+export const REGIMENES_FISCALES = [
+  "601 General de Ley Personas Morales",
+  "603 Personas Morales con Fines no Lucrativos",
+  "605 Sueldos y Salarios",
+  "606 Arrendamiento",
+  "612 Personas Físicas con Actividades Empresariales y Profesionales",
+  "616 Sin obligaciones fiscales",
+  "621 Incorporación Fiscal",
+  "626 Régimen Simplificado de Confianza",
+]
+export const USOS_CFDI = [
+  "G01 Adquisición de mercancías",
+  "G03 Gastos en general",
+  "I08 Otra maquinaria y equipo",
+  "S01 Sin efectos fiscales",
+]
