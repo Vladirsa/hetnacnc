@@ -184,9 +184,10 @@ export default function DisenarInicio() {
             <TS>Convierte una foto en modelo 3D con IA, crea letras 3D y llaveros, o arma cajas, letreros y vectores DXF. Descarga el
             archivo o mándalo a fabricar con un taller de HETNA.</TS>
           </p>
-          {/* Ronda 3 (dic 2026): las herramientas piden cuenta y no se avisaba antes */}
+          {/* Ronda 3: se avisa la cuenta. Ronda 7 (Ana): pero diseñar y ver la vista previa
+              es sin cuenta; la cuenta sólo se pide al descargar */}
           <p className="m-0 mt-3 max-w-[720px] text-[14px] text-white/60">
-            <TS>Las herramientas se abren con tu cuenta gratis: la creas en un minuto, sin tarjeta, y guardas tus diseños.</TS>{" "}
+            <TS>Prueba cualquier herramienta y ve la vista previa sin cuenta. Para descargar el archivo pedimos tu cuenta gratis: la creas en un minuto, sin tarjeta, y guardas tus diseños.</TS>{" "}
             <LocalizedClientLink href="/register?volver=%2Fmx%2Fdisenar" className="font-semibold text-[#F59A4A] underline underline-offset-2">
               <TS>Crear mi cuenta gratis</TS>
             </LocalizedClientLink>

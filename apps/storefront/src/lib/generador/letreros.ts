@@ -327,7 +327,7 @@ export function hacerLetrero(fuente: Fuente, o: OpcionesLetrero): Letrero {
     const P = (p: Pt): Pt => [g.x0 + p[0] / pxmm, g.y0 + p[1] / pxmm]
     return curvas.map((c) => ({ ...c, inicio: P(c.inicio), tramos: c.tramos.map((q) => ("c1" in q ? { c1: P(q.c1), c2: P(q.c2), p: P(q.p) } : { p: P(q.p) })) }))
   }
-  const texto = aMM(curvasDeMascara(g.m, g.w, g.h, { tolerancia: 0.6, manchas: 1, suave: true }))
+  let texto = aMM(curvasDeMascara(g.m, g.w, g.h, { tolerancia: 0.6, manchas: 1, suave: true }))
   const piezas = contornos(g.m, g.w, g.h, 1).filter((l) => l.area > 0).length
 
   // revisión de la fresa
@@ -361,6 +361,16 @@ export function hacerLetrero(fuente: Fuente, o: OpcionesLetrero): Letrero {
       )
     }
   }
+
+  // Fuera los restos del trazado de menos de 0.6 mm: la revisión del archivo los
+  // marcaba "1 por revisar" en un archivo hecho por el propio sitio (ronda 7, Ana)
+  const tamCurva = (cv: Curva) => {
+    const pts = [cv.inicio, ...cv.tramos.flatMap((tr) => ("c1" in tr ? [tr.c1, tr.c2, tr.p] : [tr.p]))]
+    const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1])
+    return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))
+  }
+  const limpias = texto.filter((cv) => tamCurva(cv) >= 0.6)
+  if (limpias.length && limpias.length < texto.length) texto = limpias
 
   const capas: Vector["capas"] = []
   if (o.placa) {

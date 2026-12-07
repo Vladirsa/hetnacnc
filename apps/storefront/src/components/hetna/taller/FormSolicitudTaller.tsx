@@ -105,9 +105,13 @@ export type Prellenado = {
 
 // Con ?servicio=… el tipo de proyecto ya se sabe (ronda 3: Raúl llegó desde
 // Maquinado y el paso 1 no traía nada elegido)
+// RFC: 3 (moral) o 4 (física) letras, fecha AAMMDD y 3 de homoclave
+const rfcValido = (r: string) => /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/.test(r.trim().toUpperCase())
+
 const NECESIDAD_POR_SERVICIO: Record<string, string> = {
   "Corte CNC": "Cortar piezas",
   "Corte láser": "Cortar piezas",
+  "Corte láser de fibra": "Cortar piezas",
   "Corte plasma": "Cortar piezas",
   "Fresado de madera": "Cortar piezas",
   Grabado: "Grabar o marcar",
@@ -162,6 +166,7 @@ export default function FormSolicitudTaller({
   const [eligeHetna, setEligeHetna] = useState(false)
   // Factura sin sesión (ronda 4, Raúl): cada taller emite su CFDI; los datos van en el comentario
   const [facturaInvitado, setFacturaInvitado] = useState(false)
+  const [rfc, setRfc] = useState("")
   // La fecha se muestra en dd/mm/aaaa aunque el navegador esté en inglés (ronda 4, Carmen)
   const [fechaTexto, setFechaTexto] = useState("")
   // Alta rápida con número de afiliado: sólo se ofrece sin sesión
@@ -885,42 +890,6 @@ export default function FormSolicitudTaller({
           <span className={NUM}>4</span> <T>Entrega y contacto</T>
         </legend>
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
-          {/* Factura a la vista (ronda 5: Raúl y Luis no la encontraban dentro de "Más detalles") */}
-              {!conSesion && (
-            <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3">
-              <label className="flex items-start gap-2 text-sm text-[#40403A]">
-                <input type="checkbox" checked={facturaInvitado} onChange={(e) => setFacturaInvitado(e.target.checked)} className="mt-1 accent-[#C2560A]" />
-                <span>
-                  <b className="text-[#142033]"><T>Necesito factura (CFDI)</T></b>{" "}
-                  <T>La emite el taller que haga tu trabajo; así cotiza con IVA.</T>
-                </span>
-              </label>
-              {facturaInvitado && (
-                <div className="mt-2 grid gap-3 pl-6 sm:grid-cols-2">
-                  <div>
-                    <label className={ETIQUETA} htmlFor="rfc"><T>RFC (opcional)</T></label>
-                    <input id="rfc" name="rfc" className={CAMPO} maxLength={13} autoComplete="off" placeholder="XAXX010101000" />
-                  </div>
-                  <div>
-                    <label className={ETIQUETA} htmlFor="razon_social"><T>Razón social (opcional)</T></label>
-                    <input id="razon_social" name="razon_social" className={CAMPO} maxLength={160} autoComplete="organization" />
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-          {conSesion && (
-            <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3">
-              <label className="flex items-start gap-2 text-sm text-[#40403A]">
-                <input type="checkbox" name="con_factura" value="1" className="mt-1 accent-[#C2560A]" />
-                <span>
-                  <T>Necesito factura (CFDI) con los datos de</T><T>{" "}</T>
-                  <a href="/mx/user/empresa" target="_blank" className="font-semibold text-[#C2560A] underline"><T>Mi empresa</T></a>
-                  <T>. La emite el taller que haga tu trabajo.</T>
-                </span>
-              </label>
-            </div>
-          )}
           <div>
             <label className={ETIQUETA} htmlFor="cp"><T>Código postal de entrega</T></label>
             <input id="cp" name="cp" className={CAMPO} inputMode="numeric" placeholder="5 dígitos" value={cp} onChange={(e) => cambiarCp(e.target.value)} autoComplete="postal-code" />
@@ -974,6 +943,47 @@ export default function FormSolicitudTaller({
               <input type="checkbox" name="abierta" value="1" checked={abiertaOtros} onChange={(e) => setAbiertaOtros(e.target.checked)} className="mt-1 accent-[#C2560A]" />
               <T>También quiero recibir propuestas de otros talleres de la red para comparar.</T>
             </label>
+          )}
+          {/* Factura a la vista (ronda 5). Va DESPUÉS del contacto: al marcarla, sus campos
+              empujaban el CP y lo que se escribía caía en el RFC (ronda 7, Raúl) */}
+              {!conSesion && (
+            <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3">
+              <label className="flex items-start gap-2 text-sm text-[#40403A]">
+                <input type="checkbox" checked={facturaInvitado} onChange={(e) => setFacturaInvitado(e.target.checked)} className="mt-1 accent-[#C2560A]" />
+                <span>
+                  <b className="text-[#142033]"><T>Necesito factura (CFDI)</T></b>{" "}
+                  <T>La emite el taller que haga tu trabajo con los datos que pongas aquí.</T>
+                </span>
+              </label>
+              {facturaInvitado && (
+                <div className="mt-2 grid gap-3 pl-6 sm:grid-cols-2">
+                  <div>
+                    <label className={ETIQUETA} htmlFor="rfc"><T>RFC (opcional)</T></label>
+                    <input id="rfc" name="rfc" className={CAMPO} maxLength={13} autoComplete="off" autoCapitalize="characters" placeholder="XAXX010101000" aria-describedby="rfc-aviso" onChange={(e) => setRfc(e.target.value)} />
+                    {/* Aviso, no bloquea: el RFC es opcional (ronda 7, Raúl: aceptaba "64000") */}
+                    {rfc.trim() && !rfcValido(rfc) && (
+                      <span id="rfc-aviso" className="mt-1 block text-xs text-[#8A4B00]"><T>Revisa el RFC: son 12 caracteres (empresa) o 13 (persona), por ejemplo XAXX010101000.</T></span>
+                    )}
+                  </div>
+                  <div>
+                    <label className={ETIQUETA} htmlFor="razon_social"><T>Razón social (opcional)</T></label>
+                    <input id="razon_social" name="razon_social" className={CAMPO} maxLength={160} autoComplete="organization" />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          {conSesion && (
+            <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3">
+              <label className="flex items-start gap-2 text-sm text-[#40403A]">
+                <input type="checkbox" name="con_factura" value="1" className="mt-1 accent-[#C2560A]" />
+                <span>
+                  <T>Necesito factura (CFDI) con los datos de</T><T>{" "}</T>
+                  <a href="/mx/user/empresa" target="_blank" className="font-semibold text-[#C2560A] underline"><T>Mi empresa</T></a>
+                  <T>. La emite el taller que haga tu trabajo.</T>
+                </span>
+              </label>
+            </div>
           )}
           {!conSesion && !corta && cajaCuenta}
           <input type="text" name="sitio_web" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
