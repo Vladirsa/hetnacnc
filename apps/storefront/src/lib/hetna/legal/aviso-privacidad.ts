@@ -215,7 +215,7 @@ export const avisoEs = (d: Datos): Seccion[] => [
           filas: [
             ["Cuenta de cliente o de taller", "Mientras la cuenta esté activa. Si la cancelas, la borramos o la volvemos anónima en un plazo razonable, que procuramos no exceda de 30 días, salvo lo que la ley nos obligue a conservar"],
             ["Pedidos, pagos y facturas", "El tiempo que exijan las leyes fiscales y mercantiles de México: al menos 5 años y hasta 10 años"],
-            ["Documentos de verificación del taller", "Mientras el taller tenga cuenta activa. Se borran automáticamente: a los 6 meses sin cambios si la verificación se rechazó o nunca se envió, y a los 90 días si el taller se da de baja. El taller puede pedir que se borren antes"],
+            ["Documentos de verificación del taller", "Se borran automáticamente: a los 90 días de aprobada la verificación (queda solo el registro de que el taller fue verificado, sin los documentos), a los 6 meses sin cambios si la verificación se rechazó o nunca se envió, y a los 90 días si el taller se da de baja. El taller puede pedir que se borren antes"],
             ["Mensajes de soporte y WhatsApp", "El tiempo necesario para atenderte y dar seguimiento, normalmente no más de 2 años"],
             ["Foro, reseñas y contenido publicado", "Mientras esté publicado; puedes borrarlo o pedirnos que lo borremos"],
             ["Datos de estadística (Google Analytics)", "Hasta 14 meses en Google Analytics; la cookie puede durar hasta 2 años en tu navegador y puedes borrarla cuando quieras"],

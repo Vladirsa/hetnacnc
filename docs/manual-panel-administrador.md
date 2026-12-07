@@ -2255,7 +2255,7 @@ Aquí también llegan evaluaciones que el sistema retuvo porque parecían autoev
 
 | Cuándo | Qué hace |
 |---|---|
-| Diario, 4:41 | Borra los documentos de verificación que ya no se necesitan, como promete el Aviso de privacidad. Rechazados o nunca enviados, sin cambios en 180 días: se borran los archivos. Talleres dados de baja hace más de 90 días: se borra todo. Talleres que ya no existen: se borra todo de inmediato. Los verificados y activos conservan sus documentos. |
+| Diario, 4:41 | Borra los documentos de verificación que ya no se necesitan, como promete el Aviso de privacidad. Rechazados o nunca enviados, sin cambios en 180 días: se borran los archivos. Talleres dados de baja hace más de 90 días: se borra todo. Talleres que ya no existen: se borra todo de inmediato. Verificados: a los 90 días de aprobados se borran los archivos; el expediente y la insignia se quedan. |
 
 Esta página no tiene variables de entorno propias.
 

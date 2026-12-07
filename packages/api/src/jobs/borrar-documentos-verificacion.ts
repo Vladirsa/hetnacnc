@@ -6,9 +6,11 @@
 //   - Taller dado de baja (status "terminated") hace más de 90 días:
 //     se borran los archivos y el expediente.
 //   - Taller que ya no existe: se borra todo de inmediato.
+//   - Taller verificado: a los 90 días de aprobado se borran los archivos. El
+//     expediente se queda (estado verificado, fecha y quién lo revisó) y la
+//     insignia no se toca.
 //
-// Los talleres verificados y activos conservan sus documentos (por si hay que
-// revisar una queja). El taller puede pedir el borrado antes en cualquier momento.
+// El taller puede pedir el borrado antes en cualquier momento.
 import { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
@@ -18,6 +20,28 @@ import { borrarArchivo, borrarCarpeta, listaArchivos } from "../lib/verificacion
 const DIA = 24 * 60 * 60 * 1000
 export const DIAS_SIN_ENVIAR = 180
 export const DIAS_TRAS_BAJA = 90
+export const DIAS_TRAS_APROBAR = 90
+
+type Fila = { estado?: string | null; updated_at?: unknown; revisado_en?: unknown }
+type Taller = { status?: string; updated_at?: string | Date }
+
+/** Qué hacer con un expediente: "eliminar" (archivos y expediente), "vaciar" (sólo archivos) o nada. */
+export function accionLimpieza(
+  f: Fila,
+  s: Taller | undefined,
+  cuantosArchivos: number,
+  ahora = Date.now()
+): "eliminar" | "vaciar" | null {
+  const hace = (v: unknown) => ahora - new Date(v as string).getTime()
+  // Taller borrado, o dado de baja hace más de 90 días: fuera todo
+  if (!s || (s.status === "terminated" && hace(s.updated_at) > DIAS_TRAS_BAJA * DIA)) return "eliminar"
+  if (!cuantosArchivos) return null
+  // Rechazada o nunca enviada, sin movimiento en 180 días
+  if ((f.estado === "rechazado" || f.estado === "borrador") && hace(f.updated_at) > DIAS_SIN_ENVIAR * DIA) return "vaciar"
+  // Verificado hace más de 90 días (sin fecha de revisión no se borra)
+  if (f.estado === "verificado" && f.revisado_en && hace(f.revisado_en) > DIAS_TRAS_APROBAR * DIA) return "vaciar"
+  return null
+}
 
 export default async function borrarDocumentosVerificacion(container: MedusaContainer) {
   const logger = container.resolve("logger")
@@ -45,27 +69,19 @@ export default async function borrarDocumentosVerificacion(container: MedusaCont
     let eliminados = 0
     for (const f of filas) {
       const archivos = listaArchivos(f.archivos)
-      const s = porId.get(f.seller_id)
-      const editado = new Date(f.updated_at as unknown as string).getTime()
-
-      // Taller borrado, o dado de baja hace más de 90 días: fuera todo
-      const bajaVieja =
-        s?.status === "terminated" && ahora - new Date(String(s.updated_at)).getTime() > DIAS_TRAS_BAJA * DIA
-      if (!s || bajaVieja) {
+      const accion = accionLimpieza(f as Fila, porId.get(f.seller_id), archivos.length, ahora)
+      if (accion === "eliminar") {
         await borrarCarpeta(f.seller_id)
         await servicio(container).deleteVerificacionTallers(f.id)
         eliminados++
-        continue
-      }
-
-      // Rechazada o nunca enviada, sin movimiento en 180 días: se vacía
-      if (
-        (f.estado === "rechazado" || f.estado === "borrador") &&
-        archivos.length > 0 &&
-        ahora - editado > DIAS_SIN_ENVIAR * DIA
-      ) {
+      } else if (accion === "vaciar") {
         for (const a of archivos) await borrarArchivo(f.seller_id, a)
-        await servicio(container).updateVerificacionTallers({ id: f.id, archivos: { lista: [] }, estado: "borrador" })
+        // El verificado sigue verificado; rechazado o borrador vuelve a borrador
+        await servicio(container).updateVerificacionTallers({
+          id: f.id,
+          archivos: { lista: [] },
+          ...(f.estado === "verificado" ? {} : { estado: "borrador" }),
+        })
         vaciados++
       }
     }
