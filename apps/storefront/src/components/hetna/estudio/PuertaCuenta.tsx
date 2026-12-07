@@ -12,12 +12,15 @@ export function PuertaCuenta({
   ruta,
   nombre,
   descripcion,
+  costo,
 }: {
   locale: string
   /** ruta sin el país, p. ej. /disenar/letras-3d */
   ruta: string
   nombre: string
   descripcion?: string
+  /** Ronda 5: herramientas con créditos dicen cuánto cuestan antes de pedir cuenta. */
+  costo?: string
 }) {
   const volver = encodeURIComponent(`/${locale}${ruta}`)
   return (
@@ -25,9 +28,14 @@ export function PuertaCuenta({
       <div className="mx-auto grid w-full max-w-[1100px] items-center gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div>
           <span className="inline-block rounded-full bg-[#F07A1A]/15 px-3 py-1 text-[12px] font-bold uppercase tracking-wide text-[#F59A4A]">
-            <TS>Herramienta gratis con tu cuenta</TS>
+            {costo ? <TS>Herramienta con créditos</TS> : <TS>Herramienta gratis con tu cuenta</TS>}
           </span>
           <h1 className="m-0 mt-3 text-[30px] font-bold leading-tight lg:text-[40px]"><TS>{nombre}</TS></h1>
+          {costo && (
+            <p className="m-0 mt-3 inline-block rounded-[10px] border border-[#F07A1A]/40 bg-[#F07A1A]/10 px-3 py-2 text-[15px] font-semibold text-[#F59A4A]" data-testid="costo-creditos">
+              <TS>{costo}</TS> · <TS>1 crédito = $5 MXN</TS>
+            </p>
+          )}
           {descripcion && (
             <p className="m-0 mt-3 max-w-[640px] text-[16px] leading-relaxed text-white/65"><TS>{descripcion}</TS></p>
           )}
@@ -37,7 +45,7 @@ export function PuertaCuenta({
             <TS>Crea tu cuenta gratis para usar</TS> <TS>{nombre}</TS>
           </p>
           <p className="m-0 mt-1.5 text-[14px] leading-relaxed text-white/60">
-            <TS>Es gratis, guardas tus diseños y descargas en DXF, STL y SVG.</TS>
+            {costo ? <TS>La cuenta es gratis y guardas tus diseños. Los créditos se compran en paquetes desde $25 MXN.</TS> : <TS>Es gratis, guardas tus diseños y descargas en DXF, STL y SVG.</TS>}
           </p>
           <div className="mt-4 flex flex-col gap-2">
             <a

@@ -5,6 +5,8 @@
 // capa de grabado. Para quien no sabe diseñar. Motor: lib/generador/adornosApellido.ts.
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useDeferredValue, useEffect, useMemo, useState } from "react"
+
+import { useCamposGuardados } from "@/lib/hetna/useFormularioGuardado"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 
 import { CampoNum, Opciones, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
@@ -39,6 +41,12 @@ export function GeneradorAdornos({ cabecera }: { cabecera?: React.ReactNode }) {
   const setLetra = estilo === "calado" ? setLetraCalado : setLetraGrabado
   const [ancho, setAncho] = useState(String(ADORNO_INICIO.ancho))
   const [grosor, setGrosor] = useState("3")
+  // Se conserva al recargar o volver (ronda 5)
+  useCamposGuardados("gen:adornos", {
+    estilo: [estilo, setEstilo], marco: [marco, setMarco], adorno: [adorno, setAdorno], forma: [forma, setForma], apellidos: [apellidos, setApellidos],
+    arriba: [arriba, setArriba], abajo: [abajo, setAbajo], letraGrabado: [letraGrabado, setLetraGrabado], letraCalado: [letraCalado, setLetraCalado],
+    ancho: [ancho, setAncho], grosor: [grosor, setGrosor],
+  })
   const { fuente, error } = useFuente(letra)
   // Un diseño que llega en la dirección (la liga del pedido de un adorno comprado, o "compartir"):
   // ?nombre=Rivera&marco=Corazón&adorno=Copos&letra=Pacifico&ancho=90 (opciones por id o por nombre)

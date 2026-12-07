@@ -17,6 +17,14 @@ import { OfertasHetna, type OrigenDescarga } from "./OfertasHetna"
 const LLAVE = "hetna_cafe_visto"
 const DIA_MS = 24 * 60 * 60 * 1000
 export const EVENTO_DESCARGA = "hetna:descarga"
+export const MARCA_SIN_CUENTA = "__hetnaDescargaSinCuenta"
+function descargaBloqueada(): boolean {
+  try {
+    return Boolean((window as unknown as Record<string, unknown>)[MARCA_SIN_CUENTA])
+  } catch {
+    return false
+  }
+}
 
 export function AvisoCafeDescargas({ origen = "herramienta" }: { origen?: OrigenDescarga }) {
   const [visible, setVisible] = useState(false)
@@ -25,6 +33,9 @@ export function AvisoCafeDescargas({ origen = "herramienta" }: { origen?: Origen
     const original = HTMLAnchorElement.prototype.click
     HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
       original.call(this)
+      // Sin sesión (VistaPreviaSinCuenta) la descarga se ataja y no ocurre: el
+      // café no debe salir antes del aviso de cuenta (ronda 5: Mariana, Paola, Kevin).
+      if (descargaBloqueada()) return
       if (this.hasAttribute("download")) {
         try {
           window.dispatchEvent(new CustomEvent(EVENTO_DESCARGA, { detail: { archivo: this.getAttribute("download") || "" } }))

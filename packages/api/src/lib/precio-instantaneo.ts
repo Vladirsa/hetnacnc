@@ -110,6 +110,8 @@ export type EntradaPrecio = {
   corte_mm?: number
   perforaciones?: number
   volumen_cm3?: number
+  /** Sin archivo: qué tanto corte lleva la figura (ronda 5, Marisol: una figura calada costaba igual que un rectángulo) */
+  complejidad?: "sencillo" | "normal" | "calado"
 }
 
 export type PrecioInstantaneo =
@@ -132,7 +134,8 @@ export function precioInstantaneo(e: EntradaPrecio, cfg?: ConfigPrecios | null):
   if (servicio === "impresion_3d" && !(alto > 0)) return { ok: false, mensaje: "Para impresión 3D falta la altura de la pieza." }
 
   const es3D = servicio === "impresion_3d"
-  const base = piezaAMano(largo * 10, ancho * 10, es3D ? alto * 10 : 0, "normal", es3D)
+  const complejidad = e.complejidad === "sencillo" || e.complejidad === "calado" ? e.complejidad : "normal"
+  const base = piezaAMano(largo * 10, ancho * 10, es3D ? alto * 10 : 0, complejidad, es3D)
   const pieza: Pieza = {
     ...base,
     metrosCorte: Number(e.corte_mm) > 0 ? Number(e.corte_mm) / 1000 : base.metrosCorte,
@@ -190,7 +193,7 @@ export function precioDesglosado(e: EntradaPrecio, cfg?: ConfigPrecios | null): 
     est.metrosCortePieza > 0 && e.servicio !== "impresion_3d"
       ? deArchivo
         ? `Corte por pieza: ${mts(est.metrosCortePieza)} (medido en tu archivo)`
-        : `Corte por pieza: ${mts(contorno)} de contorno + cortes interiores estimados = ${mts(est.metrosCortePieza)}. Sube tu archivo para medir el corte real`
+        : `Corte por pieza: ${mts(contorno)} de contorno + cortes interiores estimados (${e.complejidad === "sencillo" ? "sólo el contorno" : e.complejidad === "calado" ? "figura calada" : "figura normal"}) = ${mts(est.metrosCortePieza)}. Sube tu archivo para medir el corte real`
       : ""
   const horas = est.tiempoTotalMin / 60
   const tiempoPedido =

@@ -895,7 +895,8 @@ function round2(n) {
 }
 function mapRound2(obj) {
   const out = {};
-  for (const k in obj) out[k] = round2(obj[k]);
+  // áreas y volúmenes con 3 decimales (ronda 5: 0.024 m² salía como 0.02)
+  for (const k in obj) out[k] = k === 'area_m2' ? Math.round(obj[k] * 1000) / 1000 : round2(obj[k]);
   return out;
 }
 
@@ -1904,7 +1905,8 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     }
     const m = o.medidas;
     o.camposArchivo = m.tipo === "2d"
-      ? { largo: m.largoMm / 10, ancho: m.anchoMm / 10, metros: m.corteMm / 1000 }
+      // 2D: lo horizontal del plano es el Ancho (ronda 5: 200 x 120 salía Ancho 12 / Largo 20)
+      ? { ancho: m.largoMm / 10, largo: m.anchoMm / 10, metros: m.corteMm / 1000 }
       : { largo: m.largoMm / 10, ancho: m.anchoMm / 10, alto: m.altoMm / 10 };
     o.campos = { ...o.camposArchivo };
   };
@@ -2339,7 +2341,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
       ? `Falta el precio de <b>${esc(grupo)}</b>. Agrégalo en ${irTaller} para cobrarlo.`
       // Demo (ronda 4, dic 2026): "Mi taller" no se veía y el material salía en "—".
       // Se deja escribir el precio aquí mismo; HETNA no pone precios por el taller.
-      : `Falta el precio de <b>${esc(grupo)}</b>. Para esta prueba escribe cuánto te cuesta el m²: <input type="number" min="0" step="1" inputmode="decimal" data-precio-mat="${esc(grupo)}" aria-label="Precio por m² de ${esc(grupo)}" style="width:96px" placeholder="$ por m²">. Con tu cuenta lo guardas en Mi taller.`;
+      : `Falta el precio de <b>${esc(grupo)}</b>. Para esta prueba escribe cuánto te cuesta el m²: <span style="display:block;margin-top:8px"><input type="number" min="0" step="1" inputmode="decimal" enterkeyhint="done" data-precio-mat="${esc(grupo)}" aria-label="Precio por m² de ${esc(grupo)}" style="width:100%;max-width:220px;min-height:44px;font-size:18px" placeholder="$ por m²"></span>. Con tu cuenta lo guardas en Mi taller.`;
     else $("mat-info").innerHTML = `${esc(grupo)} a ${dinero(precio)}/m² × ${fmt(area, 3)} m² por pieza, más 15% de merma.`;
   };
 
@@ -2450,7 +2452,8 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
   const opcionesPrecio = (r) => {
     const f = (st.iva ? 1 + conf.costos.ivaPct / 100 : 1) * factorMinimo(r);
     return [
-      { id: "economico", nombre: "Económico", total: r.pvMinimo * f, nota: "Sin prioridad" },
+      // Económico nunca por debajo del cobro mínimo del taller (ronda 5)
+      { id: "economico", nombre: "Económico", total: Math.max(r.pvMinimo * f, conf.taller.minimo > 0 ? conf.taller.minimo * (st.iva ? 1 + conf.costos.ivaPct / 100 : 1) : 0), nota: "Sin prioridad" },
       { id: "estandar", nombre: "Estándar", total: r.pvRecomendado * f, nota: "Tiempo normal" },
       { id: "express", nombre: "Express", total: r.pvPremium * f, nota: "Con prioridad" },
     ];
@@ -2468,14 +2471,16 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
       actualizarMensaje();
       return;
     }
-    $("aviso-precio").innerHTML = factorMinimo(r) > 1 ? `<div class="aviso">Se aplicó tu cobro mínimo de ${dinero(conf.taller.minimo)} + IVA (el cálculo dio ${dinero(r.pvRecomendado)}). Lo cambias en Mi taller.</div>` : "";
-    $("opciones").innerHTML = opcionesPrecio(r).map((o) => `<button type="button" class="opc" data-opc-precio="${o.id}" aria-pressed="${o.id === st.elegida}"><small>${o.nombre}</small><b>${dinero(o.total)}</b><span>${o.nota}</span></button>`).join("");
+    // Sin precio del material: el total no lo incluye y debe verse (ronda 5)
+    const sinMat = st.pone === "taller" && !(r.cm > 0) && !(precioMaterial().precio > 0) && $("campo-material") && !$("campo-material").hidden;
+    $("aviso-precio").innerHTML = (sinMat ? `<div class="aviso" style="border-color:#B34D07;background:#FFF3E8"><b>Sin material:</b> este precio no incluye el material. Escribe su precio por m² abajo, en Material.</div>` : "") + (factorMinimo(r) > 1 ? `<div class="aviso">Se aplicó tu cobro mínimo de ${dinero(conf.taller.minimo)} + IVA (el cálculo dio ${dinero(r.pvRecomendado)}). Lo cambias en Mi taller.</div>` : "");
+    $("opciones").innerHTML = opcionesPrecio(r).map((o) => `<button type="button" class="opc" data-opc-precio="${o.id}" aria-pressed="${o.id === st.elegida}"><small>${o.nombre}</small><b>${dinero(o.total)}</b><span>${sinMat ? "Sin material" : o.nota}</span></button>`).join("");
     const enTarifa = !(r.utilidad > 0.005);
     const estandar = opcionesPrecio(r).find((o) => o.id === "estandar").total;
     const minTot = (r.tiempoHoras || 0) * 60;
     $("kpis").innerHTML = [
       ["Subtotal sin IVA", dinero(r.pvRecomendado * factorMinimo(r))],
-      ["Material", r.cm > 0 ? dinero(r.cm) : "—"],
+      ["Material", r.cm > 0 ? dinero(r.cm) : sinMat ? "Falta su precio" : "—"],
       ["Utilidad", enTarifa ? "Incluida en tu tarifa" : dinero(r.utilidad)],
       ["Tiempo de máquina", minTot < 60 ? fmt(minTot, 1) + " min" : fmt(r.tiempoHoras, 2) + " h"],
       ["Margen", enTarifa ? "Incluido en tu tarifa" : fmt(r.margenReal, 1) + "%"],
@@ -2853,7 +2858,11 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
   $("cantidad").addEventListener("input", (e) => { st.cantidad = Math.max(1, Math.round(num(e.target.value)) || 1); calcular(); });
   $("menos").addEventListener("click", () => { st.cantidad = Math.max(1, st.cantidad - 1); $("cantidad").value = st.cantidad; calcular(); });
   $("mas").addEventListener("click", () => { st.cantidad += 1; $("cantidad").value = st.cantidad; calcular(); });
-  $("material").addEventListener("change", (e) => { st.material = e.target.value; pintarInfoMaterial(); calcular(); });
+  // change + input: en algunos celulares el select nativo dentro del iframe sólo
+  // dispara uno de los dos (ronda 5: elegir Pino seguía en MDF)
+  const alCambiarMaterial = (e) => { if (st.material === e.target.value) return; st.material = e.target.value; pintarInfoMaterial(); calcular(); };
+  $("material").addEventListener("change", alCambiarMaterial);
+  $("material").addEventListener("input", alCambiarMaterial);
   $("mat-taller").addEventListener("click", () => { st.pone = "taller"; pintarInfoMaterial(); calcular(); });
   $("mat-cliente").addEventListener("click", () => { st.pone = "cliente"; pintarInfoMaterial(); calcular(); });
   $("mat-info").addEventListener("click", (e) => { if (e.target.closest("[data-ir-taller]")) irAPestana("taller"); });
@@ -3296,7 +3305,8 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
   if (PUENTE) {
     const v = $("volver-tienda");
     v.hidden = false;
-    v.addEventListener("click", () => PUENTE.irA(MODO === "demo" ? "cerrar" : "tienda"));
+    // Al cerrar la demo se guarda lo probado: al reabrirla sigue ahí (ronda 5)
+    v.addEventListener("click", () => { if (MODO === "demo") guardarDemo(); PUENTE.irA(MODO === "demo" ? "cerrar" : "tienda"); });
     v.textContent = MODO === "demo" ? "Cerrar" : "Tienda";
   }
 
@@ -3310,6 +3320,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
         cantidad: st.cantidad, campos: st.campos, pone: st.pone, acabadoIdx: st.acabadoIdx, materiales: conf.materiales, cliente: $("cli-nombre").value }));
     } catch (e) { /* sin almacenamiento */ }
   }
+  if (MODO === "demo") window.addEventListener("pagehide", () => guardarDemo());
   const restaurarDemo = async () => {
     let g = null;
     try { g = JSON.parse(sessionStorage.getItem(CLAVE_DEMO) || "null"); } catch (e) { g = null; }

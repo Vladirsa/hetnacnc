@@ -1,3 +1,4 @@
+import { CREDITOS_MODELO_IA, precioCreditosTexto } from "@/lib/hetna/precio-credito"
 // Publicidad y SEO de "Imagen a 3D": vitrina con ejemplos REALES (la foto y el
 // modelo que generó la IA, hechos con la cuenta de HETNA; ver
 // GET /store/hetna-muestras-3d), para qué sirve, cómo funciona y preguntas.
@@ -41,8 +42,8 @@ export const FAQ_IMAGEN_3D = [
     r: "Sube una foto en Imagen a 3D de HETNA. La inteligencia artificial reconstruye la forma y la textura en 3 a 5 minutos, y descargas el modelo en GLB (con color) y en STL para impresión 3D o router CNC.",
   },
   {
-    p: "¿Es gratis?",
-    r: "Sí, el primer modelo de cada mes es gratis. Después cada modelo cuesta créditos HETNA, que compras en paquetes desde tu cuenta.",
+    p: "¿Cuánto cuesta?",
+    r: `El primer modelo de cada mes es gratis. Después cada modelo cuesta ${CREDITOS_MODELO_IA} créditos (${precioCreditosTexto(CREDITOS_MODELO_IA)}); 1 crédito = $5 MXN y se compran en paquetes desde $25 MXN.`,
   },
   {
     p: "¿Qué foto da mejores resultados?",
@@ -152,7 +153,7 @@ export async function PromoImagen3D() {
           <div>
             <h2 className="m-0 text-[24px] font-extrabold"><TS>Preguntas frecuentes</TS></h2>
             <p className="m-0 mt-2 text-[14.5px] leading-relaxed text-white/60">
-              <TS>Convierte imágenes a 3D gratis, en español y desde tu navegador. Descarga STL y GLB.</TS>
+              <TS>Convierte imágenes a 3D en español y desde tu navegador: tu primer modelo del mes es gratis. Descarga STL y GLB.</TS>
             </p>
           </div>
           <div className="divide-y divide-white/10 rounded-[14px] border border-white/10">

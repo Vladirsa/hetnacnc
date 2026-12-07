@@ -313,7 +313,7 @@ export function mandarAFabricar(
   nombre: string,
   contenido: string | ArrayBuffer,
   locale: string,
-  datos: { pieza: string; medidas?: string; material?: string; proceso?: string }
+  datos: { pieza: string; medidas?: string; material?: string; proceso?: string; nota?: string }
 ): boolean {
   let grande = false
   try {
@@ -338,6 +338,8 @@ export function mandarAFabricar(
   // (lib/trabajos/servicios.ts): "Router CNC" ahí se llama "Corte CNC".
   const proceso = datos.proceso === "Router CNC" ? "Corte CNC" : datos.proceso
   if (proceso) q.set("proceso", proceso)
+  // descripción ya escrita (trabajo y precio aproximado que vio el cliente)
+  if (datos.nota) q.set("nota", datos.nota.slice(0, 1500))
   avisarUso("fabricar") // ya pasó las revisiones de tamaño
   const ir = () => {
     window.location.href = `/${locale}/cotizar?${q.toString()}`

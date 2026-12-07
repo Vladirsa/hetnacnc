@@ -2,6 +2,9 @@
 
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useMemo, useRef, useState } from "react"
+import { medidaMm, pulgadasAMm } from "@/lib/hetna/pulgadas"
+
+import { useFormularioGuardado } from "@/lib/hetna/useFormularioGuardado"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import type { Calculadora, Campo, Entrada, Medidor, Resultado } from "@/lib/calculadora/comun"
@@ -22,6 +25,17 @@ const valoresIniciales = (c: Calculadora): Entrada => {
   const e: Entrada = {}
   for (const f of c.campos) if (f.inicial !== undefined) e[f.k] = f.inicial
   return e
+}
+
+// Ronda 5: los campos en mm aceptan pulgadas (1/4", 0.25in) y se convierten.
+const normalizarPulgadas = (c: Calculadora, e: Entrada): Entrada => {
+  const sig = { ...e }
+  for (const f of c.campos) {
+    if (f.unidad !== "mm" || f.tipo === "opcion") continue
+    const mm = pulgadasAMm(e[f.k])
+    if (mm !== null) sig[f.k] = mm
+  }
+  return sig
 }
 
 const visible = (f: Campo, e: Entrada) => {
@@ -69,7 +83,7 @@ const CampoInput = ({ f, valor, cambiar }: { f: Campo; valor: unknown; cambiar: 
         <span className="flex items-center rounded-[10px] border border-[#DEDACF] bg-[#FBFAF7] transition focus-within:border-[#C2560A] focus-within:bg-white focus-within:shadow-[0_0_0_3px_rgba(194,86,10,0.14)]">
           <input
             type="text"
-            inputMode={f.tipo === "numero" ? "decimal" : "text"}
+            inputMode={f.tipo === "numero" && f.unidad !== "mm" ? "decimal" : "text"}
             value={valor === undefined || valor === null ? "" : String(valor)}
             onChange={(e) => cambiar(e.target.value)}
             placeholder={f.req ? "necesario" : "opcional"}
@@ -78,20 +92,38 @@ const CampoInput = ({ f, valor, cambiar }: { f: Campo; valor: unknown; cambiar: 
           {f.unidad && <span className="pr-3 text-[13px] text-[#9A978C] whitespace-nowrap"><T>{f.unidad}</T></span>}
         </span>
       )}
+      {f.unidad === "mm" && f.tipo !== "opcion" && String(valor ?? "").trim() !== "" && (() => {
+        const mm = medidaMm(valor)
+        if (mm === null)
+          return <span className="text-[12px] font-semibold text-[#B42318]" role="alert"><T>Escribe la medida en mm o en pulgadas (ej. 6.35 o 1/4").</T></span>
+        if (pulgadasAMm(valor) !== null)
+          return <span className="text-[12px] font-semibold text-[#16794F]">= {mm} mm</span>
+        return null
+      })()}
       {f.ayuda && <span className="text-[12px] text-[#6B6A63]"><T>{f.ayuda}</T></span>}
     </label>
   )
 }
 
-const Confianza = ({ v }: { v: number }) => {
-  const color = v >= 80 ? "#3FD08A" : v >= 50 ? "#F5B13D" : "#FF7A70"
-  const texto = v >= 80 ? "Punto de partida confiable" : v >= 50 ? "Revisa los avisos antes de cortar" : "Caso fuera de lo normal: prueba con cuidado"
+// Ronda 5: decía "confiable" con un dato fuera de rango y el aviso quedaba una
+// pantalla abajo. Con avisos, la etiqueta lo dice y el primero va aquí mismo.
+const Confianza = ({ v, avisos = [] }: { v: number; avisos?: string[] }) => {
+  const conAvisos = v >= 80 && avisos.length > 0
+  const color = v >= 80 && !conAvisos ? "#3FD08A" : v >= 50 ? "#F5B13D" : "#FF7A70"
+  const texto = conAvisos
+    ? `Confiable, con ${avisos.length === 1 ? "un ajuste" : `${avisos.length} ajustes`}: revisa abajo`
+    : v >= 80 ? "Punto de partida confiable" : v >= 50 ? "Revisa los avisos antes de cortar" : "Caso fuera de lo normal: prueba con cuidado"
   return (
-    <div className="flex items-center gap-3">
-      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/15" role="img" aria-label={`Confianza ${v} de 100`}>
-        <div className="h-full rounded-full transition-all" style={{ width: `${v}%`, background: color }} />
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-3">
+        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/15" role="img" aria-label={`Confianza ${v} de 100`}>
+          <div className="h-full rounded-full transition-all" style={{ width: `${v}%`, background: color }} />
+        </div>
+        <span className="text-right text-[12px] font-semibold" style={{ color }}><T>{texto}</T></span>
       </div>
-      <span className="whitespace-nowrap text-[12px] font-semibold" style={{ color }}><T>{texto}</T></span>
+      {avisos[0] && (
+        <p className="m-0 text-[12.5px] leading-snug text-[#F5D08A]" data-testid="aviso-junto-rpm">⚠️ <T>{avisos[0]}</T></p>
+      )}
     </div>
   )
 }
@@ -255,6 +287,7 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
   const [aceptaNovedades, setAceptaNovedades] = useState(false)
   const [envio, setEnvio] = useState<{ estado: "" | "enviando" | "ok" | "error"; texto?: string }>({ estado: "" })
   const abiertoDeLiga = useRef(false)
+  const tocoPreset = useRef(false)
   const e = entradas[calc.id] || valoresIniciales(calc)
 
   useEffect(() => {
@@ -283,7 +316,7 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
       const perfil = JSON.parse(raw) as Entrada
       setPerfilGuardado(true)
       // un cálculo que llegó por liga se respeta tal cual; el perfil se aplica en los demás modos
-      if (abiertoDeLiga.current) return
+      if (abiertoDeLiga.current || tocoPreset.current) return
       setEntradas((prev) => {
         const sig = { ...prev }
         for (const m of proceso.modos) sig[m.id] = { ...(prev[m.id] || valoresIniciales(m)), ...perfil }
@@ -293,6 +326,19 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
       /* sin almacenamiento */
     }
   }, [proceso])
+
+  // Lo capturado (proceso, modo, material, espesor, fresa…) se conserva al ir a
+  // otra página y volver con «Atrás» o al recargar (ronda 5: a Elena le regresaba
+  // a MDF y 18 mm). Un cálculo que llegó por liga manda sobre lo guardado.
+  const guardableCalc = useMemo(() => ({ procesoId, modoId, entradas }), [procesoId, modoId, entradas])
+  useFormularioGuardado("calculadora-cnc", guardableCalc, (g) => {
+    if (abiertoDeLiga.current || tocoPreset.current) return
+    const p = procesoPorId(g.procesoId)
+    if (procesoInicial && p.id !== procesoPorId(procesoInicial).id) return
+    setProcesoId(p.id)
+    setModoId(p.modos.some((m) => m.id === g.modoId) ? g.modoId : p.modos[0].id)
+    setEntradas(g.entradas)
+  }, { scroll: true })
 
   const poner = (k: string, v: string) => setEntradas((prev) => ({ ...prev, [calc.id]: { ...(prev[calc.id] || valoresIniciales(calc)), [k]: v } }))
 
@@ -304,6 +350,9 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
   }
 
   const aplicarPreset = (valores: Record<string, string | number>) => {
+    // Ronda 5 (Lupita): el primer toque se perdía porque lo guardado o el
+    // perfil "Mi máquina" llegaban después y lo pisaban.
+    tocoPreset.current = true
     setEntradas((prev) => {
       const sig = { ...prev }
       for (const m of proceso.modos) sig[m.id] = { ...(prev[m.id] || valoresIniciales(m)), ...valores }
@@ -332,7 +381,7 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
 
   const R = useMemo(() => {
     try {
-      return calc.calcular(e)
+      return calc.calcular(normalizarPulgadas(calc, e))
     } catch {
       return null
     }
@@ -421,7 +470,7 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
               aria-selected={activo}
               onClick={() => elegirProceso(p.id)}
               className={`group flex flex-col items-start gap-2 rounded-[14px] border px-3 py-3 text-left transition ${
-                activo ? "border-[#C2560A] bg-white shadow-[0_6px_20px_rgba(194,86,10,0.18)]" : "border-white/10 bg-white/[0.06] hover:bg-white/[0.12]"
+                activo ? "border-[#C2560A] bg-white shadow-[0_6px_20px_rgba(194,86,10,0.18)]" : "border-[#142033] bg-[#142033] hover:bg-[#1F3049]"
               }`}
             >
               <span className={`grid h-9 w-9 place-items-center rounded-[10px] ${activo ? "bg-[#C2560A] text-white" : "bg-white/10 text-white"}`}>
@@ -549,7 +598,7 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
                     </dl>
                   )}
                   <div className="border-t border-white/10 px-5 py-3.5">
-                    <Confianza v={R.confianza} />
+                    <Confianza v={R.confianza} avisos={R.avisos} />
                   </div>
                 </div>
               )}
@@ -587,6 +636,23 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
                   </ul>
                 </div>
               )}
+              {/* Ronda 5: de la calculadora al precio, con material y espesor puestos */}
+              {(() => {
+                const fMat = calc.campos.find((f) => f.k === "material")
+                const mat = fMat?.opciones?.find((o) => String(o.v) === String(e.material ?? ""))?.t
+                const esp = medidaMm(e.espesor)
+                const material = [mat, esp ? `${esp} mm` : ""].filter(Boolean).join(" ")
+                const q = new URLSearchParams({ ...(material ? { material } : {}), descripcion: `Pieza en ${proceso.nombre}${material ? `, ${material}` : ""}` })
+                return (
+                  <LocalizedClientLink
+                    href={`/cotizar?${q.toString()}`}
+                    className="inline-flex justify-center rounded-[12px] bg-[#C2560A] px-5 py-3 text-[15px] font-semibold text-white hover:brightness-110"
+                    data-testid="cotizar-esta-pieza"
+                  >
+                    <T>Cotizar esta pieza</T> →
+                  </LocalizedClientLink>
+                )
+              })()}
               {recomendados.length > 0 && busqueda && (
                 <div className="rounded-[16px] border border-[#E7E4DC] bg-white p-4">
                   <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#9A978C]"><T>Para este trabajo, en la tienda HETNA</T></span>

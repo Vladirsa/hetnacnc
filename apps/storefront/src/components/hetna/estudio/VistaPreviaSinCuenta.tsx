@@ -14,6 +14,9 @@ export function VistaPreviaSinCuenta({ locale, ruta, nombre }: { locale: string;
   const volver = encodeURIComponent(`/${locale}${ruta}`)
 
   useEffect(() => {
+    // Avisa a AvisoCafeDescargas que aquí no hay descargas reales (sin café).
+    const w = window as unknown as Record<string, unknown>
+    w.__hetnaDescargaSinCuenta = true
     const esDescarga = (a: HTMLAnchorElement) => a.hasAttribute("download") || a.href.startsWith("blob:") || a.href.startsWith("data:")
     const alClic = (e: MouseEvent) => {
       const a = (e.target as HTMLElement | null)?.closest?.("a")
@@ -43,6 +46,7 @@ export function VistaPreviaSinCuenta({ locale, ruta, nombre }: { locale: string;
     } as typeof window.open
     document.addEventListener("click", alClic, true)
     return () => {
+      w.__hetnaDescargaSinCuenta = false
       HTMLAnchorElement.prototype.click = clicOriginal
       window.open = abrirOriginal
       document.removeEventListener("click", alClic, true)

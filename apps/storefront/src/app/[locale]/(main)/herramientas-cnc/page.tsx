@@ -155,6 +155,10 @@ export default function HerramientasCnc() {
             <span className="text-white/80"><TS>Calculadora y cotizador CNC</TS></span>
           </nav>
           <h1 className="sr-only"><TS>Calculadora CNC y cotizador para talleres</TS></h1>
+          {/* Ronda 5 (Marisol): el precio estaba a ~2,000 px, debajo de las calculadoras técnicas */}
+          <a href="#cotizar" className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#C2560A] px-5 py-3 text-[15px] font-bold text-white no-underline hover:brightness-110" data-testid="acceso-precio">
+            <TS>¿Cuánto cuesta cortar mi figura?</TS> →
+          </a>
           <div className="mt-8">
             <SliderHerramientas />
           </div>

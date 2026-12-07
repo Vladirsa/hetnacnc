@@ -403,7 +403,9 @@ export function paqueteMaquila(m: MuebleCompleto, nombre: string, hojasTxt: stri
     .filter(Boolean)
     .join(" ")
   const material = materialRouterDePiezas(m.piezas)
-  return { proyecto: nombre, origen: "muebles", servicio: "router", ...(material ? { material } : {}), nota: nota.slice(0, 900), piezas }
+  // El Cotizador no tiene melamina: se avisa en vez de inventar un precio (ronda 5)
+  const avisoMel = m.piezas.some((p) => /^melamina/.test(p.material)) ? "Ojo: la lista del Cotizador no tiene melamina; va como MDF del mismo grosor. Ajusta el precio del material en Mi taller. " : ""
+  return { proyecto: nombre, origen: "muebles", servicio: "router", ...(material ? { material } : {}), nota: (avisoMel + nota).slice(0, 900), piezas }
 }
 
 // ---------------------------------------------------------------------

@@ -128,3 +128,40 @@ export function ponerFormulario(form: HTMLFormElement, datos: Guardado, excluir:
     }
   }
 }
+
+// El estado viaja como JSON en una sola llave de texto. Antes se guardaba campo
+// por campo con filtrarSeguro, que convierte números a texto y tira objetos: al
+// restaurar, el chequeo de tipo descartaba materialIdx, cantidad y las medidas
+// (ronda 5 con 20 celulares: al volver sólo quedaban "Sencillo" y la ciudad).
+const LLAVE_JSON = "__estado"
+
+export function empacarEstado(estado: Record<string, unknown>, y?: number): Record<string, unknown> {
+  const limpio: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(estado)) if (campoSeguro(k)) limpio[k] = v
+  return { [LLAVE_JSON]: JSON.stringify({ e: limpio, y: y ?? null }) }
+}
+
+/** Mezcla lo guardado sobre el estado actual: sólo llaves conocidas y del mismo tipo. */
+export function desempacarEstado<T extends Record<string, unknown>>(g: Guardado | null, estado: T): { estado: T | null; y: number | null } {
+  const crudo = g?.[LLAVE_JSON]
+  if (typeof crudo !== "string") return { estado: null, y: null }
+  try {
+    const { e, y } = JSON.parse(crudo) as { e: Record<string, unknown>; y: number | null }
+    const nuevo = { ...estado }
+    let cambia = false
+    for (const k of Object.keys(estado)) {
+      const v = e?.[k]
+      const actual = estado[k]
+      if (v === undefined || v === null) continue
+      if (typeof v !== typeof actual) continue
+      if (Array.isArray(actual) !== Array.isArray(v)) continue
+      if (typeof v === "number" && !Number.isFinite(v)) continue
+      ;(nuevo as Record<string, unknown>)[k] = v
+      cambia = true
+    }
+    return { estado: cambia ? nuevo : null, y: typeof y === "number" ? y : null }
+  } catch {
+    return { estado: null, y: null }
+  }
+}
+

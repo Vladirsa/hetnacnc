@@ -19,7 +19,7 @@ export type TipoMaquina = "router" | "laser_co2" | "plasma" | "laser_fibra" | "r
 
 export const SERVICIOS: { clave: TipoMaquina; nombre: string; emoji: string; solicitud: string; descripcion: string }[] = [
   { clave: "router", nombre: "Router CNC", emoji: "🪚", solicitud: "Corte CNC", descripcion: "Corte de MDF, triplay, acrílico, PVC, aluminio" },
-  { clave: "laser_co2", nombre: "Corte láser", emoji: "🔦", solicitud: "Corte láser", descripcion: "Láser CO₂: MDF, madera y acrílico. ¿Metal? Láser de fibra o plasma" },
+  { clave: "laser_co2", nombre: "Corte láser", emoji: "🔦", solicitud: "Corte láser", descripcion: "Láser CO₂: MDF, madera y acrílico (no corta metal; para metal elige ⚡ fibra o plasma)" },
   // También es corte láser, pero de metal: el nombre lo dice para que no se
   // confunda con "Corte láser" (CO₂, madera y acrílico). Prueba 2, dic 2026.
   // Va junto al CO₂ para que se vea sin bajar (ronda 3: Beto no la encontró).

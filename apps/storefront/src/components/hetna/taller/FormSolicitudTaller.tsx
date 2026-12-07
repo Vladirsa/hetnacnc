@@ -95,6 +95,9 @@ export type Prellenado = {
   archivos?: (ArchivoSubido & { geo?: string })[]
   cantidad?: string
   descripcion?: string
+  // Del cotizador (ronda 5, Carmen y Luis): el acabado y la fecha llegaban vacíos
+  acabado?: string
+  fecha?: string
   // "Repetir pedido" desde Mis piezas: folio de la solicitud original
   repiteFolio?: string
 }
@@ -114,14 +117,19 @@ const NECESIDAD_POR_SERVICIO: Record<string, string> = {
 }
 
 // La descripción automática del estimado decía "No tengo archivo" aunque luego
-// el cliente eligiera boceto o foto (ronda 3, Beto)
-const SIN_ARCHIVO = /(No tengo archivo|Sin archivo por ahora); las medidas van arriba\./
+// el cliente eligiera boceto o foto (ronda 3, Beto). En la ronda 5 (Luis) al
+// volver a cambiar de opción el texto se quedaba en "Adjunto boceto o foto":
+// ahora se regenera desde cualquiera de las frases automáticas.
+const FRASE_ARCHIVO = /(No tengo archivo|Sin archivo por ahora|Adjunto boceto o foto|Adjunto el archivo|Adjunto una referencia|Sólo tengo medidas|Necesito que diseñen la pieza); las medidas van arriba\./
+const FRASE_POR_OPCION: Record<string, string> = {
+  "Tengo archivo profesional": "Adjunto el archivo",
+  "Tengo boceto o foto": "Adjunto boceto o foto",
+  "Tengo idea o referencia": "Adjunto una referencia",
+  "Sólo tengo medidas": "Sólo tengo medidas",
+  "No tengo archivo, necesito diseño": "Necesito que diseñen la pieza",
+}
 export const descripcionConArchivo = (texto: string, tiene: string) =>
-  tiene === "Tengo boceto o foto"
-    ? texto.replace(SIN_ARCHIVO, "Adjunto boceto o foto; las medidas van arriba.")
-    : tiene === "Tengo archivo profesional"
-      ? texto.replace(SIN_ARCHIVO, "Adjunto el archivo; las medidas van arriba.")
-      : texto
+  texto.replace(FRASE_ARCHIVO, `${FRASE_POR_OPCION[tiene] || "Sin archivo por ahora"}; las medidas van arriba.`)
 
 const pesoLegible = (b: number) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(b / 1024)} KB`)
 
@@ -181,7 +189,9 @@ export default function FormSolicitudTaller({
   const [verTipos, setVerTipos] = useState(!necesidadPuesta)
   // Un estimado sin archivo (archivos: []) no es "archivo profesional": que el cliente elija
   const [tieneArchivo, setTieneArchivo] = useState<string>(
-    prellenado && !(prellenado.archivos && !prellenado.archivos.length && !prellenado.archivo) ? "Tengo archivo profesional" : ""
+    prellenado && !(prellenado.archivos && !prellenado.archivos.length && !prellenado.archivo)
+      ? "Tengo archivo profesional"
+      : prellenado?.medidas ? "Sólo tengo medidas" : ""
   )
   // Solicitud corta: ya trae estimado, herramienta o servicio. Lo opcional
   // (privacidad, acuerdo de confidencialidad, redes, licitación, cuenta) se pliega.
@@ -779,12 +789,12 @@ export default function FormSolicitudTaller({
           <details className="group sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-white" open={necesidad === "Producción por volumen"}>
             <summary className="cursor-pointer list-none px-4 py-3 text-sm font-bold text-[#142033]">
               <span className="text-[#C2560A] group-open:hidden">+ </span><span className="hidden text-[#C2560A] group-open:inline">− </span>
-              <T>Más detalles (opcional): acabado, tolerancia, fecha, frecuencia, presupuesto, factura</T>
+              <T>Más detalles (opcional): acabado, tolerancia, fecha, frecuencia, presupuesto</T>
             </summary>
             <div className="grid gap-4 px-4 pb-4 sm:grid-cols-2">
               <div>
                 <label className={ETIQUETA} htmlFor="acabado"><T>Acabado</T></label>
-                <select id="acabado" name="acabado" className={CAMPO} defaultValue="">
+                <select id="acabado" name="acabado" className={CAMPO} defaultValue={prellenado?.acabado && ACABADOS.includes(prellenado.acabado as (typeof ACABADOS)[number]) ? prellenado.acabado : ""}>
                   <option value="">Selecciona</option>
                   {ACABADOS.map((a) => (
                     <option key={a}>{a}</option>
@@ -808,6 +818,7 @@ export default function FormSolicitudTaller({
                   type="date"
                   lang="es-MX"
                   className={CAMPO}
+                  defaultValue={prellenado?.fecha || undefined}
                   onChange={(e) => {
                     const [a, m, d] = e.target.value.split("-")
                     setFechaTexto(a && m && d ? `${d}/${m}/${a}` : "")
@@ -861,41 +872,6 @@ export default function FormSolicitudTaller({
                 <label className={ETIQUETA} htmlFor="orden_compra"><T>Orden de compra (opcional)</T></label>
                 <input id="orden_compra" name="orden_compra" className={CAMPO} maxLength={60} placeholder="Ej. OC-2026-0154" />
               </div>
-              {!conSesion && (
-                <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3">
-                  <label className="flex items-start gap-2 text-sm text-[#40403A]">
-                    <input type="checkbox" checked={facturaInvitado} onChange={(e) => setFacturaInvitado(e.target.checked)} className="mt-1 accent-[#C2560A]" />
-                    <span>
-                      <b className="text-[#142033]"><T>Necesito factura (CFDI)</T></b>{" "}
-                      <T>La emite el taller que haga tu trabajo; así cotiza con IVA.</T>
-                    </span>
-                  </label>
-                  {facturaInvitado && (
-                    <div className="mt-2 grid gap-3 pl-6 sm:grid-cols-2">
-                      <div>
-                        <label className={ETIQUETA} htmlFor="rfc"><T>RFC (opcional)</T></label>
-                        <input id="rfc" name="rfc" className={CAMPO} maxLength={13} autoComplete="off" placeholder="XAXX010101000" />
-                      </div>
-                      <div>
-                        <label className={ETIQUETA} htmlFor="razon_social"><T>Razón social (opcional)</T></label>
-                        <input id="razon_social" name="razon_social" className={CAMPO} maxLength={160} autoComplete="organization" />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-              {conSesion && (
-                <div className="flex items-end">
-                  <label className="flex items-start gap-2 text-sm text-[#40403A]">
-                    <input type="checkbox" name="con_factura" value="1" className="mt-1 accent-[#C2560A]" />
-                    <span>
-                      <T>Necesito factura (CFDI) con los datos de</T><T>{" "}</T>
-                      <a href="/mx/user/empresa" target="_blank" className="font-semibold text-[#C2560A] underline"><T>Mi empresa</T></a>
-                      <T>. La emite el taller que haga tu trabajo.</T>
-                    </span>
-                  </label>
-                </div>
-              )}
             </div>
           </details>
         </div>
@@ -907,6 +883,42 @@ export default function FormSolicitudTaller({
           <span className={NUM}>4</span> <T>Entrega y contacto</T>
         </legend>
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          {/* Factura a la vista (ronda 5: Raúl y Luis no la encontraban dentro de "Más detalles") */}
+              {!conSesion && (
+            <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3">
+              <label className="flex items-start gap-2 text-sm text-[#40403A]">
+                <input type="checkbox" checked={facturaInvitado} onChange={(e) => setFacturaInvitado(e.target.checked)} className="mt-1 accent-[#C2560A]" />
+                <span>
+                  <b className="text-[#142033]"><T>Necesito factura (CFDI)</T></b>{" "}
+                  <T>La emite el taller que haga tu trabajo; así cotiza con IVA.</T>
+                </span>
+              </label>
+              {facturaInvitado && (
+                <div className="mt-2 grid gap-3 pl-6 sm:grid-cols-2">
+                  <div>
+                    <label className={ETIQUETA} htmlFor="rfc"><T>RFC (opcional)</T></label>
+                    <input id="rfc" name="rfc" className={CAMPO} maxLength={13} autoComplete="off" placeholder="XAXX010101000" />
+                  </div>
+                  <div>
+                    <label className={ETIQUETA} htmlFor="razon_social"><T>Razón social (opcional)</T></label>
+                    <input id="razon_social" name="razon_social" className={CAMPO} maxLength={160} autoComplete="organization" />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          {conSesion && (
+            <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3">
+              <label className="flex items-start gap-2 text-sm text-[#40403A]">
+                <input type="checkbox" name="con_factura" value="1" className="mt-1 accent-[#C2560A]" />
+                <span>
+                  <T>Necesito factura (CFDI) con los datos de</T><T>{" "}</T>
+                  <a href="/mx/user/empresa" target="_blank" className="font-semibold text-[#C2560A] underline"><T>Mi empresa</T></a>
+                  <T>. La emite el taller que haga tu trabajo.</T>
+                </span>
+              </label>
+            </div>
+          )}
           <div>
             <label className={ETIQUETA} htmlFor="cp"><T>Código postal de entrega</T></label>
             <input id="cp" name="cp" className={CAMPO} inputMode="numeric" placeholder="5 dígitos" value={cp} onChange={(e) => cambiarCp(e.target.value)} autoComplete="postal-code" />

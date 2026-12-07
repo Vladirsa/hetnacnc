@@ -396,7 +396,9 @@ export function vistaLetrero(l: Letrero) {
     curvas
       .map((k) => `M${f(k.inicio[0])} ${f(k.inicio[1])}` + k.tramos.map((t) => ("c1" in t ? `C${f(t.c1[0])} ${f(t.c1[1])} ${f(t.c2[0])} ${f(t.c2[1])} ${f(t.p[0])} ${f(t.p[1])}` : `L${f(t.p[0])} ${f(t.p[1])}`)).join("") + "Z")
       .join("")
-  const relleno: Record<string, string> = { PLACA: "#E9D6B8", GRABADO: "#142033", CORTE: "#142033" }
+  // Letras en café rojizo (antes azul marino): se leen sobre blanco, sobre la
+  // madera y también si el modo oscuro oscurece el fondo (ronda 5: Paola, Mariana).
+  const relleno: Record<string, string> = { PLACA: "#E9D6B8", GRABADO: "#8A3D06", CORTE: "#B34D07" }
   const cuerpo = l.vector.capas
     .map((k) => `<path fill="${relleno[k.nombre] || k.color}" fill-rule="evenodd" ${k.nombre === "PLACA" ? `stroke="#8A6A45" stroke-width="${f(m * 0.08)}"` : ""} d="${d(k.curvas)}"/>`)
     .join("")

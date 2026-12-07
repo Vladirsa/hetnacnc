@@ -10,6 +10,8 @@
 // caja siga saliendo; a mano se puede fijar.
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useMemo, useState } from "react"
+
+import { useCamposGuardados } from "@/lib/hetna/useFormularioGuardado"
 import dynamic from "next/dynamic"
 import { useParams } from "next/navigation"
 
@@ -324,6 +326,15 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
   const [kerf, setKerf] = useState<string>(MAQUINAS.laser.kerf)
   const [fresa, setFresa] = useState("3.175") // 1/8" en mm, fresa común para madera
   const [medidas, setMedidas] = useState<"exteriores" | "interiores">("exteriores")
+  // Lo capturado se conserva al recargar, al volver con «Atrás» y al regresar
+  // tras crear la cuenta (ronda 5: Kevin perdía las medidas de su caja)
+  useCamposGuardados(`gen:caja:${tipoInicial || "cerrada"}`, {
+    unidad: [unidad, setUnidad], ancho: [ancho, setAncho], fondo: [fondo, setFondo], alto: [alto, setAlto], espesor: [espesor, setEspesor],
+    dedo: [dedo, setDedo], dedoAuto: [dedoAuto, setDedoAuto], tipo: [tipo, setTipo], muescas: [muescas, setMuescas], altoTapa: [altoTapa, setAltoTapa],
+    perno: [perno, setPerno], columnas: [columnas, setColumnas], propAncho: [propAncho, setPropAncho], propFondo: [propFondo, setPropFondo],
+    filas: [filas, setFilas], asas: [asas, setAsas], ranura: [ranura, setRanura], maquina: [maquina, setMaquina], kerf: [kerf, setKerf],
+    fresa: [fresa, setFresa], medidas: [medidas, setMedidas],
+  })
 
   const k = FACTOR[unidad]
   const r = useMemo(
@@ -815,8 +826,11 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
       </div>
       {/* En celular el precio va aquí; en computadora, en la barra debajo de la
           vista, para no tapar los controles del diseño (Vlado, 23 nov 2026) */}
+      {/* Alto reservado: al recalcular, el precio aparecía y desaparecía y la
+          página brincaba bajo el dedo (ronda 5, Kevin) */}
+      <div className="lg:hidden min-h-[260px]">
       {listo && (
-        <div className="lg:hidden">
+        <div>
           <PrecioFabricar
             dxf={aDXF(r.piezas)}
             nombreArchivo={nombreArchivo}
@@ -827,6 +841,7 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
           />
         </div>
       )}
+      </div>
       {aviso && <Aviso tipo="error"><T>{aviso}</T></Aviso>}
     </>
   )
@@ -934,7 +949,7 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
     <Estudio3D
       llenar
       titulo="Caja con juntas de dedo"
-      subtitulo="2D Studio · láser y router"
+      subtitulo="Estudio 2D · láser y router"
       materialInicial="mdf"
       lineas
       dePie

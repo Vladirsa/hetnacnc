@@ -171,7 +171,7 @@ const PAGINAS_FIJAS: PaginaBuscada[] = [
   // Decisión del dueño (dic 2026): la factura la emite cada taller
   { titulo: "Factura (CFDI)", detalle: "La emite cada taller que te vende", href: "/contacto?tema=factura", tipo: "ayuda", extra: "factura cfdi facturacion rfc invoice" },
   { titulo: "Contacto y WhatsApp", detalle: "Habla con una persona: WhatsApp, teléfono y correo", href: "/contacto", tipo: "ayuda", extra: "whatsapp telefono contacto hablar persona asesor contact phone" },
-  { titulo: "Comprar créditos", detalle: "Créditos para las herramientas (requiere cuenta)", href: "/user/creditos", tipo: "ayuda", extra: "creditos credits" },
+  { titulo: "Comprar créditos", detalle: "Precios: 1 crédito = $5 MXN, paquetes desde $25", href: "/creditos", tipo: "ayuda", extra: "creditos credits" },
   { titulo: "Planes de la app para talleres", detalle: "Gratis, Taller, Pro e Industrial", href: "/servicios/cotizador-cnc", tipo: "herramienta", extra: "planes precios cotizador taller pricing" },
   { titulo: "Generador de cajas", detalle: "Cajas a tu medida para láser y router", href: "/disenar/cajas", tipo: "herramienta", extra: "caja generador box generator" },
   { titulo: "DXF a G-code", detalle: "Genera el G-code de tu DXF o SVG", href: "/cam/subir", tipo: "herramienta", extra: "gcode generador generator cam" },

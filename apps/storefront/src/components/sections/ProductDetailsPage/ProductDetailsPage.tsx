@@ -1,3 +1,4 @@
+import { precioPaqueteCreditos } from "@/lib/hetna/precio-credito"
 import { TS } from "@/i18n/TS"
 import { ProductGallery } from "@/components/organisms/ProductGallery/ProductGallery"
 import { ProductDetails, ProductDetallesLargos } from "@/components/organisms/ProductDetails/ProductDetails"
@@ -257,7 +258,9 @@ export const ProductDetailsPage = async ({
     const m = (metaProd.impresion as { medidas_mm?: unknown } | undefined)?.medidas_mm
     return Array.isArray(m) && m.length === 3 && m.every((x) => Number(x) > 0) ? `${m.map((x) => Math.round(Number(x))).join(" × ")} mm` : medidasProd
   })()
-  const fabricar = impresion ? (
+  // Paquetes de créditos (ronda 5): no se fabrican, sin "Fabrícalo".
+  const esPaqueteCreditos = !!precioPaqueteCreditos(prod as never)
+  const fabricar = esPaqueteCreditos ? null : impresion ? (
     <>
       <TalleresImpresion datos={impresion} locale={locale} />
       <FabricarDiseno

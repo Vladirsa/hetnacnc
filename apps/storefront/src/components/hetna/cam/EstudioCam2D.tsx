@@ -14,7 +14,7 @@
 // infra/cam/bridges/cam2d.py). Las máquinas y fresas se guardan en la cuenta
 // del cliente (lib/data/cam-maquinas) o, sin sesión, en este navegador.
 import { conPais, usePais } from "@/lib/hetna/con-pais"
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useMemo, useRef, useState } from "react"
 
 import { tomarPiezaParaCam2D } from "@/lib/generador/aLaboratorio"
@@ -208,6 +208,9 @@ const PIEZA_EJEMPLO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="200mm"
 </svg>`
 
 export function EstudioCam2D() {
+  // Ronda 5 (Sam, /us): las opciones de los menús y los aria-label no pasaban por <T>.
+  const tr = useT()
+  const enIngles = tr("Hoja de trabajo") !== "Hoja de trabajo"
   const pais = usePais()
   const [archivo, setArchivo] = useState<File | null>(null)
   // La pieza tal como viene en el archivo, y lo que se corta: sus copias acomodadas en la hoja
@@ -671,33 +674,33 @@ export function EstudioCam2D() {
     const nombreMat = MATERIALES.find((m) => m.id === material)?.nombre || material
     const filas = plan.operaciones.map((po, i) => {
       const o = ops[i]
-      const herr = o ? (o.fresa || (o.tipo === "grabado_v" ? `V ${o.angulo}° · Ø${o.diametro}` : laser ? "Láser" : `Fresa Ø${o.diametro} mm`)) : ""
+      const herr = o ? (o.fresa || (o.tipo === "grabado_v" ? `V ${o.angulo}° · Ø${o.diametro}` : laser ? tr("Láser") : `${tr("Fresa")} Ø${o.diametro} mm`)) : ""
       const t = o?.numero && atc ? ` (T${o.numero})` : ""
-      const datos = o && !laser ? [`prof. ${o.profundidad || espesor} mm`, o.rpm ? `${o.rpm} rpm` : "", o.avance ? `${o.avance} mm/min` : "", o.alivio && o.alivio !== "ninguno" ? `alivio ${o.alivio === "t" ? "en T" : "hueso"}` : "", o.pestanas && CON_PESTANAS.includes(o.tipo) ? "con pestañas" : ""].filter(Boolean).join(" · ") : o ? `${o.potencia}% · ${o.velocidad} mm/min · ${o.pasadas} pasada(s)` : ""
-      return `<tr><td>${i + 1}</td><td>${esc(NOMBRE_OP[po.tipo] || po.nombre)}</td><td>${esc(po.capa || "todas")}</td><td>${esc(herr + t)}</td><td>${esc(datos)}</td><td class="n">${po.figuras}</td><td class="n">${reloj(po.minutos)}</td></tr>`
+      const datos = o && !laser ? [`${tr("prof.")} ${o.profundidad || espesor} mm`, o.rpm ? `${o.rpm} rpm` : "", o.avance ? `${o.avance} mm/min` : "", o.alivio && o.alivio !== "ninguno" ? `${tr(o.alivio === "t" ? "alivio en T" : "alivio hueso")}` : "", o.pestanas && CON_PESTANAS.includes(o.tipo) ? tr("con pestañas") : ""].filter(Boolean).join(" · ") : o ? `${o.potencia}% · ${o.velocidad} mm/min · ${o.pasadas} ${tr("pasada(s)")}` : ""
+      return `<tr><td>${i + 1}</td><td>${esc(tr(NOMBRE_OP[po.tipo] || po.nombre))}</td><td>${esc(po.capa || tr("todas"))}</td><td>${esc(tr(herr) + t)}</td><td>${esc(datos)}</td><td class="n">${po.figuras}</td><td class="n">${reloj(po.minutos)}</td></tr>`
     }).join("")
     // cambios de herramienta en orden
     const cambios: string[] = []
     ops.forEach((o) => {
-      const h = laser ? "Láser" : o.fresa || (o.tipo === "grabado_v" ? `V ${o.angulo}° Ø${o.diametro}` : `Fresa Ø${o.diametro} mm`)
+      const h = laser ? tr("Láser") : tr(o.fresa || "") || (o.tipo === "grabado_v" ? `V ${o.angulo}° Ø${o.diametro}` : `${tr("Fresa")} Ø${o.diametro} mm`)
       if (cambios[cambios.length - 1] !== h) cambios.push(h)
     })
-    const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Hoja de trabajo · ${esc(archivo?.name || "pieza")}</title><style>
+    const html = `<!doctype html><html lang="${enIngles ? "en" : "es"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${tr("Hoja de trabajo")} · ${esc(archivo?.name || "pieza")}</title><style>
 @page{size:A4;margin:10mm}body{font:12px/1.4 Arial,sans-serif;color:#111;margin:0}h1{font-size:19px;margin:0 0 4px}h2{font-size:13px;margin:14px 0 6px;border-bottom:2px solid #C2560A}
 table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f1ece2}td.n{text-align:right;white-space:nowrap}
 .fila{display:flex;gap:14px}.fila>div{flex:1}.caja{border:1px solid #ddd;border-radius:6px;padding:8px}.check{display:inline-block;width:12px;height:12px;border:1px solid #333;margin-right:6px;vertical-align:-2px}
-svg{max-width:100%;height:auto;max-height:360px;display:block;margin:0 auto}.barra{background:#1d1d1b;color:#fff;padding:8px;text-align:center}.barra button{font:600 13px Arial;padding:6px 14px;margin-left:8px}@media print{.barra{display:none}}
-</style></head><body><div class="barra">Hoja de trabajo <button onclick="print()">Imprimir</button></div><div style="padding:10mm">
-<h1>Hoja de trabajo · ${esc(archivo?.name || "pieza")}</h1><div>${new Date().toLocaleString("es-MX")} · HETNA CAM Studio 2D</div>
-<div class="fila" style="margin-top:10px"><div class="caja"><b>Material:</b> ${esc(nombreMat)} de ${esc(espesor)} mm<br><b>Medidas del trabajo:</b> ${plan.medidas[0]} × ${plan.medidas[1]} mm<br><b>Máquina:</b> ${esc(maquina.nombre)} · ${esc(POSTS.find((p) => p.id === maquina.post)?.nombre || maquina.post)}${atc ? " · cambiador automático" : ""}</div>
-<div class="caja"><b>Tiempo estimado:</b> ${reloj(plan.tiempo_estimado_min)} min<br><b>Corte:</b> ${(plan.largo_corte_mm / 1000).toFixed(2)} m<br><b>Origen:</b> ${origen ? "esquina de abajo a la izquierda del dibujo" : "el del archivo"} · <b>Z0</b> en la cara del material</div></div>
-<h2>Vista del trabajo</h2>${dibujoSVG(dibujo, "vista")}
-<h2>Operaciones (en este orden)</h2><table><tr><th>#</th><th>Operación</th><th>Capa</th><th>Herramienta</th><th>Datos</th><th>Figuras</th><th>Tiempo</th></tr>${filas}</table>
-${!laser ? `<h2>Herramientas en orden</h2><ol>${cambios.map((c) => `<li>${esc(c)}</li>`).join("")}</ol>` : ""}
-${plan.advertencias.length ? `<h2>Avisos</h2><ul>${plan.advertencias.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
-<h2>Antes de arrancar</h2><div><span class="check"></span>Material sujeto y plano · <span class="check"></span>Cero X/Y en el origen · <span class="check"></span>Cero Z en la cara del material · <span class="check"></span>Fresa correcta y apretada · <span class="check"></span>Primera pasada en vacío o con avance reducido · <span class="check"></span>Aspiración y protección</div>
+svg{max-width:100%;height:auto;max-height:360px;display:block;margin:0 auto}.barra{background:#1d1d1b;color:#fff;padding:8px;text-align:center}.barra button{font:600 13px Arial;padding:6px 14px;margin-left:8px}@media print{.barra{display:none}}.tabla{overflow-x:auto}@media (max-width:640px){.fila{flex-direction:column}.pag{padding:12px!important}th,td{padding:3px 4px;font-size:11px}h1{font-size:16px}}
+</style></head><body><div class="barra">${tr("Hoja de trabajo")} <button onclick="print()">${tr("Imprimir")}</button></div><div class="pag" style="padding:10mm">
+<h1>${tr("Hoja de trabajo")} · ${esc(archivo?.name || "pieza")}</h1><div>${new Date().toLocaleString(enIngles ? "en-US" : "es-MX")} · HETNA CAM Studio 2D</div>
+<div class="fila" style="margin-top:10px"><div class="caja"><b>${tr("Material:")}</b> ${esc(tr(nombreMat))} · ${esc(espesor)} mm<br><b>${tr("Medidas del trabajo:")}</b> ${plan.medidas[0]} × ${plan.medidas[1]} mm<br><b>${tr("Máquina:")}</b> ${esc(tr(maquina.nombre))} · ${esc(POSTS.find((p) => p.id === maquina.post)?.nombre || maquina.post)}${atc ? ` · ${tr("cambiador automático")}` : ""}</div>
+<div class="caja"><b>${tr("Tiempo estimado:")}</b> ${reloj(plan.tiempo_estimado_min)} min<br><b>${tr("Corte:")}</b> ${(plan.largo_corte_mm / 1000).toFixed(2)} m<br><b>${tr("Origen:")}</b> ${tr(origen ? "esquina de abajo a la izquierda del dibujo" : "el del archivo")} · <b>Z0</b> ${tr("en la cara del material")}</div></div>
+<h2>${tr("Vista del trabajo")}</h2>${dibujoSVG(dibujo, "vista")}
+<h2>${tr("Operaciones (en este orden)")}</h2><div class="tabla"><table><tr><th>#</th><th>${tr("Operación")}</th><th>${tr("Capa")}</th><th>${tr("Herramienta")}</th><th>${tr("Datos")}</th><th>${tr("Figuras")}</th><th>${tr("Tiempo")}</th></tr>${filas}</table></div>
+${!laser ? `<h2>${tr("Herramientas en orden")}</h2><ol>${cambios.map((c) => `<li>${esc(c)}</li>`).join("")}</ol>` : ""}
+${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.map((a) => `<li>${esc(tr(a))}</li>`).join("")}</ul>` : ""}
+<h2>${tr("Antes de arrancar")}</h2><div>${["Material sujeto y plano", "Cero X/Y en el origen", "Cero Z en la cara del material", "Fresa correcta y apretada", "Primera pasada en vacío o con avance reducido", "Aspiración y protección"].map((c) => `<span class="check"></span>${tr(c)}`).join(" · ")}</div>
 </div></body></html>`
-    setAvisoDoc(abrirDocumento(html) ? "" : "Permite las ventanas emergentes para ver la hoja de trabajo.")
+    setAvisoDoc(abrirDocumento(html) ? "" : tr("Permite las ventanas emergentes para ver la hoja de trabajo."))
   }
   // cotizar con la tarifa del taller: el dibujo y el tiempo de máquina ya calculados
   const cotizar = () => {
@@ -741,7 +744,7 @@ ${plan.advertencias.length ? `<h2>Avisos</h2><ul>${plan.advertencias.map((a) => 
           }}
           className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[12px] border-2 border-dashed border-[#2B3648] p-4 text-center hover:border-[#C2560A] hover:bg-[#C2560A]/5"
         >
-          <span className="text-[14px] font-semibold"><T>{archivo ? `${archivo.name} (cambiar)` : "Sube tu DXF o SVG"}</T></span>
+          <span className="text-[14px] font-semibold">{archivo ? `${archivo.name} ${tr("(cambiar)")}` : tr("Sube tu DXF o SVG")}</span>
           <span className="text-[11.5px] text-[#8A97AB]"><T>Una capa por operación ayuda · no guardamos tu archivo</T></span>
           <input type="file" accept=".dxf,.svg,image/vnd.dxf,application/dxf,image/svg+xml" className="hidden" onChange={(e) => abrir(e.target.files?.[0])} />
         </label>
@@ -775,7 +778,7 @@ ${plan.advertencias.length ? `<h2>Avisos</h2><ul>${plan.advertencias.map((a) => 
         <Seccion titulo="Máquina">
           <Select valor={maquinaId} cambiar={setMaquinaId}>
             {mias.maquinas.length > 0 && (
-              <optgroup label="Mis máquinas">
+              <optgroup label={tr("Mis máquinas")}>
                 {mias.maquinas.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.nombre}
@@ -783,7 +786,7 @@ ${plan.advertencias.length ? `<h2>Avisos</h2><ul>${plan.advertencias.map((a) => 
                 ))}
               </optgroup>
             )}
-            <optgroup label="Genéricas">
+            <optgroup label={tr("Genéricas")}>
               {MAQUINAS_BASE.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.nombre}
@@ -917,7 +920,7 @@ ${plan.advertencias.length ? `<h2>Avisos</h2><ul>${plan.advertencias.map((a) => 
                     setGcode(null)
                   }}
                 >
-                  <option value="">Usar una plantilla…</option>
+                  <option value="">{tr("Usar una plantilla…")}</option>
                   {plantillas.map((t) => (
                     <option key={t.nombre} value={t.nombre}>
                       {t.nombre}
@@ -960,27 +963,27 @@ ${plan.advertencias.length ? `<h2>Avisos</h2><ul>${plan.advertencias.map((a) => 
                     value={o.tipo}
                     onChange={(e) => cambiarOp(i, { ...nuevaOp(e.target.value as TipoOp, espesor), id: o.id, capa: o.capa })}
                     className="min-w-0 flex-1 rounded-[6px] bg-transparent text-[13px] font-semibold text-white outline-none"
-                    aria-label="Tipo de operación"
+                    aria-label={tr("Tipo de operación")}
                   >
                     {catalogo.map((c) => (
                       <option key={c.id} value={c.id} className="bg-[#1C2431]">
-                        {c.nombre}
+                        {tr(c.nombre)}
                       </option>
                     ))}
                   </select>
-                  <button type="button" onClick={() => moverOp(i, -1)} disabled={i === 0} className="px-1 text-[#8A97AB] hover:text-white disabled:opacity-30" aria-label="Subir">
+                  <button type="button" onClick={() => moverOp(i, -1)} disabled={i === 0} className="px-1 text-[#8A97AB] hover:text-white disabled:opacity-30" aria-label={tr("Subir")}>
                     ↑
                   </button>
-                  <button type="button" onClick={() => moverOp(i, 1)} disabled={i === ops.length - 1} className="px-1 text-[#8A97AB] hover:text-white disabled:opacity-30" aria-label="Bajar">
+                  <button type="button" onClick={() => moverOp(i, 1)} disabled={i === ops.length - 1} className="px-1 text-[#8A97AB] hover:text-white disabled:opacity-30" aria-label={tr("Bajar")}>
                     ↓
                   </button>
-                  <button type="button" onClick={() => setOps((l) => l.filter((_, j) => j !== i))} className="px-1 text-[#F6B8AE] hover:text-white" aria-label="Quitar">
+                  <button type="button" onClick={() => setOps((l) => l.filter((_, j) => j !== i))} className="px-1 text-[#F6B8AE] hover:text-white" aria-label={tr("Quitar")}>
                     ✕
                   </button>
                 </div>
                 {info && <span className="text-[11.5px] text-[#8A97AB]"><T>{info.nota}</T></span>}
                 <Select etiqueta="Capa" valor={o.capa} cambiar={(v) => cambiarOp(i, { capa: v })}>
-                  <option value="">Todas las capas</option>
+                  <option value="">{tr("Todas las capas")}</option>
                   {capas.map((c) => (
                     <option key={c} value={c}>
                       {c}
@@ -1009,12 +1012,12 @@ ${plan.advertencias.length ? `<h2>Avisos</h2><ul>${plan.advertencias.map((a) => 
                           })
                       }}
                     >
-                      <option value="">{o.fresa ? o.fresa : o.tipo === "grabado_v" ? `V ${o.angulo}° · Ø${o.diametro}` : `Ø${o.diametro} mm`} (cambiar…)</option>
+                      <option value="">{o.fresa ? tr(o.fresa) : o.tipo === "grabado_v" ? `V ${o.angulo}° · Ø${o.diametro}` : `Ø${o.diametro} mm`} {tr("(cambiar…)")}</option>
                       {porGrupo(fresas.filter((x) => (o.tipo === "grabado_v" ? x.tipo === "v" : x.tipo !== "v" && x.tipo !== "broca"))).map(([g, lista]) => (
-                        <optgroup key={g} label={g || "Sin grupo"}>
+                        <optgroup key={g} label={tr(g || "Sin grupo")}>
                           {lista.map((x) => (
                             <option key={x.id} value={x.id}>
-                              {x.nombre}
+                              {tr(x.nombre)}
                             </option>
                           ))}
                         </optgroup>
@@ -1284,7 +1287,7 @@ ${plan.advertencias.length ? `<h2>Avisos</h2><ul>${plan.advertencias.map((a) => 
         {gcode && (
           <Seccion titulo="G-code" nota="Pruébalo primero en vacío y con avance reducido: los parámetros dependen de tu máquina.">
             <Boton tipo="primario" onClick={descargar}>
-              <T>{bajando ? "Preparando…" : `Descargar .${EXTENSION[maquina.post]}`}</T>
+              {bajando ? tr("Preparando…") : `${tr("Descargar")} .${EXTENSION[maquina.post]}`}
             </Boton>
             {negado ? (
               <CandadoCam negado={negado} oscuro regreso="/mx/cam/subir" />

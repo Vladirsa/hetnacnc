@@ -78,6 +78,12 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
   const [calculandoVivo, setCalculandoVivo] = useState(false)
   // 0 piezas daba el formulario sin precio y sin decir por qué (ronda 4, Fernando)
   const [avisoCantidad, setAvisoCantidad] = useState("")
+  // Sin archivo: qué tanto corte lleva la figura (ronda 5, Marisol: un calado costaba igual que un rectángulo)
+  const [complejidad, setComplejidad] = useState<"sencillo" | "normal" | "calado">("normal")
+  const complejidadRef = useRef(complejidad)
+  complejidadRef.current = complejidad
+  // Factura (ronda 5): viaja a la solicitud formal; la emite el taller
+  const [conFactura, setConFactura] = useState(false)
   const pausa = useRef<ReturnType<typeof setTimeout> | null>(null)
   const turno = useRef(0)
   const recalcular = useCallback(() => {
@@ -108,6 +114,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
         ...(opcion ? { [opcion.campo]: String(d.get(opcion.campo) || "") } : {}),
         cantidad,
         ...datosArchivo(ancho),
+        ...(piezaRef.current || servicio === "impresion_3d" ? {} : { complejidad: complejidadRef.current }),
         acabados: d.getAll("acabados").map(String),
       })
       if (mio !== turno.current) return // llegó una respuesta vieja
@@ -130,7 +137,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
   // borra al recibir el estimado: es un cálculo, no un envío, y al volver de la
   // solicitud formal el cliente quiere ajustar medidas o cantidad (caduca a las 2 h).
   const claveForm = `calc:${servicio}:${tituloServicio}`
-  useFormularioGuardado(claveForm, medidas, setMedidas)
+  useFormularioGuardado(claveForm, medidas, setMedidas, { scroll: true })
   useFormularioDomGuardado(claveForm, formRef, { excluir: ["ancho", "largo", "alto"], alRestaurar: () => recalcular() })
 
   // Metros de corte y volumen reales del archivo, a la escala de las medidas
@@ -214,6 +221,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
       largo,
       ...(pideAlto ? { alto } : {}),
       ...datosArchivo(ancho),
+      ...(piezaRef.current || servicio === "impresion_3d" ? {} : { complejidad }),
       ...(opcion ? { [opcion.campo]: String(formData.get(opcion.campo) || "") } : {}),
       cantidad,
       piezas_mes_estimado: piezasMes,
@@ -270,7 +278,8 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
     // Los acabados elegidos viajan a la solicitud (los talleres que los hacen la reciben primero)
     const elegidos = formRef.current ? new FormData(formRef.current).getAll("acabados").map(String) : []
     const nombres = acabados.filter((a) => elegidos.includes(a.clave)).map((a) => a.nombre)
-    if (nombres.length) q.set("nota", `Acabados: ${nombres.join(", ")}.`)
+    const nota = [nombres.length ? `Acabados: ${nombres.join(", ")}.` : "", conFactura ? "Necesito factura (CFDI)." : ""].filter(Boolean).join(" ")
+    if (nota) q.set("nota", nota)
     if (servicioSolicitud) q.set("servicio", servicioSolicitud)
     if (c?.medidas) q.set("medidas", c.medidas)
     if (c?.material) q.set("material", c.material)
@@ -285,7 +294,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
           {formatoMXN(estado.min)} – {formatoMXN(estado.max)}
         </p>
         <p className="m-0 text-[13px] text-[#6B6A63]">
-          <T>Precio aproximado, más IVA. Te mandamos este estimado a tu correo también.</T>
+          <T>Precio aproximado, sin IVA. Te mandamos este estimado a tu correo también.</T>
         </p>
         {estado.volumenAlto && (
           <div className="bg-[#FDEEE1] border border-[#F2A65A] rounded-[10px] p-4 flex flex-col gap-1.5">
@@ -339,7 +348,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
         <T>¿Prefieres WhatsApp? Escríbenos con tus medidas</T>
       </a>
 
-      <div className="flex flex-col gap-2 rounded-[10px] border border-dashed border-[#C9C4B8] bg-[#FAF9F6] p-3">
+      <div id="archivo-calculadora" className="flex flex-col gap-2 scroll-mt-24 rounded-[10px] border border-dashed border-[#C9C4B8] bg-[#FAF9F6] p-3">
         <div className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
           <T>¿Tienes el archivo de tu pieza? Súbelo para verla y tomar sus medidas (opcional)</T>
           <ElegirArchivo
@@ -423,6 +432,29 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
         {avisoCantidad && <span className="text-[12.5px] text-[#B34D07]" role="alert"><T>{avisoCantidad}</T></span>}
       </label>
 
+      {servicio !== "impresion_3d" && !pieza && (
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="text-[13.5px] font-medium text-[#1B1B18]"><T>¿Qué tanto corte lleva tu figura?</T></legend>
+          <div className="flex flex-wrap gap-2">
+            {([["sencillo", "Sencillo (sólo el contorno)"], ["normal", "Normal"], ["calado", "Calado o celosía"]] as const).map(([v, t]) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={complejidad === v}
+                onClick={() => {
+                  complejidadRef.current = v
+                  setComplejidad(v)
+                  recalcular()
+                }}
+                className={`min-h-[40px] rounded-full border px-3 py-1.5 text-[13.5px] ${complejidad === v ? "border-[#C2560A] bg-[#FDEEE1] font-bold text-[#C2560A]" : "border-[#E7E4DC] text-[#40403A]"}`}
+              >
+                <T>{t}</T>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
       <PanelPrecioVivo p={vivo} calculando={calculandoVivo} hojas={hojas} />
 
       <label className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
@@ -430,8 +462,22 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
         <input name="piezas_mes" type="number" min={0} step="1" className="border border-[#E7E4DC] rounded-[8px] px-3 py-2.5 text-[14px]" />
       </label>
 
+      {/* El precio ya salió arriba sin correo: el correo es sólo para recibirlo
+          (ronda 5, Marisol: "Tu correo" junto a "Ver mi precio" la asustó) */}
+      <div className="rounded-[10px] bg-[#F3F1EA] px-3 py-2 text-[13px] text-[#40403A]">
+        <b className="text-[#1B1B18]"><T>Tu precio sale arriba al poner las medidas, sin correo ni cuenta.</T></b>{" "}
+        <T>Deja tu correo sólo si quieres recibir el estimado y pedir precio formal a talleres.</T>
+      </div>
+
+      <label className="flex items-start gap-2 rounded-[10px] border border-[#E7E4DC] bg-[#FAF9F6] p-3 text-[13.5px] text-[#40403A]">
+        <input type="checkbox" checked={conFactura} onChange={(e) => setConFactura(e.target.checked)} className="mt-1 accent-[#C2560A]" />
+        <span>
+          <b className="text-[#142033]"><T>Necesito factura (CFDI)</T></b> <T>La emite el taller que haga tu trabajo; así cotiza con IVA.</T>
+        </span>
+      </label>
+
       <label className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
-        <T>Tu correo</T>
+        <T>Tu correo (para recibir el estimado)</T>
         <input name="email" type="email" required className="border border-[#E7E4DC] rounded-[8px] px-3 py-2.5 text-[14px]" />
       </label>
 
@@ -449,7 +495,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
         disabled={estado.paso === "cargando"}
         className="inline-flex items-center justify-center bg-[#142033] hover:bg-[#1E2E4A] disabled:opacity-60 text-white font-semibold px-5 py-3 rounded-[10px] text-[15px]"
       >
-        <T>{estado.paso === "cargando" ? "Calculando…" : vivo ? "Recibir mi estimado y pedir precio formal" : "Ver mi precio"}</T>
+        <T>{estado.paso === "cargando" ? "Enviando…" : "Recibir mi estimado por correo y pedir precio formal"}</T>
       </button>
       {/* Para quien prefiere no llenar formularios: el mensaje ya trae el servicio
           y las medidas que capturó (prueba con 20 celulares, dic 2026). */}
@@ -477,13 +523,15 @@ function PanelPrecioVivo({ p, calculando, hojas }: { p: PrecioEnVivo | null; cal
   return (
     <div className={`rounded-[12px] border border-[#F2C9A5] bg-[#FFF8F1] p-4 flex flex-col gap-3 transition-opacity ${calculando ? "opacity-60" : ""}`} aria-live="polite">
       <div>
-        <p className="m-0 text-[12px] font-semibold uppercase tracking-wide text-[#8A3D06]"><T>Precio estimado al momento</T></p>
+        <p className="m-0 text-[12px] font-semibold uppercase tracking-wide text-[#8A3D06]"><T>{calculando ? "Calculando…" : "Precio estimado al momento"}</T></p>
         <p className="m-0 text-[26px] font-extrabold text-[#1B1B18] leading-tight">
           {pesos(p.minimo)} – {pesos(p.maximo)} <span className="text-[13px] font-semibold text-[#6B6A63]">MXN <T>+ IVA</T></span>
         </p>
         <p className="m-0 text-[12.5px] text-[#6B6A63]">
-          <T>Precio típico</T> {pesos(p.recomendado)} <T>+ IVA (</T>{pesos(p.iva)}) = <b className="text-[#1B1B18]">{pesos(p.total)}</b>
+          <T>Precio típico</T> {pesos(p.recomendado)} <T>+ IVA (</T>{pesos(p.iva)}) = <b className="text-[#1B1B18]">{pesos(p.total)}</b> <T>con IVA</T>
         </p>
+        {/* Ronda 5 (Marisol): el total con IVA quedaba arriba del tope del rango y confundía */}
+        <p className="m-0 text-[11.5px] text-[#7A776E]"><T>El rango de arriba es sin IVA.</T></p>
       </div>
       <AvisoEnvioFueraMexico />
       {p.calculo.length > 0 && (
@@ -491,7 +539,17 @@ function PanelPrecioVivo({ p, calculando, hojas }: { p: PrecioEnVivo | null; cal
           <p className="m-0 text-[12.5px] font-bold text-[#1B1B18]"><T>Cómo se calcula</T></p>
           <ul className="m-0 mt-1 pl-4 text-[12.5px] text-[#40403A] list-disc flex flex-col gap-0.5">
             {p.calculo.map((l) => (
-              <li key={l}><T>{l}</T></li>
+              <li key={l}>
+                {l.includes("Sube tu archivo para medir el corte real") ? (
+                  <>
+                    <T>{l.replace(/\.?\s*Sube tu archivo para medir el corte real\.?$/, ".")}</T>{" "}
+                    {/* Ronda 5 (Marisol): era texto plano y quiso tocarlo */}
+                    <a href="#archivo-calculadora" className="font-semibold text-[#C2560A] underline"><T>Sube tu archivo para medir el corte real</T></a>
+                  </>
+                ) : (
+                  <T>{l}</T>
+                )}
+              </li>
             ))}
           </ul>
         </div>

@@ -1,3 +1,4 @@
+import { textoCostoModeloIa } from "@/lib/hetna/precio-credito"
 import { TS } from "@/i18n/TS"
 import { EstudioModeloIA, type InfoModeloIa } from "@/components/hetna/escaneos/EstudioModeloIA"
 import { PromoImagen3D } from "@/components/hetna/escaneos/PromoImagen3D"
@@ -69,6 +70,9 @@ export const EscanearPieza = async ({ locale }: { locale: string }) => {
         </div>
         <div className="rounded-[16px] border border-white/10 bg-[#12161D] p-5">
           <p className="m-0 text-[18px] font-bold"><TS>Entra para crear tu modelo</TS></p>
+          <p className="m-0 mt-2 rounded-[10px] border border-[#F07A1A]/40 bg-[#F07A1A]/10 px-3 py-2 text-[14px] font-semibold text-[#F59A4A]" data-testid="costo-ia">
+            <TS>{textoCostoModeloIa()}</TS> · <TS>1 crédito = $5 MXN</TS>
+          </p>
           <p className="m-0 mt-1.5 text-[14px] leading-relaxed text-white/60">
             <TS>Tus modelos se guardan en tu cuenta. Si no tienes, la creas en un minuto.</TS>
           </p>
