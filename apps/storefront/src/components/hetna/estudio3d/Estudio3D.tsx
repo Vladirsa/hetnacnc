@@ -646,7 +646,8 @@ export function Estudio3D({
     activa: rejilla && !dePie && verVista,
     compacto: true,
     encuadrar: false,
-    clases: { cama: "top-[4.75rem] left-3" },
+    // con la vista baja en celular (achicada o en horizontal) no cabe junto a los datos
+    clases: { cama: ["bottom-16 left-3", llenar && !completa && "max-lg:[@media(max-height:500px)]:hidden", llenar && !completa && vistaChica && "max-lg:hidden"].filter(Boolean).join(" ") },
   })
 
   const ponerVista = useCallback((v: Vista) => {
