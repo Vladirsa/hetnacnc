@@ -21,6 +21,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js"
 
 import { type TramoColor, coloresPorVertice } from "@/lib/generador/colores-vista"
+import { useMesaEscena } from "./MesaEscena"
 
 type Unidad = "mm" | "in"
 type Modo = "color" | "blanco" | "gris" | "normales" | "malla"
@@ -194,6 +195,8 @@ export function Estudio3D({
     rejilla?: THREE.GridHelper
     cajaAyuda?: THREE.Box3Helper
     distancia?: number
+    escena?: THREE.Scene
+    objeto?: THREE.Object3D
   }>({})
 
   const dePieRef = useRef(dePie)
@@ -326,7 +329,7 @@ export function Estudio3D({
       camara.updateProjectionMatrix()
       controles.target.set(0, tam.y / 2, 0)
 
-      Object.assign(estado.current, { renderer, camara, controles, rejilla: grid, cajaAyuda, distancia, luces: { luz, hemi }, ...extra })
+      Object.assign(estado.current, { renderer, camara, controles, rejilla: grid, cajaAyuda, distancia, luces: { luz, hemi }, escena: scene, ...extra })
       const previa = vistaPrevia.current
       if (previa) {
         camara.position.copy(controles.target).add(previa.dir.clone().multiplyScalar(distancia * previa.zoom))
@@ -401,7 +404,7 @@ export function Estudio3D({
       // ancho × fondo × alto (Y es arriba en la escena)
       setDatos({ x: tam.x, y: tam.z, z: tam.y, triangulos: n / 3, vertices: n })
       setConTextura(false)
-      encuadrar(tam, geo.boundingBox!, { material: mat, malla, piezas: [{ mesh: malla, original: mat }] })
+      encuadrar(tam, geo.boundingBox!, { material: mat, malla, objeto: malla, piezas: [{ mesh: malla, original: mat }] })
     }
 
     // Modelo GLB con sus materiales y texturas (Y ya es arriba)
@@ -427,7 +430,7 @@ export function Estudio3D({
       })
       setDatos({ x: tam.x, y: tam.z, z: tam.y, triangulos: tri, vertices: ver })
       setConTextura(true)
-      encuadrar(tam, cajaFinal, { piezas })
+      encuadrar(tam, cajaFinal, { piezas, objeto: obj })
     }
 
     if (!(tris && tris.length >= 9) && !urlGlb && !urlStl) {
@@ -582,7 +585,8 @@ export function Estudio3D({
 
   useEffect(() => {
     const { rejilla: g, cajaAyuda } = estado.current
-    if (g) g.visible = rejilla
+    // la rejilla simple sólo sin la mesa de trabajo (piezas de pie, como letreros)
+    if (g) g.visible = rejilla && !!dePie
     if (cajaAyuda) cajaAyuda.visible = medidas
   }, [rejilla, medidas, version])
 
@@ -604,6 +608,21 @@ export function Estudio3D({
     document.addEventListener("fullscreenchange", onCambio)
     return () => document.removeEventListener("fullscreenchange", onCambio)
   }, [])
+
+  // la pieza sobre la cama de la máquina (con "Rejilla"); los letreros de pie llevan la rejilla simple
+  const { overlay: mesa } = useMesaEscena({
+    visor: () => {
+      const e = estado.current
+      return e.escena && e.camara && e.controles ? { scene: e.escena, camera: e.camara, controls: e.controles, redibujar: () => (sucio.current = true) } : null
+    },
+    objeto: () => estado.current.objeto ?? null,
+    clave: version,
+    oscuro: true,
+    activa: rejilla && !dePie && verVista,
+    compacto: true,
+    encuadrar: false,
+    clases: { cama: "top-[4.75rem] left-3" },
+  })
 
   const ponerVista = useCallback((v: Vista) => {
     const { camara, controles, distancia } = estado.current
@@ -774,6 +793,7 @@ export function Estudio3D({
 
         <div className={`relative ${pestana === "vista" ? "" : "hidden"} ${completa ? "flex-1" : llenar ? "h-[34vh] lg:h-auto lg:flex-1" : "h-[420px] lg:h-[560px]"}`}>
           <div ref={contRef} className="absolute inset-0" />
+          {mesa}
           {cargando && (
             <div className="absolute inset-0 flex items-center justify-center text-[14px] text-[#8A97AB]"><T>Cargando la pieza…</T></div>
           )}

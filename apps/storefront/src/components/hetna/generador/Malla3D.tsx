@@ -53,7 +53,7 @@ export default function Malla3D({
   colores,
   mesa = true,
 }: {
-  tris: number[]
+  tris: ArrayLike<number>
   alto?: number
   oscuro?: boolean
   color?: number
@@ -252,7 +252,7 @@ export default function Malla3D({
     : "bg-white/90 text-[#142033] hover:bg-white border-[#E2DED4]"
 
   return (
-    <div style={alto ? { height: alto } : undefined} className="relative w-full h-full min-h-[260px] rounded-[12px] overflow-hidden">
+    <div style={alto ? { height: alto } : undefined} className={`relative w-full rounded-[12px] overflow-hidden ${alto ? "" : "h-full min-h-[260px]"}`}>
       <div ref={ref} className="absolute inset-0 cursor-grab active:cursor-grabbing" />
       {mesa && info && (
         <>
@@ -267,7 +267,8 @@ export default function Malla3D({
               ))}
             </select>
           </label>
-          <div className="absolute top-12 right-2 z-10 flex flex-col gap-1" role="group" aria-label={t("Vistas")}>
+          {/* en visores bajos (vista previa del cotizador, 220–260 px) las vistas van en fila */}
+          <div className={`absolute top-12 right-2 z-10 flex gap-1 ${alto && alto < 320 ? "flex-row" : "flex-col"}`} role="group" aria-label={t("Vistas")}>
             {VISTAS.map(([v, nombre]) => (
               <button key={v} type="button" onClick={() => verRef.current(v)} className={`rounded-[7px] border px-2 py-1 text-[11.5px] font-semibold ${boton}`}>
                 <T>{nombre}</T>
