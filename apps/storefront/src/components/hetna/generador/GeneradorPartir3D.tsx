@@ -11,6 +11,7 @@ import { useParams } from "next/navigation"
 import { leerOBJ, leerSTL, mallaSTL, medidasMalla, type Malla } from "@/lib/generador/vectores"
 import { EjemplosPartir } from "./EjemplosPartir"
 import { mandarArchivosAFabricar, mandarPaqueteACotizador } from "@/lib/generador/aCotizador"
+import { camaGuardada, ponerCamaPropia } from "@/lib/hetna/cama-elegida"
 import { OPCIONES_BASE, cabe, cortesParaCama, partir, type Corte, type Eje, type Resultado, type TipoConector } from "@/lib/generador/partir3d"
 
 const Vista = dynamic(() => import("./Partir3DVista"), { ssr: false, loading: () => <div className="w-full h-[460px] rounded-[12px] bg-[#0F151E]" /> })
@@ -78,6 +79,15 @@ export function GeneradorPartir3D() {
   const [cargando, setCargando] = useState("")
   const [impresora, setImpresora] = useState(0)
   const [cama, setCama] = useState(["220", "220", "250"])
+  // la impresora que ya eligió (aquí o en otro visor) se carga al abrir; la que elija aquí queda
+  // como "Tu máquina" en todos los visores 2D y 3D
+  useEffect(() => {
+    const p = camaGuardada().propia
+    if (!p) return
+    const i = IMPRESORAS.findIndex((m) => m.cama[0] === p.x && m.cama[1] === p.y && m.cama[2] === p.z)
+    setImpresora(i >= 0 ? i : IMPRESORAS.length)
+    setCama([p.x, p.y, p.z].map(String))
+  }, [])
   const [cortes, setCortes] = useState<Corte[]>([])
   const [conector, setConector] = useState<TipoConector>("pernos")
   const [diametro, setDiametro] = useState("5")
@@ -182,6 +192,7 @@ export function GeneradorPartir3D() {
     if (i < IMPRESORAS.length) {
       const c = IMPRESORAS[i].cama
       setCama(c.map(String))
+      ponerCamaPropia(...c)
       repartir(c)
     }
   }
@@ -306,7 +317,13 @@ export function GeneradorPartir3D() {
                   <option value={IMPRESORAS.length}>Otra (escribe la medida)</option>
                 </select>
                 <div className="grid grid-cols-3 gap-2">
-                  {EJES.map((e, i) => <Numero key={e} etiqueta={`Cama ${e}`} valor={cama[i]} cambiar={(v) => { setImpresora(IMPRESORAS.length); setCama((c) => c.map((x, j) => (j === i ? v : x))) }} />)}
+                  {EJES.map((e, i) => <Numero key={e} etiqueta={`Cama ${e}`} valor={cama[i]} cambiar={(v) => {
+                        setImpresora(IMPRESORAS.length)
+                        const nueva = cama.map((x, j) => (j === i ? v : x))
+                        setCama(nueva)
+                        const [cx, cy, cz] = nueva.map(numero)
+                        ponerCamaPropia(cx, cy, cz)
+                      }} />)}
                 </div>
                 <button type="button" disabled={!camaOk} onClick={() => repartir()} className="self-start text-[13px] font-semibold text-[#C2560A] hover:underline disabled:opacity-50">
                   <T>Repartir cortes para esta cama</T>

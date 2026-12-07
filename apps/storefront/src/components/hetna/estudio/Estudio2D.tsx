@@ -26,6 +26,9 @@ import { capaFinal } from "@/lib/generador/capas"
 import { BotonesCam } from "@/components/hetna/generador/BotonesCam"
 import { useTemaClaro, useTinta } from "@/lib/hetna/tema-estudio"
 import { ReglaMm } from "@/components/hetna/estudio/ReglaMm"
+import { SelectorCama } from "@/components/hetna/estudio3d/SelectorCama"
+import { cabePlano, camasDe, useCamaElegida } from "@/lib/hetna/cama-elegida"
+import { CAMAS } from "@/lib/hetna/mesa-3d"
 
 // marcar: línea de guía que se raya (no se corta), p. ej. dónde va la capa de arriba en el mapa topográfico
 const COLORES: Record<string, string> = { corte: "#FF7A2E", grabado: "#5FA8F5", interior: "#FFB067", doblez: "#5FA8F5", marcar: "#9BE3B8", hoja: "#3A4658", guia: "#3A4658", texto: "#9BE3B8" }
@@ -291,6 +294,16 @@ export function Estudio2D({
 
   const ancho = medidas ? medidas.x1 - medidas.x0 : 0
   const alto = medidas ? medidas.y1 - medidas.y0 : 0
+  // ¿cabe en la cama? (la misma cama elegida en todos los visores; en automático, láser o CNC,
+  // que es donde se cortan los dibujos planos)
+  const elegida = useCamaElegida()
+  const cama2D = useMemo(() => {
+    if (!medidas) return null
+    const planas = CAMAS.filter((c) => c.id === "laser" || c.id === "cnc")
+    const auto = planas.find((c) => cabePlano(c, ancho, alto)) ?? planas[planas.length - 1]
+    const cama = elegida.id === "auto" ? auto : camasDe(elegida).find((c) => c.id === elegida.id) ?? auto
+    return { auto, cabe: cabePlano(cama, ancho, alto) }
+  }, [medidas, ancho, alto, elegida])
 
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0D1015] text-white lg:flex-row">
@@ -506,6 +519,11 @@ export function Estudio2D({
             <span>
               <T>Medidas:</T> <b className="text-white">{Math.round(ancho * 10) / 10} × {Math.round(alto * 10) / 10} <T>mm</T></b>
             </span>
+          )}
+          {cama2D && (
+            <SelectorCama elegida={elegida} auto={cama2D.auto} className="text-[12.5px] text-[#8A97AB] [&_select]:text-white">
+              <b className={cama2D.cabe ? "text-[#30A46C]" : "text-[#E5484D]"}><T>{cama2D.cabe ? "Cabe" : "No cabe"}</T></b>
+            </SelectorCama>
           )}
           {paraExportar && (
             <span>
