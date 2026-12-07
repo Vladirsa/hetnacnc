@@ -589,3 +589,140 @@ export function armarEsfera(marco: MarcoEsfera, nombre: NombreEsfera | null, dx 
     faltan: nombre?.faltan ?? [],
   }
 }
+
+// ---------- acomodo en la hoja (7 dic 2026) ----------
+// Las esferas se acomodan lo más pegadas posible: misma separación entre todas
+// las piezas (el corte del láser o la fresa más lo que pida el cliente) y margen
+// en la orilla. Se prueban tres acomodos y se queda el que mete más por hoja:
+//   - rejilla: filas y columnas parejas;
+//   - escalonado: cada fila recorrida media esfera; la argolla entra en el hueco
+//     entre las dos bolas de arriba;
+//   - alternado: además, las filas nones van de cabeza (argolla hacia abajo).
+// La silueta es exacta (bola, tapa y argolla como círculos y rectángulo), así la
+// separación mínima se cumple de verdad, no por la caja que envuelve la pieza.
+
+type Prim = { c?: [number, number, number]; r?: [number, number, number, number] } // círculo (cx, cy, radio) o rectángulo (x0, y0, x1, y1)
+
+/** Silueta de una esfera en coordenadas de la hoja (Y hacia arriba), esquina de abajo a la izquierda en (dx, dy). */
+function silueta(M: ReturnType<typeof medidasEsfera>, dx: number, dy: number, deCabeza: boolean): Prim[] {
+  const { R, capW, capY0, capY1, ringR, ringY, alto } = M
+  // de coordenadas internas (Y hacia abajo, centro de la bola en 0,0) a la hoja
+  const X = (x: number) => (deCabeza ? R - x : R + x) + dx
+  const Y = (y: number) => (deCabeza ? alto - R + y : R - y) + dy
+  const ya = Y(capY0)
+  const yb = Y(capY1)
+  return [
+    { c: [X(0), Y(0), R] },
+    { c: [X(0), Y(ringY), ringR] },
+    { r: [X(-capW / 2), Math.min(ya, yb), X(capW / 2), Math.max(ya, yb)] },
+  ]
+}
+
+const dRect = (px: number, py: number, r: [number, number, number, number]) => Math.hypot(Math.max(r[0] - px, 0, px - r[2]), Math.max(r[1] - py, 0, py - r[3]))
+function distPrim(a: Prim, b: Prim): number {
+  if (a.c && b.c) return Math.hypot(a.c[0] - b.c[0], a.c[1] - b.c[1]) - a.c[2] - b.c[2]
+  if (a.c && b.r) return dRect(a.c[0], a.c[1], b.r) - a.c[2]
+  if (a.r && b.c) return dRect(b.c[0], b.c[1], a.r) - b.c[2]
+  const r = a.r!, s = b.r!
+  return Math.hypot(Math.max(s[0] - r[2], 0, r[0] - s[2]), Math.max(s[1] - r[3], 0, r[1] - s[3]))
+}
+const distSiluetas = (a: Prim[], b: Prim[]) => {
+  let m = Infinity
+  for (const p of a) for (const q of b) m = Math.min(m, distPrim(p, q))
+  return m
+}
+
+export type PatronEsferas = { id: "rejilla" | "escalonado" | "alternado"; nombre: string; px: number; desfase: number; cabeza: boolean; py: number }
+
+/** Paso entre columnas y filas de cada acomodo para una separación dada. */
+export function patronesEsferas(M: ReturnType<typeof medidasEsfera>, sep: number): PatronEsferas[] {
+  const px = M.ancho + sep
+  const base: Omit<PatronEsferas, "py">[] = [
+    { id: "rejilla", nombre: "Rejilla", px, desfase: 0, cabeza: false },
+    { id: "escalonado", nombre: "Escalonado", px, desfase: px / 2, cabeza: false },
+    { id: "alternado", nombre: "Alternado (filas de cabeza)", px, desfase: px / 2, cabeza: true },
+  ]
+  return base.map((b) => {
+    const cabezaDe = (fila: number) => b.cabeza && fila % 2 === 1
+    const offDe = (fila: number) => (fila % 2 ? b.desfase : 0)
+    const cabe = (py: number) => {
+      for (const f of [0, 1]) {
+        const a = silueta(M, offDe(f), 0, cabezaDe(f))
+        for (let k = -2; k <= 2; k++) {
+          if (distSiluetas(a, silueta(M, offDe(f + 1) + k * px, py, cabezaDe(f + 1))) < sep - 1e-6) return false
+          if (distSiluetas(a, silueta(M, offDe(f) + k * px, 2 * py, cabezaDe(f))) < sep - 1e-6) return false
+        }
+      }
+      return true
+    }
+    let lo = 0
+    let hi = M.alto + M.ancho + sep
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) / 2
+      if (cabe(mid)) hi = mid
+      else lo = mid
+    }
+    return { ...b, py: Math.ceil(hi * 100) / 100 }
+  })
+}
+
+export type HojaEsferas = { ancho: number; alto: number; margen: number }
+export type PosEsfera = { hoja: number; x: number; y: number; deCabeza: boolean }
+export type AcomodoEsferas = { patron: PatronEsferas; porHoja: number; hojas: number; pos: PosEsfera[]; usoAncho: number; usoAlto: number }
+
+/** Posiciones de cada fila de un patrón dentro de un área (sin margen). */
+function lugares(M: ReturnType<typeof medidasEsfera>, p: PatronEsferas, W: number, H: number, max: number) {
+  const out: { x: number; y: number; deCabeza: boolean }[] = []
+  for (let f = 0; out.length < max; f++) {
+    const y = f * p.py
+    if (y + M.alto > H + 1e-6) break
+    const off = f % 2 ? p.desfase : 0
+    for (let x = off; x + M.ancho <= W + 1e-6 && out.length < max; x += p.px) out.push({ x, y, deCabeza: p.cabeza && f % 2 === 1 })
+    if (f > 10000) break
+  }
+  return out
+}
+
+/**
+ * Acomoda n esferas. Con hoja: llena cada hoja con el patrón que mete más y
+ * pasa a la siguiente. Sin hoja (ancho o alto en 0): un bloque casi cuadrado.
+ */
+export function acomodarEsferas(M: ReturnType<typeof medidasEsfera>, n: number, sep: number, hoja: HojaEsferas | null): AcomodoEsferas | { error: string } {
+  const patrones = patronesEsferas(M, sep)
+  if (!hoja || !(hoja.ancho > 0) || !(hoja.alto > 0)) {
+    // bloque casi cuadrado: columnas según la raíz y el patrón más compacto en área
+    const cols = Math.max(1, Math.ceil(Math.sqrt(n * (M.alto / M.ancho))))
+    let mejor: AcomodoEsferas | null = null
+    for (const p of patrones) {
+      const W = (cols - 1) * p.px + M.ancho + p.desfase
+      const pos = lugares(M, p, W, Infinity, n).map((l) => ({ ...l, hoja: 0 }))
+      const usoAlto = Math.max(...pos.map((q) => q.y)) + M.alto
+      const a: AcomodoEsferas = { patron: p, porHoja: n, hojas: 1, pos, usoAncho: W, usoAlto }
+      if (!mejor || a.usoAncho * a.usoAlto < mejor.usoAncho * mejor.usoAlto - 1) mejor = a
+    }
+    return mejor!
+  }
+  const W = hoja.ancho - 2 * hoja.margen
+  const H = hoja.alto - 2 * hoja.margen
+  if (W < M.ancho || H < M.alto) return { error: `La esfera (${Math.round(M.ancho)} × ${Math.round(M.alto)} mm) no cabe en la hoja con ese margen.` }
+  let mejor: { p: PatronEsferas; l: ReturnType<typeof lugares> } | null = null
+  for (const p of patrones) {
+    const l = lugares(M, p, W, H, 100000)
+    if (!mejor || l.length > mejor.l.length) mejor = { p, l }
+  }
+  const porHoja = mejor!.l.length
+  const hojas = Math.max(1, Math.ceil(n / porHoja))
+  const pos: PosEsfera[] = []
+  for (let i = 0; i < n; i++) {
+    const l = mejor!.l[i % porHoja]
+    pos.push({ hoja: Math.floor(i / porHoja), x: l.x + hoja.margen, y: l.y + hoja.margen, deCabeza: l.deCabeza })
+  }
+  return { patron: mejor!.p, porHoja, hojas, pos, usoAncho: hoja.ancho, usoAlto: hoja.alto }
+}
+
+/** Esfera girada 180° (argolla hacia abajo) con la misma esquina de abajo a la izquierda. */
+export function armarEsferaDeCabeza(marco: MarcoEsfera, nombre: NombreEsfera | null, dx = 0, dy = 0): Esfera {
+  const e = armarEsfera(marco, nombre, 0, 0)
+  const { ancho, alto } = marco.medidas
+  return { ...e, trazos: e.trazos.map((t) => ({ ...t, pts: t.pts.map(([x, y]) => [ancho - x + dx, alto - y + dy] as P) })) }
+}

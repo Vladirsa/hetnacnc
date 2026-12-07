@@ -2,13 +2,26 @@
 
 // Esferas navideñas con nombre (2D Studio, Decoración): una esfera de una
 // sola pieza por cada nombre, lista para corte láser, plotter o impresión.
+// 7 dic 2026: nombres sin límite, copias por nombre y acomodo en la hoja lo más
+// pegado posible (rejilla, escalonado o alternado) con la separación que pida
+// el cliente; si no caben en una hoja, siguen en otra.
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useDeferredValue, useEffect, useMemo, useState } from "react"
 import dynamic from "next/dynamic"
 
 import { CampoNum, Opciones, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
 import { Estudio2D } from "@/components/hetna/estudio/Estudio2D"
-import { type DisenoEsfera, DISENOS_ESFERA, armarEsfera, marcoEsfera, nombreEsfera, resolucionEsfera } from "@/lib/generador/esferas"
+import {
+  type DisenoEsfera,
+  type NombreEsfera,
+  DISENOS_ESFERA,
+  acomodarEsferas,
+  armarEsfera,
+  armarEsferaDeCabeza,
+  marcoEsfera,
+  nombreEsfera,
+  resolucionEsfera,
+} from "@/lib/generador/esferas"
 import { FUENTES } from "@/lib/generador/fuentes"
 import { type Trazo, dibujo } from "@/lib/generador/geo2d"
 import { type Dibujo, mallaSTL } from "@/lib/generador/vectores"
@@ -43,7 +56,18 @@ function descargarArchivo(nombre: string, datos: BlobPart, tipo: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-const MAX_NOMBRES = 12
+// Hojas de material comunes (ancho × alto en mm); "sin hoja" acomoda en un bloque
+const HOJAS = [
+  { id: "sin", nombre: "Sin hoja (bloque)", ancho: 0, alto: 0 },
+  { id: "600x400", nombre: "Láser 600 × 400", ancho: 600, alto: 400 },
+  { id: "900x600", nombre: "Láser 900 × 600", ancho: 900, alto: 600 },
+  { id: "1300x900", nombre: "Láser 1300 × 900", ancho: 1300, alto: 900 },
+  { id: "1220x610", nombre: "Media hoja 1220 × 610", ancho: 1220, alto: 610 },
+  { id: "2440x1220", nombre: "Hoja completa 2440 × 1220", ancho: 2440, alto: 1220 },
+  { id: "otra", nombre: "Otra medida", ancho: 0, alto: 0 },
+] as const
+// separación entre hojas en el dibujo (sólo para verlas, no se corta)
+const ENTRE_HOJAS = 40
 // tipografías que funcionan bien en la banda (las de esténcil y las muy delgadas no)
 const LETRAS = FUENTES.filter((f) => f.grupo !== "Esténcil" && !["great-vibes", "sacramento"].includes(f.id))
 
@@ -55,6 +79,12 @@ export function GeneradorEsferas({ cabecera }: { cabecera?: React.ReactNode }) {
   const [ancho, setAncho] = useState("75")
   const [grosor, setGrosor] = useState("3")
   const [material, setMaterial] = useState<(typeof MATERIALES)[number]["id"]>("abedul")
+  const [copias, setCopias] = useState("1")
+  const [hojaId, setHojaId] = useState<(typeof HOJAS)[number]["id"]>("600x400")
+  const [hojaAncho, setHojaAncho] = useState("600")
+  const [hojaAlto, setHojaAlto] = useState("400")
+  const [separacion, setSeparacion] = useState("3")
+  const [margen, setMargen] = useState("5")
   const [ver3D, setVer3D] = useState(false)
   const [tris, setTris] = useState<number[] | null>(null)
   const [aviso3D, setAviso3D] = useState("")
@@ -64,45 +94,77 @@ export function GeneradorEsferas({ cabecera }: { cabecera?: React.ReactNode }) {
 
   const D = Math.max(40, Math.min(300, numero(ancho) || 75))
   const px = resolucionEsfera(D)
-  // la lista de nombres se procesa sin trabar la escritura
+  // la lista de nombres se procesa sin trabar la escritura (sin límite de nombres)
   const lista = useDeferredValue(
     nombres
       .split("\n")
       .map((n) => n.trim())
       .filter(Boolean)
-      .slice(0, MAX_NOMBRES)
       .map((n) => (mayusculas && !cursiva ? n.toLocaleUpperCase("es-MX") : n)),
   )
   const clave = lista.join("\n")
-  const sobran = nombres.split("\n").filter((n) => n.trim()).length > MAX_NOMBRES
+  const nCopias = Math.max(1, Math.min(500, Math.round(numero(copias) || 1)))
+  const num0 = (v: string, def: number) => (Number.isFinite(numero(v)) ? numero(v) : def)
+  const sep = Math.max(0, Math.min(50, num0(separacion, 3)))
+  const mar = Math.max(0, Math.min(100, num0(margen, 5)))
+  const hojaSel = HOJAS.find((h) => h.id === hojaId) || HOJAS[1]
+  const hoja =
+    hojaSel.id === "sin"
+      ? null
+      : hojaSel.id === "otra"
+        ? { ancho: Math.max(0, numero(hojaAncho) || 0), alto: Math.max(0, numero(hojaAlto) || 0), margen: mar }
+        : { ancho: hojaSel.ancho, alto: hojaSel.alto, margen: mar }
 
   const marco = useMemo(() => marcoEsfera(diseno, D, px), [diseno, D, px])
+  // cada nombre se calcula una sola vez aunque se repita o se agreguen más
+  const cacheNombres = useMemo(() => new Map<string, NombreEsfera | null>(), [fuente, diseno, D, px, cursiva])
+  const hojaClave = hoja ? `${hoja.ancho}x${hoja.alto}m${hoja.margen}` : "sin"
   const r = useMemo(() => {
     const avisos: string[] = []
-    if (!fuente) return { d: null, avisos, n: 0, alto: marco.medidas.alto, soportes: 0 }
-    const nombresOk = clave ? clave.split("\n") : [""]
-    const cols = Math.max(1, Math.ceil(Math.sqrt(nombresOk.length)))
-    const sep = 6
+    const vacio = { d: null, avisos, n: 0, alto: marco.medidas.alto, soportes: 0, porHoja: 0, hojas: 0, patron: "" }
+    if (!fuente) return vacio
+    const unicos = clave ? clave.split("\n") : [""]
+    const nombresOk = unicos.flatMap((nom) => Array.from({ length: nCopias }, () => nom))
+    const ac = acomodarEsferas(marco.medidas, nombresOk.length, sep, hoja)
+    if ("error" in ac) return { ...vacio, avisos: [ac.error] }
     const trazos: Trazo[] = []
     let soportes = 0
-    const angostos: string[] = []
+    const angostos = new Set<string>()
     const faltan = new Set<string>()
+    const paso = (hoja?.ancho || 0) + ENTRE_HOJAS
+    // contorno de cada hoja (capa "hoja": se ve pero no se corta ni se exporta)
+    if (hoja) for (let h = 0; h < ac.hojas; h++) trazos.push({ pts: [[h * paso, 0], [h * paso + hoja.ancho, 0], [h * paso + hoja.ancho, hoja.alto], [h * paso, hoja.alto]], cerrado: true, capa: "hoja" } as Trazo)
     nombresOk.forEach((nom, i) => {
-      const n = nom ? nombreEsfera(fuente, nom, { diseno, diametro: D, cursiva }, px) : null
-      const fila = Math.floor(i / cols)
-      const col = i % cols
-      const e = armarEsfera(marco, n, col * (marco.medidas.ancho + sep), -fila * (marco.medidas.alto + sep))
+      let n = cacheNombres.get(nom)
+      if (n === undefined) {
+        n = nom ? nombreEsfera(fuente, nom, { diseno, diametro: D, cursiva }, px) : null
+        cacheNombres.set(nom, n)
+      }
+      const q = ac.pos[i]
+      const dx = q.x + q.hoja * paso
+      const e = q.deCabeza ? armarEsferaDeCabeza(marco, n, dx, q.y) : armarEsfera(marco, n, dx, q.y)
       trazos.push(...e.trazos)
       soportes += e.soportes
-      if (e.compresion < 0.55) angostos.push(nom)
+      if (e.compresion < 0.55) angostos.add(nom)
       e.faltan.forEach((c) => faltan.add(c))
     })
-    if (angostos.length)
-      avisos.push(`${angostos.join(", ")}: el nombre es largo y las letras quedan muy angostas. Usa una letra más angosta (Bebas Neue, Anton, Oswald) o una esfera más grande.`)
+    if (angostos.size)
+      avisos.push(`${[...angostos].join(", ")}: el nombre es largo y las letras quedan muy angostas. Usa una letra más angosta (Bebas Neue, Anton, Oswald) o una esfera más grande.`)
     if (faltan.size) avisos.push(`La tipografía no tiene: ${[...faltan].join(" ")}. Elige otra o quita esos caracteres.`)
     if (D < 60) avisos.push("En esferas de menos de 60 mm las paredes quedan delgadas: córtalas en MDF o acrílico de 3 mm como máximo.")
-    return { d: dibujo(trazos), avisos, n: nombresOk.filter(Boolean).length, alto: marco.medidas.alto, soportes }
-  }, [fuente, clave, diseno, D, px, cursiva, marco])
+    if (nombresOk.length > 150) avisos.push("Son muchas esferas: la vista puede tardar unos segundos en actualizarse.")
+    return {
+      d: dibujo(trazos),
+      avisos,
+      n: nombresOk.filter(Boolean).length,
+      alto: marco.medidas.alto,
+      soportes,
+      porHoja: hoja ? ac.porHoja : 0,
+      hojas: hoja ? ac.hojas : 0,
+      patron: ac.patron.nombre,
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fuente, clave, nCopias, sep, hojaClave, diseno, D, px, cursiva, marco, cacheNombres])
 
   const G = Math.max(1, Math.min(20, numero(grosor) || 3))
   useEffect(() => {
@@ -134,17 +196,54 @@ export function GeneradorEsferas({ cabecera }: { cabecera?: React.ReactNode }) {
       <Seccion titulo="Diseño">
         <Opciones opciones={DISENOS_ESFERA} valor={diseno} cambiar={setDiseno} columnas={4} />
       </Seccion>
-      <Seccion titulo={`Nombres (uno por renglón, hasta ${MAX_NOMBRES})`}>
+      <Seccion titulo="Nombres (uno por renglón, sin límite)">
         <textarea
           value={nombres}
           onChange={(e) => setNombres(e.target.value)}
-          rows={4}
-          maxLength={400}
+          rows={5}
+          maxLength={50000}
           placeholder={"Sofía\nMateo\nAbuela"}
           className="w-full resize-y rounded-[8px] bg-[#1C2431] px-3 py-2.5 text-[15px] font-semibold text-white outline-none placeholder:text-[#5B6880] focus:ring-1 focus:ring-[#C2560A]"
         />
         <span className="text-[12px] text-[#8A97AB]"><T>Cada nombre sale en su propia esfera, todas en el mismo archivo.</T></span>
-        {sobran && <span className="text-[12px] text-[#F6B8AE]"><T>Sólo se usan los primeros</T> {MAX_NOMBRES} <T>nombres.</T></span>}
+        <CampoNum etiqueta="Copias de cada nombre" valor={copias} cambiar={setCopias} />
+      </Seccion>
+      <Seccion titulo="Hoja y acomodo">
+        <select
+          value={hojaId}
+          onChange={(e) => setHojaId(e.target.value as typeof hojaId)}
+          className="w-full rounded-[8px] bg-[#1C2431] px-3 py-2.5 text-[14px] text-white outline-none focus:ring-1 focus:ring-[#C2560A]"
+        >
+          {HOJAS.map((h) => (
+            <option key={h.id} value={h.id}>
+              {h.nombre}
+            </option>
+          ))}
+        </select>
+        {hojaId === "otra" && (
+          <div className="grid grid-cols-2 gap-2">
+            <CampoNum etiqueta="Ancho de la hoja" valor={hojaAncho} cambiar={setHojaAncho} sufijo="mm" />
+            <CampoNum etiqueta="Alto de la hoja" valor={hojaAlto} cambiar={setHojaAlto} sufijo="mm" />
+          </div>
+        )}
+        <div className="grid grid-cols-2 gap-2">
+          <CampoNum etiqueta="Separación entre piezas" valor={separacion} cambiar={setSeparacion} sufijo="mm" />
+          {hojaId !== "sin" && <CampoNum etiqueta="Margen de la orilla" valor={margen} cambiar={setMargen} sufijo="mm" />}
+        </div>
+        <span className="text-[12px] text-[#8A97AB]">
+          <T>Se acomodan lo más pegadas posible, con esa separación entre todas (pon al menos el grosor del corte de tu láser o el diámetro de tu fresa).</T>
+        </span>
+        {r.patron && (
+          <span className="text-[12px] font-semibold text-[#C9D2E0]">
+            <T>Acomodo:</T> <T>{r.patron}</T>
+            {r.porHoja > 0 && (
+              <>
+                {" · "}
+                {r.porHoja} <T>por hoja</T> · {r.hojas} {r.hojas === 1 ? <T>hoja</T> : <T>hojas</T>}
+              </>
+            )}
+          </span>
+        )}
       </Seccion>
       <Seccion titulo="Letra">
         <select
@@ -276,6 +375,7 @@ export function GeneradorEsferas({ cabecera }: { cabecera?: React.ReactNode }) {
       datos={[
         ["Medida de cada esfera", `${Math.round(D)} × ${Math.round(r.alto)} mm`],
         ["Esferas", String(r.n)],
+        ...(r.hojas ? ([["Hojas", `${r.hojas} (${r.porHoja} por hoja, ${r.patron.toLowerCase()})`]] as [string, string][]) : []),
         ...(r.soportes ? ([["Soportes agregados", String(r.soportes)]] as [string, string][]) : []),
       ]}
       vacio={!fuente && !error ? <span className="text-[13px] text-[#8A97AB]"><T>Cargando la letra…</T></span> : undefined}
