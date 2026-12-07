@@ -4,7 +4,9 @@ import { T, useIdioma, useT } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useRef, useState } from "react"
 import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
 import { useTemaClaro } from "@/lib/hetna/tema-estudio"
-import { CAMAS, type Cama, cabe, camaAuto, crearMesa, girar, medidasDe, medir } from "@/lib/hetna/mesa-3d"
+import { type Cama, cabe, crearMesa, girar, medidasDe, medir } from "@/lib/hetna/mesa-3d"
+import { camaPara, useCamaElegida } from "@/lib/hetna/cama-elegida"
+import { SelectorCama } from "@/components/hetna/estudio3d/SelectorCama"
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
@@ -67,7 +69,8 @@ export default function Malla3D({
   const visorRef = useRef<Visor | null>(null)
   const verRef = useRef<(v: Vista) => void>(() => {})
   const encuadreRef = useRef("")
-  const [camaId, setCamaId] = useState("auto")
+  // la cama elegida es la misma en todos los visores (lib/hetna/cama-elegida)
+  const elegida = useCamaElegida()
   const [info, setInfo] = useState<Info | null>(null)
   const claveColores = colores?.map((c) => `${c.triangulos}${c.hex}`).join(",") || ""
 
@@ -142,8 +145,11 @@ export default function Malla3D({
 
   const caja = tris.length >= 9 ? medir(tris) : null
   const medidas = caja ? medidasDe(caja) : null
-  const auto = medidas ? camaAuto(medidas) : null
-  const cama = mesa && auto ? (camaId === "auto" ? auto : CAMAS.find((c) => c.id === camaId) ?? auto) : null
+  const elegidaCama = medidas ? camaPara(elegida, medidas) : null
+  const auto = elegidaCama?.auto ?? null
+  const cama = mesa && elegidaCama ? elegidaCama.cama : null
+  // (con las medidas: "tu máquina" puede cambiar de tamaño sin cambiar de id)
+  const idCama = cama ? `${cama.id}:${cama.x}x${cama.y}x${cama.z}` : ""
   const mesaClara = !oscuro || claro
 
   // 2) la mesa: sólo cuando cambia la cama o el tema
@@ -163,7 +169,7 @@ export default function Malla3D({
       v.redibujar()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cama?.id, mesaClara, oscuro])
+  }, [idCama, mesaClara, oscuro])
 
   // 3) la pieza: cada vez que cambian los triángulos o los colores
   useEffect(() => {
@@ -223,7 +229,7 @@ export default function Malla3D({
     }
     verRef.current = ver
     // se encuadra al abrir y al cambiar de cama; al mover un control, la cámara se queda donde está
-    const clave = cama?.id ?? "sin-mesa"
+    const clave = cama ? idCama : "sin-mesa"
     if (encuadreRef.current !== clave) {
       encuadreRef.current = clave
       ver("iso")
@@ -244,7 +250,7 @@ export default function Malla3D({
       v.redibujar()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tris, color, claveColores, cama?.id, oscuro])
+  }, [tris, color, claveColores, idCama, oscuro])
 
   const enOscuro = oscuro && !claro
   const boton = enOscuro
@@ -256,17 +262,7 @@ export default function Malla3D({
       <div ref={ref} className="absolute inset-0 cursor-grab active:cursor-grabbing" />
       {mesa && info && (
         <>
-          <label className={`absolute top-2 left-2 z-10 flex max-w-[calc(100%-11rem)] items-center gap-1.5 rounded-[8px] border px-2 py-1 text-[12px] ${boton}`}>
-            <span className="font-semibold"><T>Cama</T></span>
-            <select value={camaId} onChange={(e) => setCamaId(e.target.value)} className="min-w-0 truncate bg-transparent text-[12px] outline-none" aria-label={t("Cama de la máquina")}>
-              <option value="auto">{t("Automática")} ({info.auto.x} × {info.auto.y})</option>
-              {CAMAS.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {t(c.nombre)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SelectorCama elegida={elegida} auto={info.auto} className={`absolute top-2 left-2 z-10 max-w-[calc(100%-11rem)] rounded-[8px] border px-2 py-1 text-[12px] ${boton}`} />
           {/* en visores bajos (vista previa del cotizador, 220–260 px) las vistas van en fila */}
           <div className={`absolute top-12 right-2 z-10 flex gap-1 ${alto && alto < 320 ? "flex-row" : "flex-col"}`} role="group" aria-label={t("Vistas")}>
             {VISTAS.map(([v, nombre]) => (

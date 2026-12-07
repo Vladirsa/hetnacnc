@@ -15,7 +15,9 @@
 import { T, useIdioma, useT } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useRef, useState } from "react"
 import { useTemaClaro } from "@/lib/hetna/tema-estudio"
-import { CAMAS, type Cama, cabe, camaAuto, crearMesa, girar } from "@/lib/hetna/mesa-3d"
+import { type Cama, cabe, crearMesa, girar } from "@/lib/hetna/mesa-3d"
+import { camaPara, useCamaElegida } from "@/lib/hetna/cama-elegida"
+import { SelectorCama } from "./SelectorCama"
 import * as THREE from "three"
 
 export type VistaMesa = "iso" | "arriba" | "frente" | "lado" | "cama"
@@ -78,7 +80,9 @@ export function useMesaEscena({
   const idioma = useIdioma()
   const claro = useTemaClaro()
   const mesaClara = !oscuro || claro
-  const [camaId, setCamaId] = useState("auto")
+  // la cama elegida es la misma en todos los visores
+  const elegida = useCamaElegida()
+  const claveCama = `${elegida.id}:${elegida.propia ? `${elegida.propia.x}x${elegida.propia.y}x${elegida.propia.z}` : ""}`
   const [info, setInfo] = useState<Info | null>(null)
   const verRef = useRef<(v: VistaMesa) => void>(() => {})
   const encuadreRef = useRef("")
@@ -105,8 +109,7 @@ export function useMesaEscena({
     const tam3 = caja.getSize(new THREE.Vector3())
     // three (x, y arriba, z) → máquina (x, y al fondo, z arriba)
     const medidas = { x: tam3.x, y: tam3.z, z: tam3.y }
-    const auto = camaAuto(medidas)
-    const cama = camaId === "auto" ? auto : CAMAS.find((c) => c.id === camaId) ?? auto
+    const { cama, auto } = camaPara(elegida, medidas)
     const derecho = cabe(cama, medidas)
     const girada = !derecho && cabe(cama, girar(medidas))
 
@@ -143,8 +146,9 @@ export function useMesaEscena({
     }
     verRef.current = ver
     // se encuadra al abrir y al cambiar de cama; al cambiar la pieza, la cámara se queda
-    if (encuadrar && encuadreRef.current !== cama.id) {
-      encuadreRef.current = cama.id
+    const idCama = `${cama.id}:${cama.x}x${cama.y}x${cama.z}`
+    if (encuadrar && encuadreRef.current !== idCama) {
+      encuadreRef.current = idCama
       ver("iso")
     }
     v.redibujar()
@@ -158,7 +162,8 @@ export function useMesaEscena({
       v.camera.updateProjectionMatrix()
       v.redibujar()
     }
-  }, [clave, camaId, mesaClara, activa])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clave, claveCama, mesaClara, activa])
 
   // si el visor se vuelve a crear, se encuadra de nuevo
   useEffect(() => () => void (encuadreRef.current = ""), [])
@@ -171,22 +176,13 @@ export function useMesaEscena({
   const overlay =
     activa && info ? (
       <>
-        <label className={`absolute z-10 flex max-w-[calc(100%-11rem)] items-center gap-1.5 rounded-[8px] border px-2 py-1 text-[12px] ${boton} ${clases.cama ?? "top-2 left-2"}`}>
-          <span className="font-semibold"><T>Cama</T></span>
-          <select value={camaId} onChange={(e) => setCamaId(e.target.value)} className="min-w-0 truncate bg-transparent text-[12px] outline-none" aria-label={t("Cama de la máquina")}>
-            <option value="auto">{t("Automática")} ({info.auto.x} × {info.auto.y})</option>
-            {CAMAS.map((c) => (
-              <option key={c.id} value={c.id}>
-                {t(c.nombre)}
-              </option>
-            ))}
-          </select>
+        <SelectorCama elegida={elegida} auto={info.auto} className={`absolute z-10 max-w-[calc(100%-11rem)] rounded-[8px] border px-2 py-1 text-[12px] ${boton} ${clases.cama ?? "top-2 left-2"}`}>
           {compacto && !armado && (
             <span className={`shrink-0 font-semibold ${info.cabe ? "text-[#30A46C]" : "text-[#E5484D]"}`}>
               <T>{info.cabe ? (info.girada ? "Cabe girada" : "Cabe") : "No cabe"}</T>
             </span>
           )}
-        </label>
+        </SelectorCama>
         {!compacto && (
         <>
         <div className={`absolute z-10 flex flex-col gap-1 ${clases.vistas ?? "top-12 right-2"}`} role="group" aria-label={t("Vistas")}>

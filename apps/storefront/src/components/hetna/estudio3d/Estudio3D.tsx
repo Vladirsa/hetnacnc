@@ -217,6 +217,8 @@ export function Estudio3D({
   const gizmoRef = useRef<SVGSVGElement>(null)
   const [conTextura, setConTextura] = useState(false)
   const [rejilla, setRejilla] = useState(true)
+  const rejillaRef = useRef(rejilla)
+  rejillaRef.current = rejilla
   const [medidas, setMedidas] = useState(!dePie)
   const [girar, setGirar] = useState(false)
   // Ronda 8 (Kevin): en el celular la vista pegada arriba quedaba debajo del
@@ -652,7 +654,9 @@ export function Estudio3D({
     if (!camara || !controles || !distancia) return
     const dir =
       v === "frente" ? new THREE.Vector3(0, 0, 1) : v === "lado" ? new THREE.Vector3(1, 0, 0) : v === "arriba" ? new THREE.Vector3(0, 1, 0.0001) : dePieRef.current ? new THREE.Vector3(0.55, 0.35, 1) : new THREE.Vector3(1, 0.8, 1.1)
-    camara.position.copy(controles.target).add(dir.normalize().multiplyScalar(distancia))
+    // con la mesa de trabajo, un poco más lejos: que se vea la cama alrededor de la pieza
+    const holgura = rejillaRef.current && !dePieRef.current ? 1.7 : 1
+    camara.position.copy(controles.target).add(dir.normalize().multiplyScalar(distancia * holgura))
     camara.lookAt(controles.target)
     controles.update()
   }, [])
