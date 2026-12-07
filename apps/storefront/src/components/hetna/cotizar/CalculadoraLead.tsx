@@ -303,7 +303,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
           {formatoMXN(estado.min)} – {formatoMXN(estado.max)}
         </p>
         <p className="m-0 text-[13px] text-[#6B6A63]">
-          <T>Precio aproximado, sin IVA. Te mandamos este estimado a tu correo también.</T>
+          <T>Precio aproximado. Te mandamos este estimado a tu correo también.</T>
         </p>
         {estado.volumenAlto && (
           <div className="bg-[#FDEEE1] border border-[#F2A65A] rounded-[10px] p-4 flex flex-col gap-1.5">
@@ -481,7 +481,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
       <label className="flex items-start gap-2 rounded-[10px] border border-[#E7E4DC] bg-[#FAF9F6] p-3 text-[13.5px] text-[#40403A]">
         <input type="checkbox" checked={conFactura} onChange={(e) => setConFactura(e.target.checked)} className="mt-1 accent-[#C2560A]" />
         <span>
-          <b className="text-[#142033]"><T>Necesito factura (CFDI)</T></b> <T>La emite el taller que haga tu trabajo; así cotiza con IVA.</T>
+          <b className="text-[#142033]"><T>Necesito factura (CFDI)</T></b> <T>La emite el taller que haga tu trabajo; el precio de arriba ya incluye IVA.</T>
         </span>
       </label>
 
@@ -535,10 +535,10 @@ function PanelPrecioVivo({ p, calculando, hojas }: { p: PrecioEnVivo | null; cal
         <p className="m-0 text-[12px] font-semibold uppercase tracking-wide text-[#8A3D06]"><T>{calculando ? "Calculando…" : "Precio estimado al momento"}</T></p>
         {/* Ronda 6: un solo número destacado, con IVA; el rango sin IVA queda secundario */}
         <p className={`m-0 text-[28px] font-extrabold leading-tight ${calculando ? "text-[#9A978E]" : "text-[#1B1B18]"}`}>
-          {pesos(p.total)} <span className="text-[13px] font-semibold text-[#6B6A63]">MXN <T>con IVA</T></span>
+          {calculando ? "…" : pesos(p.total)} <span className="text-[13px] font-semibold text-[#6B6A63]">MXN <T>con IVA</T></span>
         </p>
         <p className="m-0 text-[12.5px] text-[#6B6A63]">
-          <T>Precio típico</T> {pesos(p.recomendado)} <T>+ IVA</T> ({pesos(p.iva)}). <T>Rango sin IVA:</T> {pesos(p.minimo)} – {pesos(p.maximo)}
+          <T>Son</T> {pesos(p.recomendado)} <T>+ IVA</T> {pesos(p.iva)}. <T>Puede variar entre</T> {pesos(p.minimo * (p.total / p.recomendado))} <T>y</T> {pesos(p.maximo * (p.total / p.recomendado))} <T>con IVA según el taller.</T>
         </p>
       </div>
       <AvisoEnvioFueraMexico />
@@ -569,14 +569,14 @@ function PanelPrecioVivo({ p, calculando, hojas }: { p: PrecioEnVivo | null; cal
       )}
       {p.por_volumen.length > 1 && (
         <div>
-          <p className="m-0 text-[12.5px] font-bold text-[#1B1B18]"><T>Precio por pieza según la cantidad</T></p>
+          <p className="m-0 text-[12.5px] font-bold text-[#1B1B18]"><T>Precio por pieza según la cantidad (con IVA)</T></p>
           <table className="mt-1 w-full text-[12.5px] text-[#40403A]">
             <tbody>
               {p.por_volumen.map((v) => (
                 <tr key={v.cantidad} className="border-t border-[#F2E2D2] first:border-t-0">
                   <td className="py-1">{v.cantidad} <T>{v.cantidad === 1 ? "pieza" : "piezas"}</T></td>
-                  <td className="py-1 text-right font-semibold text-[#1B1B18]">{pesos(v.unitario)} c/u</td>
-                  <td className="py-1 text-right text-[#6B6A63]">{pesos(v.total)}</td>
+                  <td className="py-1 text-right font-semibold text-[#1B1B18]">{pesos(v.unitario * (p.total / p.recomendado))} c/u</td>
+                  <td className="py-1 text-right text-[#6B6A63]">{pesos(v.total * (p.total / p.recomendado))}</td>
                 </tr>
               ))}
             </tbody>

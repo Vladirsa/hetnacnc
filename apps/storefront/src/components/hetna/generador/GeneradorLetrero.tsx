@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useCamposGuardados } from "@/lib/hetna/useFormularioGuardado"
 import { useParams } from "next/navigation"
 
-import { mandarACotizador } from "@/lib/generador/aCotizador"
+import { mandarAFabricar } from "@/lib/generador/aCotizador"
 import { ListaNombresZip } from "./ListaNombresZip"
 import { PrecioFabricar } from "./PrecioFabricar"
 import { type Fuente, type Letrero, type OpcionesLetrero, hacerLetrero, vistaLetrero } from "@/lib/generador/letreros"
@@ -399,11 +399,27 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
             <>
               <button
                 type="button"
-                onClick={() => { if (!mandarACotizador(`${archivo}.dxf`, vectorDXF(res.vector, res.ancho), locale, { origen: "Letreros", servicio: maquina === "router" ? "router" : "laser_co2" })) setAviso("El archivo es muy grande para pasarlo al Cotizador. Descárgalo y súbelo ahí.") }}
+                onClick={() => {
+                  // Vista de CLIENTE (/cotizar), no el Cotizador del taller (ronda 7, Mariana)
+                  const primera = texto.split("\n")[0].slice(0, 40)
+                  const medidas = `${r1(res.ancho)} × ${r1(res.alto)} mm`
+                  const material = maquina === "router" ? "MDF 15 mm" : "MDF 3 mm"
+                  const placa = tipo === "placa"
+                  if (
+                    !mandarAFabricar(`${archivo}.dxf`, vectorDXF(res.vector, res.ancho), locale, {
+                      pieza: placa ? `Placa con texto grabado "${primera}"` : `Letrero "${primera}"`,
+                      medidas,
+                      material,
+                      proceso: placa ? "Grabado" : maquina === "router" ? "Corte CNC" : "Corte láser",
+                      nota: `${placa ? `Placa con texto grabado "${primera}": corte del contorno (capa PLACA) y grabado de las letras (capa GRABADO)` : `Letrero "${primera}"`} de ${medidas} en ${material}. El archivo va adjunto; quiero el precio.`,
+                    })
+                  )
+                    setAviso("El archivo es muy grande para mandarlo. Descárgalo y súbelo en la solicitud.")
+                }}
                 className="w-full bg-[#16794F] hover:bg-[#12623F] text-white font-semibold py-3.5 rounded-[10px] text-[15px] flex items-center justify-center gap-2"
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5M9 13h7M9 17h4" /></svg>
-                <T>Ver precio al instante en el Cotizador</T>
+                <T>Pedir precio a talleres</T>
               </button>
               {/* Barra delgada de precio (como en el Studio de cajas, 23 nov 2026): la tarjeta grande ocupaba media columna */}
               <div className="rounded-[12px] [&>div]:rounded-[12px] [&>div]:border-t-0">

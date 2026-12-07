@@ -9,7 +9,7 @@
 // de dedo va en automático (4 × espesor) para que al cambiar de material la
 // caja siga saliendo; a mano se puede fijar.
 import { T } from "@/components/hetna/i18n/Idioma"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 import { useCamposGuardados } from "@/lib/hetna/useFormularioGuardado"
 import dynamic from "next/dynamic"
@@ -288,6 +288,9 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
   const [fondo, setFondo] = useState(sep0 ? "450" : "150")
   const [alto, setAlto] = useState(sep0 ? "60" : "100")
   const [espesor, setEspesor] = useState(sep0 ? "6" : "3")
+  const [chipEsp, setChipEsp] = useState<string>("")
+  // Deslizar la página encima de un deslizador no debe cambiar la medida
+  const arrastre = useRef<{ x: number; y: number; vertical: boolean } | null>(null)
   const [dedo, setDedo] = useState("12")
   const [dedoAuto, setDedoAuto] = useState(true)
   const [tipo, setTipo] = useState<TipoCaja>(tipoInicial || "cerrada")
@@ -560,6 +563,8 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
         medidas: medidasTxt,
         material: `MDF ${r1(esp)} mm`,
         proceso: procesoDeServicio(maquina === "router" ? "router" : "laser_co2"),
+        // una caja son N piezas: decía "1 pieza" (ronda 7, Paola)
+        cantidad: `1 caja (${r.piezas.length} piezas)`,
         nota: `Caja con juntas de dedo (${tipoTxt}) de ${medidasTxt} en ${r1(esp)} mm, ${r.piezas.length} piezas. El archivo de corte va adjunto${paraPrecio ? "; quiero el precio del corte" : ""}.`,
       })
     )
@@ -681,9 +686,16 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
               max={maxMed}
               step={unidad === "mm" ? 1 : 0.1}
               value={Math.min(maxMed, Math.max(minMed, numero(e.valor) || minMed))}
-              onChange={(ev) => e.cambiar(ev.target.value)}
+              onPointerDown={(ev) => { arrastre.current = { x: ev.clientX, y: ev.clientY, vertical: false } }}
+              onPointerMove={(ev) => {
+                const g = arrastre.current
+                if (g && !g.vertical && Math.abs(ev.clientY - g.y) > 8 && Math.abs(ev.clientY - g.y) > Math.abs(ev.clientX - g.x)) g.vertical = true
+              }}
+              onPointerUp={() => { arrastre.current = null }}
+              onPointerCancel={() => { arrastre.current = null }}
+              onChange={(ev) => { if (!arrastre.current?.vertical) e.cambiar(ev.target.value) }}
               aria-label={`${e.nombre} (${unidad})`}
-              className="w-full"
+              className="w-full touch-pan-y"
               style={{ accentColor: e.color }}
             />
             <label className="flex items-center rounded-[8px] bg-[#1C2431] focus-within:ring-1 focus-within:ring-[#C2560A]">
@@ -728,9 +740,12 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
         <CampoNum etiqueta="Espesor" valor={espesor} cambiar={setEspesor} sufijo={unidad} />
         <Chips
           items={ESPESORES.map((e) => ({ id: e.etiqueta, nombre: `${e.etiqueta} mm` }))}
+          activo={chipEsp && Math.abs(numero(espesor) * k - (ESPESORES.find((x) => x.etiqueta === chipEsp)?.mm ?? -1)) < 0.01 ? chipEsp : undefined}
           onClick={(id) => {
             const e = ESPESORES.find((x) => x.etiqueta === id)
-            if (e) setEspesor(String(Math.round((e.mm / k) * 1000) / 1000))
+            if (!e) return
+            setChipEsp(e.etiqueta)
+            setEspesor(String(Math.round((e.mm / k) * 1000) / 1000))
           }}
         />
       </Paso>
@@ -767,7 +782,7 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
           <span className="text-[12.5px] font-semibold text-[#C9D2E0]"><T>Ver cómo se arma</T></span>
           <span className="text-[12px] font-semibold text-[#F28A3C]"><T>{despiece === 0 ? "Armada" : `${despiece}%`}</T></span>
         </div>
-        <input type="range" min={0} max={100} value={despiece} onChange={(e) => setDespiece(Number(e.target.value))} aria-label="Separar las piezas en la vista 3D" style={{ accentColor: "#F28A3C" }} />
+        <input type="range" min={0} max={100} value={despiece} onChange={(e) => setDespiece(Number(e.target.value))} aria-label="Separar las piezas en la vista 3D" className="touch-pan-y" style={{ accentColor: "#F28A3C" }} />
       </section>
 
       <details className="group rounded-[12px] border border-[#1F2937] bg-[#0F151E] p-3">

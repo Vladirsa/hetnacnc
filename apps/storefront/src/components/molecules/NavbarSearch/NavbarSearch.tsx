@@ -6,7 +6,7 @@
 // la tienda (/<país>/categories?query=...).
 //
 // Accesible: combobox con lista (flechas, Enter, Escape) y anuncios ARIA.
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 import clsx from "clsx"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useId, useRef, useState } from "react"
@@ -28,6 +28,7 @@ const ETIQUETA: Record<Sugerencia["tipo"], string> = {
 }
 
 export const NavbarSearch = ({ className }: Props) => {
+  const tr = useT()
   const searchParams = useSearchParams()
   const ruta = usePathname()
   const router = useRouter()
@@ -145,8 +146,8 @@ export const NavbarSearch = ({ className }: Props) => {
             aria-controls={`${id}-lista`}
             aria-autocomplete="list"
             aria-activedescendant={mostrar && activa >= 0 ? `${id}-op-${activa}` : undefined}
-            aria-label="Buscar productos, servicios y herramientas"
-            placeholder="Buscar productos y servicios"
+            aria-label={tr("Buscar productos, servicios y herramientas")}
+            placeholder={tr("Buscar productos y servicios")}
             autoComplete="off"
             value={texto}
             onChange={(e) => {

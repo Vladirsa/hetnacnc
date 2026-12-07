@@ -25,8 +25,11 @@ export const EN_COTIZADOR_DEMO: Record<string, string> = {
   "del Cotizador: empiezas con 14 días con todo abierto, sin tarjeta. Al terminar lo activas desde la app o sigues en Gratis.":
     "of the quoting app: you start with 14 days with everything unlocked, no card. When it ends you activate it from the app or stay on Free.",
   "Gratis con tu cuenta · en tu navegador · listo para fabricar": "Free with your account · in your browser · ready to make",
-  "Las herramientas se abren con tu cuenta gratis: la creas en un minuto, sin tarjeta, y guardas tus diseños.":
-    "The tools open with your free account: create it in a minute, no card, and save your designs.",
+  "Prueba cualquier herramienta y ve la vista previa sin cuenta. Para descargar el archivo pedimos tu cuenta gratis: la creas en un minuto, sin tarjeta, y guardas tus diseños.":
+    "Try any tool and see the preview without an account. To download the file we ask for your free account: create it in a minute, no card, and save your designs.",
+  "Pedir precio a talleres": "Get prices from shops",
+  "Revisa el RFC: son 12 caracteres (empresa) o 13 (persona), por ejemplo XAXX010101000.": "Check the RFC: 12 characters (company) or 13 (individual), e.g. XAXX010101000.",
+  "La emite el taller que haga tu trabajo con los datos que pongas aquí.": "The shop that does your job issues it with the details you enter here.",
   "Crear mi cuenta gratis": "Create my free account",
   "Gratis con cuenta": "Free with account",
   "1 gratis al mes con cuenta": "1 free per month with account",

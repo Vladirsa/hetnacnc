@@ -204,7 +204,7 @@ export function precioDesglosado(e: EntradaPrecio, cfg?: ConfigPrecios | null): 
     est.hojas > 0
       ? est.secciones > 0
         ? `Material: la pieza se hace en ${est.secciones} secciones unidas; tu pedido usa ${est.hojas} ${est.hojas === 1 ? "hoja" : "hojas"}, ${pesos(est.costoMaterial)} incluido`
-        : `Material: caben ${Math.floor(est.piezasPorHoja)} por hoja, ${pesos(est.costoMaterial)} incluido`
+        : `Material: caben ${Math.floor(est.piezasPorHoja)} por hoja; tu pedido usa ${est.hojas} ${est.hojas === 1 ? "hoja" : "hojas"} = ${pesos(est.costoMaterial)} de material en total, ya incluido`
       : est.gramos > 0
         ? `Material: ${Math.round(est.gramos)} g, ${pesos(est.costoMaterial)} incluido`
         : ""

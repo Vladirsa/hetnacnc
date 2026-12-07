@@ -126,6 +126,12 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
     setPedir(g.pedir)
   }, { scroll: true })
 
+  // Ronda 7 (Beto): al tocar "Por volumen" no se notaba el cambio; se lleva la vista a la cantidad
+  const volumen = (n: number) => {
+    setCantidad(n)
+    const c = document.getElementById("cc-cantidad")
+    c?.scrollIntoView({ block: "center", behavior: "smooth" })
+  }
   const materiales = useMemo(() => materialesPara(servicio), [servicio])
   // Al pasar a láser de fibra o plasma el material era "Aluminio 3 mm", el primero
   // de la lista (ronda 4, Beto quería acero): ahora el primer acero
@@ -331,7 +337,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
               ))}
             </select>
             {!materialTocado && (
-              <span className="mt-1 block text-xs text-[#B45309]"><T>Viene puesto</T> <Tr>{material.nombre}</Tr><T>: cámbialo si tu pieza es de otro material o grosor.</T></span>
+              <span className="mt-1 block text-[13px] font-semibold text-[#B45309]">⚠ <T>Elige tu material: por ahora calculamos con</T> <Tr>{material.nombre}</Tr><T>. Si tu pieza es de acrílico, otro material o grosor, cámbialo aquí.</T></span>
             )}
           </div>
           <div>
@@ -404,6 +410,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
                 <p className="mt-1 text-sm text-[#40403A]">
                   <T>por</T> {cantidad} <Tr>{cantidad === 1 ? "pieza" : "piezas"}</Tr> · ≈ {pesos(est.precioPieza)} <T>cada una · sin IVA ni envío</T>
                 </p>
+                <p className="mt-0.5 text-sm font-semibold text-[#142033]"><T>Con IVA:</T> {pesos(est.min * 1.16)} – {pesos(est.max * 1.16)}</p>
               </div>
               <div className="text-right text-sm text-[#40403A]">
                 <p>⏱ <Tr>{est.tiempoPiezaMin < 1 ? `${Math.round(est.tiempoPiezaMin * 60)} s` : `${est.tiempoPiezaMin.toFixed(1)} min`}</Tr> <T>de máquina por pieza</T></p>
@@ -422,11 +429,11 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
                 <T>Por volumen:</T><Tr>{" "}</Tr>
                 {cantidadesVolumen(cantidad).map((n) => {
                   const e = estimar({ servicio, pieza, material, cantidad: n, acabado, relleno, cfg })
-                  return e.ok ? <button key={n} type="button" onPointerDown={(ev) => { if (ev.pointerType !== "mouse") { ev.preventDefault(); setCantidad(n) } }} onClick={() => setCantidad(n)} className="touch-manipulation mr-1 min-h-[32px] rounded-lg px-1.5 underline decoration-dotted hover:text-[#C2560A]"><Tr>{pzas(n)}</Tr> ≈ {pesos(e.precioPieza)} c/u</button> : null
+                  return e.ok ? <button key={n} type="button" onPointerDown={(ev) => { if (ev.pointerType !== "mouse") { ev.preventDefault(); volumen(n) } }} onClick={() => volumen(n)} className="touch-manipulation mr-1 min-h-[40px] rounded-lg px-1.5 underline decoration-dotted hover:text-[#C2560A]"><Tr>{pzas(n)}</Tr> ≈ {pesos(e.precioPieza)} c/u</button> : null
                 })}
               </p>
             )}
-            <div className="mt-4 flex flex-wrap items-center gap-3">
+            <div className="mt-4 mb-24 flex flex-wrap items-center gap-3 md:mb-0">
               <button type="button" onClick={pedirPropuestas} disabled={subiendo !== null || pedir} className="rounded-xl bg-[#C2560A] px-5 py-3 text-[15px] font-bold text-white hover:bg-[#A84A08] disabled:opacity-60">
                 <Tr>{subiendo !== null ? `Subiendo archivo… ${subiendo}%` : pedir ? "Llena tus datos abajo ↓" : "Pedir propuestas a talleres"}</Tr>
               </button>
@@ -488,7 +495,8 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
           <h2 className="text-[20px] font-bold text-[#1B1B18]"><T>Pide propuestas a los talleres</T></h2>
           <p className="text-sm text-[#4A4943]"><T>{archivo ? "Tu archivo y los datos de tu pieza ya van puestos; falta tu contacto y dónde lo entregamos." : "Los datos de tu pieza ya van puestos; falta tu contacto y dónde lo entregamos."}</T></p>
           <FormSolicitudTaller
-            servicioInicial={srv.solicitud}
+            // El formulario ya tiene "Corte láser de fibra" (ronda 7, Beto: llegaba "Corte láser" = CO2)
+            servicioInicial={servicio === "laser_fibra" ? "Corte láser de fibra" : srv.solicitud}
             etiquetaServicio={servicio === "laser_fibra" ? "Corte láser de fibra (metal)" : undefined}
             necesidadInicial="Cortar piezas"
             prellenado={{
@@ -497,7 +505,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
               medidas: geoTexto,
               // La solicitud sólo tiene "Corte láser": el material dice que es de fibra (ronda 3, dic 2026)
               material: servicio === "laser_fibra" ? `${material.nombre} (láser de fibra)` : material.nombre,
-              proceso: srv.solicitud,
+              proceso: servicio === "laser_fibra" ? "Corte láser de fibra" : srv.solicitud,
               archivos: subido ? [{ ...subido, geo: geoTexto }] : [],
               cantidad: `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"}`,
               descripcion: descripcionSolicitud,
