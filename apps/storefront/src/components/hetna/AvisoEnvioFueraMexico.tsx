@@ -15,7 +15,7 @@ export function AvisoEnvioFueraMexico({ className = "" }: { className?: string }
   return (
     <p className={`m-0 rounded-[10px] border border-[#F2C9A5] bg-[#FFF8F1] px-3 py-2 text-[12.5px] leading-snug text-[#5A3A1E] ${className}`}>
       <T>¿Envían a Estados Unidos?</T> <T>{RESPUESTA_ENVIO_EUA}</T>{" "}
-      <a href={conPais(pais, "/mx/servicios/envios-hetna")} className="font-semibold text-[#C2560A] underline">
+      <a href={conPais(pais, "/mx/servicios/envios-hetna#estados-unidos")} className="font-semibold text-[#C2560A] underline">
         <T>Cómo funcionan los envíos</T>
       </a>
     </p>

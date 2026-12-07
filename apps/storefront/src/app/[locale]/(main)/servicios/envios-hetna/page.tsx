@@ -226,6 +226,12 @@ export default function EnviosHetnaPage() {
 
       <CotizadorEnvio />
 
+      {/* Ronda 5 (Diego, /us): la página parecía sólo para México */}
+      <section id="estados-unidos" className="mt-8 scroll-mt-28 rounded-[14px] border border-[#F2C9A5] bg-[#FFF8F1] p-4">
+        <h2 className="m-0 text-lg font-extrabold text-[#142033]"><TS>¿Envían a Estados Unidos?</TS></h2>
+        <p className="m-0 mt-1 text-[15px] text-[#5A3A1E]"><TS>{RESPUESTA_ENVIO_EUA}</TS></p>
+      </section>
+
       {/* Cómo funciona */}
       <section className="mt-12">
         <h2 className={H2}><TS>Cómo funciona</TS></h2>

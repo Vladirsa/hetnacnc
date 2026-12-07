@@ -22,9 +22,28 @@ const PAGADOS: Record<string, number> = {
  *  créditos pagados × precio del crédito. null si no es un paquete. */
 export function precioPaqueteCreditos(producto?: { handle?: string | null; metadata?: Record<string, unknown> | null } | null): string | null {
   const m = producto?.metadata || {}
-  if (m.producto_creditos_3d !== true && m.producto_creditos_3d !== "true") return null
+  // Ronda 5: algunos paquetes no traen la marca en metadata y salían como
+  // "Próximamente" en la búsqueda; el handle también los identifica.
+  const esPaquete = m.producto_creditos_3d === true || m.producto_creditos_3d === "true" || (producto?.handle || "") in PAGADOS
+  if (!esPaquete) return null
   const fijo = Number(m.precio_mxn)
   if (fijo > 0) return `$${fijo.toLocaleString("es-MX")} MXN`
   const pagados = PAGADOS[producto?.handle || ""] || Number(m.creditos_otorgados)
   return pagados > 0 ? precioCreditosTexto(pagados) : null
+}
+
+// Modelos con IA (Imagen a 3D): igual que el API
+// (packages/api/src/workflows/create-escaneo/steps/create-escaneo.ts:
+// previewsGratisPorMes = 1, creditosModeloIa = 2 por defecto).
+export const MODELOS_IA_GRATIS_MES = 1
+export const CREDITOS_MODELO_IA = 2
+
+/** "1 modelo gratis al mes; después 2 créditos ($10 MXN) por modelo" */
+export function textoCostoModeloIa(): string {
+  return `${MODELOS_IA_GRATIS_MES} modelo gratis al mes; después ${CREDITOS_MODELO_IA} créditos (${precioCreditosTexto(CREDITOS_MODELO_IA)}) por modelo`
+}
+
+/** Herramientas con créditos que descargan archivos (no IA): desde 1 crédito. */
+export function textoCostoDescargaDesde(): string {
+  return `Vista previa con tu cuenta; descargar cuesta desde 1 crédito (${precioCreditosTexto(1)})`
 }

@@ -60,7 +60,7 @@ test("prueba 3: ayuda y sinónimos en inglés", () => {
   assert.ok(hrefs("track order").includes("/rastrear"), "track")
   assert.ok(hrefs("envio monterrey").includes("/servicios/envios-hetna"), "envío + ciudad")
   assert.ok(hrefs("shipping to USA").includes("/servicios/envios-hetna"), "shipping")
-  assert.ok(hrefs("comprar creditos").includes("/user/creditos"), "créditos")
+  assert.ok(hrefs("comprar creditos").includes("/creditos"), "créditos")
   assert.ok(hrefs("precio plan cotizador taller").includes("/servicios/cotizador-cnc"), "planes")
   assert.ok(hrefs("devoluciones").includes("/devoluciones"), "devoluciones")
 })

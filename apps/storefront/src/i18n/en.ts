@@ -15,6 +15,7 @@ import { EN_R5_D, REGLAS_R5_D } from "./en-r5-d"
 import { EN_R5_E, REGLAS_R5_E } from "./en-r5-e"
 import { EN_R5_F, REGLAS_R5_F } from "./en-r5-f"
 import { EN_R5_G, REGLAS_R5_G } from "./en-r5-g"
+import { EN_R5_H, REGLAS_R5_H } from "./en-r5-h"
 
 export const EN: Record<string, string> = {
   // "También te puede servir" después de una descarga (OfertasHetna)
@@ -92,6 +93,7 @@ export const EN: Record<string, string> = {
   ...EN_R5_E,
   ...EN_R5_F,
   ...EN_R5_G,
+  ...EN_R5_H,
   // Menú principal y buscador (problema 5 de la auditoría)
   "Fabricación": "Manufacturing",
   "Cotizar un trabajo": "Get a quote",
@@ -1754,6 +1756,7 @@ export const REGLAS: [RegExp, string][] = [
   ...REGLAS_R5_E,
   ...REGLAS_R5_F,
   ...REGLAS_R5_G,
+  ...REGLAS_R5_H,
   [/^Enviar a (.+)$/, "Deliver to $1"],
   [/^CP (.+)$/, "ZIP $1"],
   [/^Comparar otras (\d+) ofertas$/, "Compare $1 other offers"],

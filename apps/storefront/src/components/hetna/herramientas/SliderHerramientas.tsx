@@ -50,11 +50,22 @@ export function SliderHerramientas() {
   const [pausa, setPausa] = useState(false)
   const n = DIAPOSITIVAS.length
 
+  // Ronda 5 (Lupita): con "reducir movimiento" el carrusel no avanza solo.
+  const [quieto, setQuieto] = useState(false)
   useEffect(() => {
-    if (pausa) return
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)")
+    if (!mq) return
+    setQuieto(mq.matches)
+    const f = () => setQuieto(mq.matches)
+    mq.addEventListener?.("change", f)
+    return () => mq.removeEventListener?.("change", f)
+  }, [])
+
+  useEffect(() => {
+    if (pausa || quieto) return
     const t = setTimeout(() => setI((x) => (x + 1) % n), 6000)
     return () => clearTimeout(t)
-  }, [i, pausa, n])
+  }, [i, pausa, quieto, n])
 
   const d = DIAPOSITIVAS[i]
 
@@ -67,7 +78,7 @@ export function SliderHerramientas() {
       aria-roledescription="carrusel"
     >
       <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-        <div key={`t${i}`} className="animate-[aparecer_.5s_ease]">
+        <div key={`t${i}`} className="animate-[aparecer_.5s_ease] motion-reduce:animate-none">
           <span className="inline-block rounded-full px-3 py-1 text-[12px] font-extrabold uppercase tracking-wide" style={{ background: `${d.acento}22`, color: d.acento }}>
             <T>{d.etiqueta}</T>
           </span>
@@ -100,7 +111,7 @@ export function SliderHerramientas() {
               </button>
             </div>
           </div>
-          <div className="mt-6 flex gap-2" role="tablist" aria-label="Diapositivas">
+          <div className="mt-6 flex gap-1" role="tablist" aria-label="Diapositivas">
             {DIAPOSITIVAS.map((x, k) => (
               <button
                 key={x.titulo}
@@ -109,14 +120,16 @@ export function SliderHerramientas() {
                 aria-selected={k === i}
                 aria-label={x.etiqueta}
                 onClick={() => setI(k)}
-                className="h-1.5 rounded-full transition-all"
-                style={{ width: k === i ? 36 : 14, background: k === i ? d.acento : "rgba(255,255,255,0.25)" }}
-              />
+                className="flex h-8 min-w-[32px] items-center justify-center"
+              >
+                {/* el punto se ve chico, pero el área para tocar es de 32 px */}
+                <span className="block h-2.5 rounded-full transition-all" style={{ width: k === i ? 36 : 16, background: k === i ? d.acento : "rgba(255,255,255,0.35)" }} />
+              </button>
             ))}
           </div>
         </div>
 
-        <div key={`i${i}`} className="relative flex min-h-[300px] items-center justify-center animate-[aparecer_.6s_ease] lg:min-h-[460px]">
+        <div key={`i${i}`} className="relative flex min-h-[300px] items-center justify-center animate-[aparecer_.6s_ease] motion-reduce:animate-none lg:min-h-[460px]">
           <div className="pointer-events-none absolute inset-6 rounded-full opacity-50 blur-3xl" style={{ background: d.acento }} aria-hidden="true" />
           {d.imagen.telefono ? (
             <div className="relative w-[240px] rounded-[38px] border-[10px] border-[#1C2230] bg-[#1C2230] shadow-2xl lg:w-[270px]">

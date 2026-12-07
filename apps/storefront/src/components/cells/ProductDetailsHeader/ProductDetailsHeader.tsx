@@ -490,6 +490,8 @@ export const ProductDetailsHeader = ({
                 {/* Aviso antes del muro de cuenta del pago (prueba 2, dic 2026) */}
                 <span className="block" data-testid="aviso-cuenta-descarga"><T>Necesitas una cuenta gratis para comprar; tu descarga queda en Mi cuenta.</T></span>
                 {/* La licencia junto al precio: sólo estaba en Especificaciones (ronda 4) */}
+                {/* Un paquete de créditos no es un archivo: sin licencia (ronda 5) */}
+                {!precioPaqueteCreditos(product as never) && (
                 <span className="mt-1 block text-[#40403A]" data-testid="licencia-junto-precio">
                   <T>{licenciaDe(metaProducto).licencia.clave === "personal"
                     ? LICENCIA_PERSONAL
@@ -498,6 +500,7 @@ export const ProductDetailsHeader = ({
                     <T>Qué permite</T>
                   </LocalizedClientLink>
                 </span>
+                )}
               </p>
             ) : universal?.notaPrecio ? (
               <p className="mt-1 text-[12px] text-[#6B6A63]" data-testid="product-precio-nota">
