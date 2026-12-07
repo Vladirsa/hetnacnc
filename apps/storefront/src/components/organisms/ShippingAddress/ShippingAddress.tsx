@@ -7,6 +7,7 @@ import AddressSelect from "@/components/cells/AddressSelect/AddressSelect"
 import CountrySelect from "@/components/cells/CountrySelect/CountrySelect"
 import { usePathname } from "next/navigation"
 import { useFormularioGuardado } from "@/lib/hetna/useFormularioGuardado"
+import { guardarContactoCarrito } from "@/lib/data/cart"
 
 const ShippingAddress = ({
   customer,
@@ -188,9 +189,17 @@ const ShippingAddress = ({
       )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Input label="Correo electrónico" name="email" type="email" title="Escribe un correo válido." autoComplete="email" inputMode="email"
-          value={formData.email} onChange={handleChange} required data-testid="shipping-email-input" />
+          value={formData.email} onChange={handleChange} onBlur={() => void guardarContactoCarrito({ email: formData.email })}
+          required data-testid="shipping-email-input" />
         <Input label="Teléfono (WhatsApp)" name="shipping_address.phone" autoComplete="tel" inputMode="tel"
-          value={formData["shipping_address.phone"]} onChange={handleChange} required data-testid="shipping-phone-input" />
+          value={formData["shipping_address.phone"]} onChange={handleChange}
+          onBlur={() => void guardarContactoCarrito({ telefono: formData["shipping_address.phone"] })}
+          required data-testid="shipping-phone-input" />
+        {/* El correo y el teléfono se guardan al escribirlos (guardarContactoCarrito): se avisa aquí */}
+        <p className="sm:col-span-2 -mt-2 text-xs text-[#6B675C]" data-testid="shipping-contact-notice">
+          Si dejas tu compra pendiente, te avisaremos por correo o WhatsApp para que no la pierdas. Puedes darte de baja cuando quieras.{" "}
+          <a href={`/${locale}/aviso-de-privacidad`} className="underline" target="_blank" rel="noopener noreferrer">Aviso de privacidad</a>
+        </p>
         <Input label="Nombre" name="shipping_address.first_name" autoComplete="given-name"
           value={formData["shipping_address.first_name"]} onChange={handleChange} required data-testid="shipping-first-name-input" />
         <Input label="Apellidos" name="shipping_address.last_name" autoComplete="family-name"
