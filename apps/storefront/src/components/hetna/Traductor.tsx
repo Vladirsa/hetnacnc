@@ -51,6 +51,11 @@ const recorrer = (nodo: Node) => {
   }
   if (nodo.nodeType !== Node.ELEMENT_NODE) return
   const el = nodo as HTMLElement
+  // El texto escrito en un <textarea> no se toca, pero su placeholder sí
+  if (el.tagName === "TEXTAREA") {
+    for (const a of ATRIBUTOS) traducirAtributo(el, a)
+    return
+  }
   if (IGNORAR.has(el.tagName) || el.isContentEditable) return
   for (const a of ATRIBUTOS) traducirAtributo(el, a)
   // (tagName y no instanceof: también recorre el documento del iframe del CAM Lab, que es otro "realm")
