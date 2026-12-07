@@ -3,6 +3,7 @@
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useRef, useState } from "react"
 import * as THREE from "three"
+import { type VisorMesa, useMesaEscena } from "@/components/hetna/estudio3d/MesaEscena"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
 import type { Pieza } from "@/lib/generador/caja"
@@ -23,6 +24,9 @@ export default function CajaSolido({ piezas, espesor, exterior, nombreArchivo }:
   const [error, setError] = useState("")
   const ref = useRef<HTMLDivElement>(null)
   const limpiarRef = useRef<() => void>(() => {})
+  const visorRef = useRef<VisorMesa | null>(null)
+  const grupoRef = useRef<THREE.Object3D | null>(null)
+  const [version, setVersion] = useState(0)
   const maximoChaflan = chaflanMaximo(piezas)
 
   const generar = async () => {
@@ -75,6 +79,9 @@ export default function CajaSolido({ piezas, espesor, exterior, nombreArchivo }:
         controls.enableDamping = true
 
         let activo = true
+        visorRef.current = { scene, camera, controls, redibujar: () => {} }
+        grupoRef.current = grupo
+        setVersion((n) => n + 1)
         const animar = () => {
           if (!activo) return
           controls.update()
@@ -94,6 +101,8 @@ export default function CajaSolido({ piezas, espesor, exterior, nombreArchivo }:
 
         limpiarRef.current = () => {
           activo = false
+          visorRef.current = null
+          grupoRef.current = null
           ro.disconnect()
           controls.dispose()
           renderer.dispose()
@@ -119,6 +128,9 @@ export default function CajaSolido({ piezas, espesor, exterior, nombreArchivo }:
       setEstado("error")
     }
   }
+
+  // el sólido sobre la mesa de trabajo (va armado: sin el aviso de si cabe)
+  const { overlay } = useMesaEscena({ visor: () => visorRef.current, objeto: () => grupoRef.current, clave: version, oscuro: false, armado: true })
 
   return (
     <div className="bg-white border border-[#E7E4DC] rounded-[14px] p-4 lg:p-5 flex flex-col gap-3">
@@ -161,7 +173,10 @@ export default function CajaSolido({ piezas, espesor, exterior, nombreArchivo }:
 
       {error && <p className="m-0 text-[13px] text-[#8A1C1C]">{error}</p>}
 
-      <div ref={ref} className="w-full h-[380px] rounded-[12px] overflow-hidden bg-[#FAF9F6] empty:flex empty:items-center empty:justify-center" />
+      <div className="relative w-full h-[380px] rounded-[12px] overflow-hidden bg-[#FAF9F6]">
+        <div ref={ref} className="absolute inset-0" />
+        {overlay}
+      </div>
     </div>
   )
 }

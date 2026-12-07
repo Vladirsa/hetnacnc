@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
 import * as THREE from "three"
+import { useMesaEscena } from "@/components/hetna/estudio3d/MesaEscena"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
 import type { Corte, Marca } from "@/lib/generador/partir3d"
@@ -33,7 +34,9 @@ export default function Partir3DVista({ modelo, piezas, cortes, marcas = [], mod
   useEffect(() => setOcultas([]), [piezas])
   const tocar = useRef(alTocar)
   tocar.current = alTocar
-  const estado = useRef<{ scene: THREE.Scene; camera: THREE.PerspectiveCamera; grupo: THREE.Group; render: () => void; tam: number; listo: boolean; blanco: THREE.Mesh | null } | null>(null)
+  const estado = useRef<{ scene: THREE.Scene; camera: THREE.PerspectiveCamera; controles: OrbitControls; grupo: THREE.Group; render: () => void; tam: number; listo: boolean; blanco: THREE.Mesh | null } | null>(null)
+  // cambia cada vez que se rehace el contenido (la mesa se vuelve a medir)
+  const [version, setVersion] = useState(0)
 
   // Escena, cámara y controles: una vez
   useEffect(() => {
@@ -98,7 +101,7 @@ export default function Partir3DVista({ modelo, piezas, cortes, marcas = [], mod
     renderer.domElement.addEventListener("pointerdown", alBajar)
     renderer.domElement.addEventListener("pointerup", alSubir)
 
-    estado.current = { scene, camera, grupo, render, tam: 0, listo: false, blanco: null }
+    estado.current = { scene, camera, controles, grupo, render, tam: 0, listo: false, blanco: null }
     const quitarTema = alCambiarTema(() => {
       pintarEscena(scene)
       render()
@@ -125,6 +128,7 @@ export default function Partir3DVista({ modelo, piezas, cortes, marcas = [], mod
     }
     s.blanco = null
     const base = modelo && modelo.length >= 9 ? modelo : null
+    setVersion((n) => n + 1)
     if (!base) return s.render()
 
     // Caja del modelo completo (centro de la explosión)
@@ -209,8 +213,27 @@ export default function Partir3DVista({ modelo, piezas, cortes, marcas = [], mod
   }, [modelo, piezas, cortes, marcas, modo, separar, ocultas])
 
   const explotada = modo === "piezas" && !!piezas && piezas.length > 1
+  // el modelo sobre la cama: ¿cabe entero o hay que partirlo? (con las piezas separadas no se
+  // dice si cabe: la explosión no es como se imprime)
+  const { overlay } = useMesaEscena({
+    visor: () => {
+      const s = estado.current
+      return s ? { scene: s.scene, camera: s.camera, controls: s.controles, redibujar: s.render } : null
+    },
+    // (con los cortes, sólo el modelo: los planos sobresalen y harían la pieza más grande)
+    objeto: () => {
+      const s = estado.current
+      if (!s || !s.grupo.children.length) return null
+      return s.blanco ?? s.grupo
+    },
+    clave: version,
+    oscuro: true,
+    armado: explotada,
+    clases: explotada ? { datos: "bottom-14 right-2" } : { datos: "bottom-2 right-2" },
+  })
   return (
     <div className="relative">
+      {overlay}
       <div ref={ref} className={`w-full rounded-[12px] overflow-hidden border border-[#2B3648] ${alTocar && modo === "cortes" ? "cursor-crosshair" : ""}`} style={{ height: alto }} />
       {explotada && (
         // ocultar o mostrar cada pieza (Vlado, 28 nov 2026): así se ven los pernos y coples

@@ -53,7 +53,7 @@ export default function Malla3D({
   colores,
   mesa = true,
 }: {
-  tris: number[]
+  tris: ArrayLike<number>
   alto?: number
   oscuro?: boolean
   color?: number
