@@ -74,7 +74,7 @@ export async function cotizacionPorToken(token: string) {
   return c
 }
 
-async function cotizacionPorId(id: string) {
+export async function cotizacionPorId(id: string) {
   const filas = await supa<any[]>(`/rest/v1/cotizaciones?id=eq.${id}&select=${CAMPOS_COT}&limit=1`)
   return filas[0] || null
 }
@@ -139,7 +139,7 @@ async function cobroPaypal(monto: number, moneda: string) {
   const tc = await tipoCambioUSD(moneda)
   return { monto: Math.ceil((monto / tc) * 100) / 100, moneda: "USD", tipo_cambio: tc }
 }
-const ligaDe = (c) => `${SITIO}/c/${c.token_publico}`
+export const ligaDe = (c) => `${SITIO}/c/${c.token_publico}`
 
 // ── Pedido ligado a la cotización (seguimiento en la misma liga) ───────
 async function pedidoDe(cotId: string) {
@@ -264,7 +264,7 @@ export async function configDe(negocioId: string) {
   return null
 }
 
-const monedaDe = (config): string => {
+export const monedaDe = (config): string => {
   const m = String(config?.moneda || "MXN").toUpperCase()
   return (MONEDAS as readonly string[]).includes(m) ? m : "MXN"
 }
@@ -280,7 +280,7 @@ export async function paypalDelNegocio(negocioId: string) {
 
 /** Anota un pago. Si todavía no se corrió paypal_y_marketing.sql (faltan
  *  proveedor/moneda/comision_cobrada), lo guarda sin esas columnas. */
-async function guardarPago(fila: Record<string, unknown>) {
+export async function guardarPago(fila: Record<string, unknown>) {
   const enviar = (f) =>
     supa(`/rest/v1/cotizacion_pagos?on_conflict=mp_payment_id`, {
       method: "POST",
@@ -462,11 +462,21 @@ export async function paginaPublica(token: string) {
         pagado: num(c.anticipo_pagado),
         estado: anticipo > 0 ? c.anticipo_estado : "sin_anticipo",
         se_puede_pagar: metodos.mercadopago || metodos.paypal,
+        // Transferencia o depósito directo al taller: el cliente sube su
+        // comprobante y el taller lo confirma (lib/cotizacion-comprobante.ts)
+        acepta_comprobante: pendiente,
         paypal_en_dolares: !PAYPAL_DIRECTO.has(moneda),
         metodos,
       }
     })(),
     pagos: pagos.filter((p) => p.estado === "approved").map((p) => ({ monto: num(p.detalle?.monto_cotizacion ?? p.monto), metodo: p.metodo, fecha: p.creado })),
+    comprobantes: pagos
+      .filter((p) => String(p.mp_payment_id || "").startsWith("comp_"))
+      .map((p) => ({
+        monto: num(p.monto),
+        estado: p.estado === "approved" ? "confirmado" : p.estado === "rejected" ? "no_recibido" : "en_revision",
+        fecha: p.creado,
+      })),
     pedido: seguimiento,
   }
 }
@@ -637,7 +647,7 @@ export async function pagarAnticipo(token: string) {
 
 /** Después de anotar un pago (Mercado Pago o PayPal): suma lo aprobado, marca
  *  el anticipo, crea el pedido si se completó y avisa al taller una sola vez. */
-async function trasPago(
+export async function trasPago(
   c,
   p: {
     monto: number

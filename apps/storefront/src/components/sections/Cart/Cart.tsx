@@ -18,6 +18,7 @@ import { toast } from "@/lib/helpers/toast"
 import { carritoConDigital, envioDelCarrito, tipoFicha } from "@/lib/hetna/tipo-ficha"
 import { HttpTypes } from "@medusajs/types"
 
+import { GuardarCarrito } from "./GuardarCarrito"
 import { ResumenCarrito } from "./ResumenCarrito"
 import { calcularTotales } from "./totales"
 import { useSeleccion } from "./useSeleccion"
@@ -233,6 +234,9 @@ export const Cart = ({ conSesion = true }: { conSesion?: boolean }) => {
         >
           <T>Seguir viendo productos</T>
         </LocalizedClientLink>
+
+        {/* Si el carrito aún no tiene correo, se ofrece guardarlo para recordárselo */}
+        {!cart.email && <GuardarCarrito />}
       </div>
 
       <div className="col-span-12 mt-6 lg:col-span-4 lg:mt-0 lg:pl-6">

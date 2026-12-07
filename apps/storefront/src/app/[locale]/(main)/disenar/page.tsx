@@ -5,6 +5,7 @@ import type { Metadata } from "next"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { BloquePublicidad } from "@/components/hetna/disenar/BloquePublicidad"
 import { CarruselEstudio, type TarjetaEstudio } from "@/components/hetna/disenar/CarruselEstudio"
+import { CatalogoDisenar } from "@/components/hetna/disenar/CatalogoDisenar"
 import { ServicioIcono } from "@/components/hetna/ServicioIcono"
 import { ESCANEAR, ESTUDIOS, HERRAMIENTAS_DISENO, buscarHerramientaDiseno, type Estudio } from "@/lib/hetna/disenar"
 import { DISENO_A_LA_MEDIDA } from "@/lib/hetna/herramientas"
@@ -250,20 +251,19 @@ export default function DisenarInicio() {
         />
       </div>
 
-      {/* Cajas: catálogo grande */}
-      <section className="px-4 pb-12 pt-2 lg:px-8">
-        <LocalizedClientLink
-          href="/disenar/cajas"
-          className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-4 rounded-[20px] bg-gradient-to-r from-[#0EA5E9] to-[#2563EB] px-6 py-6 text-white hover:brightness-110 lg:px-8"
-        >
-          <span>
-            <span className="block text-[22px] font-extrabold lg:text-[26px]"><TS>Más de 170 cajas y empaques listos para cortar</TS></span>
-            <span className="mt-1 block text-[14.5px] text-white/85">
-              <TS>Cajas con tapa, organizadores, cajas de regalo y de pizza. Pones tus medidas y descargas el DXF.</TS>
-            </span>
-          </span>
-          <span className="rounded-[10px] bg-white px-5 py-3 text-[15px] font-extrabold text-[#1E3A8A]"><TS>Ver catálogo de cajas →</TS></span>
-        </LocalizedClientLink>
+      {/* Catálogo buscable: las ~60 herramientas por nombre o por máquina (láser,
+          router, 3D, papel). Antes solo se veían las de los carruseles de
+          arriba; esto hace que las demás también se puedan encontrar. */}
+      <section className="bg-[#F7F6F2] px-4 py-12 lg:px-8">
+        <div className="mx-auto max-w-[1240px]">
+          <span className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-[#B34D07]"><TS>Catálogo completo</TS></span>
+          <h2 className="m-0 mt-1.5 text-[26px] font-extrabold leading-tight text-[#1B1B18] lg:text-[34px]">
+            <TS>¿Qué quieres diseñar hoy?</TS>
+          </h2>
+          <div className="mt-6">
+            <CatalogoDisenar franja={null} />
+          </div>
+        </div>
       </section>
 
       {/* Lo que hacemos */}

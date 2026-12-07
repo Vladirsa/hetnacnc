@@ -36,8 +36,11 @@ export type CotizacionPublica = {
     metodos?: { mercadopago: boolean; paypal: boolean }
     /** COP/PEN/CLP: PayPal cobra en dólares al tipo de cambio del día */
     paypal_en_dolares?: boolean
+    /** El cliente puede subir comprobante de transferencia o depósito */
+    acepta_comprobante?: boolean
   }
   pagos: { monto: number; metodo: string | null; fecha: string }[]
+  comprobantes?: { monto: number; estado: "en_revision" | "confirmado" | "no_recibido"; fecha: string }[]
   // Cuando ya es pedido: etapas, avances, fotos y guía de envío
   pedido: {
     folio: string

@@ -68,7 +68,9 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
   // celulares: "Total $180 · Realizar pedido" antes de elegir envío confundía)
   const envioListo = soloDigital || ((cart.shipping_methods?.length ?? 0) > 0 && (cart.shipping_methods?.length ?? 0) >= talleres);
   // Barra de avance (diseño del checkout, 7 dic 2026)
-  const direccionLista = soloDigital ? !!cart.email : !!cart.shipping_address;
+  // Medusa crea la dirección con sólo el país: lista es con calle y código postal
+  const dir = cart.shipping_address as { address_1?: string | null; postal_code?: string | null } | null | undefined;
+  const direccionLista = soloDigital ? !!cart.email : !!(dir?.address_1 && dir?.postal_code);
   const pagoListo = !!(cart.payment_collection as any)?.payment_sessions?.some((s: any) => s?.status === 'pending');
 
   return (

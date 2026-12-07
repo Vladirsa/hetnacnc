@@ -4,6 +4,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { Modules } from "@medusajs/framework/utils"
 
 import { estaDeBaja, ligaBaja } from "../lib/baja"
+import { DIAS_BUSQUEDA, correoDeCarrito } from "../lib/carritos-correo"
 import { abandonedCartSegundoEmailHtml } from "../lib/email-templates"
 import { pushACliente } from "../lib/push"
 import { sendEmail } from "../lib/resend"
@@ -26,6 +27,7 @@ type CandidateCart = {
   id: string
   email: string | null
   customer_id?: string | null
+  customer?: { email?: string | null } | null
   currency_code: string
   total: number | null
   metadata: Record<string, unknown> | null
@@ -54,6 +56,7 @@ export default async function abandonedCartReminder(container: MedusaContainer) 
       "id",
       "email",
       "customer_id",
+      "customer.email",
       "currency_code",
       "total",
       "metadata",
@@ -65,15 +68,20 @@ export default async function abandonedCartReminder(container: MedusaContainer) 
       "items.unit_price",
       "items.product_handle",
     ],
+    // Sólo los que pueden recibir algo: más viejos que eso ya no se tocan.
     filters: {
       completed_at: null,
+      updated_at: { $gte: new Date(now - DIAS_BUSQUEDA * 86_400_000) },
     },
   })
 
   const storefrontUrl =
     process.env.STOREFRONT_URL || process.env.STOREFRONT_REVALIDATE_URL || "http://localhost:3000"
 
-  const eligible = (carts as CandidateCart[])
+  // El correo a usar: el del carrito o, si no tiene, el de la cuenta del cliente
+  const conCorreo = (carts as CandidateCart[]).map((c) => ({ ...c, email: correoDeCarrito(c) }))
+
+  const eligible = conCorreo
     .filter((cart) => {
       if (!cart.email || !cart.items?.length) return false
       if (cart.metadata?.abandoned_email_sent_at) return false
@@ -123,7 +131,7 @@ export default async function abandonedCartReminder(container: MedusaContainer) 
   // ── Segundo recordatorio ────────────────────────────────────────────────
   const cartService = container.resolve(Modules.CART) as any
   const cupon = (process.env.CARRITO_CUPON || "").trim() || null
-  const segundos = (carts as CandidateCart[])
+  const segundos = conCorreo
     .filter((cart) => {
       const primero = cart.metadata?.abandoned_email_sent_at
       if (!cart.email || !cart.items?.length || !primero || cart.metadata?.abandoned_second_sent_at) return false

@@ -970,7 +970,8 @@ Estas variables van en el archivo **`packages/api/.env` del servidor**. Después
 |---|---|---|
 | `N8N_REDES_URL` | Dirección del webhook de n8n. Si termina en `redes-contenido-nuevo`, el Social Hub deduce la del flujo "Social Hub - Publicar" cambiando ese final por `social-hub-publicar`. Si termina distinto, necesitas `N8N_SOCIAL_URL` | Ninguno (sin ella no se publica nada automático) |
 | `N8N_SOCIAL_URL` | Dirección directa del flujo "Social Hub - Publicar". Si existe, gana sobre la anterior | Ninguno |
-| `N8N_REDES_TOKEN` | Contraseña compartida con n8n (en los dos sentidos: para publicar y para que n8n mande los mensajes de Telegram y avisos del foro) | Ninguno (sin ella n8n y el bot de Telegram son rechazados) |
+| `N8N_REDES_TOKEN` | Contraseña compartida con n8n (en los dos sentidos: para publicar y para que n8n mande los mensajes de Telegram y avisos del foro) | Ninguno (sin ella n8n y el bot de Telegram son rechazados). Usa al menos 32 caracteres: si mide menos, el servidor lo avisa en el registro |
+| `WA_WEBHOOK_TOKEN` | Token propio de la liga que usa Evolution para mandar los mensajes de WhatsApp (`https://hetnacnc.com/r/wa/<token>`), en la tienda (`apps/storefront`). Debe medir al menos 32 caracteres (uno más corto se ignora). En cuanto existe, la liga con `N8N_REDES_TOKEN` deja de funcionar, así que hay que cambiar la liga en Evolution enseguida. Se genera con `openssl rand -hex 24` | Ninguno (mientras no exista, la liga usa `N8N_REDES_TOKEN`) |
 | `ANTHROPIC_API_KEY` | Llave de IA: adaptar textos, Mejorar con IA, plan semanal, respuestas a comentarios, cambios por Telegram | Ninguno (sin ella: plantillas fijas y sin revisor) |
 | `SOCIAL_IA` | Si vale `off`, apaga la IA del Social Hub aunque haya llave | Encendida |
 | `IA_MODELO` | Qué modelo de IA se usa | `claude-haiku-5-5` |
