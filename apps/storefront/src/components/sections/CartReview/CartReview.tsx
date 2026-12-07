@@ -10,6 +10,7 @@ import { filterValidCartItems } from "@/lib/helpers/filter-valid-cart-items"
 import { convertToLocale } from "@/lib/helpers/money"
 
 import PaymentButton from "./PaymentButton"
+import { ahorroPaquete } from "@/lib/paquetes/ahorro"
 
 // Columna derecha de la pasarela, de arriba abajo:
 //   Resumen  miniaturas de lo que compras y el desglose (precio normal,
@@ -55,6 +56,9 @@ const datosDe = (cart: any, soloDigital: boolean, talleres = 0) => {
     const comparar = (i.compare_at_unit_price || 0) * i.quantity
     return s + (comparar > cobrado ? comparar : cobrado)
   }, 0)
+  // «Arma tu paquete»: el renglón ya viene rebajado; el precio sin paquete
+  // entra al precio normal y el ahorro se enseña en su propia línea
+  const paq = ahorroPaquete(items as never)
   const descuentoArticulos = Math.max(0, precioNormal - subtotalArticulos)
 
   return {
@@ -64,8 +68,10 @@ const datosDe = (cart: any, soloDigital: boolean, talleres = 0) => {
     previousStepsCompleted,
     falta,
     subtotalArticulos,
-    precioNormal,
+    precioNormal: precioNormal + paq.monto,
     descuentoArticulos,
+    descuentoPaquete: paq.monto,
+    pctPaquete: paq.pct,
     envio: cart?.shipping_subtotal || 0,
     descuentoExtra: cart?.discount_total || 0,
     impuestos: cart?.tax_total || 0,
@@ -85,6 +91,17 @@ export const ResumenCompra = ({ cart, soloDigital = false, sinMiniaturas = false
       <h2 id="titulo-resumen" className={sinMiniaturas ? "text-[18px] font-extrabold text-[#111]" : "text-[24px] font-extrabold text-[#111]"}>
         <T>Resumen</T>
       </h2>
+
+      {/* Lo que ahorra en esta compra (paquete, rebajas y cupones), a la vista */}
+      {d.descuentoPaquete + d.descuentoArticulos + d.descuentoExtra > 0.009 && (
+        <p className="mt-3 flex items-center gap-2 rounded-[12px] border border-[#BFE3CD] bg-[#EAF7EF] px-3 py-2.5 text-[14px] font-semibold text-[#17603A]">
+          <span aria-hidden="true">🎉</span>
+          <span>
+            <T>Ahorras</T> {d.precio(d.descuentoPaquete + d.descuentoArticulos + d.descuentoExtra)} <T>en esta compra</T>
+            {d.descuentoPaquete > 0 && <span className="font-normal"> · <T>paquete</T> −{d.pctPaquete}%</span>}
+          </span>
+        </p>
+      )}
 
       {/* Miniaturas de lo que compras */}
       {visibles.length > 0 && (
@@ -111,7 +128,7 @@ export const ResumenCompra = ({ cart, soloDigital = false, sinMiniaturas = false
 
       <dl className="mt-4 flex flex-col gap-2.5 text-[14.5px]">
         <Fila termino={`Total de artículos (${d.piezas})`}>
-          {d.descuentoArticulos > 0 ? (
+          {d.descuentoArticulos > 0 || d.descuentoPaquete > 0 ? (
             <span className="text-[#8A8780] line-through">{d.precio(d.precioNormal)}</span>
           ) : (
             <span className="font-medium text-[#111]">{d.precio(d.subtotalArticulos)}</span>
@@ -121,6 +138,12 @@ export const ResumenCompra = ({ cart, soloDigital = false, sinMiniaturas = false
         {d.descuentoArticulos > 0 && (
           <Fila termino="Descuento de artículos">
             <span className="font-semibold text-[#E5322D]">− {d.precio(d.descuentoArticulos)}</span>
+          </Fila>
+        )}
+
+        {d.descuentoPaquete > 0 && (
+          <Fila termino={`Descuento por paquete (−${d.pctPaquete} %)`}>
+            <span className="font-semibold text-[#17803F]">− {d.precio(d.descuentoPaquete)}</span>
           </Fila>
         )}
 

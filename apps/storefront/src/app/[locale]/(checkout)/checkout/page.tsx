@@ -12,6 +12,7 @@ import { BotonFijoCheckout } from '@/components/sections/CartAddressSection/Boto
 import CartPaymentSection from '@/components/sections/CartPaymentSection/CartPaymentSection';
 import { ListaCompacta } from '@/components/sections/CartReview/ListaCompacta';
 import { CuponCompra, PagarCompra, ResumenCompra } from '@/components/sections/CartReview/CartReview';
+import { ConfianzaCompra, PasosCompra } from '@/components/sections/CartReview/PasosCompra';
 import CartShippingMethodsSection from '@/components/sections/CartShippingMethodsSection/CartShippingMethodsSection';
 import { retrieveCart } from '@/lib/data/cart';
 import { retrieveCustomer } from '@/lib/data/customer';
@@ -66,6 +67,9 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
   // Sin envío elegido, el total de abajo aún no es el final (prueba 2 con 20
   // celulares: "Total $180 · Realizar pedido" antes de elegir envío confundía)
   const envioListo = soloDigital || ((cart.shipping_methods?.length ?? 0) > 0 && (cart.shipping_methods?.length ?? 0) >= talleres);
+  // Barra de avance (diseño del checkout, 7 dic 2026)
+  const direccionLista = soloDigital ? !!cart.email : !!cart.shipping_address;
+  const pagoListo = !!(cart.payment_collection as any)?.payment_sessions?.some((s: any) => s?.status === 'pending');
 
   return (
     <PaymentWrapper cart={cart}>
@@ -80,15 +84,17 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
           quantity: item.quantity
         }))}
       />
+      <div className="min-h-screen w-full bg-[#F6F4EF] pt-4">
       <main className="container" data-testid="checkout-page">
         {/* Estilo AliExpress (Vlado eligió la opción B, 29 nov 2026): todo en una
             página, sin pasos que se abren y cierran. Izquierda: dirección, lo que
             compras con su envío por taller y la forma de pago. Derecha: resumen
             fijo con el total y el botón de pagar. En celular, el total y un
             botón que lleva al pago quedan fijos abajo. */}
-        <h1 className="mb-4 text-[24px] font-extrabold text-[#111] lg:text-[28px]"><TS>Finalizar compra</TS></h1>
+        <h1 className="mb-3 text-[24px] font-extrabold tracking-[-0.01em] text-[#142033] lg:text-[28px]"><TS>Finalizar compra</TS></h1>
+        <PasosCompra direccion={direccionLista} envio={envioListo} pago={pagoListo} soloDigital={soloDigital} />
         <div className="grid gap-5 pb-24 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-8 lg:pb-0">
-          <div className="flex min-w-0 flex-col gap-4" data-testid="checkout-steps-container">
+          <div id="checkout-steps" className="flex min-w-0 scroll-mt-4 flex-col gap-4" data-testid="checkout-steps-container">
             <CartAddressSection
               cart={cart}
               customer={customer}
@@ -119,6 +125,7 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
             <div id="pagar" data-testid="checkout-review-container">
               <PagarCompra cart={cart} conPaypal={conPaypal} soloDigital={soloDigital} talleres={soloDigital ? 0 : talleres} />
             </div>
+            <ConfianzaCompra />
           </aside>
         </div>
 
@@ -133,6 +140,7 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
           <BotonFijoCheckout envioListo={envioListo} />
         </div>
       </main>
+      </div>
     </PaymentWrapper>
   );
 }

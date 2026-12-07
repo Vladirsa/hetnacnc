@@ -83,20 +83,27 @@ export const ResumenCarrito = ({
 
         <dl className="mt-4 flex flex-col gap-2.5 text-[14px]">
           <Fila termino={`Total de artículos (${t.piezas})`}>
-            {t.descuentoArticulos > 0 ? (
+            {t.descuentoArticulos > 0 || t.descuentoPaquete > 0 ? (
               <span className="text-[#8A8780] line-through">{precio(t.listaArticulos)}</span>
             ) : (
               <span className="font-medium text-[#1B1B18]">{precio(t.subtotal)}</span>
             )}
           </Fila>
 
-          {t.descuentoArticulos > 0 && (
+          {(t.descuentoArticulos > 0 || t.descuentoPaquete > 0) && (
             <>
-              <Fila termino="Descuento de artículos">
-                <span className="font-medium text-[#9B3225]">
-                  − {precio(t.descuentoArticulos)}
-                </span>
-              </Fila>
+              {t.descuentoArticulos > 0 && (
+                <Fila termino="Descuento de artículos">
+                  <span className="font-medium text-[#9B3225]">
+                    − {precio(t.descuentoArticulos)}
+                  </span>
+                </Fila>
+              )}
+              {t.descuentoPaquete > 0 && (
+                <Fila termino={`Descuento por paquete (−${t.pctPaquete} %)`}>
+                  <span className="font-semibold text-[#1B7F3B]">− {precio(t.descuentoPaquete)}</span>
+                </Fila>
+              )}
               <Fila termino="Subtotal">
                 <span className="font-semibold text-[#1B1B18]">{precio(t.subtotal)}</span>
               </Fila>
