@@ -164,7 +164,10 @@ const CartPaymentSection = ({
 
   return (
     <section className="rounded-[16px] border border-[#E7E4DC] bg-white p-4 sm:p-5" data-testid="checkout-step-payment">
-      <h2 className="mb-3 text-[17px] font-bold text-[#1B1B18]"><T>Forma de pago</T></h2>
+      <h2 className="mb-3 flex items-center gap-2.5 text-[17px] font-bold text-[#142033]">
+        <span className="flex h-7 w-7 items-center justify-center rounded-[9px] bg-[#EAF1FB] text-[15px]" aria-hidden="true">💳</span>
+        <T>Forma de pago</T>
+      </h2>
       {faltaEnvio && !paidByGiftcard && (
         <p className="mb-3 rounded-[10px] bg-[#F7F6F2] px-3 py-2.5 text-[13px] text-[#44433D]">
           {soloDigital ? <T>Primero escribe tu correo y tu nombre arriba.</T> : <T>Elige cómo pagar; tu pago queda listo en cuanto elijas el envío.</T>}

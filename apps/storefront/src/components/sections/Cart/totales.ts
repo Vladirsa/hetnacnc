@@ -1,5 +1,7 @@
 import { HttpTypes } from "@medusajs/types"
 
+import { ahorroPaquete } from "@/lib/paquetes/ahorro"
+
 // Las cuentas del resumen, calculadas sobre los renglones que se le pasen.
 //
 // Se suman aquí, en el navegador, y no se toma `cart.total` del backend. Es una
@@ -22,6 +24,9 @@ export type Totales = {
   listaArticulos: number
   subtotal: number
   descuentoArticulos: number
+  /** «Arma tu paquete»: lo que se ahorró y el % (el precio del renglón ya viene rebajado) */
+  descuentoPaquete: number
+  pctPaquete: number
   cupon: number
   impuestos: number
   envio: number
@@ -51,17 +56,23 @@ export const calcularTotales = (
     impuestos += item.tax_total ?? 0
   }
 
-  const descuentoArticulos = Math.max(listaArticulos - subtotal, 0)
+  // Paquete: el renglón ya trae el precio rebajado; su precio sin paquete
+  // (metadata.paquete.base) sube el «Total de artículos» y el ahorro va aparte.
+  const paq = ahorroPaquete(items as never)
+  listaArticulos += paq.monto
+  const descuentoArticulos = Math.max(listaArticulos - subtotal - paq.monto, 0)
 
   return {
     piezas,
     listaArticulos,
     subtotal,
     descuentoArticulos,
+    descuentoPaquete: paq.monto,
+    pctPaquete: paq.pct,
     cupon,
     impuestos,
     envio,
     total: subtotal - cupon + impuestos + envio,
-    ahorro: descuentoArticulos + cupon,
+    ahorro: descuentoArticulos + paq.monto + cupon,
   }
 }

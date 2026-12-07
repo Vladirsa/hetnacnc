@@ -11,7 +11,7 @@ export default async function RootLayout({
 }>) {
   return (
     <>
-      <header>
+      <header className="border-b-[3px] border-[#C2560A] bg-white">
         <div className="relative w-full py-2 lg:px-8 px-4">
           <div className="absolute top-3">
             <LocalizedClientLink href="/cart">

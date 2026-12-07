@@ -370,7 +370,10 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
 
   return (
     <section id="envio" className="scroll-mt-4 rounded-[16px] border border-[#E7E4DC] bg-white p-4 sm:p-5" data-testid="checkout-step-delivery">
-      <h2 className="mb-3 text-[17px] font-bold text-[#1B1B18]"><T>Lo que compras y su envío</T></h2>
+      <h2 className="mb-3 flex items-center gap-2.5 text-[17px] font-bold text-[#142033]">
+        <span className="flex h-7 w-7 items-center justify-center rounded-[9px] bg-[#FFF1E4] text-[15px]" aria-hidden="true">🚚</span>
+        <T>Lo que compras y su envío</T>
+      </h2>
 
       {!hayDireccion || filteredGroupedBySellerId.length === 0 ? (
         <>
