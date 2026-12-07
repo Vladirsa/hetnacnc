@@ -170,8 +170,8 @@ export function useMesaEscena({
 
   const enOscuro = oscuro && !claro
   const boton = enOscuro
-    ? "bg-[#0F151E]/85 text-[#C9D2E0] hover:bg-[#1C2431] hover:text-white border-[#2A3648]"
-    : "bg-white/90 text-[#142033] hover:bg-white border-[#E2DED4]"
+    ? "bg-[#0F151E]/95 text-[#C9D2E0] hover:bg-[#1C2431] hover:text-white border-[#2A3648]"
+    : "bg-white/95 text-[#142033] hover:bg-white border-[#E2DED4]"
 
   const overlay =
     activa && info ? (

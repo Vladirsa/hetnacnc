@@ -646,7 +646,7 @@ export function Estudio3D({
     activa: rejilla && !dePie && verVista,
     compacto: true,
     encuadrar: false,
-    clases: { cama: "top-[4.75rem] left-3" },
+    clases: { cama: "bottom-16 left-3" },
   })
 
   const ponerVista = useCallback((v: Vista) => {
