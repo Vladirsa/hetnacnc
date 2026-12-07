@@ -16,6 +16,8 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/atoms/Button/Button'
 import ErrorMessage from '@/components/molecules/ErrorMessage/ErrorMessage';
 import { removeShippingMethod, setShippingMethod } from '@/lib/data/cart';
+import { mensajeAmable } from '@/lib/hetna/accion-vieja';
+import { recargarSiEsVersionVieja } from '@/lib/hetna/recarga-version';
 import { calculatePriceForShippingOption } from '@/lib/data/fulfillment';
 import { convertToLocale } from '@/lib/helpers/money';
 
@@ -75,6 +77,7 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
   const [isPendingDeleteRow, startTransitionDeleteRow] = useTransition();
   // Opciones que ya se eligieron automáticamente (para no repetirlo ni ciclarse)
   const autoSeleccionadas = useRef<Set<string>>(new Set());
+  const reintentos = useRef<Map<string, number>>(new Map());
   // Para qué lista de opciones ya llegaron los precios de la paquetería. Hasta
   // entonces no se elige nada solo: en el primer render isLoadingPrices aún es
   // false y la única opción "visible" podía ser una de precio fijo.
@@ -183,9 +186,11 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
     router.push(pathname + '?step=payment', { scroll: false });
   };
 
-  const handleSetShippingMethod = async (id: string | null) => {
+  // Devuelve si quedó elegido. Errores en español: nunca el texto técnico, y
+  // si la página quedó vieja tras un despliegue, recarga sola (ronda 4).
+  const handleSetShippingMethod = async (id: string | null): Promise<boolean> => {
     if (!id) {
-      return;
+      return false;
     }
 
     try {
@@ -196,12 +201,15 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
         shippingMethodId: id
       });
       if (!res.ok) {
-        return setError(res.error?.message);
+        setError(mensajeAmable(res.error?.message, 'No se pudo elegir este envío. Inténtalo de nuevo.'));
+        return false;
       }
+      return true;
     } catch (error: any) {
-      setError(
-        error?.message?.replace('Error setting up the request: ', '') || 'An error occurred'
-      );
+      if (!recargarSiEsVersionVieja(error)) {
+        setError(mensajeAmable(error, 'No se pudo elegir este envío. Inténtalo de nuevo.'));
+      }
+      return false;
     } finally {
       setIsLoadingPrices(false);
       router.refresh();
@@ -308,7 +316,15 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
       if (!unica) continue;
       if (getSelectedMethodForSeller(key) || autoSeleccionadas.current.has(unica.id)) continue;
       autoSeleccionadas.current.add(unica.id);
-      handleSetShippingMethod(unica.id);
+      // Si falló (p. ej. la paquetería tardó), se permite un segundo intento
+      // automático; antes quedaba marcada y ya no se elegía nunca (ronda 4, Ana).
+      const id = unica.id;
+      handleSetShippingMethod(id).then(ok => {
+        if (ok) return;
+        const n = (reintentos.current.get(id) || 0) + 1;
+        reintentos.current.set(id, n);
+        if (n < 2) autoSeleccionadas.current.delete(id);
+      });
       break;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

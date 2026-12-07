@@ -8,6 +8,7 @@ import { notFound, redirect } from 'next/navigation';
 import { TrackEvent } from '@/components/analytics/TrackEvent';
 import PaymentWrapper from '@/components/organisms/PaymentContainer/PaymentWrapper';
 import { CartAddressSection } from '@/components/sections/CartAddressSection/CartAddressSection';
+import { BotonFijoCheckout } from '@/components/sections/CartAddressSection/BotonFijoCheckout';
 import CartPaymentSection from '@/components/sections/CartPaymentSection/CartPaymentSection';
 import { ListaCompacta } from '@/components/sections/CartReview/ListaCompacta';
 import { CuponCompra, PagarCompra, ResumenCompra } from '@/components/sections/CartReview/CartReview';
@@ -129,7 +130,7 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
               {new Intl.NumberFormat('es-MX', { style: 'currency', currency: (cart.currency_code || 'mxn').toUpperCase() }).format(cart.total || 0)}
             </span>
           </div>
-          <a href={envioListo ? "#pagar" : "#envio"} className="flex-1 rounded-[12px] bg-[#C2560A] py-3.5 text-center text-[16px] font-extrabold text-white">{envioListo ? <TS>Realizar pedido</TS> : <TS>Elegir envío</TS>}</a>
+          <BotonFijoCheckout envioListo={envioListo} />
         </div>
       </main>
     </PaymentWrapper>

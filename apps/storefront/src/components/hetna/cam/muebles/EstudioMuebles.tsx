@@ -15,6 +15,7 @@
 // Ver y medir es gratis; los archivos de corte y el paso al CAM se cobran igual
 // que en /disenar/despiece-muebles (créditos); mandar a maquilar no cuesta.
 import dynamic from "next/dynamic"
+import { cobrarSinTrabarse } from "@/lib/muebles/cobro-seguro"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
@@ -258,7 +259,10 @@ export function EstudioMuebles() {
     if (!pagado) {
       setCobrando(true)
       setAviso(null)
-      const r = await cobrarDescargaMueble(clave, `${estado.nombre} ${mm(m.medidas.ancho)} × ${mm(m.medidas.fondo)} × ${mm(m.medidas.alto)} mm, ${estado.grosor} mm`, "mueble", m.piezas.length)
+      // Nunca se queda en "Cobrando…": cualquier falla regresa un aviso (ronda 4)
+      const r = await cobrarSinTrabarse(() =>
+        cobrarDescargaMueble(clave, `${estado.nombre} ${mm(m.medidas.ancho)} × ${mm(m.medidas.fondo)} × ${mm(m.medidas.alto)} mm, ${estado.grosor} mm`, "mueble", m.piezas.length)
+      )
       setCobrando(false)
       if (!r.ok) return setAviso({ texto: r.mensaje, login: r.noAutenticado, creditos: r.saldoInsuficiente })
       setPagados((p) => ({ ...p, [clave]: true }))

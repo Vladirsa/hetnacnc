@@ -6,6 +6,7 @@ import { Input } from "@/components/atoms/Input/Input"
 import AddressSelect from "@/components/cells/AddressSelect/AddressSelect"
 import CountrySelect from "@/components/cells/CountrySelect/CountrySelect"
 import { usePathname } from "next/navigation"
+import { useFormularioGuardado } from "@/lib/hetna/useFormularioGuardado"
 
 const ShippingAddress = ({
   customer,
@@ -158,6 +159,12 @@ const ShippingAddress = ({
       .catch(() => {})
     return () => { vivo = false }
   }, [cp])
+
+
+  // Lo escrito sobrevive a una recarga (ronda 4: el checkout se borraba al
+  // recargar, p. ej. cuando la página quedó vieja tras un despliegue). Sólo
+  // datos de entrega en sessionStorage de esta pestaña; nunca datos de pago.
+  useFormularioGuardado(cart?.id ? `checkout-direccion:${cart.id}` : null, formData, setFormData)
 
   return (
     <>

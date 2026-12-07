@@ -9,6 +9,8 @@ import {
   updateLineItem as apiUpdateLineItem,
   retrieveCart
 } from '@/lib/data/cart';
+import { mensajeAmable } from '@/lib/hetna/accion-vieja';
+import { recargarSiEsVersionVieja } from '@/lib/hetna/recarga-version';
 import { Cart, StoreCartLineItemOptimisticUpdate } from '@/types/cart';
 
 import { CartContext } from './context';
@@ -68,7 +70,13 @@ export function CartProvider({ cart, children }: CartProviderProps) {
     }
   }, []);
 
+  // Carrito antes del cambio optimista de "Agregar": si el servidor rechaza y
+  // tampoco se puede volver a leer el carrito, se regresa a éste. Antes el
+  // contador se quedaba en 1 aunque no se hubiera agregado nada (ronda 4).
+  const antesDeAgregar = useRef<Cart | null | undefined>(undefined);
+
   function handleAddToCart(newItem: StoreCartLineItemOptimisticUpdate, currency_code: string) {
+    if (antesDeAgregar.current === undefined) antesDeAgregar.current = carritoActual.current;
     setCartState(prev => {
       const currentItems = prev?.items || [];
       const isNewItemInCart = currentItems.find(
@@ -140,7 +148,8 @@ export function CartProvider({ cart, children }: CartProviderProps) {
       // regresaba solo y el cliente no veía ningún aviso, así que parecía que
       // el botón no servía. Quien llama necesita enterarse para avisar.
       await refreshCart();
-      throw error;
+      recargarSiEsVersionVieja(error);
+      throw new Error(mensajeAmable(error, 'No se pudo actualizar tu carrito. Inténtalo de nuevo.'));
     } finally {
       setIsUpdatingItem(false);
       setIsUpdating(false);
@@ -172,9 +181,14 @@ export function CartProvider({ cart, children }: CartProviderProps) {
       return await refreshCart();
     } catch (error) {
       console.error('Error adding product to cart:', error);
-      await refreshCart();
-      throw error;
+      const previo = antesDeAgregar.current;
+      const fresco = await refreshCart();
+      if (!fresco && previo !== undefined) setCartState(previo);
+      // Página vieja tras un despliegue: recarga sola; nunca el texto técnico
+      recargarSiEsVersionVieja(error);
+      throw new Error(mensajeAmable(error, 'No se pudo agregar al carrito. Inténtalo de nuevo.'));
     } finally {
+      antesDeAgregar.current = undefined;
       setIsAddingItem(false);
       setIsUpdating(false);
     }
@@ -200,7 +214,8 @@ export function CartProvider({ cart, children }: CartProviderProps) {
       // Igual que arriba: se deshace el cambio optimista y se relanza, para
       // que el producto no reaparezca en silencio.
       await refreshCart();
-      throw error;
+      recargarSiEsVersionVieja(error);
+      throw new Error(mensajeAmable(error, 'No se pudo actualizar tu carrito. Inténtalo de nuevo.'));
     } finally {
       setIsRemovingItem(false);
       setIsUpdating(false);

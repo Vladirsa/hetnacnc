@@ -3,6 +3,8 @@
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useActionState, useEffect } from "react"
 
+import { ID_FORM_DIRECCION } from "./BotonFijoCheckout"
+
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 
 import { Button } from "@/components/atoms/Button/Button"
@@ -182,6 +184,7 @@ const DireccionFisica = ({
     >
       {abierto ? (
         <form
+          id={ID_FORM_DIRECCION}
           action={async (data) => {
             await formAction(data)
             router.replace(`${pathname}?step=delivery`)
