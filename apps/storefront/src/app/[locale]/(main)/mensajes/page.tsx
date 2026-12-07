@@ -13,7 +13,7 @@ const metadataEs = { title: "Mis mensajes", robots: { index: false } }
 export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params
   const s = await sesionChat()
-  if (!s) redirect(`/${locale}/user`)
+  if (!s) redirect(`/${locale}/sin-cuenta?para=mensajes`)
   const lista = await misConversaciones(s.clienteId)
 
   return (

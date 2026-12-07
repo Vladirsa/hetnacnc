@@ -9,8 +9,11 @@
 //   estudio3d   diseñar              imagen a 3D: la primera del mes gratis
 //
 // Para no estorbar ni perder posiciones en Google:
-//   - nunca al entrar: a los 25 s, al intentar salir (computadora) o al bajar
-//     media página después de 15 s (celular);
+//   - nunca al entrar: a los 25 s o al intentar salir (computadora); nunca
+//     mientras la persona baja la página: el scroll cuenta como actividad y
+//     hay que esperar 5 s quieta (ronda 4: salía al bajar en /talleres);
+//   - nunca en los 15 s después de agregar al carrito (tapaba el aviso
+//     «Agregado», ronda 4);
 //   - en celular sale como hoja abajo (no tapa toda la pantalla);
 //   - nunca encima del aviso de cookies: sale 20 s después de contestarlo
 //     (prueba con 20 celulares, dic 2026: 17 de 20 vieron las dos capas juntas);
@@ -26,7 +29,17 @@ import { T } from "@/components/hetna/i18n/Idioma"
 import { usePathname } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
 
-import { CLAVE_SESION, CLAVE_VISTO, DIAS, hayBusqueda, ofertaPara, type Oferta } from "@/lib/hetna/ofertas-emergentes"
+import {
+  agregadoReciente,
+  CLAVE_AGREGADO,
+  CLAVE_SESION,
+  CLAVE_VISTO,
+  DIAS,
+  ESPERA_TRAS_AGREGAR_MS,
+  hayBusqueda,
+  ofertaPara,
+  type Oferta,
+} from "@/lib/hetna/ofertas-emergentes"
 
 // Tiempo sin tocar ni teclear antes de poder abrirla, y tiempo en que el fondo
 // ignora clics recién abierta (el dedo que ya venía bajando no la cierra).
@@ -82,6 +95,13 @@ export function OfertasEmergentes() {
 
     const inicio = Date.now()
     const celular = window.matchMedia("(max-width: 640px)").matches
+    const reciente = () => {
+      try {
+        return agregadoReciente(sessionStorage.getItem(CLAVE_AGREGADO))
+      } catch {
+        return false
+      }
+    }
     const mostrar = () => {
       if (mostrada.current) return
       mostrada.current = true
@@ -97,10 +117,6 @@ export function OfertasEmergentes() {
     const alSalir = (e: MouseEvent) => {
       if (!e.relatedTarget && e.clientY <= 0 && Date.now() - inicio > 5000) intentar()
     }
-    const alBajar = () => {
-      const bajado = window.scrollY / Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
-      if (bajado > 0.5 && Date.now() - inicio > 15000) intentar()
-    }
     // Nunca encima de otra capa ni robando un toque (prueba 2 con 20 celulares,
     // dic 2026: 12 de 20 tocaron la oferta sin querer justo al cerrar cookies):
     //   - con el aviso de cookies abierto espera, y sale 20 s DESPUÉS de cerrarlo;
@@ -113,6 +129,8 @@ export function OfertasEmergentes() {
     const alTocar = () => {
       ultimoToque = Date.now()
     }
+    // Agregó al carrito: esperar 15 s para no tapar el aviso «Agregado»
+    const alAgregar = () => reintentar(ESPERA_TRAS_AGREGAR_MS + 500)
     const reintentar = (ms: number) => {
       window.clearTimeout(reloj)
       reloj = window.setTimeout(intentar, ms)
@@ -128,6 +146,7 @@ export function OfertasEmergentes() {
       if (cookiesCerradas > 0 && Date.now() - cookiesCerradas < 20000)
         return reintentar(20000 - (Date.now() - cookiesCerradas))
       if (otraCapa() || escribiendo() || hayBusqueda(window.location.search)) return reintentar(4000)
+      if (reciente()) return reintentar(ESPERA_TRAS_AGREGAR_MS)
       const calma = Date.now() - ultimoToque
       if (calma < CALMA_MS) return reintentar(CALMA_MS - calma + 50)
       mostrar()
@@ -137,15 +156,17 @@ export function OfertasEmergentes() {
     document.addEventListener("keydown", alTocar)
     document.addEventListener("focusin", alTocar)
     reloj = window.setTimeout(intentar, 25000)
-    if (celular) window.addEventListener("scroll", alBajar, { passive: true })
-    else document.addEventListener("mouseout", alSalir)
+    window.addEventListener("scroll", alTocar, { passive: true })
+    window.addEventListener("hetna:agregado", alAgregar)
+    if (!celular) document.addEventListener("mouseout", alSalir)
     function quitar() {
       window.clearTimeout(reloj)
       document.removeEventListener("pointerdown", alTocar)
       document.removeEventListener("touchstart", alTocar)
       document.removeEventListener("keydown", alTocar)
       document.removeEventListener("focusin", alTocar)
-      window.removeEventListener("scroll", alBajar)
+      window.removeEventListener("scroll", alTocar)
+      window.removeEventListener("hetna:agregado", alAgregar)
       document.removeEventListener("mouseout", alSalir)
     }
     return quitar

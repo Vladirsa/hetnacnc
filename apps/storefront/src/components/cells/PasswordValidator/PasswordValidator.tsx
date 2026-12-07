@@ -59,12 +59,16 @@ export const PasswordValidator = ({
       symbol: validation.errors.noSymbol
     });
   }, [password]);
+  // Gris hasta que empiece a escribir: en rojo con el campo vacío parecía un
+  // error antes de hacer nada (ronda 4 con 20 celulares, Sofía).
+  const vacio = !password;
+  const color = (falla: boolean) => (vacio ? 'text-[#6B6A63]' : falla ? 'text-red-700' : 'text-green-700');
   return (
     <Card className="p-4">
       <p
         className={cn(
           'label-md mb-2 flex items-center gap-2',
-          newPasswordError['8chars'] ? 'text-red-700' : 'text-green-700'
+          color(newPasswordError['8chars'])
         )}
       >
         <CheckCircle /> <T>Al menos 8 caracteres</T>
@@ -72,7 +76,7 @@ export const PasswordValidator = ({
       <p
         className={cn(
           'label-md mb-2 flex items-center gap-2',
-          newPasswordError['lower'] ? 'text-red-700' : 'text-green-700'
+          color(newPasswordError['lower'])
         )}
       >
         <CheckCircle /> <T>Una minúscula</T>
@@ -80,7 +84,7 @@ export const PasswordValidator = ({
       <p
         className={cn(
           'label-md mb-2 flex items-center gap-2',
-          newPasswordError['upper'] ? 'text-red-700' : 'text-green-700'
+          color(newPasswordError['upper'])
         )}
       >
         <CheckCircle /> <T>Una mayúscula</T>
@@ -88,7 +92,7 @@ export const PasswordValidator = ({
       <p
         className={cn(
           'label-md mb-2 flex items-center gap-2',
-          newPasswordError['digit'] ? 'text-red-700' : 'text-green-700'
+          color(newPasswordError['digit'])
         )}
       >
         <CheckCircle /> <T>Un número</T>
@@ -96,7 +100,7 @@ export const PasswordValidator = ({
       <p
         className={cn(
           'label-md mb-2 flex items-center gap-2',
-          newPasswordError['symbol'] ? 'text-red-700' : 'text-green-700'
+          color(newPasswordError['symbol'])
         )}
       >
         <CheckCircle /> <T>Un símbolo (por ejemplo _ . ! @ #)</T>

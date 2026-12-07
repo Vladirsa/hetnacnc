@@ -86,9 +86,11 @@ const NUNCA = new RegExp(
     [
       "cart", "checkout", "user", "login", "register", "activar", "forgot-password", "reset-password",
       "order", "orders", "panel", "seller", "sellers", "vendedor", "dashboard", "eliminar-cuenta", "r/", "api/",
-      "mensajes", "chat-taller", "opinion",
+      "mensajes", "chat-taller", "opinion", "sin-cuenta",
       "servicios/cotizador-cnc(/|$)", "servicios/envios-hetna",
-      "talleres/(unete|fundadores)(/|$)",
+      // Ronda 4 (dic 2026): salía al bajar en /talleres y en la ficha de
+      // producto, y tapaba el aviso «Agregado» después de agregar al carrito.
+      "talleres(/|$)", "products(/|$)",
       "ayuda", "preguntas-frecuentes", "faq", "contacto", "devoluciones", "envios", "formas-de-pago",
       "aviso-de-privacidad", "privacidad", "terminos", "quienes-somos", "reclamaciones", "rastrear",
       "licencias-disenos",
@@ -99,10 +101,19 @@ const NUNCA = new RegExp(
 // (regalos de Navidad en Maquila o Maquinado, prueba 3, dic 2026) ni el
 // descuento de tienda; va la de cotizar una pieza.
 const CATEGORIAS_SERVICIO =
-  /^\/categories\/(maquila|maquinado[a-z0-9-]*|torneado[a-z0-9-]*|fresado[a-z0-9-]*|corte-(laser|plasma|agua|router)[a-z0-9-]*|router-cnc|impresion-3d|prototipado|programacion-cam|diseno-2d-3d|inyeccion[a-z0-9-]*|soldadura[a-z0-9-]*|doblez[a-z0-9-]*)(\/|$)/
+  /^\/categories\/(maquila|produccion[a-z0-9-]*|maquinado[a-z0-9-]*|torneado[a-z0-9-]*|fresado[a-z0-9-]*|corte-(laser|plasma|agua|router)[a-z0-9-]*|router-cnc|impresion-3d|prototipado|programacion-cam|diseno-2d-3d|inyeccion[a-z0-9-]*|soldadura[a-z0-9-]*|doblez[a-z0-9-]*)(\/|$)/
 export const DIAS = 7
 export const CLAVE_VISTO = (c: string) => `hetna_oferta_${c}`
 export const CLAVE_SESION = "hetna_oferta_sesion"
+/** sessionStorage: cuándo se agregó algo al carrito (lo pone avisoAgregado). */
+export const CLAVE_AGREGADO = "hetna_agregado_en"
+export const ESPERA_TRAS_AGREGAR_MS = 15000
+
+/** ¿Se agregó algo al carrito hace menos de 15 s? Ahí no sale ninguna oferta. */
+export function agregadoReciente(marca: string | number | null | undefined, ahora = Date.now()): boolean {
+  const t = Number(marca || 0)
+  return t > 0 && ahora - t >= 0 && ahora - t < ESPERA_TRAS_AGREGAR_MS
+}
 
 /** "/mx/products/abc" → { pais: "mx", ruta: "/products/abc" } */
 export function separarRuta(pathname: string) {
@@ -124,7 +135,9 @@ export function hayBusqueda(search = ""): boolean {
 export function ofertaPara(pathname: string, hoy = new Date(), search = ""): Oferta | null {
   const { pais, ruta } = separarRuta(pathname)
   if (!pais || NUNCA.test(ruta) || hayBusqueda(search)) return null
-  if (CATEGORIAS_SERVICIO.test(ruta)) return pais === "mx" ? OFERTAS.find((o) => o.clave === "cotizar") || null : null
+  // Categorías para empresas (maquila, maquinado…): la ventana se comía el
+  // toque en las preguntas frecuentes (ronda 4); ahí no sale ninguna.
+  if (CATEGORIAS_SERVICIO.test(ruta)) return null
   if (RUTAS_TEMPORADA.test(ruta)) {
     const t = temporadaActiva(pais, hoy)
     if (t)

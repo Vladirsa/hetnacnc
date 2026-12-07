@@ -55,7 +55,9 @@ const TONOS = {
 
 export default async function MiCuenta({ searchParams }: { searchParams: Promise<{ bienvenida?: string }> }) {
   const user = await retrieveCustomer()
-  if (!user) redirect("/login")
+  // Sin sesión: entrar, crear cuenta u opciones de invitado (ronda 4: el
+  // botón «Cuenta» mandaba directo al login sin explicar)
+  if (!user) redirect("/sin-cuenta?para=cuenta")
   const [{ bienvenida }, afiliacion] = await Promise.all([searchParams, miAfiliacion().catch(() => null)])
 
   const [todosPedidos, envios, saldo, foro, solicitudes, chat] = await Promise.all([

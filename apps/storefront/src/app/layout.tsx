@@ -149,7 +149,9 @@ export default async function RootLayout({
           </Providers>
           {!esWidget && <AvisoCookies />}
         </IdiomaProvider>
-        <Toaster position="top-center" />
+        {/* Debajo del encabezado fijo: el aviso «Agregado» quedaba encima de la
+            barra de búsqueda y se iba antes de tocar «Ver carrito» (ronda 4). */}
+        <Toaster position="top-center" offset={{ top: 172 }} mobileOffset={{ top: 132 }} />
       </body>
     </html>
   );
