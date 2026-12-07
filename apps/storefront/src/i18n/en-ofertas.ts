@@ -273,4 +273,22 @@ export const EN_OFERTAS: Record<string, string> = {
   "De tu pedido hasta que llega": "Of your order until it arrives",
   "Ayuda por WhatsApp": "WhatsApp help",
   "Lunes a viernes, 9 a 18 h": "Monday to Friday, 9 am to 6 pm",
+  // Comprobante de transferencia en la liga de la cotización
+  "Comprobante de": "Receipt for",
+  "⏳ El taller lo está revisando": "⏳ The shop is reviewing it",
+  "✅ El taller confirmó tu pago": "✅ The shop confirmed your payment",
+  "El taller no encontró este depósito: escríbele": "The shop couldn't find this deposit: message them",
+  "Listo: le avisamos al taller. En cuanto confirme tu depósito, aquí verás tu anticipo pagado.":
+    "Done: we let the shop know. As soon as they confirm your deposit, you'll see your deposit paid here.",
+  "¿Pagaste por transferencia o depósito? Sube tu comprobante": "Paid by bank transfer or deposit? Upload your receipt",
+  "Sube la foto o el PDF de tu transferencia o depósito. El taller revisa su cuenta y lo confirma; mientras, tu pago queda en revisión.":
+    "Upload a photo or PDF of your transfer or deposit. The shop checks their account and confirms it; until then your payment is under review.",
+  "Comprobante (foto o PDF)": "Receipt (photo or PDF)",
+  "¿Cuánto depositaste?": "How much did you deposit?",
+  "Tu nombre": "Your name",
+  "Nota para el taller (opcional)": "Note for the shop (optional)",
+  "Elige la foto o el PDF de tu comprobante.": "Choose the photo or PDF of your receipt.",
+  "Subiendo…": "Uploading…",
+  "Enviar comprobante": "Send receipt",
+  "Cancelar": "Cancel",
 }

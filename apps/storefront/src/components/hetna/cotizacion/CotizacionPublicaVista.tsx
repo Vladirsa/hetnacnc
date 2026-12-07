@@ -7,6 +7,7 @@ import { useEffect, useState } from "react"
 
 import type { CotizacionPublica } from "@/lib/cotizador/liga"
 
+import { ComprobanteCliente } from "./ComprobanteCliente"
 import { PosventaCliente } from "./PosventaCliente"
 
 // Lo que ve el cliente del taller en hetnacnc.com/c/<token>: la cotización,
@@ -271,6 +272,18 @@ export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
                     ) : (
                       <p className="m-0 mt-2 text-[13px] text-[#40403A]"><T>Ponte de acuerdo con el taller para el pago del anticipo.</T></p>
                     )}
+                    {c.anticipo.acepta_comprobante ? (
+                      <ComprobanteCliente
+                        token={token}
+                        resta={resta}
+                        comprobantes={c.comprobantes || []}
+                        dinero={mxn}
+                        alSubir={async () => {
+                          const n = await recargar(token)
+                          if (n) setC(n)
+                        }}
+                      />
+                    ) : null}
                   </>
                 )}
               </div>
