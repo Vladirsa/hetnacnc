@@ -22,12 +22,12 @@ export function PasosCompra({ direccion, envio, pago, soloDigital = false }: { d
 
   return (
     <nav aria-label="Avance de tu compra" className="mb-5 rounded-[16px] border border-[#E7E4DC] bg-white px-4 py-3 shadow-[0_1px_0_rgba(20,32,51,0.04)]">
-      <ol className="m-0 flex list-none items-center gap-2 p-0">
+      <ol className="m-0 flex list-none items-center gap-1.5 p-0 sm:gap-2">
         {pasos.map((p, i) => {
           const e = estado(i)
           return (
-            <li key={p.id} className="flex min-w-0 flex-1 items-center gap-2">
-              <a href={p.ancla} className="flex min-w-0 items-center gap-2" aria-current={e === "actual" ? "step" : undefined}>
+            <li key={p.id} className={`flex items-center gap-1.5 sm:gap-2 ${i < pasos.length - 1 ? "flex-1" : ""}`}>
+              <a href={p.ancla} className="flex shrink-0 items-center gap-1.5 sm:gap-2" aria-current={e === "actual" ? "step" : undefined}>
                 <span
                   className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${
                     e === "listo" ? "bg-[#1E7A52] text-white" : e === "actual" ? "bg-[#C2560A] text-white ring-4 ring-[#C2560A]/15" : "bg-[#EFECE4] text-[#8A877E]"
@@ -36,12 +36,12 @@ export function PasosCompra({ direccion, envio, pago, soloDigital = false }: { d
                 >
                   {e === "listo" ? "✓" : i + 1}
                 </span>
-                <span className={`truncate text-[13.5px] font-semibold ${e === "pendiente" ? "text-[#8A877E]" : "text-[#142033]"}`}>
+                <span className={`whitespace-nowrap text-[13px] font-semibold sm:text-[13.5px] ${e === "pendiente" ? "text-[#8A877E]" : "text-[#142033]"}`}>
                   <TS>{p.texto}</TS>
                 </span>
               </a>
               {i < pasos.length - 1 && (
-                <span className={`h-[3px] min-w-[16px] flex-1 rounded-full ${p.hecho ? "bg-[#1E7A52]" : "bg-[#EFECE4]"}`} aria-hidden="true" />
+                <span className={`h-[3px] min-w-[10px] flex-1 rounded-full ${p.hecho ? "bg-[#1E7A52]" : "bg-[#EFECE4]"}`} aria-hidden="true" />
               )}
             </li>
           )
