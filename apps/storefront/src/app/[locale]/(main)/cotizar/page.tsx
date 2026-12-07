@@ -129,7 +129,7 @@ export default async function CotizarPage({
                 : soloSolicitud
                   // Sin calculadora no se promete precio al instante (ronda 4, Carmen: maquila por volumen)
                   ? `Cuéntanos qué necesitas y sube tu plano o fotos: los talleres de la red te mandan propuestas durante ${DIAS_SOLICITUD_ABIERTA} días. Te llega una liga por correo para compararlas, elegir y pagar dentro de HETNA.`
-                  : `Sube tu archivo o escribe las medidas y ve un precio aproximado al instante. Si te conviene, pide propuestas: los talleres de la red te cotizan durante ${DIAS_SOLICITUD_ABIERTA} días y tú eliges y pagas dentro de HETNA.`}</TS>
+                  : `Sube tu archivo o escribe las medidas y ve un precio aproximado al instante (corte y grabado; el maquinado de metal se cotiza con los talleres). Si te conviene, pide propuestas: los talleres de la red te cotizan durante ${DIAS_SOLICITUD_ABIERTA} días y tú eliges y pagas dentro de HETNA.`}</TS>
           </p>
           {soloSolicitud && /maquinad|fresado de metal/i.test(servicio || "") && (
             <p className="mt-3 rounded-xl border border-[#F2C9A5] bg-[#FFF8F1] px-4 py-3 text-[14px] text-[#5A3A1E]">

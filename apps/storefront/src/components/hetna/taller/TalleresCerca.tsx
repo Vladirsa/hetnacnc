@@ -117,6 +117,7 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5 }
               : cerca
                 ? `Para ${textoUbicacion(u)}. Elige uno y le llega tu solicitud primero.`
                 : `No hay talleres en ${u.estado || textoUbicacion(u)} todavía; estos son los más cercanos y te lo mandan por paquetería. Elige uno o deja que te contesten todos.`}</T>
+            <T>{" Si no eliges, tu solicitud se envía a los talleres de la lista."}</T>
             {u?.fuente === "ip" && <CreditoIp />}
           </p>
         </>
@@ -158,7 +159,7 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5 }
                       {todoIncluido(t.perfil.ofrece) && (
                         <span className="rounded-full bg-[#FFC53D] px-2 py-0.5 text-[11px] font-bold text-[#142033]"><T>Todo incluido</T></span>
                       )}
-                      {t.perfil.ofrece.map((o) => ETIQUETA_OFRECE[o] && (
+                      {t.perfil.ofrece.map((o) => ETIQUETA_OFRECE[o] && !(o === "entrega_local" && u && n >= 2) && (
                         <span key={o} className="rounded-full bg-[#EEE7FB] px-2 py-0.5 text-[11px] font-bold text-[#6D28D9]">{ETIQUETA_OFRECE[o]}</span>
                       ))}
                       {t.verificado && <span className="rounded-full bg-[#D9F6E8] px-2 py-0.5 text-[11px] font-bold text-[#0F7A4A]"><T>Verificado</T></span>}
