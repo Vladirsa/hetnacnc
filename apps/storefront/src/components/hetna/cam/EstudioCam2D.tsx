@@ -196,6 +196,17 @@ function Select({ valor, cambiar, children, etiqueta }: { valor: string; cambiar
   )
 }
 
+// Placa de 200 × 120 mm con esquinas redondas, 4 barrenos y una ranura: para
+// probar el CAM sin archivo propio.
+const PIEZA_EJEMPLO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="200mm" height="120mm" viewBox="0 0 200 120">
+<rect x="0" y="0" width="200" height="120" rx="10" ry="10" fill="none" stroke="#000"/>
+<circle cx="15" cy="15" r="4" fill="none" stroke="#000"/>
+<circle cx="185" cy="15" r="4" fill="none" stroke="#000"/>
+<circle cx="15" cy="105" r="4" fill="none" stroke="#000"/>
+<circle cx="185" cy="105" r="4" fill="none" stroke="#000"/>
+<rect x="60" y="50" width="80" height="20" rx="10" ry="10" fill="none" stroke="#000"/>
+</svg>`
+
 export function EstudioCam2D() {
   const pais = usePais()
   const [archivo, setArchivo] = useState<File | null>(null)
@@ -734,6 +745,19 @@ ${plan.advertencias.length ? `<h2>Avisos</h2><ul>${plan.advertencias.map((a) => 
           <span className="text-[11.5px] text-[#8A97AB]"><T>Una capa por operación ayuda · no guardamos tu archivo</T></span>
           <input type="file" accept=".dxf,.svg,image/vnd.dxf,application/dxf,image/svg+xml" className="hidden" onChange={(e) => abrir(e.target.files?.[0])} />
         </label>
+        {/* Ronda 4 (dic 2026): sin un DXF propio no se podía probar nada en el celular */}
+        {!archivo && (
+          <button
+            type="button"
+            onClick={() => abrir(new File([PIEZA_EJEMPLO_SVG], "placa-ejemplo.svg", { type: "image/svg+xml" }))}
+            className="min-h-[44px] rounded-[10px] border border-[#2B3648] px-3 py-2 text-[13.5px] font-semibold text-white hover:border-[#C2560A]"
+          >
+            <T>Probar con una pieza de ejemplo</T>
+          </button>
+        )}
+        <p className="m-0 text-[11.5px] leading-snug text-[#8A97AB]">
+          <T>Calcular y ver la trayectoria es gratis y sin cuenta. Descargar el G-code pide tu cuenta gratis: 5 programas al mes.</T>
+        </p>
         {archivo && !esSVG && <Interruptor etiqueta="Mover el dibujo al origen (0,0)" activo={origen} cambiar={setOrigen} />}
         {!laser && (
           <Interruptor

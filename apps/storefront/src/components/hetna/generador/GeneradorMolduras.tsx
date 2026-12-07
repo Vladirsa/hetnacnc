@@ -5,6 +5,7 @@
 // Vista 3D del sólido y vista 2D (perfil, contorno y líneas para tallar en V).
 // Sale en STL (para el Laboratorio CAM: desbaste y acabado con fresa de bola),
 // DXF, SVG y PDF, y se manda directo al Laboratorio CAM.
+import { cobrarSinTrabarse } from "@/lib/muebles/cobro-seguro"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useMemo, useState } from "react"
 import dynamic from "next/dynamic"
@@ -161,7 +162,7 @@ export function GeneradorMolduras({ cabecera }: { cabecera?: React.ReactNode }) 
   const cobrar = async () => {
     setCobrando(true)
     setAvisoCobro(null)
-    const r = await cobrarDescargaMueble(claveCobro, nombreArchivo, herrCobro)
+    const r = await cobrarSinTrabarse(() => cobrarDescargaMueble(claveCobro, nombreArchivo, herrCobro))
     setCobrando(false)
     setRecarga((n) => n + 1)
     if (!r.ok) {

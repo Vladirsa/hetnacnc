@@ -10,6 +10,7 @@
 //
 // Carga un STL desde `urlStl` (una ruta del propio sitio: no se exponen
 // enlaces firmados de almacenamiento) o una malla ya armada en `tris`.
+import { mensajeAmable } from "@/lib/hetna/accion-vieja"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
@@ -460,7 +461,7 @@ export function Estudio3D({
         .then((buf) => montar(new STLLoader().parse(buf)))
         .catch((e: Error) => {
           if (vivo) {
-            setError(e.message)
+            setError(mensajeAmable(e, "No se pudo cargar la pieza."))
             setCargando(false)
           }
         })

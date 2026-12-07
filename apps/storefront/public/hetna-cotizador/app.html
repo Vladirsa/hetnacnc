@@ -51,7 +51,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .marca svg { flex: none; }
 .marca b { font-family: var(--font-display); font-size: 21px; letter-spacing: .02em; font-weight: 700; }
 .marca b span { color: var(--accent); }
-.taller-pill { margin-left: auto; font-size: 12.5px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); padding: 4px 10px; border-radius: 999px; max-width: 45%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.taller-pill { cursor: pointer; margin-left: auto; font-size: 12.5px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); padding: 4px 10px; border-radius: 999px; max-width: 45%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Tarjetas de paso */
 .paso { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 14px; }
@@ -881,6 +881,10 @@ function calcular(params) {
       Extras: round2(extrasTotal),
     },
     detalle: mapRound2(desglose),
+    // Para que el desglose sume exacto el subtotal (ronda 4, dic 2026: listaba
+    // datos y montos mezclados y no cuadraba)
+    maquila: round2(precioMaquila),
+    extrasTotal: round2(extrasTotal),
     incluyeIva: aplicarIva,
     materialNombre,
   };
@@ -2329,8 +2333,13 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     if (st.pone === "cliente") { $("mat-info").textContent = "No se cobra material."; return; }
     const { grupo, precio } = precioMaterial();
     const area = (num(st.campos.largo) * num(st.campos.ancho)) / 10000;
-    if (!grupo) $("mat-info").textContent = "Este material no tiene precio en tu lista. Agrégalo en Mi taller → Precios de materiales.";
-    else if (!(precio > 0)) $("mat-info").innerHTML = `Falta el precio de <b>${esc(grupo)}</b>. Agrégalo en Mi taller → Precios de materiales para cobrarlo.`;
+    const irTaller = `<button type="button" class="btn chico" data-ir-taller>Mi taller → Precios de materiales</button>`;
+    if (!grupo) $("mat-info").innerHTML = `Este material no tiene precio en tu lista. Agrégalo en ${irTaller}.`;
+    else if (!(precio > 0)) $("mat-info").innerHTML = MODO === "cuenta"
+      ? `Falta el precio de <b>${esc(grupo)}</b>. Agrégalo en ${irTaller} para cobrarlo.`
+      // Demo (ronda 4, dic 2026): "Mi taller" no se veía y el material salía en "—".
+      // Se deja escribir el precio aquí mismo; HETNA no pone precios por el taller.
+      : `Falta el precio de <b>${esc(grupo)}</b>. Para esta prueba escribe cuánto te cuesta el m²: <input type="number" min="0" step="1" inputmode="decimal" data-precio-mat="${esc(grupo)}" aria-label="Precio por m² de ${esc(grupo)}" style="width:96px" placeholder="$ por m²">. Con tu cuenta lo guardas en Mi taller.`;
     else $("mat-info").innerHTML = `${esc(grupo)} a ${dinero(precio)}/m² × ${fmt(area, 3)} m² por pieza, más 15% de merma.`;
   };
 
@@ -2463,23 +2472,56 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     $("opciones").innerHTML = opcionesPrecio(r).map((o) => `<button type="button" class="opc" data-opc-precio="${o.id}" aria-pressed="${o.id === st.elegida}"><small>${o.nombre}</small><b>${dinero(o.total)}</b><span>${o.nota}</span></button>`).join("");
     const enTarifa = !(r.utilidad > 0.005);
     const estandar = opcionesPrecio(r).find((o) => o.id === "estandar").total;
+    const minTot = (r.tiempoHoras || 0) * 60;
     $("kpis").innerHTML = [
       ["Subtotal sin IVA", dinero(r.pvRecomendado * factorMinimo(r))],
       ["Material", r.cm > 0 ? dinero(r.cm) : "—"],
-      [enTarifa ? "Utilidad" : "Utilidad", enTarifa ? "En tu tarifa" : dinero(r.utilidad)],
-      ["Tiempo", fmt(r.tiempoHoras, 2) + " h"],
-      [enTarifa ? "Margen" : "Margen", enTarifa ? "En tu tarifa" : fmt(r.margenReal, 1) + "%"],
+      ["Utilidad", enTarifa ? "Incluida en tu tarifa" : dinero(r.utilidad)],
+      ["Tiempo de máquina", minTot < 60 ? fmt(minTot, 1) + " min" : fmt(r.tiempoHoras, 2) + " h"],
+      ["Margen", enTarifa ? "Incluido en tu tarifa" : fmt(r.margenReal, 1) + "%"],
       ["Por pieza", dinero(estandar / p.cantidad)],
-    ].map(([a, b]) => `<div class="kpi"><small>${a}</small><b>${b}</b></div>`).join("");
-    const filas = Object.entries(r.detalle).filter(([, v]) => v !== 0).map(([k, v]) => `<tr><td>${esc(ETIQ[k] || k)}</td><td>${NO_DINERO.has(k) ? fmt(v, 3) : dinero(v)}</td></tr>`);
+    ].map(([a, b]) => `<div class="kpi"><small>${a}</small><b>${b}</b></div>`).join("")
+      + (enTarifa ? `<p class="ayuda" style="grid-column:1/-1;margin:0">Cobras por minuto, metro o pieza: tu utilidad ya va dentro de esa tarifa. Para verla aparte, pon tus costos en Mi taller → Costos.</p>` : "");
+    const filas = [];
+    const sumadas = [];
+    const sumar = (etq, v) => { const x = Math.round(v * 100) / 100; if (Math.abs(x) < 0.005) return; sumadas.push(x); filas.push(`<tr><td>${etq}</td><td>${dinero(x)}</td></tr>`); };
+    const d = r.detalle || {};
+    const EXTRAS_SUMAN = ["mano_obra_lijado", "mano_obra_barnizado", "diseno_adicional", "limpieza_pieza", "flete_maniobra", "setup_dxf", "diseno_plasma"];
     if (r.lineas) {
-      for (const l of r.lineas) filas.push(`<tr><td>${esc(l.nombre)} × ${l.cantidad}</td><td>${dinero(l.pvRecomendado)}</td></tr>`);
-      if (r.minimo) filas.push(`<tr><td>Ajuste al mínimo del trabajo (${dinero(r.minimo.valor)})</td><td>${dinero(r.minimo.agregado)}</td></tr>`);
-      if (r.unicos > 0) filas.push(`<tr><td>Cargos únicos del proyecto (diseño, flete, preparación)</td><td>${dinero(r.unicos)}</td></tr>`);
+      for (const l of r.lineas) sumar(`${esc(l.nombre)} × ${l.cantidad}`, l.pvRecomendado);
+      if (r.minimo) sumar(`Ajuste al mínimo del trabajo (${dinero(r.minimo.valor)})`, r.minimo.agregado);
+      if (r.unicos > 0) sumar("Cargos únicos del proyecto (diseño, flete, preparación)", r.unicos);
+    } else if (r.maquila > 0) {
+      const formula = d.minutos_estimados && d.tarifa_min ? ` (${fmt(d.minutos_estimados, 2)} min × ${dinero(d.tarifa_min)}/min)`
+        : d.metros && d.tarifa_metro ? ` (${fmt(d.metros * p.cantidad, 2)} m × ${dinero(d.tarifa_metro)}/m)`
+        : d.area_m2 && d.tarifa_m2 && !d.minimo_apertura ? ` (${fmt(d.area_m2, 3)} m² × ${dinero(d.tarifa_m2)}/m² por pieza)` : "";
+      sumar(`Trabajo de máquina${formula}`, r.maquila);
+      for (const k of EXTRAS_SUMAN) if (d[k]) sumar(esc(ETIQ[k] || k), d[k]);
+      if (r.cm > 0) sumar(`Material${r.materialNombre ? " (" + esc(r.materialNombre) + ")" : ""}`, r.cm);
+      if (r.ca > 0) sumar("Acabado", r.ca);
+      if (r.extrasTotal > 0) sumar("Extras", r.extrasTotal);
+    } else {
+      sumar(`Material${r.materialNombre ? " (" + esc(r.materialNombre) + ")" : ""}`, r.cm);
+      sumar("Máquina", r.cmaq); sumar("Operador", r.cmo); sumar("Consumibles", r.cc);
+      sumar("Acabado", r.ca); sumar("Gastos del taller", r.ci); sumar("Extras", r.extrasTotal);
+      sumar("Tu utilidad", r.utilidad);
     }
-    if (r.cm > 0) filas.push(`<tr><td>Material${r.materialNombre ? " (" + esc(r.materialNombre) + ")" : ""}</td><td>${dinero(r.cm)}</td></tr>`);
-    if (r.ca > 0) filas.push(`<tr><td>Acabado</td><td>${dinero(r.ca)}</td></tr>`);
+    const dif = Math.round((r.pvRecomendado - sumadas.reduce((a, b) => a + b, 0)) * 100) / 100;
+    if (Math.abs(dif) >= 0.01) filas.push(`<tr><td>Redondeo</td><td>${dinero(dif)}</td></tr>`);
     filas.push(`<tr><td><b>Subtotal Estándar sin IVA</b></td><td><b>${dinero(r.pvRecomendado)}</b></td></tr>`);
+    if (factorMinimo(r) > 1) {
+      filas.push(`<tr><td>Ajuste a tu cobro mínimo</td><td>${dinero(r.pvRecomendado * (factorMinimo(r) - 1))}</td></tr>`);
+      filas.push(`<tr><td><b>Subtotal con tu mínimo</b></td><td><b>${dinero(r.pvRecomendado * factorMinimo(r))}</b></td></tr>`);
+    }
+    const datos = r.lineas ? [] : Object.entries(d).filter(([k, v]) => v !== 0 && !EXTRAS_SUMAN.includes(k));
+    if (datos.length) {
+      filas.push(`<tr><td colspan="2" class="ayuda" style="padding-top:12px"><b>Datos del cálculo</b> (ya van incluidos arriba; no se suman otra vez)</td></tr>`);
+      for (const [k, v] of datos) {
+        const valor = k === "minutos_estimados" || k === "tiempo_min" ? fmt(v, 2) + " min" : k === "metros" ? fmt(v, 2) + " m" : NO_DINERO.has(k) ? fmt(v, 3) : dinero(v);
+        const nota = k === "desgaste_tubo" ? " (costo tuyo, informativo)" : "";
+        filas.push(`<tr><td>${esc(ETIQ[k] || k)}${nota}</td><td>${valor}</td></tr>`);
+      }
+    }
     $("desglose").innerHTML = filas.join("");
     actualizarMensaje();
   };
@@ -2814,6 +2856,16 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
   $("material").addEventListener("change", (e) => { st.material = e.target.value; pintarInfoMaterial(); calcular(); });
   $("mat-taller").addEventListener("click", () => { st.pone = "taller"; pintarInfoMaterial(); calcular(); });
   $("mat-cliente").addEventListener("click", () => { st.pone = "cliente"; pintarInfoMaterial(); calcular(); });
+  $("mat-info").addEventListener("click", (e) => { if (e.target.closest("[data-ir-taller]")) irAPestana("taller"); });
+  $("mat-info").addEventListener("change", (e) => {
+    const g = e.target.dataset && e.target.dataset.precioMat;
+    if (!g) return;
+    const v = num(e.target.value);
+    if (v > 0) { conf.materiales[g] = v; guardarConf(); pintarInfoMaterial(); calcular(); }
+  });
+  $("pill-taller").addEventListener("click", () => irAPestana("taller"));
+  $("pill-taller").setAttribute("role", "button");
+  $("pill-taller").setAttribute("tabindex", "0");
   $("acabado").addEventListener("change", (e) => { st.acabadoIdx = +e.target.value; calcular(); });
   $("iva").addEventListener("change", (e) => { st.iva = e.target.checked; calcular(); });
   $("campos-servicio").addEventListener("input", (e) => { const k = e.target.dataset.opc; if (!k) return; st.extras[k] = e.target.value; calcular(); });
@@ -3191,6 +3243,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
   $("bloque-fabricar").hidden = MODO === "cuenta";
 
   // Pestañas
+  function irAPestana(v) { const t = document.querySelector(`.tab[data-vista="${v}"]`); if (t) t.click(); }
   document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
     document.querySelectorAll(".tab").forEach((x) => x.setAttribute("aria-selected", x === t));
     const v = t.dataset.vista;
@@ -3213,7 +3266,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     let texto = "", boton = "Ver planes", accion = "planes", cls = "";
     if (MODO === "demo") { texto = "Estás probando sin cuenta. Calcula todo lo que quieras; para guardar, enviar o sacar PDF crea tu cuenta gratis."; boton = "Crear cuenta gratis"; accion = "registro"; }
     else if (cuenta.plan === "prueba") texto = `Prueba Pro: te quedan ${cuenta.pruebaDias} ${cuenta.pruebaDias === 1 ? "día" : "días"} con todo abierto.`;
-    else if (cuenta.plan === "gratis") { texto = `Plan Gratis: llevas ${cuenta.usadas} de ${cuenta.limite} cotizaciones este mes.`; if (cuenta.usadas >= (cuenta.limite || 10) - 2) cls = "warn"; }
+    else if (cuenta.plan === "gratis") { texto = `Plan Gratis: llevas ${cuenta.usadas} de ${cuenta.limite} cotizaciones este mes.`; if (cuenta.usadas >= (cuenta.limite || 5) - 2) cls = "warn"; }
     else { texto = `${NOMBRE_PLAN[cuenta.plan] || "Tu plan"} activo.`; boton = ""; }
     b.className = "banner " + cls;
     b.innerHTML = `<span>${esc(texto)}</span>${boton ? `<button type="button" class="btn chico ${accion === "registro" ? "primario" : ""}" data-modal="${accion}">${boton}</button>` : ""}`;
@@ -3228,8 +3281,8 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     const quien = cuenta.correo ? ` Mi cuenta: ${cuenta.correo}.` : "";
     const planes = PLANES.map(([n, p, d]) => `<div class="plan"><div><b>${n}</b> <span class="precio">${p}</span><p class="ayuda">${d}</p></div><a class="btn chico primario" target="_blank" rel="noopener" href="https://wa.me/${tel}?text=${encodeURIComponent(`Hola HETNA CNC, quiero contratar el plan ${n} de HetNa Taller.${quien}`)}">Contratar</a></div>`).join("");
     let h = "";
-    if (tipo === "registro") h = `<h3>Crea tu cuenta gratis</h3><p>Guarda tus tarifas, envía cotizaciones por WhatsApp y descarga el PDF. Tienes 14 días con todo abierto y luego 10 cotizaciones gratis cada mes, sin tarjeta.</p><div class="fila-btn"><button class="btn primario" type="button" data-ir="registro">Crear cuenta gratis</button><button class="btn" type="button" data-ir="entrar">Ya tengo cuenta</button></div>`;
-    else if (tipo === "limite") h = `<h3>Llegaste a tus ${cuenta.limite || 10} cotizaciones de este mes</h3><p>Puedes seguir calculando precios. Para guardar, enviar o sacar el PDF, cambia de plan o espera al próximo mes.</p>${planes}<p class="ayuda">El pago en línea llega muy pronto; por ahora te atendemos por WhatsApp.</p>`;
+    if (tipo === "registro") h = `<h3>Crea tu cuenta gratis</h3><p>Guarda tus tarifas, envía cotizaciones por WhatsApp y descarga el PDF. Tienes 14 días con todo abierto y luego 5 cotizaciones gratis cada mes, sin tarjeta.</p><div class="fila-btn"><button class="btn primario" type="button" data-ir="registro">Crear cuenta gratis</button><button class="btn" type="button" data-ir="entrar">Ya tengo cuenta</button></div>`;
+    else if (tipo === "limite") h = `<h3>Llegaste a tus ${cuenta.limite || 5} cotizaciones de este mes</h3><p>Puedes seguir calculando precios. Para guardar, enviar o sacar el PDF, cambia de plan o espera al próximo mes.</p>${planes}<p class="ayuda">El pago en línea llega muy pronto; por ahora te atendemos por WhatsApp.</p>`;
     else h = `<h3>Planes de HetNa Taller</h3>${planes}<p class="ayuda">El pago en línea con Mercado Pago y PayPal llega muy pronto; por ahora te atendemos por WhatsApp.</p>`;
     $("modal-cuerpo").innerHTML = h;
     $("modal").hidden = false;
@@ -3237,7 +3290,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
   $("modal").addEventListener("click", (e) => {
     if (e.target.id === "modal" || e.target.closest("[data-cerrar]")) { $("modal").hidden = true; return; }
     const ir = e.target.closest("[data-ir]");
-    if (ir && PUENTE) PUENTE.irA(ir.dataset.ir);
+    if (ir && PUENTE) { if (MODO === "demo") guardarDemo(); PUENTE.irA(ir.dataset.ir); }
   });
   $("banner-plan").addEventListener("click", (e) => { const b = e.target.closest("[data-modal]"); if (b) abrirModal(b.dataset.modal); });
   if (PUENTE) {
@@ -3247,14 +3300,42 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     v.textContent = MODO === "demo" ? "Cerrar" : "Tienda";
   }
 
+  // Demo: lo que el taller probó se guarda al irse a crear su cuenta, para que
+  // al regresar con "atrás" siga ahí (ronda 4, dic 2026: se perdía todo).
+  const CLAVE_DEMO = "hetna-demo-estado";
+  function guardarDemo() {
+    try {
+      const bruto = typeof st.bruto === "string" && st.bruto.length < 1500000 && !enProyecto() ? st.bruto : null;
+      sessionStorage.setItem(CLAVE_DEMO, JSON.stringify({ t: Date.now(), nombre: st.nombreArchivo, bruto, servicio: st.servicio, tipoIdx: st.tipoIdx, material: st.material,
+        cantidad: st.cantidad, campos: st.campos, pone: st.pone, acabadoIdx: st.acabadoIdx, materiales: conf.materiales, cliente: $("cli-nombre").value }));
+    } catch (e) { /* sin almacenamiento */ }
+  }
+  const restaurarDemo = async () => {
+    let g = null;
+    try { g = JSON.parse(sessionStorage.getItem(CLAVE_DEMO) || "null"); } catch (e) { g = null; }
+    if (!g || Date.now() - g.t > 60 * 60 * 1000) return false;
+    if (g.materiales) conf.materiales = { ...conf.materiales, ...g.materiales };
+    if (g.bruto && g.nombre) await cargarArchivo(g.nombre, g.bruto);
+    else if (!st.datos) cargarArchivo("placa-montaje-ejemplo.dxf", EJEMPLOS.dxf());
+    st.servicio = g.servicio || st.servicio; st.tipoIdx = g.tipoIdx || 0; st.material = g.material || st.material;
+    st.cantidad = Math.max(1, g.cantidad || 1); st.pone = g.pone || st.pone; st.acabadoIdx = g.acabadoIdx || 0;
+    if (g.campos && !g.bruto) st.campos = { ...st.campos, ...g.campos };
+    $("cantidad").value = st.cantidad;
+    if (g.cliente) $("cli-nombre").value = g.cliente;
+    pintarTrabajo(); pintarInfoMaterial();
+    return true;
+  };
+
   // Arranque: abre con el ejemplo 2D cargado para mostrar cómo funciona
   const arrancar = () => {
     $("pill-taller").textContent = conf.taller.nombre;
     if (MODO !== "cuenta") $("cli-nombre").value = "Cliente de ejemplo";
     pintarCuenta();
-    leerPaquete().then((paq) => (paq ? cargarPaquete(paq) : false)).catch(() => false).then((cargado) => {
-      if (!cargado) cargarArchivo("placa-montaje-ejemplo.dxf", EJEMPLOS.dxf());
-    });
+    leerPaquete().then((paq) => (paq ? cargarPaquete(paq) : false)).catch(() => false)
+      .then((cargado) => (cargado || MODO !== "demo" ? cargado : restaurarDemo().catch(() => false)))
+      .then((cargado) => {
+        if (!cargado) cargarArchivo("placa-montaje-ejemplo.dxf", EJEMPLOS.dxf());
+      });
   };
   if (MODO === "cuenta") {
     Promise.resolve(PUENTE.cargar()).then((d) => {

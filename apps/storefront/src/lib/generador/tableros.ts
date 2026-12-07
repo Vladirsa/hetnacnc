@@ -656,7 +656,7 @@ function armar(tableros: Tablero[], o0: OpcionesTableros): MuebleTableros {
   if (cuenta.principal) compras.push({ nombre: def.compra, cantidad: Math.ceil(cuenta.principal * (def.precio < 2 ? 1.05 : 1)), nota: def.nota, precio: def.precio || undefined })
   if (cuenta.acompanante && def.acompanante) compras.push({ nombre: def.acompanante.compra, cantidad: Math.ceil(cuenta.acompanante * 1.1), nota: "Con pegamento blanco.", precio: def.acompanante.precio || undefined })
   if (tipoUnion !== "espiga" && tipoUnion !== "dedos" && cuenta.principal)
-    avisos.push("Los barrenos de cara van en el archivo (capas BARRENO). Los de canto se hacen con taladro y guía: van marcados en la orilla de cada pieza (capas CANTO).")
+    avisos.push("Los barrenos de la cara van en el archivo. Los del canto se hacen con taladro y guía: van marcados en la orilla de cada pieza.")
 
   // aberturas: dentro del cuerpo de la pieza y lejos de las mortajas
   let abFuera = 0

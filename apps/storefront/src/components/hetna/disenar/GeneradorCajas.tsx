@@ -1,5 +1,6 @@
 "use client"
 
+import { mensajeAmable } from "@/lib/hetna/accion-vieja"
 import { T as Tr } from "@/components/hetna/i18n/Idioma"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -209,7 +210,7 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
           return url
         })
       } catch (e) {
-        setError(e instanceof Error ? e.message : "No se pudo generar.")
+        setError(mensajeAmable(e, "No se pudo generar."))
       } finally {
         setCargando(false)
       }

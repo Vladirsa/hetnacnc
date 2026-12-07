@@ -37,7 +37,13 @@ export async function leerCupo(): Promise<{ sesion: boolean; estado: EstadoCam |
 export async function autorizarDescarga(tipo: TipoCam, ref: string): Promise<{ negado: Negado; status: number } | null> {
   const { auth, headers } = await encabezados()
   if (!auth.authorization) {
-    return { status: 401, negado: { ok: false, candado: true, codigo: "sesion", mensaje: "Entra a tu cuenta para descargar el programa. Es gratis y tienes 5 al mes en 2D y 3D." } }
+    // Ronda 4 (dic 2026): la pieza de ejemplo del CAM Lab es de 5 ejes y el
+    // aviso decía "gratis, 5 al mes" sin aclarar que esa no entra en el Gratis.
+    const mensaje =
+      tipo === "multieje"
+        ? "Entra a tu cuenta para descargar. Este programa es de 4 o 5 ejes: se descarga con el plan Industrial. Con la cuenta gratis bajas 5 programas al mes de 2D y 3D (3 ejes)."
+        : "Entra a tu cuenta para descargar el programa. Es gratis y tienes 5 al mes en 2D y 3D."
+    return { status: 401, negado: { ok: false, candado: true, codigo: "sesion", mensaje } }
   }
   let r: Response
   try {

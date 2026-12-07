@@ -11,7 +11,7 @@ import { trackLeadCotizador } from "@/lib/analytics/events"
 
 import { FranjaAyuda } from "../ServicioPagina"
 import { CalculadoraTiempo } from "./CalculadoraTiempo"
-import { CotizadorEmbebido } from "./CotizadorEmbebido"
+import { CotizadorEmbebido, DEMO_ABIERTA } from "./CotizadorEmbebido"
 import { SoporteWhatsApp } from "./SoporteWhatsApp"
 
 // Página de la app HETNA CNC para talleres (el Cotizador): explica qué hace,
@@ -57,6 +57,13 @@ export const CotizadorLanding = ({ locale }: { locale: string }) => {
   // si viene un archivo del espacio Diseñar, se abre el cotizador rápido con ese archivo
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("archivo") === "generador" && hayArchivoPendiente()) setDemo(true)
+    // Regresó con "atrás" desde el registro: se reabre la demo (la app restaura lo probado)
+    try {
+      const t = Number(sessionStorage.getItem(DEMO_ABIERTA) || 0)
+      if (window.location.hash === "#demo" && t && Date.now() - t < 60 * 60 * 1000) setDemo(true)
+    } catch {
+      /* sin almacenamiento */
+    }
   }, [])
 
   if (demo) return <CotizadorEmbebido modo="demo" locale={locale} onCerrar={cerrar} />
@@ -111,7 +118,7 @@ export const CotizadorLanding = ({ locale }: { locale: string }) => {
                 <T>Probar la demo sin cuenta</T>
               </button>
               <a href={APP_TALLER.web} className="inline-flex items-center border border-[#3A4A63] hover:border-white text-white font-semibold px-5 py-3 rounded-[10px] text-[15px]">
-                <T>Abrir la app</T>
+                <T>Ya tengo cuenta: abrir la app</T>
               </a>
               <a href="#instalar" className="inline-flex items-center gap-2 bg-white text-[#142033] hover:bg-[#F2F0EA] font-semibold px-5 py-3 rounded-[10px] text-[15px]">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2" /><path d="M12 7v7M9 11l3 3 3-3M11 18h2" /></svg>
