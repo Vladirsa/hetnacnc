@@ -13,7 +13,11 @@ const ok = () => Response.json({ ok: true })
 export async function POST(req: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
   const esperado = limpio(process.env.N8N_REDES_TOKEN || "")
-  if (!esperado || token.length !== esperado.length || !timingSafeEqual(Buffer.from(token), Buffer.from(esperado))) {
+  const dado = Buffer.from(String(token || ""))
+  const bueno = Buffer.from(esperado)
+  // Se comparan bytes, no caracteres: con acentos o emojis en la liga, timingSafeEqual
+  // tronaba (500) porque los largos en caracteres coincidían y en bytes no.
+  if (!esperado || dado.length !== bueno.length || !timingSafeEqual(dado, bueno)) {
     return Response.json({ message: "No autorizado." }, { status: 401 })
   }
   const crudo = await req.text()

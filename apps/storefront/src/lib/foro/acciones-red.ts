@@ -186,8 +186,9 @@ export async function guardarRed(d: { aptitudes?: unknown; trayectoria?: unknown
       tipo: f.tipo,
       titulo,
       lugar: revisarTexto(linea(f.lugar, 100)).texto,
-      desde: linea(f.desde, 20),
-      hasta: linea(f.hasta, 20),
+      // También pasan por el filtro: 20 caracteres alcanzan para un teléfono
+      desde: revisarTexto(linea(f.desde, 20)).texto,
+      hasta: revisarTexto(linea(f.hasta, 20)).texto,
       detalle: revisarTexto(texto(f.detalle, 500)).texto,
       ...(f.tipo === "proyecto" && Array.isArray(f.fotos)
         ? { fotos: [...new Set(f.fotos.filter((id): id is string => typeof id === "string" && propias.has(id)))].slice(0, MAX_FOTOS_PROYECTO) }
