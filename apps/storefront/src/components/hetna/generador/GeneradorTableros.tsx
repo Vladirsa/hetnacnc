@@ -252,7 +252,11 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const m = useMemo(() => muebleCompleto(tableros, opciones), [clave])
   // ---- acomodo en hojas ----
-  const [acomodar, setAcomodar] = useState(false)
+  // Ronda 8 (Héctor): el costo contaba 2 hojas cuando cabían en 1. El acomodo real se calcula
+  // siempre para el costo; el interruptor sólo decide si se dibuja y descarga acomodado. Se recuerda.
+  const [acomodarG, setAcomodarG] = useGuardado<{ on: boolean }>("hetna-muebles-acomodar", { on: false })
+  const acomodar = acomodarG.on === true
+  const setAcomodar = (v: boolean) => setAcomodarG(() => ({ on: v }))
   const [hojaId, setHojaId] = useState<string>(HOJAS_TABLERO[0].id)
   const [hojaPropia, setHojaPropia] = useState({ largo: "2440", ancho: "1220" })
   const [ah, setAh] = useState({ separacion: "", margen: "10", copias: "1" })
@@ -265,8 +269,8 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
   const copias = Math.max(1, Math.min(50, Math.round(numero(ah.copias) || 1)))
   const vetaDe = (nombre: string): Veta => vetas[nombre] ?? "largo"
   // piezas de distinto material o grosor van en hojas distintas: un acomodo por grupo
-  const acomodo = useMemo(() => {
-    if (!acomodar || !m.piezas.length || m.errores.length) return null
+  const acomodoReal = useMemo(() => {
+    if (!m.piezas.length || m.errores.length) return null
     const grupos = new Map<string, { nombre: string; idx: number[] }>()
     m.piezas.forEach((p, i) => {
       const g = Math.round(p.grosor * 10) / 10
@@ -280,8 +284,8 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
     let n0 = 0
     for (const g of grupos.values()) {
       const r = acomodarEnTablero(
-        g.idx.map((i) => ({ id: `p${i}`, nombre: m.piezas[i].nombre, trazos: piezasTendidas([m.piezas[i]]), veta: vetaDe(m.piezas[i].nombre), cantidad: copias })),
-        { largo: hoja.largo, ancho: hoja.ancho, separacion, margen: Math.max(0, numero(ah.margen) || 0), conVeta, etiquetas, desde: n0 },
+        g.idx.map((i) => ({ id: `p${i}`, nombre: m.piezas[i].nombre, trazos: piezasTendidas([m.piezas[i]]), veta: vetaDe(m.piezas[i].nombre), cantidad: acomodar ? copias : 1 })),
+        { largo: hoja.largo, ancho: hoja.ancho, separacion, margen: Math.max(0, numero(ah.margen) || 0), conVeta, etiquetas: acomodar && etiquetas, desde: n0 },
       )
       n0 += r.piezas
       for (const t of r.trazos) trazos.push({ ...t, pts: t.pts.map(([x, y]) => [x, y + dy] as [number, number]) })
@@ -299,6 +303,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
       trazos,
     }
   }, [acomodar, m, hoja.largo, hoja.ancho, separacion, ah.margen, conVeta, etiquetas, copias, vetas]) // eslint-disable-line react-hooks/exhaustive-deps
+  const acomodo = acomodar ? acomodoReal : null
   const d = useMemo(() => {
     if (!m.piezas.length || m.errores.length) return null
     if (acomodo && acomodo.hojas.length) return dibujo(acomodo.trazos)
@@ -460,9 +465,9 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
       grupos.get(k)!.area += Math.abs(a / 2) / 1e6
     }
     const veces = acomodo ? copias : 1
-    const hojaM2 = (acomodo ? hoja.largo * hoja.ancho : TABLERO.ancho * TABLERO.largo) / 1e6 || 2.98
+    const hojaM2 = (acomodoReal ? hoja.largo * hoja.ancho : TABLERO.ancho * TABLERO.largo) / 1e6 || 2.98
     const filas = [...grupos.entries()].map(([k, g]) => {
-      const exacto = acomodo?.grupos.find((x) => x.nombre === g.nombre)?.r.hojas.length
+      const exacto = acomodoReal?.grupos.find((x) => x.nombre === g.nombre)?.r.hojas.length
       const hojas = exacto ?? Math.max(1, Math.ceil((g.area * veces) / hojaM2 / 0.8))
       const precio = numero(precios[k] || "") || 0
       return { k, nombre: g.nombre, hojas, exacto: exacto !== undefined, precio, total: hojas * precio }
@@ -482,7 +487,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
     const total = filas.reduce((t, f) => t + f.total, 0) + metrosCanto * pCanto + herr.reduce((t, h) => t + h.total, 0) + otras.reduce((t, o) => t + o.total, 0)
     const faltan = filas.some((f) => !f.precio) || (metrosCanto > 0 && !pCanto) || otras.some((o) => !o.unit)
     return { filas, metrosCanto, pCanto, herr, otras, total, faltan, veces }
-  }, [m, acomodo, copias, hoja.largo, hoja.ancho, precios])
+  }, [m, acomodo, acomodoReal, copias, hoja.largo, hoja.ancho, precios])
   const pesos = (n: number) => `$${n.toLocaleString("es-MX", { maximumFractionDigits: 2 })}`
 
   // ---- cotizador: mandar el mueble acomodado en hojas (área y metros de corte reales) con su resumen ----
@@ -712,6 +717,14 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
 
   const panel = (
     <div className="flex flex-col gap-4">
+      {/* Ronda 8 (Héctor): la página mide ~8,500 px y Descargar quedaba al fondo */}
+      <button
+        type="button"
+        onClick={() => document.getElementById("descargar-mueble")?.scrollIntoView({ behavior: "smooth", block: "center" })}
+        className="min-h-[40px] rounded-[8px] bg-[#1C2431] px-3 py-2 text-left text-[13px] font-semibold text-white ring-1 ring-[#C2560A]/60 hover:bg-[#243045]"
+      >
+        Ir a descargar ↓
+      </button>
       {panelCuenta}
       {enfoque === "imagen" && (
         <>
@@ -1224,8 +1237,15 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
       <Seccion titulo="Costo del mueble">
         <span className="text-[11.5px] text-[#8A97AB]">
           Pon tus precios: se guardan en este navegador.{" "}
-          {costo.filas.some((f) => !f.exacto) ? "Las hojas son una estimación (80 % de aprovechamiento); con «Acomodo en hojas» salen exactas." : `Hojas exactas del acomodo${costo.veces > 1 ? `, para ${costo.veces} muebles` : ""}.`}
+          {costo.filas.some((f) => !f.exacto) ? "Las hojas son una estimación (80 % de aprovechamiento) porque alguna pieza no se pudo acomodar." : `Hojas contadas con el acomodo real de las piezas${costo.veces > 1 ? `, para ${costo.veces} muebles` : ""}.`}
         </span>
+        <label className="flex min-h-[40px] items-center justify-between gap-2 rounded-[8px] bg-[#1C2431] px-2.5 py-1.5 text-[12.5px] font-semibold text-white">
+          <span>
+            Acomodar las piezas en hojas
+            <span className="block text-[11px] font-normal text-[#8A97AB]">Dibuja y descarga el acomodo; el costo ya usa el acomodo real.</span>
+          </span>
+          <input type="checkbox" checked={acomodar} onChange={(e) => setAcomodar(e.target.checked)} className="h-5 w-5 accent-[#C2560A]" />
+        </label>
         <div className="flex flex-col gap-1 text-[12.5px] text-[#C9D2E0]">
           {costo.filas.map((f) => (
             <div key={f.k} className="flex items-center gap-2">
@@ -1270,16 +1290,15 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
             </div>
           ))}
           <div className="mt-1 flex items-center justify-between border-t border-[#2A3546] pt-1.5 text-[13.5px] font-semibold text-white">
-            <span>Costo de material{costo.faltan ? " (faltan precios)" : ""}</span>
+            <span>Costo de material<span className={costo.faltan ? "" : "invisible"}> (faltan precios)</span></span>
             <span>{pesos(costo.total)}</span>
           </div>
         </div>
         <button type="button" onClick={traerPreciosCotizador} className="self-start min-h-[36px] rounded-[7px] bg-[#1C2431] px-3 py-1.5 text-[12.5px] font-semibold text-[#C9D2E0] hover:bg-[#243045]">
           Traer precios de mi cotizador
         </button>
-        {avisoPrecios && (
-          <span role="status" className="text-[12px] text-[#F6D58E]" data-testid="aviso-traer-precios">{avisoPrecios}</span>
-        )}
+        {/* Ronda 8: espacio reservado para que la página no brinque al escribir precios */}
+        <span role="status" className="min-h-[18px] text-[12px] text-[#F6D58E]" data-testid="aviso-traer-precios">{avisoPrecios || ""}</span>
         <span className="text-[11.5px] text-[#8A97AB]">El precio de cada herraje se cambia en Uniones → Ajustar medidas. No incluye mano de obra ni corte.</span>
       </Seccion>
 
@@ -1346,7 +1365,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
             const total = sub * (presu.iva ? 1.16 : 1)
             return (
               <div className="flex items-center justify-between text-[13px] text-white">
-                <span>Precio al cliente{costo.faltan ? <span className="block text-[11.5px] text-[#F6D58E]">Incompleto: faltan precios en Costo del mueble</span> : null}</span>
+                <span>Precio al cliente<span className={`block text-[11.5px] text-[#F6D58E] ${costo.faltan ? "" : "invisible"}`}>Incompleto: faltan precios en Costo del mueble</span></span>
                 {costo.faltan ? <span className="text-[12px] text-[#8A97AB] line-through decoration-[#F6D58E]/60" title="Faltan precios">{pesos(Math.round(total * 100) / 100)}</span> : <b>{pesos(Math.round(total * 100) / 100)}</b>}
               </div>
             )
@@ -1756,10 +1775,13 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
       alCotizar={cotizarMueble}
       datos={[
         ["Armado", medidasTxt],
+        ["Nota de medidas", "El fondo es el del cajón; con puertas y jaladeras la cota del 3D y del armado sale un poco mayor."],
         ["Piezas", String(m.piezas.length)],
         acomodo
           ? ["Hojas", `${acomodo.hojas.length} de ${hoja.largo} × ${hoja.ancho} · ${Math.round(acomodo.aprovechamiento * 100)}% aprovechado${copias > 1 ? ` · ${copias} muebles` : ""}`]
-          : ["Tablero", `${areaM2.toFixed(2)} m² · ~${hojasEstimadas} ${hojasEstimadas === 1 ? "hoja" : "hojas"} de ${TABLERO.largo} × ${TABLERO.ancho}`],
+          : acomodoReal && acomodoReal.hojas.length
+            ? ["Hojas", `${acomodoReal.hojas.length} de ${hoja.largo} × ${hoja.ancho} · ${Math.round(acomodoReal.aprovechamiento * 100)}% aprovechado`]
+            : ["Tablero", `${areaM2.toFixed(2)} m² · ~${hojasEstimadas} ${hojasEstimadas === 1 ? "hoja" : "hojas"} de ${TABLERO.largo} × ${TABLERO.ancho}`],
         ["Unión", nombreUnion],
         ["Herramientas", laser ? "Láser" : [fresaCorte?.nombre, m.piezas.some((p) => p.ranuras.length) ? fresas.find((f) => f.id === herrRanura)?.nombre : null, etiquetas ? fresas.find((f) => f.id === herrV)?.nombre : null].filter(Boolean).join(" · ")],
         ...m.compras.map((c) => [c.nombre, String(c.cantidad)] as [string, string]),
@@ -1768,7 +1790,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
         const claveCobro = claveDiseno(clave)
         if (pagados[claveCobro])
           return (
-            <div className="flex flex-col gap-2">
+            <div id="descargar-mueble" className="flex scroll-mt-24 flex-col gap-2">
               <div className="flex gap-2">
                 {(["dxf", "svg", "pdf"] as const).map((t) => (
                   <button key={t} type="button" onClick={() => exportar(t)} className={`flex-1 rounded-[8px] px-3 py-2.5 text-[13px] font-semibold ${t === "dxf" ? "bg-[#C2560A] text-white hover:bg-[#A84A08]" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]"}`}>
@@ -1783,7 +1805,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
             </div>
           )
         return (
-          <div className="flex flex-col gap-2">
+          <div id="descargar-mueble" className="flex scroll-mt-24 flex-col gap-2">
             <button
               type="button"
               disabled={cobrando || !!m.errores.length || !m.piezas.length}
