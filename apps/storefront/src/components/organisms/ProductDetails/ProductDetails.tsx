@@ -142,7 +142,7 @@ export const ProductDetails = async ({ product, locale, offers = [], vistas = 0,
       {tipo === "fisico" && <PrecioEnvio precio={precioEnvio} gratisDesde={envioGratisDesde} currency_code={moneda} />}
       <PagoAMeses precio={precioUnitario} />
 
-      <ConfianzaProducto tipo={tipo} />
+      <ConfianzaProducto tipo={tipo} gratis={(product.metadata as Record<string, unknown> | null)?.archivo_gratis === true} />
 
       <VenderMas titulo={product.title} handle={product.handle} locale={locale} vistas={vistas} />
 

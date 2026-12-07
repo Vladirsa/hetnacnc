@@ -6,10 +6,12 @@ import type { TipoFicha } from "@/lib/hetna/tipo-ficha"
 // Solo se dice lo que ya es cierto en la plataforma (pago, envío y devoluciones publicados).
 // Cada tipo de producto dice lo suyo (auditoría de mejoras, tarea 2): un
 // archivo o un servicio no tienen envío.
-export default function ConfianzaProducto({ tipo = "fisico" }: { tipo?: TipoFicha }) {
+export default function ConfianzaProducto({ tipo = "fisico", gratis = false }: { tipo?: TipoFicha; gratis?: boolean }) {
   const pago = ["Pago protegido", "Pagas dentro de HETNA con Mercado Pago."]
   const items =
-    tipo === "digital"
+    tipo === "digital" && gratis
+      ? [["Gratis con tu cuenta", "No pagas nada: entras con tu cuenta gratis de HETNA."], ["Descarga inmediata", "El archivo queda en Mi cuenta › Mis descargas."]]
+      : tipo === "digital"
       ? [pago, ["Descarga inmediata", "El archivo queda en Mi cuenta › Mis descargas."], ["Archivo garantizado", "Si está dañado o no corresponde, te lo cambiamos o te devolvemos tu dinero."]]
       : tipo === "servicio"
         ? [pago, ["Entrega en línea", "Recibes tus archivos en tu cuenta; nada va por paquetería."], ["Dudas antes de pagar", "Pregúntale al taller por el chat de HETNA."]]
