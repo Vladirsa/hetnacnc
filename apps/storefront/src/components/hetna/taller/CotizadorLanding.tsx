@@ -48,7 +48,19 @@ const PREGUNTAS = [
 
 export const CotizadorLanding = ({ locale }: { locale: string }) => {
   const [demo, setDemo] = useState(false)
-  const cerrar = useCallback(() => setDemo(false), [])
+  // Al cerrar se regresa a la sección de la demo, no al tope (ronda 5)
+  const cerrar = useCallback(() => {
+    setDemo(false)
+    window.setTimeout(() => {
+      document.documentElement.style.overflow = ""
+      document.getElementById("demo")?.scrollIntoView({ block: "start" })
+      try {
+        window.history.replaceState(window.history.state, "", "#demo")
+      } catch {
+        /* sin historial */
+      }
+    }, 60)
+  }, [])
   const abrirDemo = useCallback(() => {
     setDemo(true)
     window.scrollTo({ top: 0 })

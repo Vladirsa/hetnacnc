@@ -39,9 +39,12 @@ export const TiendaBoton = ({ isLoggedIn }: { isLoggedIn: boolean }) => (
 // el menú de la cuenta (/user). Es un <a> normal por la misma razón que
 // arriba: /cotizador/ lo sirve nginx, no Next. La app pide su propio inicio
 // de sesión: sin cuenta no se entra.
-export const CotizadorBoton = () => (
+//
+// Sin sesión lleva a la página que explica la app (plan Gratis, demo sin
+// cuenta), no directo al login (ronda 5). Con texto visible desde celular.
+export const CotizadorBoton = ({ locale, isLoggedIn }: { locale: string; isLoggedIn: boolean }) => (
   <a
-    href="/api/app/entrar-cotizador"
+    href={isLoggedIn ? "/api/app/entrar-cotizador" : `/${locale}/servicios/cotizador-cnc`}
     aria-label="Cotizador para talleres"
     title="Cotizador para talleres"
     className="flex items-center gap-1.5 p-2 -m-2 text-[#1B1B18] hover:text-[#B34D07]"
@@ -50,6 +53,9 @@ export const CotizadorBoton = () => (
       <rect x="6" y="3" width="12" height="18" rx="1.5" />
       <path d="M9 7h6M9 11h.01M12 11h.01M15 11h.01M9 14h.01M12 14h.01M15 14h.01M9 17h.01M12 17h.01M15 17h.01" />
     </svg>
-    <span className="hidden xl:inline whitespace-nowrap text-[13px] font-medium"><TS>Cotizador taller</TS></span>
+    <span className="flex flex-col leading-none xl:flex-row xl:items-center">
+      <span className="text-[10px] font-semibold xl:hidden"><TS>Taller</TS></span>
+      <span className="hidden xl:inline whitespace-nowrap text-[13px] font-medium"><TS>Cotizador taller</TS></span>
+    </span>
   </a>
 )

@@ -7,6 +7,7 @@ export const SoporteWhatsApp = ({ en = false }: { en?: boolean }) => (
     target="_blank"
     rel="noopener noreferrer"
     aria-label={en ? "Human support on WhatsApp" : "Soporte humano por WhatsApp"}
+    data-burbuja-whatsapp
     className="fixed z-40 right-4 bottom-4 lg:right-6 lg:bottom-6 inline-flex items-center gap-2 rounded-full bg-[#25D366] hover:bg-[#1FB457] text-[#0F1826] font-semibold shadow-lg px-4 py-3 text-[14px]"
   >
     <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

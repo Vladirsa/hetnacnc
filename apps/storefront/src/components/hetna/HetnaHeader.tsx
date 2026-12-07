@@ -156,7 +156,7 @@ export const HetnaHeader = async ({ locale }: { locale: string }) => {
               CampanitaChat porque es la que trae el contador de no leídos. */}
           <FavoritosBoton />
           <CampanitaChat isLoggedIn={isLoggedIn} />
-          <CotizadorBoton />
+          <CotizadorBoton locale={locale} isLoggedIn={isLoggedIn} />
           <UserDropdown
             isLoggedIn={isLoggedIn}
             nombre={user?.first_name || user?.company_name || null}

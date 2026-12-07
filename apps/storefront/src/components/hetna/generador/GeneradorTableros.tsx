@@ -492,7 +492,9 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
     const nota = [`${nombre}: ${m.piezas.length} piezas, ${Math.round(m.medidas.ancho)} × ${Math.round(m.medidas.fondo)} × ${Math.round(m.medidas.alto)} mm.`, `Material: ${hojasTxt.join(", ")}.`, m.cantoMetros ? `Canto: ${m.cantoMetros} m.` : "", herr.length ? `Herrajes: ${herr.join(", ")}.` : ""].filter(Boolean).join(" ")
     // El tablero que más se usa (melamina incluida) al MDF de lista de su grosor
     const material = materialRouterDePiezas(m.piezas)
-    const ok = mandarPaqueteACotizador({ proyecto: nombre, origen: "muebles", servicio: "router", ...(material ? { material } : {}), nota: nota.slice(0, 900), piezas: piezasPaq }, locale)
+    // El Cotizador no tiene melamina: se avisa en la nota en vez de inventar un precio (ronda 5)
+    const avisoMel = m.piezas.some((p) => /^melamina/.test(p.material)) ? "Ojo: la lista del Cotizador no tiene melamina; va como MDF del mismo grosor. Ajusta el precio del material en Mi taller. " : ""
+    const ok = mandarPaqueteACotizador({ proyecto: nombre, origen: "muebles", servicio: "router", ...(material ? { material } : {}), nota: (avisoMel + nota).slice(0, 900), piezas: piezasPaq }, locale)
     if (!ok) setAvisoCotiz("El proyecto es muy grande para mandarlo así. Descarga los archivos y súbelos en el cotizador.")
   }
   // ---- precios: los del cotizador del taller llenan el costo del mueble ----
@@ -1718,6 +1720,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
       archivo={`mueble-${m.medidas.ancho}x${m.medidas.alto}-${opciones.grosor}mm`}
       pieza={`${nombre}: ${medidasTxt}, ${m.piezas.length} piezas, unión ${nombreUnion.toLowerCase()}`}
       material={`Triplay o MDF de ${opciones.grosor} mm`}
+      alCotizar={cotizarMueble}
       datos={[
         ["Armado", medidasTxt],
         ["Piezas", String(m.piezas.length)],

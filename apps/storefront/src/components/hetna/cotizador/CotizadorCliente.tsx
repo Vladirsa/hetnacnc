@@ -50,6 +50,15 @@ const SERVICIO_PF: Partial<Record<TipoMaquina, "laser" | "router" | "plasma" | "
 
 // El cliente piensa en medidas: ancho × alto (y profundidad si es 3D), no en "largo"
 const ETIQ_MEDIDA = { largo: "Ancho", ancho: "Alto", alto: "Profundidad" } as const
+// Ronda 5 (Luis, Carmen): en piezas planas el tercer campo es el espesor y
+// escoge el material de ese grosor (antes decía "Profundidad · sólo 3D")
+const ETIQ_MEDIDA_PLANA = { largo: "Ancho", ancho: "Alto", alto: "Espesor" } as const
+// Acabado del cotizador → opción de la solicitud (ronda 5: llegaba "Selecciona")
+const ACABADO_SOLICITUD: Record<string, string> = {
+  lijado: "Lijado",
+  sellado: "Pintura o barniz",
+  pintura: "Pintura o barniz",
+}
 
 const VisorCad = dynamic(() => import("@/components/hetna/visor/VisorCad").then((m) => m.VisorCad), { ssr: false })
 
@@ -74,6 +83,8 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
   const [materialIdx, setMaterialIdx] = useState<number>(() => MATERIALES.findIndex((m) => m.nombre === "MDF 6 mm"))
   const [cantidad, setCantidad] = useState(1)
   const [acabado, setAcabado] = useState("")
+  // ¿El cliente eligió el material a mano? Si no, se avisa cuál quedó (ronda 5, Luis: láser con MDF 6 mm)
+  const [materialTocado, setMaterialTocado] = useState(false)
   // Letreros de acrílico con luz (ronda 3, dic 2026): el estimado no tiene precio
   // de LED, así que sólo se avisa y va escrito en la solicitud para el taller.
   const [conLed, setConLed] = useState(false)
@@ -106,13 +117,22 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
     setRelleno(g.relleno)
     setMaquinado(g.maquinado)
     setPedir(g.pedir)
-  })
+  }, { scroll: true })
 
   const materiales = useMemo(() => materialesPara(servicio), [servicio])
   // Al pasar a láser de fibra o plasma el material era "Aluminio 3 mm", el primero
   // de la lista (ronda 4, Beto quería acero): ahora el primer acero
   const materialPorDefecto = servicio === "laser_fibra" || servicio === "plasma" ? materiales.find((m) => m.clave === "acero") || materiales[0] : materiales[0]
   const material: MaterialRef = MATERIALES[materialIdx] && materiales.includes(MATERIALES[materialIdx]) ? MATERIALES[materialIdx] : materialPorDefecto
+  const es3d = servicio === "impresora_3d" || servicio === "router_3d"
+  // Espesor escrito en una pieza plana → material de ese grosor (misma familia si existe)
+  const cambiarEspesor = (valor: string) => {
+    const mm = Number(valor)
+    if (es3d || !mm || materialTocado) return
+    const mismos = materiales.filter((m) => m.espesor === mm)
+    const elegido = mismos.find((m) => m.clave === material.clave) || mismos[0]
+    if (elegido) setMaterialIdx(MATERIALES.indexOf(elegido))
+  }
 
   const pieza = useMemo(() => {
     if (geo && !aMano) return piezaDeGeo(geo, archivo?.name || "pieza")
@@ -190,7 +210,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
     : `Hola HETNA, quiero cotizar maquinado CNC (fresado de metal)${medidasTexto ? ` de ${medidasTexto}` : ""}, ${pzas(cantidad)}.`
   const descripcionMaquinado = `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"} de maquinado CNC (fresado de metal).${medidasTexto ? ` Medidas: ${medidasTexto}.` : ""} ${archivo ? "El archivo va adjunto." : "Sin archivo por ahora; las medidas van arriba."} Material y tolerancia: los indico abajo.`
   const descripcionSolicitud = est?.ok
-    ? `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"} de ${material.nombre} en ${srv.nombre}${acabado ? `, acabado: ${ACABADOS.find((a) => a.clave === acabado)?.nombre.toLowerCase()}` : ""}. ${geoTexto ? `Medidas: ${geoTexto}. ` : ""}Estimado HETNA de referencia: ${pesos(est.min)} – ${pesos(est.max)} MXN en total (${pesos(est.precioPieza)} por pieza). ${archivo ? "El archivo va adjunto." : "Sin archivo por ahora; las medidas van arriba."}${conLed && esAcrilico ? " Lleva iluminación LED: cotízala aparte, por favor." : ""}`
+    ? `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"} de ${material.nombre} en ${srv.nombre}${acabado ? `, acabado: ${ACABADOS.find((a) => a.clave === acabado)?.nombre.toLowerCase()}` : ""}. ${geoTexto ? `Medidas: ${geoTexto}. ` : ""}Estimado HETNA de referencia: ${pesos(est.min)} – ${pesos(est.max)} MXN en total (${pesos(est.precioPieza)} por pieza). ${archivo ? "El archivo va adjunto." : "Sin archivo por ahora; las medidas van arriba."}${conLed && esAcrilico ? " Lleva iluminación LED: se cotiza con el taller, aparte del corte." : ""}`
     : ""
 
   return (
@@ -225,8 +245,19 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
               <div className="grid grid-cols-3 items-end gap-2">
                 {(["largo", "ancho", "alto"] as const).map((k) => (
                   <div key={k}>
-                    <label className={ETIQUETA} htmlFor={`cc-${k}`}><Tr>{ETIQ_MEDIDA[k]}</Tr> <T>(mm)</T></label>
-                    <input id={`cc-${k}`} className={CAMPO} inputMode="decimal" value={dims[k]} onChange={(e) => setDims({ ...dims, [k]: e.target.value.replace(",", ".") })} placeholder={k === "alto" ? "sólo 3D" : "300"} />
+                    <label className={ETIQUETA} htmlFor={`cc-${k}`}><Tr>{(es3d ? ETIQ_MEDIDA : ETIQ_MEDIDA_PLANA)[k]}</Tr> <T>(mm)</T></label>
+                    <input
+                      id={`cc-${k}`}
+                      className={CAMPO}
+                      inputMode="decimal"
+                      value={dims[k]}
+                      onChange={(e) => {
+                        const v = e.target.value.replace(",", ".")
+                        setDims({ ...dims, [k]: v })
+                        if (k === "alto") cambiarEspesor(v)
+                      }}
+                      placeholder={k === "alto" ? (es3d ? "100" : "6") : "300"}
+                    />
                   </div>
                 ))}
               </div>
@@ -270,11 +301,14 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
         <fieldset className="grid gap-3 sm:grid-cols-3">
           <div>
             <label className={ETIQUETA} htmlFor="cc-material"><span className={`${NUM} mr-1 inline-grid`}>3</span> <T>Material</T></label>
-            <select id="cc-material" className={CAMPO} value={MATERIALES.indexOf(material)} onChange={(e) => setMaterialIdx(Number(e.target.value))}>
+            <select id="cc-material" className={CAMPO} value={MATERIALES.indexOf(material)} onChange={(e) => { setMaterialIdx(Number(e.target.value)); setMaterialTocado(true) }}>
               {materiales.map((m) => (
                 <option key={m.nombre} value={MATERIALES.indexOf(m)}>{m.nombre}</option>
               ))}
             </select>
+            {!materialTocado && (
+              <span className="mt-1 block text-xs text-[#B45309]"><T>Viene puesto</T> <Tr>{material.nombre}</Tr><T>: cámbialo si tu pieza es de otro material o grosor.</T></span>
+            )}
           </div>
           <div>
             <label className={ETIQUETA} htmlFor="cc-cantidad"><span className={`${NUM} mr-1 inline-grid`}>4</span> <T>Cantidad</T></label>
@@ -318,7 +352,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
             <input type="checkbox" checked={conLed} onChange={(e) => setConLed(e.target.checked)} className="mt-0.5 accent-[#C2560A]" />
             <span>
               <T>¿Lleva iluminación LED?</T>{" "}
-              <span className="text-[#6B675C]"><T>El estimado no incluye el LED: si lo marcas, va en tu solicitud y cada taller lo cotiza aparte.</T></span>
+              <span className="text-[#6B675C]"><T>El LED se cotiza con el taller: no entra en este estimado. Si lo marcas, va en tu solicitud.</T></span>
             </span>
           </label>
         )}
@@ -401,7 +435,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
       {pedir && maquinado && (
         <div id="licitacion" className="grid gap-3">
           <h2 className="text-[20px] font-bold text-[#1B1B18]"><T>Pide propuestas de maquinado</T></h2>
-          <p className="text-sm text-[#4A4943]"><T>{archivo ? "Tu archivo y los datos ya van puestos; confirma dónde estás y para cuándo lo necesitas." : "Tus datos ya van puestos; sube tu plano si lo tienes y confirma dónde estás."}</T></p>
+          <p className="text-sm text-[#4A4943]"><T>{archivo ? "Tu archivo y los datos de tu pieza ya van puestos; falta tu contacto y dónde lo entregamos." : "Los datos de tu pieza ya van puestos; sube tu plano si lo tienes y pon tus datos de contacto."}</T></p>
           <FormSolicitudTaller
             servicioInicial="Maquinado"
             necesidadInicial="Pieza terminada"
@@ -420,7 +454,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
       {pedir && !maquinado && est?.ok && (
         <div id="licitacion" className="grid gap-3">
           <h2 className="text-[20px] font-bold text-[#1B1B18]"><T>Pide propuestas a los talleres</T></h2>
-          <p className="text-sm text-[#4A4943]"><T>{archivo ? "Tu archivo y los datos ya van puestos; confirma dónde estás y para cuándo lo necesitas." : "Tus datos ya van puestos; confirma dónde estás y para cuándo lo necesitas."}</T></p>
+          <p className="text-sm text-[#4A4943]"><T>{archivo ? "Tu archivo y los datos de tu pieza ya van puestos; falta tu contacto y dónde lo entregamos." : "Los datos de tu pieza ya van puestos; falta tu contacto y dónde lo entregamos."}</T></p>
           <FormSolicitudTaller
             servicioInicial={srv.solicitud}
             etiquetaServicio={servicio === "laser_fibra" ? "Corte láser de fibra (metal)" : undefined}
@@ -435,6 +469,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial }: { email?: s
               archivos: subido ? [{ ...subido, geo: geoTexto }] : [],
               cantidad: `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"}`,
               descripcion: descripcionSolicitud,
+              acabado: ACABADO_SOLICITUD[acabado],
             }}
           />
           {(email || nombre) && <p className="text-xs text-[#6B675C]"><T>Sesión de</T> {nombre || email}<T>: la solicitud quedará en Mis solicitudes de fabricación.</T></p>}
