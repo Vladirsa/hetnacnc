@@ -183,3 +183,11 @@ export const serviciosEstadoIndexables = unstable_cache(
   ["servicios-estado-indexables"],
   { revalidate: 3600, tags: ["directorio-talleres"] }
 )
+
+/** Google corta el título hacia los 60 caracteres: el primero que quepa, sin
+ *  la cola " | HETNA CNC" de la plantilla si no hay lugar (Search Console,
+ *  dic 2026: Jalisco 139 vistas y 4 clics con el título cortado). */
+export function tituloQueCabe(opciones: string[], max = 60): { absolute: string } {
+  const t = opciones.find((o) => o.length <= max) ?? opciones[opciones.length - 1]
+  return { absolute: t.length + " | HETNA".length <= max ? `${t} | HETNA` : t }
+}

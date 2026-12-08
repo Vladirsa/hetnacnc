@@ -28,6 +28,7 @@
 //                                 Redirect URL registrada en la app:
 //                                 https://hetnacnc.com/api/cotizador-mp/callback
 //   COTIZADOR_SUPABASE_SERVICE_KEY (ya existe)
+import { reportarCompraGA4 } from "./ga4-servidor"
 import { createHmac, timingSafeEqual } from "crypto"
 
 import { avisarTaller } from "./avisos-taller"
@@ -657,6 +658,10 @@ export async function trasPago(
     dondeLlega: string
     /** El pago estaba aprobado y se reembolsó, se desconoció o se canceló */
     revertido?: { motivo: string }
+    /** Id del cobro, para reportarlo a GA4 una sola vez (lib/ga4-servidor.ts) */
+    pagoId?: string
+    metodo?: string
+    comision?: number
   },
   logger?: any
 ) {
@@ -707,6 +712,23 @@ export async function trasPago(
   // reintento de Mercado Pago lo crea (auditoría Thermos, 15 nov 2026).
   const pedidoId = cambios.anticipo_estado === "pagado" ? await asegurarPedido(c, pagado, logger) : null
   if (!p.recienAprobado) return
+
+  // El cobro real a Google Analytics (el cliente pagó fuera del sitio)
+  if (p.pagoId) {
+    await reportarCompraGA4(
+      {
+        transaccion: p.pagoId,
+        valor: p.monto,
+        moneda,
+        tipo: "anticipo_cotizador",
+        semilla: `cot:${c.id}`,
+        articulo: { id: String(c.folio || c.id), nombre: `Anticipo cotización ${c.folio || ""}`.trim(), categoria: "Fabricación a la medida" },
+        metodo: p.metodo,
+        comision: p.comision,
+      },
+      logger
+    )
+  }
 
   const completo = cambios.anticipo_estado === "pagado" && c.anticipo_estado !== "pagado"
   const cliente = await clienteDe(c.cliente_id).catch(() => null)
@@ -849,6 +871,9 @@ export async function registrarPago(paymentId: string, mpUserId: string | undefi
     {
       monto,
       recienAprobado,
+      pagoId: `mp:${p.id}`,
+      metodo: "mercadopago",
+      comision,
       revertido,
       pagador: p.payer?.email || null,
       nombre: p.payer?.first_name || null,
@@ -1012,6 +1037,8 @@ export async function capturarPaypal(token: string, ordenId: string, logger?: an
     {
       monto: montoCot,
       recienAprobado,
+      pagoId: `pp:${captura?.id || ordenId}`,
+      metodo: "paypal",
       pagador: orden.payer?.email_address || null,
       nombre: orden.payer?.name?.given_name || null,
       dondeLlega:
