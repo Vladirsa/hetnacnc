@@ -50,7 +50,7 @@ export function AvisoCookies() {
       role="dialog"
       aria-live="polite"
       aria-label="Aviso de cookies"
-      className="fixed inset-x-0 bottom-16 z-[60] px-3 md:bottom-4"
+      className="fixed inset-x-0 top-2 z-[60] px-3 md:top-auto md:bottom-4"
       data-testid="aviso-cookies"
     >
       <div className="mx-auto flex max-w-3xl flex-col gap-2 rounded-xl border border-[#E7E4DC] bg-white px-3 py-2.5 text-[#1B1B18] shadow-xl sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3">
