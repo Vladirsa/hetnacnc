@@ -53,6 +53,10 @@ export function MobileBottomNav() {
   if (rest.startsWith('/checkout')) return null;
   // Ni en las apps de CAM: tapa los controles de reproducción y el aviso de descarga.
   if (/^\/cam\/(lab|subir|torno)/.test(rest)) return null;
+  // Ni en los estudios de diseño (generadores, visor): ya traen su barra y su
+  // pie fijo con DXF/SVG/Fabrícamelo; el menú de abajo se comía esos toques
+  // (ronda 10: Paola, Ana, Kevin en la cajonera).
+  if (/^\/(disenar\/.+|visor)/.test(rest)) return null;
 
   return (
     <>

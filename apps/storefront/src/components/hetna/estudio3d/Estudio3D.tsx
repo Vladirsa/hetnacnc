@@ -996,7 +996,10 @@ export function Estudio3D({
           </div>
         )}
 
-        <div className="px-4 py-2 lg:py-2.5 border-t border-[#1F2937] bg-[#0F151E] font-mono text-[11px] lg:text-[12.5px] text-[#C9D2E0] flex flex-wrap gap-x-3 gap-y-1">
+        {/* En el celular, una sola línea de alto fijo: al teclear una medida inválida la
+            barra pasaba de 2 líneas a 1, la vista pegada se encogía 20 px y el campo se
+            movía bajo el dedo (ronda 10, Ana y Mariana: "el número cae en otro campo") */}
+        <div className="px-4 py-2 lg:py-2.5 border-t border-[#1F2937] bg-[#0F151E] font-mono text-[11px] lg:text-[12.5px] text-[#C9D2E0] flex gap-x-3 gap-y-1 max-lg:h-[33px] max-lg:flex-nowrap max-lg:overflow-x-auto max-lg:whitespace-nowrap lg:flex-wrap">
           <span className="hidden lg:inline font-semibold text-white">«<T>{titulo}</T>»</span>
           {datos ? (
             <>

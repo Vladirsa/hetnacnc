@@ -423,7 +423,9 @@ export default function FormSolicitudTaller({
             // taller ve de una vez si el archivo trae contornos abiertos, textos...
             const malos = rev.puntosRevision(g, { proceso: rev.procesoDe(procesoElegido()) }).filter((p) => p.nivel !== "ok")
             const conRevision = malos.length ? `${texto} · revisión: ${rev.resumenRevision(malos)}` : `${texto} · archivo revisado sin problemas`
-            poner({ geo: conRevision, cad: g, verCad: true })
+            // (antes llamaba a un `poner` que aquí no existe: el error se tragaba en el
+            // catch y nunca salían las medidas ni el estimado del archivo; ronda 10)
+            setArchivos((xs) => xs.map((a) => (a.id === id ? { ...a, geo: conRevision, cad: g, verCad: true } : a)))
             const campo = medidasRef.current
             if (campo && !campo.value.trim()) campo.value = g.tipo === "3d" ? `${mm(g.largo)} × ${mm(g.ancho)} × ${mm(g.alto)} mm` : `${mm(g.largo)} × ${mm(g.ancho)} mm`
           })
@@ -596,12 +598,14 @@ export default function FormSolicitudTaller({
         const nom = (prellenado.material || "").toLowerCase()
         const mat = mats.find((m) => nom && m.nombre.toLowerCase().includes(nom.split(" ")[0]) && (!m.espesor || nom.includes(String(m.espesor)))) || mats.find((m) => nom && m.nombre.toLowerCase().includes(nom.split(" ")[0])) || mats[0]
         if (!mat) return null
-        const e = estimar({ servicio: srv, pieza: piezaDeGeo(cad, prellenado.pieza || "Pieza"), material: mat, cantidad: Math.max(1, leerCantidad(prellenado.cantidad || "1") || 1), cfg: cfgPrecios })
+        const nPiezas = Math.max(1, leerCantidad(prellenado.cantidad || "1") || 1)
+        const e = estimar({ servicio: srv, pieza: piezaDeGeo(cad, prellenado.pieza || "Pieza"), material: mat, cantidad: nPiezas, cfg: cfgPrecios })
         if (!e.ok) return null
         return (
           <div className="rounded-xl border-2 border-[#142033] bg-[#F8F7F2] px-4 py-3 text-sm text-[#142033]" data-testid="rango-archivo">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#6B675C]"><T>Estimado HETNA · referencia, no es precio final</T></p>
             <p className="mt-1 text-[20px] font-extrabold">{pesos(e.min * 1.16)} – {pesos(e.max * 1.16)} <span className="text-xs font-bold text-[#6B675C]">MXN <T>con IVA</T></span></p>
+            {nPiezas > 1 && <p className="text-xs font-semibold text-[#142033]"><T>Total por</T> {nPiezas} · ≈ {pesos((e.min * 1.16) / nPiezas)} – {pesos((e.max * 1.16) / nPiezas)} <T>c/u con IVA</T></p>}
             <p className="text-xs text-[#40403A]"><T>Con</T> <T>{mat.nombre}</T> · {pesos(e.min)} – {pesos(e.max)} <T>sin IVA. Los talleres te mandan su precio real.</T></p>
           </div>
         )
