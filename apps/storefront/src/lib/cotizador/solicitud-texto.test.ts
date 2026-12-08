@@ -48,7 +48,7 @@ describe("comentarioEnIdioma", () => {
   })
   test("en inglés traduce las frases fijas", () => {
     const en = comentarioEnIdioma(es, true)
-    expect(en).toContain("10 parts of Acrílico 6 mm on Router CNC.")
+    expect(en).toContain("10 parts of Acrylic 6 mm on Router CNC.")
     expect(en).toContain("Illuminated LED sign")
     expect(en).toContain("Dimensions: 600 × 400 mm")
     expect(en).toContain("MXN total, before VAT ($55 per part before VAT)")

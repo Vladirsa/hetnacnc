@@ -71,6 +71,9 @@ export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, es
   }, [dxf])
 
   const { servicio, material } = precioMDF(maquina, espesorMm)
+  // Lo que ve el cliente y llega a la solicitud: el MDF que eligió, no la categoría
+  // de tarifa ("Acrílico, cuero, tela u otro" para 6 mm; ronda 11, Kevin y Paola).
+  const materialLegible = espesorMm ? `MDF ${espesorMm} mm` : material
   const { precio, cargando } = usePrecioEnVivo(
     geo && geo.largo > 0 && geo.ancho > 0
       ? { servicio, material, ancho: Math.max(1, Math.round(geo.ancho) / 10), largo: Math.max(1, Math.round(geo.largo) / 10), cantidad: Math.max(1, cantidad) }
@@ -85,7 +88,7 @@ export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, es
     const ok = mandarAFabricar(`${nombreArchivo}.dxf`, dxf, locale, {
       pieza: cantidad > 1 ? `${cantidad} × ${pieza}` : pieza,
       medidas,
-      material,
+      material: materialLegible,
       proceso: proceso || procesoDeServicio(servicio),
       // Ronda 5 (Ana): la placa llegaba como "sólo que la corten" y sin el precio que ya vio
       nota: [
@@ -160,7 +163,7 @@ export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, es
             )}
             <RevisionArchivo geo={geo} proceso={maquina} espesor_mm={espesorMm} />
             <p className="m-0 text-[11.5px] text-[#7A776E]">
-              <T>Estimado de referencia en</T> {material}<T>, sin envío. Al mandarlo, el archivo va cargado y los talleres te dan su precio final; tú eliges.</T>
+              <T>Estimado de referencia en</T> {materialLegible}<T>, sin envío. Al mandarlo, el archivo va cargado y los talleres te dan su precio final; tú eliges.</T>
             </p>
           </div>
         </details>
@@ -220,7 +223,7 @@ export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, es
       </button>
       {aviso && <p className="m-0 text-[13px] text-[#8A1C1C]">{aviso}</p>}
       <p className="m-0 text-[11.5px] text-[#7A776E]">
-        <T>Estimado de referencia en</T> {material}<T>, sin envío. Al mandarlo, el archivo va cargado y los talleres te dan su precio final; tú eliges.</T>
+        <T>Estimado de referencia en</T> {materialLegible}<T>, sin envío. Al mandarlo, el archivo va cargado y los talleres te dan su precio final; tú eliges.</T>
       </p>
     </div>
   )

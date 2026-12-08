@@ -9,6 +9,7 @@ import { useFormularioGuardado } from "@/lib/hetna/useFormularioGuardado"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import type { Calculadora, Campo, Entrada, Medidor, Resultado } from "@/lib/calculadora/comun"
 import { PROCESOS, procesoPorId } from "@/lib/calculadora"
+import { ESPESOR_TIPICO } from "@/lib/calculadora/router"
 import type { HttpTypes } from "@medusajs/types"
 import { ProductCard } from "@/components/organisms/ProductCard/ProductCard"
 import { searchProducts } from "@/lib/data/products"
@@ -371,7 +372,7 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
   }
   useEffect(() => {
     if (!cambio) return
-    const t = setTimeout(() => setCambio(null), 10000)
+    const t = setTimeout(() => setCambio(null), 15000)
     return () => clearTimeout(t)
   }, [cambio])
   const deshacerCambio = () => {
@@ -387,6 +388,18 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
       setEntradas((prev) => ({ ...prev, [calc.id]: { ...(prev[calc.id] || valoresIniciales(calc)), tipo_fresa: v, filos: String(filos) } }))
       if (String(actual.filos ?? "") !== String(filos)) setCambio({ texto: `${etiquetaDe("filos")} ${String(actual.filos ?? "—")}→${filos}`, previo: { ...actual, tipo_fresa: v }, calcId: calc.id })
       return
+    }
+    // Ronda 11 (Irene, Lupita): al cambiar de MDF a acrílico el espesor se quedaba en 18 mm.
+    // Si el espesor sigue en el típico del material anterior (o vacío), pasa al típico del nuevo.
+    if (k === "material" && proceso.id === "router" && calc.campos.some((f) => f.k === "espesor")) {
+      const actual = entradas[calc.id] || valoresIniciales(calc)
+      const previo = ESPESOR_TIPICO[String(actual.material ?? "")]
+      const nuevo = ESPESOR_TIPICO[v]
+      const esp = String(actual.espesor ?? "").trim()
+      if (nuevo && (esp === "" || (previo !== undefined && Number(esp) === previo) || Number(esp) === 18)) {
+        setEntradas((prev) => ({ ...prev, [calc.id]: { ...(prev[calc.id] || valoresIniciales(calc)), material: v, espesor: String(nuevo) } }))
+        return
+      }
     }
     setEntradas((prev) => ({ ...prev, [calc.id]: { ...(prev[calc.id] || valoresIniciales(calc)), [k]: v } }))
   }
@@ -528,8 +541,8 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
   return (
     <div className="flex flex-col gap-5">
       {cambio && (
-        // Ronda 11: dice qué cambió solo y deja deshacerlo; arriba de la barra inferior del celular
-        <div role="status" className="fixed inset-x-3 bottom-[88px] z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-[12px] bg-[#142033] px-4 py-3 text-[14px] text-white shadow-lg lg:bottom-6" data-testid="aviso-cambio">
+        // Ronda 11: dice qué cambió y deja deshacerlo. Ronda 12: arriba, para no tapar el veredicto ni los resultados
+        <div role="status" className="fixed inset-x-3 top-[64px] z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-[12px] bg-[#142033] px-4 py-3 text-[14px] text-white shadow-lg lg:bottom-6" data-testid="aviso-cambio">
           <span className="min-w-0"><T>Cambié:</T> {cambio.texto}</span>
           <span className="flex shrink-0 gap-2">
             <button type="button" onClick={deshacerCambio} className="min-h-[40px] rounded-full border border-white/40 px-3 font-semibold"><T>Deshacer</T></button>
@@ -723,7 +736,7 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
                 <div className="rounded-[16px] border border-[#F2C98F] bg-[#FFF6E8] px-4 py-3">
                   <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.08em] text-[#8A5A12]">
                     <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M10 3l8 14H2L10 3z" strokeLinejoin="round" /><path d="M10 8.5v4M10 14.8v.2" strokeLinecap="round" /></svg>
-                    <T>Revisa antes de cortar</T>
+                    <T>{R.estado === "mal" || (!R.estado && R.confianza < 80) ? "Revisa antes de cortar" : "Para tomar en cuenta"}</T>
                   </span>
                   <ul className="m-0 mt-1.5 flex flex-col gap-1.5 pl-5 text-[13.5px] leading-snug text-[#5A3A12]">
                     {R.avisos.map((a) => (

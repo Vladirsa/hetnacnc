@@ -108,6 +108,36 @@ const CAMPOS: Campo[] = [
   { k: "longitud_corte", etiqueta: "Largo total de corte (para el tiempo)", tipo: "numero", unidad: "m", seccion: "Corte" },
 ]
 
+// Ronda 11 (Lupita): la calculadora y "Revisar mis parámetros" daban rangos distintos
+// para la misma fresa y material. Las dos usan ahora esta función.
+export const rangoCargaViruta = (o: { material?: string; diametro: number; filos: number; maquina?: string; tipo_fresa?: string; material_fresa?: string; operacion?: string }) => {
+  const M = MAT_ROUTER[o.material || ""] || MAT_ROUTER.mdf
+  const mq = MAQUINAS_ROUTER[o.maquina || ""] || MAQUINAS_ROUTER.taller
+  const T = TIPOS_FRESA[o.tipo_fresa || ""] || TIPOS_FRESA.upcut
+  const MF = MATERIAL_FRESA[o.material_fresa || ""] || MATERIAL_FRESA.carburo
+  const OP = OPERACIONES[o.operacion || ""] || OPERACIONES.perfil
+  const D = o.diametro, Z = o.filos
+  let clMin = interp(M.cl, D, 1)
+  let clMax = interp(M.cl, D, 2)
+  if (D < M.cl[0][0]) {
+    clMin = (M.cl[0][1] * D) / M.cl[0][0]
+    clMax = (M.cl[0][2] * D) / M.cl[0][0]
+  }
+  const fRig = clamp(0.5 + 0.5 * mq.rigidez, 0.5, 1.25)
+  // En tableros la tabla es de fresa de compresión; Onsrud da para espirales simples (upcut, downcut, recta)
+  // más o menos la mitad de carga por filo en el mismo diámetro.
+  const fTablero = M.grupo === "Madera y tableros" && ["upcut", "downcut", "recta", "un_filo"].includes(o.tipo_fresa || "upcut") && M !== MAT_ROUTER.madera_blanda && M !== MAT_ROUTER.madera_dura ? 0.55 : 1
+  const factor = fRig * T.cl * MF.cl * OP.cl * fTablero * (Z >= 3 && M.u < 0.5 ? 0.85 : 1)
+  return { clMin: clMin * factor, clMax: clMax * factor }
+}
+
+// Ronda 11 (Irene, Lupita): al cambiar de MDF a acrílico el espesor se quedaba en 18 mm.
+export const ESPESOR_TIPICO: Record<string, number> = {
+  mdf: 18, melamina: 16, triplay: 15, madera_blanda: 19, madera_dura: 19, bambu: 19, acrilico: 6, acrilico_extruido: 3,
+  policarbonato: 6, pvc_espumado: 6, pvc_rigido: 3, hdpe: 12, petg: 2, corian: 12, carbono: 2, acm: 3, aluminio: 3,
+  laton: 3, cobre: 3, acero_dulce: 3, inoxidable: 2, espuma: 50, cera: 25, yeso_mdf_pintado: 18,
+}
+
 export const calcRouter = (e: Entrada): Resultado => {
   const R = nuevo("Router CNC: velocidades y avances")
   const mq = MAQUINAS_ROUTER[txt(e.maquina)] || MAQUINAS_ROUTER.taller
@@ -131,19 +161,7 @@ export const calcRouter = (e: Entrada): Resultado => {
   const rig = mq.rigidez
 
   // --- carga de viruta ---
-  let clMin = interp(M.cl, D, 1)
-  let clMax = interp(M.cl, D, 2)
-  if (D < M.cl[0][0]) {
-    clMin = (M.cl[0][1] * D) / M.cl[0][0]
-    clMax = (M.cl[0][2] * D) / M.cl[0][0]
-  }
-  const fRig = clamp(0.5 + 0.5 * rig, 0.5, 1.25)
-  // En tableros la tabla es de fresa de compresión; Onsrud da para espirales simples (upcut, downcut, recta)
-  // más o menos la mitad de carga por filo en el mismo diámetro.
-  const fTablero = M.grupo === "Madera y tableros" && ["upcut", "downcut", "recta", "un_filo"].includes(txt(e.tipo_fresa) || "upcut") && M !== MAT_ROUTER.madera_blanda && M !== MAT_ROUTER.madera_dura ? 0.55 : 1
-  const factor = fRig * T.cl * MF.cl * OP.cl * fTablero * (Z >= 3 && M.u < 0.5 ? 0.85 : 1)
-  clMin *= factor
-  clMax *= factor
+  const { clMin, clMax } = rangoCargaViruta({ material: txt(e.material), diametro: D, filos: Z, maquina: txt(e.maquina), tipo_fresa: txt(e.tipo_fresa), material_fresa: txt(e.material_fresa), operacion: txt(e.operacion) })
   let cl = (clMin + clMax) / 2
 
   // --- ancho y profundidad ---
@@ -212,12 +230,13 @@ export const calcRouter = (e: Entrada): Resultado => {
   } else if (vcReal < M.vc[0] * MF.vc) {
     // Ronda 8 (Lupita, Elena): 197 y 252 m/min junto a "típico 300–900" seguía diciendo "Confiable" sin explicar
     R.avisos.push(rpmBajadaPorAvance
-      ? `Seguro, pero más lento que lo ideal: tu máquina sólo avanza ${fmt(avMax)} mm/min, así que bajé las RPM para no quemar (velocidad de corte ${fmt(vcReal)} m/min; lo típico es ${fmt(M.vc[0] * MF.vc)}–${fmt(M.vc[1] * MF.vc)}).`
+      ? `Tu máquina sólo avanza ${fmt(avMax)} mm/min, así que bajé las RPM para no quemar (velocidad de corte ${fmt(vcReal)} m/min; lo típico es ${fmt(M.vc[0] * MF.vc)}–${fmt(M.vc[1] * MF.vc)}).`
       : `Velocidad de corte un poco baja (${fmt(vcReal)} m/min; lo típico es ${fmt(M.vc[0] * MF.vc)}–${fmt(M.vc[1] * MF.vc)}): con esta fresa el spindle no da más de ${fmt(rpmMax)} RPM. Corta bien; una fresa más grande acercaría la velocidad a lo típico.`)
     R.confianza -= 10
     if (rpmBajadaPorAvance) {
       lentoPorMaquina = true
-      if (Z > 1) R.sugerencia = { texto: "Probar con fresa de 1 filo", campos: { filos: 1 } }
+      // Ronda 11 (Elena): cambiar a 1 filo es otra fresa; se dice claro.
+      if (Z > 1) R.sugerencia = { texto: `Ver con fresa O-flute de 1 filo (es otra fresa)`, campos: { filos: 1, tipo_fresa: "un_filo" } }
     }
     sugerir14()
   }
@@ -283,7 +302,7 @@ export const calcRouter = (e: Entrada): Resultado => {
   if (txt(e.operacion) !== "perfil") b1.filas.push({ etiqueta: "Paso lateral (stepover)", valor: `${fmt(ae, 2)} mm`, nota: `${fmt((ae / D) * 100)}% del diámetro` })
 
   const b2 = bloque(R, "Revisión de la máquina")
-  b2.filas.push({ etiqueta: "Velocidad de corte", valor: `${fmt(vcReal)} m/min`, nota: `típico ${fmt(M.vc[0] * MF.vc)}–${fmt(M.vc[1] * MF.vc)}`, medidor: { valor: vcReal, escalaMin: 0, escalaMax: M.vc[1] * MF.vc * 1.3, okMin: M.vc[0] * MF.vc, okMax: M.vc[1] * MF.vc } })
+  b2.filas.push({ etiqueta: "Velocidad de corte", valor: `${fmt(vcReal)} m/min`, nota: (lentoPorMaquina || lentoPorSpindle) && vcReal < M.vc[0] * MF.vc ? `típico ${fmt(M.vc[0] * MF.vc)}–${fmt(M.vc[1] * MF.vc)} · más lento que lo típico, no es peligroso` : `típico ${fmt(M.vc[0] * MF.vc)}–${fmt(M.vc[1] * MF.vc)}`, medidor: { valor: vcReal, escalaMin: 0, escalaMax: M.vc[1] * MF.vc * 1.3, okMin: M.vc[0] * MF.vc, okMax: M.vc[1] * MF.vc } })
   b2.filas.push({ etiqueta: "Material removido", valor: `${fmt(mrr, 1)} cm³/min` })
   b2.filas.push({ etiqueta: "Potencia de corte", valor: `${fmt(potW / 1000, 2)} kW`, nota: `${fmt((potW / potDisp) * 100)}% de los ${fmt(potDisp / 1000, 1)} kW disponibles a ${fmt(rpm)} RPM`, medidor: { valor: (potW / potDisp) * 100, escalaMin: 0, escalaMax: 100, okMin: 0, okMax: 80 } })
   b2.filas.push({ etiqueta: "Par en el spindle", valor: `${fmt(par, 2)} N·m` })
@@ -308,13 +327,16 @@ export const calcRouter = (e: Entrada): Resultado => {
 
   // --- consejos ---
   if (M.lub) R.consejos.push(`Lubricación / refrigeración: ${M.lub}.`)
-  R.consejos.push(M.nota)
+  // Ronda 11 (Elena): con fresa de carburo salía "las fresas HSS se desafilan: mejor carburo"
+  R.consejos.push(txt(e.material_fresa) !== "hss" ? M.nota.replace(/\s*El pegamento desafila rápido las fresas HSS: mejor carburo\.\s*/, " ").trim() : M.nota)
   // Ronda 8 (Lupita): con MDF y upcut salían consejos de aluminio y de "fundir".
   // Las notas de fresa que hablan de metal o plástico sólo van con esos materiales.
   const esMetalOPlastico = M.grupo === "Metales" || M.grupo === "Plásticos"
   if (T.nota && (esMetalOPlastico || !/alumin|metal|fund/i.test(T.nota))) R.consejos.push(T.nota)
   if (OP.nota) R.consejos.push(OP.nota)
   if (mq.nota) R.consejos.push(mq.nota)
+  // Ronda 11 (Lupita): para acrílico y plásticos no se sugería la O-flute
+  if (M.filos === 1 && Z > 1 && !R.sugerencia) R.sugerencia = { texto: "Ver con fresa O-flute de 1 filo (es otra fresa)", campos: { filos: 1, tipo_fresa: "un_filo" } }
   if (M.filos === 1 && Z > 2) R.avisos.push(`Para ${M.nombre} conviene fresa de 1 filo: con ${Z} filos la viruta no alcanza a salir y el material se funde o se pega.`)
   if (M.u >= 2 && rig < 1.5) {
     R.avisos.push(`${M.nombre} necesita una máquina rígida (fresadora): en un router de madera la fresa vibra y se rompe. Si lo intentas, pasadas de 0.1–0.2 mm y mucha paciencia.`)
@@ -344,6 +366,10 @@ export const calcRouter = (e: Entrada): Resultado => {
   } else if (lentoPorSpindle) {
     R.veredicto = "Corta, pero lento: fresa chica para tu spindle"
     R.estado = "atencion"
+  } else if (R.confianza >= 80) {
+    // Ronda 11 (Lupita): cuando todo estaba bien no aparecía ningún veredicto
+    R.veredicto = R.avisos.length ? "Seguro: revisa las notas de abajo" : "Seguro: punto de partida confiable"
+    R.estado = "ok"
   }
   R.confianza = clamp(R.confianza, 20, 100)
   return R
@@ -368,6 +394,10 @@ export const REVISAR_ROUTER: Calculadora = {
     { k: "material", etiqueta: "Material", tipo: "opcion", opciones: opciones(MAT_ROUTER), inicial: "mdf", req: true },
     { k: "diametro", etiqueta: "Diámetro de la fresa", tipo: "numero", unidad: "mm", inicial: 6, req: true },
     { k: "filos", etiqueta: "Filos", tipo: "numero", inicial: 2, req: true },
+    // Ronda 11: mismos datos que la calculadora para que el rango recomendado sea el mismo
+    { k: "maquina", etiqueta: "Tipo de máquina", tipo: "opcion", opciones: opciones(MAQUINAS_ROUTER), inicial: "taller" },
+    { k: "tipo_fresa", etiqueta: "Tipo de fresa", tipo: "opcion", opciones: opciones(TIPOS_FRESA), inicial: "upcut" },
+    { k: "material_fresa", etiqueta: "Material de la fresa", tipo: "opcion", opciones: opciones(MATERIAL_FRESA), inicial: "carburo" },
     { k: "rpm", etiqueta: "RPM que usas", tipo: "numero", inicial: 18000, req: true },
     { k: "avance", etiqueta: "Avance que usas", tipo: "numero", unidad: "mm/min", inicial: 2000, req: true },
     { k: "profundidad", etiqueta: "Profundidad por pasada que usas", tipo: "numero", unidad: "mm" },
@@ -388,12 +418,7 @@ export const REVISAR_ROUTER: Calculadora = {
     if (!av) R.faltan.push("Avance que estás usando (mm/min)")
     if (!D || !Z || !rpm || !av) return R
     const cl = av / (rpm * Z)
-    let clMin = interp(M.cl, D, 1)
-    let clMax = interp(M.cl, D, 2)
-    if (D < M.cl[0][0]) {
-      clMin = (M.cl[0][1] * D) / M.cl[0][0]
-      clMax = (M.cl[0][2] * D) / M.cl[0][0]
-    }
+    const { clMin, clMax } = rangoCargaViruta({ material: txt(e.material), diametro: D, filos: Z, maquina: txt(e.maquina), tipo_fresa: txt(e.tipo_fresa), material_fresa: txt(e.material_fresa) })
     const vc = (Math.PI * D * rpm) / 1000
     const avMax = num(e.avance_max) || Infinity
     const rpmMax = num(e.rpm_max) || Infinity

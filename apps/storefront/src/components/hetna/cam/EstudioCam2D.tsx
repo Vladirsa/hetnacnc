@@ -507,6 +507,7 @@ export function EstudioCam2D() {
     form.append("material", material)
     form.append("espesor", espesor)
     form.append("config", JSON.stringify(config))
+    if (window.location.pathname.startsWith("/us")) form.append("idioma", "en")
     pedido.current = form
     setNegado(null)
     try {
@@ -807,8 +808,9 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
             onClick={() => {
               abrir(new File([PIEZA_EJEMPLO_SVG], "placa-ejemplo.svg", { type: "image/svg+xml" }))
               // Confirmación visible: se lleva la vista a la pieza (ronda 7: sólo cambiaba el nombre)
+              // Sin brincar hasta abajo: escondía el material y el espesor (ronda 11, Gaby y Héctor);
+              // la confirmación es el aviso "Pieza de ejemplo lista"
               setEjemploListo(true)
-              window.setTimeout(() => document.getElementById("cam2d-vista")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150)
             }}
             className="min-h-[44px] rounded-[10px] border border-[#2B3648] px-3 py-2 text-[13.5px] font-semibold text-white hover:border-[#C2560A]"
           >
@@ -1196,7 +1198,8 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
 
       {/* Vista */}
       <section id="cam2d-vista" className="relative flex min-h-[60vh] flex-1 scroll-mt-16 flex-col">
-        <div className="flex items-center gap-2 border-b border-[#1F2937] bg-[#0F141C] px-3 py-2 text-[12.5px]">
+        {/* Pestañas que caben en 360 px (ronda 11: "Material quitado" se partía) */}
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-[#1F2937] bg-[#0F141C] px-3 py-2 text-[12.5px]">
           {(["pieza", "trayectoria", ...(laser ? [] : (["material"] as const))] as const).map((v) => (
             <button
               key={v}
@@ -1204,7 +1207,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
               onClick={() => setVista(v)}
               disabled={v !== "pieza" && !gcode}
               aria-pressed={vista === v}
-              className={`rounded-[7px] px-3 py-1 font-semibold disabled:opacity-40 ${vista === v ? "bg-[#243045] text-white ring-1 ring-[#C2560A]" : "text-[#8A97AB] hover:text-white"}`}
+              className={`whitespace-nowrap rounded-[7px] px-2.5 py-1 font-semibold disabled:opacity-40 ${vista === v ? "bg-[#243045] text-white ring-1 ring-[#C2560A]" : "text-[#8A97AB] hover:text-white"}`}
             >
               <T>{v === "pieza" ? "Pieza" : v === "trayectoria" ? "Trayectoria" : "Material quitado"}</T>
             </button>
@@ -1220,7 +1223,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
             </span>
           )}
           {plan && (
-            <span className="ml-auto flex flex-wrap gap-1.5">
+            <span className="ml-auto flex flex-wrap gap-1.5 whitespace-nowrap">
               <span className="rounded-full border border-[#1F5A3A] px-2 py-0.5 text-[11px] text-[#9BE3B8]">
                 <T>{plan.operaciones.length}</T> <T>{plan.operaciones.length === 1 ? "operación" : "operaciones"}</T>
               </span>
@@ -1232,7 +1235,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
             </span>
           )}
         </div>
-        <div className="hoja-estudio relative flex-1 overflow-hidden">
+        <div className="hoja-estudio relative flex-1 overflow-hidden [touch-action:pan-y]">
           {lienzo ? (
             <svg viewBox={`0 0 ${f2(lienzo.W)} ${f2(lienzo.H)}`} className="absolute inset-0 h-full w-full p-6" role="img" aria-label={vista === "pieza" ? "Vista de la pieza" : "Trayectoria de la herramienta"}>
               {lienzo.lineas.map((c, i) => (
@@ -1363,7 +1366,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
             {vistaG?.texto && (
               <details className="rounded-[8px] border border-[#2B3648] bg-[#0B0F15]">
                 <summary className="cursor-pointer px-3 py-2 text-[12.5px] font-semibold text-[#C9D2E0]"><T>Ver las primeras líneas (gratis, sin cuenta)</T></summary>
-                <pre className="m-0 max-h-[220px] overflow-auto px-3 pb-2 text-[11px] leading-snug text-[#9BE3B8]">{vistaG.texto}</pre>
+                <pre className="m-0 max-h-[220px] overflow-x-auto overflow-y-auto overscroll-y-auto whitespace-pre-wrap break-all px-3 pb-2 text-[11px] leading-snug text-[#9BE3B8] [touch-action:pan-y]">{vistaG.texto}</pre>
                 {vistaG.total > 20 && <p className="m-0 px-3 pb-2 text-[11px] text-[#8A97AB]"><T>{`… y ${vistaG.total - 20} líneas más en el archivo completo.`}</T></p>}
               </details>
             )}
@@ -1375,7 +1378,8 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
                   try {
                     sessionStorage.setItem(CLAVE_RECALCULAR, "1")
                   } catch {}
-                  window.location.href = `/mx/login?volver=${encodeURIComponent(window.location.pathname)}`
+                  // El login en el mismo país e idioma (ronda 11, Sam: desde /us abría /mx en español)
+                  window.location.href = `/${window.location.pathname.split("/")[1] || "mx"}/login?volver=${encodeURIComponent(window.location.pathname)}`
                 }}
               >
                 <T>Entrar para descargar (gratis)</T>

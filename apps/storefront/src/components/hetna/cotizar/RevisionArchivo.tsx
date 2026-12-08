@@ -10,8 +10,8 @@ import { puntosRevision, type Proceso } from "@/lib/cotizador/revision-archivo"
 const ICONO = { ok: "✓", revisar: "•", problema: "⚠" } as const
 const COLOR = { ok: "text-[#2E7D32]", revisar: "text-[#8A6D1F]", problema: "text-[#B42318]" } as const
 
-export function RevisionArchivo({ geo, proceso, espesor_mm }: { geo: GeoCad; proceso?: Proceso; espesor_mm?: number }) {
-  const puntos = puntosRevision(geo, { proceso, espesor_mm })
+export function RevisionArchivo({ geo, proceso, espesor_mm, textosDeAnotacion }: { geo: GeoCad; proceso?: Proceso; espesor_mm?: number; textosDeAnotacion?: boolean }) {
+  const puntos = puntosRevision(geo, { proceso, espesor_mm, textosDeAnotacion })
   if (!puntos.length) return null
   const problemas = puntos.filter((p) => p.nivel === "problema").length
   const revisar = puntos.filter((p) => p.nivel === "revisar").length

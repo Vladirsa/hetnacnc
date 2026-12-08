@@ -417,8 +417,10 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
                   medidas={`${r1(res.ancho)} × ${r1(res.alto)} mm`}
                   maquina={maquina}
                   espesorMm={Number(espesor) || 6}
-                  trabajo={tipo === "placa" ? "Lleva corte del contorno (capa PLACA) y grabado de las letras (capa GRABADO), no sólo corte." : undefined}
-                  proceso={tipo === "placa" ? "Grabado" : maquina === "router" ? "Corte CNC" : "Corte láser"}
+                  trabajo={tipo === "placa" ? `Corte ${maquina === "router" ? "CNC" : "láser"} + grabado: lleva corte del contorno (capa PLACA) y grabado de las letras (capa GRABADO), no sólo corte.` : undefined}
+                  // Placa: corte del contorno + grabado → llega como corte de la máquina elegida y la
+                  // nota dice que lleva grabado (ronda 11, Paola: llegaba "Cortar piezas" con proceso "Grabado")
+                  proceso={maquina === "router" ? "Corte CNC" : "Corte láser"}
                 />
               </div>
               <p className="m-0 text-[12.5px] text-[#6B6A63]"><T>«Mandar a fabricar» abre la solicitud a talleres con tu archivo y estos datos ya puestos; ellos te dan su precio final.</T></p>

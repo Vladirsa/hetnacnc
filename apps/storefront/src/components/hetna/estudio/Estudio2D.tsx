@@ -19,7 +19,7 @@ import { Aviso, Boton, Interruptor, Seccion } from "@/components/hetna/estudio3d
 import { anidar, hojasComoDibujo, separarPiezas } from "@/lib/generador/anidado"
 import { type PedidoPrecio, PrecioEstudio } from "@/components/hetna/estudio/PrecioEstudio"
 import { MandarDisenoCorreo } from "@/components/hetna/estudio/MandarDisenoCorreo"
-import { type ContextoCotizacion, mandarAFabricar, procesoDeServicio } from "@/lib/generador/aCotizador"
+import { type ContextoCotizacion, mandarAFabricar, precioMDF, procesoDeServicio } from "@/lib/generador/aCotizador"
 import { cajaDibujo, largoCorte } from "@/lib/generador/geo2d"
 import { dibujoDXF, dibujoSVG, type Dibujo } from "@/lib/generador/vectores"
 import { capaFinal } from "@/lib/generador/capas"
@@ -181,7 +181,18 @@ export function Estudio2D({
   const medidas = useMemo(() => (paraExportar && paraExportar.trazos.length ? cajaDibujo(paraExportar.trazos) : null), [paraExportar])
   // Precio en vivo: lo que dice la herramienta más las medidas de UNA pieza del
   // dibujo (sin acomodo); con acomodo en hojas, por las copias pedidas
+  // Sin precio propio, referencia en MDF (el grueso que diga `material`, o 3 mm) en la
+  // máquina del contexto: Fabrícamelo de adornos y otros generadores no daba ninguna
+  // cifra (ronda 11, Ana).
+  const precioUsado = useMemo<PedidoPrecio | undefined>(() => {
+    if (precio) return precio
+    if (material && !/mdf|madera|triplay/i.test(material)) return undefined
+    const mm = Number(/(\d+(?:\.\d+)?)\s*mm/i.exec(material || "")?.[1]) || 3
+    const p = precioMDF(cotizar?.servicio === "router" ? "router" : "laser", mm)
+    return { servicio: p.servicio, material: p.material }
+  }, [precio, material, cotizar?.servicio])
   const entradaPrecio = useMemo(() => {
+    const precio = precioUsado
     if (!precio || !dibujoOriginal) return null
     const corte = dibujoOriginal.trazos.filter((t) => t.capa === "corte")
     if (!corte.length) return null
@@ -197,7 +208,7 @@ export function Estudio2D({
       // un perforado por contorno cerrado que no es el de afuera
       perforaciones: precio.perforaciones ?? Math.max(0, corte.filter((t) => t.cerrado).length - 1),
     }
-  }, [precio, dibujoOriginal, acomodo, copias])
+  }, [precioUsado, dibujoOriginal, acomodo, copias])
   const largo = useMemo(() => (paraExportar ? largoCorte(paraExportar.trazos.filter((t) => t.capa !== "grabado" && !t.capa.startsWith("BARRENO") && !t.capa.startsWith("CANTO") && t.capa !== "ETIQUETA" && !t.capa.startsWith("RANURA"))) : 0), [paraExportar])
 
   // Al cambiar el tamaño del dibujo, se vuelve a ajustar a la vista
@@ -378,7 +389,7 @@ export function Estudio2D({
           )}
         </Seccion>
         <Seccion titulo="¿No tienes máquina?" nota="Un taller de HETNA te lo corta y te lo manda.">
-          {entradaPrecio && <PrecioEstudio entrada={entradaPrecio} unidad={precio?.unidad} />}
+          {entradaPrecio && <PrecioEstudio entrada={entradaPrecio} unidad={precioUsado?.unidad} />}
           <div className="flex gap-2">
             <Boton
               tipo="verde"
@@ -387,7 +398,7 @@ export function Estudio2D({
                 const medidasTxt = medidasFabricar || (anidado?.hojas.length
                   ? `${anidado.hojas.length} ${anidado.hojas.length === 1 ? "hoja" : "hojas"} de ${HOJAS[hojaSel].ancho} × ${HOJAS[hojaSel].alto} mm (${anidado.totalPiezas} piezas, ${Math.round(anidado.aprovechamiento * 100)}% aprovechado)`
                   : `${Math.round(ancho)} × ${Math.round(alto)} mm`)
-                if (!mandarAFabricar(`${archivo}.dxf`, dibujoDXF(alArchivo!), locale, { pieza, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio), ...(cantidadFabricar ? { nota: `${pieza}. Cantidad: ${cantidadFabricar}.` } : {}) }))
+                if (!mandarAFabricar(`${archivo}.dxf`, dibujoDXF(alArchivo!), locale, { pieza, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio) || (precioUsado ? procesoDeServicio(precioUsado.servicio as ContextoCotizacion["servicio"]) : undefined), ...(cantidadFabricar ? { nota: `${pieza}. Cantidad: ${cantidadFabricar}.` } : {}) }))
                   setAviso("El archivo es muy grande para mandarlo así. Descárgalo y súbelo en Fabrícamelo.")
               }}
             >
@@ -400,7 +411,7 @@ export function Estudio2D({
                 // Precio de cliente: la solicitud de /cotizar con medidas y piezas puestas
                 // (antes abría la app del taller, con margen y "Mi taller").
                 const medidasTxt = medidasFabricar || `${Math.round(ancho)} × ${Math.round(alto)} mm`
-                if (!mandarAFabricar(`${archivo}.dxf`, dibujoDXF(alArchivo!), locale, { pieza, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio), nota: `${pieza}. Medidas: ${medidasTxt}${cantidadFabricar ? `. Cantidad: ${cantidadFabricar}` : ""}. Quiero el precio del corte.` }))
+                if (!mandarAFabricar(`${archivo}.dxf`, dibujoDXF(alArchivo!), locale, { pieza, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio) || (precioUsado ? procesoDeServicio(precioUsado.servicio as ContextoCotizacion["servicio"]) : undefined), nota: `${pieza}. Medidas: ${medidasTxt}${cantidadFabricar ? `. Cantidad: ${cantidadFabricar}` : ""}. Quiero el precio del corte.` }))
                   setAviso("El archivo es muy grande para mandarlo así. Descárgalo y súbelo en la solicitud.")
               }}
             >

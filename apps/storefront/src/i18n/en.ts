@@ -20,6 +20,7 @@ import { EN_R6_E, REGLAS_R6_E } from "./en-r6-e"
 import { EN_R7_E, REGLAS_R7_E } from "./en-r7-e"
 import { EN_R9_D, REGLAS_R9_D } from "./en-r9-d"
 import { EN_R10_C, REGLAS_R10_C } from "./en-r10-c"
+import { EN_R12_D } from "./en-r12-d"
 
 export const EN: Record<string, string> = {
   // "También te puede servir" después de una descarga (OfertasHetna)
@@ -102,6 +103,7 @@ export const EN: Record<string, string> = {
   ...EN_R7_E,
   ...EN_R9_D,
   ...EN_R10_C,
+  ...EN_R12_D,
   // Menú principal y buscador (problema 5 de la auditoría)
   "Fabricación": "Manufacturing",
   "Cotizar un trabajo": "Get a quote",

@@ -223,7 +223,7 @@ type GeoParaRevisar = {
 }
 
 /** Lista ✓/⚠ para mostrar al cliente (y mandar al taller). */
-export function puntosRevision(geo: GeoParaRevisar, ctx: { proceso?: Proceso; espesor_mm?: number } = {}): PuntoRevision[] {
+export function puntosRevision(geo: GeoParaRevisar, ctx: { proceso?: Proceso; espesor_mm?: number; textosDeAnotacion?: boolean } = {}): PuntoRevision[] {
   const out: PuntoRevision[] = []
   const proceso = ctx.proceso || "otro"
   const mayor = Math.max(geo.largo, geo.ancho, geo.alto || 0)
@@ -285,7 +285,11 @@ export function puntosRevision(geo: GeoParaRevisar, ctx: { proceso?: Proceso; es
     })
   else out.push({ nivel: "ok", titulo: "Sin líneas duplicadas" })
 
-  if (r.textos)
+  // Los archivos que arma el propio sitio (Boxes.py) traen rótulos de cada pieza: no son
+  // un error del cliente (ronda 11, Mariana: "1 texto sin convertir" en su caja de HETNA).
+  if (r.textos && ctx.textosDeAnotacion)
+    out.push({ nivel: "ok", titulo: `${r.textos} ${r.textos === 1 ? "rótulo" : "rótulos"} de las piezas`, detalle: "Son los nombres de cada pieza que pone el generador; no se cortan." })
+  else if (r.textos)
     out.push({ nivel: "problema", titulo: `${r.textos} ${r.textos === 1 ? "texto sin convertir" : "textos sin convertir"} a curvas`, detalle: "Los textos no se cortan ni cuentan en el precio. Conviértelos a contornos (explotar / convertir a curvas) y vuelve a subir el archivo." })
   if (r.rellenos)
     out.push({ nivel: "revisar", titulo: `${r.rellenos} ${r.rellenos === 1 ? "relleno" : "rellenos"} (sombreado)`, detalle: "No se cortan. Si es para grabar, dile al taller qué área va grabada." })
@@ -296,12 +300,14 @@ export function puntosRevision(geo: GeoParaRevisar, ctx: { proceso?: Proceso; es
 
   if (r.agujero_min_mm) {
     const e = ctx.espesor_mm || 0
-    const chico = r.agujero_min_mm < 2 || (e > 0 && r.agujero_min_mm < e)
+    // En router importa la fresa (normalmente 3.175 mm o menos), no el grueso: un agujero
+    // de 5 mm en MDF de 6 sale bien (ronda 11, Kevin). En láser y plasma sí importa el grueso.
+    const chico = r.agujero_min_mm < 2 || (proceso === "router" ? r.agujero_min_mm < 3.2 : e > 0 && r.agujero_min_mm < e)
     const porProceso =
       proceso === "plasma"
         ? "En plasma, un agujero más chico que el grueso de la lámina normalmente no sale limpio."
         : proceso === "router"
-          ? "En router necesitas una fresa más delgada que el agujero."
+          ? "En router necesitas una fresa más delgada que el agujero (la común de 1/8\" mide 3.175 mm)."
           : proceso === "laser"
             ? "En láser, un agujero más chico que el grueso del material puede no salir limpio."
             : ""

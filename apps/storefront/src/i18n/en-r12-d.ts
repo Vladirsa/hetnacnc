@@ -1,0 +1,26 @@
+// Ronda 11 (dic 2026), área D: en /us quedaban en español el c/u, "Por volumen",
+// "(tu pedido)", "Se enviará a…" y los textos nuevos del estimado con LED.
+export const EN_R12_D: Record<string, string> = {
+  "c/u con IVA · sin envío": "each with VAT · shipping not included",
+  "c/u con IVA": "each with VAT",
+  "Por volumen (c/u con IVA):": "By volume (each with VAT):",
+  "(tu pedido)": "(your order)",
+  "Total por": "Total for",
+  "Puede variar entre": "May range from",
+  "con IVA según el taller": "with VAT depending on the shop",
+  "Se enviará a:": "Will be sent to:",
+  "los talleres verificados de la red que hacen este trabajo": "the network's verified shops that do this work",
+  "primero los de": "starting with those in",
+  "Si no hay taller en tu zona, HETNA puede fabricarlo y enviártelo.": "If there's no shop in your area, HETNA can make it and ship it to you.",
+  "y a otros talleres verificados de la red": "and to other verified shops in the network",
+  "este taller": "this shop",
+  "Tu estimado:": "Your estimate:",
+  "con LED": "with LED",
+  "Desglose con IVA:": "Breakdown with VAT:",
+  corte: "cutting",
+  "LED de": "LED from",
+  "según tamaño de fuente y armado": "depending on power supply and assembly",
+  "con IVA por": "with VAT for",
+  "Ya va sumado al total de abajo. Estimado de referencia, el taller da el precio final.":
+    "Already added to the total below. Reference estimate, the shop gives the final price.",
+}

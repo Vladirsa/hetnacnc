@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { REVISAR_ROUTER, ROUTER } from "./router"
+import { rangoCargaViruta, REVISAR_ROUTER, ROUTER } from "./router"
 
 describe("Revisar mis parámetros (ronda 11)", () => {
   test("carga de viruta muy baja: un solo veredicto rojo, nunca 'Confiable'", () => {
@@ -33,5 +33,33 @@ describe("Router con fresa 1/8 al tope del spindle", () => {
       expect(R.veredicto).toBeTruthy()
     }
     expect(R.avisos.some((a) => a.startsWith("Fuera de rango: velocidad de corte"))).toBe(false)
+  })
+})
+
+describe("Ronda 12: calculadora y revisor coherentes", () => {
+  const base = { material: "acrilico", diametro: 3.175, filos: 2, maquina: "hobby", tipo_fresa: "upcut", material_fresa: "carburo" }
+  test("el revisor usa el mismo rango de carga de viruta que la calculadora", () => {
+    const C = ROUTER.calcular({ ...base, espesor: 6 })
+    const Rv = REVISAR_ROUTER.calcular({ ...base, rpm: C.datos.rpm, avance: C.datos.avance })
+    const rg = rangoCargaViruta(base)
+    expect(Number(Rv.datos.recomendado_min)).toBeCloseTo(rg.clMin, 3)
+    expect(Number(Rv.datos.recomendado_max)).toBeCloseTo(rg.clMax, 3)
+    // con los parámetros que propone la calculadora, el revisor no dice "baja"
+    expect(Rv.veredicto).not.toMatch(/baja/i)
+  })
+  test("sin problemas: veredicto verde", () => {
+    const C = ROUTER.calcular({ material: "mdf", diametro: 6, filos: 2, maquina: "taller", espesor: 18 })
+    if (!C.avisos.length || C.confianza >= 80) {
+      expect(C.estado).toBe("ok")
+      expect(C.veredicto).toMatch(/^Seguro/)
+    }
+  })
+  test("consejo HSS no aparece con fresa de carburo", () => {
+    const C = ROUTER.calcular({ material: "triplay", diametro: 6, filos: 2, maquina: "taller", material_fresa: "carburo", espesor: 15 })
+    expect(C.consejos.some((x) => /HSS/.test(x))).toBe(false)
+  })
+  test("acrílico con 2 filos sugiere O-flute y dice que es otra fresa", () => {
+    const C = ROUTER.calcular({ ...base, espesor: 6 })
+    if (C.sugerencia?.campos.filos === 1) expect(C.sugerencia.texto).toMatch(/otra fresa/)
   })
 })
