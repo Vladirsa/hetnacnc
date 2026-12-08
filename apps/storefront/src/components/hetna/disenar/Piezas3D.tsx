@@ -11,6 +11,7 @@ import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useRef, useState } from "react"
 import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
 import * as THREE from "three"
+import { type VisorMesa, useMesaEscena } from "@/components/hetna/estudio3d/MesaEscena"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
 type P = [number, number]
@@ -108,6 +109,9 @@ function piezas(lista: P[][]) {
 export default function Piezas3D({ svg, espesor }: { svg: string; espesor: number }) {
   const ref = useRef<HTMLDivElement>(null)
   const [info, setInfo] = useState<string>("Armando las piezas…")
+  const visorRef = useRef<VisorMesa | null>(null)
+  const grupoRef = useRef<THREE.Object3D | null>(null)
+  const [version, setVersion] = useState(0)
 
   useEffect(() => {
     const el = ref.current
@@ -116,6 +120,7 @@ export default function Piezas3D({ svg, espesor }: { svg: string; espesor: numbe
     const lista = piezas(cerrados)
     if (!lista.length) {
       setInfo("No se encontraron piezas cerradas en este plano.")
+      setVersion((n) => n + 1) // quita la mesa y las medidas de la pieza anterior
       return
     }
     const t = espesor > 0 ? espesor : 3
@@ -170,7 +175,7 @@ export default function Piezas3D({ svg, espesor }: { svg: string; espesor: numbe
     piso.rotation.x = -Math.PI / 2
     piso.receiveShadow = true
     escena.add(piso)
-    escena.add(new THREE.GridHelper(Math.ceil(lado * 2), 30, 0x2e3a4e, 0x1a2230))
+    // (la cuadrícula la pone la mesa de trabajo)
     // fondo blanco o negro según el botón de la barra
     pintarEscena(escena)
     const quitarTema = alCambiarTema(() => pintarEscena(escena))
@@ -200,6 +205,10 @@ export default function Piezas3D({ svg, espesor }: { svg: string; espesor: numbe
 
     setInfo(`${lista.length} piezas · ${t} mm de espesor · ${Math.round(tam.x)} × ${Math.round(tam.z)} mm de hoja`)
 
+    visorRef.current = { scene: escena, camera: camara, controls: controles, redibujar: () => {} }
+    grupoRef.current = grupo
+    setVersion((n) => n + 1)
+
     let cuadro = 0
     const animar = () => {
       cuadro = requestAnimationFrame(animar)
@@ -209,6 +218,9 @@ export default function Piezas3D({ svg, espesor }: { svg: string; espesor: numbe
     animar()
 
     return () => {
+      visorRef.current = null
+      grupoRef.current = null
+      setVersion((n) => n + 1)
       quitarTema()
       cancelAnimationFrame(cuadro)
       obs.disconnect()
@@ -225,9 +237,19 @@ export default function Piezas3D({ svg, espesor }: { svg: string; espesor: numbe
     }
   }, [svg, espesor])
 
+  // las piezas tendidas sobre la cama: ¿caben en la hoja de la láser o la CNC?
+  const { overlay } = useMesaEscena({
+    visor: () => visorRef.current,
+    objeto: () => grupoRef.current,
+    clave: version,
+    oscuro: true,
+    clases: { cama: "top-12 left-3", vistas: "top-12 right-3", datos: "bottom-3 right-3 sm:bottom-12" },
+  })
+
   return (
     <div className="absolute inset-0">
       <div ref={ref} className="absolute inset-0" />
+      {overlay}
       <p className="pointer-events-none absolute left-3 top-3 m-0 rounded-[8px] bg-[#0B1017]/85 px-2.5 py-1 text-[12px] text-[#C9D2E0]">{info}</p>
       <p className="pointer-events-none absolute bottom-3 left-1/2 m-0 hidden -translate-x-1/2 rounded-[8px] bg-[#0B1017]/85 px-3 py-1 text-center text-[11.5px] text-[#8A97AB] sm:block">
         <T>Piezas cortadas con su grosor real, tendidas como salen de la hoja · arrastra para girar</T>

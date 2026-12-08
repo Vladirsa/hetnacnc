@@ -11,9 +11,9 @@ import { OfertasHetna, type OrigenDescarga } from "./OfertasHetna"
 // llaman a .click() (muchas veces sin pegarlo a la página). En vez de tocar
 // cada uno, aquí se envuelve HTMLAnchorElement.prototype.click una sola vez:
 // si el enlace trae el atributo download, se hace el clic de siempre y luego
-// se avisa con el evento "hetna:descarga". Al recibirlo sale el banner, como
-// mucho una vez cada 24 horas (marca de tiempo en localStorage). Al desmontar
-// se deja el método original.
+// se avisa con el evento "hetna:descarga". Al recibirlo sale el aviso "✓ Tu
+// DXF se descargó" y, como mucho una vez cada 24 horas (localStorage), la
+// franja del café. Al desmontar se deja el método original.
 const LLAVE = "hetna_cafe_visto"
 const DIA_MS = 24 * 60 * 60 * 1000
 export const EVENTO_DESCARGA = "hetna:descarga"
@@ -26,48 +26,103 @@ function descargaBloqueada(): boolean {
   }
 }
 
-export function AvisoCafeDescargas({ origen = "herramienta" }: { origen?: OrigenDescarga }) {
+// Cuántas descargas lleva en esta visita: el café sale hasta la segunda (o 8 s
+// después de la primera), como franja que no tapa Fabrícamelo ni Cotizar (ronda 10).
+let descargasVisita = 0
+
+export function AvisoCafeDescargas({ origen = "herramienta", sinMenu = false }: { origen?: OrigenDescarga; sinMenu?: boolean }) {
   const [visible, setVisible] = useState(false)
+  const [aviso, setAviso] = useState("")
 
   useEffect(() => {
+    // Un clic de verdad en un <a download> también pasa por el listener de
+    // documento: se avisa una sola vez por enlace en medio segundo.
+    let ultimo: { a: EventTarget | null; t: number } = { a: null, t: 0 }
+    const avisar = (a: HTMLAnchorElement) => {
+      if (descargaBloqueada() || !a.hasAttribute("download")) return
+      const ahora = Date.now()
+      if (ultimo.a === a && ahora - ultimo.t < 500) return
+      ultimo = { a, t: ahora }
+      // nombre: el del atributo download o, si viene vacío, el final de la liga
+      let archivo = a.getAttribute("download") || ""
+      if (!archivo) {
+        try {
+          const u = new URL(a.href, window.location.href)
+          archivo = u.pathname.split("/").pop() || ""
+          const f = u.searchParams.get("formato")
+          if (f) archivo = `archivo.${f.replace(/^svg_.*/, "svg")}`
+        } catch {}
+      }
+      try {
+        window.dispatchEvent(new CustomEvent(EVENTO_DESCARGA, { detail: { archivo } }))
+      } catch {}
+    }
     const original = HTMLAnchorElement.prototype.click
     HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
       original.call(this)
       // Sin sesión (VistaPreviaSinCuenta) la descarga se ataja y no ocurre: el
       // café no debe salir antes del aviso de cuenta (ronda 5: Mariana, Paola, Kevin).
-      if (descargaBloqueada()) return
-      if (this.hasAttribute("download")) {
-        try {
-          window.dispatchEvent(new CustomEvent(EVENTO_DESCARGA, { detail: { archivo: this.getAttribute("download") || "" } }))
-        } catch {}
-      }
+      avisar(this)
     }
+    // Los <a download> que toca el usuario (catálogo de cajas: ronda 10, Kevin
+    // no vio el aviso) no pasan por .click()
+    const alClic = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.("a[download]") as HTMLAnchorElement | null
+      if (a) avisar(a)
+    }
+    document.addEventListener("click", alClic, true)
 
-    const alDescargar = () => {
-      let ultimo = 0
+    let reloj8: number | undefined
+    const alDescargar = (e: Event) => {
+      // Confirmación visible (ronda 9: Kevin, Elena, Paola, Mariana no sabían si se bajó)
+      const archivo = String((e as CustomEvent).detail?.archivo || "")
+      const ext = (archivo.split(".").pop() || "").toUpperCase()
+      setAviso(ext && ext.length <= 6 && /^[A-Z0-9]+$/.test(ext) ? `Tu ${ext} se descargó` : "Tu archivo se descargó")
+      window.setTimeout(() => setAviso(""), 3500)
+      descargasVisita++
+      let visto = 0
       try {
-        ultimo = Number(localStorage.getItem(LLAVE) || 0)
+        visto = Number(localStorage.getItem(LLAVE) || 0)
       } catch {}
-      if (Date.now() - ultimo < DIA_MS) return
-      try {
-        localStorage.setItem(LLAVE, String(Date.now()))
-      } catch {}
-      // Un respiro para que la descarga arranque antes de mostrar el banner
-      window.setTimeout(() => setVisible(true), 800)
+      if (Date.now() - visto < DIA_MS) return
+      const mostrar = () => {
+        try {
+          localStorage.setItem(LLAVE, String(Date.now()))
+        } catch {}
+        setVisible(true)
+      }
+      if (descargasVisita >= 2) {
+        window.clearTimeout(reloj8)
+        window.setTimeout(mostrar, 1500)
+      } else if (reloj8 === undefined) reloj8 = window.setTimeout(mostrar, 8000)
     }
     window.addEventListener(EVENTO_DESCARGA, alDescargar)
 
     return () => {
       HTMLAnchorElement.prototype.click = original
+      document.removeEventListener("click", alClic, true)
       window.removeEventListener(EVENTO_DESCARGA, alDescargar)
+      window.clearTimeout(reloj8)
     }
   }, [])
 
-  if (!visible) return null
+  const toast = aviso ? (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed left-1/2 top-20 z-[70] -translate-x-1/2 rounded-full bg-emerald-600 px-4 py-2 text-[14px] font-semibold text-white shadow-lg"
+    >
+      ✓ {aviso}
+    </div>
+  ) : null
+  if (!visible) return toast
   // Junto al café, lo que HETNA ofrece (Cotizador, CAM, fabricar, muebles…): OfertasHetna
   return (
-    <InvitaCafe variante="banner" onCerrar={() => setVisible(false)}>
+    <>
+    {toast}
+    <InvitaCafe variante="franja" sinMenu={sinMenu} onCerrar={() => setVisible(false)}>
       <OfertasHetna origen={origen} compacta />
     </InvitaCafe>
+    </>
   )
 }

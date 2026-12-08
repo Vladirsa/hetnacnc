@@ -5,7 +5,8 @@
 // las demás herramientas que viven dentro de Estudio3D, para que todas se vean
 // y se manejen igual.
 
-import { T } from "@/components/hetna/i18n/Idioma"
+import { useId } from "react"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 export const numero = (s: string) => parseFloat((s || "").replace(",", "."))
 export const r1 = (x: number) => Math.round(x * 10) / 10
 
@@ -42,27 +43,52 @@ export const CampoNum = ({
   valor,
   cambiar,
   sufijo: sufijoDado,
+  paso,
+  min,
 }: {
   etiqueta: string
   valor: string
   cambiar: (v: string) => void
   sufijo?: string
+  // con paso: botones − y + a los lados (sin bajar de `min`)
+  paso?: number
+  min?: number
 }) => {
   const sufijo = sufijoDado ?? (ES_CONTEO.test(etiqueta) ? "" : "mm")
+  const t = useT()
+  // el texto se liga al input por id: un <label> envolvente tomaría el botón "−" como su control
+  const id = useId()
+  const sumar = (s: number) => {
+    const n = parseFloat((valor || "").replace(",", ".")) || 0
+    const v = Math.round((n + s * (paso || 1)) * 1000) / 1000
+    cambiar(String(min !== undefined ? Math.max(min, v) : v))
+  }
+  const boton = "grid h-full w-8 shrink-0 place-items-center text-[16px] font-bold text-[#C9D2E0] hover:text-white"
   return (
-  <label className="flex min-w-0 flex-col gap-1">
-    {etiqueta && <span className="text-[12.5px] text-[#C9D2E0]"><T>{etiqueta}</T></span>}
-    <span className="flex items-center rounded-[8px] bg-[#1C2431] focus-within:ring-1 focus-within:ring-[#C2560A]">
-      <input
-        type="text"
-        inputMode="decimal"
-        value={valor}
-        onChange={(e) => cambiar(e.target.value)}
-        className="w-full min-w-0 bg-transparent px-2.5 py-2 text-[14px] text-white outline-none"
-      />
-      {sufijo && <span className="pr-2.5 text-[12px] text-[#8A97AB]">{sufijo}</span>}
-    </span>
-  </label>
+    <div className="flex min-w-0 flex-col gap-1">
+      {etiqueta && <label htmlFor={id} className="text-[12.5px] text-[#C9D2E0]"><T>{etiqueta}</T></label>}
+      <span className="flex items-center rounded-[8px] bg-[#1C2431] focus-within:ring-1 focus-within:ring-[#C2560A]">
+        {paso && (
+          <button type="button" onClick={() => sumar(-1)} className={boton} aria-label={`${t("Bajar valor de")} ${t(etiqueta)}`}>
+            −
+          </button>
+        )}
+        <input
+          id={id}
+          type="text"
+          inputMode="decimal"
+          value={valor}
+          onChange={(e) => cambiar(e.target.value)}
+          className={`w-full min-w-0 bg-transparent py-2 text-[14px] text-white outline-none ${paso ? "px-1 text-center" : "px-2.5"}`}
+        />
+        {sufijo && <span className="pr-2.5 text-[12px] text-[#8A97AB]">{sufijo}</span>}
+        {paso && (
+          <button type="button" onClick={() => sumar(1)} className={boton} aria-label={`${t("Subir valor de")} ${t(etiqueta)}`}>
+            +
+          </button>
+        )}
+      </span>
+    </div>
   )
 }
 
@@ -120,14 +146,15 @@ export function Opciones<T extends string>({
   )
 }
 
-export const Chips = ({ items, onClick }: { items: { id: string; nombre: string }[]; onClick: (id: string) => void }) => (
-  <div className="flex flex-wrap gap-1.5">
+export const Chips = ({ items, onClick, activo }: { items: { id: string; nombre: string }[]; onClick: (id: string) => void; activo?: string }) => (
+  <div className="flex flex-wrap gap-2">
     {items.map((i) => (
       <button
         key={i.id}
         type="button"
         onClick={() => onClick(i.id)}
-        className="rounded-full bg-[#1C2431] px-2.5 py-1 text-[11.5px] font-semibold text-[#C9D2E0] hover:bg-[#243045] hover:text-white"
+        aria-pressed={activo === undefined ? undefined : activo === i.id}
+        className={`min-h-[36px] rounded-full px-3 py-1.5 text-[12.5px] font-semibold ${activo === i.id ? "bg-[#C2560A] text-white" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045] hover:text-white"}`}
       >
         {i.nombre}
       </button>

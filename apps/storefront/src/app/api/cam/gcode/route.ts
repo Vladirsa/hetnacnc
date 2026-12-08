@@ -134,7 +134,9 @@ export async function POST(req: Request) {
 /** Al calcular: el dibujo de la trayectoria. Al descargar: el programa, si el plan lo permite. */
 // sim: la versión con comentarios (diámetro de cada fresa) cuando el controlador no los acepta
 async function entregar(gcode: string, plan: unknown, descargar: boolean, sim?: string) {
-  if (!descargar) return NextResponse.json({ ok: true, plan, trayectoria: leerGcode(sim || gcode) })
+  // Ronda 9 (Gaby): sin cuenta se enseñan las primeras líneas del programa
+  // (encabezado y arranque); el programa completo sigue pidiendo la descarga.
+  if (!descargar) return NextResponse.json({ ok: true, plan, trayectoria: leerGcode(sim || gcode), vista: gcode.split("\n").slice(0, 20).join("\n"), lineas: gcode.split("\n").length })
   const no = await autorizarDescarga("2d", huella(gcode))
   if (no) return NextResponse.json(no.negado, { status: no.status })
   return NextResponse.json({ ok: true, plan, gcode })

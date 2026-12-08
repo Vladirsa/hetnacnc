@@ -29,10 +29,13 @@ export const CotizadorEmbebido = ({
   modo,
   locale,
   onCerrar,
+  servicio,
 }: {
   modo: Modo
   locale: string
   onCerrar?: () => void
+  /** Servicio con que arranca la demo (ronda 7: los talleres de router abrían en láser) */
+  servicio?: "router" | "plasma" | "laser"
 }) => {
   const [listo, setListo] = useState(false)
   // Con la demo abierta en celular se ocultan el encabezado y la barra inferior
@@ -50,6 +53,7 @@ export const CotizadorEmbebido = ({
     const aqui = `/${locale}/servicios/cotizador-cnc`
     window.HETNA_PUENTE = {
       modo,
+      servicio: servicio || "router",
       whatsappHetna: "522217076014",
       irA: (destino: string) => {
         if (destino === "cerrar" && onCerrar) return onCerrar()
@@ -77,7 +81,7 @@ export const CotizadorEmbebido = ({
     return () => {
       delete window.HETNA_PUENTE
     }
-  }, [modo, locale, onCerrar])
+  }, [modo, locale, onCerrar, servicio])
 
   return (
     <div ref={cajaRef} className="w-full bg-[#EEF0F3]" aria-label="Cotizador CNC">
@@ -85,7 +89,7 @@ export const CotizadorEmbebido = ({
       {listo && (
         <iframe
           ref={marcoRef}
-          src="/hetna-cotizador/app.html?v=8"
+          src="/hetna-cotizador/app.html?v=10"
           title="Cotizador CNC de HetNa"
           className="w-full h-full border-0 block"
           allow="clipboard-write; web-share"

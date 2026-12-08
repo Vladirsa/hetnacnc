@@ -101,16 +101,19 @@ function ventanas(n: number, rCubo: number, rCorona: number, anchoRayo: number):
   return out
 }
 
-function engrane(z: number, o: OpcionesEngrane, barreno: number) {
+/** Contorno, barreno y aligerados de un engrane centrado en (0,0). */
+export function engrane(z: number, o: OpcionesEngrane, barreno: number) {
   const p = perfilEngrane(z, o.modulo, o.presion, o.juego)
   const trazos: Trazo[] = [trazo(p.pts)]
   if (barreno > 0) trazos.push(barrenoConCunero(barreno, o.cunero))
   if (o.rayos >= 3) {
     const rCubo = Math.max(barreno * 0.9 + 3, p.r * 0.22)
     const rCorona = p.rf - Math.max(2.5 * o.modulo, 3)
-    trazos.push(...ventanas(o.rayos, rCubo, rCorona, Math.max(4, p.r * 0.14)))
+    const v = ventanas(o.rayos, rCubo, rCorona, Math.max(4, p.r * 0.14))
+    trazos.push(...v)
+    if (v.length) return { trazos, ...p, aligerado: { rCubo, rCorona } }
   }
-  return { trazos, ...p }
+  return { trazos, ...p, aligerado: null as { rCubo: number; rCorona: number } | null }
 }
 
 export function hacerEngranes(o: OpcionesEngrane) {

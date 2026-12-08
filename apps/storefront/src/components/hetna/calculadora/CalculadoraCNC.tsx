@@ -63,6 +63,13 @@ const CampoInput = ({ f, valor, cambiar }: { f: Campo; valor: unknown; cambiar: 
         <T>{f.etiqueta}</T>
         {f.req && <span className="text-[#C2560A]"> *</span>}
       </span>
+      {f.k === "diametro" && (
+        <span className="flex flex-nowrap gap-1.5 overflow-x-auto scroll-mb-28" data-testid="diametro-pulgadas">
+          {["1/8\"", "1/4\"", "1/2\""].map((p) => (
+            <button key={p} type="button" onClick={(ev) => { ev.preventDefault(); cambiar(p) }} className={`min-h-[40px] shrink-0 rounded-full border px-3 text-[13px] font-semibold ${String(valor) === p ? "border-[#C2560A] bg-[#FFF3EA] text-[#C2560A]" : "border-[#DEDACF] bg-white text-[#40403A]"}`}>{p}</button>
+          ))}
+        </span>
+      )}
       {f.tipo === "opcion" ? (
         <span className="flex items-center rounded-[10px] border border-[#DEDACF] bg-[#FBFAF7] transition focus-within:border-[#C2560A] focus-within:bg-white focus-within:shadow-[0_0_0_3px_rgba(194,86,10,0.14)]">
           <select value={String(valor ?? "")} onChange={(e) => cambiar(e.target.value)} className="w-full min-w-0 px-3 py-2.5 text-[15px] text-[#1B1B18] bg-transparent outline-none">
@@ -86,7 +93,7 @@ const CampoInput = ({ f, valor, cambiar }: { f: Campo; valor: unknown; cambiar: 
             inputMode={f.tipo === "numero" && f.unidad !== "mm" ? "decimal" : "text"}
             value={valor === undefined || valor === null ? "" : String(valor)}
             onChange={(e) => cambiar(e.target.value)}
-            placeholder={f.req ? "necesario" : "opcional"}
+            placeholder={f.req ? "necesario" : f.unidad && f.unidad.length > 6 ? "auto" : "opcional"}
             className="w-full min-w-0 bg-transparent px-3 py-2.5 font-mono text-[16px] text-[#142033] outline-none placeholder:font-sans placeholder:text-[#C5C2B8]"
           />
           {f.unidad && <span className="pr-3 text-[13px] text-[#9A978C] whitespace-nowrap"><T>{f.unidad === "mm" && pulgadasAMm(valor) !== null ? "pulg" : f.unidad}</T></span>}
@@ -100,8 +107,9 @@ const CampoInput = ({ f, valor, cambiar }: { f: Campo; valor: unknown; cambiar: 
           return <span className="text-[12px] font-semibold text-[#16794F]">= {mm} mm</span>
         return null
       })()}
-      {f.k === "espesor" && f.inicial !== undefined && (String(valor ?? "").trim() === "" || String(valor) === String(f.inicial)) && (
-        <span className="text-[12px] text-[#8A5A12]"><T>{`Suponemos ${f.inicial} mm; cámbialo si tu material es de otro espesor.`}</T></span>
+      {f.k === "espesor" && f.inicial !== undefined && (
+        // Ronda 11: el espacio queda reservado para que la página no salte al escribir
+        <span className={`min-h-[34px] text-[12px] text-[#8A5A12] ${String(valor ?? "").trim() === "" || String(valor) === String(f.inicial) ? "" : "invisible"}`} aria-hidden={!(String(valor ?? "").trim() === "" || String(valor) === String(f.inicial))}><T>{`Suponemos ${f.inicial} mm; cámbialo si tu material es de otro espesor.`}</T></span>
       )}
       {f.ayuda && <span className="text-[12px] text-[#6B6A63]"><T>{f.ayuda}</T></span>}
     </label>
@@ -110,10 +118,12 @@ const CampoInput = ({ f, valor, cambiar }: { f: Campo; valor: unknown; cambiar: 
 
 // Ronda 5: decía "confiable" con un dato fuera de rango y el aviso quedaba una
 // pantalla abajo. Con avisos, la etiqueta lo dice y el primero va aquí mismo.
-const Confianza = ({ v, avisos = [] }: { v: number; avisos?: string[] }) => {
-  const conAvisos = v >= 80 && avisos.length > 0
-  const color = v >= 80 && !conAvisos ? "#3FD08A" : v >= 50 ? "#F5B13D" : "#FF7A70"
-  const texto = conAvisos
+const COLOR_ESTADO = { ok: "#3FD08A", atencion: "#F5B13D", mal: "#FF7A70" } as const
+const Confianza = ({ v, avisos = [], veredicto, estado, sugerencia, aplicar }: { v: number; avisos?: string[]; veredicto?: string; estado?: "ok" | "atencion" | "mal"; sugerencia?: { texto: string; campos: Record<string, string | number> }; aplicar?: (c: Record<string, string | number>) => void }) => {
+  const conAvisos = v >= 80 && avisos.length > 0 && !veredicto
+  // Ronda 11: con estado, el color sale del veredicto (antes siempre verde)
+  const color = estado ? COLOR_ESTADO[estado] : veredicto ? "#3FD08A" : v >= 80 && !conAvisos ? "#3FD08A" : v >= 50 ? "#F5B13D" : "#FF7A70"
+  const texto = veredicto ? veredicto : conAvisos
     ? `Confiable, con ${avisos.length === 1 ? "un ajuste" : `${avisos.length} ajustes`}: revisa abajo`
     : v >= 80 ? "Punto de partida confiable" : v >= 50 ? "Revisa los avisos antes de cortar" : "Caso fuera de lo normal: prueba con cuidado"
   return (
@@ -125,7 +135,12 @@ const Confianza = ({ v, avisos = [] }: { v: number; avisos?: string[] }) => {
         <span className="text-right text-[12px] font-semibold" style={{ color }}><T>{texto}</T></span>
       </div>
       {avisos[0] && (
-        <p className="m-0 text-[12.5px] leading-snug text-[#F5D08A]" data-testid="aviso-junto-rpm">⚠️ <T>{avisos[0]}</T></p>
+        <p className="m-0 text-[12.5px] leading-snug text-[#F5D08A]" data-testid="aviso-junto-rpm">{veredicto && estado !== "mal" ? "ℹ️" : "⚠️"} <T>{avisos[0]}</T></p>
+      )}
+      {sugerencia && aplicar && (
+        <button type="button" onClick={() => aplicar(sugerencia.campos)} className="self-start min-h-[40px] rounded-full border border-white/30 bg-white/10 px-4 text-[13px] font-semibold text-white hover:bg-white/20" data-testid="aplicar-sugerencia">
+          <T>{sugerencia.texto}</T> →
+        </button>
       )}
     </div>
   )
@@ -344,13 +359,61 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
     setEntradas(g.entradas)
   }, { scroll: true })
 
-  const poner = (k: string, v: string) => setEntradas((prev) => ({ ...prev, [calc.id]: { ...(prev[calc.id] || valoresIniciales(calc)), [k]: v } }))
+  // Ronda 11: cambios automáticos (tipo de fresa → filos, "Aplicar" sugerencia) se avisan y se pueden deshacer
+  const [cambio, setCambio] = useState<{ texto: string; previo: Entrada; calcId: string } | null>(null)
+  const etiquetaDe = (k: string) => calc.campos.find((f) => f.k === k)?.etiqueta || k
+  const ponerVarios = (campos: Record<string, string | number>, avisar = true) => {
+    const actual = entradas[calc.id] || valoresIniciales(calc)
+    const difs = Object.entries(campos).filter(([k, v]) => String(actual[k] ?? "") !== String(v))
+    if (!difs.length) return
+    setEntradas((prev) => ({ ...prev, [calc.id]: { ...(prev[calc.id] || valoresIniciales(calc)), ...Object.fromEntries(difs.map(([k, v]) => [k, String(v)])) } }))
+    if (avisar) setCambio({ texto: difs.map(([k, v]) => `${etiquetaDe(k)} ${String(actual[k] ?? "—")}→${v}`).join(", "), previo: actual, calcId: calc.id })
+  }
+  useEffect(() => {
+    if (!cambio) return
+    const t = setTimeout(() => setCambio(null), 10000)
+    return () => clearTimeout(t)
+  }, [cambio])
+  const deshacerCambio = () => {
+    if (!cambio) return
+    setEntradas((prev) => ({ ...prev, [cambio.calcId]: cambio.previo }))
+    setCambio(null)
+  }
+  const FILOS_POR_TIPO: Record<string, number> = { un_filo: 1, recta: 2 }
+  const poner = (k: string, v: string) => {
+    if (k === "tipo_fresa" && FILOS_POR_TIPO[v] && calc.campos.some((f) => f.k === "filos")) {
+      const actual = entradas[calc.id] || valoresIniciales(calc)
+      const filos = FILOS_POR_TIPO[v]
+      setEntradas((prev) => ({ ...prev, [calc.id]: { ...(prev[calc.id] || valoresIniciales(calc)), tipo_fresa: v, filos: String(filos) } }))
+      if (String(actual.filos ?? "") !== String(filos)) setCambio({ texto: `${etiquetaDe("filos")} ${String(actual.filos ?? "—")}→${filos}`, previo: { ...actual, tipo_fresa: v }, calcId: calc.id })
+      return
+    }
+    setEntradas((prev) => ({ ...prev, [calc.id]: { ...(prev[calc.id] || valoresIniciales(calc)), [k]: v } }))
+  }
+  // Ronda 11: "Revisar mis parámetros" hereda lo que ya escribiste en la calculadora
+  const elegirModo = (id: string) => {
+    const destino = proceso.modos.find((m) => m.id === id)
+    if (destino && id !== calc.id) {
+      const origen = entradas[calc.id] || valoresIniciales(calc)
+      setEntradas((prev) => {
+        const base = prev[id] || valoresIniciales(destino)
+        const heredado: Entrada = {}
+        for (const f of destino.campos) if (origen[f.k] !== undefined && origen[f.k] !== "" && calc.campos.some((c) => c.k === f.k)) heredado[f.k] = origen[f.k]
+        return { ...prev, [id]: { ...base, ...heredado } }
+      })
+    }
+    setCambio(null)
+    setModoId(id)
+  }
 
+  const formularioRef = useRef<HTMLElement | null>(null)
   const elegirProceso = (id: string) => {
     const p = procesoPorId(id)
     setProcesoId(p.id)
     setModoId(p.modos[0].id)
     setCopiado(false)
+    // Ronda 7 (Lupita): al tocar el proceso no se veía ningún cambio; bajamos al formulario.
+    requestAnimationFrame(() => formularioRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }))
   }
 
   const aplicarPreset = (valores: Record<string, string | number>) => {
@@ -402,6 +465,8 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
     return [...m.entries()]
   }, [calc, e])
   const tieneMaquina = calc.campos.some((f) => f.maquina)
+  const campoMaquina = calc.campos.find((f) => f.k === "maquina" && f.tipo === "opcion")
+  const nombreMaquina = campoMaquina ? campoMaquina.opciones?.find((o) => String(o.v) === String(e.maquina ?? campoMaquina.inicial))?.t : undefined
 
   // Productos de la tienda para este trabajo: sólo los que de verdad coinciden; si no hay, no se muestra nada
   const busqueda = busquedaTienda(proceso.id, calc, e)
@@ -462,6 +527,16 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
 
   return (
     <div className="flex flex-col gap-5">
+      {cambio && (
+        // Ronda 11: dice qué cambió solo y deja deshacerlo; arriba de la barra inferior del celular
+        <div role="status" className="fixed inset-x-3 bottom-[88px] z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-[12px] bg-[#142033] px-4 py-3 text-[14px] text-white shadow-lg lg:bottom-6" data-testid="aviso-cambio">
+          <span className="min-w-0"><T>Cambié:</T> {cambio.texto}</span>
+          <span className="flex shrink-0 gap-2">
+            <button type="button" onClick={deshacerCambio} className="min-h-[40px] rounded-full border border-white/40 px-3 font-semibold"><T>Deshacer</T></button>
+            <button type="button" onClick={() => setCambio(null)} aria-label="Cerrar" className="min-h-[40px] px-2">✕</button>
+          </span>
+        </div>
+      )}
       {/* procesos */}
       <div className="grid grid-cols-3 gap-2 lg:grid-cols-6" role="tablist" aria-label="Proceso">
         {PROCESOS.map((p) => {
@@ -488,7 +563,7 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,410px)_minmax(0,1fr)]">
         {/* formulario */}
-        <section className="flex flex-col gap-4 rounded-[16px] border border-[#E7E4DC] bg-white p-4 shadow-[0_1px_2px_rgba(20,32,51,0.04)] lg:p-5">
+        <section ref={formularioRef} className="scroll-mt-20 flex flex-col gap-4 rounded-[16px] border border-[#E7E4DC] bg-white p-4 shadow-[0_1px_2px_rgba(20,32,51,0.04)] lg:p-5">
           <div>
             <h2 className="m-0 font-display text-[18px] font-bold text-[#142033]"><T>{proceso.nombre}</T></h2>
             <p className="m-0 mt-0.5 text-[13px] leading-snug text-[#6B6A63]"><T>{proceso.texto}</T></p>
@@ -496,7 +571,7 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
           {proceso.modos.length > 1 && (
             <div className="grid grid-cols-2 gap-1 rounded-[12px] bg-[#F1EFE8] p-1">
               {proceso.modos.map((m) => (
-                <button key={m.id} type="button" onClick={() => setModoId(m.id)} className={`rounded-[9px] px-2 py-2 text-[13px] font-semibold transition ${m.id === calc.id ? "bg-[#142033] text-white shadow-sm" : "text-[#6B6A63] hover:text-[#142033]"}`}>
+                <button key={m.id} type="button" onClick={() => elegirModo(m.id)} className={`rounded-[9px] px-2 py-2 text-[13px] font-semibold transition ${m.id === calc.id ? "bg-[#142033] text-white shadow-sm" : "text-[#6B6A63] hover:text-[#142033]"}`}>
                   <T>{m.nombre}</T>
                 </button>
               ))}
@@ -526,7 +601,7 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
           )}
 
           {secciones.map(([titulo, campos], n) => (
-            <div key={titulo} className="flex flex-col gap-2.5 border-t border-[#EEECE5] pt-4">
+            <div key={titulo} id={titulo === "Máquina" ? "calc-maquina" : undefined} className="scroll-mt-20 flex flex-col gap-2.5 border-t border-[#EEECE5] pt-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.08em] text-[#142033]">
                   <span className="grid h-5 w-5 place-items-center rounded-full bg-[#142033] text-[10px] text-white">{n + 1}</span>
@@ -579,6 +654,12 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
                     <div className="min-w-0">
                       <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#FFB27A]"><T>{principal.titulo}</T></span>
                       <h2 className="m-0 font-display text-[19px] font-bold leading-tight"><T>{R.titulo}</T></h2>
+                      {nombreMaquina && (
+                        <p className="m-0 mt-1 text-[12.5px] text-white/75" data-testid="calculado-para">
+                          <T>Calculado para:</T> <strong className="text-white"><T>{nombreMaquina}</T></strong>{" "}
+                          <a href="#calc-maquina" onClick={(ev) => { ev.preventDefault(); document.getElementById("calc-maquina")?.scrollIntoView({ behavior: "smooth", block: "start" }) }} className="inline-block min-h-[24px] text-[#FFB27A] underline"><T>cambiar</T></a>
+                        </p>
+                      )}
                     </div>
                     <div className="flex gap-2">
                       <button type="button" onClick={copiar} className="rounded-[10px] border border-white/20 bg-white/10 px-3 py-2 text-[13px] font-semibold text-white hover:bg-white/20">
@@ -592,8 +673,8 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
                   </div>
                   {grandes.length > 0 && (
                     <dl className={`m-0 grid gap-px bg-white/10 mt-4 ${grandes.length >= 3 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2"}`}>
-                      {grandes.map((f) => (
-                        <div key={f.etiqueta} className="min-w-0 bg-[#142033] px-5 py-4">
+                      {grandes.map((f, i) => (
+                        <div key={f.etiqueta} className={`min-w-0 bg-[#142033] px-5 py-4 ${grandes.length % 2 === 1 && i === grandes.length - 1 ? "col-span-2 sm:col-span-1" : ""}`}>
                           <dt className="text-[12px] font-semibold text-white/60"><T>{f.etiqueta}</T></dt>
                           <dd className={`m-0 mt-1 break-words font-bold leading-none tracking-tight text-white ${/^[≈<>\d$-]/.test(f.valor) ? "font-mono text-[26px] sm:text-[30px]" : "text-[19px] leading-tight sm:text-[21px]"}`}><T>{f.valor}</T></dd>
                           {f.nota && <dd className="m-0 mt-1.5 text-[11.5px] leading-snug text-white/55"><T>{f.nota}</T></dd>}
@@ -602,7 +683,7 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
                     </dl>
                   )}
                   <div className="border-t border-white/10 px-5 py-3.5">
-                    <Confianza v={R.confianza} avisos={R.avisos} />
+                    <Confianza v={R.confianza} avisos={R.avisos} veredicto={R.veredicto} estado={R.estado} sugerencia={R.sugerencia} aplicar={(c) => ponerVarios(c)} />
                   </div>
                 </div>
               )}
@@ -614,7 +695,7 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
                     <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#9A978C]"><T>{n === 0 ? "Detalle del corte" : b.titulo}</T></span>
                     <dl className="m-0 mt-2 grid gap-x-6 sm:grid-cols-2">
                       {filas.map((f) => {
-                        const fuera = !!f.medidor && !dentroDeRango(f.medidor)
+                        const fuera = !!f.medidor && !dentroDeRango(f.medidor) && !(R.veredicto && f.etiqueta === "Velocidad de corte")
                         return (
                         <div key={f.etiqueta} className={`flex flex-col gap-1 border-t border-[#F0EEE7] py-2.5 ${f.destacado ? "sm:col-span-2" : ""} ${fuera ? "-mx-2 rounded-[8px] bg-[#FFF6E8] px-2" : ""}`}>
                           <div className="flex items-baseline justify-between gap-3">
@@ -630,6 +711,11 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
                         )
                       })}
                     </dl>
+                    {b.titulo === "Qué cambiar" && R.sugerencia && (
+                      <button type="button" onClick={() => ponerVarios(R.sugerencia!.campos)} className="mt-2 min-h-[44px] rounded-full bg-[#C2560A] px-4 text-[14px] font-semibold text-white" data-testid="aplicar-que-cambiar">
+                        <T>{R.sugerencia.texto}</T>
+                      </button>
+                    )}
                   </div>
                 )
               })}

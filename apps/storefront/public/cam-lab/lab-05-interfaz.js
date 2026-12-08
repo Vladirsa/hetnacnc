@@ -157,7 +157,7 @@ async function packJob(clase,descargar){
   return new Response(raw.stream().pipeThrough(new CompressionStream('gzip'))).blob();
 }
 async function askPost(clase,descargar){
-  const r=await fetch('/api/cam/post',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:await packJob(clase,descargar)});
+  const r=await fetch('/api/cam/post',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Hetna-Pais':PAIS_LAB},body:await packJob(clase,descargar)});
   const d=await r.json().catch(()=>({}));
   if(!r.ok&&!d.candado&&!d.mensaje)d.mensaje=r.status===413?'El trabajo es demasiado grande para posprocesarlo. Sube el paso lateral o simplifica la pieza.':'No se pudo armar el programa (error '+r.status+').';
   return d;
@@ -212,7 +212,8 @@ async function deliverOutput(copy){
     if(S.busy)return;$$('#btnCopy,#btnDl').forEach(b=>b.disabled=true);
     let d;try{d=await askPost(outKind(),true);}catch(e){d={mensaje:'No se pudo conectar. Revisa tu conexión e intenta de nuevo.'};}
     $$('#btnCopy,#btnDl').forEach(b=>b.disabled=false);refreshCupo();
-    if(!d.ok||!d.texto){showGate(d);return;}
+    // Ronda 9 (Sam): «Copiar» sin cuenta no avisaba nada; ahora sale un aviso y se enseña el candado
+    if(!d.ok||!d.texto){showGate(d);toast(d.codigo==='sesion'?'Entra a tu cuenta gratis para copiar o descargar':(d.mensaje||'No se pudo entregar el programa.'));try{$('#o_gate').scrollIntoView({block:'nearest',behavior:'smooth'});}catch(e){}return;}
     text=d.texto;
   }
   if(copy){try{await navigator.clipboard.writeText(text);toast('Copiado al portapapeles');}catch(err){toast('Tu navegador no dejó copiar: usa Descargar');}return;}
@@ -385,7 +386,9 @@ function boot(){
   // ?muestra=relief|column|blade (de la página del marco o de la propia): los ejemplos de /laboratorio-cam abren su pieza
   let muestra=null;try{muestra=new URLSearchParams(window.parent.location.search).get('muestra');}catch(e){}
   muestra=muestra||QS.get('muestra');
-  loadSample(muestra&&SAMPLES[muestra]?muestra:'blade');
+  // Ronda 9 (Sam): el ejemplo de entrada era de 5 ejes y «Descargar» llevaba directo al plan Industrial.
+  // Ahora abre el relieve de 3 ejes, que se descarga con la cuenta gratis.
+  loadSample(muestra&&SAMPLES[muestra]?muestra:'relief');
   // Enlaces fijos del HTML a /mx: al país de la página (en /us no deben saltar a /mx)
   if(PAIS_LAB!=='/mx')document.querySelectorAll('a[href^="/mx/"]').forEach(a=>a.setAttribute('href',PAIS_LAB+a.getAttribute('href').slice(3)));
   initPiezaExterna();

@@ -8,6 +8,7 @@ import {
   productosResenadosPor,
   type OrdenLigera,
 } from "./resenas-pendientes"
+import { mandarResenaWhatsapp } from "./resena-whatsapp"
 import { sendReviewRequestEmailWorkflow } from "../workflows/send-review-request-email"
 
 // El cuerpo del recordatorio "califica lo que compraste", en un solo lugar.
@@ -57,6 +58,7 @@ export type ReporteCorreoResenas = {
   elegibles: number
   yaResenadas: number
   enviados: number
+  whatsapps?: number
   // Lo que se mandaría (o se mandó): una entrada por orden.
   detalle: Previsualizacion[]
   // Por qué no se hizo nada, cuando aplica.
@@ -89,6 +91,8 @@ export async function correrRecordatorioDeResenas(
   const { data: ordenes } = await query.graph({
     entity: "order",
     fields: CAMPOS_ORDEN_PENDIENTES,
+    // Sólo las que pueden recibir el aviso (antes se traían todas las órdenes)
+    filters: { created_at: { $gte: new Date(masViejaQue), $lte: new Date(masNuevaQue) } },
   })
 
   const storefrontUrl =
@@ -115,7 +119,9 @@ export async function correrRecordatorioDeResenas(
 
   const detalle: Previsualizacion[] = []
   let enviados = 0
+  let whatsapps = 0
   let yaResenadas = 0
+  const knex = enviar ? container.resolve(ContainerRegistrationKeys.PG_CONNECTION) : null
 
   for (const orden of candidatas) {
     const customerId = orden.customer_id as string
@@ -149,23 +155,31 @@ export async function correrRecordatorioDeResenas(
 
       if (!enviar) continue
 
+      const productos = pendientes.map((p) => ({
+        titulo: p.titulo || "tu producto",
+        url: `${storefrontUrl}/mx/products/${p.handle}`,
+      }))
       const { result } = await sendReviewRequestEmailWorkflow(container).run({
         input: {
           order_id: orden.id,
           email: orden.email as string,
           nombre: null,
-          productos: pendientes.map((p) => ({
-            titulo: p.titulo || "tu producto",
-            url: `${storefrontUrl}/mx/products/${p.handle}`,
-          })),
+          productos,
           metadata: orden.metadata || null,
         },
       })
-      if (result?.sent) enviados += 1
+      if (result?.sent) {
+        enviados += 1
+        // Mismo aviso por WhatsApp (una vez por orden: va sólo cuando sale el correo)
+        if (await mandarResenaWhatsapp(knex, customerId, productos).catch((e) => {
+          logger.warn(`[resenas-whatsapp] ${orden.id}: ${(e as Error)?.message || e}`)
+          return false
+        })) whatsapps += 1
+      }
     } catch (e) {
       logger.error(`[resenas-correo] fallo para la orden ${orden.id}: ${e}`)
     }
   }
 
-  return { elegibles: candidatas.length, yaResenadas, enviados, detalle }
+  return { elegibles: candidatas.length, yaResenadas, enviados, whatsapps, detalle }
 }

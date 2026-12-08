@@ -39,7 +39,9 @@ import { subirArchivo } from "@/lib/subir-archivo"
 import { DIAS_CONSERVACION_ARCHIVOS, DIAS_SOLICITUD_ABIERTA, PLAZO_PRIMERA_RESPUESTA } from "@/lib/hetna/promesas"
 import { SERVICIOS_SOLICITUD } from "@/lib/trabajos/servicios"
 import { claveDe } from "@/lib/hetna/formulario-guardado"
-import { descripcionConProceso, textoFactura } from "@/lib/cotizador/solicitud-texto"
+import { estimar, materialesPara, pesos, piezaDeGeo, tipoDeServicio } from "@/lib/cotizador/estimador"
+import { useConfigPrecios } from "@/lib/cotizador/config-precios"
+import { REGIMENES_FISCALES, USOS_CFDI, descripcionConProceso, textoFactura } from "@/lib/cotizador/solicitud-texto"
 import { useFormularioDomGuardado, useFormularioGuardado } from "@/lib/hetna/useFormularioGuardado"
 
 // "Corte láser de fibra" (metal) va junto a "Corte láser"; el backend lo guarda como texto
@@ -70,6 +72,8 @@ type Pendiente = {
   avance: number
   subido?: ArchivoSubido
   error?: string
+  // El archivo, para "Reintentar" cuando la subida falla (ronda 9, Paola: 502 sin salida)
+  archivo?: File
   // Lo que se leyó del archivo en el navegador (DXF, SVG, STL u OBJ)
   geo?: string
   // Plano o modelo leído en el navegador, para el visor
@@ -105,9 +109,13 @@ export type Prellenado = {
 
 // Con ?servicio=… el tipo de proyecto ya se sabe (ronda 3: Raúl llegó desde
 // Maquinado y el paso 1 no traía nada elegido)
+// RFC: 3 (moral) o 4 (física) letras, fecha AAMMDD y 3 de homoclave
+const rfcValido = (r: string) => /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/.test(r.trim().toUpperCase())
+
 const NECESIDAD_POR_SERVICIO: Record<string, string> = {
   "Corte CNC": "Cortar piezas",
   "Corte láser": "Cortar piezas",
+  "Corte láser de fibra": "Cortar piezas",
   "Corte plasma": "Cortar piezas",
   "Fresado de madera": "Cortar piezas",
   Grabado: "Grabar o marcar",
@@ -162,6 +170,7 @@ export default function FormSolicitudTaller({
   const [eligeHetna, setEligeHetna] = useState(false)
   // Factura sin sesión (ronda 4, Raúl): cada taller emite su CFDI; los datos van en el comentario
   const [facturaInvitado, setFacturaInvitado] = useState(false)
+  const [rfc, setRfc] = useState("")
   // La fecha se muestra en dd/mm/aaaa aunque el navegador esté en inglés (ronda 4, Carmen)
   const [fechaTexto, setFechaTexto] = useState("")
   // Alta rápida con número de afiliado: sólo se ofrece sin sesión
@@ -175,6 +184,7 @@ export default function FormSolicitudTaller({
   // Resumen para el mensaje de WhatsApp de después: la solicitud ya quedó
   // registrada con todos sus datos, el WhatsApp sólo la acompaña.
   const [resumen, setResumen] = useState("")
+  const cfgPrecios = useConfigPrecios()
   const necesidadPuesta =
     NECESIDADES.some((n) => n.valor === necesidadInicial)
       ? necesidadInicial!
@@ -234,10 +244,28 @@ export default function FormSolicitudTaller({
   useEffect(() => {
     setControlados({ necesidad, tieneArchivo, cp, ciudad, estadoMx, crearCuenta, abiertaOtros })
   }, [necesidad, tieneArchivo, cp, ciudad, estadoMx, crearCuenta, abiertaOtros])
+  // Ronda 10 (Luis): el borrador guardado traía la descripción y el acabado de
+  // antes, sin el LED ni el pulido que venían del cotizador. Lo que manda el
+  // cotizador gana sobre el borrador.
   const guardadoDom = useFormularioDomGuardado(claveForm, formRef, {
-    excluir: ["cp", "ciudad", "estado_mx", "abierta"],
+    excluir: ["cp", "ciudad", "estado_mx", "abierta", ...(prellenado?.descripcion ? ["descripcion"] : []), ...(prellenado?.acabado ? ["acabado"] : [])],
     alRestaurar: (g) => setEligeHetna(g.hetna_elige === true),
   })
+  // Si el cliente cambia LED, acabado o cantidad en el cotizador con la solicitud
+  // ya abierta, el texto y el acabado se actualizan (eran defaultValue y no cambiaban).
+  const descPrevia = useRef(prellenado?.descripcion)
+  useEffect(() => {
+    const nueva = prellenado?.descripcion
+    const desc = document.getElementById("descripcion") as HTMLTextAreaElement | null
+    if (desc && nueva && nueva !== descPrevia.current && (!desc.value || desc.value === descPrevia.current || desc.value === descripcionConArchivo(descPrevia.current || "", tieneArchivo))) desc.value = descripcionConArchivo(nueva, tieneArchivo)
+    descPrevia.current = nueva
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prellenado?.descripcion])
+  useEffect(() => {
+    const a = prellenado?.acabado
+    const sel = document.getElementById("acabado") as HTMLSelectElement | null
+    if (sel && a && (ACABADOS as readonly string[]).includes(a)) sel.value = a
+  }, [prellenado?.acabado])
   // Al elegir boceto o archivo se corrige "No tengo archivo" en la descripción
   useEffect(() => {
     const desc = document.getElementById("descripcion") as HTMLTextAreaElement | null
@@ -349,6 +377,15 @@ export default function FormSolicitudTaller({
     if (!tieneArchivo) setTieneArchivo("Tengo boceto o foto")
   }
 
+  const subirPendiente = (id: string, f: File) => {
+    const poner = (cambio: Partial<Pendiente>) =>
+      setArchivos((xs) => xs.map((a) => (a.id === id ? { ...a, ...cambio } : a)))
+    poner({ error: undefined, avance: 0, archivo: undefined })
+    subirArchivo(f, (n) => poner({ avance: n }))
+      .then((subido) => poner({ subido, avance: 100 }))
+      .catch((e: Error) => poner({ error: e.message || "No se pudo subir el archivo.", archivo: f }))
+  }
+
   const elegirArchivos = (lista: FileList | File[] | null) => {
     if (!lista) return
     const libres = MAX_ARCHIVOS - archivos.filter((a) => !a.error).length
@@ -366,11 +403,7 @@ export default function FormSolicitudTaller({
         continue
       }
       setArchivos((xs) => [...xs, base])
-      const poner = (cambio: Partial<Pendiente>) =>
-        setArchivos((xs) => xs.map((a) => (a.id === id ? { ...a, ...cambio } : a)))
-      subirArchivo(f, (n) => poner({ avance: n }))
-        .then((subido) => poner({ subido, avance: 100 }))
-        .catch((e: Error) => poner({ error: e.message }))
+      subirPendiente(id, f)
       // Vista previa de medidas: se lee aquí mismo, sin mandar nada.
       if (/\.(dxf|svg|stl|obj|step|stp)$/i.test(f.name)) {
         Promise.all([import("@/lib/cotizador/archivo-cad"), import("@/lib/cotizador/revision-archivo")])
@@ -384,12 +417,15 @@ export default function FormSolicitudTaller({
               : g.tipo === "3d"
                 ? `${mm(g.largo)} × ${mm(g.ancho)} × ${mm(g.alto)} mm${g.volumen_cm3 ? ` · ${mm(g.volumen_cm3)} cm³` : ""}`
                 : `${mm(g.largo)} × ${mm(g.ancho)} mm · ${(g.corte_mm / 1000).toLocaleString("es-MX", { maximumFractionDigits: 2 })} m de corte` +
+        (g.grabado_mm ? ` · ${(g.grabado_mm / 1000).toLocaleString("es-MX", { maximumFractionDigits: 2 })} m de grabado` : "") +
                   (g.perforaciones ? ` · ${g.perforaciones} perforaciones` : "")
             // La revisión automática del archivo viaja con las medidas: así el
             // taller ve de una vez si el archivo trae contornos abiertos, textos...
             const malos = rev.puntosRevision(g, { proceso: rev.procesoDe(procesoElegido()) }).filter((p) => p.nivel !== "ok")
             const conRevision = malos.length ? `${texto} · revisión: ${rev.resumenRevision(malos)}` : `${texto} · archivo revisado sin problemas`
-            poner({ geo: conRevision, cad: g, verCad: true })
+            // (antes llamaba a un `poner` que aquí no existe: el error se tragaba en el
+            // catch y nunca salían las medidas ni el estimado del archivo; ronda 10)
+            setArchivos((xs) => xs.map((a) => (a.id === id ? { ...a, geo: conRevision, cad: g, verCad: true } : a)))
             const campo = medidasRef.current
             if (campo && !campo.value.trim()) campo.value = g.tipo === "3d" ? `${mm(g.largo)} × ${mm(g.ancho)} × ${mm(g.alto)} mm` : `${mm(g.largo)} × ${mm(g.ancho)} mm`
           })
@@ -448,7 +484,7 @@ export default function FormSolicitudTaller({
       material: v("material"),
       cantidad: v("cantidad"),
       fecha: v("fecha"),
-      descripcion: facturaInvitado && !conSesion ? `${v("descripcion")}\n\n${textoFactura(v("rfc"), v("razon_social"))}`.slice(0, 3000) : v("descripcion"),
+      descripcion: facturaInvitado && !conSesion ? `${v("descripcion")}\n\n${textoFactura(v("rfc"), v("razon_social"), { regimen: v("regimen_fiscal"), uso: v("uso_cfdi"), cp: v("cp_fiscal") })}`.slice(0, 3000) : v("descripcion"),
       archivo_url: v("archivo_url"),
       sitio_web: v("sitio_web"),
       // Licitaciones 3.0: privacidad y modalidad (PrivacidadSolicitud)
@@ -552,6 +588,28 @@ export default function FormSolicitudTaller({
           incluirá en su propuesta. Revisa la cantidad, pon tu ciudad y envía.</T>
         </div>
       )}
+      {/* Rango de referencia con el archivo traído de un generador (ronda 9, Paola y Mariana:
+          "Fabrícamelo" no daba ninguna cifra). Sólo con un plano 2D leído y un proceso con precio. */}
+      {prellenado && !prellenado.archivos?.length && (() => {
+        const cad = archivos.find((a) => a.cad && a.cad.tipo !== "3d" && !a.error)?.cad
+        const srv = tipoDeServicio(prellenado.proceso || servicioInicial || "Corte láser") || "laser_co2"
+        if (!cad || srv === "impresora_3d" || srv === "router_3d") return null
+        const mats = materialesPara(srv)
+        const nom = (prellenado.material || "").toLowerCase()
+        const mat = mats.find((m) => nom && m.nombre.toLowerCase().includes(nom.split(" ")[0]) && (!m.espesor || nom.includes(String(m.espesor)))) || mats.find((m) => nom && m.nombre.toLowerCase().includes(nom.split(" ")[0])) || mats[0]
+        if (!mat) return null
+        const nPiezas = Math.max(1, leerCantidad(prellenado.cantidad || "1") || 1)
+        const e = estimar({ servicio: srv, pieza: piezaDeGeo(cad, prellenado.pieza || "Pieza"), material: mat, cantidad: nPiezas, cfg: cfgPrecios })
+        if (!e.ok) return null
+        return (
+          <div className="rounded-xl border-2 border-[#142033] bg-[#F8F7F2] px-4 py-3 text-sm text-[#142033]" data-testid="rango-archivo">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#6B675C]"><T>Estimado HETNA · referencia, no es precio final</T></p>
+            <p className="mt-1 text-[20px] font-extrabold">{pesos(e.min * 1.16)} – {pesos(e.max * 1.16)} <span className="text-xs font-bold text-[#6B675C]">MXN <T>con IVA</T></span></p>
+            {nPiezas > 1 && <p className="text-xs font-semibold text-[#142033]"><T>Total por</T> {nPiezas} · ≈ {pesos((e.min * 1.16) / nPiezas)} – {pesos((e.max * 1.16) / nPiezas)} <T>c/u con IVA</T></p>}
+            <p className="text-xs text-[#40403A]"><T>Con</T> <T>{mat.nombre}</T> · {pesos(e.min)} – {pesos(e.max)} <T>sin IVA. Los talleres te mandan su precio real.</T></p>
+          </div>
+        )
+      })()}
       {prellenado && !(prellenado.desde === "producto" && !prellenado.archivos?.length) && (
         // "Ya viene cargado" sólo si de verdad llegó un archivo: desde la
         // calculadora sin archivo antes lo decía y luego lo pedía (prueba 2, dic 2026)
@@ -587,7 +645,12 @@ export default function FormSolicitudTaller({
               type="button"
               key={n.valor}
               aria-pressed={necesidad === n.valor}
-              onClick={() => setNecesidad(necesidad === n.valor ? "" : n.valor)}
+              onClick={() => {
+                const nueva = necesidad === n.valor ? "" : n.valor
+                setNecesidad(nueva)
+                // Ronda 8 (Luis): la lista seguía abierta después de elegir
+                if (nueva) setVerTipos(false)
+              }}
               className={chip(necesidad === n.valor)}
             >
               <span className="block text-sm font-bold text-[#142033]"><T>{n.valor}</T></span>
@@ -667,7 +730,12 @@ export default function FormSolicitudTaller({
                     <span className="min-w-0 flex-1 basis-40">
                       <span className="block break-all font-semibold text-[#142033] sm:truncate"><T>{a.nombre}</T></span>
                       {a.error ? (
-                        <span className="block text-xs text-[#B3261E]"><T>{a.error}</T></span>
+                        <span className="block text-xs text-[#B3261E]">
+                          <T>{a.error}</T>
+                          {a.archivo && (
+                            <button type="button" onClick={() => subirPendiente(a.id, a.archivo!)} className="ml-2 min-h-[32px] rounded-lg border border-[#B3261E] px-2 font-semibold"><T>Reintentar</T></button>
+                          )}
+                        </span>
                       ) : a.subido ? (
                         <span className="block text-xs text-[#2E7D32]"><T>Listo ·</T> {pesoLegible(a.tamano)}</span>
                       ) : (
@@ -885,42 +953,6 @@ export default function FormSolicitudTaller({
           <span className={NUM}>4</span> <T>Entrega y contacto</T>
         </legend>
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
-          {/* Factura a la vista (ronda 5: Raúl y Luis no la encontraban dentro de "Más detalles") */}
-              {!conSesion && (
-            <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3">
-              <label className="flex items-start gap-2 text-sm text-[#40403A]">
-                <input type="checkbox" checked={facturaInvitado} onChange={(e) => setFacturaInvitado(e.target.checked)} className="mt-1 accent-[#C2560A]" />
-                <span>
-                  <b className="text-[#142033]"><T>Necesito factura (CFDI)</T></b>{" "}
-                  <T>La emite el taller que haga tu trabajo; así cotiza con IVA.</T>
-                </span>
-              </label>
-              {facturaInvitado && (
-                <div className="mt-2 grid gap-3 pl-6 sm:grid-cols-2">
-                  <div>
-                    <label className={ETIQUETA} htmlFor="rfc"><T>RFC (opcional)</T></label>
-                    <input id="rfc" name="rfc" className={CAMPO} maxLength={13} autoComplete="off" placeholder="XAXX010101000" />
-                  </div>
-                  <div>
-                    <label className={ETIQUETA} htmlFor="razon_social"><T>Razón social (opcional)</T></label>
-                    <input id="razon_social" name="razon_social" className={CAMPO} maxLength={160} autoComplete="organization" />
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-          {conSesion && (
-            <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3">
-              <label className="flex items-start gap-2 text-sm text-[#40403A]">
-                <input type="checkbox" name="con_factura" value="1" className="mt-1 accent-[#C2560A]" />
-                <span>
-                  <T>Necesito factura (CFDI) con los datos de</T><T>{" "}</T>
-                  <a href="/mx/user/empresa" target="_blank" className="font-semibold text-[#C2560A] underline"><T>Mi empresa</T></a>
-                  <T>. La emite el taller que haga tu trabajo.</T>
-                </span>
-              </label>
-            </div>
-          )}
           <div>
             <label className={ETIQUETA} htmlFor="cp"><T>Código postal de entrega</T></label>
             <input id="cp" name="cp" className={CAMPO} inputMode="numeric" placeholder="5 dígitos" value={cp} onChange={(e) => cambiarCp(e.target.value)} autoComplete="postal-code" />
@@ -975,6 +1007,67 @@ export default function FormSolicitudTaller({
               <T>También quiero recibir propuestas de otros talleres de la red para comparar.</T>
             </label>
           )}
+          {/* Factura a la vista (ronda 5). Va DESPUÉS del contacto: al marcarla, sus campos
+              empujaban el CP y lo que se escribía caía en el RFC (ronda 7, Raúl) */}
+              {!conSesion && (
+            <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3">
+              <label className="flex items-start gap-2 text-sm text-[#40403A]">
+                <input type="checkbox" checked={facturaInvitado} onChange={(e) => setFacturaInvitado(e.target.checked)} className="mt-1 accent-[#C2560A]" />
+                <span>
+                  <b className="text-[#142033]"><T>Necesito factura (CFDI)</T></b>{" "}
+                  <T>La emite el taller que haga tu trabajo con los datos que pongas aquí.</T>
+                </span>
+              </label>
+              {facturaInvitado && (
+                <div className="mt-2 grid gap-3 pl-6 sm:grid-cols-2">
+                  <div>
+                    {/* Ronda 10: con factura marcada, RFC y razón social ya no dicen "opcional" */}
+                    <label className={ETIQUETA} htmlFor="rfc"><T>RFC *</T></label>
+                    <input id="rfc" name="rfc" required className={CAMPO} maxLength={13} autoComplete="off" autoCapitalize="characters" placeholder="XAXX010101000" aria-describedby="rfc-aviso" onChange={(e) => setRfc(e.target.value)} />
+                    {/* Aviso, no bloquea: el RFC es opcional (ronda 7, Raúl: aceptaba "64000") */}
+                    {rfc.trim() && !rfcValido(rfc) && (
+                      <span id="rfc-aviso" className="mt-1 block text-xs text-[#8A4B00]"><T>Revisa el RFC: son 12 caracteres (empresa) o 13 (persona), por ejemplo XAXX010101000.</T></span>
+                    )}
+                  </div>
+                  <div>
+                    <label className={ETIQUETA} htmlFor="razon_social"><T>Razón social *</T></label>
+                    <input id="razon_social" name="razon_social" required className={CAMPO} maxLength={160} autoComplete="organization" />
+                  </div>
+                  {/* CFDI 4.0 (ronda 9, Raúl): régimen, uso y CP fiscal, opcionales */}
+                  <div>
+                    <label className={ETIQUETA} htmlFor="regimen_fiscal"><T>Régimen fiscal (opcional)</T></label>
+                    <select id="regimen_fiscal" name="regimen_fiscal" className={CAMPO} defaultValue="">
+                      <option value=""><T>Selecciona</T></option>
+                      {REGIMENES_FISCALES.map((r) => <option key={r} value={r}>{r}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className={ETIQUETA} htmlFor="uso_cfdi"><T>Uso de CFDI (opcional)</T></label>
+                    <select id="uso_cfdi" name="uso_cfdi" className={CAMPO} defaultValue="">
+                      <option value=""><T>Selecciona</T></option>
+                      {USOS_CFDI.map((u) => <option key={u} value={u}>{u}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className={ETIQUETA} htmlFor="cp_fiscal"><T>CP fiscal (opcional)</T></label>
+                    <input id="cp_fiscal" name="cp_fiscal" className={CAMPO} inputMode="numeric" maxLength={5} autoComplete="off" placeholder="5 dígitos" />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          {conSesion && (
+            <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3">
+              <label className="flex items-start gap-2 text-sm text-[#40403A]">
+                <input type="checkbox" name="con_factura" value="1" className="mt-1 accent-[#C2560A]" />
+                <span>
+                  <T>Necesito factura (CFDI) con los datos de</T><T>{" "}</T>
+                  <a href="/mx/user/empresa" target="_blank" className="font-semibold text-[#C2560A] underline"><T>Mi empresa</T></a>
+                  <T>. La emite el taller que haga tu trabajo.</T>
+                </span>
+              </label>
+            </div>
+          )}
           {!conSesion && !corta && cajaCuenta}
           <input type="text" name="sitio_web" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
         </div>
@@ -1005,6 +1098,15 @@ export default function FormSolicitudTaller({
         </fieldset>
       )}
 
+      {/* Ronda 10: a quién llega, junto al botón (antes sólo en la lista de talleres) */}
+      <p className="m-0 rounded-xl bg-[#F3F1EA] px-3 py-2 text-[13px] text-[#40403A]" data-testid="se-enviara-a">
+        <b className="text-[#142033]"><T>Se enviará a:</T></b>{" "}
+        {taller ? (
+          <><T>{nombreTaller || "este taller"}</T>{abiertaOtros ? <T> y a otros talleres verificados de la red</T> : null}.</>
+        ) : (
+          <><T>los talleres verificados de la red que hacen este trabajo</T>{estadoMx ? <>, <T>primero los de</T> <T>{estadoMx}</T></> : null}. <T>Si no hay taller en tu zona, HETNA puede fabricarlo y enviártelo.</T></>
+        )}
+      </p>
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="submit"

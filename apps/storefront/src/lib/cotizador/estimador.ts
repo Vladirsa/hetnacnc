@@ -63,8 +63,10 @@ export const MATERIALES: MaterialRef[] = [
   { clave: "mdf", nombre: "MDF 18 mm", espesor: 18, precio: 620, unidad: "hoja", hoja: [1220, 2440], densidad: 0.75, merma: 15 },
   { clave: "triplay", nombre: "Triplay 6 mm", espesor: 6, precio: 420, unidad: "hoja", hoja: [1220, 2440], densidad: 0.6, merma: 15 },
   { clave: "triplay", nombre: "Triplay 12 mm", espesor: 12, precio: 700, unidad: "hoja", hoja: [1220, 2440], densidad: 0.6, merma: 15 },
+  // Ronda 8 (dic 2026): precio por hoja que dio el dueño (también en referencias-dueno.ts del storefront)
+  { clave: "triplay", nombre: "Triplay 15 mm", espesor: 15, precio: 580, unidad: "hoja", hoja: [1220, 2440], densidad: 0.6, merma: 15 },
   { clave: "triplay", nombre: "Triplay 18 mm", espesor: 18, precio: 980, unidad: "hoja", hoja: [1220, 2440], densidad: 0.6, merma: 15 },
-  { clave: "melamina", nombre: "Melamina 16 mm", espesor: 16, precio: 760, unidad: "hoja", hoja: [1830, 2440], densidad: 0.68, merma: 12 },
+  { clave: "melamina", nombre: "Melamina 16 mm", espesor: 16, precio: 780, unidad: "hoja", hoja: [1830, 2440], densidad: 0.68, merma: 12 },
   { clave: "acrilico", nombre: "Acrílico 3 mm", espesor: 3, precio: 1150, unidad: "hoja", hoja: [1220, 1830], densidad: 1.19, merma: 12 },
   { clave: "acrilico", nombre: "Acrílico 6 mm", espesor: 6, precio: 2200, unidad: "hoja", hoja: [1220, 1830], densidad: 1.19, merma: 12 },
   { clave: "acrilico", nombre: "Acrílico 10 mm", espesor: 10, precio: 3600, unidad: "hoja", hoja: [1220, 1830], densidad: 1.19, merma: 12 },

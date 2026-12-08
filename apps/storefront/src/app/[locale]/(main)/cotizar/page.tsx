@@ -129,11 +129,11 @@ export default async function CotizarPage({
                 : soloSolicitud
                   // Sin calculadora no se promete precio al instante (ronda 4, Carmen: maquila por volumen)
                   ? `Cuéntanos qué necesitas y sube tu plano o fotos: los talleres de la red te mandan propuestas durante ${DIAS_SOLICITUD_ABIERTA} días. Te llega una liga por correo para compararlas, elegir y pagar dentro de HETNA.`
-                  : `Sube tu archivo o escribe las medidas y ve un precio aproximado al instante. Si te conviene, pide propuestas: los talleres de la red te cotizan durante ${DIAS_SOLICITUD_ABIERTA} días y tú eliges y pagas dentro de HETNA.`}</TS>
+                  : `Sube tu archivo o escribe las medidas y ve un precio aproximado al instante (corte y grabado; para maquinado de metal, un rango de referencia). Si te conviene, pide propuestas: los talleres de la red te cotizan durante ${DIAS_SOLICITUD_ABIERTA} días y tú eliges y pagas dentro de HETNA.`}</TS>
           </p>
           {soloSolicitud && /maquinad|fresado de metal/i.test(servicio || "") && (
             <p className="mt-3 rounded-xl border border-[#F2C9A5] bg-[#FFF8F1] px-4 py-3 text-[14px] text-[#5A3A1E]">
-              <TS>El maquinado (fresado de metal) no tiene precio al instante: pide propuestas a talleres. Manda tu plano en PDF, DWG o STEP con material y tolerancia.</TS>
+              <TS>El maquinado (fresado de metal) muestra un rango de referencia con las medidas del bloque y el metal; el taller da el precio final. Manda tu plano en PDF, DWG o STEP con material y tolerancia.</TS>
             </p>
           )}
           {/* Tarea 6 de la auditoría de mejoras: el plazo, visible antes del formulario */}
@@ -157,7 +157,7 @@ export default async function CotizarPage({
             // prometen los anuncios y los correos a compradores) y, para diseño,
             // grabado, volumen o trabajos sin medidas, la solicitud completa.
             <div className="grid content-start gap-6">
-              <CotizadorCliente servicioInicial={tipo} />
+              <CotizadorCliente servicioInicial={tipo} antesDeEnviar={<TalleresCerca talleres={talleres.filter((x) => x.handle !== t?.handle)} proceso={proceso || servicio} query={query} />} />
               <details className="rounded-[18px] border border-[#E7E4DC] bg-white p-5" open={Boolean(servicio || necesidad || descripcionInicial)}>
                 <summary className="cursor-pointer text-[16px] font-bold text-[#142033]">
                   <TS>¿Necesitas diseño, grabado, producción por volumen o no tienes medidas? Llena la solicitud completa</TS>
@@ -171,7 +171,9 @@ export default async function CotizarPage({
 
           <aside className="grid content-start gap-4">
             <EjemploCotizacion />
-            <div className={t || prellenado || soloSolicitud ? "hidden lg:block" : ""}>
+            {/* Ronda 10: en el celular la lista salía dos veces (aquí y antes del botón
+                final). En el celular va sólo antes del botón final. */}
+            <div className="hidden lg:block">
               <TalleresCerca talleres={talleres.filter((x) => x.handle !== t?.handle)} proceso={proceso || servicio} query={query} />
             </div>
             <LocalizedClientLink

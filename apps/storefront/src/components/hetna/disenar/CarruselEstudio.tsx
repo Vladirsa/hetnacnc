@@ -92,7 +92,7 @@ export function CarruselEstudio({ id, etiqueta, titulo, texto, abrir, herramient
                     h.gratis ? "bg-emerald-500/15 text-emerald-300" : "bg-amber-400/15 text-amber-300"
                   }`}
                 >
-                  <T>{h.gratis ? "Gratis con cuenta" : "1 gratis al mes con cuenta"}</T>
+                  <T>{h.gratis ? "Gratis, sin cuenta" : "1 gratis al mes con cuenta"}</T>
                 </span>
               </span>
               <span className="flex flex-1 flex-col p-4">

@@ -120,7 +120,9 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:3p
 @media screen{body{background:#e9e6df}.hoja{background:#fff;max-width:210mm;margin:10px auto;padding:10mm;box-shadow:0 1px 4px #0002}.barra{position:sticky;top:0;background:#1d1d1b;color:#fff;padding:8px 12px;text-align:center}.barra button{font:600 13px Arial;padding:6px 14px;margin-left:8px;cursor:pointer}}
 @media print{.barra{display:none}}`
 const barra = (t: string) => `<div class="barra">${esc(t)} <button onclick="print()">Imprimir o guardar PDF</button></div>`
-const envolver = (titulo: string, cuerpo: string, css = CSS) => `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>${css}</style></head><body>${cuerpo}</body></html>`
+// Ronda 9 (Héctor): en el celular la hoja se salía de lado y los importes quedaban fuera de pantalla.
+const CSS_MOVIL = `@media screen and (max-width:700px){.hoja{max-width:100%;width:auto;margin:6px;padding:12px;box-sizing:border-box}.fila>div{min-width:100%}table{font-size:12px}td.n{white-space:nowrap}th,td{padding:4px}body{overflow-x:hidden}}`
+const envolver = (titulo: string, cuerpo: string, css = CSS) => `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(titulo)}</title><style>${css}${css === CSS ? CSS_MOVIL : ""}</style></head><body>${cuerpo}</body></html>`
 
 export type DatosDoc = {
   nombre: string

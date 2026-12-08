@@ -111,6 +111,9 @@ export function procesoDeServicio(servicio?: ContextoCotizacion["servicio"]): st
   switch (servicio) {
     case "laser_co2":
       return "Corte láser"
+    // fibra corta metal: no es el láser CO2 (ronda 7, Beto)
+    case "laser_fibra":
+      return "Corte láser de fibra"
     case "plasma":
       return "Corte plasma"
     case "router":
@@ -201,10 +204,31 @@ export function mandarPaqueteACotizador(paquete: PaqueteCotizacion, locale: stri
   return true
 }
 
-// Un solo archivo, con lo que la herramienta sepa del trabajo (servicio, material...)
+/** Material legible para la solicitud de /cotizar a partir del contexto del Cotizador. */
+function materialSolicitud(c: ContextoCotizacion): string | undefined {
+  if (c.servicio === "impresion_3d") return (c.opciones?.materialImpresion || "pla").toUpperCase()
+  if (c.material && c.material !== "Otro") return c.material === "MDF" && c.opciones?.materialLaser === "mdf_fino" ? "MDF 3 mm" : c.material === "MDF" && c.opciones?.materialLaser === "mdf_medio" ? "MDF 6 mm" : c.material
+  if (c.opciones?.materialLaser === "mdf_fino") return "MDF 3 mm"
+  if (c.opciones?.materialLaser === "mdf_medio") return "MDF 6 mm"
+  return undefined
+}
+
+// Un solo archivo, con lo que la herramienta sepa del trabajo (servicio, material...).
+// Va a la solicitud de CLIENTE (/cotizar) con los datos puestos, no al Cotizador
+// del taller: desde los generadores, "ver precio" abría la vista de taller con
+// "Mi taller" y "Utilidad" (ronda 7, Mariana).
 export function mandarACotizador(nombre: string, contenido: string | ArrayBuffer, locale: string, contexto: ContextoCotizacion & { origen?: string; cantidad?: number } = {}): boolean {
-  const { origen = "", cantidad = 1, ...resto } = contexto
-  return mandarPaqueteACotizador({ ...resto, proyecto: nombre.replace(/\.[^.]+$/, ""), origen, piezas: [{ nombre, contenido, cantidad }] }, locale)
+  const { origen = "", cantidad = 1 } = contexto
+  const proyecto = nombre.replace(/\.[^.]+$/, "")
+  const material = materialSolicitud(contexto)
+  const n = Math.max(1, Math.round(cantidad))
+  return mandarAFabricar(nombre, contenido, locale, {
+    pieza: origen ? `${origen}: ${proyecto}` : proyecto,
+    material,
+    proceso: procesoDeServicio(contexto.servicio),
+    cantidad: n > 1 ? `${n} piezas` : undefined,
+    nota: contexto.nota || `Archivo hecho en ${origen || "el generador"} de HETNA${material ? `, en ${material}` : ""}. Va adjunto; quiero el precio.`,
+  })
 }
 
 export function hayArchivoPendiente(): boolean {
@@ -313,7 +337,7 @@ export function mandarAFabricar(
   nombre: string,
   contenido: string | ArrayBuffer,
   locale: string,
-  datos: { pieza: string; medidas?: string; material?: string; proceso?: string; nota?: string }
+  datos: { pieza: string; medidas?: string; material?: string; proceso?: string; cantidad?: string; nota?: string }
 ): boolean {
   let grande = false
   try {
@@ -338,6 +362,7 @@ export function mandarAFabricar(
   // (lib/trabajos/servicios.ts): "Router CNC" ahí se llama "Corte CNC".
   const proceso = datos.proceso === "Router CNC" ? "Corte CNC" : datos.proceso
   if (proceso) q.set("proceso", proceso)
+  if (datos.cantidad) q.set("cantidad", datos.cantidad.slice(0, 60))
   // descripción ya escrita (trabajo y precio aproximado que vio el cliente)
   if (datos.nota) q.set("nota", datos.nota.slice(0, 1500))
   avisarUso("fabricar") // ya pasó las revisiones de tamaño

@@ -24,11 +24,20 @@ export function BarraEstudio() {
   const actual = /\/disenar\/cajas(\/|$)/.test(ruta) ? "caja-con-juntas" : pestanaDe(herramienta)
   const estudio: Estudio = estudioDe(actual)
   // En el celular las pestañas se desplazan de lado: deja a la vista la activa.
+  // Sólo desplaza la tira de pestañas de lado (scrollIntoView podía mover la página).
   useEffect(() => {
-    document
-      .querySelectorAll<HTMLElement>('[data-pestanas] [aria-current="page"]')
-      .forEach((a) => a.scrollIntoView({ block: "nearest", inline: "center" }))
+    document.querySelectorAll<HTMLElement>('[data-pestanas] [aria-current="page"]').forEach((a) => {
+      const tira = a.closest<HTMLElement>("[data-pestanas]")
+      if (!tira) return
+      const ra = a.getBoundingClientRect(), rt = tira.getBoundingClientRect()
+      tira.scrollLeft += ra.left - rt.left - (rt.width - ra.width) / 2
+    })
   }, [actual])
+  // Ronda 9 (Elena): la caja abría desplazada hasta el texto SEO del final.
+  // Al entrar a una herramienta sin #ancla, arriba del todo.
+  useEffect(() => {
+    if (!window.location.hash) window.scrollTo(0, 0)
+  }, [ruta])
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0A0C10]/95 text-white backdrop-blur">

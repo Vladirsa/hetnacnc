@@ -7,7 +7,6 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useCamposGuardados } from "@/lib/hetna/useFormularioGuardado"
 import { useParams } from "next/navigation"
 
-import { mandarACotizador } from "@/lib/generador/aCotizador"
 import { ListaNombresZip } from "./ListaNombresZip"
 import { PrecioFabricar } from "./PrecioFabricar"
 import { type Fuente, type Letrero, type OpcionesLetrero, hacerLetrero, vistaLetrero } from "@/lib/generador/letreros"
@@ -138,6 +137,8 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
   const [barreno, setBarreno] = useState("5")
   const [maquina, setMaquina] = useState<"laser" | "router">("router")
   const [fresa, setFresa] = useState("3.175")
+  // Ronda 9 (Ana): el precio usaba MDF sin decirlo ni dejar elegir el espesor
+  const [espesor, setEspesor] = useState("6")
   // Texto, tipografía, modo placa y medidas se conservan al recargar o volver
   // del cotizador (ronda 5: a Ana se le regresaba al ejemplo). La tipografía
   // propia (archivo) no se guarda.
@@ -145,7 +146,7 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
     texto: [texto, setTexto], fuenteId: [fuenteId, setFuenteId], tipo: [tipo, setTipo], alto: [alto, setAlto],
     espaciado: [espaciado, setEspaciado], interlineado: [interlineado, setInterlineado], alineacion: [alineacion, setAlineacion],
     conBarra: [conBarra, setConBarra], barra: [barra, setBarra], margen: [margen, setMargen], radio: [radio, setRadio],
-    barreno: [barreno, setBarreno], maquina: [maquina, setMaquina], fresa: [fresa, setFresa],
+    barreno: [barreno, setBarreno], maquina: [maquina, setMaquina], fresa: [fresa, setFresa], espesor: [espesor, setEspesor],
   })
   const [res, setRes] = useState<Letrero | null>(null)
   const [calculando, setCalculando] = useState(false)
@@ -230,7 +231,7 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
         <span className="inline-block text-[12px] font-bold tracking-wide uppercase bg-[#E6F4EC] text-[#16794F] px-3 py-1 rounded-full"><T>Gratis</T></span>
         <h1 className="font-display text-[26px] lg:text-[34px] font-bold m-0 mt-2 text-[#1B1B18]"><T>Generador de letreros y nombres</T></h1>
         <p className="m-0 mt-1 text-[15px] text-[#6B6A63] max-w-[720px]">
-          <T>Escribe el texto, elige la letra y descarga el DXF listo para cortar en router, láser o plasma. Las letras que se tocan salen unidas en una sola pieza.</T>
+          <T>Escribe el texto, elige la letra y descarga el DXF listo para cortar en router, láser o plasma. Las letras que se tocan salen unidas en una sola pieza; las que quedan separadas salen como piezas sueltas (el aviso te dice cuántas).</T>
         </p>
       </section>
 
@@ -248,6 +249,14 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
             />
             <span className="text-[12px] text-[#6B6A63]"><T>Usa Enter para hacer otro renglón.</T></span>
           </label>
+          <div className="flex flex-col gap-2">
+            <span className="text-[13px] font-semibold text-[#1B1B18]"><T>Tipo de letrero</T></span>
+            <div className="flex flex-wrap gap-2">
+              <Opcion activa={tipo === "recorte"} onClick={() => setTipo("recorte")}><T>Letras recortadas</T></Opcion>
+              <Opcion activa={tipo === "placa"} onClick={() => setTipo("placa")}><T>Placa con texto grabado</T></Opcion>
+            </div>
+          </div>
+
           <div className="flex flex-col gap-2">
             <span className="text-[13px] font-semibold text-[#1B1B18]"><T>Máquina</T></span>
             {/* arriba: los avisos de fresa sólo aplican al router (ronda 5, Paola con láser) */}
@@ -267,6 +276,15 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
                 <Campo etiqueta="Diámetro de la fresa" valor={fresa} cambiar={setFresa} />
               </>
             )}
+          </div>
+          <div className="flex flex-col gap-2">
+            <span className="text-[13px] font-semibold text-[#1B1B18]"><T>Material (MDF)</T></span>
+            <div className="flex flex-wrap gap-2">
+              {["3", "6", "9", "15"].map((mm) => (
+                <Opcion key={mm} activa={espesor === mm} onClick={() => setEspesor(mm)}>{`MDF ${mm} mm`}</Opcion>
+              ))}
+            </div>
+            <span className="text-[12px] text-[#6B6A63]"><T>El precio de referencia se calcula en este material; en la solicitud puedes pedir acrílico u otro.</T></span>
           </div>
           <ListaNombresZip
             prefijo="letreros-hetna"
@@ -308,14 +326,6 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
               <Tr>{propia ? `Usando tu tipografía: ${propia.nombre} (cambiar)` : "Usar mi propia tipografía (TTF, OTF o WOFF)"}</Tr>
             </button>
             <input ref={archivoRef} type="file" accept=".ttf,.otf,.woff" className="hidden" onChange={(e) => subirFuente(e.target.files?.[0])} />
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <span className="text-[13px] font-semibold text-[#1B1B18]"><T>Tipo de letrero</T></span>
-            <div className="flex flex-wrap gap-2">
-              <Opcion activa={tipo === "recorte"} onClick={() => setTipo("recorte")}><T>Letras recortadas</T></Opcion>
-              <Opcion activa={tipo === "placa"} onClick={() => setTipo("placa")}><T>Placa con texto grabado</T></Opcion>
-            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
@@ -394,17 +404,9 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
         {/* Precio y descargas DEBAJO del editor en el celular (ronda 5, Paola y Ana:
             había que bajar mucho para encontrar dónde escribir) */}
         <section className="order-3 lg:order-none lg:col-start-2 flex flex-col gap-4 min-w-0">
-          <p className="m-0 text-[12.5px] text-[#6B6A63]"><T>Bajar el archivo: gratis con tu cuenta · no gasta créditos.</T></p>
+          <p className="m-0 text-[12.5px] text-[#6B6A63]"><T>Bajar el archivo: gratis, sin cuenta · no gasta créditos.</T></p>
           {res && listo && (
             <>
-              <button
-                type="button"
-                onClick={() => { if (!mandarACotizador(`${archivo}.dxf`, vectorDXF(res.vector, res.ancho), locale, { origen: "Letreros", servicio: maquina === "router" ? "router" : "laser_co2" })) setAviso("El archivo es muy grande para pasarlo al Cotizador. Descárgalo y súbelo ahí.") }}
-                className="w-full bg-[#16794F] hover:bg-[#12623F] text-white font-semibold py-3.5 rounded-[10px] text-[15px] flex items-center justify-center gap-2"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5M9 13h7M9 17h4" /></svg>
-                <T>Ver precio al instante en el Cotizador</T>
-              </button>
               {/* Barra delgada de precio (como en el Studio de cajas, 23 nov 2026): la tarjeta grande ocupaba media columna */}
               <div className="rounded-[12px] [&>div]:rounded-[12px] [&>div]:border-t-0">
                 <PrecioFabricar
@@ -414,9 +416,12 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
                   pieza={tipo === "placa" ? `Placa con texto grabado "${texto.split("\n")[0].slice(0, 40)}"` : `Letrero "${texto.split("\n")[0].slice(0, 40)}"`}
                   medidas={`${r1(res.ancho)} × ${r1(res.alto)} mm`}
                   maquina={maquina}
+                  espesorMm={Number(espesor) || 6}
                   trabajo={tipo === "placa" ? "Lleva corte del contorno (capa PLACA) y grabado de las letras (capa GRABADO), no sólo corte." : undefined}
+                  proceso={tipo === "placa" ? "Grabado" : maquina === "router" ? "Corte CNC" : "Corte láser"}
                 />
               </div>
+              <p className="m-0 text-[12.5px] text-[#6B6A63]"><T>«Mandar a fabricar» abre la solicitud a talleres con tu archivo y estos datos ya puestos; ellos te dan su precio final.</T></p>
               {aviso && <p className="m-0 text-[13px] text-[#8A1C1C]">{aviso}</p>}
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => descargar(`${archivo}.dxf`, vectorDXF(res.vector, res.ancho), "application/dxf")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">

@@ -21,6 +21,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js"
 
 import { type TramoColor, coloresPorVertice } from "@/lib/generador/colores-vista"
+import { useMesaEscena } from "./MesaEscena"
 
 type Unidad = "mm" | "in"
 type Modo = "color" | "blanco" | "gris" | "normales" | "malla"
@@ -194,6 +195,8 @@ export function Estudio3D({
     rejilla?: THREE.GridHelper
     cajaAyuda?: THREE.Box3Helper
     distancia?: number
+    escena?: THREE.Scene
+    objeto?: THREE.Object3D
   }>({})
 
   const dePieRef = useRef(dePie)
@@ -214,8 +217,25 @@ export function Estudio3D({
   const gizmoRef = useRef<SVGSVGElement>(null)
   const [conTextura, setConTextura] = useState(false)
   const [rejilla, setRejilla] = useState(true)
+  const rejillaRef = useRef(rejilla)
+  rejillaRef.current = rejilla
   const [medidas, setMedidas] = useState(!dePie)
   const [girar, setGirar] = useState(false)
+  // Ronda 8 (Kevin): en el celular la vista pegada arriba quedaba debajo del
+  // encabezado (101 px, no 56). Se pega justo debajo de él, y se puede achicar.
+  const [topPegado, setTopPegado] = useState(56)
+  const [vistaChica, setVistaChica] = useState(false)
+  useEffect(() => {
+    if (!llenar) return
+    const medir = () => {
+      const h = document.querySelector("header")
+      const b = h ? Math.round(h.getBoundingClientRect().height) : 56
+      setTopPegado((x) => (x === b ? x : b))
+    }
+    medir()
+    window.addEventListener("resize", medir)
+    return () => window.removeEventListener("resize", medir)
+  }, [llenar])
   const [completa, setCompleta] = useState(false)
   const [cargando, setCargando] = useState(true)
   // sube cada vez que se arma la escena: los ajustes (material, modo, luz,
@@ -265,6 +285,14 @@ export function Estudio3D({
     el.appendChild(renderer.domElement)
     const controles = new OrbitControls(camara, renderer.domElement)
     controles.enableDamping = true
+    // Ronda 8 (Kevin): en el celular, deslizar un dedo sobre la vista giraba la
+    // pieza en vez de bajar la página. Un dedo ahora mueve la página y la pieza
+    // se gira con dos dedos (o con "Girar sola").
+    if (window.matchMedia?.("(max-width: 1023px)").matches) {
+      ;(controles.touches as { ONE?: THREE.TOUCH; TWO?: THREE.TOUCH }).ONE = undefined
+      controles.touches.TWO = THREE.TOUCH.DOLLY_ROTATE
+      renderer.domElement.style.touchAction = "pan-y"
+    }
     const marcar = () => { sucio.current = true }
     controles.addEventListener("change", marcar)
 
@@ -326,7 +354,7 @@ export function Estudio3D({
       camara.updateProjectionMatrix()
       controles.target.set(0, tam.y / 2, 0)
 
-      Object.assign(estado.current, { renderer, camara, controles, rejilla: grid, cajaAyuda, distancia, luces: { luz, hemi }, ...extra })
+      Object.assign(estado.current, { renderer, camara, controles, rejilla: grid, cajaAyuda, distancia, luces: { luz, hemi }, escena: scene, ...extra })
       const previa = vistaPrevia.current
       if (previa) {
         camara.position.copy(controles.target).add(previa.dir.clone().multiplyScalar(distancia * previa.zoom))
@@ -401,7 +429,7 @@ export function Estudio3D({
       // ancho × fondo × alto (Y es arriba en la escena)
       setDatos({ x: tam.x, y: tam.z, z: tam.y, triangulos: n / 3, vertices: n })
       setConTextura(false)
-      encuadrar(tam, geo.boundingBox!, { material: mat, malla, piezas: [{ mesh: malla, original: mat }] })
+      encuadrar(tam, geo.boundingBox!, { material: mat, malla, objeto: malla, piezas: [{ mesh: malla, original: mat }] })
     }
 
     // Modelo GLB con sus materiales y texturas (Y ya es arriba)
@@ -427,7 +455,7 @@ export function Estudio3D({
       })
       setDatos({ x: tam.x, y: tam.z, z: tam.y, triangulos: tri, vertices: ver })
       setConTextura(true)
-      encuadrar(tam, cajaFinal, { piezas })
+      encuadrar(tam, cajaFinal, { piezas, objeto: obj })
     }
 
     if (!(tris && tris.length >= 9) && !urlGlb && !urlStl) {
@@ -582,7 +610,8 @@ export function Estudio3D({
 
   useEffect(() => {
     const { rejilla: g, cajaAyuda } = estado.current
-    if (g) g.visible = rejilla
+    // la rejilla simple sólo sin la mesa de trabajo (piezas de pie, como letreros)
+    if (g) g.visible = rejilla && !!dePie
     if (cajaAyuda) cajaAyuda.visible = medidas
   }, [rejilla, medidas, version])
 
@@ -605,12 +634,30 @@ export function Estudio3D({
     return () => document.removeEventListener("fullscreenchange", onCambio)
   }, [])
 
+  // la pieza sobre la cama de la máquina (con "Rejilla"); los letreros de pie llevan la rejilla simple
+  const { overlay: mesa } = useMesaEscena({
+    visor: () => {
+      const e = estado.current
+      return e.escena && e.camara && e.controles ? { scene: e.escena, camera: e.camara, controls: e.controles, redibujar: () => (sucio.current = true) } : null
+    },
+    objeto: () => estado.current.objeto ?? null,
+    clave: version,
+    oscuro: true,
+    activa: rejilla && !dePie && verVista,
+    compacto: true,
+    encuadrar: false,
+    // con la vista baja en celular (achicada o en horizontal) no cabe junto a los datos
+    clases: { cama: ["bottom-16 left-3", llenar && !completa && "max-lg:[@media(max-height:500px)]:hidden", llenar && !completa && vistaChica && "max-lg:hidden"].filter(Boolean).join(" ") },
+  })
+
   const ponerVista = useCallback((v: Vista) => {
     const { camara, controles, distancia } = estado.current
     if (!camara || !controles || !distancia) return
     const dir =
       v === "frente" ? new THREE.Vector3(0, 0, 1) : v === "lado" ? new THREE.Vector3(1, 0, 0) : v === "arriba" ? new THREE.Vector3(0, 1, 0.0001) : dePieRef.current ? new THREE.Vector3(0.55, 0.35, 1) : new THREE.Vector3(1, 0.8, 1.1)
-    camara.position.copy(controles.target).add(dir.normalize().multiplyScalar(distancia))
+    // con la mesa de trabajo, un poco más lejos: que se vea la cama alrededor de la pieza
+    const holgura = rejillaRef.current && !dePieRef.current ? 1.7 : 1
+    camara.position.copy(controles.target).add(dir.normalize().multiplyScalar(distancia * holgura))
     camara.lookAt(controles.target)
     controles.update()
   }, [])
@@ -666,9 +713,9 @@ export function Estudio3D({
           </span>
           <div className="min-w-0">
             <p className="m-0 font-display text-[16px] font-bold leading-tight">
-              <T>Estudio</T> <span className="text-[#F28A3C]">3D</span>
+              {diseno2d && titulo ? <T>{titulo}</T> : <><T>Estudio</T> <span className="text-[#F28A3C]">3D</span></>}
             </p>
-            <p className="m-0 text-[12px] text-[#8A97AB] truncate">{subtitulo || titulo}</p>
+            <p className="m-0 text-[12px] text-[#8A97AB] truncate">{diseno2d && titulo ? subtitulo : subtitulo || titulo}</p>
           </div>
         </div>
 
@@ -734,9 +781,12 @@ export function Estudio3D({
       </aside>
 
       {/* ---- Zona principal ---- */}
-      <div className={`order-1 lg:order-none flex flex-col min-w-0 ${llenar ? "max-lg:sticky max-lg:top-14 max-lg:z-10" : ""}`}>
-        <div className="flex items-center justify-between gap-3 px-3 py-2.5 border-b border-[#1F2937] bg-[#0F151E]">
-          <div className="flex gap-1">
+      <div
+        className={`order-1 lg:order-none flex flex-col min-w-0 ${llenar ? "max-lg:sticky max-lg:top-[var(--top-pegado)] max-lg:z-10" : ""}`}
+        style={llenar ? ({ "--top-pegado": `${topPegado}px` } as import("react").CSSProperties) : undefined}
+      >
+        <div className="flex items-center justify-between gap-2 px-2 py-2 lg:gap-3 lg:px-3 lg:py-2.5 border-b border-[#1F2937] bg-[#0F151E]">
+          <div className="flex min-w-0 gap-0.5 overflow-x-auto lg:gap-1">
             {(
               [
                 ...(diseno2d ? ([["diseno", "Diseño 2D"]] as const) : []),
@@ -749,7 +799,7 @@ export function Estudio3D({
                 type="button"
                 onClick={() => setPestana(id)}
                 aria-pressed={pestana === id}
-                className={`whitespace-nowrap rounded-[8px] px-2.5 py-1.5 text-[13px] font-semibold lg:px-3.5 lg:py-2 lg:text-[13.5px] ${
+                className={`whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[12px] font-semibold lg:px-3.5 lg:py-2 lg:text-[13.5px] ${
                   pestana === id ? "bg-[#C2560A]/20 text-[#F28A3C] ring-1 ring-[#C2560A]/50" : "text-[#C9D2E0] hover:bg-[#1C2431]"
                 }`}
               >
@@ -757,23 +807,36 @@ export function Estudio3D({
               </button>
             ))}
           </div>
-          <div className="flex rounded-[8px] bg-[#1C2431] p-0.5">
+          <div className="flex shrink-0 items-center gap-1">
+          {llenar && pestana !== "exportar" && (
+            <button
+              type="button"
+              onClick={() => setVistaChica((x) => !x)}
+              aria-pressed={vistaChica}
+              className="lg:hidden rounded-[6px] px-2 py-1 text-[12px] font-semibold text-[#C9D2E0] ring-1 ring-[#2B3648]"
+            >
+              {vistaChica ? <T>Agrandar</T> : <T>Achicar</T>}
+            </button>
+          )}
+          <div className="flex shrink-0 rounded-[8px] bg-[#1C2431] p-0.5">
             {(["mm", "in"] as const).map((u) => (
               <button
                 key={u}
                 type="button"
                 onClick={() => setUnidad(u)}
                 aria-pressed={unidad === u}
-                className={`rounded-[6px] px-3 py-1 text-[13px] font-semibold ${unidad === u ? "bg-[#2B3648] text-white" : "text-[#8A97AB]"}`}
+                className={`rounded-[6px] px-2 py-1 text-[13px] font-semibold lg:px-3 ${unidad === u ? "bg-[#2B3648] text-white" : "text-[#8A97AB]"}`}
               >
                 {u}
               </button>
             ))}
           </div>
+          </div>
         </div>
 
-        <div className={`relative ${pestana === "vista" ? "" : "hidden"} ${completa ? "flex-1" : llenar ? "h-[34vh] lg:h-auto lg:flex-1" : "h-[420px] lg:h-[560px]"}`}>
+        <div className={`relative ${pestana === "vista" ? "" : "hidden"} ${completa ? "flex-1" : llenar ? `${vistaChica ? "h-[18vh]" : "h-[34vh]"} lg:h-auto lg:flex-1` : "h-[420px] lg:h-[560px]"}`}>
           <div ref={contRef} className="absolute inset-0" />
+          {mesa}
           {cargando && (
             <div className="absolute inset-0 flex items-center justify-center text-[14px] text-[#8A97AB]"><T>Cargando la pieza…</T></div>
           )}
@@ -868,7 +931,9 @@ export function Estudio3D({
             </div>
           </div>
               {menuDescarga && (
-                <div className="absolute bottom-[64px] right-3 z-50 isolate min-w-[170px] rounded-[10px] bg-[#0B1017] bg-opacity-100 opacity-100 border border-[#2B3648] py-1 shadow-xl">
+                <>
+                <button type="button" aria-label="Cerrar menú" onClick={() => setMenuDescarga(false)} className="fixed inset-0 z-[55] bg-black/40 lg:hidden" />
+                <div className="max-lg:fixed max-lg:inset-x-3 max-lg:bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-lg:z-[60] max-lg:py-2 lg:absolute lg:bottom-[64px] lg:right-3 lg:z-50 isolate min-w-[170px] rounded-[10px] bg-[#0B1017] bg-opacity-100 opacity-100 border border-[#2B3648] py-1 shadow-xl">
                   {exportacion && (
                     <button
                       type="button"
@@ -897,15 +962,16 @@ export function Estudio3D({
                     <T>Imagen (PNG)</T>
                   </button>
                 </div>
+                </>
               )}
         </div>
 
         {pestana === "diseno" && diseno2d && (
-          <div className={`overflow-auto bg-[#0B1017] ${completa ? "flex-1" : llenar ? "h-[34vh] lg:h-auto lg:flex-1" : "h-[420px] lg:h-[560px]"}`}>{diseno2d}</div>
+          <div className={`overflow-auto bg-[#0B1017] ${completa ? "flex-1" : llenar ? `${vistaChica ? "h-[18vh]" : "h-[34vh]"} lg:h-auto lg:flex-1` : "h-[420px] lg:h-[560px]"}`}>{diseno2d}</div>
         )}
 
         {pestana === "exportar" && exportacion && (
-          <div className={`p-5 lg:p-8 ${completa ? "flex-1" : llenar ? "max-lg:max-h-[70vh] max-lg:overflow-y-auto lg:flex-1" : "min-h-[420px] lg:min-h-[560px]"}`}>{exportacion}</div>
+          <div className={`relative isolate bg-[#0D1015] p-5 lg:p-8 ${completa ? "flex-1" : llenar ? "max-lg:max-h-[70vh] max-lg:overflow-y-auto max-lg:overscroll-contain lg:flex-1" : "min-h-[420px] lg:min-h-[560px]"}`}>{exportacion}</div>
         )}
 
         {pestana === "exportar" && !exportacion && (
@@ -930,7 +996,10 @@ export function Estudio3D({
           </div>
         )}
 
-        <div className="px-4 py-2 lg:py-2.5 border-t border-[#1F2937] bg-[#0F151E] font-mono text-[11px] lg:text-[12.5px] text-[#C9D2E0] flex flex-wrap gap-x-3 gap-y-1">
+        {/* En el celular, una sola línea de alto fijo: al teclear una medida inválida la
+            barra pasaba de 2 líneas a 1, la vista pegada se encogía 20 px y el campo se
+            movía bajo el dedo (ronda 10, Ana y Mariana: "el número cae en otro campo") */}
+        <div className="px-4 py-2 lg:py-2.5 border-t border-[#1F2937] bg-[#0F151E] font-mono text-[11px] lg:text-[12.5px] text-[#C9D2E0] flex gap-x-3 gap-y-1 max-lg:h-[33px] max-lg:flex-nowrap max-lg:overflow-x-auto max-lg:whitespace-nowrap lg:flex-wrap">
           <span className="hidden lg:inline font-semibold text-white">«<T>{titulo}</T>»</span>
           {datos ? (
             <>

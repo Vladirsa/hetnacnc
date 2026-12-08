@@ -26,6 +26,9 @@ import { capaFinal } from "@/lib/generador/capas"
 import { BotonesCam } from "@/components/hetna/generador/BotonesCam"
 import { useTemaClaro, useTinta } from "@/lib/hetna/tema-estudio"
 import { ReglaMm } from "@/components/hetna/estudio/ReglaMm"
+import { SelectorCama } from "@/components/hetna/estudio3d/SelectorCama"
+import { cabePlano, camaPara, useCamaElegida } from "@/lib/hetna/cama-elegida"
+import { CAMAS_PLANAS } from "@/lib/hetna/mesa-3d"
 
 // marcar: línea de guía que se raya (no se corta), p. ej. dónde va la capa de arriba en el mapa topográfico
 const COLORES: Record<string, string> = { corte: "#FF7A2E", grabado: "#5FA8F5", interior: "#FFB067", doblez: "#5FA8F5", marcar: "#9BE3B8", hoja: "#3A4658", guia: "#3A4658", texto: "#9BE3B8" }
@@ -69,6 +72,8 @@ export function Estudio2D({
   descargas,
   vacio,
   vista3D,
+  nombre3D = "Armado 3D",
+  plano,
   sinAcomodo = false,
   renombrarCapa,
   stl,
@@ -103,6 +108,10 @@ export function Estudio2D({
   vacio?: React.ReactNode
   // vista del objeto armado: si viene, es la vista principal y el 2D queda en otra pestaña
   vista3D?: React.ReactNode
+  // nombre de la pestaña de la vista 3D
+  nombre3D?: string
+  // plano técnico (pestaña aparte), p. ej. el de los engranes
+  plano?: React.ReactNode
   // la herramienta trae su propio acomodo en hojas (se oculta el de aquí)
   sinAcomodo?: boolean
   // nombre de capa en el archivo (plantillas del cliente para su CAM)
@@ -130,8 +139,14 @@ export function Estudio2D({
   const vistaRef = useRef(vista)
   vistaRef.current = vista
   const [aviso, setAviso] = useState("")
-  const [pestana, setPestana] = useState<"3d" | "2d">("3d")
+  const [pestana, setPestana] = useState<"3d" | "2d" | "plano">(vista3D ? "3d" : "2d")
   const en3D = !!vista3D && pestana === "3d"
+  const enPlano = !!plano && pestana === "plano"
+  const pestanas: ["3d" | "2d" | "plano", string][] = [
+    ...(vista3D ? [["3d", nombre3D] as ["3d", string]] : []),
+    ["2d", vista3D ? "Piezas 2D" : "Vista 2D"],
+    ...(plano ? [["plano", "Plano técnico"] as ["plano", string]] : []),
+  ]
 
   // ---- Acomodar en hojas: las piezas del dibujo, con copias, en hojas de
   // material (mismo motor que la herramienta Anidado). Sirve para saber
@@ -279,6 +294,14 @@ export function Estudio2D({
 
   const ancho = medidas ? medidas.x1 - medidas.x0 : 0
   const alto = medidas ? medidas.y1 - medidas.y0 : 0
+  // ¿cabe en la cama? (la misma cama elegida en todos los visores; en automático, láser o CNC,
+  // que es donde se cortan los dibujos planos)
+  const elegida = useCamaElegida()
+  const cama2D = useMemo(() => {
+    if (!medidas) return null
+    const { cama, auto } = camaPara(elegida, { x: ancho, y: alto, z: 0 }, CAMAS_PLANAS)
+    return { auto, cabe: cabePlano(cama, ancho, alto) }
+  }, [medidas, ancho, alto, elegida])
 
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0D1015] text-white lg:flex-row">
@@ -336,7 +359,7 @@ export function Estudio2D({
           )}
         </section>
 
-        <Seccion titulo="Descargar" nota={descargas ? undefined : "Gratis con tu cuenta · no gasta créditos."}>
+        <Seccion titulo="Descargar" nota={descargas ? undefined : "Gratis, sin cuenta · no gasta créditos."}>
           {descargas ? (
             descargas(exportar)
           ) : (
@@ -404,9 +427,9 @@ export function Estudio2D({
       {/* En el celular la vista va arriba y fija: se ve cada cambio del panel */}
       <section className="sticky top-14 z-10 order-1 flex h-[46vh] flex-col bg-[#0D1015] lg:static lg:order-none lg:h-auto lg:min-h-[60vh] lg:flex-1">
         <div className="flex items-center gap-1 border-b border-[#1F2937] bg-[#0F141C] px-3 py-2 text-[12.5px] text-[#8A97AB]">
-          {vista3D ? (
+          {vista3D || plano ? (
             <div className="mr-auto flex gap-1" role="tablist">
-              {([["3d", "Armado 3D"], ["2d", "Piezas 2D"]] as const).map(([id, t]) => (
+              {pestanas.map(([id, t]) => (
                 <button
                   key={id}
                   type="button"
@@ -415,19 +438,19 @@ export function Estudio2D({
                   onClick={() => setPestana(id)}
                   className={`rounded-[7px] px-2.5 py-1 font-semibold ${pestana === id ? "bg-[#1C2431] text-white ring-1 ring-[#C2560A]" : "text-[#8A97AB] hover:text-white"}`}
                 >
-                  {t}
+                  <T>{t}</T>
                 </button>
               ))}
             </div>
           ) : (
             <span className="mr-auto font-semibold text-[#C9D2E0]"><T>Vista 2D</T></span>
           )}
-          {!en3D && (
+          {!en3D && !enPlano && (
             <button type="button" onClick={() => setRegla((r) => !r)} aria-pressed={regla} className="rounded-[7px] px-2.5 py-1 hover:bg-[#1C2431] hover:text-white">
               <T>{regla ? "Ocultar regla" : "Regla mm"}</T>
             </button>
           )}
-          {(en3D ? [] : [
+          {(en3D || enPlano ? [] : [
             ["Ajustar", () => setVista({ x: 0, y: 0, k: 1 })],
             ["Acercar", () => zoomEn(vista.k * 1.3, 0, 0)],
             ["Alejar", () => zoomEn(vista.k / 1.3, 0, 0)],
@@ -438,9 +461,10 @@ export function Estudio2D({
           ))}
         </div>
         {en3D && <div className="relative flex min-h-0 flex-1 flex-col">{vista3D}</div>}
+        {enPlano && <div className="relative flex min-h-0 flex-1 flex-col">{plano}</div>}
         <div
           ref={cajaRef}
-          className={`hoja-estudio relative flex-1 cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing ${en3D ? "hidden" : ""}`}
+          className={`hoja-estudio relative flex-1 cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing ${en3D || enPlano ? "hidden" : ""}`}
           onPointerDown={(e) => {
             ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
             punteros.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
@@ -493,6 +517,11 @@ export function Estudio2D({
             <span>
               <T>Medidas:</T> <b className="text-white">{Math.round(ancho * 10) / 10} × {Math.round(alto * 10) / 10} <T>mm</T></b>
             </span>
+          )}
+          {cama2D && (
+            <SelectorCama elegida={elegida} auto={cama2D.auto} className="text-[12.5px] text-[#8A97AB] [&_select]:text-white">
+              <b className={cama2D.cabe ? "text-[#30A46C]" : "text-[#E5484D]"}><T>{cama2D.cabe ? "Cabe" : "No cabe"}</T></b>
+            </SelectorCama>
           )}
           {paraExportar && (
             <span>

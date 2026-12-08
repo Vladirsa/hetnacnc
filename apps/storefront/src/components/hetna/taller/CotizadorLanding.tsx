@@ -48,6 +48,8 @@ const PREGUNTAS = [
 
 export const CotizadorLanding = ({ locale }: { locale: string }) => {
   const [demo, setDemo] = useState(false)
+  // ?servicio=router|plasma|laser: la demo arranca con la máquina del taller (ronda 7)
+  const [servicio, setServicio] = useState<"router" | "plasma" | "laser">("router")
   // Al cerrar se regresa a la sección de la demo, no al tope (ronda 5)
   const cerrar = useCallback(() => {
     setDemo(false)
@@ -68,7 +70,10 @@ export const CotizadorLanding = ({ locale }: { locale: string }) => {
 
   // si viene un archivo del espacio Diseñar, se abre el cotizador rápido con ese archivo
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("archivo") === "generador" && hayArchivoPendiente()) setDemo(true)
+    const qs = new URLSearchParams(window.location.search)
+    const sv = qs.get("servicio")
+    if (sv === "router" || sv === "plasma" || sv === "laser") setServicio(sv)
+    if (qs.get("archivo") === "generador" && hayArchivoPendiente()) setDemo(true)
     // Regresó con "atrás" desde el registro: se reabre la demo (la app restaura lo probado)
     try {
       const t = Number(sessionStorage.getItem(DEMO_ABIERTA) || 0)
@@ -91,7 +96,7 @@ export const CotizadorLanding = ({ locale }: { locale: string }) => {
     }
   }, [demo])
 
-  if (demo) return <CotizadorEmbebido modo="demo" locale={locale} onCerrar={cerrar} />
+  if (demo) return <CotizadorEmbebido modo="demo" locale={locale} onCerrar={cerrar} servicio={servicio} />
 
   // Cada clic que lleva a la app (registro, abrir, APK) cuenta como interesado
   // para Google Ads / GA4 / Meta (ver trackLeadCotizador).

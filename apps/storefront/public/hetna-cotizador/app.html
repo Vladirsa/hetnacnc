@@ -122,6 +122,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .segmento { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .segmento button { border: 0; background: var(--surface); padding: 10px; font-weight: 600; cursor: pointer; min-height: 44px; }
 .segmento button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.segmento.cobro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.segmento.cobro button { padding: 8px 4px; font-size: 14px; line-height: 1.15; white-space: normal; }
+.etq-cobro { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+@media (max-width: 380px) { .segmento.cobro { grid-template-columns: 1fr 1fr; } }
 .contador { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .contador button { width: 44px; height: 44px; border: 0; background: var(--surface-2); font-size: 20px; cursor: pointer; }
 .contador input { border: 0 !important; text-align: center; border-radius: 0 !important; }
@@ -315,7 +319,7 @@ details.desglose summary { cursor: pointer; font-weight: 600; font-size: 14px; }
       <button class="btn bloque" type="button" id="btn-pdf"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M12 11v6M9 14l3 3 3-3"/></svg>Descargar PDF de la cotización</button>
         <button class="btn bloque" type="button" id="btn-planos"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M12 11v6M9 14l3 3 3-3"/></svg>Descargar planos y lista de corte (PDF)</button>
         <div class="fabricar" id="bloque-fabricar" hidden>
-          <div class="ayuda"><b>¿No tienes taller?</b> Pídelo a la red HETNA: tu proyecto (archivos, planos y este precio de referencia) llega listo a los talleres y te mandan propuestas.</div>
+          <div class="ayuda" id="ayuda-red-hetna"><b>¿No tienes taller?</b> Pídelo a la red HETNA: tu proyecto (archivos, planos y este precio de referencia) llega listo a los talleres y te mandan propuestas.</div>
           <button class="btn bloque primario" type="button" id="btn-fabricar">Pídelo a un taller (Fabrícamelo)</button>
         </div>
       <p class="ayuda">Descarga el PDF y mándalo por WhatsApp junto con el mensaje.</p>
@@ -327,7 +331,7 @@ details.desglose summary { cursor: pointer; font-weight: 600; font-size: 14px; }
   <main id="vista-historial" class="pila" hidden>
     <section class="paso">
       <div class="paso-h"><h2>Historial de cotizaciones</h2><span class="extra" id="hist-cuenta"></span></div>
-      <p class="ayuda">Se guardan en este celular. En la versión completa se guardan en tu cuenta y las ves desde cualquier dispositivo.</p>
+      <p class="ayuda" id="hist-ayuda">Se guardan en este celular. En la versión completa se guardan en tu cuenta y las ves desde cualquier dispositivo.</p>
       <div id="historial" class="checks"></div>
     </section>
   </main>
@@ -347,7 +351,7 @@ details.desglose summary { cursor: pointer; font-weight: 600; font-size: 14px; }
     </section>
     <section class="paso">
       <div class="paso-h"><h2>Márgenes y costos por hora</h2></div>
-      <p class="ayuda">Vienen de tu app Cotizador. Económico usa el margen mínimo, Estándar el recomendado y Express suma 15 puntos.</p>
+      <p class="ayuda">Vienen de tu app Cotizador. Económico usa el margen mínimo y Estándar el recomendado. Express cobra 15% más que Estándar si cotizas por tarifa (minuto, metro o m²), o suma 15 puntos a tu margen si cotizas por costos.</p>
       <div class="campos" id="costos"></div>
     </section>
     <section class="paso">
@@ -377,7 +381,7 @@ details.desglose summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
-const DATOS = {"servicios":[{"clave":"plasma","nombre":"Plasma CNC","emoji":"🔥","tipos":[{"n":"Corte por m²","f":"por_area","k":1.0,"nec":["ancho","largo"]},{"n":"Celosía/Calado","f":"por_area","k":1.2,"nec":["ancho","largo"]},{"n":"Metro lineal","f":"por_metro","k":1.0,"nec":["metros"]},{"n":"Por pieza/Proyecto","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_m2_medio":680.0,"minimo_apertura":100.0,"limpieza_pieza":320.0,"tarifa_m2_delgado":480.0,"tarifa_metro_delgado":80.0,"tarifa_metro_medio":150.0,"factor_inox":1.4,"factor_aluminio":1.3,"umbral_minimo_m2":0.09,"consumibles_hora":75.0,"flete_mediano":350.0,"flete_grande":800.0,"tarifa_diseno_hora":250.0,"setup_archivo":75.0},"etiquetas":{"tarifa_m2_medio":"Por m² Cal 10-8 Acero negro","minimo_apertura":"Mínimo apertura máquina","limpieza_pieza":"Limpieza por pieza","tarifa_m2_delgado":"Por m² Cal 20-12 Acero negro","tarifa_metro_delgado":"Por metro lineal Cal 20-12","tarifa_metro_medio":"Por metro lineal Cal 10-8","factor_inox":"Factor Acero Inox (multiplicador)","factor_aluminio":"Factor Aluminio (multiplicador)","umbral_minimo_m2":"Área mínima para apertura (m²)","consumibles_hora":"Consumibles por hora","flete_mediano":"Flete pieza mediana 1-3m²","flete_grande":"Flete pieza grande >3m²","tarifa_diseno_hora":"Diseño por hora","setup_archivo":"Setup archivo DXF listo"},"rangos":[],"acabados":[],"materiales":["Acero al carbon","Acero inoxidable","Aluminio"]},{"clave":"laser_co2","nombre":"Laser CO2","emoji":"🔴","tipos":[{"n":"Solo corte","f":"por_minuto","k":1.0,"nec":["ancho","largo"]},{"n":"Solo grabado","f":"por_minuto","k":1.0,"nec":["ancho","largo"]},{"n":"Corte + Grabado","f":"por_minuto","k":1.3,"nec":["ancho","largo"]}],"tarifas":{"intervalo_ligero":0.25,"intervalo_normal":0.2,"tarifa_min":10.0,"vel_mdf_fino":30.0,"vel_mdf_medio":21.0,"vel_otros":15.0,"vel_grabado":190.0,"costo_tubo_min":0.8,"flete_mediano":200.0,"flete_grande":500.0,"intervalo_denso":0.3,"costo_diseno":150.0},"etiquetas":{"intervalo_ligero":"Intervalo grabado ligero (mm)","intervalo_normal":"Intervalo grabado normal (mm)","tarifa_min":"Tarifa por minuto","vel_mdf_fino":"Velocidad MDF 2.5mm (mm/s)","vel_mdf_medio":"Velocidad MDF 3-5mm (mm/s)","vel_otros":"Velocidad otros materiales (mm/s)","vel_grabado":"Velocidad grabado (mm/s)","costo_tubo_min":"Desgaste tubo CO₂ por minuto","flete_mediano":"Flete pieza mediana","flete_grande":"Flete pieza grande","intervalo_denso":"Intervalo grabado denso (mm)","costo_diseno":"Diseño por hora"},"rangos":[],"acabados":[],"materiales":["MDF","Acrilico","Madera","Cuero","Tela","Otro"]},{"clave":"router","nombre":"Router CNC","emoji":"🔧","tipos":[{"n":"Corte simple","f":"por_area","k":1.0,"nec":["ancho","largo"]},{"n":"Corte complejo","f":"por_area","k":1.0,"nec":["ancho","largo"]},{"n":"Grabado delineado simple","f":"por_area","k":0.8,"nec":["ancho","largo"]},{"n":"Grabado delineado complejo","f":"por_area","k":1.1,"nec":["ancho","largo"]},{"n":"Grabado 2.5D","f":"por_area","k":1.4,"nec":["alto","ancho","largo"]},{"n":"Relieve 3D","f":"por_volumen","k":1.0,"nec":["alto","ancho","largo"]},{"n":"Relieve Premium","f":"por_volumen","k":1.5,"nec":["alto","ancho","largo"]},{"n":"Escultura 3D","f":"por_volumen","k":1.8,"nec":["alto","ancho","largo"]},{"n":"Rotativo 4° eje","f":"por_volumen","k":2.5,"nec":["alto","ancho","largo"]}],"tarifas":{"tarifa_m2_normal":450.0,"costo_lijado_hora":0.0,"costo_barnizado":0.0,"costo_diseno":150.0,"tarifa_m2_celosia":450.0,"tarifa_m2_grabado_simple":280.0,"tarifa_m2_grabado_complejo":385.0,"tarifa_m2_grabado_2_5d":490.0},"etiquetas":{"tarifa_m2_normal":"Corte 2D Normal ($/m²)","costo_lijado_hora":"Mano de obra Lijado ($/hr)","costo_barnizado":"Barnizado/Acabado ($/m²)","costo_diseno":"Diseño adicional ($/hr)","tarifa_m2_celosia":"Corte 2D Celosía ($/m²)","tarifa_m2_grabado_simple":"Grabado delineado simple ($/m²)","tarifa_m2_grabado_complejo":"Grabado delineado complejo ($/m²)","tarifa_m2_grabado_2_5d":"Grabado 2.5D ($/m²)"},"rangos":[{"desde":0.0,"hasta":1200.0,"precio":580.0},{"desde":1201.0,"hasta":3000.0,"precio":1200.0},{"desde":3001.0,"hasta":7000.0,"precio":2000.0},{"desde":7001.0,"hasta":20000.0,"precio":4200.0},{"desde":20001.0,"hasta":60000.0,"precio":12000.0},{"desde":60001.0,"hasta":150000.0,"precio":25000.0},{"desde":150001.0,"hasta":999999.0,"precio":45000.0}],"acabados":[{"n":"Sin acabado","p":0.0},{"n":"Entregado terminado","p":600.0},{"n":"Semi Pulido","p":250.0}],"materiales":["MDF 3mm","MDF 9mm","MDF 15mm","MDF 18mm","Triplay 6mm","Triplay 9mm","Triplay 12mm","Triplay 15mm","Triplay 18mm","Acrilico","Pino","Cedro","Parota","Encino","Aluminio"]},{"clave":"impresion_3d","nombre":"Impresion 3D","emoji":"🖨️","tipos":[{"n":"Prototipo rápido","f":"por_volumen","k":0.8,"nec":["alto","ancho","largo"]},{"n":"Pieza funcional","f":"por_volumen","k":1.2,"nec":["alto","ancho","largo"]},{"n":"Alta calidad","f":"por_volumen","k":2.0,"nec":["alto","ancho","largo"]}],"tarifas":{"tarifa_hora":80.0,"costo_pla":0.3,"costo_abs":0.35,"costo_petg":0.4,"costo_tpu":0.55,"factor_rapida":0.8,"factor_normal":1.2,"factor_alta":2.0,"relleno_pct":20.0,"minimo":200.0,"costo_diseno":400.0,"post_proceso":150.0},"etiquetas":{"tarifa_hora":"Tarifa hora impresora","costo_pla":"Costo PLA por gramo","costo_abs":"Costo ABS por gramo","costo_petg":"Costo PETG por gramo","costo_tpu":"Costo TPU/Flex por gramo","factor_rapida":"Factor calidad rápida (min/cm³)","factor_normal":"Factor calidad normal (min/cm³)","factor_alta":"Factor calidad alta (min/cm³)","relleno_pct":"Porcentaje de relleno (%)","minimo":"Precio mínimo","costo_diseno":"Modelado 3D por hora","post_proceso":"Post-proceso (lijado/pintura)"},"rangos":[],"acabados":[],"materiales":["PLA","ABS","PETG","TPU Flexible","Resina"]},{"clave":"carpinteria","nombre":"Carpinteria","emoji":"🪵","tipos":[{"n":"Pieza decorativa","f":"por_pieza","k":1.0,"nec":["alto","ancho","largo"]},{"n":"Caja/Contenedor","f":"por_volumen","k":1.0,"nec":["alto","ancho","largo"]},{"n":"Mueble/Repisa MDF","f":"por_area","k":1.0,"nec":["ancho","largo"]},{"n":"Mueble madera fina","f":"por_area","k":1.5,"nec":["ancho","largo"]},{"n":"Espejo/Marco","f":"por_area","k":0.8,"nec":["ancho","largo"]},{"n":"Proyecto especial","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_hora":180.0,"material_mdf_m2":320.0,"material_triplay_m2":450.0,"material_madera_m2":800.0,"barniz_m2":150.0,"pintura_m2":120.0,"herrajes":300.0,"instalacion_hora":200.0},"etiquetas":{"tarifa_hora":"Hora de taller carpintería","material_mdf_m2":"MDF 15mm por m²","material_triplay_m2":"Triplay 18mm por m²","material_madera_m2":"Madera sólida por m²","barniz_m2":"Barnizado por m²","pintura_m2":"Pintura por m²","herrajes":"Herrajes estimados","instalacion_hora":"Instalación por hora"},"rangos":[],"acabados":[{"n":"Sin acabado","p":0.0},{"n":"Barniz","p":300.0},{"n":"Pintura","p":500.0},{"n":"Laca","p":700.0}],"materiales":["MDF 15mm","MDF 18mm","Triplay 9mm","Pino","Cedro"]},{"clave":"laser_fibra","nombre":"Láser Fibra","emoji":"✨","tipos":[{"n":"Marcado superficial","f":"por_pieza","k":1.0,"nec":["ancho","largo"]},{"n":"Grabado profundo","f":"por_pieza","k":1.5,"nec":["ancho","largo"]},{"n":"Coloración/Recocido","f":"por_pieza","k":1.3,"nec":["ancho","largo"]},{"n":"Por minuto","f":"por_minuto","k":1.0,"nec":["ancho","largo"]}],"tarifas":{"precio_1_10":80.0,"setup_plantilla":150.0,"cargo_rotativo":25.0,"costo_diseno":100.0,"minimo_apertura":150.0,"precio_51_200":55.0,"precio_11_50":65.0,"precio_200_mas":50.0,"tarifa_min_marcado":35.0,"tarifa_min_profundo":18.0},"etiquetas":{"precio_1_10":"Precio unitario 1-10 pzas","setup_plantilla":"Plantilla de sujeción","cargo_rotativo":"Eje rotativo por pieza","costo_diseno":"Setup/Diseño","minimo_apertura":"Mínimo de apertura","precio_51_200":"Precio unitario 51-200 pzas","precio_11_50":"Precio unitario 11-50 pzas","precio_200_mas":"Precio unitario 200+ pzas","tarifa_min_marcado":"Tarifa marcado superficial ($/min)","tarifa_min_profundo":"Tarifa grabado profundo ($/min)"},"rangos":[],"acabados":[],"materiales":[]},{"clave":"herreria","nombre":"Herreria","emoji":"🔩","tipos":[{"n":"Celosía decorativa","f":"por_area","k":1.0,"nec":["ancho","largo"]},{"n":"Mueble industrial","f":"por_hora","k":1.2,"nec":[]},{"n":"Reja/Portón","f":"por_area","k":1.0,"nec":["ancho","largo"]},{"n":"Estructura/Soporte","f":"por_metro","k":1.0,"nec":["metros"]},{"n":"Proyecto especial","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_hora":200.0,"pintura_anticorrosivo":120.0,"pintura_epoxica":180.0,"instalacion_hora":250.0,"material_hora":400.0},"etiquetas":{"tarifa_hora":"Hora de taller herrería","pintura_anticorrosivo":"Pintura anticorrosivo ($/m²)","pintura_epoxica":"Pintura epóxica ($/m²)","instalacion_hora":"Instalación por hora","material_hora":"Material estimado por hora"},"rangos":[],"acabados":[],"materiales":["Acero negro","Acero inoxidable","Aluminio"]},{"clave":"diseno","nombre":"Diseno Digital","emoji":"✏️","tipos":[{"n":"2D Simple","f":"por_diseno","k":0.5,"nec":[]},{"n":"2D Media","f":"por_diseno","k":1.5,"nec":[]},{"n":"2D Alta","f":"por_diseno","k":3.0,"nec":[]},{"n":"2D Premium","f":"por_diseno","k":6.0,"nec":[]},{"n":"CAD Simple","f":"por_diseno","k":1.0,"nec":[]},{"n":"CAD Completo","f":"por_diseno","k":4.0,"nec":[]},{"n":"3D Simple","f":"por_diseno","k":1.0,"nec":[]},{"n":"3D Medio","f":"por_diseno","k":3.0,"nec":[]},{"n":"3D Complejo","f":"por_diseno","k":6.0,"nec":[]},{"n":"3D Premium","f":"por_diseno","k":12.0,"nec":[]},{"n":"CAM Básico","f":"por_diseno","k":0.5,"nec":[]},{"n":"CAM Complejo","f":"por_diseno","k":3.0,"nec":[]}],"tarifas":{"tarifa_hora_3d":250.0,"tarifa_hora_2d":150.0,"cargo_urgente":80.0,"tarifa_hora_cam":400.0,"tarifa_setup":75.0,"cargo_revision":150.0,"cargo_archivo_editable":200.0},"etiquetas":{"tarifa_hora_3d":"Tarifa hora Modelado 3D","tarifa_hora_2d":"Tarifa hora Diseño 2D","cargo_urgente":"Cargo entrega urgente (%)","tarifa_hora_cam":"Tarifa hora CAM/Toolpath","tarifa_setup":"Setup (cliente trae vector)","cargo_revision":"Cargo por revisión extra","cargo_archivo_editable":"Archivo editable al cliente (%)"},"rangos":[],"acabados":[],"materiales":[]},{"clave":"talla_madera","nombre":"Talla en madera","emoji":"🪚","oficio":true,"tipos":[{"n":"Pieza tallada","f":"por_pieza","k":1.0,"nec":[]},{"n":"Relieve o tallado por m²","f":"por_area","k":1.0,"nec":["ancho","largo"]},{"n":"Por hora de trabajo","f":"por_hora","k":1.0,"nec":["horas"]},{"n":"Proyecto especial (precio acordado)","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_pieza":0,"tarifa_m2_normal":0,"tarifa_hora":0},"etiquetas":{"tarifa_pieza":"Tu precio por pieza","tarifa_m2_normal":"Tu precio por m²","tarifa_hora":"Tu precio por hora de trabajo"},"rangos":[],"acabados":[],"materiales":[]},{"clave":"albanileria","nombre":"Albañilería","emoji":"🧱","oficio":true,"tipos":[{"n":"Obra por m²","f":"por_area","k":1.0,"nec":["ancho","largo"]},{"n":"Por metro lineal","f":"por_metro","k":1.0,"nec":["metros"],"etq":{"metros":"Metros lineales"}},{"n":"Por jornada u hora","f":"por_hora","k":1.0,"nec":["horas"]},{"n":"Proyecto especial (precio acordado)","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_m2_normal":0,"tarifa_metro":0,"tarifa_hora":0,"material_hora":0},"etiquetas":{"tarifa_m2_normal":"Tu precio por m²","tarifa_metro":"Tu precio por metro lineal","tarifa_hora":"Tu precio por hora de trabajo","material_hora":"Material por hora (opcional, si tú lo pones)"},"rangos":[],"acabados":[],"materiales":[]},{"clave":"torno_fresa","nombre":"Torno y fresa convencional","emoji":"⚙️","oficio":true,"tipos":[{"n":"Por hora de máquina","f":"por_hora","k":1.0,"nec":["horas"]},{"n":"Por pieza","f":"por_pieza","k":1.0,"nec":[]},{"n":"Proyecto especial (precio acordado)","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_hora":0,"tarifa_pieza":0,"material_hora":0},"etiquetas":{"tarifa_hora":"Tu precio por hora de trabajo","tarifa_pieza":"Tu precio por pieza","material_hora":"Material por hora (opcional, si tú lo pones)"},"rangos":[],"acabados":[],"materiales":[]},{"clave":"soldadura","nombre":"Soldadura","emoji":"⚡","oficio":true,"tipos":[{"n":"Por metro de cordón","f":"por_metro","k":1.0,"nec":["metros"],"etq":{"metros":"Metros de soldadura"}},{"n":"Por hora de trabajo","f":"por_hora","k":1.0,"nec":["horas"]},{"n":"Proyecto especial (precio acordado)","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_metro":0,"tarifa_hora":0,"material_hora":0},"etiquetas":{"tarifa_metro":"Tu precio por metro lineal","tarifa_hora":"Tu precio por hora de trabajo","material_hora":"Material por hora (opcional, si tú lo pones)"},"rangos":[],"acabados":[],"materiales":[]},{"clave":"canteria","nombre":"Cantería","emoji":"🪨","oficio":true,"tipos":[{"n":"Por m²","f":"por_area","k":1.0,"nec":["ancho","largo"]},{"n":"Pieza labrada","f":"por_pieza","k":1.0,"nec":[]},{"n":"Por hora de trabajo","f":"por_hora","k":1.0,"nec":["horas"]},{"n":"Proyecto especial (precio acordado)","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_m2_normal":0,"tarifa_pieza":0,"tarifa_hora":0},"etiquetas":{"tarifa_m2_normal":"Tu precio por m²","tarifa_pieza":"Tu precio por pieza","tarifa_hora":"Tu precio por hora de trabajo"},"rangos":[],"acabados":[],"materiales":[]},{"clave":"tapiceria","nombre":"Tapicería","emoji":"🛋️","oficio":true,"tipos":[{"n":"Por pieza (silla, sillón, cojín)","f":"por_pieza","k":1.0,"nec":[]},{"n":"Por hora de trabajo","f":"por_hora","k":1.0,"nec":["horas"]},{"n":"Proyecto especial (precio acordado)","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_pieza":0,"tarifa_hora":0,"material_hora":0},"etiquetas":{"tarifa_pieza":"Tu precio por pieza","tarifa_hora":"Tu precio por hora de trabajo","material_hora":"Material por hora (opcional, si tú lo pones)"},"rangos":[],"acabados":[],"materiales":[]},{"clave":"artesanias","nombre":"Artesanías por encargo","emoji":"🏺","oficio":true,"tipos":[{"n":"Por pieza","f":"por_pieza","k":1.0,"nec":[]},{"n":"Por hora de trabajo","f":"por_hora","k":1.0,"nec":["horas"]},{"n":"Proyecto especial (precio acordado)","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_pieza":0,"tarifa_hora":0,"material_hora":0},"etiquetas":{"tarifa_pieza":"Tu precio por pieza","tarifa_hora":"Tu precio por hora de trabajo","material_hora":"Material por hora (opcional, si tú lo pones)"},"rangos":[],"acabados":[],"materiales":[]},{"clave":"diseno_grafico","nombre":"Diseño gráfico y vectores","emoji":"🎨","oficio":true,"tipos":[{"n":"Vectorizar logo o imagen","f":"por_pieza","k":1.0,"nec":[]},{"n":"Archivo listo para corte o grabado (DXF/SVG)","f":"por_pieza","k":1.0,"nec":[]},{"n":"Letrero o señalética","f":"por_pieza","k":1.0,"nec":[]},{"n":"Ilustración, mandala o patrón vectorial","f":"por_hora","k":1.0,"nec":["horas"]},{"n":"Por hora de diseño","f":"por_hora","k":1.0,"nec":["horas"]},{"n":"Diseño de logotipo (precio acordado)","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_pieza":0,"tarifa_hora":0},"etiquetas":{"tarifa_pieza":"Tu precio por pieza o archivo","tarifa_hora":"Tu precio por hora de diseño"},"rangos":[],"acabados":[],"materiales":[]}],"costos":{"costoHoraTaller":69.43,"costoHoraMaquina":46.25,"costoHoraOperador":45.7,"margenMinimo":45.0,"margenRecomendado":55.0,"ivaPct":16.0}};
+const DATOS = {"servicios":[{"clave":"plasma","nombre":"Plasma CNC","emoji":"🔥","tipos":[{"n":"Corte por m²","f":"por_area","k":1.0,"nec":["ancho","largo"]},{"n":"Celosía/Calado","f":"por_area","k":1.2,"nec":["ancho","largo"]},{"n":"Metro lineal","f":"por_metro","k":1.0,"nec":["metros"]},{"n":"Por pieza/Proyecto","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_m2_medio":680.0,"minimo_apertura":100.0,"limpieza_pieza":320.0,"tarifa_m2_delgado":480.0,"tarifa_metro_delgado":80.0,"tarifa_metro_medio":150.0,"factor_inox":1.4,"factor_aluminio":1.3,"umbral_minimo_m2":0.09,"consumibles_hora":75.0,"flete_mediano":350.0,"flete_grande":800.0,"tarifa_diseno_hora":250.0,"setup_archivo":75.0},"etiquetas":{"tarifa_m2_medio":"Por m² Cal 10-8 Acero negro","minimo_apertura":"Mínimo apertura máquina","limpieza_pieza":"Limpieza por pieza","tarifa_m2_delgado":"Por m² Cal 20-12 Acero negro","tarifa_metro_delgado":"Por metro lineal Cal 20-12","tarifa_metro_medio":"Por metro lineal Cal 10-8","factor_inox":"Factor Acero Inox (multiplicador)","factor_aluminio":"Factor Aluminio (multiplicador)","umbral_minimo_m2":"Área mínima para apertura (m²)","consumibles_hora":"Consumibles por hora","flete_mediano":"Flete pieza mediana 1-3m²","flete_grande":"Flete pieza grande >3m²","tarifa_diseno_hora":"Diseño por hora","setup_archivo":"Setup archivo DXF listo"},"rangos":[],"acabados":[],"materiales":["Acero al carbón","Acero inoxidable","Aluminio"]},{"clave":"laser_co2","nombre":"Laser CO2","emoji":"🔴","tipos":[{"n":"Solo corte","f":"por_minuto","k":1.0,"nec":["ancho","largo"]},{"n":"Solo grabado","f":"por_minuto","k":1.0,"nec":["ancho","largo"]},{"n":"Corte + Grabado","f":"por_minuto","k":1.3,"nec":["ancho","largo"]}],"tarifas":{"intervalo_ligero":0.25,"intervalo_normal":0.2,"tarifa_min":10.0,"vel_mdf_fino":30.0,"vel_mdf_medio":21.0,"vel_otros":15.0,"vel_grabado":190.0,"costo_tubo_min":0.8,"flete_mediano":200.0,"flete_grande":500.0,"intervalo_denso":0.3,"costo_diseno":150.0},"etiquetas":{"intervalo_ligero":"Intervalo grabado ligero (mm)","intervalo_normal":"Intervalo grabado normal (mm)","tarifa_min":"Tarifa por minuto","vel_mdf_fino":"Velocidad MDF 2.5mm (mm/s)","vel_mdf_medio":"Velocidad MDF 3-5mm (mm/s)","vel_otros":"Velocidad otros materiales (mm/s)","vel_grabado":"Velocidad grabado (mm/s)","costo_tubo_min":"Desgaste tubo CO₂ por minuto","flete_mediano":"Flete pieza mediana","flete_grande":"Flete pieza grande","intervalo_denso":"Intervalo grabado denso (mm)","costo_diseno":"Diseño por hora"},"rangos":[],"acabados":[],"materiales":["MDF","Acrilico","Madera","Cuero","Tela","Otro"]},{"clave":"router","nombre":"Router CNC","emoji":"🔧","tipos":[{"n":"Corte simple","f":"por_area","k":1.0,"nec":["ancho","largo"]},{"n":"Corte complejo","f":"por_area","k":1.0,"nec":["ancho","largo"]},{"n":"Grabado delineado simple","f":"por_area","k":0.8,"nec":["ancho","largo"]},{"n":"Grabado delineado complejo","f":"por_area","k":1.1,"nec":["ancho","largo"]},{"n":"Grabado 2.5D","f":"por_area","k":1.4,"nec":["alto","ancho","largo"]},{"n":"Relieve 3D","f":"por_volumen","k":1.0,"nec":["alto","ancho","largo"]},{"n":"Relieve Premium","f":"por_volumen","k":1.5,"nec":["alto","ancho","largo"]},{"n":"Escultura 3D","f":"por_volumen","k":1.8,"nec":["alto","ancho","largo"]},{"n":"Rotativo 4° eje","f":"por_volumen","k":2.5,"nec":["alto","ancho","largo"]}],"tarifas":{"tarifa_m2_normal":450.0,"costo_lijado_hora":0.0,"costo_barnizado":0.0,"costo_diseno":150.0,"tarifa_m2_celosia":450.0,"tarifa_m2_grabado_simple":280.0,"tarifa_m2_grabado_complejo":385.0,"tarifa_m2_grabado_2_5d":490.0,"tarifa_min_router":3.41,"tarifa_pieza_router":0,"tarifa_hoja_router":0},"etiquetas":{"tarifa_m2_normal":"Corte 2D Normal ($/m²)","costo_lijado_hora":"Mano de obra Lijado ($/hr)","costo_barnizado":"Barnizado/Acabado ($/m²)","costo_diseno":"Diseño adicional ($/hr)","tarifa_m2_celosia":"Corte 2D Celosía ($/m²)","tarifa_m2_grabado_simple":"Grabado delineado simple ($/m²)","tarifa_m2_grabado_complejo":"Grabado delineado complejo ($/m²)","tarifa_m2_grabado_2_5d":"Grabado 2.5D ($/m²)","tarifa_min_router":"Trabajo de router por minuto ($/min)","tarifa_pieza_router":"Trabajo de router por pieza ($/pza)","tarifa_hoja_router":"Trabajo de router por hoja ($/hoja)"},"rangos":[{"desde":0.0,"hasta":1200.0,"precio":580.0},{"desde":1201.0,"hasta":3000.0,"precio":1200.0},{"desde":3001.0,"hasta":7000.0,"precio":2000.0},{"desde":7001.0,"hasta":20000.0,"precio":4200.0},{"desde":20001.0,"hasta":60000.0,"precio":12000.0},{"desde":60001.0,"hasta":150000.0,"precio":25000.0},{"desde":150001.0,"hasta":999999.0,"precio":45000.0}],"acabados":[{"n":"Sin acabado","p":0.0},{"n":"Entregado terminado","p":600.0},{"n":"Semi Pulido","p":250.0}],"materiales":["MDF 3mm","MDF 9mm","MDF 15mm","MDF 18mm","Triplay 6mm","Triplay 9mm","Triplay 12mm","Triplay 15mm","Triplay 18mm","Acrilico","Pino","Cedro","Parota","Encino","Aluminio"]},{"clave":"impresion_3d","nombre":"Impresion 3D","emoji":"🖨️","tipos":[{"n":"Prototipo rápido","f":"por_volumen","k":0.8,"nec":["alto","ancho","largo"]},{"n":"Pieza funcional","f":"por_volumen","k":1.2,"nec":["alto","ancho","largo"]},{"n":"Alta calidad","f":"por_volumen","k":2.0,"nec":["alto","ancho","largo"]}],"tarifas":{"tarifa_hora":80.0,"costo_pla":0.3,"costo_abs":0.35,"costo_petg":0.4,"costo_tpu":0.55,"factor_rapida":0.8,"factor_normal":1.2,"factor_alta":2.0,"relleno_pct":20.0,"minimo":200.0,"costo_diseno":400.0,"post_proceso":150.0},"etiquetas":{"tarifa_hora":"Tarifa hora impresora","costo_pla":"Costo PLA por gramo","costo_abs":"Costo ABS por gramo","costo_petg":"Costo PETG por gramo","costo_tpu":"Costo TPU/Flex por gramo","factor_rapida":"Factor calidad rápida (min/cm³)","factor_normal":"Factor calidad normal (min/cm³)","factor_alta":"Factor calidad alta (min/cm³)","relleno_pct":"Porcentaje de relleno (%)","minimo":"Precio mínimo","costo_diseno":"Modelado 3D por hora","post_proceso":"Post-proceso (lijado/pintura)"},"rangos":[],"acabados":[],"materiales":["PLA","ABS","PETG","TPU Flexible","Resina"]},{"clave":"carpinteria","nombre":"Carpinteria","emoji":"🪵","tipos":[{"n":"Pieza decorativa","f":"por_pieza","k":1.0,"nec":["alto","ancho","largo"]},{"n":"Caja/Contenedor","f":"por_volumen","k":1.0,"nec":["alto","ancho","largo"]},{"n":"Mueble/Repisa MDF","f":"por_area","k":1.0,"nec":["ancho","largo"]},{"n":"Mueble madera fina","f":"por_area","k":1.5,"nec":["ancho","largo"]},{"n":"Espejo/Marco","f":"por_area","k":0.8,"nec":["ancho","largo"]},{"n":"Proyecto especial","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_hora":180.0,"material_mdf_m2":320.0,"material_triplay_m2":450.0,"material_madera_m2":800.0,"barniz_m2":150.0,"pintura_m2":120.0,"herrajes":300.0,"instalacion_hora":200.0},"etiquetas":{"tarifa_hora":"Hora de taller carpintería","material_mdf_m2":"MDF 15mm por m²","material_triplay_m2":"Triplay 18mm por m²","material_madera_m2":"Madera sólida por m²","barniz_m2":"Barnizado por m²","pintura_m2":"Pintura por m²","herrajes":"Herrajes estimados","instalacion_hora":"Instalación por hora"},"rangos":[],"acabados":[{"n":"Sin acabado","p":0.0},{"n":"Barniz","p":300.0},{"n":"Pintura","p":500.0},{"n":"Laca","p":700.0}],"materiales":["MDF 15mm","MDF 18mm","Triplay 9mm","Pino","Cedro"]},{"clave":"laser_fibra","nombre":"Láser Fibra","emoji":"✨","tipos":[{"n":"Marcado superficial","f":"por_pieza","k":1.0,"nec":["ancho","largo"]},{"n":"Grabado profundo","f":"por_pieza","k":1.5,"nec":["ancho","largo"]},{"n":"Coloración/Recocido","f":"por_pieza","k":1.3,"nec":["ancho","largo"]},{"n":"Por minuto","f":"por_minuto","k":1.0,"nec":["ancho","largo"]}],"tarifas":{"precio_1_10":80.0,"setup_plantilla":150.0,"cargo_rotativo":25.0,"costo_diseno":100.0,"minimo_apertura":150.0,"precio_51_200":55.0,"precio_11_50":65.0,"precio_200_mas":50.0,"tarifa_min_marcado":35.0,"tarifa_min_profundo":18.0},"etiquetas":{"precio_1_10":"Precio unitario 1-10 pzas","setup_plantilla":"Plantilla de sujeción","cargo_rotativo":"Eje rotativo por pieza","costo_diseno":"Setup/Diseño","minimo_apertura":"Mínimo de apertura","precio_51_200":"Precio unitario 51-200 pzas","precio_11_50":"Precio unitario 11-50 pzas","precio_200_mas":"Precio unitario 200+ pzas","tarifa_min_marcado":"Tarifa marcado superficial ($/min)","tarifa_min_profundo":"Tarifa grabado profundo ($/min)"},"rangos":[],"acabados":[],"materiales":[]},{"clave":"herreria","nombre":"Herreria","emoji":"🔩","tipos":[{"n":"Celosía decorativa","f":"por_area","k":1.0,"nec":["ancho","largo"]},{"n":"Mueble industrial","f":"por_hora","k":1.2,"nec":[]},{"n":"Reja/Portón","f":"por_area","k":1.0,"nec":["ancho","largo"]},{"n":"Estructura/Soporte","f":"por_metro","k":1.0,"nec":["metros"]},{"n":"Proyecto especial","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_hora":200.0,"pintura_anticorrosivo":120.0,"pintura_epoxica":180.0,"instalacion_hora":250.0,"material_hora":400.0},"etiquetas":{"tarifa_hora":"Hora de taller herrería","pintura_anticorrosivo":"Pintura anticorrosivo ($/m²)","pintura_epoxica":"Pintura epóxica ($/m²)","instalacion_hora":"Instalación por hora","material_hora":"Material estimado por hora"},"rangos":[],"acabados":[],"materiales":["Acero negro","Acero inoxidable","Aluminio"]},{"clave":"diseno","nombre":"Diseno Digital","emoji":"✏️","tipos":[{"n":"2D Simple","f":"por_diseno","k":0.5,"nec":[]},{"n":"2D Media","f":"por_diseno","k":1.5,"nec":[]},{"n":"2D Alta","f":"por_diseno","k":3.0,"nec":[]},{"n":"2D Premium","f":"por_diseno","k":6.0,"nec":[]},{"n":"CAD Simple","f":"por_diseno","k":1.0,"nec":[]},{"n":"CAD Completo","f":"por_diseno","k":4.0,"nec":[]},{"n":"3D Simple","f":"por_diseno","k":1.0,"nec":[]},{"n":"3D Medio","f":"por_diseno","k":3.0,"nec":[]},{"n":"3D Complejo","f":"por_diseno","k":6.0,"nec":[]},{"n":"3D Premium","f":"por_diseno","k":12.0,"nec":[]},{"n":"CAM Básico","f":"por_diseno","k":0.5,"nec":[]},{"n":"CAM Complejo","f":"por_diseno","k":3.0,"nec":[]}],"tarifas":{"tarifa_hora_3d":250.0,"tarifa_hora_2d":150.0,"cargo_urgente":80.0,"tarifa_hora_cam":400.0,"tarifa_setup":75.0,"cargo_revision":150.0,"cargo_archivo_editable":200.0},"etiquetas":{"tarifa_hora_3d":"Tarifa hora Modelado 3D","tarifa_hora_2d":"Tarifa hora Diseño 2D","cargo_urgente":"Cargo entrega urgente (%)","tarifa_hora_cam":"Tarifa hora CAM/Toolpath","tarifa_setup":"Setup (cliente trae vector)","cargo_revision":"Cargo por revisión extra","cargo_archivo_editable":"Archivo editable al cliente (%)"},"rangos":[],"acabados":[],"materiales":[]},{"clave":"talla_madera","nombre":"Talla en madera","emoji":"🪚","oficio":true,"tipos":[{"n":"Pieza tallada","f":"por_pieza","k":1.0,"nec":[]},{"n":"Relieve o tallado por m²","f":"por_area","k":1.0,"nec":["ancho","largo"]},{"n":"Por hora de trabajo","f":"por_hora","k":1.0,"nec":["horas"]},{"n":"Proyecto especial (precio acordado)","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_pieza":0,"tarifa_m2_normal":0,"tarifa_hora":0},"etiquetas":{"tarifa_pieza":"Tu precio por pieza","tarifa_m2_normal":"Tu precio por m²","tarifa_hora":"Tu precio por hora de trabajo"},"rangos":[],"acabados":[],"materiales":[]},{"clave":"albanileria","nombre":"Albañilería","emoji":"🧱","oficio":true,"tipos":[{"n":"Obra por m²","f":"por_area","k":1.0,"nec":["ancho","largo"]},{"n":"Por metro lineal","f":"por_metro","k":1.0,"nec":["metros"],"etq":{"metros":"Metros lineales"}},{"n":"Por jornada u hora","f":"por_hora","k":1.0,"nec":["horas"]},{"n":"Proyecto especial (precio acordado)","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_m2_normal":0,"tarifa_metro":0,"tarifa_hora":0,"material_hora":0},"etiquetas":{"tarifa_m2_normal":"Tu precio por m²","tarifa_metro":"Tu precio por metro lineal","tarifa_hora":"Tu precio por hora de trabajo","material_hora":"Material por hora (opcional, si tú lo pones)"},"rangos":[],"acabados":[],"materiales":[]},{"clave":"torno_fresa","nombre":"Torno y fresa convencional","emoji":"⚙️","oficio":true,"tipos":[{"n":"Por hora de máquina","f":"por_hora","k":1.0,"nec":["horas"]},{"n":"Por pieza","f":"por_pieza","k":1.0,"nec":[]},{"n":"Proyecto especial (precio acordado)","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_hora":0,"tarifa_pieza":0,"material_hora":0},"etiquetas":{"tarifa_hora":"Tu precio por hora de trabajo","tarifa_pieza":"Tu precio por pieza","material_hora":"Material por hora (opcional, si tú lo pones)"},"rangos":[],"acabados":[],"materiales":[]},{"clave":"soldadura","nombre":"Soldadura","emoji":"⚡","oficio":true,"tipos":[{"n":"Por metro de cordón","f":"por_metro","k":1.0,"nec":["metros"],"etq":{"metros":"Metros de soldadura"}},{"n":"Por hora de trabajo","f":"por_hora","k":1.0,"nec":["horas"]},{"n":"Proyecto especial (precio acordado)","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_metro":0,"tarifa_hora":0,"material_hora":0},"etiquetas":{"tarifa_metro":"Tu precio por metro lineal","tarifa_hora":"Tu precio por hora de trabajo","material_hora":"Material por hora (opcional, si tú lo pones)"},"rangos":[],"acabados":[],"materiales":[]},{"clave":"canteria","nombre":"Cantería","emoji":"🪨","oficio":true,"tipos":[{"n":"Por m²","f":"por_area","k":1.0,"nec":["ancho","largo"]},{"n":"Pieza labrada","f":"por_pieza","k":1.0,"nec":[]},{"n":"Por hora de trabajo","f":"por_hora","k":1.0,"nec":["horas"]},{"n":"Proyecto especial (precio acordado)","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_m2_normal":0,"tarifa_pieza":0,"tarifa_hora":0},"etiquetas":{"tarifa_m2_normal":"Tu precio por m²","tarifa_pieza":"Tu precio por pieza","tarifa_hora":"Tu precio por hora de trabajo"},"rangos":[],"acabados":[],"materiales":[]},{"clave":"tapiceria","nombre":"Tapicería","emoji":"🛋️","oficio":true,"tipos":[{"n":"Por pieza (silla, sillón, cojín)","f":"por_pieza","k":1.0,"nec":[]},{"n":"Por hora de trabajo","f":"por_hora","k":1.0,"nec":["horas"]},{"n":"Proyecto especial (precio acordado)","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_pieza":0,"tarifa_hora":0,"material_hora":0},"etiquetas":{"tarifa_pieza":"Tu precio por pieza","tarifa_hora":"Tu precio por hora de trabajo","material_hora":"Material por hora (opcional, si tú lo pones)"},"rangos":[],"acabados":[],"materiales":[]},{"clave":"artesanias","nombre":"Artesanías por encargo","emoji":"🏺","oficio":true,"tipos":[{"n":"Por pieza","f":"por_pieza","k":1.0,"nec":[]},{"n":"Por hora de trabajo","f":"por_hora","k":1.0,"nec":["horas"]},{"n":"Proyecto especial (precio acordado)","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_pieza":0,"tarifa_hora":0,"material_hora":0},"etiquetas":{"tarifa_pieza":"Tu precio por pieza","tarifa_hora":"Tu precio por hora de trabajo","material_hora":"Material por hora (opcional, si tú lo pones)"},"rangos":[],"acabados":[],"materiales":[]},{"clave":"diseno_grafico","nombre":"Diseño gráfico y vectores","emoji":"🎨","oficio":true,"tipos":[{"n":"Vectorizar logo o imagen","f":"por_pieza","k":1.0,"nec":[]},{"n":"Archivo listo para corte o grabado (DXF/SVG)","f":"por_pieza","k":1.0,"nec":[]},{"n":"Letrero o señalética","f":"por_pieza","k":1.0,"nec":[]},{"n":"Ilustración, mandala o patrón vectorial","f":"por_hora","k":1.0,"nec":["horas"]},{"n":"Por hora de diseño","f":"por_hora","k":1.0,"nec":["horas"]},{"n":"Diseño de logotipo (precio acordado)","f":"precio_fijo","k":1.0,"nec":[]}],"tarifas":{"tarifa_pieza":0,"tarifa_hora":0},"etiquetas":{"tarifa_pieza":"Tu precio por pieza o archivo","tarifa_hora":"Tu precio por hora de diseño"},"rangos":[],"acabados":[],"materiales":[]}],"costos":{"costoHoraTaller":69.43,"costoHoraMaquina":46.25,"costoHoraOperador":45.7,"margenMinimo":45.0,"margenRecomendado":55.0,"ivaPct":16.0}};
 </script>
 <script>
 // src/cnc-pricing/engine.js
@@ -396,6 +400,37 @@ function getTarifa(cfg, clave) {
   const t = cfg.tarifas && cfg.tarifas[clave];
   return typeof t === 'number' ? t : 0;
 }
+
+// Ronda 10: cobro del trabajo del router por minuto, pieza u hoja.
+// Copia de src/lib/cotizador/cobro-trabajo.ts (con sus pruebas) y del acomodo
+// de src/lib/cotizador/hojas.ts: la misma cuenta que "Caben N por hoja".
+const COBRO_TRABAJO = (() => {
+  const H = { largo: 2440, ancho: 1220, sep: 6, orilla: 10 };
+  const cuantas = (disp, pz, sep) => (pz <= 0 || disp < pz ? 0 : Math.floor((disp + sep) / (pz + sep)));
+  const porHoja = (pzA, pzL) => {
+    const uL = H.largo - 2 * H.orilla, uA = H.ancho - 2 * H.orilla, sep = H.sep;
+    const acomodo = (l, a) => {
+      const cols = cuantas(uL, l, sep), filas = cuantas(uA, a, sep);
+      let total = cols * filas;
+      if (total > 0) total += Math.max(cuantas(uL - cols * (l + sep), a, sep) * cuantas(uA, l, sep), cuantas(uL, a, sep) * cuantas(uA - filas * (a + sep), l, sep));
+      return total;
+    };
+    return Math.max(acomodo(pzL, pzA), acomodo(pzA, pzL));
+  };
+  const hojas = (anchoMm, largoMm, cantidad) => {
+    const q = Math.max(1, Math.round(cantidad)), por = porHoja(anchoMm, largoMm);
+    return por > 0 ? Math.ceil(q / por) : q;
+  };
+  const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+  const calcular = (modo, e) => {
+    if (modo === 'minuto') return { modo, importe: r2(e.minutos * e.tarifaMin), minutos: r2(e.minutos), tarifa: e.tarifaMin };
+    if (modo === 'pieza') return { modo, importe: r2(e.cantidad * e.tarifaPieza), tarifa: e.tarifaPieza };
+    if (modo === 'hoja') return { modo, importe: r2(e.hojas * e.tarifaHoja), hojas: e.hojas, tarifa: e.tarifaHoja };
+    return null;
+  };
+  const TARIFA = { minuto: 'tarifa_min_router', pieza: 'tarifa_pieza_router', hoja: 'tarifa_hoja_router' };
+  return { calcular, hojas, porHoja, TARIFA };
+})();
 
 function calcularPrecioRango(cfg, indice) {
   const rangos = cfg.rangos || [];
@@ -460,6 +495,8 @@ function calcular(params) {
     // HETNA: medidas reales leídas del archivo (0 = usar la caja)
     perimetroRealMm = 0,
     volumenRealCm3 = 0,
+    // Ronda 10: cómo cobra el taller el trabajo del router ("m2" = como antes)
+    cobroTrabajo = 'm2',
   } = params;
 
   const formula = tipo.formula;
@@ -504,13 +541,26 @@ function calcular(params) {
         }
       }
       precioMaquila = areaM2 * tarifaM2 * cantidad;
+      // Ronda 10 (Jorge): el router cobraba el trabajo por m² a la misma tarifa del
+      // material. Ahora el taller elige: por minuto de máquina, por pieza o por hoja.
+      const cobro = !esPlasma ? COBRO_TRABAJO.calcular(cobroTrabajo, {
+        minutos: areaM2 * 0.5 * cantidad * 60, cantidad,
+        hojas: COBRO_TRABAJO.hojas(ancho * 10, largo * 10, cantidad),
+        tarifaMin: getTarifa(cfg, 'tarifa_min_router'), tarifaPieza: getTarifa(cfg, 'tarifa_pieza_router'), tarifaHoja: getTarifa(cfg, 'tarifa_hoja_router'),
+      }) : null;
+      if (cobro) {
+        precioMaquila = cobro.importe;
+        if (cobro.modo === 'minuto') { desglose.minutos_estimados = cobro.minutos; desglose.tarifa_min = cobro.tarifa; }
+        if (cobro.modo === 'pieza') desglose.tarifa_por_pieza = cobro.tarifa;
+        if (cobro.modo === 'hoja') { desglose.hojas = cobro.hojas; desglose.tarifa_hoja = cobro.tarifa; }
+      }
       if (esPlasma) {
         const umbral2 = getTarifa(cfg, 'umbral_minimo_m2') > 0 ? getTarifa(cfg, 'umbral_minimo_m2') : 0.09;
         const minAp2 = getTarifa(cfg, 'minimo_apertura') > 0 ? getTarifa(cfg, 'minimo_apertura') : 150;
         if (areaM2 < umbral2 && precioMaquila < minAp2) precioMaquila = minAp2;
       }
       desglose.area_m2 = areaM2;
-      desglose.tarifa_m2 = tarifaM2;
+      if (!cobro) desglose.tarifa_m2 = tarifaM2;
       if (horasLijado > 0) {
         const tl = getTarifa(cfg, 'costo_lijado_hora') > 0 ? getTarifa(cfg, 'costo_lijado_hora') : 150;
         desglose.mano_obra_lijado = horasLijado * tl * cantidad;
@@ -1759,7 +1809,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
 (() => {
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const dinero = (n) => "$" + (Math.round(n * 100) / 100).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const dinero = (n) => { const v = Math.round(n * 100) / 100; return (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
   const fmt = (n, d = 1) => (Math.round(n * 10 ** d) / 10 ** d).toLocaleString("es-MX", { maximumFractionDigits: d });
 
@@ -1798,7 +1848,13 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     materiales: Object.fromEntries(MATERIALES_BASE.map((m) => [m.id, m.precio])),
     historial: [],
     folio: 1,
+    // Ronda 10: el trabajo del router se cobra por minuto de máquina (o pieza u hoja).
+    // La tarifa por minuto inicial (3.41) sale de los costos de ejemplo: (máquina 46.25
+    // + operador 45.70 por hora) ÷ 60 con el margen recomendado de 55%. Es editable.
+    cobroTrabajo: { router: "minuto" },
   });
+  // Ajustes guardados antes de la ronda 10 conservan el cobro por m²
+  const cobroGuardado = (g) => ({ router: "m2", ...((g && g.cobroTrabajo) || {}) });
   // Modo de trabajo: "cuenta" (dentro de hetnacnc.com con sesión), "demo" (sin cuenta) o "local" (vista previa suelta)
   const PUENTE = (() => { try { return window.parent !== window && window.parent.HETNA_PUENTE ? window.parent.HETNA_PUENTE : null; } catch (e) { return null; } })();
   const MODO = PUENTE ? PUENTE.modo : "local";
@@ -1810,7 +1866,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     if (g && g.tarifas) {
       const base = inicial();
       // Servicio por servicio: así un servicio nuevo (los oficios, 5 dic 2026) aparece aunque ya hubiera tarifas guardadas
-      conf = { ...base, ...g, taller: { ...base.taller, ...g.taller }, costos: { ...DATOS.costos, ...g.costos },
+      conf = { ...base, ...g, cobroTrabajo: cobroGuardado(g), taller: { ...base.taller, ...g.taller }, costos: { ...DATOS.costos, ...g.costos },
         tarifas: Object.fromEntries(Object.entries(base.tarifas).map(([k, v]) => [k, { ...v, ...(g.tarifas[k] || {}) }])) };
     }
   } catch (e) { /* sin almacenamiento: se trabaja en memoria */ }
@@ -1853,7 +1909,13 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     // Los oficios (albañilería, talla, soldadura…) se cotizan con o sin plano: siempre a la mano
     return DATOS.servicios.filter((s) => lista.includes(s.clave) || s.oficio);
   };
-  const sugerido = () => (st.medidas?.tipo === "3d" ? "impresion_3d" : st.medidas?.tipo === "2d" ? "laser_co2" : null);
+  // Servicio pedido por la página que abre la demo (router/plasma/láser, ronda 7):
+  // un taller de router no debe arrancar en láser CO2 con MDF 3 mm.
+  const SERV_PEDIDO = { router: "router", plasma: "plasma", laser: "laser_co2" }[PUENTE && PUENTE.servicio] || null;
+  const sugerido = () => (st.medidas?.tipo === "3d" ? "impresion_3d" : st.medidas?.tipo === "2d" ? (SERV_PEDIDO || "laser_co2") : null);
+  // Material de arranque válido para cada servicio (ronda 7: router seguía en MDF 3 mm)
+  const MAT_INICIAL = { router: "Triplay 12mm", plasma: "Acero al carbón", laser_co2: "MDF" };
+  const materialInicial = () => { st.material = MAT_INICIAL[st.servicio] || ""; };
   const tiposVisibles = () => {
     const s = servicio();
     if (!s) return [];
@@ -1883,7 +1945,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
       st.datos = d; st.formato = d.formato; st.nombreArchivo = nombre; st.manual = false; st.bruto = contenido;
       st.unidadSel = d.tipo === "2d" ? "auto" : "1";
       aplicarUnidad();
-      st.servicio = sugerido(); st.tipoIdx = 0; st.extras = {};
+      st.servicio = sugerido(); st.tipoIdx = 0; st.extras = {}; materialInicial();
       $("zona-subir").hidden = true; $("zona-manual").hidden = true; $("zona-archivo").hidden = false;
       pintarArchivo();
       pintarTrabajo();
@@ -2303,6 +2365,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
       extras += check("llevaFlete", "Flete y maniobra", "Según el tamaño total del pedido");
       extras += check("llevaDisenoPlasma", st.datos ? "Preparar el archivo del cliente" : "Diseñar la pieza", st.datos ? dinero(T.setup_archivo || 75) : dinero(T.tarifa_diseno_hora || 250) + " por hora");
     }
+    if (s.clave === "router" && t && t.f === "por_area") campos += selectorCobro();
     if (s.clave === "router" || s.clave === "laser_co2") extras += check("llevaDiseno", "Diseño adicional", dinero(T.costo_diseno || 300));
     if (s.clave === "laser_fibra") {
       extras += check("llevaPlantilla", "Plantilla de sujeción", dinero(T.setup_plantilla || 150));
@@ -2319,6 +2382,31 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     if (t && t.f === "precio_fijo") campos += `<div class="campo"><label for="o-precioFijo">Precio por pieza</label><input id="o-precioFijo" data-opc="precioFijo" type="number" min="0" step="10" value="${st.extras.precioFijo || ""}" placeholder="Precio acordado"></div>`;
     $("campos-servicio").innerHTML = campos;
     $("extras").innerHTML = extras;
+  };
+  // Ronda 10: cómo cobra el taller el trabajo del router, con su tarifa a la mano
+  const MODOS_COBRO = [["minuto", "Minuto", "$/min"], ["pieza", "Pieza", "$/pza"], ["hoja", "Hoja", "$/hoja"], ["m2", "Por m² de pieza", "$/m²"]];
+  const selectorCobro = (donde = "trabajo", conTarifa = true) => {
+    const m = modoCobroRouter();
+    const k = COBRO_TRABAJO.TARIFA[m] || "tarifa_m2_normal";
+    const v = num((conf.tarifas.router || {})[k]);
+    const u = (MODOS_COBRO.find((x) => x[0] === m) || MODOS_COBRO[0])[2];
+    // Ronda 11: botones en vez de <select>; en celular el selector nativo no se podía operar dentro del iframe.
+    return `<div class="campo ancho"><span class="etq-cobro" id="cobro-etq-${donde}">Cobrar trabajo por</span><div class="segmento cobro" role="group" aria-labelledby="cobro-etq-${donde}" id="cobro-${donde}">${MODOS_COBRO.map(([val, txt]) => `<button type="button" data-cobro-modo="${val}" aria-pressed="${val === m}">${txt}</button>`).join("")}</div><p class="ayuda" style="margin:4px 0 0">Elige si cobras por minuto, pieza, hoja o m².</p></div>`
+      + (!conTarifa ? "" : `<div class="campo"><label for="cobro-tarifa-${donde}">Tu tarifa (${u})</label><input id="cobro-tarifa-${donde}" data-cobro-tarifa="${k}" type="number" min="0" step="0.01" inputmode="decimal" value="${v > 0 ? v : ""}" placeholder="Escribe tu precio"></div>`);
+  };
+  const alCambiarCobro = (e) => {
+    const el = e.target;
+    if (el.dataset.cobroModo) {
+      conf.cobroTrabajo = { ...(conf.cobroTrabajo || {}), router: el.dataset.cobroModo };
+      guardarConf(); pintarOpcionesServicio(); if ($("vista-taller")) pintarTaller(); calcular();
+      return true;
+    }
+    if (el.dataset.cobroTarifa) {
+      conf.tarifas.router[el.dataset.cobroTarifa] = num(el.value);
+      guardarConf(); calcular();
+      return true;
+    }
+    return false;
   };
   const sel = (id, etiqueta, opciones, def) => {
     if (st.extras[id] === undefined) st.extras[id] = def ?? opciones[0][0];
@@ -2349,8 +2437,13 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
   // suyas. Mientras falte la de este tipo de trabajo no se calcula: el motor usaría
   // un precio de respaldo que no es del artesano.
   const TARIFA_DE_FORMULA = { por_area: "tarifa_m2_normal", por_hora: "tarifa_hora", por_metro: "tarifa_metro", por_pieza: "tarifa_pieza" };
+  const modoCobroRouter = () => (conf.cobroTrabajo && conf.cobroTrabajo.router) || "m2";
   const faltaTarifaOficio = () => {
     const s = servicio(), t = tipo();
+    if (s && t && s.clave === "router" && t.f === "por_area") {
+      const k = COBRO_TRABAJO.TARIFA[modoCobroRouter()];
+      if (k && !(num((conf.tarifas.router || {})[k]) > 0)) return s.etiquetas[k] || k;
+    }
     if (!s || !t || !s.oficio) return null;
     const k = TARIFA_DE_FORMULA[t.f];
     if (!k) return null;
@@ -2406,6 +2499,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     const p = {
       cfg: { tarifas, rangos: s.rangos },
       costos,
+      cobroTrabajo: s.clave === "router" ? modoCobroRouter() : "m2",
       tipo: { nombre: t.n, formula: t.f, factor: t.k },
       nombreServicio: nombreServicio(s), emojiServicio: s.emoji,
       largo: num(o.campos.largo), ancho: num(o.campos.ancho), alto: num(o.campos.alto),
@@ -2434,7 +2528,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
   };
   const calcular_motor = (p) => calcular_hetna(p);
 
-  const NO_DINERO = new Set(["area_m2", "material_factor", "volumen_cm3", "gramos_estimados", "tiempo_min", "factor_tipo", "tiempo_estimado_ref", "horas_diseno", "minutos_estimados", "metros"]);
+  const NO_DINERO = new Set(["area_m2", "material_factor", "volumen_cm3", "gramos_estimados", "tiempo_min", "factor_tipo", "tiempo_estimado_ref", "horas_diseno", "minutos_estimados", "metros", "hojas"]);
   const ETIQ = {
     area_m2: "Área por pieza (m²)", tarifa_m2: "Tarifa por m²", minimo_apertura: "Mínimo de apertura", material_factor: "Factor de material",
     mano_obra_lijado: "Lijado", mano_obra_barnizado: "Barnizado", diseno_adicional: "Diseño adicional", volumen_cm3: "Volumen (cm³)",
@@ -2442,7 +2536,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     factor_tipo: "Factor del trabajo", tiempo_estimado_ref: "Horas estimadas", setup_montaje: "Preparación del archivo", vectorizacion_imagen: "Vectorizar imagen",
     horas_diseno: "Horas de diseño", tarifa_hora: "Tarifa por hora", cargo_urgente: "Cargo urgente", revisiones_extra: "Revisiones extra",
     archivo_editable: "Archivo editable", material_estimado: "Material estimado", desgaste_tubo: "Desgaste del tubo", minutos_estimados: "Minutos de máquina",
-    tarifa_min: "Tarifa por minuto", metros: "Metros de corte", tarifa_metro: "Tarifa por metro", tarifa_por_pieza: "Tarifa por pieza",
+    tarifa_min: "Tarifa por minuto", hojas: "Hojas", tarifa_hoja: "Tarifa por hoja", metros: "Metros de corte", tarifa_metro: "Tarifa por metro", tarifa_por_pieza: "Tarifa por pieza",
     plantilla_sujecion: "Plantilla de sujeción", eje_rotativo: "Eje rotativo", limpieza_pieza: "Limpieza", flete_maniobra: "Flete y maniobra",
     setup_dxf: "Preparar DXF", diseno_plasma: "Diseño",
   };
@@ -2474,8 +2568,15 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     }
     // Sin precio del material: el total no lo incluye y debe verse (ronda 5)
     const sinMat = st.pone === "taller" && !(r.cm > 0) && !(precioMaterial().precio > 0) && $("campo-material") && !$("campo-material").hidden;
-    $("aviso-precio").innerHTML = (sinMat ? `<div class="aviso" style="border-color:#B34D07;background:#FFF3E8"><b>Sin material:</b> este precio no incluye el material. Escribe su precio por m² abajo, en Material.</div>` : "") + (factorMinimo(r) > 1 ? `<div class="aviso">Se aplicó tu cobro mínimo de ${dinero(conf.taller.minimo)} + IVA (el cálculo dio ${dinero(r.pvRecomendado)}). Lo cambias en Mi taller.</div>` : "");
-    $("opciones").innerHTML = opcionesPrecio(r).map((o) => `<button type="button" class="opc" data-opc-precio="${o.id}" aria-pressed="${o.id === st.elegida}"><small>${o.nombre}</small><b>${dinero(o.total)}</b><span>${sinMat ? "Sin material" : o.nota}</span></button>`).join("");
+    $("aviso-precio").innerHTML = (sinMat ? `<div class="aviso" style="border-color:#B34D07;background:#FFF3E8"><b>Sin material:</b> este precio no incluye el material. Escribe el precio por m² de ${esc(st.material || "tu material")} en el campo <b>Material</b> de este paso.</div>` : "") + (factorMinimo(r) > 1 ? `<div class="aviso">Se aplicó tu cobro mínimo de ${dinero(conf.taller.minimo)} + IVA (el cálculo dio ${dinero(r.pvRecomendado)}). Lo cambias en Mi taller.</div>` : "");
+    // Con el cobro mínimo Económico y Estándar dan lo mismo: se muestra una sola tarjeta (ronda 7)
+    const opsVis = (() => {
+      const ops = opcionesPrecio(r), eco = ops.find((o) => o.id === "economico"), est = ops.find((o) => o.id === "estandar");
+      if (!eco || !est || Math.abs(eco.total - est.total) >= 0.005) return ops;
+      if (st.elegida === "economico") st.elegida = "estandar";
+      return ops.filter((o) => o.id !== "economico").map((o) => (o.id === "estandar" ? { ...o, nombre: "Económico o Estándar", nota: "Mínimo aplicado: dan lo mismo" } : o));
+    })();
+    $("opciones").innerHTML = opsVis.map((o) => `<button type="button" class="opc" data-opc-precio="${o.id}" aria-pressed="${o.id === st.elegida}"><small>${o.nombre}</small><b>${dinero(o.total)}</b><span>${sinMat ? "Sin material" : o.nota}</span></button>`).join("");
     const enTarifa = !(r.utilidad > 0.005);
     const estandar = opcionesPrecio(r).find((o) => o.id === "estandar").total;
     // Mismos minutos que el desglose (antes 1.2 aquí vs 1.42 abajo)
@@ -2483,11 +2584,11 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     $("kpis").innerHTML = [
       ["Subtotal sin IVA", dinero(r.pvRecomendado * factorMinimo(r))],
       ["Material", r.cm > 0 ? dinero(r.cm) : sinMat ? "Falta su precio" : "—"],
-      ["Tiempo de máquina", minTot < 60 ? fmt(minTot, 2) + " min" : fmt(minTot / 60, 2) + " h"],
-      ["Utilidad · margen", enTarifa ? "En tu tarifa" : `${dinero(r.utilidad)} · ${fmt(r.margenReal, 0)}%`],
+      ["Tiempo de máquina", minTot < 60 ? fmt(minTot, minTot < 10 ? 3 : 2) + " min" : fmt(minTot / 60, 2) + " h"],
+      [enTarifa ? "Trabajo (con tu utilidad)" : "Utilidad · margen", enTarifa ? dinero(Math.max(0, r.pvRecomendado * factorMinimo(r) - (r.cm || 0))) : `${dinero(r.utilidad)} · ${fmt(r.margenReal, 0)}%`],
       ["Por pieza", dinero(estandar / p.cantidad)],
     ].map(([a, b]) => `<div class="kpi"><small>${a}</small><b>${b}</b></div>`).join("")
-      + (enTarifa ? `<p class="ayuda" style="grid-column:1/-1;margin:0">Cobras por minuto, metro o pieza: tu utilidad ya va dentro de esa tarifa. Para verla aparte, pon tus costos en Mi taller → Costos.</p>` : "");
+      + (enTarifa ? `<p class="ayuda" style="grid-column:1/-1;margin:0">Cobras por minuto, pieza, hoja o m²: tu utilidad ya va dentro de esa tarifa. Para verla aparte, pon tus costos en Mi taller → Costos.</p>` : "");
     const filas = [];
     const sumadas = [];
     const sumar = (etq, v) => { const x = Math.round(v * 100) / 100; if (Math.abs(x) < 0.005) return; sumadas.push(x); filas.push(`<tr><td>${etq}</td><td>${dinero(x)}</td></tr>`); };
@@ -2500,8 +2601,15 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     } else if (r.maquila > 0) {
       const formula = d.minutos_estimados && d.tarifa_min ? ` (${fmt(d.minutos_estimados, 3)} min × ${dinero(d.tarifa_min)}/min)`
         : d.metros && d.tarifa_metro ? ` (${fmt(d.metros * p.cantidad, 2)} m × ${dinero(d.tarifa_metro)}/m)`
+        : d.tarifa_por_pieza && servicio().clave === "router" ? ` (${p.cantidad} ${p.cantidad === 1 ? "pza" : "pzas"} × ${dinero(d.tarifa_por_pieza)}/pza)`
+        : d.hojas && d.tarifa_hoja ? ` (${d.hojas} ${d.hojas === 1 ? "hoja" : "hojas"} × ${dinero(d.tarifa_hoja)}/hoja)`
         : d.area_m2 && d.tarifa_m2 && !d.minimo_apertura ? ` (${fmt(d.area_m2, 3)} m² × ${dinero(d.tarifa_m2)}/m² por pieza)` : "";
-      sumar(`Trabajo de máquina${formula}`, r.maquila);
+      // Ronda 8 (Sofía): "1.42 min × $10 = $14.25" no cuadraba; lo que no sale de la fórmula va en su propia línea
+      const porFormula = d.minutos_estimados && d.tarifa_min ? Math.round(d.minutos_estimados * d.tarifa_min * 100) / 100 : 0;
+      if (porFormula > 0 && Math.abs(porFormula - r.maquila) >= 0.01) {
+        sumar(`Trabajo de máquina${formula}`, porFormula);
+        sumar("Ajuste de tarifa (redondeo de tiempo y entradas)", r.maquila - porFormula);
+      } else sumar(`Trabajo de máquina${formula}`, r.maquila);
       for (const k of EXTRAS_SUMAN) if (d[k]) sumar(esc(ETIQ[k] || k), d[k]);
       if (r.cm > 0) sumar(`Material${r.materialNombre ? " (" + esc(r.materialNombre) + ")" : ""}`, r.cm);
       if (r.ca > 0) sumar("Acabado", r.ca);
@@ -2518,6 +2626,12 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     if (factorMinimo(r) > 1) {
       filas.push(`<tr><td>Ajuste a tu cobro mínimo</td><td>${dinero(r.pvRecomendado * (factorMinimo(r) - 1))}</td></tr>`);
       filas.push(`<tr><td><b>Subtotal con tu mínimo</b></td><td><b>${dinero(r.pvRecomendado * factorMinimo(r))}</b></td></tr>`);
+    }
+    // Ronda 8 (Sofía, Tomás): el desglose terminaba en $150 y la tarjeta decía $174
+    if (st.iva) {
+      const sub = r.pvRecomendado * factorMinimo(r);
+      filas.push(`<tr><td>IVA ${fmt(conf.costos.ivaPct, 0)}%</td><td>${dinero(sub * conf.costos.ivaPct / 100)}</td></tr>`);
+      filas.push(`<tr><td><b>Total Estándar con IVA</b></td><td><b>${dinero(sub * (1 + conf.costos.ivaPct / 100))}</b></td></tr>`);
     }
     const datos = r.lineas ? [] : Object.entries(d).filter(([k, v]) => v !== 0 && !EXTRAS_SUMAN.includes(k));
     if (datos.length) {
@@ -2778,7 +2892,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     const C = [["margenMinimo", "Margen mínimo (%)"], ["margenRecomendado", "Margen recomendado (%)"], ["costoHoraMaquina", "Costo máquina por hora"], ["costoHoraOperador", "Costo operador por hora"], ["costoHoraTaller", "Costo fijo del taller por hora"], ["ivaPct", "IVA (%)"]];
     $("costos").innerHTML = C.map(([k, t]) => `<div class="campo"><label for="k-${k}">${t}</label><input id="k-${k}" data-costo="${k}" type="number" step="0.01" value="${conf.costos[k]}"></div>`).join("");
     $("materiales").innerHTML = MATERIALES_BASE.map((m) => `<div class="mat-fila"><label for="m-${m.id}">${esc(m.id)}<small>${conf.materiales[m.id] > 0 ? (conf.materiales[m.id] === m.precio ? esc(m.origen) : "Tu precio") : "Falta precio"}</small></label><div class="campo"><input id="m-${esc(m.id)}" data-mat="${esc(m.id)}" type="number" min="0" step="1" inputmode="decimal" placeholder="$ por m²" value="${conf.materiales[m.id] ?? ""}"></div></div>`).join("");
-    $("tarifas").innerHTML = DATOS.servicios.map((s) => `<details><summary>${esc(nombreServicio(s))}</summary><div class="dentro">${Object.keys(s.tarifas).map((k) => `<div class="tarifa"><label for="tf-${s.clave}-${k}">${esc(s.etiquetas[k] || k)}</label><input id="tf-${s.clave}-${k}" data-tarifa="${s.clave}|${k}" type="number" step="0.01" value="${conf.tarifas[s.clave][k]}"></div>`).join("")}</div></details>`).join("");
+    $("tarifas").innerHTML = DATOS.servicios.map((s) => `<details><summary>${esc(nombreServicio(s))}</summary><div class="dentro">${s.clave === "router" ? selectorCobro("taller", false) : ""}${Object.keys(s.tarifas).map((k) => `<div class="tarifa"><label for="tf-${s.clave}-${k}">${esc(s.etiquetas[k] || k)}</label><input id="tf-${s.clave}-${k}" data-tarifa="${s.clave}|${k}" type="number" step="0.01" value="${conf.tarifas[s.clave][k]}"></div>`).join("")}</div></details>`).join("");
     $("pill-taller").textContent = conf.taller.nombre;
   };
   $("vista-taller").addEventListener("input", (e) => {
@@ -2851,7 +2965,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
   $("servicios").addEventListener("click", (e) => {
     const b = e.target.closest("[data-s]");
     if (!b) return;
-    st.servicio = b.dataset.s; st.tipoIdx = 0; st.extras = {}; st.acabadoIdx = 0;
+    st.servicio = b.dataset.s; st.tipoIdx = 0; st.extras = {}; st.acabadoIdx = 0; materialInicial();
     pintarTrabajo();
   });
   $("tipo").addEventListener("change", (e) => { st.tipoIdx = +e.target.value; pintarCampos(); pintarOpcionesServicio(); calcular(); });
@@ -2879,7 +2993,9 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
   $("pill-taller").setAttribute("tabindex", "0");
   $("acabado").addEventListener("change", (e) => { st.acabadoIdx = +e.target.value; calcular(); });
   $("iva").addEventListener("change", (e) => { st.iva = e.target.checked; calcular(); });
-  $("campos-servicio").addEventListener("input", (e) => { const k = e.target.dataset.opc; if (!k) return; st.extras[k] = e.target.value; calcular(); });
+  // Ronda 11: el modo de cobro son botones; se escucha el clic en todo el documento (cotizar y Mi taller)
+  document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-cobro-modo]"); if (b) alCambiarCobro({ target: b }); });
+  $("campos-servicio").addEventListener("input", (e) => { if (e.target.dataset.cobroTarifa) { alCambiarCobro(e); return; } const k = e.target.dataset.opc; if (!k) return; st.extras[k] = e.target.value; calcular(); });
   $("extras").addEventListener("change", (e) => { const k = e.target.dataset.extra; if (!k) return; st.extras[k] = e.target.checked; calcular(); });
   $("opciones").addEventListener("click", (e) => { const b = e.target.closest("[data-opc-precio]"); if (!b) return; st.elegida = b.dataset.opcPrecio; pintarPrecio(st.resultado, { cantidad: st.resultado && st.resultado.unidades ? st.resultado.unidades : st.cantidad }); });
   ["cli-nombre", "cli-tel", "cli-nota"].forEach((id) => $(id).addEventListener("input", actualizarMensaje));
@@ -2903,6 +3019,8 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     catch (e) { const d = $("mensaje").closest("details"); d.open = true; const r = document.createRange(); r.selectNodeContents($("mensaje")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); aviso("Selecciona y copia el mensaje."); }
   });
   $("btn-guardar").addEventListener("click", guardarHist);
+  // Ronda 8 (Jorge): en la prueba sin cuenta guardar pide cuenta; el Historial decía que se guardaba en el celular
+  if (MODO === "demo" && $("hist-ayuda")) $("hist-ayuda").textContent = "En la prueba sin cuenta no se guardan cotizaciones. Crea tu cuenta gratis para guardarlas y verlas desde cualquier dispositivo.";
 
   // ---------- PDF de la cotizacion ----------
   let descargas = null;
@@ -3344,6 +3462,8 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     $("pill-taller").textContent = conf.taller.nombre;
     if (MODO !== "cuenta") $("cli-nombre").value = "Cliente de ejemplo";
     pintarCuenta();
+    // La demo es para talleres: el aviso para clientes sin taller sobra (ronda 7)
+    if (MODO === "demo" && $("ayuda-red-hetna")) $("ayuda-red-hetna").hidden = true;
     leerPaquete().then((paq) => (paq ? cargarPaquete(paq) : false)).catch(() => false)
       .then((cargado) => (cargado || MODO !== "demo" ? cargado : restaurarDemo().catch(() => false)))
       .then((cargado) => {
@@ -3356,6 +3476,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
         const base = inicial(), c = d.config || {};
         conf = {
           ...base, ...c,
+          cobroTrabajo: c.tarifas ? cobroGuardado(c) : base.cobroTrabajo,
           taller: { ...base.taller, nombre: c.taller?.nombre || base.taller.nombre, ...(c.taller || {}) },
           costos: { ...DATOS.costos, ...(c.costos || {}) },
           tarifas: Object.fromEntries(Object.entries(base.tarifas).map(([k, v]) => [k, { ...v, ...((c.tarifas || {})[k] || {}) }])),

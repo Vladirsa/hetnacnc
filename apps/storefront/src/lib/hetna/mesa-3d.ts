@@ -19,6 +19,9 @@ export const CAMAS: Cama[] = [
   { id: "cnc", nombre: "CNC 1220 × 2440", x: 1220, y: 2440, z: 150 },
 ]
 
+// las camas donde se cortan los dibujos planos (2D)
+export const CAMAS_PLANAS: Cama[] = CAMAS.filter((c) => c.id === "laser" || c.id === "cnc")
+
 export function cabe(cama: Cama, d: { x: number; y: number; z: number }) {
   return d.x <= cama.x + 1e-6 && d.y <= cama.y + 1e-6 && d.z <= cama.z + 1e-6
 }

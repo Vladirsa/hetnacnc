@@ -261,6 +261,9 @@ export function EstudioCam2D() {
   const [maquinaId, setMaquinaId] = useState("base-mach3")
   const [ops, setOps] = useState<Op[]>(() => [nuevaOp("corte", "18")])
   const [trabajando, setTrabajando] = useState(false)
+  // Al volver de entrar, se recalcula solo la trayectoria (ronda 7: se perdía)
+  const [recalcular, setRecalcular] = useState(false)
+  const [ejemploListo, setEjemploListo] = useState(false)
   const [plan, setPlan] = useState<Plan | null>(null)
   // Al calcular llega el dibujo de la trayectoria; el programa se pide al descargar
   const [movimientos, setMovimientos] = useState<Movimiento[]>([])
@@ -465,6 +468,8 @@ export function EstudioCam2D() {
     setError(null)
     setPlan(null)
     setGcode(null)
+    // deja pintar «Calculando…» antes del trabajo síncrono del DXF (en celular parecía que no hacía nada)
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)))
     // con varias copias siempre se manda el dibujo ya acomodado, no el archivo original
     const cuerpo = esSVG || origen || variasCopias ? new Blob([dibujoDXF(dibujo)], { type: "application/dxf" }) : archivo
     const config = {
@@ -510,6 +515,7 @@ export function EstudioCam2D() {
       if (!r.ok) setError({ mensaje: r.mensaje || "No se pudo generar el G-code.", remedio: r.remedio || "" })
       else {
         setPlan(r.plan)
+        setVistaG(typeof r.vista === "string" ? { texto: r.vista, total: Number(r.lineas) || 0 } : null)
         setMovimientos(r.trayectoria || [])
         setVista("trayectoria")
         setAvance(1)
@@ -523,6 +529,7 @@ export function EstudioCam2D() {
   // Sin sesión: el dibujo y su configuración se guardan en esta pestaña
   // (sessionStorage, máx. 1 MB) para que al volver de entrar no se pierdan.
   const CLAVE_TEMPORAL = "hetna-cam2d-temporal"
+  const CLAVE_RECALCULAR = "hetna-cam2d-recalcular"
   const guardarTemporal = () => {
     try {
       const p = proyectoActual()
@@ -539,9 +546,15 @@ export function EstudioCam2D() {
     if (new URLSearchParams(window.location.search).has("pieza") || pieza) return
     try {
       const txt = sessionStorage.getItem(CLAVE_TEMPORAL)
-      if (txt) aplicarProyecto(JSON.parse(txt))
+      if (txt && aplicarProyecto(JSON.parse(txt)) !== false && sessionStorage.getItem(CLAVE_RECALCULAR)) setRecalcular(true)
+      sessionStorage.removeItem(CLAVE_RECALCULAR)
     } catch {}
   }, [sesionLista]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!recalcular || !archivo || !dibujo || trabajando) return
+    setRecalcular(false)
+    generar()
+  }, [recalcular, archivo, dibujo, trabajando]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!restaurado.current || !pieza) return
     const t = setTimeout(guardarTemporal, 800)
@@ -623,6 +636,7 @@ export function EstudioCam2D() {
   // Lo que se dibuja: la pieza por capas, o la trayectoria sobre la pieza
   // trazos más oscuros si el fondo es blanco (botón ☀️/🌙 de la barra)
   const tinta = useTinta()
+  const [vistaG, setVistaG] = useState<{ texto: string; total: number } | null>(null)
   const lienzo = useMemo(() => {
     // real: el ancho va en mm (el de la fresa), no en píxeles; relleno: polígono
     type Linea = { pts: [number, number][]; color: string; ancho: number; dash?: string; real?: boolean; relleno?: string }
@@ -645,6 +659,14 @@ export function EstudioCam2D() {
         const pts = (t.cerrado ? [...t.pts, t.pts[0]] : t.pts).map(([x, y]) => [x + dx, y + dy] as [number, number])
         lineas.push({ pts, color: vista === "pieza" ? COLORES_CAPA[i % COLORES_CAPA.length] : "#2C4A6E", ancho: vista === "pieza" ? 1.3 : 1 })
       }
+    }
+    // Ronda 9 (Gaby): la medida cambiaba por pestaña (200×120, 206×126, 212×132).
+    // La pieza se mide siempre sobre el dibujo; aparte se dice el área de corte.
+    let pz: [number, number] | null = null
+    if (lineas.length) {
+      let p0 = Infinity, q0 = Infinity, p1 = -Infinity, q1 = -Infinity
+      for (const c of lineas) for (const [x, y] of c.pts) { if (x < p0) p0 = x; if (x > p1) p1 = x; if (y < q0) q0 = y; if (y > q1) q1 = y }
+      pz = [p1 - p0, q1 - q0]
     }
     if (vista === "material" && lineas.length) {
       // La hoja (el rectángulo de la pieza con margen de una fresa) y, encima,
@@ -689,7 +711,7 @@ export function EstudioCam2D() {
     const W = x1 - x0 + 2 * mar
     const H = y1 - y0 + 2 * mar
     const ult = vista !== "pieza" && movimientos.length ? movimientos[Math.max(0, Math.min(movimientos.length - 1, Math.floor(movimientos.length * avance) - 1))] : null
-    return { lineas, x0, y0, W, H, mar, ancho: x1 - x0, alto: y1 - y0, punta: ult ? ult.pts[ult.pts.length - 1] : null }
+    return { lineas, x0, y0, W, H, mar, ancho: x1 - x0, alto: y1 - y0, pieza: pz, punta: ult ? ult.pts[ult.pts.length - 1] : null }
   }, [vista, dibujo, movimientos, avance, capas, origen, esSVG, zMin, espesor])
 
   const X = (x: number) => f2(x - (lienzo?.x0 || 0) + (lienzo?.mar || 0))
@@ -782,13 +804,21 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
         {!archivo && (
           <button
             type="button"
-            onClick={() => abrir(new File([PIEZA_EJEMPLO_SVG], "placa-ejemplo.svg", { type: "image/svg+xml" }))}
+            onClick={() => {
+              abrir(new File([PIEZA_EJEMPLO_SVG], "placa-ejemplo.svg", { type: "image/svg+xml" }))
+              // Confirmación visible: se lleva la vista a la pieza (ronda 7: sólo cambiaba el nombre)
+              setEjemploListo(true)
+              window.setTimeout(() => document.getElementById("cam2d-vista")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150)
+            }}
             className="min-h-[44px] rounded-[10px] border border-[#2B3648] px-3 py-2 text-[13.5px] font-semibold text-white hover:border-[#C2560A]"
           >
             <T>Probar con una pieza de ejemplo</T>
           </button>
         )}
         <p className="m-0 text-[11.5px] leading-snug text-[#8A97AB]">
+          {ejemploListo && archivo && (
+            <span className="mb-1 block font-semibold text-[#7BD88F]">✓ <T>Pieza de ejemplo cargada. Revisa la vista y toca «Calcular trayectoria».</T></span>
+          )}
           <T>Calcular y ver la trayectoria es gratis y sin cuenta. Descargar el G-code pide tu cuenta gratis: 5 programas al mes.</T>
         </p>
         {archivo && !esSVG && <Interruptor etiqueta="Mover el dibujo al origen (0,0)" activo={origen} cambiar={setOrigen} />}
@@ -1151,8 +1181,10 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
           type="button"
           onClick={generar}
           disabled={trabajando || !archivo}
-          className="rounded-[10px] bg-[#C2560A] px-4 py-3 text-[14px] font-bold text-white hover:bg-[#A84A08] disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-2 rounded-[10px] bg-[#C2560A] px-4 py-3 text-[14px] font-bold text-white hover:bg-[#A84A08] disabled:opacity-50"
+          aria-busy={trabajando}
         >
+          {trabajando && <span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
           <T>{trabajando ? "Calculando…" : "Calcular trayectoria"}</T>
         </button>
         {error && (
@@ -1163,7 +1195,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
       </aside>
 
       {/* Vista */}
-      <section className="relative flex min-h-[60vh] flex-1 flex-col">
+      <section id="cam2d-vista" className="relative flex min-h-[60vh] flex-1 scroll-mt-16 flex-col">
         <div className="flex items-center gap-2 border-b border-[#1F2937] bg-[#0F141C] px-3 py-2 text-[12.5px]">
           {(["pieza", "trayectoria", ...(laser ? [] : (["material"] as const))] as const).map((v) => (
             <button
@@ -1257,7 +1289,10 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
         <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-[#1F2937] bg-[#0F141C] px-4 py-2 text-[12.5px] text-[#8A97AB]">
           {lienzo && (
             <span>
-              <T>Medidas:</T> <b className="text-white">{Math.round(lienzo.ancho)} × {Math.round(lienzo.alto)} <T>mm</T></b>
+              <T>Pieza:</T> <b className="text-white">{Math.round(lienzo.pieza?.[0] ?? lienzo.ancho)} × {Math.round(lienzo.pieza?.[1] ?? lienzo.alto)} <T>mm</T></b>
+              {vista !== "pieza" && (
+                <span> · <T>{vista === "material" ? "Hoja mínima (con margen de fresa):" : "Área de corte (incluye la fresa):"}</T> {Math.round(lienzo.ancho)} × {Math.round(lienzo.alto)} <T>mm</T></span>
+              )}
             </span>
           )}
           {dibujo && (
@@ -1278,15 +1313,24 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
               <div className="rounded-[12px] bg-[#1C2431] p-3">
                 <span className="block text-[11px] uppercase tracking-wide text-[#8A97AB]"><T>Tiempo estimado</T></span>
                 <span className="text-[26px] font-bold leading-tight">{reloj(plan.tiempo_estimado_min)} <T>min</T></span>
+                <span className="mt-1 block text-[11.5px] leading-snug text-[#8A97AB]">
+                  <T>Incluye corte, movimientos rápidos y cambios de herramienta; por eso es mayor que la suma de las operaciones de abajo.</T>
+                </span>
               </div>
               <Datos
                 filas={[
                   ["Corte", `${(plan.largo_corte_mm / 1000).toFixed(2)} m`],
                   ["Rápidos", `${(plan.recorrido_rapido_mm / 1000).toFixed(2)} m`],
-                  ...(costo ? ([["Costo de máquina", `$${Math.round(costo).toLocaleString("es-MX")} MXN`]] as [string, string][]) : []),
                   ["Postprocesador", POSTS.find((p) => p.id === maquina.post)?.nombre || maquina.post],
                 ]}
               />
+              {costo ? (
+                <div className="rounded-[10px] border border-[#2B3648] px-3 py-2 text-[12.5px] leading-snug">
+                  <span className="text-[#8A97AB]"><T>Costo estimado de tu máquina (tu tarifa por hora × tiempo):</T></span>{" "}
+                  <b className="text-white">${Math.round(costo).toLocaleString("es-MX")} MXN</b>
+                  <span className="block text-[11px] text-[#8A97AB]"><T>Es lo que te cuesta correrla, no el precio de la descarga.</T></span>
+                </div>
+              ) : null}
               <ol className="m-0 flex flex-col gap-1.5 p-0">
                 {plan.operaciones.map((o, i) => (
                   <li key={i} className="flex list-none items-baseline justify-between gap-2 rounded-[8px] bg-[#151C27] px-2.5 py-1.5 text-[12.5px]">
@@ -1316,11 +1360,21 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
         ))}
         {gcode && (
           <Seccion titulo="G-code" nota="Pruébalo primero en vacío y con avance reducido: los parámetros dependen de tu máquina.">
+            {vistaG?.texto && (
+              <details className="rounded-[8px] border border-[#2B3648] bg-[#0B0F15]">
+                <summary className="cursor-pointer px-3 py-2 text-[12.5px] font-semibold text-[#C9D2E0]"><T>Ver las primeras líneas (gratis, sin cuenta)</T></summary>
+                <pre className="m-0 max-h-[220px] overflow-auto px-3 pb-2 text-[11px] leading-snug text-[#9BE3B8]">{vistaG.texto}</pre>
+                {vistaG.total > 20 && <p className="m-0 px-3 pb-2 text-[11px] text-[#8A97AB]"><T>{`… y ${vistaG.total - 20} líneas más en el archivo completo.`}</T></p>}
+              </details>
+            )}
             {sesionLista && !sesion ? (
               <Boton
                 tipo="primario"
                 onClick={() => {
                   guardarTemporal()
+                  try {
+                    sessionStorage.setItem(CLAVE_RECALCULAR, "1")
+                  } catch {}
                   window.location.href = `/mx/login?volver=${encodeURIComponent(window.location.pathname)}`
                 }}
               >

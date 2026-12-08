@@ -15,7 +15,7 @@ export function Pestanas({
 }) {
   const [activa, setActiva] = useState(pestanas[0]?.clave)
   return (
-    <section className="rounded-md border border-[#D4D9DF] bg-white" data-testid="pestanas-ficha">
+    <section className="min-w-0 max-w-full rounded-md border border-[#D4D9DF] bg-white" data-testid="pestanas-ficha">
       {/* En computadora la ficha va en la columna de la foto (más angosta): las
           pestañas bajan de renglón en vez de esconder la última */}
       <div role="tablist" aria-label={etiqueta} className="flex overflow-x-auto border-b border-[#D4D9DF] lg:flex-wrap lg:overflow-visible">
