@@ -34,6 +34,7 @@ export const SERVICIOS: { clave: TipoMaquina; nombre: string; emoji: string; sol
 export function tipoDeServicio(servicio?: string | null): TipoMaquina | null {
   const MAPA: Record<string, TipoMaquina> = {
     "Corte CNC": "router",
+    "Router CNC": "router",
     "Corte láser": "laser_co2",
     "Corte plasma": "plasma",
     "Fresado de madera": "router_3d",

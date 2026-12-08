@@ -71,6 +71,8 @@ export default async function CotizarPage({
     // Proyectos (Cotizador, Partir 3D): cantidad total y descripción ya escrita
     cantidad?: string
     nota?: string
+    // Ronda 12 (Ana): texto que el cliente escribió en el generador (nombre, apellido…)
+    texto?: string
     // Desde la tienda: lo que se buscó y no había
     descripcion?: string
     // Repetir un pedido anterior (liga que manda el agente de WhatsApp): token de la solicitud
@@ -79,6 +81,7 @@ export default async function CotizarPage({
 }) {
   const sp = await searchParams
   const { taller, servicio, necesidad, desde, pieza, medidas, material, archivo, proceso, descripcion, cantidad, nota, repite } = sp
+  const textoPersonal = typeof sp.texto === "string" && sp.texto.trim() ? sp.texto.trim().slice(0, 120) : undefined
   const descripcionInicial = typeof descripcion === "string" && descripcion.trim() ? descripcion.trim() : undefined
   const [t, talleres] = await Promise.all([taller ? tallerPorHandle(taller) : null, listarTalleres().catch(() => [])])
   // Lo que no es el taller elegido, para que "Cotizar con este taller" conserve la pieza
@@ -98,7 +101,7 @@ export default async function CotizarPage({
         descripcion: String(t0.descripcion || "").slice(0, 1500) || undefined,
         repiteFolio: anterior!.folio,
       }
-    : desde && pieza ? { desde, pieza, medidas, material, archivo: archivo?.startsWith("/") ? archivo : undefined, proceso, cantidad: texto(cantidad, 60), descripcion: texto(nota, 1500) } : undefined
+    : desde && pieza ? { desde, pieza, medidas, material, archivo: archivo?.startsWith("/") ? archivo : undefined, proceso, cantidad: texto(cantidad, 60), descripcion: texto(nota, 1500), texto: textoPersonal } : undefined
 
   // Con un servicio que sí tiene precio al instante, la calculadora abre en él;
   // con uno que no (Maquinado, Grabado, Diseño…) o pedido por volumen, va
@@ -148,7 +151,7 @@ export default async function CotizarPage({
             <div className="grid content-start gap-6">
               {/* En el celular la lista de talleres va antes del botón Enviar (ronda 6: quedaba debajo) */}
               <div className="lg:hidden">
-                <TalleresCerca talleres={talleres.filter((x) => x.handle !== t?.handle)} proceso={proceso || servicio} query={query} />
+                <TalleresCerca talleres={talleres.filter((x) => x.handle !== t?.handle)} proceso={proceso || servicio} query={query} ocultarSinUbicacion />
               </div>
             <FormSolicitudTaller taller={t?.handle} nombreTaller={t?.nombre} servicioInicial={servicio} necesidadInicial={necesidad} descripcionInicial={descripcionInicial} prellenado={prellenado} />
             </div>
