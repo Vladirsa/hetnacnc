@@ -11,6 +11,7 @@
 // verificado contra geometría real y portarlo sería reescribir código probado
 // para ganar nada.
 import { spawn } from "node:child_process"
+import { comentariosEnIngles } from "@/lib/cam/gcode-en"
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -68,6 +69,7 @@ export async function POST(req: Request) {
   }
 
   const descargar = form.get("descargar") === "1"
+  const ingles = form.get("idioma") === "en"
   const material = String(form.get("material") || "")
   if (!MATERIALES.includes(material)) {
     return fallo("entrada_invalida", "Material no reconocido.", "Elige uno de la lista.")
@@ -117,7 +119,7 @@ export async function POST(req: Request) {
       return NextResponse.json(resultado, { status: 422 })
     }
 
-    return entregar(await readFile(salida, "utf-8"), (resultado as any).plan, descargar)
+    return entregar(await readFile(salida, "utf-8"), (resultado as any).plan, descargar, undefined, ingles)
   } catch (e) {
     console.error("[cam] falló la generación de G-code", e)
     return fallo(
@@ -133,7 +135,9 @@ export async function POST(req: Request) {
 
 /** Al calcular: el dibujo de la trayectoria. Al descargar: el programa, si el plan lo permite. */
 // sim: la versión con comentarios (diámetro de cada fresa) cuando el controlador no los acepta
-async function entregar(gcode: string, plan: unknown, descargar: boolean, sim?: string) {
+async function entregar(gcode: string, plan: unknown, descargar: boolean, sim?: string, ingles = false) {
+  // /us: comentarios del programa en inglés (ronda 11, Sam)
+  if (ingles) gcode = comentariosEnIngles(gcode)
   // Ronda 9 (Gaby): sin cuenta se enseñan las primeras líneas del programa
   // (encabezado y arranque); el programa completo sigue pidiendo la descarga.
   if (!descargar) return NextResponse.json({ ok: true, plan, trayectoria: leerGcode(sim || gcode), vista: gcode.split("\n").slice(0, 20).join("\n"), lineas: gcode.split("\n").length })
@@ -153,7 +157,7 @@ async function conOperaciones(archivo: Blob, config: Record<string, unknown>, de
     const resultado = await correrBridge([entrada, salida, rutaConfig], BRIDGE_OPS)
     if (!resultado.ok) return NextResponse.json(resultado, { status: 422 })
     const sim = await readFile(`${salida}.sim`, "utf-8").catch(() => undefined)
-    return entregar(await readFile(salida, "utf-8"), (resultado as any).plan, descargar, sim)
+    return entregar(await readFile(salida, "utf-8"), (resultado as any).plan, descargar, sim, ingles)
   } catch (e) {
     console.error("[cam] falló la generación por operaciones", e)
     return fallo(
