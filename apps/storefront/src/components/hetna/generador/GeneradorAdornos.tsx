@@ -192,6 +192,7 @@ export function GeneradorAdornos({ cabecera }: { cabecera?: React.ReactNode }) {
         ...(estilo === "calado" && LETRAS_ANGOSTAS.includes(letra) ? ["Esta letra es muy angosta para calar: los huecos de la A, la O y la U salen de menos de 1 mm y se cierran. Usa Montserrat o Cinzel, o una cursiva."] : []),
       ] : []}
       archivo={`adornos-${estilo === "calado" ? `calado-${marco}` : forma}-${Math.round(numero(ancho) || 90)}mm`}
+      textoFabricar={apellidos.split("\n").map((x) => x.trim()).filter(Boolean).join(", ")}
       pieza={`${r?.piezas.length || 1} adorno${(r?.piezas.length || 1) === 1 ? "" : "s"} navideño${(r?.piezas.length || 1) === 1 ? "" : "s"} (${nombreForma}) con apellido`}
       material={estilo === "calado" ? "MDF de 3 mm" : "MDF de 3 mm, texto grabado"}
       datos={[

@@ -411,6 +411,7 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
               <div className="rounded-[12px] [&>div]:rounded-[12px] [&>div]:border-t-0">
                 <PrecioFabricar
                   barra
+                  texto={texto}
                   dxf={vectorDXF(res.vector, res.ancho)}
                   nombreArchivo={archivo}
                   pieza={tipo === "placa" ? `Placa con texto grabado "${texto.split("\n")[0].slice(0, 40)}"` : `Letrero "${texto.split("\n")[0].slice(0, 40)}"`}

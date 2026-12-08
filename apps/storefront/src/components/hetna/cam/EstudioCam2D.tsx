@@ -520,6 +520,10 @@ export function EstudioCam2D() {
         setMovimientos(r.trayectoria || [])
         setVista("trayectoria")
         setAvance(1)
+        // En el celular la vista queda muy abajo del botón: se lleva ahí al terminar (ronda 12: Gaby, Sam)
+        if (window.matchMedia("(max-width: 1023px)").matches) {
+          window.setTimeout(() => document.getElementById("cam2d-vista")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50)
+        }
       }
     } catch {
       setError({ mensaje: "Se cortó la conexión.", remedio: "Vuelve a intentarlo." })

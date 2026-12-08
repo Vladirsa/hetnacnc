@@ -26,6 +26,15 @@ export function AvisoCookies() {
     return () => window.removeEventListener(EVENTO_ABRIR_PREFERENCIAS, abrir)
   }, [])
 
+  // Mientras está abierto se marca <html>: las barras fijas de los generadores
+  // (Fabrícamelo) se recorren para que el aviso no las tape (ronda 12: Paola).
+  useEffect(() => {
+    const h = document.documentElement
+    if (abierto) h.setAttribute("data-cookies-abierto", "")
+    else h.removeAttribute("data-cookies-abierto")
+    return () => h.removeAttribute("data-cookies-abierto")
+  }, [abierto])
+
   if (!abierto) return null
 
   const elegir = (v: "todas" | "necesarias") => {

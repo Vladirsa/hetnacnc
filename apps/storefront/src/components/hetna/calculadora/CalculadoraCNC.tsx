@@ -74,6 +74,7 @@ const CampoInput = ({ f, valor, cambiar }: { f: Campo; valor: unknown; cambiar: 
       {f.tipo === "opcion" ? (
         <span className="flex items-center rounded-[10px] border border-[#DEDACF] bg-[#FBFAF7] transition focus-within:border-[#C2560A] focus-within:bg-white focus-within:shadow-[0_0_0_3px_rgba(194,86,10,0.14)]">
           <select value={String(valor ?? "")} onChange={(e) => cambiar(e.target.value)} className="w-full min-w-0 px-3 py-2.5 text-[15px] text-[#1B1B18] bg-transparent outline-none">
+            {String(valor ?? "") === "" && <option value="">Elige…</option>}
             {grupos
               ? grupos.map(([g, os]) => (
                   <optgroup key={g} label={g}>
@@ -372,7 +373,7 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
   }
   useEffect(() => {
     if (!cambio) return
-    const t = setTimeout(() => setCambio(null), 15000)
+    const t = setTimeout(() => setCambio(null), 8000)
     return () => clearTimeout(t)
   }, [cambio])
   const deshacerCambio = () => {
@@ -541,8 +542,8 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
   return (
     <div className="flex flex-col gap-5">
       {cambio && (
-        // Ronda 11: dice qué cambió y deja deshacerlo. Ronda 12: arriba, para no tapar el veredicto ni los resultados
-        <div role="status" className="fixed inset-x-3 top-[64px] z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-[12px] bg-[#142033] px-4 py-3 text-[14px] text-white shadow-lg lg:bottom-6" data-testid="aviso-cambio">
+        // Ronda 11: dice qué cambió y deja deshacerlo. Ronda 12: compacto y abajo, para no tapar el veredicto ni los resultados
+        <div role="status" className="pointer-events-auto fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom,0px))] z-40 mx-auto flex max-w-md items-center justify-between gap-2 rounded-[12px] bg-[#142033]/95 px-3 py-1.5 text-[13px] leading-tight text-white shadow-lg lg:bottom-6" data-testid="aviso-cambio">
           <span className="min-w-0"><T>Cambié:</T> {cambio.texto}</span>
           <span className="flex shrink-0 gap-2">
             <button type="button" onClick={deshacerCambio} className="min-h-[40px] rounded-full border border-white/40 px-3 font-semibold"><T>Deshacer</T></button>

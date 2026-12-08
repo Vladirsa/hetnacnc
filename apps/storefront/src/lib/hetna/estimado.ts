@@ -67,9 +67,14 @@ export function estimar(t: Tarifa, m: MedidaPieza, cantidad: number): number {
   return Math.round(total / 10) * 10
 }
 
-// "3 piezas", "50", "1 pieza" → número
+// "3 piezas", "50", "1 pieza" → número. Ronda 12: "1 caja (10 piezas)" daba 110
+// porque se pegaban todos los dígitos; ahora manda el número junto a "pieza(s)/pzas",
+// y si no hay, el primer número (con separador de miles "1,000" → 1000).
 export const leerCantidad = (s: string) => {
-  const n = parseInt((s || "").replace(/[^\d]/g, ""), 10)
+  const t = (s || "").toLowerCase()
+  const conPieza = t.match(/(\d[\d,.]*)\s*(?:piezas?|pzas?\.?|pcs|pieces?|unidades|u\b)/)
+  const m = conPieza || t.match(/\d[\d,]*/)
+  const n = m ? parseInt((m[1] ?? m[0]).replace(/[,.]/g, ""), 10) : NaN
   return Number.isFinite(n) && n > 0 ? n : 1
 }
 

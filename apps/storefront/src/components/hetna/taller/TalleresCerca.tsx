@@ -45,9 +45,9 @@ const todoIncluido = (ofrece: string[]) => ofrece.includes("diseno") && (ofrece.
 // producto (ProductDetailsPage); aquí sólo se nombran, trae su propio campo de
 // código postal y, si nadie está en el estado del cliente, ofrece mandar la
 // solicitud a toda la red.
-type Props = { talleres: Taller[]; proceso?: string; query: string; procesos?: Proceso[]; limite?: number }
+type Props = { talleres: Taller[]; proceso?: string; query: string; procesos?: Proceso[]; limite?: number; ocultarSinUbicacion?: boolean }
 
-export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5 }: Props) => {
+export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5, ocultarSinUbicacion }: Props) => {
   const cotizarCon = (handle: string) => `/cotizar?taller=${encodeURIComponent(handle)}${query ? `&${query}` : ""}`
   const enFicha = !!procesos?.length
   const { ubicacion: u, ponerCp, aviso } = useUbicacion()
@@ -92,6 +92,8 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5 }
   }, [talleres, proceso, enFicha, u, pieza, soloTodo, limite])
 
   if (!lista.length && !soloTodo) return null
+  // Ronda 12 (Ana): en el celular la lista salía antes del CP y prometía "cerca de ti"
+  if (ocultarSinUbicacion && !u) return null
 
   const etiqueta = (n: Nivel) => (ETIQUETA_NIVEL[n] ? [ETIQUETA_NIVEL[n] as string, COLOR_NIVEL[n] || ""] : null)
   const cerca = hayCerca(lista.map((x) => x.n))
@@ -110,7 +112,7 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5 }
         </>
       ) : (
         <>
-          <p className="text-[11px] font-bold uppercase tracking-wide text-[#B34D07]"><T>Talleres cerca de ti</T></p>
+          <p className="text-[11px] font-bold uppercase tracking-wide text-[#B34D07]"><T>{u && cerca ? "Talleres cerca de ti" : "Talleres disponibles"}</T></p>
           <p className="mt-1 text-[13px] text-[#6B675C]">
             <T>{!u
               ? "Escribe tu código postal en el formulario y los ordenamos por cercanía."

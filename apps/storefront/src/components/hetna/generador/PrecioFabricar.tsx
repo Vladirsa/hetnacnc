@@ -31,12 +31,14 @@ type Props = {
   trabajo?: string
   /** Proceso a prellenar (p. ej. "Grabado"); si falta, se deduce de la máquina */
   proceso?: string
+  /** Texto personalizado (letrero, nombres): viaja a la solicitud */
+  texto?: string
 }
 
 
 const IVA = 1.16
 
-export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, espesorMm, barra = false, trabajo, proceso }: Props) {
+export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, espesorMm, barra = false, trabajo, proceso, texto }: Props) {
   const { locale } = useParams<{ locale: string }>()
   const [cantidad, setCantidad] = useState(1)
   const [aviso, setAviso] = useState("")
@@ -87,6 +89,7 @@ export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, es
     setAviso("")
     const ok = mandarAFabricar(`${nombreArchivo}.dxf`, dxf, locale, {
       pieza: cantidad > 1 ? `${cantidad} × ${pieza}` : pieza,
+      texto,
       medidas,
       material: materialLegible,
       proceso: proceso || procesoDeServicio(servicio),

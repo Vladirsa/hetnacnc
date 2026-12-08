@@ -111,6 +111,8 @@ export type Prellenado = {
   fecha?: string
   // "Repetir pedido" desde Mis piezas: folio de la solicitud original
   repiteFolio?: string
+  // Texto personalizado escrito en el generador (?texto=…), p. ej. el nombre del adorno
+  texto?: string
 }
 
 // Con ?servicio=… el tipo de proyecto ya se sabe (ronda 3: Raúl llegó desde
@@ -281,6 +283,11 @@ export default function FormSolicitudTaller({
   // de TalleresCerca; se avisan por el evento "hetna:pieza" junto con la cantidad.
   const medida = useRef<MedidaPieza | null>(null)
   const cantidadRef = useRef<HTMLInputElement>(null)
+  // Ronda 12 (Diego): en /us no aplica la factura mexicana (CFDI)
+  const [enUs, setEnUs] = useState(false)
+  useEffect(() => setEnUs(window.location.pathname.startsWith("/us")), [])
+  // Ronda 12 (Ana): al cambiar la cantidad a "20 piezas" el estimado seguía en 1 pieza.
+  const [cantidadTexto, setCantidadTexto] = useState<string>(prellenado?.cantidad || "1")
   const avisarPieza = (cantidadTexto?: string) => {
     const cantidad = leerCantidad(cantidadTexto ?? cantidadRef.current?.value ?? "1")
     window.dispatchEvent(new CustomEvent("hetna:pieza", { detail: { medida: medida.current, cantidad } }))
@@ -608,14 +615,14 @@ export default function FormSolicitudTaller({
         const supuesto = !mat
         const matUsado = mat || mats[0]
         if (!matUsado) return null
-        const nPiezas = Math.max(1, leerCantidad(prellenado.cantidad || "1") || 1)
+        const nPiezas = Math.max(1, leerCantidad(cantidadTexto || "1") || 1)
         const e = estimar({ servicio: srv, pieza: piezaDeGeo(cad, prellenado.pieza || "Pieza"), material: matUsado, cantidad: nPiezas, cfg: cfgPrecios })
         if (!e.ok) return null
         return (
           <div className="rounded-xl border-2 border-[#142033] bg-[#F8F7F2] px-4 py-3 text-sm text-[#142033]" data-testid="rango-archivo">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#6B675C]"><T>Estimado HETNA · referencia, no es precio final</T></p>
             <p className="mt-1 text-[20px] font-extrabold">{pesos(e.min * 1.16)} – {pesos(e.max * 1.16)} <span className="text-xs font-bold text-[#6B675C]">MXN <T>con IVA</T></span></p>
-            {nPiezas > 1 && <p className="text-xs font-semibold text-[#142033]"><T>Total por</T> {nPiezas} · ≈ {pesos((e.min * 1.16) / nPiezas)} – {pesos((e.max * 1.16) / nPiezas)} <T>c/u con IVA</T></p>}
+            {nPiezas > 1 && <p className="text-xs font-semibold text-[#142033]"><T>Total por</T> {nPiezas} <T>piezas</T> · ≈ {pesos((e.min * 1.16) / nPiezas)} – {pesos((e.max * 1.16) / nPiezas)} <T>c/u con IVA</T></p>}
             <p className="text-xs text-[#40403A]"><T>{supuesto ? "Calculado como" : "Con"}</T> <T>{matUsado.nombre}</T>{supuesto && <T> (aún no eliges material: el tuyo puede cambiar el precio)</T>} · {pesos(e.min)} – {pesos(e.max)} <T>sin IVA. Los talleres te mandan su precio real.</T></p>
           </div>
         )
@@ -627,8 +634,11 @@ export default function FormSolicitudTaller({
           <strong className="text-[#0F7A4A]"><T>{conArchivo ? (prellenado.archivos?.length ? "Tu archivo ya viene cargado:" : "Tu diseño ya viene cargado:") : "Tus datos ya vienen llenos:"}</T></strong> <T>{prellenado.pieza}</T>
           <T>{prellenado.medidas ? ` · ${prellenado.medidas}` : ""}</T>
           <T>{prellenado.material ? ` · ${prellenado.material}` : ""}</T>
+          {prellenado.texto && <> · <T>Texto:</T> <b>«{prellenado.texto}»</b></>}
           {conArchivo ? (
-            <><T>. Revisa la cantidad, pon tu ciudad y envía: los talleres reciben el archivo tal cual</T> <T>{prellenado.archivos?.length ? "lo subiste" : "lo generaste"}</T>.</>
+            <T>{prellenado.archivos?.length
+              ? ". Revisa la cantidad, pon tu ciudad y envía: el archivo que subiste va adjunto a tu solicitud."
+              : ". Revisa la cantidad, pon tu ciudad y envía: tu diseño va adjunto a tu solicitud (lo ves abajo en «Tu archivo»)."}</T>
           ) : (
             <T>. Revisa la cantidad, sube tu archivo si lo tienes (o descríbela), pon tu ciudad y envía.</T>
           )}
@@ -693,7 +703,7 @@ export default function FormSolicitudTaller({
 
         {!prellenado && !conArchivo && tieneArchivo !== "Tengo archivo profesional" && <LeerFotoIA alLeer={llenarDesdeFoto} adjuntar={(f) => elegirArchivos([f])} />}
 
-        {opcionArchivo && !opcionArchivo.pideArchivo && (
+        {opcionArchivo && !opcionArchivo.pideArchivo && !(prellenado && conArchivo) && (
           <p className="rounded-xl bg-[#F3F1EA] px-4 py-3 text-sm text-[#40403A]">
             <T>{tieneArchivo === "Sólo tengo medidas"
               ? "Perfecto. Revisa las medidas, el material y la cantidad abajo; el taller te cotiza con eso y, si hace falta, te pide el dibujo."
@@ -823,7 +833,7 @@ export default function FormSolicitudTaller({
                 prellenado?.descripcion
                   ? prellenado.descripcion
                   : prellenado
-                  ? `Pieza diseñada con las herramientas de HETNA: ${prellenado.pieza}${prellenado.medidas ? `, ${prellenado.medidas}` : ""}${prellenado.material ? `, en ${prellenado.material}` : ""}.${prellenado.archivos?.length || prellenado.archivo ? " El archivo de corte va adjunto; sólo necesito que la corten." : ""}`
+                  ? `Pieza diseñada con las herramientas de HETNA: ${prellenado.pieza}${prellenado.medidas ? `, ${prellenado.medidas}` : ""}${prellenado.material ? `, en ${prellenado.material}` : ""}.${prellenado.texto ? ` Texto personalizado: «${prellenado.texto}».` : ""}${prellenado.archivos?.length || prellenado.archivo ? " El archivo de corte va adjunto; sólo necesito que la corten." : ""}`
                   : descripcionInicial
                   ? `Busco: ${descripcionInicial.slice(0, 200)}. `
                   : undefined
@@ -833,11 +843,11 @@ export default function FormSolicitudTaller({
           </div>
           <div>
             <label className={ETIQUETA} htmlFor="material"><T>Material</T></label>
-            <input id="material" name="material" className={CAMPO} placeholder="MDF 6 mm, acrílico, acero, aluminio…" defaultValue={prellenado?.material} />
+            <input id="material" name="material" className={CAMPO} placeholder={/impresi[oó]n 3d/i.test(`${prellenado?.proceso || ""} ${servicioInicial || ""}`) ? "PLA, PETG, ABS, resina…" : "MDF 6 mm, acrílico, acero, aluminio…"} defaultValue={prellenado?.material} />
           </div>
           <div>
             <label className={ETIQUETA} htmlFor="cantidad"><T>Cantidad</T></label>
-            <input ref={cantidadRef} id="cantidad" name="cantidad" className={CAMPO} placeholder="Ej. 1 pieza, 50 piezas" defaultValue={prellenado ? prellenado.cantidad || "1 pieza" : undefined} onChange={(e) => avisarPieza(e.target.value)} />
+            <input ref={cantidadRef} id="cantidad" name="cantidad" className={CAMPO} placeholder="Ej. 1 pieza, 50 piezas" defaultValue={prellenado ? prellenado.cantidad || "1 pieza" : undefined} onChange={(e) => { setCantidadTexto(e.target.value); avisarPieza(e.target.value) }} />
           </div>
           <div>
             <label className={ETIQUETA} htmlFor="medidas"><T>Medidas aproximadas</T></label>
@@ -858,8 +868,9 @@ export default function FormSolicitudTaller({
               defaultValue={servicioInicial && SERVICIOS.includes(servicioInicial) ? servicioInicial : prellenado?.proceso && SERVICIOS.includes(prellenado.proceso) ? prellenado.proceso : ""}
             >
               <option value="">No sé, que me recomienden</option>
+              {/* Ronda 12: desde la calculadora de router llegaba "Corte CNC" y no se reconocía */}
               {SERVICIOS.map((s) => (
-                <option key={s}>{s}</option>
+                <option key={s} value={s}>{s === "Corte CNC" ? "Corte CNC (router)" : s}</option>
               ))}
             </select>
           </div>
@@ -1019,7 +1030,7 @@ export default function FormSolicitudTaller({
           )}
           {/* Factura a la vista (ronda 5). Va DESPUÉS del contacto: al marcarla, sus campos
               empujaban el CP y lo que se escribía caía en el RFC (ronda 7, Raúl) */}
-              {!conSesion && (
+              {!conSesion && !enUs && (
             <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3">
               <label className="flex items-start gap-2 text-sm text-[#40403A]">
                 <input type="checkbox" checked={facturaInvitado} onChange={(e) => setFacturaInvitado(e.target.checked)} className="mt-1 accent-[#C2560A]" />
@@ -1066,7 +1077,7 @@ export default function FormSolicitudTaller({
               )}
             </div>
           )}
-          {conSesion && (
+          {conSesion && !enUs && (
             <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3">
               <label className="flex items-start gap-2 text-sm text-[#40403A]">
                 <input type="checkbox" name="con_factura" value="1" className="mt-1 accent-[#C2560A]" />

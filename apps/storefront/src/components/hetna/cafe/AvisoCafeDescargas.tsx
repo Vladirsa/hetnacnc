@@ -73,12 +73,16 @@ export function AvisoCafeDescargas({ origen = "herramienta", sinMenu = false }: 
     document.addEventListener("click", alClic, true)
 
     let reloj8: number | undefined
+    let relojAviso: number | undefined
     const alDescargar = (e: Event) => {
       // Confirmación visible (ronda 9: Kevin, Elena, Paola, Mariana no sabían si se bajó)
       const archivo = String((e as CustomEvent).detail?.archivo || "")
       const ext = (archivo.split(".").pop() || "").toUpperCase()
-      setAviso(ext && ext.length <= 6 && /^[A-Z0-9]+$/.test(ext) ? `Tu ${ext} se descargó` : "Tu archivo se descargó")
-      window.setTimeout(() => setAviso(""), 3500)
+      // Con el nombre del archivo y más tiempo en pantalla (ronda 12: Paola no lo alcanzó a ver)
+      const corto = archivo.length > 0 && archivo.length <= 48 && !archivo.includes("/") ? archivo : ""
+      setAviso(corto ? `Listo: ${corto} descargado` : ext && ext.length <= 6 && /^[A-Z0-9]+$/.test(ext) ? `Tu ${ext} se descargó` : "Tu archivo se descargó")
+      window.clearTimeout(relojAviso)
+      relojAviso = window.setTimeout(() => setAviso(""), 6000)
       descargasVisita++
       let visto = 0
       try {
@@ -103,6 +107,7 @@ export function AvisoCafeDescargas({ origen = "herramienta", sinMenu = false }: 
       document.removeEventListener("click", alClic, true)
       window.removeEventListener(EVENTO_DESCARGA, alDescargar)
       window.clearTimeout(reloj8)
+      window.clearTimeout(relojAviso)
     }
   }, [])
 

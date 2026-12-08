@@ -337,7 +337,7 @@ export function mandarAFabricar(
   nombre: string,
   contenido: string | ArrayBuffer,
   locale: string,
-  datos: { pieza: string; medidas?: string; material?: string; proceso?: string; cantidad?: string; nota?: string }
+  datos: { pieza: string; medidas?: string; material?: string; proceso?: string; cantidad?: string; nota?: string; texto?: string }
 ): boolean {
   let grande = false
   try {
@@ -363,6 +363,9 @@ export function mandarAFabricar(
   const proceso = datos.proceso === "Router CNC" ? "Corte CNC" : datos.proceso
   if (proceso) q.set("proceso", proceso)
   if (datos.cantidad) q.set("cantidad", datos.cantidad.slice(0, 60))
+  // Texto personalizado del diseño (nombres del adorno, letrero): la solicitud lo muestra (ronda 12, Ana)
+  const texto = (datos.texto || "").replace(/\s+/g, " ").trim()
+  if (texto) q.set("texto", texto.slice(0, 200))
   // descripción ya escrita (trabajo y precio aproximado que vio el cliente)
   if (datos.nota) q.set("nota", datos.nota.slice(0, 1500))
   avisarUso("fabricar") // ya pasó las revisiones de tamaño

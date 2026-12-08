@@ -306,7 +306,10 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
     // Los acabados elegidos viajan a la solicitud (los talleres que los hacen la reciben primero)
     const elegidos = formRef.current ? new FormData(formRef.current).getAll("acabados").map(String) : []
     const nombres = acabados.filter((a) => elegidos.includes(a.clave)).map((a) => a.nombre)
-    const nota = [nombres.length ? `Acabados: ${nombres.join(", ")}.` : "", conFactura ? "Necesito factura (CFDI)." : ""].filter(Boolean).join(" ")
+    // Ronda 12 (Raúl/Luis): desde router-cnc se perdían el estimado y la complejidad, y llegaba como "Corte CNC"
+    const complejidadTexto = servicio === "impresion_3d" ? "" : `Complejidad: ${complejidad === "calado" ? "calado / mucho detalle" : complejidad}.`
+    const estimadoTexto = vivo ? `Estimado HETNA de referencia: ${formatoMXN(vivo.total)} MXN con IVA.` : ""
+    const nota = [nombres.length ? `Acabados: ${nombres.join(", ")}.` : "", complejidadTexto, estimadoTexto, conFactura ? "Necesito factura (CFDI)." : ""].filter(Boolean).join(" ")
     if (nota) q.set("nota", nota)
     if (servicioSolicitud) q.set("servicio", servicioSolicitud)
     if (c?.medidas) q.set("medidas", c.medidas)
