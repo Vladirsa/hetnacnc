@@ -30,9 +30,9 @@ import {
 } from "@/lib/cotizador/estimador"
 import { LEYENDA_REFERENCIA, estimarLed, estimarMaquinado, metalDeNombre } from "@/lib/cotizador/referencias-dueno"
 import { useConfigPrecios } from "@/lib/cotizador/config-precios"
-import { conIva, cuConIva, precioParaMostrar } from "@/lib/cotizador/precio-mostrar"
+import { conIva, cuConIva, cuRangoConIva, precioConExtra, precioParaMostrar } from "@/lib/cotizador/precio-mostrar"
 import { MARGEN_TEXTO } from "@/lib/cotizador/hojas"
-import { cantidadesVolumen, comentarioEnIdioma, pzas, cantidadEnIdioma, piezaEnIdioma } from "@/lib/cotizador/solicitud-texto"
+import { cantidadesVolumen, comentarioEnIdioma, fraseArchivo, lineaEstimado, pzas, cantidadEnIdioma, piezaEnIdioma } from "@/lib/cotizador/solicitud-texto"
 import { useFormularioGuardado } from "@/lib/hetna/useFormularioGuardado"
 import { EMPRESA } from "@/lib/hetna/empresa"
 import { whatsappConTexto } from "@/lib/hetna/navegacion"
@@ -253,11 +253,21 @@ export function CotizadorCliente({ email, nombre, servicioInicial, antesDeEnviar
 
   const idioma = useIdioma()
   const esAcrilico = /acr[ií]lico/i.test(material?.nombre || "")
+  // Ronda 11 (Luis, Diego): con LED el número grande y el c/u ya incluyen el LED
+  const ledActivo = conLed && esAcrilico && rangoLed ? rangoLed : null
+  const vistaTotal = est?.ok ? precioConExtra(est, ledActivo, cantidad) : null
+  const vistaLed = ledActivo ? precioParaMostrar(ledActivo, cantidad) : null
+  const cuMaq = rangoMaq ? cuRangoConIva(rangoMaq.min, rangoMaq.max, cantidad) : null
+  const resumenEstimado = vistaTotal
+    ? `≈ ${pesos(vistaTotal.totalConIva)} ${idioma === "en" ? "MXN with VAT" : "MXN con IVA"} (≈ ${pesos(vistaTotal.cuConIva)} ${idioma === "en" ? "each" : "c/u"})${ledActivo ? (idioma === "en" ? ", LED included" : ", con LED") : ""}`
+    : undefined
   const textoWhatsApp = est?.ok
     ? `Hola HETNA, tengo una duda sobre este estimado: ${pzas(cantidad)} de ${material.nombre} en ${srv.nombre}${medidasTexto ? `, ${medidasTexto}` : ""}, ${pesos(est.min)} – ${pesos(est.max)} MXN sin IVA.`
     : `Hola HETNA, quiero cotizar maquinado CNC (fresado de metal)${medidasTexto ? ` de ${medidasTexto}` : ""}, ${pzas(cantidad)}.`
-  const descripcionMaquinado = `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"} de maquinado CNC (fresado de metal).${medidasTexto ? ` Medidas: ${medidasTexto}.` : ""} ${archivo ? "El archivo va adjunto." : "Sin archivo por ahora; las medidas van arriba."} ${metalMaq ? `Material: ${metalMaq}.` : "Material: lo indico en el campo Material."}${rangoMaq ? ` Referencia HETNA: ${pesos(rangoMaq.min)} – ${pesos(rangoMaq.max)} MXN sin IVA; el taller da el precio final.` : ""}`
-  const descripcionSolicitud = est?.ok
+  const descripcionMaquinado = `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"} de maquinado CNC (fresado de metal).${medidasTexto ? ` Medidas: ${medidasTexto}.` : ""} ${fraseArchivo(!!archivo)} ${metalMaq ? `Material: ${metalMaq}.` : "Material: lo indico en el campo Material."}${rangoMaq ? ` Referencia HETNA: ${pesos(conIva(rangoMaq.min))} – ${pesos(conIva(rangoMaq.max))} MXN con IVA; el taller da el precio final.` : ""}`
+  const descripcionSolicitud = est?.ok && vistaTotal
+    ? `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"} de ${material.nombre} en ${srv.nombre}${acabado ? `, acabado: ${ACABADOS.find((a) => a.clave === acabado)?.nombre.toLowerCase()}` : ""}.${ledActivo ? " Letrero con iluminación LED (tira por el contorno, fuente y armado)." : ""} ${geoTexto ? `Medidas: ${geoTexto}. ` : ""}${lineaEstimado(vistaTotal, pesos, vistaLed)} ${fraseArchivo(!!archivo)}`
+    : ""
     ? `${cantidad} ${cantidad === 1 ? "pieza" : "piezas"} de ${material.nombre} en ${srv.nombre}${acabado ? `, acabado: ${ACABADOS.find((a) => a.clave === acabado)?.nombre.toLowerCase()}` : ""}.${conLed && esAcrilico ? " Letrero con iluminación LED (tira por el contorno, fuente y armado)." : ""} ${geoTexto ? `Medidas: ${geoTexto}. ` : ""}Estimado HETNA de referencia: ${pesos(est.min)} – ${pesos(est.max)} MXN en total, sin IVA (${pesos(est.precioPieza)} por pieza sin IVA). ${archivo ? "El archivo va adjunto." : "Sin archivo por ahora; las medidas van arriba."}${conLed && esAcrilico && rangoLed ? ` LED de referencia: ${pesos(rangoLed.min)} – ${pesos(rangoLed.max)} MXN sin IVA por ${cantidad === 1 ? "la pieza" : `las ${cantidad} piezas`}. Total aproximado corte + LED: ${pesos(est.min + rangoLed.min)} – ${pesos(est.max + rangoLed.max)} MXN sin IVA (${pesos((est.min + rangoLed.min) * 1.16)} – ${pesos((est.max + rangoLed.max) * 1.16)} con IVA).` : ""}`
     : ""
 
@@ -399,7 +409,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial, antesDeEnviar
                 <p className="text-[26px] font-extrabold leading-none text-[#142033]">{pesos(rangoMaq.min)} – {pesos(rangoMaq.max)} <span className="text-[13px] font-bold text-[#6B675C]">MXN</span></p><PrecioUsd mxn={rangoMaq.min} hasta={rangoMaq.max} />
                 <p className="mt-1 text-sm text-[#40403A]"><T>por</T> {cantidad} <Tr>{cantidad === 1 ? "pieza" : "piezas"}</Tr> <T>· material, fresado y preparación · sin IVA ni envío</T></p>
                 {/* Ronda 10: c/u y con IVA, igual que el router */}
-                <p className="mt-1 text-sm font-semibold text-[#142033]" data-testid="maq-con-iva"><T>Con IVA:</T> {pesos(conIva(rangoMaq.min))} – {pesos(conIva(rangoMaq.max))} · ≈ {pesos(cuConIva((rangoMaq.min + rangoMaq.max) / 2, cantidad))} <T>c/u con IVA</T></p>
+                <p className="mt-1 text-sm font-semibold text-[#142033]" data-testid="maq-con-iva"><T>Con IVA:</T> {pesos(conIva(rangoMaq.min))} – {pesos(conIva(rangoMaq.max))} · {cuMaq && cuMaq.ancho ? <>{pesos(cuMaq.min)} – {pesos(cuMaq.max)}</> : <>≈ {pesos(cuMaq!.centro)}</>} <T>c/u con IVA</T></p>
                 <p className="mt-1 text-xs text-[#40403A]"><b><T>Qué mueve el rango:</T></b> <T>la tolerancia (±0.1 mm cuesta más que ±0.5 mm), cuántas operaciones lleva (caras, barrenos, roscas, cajas) y el metal. Con tu plano el taller da el precio exacto.</T></p>
                 <p className="mt-1 text-xs text-[#6B675C]"><T>{LEYENDA_REFERENCIA}</T></p>
               </div>
@@ -423,7 +433,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial, antesDeEnviar
               <span className="text-[#6B675C]"><T>Tira LED por el contorno, fuente y armado. Va aparte del corte y en tu solicitud.</T></span>
               {rangoLed && (
                 <span className="mt-1 block font-semibold text-[#142033]" data-testid="rango-led">
-                  <T>LED:</T> {pesos(rangoLed.min)} – {pesos(rangoLed.max)} MXN <T>por</T> {cantidad === 1 ? <T>la pieza</T> : <><T>las</T> {cantidad} <T>piezas</T></>} <PrecioUsd mxn={rangoLed.min} hasta={rangoLed.max} enLinea /> <span className="font-normal text-[#6B675C]"><T>sin IVA. {LEYENDA_REFERENCIA}</T></span>
+                  <T>LED:</T> {pesos(conIva(rangoLed.min))} – {pesos(conIva(rangoLed.max))} MXN <T>con IVA por</T> {cantidad === 1 ? <T>la pieza</T> : <><T>las</T> {cantidad} <T>piezas</T></>} <PrecioUsd mxn={conIva(rangoLed.min)} hasta={conIva(rangoLed.max)} enLinea /> <span className="font-normal text-[#6B675C]"><T>Ya va sumado al total de abajo. {LEYENDA_REFERENCIA}</T></span>
                 </span>
               )}
             </span>
@@ -451,13 +461,13 @@ export function CotizadorCliente({ email, nombre, servicioInicial, antesDeEnviar
               <div>
                 {/* Ronda 10: la misma regla que /cotizar/router-cnc (lib/cotizador/precio-mostrar.ts):
                     número principal = punto medio con IVA, junto al c/u con IVA; el rango, secundario */}
-                <p className="text-[30px] font-extrabold leading-none text-[#142033]" data-testid="total-con-iva">≈ {pesos(vista!.totalConIva)} <span className="text-[14px] font-bold text-[#6B675C]">MXN <T>con IVA</T></span></p><PrecioUsd mxn={vista!.totalConIva} />
+                <p className="text-[30px] font-extrabold leading-none text-[#142033]" data-testid="total-con-iva">≈ {pesos(vistaTotal!.totalConIva)} <span className="text-[14px] font-bold text-[#6B675C]">MXN <T>con IVA</T>{ledActivo ? <> · <T>con LED</T></> : null}</span></p><PrecioUsd mxn={vistaTotal!.totalConIva} />
                 <p className="mt-1 text-sm text-[#40403A]" data-testid="cu-con-iva">
-                  <b><T>Total por</T> {cantidad} <Tr>{cantidad === 1 ? "pieza" : "piezas"}</Tr></b> · ≈ {pesos(vista!.cuConIva)} <T>c/u con IVA · sin envío</T> <PrecioUsd mxn={vista!.cuConIva} enLinea />
+                  <b><T>Total por</T> {cantidad} <Tr>{cantidad === 1 ? "pieza" : "piezas"}</Tr></b> · ≈ {pesos(vistaTotal!.cuConIva)} <T>c/u con IVA · sin envío</T> <PrecioUsd mxn={vistaTotal!.cuConIva} enLinea />
                 </p>
-                <p className="mt-0.5 text-sm text-[#40403A]"><T>Puede variar entre</T> {pesos(vista!.minConIva)} <T>y</T> {pesos(vista!.maxConIva)} <T>con IVA según el taller</T> <span className="text-[#6B675C]">({pesos(est.min)} – {pesos(est.max)} <T>sin IVA</T>)</span></p>
-                {conLed && esAcrilico && rangoLed && (
-                  <p className="mt-1 text-sm font-bold text-[#142033]" data-testid="total-led"><T>Total con LED, con IVA:</T> {pesos(conIva(est.min + rangoLed.min))} – {pesos(conIva(est.max + rangoLed.max))} <PrecioUsd mxn={conIva(est.min + rangoLed.min)} hasta={conIva(est.max + rangoLed.max)} enLinea /> <span className="font-normal text-[#6B675C]"><T>(referencia)</T></span></p>
+                <p className="mt-0.5 text-sm text-[#40403A]"><T>Puede variar entre</T> {pesos(vistaTotal!.minConIva)} <T>y</T> {pesos(vistaTotal!.maxConIva)} <T>con IVA según el taller</T></p>
+                {ledActivo && vistaLed && vista && (
+                  <p className="mt-1 text-sm text-[#40403A]" data-testid="total-led"><T>Desglose con IVA:</T> <T>corte</T> ≈ {pesos(vista.totalConIva)} + <T>LED</T> ≈ {pesos(vistaLed.totalConIva)} <span className="text-[#6B675C]">(<T>LED de</T> {pesos(vistaLed.minConIva)} <T>a</T> {pesos(vistaLed.maxConIva)}, <T>según tamaño de fuente y armado</T>)</span></p>
                 )}
               </div>
               <div className="text-right text-sm text-[#40403A]">
@@ -536,6 +546,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial, antesDeEnviar
               cantidad: cantidadEnIdioma(cantidad, idioma === "en"),
               descripcion: comentarioEnIdioma(descripcionMaquinado, idioma === "en"),
             }}
+            resumenEstimado={rangoMaq ? `${pesos(conIva(rangoMaq.min))} – ${pesos(conIva(rangoMaq.max))} ${idioma === "en" ? "MXN with VAT" : "MXN con IVA"}` : undefined}
           />
         </div>
       )}
@@ -562,6 +573,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial, antesDeEnviar
               descripcion: comentarioEnIdioma(descripcionSolicitud, idioma === "en"),
               acabado: ACABADO_SOLICITUD[acabado],
             }}
+            resumenEstimado={resumenEstimado}
           />
           {(email || nombre) && <p className="text-xs text-[#6B675C]"><T>Sesión de</T> {nombre || email}<T>: la solicitud quedará en Mis solicitudes de fabricación.</T></p>}
         </div>

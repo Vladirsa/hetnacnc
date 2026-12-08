@@ -294,12 +294,13 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
           cantidad: Math.max(1, Math.round(Number(fd.get("cantidad")) || 1)),
         }
       : null
+    const cantidadTexto = (n: number) => (locale === "us" ? (n === 1 ? "1 part" : n + " parts") : n === 1 ? "1 pieza" : n + " piezas")
     const c = vivoCapturado || capturado.current
     const pieza = c ? `${c.cantidad} ${c.cantidad === 1 ? "pieza" : "piezas"} en ${tituloServicio}` : tituloServicio
     const f = archivoRef.current
     if (f) {
       const datos = await f.arrayBuffer().catch(() => null)
-      if (datos && mandarAFabricar(f.name, datos, locale, { pieza, medidas: c?.medidas, material: c?.material, proceso: servicioSolicitud })) return
+      if (datos && mandarAFabricar(f.name, datos, locale, { pieza, medidas: c?.medidas, material: c?.material, proceso: servicioSolicitud, cantidad: c ? cantidadTexto(c.cantidad) : undefined })) return
     }
     const q = new URLSearchParams({ desde: "cotizador", pieza })
     // Los acabados elegidos viajan a la solicitud (los talleres que los hacen la reciben primero)
@@ -309,6 +310,8 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
     if (nota) q.set("nota", nota)
     if (servicioSolicitud) q.set("servicio", servicioSolicitud)
     if (c?.medidas) q.set("medidas", c.medidas)
+    // Ronda 11 (Fernando): coticé 4 piezas y la solicitud decía "1 pieza"
+    if (c?.cantidad) q.set("cantidad", cantidadTexto(c.cantidad))
     if (c?.material) q.set("material", c.material)
     window.location.href = `/${locale}/cotizar?${q.toString()}`
   }

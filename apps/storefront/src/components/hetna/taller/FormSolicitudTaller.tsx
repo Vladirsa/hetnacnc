@@ -41,7 +41,7 @@ import { SERVICIOS_SOLICITUD } from "@/lib/trabajos/servicios"
 import { claveDe } from "@/lib/hetna/formulario-guardado"
 import { estimar, materialesPara, pesos, piezaDeGeo, tipoDeServicio } from "@/lib/cotizador/estimador"
 import { useConfigPrecios } from "@/lib/cotizador/config-precios"
-import { REGIMENES_FISCALES, USOS_CFDI, descripcionConProceso, textoFactura } from "@/lib/cotizador/solicitud-texto"
+import { REGIMENES_FISCALES, USOS_CFDI, descripcionConProceso, opcionArchivoInicial, textoFactura } from "@/lib/cotizador/solicitud-texto"
 import { useFormularioDomGuardado, useFormularioGuardado } from "@/lib/hetna/useFormularioGuardado"
 
 // "Corte láser de fibra" (metal) va junto a "Corte láser"; el backend lo guarda como texto
@@ -85,6 +85,12 @@ type Pendiente = {
 
 // Datos que llegan ya llenos desde una herramienta de Diseñar (botón
 // "Fabrícamelo"): el archivo generado se sube solo y los campos vienen puestos.
+/** "MDF 6 mm" → 6: el mismo grueso con que el generador revisó el archivo (ronda 11, Paola). */
+const espesorDeMaterial = (m?: string) => {
+  const x = /(\d+(?:\.\d+)?)\s*mm/i.exec(m || "")
+  return x ? Number(x[1]) : undefined
+}
+
 export type Prellenado = {
   pieza: string // nombre de la pieza, p. ej. "Caja con bisagras de armario"
   medidas?: string
@@ -151,7 +157,10 @@ export default function FormSolicitudTaller({
   prellenado,
   alEnviar,
   etiquetaServicio,
+  resumenEstimado,
 }: {
+  /** Ronda 11: "≈ $X con IVA (≈ $Y c/u)" que se repite junto al botón final. */
+  resumenEstimado?: string
   /** Cómo se ve el servicio en el resumen cuando el valor de la lista es más general (láser de fibra → "Corte láser"). */
   etiquetaServicio?: string
   taller?: string
@@ -199,11 +208,8 @@ export default function FormSolicitudTaller({
   // resume en una línea con "Cambiar" en vez de volver a preguntarlo
   const [verTipos, setVerTipos] = useState(!necesidadPuesta)
   // Un estimado sin archivo (archivos: []) no es "archivo profesional": que el cliente elija
-  const [tieneArchivo, setTieneArchivo] = useState<string>(
-    prellenado && !(prellenado.archivos && !prellenado.archivos.length && !prellenado.archivo)
-      ? "Tengo archivo profesional"
-      : prellenado?.medidas ? "Sólo tengo medidas" : ""
-  )
+  // Ronda 11 (Fernando, Beto): sin archivo real ya no marca "archivo profesional"
+  const [tieneArchivo, setTieneArchivo] = useState<string>(opcionArchivoInicial(prellenado))
   // Solicitud corta: ya trae estimado, herramienta o servicio. Lo opcional
   // (privacidad, acuerdo de confidencialidad, redes, licitación, cuenta) se pliega.
   const corta = Boolean(prellenado || servicioInicial || necesidadInicial)
@@ -421,7 +427,7 @@ export default function FormSolicitudTaller({
                   (g.perforaciones ? ` · ${g.perforaciones} perforaciones` : "")
             // La revisión automática del archivo viaja con las medidas: así el
             // taller ve de una vez si el archivo trae contornos abiertos, textos...
-            const malos = rev.puntosRevision(g, { proceso: rev.procesoDe(procesoElegido()) }).filter((p) => p.nivel !== "ok")
+            const malos = rev.puntosRevision(g, { proceso: rev.procesoDe(procesoElegido()), espesor_mm: espesorDeMaterial(prellenado?.material), textosDeAnotacion: prellenado?.desde === "cajas" }).filter((p) => p.nivel !== "ok")
             const conRevision = malos.length ? `${texto} · revisión: ${rev.resumenRevision(malos)}` : `${texto} · archivo revisado sin problemas`
             // (antes llamaba a un `poner` que aquí no existe: el error se tragaba en el
             // catch y nunca salían las medidas ni el estimado del archivo; ronda 10)
@@ -596,17 +602,21 @@ export default function FormSolicitudTaller({
         if (!cad || srv === "impresora_3d" || srv === "router_3d") return null
         const mats = materialesPara(srv)
         const nom = (prellenado.material || "").toLowerCase()
-        const mat = mats.find((m) => nom && m.nombre.toLowerCase().includes(nom.split(" ")[0]) && (!m.espesor || nom.includes(String(m.espesor)))) || mats.find((m) => nom && m.nombre.toLowerCase().includes(nom.split(" ")[0])) || mats[0]
-        if (!mat) return null
+        const mat = mats.find((m) => nom && m.nombre.toLowerCase().includes(nom.split(" ")[0]) && (!m.espesor || nom.includes(String(m.espesor)))) || mats.find((m) => nom && m.nombre.toLowerCase().includes(nom.split(" ")[0]))
+        // Sin material reconocido no afirmamos "MDF 3 mm" (ronda 11, Paola): se calcula con el
+        // primero de la lista y se dice que es sólo de referencia.
+        const supuesto = !mat
+        const matUsado = mat || mats[0]
+        if (!matUsado) return null
         const nPiezas = Math.max(1, leerCantidad(prellenado.cantidad || "1") || 1)
-        const e = estimar({ servicio: srv, pieza: piezaDeGeo(cad, prellenado.pieza || "Pieza"), material: mat, cantidad: nPiezas, cfg: cfgPrecios })
+        const e = estimar({ servicio: srv, pieza: piezaDeGeo(cad, prellenado.pieza || "Pieza"), material: matUsado, cantidad: nPiezas, cfg: cfgPrecios })
         if (!e.ok) return null
         return (
           <div className="rounded-xl border-2 border-[#142033] bg-[#F8F7F2] px-4 py-3 text-sm text-[#142033]" data-testid="rango-archivo">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#6B675C]"><T>Estimado HETNA · referencia, no es precio final</T></p>
             <p className="mt-1 text-[20px] font-extrabold">{pesos(e.min * 1.16)} – {pesos(e.max * 1.16)} <span className="text-xs font-bold text-[#6B675C]">MXN <T>con IVA</T></span></p>
             {nPiezas > 1 && <p className="text-xs font-semibold text-[#142033]"><T>Total por</T> {nPiezas} · ≈ {pesos((e.min * 1.16) / nPiezas)} – {pesos((e.max * 1.16) / nPiezas)} <T>c/u con IVA</T></p>}
-            <p className="text-xs text-[#40403A]"><T>Con</T> <T>{mat.nombre}</T> · {pesos(e.min)} – {pesos(e.max)} <T>sin IVA. Los talleres te mandan su precio real.</T></p>
+            <p className="text-xs text-[#40403A]"><T>{supuesto ? "Calculado como" : "Con"}</T> <T>{matUsado.nombre}</T>{supuesto && <T> (aún no eliges material: el tuyo puede cambiar el precio)</T>} · {pesos(e.min)} – {pesos(e.max)} <T>sin IVA. Los talleres te mandan su precio real.</T></p>
           </div>
         )
       })()}
@@ -776,7 +786,7 @@ export default function FormSolicitudTaller({
                         <VisorCad geo={a.cad} alto={240} />
                         <p className="mt-1 text-xs text-[#6B675C]"><T>Revisa que sea la pieza correcta: así la verá el taller al cotizar.</T></p>
                         <div className="mt-2">
-                          <RevisionArchivo geo={a.cad} proceso={procesoDe(procesoElegido())} />
+                          <RevisionArchivo geo={a.cad} proceso={procesoDe(procesoElegido())} espesor_mm={espesorDeMaterial(prellenado?.material)} textosDeAnotacion={prellenado?.desde === "cajas"} />
                         </div>
                       </div>
                     )}
@@ -813,7 +823,7 @@ export default function FormSolicitudTaller({
                 prellenado?.descripcion
                   ? prellenado.descripcion
                   : prellenado
-                  ? `Pieza diseñada con las herramientas de HETNA: ${prellenado.pieza}${prellenado.medidas ? `, ${prellenado.medidas}` : ""}${prellenado.material ? `, en ${prellenado.material}` : ""}. El archivo de corte va adjunto; sólo necesito que la corten.`
+                  ? `Pieza diseñada con las herramientas de HETNA: ${prellenado.pieza}${prellenado.medidas ? `, ${prellenado.medidas}` : ""}${prellenado.material ? `, en ${prellenado.material}` : ""}.${prellenado.archivos?.length || prellenado.archivo ? " El archivo de corte va adjunto; sólo necesito que la corten." : ""}`
                   : descripcionInicial
                   ? `Busco: ${descripcionInicial.slice(0, 200)}. `
                   : undefined
@@ -1098,6 +1108,12 @@ export default function FormSolicitudTaller({
         </fieldset>
       )}
 
+      {/* Ronda 11 (Beto, Raúl): el estimado se repite junto al botón final */}
+      {resumenEstimado && (
+        <p className="m-0 rounded-xl border border-[#142033] bg-white px-3 py-2 text-[14px] font-semibold text-[#142033]" data-testid="resumen-estimado">
+          <T>Tu estimado:</T> {resumenEstimado}
+        </p>
+      )}
       {/* Ronda 10: a quién llega, junto al botón (antes sólo en la lista de talleres) */}
       <p className="m-0 rounded-xl bg-[#F3F1EA] px-3 py-2 text-[13px] text-[#40403A]" data-testid="se-enviara-a">
         <b className="text-[#142033]"><T>Se enviará a:</T></b>{" "}

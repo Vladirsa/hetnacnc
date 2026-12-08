@@ -27,3 +27,30 @@ export function precioParaMostrar(r: { min: number; max: number; total?: number 
     maxConIva: conIva(Math.max(r.max, centro)),
   }
 }
+
+/**
+ * Ronda 11 (Luis, Diego): con LED el número grande seguía siendo sólo el corte.
+ * Suma un extra (LED u otro rango de referencia, sin IVA) al estimado y da lo
+ * mismo que precioParaMostrar: total, c/u y rango, todo con IVA.
+ */
+export function precioConExtra(
+  est: { min: number; max: number; total?: number },
+  extra: { min: number; max: number } | null | undefined,
+  cantidad: number
+) {
+  const centro = est.total != null && est.total > 0 ? est.total : puntoMedio(est.min, est.max)
+  if (!extra) return precioParaMostrar({ min: est.min, max: est.max, total: centro }, cantidad)
+  return precioParaMostrar({ min: est.min + extra.min, max: est.max + extra.max, total: centro + puntoMedio(extra.min, extra.max) }, cantidad)
+}
+
+/**
+ * Ronda 11 (Raúl): un solo "≈ $199 c/u" para un rango de $114–$283 parecía
+ * precio firme. Si el rango es ancho (el máximo pasa de 1.5× el mínimo) se
+ * muestra el c/u como rango; si no, el punto medio.
+ */
+export function cuRangoConIva(minSinIva: number, maxSinIva: number, cantidad: number) {
+  const q = Math.max(1, Math.round(cantidad || 1))
+  const min = cuConIva(minSinIva, q)
+  const max = cuConIva(maxSinIva, q)
+  return { min, max, centro: cuConIva(puntoMedio(minSinIva, maxSinIva), q), ancho: minSinIva > 0 && maxSinIva / minSinIva > 1.5 }
+}
