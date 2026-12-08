@@ -15,9 +15,9 @@ export const revalidate = 3600
 
 const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/talleres/directorio" },
-  title: "Directorio de talleres y proveedores CNC en México",
+  title: { absolute: "Talleres CNC en México: directorio de maquinado y láser" },
   description:
-    "Talleres de maquinado, corte láser, router y plasma CNC, proveedores e instructores de todo México. Pide cotización y recibe propuestas de la red HETNA.",
+    "Encuentra un taller CNC cerca de ti: maquinado, corte láser, router y plasma, además de proveedores e instructores en todo México. Pide cotización gratis y compara propuestas.",
 }
 
 const TIPOS: TipoDirectorio[] = ["taller", "proveedor", "instructor"]

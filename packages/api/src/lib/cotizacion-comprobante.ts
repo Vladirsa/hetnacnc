@@ -170,7 +170,7 @@ export async function resolverComprobante(pagoId: string, firma: string, accion:
   if (!Array.isArray(cambiados) || !cambiados.length) return { estado: "approved", ya: true }
   await trasPago(
     c,
-    { monto, recienAprobado: true, pagador: p.detalle?.nombre || null, nombre: p.detalle?.nombre || null, dondeLlega: "Lo confirmaste tú: el depósito llegó a tu cuenta." },
+    { monto, recienAprobado: true, pagador: p.detalle?.nombre || null, nombre: p.detalle?.nombre || null, dondeLlega: "Lo confirmaste tú: el depósito llegó a tu cuenta.", pagoId: pagoId, metodo: "transferencia" },
     logger
   )
   return { estado: "approved", monto }
