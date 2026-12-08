@@ -92,7 +92,7 @@ export async function POST(req: Request) {
     if (!Number.isFinite(espesorOps) || espesorOps <= 0 || espesorOps > 200) {
       return fallo("entrada_invalida", "El espesor del material no es válido.", "Captúralo en milímetros, entre 0.5 y 200.")
     }
-    return conOperaciones(archivo, { ...config, material, espesor: espesorOps }, descargar)
+    return conOperaciones(archivo, { ...config, material, espesor: espesorOps }, descargar, ingles)
   }
 
   const diametro = Number(form.get("diametro"))
@@ -146,7 +146,7 @@ async function entregar(gcode: string, plan: unknown, descargar: boolean, sim?: 
   return NextResponse.json({ ok: true, plan, gcode })
 }
 
-async function conOperaciones(archivo: Blob, config: Record<string, unknown>, descargar: boolean) {
+async function conOperaciones(archivo: Blob, config: Record<string, unknown>, descargar: boolean, ingles = false) {
   const carpeta = await mkdtemp(path.join(tmpdir(), "hetna-cam-"))
   const entrada = path.join(carpeta, "pieza.dxf")
   const salida = path.join(carpeta, "pieza.nc")
