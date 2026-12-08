@@ -325,6 +325,10 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
     if (q.get("outside") === "0") setMedidas("interiores")
     else if (q.get("outside") === "1") setMedidas("exteriores")
   }, [])
+  const [maquina, setMaquina] = useState<keyof typeof MAQUINAS>("laser")
+  const [kerf, setKerf] = useState<string>(MAQUINAS.laser.kerf)
+  const [fresa, setFresa] = useState("3.175") // 1/8" en mm, fresa común para madera
+  const [medidas, setMedidas] = useState<"exteriores" | "interiores">("exteriores")
   // La caja que el usuario está armando queda en la liga (sin recargar): al ir
   // a Fabrícamelo y volver con "atrás", la caja sigue igual (ronda 10, Mariana).
   // Mismas claves que se leen arriba; sólo en mm, que es lo que se lee.
@@ -347,10 +351,6 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
     }, 400)
     return () => window.clearTimeout(t)
   }, [tipo, ancho, fondo, alto, espesor, medidas, unidad])
-  const [maquina, setMaquina] = useState<keyof typeof MAQUINAS>("laser")
-  const [kerf, setKerf] = useState<string>(MAQUINAS.laser.kerf)
-  const [fresa, setFresa] = useState("3.175") // 1/8" en mm, fresa común para madera
-  const [medidas, setMedidas] = useState<"exteriores" | "interiores">("exteriores")
   // Lo capturado se conserva al recargar, al volver con «Atrás» y al regresar
   // tras crear la cuenta (ronda 5: Kevin perdía las medidas de su caja)
   useCamposGuardados(`gen:caja:${tipoInicial || "cerrada"}`, {
