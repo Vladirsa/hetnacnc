@@ -59,3 +59,21 @@ describe("comentarioEnIdioma", () => {
     expect(comentarioEnIdioma("1 pieza de maquinado CNC (fresado de metal). El archivo va adjunto.", true)).toBe("1 part of CNC machining (metal milling). The file is attached.")
   })
 })
+
+// Ronda 10 (Luis): acrílico 6 mm en láser CO₂, 3 piezas, pulido y LED
+test("caso Luis: pulido existe en la solicitud y el LED dice para cuántas piezas", async () => {
+  const { ACABADOS } = await import("@/lib/fabricacion/opciones")
+  assert.ok((ACABADOS as readonly string[]).includes("Pulido"))
+  const luis = "3 piezas de Acrílico 6 mm en Corte láser, acabado: pulido (acrílico / metal). Letrero con iluminación LED (tira por el contorno, fuente y armado). LED de referencia: $1,000 – $2,000 MXN sin IVA por las 3 piezas."
+  const en = comentarioEnIdioma(luis, true)
+  assert.ok(en.includes("finish: polishing (acrylic / metal)"), en)
+  assert.ok(en.includes("Illuminated LED sign"), en)
+  assert.ok(en.includes("MXN before VAT for the 3 parts."), en)
+})
+
+test("campos prellenados en inglés para /us", async () => {
+  const { cantidadEnIdioma, piezaEnIdioma } = await import("./solicitud-texto")
+  assert.equal(cantidadEnIdioma(1, true), "1 part")
+  assert.equal(cantidadEnIdioma(3, false), "3 piezas")
+  assert.equal(piezaEnIdioma("Pieza a la medida", true), "Custom part")
+})

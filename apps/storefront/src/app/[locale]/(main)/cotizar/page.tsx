@@ -171,7 +171,9 @@ export default async function CotizarPage({
 
           <aside className="grid content-start gap-4">
             <EjemploCotizacion />
-            <div className={t || prellenado || soloSolicitud ? "hidden lg:block" : ""}>
+            {/* Ronda 10: en el celular la lista salía dos veces (aquí y antes del botón
+                final). En el celular va sólo antes del botón final. */}
+            <div className="hidden lg:block">
               <TalleresCerca talleres={talleres.filter((x) => x.handle !== t?.handle)} proceso={proceso || servicio} query={query} />
             </div>
             <LocalizedClientLink

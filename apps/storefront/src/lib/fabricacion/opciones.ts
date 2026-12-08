@@ -26,6 +26,8 @@ export const TIENE_ARCHIVO = [
 export const ACABADOS = [
   "Sin acabado (tal como sale de la máquina)",
   "Lijado",
+  // Ronda 10 (Luis): acrílico pulido llegaba sin acabado porque no estaba en la lista
+  "Pulido",
   "Pintura o barniz",
   "Pintura electrostática",
   "Anodizado / galvanizado",

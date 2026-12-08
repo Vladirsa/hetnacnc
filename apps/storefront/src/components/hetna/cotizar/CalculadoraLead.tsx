@@ -23,6 +23,7 @@ import { mandarAFabricar } from "@/lib/generador/aCotizador"
 import { EMPRESA } from "@/lib/hetna/empresa"
 import { PLAZO_PRIMERA_RESPUESTA } from "@/lib/hetna/promesas"
 import { whatsappConTexto } from "@/lib/hetna/navegacion"
+import { conIva, cuConIva } from "@/lib/cotizador/precio-mostrar"
 
 type Props = {
   servicio: CotizarLeadInput["servicio"]
@@ -69,6 +70,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
   // material, medidas, opción o cantidad. No pide correo.
   const formRef = useRef<HTMLFormElement>(null)
   const [vivo, setVivo] = useState<PrecioEnVivo | null>(null)
+  const [cantidadVivo, setCantidadVivo] = useState(1)
   // Acomodo en hoja de 1.22 × 2.44 m (estrategia 3.2): láser, router y plasma
   const [hojas, setHojas] = useState("")
   const [acomodo, setAcomodo] = useState<{ pzL: number; pzA: number; matL?: number; matA?: number; sep: number; orilla: number } | null>(null)
@@ -125,6 +127,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
       if (mio !== turno.current) return // llegó una respuesta vieja
       setCalculandoVivo(false)
       setVivo(r)
+      setCantidadVivo(Math.max(1, Math.round(cantidad)))
       // "Caben N por hoja" con la hoja del material que usó el precio (melamina,
       // acrílico y tablas de madera no miden 1.22 × 2.44): así cuadra con la
       // línea "Material" del desglose.
@@ -281,7 +284,17 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
   // subió) el archivo ya puestos. Sin archivo, o si es muy grande para pasarlo
   // así, se abre la solicitud con los datos y el cliente lo sube ahí.
   const pedirFormal = async () => {
-    const c = capturado.current
+    // Ronda 10: sin haber mandado el correo, `capturado` estaba vacío y la
+    // solicitud se abría sin medidas ni material. Se leen del formulario.
+    const fd = formRef.current ? new FormData(formRef.current) : null
+    const vivoCapturado = fd && fd.get("ancho") && fd.get("largo")
+      ? {
+          material: String(fd.get("material") || ""),
+          medidas: `${fd.get("ancho")} × ${fd.get("largo")}${pideAlto && fd.get("alto") ? ` × ${fd.get("alto")}` : ""} mm`,
+          cantidad: Math.max(1, Math.round(Number(fd.get("cantidad")) || 1)),
+        }
+      : null
+    const c = vivoCapturado || capturado.current
     const pieza = c ? `${c.cantidad} ${c.cantidad === 1 ? "pieza" : "piezas"} en ${tituloServicio}` : tituloServicio
     const f = archivoRef.current
     if (f) {
@@ -470,7 +483,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
         </fieldset>
       )}
 
-      <PanelPrecioVivo p={vivo} calculando={calculandoVivo} hojas={hojas} acomodo={acomodo} />
+      <PanelPrecioVivo p={vivo} calculando={calculandoVivo} hojas={hojas} acomodo={acomodo} cantidad={cantidadVivo} onPedir={servicioSolicitud ? pedirFormal : undefined} />
 
       <label className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
         <T>¿Lo necesitas seguido? Piezas al mes aprox. (opcional)</T>
@@ -532,8 +545,10 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
 }
 
 /** Precio que cambia en vivo: rango, cómo se calculó y precio por volumen. */
-function PanelPrecioVivo({ p, calculando, hojas, acomodo }: { p: PrecioEnVivo | null; calculando: boolean; hojas?: string; acomodo?: { pzL: number; pzA: number; matL?: number; matA?: number; sep: number; orilla: number } | null }) {
+function PanelPrecioVivo({ p, calculando, hojas, acomodo, cantidad = 1, onPedir }: { p: PrecioEnVivo | null; calculando: boolean; hojas?: string; acomodo?: { pzL: number; pzA: number; matL?: number; matA?: number; sep: number; orilla: number } | null; cantidad?: number; onPedir?: () => void }) {
   if (!p) return null
+  // Regla única (lib/cotizador/precio-mostrar.ts): total con IVA y c/u con IVA
+  const cu = cuConIva(p.recomendado, cantidad)
   const pesos = (n: number) => n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: n < 100 ? 2 : 0 })
   // Ronda 8 (Fernando): el material salía dos veces (línea del desglose y
   // recuadro de acomodo). Si hay recuadro, la línea del desglose se quita y su
@@ -549,6 +564,11 @@ function PanelPrecioVivo({ p, calculando, hojas, acomodo }: { p: PrecioEnVivo | 
         <p className={`m-0 text-[28px] font-extrabold leading-tight ${calculando ? "text-[#9A978E]" : "text-[#1B1B18]"}`}>
           {calculando ? "…" : pesos(p.total)} <span className="text-[13px] font-semibold text-[#6B6A63]">MXN <T>con IVA</T></span>
         </p>
+        {!calculando && (
+          <p className="m-0 text-[14px] font-semibold text-[#1B1B18]" data-testid="cu-con-iva">
+            ≈ {pesos(cu)} <T>c/u con IVA</T> <PrecioUsd mxn={cu} enLinea /> · {cantidad} <T>{cantidad === 1 ? "pieza" : "piezas"}</T>
+          </p>
+        )}
         {!calculando && <PrecioUsd mxn={p.total} />}
         <p className="m-0 text-[12.5px] text-[#6B6A63]">
           <T>Son</T> {pesos(p.recomendado)} <T>+ IVA</T> {pesos(p.iva)}. <T>Puede variar entre</T> {pesos(p.minimo * (p.total / p.recomendado))} <T>y</T> {pesos(p.maximo * (p.total / p.recomendado))} <T>con IVA según el taller.</T>
@@ -595,15 +615,20 @@ function PanelPrecioVivo({ p, calculando, hojas, acomodo }: { p: PrecioEnVivo | 
           <table className="mt-1 w-full text-[12.5px] text-[#40403A]">
             <tbody>
               {p.por_volumen.map((v) => (
-                <tr key={v.cantidad} className="border-t border-[#F2E2D2] first:border-t-0">
-                  <td className="py-1">{v.cantidad} <T>{v.cantidad === 1 ? "pieza" : "piezas"}</T></td>
-                  <td className="py-1 text-right font-semibold text-[#1B1B18]">{pesos(v.unitario * (p.total / p.recomendado))} c/u</td>
-                  <td className="py-1 text-right text-[#6B6A63]">{pesos(v.total * (p.total / p.recomendado))}</td>
+                <tr key={v.cantidad} aria-current={v.cantidad === cantidad ? "true" : undefined} className={`border-t border-[#F2E2D2] first:border-t-0 ${v.cantidad === cantidad ? "bg-[#FDEEE1] font-bold" : ""}`}>
+                  <td className="py-1">{v.cantidad} <T>{v.cantidad === 1 ? "pieza" : "piezas"}</T>{v.cantidad === cantidad ? <span className="ml-1 text-[11px] text-[#B34D07]"><T>(tu pedido)</T></span> : null}</td>
+                  <td className="py-1 text-right font-semibold text-[#1B1B18]">{pesos(cuConIva(v.total, v.cantidad))} c/u<PrecioUsd mxn={cuConIva(v.total, v.cantidad)} enLinea /></td>
+                  <td className="py-1 text-right text-[#6B6A63]">{pesos(conIva(v.total))}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+      )}
+      {onPedir && !calculando && (
+        <button type="button" onClick={onPedir} data-testid="pedir-con-datos" className="min-h-[44px] rounded-[10px] bg-[#C2560A] px-4 text-[15px] font-semibold text-white hover:bg-[#A84A08]">
+          <T>Pedir propuestas con estos datos</T>
+        </button>
       )}
       <p className="m-0 text-[11.5px] text-[#7A776E]">
         <T>Estimado con tarifas de referencia de la red, sin envío. El precio final lo dan los talleres en sus propuestas (material, acabado y envío incluidos o no, según cada uno).</T>
