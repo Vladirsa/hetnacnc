@@ -1855,6 +1855,16 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
   });
   // Ajustes guardados antes de la ronda 10 conservan el cobro por m²
   const cobroGuardado = (g) => ({ router: "m2", ...((g && g.cobroTrabajo) || {}) });
+  // Ronda 11 (Sofía, Jorge, Tomás): en la demo, Pieza y Hoja no traían tarifa y el precio desaparecía.
+  // Tarifas de ejemplo derivadas de la misma tarifa por minuto de ejemplo ($3.41/min):
+  //   pieza = 10 min de máquina por pieza típica × 3.41 = $34.10/pza
+  //   hoja  = 60 min de máquina por hoja completa × 3.41 = $204.60/hoja
+  // Sólo se usan en la demo o al tocar "Usar tarifa de ejemplo"; el taller pone las suyas.
+  const TARIFAS_EJEMPLO = { tarifa_min_router: 3.41, tarifa_pieza_router: 34.1, tarifa_hoja_router: 204.6, tarifa_m2_normal: 450 };
+  const ponerTarifasEjemplo = (soloVacias = true) => {
+    const t = conf.tarifas.router || (conf.tarifas.router = {});
+    Object.entries(TARIFAS_EJEMPLO).forEach(([k, v]) => { if (!soloVacias || !(num(t[k]) > 0)) t[k] = v; });
+  };
   // Modo de trabajo: "cuenta" (dentro de hetnacnc.com con sesión), "demo" (sin cuenta) o "local" (vista previa suelta)
   const PUENTE = (() => { try { return window.parent !== window && window.parent.HETNA_PUENTE ? window.parent.HETNA_PUENTE : null; } catch (e) { return null; } })();
   const MODO = PUENTE ? PUENTE.modo : "local";
@@ -1870,6 +1880,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
         tarifas: Object.fromEntries(Object.entries(base.tarifas).map(([k, v]) => [k, { ...v, ...(g.tarifas[k] || {}) }])) };
     }
   } catch (e) { /* sin almacenamiento: se trabaja en memoria */ }
+  if (MODO !== "cuenta") ponerTarifasEjemplo(true);
   let tGuardar = null;
   const guardarConf = () => {
     if (MODO === "cuenta") {
@@ -2392,7 +2403,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     const u = (MODOS_COBRO.find((x) => x[0] === m) || MODOS_COBRO[0])[2];
     // Ronda 11: botones en vez de <select>; en celular el selector nativo no se podía operar dentro del iframe.
     return `<div class="campo ancho"><span class="etq-cobro" id="cobro-etq-${donde}">Cobrar trabajo por</span><div class="segmento cobro" role="group" aria-labelledby="cobro-etq-${donde}" id="cobro-${donde}">${MODOS_COBRO.map(([val, txt]) => `<button type="button" data-cobro-modo="${val}" aria-pressed="${val === m}">${txt}</button>`).join("")}</div><p class="ayuda" style="margin:4px 0 0">Elige si cobras por minuto, pieza, hoja o m².</p></div>`
-      + (!conTarifa ? "" : `<div class="campo"><label for="cobro-tarifa-${donde}">Tu tarifa (${u})</label><input id="cobro-tarifa-${donde}" data-cobro-tarifa="${k}" type="number" min="0" step="0.01" inputmode="decimal" value="${v > 0 ? v : ""}" placeholder="Escribe tu precio"></div>`);
+      + (!conTarifa ? "" : `<div class="campo"><label for="cobro-tarifa-${donde}">Tu tarifa (${u})${MODO !== "cuenta" && v > 0 && v === TARIFAS_EJEMPLO[k] ? ' <small style="font-weight:400;color:#6B6A66">· ejemplo, cámbiala</small>' : ""}</label><input id="cobro-tarifa-${donde}" data-cobro-tarifa="${k}" type="number" min="0" step="0.01" inputmode="decimal" value="${v > 0 ? v : ""}" placeholder="Escribe tu precio"></div>`);
   };
   const alCambiarCobro = (e) => {
     const el = e.target;
@@ -2560,7 +2571,9 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
       $("opciones").innerHTML = "";
       const falta = faltaTarifaOficio();
       $("aviso-precio").innerHTML = falta
-        ? `<div class="aviso">Antes de cotizar pon tus precios: falta <b>${esc(falta)}</b> de ${esc(nombreServicio(servicio()))}. Entra a <b>Mi taller → Tarifas por servicio</b>; HETNA no pone precios por ti.</div>`
+        ? (servicio()?.clave === "router"
+          ? `<div class="aviso">Falta tu <b>${esc(falta)}</b>. Escríbela en el campo <b>Tu tarifa</b> de arriba, o prueba con una de ejemplo. <button type="button" class="btn sec" data-tarifa-ejemplo style="margin-top:6px;min-height:44px">Usar tarifa de ejemplo</button></div>`
+          : `<div class="aviso">Antes de cotizar pon tus precios: falta <b>${esc(falta)}</b> de ${esc(nombreServicio(servicio()))}. Entra a <b>Mi taller → Tarifas por servicio</b>; HETNA no pone precios por ti.</div>`)
         : `<div class="aviso">Faltan datos para calcular: revisa las medidas${tipo()?.f === "precio_fijo" ? " o el precio por pieza" : ""}.</div>`;
       $("kpis").innerHTML = ""; $("desglose").innerHTML = "";
       actualizarMensaje();
@@ -2574,7 +2587,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
       const ops = opcionesPrecio(r), eco = ops.find((o) => o.id === "economico"), est = ops.find((o) => o.id === "estandar");
       if (!eco || !est || Math.abs(eco.total - est.total) >= 0.005) return ops;
       if (st.elegida === "economico") st.elegida = "estandar";
-      return ops.filter((o) => o.id !== "economico").map((o) => (o.id === "estandar" ? { ...o, nombre: "Económico o Estándar", nota: "Mínimo aplicado: dan lo mismo" } : o));
+      return ops.filter((o) => o.id !== "economico").map((o) => (o.id === "estandar" ? { ...o, nombre: "Económico o Estándar", nota: "Ambas llegan a tu cobro mínimo" } : o));
     })();
     $("opciones").innerHTML = opsVis.map((o) => `<button type="button" class="opc" data-opc-precio="${o.id}" aria-pressed="${o.id === st.elegida}"><small>${o.nombre}</small><b>${dinero(o.total)}</b><span>${sinMat ? "Sin material" : o.nota}</span></button>`).join("");
     const enTarifa = !(r.utilidad > 0.005);
@@ -2585,7 +2598,8 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
       ["Subtotal sin IVA", dinero(r.pvRecomendado * factorMinimo(r))],
       ["Material", r.cm > 0 ? dinero(r.cm) : sinMat ? "Falta su precio" : "—"],
       ["Tiempo de máquina", minTot < 60 ? fmt(minTot, minTot < 10 ? 3 : 2) + " min" : fmt(minTot / 60, 2) + " h"],
-      [enTarifa ? "Trabajo (con tu utilidad)" : "Utilidad · margen", enTarifa ? dinero(Math.max(0, r.pvRecomendado * factorMinimo(r) - (r.cm || 0))) : `${dinero(r.utilidad)} · ${fmt(r.margenReal, 0)}%`],
+      [enTarifa ? "Trabajo (con tu utilidad)" : "Utilidad · margen", enTarifa ? dinero(Math.max(0, r.pvRecomendado - (r.cm || 0))) : `${dinero(r.utilidad)} · ${fmt(r.margenReal, 0)}%`],
+      ...(factorMinimo(r) > 1 ? [["Ajuste a cobro mínimo", dinero(r.pvRecomendado * (factorMinimo(r) - 1))]] : []),
       ["Por pieza", dinero(estandar / p.cantidad)],
     ].map(([a, b]) => `<div class="kpi"><small>${a}</small><b>${b}</b></div>`).join("")
       + (enTarifa ? `<p class="ayuda" style="grid-column:1/-1;margin:0">Cobras por minuto, pieza, hoja o m²: tu utilidad ya va dentro de esa tarifa. Para verla aparte, pon tus costos en Mi taller → Costos.</p>` : "");
@@ -2995,6 +3009,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
   $("iva").addEventListener("change", (e) => { st.iva = e.target.checked; calcular(); });
   // Ronda 11: el modo de cobro son botones; se escucha el clic en todo el documento (cotizar y Mi taller)
   document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-cobro-modo]"); if (b) alCambiarCobro({ target: b }); });
+  document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-tarifa-ejemplo]")) { ponerTarifasEjemplo(true); guardarConf(); pintarOpcionesServicio(); if ($("vista-taller")) pintarTaller(); calcular(); } });
   $("campos-servicio").addEventListener("input", (e) => { if (e.target.dataset.cobroTarifa) { alCambiarCobro(e); return; } const k = e.target.dataset.opc; if (!k) return; st.extras[k] = e.target.value; calcular(); });
   $("extras").addEventListener("change", (e) => { const k = e.target.dataset.extra; if (!k) return; st.extras[k] = e.target.checked; calcular(); });
   $("opciones").addEventListener("click", (e) => { const b = e.target.closest("[data-opc-precio]"); if (!b) return; st.elegida = b.dataset.opcPrecio; pintarPrecio(st.resultado, { cantidad: st.resultado && st.resultado.unidades ? st.resultado.unidades : st.cantidad }); });
