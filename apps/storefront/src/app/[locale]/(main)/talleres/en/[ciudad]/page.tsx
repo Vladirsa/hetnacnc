@@ -12,7 +12,7 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 import { NOMBRE_TIPO } from "@/lib/hetna/directorio"
 import { migas } from "@/lib/hetna/schema"
 import { ubicacion } from "@/lib/hetna/talleres"
-import { MIN_EMPRESAS, SERVICIOS_ESTADO, ciudadPorEstadoSlug, datosEstado, estadosIndexables, filtrarServicio, limpiarServicios, rutaEstado, rutaServicioEstado, lugarSeo } from "@/lib/seo/estados"
+import { MIN_EMPRESAS, SERVICIOS_ESTADO, ciudadPorEstadoSlug, datosEstado, estadosIndexables, filtrarServicio, limpiarServicios, rutaEstado, rutaServicioEstado, lugarSeo, tituloQueCabe } from "@/lib/seo/estados"
 
 export const revalidate = 3600
 
@@ -30,8 +30,12 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
   if (!d.total) return {}
   const url = `${SITIO}/mx${rutaEstado(c)}`
   return {
-    title: `${plural(d.total, "taller CNC", "talleres CNC")} en ${lugarSeo(c)}: cotiza gratis hoy`,
-    description: `Corte láser, router, plasma y maquinado en ${lugarSeo(c)}. Compara precio y tiempo de entrega de ${plural(d.total, "taller", "talleres")} y pide tu cotización gratis, sin pagar por contacto.`,
+    title: tituloQueCabe([
+      `${plural(d.total, "taller CNC", "talleres CNC")} en ${lugarSeo(c)}: cotiza gratis`,
+      `${plural(d.total, "taller CNC", "talleres CNC")} en ${c.nombre}: cotiza gratis`,
+      `${plural(d.total, "taller CNC", "talleres CNC")} en ${c.nombre}`,
+    ]),
+    description: `Compara ${plural(d.total, "taller", "talleres")} de corte láser, router, plasma y maquinado en ${lugarSeo(c)}. Una sola solicitud, propuestas con precio y tiempo de entrega. Gratis y sin pagar por contacto.`,
     alternates: { canonical: url },
     robots: d.total >= MIN_EMPRESAS ? { index: true, follow: true } : { index: false, follow: true },
   }

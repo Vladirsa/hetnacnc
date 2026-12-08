@@ -161,7 +161,7 @@ export async function sincronizarSuscripcionStripe(id: string, logger?: Bitacora
     await guardar(negocio.id, { suscripcion_id: id, plan: ref.plan, estado: "activa", ...(local?.sesion_pendiente ? { sesion_pendiente: null } : {}) })
     if (negocio.plan !== ref.plan || negocio.plan_estado !== "activa" || negocio.pago_proveedor !== "stripe" || local?.suscripcion_id !== id) {
       await anotarEvento({ negocio_id: negocio.id, preapproval_id: id, evento: "activada", plan: ref.plan, estado: "stripe", monto: Number(precio.unit_amount) / 100 })
-      await atribuirPago(negocio.id, Number(precio.unit_amount) / 100, id)
+      await atribuirPago(negocio.id, Number(precio.unit_amount) / 100, id, { plan: ref.plan, metodo: "stripe", moneda: String(precio.currency || "mxn") })
       logger?.info(`[cotizador] taller ${negocio.id} con plan ${ref.plan} (Stripe ${id})`)
     }
     return { plan: ref.plan, estado: "activa" }

@@ -28,6 +28,7 @@
 
 // cotizador-paypal.ts también importa este archivo; sólo se usan sus funciones
 // dentro de otras funciones, así que el ciclo no causa problemas al cargar.
+import { reportarCompraGA4 } from "./ga4-servidor"
 import { cancelarSuscripcionPaypal, sincronizarSuscripcionPaypal } from "./cotizador-paypal"
 import { cancelarStripeAnterior, cancelarSuscripcionStripe, stripeSuscripcionesListas, verificarStripe } from "./cotizador-stripe"
 import { paypal, paypalListo } from "./paypal-api"
@@ -337,7 +338,7 @@ export async function sincronizarSuscripcion(preapprovalId: string, logger?: Bit
     })
     if (negocio.plan !== ref.plan || negocio.plan_estado !== "activa" || negocio.mp_suscripcion_id !== pre.id) {
       await anotarEvento({ negocio_id: negocio.id, preapproval_id: pre.id, evento: "activada", plan: ref.plan, estado: pre.status, monto })
-      await atribuirPago(negocio.id, monto, pre.id)
+      await atribuirPago(negocio.id, monto, pre.id, { plan: ref.plan, metodo: "mercadopago" })
       logger?.info(`[cotizador] taller ${negocio.id} con plan ${ref.plan} (suscripción ${pre.id})`)
     }
     return { plan: ref.plan, estado: "activa" }
@@ -363,7 +364,22 @@ export async function sincronizarSuscripcion(preapprovalId: string, logger?: Bit
 }
 
 /** Social Hub: el plan pagado se atribuye a la publicación por la que llegó el dueño del taller (si llegó por una). */
-export async function atribuirPago(negocioId: string, monto: number, ref: string) {
+export async function atribuirPago(
+  negocioId: string,
+  monto: number,
+  ref: string,
+  ga?: { plan?: string; metodo?: string; moneda?: string; valor?: number }
+) {
+  // El cobro real a Google Analytics (lib/ga4-servidor.ts); nunca rompe el pago
+  await reportarCompraGA4({
+    transaccion: `plan:${ref}`,
+    valor: ga?.valor ?? monto,
+    moneda: ga?.moneda || "MXN",
+    tipo: "plan_taller",
+    semilla: `taller:${negocioId}`,
+    articulo: { id: `plan_${ga?.plan || "taller"}`, nombre: `Plan ${ga?.plan || "taller"} del cotizador`, categoria: "Planes para talleres" },
+    metodo: ga?.metodo,
+  }).catch(() => false)
   try {
     const knex: any = container.resolve(ContainerRegistrationKeys.PG_CONNECTION)
     // hetna_cotizador_vinculo (cotizador-vinculo.ts): taller de la app <-> cliente de la tienda
