@@ -965,7 +965,7 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
             tipo="primario"
             onClick={() => fabricar()}
           >
-            <T>Fabrícamelo</T>
+            <T>Mandar a fabricar</T>
           </Boton>
         </div>
       </div>

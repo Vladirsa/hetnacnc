@@ -80,7 +80,8 @@ export function InvitaCafe({ variante = "tarjeta", onCerrar, children, sinMenu =
 
   if (variante === "franja" && !abierta) {
     return (
-      <div role="status" aria-label={t("Invítanos un café")} className={`fixed right-3 ${abajo} z-[60] flex max-w-[calc(100vw-24px)] items-center gap-1 rounded-full border border-[#C2560A]/60 bg-[#12161D] py-1 pl-3 pr-1 text-[13px] text-white shadow-[0_6px_20px_rgba(0,0,0,0.45)] md:bottom-3`}>
+      // En los estudios (sin menú) la píldora va arriba: abajo tapaba "Mandar a fabricar" (ronda 12, Paola)
+      <div role="status" aria-label={t("Invítanos un café")} className={`fixed right-3 ${sinMenu ? "top-[calc(64px+env(safe-area-inset-top))] md:top-auto md:bottom-3" : `${abajo} md:bottom-3`} z-[60] flex max-w-[calc(100vw-24px)] items-center gap-1 rounded-full border border-[#C2560A]/60 bg-[#12161D] py-1 pl-3 pr-1 text-[13px] text-white shadow-[0_6px_20px_rgba(0,0,0,0.45)]`}>
         <button type="button" onClick={() => setAbierta(true)} className="whitespace-nowrap py-1 font-semibold">
           ☕ <T>¿Te sirvió? Invítanos un café</T>
         </button>

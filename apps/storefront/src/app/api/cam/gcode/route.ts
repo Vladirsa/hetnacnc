@@ -48,6 +48,13 @@ function fallo(categoria: string, mensaje: string, remedio: string, status = 400
   )
 }
 
+// Falla nuestra (no del archivo): no culpar al archivo y, en /us, en inglés (ronda 12: Gaby, Héctor, Sam)
+function falloServidor(ingles: boolean) {
+  return ingles
+    ? fallo("fallo_de_ejecucion", "We couldn't generate the G-code: the error was on our side, not in your file.", "Try again in a moment. If it keeps failing, write to us.", 500)
+    : fallo("fallo_de_ejecucion", "No se pudo generar el G-code: la falla fue nuestra, no de tu archivo.", "Vuelve a intentarlo en un momento. Si sigue, escríbenos.", 500)
+}
+
 export async function POST(req: Request) {
   let form: FormData
   try {
@@ -122,12 +129,7 @@ export async function POST(req: Request) {
     return entregar(await readFile(salida, "utf-8"), (resultado as any).plan, descargar, undefined, ingles)
   } catch (e) {
     console.error("[cam] falló la generación de G-code", e)
-    return fallo(
-      "fallo_de_ejecucion",
-      "No se pudo generar el G-code.",
-      "Vuelve a intentarlo. Si sigue fallando, escríbenos y revisamos tu archivo.",
-      500
-    )
+    return falloServidor(ingles)
   } finally {
     await rm(carpeta, { recursive: true, force: true }).catch(() => {})
   }
@@ -160,12 +162,7 @@ async function conOperaciones(archivo: Blob, config: Record<string, unknown>, de
     return entregar(await readFile(salida, "utf-8"), (resultado as any).plan, descargar, sim, ingles)
   } catch (e) {
     console.error("[cam] falló la generación por operaciones", e)
-    return fallo(
-      "fallo_de_ejecucion",
-      "No se pudo generar el G-code.",
-      "Vuelve a intentarlo. Si sigue fallando, escríbenos y revisamos tu archivo.",
-      500
-    )
+    return falloServidor(ingles)
   } finally {
     await rm(carpeta, { recursive: true, force: true }).catch(() => {})
   }

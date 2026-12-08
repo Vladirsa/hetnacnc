@@ -81,6 +81,7 @@ export function Estudio2D({
   alCotizar,
   medidasFabricar,
   cantidadFabricar,
+  textoFabricar,
 }: {
   titulo: string
   acento?: string
@@ -94,6 +95,8 @@ export function Estudio2D({
   datos?: [string, string][]
   // para Fabrícamelo (texto que lee el taller, no una clave del Cotizador)
   pieza: string
+  // texto personalizado del diseño (nombres, letrero): viaja a la solicitud en ?texto=
+  textoFabricar?: string
   material?: string
   // servicio, tipo y material (claves del Cotizador) ya elegidos en la
   // herramienta: el Cotizador abre con ellos y Fabrícamelo con el servicio
@@ -398,11 +401,11 @@ export function Estudio2D({
                 const medidasTxt = medidasFabricar || (anidado?.hojas.length
                   ? `${anidado.hojas.length} ${anidado.hojas.length === 1 ? "hoja" : "hojas"} de ${HOJAS[hojaSel].ancho} × ${HOJAS[hojaSel].alto} mm (${anidado.totalPiezas} piezas, ${Math.round(anidado.aprovechamiento * 100)}% aprovechado)`
                   : `${Math.round(ancho)} × ${Math.round(alto)} mm`)
-                if (!mandarAFabricar(`${archivo}.dxf`, dibujoDXF(alArchivo!), locale, { pieza, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio) || (precioUsado ? procesoDeServicio(precioUsado.servicio as ContextoCotizacion["servicio"]) : undefined), ...(cantidadFabricar ? { nota: `${pieza}. Cantidad: ${cantidadFabricar}.` } : {}) }))
-                  setAviso("El archivo es muy grande para mandarlo así. Descárgalo y súbelo en Fabrícamelo.")
+                if (!mandarAFabricar(`${archivo}.dxf`, dibujoDXF(alArchivo!), locale, { pieza, texto: textoFabricar, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio) || (precioUsado ? procesoDeServicio(precioUsado.servicio as ContextoCotizacion["servicio"]) : undefined), ...(cantidadFabricar ? { nota: `${pieza}. Cantidad: ${cantidadFabricar}.` } : {}) }))
+                  setAviso("El archivo es muy grande para mandarlo así. Descárgalo y súbelo en la solicitud.")
               }}
             >
-              <T>Fabrícamelo</T>
+              <T>Mandar a fabricar</T>
             </Boton>
             <Boton
               onClick={() => {
@@ -411,7 +414,7 @@ export function Estudio2D({
                 // Precio de cliente: la solicitud de /cotizar con medidas y piezas puestas
                 // (antes abría la app del taller, con margen y "Mi taller").
                 const medidasTxt = medidasFabricar || `${Math.round(ancho)} × ${Math.round(alto)} mm`
-                if (!mandarAFabricar(`${archivo}.dxf`, dibujoDXF(alArchivo!), locale, { pieza, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio) || (precioUsado ? procesoDeServicio(precioUsado.servicio as ContextoCotizacion["servicio"]) : undefined), nota: `${pieza}. Medidas: ${medidasTxt}${cantidadFabricar ? `. Cantidad: ${cantidadFabricar}` : ""}. Quiero el precio del corte.` }))
+                if (!mandarAFabricar(`${archivo}.dxf`, dibujoDXF(alArchivo!), locale, { pieza, texto: textoFabricar, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio) || (precioUsado ? procesoDeServicio(precioUsado.servicio as ContextoCotizacion["servicio"]) : undefined), nota: `${pieza}. Medidas: ${medidasTxt}${cantidadFabricar ? `. Cantidad: ${cantidadFabricar}` : ""}. Quiero el precio del corte.` }))
                   setAviso("El archivo es muy grande para mandarlo así. Descárgalo y súbelo en la solicitud.")
               }}
             >

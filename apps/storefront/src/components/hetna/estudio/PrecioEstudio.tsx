@@ -21,6 +21,8 @@ export type PedidoPrecio = Pick<EntradaPrecioEnVivo, "servicio" | "material" | "
   perforaciones?: number
 }
 
+const IVA = 1.16
+
 export function PrecioEstudio({ entrada, unidad = "piezas" }: { entrada: EntradaPrecioEnVivo | null; unidad?: "piezas" | "hojas" }) {
   const { precio, cargando } = usePrecioEnVivo(entrada, 600)
   return (
@@ -30,10 +32,12 @@ export function PrecioEstudio({ entrada, unidad = "piezas" }: { entrada: Entrada
       </span>
       {precio ? (
         <>
+          {/* Cifra principal con IVA, igual que en el Cotizador; sin IVA en chico (ronda 12, Ana) */}
           <b className="text-[17px] text-white">
-            {pesos(precio.minimo)} – {pesos(precio.maximo)}
+            {pesos(precio.minimo * IVA)} – {pesos(precio.maximo * IVA)}
           </b>{" "}
-          <span className="text-[12px] text-[#9AA6B8]"><T>+ IVA, con material</T></span>
+          <span className="text-[12px] text-[#9AA6B8]"><T>con IVA y material</T></span>
+          <span className="block text-[11.5px] text-[#8A97AB]"><T>Sin IVA</T>: {pesos(precio.minimo)} – {pesos(precio.maximo)}</span>
           <span className="mt-0.5 block text-[11.5px] text-[#8A97AB]"><T>Referencia sin envío. Los talleres te mandan su precio final y tú eliges.</T></span>
         </>
       ) : (
