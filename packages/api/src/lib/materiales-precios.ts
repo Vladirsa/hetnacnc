@@ -183,8 +183,15 @@ export async function estadisticasEnCache(knex) {
 export const precioIncluyeMaterial = () => !["0", "false", "no"].includes(String(process.env.PRECIO_INCLUYE_MATERIAL || "").toLowerCase())
 
 /** Precio de mercado del material para el precio al instante (o null si no hay dato). */
+// Ronda 10 (dic 2026): /cotizar/router-cnc daba $1,386 y /cotizar $1,409–1,908
+// por la misma pieza, porque aquí el material se cambiaba por el de mercado y
+// /cotizar usa el de referencia (los que dio el dueño, editables en el panel).
+// Ahora el precio de mercado sólo entra si se pide con PRECIO_MATERIAL_MERCADO=1;
+// sin él, servidor y /cotizar dan el MISMO número.
+export const usarPrecioDeMercado = () => ["1", "true", "si", "sí"].includes(String(process.env.PRECIO_MATERIAL_MERCADO || "").toLowerCase())
+
 export async function precioMaterialParaCotizar(container, servicio: string, material?: string, calibre?: string) {
-  if (!precioIncluyeMaterial()) return null
+  if (!precioIncluyeMaterial() || !usarPrecioDeMercado()) return null
   const clave = materialDelCotizador(servicio, material, calibre)
   if (!clave) return null
   try {

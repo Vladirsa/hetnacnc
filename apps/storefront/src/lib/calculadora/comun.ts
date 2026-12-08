@@ -47,6 +47,8 @@ export type Resultado = {
   veredicto?: string
   // Ronda 9: ajuste que se aplica con un toque (ej. fresa de 1 filo)
   sugerencia?: { texto: string; campos: Record<string, string | number> }
+  // Ronda 11: color del veredicto único (verde, ámbar o rojo); manda sobre la confianza
+  estado?: "ok" | "atencion" | "mal"
 }
 export type Entrada = Record<string, unknown>
 export type Calculadora = {

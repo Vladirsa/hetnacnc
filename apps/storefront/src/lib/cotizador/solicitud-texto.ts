@@ -92,6 +92,13 @@ const FRASES_EN: [RegExp, Reemplazo][] = [
   [/El archivo va adjunto\./g, "The file is attached."],
   [/Sin archivo por ahora; las medidas van arriba\./g, "No file yet; dimensions are above."],
   [/ LED de referencia: /g, " LED reference: "],
+  // Ronda 10: el rango LED dice para cuántas piezas es
+  [/ MXN sin IVA por la pieza\./g, " MXN before VAT for the part."],
+  [/ MXN sin IVA por las (\d+) piezas\./g, " MXN before VAT for the $1 parts."],
+  [/finish: lijado de bordes/g, "finish: edge sanding"],
+  [/finish: sellador \/ barniz/g, "finish: sealer / varnish"],
+  [/finish: pintura/g, "finish: paint"],
+  [/finish: pulido \(acrílico \/ metal\)/g, "finish: polishing (acrylic / metal)"],
   [/Total aproximado corte \+ LED: /g, "Approximate total cutting + LED: "],
   [/ MXN sin IVA/g, " MXN before VAT"],
   [/ con IVA\)/g, " with VAT)"],
@@ -105,4 +112,23 @@ export function comentarioEnIdioma(texto: string, ingles: boolean): string {
   let t = texto
   for (const [re, rep] of FRASES_EN) t = typeof rep === "string" ? t.replace(re, rep) : t.replace(re, rep as (m: string, ...g: string[]) => string)
   return t
+}
+
+/** Ronda 10: en /us los campos prellenados de la solicitud (pieza, cantidad, acabado) en inglés. */
+const PIEZA_EN: Record<string, string> = { "Pieza a la medida": "Custom part", "Pieza maquinada": "Machined part" }
+const ACABADO_EN: Record<string, string> = {
+  "Sin acabado (tal como sale de la máquina)": "No finish (as it comes off the machine)",
+  Lijado: "Sanding",
+  Pulido: "Polishing",
+  "Pintura o barniz": "Paint or varnish",
+}
+export function cantidadEnIdioma(n: number, ingles: boolean): string {
+  return ingles ? `${n} ${n === 1 ? "part" : "parts"}` : `${n} ${n === 1 ? "pieza" : "piezas"}`
+}
+export function piezaEnIdioma(pieza: string, ingles: boolean): string {
+  return ingles ? PIEZA_EN[pieza] || pieza : pieza
+}
+/** Sólo el texto que se ve: el valor del select de acabado sigue siendo el de la lista en español. */
+export function acabadoEnIdioma(acabado: string, ingles: boolean): string {
+  return ingles ? ACABADO_EN[acabado] || acabado : acabado
 }

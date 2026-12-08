@@ -27,7 +27,7 @@ export default async function EstudioLayout({
         {children}
       </main>
       {/* "Invítanos un café" después de cualquier descarga de las herramientas */}
-      <AvisoCafeDescargas />
+      <AvisoCafeDescargas sinMenu />
     </div>
   )
 }

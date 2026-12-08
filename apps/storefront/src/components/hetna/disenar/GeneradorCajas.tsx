@@ -177,8 +177,41 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
       const v = q.get(k)
       if (v !== null && v !== "" && existen.has(k) && /^[0-9.]+$/.test(v)) nuevos[k] = k === "outside" ? v === "1" : v
     }
+    // Lo demás que el usuario ya había cambiado (queda en la liga, abajo): al
+    // volver de Fabrícamelo con "atrás" la caja sigue igual (ronda 10)
+    const tipos = new Map(esquema.grupos.flatMap((g) => g.args.map((a) => [a.nombre, a] as const)))
+    q.forEach((v, k) => {
+      const a = tipos.get(k)
+      if (!a || LLEGAN.includes(k) || v.length > 80) return
+      if (a.tipo === "bool") nuevos[k] = v === "1"
+      else if (a.opciones) { if (a.opciones.some((o) => String(o.valor) === v)) nuevos[k] = v }
+      else if (a.tipo === "int" || a.tipo === "float") { if (/^-?[0-9.]+$/.test(v)) nuevos[k] = v }
+      else nuevos[k] = v
+    })
+    const m = q.get("material")
+    if (m && MATERIALES.some((x) => x.nombre === m)) setMaterial(m)
     if (Object.keys(nuevos).length) setValores((p) => ({ ...p, ...nuevos }))
   }, [esquema])
+
+  // Lo que cambió respecto al diseño original se guarda en la liga, sin recargar
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      try {
+        const base = inicial(esquema)
+        const q = new URLSearchParams()
+        for (const [k, v] of Object.entries(valores)) {
+          if (String(v) === String(base[k] ?? "")) continue
+          q.set(k, typeof v === "boolean" ? (v ? "1" : "0") : String(v))
+        }
+        if (material) q.set("material", material)
+        const qs = q.toString()
+        window.history.replaceState(window.history.state, "", `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`)
+      } catch {
+        /* sin liga, el diseño se queda como esté */
+      }
+    }, 500)
+    return () => window.clearTimeout(t)
+  }, [valores, material, esquema])
 
   const query = useMemo(() => aQuery(valores).toString(), [valores])
 
@@ -272,8 +305,11 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
     desde: "cajas",
     pieza: esquema.nombre,
     medidas: medidas ? `${medidas} mm` : "",
-    material: material || `espesor ${valores.thickness ?? ""} mm`,
+    // sin material elegido: MDF del espesor puesto, para que el estimado de
+    // /cotizar use un material de lista (decía "espesor 3 mm" y no daba precio)
+    material: material || `MDF ${valores.thickness ?? 3} mm`,
     proceso: "Corte láser",
+    cantidad: "1 caja",
     archivo: rutaArchivo(locale, "generar", esquema.id, `formato=dxf&${query}`),
   }).toString()}`
   // medidas para pasar a otro diseño

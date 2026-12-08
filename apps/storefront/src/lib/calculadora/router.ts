@@ -189,6 +189,14 @@ export const calcRouter = (e: Entrada): Resultado => {
   }
   const vcReal = (Math.PI * D * rpm) / 1000
   let lentoPorMaquina = false
+  // Ronda 11: fresa chica (1/8") con el spindle al tope: un solo veredicto y probar con 1/4"
+  let lentoPorSpindle = false
+  const sugerir14 = () => {
+    if (D < 5 && !rpmBajadaPorAvance && vcReal < M.vc[0] * MF.vc) {
+      lentoPorSpindle = true
+      R.sugerencia = { texto: 'Probar con 1/4"', campos: { diametro: '1/4"' } }
+    }
+  }
   // Ronda 7: con la velocidad de corte fuera de rango decía "Confiable"; ahora baja la confianza
   // y el aviso explica la causa real (avance máximo de la máquina o tope de RPM del spindle).
   if (vcReal > M.vc[1] * MF.vc * 1.3) {
@@ -200,6 +208,7 @@ export const calcRouter = (e: Entrada): Resultado => {
       ? `Velocidad de corte baja (${fmt(vcReal)} m/min, fuera de rango): bajé las RPM porque tu máquina sólo avanza ${fmt(avMax)} mm/min. Corta, pero más despacio de lo ideal; si quema, usa una fresa de menos filos o menor diámetro.`
       : `Velocidad de corte baja (${fmt(vcReal)} m/min, fuera de rango): el spindle no sube de ${fmt(rpmMax)} RPM. Baja el avance en proporción si vibra.`)
     R.confianza -= 25
+    sugerir14()
   } else if (vcReal < M.vc[0] * MF.vc) {
     // Ronda 8 (Lupita, Elena): 197 y 252 m/min junto a "típico 300–900" seguía diciendo "Confiable" sin explicar
     R.avisos.push(rpmBajadaPorAvance
@@ -210,6 +219,7 @@ export const calcRouter = (e: Entrada): Resultado => {
       lentoPorMaquina = true
       if (Z > 1) R.sugerencia = { texto: "Probar con fresa de 1 filo", campos: { filos: 1 } }
     }
+    sugerir14()
   }
 
   // --- potencia y par ---
@@ -278,7 +288,7 @@ export const calcRouter = (e: Entrada): Resultado => {
   b2.filas.push({ etiqueta: "Potencia de corte", valor: `${fmt(potW / 1000, 2)} kW`, nota: `${fmt((potW / potDisp) * 100)}% de los ${fmt(potDisp / 1000, 1)} kW disponibles a ${fmt(rpm)} RPM`, medidor: { valor: (potW / potDisp) * 100, escalaMin: 0, escalaMax: 100, okMin: 0, okMax: 80 } })
   b2.filas.push({ etiqueta: "Par en el spindle", valor: `${fmt(par, 2)} N·m` })
   b2.filas.push({ etiqueta: "Fuerza de corte", valor: `${fmt(Ft)} N`, nota: "media tangencial" })
-  b2.filas.push({ etiqueta: "Deflexión de la fresa", valor: `${fmt(defl, 3)} mm`, nota: `${fmt(L)} mm de voladizo, núcleo ≈ ${fmt(dCore, 1)} mm`, medidor: { valor: defl, escalaMin: 0, escalaMax: 0.08, okMin: 0, okMax: 0.02 } })
+  b2.filas.push({ etiqueta: "Deflexión de la fresa", valor: `${fmt(defl, 3)} mm`, nota: `${fmt(L)} mm de voladizo, núcleo ≈ ${fmt(dCore, 1)} mm`, medidor: { valor: defl, escalaMin: 0, escalaMax: 0.08, okMin: 0, okMax: 0.05 } }) // ronda 11: hasta 0.05 mm es "aceptable" según el propio aviso
 
   if (T.nombre.startsWith("Punta bola")) {
     const Rb = D / 2
@@ -321,12 +331,19 @@ export const calcRouter = (e: Entrada): Resultado => {
   // Cualquier medidor fuera de su rango baja la confianza debajo de "confiable" y se nombra.
   // Ronda 9 (Lupita): la velocidad baja por el tope de avance de la máquina salía "FUERA DE RANGO"
   // y a la vez "corta bien". Ese caso ya no cuenta como fuera de rango: es seguro, sólo más lento.
-  const fuera = R.bloques.flatMap((b) => b.filas).filter((f) => f.medidor && (f.medidor.valor < f.medidor.okMin || f.medidor.valor > f.medidor.okMax) && !(lentoPorMaquina && f.etiqueta === "Velocidad de corte"))
+  const fuera = R.bloques.flatMap((b) => b.filas).filter((f) => f.medidor && (f.medidor.valor < f.medidor.okMin || f.medidor.valor > f.medidor.okMax) && !((lentoPorMaquina || lentoPorSpindle) && f.etiqueta === "Velocidad de corte"))
   if (fuera.length) {
     R.confianza = Math.min(R.confianza, 70)
     R.avisos.unshift(`Fuera de rango: ${fuera.map((f) => `${f.etiqueta.toLowerCase()} (${f.valor})`).join(", ")}. Revísalo antes de cortar.`)
+    // Ronda 11: un solo veredicto con color (antes "Confiable" convivía con "fuera de rango")
+    R.veredicto = "Revisa antes de cortar"
+    R.estado = R.confianza < 50 ? "mal" : "atencion"
   } else if (lentoPorMaquina) {
     R.veredicto = "Seguro, pero más lento que lo ideal"
+    R.estado = "atencion"
+  } else if (lentoPorSpindle) {
+    R.veredicto = "Corta, pero lento: fresa chica para tu spindle"
+    R.estado = "atencion"
   }
   R.confianza = clamp(R.confianza, 20, 100)
   return R
@@ -354,6 +371,9 @@ export const REVISAR_ROUTER: Calculadora = {
     { k: "rpm", etiqueta: "RPM que usas", tipo: "numero", inicial: 18000, req: true },
     { k: "avance", etiqueta: "Avance que usas", tipo: "numero", unidad: "mm/min", inicial: 2000, req: true },
     { k: "profundidad", etiqueta: "Profundidad por pasada que usas", tipo: "numero", unidad: "mm" },
+    // Ronda 11: las sugerencias respetan los topes de la máquina
+    { k: "rpm_max", etiqueta: "RPM máximas de tu máquina", tipo: "numero", inicial: 24000 },
+    { k: "avance_max", etiqueta: "Avance máximo de tu máquina", tipo: "numero", unidad: "mm/min", inicial: 8000 },
   ],
   calcular: (e) => {
     const R = nuevo("Revisión de parámetros de router")
@@ -375,20 +395,32 @@ export const REVISAR_ROUTER: Calculadora = {
       clMax = (M.cl[0][2] * D) / M.cl[0][0]
     }
     const vc = (Math.PI * D * rpm) / 1000
-    let diag = "Dentro de rango"
+    const avMax = num(e.avance_max) || Infinity
+    const rpmMax = num(e.rpm_max) || Infinity
+    // Ronda 11: un solo veredicto con color; "Confiable" nunca acompaña a una fresa que roza
+    let diag = "Bien: la fresa corta en rango"
+    let estado: "ok" | "atencion" | "mal" = "ok"
     if (cl < clMin * 0.6) {
-      diag = "Muy baja: la fresa roza en lugar de cortar"
-      R.avisos.push("La fresa frota, se calienta, quema la madera o funde el plástico y se desafila rápido. Sube el avance o baja las RPM.")
+      diag = "No recomendable: sube el avance"
+      estado = "mal"
+      R.avisos.push(`Carga de viruta ${fmt((cl / clMin) * 100)}% de la mínima recomendada: la fresa frota, se calienta, quema la madera o funde el plástico y se desafila rápido.`)
     } else if (cl < clMin) {
-      diag = "Algo baja"
+      diag = "Algo baja: sube un poco el avance"
+      estado = "atencion"
       R.avisos.push("Si ves quemado o fundido, sube el avance o baja RPM.")
     } else if (cl > clMax * 1.5) {
-      diag = "Muy alta: riesgo de romper la fresa"
+      diag = "No recomendable: baja el avance"
+      estado = "mal"
       R.avisos.push("Riesgo de romper la fresa, vibración y mal acabado. Baja el avance o la profundidad.")
     } else if (cl > clMax) {
-      diag = "Algo alta"
+      diag = "Algo alta: baja un poco el avance"
+      estado = "atencion"
       R.avisos.push("Vigila vibración y ruido; baja un poco el avance si el acabado sale mal.")
     }
+    if (av > avMax) R.avisos.unshift(`Tu máquina sólo avanza ${fmt(avMax)} mm/min: el avance que escribiste no se alcanza.`)
+    R.veredicto = diag
+    R.estado = estado
+    R.confianza = estado === "ok" ? 95 : estado === "atencion" ? 65 : 30
     const b = bloque(R, "Diagnóstico")
     b.filas.push({ etiqueta: "Veredicto", valor: diag, destacado: true })
     b.filas.push({ etiqueta: "Carga de viruta actual", valor: `${fmt(cl, 3)} mm/filo`, nota: `recomendado ${fmt(clMin, 3)}–${fmt(clMax, 3)}` })
@@ -397,9 +429,22 @@ export const REVISAR_ROUTER: Calculadora = {
     if (prof) b.filas.push({ etiqueta: "Profundidad por pasada", valor: `${fmt(prof, 2)} mm`, nota: prof > D * M.doc * 1.3 ? `alta: típico hasta ${fmt(D * M.doc, 1)} mm` : `típico hasta ${fmt(D * M.doc, 1)} mm` })
     const clObj = (clMin + clMax) / 2
     const b2 = bloque(R, "Qué cambiar")
-    b2.filas.push({ etiqueta: "Avance sugerido a tus RPM", valor: `${fmt(rpm * Z * clObj)} mm/min` })
-    const rpmSug = av / (Z * clObj)
-    b2.filas.push({ etiqueta: "RPM sugeridas a tu avance", valor: rpmSug < 6000 ? "menos de 6,000: mejor sube el avance" : fmt(rpmSug) })
+    const avIdeal = Math.round(rpm * Z * clObj)
+    const avSug = Math.min(avIdeal, avMax)
+    if (avSug < avIdeal) {
+      // El avance ideal pasa del tope: se baja la RPM para conservar la carga de viruta
+      const rpmSug = Math.min(rpmMax, Math.round(avMax / (Z * clObj) / 100) * 100)
+      b2.filas.push({ etiqueta: "Avance sugerido", valor: `${fmt(avMax)} mm/min`, nota: `el tope de tu máquina (lo ideal a tus RPM serían ${fmt(avIdeal)})` })
+      b2.filas.push({ etiqueta: "RPM sugeridas con ese avance", valor: rpmSug < 6000 ? "menos de 6,000: usa una fresa de menos filos" : fmt(rpmSug) })
+      if (estado !== "ok") R.sugerencia = rpmSug >= 6000
+        ? { texto: `Aplicar ${fmt(avMax)} mm/min y ${fmt(rpmSug)} RPM`, campos: { avance: avMax, rpm: rpmSug } }
+        : { texto: `Aplicar ${fmt(avMax)} mm/min`, campos: { avance: avMax } }
+    } else {
+      b2.filas.push({ etiqueta: "Avance sugerido a tus RPM", valor: `${fmt(avSug)} mm/min` })
+      const rpmSug = av / (Z * clObj)
+      b2.filas.push({ etiqueta: "RPM sugeridas a tu avance", valor: rpmSug < 6000 ? "menos de 6,000: mejor sube el avance" : fmt(Math.min(rpmSug, rpmMax)) })
+      if (estado !== "ok") R.sugerencia = { texto: `Aplicar ${fmt(avSug)} mm/min`, campos: { avance: avSug } }
+    }
     R.datos = { carga_viruta: r(cl, 4), recomendado_min: r(clMin, 3), recomendado_max: r(clMax, 3), diagnostico: diag }
     return R
   },
