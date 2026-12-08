@@ -91,11 +91,11 @@ export const OPERACIONES: Record<string, { nombre: string; ae: number; doc: numb
 }
 
 const CAMPOS: Campo[] = [
-  { k: "maquina", etiqueta: "Tipo de máquina", tipo: "opcion", opciones: opciones(MAQUINAS_ROUTER), inicial: "taller", seccion: "Máquina", maquina: true },
-  { k: "potencia_kw", etiqueta: "Potencia del spindle", tipo: "numero", unidad: "kW", inicial: 3.5, seccion: "Máquina", maquina: true, ayuda: "La nominal; los spindles chinos la dan a sus RPM máximas." },
-  { k: "rpm_min", etiqueta: "RPM mínimas", tipo: "numero", inicial: 6000, seccion: "Máquina", maquina: true },
-  { k: "rpm_max", etiqueta: "RPM máximas", tipo: "numero", inicial: 24000, seccion: "Máquina", maquina: true },
-  { k: "avance_max", etiqueta: "Avance máximo de corte", tipo: "numero", unidad: "mm/min", inicial: 8000, seccion: "Máquina", maquina: true },
+  { k: "maquina", etiqueta: "Tipo de máquina", tipo: "opcion", opciones: opciones(MAQUINAS_ROUTER), seccion: "Máquina", maquina: true, ayuda: "Elige la tuya (o una típica arriba). Sin elegir, suponemos un router de taller." },
+  { k: "potencia_kw", etiqueta: "Potencia del spindle", tipo: "numero", unidad: "kW", seccion: "Máquina", maquina: true, ayuda: "La nominal; los spindles chinos la dan a sus RPM máximas." },
+  { k: "rpm_min", etiqueta: "RPM mínimas", tipo: "numero", seccion: "Máquina", maquina: true },
+  { k: "rpm_max", etiqueta: "RPM máximas", tipo: "numero", seccion: "Máquina", maquina: true },
+  { k: "avance_max", etiqueta: "Avance máximo de corte", tipo: "numero", unidad: "mm/min", seccion: "Máquina", maquina: true },
   { k: "material", etiqueta: "Material", tipo: "opcion", opciones: opciones(MAT_ROUTER), inicial: "mdf", seccion: "Material", req: true },
   { k: "espesor", etiqueta: "Espesor o profundidad total", tipo: "numero", unidad: "mm", inicial: 18, seccion: "Material" },
   { k: "diametro", etiqueta: "Diámetro de la fresa", tipo: "numero", unidad: "mm", inicial: 6, seccion: "Fresa", req: true },
@@ -138,9 +138,23 @@ export const ESPESOR_TIPICO: Record<string, number> = {
   laton: 3, cobre: 3, acero_dulce: 3, inoxidable: 2, espuma: 50, cera: 25, yeso_mdf_pintado: 18,
 }
 
+// Ronda 12 (Lupita, Elena): el "rango ideal" mostraba avances que la máquina no alcanza.
+// Se recorta al tope de la máquina y se dice que es el tope.
+export const rangoIdeal = (min: number, max: number, tope: number) => {
+  const t = Number.isFinite(tope) && tope > 0 ? tope : Infinity
+  return { min: Math.min(min, t), max: Math.min(max, t), recortado: max > t }
+}
+const rangoIdealTexto = (min: number, max: number, tope: number) => {
+  const g = rangoIdeal(min, max, tope)
+  if (g.min >= g.max) return `tu máquina llega a ${fmt(g.max)} mm/min (menos que el ideal)`
+  return `rango ideal ${fmt(g.min)}–${fmt(g.max)}${g.recortado ? " (hasta el tope de tu máquina)" : ""}`
+}
+
 export const calcRouter = (e: Entrada): Resultado => {
   const R = nuevo("Router CNC: velocidades y avances")
   const mq = MAQUINAS_ROUTER[txt(e.maquina)] || MAQUINAS_ROUTER.taller
+  // Ronda 12: ya no se preselecciona el router de taller; si no eligen máquina se dice qué supusimos
+  if (!MAQUINAS_ROUTER[txt(e.maquina)]) R.supuestos.push(`No elegiste máquina: supuse ${mq.nombre}. Elige la tuya arriba para afinar.`)
   const M = MAT_ROUTER[txt(e.material)] || MAT_ROUTER.mdf
   const T = TIPOS_FRESA[txt(e.tipo_fresa)] || TIPOS_FRESA.upcut
   const MF = MATERIAL_FRESA[txt(e.material_fresa)] || MATERIAL_FRESA.carburo
@@ -292,7 +306,7 @@ export const calcRouter = (e: Entrada): Resultado => {
 
   const b1 = bloque(R, "Parámetros de corte")
   b1.filas.push({ etiqueta: "RPM", valor: fmt(rpm), destacado: true })
-  b1.filas.push({ etiqueta: "Avance", valor: `${fmt(avance)} mm/min`, nota: `rango ideal ${fmt(rpm * Z * clMin)}–${fmt(rpm * Z * clMax)}${rpm * Z * clMax > avMax ? ` · tope de tu máquina ${fmt(avMax)}` : ""}`, destacado: true })
+  b1.filas.push({ etiqueta: "Avance", valor: `${fmt(avance)} mm/min`, nota: rangoIdealTexto(rpm * Z * clMin, rpm * Z * clMax, avMax), destacado: true })
   b1.filas.push({ etiqueta: "Avance de entrada (plunge)", valor: `${fmt(entrada)} mm/min`, nota: `mejor en rampa de ${anguloRampa}°` })
   b1.filas.push({ etiqueta: "Carga de viruta por filo", valor: `${fmt(clProg, 3)} mm`, nota: ae < D / 2 ? `viruta real ${fmt(cl, 3)} mm (recomendado ${fmt(clMin, 3)}–${fmt(clMax, 3)})` : `recomendado ${fmt(clMin, 3)}–${fmt(clMax, 3)}`, medidor: { valor: avance / (rpm * Z) / (clProg / cl), escalaMin: 0, escalaMax: clMax * 1.6, okMin: clMin, okMax: clMax } })
   if (pasadas) {
@@ -395,15 +409,16 @@ export const REVISAR_ROUTER: Calculadora = {
     { k: "diametro", etiqueta: "Diámetro de la fresa", tipo: "numero", unidad: "mm", inicial: 6, req: true },
     { k: "filos", etiqueta: "Filos", tipo: "numero", inicial: 2, req: true },
     // Ronda 11: mismos datos que la calculadora para que el rango recomendado sea el mismo
-    { k: "maquina", etiqueta: "Tipo de máquina", tipo: "opcion", opciones: opciones(MAQUINAS_ROUTER), inicial: "taller" },
+    { k: "maquina", etiqueta: "Tipo de máquina", tipo: "opcion", opciones: opciones(MAQUINAS_ROUTER), ayuda: "Sin elegir, suponemos un router de taller." },
     { k: "tipo_fresa", etiqueta: "Tipo de fresa", tipo: "opcion", opciones: opciones(TIPOS_FRESA), inicial: "upcut" },
     { k: "material_fresa", etiqueta: "Material de la fresa", tipo: "opcion", opciones: opciones(MATERIAL_FRESA), inicial: "carburo" },
     { k: "rpm", etiqueta: "RPM que usas", tipo: "numero", inicial: 18000, req: true },
     { k: "avance", etiqueta: "Avance que usas", tipo: "numero", unidad: "mm/min", inicial: 2000, req: true },
     { k: "profundidad", etiqueta: "Profundidad por pasada que usas", tipo: "numero", unidad: "mm" },
     // Ronda 11: las sugerencias respetan los topes de la máquina
-    { k: "rpm_max", etiqueta: "RPM máximas de tu máquina", tipo: "numero", inicial: 24000 },
-    { k: "avance_max", etiqueta: "Avance máximo de tu máquina", tipo: "numero", unidad: "mm/min", inicial: 8000 },
+    // Ronda 12: vacíos = los de la máquina elegida (antes 24,000 / 8,000 fijos daban otro resultado que la calculadora)
+    { k: "rpm_max", etiqueta: "RPM máximas de tu máquina", tipo: "numero" },
+    { k: "avance_max", etiqueta: "Avance máximo de tu máquina", tipo: "numero", unidad: "mm/min" },
   ],
   calcular: (e) => {
     const R = nuevo("Revisión de parámetros de router")
@@ -420,8 +435,9 @@ export const REVISAR_ROUTER: Calculadora = {
     const cl = av / (rpm * Z)
     const { clMin, clMax } = rangoCargaViruta({ material: txt(e.material), diametro: D, filos: Z, maquina: txt(e.maquina), tipo_fresa: txt(e.tipo_fresa), material_fresa: txt(e.material_fresa) })
     const vc = (Math.PI * D * rpm) / 1000
-    const avMax = num(e.avance_max) || Infinity
-    const rpmMax = num(e.rpm_max) || Infinity
+    const mqR = MAQUINAS_ROUTER[txt(e.maquina)] || MAQUINAS_ROUTER.taller
+    const avMax = num(e.avance_max) || mqR.avance_max
+    const rpmMax = num(e.rpm_max) || mqR.rpm_max
     // Ronda 11: un solo veredicto con color; "Confiable" nunca acompaña a una fresa que roza
     let diag = "Bien: la fresa corta en rango"
     let estado: "ok" | "atencion" | "mal" = "ok"
@@ -442,6 +458,18 @@ export const REVISAR_ROUTER: Calculadora = {
       estado = "atencion"
       R.avisos.push("Vigila vibración y ruido; baja un poco el avance si el acabado sale mal.")
     }
+    // Ronda 12 (Irene): el veredicto ignoraba una profundidad por pasada excesiva
+    const profP = num(e.profundidad)
+    const docTipico = D * M.doc
+    if (profP && profP > docTipico * 2) {
+      diag = estado === "ok" ? "No recomendable: baja la profundidad por pasada" : `${diag} y baja la profundidad`
+      estado = "mal"
+      R.avisos.push(`Profundidad de ${fmt(profP, 1)} mm por pasada: más del doble de lo típico (${fmt(docTipico, 1)} mm). Riesgo de romper la fresa; haz más pasadas.`)
+    } else if (profP && profP > docTipico * 1.3) {
+      if (estado === "ok") { diag = "Algo profunda: baja un poco la profundidad"; estado = "atencion" }
+      else diag = `${diag} y baja un poco la profundidad`
+      R.avisos.push(`Profundidad de ${fmt(profP, 1)} mm por pasada, arriba de lo típico (${fmt(docTipico, 1)} mm). Vigila vibración.`)
+    }
     if (av > avMax) R.avisos.unshift(`Tu máquina sólo avanza ${fmt(avMax)} mm/min: el avance que escribiste no se alcanza.`)
     R.veredicto = diag
     R.estado = estado
@@ -459,7 +487,7 @@ export const REVISAR_ROUTER: Calculadora = {
     if (avSug < avIdeal) {
       // El avance ideal pasa del tope: se baja la RPM para conservar la carga de viruta
       const rpmSug = Math.min(rpmMax, Math.round(avMax / (Z * clObj) / 100) * 100)
-      b2.filas.push({ etiqueta: "Avance sugerido", valor: `${fmt(avMax)} mm/min`, nota: `el tope de tu máquina (lo ideal a tus RPM serían ${fmt(avIdeal)})` })
+      b2.filas.push({ etiqueta: "Avance sugerido", valor: `${fmt(avMax)} mm/min`, nota: "el tope de tu máquina; a tus RPM lo ideal pasaría de ahí" })
       b2.filas.push({ etiqueta: "RPM sugeridas con ese avance", valor: rpmSug < 6000 ? "menos de 6,000: usa una fresa de menos filos" : fmt(rpmSug) })
       if (estado !== "ok") R.sugerencia = rpmSug >= 6000
         ? { texto: `Aplicar ${fmt(avMax)} mm/min y ${fmt(rpmSug)} RPM`, campos: { avance: avMax, rpm: rpmSug } }

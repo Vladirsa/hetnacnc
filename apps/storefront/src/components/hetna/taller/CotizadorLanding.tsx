@@ -326,11 +326,11 @@ function TablaPlanes() {
         <T>Comparar todos los planes</T> <span className="text-[#C2560A] group-open:hidden">+</span><span className="hidden text-[#C2560A] group-open:inline">−</span>
       </summary>
       <p className="m-0 px-5 pb-2 text-[12px] text-[#9A978C] sm:hidden"><T>Desliza la tabla para ver todos los planes →</T></p>
-      <div className="overflow-x-auto px-2 pb-4 sm:px-5">
+      <div className="relative isolate overflow-x-auto px-2 pb-4 sm:px-5">
         <table className="w-full min-w-[640px] border-collapse text-[13.5px]">
           <thead>
             <tr className="border-b border-[#E7E4DC] text-left">
-              <th scope="col" className="sticky left-0 z-20 bg-white bg-clip-padding py-2 pr-3 font-semibold text-[#6B6A63] shadow-[-24px_0_0_#fff,1px_0_0_#E7E4DC]"><T>Función</T></th>
+              <th scope="col" className="sticky left-0 z-[1] bg-white bg-clip-padding py-2 pr-3 font-semibold text-[#6B6A63] shadow-[-24px_0_0_#fff,1px_0_0_#E7E4DC]"><T>Función</T></th>
               {PLANES_APP.map((p) => (
                 <th key={p.clave} scope="col" className="px-2 py-2 text-center font-bold text-[#1B1B18]">
                   {p.nombre}
@@ -342,7 +342,7 @@ function TablaPlanes() {
           <tbody>
             {FUNCIONES_PLANES.map((f) => (
               <tr key={f.nombre} className="border-b border-[#F1EFE9] align-top">
-                <th scope="row" className="sticky left-0 z-20 bg-white bg-clip-padding min-w-[150px] max-w-[190px] py-2 pr-3 text-left font-normal text-[#1B1B18] shadow-[-24px_0_0_#fff,1px_0_0_#E7E4DC]">
+                <th scope="row" className="sticky left-0 z-[1] bg-white bg-clip-padding min-w-[150px] max-w-[190px] py-2 pr-3 text-left font-normal text-[#1B1B18] shadow-[-24px_0_0_#fff,1px_0_0_#E7E4DC]">
                   {f.nombre} <Estado estado={f.estado} />
                 </th>
                 {f.planes.map((c, i) => (

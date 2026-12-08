@@ -552,7 +552,7 @@ function calcular(params) {
         precioMaquila = cobro.importe;
         if (cobro.modo === 'minuto') { desglose.minutos_estimados = cobro.minutos; desglose.tarifa_min = cobro.tarifa; }
         if (cobro.modo === 'pieza') desglose.tarifa_por_pieza = cobro.tarifa;
-        if (cobro.modo === 'hoja') { desglose.hojas = cobro.hojas; desglose.tarifa_hoja = cobro.tarifa; }
+        if (cobro.modo === 'hoja') { desglose.hojas = cobro.hojas; desglose.tarifa_hoja = cobro.tarifa; desglose.por_hoja = COBRO_TRABAJO.porHoja(ancho * 10, largo * 10); }
       }
       if (esPlasma) {
         const umbral2 = getTarifa(cfg, 'umbral_minimo_m2') > 0 ? getTarifa(cfg, 'umbral_minimo_m2') : 0.09;
@@ -1860,6 +1860,8 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
   //   pieza = 10 min de máquina por pieza típica × 3.41 = $34.10/pza
   //   hoja  = 60 min de máquina por hoja completa × 3.41 = $204.60/hoja
   // Sólo se usan en la demo o al tocar "Usar tarifa de ejemplo"; el taller pone las suyas.
+  // Ronda 12: se muestra de dónde sale cada tarifa de ejemplo para que se vean coherentes entre sí.
+  const DERIVA_EJEMPLO = { tarifa_pieza_router: "10 min × $3.41", tarifa_hoja_router: "60 min × $3.41" };
   const TARIFAS_EJEMPLO = { tarifa_min_router: 3.41, tarifa_pieza_router: 34.1, tarifa_hoja_router: 204.6, tarifa_m2_normal: 450 };
   const ponerTarifasEjemplo = (soloVacias = true) => {
     const t = conf.tarifas.router || (conf.tarifas.router = {});
@@ -2403,7 +2405,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     const u = (MODOS_COBRO.find((x) => x[0] === m) || MODOS_COBRO[0])[2];
     // Ronda 11: botones en vez de <select>; en celular el selector nativo no se podía operar dentro del iframe.
     return `<div class="campo ancho"><span class="etq-cobro" id="cobro-etq-${donde}">Cobrar trabajo por</span><div class="segmento cobro" role="group" aria-labelledby="cobro-etq-${donde}" id="cobro-${donde}">${MODOS_COBRO.map(([val, txt]) => `<button type="button" data-cobro-modo="${val}" aria-pressed="${val === m}">${txt}</button>`).join("")}</div><p class="ayuda" style="margin:4px 0 0">Elige si cobras por minuto, pieza, hoja o m².</p></div>`
-      + (!conTarifa ? "" : `<div class="campo"><label for="cobro-tarifa-${donde}">Tu tarifa (${u})${MODO !== "cuenta" && v > 0 && v === TARIFAS_EJEMPLO[k] ? ' <small style="font-weight:400;color:#6B6A66">· ejemplo, cámbiala</small>' : ""}</label><input id="cobro-tarifa-${donde}" data-cobro-tarifa="${k}" type="number" min="0" step="0.01" inputmode="decimal" value="${v > 0 ? v : ""}" placeholder="Escribe tu precio"></div>`);
+      + (!conTarifa ? "" : `<div class="campo"><label for="cobro-tarifa-${donde}">Tu tarifa (${u})${MODO !== "cuenta" && v > 0 && v === TARIFAS_EJEMPLO[k] ? ` <small style="font-weight:400;color:#6B6A66">· ejemplo, cámbiala${DERIVA_EJEMPLO[k] ? ` (${DERIVA_EJEMPLO[k]})` : ""}</small>` : ""}</label><input id="cobro-tarifa-${donde}" data-cobro-tarifa="${k}" type="number" min="0" step="0.01" inputmode="decimal" value="${v > 0 ? v : ""}" placeholder="Escribe tu precio"></div>`);
   };
   const alCambiarCobro = (e) => {
     const el = e.target;
@@ -2593,12 +2595,14 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     const enTarifa = !(r.utilidad > 0.005);
     const estandar = opcionesPrecio(r).find((o) => o.id === "estandar").total;
     // Mismos minutos que el desglose (antes 1.2 aquí vs 1.42 abajo)
-    const minTot = r.detalle?.minutos_estimados || r.detalle?.tiempo_min * (p.cantidad || 1) || (r.tiempoHoras || 0) * 60;
+    // Ronda 12: el tiempo de máquina no depende de cómo cobras (antes cambiaba al cambiar el modo)
+    const minTot = (r.tiempoHoras || 0) * 60 || r.detalle?.minutos_estimados || r.detalle?.tiempo_min * (p.cantidad || 1) || 0;
     $("kpis").innerHTML = [
       ["Subtotal sin IVA", dinero(r.pvRecomendado * factorMinimo(r))],
       ["Material", r.cm > 0 ? dinero(r.cm) : sinMat ? "Falta su precio" : "—"],
       ["Tiempo de máquina", minTot < 60 ? fmt(minTot, minTot < 10 ? 3 : 2) + " min" : fmt(minTot / 60, 2) + " h"],
       [enTarifa ? "Trabajo (con tu utilidad)" : "Utilidad · margen", enTarifa ? dinero(Math.max(0, r.pvRecomendado - (r.cm || 0))) : `${dinero(r.utilidad)} · ${fmt(r.margenReal, 0)}%`],
+      ...(factorMinimo(r) > 1 ? [["Calculado antes del mínimo", dinero(r.pvRecomendado)]] : []),
       ...(factorMinimo(r) > 1 ? [["Ajuste a cobro mínimo", dinero(r.pvRecomendado * (factorMinimo(r) - 1))]] : []),
       ["Por pieza", dinero(estandar / p.cantidad)],
     ].map(([a, b]) => `<div class="kpi"><small>${a}</small><b>${b}</b></div>`).join("")
@@ -2616,7 +2620,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
       const formula = d.minutos_estimados && d.tarifa_min ? ` (${fmt(d.minutos_estimados, 3)} min × ${dinero(d.tarifa_min)}/min)`
         : d.metros && d.tarifa_metro ? ` (${fmt(d.metros * p.cantidad, 2)} m × ${dinero(d.tarifa_metro)}/m)`
         : d.tarifa_por_pieza && servicio().clave === "router" ? ` (${p.cantidad} ${p.cantidad === 1 ? "pza" : "pzas"} × ${dinero(d.tarifa_por_pieza)}/pza)`
-        : d.hojas && d.tarifa_hoja ? ` (${d.hojas} ${d.hojas === 1 ? "hoja" : "hojas"} × ${dinero(d.tarifa_hoja)}/hoja)`
+        : d.hojas && d.tarifa_hoja ? ` (${d.hojas} ${d.hojas === 1 ? "hoja" : "hojas"} de 1220 × 2440 mm × ${dinero(d.tarifa_hoja)}/hoja${d.por_hoja > 0 ? ` · caben ${d.por_hoja} ${d.por_hoja === 1 ? "pieza" : "piezas"} por hoja` : ""})`
         : d.area_m2 && d.tarifa_m2 && !d.minimo_apertura ? ` (${fmt(d.area_m2, 3)} m² × ${dinero(d.tarifa_m2)}/m² por pieza)` : "";
       // Ronda 8 (Sofía): "1.42 min × $10 = $14.25" no cuadraba; lo que no sale de la fórmula va en su propia línea
       const porFormula = d.minutos_estimados && d.tarifa_min ? Math.round(d.minutos_estimados * d.tarifa_min * 100) / 100 : 0;
@@ -2984,7 +2988,9 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
   });
   $("tipo").addEventListener("change", (e) => { st.tipoIdx = +e.target.value; pintarCampos(); pintarOpcionesServicio(); calcular(); });
   $("campos-medidas").addEventListener("input", (e) => { const k = e.target.dataset.campo; if (!k) return; st.campos[k] = e.target.value; pintarInfoMaterial(); calcular(); });
-  $("cantidad").addEventListener("input", (e) => { st.cantidad = Math.max(1, Math.round(num(e.target.value)) || 1); calcular(); });
+  // Ronda 12: dejar escribir (borrar y teclear) sin que el campo regrese a 1 a media captura
+  $("cantidad").addEventListener("input", (e) => { const v = Math.round(num(e.target.value)); if (v >= 1) { st.cantidad = v; calcular(); } });
+  $("cantidad").addEventListener("change", (e) => { st.cantidad = Math.max(1, Math.round(num(e.target.value)) || 1); e.target.value = st.cantidad; calcular(); });
   $("menos").addEventListener("click", () => { st.cantidad = Math.max(1, st.cantidad - 1); $("cantidad").value = st.cantidad; calcular(); });
   $("mas").addEventListener("click", () => { st.cantidad += 1; $("cantidad").value = st.cantidad; calcular(); });
   // change + input: en algunos celulares el select nativo dentro del iframe sólo
