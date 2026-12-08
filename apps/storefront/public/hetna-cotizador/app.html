@@ -122,6 +122,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .segmento { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .segmento button { border: 0; background: var(--surface); padding: 10px; font-weight: 600; cursor: pointer; min-height: 44px; }
 .segmento button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.segmento.cobro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.segmento.cobro button { padding: 8px 4px; font-size: 14px; line-height: 1.15; white-space: normal; }
+.etq-cobro { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+@media (max-width: 380px) { .segmento.cobro { grid-template-columns: 1fr 1fr; } }
 .contador { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .contador button { width: 44px; height: 44px; border: 0; background: var(--surface-2); font-size: 20px; cursor: pointer; }
 .contador input { border: 0 !important; text-align: center; border-radius: 0 !important; }
@@ -2380,19 +2384,20 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     $("extras").innerHTML = extras;
   };
   // Ronda 10: cómo cobra el taller el trabajo del router, con su tarifa a la mano
-  const MODOS_COBRO = [["minuto", "Minuto de máquina", "$/min"], ["pieza", "Pieza", "$/pza"], ["hoja", "Hoja", "$/hoja"], ["m2", "m² (como antes)", "$/m²"]];
+  const MODOS_COBRO = [["minuto", "Minuto", "$/min"], ["pieza", "Pieza", "$/pza"], ["hoja", "Hoja", "$/hoja"], ["m2", "Por m² de pieza", "$/m²"]];
   const selectorCobro = (donde = "trabajo", conTarifa = true) => {
     const m = modoCobroRouter();
     const k = COBRO_TRABAJO.TARIFA[m] || "tarifa_m2_normal";
     const v = num((conf.tarifas.router || {})[k]);
     const u = (MODOS_COBRO.find((x) => x[0] === m) || MODOS_COBRO[0])[2];
-    return `<div class="campo"><label for="cobro-${donde}">Cobrar trabajo por</label><select id="cobro-${donde}" data-cobro-modo="1">${MODOS_COBRO.map(([val, txt]) => `<option value="${val}" ${val === m ? "selected" : ""}>${txt}</option>`).join("")}</select></div>`
+    // Ronda 11: botones en vez de <select>; en celular el selector nativo no se podía operar dentro del iframe.
+    return `<div class="campo ancho"><span class="etq-cobro" id="cobro-etq-${donde}">Cobrar trabajo por</span><div class="segmento cobro" role="group" aria-labelledby="cobro-etq-${donde}" id="cobro-${donde}">${MODOS_COBRO.map(([val, txt]) => `<button type="button" data-cobro-modo="${val}" aria-pressed="${val === m}">${txt}</button>`).join("")}</div><p class="ayuda" style="margin:4px 0 0">Elige si cobras por minuto, pieza, hoja o m².</p></div>`
       + (!conTarifa ? "" : `<div class="campo"><label for="cobro-tarifa-${donde}">Tu tarifa (${u})</label><input id="cobro-tarifa-${donde}" data-cobro-tarifa="${k}" type="number" min="0" step="0.01" inputmode="decimal" value="${v > 0 ? v : ""}" placeholder="Escribe tu precio"></div>`);
   };
   const alCambiarCobro = (e) => {
     const el = e.target;
     if (el.dataset.cobroModo) {
-      conf.cobroTrabajo = { ...(conf.cobroTrabajo || {}), router: el.value };
+      conf.cobroTrabajo = { ...(conf.cobroTrabajo || {}), router: el.dataset.cobroModo };
       guardarConf(); pintarOpcionesServicio(); if ($("vista-taller")) pintarTaller(); calcular();
       return true;
     }
@@ -2580,10 +2585,10 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
       ["Subtotal sin IVA", dinero(r.pvRecomendado * factorMinimo(r))],
       ["Material", r.cm > 0 ? dinero(r.cm) : sinMat ? "Falta su precio" : "—"],
       ["Tiempo de máquina", minTot < 60 ? fmt(minTot, minTot < 10 ? 3 : 2) + " min" : fmt(minTot / 60, 2) + " h"],
-      ["Utilidad · margen", enTarifa ? "En tu tarifa" : `${dinero(r.utilidad)} · ${fmt(r.margenReal, 0)}%`],
+      [enTarifa ? "Trabajo (con tu utilidad)" : "Utilidad · margen", enTarifa ? dinero(Math.max(0, r.pvRecomendado * factorMinimo(r) - (r.cm || 0))) : `${dinero(r.utilidad)} · ${fmt(r.margenReal, 0)}%`],
       ["Por pieza", dinero(estandar / p.cantidad)],
     ].map(([a, b]) => `<div class="kpi"><small>${a}</small><b>${b}</b></div>`).join("")
-      + (enTarifa ? `<p class="ayuda" style="grid-column:1/-1;margin:0">Cobras por minuto, metro o pieza: tu utilidad ya va dentro de esa tarifa. Para verla aparte, pon tus costos en Mi taller → Costos.</p>` : "");
+      + (enTarifa ? `<p class="ayuda" style="grid-column:1/-1;margin:0">Cobras por minuto, pieza, hoja o m²: tu utilidad ya va dentro de esa tarifa. Para verla aparte, pon tus costos en Mi taller → Costos.</p>` : "");
     const filas = [];
     const sumadas = [];
     const sumar = (etq, v) => { const x = Math.round(v * 100) / 100; if (Math.abs(x) < 0.005) return; sumadas.push(x); filas.push(`<tr><td>${etq}</td><td>${dinero(x)}</td></tr>`); };
@@ -2900,7 +2905,6 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     if (el.dataset.costo) conf.costos[el.dataset.costo] = num(el.value);
     if (el.dataset.mat) conf.materiales[el.dataset.mat] = el.value === "" ? null : num(el.value);
     if (el.dataset.tarifa) { const [s, k] = el.dataset.tarifa.split("|"); conf.tarifas[s][k] = num(el.value); }
-    if (el.dataset.cobroModo) { alCambiarCobro(e); return; }
     guardarConf();
     pintarInfoMaterial();
     calcular();
@@ -2989,7 +2993,8 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
   $("pill-taller").setAttribute("tabindex", "0");
   $("acabado").addEventListener("change", (e) => { st.acabadoIdx = +e.target.value; calcular(); });
   $("iva").addEventListener("change", (e) => { st.iva = e.target.checked; calcular(); });
-  $("campos-servicio").addEventListener("change", (e) => { if (e.target.dataset.cobroModo) alCambiarCobro(e); });
+  // Ronda 11: el modo de cobro son botones; se escucha el clic en todo el documento (cotizar y Mi taller)
+  document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-cobro-modo]"); if (b) alCambiarCobro({ target: b }); });
   $("campos-servicio").addEventListener("input", (e) => { if (e.target.dataset.cobroTarifa) { alCambiarCobro(e); return; } const k = e.target.dataset.opc; if (!k) return; st.extras[k] = e.target.value; calcular(); });
   $("extras").addEventListener("change", (e) => { const k = e.target.dataset.extra; if (!k) return; st.extras[k] = e.target.checked; calcular(); });
   $("opciones").addEventListener("click", (e) => { const b = e.target.closest("[data-opc-precio]"); if (!b) return; st.elegida = b.dataset.opcPrecio; pintarPrecio(st.resultado, { cantidad: st.resultado && st.resultado.unidades ? st.resultado.unidades : st.cantidad }); });
