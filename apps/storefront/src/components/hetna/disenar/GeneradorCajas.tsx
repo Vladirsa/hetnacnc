@@ -435,7 +435,7 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
         </p>
 
         {/* Descargas y venta siempre a la mano, al pie del panel */}
-        <div className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-auto flex flex-col gap-2 border-t border-[#1F2937] bg-[#111722] px-4 pb-4 pt-3 [html[data-cookies-abierto]_&]:pb-[170px] md:[html[data-cookies-abierto]_&]:pb-4 shadow-[0_-8px_16px_rgba(0,0,0,0.35)]">
+        <div className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-auto flex flex-col gap-2 border-t border-[#1F2937] bg-[#111722] px-4 pb-4 pt-3 shadow-[0_-8px_16px_rgba(0,0,0,0.35)]">
           <div className="grid grid-cols-4 gap-1.5">
             {FORMATOS.map((f) => (
               <Boton key={f.id} tipo="secundario" titulo={f.para} descarga href={rutaArchivo(locale, "generar", esquema.id, `formato=${f.id}&descargar=1&${query}`)}>
