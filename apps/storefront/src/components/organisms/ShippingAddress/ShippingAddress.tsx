@@ -146,7 +146,22 @@ const ShippingAddress = ({
       .then((r) => (r.ok ? r.json() : null))
       .then((info) => {
         if (!vivo) return
-        if (!info?.estado) { setColonias([]); setCpAviso("No encontramos ese código postal: revisa o escribe tu ciudad y estado."); return }
+        const regionConMx = (cart?.region?.countries || []).some((c) => c.iso_2 === "mx")
+        const enUs = typeof window !== "undefined" && window.location.pathname.startsWith("/us")
+        if (!info?.estado) {
+          setColonias([])
+          // Ronda 15: en /us un ZIP de EE. UU. no está en el catálogo de México.
+          setCpAviso(enUs
+            ? "US shipping is quoted manually: contact us by WhatsApp or email and we will send you the cost."
+            : "No encontramos ese código postal: revisa o escribe tu ciudad y estado.")
+          return
+        }
+        if (!regionConMx) {
+          // Ronda 15: CP de México en una tienda sin México (p. ej. /us).
+          setColonias([])
+          setCpAviso("MX_TIENDA")
+          return
+        }
         setCpAviso("")
         const lista: string[] = (info.colonias || []).map((c: { nombre: string }) => c.nombre)
         setColonias(lista)
@@ -214,7 +229,9 @@ const ShippingAddress = ({
           <Input label="Código postal" name="shipping_address.postal_code" autoComplete="postal-code" inputMode="numeric" maxLength={10}
             value={formData["shipping_address.postal_code"]} onChange={handleChange} required data-testid="shipping-postal-code-input" />
           <p className={`mt-1 text-[12px] ${cpAviso ? "text-[#9B3225]" : "text-[#6B6A63]"}`}>
-            {cpAviso || "Con tu código postal llenamos estado, ciudad y colonia."}
+            {cpAviso === "MX_TIENDA" ? (
+              <>This is a Mexican postal code. To ship within Mexico, buy from the <a href="/mx/checkout" className="underline font-semibold">Mexico store</a> (prices in MXN).</>
+            ) : (cpAviso || "Con tu código postal llenamos estado, ciudad y colonia.")}
           </p>
         </div>
         {colonias.length > 1 ? (

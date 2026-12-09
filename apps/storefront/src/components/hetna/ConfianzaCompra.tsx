@@ -16,7 +16,8 @@ import { LogosPago } from "./LogosPago"
 // lo que no se cumple en la entrega es la forma más cara de ganar una venta.
 const PUNTOS = [
   {
-    texto: `${EMPRESA.diasDevolucion} días para devolver. Si llegó dañado, el regreso no te cuesta.`,
+    // Mismos plazos que /devoluciones: 48 h para reportar daño y N días para devolver sin uso (ronda 15, Marisol)
+    texto: `Si llegó dañado, repórtalo en 48 horas y el regreso no te cuesta. Productos sin uso: ${EMPRESA.diasDevolucion} días para devolver.`,
     href: "/devoluciones",
   },
   {

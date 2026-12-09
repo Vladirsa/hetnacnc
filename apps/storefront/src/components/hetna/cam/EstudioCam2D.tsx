@@ -256,6 +256,7 @@ export function EstudioCam2D() {
   const [origen, setOrigen] = useState(true)
   const [material, setMaterial] = useState<Material>("mdf")
   const [espesor, setEspesor] = useState("18")
+  const [grosorPorConfirmar, setGrosorPorConfirmar] = useState(false)
   const [mias, setMias] = useState<DatosCam>({ maquinas: [], fresas: [] })
   const [sesion, setSesion] = useState(false)
   const [sesionLista, setSesionLista] = useState(false)
@@ -393,6 +394,7 @@ export function EstudioCam2D() {
       // Del diseñador de vectores: espesor de su hoja y una operación por capa
       const esp = p.extra?.espesor ? String(Math.round(p.extra.espesor * 100) / 100) : espesor
       if (p.extra?.espesor) setEspesor(esp)
+      else setGrosorPorConfirmar(true)
       if (p.extra?.porCapas && maquina.tipo !== "laser") {
         const enDibujo = new Set(leerDXF(p.dxf).trazos.map((t) => t.capa))
         const sugeridas = OPS_POR_CAPA.filter(([capa]) => enDibujo.has(capa)).map(([capa, tipo]) => ({ ...nuevaOp(tipo, esp), capa }))
@@ -465,6 +467,7 @@ export function EstudioCam2D() {
   const generar = async () => {
     if (!archivo || !dibujo) return setError({ mensaje: "Falta el archivo.", remedio: "Sube el DXF o SVG que quieres cortar." })
     if (!ops.length) return setError({ mensaje: "No hay operaciones.", remedio: "Agrega al menos una." })
+    if (grosorPorConfirmar) return setError({ mensaje: `Confirma el grosor del material (${espesor} mm).`, remedio: "El archivo llegó de un generador sin grosor: si no coincide con tu hoja, el G-code cortaría a otra profundidad." })
     setTrabajando(true)
     setError(null)
     setPlan(null)
@@ -517,6 +520,8 @@ export function EstudioCam2D() {
       if (!r.ok) setError({ mensaje: r.mensaje || "No se pudo generar el G-code.", remedio: r.remedio || "" })
       else {
         setPlan(r.plan)
+        // en celular el resultado queda ~2000 px abajo: llevar la vista ahí (ronda 15, Irene)
+        if (window.innerWidth < 1024) requestAnimationFrame(() => document.getElementById("cam2d-vista")?.scrollIntoView({ behavior: "smooth", block: "start" }))
         setVistaG(typeof r.vista === "string" ? { texto: r.vista, total: Number(r.lineas) || 0 } : null)
         setMovimientos(r.trayectoria || [])
         setVista("trayectoria")
@@ -723,7 +728,15 @@ export function EstudioCam2D() {
   const X = (x: number) => f2(x - (lienzo?.x0 || 0) + (lienzo?.mar || 0))
   const Y = (y: number) => f2((lienzo?.H || 0) - (lienzo?.mar || 0) - (y - (lienzo?.y0 || 0)))
   const minutos = plan ? plan.tiempo_estimado_min : 0
-  const reloj = (min: number) => `${Math.floor(min)}:${String(Math.round((min % 1) * 60) % 60).padStart(2, "0")}`
+  // "248:00 min" no se lee: arriba de una hora va en horas y minutos (ronda 15, Irene)
+  const reloj = (min: number) => {
+    if (min >= 60) {
+      const h = Math.floor(min / 60)
+      const m = Math.round(min - h * 60)
+      return m >= 60 ? `${h + 1} h 0` : `${h} h ${m}`
+    }
+    return `${Math.floor(min)}:${String(Math.round((min % 1) * 60) % 60).padStart(2, "0")}`
+  }
   const [avisoDoc, setAvisoDoc] = useState("")
   // hoja de trabajo para el operador: lo que necesita saber antes de arrancar la máquina
   const hojaDeTrabajo = () => {
@@ -751,7 +764,7 @@ svg{max-width:100%;height:auto;max-height:360px;display:block;margin:0 auto}.bar
 </style></head><body><div class="barra">${tr("Hoja de trabajo")} <button onclick="print()">${tr("Imprimir")}</button></div><div class="pag" style="padding:10mm">
 <h1>${tr("Hoja de trabajo")} · ${esc(archivo?.name || "pieza")}</h1><div>${new Date().toLocaleString(enIngles ? "en-US" : "es-MX")} · HETNA CAM Studio 2D</div>
 <div class="fila" style="margin-top:10px"><div class="caja"><b>${tr("Material:")}</b> ${esc(tr(nombreMat))} · ${esc(espesor)} mm<br><b>${tr("Medidas del trabajo:")}</b> ${plan.medidas[0]} × ${plan.medidas[1]} mm<br><b>${tr("Máquina:")}</b> ${esc(tr(maquina.nombre))} · ${esc(POSTS.find((p) => p.id === maquina.post)?.nombre || maquina.post)}${atc ? ` · ${tr("cambiador automático")}` : ""}</div>
-<div class="caja"><b>${tr("Tiempo estimado:")}</b> ${reloj(plan.tiempo_estimado_min)} min<br><b>${tr("Corte:")}</b> ${(plan.largo_corte_mm / 1000).toFixed(2)} m<br><b>${tr("Origen:")}</b> ${tr(origen ? "esquina de abajo a la izquierda del dibujo" : "el del archivo")} · <b>Z0</b> ${tr("en la cara del material")}</div></div>
+<div class="caja"><b>${tr("Tiempo estimado:")}</b> ${reloj(plan.tiempo_estimado_min)}${plan.tiempo_estimado_min >= 60 ? " min" : " min"}<br><b>${tr("Corte:")}</b> ${(plan.largo_corte_mm / 1000).toFixed(2)} m<br><b>${tr("Origen:")}</b> ${tr(origen ? "esquina de abajo a la izquierda del dibujo" : "el del archivo")} · <b>Z0</b> ${tr("en la cara del material")}</div></div>
 <h2>${tr("Vista del trabajo")}</h2>${dibujoSVG(dibujo, "vista")}
 <h2>${tr("Operaciones (en este orden)")}</h2><div class="tabla"><table><tr><th>#</th><th>${tr("Operación")}</th><th>${tr("Capa")}</th><th>${tr("Herramienta")}</th><th>${tr("Datos")}</th><th>${tr("Figuras")}</th><th>${tr("Tiempo")}</th></tr>${filas}</table></div>
 ${!laser ? `<h2>${tr("Herramientas en orden")}</h2><ol>${cambios.map((c) => `<li>${esc(c)}</li>`).join("")}</ol>` : ""}
@@ -822,6 +835,14 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
             <T>Probar con una pieza de ejemplo</T>
           </button>
         )}
+        {grosorPorConfirmar && (
+          <div role="alert" className="rounded-[10px] border border-[#F2B33D] bg-[#F2B33D]/10 p-3 text-[13px] text-[#F7D58A]">
+            <b><T>Revisa el grosor antes de calcular.</T></b> <T>El archivo llegó sin grosor y el CAM usa</T> <b>{espesor} mm</b>. <T>Si tu hoja es de otro grosor, cámbialo abajo en Material.</T>
+            <button type="button" onClick={() => { setGrosorPorConfirmar(false); setError(null) }} className="mt-2 block min-h-[40px] rounded-[8px] bg-[#F2B33D] px-3 py-2 text-[13px] font-bold text-[#1A1A1A]">
+              <T>Sí, mi hoja es de</T> {espesor} mm
+            </button>
+          </div>
+        )}
         <p className="m-0 text-[11.5px] leading-snug text-[#8A97AB]">
           {ejemploListo && archivo && (
             <span className="mb-1 block font-semibold text-[#7BD88F]">✓ <T>Pieza de ejemplo cargada. Revisa la vista y toca «Calcular trayectoria».</T></span>
@@ -875,7 +896,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
 
         <Seccion titulo="Material">
           <Opciones opciones={MATERIALES.map((m) => ({ id: m.id, nombre: m.nombre }))} valor={material} cambiar={setMaterial} columnas={3} />
-          <CampoNum etiqueta="Espesor" valor={espesor} cambiar={setEspesor} />
+          <CampoNum etiqueta="Espesor" valor={espesor} cambiar={(v) => { setEspesor(v); setGrosorPorConfirmar(false) }} />
         </Seccion>
 
         <Seccion titulo="Copias en la hoja" nota="Acomoda varias copias de la pieza para cortarlas en un solo programa. Si la figura lo permite, las encaja volteadas unas en otras para que quepan más.">
@@ -981,7 +1002,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
                     const t = plantillas.find((x) => x.nombre === v)
                     if (!t) return
                     setMaterial(t.material)
-                    setEspesor(t.espesor)
+                    setEspesor(t.espesor); setGrosorPorConfirmar(false)
                     setOps(t.ops.map((o) => ({ ...nuevaOp(o.tipo, t.espesor), ...o, id: `op${Math.random().toString(36).slice(2, 8)}` })))
                     setPlan(null)
                     setGcode(null)
