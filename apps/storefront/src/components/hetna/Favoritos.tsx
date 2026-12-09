@@ -51,19 +51,20 @@ const useFavoritos = () => {
 }
 
 // ---------- Boton del encabezado ----------
-export const FavoritosBoton = () => {
+// compacto = encabezado del celular: sólo el icono, con área táctil propia.
+export const FavoritosBoton = ({ compacto = false }: { compacto?: boolean }) => {
   const lista = useFavoritos()
   return (
     <LocalizedClientLink
       href="/favoritos"
       aria-label="Favoritos"
       title="Favoritos"
-      className="relative flex items-center gap-1.5 p-2 -m-2 text-[#1B1B18] hover:text-[#B34D07]"
+      className={compacto ? "relative p-2 text-[#142033]" : "relative flex items-center gap-1.5 p-2 -m-2 text-[#1B1B18] hover:text-[#B34D07]"}
     >
-      <Corazon />
-      <span className="hidden xl:inline whitespace-nowrap text-[13px] font-medium"><T>Favoritos</T></span>
+      <Corazon size={compacto ? 22 : 20} />
+      {!compacto && <span className="hidden xl:inline whitespace-nowrap text-[13px] font-medium"><T>Favoritos</T></span>}
       {lista.length > 0 && (
-        <span className="absolute top-0 left-5 min-w-4 h-4 px-1 rounded-full bg-[#C2560A] text-white text-[10px] font-bold flex items-center justify-center">
+        <span className={`absolute ${compacto ? "top-0.5 right-0.5" : "top-0 left-5"} min-w-4 h-4 px-1 rounded-full bg-[#C2560A] text-white text-[10px] font-bold flex items-center justify-center`}>
           {lista.length}
         </span>
       )}

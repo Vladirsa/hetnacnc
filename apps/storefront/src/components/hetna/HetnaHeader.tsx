@@ -168,8 +168,8 @@ export const HetnaHeader = async ({ locale }: { locale: string }) => {
         {/* Celular: favoritos, carrito, cuenta y campanita. Idioma y moneda están
             en el menú de 3 rayitas. Carrito y cuenta subieron de la barra de abajo
             (dic 2026), que quedó para licitaciones, herramientas, cotizar, taller y foro. */}
-        <div className="ml-auto flex md:hidden items-center gap-1.5 max-[359px]:gap-0">
-          <span className="p-1.5 [&>a]:m-0 [&>a]:p-0 [&_svg]:h-[22px] [&_svg]:w-[22px] text-[#142033]"><FavoritosBoton /></span>
+        <div className="ml-auto -mr-2 flex md:hidden items-center">
+          <FavoritosBoton compacto />
           <CarritoMovil />
           <CuentaMovil />
           <CampanitaChat isLoggedIn={isLoggedIn} compacto />

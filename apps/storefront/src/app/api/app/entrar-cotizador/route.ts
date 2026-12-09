@@ -14,8 +14,8 @@ export async function GET(req: Request) {
   // curiosidad y caían en el login; prueba con 20 celulares, dic 2026).
   const l = new URL(req.url).searchParams.get("l")
   if (l && /^[a-z]{2}$/.test(l)) {
-    const auth = (await getAuthHeaders().catch(() => ({}))) as { authorization?: string }
-    if (!auth.authorization) {
+    const auth = await getAuthHeaders().catch(() => ({}))
+    if (!("authorization" in auth)) {
       return new Response(null, {
         status: 302,
         headers: { Location: `/${l}/servicios/cotizador-cnc`, "Cache-Control": "no-store" },
