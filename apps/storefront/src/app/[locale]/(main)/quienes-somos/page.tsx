@@ -109,7 +109,7 @@ export default function QuienesSomos() {
       <ul>
         <li><TS>Precios claros en pesos y envío calculado antes de pagar.</TS></li>
         <li><TS>Información clara de cada taller: servicios, máquinas, materiales y tiempos de entrega.</TS></li>
-        <li><TS>Pagos y tratos dentro de la plataforma, para que tu compra quede respaldada.</TS></li>
+        <li><TS>Las compras de la tienda se pagan dentro de HETNA y quedan respaldadas. En trabajos a la medida, cliente y taller pueden acordar pagar fuera; la protección sólo aplica a lo que se paga dentro.</TS></li>
         <li><TS>Atención en español:</TS> <TS>{EMPRESA.horario}</TS>.</li>
       </ul>
     </PaginaInfo>

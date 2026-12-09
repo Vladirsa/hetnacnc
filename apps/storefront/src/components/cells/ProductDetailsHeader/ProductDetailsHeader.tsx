@@ -428,7 +428,16 @@ export const ProductDetailsHeader = ({
       )}
 
       {esGratis ? (
-        <DescargarGratis productId={product.id} />
+        <>
+          {/* La licencia también en los gratis (ronda 15: no se veía) */}
+          <p className="mt-3 text-[13px] text-[#40403A]" data-testid="licencia-gratis">
+            <T>{`Licencia ${nombreLicencia(metaProducto)}`}</T>{" · "}
+            <LocalizedClientLink href="/licencias-disenos" className="font-semibold text-[#B34D07] underline">
+              <T>Qué permite</T>
+            </LocalizedClientLink>
+          </p>
+          <DescargarGratis productId={product.id} />
+        </>
       ) : compraPropia ? (
         <div className="mt-4" data-testid="product-compra-propia">
           <T>{compraPropia}</T>

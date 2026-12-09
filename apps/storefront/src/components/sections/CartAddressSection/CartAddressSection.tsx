@@ -58,6 +58,8 @@ const DatosDigital = ({
     if (mensaje === "success") {
       router.replace(`${pathname}?step=payment`)
       router.refresh()
+      // llevar la vista a la forma de pago (ronda 15, Sofía: el paso cambiaba pero la pantalla no)
+      setTimeout(() => document.getElementById("pago")?.scrollIntoView({ behavior: "smooth", block: "start" }), 600)
     } else if (mensaje === "manual") {
       router.replace(`${pathname}?step=delivery&manual=1`)
       router.refresh()
@@ -107,7 +109,7 @@ const DatosDigital = ({
             </label>
           </div>
           <Button className="mt-5 px-6 py-2.5" disabled={guardando} data-testid="submit-digital-button">
-            {guardando ? "Guardando…" : "Continuar al pago"}
+            {guardando ? "Guardando…" : "Siguiente: forma de pago"}
           </Button>
           <ErrorMessage
             error={mensaje && mensaje !== "success" && mensaje !== "manual" ? mensaje : null}

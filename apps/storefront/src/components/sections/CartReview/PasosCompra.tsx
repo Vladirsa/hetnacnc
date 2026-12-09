@@ -10,12 +10,12 @@ export function PasosCompra({ direccion, envio, pago, soloDigital = false }: { d
   const pasos: { id: string; texto: string; hecho: boolean; ancla: string }[] = soloDigital
     ? [
         { id: "datos", texto: "Tus datos", hecho: direccion, ancla: "#checkout-steps" },
-        { id: "pago", texto: "Pago", hecho: pago, ancla: "#pagar" },
+        { id: "pago", texto: "Pago", hecho: pago, ancla: "#pago" },
       ]
     : [
         { id: "direccion", texto: "Dirección", hecho: direccion, ancla: "#checkout-steps" },
         { id: "envio", texto: "Envío", hecho: envio, ancla: "#envio" },
-        { id: "pago", texto: "Pago", hecho: pago, ancla: "#pagar" },
+        { id: "pago", texto: "Pago", hecho: pago, ancla: "#pago" },
       ]
   const primeroPendiente = pasos.findIndex((p) => !p.hecho)
   const estado = (i: number): Estado => (pasos[i].hecho ? "listo" : i === primeroPendiente ? "actual" : "pendiente")

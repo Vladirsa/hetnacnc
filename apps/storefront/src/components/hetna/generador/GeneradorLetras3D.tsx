@@ -392,7 +392,7 @@ function LetrasCapas({ selector }: { selector: React.ReactNode }) {
                   <T>SVG</T>
                 </button>
               </div>
-              <BotonesCam nombre={nombre} dxf={() => dibujoDXF(d)} compacto />
+              <BotonesCam nombre={nombre} dxf={() => dibujoDXF(d)} compacto espesor={Number(String(g.material).match(/([\d.]+)\s*mm/)?.[1]) || undefined} />
             </div>
           )
         })}

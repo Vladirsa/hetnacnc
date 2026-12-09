@@ -1,5 +1,6 @@
 "use client"
 
+import { carritoSoloDigital } from "@/lib/hetna/tipo-ficha"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useState } from "react"
 
@@ -116,7 +117,8 @@ export const CartDropdown = () => {
                   </span>
                 </div>
                 <p className="mt-0.5 text-[12px] text-[#6B6A63]">
-                  <T>El envío se calcula con tu dirección.</T>
+                  {/* Sólo archivos: no hay envío (ronda 15, Sofía) */}
+                  {carritoSoloDigital(cart?.items as any) ? <T>Producto digital: sin envío.</T> : <T>El envío se calcula con tu dirección.</T>}
                 </p>
 
                 <LocalizedClientLink href="/checkout" className="mt-3 block">

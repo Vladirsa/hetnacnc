@@ -488,9 +488,9 @@ export async function explorar(locale: string, sp: URLSearchParams): Promise<Res
     const g = grupo("licencia", "Licencia", base, filtros.filter((f) => f.clave !== "licencia"), (i) => {
       if (i.pestana !== "disenos") return []
       const out: [string, string][] = []
-      if (cumpleLicencia(i.p, "personal")) out.push(["personal", "Personal (uso propio)"])
-      if (cumpleLicencia(i.p, "comercial")) out.push(["comercial", "Para vender piezas"])
-      if (cumpleLicencia(i.p, "comercial_ampliada")) out.push(["comercial_ampliada", "Producción sin límite"])
+      if (cumpleLicencia(i.p, "personal")) out.push(["personal", "Permite uso propio"])
+      if (cumpleLicencia(i.p, "comercial")) out.push(["comercial", "Permite vender piezas"])
+      if (cumpleLicencia(i.p, "comercial_ampliada")) out.push(["comercial_ampliada", "Permite producción sin límite"])
       return out
     })
     if (licencia) g.opciones = g.opciones.map((o) => ({ ...o, activa: o.valor === licencia }))

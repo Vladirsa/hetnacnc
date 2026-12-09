@@ -220,9 +220,10 @@ export const PagarCompra = ({ cart, conPaypal = false, soloDigital = false, tall
               <ul className="mt-1 flex flex-col gap-1">
                 {d.falta.map((f) => (
                   <li key={f.paso}>
-                    <LocalizedClientLink href={`/checkout?step=${f.paso}`} className="text-[13px] font-medium text-[#C2560A] underline">
+                    {/* Ancla en la misma página: el enlace a ?step= recargaba y subía hasta la dirección (ronda 15, Beto, Héctor, Lupita) */}
+                    <a href={f.paso === "payment" ? "#pago" : f.paso === "delivery" ? "#envio" : "#checkout-steps"} className="inline-block min-h-[32px] py-1 text-[13px] font-medium text-[#C2560A] underline">
                       <T>{f.texto}</T>
-                    </LocalizedClientLink>
+                    </a>
                   </li>
                 ))}
               </ul>

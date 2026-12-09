@@ -10,7 +10,7 @@ import { useState } from "react"
 
 import { mandarACam2D, mandarALaboratorio } from "@/lib/generador/aLaboratorio"
 
-export function BotonesCam({ nombre, dxf, stl, compacto = false }: { nombre: string; dxf?: () => string | null | Promise<string | null>; stl?: () => ArrayBuffer | null | Promise<ArrayBuffer | null>; compacto?: boolean }) {
+export function BotonesCam({ nombre, dxf, stl, compacto = false, espesor }: { nombre: string; dxf?: () => string | null | Promise<string | null>; stl?: () => ArrayBuffer | null | Promise<ArrayBuffer | null>; compacto?: boolean; espesor?: number }) {
   const { locale } = useParams<{ locale: string }>()
   const [enviando, setEnviando] = useState<"" | "2d" | "3d">("")
   const [aviso, setAviso] = useState("")
@@ -23,7 +23,7 @@ export function BotonesCam({ nombre, dxf, stl, compacto = false }: { nombre: str
     try {
       if (tipo === "2d") {
         const t = await dxf?.()
-        ok = !!t && (await mandarACam2D(`${base}.dxf`, t, locale))
+        ok = !!t && (await mandarACam2D(`${base}.dxf`, t, locale, espesor && espesor > 0 ? { espesor } : undefined))
       } else {
         const b = await stl?.()
         ok = !!b && (await mandarALaboratorio(`${base}.stl`, b, locale))

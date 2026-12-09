@@ -24,6 +24,7 @@ const ETIQUETA: Record<Sugerencia["tipo"], string> = {
   servicio: "Fabricación",
   guia: "Guía",
   herramienta: "Herramienta",
+  disenador: "Diseña en línea",
   ayuda: "Ayuda",
 }
 

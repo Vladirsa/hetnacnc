@@ -54,6 +54,11 @@ function GrupoFiltro({ g, sp, base }: { g: Grupo; sp: URLSearchParams; base: str
         <span aria-hidden className="hidden text-[#8A8F96] group-open:inline">–</span>
       </summary>
       {lista(pocas ? visibles : visibles.slice(0, MAX_OPCIONES))}
+      {g.clave === "licencia" && (
+        <LocalizedClientLink href="/licencias-disenos" className="mt-1 block px-1 text-[13px] font-bold text-[#B34D07] underline">
+          <TS>Qué permite cada licencia</TS>
+        </LocalizedClientLink>
+      )}
       {!pocas && (
         <details className="mt-1">
           <summary className="cursor-pointer list-none px-1 text-[13px] font-bold text-[#B34D07] hover:underline [&::-webkit-details-marker]:hidden">

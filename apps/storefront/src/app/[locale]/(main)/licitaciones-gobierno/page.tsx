@@ -1,6 +1,7 @@
 import { TS } from "@/i18n/TS"
 import { metaEnIdioma } from "@/i18n/servidor"
 import { licitacionesDeGobierno } from "@/lib/licitaciones-gobierno/licitaciones-gobierno"
+import { EMPRESA, ligaWhatsApp } from "@/lib/hetna/empresa"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 
 const VENDOR_URL = (process.env.NEXT_PUBLIC_VENDOR_PANEL_URL || "https://hetnacnc.com/seller").replace(/\/$/, "")
@@ -65,6 +66,15 @@ export default async function LicitacionesGobiernoPage() {
             {/* Ronda 14: la lista vacía no tenía salida, y nada para quien compra */}
             <p className="mt-4 text-[#40403A]"><TS>¿Compras para una dependencia o empresa y necesitas piezas por volumen? Pide propuestas a los talleres con tu plano y factura (CFDI).</TS></p>
             <LocalizedClientLink href="/cotizar" className="mt-3 inline-flex min-h-[44px] items-center rounded-lg bg-[#C2560A] px-5 font-bold text-white"><TS>Cotizar piezas por volumen</TS></LocalizedClientLink>
+            {/* Ronda 15: contacto B2B para compradores, con los datos de EMPRESA */}
+            <div className="mt-6 border-t border-[#E7E4DC] pt-5 text-[14px] text-[#40403A]">
+              <p className="font-semibold"><TS>Compras de empresa o gobierno: habla con nosotros</TS></p>
+              <p className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1">
+                <a href={ligaWhatsApp("Hola, compro piezas CNC para una empresa/dependencia")} className="text-[#B34D07] underline">WhatsApp {EMPRESA.whatsappVisible}</a>
+                <a href={`mailto:${EMPRESA.correo}`} className="text-[#B34D07] underline">{EMPRESA.correo}</a>
+                <a href={`tel:+${EMPRESA.telefono}`} className="text-[#B34D07] underline">{EMPRESA.telefonoVisible}</a>
+              </p>
+            </div>
           </div>
         ) : (
           <div className="space-y-4">
