@@ -8,6 +8,7 @@ import { QuitarPerfil } from "@/components/hetna/taller/SolicitudDirectorio"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { NOMBRE_TIPO, directorioPais } from "@/lib/hetna/directorio"
 import { conteoLatam } from "@/lib/hetna/latam"
+import { EMPRESA, ligaWhatsApp } from "@/lib/hetna/empresa"
 
 // Página de pre-registro de un país (fase 5): /latinoamerica/<país>, /espana y
 // /estados-unidos. A ella llevan las publicaciones de cada mercado
@@ -149,6 +150,19 @@ export async function PaginaPais({ pais }: { pais: string }) {
           )}
         </section>
       )}
+
+      {/* Ronda 15: sólo lo que dice el código (pre-registro, aún sin abrir aquí); lo demás, que escriban */}
+      <section className="mx-auto max-w-[1000px] px-4 pb-8 lg:px-6">
+        <details className="rounded-2xl border border-[#E7E4DC] bg-white p-4">
+          <summary className="cursor-pointer font-semibold text-[#142033]"><TS>¿Puedo atender clientes fuera de México desde mi taller?</TS></summary>
+          <p className="mt-2 text-sm text-[#40403A]">
+            <TS>{`HETNA CNC todavía no abre en ${p.nombre}: por ahora es un pre-registro y te avisamos al abrir. Si tienes un caso concreto (envíos, facturación o un cliente en otro país), escríbenos y lo vemos contigo:`}</TS>{" "}
+            <a href={ligaWhatsApp("Hola, tengo una duda sobre atender clientes fuera de México")} className="text-[#B34D07] underline">WhatsApp {EMPRESA.whatsappVisible}</a>
+            {" · "}
+            <a href={`mailto:${EMPRESA.correo}`} className="text-[#B34D07] underline">{EMPRESA.correo}</a>
+          </p>
+        </details>
+      </section>
 
       <section className="mx-auto max-w-[1000px] px-4 pb-12 lg:px-6">
         <p className="text-sm text-[#6B675C]">

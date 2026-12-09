@@ -128,8 +128,10 @@ export default async function TalleresPage({
 
       <div id="directorio" className="scroll-mt-24" />
 
-      {/* Talleres destacados: pagan por salir hasta arriba (se compra en /anunciate) */}
-      <AnunciosEspacio espacio="directorio_talleres" titulo="Talleres destacados" columnas invitar className="mb-6" />
+      {/* Talleres destacados: pagan por salir hasta arriba (se compra en /anunciate).
+          Ronda 15: sin anuncios pagados, el banner "Espacio disponible" salía antes
+          que cualquier taller real; ahora sólo sale si hay un anuncio pagado. */}
+      <AnunciosEspacio espacio="directorio_talleres" titulo="Talleres destacados" columnas className="mb-6" />
 
       <DirectorioTalleres talleres={talleres} locale={locale} red={red} porUnirse={contarPorEstado(directorio)} paises={paises.map((x) => ({ ...x, ruta: rutaDePais(x.pais) }))} />
 

@@ -172,6 +172,11 @@ export default function DirectorioTalleres({
           {filtrados.length === 0 && (
             <div className="rounded-2xl border border-dashed border-[#E7E4DC] p-8 text-center text-[#6B675C]">
               <T>No hay talleres con esos filtros.</T>
+              {q.trim() && (
+                // Ronda 15: "letrero acrilico led" daba 0 sin pista; el buscador
+                // busca en nombre y descripción, los filtros sí encuentran por material
+                <p className="mt-2 text-[14px]"><T>Prueba con una sola palabra (por ejemplo «acrílico») o usa los filtros de Servicio y Material.</T></p>
+              )}
               {/* Ronda 14: Luis (Cancún) no sabía qué hacer si no hay taller en su estado */}
               <p className="mt-2 text-[14px]"><T>Si no hay taller en tu estado, igual puedes cotizar: los talleres de otros estados te lo mandan por paquetería.</T></p>
               <LocalizedClientLink href="/cotizar" className="mt-3 inline-flex min-h-[44px] items-center rounded-xl bg-[#C2560A] px-4 font-bold text-white"><T>Cotizar sin importar dónde estoy</T></LocalizedClientLink>
@@ -242,8 +247,10 @@ export default function DirectorioTalleres({
         <div className="order-1 min-w-0 lg:sticky lg:top-24 lg:order-2 lg:self-start">
           <MapaTalleres
             talleres={filtrados}
-            red={red}
-            porUnirse={porUnirse}
+            // Ronda 15: con filtros, el mapa seguía mostrando grupos de 12, 33 y 49
+            // aunque la lista dijera 0 o 2; sólo los talleres filtrados
+            red={hayFiltros ? {} : red}
+            porUnirse={hayFiltros ? {} : porUnirse}
             paises={paises}
             locale={locale}
             altura={480}

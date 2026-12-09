@@ -376,19 +376,19 @@ export const HetnaHome = async ({ locale }: { locale: string }) => {
         }
       />
       <VistosRecientemente />
-      <div className="cv-auto"><Suspense fallback={null}><CarruselTalleres /></Suspense></div>
+      <div className="cv-auto"><Suspense fallback={<div className="min-h-[420px]" aria-hidden="true" />}><CarruselTalleres /></Suspense></div>
       {/* Aviso de productos nuevos en el celular, sin cuenta (28 nov 2026) */}
       <div className="px-4 pb-2 lg:px-16">
         <AvisosNovedades compacto />
       </div>
       {/* Lo de abajo no se acomoda ni se pinta hasta que el cliente se acerca (.cv-auto) */}
-      <div className="cv-auto"><Suspense fallback={null}><CarruselColeccion locale={locale} handle="de-talleres" titulo="Productos de nuestros talleres" subtitulo="Fabricados y vendidos por talleres y proveedores de México" /></Suspense></div>
-      <div className="cv-auto"><Suspense fallback={null}><CarruselColeccion locale={locale} handle="mejor-calificados" titulo="Los mejor calificados" subtitulo="Lo que más recomiendan nuestros clientes" fondo /></Suspense></div>
-      <div className="cv-auto"><Suspense fallback={null}><ResenasInicio /></Suspense></div>
+      <div className="cv-auto"><Suspense fallback={<div className="min-h-[420px]" aria-hidden="true" />}><CarruselColeccion locale={locale} handle="de-talleres" titulo="Productos de nuestros talleres" subtitulo="Fabricados y vendidos por talleres y proveedores de México" /></Suspense></div>
+      <div className="cv-auto"><Suspense fallback={<div className="min-h-[420px]" aria-hidden="true" />}><CarruselColeccion locale={locale} handle="mejor-calificados" titulo="Los mejor calificados" subtitulo="Lo que más recomiendan nuestros clientes" fondo /></Suspense></div>
+      <div className="cv-auto"><Suspense fallback={<div className="min-h-[420px]" aria-hidden="true" />}><ResenasInicio /></Suspense></div>
       <div className="cv-auto"><ProcesoClienteTaller /></div>
 
-      <div className="cv-auto"><Suspense fallback={null}><CategoriasConProductos parentCategories={parentCategories} /></Suspense></div>
-      <div className="cv-auto"><Suspense fallback={null}><CasosReales /></Suspense></div>
+      <div className="cv-auto"><Suspense fallback={<div className="min-h-[420px]" aria-hidden="true" />}><CategoriasConProductos parentCategories={parentCategories} /></Suspense></div>
+      <div className="cv-auto"><Suspense fallback={<div className="min-h-[420px]" aria-hidden="true" />}><CasosReales /></Suspense></div>
 
       {/* Aprendizaje CNC: artículos reales, solo si ya hay contenido publicado */}
       {articulosAprendizaje.length > 0 && (
@@ -434,7 +434,7 @@ export const HetnaHome = async ({ locale }: { locale: string }) => {
 
       {/* <EstadisticasConfianza /> oculto: datos de relleno hasta tener cifras reales */}
       {/* Cifras reales: sólo aparece con 10 talleres o más */}
-      <div className="cv-auto"><Suspense fallback={null}><CifrasHetna /></Suspense></div>
+      <div className="cv-auto"><Suspense fallback={<div className="min-h-[420px]" aria-hidden="true" />}><CifrasHetna /></Suspense></div>
       <div className="cv-auto"><VenderConNosotros /></div>
     </div>
   )

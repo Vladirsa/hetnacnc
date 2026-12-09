@@ -65,7 +65,9 @@ export const CATEGORIAS: DefCategoria[] = [
   {
     clave: "herramientas-materiales",
     nombre: "Herramientas y materiales",
-    descripcion: "Fresas, boquillas, consumibles y material en hoja para tu taller.",
+    // Ronda 15: prometía fresas y material en hoja que no hay (Lupita, Héctor).
+    // Si se suben, regresar el texto anterior.
+    descripcion: "Accesorios, organizadores y piezas para tu taller. Por ahora no hay fresas ni material en hoja.",
     como: "fisico",
     patron: "rejilla",
   },

@@ -5,6 +5,7 @@
 // SEO: sólo la pestaña sola (y su paginación) se indexa, cada una con su
 // título y descripción; una combinación de filtros es "noindex, follow" con
 // canónica a su pestaña, para que Google no la tome como página repetida.
+import { sinVenta } from "@/lib/hetna/sin-venta"
 import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
@@ -130,7 +131,7 @@ export default async function TodosLosProductos({ params, searchParams }: Props)
           {filas && <FilasCatalogo planos={planos} disenos={filas[0]} medida={filas[1]} productos={filas[2]} />}
           <div className="mt-12 flex flex-wrap items-end justify-between gap-3 border-t border-[#E7E4DC] pt-8">
             <h2 className="font-display m-0 text-[22px] font-bold leading-tight tracking-[-0.01em] text-[#142033] sm:text-[26px]"><TS>Todo el catálogo</TS></h2>
-            <LocalizedClientLink href="/tienda" className="text-[14px] font-bold text-[#B34D07] hover:underline">
+            <LocalizedClientLink href="/tienda#titulo-categorias" className="text-[14px] font-bold text-[#B34D07] hover:underline">
               <TS>Ver la tienda por categorías →</TS>
             </LocalizedClientLink>
           </div>
@@ -148,10 +149,23 @@ export default async function TodosLosProductos({ params, searchParams }: Props)
                 <TS>{info.h1}</TS>
               )}
             </h1>
-            <LocalizedClientLink href="/tienda" className="mb-1 text-[14px] font-bold text-[#B34D07] hover:underline">
+            <LocalizedClientLink href="/tienda#titulo-categorias" className="mb-1 text-[14px] font-bold text-[#B34D07] hover:underline">
               <TS>Ver la tienda por categorías →</TS>
             </LocalizedClientLink>
           </div>
+          {(() => {
+            const falta = sinVenta(sp.get("query") || "", r.productos.map((p) => p.title))
+            return falta ? (
+              <div role="status" className="mt-4 rounded-2xl border border-[#F2D29B] bg-[#FFF8EC] p-4">
+                <p className="m-0 text-[15px] font-bold text-[#142033]"><TS>{`Por ahora la tienda no vende ${falta}.`}</TS></p>
+                <p className="mt-1 text-[14px] text-[#40403A]"><TS>Lo de abajo son resultados parecidos. Si necesitas fabricar una pieza, un taller te la cotiza.</TS></p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <LocalizedClientLink href="/cotizar" className="inline-flex min-h-[44px] items-center rounded-lg bg-[#C2560A] px-4 text-[14px] font-bold text-white"><TS>Cotizar con un taller</TS></LocalizedClientLink>
+                  <LocalizedClientLink href="/talleres" className="inline-flex min-h-[44px] items-center rounded-lg border border-[#E7E4DC] bg-white px-4 text-[14px] font-bold text-[#142033]"><TS>Ver talleres</TS></LocalizedClientLink>
+                </div>
+              </div>
+            ) : null
+          })()}
           <AnunciosEspacio espacio="listado_productos" className="my-4" />
         </>
       )}

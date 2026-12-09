@@ -114,7 +114,6 @@ const Ayuda = () => (
 // Máquinas, Artesanos, Licitaciones, Importación y Distribuidores no tenían
 // ningún camino desde el menú)
 const MAS_SECCIONES = [
-  { href: "/maquinas", texto: "Máquinas CNC" },
   { href: "/categories?tipo=disenos", texto: "Diseños gratis" },
   { href: "/modelos-3d-gratis", texto: "Modelos 3D gratis" },
   { href: "/programas", texto: "Programas gratis" },
@@ -127,7 +126,13 @@ const MAS_SECCIONES = [
 ]
 
 const MasSecciones = () => (
-  <details>
+  // Ronda 15: al abrirse quedaba fuera de la vista, al fondo del menú
+  <details
+    onToggle={(e) => {
+      const d = e.currentTarget
+      if (d.open) window.setTimeout(() => d.scrollIntoView({ block: "start", behavior: "smooth" }), 50)
+    }}
+  >
     <summary className={TITULO_ACORDEON}>
       <T>Más secciones</T>
       <Flecha />
@@ -161,8 +166,8 @@ const Ligero = () => (
     <LocalizedClientLink href="/talleres" className={ENLACE_SIMPLE}><T>Talleres</T></LocalizedClientLink>
     <LocalizedClientLink href="/foro-cnc" className={ENLACE_SIMPLE}><T>Foro CNC</T></LocalizedClientLink>
     <LocalizedClientLink href="/servicios/aprendizaje-cnc" className={ENLACE_SIMPLE}><T>Academia</T></LocalizedClientLink>
-    <MasSecciones />
     <Ayuda />
+    <MasSecciones />
   </div>
 )
 
@@ -260,8 +265,8 @@ const Contenido = ({ arbol, herramientas }: { arbol: NodoMenu[]; herramientas: H
     <LocalizedClientLink href="/maquinas" className={ENLACE_SIMPLE}>
       <T>Máquinas CNC</T>
     </LocalizedClientLink>
-    <MasSecciones />
     <Ayuda />
+    <MasSecciones />
     {/* La app Cotizador es para talleres: antes estaba en la barra de abajo y los
         compradores caían en su login. Ahora vive aquí, junto a vender. */}
     <LocalizedClientLink href="/servicios/cotizador-cnc" className={ENLACE_SIMPLE}>

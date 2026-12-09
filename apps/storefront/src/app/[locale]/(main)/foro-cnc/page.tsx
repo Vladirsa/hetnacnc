@@ -82,7 +82,7 @@ export default async function ForoInicio({ params, searchParams }: Props) {
         <ColIzquierda secciones={secs} sesion={sesion} />
 
         <div className="flex flex-col gap-3 min-w-0">
-          <Buscador locale={locale} valor={buscar} />
+          <Buscador locale={locale} valor={buscar} seccion={seccionBusqueda || undefined} />
           <ChipsSecciones secciones={secs} />
           {numeros.length >= 2 && (
             <div className={`grid grid-cols-2 gap-2 ${numeros.length > 2 ? "sm:grid-cols-4" : ""}`}>

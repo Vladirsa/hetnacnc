@@ -68,8 +68,9 @@ export default async function CategoriaMaquinas({ params, searchParams }: Props)
         <h1 className="font-display mt-2 text-[28px] font-bold text-[#142033] sm:text-[34px]"><TS>{d.categoria.nombre}</TS></h1>
         <p className="mt-1 max-w-[760px] text-[15px] text-[#40403A]"><TS>{d.categoria.descripcion}</TS></p>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[260px_1fr]">
-          <form method="get" className="h-fit rounded-2xl border border-[#E7E4DC] bg-white p-4 text-[13.5px]">
+        <div className={`mt-6 grid gap-6 ${d.total ? "lg:grid-cols-[260px_1fr]" : ""}`}>
+          {/* Ronda 15: con 0 modelos, filtros y "Aplicar" no sirven de nada */}
+          <form method="get" hidden={!d.total} className="h-fit rounded-2xl border border-[#E7E4DC] bg-white p-4 text-[13.5px]">
             <div className="flex items-center justify-between">
               <p className="m-0 text-[15px] font-bold text-[#142033]"><TS>Filtros</TS></p>
               {hayFiltros && <LocalizedClientLink href={`/maquinas/${categoria}`} className="text-[12.5px] text-[#B34D07] hover:underline"><TS>Quitar filtros</TS></LocalizedClientLink>}
