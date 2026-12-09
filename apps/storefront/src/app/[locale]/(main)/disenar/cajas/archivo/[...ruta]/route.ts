@@ -36,6 +36,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ ruta: st
       if (q.get("descargar")) cab.set("content-disposition", `attachment; filename="hetna-${id}.${ext}"`)
       cab.set("cache-control", "private, max-age=300")
     }
+    // Los archivos generados (PDF/SVG/DXF y miniaturas) no son páginas: fuera de
+    // Google. Search Console (dic 2026) mostraba PDFs de cajas indexados.
+    cab.set("x-robots-tag", "noindex, nofollow")
     return new NextResponse(cuerpo, { status: r.status, headers: cab })
   } catch {
     return NextResponse.json({ error: "el servicio de cajas no responde" }, { status: 502 })

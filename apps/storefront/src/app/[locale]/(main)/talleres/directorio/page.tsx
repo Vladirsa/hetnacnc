@@ -59,7 +59,7 @@ export default async function DirectorioPage({
         <LocalizedClientLink href="/talleres" className="hover:text-[#C2560A]"><TS>Talleres</TS></LocalizedClientLink> <TS>› Directorio</TS>
       </nav>
       <h1 className="text-3xl font-extrabold text-[#142033] sm:text-4xl">
-        <TS>Directorio CNC de México</TS><TS>{estadoSel ? `: ${estadoSel}` : ""}</TS>
+        <TS>Talleres CNC en México</TS><TS>{estadoSel ? `: ${estadoSel}` : ""}</TS>
       </h1>
       <p className="mt-2 max-w-3xl text-[#40403A]">
         <TS>Empresas de maquinado, corte y fabricación CNC, proveedores e instructores que todavía no forman parte de HETNA.
