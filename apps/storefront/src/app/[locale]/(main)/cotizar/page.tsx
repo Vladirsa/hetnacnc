@@ -16,6 +16,7 @@ import { tipoDeServicio } from "@/lib/cotizador/estimador"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { BloquePublicidad } from "@/components/hetna/disenar/BloquePublicidad"
 import { TalleresCerca } from "@/components/hetna/taller/TalleresCerca"
+import { datos3d } from "@/lib/cotizador/datos-3d"
 import { listarTalleres, tallerPorHandle } from "@/lib/hetna/talleres"
 
 const METADATA: Metadata = {
@@ -73,6 +74,10 @@ export default async function CotizarPage({
     nota?: string
     // Ronda 12 (Ana): texto que el cliente escribió en el generador (nombre, apellido…)
     texto?: string
+    // Ronda 13 (Mariana, Paola): datos reales del generador 3D
+    medidas_pieza?: string
+    gramos?: string
+    volumen_cm3?: string
     // Desde la tienda: lo que se buscó y no había
     descripcion?: string
     // Repetir un pedido anterior (liga que manda el agente de WhatsApp): token de la solicitud
@@ -101,7 +106,7 @@ export default async function CotizarPage({
         descripcion: String(t0.descripcion || "").slice(0, 1500) || undefined,
         repiteFolio: anterior!.folio,
       }
-    : desde && pieza ? { desde, pieza, medidas, material, archivo: archivo?.startsWith("/") ? archivo : undefined, proceso, cantidad: texto(cantidad, 60), descripcion: texto(nota, 1500), texto: textoPersonal } : undefined
+    : desde && pieza ? { desde, pieza, medidas: texto(sp.medidas_pieza, 80) || medidas, material, archivo: archivo?.startsWith("/") ? archivo : undefined, proceso, cantidad: texto(cantidad, 60), descripcion: texto(nota, 1500), texto: textoPersonal, ...datos3d(sp) } : undefined
 
   // Con un servicio que sí tiene precio al instante, la calculadora abre en él;
   // con uno que no (Maquinado, Grabado, Diseño…) o pedido por volumen, va
@@ -149,11 +154,11 @@ export default async function CotizarPage({
         <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           {t || prellenado || soloSolicitud ? (
             <div className="grid content-start gap-6">
-              {/* En el celular la lista de talleres va antes del botón Enviar (ronda 6: quedaba debajo) */}
+            <FormSolicitudTaller taller={t?.handle} nombreTaller={t?.nombre} servicioInicial={servicio} necesidadInicial={necesidad} descripcionInicial={descripcionInicial} prellenado={prellenado} />
+              {/* Ronda 13: en el celular la lista (plegada) va después del formulario; elegir taller es opcional */}
               <div className="lg:hidden">
                 <TalleresCerca talleres={talleres.filter((x) => x.handle !== t?.handle)} proceso={proceso || servicio} query={query} ocultarSinUbicacion />
               </div>
-            <FormSolicitudTaller taller={t?.handle} nombreTaller={t?.nombre} servicioInicial={servicio} necesidadInicial={necesidad} descripcionInicial={descripcionInicial} prellenado={prellenado} />
             </div>
           ) : (
             // Sin taller ni datos prellenados: primero el estimado al instante (lo que

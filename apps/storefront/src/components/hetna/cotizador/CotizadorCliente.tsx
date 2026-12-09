@@ -30,7 +30,7 @@ import {
 } from "@/lib/cotizador/estimador"
 import { LEYENDA_REFERENCIA, estimarLed, estimarMaquinado, metalDeNombre } from "@/lib/cotizador/referencias-dueno"
 import { useConfigPrecios } from "@/lib/cotizador/config-precios"
-import { conIva, cuConIva, cuRangoConIva, precioConExtra, precioParaMostrar } from "@/lib/cotizador/precio-mostrar"
+import { conIva, cuConIva, cuRangoConIva, precioConExtra, precioParaMostrar, textoPeso } from "@/lib/cotizador/precio-mostrar"
 import { MARGEN_TEXTO } from "@/lib/cotizador/hojas"
 import { cantidadesVolumen, comentarioEnIdioma, fraseArchivo, lineaEstimado, pzas, cantidadEnIdioma, piezaEnIdioma } from "@/lib/cotizador/solicitud-texto"
 import { useFormularioGuardado } from "@/lib/hetna/useFormularioGuardado"
@@ -92,6 +92,9 @@ export function CotizadorCliente({ email, nombre, servicioInicial, antesDeEnviar
   const [dims, setDims] = useState({ largo: "", ancho: "", alto: "" })
   const [complejidad, setComplejidad] = useState<"sencillo" | "normal" | "calado">("normal")
   const [servicio, setServicio] = useState<TipoMaquina>(servicioInicial || "router")
+  // Ronda 13 (Beto): "Router CNC" venía marcado y se quedaba para acero. Hasta
+  // que el cliente elige, se avisa que es sólo el punto de partida.
+  const [servicioTocado, setServicioTocado] = useState(Boolean(servicioInicial))
   const [materialIdx, setMaterialIdx] = useState<number>(() => MATERIALES.findIndex((m) => m.nombre === "MDF 6 mm"))
   const [cantidad, setCantidad] = useState(1)
   const [acabado, setAcabado] = useState("")
@@ -336,16 +339,24 @@ export function CotizadorCliente({ email, nombre, servicioInicial, antesDeEnviar
           <legend className={PASO}><span className={NUM}>2</span> <T>Proceso</T></legend>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {SERVICIOS.map((s) => (
-              <button key={s.clave} type="button" aria-pressed={!maquinado && servicio === s.clave} onClick={() => { setServicio(s.clave); setMaquinado(false); setPedir(false) }} className={`rounded-xl border px-3 py-2.5 text-left transition ${!maquinado && servicio === s.clave ? "border-[#C2560A] bg-[#FDEEE1] ring-1 ring-[#C2560A]" : "border-[#E7E4DC] bg-white hover:border-[#C2560A]"}`}>
+              <button key={s.clave} type="button" aria-pressed={!maquinado && servicio === s.clave} onClick={() => { setServicio(s.clave); setServicioTocado(true); setMaquinado(false); setPedir(false) }} className={`rounded-xl border px-3 py-2.5 text-left transition ${!maquinado && servicio === s.clave ? "border-[#C2560A] bg-[#FDEEE1] ring-1 ring-[#C2560A]" : "border-[#E7E4DC] bg-white hover:border-[#C2560A]"}`}>
                 <span className="block text-sm font-bold text-[#142033]"><Tr>{s.emoji}</Tr> <Tr>{s.nombre}</Tr></span>
                 <span className="block text-[11px] leading-snug text-[#6B675C]"><T>{s.descripcion}</T></span>
               </button>
             ))}
-            <button type="button" aria-pressed={maquinado} onClick={() => { setMaquinado(true); setPedir(false) }} className={`rounded-xl border px-3 py-2.5 text-left transition ${maquinado ? "border-[#C2560A] bg-[#FDEEE1] ring-1 ring-[#C2560A]" : "border-[#E7E4DC] bg-white hover:border-[#C2560A]"}`}>
+            <button type="button" aria-pressed={maquinado} onClick={() => { setMaquinado(true); setServicioTocado(true); setPedir(false) }} className={`rounded-xl border px-3 py-2.5 text-left transition ${maquinado ? "border-[#C2560A] bg-[#FDEEE1] ring-1 ring-[#C2560A]" : "border-[#E7E4DC] bg-white hover:border-[#C2560A]"}`}>
               <span className="block text-sm font-bold text-[#142033]">⚙️ <T>Maquinado CNC (metal)</T></span>
               <span className="block text-[11px] leading-snug text-[#6B675C]"><T>Fresado de piezas de aluminio o acero en centro de maquinado o torno</T></span>
             </button>
           </div>
+          {!maquinado && servicio === "router" && (!servicioTocado || /acero|inox|alumin|metal|lámina|lamina/i.test(material.nombre)) && (
+            <p className="rounded-xl bg-[#FFF4EA] px-3 py-2 text-[13px] text-[#5A3A12]" data-testid="aviso-proceso">
+              <T>{servicioTocado ? "Para metal conviene otro proceso:" : "Router CNC está marcado sólo como punto de partida. ¿Tu pieza es de metal?"}</T>{" "}
+              <button type="button" onClick={() => { setServicio("laser_fibra"); setServicioTocado(true) }} className="min-h-[32px] font-semibold text-[#C2560A] underline"><T>⚡ Láser de fibra</T></button>{" · "}
+              <button type="button" onClick={() => { setServicio("plasma"); setServicioTocado(true) }} className="min-h-[32px] font-semibold text-[#C2560A] underline"><T>🔥 Plasma</T></button>{" · "}
+              <button type="button" onClick={() => { setMaquinado(true); setServicioTocado(true) }} className="min-h-[32px] font-semibold text-[#C2560A] underline"><T>⚙️ Maquinado</T></button>
+            </p>
+          )}
           {servicio === "impresora_3d" && (
             <label className="flex items-center gap-3 text-sm text-[#40403A]">
               <T>Relleno</T> <Tr>{relleno}</Tr> %
@@ -427,7 +438,16 @@ export function CotizadorCliente({ email, nombre, servicioInicial, antesDeEnviar
 
         {esAcrilico && !maquinado && (
           <label className="flex items-start gap-2 rounded-xl bg-[#F3F1EA] px-4 py-3 text-sm text-[#40403A]">
-            <input type="checkbox" checked={conLed} onChange={(e) => setConLed(e.target.checked)} className="mt-0.5 accent-[#C2560A]" />
+            <input type="checkbox" checked={conLed} onChange={(e) => {
+              // Ronda 13 (Luis): al marcar LED la página saltaba ~290 px. La casilla se queda donde estaba.
+              const el = e.currentTarget
+              const antes = el.getBoundingClientRect().top
+              setConLed(el.checked)
+              requestAnimationFrame(() => requestAnimationFrame(() => {
+                const d = el.getBoundingClientRect().top - antes
+                if (Math.abs(d) > 2) window.scrollBy({ top: d, behavior: "instant" as ScrollBehavior })
+              }))
+            }} className="mt-0.5 accent-[#C2560A]" />
             <span>
               <T>¿Lleva iluminación LED?</T>{" "}
               <span className="text-[#6B675C]"><T>Tira LED por el contorno, fuente y armado. Se suma al corte en el total y va en tu solicitud.</T></span>
@@ -474,7 +494,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial, antesDeEnviar
                 <p>⏱ <Tr>{est.tiempoPiezaMin < 1 ? `${Math.round(est.tiempoPiezaMin * 60)} s` : `${est.tiempoPiezaMin.toFixed(1)} min`}</Tr> <T>de máquina por pieza</T></p>
                 {est.hojas > 0 && <p>📐 {est.piezasPorHoja >= 1 ? <><Tr>{Math.floor(est.piezasPorHoja)}</Tr> <T>por hoja ·</T></> : <T>En secciones unidas ·</T>} <Tr>{est.hojas}</Tr> <Tr>{est.hojas === 1 ? "hoja" : "hojas"}</Tr> <T>de</T> <Tr>{material.nombre}</Tr></p>}
                 {est.hojas > 0 && est.piezasPorHoja >= 1 && <p className="text-xs text-[#6B675C]"><Tr>{`(${MARGEN_TEXTO})`}</Tr></p>}
-                {est.gramos > 0 && <p>⚖️ ≈ <Tr>{est.gramos >= 1000 ? `${(est.gramos / 1000).toFixed(2)} kg` : `${Math.round(est.gramos)} g`}</Tr> <T>de material</T></p>}
+                {est.gramos > 0 && <p>⚖️ ≈ <Tr>{textoPeso(est.gramos)}</Tr> <T>{cantidad > 1 ? "en total" : "de material"}</T>{cantidad > 1 && <> (<Tr>{textoPeso(est.gramos / cantidad)}</Tr> <T>c/u</T>)</>}</p>}
               </div>
             </div>
             <p className="mt-2 text-xs text-[#6B675C]"><T>Tiempo:</T> <Tr>{est.explicacion}</Tr><T>. Costos de referencia de talleres en México; cada taller cotiza con los suyos.</T></p>

@@ -54,3 +54,9 @@ export function cuRangoConIva(minSinIva: number, maxSinIva: number, cantidad: nu
   const max = cuConIva(maxSinIva, q)
   return { min, max, centro: cuConIva(puntoMedio(minSinIva, maxSinIva), q), ancho: minSinIva > 0 && maxSinIva / minSinIva > 1.5 }
 }
+
+/** Peso legible: "850 g" o "14.13 kg" (ronda 13, Beto: el total no decía si era total). */
+export function textoPeso(gramos: number): string {
+  if (!Number.isFinite(gramos) || gramos <= 0) return "0 g"
+  return gramos >= 1000 ? `${(gramos / 1000).toFixed(2)} kg` : `${Math.round(gramos)} g`
+}

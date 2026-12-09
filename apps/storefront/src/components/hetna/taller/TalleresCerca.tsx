@@ -10,6 +10,7 @@ import type { Taller } from "@/lib/hetna/talleres"
 import { ETIQUETA_NIVEL, conNivel, hayCerca, kmEntreEstados, textoUbicacion, type Nivel } from "@/lib/ubicacion/cercania"
 import { nombreProcesos, type Proceso } from "@/lib/ubicacion/procesos"
 import { useUbicacion } from "@/lib/ubicacion/useUbicacion"
+import { avisarTallerElegido } from "@/lib/cotizar/elegir-taller"
 
 // Lista "talleres cerca de ti" junto al formulario de /cotizar y en la ficha de
 // los productos que se fabrican (25 nov 2026: celosías → corte láser, router o
@@ -100,6 +101,10 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5, 
   const enMunicipio = lista.some((x) => x.n === 0)
   const hayEstimados = lista.some((x) => x.precio !== null)
 
+  // Ronda 13 (Beto, Luis, Marisol, Raúl): la lista abierta alargaba el formulario
+  // y hacía dudar si había que elegir taller. Fuera de la ficha va plegada.
+  const [abierta, setAbierta] = useState(false)
+
   return (
     <div className="rounded-2xl border-2 border-[#FFD5B8] bg-white p-4">
       {enFicha ? (
@@ -119,7 +124,7 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5, 
               : cerca
                 ? `Para ${textoUbicacion(u)}. Elige uno y le llega tu solicitud primero.`
                 : `No hay talleres en ${u.estado || textoUbicacion(u)} todavía; estos son los más cercanos y te lo mandan por paquetería. Elige uno o deja que te contesten todos. HETNA también puede fabricarlo y enviártelo; plazo y envío se confirman en tu propuesta.`}</T>
-            <T>{" Si no eliges, tu solicitud se envía a los talleres de la lista."}</T>
+            <T>{" Se envía a todos los talleres verificados; elegir uno es opcional."}</T>
             {u?.fuente === "ip" && <CreditoIp />}
           </p>
         </>
@@ -130,7 +135,12 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5, 
           <T>Solo</T> <strong><T>todo incluido</T></strong><T>: diseño + corte + entrega</T>
         </label>
       )}
-      {!lista.length ? (
+      {!enFicha && lista.length > 0 && (
+        <button type="button" onClick={() => setAbierta((v) => !v)} aria-expanded={abierta} className="mt-2 min-h-[40px] rounded-[10px] border border-[#E7E4DC] px-3 text-[13px] font-bold text-[#142033]">
+          <T>{abierta ? "Ocultar talleres" : `Ver talleres (${lista.length})`}</T>
+        </button>
+      )}
+      {!enFicha && !abierta ? null : !lista.length ? (
         <p className="mt-3 rounded-xl bg-[#F3F1EA] px-3 py-2 text-[13px] text-[#6B675C]"><T>Ningún taller con todo incluido hace este proceso todavía. Quita el filtro para ver los demás.</T></p>
       ) : (
         <ul className="mt-3 grid gap-2.5">
@@ -170,6 +180,10 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5, 
                 </div>
                 <LocalizedClientLink
                   href={cotizarCon(t.handle)}
+                  onClick={(ev) => {
+                    // Ronda 13 (Carmen): en el formulario, elegir taller ya no recarga ni borra lo escrito
+                    if (!enFicha && avisarTallerElegido(t.handle, t.nombre)) ev.preventDefault()
+                  }}
                   className="mt-2.5 block rounded-[10px] border-2 border-[#142033] px-3 py-2 text-center text-[13px] font-bold text-[#142033] hover:bg-[#142033] hover:text-white"
                 >
                   <T>Cotizar con este taller</T>
