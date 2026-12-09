@@ -31,6 +31,7 @@ import { FRESAS_BASE, guardarBase, leerBase, porGrupo } from "@/lib/hetna/base-h
 import { type Dibujo, dibujoDXF, dibujoSVG, leerDXF, leerSVG } from "@/lib/generador/vectores"
 import { abrirDocumento } from "@/lib/generador/planosTaller"
 import { mandarPaqueteACotizador, materialRouterMDF } from "@/lib/generador/aCotizador"
+import { PrecioUsd } from "@/components/hetna/moneda/PrecioUsd"
 import { useTinta } from "@/lib/hetna/tema-estudio"
 
 const MATERIALES = [
@@ -1187,7 +1188,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
           type="button"
           onClick={generar}
           disabled={trabajando || !archivo}
-          className="inline-flex items-center justify-center gap-2 rounded-[10px] bg-[#C2560A] px-4 py-3 text-[14px] font-bold text-white hover:bg-[#A84A08] disabled:opacity-50"
+          className="sticky bottom-[calc(12px+env(safe-area-inset-bottom))] z-20 inline-flex items-center justify-center gap-2 rounded-[10px] bg-[#C2560A] px-4 py-3 text-[14px] font-bold text-white shadow-lg hover:bg-[#A84A08] disabled:opacity-50 lg:static lg:shadow-none"
           aria-busy={trabajando}
         >
           {trabajando && <span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
@@ -1262,8 +1263,10 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
               <T>Sube un DXF o SVG para ver tu pieza. Luego arma las operaciones, calcula y simula el corte.</T>
             </div>
           )}
+        </div>
+        {/* Reproductor debajo del lienzo: así no tapa la pieza */}
           {vista !== "pieza" && gcode && (
-            <div className="absolute inset-x-3 bottom-3 flex items-center gap-3 rounded-[10px] border border-[#2B3648] bg-[#111722]/95 px-3 py-2 text-[12px] text-[#8A97AB]">
+            <div className="flex border-x-0 border-b-0 items-center gap-3 border-t border-[#2B3648] bg-[#111722] px-3 py-2 text-[12px] text-[#8A97AB]">
               <button
                 type="button"
                 onClick={() => {
@@ -1292,7 +1295,6 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
               </span>
             </div>
           )}
-        </div>
         <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-[#1F2937] bg-[#0F141C] px-4 py-2 text-[12.5px] text-[#8A97AB]">
           {lienzo && (
             <span>
@@ -1334,7 +1336,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
               {costo ? (
                 <div className="rounded-[10px] border border-[#2B3648] px-3 py-2 text-[12.5px] leading-snug">
                   <span className="text-[#8A97AB]"><T>Costo estimado de tu máquina (tu tarifa por hora × tiempo):</T></span>{" "}
-                  <b className="text-white">${Math.round(costo).toLocaleString("es-MX")} MXN</b>
+                  <b className="text-white">${Math.round(costo).toLocaleString("es-MX")} MXN</b>{" "}<PrecioUsd mxn={Math.round(costo)} enLinea />
                   <span className="block text-[11px] text-[#8A97AB]"><T>Es lo que te cuesta correrla, no el precio de la descarga.</T></span>
                 </div>
               ) : null}
@@ -1386,7 +1388,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
                   window.location.href = `/${window.location.pathname.split("/")[1] || "mx"}/login?volver=${encodeURIComponent(window.location.pathname)}`
                 }}
               >
-                <T>Entrar para descargar (gratis)</T>
+                <T>Entrar para descargar (cuenta gratis)</T>
               </Boton>
             ) : (
               <Boton tipo="primario" onClick={descargar}>

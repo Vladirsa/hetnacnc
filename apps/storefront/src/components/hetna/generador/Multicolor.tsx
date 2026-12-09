@@ -71,7 +71,8 @@ export function PanelColores({ mc }: { mc: EstadoMulticolor }) {
 /** Tarjeta de descarga para impresoras de varios colores (va en la pestaña Exportación). */
 export function TarjetaColores({ mc, archivo, titulo, nota }: { mc: EstadoMulticolor; archivo: string; titulo: string; nota?: string }) {
   const malla = mc.malla
-  if (!mc.disponible || !malla) return null
+  // Sólo con el interruptor encendido: apagado confundía (ronda 13).
+  if (!mc.disponible || !mc.activo || !malla) return null
   const partes = () => partesConColor(malla, mc.colores)
   const resumen = mc.partes.map((p, i) => `${p.nombre} (${colorPorId(mc.colores[i]).nombre.toLowerCase()})`).join(", ")
   return (

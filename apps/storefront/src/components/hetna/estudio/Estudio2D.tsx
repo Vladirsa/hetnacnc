@@ -384,13 +384,6 @@ export function Estudio2D({
             </div>
           )}
         </Seccion>
-        <Seccion titulo="Maquinar en tu router o láser" nota="Se abre en el CAM de HETNA: eliges máquina y fresa y bajas el G-code.">
-          {camBloqueado ? (
-            <span className="text-[12px] text-[#8A97AB]">{camBloqueado}</span>
-          ) : (
-            <BotonesCam nombre={archivo} dxf={() => (alArchivo?.trazos.length ? dibujoDXF(alArchivo) : null)} stl={stl} />
-          )}
-        </Seccion>
         <Seccion titulo="¿No tienes máquina?" nota="Un taller de HETNA te lo corta y te lo manda.">
           {entradaPrecio && <PrecioEstudio entrada={entradaPrecio} unidad={precioUsado?.unidad} />}
           <div className="flex gap-2">
@@ -433,6 +426,14 @@ export function Estudio2D({
               dxf={descargas || camBloqueado ? undefined : () => (alArchivo?.trazos.length ? dibujoDXF(alArchivo) : null)}
               precio={entradaPrecio}
             />
+          )}
+        </Seccion>
+        {/* El CAM va después de fabricar: «Mandar a fabricar» y el precio quedaban escondidos bajo él (ronda 13, Kevin) */}
+        <Seccion titulo="Maquinar en tu router o láser" nota="Se abre en el CAM de HETNA: eliges máquina y fresa y bajas el G-code.">
+          {camBloqueado ? (
+            <span className="text-[12px] text-[#8A97AB]">{camBloqueado}</span>
+          ) : (
+            <BotonesCam nombre={archivo} dxf={() => (alArchivo?.trazos.length ? dibujoDXF(alArchivo) : null)} stl={stl} />
           )}
         </Seccion>
         <p className="m-0 mt-auto text-[11.5px] text-[#5B6880]"><T>Todo se calcula en tu navegador. Medidas en milímetros.</T></p>

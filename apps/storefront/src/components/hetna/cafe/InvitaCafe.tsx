@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { pedirLigaCafe } from "@/lib/cafe/acciones"
@@ -20,6 +20,13 @@ export function InvitaCafe({ variante = "tarjeta", onCerrar, children, sinMenu =
   const [error, setError] = useState<string | null>(null)
   const [cerrado, setCerrado] = useState(false)
   const [abierta, setAbierta] = useState(false)
+  // La píldora se encoge a la taza a los 6 s: tapaba las pestañas del estudio (ronda 13, Kevin y Ana)
+  const [chica, setChica] = useState(false)
+  useEffect(() => {
+    if (variante !== "franja") return
+    const t = setTimeout(() => setChica(true), 6000)
+    return () => clearTimeout(t)
+  }, [variante])
   // Sin el menú de abajo del celular (estudios) va pegado al borde
   const abajo = sinMenu ? "bottom-[calc(12px+env(safe-area-inset-bottom))]" : "bottom-[calc(76px+env(safe-area-inset-bottom))]"
 
@@ -77,6 +84,20 @@ export function InvitaCafe({ variante = "tarjeta", onCerrar, children, sinMenu =
       <p className="m-0 mt-2 text-[11.5px] text-[#8A97AB]"><T>Pago seguro con Mercado Pago. Es voluntario y no es una compra.</T></p>
     </>
   )
+
+  if (variante === "franja" && !abierta && chica) {
+    return (
+      <button
+        type="button"
+        onClick={() => setAbierta(true)}
+        aria-label={t("Invítanos un café")}
+        title={t("Invítanos un café")}
+        className={`fixed right-3 ${sinMenu ? "top-[calc(64px+env(safe-area-inset-top))] md:top-auto md:bottom-3" : `${abajo} md:bottom-3`} z-[60] grid h-10 w-10 place-items-center rounded-full border border-[#C2560A]/60 bg-[#12161D] text-[18px] shadow-[0_6px_20px_rgba(0,0,0,0.45)]`}
+      >
+        ☕
+      </button>
+    )
+  }
 
   if (variante === "franja" && !abierta) {
     return (

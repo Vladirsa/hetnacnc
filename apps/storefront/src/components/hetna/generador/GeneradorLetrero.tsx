@@ -126,6 +126,18 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState("")
   const [tipo, setTipo] = useState<"recorte" | "placa">("recorte")
+  // Al cambiar el tipo, la vista cambia de alto y la página brincaba bajo el dedo (ronda 13, Ana):
+  // se deja el botón tocado donde estaba.
+  const sinSalto = (cambiar: () => void) => {
+    const el = typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null
+    const antes = el?.getBoundingClientRect().top
+    cambiar()
+    if (el && antes != null)
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const d = el.getBoundingClientRect().top - antes
+        if (Math.abs(d) > 2) window.scrollBy(0, d)
+      }))
+  }
   const [alto, setAlto] = useState("50")
   const [espaciado, setEspaciado] = useState("0")
   const [interlineado, setInterlineado] = useState("1.6")
@@ -252,8 +264,8 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
           <div className="flex flex-col gap-2">
             <span className="text-[13px] font-semibold text-[#1B1B18]"><T>Tipo de letrero</T></span>
             <div className="flex flex-wrap gap-2">
-              <Opcion activa={tipo === "recorte"} onClick={() => setTipo("recorte")}><T>Letras recortadas</T></Opcion>
-              <Opcion activa={tipo === "placa"} onClick={() => setTipo("placa")}><T>Placa con texto grabado</T></Opcion>
+              <Opcion activa={tipo === "recorte"} onClick={() => sinSalto(() => setTipo("recorte"))}><T>Letras recortadas</T></Opcion>
+              <Opcion activa={tipo === "placa"} onClick={() => sinSalto(() => setTipo("placa"))}><T>Placa con texto grabado</T></Opcion>
             </div>
           </div>
 
@@ -278,7 +290,7 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
             )}
           </div>
           <div className="flex flex-col gap-2">
-            <span className="text-[13px] font-semibold text-[#1B1B18]"><T>Material (MDF)</T></span>
+            <span className="text-[13px] font-semibold text-[#1B1B18]"><T>Material</T>: <b>{`MDF ${espesor} mm`}</b></span>
             <div className="flex flex-wrap gap-2">
               {["3", "6", "9", "15"].map((mm) => (
                 <Opcion key={mm} activa={espesor === mm} onClick={() => setEspesor(mm)}>{`MDF ${mm} mm`}</Opcion>

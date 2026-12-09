@@ -337,7 +337,7 @@ export function mandarAFabricar(
   nombre: string,
   contenido: string | ArrayBuffer,
   locale: string,
-  datos: { pieza: string; medidas?: string; material?: string; proceso?: string; cantidad?: string; nota?: string; texto?: string }
+  datos: { pieza: string; medidas?: string; material?: string; proceso?: string; cantidad?: string; nota?: string; texto?: string; medidasPieza?: string; gramos?: number; volumenCm3?: number }
 ): boolean {
   let grande = false
   try {
@@ -368,6 +368,7 @@ export function mandarAFabricar(
   if (texto) q.set("texto", texto.slice(0, 200))
   // descripción ya escrita (trabajo y precio aproximado que vio el cliente)
   if (datos.nota) q.set("nota", datos.nota.slice(0, 1500))
+  datosPieza3D(q, datos)
   avisarUso("fabricar") // ya pasó las revisiones de tamaño
   const ir = () => {
     window.location.href = `/${locale}/cotizar?${q.toString()}`
@@ -405,7 +406,27 @@ export function tomarArchivoParaFabricar(): File | null {
 const CLAVE_VARIOS = "pendientes"
 export const MAX_ARCHIVOS_FABRICAR = 5 // = MAX_ARCHIVOS del formulario (lib/fabricacion/opciones.ts)
 
-export type DatosFabricar = { pieza: string; medidas?: string; material?: string; proceso?: string; cantidad?: string; nota?: string }
+export type DatosFabricar = {
+  pieza: string
+  medidas?: string
+  material?: string
+  proceso?: string
+  cantidad?: string
+  nota?: string
+  /** Medidas de la pieza sola (sin la tapa acomodada al lado), p. ej. "70 × 70 × 81 mm" (ronda 13). */
+  medidasPieza?: string
+  /** Gramos aproximados de material (impresión 3D). */
+  gramos?: number
+  /** Volumen sólido aproximado en cm³ (impresión 3D). */
+  volumenCm3?: number
+}
+
+/** Pone en la URL los datos de la pieza 3D que /cotizar usa para el precio de referencia. */
+function datosPieza3D(q: URLSearchParams, d: Pick<DatosFabricar, "medidasPieza" | "gramos" | "volumenCm3">) {
+  if (d.medidasPieza) q.set("medidas_pieza", d.medidasPieza.slice(0, 120))
+  if (d.gramos && d.gramos > 0) q.set("gramos", String(Math.round(d.gramos * 10) / 10))
+  if (d.volumenCm3 && d.volumenCm3 > 0) q.set("volumen_cm3", String(Math.round(d.volumenCm3 * 10) / 10))
+}
 
 /** URL de /cotizar con los datos del trabajo ya puestos. */
 export function urlFabricar(locale: string, datos: DatosFabricar) {
@@ -416,6 +437,7 @@ export function urlFabricar(locale: string, datos: DatosFabricar) {
   if (proceso) q.set("proceso", proceso)
   if (datos.cantidad) q.set("cantidad", datos.cantidad.slice(0, 60))
   if (datos.nota) q.set("nota", datos.nota.slice(0, 1500))
+  datosPieza3D(q, datos)
   return `/${locale}/cotizar?${q.toString()}`
 }
 
