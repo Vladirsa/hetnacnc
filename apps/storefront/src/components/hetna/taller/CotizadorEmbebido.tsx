@@ -89,7 +89,7 @@ export const CotizadorEmbebido = ({
       {listo && (
         <iframe
           ref={marcoRef}
-          src="/hetna-cotizador/app.html?v=12"
+          src="/hetna-cotizador/app.html?v=13"
           title="Cotizador CNC de HetNa"
           className="w-full h-full border-0 block"
           allow="clipboard-write; web-share"

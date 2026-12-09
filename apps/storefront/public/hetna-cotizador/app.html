@@ -922,7 +922,7 @@ function calcular(params) {
     utilidad: round2(utilidad),
     margenReal: round2(margenReal),
     gananciaHora: round2(gananciaHora),
-    tiempoHoras: round2(tiempoHoras),
+    tiempoHoras: Math.round(tiempoHoras * 1e4) / 1e4, // ronda 13: 4 decimales, para que la tarjeta y el desglose den los mismos minutos
     cm: round2(cm), cmo: round2(cmo), cmaq: round2(cmaq),
     cc: round2(cc), ca: round2(ca), ci: round2(ci),
     costosDesglose: {
@@ -1861,7 +1861,8 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
   //   hoja  = 60 min de máquina por hoja completa × 3.41 = $204.60/hoja
   // Sólo se usan en la demo o al tocar "Usar tarifa de ejemplo"; el taller pone las suyas.
   // Ronda 12: se muestra de dónde sale cada tarifa de ejemplo para que se vean coherentes entre sí.
-  const DERIVA_EJEMPLO = { tarifa_pieza_router: "10 min × $3.41", tarifa_hoja_router: "60 min × $3.41" };
+  // Ronda 13: son supuestos (10 min por pieza, 60 min por hoja) sobre la tarifa por minuto; no son datos de un trabajo real.
+  const DERIVA_EJEMPLO = { tarifa_pieza_router: "supuesto: 10 min × $3.41", tarifa_hoja_router: "supuesto: 60 min × $3.41" };
   const TARIFAS_EJEMPLO = { tarifa_min_router: 3.41, tarifa_pieza_router: 34.1, tarifa_hoja_router: 204.6, tarifa_m2_normal: 450 };
   const ponerTarifasEjemplo = (soloVacias = true) => {
     const t = conf.tarifas.router || (conf.tarifas.router = {});
@@ -2541,7 +2542,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
   };
   const calcular_motor = (p) => calcular_hetna(p);
 
-  const NO_DINERO = new Set(["area_m2", "material_factor", "volumen_cm3", "gramos_estimados", "tiempo_min", "factor_tipo", "tiempo_estimado_ref", "horas_diseno", "minutos_estimados", "metros", "hojas"]);
+  const NO_DINERO = new Set(["area_m2", "material_factor", "volumen_cm3", "gramos_estimados", "tiempo_min", "factor_tipo", "tiempo_estimado_ref", "horas_diseno", "minutos_estimados", "metros", "hojas", "por_hoja"]);
   const ETIQ = {
     area_m2: "Área por pieza (m²)", tarifa_m2: "Tarifa por m²", minimo_apertura: "Mínimo de apertura", material_factor: "Factor de material",
     mano_obra_lijado: "Lijado", mano_obra_barnizado: "Barnizado", diseno_adicional: "Diseño adicional", volumen_cm3: "Volumen (cm³)",
@@ -2549,7 +2550,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     factor_tipo: "Factor del trabajo", tiempo_estimado_ref: "Horas estimadas", setup_montaje: "Preparación del archivo", vectorizacion_imagen: "Vectorizar imagen",
     horas_diseno: "Horas de diseño", tarifa_hora: "Tarifa por hora", cargo_urgente: "Cargo urgente", revisiones_extra: "Revisiones extra",
     archivo_editable: "Archivo editable", material_estimado: "Material estimado", desgaste_tubo: "Desgaste del tubo", minutos_estimados: "Minutos de máquina",
-    tarifa_min: "Tarifa por minuto", hojas: "Hojas", tarifa_hoja: "Tarifa por hoja", metros: "Metros de corte", tarifa_metro: "Tarifa por metro", tarifa_por_pieza: "Tarifa por pieza",
+    tarifa_min: "Tarifa por minuto", hojas: "Hojas", por_hoja: "Piezas por hoja", tarifa_hoja: "Tarifa por hoja", metros: "Metros de corte", tarifa_metro: "Tarifa por metro", tarifa_por_pieza: "Tarifa por pieza",
     plantilla_sujecion: "Plantilla de sujeción", eje_rotativo: "Eje rotativo", limpieza_pieza: "Limpieza", flete_maniobra: "Flete y maniobra",
     setup_dxf: "Preparar DXF", diseno_plasma: "Diseño",
   };
@@ -2589,7 +2590,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
       const ops = opcionesPrecio(r), eco = ops.find((o) => o.id === "economico"), est = ops.find((o) => o.id === "estandar");
       if (!eco || !est || Math.abs(eco.total - est.total) >= 0.005) return ops;
       if (st.elegida === "economico") st.elegida = "estandar";
-      return ops.filter((o) => o.id !== "economico").map((o) => (o.id === "estandar" ? { ...o, nombre: "Económico o Estándar", nota: "Ambas llegan a tu cobro mínimo" } : o));
+      return ops.filter((o) => o.id !== "economico").map((o) => (o.id === "estandar" ? { ...o, nombre: "Económico o Estándar", nota: `Ambas llegan a tu cobro mínimo · sin mínimo: ${dinero(eco.total / Math.max(factorMinimo(r), 1))}` } : o));
     })();
     $("opciones").innerHTML = opsVis.map((o) => `<button type="button" class="opc" data-opc-precio="${o.id}" aria-pressed="${o.id === st.elegida}"><small>${o.nombre}</small><b>${dinero(o.total)}</b><span>${sinMat ? "Sin material" : o.nota}</span></button>`).join("");
     const enTarifa = !(r.utilidad > 0.005);
@@ -3419,13 +3420,17 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     else if (cuenta.plan === "gratis") { texto = `Plan Gratis: llevas ${cuenta.usadas} de ${cuenta.limite} cotizaciones este mes.`; if (cuenta.usadas >= (cuenta.limite || 5) - 2) cls = "warn"; }
     else { texto = `${NOMBRE_PLAN[cuenta.plan] || "Tu plan"} activo.`; boton = ""; }
     b.className = "banner " + cls;
-    b.innerHTML = `<span>${esc(texto)}</span>${boton ? `<button type="button" class="btn chico ${accion === "registro" ? "primario" : ""}" data-modal="${accion}">${boton}</button>` : ""}`;
+    // Ronda 13: en la demo también se puede ver qué incluye cada plan antes de registrarse
+    const verPlanes = MODO === "demo" ? `<button type="button" class="btn chico" data-modal="planes">Ver planes</button>` : "";
+    b.innerHTML = `<span>${esc(texto)}</span>${verPlanes}${boton ? `<button type="button" class="btn chico ${accion === "registro" ? "primario" : ""}" data-modal="${accion}">${boton}</button>` : ""}`;
   };
   const PLANES = [
     ["Taller", "$299/mes", "Cotizaciones ilimitadas, PDF con tu logo y sin marca, historial ilimitado."],
-    ["Pro", "$599/mes", "Todo lo de Taller y, muy pronto, órdenes de trabajo, inventario, máquinas y reportes."],
-    ["Industrial", "$1,199/mes", "Todo lo de Pro, usuarios ilimitados y, pronto, facturación electrónica."],
+    ["Pro", "$599/mes", "Todo lo de Taller, inventario, marketing automático, reportes en Excel y dashboard de utilidad."],
+    ["Industrial", "$1,199/mes", "Todo lo de Pro, CAM de 4 y 5 ejes y usuarios ilimitados."],
   ];
+  // Ronda 13: lo que todavía no está incluido va aparte, no mezclado con lo que ya funciona
+  const PROXIMAMENTE_PLANES = "Próximamente (todavía no incluido): factura electrónica CFDI desde Taller y llave de API en Industrial.";
   const abrirModal = (tipo) => {
     const tel = (PUENTE && PUENTE.whatsappHetna) || "522217076014";
     const quien = cuenta.correo ? ` Mi cuenta: ${cuenta.correo}.` : "";
@@ -3433,7 +3438,7 @@ if (typeof module !== "undefined") module.exports = EJEMPLOS;
     let h = "";
     if (tipo === "registro") h = `<h3>Crea tu cuenta gratis</h3><p>Guarda tus tarifas, envía cotizaciones por WhatsApp y descarga el PDF. Tienes 14 días con todo abierto y luego 5 cotizaciones gratis cada mes, sin tarjeta.</p><div class="fila-btn"><button class="btn primario" type="button" data-ir="registro">Crear cuenta gratis</button><button class="btn" type="button" data-ir="entrar">Ya tengo cuenta</button></div>`;
     else if (tipo === "limite") h = `<h3>Llegaste a tus ${cuenta.limite || 5} cotizaciones de este mes</h3><p>Puedes seguir calculando precios. Para guardar, enviar o sacar el PDF, cambia de plan o espera al próximo mes.</p>${planes}<p class="ayuda">El pago en línea llega muy pronto; por ahora te atendemos por WhatsApp.</p>`;
-    else h = `<h3>Planes de HetNa Taller</h3>${planes}<p class="ayuda">El pago en línea con Mercado Pago y PayPal llega muy pronto; por ahora te atendemos por WhatsApp.</p>`;
+    else h = `<h3>Planes de HetNa Taller</h3>${planes}<p class="ayuda"><b>${PROXIMAMENTE_PLANES}</b></p><p class="ayuda">El pago en línea con Mercado Pago y PayPal llega muy pronto; por ahora te atendemos por WhatsApp.</p>`;
     $("modal-cuerpo").innerHTML = h;
     $("modal").hidden = false;
   };

@@ -438,6 +438,14 @@ export const REVISAR_ROUTER: Calculadora = {
     const mqR = MAQUINAS_ROUTER[txt(e.maquina)] || MAQUINAS_ROUTER.taller
     const avMax = num(e.avance_max) || mqR.avance_max
     const rpmMax = num(e.rpm_max) || mqR.rpm_max
+    // Ronda 13 (Irene): la pestaña Router y el revisor daban otros números para el mismo caso
+    // (13,300 vs 16,000 RPM; 1.5 vs 3 mm). Ahora lo "típico" sale de la misma calcRouter.
+    const ref = calcRouter({ material: txt(e.material) || "mdf", diametro: D, filos: Z, maquina: txt(e.maquina), tipo_fresa: txt(e.tipo_fresa), material_fresa: txt(e.material_fresa), rpm_max: rpmMax, avance_max: avMax })
+    const rpmRef = num(ref.datos.rpm) || rpm
+    const docTipico = num(ref.datos.profundidad_pasada) || D * M.doc
+    // Ronda 13: lo que se aplica deja margen; nunca el 100% del tope de la máquina
+    const avTope = Math.floor((avMax * 0.9) / 10) * 10
+    const rpmTope = Math.floor((rpmMax * 0.9) / 100) * 100
     // Ronda 11: un solo veredicto con color; "Confiable" nunca acompaña a una fresa que roza
     let diag = "Bien: la fresa corta en rango"
     let estado: "ok" | "atencion" | "mal" = "ok"
@@ -460,7 +468,6 @@ export const REVISAR_ROUTER: Calculadora = {
     }
     // Ronda 12 (Irene): el veredicto ignoraba una profundidad por pasada excesiva
     const profP = num(e.profundidad)
-    const docTipico = D * M.doc
     if (profP && profP > docTipico * 2) {
       diag = estado === "ok" ? "No recomendable: baja la profundidad por pasada" : `${diag} y baja la profundidad`
       estado = "mal"
@@ -470,34 +477,52 @@ export const REVISAR_ROUTER: Calculadora = {
       else diag = `${diag} y baja un poco la profundidad`
       R.avisos.push(`Profundidad de ${fmt(profP, 1)} mm por pasada, arriba de lo típico (${fmt(docTipico, 1)} mm). Vigila vibración.`)
     }
+    // Ronda 13: velocidad de corte baja → primero subir RPM (sin tocar la carga de viruta), luego el avance
+    const vcBaja = vc < M.vc[0] && rpm < rpmTope
+    if (vcBaja) R.avisos.push(`Velocidad de corte baja (${fmt(vc)} m/min; típico ${M.vc[0]}–${M.vc[1]}). Antes de bajar el avance, sube las RPM.`)
     if (av > avMax) R.avisos.unshift(`Tu máquina sólo avanza ${fmt(avMax)} mm/min: el avance que escribiste no se alcanza.`)
     R.veredicto = diag
     R.estado = estado
     R.confianza = estado === "ok" ? 95 : estado === "atencion" ? 65 : 30
     const b = bloque(R, "Diagnóstico")
-    b.filas.push({ etiqueta: "Veredicto", valor: diag, destacado: true })
     b.filas.push({ etiqueta: "Carga de viruta actual", valor: `${fmt(cl, 3)} mm/filo`, nota: `recomendado ${fmt(clMin, 3)}–${fmt(clMax, 3)}` })
     b.filas.push({ etiqueta: "Velocidad de corte", valor: `${fmt(vc)} m/min`, nota: `típico ${M.vc[0]}–${M.vc[1]}` })
-    const prof = num(e.profundidad)
-    if (prof) b.filas.push({ etiqueta: "Profundidad por pasada", valor: `${fmt(prof, 2)} mm`, nota: prof > D * M.doc * 1.3 ? `alta: típico hasta ${fmt(D * M.doc, 1)} mm` : `típico hasta ${fmt(D * M.doc, 1)} mm` })
+    b.filas.push({ etiqueta: "RPM de la calculadora para este caso", valor: fmt(rpmRef) })
+    if (profP) b.filas.push({ etiqueta: "Profundidad por pasada", valor: `${fmt(profP, 2)} mm`, nota: profP > docTipico * 1.3 ? `alta: típico hasta ${fmt(docTipico, 1)} mm` : `típico hasta ${fmt(docTipico, 1)} mm` })
     const clObj = (clMin + clMax) / 2
     const b2 = bloque(R, "Qué cambiar")
-    const avIdeal = Math.round(rpm * Z * clObj)
-    const avSug = Math.min(avIdeal, avMax)
-    if (avSug < avIdeal) {
+    // RPM objetivo: si la velocidad de corte es baja, se suben hacia las de la calculadora (con margen)
+    const rpmObj = vcBaja ? Math.min(rpmTope, Math.max(rpm, Math.round(rpmRef / 100) * 100)) : rpm
+    const avIdeal = Math.round(rpmObj * Z * clObj)
+    const campos: Record<string, number> = {}
+    const partes: string[] = []
+    let rpmSugF = rpmObj
+    let avSugF = Math.min(avIdeal, avTope)
+    if (avIdeal > avTope) {
       // El avance ideal pasa del tope: se baja la RPM para conservar la carga de viruta
-      const rpmSug = Math.min(rpmMax, Math.round(avMax / (Z * clObj) / 100) * 100)
-      b2.filas.push({ etiqueta: "Avance sugerido", valor: `${fmt(avMax)} mm/min`, nota: "el tope de tu máquina; a tus RPM lo ideal pasaría de ahí" })
-      b2.filas.push({ etiqueta: "RPM sugeridas con ese avance", valor: rpmSug < 6000 ? "menos de 6,000: usa una fresa de menos filos" : fmt(rpmSug) })
-      if (estado !== "ok") R.sugerencia = rpmSug >= 6000
-        ? { texto: `Aplicar ${fmt(avMax)} mm/min y ${fmt(rpmSug)} RPM`, campos: { avance: avMax, rpm: rpmSug } }
-        : { texto: `Aplicar ${fmt(avMax)} mm/min`, campos: { avance: avMax } }
+      rpmSugF = Math.min(rpmTope, Math.round(avTope / (Z * clObj) / 100) * 100)
+      b2.filas.push({ etiqueta: "Avance sugerido", valor: `${fmt(avTope)} mm/min`, nota: `90% del tope de tu máquina (${fmt(avMax)}); a esas RPM lo ideal pasaría de ahí` })
+      b2.filas.push({ etiqueta: "RPM sugeridas con ese avance", valor: rpmSugF < 6000 ? "menos de 6,000: usa una fresa de menos filos" : fmt(rpmSugF) })
     } else {
-      b2.filas.push({ etiqueta: "Avance sugerido a tus RPM", valor: `${fmt(avSug)} mm/min` })
-      const rpmSug = av / (Z * clObj)
-      b2.filas.push({ etiqueta: "RPM sugeridas a tu avance", valor: rpmSug < 6000 ? "menos de 6,000: mejor sube el avance" : fmt(Math.min(rpmSug, rpmMax)) })
-      if (estado !== "ok") R.sugerencia = { texto: `Aplicar ${fmt(avSug)} mm/min`, campos: { avance: avSug } }
+      if (rpmObj !== rpm) b2.filas.push({ etiqueta: "Primero sube las RPM a", valor: fmt(rpmObj), nota: "así la fresa corta más rápido sin cambiar la viruta" })
+      b2.filas.push({ etiqueta: rpmObj !== rpm ? "Avance a esas RPM" : "Avance sugerido a tus RPM", valor: `${fmt(avSugF)} mm/min`, nota: avSugF >= avTope ? "en el límite con margen de tu máquina" : undefined })
+      const rpmA = av / (Z * clObj)
+      b2.filas.push({ etiqueta: "RPM sugeridas a tu avance", valor: rpmA < 6000 ? "menos de 6,000: mejor sube el avance" : fmt(Math.min(rpmA, rpmTope)) })
     }
+    if (estado !== "ok" || vcBaja) {
+      const cambiaAv = Math.abs(avSugF - av) / av > 0.05
+      if (rpmSugF !== rpm && rpmSugF >= 6000) { campos.rpm = rpmSugF; partes.push(`${fmt(rpmSugF)} RPM`) }
+      if (cambiaAv) { campos.avance = avSugF; partes.push(`${fmt(avSugF)} mm/min`) }
+    }
+    // Ronda 13: la profundidad excesiva también se puede aplicar con un toque
+    if (profP && profP > docTipico * 1.3) {
+      const docSug = Math.max(0.1, Math.floor(docTipico * 10) / 10)
+      campos.profundidad = docSug
+      partes.push(`${fmt(docSug, 1)} mm por pasada`)
+      b2.filas.push({ etiqueta: "Profundidad sugerida", valor: `${fmt(docSug, 1)} mm por pasada` })
+    }
+    if (partes.length) R.sugerencia = { texto: `Aplicar ${partes.join(", ")}`, campos }
+    if (av >= avMax * 0.98 || rpm >= rpmMax * 0.98) R.avisos.push("Estás en el tope de tu máquina: deja margen (90% o menos) para que el avance real no se quede corto en curvas.")
     R.datos = { carga_viruta: r(cl, 4), recomendado_min: r(clMin, 3), recomendado_max: r(clMax, 3), diagnostico: diag }
     return R
   },
