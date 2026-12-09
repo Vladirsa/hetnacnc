@@ -1,7 +1,7 @@
 "use client"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
-import { precioCreditosTexto, precioPaqueteCreditos } from "@/lib/hetna/precio-credito"
+import { precioCreditosTexto, precioPaqueteCreditos, textoPrecioPorCreditoPaquete } from "@/lib/hetna/precio-credito"
 import { LICENCIA_PERSONAL } from "@/lib/hetna/respuestas-confianza"
 import { licenciaDe, nombreLicencia } from "@/lib/hetna/licencias"
 import { origenDe } from "@/lib/hetna/origen"
@@ -278,8 +278,10 @@ export const ProductDetailsHeader = ({
     if (nuevo === false || piezasDe(r, variosNombres).length > 1) return
     sonnerToast.success(t("Agregado al carrito"), {
       description: product.title || undefined,
-      duration: 6000,
-      action: { label: t("Ver carrito"), onClick: () => router.push(`/${locale}/cart`) },
+      // Ronda 16 (Lupita, Beto): se cerraba antes del toque y «Ver carrito»
+      // no respondía; ahora dura más y navega con una carga completa.
+      duration: 10000,
+      action: { label: t("Ver carrito"), onClick: () => window.location.assign(`/${locale}/cart`) },
     })
   }
 
@@ -339,6 +341,13 @@ export const ProductDetailsHeader = ({
     }
     // Archivo que ya está en el carrito: directo a pagar lo que hay
     if (digitalYaEnCarrito) return router.push(`/${locale}/cart`)
+    // Ronda 16 (Diego): «Comprar ahora» con esta misma pieza ya en el carrito
+    // sumaba otra (2 piezas sin pedirlas). Sin personalización, no se agrega
+    // de nuevo: se va al carrito con lo que ya está.
+    const yaEsta = !configPer && (cart?.items || []).some(
+      (i) => ((i as { offer?: { id?: string } }).offer?.id || (i.metadata as { offer_id?: string } | null)?.offer_id) === winnerOffer?.id
+    )
+    if (yaEsta) return router.push(`/${locale}/cart`)
     setComprando(true)
     const nuevo = await agregar(r, variosNombres)
     setComprando(false)
@@ -387,7 +396,9 @@ export const ProductDetailsHeader = ({
           {(() => {
             // Disponibilidad real: la de la oferta que gana, nunca inventada
             const d =
-              universal.tipo === "digital"
+              esCreditos
+                ? { t: "Se acreditan al pagar", ok: true }
+                : universal.tipo === "digital"
                 ? { t: "Descarga inmediata", ok: true }
                 : universal.tipo === "servicio"
                   ? { t: "Se entrega en línea", ok: true }
@@ -452,7 +463,7 @@ export const ProductDetailsHeader = ({
           </p>
           <p className="mt-2 text-[15px] font-bold text-[#142033]" data-testid="product-precio-credito">
             <T>{precioPaqueteCreditos(product as never)
-              ? `${precioPaqueteCreditos(product as never)} · 1 crédito = ${precioCreditosTexto(1)}`
+              ? `${precioPaqueteCreditos(product as never)} · ${textoPrecioPorCreditoPaquete(product as never, creditosDelPaquete)}`
               : `1 crédito = ${precioCreditosTexto(1)}`}</T>
           </p>
           <p className="mt-1 text-[12.5px] text-[#6B6A63]"><T>Es digital: no se envía nada. Necesitas una cuenta gratis para comprarlos.</T></p>

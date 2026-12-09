@@ -43,6 +43,11 @@ export function Checkbox({
             props.disabled && "cursor-default"
           )}
           data-testid={dataTestId ?? 'checkbox'}
+          // Ronda 16 (Marisol): se veía marcada pero el lector la anunciaba
+          // desmarcada; el estado no llegaba al input real.
+          checked={!!checked}
+          readOnly={!props.onChange}
+          aria-checked={indeterminate && !checked ? "mixed" : !!checked}
           {...props}
         />
       </span>

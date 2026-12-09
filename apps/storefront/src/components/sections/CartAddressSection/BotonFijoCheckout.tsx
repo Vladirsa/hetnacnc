@@ -20,7 +20,10 @@ export const ID_FORM_DIRECCION = "form-direccion-envio"
 // esconde cuando el botón real de pagar (#pagar) está en pantalla: un solo
 // botón final a la vista.
 export const ID_BARRA_FIJA = "barra-fija-checkout"
-export function BotonFijoCheckout({ envioListo, sinEnvios = false }: { envioListo: boolean; sinEnvios?: boolean }) {
+// Ronda 16 (Héctor, Beto, Ana): con la forma de pago ya elegida seguía
+// diciendo «Elegir forma de pago» y sólo bajaba a la sección. Ahora dice
+// «Ir a pagar» y lleva directo al botón que cobra (#pagar).
+export function BotonFijoCheckout({ envioListo, sinEnvios = false, pagoListo = false }: { envioListo: boolean; sinEnvios?: boolean; pagoListo?: boolean }) {
   useEffect(() => {
     const pagar = document.getElementById("pagar")
     const barra = document.getElementById(ID_BARRA_FIJA)
@@ -34,6 +37,11 @@ export function BotonFijoCheckout({ envioListo, sinEnvios = false }: { envioList
   const ir = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })
 
   const alTocar = () => {
+    if (envioListo && pagoListo) {
+      const pagar = document.getElementById("pagar")
+      if (pagar) return pagar.scrollIntoView({ behavior: "smooth", block: "center" })
+      return ir("pago")
+    }
     if (envioListo) return ir("pago")
     if (sinEnvios) return ir("envio")
     const form = document.getElementById(ID_FORM_DIRECCION) as HTMLFormElement | null
@@ -57,7 +65,7 @@ export function BotonFijoCheckout({ envioListo, sinEnvios = false }: { envioList
       className="flex-1 rounded-[12px] bg-[#C2560A] py-3.5 text-center text-[16px] font-extrabold text-white"
       data-testid="checkout-sticky-button"
     >
-      {envioListo ? <T>Elegir forma de pago</T> : sinEnvios ? <T>Ver opciones</T> : <T>Elegir envío</T>}
+      {envioListo && pagoListo ? <T>Ir a pagar</T> : envioListo ? <T>Elegir forma de pago</T> : sinEnvios ? <T>Ver opciones</T> : <T>Elegir envío</T>}
     </button>
   )
 }

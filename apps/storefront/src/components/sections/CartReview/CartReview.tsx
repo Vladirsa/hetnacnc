@@ -158,7 +158,11 @@ export const ResumenCompra = ({ cart, soloDigital = false, sinMiniaturas = false
             <span className="font-bold text-[#111]">{d.envio === 0 ? <span className="text-[#17803F]"><T>Gratis</T></span> : d.precio(d.envio)}</span>
           ) : (
             // Lo mismo que cobra el checkout (packages/api/src/lib/envio-hetna.ts)
-            d.subtotalArticulos >= 3000 ? (
+            // Ronda 16 (Diego, /us): con dirección fuera de México salía «Estándar
+            // $199» aunque no hay envío automático ahí; se cotiza aparte.
+            (cart?.shipping_address?.country_code || 'mx').toLowerCase() !== 'mx' ? (
+              <span className="text-[13px] text-[#6B6A63]"><T>Se cotiza aparte</T></span>
+            ) : d.subtotalArticulos >= 3000 ? (
               <span className="text-[13px] font-semibold text-[#17803F]"><T>Gratis en envío estándar</T></span>
             ) : (
               <span className="text-[13px] text-[#6B6A63]"><T>Estándar $199 · gratis desde $3,000</T></span>

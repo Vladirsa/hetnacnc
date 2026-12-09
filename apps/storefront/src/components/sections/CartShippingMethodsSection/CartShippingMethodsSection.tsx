@@ -18,6 +18,7 @@ import { Button } from '@/components/atoms/Button/Button'
 import ErrorMessage from '@/components/molecules/ErrorMessage/ErrorMessage';
 import { removeShippingMethod, setShippingMethod } from '@/lib/data/cart';
 import { mensajeAmable } from '@/lib/hetna/accion-vieja';
+import { ligaWhatsApp } from '@/lib/hetna/empresa';
 import { recargarSiEsVersionVieja } from '@/lib/hetna/recarga-version';
 import { calculatePriceForShippingOption } from '@/lib/data/fulfillment';
 import { convertToLocale } from '@/lib/helpers/money';
@@ -387,16 +388,24 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
             ) : (cart?.shipping_address?.country_code || 'mx').toLowerCase() !== 'mx' ? (
               // Ronda 14 (Diego, /us): sin opciones para una dirección fuera de
               // México el checkout se quedaba sin salida y sin decir por qué.
+              // Ronda 16 (Diego): decía «sólo dentro de México» mientras la
+              // página de envíos dice que a EE. UU. se cotiza. Mismo mensaje
+              // aquí, con la salida directa por WhatsApp.
               <span data-testid="envio-solo-mexico">
-                <T>Por ahora los envíos son sólo dentro de México.</T>{' '}
-                <LocalizedClientLink href="/cotizar" className="font-semibold text-[#C2560A] underline">
-                  <T>Cotiza tu pieza</T>
-                </LocalizedClientLink>{' '}
+                <T>El envío fuera de México no se cobra aquí: se cotiza aparte.</T>{' '}
+                <a
+                  href={ligaWhatsApp(`Hola, quiero cotizar el envío de mi carrito a ${cart?.shipping_address?.postal_code || ''} ${cart?.shipping_address?.province || ''} (${(cart?.shipping_address?.country_code || '').toUpperCase()}).`)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-[#C2560A] underline"
+                >
+                  <T>Pide la cotización por WhatsApp</T>
+                </a>{' '}
                 <T>o</T>{' '}
                 <LocalizedClientLink href="/contacto" className="font-semibold text-[#C2560A] underline">
                   <T>escríbenos</T>
-                </LocalizedClientLink>{' '}
-                <T>y vemos cómo hacértelo llegar.</T>
+                </LocalizedClientLink>
+                <T>; te mandamos el costo.</T>
               </span>
             ) : (
               <span>
