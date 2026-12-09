@@ -14,7 +14,7 @@ export default function ConfianzaProducto({ tipo = "fisico", gratis = false, cre
       : tipo === "digital" && gratis
       ? [["Gratis con tu cuenta", "No pagas nada: entras con tu cuenta gratis de HETNA."], ["Descarga inmediata", "El archivo queda en Mi cuenta › Mis descargas."]]
       : tipo === "digital"
-      ? [pago, ["Descarga inmediata", "El archivo queda en Mi cuenta › Mis descargas."], ["Archivo garantizado", "Si está dañado o no corresponde, te lo cambiamos o te devolvemos tu dinero."]]
+      ? [pago, ["Descarga inmediata", "El archivo queda en Mi cuenta › Mis descargas."], ["Archivo garantizado", "Si el archivo no abre o no es el que compraste, te lo cambiamos o te devolvemos tu dinero."]]
       : tipo === "servicio"
         ? [pago, ["Entrega en línea", "Recibes tus archivos en tu cuenta; nada va por paquetería."], ["Dudas antes de pagar", "Pregúntale al taller por el chat de HETNA."]]
         : [

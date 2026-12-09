@@ -58,3 +58,23 @@ export const MAX_CREDITOS_DESCARGA_MUEBLE = 8
 export function textoCostoMuebleImagen(): string {
   return `Leer la imagen con IA: ${CREDITOS_IMAGEN_MUEBLE} créditos (${precioCreditosTexto(CREDITOS_IMAGEN_MUEBLE)}), se regresan si no sirve. Ver y editar en 3D es gratis con tu cuenta; bajar los archivos: 1 crédito (${precioCreditosTexto(1)}) por cada ${PIEZAS_POR_CREDITO_DESCARGA} piezas, máximo ${MAX_CREDITOS_DESCARGA_MUEBLE}`
 }
+
+/** Texto del precio por crédito de un paquete. Si el paquete regala
+ *  créditos (total > pagados), el costo real por crédito baja: lo decimos
+ *  en vez de repetir "1 crédito = $5" (ronda 16: $100 / 25 ≠ $5). */
+export function textoPrecioPorCreditoPaquete(
+  producto?: { handle?: string | null; metadata?: Record<string, unknown> | null } | null,
+  totalCreditos?: number | null
+): string {
+  const base = `1 crédito = ${precioCreditosTexto(1)}`
+  const m = producto?.metadata || {}
+  const fijo = Number(m.precio_mxn)
+  const pagados = PAGADOS[producto?.handle || ""] || 0
+  const precio = fijo > 0 ? fijo : pagados * PRECIO_CREDITO_MXN
+  const total = Number(totalCreditos) || 0
+  if (!(precio > 0) || !(total > 0)) return base
+  const real = precio / total
+  if (Math.abs(real - PRECIO_CREDITO_MXN) < 0.005) return base
+  const realTxt = real.toLocaleString("es-MX", { maximumFractionDigits: 2 })
+  return `${base} sin bono · con el bono te sale en $${realTxt} MXN por crédito`
+}

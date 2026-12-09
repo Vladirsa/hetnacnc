@@ -171,7 +171,7 @@ export default async function MiniSitioTaller({ params, searchParams }: Props) {
               </LocalizedClientLink>
             )}
             <LocalizedClientLink
-              href={`/talleres/${t.handle}?tab=cotizar`}
+              href={`/talleres/${t.handle}?tab=cotizar#secciones`}
               className="flex h-12 items-center justify-center rounded-xl bg-[#C2560A] px-5 text-center font-semibold text-white hover:brightness-110"
             >
               <TS>Solicitar cotización</TS>
@@ -180,15 +180,18 @@ export default async function MiniSitioTaller({ params, searchParams }: Props) {
         </div>
       </section>
 
-      {/* Pestañas */}
-      <nav className="sticky top-0 z-20 border-y border-[#E7E4DC] bg-white/95 backdrop-blur" aria-label="Secciones del taller">
-        <ul className="mx-auto flex max-w-[1100px] gap-1 overflow-x-auto whitespace-nowrap px-4 lg:px-6">
+      {/* Pestañas. Ronda 16 (luis): cada toque regresaba al banner y
+          «Capacidades» quedaba cortada en el borde: no se mueve la vista y la
+          fila se desliza con espacio al final. */}
+      <nav id="secciones" className="sticky top-0 z-20 scroll-mt-0 border-y border-[#E7E4DC] bg-white/95 backdrop-blur" aria-label="Secciones del taller">
+        <ul className="mx-auto flex max-w-[1100px] snap-x gap-0.5 overflow-x-auto whitespace-nowrap px-2 pr-10 [scrollbar-width:none] lg:px-6">
           {PESTANAS.map(([id, label]) => (
-            <li key={id}>
+            <li key={id} className="shrink-0 snap-start">
               <LocalizedClientLink
+                scroll={false}
                 href={`/talleres/${t.handle}${id === "inicio" ? "" : `?tab=${id}`}`}
                 aria-current={tab === id ? "page" : undefined}
-                className={`block border-b-[3px] px-4 py-3 text-sm font-semibold ${
+                className={`block border-b-[3px] px-3 py-3 text-sm font-semibold ${
                   tab === id ? "border-[#C2560A] text-[#142033]" : "border-transparent text-[#6B675C] hover:text-[#142033]"
                 }`}
               >

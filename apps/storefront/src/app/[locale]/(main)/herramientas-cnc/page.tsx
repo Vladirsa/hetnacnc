@@ -165,6 +165,32 @@ export default function HerramientasCnc() {
         </div>
       </section>
 
+      {/* Ronda 16 (irene): las herramientas que no son la calculadora estaban al
+          80 % de la página, como enlaces sueltos. Índice arriba, con aviso
+          honesto de qué es gratis. */}
+      <section aria-labelledby="indice-herramientas" className="px-4 pt-8 lg:px-10">
+        <div className="mx-auto max-w-[1240px]">
+          <h2 id="indice-herramientas" className="m-0 text-[20px] font-extrabold text-[#1B1B18]"><TS>Todas las herramientas</TS></h2>
+          <p className="m-0 mt-1 text-[14px] text-[#6B6A63]"><TS>Diseñar, ver y calcular es gratis. Bajar archivos para fabricar puede pedir cuenta o créditos; cada herramienta lo dice antes.</TS></p>
+          <ul className="m-0 mt-3 grid grid-cols-2 gap-2 p-0 sm:grid-cols-3 lg:grid-cols-5">
+            {[
+              { nombre: "Calculadora CNC", href: "/calculadora-cnc" },
+              { nombre: "Cotizar una pieza", href: "/cotizar" },
+              { nombre: "Laboratorio CAM", href: "/laboratorio-cam" },
+              ...PROGRAMAS.map((x) => ({ nombre: x.herramienta.nombre, href: x.herramienta.href })),
+            ]
+              .filter((x, i, a) => a.findIndex((y) => y.href === x.href) === i)
+              .map((x) => (
+                <li key={x.href} className="list-none">
+                  <LocalizedClientLink href={x.href} className="flex min-h-[48px] items-center rounded-[12px] border border-[#E7E4DC] bg-white px-3 py-2 text-[14px] font-semibold text-[#0E2A5C] hover:border-[#C2560A]">
+                    <TS>{x.nombre}</TS>
+                  </LocalizedClientLink>
+                </li>
+              ))}
+          </ul>
+        </div>
+      </section>
+
       {/* 1. Calculadora */}
       <section id="calculadora" className="scroll-mt-28 px-4 py-14 lg:px-10 lg:py-20">
         <div className="mx-auto grid max-w-[1240px] items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">

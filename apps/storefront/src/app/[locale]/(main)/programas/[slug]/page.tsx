@@ -5,6 +5,7 @@ import { notFound } from "next/navigation"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { PROGRAMAS, programaDe } from "@/lib/seo/programas"
+import { textoCostoMuebleImagen } from "@/lib/hetna/precio-credito"
 
 // Página para buscadores de una herramienta de diseño o CAM: qué hace, cómo se
 // usa, qué incluye, cuánto cuesta y preguntas frecuentes (con datos
@@ -82,7 +83,11 @@ export default async function PaginaPrograma({ params }: Props) {
           <LocalizedClientLink href={p.herramienta.href} className="rounded-[12px] bg-[#C2560A] px-7 py-4 text-[17px] font-bold text-white shadow-[0_10px_24px_-10px_rgba(217,96,11,0.9)] hover:bg-[#A84A08]">
             <TS>{p.herramienta.boton}</TS>
           </LocalizedClientLink>
-          <span className="text-[14px] text-[#6B6A63]"><TS>Gratis en el navegador, sin instalar nada.</TS></span>
+          <span className="text-[14px] text-[#6B6A63]"><TS>{p.herramienta.nombre === "Mueble desde imagen"
+            ? `Sin instalar nada. ${textoCostoMuebleImagen()}.`
+            : /muebles|cocina/i.test(p.herramienta.href)
+              ? "Diseñar es gratis en el navegador, sin instalar nada. Bajar los archivos cuesta créditos (1 crédito por cada 40 piezas)."
+              : "Gratis en el navegador, sin instalar nada."}</TS></span>
         </div>
       </section>
 

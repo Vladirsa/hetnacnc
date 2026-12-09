@@ -68,7 +68,7 @@ const PREGUNTAS: Pregunta[] = [
   {
     id: "cuenta",
     p: "¿Necesito cuenta para comprar?",
-    r: "Para comprar diseños y archivos digitales necesitas una cuenta gratis: tu descarga queda en Mi cuenta. Con cuenta también ves todos tus pedidos en Mis pedidos. Rastrear un pedido sí se puede sin cuenta.",
+    r: "Productos físicos: no, puedes comprar como invitado con tu correo, nombre y dirección de envío. Diseños y archivos digitales: necesitas una cuenta gratis para que tu descarga quede en Mi cuenta. Con cuenta también ves todos tus pedidos en Mis pedidos. Rastrear un pedido se puede sin cuenta, con tu número de pedido y tu correo.",
   },
   {
     id: "licencia",

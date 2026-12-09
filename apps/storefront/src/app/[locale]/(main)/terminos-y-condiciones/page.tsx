@@ -100,7 +100,7 @@ export default function Terminos() {
 
       <h2 id="t6" className="scroll-mt-24"><TS>6. Pagos y protección</TS></h2>
       <ul>
-        <li><TS>Los pagos dentro de HETNA se hacen por los medios que indica la plataforma. Sólo esos pagos tienen la protección de HETNA: el pago queda registrado, se puede pagar a HETNA como respaldo para que lo libere al taller cuando el cliente confirma que recibió, aplica la Política de devoluciones y, si cliente y taller lo firman, el acuerdo HETNA SafeDeal.</TS></li>
+        <li><TS>Los pagos dentro de HETNA se hacen por los medios que indica la plataforma. Sólo esos pagos tienen la protección de HETNA: el pago queda registrado, se puede pagar a HETNA como respaldo para que lo libere al taller cuando el cliente confirma que recibió, aplica la Política de devoluciones y, si el cliente y el taller lo firman, aplica también el acuerdo HETNA SafeDeal. HETNA SafeDeal es un acuerdo opcional por escrito entre cliente y taller (qué se fabrica, precio, plazos y entregables), que ambos firman dentro de HETNA con un código que llega por correo (HETNA Sign).</TS></li>
         <li>
           <strong><TS>Anticipos y pagos parciales.</TS></strong> <TS>Cada propuesta indica si pide anticipo y de qué porcentaje. Si el
           cliente paga a HETNA, HETNA retiene el anticipo y los pagos siguientes hasta que el trabajo termina; si paga directo

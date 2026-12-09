@@ -1,4 +1,5 @@
 import { TS } from "@/i18n/TS"
+import { idiomaServidor } from "@/i18n/servidor"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { BotonPreferenciasCookies } from "@/components/hetna/AvisoCookies"
 import { SocialIcon } from "@/components/hetna/SocialIcon"
@@ -39,7 +40,9 @@ const Columna = ({
   </div>
 )
 
-export function Footer() {
+export async function Footer() {
+  // Ronda 16 (Sam): en inglés (/us) no listamos ciudades de México
+  const ingles = (await idiomaServidor()) === "en"
   const vendedores = [
     { label: "Vender en HETNA CNC", path: "/talleres/unete" },
     { label: "Panel de vendedor", path: "/seller" },
@@ -113,6 +116,7 @@ export function Footer() {
           ))}
         </div>
       </div>
+      {!ingles && (
       <nav aria-label="Talleres CNC por ciudad" className="pt-5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]">
         <span className="text-white font-semibold text-[13.5px]"><TS>Talleres CNC por ciudad</TS></span>
         {ciudades.map(({ label, path }) => (
@@ -121,6 +125,7 @@ export function Footer() {
           </LocalizedClientLink>
         ))}
       </nav>
+      )}
       {/* Contacto visible en todas las páginas: Google Merchant Center lo pide
           para confiar en la tienda (aviso "Información engañosa"). Datos en empresa.ts */}
       <address

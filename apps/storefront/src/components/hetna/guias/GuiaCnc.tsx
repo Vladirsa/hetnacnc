@@ -60,7 +60,7 @@ export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad
   const otras = GUIAS.filter((x) => x.slug !== g.slug)
 
   return (
-    <main className="mx-auto w-full max-w-[1100px] px-4 pb-16 pt-6 lg:px-6">
+    <main className="mx-auto w-full max-w-[1100px] overflow-x-clip break-words px-4 pb-16 pt-6 [overflow-wrap:anywhere] lg:px-6">
       <JsonLd
         datos={[
           servicioSchema({ nombre: h1, descripcion: g.descripcion, ruta, tipo: g.tipo }),
@@ -124,7 +124,7 @@ export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad
       </section>
 
       {g.calculadora && (
-        <section id="precio" className="mt-8 grid items-start gap-6 lg:grid-cols-[1fr_minmax(0,480px)]">
+        <section id="precio" className="mt-8 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)]">
           <div>
             <h2 className="text-xl font-extrabold text-[#142033]">
               <TS>Precio al instante</TS><TS>{ciudad ? ` en ${ciudad.nombre}` : ""}</TS>
@@ -148,8 +148,8 @@ export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad
         </section>
       )}
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_320px]">
-        <article className="grid gap-6">
+      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <article className="grid min-w-0 grid-cols-1 gap-6">
           {g.secciones.map((s) => (
             <section key={s.titulo}>
               <h2 className="text-xl font-extrabold text-[#142033]"><TS>{s.titulo}</TS></h2>
@@ -184,7 +184,7 @@ export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad
           </section>
         </article>
 
-        <aside className="grid content-start gap-6">
+        <aside className="grid min-w-0 grid-cols-1 content-start gap-6">
           {ciudad && directorio.length > 0 && (
             <section className="rounded-2xl border border-[#E7E4DC] bg-white p-4">
               <h2 className="text-base font-extrabold text-[#142033]"><TS>Empresas en</TS> <TS>{ciudad.estado}</TS></h2>

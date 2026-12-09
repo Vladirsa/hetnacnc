@@ -27,7 +27,7 @@ export const Buscador = ({ locale, valor = "", seccion }: { locale: string; valo
     <input
       name="q"
       defaultValue={valor}
-      placeholder={seccion ? "Buscar en esta sección…" : "Busca tu duda: fresa para acrílico, error de Mach3…"}
+      placeholder={seccion ? "Buscar en esta sección…" : "Busca tu duda (ej. fresa acrílico)"}
       className="flex-1 min-w-0 px-2.5 py-3 text-[15px] text-[#1B1B18] focus:outline-none"
       aria-label="Buscar en el foro"
     />
@@ -39,12 +39,12 @@ export const Buscador = ({ locale, valor = "", seccion }: { locale: string; valo
 )
 
 export const Pestanas = ({ base, actual, opciones }: { base: string; actual: string; opciones: { v: string; nombre: string }[] }) => (
-  <div className="flex gap-1 overflow-x-auto border-b border-[#E7E4DC] -mx-1 px-1">
+  <div className="flex gap-0.5 overflow-x-auto border-b border-[#E7E4DC] -mx-1 px-1 pr-6 [scrollbar-width:none]">
     {opciones.map((o) => (
       <LocalizedClientLink
         key={o.v}
         href={o.v === opciones[0].v ? base : `${base}${base.includes("?") ? "&" : "?"}orden=${o.v}`}
-        className={`px-3.5 py-2.5 text-[14px] font-semibold whitespace-nowrap border-b-2 -mb-px ${
+        className={`shrink-0 px-3 py-2.5 text-[14px] font-semibold whitespace-nowrap border-b-2 -mb-px ${
           actual === o.v ? "border-[#C2560A] text-[#1B1B18]" : "border-transparent text-[#6B6A63] hover:text-[#1B1B18]"
         }`}
       >

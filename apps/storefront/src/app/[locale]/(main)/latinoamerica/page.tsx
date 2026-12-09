@@ -42,7 +42,7 @@ export default async function LatinoamericaPage() {
           </p>
           {/* Ronda 14: un taller de Querétaro no sabía si esto era para él */}
           <p className="mt-4 max-w-2xl rounded-xl bg-white/10 px-4 py-3 text-sm text-white/90">
-            <TS>¿Tu taller está en México? Esta página es para talleres y clientes de otros países.</TS>{" "}
+            <TS>¿Tu taller está en México? Esta página es para talleres y clientes de otros países. Por ahora cada taller recibe las solicitudes de clientes de su propio país; si quieres atender a un cliente del extranjero, escríbenos y lo revisamos contigo.</TS>{" "}
             <a href="/mx/talleres/unete" className="inline-flex min-h-[40px] items-center font-semibold text-[#F2A25F] underline"><TS>Regístrate en la red de México</TS></a>
           </p>
           {totalMundo > 0 && (

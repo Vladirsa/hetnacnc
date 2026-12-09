@@ -93,7 +93,7 @@ export default async function TrabajosPage({
         </div>
       </header>
 
-      <form method="get" className="mb-6 flex flex-wrap items-end gap-3">
+      <form method="get" action="#resultados" key={JSON.stringify(sp)} className="mb-6 flex flex-wrap items-end gap-3">
         <label className="flex min-w-[220px] flex-1 flex-col gap-1 text-sm font-semibold text-[#142033]">
           <TS>Buscar</TS>
           <input name="q" defaultValue={q || ""} placeholder='Ej. "letrero", "Puebla", "HET-00009"' className="h-10 rounded-lg border border-[#D9D5C9] bg-white px-3 font-normal" />
@@ -141,6 +141,7 @@ export default async function TrabajosPage({
         </span>
       </form>
 
+      <div id="resultados" className="scroll-mt-24" />
       {trabajos.length ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {trabajos.map((t) => (

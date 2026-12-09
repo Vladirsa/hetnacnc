@@ -70,12 +70,15 @@ export const AYUDA: EnlaceMenu[] = [
   { texto: "Rastrear mi pedido", href: "/rastrear" },
   { texto: "Devoluciones", href: "/devoluciones" },
   { texto: "Envíos", href: "/servicios/envios-hetna" },
+  // Ronda 16 (marisol): sólo estaba en el pie de página
+  { texto: "Formas de pago", href: "/formas-de-pago" },
   { texto: "Preguntas frecuentes", href: "/preguntas-frecuentes" },
   { texto: "Contacto", href: "/contacto" },
   // Ronda 3 (dic 2026): quien desconfía busca quiénes somos y la privacidad, y
   // sólo estaban en el pie de página.
   { texto: "Quiénes somos", href: "/quienes-somos" },
   { texto: "Aviso de privacidad", href: "/aviso-de-privacidad" },
+  { texto: "Términos y condiciones", href: "/terminos-y-condiciones" },
 ]
 
 // WhatsApp con el mensaje ya escrito: el chat en blanco no dice de dónde viene

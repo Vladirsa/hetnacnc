@@ -35,7 +35,37 @@ export type TrabajoPublico = {
   preguntas?: { pregunta: string; respuesta: string; fecha: string | null }[]
 }
 
-export async function trabajosAbiertos(filtros: {
+// Ronda 16 (gaby): los trabajos viejos se guardaron con el proceso suelto
+// («router», «laser»…) y el filtro «Corte CNC» no los encontraba. Cada servicio
+// de la lista también busca sus nombres sueltos.
+export const ALIAS_SERVICIO: Record<string, string[]> = {
+  "Corte CNC": ["router", "Router CNC", "router cnc"],
+  "Corte láser": ["laser", "láser"],
+  "Corte plasma": ["plasma"],
+  "Impresión 3D": ["3d", "impresion3d"],
+  "Fresado de metal": ["metal", "maquinado"],
+}
+
+export async function trabajosAbiertos(filtros: Parameters<typeof trabajosAbiertosUno>[0] = {}): Promise<{ trabajos: TrabajoPublico[]; total: number }> {
+  const alias = filtros.servicio ? ALIAS_SERVICIO[filtros.servicio] : undefined
+  if (!alias?.length) return trabajosAbiertosUno(filtros)
+  const limit = filtros.limit || 24
+  const offset = filtros.offset || 0
+  const partes = await Promise.all(
+    [filtros.servicio!, ...alias].map((servicio) =>
+      trabajosAbiertosUno({ ...filtros, servicio, limit: offset + limit, offset: 0 })
+    )
+  )
+  const vistos = new Set<string>()
+  const todos = partes
+    .flatMap((p) => p.trabajos)
+    .filter((t) => (vistos.has(t.folio) ? false : (vistos.add(t.folio), true)))
+    .sort((a, b) => String(b.creada).localeCompare(String(a.creada)))
+  const total = Math.max(vistos.size, partes.reduce((n, p) => n + p.total, 0))
+  return { trabajos: todos.slice(offset, offset + limit), total }
+}
+
+async function trabajosAbiertosUno(filtros: {
   servicio?: string
   estado_mx?: string
   situacion?: string
