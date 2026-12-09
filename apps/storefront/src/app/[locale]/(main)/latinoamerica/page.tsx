@@ -40,13 +40,19 @@ export default async function LatinoamericaPage() {
           <p className="mt-4 max-w-2xl text-lg text-white/75">
             <TS>La red de talleres CNC de México se abre a más países. Apunta tu taller como fundador o pide que abramos en tu país: abrimos primero donde más talleres y clientes se registren.</TS>
           </p>
+          {/* Ronda 14: un taller de Querétaro no sabía si esto era para él */}
+          <p className="mt-4 max-w-2xl rounded-xl bg-white/10 px-4 py-3 text-sm text-white/90">
+            <TS>¿Tu taller está en México? Esta página es para talleres y clientes de otros países.</TS>{" "}
+            <a href="/mx/talleres/unete" className="inline-flex min-h-[40px] items-center font-semibold text-[#F2A25F] underline"><TS>Regístrate en la red de México</TS></a>
+          </p>
           {totalMundo > 0 && (
             <p className="mt-4 text-sm text-white/80">
               <TS>Ya ubicamos</TS> {totalMundo.toLocaleString("es-MX")} <TS>empresas CNC en</TS> <TS>{grupos.length}</TS> <TS>países.</TS><TS>{" "}</TS>
-              <a href="/mx/talleres#directorio" className="font-semibold text-[#F2A25F] underline"><TS>Verlas en el mapa</TS></a>
+              {/* Ronda 14: «en el mapa» abría el directorio de México con 5 talleres */}
+              <a href="#paises" className="font-semibold text-[#F2A25F] underline"><TS>Ver por país</TS></a>
             </p>
           )}
-          <div className="mt-6 flex flex-wrap gap-2">
+          <div id="paises" className="mt-6 flex scroll-mt-20 flex-wrap gap-2">
             {PAISES_LATAM.map((p) => {
               // EUA y España aparecen aquí también, cada uno con su página
               const c = conteo[p.clave]

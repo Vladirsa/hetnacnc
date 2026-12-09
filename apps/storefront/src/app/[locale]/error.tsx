@@ -28,6 +28,16 @@ export default function ErrorDeSeccion({
     console.error("[storefront] error de dibujado:", error)
     // Página vieja tras un despliegue: se arregla sola recargando una vez
     recargarSiEsVersionVieja(error)
+    // Ronda 14 (Gaby): un borrador guardado de un formulario volvía a tirar la
+    // misma pantalla al recargar. Si algo falló, se descartan los borradores de
+    // formularios (sessionStorage) para que «Volver a intentar» arranque limpio.
+    try {
+      const s = window.sessionStorage
+      for (let i = s.length - 1; i >= 0; i--) {
+        const k = s.key(i)
+        if (k?.startsWith("hetna_form:")) s.removeItem(k)
+      }
+    } catch {}
   }, [error])
 
   return (

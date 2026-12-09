@@ -79,7 +79,7 @@ export default async function ImportacionPage() {
               <TS>{BANDERAS[g.pais] || "🌎"}</TS> <TS>{g.pais}</TS> <span className="text-base font-semibold text-[#6B675C]">· <TS>{g.empresas.length}</TS></span>
             </h2>
             <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {g.empresas.map((e) => (
+              {g.empresas.slice(0, 6).map((e) => (
                 <li key={e.slug} className="rounded-xl border border-[#E7E4DC] bg-white p-3">
                   <p className="font-bold text-[#142033]"><TS>{e.empresa}</TS></p>
                   <p className="mt-0.5 text-xs text-[#6B675C]">
@@ -93,6 +93,28 @@ export default async function ImportacionPage() {
                 </li>
               ))}
             </ul>
+            {g.empresas.length > 6 && (
+              <details className="mt-3">
+                <summary className="inline-flex min-h-[44px] cursor-pointer items-center rounded-xl border border-[#142033] px-4 font-semibold text-[#142033]">
+                  <TS>{`Ver todos (${g.empresas.length})`}</TS>
+                </summary>
+                <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {g.empresas.slice(6).map((e) => (
+                <li key={e.slug} className="rounded-xl border border-[#E7E4DC] bg-white p-3">
+                  <p className="font-bold text-[#142033]"><TS>{e.empresa}</TS></p>
+                  <p className="mt-0.5 text-xs text-[#6B675C]">
+                    <TS>{e.ciudad ? `${e.ciudad} · ` : ""}</TS>
+                    <span className="rounded-full bg-[#F1F0EC] px-2 py-0.5"><TS>Perfil no reclamado</TS></span>
+                  </p>
+                  {e.servicios && <p className="mt-2 line-clamp-3 text-sm text-[#40403A]"><TS>{e.servicios}</TS></p>}
+                  <div className="mt-1 text-[11px]">
+                    <QuitarPerfil slug={e.slug} />
+                  </div>
+                </li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </div>
         ))}
       </section>

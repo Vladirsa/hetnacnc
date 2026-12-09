@@ -114,8 +114,8 @@ export function Academia({
                 <TS>Aprende CNC con los talleres que lo hacen todos los días</TS>
               </h1>
               <p className="m-0 max-w-[640px] text-[16px] leading-relaxed text-white/70 lg:text-[17px]">
-                <TS>Cursos en video y libros en PDF de router, láser, plasma, torno, Fusion 360 y G-code. En español, prácticos y
-                muchos gratis.</TS>
+                {/* Ronda 14: no prometer temas de cursos que todavía no existen */}
+                <TS>Cursos en video, libros en PDF y una biblioteca gratis para aprender CNC, en español. Los talleres publican sus cursos aquí; el catálogo va creciendo.</TS>
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
                 <a href="#cursos" className="rounded-[12px] bg-[#F07A1A] px-6 py-3.5 text-[15px] font-extrabold text-white hover:brightness-110">

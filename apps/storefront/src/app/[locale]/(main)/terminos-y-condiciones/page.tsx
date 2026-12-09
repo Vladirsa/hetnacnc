@@ -60,8 +60,8 @@ export default function Terminos() {
               maquila): se tratan igual que una venta de la tienda, con la misma comisión y las mismas reglas.</TS>
             </li>
             <li>
-              <strong><TS>Trabajos que vienen de una solicitud de fabricación (licitación):</TS></strong> <TS>son una conexión entre cliente y taller y no pagan
-              comisión a HETNA; HETNA cobra a los talleres sus planes de suscripción. Antes de que el cliente elija una propuesta, la comunicación va
+              <strong><TS>Trabajos que vienen de una solicitud de fabricación (licitación):</TS></strong> <TS>son una conexión entre cliente y taller; el taller paga
+              la comisión y los planes de suscripción que indican los</TS><TS>{" "}</TS><LocalizedClientLink href="/terminos-vendedores#tarifas"><TS>términos y la lista de precios para vendedores</TS></LocalizedClientLink><TS>. Antes de que el cliente elija una propuesta, la comunicación va
               por HETNA y los datos de contacto se ocultan; al elegir, el cliente decide si comparte su contacto con el taller elegido y pueden
               acordar el pago dentro o fuera de la plataforma.</TS>
             </li>

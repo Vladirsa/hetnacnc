@@ -65,7 +65,7 @@ export default function QuienesSomos() {
       <p>
         <TS>Cuando compras en hetnacnc.com, el pago lo recibe HETNA CNC y lo guarda hasta que confirmas que te llegó bien. Los
         talleres aliados fabrican, envían y resuelven las devoluciones; HETNA intermedia, revisa la evidencia y, si no se ponen de
-        acuerdo, decide.</TS>
+        acuerdo, decide. La factura (CFDI) no la emite HETNA: la emite el taller que te vende o fabrica.</TS>
       </p>
       <a
         href={EMPRESA.googleMaps}

@@ -22,6 +22,7 @@ import { EN_R9_D, REGLAS_R9_D } from "./en-r9-d"
 import { EN_R10_C, REGLAS_R10_C } from "./en-r10-c"
 import { EN_R12_D } from "./en-r12-d"
 import { EN_R13_B } from "./en-r13-b"
+import { EN_R14_C, REGLAS_R14_C } from "./en-r14-c"
 
 export const EN: Record<string, string> = {
   // "También te puede servir" después de una descarga (OfertasHetna)
@@ -60,7 +61,7 @@ export const EN: Record<string, string> = {
   "IVA incluido": "Tax included",
   "Eliminar mi cuenta": "Delete my account",
   "1 % de comisión por 6 meses": "1% commission for 6 months",
-  "Pagas sólo 1 % por venta en la tienda y en licitaciones tus primeros 6 meses (los demás talleres, 3 meses). Después, 5 %.": "You pay only 1% per sale in the store and on manufacturing bids for your first 6 months (other shops, 3 months). After that, 5%.",
+  "Pagas sólo 1 % por venta en la tienda y en licitaciones (éstas, a partir del 13 de diciembre de 2026) tus primeros 6 meses (los demás talleres, 3 meses). Después, 5 %.": "You pay only 1% per sale in the store and on manufacturing bids (bids from December 13, 2026) for your first 6 months (other shops, 3 months). After that, 5%.",
   // Cuenta para herramientas y descargas, e "Invítanos un café" (28 nov 2026)
   "Herramienta gratis con tu cuenta": "Free tool with your account",
   "Crea tu cuenta gratis para usar": "Create your free account to use",
@@ -106,6 +107,7 @@ export const EN: Record<string, string> = {
   ...EN_R10_C,
   ...EN_R12_D,
   ...EN_R13_B,
+  ...EN_R14_C,
   // Menú principal y buscador (problema 5 de la auditoría)
   "Fabricación": "Manufacturing",
   "Cotizar un trabajo": "Get a quote",
@@ -752,6 +754,15 @@ export const EN: Record<string, string> = {
  "Total a pagar": "Total to pay",
  "Subtotal + envío": "Subtotal + shipping",
  "Elegir envío": "Choose shipping",
+ "Ver opciones": "See options",
+ "Por ahora los envíos son sólo dentro de México.": "For now we only ship within Mexico.",
+ "Cotiza tu pieza": "Get a quote for your part",
+ "escríbenos": "write to us",
+ "y vemos cómo hacértelo llegar.": "and we'll find a way to get it to you.",
+ "Todavía no hay envíos disponibles para tu dirección.": "There are no shipping options for your address yet.",
+ "Escríbenos y lo resolvemos.": "Write to us and we'll sort it out.",
+ "o": "or",
+ "Agotado": "Out of stock",
  "Título del anuncio (opcional)": "Ad title (optional)",
  ", con domicilio en": ", located at",
  ", es responsable del tratamiento de tus datos personales conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares.": ", is responsible for processing your personal data under Mexico's Federal Law on the Protection of Personal Data Held by Private Parties.",
@@ -1757,6 +1768,7 @@ const REGLAS_PUBLICADO: [RegExp, string][] = [
 ]
 
 export const REGLAS: [RegExp, string][] = [
+  ...REGLAS_R14_C,
   ...REGLAS_PUBLICADO,
   ...REGLAS_UI_AUDITORIA,
   ...REGLAS_BUSQUEDA,

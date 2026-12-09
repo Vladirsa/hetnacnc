@@ -138,7 +138,10 @@ const nextConfig: NextConfig = {
     // su punto de entrada: esto le pide a Next que reescriba esos imports a los
     // archivos internos, para no cargar la librería completa (por ejemplo el
     // DataTable de @medusajs/ui, que la tienda no usa) en cada página.
-    optimizePackageImports: ["@medusajs/ui", "lodash"]
+    optimizePackageImports: ["@medusajs/ui", "lodash"],
+    // Ronda 14: al volver con «Atrás» la página no regresaba a su lugar y el
+    // pie seguía moviéndose; los toques caían en otro enlace.
+    scrollRestoration: true,
   },
   logging: { fetches: { fullUrl: true } },
   images: {

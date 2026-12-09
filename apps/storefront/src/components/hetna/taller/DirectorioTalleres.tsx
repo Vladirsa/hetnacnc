@@ -172,6 +172,9 @@ export default function DirectorioTalleres({
           {filtrados.length === 0 && (
             <div className="rounded-2xl border border-dashed border-[#E7E4DC] p-8 text-center text-[#6B675C]">
               <T>No hay talleres con esos filtros.</T>
+              {/* Ronda 14: Luis (Cancún) no sabía qué hacer si no hay taller en su estado */}
+              <p className="mt-2 text-[14px]"><T>Si no hay taller en tu estado, igual puedes cotizar: los talleres de otros estados te lo mandan por paquetería.</T></p>
+              <LocalizedClientLink href="/cotizar" className="mt-3 inline-flex min-h-[44px] items-center rounded-xl bg-[#C2560A] px-4 font-bold text-white"><T>Cotizar sin importar dónde estoy</T></LocalizedClientLink>
             </div>
           )}
           {filtrados.map((t) => (

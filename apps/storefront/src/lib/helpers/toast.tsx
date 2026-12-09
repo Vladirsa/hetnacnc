@@ -33,6 +33,8 @@ export const toast = {
   error: ({ description, title }: { description?: string; title: string }) => {
     sonnerToast.error(title, {
       description,
+      // Ronda 14: el error se iba en 4 s y nadie lo alcanzaba a leer
+      duration: 8000,
       icon: <ErrorIcon color="rgb(155, 34, 25)" />,
       cancel: {
         label: <CloseIcon size={22} color='rgba(9, 9, 9, 1)' className='cursor-pointer ml-auto' />,

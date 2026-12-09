@@ -155,6 +155,12 @@ const ShippingAddress = ({
           "shipping_address.province": info.estado,
           "shipping_address.city": info.ciudad || info.municipio || prev["shipping_address.city"],
           "shipping_address.address_2": lista.length === 1 ? lista[0] : lista.includes(prev["shipping_address.address_2"]) ? prev["shipping_address.address_2"] : "",
+          // Ronda 14 (Diego, /us): el país se quedaba en Estados Unidos aunque el
+          // CP fuera de Monterrey ("Nuevo León US"). Un CP del catálogo de
+          // Correos de México es de México: si la región tiene México, se pone.
+          ...((cart?.region?.countries || []).some((c) => c.iso_2 === "mx")
+            ? { "shipping_address.country_code": "mx" }
+            : {}),
         }))
       })
       .catch(() => {})

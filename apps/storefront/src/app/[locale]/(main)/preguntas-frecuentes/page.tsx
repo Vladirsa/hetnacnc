@@ -30,11 +30,12 @@ const PREGUNTAS: Pregunta[] = [
   },
   {
     p: "¿Cuánto cuesta el envío y cuánto tarda?",
-    r: "Envíos HETNA calcula el costo con tu código postal en el checkout, junto con los días estimados de entrega. El costo depende del peso, medidas y destino.",
+    r: `Envío estándar a todo México: $${EMPRESA.envioEstandar} por paquete, gratis en compras desde $${EMPRESA.envioGratisDesde.toLocaleString("es-MX")}. Los paquetes de más de 10 kg se cotizan en el checkout con tu código postal. Entrega en ${EMPRESA.entregaTotal} días hábiles en total.`,
+    enlace: { texto: "Ver envíos HETNA", href: "/servicios/envios-hetna" },
   },
   {
     p: "¿Qué formas de pago aceptan?",
-    r: "Pagos con Mercado Pago. Para compras grandes o trabajos cotizados también puedes pagar por transferencia SPEI; escríbenos para darte los datos.",
+    r: "Las compras de la tienda se pagan con Mercado Pago. Los créditos también se pueden pagar con PayPal. Para compras grandes o trabajos cotizados también puedes pagar por transferencia SPEI; escríbenos para darte los datos.",
   },
   {
     p: "¿Cómo pido una cotización de maquila o corte?",
@@ -47,6 +48,7 @@ const PREGUNTAS: Pregunta[] = [
   {
     p: "¿Puedo devolver un producto?",
     r: `Sí, en productos físicos sin uso dentro de ${EMPRESA.diasDevolucion} días naturales después de recibirlos. Los trabajos fabricados a la medida y los diseños digitales descargados no tienen devolución, salvo defecto. Consulta la política completa de devoluciones.`,
+    enlace: { texto: "Ver la política de devoluciones", href: "/devoluciones" },
   },
   {
     p: "¿Cómo rastreo mi pedido?",
