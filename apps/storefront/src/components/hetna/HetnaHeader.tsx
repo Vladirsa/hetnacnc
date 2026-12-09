@@ -16,6 +16,7 @@ import { SocialIcon } from "./SocialIcon"
 import { BarraNavegacion } from "./BarraNavegacion"
 import { menuTienda } from "@/lib/hetna/tienda"
 import { FavoritosBoton } from "./Favoritos"
+import { CarritoMovil, CuentaMovil } from "@/components/mobile/AccionesMovil"
 import { CotizadorBoton } from "./TiendaBoton"
 import { CampanitaChat } from "./chat/CampanitaChat"
 import { MenuMovil, type HerramientaMenu, type NodoMenu } from "./MenuMovil"
@@ -164,9 +165,13 @@ export const HetnaHeader = async ({ locale }: { locale: string }) => {
           />
           <CartDropdown />
         </div>
-        {/* Celular: sólo la campanita. Idioma y moneda pasaron al menú de 3 rayitas
-            (diseño parte 3, 6 dic 2026): ocupaban el mejor lugar del encabezado. */}
-        <div className="ml-auto flex md:hidden items-center gap-2 max-[359px]:gap-1">
+        {/* Celular: favoritos, carrito, cuenta y campanita. Idioma y moneda están
+            en el menú de 3 rayitas. Carrito y cuenta subieron de la barra de abajo
+            (dic 2026), que quedó para licitaciones, herramientas, cotizar, taller y foro. */}
+        <div className="ml-auto -mr-2 flex md:hidden items-center">
+          <FavoritosBoton compacto />
+          <CarritoMovil />
+          <CuentaMovil />
           <CampanitaChat isLoggedIn={isLoggedIn} compacto />
         </div>
       </div>

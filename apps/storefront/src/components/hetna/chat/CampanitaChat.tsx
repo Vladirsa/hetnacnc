@@ -47,7 +47,7 @@ export const CampanitaChat = ({
       title={etiqueta}
       className={
         compacto
-          ? "relative p-1.5 text-[#142033]"
+          ? "relative p-2 text-[#142033]"
           : "relative flex items-center gap-1.5 p-2 -m-2 text-[#1B1B18] hover:text-[#B34D07]"
       }
     >
@@ -56,7 +56,7 @@ export const CampanitaChat = ({
       </svg>
       {!compacto && <span className="hidden xl:inline whitespace-nowrap text-[13px] font-medium"><T>Mensajes</T></span>}
       {total > 0 && (
-        <span className={`absolute ${compacto ? "top-0 right-0" : "top-0 left-4"} min-w-4 h-4 px-1 rounded-full bg-[#C2560A] text-white text-[10px] font-bold flex items-center justify-center`}>
+        <span className={`absolute ${compacto ? "top-0.5 right-0.5" : "top-0 left-4"} min-w-4 h-4 px-1 rounded-full bg-[#C2560A] text-white text-[10px] font-bold flex items-center justify-center`}>
           {total > 9 ? "9+" : total}
         </span>
       )}
