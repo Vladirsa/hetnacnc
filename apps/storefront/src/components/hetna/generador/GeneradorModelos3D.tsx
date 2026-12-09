@@ -4,7 +4,7 @@
 // lo ves en 3D y descargas el STL para imprimir; o lo mandas al Cotizador para
 // que un taller de HETNA lo imprima. Los modelos y su geometría viven en
 // lib/generador/modelos3d.ts (manifold-3d: sólidos cerrados, sin errores de malla).
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
 import { useParams } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -34,6 +34,7 @@ function descargar(nombre: string, datos: ArrayBuffer) {
 
 // `inicial`: la página de un modelo (/disenar/modelos-3d/<id>) abre ya en ese modelo
 export function GeneradorModelos3D({ inicial }: { inicial?: string } = {}) {
+  const t = useT()
   const { locale } = useParams<{ locale: string }>()
   const [modelo, setModelo] = useState<Modelo3D>(() => (inicial && modeloPorId(inicial)) || MODELOS[0])
   const [valores, setValores] = useState<Record<string, number>>(() => valoresIniciales(modelo))
@@ -188,8 +189,8 @@ export function GeneradorModelos3D({ inicial }: { inicial?: string } = {}) {
             type="search"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            placeholder="Buscar modelo: polea, caja, gancho…"
-            aria-label="Buscar modelo"
+            placeholder={t("Buscar modelo: polea, caja, gancho…")}
+            aria-label={t("Buscar modelo")}
             className="min-h-[42px] w-full max-w-[480px] rounded-[10px] border border-[#E7E4DC] bg-white px-3 text-[14px] outline-none focus:border-[#0EA5E9]"
           />
           <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0" role="tablist" aria-label="Categorías">

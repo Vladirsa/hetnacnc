@@ -1,11 +1,12 @@
 import { TS } from "@/i18n/TS"
 import { metaEnIdioma } from "@/i18n/servidor"
 import { licitacionesDeGobierno } from "@/lib/licitaciones-gobierno/licitaciones-gobierno"
+import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 
 const VENDOR_URL = (process.env.NEXT_PUBLIC_VENDOR_PANEL_URL || "https://hetnacnc.com/seller").replace(/\/$/, "")
 
 const metadataEs = {
-  title: "Licitaciones de gobierno para talleres CNC | HETNA CNC",
+  title: "Licitaciones de gobierno para talleres CNC",
   description:
     "Licitaciones y contratos abiertos del gobierno de México para talleres de CNC, láser, plasma y metal-mecánica. Lista gratis, actualizada todos los días.",
 }
@@ -61,6 +62,9 @@ export default async function LicitacionesGobiernoPage() {
             <p className="text-[#40403A]">
               <TS>Por el momento no hay licitaciones abiertas del giro CNC. Vuelve a revisar pronto — la lista se actualiza todos los días.</TS>
             </p>
+            {/* Ronda 14: la lista vacía no tenía salida, y nada para quien compra */}
+            <p className="mt-4 text-[#40403A]"><TS>¿Compras para una dependencia o empresa y necesitas piezas por volumen? Pide propuestas a los talleres con tu plano y factura (CFDI).</TS></p>
+            <LocalizedClientLink href="/cotizar" className="mt-3 inline-flex min-h-[44px] items-center rounded-lg bg-[#C2560A] px-5 font-bold text-white"><TS>Cotizar piezas por volumen</TS></LocalizedClientLink>
           </div>
         ) : (
           <div className="space-y-4">

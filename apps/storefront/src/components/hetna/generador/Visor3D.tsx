@@ -58,7 +58,7 @@ export function Visor3D({ children, alto = "h-[440px] lg:h-[600px]", oscuro = fa
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           {completa ? <path d="M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6" /> : <path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6" />}
         </svg>
-        {completa ? "Salir" : "Pantalla completa"}
+        <T>{completa ? "Salir" : "Pantalla completa"}</T>
       </button>
       <span className={`pointer-events-none absolute bottom-2 left-2 rounded-[6px] px-2 py-1 text-[11.5px] ${oscuro ? "bg-black/50 text-[#C9D2E0]" : "bg-white/80 text-[#4A4943]"}`}><span className="[@media(pointer:coarse)]:hidden"><T>Arrastra para girar · rueda para acercar</T></span><span className="hidden [@media(pointer:coarse)]:inline"><T>Arrastra para girar · pellizca para acercar</T></span></span>
     </div>

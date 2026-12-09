@@ -90,7 +90,7 @@ export function FilasCatalogo({
         </section>
       )}
       <FilaProductos titulo="Diseños DXF y STL" productos={disenos.lista} total={disenos.total} href="/categories?tipo=disenos" ver={`Ver los ${disenos.total} diseños`} />
-      <FilaProductos titulo="Fabricación a tu medida y servicios" productos={medida.lista} total={medida.total} href="/categories?tipo=medida" ver={`Ver los ${medida.total}`} />
+      <FilaProductos titulo="Fabricación a tu medida y servicios" productos={medida.lista} total={medida.total} href="/categories?tipo=medida" ver={medida.total === 1 ? "Ver 1 →" : `Ver los ${medida.total}`} />
       <FilaProductos titulo="Herramientas, materiales y máquinas" productos={productos.lista} total={productos.total} href="/categories?tipo=productos" ver="Ver todos" />
     </div>
   )
