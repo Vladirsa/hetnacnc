@@ -169,7 +169,7 @@ export default function TarjetaProducto({
   const esGratis = (product.metadata as Record<string, unknown> | null)?.archivo_gratis === true
   const precioOferta = esGratis ? null : (vendedor?.precio ?? null)
   const precio = esGratis
-    ? "Gratis"
+    ? "Gratis con cuenta"
     : precioOferta !== null
       ? convertToLocale({ amount: precioOferta, currency_code: moneda })
       : getProductPrice({ product }).cheapestPrice?.calculated_price ||

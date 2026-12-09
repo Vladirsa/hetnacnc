@@ -59,7 +59,7 @@ export default function QuienesSomos() {
 
       <h2><TS>Quién está detrás</TS></h2>
       <p>
-        <TS>HETNA CNC fue fundada por Roberto Vladímir Rivera en Apizaco, Tlaxcala. Desde 2018 opera un taller propio de router
+        <TS>HETNA CNC fue fundada por Roberto Rivera Sánchez en Apizaco, Tlaxcala. Desde 2018 opera un taller propio de router
         CNC, láser CO2 y plasma, y hoy conecta a clientes de todo México con talleres CNC.</TS>
       </p>
       <p>

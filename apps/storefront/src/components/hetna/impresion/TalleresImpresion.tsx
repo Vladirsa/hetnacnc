@@ -182,7 +182,7 @@ export function ResumenImpresion({ datos, herramienta }: { datos: DatosImpresion
     <div className="flex flex-col gap-3" data-testid="resumen-impresion">
       {desde !== null ? (
         <div className="rounded-[12px] border border-[#E7E4DC] bg-white p-4">
-          <p className="m-0 text-[13px] text-[#6B6A63]"><T>Impreso y enviado desde</T></p>
+          <p className="m-0 text-[13px] text-[#6B6A63]"><T>Impreso y enviado · precio desde</T></p>
           <p className="m-0 text-[28px] font-extrabold leading-tight text-[#B34D07]">{pesos(desde)}</p>
           <p className="m-0 mt-1 text-[13px] text-[#40403A]">
             {talleres} <T>{talleres === 1 ? "taller lo imprime" : "talleres lo imprimen"}</T>

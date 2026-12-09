@@ -11,7 +11,7 @@
 // verificado contra geometría real y portarlo sería reescribir código probado
 // para ganar nada.
 import { spawn } from "node:child_process"
-import { comentariosEnIngles } from "@/lib/cam/gcode-en"
+import { comentariosAscii, comentariosEnIngles } from "@/lib/cam/gcode-en"
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -140,6 +140,9 @@ export async function POST(req: Request) {
 async function entregar(gcode: string, plan: unknown, descargar: boolean, sim?: string, ingles = false) {
   // /us: comentarios del programa en inglés (ronda 11, Sam)
   if (ingles) gcode = comentariosEnIngles(gcode)
+  // Ronda 16 (Sam): comentarios solo ASCII en /mx y /us
+  gcode = comentariosAscii(gcode)
+  if (sim) sim = comentariosAscii(ingles ? comentariosEnIngles(sim) : sim)
   // Ronda 9 (Gaby): sin cuenta se enseñan las primeras líneas del programa
   // (encabezado y arranque); el programa completo sigue pidiendo la descarga.
   if (!descargar) return NextResponse.json({ ok: true, plan, trayectoria: leerGcode(sim || gcode), vista: gcode.split("\n").slice(0, 20).join("\n"), lineas: gcode.split("\n").length })

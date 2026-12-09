@@ -96,7 +96,7 @@ export default async function UneteTallerPage() {
             </AnclaSinHistorial>
           </div>
           <ul className="mt-7 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/80">
-            <li><TS>✓ Registro gratis</TS></li>
+            <li><TS>✓ Registro, perfil y publicar gratis · planes pagados opcionales</TS></li>
             <li>
               <AnclaSinHistorial href="#comisiones" className="underline decoration-white/40 underline-offset-2 hover:text-white">
                 <TS>✓ Comisión más baja que Mercado Libre y Amazon</TS>

@@ -92,7 +92,7 @@ export const ProductCard = ({
             <div className="flex items-center gap-2 mt-2" data-testid="product-card-price">
               <p className="font-medium" data-testid="product-card-current-price">
                 {((product as { metadata?: Record<string, unknown> | null }).metadata)?.archivo_gratis === true
-                  ? "Gratis"
+                  ? "Gratis con cuenta"
                   : !cheapestPrice || !(Number(cheapestPrice.calculated_price_number) > 0)
                     ? precioPaqueteCreditos(product as never) || <span className="text-[#6B6A63]"><T>Próximamente</T></span>
                     : cheapestPrice.calculated_price}
