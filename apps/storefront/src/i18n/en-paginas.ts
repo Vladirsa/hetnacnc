@@ -1924,4 +1924,10 @@ export const EN_PAGINAS: Record<string, string> = {
   "Abiertas en HETNA": "Open on HETNA",
   "De gobierno": "Government",
   "Licitaciones": "Bids",
+  // Directorio: perfil de empresa y título (SEO dic 2026)
+  "Talleres CNC en México": "CNC shops in Mexico",
+  "Qué hace": "What it does:",
+  "Zona:": "Area:",
+  ". Según la información pública de la empresa; confirma la dirección con ella antes de visitarla.":
+    ". Based on the company's public information; confirm the address with them before visiting.",
 }

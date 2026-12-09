@@ -10,6 +10,8 @@ import { NOMBRE_TIPO, empresaPorSlug, nombreVisible, slugCanonico } from "@/lib/
 import { listarTalleres } from "@/lib/hetna/talleres"
 import { CIUDADES, guiaPorSlug, h1EnCiudad } from "@/lib/seo/guias"
 import { PAGINAS_SERVICIO, SERVICIOS_ESTADO, lugarSeo, rutaEstado, rutaServicioEstado } from "@/lib/seo/estados"
+import { listaServicios, schemaPerfil } from "@/lib/seo/perfil-directorio"
+import { JsonLd } from "@/components/hetna/JsonLd"
 
 // Perfil NO RECLAMADO de una empresa del directorio (lib/hetna/directorio.ts).
 // Confianza ante todo: dice claramente que la empresa no es parte de HETNA, de
@@ -109,9 +111,16 @@ export default async function PerfilDirectorioPage({ params }: Props) {
   const cercanos = e.estado
     ? (await listarTalleres().catch(() => [])).filter((t) => t.perfil.estado === e.estado).slice(0, 4)
     : []
+  const canonico = await slugCanonico(e)
+  const lista = listaServicios(e.servicios)
+  // Tipos de trabajo que se reconocen en lo que dice la empresa (los mismos de las
+  // páginas por estado), para la lista de «Qué hace»
+  const tipos = SERVICIOS_ESTADO.filter((s) => s.patron.test(`${e.empresa} ${e.servicios || ""}`)).map((s) => s.nombre)
 
   return (
     <main className="mx-auto w-full max-w-[1000px] px-4 py-8 lg:px-8">
+      {/* Datos estructurados sólo en perfiles que Google indexa (perfilIndexable) */}
+      {perfilIndexable(e) && <JsonLd datos={schemaPerfil(e, canonico, enEstado?.estado)} />}
       <nav className="mb-4 text-sm text-[#6B675C]">
         <LocalizedClientLink href="/talleres" className="hover:text-[#C2560A]"><TS>Talleres</TS></LocalizedClientLink> ›<TS>{" "}</TS>
         {enEstado ? (
@@ -135,7 +144,7 @@ export default async function PerfilDirectorioPage({ params }: Props) {
           <TS>{donde ? ` · ${donde}` : ""}</TS>
           <TS>{e.tamano ? ` · Empresa ${e.tamano.toLowerCase()}` : ""}</TS>
         </p>
-        {e.servicios && <p className="mt-4 text-[#1B1B18]"><TS>{e.servicios}</TS></p>}
+        {e.servicios && lista.length === 0 && <p className="mt-4 text-[#1B1B18]"><TS>{e.servicios}</TS></p>}
         {/* Quien llega desde Google ve aquí mismo qué hacer (antes el formulario quedaba
             fuera de la pantalla del celular y no había ningún botón arriba). */}
         <div className="mt-5 flex flex-col gap-2 sm:flex-row">
@@ -160,6 +169,31 @@ export default async function PerfilDirectorioPage({ params }: Props) {
           revisado la empresa ni HETNA la verificó.</TS>
         </p>
       </header>
+
+      {(lista.length > 0 || tipos.length > 0) && (
+        <section className={`${CAJA} mt-6`}>
+          <h2 className="text-xl font-extrabold text-[#142033]"><TS>Qué hace</TS> <TS>{e.empresa}</TS></h2>
+          {lista.length > 0 && (
+            <ul className="mt-3 grid list-disc gap-1 pl-5 text-[#1B1B18] sm:grid-cols-2">
+              {lista.map((x) => (
+                <li key={x}><TS>{x}</TS></li>
+              ))}
+            </ul>
+          )}
+          {tipos.length > 0 && (
+            <p className="mt-3 flex flex-wrap gap-2">
+              {tipos.map((t) => (
+                <span key={t} className="rounded-full bg-[#F3F1EA] px-3 py-1 text-[13px] font-semibold text-[#40403A]"><TS>{t}</TS></span>
+              ))}
+            </p>
+          )}
+          {donde && (
+            <p className="mt-3 text-sm text-[#40403A]">
+              <TS>Zona:</TS> <TS>{donde}</TS><TS>. Según la información pública de la empresa; confirma la dirección con ella antes de visitarla.</TS>
+            </p>
+          )}
+        </section>
+      )}
 
       <section className={`${CAJA} mt-6 scroll-mt-28`} id="cotizar">
         <h2 className="text-xl font-extrabold text-[#142033]"><TS>Pide una cotización</TS></h2>
