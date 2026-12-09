@@ -163,7 +163,7 @@ const CartPaymentSection = ({
   const listoPago = sesionAlDia && enviosCompletos;
 
   return (
-    <section className="rounded-[16px] border border-[#E7E4DC] bg-white p-4 sm:p-5" data-testid="checkout-step-payment">
+    <section id="pago" className="scroll-mt-4 rounded-[16px] border border-[#E7E4DC] bg-white p-4 sm:p-5" data-testid="checkout-step-payment">
       <h2 className="mb-3 flex items-center gap-2.5 text-[17px] font-bold text-[#142033]">
         <span className="flex h-7 w-7 items-center justify-center rounded-[9px] bg-[#EAF1FB] text-[15px]" aria-hidden="true">💳</span>
         <T>Forma de pago</T>

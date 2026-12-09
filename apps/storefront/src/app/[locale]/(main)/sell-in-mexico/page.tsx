@@ -2,6 +2,7 @@ import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 
+import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { FormProveedorExtranjero } from "@/components/hetna/taller/FormProveedorExtranjero"
 
 // Página en inglés para proveedores de otros países (China, Taiwán, Turquía,
@@ -41,6 +42,13 @@ const PREGUNTAS = [
 export default function SellInMexicoPage() {
   return (
     <main className="w-full bg-[#FAF9F6]" lang="en">
+      {/* Ronda 14: un taller mexicano llegaba aquí y creía que no era para él */}
+      <div lang="es" className="bg-[#FFF4EB] px-4 py-3 text-center text-[15px] text-[#142033]">
+        ¿Eres taller o vendedor en México? Esta página es para proveedores del extranjero.{" "}
+        <LocalizedClientLink href="/talleres/unete" className="inline-flex min-h-[40px] items-center font-bold text-[#B34D07] underline">
+          Regístrate aquí en español →
+        </LocalizedClientLink>
+      </div>
       <section className="bg-[#142033] text-white">
         <div className="mx-auto max-w-[1100px] px-4 py-14 lg:px-6">
           <p className="text-xs font-bold uppercase tracking-[.2em] text-[#F2A25F]"><TS>For suppliers outside Mexico · 面向海外供应商</TS></p>

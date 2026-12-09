@@ -24,7 +24,7 @@ const DIAPOSITIVAS: Diapositiva[] = [
   {
     etiqueta: "CAM Studio 2D · generador de G-code gratis",
     titulo: "De tu DXF a G-code listo para tu router, en el navegador",
-    texto: "Sube tu dibujo, elige la fresa y la profundidad, y descarga el G-code para tu máquina. Sin instalar nada.",
+    texto: "Sube tu dibujo, elige la fresa y la profundidad, y calcula gratis sin cuenta. Descargar el G-code pide tu cuenta gratis: 5 programas al mes. Sin instalar nada.",
     boton: { texto: "Abrir CAM Studio", href: "/cam/subir" },
     imagen: { src: "/productos/cam/servicio-cam-3-ejes.jpg", ancho: 1080, alto: 1080, alt: "CAM Studio 2D de HETNA, generador de G-code gratis para router CNC" },
     acento: "#7C3AED",

@@ -8,6 +8,7 @@ import { QuitarPerfil } from "@/components/hetna/taller/SolicitudDirectorio"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { NOMBRE_TIPO, directorioPais } from "@/lib/hetna/directorio"
 import { conteoLatam } from "@/lib/hetna/latam"
+import { EMPRESA, ligaWhatsApp } from "@/lib/hetna/empresa"
 
 // Página de pre-registro de un país (fase 5): /latinoamerica/<país>, /espana y
 // /estados-unidos. A ella llevan las publicaciones de cada mercado
@@ -40,6 +41,11 @@ export async function PaginaPais({ pais }: { pais: string }) {
           <p className="mt-4 max-w-2xl text-lg text-white/75">
             <TS>La red de talleres de router, láser y plasma de México se prepara para abrir en</TS> <TS>{p.nombre}</TS>
             <TS>{p.ciudades.length ? ` (${p.ciudades.slice(0, 3).join(", ")} y más)` : ""}</TS><TS>. Abrimos primero donde más talleres y clientes se registren.</TS>
+          </p>
+          {/* Ronda 14: un taller de Querétaro no sabía si esto era para él */}
+          <p className="mt-4 max-w-2xl rounded-xl bg-white/10 px-4 py-3 text-sm text-white/90">
+            <TS>¿Tu taller está en México? Esta página es para talleres y clientes de otros países.</TS>{" "}
+            <a href="/mx/talleres/unete" className="inline-flex min-h-[40px] items-center font-semibold text-[#F2A25F] underline"><TS>Regístrate en la red de México</TS></a>
           </p>
           {p.nota && <p className="mt-3 max-w-2xl text-base font-semibold text-[#F2C9A5]"><TS>{p.nota}</TS></p>}
           {empresas.length > 0 && (
@@ -104,13 +110,14 @@ export async function PaginaPais({ pais }: { pais: string }) {
             los datos son públicos y vienen del sitio web de cada empresa. ¿Es la tuya?</TS><TS>{" "}</TS>
             <a href="#apuntate" className="font-semibold text-[#C2560A] underline"><TS>Apúntate como fundador</TS></a>.
           </p>
+          {/* Ronda 14: 71 perfiles en fila hacían la página de 13,000 px: 6 y el resto plegado */}
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-            {empresas.map((e) => (
+            {empresas.slice(0, 6).map((e) => (
               <li key={e.slug} className="rounded-2xl border border-[#E7E4DC] bg-white p-4">
                 <p className="font-bold text-[#142033]"><TS>{e.empresa}</TS></p>
                 <p className="mt-0.5 text-xs text-[#6B675C]">
                   <TS>{NOMBRE_TIPO[e.tipo]}</TS>
-                  <TS>{e.ciudad ? ` · ${e.ciudad}` : ""}</TS> · <span className="rounded-full bg-[#F1F0EC] px-2 py-0.5"><TS>Perfil no reclamado</TS></span>
+                  <TS>{e.ciudad ? ` · ${e.ciudad}` : ""}</TS> · <span className="rounded-full bg-[#F1F0EC] px-2 py-0.5"><span className="whitespace-nowrap"><TS>Perfil no reclamado</TS></span></span>
                 </p>
                 {e.servicios && <p className="mt-2 line-clamp-3 text-sm text-[#40403A]"><TS>{e.servicios}</TS></p>}
                 <div className="mt-2 text-xs">
@@ -119,8 +126,43 @@ export async function PaginaPais({ pais }: { pais: string }) {
               </li>
             ))}
           </ul>
+          {empresas.length > 6 && (
+            <details className="mt-3">
+              <summary className="inline-flex min-h-[44px] cursor-pointer items-center rounded-xl border border-[#142033] px-4 font-semibold text-[#142033]">
+                <TS>{`Ver todas (${empresas.length})`}</TS>
+              </summary>
+              <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+                {empresas.slice(6).map((e) => (
+              <li key={e.slug} className="rounded-2xl border border-[#E7E4DC] bg-white p-4">
+                <p className="font-bold text-[#142033]"><TS>{e.empresa}</TS></p>
+                <p className="mt-0.5 text-xs text-[#6B675C]">
+                  <TS>{NOMBRE_TIPO[e.tipo]}</TS>
+                  <TS>{e.ciudad ? ` · ${e.ciudad}` : ""}</TS> · <span className="rounded-full bg-[#F1F0EC] px-2 py-0.5"><span className="whitespace-nowrap"><TS>Perfil no reclamado</TS></span></span>
+                </p>
+                {e.servicios && <p className="mt-2 line-clamp-3 text-sm text-[#40403A]"><TS>{e.servicios}</TS></p>}
+                <div className="mt-2 text-xs">
+                  <QuitarPerfil slug={e.slug} />
+                </div>
+              </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </section>
       )}
+
+      {/* Ronda 15: sólo lo que dice el código (pre-registro, aún sin abrir aquí); lo demás, que escriban */}
+      <section className="mx-auto max-w-[1000px] px-4 pb-8 lg:px-6">
+        <details className="rounded-2xl border border-[#E7E4DC] bg-white p-4">
+          <summary className="cursor-pointer font-semibold text-[#142033]"><TS>¿Puedo atender clientes fuera de México desde mi taller?</TS></summary>
+          <p className="mt-2 text-sm text-[#40403A]">
+            <TS>{`HETNA CNC todavía no abre en ${p.nombre}: por ahora es un pre-registro y te avisamos al abrir. Si tienes un caso concreto (envíos, facturación o un cliente en otro país), escríbenos y lo vemos contigo:`}</TS>{" "}
+            <a href={ligaWhatsApp("Hola, tengo una duda sobre atender clientes fuera de México")} className="text-[#B34D07] underline">WhatsApp {EMPRESA.whatsappVisible}</a>
+            {" · "}
+            <a href={`mailto:${EMPRESA.correo}`} className="text-[#B34D07] underline">{EMPRESA.correo}</a>
+          </p>
+        </details>
+      </section>
 
       <section className="mx-auto max-w-[1000px] px-4 pb-12 lg:px-6">
         <p className="text-sm text-[#6B675C]">

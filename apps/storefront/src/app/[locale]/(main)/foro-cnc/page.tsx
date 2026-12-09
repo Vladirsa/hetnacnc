@@ -82,7 +82,7 @@ export default async function ForoInicio({ params, searchParams }: Props) {
         <ColIzquierda secciones={secs} sesion={sesion} />
 
         <div className="flex flex-col gap-3 min-w-0">
-          <Buscador locale={locale} valor={buscar} />
+          <Buscador locale={locale} valor={buscar} seccion={seccionBusqueda || undefined} />
           <ChipsSecciones secciones={secs} />
           {numeros.length >= 2 && (
             <div className={`grid grid-cols-2 gap-2 ${numeros.length > 2 ? "sm:grid-cols-4" : ""}`}>
@@ -137,6 +137,16 @@ export default async function ForoInicio({ params, searchParams }: Props) {
                 <TS>{buscar ? "No encontramos temas con esas palabras. Pregúntalo tú y la comunidad te ayuda." : "Todavía no hay temas aquí. ¡Sé el primero en publicar!"}</TS>
               </p>
               <BotonPublicar />
+              {/* Ronda 14: con 0 resultados, sugerencias para seguir buscando */}
+              {buscar && (
+                <div className="flex flex-wrap justify-center gap-2 pt-1">
+                  <span className="w-full text-[13px] text-[#6B6A63]"><TS>Prueba con:</TS></span>
+                  {["router", "láser", "G-code", "MDF", "fresas"].map((s) => (
+                    <a key={s} href={`?q=${encodeURIComponent(s)}`} className="inline-flex min-h-[40px] items-center rounded-full border border-[#E7E4DC] px-3.5 text-[13.5px] text-[#142033]">{s}</a>
+                  ))}
+                  <a href={`/${locale}/foro-cnc`} className="inline-flex min-h-[40px] items-center px-2 text-[13.5px] font-semibold text-[#B34D07] underline"><TS>Ver todos los temas</TS></a>
+                </div>
+              )}
             </div>
           )}
           <Paginacion pagina={pagina} total={lista.total} porPagina={POR_PAGINA} base={baseOrden} />

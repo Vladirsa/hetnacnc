@@ -26,7 +26,8 @@ async function generateMetadataEs({ params, searchParams }: Props): Promise<Meta
   if (!d) return {}
   const filtrada = Object.keys(await searchParams).length > 0
   return {
-    title: `${d.categoria.nombre} en México: precios, fichas técnicas y comparador`,
+    // Ronda 14: sin modelos no se promete «precios y comparador»
+    title: d.total ? `${d.categoria.nombre} en México: precios, fichas técnicas y comparador` : `${d.categoria.nombre} en México`,
     description: `Compara ${d.total || ""} ${d.categoria.nombre.toLowerCase()} de distribuidores y fabricantes mexicanos: ${d.categoria.descripcion} Precio, entrega, garantía e instalación de cada vendedor.`.replace(/\s+/g, " "),
     alternates: { canonical: `${SITIO}/mx/maquinas/${categoria}` },
     // Las combinaciones de filtros no se indexan (contenido repetido); la categoría sí, si tiene máquinas
@@ -67,8 +68,9 @@ export default async function CategoriaMaquinas({ params, searchParams }: Props)
         <h1 className="font-display mt-2 text-[28px] font-bold text-[#142033] sm:text-[34px]"><TS>{d.categoria.nombre}</TS></h1>
         <p className="mt-1 max-w-[760px] text-[15px] text-[#40403A]"><TS>{d.categoria.descripcion}</TS></p>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[260px_1fr]">
-          <form method="get" className="h-fit rounded-2xl border border-[#E7E4DC] bg-white p-4 text-[13.5px]">
+        <div className={`mt-6 grid gap-6 ${d.total ? "lg:grid-cols-[260px_1fr]" : ""}`}>
+          {/* Ronda 15: con 0 modelos, filtros y "Aplicar" no sirven de nada */}
+          <form method="get" hidden={!d.total} className="h-fit rounded-2xl border border-[#E7E4DC] bg-white p-4 text-[13.5px]">
             <div className="flex items-center justify-between">
               <p className="m-0 text-[15px] font-bold text-[#142033]"><TS>Filtros</TS></p>
               {hayFiltros && <LocalizedClientLink href={`/maquinas/${categoria}`} className="text-[12.5px] text-[#B34D07] hover:underline"><TS>Quitar filtros</TS></LocalizedClientLink>}
@@ -101,7 +103,12 @@ export default async function CategoriaMaquinas({ params, searchParams }: Props)
                 <p className="mt-2 text-[14px] text-[#40403A]">
                   <TS>{d.total ? "Quita algún filtro para ver más." : "Estamos sumando distribuidores y fabricantes. Si vendes este tipo de máquina, publícala gratis."}</TS>
                 </p>
-                {!d.total && <LocalizedClientLink href="/maquinas/vender" className="mt-3 inline-block rounded-lg bg-[#C2560A] px-4 py-2 text-[14px] font-bold text-white"><TS>Publicar mis máquinas</TS></LocalizedClientLink>}
+                {!d.total && (
+                  <div className="mt-3 flex flex-wrap justify-center gap-3">
+                    <LocalizedClientLink href="/cotizar" className="inline-flex min-h-[44px] items-center rounded-lg bg-[#C2560A] px-4 text-[14px] font-bold text-white"><TS>Mientras: cotiza tu pieza con un taller</TS></LocalizedClientLink>
+                    <LocalizedClientLink href="/maquinas/vender" className="inline-flex min-h-[44px] items-center rounded-lg border border-[#142033] px-4 text-[14px] font-bold text-[#142033]"><TS>Vendo máquinas: publicar</TS></LocalizedClientLink>
+                  </div>
+                )}
               </div>
             )}
             {(landings.etiquetas.length > 0 || landings.ciudades.length > 0) && (

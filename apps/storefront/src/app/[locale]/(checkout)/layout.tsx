@@ -15,7 +15,7 @@ export default async function RootLayout({
         <div className="relative w-full py-2 lg:px-8 px-4">
           <div className="absolute top-3">
             <LocalizedClientLink href="/cart">
-              <Button variant="tonal" className="flex items-center gap-2">
+              <Button variant="tonal" className="flex min-h-[44px] min-w-[44px] items-center gap-2" aria-label="Regresar al carrito">
                 <CollapseIcon className="rotate-90" />
                 <span className="hidden lg:block"><TS>Volver al carrito</TS></span>
               </Button>

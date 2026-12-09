@@ -16,34 +16,49 @@ const metadataEs: Metadata = {
 export default function Terminos() {
   return (
     <PaginaInfo etiqueta="Legal" titulo="Términos y condiciones" resumen="Las reglas para usar HETNA CNC." actualizado="20 de noviembre de 2026">
-      <h2><TS>1. Quiénes somos</TS></h2>
+      <nav aria-label="Contenido" className="not-prose my-6 rounded-xl border border-[#E7E4DC] bg-white p-4">
+        <p className="mb-2 text-sm font-bold text-[#142033]"><TS>Contenido</TS></p>
+        <ol className="grid gap-1 text-sm sm:grid-cols-2">
+          <li><a href="#t1" className="text-[#B34D07] hover:underline"><TS>1. Quiénes somos</TS></a></li>
+          <li><a href="#t2" className="text-[#B34D07] hover:underline"><TS>2. Cuentas</TS></a></li>
+          <li><a href="#t3" className="text-[#B34D07] hover:underline"><TS>3. Compras</TS></a></li>
+          <li><a href="#t4" className="text-[#B34D07] hover:underline"><TS>4. Cotizaciones y trabajos a la medida</TS></a></li>
+          <li><a href="#t5" className="text-[#B34D07] hover:underline"><TS>5. Vendedores y talleres</TS></a></li>
+          <li><a href="#t6" className="text-[#B34D07] hover:underline"><TS>6. Pagos y protección</TS></a></li>
+          <li><a href="#t7" className="text-[#B34D07] hover:underline"><TS>7. Envíos</TS></a></li>
+          <li><a href="#t8" className="text-[#B34D07] hover:underline"><TS>8. Propiedad intelectual</TS></a></li>
+          <li><a href="#t9" className="text-[#B34D07] hover:underline"><TS>9. Limitación de responsabilidad</TS></a></li>
+          <li><a href="#t10" className="text-[#B34D07] hover:underline"><TS>10. Contacto y cambios</TS></a></li>
+        </ol>
+      </nav>
+      <h2 id="t1" className="scroll-mt-24"><TS>1. Quiénes somos</TS></h2>
       <p>
         <TS>{EMPRESA.nombreComercial}</TS> (<TS>{EMPRESA.sitio}</TS><TS>) es una plataforma operada por</TS> {responsableLegal("es")}<TS>, con domicilio en</TS> <TS>{EMPRESA.domicilioCompleto}</TS><TS>, donde clientes, vendedores y
         talleres compran, venden y contratan productos y servicios relacionados con CNC. Al usar el sitio aceptas estos
         términos.</TS>
       </p>
 
-      <h2><TS>2. Cuentas</TS></h2>
+      <h2 id="t2" className="scroll-mt-24"><TS>2. Cuentas</TS></h2>
       <ul>
         <li><TS>Debes dar datos verdaderos y mantener segura tu contraseña.</TS></li>
         <li><TS>Podemos suspender cuentas que den datos falsos, cometan fraude o incumplan estos términos.</TS></li>
       </ul>
 
-      <h2><TS>3. Compras</TS></h2>
+      <h2 id="t3" className="scroll-mt-24"><TS>3. Compras</TS></h2>
       <ul>
         <li><TS>Los precios están en pesos mexicanos. El costo del envío se muestra antes de pagar.</TS></li>
         <li><TS>Cada producto lo vende el vendedor o taller que aparece en su ficha, que es responsable de su descripción, calidad y garantía.</TS></li>
         <li><TS>Las devoluciones se rigen por nuestra</TS> <LocalizedClientLink href="/devoluciones"><TS>política de devoluciones</TS></LocalizedClientLink>.</li>
       </ul>
 
-      <h2><TS>4. Cotizaciones y trabajos a la medida</TS></h2>
+      <h2 id="t4" className="scroll-mt-24"><TS>4. Cotizaciones y trabajos a la medida</TS></h2>
       <ul>
         <li><TS>Las solicitudes de cotización se atienden a través de HETNA. Cada cotización indica precio, tiempo de entrega, condiciones y vigencia.</TS></li>
         <li><TS>El trabajo comienza cuando aceptas la cotización y se recibe el pago o anticipo indicado.</TS></li>
         <li><TS>Es responsabilidad del cliente revisar que sus archivos y medidas sean correctos.</TS></li>
       </ul>
 
-      <h2><TS>5. Vendedores y talleres</TS></h2>
+      <h2 id="t5" className="scroll-mt-24"><TS>5. Vendedores y talleres</TS></h2>
       <ul>
         <li><TS>Deben publicar información real de sus productos, servicios, capacidades y tiempos de entrega.</TS></li>
         <li>
@@ -60,8 +75,8 @@ export default function Terminos() {
               maquila): se tratan igual que una venta de la tienda, con la misma comisión y las mismas reglas.</TS>
             </li>
             <li>
-              <strong><TS>Trabajos que vienen de una solicitud de fabricación (licitación):</TS></strong> <TS>son una conexión entre cliente y taller y no pagan
-              comisión a HETNA; HETNA cobra a los talleres sus planes de suscripción. Antes de que el cliente elija una propuesta, la comunicación va
+              <strong><TS>Trabajos que vienen de una solicitud de fabricación (licitación):</TS></strong> <TS>son una conexión entre cliente y taller; el taller paga
+              la comisión y los planes de suscripción que indican los</TS><TS>{" "}</TS><LocalizedClientLink href="/terminos-vendedores#tarifas"><TS>términos y la lista de precios para vendedores</TS></LocalizedClientLink><TS>. Antes de que el cliente elija una propuesta, la comunicación va
               por HETNA y los datos de contacto se ocultan; al elegir, el cliente decide si comparte su contacto con el taller elegido y pueden
               acordar el pago dentro o fuera de la plataforma.</TS>
             </li>
@@ -83,7 +98,7 @@ export default function Terminos() {
         </li>
       </ul>
 
-      <h2><TS>6. Pagos y protección</TS></h2>
+      <h2 id="t6" className="scroll-mt-24"><TS>6. Pagos y protección</TS></h2>
       <ul>
         <li><TS>Los pagos dentro de HETNA se hacen por los medios que indica la plataforma. Sólo esos pagos tienen la protección de HETNA: el pago queda registrado, se puede pagar a HETNA como respaldo para que lo libere al taller cuando el cliente confirma que recibió, aplica la Política de devoluciones y, si cliente y taller lo firman, el acuerdo HETNA SafeDeal.</TS></li>
         <li>
@@ -122,13 +137,13 @@ export default function Terminos() {
         <li><TS>Si en una solicitud de fabricación cliente y taller acuerdan el pago o la entrega fuera de la plataforma, el trato es directamente entre ellos: HETNA no retiene ese pago ni responde por pagos, entregas o calidad acordados por fuera. Sí recibe reportes de fraude o mala conducta, que pueden causar la suspensión de la cuenta y quedar en la reputación del taller.</TS></li>
       </ul>
 
-      <h2><TS>7. Envíos</TS></h2>
+      <h2 id="t7" className="scroll-mt-24"><TS>7. Envíos</TS></h2>
       <p>
         <TS>Los envíos se realizan con Envíos HETNA mediante paqueterías externas. Los tiempos son estimados y pueden variar por
         causas ajenas a HETNA.</TS>
       </p>
 
-      <h2><TS>8. Propiedad intelectual</TS></h2>
+      <h2 id="t8" className="scroll-mt-24"><TS>8. Propiedad intelectual</TS></h2>
       <p>
         <TS>Cada diseño digital se vende con una licencia (personal, comercial limitada o comercial ampliada) que se indica en
         su ficha antes de pagar y se explica en</TS><TS>{" "}</TS>
@@ -137,13 +152,13 @@ export default function Terminos() {
         licencia que elige.</TS>
       </p>
 
-      <h2><TS>9. Limitación de responsabilidad</TS></h2>
+      <h2 id="t9" className="scroll-mt-24"><TS>9. Limitación de responsabilidad</TS></h2>
       <p>
         <TS>HETNA actúa como plataforma entre clientes y vendedores. Hacemos lo posible por verificar a los talleres y resolver
         problemas de compras hechas dentro de la plataforma, pero cada vendedor responde por sus productos y trabajos.</TS>
       </p>
 
-      <h2><TS>10. Contacto y cambios</TS></h2>
+      <h2 id="t10" className="scroll-mt-24"><TS>10. Contacto y cambios</TS></h2>
       <p>
         <TS>Para cualquier duda escríbenos por</TS> {medioContacto()}<TS>. Podemos actualizar estos términos; la versión vigente es la
         publicada en esta página. Estos términos se rigen por las leyes de los Estados Unidos Mexicanos. Tus datos personales

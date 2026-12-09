@@ -59,6 +59,10 @@ export const ProductDetails = async ({ product, locale, offers = [], vistas = 0,
   const universal = {
     tipo: tipoProd,
     ...TIPOS_PRODUCTO[tipoProd],
+    // Los paquetes de créditos no son un archivo (ronda 15)
+    ...(["true", true].includes((product.metadata as Record<string, unknown> | null)?.producto_creditos_3d as never)
+      ? { etiqueta: "Créditos para tu cuenta", icono: "🪙" }
+      : {}),
     sku: skuDe(product as never),
     datosClave: datosClave(product as never),
     notaPrecio: notaPrecio(seller as never),
@@ -142,7 +146,7 @@ export const ProductDetails = async ({ product, locale, offers = [], vistas = 0,
       {tipo === "fisico" && <PrecioEnvio precio={precioEnvio} gratisDesde={envioGratisDesde} currency_code={moneda} />}
       <PagoAMeses precio={precioUnitario} />
 
-      <ConfianzaProducto tipo={tipo} gratis={(product.metadata as Record<string, unknown> | null)?.archivo_gratis === true} />
+      <ConfianzaProducto tipo={tipo} gratis={(product.metadata as Record<string, unknown> | null)?.archivo_gratis === true} creditos={["true", true].includes((product.metadata as Record<string, unknown> | null)?.producto_creditos_3d as never)} />
 
       <VenderMas titulo={product.title} handle={product.handle} locale={locale} vistas={vistas} />
 

@@ -263,9 +263,12 @@ body { background: #FAF9F6; }
 /* Secciones de abajo de la portada: el navegador no las acomoda ni las pinta
    hasta que el cliente se acerca a ellas (en celular la portada tardaba ~2.7 s
    en responder al primer toque por acomodar ~1,850 elementos de golpe). */
+/* Ronda 15: con `content-visibility` la portada medía entre 9,900 y 12,200 px
+   según qué secciones ya se habían pintado; al volver con «Atrás» el scroll
+   caía 65 px corrido y los toques del pie abrían otro enlace. Se quita: la
+   estabilidad de la página pesa más que el ahorro de acomodo. */
 .cv-auto {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 640px;
+  display: block;
 }
 
 /* Respuesta al tocar (reglas de Apple, 1 dic 2026): el botón responde en el
@@ -323,4 +326,13 @@ html {
   html {
     scroll-padding-top: 112px;
   }
+}
+
+/* Ronda 14: si algo de la página es más ancho que el celular (fichas de
+   producto en 360 px, pestaña Productos del vendedor), la barra fija de abajo
+   se estiraba con el documento y perdía Carrito y Cuenta. `clip` (no
+   `hidden`) corta el sobrante sin romper los elementos sticky. */
+html,
+body {
+  overflow-x: clip;
 }

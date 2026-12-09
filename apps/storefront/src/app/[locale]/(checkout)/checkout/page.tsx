@@ -1,3 +1,4 @@
+import { ValidacionIdioma } from "@/components/sections/CartAddressSection/ValidacionIdioma";
 import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import { Suspense } from 'react';
@@ -87,6 +88,7 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
         }))}
       />
       <div className="min-h-screen w-full bg-[#F6F4EF] pt-4">
+      <ValidacionIdioma />
       <main className="container" data-testid="checkout-page">
         {/* Estilo AliExpress (Vlado eligió la opción B, 29 nov 2026): todo en una
             página, sin pasos que se abren y cierran. Izquierda: dirección, lo que
@@ -132,14 +134,14 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
         </div>
 
         {/* Celular: total y botón siempre a la vista */}
-        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-[#E7E4DC] bg-white px-4 py-3 lg:hidden">
+        <div id="barra-fija-checkout" className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-[#E7E4DC] bg-white px-4 py-3 lg:hidden">
           <div className="leading-tight">
             <span className="block text-[12px] text-[#6B6A63]">{envioListo ? <TS>Total</TS> : <TS>Subtotal (falta envío)</TS>}</span>
             <span className="text-[20px] font-extrabold text-[#111]">
               {new Intl.NumberFormat('es-MX', { style: 'currency', currency: (cart.currency_code || 'mxn').toUpperCase() }).format(cart.total || 0)}
             </span>
           </div>
-          <BotonFijoCheckout envioListo={envioListo} />
+          <BotonFijoCheckout envioListo={envioListo} sinEnvios={!soloDigital && direccionLista && (shippingMethods?.length ?? 0) === 0} />
         </div>
       </main>
       </div>

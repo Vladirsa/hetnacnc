@@ -188,7 +188,7 @@ export default function DisenarInicio() {
           {/* Ronda 3: se avisa la cuenta. Ronda 7 (Ana): pero diseñar y ver la vista previa
               es sin cuenta; la cuenta sólo se pide al descargar */}
           <p className="m-0 mt-3 max-w-[720px] text-[14px] text-white/60">
-            <TS>Las herramientas gratis diseñan y descargan sin cuenta. Si quieres guardar tus diseños o usar la IA, crea tu cuenta gratis: un minuto, sin tarjeta.</TS>{" "}
+            <TS>Las herramientas de diseño exportan sin cuenta. Los archivos gratis de la tienda, guardar tus diseños y la IA piden una cuenta gratis: un minuto, sin tarjeta.</TS>{" "}
             <LocalizedClientLink href="/register?volver=%2Fmx%2Fdisenar" className="font-semibold text-[#F59A4A] underline underline-offset-2">
               <TS>Crear mi cuenta gratis</TS>
             </LocalizedClientLink>

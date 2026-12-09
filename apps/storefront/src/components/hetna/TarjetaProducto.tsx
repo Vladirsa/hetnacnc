@@ -284,12 +284,17 @@ export default function TarjetaProducto({
 
           {descarga && (
             <span className="flex flex-wrap items-center gap-1 text-[10.5px] font-semibold">
-              {/* La licencia se detalla en la ficha: en la tarjeta sólo los formatos */}
               {fmts.slice(0, 2).map((f) => (
                 <span key={f} className="rounded border border-[#D4D9DF] px-1.5 py-0.5 text-[#1E2329]">
                   <TS>{f}</TS>
                 </span>
               ))}
+              {/* Licencia a la vista en la tarjeta (ronda 15) */}
+              {licencia && (
+                <span className="rounded bg-[#EEF3F8] px-1.5 py-0.5 text-[#1E3A5F]" data-testid="tarjeta-licencia">
+                  <TS>{`Lic. ${licencia}`}</TS>
+                </span>
+              )}
             </span>
           )}
 

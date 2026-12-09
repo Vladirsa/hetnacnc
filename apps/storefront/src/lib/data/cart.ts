@@ -212,61 +212,81 @@ export async function addToCart({
     throw new Error('Missing offer ID when adding to cart');
   }
 
-  const cart = await getOrSetCart(countryCode);
-
-  if (!cart) {
-    throw new Error('Error retrieving or creating cart');
-  }
-
   const headers = {
     ...(await getAuthHeaders())
   };
+  const revalidar = async () => {
+    const cartCacheTag = await getCacheTag('carts');
+    revalidateTag(cartCacheTag);
+  };
 
-  // Line items are offer-scoped: the same variant sold by two sellers are two
-  // distinct offers and two distinct lines. Dedup by the offer stamped on
-  // `metadata.offer_id` (requested by `retrieveCart`).
-  // Con datos extra (el color), sólo se suma al renglón que tenga los mismos.
-  const currentItem = cart.items?.find(
-    item =>
-      item.metadata?.offer_id === offerId &&
-      // Una pieza personalizada es siempre su propio renglón (lib/personalizacion.ts)
-      metadata?.personalizacion === undefined &&
-      item.metadata?.personalizacion === undefined &&
-      Object.entries(metadata || {}).every(([k, v]) => item.metadata?.[k] === v)
-  );
-
-  if (currentItem) {
-    await sdk.store.carts.$id.lineItems.$lineId
-      .mutate({
+  // Agrega a un carrito dado. Lanza el error crudo del API (sin medusaError)
+  // para poder decidir si vale la pena reintentar con un carrito nuevo.
+  const agregarA = async (cart: HttpTypes.StoreCart) => {
+    // Line items are offer-scoped: the same variant sold by two sellers are two
+    // distinct offers and two distinct lines. Dedup by the offer stamped on
+    // `metadata.offer_id` (requested by `retrieveCart`).
+    // Con datos extra (el color), sólo se suma al renglón que tenga los mismos.
+    const currentItem = cart.items?.find(
+      item =>
+        item.metadata?.offer_id === offerId &&
+        // Una pieza personalizada es siempre su propio renglón (lib/personalizacion.ts)
+        metadata?.personalizacion === undefined &&
+        item.metadata?.personalizacion === undefined &&
+        Object.entries(metadata || {}).every(([k, v]) => item.metadata?.[k] === v)
+    );
+    if (currentItem) {
+      await sdk.store.carts.$id.lineItems.$lineId.mutate({
         $id: cart.id,
         $lineId: currentItem.id,
         quantity: currentItem.quantity + quantity,
         fetchOptions: { headers }
-      })
-      .catch(medusaError)
-      .finally(async () => {
-        const cartCacheTag = await getCacheTag('carts');
-        revalidateTag(cartCacheTag);
       });
-  } else {
-    await (sdk.store.carts.$id.lineItems
-      .mutate({
+    } else {
+      await (sdk.store.carts.$id.lineItems.mutate({
         $id: cart.id,
         offer_id: offerId,
         quantity,
         ...(metadata && Object.keys(metadata).length ? { metadata } : {}),
         fetchOptions: { headers }
-      } as never) as unknown as Promise<{ cart: HttpTypes.StoreCart }>)
-      .then(async () => {
-        const cartCacheTag = await getCacheTag('carts');
-        revalidateTag(cartCacheTag);
-      })
-      .catch(medusaError)
-      .finally(async () => {
-        const cartCacheTag = await getCacheTag('carts');
-        revalidateTag(cartCacheTag);
-      });
+      } as never) as unknown as Promise<{ cart: HttpTypes.StoreCart }>);
+    }
+  };
+
+  const cart = await getOrSetCart(countryCode);
+  if (!cart) {
+    throw new Error('Error retrieving or creating cart');
   }
+
+  try {
+    await agregarA(cart);
+  } catch (error) {
+    // Ronda 14: "Agregar al carrito" daba 500 con carritos viejos (ya pagados,
+    // de otra región o borrados): el renglón no entra a ese carrito pero sí a
+    // uno nuevo. Si el error no es de inventario, se reintenta UNA vez con un
+    // carrito recién creado. Si vuelve a fallar, el error sí sube al cliente.
+    const texto = String((error as { message?: unknown })?.message ?? '');
+    if (/inventory|stock|insufficient|not enough/i.test(texto)) {
+      await revalidar();
+      medusaError(error);
+    }
+    try {
+      const region = await getRegion(countryCode);
+      if (!region) throw error;
+      const { cart: nuevo } = await sdk.store.carts.mutate({
+        region_id: region.id,
+        fetchOptions: { headers }
+      });
+      // Sólo se cambia al carrito nuevo si el producto sí entró: si la falla es
+      // de la oferta, el cliente conserva su carrito de antes.
+      await agregarA(nuevo);
+      await setCartId(nuevo.id);
+    } catch (segundo) {
+      await revalidar();
+      medusaError(segundo);
+    }
+  }
+  await revalidar();
 }
 
 export async function updateLineItem({ lineId, quantity }: { lineId: string; quantity: number }) {

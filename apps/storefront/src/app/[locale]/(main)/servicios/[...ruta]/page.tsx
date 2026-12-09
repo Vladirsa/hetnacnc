@@ -37,8 +37,9 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
   if (s.slug === "aprendizaje-cnc") {
     return {
       alternates,
-      title: "Academia CNC: cursos de router, láser, plasma y Fusion 360",
-      description: "Cursos prácticos de CNC en español impartidos por talleres de México. Muchos gratis; los de pago con lecciones de muestra.",
+      // Ronda 15: el título prometía cursos de láser y plasma que todavía no hay
+      title: "Academia CNC: cursos, libros y recursos gratis para aprender CNC",
+      description: "Cursos y libros de CNC en español que publican talleres de México, y una biblioteca gratis de recursos. El catálogo va creciendo.",
     }
   }
   return { alternates, title: s.nombre, description: s.resumen }

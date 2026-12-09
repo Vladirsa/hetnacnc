@@ -145,7 +145,12 @@ export function OfertasEmergentes() {
       if (cookiesCerradas === -1) cookiesCerradas = Date.now()
       if (cookiesCerradas > 0 && Date.now() - cookiesCerradas < 20000)
         return reintentar(20000 - (Date.now() - cookiesCerradas))
-      if (otraCapa() || escribiendo() || hayBusqueda(window.location.search)) return reintentar(4000)
+      // Ronda 14: salía justo cuando la persona llegaba al pie a buscar un enlace
+      const enElPie = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 700
+      // Ronda 15: aunque no estuviera en el pie, salía a media lectura. Si la
+      // persona ya bajó, no se interrumpe en esta página.
+      if (window.scrollY > 600) return
+      if (otraCapa() || escribiendo() || hayBusqueda(window.location.search) || enElPie) return reintentar(4000)
       if (reciente()) return reintentar(ESPERA_TRAS_AGREGAR_MS)
       const calma = Date.now() - ultimoToque
       if (calma < CALMA_MS) return reintentar(CALMA_MS - calma + 50)

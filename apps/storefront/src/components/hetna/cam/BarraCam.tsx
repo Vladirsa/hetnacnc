@@ -22,7 +22,8 @@ const PESTANAS = [
 export function BarraCam() {
   const ruta = usePathname() || ""
   // Ronda 8 (Héctor): en celular la pestaña «Di…» salía cortada y un toque sacaba del diseño de muebles.
-  // La pestaña activa se lleva a la vista y un degradado avisa que la barra se desliza.
+  // Ronda 14 (Irene): en celular la barra deslizable se movía al tocar y el segundo toque caía en otra
+  // pestaña. Ahora en celular va en su propio renglón, sin deslizar, y todas caben (se acomodan en dos líneas si hace falta).
   const nav = useRef<HTMLElement>(null)
   useEffect(() => {
     const el = nav.current?.querySelector<HTMLElement>('[aria-current="page"]')
@@ -30,7 +31,7 @@ export function BarraCam() {
   }, [ruta])
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0A0C10]/95 text-white backdrop-blur">
-      <div className="flex h-14 items-center gap-3 px-3 lg:px-4">
+      <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex-nowrap sm:py-0 lg:px-4">
         <LocalizedClientLink href="/" className="flex shrink-0 items-center gap-2 text-[15px] font-extrabold tracking-wide" aria-label="Ir a HETNA CNC">
           <span className="h-2.5 w-2.5 rounded-full bg-[#F07A1A] shadow-[0_0_12px_#F07A1A]" />
           <span>
@@ -39,8 +40,8 @@ export function BarraCam() {
           </span>
         </LocalizedClientLink>
 
-        <div className="relative min-w-0 shrink">
-        <nav ref={nav} aria-label="Modo del CAM" className="flex min-w-0 snap-x overflow-x-auto overscroll-x-contain rounded-[10px] bg-white/[0.06] p-1 [scrollbar-width:none]">
+        <div className="relative order-last w-full min-w-0 shrink sm:order-none sm:w-auto">
+        <nav ref={nav} aria-label="Modo del CAM" className="flex min-w-0 flex-wrap justify-center gap-0.5 rounded-[10px] bg-white/[0.06] p-1 sm:flex-nowrap sm:justify-start sm:overflow-x-auto sm:overscroll-x-contain sm:[scrollbar-width:none]">
           {PESTANAS.map((p) => {
             const activa = ruta.endsWith(p.href)
             return (
@@ -48,7 +49,7 @@ export function BarraCam() {
                 key={p.href}
                 href={p.href}
                 aria-current={activa ? "page" : undefined}
-                className={`shrink-0 snap-start whitespace-nowrap rounded-[8px] px-2.5 py-1.5 text-[13px] font-bold transition sm:px-3 ${
+                className={`shrink-0 whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-bold transition sm:px-3 ${
                   activa ? "bg-[#F07A1A] text-white" : "text-white/65 hover:text-white"
                 }`}
               >
@@ -58,8 +59,7 @@ export function BarraCam() {
             )
           })}
         </nav>
-        <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-6 rounded-r-[10px] bg-gradient-to-l from-[#0A0C10] to-transparent sm:hidden" />
-        </div>
+                </div>
 
         <div className="ml-auto flex shrink-0 items-center gap-1 text-[13px] font-semibold">
           <LocalizedClientLink href="/laboratorio-cam" className="hidden rounded-[8px] px-2.5 py-1.5 text-white/65 hover:bg-white/10 hover:text-white md:block">

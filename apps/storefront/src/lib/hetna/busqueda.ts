@@ -27,7 +27,8 @@ const SINONIMOS: string[][] = [
   ["router", "fresadora", "ruteadora", "router cnc", "cnc router"],
   ["plasma", "oxicorte"],
   ["torno", "torneado", "torneria"],
-  ["fresa", "fresas", "cortador", "cortadores", "broca", "brocas"],
+  // Ronda 14: "cortador" mandaba "fresa" a los cortadores de galletas
+  ["fresa", "fresas", "broca", "brocas", "endmill", "end mill"],
   ["mdf", "fibrofacil", "aglomerado"],
   ["triplay", "contrachapado", "plywood"],
   ["acrilico", "plexiglas", "metacrilato"],
@@ -174,6 +175,17 @@ const PAGINAS_FIJAS: PaginaBuscada[] = [
   { titulo: "Comprar créditos", detalle: "Precios: 1 crédito = $5 MXN, paquetes desde $25", href: "/creditos", tipo: "ayuda", extra: "creditos credits" },
   { titulo: "Planes de la app para talleres", detalle: "Gratis, Taller, Pro e Industrial", href: "/servicios/cotizador-cnc", tipo: "herramienta", extra: "planes precios cotizador taller pricing" },
   { titulo: "Generador de cajas", detalle: "Cajas a tu medida para láser y router", href: "/disenar/cajas", tipo: "herramienta", extra: "caja generador box generator" },
+  // Ronda 14: secciones que el buscador no encontraba
+  { titulo: "Máquinas CNC", detalle: "Routers, láser, plasma e impresoras 3D por tipo", href: "/maquinas", tipo: "servicio", extra: "maquina maquinas comprar router laser plasma" },
+  { titulo: "Diseños gratis para router y láser", detalle: "DXF y SVG gratis con tu cuenta", href: "/categories?tipo=disenos", tipo: "herramienta", extra: "gratis disenos dxf svg archivos plantillas free" },
+  { titulo: "Modelos 3D gratis", detalle: "Buscador de modelos de Sketchfab, Poly Haven y más", href: "/modelos-3d-gratis", tipo: "herramienta", extra: "modelos 3d stl gratis free" },
+  { titulo: "Programas gratis para CNC", detalle: "Cocinas, muebles, molduras y G-code en el navegador", href: "/programas", tipo: "herramienta", extra: "programa programas software gratis" },
+  { titulo: "Artesanos", detalle: "Piezas hechas por artesanos con CNC y láser", href: "/artesanos", tipo: "servicio", extra: "artesano artesanos artesania hecho a mano" },
+  { titulo: "Trabajos publicados", detalle: "Trabajos de corte que piden los clientes", href: "/trabajos", tipo: "servicio", extra: "trabajos trabajo publicar" },
+  { titulo: "Licitaciones de gobierno", detalle: "Licitaciones públicas de piezas y maquila", href: "/licitaciones-gobierno", tipo: "servicio", extra: "licitacion licitaciones gobierno compranet" },
+  { titulo: "Importación", detalle: "Proveedores de fuera de México", href: "/importacion", tipo: "servicio", extra: "importacion importar china proveedores" },
+  { titulo: "Distribuidores de máquinas", detalle: "Para quien revende máquinas CNC", href: "/distribuidores", tipo: "servicio", extra: "distribuidor distribuidores revendedor mayoreo" },
+  { titulo: "Novedades", detalle: "Lo nuevo en HETNA CNC", href: "/novedades", tipo: "ayuda", extra: "novedades nuevo noticias" },
   { titulo: "DXF a G-code", detalle: "Genera el G-code de tu DXF o SVG", href: "/cam/subir", tipo: "herramienta", extra: "gcode generador generator cam" },
 ]
 

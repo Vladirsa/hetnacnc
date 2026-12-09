@@ -15,7 +15,7 @@ import { GUIAS } from "@/lib/seo/guias"
 import { categoriasConProductos, tieneContenido } from "@/lib/hetna/catalogo"
 import { coincidencias, paginasPara, terminos } from "@/lib/hetna/busqueda"
 
-export type Sugerencia = { tipo: "producto" | "categoria" | "servicio" | "guia" | "herramienta" | "ayuda"; texto: string; href: string; imagen?: string | null }
+export type Sugerencia = { tipo: "producto" | "categoria" | "servicio" | "guia" | "herramienta" | "disenador" | "ayuda"; texto: string; href: string; imagen?: string | null }
 
 const normal = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim()
 
@@ -32,7 +32,9 @@ const PAGINAS: Sugerencia[] = [
   ...FABRICACION.flatMap((g) => g.enlaces.map((e) => ({ tipo: "servicio" as const, texto: `${e.texto} (${g.titulo.toLowerCase()})`, href: e.href }))),
   ...GUIAS.map((g) => ({ tipo: "guia" as const, texto: g.h1, href: `/cnc/${g.slug}` })),
   ...GRUPOS_HERRAMIENTAS.map((g) => ({ tipo: "herramienta" as const, texto: g.titulo, href: g.href ?? `/herramientas-cnc#${g.id}` })),
-  ...HERRAMIENTAS_DISENO.map((h) => ({ tipo: "herramienta" as const, texto: h.nombre, href: `/disenar/${h.slug}` })),
+  // Ronda 15: "Lámpara LED" o "Letras 3D" salían como HERRAMIENTA a quien
+  // buscaba una fresa; son diseñadores en línea
+  ...HERRAMIENTAS_DISENO.map((h) => ({ tipo: "disenador" as const, texto: h.nombre, href: `/disenar/${h.slug}` })),
 ]
 
 // Coincide si todas las palabras de la búsqueda aparecen (en cualquier orden)
