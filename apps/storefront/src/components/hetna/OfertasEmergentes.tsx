@@ -95,6 +95,10 @@ export function OfertasEmergentes() {
 
     const inicio = Date.now()
     const celular = window.matchMedia("(max-width: 640px)").matches
+    // Ronda 16: en celular seguía tapando la pantalla o el pie (marisol, tomas).
+    // En pantallas chicas ya no hay ventana emergente: las ofertas viven en la
+    // página (banners y fichas).
+    if (celular) return
     const reciente = () => {
       try {
         return agregadoReciente(sessionStorage.getItem(CLAVE_AGREGADO))

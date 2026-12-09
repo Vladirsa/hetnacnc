@@ -54,7 +54,7 @@ export default async function Modelos3DGratis({ searchParams }: Props) {
             </LocalizedClientLink>{" "}
             <TS>— se descargan con tu cuenta gratis.</TS>
           </p>
-          <form method="get" className="mt-5 flex max-w-[640px] gap-2" role="search">
+          <form method="get" action="#resultados" className="mt-5 flex max-w-[640px] gap-2" role="search">
             <input
               type="search"
               name="q"
@@ -70,8 +70,8 @@ export default async function Modelos3DGratis({ searchParams }: Props) {
           </form>
           <div className="mt-3 flex flex-wrap gap-2">
             {SUGERENCIAS.map((s) => (
-              <a key={s} href={`?q=${encodeURIComponent(s)}`} className="rounded-full bg-white/10 px-3 py-1 text-[13px] text-white/85 hover:bg-white/20">
-                {s}
+              <a key={s} href={`?q=${encodeURIComponent(t(s))}#resultados`} className="rounded-full bg-white/10 px-3 py-1 text-[13px] text-white/85 hover:bg-white/20">
+                {t(s)}
               </a>
             ))}
           </div>
@@ -84,6 +84,8 @@ export default async function Modelos3DGratis({ searchParams }: Props) {
           <span className="rounded-[10px] bg-[#C2560A] px-4 py-2 text-[14px] font-bold text-white"><TS>Cotizar impresión</TS></span>
         </LocalizedClientLink>
 
+        {/* Ronda 16 (kevin): al tocar un chip los resultados quedaban fuera de la pantalla */}
+        <div id="resultados" className="scroll-mt-24" />
         {q ? (
           <Suspense key={q} fallback={<p className="mt-8 text-[15px] text-[#6B6A63]"><TS>Buscando modelos…</TS></p>}>
             <Resultados q={q} />

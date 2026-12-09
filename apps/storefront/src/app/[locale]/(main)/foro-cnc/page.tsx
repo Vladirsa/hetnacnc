@@ -119,7 +119,7 @@ export default async function ForoInicio({ params, searchParams }: Props) {
             base={base}
             actual={orden}
             opciones={[
-              { v: "recientes", nombre: "Actividad reciente" },
+              { v: "recientes", nombre: "Recientes" },
               { v: "populares", nombre: "Populares" },
               { v: "sin-respuesta", nombre: "Sin respuesta" },
               { v: "nuevos", nombre: "Nuevos" },

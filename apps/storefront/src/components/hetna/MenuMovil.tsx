@@ -123,6 +123,9 @@ const MAS_SECCIONES = [
   { href: "/importacion", texto: "Importación" },
   { href: "/distribuidores", texto: "Distribuidores de máquinas" },
   { href: "/novedades", texto: "Novedades" },
+  // Ronda 16 (fernando): sólo estaban al fondo del pie de página
+  { href: "/anunciate", texto: "Anúnciate" },
+  { href: "/terminos-vendedores", texto: "Términos para vendedores" },
 ]
 
 const MasSecciones = () => (

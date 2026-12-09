@@ -92,10 +92,15 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
         {lugar && <p className="mt-1 text-[#6B675C]"><TS>📍 Entrega en</TS> <TS>{lugar}</TS></p>}
 
         {!conSesion ? (
+          <>
+          {/* Ronda 16 (gaby): la tarjeta de la lista ya enseña la descripción
+              pública; aquí también. Lo reservado son medidas, archivos,
+              preguntas y contacto. */}
+          {t.descripcion && <p className="mt-5 whitespace-pre-line text-[#2B2A26]"><TS>{t.descripcion}</TS></p>}
           <div className="mt-5 rounded-2xl border border-[#E7E4DC] bg-[#FBFAF6] p-5">
-            <p className="font-extrabold text-[#142033]"><TS>🔒 Inicia sesión para ver los detalles de este trabajo</TS></p>
+            <p className="font-extrabold text-[#142033]"><TS>🔒 Medidas, archivos y contacto: con cuenta gratis</TS></p>
             <p className="mt-1 text-sm text-[#44433D]">
-              <TS>La descripción, las medidas, la cantidad y las preguntas del trabajo las ven los clientes y talleres registrados en HETNA. Registrarse es gratis.</TS>
+              <TS>Las medidas, la cantidad, los planos y las preguntas del trabajo las ven los clientes y talleres registrados en HETNA. Registrarse es gratis.</TS>
             </p>
             <div className="mt-4 flex flex-wrap gap-3">
               <LocalizedClientLink href="/user" className="rounded-xl bg-[#142033] px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110">
@@ -107,6 +112,7 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
               </a>
             </div>
           </div>
+          </>
         ) : t.descripcion ? (
           <p className="mt-5 whitespace-pre-line text-[#2B2A26]"><TS>{t.descripcion}</TS></p>
         ) : (

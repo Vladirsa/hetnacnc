@@ -23,6 +23,17 @@ const unicos = (xs: (string | undefined)[]) =>
 const SELECT =
   "h-11 rounded-xl border border-[#E7E4DC] bg-white px-3 text-sm text-[#142033] outline-none focus:border-[#C2560A]"
 
+// Lo que pide un cliente ("letrero") -> lo que un taller pone en su perfil.
+const SINONIMOS: Record<string, string[]> = {
+  letrero: ["letrero", "laser", "acrilico", "grabado", "router"],
+  letreros: ["letrero", "laser", "acrilico", "grabado", "router"],
+  anuncio: ["anuncio", "laser", "acrilico", "router"],
+  mueble: ["mueble", "router", "madera", "mdf", "carpinter"],
+  muebles: ["mueble", "router", "madera", "mdf", "carpinter"],
+  placa: ["placa", "grabado", "laser", "metal"],
+  pieza: ["pieza", "maquinado", "fresado", "router"],
+}
+
 export default function DirectorioTalleres({
   talleres,
   locale,
@@ -54,7 +65,10 @@ export default function DirectorioTalleres({
   const tiposPresentes = useMemo(() => new Set(talleres.flatMap((t) => t.perfil.maquinas.map((m) => m.tipo).filter(Boolean))), [talleres])
 
   const filtrados = useMemo(() => {
-    const txt = q.trim().toLowerCase()
+    // Ronda 16 (luis): "letrero" daba 0. Sin acentos, palabra por palabra y
+    // con sinónimos de producto -> proceso/material que sí vienen en el perfil.
+    const sin = (x: string) => x.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+    const palabras = sin(q.trim()).split(/\s+/).filter((w) => w.length > 1)
     return talleres.filter((t) => {
       const p = t.perfil
       if (estado && p.estado !== estado) return false
@@ -62,14 +76,13 @@ export default function DirectorioTalleres({
       if (material && !p.materiales.includes(material)) return false
       if ((maquina || areaMin) && !tieneMaquina(t, maquina, areaMin)) return false
       if (soloVerificados && !t.verificado) return false
-      if (txt) {
-        const pajar = [
+      if (palabras.length) {
+        const pajar = sin([
           t.nombre, p.ciudad, p.estado, ...p.servicios, ...p.materiales, ...p.capacidades,
           ...p.maquinas.flatMap((m) => [m.nombre, m.marca, m.controlador, nombreTipoMaquina(m.tipo)]),
         ]
-          .join(" ")
-          .toLowerCase()
-        if (!pajar.includes(txt)) return false
+          .join(" "))
+        if (!palabras.every((w) => (SINONIMOS[w] || [w]).some((x) => pajar.includes(x)))) return false
       }
       return true
     })
@@ -178,6 +191,17 @@ export default function DirectorioTalleres({
                 <p className="mt-2 text-[14px]"><T>Prueba con una sola palabra (por ejemplo «acrílico») o usa los filtros de Servicio y Material.</T></p>
               )}
               {/* Ronda 14: Luis (Cancún) no sabía qué hacer si no hay taller en su estado */}
+              {hayFiltros && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQ(""); setEstado(""); setServicio(""); setMaterial(""); setMaquina(""); setAreaMin(0); setSoloVerificados(false)
+                  }}
+                  className="mt-3 inline-flex min-h-[44px] items-center rounded-xl border-2 border-[#142033] px-4 font-bold text-[#142033]"
+                >
+                  <T>Ver todos los talleres</T>
+                </button>
+              )}
               <p className="mt-2 text-[14px]"><T>Si no hay taller en tu estado, igual puedes cotizar: los talleres de otros estados te lo mandan por paquetería.</T></p>
               <LocalizedClientLink href="/cotizar" className="mt-3 inline-flex min-h-[44px] items-center rounded-xl bg-[#C2560A] px-4 font-bold text-white"><T>Cotizar sin importar dónde estoy</T></LocalizedClientLink>
             </div>

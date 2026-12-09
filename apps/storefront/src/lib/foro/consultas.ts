@@ -218,7 +218,11 @@ export async function listaTemas(o: {
     if (o.tipo) donde.push(`t.tipo = ${arg(o.tipo)}`)
     if (o.orden === "sin-respuesta") donde.push(`t.respuestas = 0`)
     const q = (o.buscar || "").trim().slice(0, 120)
-    const qArg = q ? arg(q) : ""
+    // Ronda 16 (paola): "principiante" daba 0 aunque hay temas básicos. Las
+    // palabras de nivel buscan también sus sinónimos (websearch acepta "or").
+    const NIVEL = /^(principiantes?|novatos?|basico|básico|empezar|empiezo|iniciar)$/i
+    const qExp = q && NIVEL.test(q) ? "principiante or novato or básico or empezar or empiezo or primera or qué necesito" : q
+    const qArg = q ? arg(qExp) : ""
     if (q) donde.push(`t.busqueda @@ websearch_to_tsquery('spanish', ${qArg})`)
     const where = donde.join(" and ")
 
