@@ -114,6 +114,10 @@ export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
     return { base, ivaConEnvio: !c.iva || !c.envio || Math.abs(base - conEnvio) < Math.abs(base - (conEnvio - c.envio)) }
   })()
   const resta = Math.max(0, c.anticipo.monto - c.anticipo.pagado)
+  // Lo que queda después del anticipo (lo mismo que dice el PDF): total − lo
+  // que ya pagó o, si aún no paga, total − el anticipo pactado
+  const conAnticipo = c.anticipo.estado !== "sin_anticipo" && c.anticipo.monto > 0 && c.anticipo.monto < c.total
+  const saldo = Math.max(0, Math.round((c.total - Math.max(c.anticipo.monto, c.anticipo.pagado)) * 100) / 100)
   const aceptada = Boolean(c.aceptada) || c.estado === "Aprobada" || c.estado === "Pedido"
   const rechazada = c.estado === "Rechazada"
   const tel = (c.taller.telefono || "").replace(/\D/g, "")
@@ -189,6 +193,15 @@ export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
             <dt><T>Total</T></dt>
             <dd className="m-0">{mxn(c.total)} <Tr>{moneda}</Tr></dd>
           </div>
+          {conAnticipo ? (
+            <>
+              <Fila k={c.anticipo.estado === "pagado" ? "Anticipo pagado" : "Anticipo"} v={mxn(Math.max(c.anticipo.monto, c.anticipo.pagado))} />
+              <div className="flex justify-between text-[16px] font-semibold text-[#142033]">
+                <dt><T>Resta por pagar</T></dt>
+                <dd className="m-0">{mxn(saldo)} <Tr>{moneda}</Tr></dd>
+              </div>
+            </>
+          ) : null}
         </dl>
       </section>
 
