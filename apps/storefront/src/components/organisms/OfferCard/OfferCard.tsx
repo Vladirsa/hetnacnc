@@ -48,8 +48,10 @@ export const OfferCard = ({
       offer.calculated_price?.calculated_amount_without_tax ?? total
 
     // Personalizable: se pide desde el botón "Personalizar" de la página (lib/personalizacion)
+    // Fuera de la ficha (pestaña Productos del vendedor) no hay botón
+    // Personalizar: se abre la ficha, en lugar de un aviso que no lleva a nada.
     if (configDeOferta(offer)) {
-      toast.info({ title: "Este taller lo personaliza", description: "Elige su oferta y usa el botón Personalizar de arriba." })
+      window.location.assign(`/${locale}/products/${product?.handle}`)
       return
     }
 
@@ -84,7 +86,10 @@ export const OfferCard = ({
   return (
     <div
       className={cn(
-        "relative group border rounded-sm flex flex-col justify-between p-1 w-full lg:w-[calc(25%-1rem)] min-w-[250px]",
+        // Ronda 14: con min-w-[250px] la pestaña Productos del vendedor se salía
+        // de la pantalla en celulares de 360-412 px (y la barra de abajo perdía
+        // Carrito y Cuenta). Ahora el ancho lo pone la cuadrícula del listado.
+        "relative group border rounded-sm flex flex-col justify-between p-1 w-full min-w-0",
         className
       )}
       data-testid="offer-card"
@@ -94,7 +99,7 @@ export const OfferCard = ({
         <LocalizedClientLink
           href={`/products/${product?.handle}`}
           aria-label={`Ver ${productName}`}
-          title={`View ${productName}`}
+          title={productName}
           data-testid="offer-card-link"
         >
           <div className="overflow-hidden rounded-sm w-full h-full flex justify-center align-center">
@@ -115,10 +120,9 @@ export const OfferCard = ({
       <div className="flex flex-col gap-3 p-4" data-testid="offer-card-info">
         <LocalizedClientLink
           href={`/products/${product?.handle}`}
-          aria-label={`Go to ${productName} page`}
-          title={`Go to ${productName} page`}
+          aria-label={`Ver ${productName}`}
         >
-          <h3 className="heading-sm truncate" data-testid="offer-card-title">
+          <h3 className="heading-sm line-clamp-2 break-words" data-testid="offer-card-title">
             {productName}
           </h3>
           <div className="flex items-center gap-2 mt-2" data-testid="offer-card-price">
@@ -137,10 +141,10 @@ export const OfferCard = ({
           onClick={handleAddToCart}
           disabled={isAddToCartDisabled}
           loading={isAddingItem}
-          className="w-full uppercase py-3 flex justify-center"
+          className="w-full py-3 flex justify-center min-h-[44px]"
           data-testid="offer-card-add-to-cart-button"
         >
-          {!hasPrice ? "NOT AVAILABLE" : stock ? "ADD TO CART" : "OUT OF STOCK"}
+          <T>{!hasPrice ? "No disponible" : stock ? "Agregar al carrito" : "Agotado"}</T>
         </Button>
       </div>
     </div>

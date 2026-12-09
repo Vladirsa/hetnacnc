@@ -3,7 +3,7 @@ import { T } from "@/components/hetna/i18n/Idioma"
 import { cn } from "@/lib/utils"
 
 import { CloseIcon } from "@/icons"
-import { useEffect, useState } from "react"
+import { useEffect, useId, useState } from "react"
 import { EyeMini, EyeSlashMini } from "@medusajs/icons"
 
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
@@ -29,6 +29,11 @@ export function Input({
   "data-testid": dataTestId,
   ...props
 }: InputProps) {
+  // Ronda 14: la etiqueta no estaba ligada al campo, así que el lector de
+  // pantalla no decía su nombre (el correo se anunciaba con su mensaje de
+  // error, que venía en title). Ahora <label htmlFor> apunta al id del campo.
+  const idAuto = useId()
+  const idCampo = props.id || idAuto
   const [showPassword, setShowPassword] = useState(false)
   const [inputType, setInputType] = useState(props.type)
   let paddingY = ""
@@ -55,7 +60,7 @@ export function Input({
 
   return (
     <div className="flex flex-col">
-      <label className="label-md"><T>{label}</T></label>
+      {label ? <label htmlFor={idCampo} className="label-md"><T>{label}</T></label> : null}
       <div className="relative mt-2">
         {icon && onIconClick && (
           <button
@@ -85,6 +90,7 @@ export function Input({
           value={props.value}
           onChange={(e) => changeHandler(e.target.value)}
           {...props}
+          id={idCampo}
           type={props.type === "password" ? inputType : props.type}
           data-testid={dataTestId}
         />

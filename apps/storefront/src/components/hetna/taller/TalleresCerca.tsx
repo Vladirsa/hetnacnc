@@ -92,6 +92,13 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5, 
       .map(({ item: t, nivel: n }) => ({ t, n, precio: precio(t) }))
   }, [talleres, proceso, enFicha, u, pieza, soloTodo, limite])
 
+  // Ronda 13 (Beto, Luis, Marisol, Raúl): la lista abierta alargaba el formulario
+  // y hacía dudar si había que elegir taller. Fuera de la ficha va plegada.
+  // Ronda 14 (Gaby): este useState iba DESPUÉS de los return de abajo; al
+  // escribir el CP la lista aparecía, React contaba un hook de más (error #310)
+  // y se caía todo el formulario. Los hooks siempre antes de cualquier return.
+  const [abierta, setAbierta] = useState(false)
+
   if (!lista.length && !soloTodo) return null
   // Ronda 12 (Ana): en el celular la lista salía antes del CP y prometía "cerca de ti"
   if (ocultarSinUbicacion && !u) return null
@@ -100,10 +107,6 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5, 
   const cerca = hayCerca(lista.map((x) => x.n))
   const enMunicipio = lista.some((x) => x.n === 0)
   const hayEstimados = lista.some((x) => x.precio !== null)
-
-  // Ronda 13 (Beto, Luis, Marisol, Raúl): la lista abierta alargaba el formulario
-  // y hacía dudar si había que elegir taller. Fuera de la ficha va plegada.
-  const [abierta, setAbierta] = useState(false)
 
   return (
     <div className="rounded-2xl border-2 border-[#FFD5B8] bg-white p-4">

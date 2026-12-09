@@ -324,3 +324,12 @@ html {
     scroll-padding-top: 112px;
   }
 }
+
+/* Ronda 14: si algo de la página es más ancho que el celular (fichas de
+   producto en 360 px, pestaña Productos del vendedor), la barra fija de abajo
+   se estiraba con el documento y perdía Carrito y Cuenta. `clip` (no
+   `hidden`) corta el sobrante sin romper los elementos sticky. */
+html,
+body {
+  overflow-x: clip;
+}

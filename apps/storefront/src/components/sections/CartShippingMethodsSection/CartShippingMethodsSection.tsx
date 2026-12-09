@@ -4,6 +4,7 @@ import { tipoFicha } from '@/lib/hetna/tipo-ficha';
 import { filterValidCartItems } from '@/lib/helpers/filter-valid-cart-items';
 import { ListaCompacta } from '@/components/sections/CartReview/ListaCompacta';
 import { T } from "@/components/hetna/i18n/Idioma"
+import LocalizedClientLink from '@/components/molecules/LocalizedLink/LocalizedLink';
 import { Fragment, useEffect, useRef, useState, useTransition, type FC } from 'react';
 
 import { Listbox, Transition } from '@headlessui/react';
@@ -383,8 +384,27 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
               <T>Escribe tu dirección arriba y aquí eliges el envío.</T>
             ) : isLoadingPrices ? (
               <span className="inline-flex items-center gap-2"><Loader /> <T>Buscando envíos para tu dirección…</T></span>
+            ) : (cart?.shipping_address?.country_code || 'mx').toLowerCase() !== 'mx' ? (
+              // Ronda 14 (Diego, /us): sin opciones para una dirección fuera de
+              // México el checkout se quedaba sin salida y sin decir por qué.
+              <span data-testid="envio-solo-mexico">
+                <T>Por ahora los envíos son sólo dentro de México.</T>{' '}
+                <LocalizedClientLink href="/cotizar" className="font-semibold text-[#C2560A] underline">
+                  <T>Cotiza tu pieza</T>
+                </LocalizedClientLink>{' '}
+                <T>o</T>{' '}
+                <LocalizedClientLink href="/contacto" className="font-semibold text-[#C2560A] underline">
+                  <T>escríbenos</T>
+                </LocalizedClientLink>{' '}
+                <T>y vemos cómo hacértelo llegar.</T>
+              </span>
             ) : (
-              <T>Todavía no hay envíos disponibles para tu dirección. Escríbenos y lo resolvemos.</T>
+              <span>
+                <T>Todavía no hay envíos disponibles para tu dirección.</T>{' '}
+                <LocalizedClientLink href="/contacto" className="font-semibold text-[#C2560A] underline">
+                  <T>Escríbenos y lo resolvemos.</T>
+                </LocalizedClientLink>
+              </span>
             )}
           </p>
         </>

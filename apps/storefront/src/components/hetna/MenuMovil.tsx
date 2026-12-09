@@ -14,7 +14,7 @@
 // La casilla oculta sigue abriendo el panel con CSS; CerrarMenus la desmarca
 // al cambiar de página.
 import { T } from "@/components/hetna/i18n/Idioma"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { ACCESOS_RAPIDOS, AYUDA, FABRICACION, FABRICACION_EXTRA, whatsappConTexto } from "@/lib/hetna/navegacion"
@@ -109,6 +109,39 @@ const Ayuda = () => (
   </div>
 )
 
+
+// Secciones que no caben en el primer nivel pero que la gente busca (ronda 14:
+// Máquinas, Artesanos, Licitaciones, Importación y Distribuidores no tenían
+// ningún camino desde el menú)
+const MAS_SECCIONES = [
+  { href: "/maquinas", texto: "Máquinas CNC" },
+  { href: "/categories?tipo=disenos", texto: "Diseños gratis" },
+  { href: "/modelos-3d-gratis", texto: "Modelos 3D gratis" },
+  { href: "/programas", texto: "Programas gratis" },
+  { href: "/artesanos", texto: "Artesanos" },
+  { href: "/trabajos", texto: "Trabajos publicados" },
+  { href: "/licitaciones-gobierno", texto: "Licitaciones de gobierno" },
+  { href: "/importacion", texto: "Importación" },
+  { href: "/distribuidores", texto: "Distribuidores de máquinas" },
+  { href: "/novedades", texto: "Novedades" },
+]
+
+const MasSecciones = () => (
+  <details>
+    <summary className={TITULO_ACORDEON}>
+      <T>Más secciones</T>
+      <Flecha />
+    </summary>
+    <div className="flex flex-wrap gap-2 border-b border-[#E7E4DC] bg-[#FAF6EF] px-4 py-3">
+      {MAS_SECCIONES.map((e) => (
+        <LocalizedClientLink key={e.href} href={e.href} className="inline-flex min-h-[40px] items-center rounded-full border border-[#E7E4DC] bg-white px-3.5 text-[13.5px] text-[#142033]">
+          <T>{e.texto}</T>
+        </LocalizedClientLink>
+      ))}
+    </div>
+  </details>
+)
+
 // Primer nivel, siempre en la página: así el panel nunca sale vacío aunque el
 // JavaScript no haya cargado (o falle). Al abrirlo con JS se cambia por el
 // menú completo con acordeones.
@@ -128,6 +161,7 @@ const Ligero = () => (
     <LocalizedClientLink href="/talleres" className={ENLACE_SIMPLE}><T>Talleres</T></LocalizedClientLink>
     <LocalizedClientLink href="/foro-cnc" className={ENLACE_SIMPLE}><T>Foro CNC</T></LocalizedClientLink>
     <LocalizedClientLink href="/servicios/aprendizaje-cnc" className={ENLACE_SIMPLE}><T>Academia</T></LocalizedClientLink>
+    <MasSecciones />
     <Ayuda />
   </div>
 )
@@ -223,6 +257,10 @@ const Contenido = ({ arbol, herramientas }: { arbol: NodoMenu[]; herramientas: H
     <LocalizedClientLink href="/servicios/aprendizaje-cnc" className={ENLACE_SIMPLE}>
       <T>Academia y guías CNC</T>
     </LocalizedClientLink>
+    <LocalizedClientLink href="/maquinas" className={ENLACE_SIMPLE}>
+      <T>Máquinas CNC</T>
+    </LocalizedClientLink>
+    <MasSecciones />
     <Ayuda />
     {/* La app Cotizador es para talleres: antes estaba en la barra de abajo y los
         compradores caían en su login. Ahora vive aquí, junto a vender. */}
@@ -239,6 +277,14 @@ const Contenido = ({ arbol, herramientas }: { arbol: NodoMenu[]; herramientas: H
 export const MenuMovil = ({ arbol, herramientas, ajustes }: { arbol: NodoMenu[]; herramientas: HerramientaMenu[]; ajustes?: React.ReactNode }) => {
   // Se dibuja la primera vez que se abre y se queda (abrir de nuevo es instantáneo)
   const [abierto, setAbierto] = useState(false)
+  // Ronda 14: el menú completo se armaba AL abrir y cambiaba los enlaces bajo el
+  // dedo, así que el primer toque se perdía. Ahora se arma en un momento libre
+  // después de cargar la página (el HTML del servidor sigue siendo el ligero).
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number }
+    if (w.requestIdleCallback) w.requestIdleCallback(() => setAbierto(true))
+    else setTimeout(() => setAbierto(true), 1500)
+  }, [])
 
   return (
     <div className="lg:hidden shrink-0">
@@ -259,7 +305,17 @@ export const MenuMovil = ({ arbol, herramientas, ajustes }: { arbol: NodoMenu[];
         <span className="sr-only"><T>Abrir menú</T></span>
       </label>
 
-      <div className="fixed inset-0 z-[80] hidden flex-col bg-white peer-checked:flex">
+      <div
+        className="fixed inset-0 z-[80] hidden flex-col bg-white peer-checked:flex"
+        // Cierra el menú al tocar cualquier enlace, también si lleva a la misma
+        // página (p. ej. «Vende con nosotros» estando en /talleres/unete)
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest("a")) {
+            const c = document.getElementById("mm-menu") as HTMLInputElement | null
+            if (c) c.checked = false
+          }
+        }}
+      >
         <div className="flex items-center justify-between bg-[#142033] px-4 py-3 text-white">
           <span className="text-[16px] font-bold"><T>Menú</T></span>
           <label htmlFor="mm-menu" className="cursor-pointer p-2 text-[20px] leading-none">

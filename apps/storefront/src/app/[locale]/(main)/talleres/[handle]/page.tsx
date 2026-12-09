@@ -212,7 +212,7 @@ export default async function MiniSitioTaller({ params, searchParams }: Props) {
         {tab === "inicio" && <Inicio t={t} datos={datos} publicaciones={publicaciones?.temas || []} resenas={opiniones?.resenas || []} />}
 
         {tab === "productos" && (
-          <section className={CAJA}>
+          <section className={`${CAJA} min-w-0 overflow-hidden`}>
             <h2 className={H2}><TS>Productos de</TS> <TS>{t.nombre}</TS></h2>
             <Suspense key={page} fallback={<ProductListingSkeleton />}>
               <SellerOffersListing seller_id={t.id} locale={locale} page={page} />

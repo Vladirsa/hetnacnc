@@ -209,7 +209,7 @@ const DireccionFisica = ({
           />
         </form>
       ) : hayDireccion ? (
-        <div className="text-[14px] leading-relaxed text-[#4A4943]">
+        <div className="text-[14px] leading-relaxed text-[#4A4943]" translate="no">
           <p className="font-semibold text-[#1B1B18]">
             {direccion!.first_name} {direccion!.last_name}
             {direccion!.phone ? ` · ${direccion!.phone}` : ""}

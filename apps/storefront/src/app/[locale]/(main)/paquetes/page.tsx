@@ -3,7 +3,7 @@
 // descuento del escalón (packages/api/src/lib/paquetes.ts). Mientras el
 // servidor no lo tenga prendido (PAQUETES=on), la página no existe.
 import type { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { redirect } from "next/navigation"
 import { HttpTypes } from "@medusajs/types"
 
 import { ArmaPaquete, type ProductoPaquete } from "@/components/hetna/paquetes/ArmaPaquete"
@@ -26,7 +26,8 @@ const verdadero = (v: unknown) => v === true || v === "true"
 export default async function PaquetesPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params
   const reglas = await reglasPaquete(true)
-  if (!reglas?.activo) notFound()
+  // Apagado: en vez de 404, a la tienda (el enlace puede estar en anuncios o correos)
+  if (!reglas?.activo) redirect(`/${locale}/tienda`)
 
   const [paginas, mapa] = await Promise.all([
     Promise.all(

@@ -47,6 +47,13 @@ export default async function Modelos3DGratis({ searchParams }: Props) {
           <p className="mt-3 max-w-[760px] text-[16px] text-white/85">
             <TS>Escribe lo que buscas en español. Te mostramos modelos gratis de Sketchfab y Poly Haven con su autor y su licencia, y ligas para buscar lo mismo en los sitios de impresión 3D.</TS>
           </p>
+          <p className="mt-3 max-w-[760px] text-[15px] text-white/85">
+            <TS>¿Buscas planos para router o láser?</TS>{" "}
+            <LocalizedClientLink href="/categories?tipo=disenos" className="font-semibold text-[#FF9F57] underline">
+              <TS>Ver los diseños gratis de HETNA (DXF y SVG)</TS>
+            </LocalizedClientLink>{" "}
+            <TS>— se descargan con tu cuenta gratis.</TS>
+          </p>
           <form method="get" className="mt-5 flex max-w-[640px] gap-2" role="search">
             <input
               type="search"

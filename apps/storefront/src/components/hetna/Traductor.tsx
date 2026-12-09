@@ -45,6 +45,9 @@ const traducirAtributo = (el: Element, nombre: string) => {
 const recorrer = (nodo: Node) => {
   if (nodo.nodeType === Node.TEXT_NODE) {
     const t = nodo as Text
+    // translate="no": datos que escribió el cliente (su nombre, su dirección).
+    // Ronda 14 (Diego): "Prueba diego" salía como "Trial diego".
+    if (t.parentElement?.closest('[translate="no"]')) return
     const r = traducir(t.nodeValue || "")
     if (r !== null && r !== t.nodeValue) t.nodeValue = r
     return
@@ -56,7 +59,7 @@ const recorrer = (nodo: Node) => {
     for (const a of ATRIBUTOS) traducirAtributo(el, a)
     return
   }
-  if (IGNORAR.has(el.tagName) || el.isContentEditable) return
+  if (IGNORAR.has(el.tagName) || el.isContentEditable || el.getAttribute("translate") === "no") return
   for (const a of ATRIBUTOS) traducirAtributo(el, a)
   // (tagName y no instanceof: también recorre el documento del iframe del CAM Lab, que es otro "realm")
   if (el.tagName === "INPUT" && ["submit", "button"].includes((el as HTMLInputElement).type)) {

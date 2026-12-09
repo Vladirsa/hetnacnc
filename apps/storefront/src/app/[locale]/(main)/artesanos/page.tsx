@@ -93,6 +93,12 @@ export default async function ArtesanosPage() {
               <LocalizedClientLink href="/talleres/unete" className="mt-3 inline-block font-semibold text-[#B34D07] hover:underline">
                 <TS>Registrar mi perfil →</TS>
               </LocalizedClientLink>
+              {/* Ronda 14: quien llega a comprar no se queda sin salida */}
+              <p className="m-0 mt-4 text-[15px] text-[#4A4A44]"><TS>¿Buscas regalos grabados o personalizados? Mientras llegan los artesanos, ya hay piezas que puedes personalizar en la tienda.</TS></p>
+              <div className="mt-2 flex flex-wrap gap-3">
+                <LocalizedClientLink href="/categories?query=personalizado" className="inline-flex min-h-[44px] items-center rounded-[10px] bg-[#C2560A] px-4 font-bold text-white"><TS>Ver productos personalizables</TS></LocalizedClientLink>
+                <LocalizedClientLink href="/cotizar?servicio=Corte%20l%C3%A1ser" className="inline-flex min-h-[44px] items-center rounded-[10px] border border-[#142033] px-4 font-semibold text-[#142033]"><TS>Cotizar un grabado a la medida</TS></LocalizedClientLink>
+              </div>
             </div>
           ) : (
             <ul className="m-0 mt-3 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">

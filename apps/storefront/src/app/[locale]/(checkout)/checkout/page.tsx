@@ -139,7 +139,7 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
               {new Intl.NumberFormat('es-MX', { style: 'currency', currency: (cart.currency_code || 'mxn').toUpperCase() }).format(cart.total || 0)}
             </span>
           </div>
-          <BotonFijoCheckout envioListo={envioListo} />
+          <BotonFijoCheckout envioListo={envioListo} sinEnvios={!soloDigital && direccionLista && (shippingMethods?.length ?? 0) === 0} />
         </div>
       </main>
       </div>
