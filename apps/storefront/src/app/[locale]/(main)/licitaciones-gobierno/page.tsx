@@ -1,5 +1,6 @@
 import { TS } from "@/i18n/TS"
 import { metaEnIdioma } from "@/i18n/servidor"
+import { PestanasLicitaciones } from "@/components/hetna/licitaciones/PestanasLicitaciones"
 import { licitacionesDeGobierno } from "@/lib/licitaciones-gobierno/licitaciones-gobierno"
 
 const VENDOR_URL = (process.env.NEXT_PUBLIC_VENDOR_PANEL_URL || "https://hetnacnc.com/seller").replace(/\/$/, "")
@@ -38,6 +39,9 @@ export default async function LicitacionesGobiernoPage() {
 
   return (
     <div className="min-h-screen bg-[#FAF9F6]">
+      <div className="mx-auto max-w-5xl px-6 pt-4">
+        <PestanasLicitaciones actual="gobierno" />
+      </div>
       <header className="bg-[#142033] text-white">
         <div className="mx-auto max-w-5xl px-6 py-14">
           <p className="text-sm font-medium uppercase tracking-wide text-[#C2560A]">

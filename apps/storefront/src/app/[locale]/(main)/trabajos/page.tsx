@@ -3,6 +3,7 @@ import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
+import { PestanasLicitaciones } from "@/components/hetna/licitaciones/PestanasLicitaciones"
 import { TarjetaTrabajo } from "@/components/hetna/trabajos/TarjetaTrabajo"
 import { ESTADOS_MX } from "@/lib/foro/tipos"
 import { trabajosAbiertos } from "@/lib/trabajos/datos"
@@ -65,6 +66,7 @@ export default async function TrabajosPage({
 
   return (
     <main className="mx-auto w-full max-w-[1280px] px-4 py-8 lg:px-8">
+      <PestanasLicitaciones actual="abiertas" />
       <header className="mb-6 overflow-hidden rounded-3xl bg-[#142033] p-6 text-white sm:p-10">
         <p className="text-xs font-bold uppercase tracking-[.2em] text-[#F2A25F]"><TS>Licitación HETNA</TS></p>
         <h1 className="mt-1 max-w-3xl text-3xl font-extrabold leading-tight sm:text-4xl">
