@@ -13,7 +13,7 @@ describe("Revisar mis parámetros (ronda 11)", () => {
     const R = REVISAR_ROUTER.calcular({ material: "mdf", diametro: 6, filos: 2, rpm: 24000, avance: 500, avance_max: 3000 })
     expect(Number(R.sugerencia?.campos.avance)).toBeLessThanOrEqual(3000)
     const filas = R.bloques.flatMap((b) => b.filas)
-    expect(filas.some((f) => f.etiqueta === "Avance sugerido" && f.valor.includes("3,000"))).toBe(true)
+    expect(filas.some((f) => f.etiqueta === "Avance sugerido" && f.valor.includes("2,700") // ronda 13: 90% del tope)).toBe(true)
   })
   test("en rango: verde y sin sugerencia", () => {
     const base = REVISAR_ROUTER.calcular({ material: "mdf", diametro: 6, filos: 2, rpm: 18000, avance: 500 })

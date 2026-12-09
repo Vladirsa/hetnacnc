@@ -5,6 +5,8 @@ import { validacionEnEspanol } from "@/lib/hetna/validacion-es"
 
 import { T } from "@/components/hetna/i18n/Idioma"
 import { EVENTO as EVENTO_UBICACION } from "@/lib/ubicacion/useUbicacion"
+import { EVENTO_ELEGIR_TALLER } from "@/lib/cotizar/elegir-taller"
+import { aviso3d, linea3d } from "@/lib/cotizador/datos-3d"
 import dynamic from "next/dynamic"
 import { useEffect, useRef, useState } from "react"
 
@@ -113,6 +115,9 @@ export type Prellenado = {
   repiteFolio?: string
   // Texto personalizado escrito en el generador (?texto=…), p. ej. el nombre del adorno
   texto?: string
+  // Ronda 13: peso o volumen real de una pieza 3D (?gramos=…, ?volumen_cm3=…)
+  gramos?: number
+  volumenCm3?: number
 }
 
 // Con ?servicio=… el tipo de proyecto ya se sabe (ronda 3: Raúl llegó desde
@@ -151,8 +156,8 @@ export const descripcionConArchivo = (texto: string, tiene: string) =>
 const pesoLegible = (b: number) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(b / 1024)} KB`)
 
 export default function FormSolicitudTaller({
-  taller,
-  nombreTaller,
+  taller: tallerProp,
+  nombreTaller: nombreTallerProp,
   servicioInicial,
   necesidadInicial,
   descripcionInicial,
@@ -212,13 +217,38 @@ export default function FormSolicitudTaller({
   // Un estimado sin archivo (archivos: []) no es "archivo profesional": que el cliente elija
   // Ronda 11 (Fernando, Beto): sin archivo real ya no marca "archivo profesional"
   const [tieneArchivo, setTieneArchivo] = useState<string>(opcionArchivoInicial(prellenado))
+  // Ronda 13 (Carmen): "Cotizar con este taller" recargaba la página y borraba
+  // todo. Ahora la lista avisa con el evento EVENTO_ELEGIR_TALLER y el
+  // formulario sólo cambia a quién se envía, sin perder lo escrito.
+  const [elegido, setElegido] = useState<{ handle: string; nombre: string } | null>(null)
+  const taller = elegido?.handle || tallerProp
+  const nombreTaller = elegido?.nombre || nombreTallerProp
+  useEffect(() => {
+    const g = (e: Event) => {
+      const d = (e as CustomEvent<{ handle: string; nombre: string; atendido?: boolean }>).detail
+      if (!d?.handle) return
+      d.atendido = true
+      setElegido({ handle: d.handle, nombre: d.nombre })
+      formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+    }
+    window.addEventListener(EVENTO_ELEGIR_TALLER, g)
+    return () => window.removeEventListener(EVENTO_ELEGIR_TALLER, g)
+  }, [])
+  const quitarElegido = () => {
+    setElegido(null)
+    const u = new URL(window.location.href)
+    u.searchParams.delete("taller")
+    window.history.replaceState(window.history.state, "", u.toString())
+  }
+  // Ruta del archivo generado cuando no se pudo bajar: se muestra el enlace
+  const [archivoNoBajo, setArchivoNoBajo] = useState<string>("")
   // Solicitud corta: ya trae estimado, herramienta o servicio. Lo opcional
   // (privacidad, acuerdo de confidencialidad, redes, licitación, cuenta) se pliega.
   const corta = Boolean(prellenado || servicioInicial || necesidadInicial)
 
   // Lo escrito no se pierde al ir a otra página y volver con «Atrás» (ronda 3)
   const formRef = useRef<HTMLFormElement>(null)
-  const claveForm = claveDe("solicitud", taller, servicioInicial, necesidadInicial, prellenado?.pieza, prellenado?.medidas, prellenado?.material, prellenado?.cantidad, descripcionInicial)
+  const claveForm = claveDe("solicitud", tallerProp, servicioInicial, necesidadInicial, prellenado?.pieza, prellenado?.medidas, prellenado?.material, prellenado?.cantidad, descripcionInicial)
   const [controlados, setControlados] = useState({ necesidad: "", tieneArchivo: "", cp: "", ciudad: "", estadoMx: "", crearCuenta: false, abiertaOtros: false })
   const [archivos, setArchivos] = useState<Pendiente[]>(() =>
     (prellenado?.archivos || []).map((a, i) => ({ id: `ini-${i}`, nombre: a.nombre, tamano: a.tamano, avance: 100, subido: a, geo: a.geo }))
@@ -357,7 +387,7 @@ export default function FormSolicitudTaller({
         elegirArchivos([f])
         medir(f)
       })
-      .catch(() => {})
+      .catch(() => setArchivoNoBajo(ruta))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prellenado])
 
@@ -367,6 +397,12 @@ export default function FormSolicitudTaller({
   const conArchivo = archivos.some((a) => !a.error)
   const archivoTraido = Boolean(prellenado) && conArchivo
   const subiendo = archivos.some((a) => !a.subido && !a.error)
+  // Ronda 13 (Ana, Kevin, Mariana, Paola): «Tu archivo» salía vacío porque la
+  // opción "Sólo tengo medidas" (o un borrador guardado) escondía la lista. Con
+  // archivo traído, la opción es "archivo profesional" y la lista siempre se ve.
+  useEffect(() => {
+    if (archivoTraido && !TIENE_ARCHIVO.find((t) => t.valor === tieneArchivo)?.pideArchivo) setTieneArchivo("Tengo archivo profesional")
+  }, [archivoTraido, tieneArchivo])
 
   // La IA leyó una foto o un boceto: llena los campos (el cliente los revisa).
   // Sólo pisa un campo si está vacío, menos la descripción, que se completa.
@@ -590,7 +626,10 @@ export default function FormSolicitudTaller({
     <form {...validacionEnEspanol} ref={formRef} onSubmit={enviar} className="grid min-w-0 gap-7 rounded-2xl border border-[#E7E4DC] bg-white p-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:p-7 lg:pb-7">
       {nombreTaller && (
         <p className="rounded-xl bg-[#F3F1EA] px-4 py-3 text-sm text-[#40403A]">
-          <T>Cotizando con</T> <strong className="text-[#142033]"><T>{nombreTaller}</T></strong>
+          <T>{elegido ? "Se enviará a" : "Cotizando con"}</T> <strong className="text-[#142033]"><T>{nombreTaller}</T></strong>
+          {elegido && (
+            <button type="button" onClick={quitarElegido} className="ml-2 min-h-[32px] font-semibold text-[#C2560A] underline"><T>Cambiar</T></button>
+          )}
         </p>
       )}
       {prellenado?.desde === "producto" && !prellenado.archivos?.length && (
@@ -642,6 +681,7 @@ export default function FormSolicitudTaller({
           ) : (
             <T>. Revisa la cantidad, sube tu archivo si lo tienes (o descríbela), pon tu ciudad y envía.</T>
           )}
+          {/impresi[oó]n 3d/i.test(prellenado.proceso || "") && <span className="mt-1 block text-[13px]"><T>{aviso3d(prellenado)}</T></span>}
         </div>
       )}
 
@@ -711,7 +751,15 @@ export default function FormSolicitudTaller({
           </p>
         )}
 
-        {(!opcionArchivo || opcionArchivo.pideArchivo) && (
+        {archivoNoBajo && !conArchivo && (
+          <p className="rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] px-4 py-3 text-sm text-[#40403A]">
+            <T>Tu diseño generado:</T>{" "}
+            <a href={archivoNoBajo} target="_blank" rel="noopener" className="font-semibold text-[#C2560A] underline">{prellenado?.nombreArchivo || <T>Ver / descargar</T>}</a>
+            <span className="block text-xs text-[#6B675C]"><T>No se pudo adjuntar solo. Descárgalo y súbelo aquí, o envía así: el enlace va en tu solicitud.</T></span>
+          </p>
+        )}
+
+        {(archivoTraido || !opcionArchivo || opcionArchivo.pideArchivo) && (
           <div className="grid gap-2">
             {archivoTraido && (
               <label htmlFor="archivos" className="cursor-pointer justify-self-start text-sm font-semibold text-[#C2560A] hover:underline">
@@ -833,7 +881,7 @@ export default function FormSolicitudTaller({
                 prellenado?.descripcion
                   ? prellenado.descripcion
                   : prellenado
-                  ? `Pieza diseñada con las herramientas de HETNA: ${prellenado.pieza}${prellenado.medidas ? `, ${prellenado.medidas}` : ""}${prellenado.material ? `, en ${prellenado.material}` : ""}.${prellenado.texto ? ` Texto personalizado: «${prellenado.texto}».` : ""}${prellenado.archivos?.length || prellenado.archivo ? " El archivo de corte va adjunto; sólo necesito que la corten." : ""}`
+                  ? `Pieza diseñada con las herramientas de HETNA: ${prellenado.pieza}${prellenado.medidas ? `, ${prellenado.medidas}` : ""}${prellenado.material ? `, en ${prellenado.material}` : ""}.${prellenado.texto ? ` Texto personalizado: «${prellenado.texto}».` : ""}${linea3d(prellenado) ? ` ${linea3d(prellenado)}` : ""}${prellenado.archivos?.length || prellenado.archivo ? " El archivo de corte va adjunto; sólo necesito que la corten." : ""}`
                   : descripcionInicial
                   ? `Busco: ${descripcionInicial.slice(0, 200)}. `
                   : undefined
@@ -974,6 +1022,11 @@ export default function FormSolicitudTaller({
           <span className={NUM}>4</span> <T>Entrega y contacto</T>
         </legend>
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          {/* Ronda 13 (Marisol): el nombre va primero y marcado como obligatorio */}
+          <div>
+            <label className={ETIQUETA} htmlFor="nombre"><T>Tu nombre *</T></label>
+            <input id="nombre" name="nombre" required className={CAMPO} autoComplete="name" />
+          </div>
           <div>
             <label className={ETIQUETA} htmlFor="cp"><T>Código postal de entrega</T></label>
             <input id="cp" name="cp" className={CAMPO} inputMode="numeric" placeholder="5 dígitos" value={cp} onChange={(e) => cambiarCp(e.target.value)} autoComplete="postal-code" />
@@ -1005,10 +1058,6 @@ export default function FormSolicitudTaller({
             </select>
           </div>
           <div>
-            <label className={ETIQUETA} htmlFor="nombre"><T>Tu nombre</T></label>
-            <input id="nombre" name="nombre" className={CAMPO} autoComplete="name" />
-          </div>
-          <div>
             <label className={ETIQUETA} htmlFor="empresa"><T>Empresa (opcional)</T></label>
             <input id="empresa" name="empresa" className={CAMPO} autoComplete="organization" />
           </div>
@@ -1019,7 +1068,7 @@ export default function FormSolicitudTaller({
           </div>
           <div>
             <label className={ETIQUETA} htmlFor="whatsapp"><T>WhatsApp</T></label>
-            <input id="whatsapp" name="whatsapp" type="tel" className={CAMPO} autoComplete="tel" placeholder="10 dígitos" />
+            <input id="whatsapp" name="whatsapp" type="tel" className={CAMPO} autoComplete="tel" placeholder={enEua ? "+1 10 digits" : "10 dígitos"} defaultValue={enEua ? "+1 " : undefined} />
             <span className="mt-1 block text-xs text-[#6B675C]"><T>Para avisarte más rápido si falta algún dato.</T></span>
           </div>
           {taller && (
@@ -1054,24 +1103,24 @@ export default function FormSolicitudTaller({
                     <label className={ETIQUETA} htmlFor="razon_social"><T>Razón social *</T></label>
                     <input id="razon_social" name="razon_social" required className={CAMPO} maxLength={160} autoComplete="organization" />
                   </div>
-                  {/* CFDI 4.0 (ronda 9, Raúl): régimen, uso y CP fiscal, opcionales */}
+                  {/* CFDI 4.0: régimen, uso y CP fiscal son obligatorios (ronda 13, Luis y Raúl) */}
                   <div>
-                    <label className={ETIQUETA} htmlFor="regimen_fiscal"><T>Régimen fiscal (opcional)</T></label>
-                    <select id="regimen_fiscal" name="regimen_fiscal" className={CAMPO} defaultValue="">
+                    <label className={ETIQUETA} htmlFor="regimen_fiscal"><T>Régimen fiscal *</T></label>
+                    <select id="regimen_fiscal" name="regimen_fiscal" required className={CAMPO} defaultValue="">
                       <option value=""><T>Selecciona</T></option>
                       {REGIMENES_FISCALES.map((r) => <option key={r} value={r}>{r}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label className={ETIQUETA} htmlFor="uso_cfdi"><T>Uso de CFDI (opcional)</T></label>
-                    <select id="uso_cfdi" name="uso_cfdi" className={CAMPO} defaultValue="">
+                    <label className={ETIQUETA} htmlFor="uso_cfdi"><T>Uso de CFDI *</T></label>
+                    <select id="uso_cfdi" name="uso_cfdi" required className={CAMPO} defaultValue="">
                       <option value=""><T>Selecciona</T></option>
                       {USOS_CFDI.map((u) => <option key={u} value={u}>{u}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label className={ETIQUETA} htmlFor="cp_fiscal"><T>CP fiscal (opcional)</T></label>
-                    <input id="cp_fiscal" name="cp_fiscal" className={CAMPO} inputMode="numeric" maxLength={5} autoComplete="off" placeholder="5 dígitos" />
+                    <label className={ETIQUETA} htmlFor="cp_fiscal"><T>CP fiscal *</T></label>
+                    <input id="cp_fiscal" name="cp_fiscal" required pattern="[0-9]{5}" className={CAMPO} inputMode="numeric" maxLength={5} autoComplete="off" placeholder="5 dígitos" />
                   </div>
                 </div>
               )}
@@ -1131,7 +1180,7 @@ export default function FormSolicitudTaller({
         {taller ? (
           <><T>{nombreTaller || "este taller"}</T>{abiertaOtros ? <T> y a otros talleres verificados de la red</T> : null}.</>
         ) : (
-          <><T>los talleres verificados de la red que hacen este trabajo</T>{estadoMx ? <>, <T>primero los de</T> <T>{estadoMx}</T></> : null}. <T>Si no hay taller en tu zona, HETNA puede fabricarlo y enviártelo.</T></>
+          <><T>los talleres verificados de la red que hacen este trabajo</T>{enEua ? <>. The shops are in Mexico; shipping to the US is confirmed in the proposal</> : <>{estadoMx ? <>, <T>primero los de</T> <T>{estadoMx}</T></> : null}. <T>Si no hay taller en tu zona, HETNA puede fabricarlo y enviártelo.</T></>}</>
         )}
       </p>
       <div className="flex flex-wrap items-center gap-3">

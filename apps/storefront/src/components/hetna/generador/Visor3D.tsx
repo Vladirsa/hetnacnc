@@ -9,6 +9,9 @@ import { useCallback, useEffect, useRef, useState } from "react"
 export function Visor3D({ children, alto = "h-[440px] lg:h-[600px]", oscuro = false }: { children: React.ReactNode; alto?: string; oscuro?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const [completa, setCompleta] = useState(false)
+  // En el celular, el visor ocupa casi toda la pantalla y atrapaba el dedo: la página no bajaba
+  // (ronda 13, Mariana). Hasta tocar «Girar el modelo», una capa deja pasar el scroll.
+  const [girando, setGirando] = useState(false)
 
   useEffect(() => {
     const onCambio = () => setCompleta(document.fullscreenElement === ref.current)
@@ -26,6 +29,26 @@ export function Visor3D({ children, alto = "h-[440px] lg:h-[600px]", oscuro = fa
   return (
     <div ref={ref} className={`relative w-full ${oscuro ? "bg-[#0F151E]" : "bg-[#F7F3EE]"} ${completa ? "h-screen" : alto} [&>div:first-child]:h-full`}>
       {children}
+      {!completa && !girando && (
+        <div className="absolute inset-0 z-[5] touch-pan-y [@media(pointer:fine)]:hidden">
+          <button
+            type="button"
+            onClick={() => setGirando(true)}
+            className="absolute bottom-10 left-1/2 -translate-x-1/2 rounded-full bg-[#142033]/85 px-4 py-2.5 text-[13px] font-semibold text-white"
+          >
+            <T>Tocar para girar el modelo</T>
+          </button>
+        </div>
+      )}
+      {!completa && girando && (
+        <button
+          type="button"
+          onClick={() => setGirando(false)}
+          className="absolute top-2 left-2 z-10 rounded-[8px] bg-[#142033]/85 px-3 py-1.5 text-[12.5px] font-semibold text-white [@media(pointer:fine)]:hidden"
+        >
+          <T>Listo, volver a bajar</T>
+        </button>
+      )}
       <button
         type="button"
         onClick={alternar}

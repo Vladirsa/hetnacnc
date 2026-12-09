@@ -3,6 +3,7 @@ export const EN_R5_F: Record<string, string> = {
   // Cotizador (landing y vista sin cuenta de herramientas)
   "Ya tengo cuenta: abrir la app": "I have an account: open the app",
   "Solo en tu cotización de muestra": "Only in your sample quote",
+  "Sí en la demo; en tu cuenta, sólo en la cotización de muestra": "Yes in the demo; in your account, only in the sample quote",
   "Vista previa sin cuenta.": "Preview without an account.",
   "Prueba todo lo que quieras; para descargar el archivo crea tu cuenta gratis.": "Try everything you want; to download the file, create your free account.",
   "Crea tu cuenta gratis para descargar": "Create your free account to download",

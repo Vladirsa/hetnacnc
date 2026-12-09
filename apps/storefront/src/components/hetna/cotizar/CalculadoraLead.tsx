@@ -308,8 +308,11 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
     const nombres = acabados.filter((a) => elegidos.includes(a.clave)).map((a) => a.nombre)
     // Ronda 12 (Raúl/Luis): desde router-cnc se perdían el estimado y la complejidad, y llegaba como "Corte CNC"
     const complejidadTexto = servicio === "impresion_3d" ? "" : `Complejidad: ${complejidad === "calado" ? "calado / mucho detalle" : complejidad}.`
-    const estimadoTexto = vivo ? `Estimado HETNA de referencia: ${formatoMXN(vivo.total)} MXN con IVA.` : ""
-    const nota = [nombres.length ? `Acabados: ${nombres.join(", ")}.` : "", complejidadTexto, estimadoTexto, conFactura ? "Necesito factura (CFDI)." : ""].filter(Boolean).join(" ")
+    // Ronda 13 (Fernando): el comentario empezaba con texto interno. Ahora describe la
+    // pieza y la referencia va al final, marcada como lo que vio el cliente.
+    const piezaTexto = `${pieza}${c?.medidas ? ` de ${c.medidas}` : ""}${c?.material ? ` en ${c.material}` : ""}.`
+    const estimadoTexto = vivo ? `Precio de referencia que vio el cliente en HETNA: ${formatoMXN(vivo.total)} MXN con IVA (no es tu cotización).` : ""
+    const nota = [piezaTexto, nombres.length ? `Acabados: ${nombres.join(", ")}.` : "", complejidadTexto, conFactura ? "Necesito factura (CFDI)." : "", estimadoTexto].filter(Boolean).join(" ")
     if (nota) q.set("nota", nota)
     if (servicioSolicitud) q.set("servicio", servicioSolicitud)
     if (c?.medidas) q.set("medidas", c.medidas)
@@ -327,6 +330,10 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
           {formatoMXN(estado.min)} – {formatoMXN(estado.max)}
         </p>
         <PrecioUsd mxn={estado.min} hasta={estado.max} />
+        {servicio === "impresion_3d" && (
+          // Ronda 13 (Paola): una esfera en espiral de pocos gramos salía como bloque lleno
+          <p className="m-0 rounded-[10px] bg-[#FFF4EA] px-3 py-2 text-[13px] text-[#5A3A12]"><T>Calculado como pieza sólida con el relleno indicado. Si tu pieza es hueca o en modo espiral (como los adornos del generador), cuesta menos: el taller la cotiza con su peso real.</T></p>
+        )}
         <p className="m-0 text-[13px] text-[#6B6A63]">
           <T>Precio aproximado. Te mandamos este estimado a tu correo también.</T>
         </p>

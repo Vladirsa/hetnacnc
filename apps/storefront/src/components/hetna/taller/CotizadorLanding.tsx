@@ -318,47 +318,75 @@ function Estado({ estado }: { estado: EstadoFuncion }) {
   )
 }
 
-/** Comparativa completa, de la misma fuente que las tarjetas. */
+/** Comparativa completa, de la misma fuente que las tarjetas.
+ * Ronda 13: en celular se comparan 2 planes a la vez (antes había que deslizar
+ * una tabla de 640px) y lo "Próximamente" va en su propio grupo, al final. */
 function TablaPlanes() {
+  const [ver, setVer] = useState<[number, number]>([0, 1])
+  const elegir = (lado: 0 | 1, i: number) => setVer((v) => (lado === 0 ? [i, v[1] === i ? v[0] : v[1]] : [v[0] === i ? v[1] : v[0], i]))
+  const col = (i: number) => (ver.includes(i) ? "" : "hidden sm:table-cell")
+  const disponibles = FUNCIONES_PLANES.filter((f) => f.estado !== "proximamente")
+  const proximas = FUNCIONES_PLANES.filter((f) => f.estado === "proximamente")
+  const fila = (f: (typeof FUNCIONES_PLANES)[number]) => (
+    <tr key={f.nombre} className="border-b border-[#F1EFE9] align-top">
+      <th scope="row" className="py-2 pr-3 text-left font-normal text-[#1B1B18] sm:min-w-[150px] sm:max-w-[220px]">
+        {f.nombre} <Estado estado={f.estado} />
+      </th>
+      {f.planes.map((c, i) => (
+        <td key={i} className={`px-2 py-2 text-center ${col(i)}`}>
+          {c === false ? (
+            <span className="text-[#B5B2A8]" title="No incluido en este plan" aria-label="No incluido en este plan">—</span>
+          ) : c === true ? (
+            <span className={f.estado === "proximamente" ? "text-[#9A978C]" : "text-[#16794F]"} aria-label={f.estado === "proximamente" ? "Próximamente" : "Incluido"}><Tr>{f.estado === "proximamente" ? "○" : "✓"}</Tr></span>
+          ) : (
+            <span className={f.estado === "proximamente" ? "text-[#6B6A63]" : "text-[#1B1B18]"}>{c}</span>
+          )}
+        </td>
+      ))}
+    </tr>
+  )
   return (
     <details className="group rounded-[14px] border border-[#E7E4DC] bg-white">
       <summary className="cursor-pointer list-none px-5 py-4 text-[15px] font-bold text-[#1B1B18] min-h-[44px]">
         <T>Comparar todos los planes</T> <span className="text-[#C2560A] group-open:hidden">+</span><span className="hidden text-[#C2560A] group-open:inline">−</span>
       </summary>
-      <p className="m-0 px-5 pb-2 text-[12px] text-[#9A978C] sm:hidden"><T>Desliza la tabla para ver todos los planes →</T></p>
-      <div className="relative isolate overflow-x-auto px-2 pb-4 sm:px-5">
-        <table className="w-full min-w-[640px] border-collapse text-[13.5px]">
+      <div className="flex flex-col gap-2 px-5 pb-3 sm:hidden" data-testid="comparar-dos-planes">
+        <p className="m-0 text-[12.5px] text-[#6B6A63]"><T>Elige 2 planes para compararlos:</T></p>
+        {([0, 1] as const).map((lado) => (
+          <div key={lado} className="flex flex-wrap gap-1.5">
+            {PLANES_APP.map((p, i) => (
+              <button key={p.clave} type="button" onClick={() => elegir(lado, i)} aria-pressed={ver[lado] === i}
+                className={`min-h-[36px] rounded-full border px-3 text-[13px] font-semibold ${ver[lado] === i ? "border-[#142033] bg-[#142033] text-white" : "border-[#E7E4DC] text-[#1B1B18]"}`}>
+                {p.nombre}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="px-2 pb-4 sm:overflow-x-auto sm:px-5">
+        <table className="w-full border-collapse text-[13.5px] sm:min-w-[640px]">
           <thead>
             <tr className="border-b border-[#E7E4DC] text-left">
-              <th scope="col" className="sticky left-0 z-[1] bg-white bg-clip-padding py-2 pr-3 font-semibold text-[#6B6A63] shadow-[-24px_0_0_#fff,1px_0_0_#E7E4DC]"><T>Función</T></th>
-              {PLANES_APP.map((p) => (
-                <th key={p.clave} scope="col" className="px-2 py-2 text-center font-bold text-[#1B1B18]">
+              <th scope="col" className="py-2 pr-3 font-semibold text-[#6B6A63]"><T>Función</T></th>
+              {PLANES_APP.map((p, i) => (
+                <th key={p.clave} scope="col" className={`px-2 py-2 text-center font-bold text-[#1B1B18] ${col(i)}`}>
                   {p.nombre}
                   <span className="block text-[12px] font-normal text-[#6B6A63]">{p.precio}</span>
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody>
-            {FUNCIONES_PLANES.map((f) => (
-              <tr key={f.nombre} className="border-b border-[#F1EFE9] align-top">
-                <th scope="row" className="sticky left-0 z-[1] bg-white bg-clip-padding min-w-[150px] max-w-[190px] py-2 pr-3 text-left font-normal text-[#1B1B18] shadow-[-24px_0_0_#fff,1px_0_0_#E7E4DC]">
-                  {f.nombre} <Estado estado={f.estado} />
+          <tbody>{disponibles.map(fila)}</tbody>
+          {proximas.length > 0 && (
+            <tbody data-testid="grupo-proximamente">
+              <tr>
+                <th scope="colgroup" colSpan={5} className="pt-4 pb-1 text-left text-[12px] font-bold uppercase tracking-wide text-[#6B6A63]">
+                  <T>Próximamente: anunciadas, todavía no incluidas</T>
                 </th>
-                {f.planes.map((c, i) => (
-                  <td key={i} className="px-2 py-2 text-center">
-                    {c === false ? (
-                      <span className="text-[#B5B2A8]" title="No incluido en este plan" aria-label="No incluido en este plan">—</span>
-                    ) : c === true ? (
-                      <span className={f.estado === "proximamente" ? "text-[#9A978C]" : "text-[#16794F]"} aria-label={f.estado === "proximamente" ? "Próximamente" : "Incluido"}><Tr>{f.estado === "proximamente" ? "○" : "✓"}</Tr></span>
-                    ) : (
-                      <span className={f.estado === "proximamente" ? "text-[#6B6A63]" : "text-[#1B1B18]"}>{c}</span>
-                    )}
-                  </td>
-                ))}
               </tr>
-            ))}
-          </tbody>
+              {proximas.map(fila)}
+            </tbody>
+          )}
         </table>
         <p className="m-0 mt-3 text-[12.5px] text-[#6B6A63]">
           <T>✓ Disponible ·</T> <span className="rounded-full bg-[#E6EEFB] px-1.5 text-[#1D4E9E]"><T>Beta</T></span> <T>funciona, todavía en pruebas ·</T><Tr>{" "}</Tr>

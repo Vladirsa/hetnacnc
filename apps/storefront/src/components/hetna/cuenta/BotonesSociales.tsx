@@ -4,7 +4,7 @@
 // Sólo salen las redes que el servidor tiene configuradas (/api/auth/social).
 // Son ligas normales a /api/auth/social/<red>: el viaje a la red no pasa por un formulario.
 import { useEffect, useState } from "react"
-import { useSearchParams } from "next/navigation"
+import { useParams, useSearchParams } from "next/navigation"
 
 import { NOMBRE_RED, type RedSocial, esRedSocial } from "@/lib/auth/social"
 
@@ -32,6 +32,7 @@ const ICONO: Record<RedSocial, React.ReactNode> = {
 export function BotonesSociales({ destino }: { destino: string }) {
   const [redes, setRedes] = useState<RedSocial[]>([])
   const aviso = useSearchParams().get("social")
+  const en = String((useParams() as { locale?: string })?.locale || "").toLowerCase().startsWith("us")
 
   useEffect(() => {
     let vivo = true
@@ -62,12 +63,12 @@ export function BotonesSociales({ destino }: { destino: string }) {
                 className="flex h-11 items-center justify-center gap-3 rounded-[10px] border border-[#D9D6CE] bg-white text-[14.5px] font-semibold text-[#1B1B18] hover:bg-[#F6F5F1]"
               >
                 {ICONO[red]}
-                Continuar con {NOMBRE_RED[red]}
+                {en ? "Continue with" : "Continuar con"} {NOMBRE_RED[red]}
               </a>
             ))}
           </div>
           <div className="my-4 flex items-center gap-3 text-[12.5px] text-[#7A776E]">
-            <span className="h-px flex-1 bg-[#E7E4DC]" />o con tu correo<span className="h-px flex-1 bg-[#E7E4DC]" />
+            <span className="h-px flex-1 bg-[#E7E4DC]" />{en ? "or with your email" : "o con tu correo"}<span className="h-px flex-1 bg-[#E7E4DC]" />
           </div>
         </>
       )}

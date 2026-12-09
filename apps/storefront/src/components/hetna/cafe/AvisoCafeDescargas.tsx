@@ -115,7 +115,7 @@ export function AvisoCafeDescargas({ origen = "herramienta", sinMenu = false }: 
     <div
       role="status"
       aria-live="polite"
-      className="fixed left-1/2 top-20 z-[70] -translate-x-1/2 rounded-full bg-emerald-600 px-4 py-2 text-[14px] font-semibold text-white shadow-lg"
+      className="pointer-events-none fixed left-1/2 bottom-[calc(80px+env(safe-area-inset-bottom))] z-[70] max-w-[calc(100vw-24px)] -translate-x-1/2 truncate rounded-full bg-emerald-600 px-3 py-1.5 text-[13px] font-semibold text-white shadow-lg md:bottom-6"
     >
       ✓ {aviso}
     </div>

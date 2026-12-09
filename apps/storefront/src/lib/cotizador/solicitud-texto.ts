@@ -97,6 +97,8 @@ const FRASES_EN: [RegExp, Reemplazo][] = [
   [/ Letrero con iluminación LED \(tira por el contorno, fuente y armado\)\./g, " Illuminated LED sign (strip along the outline, power supply and assembly)."],
   [/Medidas: /g, "Dimensions: "],
   [/Estimado HETNA de referencia: /g, "HETNA reference estimate: "],
+  [/Precio de referencia que vio el cliente en HETNA: /g, "Reference price the customer saw on HETNA: "],
+  [/ \(no es tu cotización\)\./g, " (not your quote)."],
   [/ MXN en total, sin IVA \(/g, " MXN total, before VAT ("],
   [/ por pieza sin IVA\)/g, " per part before VAT)"],
   [/El archivo va adjunto\./g, "The file is attached."],
