@@ -63,7 +63,9 @@ export const CartItemsProducts = ({
         // La clave del taller. En piezas de CNC es con lo que el cliente compara
         // contra su lista o su plano, así que va visible y no escondida en las
         // opciones.
-        const sku = product.variant_sku || product.variant?.sku || ""
+        // Ronda 17: la clave interna confundía (se leía como código raro); ya
+        // no se enseña. La foto es la de la variante elegida (su color) si la hay.
+        const foto = (product.variant as any)?.thumbnail || (product.variant as any)?.images?.[0]?.url || product.thumbnail
 
         const seleccionado = seleccion ? seleccion.estaSeleccionado(product.id) : true
 
@@ -94,9 +96,9 @@ export const CartItemsProducts = ({
                 className="flex h-[88px] w-[88px] items-center justify-center overflow-hidden rounded-[10px] border border-[#EDEAE2] bg-[#FAF9F6] sm:h-[104px] sm:w-[104px]"
                 data-testid="cart-item-image"
               >
-                {product.thumbnail ? (
+                {foto ? (
                   <Image
-                    src={decodeURIComponent(product.thumbnail)}
+                    src={decodeURIComponent(foto)}
                     alt={product.product_title || "Producto"}
                     width={104}
                     height={104}
@@ -144,11 +146,6 @@ export const CartItemsProducts = ({
                 </div>
               </div>
 
-              {sku && (
-                <p className="mt-0.5 text-[12px] text-[#8A8780]" data-testid="cart-item-sku">
-                  {sku}
-                </p>
-              )}
 
               {options.length > 0 && (
                 <div

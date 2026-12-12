@@ -39,6 +39,9 @@ export type Vendedor = {
   ofertaId?: string
   precio?: number | null
   precioLista?: number | null
+  // Ronda 17: si las variantes cuestan distinto, el precio más bajo («Desde»)
+  precioMin?: number | null
+  variosPrecios?: boolean
   moneda?: string
   existencias?: number
   // Monto del carrito a partir del cual este taller manda gratis, si lo tiene
@@ -111,7 +114,14 @@ export const vendedoresPorProducto = async (
       talleresPorProducto.set(id, talleres)
       const campeonaSeller = campeona.seller as { name?: string; handle?: string } | undefined
 
+      const montoEsta = getOfferAmount(oferta)
+      const minPrevio = previo?.precioMin ?? null
+      const precioMin = montoEsta === null ? minPrevio : minPrevio === null ? montoEsta : Math.min(minPrevio, montoEsta)
+      const variosPrecios = !!previo && (previo.variosPrecios || (montoEsta !== null && minPrevio !== null && montoEsta !== minPrevio))
+
       mapa.set(id, {
+        precioMin,
+        variosPrecios,
         // El nombre que se enseña es el del taller de la oferta ganadora
         nombre: campeonaSeller?.name || (previo ? previo.nombre : nombre),
         handle: campeonaSeller?.handle || (previo ? previo.handle : handle),
@@ -167,7 +177,10 @@ export default function TarjetaProducto({
   const moneda = vendedor?.moneda || "mxn"
   // Los archivos gratis no llevan oferta ni carrito: se bajan desde la ficha.
   const esGratis = (product.metadata as Record<string, unknown> | null)?.archivo_gratis === true
-  const precioOferta = esGratis ? null : (vendedor?.precio ?? null)
+  // Con variantes de distinto precio se enseña el más bajo con «Desde», para no
+  // chocar con la ficha (ronda 17: tarjeta $850, ficha $450).
+  const desde = !esGratis && !!vendedor?.variosPrecios && typeof vendedor?.precioMin === "number"
+  const precioOferta = esGratis ? null : desde ? (vendedor!.precioMin as number) : (vendedor?.precio ?? null)
   const precio = esGratis
     ? "Gratis con cuenta"
     : precioOferta !== null
@@ -176,7 +189,7 @@ export default function TarjetaProducto({
         precioPaqueteCreditos(product as never)
 
   const lista = vendedor?.precioLista ?? null
-  const hayDescuento = precioOferta !== null && lista !== null && lista > precioOferta
+  const hayDescuento = !desde && precioOferta !== null && lista !== null && lista > precioOferta
   const porcentaje = hayDescuento
     ? Math.round(((lista! - precioOferta!) / lista!) * 100)
     : 0
@@ -299,7 +312,7 @@ export default function TarjetaProducto({
           )}
 
           <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
-            <span className="text-[18px] font-extrabold tracking-[-0.01em] text-[#142033]">{precio}</span>
+            <span className="text-[18px] font-extrabold tracking-[-0.01em] text-[#142033]">{desde && <span className="text-[13px] font-semibold text-[#6B6A63]"><TS>Desde</TS> </span>}{precio}</span>
             {hayDescuento && (
               <span className="text-[12px] text-[#8A8780] line-through">
                 {convertToLocale({ amount: lista as number, currency_code: moneda })}

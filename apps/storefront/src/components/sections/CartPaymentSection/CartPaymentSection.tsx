@@ -162,6 +162,17 @@ const CartPaymentSection = ({
 
   const listoPago = sesionAlDia && enviosCompletos;
 
+  // Ronda 17 (Sofía, Mariana, Héctor, Beto): la barra fija se calculaba sólo en
+  // el servidor y seguía en «Elegir forma de pago». Se avisa aquí, en el
+  // cliente, y la dirección pasa a step=payment sin recargar.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('hetna:pago-listo', { detail: !!listoPago }));
+    if (listoPago && searchParams.get('step') !== 'payment') {
+      window.history.replaceState(null, '', pathname + '?' + createQueryString('step', 'payment'));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listoPago]);
+
   return (
     <section id="pago" className="scroll-mt-4 rounded-[16px] border border-[#E7E4DC] bg-white p-4 sm:p-5" data-testid="checkout-step-payment">
       <h2 className="mb-3 flex items-center gap-2.5 text-[17px] font-bold text-[#142033]">
@@ -209,13 +220,13 @@ const CartPaymentSection = ({
       ) : listoPago ? (
         <p className="mt-3 text-[13px] font-medium text-[#17803F]" data-testid="payment-details-summary">
           ✓{' '}
-          {isMercadoPagoFunc(selectedPaymentMethod)
-            ? 'Listo: al realizar el pedido pagas en Mercado Pago.'
+          <T>{isMercadoPagoFunc(selectedPaymentMethod)
+            ? 'Listo: toca «Pagar con Mercado Pago» para terminar.'
             : isPaypalFunc(selectedPaymentMethod)
-              ? 'Listo: al realizar el pedido pagas en PayPal.'
+              ? 'Listo: toca «Pagar con PayPal» para terminar.'
               : isTarjetaFunc(selectedPaymentMethod)
-                ? 'Listo: al realizar el pedido pagas en la página segura de Stripe.'
-                : `Listo: ${paymentInfoMap[selectedPaymentMethod]?.title || 'forma de pago elegida'}.`}
+                ? 'Listo: toca «Pagar con tarjeta» para terminar en la página segura de Stripe.'
+                : `Listo: ${paymentInfoMap[selectedPaymentMethod]?.title || 'forma de pago elegida'}.`}</T>
         </p>
       ) : null}
 

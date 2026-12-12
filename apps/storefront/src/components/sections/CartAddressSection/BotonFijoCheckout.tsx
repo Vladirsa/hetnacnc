@@ -1,7 +1,7 @@
 "use client"
 
 import { T } from "@/components/hetna/i18n/Idioma"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 
 export const ID_FORM_DIRECCION = "form-direccion-envio"
 
@@ -23,7 +23,16 @@ export const ID_BARRA_FIJA = "barra-fija-checkout"
 // Ronda 16 (Héctor, Beto, Ana): con la forma de pago ya elegida seguía
 // diciendo «Elegir forma de pago» y sólo bajaba a la sección. Ahora dice
 // «Ir a pagar» y lleva directo al botón que cobra (#pagar).
-export function BotonFijoCheckout({ envioListo, sinEnvios = false, pagoListo = false }: { envioListo: boolean; sinEnvios?: boolean; pagoListo?: boolean }) {
+// Ronda 17: el estado del pago llega también del cliente (evento
+// «hetna:pago-listo» de la sección de pago), sin esperar al servidor.
+export function BotonFijoCheckout({ envioListo, sinEnvios = false, pagoListo: pagoServidor = false }: { envioListo: boolean; sinEnvios?: boolean; pagoListo?: boolean }) {
+  const [pagoListo, setPagoListo] = useState(pagoServidor)
+  useEffect(() => setPagoListo(pagoServidor), [pagoServidor])
+  useEffect(() => {
+    const oir = (e: Event) => setPagoListo(!!(e as CustomEvent).detail)
+    window.addEventListener("hetna:pago-listo", oir)
+    return () => window.removeEventListener("hetna:pago-listo", oir)
+  }, [])
   useEffect(() => {
     const pagar = document.getElementById("pagar")
     const barra = document.getElementById(ID_BARRA_FIJA)

@@ -4,6 +4,7 @@ import { Metadata } from 'next';
 import { Suspense } from 'react';
 
 import { Cart } from '@/components/sections/Cart/Cart'
+import { OcultarAvisoAgregado } from '@/components/hetna/OcultarAvisoAgregado'
 import { retrieveCustomer } from '@/lib/data/customer';
 
 const metadataEs: Metadata = {
@@ -15,6 +16,7 @@ const metadataEs: Metadata = {
 export default function CartPage() {
   return (
     <main className="container grid grid-cols-12 pb-12">
+      <OcultarAvisoAgregado />
       <Suspense
         fallback={
           <div className="col-span-12 py-16 text-center text-[14px] text-[#6B6A63]">
