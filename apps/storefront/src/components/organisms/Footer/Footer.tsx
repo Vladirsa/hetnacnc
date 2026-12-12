@@ -168,7 +168,7 @@ export async function Footer() {
       </div>
       {/* Datos del responsable en todas las páginas (mismos que en Google: nombre,
           dirección y teléfono). Se arman en empresa.ts; el RFC sale cuando se llene. */}
-      <p className="pt-3 text-[11.5px] leading-relaxed text-[#7C8AA3]" data-testid="footer-legal">
+      <p className="pt-3 text-[14px] leading-relaxed text-[#B8C2D3]" data-testid="footer-legal"> {/* Ronda 18 (marisol): letra chica y gris */}
         {lineaLegal()}
       </p>
       <script

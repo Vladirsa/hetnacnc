@@ -105,7 +105,7 @@ export default async function MiniSitioTaller({ params, searchParams }: Props) {
       {/* Portada */}
       <section className="relative">
         <div
-          className="h-40 w-full bg-[#142033] sm:h-64"
+          className={`w-full bg-[#142033] sm:h-64 ${t.banner ? "aspect-[3/1] sm:aspect-auto" : "h-40"}`} /* Ronda 18 (luis): el banner salía recortado a 375 px */
           style={
             t.banner
               ? { backgroundImage: `url(${t.banner})`, backgroundSize: "cover", backgroundPosition: "center" }

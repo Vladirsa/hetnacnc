@@ -10,7 +10,7 @@ const links = {
   about: [
     { label: 'Quiénes somos', path: '/quienes-somos' },
     { label: 'Contacto', path: '/contacto' },
-    { label: 'Blog', path: '/servicios/aprendizaje-cnc' },
+    { label: 'Blog', path: '/foro-cnc/blog' },
     { label: 'Aviso de privacidad', path: '/aviso-de-privacidad' },
     { label: 'Términos y condiciones', path: '/terminos-y-condiciones' },
     // Ronda 17: no estaban en el pie

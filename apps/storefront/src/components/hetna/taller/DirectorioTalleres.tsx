@@ -32,7 +32,12 @@ const SINONIMOS: Record<string, string[]> = {
   muebles: ["mueble", "router", "madera", "mdf", "carpinter"],
   placa: ["placa", "grabado", "laser", "metal"],
   pieza: ["pieza", "maquinado", "fresado", "router"],
+  // Ronda 18 (luis): "letrero acrilico LED" daba 0
+  led: ["led", "acrilico", "laser", "letrero"],
+  luminoso: ["luminoso", "acrilico", "laser", "letrero"],
+  senalizacion: ["senal", "acrilico", "laser", "router", "letrero"],
 }
+const VACIAS = new Set(["de", "del", "la", "el", "los", "las", "para", "con", "en", "un", "una", "y", "o", "mi"])
 
 export default function DirectorioTalleres({
   talleres,
@@ -68,7 +73,7 @@ export default function DirectorioTalleres({
     // Ronda 16 (luis): "letrero" daba 0. Sin acentos, palabra por palabra y
     // con sinónimos de producto -> proceso/material que sí vienen en el perfil.
     const sin = (x: string) => x.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
-    const palabras = sin(q.trim()).split(/\s+/).filter((w) => w.length > 1)
+    const palabras = sin(q.trim()).split(/\s+/).filter((w) => w.length > 1 && !VACIAS.has(w))
     return talleres.filter((t) => {
       const p = t.perfil
       if (estado && p.estado !== estado) return false
@@ -82,7 +87,8 @@ export default function DirectorioTalleres({
           ...p.maquinas.flatMap((m) => [m.nombre, m.marca, m.controlador, nombreTipoMaquina(m.tipo)]),
         ]
           .join(" "))
-        if (!palabras.every((w) => (SINONIMOS[w] || [w]).some((x) => pajar.includes(x)))) return false
+        // Ronda 18: basta con que coincida alguna palabra de la frase
+        if (!palabras.some((w) => (SINONIMOS[w] || [w]).some((x) => pajar.includes(x)))) return false
       }
       return true
     })

@@ -127,7 +127,7 @@ export default async function CotizarPage({
         <header className="mb-6">
           <p className="text-xs font-bold uppercase tracking-[.2em] text-[#C2560A]"><TS>Publica tu trabajo</TS></p>
           <h1 className="mt-1 text-3xl font-extrabold text-[#142033] sm:text-4xl">
-            <TS>{t ? `Cotiza con ${t.nombre}` : prellenado?.desde === "producto" ? "Fabrica este diseño con un taller" : prellenado?.proceso === "Impresión 3D" ? "Fabrícamelo: elige quién la imprime" : prellenado ? "Fabrícamelo: elige quién la corta" : "Solicita tu trabajo CNC"}</TS>
+            <TS>{t ? `Cotiza con ${t.nombre}` : prellenado?.desde === "producto" ? "Fabrica este diseño con un taller" : prellenado?.proceso === "Impresión 3D" ? "Fabrícamelo: elige quién la imprime" : prellenado ? "Fabrícamelo: elige quién la corta" : "Publica tu trabajo CNC"}</TS>
           </h1>
           <p className="mt-2 max-w-2xl text-[#6B675C]">
             <TS>{t
@@ -192,7 +192,7 @@ export default async function CotizarPage({
               <p className="font-bold text-[#142033]"><TS>📦 ¿Necesitas material o insumos? →</TS></p>
               <p className="mt-1 text-sm text-[#40403A]"><TS>Lámina, MDF, acrílico, fresas o consumibles: los proveedores te cotizan.</TS></p>
             </LocalizedClientLink>
-            <p className="text-sm font-semibold text-[#142033]"><TS>¿Quieres un precio al instante?</TS></p>
+            <p id="precio-al-instante" className="scroll-mt-[140px] text-sm font-semibold text-[#142033]"><TS>¿Quieres un precio al instante? Elige el proceso:</TS></p>
             {CALCULADORAS.map((c) => (
               <LocalizedClientLink
                 key={c.href}

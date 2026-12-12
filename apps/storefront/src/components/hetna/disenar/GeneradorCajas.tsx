@@ -452,7 +452,7 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
       </aside>
 
       {/* Plano de corte: arriba y fijo en el celular */}
-      <section className="sticky top-14 z-10 order-1 flex h-[46vh] flex-col bg-[#0D1015] lg:static lg:order-none lg:h-auto lg:min-h-[60vh] lg:flex-1">
+      <section className="sticky top-14 z-10 order-1 flex h-[34vh] max-h-[300px] flex-col lg:max-h-none bg-[#0D1015] lg:static lg:order-none lg:h-auto lg:min-h-[60vh] lg:flex-1">
         <div className="flex items-center gap-1 border-b border-[#1F2937] bg-[#0F141C] px-2 py-1.5 text-[12.5px] text-[#8A97AB]">
           <div className="mr-auto flex gap-1">
             {(

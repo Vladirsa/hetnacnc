@@ -44,6 +44,9 @@ import { MandarEstimado } from "@/components/hetna/cotizador/MandarEstimado"
 import { PreciosFirmes } from "@/components/hetna/cotizador/PreciosFirmes"
 import { medidaMm } from "@/lib/hetna/pulgadas"
 import { PrecioUsd } from "@/components/hetna/moneda/PrecioUsd"
+import { useTipoCambio } from "@/lib/moneda/useTipoCambio"
+import { soloUsd } from "@/lib/moneda/formato"
+import { useParams } from "next/navigation"
 
 // Precio firme HETNA (5 dic 2026): servicios del cotizador que tienen precio firme
 const SERVICIO_PF: Partial<Record<TipoMaquina, "laser" | "router" | "plasma" | "impresion3d">> = {
@@ -261,7 +264,13 @@ export function CotizadorCliente({ email, nombre, servicioInicial, antesDeEnviar
   const vistaTotal = est?.ok ? precioConExtra(est, ledActivo, cantidad) : null
   const vistaLed = ledActivo ? precioParaMostrar(ledActivo, cantidad) : null
   const cuMaq = rangoMaq ? cuRangoConIva(rangoMaq.min, rangoMaq.max, cantidad) : null
-  const resumenEstimado = vistaTotal
+  // Ronda 18 (Diego): en /us el resumen final sólo traía MXN; ahora va primero en USD.
+  const localeUsd = (useParams() as { locale?: string } | null)?.locale
+  const tcUsd = useTipoCambio(localeUsd)
+  const usdTotal = vistaTotal ? soloUsd(vistaTotal.totalConIva, localeUsd, tcUsd) : null
+  const resumenEstimado = vistaTotal && usdTotal
+    ? `≈ ${usdTotal} USD (${pesos(vistaTotal.totalConIva)} MXN with VAT${ledActivo ? ", LED included" : ""})`
+    : vistaTotal
     ? `≈ ${pesos(vistaTotal.totalConIva)} ${idioma === "en" ? "MXN with VAT" : "MXN con IVA"} (≈ ${pesos(vistaTotal.cuConIva)} ${idioma === "en" ? "each" : "c/u"})${ledActivo ? (idioma === "en" ? ", LED included" : ", con LED") : ""}`
     : undefined
   const textoWhatsApp = est?.ok
@@ -285,7 +294,14 @@ export function CotizadorCliente({ email, nombre, servicioInicial, antesDeEnviar
             <button type="button" onClick={() => entrada.current?.click()} className={`rounded-xl px-4 py-2.5 text-sm hover:bg-[#FDEEE1] ${aMano && !archivo ? "border border-[#E7E4DC] font-semibold text-[#40403A]" : "border-2 border-[#C2560A] font-bold text-[#C2560A]"}`}>
               <Tr>{archivo ? `📄 ${archivo.name}` : "Subir DXF, SVG, STL, OBJ o STEP"}</Tr>
             </button>
-            <button type="button" onClick={() => { setAMano((v) => !v); if (!aMano) setGeo(null) }} className={`rounded-xl border px-3 py-2.5 text-sm font-semibold ${aMano ? "border-[#C2560A] bg-[#FDEEE1] text-[#C2560A]" : "border-[#E7E4DC] text-[#40403A]"}`}>
+            <button type="button" onClick={() => {
+              setAMano((v) => !v)
+              if (!aMano) {
+                setGeo(null)
+                // Ronda 18 (gaby): los campos salían fuera de la vista
+                window.setTimeout(() => { const c = document.getElementById("cc-largo"); c?.scrollIntoView({ behavior: "smooth", block: "center" }); c?.focus({ preventScroll: true }) }, 60)
+              }
+            }} className={`rounded-xl border px-3 py-2.5 text-sm font-semibold ${aMano ? "border-[#C2560A] bg-[#FDEEE1] text-[#C2560A]" : "border-[#E7E4DC] text-[#40403A]"}`}>
               <T>Dar medidas a mano</T>
             </button>
             {leyendo && <span className="text-sm text-[#6B675C]"><T>Leyendo el archivo…</T></span>}

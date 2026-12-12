@@ -291,6 +291,8 @@ export function EstudioTorno() {
 
   // Al calcular llegan los datos y las primeras líneas; el programa completo se pide al descargar
   const [gcode, setGcode] = useState<string | null>(null)
+  // Ronda 18 (irene): el ejemplo elegido no se veía marcado
+  const [ejemploElegido, setEjemploElegido] = useState<number | null>(0)
   const [lineasOcultas, setLineasOcultas] = useState(0)
   const [negado, setNegado] = useState<NegadoCam | null>(null)
   const [bajando, setBajando] = useState(false)
@@ -474,6 +476,7 @@ export function EstudioTorno() {
 
   function cargarEjemplo(i: number) {
     const e = EJEMPLOS[i]
+    setEjemploElegido(i)
     setSegmentos(e.segmentos())
     setStockWidthMm(e.bloque)
     setEstrias({ ...ESTRIAS_INICIALES, ...(e.estrias ?? {}) })
@@ -542,6 +545,9 @@ export function EstudioTorno() {
       setError("No se pudo conectar con el servidor. Intenta de nuevo.")
     } finally {
       setGenerando(false)
+      // Ronda 18 (irene): en el celular el resultado queda arriba del botón y
+      // no se veía; lo llevamos a la vista.
+      window.setTimeout(() => document.getElementById("resultado-torno")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80)
     }
   }
 
@@ -593,7 +599,8 @@ export function EstudioTorno() {
                   key={e.nombre}
                   type="button"
                   onClick={() => cargarEjemplo(i)}
-                  className="rounded-full border border-[#E7E4DC] px-3 py-1 text-[12px] font-semibold text-[#4A4943] hover:border-[#C2560A] hover:text-[#B34D07]"
+                  aria-pressed={ejemploElegido === i}
+                  className={`min-h-[36px] rounded-full border px-3 py-1 text-[12px] font-semibold hover:border-[#C2560A] hover:text-[#B34D07] ${ejemploElegido === i ? "border-[#C2560A] bg-[#FDEEE1] text-[#B34D07]" : "border-[#E7E4DC] text-[#4A4943]"}`}
                 >
                   <Tr>{e.nombre}</Tr>
                 </button>
@@ -755,7 +762,7 @@ export function EstudioTorno() {
         </section>
 
         {(gcode !== null || error || avisos.length > 0) && (
-          <section className={caja}>
+          <section id="resultado-torno" className={`${caja} scroll-mt-[120px]`}>
             <h2 className="text-[17px] font-bold text-[#1B1B18]"><T>Resultado</T></h2>
             {error && (
               <p className="mt-3 rounded-[10px] bg-[#FDECEC] px-3 py-2 text-[14px] text-[#9B1C1C]"><Tr>{error}</Tr></p>
