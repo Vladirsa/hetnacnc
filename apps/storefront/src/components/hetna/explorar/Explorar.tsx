@@ -277,7 +277,7 @@ export function Explorar({
       {query && r.pestana === "todo" && r.totales.talleres > 0 ? (
         <p className="mt-2 text-[14px] text-[#40403A]">
           <LocalizedClientLink href={`${base}${aPestana(sp, "talleres")}`} scroll={false} className="inline-flex min-h-[44px] items-center font-bold text-[#B34D07] underline">
-            <TS>{`Ver también ${r.totales.talleres} ${r.totales.talleres === 1 ? "taller" : "talleres"} que coinciden →`}</TS>
+            <TS>{`Ver también ${r.totales.talleres} ${r.totales.talleres === 1 ? "taller" : "talleres"} ${r.totales.talleres === 1 ? "que coincide" : "que coinciden"} →`}</TS>
           </LocalizedClientLink>
         </p>
       ) : null}
@@ -350,6 +350,10 @@ export function Explorar({
             ))}
             <span className="text-[13px] text-[#6B6A63]" data-testid="explorar-total">
               <strong className="text-[#142033]">{r.total}</strong> <TS>{r.total === 1 ? unidad[0] : unidad[1]}</TS>
+              {/* Ronda 18 (lupita, carmen): «Todo N» incluía talleres sin decirlo */}
+              {r.pestana === "todo" && query && r.totales.talleres > 0 && (
+                <> · <strong className="text-[#142033]">{r.totales.talleres}</strong> <TS>{r.totales.talleres === 1 ? "taller" : "talleres"}</TS></>
+              )}
             </span>
             {r.pestana !== "talleres" && (
               <div className="ml-auto">

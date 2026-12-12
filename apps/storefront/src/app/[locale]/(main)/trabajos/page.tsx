@@ -81,7 +81,7 @@ export default async function TrabajosPage({
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <LocalizedClientLink
-            href="/cotizar"
+            href={servicio ? `/cotizar?servicio=${encodeURIComponent(servicio)}` : "/cotizar"}
             className="rounded-xl bg-[#C2560A] px-6 py-3 font-semibold text-white hover:brightness-110"
           >
             <TS>Publicar mi trabajo gratis</TS>
@@ -175,8 +175,9 @@ export default async function TrabajosPage({
           <p className="mt-1 text-sm text-[#6B675C]">
             <TS>¿Necesitas fabricar algo? Publícalo y los talleres te mandan propuestas en días.</TS>
           </p>
+          {/* Ronda 18 (gaby): el servicio filtrado pasa al formulario */}
           <LocalizedClientLink
-            href="/cotizar"
+            href={servicio ? `/cotizar?servicio=${encodeURIComponent(servicio)}` : "/cotizar"}
             className="mt-4 inline-block rounded-xl bg-[#C2560A] px-6 py-3 font-semibold text-white hover:brightness-110"
           >
             <TS>Publicar mi trabajo</TS>

@@ -57,7 +57,7 @@ export default async function Contacto({ searchParams }: { searchParams: Promise
           </a>
         )}
         <div className={TARJETA}>
-          <p className="text-xs font-bold uppercase tracking-wider text-[#6B675C]"><TS>Horario</TS></p>
+          <p className="text-[13px] font-bold uppercase tracking-wider text-[#4A4943]"><TS>Horario</TS></p>
           <p className="mt-1 font-semibold text-[#142033]"><TS>{EMPRESA.horario}</TS></p>
         </div>
         <div className={TARJETA}>
@@ -65,7 +65,7 @@ export default async function Contacto({ searchParams }: { searchParams: Promise
           <p className="mt-1 font-semibold text-[#142033]">{EMPRESA.domicilioCompleto || ubicacionEmpresa()}</p>
           <p className="text-sm text-[#6B675C]"><TS>Envíos a toda la República Mexicana</TS></p>
           {EMPRESA.razonSocial && (
-            <p className="mt-2 text-sm text-[#6B675C]">
+            <p className="mt-2 text-[15px] text-[#40403A]">
               <TS>Razón social:</TS> {EMPRESA.razonSocial}
               {EMPRESA.rfc ? <> — RFC {EMPRESA.rfc}</> : null}
             </p>

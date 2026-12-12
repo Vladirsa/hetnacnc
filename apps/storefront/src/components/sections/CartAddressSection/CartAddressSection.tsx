@@ -119,7 +119,7 @@ const DatosDigital = ({
       ) : (listo || manual) && cart?.email ? (
         <div className="text-[14px] leading-relaxed text-[#4A4943]">
           <p className="font-semibold text-[#1B1B18]">{nombreActual}</p>
-          <p className="text-[#6B6A63]">{cart?.email}</p>
+          <p className="break-all text-[#6B6A63]">{cart?.email}</p>
           <p className="mt-1 text-[#17633A]"><T>Entrega digital: descarga inmediata tras el pago y copia por correo.</T></p>
         </div>
       ) : (
@@ -171,6 +171,16 @@ const DireccionFisica = ({
     }
   }, [paso, hayDireccion, pathname, router])
 
+  // Ronda 18 (Mariana): «Continuar al envío» no avanzaba. Se cambiaba de paso
+  // antes de que la dirección quedara guardada y la página volvía a abrir el
+  // formulario. Ahora se avanza cuando el guardado responde.
+  useEffect(() => {
+    if (typeof message !== "string" || !message.startsWith("success")) return
+    router.replace(`${pathname}?step=delivery`)
+    router.refresh()
+    setTimeout(() => document.getElementById("envio")?.scrollIntoView({ behavior: "smooth", block: "start" }), 600)
+  }, [message, pathname, router])
+
   return (
     <PasoCheckout
       numero={0}
@@ -187,11 +197,7 @@ const DireccionFisica = ({
       {abierto ? (
         <form
           id={ID_FORM_DIRECCION}
-          action={async (data) => {
-            await formAction(data)
-            router.replace(`${pathname}?step=delivery`)
-            router.refresh()
-          }}
+          action={formAction}
         >
           <ShippingAddress
             customer={customer}
@@ -206,7 +212,7 @@ const DireccionFisica = ({
             {hayDireccion ? "Guardar y continuar" : "Continuar al envío"}
           </Button>
           <ErrorMessage
-            error={message !== "success" && message}
+            error={typeof message === "string" && !message.startsWith("success") ? message : null}
             data-testid="address-error-message"
           />
         </form>
@@ -222,7 +228,7 @@ const DireccionFisica = ({
             {direccion!.city}, {direccion!.province || ""}{" "}
             {direccion!.country_code?.toUpperCase()}
           </p>
-          {cart?.email && <p className="text-[#6B6A63]">{cart.email}</p>}
+          {cart?.email && <p className="break-all text-[#6B6A63]">{cart.email}</p>}
         </div>
       ) : (
         <p className="text-[14px] text-[#6B6A63]"><T>Cargando tu dirección…</T></p>

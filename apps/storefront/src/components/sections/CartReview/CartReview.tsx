@@ -1,5 +1,7 @@
 "use client"
 
+import { useEffect, useState } from "react"
+
 import { T } from "@/components/hetna/i18n/Idioma"
 import Image from "next/image"
 
@@ -207,6 +209,15 @@ export const ResumenCompra = ({ cart, soloDigital = false, sinMiniaturas = false
 /** Pagar: total y botón (o lo que falta para poder pagar). */
 export const PagarCompra = ({ cart, conPaypal = false, soloDigital = false, talleres = 0 }: { cart: any; conPaypal?: boolean; soloDigital?: boolean; talleres?: number }) => {
   const d = datosDe(cart, soloDigital, talleres)
+  // Ronda 18 (Sofía): con Mercado Pago ya marcado seguía «Elige tu forma de
+  // pago» hasta que el servidor respondía. La forma de pago avisa al elegir.
+  const [metodo, setMetodo] = useState("")
+  useEffect(() => {
+    const oir = (e: Event) => setMetodo(String((e as CustomEvent).detail || ""))
+    window.addEventListener("hetna:metodo-elegido", oir)
+    return () => window.removeEventListener("hetna:metodo-elegido", oir)
+  }, [])
+  const falta = d.falta.map((f) => (f.paso === "payment" && metodo && f.texto === "Elige tu forma de pago" ? { ...f, texto: "Preparando tu pago…" } : f))
   return (
     <div className="flex flex-col gap-4">
       <section className="rounded-[16px] border border-[#E7E4DC] bg-white p-4 sm:p-5" aria-label="Pagar">
@@ -220,9 +231,9 @@ export const PagarCompra = ({ cart, conPaypal = false, soloDigital = false, tall
           ) : (
             // Se nombra lo que falta, no "completa los pasos"
             <div className="rounded-[10px] border border-[#E7E4DC] bg-[#F7F6F2] px-3 py-2.5">
-              <p className="text-[13px] font-semibold text-[#44433D]">{d.falta.length === 1 ? "Para pagar, sólo falta:" : "Para pagar, sólo falta:"}</p>
+              <p className="text-[13px] font-semibold text-[#44433D]"><T>{falta.length === 1 ? "Para pagar, solo falta:" : "Para pagar, falta:"}</T></p>
               <ul className="mt-1 flex flex-col gap-1">
-                {d.falta.map((f) => (
+                {falta.map((f) => (
                   <li key={f.paso}>
                     {/* Ancla en la misma página: el enlace a ?step= recargaba y subía hasta la dirección (ronda 15, Beto, Héctor, Lupita) */}
                     <a href={f.paso === "payment" ? "#pago" : f.paso === "delivery" ? "#envio" : "#checkout-steps"} className="inline-block min-h-[32px] py-1 text-[13px] font-medium text-[#C2560A] underline">
@@ -242,8 +253,10 @@ export const PagarCompra = ({ cart, conPaypal = false, soloDigital = false, tall
             <LocalizedClientLink href="/devoluciones" className="underline">
               <T>política de devoluciones</T>
             </LocalizedClientLink>
-            <T>. El vendedor recibe tu pago cuando confirmas que te llegó bien; si algo llega dañado, incompleto o distinto, repórtalo en
-            48 horas con fotos.</T>
+            {/* Ronda 18 (Sofía): en compras sin envío (archivos o servicios) hablaba de paquetes dañados */}
+            {soloDigital
+              ? <T>. El vendedor recibe tu pago cuando confirmas que recibiste lo que compraste; si no es lo publicado, repórtalo en 48 horas.</T>
+              : <T>. El vendedor recibe tu pago cuando confirmas que te llegó bien; si algo llega dañado, incompleto o distinto, repórtalo en 48 horas con fotos.</T>}
           </p>
         </div>
       </section>

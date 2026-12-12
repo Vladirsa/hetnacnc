@@ -362,7 +362,9 @@ export const ProductDetailsHeader = ({
       !!unico &&
       ofertaDe(unico) === winnerOffer?.id &&
       Number(unico.quantity) === cantidadValida
-    router.push(`/${locale}/${esEste ? "checkout" : "cart"}`)
+    // Ronda 18 (Diego): con un archivo, el checkout sin sesión salía en blanco
+    // y saltaba a «Entrar» sin decir por qué. El carrito lo explica antes.
+    router.push(`/${locale}/${esEste && !descarga ? "checkout" : "cart"}`)
   }
 
   return (
@@ -399,7 +401,7 @@ export const ProductDetailsHeader = ({
               esCreditos
                 ? { t: "Se acreditan al pagar", ok: true }
                 : universal.tipo === "digital"
-                ? { t: "Descarga inmediata", ok: true }
+                ? { t: "Descarga al pagar, con tu cuenta gratis", ok: true }
                 : universal.tipo === "servicio"
                   ? { t: "Se entrega en línea", ok: true }
                   : !hayOferta

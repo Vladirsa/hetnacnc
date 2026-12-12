@@ -78,7 +78,7 @@ const PREGUNTAS: Pregunta[] = [
   },
   {
     id: "creditos",
-    p: "¿Cuánto cuesta un crédito?",
+    p: "¿Cuánto cuesta un crédito de diseño?",
     r: `1 crédito = ${precioCreditosTexto(1)}. Los créditos pagan las herramientas de diseño (bajar archivos de muebles y cocinas, molduras, escaneo 3D). Diseñar y ver la vista previa es gratis; no caducan.`,
     enlace: { texto: "Ver paquetes de créditos", href: "/user/creditos" },
   },

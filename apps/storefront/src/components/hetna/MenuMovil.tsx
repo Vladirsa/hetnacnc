@@ -17,7 +17,7 @@ import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useState } from "react"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
-import { ACCESOS_RAPIDOS, AYUDA, FABRICACION, FABRICACION_EXTRA, whatsappConTexto } from "@/lib/hetna/navegacion"
+import { ACCESOS_RAPIDOS, AYUDA, PARA_EMPRESAS, FABRICACION, FABRICACION_EXTRA, whatsappConTexto } from "@/lib/hetna/navegacion"
 import { EMPRESA } from "@/lib/hetna/empresa"
 
 import { CerrarMenus } from "./CerrarMenus"
@@ -72,6 +72,19 @@ const Rama = ({ c, nivel }: { c: NodoMenu; nivel: number }) => {
 const ENLACE_SIMPLE = "block border-b border-[#E7E4DC] px-4 py-4 text-[15px] font-bold text-[#142033]"
 const TITULO_ACORDEON =
   "flex cursor-pointer list-none items-center justify-between border-b border-[#E7E4DC] px-4 py-4 text-[15px] font-bold text-[#142033] [&::-webkit-details-marker]:hidden"
+
+const ParaEmpresas = () => (
+  <div className="border-b border-[#E7E4DC] px-4 py-4">
+    <p className="m-0 mb-2 text-[15px] font-bold text-[#142033]"><T>Para empresas</T></p>
+    <div className="flex flex-wrap gap-2">
+      {PARA_EMPRESAS.map((a) => (
+        <LocalizedClientLink key={a.href} href={a.href} className="inline-flex min-h-[44px] items-center rounded-full border border-[#E7E4DC] bg-white px-3.5 text-[13.5px] font-semibold text-[#142033]">
+          <T>{a.texto}</T>
+        </LocalizedClientLink>
+      ))}
+    </div>
+  </div>
+)
 
 // Ayuda y pedidos: siempre a la vista (sin acordeón), al final del menú
 const Ayuda = () => (
@@ -169,6 +182,7 @@ const Ligero = () => (
     <LocalizedClientLink href="/talleres" className={ENLACE_SIMPLE}><T>Talleres</T></LocalizedClientLink>
     <LocalizedClientLink href="/foro-cnc" className={ENLACE_SIMPLE}><T>Foro CNC</T></LocalizedClientLink>
     <LocalizedClientLink href="/servicios/aprendizaje-cnc" className={ENLACE_SIMPLE}><T>Academia</T></LocalizedClientLink>
+    <ParaEmpresas />
     <Ayuda />
     <MasSecciones />
   </div>
@@ -268,6 +282,7 @@ const Contenido = ({ arbol, herramientas }: { arbol: NodoMenu[]; herramientas: H
     <LocalizedClientLink href="/maquinas" className={ENLACE_SIMPLE}>
       <T>Máquinas CNC</T>
     </LocalizedClientLink>
+    <ParaEmpresas />
     <Ayuda />
     <MasSecciones />
     {/* La app Cotizador es para talleres: antes estaba en la barra de abajo y los
@@ -314,6 +329,7 @@ export const MenuMovil = ({ arbol, herramientas, ajustes }: { arbol: NodoMenu[];
       </label>
 
       <div
+        data-menu-panel
         className="fixed inset-0 z-[80] hidden flex-col bg-white peer-checked:flex"
         // Cierra el menú al tocar cualquier enlace, también si lleva a la misma
         // página (p. ej. «Vende con nosotros» estando en /talleres/unete)

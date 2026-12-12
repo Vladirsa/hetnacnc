@@ -26,10 +26,14 @@ export const ID_BARRA_FIJA = "barra-fija-checkout"
 // Ronda 17: el estado del pago llega también del cliente (evento
 // «hetna:pago-listo» de la sección de pago), sin esperar al servidor.
 export function BotonFijoCheckout({ envioListo, sinEnvios = false, pagoListo: pagoServidor = false }: { envioListo: boolean; sinEnvios?: boolean; pagoListo?: boolean }) {
-  const [pagoListo, setPagoListo] = useState(pagoServidor)
-  useEffect(() => setPagoListo(pagoServidor), [pagoServidor])
+  // Ronda 18: el aviso decía «toca Pagar con Mercado Pago» y esta barra «Ir a
+  // pagar». Ahora la barra lleva el mismo nombre que el botón que cobra y, al
+  // tocarla, lo toca: una sola acción final con un solo nombre.
+  const [etiqueta, setEtiqueta] = useState(pagoServidor ? "Pagar" : "")
+  const pagoListo = !!etiqueta
+  useEffect(() => { if (pagoServidor) setEtiqueta((e) => e || "Pagar") }, [pagoServidor])
   useEffect(() => {
-    const oir = (e: Event) => setPagoListo(!!(e as CustomEvent).detail)
+    const oir = (e: Event) => setEtiqueta(String((e as CustomEvent).detail || ""))
     window.addEventListener("hetna:pago-listo", oir)
     return () => window.removeEventListener("hetna:pago-listo", oir)
   }, [])
@@ -48,6 +52,8 @@ export function BotonFijoCheckout({ envioListo, sinEnvios = false, pagoListo: pa
   const alTocar = () => {
     if (envioListo && pagoListo) {
       const pagar = document.getElementById("pagar")
+      const boton = pagar?.querySelector<HTMLButtonElement>('[data-testid="submit-order-button"]')
+      if (boton && !boton.disabled) return boton.click()
       if (pagar) return pagar.scrollIntoView({ behavior: "smooth", block: "center" })
       return ir("pago")
     }
@@ -56,8 +62,8 @@ export function BotonFijoCheckout({ envioListo, sinEnvios = false, pagoListo: pa
     const form = document.getElementById(ID_FORM_DIRECCION) as HTMLFormElement | null
     if (form) {
       if (form.checkValidity()) {
-        form.requestSubmit()
-        return ir("envio")
+        // al guardar, la sección de dirección lleva sola al envío
+        return form.requestSubmit()
       }
       const falta = form.querySelector<HTMLElement>(":invalid")
       falta?.scrollIntoView({ behavior: "smooth", block: "center" })
@@ -74,7 +80,7 @@ export function BotonFijoCheckout({ envioListo, sinEnvios = false, pagoListo: pa
       className="flex-1 rounded-[12px] bg-[#C2560A] py-3.5 text-center text-[16px] font-extrabold text-white"
       data-testid="checkout-sticky-button"
     >
-      {envioListo && pagoListo ? <T>Ir a pagar</T> : envioListo ? <T>Elegir forma de pago</T> : sinEnvios ? <T>Ver opciones</T> : <T>Elegir envío</T>}
+      {envioListo && pagoListo ? <T>{etiqueta}</T> : envioListo ? <T>Elegir forma de pago</T> : sinEnvios ? <T>Ver opciones</T> : <T>Elegir envío</T>}
     </button>
   )
 }

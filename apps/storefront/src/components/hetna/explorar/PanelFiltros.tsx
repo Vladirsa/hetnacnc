@@ -16,10 +16,10 @@ export function PanelFiltros({ children, activos, total, unidad }: { children: R
   // Sin scroll de la página de atrás mientras el panel está abierto
   useEffect(() => {
     if (!abierto) return
-    const antes = document.body.style.overflow
     document.body.style.overflow = "hidden"
     return () => {
-      document.body.style.overflow = antes
+      // Ronda 18: restaurar «antes» podía dejar la página bloqueada
+      document.body.style.overflow = ""
     }
   }, [abierto])
 

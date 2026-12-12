@@ -59,7 +59,8 @@ export const FABRICACION_EXTRA: EnlaceMenu[] = [
 // Accesos rápidos (arriba del menú de celular)
 export const ACCESOS_RAPIDOS: EnlaceMenu[] = [
   { texto: "Cotizar un trabajo", href: "/cotizar", detalle: "Recibe propuestas de talleres" },
-  { texto: "Precio al instante", href: "/cotizar/corte-laser", detalle: "Láser, router, plasma y 3D" },
+  // Ronda 18 (tomas): abría sólo láser; ahora elige el proceso
+  { texto: "Precio al instante", href: "/cotizar#precio-al-instante", detalle: "Láser, router, plasma y 3D" },
   { texto: "Calculadora CNC", href: "/calculadora-cnc", detalle: "Avance y RPM" },
 ]
 
@@ -79,6 +80,17 @@ export const AYUDA: EnlaceMenu[] = [
   { texto: "Quiénes somos", href: "/quienes-somos" },
   { texto: "Aviso de privacidad", href: "/aviso-de-privacidad" },
   { texto: "Términos y condiciones", href: "/terminos-y-condiciones" },
+]
+
+// Ronda 18 (raul, mariana): Importación, Distribuidores, Paquetes y Novedades
+// sólo estaban dentro de «Más secciones»; ahora a la vista.
+export const PARA_EMPRESAS: EnlaceMenu[] = [
+  { texto: "Cotizar por volumen", href: "/cotizar?necesidad=Producci%C3%B3n%20por%20volumen" },
+  { texto: "Licitaciones de gobierno", href: "/licitaciones-gobierno" },
+  { texto: "Importación", href: "/importacion" },
+  { texto: "Distribuidores de máquinas", href: "/distribuidores" },
+  { texto: "Paquetes de créditos", href: "/paquetes" },
+  { texto: "Novedades", href: "/novedades" },
 ]
 
 // WhatsApp con el mensaje ya escrito: el chat en blanco no dice de dónde viene

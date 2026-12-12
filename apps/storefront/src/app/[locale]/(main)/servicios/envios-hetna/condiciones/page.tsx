@@ -18,7 +18,8 @@ const H2 = "mt-10 text-xl font-extrabold text-[#142033]"
 const P = "mt-3 leading-relaxed text-[#40403A]"
 const LI = "leading-relaxed text-[#40403A]"
 
-export default function CondicionesEnvios() {
+export default async function CondicionesEnvios({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params
   return (
     <main className="mx-auto w-full max-w-[820px] px-4 py-10 lg:px-6">
       <p className="text-sm font-semibold uppercase tracking-wider text-[#C2560A]"><TS>Envíos HETNA</TS></p>
@@ -26,6 +27,16 @@ export default function CondicionesEnvios() {
       <p className={P}>
         <TS>Envíos HETNA cotiza, cobra y genera guías de paquetería a través de Skydropx. Al solicitar un envío aceptas estas condiciones.</TS>
       </p>
+
+      {/* Ronda 18 (Diego): en /us esta página sólo hablaba de paquetería nacional.
+          Sólo lo que ya dice el cotizador: sin tarifas ni tiempos inventados. */}
+      {locale === "us" && (
+        <section className="mt-6 rounded-xl border border-[#D8D3C4] bg-[#F7F5EF] p-4" id="estados-unidos">
+          <h2 className="m-0 text-lg font-extrabold text-[#142033]"><TS>Envíos a Estados Unidos</TS></h2>
+          <p className={P}><TS>Los talleres de HETNA están en México. Si estás en Estados Unidos, el taller confirma en su propuesta si envía a tu dirección, cuánto cuesta y cuánto tarda.</TS></p>
+          <p className={P}><TS>Aranceles, impuestos de importación y trámites de aduana se informan en la propuesta antes de que pagues. Si tienes dudas, escríbenos antes de aceptar.</TS></p>
+        </section>
+      )}
 
       <h2 className={H2}><TS>1. Medidas y peso</TS></h2>
       <p className={P}>

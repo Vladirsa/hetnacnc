@@ -11,6 +11,9 @@
 import dynamic from "next/dynamic"
 import { useEffect, useRef, useState } from "react"
 
+import { ADORNOS_CALADO, CALADO_INICIO, MARCOS_CALADO } from "@/lib/generador/adornosApellido"
+import { LETRAS_PERSONALIZADO } from "@/lib/impresion/personalizados-laser"
+
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { type ConfigPersonalizacion, MAX_MB_IMAGEN, MAX_NOMBRES, MAX_TEXTO_DEFECTO, type Respuestas, campoDeLista, faltaEn, nombresDeLista, problemaEnLista } from "@/lib/personalizacion"
 import { subirArchivo } from "@/lib/subir-archivo"
@@ -76,7 +79,23 @@ function VistaPrevia({ foto, config, r, logos }: { foto?: string; config: Config
  */
 export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto, adorno, varios: variosInicial = false }: { config: ConfigPersonalizacion; inicial: Respuestas; cerrar: () => void; guardar: (r: Respuestas, varios: boolean) => void; foto?: string; adorno?: { ancho: number }; varios?: boolean }) {
   const t = useT()
-  const [r, setR] = useState<Respuestas>(inicial)
+  // Ronda 18 (Ana, Mariana): la vista previa ya dibujaba aro, copos y la
+  // primera letra, pero al guardar pedía «Elige Marco/Adorno». Lo que se ve
+  // queda elegido desde el inicio (el cliente lo puede cambiar).
+  const [r, setR] = useState<Respuestas>(() => {
+    if (!adorno) return inicial
+    const base: Respuestas = { ...inicial }
+    const poner0 = (id: string, valorId: string, lista: { id: string; nombre: string }[]) => {
+      if (base[id]) return
+      const campo = (config.campos as { id: string; opciones?: { nombre: string }[] }[]).find((c) => c.id === id)
+      const nombre = lista.find((x) => x.id === valorId)?.nombre
+      if (campo?.opciones?.some((o) => o.nombre === nombre) && nombre) base[id] = nombre
+    }
+    poner0("marco", CALADO_INICIO.marco, MARCOS_CALADO)
+    poner0("adorno", CALADO_INICIO.adorno, ADORNOS_CALADO)
+    poner0("letra", LETRAS_PERSONALIZADO[0].id, LETRAS_PERSONALIZADO)
+    return base
+  })
   const campoLista = campoDeLista(config)
   const [varios, setVarios] = useState(variosInicial && !!campoLista)
   const nombres = varios && campoLista ? nombresDeLista(r[campoLista.id]) : []

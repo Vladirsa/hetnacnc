@@ -46,7 +46,7 @@ const PaymentContainer: React.FC<PaymentContainerProps> = ({
       value={paymentProviderId}
       disabled={disabled}
       className={clx(
-        "mb-2 flex cursor-pointer flex-col gap-y-2 rounded-[12px] border px-4 py-3.5 transition-colors",
+        "mb-2 flex min-w-0 max-w-full cursor-pointer flex-col gap-y-2 overflow-hidden rounded-[12px] border px-3 py-3.5 transition-colors sm:px-4",
         elegido
           ? "border-[#C2560A] bg-[#FFF8F3] ring-2 ring-[#C2560A]/30"
           : "border-[#E7E4DC] bg-white hover:border-[#C2560A]"
@@ -78,14 +78,14 @@ const PaymentContainer: React.FC<PaymentContainerProps> = ({
             <PaymentTest className="small:block hidden" />
           )}
         </div>
-        <span className="shrink-0 justify-self-end">{info?.icon}</span>
+        <span className="max-w-[40%] shrink-0 justify-self-end overflow-hidden [&_img]:max-w-full [&_svg]:max-w-full">{info?.icon}</span>
       </div>
 
       {/* Las marcas que de verdad se pueden pasar por ese medio. Es la
           diferencia entre "Mercado Pago" a secas y saber que ahí entra tu
           tarjeta. */}
       {aceptaTarjetas && (
-        <div className="flex items-center gap-1.5 pl-8">
+        <div className="flex flex-wrap items-center gap-1.5 pl-8">
           <LogoVisa />
           <LogoMastercard />
           <LogoAmex />

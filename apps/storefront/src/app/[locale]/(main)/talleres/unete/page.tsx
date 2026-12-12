@@ -17,6 +17,7 @@ import { LoQueDebesSaber } from "@/components/hetna/taller/LoQueDebesSaber"
 import { TarjetaTrabajo } from "@/components/hetna/trabajos/TarjetaTrabajo"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { AnclaSinHistorial } from "@/components/hetna/AnclaSinHistorial"
+import { BotonFijoRegistro } from "@/components/hetna/taller/BotonFijoRegistro"
 import { listarTalleres } from "@/lib/hetna/talleres"
 import { trabajosAbiertos } from "@/lib/trabajos/datos"
 
@@ -262,8 +263,15 @@ export default async function UneteTallerPage() {
         </section>
 
         <RegistroTaller />
+        {/* Ronda 18 (fernando): Anúnciate sólo estaba en el menú */}
+        <p className="mx-auto mt-6 max-w-3xl px-4 text-center text-[15px] text-[#44433D]">
+          <TS>¿Sólo quieres anunciar tu negocio?</TS>{" "}
+          <LocalizedClientLink href="/anunciate" className="font-semibold text-[#B34D07] underline"><TS>Anúnciate en HETNA</TS></LocalizedClientLink>
+        </p>
       </div>
       <div className="h-12" />
+      {/* Ronda 18 (fernando): el formulario queda al ~80% de una página muy larga */}
+      <BotonFijoRegistro />
     </main>
   )
 }
