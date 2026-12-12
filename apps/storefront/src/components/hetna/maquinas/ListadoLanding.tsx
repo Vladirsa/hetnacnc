@@ -16,7 +16,7 @@ export function ListadoLanding({ categoria, titulo, intro, maquinas, ruta, otras
   otras: { texto: string; href: string }[]
 }) {
   return (
-    <main className="w-full bg-[#FAF9F6] pb-24">
+    <main className="w-full bg-[#FFFFFF] pb-24">
       <JsonLd datos={migas([
         { nombre: "Inicio", ruta: `${SITIO}/mx` }, { nombre: "Maquinaria CNC", ruta: `${SITIO}/mx/maquinas` },
         { nombre: categoria.nombre, ruta: `${SITIO}/mx/maquinas/${categoria.slug}` }, { nombre: titulo },

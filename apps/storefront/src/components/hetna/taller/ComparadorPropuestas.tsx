@@ -156,7 +156,7 @@ export default function ComparadorPropuestas({ token, solicitud }: { token: stri
       })()}
 
       {solicitud.propuestas.length >= 2 && (
-        <div className="mt-4 rounded-2xl border border-[#E7E4DC] bg-[#FAF9F6] p-4">
+        <div className="mt-4 rounded-2xl border border-[#E7E4DC] bg-[#FFFFFF] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-bold text-[#142033]"><T>🤖 Resumen de las propuestas con IA</T></p>
             {!ia?.resumen && (
@@ -275,7 +275,7 @@ export default function ComparadorPropuestas({ token, solicitud }: { token: stri
                 </div>
               )}
               {(notasDe.get(p.id)?.notas.length || notasDe.get(p.id)?.faltan.length) ? (
-                <div className="mt-3 rounded-xl bg-[#FAF9F6] px-3 py-2 text-[13px] text-[#40403A]">
+                <div className="mt-3 rounded-xl bg-[#FFFFFF] px-3 py-2 text-[13px] text-[#40403A]">
                   {notasDe.get(p.id)!.notas.map((n) => (
                     <p key={n}>• {n}</p>
                   ))}
@@ -355,7 +355,7 @@ function HistorialMedido({ m, calificacion, resenas }: { m?: Propuesta["taller"]
     <div className="mt-2">
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {celdas.map(([t, v, nota]) => (
-          <div key={t} className="rounded-lg bg-[#F7F6F2] px-2.5 py-1.5">
+          <div key={t} className="rounded-lg bg-[#FFFFFF] px-2.5 py-1.5">
             <dt className="text-[11px] font-semibold uppercase tracking-wide text-[#8A867B]">{t}</dt>
             <dd className="m-0 text-[15px] font-extrabold text-[#142033]">{v}</dd>
             {nota && <dd className="m-0 text-[11px] text-[#6B675C]"><T>{nota}</T></dd>}

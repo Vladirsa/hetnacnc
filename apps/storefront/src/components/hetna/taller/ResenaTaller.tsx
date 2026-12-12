@@ -65,7 +65,7 @@ function EvaluacionRecibida({ token, s }: { token: string; s: VistaSolicitud }) 
     router.refresh()
   }
   return (
-    <div className="mt-4 rounded-xl bg-[#FAF9F6] p-4 text-sm">
+    <div className="mt-4 rounded-xl bg-[#FFFFFF] p-4 text-sm">
       <p className="font-bold text-[#142033]"><T>Cómo te evaluó el taller como cliente:</T> {r.promedio.toFixed(1)} / 5</p>
       <p className="mt-1 text-xs text-[#6B675C]">
         {Object.entries(NOMBRES_CLIENTE)

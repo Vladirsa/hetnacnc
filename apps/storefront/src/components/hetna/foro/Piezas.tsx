@@ -292,7 +292,7 @@ export const Migas = ({ items }: { items: { nombre: string; href?: string }[] })
 )
 
 export const ForoCerrado = () => (
-  <main className="w-full bg-[#FAF9F6] px-4 lg:px-16 py-16 flex flex-col items-center text-center gap-3">
+  <main className="w-full bg-[#FFFFFF] px-4 lg:px-16 py-16 flex flex-col items-center text-center gap-3">
     <h1 className="font-display text-[28px] font-bold m-0 text-[#1B1B18]"><T>Foro CNC México</T></h1>
     <p className="m-0 text-[15.5px] text-[#6B6A63] max-w-[520px]">
       <T>El foro abre muy pronto. Aquí podrás preguntar, mostrar tus trabajos y encontrar talleres y proveedores de CNC en todo México.</T>

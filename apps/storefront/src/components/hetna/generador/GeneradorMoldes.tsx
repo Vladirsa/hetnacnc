@@ -229,7 +229,7 @@ export function GeneradorMoldes() {
 
   const tipoActual = TIPOS.find((t) => t.id === tipo)!
   return (
-    <main className="flex-1 bg-[#FAF9F6]">
+    <main className="flex-1 bg-[#FFFFFF]">
       <section className="px-4 pb-4 pt-6 lg:px-8">
         <span className="inline-block rounded-full bg-[#E6F4EC] px-3 py-1 text-[12px] font-bold tracking-wide text-[#16794F]"><T>GRATIS · SIN MARCA DE AGUA</T></span>
         <h1 className="m-0 mt-2 font-display text-[26px] font-bold text-[#1B1B18] lg:text-[34px]"><T>Generador de moldes 3D</T></h1>

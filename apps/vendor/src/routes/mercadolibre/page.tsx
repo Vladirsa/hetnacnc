@@ -161,7 +161,7 @@ function VistaPrevia({ productoId, alCerrar, alPublicar }) {
 
           <h2 style={{ ...S.h2, marginTop: 16 }}><T>Descripción</T></h2>
           <p style={S.hint}><T>Mercado Libre no permite ligas, teléfonos ni correos: ya se quitaron.</T></p>
-          <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit", fontSize: 13, background: "#FAF9F6", border: "1px solid #E7E4DC", borderRadius: 8, padding: 10, maxHeight: 200, overflow: "auto" }}>{v.descripcion || "(sin descripción)"}</pre>
+          <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit", fontSize: 13, background: "#FFFFFF", border: "1px solid #E7E4DC", borderRadius: 8, padding: 10, maxHeight: 200, overflow: "auto" }}>{v.descripcion || "(sin descripción)"}</pre>
 
           <div style={{ marginTop: 16, display: "flex", gap: 8 }}>
             <button style={{ ...S.btn, opacity: enviando ? 0.6 : 1 }} disabled={enviando} onClick={enviar}>

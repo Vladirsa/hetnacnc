@@ -147,7 +147,7 @@ export function GeneradorExtruir({ cabecera }: { cabecera?: React.ReactNode }) {
   const altoTotal = numero(alto) + (conBase ? numero(base) || 0 : 0)
 
   return (
-    <div className="w-full bg-[#FAF9F6]">
+    <div className="w-full bg-[#FFFFFF]">
       <section className="px-4 lg:px-8 pt-4 pb-3">
         <span className="inline-block text-[12px] font-bold tracking-wide uppercase bg-[#E6F4EC] text-[#16794F] px-3 py-1 rounded-full"><T>Gratis</T></span>
         <h1 className="font-display text-[26px] lg:text-[34px] font-bold m-0 mt-2 text-[#1B1B18]"><T>SVG o DXF a STL: extruir en 3D</T></h1>
@@ -179,7 +179,7 @@ export function GeneradorExtruir({ cabecera }: { cabecera?: React.ReactNode }) {
               {grupos.map((g) => (
                 <div key={g.clave} className="flex items-center gap-2">
                   {g.clave.startsWith("capa:") ? (
-                    <span className="w-4 h-4 rounded-[4px] border border-[#E7E4DC] bg-[#FAF9F6] shrink-0" aria-hidden="true" />
+                    <span className="w-4 h-4 rounded-[4px] border border-[#E7E4DC] bg-[#FFFFFF] shrink-0" aria-hidden="true" />
                   ) : (
                     <span className="w-4 h-4 rounded-[4px] border border-[#E7E4DC] shrink-0" style={{ background: g.clave.startsWith("#") ? g.clave : "#999" }} aria-hidden="true" />
                   )}
@@ -219,7 +219,7 @@ export function GeneradorExtruir({ cabecera }: { cabecera?: React.ReactNode }) {
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {[2, 3, 5, 10, 20].map((x) => (
-                  <button key={x} type="button" onClick={() => setAlto(String(x))} className="text-[12px] font-semibold bg-[#FAF9F6] border border-[#E7E4DC] hover:border-[#C2560A] px-2.5 py-1 rounded-full text-[#1B1B18]">{x} <T>mm</T></button>
+                  <button key={x} type="button" onClick={() => setAlto(String(x))} className="text-[12px] font-semibold bg-[#FFFFFF] border border-[#E7E4DC] hover:border-[#C2560A] px-2.5 py-1 rounded-full text-[#1B1B18]">{x} <T>mm</T></button>
                 ))}
               </div>
 

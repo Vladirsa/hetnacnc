@@ -67,7 +67,7 @@ function Orden({ o }: { o: OrdenProveedor }) {
         </tbody>
       </table>
       {o.total > 0 && <p className="m-0 mt-2 text-right text-[15px] font-bold text-[#1B1B18]"><TS>Total</TS> {PESOS.format(o.total)}</p>}
-      {o.notas && <p className="m-0 mt-2 rounded-[10px] bg-[#FAF9F6] px-3 py-2 text-[13.5px] text-[#40403A]"><TS>Nota del taller:</TS> <TS>{o.notas}</TS></p>}
+      {o.notas && <p className="m-0 mt-2 rounded-[10px] bg-[#FFFFFF] px-3 py-2 text-[13.5px] text-[#40403A]"><TS>Nota del taller:</TS> <TS>{o.notas}</TS></p>}
 
       {(o.confirmada_en || o.marcada_enviada_en) && (
         <p className="m-0 mt-3 text-[13.5px] text-[#0E2A5C]">

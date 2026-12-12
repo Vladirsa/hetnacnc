@@ -35,7 +35,7 @@ function fondo(c, variante) {
   const x = hsl(hexRgb(c))
   if (FONDO_FIJO.has(c.toUpperCase()) || fuerte(x) || x[2] >= 0.45) return null
   let r
-  if (neutro(x)) r = x[2] < 0.085 ? "#F4F2EC" : x[2] < 0.17 ? "#FFFFFF" : "#ECE8DF"
+  if (neutro(x)) r = "#FFFFFF"
   else r = hex([x[0], Math.min(x[1], 0.7), 0.94])
   if (variante) r = hex(((y) => [y[0], y[1], y[2] - 0.05])(hsl(hexRgb(r.slice(1)))))
   return r
@@ -124,7 +124,7 @@ const css = `/* ── Fondo blanco de los estudios (3D Studio, 2D Studio y CAM 
    .zona-estudio[data-tema="claro"] (botón ☀️/🌙 de la barra, lib/hetna/tema-estudio.ts); el oscuro de
    siempre no cambia. Los botones naranjas, verdes y azul marino se quedan como están, con su texto
    blanco. Las vistas 3D y los lienzos no son clases: ésos leen el tema en su código. */
-${Z} { background-color: #F4F2EC; color: #1B1B18; color-scheme: light; }
+${Z} { background-color: #FFFFFF; color: #1B1B18; color-scheme: light; }
 ${Z} input:not([type="range"]):not([type="checkbox"]):not([type="radio"]), ${Z} select, ${Z} textarea { color-scheme: light; }
 
 ${reglas.filter((r) => !r.variante).map((r) => `${r.sel} { ${r.decl}; }`).join("\n")}
@@ -136,7 +136,7 @@ ${reglas.filter((r) => r.variante).map((r) => `${r.sel} { ${r.decl}; }`).join("\
 ${restaurar.join("\n")}
 
 /* lo que no es clase de color (escrito a mano en el guion) */
-${Z} .hoja-estudio { background-color: #F4F2EC; background-image: linear-gradient(rgba(20, 18, 10, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(20, 18, 10, 0.07) 1px, transparent 1px); }
+${Z} .hoja-estudio { background-color: #FFFFFF; background-image: linear-gradient(rgba(20, 18, 10, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(20, 18, 10, 0.07) 1px, transparent 1px); }
 ${Z} .vineta-estudio { background: radial-gradient(ellipse at 50% 45%, transparent 62%, rgba(20, 18, 10, 0.08) 100%); }
 ${Z} .campo { background: #FFFFFF; color: #1B1B18; box-shadow: inset 0 0 0 1px #E7E4DC; }
 ${Z} .hs-rango { background: linear-gradient(90deg, #F07A1A var(--p, 0%), rgba(20, 18, 10, 0.16) var(--p, 0%)); }

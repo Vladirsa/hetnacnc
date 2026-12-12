@@ -15,7 +15,7 @@ export const EspecificacionesFicha = ({ product }: { product: Producto }) => {
       <table className="w-full border-collapse text-[14px]">
         <tbody>
           {filas.map(([k, v], i) => (
-            <tr key={k} className={i % 2 ? "bg-white" : "bg-[#FAF9F6]"}>
+            <tr key={k} className={i % 2 ? "bg-white" : "bg-[#FFFFFF]"}>
               <th scope="row" className="w-[38%] px-4 py-2.5 text-left align-top font-semibold text-[#4A4943]">
                 <TS>{k}</TS>
               </th>

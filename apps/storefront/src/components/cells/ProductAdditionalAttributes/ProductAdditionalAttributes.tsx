@@ -32,7 +32,7 @@ export const ProductAdditionalAttributes = ({
             // El zebrado se calcula por PAR, no por celda: si se hiciera por
             // celda, en dos columnas quedaría un tablero de ajedrez.
             className={`grid grid-cols-[42%_58%] border-b border-[#EDEAE2] last:border-b-0 lg:[&:nth-last-child(2):nth-child(odd)]:border-b-0 ${
-              Math.floor(n / 2) % 2 === 0 ? "bg-[#F7F5EF]" : "bg-white"
+              Math.floor(n / 2) % 2 === 0 ? "bg-[#FFFFFF]" : "bg-white"
             } ${n % 2 === 0 ? "lg:border-r lg:border-r-[#EDEAE2]" : ""}`}
             data-testid={`product-attribute-${a.attribute?.name
               ?.toLowerCase()

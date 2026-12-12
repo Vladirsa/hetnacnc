@@ -26,7 +26,7 @@ const boton =
 const botonClaro =
   "inline-flex items-center justify-center rounded-[10px] border border-[#E7E4DC] bg-white px-5 py-3 text-[15px] font-semibold text-[#1B1B18] hover:border-[#C2560A] disabled:opacity-60"
 const campo =
-  "w-full rounded-[10px] border border-[#E7E4DC] bg-[#FAF9F6] px-4 py-3 text-[15px] text-[#1B1B18] focus:border-[#C2560A] focus:outline-none"
+  "w-full rounded-[10px] border border-[#E7E4DC] bg-[#FFFFFF] px-4 py-3 text-[15px] text-[#1B1B18] focus:border-[#C2560A] focus:outline-none"
 
 export function PosventaCliente({ token }: { token: string }) {
   const [disponible, setDisponible] = useState(false)
@@ -107,7 +107,7 @@ export function PosventaCliente({ token }: { token: string }) {
           {casos.map((c) => {
             const [etq, color] = ESTADOS[c.estado] || [c.estado, "text-[#6B6A63]"]
             return (
-              <li key={c.id} className="rounded-[12px] bg-[#FAF9F6] p-4">
+              <li key={c.id} className="rounded-[12px] bg-[#FFFFFF] p-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <b className="text-[14px] text-[#1B1B18]">
                     {TIPOS[c.tipo] || "Reporte"} · {new Date(c.creado).toLocaleDateString("es-MX", { day: "numeric", month: "long" })}

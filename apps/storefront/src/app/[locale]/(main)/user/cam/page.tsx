@@ -73,7 +73,7 @@ export default async function MisTrabajosCam() {
               <li key={job.id} className="rounded-[14px] border border-[#E7E4DC] bg-white p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[16px] font-bold text-[#1B1B18] break-all"><TS>{job.model_name}</TS></span>
-                  <span className="rounded-full bg-[#F7F5EF] px-3 py-1 text-[13px] text-[#1B1B18]">
+                  <span className="rounded-full bg-[#FFFFFF] px-3 py-1 text-[13px] text-[#1B1B18]">
                     {ESTADO[job.status] ?? job.status}
                   </span>
                 </div>

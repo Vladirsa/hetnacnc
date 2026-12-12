@@ -93,7 +93,7 @@ export const CartItemsProducts = ({
               className="shrink-0"
             >
               <div
-                className="flex h-[88px] w-[88px] items-center justify-center overflow-hidden rounded-[10px] border border-[#EDEAE2] bg-[#FAF9F6] sm:h-[104px] sm:w-[104px]"
+                className="flex h-[88px] w-[88px] items-center justify-center overflow-hidden rounded-[10px] border border-[#EDEAE2] bg-[#FFFFFF] sm:h-[104px] sm:w-[104px]"
                 data-testid="cart-item-image"
               >
                 {foto ? (

@@ -238,7 +238,7 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
   const multilinea = texto.includes("\n")
 
   return (
-    <div className="w-full bg-[#FAF9F6]">
+    <div className="w-full bg-[#FFFFFF]">
       <section className="px-4 lg:px-8 pt-4 pb-3">
         <span className="inline-block text-[12px] font-bold tracking-wide uppercase bg-[#E6F4EC] text-[#16794F] px-3 py-1 rounded-full"><T>Gratis</T></span>
         <h1 className="font-display text-[26px] lg:text-[34px] font-bold m-0 mt-2 text-[#1B1B18]"><T>Generador de letreros y nombres</T></h1>
@@ -280,7 +280,7 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
               <>
                 <div className="flex flex-wrap gap-1.5">
                   {FRESAS.map((x) => (
-                    <button key={x.etiqueta} type="button" onClick={() => setFresa(String(x.mm))} className={`text-[12px] font-semibold border px-2.5 py-1 rounded-full ${numero(fresa) === x.mm ? "bg-[#142033] text-white border-[#142033]" : "bg-[#FAF9F6] text-[#1B1B18] border-[#E7E4DC] hover:border-[#C2560A]"}`}>
+                    <button key={x.etiqueta} type="button" onClick={() => setFresa(String(x.mm))} className={`text-[12px] font-semibold border px-2.5 py-1 rounded-full ${numero(fresa) === x.mm ? "bg-[#142033] text-white border-[#142033]" : "bg-[#FFFFFF] text-[#1B1B18] border-[#E7E4DC] hover:border-[#C2560A]"}`}>
                       <T>{x.etiqueta}</T>
                     </button>
                   ))}

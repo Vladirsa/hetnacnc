@@ -380,7 +380,7 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
       {!hayDireccion || filteredGroupedBySellerId.length === 0 ? (
         <>
           <ListaCompacta items={items} moneda={cart?.currency_code} />
-          <p className="mt-3 rounded-[10px] bg-[#F7F6F2] px-3 py-2.5 text-[13px] text-[#44433D]">
+          <p className="mt-3 rounded-[10px] bg-[#FFFFFF] px-3 py-2.5 text-[13px] text-[#44433D]">
             {!hayDireccion ? (
               <T>Escribe tu dirección arriba y aquí eliges el envío.</T>
             ) : isLoadingPrices ? (

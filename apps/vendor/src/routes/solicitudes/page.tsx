@@ -256,7 +256,7 @@ function ArchivosCliente({ sol }) {
   }
 
   return (
-    <div style={{ marginTop: 10, background: "#FAF9F6", border: "1px solid #E7E4DC", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
+    <div style={{ marginTop: 10, background: "#FFFFFF", border: "1px solid #E7E4DC", borderRadius: 8, padding: "8px 12px", fontSize: 13 }}>
       {!ligas ? (
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <span>📎 <T>{archivos.length}</T> <T>{archivos.length === 1 ? "archivo del cliente" : "archivos del cliente"}</T>: <T>{archivos.map((a) => a.nombre).join(", ")}</T></span>
@@ -390,7 +390,7 @@ function Conversacion({ sol }) {
     <div style={{ marginTop: 12, border: "1px solid #E7E4DC", borderRadius: 10, padding: 12 }}>
       <b style={{ fontSize: 14 }}><T>💬 Conversación con el cliente</T></b>
       <p style={{ fontSize: 12, color: "#6B675C", margin: "4px 0 0" }}><T>Mientras el cliente no comparta su contacto o no firmen el acuerdo, correos, teléfonos y ligas se ocultan.</T></p>
-      <div style={{ maxHeight: 260, overflowY: "auto", background: "#FAF9F6", borderRadius: 8, padding: 8, marginTop: 8, display: "grid", gap: 6 }}>
+      <div style={{ maxHeight: 260, overflowY: "auto", background: "#FFFFFF", borderRadius: 8, padding: 8, marginTop: 8, display: "grid", gap: 6 }}>
         {lista.length === 0 && <span style={{ fontSize: 13, color: "#8A867B" }}><T>Sin mensajes todavía. Confirma con el cliente los detalles del trabajo.</T></span>}
         {lista.map((m) => (
           <div key={m.id} style={{ justifySelf: m.mio ? "end" : "start", maxWidth: "85%", background: m.mio ? "#142033" : "#fff", color: m.mio ? "#fff" : "#142033", border: m.mio ? 0 : "1px solid #E7E4DC", borderRadius: 12, padding: "6px 10px", fontSize: 13 }}>
@@ -489,7 +489,7 @@ function AcuerdoSafeDeal({ sol }) {
       {k?.estado === "borrador" && !editando && (
         <div style={{ marginTop: 8, fontSize: 13 }}>
           <p style={{ margin: 0 }}><T>Versión</T> <T>{k.version}</T> <T>· Cliente:</T> <T>{k.aprobo_cliente ? "✓ aprobó" : "pendiente"}</T> <T>· Taller:</T> <T>{k.aprobo_taller ? "✓ aprobó" : "pendiente"}</T></p>
-          <div style={{ background: "#FAF9F6", borderRadius: 8, padding: 8, marginTop: 6 }}>
+          <div style={{ background: "#FFFFFF", borderRadius: 8, padding: 8, marginTop: 6 }}>
             {a.apartados.map((ap, i) => (
               <div key={ap.clave} style={{ marginBottom: 6 }}><b>{i + 1}. <T>{ap.titulo}</T></b><div style={{ whiteSpace: "pre-wrap", color: "#40403A" }}><T>{k.condiciones?.[ap.clave] || "—"}</T></div></div>
             ))}
@@ -630,7 +630,7 @@ function EvaluarCliente({ sol }) {
       )}
       {d.recibida_pendiente && <p style={{ margin: "6px 0 0", color: "#6B675C" }}><T>El cliente ya te evaluó. La verás cuando tú lo evalúes (o en</T> <T>{d.dias_publicacion}</T> <T>días).</T></p>}
       {r && (
-        <div style={{ background: "#FAF9F6", borderRadius: 8, padding: 8, marginTop: 8 }}>
+        <div style={{ background: "#FFFFFF", borderRadius: 8, padding: 8, marginTop: 8 }}>
           <b><T>El cliente te evaluó:</T> {Number(r.promedio).toFixed(1)} / 5</b>
           {r.comentario && <div style={{ marginTop: 4 }}>“<T>{r.comentario}</T>”</div>}
           {r.respuesta && <div style={{ marginTop: 4, color: "#40403A" }}><T>Tu respuesta:</T> <T>{r.respuesta}</T></div>}
@@ -783,7 +783,7 @@ function Pedido({ sol, alGuardar }) {
   }
 
   return (
-    <div style={{ marginTop: 12, background: "#FAF9F6", border: "1px solid #E7E4DC", borderRadius: 10, padding: 12 }}>
+    <div style={{ marginTop: 12, background: "#FFFFFF", border: "1px solid #E7E4DC", borderRadius: 10, padding: 12 }}>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <span style={S.tag("#E6F4EA", "#1E7B3A")}><T>{sol.etapa_nombre || "En producción"}</T></span>
         {sol.envio?.guia && <span style={{ fontSize: 13 }}><T>Guía</T> <T>{sol.envio.paqueteria}</T> <strong><T>{sol.envio.guia}</T></strong></span>}
@@ -873,7 +873,7 @@ function Preguntas({ sol, alGuardar }) {
   return (
     <div style={{ marginTop: 10, fontSize: 13 }}>
       {lista.length > 0 && (
-        <div style={{ background: "#FAF9F6", border: "1px solid #E7E4DC", borderRadius: 8, padding: "8px 12px", display: "grid", gap: 6 }}>
+        <div style={{ background: "#FFFFFF", border: "1px solid #E7E4DC", borderRadius: 8, padding: "8px 12px", display: "grid", gap: 6 }}>
           {lista.map((q) => (
             <div key={q.id}>
               <div><span style={{ color: "#6B675C" }}><T>{q.mia ? "Tú preguntaste:" : "Otro taller preguntó:"}</T></span> <T>{q.pregunta}</T></div>

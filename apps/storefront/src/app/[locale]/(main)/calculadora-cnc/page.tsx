@@ -76,7 +76,7 @@ export default async function CalculadoraCncPage({ searchParams }: { searchParam
     ],
   }
   return (
-    <div className="w-full bg-[#FAF9F6]">
+    <div className="w-full bg-[#FFFFFF]">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <section className="relative overflow-hidden bg-[#142033] px-4 pb-28 pt-7 text-white lg:px-8 lg:pt-9">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: "linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)", backgroundSize: "32px 32px" }} />

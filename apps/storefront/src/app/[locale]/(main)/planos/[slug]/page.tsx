@@ -71,7 +71,7 @@ const DETALLE_TOPE =
   '<rect x="30" y="40" width="40" height="140" fill="#E9C995" stroke="#6B4E2A" stroke-width="2"/>' +
   '<rect x="70" y="100" width="160" height="40" fill="#F1DDB5" stroke="#6B4E2A" stroke-width="2"/>' +
   '<rect x="14" y="116" width="96" height="8" fill="#5A6472"/><path d="M14 112 L14 128 L8 120 Z" fill="#5A6472"/>' +
-  '<line x1="22" y1="112" x2="22" y2="128" stroke="#FAF9F6" stroke-width="2"/>' +
+  '<line x1="22" y1="112" x2="22" y2="128" stroke="#FFFFFF" stroke-width="2"/>' +
   '<text x="50" y="30" font-size="13" font-family="Inter,Arial,sans-serif" text-anchor="middle" fill="#142033">A (cara)</text>' +
   '<text x="150" y="92" font-size="13" font-family="Inter,Arial,sans-serif" text-anchor="middle" fill="#142033">B (canto)</text>' +
   '<text x="130" y="170" font-size="12" font-family="Inter,Arial,sans-serif" text-anchor="middle" fill="#6B6A63">barreno guía de 3 mm en A</text>' +
@@ -163,7 +163,7 @@ export default async function PlanoPagina({ params, searchParams }: { params: Pr
   const caja = "rounded-2xl border border-white/10 bg-[#1B2A42] p-4"
 
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       <style>{`@media print { @page { size: A4 landscape; margin: 8mm } body * { visibility: hidden } #lamina, #lamina * { visibility: visible } #lamina { position: absolute; inset: 0; } }`}</style>
       <div className="mx-auto w-full max-w-[1180px] px-4 py-6 lg:px-6">
         <div className="mb-4 flex flex-wrap gap-1.5 text-[13px] text-[#6B6A63] print:hidden">
@@ -210,11 +210,11 @@ export default async function PlanoPagina({ params, searchParams }: { params: Pr
           <section className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div className={`${caja} bg-[#F6F1E7]`}>
               <Titulo n="1"><TS>Mueble armado</TS></Titulo>
-              <div className="mt-2 rounded-xl bg-[#FAF9F6] p-2" dangerouslySetInnerHTML={{ __html: svgArmado(pl.piezas, `${pl.nombre} armado`, ruedas) }} />
+              <div className="mt-2 rounded-xl bg-[#FFFFFF] p-2" dangerouslySetInnerHTML={{ __html: svgArmado(pl.piezas, `${pl.nombre} armado`, ruedas) }} />
             </div>
             <div className={caja}>
               <Titulo n="2"><TS>Vista explotada</TS></Titulo>
-              <div className="mt-2 rounded-xl bg-[#FAF9F6] p-2" dangerouslySetInnerHTML={{ __html: svgExplotado(pl.piezas, `${pl.nombre} explotado`) }} />
+              <div className="mt-2 rounded-xl bg-[#FFFFFF] p-2" dangerouslySetInnerHTML={{ __html: svgExplotado(pl.piezas, `${pl.nombre} explotado`) }} />
             </div>
           </section>
 
@@ -247,7 +247,7 @@ export default async function PlanoPagina({ params, searchParams }: { params: Pr
               <p className="m-0 mt-1 text-[12.5px] text-white/75"><TS>{hojas.map((h) => `${h.hojas} ${h.hojas === 1 ? "hoja" : "hojas"} de ${h.nombre}`).join(" · ")}</TS> <TS>(2440 × 1220 mm)</TS></p>
               <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {acs.flatMap((a) => a.acomodo.hojas.map((h, i) => (
-                  <figure key={`${a.material}-${i}`} className="m-0 rounded-xl bg-[#FAF9F6] p-1.5">
+                  <figure key={`${a.material}-${i}`} className="m-0 rounded-xl bg-[#FFFFFF] p-1.5">
                     <div dangerouslySetInnerHTML={{ __html: svgHoja(h, `${a.nombre} hoja ${i + 1}`, (c) => puntosBarrenos(c, filaDe.get(c.nombre)), (c) => rectsRanuras(c, filaDe.get(c.nombre))) }} />
                     <figcaption className="text-center text-[11px] text-[#6B6A63]"><TS>{a.nombre}</TS> <TS>· hoja</TS> {i + 1}</figcaption>
                   </figure>
@@ -260,7 +260,7 @@ export default async function PlanoPagina({ params, searchParams }: { params: Pr
             <Titulo n="5"><TS>Pasos de armado</TS></Titulo>
             <ol className="m-0 mt-3 grid list-none grid-cols-2 gap-3 p-0 md:grid-cols-3 lg:grid-cols-5">
               {pl.pasos.map((ps, i) => (
-                <li key={ps.titulo} className="rounded-xl bg-[#FAF9F6] p-2 text-[#142033]">
+                <li key={ps.titulo} className="rounded-xl bg-[#FFFFFF] p-2 text-[#142033]">
                   <div dangerouslySetInnerHTML={{ __html: svgPaso(pl.piezas, previas[i], pasos[i], `Paso ${i + 1}: ${ps.titulo}`) }} />
                   <p className="m-0 mt-1 text-[13px] font-bold">{i + 1}. <TS>{ps.titulo}</TS></p>
                   <p className="m-0 text-[12px] text-[#40403A]"><TS>{ps.nota}</TS></p>
@@ -289,7 +289,7 @@ export default async function PlanoPagina({ params, searchParams }: { params: Pr
                   </ul>
                   <p className="m-0 mt-2 text-[11.5px] text-white/60"><TS>Unión a tope con pegamento blanco y tornillo. Avellana los barrenos para que la cabeza quede al ras; los clavos o grapas son para respaldos y fondos delgados. Puertas y tapas van con bisagras.</TS></p>
                 </div>
-                <div className="rounded-xl bg-[#FAF9F6] p-2" dangerouslySetInnerHTML={{ __html: DETALLE_TOPE }} />
+                <div className="rounded-xl bg-[#FFFFFF] p-2" dangerouslySetInnerHTML={{ __html: DETALLE_TOPE }} />
               </div>
             </section>
           ) : null}

@@ -245,7 +245,7 @@ const ShippingAddress = ({
           <label className="flex flex-col gap-1 text-[14px]">
             <span className="label-md">Colonia</span>
             <select name="shipping_address.address_2" value={formData["shipping_address.address_2"]} onChange={handleChange} required
-              className="h-12 rounded-sm border border-[#E7E4DC] bg-[#F4F3EF] px-3 text-[15px]" data-testid="shipping-colonia-select">
+              className="h-12 rounded-sm border border-[#E7E4DC] bg-[#FFFFFF] px-3 text-[15px]" data-testid="shipping-colonia-select">
               <option value="">Elige tu colonia</option>
               {colonias.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>

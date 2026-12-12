@@ -41,7 +41,7 @@ const PREGUNTAS = [
 
 export default function SellInMexicoPage() {
   return (
-    <main className="w-full bg-[#FAF9F6]" lang="en">
+    <main className="w-full bg-[#FFFFFF]" lang="en">
       {/* Ronda 14: un taller mexicano llegaba aquí y creía que no era para él */}
       <div lang="es" className="bg-[#FFF4EB] px-4 py-3 text-center text-[15px] text-[#142033]">
         ¿Eres taller o vendedor en México? Esta página es para proveedores del extranjero.{" "}

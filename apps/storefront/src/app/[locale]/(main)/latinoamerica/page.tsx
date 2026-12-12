@@ -32,7 +32,7 @@ export default async function LatinoamericaPage() {
   const ubicadas = (p: (typeof PAISES_LATAM)[number]) =>
     grupos.find((g) => mismoPais(g.pais, p.nombre) || (p.en_hoja || []).some((h) => mismoPais(h, g.pais)))?.empresas.length || 0
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       <section className="bg-[#142033] text-white">
         <div className="mx-auto max-w-[1100px] px-4 py-14 lg:px-6">
           <p className="text-xs font-bold uppercase tracking-[.2em] text-[#F2A25F]"><TS>Muy pronto</TS></p>

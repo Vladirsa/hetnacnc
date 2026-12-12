@@ -53,7 +53,7 @@ export default async function CategoriaMaquinas({ params, searchParams }: Props)
   const landings = !hayFiltros ? landingsDe(d.maquinas, CIUDADES) : { etiquetas: [], ciudades: [] }
 
   return (
-    <main className="w-full bg-[#FAF9F6] pb-24">
+    <main className="w-full bg-[#FFFFFF] pb-24">
       <JsonLd datos={migas([{ nombre: "Inicio", ruta: `${SITIO}/mx` }, { nombre: "Maquinaria CNC", ruta: `${SITIO}/mx/maquinas` }, { nombre: d.categoria.nombre }])} />
       {d.maquinas.length > 0 && (
         <JsonLd datos={{

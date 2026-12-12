@@ -115,7 +115,7 @@ export function GeneradorAnidado({ cabecera }: { cabecera?: React.ReactNode }) {
   const colocadas = r ? r.hojas.reduce((s, h) => s + h.colocaciones.length, 0) : 0
 
   return (
-    <div className="w-full bg-[#FAF9F6]">
+    <div className="w-full bg-[#FFFFFF]">
       <section className="px-4 lg:px-8 pt-4 pb-3">
         <span className="inline-block text-[12px] font-bold tracking-wide uppercase bg-[#E6F4EC] text-[#16794F] px-3 py-1 rounded-full"><T>Gratis</T></span>
         <h1 className="font-display text-[26px] lg:text-[34px] font-bold m-0 mt-2 text-[#1B1B18]"><T>Anidado de piezas en hojas</T></h1>

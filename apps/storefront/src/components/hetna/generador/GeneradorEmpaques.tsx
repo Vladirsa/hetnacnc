@@ -292,7 +292,7 @@ export function GeneradorEmpaques() {
   }
 
   return (
-    <div className="w-full bg-[#FAF9F6]">
+    <div className="w-full bg-[#FFFFFF]">
       <section className="px-4 lg:px-8 pt-4 pb-3">
         <span className="inline-block text-[12px] font-bold tracking-wide uppercase bg-[#E6F4EC] text-[#16794F] px-3 py-1 rounded-full">
           <T>Gratis</T>
@@ -317,7 +317,7 @@ export function GeneradorEmpaques() {
                   <button
                     type="button"
                     onClick={() => setGrupoAbierto(abierto ? "" : g)}
-                    className={`w-full flex items-center justify-between px-3 py-2 text-[13px] font-bold ${abierto ? "bg-[#142033] text-white" : "bg-[#FAF9F6] text-[#1B1B18]"}`}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-[13px] font-bold ${abierto ? "bg-[#142033] text-white" : "bg-[#FFFFFF] text-[#1B1B18]"}`}
                   >
                     <span>{g} <span className={`font-normal ${abierto ? "text-white/70" : "text-[#6B6A63]"}`}>({lista.length})</span></span>
                     <span aria-hidden="true"><Tr>{abierto ? "−" : "+"}</Tr></span>

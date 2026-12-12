@@ -145,7 +145,7 @@ export const Cart = ({ conSesion = true }: { conSesion?: boolean }) => {
                     toast.success({ title: "Archivos guardados en tus favoritos", description: "Ya puedes pagar lo físico como invitado." })
                   })
                 }
-                className="mt-2 rounded-[10px] border border-[#44433D] bg-white px-4 py-2 text-[14px] font-bold text-[#1B1B18] hover:bg-[#F7F6F2] disabled:opacity-60"
+                className="mt-2 rounded-[10px] border border-[#44433D] bg-white px-4 py-2 text-[14px] font-bold text-[#1B1B18] hover:bg-[#FFFFFF] disabled:opacity-60"
               >
                 {trabajando === "guardar" ? <T>Quitando…</T> : <T>Quitar los archivos y pagar como invitado</T>}
               </button>

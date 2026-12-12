@@ -20,7 +20,7 @@ async function generateMetadataEs(): Promise<Metadata> {
 
 export default async function CotizarImpresion3d() {
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       <JsonLd
         datos={[
           servicioSchema({ nombre: "Impresión 3D", descripcion: "Precio al instante de impresión 3D en PLA, PETG, ABS y resina con talleres de México.", ruta: "/mx/cotizar/impresion-3d", tipo: "Impresión 3D" }),

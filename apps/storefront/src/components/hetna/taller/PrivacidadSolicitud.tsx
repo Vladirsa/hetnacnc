@@ -74,7 +74,7 @@ export function PrivacidadSolicitud({ dirigida, servicio, material, estado }: { 
             return (
             <label
               key={m.valor}
-              className={`rounded-xl border p-3 text-sm ${bloqueada ? "cursor-not-allowed border-[#E7E4DC] bg-[#F7F6F2] opacity-70" : "cursor-pointer"} ${modalidad === m.valor ? "border-[#C2560A] bg-[#FFF6EE]" : bloqueada ? "" : "border-[#E7E4DC] bg-white hover:border-[#C2560A]"}`}
+              className={`rounded-xl border p-3 text-sm ${bloqueada ? "cursor-not-allowed border-[#E7E4DC] bg-[#FFFFFF] opacity-70" : "cursor-pointer"} ${modalidad === m.valor ? "border-[#C2560A] bg-[#FFF6EE]" : bloqueada ? "" : "border-[#E7E4DC] bg-white hover:border-[#C2560A]"}`}
             >
               <input type="radio" name="_modalidad" value={m.valor} checked={modalidad === m.valor} disabled={bloqueada} onChange={() => setModalidad(m.valor)} className="sr-only" />
               <span className="block font-bold text-[#142033]"><T>{m.titulo}</T>{bloqueada && " 🔒"}</span>
@@ -136,7 +136,7 @@ export function PrivacidadSolicitud({ dirigida, servicio, material, estado }: { 
         </span>
       </label>
 
-      <div className="rounded-xl border border-[#E7E4DC] bg-[#FAF9F6]">
+      <div className="rounded-xl border border-[#E7E4DC] bg-[#FFFFFF]">
         <button type="button" onClick={() => setAbierto((x) => !x)} className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-[#142033]">
           <span>
             <T>🔒 Qué ven los talleres</T> <span className="font-normal text-[#6B675C]"><T>(tu contacto siempre está protegido)</T></span>

@@ -58,7 +58,7 @@ export default async function ArticuloBlog({ params }: Props) {
   const paraTi = enlacesPorTema(`${a.title} ${a.excerpt || ""}`)
 
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

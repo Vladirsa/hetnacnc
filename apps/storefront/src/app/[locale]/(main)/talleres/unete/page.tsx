@@ -75,7 +75,7 @@ export default async function UneteTallerPage() {
   const redVisible = talleres.length >= MIN_TALLERES_VISIBLE
 
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       <Suspense fallback={null}>
         <AvisoReclamarPerfil />
         <GuardarInvitacion />

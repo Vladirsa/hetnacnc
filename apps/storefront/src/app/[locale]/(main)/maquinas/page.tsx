@@ -33,7 +33,7 @@ export default async function Maquinas() {
   const d = await inicioMaquinas()
   const cats = d?.categorias || []
   return (
-    <main className="w-full bg-[#FAF9F6] pb-24">
+    <main className="w-full bg-[#FFFFFF] pb-24">
       <JsonLd datos={migas([{ nombre: "Inicio", ruta: "https://hetnacnc.com/mx" }, { nombre: "Maquinaria CNC" }])} />
       <div className="mx-auto w-full max-w-[1180px] px-4 py-8 lg:px-6">
         <header className="rounded-3xl bg-[#142033] p-7 text-white sm:p-10">

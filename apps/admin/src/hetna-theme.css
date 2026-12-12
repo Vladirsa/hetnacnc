@@ -6,18 +6,18 @@
 :root {
   /* Fondos */
   --bg-base: #FFFFFF;
-  --bg-base-hover: #FAF9F6;
+  --bg-base-hover: #FFFFFF;
   --bg-base-pressed: #F4F1EA;
-  --bg-subtle: #FAF9F6;
+  --bg-subtle: #FFFFFF;
   --bg-subtle-hover: #F4F1EA;
   --bg-subtle-pressed: #ECE8DE;
   --bg-component: #F4F1EA;
   --bg-component-hover: #ECE8DE;
   --bg-component-pressed: #E4DFD3;
-  --bg-field: #FAF9F6;
+  --bg-field: #FFFFFF;
   --bg-field-hover: #F4F1EA;
   --bg-field-component: #FFFFFF;
-  --bg-field-component-hover: #FAF9F6;
+  --bg-field-component-hover: #FFFFFF;
   --bg-highlight: #FDEEE1;
   --bg-highlight-hover: #FBE3CF;
   --bg-interactive: #C2560A;

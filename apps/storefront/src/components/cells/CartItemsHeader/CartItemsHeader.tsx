@@ -19,7 +19,7 @@ export const CartItemsHeader = ({
   const propio = seller.id === "fleek"
 
   return (
-    <div className="flex items-center gap-3 rounded-t-[12px] border border-[#E7E4DC] bg-[#FAF9F6] px-3 py-3 sm:px-4">
+    <div className="flex items-center gap-3 rounded-t-[12px] border border-[#E7E4DC] bg-[#FFFFFF] px-3 py-3 sm:px-4">
       {seleccion && (
         <Checkbox
           checked={seleccion.seleccionado}

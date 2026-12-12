@@ -72,7 +72,7 @@ export function PerfilesTaller() {
         {PERFILES_TALLER.map(p => (
           <span
             key={p}
-            className="rounded-full border border-[#E7E4DC] bg-[#FAF9F6] px-4 py-2 text-[15px] font-semibold text-[#142033]"
+            className="rounded-full border border-[#E7E4DC] bg-[#FFFFFF] px-4 py-2 text-[15px] font-semibold text-[#142033]"
           >
             <TS>{p}</TS>
           </span>

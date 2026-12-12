@@ -6,7 +6,7 @@ import { MigasDisenar } from "@/components/hetna/disenar/NavDisenar"
 // se abren en el 3D Studio y el 2D Studio, cada uno con su propia barra.
 export default function DisenarLayout({ children }: { children: React.ReactNode }) {
   return (
-    <main className="w-full min-h-[70vh] bg-[#FAF9F6]">
+    <main className="w-full min-h-[70vh] bg-[#FFFFFF]">
       <div className="border-b border-[#E7E4DC] bg-white">
         <div className="flex items-center justify-between gap-3 px-4 py-3 lg:px-8">
           <MigasDisenar />

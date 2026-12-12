@@ -200,7 +200,7 @@ const CartPaymentSection = ({
         <T>Forma de pago</T>
       </h2>
       {faltaEnvio && !paidByGiftcard && (
-        <p className="mb-3 rounded-[10px] bg-[#F7F6F2] px-3 py-2.5 text-[13px] text-[#44433D]">
+        <p className="mb-3 rounded-[10px] bg-[#FFFFFF] px-3 py-2.5 text-[13px] text-[#44433D]">
           {soloDigital ? <T>Primero escribe tu correo y tu nombre arriba.</T> : <T>Elige cómo pagar; tu pago queda listo en cuanto elijas el envío.</T>}
         </p>
       )}

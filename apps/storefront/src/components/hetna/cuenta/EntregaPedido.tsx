@@ -82,7 +82,7 @@ function VerReclamo({ orderId, r }: { orderId: string; r: ReclamoVista }) {
         </p>
       )}
       {r.respuesta_taller && (
-        <div className="rounded-[10px] bg-[#F7F6F2] px-3 py-3">
+        <div className="rounded-[10px] bg-[#FFFFFF] px-3 py-3">
           <p className="m-0 mb-1 text-[13px] font-bold text-[#142033]"><T>Respuesta del taller</T></p>
           <p className="m-0 whitespace-pre-line text-[14px] text-[#40403A]">{r.respuesta_taller}</p>
           <div className="mt-2">
@@ -183,7 +183,7 @@ function Formulario({ estado, alEnviar, alCancelar }: { estado: EstadoEntrega; a
         </p>
       )}
       {motivo === "arrepentimiento" && (
-        <p className="m-0 rounded-[8px] bg-[#F7F6F2] px-3 py-2 text-[13px] text-[#40403A]">
+        <p className="m-0 rounded-[8px] bg-[#FFFFFF] px-3 py-2 text-[13px] text-[#40403A]">
           <T>Debe estar sin uso, completo y en su empaque original. La guía de regreso la pagas tú. No aplica a piezas a la medida, personalizadas, consumibles abiertos ni productos de importación.</T>
         </p>
       )}

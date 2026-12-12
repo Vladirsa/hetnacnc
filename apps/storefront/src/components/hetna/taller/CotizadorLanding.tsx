@@ -110,7 +110,7 @@ export const CotizadorLanding = ({ locale }: { locale: string }) => {
   }
 
   return (
-    <main className="w-full bg-[#FAF9F6]" onClickCapture={alClic}>
+    <main className="w-full bg-[#FFFFFF]" onClickCapture={alClic}>
       {/* Ronda 3 (dic 2026): la pestaña "Cotizar" del menú es para clientes y
           esta página es para talleres; se dice arriba para que nadie se pierda. */}
       <div className="px-4 lg:px-16 pt-3">
@@ -420,7 +420,7 @@ function DemoSinCuenta({ onAbrir }: { onAbrir: () => void }) {
           </a>
         </div>
       </div>
-      <div className="flex flex-col gap-2 rounded-[12px] border border-[#E7E4DC] bg-[#FAF9F6] p-4 text-[13px] text-[#1B1B18]">
+      <div className="flex flex-col gap-2 rounded-[12px] border border-[#E7E4DC] bg-[#FFFFFF] p-4 text-[13px] text-[#1B1B18]">
         <span className="self-start rounded-full bg-[#FDEEE1] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#B34D07]"><T>Ejemplo</T></span>
         <span className="font-bold text-[14px]"><T>Cotización COT-0148</T></span>
         <span className="text-[#6B6A63]"><T>Letrero MDF 18 mm · 120 × 60 cm · 2 piezas</T></span>
