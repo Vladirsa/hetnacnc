@@ -87,9 +87,9 @@ async function asegurarCliente(
   email: string,
   password: string,
   datos: { first_name?: string; last_name?: string; phone?: string }
-): Promise<HttpTypes.StoreCustomer | null> {
+): Promise<{ cliente: HttpTypes.StoreCustomer | null; nuevo: boolean }> {
   const existente = await clienteDeLaSesion();
-  if (existente) return existente;
+  if (existente) return { cliente: existente, nuevo: false };
 
   const headers = { ...(await getAuthHeaders()) };
   // El idioma va desde la creación: el correo de confirmación sale al instante
@@ -103,7 +103,9 @@ async function asegurarCliente(
 
   // El token de antes no traía al cliente: uno nuevo que sí
   await setAuthToken(await entrarConCorreo(email, password));
-  return customer;
+  // nuevo: aquí nace la cuenta (para medir el registro una sola vez; entrar con
+  // un correo que ya tenía cuenta no cuenta como registro)
+  return { cliente: customer, nuevo: true };
 }
 
 const mensajeDeError = (e: unknown) => String((e as Error)?.message || e || '');
@@ -222,7 +224,7 @@ export async function signup(formData: FormData) {
     }
 
     await setAuthToken(token);
-    const cliente = await asegurarCliente(email, password, datos);
+    const { cliente, nuevo } = await asegurarCliente(email, password, datos);
     await vincularRecomendacion();
     await eventoSocial('registro_cliente', email);
 
@@ -231,14 +233,14 @@ export async function signup(formData: FormData) {
     if (await faltaConfirmar()) {
       await removeAuthToken();
       await reenviarConfirmacion(email);
-      return { verificar: email };
+      return { verificar: email, alta: nuevo };
     }
 
     const customerCacheTag = await getCacheTag('customers');
     revalidateTag(customerCacheTag);
     await transferCart().catch(() => undefined);
 
-    return cliente;
+    return cliente ? { ...cliente, alta: nuevo } : cliente;
   } catch (error: unknown) {
     return mensajeDeError(error) || 'No se pudo crear la cuenta. Intenta de nuevo.';
   }
@@ -495,7 +497,7 @@ export async function miAfiliacion(): Promise<string | null> {
  */
 export async function activarCuenta(
   formData: FormData
-): Promise<{ ok: true; numero: string } | { ok: false; mensaje: string; verificar?: string }> {
+): Promise<{ ok: true; numero: string; alta?: boolean } | { ok: false; mensaje: string; verificar?: string; alta?: boolean }> {
   const t = String(formData.get('t') || '');
   const password = String(formData.get('password') || '');
   const datos = await datosActivacion(t);
@@ -526,7 +528,7 @@ export async function activarCuenta(
       }
     }
     await setAuthToken(token);
-    await asegurarCliente(email, password, perfil);
+    const { nuevo } = await asegurarCliente(email, password, perfil);
 
     // Liga la cuenta con su número (y la confirma si la liga es la del correo)
     const r = await fetch(`${BACKEND}/store/hetna-afiliacion/activar`, {
@@ -542,11 +544,11 @@ export async function activarCuenta(
     if (await faltaConfirmar()) {
       await removeAuthToken();
       await reenviarConfirmacion(email);
-      return { ok: false, mensaje: '', verificar: email };
+      return { ok: false, mensaje: '', verificar: email, alta: nuevo };
     }
     revalidateTag(await getCacheTag('customers'));
     await transferCart().catch(() => undefined);
-    return { ok: true, numero: res.numero || datos.numero };
+    return { ok: true, numero: res.numero || datos.numero, alta: nuevo };
   } catch (error: unknown) {
     return { ok: false, mensaje: mensajeDeError(error) || 'No se pudo activar tu cuenta. Intenta de nuevo.' };
   }

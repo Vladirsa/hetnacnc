@@ -6,6 +6,8 @@ import { T } from "@/components/hetna/i18n/Idioma"
 import { useState } from "react"
 
 import { type DatosActivacion, activarCuenta } from "@/lib/data/customer"
+import { enviarAltaCuandoSePueda, guardarAltaCliente } from "@/lib/analytics/events"
+import { permiteRastreo } from "@/lib/hetna/consentimiento"
 
 const CAMPO =
   "h-11 w-full rounded-xl border border-[#E7E4DC] bg-white px-3 text-[15px] text-[#142033] outline-none focus:border-[#C2560A]"
@@ -19,6 +21,10 @@ export function FormActivar({ t, datos }: { t: string; datos: DatosActivacion })
     e.preventDefault()
     setEstado("enviando")
     const r = await activarCuenta(new FormData(e.currentTarget))
+    if (r.alta) {
+      guardarAltaCliente("activacion")
+      if (!r.ok && r.verificar) enviarAltaCuandoSePueda(permiteRastreo)
+    }
     if (r.ok) {
       setEstado("ok")
       window.location.href = "/mx/user?bienvenida=1"
