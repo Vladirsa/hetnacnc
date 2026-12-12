@@ -45,7 +45,7 @@ export default function HeroFijo() {
               <TS>Cotiza tu pieza en 2 minutos</TS>
             </LocalizedClientLink>
             <LocalizedClientLink
-              href="/categories"
+              href="/categories?tipo=disenos"
               className="inline-block py-2 text-[14px] font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white md:py-3 md:text-[15px]"
             >
               <TS>Ver diseños desde $30</TS>

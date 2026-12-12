@@ -92,7 +92,7 @@ const Ayuda = () => (
     <p className="m-0 mb-2 text-[15px] font-bold text-[#142033]"><T>Ayuda y pedidos</T></p>
     <div className="flex flex-wrap gap-2">
       {AYUDA.map((a) => (
-        <LocalizedClientLink key={a.href} href={a.href} className="rounded-full border border-[#E7E4DC] bg-white px-3.5 py-2.5 text-[13.5px] font-semibold text-[#142033]">
+        <LocalizedClientLink key={a.href} href={a.href} className="inline-flex min-h-[44px] items-center rounded-full border border-[#E7E4DC] bg-white px-3.5 text-[13.5px] font-semibold text-[#142033]">
           <T>{a.texto}</T>
         </LocalizedClientLink>
       ))}
@@ -291,6 +291,20 @@ const Contenido = ({ arbol, herramientas }: { arbol: NodoMenu[]; herramientas: H
       <T>Cotizador para talleres</T>
     </LocalizedClientLink>
 
+    {/* Ronda 19 (fernando): Anúnciate y los términos sólo estaban al fondo del pie */}
+    <div className="border-b border-[#E7E4DC] px-4 py-4">
+      <p className="m-0 mb-2 text-[15px] font-bold text-[#142033]"><T>Vende en HETNA</T></p>
+      <div className="flex flex-wrap gap-2">
+        {[
+          { href: "/anunciate", texto: "Anúnciate" },
+          { href: "/terminos-vendedores", texto: "Términos para vendedores" },
+        ].map((a) => (
+          <LocalizedClientLink key={a.href} href={a.href} className="inline-flex min-h-[44px] items-center rounded-full border border-[#E7E4DC] bg-white px-3.5 text-[13.5px] font-semibold text-[#142033]">
+            <T>{a.texto}</T>
+          </LocalizedClientLink>
+        ))}
+      </div>
+    </div>
     <LocalizedClientLink href="/talleres/unete" className="mx-4 my-5 block rounded-full bg-[#C2560A] py-3 text-center text-[14.5px] font-bold text-white">
       <T>Vende con nosotros</T>
     </LocalizedClientLink>

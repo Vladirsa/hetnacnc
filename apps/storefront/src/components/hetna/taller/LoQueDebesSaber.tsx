@@ -68,7 +68,7 @@ export async function LoQueDebesSaber() {
           <div className="mt-3 -mx-1 overflow-x-auto px-1 [-webkit-overflow-scrolling:touch]">
             <table className="w-full min-w-[420px] border-collapse text-sm">
               <thead>
-                <tr className="text-left text-[12px] uppercase tracking-wider text-[#8A887F]">
+                <tr className="text-left align-bottom text-[12px] font-bold leading-tight text-[#8A887F] [&>th]:break-normal">
                   <th className="sticky left-0 z-10 bg-white py-2 pr-2 font-bold shadow-[1px_0_0_#F1EEE7]"><TS>Plan</TS></th>
                   <th className="py-2 pr-2 font-bold"><TS>Precio</TS></th>
                   <th className="py-2 pr-2 font-bold"><TS>Propuestas a solicitudes</TS></th>

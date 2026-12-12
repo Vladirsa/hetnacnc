@@ -269,7 +269,8 @@ export default async function UneteTallerPage() {
           <LocalizedClientLink href="/anunciate" className="font-semibold text-[#B34D07] underline"><TS>Anúnciate en HETNA</TS></LocalizedClientLink>
         </p>
       </div>
-      <div className="h-12" />
+      {/* Ronda 19: espacio para que la barra fija no tape el final */}
+      <div className="h-12 max-lg:h-32" />
       {/* Ronda 18 (fernando): el formulario queda al ~80% de una página muy larga */}
       <BotonFijoRegistro />
     </main>

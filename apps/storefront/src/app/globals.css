@@ -336,3 +336,21 @@ html,
 body {
   overflow-x: clip;
 }
+
+/* Ronda 19: el encabezado fijo tapaba la primera línea del registro. */
+#registro {
+  scroll-margin-top: 24px;
+}
+
+/* Ronda 19 (casi todos): migas, enlaces del pie y «Ver todo» medían 18-20 px
+   de alto. En pantallas táctiles, al menos 44 px de zona tocable. */
+@media (pointer: coarse) {
+  nav[aria-label="Breadcrumb"] a,
+  footer a,
+  footer button,
+  a.ver-todo {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

@@ -300,7 +300,7 @@ export const FilasProductos = async ({ locale, despuesDePrimera }: { locale: str
               {f.subtitulo && <p className="m-0 mt-0.5 text-[13px] text-[#6B6A63]"><TS>{f.subtitulo}</TS></p>}
             </div>
             {f.href && (
-              <LocalizedClientLink href={f.href} className="shrink-0 text-[13.5px] font-semibold text-[#B34D07] hover:underline">
+              <LocalizedClientLink href={f.href} className="ver-todo shrink-0 text-[13.5px] font-semibold text-[#B34D07] hover:underline">
                 <TS>Ver todo →</TS>
               </LocalizedClientLink>
             )}

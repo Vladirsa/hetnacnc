@@ -92,7 +92,7 @@ export default async function CarruselColeccion(props: Props) {
           </div>
           <LocalizedClientLink
             href={"/collections/" + handle}
-            className="shrink-0 text-[13.5px] font-bold text-[#B34D07] hover:underline"
+            className="ver-todo shrink-0 text-[13.5px] font-bold text-[#B34D07] hover:underline"
           >
             <TS>Ver todo →</TS>
           </LocalizedClientLink>
