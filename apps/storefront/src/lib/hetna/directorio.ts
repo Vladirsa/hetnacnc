@@ -33,6 +33,10 @@ export type EmpresaDirectorio = {
   ciudad: string
   servicios: string
   segmento: string
+  /** Largo del texto de servicios como venía en la hoja, antes de limpiarlo. La
+   *  regla de indexar (perfilIndexable) lo usa para que quitar el encabezado de
+   *  Instagram o un teléfono no saque perfiles de Google (dic 2026). */
+  largoOriginal?: number
 }
 
 const URL_DIRECTORIO = process.env.HETNA_DIRECTORIO_URL || "https://n8n.hetnacnc.com/webhook/hetna-directorio"
@@ -170,13 +174,6 @@ async function leerHoja(): Promise<EmpresaDirectorio[]> {
       // flujo de n8n trae la regla vieja: una liga de Facebook dejaba diagonales en
       // el slug y la página respondía 404. La regla es idempotente.
       .map(({ region, slug, ...e }) => ({ ...e, region, slug: slugDirectorio(slug) }))
-      // Sin HTML, sin el encabezado de Instagram/Facebook y sin teléfonos ni correos
-      // (lib/hetna/limpiar-directorio.ts). Un nombre roto («#ERROR!») se arma del dominio.
-      .map((e) => ({
-        ...e,
-        empresa: limpiarNombre(e.empresa) || nombreVisible({ empresa: "", slug: e.slug }),
-        servicios: limpiarServicios(e.servicios),
-      }))
       .filter((e) => esSlugDirectorio(e.slug))
       .map(({ region, ...e }) => {
         // Si la hoja no trae estado ni una ciudad conocida, se busca en el nombre y
@@ -184,6 +181,16 @@ async function leerHoja(): Promise<EmpresaDirectorio[]> {
         const estado = estadoMx(region, e.ciudad) || estadoEnTexto(e.empresa, e.servicios)
         return { ...e, estado, zona: estado || estadoEnTexto(e.segmento) }
       })
+      // Después del estado (que puede salir de «Nombre, Monterrey.» o de la ficha de
+      // Facebook): sin HTML, sin el encabezado de Instagram/Facebook y sin teléfonos
+      // ni correos (lib/hetna/limpiar-directorio.ts). Un nombre roto («#ERROR!»)
+      // se arma del dominio.
+      .map((e) => ({
+        ...e,
+        empresa: limpiarNombre(e.empresa) || nombreVisible({ empresa: "", slug: e.slug }),
+        servicios: limpiarServicios(e.servicios),
+        largoOriginal: String(e.servicios || "").trim().length,
+      }))
   } catch {
     return []
   }
@@ -261,7 +268,7 @@ export function nombreVisible(e: Pick<EmpresaDirectorio, "empresa" | "slug">): s
   const util = partes.find((x) => !GENERICO.test(x)) || ""
   let nombre = util
   if (!nombre) {
-    const base = String(e.slug || "").replace(/^(facebook-com-|fb-|www-)/, "").replace(/-(com|mx|net|org)(-mx)?$/, "").replace(/-/g, " ")
+    const base = String(e.slug || "").replace(/^(facebook-com-|fb-|ig-|www-)/, "").replace(/-(com|mx|net|org)(-mx)?$/, "").replace(/-/g, " ")
     nombre = base.replace(/\b\w/g, (c) => c.toUpperCase())
   }
   return nombre.length <= 60 ? nombre : nombre.slice(0, 60).replace(/\s+\S*$/, "")
