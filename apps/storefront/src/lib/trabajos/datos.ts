@@ -109,8 +109,10 @@ export async function trabajoPorFolio(folio: string): Promise<TrabajoPublico | n
 }
 
 // "HET-00012" -> "Corte láser · MDF 6 mm" o, sin datos, el folio.
+// Ronda 17: los títulos salían en minúsculas ("corte láser · mdf"); se capitaliza la primera letra.
+const mayuscula = (x: string) => (x ? x.charAt(0).toLocaleUpperCase("es-MX") + x.slice(1) : x)
 export const tituloTrabajo = (t: TrabajoPublico) =>
-  [t.servicio && t.servicio !== "Otro" ? t.servicio : "", t.material].filter(Boolean).join(" · ") ||
+  [t.servicio && t.servicio !== "Otro" ? mayuscula(t.servicio) : "", t.material ? mayuscula(t.material) : ""].filter(Boolean).join(" · ") ||
   "Trabajo de fabricación CNC"
 
 export const lugarTrabajo = (t: TrabajoPublico) => [t.ciudad, t.estado_mx].filter(Boolean).join(", ")

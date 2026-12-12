@@ -172,7 +172,7 @@ function PaginasEncontradas({ paginas }: { paginas: PaginaBuscada[] }) {
               className="flex min-h-[44px] max-w-[280px] items-center gap-2 rounded-xl border border-[#D4D9DF] bg-white px-3 py-2 hover:border-[#C2560A]"
             >
               <span className="rounded-full bg-[#FFF1E6] px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.04em] text-[#A84303]"><TS>{ETIQUETA_PAGINA[p.tipo]}</TS></span>
-              <span className="truncate text-[14px] font-bold text-[#142033]"><TS>{p.titulo}</TS></span>
+              <span className="line-clamp-2 text-[14px] font-bold text-[#142033]"><TS>{p.titulo}</TS></span>
               <span aria-hidden className="text-[#B34D07]">›</span>
             </LocalizedClientLink>
           </li>
@@ -274,6 +274,13 @@ export function Explorar({
       </nav>
       <span aria-hidden className="pointer-events-none absolute inset-y-0 -right-4 w-10 bg-gradient-to-l from-white to-transparent sm:hidden" />
       </div>
+      {query && r.pestana === "todo" && r.totales.talleres > 0 ? (
+        <p className="mt-2 text-[14px] text-[#40403A]">
+          <LocalizedClientLink href={`${base}${aPestana(sp, "talleres")}`} scroll={false} className="inline-flex min-h-[44px] items-center font-bold text-[#B34D07] underline">
+            <TS>{`Ver también ${r.totales.talleres} ${r.totales.talleres === 1 ? "taller" : "talleres"} que coinciden →`}</TS>
+          </LocalizedClientLink>
+        </p>
+      ) : null}
 
       {/* Atajos: categorías (o tipos de máquina en Talleres) */}
       {r.chips.length > 1 || r.chips.some((c) => c.activa) ? (

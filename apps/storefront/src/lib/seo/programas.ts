@@ -85,7 +85,7 @@ export const PROGRAMAS: Programa[] = [
     meta: "Sube la foto, boceto o plano de un mueble y la IA lo convierte en piezas a tu medida, con uniones, vistas en 3D y archivos para router.",
     intro:
       "Sube la foto o el boceto de un mueble de tablero y la IA lo convierte en piezas a escala. Lo ves armado en 3D, cambias medidas, uniones (caja y espiga, dedos o herrajes) y bajas los archivos para cortarlo.",
-    herramienta: { nombre: "Mueble desde imagen", href: "/disenar/muebles-ensamble", boton: "Subir mi foto" },
+    herramienta: { nombre: "Mueble desde imagen", href: "/disenar/muebles-ensamble", boton: "Abrir el estudio para subir mi foto" },
     pasos: [
       { t: "Sube la imagen", d: "Foto, boceto a mano o plano. Si la imagen no sirve, se regresan los créditos." },
       { t: "Ajusta en 3D", d: "Medidas totales, grosor, uniones, puertas, cajones, repisas y huecos, con vistas de frente, lado y arriba." },

@@ -13,7 +13,7 @@ const Columna = ({
   titulo: string
   links: { label: string; path: string }[]
 }) => (
-  <div className="flex flex-col gap-2.5">
+  <div className="flex flex-col">
     <span className="text-white font-semibold text-[13.5px]"><TS>{titulo}</TS></span>
     {links.map(({ label, path }) =>
       path.startsWith("/") && !path.startsWith("/seller") ? (
@@ -23,7 +23,7 @@ const Columna = ({
           // Sin precarga: el pie trae ~25 ligas y Next.js las precargaba todas al
           // verse, gastando datos del celular en cada página (se cargan al tocar)
           prefetch={false}
-          className="text-[13px] text-[#9FACC2] hover:text-white"
+          className="inline-flex min-h-[44px] items-center text-[14px] text-[#9FACC2] hover:text-white sm:min-h-[32px]"
         >
           <TS>{label}</TS>
         </LocalizedClientLink>
@@ -31,7 +31,7 @@ const Columna = ({
         <a
           key={label}
           href={path}
-          className="text-[13px] text-[#9FACC2] hover:text-white"
+          className="inline-flex min-h-[44px] items-center text-[14px] text-[#9FACC2] hover:text-white sm:min-h-[32px]"
         >
           <TS>{label}</TS>
         </a>
@@ -117,13 +117,18 @@ export async function Footer() {
         </div>
       </div>
       {!ingles && (
-      <nav aria-label="Talleres CNC por ciudad" className="pt-5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]">
+      <nav aria-label="Talleres CNC por ciudad" className="pt-5 text-[14px]">
         <span className="text-white font-semibold text-[13.5px]"><TS>Talleres CNC por ciudad</TS></span>
-        {ciudades.map(({ label, path }) => (
-          <LocalizedClientLink key={path} href={path} className="text-[#9FACC2] hover:text-white">
-            <TS>{label}</TS>
-          </LocalizedClientLink>
-        ))}
+        {/* Ronda 17: era texto corrido con ligas de 20 px; ahora lista tocable */}
+        <ul className="mt-1 grid grid-cols-2 gap-x-4 sm:flex sm:flex-wrap">
+          {ciudades.map(({ label, path }) => (
+            <li key={path}>
+              <LocalizedClientLink href={path} className="inline-flex min-h-[44px] items-center text-[#9FACC2] hover:text-white sm:min-h-[32px]">
+                <TS>{label}</TS>
+              </LocalizedClientLink>
+            </li>
+          ))}
+        </ul>
       </nav>
       )}
       {/* Contacto visible en todas las páginas: Google Merchant Center lo pide
@@ -134,7 +139,7 @@ export async function Footer() {
       >
         <span className="text-white font-semibold text-[13.5px]"><TS>Atención a clientes</TS></span>
         {EMPRESA.correo ? (
-          <a href={`mailto:${EMPRESA.correo}`} className="hover:text-white">
+          <a href={`mailto:${EMPRESA.correo}`} className="inline-flex min-h-[44px] items-center hover:text-white">
             <TS>{EMPRESA.correo}</TS>
           </a>
         ) : null}
@@ -142,7 +147,7 @@ export async function Footer() {
           href={`https://wa.me/${EMPRESA.whatsapp}?text=${encodeURIComponent("Hola HETNA CNC, tengo una pregunta:")}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="hover:text-white"
+          className="inline-flex min-h-[44px] items-center hover:text-white"
         >
           <TS>WhatsApp</TS> <TS>{EMPRESA.whatsappVisible}</TS>
         </a>
@@ -159,20 +164,7 @@ export async function Footer() {
           </LocalizedClientLink>
           <BotonPreferenciasCookies className="hover:text-white" />
         </span>
-        <div className="flex gap-3 items-center">
-          {footerLinks.connect.map(({ label, path }) => (
-            <a
-              key={label}
-              href={path}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={label}
-              className="w-8 h-8 rounded-full bg-[#1B2A42] hover:bg-[#23324A] flex items-center justify-center text-[#C9D2E0]"
-            >
-              <SocialIcon label={label} size={15} />
-            </a>
-          ))}
-        </div>
+        {/* Ronda 17: las redes ya están en la columna «Síguenos»; no se repiten aquí */}
       </div>
       {/* Datos del responsable en todas las páginas (mismos que en Google: nombre,
           dirección y teléfono). Se arman en empresa.ts; el RFC sale cuando se llene. */}

@@ -17,7 +17,7 @@ export const PrecioEnvio = ({ precio, gratisDesde, currency_code = "mxn" }: { pr
           <span>
             <TS>Envío a todo México:</TS> <b className="text-[#142033]">{dinero(precio)}</b>
             {typeof gratisDesde === "number" && gratisDesde > 0 && <> · <TS>gratis desde</TS> {dinero(gratisDesde)}</>}
-            <TS>. Lo ves exacto en el carrito antes de pagar.</TS>
+            <TS>. Lo eliges en el pago, con tu dirección, antes de pagar.</TS>
           </span>
         )
       ) : (

@@ -28,7 +28,7 @@ export default async function RootLayout({
                 unoptimized
                 width={126}
                 height={40}
-                alt="Logo"
+                alt="HETNA CNC"
                 priority
               />
             </LocalizedClientLink>

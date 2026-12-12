@@ -125,7 +125,7 @@ export default async function CotizarPage({
       />
       <div className="mx-auto w-full max-w-[1100px] px-4 py-8 lg:px-6">
         <header className="mb-6">
-          <p className="text-xs font-bold uppercase tracking-[.2em] text-[#C2560A]"><TS>Cotización</TS></p>
+          <p className="text-xs font-bold uppercase tracking-[.2em] text-[#C2560A]"><TS>Publica tu trabajo</TS></p>
           <h1 className="mt-1 text-3xl font-extrabold text-[#142033] sm:text-4xl">
             <TS>{t ? `Cotiza con ${t.nombre}` : prellenado?.desde === "producto" ? "Fabrica este diseño con un taller" : prellenado?.proceso === "Impresión 3D" ? "Fabrícamelo: elige quién la imprime" : prellenado ? "Fabrícamelo: elige quién la corta" : "Solicita tu trabajo CNC"}</TS>
           </h1>
@@ -166,7 +166,8 @@ export default async function CotizarPage({
             // grabado, volumen o trabajos sin medidas, la solicitud completa.
             <div className="grid content-start gap-6">
               <CotizadorCliente servicioInicial={tipo} antesDeEnviar={<TalleresCerca talleres={talleres.filter((x) => x.handle !== t?.handle)} proceso={proceso || servicio} query={query} />} />
-              <details className="rounded-[18px] border border-[#E7E4DC] bg-white p-5" open={Boolean(servicio || necesidad || descripcionInicial)}>
+              {/* Ronda 17: con sólo el servicio salía abierto bajo el botón final, como un segundo formulario */}
+              <details className="rounded-[18px] border border-[#E7E4DC] bg-white p-5" open={Boolean(necesidad || descripcionInicial)}>
                 <summary className="cursor-pointer text-[16px] font-bold text-[#142033]">
                   <TS>¿Necesitas diseño, grabado, producción por volumen o no tienes medidas? Llena la solicitud completa</TS>
                 </summary>

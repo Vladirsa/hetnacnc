@@ -138,6 +138,15 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto, ad
     }
   }
 
+  const irAlCampo = (mensaje: string) => {
+    const campo = config.campos.find((c) => mensaje.includes(`"${c.etiqueta}"`))
+    if (!campo) return
+    const el = caja.current?.querySelector<HTMLElement>(`[data-campo="${campo.id}"]`)
+    if (!el) return
+    el.scrollIntoView({ behavior: "smooth", block: "start" })
+    el.querySelector<HTMLElement>("input, textarea, select, button")?.focus({ preventScroll: true })
+  }
+
   const alGuardar = () => {
     if (Object.keys(subiendo).length) return setError(t("Espera a que termine de subir la imagen."))
     if (varios) {
@@ -146,7 +155,11 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto, ad
       return guardar(r, true)
     }
     const falta = faltaEn(config, r)
-    if (falta) return setError(t(falta))
+    if (falta) {
+      // Ronda 17: el error decía «Elige "Adorno"» sin llevar al campo
+      irAlCampo(falta)
+      return setError(t(falta))
+    }
     guardar(r, false)
   }
 
@@ -157,7 +170,7 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto, ad
           <h2 className="m-0 text-[20px] font-bold text-[#1B1B18]"><T>Personalizar</T></h2>
           <button type="button" onClick={cerrar} aria-label={t("Cerrar")} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F4F2EC] text-[18px] text-[#4A4943] hover:bg-[#E7E4DC]">×</button>
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4">
           {adorno ? <VistaAdorno r={rVista} ancho={adorno.ancho} /> : <VistaPrevia foto={foto} config={config} r={rVista} logos={logos} />}
           {nombres.length > 1 && (
             <div className="-mt-2 mb-4 flex flex-wrap items-center gap-1.5" data-testid="ver-nombre">
@@ -188,7 +201,7 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto, ad
             const v = r[c.id]
             const texto = typeof v === "string" ? v : ""
             return (
-              <div key={c.id} className="mb-5">
+              <div key={c.id} className="mb-5 scroll-mt-[200px]" data-campo={c.id}>
                 {c.imagen && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={c.imagen} alt="" className="mb-3 max-h-[260px] w-auto max-w-full rounded-[10px] border border-[#E7E4DC] object-contain" loading="lazy" />

@@ -68,16 +68,27 @@ export default async function ArtesanosPage() {
         <div className="mx-auto max-w-[1100px]">
           <h2 className="font-display m-0 text-[22px] font-bold text-[#142033]"><TS>Busca por oficio</TS></h2>
           <ul className="m-0 mt-3 flex list-none flex-wrap gap-2 p-0">
-            {OFICIOS.map((o) => (
+            {/* Ronda 17: «Artesanías» llevaba a Talleres con 0 resultados. Sólo se
+                enlazan los oficios que algún taller tiene; los demás se muestran sin liga. */}
+            {OFICIOS.map((o) => {
+              const hay = talleres.some((t) => (t.perfil.oficios || []).some((x) => slug(x) === slug(o)))
+              return !hay ? (
+                <li key={o}>
+                  <span className="inline-flex min-h-[44px] items-center rounded-full border border-dashed border-[#E2CDB4] px-3.5 text-[13.5px] text-[#8A7A66]" title="Aún sin artesanos de este oficio">
+                    <TS>{o}</TS> <TS>· pronto</TS>
+                  </span>
+                </li>
+              ) : (
               <li key={o}>
                 <LocalizedClientLink
                   href={`/categories?tipo=talleres&oficio=${slug(o)}`}
-                  className="inline-block rounded-full border border-[#E2CDB4] bg-white px-3.5 py-1.5 text-[13.5px] font-semibold text-[#7A4A1E] hover:border-[#C2560A]"
+                  className="inline-flex min-h-[44px] items-center rounded-full border border-[#E2CDB4] bg-white px-3.5 text-[13.5px] font-semibold text-[#7A4A1E] hover:border-[#C2560A]"
                 >
                   <TS>{o}</TS>
                 </LocalizedClientLink>
               </li>
-            ))}
+              )
+            })}
           </ul>
         </div>
       </section>

@@ -374,7 +374,8 @@ export async function explorar(locale: string, sp: URLSearchParams): Promise<Res
     ? relevantes(todosTalleres, consulta, (t) => puntaje([{ texto: t.nombre, peso: 3 }, { texto: textoTaller(t), peso: 2 }], consulta))
     : todosTalleres
   const totales: Record<Pestana, number> = {
-    todo: items.length,
+    // Ronda 17: «Todo» debe cuadrar con la suma de las pestañas (incluye talleres)
+    todo: items.length + (consulta ? talleresVisibles.length : 0),
     productos: items.filter((i) => i.pestana === "productos").length,
     disenos: items.filter((i) => i.pestana === "disenos").length,
     medida: items.filter((i) => i.pestana === "medida").length,

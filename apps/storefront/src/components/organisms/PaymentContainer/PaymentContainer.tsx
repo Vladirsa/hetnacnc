@@ -1,5 +1,5 @@
 import { T } from "@/components/hetna/i18n/Idioma"
-import { Radio, Radio as RadioGroupOption } from "@headlessui/react"
+import { Radio as RadioGroupOption } from "@headlessui/react"
 import { Text, clx } from "@medusajs/ui"
 import React, { useContext, useMemo, type JSX } from "react"
 
@@ -48,13 +48,22 @@ const PaymentContainer: React.FC<PaymentContainerProps> = ({
       className={clx(
         "mb-2 flex cursor-pointer flex-col gap-y-2 rounded-[12px] border px-4 py-3.5 transition-colors",
         elegido
-          ? "border-[#C2560A] bg-[#FFF8F3]"
+          ? "border-[#C2560A] bg-[#FFF8F3] ring-2 ring-[#C2560A]/30"
           : "border-[#E7E4DC] bg-white hover:border-[#C2560A]"
       )}
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-x-3">
-          <Radio value={elegido} />
+          {/* Ronda 17: el Radio de headlessui no pinta nada; el punto se dibuja aquí */}
+          <span
+            aria-hidden="true"
+            className={clx(
+              "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2",
+              elegido ? "border-[#C2560A]" : "border-[#B9B5AA]"
+            )}
+          >
+            {elegido && <span className="h-2.5 w-2.5 rounded-full bg-[#C2560A]" />}
+          </span>
           <div className="min-w-0">
             <Text className="text-[14px] font-semibold text-[#1B1B18]">
               {info?.title || paymentProviderId}

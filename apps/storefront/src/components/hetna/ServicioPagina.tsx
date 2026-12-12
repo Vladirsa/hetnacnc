@@ -155,7 +155,7 @@ export const CursoCard = ({ c }: { c: Course }) => {
           <p className="m-0 text-[13.5px] text-[#6B6A63] leading-relaxed line-clamp-2"><T>{c.description}</T></p>
         )}
         {totalLecciones > 0 && (
-          <span className="text-[12.5px] text-[#9A978C]"><T>{totalLecciones}</T> <T>lecciones</T></span>
+          <span className="text-[12.5px] text-[#9A978C]"><T>{totalLecciones}</T> <T>{totalLecciones === 1 ? "lección" : "lecciones"}</T></span>
         )}
         <span className="mt-1 text-[13px] font-semibold text-[#B34D07] group-hover:underline">
           <T>Ver curso</T>

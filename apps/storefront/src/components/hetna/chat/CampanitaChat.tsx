@@ -52,7 +52,8 @@ export const CampanitaChat = ({
       }
     >
       <svg width={compacto ? 22 : 20} height={compacto ? 22 : 20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" />
+        {/* Ronda 17: era una campana; es el chat, va con globo como en el foro */}
+        <path d="M4 5h16v11H8l-4 4V5z" />
       </svg>
       {!compacto && <span className="hidden xl:inline whitespace-nowrap text-[13px] font-medium"><T>Mensajes</T></span>}
       {total > 0 && (

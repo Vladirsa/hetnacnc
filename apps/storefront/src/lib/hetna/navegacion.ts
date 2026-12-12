@@ -69,7 +69,7 @@ export const ACCESOS_RAPIDOS: EnlaceMenu[] = [
 export const AYUDA: EnlaceMenu[] = [
   { texto: "Rastrear mi pedido", href: "/rastrear" },
   { texto: "Devoluciones", href: "/devoluciones" },
-  { texto: "Envíos", href: "/servicios/envios-hetna" },
+  { texto: "Envíos", href: "/servicios/envios-hetna/condiciones" },
   // Ronda 16 (marisol): sólo estaba en el pie de página
   { texto: "Formas de pago", href: "/formas-de-pago" },
   { texto: "Preguntas frecuentes", href: "/preguntas-frecuentes" },

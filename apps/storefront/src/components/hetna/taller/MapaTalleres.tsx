@@ -443,7 +443,8 @@ export default function MapaTalleres({
       {/* Auditoría de mejoras, tarea 5: talleres activos y empresas por unirse
           se cuentan aparte, nunca sumados */}
       <p className="mt-3 text-center text-[14.5px] text-[#142033]" data-testid="conteo-red">
-        <strong><T>Talleres activos en HETNA:</T> {totales.verificado + totales.fundador + totales.comunidad}</strong>
+        {/* Ronda 17: decía «activos 3» junto a «5 talleres» del directorio; el mapa sólo cuenta los que tienen ubicación */}
+        <strong><T>Talleres con ubicación en el mapa:</T> {totales.verificado + totales.fundador + totales.comunidad}</strong>
         {totales.por_unirse > 0 && (
           <span className="text-[#6B675C]"> <T>· Empresas por unirse (todavía sin cuenta):</T> {totales.por_unirse}</span>
         )}

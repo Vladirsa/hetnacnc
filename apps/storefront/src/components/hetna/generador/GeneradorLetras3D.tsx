@@ -334,7 +334,7 @@ function LetrasCapas({ selector }: { selector: React.ReactNode }) {
             >
               {hojas.map((x, k) => (
                 <option key={k} value={k}>
-                  {x.material} · hoja {x.i + 1} de {x.total}
+                  {x.material} · {`hoja ${x.i + 1} de ${x.total}`}
                 </option>
               ))}
             </select>

@@ -2,6 +2,7 @@
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { useMemo, useRef, useState } from "react"
+import { useParams } from "next/navigation"
 import { useFormularioDomGuardado, useFormularioGuardado } from "@/lib/hetna/useFormularioGuardado"
 
 import { ligaWhatsApp } from "@/lib/hetna/empresa"
@@ -70,6 +71,7 @@ function Chips({ opciones, elegidas, alCambiar }: { opciones: string[]; elegidas
 }
 
 export default function FormRegistroTaller() {
+  const locale = String((useParams() as { locale?: string })?.locale || "mx")
   const tr = useT()
   const [servicios, setServicios] = useState<string[]>([])
   const [materiales, setMateriales] = useState<string[]>([])
@@ -334,6 +336,16 @@ export default function FormRegistroTaller() {
         </div>
       </fieldset>
 
+      {/* Ronda 17: el registro no pedía aceptar los términos para vendedores */}
+      <label className="flex items-start gap-2 text-sm text-[#142033]">
+        <input type="checkbox" name="acepta_terminos" required className="mt-1 h-5 w-5 shrink-0 accent-[#C2560A]" />
+        <span>
+          <T>Acepto los</T>{" "}
+          <a href={`/${locale}/terminos-vendedores`} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#C2560A] underline"><T>Términos para vendedores</T></a>{" "}
+          <T>y el</T>{" "}
+          <a href={`/${locale}/aviso-de-privacidad`} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#C2560A] underline"><T>Aviso de privacidad</T></a>.
+        </span>
+      </label>
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="submit"

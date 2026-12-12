@@ -1,4 +1,5 @@
 import { ValidacionIdioma } from "@/components/sections/CartAddressSection/ValidacionIdioma";
+import { OcultarAvisoAgregado } from '@/components/hetna/OcultarAvisoAgregado';
 import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import { Suspense } from 'react';
@@ -89,6 +90,7 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
       />
       <div className="min-h-screen w-full bg-[#F6F4EF] pt-4">
       <ValidacionIdioma />
+      <OcultarAvisoAgregado />
       <main className="container" data-testid="checkout-page">
         {/* Estilo AliExpress (Vlado eligió la opción B, 29 nov 2026): todo en una
             página, sin pasos que se abren y cierran. Izquierda: dirección, lo que

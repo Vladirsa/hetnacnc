@@ -1,3 +1,5 @@
+import { Suspense } from "react"
+import { RecordarTrabajos } from "@/components/hetna/trabajos/VolverTrabajos"
 import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
@@ -66,6 +68,7 @@ export default async function TrabajosPage({
 
   return (
     <main className="mx-auto w-full max-w-[1280px] px-4 py-8 lg:px-8">
+      <Suspense fallback={null}><RecordarTrabajos /></Suspense>
       <PestanasLicitaciones actual="abiertas" />
       <header className="mb-6 overflow-hidden rounded-3xl bg-[#142033] p-6 text-white sm:p-10">
         <p className="text-xs font-bold uppercase tracking-[.2em] text-[#F2A25F]"><TS>Licitación HETNA</TS></p>
