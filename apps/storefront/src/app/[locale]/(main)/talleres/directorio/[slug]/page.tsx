@@ -67,9 +67,11 @@ function calculadoraDe(texto: string): { href: string; nombre: string } {
   return { href: "/cotizar/router-cnc", nombre: "router CNC" }
 }
 
-function perfilIndexable(e: { servicios?: string; ciudad?: string; estado?: string; region?: string }) {
+function perfilIndexable(e: { servicios?: string; ciudad?: string; estado?: string; region?: string; largoOriginal?: number }) {
   const servicios = (e.servicios || "").trim()
-  return !!servicios && (!!(e.ciudad || e.estado || e.region) || servicios.length >= 80)
+  // Largo como venía en la hoja: limpiar el texto (dic 2026) no cambia qué perfiles
+  // indexa Google; sólo salen los que quedaron sin texto (sólo teléfono y dirección)
+  return !!servicios && (!!(e.ciudad || e.estado || e.region) || Math.max(servicios.length, e.largoOriginal || 0) >= 80)
 }
 
 // Guía de la ciudad que corresponde al estado y al servicio de la empresa

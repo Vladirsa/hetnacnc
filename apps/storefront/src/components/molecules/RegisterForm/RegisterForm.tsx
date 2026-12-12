@@ -13,6 +13,8 @@ import { LabeledInput } from "@/components/cells/LabeledInput/LabeledInput"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { registerFormSchema, RegisterFormData } from "./schema"
 import { login, signup } from "@/lib/data/customer"
+import { enviarAltaCuandoSePueda, guardarAltaCliente } from "@/lib/analytics/events"
+import { permiteRastreo } from "@/lib/hetna/consentimiento"
 import { CampoCodigo } from "@/components/hetna/cuenta/CampoCodigo"
 import { BotonesSociales } from "@/components/hetna/cuenta/BotonesSociales"
 import { useEffect, useRef, useState, type FormEvent } from "react"
@@ -134,6 +136,13 @@ const Form = () => {
       // Casi siempre: la página se abrió antes de una actualización del sitio
       toast.error({ title: "No se pudo crear la cuenta. Recarga la página e intenta de nuevo." })
       return
+    }
+
+    // Cuenta nueva (no la trampa para robots ni un correo que ya existía): a Analytics
+    if (res && typeof res === "object" && "alta" in res && res.alta) {
+      guardarAltaCliente("correo")
+      // Si se queda en esta página («revisa tu correo») se manda ya; si cambia, lo manda la siguiente
+      if ("verificar" in res) enviarAltaCuandoSePueda(permiteRastreo)
     }
 
     if (res && typeof res === "object" && "verificar" in res) {

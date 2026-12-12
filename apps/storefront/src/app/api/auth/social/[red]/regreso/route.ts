@@ -87,7 +87,16 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ red:
     }
     await transferCart().catch(() => undefined)
     revalidateTag(await getCacheTag("customers"))
-    return limpiar(NextResponse.redirect(new URL(volver, SITIO_PUBLICO)))
+    const res = limpiar(NextResponse.redirect(new URL(volver, SITIO_PUBLICO)))
+    // Cuenta nueva: la página de destino manda el registro a Analytics y borra la
+    // cookie (components/analytics/Analytics.tsx). Cookie y no parámetro en la
+    // liga: una liga con «?alta=» no puede inventar registros.
+    if (dc.nueva) {
+      res.cookies.set("hetna_alta", red.replace(/[^a-z0-9]/gi, "").slice(0, 20), {
+        maxAge: 300, path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production",
+      })
+    }
+    return res
   } catch {
     return alLogin("No se pudo conectar con la red social. Intenta de nuevo.")
   }
