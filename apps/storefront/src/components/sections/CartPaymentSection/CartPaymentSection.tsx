@@ -145,6 +145,18 @@ const CartPaymentSection = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedPaymentMethod, activeSession?.provider_id, montoSesion, cart?.total, cart?.shipping_methods?.length, enviosCompletos]);
 
+  // Ronda 19: el resumen ofrece «Reintentar» si el pago tarda demasiado.
+  useEffect(() => {
+    const oir = () => {
+      if (!selectedPaymentMethod || isStripeFunc(selectedPaymentMethod)) return
+      preparadoPara.current = ''
+      prepararPago(selectedPaymentMethod)
+    }
+    window.addEventListener('hetna:reintentar-pago', oir)
+    return () => window.removeEventListener('hetna:reintentar-pago', oir)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPaymentMethod])
+
   const handleSubmit = async () => {
     // Sólo para tarjeta con Stripe en la página (pide los datos antes)
     await prepararPago(selectedPaymentMethod);

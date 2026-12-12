@@ -463,6 +463,13 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
                     );
                   })}
                 </div>
+                {/* Ronda 19 (Ana, Raúl): el envío se elegía solo y «✓ Envío» salía sin
+                    que el cliente supiera por qué. Se dice y se puede cambiar. */}
+                {selected?.shipping_option_id && autoSeleccionadas.current.has(selected.shipping_option_id) && groupedBySellerId[key].length > 1 && (
+                  <p className="mt-2 text-[12.5px] text-[#44433D]" data-testid="envio-elegido-solo">
+                    <T>Elegimos el envío estándar por ti; toca otra opción si prefieres cambiarlo.</T>
+                  </p>
+                )}
               </div>
             );
           })}

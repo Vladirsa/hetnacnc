@@ -1,7 +1,7 @@
 "use client"
 
 import { T } from "@/components/hetna/i18n/Idioma"
-import { useActionState, useEffect } from "react"
+import { useActionState, useEffect, useState } from "react"
 
 import { ID_FORM_DIRECCION } from "./BotonFijoCheckout"
 
@@ -151,7 +151,12 @@ const DireccionFisica = ({
   )
 
   const paso = searchParams.get("step")
-  const abierto = paso === "address" || !hayDireccion
+  // Ronda 19 (Marisol, Ana): tras guardar, router.replace + router.refresh
+  // competían y la URL se quedaba en step=address: el formulario seguía abierto
+  // con «Guardar y continuar» y había que tocar dos veces. Ahora, al guardar,
+  // el formulario se cierra en el cliente sin esperar a la URL.
+  const [cerrado, setCerrado] = useState(false)
+  const abierto = !cerrado && (paso === "address" || !hayDireccion)
 
   const { state: sameAsBilling, toggle: toggleSameAsBilling } = useToggleState(
     cart?.shipping_address && cart?.billing_address
@@ -176,8 +181,10 @@ const DireccionFisica = ({
   // formulario. Ahora se avanza cuando el guardado responde.
   useEffect(() => {
     if (typeof message !== "string" || !message.startsWith("success")) return
-    router.replace(`${pathname}?step=delivery`)
-    router.refresh()
+    setCerrado(true)
+    // replace ya trae del servidor el carrito nuevo; el refresh aparte
+    // cancelaba la navegación y dejaba la URL en step=address
+    router.replace(`${pathname}?step=delivery`, { scroll: false })
     setTimeout(() => document.getElementById("envio")?.scrollIntoView({ behavior: "smooth", block: "start" }), 600)
   }, [message, pathname, router])
 
@@ -189,7 +196,7 @@ const DireccionFisica = ({
       listo={hayDireccion && !abierto}
       onEditar={
         hayDireccion && !abierto
-          ? () => router.replace(`${pathname}?step=address`)
+          ? () => { setCerrado(false); router.replace(`${pathname}?step=address`) }
           : undefined
       }
       testId="checkout-step-address"

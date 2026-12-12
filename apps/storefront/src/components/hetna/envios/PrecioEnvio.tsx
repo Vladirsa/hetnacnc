@@ -5,8 +5,19 @@ import { convertToLocale } from "@/lib/helpers/money"
 // «precios sin sorpresas»; los cargos inesperados son de lo que más hace
 // abandonar una compra). Es la opción estándar del taller que vende, la misma
 // que se cobra al pagar. Si el taller calcula el envío por destino, se dice así.
-export const PrecioEnvio = ({ precio, gratisDesde, currency_code = "mxn" }: { precio: number | null; gratisDesde?: number | null; currency_code?: string }) => {
-  const dinero = (n: number) => convertToLocale({ amount: n, currency_code, maximumFractionDigits: 0 })
+export const PrecioEnvio = ({ precio, gratisDesde, currency_code = "mxn", fueraDeMexico = false }: { precio: number | null; gratisDesde?: number | null; currency_code?: string; fueraDeMexico?: boolean }) => {
+  const dinero = (n: number) => convertToLocale({ amount: n, currency_code, maximumFractionDigits: 0 }) + (currency_code.toLowerCase() === "mxn" && fueraDeMexico ? " MXN" : "")
+  if (fueraDeMexico) {
+    return (
+      <p className="m-0 flex items-start gap-1.5 rounded-[10px] bg-[#FFF6EC] px-3 py-2 text-[13px] leading-snug text-[#40403A]" data-testid="envio-fuera-mexico">
+        <span aria-hidden>📦</span>
+        <span>
+          <TS>El envío a Estados Unidos se cotiza aparte; no se puede pagar en línea todavía.</TS>
+          {typeof precio === "number" && precio > 0 && <> <TS>Dentro de México:</TS> {dinero(precio)}.</>}
+        </span>
+      </p>
+    )
+  }
   return (
     <p className="m-0 flex items-start gap-1.5 text-[13px] leading-snug text-[#40403A]">
       <span aria-hidden>📦</span>

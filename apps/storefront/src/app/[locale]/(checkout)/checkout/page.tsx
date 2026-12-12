@@ -131,7 +131,7 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
             <div id="pagar" data-testid="checkout-review-container">
               <PagarCompra cart={cart} conPaypal={conPaypal} soloDigital={soloDigital} talleres={soloDigital ? 0 : talleres} />
             </div>
-            <ConfianzaCompra />
+            <ConfianzaCompra soloDigital={soloDigital} />
           </aside>
         </div>
 
