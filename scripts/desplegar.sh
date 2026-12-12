@@ -173,6 +173,24 @@ if ! command -v ffmpeg >/dev/null 2>&1; then
     || printf '\033[33m%s\033[0m\n' "No se pudo instalar FFmpeg; los cortos de video no se producirán hasta instalarlo (apt-get install -y ffmpeg)."
 fi
 
+# Licitaciones de gobierno: ComprasMX no tiene API abierta, así que el job
+# diario abre su sitio público con un navegador sin ventana (Chromium de
+# playwright-core). Se instala una sola vez. Si no se puede, sólo avisa:
+# lo demás del sitio no depende de esto.
+# Va en /opt/ms-playwright para que lo encuentre el proceso de la API sin
+# importar con qué usuario corra.
+export PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+if ! ls /opt/ms-playwright/chromium_headless_shell-* >/dev/null 2>&1 && ! ls /opt/ms-playwright/chromium-* >/dev/null 2>&1; then
+  paso "Instalando el navegador para licitaciones de gobierno (Chromium)"
+  PW_CLI="$(cd "$RAIZ/packages/api" && node -p "require.resolve('playwright-core/cli.js')" 2>/dev/null || true)"
+  if [ -n "$PW_CLI" ] && node "$PW_CLI" install --with-deps chromium >/dev/null 2>&1; then
+    chmod -R a+rX /opt/ms-playwright 2>/dev/null || true
+    verde "✓ Chromium instalado"
+  else
+    printf '\033[33m%s\033[0m\n' "No se pudo instalar Chromium; las licitaciones de gobierno no se actualizarán hasta instalarlo."
+  fi
+fi
+
 # Voz de respaldo para los videos (Piper, licencia MIT, corre en CPU): si
 # RunPod no responde, la voz se hace aquí. Voces es_MX y en_US. Si no se puede
 # descargar, sólo avisa. (Autorizado por el dueño el 11 nov 2026.)
