@@ -28,7 +28,7 @@ const MATERIALES = [
 
 export default async function CotizarRouterCnc() {
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       <JsonLd
         datos={[
           servicioSchema({ nombre: "Corte en router CNC", descripcion: "Precio al instante de corte en router CNC en MDF, acrílico, madera y aluminio con talleres de México.", ruta: "/mx/cotizar/router-cnc", tipo: "Corte CNC" }),

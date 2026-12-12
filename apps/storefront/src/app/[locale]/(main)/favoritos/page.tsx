@@ -11,7 +11,7 @@ const metadataEs: Metadata = {
 
 export default function FavoritosPage() {
   return (
-    <main className="w-full px-4 lg:px-16 py-8 bg-[#FAF9F6]">
+    <main className="w-full px-4 lg:px-16 py-8 bg-[#FFFFFF]">
       <h1 className="font-display text-[26px] font-bold m-0 mb-6"><TS>Tus favoritos</TS></h1>
       <ListaFavoritos />
     </main>

@@ -39,7 +39,7 @@ export default async function Modelos3DGratis({ searchParams }: Props) {
   const q = limpia.length >= 2 ? limpia : ""
   const t = await traductor()
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       <div className="mx-auto w-full max-w-[1180px] px-4 py-8 lg:px-6">
         <header className="rounded-3xl bg-[#142033] p-7 text-white sm:p-10">
           <p className="m-0 text-[13px] font-bold uppercase tracking-wider text-[#FF9F57]"><TS>Biblioteca HETNA · Recursos gratis</TS></p>

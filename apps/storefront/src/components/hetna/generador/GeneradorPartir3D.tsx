@@ -297,7 +297,7 @@ export function GeneradorPartir3D() {
     : "Hola HETNA, quiero imprimir un modelo grande en partes."
 
   return (
-    <main className="flex-1 bg-[#FAF9F6]">
+    <main className="flex-1 bg-[#FFFFFF]">
       <section className="px-4 lg:px-8 pt-6 pb-4">
         <span className="inline-block px-3 py-1 rounded-full bg-[#E6F4EC] text-[#16794F] text-[12px] font-bold tracking-wide"><T>GRATIS · SIN MARCA DE AGUA</T></span>
         <h1 className="font-display text-[26px] lg:text-[34px] font-bold m-0 mt-2 text-[#1B1B18]"><T>Imprime en grande con tu impresora de siempre</T></h1>

@@ -40,7 +40,7 @@ export default async function LicitacionesGobiernoPage() {
   const licitaciones = await licitacionesDeGobierno()
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6]">
+    <div className="min-h-screen bg-[#FFFFFF]">
       <div className="mx-auto max-w-5xl px-6 pt-4">
         <PestanasLicitaciones actual="gobierno" />
       </div>

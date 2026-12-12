@@ -23,7 +23,7 @@ export default function ConfianzaProducto({ tipo = "fisico", gratis = false, cre
             ["Devoluciones", `${EMPRESA.diasDevolucion} días naturales en productos físicos sin uso.`],
           ]
   return (
-    <ul className="my-4 grid gap-2 rounded-lg bg-[#F7F5EF] p-4 text-sm sm:grid-cols-1" data-testid="product-trust">
+    <ul className="my-4 grid gap-2 rounded-lg bg-[#FFFFFF] p-4 text-sm sm:grid-cols-1" data-testid="product-trust">
       {items.map(([t, d]) => (
         <li key={t} className="flex gap-2">
           <span className="font-bold text-[#C2560A]">✓</span>

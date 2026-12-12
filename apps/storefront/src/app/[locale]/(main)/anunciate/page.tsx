@@ -68,7 +68,7 @@ export default async function Anunciate({ searchParams }: Props) {
   const ctrPromedio = conDatos.length ? Math.round((conDatos.reduce((s, m) => s + (m.ctr || 0), 0) / conDatos.length) * 10) / 10 : null
 
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       <div className="max-w-[1080px] mx-auto px-4 lg:px-8 py-8 lg:py-12 flex flex-col gap-10">
         <header className="flex flex-col gap-4">
           <p className="m-0 text-[13px] font-bold uppercase tracking-[0.08em] text-[#B34D07]"><TS>Publicidad en HETNA CNC</TS></p>

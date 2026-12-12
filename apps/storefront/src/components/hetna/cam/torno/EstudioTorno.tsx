@@ -42,7 +42,7 @@ import {
 const Visor3DTorno = dynamic(() => import("./Visor3DTorno"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[260px] items-center justify-center rounded-[10px] bg-[#F7F5EF] text-[13px] text-[#6B6A63] sm:h-[320px]">
+    <div className="flex h-[260px] items-center justify-center rounded-[10px] bg-[#FFFFFF] text-[13px] text-[#6B6A63] sm:h-[320px]">
       <T>Cargando la vista 3D…</T>
     </div>
   ),
@@ -224,7 +224,7 @@ function Perfil({ segmentos, bloque }: { segmentos: Segmento[]; bloque: number }
 
   if (!datos) {
     return (
-      <div className="flex h-[180px] items-center justify-center rounded-[10px] bg-[#F7F5EF] text-[13px] text-[#6B6A63]">
+      <div className="flex h-[180px] items-center justify-center rounded-[10px] bg-[#FFFFFF] text-[13px] text-[#6B6A63]">
         <T>Agrega segmentos con medidas válidas para ver la pieza.</T>
       </div>
     )
@@ -237,7 +237,7 @@ function Perfil({ segmentos, bloque }: { segmentos: Segmento[]; bloque: number }
     <figure>
       <svg
         viewBox={`${-margen} ${-margen} ${largo + margen * 2} ${alto + margen * 2}`}
-        className="h-[200px] w-full rounded-[10px] bg-[#F7F5EF]"
+        className="h-[200px] w-full rounded-[10px] bg-[#FFFFFF]"
         preserveAspectRatio="xMidYMid meet"
         role="img"
         aria-label="Vista lateral de la pieza"
@@ -830,7 +830,7 @@ export function EstudioTorno() {
           {disenos.length > 0 && (
             <ul className="mt-3 flex max-h-[180px] flex-col gap-1 overflow-auto">
               {disenos.map((d) => (
-                <li key={d.nombre} className="flex items-center justify-between gap-2 rounded-[8px] px-2 py-1 hover:bg-[#F7F5EF]">
+                <li key={d.nombre} className="flex items-center justify-between gap-2 rounded-[8px] px-2 py-1 hover:bg-[#FFFFFF]">
                   <button type="button" onClick={() => abrirDiseno(d)} className="min-w-0 flex-1 truncate text-left text-[13px] text-[#1B1B18]">
                     <Tr>{d.nombre}</Tr>
                   </button>

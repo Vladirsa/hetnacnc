@@ -15,7 +15,7 @@ const metadataEs: Metadata = {
 // Licitación de suministro (Licitaciones 3.0, Fase 2)
 export default function SuministroPage() {
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       <div className="mx-auto w-full max-w-[900px] px-4 py-8 lg:px-6">
         <header className="mb-6">
           <p className="text-xs font-bold uppercase tracking-[.2em] text-[#1E7B3A]"><TS>Suministro</TS></p>

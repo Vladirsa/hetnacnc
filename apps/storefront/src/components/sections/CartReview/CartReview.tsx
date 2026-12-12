@@ -109,7 +109,7 @@ export const ResumenCompra = ({ cart, soloDigital = false, sinMiniaturas = false
       {visibles.length > 0 && (
         <ul className="mt-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar" aria-label="Productos">
           {visibles.map((i) => (
-            <li key={i.id} className="relative h-[60px] w-[60px] shrink-0 overflow-hidden rounded-[8px] border border-[#EDEAE2] bg-[#FAF9F6]">
+            <li key={i.id} className="relative h-[60px] w-[60px] shrink-0 overflow-hidden rounded-[8px] border border-[#EDEAE2] bg-[#FFFFFF]">
               {i.thumbnail ? (
                 <Image src={decodeURIComponent(i.thumbnail)} alt={i.product_title || "Producto"} fill sizes="60px" className="object-cover" />
               ) : (
@@ -121,7 +121,7 @@ export const ResumenCompra = ({ cart, soloDigital = false, sinMiniaturas = false
             </li>
           ))}
           {resto > 0 && (
-            <li className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-[8px] border border-[#EDEAE2] bg-[#F4F3EF] text-[13px] font-bold text-[#44433D]">
+            <li className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-[8px] border border-[#EDEAE2] bg-[#FFFFFF] text-[13px] font-bold text-[#44433D]">
               +{resto}
             </li>
           )}
@@ -230,7 +230,7 @@ export const PagarCompra = ({ cart, conPaypal = false, soloDigital = false, tall
             <PaymentButton cart={cart} data-testid="submit-order-button" />
           ) : (
             // Se nombra lo que falta, no "completa los pasos"
-            <div className="rounded-[10px] border border-[#E7E4DC] bg-[#F7F6F2] px-3 py-2.5">
+            <div className="rounded-[10px] border border-[#E7E4DC] bg-[#FFFFFF] px-3 py-2.5">
               <p className="text-[13px] font-semibold text-[#44433D]"><T>{falta.length === 1 ? "Para pagar, solo falta:" : "Para pagar, falta:"}</T></p>
               <ul className="mt-1 flex flex-col gap-1">
                 {falta.map((f) => (

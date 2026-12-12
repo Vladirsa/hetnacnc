@@ -56,7 +56,7 @@ export const ResumenCarrito = ({
               <div
                 key={item.id}
                 title={item.product_title || ""}
-                className="h-11 w-11 overflow-hidden rounded-[8px] border border-[#EDEAE2] bg-[#FAF9F6]"
+                className="h-11 w-11 overflow-hidden rounded-[8px] border border-[#EDEAE2] bg-[#FFFFFF]"
               >
                 {item.thumbnail && (
                   <Image
@@ -70,7 +70,7 @@ export const ResumenCarrito = ({
               </div>
             ))}
             {sobrantes > 0 && (
-              <div className="flex h-11 w-11 items-center justify-center rounded-[8px] border border-[#EDEAE2] bg-[#FAF9F6] text-[12px] font-semibold text-[#6B6A63]">
+              <div className="flex h-11 w-11 items-center justify-center rounded-[8px] border border-[#EDEAE2] bg-[#FFFFFF] text-[12px] font-semibold text-[#6B6A63]">
                 +{sobrantes}
               </div>
             )}

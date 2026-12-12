@@ -58,7 +58,7 @@ export default async function ConversacionPage({ params }: Props) {
             <BotonBloquear perfilId={c.otro.id} bloqueado={c.bloqueadoPorMi} />
           </div>
           {/* flex-col-reverse: el scroll abre abajo, en lo más reciente */}
-          <div className="flex max-h-[60vh] min-h-[240px] flex-col-reverse gap-2 overflow-y-auto bg-[#FAF9F6] px-4 py-4">
+          <div className="flex max-h-[60vh] min-h-[240px] flex-col-reverse gap-2 overflow-y-auto bg-[#FFFFFF] px-4 py-4">
             {c.mensajes.length ? (
               [...c.mensajes].reverse().map((m) => (
                 <div key={m.id} className={`flex flex-col ${m.mio ? "items-end" : "items-start"}`}>

@@ -432,7 +432,7 @@ export default async function FabricacionPage() {
             ["Tú eliges", "Comparas precio, tiempo y condiciones, y pagas dentro de HETNA."],
             ["Seguimiento", "Con tu folio ves el avance hasta que recibes tu pedido y lo calificas."],
           ].map(([t, d], i) => (
-            <li key={t} className="rounded-2xl bg-[#FAF9F6] p-4">
+            <li key={t} className="rounded-2xl bg-[#FFFFFF] p-4">
               <span className="text-xs font-bold uppercase tracking-wider text-[#C2560A]"><TS>Paso</TS> {i + 1}</span>
               <span className="mt-1 block font-bold text-[#142033]"><TS>{t}</TS></span>
               <span className="mt-1 block text-sm text-[#6B675C]"><TS>{d}</TS></span>

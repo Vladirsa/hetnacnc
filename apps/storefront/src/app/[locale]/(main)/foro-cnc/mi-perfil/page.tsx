@@ -32,7 +32,7 @@ export default async function ForoMiPerfil({ searchParams }: Props) {
   const encontrado = p && !p.taller ? await buscarMiTaller() : null
 
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       <div className="max-w-[860px] mx-auto px-4 py-6 lg:py-8 flex flex-col gap-5">
         <Migas items={[{ nombre: "Foro CNC", href: "/foro-cnc" }, { nombre: p ? "Editar perfil" : "Crear perfil" }]} />
         <div className="flex items-end justify-between gap-3 flex-wrap">

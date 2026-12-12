@@ -254,7 +254,7 @@ export default function DisenarInicio() {
       {/* Catálogo buscable: las ~60 herramientas por nombre o por máquina (láser,
           router, 3D, papel). Antes solo se veían las de los carruseles de
           arriba; esto hace que las demás también se puedan encontrar. */}
-      <section className="bg-[#F7F6F2] px-4 py-12 lg:px-8">
+      <section className="bg-[#FFFFFF] px-4 py-12 lg:px-8">
         <div className="mx-auto max-w-[1240px]">
           <span className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-[#B34D07]"><TS>Catálogo completo</TS></span>
           <h2 className="m-0 mt-1.5 text-[26px] font-extrabold leading-tight text-[#1B1B18] lg:text-[34px]">
@@ -267,7 +267,7 @@ export default function DisenarInicio() {
       </section>
 
       {/* Lo que hacemos */}
-      <section className="bg-[#F7F6F2] px-4 py-12 lg:px-8">
+      <section className="bg-[#FFFFFF] px-4 py-12 lg:px-8">
         <div className="mx-auto max-w-[1240px]">
           <span className="text-[12px] font-extrabold uppercase tracking-[0.14em] text-[#B34D07]"><TS>Todo HETNA CNC</TS></span>
           <h2 className="m-0 mt-1.5 text-[26px] font-extrabold leading-tight text-[#1B1B18] lg:text-[34px]">

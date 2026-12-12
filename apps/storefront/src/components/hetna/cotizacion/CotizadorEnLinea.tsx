@@ -20,7 +20,7 @@ const boton =
 const botonClaro =
   "inline-flex items-center justify-center rounded-[10px] border border-[#E7E4DC] bg-white px-4 py-2.5 text-[14px] font-semibold text-[#1B1B18] hover:border-[#C2560A] disabled:opacity-60"
 const campo =
-  "w-full rounded-[10px] border border-[#E7E4DC] bg-[#FAF9F6] px-4 py-3 text-[15px] text-[#1B1B18] focus:border-[#C2560A] focus:outline-none"
+  "w-full rounded-[10px] border border-[#E7E4DC] bg-[#FFFFFF] px-4 py-3 text-[15px] text-[#1B1B18] focus:border-[#C2560A] focus:outline-none"
 const etiqueta = "mb-1 block text-[13px] font-semibold text-[#40403A]"
 
 type Estimado =
@@ -61,7 +61,7 @@ function VistaPrevia({ geo }: { geo: GeoCad }) {
   return (
     <svg
       viewBox={`${-trazo * 4} ${-trazo * 4} ${ancho + trazo * 8} ${alto + trazo * 8}`}
-      className="h-[220px] w-full rounded-[12px] bg-[#FAF9F6]"
+      className="h-[220px] w-full rounded-[12px] bg-[#FFFFFF]"
       preserveAspectRatio="xMidYMid meet"
       role="img"
       aria-label="Vista previa de tu pieza"
@@ -295,7 +295,7 @@ export function CotizadorEnLinea({ taller, widget = false }: { taller: TallerPub
             e.preventDefault()
             elegirArchivo(e.dataTransfer.files?.[0] || null)
           }}
-          className="flex flex-col items-center justify-center rounded-[14px] border-2 border-dashed border-[#E7E4DC] bg-[#FAF9F6] px-4 py-6 text-center"
+          className="flex flex-col items-center justify-center rounded-[14px] border-2 border-dashed border-[#E7E4DC] bg-[#FFFFFF] px-4 py-6 text-center"
         >
           <p className="m-0 text-[15px] text-[#40403A]">
             {archivo ? (
@@ -433,7 +433,7 @@ export function CotizadorEnLinea({ taller, widget = false }: { taller: TallerPub
         )}
 
         {servicio && tipo ? (
-          <div className="mt-4 rounded-[12px] bg-[#FAF9F6] p-4">
+          <div className="mt-4 rounded-[12px] bg-[#FFFFFF] p-4">
             <p className="m-0 text-[13px] uppercase tracking-wide text-[#7A776E]"><T>Precio estimado</T></p>
             {calculando ? (
               <p className="m-0 mt-1 text-[15px] text-[#7A776E]"><T>Calculando…</T></p>

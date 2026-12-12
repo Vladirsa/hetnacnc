@@ -31,7 +31,7 @@ const PASOS = [
 
 export default function CreadoresPage() {
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       <section className="bg-[#142033] text-white">
         <div className="mx-auto max-w-[1100px] px-4 py-14 lg:px-6">
           <p className="text-xs font-bold uppercase tracking-[.2em] text-[#F2A25F]"><TS>Programa de creadores HETNA</TS></p>

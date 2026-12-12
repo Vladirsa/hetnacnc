@@ -7,7 +7,7 @@ const MEDUSA_BACKEND_URL = process.env.MEDUSA_BACKEND_URL || "http://localhost:9
 const pagina = (ok: boolean, texto: string) =>
   new Response(
     `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Pinterest · HETNA CNC</title>
-<style>body{font-family:system-ui,sans-serif;background:#F7F5EF;color:#142033;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:16px}main{max-width:460px;background:#fff;border-radius:16px;padding:28px;box-shadow:0 8px 30px rgba(20,32,51,.1);text-align:center}h1{font-size:22px;margin:0 0 10px;color:${ok ? "#2E9E57" : "#B3261E"}}p{line-height:1.5}</style></head>
+<style>body{font-family:system-ui,sans-serif;background:#FFFFFF;color:#142033;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:16px}main{max-width:460px;background:#fff;border-radius:16px;padding:28px;box-shadow:0 8px 30px rgba(20,32,51,.1);text-align:center}h1{font-size:22px;margin:0 0 10px;color:${ok ? "#2E9E57" : "#B3261E"}}p{line-height:1.5}</style></head>
 <body><main><h1>${ok ? "✓ Pinterest conectado" : "No se pudo conectar Pinterest"}</h1><p>${texto}</p></main></body></html>`,
     { status: ok ? 200 : 400, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } }
   )

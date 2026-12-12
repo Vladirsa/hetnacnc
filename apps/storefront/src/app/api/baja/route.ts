@@ -18,7 +18,7 @@ async function darDeBaja(req: Request): Promise<boolean> {
 const pagina = (ok: boolean) => `<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>${ok ? "Listo" : "No se pudo"} · HETNA CNC</title></head>
-<body style="margin:0;font-family:Arial,Helvetica,sans-serif;background:#FAF9F6;color:#142033">
+<body style="margin:0;font-family:Arial,Helvetica,sans-serif;background:#FFFFFF;color:#142033">
 <div style="max-width:480px;margin:12vh auto;padding:28px;background:#fff;border:1px solid #E7E4DC;border-radius:16px">
 <p style="font-weight:700;font-size:20px;margin:0 0 8px">${ok ? "Listo, te diste de baja" : "No pudimos procesar tu baja"}</p>
 <p style="margin:0 0 16px;line-height:1.5">${

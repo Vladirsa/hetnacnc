@@ -456,7 +456,7 @@ export const ProductDetailsHeader = ({
           <T>{compraPropia}</T>
         </div>
       ) : esCreditos ? (
-        <div className="mt-4 rounded-[12px] bg-[#F7F5EF] px-4 py-4" data-testid="product-creditos-cta">
+        <div className="mt-4 rounded-[12px] bg-[#FFFFFF] px-4 py-4" data-testid="product-creditos-cta">
           <p className="m-0 text-[14px] text-[#4A4943]">
             <T>{creditosDelPaquete
               ? `${creditosDelPaquete} créditos para el escaneo 3D y el cotizador. `
@@ -569,7 +569,7 @@ export const ProductDetailsHeader = ({
       {universal?.datosClave && universal.datosClave.length > 0 && (
         <dl className="mt-4 grid grid-cols-2 gap-2" data-testid="product-datos-clave">
           {universal.datosClave.map(([k, v]) => (
-            <div key={k} className="rounded-[10px] border border-[#E7E4DC] bg-[#FAF9F6] px-3 py-2">
+            <div key={k} className="rounded-[10px] border border-[#E7E4DC] bg-[#FFFFFF] px-3 py-2">
               <dt className="text-[11.5px] font-semibold uppercase tracking-wide text-[#6B6A63]"><T>{k}</T></dt>
               <dd className="m-0 text-[14px] font-semibold leading-snug text-[#142033]"><T>{v}</T></dd>
             </div>

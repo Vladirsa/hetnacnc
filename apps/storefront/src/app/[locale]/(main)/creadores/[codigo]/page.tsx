@@ -32,7 +32,7 @@ export default async function CreadorPage({ params }: Props) {
   const liga = ligaCotizador(c.codigo)
   const tiempo = c.dias >= 30 ? `${Math.round(c.dias / 30)} ${Math.round(c.dias / 30) === 1 ? "mes" : "meses"}` : `${c.dias} días`
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       <ContarVisita codigo={c.codigo} />
       <section className="bg-[#142033] text-white">
         <div className="mx-auto max-w-[900px] px-4 py-14 text-center lg:px-6">

@@ -29,7 +29,7 @@ export const CartDropdownItem = ({
   return (
     <div className="flex gap-3 border-b border-[#EDEAE2] py-3 last:border-b-0">
       <LocalizedClientLink href={`/products/${item.product_handle}`} className="shrink-0">
-        <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-[8px] border border-[#EDEAE2] bg-[#FAF9F6]">
+        <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-[8px] border border-[#EDEAE2] bg-[#FFFFFF]">
           {item.thumbnail ? (
             <Image
               src={decodeURIComponent(item.thumbnail)}

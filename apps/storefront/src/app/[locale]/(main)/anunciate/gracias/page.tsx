@@ -18,7 +18,7 @@ export default async function Gracias({ searchParams }: Props) {
   const t = typeof q.t === "string" ? q.t : ""
   const panel = /^[0-9a-f-]{36}$/i.test(pedido) && /^[a-f0-9]{32,64}$/.test(t) ? `/anunciate/mi-anuncio?pedido=${pedido}&t=${t}` : null
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       <div className="max-w-[640px] mx-auto px-4 py-16 flex flex-col gap-4 text-center items-center">
         <h1 className="m-0 font-display text-[30px] font-bold text-[#1B1B18]"><TS>¡Gracias!</TS></h1>
         <p className="m-0 text-[16px] leading-relaxed text-[#44433D]">

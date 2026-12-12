@@ -86,7 +86,7 @@ export default function NegociacionPropuesta({ token, p, abierta, compacta = fal
       {contras.length > 0 && (
         <ul className="mt-1.5 space-y-1">
           {contras.map((c) => (
-            <li key={c.id} className="rounded-lg bg-[#FAF9F6] px-2 py-1 text-xs">
+            <li key={c.id} className="rounded-lg bg-[#FFFFFF] px-2 py-1 text-xs">
               <span className="text-[#40403A]">
                 <T>Tu contraoferta:</T> {[c.precio != null ? pesos(c.precio) : null, c.dias != null ? `${c.dias} días` : null].filter(Boolean).join(" · ") || "mensaje"}
               </span>

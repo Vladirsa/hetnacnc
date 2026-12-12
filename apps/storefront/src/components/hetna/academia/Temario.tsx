@@ -126,7 +126,7 @@ export function Temario({
       <div className="flex flex-col gap-3">
         {secciones.map((seccion, i) => (
           <div key={seccion.id} className="overflow-hidden rounded-[14px] border border-[#E7E4DC] bg-white">
-            <div className="flex justify-between gap-3 border-b border-[#E7E4DC] bg-[#FAF9F6] px-4 py-3">
+            <div className="flex justify-between gap-3 border-b border-[#E7E4DC] bg-[#FFFFFF] px-4 py-3">
               <h3 className="m-0 text-[14.5px] font-bold text-[#1B1B18]">
                 {i + 1}. {seccion.title}
               </h3>
@@ -148,7 +148,7 @@ export function Temario({
                         document.getElementById("temario")?.scrollIntoView({ behavior: "smooth" })
                       }}
                       className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-[13.5px] ${
-                        activa ? "bg-[#FDEEE1]" : puede ? "hover:bg-[#FAF9F6]" : ""
+                        activa ? "bg-[#FDEEE1]" : puede ? "hover:bg-[#FFFFFF]" : ""
                       } ${puede ? "cursor-pointer text-[#1B1B18]" : "cursor-default text-[#6B6A63]"}`}
                     >
                       <span className="flex items-center gap-2.5">

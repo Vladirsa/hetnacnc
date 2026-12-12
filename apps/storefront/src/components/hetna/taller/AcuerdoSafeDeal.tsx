@@ -45,7 +45,7 @@ function Conversacion({ token, taller, oculto }: { token: string; taller: string
       <p className="mt-1 text-sm text-[#6B675C]">
         <T>Aclaren detalles, ajusten condiciones y den seguimiento aquí.</T> {oculto && "Por tu seguridad, correos, teléfonos y ligas se ocultan hasta que compartas tu contacto o firmen el acuerdo."}
       </p>
-      <div className="mt-3 max-h-80 space-y-2 overflow-y-auto rounded-xl bg-[#FAF9F6] p-3">
+      <div className="mt-3 max-h-80 space-y-2 overflow-y-auto rounded-xl bg-[#FFFFFF] p-3">
         {lista.length === 0 && <p className="text-sm text-[#8A867B]"><T>Todavía no hay mensajes. Salúdalo y confirma los detalles de tu trabajo.</T></p>}
         {lista.map((m) => (
           <div key={m.id} className={`flex ${m.mio ? "justify-end" : "justify-start"}`}>
@@ -181,7 +181,7 @@ export default function AcuerdoSafeDeal({ token }: { token: string }) {
               <T>Versión</T> {k.version} <T>· Cliente:</T> {k.aprobo_cliente ? "✓ aprobó" : "pendiente"} <T>· Taller:</T> {k.aprobo_taller ? "✓ aprobó" : "pendiente"}
               {k.editado_por && <span className="text-[#8A867B]"> <T>· último cambio:</T> {k.editado_por === "cliente" ? "tú" : "el taller"}</span>}
             </p>
-            <dl className="grid gap-2 rounded-xl bg-[#FAF9F6] p-3 text-sm">
+            <dl className="grid gap-2 rounded-xl bg-[#FFFFFF] p-3 text-sm">
               {a.apartados.map((ap: { clave: string; titulo: string }, i: number) => (
                 <div key={ap.clave}>
                   <dt className="font-semibold text-[#142033]">

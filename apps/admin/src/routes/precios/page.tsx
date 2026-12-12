@@ -166,7 +166,7 @@ export default function PreciosCalculadora() {
         <p style={S.ayuda}>Con lo que tienes guardado (más IVA). Guarda para ver cómo cambian.</p>
         <div style={S.rejilla}>
           {d.ejemplos.map((e) => (
-            <div key={e.nombre} style={{ background: "#F7F6F2", borderRadius: 8, padding: 10 }}>
+            <div key={e.nombre} style={{ background: "#FFFFFF", borderRadius: 8, padding: 10 }}>
               <div style={{ fontSize: 12.5, color: "#6B675C" }}>{e.nombre}</div>
               <div style={{ fontSize: 20, fontWeight: 800 }}>{pesos(e.precio)}</div>
             </div>

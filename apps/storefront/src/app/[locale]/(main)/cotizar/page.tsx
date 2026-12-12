@@ -116,7 +116,7 @@ export default async function CotizarPage({
   const soloSolicitud = Boolean((servicio && !tipo) || necesidad === "Producción por volumen")
 
   return (
-    <main className="w-full overflow-x-clip bg-[#FAF9F6]">
+    <main className="w-full overflow-x-clip bg-[#FFFFFF]">
       <JsonLd
         datos={[
           servicioSchema({ nombre: "Cotización de trabajos CNC", descripcion: "Describe tu trabajo de corte, grabado, maquinado o impresión 3D y recibe propuestas de talleres CNC de México.", ruta: "/mx/cotizar", tipo: "Fabricación CNC" }),

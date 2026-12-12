@@ -353,7 +353,7 @@ export const HetnaHome = async ({ locale }: { locale: string }) => {
   ]
 
   return (
-    <div className="w-full bg-[#FAF9F6] text-[#1B1B18]">
+    <div className="w-full bg-[#FFFFFF] text-[#1B1B18]">
       {/* Tarea 3 de la auditoría de mejoras: héroe fijo con una sola acción y,
           justo debajo, productos reales con precio */}
       {/* Jerarquía (auditoría del 19 nov 2026), de lo que vende a lo que informa:

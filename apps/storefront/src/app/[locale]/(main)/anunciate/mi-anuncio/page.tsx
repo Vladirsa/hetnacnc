@@ -29,7 +29,7 @@ export default async function MiAnuncio({ searchParams }: Props) {
 
   if (!e)
     return (
-      <main className="w-full bg-[#FAF9F6]">
+      <main className="w-full bg-[#FFFFFF]">
         <div className="max-w-[640px] mx-auto px-4 py-16 flex flex-col gap-3 text-center items-center">
           <h1 className="m-0 font-display text-[28px] font-bold text-[#1B1B18]"><TS>No encontramos tu anuncio</TS></h1>
           <p className="m-0 text-[15px] text-[#44433D]">
@@ -61,7 +61,7 @@ export default async function MiAnuncio({ searchParams }: Props) {
             : { t: "En revisión", d: "Pagaste: estamos revisando tu anuncio. Normalmente lo activamos en menos de 24 horas.", c: "bg-[#EAF1FB] text-[#1F4E8C]" }
 
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       <div className="max-w-[760px] mx-auto px-4 py-10 flex flex-col gap-5">
         <header className="flex flex-col gap-1">
           <p className="m-0 text-[13px] font-bold uppercase tracking-[0.08em] text-[#B34D07]"><TS>Mi anuncio en HETNA</TS></p>

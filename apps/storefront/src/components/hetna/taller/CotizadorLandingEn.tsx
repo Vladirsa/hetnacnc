@@ -74,7 +74,7 @@ const planes = (p: PreciosUsd): Plan[] => [
 
 export function CotizadorLandingEn({ precios }: { precios: PreciosUsd }) {
   return (
-    <main className="w-full bg-[#FAF9F6]" lang="en">
+    <main className="w-full bg-[#FFFFFF]" lang="en">
       {/* Hero */}
       <section className="px-4 lg:px-16 pt-6 pb-8">
         <div className="bg-[#142033] text-white rounded-[18px] p-6 lg:p-10 grid lg:grid-cols-[1fr_320px] gap-8 items-center overflow-hidden">

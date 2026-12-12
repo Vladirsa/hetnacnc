@@ -106,7 +106,7 @@ export function ProyectosCam({ herramienta, obtener, aplicar, oscuro = false }: 
 
   const c = oscuro
     ? { caja: "border-[#2B3648] bg-[#151C27] text-white", suave: "text-[#8A97AB]", campo: "bg-[#1C2431] text-white placeholder:text-[#8A97AB]", fila: "bg-[#1C2431]", boton: "bg-[#2B3648] text-white hover:bg-[#3A475C]" }
-    : { caja: "border-[#E7E4DC] bg-white text-[#1B1B18]", suave: "text-[#6B6A63]", campo: "border border-[#E7E4DC] bg-white text-[#1B1B18]", fila: "bg-[#FAF9F6]", boton: "border border-[#C9C4B8] bg-white text-[#1B1B18] hover:border-[#C2560A]" }
+    : { caja: "border-[#E7E4DC] bg-white text-[#1B1B18]", suave: "text-[#6B6A63]", campo: "border border-[#E7E4DC] bg-white text-[#1B1B18]", fila: "bg-[#FFFFFF]", boton: "border border-[#C9C4B8] bg-white text-[#1B1B18] hover:border-[#C2560A]" }
   const boton = `rounded-[8px] px-3 py-2 text-[13px] font-semibold disabled:opacity-50 ${c.boton}`
 
   return (

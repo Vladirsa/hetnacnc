@@ -27,7 +27,7 @@ export default function PaginaInfo({
   jsonLd?: Record<string, unknown>
 }) {
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       {jsonLd && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       )}

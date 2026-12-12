@@ -211,7 +211,7 @@ function Textos({ kit }) {
               <T>{copiado === red ? "✓ Copiado" : "Copiar"}</T>
             </button>
           </div>
-          <div style={{ whiteSpace: "pre-wrap", background: "#FAF9F6", borderRadius: 8, padding: 10, fontSize: 13 }}><T>{texto}</T></div>
+          <div style={{ whiteSpace: "pre-wrap", background: "#FFFFFF", borderRadius: 8, padding: 10, fontSize: 13 }}><T>{texto}</T></div>
         </div>
       ))}
     </section>
@@ -274,7 +274,7 @@ function Videos({ kit, alCambiar }) {
           <input type="file" accept="video/mp4,video/quicktime,video/webm" style={{ display: "none" }} onChange={(e) => setArchivo(e.target.files?.[0] || null)} />
         </label>
         <input style={{ ...S.area, minHeight: 0, height: 40 }} maxLength={300} placeholder={traducir("¿Qué se ve? (ej. Corte láser de acero de 6 mm para una base de máquina)")} value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
-        <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, color: "#40403A", background: "#FAF9F6", borderRadius: 8, padding: 10 }}>
+        <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, color: "#40403A", background: "#FFFFFF", borderRadius: 8, padding: 10 }}>
           <input type="checkbox" checked={autorizo} onChange={(e) => setAutorizo(e.target.checked)} style={{ marginTop: 3 }} />
           <span><T>{kit.autorizacion.texto}</T></span>
         </label>
