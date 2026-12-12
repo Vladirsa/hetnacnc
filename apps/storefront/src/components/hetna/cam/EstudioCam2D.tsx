@@ -1554,6 +1554,7 @@ function MontoMxnOUsd({ mxn }: { mxn: number }) {
   const locale = (useParams() as { locale?: string } | null)?.locale
   const tc = useTipoCambio(locale)
   const usd = soloUsd(mxn, locale, tc)
-  if (usd) return <><b className="text-white">≈ {usd} USD</b> <span className="text-[11px] text-[#8A97AB]">(${mxn.toLocaleString("en-US")} MXN)</span></>
+  // Ronda 19 (Diego): «US$0.75 USD ($15 MXN)» repetía la moneda y mezclaba pesos en /us.
+  if (usd) return <b className="text-white">≈ {usd.replace(/^US\$/, "$").replace(/\s*USD$/, "")} USD</b>
   return <b className="text-white">${mxn.toLocaleString("es-MX")} MXN</b>
 }

@@ -41,7 +41,7 @@ export function TarjetaCurso({ c }: { c: Course }) {
         <h3 className="font-display text-[16px] leading-snug font-bold m-0 text-[#1B1B18] line-clamp-2">{c.title}</h3>
         {c.taller?.nombre && <p className="m-0 text-[12.5px] text-[#6B6A63] line-clamp-1"><T>Por</T> {c.taller.nombre}</p>}
         <p className="m-0 text-[12.5px] text-[#9A978C]">
-          {[lecciones ? `${lecciones} lecciones` : null, duracion, gratis ? NIVEL[c.level] : null]
+          {[lecciones ? `${lecciones} ${lecciones === 1 ? "lección" : "lecciones"}` : null, duracion, gratis ? NIVEL[c.level] : null]
             .filter(Boolean)
             .join(" · ")}
         </p>

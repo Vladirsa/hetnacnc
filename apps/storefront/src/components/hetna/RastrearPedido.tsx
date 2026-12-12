@@ -58,12 +58,14 @@ export default function RastrearPedido() {
       <form onSubmit={enviar} className="flex flex-col gap-4 rounded-lg border border-[#E3DFD3] bg-white p-4 sm:p-6">
         <label className="flex flex-col gap-1 text-sm font-semibold text-[#1B2340]">
           <T>Número de pedido</T>
+          {/* Ronda 19 (Marisol): el ejemplo largo se cortaba en celular; la pista va aparte */}
+          <span className="text-[12.5px] font-normal text-[#6B6A63]"><T>Viene en tu correo de confirmación.</T></span>
           <input
             name="pedido"
             inputMode="numeric"
             autoComplete="off"
             required
-            placeholder={t("Ej. 1024 (viene en tu correo de confirmación)")}
+            placeholder={t("Ej. 1024")}
             value={pedido}
             onChange={(e) => setPedido(e.target.value)}
             className="h-12 rounded-md border border-[#CFCABD] px-3 text-base font-normal"

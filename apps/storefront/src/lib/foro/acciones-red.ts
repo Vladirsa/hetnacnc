@@ -170,7 +170,7 @@ export async function guardarRed(d: { aptitudes?: unknown; trayectoria?: unknown
           lugar: "Academia HETNA",
           desde: "",
           hasta: curso.terminado_en.slice(0, 4),
-          detalle: `Curso en línea de ${curso.lecciones} lecciones, terminado en HETNA.`,
+          detalle: `Curso en línea de ${curso.lecciones} ${curso.lecciones === 1 ? "lección" : "lecciones"}, terminado en HETNA.`,
           hetna: curso.course_id,
         })
       }

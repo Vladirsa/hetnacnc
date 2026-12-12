@@ -107,7 +107,7 @@ export default async function CursoDetalle({ params }: Props) {
             <p className="m-0 text-[13.5px] text-[#6B6A63]">
               <TS>{[
                 curso.taller?.nombre ? `Por ${curso.taller.nombre}` : null,
-                totalLecciones ? `${totalLecciones} lecciones` : null,
+                totalLecciones ? `${totalLecciones} ${totalLecciones === 1 ? "lección" : "lecciones"}` : null,
                 duracion,
                 (curso.alumnos ?? 0) > 0 ? `${curso.alumnos} ${curso.alumnos === 1 ? "alumno" : "alumnos"}` : null,
                 "En español",
