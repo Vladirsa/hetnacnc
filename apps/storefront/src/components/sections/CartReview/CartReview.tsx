@@ -253,8 +253,10 @@ export const PagarCompra = ({ cart, conPaypal = false, soloDigital = false, tall
             <LocalizedClientLink href="/devoluciones" className="underline">
               <T>política de devoluciones</T>
             </LocalizedClientLink>
-            <T>. El vendedor recibe tu pago cuando confirmas que te llegó bien; si algo llega dañado, incompleto o distinto, repórtalo en
-            48 horas con fotos.</T>
+            {/* Ronda 18 (Sofía): en compras sin envío (archivos o servicios) hablaba de paquetes dañados */}
+            {soloDigital
+              ? <T>. El vendedor recibe tu pago cuando confirmas que recibiste lo que compraste; si no es lo publicado, repórtalo en 48 horas.</T>
+              : <T>. El vendedor recibe tu pago cuando confirmas que te llegó bien; si algo llega dañado, incompleto o distinto, repórtalo en 48 horas con fotos.</T>}
           </p>
         </div>
       </section>

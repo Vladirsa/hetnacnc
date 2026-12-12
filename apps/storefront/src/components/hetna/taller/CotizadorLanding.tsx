@@ -279,7 +279,7 @@ export const CotizadorLanding = ({ locale }: { locale: string }) => {
               </div>
             ))}
           </div>
-          <p className="m-0 text-[13px] leading-relaxed text-[#6B6A63]">{NOTA_PLANES}</p>
+          <p className="m-0 text-[13px] leading-relaxed text-[#6B6A63]"><T>{NOTA_PLANES}</T>{" "}<LocalizedClientLink href="/talleres/unete#comisiones" className="font-semibold text-[#B34D07] underline"><T>Ver comisiones</T></LocalizedClientLink></p>
           <TablaPlanes />
           <div className="bg-[#E6F4EC] border border-[#B7E0C8] rounded-[14px] px-5 py-4">
             <p className="m-0 text-[13.5px] font-bold text-[#16794F]"><T>Siempre gratis, en todos los planes</T></p>

@@ -13,6 +13,9 @@
 // El cálculo vive en el servidor (POST /api/cam/gcode con "config" → motor
 // infra/cam/bridges/cam2d.py). Las máquinas y fresas se guardan en la cuenta
 // del cliente (lib/data/cam-maquinas) o, sin sesión, en este navegador.
+import { useParams } from "next/navigation"
+import { useTipoCambio } from "@/lib/moneda/useTipoCambio"
+import { soloUsd } from "@/lib/moneda/formato"
 import { conPais, usePais } from "@/lib/hetna/con-pais"
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -31,7 +34,6 @@ import { FRESAS_BASE, guardarBase, leerBase, porGrupo } from "@/lib/hetna/base-h
 import { type Dibujo, dibujoDXF, dibujoSVG, leerDXF, leerSVG } from "@/lib/generador/vectores"
 import { abrirDocumento } from "@/lib/generador/planosTaller"
 import { mandarPaqueteACotizador, materialRouterMDF } from "@/lib/generador/aCotizador"
-import { PrecioUsd } from "@/components/hetna/moneda/PrecioUsd"
 import { useTinta } from "@/lib/hetna/tema-estudio"
 
 const MATERIALES = [
@@ -1357,7 +1359,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
               {costo ? (
                 <div className="rounded-[10px] border border-[#2B3648] px-3 py-2 text-[12.5px] leading-snug">
                   <span className="text-[#8A97AB]"><T>Costo estimado de tu máquina (tu tarifa por hora × tiempo):</T></span>{" "}
-                  <b className="text-white">${Math.round(costo).toLocaleString("es-MX")} MXN</b>{" "}<PrecioUsd mxn={Math.round(costo)} enLinea />
+                  <MontoMxnOUsd mxn={Math.round(costo)} />
                   <span className="block text-[11px] text-[#8A97AB]"><T>Es lo que te cuesta correrla, no el precio de la descarga.</T></span>
                 </div>
               ) : null}
@@ -1545,4 +1547,13 @@ function EditorMias({ datos, guardar, sesion, aviso }: { datos: DatosCam; guarda
       {aviso && <span className="text-[12px] text-[#9BE3B8]"><T>{aviso}</T></span>}
     </div>
   )
+}
+
+// Ronda 18 (Sam): con USD elegido, la cifra principal iba en MXN («$15 MXN (≈ US$0.75 USD)»).
+function MontoMxnOUsd({ mxn }: { mxn: number }) {
+  const locale = (useParams() as { locale?: string } | null)?.locale
+  const tc = useTipoCambio(locale)
+  const usd = soloUsd(mxn, locale, tc)
+  if (usd) return <><b className="text-white">≈ {usd} USD</b> <span className="text-[11px] text-[#8A97AB]">(${mxn.toLocaleString("en-US")} MXN)</span></>
+  return <b className="text-white">${mxn.toLocaleString("es-MX")} MXN</b>
 }

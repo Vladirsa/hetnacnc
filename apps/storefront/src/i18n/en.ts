@@ -27,7 +27,9 @@ import { EN_R15_C, REGLAS_R15_C } from "./en-r15-c"
 import { EN_R16_C, REGLAS_R16_C } from "./en-r16-c"
 import { EN_R16_A } from "./en-r16-a"
 import { EN_R17_C, REGLAS_R17_C } from "./en-r17-c"
+import { EN_R18_C, REGLAS_R18_C } from "./en-r18-c"
 import { EN_R17_A } from "./en-r17-a"
+import { EN_R18_A } from "./en-r18-a"
 
 export const EN: Record<string, string> = {
   // "También te puede servir" después de una descarga (OfertasHetna)
@@ -117,7 +119,9 @@ export const EN: Record<string, string> = {
   ...EN_R16_C,
   ...EN_R16_A,
   ...EN_R17_C,
+  ...EN_R18_C,
   ...EN_R17_A,
+  ...EN_R18_A,
   // Menú principal y buscador (problema 5 de la auditoría)
   "Fabricación": "Manufacturing",
   "Cotizar un trabajo": "Get a quote",
@@ -1780,6 +1784,7 @@ const REGLAS_PUBLICADO: [RegExp, string][] = [
 export const REGLAS: [RegExp, string][] = [
   ...REGLAS_R15_C,
   ...REGLAS_R16_C,
+  ...REGLAS_R18_C,
   ...REGLAS_R17_C,
   ...REGLAS_R14_C,
   ...REGLAS_PUBLICADO,

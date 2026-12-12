@@ -35,7 +35,12 @@ export const SellerOffersListing = async ({
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-testid="seller-offers-list">
-            {(offers as StoreOffer[]).map((offer) => (
+            {/* Ronda 18 (Sofía): un producto con varias variantes salía una vez por
+                oferta (programas CAM 3, 4 y 5 ejes repetidos). Una tarjeta por producto. */}
+            {(offers as StoreOffer[]).filter((o, i, todas) => {
+              const id = (o as any).product?.id ?? (o as any).product_id
+              return !id || todas.findIndex((x) => ((x as any).product?.id ?? (x as any).product_id) === id) === i
+            }).map((offer) => (
               <OfferCard key={offer.id} offer={offer} locale={locale} />
             ))}
           </div>
