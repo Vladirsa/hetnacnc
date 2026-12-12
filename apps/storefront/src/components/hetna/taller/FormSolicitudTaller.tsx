@@ -752,7 +752,7 @@ export default function FormSolicitudTaller({
         )}
 
         {archivoNoBajo && !conArchivo && (
-          <p className="rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] px-4 py-3 text-sm text-[#40403A]">
+          <p className="rounded-xl border border-[#E7E4DC] bg-[#FFFFFF] px-4 py-3 text-sm text-[#40403A]">
             <T>Tu diseño generado:</T>{" "}
             <a href={archivoNoBajo} target="_blank" rel="noopener" className="font-semibold text-[#C2560A] underline">{prellenado?.nombreArchivo || <T>Ver / descargar</T>}</a>
             <span className="block text-xs text-[#6B675C]"><T>No se pudo adjuntar solo. Descárgalo y súbelo aquí, o envía así: el enlace va en tu solicitud.</T></span>
@@ -773,7 +773,7 @@ export default function FormSolicitudTaller({
                 e.preventDefault()
                 elegirArchivos(e.dataTransfer.files)
               }}
-              className={`${archivoTraido ? "hidden" : "flex"} cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[#D9D5CA] bg-[#FAF9F6] px-4 py-6 text-center hover:border-[#C2560A]`}
+              className={`${archivoTraido ? "hidden" : "flex"} cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[#D9D5CA] bg-[#FFFFFF] px-4 py-6 text-center hover:border-[#C2560A]`}
             >
               <span className="text-sm font-bold text-[#142033]"><T>Sube tu archivo o fotos</T></span>
               <span className="text-xs text-[#6B675C]">
@@ -990,7 +990,7 @@ export default function FormSolicitudTaller({
               </div>
               {/* «Que HETNA elija por mí» (lib/hetna-elige en el backend). Sólo si la solicitud es abierta a varios talleres */}
               {(!taller || abiertaOtros) && (
-                <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3">
+                <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FFFFFF] p-3">
                   <label className="flex items-start gap-2 text-sm text-[#40403A]">
                     <input type="checkbox" name="hetna_elige" value="1" className="mt-1 accent-[#C2560A]" onChange={(e) => setEligeHetna(e.target.checked)} />
                     <span>
@@ -1080,7 +1080,7 @@ export default function FormSolicitudTaller({
           {/* Factura a la vista (ronda 5). Va DESPUÉS del contacto: al marcarla, sus campos
               empujaban el CP y lo que se escribía caía en el RFC (ronda 7, Raúl) */}
               {!conSesion && !enUs && (
-            <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3">
+            <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FFFFFF] p-3">
               <label className="flex items-start gap-2 text-sm text-[#40403A]">
                 <input type="checkbox" checked={facturaInvitado} onChange={(e) => setFacturaInvitado(e.target.checked)} className="mt-1 accent-[#C2560A]" />
                 <span>
@@ -1127,7 +1127,7 @@ export default function FormSolicitudTaller({
             </div>
           )}
           {conSesion && !enUs && (
-            <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3">
+            <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FFFFFF] p-3">
               <label className="flex items-start gap-2 text-sm text-[#40403A]">
                 <input type="checkbox" name="con_factura" value="1" className="mt-1 accent-[#C2560A]" />
                 <span>

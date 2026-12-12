@@ -230,7 +230,7 @@ export default async function ForoTema({ params, searchParams }: Props) {
   }
 
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       {t.estado === "publicado" && (
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: textoJsonLd(datosEstructurados(t, rs)) }} />
       )}

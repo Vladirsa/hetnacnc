@@ -24,7 +24,7 @@ export default async function UserPage({
   if (!user)
     return (
       <>
-        <div className="mx-auto mt-6 max-w-[520px] rounded-[12px] border border-[#E7E4DC] bg-[#FAF9F6] px-4 py-3 text-[14px] text-[#40403A]" data-testid="aviso-cuenta-pedidos">
+        <div className="mx-auto mt-6 max-w-[520px] rounded-[12px] border border-[#E7E4DC] bg-[#FFFFFF] px-4 py-3 text-[14px] text-[#40403A]" data-testid="aviso-cuenta-pedidos">
           <p className="m-0 font-semibold text-[#142033]"><TS>Para ver y rastrear tus pedidos, entra a tu cuenta.</TS></p>
           <p className="m-0 mt-1">
             <TS>¿Compraste sin cuenta? Escríbenos por WhatsApp con tu número de pedido y te decimos cómo va:</TS>{" "}

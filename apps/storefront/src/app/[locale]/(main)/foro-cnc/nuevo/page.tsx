@@ -30,7 +30,7 @@ export default async function ForoNuevo({ params, searchParams }: Props) {
   if (sesion && !sesion.perfil) redirect(`/${locale}/foro-cnc/mi-perfil?siguiente=${encodeURIComponent(volver)}`)
 
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       <div className="max-w-[820px] mx-auto px-4 py-6 lg:py-8 flex flex-col gap-5">
         <Migas items={[{ nombre: "Foro CNC", href: "/foro-cnc" }, { nombre: "Publicar" }]} />
         <h1 className="font-display text-[28px] font-bold m-0 text-[#1B1B18]"><TS>Publicar en el foro</TS></h1>

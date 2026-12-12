@@ -164,7 +164,7 @@ export function GrabadoTorno({ grabado, relieve, cambiarGrabado, cambiarRelieve,
             <ElegirArchivo className="mt-2" accept=".dxf,.svg" onChange={(e) => subirDibujo(e.target.files?.[0])} />
             {grabado.trazos.length > 0 && (
               <div className="mt-2 flex items-center gap-3">
-                <svg viewBox="-0.03 -0.03 1.06 1.06" preserveAspectRatio="none" className="h-20 w-40 rounded-[8px] border border-[#E7E4DC] bg-[#FAF9F6]" aria-label="Dibujo que se va a grabar">
+                <svg viewBox="-0.03 -0.03 1.06 1.06" preserveAspectRatio="none" className="h-20 w-40 rounded-[8px] border border-[#E7E4DC] bg-[#FFFFFF]" aria-label="Dibujo que se va a grabar">
                   {grabado.trazos.map((t, i) => (
                     <polyline key={i} points={t.map(([x, y]) => `${x},${1 - y}`).join(" ")} fill="none" stroke="#C2560A" strokeWidth={0.012} />
                   ))}

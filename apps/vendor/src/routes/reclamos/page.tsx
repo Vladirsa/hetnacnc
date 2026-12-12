@@ -28,7 +28,7 @@ const S = {
   card: { background: "rgba(255,255,255,0.78)", border: "1px solid rgba(20,32,51,0.06)", boxShadow: "0 8px 24px -12px rgba(20,32,51,0.18)", borderRadius: 16, padding: 18, marginBottom: 14 },
   meta: { color: "#6B675C", fontSize: 13, margin: "2px 0 0" },
   btn: { background: "#C2560A", color: "#fff", border: 0, borderRadius: 10, padding: "9px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" },
-  caja: { background: "#F7F6F2", borderRadius: 10, padding: 12, marginTop: 10 },
+  caja: { background: "#FFFFFF", borderRadius: 10, padding: 12, marginTop: 10 },
 }
 const COLOR = {
   abierto: { c: "#8A5A00", bg: "#FFF6DB" },

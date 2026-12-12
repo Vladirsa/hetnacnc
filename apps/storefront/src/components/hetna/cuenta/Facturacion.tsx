@@ -124,7 +124,7 @@ export function FacturaPedido({
 
   const boton = "rounded-full border px-3.5 py-1.5 text-[13px] font-semibold disabled:opacity-60"
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[#E7E4DC] bg-[#FAF9F6] px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[#E7E4DC] bg-[#FFFFFF] px-4 py-3">
       <div className="text-[13.5px] text-[#44433D]">
         <strong className="block text-[14px] text-[#142033]"><T>Factura ·</T> {taller}</strong>
         {!factura && (pagado ? "Puedes pedir la factura (CFDI) de esta compra." : "Podrás pedir factura cuando el pago esté confirmado.")}

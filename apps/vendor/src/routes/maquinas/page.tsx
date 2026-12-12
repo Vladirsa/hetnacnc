@@ -23,7 +23,7 @@ export const config: RouteConfig = {
   icon: Icono,
 }
 
-const C = { azul: "#142033", tenue: "#6B675C", borde: "#E7E4DC", rojo: "#9B3225", verde: "#14683F", naranja: "#C2560A", fondo: "#FAF9F6" }
+const C = { azul: "#142033", tenue: "#6B675C", borde: "#E7E4DC", rojo: "#9B3225", verde: "#14683F", naranja: "#C2560A", fondo: "#FFFFFF" }
 const S = {
   page: { maxWidth: 980, margin: "0 auto", padding: "24px 16px 80px", color: C.azul },
   h1: { fontSize: 22, fontWeight: 700, margin: 0 },

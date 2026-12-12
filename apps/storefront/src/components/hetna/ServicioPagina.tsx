@@ -84,7 +84,7 @@ export const TarjetaServicio = ({ s }: { s: Servicio }) => (
 )
 
 export const ServiciosIndice = () => (
-  <main className="w-full bg-[#FAF9F6] px-4 lg:px-16 py-8 lg:py-12 flex flex-col gap-8">
+  <main className="w-full bg-[#FFFFFF] px-4 lg:px-16 py-8 lg:py-12 flex flex-col gap-8">
     <div>
       <h1 className="font-display text-[28px] lg:text-[36px] font-bold m-0 text-[#1B1B18]">
         <T>Nuestros servicios</T>
@@ -178,7 +178,7 @@ export const ServicioPagina = ({
   const hijos = subServicios(s.slug)
 
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       {/* Migas */}
       <div className="px-4 lg:px-16 pt-5 text-[13px] text-[#6B6A63] flex flex-wrap gap-1.5">
         <LocalizedClientLink href="/" className="hover:text-[#B34D07]"><T>Inicio</T></LocalizedClientLink>

@@ -56,7 +56,7 @@ export default async function ModeloMaquina({ params }: Props) {
   const filas = d.campos.filter((c) => !["video", "manual_pdf"].includes(c.clave) && m.ficha[c.clave] != null && m.ficha[c.clave] !== "")
 
   return (
-    <main className="w-full bg-[#FAF9F6] pb-24">
+    <main className="w-full bg-[#FFFFFF] pb-24">
       <JsonLd datos={migas([
         { nombre: "Inicio", ruta: `${SITIO}/mx` }, { nombre: "Maquinaria CNC", ruta: `${SITIO}/mx/maquinas` },
         { nombre: d.categoria.nombre, ruta: `${SITIO}/mx/maquinas/${m.categoria}` }, { nombre: m.titulo },

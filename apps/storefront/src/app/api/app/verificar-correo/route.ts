@@ -18,7 +18,7 @@ const marco = (titulo: string, cuerpo: string, status = 200) =>
     `<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>${esc(titulo)} · HETNA CNC</title></head>
-<body style="margin:0;padding:0 16px;font-family:Arial,Helvetica,sans-serif;background:#FAF9F6;color:#142033">
+<body style="margin:0;padding:0 16px;font-family:Arial,Helvetica,sans-serif;background:#FFFFFF;color:#142033">
 <div style="max-width:480px;margin:10vh auto;padding:28px;box-sizing:border-box;background:#fff;border:1px solid #E7E4DC;border-radius:16px">
 ${cuerpo}
 </div></body></html>`,

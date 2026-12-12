@@ -262,7 +262,7 @@ export default function FormRegistroTaller() {
               e.preventDefault()
               elegirFotos(e.dataTransfer.files)
             }}
-            className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[#D9D5CA] bg-[#FAF9F6] px-4 py-5 text-center hover:border-[#C2560A]"
+            className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[#D9D5CA] bg-[#FFFFFF] px-4 py-5 text-center hover:border-[#C2560A]"
           >
             <span className="text-sm font-bold text-[#142033]"><T>Sube fotos de trabajos que has hecho</T></span>
             <span className="text-xs text-[#6B675C]"><T>Hasta</T> {FOTOS_MAX} <T>fotos · las piezas reales convencen más que cualquier texto</T></span>

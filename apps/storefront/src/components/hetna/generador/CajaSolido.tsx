@@ -174,7 +174,7 @@ export default function CajaSolido({ piezas, espesor, exterior, nombreArchivo }:
 
       {error && <p className="m-0 text-[13px] text-[#8A1C1C]">{error}</p>}
 
-      <div className="relative w-full h-[380px] rounded-[12px] overflow-hidden bg-[#FAF9F6]">
+      <div className="relative w-full h-[380px] rounded-[12px] overflow-hidden bg-[#FFFFFF]">
         <div ref={ref} className="absolute inset-0" />
         {overlay}
       </div>

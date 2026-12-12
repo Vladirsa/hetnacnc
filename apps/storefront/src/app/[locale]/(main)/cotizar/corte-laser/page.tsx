@@ -48,7 +48,7 @@ const MATERIALES = ["MDF delgado (hasta 2.5mm)", "MDF/Madera (3-5mm)", "Acrílic
 
 export default async function CotizarCorteLaser() {
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       <JsonLd
         datos={[
           servicioSchema({ nombre: "Corte láser", descripcion: "Precio al instante de corte y grabado láser en MDF, acrílico y otros materiales con talleres de México.", ruta: "/mx/cotizar/corte-laser", tipo: "Corte láser" }),

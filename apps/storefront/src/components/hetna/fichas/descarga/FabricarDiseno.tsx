@@ -451,7 +451,7 @@ function BuscadorMaterial({
           {lista.map((x, n) => (
             <li key={x.i} role="presentation">
               {(n === 0 || lista[n - 1].grupo !== x.grupo) && (
-                <span className="block bg-[#FAF9F6] px-3 py-1 text-[10.5px] font-bold uppercase tracking-wide text-[#6B6A63]"><T>{x.grupo}</T></span>
+                <span className="block bg-[#FFFFFF] px-3 py-1 text-[10.5px] font-bold uppercase tracking-wide text-[#6B6A63]"><T>{x.grupo}</T></span>
               )}
               <button
                 type="button"

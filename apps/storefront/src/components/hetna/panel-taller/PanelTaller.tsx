@@ -1280,12 +1280,12 @@ function TarjetaRespuesta({ r }: { r: MiRespuesta | null }) {
         {rapido && contesta && <span className="rounded-full bg-[#FFF6E0] px-2.5 py-0.5 text-xs font-bold text-[#8A5A00]">⚡ Responde rápido</span>}
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <div className="rounded-xl bg-[#F7F6F2] px-3 py-2">
+        <div className="rounded-xl bg-[#FFFFFF] px-3 py-2">
           <p className="text-xs text-[#6B6A63]">Cotizas en</p>
           <p className="text-lg font-bold text-[#142033]"><T>{r.horas != null ? texto(r.horas) : "—"}</T></p>
           {r.horas == null && <p className="text-[11px] text-[#6B6A63]">Se mide con 3 cotizaciones ({r.cotizaciones} hasta hoy)</p>}
         </div>
-        <div className="rounded-xl bg-[#F7F6F2] px-3 py-2">
+        <div className="rounded-xl bg-[#FFFFFF] px-3 py-2">
           <p className="text-xs text-[#6B6A63]">Contestas</p>
           <p className="text-lg font-bold text-[#142033]"><T>{r.tasa_pct != null ? `${r.tasa_pct}%` : "—"}</T></p>
           <p className="text-[11px] text-[#6B6A63]"><T>{r.tasa_pct != null ? `de ${r.avisos} solicitudes` : `Se mide con 3 solicitudes (${r.avisos} hasta hoy)`}</T></p>

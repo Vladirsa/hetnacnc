@@ -389,7 +389,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
         <T>¿Prefieres WhatsApp? Escríbenos con tus medidas</T>
       </a>
 
-      <div id="archivo-calculadora" className="flex flex-col gap-2 scroll-mt-24 rounded-[10px] border border-dashed border-[#C9C4B8] bg-[#FAF9F6] p-3">
+      <div id="archivo-calculadora" className="flex flex-col gap-2 scroll-mt-24 rounded-[10px] border border-dashed border-[#C9C4B8] bg-[#FFFFFF] p-3">
         <div className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
           <T>¿Tienes el archivo de tu pieza? Súbelo para verla y tomar sus medidas (opcional)</T>
           <ElegirArchivo
@@ -510,7 +510,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
         <T>Deja tu correo sólo si quieres recibir el estimado y pedir precio formal a talleres.</T>
       </div>
 
-      <label className="flex items-start gap-2 rounded-[10px] border border-[#E7E4DC] bg-[#FAF9F6] p-3 text-[13.5px] text-[#40403A]">
+      <label className="flex items-start gap-2 rounded-[10px] border border-[#E7E4DC] bg-[#FFFFFF] p-3 text-[13.5px] text-[#40403A]">
         <input type="checkbox" checked={conFactura} onChange={(e) => setConFactura(e.target.checked)} className="mt-1 accent-[#C2560A]" />
         <span>
           <b className="text-[#142033]"><T>Necesito factura (CFDI)</T></b> <T>La emite el taller que haga tu trabajo; el precio de arriba ya incluye IVA.</T>

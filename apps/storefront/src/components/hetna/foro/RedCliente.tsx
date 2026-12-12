@@ -110,7 +110,7 @@ export function Aptitudes({ perfilId, avales, puedeAvalar }: { perfilId: string;
     <div className="flex flex-col gap-2">
       <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
         {lista.map((a) => (
-          <li key={a.aptitud} className="flex items-center gap-1 rounded-full border border-[#E7E4DC] bg-[#FAF9F6] py-1 pl-3 pr-1 text-[13.5px]">
+          <li key={a.aptitud} className="flex items-center gap-1 rounded-full border border-[#E7E4DC] bg-[#FFFFFF] py-1 pl-3 pr-1 text-[13.5px]">
             <span className="font-semibold text-[#1B1B18]">{a.aptitud}</span>
             {a.n > 0 && <span className="text-[12.5px] text-[#6B6A63]" title="Personas que avalan esta aptitud">· {a.n}</span>}
             {puedeAvalar ? (
@@ -183,7 +183,7 @@ export function FormRecomendar({
     })
   }
   return (
-    <form onSubmit={enviar} className="flex flex-col gap-3 rounded-[14px] border border-[#E7E4DC] bg-[#FAF9F6] p-4">
+    <form onSubmit={enviar} className="flex flex-col gap-3 rounded-[14px] border border-[#E7E4DC] bg-[#FFFFFF] p-4">
       <label className="flex flex-col gap-1 text-[13.5px] font-semibold text-[#44433D]">
         <T>¿De dónde se conocen?</T>
         <select value={relacion} onChange={(e) => setRelacion(e.target.value as Relacion)} className={CAMPO}>
@@ -372,7 +372,7 @@ export function FormRed({ inicial }: { inicial: { aptitudes: string[]; trayector
         <span className="text-[12.5px] text-[#6B6A63]"><T>Sale junto a tu nombre en cada respuesta: así saben por qué sabes del tema.</T></span>
       </label>
 
-      <label className="flex cursor-pointer items-start gap-3 rounded-[12px] border border-[#E7E4DC] bg-[#FAF9F6] p-4">
+      <label className="flex cursor-pointer items-start gap-3 rounded-[12px] border border-[#E7E4DC] bg-[#FFFFFF] p-4">
         <input
           type="checkbox"
           checked={abierto}

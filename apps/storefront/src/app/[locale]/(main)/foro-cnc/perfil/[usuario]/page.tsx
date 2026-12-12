@@ -87,7 +87,7 @@ export default async function ForoPerfil({ params, searchParams }: Props) {
   }
 
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(datos).replace(/</g, "\\u003c") }} />
       <div className="max-w-[1180px] mx-auto px-4 lg:px-16 xl:px-0 py-6 lg:py-8 flex flex-col gap-5">
         <Migas items={[{ nombre: "Foro CNC", href: "/foro-cnc" }, { nombre: p.nombre }]} />

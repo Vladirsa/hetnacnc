@@ -202,7 +202,7 @@ export default function Visor3DTorno({ segmentos, tallados, anchoFresa, bloque, 
   return (
     <div
       ref={ref}
-      className="h-[260px] w-full overflow-hidden rounded-[10px] bg-[#F7F5EF] text-[13px] text-[#6B6A63] sm:h-[320px]"
+      className="h-[260px] w-full overflow-hidden rounded-[10px] bg-[#FFFFFF] text-[13px] text-[#6B6A63] sm:h-[320px]"
       aria-label="Vista 3D de la pieza"
     />
   )

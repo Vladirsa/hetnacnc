@@ -35,7 +35,7 @@ export function AccionesOrden({ id, puedeConfirmar, puedeMarcarEnviada, fechaPed
 
   if (!puedeConfirmar && !puedeMarcarEnviada) return null
   return (
-    <div className="mt-4 flex flex-col gap-3 rounded-[12px] border border-[#E7E4DC] bg-[#FAF9F6] p-4">
+    <div className="mt-4 flex flex-col gap-3 rounded-[12px] border border-[#E7E4DC] bg-[#FFFFFF] p-4">
       {puedeConfirmar && (
         <label className="flex flex-col gap-1 text-[13.5px] font-semibold text-[#40403A]">
           <T>Fecha en que entregas</T>

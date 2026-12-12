@@ -83,7 +83,7 @@ export function FormOpinion({ token, puntajeInicial, quien }: { token?: string; 
             key={i}
             type="button"
             onClick={() => setComentario((c) => (c.includes(i) ? c : `${c ? `${c.trim()}\n` : ""}${i}: `))}
-            className="rounded-full border border-[#E7E4DC] bg-[#F7F6F2] px-3 py-1 text-[13px] text-[#4A4943] hover:border-[#C2560A]"
+            className="rounded-full border border-[#E7E4DC] bg-[#FFFFFF] px-3 py-1 text-[13px] text-[#4A4943] hover:border-[#C2560A]"
           >
             + {i}
           </button>

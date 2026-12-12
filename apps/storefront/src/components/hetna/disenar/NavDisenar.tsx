@@ -90,14 +90,14 @@ export const ColumnaDisenar = () => {
         <div className="mt-5">
           <BloquePublicidad />
         </div>
-        <div className="mt-5 rounded-[12px] border border-[#E7E4DC] bg-[#FAF9F6] p-3">
+        <div className="mt-5 rounded-[12px] border border-[#E7E4DC] bg-[#FFFFFF] p-3">
           <p className="text-[13px] font-semibold text-[#1B1B18]"><T>¿Ya tienes el archivo?</T></p>
           <p className="mt-0.5 text-[12.5px] leading-snug text-[#6B6A63]"><T>Pásalo a G-code con el avance y las revoluciones calculados.</T></p>
           <LocalizedClientLink href="/cam/subir" className="mt-2 inline-block text-[13px] font-semibold text-[#B34D07] hover:underline">
             <T>DXF a G-code</T>
           </LocalizedClientLink>
         </div>
-        <div className="mt-3 rounded-[12px] border border-[#E7E4DC] bg-[#FAF9F6] p-3">
+        <div className="mt-3 rounded-[12px] border border-[#E7E4DC] bg-[#FFFFFF] p-3">
           <p className="text-[13px] font-semibold text-[#1B1B18]"><T>¿No tienes máquina?</T></p>
           <p className="mt-0.5 text-[12.5px] leading-snug text-[#6B6A63]"><T>Talleres CNC de todo México te cotizan la pieza.</T></p>
           <LocalizedClientLink href="/fabricacion" className="mt-2 inline-block text-[13px] font-semibold text-[#B34D07] hover:underline">

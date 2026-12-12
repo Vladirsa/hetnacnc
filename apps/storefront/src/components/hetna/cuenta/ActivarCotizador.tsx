@@ -20,7 +20,7 @@ const caja = "mx-auto max-w-xl rounded-[18px] border border-[#E7E4DC] bg-white p
 const boton =
   "inline-flex items-center justify-center rounded-[10px] bg-[#C2560A] px-5 py-3 text-[15px] font-semibold text-white hover:bg-[#A84A08] disabled:opacity-60"
 const campo =
-  "mt-1 w-full rounded-[10px] border border-[#E7E4DC] bg-[#FAF9F6] px-4 py-3 text-[15px] text-[#1B1B18] focus:border-[#C2560A] focus:outline-none"
+  "mt-1 w-full rounded-[10px] border border-[#E7E4DC] bg-[#FFFFFF] px-4 py-3 text-[15px] text-[#1B1B18] focus:border-[#C2560A] focus:outline-none"
 
 export function ActivarCotizador({ modo, correo, taller: tallerInicial, telefono: telInicial }: Props) {
   const [taller, setTaller] = useState(tallerInicial)

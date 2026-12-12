@@ -56,7 +56,7 @@ const S: Record<string, CSSProperties> = {
   page: { maxWidth: 1000, margin: "0 auto", padding: "24px 16px 80px" },
   card: { background: "#fff", border: "1px solid #E7E4DC", borderRadius: 12, padding: 16, marginBottom: 12 },
   meta: { color: "#6B675C", fontSize: 13, margin: "2px 0 0" },
-  caja: { background: "#F7F6F2", borderRadius: 10, padding: 12, marginTop: 10 },
+  caja: { background: "#FFFFFF", borderRadius: 10, padding: 12, marginTop: 10 },
   btn: { background: "#C2560A", color: "#fff", border: 0, borderRadius: 8, padding: "9px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" },
   input: { border: "1px solid #C9C5BA", borderRadius: 8, padding: "7px 10px", fontSize: 13 },
   tab: { border: "1px solid #C9C5BA", borderRadius: 999, padding: "6px 14px", fontSize: 13, fontWeight: 600, cursor: "pointer", background: "#fff", color: "#142033" },

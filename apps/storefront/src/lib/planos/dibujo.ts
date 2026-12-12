@@ -93,7 +93,7 @@ function cota(a: P, b: P, texto: string, desplaz: P, tam: number) {
     `<line x1="${f(b[0])}" y1="${f(b[1])}" x2="${f(b2[0])}" y2="${f(b2[1])}" stroke="${col}" stroke-width="${tam * 0.06}" stroke-dasharray="${tam * 0.3} ${tam * 0.2}"/>` +
     `<line x1="${f(a2[0])}" y1="${f(a2[1])}" x2="${f(b2[0])}" y2="${f(b2[1])}" stroke="${col}" stroke-width="${tam * 0.09}"/>` +
     `<circle cx="${f(a2[0])}" cy="${f(a2[1])}" r="${tam * 0.18}" fill="${col}"/><circle cx="${f(b2[0])}" cy="${f(b2[1])}" r="${tam * 0.18}" fill="${col}"/>` +
-    `<text x="${f(m[0])}" y="${f(m[1])}" font-size="${tam}" font-family="Inter,Arial,sans-serif" font-weight="700" fill="${col}" text-anchor="middle" dominant-baseline="middle" paint-order="stroke" stroke="#FAF9F6" stroke-width="${tam * 0.35}">${esc(texto)}</text>`
+    `<text x="${f(m[0])}" y="${f(m[1])}" font-size="${tam}" font-family="Inter,Arial,sans-serif" font-weight="700" fill="${col}" text-anchor="middle" dominant-baseline="middle" paint-order="stroke" stroke="#FFFFFF" stroke-width="${tam * 0.35}">${esc(texto)}</text>`
 }
 
 /** El mueble armado en isométrico, con las cotas generales (mm). */

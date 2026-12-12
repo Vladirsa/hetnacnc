@@ -53,7 +53,7 @@ export default async function Comparar({ searchParams }: Props) {
   const celdaMejor = "bg-[#E9F6EF] font-bold text-[#1E7A52]"
 
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       <div className="mx-auto w-full max-w-[1180px] px-4 py-6 lg:px-6">
         <nav className="text-[13px] text-[#6B675C]">
           <LocalizedClientLink href="/maquinas" className="hover:text-[#B34D07]"><TS>Maquinaria CNC</TS></LocalizedClientLink> ›{" "}

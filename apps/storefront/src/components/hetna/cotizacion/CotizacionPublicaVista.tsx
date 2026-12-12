@@ -20,7 +20,7 @@ const boton =
 const botonClaro =
   "inline-flex items-center justify-center rounded-[10px] border border-[#E7E4DC] bg-white px-5 py-3 text-[15px] font-semibold text-[#1B1B18] hover:border-[#C2560A] disabled:opacity-60"
 const campo =
-  "w-full rounded-[10px] border border-[#E7E4DC] bg-[#FAF9F6] px-4 py-3 text-[15px] text-[#1B1B18] focus:border-[#C2560A] focus:outline-none"
+  "w-full rounded-[10px] border border-[#E7E4DC] bg-[#FFFFFF] px-4 py-3 text-[15px] text-[#1B1B18] focus:border-[#C2560A] focus:outline-none"
 
 // Moneda del taller: MXN, USD, COP, PEN o CLP (pesos colombianos y chilenos sin centavos)
 let monedaPagina = "MXN"
@@ -246,7 +246,7 @@ export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
             )}
 
             {c.anticipo.estado !== "sin_anticipo" ? (
-              <div className="mt-5 rounded-[12px] bg-[#FAF9F6] p-4">
+              <div className="mt-5 rounded-[12px] bg-[#FFFFFF] p-4">
                 <p className="m-0 text-[13px] uppercase tracking-wide text-[#7A776E]"><T>Anticipo</T></p>
                 {c.anticipo.estado === "pagado" ? (
                   <p className="m-0 mt-1 text-[16px] font-semibold text-[#1B1B18]"><T>✅ Anticipo pagado:</T> {mxn(c.anticipo.pagado)}</p>
@@ -420,7 +420,7 @@ function Seguimiento({ p }: { p: NonNullable<CotizacionPublica["pedido"]> }) {
       )}
 
       {p.envio ? (
-        <div className="mt-5 rounded-[12px] bg-[#FAF9F6] p-4">
+        <div className="mt-5 rounded-[12px] bg-[#FFFFFF] p-4">
           <p className="m-0 text-[13px] uppercase tracking-wide text-[#7A776E]"><T>Envío</T></p>
           <p className="m-0 mt-1 text-[15px] text-[#1B1B18]">
             {p.envio.paqueteria ? <b><Tr>{p.envio.paqueteria}</Tr> · </b> : null}
@@ -487,7 +487,7 @@ function Seguimiento({ p }: { p: NonNullable<CotizacionPublica["pedido"]> }) {
 function InvitacionTaller({ refCodigo }: { refCodigo: string | null }) {
   const href = `/cotizador/${refCodigo ? `?ref=${encodeURIComponent(refCodigo)}` : ""}`
   return (
-    <section className="rounded-[16px] border border-[#E7E4DC] bg-[#F7F6F2] p-5 text-center">
+    <section className="rounded-[16px] border border-[#E7E4DC] bg-[#FFFFFF] p-5 text-center">
       <p className="m-0 text-[13px] uppercase tracking-wide text-[#7A776E]"><T>¿Tienes un taller CNC?</T></p>
       <p className="m-0 mt-1 text-[18px] font-bold text-[#142033]"><T>Cotiza así de rápido con HETNA Cotizador</T></p>
       <p className="m-0 mx-auto mt-2 max-w-[460px] text-[14px] text-[#40403A]">

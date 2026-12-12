@@ -1,7 +1,7 @@
 // Fondo blanco o negro de los estudios de pantalla completa (3D Studio, 2D Studio y CAM Studio).
-// El oscuro es el de siempre; el claro lo elige cada quien con el botón de la barra y se guarda en
-// este navegador. Se marca con data-tema="claro" en la envoltura .zona-estudio de cada layout
-// (lo pone un guion antes de pintar, así no parpadea) y los colores los cambia
+// El claro es el de siempre ahora; el oscuro lo elige cada quien con el botón de la barra y se
+// guarda en este navegador. Se marca con data-tema="claro" en la envoltura .zona-estudio de cada
+// layout (lo pone un guion antes de pintar, así no parpadea) y los colores los cambia
 // app/[locale]/tema-claro-estudio.css. Las vistas 3D y los lienzos, que no son clases, leen el tema
 // con temaClaro() / useTemaClaro() y se repintan con el aviso "hetna-tema".
 import { useSyncExternalStore } from "react"
@@ -11,8 +11,9 @@ import { CLAVE_TEMA } from "./tema-estudio-guion"
 const AVISO = "hetna-tema"
 
 export function temaClaro(): boolean {
-  if (typeof document === "undefined") return false
-  return document.querySelector(".zona-estudio")?.getAttribute("data-tema") === "claro"
+  if (typeof document === "undefined") return true
+  const z = document.querySelector(".zona-estudio")
+  return z ? z.getAttribute("data-tema") === "claro" : true
 }
 
 // Pone o quita data-tema="claro" en la envoltura de los estudios y avisa a quien lo siga
@@ -48,13 +49,12 @@ export function escucharOtrasVentanas(): () => void {
 }
 
 // Al entrar a un estudio navegando dentro del sitio (sin recargar) el guion del layout no corre:
-// el botón de la barra aplica aquí el tema guardado al montarse
+// el botón de la barra aplica aquí el tema guardado al montarse. Claro es el de siempre; sólo se
+// aplica oscuro cuando alguien lo guardó explícitamente con el botón.
 export function aplicarTemaGuardado() {
-  let claro = false
+  let claro = true
   try {
-    // quien eligió claro en el laboratorio CAM antes de este botón (su clave vieja) arranca en claro
-    if (localStorage.getItem(CLAVE_TEMA) === null && localStorage.getItem("hetna-cam-tema") === "light") localStorage.setItem(CLAVE_TEMA, "claro")
-    claro = localStorage.getItem(CLAVE_TEMA) === "claro"
+    claro = localStorage.getItem(CLAVE_TEMA) !== "oscuro"
   } catch {
     return
   }
@@ -76,7 +76,7 @@ export function fondoVista(claro: boolean, oscuro: number = FONDO_VISTA.oscuro):
 // claro, blanco) se oscurecen sobre blanco, conservando su tono. El fondo de la hoja (que algunos
 // lienzos usan para "borrar" lo ya cortado) pasa al fondo claro. Lo que no es #RRGGBB queda igual.
 const FONDO_HOJA_OSCURO = "#0B0F15"
-export const FONDO_HOJA_CLARO = "#F4F2EC"
+export const FONDO_HOJA_CLARO = "#FFFFFF"
 export function tintaEnClaro(color: string): string {
   if (!/^#[0-9A-Fa-f]{6}$/.test(color)) return color
   if (color.toUpperCase() === FONDO_HOJA_OSCURO) return FONDO_HOJA_CLARO

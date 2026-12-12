@@ -169,7 +169,7 @@ export default function RastrearPedido() {
           {resultado.envios.length > 0 && (
             <ul className="flex flex-col gap-2 text-sm">
               {resultado.envios.map((e) => (
-                <li key={e.guia} className="rounded-md bg-[#FAF9F6] p-3">
+                <li key={e.guia} className="rounded-md bg-[#FFFFFF] p-3">
                   {e.paqueteria && <span className="font-semibold">{e.paqueteria} · </span>}
                   <T>Guía</T> <span className="font-semibold">{e.guia}</span>
                   {e.url && (

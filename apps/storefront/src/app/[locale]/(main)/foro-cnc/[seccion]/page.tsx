@@ -62,7 +62,7 @@ export default async function ForoSeccion({ params, searchParams }: Props) {
   const baseOrden = orden === "recientes" ? base : `${base}?orden=${orden}`
 
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       <div className="max-w-[1180px] mx-auto px-4 lg:px-16 xl:px-0 py-6 lg:py-8 flex flex-col gap-5">
         <Migas items={[{ nombre: "Inicio", href: "/" }, { nombre: "Foro CNC", href: "/foro-cnc" }, { nombre: s.nombre }]} />
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">

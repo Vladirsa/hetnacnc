@@ -113,8 +113,8 @@ export default function TablaPropuestas({
         </thead>
         <tbody>
           {FILAS.map((f, i) => (
-            <tr key={f.etiqueta} className={i % 2 ? "bg-[#FAF9F6]" : "bg-white"}>
-              <th scope="row" className={`sticky left-0 z-10 p-3 text-left align-top font-semibold text-[#142033] ${i % 2 ? "bg-[#FAF9F6]" : "bg-white"}`} title={f.ayuda}>
+            <tr key={f.etiqueta} className={i % 2 ? "bg-[#FFFFFF]" : "bg-white"}>
+              <th scope="row" className={`sticky left-0 z-10 p-3 text-left align-top font-semibold text-[#142033] ${i % 2 ? "bg-[#FFFFFF]" : "bg-white"}`} title={f.ayuda}>
                 <T>{f.etiqueta}</T>
                 {f.ayuda && <span className="ml-1 cursor-help text-xs text-[#8A867B]">ⓘ</span>}
               </th>

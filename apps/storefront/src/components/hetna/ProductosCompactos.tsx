@@ -60,7 +60,7 @@ export function ProductosCompactos({
                 href={`/products/${p.handle}`}
                 className="group block overflow-hidden rounded-[10px] border border-[#E7E4DC] bg-white hover:border-[#C2560A]"
               >
-                <div className="relative aspect-square w-full bg-[#FAF9F6]">
+                <div className="relative aspect-square w-full bg-[#FFFFFF]">
                   {p.thumbnail ? (
                     <Image
                       src={p.thumbnail}

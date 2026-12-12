@@ -282,7 +282,7 @@ export default async function MiCuenta({ searchParams }: { searchParams: Promise
                     <li key={o.id}>
                       <LocalizedClientLink
                         href={`/user/orders/${(o as { order_group?: { id: string } }).order_group?.id || o.id}`}
-                        className="flex items-center gap-3 py-3 hover:bg-[#FAF9F6]"
+                        className="flex items-center gap-3 py-3 hover:bg-[#FFFFFF]"
                       >
                         <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-[10px] bg-[#F4F1EA] text-[#9A978C]">
                           {primero?.thumbnail ? (

@@ -310,7 +310,7 @@ export function GeneradorGrabado({ cabecera }: { cabecera?: React.ReactNode }) {
     })
 
   return (
-    <div className="w-full bg-[#FAF9F6]">
+    <div className="w-full bg-[#FFFFFF]">
       <section className="px-4 lg:px-8 pt-4 pb-3">
         <span className="inline-block text-[12px] font-bold tracking-wide uppercase bg-[#E6F4EC] text-[#16794F] px-3 py-1 rounded-full"><T>Gratis</T></span>
         <h1 className="font-display text-[26px] lg:text-[34px] font-bold m-0 mt-2 text-[#1B1B18]"><T>Foto para grabado láser</T></h1>
@@ -404,7 +404,7 @@ export function GeneradorGrabado({ cabecera }: { cabecera?: React.ReactNode }) {
           {estilo === "tramado" && (
             <div className="flex flex-wrap gap-1.5">
               {DIFUSIONES.map((d) => (
-                <button key={d.id} type="button" onClick={() => setDifusion(d.id)} className={`text-[12px] font-semibold border px-2.5 py-1 rounded-full ${difusion === d.id ? "bg-[#142033] text-white border-[#142033]" : "bg-[#FAF9F6] text-[#1B1B18] border-[#E7E4DC] hover:border-[#C2560A]"}`}>
+                <button key={d.id} type="button" onClick={() => setDifusion(d.id)} className={`text-[12px] font-semibold border px-2.5 py-1 rounded-full ${difusion === d.id ? "bg-[#142033] text-white border-[#142033]" : "bg-[#FFFFFF] text-[#1B1B18] border-[#E7E4DC] hover:border-[#C2560A]"}`}>
                   {d.nombre}
                 </button>
               ))}

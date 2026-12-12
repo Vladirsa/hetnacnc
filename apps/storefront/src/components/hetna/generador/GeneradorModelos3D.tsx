@@ -174,7 +174,7 @@ export function GeneradorModelos3D({ inicial }: { inicial?: string } = {}) {
   }
 
   return (
-    <main className="flex-1 bg-[#FAF9F6]">
+    <main className="flex-1 bg-[#FFFFFF]">
       <div className="mx-auto max-w-[1280px] px-4 py-6 lg:px-8">
         <p className="m-0 text-[12px] font-bold uppercase tracking-[.18em] text-[#0EA5E9]"><T>Impresión 3D · paramétrico</T></p>
         <h1 className="font-display m-0 mt-1 text-[26px] font-bold text-[#1B1B18] lg:text-[34px]"><T>{inicial ? `${modelo.nombre}: modelo 3D a tu medida` : "Modelos 3D a tu medida"}</T></h1>

@@ -20,7 +20,7 @@ async function generateMetadataEs(): Promise<Metadata> {
 
 export default async function CotizarCortePlasma() {
   return (
-    <main className="w-full bg-[#FAF9F6]">
+    <main className="w-full bg-[#FFFFFF]">
       <JsonLd
         datos={[
           servicioSchema({ nombre: "Corte plasma", descripcion: "Precio al instante de corte plasma en lámina y placa de acero, inoxidable y aluminio con talleres de México.", ruta: "/mx/cotizar/corte-plasma", tipo: "Corte plasma" }),

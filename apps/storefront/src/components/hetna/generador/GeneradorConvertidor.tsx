@@ -169,7 +169,7 @@ export function GeneradorConvertidor({ cabecera }: { cabecera?: React.ReactNode 
   }
 
   return (
-    <div className="w-full bg-[#FAF9F6]">
+    <div className="w-full bg-[#FFFFFF]">
       <section className="px-4 lg:px-8 pt-4 pb-3">
         <span className="inline-block text-[12px] font-bold tracking-wide uppercase bg-[#E6F4EC] text-[#16794F] px-3 py-1 rounded-full">
           <T>Gratis</T>

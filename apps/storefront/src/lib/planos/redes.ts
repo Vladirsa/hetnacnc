@@ -36,7 +36,7 @@ function renglones(t: string, n: number) {
 function marco(cuerpo: string, num: number, total: number) {
   return [
     '<svg xmlns="http://www.w3.org/2000/svg" width="', W, '" height="', H, '" viewBox="0 0 ', W, " ", H, '">',
-    '<rect width="', W, '" height="', H, '" fill="#FAF9F6"/>',
+    '<rect width="', W, '" height="', H, '" fill="#FFFFFF"/>',
     '<rect x="0" y="0" width="', W, '" height="14" fill="#FF6A1A"/>',
     cuerpo,
     '<rect x="0" y="', H - 96, '" width="', W, '" height="96" fill="#142033"/>',
