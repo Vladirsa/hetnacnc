@@ -183,8 +183,8 @@ export default async function MiniSitioTaller({ params, searchParams }: Props) {
       {/* Pestañas. Ronda 16 (luis): cada toque regresaba al banner y
           «Capacidades» quedaba cortada en el borde: no se mueve la vista y la
           fila se desliza con espacio al final. */}
-      <nav id="secciones" className="sticky top-0 z-20 scroll-mt-0 border-y border-[#E7E4DC] bg-white/95 backdrop-blur" aria-label="Secciones del taller">
-        <ul className="mx-auto flex max-w-[1100px] snap-x gap-0.5 overflow-x-auto whitespace-nowrap px-2 pr-10 [scrollbar-width:none] lg:px-6">
+      <nav id="secciones" className="sticky top-0 z-20 border-y border-[#E7E4DC] bg-white/95 backdrop-blur" aria-label="Secciones del taller">
+        <ul className="mx-auto flex max-w-[1100px] snap-x gap-0.5 overflow-x-auto whitespace-nowrap px-2 pr-10 [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_88%,transparent)] lg:px-6 lg:[mask-image:none]">
           {PESTANAS.map(([id, label]) => (
             <li key={id} className="shrink-0 snap-start">
               <LocalizedClientLink

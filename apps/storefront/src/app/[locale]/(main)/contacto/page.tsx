@@ -38,24 +38,23 @@ export default async function Contacto({ searchParams }: { searchParams: Promise
         </div>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className={TARJETA}>
+        {/* Ronda 17 (marisol): «Llamar →» medía 68x19 px; ahora toda la tarjeta se toca */}
+        <a href={ligaWhatsApp("Hola HETNA CNC")} target="_blank" rel="noopener noreferrer" className={`${TARJETA} block no-underline`}>
           <p className="text-xs font-bold uppercase tracking-wider text-[#6B675C]"><TS>WhatsApp</TS></p>
           <p className="mt-1 text-lg font-bold text-[#142033]"><TS>{EMPRESA.whatsappVisible}</TS></p>
-          <a href={ligaWhatsApp("Hola HETNA CNC")} target="_blank" rel="noopener noreferrer">
-            <TS>Abrir WhatsApp →</TS>
-          </a>
-        </div>
-        <div className={TARJETA}>
+          <span className="font-bold text-[#B34D07]"><TS>Abrir WhatsApp →</TS></span>
+        </a>
+        <a href={`tel:+${EMPRESA.telefono}`} className={`${TARJETA} block no-underline`}>
           <p className="text-xs font-bold uppercase tracking-wider text-[#6B675C]"><TS>Teléfono</TS></p>
           <p className="mt-1 text-lg font-bold text-[#142033]"><TS>{EMPRESA.telefonoVisible}</TS></p>
-          <a href={`tel:+${EMPRESA.telefono}`}><TS>Llamar →</TS></a>
-        </div>
+          <span className="font-bold text-[#B34D07]"><TS>Llamar →</TS></span>
+        </a>
         {EMPRESA.correo && (
-          <div className={TARJETA}>
+          <a href={`mailto:${EMPRESA.correo}`} className={`${TARJETA} block no-underline`}>
             <p className="text-xs font-bold uppercase tracking-wider text-[#6B675C]"><TS>Correo</TS></p>
-            <p className="mt-1 text-lg font-bold text-[#142033]"><TS>{EMPRESA.correo}</TS></p>
-            <a href={`mailto:${EMPRESA.correo}`}><TS>Escribir correo →</TS></a>
-          </div>
+            <p className="mt-1 break-all text-lg font-bold text-[#142033]"><TS>{EMPRESA.correo}</TS></p>
+            <span className="font-bold text-[#B34D07]"><TS>Escribir correo →</TS></span>
+          </a>
         )}
         <div className={TARJETA}>
           <p className="text-xs font-bold uppercase tracking-wider text-[#6B675C]"><TS>Horario</TS></p>

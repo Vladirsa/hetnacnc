@@ -127,7 +127,7 @@ export default function HerramientasCnc() {
         "@type": "BreadcrumbList",
         itemListElement: [
           { "@type": "ListItem", position: 1, name: "Inicio", item: `${SITIO}/mx` },
-          { "@type": "ListItem", position: 2, name: "Calculadora y cotizador CNC", item: `${SITIO}/mx/herramientas-cnc` },
+          { "@type": "ListItem", position: 2, name: "Herramientas CNC", item: `${SITIO}/mx/herramientas-cnc` },
         ],
       },
     ],
@@ -152,7 +152,7 @@ export default function HerramientasCnc() {
               <TS>Inicio</TS>
             </LocalizedClientLink>
             <span>/</span>
-            <span className="text-white/80"><TS>Calculadora y cotizador CNC</TS></span>
+            <span className="text-white/80"><TS>Herramientas CNC</TS></span>
           </nav>
           <h1 className="sr-only"><TS>Calculadora CNC y cotizador para talleres</TS></h1>
           {/* Ronda 5 (Marisol): el precio estaba a ~2,000 px, debajo de las calculadoras técnicas */}
@@ -205,9 +205,12 @@ export default function HerramientasCnc() {
             </p>
             <ul className="m-0 mt-6 grid list-none gap-3 p-0 sm:grid-cols-2">
               {PROCESOS_CALC.map(([t, d]) => (
-                <li key={t} className="rounded-[12px] border border-[#E7E4DC] bg-white p-3.5">
-                  <p className="m-0 text-[14.5px] font-bold text-[#1B1B18]"><TS>{t}</TS></p>
-                  <p className="m-0 mt-0.5 text-[13px] leading-snug text-[#5B5A54]"><TS>{d}</TS></p>
+                <li key={t}>
+                  {/* Ronda 17 (sam): parecían botones y no hacían nada; ahora abren la calculadora */}
+                  <LocalizedClientLink href="/calculadora-cnc" className="block h-full rounded-[12px] border border-[#E7E4DC] bg-white p-3.5 hover:border-[#C2560A]">
+                    <p className="m-0 text-[14.5px] font-bold text-[#1B1B18]"><TS>{t}</TS></p>
+                    <p className="m-0 mt-0.5 text-[13px] leading-snug text-[#5B5A54]"><TS>{d}</TS></p>
+                  </LocalizedClientLink>
                 </li>
               ))}
             </ul>

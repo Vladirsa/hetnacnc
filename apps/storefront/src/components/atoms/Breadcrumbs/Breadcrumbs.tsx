@@ -26,7 +26,7 @@ export function Breadcrumbs({ items, className, "data-testid": dataTestId }: Bre
               <LocalizedClientLink
                 href={path}
                 className={cn(
-                  "inline-flex items-center label-md text-primary",
+                  "inline-flex min-h-[44px] items-center label-md text-primary",
                   index > 0 && "ml-2",
                   isActive && "text-secondary"
                 )}

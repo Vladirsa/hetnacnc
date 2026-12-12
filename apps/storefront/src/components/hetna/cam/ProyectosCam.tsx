@@ -9,6 +9,7 @@
 import { conPais, usePais } from "@/lib/hetna/con-pais"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useCallback, useEffect, useState } from "react"
+import { haySesionCliente } from "@/lib/data/customer"
 
 type Resumen = { id: string; nombre: string; compartido: boolean; actualizado: string }
 type Props = {
@@ -32,6 +33,9 @@ export function ProyectosCam({ herramienta, obtener, aplicar, oscuro = false }: 
   const [ocupado, setOcupado] = useState(false)
 
   const cargar = useCallback(async () => {
+    // Ronda 17 (sam): sin sesión la consola mostraba un 401; primero se pregunta si hay sesión
+    const conSesion = await haySesionCliente().catch(() => true)
+    if (!conSesion) return setSesion(false)
     const r = await fetch(`/api/cam/proyectos?herramienta=${herramienta}`, { cache: "no-store" }).then((x) => x.json()).catch(() => null)
     if (r?.ok) setLista(r.proyectos)
     else if (r?.codigo === "sesion") setSesion(false)

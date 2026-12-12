@@ -24,7 +24,7 @@ export function TarjetaTrabajo({ trabajo: t }: { trabajo: TrabajoPublico }) {
           </span>
         ) : (
           <span className="rounded-full bg-[#F3F1EA] px-2 py-0.5 font-bold text-[#6B675C]">
-            <T>{t.estado === "asignada" ? "Ya tiene taller" : "Cerrado"}</T>
+            <T>{t.estado === "asignada" ? "El cliente ya eligió taller" : "Ya no recibe propuestas"}</T>
           </span>
         )}
       </div>
@@ -33,7 +33,7 @@ export function TarjetaTrabajo({ trabajo: t }: { trabajo: TrabajoPublico }) {
       <div className="mt-auto flex flex-wrap gap-x-3 gap-y-1 pt-2 text-xs text-[#6B675C]">
         {t.cantidad && <span>📦 <T>{/^\d+$/.test(t.cantidad) ? `${t.cantidad} ${t.cantidad === "1" ? "pza" : "pzas"}` : t.cantidad}</T></span>}
         {lugar && <span>📍 {lugar}</span>}
-        <span>💬 <T>{t.propuestas === 1 ? "1 propuesta" : `${t.propuestas} propuestas`}</T></span>
+        <span>💬 <T>{t.propuestas === 0 ? "Sin propuestas aún" : t.propuestas === 1 ? "1 propuesta" : `${t.propuestas} propuestas`}</T></span>
       </div>
     </LocalizedClientLink>
   )

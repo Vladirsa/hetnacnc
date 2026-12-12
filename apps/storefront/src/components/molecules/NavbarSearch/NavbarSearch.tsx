@@ -70,8 +70,13 @@ export const NavbarSearch = ({ className }: Props) => {
     const n = ++ultima.current
     const t = setTimeout(async () => {
       const r = await sugerencias(q).catch(() => [])
+      // Ronda 17: con una búsqueda sin coincidencias salían sugerencias que no
+      // tenían que ver. Sólo se muestran las que contienen alguna palabra.
+      const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+      const palabras = norm(q).split(/\s+/).filter((w) => w.length >= 2)
+      const utiles = r.filter((s: any) => palabras.some((w) => norm(String(s.texto || "")).includes(w.slice(0, Math.max(3, w.length - 2)))))
       if (n === ultima.current) {
-        setLista(r)
+        setLista(utiles)
         setActiva(-1)
       }
     }, 250)
@@ -121,7 +126,7 @@ export const NavbarSearch = ({ className }: Props) => {
     }
   }
 
-  const mostrar = abierta && texto.trim().length >= 2 && lista.length > 0
+  const mostrar = abierta && texto.trim().length >= 2
 
   return (
     <div ref={caja} className={clsx("relative w-full", className)}>
@@ -148,7 +153,7 @@ export const NavbarSearch = ({ className }: Props) => {
             aria-autocomplete="list"
             aria-activedescendant={mostrar && activa >= 0 ? `${id}-op-${activa}` : undefined}
             aria-label={tr("Buscar productos, servicios y herramientas")}
-            placeholder={tr("Buscar productos y servicios")}
+            placeholder={tr("Buscar")}
             autoComplete="off"
             value={texto}
             onChange={(e) => {
@@ -188,10 +193,13 @@ export const NavbarSearch = ({ className }: Props) => {
               ) : (
                 <span className="h-8 w-8 shrink-0 rounded bg-[#F4F1EA]" aria-hidden="true" />
               )}
-              <span className="min-w-0 flex-1 truncate text-[14px] text-[#1B1B18]"><T>{s.texto}</T></span>
+              <span className="min-w-0 flex-1 line-clamp-2 text-[14px] text-[#1B1B18]"><T>{s.texto}</T></span>
               <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-[#8A887F]"><T>{ETIQUETA[s.tipo]}</T></span>
             </li>
           ))}
+          {lista.length === 0 && (
+            <li className="px-3 py-2 text-[13.5px] text-[#5A5850]"><T>Sin sugerencias para esta búsqueda. Puedes buscar en toda la tienda o cotizar tu pieza.</T></li>
+          )}
           <li
             role="option"
             aria-selected={false}

@@ -1717,7 +1717,7 @@ export function DisenadorVectorial() {
         {/* selección */}
         <Bloque titulo={sel.length ? `${t("Selección")} · ${sel.length}` : "Selección"}>
           {!cajaSel ? (
-            <Nota>Toca una forma o arrastra un recuadro. Ctrl+A elige todo.</Nota>
+            <><Nota>Toca una forma o arrastra un recuadro.</Nota><span className="hidden [@media(pointer:fine)]:inline"><Nota>Ctrl+A elige todo.</Nota></span></>
           ) : (
             <>
               <div className="grid grid-cols-2 gap-1.5">

@@ -4,7 +4,7 @@ const links = {
     { label: 'Rastrear pedido', path: '/rastrear' },
     { label: 'Devoluciones', path: '/devoluciones' },
     { label: 'Reclamaciones', path: '/reclamaciones' },
-    { label: 'Envíos', path: '/servicios/envios-hetna' },
+    { label: 'Envíos', path: '/servicios/envios-hetna/condiciones' },
     { label: 'Formas de pago', path: '/formas-de-pago' },
   ],
   about: [
@@ -13,6 +13,11 @@ const links = {
     { label: 'Blog', path: '/servicios/aprendizaje-cnc' },
     { label: 'Aviso de privacidad', path: '/aviso-de-privacidad' },
     { label: 'Términos y condiciones', path: '/terminos-y-condiciones' },
+    // Ronda 17: no estaban en el pie
+    { label: 'Novedades', path: '/novedades' },
+    { label: 'Licitaciones de gobierno', path: '/licitaciones-gobierno' },
+    { label: 'Importación', path: '/importacion' },
+    { label: 'Distribuidores de máquinas', path: '/distribuidores' },
   ],
   connect: [
     { label: 'Facebook', path: 'https://www.facebook.com/hetna.cnc' },

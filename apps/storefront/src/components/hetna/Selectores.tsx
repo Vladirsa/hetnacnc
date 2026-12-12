@@ -23,7 +23,7 @@ export const IdiomaSelector = ({ oscuro = false }: { oscuro?: boolean }) => {
     window.location.reload()
   }
 
-  const base = "px-1.5 py-0.5 rounded text-[12px] font-semibold"
+  const base = "inline-flex min-h-[32px] min-w-[32px] items-center justify-center px-1.5 py-0.5 rounded text-[12px] font-semibold"
   const activo = oscuro ? "bg-white/15 text-white" : "bg-[#142033] text-white"
   const inactivo = oscuro
     ? "text-[#9FACC2] hover:text-white"
@@ -124,7 +124,7 @@ export const MonedaSelector = ({
         value={actual}
         disabled={cambiando}
         onChange={(e) => cambiar(e.target.value)}
-        className={`rounded px-1.5 py-0.5 text-[12px] font-semibold cursor-pointer ${estilo}`}
+        className={`min-h-[32px] rounded px-1.5 py-0.5 text-[12px] font-semibold cursor-pointer ${estilo}`}
       >
         {opciones.map((o) => (
           <option key={o.regionId} value={o.regionId} className="text-[#1B1B18]">

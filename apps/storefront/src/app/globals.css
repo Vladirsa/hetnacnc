@@ -320,11 +320,11 @@ body { background: #FAF9F6; }
    quedaba tapado por el encabezado fijo (ronda 4 con 20 celulares). Al bajar,
    en celular sólo queda la fila del buscador; en computadora, la barra principal. */
 html {
-  scroll-padding-top: 88px;
+  scroll-padding-top: 140px;
 }
 @media (min-width: 768px) {
   html {
-    scroll-padding-top: 112px;
+    scroll-padding-top: 150px;
   }
 }
 

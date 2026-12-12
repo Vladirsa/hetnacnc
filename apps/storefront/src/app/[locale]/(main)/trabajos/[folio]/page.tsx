@@ -1,3 +1,4 @@
+import { VolverTrabajos } from "@/components/hetna/trabajos/VolverTrabajos"
 import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
@@ -57,8 +58,8 @@ const DETALLES: [keyof TrabajoPublico, string][] = [
   ["acepta_envio", "Acepta envío por paquetería"],
 ]
 
-export default async function TrabajoPage({ params }: { params: Promise<{ folio: string }> }) {
-  const { folio } = await params
+export default async function TrabajoPage({ params }: { params: Promise<{ folio: string; locale?: string }> }) {
+  const { folio, locale } = await params
   const t = await trabajoPorFolio(folio)
   if (!t) notFound()
 
@@ -69,9 +70,7 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
 
   return (
     <main className="mx-auto w-full max-w-[900px] px-4 py-8">
-      <LocalizedClientLink href="/trabajos" className="text-sm font-semibold text-[#C2560A]">
-        <TS>← Todos los trabajos abiertos</TS>
-      </LocalizedClientLink>
+      <VolverTrabajos pais={locale || "mx"} />
 
       <article className="mt-3 rounded-3xl border border-[#E7E4DC] bg-white p-6 sm:p-8">
         <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -85,7 +84,7 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
               <TS>{t.estado === "asignada" ? "El cliente ya eligió taller" : "Ya no recibe propuestas"}</TS>
             </span>
           )}
-          <span className="text-[#6B675C]">· <TS>{t.propuestas === 1 ? "1 propuesta" : `${t.propuestas} propuestas`}</TS></span>
+          {t.propuestas > 0 && <span className="text-[#6B675C]">· <TS>{t.propuestas === 1 ? "1 propuesta" : `${t.propuestas} propuestas`}</TS></span>}
         </div>
 
         <h1 className="mt-2 text-2xl font-extrabold leading-snug text-[#142033] sm:text-3xl">{tituloTrabajo(t)}</h1>
