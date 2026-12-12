@@ -12,6 +12,7 @@
 // - BAJA, REGISTRADO y publicar = NO no llegan aquí (lo filtra n8n).
 // Si n8n no responde, todo esto desaparece de la página en silencio.
 
+import { limpiarNombre, limpiarServicios } from "./limpiar-directorio"
 import { esSlugDirectorio, slugDirectorio } from "./slug-directorio"
 
 export type TipoDirectorio = "taller" | "proveedor" | "instructor"
@@ -169,6 +170,13 @@ async function leerHoja(): Promise<EmpresaDirectorio[]> {
       // flujo de n8n trae la regla vieja: una liga de Facebook dejaba diagonales en
       // el slug y la página respondía 404. La regla es idempotente.
       .map(({ region, slug, ...e }) => ({ ...e, region, slug: slugDirectorio(slug) }))
+      // Sin HTML, sin el encabezado de Instagram/Facebook y sin teléfonos ni correos
+      // (lib/hetna/limpiar-directorio.ts). Un nombre roto («#ERROR!») se arma del dominio.
+      .map((e) => ({
+        ...e,
+        empresa: limpiarNombre(e.empresa) || nombreVisible({ empresa: "", slug: e.slug }),
+        servicios: limpiarServicios(e.servicios),
+      }))
       .filter((e) => esSlugDirectorio(e.slug))
       .map(({ region, ...e }) => {
         // Si la hoja no trae estado ni una ciudad conocida, se busca en el nombre y
@@ -241,7 +249,7 @@ export async function empresaCualquierPais(slug: string): Promise<EmpresaDirecto
 }
 
 // Nombres que en realidad son el título de la página de inicio de su sitio
-const GENERICO = /^(inicio|home|p[aá]gina principal|bienvenid[oa]s?|index|principal|welcome)$/i
+const GENERICO = /^(inicio|home|p[aá]gina principal|bienvenid[oa]s?|index|principal|welcome|instagram|facebook)$/i
 
 /**
  * Nombre para mostrar y para el título de Google: sin el "Inicio" que traen algunos
