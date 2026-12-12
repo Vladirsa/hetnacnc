@@ -513,6 +513,8 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
 
     await updateCart(data);
     await revalidatePath('/cart');
+    // Único por envío para que el checkout avance cada vez que se guarda
+    return `success:${Date.now()}`;
   } catch (e: any) {
     return e.message;
   }

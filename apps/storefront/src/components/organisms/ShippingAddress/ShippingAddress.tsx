@@ -74,19 +74,26 @@ const ShippingAddress = ({
     email?: string
   ) => {
     address &&
-      setFormData((prevState: Record<string, any>) => ({
-        ...prevState,
-        "shipping_address.first_name": address?.first_name || "",
-        "shipping_address.last_name": address?.last_name || "",
-        "shipping_address.address_1": address?.address_1 || "",
-        "shipping_address.address_2": address?.address_2 || "",
-        "shipping_address.company": address?.company || "",
-        "shipping_address.postal_code": address?.postal_code || "",
-        "shipping_address.city": address?.city || "",
-        "shipping_address.country_code": address?.country_code || locale,
-        "shipping_address.province": address?.province || "",
-        "shipping_address.phone": address?.phone || "",
-      }))
+      // Ronda 18 (Beto): al salir del teléfono se guarda en el carrito y el
+      // carrito vuelve con la dirección a medias; antes eso pisaba lo escrito
+      // (el teléfono «se borraba solo»). Lo que ya se escribió gana; el carrito
+      // sólo llena los campos vacíos.
+      setFormData((prevState: Record<string, any>) => {
+        const campo = (k: string, v?: string | null, def = "") => prevState[k] || v || def
+        return {
+          ...prevState,
+          "shipping_address.first_name": campo("shipping_address.first_name", address?.first_name),
+          "shipping_address.last_name": campo("shipping_address.last_name", address?.last_name),
+          "shipping_address.address_1": campo("shipping_address.address_1", address?.address_1),
+          "shipping_address.address_2": campo("shipping_address.address_2", address?.address_2),
+          "shipping_address.company": campo("shipping_address.company", address?.company),
+          "shipping_address.postal_code": campo("shipping_address.postal_code", address?.postal_code),
+          "shipping_address.city": campo("shipping_address.city", address?.city),
+          "shipping_address.country_code": campo("shipping_address.country_code", address?.country_code, locale),
+          "shipping_address.province": campo("shipping_address.province", address?.province),
+          "shipping_address.phone": campo("shipping_address.phone", address?.phone),
+        }
+      })
 
     email &&
       setFormData((prevState: Record<string, any>) => ({

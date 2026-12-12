@@ -27,7 +27,7 @@ export const ProductVariants = ({
             <span className="label-md text-primary" data-testid={`product-variant-selected-${title.toLowerCase()}`}>
               {selectedVariant[title.toLowerCase()]}
             </span>
-            <div className="flex gap-2 mt-2" data-testid={`product-variant-options-${title.toLowerCase()}`}>
+            <div className="flex flex-wrap gap-2 mt-2" data-testid={`product-variant-options-${title.toLowerCase()}`}>
               {(values || []).map(
                 ({
                   id,

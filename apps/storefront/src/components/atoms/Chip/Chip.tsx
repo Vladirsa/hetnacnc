@@ -20,7 +20,8 @@ export function Chip({
   "data-testid": dataTestId,
 }: ChipProps) {
   const baseClasses = 'chip-wrapper';
-  const selectedClasses = selected ? 'border-primary' : '';
+  // Ronda 18 (Mariana, Ana): el tamaño elegido no se distinguía de los demás
+  const selectedClasses = selected ? 'border-2 border-[#C2560A] bg-[#FFF4EC] font-semibold text-[#142033]' : '';
   const hoverClasses =
     !disabled && !selected ? 'hover:bg-gray-200' : '';
   const disabledClasses = disabled
@@ -28,7 +29,7 @@ export function Chip({
     : 'cursor-pointer';
   const colorClasses = color
     ? 'w-[40px] h-[40px] border'
-    : '';
+    : 'whitespace-nowrap';
 
   return (
     <div
@@ -43,6 +44,7 @@ export function Chip({
       )}
       onClick={!disabled ? onSelect : undefined}
       role='button'
+      aria-pressed={selected ? true : false}
       tabIndex={disabled ? -1 : 0}
       data-testid={dataTestId ?? 'chip'}
     >

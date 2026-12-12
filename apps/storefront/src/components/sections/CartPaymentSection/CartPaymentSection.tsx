@@ -79,7 +79,7 @@ const CartPaymentSection = ({
       });
       return;
     }
-    if (enviosCompletos) await prepararPago(method);
+    if (enviosCompletos || soloDigital) await prepararPago(method);
   };
 
   const paidByGiftcard = cart?.gift_cards && cart?.gift_cards?.length > 0 && cart?.total === 0;
@@ -136,7 +136,7 @@ const CartPaymentSection = ({
   const preparadoPara = useRef('');
   useEffect(() => {
     if (!selectedPaymentMethod || isStripeFunc(selectedPaymentMethod) || isLoading) return;
-    if (!enviosCompletos) return;
+    if (!enviosCompletos && !soloDigital) return;
     if (sesionAlDia) return;
     const clave = `${selectedPaymentMethod}|${cart?.total}|${(cart?.shipping_methods ?? []).map((m: any) => m.shipping_option_id).join(',')}`;
     if (preparadoPara.current === clave) return;
@@ -160,18 +160,38 @@ const CartPaymentSection = ({
   // monto correcto, así que se dice aquí en vez de dejar que el botón falle.
   const faltaEnvio = (cart?.shipping_methods?.length ?? 0) < Math.max(1, talleres)
 
-  const listoPago = sesionAlDia && enviosCompletos;
+  const listoPago = sesionAlDia && (enviosCompletos || soloDigital);
+
+  // Nombre del botón que cobra (PaymentButton): el aviso y la barra fija usan
+  // exactamente el mismo (ronda 18: decían «Pagar con Mercado Pago» e «Ir a pagar»).
+  const etiquetaPagar = isMercadoPagoFunc(selectedPaymentMethod)
+    ? 'Pagar con Mercado Pago'
+    : isPaypalFunc(selectedPaymentMethod)
+      ? 'Pagar con PayPal'
+      : isTarjetaFunc(selectedPaymentMethod)
+        ? 'Pagar con tarjeta'
+        : 'Pagar';
 
   // Ronda 17 (Sofía, Mariana, Héctor, Beto): la barra fija se calculaba sólo en
   // el servidor y seguía en «Elegir forma de pago». Se avisa aquí, en el
   // cliente, y la dirección pasa a step=payment sin recargar.
   useEffect(() => {
-    window.dispatchEvent(new CustomEvent('hetna:pago-listo', { detail: !!listoPago }));
-    if (listoPago && searchParams.get('step') !== 'payment') {
-      window.history.replaceState(null, '', pathname + '?' + createQueryString('step', 'payment'));
-    }
+    window.dispatchEvent(new CustomEvent('hetna:pago-listo', { detail: listoPago ? etiquetaPagar : '' }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listoPago]);
+  }, [listoPago, etiquetaPagar]);
+
+  // Ronda 18 (Marisol, Lupita): la URL seguía en step=delivery con la forma de
+  // pago ya elegida. Se cambia en cuanto hay envío y método, sin esperar la
+  // sesión. Y el resumen deja de decir «Elige tu forma de pago».
+  useEffect(() => {
+    if (!selectedPaymentMethod) return;
+    window.dispatchEvent(new CustomEvent('hetna:metodo-elegido', { detail: selectedPaymentMethod }));
+    if ((enviosCompletos || soloDigital) && new URLSearchParams(window.location.search).get('step') !== 'payment') {
+      const params = new URLSearchParams(window.location.search);
+      params.set('step', 'payment');
+      window.history.replaceState(window.history.state, '', pathname + '?' + params.toString());
+    }
+  }, [selectedPaymentMethod, enviosCompletos, soloDigital, pathname]);
 
   return (
     <section id="pago" className="scroll-mt-4 rounded-[16px] border border-[#E7E4DC] bg-white p-4 sm:p-5" data-testid="checkout-step-payment">
@@ -220,13 +240,11 @@ const CartPaymentSection = ({
       ) : listoPago ? (
         <p className="mt-3 text-[13px] font-medium text-[#17803F]" data-testid="payment-details-summary">
           ✓{' '}
-          <T>{isMercadoPagoFunc(selectedPaymentMethod)
-            ? 'Listo: toca «Pagar con Mercado Pago» para terminar.'
-            : isPaypalFunc(selectedPaymentMethod)
-              ? 'Listo: toca «Pagar con PayPal» para terminar.'
-              : isTarjetaFunc(selectedPaymentMethod)
-                ? 'Listo: toca «Pagar con tarjeta» para terminar en la página segura de Stripe.'
-                : `Listo: ${paymentInfoMap[selectedPaymentMethod]?.title || 'forma de pago elegida'}.`}</T>
+          <T>{isTarjetaFunc(selectedPaymentMethod)
+            ? 'Listo: toca «Pagar con tarjeta» para terminar en la página segura de Stripe.'
+            : etiquetaPagar !== 'Pagar'
+              ? `Listo: toca «${etiquetaPagar}» para terminar.`
+              : `Listo: ${paymentInfoMap[selectedPaymentMethod]?.title || 'forma de pago elegida'}.`}</T>
         </p>
       ) : null}
 
