@@ -19,7 +19,9 @@ export const convertToLocale = ({
   locale = "es-MX",
 }: ConvertToLocaleParams) => {
   return currency_code && !isEmpty(currency_code)
-    ? new Intl.NumberFormat(locale, {
+    ? // Ronda 17: es-MX escribe dólares como "USD 4.99" y varios textos ya
+      // agregan "USD" al final ("USD 4.99USD"); en-US da "$4.99".
+      new Intl.NumberFormat(currency_code.toLowerCase() === "mxn" ? locale : "en-US", {
         style: "currency",
         currency: currency_code,
         minimumFractionDigits,

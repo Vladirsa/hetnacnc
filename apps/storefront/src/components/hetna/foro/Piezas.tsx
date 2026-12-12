@@ -138,7 +138,7 @@ export const ICONOS = {
 export const Ico = ({ n, size }: { n: keyof typeof ICONOS; size?: number }) => <Icono d={ICONOS[n]} size={size} />
 
 export const TarjetaTema = ({ t, mostrarSeccion = true }: { t: TemaResumen; mostrarSeccion?: boolean }) => (
-  <article className="bg-white border border-[#E7E4DC] rounded-[14px] p-4 sm:p-5 flex gap-4 hover:border-[#D9C9B6] transition">
+  <article className="relative bg-white border border-[#E7E4DC] rounded-[14px] p-4 sm:p-5 flex gap-4 hover:border-[#D9C9B6] transition">
     <div className="flex-1 min-w-0 flex flex-col gap-2">
       <div className="flex items-center gap-2 flex-wrap">
         <InsigniaTema tipo={t.tipo} />
@@ -154,19 +154,20 @@ export const TarjetaTema = ({ t, mostrarSeccion = true }: { t: TemaResumen; most
           </span>
         )}
         {mostrarSeccion && (
-          <LocalizedClientLink href={`/foro-cnc/${t.seccion.slug}`} className="text-[12.5px] text-[#6B6A63] hover:text-[#B34D07]">
+          <LocalizedClientLink href={`/foro-cnc/${t.seccion.slug}`} className="relative z-10 text-[12.5px] text-[#6B6A63] hover:text-[#B34D07]">
             {t.seccion.nombre}
           </LocalizedClientLink>
         )}
       </div>
       <h3 className="m-0 text-[16.5px] sm:text-[17px] leading-snug font-bold text-[#1B1B18]">
-        <LocalizedClientLink href={urlTema(t)} className="hover:text-[#B34D07]">
+        {/* Ronda 17: toda la tarjeta abre el tema (la liga cubre la tarjeta; las otras ligas quedan encima) */}
+        <LocalizedClientLink href={urlTema(t)} className="hover:text-[#B34D07] after:absolute after:inset-0 after:content-['']">
           <T>{t.titulo}</T>
         </LocalizedClientLink>
       </h3>
       {t.extracto && <p className="m-0 text-[14px] text-[#55544D] leading-relaxed line-clamp-2">{t.extracto}</p>}
       <div className="flex items-center justify-between gap-3 flex-wrap pt-1">
-        <AutorChip a={t.autor} cuando={t.ultimaActividad} size={28} />
+        <div className="relative z-10 min-w-0"><AutorChip a={t.autor} cuando={t.ultimaActividad} size={28} /></div>
         <div className="flex items-center gap-3.5 text-[13px] text-[#6B6A63]">
           {t.video && (
             <span className="inline-flex items-center gap-1 text-[#A42A2A]" title="Tiene video">

@@ -83,8 +83,8 @@ export const ProductCard = ({
       </div>
       <LocalizedClientLink
         href={`/products/${product.handle}`}
-        aria-label={`Go to ${productName} page`}
-        title={`Go to ${productName} page`}
+        aria-label={`Ver ${productName}`}
+        title={`Ver ${productName}`}
       >
         <div className="flex justify-between p-4" data-testid="product-card-info">
           <div className="w-full">

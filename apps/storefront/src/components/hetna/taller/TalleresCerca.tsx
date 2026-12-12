@@ -135,7 +135,7 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5, 
       {hayTodo && (
         <label className="mt-2 flex cursor-pointer items-center gap-2 text-[13px] text-[#142033]">
           <input type="checkbox" checked={soloTodo} onChange={(e) => setSoloTodo(e.target.checked)} className="accent-[#C2560A]" />
-          <T>Solo</T> <strong><T>todo incluido</T></strong><T>: diseño + corte + entrega</T>
+          <T>Solo «todo incluido» (diseño + corte + entrega)</T>
         </label>
       )}
       {!enFicha && lista.length > 0 && (

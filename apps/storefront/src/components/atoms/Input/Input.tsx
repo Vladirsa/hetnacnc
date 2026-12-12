@@ -107,6 +107,7 @@ export function Input({
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
+            aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
             className="text-ui-fg-subtle px-4 focus:outline-none transition-all duration-150 outline-none focus:text-ui-fg-base absolute right-0 top-4"
             data-testid={dataTestId ? `${dataTestId}-password-button` : 'input-password-button'}
           >

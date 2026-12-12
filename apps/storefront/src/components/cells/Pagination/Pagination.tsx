@@ -26,7 +26,7 @@ export const Pagination = ({
       buttons.push(
         <PaginationButton
           key={`page-${currentPage - 1}`}
-          aria-label={`Go to page ${currentPage - 1}`}
+          aria-label={`Ir a la página ${currentPage - 1}`}
           onClick={() => setPage(currentPage - 1)}
           data-testid={`pagination-button-${currentPage - 1}`}
         >
@@ -39,7 +39,7 @@ export const Pagination = ({
       <PaginationButton
         key={`page-${currentPage}`}
         isActive
-        aria-label={`Current page, page ${currentPage}`}
+        aria-label={`Página actual, ${currentPage}`}
         data-testid={`pagination-button-current-${currentPage}`}
       >
         {currentPage}
@@ -50,7 +50,7 @@ export const Pagination = ({
       buttons.push(
         <PaginationButton
           key={`page-${currentPage + 1}`}
-          aria-label={`Go to page ${currentPage + 1}`}
+          aria-label={`Ir a la página ${currentPage + 1}`}
           onClick={() => setPage(currentPage + 1)}
           data-testid={`pagination-button-${currentPage + 1}`}
         >
