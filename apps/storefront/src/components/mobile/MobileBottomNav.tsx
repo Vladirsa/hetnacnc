@@ -6,10 +6,11 @@ import LocalizedClientLink from '@/components/molecules/LocalizedLink/LocalizedL
 
 // Barra de abajo del celular (dic 2026, a pedido de Vlado): lo propio de HETNA.
 // Inicio se abre con el logo; favoritos, carrito y cuenta están arriba
-// (HetnaHeader / AccionesMovil). Cada botón se marca activo también en las
+// (HetnaHeader / AccionesMovil). Licitaciones (abiertas en HETNA y de
+// gobierno) + Talleres (directorio), elegido por Vlado dic 2026. Cada botón se marca activo también en las
 // páginas que cuelgan de él (`tambien`).
 type Item = { href: string; label: string; d: string; tambien?: string[]; externo?: boolean };
-const LICITACIONES: Item = { href: '/trabajos', label: 'Trabajos', tambien: ['/licitaciones-gobierno'], d: 'M9 3h6a1 1 0 0 1 1 1v2H8V4a1 1 0 0 1 1-1zM8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2M9 12l2 2 4-4M9 17h6' };
+const LICITACIONES: Item = { href: '/trabajos', label: 'Licitaciones', tambien: ['/licitaciones-gobierno'], d: 'M9 3h6a1 1 0 0 1 1 1v2H8V4a1 1 0 0 1 1-1zM8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2M9 12l2 2 4-4M9 17h6' };
 const HERRAMIENTAS: Item = { href: '/herramientas-cnc', label: 'Herramientas', tambien: ['/disenar', '/laboratorio-cam', '/cam', '/calculadora-cnc'], d: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4 2.5-2.5z' };
 // Cotizar una pieza (compradores).
 const COTIZAR: Item = { href: '/cotizar', label: 'Cotizar', d: 'M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9 7h6M9 11h.01M12 11h.01M15 11h.01M9 14h.01M12 14h.01M15 14h.01M9 17h.01M12 17h.01M15 17h.01' };
