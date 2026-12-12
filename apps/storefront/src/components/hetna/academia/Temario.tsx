@@ -130,7 +130,7 @@ export function Temario({
               <h3 className="m-0 text-[14.5px] font-bold text-[#1B1B18]">
                 {i + 1}. {seccion.title}
               </h3>
-              <span className="shrink-0 text-[12.5px] text-[#9A978C]">{seccion.lessons.length} <T>lecciones</T></span>
+              <span className="shrink-0 text-[12.5px] text-[#9A978C]">{seccion.lessons.length} <T>{seccion.lessons.length === 1 ? "lección" : "lecciones"}</T></span>
             </div>
             <ul className="m-0 list-none p-0">
               {seccion.lessons.map((l) => {

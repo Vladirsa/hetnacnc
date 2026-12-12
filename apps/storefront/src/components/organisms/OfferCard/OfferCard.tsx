@@ -16,10 +16,13 @@ export const OfferCard = ({
   offer,
   locale,
   className,
+  desde = false,
 }: {
   offer: StoreOffer
   locale: string
   className?: string
+  // Ronda 19 (Sofía): el producto tiene variantes de distinto precio
+  desde?: boolean
 }) => {
   const { addToCart, onAddToCart, cart, isAddingItem } = useCartContext()
 
@@ -128,7 +131,7 @@ export const OfferCard = ({
           <div className="flex items-center gap-2 mt-2" data-testid="offer-card-price">
             {displayPrice ? (
               <p className="font-medium" data-testid="offer-card-current-price">
-                {displayPrice}
+                {desde && <><T>Desde</T>{" "}</>}{displayPrice}
               </p>
             ) : (
               <p className="label-md text-secondary" data-testid="offer-card-price-unavailable">

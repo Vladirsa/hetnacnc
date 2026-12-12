@@ -48,7 +48,7 @@ export async function Footer() {
     { label: "Panel de vendedor", path: "/seller" },
     // Cotizador y escaneo 3D. Van en esta columna porque quien los busca es
     // un taller, no alguien que viene a comprar.
-    { label: "Trabajos buscando taller", path: "/trabajos" },
+    { label: "Licitaciones: trabajos buscando taller", path: "/trabajos" },
     { label: "Cotizador para tu taller", path: "/servicios/cotizador-cnc" },
     { label: "Planos de muebles para taller", path: "/planos" },
     { label: "Talleres fundadores", path: "/talleres/fundadores" },

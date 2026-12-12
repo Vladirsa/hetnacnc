@@ -41,7 +41,8 @@ const PUNTOS_DIGITAL = [
     href: "/formas-de-pago",
   },
   {
-    texto: "Descarga inmediata al confirmar el pago y copia de tus archivos por correo.",
+    // Ronda 19 (Sofía): también se usa con servicios en línea, que no se descargan
+    texto: "Sin paquetería: lo recibes en línea (los archivos en Mis descargas; los servicios, en el plazo que te confirma el vendedor).",
     href: "/preguntas-frecuentes",
   },
 ]

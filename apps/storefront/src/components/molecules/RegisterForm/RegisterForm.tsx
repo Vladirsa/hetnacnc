@@ -56,8 +56,20 @@ const LADAS: [string, string][] = [
   ["+51", "🇵🇪 PE"],
   ["+56", "🇨🇱 CL"],
   ["+54", "🇦🇷 AR"],
+  ["+593", "🇪🇨 EC"],
+  ["+591", "🇧🇴 BO"],
+  ["+598", "🇺🇾 UY"],
+  ["+595", "🇵🇾 PY"],
+  ["+1", "🇩🇴 RD"],
   ["+34", "🇪🇸 ES"],
 ]
+
+// Ronda 19: el campo pedía «10 dígitos» aunque eligieras España (+34, 9 dígitos).
+const DIGITOS: Record<string, string> = {
+  "+52": "10 dígitos", "+1": "10 dígitos", "+57": "10 dígitos", "+54": "10 dígitos",
+  "+34": "9 dígitos", "+51": "9 dígitos", "+56": "9 dígitos", "+593": "9 dígitos", "+595": "9 dígitos",
+  "+502": "8 dígitos", "+503": "8 dígitos", "+504": "8 dígitos", "+506": "8 dígitos", "+507": "8 dígitos", "+591": "8 dígitos", "+598": "8 dígitos",
+}
 
 export const RegisterForm = () => {
   const methods = useForm<RegisterFormData>({
@@ -268,7 +280,7 @@ const Form = () => {
                   type="tel"
                   inputMode="numeric"
                   autoComplete="tel-national"
-                  placeholder="10 dígitos"
+                  placeholder={DIGITOS[watch("lada")] ?? "Tu número"}
                   className={`w-full min-w-0 rounded-sm border bg-component-secondary px-[16px] py-[12px] focus:border-primary focus:outline-none ${errors.phone ? "border-negative" : ""}`}
                   data-testid="register-phone-input"
                   {...register("phone")}

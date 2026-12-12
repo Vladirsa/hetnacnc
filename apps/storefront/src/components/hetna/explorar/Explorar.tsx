@@ -164,6 +164,8 @@ function PaginasEncontradas({ paginas }: { paginas: PaginaBuscada[] }) {
   if (!paginas.length) return null
   return (
     <section aria-label="Páginas y herramientas" className="mt-4" data-testid="busqueda-paginas">
+      {/* Ronda 19 (ana): la tarjeta HERRAMIENTA parecía un producto */}
+      <p className="m-0 mb-2 text-[13px] font-semibold text-[#5A5F66]"><TS>Herramientas y páginas que coinciden (no son productos):</TS></p>
       <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
         {paginas.map((p) => (
           <li key={p.href} className="shrink-0">
@@ -283,7 +285,9 @@ export function Explorar({
       ) : null}
 
       {/* Atajos: categorías (o tipos de máquina en Talleres) */}
-      {r.chips.length > 1 || r.chips.some((c) => c.activa) ? (
+      {/* Ronda 19 (tomas): con búsqueda en «Todo», la fila de categorías
+          (Tienda/Servicios) cruzaba sus números con las pestañas. */}
+      {(r.chips.length > 1 || r.chips.some((c) => c.activa)) && !(query && r.pestana === "todo" && !r.chips.some((c) => c.activa)) ? (
         <div className="-mx-4 mt-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <ul className="flex gap-2 sm:flex-wrap">
             {r.chips.map((c) => (

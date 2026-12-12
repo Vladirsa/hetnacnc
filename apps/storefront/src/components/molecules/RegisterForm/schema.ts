@@ -35,6 +35,11 @@ export const registerFormSchema = z.object({
         .min(7, 'Escribe tu teléfono')
         .max(15, 'Máximo 15 dígitos')
     )
+}).superRefine((d, ctx) => {
+  // Longitud exacta donde es fija: México y +1 (EE. UU., Canadá, RD) 10; España 9
+  const exacto: Record<string, number> = { '+52': 10, '+1': 10, '+34': 9 };
+  const n = exacto[d.lada];
+  if (n && d.phone.length !== n) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['phone'], message: `Debe tener ${n} dígitos` });
 });
 
 export type RegisterFormData = z.infer<typeof registerFormSchema>;

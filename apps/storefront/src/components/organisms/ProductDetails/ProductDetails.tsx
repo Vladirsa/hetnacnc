@@ -142,8 +142,12 @@ export const ProductDetails = async ({ product, locale, offers = [], vistas = 0,
         <EscalonesVolumen escalones={escalones} precioUnitario={precioUnitario} />
       )}
 
-      {tipo === "fisico" && <DistintivoEnvioGratis desde={envioGratisDesde} currency_code={moneda} />}
-      {tipo === "fisico" && <PrecioEnvio precio={precioEnvio} gratisDesde={envioGratisDesde} currency_code={moneda} />}
+      {/* Ronda 19 (Diego, /us): «Envío a todo México: $199» junto a $9.99 USD
+          parecía un envío de 20 veces el producto, y el checkout a EE. UU. no
+          deja pagar el envío. Fuera de México se avisa antes, y los montos de
+          México van en MXN. */}
+      {tipo === "fisico" && locale === "mx" && <DistintivoEnvioGratis desde={envioGratisDesde} currency_code={moneda} />}
+      {tipo === "fisico" && <PrecioEnvio precio={precioEnvio} gratisDesde={envioGratisDesde} currency_code={locale === "mx" ? moneda : "mxn"} fueraDeMexico={locale !== "mx"} />}
       <PagoAMeses precio={precioUnitario} />
 
       <ConfianzaProducto tipo={tipo} gratis={(product.metadata as Record<string, unknown> | null)?.archivo_gratis === true} creditos={["true", true].includes((product.metadata as Record<string, unknown> | null)?.producto_creditos_3d as never)} />

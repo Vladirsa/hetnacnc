@@ -107,7 +107,7 @@ export default async function AvisoDePrivacidad() {
           : `Versión ${EMPRESA.privacidadVersion} · Vigente desde el ${EMPRESA.privacidadVigencia.es}`}</TS>
       </p>
 
-      <nav aria-label={en ? "Contents" : "Contenido"} className="not-prose my-6 rounded-xl border border-[#E7E4DC] bg-white p-4">
+      <nav id="contenido" aria-label={en ? "Contents" : "Contenido"} className="not-prose my-6 scroll-mt-24 rounded-xl border border-[#E7E4DC] bg-white p-4">
         <p className="mb-2 text-sm font-bold text-[#142033]"><TS>{en ? "Contents" : "Contenido"}</TS></p>
         <ol className="grid gap-1 text-sm sm:grid-cols-2">
           {secciones.map((s) => (
@@ -122,6 +122,7 @@ export default async function AvisoDePrivacidad() {
         <section key={s.id} id={s.id} className="scroll-mt-24">
           <h2><TS>{s.titulo}</TS></h2>
           <Bloques bloques={s.bloques} />
+          <VolverIndice en={en} />
         </section>
       ))}
 
@@ -142,4 +143,16 @@ export default async function AvisoDePrivacidad() {
 // Título y descripción en el idioma de la página (src/i18n/servidor.ts)
 export async function generateMetadata(...args: Parameters<typeof generateMetadataEs>) {
   return metaEnIdioma(await generateMetadataEs(...args))
+}
+
+// Ronda 19 (Elena): el aviso mide unos 18,000 px en celular y no había forma
+// de regresar al índice sin deslizar a mano.
+function VolverIndice({ en }: { en: boolean }) {
+  return (
+    <p className="not-prose mt-3 text-right">
+      <a href="#contenido" className="inline-flex min-h-[44px] items-center text-sm font-semibold text-[#B34D07] hover:underline">
+        {en ? "↑ Back to contents" : "↑ Volver al índice"}
+      </a>
+    </p>
+  )
 }

@@ -19,12 +19,15 @@ export const CartItemsFooter = ({
   ultimo = true,
   // Grupo sólo de archivos para descargar: no hay envío que calcular
   descarga = false,
+  // Ronda 19 (Sofía): servicio en línea (p. ej. programa CAM): no hay envío
+  servicio = false,
 }: {
   currency_code: string
   subtotal: number
   envio?: number | null
   ultimo?: boolean
   descarga?: boolean
+  servicio?: boolean
 }) => {
   return (
     <div
@@ -35,6 +38,8 @@ export const CartItemsFooter = ({
       <p className="text-[12px] text-[#6B6A63]">
         {descarga ? (
           <span className="font-semibold text-[#1E7B3A]"><T>Descarga inmediata después del pago</T></span>
+        ) : servicio ? (
+          <span className="font-semibold text-[#1E7B3A]"><T>Servicio en línea: no se envía nada por paquetería</T></span>
         ) : typeof envio === "number" ? (
           <>
             <T>Envío de este taller:</T>{" "}

@@ -508,7 +508,7 @@ export function FormRed({ inicial }: { inicial: { aptitudes: string[]; trayector
                   lugar: "Academia HETNA",
                   desde: "",
                   hasta: c.terminado_en.slice(0, 4),
-                  detalle: `Curso en línea de ${c.lecciones} lecciones, terminado en HETNA.`,
+                  detalle: `Curso en línea de ${c.lecciones} ${c.lecciones === 1 ? "lección" : "lecciones"}, terminado en HETNA.`,
                   hetna: c.course_id,
                 })),
               ])

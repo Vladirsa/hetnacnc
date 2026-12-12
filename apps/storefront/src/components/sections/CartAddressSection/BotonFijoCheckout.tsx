@@ -51,10 +51,15 @@ export function BotonFijoCheckout({ envioListo, sinEnvios = false, pagoListo: pa
 
   const alTocar = () => {
     if (envioListo && pagoListo) {
-      const pagar = document.getElementById("pagar")
-      const boton = pagar?.querySelector<HTMLButtonElement>('[data-testid="submit-order-button"]')
-      if (boton && !boton.disabled) return boton.click()
-      if (pagar) return pagar.scrollIntoView({ behavior: "smooth", block: "center" })
+      // Ronda 19 (Marisol): la barra cambiaba a «Pagar» en el mismo lugar y el
+      // siguiente toque abría Mercado Pago sin revisar. La barra ya NO cobra:
+      // lleva al resumen y al botón real, que es el único que paga.
+      const destino = document.getElementById("revisar-pedido") || document.getElementById("pagar")
+      if (destino) {
+        destino.scrollIntoView({ behavior: "smooth", block: "start" })
+        document.getElementById("pagar")?.querySelector<HTMLButtonElement>('[data-testid="submit-order-button"]')?.focus({ preventScroll: true })
+        return
+      }
       return ir("pago")
     }
     if (envioListo) return ir("pago")
@@ -80,7 +85,7 @@ export function BotonFijoCheckout({ envioListo, sinEnvios = false, pagoListo: pa
       className="flex-1 rounded-[12px] bg-[#C2560A] py-3.5 text-center text-[16px] font-extrabold text-white"
       data-testid="checkout-sticky-button"
     >
-      {envioListo && pagoListo ? <T>{etiqueta}</T> : envioListo ? <T>Elegir forma de pago</T> : sinEnvios ? <T>Ver opciones</T> : <T>Elegir envío</T>}
+      {envioListo && pagoListo ? <T>Revisar y pagar</T> : envioListo ? <T>Elegir forma de pago</T> : sinEnvios ? <T>Ver opciones</T> : <T>Elegir envío</T>}
     </button>
   )
 }

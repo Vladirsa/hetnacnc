@@ -90,7 +90,7 @@ export function AvisosNovedades({ compacto = false }: { compacto?: boolean }) {
       : estado === "ios-instalar"
         ? "En iPhone, primero agrega HETNA a tu pantalla de inicio: toca Compartir y luego \"Agregar a inicio\". Ábrela desde ahí y activa los avisos."
         : estado === "bloqueado"
-          ? "Bloqueaste los avisos de HETNA en este navegador. Actívalos en los ajustes del sitio (el candado junto a la dirección)."
+          ? "Los avisos de HETNA están desactivados en este navegador. Para recibirlos, actívalos en los ajustes del sitio (el candado junto a la dirección)."
           : "Recibe en tu celular un aviso cuando lleguen productos nuevos a la tienda. Sin cuenta y sin spam: máximo uno al día."
 
   return (

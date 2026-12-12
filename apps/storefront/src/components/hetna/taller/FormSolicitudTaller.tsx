@@ -1180,7 +1180,7 @@ export default function FormSolicitudTaller({
         {taller ? (
           <><T>{nombreTaller || "este taller"}</T>{abiertaOtros ? <T> y a otros talleres verificados de la red</T> : null}.</>
         ) : (
-          <><T>los talleres verificados de la red que hacen este trabajo</T>{enEua ? <>. The shops are in Mexico; shipping to the US is confirmed in the proposal</> : <>{estadoMx ? <>, <T>primero los de</T> <T>{estadoMx}</T></> : null}. <T>Si no hay taller en tu zona, HETNA puede fabricarlo y enviártelo.</T></>}</>
+          <><T>los talleres verificados de la red que hacen este trabajo</T>{enEua ? <>. The shops are in Mexico; shipping to the US is confirmed in the proposal</> : <>{estadoMx ? <>, <T>y, si hay en tu estado, primero los de</T> <T>{estadoMx}</T></> : null}. <T>Si no hay taller en tu zona, HETNA puede fabricarlo y enviártelo.</T></>}</>
         )}
       </p>
       <div className="flex flex-wrap items-center gap-3">

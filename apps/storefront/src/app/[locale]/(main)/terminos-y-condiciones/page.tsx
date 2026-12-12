@@ -16,7 +16,7 @@ const metadataEs: Metadata = {
 export default function Terminos() {
   return (
     <PaginaInfo etiqueta="Legal" titulo="Términos y condiciones" resumen="Las reglas para usar HETNA CNC." actualizado="20 de noviembre de 2026">
-      <nav aria-label="Contenido" className="not-prose my-6 rounded-xl border border-[#E7E4DC] bg-white p-4">
+      <nav id="contenido" aria-label="Contenido" className="not-prose my-6 scroll-mt-24 rounded-xl border border-[#E7E4DC] bg-white p-4">
         <p className="mb-2 text-sm font-bold text-[#142033]"><TS>Contenido</TS></p>
         <ol className="grid gap-1 text-sm sm:grid-cols-2">
           <li><a href="#t1" className="text-[#B34D07] hover:underline"><TS>1. Quiénes somos</TS></a></li>
@@ -38,11 +38,15 @@ export default function Terminos() {
         términos.</TS>
       </p>
 
+      <VolverIndice />
+
       <h2 id="t2" className="scroll-mt-24"><TS>2. Cuentas</TS></h2>
       <ul>
         <li><TS>Debes dar datos verdaderos y mantener segura tu contraseña.</TS></li>
         <li><TS>Podemos suspender cuentas que den datos falsos, cometan fraude o incumplan estos términos.</TS></li>
       </ul>
+
+      <VolverIndice />
 
       <h2 id="t3" className="scroll-mt-24"><TS>3. Compras</TS></h2>
       <ul>
@@ -51,12 +55,16 @@ export default function Terminos() {
         <li><TS>Las devoluciones se rigen por nuestra</TS> <LocalizedClientLink href="/devoluciones"><TS>política de devoluciones</TS></LocalizedClientLink>.</li>
       </ul>
 
+      <VolverIndice />
+
       <h2 id="t4" className="scroll-mt-24"><TS>4. Cotizaciones y trabajos a la medida</TS></h2>
       <ul>
         <li><TS>Las solicitudes de cotización se atienden a través de HETNA. Cada cotización indica precio, tiempo de entrega, condiciones y vigencia.</TS></li>
         <li><TS>El trabajo comienza cuando aceptas la cotización y se recibe el pago o anticipo indicado.</TS></li>
         <li><TS>Es responsabilidad del cliente revisar que sus archivos y medidas sean correctos.</TS></li>
       </ul>
+
+      <VolverIndice />
 
       <h2 id="t5" className="scroll-mt-24"><TS>5. Vendedores y talleres</TS></h2>
       <ul>
@@ -98,9 +106,20 @@ export default function Terminos() {
         </li>
       </ul>
 
+      <VolverIndice />
+
       <h2 id="t6" className="scroll-mt-24"><TS>6. Pagos y protección</TS></h2>
       <ul>
-        <li><TS>Los pagos dentro de HETNA se hacen por los medios que indica la plataforma. Sólo esos pagos tienen la protección de HETNA: el pago queda registrado, se puede pagar a HETNA como respaldo para que lo libere al taller cuando el cliente confirma que recibió, aplica la Política de devoluciones y, si el cliente y el taller lo firman, aplica también el acuerdo HETNA SafeDeal. HETNA SafeDeal es un acuerdo opcional por escrito entre cliente y taller (qué se fabrica, precio, plazos y entregables), que ambos firman dentro de HETNA con un código que llega por correo (HETNA Sign).</TS></li>
+        <li>
+          <strong><TS>Pagos protegidos.</TS></strong> <TS>Los pagos dentro de HETNA se hacen por los medios que indica la plataforma. Sólo esos pagos tienen la protección de HETNA:</TS>
+          <ul>
+            <li><TS>el pago queda registrado;</TS></li>
+            <li><TS>se puede pagar a HETNA como respaldo para que lo libere al taller cuando el cliente confirma que recibió;</TS></li>
+            <li><TS>aplica la Política de devoluciones;</TS></li>
+            <li><TS>si el cliente y el taller lo firman, aplica también el acuerdo HETNA SafeDeal.</TS></li>
+          </ul>
+          <TS>HETNA SafeDeal es un acuerdo opcional por escrito entre cliente y taller (qué se fabrica, precio, plazos y entregables), que ambos firman dentro de HETNA con un código que llega por correo (HETNA Sign).</TS>
+        </li>
         <li>
           <strong><TS>Anticipos y pagos parciales.</TS></strong> <TS>Cada propuesta indica si pide anticipo y de qué porcentaje. Si el
           cliente paga a HETNA, HETNA retiene el anticipo y los pagos siguientes hasta que el trabajo termina; si paga directo
@@ -137,11 +156,15 @@ export default function Terminos() {
         <li><TS>Si en una solicitud de fabricación cliente y taller acuerdan el pago o la entrega fuera de la plataforma, el trato es directamente entre ellos: HETNA no retiene ese pago ni responde por pagos, entregas o calidad acordados por fuera. Sí recibe reportes de fraude o mala conducta, que pueden causar la suspensión de la cuenta y quedar en la reputación del taller.</TS></li>
       </ul>
 
+      <VolverIndice />
+
       <h2 id="t7" className="scroll-mt-24"><TS>7. Envíos</TS></h2>
       <p>
         <TS>Los envíos se realizan con Envíos HETNA mediante paqueterías externas. Los tiempos son estimados y pueden variar por
         causas ajenas a HETNA.</TS>
       </p>
+
+      <VolverIndice />
 
       <h2 id="t8" className="scroll-mt-24"><TS>8. Propiedad intelectual</TS></h2>
       <p>
@@ -152,11 +175,15 @@ export default function Terminos() {
         licencia que elige.</TS>
       </p>
 
+      <VolverIndice />
+
       <h2 id="t9" className="scroll-mt-24"><TS>9. Limitación de responsabilidad</TS></h2>
       <p>
         <TS>HETNA actúa como plataforma entre clientes y vendedores. Hacemos lo posible por verificar a los talleres y resolver
         problemas de compras hechas dentro de la plataforma, pero cada vendedor responde por sus productos y trabajos.</TS>
       </p>
+
+      <VolverIndice />
 
       <h2 id="t10" className="scroll-mt-24"><TS>10. Contacto y cambios</TS></h2>
       <p>
@@ -171,4 +198,15 @@ export default function Terminos() {
 // Título y descripción en el idioma de la página (src/i18n/servidor.ts)
 export async function generateMetadata() {
   return metaEnIdioma(metadataEs)
+}
+
+// Ronda 19 (Elena): regresar al índice sin deslizar toda la página.
+function VolverIndice() {
+  return (
+    <p className="not-prose mt-3 text-right">
+      <a href="#contenido" className="inline-flex min-h-[44px] items-center text-sm font-semibold text-[#B34D07] hover:underline">
+        <TS>↑ Volver al índice</TS>
+      </a>
+    </p>
+  )
 }

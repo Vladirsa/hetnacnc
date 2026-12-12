@@ -92,6 +92,7 @@ export const CartItems = ({
               currency_code={cart.currency_code}
               subtotal={subtotal}
               descarga={envioDelCarrito(grupo.items as any) === "descarga"}
+              servicio={envioDelCarrito(grupo.items as any) === "servicio"}
               ultimo={!umbral && !packsDelGrupo.length}
             />
             {packsDelGrupo.map(({ pack, cuentan }, i) => (

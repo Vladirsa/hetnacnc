@@ -218,9 +218,23 @@ export const PagarCompra = ({ cart, conPaypal = false, soloDigital = false, tall
     return () => window.removeEventListener("hetna:metodo-elegido", oir)
   }, [])
   const falta = d.falta.map((f) => (f.paso === "payment" && metodo && f.texto === "Elige tu forma de pago" ? { ...f, texto: "Preparando tu pago…" } : f))
+  // Ronda 19 (Sofía): «Preparando tu pago…» se quedaba sin avanzar. Si en 8 s
+  // no hay pago listo, se dice y se ofrece reintentar.
+  const esperandoPago = !!metodo && !d.previousStepsCompleted && d.falta.length === 1 && d.falta[0].paso === "payment"
+  const [atorado, setAtorado] = useState(false)
+  useEffect(() => {
+    setAtorado(false)
+    if (!esperandoPago) return
+    const t = setTimeout(() => setAtorado(true), 8000)
+    return () => clearTimeout(t)
+  }, [esperandoPago, metodo])
+  const reintentar = () => {
+    setAtorado(false)
+    window.dispatchEvent(new CustomEvent("hetna:reintentar-pago"))
+  }
   return (
     <div className="flex flex-col gap-4">
-      <section className="rounded-[16px] border border-[#E7E4DC] bg-white p-4 sm:p-5" aria-label="Pagar">
+      <section id="revisar-pedido" className="scroll-mt-4 rounded-[16px] border border-[#E7E4DC] bg-white p-4 sm:p-5" aria-label="Pagar">
         <div className="flex items-baseline justify-between">
           <span className="text-[16px] font-bold text-[#111]">{d.allSellersHaveShipping || soloDigital ? <T>Total a pagar</T> : <T>Subtotal (falta envío)</T>}</span>
           <span className="text-[24px] font-extrabold text-[#111]">{d.precio(cart?.total || 0)}</span>
@@ -228,6 +242,11 @@ export const PagarCompra = ({ cart, conPaypal = false, soloDigital = false, tall
         <div className="mt-3">
           {d.previousStepsCompleted ? (
             <PaymentButton cart={cart} data-testid="submit-order-button" />
+          ) : atorado ? (
+            <div className="rounded-[10px] border border-[#F2C9A8] bg-[#FFF6EC] px-3 py-2.5" role="alert">
+              <p className="text-[13px] font-semibold text-[#44433D]"><T>No pudimos preparar tu pago. Revisa tu conexión e inténtalo de nuevo.</T></p>
+              <button type="button" onClick={reintentar} className="mt-2 min-h-[44px] rounded-[10px] bg-[#C2560A] px-4 text-[14px] font-bold text-white"><T>Reintentar</T></button>
+            </div>
           ) : (
             // Se nombra lo que falta, no "completa los pasos"
             <div className="rounded-[10px] border border-[#E7E4DC] bg-[#FFFFFF] px-3 py-2.5">

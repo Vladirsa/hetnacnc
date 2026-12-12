@@ -176,7 +176,7 @@ export default function DisenarInicio() {
       >
         <div className="mx-auto max-w-[1240px]">
           <span className="inline-block rounded-full bg-[#F07A1A]/15 px-3 py-1 text-[12px] font-extrabold uppercase tracking-wide text-[#F59A4A]">
-            <TS>Gratis, sin cuenta · en tu navegador · listo para fabricar</TS>
+            <TS>Gratis · en tu navegador · listo para fabricar</TS>
           </span>
           <h1 className="m-0 mt-4 max-w-[880px] text-[34px] font-extrabold leading-[1.05] text-white lg:text-[54px]">
             <TS>Diseña en 3D y 2D para tu CNC, láser o impresora 3D</TS>

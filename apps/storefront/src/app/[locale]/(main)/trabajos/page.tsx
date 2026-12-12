@@ -73,7 +73,7 @@ export default async function TrabajosPage({
       <header className="mb-6 overflow-hidden rounded-3xl bg-[#142033] p-6 text-white sm:p-10">
         <p className="text-xs font-bold uppercase tracking-[.2em] text-[#F2A25F]"><TS>Licitación HETNA</TS></p>
         <h1 className="mt-1 max-w-3xl text-3xl font-extrabold leading-tight sm:text-4xl">
-          <TS>Trabajos de fabricación esperando taller</TS>
+          <TS>Licitaciones: trabajos esperando taller</TS>
         </h1>
         <p className="mt-2 max-w-2xl text-white/75">
           <TS>Clientes de todo México publican lo que necesitan fabricar y los talleres de la red mandan su precio y

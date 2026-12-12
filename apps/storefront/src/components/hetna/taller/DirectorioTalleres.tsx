@@ -228,7 +228,8 @@ export default function DirectorioTalleres({
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-3">
                   <h3 className="truncate text-base font-bold text-[#142033]">
-                  {t.nombre}
+                  {/* Ronda 19 (sofia): el nombre no abría el perfil */}
+                  <LocalizedClientLink href={`/talleres/${t.handle}`} className="hover:underline">{t.nombre}</LocalizedClientLink>
                   {t.verificado && <span className="ml-1 text-[#1E7B3A]" title="Taller verificado por HETNA" aria-label="Taller verificado">✓</span>}
                 </h3>
                   {t.perfil.calificacion !== undefined && t.perfil.calificacion !== null && (
