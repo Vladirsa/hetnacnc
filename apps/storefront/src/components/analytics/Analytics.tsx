@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Script from 'next/script';
 
 import { EVENTO_CONSENTIMIENTO, permiteRastreo, senalNoRastrear } from '@/lib/hetna/consentimiento';
-import { escucharClicsMedidos } from '@/lib/analytics/events';
+import { enviarAltaCuandoSePueda, escucharClicsMedidos, guardarAltaCliente } from '@/lib/analytics/events';
 
 // Google Analytics usa el Modo de consentimiento v2 de Google: el gtag carga
 // siempre, pero arranca con todo "denied" (sin cookies ni identificadores);
@@ -64,6 +64,21 @@ export function Analytics() {
 
   // Clics del menú y de tarjetas marcados con data-evento
   useEffect(() => escucharClicsMedidos(), []);
+
+  // Registro de cliente pendiente: de la página anterior (sessionStorage) o del
+  // regreso de Google/Facebook (cookie hetna_alta de 5 minutos). Se manda una vez.
+  useEffect(() => {
+    try {
+      const m = document.cookie.match(/(?:^|;\s*)hetna_alta=([a-z0-9]{1,20})/i);
+      if (m) {
+        guardarAltaCliente(m[1]);
+        document.cookie = 'hetna_alta=; Max-Age=0; Path=/; SameSite=Lax';
+      }
+    } catch {
+      // nada
+    }
+    return enviarAltaCuandoSePueda(permiteRastreo);
+  }, [permitido]);
 
   useEffect(() => {
     setNoRastrear(senalNoRastrear());

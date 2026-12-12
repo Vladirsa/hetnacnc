@@ -33,15 +33,22 @@ const ENCABEZADO_IG = new RegExp(
 )
 // «cuenta Verified Options Nombre N posts N followers N following bio»
 const ENCABEZADO_IG2 = new RegExp(String.raw`^.*?${N}posts\s+${N}followers\s+${N}following\s+`, "is")
-// Resto de un encabezado cortado al final («… 606 Followers, 138 Follow»)
-// (Instagram escribe «Followers» con mayúscula; el «537 followers» de Facebook no es cola)
-const COLA_IG = new RegExp(String.raw`"?\s*${N}(?:Followers|Following|seguidores|seguidos)\b.*$`, "s")
+// Resto de un encabezado cortado al final («… 606 Followers, 138 Follow»): sólo
+// DESPUÉS de texto (al inicio es el encabezado mismo, ver INICIO_IG). Instagram
+// escribe «Followers» con mayúscula; el «537 followers» de Facebook no es cola.
+const COLA_IG = new RegExp(String.raw`(?<=\S)"?\s*${N}(?:Followers|Following|seguidores|seguidos)\b.*$`, "s")
+// Encabezado cortado antes de «on Instagram:»: se quitan sólo los contadores y
+// queda «Nombre | descripción»
+const INICIO_IG = new RegExp(
+  String.raw`^(?:${N}(?:Followers|followers|seguidores),?\s*)?(?:${N}(?:Following|following|seguidos|siguiendo),?\s*)?${N}(?:Posts|posts|publicaciones)\s*[-–]\s*`
+)
 
 function sinEncabezadoRedSocial(s: string): string {
   return (
     s
       .replace(ENCABEZADO_IG, " ")
       .replace(ENCABEZADO_IG2, "")
+      .replace(INICIO_IG, "")
       .replace(COLA_IG, "")
       // Facebook: fecha de la publicación al inicio («Oct 26, 2020 · »)
       .replace(/^[A-Z][a-z]{2}\s+\d{1,2},\s+\d{4}\s+·\s+/, "")
@@ -67,10 +74,13 @@ export function sinContacto(s: string): string {
       .replace(/[\w.+-]*@[\w.-]*/g, " ")
       .replace(/(?:^|\s)#[\p{L}\d_]+/gu, " ")
       .replace(/\bhttps?:\/\/\S+|\bwww\.\S+/gi, " ")
+      // «Facebook: cuenta», «IG: cuenta» y el «Log into Facebook…» que deja la búsqueda
+      .replace(/\b(?:facebook|instagram|tiktok|fb|ig)\s*:\s*\S+/gi, " ")
+      .replace(/\bLog into Fac\w*.*$/s, " ")
       // Teléfonos: 8 o más dígitos con espacios, guiones, puntos o paréntesis, con o sin +52
       .replace(/\+?\(?\d[\d\s().-]{6,}\d/g, (m) => (m.replace(/\D/g, "").length >= 8 ? " " : m))
       // Lo que queda de «WhatsApp:», «Tel.», «Cotiza al», «📞» sin número
-      .replace(/(?:\b(?:whats\s?app|wa|tel(?:éfono|efono)?|cel(?:ular)?|llámanos|llamanos|contacto|correo|e-?mail)\b\.?\s*:?\s*|📞|📲|☎️?|📧)(?=\s|$|[.,;|·])/gi, " ")
+      .replace(/(?:\b(?:whats\s?app|whats|wa|tel(?:éfono|efono)?|cel(?:ular)?|llámanos|llamanos|contacto|correo|e-?mail)\b\.?\s*:?\s*|📞|📲|☎️?|📧)(?=\s|$|[.,;|·])/gi, " ")
       // Lo que queda de «Contáctanos al …», «Cotiza 📞 …», «DUDAS: …» sin el dato
       .replace(/(?:\b(?:cotiza(?:ción|cion)?|información|informacion|informes|contáctanos|contactanos|llámanos|llamanos|escríbenos|escribenos)(?:\s+y\s+cotizaci[oó]n)?(?:\s+(?:al|por))?)\s*[\p{Extended_Pictographic}\uFE0F\s]*(?=[.,;|·/]|$)/giu, " ")
       .replace(/(?:^|\s)[\p{Lu}]{3,}\s*:\s*(?=\/\/|[|·]|$)/gu, " ")
@@ -86,6 +96,7 @@ export function limpiarServicios(crudo?: string): string {
   if (/^(n\/?a|na|none|null|-)$/i.test(s)) return ""
   s = sinContacto(sinEncabezadoRedSocial(s))
   return s
+    .replace(/\(\s*\)/g, " ")
     .replace(/\s*([.,;:])(?:\s*[.,;:])+/g, "$1")
     .replace(/\s+([.,;:])/g, "$1")
     .replace(/\s+/g, " ")

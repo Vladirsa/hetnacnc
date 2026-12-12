@@ -1,5 +1,7 @@
 'use client';
 
+import { tipoPagina } from './tipo-pagina';
+
 // Puente delgado hacia GA4 (gtag) y Meta Pixel (fbq). Ambos scripts se inyectan
 // en components/analytics/Analytics.tsx solo si sus variables de entorno están
 // configuradas; si no existen en window, estas funciones no hacen nada.
@@ -80,7 +82,9 @@ export function trackLeadCotizador(boton: string) {
 // todavía. El servidor manda el mismo evento por la API de conversiones con el
 // mismo event_id (lib/analytics/meta-lead.ts).
 export function trackSolicitudFabricacion(folio: string, servicio?: string) {
-  gtagEvent('generate_lead', { lead_source: 'solicitud', servicio: servicio || '' });
+  // pagina: desde qué tipo de página llegó (directorio, perfil, estado, herramienta…)
+  const pagina = typeof window !== 'undefined' ? tipoPagina(window.location.pathname) : 'otra';
+  gtagEvent('generate_lead', { lead_source: 'solicitud', servicio: servicio || '', pagina });
   fbqEvent('Lead', { content_name: 'Solicitud de fabricación', content_category: servicio || '' }, folio ? `sol_${folio}` : undefined);
 }
 
@@ -98,6 +102,50 @@ export function trackEstimadoVisto(servicio: string, conArchivo: boolean) {
 }
 
 // Un taller se registró en /talleres/unete: la conversión de la campaña de talleres
+// Registro de CLIENTE (dic 2026): sólo cuando la cuenta nace (lib/data/customer.ts
+// asegurarCliente → alta), con correo, liga de activación o red social; entrar con
+// una cuenta que ya existía o la trampa para robots no cuentan. Casi siempre la
+// página cambia justo después (a /user o de regreso de Google) y gtag.js todavía
+// no carga: el evento se guarda en sessionStorage y lo manda la siguiente página
+// (components/analytics/Analytics.tsx → enviarAltaCuandoSePueda).
+const CLAVE_ALTA = 'hetna-alta-cliente';
+
+export function guardarAltaCliente(metodo: string) {
+  try {
+    sessionStorage.setItem(CLAVE_ALTA, metodo.replace(/[^a-z0-9_]/gi, '').slice(0, 20) || 'correo');
+  } catch {
+    // Sin sessionStorage (modo privado estricto): no se mide, el registro sigue
+  }
+}
+
+/**
+ * Manda el registro pendiente una sola vez, cuando gtag ya está listo (el
+ * script de Analytics.tsx carga después de que la página es interactiva) y hay
+ * permiso de medición. La marca se borra sólo al mandarlo: si todavía no hay
+ * gtag o permiso, se reintenta cada medio segundo hasta 30 s, y si no, queda
+ * para la siguiente página de la misma pestaña.
+ */
+export function enviarAltaCuandoSePueda(permitido: () => boolean): () => void {
+  let intentos = 0;
+  const intentar = (): boolean => {
+    try {
+      const metodo = sessionStorage.getItem(CLAVE_ALTA);
+      if (!metodo) return true;
+      if (!permitido() || typeof window.gtag !== 'function') return false;
+      sessionStorage.removeItem(CLAVE_ALTA);
+      gtagEvent('sign_up', { method: metodo, tipo_cuenta: 'cliente' });
+      return true;
+    } catch {
+      return true; // la medición nunca rompe la página
+    }
+  };
+  if (typeof window === 'undefined' || intentar()) return () => undefined;
+  const t = window.setInterval(() => {
+    if (intentar() || ++intentos >= 60) window.clearInterval(t);
+  }, 500);
+  return () => window.clearInterval(t);
+}
+
 export function trackRegistroTaller(eventId: string, servicios: string[]) {
   gtagEvent('sign_up', { method: 'registro_taller', servicios: servicios.join(',') });
   fbqEvent('CompleteRegistration', { content_name: 'Registro de taller', status: true }, eventId);
