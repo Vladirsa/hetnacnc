@@ -59,6 +59,10 @@ export const ProductDetails = async ({ product, locale, offers = [], vistas = 0,
   const universal = {
     tipo: tipoProd,
     ...TIPOS_PRODUCTO[tipoProd],
+    // Ronda 21 (Mariana): un adorno de corte láser decía «Corte CNC».
+    ...(tipoProd === "corte" && /l[aá]ser/i.test([product.title, ...((product as { categories?: { name?: string | null; handle?: string | null }[] | null }).categories || []).flatMap((c) => [c.name, c.handle])].filter(Boolean).join(" "))
+      ? { etiqueta: "Corte láser" }
+      : {}),
     // Los paquetes de créditos no son un archivo (ronda 15)
     ...(["true", true].includes((product.metadata as Record<string, unknown> | null)?.producto_creditos_3d as never)
       ? { etiqueta: "Créditos para tu cuenta", icono: "🪙" }

@@ -217,7 +217,11 @@ export const PagarCompra = ({ cart, conPaypal = false, soloDigital = false, tall
     window.addEventListener("hetna:metodo-elegido", oir)
     return () => window.removeEventListener("hetna:metodo-elegido", oir)
   }, [])
-  const falta = d.falta.map((f) => (f.paso === "payment" && metodo && f.texto === "Elige tu forma de pago" ? { ...f, texto: "Preparando tu pago…" } : f))
+  // Ronda 21 (Diego): en /us sin opción de envío a EUA, «Preparando tu pago…»
+  // no puede avanzar; primero se dice que falta el envío.
+  const faltaEnvio = d.falta.some((f) => f.paso === "delivery")
+  const envioEua = faltaEnvio && cart?.shipping_address?.country_code?.toLowerCase() === "us"
+  const falta = d.falta.map((f) => (f.paso === "payment" && metodo && !faltaEnvio && f.texto === "Elige tu forma de pago" ? { ...f, texto: "Preparando tu pago…" } : f))
   // Ronda 19 (Sofía): «Preparando tu pago…» se quedaba sin avanzar. Si en 8 s
   // no hay pago listo, se dice y se ofrece reintentar.
   const esperandoPago = !!metodo && !d.previousStepsCompleted && d.falta.length === 1 && d.falta[0].paso === "payment"
@@ -242,6 +246,11 @@ export const PagarCompra = ({ cart, conPaypal = false, soloDigital = false, tall
         <div className="mt-3">
           {d.previousStepsCompleted ? (
             <PaymentButton cart={cart} data-testid="submit-order-button" />
+          ) : envioEua ? (
+            <div className="rounded-[10px] border border-[#F2C9A8] bg-[#FFF6EC] px-3 py-2.5" role="status">
+              <p className="text-[13px] font-semibold text-[#44433D]"><T>El envío a Estados Unidos se cotiza por pedido y todavía no se puede pagar aquí. Escríbenos y te mandamos el costo de envío.</T></p>
+              <LocalizedClientLink href="/contacto" className="mt-2 inline-flex min-h-[44px] items-center rounded-[10px] bg-[#C2560A] px-4 text-[14px] font-bold text-white"><T>Pedir el costo de envío</T></LocalizedClientLink>
+            </div>
           ) : atorado ? (
             <div className="rounded-[10px] border border-[#F2C9A8] bg-[#FFF6EC] px-3 py-2.5" role="alert">
               <p className="text-[13px] font-semibold text-[#44433D]"><T>No pudimos preparar tu pago. Revisa tu conexión e inténtalo de nuevo.</T></p>
@@ -288,7 +297,7 @@ export const CuponCompra = ({ cart }: { cart: any }) => <PromoCode cart={cart} /
 
 const Fila = ({ termino, children }: { termino: React.ReactNode; children: React.ReactNode }) => (
   <div className="flex items-baseline justify-between gap-3">
-    <dt className="text-[#44433D]">{termino}</dt>
+    <dt className="text-[#44433D]">{typeof termino === "string" ? <T>{termino}</T> : termino}</dt>
     <dd className="text-right">{children}</dd>
   </div>
 )

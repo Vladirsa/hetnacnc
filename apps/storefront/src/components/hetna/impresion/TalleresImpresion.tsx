@@ -226,8 +226,9 @@ export function TalleresImpresion({ datos, locale }: { datos: DatosImpresion; lo
   const hayUbicaciones = datos.ofertas.some((o) => o.taller.estado)
   const info = datos.materiales.find((m) => m.material === material)
 
+  // Ronda 21 (Beto): el título quedaba bajo el encabezado fijo y se veía el combo de arriba.
   return (
-    <section id="talleres-impresion" className="flex scroll-mt-24 flex-col gap-3 rounded-[14px] border border-[#E7E4DC] bg-[#FBFAF7] p-4" data-testid="talleres-impresion">
+    <section id="talleres-impresion" className="flex scroll-mt-36 flex-col gap-3 rounded-[14px] border border-[#E7E4DC] bg-[#FBFAF7] p-4" data-testid="talleres-impresion">
       <div>
         <h2 className="m-0 text-[17px] font-bold text-[#142033]"><T>Talleres que te lo imprimen</T></h2>
         <p className="m-0 mt-0.5 text-[13px] text-[#6B6A63]"><T>Compara material, precio final, días y envío. Pagas dentro de HETNA.</T></p>

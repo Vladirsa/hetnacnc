@@ -34,7 +34,7 @@ export const CartItemsHeader = ({
         className="flex min-w-0 items-center gap-2.5"
       >
         <SellerAvatar photo={seller.photo} size={28} alt={seller.name} />
-        <span className="truncate text-[14px] font-bold text-[#1B1B18] hover:text-[#B34D07]">
+        <span className="line-clamp-2 break-words text-[14px] font-bold text-[#1B1B18] hover:text-[#B34D07]">
           {seller.name}
         </span>
       </LocalizedClientLink>

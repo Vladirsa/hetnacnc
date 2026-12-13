@@ -129,7 +129,7 @@ export const CartItemsProducts = ({
                   className="min-w-0"
                 >
                   <h3
-                    className="line-clamp-2 text-[14px] font-medium leading-snug text-[#1B1B18] hover:text-[#B34D07] sm:text-[15px]"
+                    className="line-clamp-3 break-words text-[14px] font-medium leading-snug text-[#1B1B18] hover:text-[#B34D07] sm:text-[15px]"
                     data-testid="cart-item-title"
                   >
                     {product.product_title}

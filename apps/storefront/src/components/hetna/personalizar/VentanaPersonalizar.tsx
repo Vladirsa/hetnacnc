@@ -198,7 +198,11 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto, ad
               type="button"
               onClick={() => {
                 const campo = document.querySelector<HTMLElement>(`[data-campo="${config.campos.find((x) => x.tipo === "texto")?.id}"] :is(input, textarea)`)
-                campo?.scrollIntoView({ behavior: "smooth", block: "center" })
+                // Ronda 21 (Ana): con block «center» el campo quedaba bajo la vista
+                // previa fija. Se deja debajo de ella, midiendo su alto.
+                const fija = caja.current?.querySelector<HTMLElement>(".sticky")
+                if (campo) campo.style.scrollMarginTop = `${(fija?.offsetHeight || 0) + 24}px`
+                campo?.scrollIntoView({ behavior: "smooth", block: "start" })
                 campo?.focus({ preventScroll: true })
               }}
               className="mb-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[10px] border border-[#C2560A] bg-[#FFF3EC] px-3 text-[14.5px] font-semibold text-[#9A3F06]"

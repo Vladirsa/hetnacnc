@@ -272,7 +272,7 @@ const ShippingAddress = ({
           <Input label="Empresa (opcional)" name="shipping_address.company" autoComplete="organization"
             value={formData["shipping_address.company"]} onChange={handleChange} data-testid="shipping-company-input" />
         ) : (
-          <button type="button" className="self-center text-left text-[13px] font-medium text-[#C2560A] underline sm:col-span-2" onClick={() => setConEmpresa(true)}>
+          <button type="button" className="min-h-[44px] self-center text-left text-[13px] font-medium text-[#C2560A] underline sm:col-span-2" onClick={() => setConEmpresa(true)}>
             + Enviar a una empresa
           </button>
         )}

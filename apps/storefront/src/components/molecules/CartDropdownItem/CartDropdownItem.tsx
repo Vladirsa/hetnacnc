@@ -53,7 +53,7 @@ export const CartDropdownItem = ({
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
           <LocalizedClientLink href={`/products/${item.product_handle}`} className="min-w-0">
-            <h4 className="line-clamp-2 text-[13px] font-medium leading-snug text-[#1B1B18] hover:text-[#B34D07]">
+            <h4 className="line-clamp-3 break-words text-[13px] font-medium leading-snug text-[#1B1B18] hover:text-[#B34D07]">
               {item.product_title}
             </h4>
           </LocalizedClientLink>
