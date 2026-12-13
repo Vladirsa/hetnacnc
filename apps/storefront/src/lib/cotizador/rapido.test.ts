@@ -62,3 +62,37 @@ describe("revisarArchivo", () => {
 test("textoSolicitud", () => {
   expect(textoSolicitud({ cantidad: 10, plazo: "Este mes", archivo: "a.dxf", medidas: "300 × 200 mm" })).toBe("Pieza del archivo a.dxf\nCantidad: 10 pieza(s)\nPara: este mes\nMedidas del archivo: 300 × 200 mm")
 })
+
+// ── Tarifas 3D (maquinado, torno, impresión) ────────────────────────────────
+const geo3d = (largo = 100, ancho = 50, alto = 20, volumen_cm3 = 40): GeoCad => ({ tipo: "3d", largo, ancho, alto, corte_mm: 0, contornos: 0, perforaciones: 0, volumen_cm3, trazos: [], avisos: [] })
+
+describe("precioTaller con piezas 3D", () => {
+  test("impresión 3D: volumen × $/cm³ por la cantidad, con mínimo", () => {
+    const x = t("a", { tarifas: { "Impresión 3D": { m2: 0, cm3: 5, minimo: 150 } } })
+    expect(precioTaller(x, geo3d(), 1)).toEqual({ precio: 200, proceso: "Impresión 3D" }) // 40 × 5
+    expect(precioTaller(x, geo3d(100, 50, 20, 10), 1)!.precio).toBe(150) // 50 < mínimo
+    expect(precioTaller(x, geo3d(), 10)!.precio).toBe(2000)
+  })
+  test("impresión 3D por gramo usa la densidad del PLA", () => {
+    const x = t("a", { tarifas: { "Impresión 3D": { m2: 0, gramo: 2, minimo: 0 } } })
+    // 40 cm³ × 1.24 g/cm³ × $2 = 99.2 → 100
+    expect(precioTaller(x, geo3d(), 1)!.precio).toBe(100)
+  })
+  test("maquinado: minutos de referencia × $/hora + preparación", () => {
+    const x = t("a", { tarifas: { "Maquinado CNC": { m2: 0, hora: 600, preparacion: 500, minimo: 0 } } })
+    // bloque 100 cm³; minutos = 100 × (0.3/40 + 0.6/20) / 2 = 1.875 → $18.75 + 500
+    expect(precioTaller(x, geo3d(), 1)!.precio).toBe(520)
+    expect(precioTaller(x, geo3d(), 1, undefined, "acero")!.precio).toBeGreaterThan(520)
+  })
+  test("las tarifas de corte no aplican a piezas 3D ni las 3D a piezas planas", () => {
+    const corte = t("a", { tarifas: { "Corte láser": { m2: 1000, minimo: 0 } } })
+    expect(precioTaller(corte, geo3d(), 1)).toBeNull()
+    const torno = t("b", { tarifas: { "Torno CNC": { m2: 0, hora: 500, minimo: 300 } } })
+    expect(precioTaller(torno, geo2d(), 1)).toBeNull()
+    expect(precioTaller(torno, geo3d(), 1)!.proceso).toBe("Torno CNC")
+  })
+  test("sin $/hora ni $/cm³ no hay precio propio", () => {
+    const x = t("a", { tarifas: { "Maquinado CNC": { m2: 0, preparacion: 500, minimo: 1000 } } })
+    expect(precioTaller(x, geo3d(), 1)).toBeNull()
+  })
+})

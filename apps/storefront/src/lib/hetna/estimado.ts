@@ -9,15 +9,26 @@
 import { leerDXF, leerSVG, medidas } from "@/lib/generador/vectores"
 
 export type Tarifa = {
-  m2: number // $ por m² de material (pieza + desperdicio)
+  m2: number // $ por m² de material (pieza + desperdicio); 0 en procesos 3D
   metro?: number // $ por metro de corte (opcional)
   minimo: number // pedido mínimo en $
+  // Maquinado CNC y torno (dic 2026): $ por hora de máquina y preparación por lote
+  hora?: number
+  preparacion?: number
+  // Impresión 3D: $ por cm³ de pieza o $ por gramo (uno de los dos)
+  cm3?: number
+  gramo?: number
 }
 
 // Clave: el proceso tal cual aparece en SERVICIOS_SOLICITUD ("Corte láser"…)
 export type Tarifas = Record<string, Tarifa>
 
 export const PROCESOS_TARIFA = ["Corte láser", "Corte CNC", "Corte plasma"] as const
+// Procesos de pieza 3D: se estiman con el volumen del archivo (STL, OBJ, STEP)
+export const PROCESOS_TARIFA_3D = ["Maquinado CNC", "Torno CNC", "Impresión 3D"] as const
+
+/** ¿La tarifa sirve para piezas planas (corte)? */
+export const esTarifa2D = (t: Tarifa) => t.m2 > 0 || (t.metro || 0) > 0
 
 export type MedidaPieza = { ancho: number; alto: number; largo: number } // mm
 
@@ -35,7 +46,20 @@ export const leerTarifas = (v: unknown): Tarifas => {
     const m2 = num(o.m2)
     const metro = num(o.metro)
     const minimo = num(o.minimo)
-    if (m2 > 0 || metro > 0) out[k] = { m2, metro: metro || undefined, minimo }
+    const hora = num(o.hora)
+    const preparacion = num(o.preparacion)
+    const cm3 = num(o.cm3)
+    const gramo = num(o.gramo)
+    if (m2 > 0 || metro > 0 || hora > 0 || cm3 > 0 || gramo > 0)
+      out[k] = {
+        m2,
+        metro: metro || undefined,
+        minimo,
+        ...(hora > 0 ? { hora } : {}),
+        ...(preparacion > 0 ? { preparacion } : {}),
+        ...(cm3 > 0 ? { cm3 } : {}),
+        ...(gramo > 0 ? { gramo } : {}),
+      }
   }
   return out
 }
@@ -60,6 +84,7 @@ export async function medirArchivo(f: File): Promise<MedidaPieza | null> {
 
 // Estimado en pesos para `cantidad` piezas, redondeado a decenas.
 export function estimar(t: Tarifa, m: MedidaPieza, cantidad: number): number {
+  if (!esTarifa2D(t)) return 0
   const area = (m.ancho * m.alto) / 1e6 // m²
   const largo = m.largo / 1000 // m
   const porPieza = area * t.m2 + largo * (t.metro || 0)
@@ -79,3 +104,26 @@ export const leerCantidad = (s: string) => {
 }
 
 export const pesos = (n: number) => n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 })
+
+// ── Piezas 3D (dic 2026) ────────────────────────────────────────────────────
+// Densidad del PLA, el filamento más común (dato físico, no precio)
+export const DENSIDAD_PLA = 1.24 // g/cm³
+
+/** Impresión 3D: volumen × $/cm³ (o gramos × $/g), por la cantidad; nunca
+ *  menor al mínimo. 0 si el taller no declaró $/cm³ ni $/g. */
+export function estimarImpresion(t: Tarifa, volumenCm3: number, cantidad: number): number {
+  if (!(volumenCm3 > 0)) return 0
+  const porPieza = (t.cm3 || 0) > 0 ? volumenCm3 * t.cm3! : (t.gramo || 0) > 0 ? volumenCm3 * DENSIDAD_PLA * t.gramo! : 0
+  if (!(porPieza > 0)) return 0
+  const total = Math.max(t.minimo, porPieza * Math.max(1, cantidad))
+  return Math.round(total / 10) * 10
+}
+
+/** Maquinado o torno: minutos de máquina por pieza (estimados con la referencia
+ *  de HETNA) × $/hora del taller, más la preparación por lote; nunca menor al
+ *  mínimo. 0 si el taller no declaró $/hora. */
+export function estimarPorHora(t: Tarifa, minutosPorPieza: number, cantidad: number): number {
+  if (!((t.hora || 0) > 0) || !(minutosPorPieza > 0)) return 0
+  const total = Math.max(t.minimo, (minutosPorPieza / 60) * t.hora! * Math.max(1, cantidad) + (t.preparacion || 0))
+  return Math.round(total / 10) * 10
+}

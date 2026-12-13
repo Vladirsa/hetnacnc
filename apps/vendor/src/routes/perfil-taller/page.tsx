@@ -106,6 +106,13 @@ const ACABADOS = [
 // que en SERVICIOS). El cliente ve "~$X" junto al taller antes de pedir.
 const PROCESOS_TARIFA = ["Corte láser", "Corte CNC", "Corte plasma"]
 const TARIFA_VACIA = { m2: "", metro: "", minimo: "" }
+// Piezas 3D (dic 2026): el cotizador rápido estima con el volumen del archivo
+const PROCESOS_TARIFA_3D = [
+  { k: "Maquinado CNC", campos: [["hora", "$ por hora de máquina", "Ej. 650"], ["preparacion", "Preparación por lote $", "Ej. 800"], ["minimo", "Pedido mínimo $", "Ej. 1500"]] },
+  { k: "Torno CNC", campos: [["hora", "$ por hora de máquina", "Ej. 550"], ["preparacion", "Preparación por lote $", "Ej. 600"], ["minimo", "Pedido mínimo $", "Ej. 1000"]] },
+  { k: "Impresión 3D", campos: [["cm3", "$ por cm³ de pieza", "Ej. 6"], ["gramo", "o $ por gramo", "Ej. 4"], ["minimo", "Pedido mínimo $", "Ej. 150"]] },
+]
+const CAMPOS_3D = ["hora", "preparacion", "cm3", "gramo", "minimo"]
 
 // Ficha técnica (1 dic 2026): mismas listas que apps/storefront/src/lib/hetna/taller-tecnico.ts
 const VOLUMENES = [
@@ -328,7 +335,12 @@ export default function PerfilTallerPage() {
             PROCESOS_TARIFA.map((k) => {
               const t = (p.tarifas && p.tarifas[k]) || {}
               return [k, { m2: t.m2 ? String(t.m2) : "", metro: t.metro ? String(t.metro) : "", minimo: t.minimo ? String(t.minimo) : "" }]
-            })
+            }).concat(
+              PROCESOS_TARIFA_3D.map(({ k }) => {
+                const t = (p.tarifas && p.tarifas[k]) || {}
+                return [k, Object.fromEntries(CAMPOS_3D.map((c) => [c, t[c] ? String(t[c]) : ""]))]
+              })
+            )
           ),
         })
       })
@@ -408,7 +420,15 @@ export default function PerfilTallerPage() {
           const n = (v) => Math.max(0, Number(String(v).replace(/[^\d.]/g, "")) || 0)
           const m2 = n(t.m2), metro = n(t.metro), minimo = n(t.minimo)
           return m2 > 0 || metro > 0 ? [[k, { m2, metro: metro || undefined, minimo }]] : []
-        })
+        }).concat(
+          PROCESOS_TARIFA_3D.flatMap(({ k }) => {
+            const t = f.tarifas[k] || {}
+            const n = (v) => Math.max(0, Number(String(v ?? "").replace(/[^\d.]/g, "")) || 0)
+            const v = Object.fromEntries(CAMPOS_3D.map((c) => [c, n(t[c])]))
+            if (!(v.hora > 0 || v.cm3 > 0 || v.gramo > 0)) return []
+            return [[k, { m2: 0, minimo: v.minimo, ...Object.fromEntries(CAMPOS_3D.filter((c) => c !== "minimo" && v[c] > 0).map((c) => [c, v[c]])) }]]
+          })
+        )
       ),
     }
     try {
@@ -769,6 +789,32 @@ export default function PerfilTallerPage() {
         </div>
         <p style={S.hint}>
           <T>Estimado = (área de la pieza × $/m²) + (metros de corte × $/m), por la cantidad; nunca menor al pedido mínimo. Incluye material si lo pones tú.</T>
+        </p>
+        <h3 style={{ fontSize: 14, fontWeight: 600, margin: "18px 0 6px" }}><T>Piezas 3D: maquinado, torno e impresión 3D</T></h3>
+        <p style={{ ...S.hint, marginTop: 0, marginBottom: 12 }}>
+          <T>Cuando el cliente sube un STL, OBJ o STEP, el cotizador rápido mide la pieza y calcula con estas tarifas. Deja en blanco lo que no haces.</T>
+        </p>
+        <div style={{ display: "grid", gap: 12 }}>
+          {PROCESOS_TARIFA_3D.map(({ k, campos }) => {
+            const t = f.tarifas[k] || {}
+            const pon = (campo) => (e) => setF((x) => ({ ...x, tarifas: { ...x.tarifas, [k]: { ...(x.tarifas[k] || {}), [campo]: e.target.value } } }))
+            return (
+              <div key={k}>
+                <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 4 }}><T>{k}</T></div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8 }}>
+                  {campos.map(([c, etiqueta, ej]) => (
+                    <label key={c} style={{ fontSize: 12, color: "#6B675C" }}>
+                      <T>{etiqueta}</T>
+                      <input style={S.input} inputMode="decimal" placeholder={traducir(ej)} value={t[c] ?? ""} onChange={pon(c)} />
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+        <p style={S.hint}>
+          <T>Maquinado y torno: tiempo de máquina estimado por HETNA según el tamaño de la pieza × tu $/hora, por la cantidad, más la preparación; pon un $/hora que ya incluya tu material promedio. Impresión 3D: volumen de la pieza × $/cm³ (o gramos de PLA × $/g). Nunca menor al pedido mínimo.</T>
         </p>
       </section>
 
