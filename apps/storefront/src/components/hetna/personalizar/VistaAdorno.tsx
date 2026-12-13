@@ -43,7 +43,7 @@ export function VistaAdorno({ r, ancho }: { r: Respuestas; ancho: number }) {
   }, [fuente, nombre, marco, adorno, ancho])
   return (
     <div className="sticky -top-4 z-10 -mx-5 -mt-4 mb-4 border-b border-[#E7E4DC] bg-white px-5 pb-3 pt-4">
-      <div className="relative flex h-[200px] items-center justify-center overflow-hidden rounded-[12px] border border-[#E7E4DC] bg-[#F4F2EC] sm:h-[240px]" data-testid="vista-adorno">
+      <div className="relative flex h-[200px] items-center justify-center overflow-hidden rounded-[12px] border border-[#E7E4DC] bg-[#FFFFFF] sm:h-[240px]" data-testid="vista-adorno">
         {letraRara ? (
           <span className="px-4 text-center text-[13px] text-[#9B3225]"><T>Esta letra ya no está disponible para el adorno: elige otra.</T></span>
         ) : d && d !== "error" ? (

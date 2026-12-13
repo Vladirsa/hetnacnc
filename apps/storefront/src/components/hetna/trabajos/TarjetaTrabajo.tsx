@@ -23,7 +23,7 @@ export function TarjetaTrabajo({ trabajo: t }: { trabajo: TrabajoPublico }) {
             <T>{dias === 0 ? "Cierra hoy" : dias === 1 ? "Cierra mañana" : `${dias} días para cotizar`}</T>
           </span>
         ) : (
-          <span className="rounded-full bg-[#F3F1EA] px-2 py-0.5 font-bold text-[#6B675C]">
+          <span className="rounded-full bg-[#FFFFFF] px-2 py-0.5 font-bold text-[#6B675C]">
             <T>{t.estado === "asignada" ? "El cliente ya eligió taller" : "Ya no recibe propuestas"}</T>
           </span>
         )}

@@ -84,7 +84,7 @@ export default async function ImportacionPage() {
                   <p className="font-bold text-[#142033]"><TS>{e.empresa}</TS></p>
                   <p className="mt-0.5 text-xs text-[#6B675C]">
                     <TS>{e.ciudad ? `${e.ciudad} · ` : ""}</TS>
-                    <span className="rounded-full bg-[#F1F0EC] px-2 py-0.5"><TS>Perfil no reclamado</TS></span>
+                    <span className="rounded-full bg-[#FFFFFF] px-2 py-0.5"><TS>Perfil no reclamado</TS></span>
                   </p>
                   {e.servicios && <p className="mt-2 line-clamp-3 text-sm text-[#40403A]"><TS>{e.servicios}</TS></p>}
                   <div className="mt-1 text-[11px]">
@@ -104,7 +104,7 @@ export default async function ImportacionPage() {
                   <p className="font-bold text-[#142033]"><TS>{e.empresa}</TS></p>
                   <p className="mt-0.5 text-xs text-[#6B675C]">
                     <TS>{e.ciudad ? `${e.ciudad} · ` : ""}</TS>
-                    <span className="rounded-full bg-[#F1F0EC] px-2 py-0.5"><TS>Perfil no reclamado</TS></span>
+                    <span className="rounded-full bg-[#FFFFFF] px-2 py-0.5"><TS>Perfil no reclamado</TS></span>
                   </p>
                   {e.servicios && <p className="mt-2 line-clamp-3 text-sm text-[#40403A]"><TS>{e.servicios}</TS></p>}
                   <div className="mt-1 text-[11px]">

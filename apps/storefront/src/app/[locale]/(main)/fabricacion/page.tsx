@@ -490,7 +490,7 @@ export default async function FabricacionPage() {
 
       <div className="mt-6 overflow-x-auto rounded-2xl border border-[#E7E4DC] bg-white">
         <table className="w-full min-w-[640px] text-left text-sm">
-          <thead className="bg-[#F3F1EA] text-[#142033]">
+          <thead className="bg-[#FFFFFF] text-[#142033]">
             <tr>
               <th className="px-4 py-3 font-bold"><TS>Proceso</TS></th>
               <th className="px-4 py-3 font-bold"><TS>Tamaño máximo típico</TS></th>
@@ -519,7 +519,7 @@ export default async function FabricacionPage() {
           <p className="font-extrabold text-[#142033]"><TS>Acabados</TS></p>
           <div className="mt-3 flex flex-wrap gap-2">
             {ACABADOS_TEXTO.map((a) => (
-              <span key={a} className="rounded-full bg-[#F3F1EA] px-3 py-1.5 text-sm text-[#2B2A26]"><TS>{a}</TS></span>
+              <span key={a} className="rounded-full bg-[#FFFFFF] px-3 py-1.5 text-sm text-[#2B2A26]"><TS>{a}</TS></span>
             ))}
           </div>
           <p className="mt-3 text-sm text-[#6B675C]"><TS>Producción por volumen: desde una pieza hasta pedidos recurrentes cada mes.</TS></p>
@@ -573,7 +573,7 @@ export default async function FabricacionPage() {
                     href={`/talleres/${f.taller.handle}`}
                     className="group block overflow-hidden rounded-2xl border border-[#E7E4DC] bg-white"
                   >
-                    <span className="block aspect-square overflow-hidden bg-[#F3F1EA]">
+                    <span className="block aspect-square overflow-hidden bg-[#FFFFFF]">
                       <Image
                         src={f.url}
                         alt={`Trabajo de ${f.taller.nombre}`}

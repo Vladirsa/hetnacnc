@@ -41,7 +41,7 @@ export function PasosCompraCliente({ direccion: dirServidor, envio, pago: pagoSe
               <a href={p.ancla} className="flex shrink-0 items-center gap-1.5 sm:gap-2" aria-current={e === "actual" ? "step" : undefined}>
                 <span
                   className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${
-                    e === "listo" ? "bg-[#1E7A52] text-white" : e === "actual" ? "bg-[#C2560A] text-white ring-4 ring-[#C2560A]/15" : "bg-[#EFECE4] text-[#8A877E]"
+                    e === "listo" ? "bg-[#1E7A52] text-white" : e === "actual" ? "bg-[#C2560A] text-white ring-4 ring-[#C2560A]/15" : "bg-[#FFFFFF] text-[#8A877E]"
                   }`}
                   aria-hidden="true"
                 >
@@ -52,7 +52,7 @@ export function PasosCompraCliente({ direccion: dirServidor, envio, pago: pagoSe
                 </span>
               </a>
               {i < pasos.length - 1 && (
-                <span className={`h-[3px] min-w-[10px] flex-1 rounded-full ${p.hecho ? "bg-[#1E7A52]" : "bg-[#EFECE4]"}`} aria-hidden="true" />
+                <span className={`h-[3px] min-w-[10px] flex-1 rounded-full ${p.hecho ? "bg-[#1E7A52]" : "bg-[#FFFFFF]"}`} aria-hidden="true" />
               )}
             </li>
           )

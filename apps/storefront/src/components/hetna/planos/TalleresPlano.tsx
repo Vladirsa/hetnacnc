@@ -145,7 +145,7 @@ export default function TalleresPlano({
                     <div className="mt-1 flex flex-wrap gap-1.5 text-[12px]">
                       {destacado ? <span className="rounded-full bg-[#FF6A1A] px-2 py-0.5 font-semibold text-white"><T>★ Destacado</T></span> : null}
                       {lugar.estado ? (
-                        <span className="rounded-full bg-[#F3F1EA] px-2 py-0.5 font-semibold text-[#40403A]">
+                        <span className="rounded-full bg-[#FFFFFF] px-2 py-0.5 font-semibold text-[#40403A]">
                           📍 {textoUbicacion(lugar)}
                           {cerca ? ` · ${cerca}` : ""}
                         </span>

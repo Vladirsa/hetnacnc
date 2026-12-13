@@ -68,7 +68,7 @@ export function BotonCodigo({ codigo, activo, liga }: { codigo: string; activo: 
       >
         {copiado ? "¡Copiada!" : "Copiar su página"}
       </button>
-      <a href={liga} target="_blank" rel="noreferrer" className="rounded-lg bg-[#F3F1EA] px-3 py-1.5 text-[12px] font-bold text-[#40403A]"><T>Ver página</T></a>
+      <a href={liga} target="_blank" rel="noreferrer" className="rounded-lg bg-[#FFFFFF] px-3 py-1.5 text-[12px] font-bold text-[#40403A]"><T>Ver página</T></a>
       <button
         disabled={ocupado}
         onClick={async () => {
@@ -130,7 +130,7 @@ export function AtenderSolicitud({ id, empresa }: { id: number; empresa: string 
         <button
           disabled={ocupado}
           onClick={() => { if (confirm(`¿Descartar la solicitud de ${empresa}?`)) enviar({ accion: "descartar" }) }}
-          className="rounded-lg bg-[#F3F1EA] px-3 py-1.5 text-[12px] font-bold text-[#40403A] disabled:opacity-50"
+          className="rounded-lg bg-[#FFFFFF] px-3 py-1.5 text-[12px] font-bold text-[#40403A] disabled:opacity-50"
         >
           <T>Descartar</T>
         </button>

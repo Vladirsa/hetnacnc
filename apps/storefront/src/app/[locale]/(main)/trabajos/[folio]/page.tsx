@@ -83,7 +83,7 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
               <TS>{dias === 0 ? "Recibe propuestas hasta hoy" : `Recibe propuestas ${dias === 1 ? "1 día más" : `${dias} días más`}`}</TS>
             </span>
           ) : (
-            <span className="rounded-full bg-[#F3F1EA] px-2.5 py-0.5 font-bold text-[#6B675C]">
+            <span className="rounded-full bg-[#FFFFFF] px-2.5 py-0.5 font-bold text-[#6B675C]">
               <TS>{t.estado === "asignada" ? "El cliente ya eligió taller" : "Ya no recibe propuestas"}</TS>
             </span>
           )}
@@ -118,7 +118,7 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
         ) : t.descripcion ? (
           <p className="mt-5 whitespace-pre-line text-[#2B2A26]"><TS>{sinMarcas(t.descripcion)}</TS></p>
         ) : (
-          <p className="mt-5 rounded-xl bg-[#F3F1EA] px-4 py-3 text-sm text-[#40403A]">
+          <p className="mt-5 rounded-xl bg-[#FFFFFF] px-4 py-3 text-sm text-[#40403A]">
             <TS>🔒 El cliente reservó la descripción completa para los talleres que autorice. Regístrate como taller y pide acceso desde tu panel.</TS>
           </p>
         )}

@@ -36,7 +36,7 @@ export function AccionesLicitacion({ id, etapa, etapas }: { id: string; etapa: s
         {(etapa === "en_revision" || etapa === "nueva") && <button disabled={ocupado} onClick={() => setAbierto(abierto === "info" ? "" : "info")} className={`${B} bg-[#FFF1E6] text-[#B54708]`}><T>Pedir información</T></button>}
         {etapa !== "cancelada" && etapa !== "cerrada" && <button disabled={ocupado} onClick={() => setAbierto(abierto === "cancelar" ? "" : "cancelar")} className={`${B} bg-[#FDECEA] text-[#B3261E]`}><T>Cancelar</T></button>}
         <button disabled={ocupado} onClick={() => setAbierto(abierto === "etapa" ? "" : "etapa")} className={`${B} bg-[#E8F0FB] text-[#1D4F8C]`}><T>Mover etapa</T></button>
-        <button disabled={ocupado} onClick={() => setAbierto(abierto === "nota" ? "" : "nota")} className={`${B} bg-[#F3F1EA] text-[#40403A]`}><T>Nota</T></button>
+        <button disabled={ocupado} onClick={() => setAbierto(abierto === "nota" ? "" : "nota")} className={`${B} bg-[#FFFFFF] text-[#40403A]`}><T>Nota</T></button>
       </div>
       {abierto && (
         <div className="mt-2 grid gap-2 rounded-xl bg-[#F8F7F2] p-3">

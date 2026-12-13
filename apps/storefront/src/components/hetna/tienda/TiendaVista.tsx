@@ -409,7 +409,7 @@ function Resultados({
           {r.productos.map((p) => (
             <li key={p.id}>
               <LocalizedClientLink href={`/products/${p.handle}`} className="flex min-h-[44px] gap-3 rounded-md border border-[#D4D9DF] bg-white p-3 hover:border-[#1E2329]">
-                <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded bg-[#F4F5F7]">
+                <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded bg-[#FFFFFF]">
                   {p.imagen ? <Image src={p.imagen} alt="" fill sizes="80px" className="object-cover" /> : <Patron tipo="hex" />}
                 </div>
                 <div className="min-w-0 flex-1">

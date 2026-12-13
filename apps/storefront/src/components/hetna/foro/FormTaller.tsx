@@ -195,9 +195,9 @@ function Maquinas({ inicial }: { inicial: Equipo[] }) {
           >
             {e.foto ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={urlFoto(e.foto)} alt="" className="h-14 w-14 shrink-0 rounded-[10px] object-cover bg-[#F1EFEA]" />
+              <img src={urlFoto(e.foto)} alt="" className="h-14 w-14 shrink-0 rounded-[10px] object-cover bg-[#FFFFFF]" />
             ) : (
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[10px] bg-[#F1EFEA] text-[24px]">⚙️</span>
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[10px] bg-[#FFFFFF] text-[24px]">⚙️</span>
             )}
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-bold text-[#1B1B18]">{TIPOS_MAQUINA[e.tipo]}</span>
@@ -395,9 +395,9 @@ function Portafolio({ inicial }: { inicial: Trabajo[] }) {
           >
             {t.fotos[0] ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={urlFoto(t.fotos[0])} alt="" className="h-14 w-14 shrink-0 rounded-[10px] object-cover bg-[#F1EFEA]" />
+              <img src={urlFoto(t.fotos[0])} alt="" className="h-14 w-14 shrink-0 rounded-[10px] object-cover bg-[#FFFFFF]" />
             ) : (
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[10px] bg-[#F1EFEA] text-[20px]">📷</span>
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[10px] bg-[#FFFFFF] text-[20px]">📷</span>
             )}
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-bold text-[#1B1B18] truncate">{t.titulo || "Trabajo sin título"}</span>

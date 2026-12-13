@@ -69,7 +69,7 @@ const PanelHojas = ({ g }: { g: Grupo }) => (
         <LocalizedClientLink
           key={h.id}
           href={"/categories/" + h.handle}
-          className="rounded-[8px] px-3 py-2 text-[13.5px] text-[#1B1B18] hover:bg-[#FAF6EF] hover:text-[#B34D07]"
+          className="rounded-[8px] px-3 py-2 text-[13.5px] text-[#1B1B18] hover:bg-[#F3F2EE] hover:text-[#B34D07]"
         >
           <TS>{h.name}</TS>
         </LocalizedClientLink>
@@ -100,7 +100,7 @@ const MenuProductos = ({ tienda }: { tienda: MenuTienda | null }) => (
           <LocalizedClientLink
             key={c.clave}
             href={c.clave === "maquinas-cnc" ? "/maquinas" : "/tienda/" + c.clave}
-            className="flex items-center justify-between gap-3 rounded-[8px] px-3 py-2.5 text-[13.5px] font-semibold text-[#1B1B18] hover:bg-[#FAF6EF] hover:text-[#B34D07]"
+            className="flex items-center justify-between gap-3 rounded-[8px] px-3 py-2.5 text-[13.5px] font-semibold text-[#1B1B18] hover:bg-[#F3F2EE] hover:text-[#B34D07]"
           >
             <span><TS>{c.nombre}</TS></span>
             {c.conteo > 0 ? (
@@ -113,14 +113,14 @@ const MenuProductos = ({ tienda }: { tienda: MenuTienda | null }) => (
         <div className="mt-1 border-t border-[#E7E4DC] pt-1">
           <LocalizedClientLink
             href="/categories"
-            className="flex items-center justify-between gap-2 rounded-[8px] px-3 py-2.5 text-[13.5px] font-bold text-[#B34D07] hover:bg-[#FAF6EF]"
+            className="flex items-center justify-between gap-2 rounded-[8px] px-3 py-2.5 text-[13.5px] font-bold text-[#B34D07] hover:bg-[#F3F2EE]"
           >
             <TS>Ver todos los productos (</TS>{tienda.total})
             <FlechaDerecha />
           </LocalizedClientLink>
           <LocalizedClientLink
             href="/tienda"
-            className="flex items-center justify-between gap-2 rounded-[8px] px-3 py-2.5 text-[13.5px] font-semibold text-[#1B1B18] hover:bg-[#FAF6EF]"
+            className="flex items-center justify-between gap-2 rounded-[8px] px-3 py-2.5 text-[13.5px] font-semibold text-[#1B1B18] hover:bg-[#F3F2EE]"
           >
             <TS>Ir a la tienda</TS>
             <FlechaDerecha />
@@ -161,7 +161,7 @@ const MegaCategorias = ({ raices, tienda }: { raices: Raiz[]; tienda: MenuTienda
                   <div key={g.id} className="grupo">
                     <LocalizedClientLink
                       href={"/categories/" + g.handle}
-                      className="flex items-center justify-between gap-2 rounded-[8px] px-3 py-2 text-[13.5px] font-bold text-[#1B1B18] hover:bg-[#FAF6EF] hover:text-[#B34D07]"
+                      className="flex items-center justify-between gap-2 rounded-[8px] px-3 py-2 text-[13.5px] font-bold text-[#1B1B18] hover:bg-[#F3F2EE] hover:text-[#B34D07]"
                     >
                       <TS>{g.esRaiz ? "Ver todos" : g.nombre}</TS>
                       <FlechaDerecha />
@@ -182,14 +182,14 @@ const MegaCategorias = ({ raices, tienda }: { raices: Raiz[]; tienda: MenuTienda
             ))}
             <LocalizedClientLink
               href="/categories"
-              className="mt-2 flex items-center justify-between gap-2 rounded-[8px] border-t border-[#E7E4DC] px-3 py-3 text-[13.5px] font-bold text-[#B34D07] hover:bg-[#FAF6EF]"
+              className="mt-2 flex items-center justify-between gap-2 rounded-[8px] border-t border-[#E7E4DC] px-3 py-3 text-[13.5px] font-bold text-[#B34D07] hover:bg-[#F3F2EE]"
             >
               <TS>Ver todos los productos</TS><TS>{tienda ? ` (${tienda.total})` : ""}</TS>
               <FlechaDerecha />
             </LocalizedClientLink>
             <LocalizedClientLink
               href="/tienda"
-              className="flex items-center justify-between gap-2 rounded-[8px] px-3 py-2.5 text-[13.5px] font-semibold text-[#1B1B18] hover:bg-[#FAF6EF]"
+              className="flex items-center justify-between gap-2 rounded-[8px] px-3 py-2.5 text-[13.5px] font-semibold text-[#1B1B18] hover:bg-[#F3F2EE]"
             >
               <TS>Ver toda la tienda</TS>
               <FlechaDerecha />
@@ -214,7 +214,7 @@ const OpcionHerramienta = ({
 }) => (
   <LocalizedClientLink
     href={href}
-    className="flex gap-3 items-start rounded-[8px] px-3 py-2.5 hover:bg-[#FAF6EF]"
+    className="flex gap-3 items-start rounded-[8px] px-3 py-2.5 hover:bg-[#F3F2EE]"
   >
     {icono && (
       <span className="mt-0.5 text-[#C2560A] shrink-0">
@@ -232,7 +232,7 @@ const ListaHerramientas = () => (
   <>
     <LocalizedClientLink
       href="/herramientas-cnc"
-      className="flex items-center justify-between rounded-[8px] px-3 py-2.5 text-[13.5px] font-bold text-[#B34D07] hover:bg-[#FAF6EF]"
+      className="flex items-center justify-between rounded-[8px] px-3 py-2.5 text-[13.5px] font-bold text-[#B34D07] hover:bg-[#F3F2EE]"
     >
       <TS>Todas las herramientas</TS>
       <FlechaDerecha />
@@ -315,7 +315,7 @@ const MenuComunidad = () => (
     </LocalizedClientLink>
     <div className="hidden group-hover:block group-focus-within:block absolute left-0 top-full w-[300px] bg-white border border-[#E7E4DC] rounded-b-[12px] shadow-[0_12px_30px_rgba(15,24,38,0.18)] p-2 whitespace-normal">
       {COMUNIDAD.map((c) => (
-        <LocalizedClientLink key={c.href} href={c.href} className="block rounded-[8px] px-3 py-2.5 hover:bg-[#FAF6EF]">
+        <LocalizedClientLink key={c.href} href={c.href} className="block rounded-[8px] px-3 py-2.5 hover:bg-[#F3F2EE]">
           <span className="block text-[13.5px] font-bold text-[#1B1B18]"><TS>{c.titulo}</TS></span>{" "}
           <span className="block text-[12.5px] text-[#6B6A63]"><TS>{c.texto}</TS></span>
         </LocalizedClientLink>

@@ -8,7 +8,7 @@ import { VOLUMENES, tieneFicha } from "@/lib/hetna/taller-tecnico"
 
 const CAJA = "rounded-2xl border border-[#E7E4DC] bg-white p-6 sm:p-8"
 const H2 = "mb-4 text-xl font-extrabold text-[#142033]"
-const CHIP = "rounded-full bg-[#F3F1EA] px-3 py-1 text-sm text-[#40403A]"
+const CHIP = "rounded-full bg-[#FFFFFF] px-3 py-1 text-sm text-[#40403A]"
 
 const OFRECE: Record<string, string> = {
   diseno: "Diseño: ajusta o hace tu archivo",

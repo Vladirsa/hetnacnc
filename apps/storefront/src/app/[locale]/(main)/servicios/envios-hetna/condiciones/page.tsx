@@ -31,7 +31,7 @@ export default async function CondicionesEnvios({ params }: { params: Promise<{ 
       {/* Ronda 18 (Diego): en /us esta página sólo hablaba de paquetería nacional.
           Sólo lo que ya dice el cotizador: sin tarifas ni tiempos inventados. */}
       {locale === "us" && (
-        <section className="mt-6 rounded-xl border border-[#D8D3C4] bg-[#F7F5EF] p-4" id="estados-unidos">
+        <section className="mt-6 rounded-xl border border-[#D8D3C4] bg-[#FFFFFF] p-4" id="estados-unidos">
           <h2 className="m-0 text-lg font-extrabold text-[#142033]"><TS>Envíos a Estados Unidos</TS></h2>
           <p className={P}><TS>Los talleres de HETNA están en México. Si estás en Estados Unidos, el taller confirma en su propuesta si envía a tu dirección, cuánto cuesta y cuánto tarda.</TS></p>
           <p className={P}><TS>Aranceles, impuestos de importación y trámites de aduana se informan en la propuesta antes de que pagues. Si tienes dudas, escríbenos antes de aceptar.</TS></p>

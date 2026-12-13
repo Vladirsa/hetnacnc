@@ -72,7 +72,7 @@ export function CatalogoCursos({ cursos }: { cursos: Course[] }) {
           <Chip activo={precio === "todos"} onClick={() => setPrecio("todos")}><T>Todos</T></Chip>
           <Chip activo={precio === "gratis"} onClick={() => setPrecio("gratis")}><T>Gratis</T></Chip>
           <Chip activo={precio === "pago"} onClick={() => setPrecio("pago")}><T>De pago</T></Chip>
-          <span className="w-px bg-[#E7E4DC] mx-1 shrink-0" aria-hidden="true" />
+          <span className="w-px bg-[#FFFFFF] mx-1 shrink-0" aria-hidden="true" />
           <Chip activo={nivel === "todos"} onClick={() => setNivel("todos")}><T>Todos los niveles</T></Chip>
           {Object.entries(NIVEL).map(([k, v]) => (
             <Chip key={k} activo={nivel === k} onClick={() => setNivel(k)}>

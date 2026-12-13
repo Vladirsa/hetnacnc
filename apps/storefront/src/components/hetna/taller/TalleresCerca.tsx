@@ -35,7 +35,7 @@ const ETIQUETA_OFRECE: Record<string, string> = {
 }
 
 // "Todo incluido": diseña o ajusta el archivo y además entrega (local o envío)
-const COLOR_NIVEL: Partial<Record<Nivel, string>> = { 0: "bg-[#FF6A1A] text-white", 1: "bg-[#FFC53D] text-[#142033]", 2: "bg-[#E7E4DC] text-[#142033]" }
+const COLOR_NIVEL: Partial<Record<Nivel, string>> = { 0: "bg-[#FF6A1A] text-white", 1: "bg-[#FFC53D] text-[#142033]", 2: "bg-[#FFFFFF] text-[#142033]" }
 
 const todoIncluido = (ofrece: string[]) => ofrece.includes("diseno") && (ofrece.includes("entrega_local") || ofrece.includes("envio"))
 
@@ -144,7 +144,7 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5, 
         </button>
       )}
       {!enFicha && !abierta ? null : !lista.length ? (
-        <p className="mt-3 rounded-xl bg-[#F3F1EA] px-3 py-2 text-[13px] text-[#6B675C]"><T>Ningún taller con todo incluido hace este proceso todavía. Quita el filtro para ver los demás.</T></p>
+        <p className="mt-3 rounded-xl bg-[#FFFFFF] px-3 py-2 text-[13px] text-[#6B675C]"><T>Ningún taller con todo incluido hace este proceso todavía. Quita el filtro para ver los demás.</T></p>
       ) : (
         <ul className="mt-3 grid gap-2.5">
           {lista.map(({ t, n, precio }) => {

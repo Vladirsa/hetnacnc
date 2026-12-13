@@ -114,7 +114,7 @@ export function AccionesCreador({ codigo, activo, liga, meses, comision }: { cod
       >
         {copiado ? "¡Copiada!" : "Copiar su página"}
       </button>
-      <a href={liga} target="_blank" rel="noreferrer" className="rounded-lg bg-[#F3F1EA] px-3 py-1.5 text-[12px] font-bold text-[#40403A]"><T>Ver página</T></a>
+      <a href={liga} target="_blank" rel="noreferrer" className="rounded-lg bg-[#FFFFFF] px-3 py-1.5 text-[12px] font-bold text-[#40403A]"><T>Ver página</T></a>
       <button
         disabled={ocupado}
         onClick={() => {
@@ -152,7 +152,7 @@ export function DescartarSolicitud({ id, nombre }: { id: number; nombre: string 
         if (e) return alert(e)
         window.location.reload()
       }}
-      className="rounded-lg bg-[#F3F1EA] px-3 py-1.5 text-[12px] font-bold text-[#40403A] disabled:opacity-50"
+      className="rounded-lg bg-[#FFFFFF] px-3 py-1.5 text-[12px] font-bold text-[#40403A] disabled:opacity-50"
     >
       <T>Descartar</T>
     </button>

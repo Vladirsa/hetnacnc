@@ -185,7 +185,7 @@ export const NavbarSearch = ({ className }: Props) => {
                 ir(s.href)
               }}
               onMouseEnter={() => setActiva(i)}
-              className={clsx("flex cursor-pointer items-center gap-3 px-3 py-2", i === activa && "bg-[#FAF6EF]")}
+              className={clsx("flex cursor-pointer items-center gap-3 px-3 py-2", i === activa && "bg-[#FFFFFF]")}
             >
               {s.imagen ? (
                 // eslint-disable-next-line @next/next/no-img-element

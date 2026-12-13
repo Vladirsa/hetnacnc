@@ -39,7 +39,7 @@ export default async function PanelInicio({ params, searchParams }: { params: Pr
             ["🏷️", "Cupones", "/dashboard/promotions"], ["📰", "Blog", "/dashboard/blog"], ["📱", "App Cotizador", "/dashboard/cotizador"],
             ["🎛️", "Centro de control", "/dashboard/control"], ["👤", "Clientes", "/dashboard/customers"], ["⚙️", "Ajustes", "/dashboard/settings"],
           ].map(([ic, n, ruta]) => (
-            <a key={ruta} href={`${SITIO}${ruta}`} target="_blank" rel="noreferrer" className="rounded-xl bg-[#F8F7F2] px-2 py-3 text-[12px] font-semibold text-[#142033] hover:bg-[#EFEDE6]">
+            <a key={ruta} href={`${SITIO}${ruta}`} target="_blank" rel="noreferrer" className="rounded-xl bg-[#F8F7F2] px-2 py-3 text-[12px] font-semibold text-[#142033] hover:bg-[#F3F2EE]">
               <span className="block text-xl"><TS>{ic}</TS></span>{n}
             </a>
           ))}

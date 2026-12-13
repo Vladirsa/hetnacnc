@@ -76,7 +76,7 @@ export function SubirFotos({ fotos, onCambio, max = 6, etiqueta = "Agregar fotos
         {fotos.map((f) => (
           <div key={f.id} className="relative w-[84px] h-[84px]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <Image src={f.url} alt="" className="w-full h-full object-cover rounded-[10px] bg-[#F1EFEA]" width={300} height={300} />
+            <Image src={f.url} alt="" className="w-full h-full object-cover rounded-[10px] bg-[#FFFFFF]" width={300} height={300} />
             <button
               type="button"
               onClick={() => onCambio(fotos.filter((x) => x.id !== f.id))}
@@ -88,7 +88,7 @@ export function SubirFotos({ fotos, onCambio, max = 6, etiqueta = "Agregar fotos
           </div>
         ))}
         {Array.from({ length: subiendo }).map((_, i) => (
-          <div key={`s${i}`} className="w-[84px] h-[84px] rounded-[10px] bg-[#F1EFEA] animate-pulse" />
+          <div key={`s${i}`} className="w-[84px] h-[84px] rounded-[10px] bg-[#FFFFFF] animate-pulse" />
         ))}
         {fotos.length + subiendo < max && (
           <button

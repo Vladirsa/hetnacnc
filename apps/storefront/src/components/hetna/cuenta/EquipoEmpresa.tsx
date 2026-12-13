@@ -70,7 +70,7 @@ export function EquipoEmpresa({ equipo }: { equipo: MiEquipo }) {
                   <button disabled={ocupado} onClick={() => correr({ accion: "aprobar", folio: p.folio }, `${p.folio} aprobado: ya va a los talleres.`)} className="rounded-lg bg-[#0F7A4A] px-3 py-1.5 font-semibold text-white disabled:opacity-60">
                     <T>Aprobar</T>
                   </button>
-                  <button disabled={ocupado} onClick={() => { if (confirm(`¿Rechazar ${p.folio}? Se cancela.`)) correr({ accion: "rechazar", folio: p.folio }, `${p.folio} rechazado.`) }} className="rounded-lg bg-[#F3F1EA] px-3 py-1.5 font-semibold text-[#40403A] disabled:opacity-60">
+                  <button disabled={ocupado} onClick={() => { if (confirm(`¿Rechazar ${p.folio}? Se cancela.`)) correr({ accion: "rechazar", folio: p.folio }, `${p.folio} rechazado.`) }} className="rounded-lg bg-[#FFFFFF] px-3 py-1.5 font-semibold text-[#40403A] disabled:opacity-60">
                     <T>Rechazar</T>
                   </button>
                 </div>

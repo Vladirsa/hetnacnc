@@ -453,7 +453,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial, antesDeEnviar
         )}
 
         {esAcrilico && !maquinado && (
-          <label className="flex items-start gap-2 rounded-xl bg-[#F3F1EA] px-4 py-3 text-sm text-[#40403A]">
+          <label className="flex items-start gap-2 rounded-xl bg-[#FFFFFF] px-4 py-3 text-sm text-[#40403A]">
             <input type="checkbox" checked={conLed} onChange={(e) => {
               // Ronda 13 (Luis): al marcar LED la página saltaba ~290 px. La casilla se queda donde estaba.
               const el = e.currentTarget
@@ -487,7 +487,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial, antesDeEnviar
 
         {/* Resultado */}
         {maquinado ? null : !pieza ? (
-          <p className="rounded-xl bg-[#F3F1EA] px-4 py-3 text-sm text-[#40403A]"><T>Sube tu archivo o escribe las medidas y aquí aparece el estimado al instante.</T></p>
+          <p className="rounded-xl bg-[#FFFFFF] px-4 py-3 text-sm text-[#40403A]"><T>Sube tu archivo o escribe las medidas y aquí aparece el estimado al instante.</T></p>
         ) : !est || !est.ok ? (
           <p className="rounded-xl bg-[#FFF1E6] px-4 py-3 text-sm text-[#C2560A]"><Tr>{est && !est.ok ? est.motivo : "Completa los datos."}</Tr></p>
         ) : (

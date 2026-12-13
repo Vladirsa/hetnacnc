@@ -435,7 +435,7 @@ export default function MapaTalleres({
         style={{ height: altura }}
         // isolate + z-0: las capas de Leaflet (z-index 400 a 1000) quedan dentro del
         // mapa y no tapan la barra inferior del celular (z-40)
-        className="relative z-0 isolate w-full overflow-hidden rounded-2xl border border-[#E7E4DC] bg-[#F3F1EA]"
+        className="relative z-0 isolate w-full overflow-hidden rounded-2xl border border-[#E7E4DC] bg-[#FFFFFF]"
         role="region"
         aria-label="Mapa de la red CNC por estado"
       />
@@ -499,7 +499,7 @@ export default function MapaTalleres({
               <button
                 type="button"
                 onClick={() => onEstado?.(g.estado)}
-                className="rounded-full bg-[#F3F1EA] px-3 py-1 text-[#40403A] hover:bg-[#E7E4DC]"
+                className="rounded-full bg-[#FFFFFF] px-3 py-1 text-[#40403A] hover:bg-[#F3F2EE]"
               >
                 {g.estado}: <strong>{g.total}</strong>
               </button>

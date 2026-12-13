@@ -50,7 +50,7 @@ export default async function DescargasPage({ params }: { params: Promise<{ loca
             <ul className="m-0 mt-6 grid list-none grid-cols-1 gap-3 p-0">
               {lista.map((c) => (
                 <li key={c.product_id} className="flex flex-wrap items-center gap-4 rounded-[14px] border border-[#E7E4DC] bg-white p-3 sm:flex-nowrap">
-                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-[10px] bg-[#F3F1EA]">
+                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-[10px] bg-[#FFFFFF]">
                     {c.thumbnail && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={c.thumbnail} alt="" className="h-full w-full object-cover" loading="lazy" />

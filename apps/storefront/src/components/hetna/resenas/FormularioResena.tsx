@@ -104,7 +104,7 @@ export const FormularioResena = ({
 
   if (listo) {
     return (
-      <p className="rounded-[10px] bg-[#EAF3EE] px-3 py-2.5 text-[14px] leading-relaxed text-[#1E7A52]">
+      <p className="rounded-[10px] bg-[#FFFFFF] px-3 py-2.5 text-[14px] leading-relaxed text-[#1E7A52]">
         <strong><T>Gracias.</T></strong> <T>Tu reseña se publica en cuanto la revisamos —
         no desapareció, nada más no se ve todavía.</T>
       </p>

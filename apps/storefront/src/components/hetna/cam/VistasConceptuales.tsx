@@ -2,7 +2,7 @@
 // lo que hace cada herramienta, para los ejemplos que no tienen captura real.
 // Naranja = trayectoria de la fresa; café = material; gris = pestañas y bruto.
 
-const MARCO = "h-auto w-full rounded-[12px] bg-[#F3F1EA]"
+const MARCO = "h-auto w-full rounded-[12px] bg-[#FFFFFF]"
 
 // Contorno 2.5D en MDF: pieza con dos barrenos, trayectoria por fuera y por
 // dentro, compensada al radio de la fresa, con cuatro pestañas

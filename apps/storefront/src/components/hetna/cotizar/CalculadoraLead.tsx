@@ -505,7 +505,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
 
       {/* El precio ya salió arriba sin correo: el correo es sólo para recibirlo
           (ronda 5, Marisol: "Tu correo" junto a "Ver mi precio" la asustó) */}
-      <div className="rounded-[10px] bg-[#F3F1EA] px-3 py-2 text-[13px] text-[#40403A]">
+      <div className="rounded-[10px] bg-[#FFFFFF] px-3 py-2 text-[13px] text-[#40403A]">
         <b className="text-[#1B1B18]"><T>Tu precio aparece en el recuadro naranja en cuanto pones las medidas, sin correo ni cuenta.</T></b>{" "}
         <T>Deja tu correo sólo si quieres recibir el estimado y pedir precio formal a talleres.</T>
       </div>

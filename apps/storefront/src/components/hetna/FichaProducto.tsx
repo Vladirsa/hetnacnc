@@ -60,7 +60,7 @@ export const FichaProducto = ({ metadata, titulo, omitirFaq = false }: { metadat
             {compat.map((c) => (
               <li
                 key={c}
-                className="px-3 py-1.5 rounded-full bg-[#F4F2EC] text-[13px] font-medium text-[#142033] border border-[#E7E4DC]"
+                className="px-3 py-1.5 rounded-full bg-[#FFFFFF] text-[13px] font-medium text-[#142033] border border-[#E7E4DC]"
               >
                 <TS>{c}</TS>
               </li>

@@ -71,7 +71,7 @@ export async function ComparativaComisiones() {
       <p className="mt-1 text-[#6B675C]"><TS>Ejemplo con una venta de</TS> {pesos(VENTA)} <TS>MXN.</TS></p>
       <div className="mt-4 overflow-hidden rounded-2xl border border-[#E7E4DC] bg-white">
         <table className="w-full text-left text-sm">
-          <thead className="bg-[#F3F1EA] text-[#142033]">
+          <thead className="bg-[#FFFFFF] text-[#142033]">
             <tr>
               <th className="px-4 py-3 font-bold"><TS>Dónde vendes</TS></th>
               <th className="hidden px-4 py-3 font-bold sm:table-cell"><TS>Cómo cobra</TS></th>

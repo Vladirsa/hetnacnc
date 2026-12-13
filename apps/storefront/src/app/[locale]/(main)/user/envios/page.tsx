@@ -16,7 +16,7 @@ const ESTADO: Record<string, [string, string]> = {
   pendiente_pago: ["Pendiente de pago", "bg-[#FFF3E0] text-[#9A4A06]"],
   pagado: ["Pagado · generando guía", "bg-[#E8F0FB] text-[#1D4F8C]"],
   guia_generada: ["Guía lista", "bg-[#E6F4EC] text-[#14683F]"],
-  cancelado: ["Cancelado", "bg-[#F3F1EA] text-[#6B675C]"],
+  cancelado: ["Cancelado", "bg-[#FFFFFF] text-[#6B675C]"],
 }
 
 const pesos = (n: number) => `$${n.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -112,7 +112,7 @@ export default async function MisEnvios() {
 
       <div className="mt-6 flex flex-col gap-4">
         {envios.map((e) => {
-          const [estado, color] = ESTADO[e.estado] || [e.estado, "bg-[#F3F1EA] text-[#6B675C]"]
+          const [estado, color] = ESTADO[e.estado] || [e.estado, "bg-[#FFFFFF] text-[#6B675C]"]
           return (
             <section key={e.folio} className="rounded-2xl border border-[#E7E4DC] bg-white p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">

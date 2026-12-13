@@ -26,7 +26,7 @@ export default async function ConstanciaSimulador({ params }: { params: Promise<
   const torno = c.ejercicios.length - fresa
 
   return (
-    <main className="min-h-[80vh] bg-[#F3F1EA] px-4 py-8 print:bg-white print:p-0">
+    <main className="min-h-[80vh] bg-[#FFFFFF] px-4 py-8 print:bg-white print:p-0">
       <style>{`@page{size:landscape;margin:0}@media print{header,footer,nav,.no-imprimir{display:none!important}}`}</style>
       <div className="no-imprimir mx-auto mb-4 flex max-w-[1000px] flex-wrap items-center justify-between gap-3">
         <LocalizedClientLink href="/cam/simulador?maquina=ejercicios" className="text-[14px] font-semibold text-[#6B6A63] hover:text-[#B34D07]">

@@ -189,7 +189,7 @@ export const TarjetaTema = ({ t, mostrarSeccion = true }: { t: TemaResumen; most
     {t.foto && (
       <LocalizedClientLink href={urlTema(t)} className="hidden sm:block shrink-0">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <Image src={t.foto} alt="" loading="lazy" className="w-[112px] h-[84px] object-cover rounded-[10px] bg-[#F1EFEA]" width={300} height={300} />
+        <Image src={t.foto} alt="" loading="lazy" className="w-[112px] h-[84px] object-cover rounded-[10px] bg-[#FFFFFF]" width={300} height={300} />
       </LocalizedClientLink>
     )}
   </article>
@@ -244,7 +244,7 @@ export const Fotos = ({ fotos }: { fotos: string[] }) =>
           <Image             src={f}
             alt=""
             loading="lazy"
-            className={`w-full rounded-[10px] bg-[#F1EFEA] ${fotos.length === 1 ? "max-h-[520px] object-contain" : "aspect-[4/3] object-cover"}`}
+            className={`w-full rounded-[10px] bg-[#FFFFFF] ${fotos.length === 1 ? "max-h-[520px] object-contain" : "aspect-[4/3] object-cover"}`}
           width={300} height={300} />
         </a>
       ))}

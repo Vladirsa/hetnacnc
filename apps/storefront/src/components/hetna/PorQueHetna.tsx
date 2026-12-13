@@ -45,7 +45,7 @@ export default function PorQueHetna() {
                 key={t.titulo}
                 className="rounded-[20px] border border-[#E7E4DC] bg-white p-5 md:p-6 transition hover:-translate-y-0.5 hover:border-[#F2A65A] hover:shadow-[0_10px_28px_rgba(20,32,51,0.10)]"
               >
-                <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-[#FAF6EF] text-[#C2560A]">
+                <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-[#FFFFFF] text-[#C2560A]">
                   <Icono size={26} strokeWidth={2.1} aria-hidden="true" />
                 </span>
                 <h3 className="text-[17px] font-bold leading-snug text-[#142033]"><TS>{t.titulo}</TS></h3>

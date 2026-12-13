@@ -60,7 +60,7 @@ export function BotonesSociales({ destino }: { destino: string }) {
               <a
                 key={red}
                 href={`/api/auth/social/${red}?volver=${encodeURIComponent(destino)}`}
-                className="flex h-11 items-center justify-center gap-3 rounded-[10px] border border-[#D9D6CE] bg-white text-[14.5px] font-semibold text-[#1B1B18] hover:bg-[#F6F5F1]"
+                className="flex h-11 items-center justify-center gap-3 rounded-[10px] border border-[#D9D6CE] bg-white text-[14.5px] font-semibold text-[#1B1B18] hover:bg-[#F3F2EE]"
               >
                 {ICONO[red]}
                 {en ? "Continue with" : "Continuar con"} {NOMBRE_RED[red]}
@@ -68,7 +68,7 @@ export function BotonesSociales({ destino }: { destino: string }) {
             ))}
           </div>
           <div className="my-4 flex items-center gap-3 text-[12.5px] text-[#7A776E]">
-            <span className="h-px flex-1 bg-[#E7E4DC]" />{en ? "or with your email" : "o con tu correo"}<span className="h-px flex-1 bg-[#E7E4DC]" />
+            <span className="h-px flex-1 bg-[#FFFFFF]" />{en ? "or with your email" : "o con tu correo"}<span className="h-px flex-1 bg-[#FFFFFF]" />
           </div>
         </>
       )}

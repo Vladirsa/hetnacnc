@@ -611,7 +611,7 @@ export const ProductDetailsHeader = ({
             <button
               type="button"
               aria-label="Quitar uno"
-              className="flex h-11 w-11 items-center justify-center text-[18px] lg:h-9 lg:w-9 leading-none text-[#4A4943] hover:bg-[#F4F2EC] disabled:text-[#C7C4BC]"
+              className="flex h-11 w-11 items-center justify-center text-[18px] lg:h-9 lg:w-9 leading-none text-[#4A4943] hover:bg-[#F3F2EE] disabled:text-[#C7C4BC]"
               disabled={cantidadValida <= 1}
               onClick={() => setCantidad(cantidadValida - 1)}
             >
@@ -623,7 +623,7 @@ export const ProductDetailsHeader = ({
             <button
               type="button"
               aria-label="Agregar uno"
-              className="flex h-11 w-11 items-center justify-center text-[18px] lg:h-9 lg:w-9 leading-none text-[#4A4943] hover:bg-[#F4F2EC] disabled:text-[#C7C4BC]"
+              className="flex h-11 w-11 items-center justify-center text-[18px] lg:h-9 lg:w-9 leading-none text-[#4A4943] hover:bg-[#F3F2EE] disabled:text-[#C7C4BC]"
               disabled={cantidadValida >= disponibles}
               onClick={() => setCantidad(cantidadValida + 1)}
             >

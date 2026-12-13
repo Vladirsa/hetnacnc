@@ -258,7 +258,7 @@ export function MenuMas({ tipo, id, puedeOcultar, esModerador, estado }: { tipo:
           setModo("menu")
           setError("")
         }}
-        className="w-8 h-8 rounded-full text-[#6B6A63] hover:bg-[#F1EFEA] flex items-center justify-center"
+        className="w-8 h-8 rounded-full text-[#6B6A63] hover:bg-[#F3F2EE] flex items-center justify-center"
         aria-label="Más opciones"
         aria-expanded={abierto}
       >
@@ -272,16 +272,16 @@ export function MenuMas({ tipo, id, puedeOcultar, esModerador, estado }: { tipo:
         <div className="absolute right-0 top-9 z-20 w-[270px] bg-white border border-[#E7E4DC] rounded-[12px] shadow-[0_10px_30px_rgba(0,0,0,0.12)] p-2 flex flex-col text-[14px]">
           {modo === "menu" && (
             <>
-              <button type="button" onClick={() => setModo("reporte")} className="text-left px-3 py-2 rounded-[8px] hover:bg-[#F6F4EF]">
+              <button type="button" onClick={() => setModo("reporte")} className="text-left px-3 py-2 rounded-[8px] hover:bg-[#F3F2EE]">
                 <T>Reportar</T>
               </button>
               {puedeOcultar && estado !== "oculto" && (
-                <button type="button" disabled={pendiente} onClick={() => estadoNuevo("oculto")} className="text-left px-3 py-2 rounded-[8px] hover:bg-[#F6F4EF]">
+                <button type="button" disabled={pendiente} onClick={() => estadoNuevo("oculto")} className="text-left px-3 py-2 rounded-[8px] hover:bg-[#F3F2EE]">
                   <T>{esModerador ? "Ocultar (moderación)" : "Borrar mi publicación"}</T>
                 </button>
               )}
               {esModerador && estado !== "publicado" && (
-                <button type="button" disabled={pendiente} onClick={() => estadoNuevo("publicado")} className="text-left px-3 py-2 rounded-[8px] hover:bg-[#F6F4EF]">
+                <button type="button" disabled={pendiente} onClick={() => estadoNuevo("publicado")} className="text-left px-3 py-2 rounded-[8px] hover:bg-[#F3F2EE]">
                   <T>Publicar (moderación)</T>
                 </button>
               )}

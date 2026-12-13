@@ -135,7 +135,7 @@ export default function RastrearPedido() {
                 <li key={p} className="flex flex-col items-center gap-1">
                   <span
                     aria-hidden
-                    className={`h-2 w-full rounded-full ${i <= paso ? "bg-[#B34D07]" : "bg-[#E3DFD3]"}`}
+                    className={`h-2 w-full rounded-full ${i <= paso ? "bg-[#B34D07]" : "bg-[#FFFFFF]"}`}
                   />
                   <span className={i <= paso ? "font-semibold text-[#1B2340]" : "text-[#6B675C]"}>
                     <T>{NOMBRE_PASO[p]}</T>

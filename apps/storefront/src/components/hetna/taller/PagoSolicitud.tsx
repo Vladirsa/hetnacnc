@@ -75,7 +75,7 @@ export default function PagoSolicitud({ token, s }: { token: string; s: VistaSol
               type="button"
               disabled={pendiente}
               onClick={() => pagar("paypal")}
-              className="rounded-xl border-2 border-[#142033] bg-white px-5 py-2.5 font-semibold text-[#142033] hover:bg-[#F3F1EA] disabled:opacity-60"
+              className="rounded-xl border-2 border-[#142033] bg-white px-5 py-2.5 font-semibold text-[#142033] hover:bg-[#F3F2EE] disabled:opacity-60"
             >
               <T>Pagar con PayPal</T>
             </button>
@@ -85,7 +85,7 @@ export default function PagoSolicitud({ token, s }: { token: string; s: VistaSol
               type="button"
               disabled={pendiente}
               onClick={() => pagar("stripe")}
-              className="rounded-xl border-2 border-[#142033] bg-white px-5 py-2.5 font-semibold text-[#142033] hover:bg-[#F3F1EA] disabled:opacity-60"
+              className="rounded-xl border-2 border-[#142033] bg-white px-5 py-2.5 font-semibold text-[#142033] hover:bg-[#F3F2EE] disabled:opacity-60"
               title="Tarjeta de crédito o débito sin crear cuenta, efectivo en OXXO o transferencia SPEI"
             >
               <T>Tarjeta, OXXO o SPEI</T>

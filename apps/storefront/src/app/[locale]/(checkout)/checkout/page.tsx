@@ -89,7 +89,7 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
           quantity: item.quantity
         }))}
       />
-      <div className="min-h-screen w-full bg-[#F6F4EF] pt-4">
+      <div className="min-h-screen w-full bg-[#FFFFFF] pt-4">
       <ValidacionIdioma />
       <OcultarAvisoAgregado />
       <main className="container" data-testid="checkout-page">

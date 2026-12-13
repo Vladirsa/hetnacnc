@@ -192,7 +192,7 @@ export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad
               <ul className="mt-3 grid gap-1">
                 {directorio.slice(0, 12).map((e) => (
                   <li key={e.slug}>
-                    <LocalizedClientLink href={`/talleres/directorio/${e.slug}`} className="block rounded-lg px-2 py-1.5 hover:bg-[#FFFFFF]">
+                    <LocalizedClientLink href={`/talleres/directorio/${e.slug}`} className="block rounded-lg px-2 py-1.5 hover:bg-[#F3F2EE]">
                       <span className="block truncate text-sm font-bold text-[#142033]"><TS>{e.empresa}</TS></span>
                       {(e.ciudad || e.estado) && <span className="block truncate text-xs text-[#6B675C]"><TS>{[e.ciudad, e.estado].filter(Boolean).join(", ")}</TS></span>}
                     </LocalizedClientLink>
@@ -211,7 +211,7 @@ export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad
               <h2 className="text-base font-extrabold text-[#142033]"><TS>{ciudad && locales.length ? `Talleres en ${ciudad.estado} y con envío` : "Talleres de la red"}</TS></h2>
               <div className="mt-3 grid gap-2">
                 {mostrar.map((t) => (
-                  <LocalizedClientLink key={t.id} href={`/talleres/${t.handle}`} className="flex items-center gap-3 rounded-xl p-2 hover:bg-[#FFFFFF]">
+                  <LocalizedClientLink key={t.id} href={`/talleres/${t.handle}`} className="flex items-center gap-3 rounded-xl p-2 hover:bg-[#F3F2EE]">
                     <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-[#142033] text-sm font-extrabold text-white">
                       {t.logo ? <Image src={t.logo} alt={`Logo de ${t.nombre}`} className="h-full w-full object-cover" width={80} height={80} /> : t.nombre.slice(0, 2).toUpperCase()}
                     </span>

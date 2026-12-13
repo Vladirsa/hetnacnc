@@ -34,7 +34,7 @@ const Lista = ({ titulo, items, marca = "✓" }: { titulo: string; items: string
 export const BloqueLicencia = ({ metadata }: { metadata: Meta }) => {
   const { licencia, piezas } = licenciaDe(metadata)
   return (
-    <div className="mt-3 rounded-[10px] border border-[#E7E4DC] bg-[#FAF6EF] p-3 text-[13.5px]" data-testid="bloque-licencia">
+    <div className="mt-3 rounded-[10px] border border-[#E7E4DC] bg-[#FFFFFF] p-3 text-[13.5px]" data-testid="bloque-licencia">
       <p className="m-0">
         <strong className="text-[#142033]"><TS>Licencia</TS> <TS>{licencia.nombre}</TS></strong>
         <TS>{piezas ? ` · hasta ${piezas.toLocaleString("es-MX")} piezas` : ""}</TS>. <TS>{licencia.resumen}</TS>
@@ -99,7 +99,7 @@ export const FichaDigital = ({ metadata }: { metadata: Meta }) => {
 export const ResumenServicio = ({ metadata }: { metadata: Meta }) => {
   const d = datosServicio(metadata)
   return (
-    <div className="mt-4 rounded-[10px] border border-[#E7E4DC] bg-[#FAF6EF] p-3 text-[13.5px] text-[#40403A]" data-testid="resumen-servicio">
+    <div className="mt-4 rounded-[10px] border border-[#E7E4DC] bg-[#FFFFFF] p-3 text-[13.5px] text-[#40403A]" data-testid="resumen-servicio">
       {d.entregables.length > 0 && (
         <p className="m-0">
           <strong className="text-[#142033]"><TS>Recibes:</TS></strong> <TS>{d.entregables.join(", ")}</TS>.

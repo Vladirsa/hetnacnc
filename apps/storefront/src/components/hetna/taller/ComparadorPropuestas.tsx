@@ -89,7 +89,7 @@ export default function ComparadorPropuestas({ token, solicitud }: { token: stri
               key={o}
               type="button"
               onClick={() => setOrden(o)}
-              className={`rounded-full px-3 py-1.5 font-semibold ${orden === o ? "bg-[#142033] text-white" : "bg-[#F3F1EA] text-[#40403A]"}`}
+              className={`rounded-full px-3 py-1.5 font-semibold ${orden === o ? "bg-[#142033] text-white" : "bg-[#FFFFFF] text-[#40403A]"}`}
             >
               {o === "recomendado" ? "Recomendadas" : o === "precio" ? "Menor precio" : "Entrega más rápida"}
             </button>
@@ -191,7 +191,7 @@ export default function ComparadorPropuestas({ token, solicitud }: { token: stri
                     {p.taller.verificado ? (
                       <span className="rounded-full bg-[#E6F4EA] px-2 py-0.5 text-xs font-bold text-[#1E7B3A]" title="HETNA revisó su identificación y su taller"><T>✓ Verificado</T></span>
                     ) : (
-                      <span className="rounded-full bg-[#F1F0EC] px-2 py-0.5 text-xs font-bold text-[#6B675C]" title="Se registró en HETNA; todavía no revisamos su identificación ni su taller"><T>Registrado · sin verificar</T></span>
+                      <span className="rounded-full bg-[#FFFFFF] px-2 py-0.5 text-xs font-bold text-[#6B675C]" title="Se registró en HETNA; todavía no revisamos su identificación ni su taller"><T>Registrado · sin verificar</T></span>
                     )}
                     {p.taller.capacidad_libre && (
                       <span className="rounded-full bg-[#FFF6E0] px-2 py-0.5 text-xs font-bold text-[#8A5A00]" title={p.taller.capacidad_libre.nota || "Tiene máquina libre esta semana"}>
@@ -224,10 +224,10 @@ export default function ComparadorPropuestas({ token, solicitud }: { token: stri
               </div>
 
               <div className="mt-4 flex flex-wrap gap-2 text-sm">
-                <span className="rounded-full bg-[#F3F1EA] px-3 py-1 text-[#40403A]"><T>Entrega en</T> {p.dias} {p.dias === 1 ? "día" : "días"}</span>
-                <span className="rounded-full bg-[#F3F1EA] px-3 py-1 text-[#40403A]"><T>Vigencia</T> {p.vigencia_dias} <T>días</T></span>
+                <span className="rounded-full bg-[#FFFFFF] px-3 py-1 text-[#40403A]"><T>Entrega en</T> {p.dias} {p.dias === 1 ? "día" : "días"}</span>
+                <span className="rounded-full bg-[#FFFFFF] px-3 py-1 text-[#40403A]"><T>Vigencia</T> {p.vigencia_dias} <T>días</T></span>
                 {p.anticipo_pct ? (
-                  <span className="rounded-full bg-[#F3F1EA] px-3 py-1 text-[#40403A]"><T>Anticipo</T> {p.anticipo_pct}%</span>
+                  <span className="rounded-full bg-[#FFFFFF] px-3 py-1 text-[#40403A]"><T>Anticipo</T> {p.anticipo_pct}%</span>
                 ) : null}
                 {p.precio === minPrecio && solicitud.propuestas.length > 1 && (
                   <span className="rounded-full bg-[#E6F4EA] px-3 py-1 font-semibold text-[#1E7B3A]"><T>Mejor precio</T></span>
@@ -317,7 +317,7 @@ export default function ComparadorPropuestas({ token, solicitud }: { token: stri
               las demás propuestas se cierran (a los otros talleres les avisamos sin dar tus datos).</T>
             </p>
             {contactoPorAutorizacion && (
-              <label className="mt-3 flex items-start gap-2 rounded-xl bg-[#F3F1EA] p-3 text-sm text-[#40403A]">
+              <label className="mt-3 flex items-start gap-2 rounded-xl bg-[#FFFFFF] p-3 text-sm text-[#40403A]">
                 <input type="checkbox" checked={compartir} onChange={(e) => setCompartir(e.target.checked)} className="mt-1 accent-[#C2560A]" />
                 <span><T>Compartir mi nombre, correo, teléfono y WhatsApp con</T> <b>{confirmar.taller.nombre}</b> <T>para coordinar directamente.</T></span>
               </label>

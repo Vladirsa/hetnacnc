@@ -137,7 +137,7 @@ export default async function PerfilDirectorioPage({ params }: Props) {
       </nav>
 
       <header className={CAJA}>
-        <span className="inline-block rounded-full bg-[#F3F1EA] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#6B675C]">
+        <span className="inline-block rounded-full bg-[#FFFFFF] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#6B675C]">
           <TS>Perfil no reclamado</TS>
         </span>
         <h1 className="mt-3 text-3xl font-extrabold text-[#142033]"><TS>{e.empresa}</TS></h1>
@@ -185,7 +185,7 @@ export default async function PerfilDirectorioPage({ params }: Props) {
           {tipos.length > 0 && (
             <p className="mt-3 flex flex-wrap gap-2">
               {tipos.map((t) => (
-                <span key={t} className="rounded-full bg-[#F3F1EA] px-3 py-1 text-[13px] font-semibold text-[#40403A]"><TS>{t}</TS></span>
+                <span key={t} className="rounded-full bg-[#FFFFFF] px-3 py-1 text-[13px] font-semibold text-[#40403A]"><TS>{t}</TS></span>
               ))}
             </p>
           )}

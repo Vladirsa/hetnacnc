@@ -42,7 +42,7 @@ function VistaPrevia({ foto, config, r, logos }: { foto?: string; config: Config
   return (
     // fija arriba: se sigue viendo mientras el cliente escribe en los campos de abajo
     <div className="sticky -top-4 z-10 -mx-5 -mt-4 mb-4 border-b border-[#E7E4DC] bg-white px-5 pb-3 pt-4">
-    <div className="relative overflow-hidden rounded-[12px] border border-[#E7E4DC] bg-[#F4F2EC]" data-testid="vista-previa">
+    <div className="relative overflow-hidden rounded-[12px] border border-[#E7E4DC] bg-[#FFFFFF]" data-testid="vista-previa">
       {foto ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={foto} alt="" className="block max-h-[170px] w-full object-contain sm:max-h-[220px]" />
@@ -187,7 +187,7 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto, ad
       <div ref={caja} tabIndex={-1} className="flex max-h-[92dvh] w-full max-w-[640px] flex-col rounded-t-[16px] bg-white outline-none sm:rounded-[16px]">
         <div className="flex items-center justify-between border-b border-[#E7E4DC] px-5 py-4">
           <h2 className="m-0 text-[20px] font-bold text-[#1B1B18]"><T>Personalizar</T></h2>
-          <button type="button" onClick={cerrar} aria-label={t("Cerrar")} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F4F2EC] text-[18px] text-[#4A4943] hover:bg-[#E7E4DC]">×</button>
+          <button type="button" onClick={cerrar} aria-label={t("Cerrar")} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FFFFFF] text-[18px] text-[#4A4943] hover:bg-[#F3F2EE]">×</button>
         </div>
         <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4">
           {/* Ronda 20 (Ana): el texto obligatorio quedaba escondido bajo la vista
@@ -310,7 +310,7 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto, ad
                         <button type="button" onClick={() => { poner(c.id, undefined); setLogos((l) => { const x = { ...l }; delete x[c.id]; return x }) }} className="text-[13px] font-semibold text-[#9B3225]"><T>Quitar</T></button>
                       </div>
                     ) : (
-                      <label className="flex h-[120px] w-[160px] cursor-pointer flex-col items-center justify-center gap-1 rounded-[10px] border border-dashed border-[#C9C5BA] bg-[#F8F7F3] text-[13px] text-[#6B6A63] hover:border-[#C2560A]">
+                      <label className="flex h-[120px] w-[160px] cursor-pointer flex-col items-center justify-center gap-1 rounded-[10px] border border-dashed border-[#C9C5BA] bg-[#FFFFFF] text-[13px] text-[#6B6A63] hover:border-[#C2560A]">
                         <span className="text-[26px]">🖼️</span>
                         {c.id in subiendo ? `${subiendo[c.id]} %` : <T>Subir imagen</T>}
                         <input type="file" accept="image/jpeg,image/png" className="hidden" onChange={(e) => { void subir(c.id, e.target.files?.[0]); e.target.value = "" }} />

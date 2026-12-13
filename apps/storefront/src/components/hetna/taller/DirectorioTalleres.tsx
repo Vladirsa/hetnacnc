@@ -255,7 +255,7 @@ export default function DirectorioTalleres({
                 )}
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {[...t.perfil.servicios, ...t.perfil.materiales].slice(0, 5).map((x) => (
-                    <span key={x} className="rounded-full bg-[#F3F1EA] px-2.5 py-0.5 text-xs text-[#40403A]">
+                    <span key={x} className="rounded-full bg-[#FFFFFF] px-2.5 py-0.5 text-xs text-[#40403A]">
                       {x}
                     </span>
                   ))}

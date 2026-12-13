@@ -162,7 +162,7 @@ export function PosventaCliente({ token }: { token: string }) {
           <input type="text" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" value={trampa} onChange={(e) => setTrampa(e.target.value)} />
           <div className="flex flex-wrap items-center gap-2">
             {fotos.map((f, i) => (
-              <span key={i} className="inline-flex items-center gap-1 rounded-full bg-[#F3F2EE] px-3 py-1 text-[13px]">
+              <span key={i} className="inline-flex items-center gap-1 rounded-full bg-[#FFFFFF] px-3 py-1 text-[13px]">
                 {f.name.slice(0, 24)}
                 <button type="button" aria-label="Quitar foto" className="font-bold" onClick={() => setFotos((ya) => ya.filter((_, j) => j !== i))}>
                   ×

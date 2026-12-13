@@ -74,7 +74,7 @@ export default function SeguimientoSolicitud({ token, s }: { token: string; s: V
           return (
             <li key={p.etapa} className="relative flex gap-3 pb-4 last:pb-0">
               {i < linea.length - 1 && (
-                <span className={`absolute left-[11px] top-6 h-full w-0.5 ${hecha ? "bg-[#1E7B3A]" : "bg-[#E7E4DC]"}`} aria-hidden />
+                <span className={`absolute left-[11px] top-6 h-full w-0.5 ${hecha ? "bg-[#1E7B3A]" : "bg-[#FFFFFF]"}`} aria-hidden />
               )}
               <span
                 className={`relative z-[1] grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${
@@ -100,7 +100,7 @@ export default function SeguimientoSolicitud({ token, s }: { token: string; s: V
       </ol>
 
       {s.envio && (
-        <p className="mt-4 rounded-xl bg-[#F3F1EA] px-4 py-3 text-sm text-[#2B2A26]">
+        <p className="mt-4 rounded-xl bg-[#FFFFFF] px-4 py-3 text-sm text-[#2B2A26]">
           <T>Envío:</T> <strong><T>{s.envio.paqueteria || "—"}</T></strong>
           {s.envio.guia && (
             <>

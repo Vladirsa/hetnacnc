@@ -33,7 +33,7 @@ const pesos = (n: number) => `$${n.toLocaleString("es-MX", { minimumFractionDigi
 const fecha = (s: string | Date) => new Date(s).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })
 
 const estadoPedido = (o: { status?: string; fulfillment_status?: string; payment_status?: string }): [string, string] => {
-  if (o.status === "canceled") return ["Cancelado", "bg-[#F3F1EA] text-[#6B675C]"]
+  if (o.status === "canceled") return ["Cancelado", "bg-[#FFFFFF] text-[#6B675C]"]
   if (o.payment_status && ["not_paid", "awaiting", "requires_action"].includes(o.payment_status)) return ["Pago pendiente", "bg-[#FFF3E0] text-[#9A4A06]"]
   switch (o.fulfillment_status) {
     case "delivered":
@@ -43,7 +43,7 @@ const estadoPedido = (o: { status?: string; fulfillment_status?: string; payment
     case "partially_shipped":
       return ["En camino", "bg-[#E8F0FB] text-[#1D4F8C]"]
     default:
-      return ["Preparando", "bg-[#F3F1EA] text-[#44433D]"]
+      return ["Preparando", "bg-[#FFFFFF] text-[#44433D]"]
   }
 }
 
@@ -282,7 +282,7 @@ export default async function MiCuenta({ searchParams }: { searchParams: Promise
                     <li key={o.id}>
                       <LocalizedClientLink
                         href={`/user/orders/${(o as { order_group?: { id: string } }).order_group?.id || o.id}`}
-                        className="flex items-center gap-3 py-3 hover:bg-[#FFFFFF]"
+                        className="flex items-center gap-3 py-3 hover:bg-[#F3F2EE]"
                       >
                         <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-[10px] bg-[#F4F1EA] text-[#9A978C]">
                           {primero?.thumbnail ? (

@@ -54,7 +54,7 @@ const TarjetaLibro = ({ p }: { p: Producto }) => {
   const precio = gratis ? null : getProductPrice({ product: p }).cheapestPrice?.calculated_price
   return (
     <LocalizedClientLink href={`/products/${p.handle}`} className="group flex flex-col gap-2">
-      <span className="relative block aspect-[3/4] overflow-hidden rounded-[10px] border border-[#E7E4DC] bg-[#F3F1EA] shadow-[0_10px_24px_-14px_rgba(20,32,51,0.5)] transition group-hover:-translate-y-1">
+      <span className="relative block aspect-[3/4] overflow-hidden rounded-[10px] border border-[#E7E4DC] bg-[#FFFFFF] shadow-[0_10px_24px_-14px_rgba(20,32,51,0.5)] transition group-hover:-translate-y-1">
         {p.thumbnail ? (
           <Image src={p.thumbnail} alt={p.title} fill sizes="(min-width: 1024px) 200px, 45vw" className="object-cover" />
         ) : (

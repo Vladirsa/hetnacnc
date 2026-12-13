@@ -54,7 +54,7 @@ const SVG: Record<string, string> = {
 export function Patron({ tipo, oscuro = false, children }: { tipo: string; oscuro?: boolean; children?: React.ReactNode }) {
   return (
     <div
-      className={`relative h-full w-full ${oscuro ? "bg-[#1E2329]" : "bg-[#F4F5F7]"}`}
+      className={`relative h-full w-full ${oscuro ? "bg-[#1E2329]" : "bg-[#FFFFFF]"}`}
       style={{ backgroundImage: `url("data:image/svg+xml,${SVG[tipo] || SVG.rejilla}")` }}
       aria-hidden="true"
     >

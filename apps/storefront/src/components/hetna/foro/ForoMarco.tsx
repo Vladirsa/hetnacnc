@@ -102,7 +102,7 @@ export const Lateral = ({ secciones, actual, sesion, destacados, semana = [] }: 
       </LocalizedClientLink>
       <LocalizedClientLink
         href="/foro-cnc/red"
-        className="flex items-center justify-between gap-2 px-3 py-2 mb-1 rounded-[8px] text-[14px] font-semibold text-[#142033] bg-[#EEF1F6] hover:bg-[#E2E7EF]"
+        className="flex items-center justify-between gap-2 px-3 py-2 mb-1 rounded-[8px] text-[14px] font-semibold text-[#142033] bg-[#EEF1F6] hover:bg-[#F3F2EE]"
       >
         <span><TS>Mi red</TS></span>
         <span aria-hidden="true">→</span>
@@ -128,7 +128,7 @@ export const Lateral = ({ secciones, actual, sesion, destacados, semana = [] }: 
             <LocalizedClientLink
               href={`/foro-cnc/${s.slug}`}
               className={`flex items-center justify-between gap-2 px-3 py-2 rounded-[8px] text-[14px] ${
-                actual === s.slug ? "bg-[#FDEEE1] text-[#B34D07] font-semibold" : "text-[#1B1B18] hover:bg-[#F6F4EF]"
+                actual === s.slug ? "bg-[#FDEEE1] text-[#B34D07] font-semibold" : "text-[#1B1B18] hover:bg-[#F3F2EE]"
               }`}
             >
               <span className="truncate"><TS>{s.nombre}</TS></span>

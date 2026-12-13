@@ -264,7 +264,7 @@ export default async function ServicioEnEstado({ params }: Props) {
                   </LocalizedClientLink>
                   <p className="mt-0.5 text-[13px] text-[#6B675C]">{e.ciudad || c.estado}</p>
                   {texto && <p className="mt-2 line-clamp-2 text-sm text-[#40403A]"><TS>{texto}</TS></p>}
-                  <span className="mt-2 inline-block rounded-full bg-[#F3F1EA] px-2 py-0.5 text-[11px] font-semibold text-[#6B675C]"><TS>Perfil no reclamado</TS></span>
+                  <span className="mt-2 inline-block rounded-full bg-[#FFFFFF] px-2 py-0.5 text-[11px] font-semibold text-[#6B675C]"><TS>Perfil no reclamado</TS></span>
                 </li>
               )
             })}

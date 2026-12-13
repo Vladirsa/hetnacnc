@@ -638,7 +638,7 @@ export default function FormSolicitudTaller({
   return (
     <form {...validacionEnEspanol} ref={formRef} onSubmit={enviar} className="grid min-w-0 gap-7 rounded-2xl border border-[#E7E4DC] bg-white p-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:p-7 lg:pb-7">
       {nombreTaller && (
-        <p className="rounded-xl bg-[#F3F1EA] px-4 py-3 text-sm text-[#40403A]">
+        <p className="rounded-xl bg-[#FFFFFF] px-4 py-3 text-sm text-[#40403A]">
           <T>{elegido ? "Se enviará a" : "Cotizando con"}</T> <strong className="text-[#142033]"><T>{nombreTaller}</T></strong>
           {elegido && (
             <button type="button" onClick={quitarElegido} className="ml-2 min-h-[32px] font-semibold text-[#C2560A] underline"><T>Cambiar</T></button>
@@ -757,7 +757,7 @@ export default function FormSolicitudTaller({
         {!prellenado && !conArchivo && tieneArchivo !== "Tengo archivo profesional" && <LeerFotoIA alLeer={llenarDesdeFoto} adjuntar={(f) => elegirArchivos([f])} />}
 
         {opcionArchivo && !opcionArchivo.pideArchivo && !(prellenado && conArchivo) && (
-          <p className="rounded-xl bg-[#F3F1EA] px-4 py-3 text-sm text-[#40403A]">
+          <p className="rounded-xl bg-[#FFFFFF] px-4 py-3 text-sm text-[#40403A]">
             <T>{tieneArchivo === "Sólo tengo medidas"
               ? "Perfecto. Revisa las medidas, el material y la cantidad abajo; el taller te cotiza con eso y, si hace falta, te pide el dibujo."
               : "Sin problema. Descríbela lo mejor que puedas abajo (para qué sirve, medidas, dónde va). Los talleres que también diseñan te cotizan el diseño junto con la fabricación."}</T>
@@ -820,13 +820,13 @@ export default function FormSolicitudTaller({
                       ) : a.subido ? (
                         <span className="block text-xs text-[#2E7D32]"><T>Listo ·</T> {pesoLegible(a.tamano)}</span>
                       ) : (
-                        <span className="mt-1 block h-1.5 overflow-hidden rounded bg-[#E7E4DC]">
+                        <span className="mt-1 block h-1.5 overflow-hidden rounded bg-[#FFFFFF]">
                           <span className="block h-full bg-[#C2560A] transition-all" style={{ width: `${a.avance}%` }} />
                         </span>
                       )}
                     </span>
                     {a.geo && !a.error && (
-                      <span className="hidden shrink-0 rounded-lg bg-[#F3F1EA] px-2 py-1 text-xs font-semibold text-[#142033] sm:block">📐 <T>{a.geo}</T></span>
+                      <span className="hidden shrink-0 rounded-lg bg-[#FFFFFF] px-2 py-1 text-xs font-semibold text-[#142033] sm:block">📐 <T>{a.geo}</T></span>
                     )}
                     {!a.error && (
                       <select
@@ -1189,7 +1189,7 @@ export default function FormSolicitudTaller({
         </p>
       )}
       {/* Ronda 10: a quién llega, junto al botón (antes sólo en la lista de talleres) */}
-      <p className="m-0 rounded-xl bg-[#F3F1EA] px-3 py-2 text-[13px] text-[#40403A]" data-testid="se-enviara-a">
+      <p className="m-0 rounded-xl bg-[#FFFFFF] px-3 py-2 text-[13px] text-[#40403A]" data-testid="se-enviara-a">
         <b className="text-[#142033]"><T>Se enviará a:</T></b>{" "}
         {taller ? (
           <><T>{nombreTaller || "este taller"}</T>{abiertaOtros ? <T> y a otros talleres verificados de la red</T> : null}.</>

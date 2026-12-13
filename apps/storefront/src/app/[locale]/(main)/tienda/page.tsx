@@ -32,7 +32,7 @@ export default async function TiendaPage({ params }: { params: Promise<{ locale:
   const catalogo = await catalogoTienda(locale)
 
   return (
-    <main className="w-full bg-[#E9ECEF] text-[#1E2329]">
+    <main className="w-full bg-[#FFFFFF] text-[#1E2329]">
       <JsonLd datos={[migas([{ nombre: "Inicio", ruta: `https://hetnacnc.com/${locale}` }, { nombre: "Tienda" }])]} />
       <div className="mx-auto max-w-[1200px] px-4 pb-16 pt-6 sm:px-6 lg:px-8">
         <nav aria-label="Migas" className="text-[13px] text-[#5B6370]">

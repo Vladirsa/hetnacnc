@@ -65,11 +65,11 @@ export default async function SolicitudEscanearPage({ params }: { params: Promis
 
         {/* Estados */}
         {s.estado === "cancelada" ? (
-          <p className="mt-5 rounded-[10px] bg-[#F3F3F1] px-4 py-3 text-[15px] font-semibold text-[#6B6A63]"><TS>Solicitud cancelada.</TS></p>
+          <p className="mt-5 rounded-[10px] bg-[#FFFFFF] px-4 py-3 text-[15px] font-semibold text-[#6B6A63]"><TS>Solicitud cancelada.</TS></p>
         ) : (
           <ol className="mt-5 grid grid-cols-2 gap-2 p-0 sm:grid-cols-4 lg:grid-cols-8">
             {PASOS.map(([e, nombre], i) => (
-              <li key={e} className={`list-none rounded-[10px] px-2.5 py-2 text-center text-[12.5px] font-semibold ${i < indice ? "bg-[#E7F6EE] text-[#0F7A4A]" : i === indice ? "bg-[#C2560A] text-white" : "bg-[#F3F3F1] text-[#8A8880]"}`}>
+              <li key={e} className={`list-none rounded-[10px] px-2.5 py-2 text-center text-[12.5px] font-semibold ${i < indice ? "bg-[#E7F6EE] text-[#0F7A4A]" : i === indice ? "bg-[#C2560A] text-white" : "bg-[#FFFFFF] text-[#8A8880]"}`}>
                 <TS>{nombre}</TS>
                 {s.tiempos[e] && <span className="block text-[11px] font-normal opacity-80">{fechaSegura(FECHA, s.tiempos[e])}</span>}
               </li>
@@ -173,7 +173,7 @@ export default async function SolicitudEscanearPage({ params }: { params: Promis
               <ul className="mt-2 flex flex-col gap-1 p-0">
                 {propios.map((a) => (
                   <li key={a.id} className="list-none text-[14px]">
-                    <span className="mr-1 rounded bg-[#F3F3F1] px-1.5 py-0.5 text-[11px] font-bold uppercase text-[#6B6A63]"><TS>{a.tipo}</TS></span>
+                    <span className="mr-1 rounded bg-[#FFFFFF] px-1.5 py-0.5 text-[11px] font-bold uppercase text-[#6B6A63]"><TS>{a.tipo}</TS></span>
                     <a href={`${ruta(a)}?descargar=1`} className="font-semibold text-[#1B1B18] underline"><TS>{a.nombre}</TS></a> <span className="text-[#6B6A63]">· {mb(a.tamano)}</span>
                   </li>
                 ))}

@@ -160,7 +160,7 @@ const MedidorBarra = ({ m }: { m: Medidor }) => {
   const lejos = m.valor > m.okMax * 1.5 || (m.okMin > 0 && m.valor < m.okMin * 0.6)
   const color = dentro ? "#16794F" : lejos ? "#C8322B" : "#C77A0A"
   return (
-    <div className="relative h-2 rounded-full bg-[#EEECE5]" role="img" aria-label={dentro ? "Dentro del rango recomendado" : "Fuera del rango recomendado"}>
+    <div className="relative h-2 rounded-full bg-[#FFFFFF]" role="img" aria-label={dentro ? "Dentro del rango recomendado" : "Fuera del rango recomendado"}>
       <div className="absolute inset-y-0 rounded-full bg-[#BFE5CF]" style={{ left: `${pct(m.okMin)}%`, width: `${Math.max(2, pct(m.okMax) - pct(m.okMin))}%` }} />
       <div className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow" style={{ left: `${pct(m.valor)}%`, background: color }} />
     </div>
@@ -599,7 +599,7 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
             <p className="m-0 mt-0.5 text-[13px] leading-snug text-[#6B6A63]"><T>{proceso.texto}</T></p>
           </div>
           {proceso.modos.length > 1 && (
-            <div className="grid grid-cols-2 gap-1 rounded-[12px] bg-[#F1EFE8] p-1">
+            <div className="grid grid-cols-2 gap-1 rounded-[12px] bg-[#FFFFFF] p-1">
               {proceso.modos.map((m) => (
                 <button key={m.id} type="button" onClick={() => elegirModo(m.id)} className={`rounded-[9px] px-2 py-2 text-[13px] font-semibold transition ${m.id === calc.id ? "bg-[#142033] text-white shadow-sm" : "text-[#6B6A63] hover:text-[#142033]"}`}>
                   <T>{m.nombre}</T>

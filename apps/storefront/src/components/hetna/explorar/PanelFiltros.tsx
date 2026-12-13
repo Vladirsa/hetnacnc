@@ -46,7 +46,7 @@ export function PanelFiltros({ children, activos, total, unidad }: { children: R
         }
       >
         <div className="overflow-y-auto px-5 pb-24 pt-3 md:overflow-visible md:p-0">
-          <div aria-hidden className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-[#D4D9DF] md:hidden" />
+          <div aria-hidden className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-[#FFFFFF] md:hidden" />
           {children}
         </div>
         {abierto && (

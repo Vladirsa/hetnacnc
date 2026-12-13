@@ -104,7 +104,7 @@ export default async function ModeloMaquina({ params }: Props) {
             {m.etiquetas.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {m.etiquetas.map((e) => (
-                  <span key={e} className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${e === "Fabricado en México" ? "bg-[#1E7A52] text-white" : "bg-[#F1EEE7] text-[#40403A]"}`}>
+                  <span key={e} className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${e === "Fabricado en México" ? "bg-[#1E7A52] text-white" : "bg-[#FFFFFF] text-[#40403A]"}`}>
                     {e === "Fabricado en México" ? "🇲🇽 " : ""}<TS>{e}</TS>
                   </span>
                 ))}

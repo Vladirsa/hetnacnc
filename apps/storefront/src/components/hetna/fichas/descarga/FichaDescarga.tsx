@@ -80,7 +80,7 @@ export function ColumnaDescarga({ product, vendedor }: { product: Producto; vend
       {pastillas.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label="Lo más importante">
           {pastillas.map((t) => (
-            <li key={t} className="rounded-full border border-[#D4D9DF] bg-[#F4F5F7] px-2.5 py-1 text-[12.5px] font-semibold leading-tight text-[#1E2329]">
+            <li key={t} className="rounded-full border border-[#D4D9DF] bg-[#FFFFFF] px-2.5 py-1 text-[12.5px] font-semibold leading-tight text-[#1E2329]">
               <TS>{t}</TS>
             </li>
           ))}
@@ -94,7 +94,7 @@ export function ColumnaDescarga({ product, vendedor }: { product: Producto; vend
 /** "¿Lo quieres ya fabricado o con otras medidas?": va debajo de "Fabrícalo". */
 export function ModificarDiseno({ product, vendedor }: { product: Producto; vendedor?: { handle?: string | null; name?: string | null } | null }) {
   return (
-      <section className="rounded-xl border border-dashed border-[#C5CCD3] bg-[#F7F8FA] p-4" aria-labelledby="titulo-modificar">
+      <section className="rounded-xl border border-dashed border-[#C5CCD3] bg-[#FFFFFF] p-4" aria-labelledby="titulo-modificar">
         <h2 id="titulo-modificar" className="m-0 text-[14.5px] font-bold text-[#1E2329]">
           <TS>¿Lo quieres ya fabricado o con otras medidas?</TS>
         </h2>
@@ -131,7 +131,7 @@ function PiezaFabricada({ fotos, compradores }: { fotos: string[]; compradores: 
           <p className="m-0 mt-3 text-[12.5px] font-bold uppercase tracking-[0.06em] text-[#5B6370]"><TS>Del vendedor</TS></p>
           <ul className="mt-1.5 grid grid-cols-3 gap-2 sm:grid-cols-4">
             {fotos.map((u) => (
-              <li key={u} className="relative aspect-square overflow-hidden rounded border border-[#E2E5E9] bg-[#F4F5F7]">
+              <li key={u} className="relative aspect-square overflow-hidden rounded border border-[#E2E5E9] bg-[#FFFFFF]">
                 <a href={u} target="_blank" rel="noopener noreferrer" aria-label="Ver foto de la pieza fabricada">
                   <Image src={u} alt="Pieza fabricada" fill sizes="(min-width: 640px) 180px, 33vw" className="object-cover" />
                 </a>
@@ -145,7 +145,7 @@ function PiezaFabricada({ fotos, compradores }: { fotos: string[]; compradores: 
           <p className="m-0 mt-3 text-[12.5px] font-bold uppercase tracking-[0.06em] text-[#5B6370]"><TS>De compradores</TS></p>
           <ul className="mt-1.5 grid grid-cols-3 gap-2 sm:grid-cols-4">
             {compradores.map((id) => (
-              <li key={id} className="relative aspect-square overflow-hidden rounded border border-[#E2E5E9] bg-[#F4F5F7]">
+              <li key={id} className="relative aspect-square overflow-hidden rounded border border-[#E2E5E9] bg-[#FFFFFF]">
                 <a href={`/api/resena-foto/${id}`} target="_blank" rel="noopener noreferrer" aria-label="Ver foto de un comprador">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={`/api/resena-foto/${id}`} alt="Foto de un comprador" loading="lazy" className="h-full w-full object-cover" />

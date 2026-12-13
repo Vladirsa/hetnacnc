@@ -28,7 +28,7 @@ function GrupoFiltro({ g, sp, base }: { g: Grupo; sp: URLSearchParams; base: str
             href={`${base}${conOpcion(sp, g.clave, o.valor)}`}
             scroll={false}
             rel="nofollow"
-            className="flex min-h-[34px] items-center gap-2.5 rounded-md px-1 text-[14px] text-[#1E2329] hover:bg-[#F4F5F7]"
+            className="flex min-h-[34px] items-center gap-2.5 rounded-md px-1 text-[14px] text-[#1E2329] hover:bg-[#F3F2EE]"
             aria-current={o.activa ? "true" : undefined}
           >
             <span

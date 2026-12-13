@@ -39,7 +39,7 @@ export function Portafolio({ pasos }: { pasos: Paso[] }) {
   return (
     <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
       {fotos.slice(0, 8).map((f) => (
-        <a key={f.id} href={urlFoto(f.id)} target="_blank" rel="noopener" title={f.titulo} className="block overflow-hidden rounded-[10px] border border-[#E7E4DC] bg-[#F6F4EF]">
+        <a key={f.id} href={urlFoto(f.id)} target="_blank" rel="noopener" title={f.titulo} className="block overflow-hidden rounded-[10px] border border-[#E7E4DC] bg-[#FFFFFF]">
           <Image src={urlFoto(f.id)} alt={f.titulo} width={240} height={240} className="aspect-square h-full w-full object-cover" />
         </a>
       ))}
@@ -80,7 +80,7 @@ export function Trayectoria({ pasos }: { pasos: Paso[] }) {
                 {p.tipo === "proyecto" && fotosDe(p).length > 0 && (
                   <div className="mt-2 grid max-w-[520px] grid-cols-2 gap-2 sm:grid-cols-4">
                     {fotosDe(p).map((id) => (
-                      <a key={id} href={urlFoto(id)} target="_blank" rel="noopener" className="block overflow-hidden rounded-[10px] border border-[#E7E4DC] bg-[#F6F4EF]">
+                      <a key={id} href={urlFoto(id)} target="_blank" rel="noopener" className="block overflow-hidden rounded-[10px] border border-[#E7E4DC] bg-[#FFFFFF]">
                         <Image src={urlFoto(id)} alt={`Foto del proyecto ${p.titulo}`} width={240} height={240} className="aspect-square h-full w-full object-cover" />
                       </a>
                     ))}
@@ -185,7 +185,7 @@ export function ProductosRed({ productos }: { productos: ProductoRed[] }) {
       <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-1">
         {productos.map((p) => (
           <LocalizedClientLink key={p.id} href={`/products/${p.handle}`} className="w-[150px] shrink-0 snap-start rounded-[12px] border border-[#E7E4DC] bg-white hover:border-[#C2560A]">
-            <span className="block aspect-square overflow-hidden rounded-t-[12px] bg-[#F3F1EA]">
+            <span className="block aspect-square overflow-hidden rounded-t-[12px] bg-[#FFFFFF]">
               <Image src={p.foto || "/images/placeholder.svg"} alt={p.titulo} width={300} height={300} className="h-full w-full object-cover" />
             </span>
             <span className="block p-2.5">

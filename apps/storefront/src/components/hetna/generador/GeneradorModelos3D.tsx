@@ -257,7 +257,7 @@ export function GeneradorModelos3D({ inicial }: { inicial?: string } = {}) {
             })}
 
             {malla && (
-              <p className="m-0 rounded-[8px] bg-[#F3F1EA] px-3 py-2 text-[13px] text-[#40403A]">
+              <p className="m-0 rounded-[8px] bg-[#FFFFFF] px-3 py-2 text-[13px] text-[#40403A]">
                 <T>Medidas de la pieza:</T> <b><T>{pieza?.medidas || `${malla.medidas.map(r1).join(" × ")} mm`}</T></b>
                 {pieza?.conTapa && <span className="block text-[12px] text-[#6B675C]"><T>{`Con la tapa acomodada al lado, el archivo mide ${malla.medidas.map(r1).join(" × ")} mm.`}</T></span>}
                 {modelo.modoEspiral && pieza && <span className="block text-[12px] text-[#6B675C]"><T>{`≈ ${Math.max(1, Math.round(pieza.gramos))} g de PLA en modo espiral.`}</T></span>}

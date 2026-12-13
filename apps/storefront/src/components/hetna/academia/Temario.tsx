@@ -70,7 +70,7 @@ export function Temario({
             </p>
             <span className="text-[13px] font-semibold text-[#C2560A]">{pct}%</span>
           </div>
-          <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[#F1EEE7]">
+          <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[#FFFFFF]">
             <div className="h-full rounded-full bg-[#C2560A] transition-all" style={{ width: `${pct}%` }} />
           </div>
           {terminado && slug && (
@@ -148,7 +148,7 @@ export function Temario({
                         document.getElementById("temario")?.scrollIntoView({ behavior: "smooth" })
                       }}
                       className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-[13.5px] ${
-                        activa ? "bg-[#FDEEE1]" : puede ? "hover:bg-[#FFFFFF]" : ""
+                        activa ? "bg-[#FDEEE1]" : puede ? "hover:bg-[#F3F2EE]" : ""
                       } ${puede ? "cursor-pointer text-[#1B1B18]" : "cursor-default text-[#6B6A63]"}`}
                     >
                       <span className="flex items-center gap-2.5">

@@ -31,7 +31,7 @@ function Bloque({ titulo, lugar, v, set }: {
   return (
     <fieldset className="grid gap-3 rounded-2xl border border-[#E7E4DC] bg-white p-4 sm:p-5">
       <legend className="px-1 text-base font-extrabold text-[#142033]"><T>{titulo}</T></legend>
-      <p className="rounded-xl bg-[#F3F1EA] px-3 py-2 text-sm text-[#40403A]">
+      <p className="rounded-xl bg-[#FFFFFF] px-3 py-2 text-sm text-[#40403A]">
         <T>Col.</T> {lugar.colonia}, {[lugar.municipio, lugar.estado].filter(Boolean).join(", ")} · C.P. {lugar.cp}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">

@@ -51,7 +51,7 @@ const Ruta = ({
         <span
           className={
             "inline-block rounded-full px-3 py-1 text-[12px] font-bold uppercase tracking-wider " +
-            (oscuro ? "bg-[#C2560A] text-white" : "bg-[#FAF6EF] text-[#B34D07]")
+            (oscuro ? "bg-[#C2560A] text-white" : "bg-[#FFFFFF] text-[#B34D07]")
           }
         >
           <TS>{etiqueta}</TS>
@@ -63,7 +63,7 @@ const Ruta = ({
         className={
           "rounded-full px-5 py-2.5 text-[14px] font-bold " +
           (oscuro
-            ? "bg-white text-[#142033] hover:bg-[#FAF6EF]"
+            ? "bg-white text-[#142033] hover:bg-[#F3F2EE]"
             : "bg-[#C2560A] text-white hover:bg-[#A84A08]")
         }
       >
@@ -77,7 +77,7 @@ const Ruta = ({
           <div
             className={
               "flex-1 rounded-2xl p-4 " +
-              (oscuro ? "bg-white/[0.07] ring-1 ring-white/10" : "bg-[#FAF6EF]")
+              (oscuro ? "bg-white/[0.07] ring-1 ring-white/10" : "bg-[#FFFFFF]")
             }
           >
             <span className="mb-2 flex h-9 w-9 items-center justify-center rounded-full bg-[#C2560A] text-[16px] font-extrabold text-white">

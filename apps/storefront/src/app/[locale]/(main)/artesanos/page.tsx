@@ -43,7 +43,7 @@ export default async function ArtesanosPage() {
     .sort((a, b) => Number(b.verificado) - Number(a.verificado) || a.nombre.localeCompare(b.nombre, "es"))
 
   return (
-    <main className="w-full bg-[#FAF6EF] text-[#1B1B18]">
+    <main className="w-full bg-[#FFFFFF] text-[#1B1B18]">
       <section className="bg-[#3B2412] px-4 py-10 text-white lg:px-16 lg:py-14">
         <div className="mx-auto max-w-[1100px]">
           <p className="m-0 text-[13px] font-semibold uppercase tracking-[0.08em] text-[#F2C49B]"><TS>Artesanos y oficios</TS></p>
@@ -137,7 +137,7 @@ export default async function ArtesanosPage() {
           <p className="m-0 mt-1 text-[14.5px] text-[#6B6A63]"><TS>Los talleres de la red te cortan, graban o maquinan lo que necesitas; tú terminas la pieza a mano.</TS></p>
           <ul className="m-0 mt-4 grid list-none grid-cols-1 gap-3 p-0 md:grid-cols-2">
             {QUE_CNC.map((q) => (
-              <li key={q.oficio} className="rounded-[12px] bg-[#FAF6EF] p-4">
+              <li key={q.oficio} className="rounded-[12px] bg-[#FFFFFF] p-4">
                 <span className="block text-[15px] font-bold text-[#142033]"><TS>{q.oficio}</TS></span>
                 <span className="block text-[13.5px] text-[#4A4A44]"><TS>{q.usa}</TS></span>
               </li>
