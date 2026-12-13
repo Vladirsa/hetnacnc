@@ -4,11 +4,15 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { sincronizarLicitacionesGobierno } from "../lib/licitaciones-gobierno"
+import { avisarNuevasGobierno, recordatoriosGobierno } from "../lib/licitaciones-gobierno-avisos"
 
 export default async function licitacionesGobiernoSyncJob(container: MedusaContainer) {
   const logger = container.resolve("logger") as any
   const knex = container.resolve(ContainerRegistrationKeys.PG_CONNECTION)
-  await sincronizarLicitacionesGobierno(knex, logger)
+  const r = await sincronizarLicitacionesGobierno(knex, logger)
+  // Avisos: sólo si la lectura salió bien (si no, mañana se avisa lo que llegue)
+  if (r.ok) await avisarNuevasGobierno(knex, logger).catch((e) => logger.warn(`[licitaciones-gobierno] avisos: ${e.message}`))
+  await recordatoriosGobierno(knex, logger).catch((e) => logger.warn(`[licitaciones-gobierno] recordatorios: ${e.message}`))
 }
 
 export const config = {
