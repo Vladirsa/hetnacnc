@@ -30,7 +30,9 @@ if [ "${1:-}" = "--instalar" ]; then
 fi
 
 # Se lee con grep y no con «source»: el .env no es un script de bash
-leer() { grep -E "^$1=" "$ENV_API" 2>/dev/null | head -1 | cut -d= -f2- | sed -e 's/^["'\'']//' -e 's/["'\'']$//'; }
+# «|| true»: si la variable no está (la URL es opcional), grep sale con 1 y,
+# con «set -e», el script terminaba en silencio sin hacer la consulta
+leer() { { grep -E "^[[:space:]]*$1[[:space:]]*=" "$ENV_API" 2>/dev/null || true; } | head -1 | cut -d= -f2- | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^["'\'']//' -e 's/["'\'']$//'; }
 url="$(leer COTIZADOR_SUPABASE_URL)"
 url="${url:-https://ldfmkfbhcbsbecfbzsny.supabase.co}"
 url="${url%/}"
@@ -52,7 +54,8 @@ codigo=000
 for intento in 1 2 3; do
   codigo="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
     -H "apikey: $llave" -H "Authorization: Bearer $llave" -H 'Range: 0-0' \
-    "$url/rest/v1/negocios?select=id&limit=1" 2>/dev/null || echo 000)"
+    "$url/rest/v1/negocios?select=id&limit=1" 2>/dev/null || true)"
+  codigo="${codigo:0:3}"; codigo="${codigo:-000}"
   case "$codigo" in 200|206) break ;; esac
   sleep 20
 done
