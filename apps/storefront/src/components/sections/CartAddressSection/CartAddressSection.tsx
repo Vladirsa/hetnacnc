@@ -46,7 +46,11 @@ const DatosDigital = ({
   const listo = Boolean(cart?.email && (cart?.shipping_methods?.length ?? 0) > 0)
   const paso = searchParams.get("step")
   const manual = searchParams.get("manual") === "1"
-  const abierto = paso === "address" || (paso === "delivery" && !manual) || (!paso && !listo)
+  // Ronda 20 (Sofía): «Siguiente: forma de pago» no avanzaba; replace + refresh
+  // se cancelaban y la URL seguía en step=address con el formulario abierto.
+  // Al guardar se cierra en el cliente, igual que la dirección (ronda 19).
+  const [cerrado, setCerrado] = useState(false)
+  const abierto = !cerrado && (paso === "address" || (paso === "delivery" && !manual) || (!paso && !listo))
   const [mensaje, accion, guardando] = useActionState(datosCompraDigital, "")
 
   useEffect(() => {
@@ -56,8 +60,9 @@ const DatosDigital = ({
   useEffect(() => {
     // Si algún vendedor pide elegir envío a mano, se sigue con el paso de siempre
     if (mensaje === "success") {
-      router.replace(`${pathname}?step=payment`)
-      router.refresh()
+      setCerrado(true)
+      // replace ya trae el carrito nuevo; el refresh aparte lo cancelaba
+      router.replace(`${pathname}?step=payment`, { scroll: false })
       // llevar la vista a la forma de pago (ronda 15, Sofía: el paso cambiaba pero la pantalla no)
       setTimeout(() => document.getElementById("pago")?.scrollIntoView({ behavior: "smooth", block: "start" }), 600)
     } else if (mensaje === "manual") {
@@ -73,8 +78,8 @@ const DatosDigital = ({
     <PasoCheckout
       numero={0}
       titulo="Tus datos"
-      listo={(listo || manual) && !abierto}
-      onEditar={(listo || manual) && !abierto ? () => router.replace(`${pathname}?step=address`) : undefined}
+      listo={(listo || manual || cerrado) && !abierto}
+      onEditar={(listo || manual || cerrado) && !abierto ? () => { setCerrado(false); router.replace(`${pathname}?step=address`) } : undefined}
       testId="checkout-step-address"
     >
       {abierto ? (
@@ -116,7 +121,7 @@ const DatosDigital = ({
             data-testid="address-error-message"
           />
         </form>
-      ) : (listo || manual) && cart?.email ? (
+      ) : (listo || manual || cerrado) && cart?.email ? (
         <div className="text-[14px] leading-relaxed text-[#4A4943]">
           <p className="font-semibold text-[#1B1B18]">{nombreActual}</p>
           <p className="break-all text-[#6B6A63]">{cart?.email}</p>

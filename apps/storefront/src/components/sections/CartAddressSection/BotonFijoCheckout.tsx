@@ -78,14 +78,22 @@ export function BotonFijoCheckout({ envioListo, sinEnvios = false, pagoListo: pa
     ir("envio")
   }
 
+  // Ronda 20 (Marisol): «Revisar y pagar» no coincidía con el botón final
+  // «Pagar con Mercado Pago» y no quedaba claro cuál cobra. La barra nombra
+  // ese mismo botón («Ir a «Pagar con Mercado Pago»») y sigue sin cobrar.
   return (
     <button
       type="button"
+      // Ronda 20 (Beto): con el teclado abierto, el primer toque sólo quitaba
+      // el foco del campo; el teclado se cerraba, la página saltaba y el
+      // clic se perdía. Se evita que el toque robe el foco: avanza a la primera.
+      onPointerDown={(e) => e.preventDefault()}
+      onMouseDown={(e) => e.preventDefault()}
       onClick={alTocar}
       className="flex-1 rounded-[12px] bg-[#C2560A] py-3.5 text-center text-[16px] font-extrabold text-white"
       data-testid="checkout-sticky-button"
     >
-      {envioListo && pagoListo ? <T>Revisar y pagar</T> : envioListo ? <T>Elegir forma de pago</T> : sinEnvios ? <T>Ver opciones</T> : <T>Elegir envío</T>}
+      {envioListo && pagoListo ? <><T>Ir a</T> «<T>{etiqueta === "Pagar" ? "Pagar" : etiqueta}</T>»</> : envioListo ? <T>Elegir forma de pago</T> : sinEnvios ? <T>Ver opciones</T> : <T>Elegir envío</T>}
     </button>
   )
 }

@@ -45,6 +45,12 @@ export const CartItemsProducts = ({
       {validProducts.map((product) => {
         // + color, colores por parte y texto de una pieza de Impresión 3D bajo pedido
         const options = [...Object.entries(product.variant_option_values ?? {}), ...detalleRenglon(product.metadata)]
+        // Ronda 20 (Mariana): no se veía la medida elegida («Mediano (9 cm)»)
+        // cuando el renglón no trae las opciones; se muestra el nombre de la variante.
+        const vt = product.variant_title || (product.variant as any)?.title
+        if (!Object.keys(product.variant_option_values ?? {}).length && vt && !["Única", "Default", "Default variant", "Default Variant"].includes(vt)) {
+          options.unshift(["Opción", vt])
+        }
 
         const subtotal = product.subtotal ?? 0
         const comparar = (product.compare_at_unit_price || 0) * product.quantity
@@ -65,7 +71,7 @@ export const CartItemsProducts = ({
         // opciones.
         // Ronda 17: la clave interna confundía (se leía como código raro); ya
         // no se enseña. La foto es la de la variante elegida (su color) si la hay.
-        const foto = (product.variant as any)?.thumbnail || (product.variant as any)?.images?.[0]?.url || product.thumbnail
+        const foto = (product.variant as any)?.thumbnail || (product.variant as any)?.images?.[0]?.url || product.thumbnail || (product as any).product?.thumbnail
 
         const seleccionado = seleccion ? seleccion.estaSeleccionado(product.id) : true
 
