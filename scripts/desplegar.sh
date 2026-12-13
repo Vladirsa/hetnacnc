@@ -182,7 +182,11 @@ fi
 export PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
 if ! ls /opt/ms-playwright/chromium_headless_shell-* >/dev/null 2>&1 && ! ls /opt/ms-playwright/chromium-* >/dev/null 2>&1; then
   paso "Instalando el navegador para licitaciones de gobierno (Chromium)"
-  PW_CLI="$(cd "$RAIZ/packages/api" && node -p "require.resolve('playwright-core/cli.js')" 2>/dev/null || true)"
+  # Ruta directa: playwright-core no deja hacer require.resolve de su cli.js
+  PW_CLI=""
+  for c in "$RAIZ/packages/api/node_modules/playwright-core/cli.js" "$RAIZ/node_modules/playwright-core/cli.js"; do
+    [ -f "$c" ] && PW_CLI="$c" && break
+  done
   if [ -n "$PW_CLI" ] && node "$PW_CLI" install --with-deps chromium >/dev/null 2>&1; then
     chmod -R a+rX /opt/ms-playwright 2>/dev/null || true
     verde "✓ Chromium instalado"
