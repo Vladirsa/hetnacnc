@@ -3,7 +3,8 @@
 // proyectos, donde los clientes piden cotización). Aquí se muestran contratos
 // que publica el gobierno y que le sirven a un taller CNC/metal-mecánica.
 // Ver la lista en la página pública del sitio es gratis; aquí, en el panel,
-// el taller avisa que le interesa uno (requiere plan Taller o superior).
+// el taller se anota en una (requiere plan Taller o superior): recibe
+// recordatorios de fechas y la lista de documentos (lib/licitaciones-gobierno-avisos.ts).
 import { T, traducir } from "../../lib/idioma"
 import { useEffect, useState } from "react"
 import type { RouteConfig } from "@mercurjs/dashboard-sdk"
@@ -48,7 +49,25 @@ const pesos = (n, moneda) => {
     return `$${v.toLocaleString("es-MX")}`
   }
 }
-const fechaCorta = (v) => (v ? new Date(v).toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" }) : null)
+const fechaHora = (v) =>
+  v ? new Date(v).toLocaleString("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null
+const diasRestantes = (v) => {
+  if (!v) return null
+  const ms = new Date(v).getTime() - Date.now()
+  return Number.isNaN(ms) ? null : Math.max(0, Math.ceil(ms / 86400000))
+}
+
+// Mismos colores que la página pública (/mx/licitaciones-gobierno)
+const COLOR = {
+  corte: ["#FDEBDD", "#B34D07"],
+  maquinado: ["#E6ECF5", "#142033"],
+  metal: ["#ECEAE4", "#40403A"],
+  senaletica: ["#FFF3D6", "#8A5A00"],
+  mobiliario: ["#EFE6DA", "#6B4A22"],
+  plasticos: ["#E3F2F4", "#1F6670"],
+  industrial: ["#E9E6F2", "#45407A"],
+}
+const colorDe = (c) => COLOR[c] || COLOR.corte
 
 // Mismo criterio que el resto del panel para linkear al sitio público (solicitudes/page.tsx)
 const SITIO = (typeof window !== "undefined" && /localhost|127\.0\.0\.1/.test(window.location.hostname)) ? "http://localhost:8000" : "https://hetnacnc.com"
@@ -56,8 +75,8 @@ const SITIO = (typeof window !== "undefined" && /localhost|127\.0\.0\.1/.test(wi
 function AvisoPlan() {
   return (
     <div style={{ ...S.card, background: "#FFF8EE", border: "1px solid #F2C98F" }}>
-      <b><T>Para participar necesitas el plan Taller o superior.</T></b>{" "}
-      <T>Con el plan Gratis puedes ver todas las licitaciones; para que HETNA te ayude a armar tu propuesta, sube de plan.</T>{" "}
+      <b><T>Para anotarte en una licitación necesitas el plan Taller o superior.</T></b>{" "}
+      <T>Con el plan Gratis puedes verlas todas. Con el plan Taller te avisamos el mismo día de las nuevas, te recordamos la junta de aclaraciones y la entrega, y te damos la lista de documentos.</T>{" "}
       <a href={`${SITIO}/servicios/cotizador-cnc#planes`} target="_blank" rel="noopener noreferrer" style={{ color: "#C2560A", fontWeight: 700 }}>
         <T>Ver planes</T>
       </a>
@@ -65,13 +84,44 @@ function AvisoPlan() {
   )
 }
 
-function Tarjeta({ lic, puedeParticipar, alParticipar }) {
+function Documentos({ documentos, abiertoInicial = false }) {
+  const [abierto, setAbierto] = useState(abiertoInicial)
+  if (!documentos?.length) return null
+  return (
+    <div style={{ ...S.card, background: "#F7F9FC" }}>
+      <button type="button" onClick={() => setAbierto(!abierto)} style={{ ...S.btn2, border: 0, padding: 0, color: "#142033", fontSize: 15 }}>
+        📁 <T>Documentos que normalmente piden</T> {abierto ? "▲" : "▼"}
+      </button>
+      {abierto && (
+        <>
+          <p style={{ fontSize: 13, color: "#6B675C", margin: "8px 0" }}>
+            <T>Júntalos una vez y te sirven para todas. Cada licitación tiene sus propios formatos: lee siempre las bases en la ficha oficial. La propuesta la firmas y la envías tú en ComprasMX con tu e.firma.</T>
+          </p>
+          <ol style={{ margin: 0, paddingLeft: 20, fontSize: 13, color: "#40403A", lineHeight: 1.5 }}>
+            {documentos.map((d) => (
+              <li key={d.doc} style={{ marginBottom: 6 }}>
+                <b><T>{d.doc}</T></b>
+                <br />
+                <span style={{ color: "#6B675C" }}><T>{d.nota}</T></span>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Tarjeta({ lic, cat, puedeParticipar, alParticipar }) {
   const [abierto, setAbierto] = useState(false)
   const [mensaje, setMensaje] = useState("")
   const [enviando, setEnviando] = useState(false)
   const [msg, setMsg] = useState(null)
   const monto = pesos(lic.monto, lic.moneda)
-  const limite = fechaCorta(lic.fecha_limite)
+  const entrega = fechaHora(lic.fecha_limite)
+  const aclaraciones = fechaHora(lic.fecha_aclaraciones)
+  const dias = diasRestantes(lic.fecha_limite)
+  const [fondo, tinta] = colorDe(lic.categoria)
 
   const enviar = async () => {
     setEnviando(true)
@@ -94,53 +144,80 @@ function Tarjeta({ lic, puedeParticipar, alParticipar }) {
     }
   }
 
+  const chip = { background: "#F4F2EC", color: "#40403A", borderRadius: 8, padding: "3px 8px", fontSize: 12 }
+
   return (
-    <div style={S.card}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "flex-start" }}>
-        <strong style={{ fontSize: 15, color: "#142033" }}><T>{lic.titulo}</T></strong>
-        {monto && <span style={S.tag("#FFF1E6", "#C2560A")}>{monto}</span>}
-      </div>
-      {lic.dependencia && <p style={{ margin: "4px 0 0", fontSize: 13, color: "#6B675C" }}><T>{lic.dependencia}</T></p>}
-      {lic.descripcion && (
-        <p style={{ margin: "8px 0 0", fontSize: 13, color: "#40403A", whiteSpace: "pre-line" }}>
-          {lic.descripcion.length > 300 ? lic.descripcion.slice(0, 300) + "…" : lic.descripcion}
-        </p>
-      )}
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", marginTop: 10, fontSize: 12, color: "#6B675C" }}>
-        {limite ? <span><T>Cierra</T>: {limite}</span> : <span><T>Sin fecha límite publicada</T></span>}
-        {lic.url_fuente && (
-          <a href={lic.url_fuente} target="_blank" rel="noopener noreferrer" style={{ color: "#142033", fontWeight: 600 }}>
-            <T>Ver ficha oficial</T>
-          </a>
+    <div style={{ ...S.card, padding: 0, marginBottom: 0, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+      <div style={{ background: fondo, padding: "10px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+        <span style={{ color: tinta, fontWeight: 700, fontSize: 13, display: "inline-flex", alignItems: "center", gap: 8 }}>
+          <span style={{ fontSize: 22, lineHeight: 1 }}>{cat?.icono || "📋"}</span>
+          <T>{cat?.nombre || "Licitación"}</T>
+        </span>
+        {dias !== null && (
+          <span style={S.tag(dias <= 3 ? "#B3261E" : "#fff", dias <= 3 ? "#fff" : "#142033")}>
+            {dias === 0 ? <T>Cierra hoy</T> : <>{dias} <T>{dias === 1 ? "día" : "días"}</T></>}
+          </span>
         )}
       </div>
-
-      {lic.ya_interesado ? (
-        <p style={{ marginTop: 12, fontSize: 13, color: "#1E7B3A", fontWeight: 700 }}><T>✓ Ya avisaste que te interesa. HETNA te contacta para ayudarte con la propuesta.</T></p>
-      ) : !puedeParticipar ? (
-        <p style={{ marginTop: 12, fontSize: 13, color: "#8A5A00" }}><T>Sube al plan Taller o superior para participar en esta licitación.</T></p>
-      ) : !abierto ? (
-        <button type="button" style={{ ...S.btn, marginTop: 12 }} onClick={() => setAbierto(true)}>
-          <T>Quiero participar</T>
-        </button>
-      ) : (
-        <div style={{ marginTop: 12 }}>
-          <textarea
-            style={S.area}
-            value={mensaje}
-            maxLength={600}
-            onChange={(e) => setMensaje(e.target.value)}
-            placeholder={traducir("Cuéntale a HETNA por qué te interesa esta licitación (opcional)")}
-          />
-          <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 8, flexWrap: "wrap" }}>
-            <button type="button" style={{ ...S.btn, opacity: enviando ? 0.6 : 1 }} disabled={enviando} onClick={enviar}>
-              <T>{enviando ? "Enviando..." : "Confirmar interés"}</T>
-            </button>
-            <button type="button" style={{ ...S.btn2, border: 0 }} onClick={() => setAbierto(false)}><T>Cancelar</T></button>
-            {msg && <span style={{ fontSize: 13, color: "#B3261E" }}><T>{msg}</T></span>}
+      <div style={{ padding: 16, display: "flex", flexDirection: "column", flex: 1 }}>
+        <strong style={{ fontSize: 15, color: "#142033", lineHeight: 1.35 }}>{lic.titulo}</strong>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
+          {lic.dependencia && <span style={chip}>🏛️ {lic.dependencia}</span>}
+          {lic.entidad && <span style={chip}>📍 {lic.entidad}</span>}
+          {lic.tipo_procedimiento && <span style={chip}>{lic.tipo_procedimiento}</span>}
+          {monto && <span style={{ ...chip, background: "#FFF1E6", color: "#C2560A", fontWeight: 700 }}>{monto}</span>}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 12, fontSize: 12, color: "#6B675C" }}>
+          <div>
+            <T>Junta de aclaraciones</T>
+            <div style={{ color: "#142033", fontWeight: 700, marginTop: 2 }}>{aclaraciones || <T>Sin fecha publicada</T>}</div>
+          </div>
+          <div>
+            <T>Entrega de propuestas</T>
+            <div style={{ color: "#142033", fontWeight: 700, marginTop: 2 }}>{entrega || <T>Sin fecha publicada</T>}</div>
           </div>
         </div>
-      )}
+        {lic.numero_procedimiento && <p style={{ margin: "10px 0 0", fontSize: 11, color: "#8A877C" }}>{lic.numero_procedimiento}</p>}
+
+        <div style={{ marginTop: "auto", paddingTop: 12 }}>
+          {lic.url_fuente && (
+            <a href={lic.url_fuente} target="_blank" rel="noopener noreferrer" style={{ color: "#142033", fontWeight: 600, fontSize: 13 }}>
+              <T>Ver ficha oficial y bases</T>
+            </a>
+          )}
+          {lic.ya_interesado ? (
+            <p style={{ marginTop: 10, fontSize: 13, color: "#1E7B3A", fontWeight: 700 }}>
+              <T>✓ Te anotaste. Te recordamos la junta de aclaraciones y la entrega por correo, en tu panel y por WhatsApp. Te mandamos por correo la lista de documentos.</T>
+            </p>
+          ) : !puedeParticipar ? (
+            <p style={{ marginTop: 10, fontSize: 13, color: "#8A5A00" }}><T>Sube al plan Taller o superior para anotarte en esta licitación.</T></p>
+          ) : !abierto ? (
+            <button type="button" style={{ ...S.btn, marginTop: 10, display: "block" }} onClick={() => setAbierto(true)}>
+              <T>Quiero participar</T>
+            </button>
+          ) : (
+            <div style={{ marginTop: 10 }}>
+              <p style={{ fontSize: 13, color: "#40403A", margin: "0 0 8px" }}>
+                <T>Al anotarte te recordamos las fechas y te mandamos la lista de documentos. HETNA también se entera, por si necesitas ayuda.</T>
+              </p>
+              <textarea
+                style={S.area}
+                value={mensaje}
+                maxLength={600}
+                onChange={(e) => setMensaje(e.target.value)}
+                placeholder={traducir("¿Algo que quieras que HETNA sepa? (opcional)")}
+              />
+              <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 8, flexWrap: "wrap" }}>
+                <button type="button" style={{ ...S.btn, opacity: enviando ? 0.6 : 1 }} disabled={enviando} onClick={enviar}>
+                  <T>{enviando ? "Enviando..." : "Anotarme"}</T>
+                </button>
+                <button type="button" style={{ ...S.btn2, border: 0 }} onClick={() => setAbierto(false)}><T>Cancelar</T></button>
+                {msg && <span style={{ fontSize: 13, color: "#B3261E" }}><T>{msg}</T></span>}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
@@ -149,6 +226,7 @@ export default function LicitacionesGobierno() {
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState(null)
   const [buscar, setBuscar] = useState("")
+  const [categoria, setCategoria] = useState("")
 
   const cargar = () =>
     fetch("/vendor/hetna-gobierno", { credentials: "include" })
@@ -163,37 +241,68 @@ export default function LicitacionesGobierno() {
   if (error) return <div style={S.page}><T>{error}</T></div>
   if (!datos) return <div style={S.page}><T>Cargando...</T></div>
 
+  const categorias = datos.categorias || []
+  const catPorClave = Object.fromEntries(categorias.map((c) => [c.clave, c]))
   const sinAcentos = (v) => String(v || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
   const q = sinAcentos(buscar).trim()
-  const lista = (datos.licitaciones || []).filter(
-    (l) => !q || sinAcentos([l.titulo, l.descripcion, l.dependencia].filter(Boolean).join(" ")).includes(q)
+  const todas = datos.licitaciones || []
+  const lista = todas.filter(
+    (l) =>
+      (!categoria || l.categoria === categoria) &&
+      (!q || sinAcentos([l.titulo, l.descripcion, l.dependencia, l.entidad].filter(Boolean).join(" ")).includes(q))
   )
+  const anotadas = todas.filter((l) => l.ya_interesado).length
+  const pildora = (activa) => ({
+    border: 0,
+    borderRadius: 999,
+    padding: "7px 14px",
+    fontSize: 13,
+    fontWeight: 600,
+    cursor: "pointer",
+    background: activa ? "#142033" : "#EFEDE6",
+    color: activa ? "#fff" : "#40403A",
+  })
 
   return (
     <div style={S.page}>
       <h1 style={S.h1}><T>Licitaciones de gobierno</T></h1>
       <p style={S.sub}>
-        <T>Contratos públicos del gobierno de México que le sirven a tu giro (CNC, láser, plasma, torno, metal-mecánica). Se actualiza todos los días.</T>
+        <T>Licitaciones abiertas en ComprasMX que le sirven a tu taller. Se actualiza todos los días.</T>
+        {anotadas > 0 && <> · <b>{anotadas}</b> <T>{anotadas === 1 ? "anotada" : "anotadas"}</T></>}
       </p>
 
       {!datos.mi_plan_alcanza && <AvisoPlan />}
 
       <input
-        style={{ ...S.input, marginBottom: 14 }}
+        style={{ ...S.input, marginBottom: 10 }}
         value={buscar}
         onChange={(e) => setBuscar(e.target.value)}
-        placeholder={traducir("Buscar por título, dependencia o descripción…")}
+        placeholder={traducir("Buscar por título, dependencia o estado…")}
       />
-
-      {!lista.length && (
-        <div style={{ ...S.card, textAlign: "center", color: "#6B675C" }}>
-          <T>{q ? "Ninguna licitación coincide con tu búsqueda." : "Por el momento no hay licitaciones abiertas del giro CNC. Vuelve a revisar pronto."}</T>
+      {categorias.length > 0 && (
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
+          <button type="button" style={pildora(!categoria)} onClick={() => setCategoria("")}><T>Todas</T></button>
+          {categorias.map((c) => (
+            <button key={c.clave} type="button" style={pildora(categoria === c.clave)} onClick={() => setCategoria(c.clave)}>
+              {c.icono} <T>{c.nombre}</T>
+            </button>
+          ))}
         </div>
       )}
 
-      {lista.map((lic) => (
-        <Tarjeta key={lic.id} lic={lic} puedeParticipar={datos.mi_plan_alcanza} alParticipar={cargar} />
-      ))}
+      <Documentos documentos={datos.documentos} />
+
+      {!lista.length && (
+        <div style={{ ...S.card, textAlign: "center", color: "#6B675C" }}>
+          <T>{q || categoria ? "Ninguna licitación coincide con tu búsqueda." : "Por el momento no hay licitaciones abiertas del giro. Vuelve a revisar pronto."}</T>
+        </div>
+      )}
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 14 }}>
+        {lista.map((lic) => (
+          <Tarjeta key={lic.id} lic={lic} cat={catPorClave[lic.categoria]} puedeParticipar={datos.mi_plan_alcanza} alParticipar={cargar} />
+        ))}
+      </div>
     </div>
   )
 }

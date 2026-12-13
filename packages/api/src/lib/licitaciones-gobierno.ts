@@ -18,48 +18,142 @@ import { NOMBRE_PLAN, type PlanCam } from "./cam-cupo"
 export const T_LICITACION_GOB = "hetna_gobierno_licitacion"
 export const T_INTERES_GOB = "hetna_gobierno_interes"
 
-// Palabras que identifican una licitación del giro de HETNA. Se comparan sin
-// acentos y en minúsculas contra el título y la descripción de la licitación.
-// Se puede ampliar esta lista según lo que se vea llegar (no requiere migrar
-// nada: es sólo una constante).
-export const PALABRAS_GIRO = [
-  "cnc",
-  "router cnc",
-  "corte laser",
-  "corte por laser",
-  "corte plasma",
-  "corte por plasma",
-  "maquinado",
-  "torno",
-  "fresado",
-  "fresadora",
-  "metal mecanica",
-  "metalmecanica",
-  "fabricacion de piezas",
-  "fabricacion metalica",
-  "lamina",
-  "acero",
-  "aluminio",
-  "soldadura",
-  "troquelado",
-  "doblado de lamina",
-  "senaletica",
-  "letreros",
-  "manufactura de piezas",
-  "maquinaria industrial",
-  "mantenimiento industrial",
-  "prototipos",
-  "grabado laser",
-  "estructuras metalicas",
-] as const
+// Categorías del giro de HETNA (decisión del dueño, 13 dic 2026: "amplía la
+// lista lo más que podamos"). Cada licitación cae en la primera categoría
+// que coincida; con eso se le pone su ícono y su color en la página.
+// Las palabras se comparan sin acentos, en minúsculas y como palabra entera
+// (con plural opcional): "torno" NO coincide con "entorno".
+// Ampliar o quitar palabras no requiere migrar nada: son constantes.
+export type CategoriaGob = { clave: string; nombre: string; icono: string; palabras: string[] }
 
-const sinAcentos = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "")
-const normalizar = (s: string) => sinAcentos(String(s || "").toLowerCase())
+export const CATEGORIAS_GOB: CategoriaGob[] = [
+  {
+    clave: "corte",
+    nombre: "Corte CNC, láser y plasma",
+    icono: "⚡",
+    palabras: [
+      "cnc", "router cnc", "fresadora cnc", "corte laser", "corte por laser", "corte con laser", "maquina laser",
+      "corte plasma", "corte por plasma", "corte con plasma", "plasma cnc", "oxicorte", "corte con agua",
+      "waterjet", "pantografo", "grabado laser", "grabado en placas", "grabado en metal", "corte de lamina", "corte de placa", "corte y doblez",
+    ],
+  },
+  {
+    clave: "maquinado",
+    nombre: "Maquinado y piezas",
+    icono: "⚙️",
+    palabras: [
+      "maquinado", "maquinados", "maquinado de piezas", "mecanizado", "torno", "torneado", "fresado", "fresadora",
+      "rectificado", "piezas maquinadas", "fabricacion de piezas", "manufactura de piezas", "piezas especiales",
+      "piezas metalicas", "refacciones industriales", "refacciones de maquinaria", "refacciones maquinadas",
+      "moldes", "troquel", "troqueles", "troquelado", "engrane", "engranes", "bujes", "flechas de transmision",
+      "prototipos", "prototipo", "maquinas herramienta", "maquina herramienta",
+    ],
+  },
+  {
+    clave: "metal",
+    nombre: "Herrería y estructuras metálicas",
+    icono: "🔩",
+    palabras: [
+      "metal mecanica", "metalmecanica", "metal-mecanica", "fabricacion metalica", "fabricaciones metalicas",
+      "estructura metalica", "estructuras metalicas", "herreria", "soldadura", "paileria", "pailería",
+      "lamina", "lamina galvanizada", "lamina de acero", "placa de acero", "acero inoxidable", "acero al carbon",
+      "perfiles de acero", "aluminio", "canceleria", "cancel", "puertas metalicas", "puerta metalica", "porton",
+      "portones", "rejas", "reja", "barandal", "barandales", "pasamanos", "protecciones metalicas", "protecciones",
+      "escalera metalica", "escaleras metalicas", "techumbre", "techumbres", "cubierta metalica", "malla ciclonica",
+      "doblado de lamina", "dobladora", "plegado", "rolado", "estructura de acero", "tanques metalicos", "contenedores metalicos",
+    ],
+  },
+  {
+    clave: "senaletica",
+    nombre: "Señalética, letreros y exhibición",
+    icono: "🪧",
+    palabras: [
+      "senaletica", "senalizacion", "senalamientos", "senales", "letreros", "letrero", "rotulos", "rotulo",
+      "rotulacion", "anuncio luminoso", "anuncios luminosos", "placas conmemorativas", "placa conmemorativa",
+      "placas de identificacion", "placas de inauguracion", "nomenclatura", "totem", "totems", "displays", "display",
+      "exhibidores", "exhibidor", "stands", "stand", "modulos de exhibicion", "mamparas", "reconocimientos",
+      "trofeos", "preseas", "medallas", "galardones", "letras corporeas", "letras 3d",
+    ],
+  },
+  {
+    clave: "mobiliario",
+    nombre: "Mobiliario y carpintería",
+    icono: "🪑",
+    palabras: [
+      "mobiliario", "muebles", "mueble", "carpinteria", "madera", "mdf", "triplay", "aglomerado", "melamina",
+      "anaqueles", "anaquel", "estanteria", "estantes", "gabinetes", "gabinete", "lockers", "casilleros",
+      "escritorios", "mesas de trabajo", "mesas", "bancas", "pupitres", "mesabancos", "archiveros",
+      "libreros", "closets", "cocina integral", "cocinas integrales", "mostradores", "mostrador", "atriles",
+      "podium", "pizarrones", "lambrines", "puertas de madera",
+    ],
+  },
+  {
+    clave: "plasticos",
+    nombre: "Acrílico, plásticos e impresión 3D",
+    icono: "🧊",
+    palabras: [
+      "acrilico", "acrilicos", "policarbonato", "pvc espumado", "estireno", "nylamid", "teflon", "plasticos de ingenieria",
+      "termoformado", "impresion 3d", "impresora 3d", "impresoras 3d", "manufactura aditiva", "urnas de acrilico",
+      "urnas", "mamparas de acrilico", "protectores de acrilico", "maquetas", "maqueta",
+    ],
+  },
+  {
+    clave: "industrial",
+    nombre: "Maquinaria y mantenimiento industrial",
+    icono: "🏭",
+    palabras: [
+      "maquinaria industrial", "mantenimiento industrial", "mantenimiento de maquinaria", "mantenimiento a maquinaria",
+      "equipo industrial", "fabricacion de equipo", "fabricacion de maquinaria", "maquinaria y equipo industrial",
+      "taller mecanico", "taller de maquinado", "servicios de maquinado", "servicios de soldadura",
+    ],
+  },
+]
 
-/** Palabras del giro CNC que aparecen en el título o la descripción (vacío = no es del giro). */
+// Si el título trae alguna de estas, NO es del giro aunque diga "acero" o
+// "mesa" (instrumental médico, consultorios, etc.).
+export const PALABRAS_FUERA = [
+  "medicamento", "medicamentos", "farmaco", "farmacos", "vacuna", "vacunas", "quirurgico", "quirurgica",
+  "material de curacion", "laboratorio clinico", "reactivos", "hemodialisis", "oncologico", "consultorio medico",
+  "mesa de exploracion", "mesa quirurgica", "mesas quirurgicas", "instrumental medico", "dental", "odontologico",
+  "alimentos", "despensas", "vales de despensa", "combustible", "gasolina", "seguros", "seguro de",
+  "vigilancia", "limpieza", "fumigacion", "arrendamiento de vehiculos", "boletos de avion", "pasajes",
+  "computadoras", "computo", "impresoras", "toner", "consumibles de computo", "papeleria", "software", "licencias",
+]
+
+/** Lista plana de todas las palabras del giro (la usan las pruebas y el panel). */
+export const PALABRAS_GIRO: string[] = CATEGORIAS_GOB.flatMap((c) => c.palabras)
+
+const sinAcentos = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "")
+const normalizar = (s: string) => sinAcentos(String(s || "").toLowerCase()).replace(/[^a-z0-9]+/g, " ").trim()
+
+const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+// Palabra entera con plural opcional ("s"/"es")
+const patron = (p: string) => new RegExp(`(^| )${escapar(normalizar(p))}(s|es)?( |$)`)
+const PATRONES = CATEGORIAS_GOB.map((c) => ({ clave: c.clave, palabras: c.palabras.map((p) => ({ p, re: patron(p) })) }))
+const PATRONES_FUERA = PALABRAS_FUERA.map(patron)
+
+/** Palabras del giro que aparecen en el título o la descripción (vacío = no es del giro). */
 export function coincideGiro(titulo: string, descripcion: string): string[] {
   const texto = normalizar(`${titulo} ${descripcion}`)
-  return PALABRAS_GIRO.filter((p) => texto.includes(normalizar(p)))
+  if (!texto) return []
+  if (PATRONES_FUERA.some((re) => re.test(texto))) return []
+  const hallazgos: string[] = []
+  for (const c of PATRONES) for (const { p, re } of c.palabras) if (re.test(texto) && !hallazgos.includes(p)) hallazgos.push(p)
+  return hallazgos
+}
+
+// Al elegir categoría, primero lo que dice QUÉ se fabrica (un letrero, un
+// mueble) y después el proceso o el material: "placas conmemorativas de
+// aluminio" es señalética, no herrería.
+const PRIORIDAD_CATEGORIA = ["senaletica", "mobiliario", "plasticos", "corte", "maquinado", "metal", "industrial"]
+
+/** Categoría de una licitación según las palabras que coincidieron. */
+export function categoriaDe(palabras: string[]): string {
+  for (const clave of PRIORIDAD_CATEGORIA) {
+    const c = CATEGORIAS_GOB.find((x) => x.clave === clave)
+    if (c && c.palabras.some((p) => palabras.includes(p))) return clave
+  }
+  return "corte"
 }
 
 let listo = false
@@ -70,7 +164,7 @@ export async function asegurarGobierno(knex: any) {
   }
   await crear(T_LICITACION_GOB, (t: any) => {
     t.text("id").primary() // "comprasmx:<número de procedimiento>"
-    t.text("fuente").notNullable().defaultTo("datos_gob_mx")
+    t.text("fuente").notNullable().defaultTo("comprasmx")
     t.text("titulo").notNullable()
     t.text("descripcion")
     t.text("dependencia")
@@ -92,6 +186,20 @@ export async function asegurarGobierno(knex: any) {
     t.timestamp("created_at", { useTz: true }).notNullable().defaultTo(knex.fn.now())
     t.unique(["licitacion_id", "seller_id"])
   })
+  // Columnas agregadas el 13 dic 2026 (tarjetas visuales y avisos)
+  const columnas: [string, string, (t: any) => void][] = [
+    [T_LICITACION_GOB, "categoria", (t) => t.text("categoria")],
+    [T_LICITACION_GOB, "entidad", (t) => t.text("entidad")],
+    [T_LICITACION_GOB, "numero_procedimiento", (t) => t.text("numero_procedimiento")],
+    [T_LICITACION_GOB, "tipo_procedimiento", (t) => t.text("tipo_procedimiento")],
+    [T_LICITACION_GOB, "fecha_aclaraciones", (t) => t.timestamp("fecha_aclaraciones", { useTz: true })],
+    [T_LICITACION_GOB, "avisada_en", (t) => t.timestamp("avisada_en", { useTz: true })],
+    [T_INTERES_GOB, "recordado_aclaraciones", (t) => t.timestamp("recordado_aclaraciones", { useTz: true })],
+    [T_INTERES_GOB, "recordado_apertura", (t) => t.timestamp("recordado_apertura", { useTz: true })],
+  ]
+  for (const [tabla, col, fn] of columnas) {
+    if (!(await knex.schema.hasColumn(tabla, col))) await knex.schema.alterTable(tabla, fn)
+  }
   listo = true
 }
 
@@ -256,10 +364,18 @@ export async function sincronizarLicitacionesGobierno(knex: any, logger: Logger)
             ? `${COMPRASMX_ORIGEN}/sitiopublico/#/sitiopublico/detalle/${encodeURIComponent(String(reg.uuid_procedimiento))}/procedimiento`
             : COMPRASMX_SITIO,
           palabras_giro: JSON.stringify(palabras),
+          categoria: categoriaDe(palabras),
+          entidad: String(reg.entidad_federativa_contratacion || "").trim().slice(0, 80) || null,
+          numero_procedimiento: numero.slice(0, 80),
+          tipo_procedimiento: String(reg.tipo_procedimiento || "").trim().slice(0, 120) || null,
+          fecha_aclaraciones: fechaComprasMx(reg.fecha_aclaraciones),
           updated_at: knex.fn.now(),
         })
         .onConflict("id")
-        .merge(["titulo", "descripcion", "dependencia", "monto", "fecha_publicacion", "fecha_limite", "estado", "url_fuente", "palabras_giro", "updated_at"])
+        .merge([
+          "titulo", "descripcion", "dependencia", "monto", "fecha_publicacion", "fecha_limite", "estado", "url_fuente",
+          "palabras_giro", "categoria", "entidad", "numero_procedimiento", "tipo_procedimiento", "fecha_aclaraciones", "updated_at",
+        ])
       guardadas++
     }
     // La que ya venció y seguía "abierta" se cierra sola
@@ -276,12 +392,13 @@ export async function sincronizarLicitacionesGobierno(knex: any, logger: Logger)
 // ---------------------------------------------------------------------
 // Lectura (pública, gratis — GET /store/hetna-gobierno)
 // ---------------------------------------------------------------------
-export async function listarLicitacionesGobierno(knex: any, o: { q?: string; estado?: string; limit?: number } = {}) {
+export async function listarLicitacionesGobierno(knex: any, o: { q?: string; estado?: string; limit?: number; categoria?: string } = {}) {
   await asegurarGobierno(knex)
   const limit = Math.min(Math.max(o.limit || 50, 1), 200)
   const q = knex(T_LICITACION_GOB).orderBy("fecha_limite", "asc").limit(limit)
   if (o.estado && o.estado !== "todas") q.where({ estado: o.estado })
   else if (!o.estado) q.where({ estado: "abierta" }) // por omisión, lo que sigue abierto
+  if (o.categoria && CATEGORIAS_GOB.some((c) => c.clave === o.categoria)) q.where({ categoria: o.categoria })
   if (o.q?.trim()) {
     const like = `%${o.q.trim()}%`
     q.where((x: any) => x.whereILike("titulo", like).orWhereILike("descripcion", like).orWhereILike("dependencia", like))

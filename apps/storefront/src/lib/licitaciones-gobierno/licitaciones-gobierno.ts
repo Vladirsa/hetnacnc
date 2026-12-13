@@ -15,12 +15,23 @@ export type LicitacionGobierno = {
   fecha_limite: string | null
   estado: string
   url_fuente: string | null
+  categoria?: string | null
+  entidad?: string | null
+  numero_procedimiento?: string | null
+  tipo_procedimiento?: string | null
+  fecha_aclaraciones?: string | null
 }
 
-export async function licitacionesDeGobierno(q?: string): Promise<LicitacionGobierno[]> {
+export type CategoriaGobierno = { clave: string; nombre: string; icono: string }
+
+export async function licitacionesDeGobierno(
+  q?: string,
+  categoria?: string
+): Promise<{ licitaciones: LicitacionGobierno[]; categorias: CategoriaGobierno[] }> {
   try {
     const params = new URLSearchParams()
     if (q?.trim()) params.set("q", q.trim())
+    if (categoria?.trim()) params.set("categoria", categoria.trim())
     const res = await fetch(`${MEDUSA_BACKEND_URL}/store/hetna-gobierno?${params.toString()}`, {
       headers: {
         "Content-Type": "application/json",
@@ -28,10 +39,11 @@ export async function licitacionesDeGobierno(q?: string): Promise<LicitacionGobi
       },
       next: { revalidate: 1800 },
     })
-    if (!res.ok) return []
-    return (await res.json()).licitaciones || []
+    if (!res.ok) return { licitaciones: [], categorias: [] }
+    const j = await res.json()
+    return { licitaciones: j.licitaciones || [], categorias: j.categorias || [] }
   } catch (e) {
     console.error("licitacionesDeGobierno:", e)
-    return []
+    return { licitaciones: [], categorias: [] }
   }
 }

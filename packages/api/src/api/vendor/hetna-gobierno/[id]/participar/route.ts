@@ -5,6 +5,7 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { ErrorPlanGobierno, registrarInteresGobierno } from "../../../../../lib/licitaciones-gobierno"
+import { avisarInteresGobierno } from "../../../../../lib/licitaciones-gobierno-avisos"
 
 export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
   const ctx = (req as any).seller_context as { seller_id?: string } | undefined
@@ -22,6 +23,8 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
       sellerMetadata: seller?.metadata,
       mensaje,
     })
+    // Aviso a HETNA y confirmación al taller con la lista de documentos (en segundo plano)
+    void avisarInteresGobierno(knex, String(req.params.id), sellerId, mensaje)
     res.json(r)
   } catch (e) {
     if (e instanceof ErrorPlanGobierno) {
