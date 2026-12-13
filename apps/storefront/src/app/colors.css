@@ -164,15 +164,17 @@
 
 /* ===== HETNA CNC: colores de marca ===== */
 :root {
-    --bg-primary: 250, 249, 246;
-    --bg-secondary: 244, 241, 234;
+    /* Fondo café claro/mate → blanco en toda la plataforma (antes 250,249,246 y
+       tonos cercanos; ver PR "Quitar el fondo café claro/mate"). */
+    --bg-primary: 255, 255, 255;
+    --bg-secondary: 255, 255, 255;
     --bg-tertiary: 20, 32, 51;
     --bg-component-primary: 255, 255, 255;
-    --bg-component-primary-hover: 250, 249, 246;
-    --bg-component-primary-pressed: 244, 241, 234;
-    --bg-component-secondary: 244, 241, 234;
-    --bg-component-secondary-hover: 236, 232, 222;
-    --bg-component-secondary-pressed: 228, 223, 211;
+    --bg-component-primary-hover: 255, 255, 255;
+    --bg-component-primary-pressed: 255, 255, 255;
+    --bg-component-secondary: 255, 255, 255;
+    --bg-component-secondary-hover: 255, 255, 255;
+    --bg-component-secondary-pressed: 255, 255, 255;
     --bg-action-primary: 194, 86, 10;
     --bg-action-primary-hover: 168, 74, 8;
     --bg-action-primary-pressed: 143, 63, 7;
