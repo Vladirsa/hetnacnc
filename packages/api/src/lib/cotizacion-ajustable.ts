@@ -64,6 +64,14 @@ async function itemsCompletos(cotId: string) {
   )
 }
 
+/** Si el taller editó la cotización en la app, las partidas se vuelven a crear
+ *  con otro id y las opciones ya no corresponden: deja de ser ajustable hasta
+ *  que el taller la vuelva a marcar. */
+export function opcionesVigentes(op, items: any[]): boolean {
+  const ids = new Set(items.map((i) => String(i.id)))
+  return op.lineas.every((l) => ids.has(String(l.item_id)))
+}
+
 /** Suma de las partidas que no se ajustan (ni son extras del cliente). */
 function fijasDe(items: any[], op) {
   const ajustables = new Set(op.lineas.map((l) => l.item_id))
@@ -106,8 +114,11 @@ export async function vistaAjustable(c, items?: any[]) {
   if (!aj?.opciones) return null
   const op = aj.opciones
   const lista = items || (await itemsCompletos(c.id))
+  if (!opcionesVigentes(op, lista)) return null
   return {
     version: aj.version,
+    // Ya mandó al menos una versión ajustada
+    ajustada: Boolean(aj.seleccion),
     editable: sePuedeAjustar(c),
     opciones: op,
     seleccion: aj.seleccion || seleccionPorDefecto(op),
@@ -134,6 +145,8 @@ export async function ajustar(token: string, b: Record<string, any>, logger?: an
     const sel = validarSeleccion(op, b.seleccion)
     const factura = validarFactura(b.factura)
     const items = await itemsCompletos(c.id)
+    if (!opcionesVigentes(op, items))
+      throw new ErrorSuscripcion("El taller cambió esta cotización. Recarga la página para ver la versión nueva.", 409)
     const calc = calcular(op, sel, baseDe(c, fijasDe(items, op)))
     if (!(calc.total > 0)) throw new ErrorSuscripcion("El total no puede quedar en cero.")
     const ant = anticipoElegido(calc.total, num(op.anticipo_min_pct), b.anticipo)
@@ -249,7 +262,9 @@ export async function leerAjustes(sesion: string | undefined, cotId: string) {
   const versiones = await supa<any[]>(
     `/rest/v1/cotizacion_versiones?cotizacion_id=eq.${c.id}&select=version,totales,anticipo,factura,aprobada_por,creada&order=version.desc&limit=${MAX_VERSIONES}`
   ).catch(() => [])
-  return { ajustable: Boolean(aj?.opciones), version: aj?.version || null, opciones: aj?.opciones || null, factura: aj?.factura || null, versiones }
+  // vigente = false si el taller editó la cotización después de hacerla ajustable
+  const vigente = aj?.opciones ? opcionesVigentes(aj.opciones, await itemsCompletos(c.id)) : false
+  return { ajustable: Boolean(aj?.opciones), vigente, version: aj?.version || null, opciones: aj?.opciones || null, factura: aj?.factura || null, versiones }
 }
 
 export async function guardarOpciones(sesion: string | undefined, cotId: string, opciones: any) {
@@ -257,10 +272,16 @@ export async function guardarOpciones(sesion: string | undefined, cotId: string,
     const c = await cotizacionDelTaller(sesion, cotId)
     if (!sePuedeAjustar(c)) throw new ErrorSuscripcion("Esta cotización ya tiene pago o está cerrada: ya no se puede hacer ajustable.", 409)
     const aj = await ajustesDe(c.id)
-    if (aj?.version > 1) throw new ErrorSuscripcion("El cliente ya mandó una versión ajustada. Haz una cotización nueva para cambiar las opciones.", 409)
     const items = await itemsCompletos(c.id)
+    // Si el taller editó la cotización, las opciones viejas ya no aplican y se puede volver a marcar
+    const vigente = Boolean(aj?.opciones) && opcionesVigentes(aj.opciones, items)
+    if (aj?.seleccion && vigente)
+      throw new ErrorSuscripcion("El cliente ya mandó una versión ajustada. Haz una cotización nueva para cambiar las opciones.", 409)
     const op = validarOpciones(opciones, new Set(items.map((i) => String(i.id))))
-    const original = aj?.original || {
+    // La versión nunca baja: así una página abierta con opciones viejas no puede enviar
+    const ultima = await supa<any[]>(`/rest/v1/cotizacion_versiones?cotizacion_id=eq.${c.id}&select=version&order=version.desc&limit=1`).catch(() => [])
+    const version = Math.max(Number(aj?.version || 0), Number(ultima?.[0]?.version || 0)) + 1
+    const original = (vigente && aj?.original) || {
       items: items.map((i) => ({ id: i.id, cantidad: num(i.cantidad), precio_unitario: num(i.precio_unitario), subtotal: num(i.subtotal), descripcion: i.descripcion || null })),
       subtotal: num(c.subtotal),
       iva: num(c.iva_monto),
@@ -271,7 +292,7 @@ export async function guardarOpciones(sesion: string | undefined, cotId: string,
       await supa(`/rest/v1/cotizacion_ajustes?on_conflict=cotizacion_id`, {
         method: "POST",
         headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify({ cotizacion_id: c.id, opciones: op, version: 1, seleccion: null, factura: null, original, updated_at: new Date().toISOString() }),
+        body: JSON.stringify({ cotizacion_id: c.id, opciones: op, version, seleccion: null, factura: null, original, updated_at: new Date().toISOString() }),
       })
     } catch (e) {
       if (/cotizacion_ajustes|relation|does not exist/i.test((e as Error).message))

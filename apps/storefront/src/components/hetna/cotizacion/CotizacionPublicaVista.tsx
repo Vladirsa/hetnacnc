@@ -172,7 +172,7 @@ export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
           nombreInicial={c.aceptada?.por || c.cliente?.nombre || ""}
           dinero={mxn}
           moneda={moneda}
-          aceptada={c.ajustable.version > 1}
+          aceptada={Boolean(c.ajustable.ajustada)}
           alEnviar={async () => {
             const n = await recargar(token)
             if (n) setC(n)
