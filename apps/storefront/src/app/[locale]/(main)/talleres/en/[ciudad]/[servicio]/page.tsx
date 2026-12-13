@@ -17,6 +17,7 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 import { migas, servicioSchema } from "@/lib/hetna/schema"
 import { ubicacion } from "@/lib/hetna/talleres"
 import {
+  CATEGORIA_NACIONAL,
   MIN_EMPRESAS,
   PAGINAS_SERVICIO,
   SERVICIOS_ESTADO,
@@ -335,6 +336,16 @@ export default async function ServicioEnEstado({ params }: Props) {
             <div>
               <h2 className="text-lg font-extrabold text-[#142033]"><TS>{pag.nombre}</TS> <TS>en otros estados</TS></h2>
               <ul className="mt-3 flex flex-wrap gap-2">
+                {CATEGORIA_NACIONAL[s.clave] && (
+                  <li>
+                    <LocalizedClientLink
+                      href={`/categories/${CATEGORIA_NACIONAL[s.clave]}`}
+                      className="inline-block rounded-full border border-[#C2560A] bg-white px-3 py-1 text-sm font-semibold text-[#C2560A] hover:bg-[#FDEEE1]"
+                    >
+                      <TS>{pag.nombre}</TS> <TS>en todo México</TS>
+                    </LocalizedClientLink>
+                  </li>
+                )}
                 {otrosEstados.map((o) => (
                   <li key={o.ciudad.slug}>
                     <LocalizedClientLink

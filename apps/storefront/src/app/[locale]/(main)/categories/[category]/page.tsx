@@ -42,6 +42,13 @@ const ALIAS_CATEGORIA: Record<string, string> = {
 
 export const revalidate = 60
 
+// Título y H1 de la página nacional de un servicio cuando la búsqueda real no
+// es el nombre de la categoría. Search Console (13 dic 2026): «taller de
+// maquinado cnc» (148 apariciones) no tenía página nacional que la contestara.
+const ENCABEZADO_SERVICIO: Record<string, { titulo: string; h1: string }> = {
+  "maquinado-cnc": { titulo: "Talleres de maquinado CNC en México: cotiza gratis", h1: "Talleres de maquinado CNC en México" },
+}
+
 async function generateMetadataEs({
   params,
 }: {
@@ -74,7 +81,7 @@ async function generateMetadataEs({
   })
 
   const servicio = esCategoriaServicio(categoryHandle)
-  const title = servicio ? `${cat.name} en México: cotiza con talleres CNC` : `${cat.name}`
+  const title = ENCABEZADO_SERVICIO[categoryHandle]?.titulo || (servicio ? `${cat.name} en México: cotiza con talleres CNC` : `${cat.name}`)
   const description = servicio
     ? `${cat.name} con talleres CNC de todo México. Describe tu pieza, recibe propuestas y paga seguro en ${process.env.NEXT_PUBLIC_SITE_NAME || "HETNA CNC"}.`
     : `Compra ${cat.name.toLowerCase()} en ${process.env.NEXT_PUBLIC_SITE_NAME || "HETNA CNC"}: precios en pesos y envío a todo México.`
@@ -205,7 +212,7 @@ async function Category({
 
       {esCategoriaServicio(categoryHandle) ? (
         <>
-          <h1 className="sr-only"><TS>{category.name}</TS></h1>
+          <h1 className="sr-only"><TS>{ENCABEZADO_SERVICIO[categoryHandle]?.h1 || category.name}</TS></h1>
           <ServicioCategoria handle={categoryHandle} />
         </>
       ) : (
