@@ -8,12 +8,12 @@
 // herramienta abierta (SelectorModos las manda a #fila-modos). En el celular
 // queda como antes: una tira con todas las pestañas.
 import { T } from "@/components/hetna/i18n/Idioma"
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { useParams, usePathname } from "next/navigation"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { BotonTema } from "./BotonTema"
-import { ESCANEAR, ESTUDIOS, MODULOS_2D, estudioDe, moduloDe, pestanaDe, type Estudio } from "@/lib/hetna/disenar"
+import { ESCANEAR, ESTUDIOS, MODULOS_2D, ABRE_CON_VARIANTES, estudioDe, moduloDe, pestanaDe, type Estudio } from "@/lib/hetna/disenar"
 
 // Con qué herramienta abre cada estudio desde el botón 3D/2D. No la primera
 // pestaña: en temporada es la de Navidad y "2D Studio" abría Adornos navideños
@@ -39,6 +39,28 @@ export function BarraEstudio() {
       tira.scrollLeft += ra.left - rt.left - (rt.width - ra.width) / 2
     })
   }, [actual])
+  // La barra mide 56 px en una fila y más con módulos y variantes: los paneles
+  // pegados arriba (lg:top-[var(--alto-barra)]) usan su alto real. Sólo en
+  // computadora; en el celular siguen como antes.
+  const barra = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const h = barra.current
+    const zona = h?.parentElement
+    if (!h || !zona) return
+    const lg = window.matchMedia("(min-width: 1024px)")
+    const medir = () => {
+      if (lg.matches) zona.style.setProperty("--alto-barra", `${h.offsetHeight}px`)
+      else zona.style.removeProperty("--alto-barra")
+    }
+    medir()
+    const ro = new ResizeObserver(medir)
+    ro.observe(h)
+    lg.addEventListener("change", medir)
+    return () => {
+      ro.disconnect()
+      lg.removeEventListener("change", medir)
+    }
+  }, [])
   // Ronda 9 (Elena): la caja abría desplazada hasta el texto SEO del final.
   // Al entrar a una herramienta sin #ancla, arriba del todo.
   useEffect(() => {
@@ -46,7 +68,7 @@ export function BarraEstudio() {
   }, [ruta])
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0A0C10]/95 text-white backdrop-blur">
+    <header ref={barra} className="sticky top-0 z-40 border-b border-white/10 bg-[#0A0C10]/95 text-white backdrop-blur">
       {/* En celular cabe justo: gap menor y la palabra HETNA sólo desde 400 px
           (la barra se salía hasta 38 px; prueba 2 con 20 celulares, dic 2026) */}
       <div className="flex h-14 min-w-0 items-center gap-2 px-3 sm:gap-3 lg:px-4">
@@ -72,7 +94,7 @@ export function BarraEstudio() {
 
         {estudio === "2d" ? (
           <nav aria-label="Módulos" className="hidden min-w-0 flex-1 lg:block">
-            <ul className="m-0 flex list-none gap-1 p-0">
+            <ul className="m-0 flex list-none gap-1 overflow-x-auto p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {MODULOS_2D.map((m) => {
                 const es = m.id === modulo.id
                 return (
@@ -80,7 +102,7 @@ export function BarraEstudio() {
                     <LocalizedClientLink
                       href={`/disenar/${m.pestanas[0]}`}
                       aria-current={es ? "true" : undefined}
-                      className={`block whitespace-nowrap rounded-[8px] px-3 py-1.5 text-[13px] font-bold transition ${
+                      className={`block whitespace-nowrap rounded-[8px] px-2.5 py-1.5 text-[13px] font-bold transition xl:px-3 ${
                         es ? "bg-white/10 text-white" : "text-white/65 hover:bg-white/10 hover:text-white"
                       }`}
                     >
@@ -98,7 +120,7 @@ export function BarraEstudio() {
         )}
 
         <div className="ml-auto flex shrink-0 items-center gap-0.5 text-[13px] font-semibold sm:gap-1">
-          <LocalizedClientLink href="/disenar" className="hidden rounded-[8px] px-2.5 py-1.5 text-white/65 hover:bg-white/10 hover:text-white sm:block">
+          <LocalizedClientLink href="/disenar" className={`hidden rounded-[8px] px-2.5 py-1.5 text-white/65 hover:bg-white/10 hover:text-white sm:block ${estudio === "2d" ? "lg:hidden xl:block" : ""}`}>
             <T>Todas</T>
           </LocalizedClientLink>
           <LocalizedClientLink href="/user" className="whitespace-nowrap rounded-[8px] px-2 py-1.5 text-white/65 sm:px-2.5 hover:bg-white/10 hover:text-white">
@@ -115,8 +137,14 @@ export function BarraEstudio() {
           <Pestanas estudio={estudio} actual={actual} slugs={modulo.pestanas} />
         </nav>
       )}
-      {/* Variantes de la herramienta abierta (las pone SelectorModos); vacía, no se ve */}
-      <div id="fila-modos" className="hidden border-t border-white/5 bg-white/[0.03] px-4 py-1.5 lg:[&:not(:empty)]:block" />
+      {/* Variantes de la herramienta abierta (las pone SelectorModos). Si la
+          pestaña las tiene, la fila se aparta desde el servidor (sin brinco). */}
+      <div
+        id="fila-modos"
+        className={`hidden border-t border-white/5 bg-white/[0.03] px-4 py-1.5 ${
+          ABRE_CON_VARIANTES.has(herramienta) || ABRE_CON_VARIANTES.has(actual) ? "lg:block lg:min-h-[42px]" : "lg:[&:not(:empty)]:block"
+        }`}
+      />
     </header>
   )
 }

@@ -798,3 +798,12 @@ export const moduloDe = (slug: string) => {
   const p = pestanaDe(slug)
   return MODULOS_2D.find((m) => m.pestanas.includes(p)) || MODULOS_2D[0]
 }
+
+// Herramientas (o pestañas) que abren con variantes a la vista (SelectorModos).
+// La barra les aparta la tercera fila desde el primer pintado para que no
+// brinque al cargar. Muebles desde imagen abre con una pantalla de inicio sin
+// variantes: sólo cuentan molduras y costillas.
+export const ABRE_CON_VARIANTES = new Set([
+  "adornos-apellido", "letreros-fiesta", "vectorizador", "letreros", "rompecabezas",
+  "convertidor", "celosias", "relojes", "llaveros", "molduras-tallados", "costillas-desde-imagen",
+])

@@ -262,7 +262,7 @@ export function EstudioModeloIA({ modeloIa, saldo, recientes }: Props) {
     <div className="flex flex-1 flex-col bg-[#0D1015] text-white">
         <div className="grid flex-1 lg:grid-cols-[380px_minmax(0,1fr)]">
           {/* Panel de control */}
-          <div className="flex flex-col gap-5 border-b border-white/10 bg-[#12161D] p-4 [&>*]:shrink-0 lg:sticky lg:top-14 lg:max-h-[calc(100dvh-3.5rem)] lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-5">
+          <div className="flex flex-col gap-5 border-b border-white/10 bg-[#12161D] p-4 [&>*]:shrink-0 lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))] lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-5">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="m-0 text-[17px] font-bold"><T>Imagen a 3D</T></h2>
