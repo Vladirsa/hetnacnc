@@ -83,7 +83,8 @@ export default async function ForoInicio({ params, searchParams }: Props) {
 
         <div className="flex flex-col gap-3 min-w-0">
           <Buscador locale={locale} valor={buscar} seccion={seccionBusqueda || undefined} />
-          <ChipsSecciones secciones={secs} />
+          {/* Ronda 21 (paola): con ?seccion= se marcaba «Todo» */}
+          <ChipsSecciones secciones={secs} actual={seccionBusqueda || undefined} />
           {numeros.length >= 2 && (
             <div className={`grid grid-cols-2 gap-2 ${numeros.length > 2 ? "sm:grid-cols-4" : ""}`}>
               {numeros.map(([n, t]) => (

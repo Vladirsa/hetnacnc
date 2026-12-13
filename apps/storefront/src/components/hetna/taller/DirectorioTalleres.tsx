@@ -158,7 +158,7 @@ export default function DirectorioTalleres({
           <option value="calificacion">{tr("Mejor calificados")}</option>
           <option value="nombre">{tr("Por nombre")}</option>
         </select>
-        <label className="flex items-center gap-2 text-sm text-[#40403A]">
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-2 px-1 text-sm text-[#40403A]">
           <input type="checkbox" checked={soloVerificados} onChange={(e) => setSoloVerificados(e.target.checked)} className="accent-[#C2560A]" />
           <T>Sólo verificados</T>
         </label>
@@ -166,6 +166,10 @@ export default function DirectorioTalleres({
 
       <p className="mb-3 text-sm text-[#6B675C]">
         {filtrados.length} <T>{filtrados.length === 1 ? "taller" : "talleres"}</T>
+        {/* Ronda 21 (luis): no se notaba si la búsqueda hacía algo */}
+        {q.trim() && filtrados.length > 0 && (
+          <span> · <T>coinciden por nombre, proceso, material o máquina con</T> «{q.trim()}»</span>
+        )}
         {hayFiltros && (
           <button
             onClick={() => {
@@ -241,7 +245,7 @@ export default function DirectorioTalleres({
                 </div>
                 <p className="text-sm text-[#6B675C]">
                   <T>{ubicacion(t.perfil) || "Ubicación por confirmar"}</T>
-                  <T>{t.perfil.entrega ? ` · Entrega ${t.perfil.entrega}` : ""}</T>
+                  <T>{t.perfil.entrega ? ` · Entrega ${t.perfil.entrega.replace(/\bd[ií]as\b/gi, "días")}` : ""}</T>
                 </p>
                 {t.perfil.maquinas.length > 0 && (
                   <p className="mt-1 truncate text-xs text-[#40403A]">

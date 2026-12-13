@@ -205,7 +205,7 @@ export const Cart = ({ conSesion = true }: { conSesion?: boolean }) => {
                 })
               }
               disabled={!marcados.length || trabajando !== null}
-              className="text-[13px] font-medium text-[#4A4943] underline hover:text-[#B34D07] disabled:text-[#B6B3AB] disabled:no-underline"
+              className="min-h-[44px] px-1 text-[13px] font-medium text-[#4A4943] underline hover:text-[#B34D07] disabled:text-[#B6B3AB] disabled:no-underline"
             >
               {trabajando === "guardar" ? tr("Guardando…") : tr("Guardar en favoritos")}
             </button>
@@ -213,7 +213,7 @@ export const Cart = ({ conSesion = true }: { conSesion?: boolean }) => {
               type="button"
               onClick={() => accion("quitar", () => quitar(marcados))}
               disabled={!marcados.length || trabajando !== null}
-              className="text-[13px] font-medium text-[#9B3225] underline hover:text-[#7E2A1F] disabled:text-[#B6B3AB] disabled:no-underline"
+              className="min-h-[44px] px-1 text-[13px] font-medium text-[#9B3225] underline hover:text-[#7E2A1F] disabled:text-[#B6B3AB] disabled:no-underline"
               data-testid="cart-delete-selected"
             >
               {trabajando === "quitar"

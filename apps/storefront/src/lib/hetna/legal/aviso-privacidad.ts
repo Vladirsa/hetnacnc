@@ -71,7 +71,7 @@ export const avisoEs = (d: Datos): Seccion[] => [
         p: `${d.responsable}, con domicilio en ${d.domicilio}${d.rfc ? ` y RFC ${d.rfc}` : ""}, es el responsable del tratamiento de tus datos personales en el sitio hetnacnc.com.`,
       },
       {
-        p: `Para cualquier tema de datos personales (dudas, solicitudes de derechos, quejas) contacta al área de Datos Personales de HETNA CNC por ${contactoEs(d)}. Esta área cumple la función de encargado de protección de datos (encarregado, en Brasil; oficial de datos, en otros países).`,
+        p: `Para cualquier tema de datos personales (dudas, solicitudes de derechos, quejas) contacta al área de Datos Personales de HETNA CNC por ${contactoEs(d)}. Esta área es el departamento de datos personales que pide la ley mexicana; en otros países cumple la función de oficial o delegado de protección de datos (encarregado, en Brasil).`,
       },
       {
         p: "Este aviso aplica a todo el sitio hetnacnc.com y sus servicios: tienda y marketplace, panel de talleres y vendedores, cotizador, laboratorio CAM, foro, envíos y atención por WhatsApp. Si eres cliente, visitante, taller o vendedor, este aviso te aplica.",

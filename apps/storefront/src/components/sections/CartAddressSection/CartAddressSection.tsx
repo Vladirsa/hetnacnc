@@ -190,7 +190,10 @@ const DireccionFisica = ({
     // replace ya trae del servidor el carrito nuevo; el refresh aparte
     // cancelaba la navegación y dejaba la URL en step=address
     router.replace(`${pathname}?step=delivery`, { scroll: false })
-    setTimeout(() => document.getElementById("envio")?.scrollIntoView({ behavior: "smooth", block: "start" }), 600)
+    // Ronda 21 (Héctor): a veces el envío aún no estaba y el paso abría a media página; se reintenta.
+    const alEnvio = () => document.getElementById("envio")?.scrollIntoView({ behavior: "smooth", block: "start" })
+    setTimeout(alEnvio, 600)
+    setTimeout(() => { const t = document.getElementById("envio")?.getBoundingClientRect().top; if (t !== undefined && Math.abs(t) > 120) alEnvio() }, 1500)
   }, [message, pathname, router])
 
   return (

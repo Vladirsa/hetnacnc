@@ -341,9 +341,22 @@ export default function FormSolicitudTaller({
       return
     }
     const municipio = r.info.municipio || r.info.ciudad
+    // Ronda 21 (raul): al autocompletar, lo que aparece arriba (talleres cercanos)
+    // empujaba el formulario ~270 px y el correo caía en «Empresa». Se guarda la
+    // posición del campo CP en pantalla y se compensa el desplazamiento.
+    const campo = document.getElementById("cp")
+    const antes = campo?.getBoundingClientRect().top
     setCiudad(municipio)
     setEstadoMx(r.info.estado)
     window.dispatchEvent(new CustomEvent(EVENTO_UBICACION, { detail: { cp: limpio, municipio, estado: r.info.estado } }))
+    if (campo && antes !== undefined) {
+      const fijar = () => {
+        const delta = campo.getBoundingClientRect().top - antes
+        if (Math.abs(delta) > 2) window.scrollBy(0, delta)
+      }
+      requestAnimationFrame(() => requestAnimationFrame(fijar))
+      window.setTimeout(fijar, 400)
+    }
   }
 
   // El archivo que generó la herramienta se baja y se sube como si el
@@ -1081,8 +1094,9 @@ export default function FormSolicitudTaller({
               empujaban el CP y lo que se escribía caía en el RFC (ronda 7, Raúl) */}
               {!conSesion && !enUs && (
             <div className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FFFFFF] p-3">
-              <label className="flex items-start gap-2 text-sm text-[#40403A]">
-                <input type="checkbox" checked={facturaInvitado} onChange={(e) => setFacturaInvitado(e.target.checked)} className="mt-1 accent-[#C2560A]" />
+              {/* Ronda 21 (raul): la casilla de 13 px no respondía al primer toque; toda la fila es tocable */}
+              <label className="flex min-h-[44px] cursor-pointer items-start gap-3 py-1 text-sm text-[#40403A]">
+                <input type="checkbox" checked={facturaInvitado} style={{ width: 22, height: 22 }} onChange={(e) => setFacturaInvitado(e.target.checked)} className="mt-1 accent-[#C2560A]" />
                 <span>
                   <b className="text-[#142033]"><T>Necesito factura (CFDI)</T></b>{" "}
                   <T>La emite el taller que haga tu trabajo con los datos que pongas aquí.</T>

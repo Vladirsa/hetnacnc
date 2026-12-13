@@ -21,7 +21,7 @@ export default function LicenciasDisenos() {
     <PaginaInfo
       etiqueta="Legal"
       titulo="Licencias de diseños digitales"
-      resumen="Antes de comprar, cada diseño te dice qué puedes fabricar y vender con él."
+      resumen="Antes de comprarlo o descargarlo, cada diseño te dice qué puedes fabricar y vender con él."
       actualizado="14 de noviembre de 2026"
     >
       <p>
@@ -63,7 +63,7 @@ export default function LicenciasDisenos() {
       <h2><TS>Si necesitas más</TS></h2>
       <p>
         <TS>¿Quieres producir más piezas de las que permite la licencia, o usar el diseño de otra forma? Pregúntale al
-        vendedor desde la ficha del diseño, con el botón «Preguntar al taller», antes de comprar.</TS>
+        vendedor desde la ficha del diseño, con el botón «Preguntar al taller», antes de comprarlo o descargarlo.</TS>
       </p>
       <p>
         <TS>Las devoluciones de archivos siguen la</TS><TS>{" "}</TS>

@@ -18,7 +18,7 @@ const ESPACIO = "listado_productos"
 
 function BannerPropio() {
   return (
-    <div className="relative flex min-h-[260px] items-center overflow-hidden rounded-[18px] bg-[linear-gradient(115deg,#142033_0%,#1E2E48_55%,#B34D07_140%)] p-7 text-white sm:p-10 lg:min-h-[300px]">
+    <div className="relative flex min-h-[200px] sm:min-h-[260px] items-center overflow-hidden rounded-[18px] bg-[linear-gradient(115deg,#142033_0%,#1E2E48_55%,#B34D07_140%)] p-7 text-white sm:p-10 lg:min-h-[300px]">
       {/* Franjas como el corte de una hoja en diagonal */}
       <svg aria-hidden className="pointer-events-none absolute right-0 top-0 h-full w-[60%] opacity-[0.18]" viewBox="0 0 600 300" preserveAspectRatio="none">
         {Array.from({ length: 14 }, (_, i) => (
@@ -76,7 +76,9 @@ export default async function PortadaCatalogo({
   return (
     <section aria-label="Portada del catálogo" data-testid="portada-catalogo">
       <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
-        {hayAnuncio ? <AnunciosEspacio espacio={ESPACIO} /> : <BannerPropio />}
+        {/* Ronda 21 (hector): en el celular el banner para talleres ocupaba toda la pantalla
+            antes de las categorías; ahí va al final, después de las categorías */}
+        <div className="hidden lg:block">{hayAnuncio ? <AnunciosEspacio espacio={ESPACIO} /> : <BannerPropio />}</div>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-1">
           {planos.length > 0 && (
             <LocalizedClientLink href="/planos" className="group flex items-center gap-4 rounded-[18px] border border-[#E7E4DC] bg-white p-5 hover:border-[#B34D07]">
@@ -142,6 +144,7 @@ export default async function PortadaCatalogo({
           </li>
         ))}
       </ul>
+      <div className="mt-6 lg:hidden">{hayAnuncio ? <AnunciosEspacio espacio={ESPACIO} /> : <BannerPropio />}</div>
     </section>
   )
 }

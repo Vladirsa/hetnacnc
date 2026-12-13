@@ -79,6 +79,7 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
   const [isPendingDeleteRow, startTransitionDeleteRow] = useTransition();
   // Opciones que ya se eligieron automáticamente (para no repetirlo ni ciclarse)
   const autoSeleccionadas = useRef<Set<string>>(new Set());
+  const [, setElegidoPorUsuario] = useState(0);
   const reintentos = useRef<Map<string, number>>(new Map());
   // Para qué lista de opciones ya llegaron los precios de la paquetería. Hasta
   // entonces no se elige nada solo: en el primer render isLoadingPrices aún es
@@ -206,6 +207,9 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
         setError(mensajeAmable(res.error?.message, 'No se pudo elegir este envío. Inténtalo de nuevo.'));
         return false;
       }
+      // Ronda 21: la barra fija seguía en «Elegir envío» hasta que el servidor
+      // refrescaba. Se avisa al momento.
+      window.dispatchEvent(new CustomEvent('hetna:envio-elegido', { detail: id }));
       return true;
     } catch (error: any) {
       if (!recargarSiEsVersionVieja(error)) {
@@ -439,7 +443,12 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
                         aria-checked={elegido}
                         key={option.id}
                         disabled={isLoadingPrices || isPendingDeleteRow}
-                        onClick={() => !elegido && handleSetShippingMethod(option.id)}
+                        onClick={() => {
+                          // Ronda 21 (Beto, Marisol): tocar una opción es elegirla; deja de decir
+                          // «Elegimos el envío estándar por ti».
+                          if (autoSeleccionadas.current.delete(option.id)) setElegidoPorUsuario((n) => n + 1);
+                          if (!elegido) handleSetShippingMethod(option.id);
+                        }}
                         className={clsx(
                           'flex w-full items-center gap-3 rounded-[12px] border-[1.5px] px-4 py-3 text-left transition-colors disabled:cursor-wait',
                           elegido ? 'border-[#C2560A] bg-[#FFF6EC]' : 'border-[#E7E4DC] bg-white hover:border-[#C2560A]'

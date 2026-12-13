@@ -30,15 +30,19 @@ import { EN_R17_C, REGLAS_R17_C } from "./en-r17-c"
 import { EN_R18_C, REGLAS_R18_C } from "./en-r18-c"
 import { EN_R19_C, REGLAS_R19_C } from "./en-r19-c"
 import { EN_R20_C, REGLAS_R20_C } from "./en-r20-c"
+import { EN_R21_C } from "./en-r21-c"
 import { EN_R17_A } from "./en-r17-a"
 import { EN_R18_A } from "./en-r18-a"
 import { EN_R20_A } from "./en-r20-a"
+import { EN_R21_A } from "./en-r21-a"
 import { EN_R19_A } from "./en-r19-a"
 import { EN_R19_B } from "./en-r19-b"
 
 import { EN_R20_B } from "./en-r20-b"
+import { EN_R21_B } from "./en-r21-b"
 export const EN: Record<string, string> = {
   ...EN_R20_B,
+  ...EN_R21_B,
   // "También te puede servir" después de una descarga (OfertasHetna)
   "También te puede servir": "You may also find this useful",
   "¿Quieres que te lo fabriquen?": "Want someone to make it for you?",
@@ -129,9 +133,11 @@ export const EN: Record<string, string> = {
   ...EN_R18_C,
   ...EN_R19_C,
   ...EN_R20_C,
+  ...EN_R21_C,
   ...EN_R17_A,
   ...EN_R18_A,
   ...EN_R20_A,
+  ...EN_R21_A,
   ...EN_R19_A,
   ...EN_R19_B,
   // Menú principal y buscador (problema 5 de la auditoría)
@@ -727,7 +733,7 @@ export const EN: Record<string, string> = {
  "Encuentra lo que necesitas, o pide que lo fabriquen por ti.": "Find what you need, or have it made for you.",
  "Encuentra productos, pide cotizaciones y habla con proveedores desde un solo lugar.": "Find products, request quotes and talk to suppliers in one place.",
  "Envíos HETNA: cotiza tu envío al instante": "HETNA Shipping: get your shipping quote instantly",
- "Envíos a México": "Shipping in Mexico",
+ "Envíos a México": "Ships from Mexico",
  "Genera diseños, simula tu CAM, cotiza, aprende y resuelve dudas con IA especializada en CNC.": "Create designs, simulate your CAM, quote, learn and get answers from AI built for CNC.",
  "Inicio | HETNA CNC": "Home | HETNA CNC",
  "Ir a la diapositiva 1": "Go to slide 1",

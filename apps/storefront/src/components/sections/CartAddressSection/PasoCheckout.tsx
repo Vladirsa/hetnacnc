@@ -44,7 +44,7 @@ export const PasoCheckout = ({
         <button
           type="button"
           onClick={onEditar}
-          className="shrink-0 text-[13px] font-semibold text-[#B34D07] underline"
+          className="-my-2 min-h-[44px] shrink-0 px-2 text-[13px] font-semibold text-[#B34D07] underline"
         >
           <T>{textoEditar}</T>
         </button>

@@ -26,7 +26,7 @@ export const ListaCompacta = ({ items, moneda }: { items: HttpTypes.StoreCartLin
             {img ? <img src={foto(img)} alt="" className="h-full w-full object-contain" loading="lazy" /> : <img src="/images/placeholder.svg" alt="" className="m-auto h-8 w-8 opacity-30" />}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 text-[14.5px] font-semibold leading-snug text-[#111]">{it.product_title || it.title}</span>
+            <span className="line-clamp-3 break-words text-[14.5px] font-semibold leading-snug text-[#111]">{it.product_title || it.title}</span>
             <span className="block text-[12.5px] text-[#6B6A63]">
               {it.variant_title && !["Única", "Default", "Default variant"].includes(it.variant_title) ? `${it.variant_title} · ` : ""}
               Cantidad {it.quantity}

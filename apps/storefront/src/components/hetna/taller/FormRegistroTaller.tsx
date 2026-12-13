@@ -319,7 +319,7 @@ export default function FormRegistroTaller() {
           <div>
             <label className={ETIQUETA} htmlFor="email"><T>Correo *</T></label>
             <input id="email" name="email" type="email" required className={CAMPO} autoComplete="email" />
-            <span className="mt-1 block text-xs text-[#6B675C]"><T>Usa el mismo al crear tu cuenta del panel.</T></span>
+            <span className="mt-1 block text-xs text-[#6B675C]"><T>Al terminar te mandamos un correo y luego creas tu acceso al panel de talleres con este mismo correo (ahí pones tu contraseña).</T></span>
           </div>
           <div className="sm:col-span-2">
             <label className={ETIQUETA} htmlFor="comentarios"><T>Algo más que debamos saber (opcional)</T></label>

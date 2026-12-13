@@ -54,5 +54,5 @@ export const EN_R15_C: Record<string, string> = {
 // Textos con número variable
 export const REGLAS_R15_C: [RegExp, string][] = [
   [/^Licencia (.+)$/, "License: $1"],
-  [/^Lic\. (.+)$/, "Lic. $1"],
+  [/^Lic\. (.+)$/, "⟪$1⟫ license"],
 ]

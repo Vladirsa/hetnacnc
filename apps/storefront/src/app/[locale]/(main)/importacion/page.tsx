@@ -66,7 +66,7 @@ export default async function ImportacionPage() {
           </div>
           <div className="rounded-2xl border border-[#E7E4DC] bg-white p-4 text-sm text-[#40403A]">
             <p className="font-bold text-[#142033]"><TS>¿Es tu empresa? Vende a talleres de México</TS></p>
-            <p className="mt-1"><TS>Envía DDP puerta a puerta y cobra por PayPal. Publicar es gratis; 6 % por venta.</TS> <span lang="en" translate="no" className="block text-[12.5px] text-[#6B675C]">Sell to Mexican machine shops: ship DDP door to door and get paid via PayPal. Free to list, 6% per sale.</span></p>
+            <p className="mt-1"><TS>Envía DDP puerta a puerta y cobra por PayPal. Publicar es gratis; 6 % por venta.</TS></p>
             <LocalizedClientLink href="/sell-in-mexico" className="mt-2 inline-block font-semibold text-[#C2560A] underline"><TS>Vender en México (en inglés) →</TS></LocalizedClientLink>
           </div>
         </div>

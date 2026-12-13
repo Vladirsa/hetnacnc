@@ -25,12 +25,37 @@ export const ID_BARRA_FIJA = "barra-fija-checkout"
 // «Ir a pagar» y lleva directo al botón que cobra (#pagar).
 // Ronda 17: el estado del pago llega también del cliente (evento
 // «hetna:pago-listo» de la sección de pago), sin esperar al servidor.
-export function BotonFijoCheckout({ envioListo, sinEnvios = false, pagoListo: pagoServidor = false }: { envioListo: boolean; sinEnvios?: boolean; pagoListo?: boolean }) {
+export function BotonFijoCheckout({ envioListo: envioServidor, sinEnvios = false, pagoListo: pagoServidor = false }: { envioListo: boolean; sinEnvios?: boolean; pagoListo?: boolean }) {
   // Ronda 18: el aviso decía «toca Pagar con Mercado Pago» y esta barra «Ir a
   // pagar». Ahora la barra lleva el mismo nombre que el botón que cobra y, al
   // tocarla, lo toca: una sola acción final con un solo nombre.
   const [etiqueta, setEtiqueta] = useState(pagoServidor ? "Pagar" : "")
-  const pagoListo = !!etiqueta
+  // Ronda 21 (Lupita, Beto, Héctor): con el envío o Mercado Pago ya elegidos
+  // la barra seguía en «Elegir envío» / «Elegir forma de pago» mientras se
+  // preparaba la sesión. Se escuchan las elecciones del cliente al momento.
+  const [envioCliente, setEnvioCliente] = useState(false)
+  const [metodo, setMetodo] = useState(false)
+  const envioListo = envioServidor || envioCliente
+  const pagoListo = !!etiqueta || (envioListo && metodo)
+  useEffect(() => {
+    const e1 = () => setEnvioCliente(true)
+    const e2 = () => setMetodo(true)
+    window.addEventListener("hetna:envio-elegido", e1)
+    window.addEventListener("hetna:metodo-elegido", e2)
+    return () => { window.removeEventListener("hetna:envio-elegido", e1); window.removeEventListener("hetna:metodo-elegido", e2) }
+  }, [])
+  // Ronda 21 (Beto, Marisol): en el paso de dirección la barra repetía
+  // «Continuar al envío» con el botón del formulario a la vista. Se esconde
+  // mientras ese botón está en pantalla.
+  useEffect(() => {
+    const form = document.getElementById(ID_FORM_DIRECCION)
+    const boton = form?.querySelector<HTMLElement>('button[type="submit"]')
+    const barra = document.getElementById(ID_BARRA_FIJA)
+    if (!boton || !barra || typeof IntersectionObserver === "undefined") return
+    const obs = new IntersectionObserver(([e]) => { barra.style.visibility = e.isIntersecting ? "hidden" : "" })
+    obs.observe(boton)
+    return () => { obs.disconnect(); barra.style.visibility = "" }
+  }, [envioListo])
   useEffect(() => { if (pagoServidor) setEtiqueta((e) => e || "Pagar") }, [pagoServidor])
   useEffect(() => {
     const oir = (e: Event) => setEtiqueta(String((e as CustomEvent).detail || ""))
@@ -90,10 +115,11 @@ export function BotonFijoCheckout({ envioListo, sinEnvios = false, pagoListo: pa
       onPointerDown={(e) => e.preventDefault()}
       onMouseDown={(e) => e.preventDefault()}
       onClick={alTocar}
-      className="flex-1 rounded-[12px] bg-[#C2560A] py-3.5 text-center text-[16px] font-extrabold text-white"
+      className="flex-1 whitespace-nowrap rounded-[12px] bg-[#C2560A] py-3.5 text-center text-[16px] font-extrabold text-white"
       data-testid="checkout-sticky-button"
     >
-      {envioListo && pagoListo ? <><T>Ir a</T> «<T>{etiqueta === "Pagar" ? "Pagar" : etiqueta}</T>»</> : envioListo ? <T>Elegir forma de pago</T> : sinEnvios ? <T>Ver opciones</T> : <T>Elegir envío</T>}
+      {/* Ronda 21 (Beto): «Ir a «Pagar con Mercado Pago»» se partía en dos líneas. */}
+      {envioListo && pagoListo ? <T>Ir a pagar</T> : envioListo ? <T>Continuar al pago</T> : sinEnvios ? <T>Ver opciones</T> : <T>Elegir envío</T>}
     </button>
   )
 }

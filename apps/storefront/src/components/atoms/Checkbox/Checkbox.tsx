@@ -19,8 +19,9 @@ export function Checkbox({
   "data-testid": dataTestId,
   ...props
 }: CheckboxProps) {
+  // Ronda 21 (Marisol, Héctor): la casilla de 20 px era difícil de tocar; el área táctil mide 44 px.
   return (
-    <label className="flex items-center gap-2 cursor-pointer">
+    <label className="flex min-h-[44px] min-w-[44px] items-center gap-2 cursor-pointer">
       <span
         className={cn(
           "checkbox-wrapper",
