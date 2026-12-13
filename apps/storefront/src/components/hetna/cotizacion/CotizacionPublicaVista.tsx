@@ -8,6 +8,7 @@ import { useEffect, useState } from "react"
 import type { CotizacionPublica } from "@/lib/cotizador/liga"
 
 import { ComprobanteCliente } from "./ComprobanteCliente"
+import { CotizacionAjustable } from "./CotizacionAjustable"
 import { PosventaCliente } from "./PosventaCliente"
 
 // Lo que ve el cliente del taller en hetnacnc.com/c/<token>: la cotización,
@@ -162,6 +163,23 @@ export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
       {/* Posventa: falla, garantía o ajuste con el pedido ya entregado */}
       {c.pedido?.estado === "Entregado" ? <PosventaCliente token={token} /> : null}
 
+      {/* Cotización ajustable: el cliente cambia opciones y la manda aprobada */}
+      {c.ajustable?.editable && !rechazada ? (
+        <CotizacionAjustable
+          key={c.ajustable.version}
+          token={token}
+          aj={c.ajustable}
+          nombreInicial={c.aceptada?.por || c.cliente?.nombre || ""}
+          dinero={mxn}
+          moneda={moneda}
+          aceptada={c.ajustable.version > 1}
+          alEnviar={async () => {
+            const n = await recargar(token)
+            if (n) setC(n)
+          }}
+        />
+      ) : null}
+
       {/* Partidas */}
       <section className={caja}>
         <h2 className="m-0 text-[17px] font-bold text-[#142033]"><T>Lo cotizado</T></h2>
@@ -175,6 +193,7 @@ export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
                   <Tr>{i.descuento_pct ? ` · ${i.descuento_pct}% desc.` : ""}</Tr>
                   <Tr>{i.sku ? ` · ${i.sku}` : ""}</Tr>
                 </p>
+                {i.descripcion ? <p className="m-0 mt-0.5 text-[13px] text-[#40403A]"><Tr>{i.descripcion}</Tr></p> : null}
                 {i.notas ? <p className="m-0 mt-1 whitespace-pre-line text-[13px] text-[#40403A]"><Tr>{i.notas}</Tr></p> : null}
               </div>
               <p className="m-0 text-[15px] font-semibold text-[#1B1B18]">{mxn(i.subtotal)}</p>
@@ -228,7 +247,9 @@ export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
           <p className="m-0 text-[15px] text-[#40403A]"><T>Esta cotización venció el</T> {fecha(vence(c).toISOString())}<T>. Pide al taller que la renueve.</T></p>
         ) : (
           <>
-            {!aceptada ? (
+            {!aceptada && c.ajustable?.editable ? (
+              <p className="m-0 text-[15px] text-[#40403A]"><T>Ajusta tu cotización arriba y presiona «Enviar aprobada».</T></p>
+            ) : !aceptada ? (
               <>
                 <h2 className="m-0 text-[17px] font-bold text-[#142033]"><T>¿Aceptas esta cotización?</T></h2>
                 <p className="m-0 mt-1 text-[14px] text-[#40403A]"><T>Escribe tu nombre y acepta. El taller recibe el aviso al momento.</T></p>

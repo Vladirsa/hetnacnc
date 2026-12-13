@@ -32,6 +32,7 @@ import { reportarCompraGA4 } from "./ga4-servidor"
 import { createHmac, timingSafeEqual } from "crypto"
 
 import { avisarTaller } from "./avisos-taller"
+import { vistaAjustable } from "./cotizacion-ajustable"
 import { cifrar, descifrar } from "./cifrado-llaves"
 import { paypal, paypalListo } from "./paypal-api"
 import { adminDesdeToken, ErrorSuscripcion, supa, supaBase } from "./cotizador-suscripciones"
@@ -305,7 +306,7 @@ async function clienteDe(id: string | null) {
 
 async function itemsDe(cotId: string) {
   return supa<any[]>(
-    `/rest/v1/cotizacion_items?cotizacion_id=eq.${cotId}&select=nombre_producto,sku,cantidad,precio_unitario,descuento_item_pct,subtotal,notas_item,orden&order=orden.asc`
+    `/rest/v1/cotizacion_items?cotizacion_id=eq.${cotId}&select=nombre_producto,sku,cantidad,precio_unitario,descuento_item_pct,subtotal,notas_item,descripcion,orden&order=orden.asc`
   )
 }
 
@@ -375,7 +376,7 @@ async function ligaPdf(pdfUrl: string | null | undefined, negocioId: string): Pr
 
 export async function paginaPublica(token: string) {
   const c = await cotizacionPorToken(token)
-  const [negocio, config, cliente, items, pagos, mp, pp] = await Promise.all([
+  const [negocio, config, cliente, items, pagos, mp, pp, ajustable] = await Promise.all([
     negocioDe(c.negocio_id),
     configDe(c.negocio_id),
     clienteDe(c.cliente_id),
@@ -383,6 +384,8 @@ export async function paginaPublica(token: string) {
     pagosDe(c.id),
     mpDelNegocio(c.negocio_id),
     paypalDelNegocio(c.negocio_id),
+    // Si el taller la hizo ajustable: opciones, selección actual y versión
+    vistaAjustable(c).catch(() => null),
   ])
   const moneda = monedaDe(config)
   if (!c.liga_vista_en) {
@@ -434,6 +437,8 @@ export async function paginaPublica(token: string) {
       descuento_pct: num(i.descuento_item_pct),
       subtotal: num(i.subtotal),
       notas: i.notas_item,
+      // Material, tamaño y trabajos que eligió el cliente (cotización ajustable)
+      descripcion: i.descripcion || null,
     })),
     subtotal: num(c.subtotal),
     descuento_pct: num(c.descuento_pct),
@@ -479,6 +484,7 @@ export async function paginaPublica(token: string) {
         fecha: p.creado,
       })),
     pedido: seguimiento,
+    ajustable,
   }
 }
 
