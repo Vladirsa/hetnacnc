@@ -192,6 +192,9 @@ export const PREGUNTAS_FABRICACION: { p: string; r: string }[] = [
   },
 ]
 
+// "Maquinado CNC" → "maquinado CNC" (toLowerCase dejaba "cnc" y "3d")
+const nombreMinuscula = (n: string) => n.charAt(0).toLowerCase() + n.slice(1)
+
 export default async function ServicioCategoria({ handle }: { handle: string }) {
   const info = SERVICIOS[handle]
   if (!info) return null
@@ -392,10 +395,10 @@ export default async function ServicioCategoria({ handle }: { handle: string }) 
       {servicioEstado && estadosLigados.length > 0 && (
         <div className="rounded-2xl border border-[#E7E4DC] bg-white p-5 sm:p-6">
           <h3 className="text-lg font-extrabold text-[#142033]">
-            <T>{`Talleres de ${PAGINAS_SERVICIO[servicioEstado.clave].nombre.toLowerCase()} por estado`}</T>
+            <T>{`Talleres de ${nombreMinuscula(PAGINAS_SERVICIO[servicioEstado.clave].nombre)} por estado`}</T>
           </h3>
           <p className="mt-1 text-sm text-[#6B675C]">
-            <T>{`${totalEstados} talleres de ${PAGINAS_SERVICIO[servicioEstado.clave].nombre.toLowerCase()} en ${porEstado.length} ${porEstado.length === 1 ? "estado" : "estados"}: los de HETNA y los del directorio. Elige tu estado para verlos.`}</T>
+            <T>{`${totalEstados} talleres de ${nombreMinuscula(PAGINAS_SERVICIO[servicioEstado.clave].nombre)} en ${porEstado.length} ${porEstado.length === 1 ? "estado" : "estados"}: los de HETNA y los del directorio. Elige tu estado para verlos.`}</T>
           </p>
           <ul className="mt-3 flex flex-wrap gap-2">
             {estadosLigados.map((x) => (
