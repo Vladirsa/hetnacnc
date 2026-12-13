@@ -322,7 +322,6 @@ export async function sincronizarLicitacionesGobierno(knex: any, logger: Logger)
   let vistas = 0
   let guardadas = 0
   let yaCerradas = 0
-  const idsDelGiro: string[] = []
   const estatusVistos = new Map<string, number>()
   try {
     const registros = await leerComprasMx(logger)
@@ -336,7 +335,6 @@ export async function sincronizarLicitacionesGobierno(knex: any, logger: Logger)
       estatusVistos.set(estatus || "(vacío)", (estatusVistos.get(estatus || "(vacío)") || 0) + 1)
       const palabras = coincideGiro(titulo, "")
       if (!palabras.length) continue // sólo lo que le sirve a un taller CNC
-      idsDelGiro.push(`comprasmx:${numero}`)
       // Fecha límite = apertura de proposiciones (después ya no se recibe nada)
       const limite = fechaComprasMx(reg.fecha_apertura)
       const abierta = limite ? limite.getTime() > ahora : !/cancel|desiert|adjudic|conclu|fallo/i.test(estatus)
@@ -381,25 +379,24 @@ export async function sincronizarLicitacionesGobierno(knex: any, logger: Logger)
         ])
       guardadas++
     }
-    // Las que guardamos antes pero ya no pasan el filtro del giro (la lista de
-    // palabras cambió, o ComprasMX ya no las publica): se quitan de la lista.
-    // Si algún taller ya se anotó, sólo se cierran para no perder su registro.
-    if (vistas > 0) {
-      const sobran = (await knex(T_LICITACION_GOB)
-        .where({ fuente: "comprasmx", estado: "abierta" })
-        .whereNotIn("id", idsDelGiro.length ? idsDelGiro : ["-"])
-        .select("id")) as { id: string }[]
-      if (sobran.length) {
-        const ids = sobran.map((x) => x.id)
-        const conInteres = new Set(
-          ((await knex(T_INTERES_GOB).whereIn("licitacion_id", ids).select("licitacion_id")) as any[]).map((x) => x.licitacion_id)
-        )
-        const borrar = ids.filter((id) => !conInteres.has(id))
-        if (borrar.length) await knex(T_LICITACION_GOB).whereIn("id", borrar).delete()
-        const cerrar = ids.filter((id) => conInteres.has(id))
-        if (cerrar.length) await knex(T_LICITACION_GOB).whereIn("id", cerrar).update({ estado: "cerrada" })
-        logger.info(`[licitaciones-gobierno] ${sobran.length} que ya no son del giro o ya no están publicadas se quitaron de la lista`)
-      }
+    // Las que guardamos antes y ya no pasan el filtro del giro (cambió la lista
+    // de palabras) se quitan. OJO: sólo se revisa el TÍTULO guardado; si una
+    // no vino en esta lectura (ComprasMX a veces pagina distinto) se deja
+    // como está: se cierra sola cuando pasa su fecha de entrega.
+    const enLista = (await knex(T_LICITACION_GOB).where({ fuente: "comprasmx", estado: "abierta" }).select("id", "titulo")) as {
+      id: string
+      titulo: string
+    }[]
+    const sobran = enLista.filter((g) => !coincideGiro(g.titulo, "").length).map((g) => g.id)
+    if (sobran.length) {
+      const conInteres = new Set(
+        ((await knex(T_INTERES_GOB).whereIn("licitacion_id", sobran).select("licitacion_id")) as any[]).map((x) => x.licitacion_id)
+      )
+      const borrar = sobran.filter((id) => !conInteres.has(id))
+      if (borrar.length) await knex(T_LICITACION_GOB).whereIn("id", borrar).delete()
+      const cerrar = sobran.filter((id) => conInteres.has(id))
+      if (cerrar.length) await knex(T_LICITACION_GOB).whereIn("id", cerrar).update({ estado: "cerrada" })
+      logger.info(`[licitaciones-gobierno] ${sobran.length} que ya no son del giro se quitaron de la lista`)
     }
     // La que ya venció y seguía "abierta" se cierra sola
     await knex(T_LICITACION_GOB).where({ estado: "abierta" }).where("fecha_limite", "<", knex.fn.now()).update({ estado: "cerrada" })
