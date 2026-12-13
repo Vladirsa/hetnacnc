@@ -157,6 +157,13 @@ module.exports = withMercur({
     // quedaban en la memoria de la API: cada despliegue cerraba la sesión de
     // todos y la memoria crecía sin parar. Si REDIS_URL no está, vuelve a memoria.
     ...(process.env.REDIS_URL ? { redisUrl: process.env.REDIS_URL, redisPrefix: 'hetna:' } : {}),
+    // Por default Medusa cierra la sesión del panel (admin y taller) a las 10
+    // horas, tengas la pestaña abierta o no. Quien entra, trabaja y regresa
+    // al día siguiente tiene que volver a poner usuario y contraseña. Se
+    // extiende a 7 días, lo mismo que ya dura la sesión del cliente en la tienda.
+    sessionOptions: {
+      ttl: 60 * 60 * 24 * 7 * 1000,
+    },
     http: {
       storeCors: process.env.STORE_CORS!,
       adminCors: process.env.ADMIN_CORS!,
