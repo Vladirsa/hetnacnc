@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { opcionesTalleres, precioTaller, revisarArchivo, textoSolicitud, type TallerRapido } from "./rapido"
+import { materialesRapido, minutosMaquinado, opcionesTalleres, precioTaller, referenciaMaterial, revisarArchivo, textoSolicitud, type TallerRapido } from "./rapido"
 import type { GeoCad } from "./archivo-cad"
 
 const geo2d = (largo = 300, ancho = 200): GeoCad => ({ tipo: "2d", largo, ancho, alto: 0, corte_mm: 1000, contornos: 2, perforaciones: 0, volumen_cm3: 0, trazos: [], avisos: [] })
@@ -94,5 +94,39 @@ describe("precioTaller con piezas 3D", () => {
   test("sin $/hora ni $/cm³ no hay precio propio", () => {
     const x = t("a", { tarifas: { "Maquinado CNC": { m2: 0, preparacion: 500, minimo: 1000 } } })
     expect(precioTaller(x, geo3d(), 1)).toBeNull()
+  })
+})
+
+describe("material en el cotizador rápido", () => {
+  test("acero tarda más que aluminio", () => {
+    expect(minutosMaquinado(geo3d(), "acero")).toBeGreaterThan(minutosMaquinado(geo3d(), "aluminio"))
+    const x = t("a", { tarifas: { "Maquinado CNC": { m2: 0, hora: 600, preparacion: 0, minimo: 0 } } })
+    expect(precioTaller(x, geo3d(), 1, undefined, undefined, "acero")!.precio).toBeGreaterThan(precioTaller(x, geo3d(), 1, undefined, undefined, "aluminio")!.precio)
+  })
+  test("«No sé» da el mismo resultado que sin material", () => {
+    const ts = [
+      t("a", { tarifas: { "Maquinado CNC": { m2: 0, hora: 600, preparacion: 100, minimo: 0 }, "Impresión 3D": { m2: 0, cm3: 5, minimo: 0 } } }),
+      t("b", { tarifas: { "Corte láser": { m2: 1000, minimo: 0 } } }),
+    ]
+    for (const g of [geo3d(), geo2d()]) {
+      expect(opcionesTalleres(ts, g, 10, 500, undefined, "no_se")).toEqual(opcionesTalleres(ts, g, 10, 500))
+    }
+    expect(referenciaMaterial("no_se", false)!.servicio).toBe("router")
+    expect(referenciaMaterial("no_se", true)!.servicio).toBe("impresora_3d")
+  })
+  test("plástico en 3D usa sólo impresión; metal no usa impresión", () => {
+    const x = t("a", { tarifas: { "Maquinado CNC": { m2: 0, hora: 600, preparacion: 0, minimo: 0 }, "Impresión 3D": { m2: 0, cm3: 50, minimo: 0 } } })
+    expect(precioTaller(x, geo3d(), 1, undefined, undefined, "plastico")!.proceso).toBe("Impresión 3D")
+    expect(precioTaller(x, geo3d(), 1, undefined, undefined, "aluminio")!.proceso).toBe("Maquinado CNC")
+  })
+  test("el material aparece en el texto de la solicitud", () => {
+    expect(textoSolicitud({ cantidad: 5, plazo: "Este mes", material: "acrilico" })).toContain("Material: Acrílico")
+    expect(textoSolicitud({ cantidad: 5, plazo: "Este mes", material: "no_se" })).toContain("que el taller recomiende")
+  })
+  test("las opciones dependen del tipo de pieza", () => {
+    expect(materialesRapido(false)).toEqual(["no_se", "mdf", "acrilico", "madera", "aluminio", "acero"])
+    expect(materialesRapido(true)).toEqual(["no_se", "aluminio", "acero", "plastico", "madera"])
+    expect(referenciaMaterial("acrilico", false)!.material.nombre).toBe("Acrílico 3 mm")
+    expect(referenciaMaterial("acero", false)!.servicio).toBe("plasma")
   })
 })

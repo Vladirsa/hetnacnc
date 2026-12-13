@@ -161,6 +161,7 @@ export default function FormSolicitudTaller({
   servicioInicial,
   necesidadInicial,
   descripcionInicial,
+  materialInicial,
   prellenado,
   alEnviar,
   etiquetaServicio,
@@ -176,6 +177,8 @@ export default function FormSolicitudTaller({
   necesidadInicial?: string
   /** Texto con el que empieza "Comentarios" (p. ej. lo que se buscó en la tienda sin resultados). */
   descripcionInicial?: string
+  /** Material ya elegido en el cotizador rápido (prellena el campo Material). */
+  materialInicial?: string
   prellenado?: Prellenado
   /** Se llama cuando la solicitud quedó registrada (p. ej. el directorio avisa a la empresa). */
   alEnviar?: (d: { folio: string; servicio: string; material: string; cantidad: string; ciudad: string; estado_mx: string }) => void
@@ -904,7 +907,7 @@ export default function FormSolicitudTaller({
           </div>
           <div>
             <label className={ETIQUETA} htmlFor="material"><T>Material</T></label>
-            <input id="material" name="material" className={CAMPO} placeholder={/impresi[oó]n 3d/i.test(`${prellenado?.proceso || ""} ${servicioInicial || ""}`) ? "PLA, PETG, ABS, resina…" : "MDF 6 mm, acrílico, acero, aluminio…"} defaultValue={prellenado?.material} />
+            <input id="material" name="material" className={CAMPO} placeholder={/impresi[oó]n 3d/i.test(`${prellenado?.proceso || ""} ${servicioInicial || ""}`) ? "PLA, PETG, ABS, resina…" : "MDF 6 mm, acrílico, acero, aluminio…"} defaultValue={prellenado?.material ?? materialInicial} />
           </div>
           <div>
             <label className={ETIQUETA} htmlFor="cantidad"><T>Cantidad</T></label>

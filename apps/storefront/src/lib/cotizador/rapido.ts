@@ -11,11 +11,66 @@
 
 import type { GeoCad } from "./archivo-cad"
 import { esTarifa2D, estimar as estimarTarifa, estimarImpresion, estimarPorHora, type Tarifas } from "@/lib/hetna/estimado"
-import { MAQUINADO, type MetalRef } from "./referencias-dueno"
+import { MAQUINADO, type MetalRef, metalDeNombre } from "./referencias-dueno"
+import { MATERIALES, materialesPara, type MaterialRef, type TipoMaquina } from "./estimador"
 
 export const CANTIDADES = [1, 10, 100, 1000] as const
 export const PLAZOS = ["Esta semana", "Este mes", "Sin prisa"] as const
 export type Plazo = (typeof PLAZOS)[number]
+
+// Material que elige el cliente (paso 2). "no_se" = que el taller recomiende:
+// el cotizador se comporta igual que antes de preguntar el material.
+export type MaterialRapido = "no_se" | "mdf" | "acrilico" | "madera" | "aluminio" | "acero" | "plastico"
+export const NOMBRE_MATERIAL: Record<MaterialRapido, string> = {
+  no_se: "No sé / que el taller recomiende",
+  mdf: "MDF",
+  acrilico: "Acrílico",
+  madera: "Madera / triplay",
+  aluminio: "Aluminio",
+  acero: "Acero",
+  plastico: "Plástico (impresión 3D)",
+}
+
+/** Opciones según la pieza: plana (DXF/SVG, foto o texto) o 3D */
+export function materialesRapido(es3D: boolean): MaterialRapido[] {
+  return es3D ? ["no_se", "aluminio", "acero", "plastico", "madera"] : ["no_se", "mdf", "acrilico", "madera", "aluminio", "acero"]
+}
+
+// Máquina y hoja de referencia (lista MATERIALES del estimador) con el espesor más común
+const REF_PLANA: Record<Exclude<MaterialRapido, "no_se" | "plastico">, { servicio: TipoMaquina; clave: string; espesor: number }> = {
+  mdf: { servicio: "router", clave: "mdf", espesor: 6 },
+  acrilico: { servicio: "laser_co2", clave: "acrilico", espesor: 3 },
+  madera: { servicio: "router", clave: "triplay", espesor: 12 },
+  aluminio: { servicio: "router", clave: "aluminio", espesor: 3 },
+  acero: { servicio: "plasma", clave: "acero", espesor: 3.2 },
+}
+
+/** Servicio y material de referencia para el estimado de HETNA. null = no hay
+ *  referencia para esa combinación (el taller cotiza o usa su tarifa).
+ *  "no_se" devuelve lo de siempre: router (2D) o impresión 3D en PLA (3D). */
+export function referenciaMaterial(m: MaterialRapido, es3D: boolean): { servicio: TipoMaquina; material: MaterialRef } | null {
+  if (m === "no_se" || (es3D && m === "plastico")) {
+    const servicio: TipoMaquina = es3D ? "impresora_3d" : "router"
+    const material = materialesPara(servicio)[0]
+    return material ? { servicio, material } : null
+  }
+  if (es3D || m === "plastico") return null
+  const r = REF_PLANA[m]
+  const material = materialesPara(r.servicio).find((x) => x.clave === r.clave && x.espesor === r.espesor) || MATERIALES.find((x) => x.clave === r.clave)
+  return material ? { servicio: r.servicio, material } : null
+}
+
+/** Metal para la referencia de maquinado (aluminio por defecto) */
+export function metalRapido(m: MaterialRapido): MetalRef | undefined {
+  return metalDeNombre(NOMBRE_MATERIAL[m]) || undefined
+}
+
+/** Qué tarifas del taller aplican al material en pieza 3D */
+function procesoPermitido(proceso: string, m: MaterialRapido | undefined, g: GeoCad): boolean {
+  if (!m || m === "no_se" || g.tipo !== "3d") return true
+  if (m === "plastico") return /impresi[oó]n 3d/i.test(proceso)
+  return !/impresi[oó]n 3d/i.test(proceso)
+}
 
 // Lo que el cotizador rápido necesita de cada taller (sale de lib/hetna/talleres)
 export type TallerRapido = {
@@ -83,12 +138,14 @@ export function precioTaller(
   cantidad: number,
   proceso?: string,
   metal?: MetalRef,
+  material?: MaterialRapido,
 ): { precio: number; proceso: string } | null {
   if (!g) return null
-  const entradas = Object.entries(t.tarifas || {}).filter(([k]) => !proceso || k === proceso)
+  const entradas = Object.entries(t.tarifas || {}).filter(([k]) => (!proceso || k === proceso) && procesoPermitido(k, material, g))
+  const met = metal ?? (material ? metalRapido(material) : undefined)
   let mejor: { precio: number; proceso: string } | null = null
   for (const [k, tar] of entradas) {
-    const p = precioDeTarifa(k, tar, g, cantidad, metal)
+    const p = precioDeTarifa(k, tar, g, cantidad, met)
     if (p > 0 && (!mejor || p < mejor.precio)) mejor = { precio: p, proceso: k }
   }
   return mejor
@@ -104,9 +161,10 @@ export function opcionesTalleres(
   cantidad: number,
   referencia: number | null,
   proceso?: string,
+  material?: MaterialRapido,
 ): OpcionTaller[] {
   const ops: OpcionTaller[] = talleres.map((t) => {
-    const propio = precioTaller(t, g, cantidad, proceso)
+    const propio = precioTaller(t, g, cantidad, proceso, undefined, material)
     if (propio) return { taller: t, precio: propio.precio, fuente: "taller", proceso: propio.proceso, etiquetas: [] }
     if (referencia && referencia > 0) return { taller: t, precio: referencia, fuente: "referencia", etiquetas: [] }
     return { taller: t, precio: null, fuente: "sin_precio", etiquetas: [] }
@@ -168,10 +226,11 @@ export function revisarArchivo(g: GeoCad): Revision[] {
 }
 
 /** Texto que llega al taller con lo capturado */
-export function textoSolicitud(o: { descripcion?: string; cantidad: number; plazo: Plazo; medidas?: string; archivo?: string }) {
+export function textoSolicitud(o: { descripcion?: string; cantidad: number; plazo: Plazo; medidas?: string; archivo?: string; material?: MaterialRapido }) {
   return [
     o.descripcion?.trim() || (o.archivo ? `Pieza del archivo ${o.archivo}` : "Pieza a fabricar"),
     `Cantidad: ${o.cantidad.toLocaleString("es-MX")} pieza(s)`,
+    !o.material ? "" : o.material === "no_se" ? "Material: que el taller recomiende" : `Material: ${NOMBRE_MATERIAL[o.material]}`,
     `Para: ${o.plazo.toLowerCase()}`,
     o.medidas ? `Medidas del archivo: ${o.medidas}` : "",
   ]
