@@ -370,6 +370,10 @@ export function mandarAFabricar(
   if (datos.nota) q.set("nota", datos.nota.slice(0, 1500))
   datosPieza3D(q, datos)
   avisarUso("fabricar") // ya pasó las revisiones de tamaño
+  // Evento clave de GA4. Hasta el 13 dic 2026 sólo lo mandaba
+  // mandarPaqueteACotizador (CAM): el botón «Mandar a fabricar» de todas las
+  // herramientas de /disenar no se medía (60 días: 3 eventos, todos cam/muebles).
+  trackHerramienta("maquilar")
   const ir = () => {
     window.location.href = `/${locale}/cotizar?${q.toString()}`
   }
@@ -467,6 +471,7 @@ export function mandarArchivosAFabricar(archivos: { nombre: string; contenido: B
     .catch(() => {}) // si falla, la solicitud abre igual con los datos y el cliente sube sus archivos
     .then(() => { window.location.href = urlFabricar(locale, datos) })
   avisarUso("fabricar")
+  trackHerramienta("maquilar")
   return true
 }
 

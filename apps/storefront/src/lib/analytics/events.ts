@@ -285,7 +285,9 @@ export function trackHerramienta(accion: AccionHerramienta, herramienta?: string
   const h = herramienta || window.location.pathname.replace(/^\/[a-z]{2}(?=\/)/, '').replace(/^\//, '') || 'inicio'
   // Un nombre por acción: así en GA4 se marcan como conversión sólo
   // herramienta_maquilar y herramienta_descarga (las que son venta).
-  gtagEvent(`herramienta_${accion}`, { herramienta: h })
+  // beacon: casi siempre la herramienta navega justo después (al cotizador o a
+  // /cotizar) y sin él el evento se perdía al cambiar de página
+  gtagEvent(`herramienta_${accion}`, { herramienta: h, transport_type: 'beacon' })
   if (window.fbq) window.fbq('trackCustom', 'HerramientaCam', { herramienta: h, accion })
 }
 
