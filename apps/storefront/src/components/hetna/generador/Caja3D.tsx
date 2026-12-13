@@ -21,7 +21,7 @@ export default function Caja3D({ piezas, espesor, exterior }: Props) {
     if (!el || piezas.length === 0) return
 
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(0xf7f3ee)
+    scene.background = new THREE.Color(0xffffff)
 
     const camera = new THREE.PerspectiveCamera(45, Math.max(1, el.clientWidth) / Math.max(1, el.clientHeight), 1, 10000)
     const renderer = new THREE.WebGLRenderer({ antialias: true })

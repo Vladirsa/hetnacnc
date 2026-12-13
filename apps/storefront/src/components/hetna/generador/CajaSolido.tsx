@@ -47,7 +47,7 @@ export default function CajaSolido({ piezas, espesor, exterior, nombreArchivo }:
         const { syncFaces } = await import("replicad-threejs-helper")
 
         const scene = new THREE.Scene()
-        scene.background = new THREE.Color(0xf7f3ee)
+        scene.background = new THREE.Color(0xffffff)
         const camera = new THREE.PerspectiveCamera(45, Math.max(1, el.clientWidth) / Math.max(1, el.clientHeight), 1, 10000)
         const renderer = new THREE.WebGLRenderer({ antialias: true })
         renderer.setSize(el.clientWidth || 300, el.clientHeight || 300)

@@ -27,7 +27,7 @@ export function Visor3D({ children, alto = "h-[440px] lg:h-[600px]", oscuro = fa
   }, [])
 
   return (
-    <div ref={ref} className={`relative w-full ${oscuro ? "bg-[#0F151E]" : "bg-[#F7F3EE]"} ${completa ? "h-screen" : alto} [&>div:first-child]:h-full`}>
+    <div ref={ref} className={`relative w-full ${oscuro ? "bg-[#0F151E]" : "bg-white"} ${completa ? "h-screen" : alto} [&>div:first-child]:h-full`}>
       {children}
       {!completa && !girando && (
         <div className="absolute inset-0 z-[5] touch-pan-y [@media(pointer:fine)]:hidden">
