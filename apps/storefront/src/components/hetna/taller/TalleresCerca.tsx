@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { CreditoIp, TuUbicacion } from "@/components/hetna/ubicacion/TuUbicacion"
-import { type MedidaPieza, estimar, pesos } from "@/lib/hetna/estimado"
+import { type MedidaPieza, esTarifa2D, estimar, pesos } from "@/lib/hetna/estimado"
 import type { Taller } from "@/lib/hetna/talleres"
 import { ETIQUETA_NIVEL, conNivel, hayCerca, kmEntreEstados, textoUbicacion, type Nivel } from "@/lib/ubicacion/cercania"
 import { nombreProcesos, type Proceso } from "@/lib/ubicacion/procesos"
@@ -71,7 +71,7 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5, 
     )
     const precio = (t: Taller) => {
       const tarifa = proceso ? t.perfil.tarifas[proceso] : undefined
-      return tarifa && pieza?.medida ? estimar(tarifa, pieza.medida, pieza.cantidad) : null
+      return tarifa && esTarifa2D(tarifa) && pieza?.medida ? estimar(tarifa, pieza.medida, pieza.cantidad) : null
     }
     // del más cercano al más lejano; más allá de los estados vecinos, primero
     // los que envían a todo México; luego verificados y mejor calificados

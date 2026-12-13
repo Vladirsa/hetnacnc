@@ -2,14 +2,16 @@
 // la cantidad y el plazo, una lista de talleres con su precio estimado.
 //
 // - Taller con tarifas declaradas en su perfil (panel > Perfil del taller >
-//   tarifas: $/m², $/metro de corte y mínimo, lib/hetna/estimado.ts): su precio.
+//   tarifas, lib/hetna/estimado.ts): su precio. Corte: $/m², $/metro y mínimo;
+//   maquinado y torno: $/hora, preparación y mínimo; impresión 3D: $/cm³ o $/g.
 // - Sin tarifas: el estimado de referencia de HETNA (lib/cotizador/estimador),
 //   marcado como "referencia". Nunca se inventa un precio: sin pieza medida no
 //   hay número, sólo "Te cotiza".
 // También la revisión automática del archivo (tipo DFM) para el cliente.
 
 import type { GeoCad } from "./archivo-cad"
-import { estimar as estimarTarifa, type Tarifas } from "@/lib/hetna/estimado"
+import { esTarifa2D, estimar as estimarTarifa, estimarImpresion, estimarPorHora, type Tarifas } from "@/lib/hetna/estimado"
+import { MAQUINADO, type MetalRef } from "./referencias-dueno"
 
 export const CANTIDADES = [1, 10, 100, 1000] as const
 export const PLAZOS = ["Esta semana", "Este mes", "Sin prisa"] as const
@@ -44,14 +46,49 @@ export function medidaTarifa(g: GeoCad | null) {
   return { ancho: g.largo, alto: g.ancho, largo: g.corte_mm }
 }
 
-/** El precio del taller con la tarifa más baja que tenga (o la del proceso pedido) */
-export function precioTaller(t: TallerRapido, g: GeoCad | null, cantidad: number, proceso?: string): { precio: number; proceso: string } | null {
-  const m = medidaTarifa(g)
-  if (!m) return null
+/** Volumen de la pieza 3D en cm³: el real de la malla o, si no se pudo, la caja */
+export function volumenPieza(g: GeoCad | null): number {
+  if (!g || g.tipo !== "3d") return 0
+  if (g.volumen_cm3 > 0) return g.volumen_cm3
+  return g.largo > 0 && g.ancho > 0 && g.alto > 0 ? (g.largo * g.ancho * g.alto) / 1000 : 0
+}
+
+/** Minutos de máquina por pieza para maquinado/torno, con la referencia de HETNA
+ *  (material que se quita del bloque ÷ tasa de remoción, promedio rápido/lento). */
+export function minutosMaquinado(g: GeoCad | null, metal: MetalRef = "aluminio"): number {
+  if (!g || g.tipo !== "3d" || !(g.largo > 0 && g.ancho > 0 && g.alto > 0)) return 0
+  const bloque = (g.largo * g.ancho * g.alto) / 1000 // cm³
+  const [f0, f1] = MAQUINADO.fraccionRemovida
+  const [r0, r1] = MAQUINADO.remocion[metal]
+  return (bloque * (f0 / r0 + f1 / r1)) / 2
+}
+
+/** Precio de una tarifa del taller para esta pieza (0 = no aplica o faltan datos) */
+function precioDeTarifa(proceso: string, tar: Tarifas[string], g: GeoCad, cantidad: number, metal?: MetalRef): number {
+  if (g.tipo === "2d") {
+    const m = medidaTarifa(g)
+    return m && esTarifa2D(tar) ? estimarTarifa(tar, m, cantidad) : 0
+  }
+  if (/impresi[oó]n 3d/i.test(proceso)) return estimarImpresion(tar, volumenPieza(g), cantidad)
+  if (/maquinado|torno|fresad/i.test(proceso)) return estimarPorHora(tar, minutosMaquinado(g, metal), cantidad)
+  return 0
+}
+
+/** El precio del taller con la tarifa más baja que tenga (o la del proceso pedido).
+ *  2D: tarifas de corte ($/m², $/m). 3D: impresión ($/cm³ o $/g) y maquinado o
+ *  torno ($/hora + preparación), con el volumen y las medidas del archivo. */
+export function precioTaller(
+  t: TallerRapido,
+  g: GeoCad | null,
+  cantidad: number,
+  proceso?: string,
+  metal?: MetalRef,
+): { precio: number; proceso: string } | null {
+  if (!g) return null
   const entradas = Object.entries(t.tarifas || {}).filter(([k]) => !proceso || k === proceso)
   let mejor: { precio: number; proceso: string } | null = null
   for (const [k, tar] of entradas) {
-    const p = estimarTarifa(tar, m, cantidad)
+    const p = precioDeTarifa(k, tar, g, cantidad, metal)
     if (p > 0 && (!mejor || p < mejor.precio)) mejor = { precio: p, proceso: k }
   }
   return mejor
