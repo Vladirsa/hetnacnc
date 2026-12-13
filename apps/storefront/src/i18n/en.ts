@@ -40,9 +40,11 @@ import { EN_R19_B } from "./en-r19-b"
 
 import { EN_R20_B } from "./en-r20-b"
 import { EN_R21_B } from "./en-r21-b"
+import { EN_COTIZAR_RAPIDO } from "./en-cotizar-rapido"
 export const EN: Record<string, string> = {
   ...EN_R20_B,
   ...EN_R21_B,
+  ...EN_COTIZAR_RAPIDO,
   // "También te puede servir" después de una descarga (OfertasHetna)
   "También te puede servir": "You may also find this useful",
   "¿Quieres que te lo fabriquen?": "Want someone to make it for you?",
