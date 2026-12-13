@@ -372,6 +372,7 @@ export const EN_PAGINAS: Record<string, string> = {
   "Costillas y anillos que se encastran": "Interlocking ribs and rings",
   "Costo real y utilidad de cada pedido": "Real cost and profit for each order",
   "Costos del taller: fijos, máquinas y mano de obra": "Shop costs: fixed, machines and labor",
+  "Cotizador": "Quoting app",
   "Cotiza desde el celular": "Quote from your phone",
   "Cotiza en segundos, no en horas": "Quote in seconds, not hours",
   "Cotiza en un minuto, compara paqueterías y recibe tu guía por correo.": "Get a quote in a minute, compare couriers and receive your label by email.",
