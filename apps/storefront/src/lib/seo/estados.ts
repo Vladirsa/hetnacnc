@@ -170,6 +170,36 @@ export function filtrarServicio(d: DatosEstado, clave: ClaveServicio): DatosServ
   return { empresas, talleres, total: empresas.length + talleres.length, municipios: [...conteo.entries()].sort((a, b) => b[1] - a[1]) }
 }
 
+// Página nacional de cada servicio: la categoría de servicio de la tienda
+// (/categories/<handle>, components/hetna/servicios/ServicioCategoria.tsx).
+// Search Console (13 dic 2026): «taller de maquinado cnc» tenía 148 apariciones
+// en posición ~55 repartidas entre 10 páginas de estado y ninguna nacional;
+// /mx/categories/maquinado-cnc está indexada pero sin apariciones porque nada
+// la ligaba con los estados. Router no tiene categoría propia (es alias de
+// maquinado-cnc), por eso va sin página nacional.
+export const CATEGORIA_NACIONAL: Record<ClaveServicio, string | null> = {
+  laser: "corte-laser",
+  router: null,
+  plasma: "corte-plasma",
+  maquinado: "maquinado-cnc",
+  impresion3d: "impresion-3d",
+}
+export const servicioDeCategoria = (handle: string) =>
+  SERVICIOS_ESTADO.find((s) => CATEGORIA_NACIONAL[s.clave] === handle)
+
+/** Talleres de un servicio en cada estado (todos los que tienen al menos uno). */
+export const servicioPorEstados = unstable_cache(
+  async (clave: ClaveServicio) => {
+    const datos = await Promise.all(CIUDADES.map((c) => datosEstado(c)))
+    return datos
+      .map((d) => ({ ciudad: d.ciudad, total: filtrarServicio(d, clave).total }))
+      .filter((x) => x.total > 0)
+      .sort((a, b) => b.total - a.total)
+  },
+  ["servicio-por-estados"],
+  { revalidate: 3600, tags: ["directorio-talleres"] }
+)
+
 /** Servicio × estado que se indexan (mapa del sitio y enlaces). */
 export const serviciosEstadoIndexables = unstable_cache(
   async () => {

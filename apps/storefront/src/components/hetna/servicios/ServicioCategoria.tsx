@@ -20,6 +20,7 @@ import { listarTalleres, ubicacion } from "@/lib/hetna/talleres"
 import { TarjetaPaquete } from "@/components/hetna/taller/PaquetesServicio"
 import { trabajosAbiertos } from "@/lib/trabajos/datos"
 import { GUIAS } from "@/lib/seo/guias"
+import { MIN_EMPRESAS, PAGINAS_SERVICIO, rutaServicioEstado, servicioDeCategoria, servicioPorEstados } from "@/lib/seo/estados"
 
 // Página de las categorías de Servicios. Un servicio no es un producto con
 // precio fijo: quien llega aquí busca QUIÉN le fabrique algo, y casi nunca sabe
@@ -198,11 +199,18 @@ export default async function ServicioCategoria({ handle }: { handle: string }) 
   const raiz = handle === "servicios"
   const servicioTrabajos = info.servicio && info.servicio !== "Otro" ? info.servicio : undefined
 
-  const [todosTalleres, deEsteServicio, recientes] = await Promise.all([
+  // Servicio con páginas por estado (lib/seo/estados.ts): esta categoría es su
+  // página nacional y liga a cada estado con los conteos reales del directorio
+  const servicioEstado = servicioDeCategoria(handle)
+  const [todosTalleres, deEsteServicio, recientes, porEstado] = await Promise.all([
     listarTalleres(),
     servicioTrabajos ? trabajosAbiertos({ servicio: servicioTrabajos, limit: 6 }) : Promise.resolve(null),
     trabajosAbiertos({ limit: 6 }),
+    servicioEstado ? servicioPorEstados(servicioEstado.clave).catch(() => []) : Promise.resolve([]),
   ])
+  // Sólo se ligan los estados cuya página se indexa (MIN_EMPRESAS o más)
+  const estadosLigados = porEstado.filter((x) => x.total >= MIN_EMPRESAS)
+  const totalEstados = porEstado.reduce((n, x) => n + x.total, 0)
   // Si de este servicio no hay trabajos abiertos se enseñan los recientes de
   // todos: lo que tiene que ver el cliente es que la red se mueve.
   const trabajos = deEsteServicio?.trabajos.length ? deEsteServicio : recientes
@@ -377,6 +385,30 @@ export default async function ServicioCategoria({ handle }: { handle: string }) 
               </LocalizedClientLink>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* 3b. Por estado: liga la página nacional con las de cada estado */}
+      {servicioEstado && estadosLigados.length > 0 && (
+        <div className="rounded-2xl border border-[#E7E4DC] bg-white p-5 sm:p-6">
+          <h3 className="text-lg font-extrabold text-[#142033]">
+            <T>{`Talleres de ${PAGINAS_SERVICIO[servicioEstado.clave].nombre.toLowerCase()} por estado`}</T>
+          </h3>
+          <p className="mt-1 text-sm text-[#6B675C]">
+            <T>{`${totalEstados} talleres de ${PAGINAS_SERVICIO[servicioEstado.clave].nombre.toLowerCase()} en ${porEstado.length} ${porEstado.length === 1 ? "estado" : "estados"}: los de HETNA y los del directorio. Elige tu estado para verlos.`}</T>
+          </p>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {estadosLigados.map((x) => (
+              <li key={x.ciudad.slug}>
+                <LocalizedClientLink
+                  href={rutaServicioEstado(x.ciudad, servicioEstado.clave)}
+                  className="inline-block rounded-full border border-[#E7E4DC] bg-white px-3 py-1 text-sm text-[#142033] hover:border-[#C2560A]"
+                >
+                  <T>{`${PAGINAS_SERVICIO[servicioEstado.clave].nombre} en ${x.ciudad.estado}`}</T> <span className="text-[#6B675C]">({x.total})</span>
+                </LocalizedClientLink>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
