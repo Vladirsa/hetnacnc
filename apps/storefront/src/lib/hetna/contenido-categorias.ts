@@ -336,7 +336,7 @@ export const CONTENIDO_CATEGORIAS: Record<string, ContenidoCategoria> = {
     descripcion_seo:
       "MDF, triplay y madera para router CNC y corte láser. Espesores, cuál conviene para cada trabajo y cómo cortarlos sin quemar ni astillar.",
     intro:
-      "MDF, triplay y madera para cortar en router CNC y láser. Aquí te decimos qué material conviene para cada trabajo y cómo cortarlo limpio.",
+      "MDF, triplay y madera para cortar en router CNC y láser. Aquí te decimos qué material conviene para cada trabajo y cómo cortarlo limpio. ¿Buscas hojas y no las ves aquí? Un taller puede poner el material y cortarlo por ti: pide una cotización o busca un taller.",
     secciones: [
       {
         titulo: "MDF, triplay o madera sólida",
@@ -376,6 +376,8 @@ export const CONTENIDO_CATEGORIAS: Record<string, ContenidoCategoria> = {
       { texto: "Generador de cajas para corte", href: "/disenar/cajas" },
       { texto: "Calculadora de velocidades y avances", href: "/calculadora-cnc" },
       { texto: "Cotizar corte en router CNC", href: "/cotizar/router-cnc" },
+      // Ronda 21 (hector): sin hojas a la venta, el siguiente paso es un taller
+      { texto: "Buscar un taller que ponga el material", href: "/talleres/directorio" },
     ],
   },
 

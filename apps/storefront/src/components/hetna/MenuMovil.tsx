@@ -126,19 +126,13 @@ const Ayuda = () => (
 // Secciones que no caben en el primer nivel pero que la gente busca (ronda 14:
 // Máquinas, Artesanos, Licitaciones, Importación y Distribuidores no tenían
 // ningún camino desde el menú)
+// Ronda 21 (irene): se quitan las que ya están en «Para empresas» y «Vende en HETNA»
 const MAS_SECCIONES = [
   { href: "/categories?tipo=disenos", texto: "Diseños gratis" },
   { href: "/modelos-3d-gratis", texto: "Modelos 3D gratis" },
   { href: "/programas", texto: "Programas gratis" },
   { href: "/artesanos", texto: "Artesanos" },
   { href: "/trabajos", texto: "Trabajos publicados" },
-  { href: "/licitaciones-gobierno", texto: "Licitaciones de gobierno" },
-  { href: "/importacion", texto: "Importación" },
-  { href: "/distribuidores", texto: "Distribuidores de máquinas" },
-  { href: "/novedades", texto: "Novedades" },
-  // Ronda 16 (fernando): sólo estaban al fondo del pie de página
-  { href: "/anunciate", texto: "Anúnciate" },
-  { href: "/terminos-vendedores", texto: "Términos para vendedores" },
 ]
 
 const MasSecciones = () => (

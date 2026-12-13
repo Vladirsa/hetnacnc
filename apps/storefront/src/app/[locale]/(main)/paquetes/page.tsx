@@ -17,7 +17,8 @@ import { textoCondiciones } from "@/lib/paquetes/condiciones"
 export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
-  title: "Arma tu paquete: más productos, más descuento | HETNA CNC",
+  // Ronda 21 (mariana): el layout ya agrega «| HETNA CNC»; sin prometer descuento mientras esté desactivado
+  title: "Arma tu paquete",
   description: "Escoge 3, 6, 9 o 12 productos de la tienda HETNA CNC y ahorra hasta 20 % en tu carrito.",
   alternates: { canonical: "https://hetnacnc.com/mx/paquetes" },
 }
