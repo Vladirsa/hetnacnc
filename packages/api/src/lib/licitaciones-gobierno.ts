@@ -57,8 +57,8 @@ export const CATEGORIAS_GOB: CategoriaGob[] = [
       "metal mecanica", "metalmecanica", "metal-mecanica", "fabricacion metalica", "fabricaciones metalicas",
       "estructura metalica", "estructuras metalicas", "herreria", "soldadura", "paileria", "pailería",
       "lamina", "lamina galvanizada", "lamina de acero", "placa de acero", "acero inoxidable", "acero al carbon",
-      "perfiles de acero", "aluminio", "canceleria", "cancel", "puertas metalicas", "puerta metalica", "porton",
-      "portones", "rejas", "reja", "barandal", "barandales", "pasamanos", "protecciones metalicas", "protecciones",
+      "perfiles de acero", "aluminio", "canceleria", "cancel", "puertas metalicas", "puerta metalica", "porton metalico",
+      "portones metalicos", "porton de herreria", "rejas", "reja", "barandal", "barandales", "pasamanos", "protecciones metalicas", "protecciones",
       "escalera metalica", "escaleras metalicas", "techumbre", "techumbres", "cubierta metalica", "malla ciclonica",
       "doblado de lamina", "dobladora", "plegado", "rolado", "estructura de acero", "tanques metalicos", "contenedores metalicos",
     ],
@@ -80,8 +80,8 @@ export const CATEGORIAS_GOB: CategoriaGob[] = [
     nombre: "Mobiliario y carpintería",
     icono: "🪑",
     palabras: [
-      "mobiliario", "muebles", "mueble", "carpinteria", "madera", "mdf", "triplay", "aglomerado", "melamina",
-      "anaqueles", "anaquel", "estanteria", "estantes", "gabinetes", "gabinete", "lockers", "casilleros",
+      "mobiliario", "muebles", "mueble", "carpinteria", "de madera", "en madera", "mdf", "triplay", "aglomerado", "melamina",
+      "anaqueles", "anaquel", "estanteria", "estantes", "gabinetes", "gabinete metalico", "lockers", "casilleros",
       "escritorios", "mesas de trabajo", "mesas", "bancas", "pupitres", "mesabancos", "archiveros",
       "libreros", "closets", "cocina integral", "cocinas integrales", "mostradores", "mostrador", "atriles",
       "podium", "pizarrones", "lambrines", "puertas de madera",
@@ -118,6 +118,7 @@ export const PALABRAS_FUERA = [
   "alimentos", "despensas", "vales de despensa", "combustible", "gasolina", "seguros", "seguro de",
   "vigilancia", "limpieza", "fumigacion", "arrendamiento de vehiculos", "boletos de avion", "pasajes",
   "computadoras", "computo", "impresoras", "toner", "consumibles de computo", "papeleria", "software", "licencias",
+  "subrogado", "audiologia", "imagenologia", "radiologia", "tramo", "carretera", "pavimentacion", "tuberia", "fontaneria",
 ]
 
 /** Lista plana de todas las palabras del giro (la usan las pruebas y el panel). */
@@ -321,6 +322,7 @@ export async function sincronizarLicitacionesGobierno(knex: any, logger: Logger)
   let vistas = 0
   let guardadas = 0
   let yaCerradas = 0
+  const idsDelGiro: string[] = []
   const estatusVistos = new Map<string, number>()
   try {
     const registros = await leerComprasMx(logger)
@@ -334,6 +336,7 @@ export async function sincronizarLicitacionesGobierno(knex: any, logger: Logger)
       estatusVistos.set(estatus || "(vacío)", (estatusVistos.get(estatus || "(vacío)") || 0) + 1)
       const palabras = coincideGiro(titulo, "")
       if (!palabras.length) continue // sólo lo que le sirve a un taller CNC
+      idsDelGiro.push(`comprasmx:${numero}`)
       // Fecha límite = apertura de proposiciones (después ya no se recibe nada)
       const limite = fechaComprasMx(reg.fecha_apertura)
       const abierta = limite ? limite.getTime() > ahora : !/cancel|desiert|adjudic|conclu|fallo/i.test(estatus)
@@ -377,6 +380,26 @@ export async function sincronizarLicitacionesGobierno(knex: any, logger: Logger)
           "palabras_giro", "categoria", "entidad", "numero_procedimiento", "tipo_procedimiento", "fecha_aclaraciones", "updated_at",
         ])
       guardadas++
+    }
+    // Las que guardamos antes pero ya no pasan el filtro del giro (la lista de
+    // palabras cambió, o ComprasMX ya no las publica): se quitan de la lista.
+    // Si algún taller ya se anotó, sólo se cierran para no perder su registro.
+    if (vistas > 0) {
+      const sobran = (await knex(T_LICITACION_GOB)
+        .where({ fuente: "comprasmx", estado: "abierta" })
+        .whereNotIn("id", idsDelGiro.length ? idsDelGiro : ["-"])
+        .select("id")) as { id: string }[]
+      if (sobran.length) {
+        const ids = sobran.map((x) => x.id)
+        const conInteres = new Set(
+          ((await knex(T_INTERES_GOB).whereIn("licitacion_id", ids).select("licitacion_id")) as any[]).map((x) => x.licitacion_id)
+        )
+        const borrar = ids.filter((id) => !conInteres.has(id))
+        if (borrar.length) await knex(T_LICITACION_GOB).whereIn("id", borrar).delete()
+        const cerrar = ids.filter((id) => conInteres.has(id))
+        if (cerrar.length) await knex(T_LICITACION_GOB).whereIn("id", cerrar).update({ estado: "cerrada" })
+        logger.info(`[licitaciones-gobierno] ${sobran.length} que ya no son del giro o ya no están publicadas se quitaron de la lista`)
+      }
     }
     // La que ya venció y seguía "abierta" se cierra sola
     await knex(T_LICITACION_GOB).where({ estado: "abierta" }).where("fecha_limite", "<", knex.fn.now()).update({ estado: "cerrada" })
