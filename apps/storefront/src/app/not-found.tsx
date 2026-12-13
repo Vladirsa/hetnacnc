@@ -23,6 +23,11 @@ export default function NotFound() {
           color="var(--fg-interactive)"
         />
       </LocalizedClientLink>
+      <nav aria-label="Enlaces útiles" className="flex flex-wrap justify-center gap-3 text-[15px] font-semibold">
+        <LocalizedClientLink className="inline-flex min-h-[44px] items-center rounded-lg border border-[#E7E4DC] px-4" href="/tienda"><TS>Ver la tienda</TS></LocalizedClientLink>
+        <LocalizedClientLink className="inline-flex min-h-[44px] items-center rounded-lg border border-[#E7E4DC] px-4" href="/categories"><TS>Buscar productos</TS></LocalizedClientLink>
+        <LocalizedClientLink className="inline-flex min-h-[44px] items-center rounded-lg border border-[#E7E4DC] px-4" href="/contacto"><TS>Contacto</TS></LocalizedClientLink>
+      </nav>
     </div>
   )
 }

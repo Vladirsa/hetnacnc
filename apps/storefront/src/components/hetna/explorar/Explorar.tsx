@@ -252,7 +252,7 @@ export function Explorar({
           señal de que había más. Con búsqueda se esconden las pestañas en 0
           (salvo la activa) y un desvanecido a la derecha indica que se desliza. */}
       <div className="relative">
-      <nav aria-label="Qué buscas" className="-mx-4 mt-5 overflow-x-auto border-b border-[#E2E5E9] px-4 sm:mx-0 sm:px-0">
+      <nav aria-label="Qué buscas" className="pestanas-desliza -mx-4 mt-5 overflow-x-auto border-b border-[#E2E5E9] px-4 sm:mx-0 sm:px-0">
         <ul className="flex min-w-max gap-5 pr-8 sm:gap-8 sm:pr-0">
           {PESTANAS.filter((p) => !query || p.id === "todo" || p.id === r.pestana || r.totales[p.id] > 0).map((p) => {
             const activa = p.id === r.pestana

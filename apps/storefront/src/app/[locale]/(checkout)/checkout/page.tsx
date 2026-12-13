@@ -10,6 +10,7 @@ import { notFound, redirect } from 'next/navigation';
 import { TrackEvent } from '@/components/analytics/TrackEvent';
 import PaymentWrapper from '@/components/organisms/PaymentContainer/PaymentWrapper';
 import { CartAddressSection } from '@/components/sections/CartAddressSection/CartAddressSection';
+import { SincronizarPasoUrl } from '@/components/sections/CartAddressSection/SincronizarPasoUrl';
 import { BotonFijoCheckout } from '@/components/sections/CartAddressSection/BotonFijoCheckout';
 import CartPaymentSection from '@/components/sections/CartPaymentSection/CartPaymentSection';
 import { ListaCompacta } from '@/components/sections/CartReview/ListaCompacta';
@@ -72,7 +73,7 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
   // Barra de avance (diseño del checkout, 7 dic 2026)
   // Medusa crea la dirección con sólo el país: lista es con calle y código postal
   const dir = cart.shipping_address as { address_1?: string | null; postal_code?: string | null } | null | undefined;
-  const direccionLista = soloDigital ? !!cart.email : !!(dir?.address_1 && dir?.postal_code);
+  const direccionLista = soloDigital ? !!(cart.email && (cart.shipping_methods?.length ?? 0) > 0) : !!(dir?.address_1 && dir?.postal_code);
   const pagoListo = !!(cart.payment_collection as any)?.payment_sessions?.some((s: any) => s?.status === 'pending');
 
   return (
@@ -98,6 +99,7 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
             fijo con el total y el botón de pagar. En celular, el total y un
             botón que lleva al pago quedan fijos abajo. */}
         <h1 className="mb-3 text-[24px] font-extrabold tracking-[-0.01em] text-[#142033] lg:text-[28px]"><TS>Finalizar compra</TS></h1>
+        <SincronizarPasoUrl direccion={direccionLista} envio={envioListo} />
         <PasosCompra direccion={direccionLista} envio={envioListo} pago={pagoListo} soloDigital={soloDigital} />
         <div className="grid gap-5 pb-24 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-8 lg:pb-0">
           <div id="checkout-steps" className="flex min-w-0 scroll-mt-4 flex-col gap-4" data-testid="checkout-steps-container">

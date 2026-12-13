@@ -11,6 +11,9 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 import { diasRestantes, lugarTrabajo, tituloTrabajo, trabajoPorFolio, type TrabajoPublico } from "@/lib/trabajos/datos"
 
 // Con sesión (5 dic 2026): el detalle depende de quién lo ve, ya no se guarda en caché
+// Ronda 20 (gaby): el marcador interno no se muestra tal cual
+const sinMarcas = (x: string) => x.replace(/\[(dato de )?contacto oculto\]/g, "(dato de contacto oculto por privacidad)")
+
 export const dynamic = "force-dynamic"
 
 const BACKEND = process.env.MEDUSA_BACKEND_URL || "http://localhost:9000"
@@ -95,7 +98,7 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
           {/* Ronda 16 (gaby): la tarjeta de la lista ya enseña la descripción
               pública; aquí también. Lo reservado son medidas, archivos,
               preguntas y contacto. */}
-          {t.descripcion && <p className="mt-5 whitespace-pre-line text-[#2B2A26]"><TS>{t.descripcion}</TS></p>}
+          {t.descripcion && <p className="mt-5 whitespace-pre-line text-[#2B2A26]"><TS>{sinMarcas(t.descripcion)}</TS></p>}
           <div className="mt-5 rounded-2xl border border-[#E7E4DC] bg-[#FBFAF6] p-5">
             <p className="font-extrabold text-[#142033]"><TS>🔒 Medidas, archivos y contacto: con cuenta gratis</TS></p>
             <p className="mt-1 text-sm text-[#44433D]">
@@ -113,7 +116,7 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
           </div>
           </>
         ) : t.descripcion ? (
-          <p className="mt-5 whitespace-pre-line text-[#2B2A26]"><TS>{t.descripcion}</TS></p>
+          <p className="mt-5 whitespace-pre-line text-[#2B2A26]"><TS>{sinMarcas(t.descripcion)}</TS></p>
         ) : (
           <p className="mt-5 rounded-xl bg-[#F3F1EA] px-4 py-3 text-sm text-[#40403A]">
             <TS>🔒 El cliente reservó la descripción completa para los talleres que autorice. Regístrate como taller y pide acceso desde tu panel.</TS>

@@ -190,6 +190,23 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto, ad
           <button type="button" onClick={cerrar} aria-label={t("Cerrar")} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F4F2EC] text-[18px] text-[#4A4943] hover:bg-[#E7E4DC]">×</button>
         </div>
         <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+          {/* Ronda 20 (Ana): el texto obligatorio quedaba escondido bajo la vista
+              previa y se pasaba de largo. Arriba de la vista, un acceso directo
+              al primer campo de texto que lo enfoca. */}
+          {config.campos.some((c) => c.tipo === "texto") && (
+            <button
+              type="button"
+              onClick={() => {
+                const campo = document.querySelector<HTMLElement>(`[data-campo="${config.campos.find((x) => x.tipo === "texto")?.id}"] :is(input, textarea)`)
+                campo?.scrollIntoView({ behavior: "smooth", block: "center" })
+                campo?.focus({ preventScroll: true })
+              }}
+              className="mb-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[10px] border border-[#C2560A] bg-[#FFF3EC] px-3 text-[14.5px] font-semibold text-[#9A3F06]"
+              data-testid="ir-a-texto"
+            >
+              ✍️ <T>Escribe tu texto</T>: <T>{config.campos.find((c) => c.tipo === "texto")?.etiqueta || ""}</T> ↓
+            </button>
+          )}
           {adorno ? <VistaAdorno r={rVista} ancho={adorno.ancho} /> : <VistaPrevia foto={foto} config={config} r={rVista} logos={logos} />}
           {nombres.length > 1 && (
             <div className="-mt-2 mb-4 flex flex-wrap items-center gap-1.5" data-testid="ver-nombre">

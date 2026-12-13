@@ -102,13 +102,15 @@ export default async function Anunciate({ searchParams }: Props) {
             <TS>Vistas y clics reales de los anuncios que ya corrieron en HETNA; se actualizan cada hora.</TS>
             {ctrPromedio != null && <> <TS>Hoy, en promedio,</TS> <TS>{ctrPromedio}</TS><TS>% de quienes ven un anuncio le dan clic.</TS></>}
           </p>
+          {/* Ronda 20 (fernando): en el celular no se notaba que la tabla se desliza */}
+          <p className="m-0 text-[12.5px] text-[#6B6A63] md:hidden"><TS>Desliza la tabla a la derecha para ver todas las tarifas →</TS></p>
           <div className="overflow-x-auto rounded-[14px] border border-[#E7E4DC] bg-white">
             <table className="w-full min-w-[860px] border-collapse text-left text-[13.5px]">
               <thead className="bg-[#F4F1EA] text-[12px] uppercase tracking-wide text-[#6B6A63]">
                 <tr>
-                  <th className="px-3 py-2.5"><TS>Espacio</TS></th>
+                  <th className="sticky left-0 z-[1] bg-[#F4F1EA] px-3 py-2.5"><TS>Espacio</TS></th>
                   <th className="px-3 py-2.5 text-right"><TS>Vistas al mes</TS></th>
-                  <th className="px-3 py-2.5 text-right"><TS>Clics</TS></th>
+                  <th className="px-3 py-2.5 text-right"><TS>Clics por vista</TS></th>
                   <th className="px-3 py-2.5 text-right"><TS>Semana</TS></th>
                   <th className="px-3 py-2.5 text-right"><TS>Mes</TS></th>
                   <th className="px-3 py-2.5 text-right"><TS>3 meses</TS></th>
@@ -120,7 +122,7 @@ export default async function Anunciate({ searchParams }: Props) {
               <tbody>
                 {espacios.map((e) => (
                   <tr key={e.id} className="border-t border-[#F0EDE6] align-top">
-                    <td className="px-3 py-3">
+                    <td className="sticky left-0 z-[1] max-w-[170px] bg-white px-3 py-3 md:max-w-none">
                       <p className="m-0 font-bold text-[#1B1B18]">{nombreCorto(e.nombre)}</p>
                       <p className="m-0 mt-0.5 max-w-[320px] text-[12.5px] leading-snug text-[#6B6A63]"><TS>{e.donde}</TS></p>
                       <p className="m-0 mt-0.5 text-[12px] text-[#9A978F]"><TS>{e.medidas}</TS></p>

@@ -52,7 +52,7 @@ export default function Devoluciones() {
         </li>
         <li>
           <strong><TS>Reporta antes de liberar el pago.</TS></strong> <TS>Al tocar «Todo bien, liberar pago» confirmas que llegó completo y en buen estado:
-          después sólo queda la garantía.</TS>
+          después solo queda la garantía.</TS>
         </li>
       </ul>
 

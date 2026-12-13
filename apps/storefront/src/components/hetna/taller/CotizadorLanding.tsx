@@ -258,7 +258,7 @@ export const CotizadorLanding = ({ locale }: { locale: string }) => {
                   {p.destacado && <span className="text-[11px] font-bold uppercase tracking-wide bg-[#FDEEE1] text-[#B34D07] px-2 py-0.5 rounded-full"><T>Más elegido</T></span>}
                 </div>
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-[28px] font-bold text-[#1B1B18]">{p.precio}</span>
+                  <span className="text-[28px] font-bold text-[#1B1B18]">{p.precio}{/^\$/.test(String(p.precio)) && <span className="ml-1 text-[13px] font-semibold text-[#6B6A63]">MXN</span>}</span>
                   <span className="text-[13px] text-[#6B6A63]"><T>{p.nota}</T></span>
                 </div>
                 {p.anual && <p className="m-0 -mt-2 text-[12.5px] font-semibold text-[#16794F]"><T>{p.anual}</T></p>}

@@ -38,8 +38,9 @@ export default async function CamStudio3D({ params }: { params: Promise<{ locale
         publishableKey={process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || ""}
         pantallaCompleta
       />
-      <details className="group absolute bottom-28 right-3 z-20 sm:bottom-4 sm:right-4 max-w-[min(420px,calc(100vw-2rem))] text-white">
-        <summary className="ml-auto flex w-fit cursor-pointer list-none items-center gap-2 rounded-full bg-[#C2560A] px-3 py-2 text-[13px] sm:px-4 font-bold shadow-lg hover:bg-[#A84A08] [&::-webkit-details-marker]:hidden">
+      {/* Ronda 20 (irene): a la derecha tapaba la esquina del visor y el contador de líneas */}
+      <details className="group absolute bottom-28 left-3 z-20 sm:left-auto sm:bottom-4 sm:right-4 max-w-[min(420px,calc(100vw-2rem))] text-white">
+        <summary className="sm:ml-auto flex w-fit cursor-pointer list-none items-center gap-2 rounded-full bg-[#C2560A] px-3 py-2 text-[13px] sm:px-4 font-bold shadow-lg hover:bg-[#A84A08] [&::-webkit-details-marker]:hidden">
           {/* Ronda 17 (sam): en el celular el botón tapaba el valor Z y el aviso de descarga; ahí sólo va «$» */}
           <span className="group-open:hidden sm:hidden" aria-hidden="true">$</span>
           <span className="sr-only group-open:hidden sm:not-sr-only"><TS>Precios del servicio</TS></span>

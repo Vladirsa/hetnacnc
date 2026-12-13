@@ -18,7 +18,7 @@ export function SelectorCama({ elegida, auto, className = "", children }: { eleg
   return (
     <label className={`flex items-center gap-1.5 ${className}`}>
       <span className="font-semibold"><T>Cama</T></span>
-      <select value={elegida.id} onChange={(e) => elegirCama(e.target.value)} className="min-w-0 truncate bg-transparent text-[12px] outline-none" aria-label={t("Cama de la máquina")}>
+      <select value={elegida.id} onChange={(e) => elegirCama(e.target.value)} className="min-w-[8.5rem] flex-1 truncate bg-transparent text-[12px] outline-none" aria-label={t("Cama de la máquina")}>
         <option value="auto" className={OPCION}>{t("Automática") + (auto ? ` (${auto.x} × ${auto.y})` : "")}</option>
         {camasDe(elegida).map((c) => (
           <option key={c.id} value={c.id} className={OPCION}>

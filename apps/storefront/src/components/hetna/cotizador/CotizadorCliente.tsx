@@ -499,9 +499,9 @@ export function CotizadorCliente({ email, nombre, servicioInicial, antesDeEnviar
                     número principal = punto medio con IVA, junto al c/u con IVA; el rango, secundario */}
                 <p className="text-[30px] font-extrabold leading-none text-[#142033]" data-testid="total-con-iva">≈ {pesos(vistaTotal!.totalConIva)} <span className="text-[14px] font-bold text-[#6B675C]">MXN <T>con IVA</T>{ledActivo ? <> · <T>con LED</T></> : null}</span></p><PrecioUsd mxn={vistaTotal!.totalConIva} />
                 <p className="mt-1 text-sm text-[#40403A]" data-testid="cu-con-iva">
-                  <b><T>Total por</T> {cantidad} <Tr>{cantidad === 1 ? "pieza" : "piezas"}</Tr></b> · ≈ {pesos(vistaTotal!.cuConIva)} <T>c/u con IVA · sin envío</T> <PrecioUsd mxn={vistaTotal!.cuConIva} enLinea />
+                  <b><T>Total por</T> {cantidad} <Tr>{cantidad === 1 ? "pieza" : "piezas"}</Tr></b> · ≈ {pesos(vistaTotal!.cuConIva)} MXN <T>c/u con IVA · sin envío</T> <PrecioUsd mxn={vistaTotal!.cuConIva} enLinea />
                 </p>
-                <p className="mt-0.5 text-sm text-[#40403A]"><T>Puede variar entre</T> {pesos(vistaTotal!.minConIva)} <T>y</T> {pesos(vistaTotal!.maxConIva)} <T>con IVA según el taller</T></p>
+                <p className="mt-0.5 text-sm text-[#40403A]"><T>Puede variar entre</T> {pesos(vistaTotal!.minConIva)} <T>y</T> {pesos(vistaTotal!.maxConIva)} MXN <T>con IVA según el taller</T></p>
                 {ledActivo && vistaLed && vista && (
                   <p className="mt-1 text-sm text-[#40403A]" data-testid="total-led"><T>Desglose con IVA:</T> <T>corte</T> ≈ {pesos(vista.totalConIva)} + <T>LED</T> ≈ {pesos(vistaLed.totalConIva)} <span className="text-[#6B675C]">(<T>LED de</T> {pesos(vistaLed.minConIva)} <T>a</T> {pesos(vistaLed.maxConIva)}, <T>según tamaño de fuente y armado</T>)</span></p>
                 )}
@@ -527,7 +527,7 @@ export function CotizadorCliente({ email, nombre, servicioInicial, antesDeEnviar
                   // Ronda 12 (Lupita): la tabla de volumen no incluía el LED. Se suma el LED medio por pieza.
                   const ledCu = ledActivo ? (ledActivo.min + ledActivo.max) / 2 / Math.max(1, cantidad) : 0
                   if (e.ok && ledCu) e = { ...e, total: e.total + ledCu * n }
-                  return e.ok ? <button key={n} type="button" aria-current={tuyo || undefined} onClick={() => volumen(n)} className={`touch-manipulation mr-1 min-h-[32px] rounded-lg px-1 hover:text-[#C2560A] ${tuyo ? "bg-[#FDEEE1] font-bold text-[#B34D07]" : "underline decoration-dotted"}`}><Tr>{pzas(n)}</Tr> ≈ {pesos(cuConIva(e.total, n))} c/u<PrecioUsd mxn={cuConIva(e.total, n)} enLinea />{tuyo ? <> <T>(tu pedido)</T></> : null}</button> : null
+                  return e.ok ? <button key={n} type="button" aria-current={tuyo || undefined} onClick={() => volumen(n)} className={`touch-manipulation mr-1 min-h-[32px] rounded-lg px-1 hover:text-[#C2560A] ${tuyo ? "bg-[#FDEEE1] font-bold text-[#B34D07]" : "underline decoration-dotted"}`}><Tr>{pzas(n)}</Tr> ≈ {pesos(cuConIva(e.total, n))} MXN c/u<PrecioUsd mxn={cuConIva(e.total, n)} enLinea />{tuyo ? <> <T>(tu pedido)</T></> : null}</button> : null
                 })}
               </p>
             )}

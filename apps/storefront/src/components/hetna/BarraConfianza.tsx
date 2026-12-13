@@ -6,7 +6,7 @@ const ITEMS = [
   {
     icono: Package,
     titulo: "Diseños y fabricación",
-    texto: "Archivos desde $30 y piezas a la medida",
+    texto: "Archivos gratis o desde $30 y piezas a la medida",
   },
   {
     icono: Users,

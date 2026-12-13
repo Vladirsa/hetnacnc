@@ -89,7 +89,7 @@ export const PARA_EMPRESAS: EnlaceMenu[] = [
   { texto: "Licitaciones de gobierno", href: "/licitaciones-gobierno" },
   { texto: "Importación", href: "/importacion" },
   { texto: "Distribuidores de máquinas", href: "/distribuidores" },
-  { texto: "Paquetes de créditos", href: "/paquetes" },
+  // Ronda 20 (mariana): /paquetes aún no tiene paquetes; se oculta del menú
   { texto: "Novedades", href: "/novedades" },
 ]
 
