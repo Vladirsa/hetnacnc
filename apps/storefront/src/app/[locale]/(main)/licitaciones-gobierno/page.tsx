@@ -10,7 +10,7 @@ const VENDOR_URL = (process.env.NEXT_PUBLIC_VENDOR_PANEL_URL || "https://hetnacn
 const metadataEs = {
   title: "Licitaciones de gobierno para talleres CNC",
   description:
-    "Licitaciones y contratos abiertos del gobierno de México para talleres de CNC, láser, plasma y metal-mecánica. Lista gratis, actualizada todos los días.",
+    "Licitaciones abiertas del gobierno de México (ComprasMX) para talleres: corte CNC, láser y plasma, maquinado, herrería, señalética, mobiliario y acrílico. Lista gratis, actualizada todos los días.",
 }
 
 export async function generateMetadata() {
@@ -27,45 +27,107 @@ function formatoMonto(monto: string | number | null, moneda: string | null) {
   }
 }
 
-function formatoFecha(iso: string | null) {
+function formatoFecha(iso: string | null | undefined) {
   if (!iso) return null
   try {
-    return new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(iso))
+    return new Intl.DateTimeFormat("es-MX", {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "America/Mexico_City",
+    }).format(new Date(iso))
   } catch {
     return null
   }
 }
 
-export default async function LicitacionesGobiernoPage() {
-  const licitaciones = await licitacionesDeGobierno()
+// Color de cada categoría (franja y fondo del ícono). Las categorías y sus
+// íconos vienen del backend (lib/licitaciones-gobierno.ts, CATEGORIAS_GOB).
+const COLOR_CATEGORIA: Record<string, { fondo: string; tinta: string }> = {
+  corte: { fondo: "#FDEBDD", tinta: "#B34D07" },
+  maquinado: { fondo: "#E6ECF5", tinta: "#142033" },
+  metal: { fondo: "#ECEAE4", tinta: "#40403A" },
+  senaletica: { fondo: "#FFF3D6", tinta: "#8A5A00" },
+  mobiliario: { fondo: "#EFE6DA", tinta: "#6B4A22" },
+  plasticos: { fondo: "#E3F2F4", tinta: "#1F6670" },
+  industrial: { fondo: "#E9E6F2", tinta: "#45407A" },
+}
+const colorDe = (c?: string | null) => COLOR_CATEGORIA[c || ""] || COLOR_CATEGORIA.corte
+
+/** Días que faltan para la entrega de propuestas (null = sin fecha). */
+function diasRestantes(iso: string | null | undefined) {
+  if (!iso) return null
+  const ms = new Date(iso).getTime() - Date.now()
+  if (Number.isNaN(ms)) return null
+  return Math.max(0, Math.ceil(ms / 86_400_000))
+}
+
+export default async function LicitacionesGobiernoPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ categoria?: string; q?: string }>
+}) {
+  const sp = await searchParams
+  const categoriaActual = sp?.categoria || ""
+  const { licitaciones, categorias } = await licitacionesDeGobierno(sp?.q, categoriaActual)
+  const catPorClave = new Map(categorias.map((c) => [c.clave, c]))
 
   return (
     <div className="min-h-screen bg-[#FFFFFF]">
-      <div className="mx-auto max-w-5xl px-6 pt-4">
+      <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
         <PestanasLicitaciones actual="gobierno" />
       </div>
       <header className="bg-[#142033] text-white">
-        <div className="mx-auto max-w-5xl px-6 py-14">
-          <p className="text-sm font-medium uppercase tracking-wide text-[#C2560A]">
+        <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+          <p className="text-sm font-medium uppercase tracking-wide text-[#E8792B]">
             <TS>Oportunidades de negocio</TS>
           </p>
           <h1 className="mt-2 text-3xl font-semibold sm:text-4xl">
-            <TS>Licitaciones de gobierno para tu taller CNC</TS>
+            <TS>Licitaciones de gobierno para tu taller</TS>
           </h1>
           <p className="mt-4 max-w-2xl text-[#C9CCD6]">
             <TS>
-              Juntamos todos los días las licitaciones públicas del gobierno de México que le sirven a un taller de
-              router CNC, láser, plasma, torno o fabricación metálica. Ver la lista es gratis para cualquiera.
+              Cada día revisamos ComprasMX y juntamos las licitaciones que le sirven a un taller: corte CNC, láser y
+              plasma, maquinado, herrería, señalética, mobiliario, acrílico e impresión 3D. Verlas es gratis.
             </TS>
           </p>
+          {categorias.length > 0 && (
+            <nav className="mt-8 flex flex-wrap gap-2" aria-label="Categorías">
+              <a
+                href="?"
+                className={`inline-flex min-h-[40px] items-center rounded-full px-4 text-sm font-medium ${
+                  !categoriaActual ? "bg-white text-[#142033]" : "bg-white/10 text-white hover:bg-white/20"
+                }`}
+              >
+                <TS>Todas</TS>
+              </a>
+              {categorias.map((c) => (
+                <a
+                  key={c.clave}
+                  href={`?categoria=${c.clave}`}
+                  className={`inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 text-sm font-medium ${
+                    categoriaActual === c.clave ? "bg-white text-[#142033]" : "bg-white/10 text-white hover:bg-white/20"
+                  }`}
+                >
+                  <span aria-hidden>{c.icono}</span>
+                  <TS>{c.nombre}</TS>
+                </a>
+              ))}
+            </nav>
+          )}
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-6 py-10">
+      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         {licitaciones.length === 0 ? (
           <div className="rounded-xl border border-[#E7E4DC] bg-white p-10 text-center">
             <p className="text-[#40403A]">
-              <TS>Por el momento no hay licitaciones abiertas del giro CNC. Vuelve a revisar pronto — la lista se actualiza todos los días.</TS>
+              {categoriaActual ? (
+                <TS>Por el momento no hay licitaciones abiertas en esta categoría. Revisa las demás o vuelve pronto: la lista se actualiza todos los días.</TS>
+              ) : (
+                <TS>Por el momento no hay licitaciones abiertas del giro. Vuelve a revisar pronto — la lista se actualiza todos los días.</TS>
+              )}
             </p>
             {/* Ronda 14: la lista vacía no tenía salida, y nada para quien compra */}
             <p className="mt-4 text-[#40403A]"><TS>¿Compras para una dependencia o empresa y necesitas piezas por volumen? Pide propuestas a los talleres con tu plano y factura (CFDI).</TS></p>
@@ -81,62 +143,95 @@ export default async function LicitacionesGobiernoPage() {
             </div>
           </div>
         ) : (
-          <div className="space-y-4">
-            {licitaciones.map((lic) => {
-              const monto = formatoMonto(lic.monto, lic.moneda)
-              const limite = formatoFecha(lic.fecha_limite)
-              return (
-                <article key={lic.id} className="rounded-xl border border-[#E7E4DC] bg-white p-6">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <h2 className="text-lg font-semibold text-[#142033]">{lic.titulo}</h2>
-                    {monto && (
-                      <span className="shrink-0 rounded-full bg-[#FAF2EC] px-3 py-1 text-sm font-medium text-[#C2560A]">
-                        {monto}
+          <>
+            <p className="mb-5 text-sm text-[#6B675C]">
+              {licitaciones.length} <TS>{licitaciones.length === 1 ? "licitación abierta" : "licitaciones abiertas"}</TS>
+            </p>
+            <div className="grid gap-5 md:grid-cols-2">
+              {licitaciones.map((lic) => {
+                const monto = formatoMonto(lic.monto, lic.moneda)
+                const entrega = formatoFecha(lic.fecha_limite)
+                const aclaraciones = formatoFecha(lic.fecha_aclaraciones)
+                const dias = diasRestantes(lic.fecha_limite)
+                const cat = catPorClave.get(lic.categoria || "")
+                const color = colorDe(lic.categoria)
+                const urgente = dias !== null && dias <= 3
+                return (
+                  <article
+                    key={lic.id}
+                    className="flex flex-col overflow-hidden rounded-2xl border border-[#E7E4DC] bg-white shadow-sm"
+                  >
+                    <div className="flex items-center justify-between gap-3 px-5 py-3" style={{ background: color.fondo }}>
+                      <span className="inline-flex items-center gap-2 text-sm font-semibold" style={{ color: color.tinta }}>
+                        <span aria-hidden className="text-2xl leading-none">{cat?.icono || "📋"}</span>
+                        <TS>{cat?.nombre || "Licitación"}</TS>
                       </span>
-                    )}
-                  </div>
-                  {lic.dependencia && <p className="mt-1 text-sm text-[#6B675C]">{lic.dependencia}</p>}
-                  {lic.descripcion && <p className="mt-3 line-clamp-3 text-sm text-[#40403A]">{lic.descripcion}</p>}
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#E7E4DC] pt-4">
-                    <span className="text-xs text-[#6B675C]">
-                      {limite ? (
-                        <>
-                          <TS>Cierra</TS>: {limite}
-                        </>
-                      ) : (
-                        <TS>Sin fecha límite publicada</TS>
-                      )}
-                    </span>
-                    <div className="flex items-center gap-3">
-                      {lic.url_fuente && (
-                        <a
-                          href={lic.url_fuente}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-sm font-medium text-[#142033] underline underline-offset-2"
+                      {dias !== null && (
+                        <span
+                          className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${
+                            urgente ? "bg-[#B3261E] text-white" : "bg-white text-[#142033]"
+                          }`}
                         >
-                          <TS>Ver ficha oficial</TS>
-                        </a>
+                          {dias === 0 ? <TS>Cierra hoy</TS> : <>{dias} <TS>{dias === 1 ? "día" : "días"}</TS></>}
+                        </span>
                       )}
-                      <a
-                        href={`${VENDOR_URL}/licitaciones-gobierno`}
-                        className="rounded-lg bg-[#C2560A] px-4 py-2 text-sm font-medium text-white"
-                      >
-                        <TS>Quiero participar</TS>
-                      </a>
                     </div>
-                  </div>
-                </article>
-              )
-            })}
-          </div>
+                    <div className="flex flex-1 flex-col p-5">
+                      <h2 className="text-base font-semibold leading-snug text-[#142033]">{lic.titulo}</h2>
+                      <div className="mt-3 flex flex-wrap gap-2 text-xs">
+                        {lic.dependencia && (
+                          <span className="rounded-md bg-[#F4F2EC] px-2 py-1 text-[#40403A]">🏛️ {lic.dependencia}</span>
+                        )}
+                        {lic.entidad && <span className="rounded-md bg-[#F4F2EC] px-2 py-1 text-[#40403A]">📍 {lic.entidad}</span>}
+                        {lic.tipo_procedimiento && (
+                          <span className="rounded-md bg-[#F4F2EC] px-2 py-1 text-[#40403A]">{lic.tipo_procedimiento}</span>
+                        )}
+                        {monto && <span className="rounded-md bg-[#FAF2EC] px-2 py-1 font-semibold text-[#B34D07]">{monto}</span>}
+                      </div>
+                      <dl className="mb-5 mt-4 grid grid-cols-2 gap-3 text-xs text-[#6B675C]">
+                        <div>
+                          <dt><TS>Junta de aclaraciones</TS></dt>
+                          <dd className="mt-0.5 font-semibold text-[#142033]">{aclaraciones || <TS>Sin fecha publicada</TS>}</dd>
+                        </div>
+                        <div>
+                          <dt><TS>Entrega de propuestas</TS></dt>
+                          <dd className="mt-0.5 font-semibold text-[#142033]">{entrega || <TS>Sin fecha publicada</TS>}</dd>
+                        </div>
+                      </dl>
+                      <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-[#E7E4DC] pt-4">
+                        {lic.url_fuente ? (
+                          <a
+                            href={lic.url_fuente}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-[44px] items-center text-sm font-medium text-[#142033] underline underline-offset-2"
+                          >
+                            <TS>Ver ficha oficial</TS>
+                          </a>
+                        ) : (
+                          <span />
+                        )}
+                        <a
+                          href={`${VENDOR_URL}/licitaciones-gobierno`}
+                          className="inline-flex min-h-[44px] items-center rounded-lg bg-[#C2560A] px-4 text-sm font-semibold text-white"
+                        >
+                          <TS>Quiero participar</TS>
+                        </a>
+                      </div>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          </>
         )}
 
         <div className="mt-10 rounded-xl border border-[#E7E4DC] bg-white p-6 text-sm text-[#6B675C]">
           <p>
             <TS>
-              Ver esta lista es gratis para cualquiera. Para participar — que HETNA te ayude a armar tu propuesta — tu
-              taller necesita el plan Taller o uno superior; entra a tu panel de taller para hacerlo.
+              Ver esta lista es gratis para cualquiera. Con el plan Taller o superior te anotas en las que te interesan:
+              te avisamos de las nuevas, te recordamos la junta de aclaraciones y la entrega, y te damos la lista de
+              documentos para armar tu propuesta. La propuesta la firmas y la envías tú en ComprasMX con tu e.firma.
             </TS>
           </p>
         </div>
