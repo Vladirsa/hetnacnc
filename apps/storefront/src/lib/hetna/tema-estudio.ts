@@ -67,7 +67,7 @@ export function useTemaClaro(): boolean {
 
 // Fondo de las vistas 3D y lienzos: el gris azulado de siempre o un blanco hueso (no blanco puro,
 // para que las piezas blancas y el MDF claro se distingan)
-export const FONDO_VISTA = { oscuro: 0x10151d, claro: 0xf4f2ec } as const
+export const FONDO_VISTA = { oscuro: 0x10151d, claro: 0xffffff } as const
 export function fondoVista(claro: boolean, oscuro: number = FONDO_VISTA.oscuro): number {
   return claro ? FONDO_VISTA.claro : oscuro
 }
@@ -86,7 +86,7 @@ export function tintaEnClaro(color: string): string {
   const d = M - m
   const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1))
   const h = d === 0 ? 0 : M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4
-  // mismo tono, luminosidad 38 % (sobre #F4F2EC queda con buen contraste)
+  // mismo tono, luminosidad 38 % (sobre blanco queda con buen contraste)
   const L = 0.38, C = (1 - Math.abs(2 * L - 1)) * Math.min(1, s), X = C * (1 - Math.abs((h % 2) - 1)), o = L - C / 2
   const [rr, gg, bb] = h < 1 ? [C, X, 0] : h < 2 ? [X, C, 0] : h < 3 ? [0, C, X] : h < 4 ? [0, X, C] : h < 5 ? [X, 0, C] : [C, 0, X]
   return "#" + [rr, gg, bb].map((v) => Math.round((v + o) * 255).toString(16).padStart(2, "0")).join("").toUpperCase()

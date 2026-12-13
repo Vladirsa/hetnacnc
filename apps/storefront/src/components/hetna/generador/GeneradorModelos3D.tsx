@@ -17,7 +17,7 @@ import { gramosAprox, medidasDe, piezaPrincipal, volumenDe } from "@/lib/generad
 
 import { PanelColores, TarjetaColores, useMulticolor } from "./Multicolor"
 
-const Malla3D = dynamic(() => import("./Malla3D"), { ssr: false, loading: () => <div className="h-full w-full bg-[#F7F3EE]" /> })
+const Malla3D = dynamic(() => import("./Malla3D"), { ssr: false, loading: () => <div className="h-full w-full bg-white" /> })
 
 const r1 = (x: number) => Math.round(x * 10) / 10
 

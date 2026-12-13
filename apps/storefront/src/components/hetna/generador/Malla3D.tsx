@@ -106,7 +106,7 @@ export default function Malla3D({
     const el = ref.current
     if (!el) return
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(oscuro ? 0x0f151e : 0xf7f3ee)
+    scene.background = new THREE.Color(oscuro ? 0x0f151e : 0xffffff)
     // en los estudios (oscuro) sigue el botón ☀️/🌙 de la barra
     if (oscuro) pintarEscena(scene)
 
