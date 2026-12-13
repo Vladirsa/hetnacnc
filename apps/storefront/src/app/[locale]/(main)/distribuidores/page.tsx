@@ -72,7 +72,7 @@ export default function DistribuidoresPage() {
               ))}
             </ol>
           </div>
-          <div className="rounded-2xl bg-[#F3F1EA] p-5 text-sm text-[#40403A]">
+          <div className="rounded-2xl bg-[#FFFFFF] p-5 text-sm text-[#40403A]">
             <p className="font-bold text-[#142033]"><TS>Qué incluye HETNA Taller</TS></p>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               <li><TS>Simulador de costos desde DXF, SVG y STL, con receta de corte por material.</TS></li>

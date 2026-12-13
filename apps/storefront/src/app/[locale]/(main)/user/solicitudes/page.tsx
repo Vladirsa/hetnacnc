@@ -80,7 +80,7 @@ export default async function MisSolicitudesPage() {
                     </div>
                     <span
                       className={`rounded-full px-3 py-1 text-sm font-bold ${
-                        s.falta_pago ? "bg-[#FFF1E6] text-[#C2560A]" : s.etapa === "cancelada" ? "bg-[#FDECEA] text-[#B3261E]" : "bg-[#F3F1EA] text-[#40403A]"
+                        s.falta_pago ? "bg-[#FFF1E6] text-[#C2560A]" : s.etapa === "cancelada" ? "bg-[#FDECEA] text-[#B3261E]" : "bg-[#FFFFFF] text-[#40403A]"
                       }`}
                     >
                       <TS>{s.falta_pago ? "Falta tu pago" : s.etapa_nombre}</TS>

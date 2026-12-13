@@ -266,7 +266,7 @@ export default function EnviosHetnaPage() {
           <h2 className="text-xl font-extrabold text-[#142033]"><TS>¿Qué puedes enviar?</TS></h2>
           <ul className="mt-4 flex flex-wrap gap-2 p-0">
             {QUE_ENVIAR.map((x) => (
-              <li key={x} className="list-none rounded-full bg-[#F3F1EA] px-3 py-1.5 text-sm font-medium text-[#40403A]">
+              <li key={x} className="list-none rounded-full bg-[#FFFFFF] px-3 py-1.5 text-sm font-medium text-[#40403A]">
                 <TS>{x}</TS>
               </li>
             ))}
@@ -302,7 +302,7 @@ export default function EnviosHetnaPage() {
       </section>
 
       {/* Por qué con HETNA */}
-      <section className="mt-12 rounded-3xl bg-[#F3F1EA] p-6 sm:p-10">
+      <section className="mt-12 rounded-3xl bg-[#FFFFFF] p-6 sm:p-10">
         <h2 className={H2}><TS>¿Por qué con HETNA y no directo con la paquetería?</TS></h2>
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {VENTAJAS.map(([t, d]) => (

@@ -144,7 +144,7 @@ export default async function Profesionales({ params: ruta, searchParams }: Prop
                     {etiquetas.length > 0 && (
                       <div className="flex flex-wrap gap-1.5">
                         {etiquetas.map((e) => (
-                          <span key={e} className="rounded-full bg-[#F3F1EA] px-2.5 py-0.5 text-[12.5px] text-[#40403A]">
+                          <span key={e} className="rounded-full bg-[#FFFFFF] px-2.5 py-0.5 text-[12.5px] text-[#40403A]">
                             <TS>{e}</TS>
                           </span>
                         ))}

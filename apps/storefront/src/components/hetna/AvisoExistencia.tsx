@@ -25,7 +25,7 @@ export default function AvisoExistencia({ productId, variantId, correoInicial }:
       <button
         type="button"
         onClick={() => setAbierto(true)}
-        className="mt-3 w-full rounded-[8px] border-2 border-[#142033] bg-white px-4 py-2.5 text-[15px] font-semibold text-[#142033] hover:bg-[#F4F2EC]"
+        className="mt-3 w-full rounded-[8px] border-2 border-[#142033] bg-white px-4 py-2.5 text-[15px] font-semibold text-[#142033] hover:bg-[#F3F2EE]"
         data-testid="aviso-existencia-abrir"
       >
         <T>🔔 Avísame cuando haya</T>

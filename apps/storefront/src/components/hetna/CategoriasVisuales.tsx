@@ -36,7 +36,7 @@ const quita = (t: string) =>
 const Chip = ({ c }: { c: Cat }) => (
   <LocalizedClientLink
     href={"/categories/" + c.handle}
-    className="rounded-full bg-[#FAF6EF] px-3 py-1.5 text-[12.5px] text-[#1B1B18] ring-1 ring-[#E7E4DC] hover:bg-[#F2A65A]/25 hover:text-[#8A3A05]"
+    className="rounded-full bg-[#FFFFFF] px-3 py-1.5 text-[12.5px] text-[#1B1B18] ring-1 ring-[#E7E4DC] hover:bg-[#F2A65A]/25 hover:text-[#8A3A05]"
   >
     <TS>{c.name}</TS>
   </LocalizedClientLink>

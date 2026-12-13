@@ -77,7 +77,7 @@ export default async function CarruselColeccion(props: Props) {
   const mapa = await vendedoresPorProducto(locale)
   const calificaciones = await promediosDeProductos(productos.map((p) => p.id))
 
-  const fondoClase = fondo ? "bg-[#FAF6EF]" : ""
+  const fondoClase = fondo ? "bg-[#FFFFFF]" : ""
   return (
     <section className={"px-4 lg:px-16 py-8 md:py-10 " + fondoClase}>
       <div className="mx-auto max-w-[1400px]">

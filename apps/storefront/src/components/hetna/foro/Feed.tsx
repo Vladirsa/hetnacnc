@@ -31,10 +31,10 @@ export const Composer = ({ sesion }: { sesion: SesionForo }) => {
   return (
     <div className={`${TARJETA} p-4 flex flex-col gap-3`}>
       <div className="flex items-center gap-3">
-        {p ? <Avatar a={p} size={46} /> : <span className="w-[46px] h-[46px] rounded-full bg-[#E7E4DC] shrink-0" />}
+        {p ? <Avatar a={p} size={46} /> : <span className="w-[46px] h-[46px] rounded-full bg-[#FFFFFF] shrink-0" />}
         <LocalizedClientLink
           href="/foro-cnc/nuevo"
-          className="flex-1 px-4 py-3 rounded-full border border-[#D9D4C8] text-[14.5px] text-[#6B6A63] hover:bg-[#F6F4EF]"
+          className="flex-1 px-4 py-3 rounded-full border border-[#D9D4C8] text-[14.5px] text-[#6B6A63] hover:bg-[#F3F2EE]"
         >
           <TS>¿Qué quieres compartir o preguntar?</TS>
         </LocalizedClientLink>
@@ -79,7 +79,7 @@ export const ColIzquierda = ({ secciones, actual, sesion }: { secciones: Seccion
             </>
           ) : (
             <>
-              <span className="inline-block w-16 h-16 rounded-full bg-[#E7E4DC] ring-4 ring-white" />
+              <span className="inline-block w-16 h-16 rounded-full bg-[#FFFFFF] ring-4 ring-white" />
               <strong className="text-[15px] text-[#1B1B18] mt-1"><TS>Únete a la comunidad CNC</TS></strong>
               <p className="m-0 text-[13px] text-[#6B6A63] leading-relaxed"><TS>Pregunta, muestra tus trabajos y date a conocer. Es gratis.</TS></p>
               <LocalizedClientLink href={sesion ? "/foro-cnc/mi-perfil" : "/register"} className={`${BTN} mt-2`}>
@@ -105,7 +105,7 @@ export const ColIzquierda = ({ secciones, actual, sesion }: { secciones: Seccion
         </LocalizedClientLink>
         <LocalizedClientLink
           href="/foro-cnc/red"
-          className="flex items-center justify-between gap-2 px-3 py-2 mb-1 rounded-[8px] text-[14px] font-semibold text-[#142033] bg-[#EEF1F6] hover:bg-[#E2E7EF]"
+          className="flex items-center justify-between gap-2 px-3 py-2 mb-1 rounded-[8px] text-[14px] font-semibold text-[#142033] bg-[#EEF1F6] hover:bg-[#F3F2EE]"
         >
           <span><TS>Mi red</TS></span>
           <span aria-hidden="true">→</span>
@@ -131,7 +131,7 @@ export const ColIzquierda = ({ secciones, actual, sesion }: { secciones: Seccion
               <LocalizedClientLink
                 href={`/foro-cnc/${s.slug}`}
                 className={`flex items-center justify-between gap-2 px-3 py-2 rounded-[8px] text-[14px] ${
-                  actual === s.slug ? "bg-[#FDEEE1] text-[#B34D07] font-semibold" : "text-[#1B1B18] hover:bg-[#F6F4EF]"
+                  actual === s.slug ? "bg-[#FDEEE1] text-[#B34D07] font-semibold" : "text-[#1B1B18] hover:bg-[#F3F2EE]"
                 }`}
               >
                 <span className="truncate"><TS>{s.nombre}</TS></span>
@@ -278,7 +278,7 @@ export const Publicacion = ({ t }: { t: TemaResumen }) => (
     {t.foto && (
       <LocalizedClientLink href={urlTema(t)} className="block">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <Image src={t.foto} alt={t.titulo} loading="lazy" decoding="async" className="w-full max-h-[420px] object-cover bg-[#F1EFEA]" width={300} height={300} />
+        <Image src={t.foto} alt={t.titulo} loading="lazy" decoding="async" className="w-full max-h-[420px] object-cover bg-[#FFFFFF]" width={300} height={300} />
       </LocalizedClientLink>
     )}
 
@@ -291,13 +291,13 @@ export const Publicacion = ({ t }: { t: TemaResumen }) => (
       </span>
     </div>
     <div className="grid grid-cols-3 border-t border-[#EFECE5] text-[13.5px] font-semibold text-[#44433D]">
-      <LocalizedClientLink href={urlTema(t)} className="py-2.5 text-center hover:bg-[#F6F4EF] inline-flex items-center justify-center gap-1.5">
+      <LocalizedClientLink href={urlTema(t)} className="py-2.5 text-center hover:bg-[#F3F2EE] inline-flex items-center justify-center gap-1.5">
         <Ico n="voto" size={15} /> <TS>Útil</TS>
       </LocalizedClientLink>
-      <LocalizedClientLink href={`${urlTema(t)}#respuestas`} className={`py-2.5 text-center hover:bg-[#F6F4EF] inline-flex items-center justify-center gap-1.5 ${t.respuestas === 0 ? "text-[#B34D07]" : ""}`}>
+      <LocalizedClientLink href={`${urlTema(t)}#respuestas`} className={`py-2.5 text-center hover:bg-[#F3F2EE] inline-flex items-center justify-center gap-1.5 ${t.respuestas === 0 ? "text-[#B34D07]" : ""}`}>
         <Ico n="respuesta" size={15} /> <TS>{t.respuestas === 0 ? "Responder" : "Comentar"}</TS>
       </LocalizedClientLink>
-      <LocalizedClientLink href={urlTema(t)} className="py-2.5 text-center hover:bg-[#F6F4EF] inline-flex items-center justify-center gap-1.5">
+      <LocalizedClientLink href={urlTema(t)} className="py-2.5 text-center hover:bg-[#F3F2EE] inline-flex items-center justify-center gap-1.5">
         <Ico n="vista" size={15} /> <TS>Ver</TS>
       </LocalizedClientLink>
     </div>

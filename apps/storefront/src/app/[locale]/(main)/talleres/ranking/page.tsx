@@ -81,7 +81,7 @@ export default async function RankingPage({ searchParams }: { searchParams: Prom
     return `/talleres/ranking${s ? `?${s}` : ""}`
   }
   const chip = (activo: boolean) =>
-    `rounded-full px-3 py-1.5 text-sm font-semibold ${activo ? "bg-[#142033] text-white" : "bg-[#F3F1EA] text-[#40403A] hover:bg-[#E7E4DC]"}`
+    `rounded-full px-3 py-1.5 text-sm font-semibold ${activo ? "bg-[#142033] text-white" : "bg-[#FFFFFF] text-[#40403A] hover:bg-[#F3F2EE]"}`
 
   return (
     <main className="mx-auto w-full max-w-[1100px] px-4 py-8 lg:px-8">
@@ -144,7 +144,7 @@ export default async function RankingPage({ searchParams }: { searchParams: Prom
             const p = t.perfil
             return (
               <li key={t.id} className="flex flex-wrap items-center gap-4 rounded-2xl border border-[#E7E4DC] bg-white p-4">
-                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg font-extrabold ${i < 3 ? "bg-[#C2560A] text-white" : "bg-[#F3F1EA] text-[#142033]"}`}>{i + 1}</span>
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg font-extrabold ${i < 3 ? "bg-[#C2560A] text-white" : "bg-[#FFFFFF] text-[#142033]"}`}>{i + 1}</span>
                 <div className="min-w-0 flex-1">
                   <LocalizedClientLink href={`/talleres/${t.handle}`} className="font-bold text-[#142033] hover:text-[#C2560A]">
                     <TS>{t.nombre}</TS>

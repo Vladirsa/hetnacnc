@@ -59,7 +59,7 @@ export function FormActivar({ t, datos }: { t: string; datos: DatosActivacion })
 
       <label className="mt-5 block text-sm font-semibold text-[#142033]">
         <T>Correo</T>
-        <input value={datos.email} readOnly className={`${CAMPO} mt-1 bg-[#F3F1EA] text-[#6B675C]`} />
+        <input value={datos.email} readOnly className={`${CAMPO} mt-1 bg-[#FFFFFF] text-[#6B675C]`} />
       </label>
       <label className="mt-3 block text-sm font-semibold text-[#142033]">
         <T>Elige tu contraseña</T>
@@ -77,7 +77,7 @@ export function FormActivar({ t, datos }: { t: string; datos: DatosActivacion })
           <button
             type="button"
             onClick={() => setVer((v) => !v)}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-semibold text-[#6B675C] hover:bg-[#F3F1EA]"
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-xs font-semibold text-[#6B675C] hover:bg-[#F3F2EE]"
           >
             {ver ? "Ocultar" : "Ver"}
           </button>

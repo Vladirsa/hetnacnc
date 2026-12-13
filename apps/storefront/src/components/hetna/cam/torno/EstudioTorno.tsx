@@ -830,7 +830,7 @@ export function EstudioTorno() {
           {disenos.length > 0 && (
             <ul className="mt-3 flex max-h-[180px] flex-col gap-1 overflow-auto">
               {disenos.map((d) => (
-                <li key={d.nombre} className="flex items-center justify-between gap-2 rounded-[8px] px-2 py-1 hover:bg-[#FFFFFF]">
+                <li key={d.nombre} className="flex items-center justify-between gap-2 rounded-[8px] px-2 py-1 hover:bg-[#F3F2EE]">
                   <button type="button" onClick={() => abrirDiseno(d)} className="min-w-0 flex-1 truncate text-left text-[13px] text-[#1B1B18]">
                     <Tr>{d.nombre}</Tr>
                   </button>

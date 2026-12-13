@@ -13,7 +13,7 @@ const fecha = (s?: string | null) =>
 
 const caja = "mt-6 rounded-2xl border border-[#E7E4DC] bg-white p-5 sm:p-6"
 const btn = "rounded-xl bg-[#C2560A] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#A84A08] disabled:opacity-50"
-const btn2 = "rounded-xl border border-[#142033] px-4 py-2 text-sm font-semibold text-[#142033] hover:bg-[#F3F1EA] disabled:opacity-50"
+const btn2 = "rounded-xl border border-[#142033] px-4 py-2 text-sm font-semibold text-[#142033] hover:bg-[#F3F2EE] disabled:opacity-50"
 const input = "w-full rounded-xl border border-[#E7E4DC] px-3 py-2.5 text-sm outline-none focus:border-[#C2560A]"
 
 function Conversacion({ token, taller, oculto }: { token: string; taller: string; oculto: boolean }) {
@@ -116,7 +116,7 @@ export default function AcuerdoSafeDeal({ token }: { token: string }) {
       <section className={caja}>
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-extrabold text-[#142033]"><T>🤝 Acuerdo HETNA SafeDeal</T></h2>
-          <span className="rounded-full bg-[#F3F1EA] px-2.5 py-0.5 text-xs font-semibold text-[#6B675C]"><T>Opcional</T></span>
+          <span className="rounded-full bg-[#FFFFFF] px-2.5 py-0.5 text-xs font-semibold text-[#6B675C]"><T>Opcional</T></span>
           {firmado && <span className="rounded-full bg-[#E6F4EA] px-2.5 py-0.5 text-xs font-bold text-[#1E7B3A]"><T>Firmado por ambos</T></span>}
         </div>
 

@@ -34,7 +34,7 @@ export function MaquinasTaller({ equipos }: { equipos: Equipo[] }) {
               <Image src={urlFoto(e.foto)} alt={`${TIPOS_MAQUINA[e.tipo]} ${e.modelo}`.trim()} width={128} height={128} className="h-16 w-16 rounded-[10px] object-cover" />
             </a>
           ) : (
-            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[10px] bg-[#F1EFEA] text-[26px]" aria-hidden="true">
+            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[10px] bg-[#FFFFFF] text-[26px]" aria-hidden="true">
               ⚙️
             </span>
           )}
@@ -71,7 +71,7 @@ export function PortafolioTrabajos({ trabajos }: { trabajos: Trabajo[] }) {
     <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2">
       {trabajos.map((t) => (
         <li key={t.id} className="overflow-hidden rounded-[12px] border border-[#E7E4DC] bg-white">
-          <a href={urlFoto(t.fotos[0])} target="_blank" rel="noopener" className="block bg-[#F6F4EF]">
+          <a href={urlFoto(t.fotos[0])} target="_blank" rel="noopener" className="block bg-[#FFFFFF]">
             <Image src={urlFoto(t.fotos[0])} alt={t.titulo} width={640} height={480} className="aspect-[4/3] h-full w-full object-cover" />
           </a>
           {t.fotos.length > 1 && (

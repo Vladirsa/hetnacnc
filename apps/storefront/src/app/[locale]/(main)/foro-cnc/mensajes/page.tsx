@@ -42,7 +42,7 @@ export default async function Mensajes() {
             <ul className="m-0 flex list-none flex-col overflow-hidden rounded-[14px] border border-[#E7E4DC] bg-white p-0">
               {lista.map((c) => (
                 <li key={c.otro.id} className="border-b border-[#F0EDE6] last:border-0">
-                  <LocalizedClientLink href={urlConversacion(c.otro.usuario)} className={`flex items-center gap-3 px-4 py-3 hover:bg-[#F6F4EF] ${c.sinLeer ? "bg-[#FFF8EE]" : ""}`}>
+                  <LocalizedClientLink href={urlConversacion(c.otro.usuario)} className={`flex items-center gap-3 px-4 py-3 hover:bg-[#F3F2EE] ${c.sinLeer ? "bg-[#FFF8EE]" : ""}`}>
                     <Avatar a={c.otro} size={44} />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">

@@ -161,7 +161,7 @@ export const CartItemsProducts = ({
                   {options.map(([title, value]) => (
                     <span
                       key={title}
-                      className="rounded-full bg-[#F4F2EC] px-2 py-0.5 text-[12px] text-[#4A4943]"
+                      className="rounded-full bg-[#FFFFFF] px-2 py-0.5 text-[12px] text-[#4A4943]"
                     >
                       {title}: {String(value)}
                     </span>

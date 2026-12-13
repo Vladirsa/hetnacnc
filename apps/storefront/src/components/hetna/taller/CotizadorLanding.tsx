@@ -150,7 +150,7 @@ export const CotizadorLanding = ({ locale }: { locale: string }) => {
               <a href={APP_TALLER.web} className="inline-flex items-center border border-[#3A4A63] hover:border-white text-white font-semibold px-5 py-3 rounded-[10px] text-[15px]">
                 <T>Ya tengo cuenta: abrir la app</T>
               </a>
-              <a href="#instalar" className="inline-flex items-center gap-2 bg-white text-[#142033] hover:bg-[#F2F0EA] font-semibold px-5 py-3 rounded-[10px] text-[15px]">
+              <a href="#instalar" className="inline-flex items-center gap-2 bg-white text-[#142033] hover:bg-[#F3F2EE] font-semibold px-5 py-3 rounded-[10px] text-[15px]">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2" /><path d="M12 7v7M9 11l3 3 3-3M11 18h2" /></svg>
                 <T>Instalar en mi celular</T>
               </a>
@@ -238,7 +238,7 @@ export const CotizadorLanding = ({ locale }: { locale: string }) => {
             <div className="bg-white border border-[#E7E4DC] rounded-[14px] p-5 flex flex-col gap-3">
               <h3 className="m-0 text-[17px] font-bold text-[#1B1B18]"><T>Computadora</T></h3>
               <p className="m-0 text-[13.5px] text-[#6B6A63] leading-relaxed"><T>En Chrome o Edge, el ícono de instalar en la barra de direcciones la deja como programa en Windows o Mac. Misma cuenta y mismos datos que en el celular; ideal para cotizaciones largas y reportes.</T></p>
-              <a href={APP_TALLER.web} className="mt-auto text-center border border-[#142033] text-[#142033] hover:bg-[#F2F0EA] font-semibold px-4 py-2.5 rounded-[10px] text-[14px]"><T>Abrir en el navegador</T></a>
+              <a href={APP_TALLER.web} className="mt-auto text-center border border-[#142033] text-[#142033] hover:bg-[#F3F2EE] font-semibold px-4 py-2.5 rounded-[10px] text-[14px]"><T>Abrir en el navegador</T></a>
               <span className="text-[12px] text-[#9A978C]"><T>hetnacnc.com/cotizador</T></span>
             </div>
           </div>
@@ -312,7 +312,7 @@ export const CotizadorLanding = ({ locale }: { locale: string }) => {
 function Estado({ estado }: { estado: EstadoFuncion }) {
   if (estado === "disponible") return null
   return (
-    <span className={`ml-1 inline-block rounded-full px-2 py-0.5 align-middle text-[10.5px] font-bold uppercase tracking-wide ${estado === "beta" ? "bg-[#E6EEFB] text-[#1D4E9E]" : "bg-[#F1F0EC] text-[#6B6A63]"}`}>
+    <span className={`ml-1 inline-block rounded-full px-2 py-0.5 align-middle text-[10.5px] font-bold uppercase tracking-wide ${estado === "beta" ? "bg-[#E6EEFB] text-[#1D4E9E]" : "bg-[#FFFFFF] text-[#6B6A63]"}`}>
       {ETIQUETA_ESTADO[estado]}
     </span>
   )
@@ -390,7 +390,7 @@ function TablaPlanes() {
         </table>
         <p className="m-0 mt-3 text-[12.5px] text-[#6B6A63]">
           <T>✓ Disponible ·</T> <span className="rounded-full bg-[#E6EEFB] px-1.5 text-[#1D4E9E]"><T>Beta</T></span> <T>funciona, todavía en pruebas ·</T><Tr>{" "}</Tr>
-          <span className="rounded-full bg-[#F1F0EC] px-1.5"><T>Próximamente</T></span> <T>anunciada, todavía no incluida · — No incluido en este plan</T>
+          <span className="rounded-full bg-[#FFFFFF] px-1.5"><T>Próximamente</T></span> <T>anunciada, todavía no incluida · — No incluido en este plan</T>
         </p>
       </div>
     </details>
@@ -415,7 +415,7 @@ function DemoSinCuenta({ onAbrir }: { onAbrir: () => void }) {
           <button type="button" onClick={onAbrir} className="inline-flex min-h-[44px] items-center bg-[#142033] hover:bg-[#0F1826] text-white font-semibold px-5 py-2.5 rounded-[10px] text-[15px]">
             <T>Abrir la demo</T>
           </button>
-          <a href="#planes" className="inline-flex min-h-[44px] items-center border border-[#142033] text-[#142033] hover:bg-[#F2F0EA] font-semibold px-5 py-2.5 rounded-[10px] text-[15px]">
+          <a href="#planes" className="inline-flex min-h-[44px] items-center border border-[#142033] text-[#142033] hover:bg-[#F3F2EE] font-semibold px-5 py-2.5 rounded-[10px] text-[15px]">
             <T>Ver planes</T>
           </a>
         </div>

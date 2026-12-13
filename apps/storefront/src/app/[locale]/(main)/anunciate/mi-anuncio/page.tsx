@@ -55,7 +55,7 @@ export default async function MiAnuncio({ searchParams }: Props) {
       : e.estado === "rechazado"
         ? { t: "Pago rechazado", d: "No se te cobró nada. Puedes intentar de nuevo.", c: "bg-[#FDECEC] text-[#8A1F1F]" }
         : e.estado === "vencido"
-          ? { t: "Terminó", d: porVistas ? "Ya se cumplieron tus vistas." : "Ya pasó el periodo que contrataste.", c: "bg-[#EEF0F2] text-[#3A414B]" }
+          ? { t: "Terminó", d: porVistas ? "Ya se cumplieron tus vistas." : "Ya pasó el periodo que contrataste.", c: "bg-[#FFFFFF] text-[#3A414B]" }
           : e.pieza?.activo
             ? { t: "Activo", d: "Tu anuncio ya se está mostrando.", c: "bg-[#E8F5EC] text-[#17603A]" }
             : { t: "En revisión", d: "Pagaste: estamos revisando tu anuncio. Normalmente lo activamos en menos de 24 horas.", c: "bg-[#EAF1FB] text-[#1F4E8C]" }
@@ -95,7 +95,7 @@ export default async function MiAnuncio({ searchParams }: Props) {
               <p className="m-0 text-[14.5px] text-[#1B1B18]">
                 <b>{miles(vistas)}</b> <TS>de</TS> {miles(e.vistas_compradas as number)} <TS>vistas (</TS><TS>{avance}</TS>%)
               </p>
-              <div className="h-3 w-full overflow-hidden rounded-full bg-[#F0EDE6]" role="progressbar" aria-valuenow={avance ?? 0} aria-valuemin={0} aria-valuemax={100}>
+              <div className="h-3 w-full overflow-hidden rounded-full bg-[#FFFFFF]" role="progressbar" aria-valuenow={avance ?? 0} aria-valuemin={0} aria-valuemax={100}>
                 <div className="h-full rounded-full bg-[#C2560A]" style={{ width: `${avance}%` }} />
               </div>
               <p className="m-0 text-[13px] text-[#6B6A63]"><TS>Tu anuncio sale hasta cumplir todas tus vistas, tarde lo que tarde.</TS></p>

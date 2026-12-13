@@ -84,7 +84,7 @@ export default function AccesosSolicitud({ token, s }: { token: string; s: Vista
                     </button>
                   </span>
                 ) : (
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${a.estado === "aprobado" ? "bg-[#EAF3EE] text-[#1E7A52]" : "bg-[#F3F1EA] text-[#6B675C]"}`}>
+                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${a.estado === "aprobado" ? "bg-[#FFFFFF] text-[#1E7A52]" : "bg-[#FFFFFF] text-[#6B675C]"}`}>
                     {a.estado === "aprobado" ? "Aprobado" : "Rechazado"}
                   </span>
                 )}

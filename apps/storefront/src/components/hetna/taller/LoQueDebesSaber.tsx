@@ -38,7 +38,7 @@ function Barras({ titulo, datos, total }: { titulo: string; datos: { nombre: str
             <span className="font-mono text-[12.5px] text-[#6B675C]">
               {d.n} · {Math.round((d.n / total) * 100)}%
             </span>
-            <span className="col-span-2 h-1.5 rounded-full bg-[#F1EEE7]">
+            <span className="col-span-2 h-1.5 rounded-full bg-[#FFFFFF]">
               <span className="block h-1.5 rounded-full bg-[#C2560A]" style={{ width: `${Math.max(4, (d.n / max) * 100)}%` }} />
             </span>
           </li>

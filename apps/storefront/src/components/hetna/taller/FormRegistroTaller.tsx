@@ -288,7 +288,7 @@ export default function FormRegistroTaller() {
                     ) : f.subida ? (
                       <span className="block text-xs text-[#2E7D32]"><T>Lista</T></span>
                     ) : (
-                      <span className="mt-1 block h-1.5 overflow-hidden rounded bg-[#E7E4DC]">
+                      <span className="mt-1 block h-1.5 overflow-hidden rounded bg-[#FFFFFF]">
                         <span className="block h-full bg-[#C2560A] transition-all" style={{ width: `${f.avance}%` }} />
                       </span>
                     )}

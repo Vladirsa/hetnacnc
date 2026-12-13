@@ -88,7 +88,7 @@ export const UserNavigation = () => {
                 {i.externo ? (
                   <a
                     href={i.href}
-                    className="flex items-center gap-3 rounded-[10px] px-3 py-2 text-[14.5px] text-[#1B1B18] hover:bg-[#F6F4EF]"
+                    className="flex items-center gap-3 rounded-[10px] px-3 py-2 text-[14.5px] text-[#1B1B18] hover:bg-[#F3F2EE]"
                   >
                     <IconoCuenta n={i.icono} size={19} />
                     <span className="flex-1"><T>{i.label}</T></span>
@@ -98,7 +98,7 @@ export const UserNavigation = () => {
                   href={i.href}
                   aria-current={activo(i.href) ? "page" : undefined}
                   className={`flex items-center gap-3 rounded-[10px] px-3 py-2 text-[14.5px] ${
-                    activo(i.href) ? "bg-gradient-to-b from-[#D9600B] to-[#C2560A] font-semibold text-white shadow-[0_6px_16px_-8px_rgba(217,96,11,0.7)]" : "text-[#1B1B18] hover:bg-[#F6F4EF]"
+                    activo(i.href) ? "bg-gradient-to-b from-[#D9600B] to-[#C2560A] font-semibold text-white shadow-[0_6px_16px_-8px_rgba(217,96,11,0.7)]" : "text-[#1B1B18] hover:bg-[#F3F2EE]"
                   }`}
                 >
                   <IconoCuenta n={i.icono} size={19} />
@@ -116,7 +116,7 @@ export const UserNavigation = () => {
         </div>
       ))}
       <div className="border-t border-[#E7E4DC] pt-2">
-        <LogoutButton unstyled className="flex w-full items-center gap-3 rounded-[10px] px-3 py-2 text-left text-[14.5px] text-[#6B6A63] hover:bg-[#F6F4EF]">
+        <LogoutButton unstyled className="flex w-full items-center gap-3 rounded-[10px] px-3 py-2 text-left text-[14.5px] text-[#6B6A63] hover:bg-[#F3F2EE]">
           <IconoCuenta n="salir" size={19} />
           <T>Cerrar sesión</T>
         </LogoutButton>

@@ -44,7 +44,7 @@ export default async function CategoriaTiendaPage({ params }: { params: Promise<
   const digital = def.como === "descarga" || def.como === "creditos"
 
   return (
-    <main className="w-full bg-[#E9ECEF] text-[#1E2329]">
+    <main className="w-full bg-[#FFFFFF] text-[#1E2329]">
       <div className="mx-auto max-w-[1200px] px-4 pb-16 pt-6 sm:px-6 lg:px-8">
         <nav aria-label="Migas" className="text-[13px] text-[#5B6370]">
           <ol className="flex flex-wrap items-center gap-2">
@@ -114,7 +114,7 @@ export default async function CategoriaTiendaPage({ params }: { params: Promise<
             {productos.map((p) => (
               <li key={p.id}>
                 <LocalizedClientLink href={`/products/${p.handle}`} className="group flex h-full flex-col rounded-md border border-[#D4D9DF] bg-white hover:border-[#1E2329]">
-                  <div className="relative aspect-[4/3] overflow-hidden rounded-t-md bg-[#F4F5F7]">
+                  <div className="relative aspect-[4/3] overflow-hidden rounded-t-md bg-[#FFFFFF]">
                     {p.imagen ? (
                       <Image src={p.imagen} alt="" fill sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 100vw" className="object-cover" />
                     ) : (

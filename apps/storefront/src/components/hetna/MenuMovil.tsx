@@ -53,7 +53,7 @@ const Rama = ({ c, nivel }: { c: NodoMenu; nivel: number }) => {
         {c.n}
         <Flecha />
       </summary>
-      <div className="bg-[#FAF6EF]">
+      <div className="bg-[#FFFFFF]">
         <LocalizedClientLink
           href={"/categories/" + c.h}
           style={{ paddingLeft: 16 + (nivel + 1) * 14 }}
@@ -147,7 +147,7 @@ const MasSecciones = () => (
       <T>Más secciones</T>
       <Flecha />
     </summary>
-    <div className="flex flex-wrap gap-2 border-b border-[#E7E4DC] bg-[#FAF6EF] px-4 py-3">
+    <div className="flex flex-wrap gap-2 border-b border-[#E7E4DC] bg-[#FFFFFF] px-4 py-3">
       {MAS_SECCIONES.map((e) => (
         <LocalizedClientLink key={e.href} href={e.href} className="inline-flex min-h-[40px] items-center rounded-full border border-[#E7E4DC] bg-white px-3.5 text-[13.5px] text-[#142033]">
           <T>{e.texto}</T>
@@ -162,7 +162,7 @@ const MasSecciones = () => (
 // menú completo con acordeones.
 const Ligero = () => (
   <div className="flex-1 overflow-y-auto">
-    <div className="grid grid-cols-3 gap-2 border-b border-[#E7E4DC] bg-[#FAF6EF] p-3">
+    <div className="grid grid-cols-3 gap-2 border-b border-[#E7E4DC] bg-[#FFFFFF] p-3">
       {ACCESOS_RAPIDOS.map((a) => (
         <LocalizedClientLink key={a.href} href={a.href} className="rounded-[10px] bg-white p-2.5 text-center shadow-sm">
           <span className="block text-[13px] font-bold leading-tight text-[#142033]"><T>{a.texto}</T></span>
@@ -186,7 +186,7 @@ const Ligero = () => (
 const Contenido = ({ arbol, herramientas }: { arbol: NodoMenu[]; herramientas: HerramientaMenu[] }) => (
   <div className="flex-1 overflow-y-auto">
     {/* Accesos rápidos */}
-    <div className="grid grid-cols-3 gap-2 border-b border-[#E7E4DC] bg-[#FAF6EF] p-3">
+    <div className="grid grid-cols-3 gap-2 border-b border-[#E7E4DC] bg-[#FFFFFF] p-3">
       {ACCESOS_RAPIDOS.map((a) => (
         <LocalizedClientLink key={a.href} href={a.href} className="rounded-[10px] bg-white p-2.5 text-center shadow-sm active:bg-[#F4F1EA]">
           <span className="block text-[13px] font-bold leading-tight text-[#142033]"><T>{a.texto}</T></span>
@@ -224,7 +224,7 @@ const Contenido = ({ arbol, herramientas }: { arbol: NodoMenu[]; herramientas: H
         <T>Fabricación</T>
         <Flecha />
       </summary>
-      <div className="border-b border-[#E7E4DC] bg-[#FAF6EF] px-4 py-2">
+      <div className="border-b border-[#E7E4DC] bg-[#FFFFFF] px-4 py-2">
         {FABRICACION.map((g) => (
           <div key={g.titulo} className="py-1.5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#8A887F]"><T>{g.titulo}</T></p>
@@ -253,11 +253,11 @@ const Contenido = ({ arbol, herramientas }: { arbol: NodoMenu[]; herramientas: H
         <Flecha />
       </summary>
       <div className="border-b border-[#E7E4DC] p-2">
-        <LocalizedClientLink href="/herramientas-cnc" className="block rounded-[8px] px-3 py-2.5 text-[14px] font-bold text-[#B34D07] active:bg-[#FAF6EF]">
+        <LocalizedClientLink href="/herramientas-cnc" className="block rounded-[8px] px-3 py-2.5 text-[14px] font-bold text-[#B34D07] active:bg-[#F3F2EE]">
           <T>Todas las herramientas</T>
         </LocalizedClientLink>
         {herramientas.map((g) => (
-          <LocalizedClientLink key={g.id} href={g.href} className="flex items-center gap-3 rounded-[8px] px-3 py-2.5 active:bg-[#FAF6EF]">
+          <LocalizedClientLink key={g.id} href={g.href} className="flex items-center gap-3 rounded-[8px] px-3 py-2.5 active:bg-[#F3F2EE]">
             <span className="shrink-0 text-[#C2560A]">
               <ServicioIcono nombre={g.icono} size={18} />
             </span>

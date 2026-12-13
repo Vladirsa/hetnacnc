@@ -85,7 +85,7 @@ export const UpdateCartItemButton = ({
       <button
         type="button"
         aria-label="Quitar uno"
-        className="flex h-8 w-8 items-center justify-center text-[18px] leading-none text-[#4A4943] hover:bg-[#F4F2EC] disabled:text-[#C7C4BC] disabled:hover:bg-transparent"
+        className="flex h-8 w-8 items-center justify-center text-[18px] leading-none text-[#4A4943] hover:bg-[#F3F2EE] disabled:text-[#C7C4BC] disabled:hover:bg-transparent"
         disabled={cantidad <= 1}
         onClick={() => cambiar(cantidad - 1)}
       >
@@ -103,7 +103,7 @@ export const UpdateCartItemButton = ({
       <button
         type="button"
         aria-label="Agregar uno"
-        className="flex h-8 w-8 items-center justify-center text-[18px] leading-none text-[#4A4943] hover:bg-[#F4F2EC] disabled:text-[#C7C4BC] disabled:hover:bg-transparent"
+        className="flex h-8 w-8 items-center justify-center text-[18px] leading-none text-[#4A4943] hover:bg-[#F3F2EE] disabled:text-[#C7C4BC] disabled:hover:bg-transparent"
         onClick={() => cambiar(cantidad + 1)}
       >
         +

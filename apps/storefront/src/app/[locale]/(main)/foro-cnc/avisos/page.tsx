@@ -60,7 +60,7 @@ export default async function Avisos() {
             <ul className="m-0 flex list-none flex-col overflow-hidden rounded-[14px] border border-[#E7E4DC] bg-white p-0">
               {lista.map((a) => (
                 <li key={a.id} className={`border-b border-[#F0EDE6] last:border-0 ${a.leido ? "" : "bg-[#FFF8EE]"}`}>
-                  <LocalizedClientLink href={a.url || "/foro-cnc"} className="flex items-start gap-3 px-4 py-3 hover:bg-[#F6F4EF]">
+                  <LocalizedClientLink href={a.url || "/foro-cnc"} className="flex items-start gap-3 px-4 py-3 hover:bg-[#F3F2EE]">
                     {a.actor ? <Avatar a={a.actor} size={40} /> : <span className="grid h-10 w-10 place-items-center rounded-full bg-[#F4F1EA] text-[18px]"><TS>{ICONO[a.tipo]}</TS></span>}
                     <span className="min-w-0 flex-1">
                       <span className="block text-[14.5px] leading-snug text-[#1B1B18]">

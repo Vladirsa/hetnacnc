@@ -9,7 +9,7 @@ import { EMPRESA, ligaWhatsApp } from "@/lib/hetna/empresa"
 import { usePais } from "@/lib/hetna/con-pais"
 
 const CAMPO =
-  "h-11 w-full rounded-xl border border-[#E7E4DC] bg-white px-3 text-sm text-[#142033] outline-none focus:border-[#C2560A] disabled:bg-[#F3F1EA]"
+  "h-11 w-full rounded-xl border border-[#E7E4DC] bg-white px-3 text-sm text-[#142033] outline-none focus:border-[#C2560A] disabled:bg-[#FFFFFF]"
 const ETIQUETA = "mb-1 block text-[13px] font-semibold text-[#142033]"
 const pesos = (n: number) => `$${n.toLocaleString("es-MX")}`
 
@@ -272,9 +272,9 @@ export default function CotizadorEnvio() {
 
       {opciones && (
         <div className="mt-6">
-          {info && <p className="mb-3 rounded-xl bg-[#F3F1EA] p-3 text-sm text-[#40403A]"><T>{info}</T></p>}
+          {info && <p className="mb-3 rounded-xl bg-[#FFFFFF] p-3 text-sm text-[#40403A]"><T>{info}</T></p>}
           {opciones.length === 0 ? (
-            <p className="rounded-xl bg-[#F3F1EA] p-4 text-sm text-[#40403A]">
+            <p className="rounded-xl bg-[#FFFFFF] p-4 text-sm text-[#40403A]">
               <T>No encontramos paqueterías para esa ruta.</T><T>{" "}</T>
               <a
                 href={ligaWhatsApp(`Hola, quiero cotizar un envío de ${cpO} a ${cpD}: ${tipo}, ${m.largo}×${m.ancho}×${m.alto} cm, ${m.peso} kg.`)}

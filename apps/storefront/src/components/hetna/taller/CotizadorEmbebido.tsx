@@ -84,7 +84,7 @@ export const CotizadorEmbebido = ({
   }, [modo, locale, onCerrar, servicio])
 
   return (
-    <div ref={cajaRef} className="w-full bg-[#EEF0F3]" aria-label="Cotizador CNC">
+    <div ref={cajaRef} className="w-full bg-[#FFFFFF]" aria-label="Cotizador CNC">
       <style>{`@media (max-width:1023px){html.hetna-app-abierta header[data-testid="header"],html.hetna-app-abierta nav.fixed.bottom-0,html.hetna-app-abierta [data-boton-menu-fijo],html.hetna-app-abierta [data-burbuja-whatsapp]{display:none!important}}`}</style>
       {listo && (
         <iframe

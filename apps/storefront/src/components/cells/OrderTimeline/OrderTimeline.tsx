@@ -19,7 +19,7 @@ export const OrderTimeline = ({ currentStatus }: OrderTimelineProps) => {
   return (
     <div className="w-full pt-6 pb-4">
       <div className="relative flex items-center justify-around">
-        <div className="absolute left-0 right-0 h-0.5 bg-[#EEEEEE]" />
+        <div className="absolute left-0 right-0 h-0.5 bg-[#FFFFFF]" />
 
         <div
           className="absolute left-0 h-0.5 bg-[#1B1B1B] transition-all duration-300"
@@ -53,7 +53,7 @@ export const OrderTimeline = ({ currentStatus }: OrderTimelineProps) => {
               <div
                 className={cn(
                   "size-2.5 rounded-full transition-colors duration-300 -translate-y-2.5",
-                  isActive ? "bg-[#1B1B1B]" : "bg-[#EEEEEE]"
+                  isActive ? "bg-[#1B1B1B]" : "bg-[#FFFFFF]"
                 )}
               />
             </div>

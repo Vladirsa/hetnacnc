@@ -15,7 +15,7 @@ export default async function TallerLayout({
   const { locale } = await params
   if (!(await checkRegion(locale))) return redirect("/")
   return (
-    <div className="min-h-[100dvh] bg-[#F6F4EF]">
+    <div className="min-h-[100dvh] bg-[#FFFFFF]">
       <main id="contenido">{children}</main>
     </div>
   )

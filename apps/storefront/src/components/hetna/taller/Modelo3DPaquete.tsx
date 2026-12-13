@@ -44,7 +44,7 @@ export function Modelo3DPaquete({ url }: { url: string }) {
       type="button"
       onClick={abrir}
       disabled={estado === "cargando"}
-      className="mt-3 inline-flex items-center justify-center gap-1 rounded-xl border border-[#142033] px-3 py-1.5 text-[13px] font-semibold text-[#142033] hover:bg-[#F3F1EA] disabled:opacity-60"
+      className="mt-3 inline-flex items-center justify-center gap-1 rounded-xl border border-[#142033] px-3 py-1.5 text-[13px] font-semibold text-[#142033] hover:bg-[#F3F2EE] disabled:opacity-60"
     >
       {estado === "cargando" ? "Cargando modelo…" : estado === "error" ? "No se pudo abrir · reintentar" : "🧊 Ver ejemplo en 3D"}
     </button>

@@ -76,7 +76,7 @@ export const ResumenCarrito = ({
             )}
           </div>
         ) : (
-          <p className="mt-3 rounded-[8px] bg-[#F4F2EC] px-3 py-2.5 text-[13px] leading-relaxed text-[#4A4943]">
+          <p className="mt-3 rounded-[8px] bg-[#FFFFFF] px-3 py-2.5 text-[13px] leading-relaxed text-[#4A4943]">
             <T>No marcaste nada. Marca los productos que quieres comprar ahora.</T>
           </p>
         )}

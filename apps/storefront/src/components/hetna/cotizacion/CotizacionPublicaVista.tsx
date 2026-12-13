@@ -359,7 +359,7 @@ function Estado({ c, aceptada, rechazada }: { c: CotizacionPublica; aceptada: bo
       : aceptada
         ? ["Aceptada", "bg-[#E6F4EA] text-[#1E7B3A]"]
         : c.vencida
-          ? ["Vencida", "bg-[#F3F2EE] text-[#7A776E]"]
+          ? ["Vencida", "bg-[#FFFFFF] text-[#7A776E]"]
           : ["Por aceptar", "bg-[#FFF4EA] text-[#C2560A]"]
   return <span className={`rounded-full px-3 py-1 text-[13px] font-semibold ${color}`}><T>{texto}</T></span>
 }
@@ -428,7 +428,7 @@ function Seguimiento({ p }: { p: NonNullable<CotizacionPublica["pedido"]> }) {
               <li key={e} className="flex items-center gap-2 sm:flex-col sm:items-center sm:text-center">
                 <span
                   className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${
-                    hecho ? "bg-[#1E7B3A] text-white" : ahora ? "bg-[#C2560A] text-white" : "bg-[#F3F2EE] text-[#7A776E]"
+                    hecho ? "bg-[#1E7B3A] text-white" : ahora ? "bg-[#C2560A] text-white" : "bg-[#FFFFFF] text-[#7A776E]"
                   }`}
                 >
                   <Tr>{hecho ? "✓" : i + 1}</Tr>

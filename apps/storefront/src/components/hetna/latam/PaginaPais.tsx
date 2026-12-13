@@ -117,7 +117,7 @@ export async function PaginaPais({ pais }: { pais: string }) {
                 <p className="font-bold text-[#142033]"><TS>{e.empresa}</TS></p>
                 <p className="mt-0.5 text-xs text-[#6B675C]">
                   <TS>{NOMBRE_TIPO[e.tipo]}</TS>
-                  <TS>{e.ciudad ? ` · ${e.ciudad}` : ""}</TS> · <span className="rounded-full bg-[#F1F0EC] px-2 py-0.5"><span className="whitespace-nowrap"><TS>Perfil no reclamado</TS></span></span>
+                  <TS>{e.ciudad ? ` · ${e.ciudad}` : ""}</TS> · <span className="rounded-full bg-[#FFFFFF] px-2 py-0.5"><span className="whitespace-nowrap"><TS>Perfil no reclamado</TS></span></span>
                 </p>
                 {e.servicios && <p className="mt-2 line-clamp-3 text-sm text-[#40403A]"><TS>{e.servicios}</TS></p>}
                 <div className="mt-2 text-xs">
@@ -137,7 +137,7 @@ export async function PaginaPais({ pais }: { pais: string }) {
                 <p className="font-bold text-[#142033]"><TS>{e.empresa}</TS></p>
                 <p className="mt-0.5 text-xs text-[#6B675C]">
                   <TS>{NOMBRE_TIPO[e.tipo]}</TS>
-                  <TS>{e.ciudad ? ` · ${e.ciudad}` : ""}</TS> · <span className="rounded-full bg-[#F1F0EC] px-2 py-0.5"><span className="whitespace-nowrap"><TS>Perfil no reclamado</TS></span></span>
+                  <TS>{e.ciudad ? ` · ${e.ciudad}` : ""}</TS> · <span className="rounded-full bg-[#FFFFFF] px-2 py-0.5"><span className="whitespace-nowrap"><TS>Perfil no reclamado</TS></span></span>
                 </p>
                 {e.servicios && <p className="mt-2 line-clamp-3 text-sm text-[#40403A]"><TS>{e.servicios}</TS></p>}
                 <div className="mt-2 text-xs">

@@ -56,7 +56,7 @@ function Tabla({ cab, filas }: { cab: string[]; filas: string[][] }) {
     </div>
     <div className="not-prose my-4 hidden overflow-x-auto rounded-xl border border-[#E7E4DC] md:block">
       <table className="w-full min-w-[560px] text-left text-sm">
-        <thead className="bg-[#F3F1EA] text-[#142033]">
+        <thead className="bg-[#FFFFFF] text-[#142033]">
           <tr>
             {cab.map((c) => (
               <th key={c} className="px-3 py-2 font-semibold"><TS>{c}</TS></th>

@@ -83,7 +83,7 @@ export default async function PaquetesPage({ params }: { params: Promise<{ local
   }
 
   return (
-    <main className="w-full bg-[#F6F4EF] text-[#142033]">
+    <main className="w-full bg-[#FFFFFF] text-[#142033]">
       <div className="mx-auto max-w-[1200px] px-4 pb-28 pt-8 sm:px-6 lg:px-8">
         <ArmaPaquete
           locale={locale}

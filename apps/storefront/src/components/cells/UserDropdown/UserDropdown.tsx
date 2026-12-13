@@ -117,7 +117,7 @@ export const UserDropdown = ({
               <Grupo>
                 <LocalizedClientLink
                   href="/user/creditos"
-                  className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-[#FFFFFF]"
+                  className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-[#F3F2EE]"
                 >
                   <span className="flex items-center gap-3 text-[14px] text-[#1B1B18]">
                     <span aria-hidden="true" className="w-5 text-center">🎟️</span>
@@ -154,7 +154,7 @@ export const UserDropdown = ({
 
                 <a
                   href="/seller"
-                  className="flex items-center gap-3 px-4 py-2.5 text-[14px] text-[#1B1B18] hover:bg-[#FFFFFF]"
+                  className="flex items-center gap-3 px-4 py-2.5 text-[14px] text-[#1B1B18] hover:bg-[#F3F2EE]"
                 >
                   <span aria-hidden="true" className="w-5 text-center">🏪</span>
                   <span className="flex-1"><T>Mi tienda</T></span>
@@ -172,7 +172,7 @@ export const UserDropdown = ({
                 <Opcion href="/user/settings" icono="⚙️"><T>Configuración de la cuenta</T></Opcion>
                 <LogoutButton
                   unstyled
-                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[14px] text-[#1B1B18] hover:bg-[#FFFFFF]"
+                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[14px] text-[#1B1B18] hover:bg-[#F3F2EE]"
                 >
                   <span aria-hidden="true" className="w-5 text-center">🚪</span>
                   <T>Salir</T>
@@ -222,7 +222,7 @@ const Opcion = ({
 }) => (
   <LocalizedClientLink
     href={href}
-    className="flex items-center gap-3 px-4 py-2.5 text-[14px] text-[#1B1B18] hover:bg-[#FFFFFF]"
+    className="flex items-center gap-3 px-4 py-2.5 text-[14px] text-[#1B1B18] hover:bg-[#F3F2EE]"
   >
     <span aria-hidden="true" className="w-5 text-center">{icono}</span>
     <span className="flex-1">{children}</span>

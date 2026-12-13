@@ -22,7 +22,7 @@ const cant = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2))
 function Estado({ o }: { o: OrdenProveedor }) {
   const [texto, color] =
     o.estado === "recibida" ? ["Recibida", "bg-[#E7F6EE] text-[#0F7A4A]"]
-    : o.estado === "cancelada" ? ["Cancelada", "bg-[#F1F0EC] text-[#6B6A63]"]
+    : o.estado === "cancelada" ? ["Cancelada", "bg-[#FFFFFF] text-[#6B6A63]"]
     : o.marcada_enviada_en ? ["Enviada por ti", "bg-[#EEF1F6] text-[#0E2A5C]"]
     : o.confirmada_en ? ["Confirmada", "bg-[#EEF1F6] text-[#0E2A5C]"]
     : o.estado === "parcial" ? ["Recibida en parte", "bg-[#FFF1E5] text-[#B34D07]"]

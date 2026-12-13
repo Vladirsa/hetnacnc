@@ -40,7 +40,7 @@ export default async function PanelLayout({ children, params }: { children: Reac
   }
   const visibles = PAGINAS.filter((p) => puede(u.rol, p.clave))
   return (
-    <div className="min-h-screen bg-[#F3F1EA] pb-20 text-[#142033]">
+    <div className="min-h-screen bg-[#FFFFFF] pb-20 text-[#142033]">
       <header className="sticky top-0 z-20 bg-[#142033] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] text-white">
         <div className="mx-auto flex max-w-[860px] items-center justify-between">
           <div className="flex items-center gap-2">

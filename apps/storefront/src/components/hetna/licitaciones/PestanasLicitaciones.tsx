@@ -13,7 +13,7 @@ export function PestanasLicitaciones({ actual }: { actual: "abiertas" | "gobiern
         href={href}
         aria-current={activa ? "page" : undefined}
         className={`flex-1 rounded-full px-4 py-2 text-center text-[14px] font-semibold transition-colors sm:flex-none ${
-          activa ? "bg-[#142033] text-white" : "text-[#4A4943] hover:bg-[#EFEDE6]"
+          activa ? "bg-[#142033] text-white" : "text-[#4A4943] hover:bg-[#F3F2EE]"
         }`}
       >
         <TS>{texto}</TS>

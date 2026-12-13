@@ -50,7 +50,7 @@ export function ConversacionWhatsapp() {
       {!d.mensajes.length ? (
         <p className="m-0 text-[14px] text-[#6B6A63]"><T>Todavía no hay mensajes. Escríbenos al WhatsApp de HETNA y aquí verás la plática.</T></p>
       ) : (
-        <div className="max-h-[560px] space-y-2 overflow-y-auto rounded-xl bg-[#EFEAE2] p-3">
+        <div className="max-h-[560px] space-y-2 overflow-y-auto rounded-xl bg-[#FFFFFF] p-3">
           {d.mensajes.map((m, i) => (
             <div key={i} className={`flex ${m.de === "tu" ? "justify-end" : "justify-start"}`}>
               <div

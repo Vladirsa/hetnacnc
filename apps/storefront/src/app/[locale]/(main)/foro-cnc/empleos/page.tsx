@@ -111,7 +111,7 @@ export default async function EmpleosProyectos({ searchParams }: Props) {
             <h2 className="m-0 text-[15px] font-bold text-[#1B1B18]"><TS>Abiertos a trabajo</TS></h2>
             {abiertos.length ? (
               abiertos.map((a) => (
-                <LocalizedClientLink key={a.id} href={urlPerfil(a.usuario)} className="flex items-start gap-3 rounded-[10px] p-1 hover:bg-[#F6F4EF]">
+                <LocalizedClientLink key={a.id} href={urlPerfil(a.usuario)} className="flex items-start gap-3 rounded-[10px] p-1 hover:bg-[#F3F2EE]">
                   <Avatar a={a} size={40} />
                   <span className="min-w-0">
                     <strong className="block truncate text-[14.5px] text-[#1B1B18]"><TS>{a.nombre}</TS></strong>

@@ -119,7 +119,7 @@ export function BibliotecaRecursos({ recursos }: { recursos: Recurso[] }) {
                 className="group flex h-full flex-col overflow-hidden rounded-[14px] border border-[#E7E4DC] bg-white transition hover:-translate-y-0.5 hover:border-[#C2560A]"
               >
                 {r.imagen_url ? (
-                  <span className="relative block aspect-[16/10] bg-[#F3F1EA]">
+                  <span className="relative block aspect-[16/10] bg-[#FFFFFF]">
                     <Image src={r.imagen_url} alt="" fill sizes="(min-width: 1536px) 31vw, (min-width: 768px) 46vw, 92vw" className="object-cover" />
                   </span>
                 ) : (

@@ -66,7 +66,7 @@ export const ResenasProducto = ({
                   <TS>{d.estrellas}</TS> ★
                 </dt>
                 <dd className="flex min-w-0 flex-1 items-center gap-2">
-                  <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[#F0EEE8]">
+                  <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[#FFFFFF]">
                     <span
                       className="block h-full rounded-full bg-[#F0A020]"
                       style={{ width: `${(d.total / maximo) * 100}%` }}
@@ -97,7 +97,7 @@ export const ResenasProducto = ({
               <div className="flex items-center justify-between gap-3">
                 <span className="flex items-center gap-2">
                   <Estrellas valor={r.calificacion} />
-                  <span className="rounded-full bg-[#EAF3EE] px-2 py-0.5 text-[11px] font-semibold text-[#1E7A52]">
+                  <span className="rounded-full bg-[#FFFFFF] px-2 py-0.5 text-[11px] font-semibold text-[#1E7A52]">
                     <TS>Compra verificada</TS>
                   </span>
                 </span>

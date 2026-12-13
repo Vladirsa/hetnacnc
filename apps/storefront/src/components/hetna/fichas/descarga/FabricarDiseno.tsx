@@ -293,7 +293,7 @@ export default function FabricarDiseno({ titulo, handle, formatos, medidas, vist
       )}
 
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
-        <div className="min-w-[180px] flex-1 rounded-md bg-[#F7F8FA] px-3 py-2" aria-live="polite">
+        <div className="min-w-[180px] flex-1 rounded-md bg-[#FFFFFF] px-3 py-2" aria-live="polite">
           {!pieza ? (
             <span className="text-[12.5px] text-[#5B6370]"><T>{faltaAlto ? "En impresión 3D escribe también el alto." : "Escribe ancho y largo para ver el precio."}</T></span>
           ) : r && r.ok ? (

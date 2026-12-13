@@ -83,7 +83,7 @@ const PREGUNTAS = [
 
 const Marco = ({ src, alt, ancho, alto }: { src: string; alt: string; ancho: number; alto: number }) => (
   <div className="overflow-hidden rounded-[14px] border border-[#E2DED4] bg-white shadow-[0_24px_60px_-20px_rgba(20,32,51,0.35)]">
-    <div className="flex items-center gap-1.5 border-b border-[#EEE9DF] bg-[#F6F4EF] px-3 py-2">
+    <div className="flex items-center gap-1.5 border-b border-[#EEE9DF] bg-[#FFFFFF] px-3 py-2">
       <span className="h-2.5 w-2.5 rounded-full bg-[#FF5F57]" />
       <span className="h-2.5 w-2.5 rounded-full bg-[#FEBC2E]" />
       <span className="h-2.5 w-2.5 rounded-full bg-[#28C840]" />

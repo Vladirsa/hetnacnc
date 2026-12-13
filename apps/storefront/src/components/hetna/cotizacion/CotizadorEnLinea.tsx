@@ -246,7 +246,7 @@ export function CotizadorEnLinea({ taller, widget = false }: { taller: TallerPub
       {taller.servicios.length ? (
         <div className="mt-4 flex flex-wrap gap-2">
           {taller.servicios.map((s) => (
-            <span key={s.id} className="rounded-full bg-[#F3F2EE] px-3 py-1 text-[13px] text-[#40403A]">
+            <span key={s.id} className="rounded-full bg-[#FFFFFF] px-3 py-1 text-[13px] text-[#40403A]">
               {s.emoji} {s.nombre}
             </span>
           ))}

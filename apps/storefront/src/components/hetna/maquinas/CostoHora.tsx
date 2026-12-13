@@ -62,7 +62,7 @@ export function CostoHora({ categoria, ficha, precio }: { categoria: string; fic
         {campo("luz", "Tarifa de luz", "$/kWh")}
         {campo("mantenimiento", "Mantenimiento al año", "% del precio")}
       </div>
-      <div className="mt-4 grid gap-2 rounded-xl bg-[#FAF6EF] p-4 text-[14px] sm:grid-cols-4">
+      <div className="mt-4 grid gap-2 rounded-xl bg-[#FFFFFF] p-4 text-[14px] sm:grid-cols-4">
         <div><p className="m-0 text-[12px] text-[#6B675C]"><T>Depreciación</T></p><p className="m-0 font-bold">{dinero(r.depreciacion)}</p></div>
         <div><p className="m-0 text-[12px] text-[#6B675C]"><T>Luz</T></p><p className="m-0 font-bold">{dinero(r.energia)}</p></div>
         <div><p className="m-0 text-[12px] text-[#6B675C]"><T>Mantenimiento</T></p><p className="m-0 font-bold">{dinero(r.mantenimiento)}</p></div>

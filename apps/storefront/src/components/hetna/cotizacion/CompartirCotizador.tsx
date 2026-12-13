@@ -53,13 +53,13 @@ export function CompartirCotizador({ liga, slug, nombre, qrSvg }: { liga: string
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvg)}`
   }
   const caja = "rounded-2xl border border-[#E7E4DC] bg-white p-5"
-  const pre = "mt-3 overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-[#F5F3EE] p-3 text-[12px] text-[#1B1B18]"
+  const pre = "mt-3 overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-[#FFFFFF] p-3 text-[12px] text-[#1B1B18]"
   return (
     <div className="grid gap-4">
       <section className={caja}>
         <h2 className="text-lg font-extrabold text-[#142033]"><T>1. Tu liga</T></h2>
         <p className="mt-1 text-sm text-[#6B675C]"><T>Ponla en tu WhatsApp Business, tu bio de Instagram y TikTok, y en tus cotizaciones.</T></p>
-        <p className="mt-3 break-all rounded-lg bg-[#F5F3EE] p-3 text-[14px] font-semibold text-[#142033]">{liga}</p>
+        <p className="mt-3 break-all rounded-lg bg-[#FFFFFF] p-3 text-[14px] font-semibold text-[#142033]">{liga}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Copiar texto={liga} etiqueta="Copiar liga" />
           <a href={`https://wa.me/?text=${encodeURIComponent(textoWa)}`} target="_blank" rel="noopener" className="rounded-lg bg-[#25D366] px-4 py-2 text-[13px] font-semibold text-white">

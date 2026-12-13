@@ -30,7 +30,7 @@ export async function TablaTarifas() {
     <div className="not-prose my-4 flex flex-col gap-5">
       {grupos.map((g) => (
         <section key={g.id} id={`tarifas-${g.id}`} className="overflow-hidden rounded-xl border border-[#E7E4DC]">
-          <div className="bg-[#F3F1EA] px-4 py-3">
+          <div className="bg-[#FFFFFF] px-4 py-3">
             <h3 className="m-0 text-[15px] font-bold text-[#142033]"><TS>{g.titulo}</TS></h3>
             {g.texto && <p className="m-0 mt-0.5 text-[13px] text-[#5B5A54]"><TS>{g.texto}</TS></p>}
           </div>

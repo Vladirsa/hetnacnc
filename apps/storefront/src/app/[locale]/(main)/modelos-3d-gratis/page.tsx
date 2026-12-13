@@ -133,7 +133,7 @@ async function Resultados({ q }: { q: string }) {
         {r.modelos.map((m) => (
           <article key={m.id} className="flex flex-col overflow-hidden rounded-2xl border border-[#E7E4DC] bg-white">
             <a href={m.url} target="_blank" rel="noopener noreferrer nofollow" className="group block">
-              <div className="aspect-[4/3] w-full overflow-hidden bg-[#F4F2EC]">
+              <div className="aspect-[4/3] w-full overflow-hidden bg-[#FFFFFF]">
                 {m.miniatura ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={m.miniatura} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-cover transition group-hover:scale-[1.03]" />

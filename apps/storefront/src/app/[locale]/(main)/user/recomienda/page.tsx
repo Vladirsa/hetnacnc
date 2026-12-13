@@ -121,7 +121,7 @@ export default async function RecomiendaPage() {
                 </div>
                 <span
                   className={`rounded-full px-3 py-1 text-[12px] font-bold ${
-                    c.usado ? "bg-[#F1EFEA] text-[#6B6A63]" : c.vencido ? "bg-[#FDECEA] text-[#9B3225]" : "bg-[#E6F4EC] text-[#14683F]"
+                    c.usado ? "bg-[#FFFFFF] text-[#6B6A63]" : c.vencido ? "bg-[#FDECEA] text-[#9B3225]" : "bg-[#E6F4EC] text-[#14683F]"
                   }`}
                 >
                   <TS>{c.usado ? "Usado" : c.vencido ? "Vencido" : "Disponible"}</TS>
@@ -133,7 +133,7 @@ export default async function RecomiendaPage() {
             )}
           </section>
 
-          <section className="mt-5 rounded-[16px] bg-[#F6F4EF] p-5 lg:p-6">
+          <section className="mt-5 rounded-[16px] bg-[#FFFFFF] p-5 lg:p-6">
             <h2 className="text-[16px] font-bold text-[#1B1B18]"><TS>Cómo funciona</TS></h2>
             <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-[14px] leading-relaxed text-[#4A4943]">
               <li><TS>Tu amigo entra con tu liga y crea su cuenta.</TS></li>

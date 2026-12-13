@@ -84,14 +84,14 @@ export default async function DirectorioPage({
       </div>
 
       <div className="mt-6 flex flex-wrap gap-2">
-        <LocalizedClientLink href={liga({ estado: estadoSel })} className={`${CHIP} ${!tipoSel ? "bg-[#142033] text-white" : "bg-[#F3F1EA] text-[#40403A]"}`}>
+        <LocalizedClientLink href={liga({ estado: estadoSel })} className={`${CHIP} ${!tipoSel ? "bg-[#142033] text-white" : "bg-[#FFFFFF] text-[#40403A]"}`}>
           <TS>Todos</TS>
         </LocalizedClientLink>
         {TIPOS.map((t) => (
           <LocalizedClientLink
             key={t}
             href={liga({ estado: estadoSel, tipo: t })}
-            className={`${CHIP} ${tipoSel === t ? "bg-[#142033] text-white" : "bg-[#F3F1EA] text-[#40403A]"}`}
+            className={`${CHIP} ${tipoSel === t ? "bg-[#142033] text-white" : "bg-[#FFFFFF] text-[#40403A]"}`}
           >
             <TS>{NOMBRE_TIPO[t]}</TS>
           </LocalizedClientLink>
@@ -160,7 +160,7 @@ export default async function DirectorioPage({
                 <TS>{e.ciudad || e.estado ? ` · ${[e.ciudad, e.estado].filter(Boolean).join(", ")}` : ""}</TS>
               </p>
               {e.servicios && <p className="mt-2 line-clamp-2 text-sm text-[#40403A]"><TS>{e.servicios}</TS></p>}
-              <span className="mt-2 inline-block rounded-full bg-[#F3F1EA] px-2 py-0.5 text-[11px] font-semibold text-[#6B675C]">
+              <span className="mt-2 inline-block rounded-full bg-[#FFFFFF] px-2 py-0.5 text-[11px] font-semibold text-[#6B675C]">
                 <TS>Perfil no reclamado</TS>
               </span>
             </li>

@@ -50,7 +50,7 @@ export default function QuienesSomos() {
 
       <div className="my-5 grid gap-3 sm:grid-cols-3">
         {CADENA.map(([t, d]) => (
-          <div key={t} className="rounded-2xl bg-[#F3F1EA] p-4">
+          <div key={t} className="rounded-2xl bg-[#FFFFFF] p-4">
             <p className="font-bold text-[#142033]"><TS>{t}</TS></p>
             <p className="mt-1 text-sm"><TS>{d}</TS></p>
           </div>
@@ -77,7 +77,7 @@ export default function QuienesSomos() {
         href={EMPRESA.googleMaps}
         target="_blank"
         rel="noopener noreferrer"
-        className="my-3 inline-flex items-center gap-2 rounded-full border border-[#E7E4DC] bg-white px-4 py-2 text-sm font-semibold text-[#142033] no-underline hover:bg-[#F3F1EA]"
+        className="my-3 inline-flex items-center gap-2 rounded-full border border-[#E7E4DC] bg-white px-4 py-2 text-sm font-semibold text-[#142033] no-underline hover:bg-[#F3F2EE]"
       >
         <span className="text-[#E8A317]" aria-hidden="true">★</span>
         {EMPRESA.googleCalificacion} ★ <TS>en Google</TS> ({EMPRESA.googleOpiniones} <TS>opiniones</TS>)

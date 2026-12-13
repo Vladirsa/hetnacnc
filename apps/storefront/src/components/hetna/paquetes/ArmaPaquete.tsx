@@ -169,7 +169,7 @@ export function ArmaPaquete({
                     sel ? "border-[#C2560A] ring-2 ring-[#C2560A]" : "border-[#E7E4DC] hover:border-[#C2560A]"
                   }`}
                 >
-                  <span className="relative block aspect-square w-full bg-[#F1EFE9]">
+                  <span className="relative block aspect-square w-full bg-[#FFFFFF]">
                     {p.foto && <Image src={p.foto} alt="" fill sizes="190px" className="object-cover" />}
                     <span
                       className={`absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full border text-[14px] font-bold ${
@@ -217,7 +217,7 @@ export function ArmaPaquete({
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E7E4DC] bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <div className="min-w-[200px] flex-1">
-            <div className="h-2 w-full overflow-hidden rounded-full bg-[#EFECE4]">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-[#FFFFFF]">
               <div
                 className="h-full rounded-full bg-[#C2560A] transition-all"
                 style={{ width: `${Math.min(100, (total / (escalones[escalones.length - 1]?.min || 12)) * 100)}%` }}

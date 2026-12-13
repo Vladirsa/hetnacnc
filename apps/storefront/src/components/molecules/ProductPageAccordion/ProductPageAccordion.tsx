@@ -34,7 +34,7 @@ export const ProductPageAccordion = ({
         type="button"
         onClick={() => setAbierto((x) => !x)}
         aria-expanded={abierto}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-[#FFFFFF]"
+        className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-[#F3F2EE]"
       >
         <span className="flex items-center gap-2.5">
           <span

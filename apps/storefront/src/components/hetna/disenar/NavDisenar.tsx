@@ -58,7 +58,7 @@ const Opcion = ({ slug, nombre, icono, activa }: { slug: string; nombre: string;
     href={slug ? `/disenar/${slug}` : "/disenar"}
     aria-current={activa ? "page" : undefined}
     className={`flex items-center gap-2.5 rounded-[9px] px-3 py-2 text-[14px] ${
-      activa ? "bg-[#FDEEE1] font-semibold text-[#B34D07]" : "text-[#1B1B18] hover:bg-[#F3F1EA]"
+      activa ? "bg-[#FDEEE1] font-semibold text-[#B34D07]" : "text-[#1B1B18] hover:bg-[#F3F2EE]"
     }`}
   >
     <span className={activa ? "text-[#B34D07]" : "text-[#C2560A]"}>

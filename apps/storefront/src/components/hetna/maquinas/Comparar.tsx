@@ -59,7 +59,7 @@ export function BarraComparar() {
       <div className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-2">
         <span className="text-[13px] font-bold text-[#142033]"><T>Comparar</T> ({sel.items.length}/{MAX}):</span>
         {sel.items.map((i) => (
-          <span key={i.handle} className="rounded-full bg-[#F1EEE7] px-2.5 py-1 text-[12.5px] text-[#40403A]">{i.titulo}</span>
+          <span key={i.handle} className="rounded-full bg-[#FFFFFF] px-2.5 py-1 text-[12.5px] text-[#40403A]">{i.titulo}</span>
         ))}
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={() => guardar({ categoria: "", items: [] })} className="rounded-lg px-3 py-2 text-[13px] text-[#6B675C] hover:underline"><T>Quitar todas</T></button>

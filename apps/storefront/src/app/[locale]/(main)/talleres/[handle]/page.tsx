@@ -62,7 +62,7 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
 
 const CAJA = "rounded-2xl border border-[#E7E4DC] bg-white p-6 sm:p-8"
 const H2 = "mb-4 text-xl font-extrabold text-[#142033]"
-const CHIP = "rounded-full bg-[#F3F1EA] px-3 py-1 text-sm text-[#40403A]"
+const CHIP = "rounded-full bg-[#FFFFFF] px-3 py-1 text-sm text-[#40403A]"
 
 export default async function MiniSitioTaller({ params, searchParams }: Props) {
   const { handle, locale } = await params
@@ -126,7 +126,7 @@ export default async function MiniSitioTaller({ params, searchParams }: Props) {
             )}
           </div>
           <div className="min-w-0 flex-1 pt-2">
-            <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-extrabold text-[#142033] sm:text-3xl"><TS>{t.nombre}</TS></h1>{t.verificado ? (<span className="rounded-full bg-[#E7F5EC] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#1E7B3A]" title="HETNA revisó su identificación y su taller"><TS>✓ Taller verificado</TS></span>) : (<span className="rounded-full bg-[#F1F0EC] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#6B675C]" title="Se registró en HETNA; todavía no revisamos su identificación ni su taller"><TS>Registrado · sin verificar</TS></span>)}{t.empresaVerificada && (<span className="rounded-full bg-[#E7F5EC] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#1E7B3A]" title="HETNA revisó su constancia de situación fiscal"><TS>🏢 Empresa verificada</TS></span>)}{t.fundador && (<span className="rounded-full bg-[#FFF1E6] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#C2560A]"><TS>★ Taller fundador</TS></span>)}{t.capacidadLibre && (<span className="rounded-full bg-[#FFF6E0] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#8A5A00]" title={t.capacidadLibre.nota || "Tiene máquina libre esta semana"}>{textoCapacidad(t.capacidadLibre)}</span>)}{t.embajador && (<span className="rounded-full bg-[#EEF2FB] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#1a3a5c]" title="Invitó a otro taller de confianza que ya vende en HETNA"><TS>🤝 Taller embajador</TS></span>)}{t.perfil.tipo_cuenta && t.perfil.tipo_cuenta !== "taller" && (<span className="rounded-full bg-[#EEF2FB] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#1a3a5c]"><TS>{t.perfil.tipo_cuenta === "ambos" ? "🏭📦 Taller y proveedor" : "📦 Proveedor"}</TS></span>)}{t.perfil.importacion && (<span className="rounded-full bg-[#EEF2FB] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#1a3a5c]" title="Envía puerta a puerta con impuestos de importación incluidos"><TS>🌏 Importación desde</TS> <TS>{t.perfil.importacion.pais}</TS></span>)}</div>
+            <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-extrabold text-[#142033] sm:text-3xl"><TS>{t.nombre}</TS></h1>{t.verificado ? (<span className="rounded-full bg-[#E7F5EC] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#1E7B3A]" title="HETNA revisó su identificación y su taller"><TS>✓ Taller verificado</TS></span>) : (<span className="rounded-full bg-[#FFFFFF] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#6B675C]" title="Se registró en HETNA; todavía no revisamos su identificación ni su taller"><TS>Registrado · sin verificar</TS></span>)}{t.empresaVerificada && (<span className="rounded-full bg-[#E7F5EC] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#1E7B3A]" title="HETNA revisó su constancia de situación fiscal"><TS>🏢 Empresa verificada</TS></span>)}{t.fundador && (<span className="rounded-full bg-[#FFF1E6] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#C2560A]"><TS>★ Taller fundador</TS></span>)}{t.capacidadLibre && (<span className="rounded-full bg-[#FFF6E0] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#8A5A00]" title={t.capacidadLibre.nota || "Tiene máquina libre esta semana"}>{textoCapacidad(t.capacidadLibre)}</span>)}{t.embajador && (<span className="rounded-full bg-[#EEF2FB] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#1a3a5c]" title="Invitó a otro taller de confianza que ya vende en HETNA"><TS>🤝 Taller embajador</TS></span>)}{t.perfil.tipo_cuenta && t.perfil.tipo_cuenta !== "taller" && (<span className="rounded-full bg-[#EEF2FB] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#1a3a5c]"><TS>{t.perfil.tipo_cuenta === "ambos" ? "🏭📦 Taller y proveedor" : "📦 Proveedor"}</TS></span>)}{t.perfil.importacion && (<span className="rounded-full bg-[#EEF2FB] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#1a3a5c]" title="Envía puerta a puerta con impuestos de importación incluidos"><TS>🌏 Importación desde</TS> <TS>{t.perfil.importacion.pais}</TS></span>)}</div>
             {t.certificaciones.length > 0 && (
               <ul className="mt-2 flex flex-wrap gap-2" aria-label="Certificaciones acreditadas">
                 {t.certificaciones.map((c) => (
@@ -353,7 +353,7 @@ function Inicio({
           <h2 className={H2}><TS>Trabajos y taller</TS></h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {p.galeria.map((u, i) => (
-              <a key={u} href={u} target="_blank" rel="noopener" className="block aspect-square overflow-hidden rounded-xl bg-[#F3F1EA]">
+              <a key={u} href={u} target="_blank" rel="noopener" className="block aspect-square overflow-hidden rounded-xl bg-[#FFFFFF]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <Image src={u} alt={`${t.nombre} foto ${i + 1}`} loading="lazy" className="h-full w-full object-cover transition hover:scale-105" width={300} height={300} />
               </a>
@@ -454,7 +454,7 @@ function Nosotros({ t, donde }: { t: Taller; donde: string }) {
           )}
         </dl>
       </section>
-      <section className="rounded-2xl bg-[#F3F1EA] p-5 text-sm text-[#40403A]">
+      <section className="rounded-2xl bg-[#FFFFFF] p-5 text-sm text-[#40403A]">
         <TS>Por seguridad de clientes y talleres, la cotización, el pago y el seguimiento se hacen dentro de HETNA.</TS>
       </section>
       <CtaCotizar t={t} />

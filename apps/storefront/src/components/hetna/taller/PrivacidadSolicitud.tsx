@@ -174,7 +174,7 @@ export function PrivacidadSolicitud({ dirigida, servicio, material, estado }: { 
           <span>
             <b><T>Autorizo difundir un resumen de mi proyecto en redes sociales</T></b> <T>para que lo vean más talleres. Se publica sólo esto, sin planos,
             presupuesto confidencial ni contacto:</T>
-            <span className="mt-1.5 block rounded-lg bg-[#F3F1EA] px-3 py-2 text-[12.5px] italic text-[#142033]">“<T>{resumen}</T>”</span>
+            <span className="mt-1.5 block rounded-lg bg-[#FFFFFF] px-3 py-2 text-[12.5px] italic text-[#142033]">“<T>{resumen}</T>”</span>
           </span>
         </label>
       )}

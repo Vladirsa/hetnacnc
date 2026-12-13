@@ -17,7 +17,7 @@ export const Kpi = ({ etiqueta, valor, antes, sufijo }: { etiqueta: string; valo
   </div>
 )
 export const Etiqueta = ({ color, children }: { color: "rojo" | "ambar" | "azul" | "verde" | "gris"; children: React.ReactNode }) => {
-  const c = { rojo: "bg-[#FDECEA] text-[#B3261E]", ambar: "bg-[#FFF1E6] text-[#B54708]", azul: "bg-[#E8F0FB] text-[#1D4F8C]", verde: "bg-[#E6F4EC] text-[#0F7A4A]", gris: "bg-[#F3F1EA] text-[#6B675C]" }[color]
+  const c = { rojo: "bg-[#FDECEA] text-[#B3261E]", ambar: "bg-[#FFF1E6] text-[#B54708]", azul: "bg-[#E8F0FB] text-[#1D4F8C]", verde: "bg-[#E6F4EC] text-[#0F7A4A]", gris: "bg-[#FFFFFF] text-[#6B675C]" }[color]
   return <span className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-bold ${c}`}>{children}</span>
 }
 export const Vacio = ({ children }: { children: React.ReactNode }) => <p className="rounded-xl bg-[#F8F7F2] px-4 py-6 text-center text-sm text-[#6B675C]">{children}</p>

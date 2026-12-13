@@ -624,7 +624,7 @@ function Indicador({
     <div className={`rounded-2xl border bg-white p-4 ${destacado ? "border-[#F2B98C] ring-1 ring-[#F2B98C]" : "border-[#E7E4DC]"}`}>
       <div className="flex items-center justify-between">
         <p className="text-[13px] font-medium text-[#6B6A63]"><T>{etiqueta}</T></p>
-        <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#F6F4EF] text-[#142033]">
+        <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#FFFFFF] text-[#142033]">
           <I d={icono} className="h-4 w-4" />
         </span>
       </div>
@@ -677,7 +677,7 @@ function Solicitudes({
           <h2 className="font-display text-[21px] font-bold text-[#142033]"><T>Solicitudes de cotización</T></h2>
           <p className="text-[14px] text-[#6B6A63]"><T>Ordenadas por fecha límite. Tus precios van en MXN con IVA incluido.</T></p>
         </div>
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#ECE9E1] p-1 sm:flex" role="tablist" aria-label="Filtrar solicitudes">
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#FFFFFF] p-1 sm:flex" role="tablist" aria-label="Filtrar solicitudes">
           {filtros.map(([k, t]) => (
             <button
               key={k}
@@ -762,7 +762,7 @@ function TarjetaSolicitud({
       <ArchivosCliente s={s} />
 
       {s.mi_propuesta && (
-        <p className="mt-3 rounded-xl bg-[#F6F4EF] px-3 py-2 text-[13px] text-[#3F3D37]">
+        <p className="mt-3 rounded-xl bg-[#FFFFFF] px-3 py-2 text-[13px] text-[#3F3D37]">
           <T>Tu cotización:</T> <b>{mxn(s.mi_propuesta.precio)}</b> <T>con IVA ·</T> {s.mi_propuesta.dias} <T>{s.mi_propuesta.dias === 1 ? "día" : "días"}</T> <T>de entrega</T>
           <T>{aceptada ? " · el cliente la aceptó" : ""}</T>
         </p>
@@ -975,7 +975,7 @@ function ArchivosCliente({ s }: { s: Solicitud }) {
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2">
       {archivos.map((a) => (
-        <span key={a.nombre} className="inline-flex items-center gap-1.5 rounded-lg bg-[#F1EEE7] px-2.5 py-1.5 text-[13px] text-[#3F3D37]">
+        <span key={a.nombre} className="inline-flex items-center gap-1.5 rounded-lg bg-[#FFFFFF] px-2.5 py-1.5 text-[13px] text-[#3F3D37]">
           <I d={IC.archivo} className="h-4 w-4 text-[#6B6A63]" />
           {a.nombre}
         </span>
@@ -1142,7 +1142,7 @@ function FilaTrabajo({
           </span>
           {t.pagada && !entregada && <span className="text-[#8A877E]"><T>Etapa</T> {i + 1} <T>de</T> {ETAPAS.length}</span>}
         </div>
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#EFECE4]" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label="Avance del trabajo">
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#FFFFFF]" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label="Avance del trabajo">
           <div className="h-full rounded-full bg-[#FF6A1A] transition-all" style={{ width: `${pct}%` }} />
         </div>
         <ol className="mt-2 hidden grid-cols-4 gap-2 text-[12px] sm:grid">
@@ -1218,7 +1218,7 @@ function Etiqueta({ tono, children }: { tono: "naranja" | "azul" | "verde" | "gr
     naranja: "bg-[#FDEEE1] text-[#B34D07]",
     azul: "bg-[#E8EEF8] text-[#22406E]",
     verde: "bg-[#E3F2EA] text-[#16794F]",
-    gris: "bg-[#F1EEE7] text-[#5C5A53]",
+    gris: "bg-[#FFFFFF] text-[#5C5A53]",
   }[tono]
   return <span className={`rounded-full px-2 py-0.5 font-semibold ${c}`}>{children}</span>
 }
@@ -1232,7 +1232,7 @@ function Cargando() {
     <div className="lg:flex" aria-busy="true">
       <div className="h-28 bg-[#142033] lg:fixed lg:inset-y-0 lg:w-64" />
       <div className="flex-1 px-4 pt-6 lg:ml-64 lg:px-10">
-        <div className="h-8 w-56 animate-pulse rounded-lg bg-[#E7E4DC]" />
+        <div className="h-8 w-56 animate-pulse rounded-lg bg-[#FFFFFF]" />
         <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[0, 1, 2, 3].map((k) => (
             <div key={k} className="h-28 animate-pulse rounded-2xl bg-white" />

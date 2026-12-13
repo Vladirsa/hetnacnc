@@ -20,7 +20,7 @@ export default function HitosProduccion({ hitos }: { hitos: HitoProduccion[] }) 
         <p className="text-sm font-bold text-[#142033]"><T>Avance de la producción</T></p>
         <p className="text-xs text-[#6B675C]">{hechos} <T>de</T> {hitos.length} <T>etapas listas</T></p>
       </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#F3F1EA]">
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#FFFFFF]">
         <div className="h-full rounded-full bg-[#1E7B3A]" style={{ width: `${Math.round((hechos / hitos.length) * 100)}%` }} />
       </div>
       <ol className="mt-3 grid gap-3">

@@ -108,7 +108,7 @@ const ProductListingNoResultsView = ({ busqueda, sugerencias, conAyuda = false, 
             <LocalizedClientLink
               key={e.href}
               href={e.href}
-              className="rounded-full border border-[#E7E4DC] bg-[#FAF6EF] px-4 py-2 text-[14px] font-semibold text-[#142033] hover:border-[#C2560A]"
+              className="rounded-full border border-[#E7E4DC] bg-[#FFFFFF] px-4 py-2 text-[14px] font-semibold text-[#142033] hover:border-[#C2560A]"
             >
               <T>{e.nombre}</T>
             </LocalizedClientLink>

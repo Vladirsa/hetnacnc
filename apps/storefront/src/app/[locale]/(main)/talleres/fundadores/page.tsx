@@ -77,7 +77,7 @@ export default async function FundadoresPage() {
               <li><strong>4.</strong> <TS>Recibe solicitudes en la pestaña &quot;Solicitudes&quot; de tu panel y manda tus propuestas.</TS></li>
             </ol>
           </div>
-          <div className="rounded-2xl bg-[#F3F1EA] p-5 text-sm text-[#40403A]">
+          <div className="rounded-2xl bg-[#FFFFFF] p-5 text-sm text-[#40403A]">
             <p className="font-bold text-[#142033]"><TS>Condiciones</TS></p>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               <li><TS>Cupo para los primeros</TS> {CUPO} <TS>talleres verificados.</TS></li>
