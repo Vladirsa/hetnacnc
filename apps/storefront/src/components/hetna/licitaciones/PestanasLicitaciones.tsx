@@ -22,7 +22,7 @@ export function PestanasLicitaciones({ actual }: { actual: "abiertas" | "gobiern
   }
   return (
     <nav className="mb-4 flex gap-1 rounded-full border border-[#E7E4DC] bg-white p-1 sm:inline-flex">
-      {pestana("abiertas", "/trabajos", "Abiertas en HETNA")}
+      {pestana("abiertas", "/trabajos", "En HETNA")}
       {pestana("gobierno", "/licitaciones-gobierno", "De gobierno")}
     </nav>
   )
