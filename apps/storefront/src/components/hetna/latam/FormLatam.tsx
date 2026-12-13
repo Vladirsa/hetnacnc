@@ -43,7 +43,7 @@ export function FormLatam({ paisInicial = "" }: { paisInicial?: string }) {
         ))}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <select className={campo} required value={f.pais} onChange={set("pais")}>
+        <select className={campo} required aria-label="País" value={f.pais} onChange={set("pais")}>
           <option value="">¿En qué país estás? *</option>
           {PAISES_LATAM.map((p) => (
             <option key={p.clave} value={p.clave}>{p.bandera} {p.nombre}</option>
@@ -56,7 +56,7 @@ export function FormLatam({ paisInicial = "" }: { paisInicial?: string }) {
         <input className={campo} type="tel" placeholder="WhatsApp (con código de país)" value={f.telefono} onChange={set("telefono")} maxLength={30} />
       </div>
       {f.tipo === "taller" && (
-        <input className={campo} required placeholder="¿Qué máquinas tienes? (router, láser, plasma, fibra, torno, 3D…) *" value={f.maquinas} onChange={set("maquinas")} maxLength={200} />
+        <input className={campo} required aria-label="¿Qué máquinas tienes? (router, láser, plasma, fibra, torno, 3D…)" placeholder="Tus máquinas (router, láser…) *" value={f.maquinas} onChange={set("maquinas")} maxLength={200} />
       )}
       <textarea className={`${campo} min-h-[80px]`} placeholder={f.tipo === "taller" ? "¿Qué tipo de trabajos haces? (opcional)" : "¿Qué piezas necesitas? (opcional)"} value={f.mensaje} onChange={set("mensaje")} maxLength={600} />
       <input type="text" tabIndex={-1} autoComplete="off" value={f.sitio_web} onChange={set("sitio_web")} className="hidden" aria-hidden="true" />

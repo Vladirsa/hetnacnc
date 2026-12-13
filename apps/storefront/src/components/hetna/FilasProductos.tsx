@@ -200,7 +200,7 @@ export const FilasProductos = async ({ locale, despuesDePrimera }: { locale: str
   const digitales = todos.filter((p) => tipo(p) === "digital" && !esCreditos(p))
   filas.push({
     titulo: "Diseños DXF y STL listos para cortar",
-    subtitulo: "Descarga inmediata tras el pago",
+    subtitulo: "Descarga inmediata con tu cuenta; hay gratis y de pago",
     href: "/tienda/disenos-digitales",
     productos: digitales.slice(0, MAX),
   })

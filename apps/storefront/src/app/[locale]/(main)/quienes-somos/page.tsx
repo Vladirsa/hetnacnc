@@ -62,12 +62,14 @@ export default function QuienesSomos() {
         <TS>HETNA CNC fue fundada por Roberto Rivera Sánchez en Apizaco, Tlaxcala. Desde 2018 opera un taller propio de router
         CNC, láser CO2 y plasma, y hoy conecta a clientes de todo México con talleres CNC.</TS>
       </p>
+      <p><TS>Cuando pagas dentro de hetnacnc.com, el pago queda registrado y protegido.</TS></p>
+      <ul>
+        <li><TS>Si pagas a HETNA, HETNA lo guarda y lo libera al taller cuando confirmas que te llegó bien.</TS></li>
+        <li><TS>Si pagas directo a la cuenta del taller conectada a HETNA, el dinero llega al taller en el momento y aplican las reglas de la cláusula 6 de los Términos.</TS></li>
+        <li><TS>Los talleres aliados fabrican, envían y resuelven las devoluciones; HETNA intermedia, revisa la evidencia y, si no se ponen de acuerdo, decide.</TS></li>
+        <li><TS>La factura (CFDI) no la emite HETNA: la emite el taller que te vende o fabrica.</TS></li>
+      </ul>
       <p>
-        <TS>Cuando pagas dentro de hetnacnc.com, el pago queda registrado y protegido. Si pagas a HETNA, HETNA lo guarda y lo libera al
-        taller cuando confirmas que te llegó bien; si pagas directo a la cuenta del taller conectada a HETNA, el dinero llega al taller
-        en el momento y aplican las reglas de la cláusula 6 de los Términos. Los talleres aliados fabrican, envían y resuelven las
-        devoluciones; HETNA intermedia, revisa la evidencia y, si no se ponen de acuerdo, decide. La factura (CFDI) no la emite HETNA:
-        la emite el taller que te vende o fabrica.</TS>{" "}
         <LocalizedClientLink href="/terminos-y-condiciones#t6"><TS>Pagos y protección</TS></LocalizedClientLink> ·{" "}
         <LocalizedClientLink href="/devoluciones"><TS>Política de devoluciones</TS></LocalizedClientLink>
       </p>

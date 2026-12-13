@@ -401,7 +401,7 @@ export const ProductDetailsHeader = ({
               esCreditos
                 ? { t: "Se acreditan al pagar", ok: true }
                 : universal.tipo === "digital"
-                ? { t: "Descarga al pagar, con tu cuenta gratis", ok: true }
+                ? { t: esGratis ? "Descarga gratis con tu cuenta gratis" : "Descarga al pagar, con tu cuenta gratis", ok: true }
                 : universal.tipo === "servicio"
                   ? { t: "Se entrega en línea", ok: true }
                   : !hayOferta

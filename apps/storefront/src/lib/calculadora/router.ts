@@ -318,7 +318,7 @@ export const calcRouter = (e: Entrada): Resultado => {
   const b2 = bloque(R, "Revisión de la máquina")
   b2.filas.push({ etiqueta: "Velocidad de corte", valor: `${fmt(vcReal)} m/min`, nota: (lentoPorMaquina || lentoPorSpindle) && vcReal < M.vc[0] * MF.vc ? `típico ${fmt(M.vc[0] * MF.vc)}–${fmt(M.vc[1] * MF.vc)} · más lento que lo típico, no es peligroso` : `típico ${fmt(M.vc[0] * MF.vc)}–${fmt(M.vc[1] * MF.vc)}`, medidor: { valor: vcReal, escalaMin: 0, escalaMax: M.vc[1] * MF.vc * 1.3, okMin: M.vc[0] * MF.vc, okMax: M.vc[1] * MF.vc } })
   b2.filas.push({ etiqueta: "Material removido", valor: `${fmt(mrr, 1)} cm³/min` })
-  b2.filas.push({ etiqueta: "Potencia de corte", valor: `${fmt(potW / 1000, 2)} kW`, nota: `${fmt((potW / potDisp) * 100)}% de los ${fmt(potDisp / 1000, 1)} kW disponibles a ${fmt(rpm)} RPM`, medidor: { valor: (potW / potDisp) * 100, escalaMin: 0, escalaMax: 100, okMin: 0, okMax: 80 } })
+  b2.filas.push({ etiqueta: "Potencia de corte", valor: potW < 1000 ? `${fmt(potW)} W` : `${fmt(potW / 1000, 2)} kW`, nota: `${fmt((potW / potDisp) * 100)}% de los ${potDisp < 1000 ? `${fmt(potDisp)} W` : `${fmt(potDisp / 1000, 1)} kW`} disponibles a ${fmt(rpm)} RPM`, medidor: { valor: (potW / potDisp) * 100, escalaMin: 0, escalaMax: 100, okMin: 0, okMax: 80 } })
   b2.filas.push({ etiqueta: "Par en el spindle", valor: `${fmt(par, 2)} N·m` })
   b2.filas.push({ etiqueta: "Fuerza de corte", valor: `${fmt(Ft)} N`, nota: "media tangencial" })
   b2.filas.push({ etiqueta: "Deflexión de la fresa", valor: `${fmt(defl, 3)} mm`, nota: `${fmt(L)} mm de voladizo, núcleo ≈ ${fmt(dCore, 1)} mm`, medidor: { valor: defl, escalaMin: 0, escalaMax: 0.08, okMin: 0, okMax: 0.05 } }) // ronda 11: hasta 0.05 mm es "aceptable" según el propio aviso
