@@ -779,3 +779,31 @@ export const pestanaDe = (slug: string) => PESTANA_DE_MODO[slug] || slug
 
 export const estudioDe = (slug: string): Estudio =>
   ESTUDIOS["3d"].herramientas.some((h) => h.slug === pestanaDe(slug)) ? "3d" : "2d"
+
+// ── Módulos del 2D Studio ──────────────────────────────────────────────────
+// En la computadora el 2D Studio se acomoda como un programa de dibujo:
+// arriba los módulos, abajo las pestañas del módulo y en la tercera fila las
+// variantes de la herramienta abierta. Cada pestaña sigue siendo la misma
+// dirección de siempre (no cambia nada para Google); sólo se agrupan.
+// En el celular siguen todas las pestañas en una tira, como antes.
+export const MODULOS_2D: { id: string; nombre: string; pestanas: string[] }[] = [
+  { id: "productos", nombre: "Productos", pestanas: ["caja-con-juntas", "plantillas-empaque", "despiece-muebles", "relojes"] },
+  { id: "letreros", nombre: "Letreros y gráficos", pestanas: ["letreros", "vectorizador", "celosias"] },
+  { id: "temporada", nombre: "Temporada y regalos", pestanas: ["adornos-apellido", "letreros-fiesta", "rompecabezas"] },
+  { id: "archivos", nombre: "Archivos y producción", pestanas: ["convertidor"] },
+]
+
+// Módulo de una herramienta (o de uno de sus modos); el primero si no está en ninguno
+export const moduloDe = (slug: string) => {
+  const p = pestanaDe(slug)
+  return MODULOS_2D.find((m) => m.pestanas.includes(p)) || MODULOS_2D[0]
+}
+
+// Herramientas (o pestañas) que abren con variantes a la vista (SelectorModos).
+// La barra les aparta la tercera fila desde el primer pintado para que no
+// brinque al cargar. Muebles desde imagen abre con una pantalla de inicio sin
+// variantes: sólo cuentan molduras y costillas.
+export const ABRE_CON_VARIANTES = new Set([
+  "adornos-apellido", "letreros-fiesta", "vectorizador", "letreros", "rompecabezas",
+  "convertidor", "celosias", "relojes", "llaveros", "molduras-tallados", "costillas-desde-imagen",
+])

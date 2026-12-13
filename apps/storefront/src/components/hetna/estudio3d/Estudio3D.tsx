@@ -703,7 +703,7 @@ export function Estudio3D({
   return (
     <div ref={marcoRef} className={`bg-[#0B1017] text-white ${llenar && !completa ? "lg:overflow-hidden" : "overflow-hidden"} grid lg:grid-cols-[280px_1fr] ${completa ? "h-screen rounded-none" : llenar ? "flex-1 min-h-[calc(100dvh-3.5rem)] rounded-none" : "rounded-[16px]"}`}>
       {/* ---- Panel de ajustes ---- */}
-      <aside className={`order-2 lg:order-none bg-[#121923] border-t lg:border-t-0 lg:border-b-0 lg:border-r border-[#1F2937] p-4 flex flex-col gap-5 lg:overflow-y-auto [&>*]:shrink-0 ${llenar ? "max-lg:[&_input]:scroll-mt-[calc(34vh+9rem)] max-lg:[&_select]:scroll-mt-[calc(34vh+9rem)] max-lg:[&_button]:scroll-mt-[calc(34vh+9rem)] " : ""}${llenar ? "lg:sticky lg:top-14 lg:max-h-[calc(100dvh-3.5rem)]" : "lg:max-h-[720px]"}`}>
+      <aside className={`order-2 lg:order-none bg-[#121923] border-t lg:border-t-0 lg:border-b-0 lg:border-r border-[#1F2937] p-4 flex flex-col gap-5 lg:overflow-y-auto [&>*]:shrink-0 ${llenar ? "max-lg:[&_input]:scroll-mt-[calc(34vh+9rem)] max-lg:[&_select]:scroll-mt-[calc(34vh+9rem)] max-lg:[&_button]:scroll-mt-[calc(34vh+9rem)] " : ""}${llenar ? "lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))]" : "lg:max-h-[720px]"}`}>
         <div className="flex items-center gap-2.5">
           <span className="w-9 h-9 rounded-[10px] bg-[#C2560A]/15 text-[#F28A3C] flex items-center justify-center" aria-hidden="true">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
