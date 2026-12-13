@@ -40,6 +40,23 @@ const DIRECCION: Record<Vista, THREE.Vector3> = {
   cama: new THREE.Vector3(0.55, 0.85, 1).normalize(),
 }
 
+// Cómo se pinta la pieza (cotizador: ver el modelo de varias formas)
+type Modo = "solido" | "alambre" | "rayos" | "caras"
+const MODOS: [Modo, string][] = [
+  ["solido", "Sólido"],
+  ["alambre", "Alambre"],
+  ["rayos", "Rayos X"],
+  ["caras", "Caras"],
+]
+function aplicarModo(mat: THREE.MeshStandardMaterial, modo: Modo) {
+  mat.wireframe = modo === "alambre"
+  mat.transparent = modo === "rayos"
+  mat.opacity = modo === "rayos" ? 0.32 : 1
+  mat.depthWrite = modo !== "rayos"
+  mat.flatShading = modo === "caras"
+  mat.needsUpdate = true
+}
+
 const mm = (n: number) => (n >= 100 ? Math.round(n) : Math.round(n * 10) / 10)
 
 type Visor = { scene: THREE.Scene; camera: THREE.PerspectiveCamera; controls: OrbitControls; redibujar: () => void }
@@ -72,6 +89,16 @@ export default function Malla3D({
   // la cama elegida es la misma en todos los visores (lib/hetna/cama-elegida)
   const elegida = useCamaElegida()
   const [info, setInfo] = useState<Info | null>(null)
+  const [modo, setModo] = useState<Modo>("solido")
+  const matRef = useRef<THREE.MeshStandardMaterial | null>(null)
+  const modoRef = useRef<Modo>("solido")
+  useEffect(() => {
+    modoRef.current = modo
+    if (matRef.current) {
+      aplicarModo(matRef.current, modo)
+      visorRef.current?.redibujar()
+    }
+  }, [modo])
   const claveColores = colores?.map((c) => `${c.triangulos}${c.hex}`).join(",") || ""
 
   // 1) el visor: una vez por montaje (o si la página cambia de oscuro a claro)
@@ -184,6 +211,8 @@ export default function Malla3D({
     const col = coloresPorVertice(colores, tris.length / 9)
     if (col) geo.setAttribute("color", new THREE.BufferAttribute(col, 3))
     const mat = new THREE.MeshStandardMaterial({ color: col ? 0xffffff : color, vertexColors: !!col, roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide })
+    aplicarModo(mat, modoRef.current)
+    matRef.current = mat
     const malla = new THREE.Mesh(geo, mat)
 
     // en coordenadas de máquina: la pieza centrada en su caja y apoyada en Z = 0 …
@@ -246,6 +275,7 @@ export default function Malla3D({
       }
       geo.dispose()
       mat.dispose()
+      if (matRef.current === mat) matRef.current = null
       verRef.current = () => {}
       v.redibujar()
     }
@@ -267,6 +297,13 @@ export default function Malla3D({
           <div className={`absolute top-12 right-2 z-10 flex gap-1 ${alto && alto < 320 ? "flex-row" : "flex-col"}`} role="group" aria-label={t("Vistas")}>
             {VISTAS.map(([v, nombre]) => (
               <button key={v} type="button" onClick={() => verRef.current(v)} className={`rounded-[7px] border px-2 py-1 text-[11.5px] font-semibold ${boton}`}>
+                <T>{nombre}</T>
+              </button>
+            ))}
+          </div>
+          <div className="absolute top-12 left-2 z-10 flex flex-wrap gap-1 max-w-[calc(100%-9rem)]" role="group" aria-label={t("Modo de vista")}>
+            {MODOS.map(([m, nombre]) => (
+              <button key={m} type="button" aria-pressed={modo === m} onClick={() => setModo(m)} className={`rounded-[7px] border px-2 py-1 text-[11.5px] font-semibold ${boton} ${modo === m ? "!border-[#C2560A] !text-[#C2560A]" : ""}`}>
                 <T>{nombre}</T>
               </button>
             ))}

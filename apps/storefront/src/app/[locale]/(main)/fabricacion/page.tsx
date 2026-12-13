@@ -264,9 +264,10 @@ export default async function FabricacionPage() {
           Cuéntanos qué necesitas, sube tu archivo y recibe cotizaciones.</TS>
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <a href="#solicitar" className={BTN}>
-            <TS>Solicitar cotización</TS>
-          </a>
+          {/* Cotización rápida en 3 pasos (dic 2026) */}
+          <LocalizedClientLink href={pedir()} className={BTN}>
+            <TS>Cotizar en 3 pasos</TS>
+          </LocalizedClientLink>
           <a href="#capacidades" className="inline-flex items-center rounded-xl border border-white/40 px-6 py-3 font-semibold text-white hover:bg-white/10">
             <TS>Ver capacidades</TS>
           </a>
@@ -722,6 +723,9 @@ export default async function FabricacionPage() {
             <TS>Es gratis y sin compromiso. Con estos datos los talleres te pueden dar un precio real desde la primera respuesta.</TS>
           </p>
         </div>
+        <LocalizedClientLink href={pedir()} className="mb-4 flex min-h-[48px] items-center justify-center rounded-xl bg-[#C2560A] px-5 text-center font-bold text-white hover:bg-[#A2470B]">
+          <TS>¿Lo quieres más rápido? Cotiza en 3 pasos con precio estimado →</TS>
+        </LocalizedClientLink>
         <FormSolicitudTaller />
         <p className="mt-4 text-center text-sm text-white/70">
           <TS>¿Prefieres hablar primero?</TS><TS>{" "}</TS>
