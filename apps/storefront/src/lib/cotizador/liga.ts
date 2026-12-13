@@ -1,6 +1,8 @@
 // Liga pública de una cotización del Cotizador (hetnacnc.com/c/<token>),
 // contra /api/cotizacion-liga/<token> del backend (lib/cotizacion-liga.ts).
 
+import type { VistaAjustable } from "@/lib/hetna/cotizacion-ajustable"
+
 const MEDUSA_BACKEND_URL = process.env.MEDUSA_BACKEND_URL || "http://localhost:9000"
 
 export type CotizacionPublica = {
@@ -11,7 +13,7 @@ export type CotizacionPublica = {
   vigencia_dias: number | null
   taller: { nombre: string; telefono: string | null; correo: string | null; logo: string | null; sitio: string | null; direccion: string | null; ref?: string | null }
   cliente: { nombre: string; empresa: string | null } | null
-  items: { nombre: string; sku: string | null; cantidad: number; precio: number; descuento_pct: number; subtotal: number; notas: string | null }[]
+  items: { nombre: string; sku: string | null; cantidad: number; precio: number; descuento_pct: number; subtotal: number; notas: string | null; descripcion?: string | null }[]
   subtotal: number
   descuento_pct: number
   descuento_fijo: number
@@ -51,6 +53,8 @@ export type CotizacionPublica = {
     fotos: { url: string; etapa: string | null; fecha: string }[]
     envio: { paqueteria: string | null; guia: string; rastreo: string | null } | null
   } | null
+  /** El taller la hizo ajustable: el cliente cambia opciones y la manda aprobada */
+  ajustable?: VistaAjustable | null
 }
 
 export async function leerCotizacionPublica(token: string): Promise<CotizacionPublica | null> {
