@@ -27,6 +27,8 @@ export type DatosFactura = { quiere: boolean; rfc: string; razon_social: string;
 
 export type VistaAjustable = {
   version: number
+  /** Ya mandó al menos una versión ajustada */
+  ajustada?: boolean
   editable: boolean
   opciones: Opciones
   seleccion: Seleccion

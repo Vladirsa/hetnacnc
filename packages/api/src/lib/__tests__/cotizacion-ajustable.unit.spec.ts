@@ -84,3 +84,15 @@ it("no pisa una versión más nueva ni acepta anticipos bajo el mínimo", async 
   await expect(ajustar("tok", { version: 1, nombre: "Ana", seleccion: {}, anticipo: 10 })).rejects.toThrow(/mínimo/)
   expect(llamadas.some((l) => l.init?.method === "PATCH")).toBe(false)
 })
+
+it("si el taller rehízo las partidas, ya no deja ajustar con opciones viejas", async () => {
+  const llamadas = preparar()
+  supaMock.mockImplementation(async (ruta: string, init?: any) => {
+    llamadas.push({ ruta, init })
+    if (ruta.startsWith("/rest/v1/cotizacion_ajustes?cotizacion_id=eq.") && !init) return [{ opciones: OPCIONES, version: 1, seleccion: null }]
+    if (ruta.startsWith("/rest/v1/cotizacion_items?cotizacion_id=eq.") && !init) return [{ id: "nuevo", sku: null, subtotal: 3000 }]
+    return null
+  })
+  await expect(ajustar("tok", { version: 1, nombre: "Ana", seleccion: {} })).rejects.toMatchObject({ status: 409 })
+  expect(llamadas.some((l) => l.init?.method === "PATCH")).toBe(false)
+})
