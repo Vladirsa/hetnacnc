@@ -2,13 +2,18 @@
 
 // Barra de arriba de los estudios de pantalla completa: cambia entre 3D y 2D
 // y entre las herramientas del estudio, sin el encabezado ni el pie del sitio.
+//
+// En la computadora el 2D Studio va en tres filas, como un programa de dibujo:
+// 1) los módulos, 2) las pestañas del módulo y 3) las variantes de la
+// herramienta abierta (SelectorModos las manda a #fila-modos). En el celular
+// queda como antes: una tira con todas las pestañas.
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect } from "react"
 import { useParams, usePathname } from "next/navigation"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { BotonTema } from "./BotonTema"
-import { ESCANEAR, ESTUDIOS, estudioDe, pestanaDe, type Estudio } from "@/lib/hetna/disenar"
+import { ESCANEAR, ESTUDIOS, MODULOS_2D, estudioDe, moduloDe, pestanaDe, type Estudio } from "@/lib/hetna/disenar"
 
 // Con qué herramienta abre cada estudio desde el botón 3D/2D. No la primera
 // pestaña: en temporada es la de Navidad y "2D Studio" abría Adornos navideños
@@ -23,6 +28,7 @@ export function BarraEstudio() {
   const herramienta = String(params?.herramienta || "")
   const actual = /\/disenar\/cajas(\/|$)/.test(ruta) ? "caja-con-juntas" : pestanaDe(herramienta)
   const estudio: Estudio = estudioDe(actual)
+  const modulo = moduloDe(actual)
   // En el celular las pestañas se desplazan de lado: deja a la vista la activa.
   // Sólo desplaza la tira de pestañas de lado (scrollIntoView podía mover la página).
   useEffect(() => {
@@ -64,9 +70,32 @@ export function BarraEstudio() {
           ))}
         </nav>
 
-        <nav aria-label="Herramientas" className="hidden min-w-0 flex-1 lg:block">
-          <Pestanas estudio={estudio} actual={actual} />
-        </nav>
+        {estudio === "2d" ? (
+          <nav aria-label="Módulos" className="hidden min-w-0 flex-1 lg:block">
+            <ul className="m-0 flex list-none gap-1 p-0">
+              {MODULOS_2D.map((m) => {
+                const es = m.id === modulo.id
+                return (
+                  <li key={m.id} className="shrink-0">
+                    <LocalizedClientLink
+                      href={`/disenar/${m.pestanas[0]}`}
+                      aria-current={es ? "true" : undefined}
+                      className={`block whitespace-nowrap rounded-[8px] px-3 py-1.5 text-[13px] font-bold transition ${
+                        es ? "bg-white/10 text-white" : "text-white/65 hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      <T>{m.nombre}</T>
+                    </LocalizedClientLink>
+                  </li>
+                )
+              })}
+            </ul>
+          </nav>
+        ) : (
+          <nav aria-label="Herramientas" className="hidden min-w-0 flex-1 lg:block">
+            <Pestanas estudio={estudio} actual={actual} />
+          </nav>
+        )}
 
         <div className="ml-auto flex shrink-0 items-center gap-0.5 text-[13px] font-semibold sm:gap-1">
           <LocalizedClientLink href="/disenar" className="hidden rounded-[8px] px-2.5 py-1.5 text-white/65 hover:bg-white/10 hover:text-white sm:block">
@@ -81,14 +110,23 @@ export function BarraEstudio() {
       <nav aria-label="Herramientas" className="border-t border-white/5 px-3 pb-2 pt-1 lg:hidden">
         <Pestanas estudio={estudio} actual={actual} />
       </nav>
+      {estudio === "2d" && (
+        <nav aria-label="Herramientas del módulo" className="hidden border-t border-white/5 px-4 py-1.5 lg:block">
+          <Pestanas estudio={estudio} actual={actual} slugs={modulo.pestanas} />
+        </nav>
+      )}
+      {/* Variantes de la herramienta abierta (las pone SelectorModos); vacía, no se ve */}
+      <div id="fila-modos" className="hidden border-t border-white/5 bg-white/[0.03] px-4 py-1.5 lg:[&:not(:empty)]:block" />
     </header>
   )
 }
 
-function Pestanas({ estudio, actual }: { estudio: Estudio; actual: string }) {
+function Pestanas({ estudio, actual, slugs }: { estudio: Estudio; actual: string; slugs?: string[] }) {
+  const lista = ESTUDIOS[estudio].herramientas
+  const pestanas = slugs ? slugs.map((s) => lista.find((h) => h.slug === s)!).filter(Boolean) : lista
   return (
     <ul data-pestanas className="m-0 flex list-none gap-1 overflow-x-auto p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {ESTUDIOS[estudio].herramientas.map((h) => {
+      {pestanas.map((h) => {
         const es = h.slug === actual
         return (
           <li key={h.slug} className="shrink-0">
@@ -96,7 +134,11 @@ function Pestanas({ estudio, actual }: { estudio: Estudio; actual: string }) {
               href={`/disenar/${h.slug}`}
               aria-current={es ? "page" : undefined}
               className={`block whitespace-nowrap rounded-[8px] px-3 py-1.5 text-[13px] font-semibold transition ${
-                es ? "bg-white text-[#0D1015]" : "text-white/65 hover:bg-white/10 hover:text-white"
+                es
+                  ? slugs
+                    ? "bg-white/10 text-white shadow-[inset_0_-2px_0_#F07A1A]" // fila 2: se distingue también con fondo blanco
+                    : "bg-white text-[#0D1015]"
+                  : "text-white/65 hover:bg-white/10 hover:text-white"
               }`}
             >
               <T>{h.corto}</T>
