@@ -86,7 +86,7 @@ const ParaEmpresas = () => (
   </div>
 )
 
-// Ayuda y pedidos: siempre a la vista (sin acordeón), al final del menú
+// Ayuda y pedidos: siempre a la vista (sin acordeón), justo bajo los accesos rápidos
 const Ayuda = () => (
   <div className="border-b border-[#E7E4DC] px-4 py-4">
     <p className="m-0 mb-2 text-[15px] font-bold text-[#142033]"><T>Ayuda y pedidos</T></p>
@@ -175,6 +175,8 @@ const Ligero = () => (
         </LocalizedClientLink>
       ))}
     </div>
+    {/* Ronda 20 (marisol): Ayuda quedaba al fondo del menú */}
+    <Ayuda />
     <LocalizedClientLink href="/tienda" className={ENLACE_SIMPLE}><T>Tienda</T></LocalizedClientLink>
     <LocalizedClientLink href="/maquinas" className={ENLACE_SIMPLE}><T>Máquinas CNC</T></LocalizedClientLink>
     <LocalizedClientLink href="/fabricacion" className={ENLACE_SIMPLE}><T>Fabricación</T></LocalizedClientLink>
@@ -183,7 +185,6 @@ const Ligero = () => (
     <LocalizedClientLink href="/foro-cnc" className={ENLACE_SIMPLE}><T>Foro CNC</T></LocalizedClientLink>
     <LocalizedClientLink href="/servicios/aprendizaje-cnc" className={ENLACE_SIMPLE}><T>Academia</T></LocalizedClientLink>
     <ParaEmpresas />
-    <Ayuda />
     <MasSecciones />
   </div>
 )
@@ -199,6 +200,8 @@ const Contenido = ({ arbol, herramientas }: { arbol: NodoMenu[]; herramientas: H
         </LocalizedClientLink>
       ))}
     </div>
+    {/* Ronda 20 (marisol): Ayuda quedaba al fondo del menú */}
+    <Ayuda />
 
     {arbol.length ? (
       <details>
@@ -283,7 +286,6 @@ const Contenido = ({ arbol, herramientas }: { arbol: NodoMenu[]; herramientas: H
       <T>Máquinas CNC</T>
     </LocalizedClientLink>
     <ParaEmpresas />
-    <Ayuda />
     <MasSecciones />
     {/* La app Cotizador es para talleres: antes estaba en la barra de abajo y los
         compradores caían en su login. Ahora vive aquí, junto a vender. */}

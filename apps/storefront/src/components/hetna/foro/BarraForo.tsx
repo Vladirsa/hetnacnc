@@ -65,7 +65,7 @@ export function BarraForo() {
   }, [])
 
   return (
-    <div ref={barra} className="sticky top-0 z-40 border-b border-[#E7E4DC] bg-white/95 backdrop-blur">
+    <div ref={barra} className="sticky top-0 z-40 border-b border-[#E7E4DC] bg-white">
       <nav aria-label="Foro CNC" className="mx-auto flex max-w-[1180px] items-center gap-2 px-4">
         <ul className="m-0 flex min-w-0 flex-1 list-none gap-1 overflow-x-auto p-0 [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_85%,transparent)] sm:[mask-image:none]">
           {LIGAS.map(([href, nombre, corto]) => (

@@ -86,13 +86,13 @@ export default async function TrabajosPage({
           >
             <TS>Publicar mi trabajo gratis</TS>
           </LocalizedClientLink>
-          {/* El panel del taller no vive bajo /mx: va sin LocalizedClientLink. */}
-          <a
-            href="/seller/solicitudes"
+          {/* Ronda 20 (gaby): el panel pedía login en blanco; primero se explica */}
+          <LocalizedClientLink
+            href="/trabajos/soy-taller"
             className="rounded-xl border border-white/40 px-6 py-3 font-semibold text-white hover:bg-white/10"
           >
             <TS>Soy taller: quiero cotizar</TS>
-          </a>
+          </LocalizedClientLink>
         </div>
       </header>
 
@@ -182,6 +182,15 @@ export default async function TrabajosPage({
           >
             <TS>Publicar mi trabajo</TS>
           </LocalizedClientLink>
+          {/* Ronda 20 (gaby): había trabajos cerrados pero nada llevaba a ellos */}
+          {situacion !== "todas" && (
+            <LocalizedClientLink
+              href={`/trabajos?situacion=todas${q ? `&q=${encodeURIComponent(q)}` : ""}#resultados`}
+              className="ml-3 mt-4 inline-block rounded-xl border border-[#D9D5C9] px-6 py-3 font-semibold text-[#142033]"
+            >
+              <TS>Ver trabajos cerrados</TS>
+            </LocalizedClientLink>
+          )}
         </div>
       )}
     </main>

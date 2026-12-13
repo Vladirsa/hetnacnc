@@ -38,8 +38,23 @@ const datos = (en: boolean): Datos => ({
 })
 
 function Tabla({ cab, filas }: { cab: string[]; filas: string[][] }) {
+  // Ronda 20 (elena): en el celular la tabla se cortaba a la derecha; ahí
+  // se muestra como tarjetas apiladas.
   return (
-    <div className="not-prose my-4 overflow-x-auto rounded-xl border border-[#E7E4DC]">
+    <>
+    <div className="not-prose my-4 flex flex-col gap-3 md:hidden">
+      {filas.map((f) => (
+        <dl key={f[0]} className="m-0 rounded-xl border border-[#E7E4DC] p-3 text-sm">
+          {f.map((c, i) => (
+            <div key={i} className={i ? "mt-2" : ""}>
+              <dt className="text-[12px] font-semibold uppercase text-[#6B675C]"><TS>{cab[i]}</TS></dt>
+              <dd className={`m-0 ${i === 0 ? "font-medium text-[#142033]" : "text-[#40403A]"}`}><TS>{c}</TS></dd>
+            </div>
+          ))}
+        </dl>
+      ))}
+    </div>
+    <div className="not-prose my-4 hidden overflow-x-auto rounded-xl border border-[#E7E4DC] md:block">
       <table className="w-full min-w-[560px] text-left text-sm">
         <thead className="bg-[#F3F1EA] text-[#142033]">
           <tr>
@@ -59,6 +74,7 @@ function Tabla({ cab, filas }: { cab: string[]; filas: string[][] }) {
         </tbody>
       </table>
     </div>
+    </>
   )
 }
 

@@ -1,5 +1,7 @@
 "use client"
 
+import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
+
 // Catálogo de la Academia: buscador y filtros en el navegador (los cursos ya
 // vienen en la página, así que filtrar es instantáneo).
 import { T } from "@/components/hetna/i18n/Idioma"
@@ -93,6 +95,15 @@ export function CatalogoCursos({ cursos }: { cursos: Course[] }) {
       ) : (
         <div className="bg-white border border-dashed border-[#D9D5CA] rounded-[14px] p-8 text-center text-[14.5px] text-[#6B6A63]">
           <T>No hay cursos con esos filtros todavía.</T>
+          {/* Ronda 20 (paola): sin resultados no había siguiente paso */}
+          <p className="mt-3 flex flex-wrap justify-center gap-3">
+            <LocalizedClientLink href="/servicios/aprendizaje-cnc#biblioteca" className="inline-flex min-h-[44px] items-center rounded-full border border-[#D9D5CA] px-4 font-semibold text-[#142033]">
+              <T>Ver la Biblioteca gratis</T>
+            </LocalizedClientLink>
+            <LocalizedClientLink href="/foro-cnc" className="inline-flex min-h-[44px] items-center rounded-full border border-[#D9D5CA] px-4 font-semibold text-[#142033]">
+              <T>Preguntar en el Foro CNC</T>
+            </LocalizedClientLink>
+          </p>
         </div>
       )}
     </div>

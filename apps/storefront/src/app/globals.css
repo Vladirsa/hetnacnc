@@ -354,3 +354,36 @@ body {
     min-height: 44px;
   }
 }
+
+/* Ronda 20: pestañas que se deslizan en el celular — difuminado a la derecha
+   para que se note que hay más. */
+@media (max-width: 639px) {
+  .pestanas-desliza {
+    -webkit-mask-image: linear-gradient(to right, #000 85%, transparent);
+    mask-image: linear-gradient(to right, #000 85%, transparent);
+  }
+}
+
+/* Ronda 20 (raul, elena, marisol): migas y enlaces de contacto con área
+   táctil de 44 px en pantallas táctiles. */
+@media (pointer: coarse) {
+  nav[aria-label="Breadcrumb"] a,
+  nav[aria-label="breadcrumb"] a,
+  nav[aria-label="Migas de pan"] a,
+  nav[aria-label="Migas"] a,
+  .contacto-toque a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+/* Ronda 20 (sam): botones fijos abajo (CAM 2D «Calcular trayectoria») tapaban
+   el último campo; al enfocarlo, el navegador lo deja por encima. */
+@media (max-width: 1023px) {
+  input,
+  select,
+  textarea {
+    scroll-margin-bottom: 96px;
+  }
+}

@@ -139,7 +139,8 @@ export const HetnaHeader = async ({ locale }: { locale: string }) => {
         <div className="hidden md:flex shrink-0">
           <EnvioA user={user} />
         </div>
-        <div className="hidden md:block flex-1 max-w-[760px]">
+        {/* Ronda 20 (carmen): en tablet el buscador quedaba en «Bu» */}
+        <div className="hidden md:block min-w-[150px] flex-1 max-w-[760px]">
           <Suspense fallback={null}>
             <NavbarSearch />
           </Suspense>
