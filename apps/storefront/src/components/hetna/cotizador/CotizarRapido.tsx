@@ -12,10 +12,10 @@ import dynamic from "next/dynamic"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { type GeoCad, leerArchivoCad } from "@/lib/cotizador/archivo-cad"
-import { estimar, materialesPara, piezaDeGeo, type TipoMaquina } from "@/lib/cotizador/estimador"
+import { estimar, piezaDeGeo } from "@/lib/cotizador/estimador"
 import { useConfigPrecios } from "@/lib/cotizador/config-precios"
 import { LEYENDA_REFERENCIA } from "@/lib/cotizador/referencias-dueno"
-import { CANTIDADES, PLAZOS, type Plazo, type TallerRapido, opcionesTalleres, revisarArchivo, textoSolicitud } from "@/lib/cotizador/rapido"
+import { CANTIDADES, PLAZOS, NOMBRE_MATERIAL, type MaterialRapido, type Plazo, type TallerRapido, materialesRapido, opcionesTalleres, referenciaMaterial, revisarArchivo, textoSolicitud } from "@/lib/cotizador/rapido"
 import { pesos } from "@/lib/hetna/estimado"
 import { enviarSolicitudTaller } from "@/lib/cotizar/solicitud-taller"
 import { subirArchivo } from "@/lib/subir-archivo"
@@ -44,6 +44,7 @@ export function CotizarRapido({ talleres, necesidad, servicio }: { talleres: Tal
   const [descripcion, setDescripcion] = useState(necesidad ? `${necesidad}: ` : "")
   const [cantidad, setCantidad] = useState<number>(1)
   const [plazo, setPlazo] = useState<Plazo>("Este mes")
+  const [material, setMaterial] = useState<MaterialRapido>("no_se")
   const [elegido, setElegido] = useState<string | null>(null)
   const [email, setEmail] = useState("")
   const [whatsapp, setWhatsapp] = useState("")
@@ -75,18 +76,25 @@ export function CotizarRapido({ talleres, necesidad, servicio }: { talleres: Tal
   // Estimado de referencia de HETNA (sólo con pieza medida): mismo estimador del cotizador
   const referencia = useMemo(() => {
     if (!geo) return null
-    const serv: TipoMaquina = geo.tipo === "3d" ? "impresora_3d" : "router"
-    const material = materialesPara(serv)[0]
-    if (!material) return null
-    const e = estimar({ servicio: serv, pieza: piezaDeGeo(geo, archivo?.name || "Pieza"), material, cantidad, cfg })
+    const ref = referenciaMaterial(material, geo.tipo === "3d")
+    if (!ref) return null
+    const e = estimar({ servicio: ref.servicio, pieza: piezaDeGeo(geo, archivo?.name || "Pieza"), material: ref.material, cantidad, cfg })
     return e.ok ? e.total : null
-  }, [geo, cantidad, cfg, archivo])
+  }, [geo, cantidad, cfg, archivo, material])
 
-  const opciones = useMemo(() => opcionesTalleres(talleres, geo, cantidad, referencia), [talleres, geo, cantidad, referencia])
+  const es3D = geo?.tipo === "3d"
+  const opcionesMaterial = materialesRapido(es3D)
+  useEffect(() => {
+    if (!opcionesMaterial.includes(material)) setMaterial("no_se")
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [es3D])
+  const refMaterial = material !== "no_se" && geo ? referenciaMaterial(material, es3D) : null
+
+  const opciones = useMemo(() => opcionesTalleres(talleres, geo, cantidad, referencia, undefined, material), [talleres, geo, cantidad, referencia, material])
   const revision = useMemo(() => (geo ? revisarArchivo(geo) : []), [geo])
   const medidas = geo ? resumenGeo(geo) : ""
   const listo = Boolean(archivo || descripcion.trim().length >= 8)
-  const texto = textoSolicitud({ descripcion, cantidad, plazo, medidas, archivo: archivo?.name })
+  const texto = textoSolicitud({ descripcion, cantidad, plazo, medidas, archivo: archivo?.name, material })
 
   useEffect(() => {
     if (estado === "error") setEstado("listo")
@@ -116,6 +124,7 @@ export function CotizarRapido({ talleres, necesidad, servicio }: { talleres: Tal
         whatsapp: whatsapp.trim() || undefined,
         cantidad: String(cantidad),
         fecha: plazo,
+        material: material !== "no_se" ? NOMBRE_MATERIAL[material] : undefined,
         tiene_archivo: archivo ? "si" : "no",
         archivos: subido ? [subido] : undefined,
         medidas_archivo: archivo && medidas ? `${archivo.name}: ${medidas}`.slice(0, 400) : undefined,
@@ -211,7 +220,7 @@ export function CotizarRapido({ talleres, necesidad, servicio }: { talleres: Tal
       <div className="rounded-[22px] border border-[#E7E4DC] bg-white p-5">
         <div className="flex items-baseline gap-3">
           <span className={NUM}>02</span>
-          <h2 className="text-[19px] font-bold text-[#142033]"><T>¿Cuántas y para cuándo?</T></h2>
+          <h2 className="text-[19px] font-bold text-[#142033]"><T>¿Cuántas, de qué y para cuándo?</T></h2>
         </div>
         <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={t("Cantidad")}>
           {CANTIDADES.map((n) => (
@@ -220,6 +229,18 @@ export function CotizarRapido({ talleres, necesidad, servicio }: { talleres: Tal
             </button>
           ))}
         </div>
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={t("Material")}>
+          {opcionesMaterial.map((m) => (
+            <button key={m} type="button" aria-pressed={material === m} className={chip(material === m)} onClick={() => setMaterial(m)}>
+              <T>{NOMBRE_MATERIAL[m]}</T>
+            </button>
+          ))}
+        </div>
+        {refMaterial && refMaterial.material.espesor > 0 && (
+          <p className="mt-2 text-[13px] text-[#6B675C]">
+            <T>Calculamos con</T> {refMaterial.material.nombre} <T>(el más común); el taller confirma el espesor.</T>
+          </p>
+        )}
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={t("Plazo")}>
           {PLAZOS.map((p) => (
             <button key={p} type="button" aria-pressed={plazo === p} className={chip(plazo === p)} onClick={() => setPlazo(p)}>
@@ -311,7 +332,7 @@ export function CotizarRapido({ talleres, necesidad, servicio }: { talleres: Tal
         </label>
         {tecnico && (
           <div className="mt-4">
-            <FormSolicitudTaller servicioInicial={servicio} necesidadInicial={necesidad} descripcionInicial={texto} />
+            <FormSolicitudTaller servicioInicial={servicio} necesidadInicial={necesidad} descripcionInicial={texto} materialInicial={material !== "no_se" ? NOMBRE_MATERIAL[material] : undefined} />
           </div>
         )}
       </div>
