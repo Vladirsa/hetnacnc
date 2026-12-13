@@ -19,16 +19,16 @@ export default function Terminos() {
       <nav id="contenido" aria-label="Contenido" className="not-prose my-6 scroll-mt-24 rounded-xl border border-[#E7E4DC] bg-white p-4">
         <p className="mb-2 text-sm font-bold text-[#142033]"><TS>Contenido</TS></p>
         <ol className="grid gap-1 text-sm sm:grid-cols-2">
-          <li><a href="#t1" className="text-[#B34D07] hover:underline"><TS>1. Quiénes somos</TS></a></li>
-          <li><a href="#t2" className="text-[#B34D07] hover:underline"><TS>2. Cuentas</TS></a></li>
-          <li><a href="#t3" className="text-[#B34D07] hover:underline"><TS>3. Compras</TS></a></li>
-          <li><a href="#t4" className="text-[#B34D07] hover:underline"><TS>4. Cotizaciones y trabajos a la medida</TS></a></li>
-          <li><a href="#t5" className="text-[#B34D07] hover:underline"><TS>5. Vendedores y talleres</TS></a></li>
-          <li><a href="#t6" className="text-[#B34D07] hover:underline"><TS>6. Pagos y protección</TS></a></li>
-          <li><a href="#t7" className="text-[#B34D07] hover:underline"><TS>7. Envíos</TS></a></li>
-          <li><a href="#t8" className="text-[#B34D07] hover:underline"><TS>8. Propiedad intelectual</TS></a></li>
-          <li><a href="#t9" className="text-[#B34D07] hover:underline"><TS>9. Limitación de responsabilidad</TS></a></li>
-          <li><a href="#t10" className="text-[#B34D07] hover:underline"><TS>10. Contacto y cambios</TS></a></li>
+          <li><a href="#t1" className="block min-h-[44px] py-2.5 text-[#B34D07] hover:underline"><TS>1. Quiénes somos</TS></a></li>
+          <li><a href="#t2" className="block min-h-[44px] py-2.5 text-[#B34D07] hover:underline"><TS>2. Cuentas</TS></a></li>
+          <li><a href="#t3" className="block min-h-[44px] py-2.5 text-[#B34D07] hover:underline"><TS>3. Compras</TS></a></li>
+          <li><a href="#t4" className="block min-h-[44px] py-2.5 text-[#B34D07] hover:underline"><TS>4. Cotizaciones y trabajos a la medida</TS></a></li>
+          <li><a href="#t5" className="block min-h-[44px] py-2.5 text-[#B34D07] hover:underline"><TS>5. Vendedores y talleres</TS></a></li>
+          <li><a href="#t6" className="block min-h-[44px] py-2.5 text-[#B34D07] hover:underline"><TS>6. Pagos y protección</TS></a></li>
+          <li><a href="#t7" className="block min-h-[44px] py-2.5 text-[#B34D07] hover:underline"><TS>7. Envíos</TS></a></li>
+          <li><a href="#t8" className="block min-h-[44px] py-2.5 text-[#B34D07] hover:underline"><TS>8. Propiedad intelectual</TS></a></li>
+          <li><a href="#t9" className="block min-h-[44px] py-2.5 text-[#B34D07] hover:underline"><TS>9. Limitación de responsabilidad</TS></a></li>
+          <li><a href="#t10" className="block min-h-[44px] py-2.5 text-[#B34D07] hover:underline"><TS>10. Contacto y cambios</TS></a></li>
         </ol>
       </nav>
       <h2 id="t1" className="scroll-mt-24"><TS>1. Quiénes somos</TS></h2>
@@ -162,6 +162,10 @@ export default function Terminos() {
       <p>
         <TS>Los envíos se realizan con Envíos HETNA mediante paqueterías externas. Los tiempos son estimados y pueden variar por
         causas ajenas a HETNA.</TS>
+      </p>
+      <p>
+        <TS>Costos, plazos y cobertura de envío:</TS><TS>{" "}</TS>
+        <LocalizedClientLink href="/servicios/envios-hetna"><TS>Envíos HETNA</TS></LocalizedClientLink><TS>.</TS>
       </p>
 
       <VolverIndice />

@@ -23,9 +23,9 @@ export type Licencia = {
 export const REGLAS_COMUNES = [
   "No se permite revender, compartir, publicar ni distribuir el archivo, ni versiones modificadas como archivo.",
   "Las piezas físicas que fabriques puedes conservarlas o entregarlas según la licencia, sin límite de tiempo.",
-  "Válida en cualquier país y sin fecha de vencimiento para el comprador.",
+  "Válida en cualquier país y sin fecha de vencimiento para quien obtiene el diseño, comprado o gratis.",
   "Si modificas el diseño, el archivo modificado sigue sujeto a la misma licencia.",
-  "La licencia es del comprador: no se transfiere a otra persona o empresa.",
+  "La licencia es de quien obtiene el diseño: no se transfiere a otra persona o empresa.",
 ]
 
 export const LICENCIAS: Record<ClaveLicencia, Licencia> = {
