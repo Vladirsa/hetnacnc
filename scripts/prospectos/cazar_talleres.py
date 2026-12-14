@@ -38,7 +38,7 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from buscar_prospectos import DATOS, buscar_web, dominio_de  # noqa: E402
+from buscar_prospectos import AVISOS, DATOS, buscar_web, dominio_de  # noqa: E402
 from cazar_solicitudes import CORREO_GRATIS, OFRECEN, correo_valido, es_de_mexico, preguntar_ia, texto_de  # noqa: E402
 
 VISTAS = DATOS / "talleres_vistos.txt"
@@ -228,7 +228,7 @@ def cazar(n: int, probar: bool) -> list[dict]:
 
 
 def enviar(url: str, lista: list[dict]) -> None:
-    req = urllib.request.Request(url, data=json.dumps({"talleres": lista}).encode(),
+    req = urllib.request.Request(url, data=json.dumps({"talleres": lista, "avisos": AVISOS}).encode(),
                                  headers={"Content-Type": "application/json", "User-Agent": "cazador-talleres-hetna"})
     with urllib.request.urlopen(req, timeout=60) as r:
         print(f"n8n respondió {r.status}")

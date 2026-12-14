@@ -10,8 +10,10 @@ const esc = (s, tope) => String(s == null ? '' : s).slice(0, tope || 300).split(
 const num = (x) => Math.max(0, Math.min(5, Math.round(Number(x) || 0)));
 const liga = (u) => (/^https?:[/][/]/i.test(String(u || '')) ? esc(u, 500) : '');
 const SENAL = { demanda: '📣 Contrata vendedor', dolor: '😓 Busca clientes', parche: '📢 Anuncia su servicio', cambio: '🔁 Busca otra plataforma', momento: '🚀 Está creciendo' };
+// Avisos de la corrida (buscador sin pago, buscadores caídos): se ven aunque no haya resultados.
+const avisos = (body.avisos || []).slice(0, 5).map((t) => '⚠️ ' + String(t).slice(0, 300).split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;')).join(NL);
 if (!lista.length) {
-  return [{ json: { texto: '🏭 <b>Cazador de talleres</b>' + NL + 'Hoy no encontré talleres con señales claras. Mañana vuelvo a buscar.' } }];
+  return [{ json: { texto: '🏭 <b>Cazador de talleres</b>' + NL + (avisos ? avisos + NL + 'Por eso hoy no pude buscar: arréglalo y vuelvo a intentar en la siguiente corrida.' : 'Hoy no encontré talleres con señales claras. Mañana vuelvo a buscar.') } }];
 }
 const aCampana = lista.filter((d) => d.correo_de_empresa).length;
 const bloques = lista.map((d, i) => {

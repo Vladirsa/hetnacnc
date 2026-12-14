@@ -20,8 +20,10 @@ const liga = (d) => {
   ].filter((p) => p[1]).map((p) => p[0] + '=' + encodeURIComponent(String(p[1]).slice(0, 200)));
   return 'https://hetnacnc.com/mx/cotizar?' + q.join('&');
 };
+// Avisos de la corrida (buscador sin pago, buscadores caídos): se ven aunque no haya resultados.
+const avisos = (body.avisos || []).slice(0, 5).map((t) => '⚠️ ' + String(t).slice(0, 300).split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;')).join(NL);
 if (!lista.length) {
-  return [{ json: { texto: '🎯 <b>Cazador de solicitudes</b>' + NL + 'Hoy no encontré solicitudes nuevas de clientes. Mañana vuelvo a buscar.' } }];
+  return [{ json: { texto: '🎯 <b>Cazador de solicitudes</b>' + NL + (avisos ? avisos + NL + 'Por eso hoy no pude buscar: arréglalo y vuelvo a intentar en la siguiente corrida.' : 'Hoy no encontré solicitudes nuevas de clientes. Mañana vuelvo a buscar.') } }];
 }
 const empresas = lista.filter((d) => d.correo_de_empresa).length;
 const bloques = lista.map((d, i) => {
