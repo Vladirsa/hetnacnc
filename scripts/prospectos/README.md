@@ -127,8 +127,10 @@ Para no quedarse sin créditos a medio mes, se cuentan las búsquedas en
 `datos/tavily_uso.json`. Los cazadores (solicitudes y talleres) pueden usar hasta
 `TAVILY_TOPE_MES` (950 por defecto). El scraper nocturno y los precios sólo pueden usar
 hasta `TAVILY_TOPE_BAJA` (450 por defecto), para que siempre quede cupo para los
-cazadores. Si se llega al tope, o Tavily responde 401, 432 o 433, se apaga en esa corrida
-y el aviso llega a Telegram.
+cazadores (los cazadores ponen solos `TAVILY_PRIORIDAD=alta`; no la pongas en `.env`).
+Si se llega al tope, Tavily responde 401, 432 o 433, o no contesta en 3 búsquedas
+seguidas, se deja de usar en esa corrida. En los cazadores el aviso llega a Telegram; en
+la búsqueda nocturna y los precios sólo queda en su log.
 
 **Que corra sola:** revisa con `crontab -l | grep prospectos`. Si no sale nada, instálala:
 `( crontab -l 2>/dev/null; echo "30 2 * * * $HOME/hetnacnc/scripts/prospectos/correr_diario.sh" ) | crontab -`
