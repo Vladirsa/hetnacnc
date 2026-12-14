@@ -1,12 +1,14 @@
 // @ts-nocheck
 // Videos EXPLICATIVOS de HETNA (estilo motion graphics, 65 a 80 s, 9:16) para
 // YouTube, TikTok, Instagram y Facebook. Sin IA de video: se dibujan con las
-// plantillas de HETNA, así que cuestan sólo la voz (~0.15 USD por video).
+// plantillas de HETNA, así que cuestan sólo la voz (~0.15 USD por video con MiniMax; con ElevenLabs,
+// según tu plan de ElevenLabs).
 //
 //   1. Guionista — Claude escribe escenas TIPADAS (portada, lista, dibujo,
 //      comparación, checklist); nunca escribe HTML. El cierre lo pone el código
 //      con una oferta real de HETNA y «Guarda este video y síguenos».
-//   2. Voz       — una frase a la vez (MiniMax en fal.ai, voz Elegant_Man), así
+//   2. Voz       — una frase a la vez (ElevenLabs si está configurado, si no
+//      MiniMax en fal.ai con voz Elegant_Man; ver voz-eleven.ts), así
 //      cada subtítulo entra justo cuando se dice.
 //   3. Dibujo    — Chrome del servidor dibuja cada escena en una sola página
 //      alta (fondo, capas y subtítulos) y se recorta en PNG transparentes.
@@ -530,22 +532,36 @@ async function bajar(url: string, archivo: string) {
   fs.writeFileSync(archivo, Buffer.from(await r.arrayBuffer()))
 }
 
-async function voces(g: any, dir: string) {
+async function voces(g: any, dir: string, o: { proveedor?: "elevenlabs" | "minimax"; logger?: any } = {}) {
   const { vozEscena } = require("./estudio")
   const { paraVoz } = require("./hyperframes")
+  const { vozFrase } = require("./voz-eleven")
+  const proveedor = o.proveedor || "minimax"
+  const velocidad = Number(process.env.EXPLICATIVO_VELOCIDAD || 1)
   const lista = g.escenas.flatMap((e: any, i: number) => e.frases.map((f: string, k: number) => ({ i, k, texto: paraVoz(sinMarcas(f)) })))
   const out: string[][] = g.escenas.map(() => [])
   let costo = 0
+  let eleven = 0
   for (let a = 0; a < lista.length; a += 4) {
     await Promise.all(lista.slice(a, a + 4).map(async (x: any) => {
-      const v = await vozEscena(x.texto, VOZ_EXPLICATIVO(), Number(process.env.EXPLICATIVO_VELOCIDAD || 1))
       const f = path.join(dir, `v${x.i}-${x.k}.mp3`)
-      await bajar(v.url, f)
+      const r = await vozFrase(x.texto, f, {
+        proveedor,
+        velocidad,
+        logger: o.logger,
+        // Respaldo (y voz de siempre): MiniMax en fal.ai
+        minimax: async () => {
+          const v = await vozEscena(x.texto, VOZ_EXPLICATIVO(), velocidad)
+          await bajar(v.url, f)
+          return { costo: v.costo }
+        },
+      })
+      if (r.proveedor === "elevenlabs") eleven++
       out[x.i][x.k] = f
-      costo += v.costo
+      costo += r.costo
     }))
   }
-  return { voces: out, costo }
+  return { voces: out, costo, proveedor: eleven === lista.length ? proveedor : eleven ? "mixta" : "minimax" }
 }
 
 // ---------------------------------------------------------------------
@@ -787,7 +803,11 @@ export async function hacerExplicativo(scope: any, logger?: any, o: { forzar?: b
     logger?.info?.(`[explicativo] guion: ${g.tema} (${g.palabras} palabras, ${g.escenas.length} escenas)`)
     // Fotos antes de la voz: si una escena foto se queda sin foto, se quita y no se paga su voz
     costo += await resolverFotos(knex, g, dir, logger)
-    const v = await voces(g, dir)
+    const { proveedorVozVideo } = require("./voz-eleven")
+    const prov = proveedorVozVideo((await est.leerEstudioCfg(knex)).voz)
+    const v = await voces(g, dir, { proveedor: prov, logger })
+    g.voz = v.proveedor
+    logger?.info?.(`[explicativo] voz: ${v.proveedor}`)
     costo += v.costo
     await knex("hetna_estudio").where({ id }).update({ costo_usd: costo, updated_at: new Date() })
     const r = await producirExplicativo(g, v.voces, dir)

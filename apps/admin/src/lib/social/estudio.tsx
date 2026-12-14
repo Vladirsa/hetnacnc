@@ -626,6 +626,17 @@ export function EstudioDiario() {
         </label>
         <button type="button" style={boton("normal")} disabled={ocupado} onClick={async () => { setOcupado(true); try { await api({ accion: "explicativo_largo", tema: temaExp.trim() || undefined }); setTemaExp(""); setNota({ ok: true, t: "✓ Haciendo el video largo para YouTube. Tarda de 30 a 60 minutos; llega a Pendientes y a Telegram." }) } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>🎬 Hacer video largo</button>
       </div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 13, marginTop: 6 }}>
+        <b>🎙️ Voz de los videos</b>
+        <select value={d.voz || "auto"} disabled={ocupado} onChange={async (e) => { try { setD(await api({ voz: e.target.value })) } catch (er) { setNota({ ok: false, t: (er as Error).message }) } }} style={{ padding: "4px 8px", border: `1px solid ${C.borde}`, borderRadius: 6 }}>
+          <option value="auto">Automática (ElevenLabs si está configurado)</option>
+          <option value="elevenlabs">ElevenLabs</option>
+          <option value="minimax">MiniMax (fal.ai)</option>
+        </select>
+        <span style={{ color: C.tenue }}>
+          {d.eleven_listo ? `Ahora suena con ${d.voz_activa === "elevenlabs" ? "ElevenLabs (costo según tu plan)" : "MiniMax"}. Si ElevenLabs falla, esa frase usa MiniMax.` : "ElevenLabs no está configurado en el servidor (ELEVENLABS_API_KEY y ELEVENLABS_VOZ_VIDEO o ELEVENLABS_VOZ): se usa MiniMax."}
+        </span>
+      </div>
       <div style={{ fontSize: 12, color: C.tenue, marginTop: 6 }}>
         {d.listo ? <span style={{ color: C.verde, fontWeight: 600 }}>Listo para trabajar</span> : <span style={{ color: C.rojo, fontWeight: 600 }}>Falta {d.falta} en el servidor</span>}
         {" · "}Gasto hoy: {d.gasto_hoy} USD (tope {d.tope_dia}) · este mes: {d.gasto_mes} USD
