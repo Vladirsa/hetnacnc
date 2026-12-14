@@ -263,7 +263,11 @@ Método adaptado de *first-customer-finder* (licencia MIT).
   Vladímir (máx. 90 palabras, sin ligas). **Nunca se manda solo**: tú decides.
 - **Talleres con correo de empresa publicado** → entran a la hoja como tipo `Taller`,
   segmento `senal`; la campaña les manda los correos de talleres de servicio, con liga
-  de baja. Correos gratuitos (gmail, hotmail…) y personas no entran.
+  de baja. Sólo si el correo es del dominio del propio taller (su web, o la página
+  fuente cuando no es bolsa de trabajo, foro o marketplace). Correos gratuitos
+  (gmail, hotmail…) y el resto van sólo a Telegram.
+- No repite talleres: guarda nombre y dominio de los ya avisados en
+  `datos/talleres_senales.jsonl`. `--probar` no marca nada ni mueve la rotación.
 - Sólo fuentes públicas; se saltan Facebook, Instagram y TikTok (no se pueden leer sin
   sesión) y directorios de marketplaces.
 
