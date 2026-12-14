@@ -8,7 +8,7 @@ export function GET() {
       short_name: "HETNA Panel",
       description: "Control de HETNA CNC: ventas, pedidos, licitaciones, talleres y la app",
       id: "/panel",
-      start_url: "/panel",
+      start_url: "/mx/panel",
       scope: "/",
       display: "standalone",
       orientation: "portrait",

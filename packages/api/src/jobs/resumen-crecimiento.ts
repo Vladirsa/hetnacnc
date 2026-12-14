@@ -39,7 +39,7 @@ ${fila("Licitaciones cerradas", cerrada.licitaciones, flecha(cerrada.licitacione
 ${fila("Talleres nuevos", cerrada.nuevos, flecha(cerrada.nuevos, previa.nuevos))}
 </table>
 <p style="margin:14px 0 0;font-size:13px;color:#555">Últimos 30 días: <b>${m.resumen.activos_30}</b> talleres activos de ${m.resumen.talleres} · <b>${m.resumen.simulador_30}</b> de ${m.resumen.cotizaciones_30} cotizaciones con simulador · <b>${m.resumen.licitaciones_30}</b> licitaciones cerradas · <b>${m.resumen.nuevos_30}</b> nuevos${m.resumen.mismo_dia_pct != null ? ` (${m.resumen.mismo_dia_pct}% cotizó el primer día)` : ""}${m.resumen.referidos_30 ? ` · ${m.resumen.referidos_30} por referido` : ""}.</p>
-<p style="margin:18px 0 0"><a href="${STORE}/es/panel/cotizador" style="background:#0F7A4A;color:#fff;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:700;font-size:13px">Abrir el panel</a></p>
+<p style="margin:18px 0 0"><a href="${STORE}/mx/panel/cotizador" style="background:#0F7A4A;color:#fff;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:700;font-size:13px">Abrir el panel</a></p>
 </div>`
     for (const to of para) await sendEmail({ to, subject: `Crecimiento semanal · ${cerrada.activos} activos · ${cerrada.simulador} con simulador · ${cerrada.licitaciones} licitaciones`, html })
     const knex = container.resolve(ContainerRegistrationKeys.PG_CONNECTION)
@@ -47,7 +47,7 @@ ${fila("Talleres nuevos", cerrada.nuevos, flecha(cerrada.nuevos, previa.nuevos))
       await pushACliente(knex, { email: correo }, {
         titulo: `Semana: ${cerrada.activos} activos · ${cerrada.simulador} con simulador`,
         cuerpo: `${cerrada.licitaciones} licitaciones cerradas · ${cerrada.nuevos} talleres nuevos. Toca para ver la tendencia.`,
-        url: `${STORE}/es/panel/cotizador`,
+        url: `${STORE}/mx/panel/cotizador`,
         etiqueta: "crecimiento-semanal",
       }, logger)
     }
