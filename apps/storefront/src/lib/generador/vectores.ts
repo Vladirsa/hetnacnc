@@ -671,7 +671,8 @@ export function dibujoSVG(d: Dibujo, modo: "corte" | "vista" = "corte") {
 }
 
 // DXF R12 con una capa por cada capa original
-export function dibujoDXF(d: Dibujo) {
+// colores: índice de color (ACI) por nombre de capa, p. ej. { CORTE: 1 } (rojo); las demás, blanco/negro (7)
+export function dibujoDXF(d: Dibujo, colores?: Record<string, number>) {
   const m = medidas(d)
   const l: string[] = []
   const par = (c: number | string, v: number | string) => l.push(String(c), String(v))
@@ -679,7 +680,7 @@ export function dibujoDXF(d: Dibujo) {
   const capas = [...new Set(d.trazos.map((t) => limpiarCapa(t.capa)))]
   par(0, "SECTION"); par(2, "HEADER"); par(9, "$ACADVER"); par(1, "AC1009"); par(9, "$INSUNITS"); par(70, 4); par(0, "ENDSEC")
   par(0, "SECTION"); par(2, "TABLES"); par(0, "TABLE"); par(2, "LAYER"); par(70, capas.length)
-  for (const c of capas) { par(0, "LAYER"); par(2, c); par(70, 0); par(62, 7); par(6, "CONTINUOUS") }
+  for (const c of capas) { par(0, "LAYER"); par(2, c); par(70, 0); par(62, colores?.[c] ?? 7); par(6, "CONTINUOUS") }
   par(0, "ENDTAB"); par(0, "ENDSEC")
   par(0, "SECTION"); par(2, "ENTITIES")
   for (const t of d.trazos) {
