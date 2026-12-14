@@ -119,6 +119,7 @@ export const PALABRAS_FUERA = [
   "vigilancia", "limpieza", "fumigacion", "arrendamiento de vehiculos", "boletos de avion", "pasajes",
   "computadoras", "computo", "impresoras", "toner", "consumibles de computo", "papeleria", "software", "licencias",
   "subrogado", "audiologia", "imagenologia", "radiologia", "tramo", "carretera", "pavimentacion", "tuberia", "fontaneria",
+  "alquiler", "arrendamiento", "renta de", "interventoria", "consultoria", "lavado", "higienizado", "lavanderia", "impermeabilizacion",
 ]
 
 /** Lista plana de todas las palabras del giro (la usan las pruebas y el panel). */
