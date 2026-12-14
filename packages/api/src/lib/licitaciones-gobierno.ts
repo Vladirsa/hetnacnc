@@ -124,22 +124,60 @@ export const PALABRAS_FUERA = [
 /** Lista plana de todas las palabras del giro (la usan las pruebas y el panel). */
 export const PALABRAS_GIRO: string[] = CATEGORIAS_GOB.flatMap((c) => c.palabras)
 
+// Brasil (PNCP) publica en portugués: mismas categorías, otras palabras.
+export const PALABRAS_PT: Record<string, string[]> = {
+  corte: ["cnc", "corte a laser", "corte laser", "corte com laser", "corte a plasma", "corte plasma", "gravacao a laser", "oxicorte", "corte de chapas"],
+  maquinado: ["usinagem", "usinados", "pecas usinadas", "torneamento", "fresamento", "retifica de pecas", "moldes", "matrizes", "estampos", "fabricacao de pecas", "prototipos"],
+  metal: [
+    "serralheria", "caldeiraria", "estrutura metalica", "estruturas metalicas", "chapa de aco", "chapas de aco", "aco inoxidavel",
+    "aluminio", "soldagem", "portoes", "portao metalico", "grades", "guarda corpo", "corrimao", "cobertura metalica", "coberturas metalicas",
+    "esquadrias metalicas", "calhas", "dobra de chapas",
+  ],
+  senaletica: ["sinalizacao", "placas de sinalizacao", "placas de identificacao", "letreiros", "letreiro", "totens", "totem", "trofeus", "medalhas", "fachadas em acm", "expositores", "displays"],
+  mobiliario: [
+    "mobiliario", "moveis", "moveis planejados", "marcenaria", "armarios", "armario de aco", "estantes", "prateleiras", "carteiras escolares",
+    "conjuntos escolares", "mesas", "arquivos de aco", "roupeiros", "balcoes", "divisorias",
+  ],
+  plasticos: ["acrilico", "policarbonato", "impressao 3d", "impressora 3d", "maquetes", "maquete", "urnas"],
+  industrial: ["manutencao industrial", "maquinas industriais", "equipamentos industriais", "manutencao de maquinas"],
+}
+export const PALABRAS_FUERA_PT = [
+  "medicamentos", "medicamento", "hospitalar", "odontologico", "laboratorio", "generos alimenticios", "alimentacao", "merenda",
+  "combustivel", "combustiveis", "limpeza", "vigilancia", "seguranca patrimonial", "informatica", "computadores", "impressoras",
+  "toner", "software", "papel", "pavimentacao", "obras de", "servicos medicos", "exames", "veiculos", "pneus",
+]
+
 const sinAcentos = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "")
 const normalizar = (s: string) => sinAcentos(String(s || "").toLowerCase()).replace(/[^a-z0-9]+/g, " ").trim()
 
 const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 // Palabra entera con plural opcional ("s"/"es")
 const patron = (p: string) => new RegExp(`(^| )${escapar(normalizar(p))}(s|es)?( |$)`)
-const PATRONES = CATEGORIAS_GOB.map((c) => ({ clave: c.clave, palabras: c.palabras.map((p) => ({ p, re: patron(p) })) }))
-const PATRONES_FUERA = PALABRAS_FUERA.map(patron)
+export type Idioma = "es" | "pt"
+const listas = (idioma: Idioma) =>
+  idioma === "pt"
+    ? { cats: Object.entries(PALABRAS_PT).map(([clave, palabras]) => ({ clave, palabras })), fuera: PALABRAS_FUERA_PT }
+    : { cats: CATEGORIAS_GOB.map((c) => ({ clave: c.clave, palabras: c.palabras })), fuera: PALABRAS_FUERA }
+const compilar = (idioma: Idioma) => {
+  const l = listas(idioma)
+  return {
+    cats: l.cats.map((c) => ({ clave: c.clave, palabras: c.palabras.map((p) => ({ p, re: patron(p) })) })),
+    fuera: l.fuera.map(patron),
+  }
+}
+const PATRONES_IDIOMA: Record<Idioma, ReturnType<typeof compilar>> = { es: compilar("es"), pt: compilar("pt") }
+// palabra → categoría (de los dos idiomas) para categoriaDe()
+const CLAVE_DE_PALABRA = new Map<string, string>()
+for (const idioma of ["es", "pt"] as Idioma[]) for (const c of listas(idioma).cats) for (const p of c.palabras) if (!CLAVE_DE_PALABRA.has(p)) CLAVE_DE_PALABRA.set(p, c.clave)
 
 /** Palabras del giro que aparecen en el título o la descripción (vacío = no es del giro). */
-export function coincideGiro(titulo: string, descripcion: string): string[] {
+export function coincideGiro(titulo: string, descripcion: string, idioma: Idioma = "es"): string[] {
   const texto = normalizar(`${titulo} ${descripcion}`)
   if (!texto) return []
-  if (PATRONES_FUERA.some((re) => re.test(texto))) return []
+  const pat = PATRONES_IDIOMA[idioma] || PATRONES_IDIOMA.es
+  if (pat.fuera.some((re) => re.test(texto))) return []
   const hallazgos: string[] = []
-  for (const c of PATRONES) for (const { p, re } of c.palabras) if (re.test(texto) && !hallazgos.includes(p)) hallazgos.push(p)
+  for (const c of pat.cats) for (const { p, re } of c.palabras) if (re.test(texto) && !hallazgos.includes(p)) hallazgos.push(p)
   return hallazgos
 }
 
@@ -150,10 +188,8 @@ const PRIORIDAD_CATEGORIA = ["senaletica", "mobiliario", "plasticos", "corte", "
 
 /** Categoría de una licitación según las palabras que coincidieron. */
 export function categoriaDe(palabras: string[]): string {
-  for (const clave of PRIORIDAD_CATEGORIA) {
-    const c = CATEGORIAS_GOB.find((x) => x.clave === clave)
-    if (c && c.palabras.some((p) => palabras.includes(p))) return clave
-  }
+  const claves = new Set(palabras.map((p) => CLAVE_DE_PALABRA.get(p)).filter(Boolean))
+  for (const clave of PRIORIDAD_CATEGORIA) if (claves.has(clave)) return clave
   return "corte"
 }
 
@@ -195,6 +231,7 @@ export async function asegurarGobierno(knex: any) {
     [T_LICITACION_GOB, "tipo_procedimiento", (t) => t.text("tipo_procedimiento")],
     [T_LICITACION_GOB, "fecha_aclaraciones", (t) => t.timestamp("fecha_aclaraciones", { useTz: true })],
     [T_LICITACION_GOB, "avisada_en", (t) => t.timestamp("avisada_en", { useTz: true })],
+    [T_LICITACION_GOB, "pais", (t) => t.text("pais").notNullable().defaultTo("MX")],
     [T_INTERES_GOB, "recordado_aclaraciones", (t) => t.timestamp("recordado_aclaraciones", { useTz: true })],
     [T_INTERES_GOB, "recordado_apertura", (t) => t.timestamp("recordado_apertura", { useTz: true })],
   ]
@@ -410,15 +447,105 @@ export async function sincronizarLicitacionesGobierno(knex: any, logger: Logger)
 }
 
 // ---------------------------------------------------------------------
+// Guardado común (lo usan también las fuentes de otros países,
+// lib/licitaciones-internacionales.ts)
+// ---------------------------------------------------------------------
+export type LicitacionNormal = {
+  id: string
+  fuente: string
+  pais: string
+  titulo: string
+  descripcion?: string | null
+  dependencia?: string | null
+  entidad?: string | null
+  monto?: number | null
+  moneda?: string | null
+  fecha_publicacion?: Date | null
+  fecha_limite?: Date | null
+  fecha_aclaraciones?: Date | null
+  numero_procedimiento?: string | null
+  tipo_procedimiento?: string | null
+  url_fuente?: string | null
+  palabras: string[]
+  categoria?: string
+}
+
+export async function guardarLicitacion(knex: any, l: LicitacionNormal) {
+  const abierta = l.fecha_limite ? l.fecha_limite.getTime() > Date.now() : true
+  const fila = {
+    id: l.id.slice(0, 200),
+    fuente: l.fuente,
+    pais: l.pais,
+    titulo: String(l.titulo).slice(0, 300),
+    descripcion: l.descripcion ? String(l.descripcion).slice(0, 4000) : null,
+    dependencia: l.dependencia ? String(l.dependencia).slice(0, 200) : null,
+    entidad: l.entidad ? String(l.entidad).slice(0, 80) : null,
+    monto: l.monto && Number.isFinite(l.monto) && l.monto > 0 ? l.monto : null,
+    moneda: l.moneda || null,
+    fecha_publicacion: l.fecha_publicacion || null,
+    fecha_limite: l.fecha_limite || null,
+    fecha_aclaraciones: l.fecha_aclaraciones || null,
+    numero_procedimiento: l.numero_procedimiento ? String(l.numero_procedimiento).slice(0, 80) : null,
+    tipo_procedimiento: l.tipo_procedimiento ? String(l.tipo_procedimiento).slice(0, 120) : null,
+    url_fuente: l.url_fuente || null,
+    palabras_giro: JSON.stringify(l.palabras),
+    categoria: l.categoria || categoriaDe(l.palabras),
+    estado: abierta ? "abierta" : "cerrada",
+    updated_at: knex.fn.now(),
+  }
+  await knex(T_LICITACION_GOB)
+    .insert(fila)
+    .onConflict("id")
+    .merge(Object.keys(fila).filter((k) => k !== "id" && k !== "fuente"))
+  return abierta
+}
+
+/** Quita de la lista las de una fuente cuyo título ya no pasa el filtro del giro
+ *  (si un taller ya se anotó, sólo se cierra). */
+export async function limpiarFuente(knex: any, fuente: string, idioma: Idioma) {
+  const enLista = (await knex(T_LICITACION_GOB).where({ fuente, estado: "abierta" }).select("id", "titulo")) as { id: string; titulo: string }[]
+  const sobran = enLista.filter((g) => !coincideGiro(g.titulo, "", idioma).length).map((g) => g.id)
+  if (!sobran.length) return 0
+  const conInteres = new Set(((await knex(T_INTERES_GOB).whereIn("licitacion_id", sobran).select("licitacion_id")) as any[]).map((x) => x.licitacion_id))
+  const borrar = sobran.filter((id) => !conInteres.has(id))
+  if (borrar.length) await knex(T_LICITACION_GOB).whereIn("id", borrar).delete()
+  const cerrar = sobran.filter((id) => conInteres.has(id))
+  if (cerrar.length) await knex(T_LICITACION_GOB).whereIn("id", cerrar).update({ estado: "cerrada" })
+  return sobran.length
+}
+
+/** Países que se muestran, con su bandera y moneda. */
+export const PAISES_GOB = [
+  { clave: "MX", nombre: "México", bandera: "🇲🇽" },
+  { clave: "US", nombre: "Estados Unidos", bandera: "🇺🇸" },
+  { clave: "CO", nombre: "Colombia", bandera: "🇨🇴" },
+  { clave: "CL", nombre: "Chile", bandera: "🇨🇱" },
+  { clave: "BR", nombre: "Brasil", bandera: "🇧🇷" },
+  { clave: "DO", nombre: "República Dominicana", bandera: "🇩🇴" },
+]
+
+/** Cuántas abiertas hay por país (para las pestañas). */
+export async function conteosPorPais(knex: any): Promise<Record<string, number>> {
+  await asegurarGobierno(knex)
+  const filas = (await knex(T_LICITACION_GOB).where({ estado: "abierta" }).groupBy("pais").select("pais").count({ n: "*" })) as any[]
+  return Object.fromEntries(filas.map((f) => [f.pais, Number(f.n)]))
+}
+
+// ---------------------------------------------------------------------
 // Lectura (pública, gratis — GET /store/hetna-gobierno)
 // ---------------------------------------------------------------------
-export async function listarLicitacionesGobierno(knex: any, o: { q?: string; estado?: string; limit?: number; categoria?: string } = {}) {
+export async function listarLicitacionesGobierno(
+  knex: any,
+  o: { q?: string; estado?: string; limit?: number; categoria?: string; pais?: string } = {}
+) {
   await asegurarGobierno(knex)
-  const limit = Math.min(Math.max(o.limit || 50, 1), 200)
+  const limit = Math.min(Math.max(o.limit || 100, 1), 300)
   const q = knex(T_LICITACION_GOB).orderBy("fecha_limite", "asc").limit(limit)
   if (o.estado && o.estado !== "todas") q.where({ estado: o.estado })
   else if (!o.estado) q.where({ estado: "abierta" }) // por omisión, lo que sigue abierto
   if (o.categoria && CATEGORIAS_GOB.some((c) => c.clave === o.categoria)) q.where({ categoria: o.categoria })
+  // País: por omisión México; "todos" muestra todos
+  if (o.pais !== "todos") q.where({ pais: PAISES_GOB.some((p) => p.clave === o.pais) ? o.pais : "MX" })
   if (o.q?.trim()) {
     const like = `%${o.q.trim()}%`
     q.where((x: any) => x.whereILike("titulo", like).orWhereILike("descripcion", like).orWhereILike("dependencia", like))
