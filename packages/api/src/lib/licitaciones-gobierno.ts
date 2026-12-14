@@ -120,6 +120,7 @@ export const PALABRAS_FUERA = [
   "computadoras", "computo", "impresoras", "toner", "consumibles de computo", "papeleria", "software", "licencias",
   "subrogado", "audiologia", "imagenologia", "radiologia", "tramo", "carretera", "pavimentacion", "tuberia", "fontaneria",
   "alquiler", "arrendamiento", "renta de", "interventoria", "consultoria", "lavado", "higienizado", "lavanderia", "impermeabilizacion",
+  "poliza", "polizas", "bienes muebles", "inmuebles", "bioseguridad", "subasta", "remate",
 ]
 
 /** Lista plana de todas las palabras del giro (la usan las pruebas y el panel). */
@@ -128,7 +129,7 @@ export const PALABRAS_GIRO: string[] = CATEGORIAS_GOB.flatMap((c) => c.palabras)
 // Brasil (PNCP) publica en portugués: mismas categorías, otras palabras.
 export const PALABRAS_PT: Record<string, string[]> = {
   corte: ["cnc", "corte a laser", "corte laser", "corte com laser", "corte a plasma", "corte plasma", "gravacao a laser", "oxicorte", "corte de chapas"],
-  maquinado: ["usinagem", "usinados", "pecas usinadas", "torneamento", "fresamento", "retifica de pecas", "moldes", "matrizes", "estampos", "fabricacao de pecas", "prototipos"],
+  maquinado: ["usinagem", "usinados", "pecas usinadas", "tornearia", "tornearia mecanica", "torneamento", "fresamento", "retifica de pecas", "moldes", "matrizes", "estampos", "fabricacao de pecas", "prototipos"],
   metal: [
     "serralheria", "caldeiraria", "estrutura metalica", "estruturas metalicas", "chapa de aco", "chapas de aco", "aco inoxidavel",
     "aluminio", "soldagem", "portoes", "portao metalico", "grades", "guarda corpo", "corrimao", "cobertura metalica", "coberturas metalicas",
@@ -139,13 +140,15 @@ export const PALABRAS_PT: Record<string, string[]> = {
     "mobiliario", "moveis", "moveis planejados", "marcenaria", "armarios", "armario de aco", "estantes", "prateleiras", "carteiras escolares",
     "conjuntos escolares", "mesas", "arquivos de aco", "roupeiros", "balcoes", "divisorias",
   ],
-  plasticos: ["acrilico", "policarbonato", "impressao 3d", "impressora 3d", "maquetes", "maquete", "urnas"],
+  plasticos: ["acrilico", "policarbonato", "impressao 3d", "impressora 3d", "maquetes", "maquete", "urnas de acrilico"],
   industrial: ["manutencao industrial", "maquinas industriais", "equipamentos industriais", "manutencao de maquinas"],
 }
 export const PALABRAS_FUERA_PT = [
   "medicamentos", "medicamento", "hospitalar", "odontologico", "laboratorio", "generos alimenticios", "alimentacao", "merenda",
   "combustivel", "combustiveis", "limpeza", "vigilancia", "seguranca patrimonial", "informatica", "computadores", "impressoras",
   "toner", "software", "papel", "pavimentacao", "obras de", "servicos medicos", "exames", "veiculos", "pneus",
+  "leiloeiro", "leiloeiros", "leilao", "leiloes", "alienacao", "bens moveis", "funerarias", "funerarios", "funeraria", "funerario",
+  "despachantes", "locacao", "seguro", "seguros",
 ]
 
 const sinAcentos = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "")
