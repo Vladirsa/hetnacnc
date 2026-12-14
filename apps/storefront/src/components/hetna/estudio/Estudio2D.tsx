@@ -319,7 +319,7 @@ export function Estudio2D({
 
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0D1015] text-white lg:flex-row">
-      <aside className="order-2 flex w-full flex-col gap-4 [&_button]:scroll-mt-[40vh] [&_select]:scroll-mt-[40vh] border-t border-[#1F2937] lg:order-none lg:border-t-0 bg-[#111722] p-4 lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))] lg:w-[330px] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r">
+      <aside className="order-2 flex w-full flex-col gap-4 [&_button]:scroll-mt-[40vh] [&_select]:scroll-mt-[40vh] border-t border-[#1F2937] lg:order-none lg:border-t-0 bg-[#111722] p-4 lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))] lg:w-[300px] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r xl:w-[330px]">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-[#C2560A]/20 text-[#F28A3C]">{icono}</span>
           <div className="min-w-0">
@@ -335,113 +335,11 @@ export function Estudio2D({
         {avisos.map((a) => (
           <Aviso key={a}>{a}</Aviso>
         ))}
-        {aviso && <Aviso tipo="error">{aviso}</Aviso>}
-
-        <section className={`flex flex-col gap-2 rounded-[12px] border border-[#1F2937] bg-[#0F151E] p-3 ${sinAcomodo ? "hidden" : ""}`}>
-          <Interruptor etiqueta="Acomodar en hojas" activo={acomodo} cambiar={setAcomodo} />
-          {acomodo && (
-            <>
-              <div className="grid grid-cols-2 gap-1.5">
-                {HOJAS.map((h, i) => (
-                  <button
-                    key={h.nombre}
-                    type="button"
-                    aria-pressed={hojaSel === i}
-                    onClick={() => setHojaSel(i)}
-                    className={`rounded-[8px] px-2 py-1.5 text-[11.5px] font-semibold ${hojaSel === i ? "bg-[#243045] text-white ring-1 ring-[#C2560A]" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]"}`}
-                  >
-                    {h.nombre}
-                  </button>
-                ))}
-              </div>
-              <label className="flex items-center justify-between gap-2 text-[12.5px] text-[#C9D2E0]">
-                <T>Copias de cada pieza</T>
-                <span className="flex items-center rounded-[8px] bg-[#1C2431]">
-                  <button type="button" aria-label="Menos copias" onClick={() => setCopias((c) => Math.max(1, c - 1))} className="px-2.5 py-1 text-[15px] hover:text-white">−</button>
-                  <span className="w-8 text-center font-semibold text-white">{copias}</span>
-                  <button type="button" aria-label="Más copias" onClick={() => setCopias((c) => Math.min(200, c + 1))} className="px-2.5 py-1 text-[15px] hover:text-white">+</button>
-                </span>
-              </label>
-              {anidado && (
-                <p className="m-0 rounded-[8px] bg-[#C2560A]/10 px-2.5 py-2 text-[12px] leading-snug text-[#F2D29B]">
-                  {anidado.totalPiezas} <T>piezas en</T> <b className="text-white">{anidado.hojas.length} <T>{anidado.hojas.length === 1 ? "hoja" : "hojas"}</T></b> <T>de</T> {HOJAS[hojaSel].nombre.replace(/^\S+ /, "")} <T>mm · aprovechamiento</T><T>{" "}</T>
-                  <b className="text-white">{Math.round(anidado.aprovechamiento * 100)}%</b>
-                  {anidado.noCaben.length > 0 && <span className="mt-1 block text-[#F6B8AE]"><T>No caben en esta hoja:</T> <T>{anidado.noCaben.slice(0, 3).join(", ")}</T><T>. Elige una hoja más grande.</T></span>}
-                </p>
-              )}
-            </>
-          )}
-        </section>
-
-        <Seccion titulo="Descargar" nota={descargas ? undefined : "Gratis, sin cuenta · no gasta créditos."}>
-          {descargas ? (
-            descargas(exportar)
-          ) : (
-            <div className="flex gap-2">
-              <Boton tipo="primario" onClick={() => exportar("dxf")}><T>DXF</T></Boton>
-              <Boton onClick={() => exportar("svg")}><T>SVG</T></Boton>
-              <Boton onClick={() => exportar("pdf")}><T>PDF</T></Boton>
-            </div>
-          )}
-        </Seccion>
-        <Seccion titulo="¿No tienes máquina?" nota="Un taller de HETNA te lo corta y te lo manda.">
-          {entradaPrecio && <PrecioEstudio entrada={entradaPrecio} unidad={precioUsado?.unidad} />}
-          <div className="flex gap-2">
-            <Boton
-              tipo="verde"
-              onClick={() => {
-                if (!paraExportar?.trazos.length) return
-                const medidasTxt = medidasFabricar || (anidado?.hojas.length
-                  ? `${anidado.hojas.length} ${anidado.hojas.length === 1 ? "hoja" : "hojas"} de ${HOJAS[hojaSel].ancho} × ${HOJAS[hojaSel].alto} mm (${anidado.totalPiezas} piezas, ${Math.round(anidado.aprovechamiento * 100)}% aprovechado)`
-                  : `${Math.round(ancho)} × ${Math.round(alto)} mm`)
-                if (!mandarAFabricar(`${archivo}.dxf`, dibujoDXF(alArchivo!), locale, { pieza, texto: textoFabricar, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio) || (precioUsado ? procesoDeServicio(precioUsado.servicio as ContextoCotizacion["servicio"]) : undefined), ...(cantidadFabricar ? { nota: `${pieza}. Cantidad: ${cantidadFabricar}.` } : {}) }))
-                  setAviso("El archivo es muy grande para mandarlo así. Descárgalo y súbelo en la solicitud.")
-              }}
-            >
-              <T>Mandar a fabricar</T>
-            </Boton>
-            <Boton
-              onClick={() => {
-                if (alCotizar) return alCotizar()
-                if (!paraExportar?.trazos.length) return
-                // Precio de cliente: la solicitud de /cotizar con medidas y piezas puestas
-                // (antes abría la app del taller, con margen y "Mi taller").
-                const medidasTxt = medidasFabricar || `${Math.round(ancho)} × ${Math.round(alto)} mm`
-                if (!mandarAFabricar(`${archivo}.dxf`, dibujoDXF(alArchivo!), locale, { pieza, texto: textoFabricar, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio) || (precioUsado ? procesoDeServicio(precioUsado.servicio as ContextoCotizacion["servicio"]) : undefined), nota: `${pieza}. Medidas: ${medidasTxt}${cantidadFabricar ? `. Cantidad: ${cantidadFabricar}` : ""}. Quiero el precio del corte.` }))
-                  setAviso("El archivo es muy grande para mandarlo así. Descárgalo y súbelo en la solicitud.")
-              }}
-            >
-              <T>Cotizar</T>
-            </Boton>
-          </div>
-          <p className="mt-2 text-[12px] text-[#5B6B82]">
-            <T>Cotizar abre la solicitud con tus medidas y piezas puestas: los talleres de HETNA te mandan su precio para que compares.</T>
-          </p>
-          {herramientaSlug && (
-            <MandarDisenoCorreo
-              herramienta={herramientaSlug}
-              archivo={archivo}
-              servicio={procesoDeServicio(cotizar?.servicio)}
-              // la descarga de pago no viaja por correo
-              dxf={descargas || camBloqueado ? undefined : () => (alArchivo?.trazos.length ? dibujoDXF(alArchivo) : null)}
-              precio={entradaPrecio}
-            />
-          )}
-        </Seccion>
-        {/* El CAM va después de fabricar: «Mandar a fabricar» y el precio quedaban escondidos bajo él (ronda 13, Kevin) */}
-        <Seccion titulo="Maquinar en tu router o láser" nota="Se abre en el CAM de HETNA: eliges máquina y fresa y bajas el G-code.">
-          {camBloqueado ? (
-            <span className="text-[12px] text-[#8A97AB]">{camBloqueado}</span>
-          ) : (
-            <BotonesCam nombre={archivo} dxf={() => (alArchivo?.trazos.length ? dibujoDXF(alArchivo) : null)} stl={stl} />
-          )}
-        </Seccion>
-        <p className="m-0 mt-auto text-[11.5px] text-[#5B6880]"><T>Todo se calcula en tu navegador. Medidas en milímetros.</T></p>
       </aside>
 
       {/* En el celular la vista va arriba y fija: se ve cada cambio del panel */}
       {/* Ronda 21 (kevin): la vista fija de 34vh tapaba «Maquinar en CAM 2D» y la cama al bajar; más baja en el celular */}
-      <section className="sticky top-14 z-10 order-1 flex h-[26vh] max-h-[230px] flex-col sm:h-[34vh] sm:max-h-[300px] lg:max-h-none bg-[#0D1015] lg:static lg:order-none lg:h-auto lg:min-h-[60vh] lg:flex-1">
+      <section className="sticky top-14 z-10 order-1 flex h-[26vh] max-h-[230px] flex-col sm:h-[34vh] sm:max-h-[300px] lg:max-h-none bg-[#0D1015] lg:static lg:order-none lg:h-auto lg:min-h-[60vh] lg:min-w-0 lg:flex-1">
         <div className="flex items-center gap-1 border-b border-[#1F2937] bg-[#0F141C] px-3 py-2 text-[12.5px] text-[#8A97AB]">
           {vista3D || plano ? (
             <div className="mr-auto flex gap-1" role="tablist">
@@ -556,6 +454,118 @@ export function Estudio2D({
           ))}
         </div>
       </section>
+
+      {/* Derecha (computadora): exportar y fabricar, como el panel de salida de un
+          programa de dibujo. En el celular va después de los parámetros, como antes. */}
+      <aside
+        aria-label="Exportar y fabricar"
+        className="order-3 flex w-full flex-col gap-4 [&_button]:scroll-mt-[40vh] [&_select]:scroll-mt-[40vh] bg-[#111722] px-4 pb-4 lg:order-none lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))] lg:w-[280px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-[#1F2937] lg:pt-4 xl:w-[300px]"
+      >
+        <h2 className="m-0 hidden text-[12px] font-bold uppercase tracking-wide text-[#8A97AB] lg:block"><T>Exportar y fabricar</T></h2>
+        {aviso && <Aviso tipo="error">{aviso}</Aviso>}
+
+        <section className={`flex flex-col gap-2 rounded-[12px] border border-[#1F2937] bg-[#0F151E] p-3 ${sinAcomodo ? "hidden" : ""}`}>
+          <Interruptor etiqueta="Acomodar en hojas" activo={acomodo} cambiar={setAcomodo} />
+          {acomodo && (
+            <>
+              <div className="grid grid-cols-2 gap-1.5">
+                {HOJAS.map((h, i) => (
+                  <button
+                    key={h.nombre}
+                    type="button"
+                    aria-pressed={hojaSel === i}
+                    onClick={() => setHojaSel(i)}
+                    className={`rounded-[8px] px-2 py-1.5 text-[11.5px] font-semibold ${hojaSel === i ? "bg-[#243045] text-white ring-1 ring-[#C2560A]" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]"}`}
+                  >
+                    {h.nombre}
+                  </button>
+                ))}
+              </div>
+              <label className="flex items-center justify-between gap-2 text-[12.5px] text-[#C9D2E0]">
+                <T>Copias de cada pieza</T>
+                <span className="flex items-center rounded-[8px] bg-[#1C2431]">
+                  <button type="button" aria-label="Menos copias" onClick={() => setCopias((c) => Math.max(1, c - 1))} className="px-2.5 py-1 text-[15px] hover:text-white">−</button>
+                  <span className="w-8 text-center font-semibold text-white">{copias}</span>
+                  <button type="button" aria-label="Más copias" onClick={() => setCopias((c) => Math.min(200, c + 1))} className="px-2.5 py-1 text-[15px] hover:text-white">+</button>
+                </span>
+              </label>
+              {anidado && (
+                <p className="m-0 rounded-[8px] bg-[#C2560A]/10 px-2.5 py-2 text-[12px] leading-snug text-[#F2D29B]">
+                  {anidado.totalPiezas} <T>piezas en</T> <b className="text-white">{anidado.hojas.length} <T>{anidado.hojas.length === 1 ? "hoja" : "hojas"}</T></b> <T>de</T> {HOJAS[hojaSel].nombre.replace(/^\S+ /, "")} <T>mm · aprovechamiento</T><T>{" "}</T>
+                  <b className="text-white">{Math.round(anidado.aprovechamiento * 100)}%</b>
+                  {anidado.noCaben.length > 0 && <span className="mt-1 block text-[#F6B8AE]"><T>No caben en esta hoja:</T> <T>{anidado.noCaben.slice(0, 3).join(", ")}</T><T>. Elige una hoja más grande.</T></span>}
+                </p>
+              )}
+            </>
+          )}
+        </section>
+
+        <Seccion titulo="Descargar" nota={descargas ? undefined : "Gratis, sin cuenta · no gasta créditos."}>
+          {descargas ? (
+            descargas(exportar)
+          ) : (
+            <div className="flex gap-2">
+              <Boton tipo="primario" onClick={() => exportar("dxf")}><T>DXF</T></Boton>
+              <Boton onClick={() => exportar("svg")}><T>SVG</T></Boton>
+              <Boton onClick={() => exportar("pdf")}><T>PDF</T></Boton>
+            </div>
+          )}
+        </Seccion>
+        <Seccion titulo="¿No tienes máquina?" nota="Un taller de HETNA te lo corta y te lo manda.">
+          {entradaPrecio && <PrecioEstudio entrada={entradaPrecio} unidad={precioUsado?.unidad} />}
+          <div className="flex gap-2">
+            <Boton
+              tipo="verde"
+              onClick={() => {
+                if (!paraExportar?.trazos.length) return
+                const medidasTxt = medidasFabricar || (anidado?.hojas.length
+                  ? `${anidado.hojas.length} ${anidado.hojas.length === 1 ? "hoja" : "hojas"} de ${HOJAS[hojaSel].ancho} × ${HOJAS[hojaSel].alto} mm (${anidado.totalPiezas} piezas, ${Math.round(anidado.aprovechamiento * 100)}% aprovechado)`
+                  : `${Math.round(ancho)} × ${Math.round(alto)} mm`)
+                if (!mandarAFabricar(`${archivo}.dxf`, dibujoDXF(alArchivo!), locale, { pieza, texto: textoFabricar, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio) || (precioUsado ? procesoDeServicio(precioUsado.servicio as ContextoCotizacion["servicio"]) : undefined), ...(cantidadFabricar ? { nota: `${pieza}. Cantidad: ${cantidadFabricar}.` } : {}) }))
+                  setAviso("El archivo es muy grande para mandarlo así. Descárgalo y súbelo en la solicitud.")
+              }}
+            >
+              <T>Mandar a fabricar</T>
+            </Boton>
+            <Boton
+              onClick={() => {
+                if (alCotizar) return alCotizar()
+                if (!paraExportar?.trazos.length) return
+                // Precio de cliente: la solicitud de /cotizar con medidas y piezas puestas
+                // (antes abría la app del taller, con margen y "Mi taller").
+                const medidasTxt = medidasFabricar || `${Math.round(ancho)} × ${Math.round(alto)} mm`
+                if (!mandarAFabricar(`${archivo}.dxf`, dibujoDXF(alArchivo!), locale, { pieza, texto: textoFabricar, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio) || (precioUsado ? procesoDeServicio(precioUsado.servicio as ContextoCotizacion["servicio"]) : undefined), nota: `${pieza}. Medidas: ${medidasTxt}${cantidadFabricar ? `. Cantidad: ${cantidadFabricar}` : ""}. Quiero el precio del corte.` }))
+                  setAviso("El archivo es muy grande para mandarlo así. Descárgalo y súbelo en la solicitud.")
+              }}
+            >
+              <T>Cotizar</T>
+            </Boton>
+          </div>
+          <p className="mt-2 text-[12px] text-[#5B6B82]">
+            <T>Cotizar abre la solicitud con tus medidas y piezas puestas: los talleres de HETNA te mandan su precio para que compares.</T>
+          </p>
+          {herramientaSlug && (
+            <MandarDisenoCorreo
+              herramienta={herramientaSlug}
+              archivo={archivo}
+              servicio={procesoDeServicio(cotizar?.servicio)}
+              // la descarga de pago no viaja por correo
+              dxf={descargas || camBloqueado ? undefined : () => (alArchivo?.trazos.length ? dibujoDXF(alArchivo) : null)}
+              precio={entradaPrecio}
+            />
+          )}
+        </Seccion>
+        {/* El CAM va después de fabricar: «Mandar a fabricar» y el precio quedaban escondidos bajo él (ronda 13, Kevin) */}
+        <Seccion titulo="Maquinar en tu router o láser" nota="Se abre en el CAM de HETNA: eliges máquina y fresa y bajas el G-code.">
+          {camBloqueado ? (
+            <span className="text-[12px] text-[#8A97AB]">{camBloqueado}</span>
+          ) : (
+            <BotonesCam nombre={archivo} dxf={() => (alArchivo?.trazos.length ? dibujoDXF(alArchivo) : null)} stl={stl} />
+          )}
+        </Seccion>
+        <p className="m-0 mt-auto text-[11.5px] text-[#5B6880]"><T>Todo se calcula en tu navegador. Medidas en milímetros.</T></p>
+      </aside>
+
     </div>
   )
 }
