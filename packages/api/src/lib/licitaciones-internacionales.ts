@@ -20,7 +20,11 @@
 // Formatos verificados contra código que hoy usa estas APIs en producción
 // (dic 2026). Ninguna fuente detiene a las demás: si una falla se anota en el
 // log y se sigue con la siguiente. Se apaga una con LICITACIONES_SIN="BR,CL".
+import { createHash } from "crypto"
+import { correosDeLaCasa } from "./cuentas-casa"
+import { marco } from "./licitacion"
 import { type Idioma, type LicitacionNormal, asegurarGobierno, coincideGiro, guardarLicitacion, limpiarFuente } from "./licitaciones-gobierno"
+import { sendEmail } from "./resend"
 
 type Logger = { info: (s: string) => void; warn: (s: string) => void; error: (s: string) => void }
 
@@ -353,9 +357,10 @@ const NAICS_CATEGORIA: Record<string, string> = {
   "811310": "industrial", // Commercial and industrial machinery repair
 }
 
-const leerEEUU: Fuente["leer"] = async () => {
+const leerEEUU: Fuente["leer"] = async (knex, logger) => {
   const clave = process.env.SAM_API_KEY
   if (!clave) throw new Error("sin SAM_API_KEY (se salta EE.UU.)")
+  await revisarEdadSam(knex, logger)
   const fmt = (d: Date) => `${String(d.getUTCMonth() + 1).padStart(2, "0")}/${String(d.getUTCDate()).padStart(2, "0")}/${d.getUTCFullYear()}`
   const desde = fmt(new Date(Date.now() - 3 * DIA))
   const hasta = fmt(new Date())
@@ -367,7 +372,13 @@ const leerEEUU: Fuente["leer"] = async () => {
     const url =
       `https://api.sam.gov/opportunities/v2/search?api_key=${encodeURIComponent(clave)}` +
       `&postedFrom=${encodeURIComponent(desde)}&postedTo=${encodeURIComponent(hasta)}&limit=1000&offset=${pagina}`
-    const j = await leerJson(url, { timeoutMs: 60_000 })
+    let j: any
+    try {
+      j = await leerJson(url, { timeoutMs: 60_000 })
+    } catch (e: any) {
+      if (e?.status === 401 || e?.status === 403) await avisoSam(knex, "vencida", logger)
+      throw e
+    }
     const filas = Array.isArray(j?.opportunitiesData) ? j.opportunitiesData : []
     for (const f of filas) {
       revisadas++
@@ -401,6 +412,74 @@ const leerEEUU: Fuente["leer"] = async () => {
     if (filas.length < 1000) break
   }
   return { revisadas, licitaciones: lics }
+}
+
+// ---------------------------------------------------------------- Clave de SAM.gov
+// La llave personal de SAM.gov vence a los 90 días (dic 2026). Para que no se
+// le pase al dueño: se guarda desde cuándo está puesta ESTA clave (por su
+// huella, nunca la clave) y se manda un correo a HETNA
+//   - a partir del día 84, recordando renovarla, y
+//   - si SAM.gov la rechaza (401/403), avisando que ya venció.
+// Máximo un correo de cada tipo por día.
+const T_SAM = "hetna_sam_clave"
+const DIAS_AVISO = 84
+
+const PASOS_SAM = `<ol style="color:#40403A;line-height:1.6;padding-left:20px">
+<li>Entra a <a href="https://sam.gov">sam.gov</a> → tu nombre → <strong>Account Details</strong> → sección <strong>API Key</strong>.</li>
+<li>Escribe tu contraseña y pide una clave nueva. Cópiala.</li>
+<li>En el servidor borra la línea vieja y pon la nueva:<br><code>cd /root/hetnacnc &amp;&amp; sed -i '/^SAM_API_KEY=/d' packages/api/.env &amp;&amp; read -rsp "SAM key: " K &amp;&amp; echo &amp;&amp; echo "SAM_API_KEY=$K" &gt;&gt; packages/api/.env &amp;&amp; unset K &amp;&amp; pm2 restart hetna-api</code></li>
+</ol>`
+
+/** Fila de la clave actual (la crea la primera vez que se ve). */
+async function filaClaveSam(knex: any) {
+  if (!(await knex.schema.hasTable(T_SAM)))
+    await knex.schema.createTable(T_SAM, (t: any) => {
+      t.text("huella").primary()
+      t.timestamp("desde", { useTz: true }).notNullable().defaultTo(knex.fn.now())
+      t.text("ultimo_aviso") // "AAAA-MM-DD:tipo"
+    })
+  const huella = createHash("sha256").update(String(process.env.SAM_API_KEY || "")).digest("hex").slice(0, 16)
+  await knex(T_SAM).insert({ huella }).onConflict("huella").ignore()
+  return { huella, fila: (await knex(T_SAM).where({ huella }).first()) as { desde: Date; ultimo_aviso: string | null } }
+}
+
+async function avisoSam(knex: any, tipo: "renovar" | "vencida", logger: Logger) {
+  try {
+    const { huella, fila } = await filaClaveSam(knex)
+    const hoy = new Date().toISOString().slice(0, 10)
+    if (fila?.ultimo_aviso === `${hoy}:${tipo}`) return
+    const dias = Math.floor((Date.now() - new Date(fila.desde).getTime()) / DIA)
+    const asunto =
+      tipo === "vencida"
+        ? "La clave de SAM.gov venció: renuévala para ver las licitaciones de EE.UU."
+        : `La clave de SAM.gov vence pronto (lleva ${dias} días)`
+    const intro =
+      tipo === "vencida"
+        ? "SAM.gov ya no acepta la clave, así que hoy no se actualizaron las licitaciones de Estados Unidos. Los demás países siguen normal."
+        : `La clave de SAM.gov lleva ${dias} días y vence a los 90. Renuévala antes para que no se corten las licitaciones de Estados Unidos.`
+    const para = String(process.env.CONTROL_AVISOS_PARA || correosDeLaCasa()[0] || "")
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean)
+    for (const to of para)
+      await sendEmail({ to, subject: asunto, html: marco(asunto, `<p style="color:#40403A;line-height:1.5">${intro}</p>${PASOS_SAM}`) }).catch(() => undefined)
+    await knex(T_SAM).where({ huella }).update({ ultimo_aviso: `${hoy}:${tipo}` })
+    logger.info(`[licitaciones-gobierno] aviso de clave SAM.gov (${tipo}) enviado`)
+  } catch {
+    // un aviso nunca detiene la sincronización
+  }
+}
+
+/** Antes de leer EE.UU.: si la clave ya tiene 84 días o más, recordatorio. */
+async function revisarEdadSam(knex: any, logger: Logger) {
+  if (!process.env.SAM_API_KEY) return
+  try {
+    const { fila } = await filaClaveSam(knex)
+    const dias = Math.floor((Date.now() - new Date(fila.desde).getTime()) / DIA)
+    if (dias >= DIAS_AVISO) await avisoSam(knex, "renovar", logger)
+  } catch {
+    // nada
+  }
 }
 
 const FUENTES: Fuente[] = [
