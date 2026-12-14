@@ -27,8 +27,8 @@ export type Rol = "dueno" | "operaciones" | "ventas" | "finanzas" | "soporte" | 
 
 /** Páginas que ve cada rol (copia de ROLES[rol].paginas de la tienda). */
 export const PAGINAS_ROL: Record<Rol, string[]> = {
-  dueno: ["inicio", "pedidos", "licitaciones", "talleres", "cotizador", "estrategia", "equipo"],
-  operaciones: ["inicio", "pedidos", "licitaciones", "talleres"],
+  dueno: ["inicio", "pedidos", "productos", "licitaciones", "talleres", "cotizador", "estrategia", "equipo"],
+  operaciones: ["inicio", "pedidos", "productos", "licitaciones", "talleres"],
   ventas: ["inicio", "licitaciones", "cotizador"],
   finanzas: ["inicio", "pedidos"],
   soporte: ["pedidos", "talleres"],
@@ -37,8 +37,8 @@ export const PAGINAS_ROL: Record<Rol, string[]> = {
 
 /** Qué puede HACER cada rol (copia de ACCIONES de la tienda). */
 export const ACCIONES: Record<Rol, string[]> = {
-  dueno: ["licitaciones", "talleres", "pedidos", "distribuidores"],
-  operaciones: ["licitaciones", "talleres", "pedidos"],
+  dueno: ["licitaciones", "talleres", "pedidos", "distribuidores", "productos"],
+  operaciones: ["licitaciones", "talleres", "pedidos", "productos"],
   ventas: ["licitaciones", "distribuidores"],
   finanzas: [],
   soporte: ["talleres", "pedidos"],
@@ -61,7 +61,8 @@ const r = (metodo: Regla["metodo"], fuente: string, acciones?: string[]): Regla 
  */
 export const RUTAS_PAGINA: Record<string, Regla[]> = {
   inicio: [r("GET", "/admin/hetna-control")],
-  pedidos: [r("GET", "/admin/orders")],
+  pedidos: [r("GET", "/admin/orders"), r("GET", `/admin/orders/${ID}`)],
+  productos: [r("GET", "/admin/products")],
   licitaciones: [r("GET", "/admin/hetna-solicitudes")],
   talleres: [
     r("GET", "/admin/hetna-verificacion"),
@@ -89,6 +90,8 @@ export const RUTAS_ACCION: Record<string, Regla[]> = {
   talleres: [r("POST", `/admin/hetna-verificacion/${ID}`)],
   pedidos: [r("POST", `/admin/orders/${ID}/(cancel|complete)`), r("POST", "/admin/hetna-fase4")],
   distribuidores: [r("POST", "/admin/hetna-distribuidores"), r("POST", "/admin/hetna-creadores")],
+  // Aprobar / rechazar / pedir cambios a un producto que mandó un taller
+  productos: [r("POST", `/admin/products/${ID}/(confirm|reject|request-changes)`)],
 }
 
 /**

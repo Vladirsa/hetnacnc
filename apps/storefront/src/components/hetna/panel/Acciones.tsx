@@ -1,6 +1,6 @@
 "use client"
 
-// Botones de acción del HETNA Panel (licitaciones y talleres). Cada uno llama
+// Botones de acción del HETNA Panel (licitaciones, talleres y productos). Cada uno llama
 // a /api/app/panel/accion y recarga la página.
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useState } from "react"
@@ -84,6 +84,39 @@ export function AccionesVerificacion({ sellerId, estado }: { sellerId: string; e
           <textarea className="min-h-[70px] rounded-lg border border-[#E7E4DC] bg-white p-2 text-[13px]" placeholder="Motivo (el taller lo ve y puede corregir)" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
           <div className="flex gap-2">
             <button disabled={ocupado || !motivo.trim()} onClick={() => correr({ accion: abierto, motivo })} className={`${B} bg-[#142033] text-white`}>{ocupado ? "Guardando…" : "Confirmar"}</button>
+            <button onClick={() => setAbierto("")} className={`${B} bg-white text-[#40403A]`}><T>Cerrar</T></button>
+          </div>
+        </div>
+      )}
+      {msg && <p className="mt-1 text-[12px] font-semibold text-[#B3261E]">{msg}</p>}
+    </div>
+  )
+}
+
+export function AccionesProducto({ id }: { id: string }) {
+  const [abierto, setAbierto] = useState<"" | "reject" | "request-changes">("")
+  const [motivo, setMotivo] = useState("")
+  const [msg, setMsg] = useState("")
+  const [ocupado, setOcupado] = useState(false)
+  const correr = async (paso: "confirm" | "reject" | "request-changes", cuerpo: unknown) => {
+    setOcupado(true); setMsg("")
+    const e = await accion(`/admin/products/${id}/${paso}`, cuerpo, "productos")
+    setOcupado(false)
+    if (e) { setMsg(e); return }
+    window.location.reload()
+  }
+  return (
+    <div className="mt-2">
+      <div className="flex gap-1.5">
+        <button disabled={ocupado} onClick={() => { if (confirm("¿Aprobar y publicar este producto en la tienda?")) correr("confirm", {}) }} className={`${B} min-h-[40px] flex-1 bg-[#0F7A4A] text-white`}><T>✓ Aprobar</T></button>
+        <button disabled={ocupado} onClick={() => setAbierto(abierto === "request-changes" ? "" : "request-changes")} className={`${B} min-h-[40px] flex-1 bg-[#FFF1E6] text-[#B54708]`}><T>Pedir cambios</T></button>
+        <button disabled={ocupado} onClick={() => setAbierto(abierto === "reject" ? "" : "reject")} className={`${B} min-h-[40px] flex-1 bg-[#FDECEA] text-[#B3261E]`}><T>Rechazar</T></button>
+      </div>
+      {abierto && (
+        <div className="mt-2 grid gap-2 rounded-xl bg-[#F8F7F2] p-3">
+          <textarea className="min-h-[70px] rounded-lg border border-[#E7E4DC] bg-white p-2 text-[13px]" placeholder={abierto === "reject" ? "Motivo del rechazo (el taller lo ve)" : "¿Qué debe cambiar el taller? (fotos, descripción, precio…)"} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+          <div className="flex gap-2">
+            <button disabled={ocupado || !motivo.trim()} onClick={() => correr(abierto, { message: motivo.trim() })} className={`${B} bg-[#142033] text-white`}>{ocupado ? "Guardando…" : "Confirmar"}</button>
             <button onClick={() => setAbierto("")} className={`${B} bg-white text-[#40403A]`}><T>Cerrar</T></button>
           </div>
         </div>
