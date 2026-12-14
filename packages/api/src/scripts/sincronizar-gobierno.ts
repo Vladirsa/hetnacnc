@@ -8,11 +8,16 @@ import { ExecArgs } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { sincronizarLicitacionesGobierno } from "../lib/licitaciones-gobierno"
 import { avisarNuevasGobierno, recordatoriosGobierno } from "../lib/licitaciones-gobierno-avisos"
+import { sincronizarInternacionales } from "../lib/licitaciones-internacionales"
 
 export default async function sincronizarGobierno({ container }: ExecArgs) {
   const knex = container.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
   const consola = { info: (s: string) => console.log(s), warn: (s: string) => console.log(s), error: (s: string) => console.log(s) }
   const r = await sincronizarLicitacionesGobierno(knex, consola)
+  if (process.env.SOLO_MEXICO !== "1") {
+    const otros = await sincronizarInternacionales(knex, consola)
+    console.log("Otros países: " + Object.entries(otros).map(([p, v]: any) => (v.error ? `${p} ✗ ${v.error}` : `${p} ${v.abiertas} abiertas`)).join(" · "))
+  }
   if (r.ok && process.env.SIN_AVISOS !== "1") {
     const a = await avisarNuevasGobierno(knex, consola)
     console.log(`Avisos a talleres: ${a.avisadas} licitaciones nuevas avisadas.`)
