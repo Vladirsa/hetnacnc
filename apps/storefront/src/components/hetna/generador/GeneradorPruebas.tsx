@@ -91,6 +91,7 @@ export function GeneradorPruebas({ cabecera }: { cabecera?: React.ReactNode }) {
 
   return (
     <Estudio2D
+      kerfPropio
       titulo="Pruebas de máquina"
       acento="2D"
       subtitulo="Kerf, ajuste y potencia × velocidad"

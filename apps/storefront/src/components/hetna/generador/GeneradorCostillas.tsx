@@ -5,6 +5,7 @@
 // imagen, con ranuras o varillas para armar y las piezas numeradas en hojas.
 // El motor está en lib/generador/costillas.ts. La imagen no sale del navegador
 // (salvo si se pide la profundidad con IA, que se calcula en el servidor de HETNA).
+import { SugerenciaHolgura } from "@/components/hetna/estudio/SugerenciaHolgura"
 import { mensajeAmable } from "@/lib/hetna/accion-vieja"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useDeferredValue, useEffect, useMemo, useState } from "react"
@@ -199,6 +200,7 @@ export function GeneradorCostillas({ cabecera }: { cabecera?: React.ReactNode })
           <CampoNum etiqueta="Aire entre costillas" valor={separacion} cambiar={setSeparacion} />
           <CampoNum etiqueta="Fresa" valor={fresa} cambiar={setFresa} />
           <CampoNum etiqueta="Holgura de ranura" valor={holgura} cambiar={setHolgura} />
+          <SugerenciaHolgura material="MDF o triplay" maquina={fresa > 0 ? "router" : "laser"} actual={holgura} usar={setHolgura} />
         </div>
       </Seccion>
       <Seccion

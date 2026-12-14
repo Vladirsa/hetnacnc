@@ -24,6 +24,8 @@ import { type ContextoCotizacion, mandarAFabricar, precioMDF, procesoDeServicio 
 import { cajaDibujo, largoCorte } from "@/lib/generador/geo2d"
 import { dibujoDXF, dibujoSVG, type Dibujo } from "@/lib/generador/vectores"
 import { capaFinal } from "@/lib/generador/capas"
+import { compensarKerf, type Maquina2D, materialDeTexto, materialFab, revisar } from "@/lib/generador/fabricacion"
+import { RevisionFabricacion } from "@/components/hetna/estudio/RevisionFabricacion"
 import { CAPA_OPERACION, dibujoPorOperacion, esDeRouter, MAQUINA_INICIO, velocidadesDe } from "@/lib/generador/simulacion"
 import { BotonesCam } from "@/components/hetna/generador/BotonesCam"
 import { useTemaClaro, useTinta } from "@/lib/hetna/tema-estudio"
@@ -94,6 +96,7 @@ export function Estudio2D({
   medidasFabricar,
   cantidadFabricar,
   textoFabricar,
+  kerfPropio = false,
 }: {
   titulo: string
   acento?: string
@@ -109,6 +112,8 @@ export function Estudio2D({
   pieza: string
   // texto personalizado del diseño (nombres, letrero): viaja a la solicitud en ?texto=
   textoFabricar?: string
+  /** la herramienta ya descuenta el kerf en sus medidas (no se ofrece compensarlo otra vez) */
+  kerfPropio?: boolean
   material?: string
   // servicio, tipo y material (claves del Cotizador) ya elegidos en la
   // herramienta: el Cotizador abre con ellos y Fabrícamelo con el servicio
@@ -199,12 +204,29 @@ export function Estudio2D({
   const capasPropias = !!renombrarCapa || !!paraExportar?.trazos.some((t) => t.capa.includes("@"))
   const [porOperacion, setPorOperacion] = useState(false)
   const usarOperacion = porOperacion && !capasPropias && conSimulacion
-  // lo que va al archivo: capas con el nombre final
+
+  // ---- Revisión para fabricar (lib/generador/fabricacion): material, zonas
+  // delgadas, agujeros chicos, holgura y compensación de kerf
+  const maquina2D: Maquina2D = cotizar?.servicio === "router" || (paraExportar ? esDeRouter(paraExportar) : false) ? "router" : "laser"
+  const [fab, setFab] = useState(() => materialDeTexto(material))
+  useEffect(() => setFab(materialDeTexto(material)), [material])
+  const [kerf, setKerf] = useState(() => materialFab(materialDeTexto(material).id).kerf)
+  const [compensar, setCompensar] = useState(false)
+  const [verZonas, setVerZonas] = useState(false)
+  const usarKerf = compensar && maquina2D === "laser" && !kerfPropio && !/l[aá]mina|acero|alumin|metal/i.test(material || "")
+  // lámina de metal (plasma, fibra): sus reglas son otras; la revisión es para madera, acrílico y cartón
+  const esMetal = /l[aá]mina|acero|alumin|metal/i.test(material || "")
+  const revision = useMemo(
+    () => (!esMetal && paraExportar && paraExportar.trazos.length ? revisar(paraExportar, { material: fab.id, espesor: fab.espesor, maquina: maquina2D }) : null),
+    [paraExportar, fab, maquina2D, esMetal],
+  )
+  // lo que va al archivo: kerf compensado (si se pidió) y capas con el nombre final
   const alArchivo = useMemo(() => {
     if (!paraExportar) return null
-    if (usarOperacion) return dibujoPorOperacion(paraExportar, VEL_REFERENCIA)
-    return { ...paraExportar, trazos: paraExportar.trazos.map((t) => ({ ...t, capa: renombrarCapa ? renombrarCapa(t.capa) : capaFinal(t.capa) })) }
-  }, [paraExportar, renombrarCapa, usarOperacion])
+    const base = usarKerf ? compensarKerf(paraExportar, kerf) : paraExportar
+    if (usarOperacion) return dibujoPorOperacion(base, VEL_REFERENCIA)
+    return { ...base, trazos: base.trazos.map((t) => ({ ...t, capa: renombrarCapa ? renombrarCapa(t.capa) : capaFinal(t.capa) })) }
+  }, [paraExportar, renombrarCapa, usarOperacion, usarKerf, kerf])
   const dxf = (d: Dibujo) => dibujoDXF(d, usarOperacion ? ACI_OPERACION : undefined)
   const b = useMemo(() => (dibujo && dibujo.trazos.length ? cajaDibujo(dibujo.trazos) : null), [dibujo])
   const medidas = useMemo(() => (paraExportar && paraExportar.trazos.length ? cajaDibujo(paraExportar.trazos) : null), [paraExportar])
@@ -271,8 +293,23 @@ export function Estudio2D({
           return <path key={i} d={camino(t.pts, t.cerrado)} fill="none" stroke={tinta(col)} strokeWidth={t.capa === "hoja" ? 1 : 1.3} vectorEffect="non-scaling-stroke" strokeDasharray={t.capa === "doblez" || t.capa === "guia" || t.capa === "marcar" ? "6 4" : undefined} />
         }),
     ]
-    return { W, H, paths, mar, ancho: b.x1 - b.x0, alto: b.y1 - b.y0 }
-  }, [dibujo, b, tinta])
+    // zonas por revisar (sólo sobre el dibujo original, no sobre el acomodo en hojas)
+    const marcas =
+      verZonas && revision && !acomodo
+        ? [...revision.delgadas, ...revision.chicos].map((z, i) => {
+            const r = Math.max(z.ancho, z.alto) / 2 + Math.max(2, (b.x1 - b.x0) * 0.01)
+            // el círculo ayuda a encontrar zonas chicas; una zona grande ya se ve sola
+            const chica = Math.max(z.ancho, z.alto) < 0.15 * Math.max(b.x1 - b.x0, b.y1 - b.y0)
+            return (
+              <g key={`z${i}`}>
+                <path d={camino(z.contorno, true)} fill="#E5484D" fillOpacity={0.55} stroke="none" />
+                {chica && <circle cx={X(z.x)} cy={Y(z.y)} r={f(r)} fill="none" stroke="#E5484D" strokeWidth={2} vectorEffect="non-scaling-stroke" />}
+              </g>
+            )
+          })
+        : []
+    return { W, H, paths: [...paths, ...marcas], mar, ancho: b.x1 - b.x0, alto: b.y1 - b.y0 }
+  }, [dibujo, b, tinta, verZonas, revision, acomodo])
 
   // (memorizada: no se vuelve a armar en cada arrastre o zoom)
   const reglaSvg = useMemo(() => (svg && regla ? <ReglaMm W={svg.W} H={svg.H} mar={svg.mar} ancho={svg.ancho} alto={svg.alto} claro={claro} /> : null), [svg, regla, claro])
@@ -366,7 +403,7 @@ export function Estudio2D({
       {/* En el celular la vista va arriba y fija: se ve cada cambio del panel */}
       {/* Ronda 21 (kevin): la vista fija de 34vh tapaba «Maquinar en CAM 2D» y la cama al bajar; más baja en el celular */}
       <section className={`order-1 flex flex-col bg-[#0D1015] lg:static lg:order-none lg:h-auto lg:max-h-none lg:min-h-[60vh] lg:min-w-0 lg:flex-1 ${enSim ? "relative" : "sticky top-14 z-10 h-[26vh] max-h-[230px] sm:h-[34vh] sm:max-h-[300px]"}`}>
-        <div className="flex items-center gap-1 border-b border-[#1F2937] bg-[#0F141C] px-3 py-2 text-[12.5px] text-[#8A97AB]">
+        <div className="flex items-center gap-1 overflow-x-auto border-b border-[#1F2937] bg-[#0F141C] px-3 py-2 text-[12.5px] text-[#8A97AB]">
           {pestanas.length > 1 ? (
             <div className="mr-auto flex gap-1" role="tablist">
               {pestanas.map(([id, t]) => (
@@ -376,7 +413,7 @@ export function Estudio2D({
                   role="tab"
                   aria-selected={pestana === id}
                   onClick={() => setPestana(id)}
-                  className={`rounded-[7px] px-2.5 py-1 font-semibold ${pestana === id ? "bg-[#1C2431] text-white ring-1 ring-[#C2560A]" : "text-[#8A97AB] hover:text-white"}`}
+                  className={`whitespace-nowrap rounded-[7px] px-2.5 py-1 font-semibold ${pestana === id ? "bg-[#1C2431] text-white ring-1 ring-[#C2560A]" : "text-[#8A97AB] hover:text-white"}`}
                 >
                   <T>{t}</T>
                 </button>
@@ -386,7 +423,7 @@ export function Estudio2D({
             <span className="mr-auto font-semibold text-[#C9D2E0]"><T>Vista 2D</T></span>
           )}
           {!en3D && !enPlano && !enSim && (
-            <button type="button" onClick={() => setRegla((r) => !r)} aria-pressed={regla} className="rounded-[7px] px-2.5 py-1 hover:bg-[#1C2431] hover:text-white">
+            <button type="button" onClick={() => setRegla((r) => !r)} aria-pressed={regla} className="whitespace-nowrap rounded-[7px] px-2.5 py-1 hover:bg-[#1C2431] hover:text-white">
               <T>{regla ? "Ocultar regla" : "Regla mm"}</T>
             </button>
           )}
@@ -395,7 +432,7 @@ export function Estudio2D({
             ["Acercar", () => zoomEn(vista.k * 1.3, 0, 0)],
             ["Alejar", () => zoomEn(vista.k / 1.3, 0, 0)],
           ]).map(([t, fn]) => (
-            <button key={t as string} type="button" onClick={fn as () => void} className="rounded-[7px] px-2.5 py-1 hover:bg-[#1C2431] hover:text-white">
+            <button key={t as string} type="button" onClick={fn as () => void} className="whitespace-nowrap rounded-[7px] px-2.5 py-1 hover:bg-[#1C2431] hover:text-white">
               <T>{t as string}</T>
             </button>
           ))}
@@ -529,6 +566,28 @@ export function Estudio2D({
           )}
         </section>
 
+        {revision && (
+          <RevisionFabricacion
+            revision={revision}
+            maquina={maquina2D}
+            kerfPropio={kerfPropio}
+            compensar={compensar}
+            cambiarCompensar={setCompensar}
+            kerf={kerf}
+            cambiarKerf={setKerf}
+            cambiarMaterial={(id) => {
+              setFab((x) => ({ ...x, id }))
+              setKerf(materialFab(id).kerf)
+            }}
+            cambiarEspesor={(espesor) => setFab((x) => ({ ...x, espesor }))}
+            verZonas={verZonas}
+            cambiarVerZonas={(v) => {
+              setVerZonas(v)
+              if (v) setPestana("2d")
+            }}
+            enAcomodo={acomodo}
+          />
+        )}
         <Seccion titulo="Descargar" nota={descargas ? undefined : "Gratis, sin cuenta · no gasta créditos."}>
           {descargas ? (
             descargas(exportar)
@@ -538,6 +597,14 @@ export function Estudio2D({
               <Boton onClick={() => exportar("svg")}><T>SVG</T></Boton>
               <Boton onClick={() => exportar("pdf")}><T>PDF</T></Boton>
             </div>
+          )}
+          {usarKerf && (
+            <p className="m-0 flex flex-wrap items-center gap-x-2 text-[12px] text-[#8A97AB]">
+              <T>{`Con kerf compensado (${kerf} mm).`}</T>
+              <button type="button" onClick={() => setCompensar(false)} className="font-semibold text-[#F28A3C] hover:underline">
+                <T>Quitar</T>
+              </button>
+            </p>
           )}
           {usarOperacion && (
             <p className="m-0 flex flex-wrap items-center gap-x-2 text-[12px] text-[#8A97AB]">

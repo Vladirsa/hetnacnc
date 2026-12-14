@@ -2,6 +2,7 @@
 
 // Organizadores de cajón (2D Studio): separadores a la medida del cajón que
 // se encastran a media madera, con muescas para meter los dedos.
+import { SugerenciaHolgura } from "@/components/hetna/estudio/SugerenciaHolgura"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useMemo, useState } from "react"
 
@@ -89,6 +90,7 @@ export function GeneradorOrganizador() {
         <div className="grid grid-cols-2 gap-2">
           <CampoNum etiqueta="Espesor" valor={espesor} cambiar={setEspesor} />
           <CampoNum etiqueta="Holgura" valor={holgura} cambiar={setHolgura} />
+          <SugerenciaHolgura material="MDF" maquina="laser" actual={holgura} usar={setHolgura} />
         </div>
       </Seccion>
       <Seccion titulo="Hoja de material">

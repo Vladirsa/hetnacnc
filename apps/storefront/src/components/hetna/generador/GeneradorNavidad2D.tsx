@@ -151,6 +151,7 @@ export function GeneradorNavidad2D({ modo, cabecera }: { modo: ModoNavidad2D; ca
 
   return (
     <Estudio2D
+      kerfPropio
       titulo={t.titulo}
       acento="2D"
       subtitulo={t.subtitulo}

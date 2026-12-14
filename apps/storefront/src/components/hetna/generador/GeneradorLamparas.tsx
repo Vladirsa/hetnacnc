@@ -2,6 +2,7 @@
 
 // Lámparas por capas (2D Studio): costillas que se encastran en anillos, con
 // el hueco del socket en la base.
+import { SugerenciaHolgura } from "@/components/hetna/estudio/SugerenciaHolgura"
 import { useMemo, useState } from "react"
 
 import { CampoNum, Interruptor, Opciones, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
@@ -85,6 +86,7 @@ export function GeneradorLamparas({ cabecera }: { cabecera?: React.ReactNode }) 
         <div className="grid grid-cols-2 gap-2">
           <CampoNum etiqueta="Espesor" valor={espesor} cambiar={setEspesor} />
           <CampoNum etiqueta="Holgura" valor={holgura} cambiar={setHolgura} />
+          <SugerenciaHolgura material="MDF" maquina="laser" actual={holgura} usar={setHolgura} />
           <CampoNum etiqueta="Hoja ancho" valor={hojaAncho} cambiar={setHojaAncho} />
           <CampoNum etiqueta="Hoja alto" valor={hojaAlto} cambiar={setHojaAlto} />
         </div>
