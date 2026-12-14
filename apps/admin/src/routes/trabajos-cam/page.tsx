@@ -493,7 +493,7 @@ function Detalle({ id, onCerrar, onCambio }: { id: string; onCerrar: () => void;
 
 export const config = {
   label: "Trabajos CAM",
-  nested: "solicitudes",
+  nested: "/solicitudes",
   icon: () => (
     <svg
       width="16"
