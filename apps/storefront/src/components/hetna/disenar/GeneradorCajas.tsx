@@ -38,9 +38,15 @@ const inicial = (e: EsquemaCajas): Valores => {
   return v
 }
 
-const aQuery = (v: Valores) => {
+// Sólo va en la liga lo que difiere del valor de fábrica: Boxes.py usa ese
+// mismo valor cuando no lo recibe. Con las 82 medidas de UniversalBox la liga
+// pasaba de 1,700 caracteres y el servidor respondía 502 (dic 2026).
+const aQuery = (v: Valores, base: Valores = {}) => {
   const q = new URLSearchParams()
-  for (const [k, x] of Object.entries(v)) q.set(k, typeof x === "boolean" ? (x ? "1" : "0") : String(x))
+  for (const [k, x] of Object.entries(v)) {
+    if (k in base && String(x) === String(base[k])) continue
+    q.set(k, typeof x === "boolean" ? (x ? "1" : "0") : String(x))
+  }
   return q
 }
 
@@ -215,7 +221,7 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
     return () => window.clearTimeout(t)
   }, [valores, material, esquema])
 
-  const query = useMemo(() => aQuery(valores).toString(), [valores])
+  const query = useMemo(() => aQuery(valores, inicial(esquema)).toString(), [valores, esquema])
 
   // Vista previa en vivo (se espera medio segundo tras el último cambio)
   useEffect(() => {
