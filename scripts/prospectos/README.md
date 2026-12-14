@@ -245,6 +245,42 @@ Instalar en el servidor (una vez), corre cada día a las 7:40:
 
 Probar sin mandar nada: `.venv/bin/python cazar_solicitudes.py --probar --tanda 3`
 
+## Agente «Cazador de talleres»
+
+El gemelo del Cazador de solicitudes, pero del lado de los talleres: busca en la web
+pública (último mes) **talleres CNC de México con señales de querer más clientes** y
+los manda al flujo de n8n «Agente HETNA - Cazador de talleres» (webhook
+`hetna-cazador-talleres`, `https://n8n.hetnacnc.com/workflow/7QzGbR7PRzL5qP7y`).
+Método adaptado de *first-customer-finder* (licencia MIT).
+
+- **Cinco tipos de señal:** demanda (contratan vendedor de corte láser/CNC), dolor
+  (preguntan cómo conseguir clientes), parche (anuncian su servicio), cambio (buscan
+  dejar Mercado Libre por comisiones) y momento (abren, crecen, compran máquina).
+- **Calificación 0–100** = dolor/5×25 + encaje/5×25 + momento/5×20 + contacto/5×15 +
+  evidencia/5×15. Menos de 50 no pasa. La IA (la misma llave de Groq) da los puntos y
+  la frase literal que los prueba.
+- **Telegram:** cada taller con su prueba, por qué ahora y un primer mensaje en voz de
+  Vladímir (máx. 90 palabras, sin ligas). **Nunca se manda solo**: tú decides.
+- **Talleres con correo de empresa publicado** → entran a la hoja como tipo `Taller`,
+  segmento `senal`; la campaña les manda los correos de talleres de servicio, con liga
+  de baja. Sólo si el correo es del dominio del propio taller (su web, o la página
+  fuente cuando no es bolsa de trabajo, foro o marketplace). Correos gratuitos
+  (gmail, hotmail…) y el resto van sólo a Telegram.
+- No repite talleres: guarda nombre y dominio de los ya avisados en
+  `datos/talleres_senales.jsonl`. `--probar` no marca nada ni mueve la rotación.
+- Sólo fuentes públicas; se saltan Facebook, Instagram y TikTok (no se pueden leer sin
+  sesión) y directorios de marketplaces.
+
+Instalar en el servidor (una vez), corre lunes, miércoles y viernes a las 7:55:
+
+```bash
+( crontab -l 2>/dev/null | grep -v correr_cazador_talleres.sh ; echo "55 7 * * 1,3,5 $HOME/hetnacnc/scripts/prospectos/correr_cazador_talleres.sh" ) | crontab -
+```
+
+Probar sin mandar nada: `.venv/bin/python cazar_talleres.py --probar --tanda 3`
+
+Código de los nodos: `n8n/cazador_talleres/*.js`.
+
 ## Agente «Monitor de precios de materiales»
 
 Lunes y jueves mide el precio público (páginas de producto de tiendas y
