@@ -1,6 +1,7 @@
 "use client"
 
 import { ColumnaExportar, REJILLA_ESTUDIO } from "@/components/hetna/estudio/ColumnaExportar"
+import { CentroFabricacion, useFabricacion } from "@/components/hetna/estudio/FabricacionPropia"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { BotonesCam } from "./BotonesCam"
 import { useMemo, useState } from "react"
@@ -152,6 +153,12 @@ export function GeneradorConvertidor({ cabecera }: { cabecera?: React.ReactNode 
   const salida3d = archivo?.tipo === "3d" && factorOk ? escalarMalla(archivo.malla, factor) : null
   const med3d = salida3d ? medidasMalla(salida3d) : null
 
+  // revisión para fabricar y simulación del 2D (el material se cambia en el panel)
+  const materialFab = `MDF de ${modo === "espesor" && numero(espDespues) > 0 ? numero(espDespues) : 3} mm`
+  const fab = useFabricacion(salida2d && salida2d.trazos.length ? salida2d : null, materialFab)
+  // el kerf compensado sólo va en las descargas: al Cotizador, al taller y al CAM va tal cual
+  const paraBajar = (d: Dibujo) => (fab.usarKerf ? fab.aplicar(d) : d)
+
   const raiz = archivo ? archivo.nombre.replace(/\.[^.]+$/, "") + (factorOk && factor !== 1 ? `-x${r2(factor)}` : "") : ""
 
   // STEP de salida: el sólido original (escalado) si vino de STEP; si no, caras planas de la malla
@@ -264,6 +271,7 @@ export function GeneradorConvertidor({ cabecera }: { cabecera?: React.ReactNode 
                 </ul>
               )}
               {vista && (
+                <CentroFabricacion dibujo={salida2d} material={materialFab} revision={fab.revision} verZonas={fab.verZonas} ocultarZonas={() => fab.setVerZonas(false)}>
                 <div className="bg-white border border-[#E7E4DC] rounded-[14px] p-3 lg:p-5">
                   <div className="w-full [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-[520px]" dangerouslySetInnerHTML={{ __html: vista }} />
                   <div className="mt-3 flex flex-wrap gap-4 text-[12.5px] text-[#6B6A63]">
@@ -271,6 +279,7 @@ export function GeneradorConvertidor({ cabecera }: { cabecera?: React.ReactNode 
                     <span className="flex items-center gap-2"><span className="w-6 border-t-2 border-[#1F5FBF]" /> <T>Línea abierta</T></span>
                   </div>
                 </div>
+                </CentroFabricacion>
               )}
               {med && med0 && (
                 <dl className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-2 m-0">
@@ -346,13 +355,15 @@ export function GeneradorConvertidor({ cabecera }: { cabecera?: React.ReactNode 
             <BotonesCam nombre={raiz} dxf={() => dibujoDXF(salida2d)} />
             {avisoCotizar && <p className="m-0 text-[13px] text-[#8A1C1C]">{avisoCotizar}</p>}
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => descargar(`${raiz}.dxf`, dibujoDXF(salida2d), "application/dxf")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
+              <button type="button" onClick={() => descargar(`${raiz}.dxf`, dibujoDXF(paraBajar(salida2d)), "application/dxf")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
                 <T>Descargar DXF</T>
               </button>
-              <button type="button" onClick={() => descargar(`${raiz}.svg`, dibujoSVG(salida2d, "corte"), "image/svg+xml")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
+              <button type="button" onClick={() => descargar(`${raiz}.svg`, dibujoSVG(paraBajar(salida2d), "corte"), "image/svg+xml")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
                 <T>Descargar SVG</T>
               </button>
             </div>
+            {fab.usarKerf && <p className="m-0 text-[12.5px] text-[#6B6A63]"><T>{`Con kerf compensado (${fab.kerf} mm) en DXF y SVG. Al Cotizador, al taller y al CAM va sin compensar.`}</T></p>}
+            {fab.panel}
             </>
           )}
           {archivo?.tipo === "3d" && med3d && med3d0 && salida3d && salida3d.tris.length > 0 && (

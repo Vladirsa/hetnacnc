@@ -1,6 +1,7 @@
 "use client"
 
 import { ColumnaExportar, REJILLA_ESTUDIO } from "@/components/hetna/estudio/ColumnaExportar"
+import { CentroFabricacion, useFabricacion } from "@/components/hetna/estudio/FabricacionPropia"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { BotonesCam } from "./BotonesCam"
 import { useMemo, useState } from "react"
@@ -8,17 +9,18 @@ import { useParams } from "next/navigation"
 
 import { mandarAFabricar, mandarPaqueteACotizador, nombresDeArchivo } from "@/lib/generador/aCotizador"
 import { type PiezaAnidar, anidar, hojaAnidadaSVG, hojasComoDibujo, separarPiezas } from "@/lib/generador/anidado"
-import { dibujoDXF, dibujoSVG, leerDXF, leerSVG, medidas, unir } from "@/lib/generador/vectores"
+import { type Dibujo, dibujoDXF, dibujoSVG, leerDXF, leerSVG, medidas, unir } from "@/lib/generador/vectores"
 
 const LIMITE = 20 * 1024 * 1024
+// material y máquina con que arranca la revisión para fabricar (se cambian en el panel)
 const HOJAS = [
-  { etiqueta: "Láser 600 × 400", ancho: 600, alto: 400 },
-  { etiqueta: "Láser 900 × 600", ancho: 900, alto: 600 },
-  { etiqueta: "Láser 1300 × 900", ancho: 1300, alto: 900 },
-  { etiqueta: "MDF 1220 × 2440", ancho: 1220, alto: 2440 },
-  { etiqueta: "Melamina 1830 × 2440", ancho: 1830, alto: 2440 },
-  { etiqueta: "Lámina 1220 × 2440", ancho: 1220, alto: 2440 },
-]
+  { etiqueta: "Láser 600 × 400", ancho: 600, alto: 400, material: "MDF de 3 mm", maquina: "laser" },
+  { etiqueta: "Láser 900 × 600", ancho: 900, alto: 600, material: "MDF de 3 mm", maquina: "laser" },
+  { etiqueta: "Láser 1300 × 900", ancho: 1300, alto: 900, material: "MDF de 3 mm", maquina: "laser" },
+  { etiqueta: "MDF 1220 × 2440", ancho: 1220, alto: 2440, material: "MDF de 15 mm", maquina: "router" },
+  { etiqueta: "Melamina 1830 × 2440", ancho: 1830, alto: 2440, material: "MDF de 15 mm", maquina: "router" },
+  { etiqueta: "Lámina 1220 × 2440", ancho: 1220, alto: 2440, material: "Lámina", maquina: "laser" },
+] as const
 const numero = (s: string) => parseFloat((s || "").replace(",", "."))
 const r1 = (x: number) => Math.round(x * 10) / 10
 
@@ -113,6 +115,13 @@ export function GeneradorAnidado({ cabecera }: { cabecera?: React.ReactNode }) {
   const listo = !!r && r.hojas.length > 0
   const dibujoTodo = useMemo(() => (r ? hojasComoDibujo(r, hoja) : null), [r, hoja.ancho, hoja.alto]) // eslint-disable-line react-hooks/exhaustive-deps
   const nombre = `anidado-hetna-${r1(hoja.ancho)}x${r1(hoja.alto)}`
+  // la hoja que se ve: con ella van la simulación y la revisión (la capa HOJA no se corta)
+  const hojaActual = r && r.hojas.length ? r.hojas[Math.min(hojaVista, r.hojas.length - 1)] : null
+  const dibujoHoja = useMemo<Dibujo | null>(() => (hojaActual ? { trazos: hojaActual.trazos, avisos: [], unidades: "mm" } : null), [hojaActual])
+  const tipoHoja = HOJAS[hojaIdx]
+  const fab = useFabricacion(dibujoHoja, tipoHoja.material, { maquina: tipoHoja.maquina })
+  // el kerf compensado sólo va en las descargas: al Cotizador, al taller y al CAM va tal cual
+  const paraBajar = (d: Dibujo) => (fab.usarKerf ? fab.aplicar(d) : d)
   const colocadas = r ? r.hojas.reduce((s, h) => s + h.colocaciones.length, 0) : 0
 
   return (
@@ -158,7 +167,7 @@ export function GeneradorAnidado({ cabecera }: { cabecera?: React.ReactNode }) {
                     min={0}
                     value={p.cantidad}
                     onChange={(e) => setPiezas((xs) => xs.map((x) => (x.id === p.id ? { ...x, cantidad: Math.max(0, Math.round(Number(e.target.value) || 0)) } : x)))}
-                    className="w-16 h-9 rounded-[8px] border border-[#D9D5C9] px-2 text-center text-[14px] text-[#1B1B18]"
+                    className="w-16 h-9 rounded-[8px] border border-[#D9D5C9] bg-white px-2 text-center text-[14px] text-[#1B1B18]"
                     aria-label={`Cantidad de ${p.nombre}`}
                   />
                   <button type="button" onClick={() => setPiezas((xs) => xs.filter((x) => x.id !== p.id))} className="text-[12px] font-semibold text-[#6B675C] hover:text-[#B3261E]"><T>Quitar</T></button>
@@ -228,9 +237,11 @@ export function GeneradorAnidado({ cabecera }: { cabecera?: React.ReactNode }) {
                       {r.hojas.map((h, i) => <Opcion key={i} activa={hojaVista === i} onClick={() => setHojaVista(i)}><T>Hoja</T> {i + 1} · {h.colocaciones.length} <T>pzas</T></Opcion>)}
                     </div>
                   )}
-                  <div className="bg-white border border-[#E7E4DC] rounded-[14px] p-3 lg:p-4">
-                    <div className="w-full [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-[560px]" dangerouslySetInnerHTML={{ __html: vistas[Math.min(hojaVista, vistas.length - 1)] || "" }} />
-                  </div>
+                  <CentroFabricacion dibujo={dibujoHoja} material={tipoHoja.material} revision={fab.revision} verZonas={fab.verZonas} ocultarZonas={() => fab.setVerZonas(false)}>
+                    <div className="bg-white border border-[#E7E4DC] rounded-[14px] p-3 lg:p-4">
+                      <div className="w-full [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-[560px]" dangerouslySetInnerHTML={{ __html: vistas[Math.min(hojaVista, vistas.length - 1)] || "" }} />
+                    </div>
+                  </CentroFabricacion>
 
                 </>
               )}
@@ -273,16 +284,19 @@ export function GeneradorAnidado({ cabecera }: { cabecera?: React.ReactNode }) {
                   <BotonesCam nombre={nombre} dxf={() => dibujoDXF(dibujoTodo!)} />
                   {aviso && <p className="m-0 text-[13px] text-[#8A1C1C]">{aviso}</p>}
                   <div className="grid grid-cols-2 gap-2">
-                    <button type="button" onClick={() => descargar(`${nombre}.dxf`, dibujoDXF(dibujoTodo!), "application/dxf")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
+                    <button type="button" onClick={() => descargar(`${nombre}.dxf`, dibujoDXF(paraBajar(dibujoTodo!)), "application/dxf")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
                       <T>Descargar DXF</T>
                     </button>
-                    <button type="button" onClick={() => descargar(`${nombre}.svg`, dibujoSVG(dibujoTodo!, "corte"), "image/svg+xml")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
+                    <button type="button" onClick={() => descargar(`${nombre}.svg`, dibujoSVG(paraBajar(dibujoTodo!), "corte"), "image/svg+xml")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
                       <T>Descargar SVG</T>
                     </button>
                   </div>
                   <p className="m-0 text-[12.5px] text-[#6B6A63]">
                     <T>El acomodo usa el rectángulo que envuelve a cada pieza (con giro de 90° si lo permites). Las hojas van una junto a otra en el DXF, en capas HOJA y CORTE.</T>
                   </p>
+                  {fab.usarKerf && <p className="m-0 text-[12.5px] text-[#6B6A63]"><T>{`Con kerf compensado (${fab.kerf} mm) en DXF y SVG. Al Cotizador, al taller y al CAM va sin compensar.`}</T></p>}
+                  {r.hojas.length > 1 && fab.revision && <p className="m-0 text-[12.5px] text-[#6B6A63]"><T>La revisión y la simulación son de la hoja que estás viendo.</T></p>}
+                  {fab.panel}
                 </>
               )}
             </>
