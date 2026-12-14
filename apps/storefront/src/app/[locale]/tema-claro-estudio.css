@@ -201,6 +201,7 @@
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#A84A08\]:hover { background-color: #A84A08; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#A9480A\]:hover { background-color: #A9480A; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#C2560A\]:hover { background-color: #C2560A; }
+.zona-estudio[data-tema="claro"] .hover\:bg-\[\#C2560A\]\/10:hover { background-color: rgb(194 86 10 / 0.1); }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#C2560A\]\/5:hover { background-color: rgb(194 86 10 / 0.05); }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#E65C12\]:hover { background-color: #E65C12; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#F07A1A\]:hover { background-color: #F07A1A; }

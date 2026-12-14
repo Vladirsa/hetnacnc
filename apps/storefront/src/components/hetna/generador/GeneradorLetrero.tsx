@@ -11,7 +11,9 @@ import { ListaNombresZip } from "./ListaNombresZip"
 import { PrecioFabricar } from "./PrecioFabricar"
 import { ColumnaExportar, REJILLA_ESTUDIO } from "@/components/hetna/estudio/ColumnaExportar"
 import { type Fuente, type Letrero, type OpcionesLetrero, hacerLetrero, vistaLetrero } from "@/lib/generador/letreros"
-import { vectorDXF, vectorSVG } from "@/lib/generador/trazado"
+import { vectorADibujo, vectorDXF, vectorSVG } from "@/lib/generador/trazado"
+import { dibujoDXF, dibujoSVG } from "@/lib/generador/vectores"
+import { CentroFabricacion, useFabricacion } from "@/components/hetna/estudio/FabricacionPropia"
 
 const CDN = "https://cdn.jsdelivr.net/npm"
 const OPENTYPE = `${CDN}/opentype.js@1.3.4/dist/opentype.min.js`
@@ -234,6 +236,11 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
 
   const vista = useMemo(() => (res ? vistaLetrero(res) : ""), [res])
   const listo = !!res && res.ancho > 0
+  // el letrero como Dibujo en mm: simulación del corte, revisión para fabricar y kerf en la descarga
+  const dibujoFab = useMemo(() => (res && res.ancho > 0 ? vectorADibujo(res.vector, res.ancho) : null), [res])
+  const fab = useFabricacion(dibujoFab, `MDF de ${espesor} mm`, { maquina })
+  const bajarDXF = () => (fab.usarKerf && dibujoFab ? dibujoDXF(fab.aplicar(dibujoFab), { GRABADO: 5 }) : vectorDXF(res!.vector, res!.ancho))
+  const bajarSVG = () => (fab.usarKerf && dibujoFab ? dibujoSVG(fab.aplicar(dibujoFab), "corte") : vectorSVG(res!.vector, res!.ancho))
   const nombreFuente = propia ? propia.nombre : FUENTES.find((x) => x.id === fuenteId)?.nombre || ""
   const archivo = `letrero-hetna-${(texto.split("\n")[0] || "texto").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30).toLowerCase() || "texto"}`
   const multilinea = texto.includes("\n")
@@ -383,13 +390,15 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
             <span className="text-[13px] text-[#6B6A63]"><T>Vista previa</T><Tr>{maquina === "router" && numero(fresa) > 0 ? " · en rojo lo que la fresa no alcanza" : ""}</Tr></span>
             <span className="text-[13px] text-[#6B6A63]" aria-live="polite"><Tr>{calculando || cargando ? "Calculando..." : ""}</Tr></span>
           </div>
-          <div className="vista-clara bg-white border border-[#E7E4DC] rounded-[14px] p-4 flex items-center justify-center min-h-[220px]" style={{ backgroundColor: "#FFFFFF" }}>
-            {vista ? (
-              <div className={`w-full [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-[460px] ${calculando ? "opacity-60" : ""}`} dangerouslySetInnerHTML={{ __html: vista }} />
-            ) : (
-              <span className="text-[14px] text-[#6B6A63]"><Tr>{cargando ? "Cargando tipografía..." : "Escribe un texto"}</Tr></span>
-            )}
-          </div>
+          <CentroFabricacion dibujo={dibujoFab} material={`MDF de ${espesor} mm`} revision={fab.revision} verZonas={fab.verZonas} ocultarZonas={() => fab.setVerZonas(false)}>
+            <div className="vista-clara bg-white border border-[#E7E4DC] rounded-[14px] p-4 flex items-center justify-center min-h-[220px]" style={{ backgroundColor: "#FFFFFF" }}>
+              {vista ? (
+                <div className={`w-full [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-[460px] ${calculando ? "opacity-60" : ""}`} dangerouslySetInnerHTML={{ __html: vista }} />
+              ) : (
+                <span className="text-[14px] text-[#6B6A63]"><Tr>{cargando ? "Cargando tipografía..." : "Escribe un texto"}</Tr></span>
+              )}
+            </div>
+          </CentroFabricacion>
 
           {res && listo && (
             <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2 m-0">
@@ -440,10 +449,10 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
               <p className="m-0 text-[12.5px] text-[#6B6A63]"><T>«Mandar a fabricar» abre la solicitud a talleres con tu archivo y estos datos ya puestos; ellos te dan su precio final.</T></p>
               {aviso && <p className="m-0 text-[13px] text-[#8A1C1C]">{aviso}</p>}
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => descargar(`${archivo}.dxf`, vectorDXF(res.vector, res.ancho), "application/dxf")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
+                <button type="button" onClick={() => descargar(`${archivo}.dxf`, bajarDXF(), "application/dxf")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
                   <T>Descargar DXF</T>
                 </button>
-                <button type="button" onClick={() => descargar(`${archivo}.svg`, vectorSVG(res.vector, res.ancho), "image/svg+xml")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
+                <button type="button" onClick={() => descargar(`${archivo}.svg`, bajarSVG(), "image/svg+xml")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
                   <T>Descargar SVG</T>
                 </button>
               </div>
@@ -452,6 +461,10 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
                   ? (maquina === "router" ? "En el DXF: capa PLACA con el contorno y los barrenos (corte) y capa GRABADO con las letras (bolsillo o grabado)." : "En el DXF: capa PLACA con el contorno y los barrenos (corte) y capa GRABADO con las letras (grabado).")
                   : "En el DXF: capa CORTE con el contorno de las letras ya unidas, en mm."}</Tr>
               </p>
+              {fab.usarKerf && (
+                <p className="m-0 text-[12.5px] text-[#6B6A63]"><T>{`Con kerf compensado (${fab.kerf} mm) en la descarga. Al taller va sin compensar: ellos ponen el de su máquina.`}</T></p>
+              )}
+              {fab.panel}
             </>
           )}
         </ColumnaExportar>
