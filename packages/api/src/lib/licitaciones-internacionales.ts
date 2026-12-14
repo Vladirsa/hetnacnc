@@ -52,11 +52,17 @@ async function leerJson(url: string, opciones: { timeoutMs?: number; headers?: R
     const r = await fetch(url, { headers: { accept: "application/json", "user-agent": AGENTE, ...opciones.headers }, signal: ctl.signal })
     const cuerpo = await r.text()
     if (!r.ok) {
-      const e: any = new Error(`${r.status} en ${new URL(url).host}: ${cuerpo.slice(0, 160)}`)
+      const limpio = cuerpo.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()
+      const e: any = new Error(`${r.status} en ${new URL(url).host}: ${limpio.slice(0, 120)}`)
       e.status = r.status
       throw e
     }
-    return JSON.parse(cuerpo)
+    try {
+      return JSON.parse(cuerpo)
+    } catch {
+      const limpio = cuerpo.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()
+      throw new Error(`respuesta no válida de ${new URL(url).host}: ${limpio.slice(0, 120)}`)
+    }
   } finally {
     clearTimeout(t)
   }
@@ -71,8 +77,10 @@ type Fuente = {
 }
 
 /** Arma una licitación si el texto es del giro (null si no). */
-function delGiro(base: Omit<LicitacionNormal, "palabras">, idioma: Idioma, extra = ""): LicitacionNormal | null {
-  const palabras = coincideGiro(base.titulo, extra, idioma)
+// Sólo el TÍTULO decide (las descripciones de Colombia y Chile son largas y
+// genéricas: con ellas se colaban lavanderías e interventorías).
+function delGiro(base: Omit<LicitacionNormal, "palabras">, idioma: Idioma, _extra = ""): LicitacionNormal | null {
+  const palabras = coincideGiro(base.titulo, "", idioma)
   return palabras.length ? { ...base, palabras } : null
 }
 
@@ -134,10 +142,18 @@ const leerBrasil: Fuente["leer"] = async () => {
   const hasta = new Date(Date.now() + 90 * DIA).toISOString().slice(0, 10).replaceAll("-", "")
   const lics: LicitacionNormal[] = []
   let revisadas = 0
-  const maxPaginas = Number(process.env.PNCP_MAX_PAGINAS || 80)
+  const maxPaginas = Number(process.env.PNCP_MAX_PAGINAS || 40)
   for (let pagina = 1; pagina <= maxPaginas; pagina++) {
     const url = `https://pncp.gov.br/api/consulta/v1/contratacoes/proposta?dataFinal=${hasta}&pagina=${pagina}&tamanhoPagina=50`
-    const j = await leerJson(url, { timeoutMs: 45_000 })
+    let j: any
+    try {
+      j = await leerJson(url, { timeoutMs: 45_000 })
+    } catch (e) {
+      // PNCP limita las consultas ("Limite de requisições excedido"): nos
+      // quedamos con lo que ya se leyó y mañana se sigue.
+      if (pagina === 1) throw e
+      break
+    }
     const datos = Array.isArray(j?.data) ? j.data : []
     for (const f of datos) {
       revisadas++
@@ -168,7 +184,7 @@ const leerBrasil: Fuente["leer"] = async () => {
     }
     const restantes = Number(j?.paginasRestantes ?? 0)
     if (!datos.length || restantes <= 0) break
-    await espera(600)
+    await espera(2500)
   }
   return { revisadas, licitaciones: lics }
 }
