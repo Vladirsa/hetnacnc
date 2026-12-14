@@ -162,7 +162,7 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
   const [material, setMaterial] = useState<string>("")
   const [vista, setVista] = useState<string>("")
   const [svgCrudo, setSvgCrudo] = useState<string>("") // tal cual sale, para la vista 3D
-  const [pestana, setPestana] = useState<"plano" | "3d" | "exportar">("plano")
+  const [pestana, setPestana] = useState<"plano" | "3d">("plano")
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [abiertos, setAbiertos] = useState<Record<number, boolean>>({ 0: true, 1: true })
@@ -319,7 +319,7 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
 
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0D1015] text-white lg:flex-row">
-      <aside className="order-2 flex w-full flex-col gap-4 border-t border-[#1F2937] bg-[#111722] p-4 lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:order-none lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))] lg:w-[340px] lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-t-0">
+      <aside className="order-2 flex w-full flex-col gap-4 border-t border-[#1F2937] bg-[#111722] p-4 lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:order-none lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))] lg:w-[300px] lg:shrink-0 xl:w-[330px] lg:overflow-y-auto lg:border-r lg:border-t-0">
         <div className="flex flex-col gap-2">
           <LocalizedClientLink href="/disenar/caja-con-juntas" className="self-start text-[12px] font-semibold text-[#F28A3C] hover:underline">
             <T>← Caja con juntas (con vista 3D)</T>
@@ -414,14 +414,6 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
           </div>
         </section>
 
-        <p className="m-0 text-[12px] leading-relaxed text-[#8A97AB]">
-          <T>DXF para router o plasma; SVG o LightBurn para láser. ¿Router sin CAM? Pásalo a</T><Tr>{" "}</Tr>
-          <LocalizedClientLink href="/cam/subir" className="font-semibold text-[#F28A3C] hover:underline">
-            <T>DXF a G-code</T>
-          </LocalizedClientLink>
-          <T>. Haz una prueba de encaje en un recorte antes de cortar todo.</T>
-        </p>
-
         <div className="tema-estudio rounded-[12px]">
           <BloquePublicidad compacto />
         </div>
@@ -434,8 +426,8 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
           <T>(GPL-3.0), sin modificar. Interfaz y conexión con talleres: HETNA.</T>
         </p>
 
-        {/* Descargas y venta siempre a la mano, al pie del panel */}
-        <div className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-auto flex flex-col gap-2 border-t border-[#1F2937] bg-[#111722] px-4 pb-4 pt-3 shadow-[0_-8px_16px_rgba(0,0,0,0.35)]">
+        {/* Descargas y venta siempre a la mano, al pie del panel (celular; en escritorio van en la columna derecha) */}
+        <div className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-auto flex flex-col lg:hidden gap-2 border-t border-[#1F2937] bg-[#111722] px-4 pb-4 pt-3 shadow-[0_-8px_16px_rgba(0,0,0,0.35)]">
           <div className="grid grid-cols-4 gap-1.5">
             {FORMATOS.map((f) => (
               <Boton key={f.id} tipo="secundario" titulo={f.para} descarga href={rutaArchivo(locale, "generar", esquema.id, `formato=${f.id}&descargar=1&${query}`)}>
@@ -459,7 +451,6 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
               [
                 ["plano", "Plano 2D"],
                 ["3d", "Vista 3D"],
-                ["exportar", "Exportación"],
               ] as const
             ).map(([id, txt]) => (
               <button
@@ -495,41 +486,6 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
             ) : (
               <div className="absolute inset-0 grid place-items-center p-6 text-center text-[14px] text-[#8A97AB]"><Tr>{error || "Dibujando…"}</Tr></div>
             )}
-          </div>
-        )}
-        {pestana === "exportar" && (
-          <div className="flex-1 overflow-y-auto p-4 lg:p-6">
-            <h2 className="m-0 text-[17px] font-bold text-white"><T>Archivos de corte</T></h2>
-            <p className="m-0 mt-1 text-[13px] text-[#8A97AB]"><T>Con tus medidas y tu material. Haz una prueba de encaje en un recorte antes de cortar todo.</T></p>
-            <div className="mt-4 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-              {FORMATOS_TODOS.filter((f) => !esquema.formatos?.length || esquema.formatos.includes(f.id)).map((f) => (
-                <a
-                  key={f.id}
-                  href={rutaArchivo(locale, "generar", esquema.id, `formato=${f.id}&descargar=1&${query}`)}
-                  download
-                  className="flex flex-col gap-1 rounded-[12px] border border-[#2B3648] bg-[#1C2431] p-3.5 hover:border-[#F28A3C]"
-                >
-                  <span className="flex items-center justify-between text-[15px] font-bold text-white">
-                    <Tr>{f.nombre}</Tr>
-                    <span className="text-[11px] font-semibold text-[#8A97AB]">.<Tr>{f.ext}</Tr></span>
-                  </span>
-                  <span className="text-[12.5px] leading-snug text-[#C9D2E0]"><Tr>{f.para}</Tr></span>
-                  {f.nota && <span className="text-[11.5px] leading-snug text-[#F2D29B]"><T>{f.nota}</T></span>}
-                </a>
-              ))}
-            </div>
-            <div className="mt-4 flex flex-col gap-2 rounded-[12px] border border-[#C2560A]/50 bg-[#C2560A]/10 p-4">
-              <span className="text-[15px] font-bold"><T>¿No tienes máquina?</T></span>
-              <span className="text-[13px] text-[#F2D29B]"><T>Un taller de HETNA te la corta y te la envía: el archivo, las medidas y el material ya van llenos.</T></span>
-              <div className="flex max-w-[420px] gap-2">
-                <a href={fabricar} className="flex-1 rounded-[8px] bg-[#16794F] px-3 py-2 text-center text-[13px] font-semibold text-white hover:bg-[#12623F]">
-                  <T>Mandar a fabricar</T>
-                </a>
-                <LocalizedClientLink href="/cam/subir" className="flex-1 rounded-[8px] bg-[#2B3648] px-3 py-2 text-center text-[13px] font-semibold text-white hover:bg-[#344158]">
-                  <T>DXF a G-code</T>
-                </LocalizedClientLink>
-              </div>
-            </div>
           </div>
         )}
         <div
@@ -597,6 +553,54 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
           {!error && !cargando && <span className="rounded-full bg-[#12301F] px-2 py-0.5 text-[11.5px] font-bold text-[#9BE3B8]"><T>Listo para cortar</T></span>}
         </div>
       </section>
+
+      {/* Exportar y fabricar */}
+      <aside
+        aria-label="Exportar y fabricar"
+        className="order-3 flex w-full flex-col gap-4 border-t border-[#1F2937] bg-[#111722] p-4 lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:order-none lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))] lg:w-[280px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-t-0 xl:w-[300px]"
+      >
+        <h2 className="m-0 text-[12px] font-bold uppercase tracking-[0.08em] text-[#8A97AB]"><T>Exportar y fabricar</T></h2>
+        <div className="flex flex-col">
+          <h3 className="m-0 text-[15px] font-bold text-white"><T>Archivos de corte</T></h3>
+          <p className="m-0 mt-1 text-[13px] text-[#8A97AB]"><T>Con tus medidas y tu material. Haz una prueba de encaje en un recorte antes de cortar todo.</T></p>
+          <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
+            {FORMATOS_TODOS.filter((f) => !esquema.formatos?.length || esquema.formatos.includes(f.id)).map((f) => (
+              <a
+                key={f.id}
+                href={rutaArchivo(locale, "generar", esquema.id, `formato=${f.id}&descargar=1&${query}`)}
+                download
+                className="flex flex-col gap-1 rounded-[12px] border border-[#2B3648] bg-[#1C2431] p-3.5 hover:border-[#F28A3C]"
+              >
+                <span className="flex items-center justify-between text-[15px] font-bold text-white">
+                  <Tr>{f.nombre}</Tr>
+                  <span className="text-[11px] font-semibold text-[#8A97AB]">.<Tr>{f.ext}</Tr></span>
+                </span>
+                <span className="text-[12.5px] leading-snug text-[#C9D2E0]"><Tr>{f.para}</Tr></span>
+                {f.nota && <span className="text-[11.5px] leading-snug text-[#F2D29B]"><T>{f.nota}</T></span>}
+              </a>
+            ))}
+          </div>
+          <div className="mt-4 flex flex-col gap-2 rounded-[12px] border border-[#C2560A]/50 bg-[#C2560A]/10 p-4">
+            <span className="text-[15px] font-bold"><T>¿No tienes máquina?</T></span>
+            <span className="text-[13px] text-[#F2D29B]"><T>Un taller de HETNA te la corta y te la envía: el archivo, las medidas y el material ya van llenos.</T></span>
+            <div className="flex max-w-[420px] gap-2 lg:flex-col">
+              <a href={fabricar} className="flex-1 rounded-[8px] bg-[#16794F] px-3 py-2 text-center text-[13px] font-semibold text-white hover:bg-[#12623F]">
+                <T>Mandar a fabricar</T>
+              </a>
+              <LocalizedClientLink href="/cam/subir" className="flex-1 rounded-[8px] bg-[#2B3648] px-3 py-2 text-center text-[13px] font-semibold text-white hover:bg-[#344158]">
+                <T>DXF a G-code</T>
+              </LocalizedClientLink>
+            </div>
+          </div>
+        </div>
+        <p className="m-0 text-[12px] leading-relaxed text-[#8A97AB]">
+          <T>DXF para router o plasma; SVG o LightBurn para láser. ¿Router sin CAM? Pásalo a</T><Tr>{" "}</Tr>
+          <LocalizedClientLink href="/cam/subir" className="font-semibold text-[#F28A3C] hover:underline">
+            <T>DXF a G-code</T>
+          </LocalizedClientLink>
+          <T>.</T>
+        </p>
+      </aside>
     </div>
   )
 }
