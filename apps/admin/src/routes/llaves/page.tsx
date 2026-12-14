@@ -99,7 +99,7 @@ const LlavesPage = () => {
 }
 
 export const config = {
-  label: "Llaves API",
+  label: "Sistema",
   icon: () => (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <circle cx="8" cy="15" r="4" />

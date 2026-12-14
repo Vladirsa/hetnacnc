@@ -641,6 +641,7 @@ export default function CentroControl() {
 
 export const config = {
   label: "Centro de control",
+  rank: 0,
   icon: () => (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
