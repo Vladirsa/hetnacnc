@@ -5,6 +5,7 @@
 //                                   | { accion: "explicativo", tema? } (video explicativo ahora, en segundo plano)
 //                                   | { explicativo: boolean }  (prender o apagar el explicativo diario)
 //                                   | { accion: "explicativo_largo", tema? } | { largo: boolean } (video largo de YouTube, semanal)
+//                                   | { voz: "auto" | "elevenlabs" | "minimax" } (voz de los videos explicativos)
 // Estudio diario: guion → voz → escenas con IA de video → publicación (lib/fabrica/estudio).
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
@@ -15,6 +16,7 @@ import { posterPro } from "../../../../lib/fabrica/poster-pro"
 import { subir } from "../../../../lib/fabrica/index"
 import { publicarVideoEstudio, recuperarVideos, T_ESTUDIO } from "../../../../lib/fabrica/estudio"
 import { estudioListo, guardarEstudioCfg, resumenEstudio, videoDelDia } from "../../../../lib/fabrica/estudio"
+import { VOCES_VIDEO } from "../../../../lib/fabrica/voz-eleven"
 import { borradorExplicativo, explicativoListo, hacerExplicativo } from "../../../../lib/fabrica/explicativo"
 
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
@@ -51,6 +53,11 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
       const largo = b.accion === "explicativo_largo"
       hacerExplicativo(req.scope, logger, { forzar: true, largo, tema: String(b.tema || "").slice(0, 200) || undefined }).catch((e) => logger.warn(`[explicativo] ${(e as Error).message}`))
       return res.json({ ok: true })
+    }
+    if (typeof b.voz === "string") {
+      if (!VOCES_VIDEO.includes(b.voz)) return res.status(400).json({ message: "Voz no válida." })
+      await guardarEstudioCfg(knex, { voz: b.voz })
+      return res.json({ ok: true, ...(await resumenEstudio(knex)), datos: await resumenDatos(knex).catch(() => null) })
     }
     if (typeof b.largo === "boolean") {
       await guardarEstudioCfg(knex, { largo: b.largo })
