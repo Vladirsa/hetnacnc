@@ -6,6 +6,7 @@ import type { Metadata } from "next"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { PestanasLicitaciones } from "@/components/hetna/licitaciones/PestanasLicitaciones"
+import { GobiernoEnTrabajos } from "@/components/hetna/licitaciones/GobiernoEnTrabajos"
 import { TarjetaTrabajo } from "@/components/hetna/trabajos/TarjetaTrabajo"
 import { ESTADOS_MX } from "@/lib/foro/tipos"
 import { trabajosAbiertos } from "@/lib/trabajos/datos"
@@ -193,6 +194,10 @@ export default async function TrabajosPage({
           )}
         </div>
       )}
+      {/* Las de gobierno también se ven aquí (completas en /licitaciones-gobierno) */}
+      <Suspense fallback={null}>
+        <GobiernoEnTrabajos />
+      </Suspense>
     </main>
   )
 }
