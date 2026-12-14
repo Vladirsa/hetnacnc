@@ -123,9 +123,48 @@ export function compensarKerf(d: Dibujo, kerf: number): Dibujo {
 
 export type Zona = { x: number; y: number; ancho: number; alto: number; contorno: P[] }
 
-/** Material que queda (par-impar de los contornos cerrados de corte) */
-function material(d: Dibujo): C[] {
-  const cs = d.trazos.filter(esCorteCerrado).map((t) => aC(t.pts as P[]))
+/** Douglas-Peucker en un contorno cerrado: quita puntos a menos de `tol` mm de la recta. */
+export function simplificar(pts: P[], tol: number): P[] {
+  if (pts.length < 8 || !(tol > 0)) return pts
+  const n = pts.length
+  const marca = new Uint8Array(n)
+  // parte en el punto más lejano del primero, para que el cierre no se pierda
+  let lejos = 0
+  let dmax = -1
+  for (let i = 1; i < n; i++) {
+    const dd = (pts[i][0] - pts[0][0]) ** 2 + (pts[i][1] - pts[0][1]) ** 2
+    if (dd > dmax) (dmax = dd), (lejos = i)
+  }
+  marca[0] = marca[lejos] = 1
+  const pila: [number, number][] = [[0, lejos], [lejos, n]]
+  const t2 = tol * tol
+  while (pila.length) {
+    const [a, b] = pila.pop()!
+    const A = pts[a]
+    const B = pts[b % n]
+    const dx = B[0] - A[0]
+    const dy = B[1] - A[1]
+    const L2 = dx * dx + dy * dy || 1e-12
+    let mi = -1
+    let md = t2
+    for (let i = a + 1; i < b; i++) {
+      const q = pts[i]
+      const cruz = (q[0] - A[0]) * dy - (q[1] - A[1]) * dx
+      const d2 = (cruz * cruz) / L2
+      if (d2 > md) (md = d2), (mi = i)
+    }
+    if (mi > 0) {
+      marca[mi] = 1
+      pila.push([a, mi], [mi, b])
+    }
+  }
+  const out = pts.filter((_, i) => marca[i])
+  return out.length >= 3 ? out : pts
+}
+
+/** Material que queda (par-impar de los contornos cerrados de corte); `tol` simplifica antes (mm) */
+function material(d: Dibujo, tol = 0): C[] {
+  const cs = d.trazos.filter(esCorteCerrado).map((t) => aC(simplificar(t.pts as P[], tol)))
   return cs.length ? operar(ClipperLib.ClipType.ctUnion, cs, [], ClipperLib.PolyFillType.pftEvenOdd) : []
 }
 
@@ -135,7 +174,8 @@ export const TOPE_ZONAS = 1000
 
 export function zonasDelgadas(d: Dibujo, minimo: number, maxZonas = TOPE_ZONAS): Zona[] {
   if (!(minimo > 0)) return []
-  const m = material(d)
+  // a 1/20 del mínimo la forma no cambia para esta medida y clipper corre mucho más rápido
+  const m = material(d, minimo / 20)
   if (!m.length) return []
   const abierto = desplazar(desplazar(m, -minimo / 2), minimo / 2)
   const resto = operar(ClipperLib.ClipType.ctDifference, m, abierto)

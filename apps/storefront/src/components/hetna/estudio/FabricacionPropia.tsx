@@ -63,7 +63,7 @@ export function useFabricacion(dibujo: Dibujo | null, material?: string, opcione
 }
 
 // Contorno de las piezas y zonas en rojo (eje Y hacia arriba, como el Dibujo)
-function VistaZonas({ dibujo, revision }: { dibujo: Dibujo; revision: Revision }) {
+export function VistaZonas({ dibujo, revision }: { dibujo: Dibujo; revision: Revision }) {
   const m = medidas(dibujo)
   const mar = Math.max(m.ancho, m.alto) * 0.03
   const W = m.ancho + 2 * mar
@@ -86,6 +86,11 @@ function VistaZonas({ dibujo, revision }: { dibujo: Dibujo; revision: Revision }
       })}
     </svg>
   )
+}
+
+// La simulación sola, para herramientas con su propia barra de vistas (Vectorizador)
+export function SimulacionPropia({ dibujo, material }: { dibujo: Dibujo; material?: string }) {
+  return <SimulacionCorte dibujo={dibujo} material={material} porOperacion={false} cambiarPorOperacion={() => {}} bloqueado />
 }
 
 const PESTANAS = [
