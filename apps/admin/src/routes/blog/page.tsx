@@ -457,6 +457,7 @@ export default function BlogPage() {
 
 export const config = {
   label: "Blog",
+  nested: "social",
   icon: () => (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -646,6 +646,7 @@ export default function Contabilidad() {
 
 export const config = {
   label: "Contabilidad",
+  nested: "ventas",
   icon: () => (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <rect x="4" y="2" width="16" height="20" rx="2" />

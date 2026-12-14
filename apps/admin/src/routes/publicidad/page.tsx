@@ -326,6 +326,7 @@ function CampoImagen({
 // ---------- Página ----------
 export const config = {
   label: "Publicidad",
+  nested: "social",
   icon: () => (
     <svg
       width="16"
