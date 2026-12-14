@@ -216,7 +216,7 @@ export default function CatalogosPorCargar() {
 
 export const config = {
   label: "Catálogos por cargar",
-  nested: "productos-importar",
+  nested: "/productos-importar",
   icon: () => (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M4 5h16v14H4z" />

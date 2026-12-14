@@ -285,6 +285,6 @@ export default function TalleresNuevosPage() {
 
 export const config: RouteConfig = {
   label: "Talleres nuevos",
-  nested: "verificaciones",
+  nested: "/verificaciones",
   icon: Buildings,
 }

@@ -106,7 +106,7 @@ function Estado({ f }: { f: Fila }) {
 
 export const config = {
   label: "Fundadores",
-  nested: "verificaciones",
+  nested: "/verificaciones",
   icon: () => (
     <svg
       width="16"

@@ -145,7 +145,7 @@ export default function DisenosGratisPage() {
 
 export const config = {
   label: "Diseños gratis",
-  nested: "recursos",
+  nested: "/recursos",
   icon: () => (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z" />

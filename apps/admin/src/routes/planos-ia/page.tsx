@@ -379,7 +379,7 @@ export default function PlanosIaPage() {
 
 export const config = {
   label: "Planos IA",
-  nested: "recursos",
+  nested: "/recursos",
   icon: () => (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M3 21V8l9-5 9 5v13" />
