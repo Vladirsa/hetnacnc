@@ -1,6 +1,7 @@
 "use client"
 
 import { ColumnaExportar, REJILLA_ESTUDIO } from "@/components/hetna/estudio/ColumnaExportar"
+import { CentroFabricacion } from "@/components/hetna/estudio/FabricacionPropia"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useMemo, useState } from "react"
 import { useParams } from "next/navigation"
@@ -158,13 +159,16 @@ export function GeneradorRompecabezas({ cabecera }: { cabecera?: React.ReactNode
               {r.errores.map((e) => <p key={e} className="m-0">{e}</p>)}
             </div>
           )}
-          <div className="vista-clara bg-white border border-[#E7E4DC] rounded-[14px] p-4 flex items-center justify-center min-h-[260px]">
-            {listo ? (
-              <div className="w-full [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-[440px]" dangerouslySetInnerHTML={{ __html: vista }} />
-            ) : (
-              <span className="text-[14px] text-[#6B6A63]"><T>Revisa las medidas</T></span>
-            )}
-          </div>
+          {/* las líneas de corte son abiertas (de orilla a orilla): sólo simulación, sin revisión ni kerf */}
+          <CentroFabricacion dibujo={listo ? r.dibujo : null} material="MDF de 3 mm">
+            <div className="vista-clara bg-white border border-[#E7E4DC] rounded-[14px] p-4 flex items-center justify-center min-h-[260px]">
+              {listo ? (
+                <div className="w-full [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-[440px]" dangerouslySetInnerHTML={{ __html: vista }} />
+              ) : (
+                <span className="text-[14px] text-[#6B6A63]"><T>Revisa las medidas</T></span>
+              )}
+            </div>
+          </CentroFabricacion>
           {listo && (
             <>
               <dl className="grid grid-cols-2 sm:grid-cols-3 gap-2 m-0">

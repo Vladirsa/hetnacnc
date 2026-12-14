@@ -4,6 +4,7 @@
 // Pasos: imagen -> gris o colores -> máscara por capa -> bordes entre píxeles -> contornos
 // cerrados -> simplificar escalones -> curvas suaves (con esquinas) -> SVG y DXF en mm.
 
+import type { Dibujo, Trazo } from "./vectores"
 export type Pt = [number, number]
 export type Imagen = { data: Uint8ClampedArray; width: number; height: number }
 export type Tramo = { c1: Pt; c2: Pt; p: Pt } | { p: Pt } // curva cúbica o recta hasta p
@@ -561,4 +562,19 @@ export function vectorDXF(v: Vector, anchoMM: number) {
   }
   par(0, "ENDSEC"); par(0, "EOF")
   return l.join("\n") + "\n"
+}
+
+// El vector como Dibujo en mm (eje Y hacia arriba, igual que el DXF), para la simulación del
+// corte y la revisión para fabricar. Cada capa conserva su nombre (CORTE, PLACA, GRABADO…).
+export function vectorADibujo(v: Vector, anchoMM: number): Dibujo {
+  const b = caja(v)
+  const k = anchoMM / (b.ancho || 1)
+  const H = b.alto * k
+  const trazos: Trazo[] = []
+  for (const c of v.capas)
+    for (const cur of c.curvas) {
+      const pts = muestrear(cur, k, b.x0, b.y0)
+      if (pts.length >= 3) trazos.push({ pts: pts.map(([x, y]) => [x, H - y] as [number, number]), cerrado: true, capa: c.nombre })
+    }
+  return { trazos, avisos: [], unidades: "mm" }
 }

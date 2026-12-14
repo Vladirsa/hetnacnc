@@ -12,7 +12,7 @@
 // La herramienta sólo arma el Dibujo (lib/generador/geo2d); aquí se ve, se
 // mide y se descarga en DXF, SVG o PDF, o se manda a cotizar o a fabricar.
 import { T } from "@/components/hetna/i18n/Idioma"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useParams } from "next/navigation"
 import dynamic from "next/dynamic"
 
@@ -221,12 +221,14 @@ export function Estudio2D({
     [paraExportar, fab, maquina2D, esMetal],
   )
   // lo que va al archivo: kerf compensado (si se pidió) y capas con el nombre final
-  const alArchivo = useMemo(() => {
-    if (!paraExportar) return null
-    const base = usarKerf ? compensarKerf(paraExportar, kerf) : paraExportar
-    if (usarOperacion) return dibujoPorOperacion(base, VEL_REFERENCIA)
-    return { ...base, trazos: base.trazos.map((t) => ({ ...t, capa: renombrarCapa ? renombrarCapa(t.capa) : capaFinal(t.capa) })) }
-  }, [paraExportar, renombrarCapa, usarOperacion, usarKerf, kerf])
+  const conCapas = useCallback(
+    (base: Dibujo) =>
+      usarOperacion ? dibujoPorOperacion(base, VEL_REFERENCIA) : { ...base, trazos: base.trazos.map((t) => ({ ...t, capa: renombrarCapa ? renombrarCapa(t.capa) : capaFinal(t.capa) })) },
+    [renombrarCapa, usarOperacion],
+  )
+  const alArchivo = useMemo(() => (paraExportar ? conCapas(usarKerf ? compensarKerf(paraExportar, kerf) : paraExportar) : null), [paraExportar, conCapas, usarKerf, kerf])
+  // al taller va sin compensar: el taller aplica el kerf de su máquina
+  const alTaller = useMemo(() => (paraExportar ? (usarKerf ? conCapas(paraExportar) : alArchivo) : null), [paraExportar, usarKerf, conCapas, alArchivo])
   const dxf = (d: Dibujo) => dibujoDXF(d, usarOperacion ? ACI_OPERACION : undefined)
   const b = useMemo(() => (dibujo && dibujo.trazos.length ? cajaDibujo(dibujo.trazos) : null), [dibujo])
   const medidas = useMemo(() => (paraExportar && paraExportar.trazos.length ? cajaDibujo(paraExportar.trazos) : null), [paraExportar])
@@ -625,7 +627,7 @@ export function Estudio2D({
                 const medidasTxt = medidasFabricar || (anidado?.hojas.length
                   ? `${anidado.hojas.length} ${anidado.hojas.length === 1 ? "hoja" : "hojas"} de ${HOJAS[hojaSel].ancho} × ${HOJAS[hojaSel].alto} mm (${anidado.totalPiezas} piezas, ${Math.round(anidado.aprovechamiento * 100)}% aprovechado)`
                   : `${Math.round(ancho)} × ${Math.round(alto)} mm`)
-                if (!mandarAFabricar(`${archivo}.dxf`, dxf(alArchivo!), locale, { pieza, texto: textoFabricar, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio) || (precioUsado ? procesoDeServicio(precioUsado.servicio as ContextoCotizacion["servicio"]) : undefined), ...(cantidadFabricar ? { nota: `${pieza}. Cantidad: ${cantidadFabricar}.` } : {}) }))
+                if (!mandarAFabricar(`${archivo}.dxf`, dxf(alTaller!), locale, { pieza, texto: textoFabricar, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio) || (precioUsado ? procesoDeServicio(precioUsado.servicio as ContextoCotizacion["servicio"]) : undefined), ...(cantidadFabricar ? { nota: `${pieza}. Cantidad: ${cantidadFabricar}.` } : {}) }))
                   setAviso("El archivo es muy grande para mandarlo así. Descárgalo y súbelo en la solicitud.")
               }}
             >
@@ -638,7 +640,7 @@ export function Estudio2D({
                 // Precio de cliente: la solicitud de /cotizar con medidas y piezas puestas
                 // (antes abría la app del taller, con margen y "Mi taller").
                 const medidasTxt = medidasFabricar || `${Math.round(ancho)} × ${Math.round(alto)} mm`
-                if (!mandarAFabricar(`${archivo}.dxf`, dxf(alArchivo!), locale, { pieza, texto: textoFabricar, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio) || (precioUsado ? procesoDeServicio(precioUsado.servicio as ContextoCotizacion["servicio"]) : undefined), nota: `${pieza}. Medidas: ${medidasTxt}${cantidadFabricar ? `. Cantidad: ${cantidadFabricar}` : ""}. Quiero el precio del corte.` }))
+                if (!mandarAFabricar(`${archivo}.dxf`, dxf(alTaller!), locale, { pieza, texto: textoFabricar, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio) || (precioUsado ? procesoDeServicio(precioUsado.servicio as ContextoCotizacion["servicio"]) : undefined), nota: `${pieza}. Medidas: ${medidasTxt}${cantidadFabricar ? `. Cantidad: ${cantidadFabricar}` : ""}. Quiero el precio del corte.` }))
                   setAviso("El archivo es muy grande para mandarlo así. Descárgalo y súbelo en la solicitud.")
               }}
             >
