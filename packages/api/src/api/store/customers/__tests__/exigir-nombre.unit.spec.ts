@@ -1,4 +1,17 @@
-import { nombreValido } from "../proteger-metadata"
+import { apellidoValido, nombreValido } from "../proteger-metadata"
+
+describe("apellidoValido (registro con un solo campo de nombre)", () => {
+  it("acepta apellidos vacíos o ausentes", () => {
+    expect(apellidoValido("")).toBe(true)
+    expect(apellidoValido("   ")).toBe(true)
+    expect(apellidoValido(undefined)).toBe(true)
+    expect(apellidoValido("Pérez López")).toBe(true)
+  })
+  it("si vienen, los revisa igual que el nombre", () => {
+    expect(apellidoValido("12345")).toBe(false)
+    expect(apellidoValido("visita https://spam.com")).toBe(false)
+  })
+})
 
 describe("nombreValido (registro de clientes)", () => {
   it("acepta nombres reales, con acentos", () => {

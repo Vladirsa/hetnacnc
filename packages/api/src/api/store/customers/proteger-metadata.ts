@@ -89,13 +89,21 @@ export function nombreValido(v: unknown): boolean {
   return t.length >= 1 && t.length <= 80 && LETRA.test(t) && !/[<>{}]|https?:|www\./i.test(t)
 }
 
+// Registro simplificado (dic 2026): un solo campo «Tu nombre». Los apellidos
+// ya no son obligatorios (alguien puede escribir sólo «Juan»), pero si vienen
+// se revisan igual que el nombre.
+export function apellidoValido(v: unknown): boolean {
+  const t = typeof v === "string" ? v.trim() : ""
+  return t === "" || nombreValido(t)
+}
+
 function exigirNombre(req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) {
   const b = ((req as unknown as { body?: Meta }).body ?? {}) as Meta
-  if (!nombreValido(b.first_name) || !nombreValido(b.last_name)) {
-    return res.status(400).json({ type: "invalid_data", message: "Escribe tu nombre y tus apellidos para crear tu cuenta." })
+  if (!nombreValido(b.first_name) || !apellidoValido(b.last_name)) {
+    return res.status(400).json({ type: "invalid_data", message: "Escribe tu nombre para crear tu cuenta." })
   }
   b.first_name = String(b.first_name).trim()
-  b.last_name = String(b.last_name).trim()
+  b.last_name = typeof b.last_name === "string" ? b.last_name.trim() : ""
   next()
 }
 

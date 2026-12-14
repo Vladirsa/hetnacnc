@@ -60,13 +60,22 @@ export function BotonesSociales({ destino }: { destino: string }) {
               <a
                 key={red}
                 href={`/api/auth/social/${red}?volver=${encodeURIComponent(destino)}`}
-                className="flex h-11 items-center justify-center gap-3 rounded-[10px] border border-[#D9D6CE] bg-white text-[14.5px] font-semibold text-[#1B1B18] hover:bg-[#F3F2EE]"
+                className={
+                  red === "google"
+                    ? "flex h-12 items-center justify-center gap-3 rounded-[10px] border-2 border-[#1B1B18] bg-white text-[15.5px] font-bold text-[#1B1B18] hover:bg-[#F3F2EE]"
+                    : "flex h-11 items-center justify-center gap-3 rounded-[10px] border border-[#D9D6CE] bg-white text-[14.5px] font-semibold text-[#1B1B18] hover:bg-[#F3F2EE]"
+                }
               >
                 {ICONO[red]}
                 {en ? "Continue with" : "Continuar con"} {NOMBRE_RED[red]}
               </a>
             ))}
           </div>
+          {redes.includes("google") && (
+            <p className="mt-2 text-center text-[12.5px] text-[#7A776E]">
+              {en ? "The fastest way: no password and no code." : "Lo más rápido: sin contraseña y sin código."}
+            </p>
+          )}
           <div className="my-4 flex items-center gap-3 text-[12.5px] text-[#7A776E]">
             <span className="h-px flex-1 bg-[#FFFFFF]" />{en ? "or with your email" : "o con tu correo"}<span className="h-px flex-1 bg-[#FFFFFF]" />
           </div>
