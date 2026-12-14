@@ -538,23 +538,68 @@ export async function conteosPorPais(knex: any): Promise<Record<string, number>>
 // ---------------------------------------------------------------------
 // Lectura (pública, gratis — GET /store/hetna-gobierno)
 // ---------------------------------------------------------------------
+// Comparación sin acentos ni mayúsculas en SQL ("senaletica" encuentra "SEÑALÉTICA")
+const SQL_SIN_ACENTOS = (col: string) => `translate(lower(coalesce(${col}, '')), 'áéíóúüñàèìòùâêîôûãõç', 'aeiouunaeiouaeiouaoc')`
+const sinAcentosJs = (v: string) => sinAcentos(String(v || "").toLowerCase())
+
 export async function listarLicitacionesGobierno(
   knex: any,
-  o: { q?: string; estado?: string; limit?: number; categoria?: string; pais?: string } = {}
+  o: {
+    q?: string
+    estado?: string
+    limit?: number
+    categoria?: string
+    pais?: string
+    entidad?: string
+    orden?: string // "cierre" (por omisión) | "nuevas" | "monto"
+    cierraEnDias?: number // sólo las que cierran en los próximos N días
+  } = {}
 ) {
   await asegurarGobierno(knex)
   const limit = Math.min(Math.max(o.limit || 100, 1), 300)
-  const q = knex(T_LICITACION_GOB).orderBy("fecha_limite", "asc").limit(limit)
+  const q = knex(T_LICITACION_GOB).limit(limit)
+  if (o.orden === "nuevas") q.orderByRaw("coalesce(fecha_publicacion, created_at) desc")
+  else if (o.orden === "monto") q.orderByRaw("monto desc nulls last")
+  else q.orderByRaw("fecha_limite asc nulls last")
   if (o.estado && o.estado !== "todas") q.where({ estado: o.estado })
   else if (!o.estado) q.where({ estado: "abierta" }) // por omisión, lo que sigue abierto
   if (o.categoria && CATEGORIAS_GOB.some((c) => c.clave === o.categoria)) q.where({ categoria: o.categoria })
   // País: por omisión México; "todos" muestra todos
   if (o.pais !== "todos") q.where({ pais: PAISES_GOB.some((p) => p.clave === o.pais) ? o.pais : "MX" })
+  if (o.entidad?.trim()) q.where({ entidad: o.entidad.trim() })
+  if (o.cierraEnDias && o.cierraEnDias > 0) {
+    q.whereNotNull("fecha_limite").where("fecha_limite", "<", knex.raw(`now() + interval '${Math.min(90, Math.floor(o.cierraEnDias))} days'`))
+  }
   if (o.q?.trim()) {
-    const like = `%${o.q.trim()}%`
-    q.where((x: any) => x.whereILike("titulo", like).orWhereILike("descripcion", like).orWhereILike("dependencia", like))
+    // Cada palabra debe aparecer (en título, descripción, dependencia, estado o número)
+    const palabras = sinAcentosJs(o.q.trim()).split(/\s+/).filter(Boolean).slice(0, 6)
+    for (const w of palabras) {
+      const like = `%${w.replace(/[%_]/g, "")}%`
+      q.where((x: any) =>
+        x
+          .whereRaw(`${SQL_SIN_ACENTOS("titulo")} like ?`, [like])
+          .orWhereRaw(`${SQL_SIN_ACENTOS("descripcion")} like ?`, [like])
+          .orWhereRaw(`${SQL_SIN_ACENTOS("dependencia")} like ?`, [like])
+          .orWhereRaw(`${SQL_SIN_ACENTOS("entidad")} like ?`, [like])
+          .orWhereRaw(`${SQL_SIN_ACENTOS("numero_procedimiento")} like ?`, [like])
+      )
+    }
   }
   return q
+}
+
+/** Estados / departamentos con licitaciones abiertas en un país (para el filtro). */
+export async function entidadesDePais(knex: any, pais: string) {
+  await asegurarGobierno(knex)
+  const filas = (await knex(T_LICITACION_GOB)
+    .where({ estado: "abierta", pais: PAISES_GOB.some((p) => p.clave === pais) ? pais : "MX" })
+    .whereNotNull("entidad")
+    .whereNot("entidad", "")
+    .groupBy("entidad")
+    .select("entidad")
+    .count({ n: "*" })
+    .orderBy("entidad", "asc")) as any[]
+  return filas.map((f) => ({ entidad: String(f.entidad), abiertas: Number(f.n) }))
 }
 
 export async function licitacionGobierno(knex: any, id: string) {
