@@ -1,5 +1,6 @@
 "use client"
 
+import { ColumnaExportar, REJILLA_ESTUDIO } from "@/components/hetna/estudio/ColumnaExportar"
 import { T as Tr } from "@/components/hetna/i18n/Idioma"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useMemo, useState } from "react"
@@ -305,7 +306,7 @@ export function GeneradorEmpaques() {
         </p>
       </section>
 
-      <div className="px-4 lg:px-8 pb-12 grid lg:grid-cols-[380px_1fr] gap-5 items-start">
+      <div className={`px-4 lg:px-4 xl:px-8 pb-12 ${REJILLA_ESTUDIO}`}>
         <section className="bg-white border border-[#E7E4DC] rounded-[14px] p-4 lg:p-5 flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <span className="text-[13px] font-semibold text-[#1B1B18]"><T>Plantilla</T> <span className="font-normal text-[#6B6A63]">({FORMAS.length} <T>modelos)</T></span></span>
@@ -534,6 +535,13 @@ export function GeneradorEmpaques() {
                 </ul>
               )}
 
+            </>
+          )}
+        </section>
+
+        <ColumnaExportar listo={listo}>
+          {listo && (
+            <>
               <button
                 type="button"
                 onClick={() => { if (!mandarACotizador(`${nombreArchivo}.dxf`, plantillaDXF(r.piezas, dobCotizar), locale, { origen: "Empaques", servicio: "laser_co2", material: "Otro", opciones: { materialLaser: "otros" } })) setAvisoCotizar("El archivo es muy grande para pasarlo al Cotizador. Descárgalo y súbelo ahí.") }}
@@ -551,7 +559,7 @@ export function GeneradorEmpaques() {
                 <T>Fabrícamelo: que un taller la corte</T>
               </button>
               {avisoCotizar && <p className="m-0 text-[13px] text-[#8A1C1C]">{avisoCotizar}</p>}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2">
                 <button
                   type="button"
                   onClick={() => descargarHojas("dxf")}
@@ -606,7 +614,7 @@ export function GeneradorEmpaques() {
               </p>
             </>
           )}
-        </section>
+        </ColumnaExportar>
       </div>
     </div>
   )

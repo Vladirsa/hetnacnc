@@ -1,5 +1,6 @@
 "use client"
 
+import { ColumnaExportar, REJILLA_ESTUDIO } from "@/components/hetna/estudio/ColumnaExportar"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { BotonesCam } from "./BotonesCam"
 import { useMemo, useState } from "react"
@@ -182,7 +183,7 @@ export function GeneradorConvertidor({ cabecera }: { cabecera?: React.ReactNode 
         </p>
       </section>
 
-      <div className="px-4 lg:px-8 pb-12 grid lg:grid-cols-[380px_1fr] gap-5 items-start">
+      <div className={`px-4 lg:px-4 xl:px-8 pb-12 ${REJILLA_ESTUDIO}`}>
         <section className="bg-white border border-[#E7E4DC] rounded-[14px] p-4 lg:p-5 flex flex-col gap-4">
           {cabecera}
           <label className="flex flex-col items-center justify-center gap-2 p-5 border-2 border-dashed border-[#E7E4DC] rounded-[12px] cursor-pointer hover:border-[#C2560A] hover:bg-[#FFF8F1] text-center">
@@ -272,7 +273,7 @@ export function GeneradorConvertidor({ cabecera }: { cabecera?: React.ReactNode 
                 </div>
               )}
               {med && med0 && (
-                <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 m-0">
+                <dl className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-2 m-0">
                   {[
                     ["Tamaño", `${r1(med.ancho)} × ${r1(med.alto)} mm`],
                     ["Antes", `${r1(med0.ancho)} × ${r1(med0.alto)} mm`],
@@ -290,36 +291,6 @@ export function GeneradorConvertidor({ cabecera }: { cabecera?: React.ReactNode 
                 <p className="m-0 text-[13px] text-[#5A3A12]">
                   <T>Hay</T> {med.abiertos} <T>líneas abiertas (en azul): en el CAM no podrás hacer corte por dentro o por fuera en ellas. Si deben cerrar, revisa el dibujo o pide el servicio de Preparación para CAM.</T>
                 </p>
-              )}
-              {salida2d && salida2d.trazos.length > 0 && (
-                <>
-                <button
-                  type="button"
-                  onClick={() => { if (!mandarACotizador(`${raiz}.dxf`, dibujoDXF(salida2d), locale, { origen: "Convertidor" })) setAvisoCotizar("El archivo es muy grande para pasarlo al Cotizador. Descárgalo y súbelo ahí.") }}
-                  className="w-full bg-[#16794F] hover:bg-[#12623F] text-white font-semibold py-3.5 rounded-[10px] text-[15px] flex items-center justify-center gap-2"
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5M9 13h7M9 17h4" /></svg>
-                  <T>Ver precio al instante en el Cotizador</T>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { if (!mandarAFabricar(`${raiz}.dxf`, dibujoDXF(salida2d), locale, { pieza: "Archivo convertido", proceso: "Corte láser" })) setAvisoCotizar("El archivo es muy grande para mandarlo. Descárgalo y súbelo en la solicitud.") }}
-                  className="w-full bg-[#FF6A1A] hover:bg-[#E65C12] text-white font-extrabold py-3.5 rounded-[10px] text-[15px] flex items-center justify-center gap-2"
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z" /><path d="M9 20v-6h6v6" /></svg>
-                  <T>Fabrícamelo: que un taller la corte</T>
-                </button>
-                <BotonesCam nombre={raiz} dxf={() => dibujoDXF(salida2d)} />
-                {avisoCotizar && <p className="m-0 text-[13px] text-[#8A1C1C]">{avisoCotizar}</p>}
-                <div className="grid grid-cols-2 gap-2">
-                  <button type="button" onClick={() => descargar(`${raiz}.dxf`, dibujoDXF(salida2d), "application/dxf")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
-                    <T>Descargar DXF</T>
-                  </button>
-                  <button type="button" onClick={() => descargar(`${raiz}.svg`, dibujoSVG(salida2d, "corte"), "image/svg+xml")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
-                    <T>Descargar SVG</T>
-                  </button>
-                </div>
-                </>
               )}
             </>
           )}
@@ -349,48 +320,81 @@ export function GeneradorConvertidor({ cabecera }: { cabecera?: React.ReactNode 
                   </div>
                 ))}
               </dl>
-              {salida3d && salida3d.tris.length > 0 && (
-                <>
-                <button
-                  type="button"
-                  onClick={() => { if (!mandarACotizador(`${raiz}.stl`, mallaSTL(salida3d), locale, { origen: "Convertidor", servicio: "impresion_3d" })) setAvisoCotizar("El archivo es muy grande para pasarlo al Cotizador. Descárgalo y súbelo ahí.") }}
-                  className="w-full bg-[#16794F] hover:bg-[#12623F] text-white font-semibold py-3.5 rounded-[10px] text-[15px] flex items-center justify-center gap-2"
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5M9 13h7M9 17h4" /></svg>
-                  <T>Ver precio al instante en el Cotizador</T>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { if (!mandarAFabricar(`${raiz}.stl`, mallaSTL(salida3d), locale, { pieza: "Archivo convertido", proceso: "Impresión 3D" })) setAvisoCotizar("El archivo es muy grande para mandarlo. Descárgalo y súbelo en la solicitud.") }}
-                  className="w-full bg-[#FF6A1A] hover:bg-[#E65C12] text-white font-extrabold py-3.5 rounded-[10px] text-[15px] flex items-center justify-center gap-2"
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z" /><path d="M9 20v-6h6v6" /></svg>
-                  <T>Fabrícamelo: que un taller la corte</T>
-                </button>
-                {avisoCotizar && <p className="m-0 text-[13px] text-[#8A1C1C]">{avisoCotizar}</p>}
-                <BotonesCam nombre={raiz} stl={() => mallaSTL(salida3d)} />
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <button type="button" onClick={() => descargar(`${raiz}.stl`, mallaSTL(salida3d), "model/stl")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
-                    <T>Descargar STL</T>
-                  </button>
-                  <button type="button" onClick={() => descargar(`${raiz}.obj`, mallaOBJ(salida3d), "model/obj")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
-                    <T>Descargar OBJ</T>
-                  </button>
-                  <button type="button" disabled={haciendoStep} onClick={bajarSTEP} className="bg-[#142033] hover:bg-[#0F1826] disabled:opacity-60 text-white font-semibold py-3 rounded-[10px] text-[14px]">
-                    {haciendoStep ? "Preparando..." : "Descargar STEP"}
-                  </button>
-                </div>
-                {archivo.formato !== "step" && (
-                  <p className="m-0 text-[12.5px] text-[#6B6A63]">
-                    <T>El STEP desde STL u OBJ sale con caras planas (los mismos triángulos): lo abren SolidWorks, Fusion, FreeCAD o tu CAM, pero no recupera las curvas originales.</T>
-                    {salida3d.tris.length / 9 > 100000 ? " Esta malla es muy grande: el STEP puede pesar decenas de MB y tardar en abrir." : ""}
-                  </p>
-                )}
-                </>
-              )}
             </>
           )}
         </section>
+
+        <ColumnaExportar listo={!!((archivo?.tipo === "2d" && salida2d?.trazos.length) || (archivo?.tipo === "3d" && salida3d?.tris.length))}>
+          {archivo?.tipo === "2d" && salida2d && salida2d.trazos.length > 0 && (
+            <>
+            <button
+              type="button"
+              onClick={() => { if (!mandarACotizador(`${raiz}.dxf`, dibujoDXF(salida2d), locale, { origen: "Convertidor" })) setAvisoCotizar("El archivo es muy grande para pasarlo al Cotizador. Descárgalo y súbelo ahí.") }}
+              className="w-full bg-[#16794F] hover:bg-[#12623F] text-white font-semibold py-3.5 rounded-[10px] text-[15px] flex items-center justify-center gap-2"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5M9 13h7M9 17h4" /></svg>
+              <T>Ver precio al instante en el Cotizador</T>
+            </button>
+            <button
+              type="button"
+              onClick={() => { if (!mandarAFabricar(`${raiz}.dxf`, dibujoDXF(salida2d), locale, { pieza: "Archivo convertido", proceso: "Corte láser" })) setAvisoCotizar("El archivo es muy grande para mandarlo. Descárgalo y súbelo en la solicitud.") }}
+              className="w-full bg-[#FF6A1A] hover:bg-[#E65C12] text-white font-extrabold py-3.5 rounded-[10px] text-[15px] flex items-center justify-center gap-2"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z" /><path d="M9 20v-6h6v6" /></svg>
+              <T>Fabrícamelo: que un taller la corte</T>
+            </button>
+            <BotonesCam nombre={raiz} dxf={() => dibujoDXF(salida2d)} />
+            {avisoCotizar && <p className="m-0 text-[13px] text-[#8A1C1C]">{avisoCotizar}</p>}
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => descargar(`${raiz}.dxf`, dibujoDXF(salida2d), "application/dxf")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
+                <T>Descargar DXF</T>
+              </button>
+              <button type="button" onClick={() => descargar(`${raiz}.svg`, dibujoSVG(salida2d, "corte"), "image/svg+xml")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
+                <T>Descargar SVG</T>
+              </button>
+            </div>
+            </>
+          )}
+          {archivo?.tipo === "3d" && med3d && med3d0 && salida3d && salida3d.tris.length > 0 && (
+            <>
+            <button
+              type="button"
+              onClick={() => { if (!mandarACotizador(`${raiz}.stl`, mallaSTL(salida3d), locale, { origen: "Convertidor", servicio: "impresion_3d" })) setAvisoCotizar("El archivo es muy grande para pasarlo al Cotizador. Descárgalo y súbelo ahí.") }}
+              className="w-full bg-[#16794F] hover:bg-[#12623F] text-white font-semibold py-3.5 rounded-[10px] text-[15px] flex items-center justify-center gap-2"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5M9 13h7M9 17h4" /></svg>
+              <T>Ver precio al instante en el Cotizador</T>
+            </button>
+            <button
+              type="button"
+              onClick={() => { if (!mandarAFabricar(`${raiz}.stl`, mallaSTL(salida3d), locale, { pieza: "Archivo convertido", proceso: "Impresión 3D" })) setAvisoCotizar("El archivo es muy grande para mandarlo. Descárgalo y súbelo en la solicitud.") }}
+              className="w-full bg-[#FF6A1A] hover:bg-[#E65C12] text-white font-extrabold py-3.5 rounded-[10px] text-[15px] flex items-center justify-center gap-2"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z" /><path d="M9 20v-6h6v6" /></svg>
+              <T>Fabrícamelo: que un taller la corte</T>
+            </button>
+            {avisoCotizar && <p className="m-0 text-[13px] text-[#8A1C1C]">{avisoCotizar}</p>}
+            <BotonesCam nombre={raiz} stl={() => mallaSTL(salida3d)} />
+            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2">
+              <button type="button" onClick={() => descargar(`${raiz}.stl`, mallaSTL(salida3d), "model/stl")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
+                <T>Descargar STL</T>
+              </button>
+              <button type="button" onClick={() => descargar(`${raiz}.obj`, mallaOBJ(salida3d), "model/obj")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
+                <T>Descargar OBJ</T>
+              </button>
+              <button type="button" disabled={haciendoStep} onClick={bajarSTEP} className="bg-[#142033] hover:bg-[#0F1826] disabled:opacity-60 text-white font-semibold py-3 rounded-[10px] text-[14px]">
+                {haciendoStep ? "Preparando..." : "Descargar STEP"}
+              </button>
+            </div>
+            {archivo.formato !== "step" && (
+              <p className="m-0 text-[12.5px] text-[#6B6A63]">
+                <T>El STEP desde STL u OBJ sale con caras planas (los mismos triángulos): lo abren SolidWorks, Fusion, FreeCAD o tu CAM, pero no recupera las curvas originales.</T>
+                {salida3d.tris.length / 9 > 100000 ? " Esta malla es muy grande: el STEP puede pesar decenas de MB y tardar en abrir." : ""}
+              </p>
+            )}
+            </>
+          )}
+        </ColumnaExportar>
       </div>
     </div>
   )

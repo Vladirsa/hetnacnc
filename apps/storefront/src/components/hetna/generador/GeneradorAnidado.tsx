@@ -1,5 +1,6 @@
 "use client"
 
+import { ColumnaExportar, REJILLA_ESTUDIO } from "@/components/hetna/estudio/ColumnaExportar"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { BotonesCam } from "./BotonesCam"
 import { useMemo, useState } from "react"
@@ -124,7 +125,7 @@ export function GeneradorAnidado({ cabecera }: { cabecera?: React.ReactNode }) {
         </p>
       </section>
 
-      <div className="px-4 lg:px-8 pb-12 grid lg:grid-cols-[400px_1fr] gap-5 items-start">
+      <div className={`px-4 lg:px-4 xl:px-8 pb-12 ${REJILLA_ESTUDIO}`}>
         <section className="bg-white border border-[#E7E4DC] rounded-[14px] p-4 lg:p-5 flex flex-col gap-4">
           {cabecera}
           <label
@@ -201,7 +202,7 @@ export function GeneradorAnidado({ cabecera }: { cabecera?: React.ReactNode }) {
 
           {r && (
             <>
-              <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 m-0">
+              <dl className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-2 m-0">
                 {[
                   ["Hojas", String(r.hojas.length)],
                   ["Piezas colocadas", `${colocadas} de ${r.totalPiezas}`],
@@ -231,6 +232,17 @@ export function GeneradorAnidado({ cabecera }: { cabecera?: React.ReactNode }) {
                     <div className="w-full [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-[560px]" dangerouslySetInnerHTML={{ __html: vistas[Math.min(hojaVista, vistas.length - 1)] || "" }} />
                   </div>
 
+                </>
+              )}
+            </>
+          )}
+        </section>
+
+        <ColumnaExportar listo={!!r && listo}>
+          {r && (
+            <>
+              {listo && (
+                <>
                   <button
                     type="button"
                     onClick={() => {
@@ -275,7 +287,7 @@ export function GeneradorAnidado({ cabecera }: { cabecera?: React.ReactNode }) {
               )}
             </>
           )}
-        </section>
+        </ColumnaExportar>
       </div>
     </div>
   )

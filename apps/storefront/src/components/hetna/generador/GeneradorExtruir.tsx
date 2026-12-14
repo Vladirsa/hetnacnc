@@ -1,5 +1,6 @@
 "use client"
 
+import { ColumnaExportar, REJILLA_ESTUDIO } from "@/components/hetna/estudio/ColumnaExportar"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { BotonesCam } from "./BotonesCam"
 import { useMemo, useState } from "react"
@@ -156,7 +157,7 @@ export function GeneradorExtruir({ cabecera }: { cabecera?: React.ReactNode }) {
         </p>
       </section>
 
-      <div className="px-4 lg:px-8 pb-12 grid lg:grid-cols-[380px_1fr] gap-5 items-start">
+      <div className={`px-4 lg:px-4 xl:px-8 pb-12 ${REJILLA_ESTUDIO}`}>
         <section className="bg-white border border-[#E7E4DC] rounded-[14px] p-4 lg:p-5 flex flex-col gap-4">
           {cabecera}
           <label
@@ -277,7 +278,7 @@ export function GeneradorExtruir({ cabecera }: { cabecera?: React.ReactNode }) {
               {vista === "3d" && <p className="m-0 -mt-2 text-[12.5px] text-[#6B6A63]"><T>Arrastra para rotar; acerca con la rueda del mouse o pellizcando.</T></p>}
 
               {med && r && (
-                <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 m-0">
+                <dl className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-2 m-0">
                   {[
                     ["Tamaño", `${r1(med.ancho)} × ${r1(med.alto)} × ${r1(altoTotal)} mm`],
                     ["Piezas", String(r.piezas)],
@@ -297,6 +298,13 @@ export function GeneradorExtruir({ cabecera }: { cabecera?: React.ReactNode }) {
                 </ul>
               )}
 
+            </>
+          )}
+        </section>
+
+        <ColumnaExportar listo={!!(archivo && dibujo && listo)}>
+          {archivo && dibujo && (
+            <>
               {listo && (
                 <>
                   <button
@@ -332,7 +340,7 @@ export function GeneradorExtruir({ cabecera }: { cabecera?: React.ReactNode }) {
               )}
             </>
           )}
-        </section>
+        </ColumnaExportar>
       </div>
     </div>
   )
