@@ -17,8 +17,8 @@ n8n hace el resto:
     python cazar_solicitudes.py --probar          # sólo imprime, no manda nada
 
 Variables (.env, las mismas de buscar_prospectos.py): LLM_API_KEY (Groq gsk_…
-u OpenAI), LLM_MODEL opcional, BRAVE_API_KEY opcional, CAZADOR_TANDA (consultas
-por corrida, 12 por defecto).
+u OpenAI), LLM_MODEL opcional, TAVILY_API_KEY (buscador), BRAVE_API_KEY opcional,
+CAZADOR_TANDA (consultas por corrida, 12 por defecto).
 """
 from __future__ import annotations
 
@@ -33,6 +33,7 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+os.environ.setdefault("TAVILY_PRIORIDAD", "alta")  # los cazadores van primero en el cupo de Tavily
 from buscar_prospectos import AVISOS, BASURA_MAIL, DATOS, EMAIL_EN_TEXTO, UA, buscar_web, dominio_de, modelo_groq  # noqa: E402
 
 AQUI = Path(__file__).resolve().parent

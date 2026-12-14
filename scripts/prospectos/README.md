@@ -111,10 +111,26 @@ Código: `n8n/clasificar_respuesta.js`.
 ## Búsqueda automática de prospectos (ScrapeGraphAI + Groq, todas las noches)
 
 **Buscador (18 nov 2026):** DuckDuckGo bloqueaba casi todas las búsquedas desde el
-VPS (`DDGSException`). Ahora `buscar_web()` usa la **Brave Search API** si en `.env`
-hay `BRAVE_API_KEY=` (plan gratis de 2,000 búsquedas al mes en
-https://api-dashboard.search.brave.com) y, si no, prueba varios motores gratis
-(auto, Bing, Brave, Mojeek, Yahoo) con la región de México.
+VPS (`DDGSException`).
+
+**Desde dic 2026 el buscador principal es Tavily.** Brave dejó de dar búsquedas
+gratis (respondía `402 CREDIT_EXHAUSTED`) y la API de Google para buscar en toda la
+web ya no acepta clientes nuevos. `buscar_web()` prueba en este orden:
+
+1. **Tavily**, si en `.env` hay `TAVILY_API_KEY=tvly-...`. El plan gratis da 1,000
+   créditos al mes, sin tarjeta: https://app.tavily.com. Cada búsqueda gasta 1 crédito.
+2. **Brave**, si hay `BRAVE_API_KEY=` y le queda saldo.
+3. Los motores gratis de `ddgs` (auto, Bing, Brave, Mojeek, Yahoo), que casi siempre
+   fallan desde el VPS.
+
+Para no quedarse sin créditos a medio mes, se cuentan las búsquedas en
+`datos/tavily_uso.json`. Los cazadores (solicitudes y talleres) pueden usar hasta
+`TAVILY_TOPE_MES` (950 por defecto). El scraper nocturno y los precios sólo pueden usar
+hasta `TAVILY_TOPE_BAJA` (450 por defecto), para que siempre quede cupo para los
+cazadores (los cazadores ponen solos `TAVILY_PRIORIDAD=alta`; no la pongas en `.env`).
+Si se llega al tope, Tavily responde 401, 432 o 433, o no contesta en 3 búsquedas
+seguidas, se deja de usar en esa corrida. En los cazadores el aviso llega a Telegram; en
+la búsqueda nocturna y los precios sólo queda en su log.
 
 **Que corra sola:** revisa con `crontab -l | grep prospectos`. Si no sale nada, instálala:
 `( crontab -l 2>/dev/null; echo "30 2 * * * $HOME/hetnacnc/scripts/prospectos/correr_diario.sh" ) | crontab -`
