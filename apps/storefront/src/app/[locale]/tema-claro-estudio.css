@@ -50,6 +50,7 @@
 .zona-estudio[data-tema="claro"] .bg-\[\#3A1C1C\] { background-color: #F5EAEA; }
 .zona-estudio[data-tema="claro"] .bg-\[\#3A1F12\] { background-color: #F8EDE8; }
 .zona-estudio[data-tema="claro"] .bg-\[\#3A2A10\] { background-color: #F8F2E7; }
+.zona-estudio[data-tema="claro"] .bg-\[\#3A2A12\] { background-color: #F8F1E8; }
 .zona-estudio[data-tema="claro"] .bg-\[\#4A1D1D\] { background-color: #F6E9E9; }
 .zona-estudio[data-tema="claro"] .bg-\[\#6B6A63\] { background-color: #FFFFFF; }
 .zona-estudio[data-tema="claro"] .bg-white\/10 { background-color: rgb(20 18 10 / 0.090); }
@@ -203,14 +204,12 @@
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#C2560A\]\/5:hover { background-color: rgb(194 86 10 / 0.05); }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#E65C12\]:hover { background-color: #E65C12; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#F07A1A\]:hover { background-color: #F07A1A; }
-.zona-estudio[data-tema="claro"] .hover\:bg-\[\#F3F1EA\]:hover { background-color: #F3F1EA; }
-.zona-estudio[data-tema="claro"] .hover\:bg-\[\#F6F5F1\]:hover { background-color: #F6F5F1; }
+.zona-estudio[data-tema="claro"] .hover\:bg-\[\#F3F2EE\]:hover { background-color: #F3F2EE; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#FDECEC\]:hover { background-color: #FDECEC; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#FF8B2E\]:hover { background-color: #FF8B2E; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#FFF4EC\]:hover { background-color: #FFF4EC; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#FFF8EC\]:hover { background-color: #FFF8EC; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#FFF8F1\]:hover { background-color: #FFF8F1; }
-.zona-estudio[data-tema="claro"] .hover\:bg-\[\#FFFFFF\]:hover { background-color: #FFFFFF; }
 .zona-estudio[data-tema="claro"] .hover\:bg-white:hover { background-color: #FFFFFF; }
 .zona-estudio[data-tema="claro"] .hover\:bg-white\/10:hover { background-color: rgb(20 18 10 / 0.090); }
 .zona-estudio[data-tema="claro"] .hover\:bg-white\/5:hover { background-color: rgb(20 18 10 / 0.045); }

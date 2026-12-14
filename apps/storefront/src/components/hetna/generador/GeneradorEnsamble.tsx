@@ -4,6 +4,7 @@
 // gabinete y repisas, de ranura y espiga, listo para router CNC o láser.
 // Ver en 3D, medidas y material es gratis; la descarga de archivos va con créditos.
 // También se puede diseñar desde una foto o plano: la IA llena las medidas.
+import { SugerenciaHolgura } from "@/components/hetna/estudio/SugerenciaHolgura"
 import { cobrarSinTrabarse } from "@/lib/muebles/cobro-seguro"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useMemo, useState } from "react"
@@ -235,6 +236,7 @@ export function GeneradorEnsamble({ cabecera }: { cabecera?: React.ReactNode }) 
         <div className="grid grid-cols-2 gap-2">
           <CampoNum etiqueta="Grosor real (medido)" valor={v.grosor} cambiar={cambiar("grosor")} sufijo="mm" />
           <CampoNum etiqueta="Holgura de ensamble" valor={v.holgura} cambiar={cambiar("holgura")} sufijo="mm" />
+          <SugerenciaHolgura material="Triplay o MDF" maquina={herramienta.tipo === "laser" ? "laser" : "router"} actual={v.holgura} usar={cambiar("holgura")} />
           <CampoNum etiqueta="Espiga sobresale" valor={v.saliente} cambiar={cambiar("saliente")} sufijo="mm" />
         </div>
         <Opciones opciones={FRESAS.map((f) => ({ id: f.id, nombre: f.nombre }))} valor={herr} cambiar={setHerr} />

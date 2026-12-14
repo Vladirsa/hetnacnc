@@ -6,6 +6,7 @@
 // alivios. La vista principal es el mueble armado en 3D, hecho con las mismas
 // piezas que se cortan. Leer la imagen cuesta 2 créditos (se regresan si no
 // sirve); ver, ajustar y medir es gratis; descargar los archivos, 1 crédito.
+import { SugerenciaHolgura } from "@/components/hetna/estudio/SugerenciaHolgura"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
@@ -1563,6 +1564,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
         <div className="grid grid-cols-2 gap-2">
           <CampoNum etiqueta="Grosor real (medido)" valor={v.grosor} cambiar={cambiar("grosor")} sufijo="mm" />
           {(union === "espiga" || union === "dedos") && <CampoNum etiqueta="Holgura de ensamble" valor={v.holgura} cambiar={cambiar("holgura")} sufijo="mm" />}
+          {(union === "espiga" || union === "dedos") && <SugerenciaHolgura material={materialTexto} maquina={herramienta.tipo === "laser" ? "laser" : "router"} actual={v.holgura} usar={cambiar("holgura")} />}
           {(union === "espiga" || union === "dedos") && <CampoNum etiqueta="Espiga sobresale" valor={v.saliente} cambiar={cambiar("saliente")} sufijo="mm" />}
         </div>
         <span className="text-[12px] text-[#8A97AB]">Mide el grosor con vernier: el MDF de «18 mm» suele medir entre 17.5 y 18.5.</span>
