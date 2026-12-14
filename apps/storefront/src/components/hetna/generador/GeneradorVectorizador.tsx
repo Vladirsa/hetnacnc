@@ -82,7 +82,7 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
   const [suave, setSuave] = useState(true)
   const [ruido, setRuido] = useState(false)
   const [ancho, setAncho] = useState("200")
-  const [vista, setVista] = useState<"comparar" | "vector" | "original" | "exportar">("comparar")
+  const [vista, setVista] = useState<"comparar" | "vector" | "original">("comparar")
   const [res, setRes] = useState<Vector | null>(null)
   const [procesando, setProcesando] = useState(false)
   const [aviso, setAviso] = useState("")
@@ -334,7 +334,6 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
                 ["comparar", "Comparar"],
                 ["vector", "Vector"],
                 ["original", "Original"],
-                ["exportar", "Exportación"],
               ] as const
             ).map(([id, t]) => (
               <button
@@ -376,76 +375,6 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
                 <li><T>• En fotos, sube el contraste antes y marca «Es una foto con grano».</T></li>
               </ul>
             </div>
-          ) : vista === "exportar" ? (
-            listo && res ? (
-              <div className="flex max-w-[760px] flex-col gap-4">
-                <div>
-                  <h3 className="m-0 text-[18px] font-bold"><T>Archivos</T></h3>
-                  <p className="m-0 mt-1 text-[13px] text-[#8A97AB]">
-                    <T>DXF: contornos cerrados en mm, una capa por color. SVG: relleno por color para grabar y línea roja de 0.1 mm para cortar.</T>
-                  </p>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <TarjetaExport titulo="Para tu máquina" nota={`${r1(anchoMM)} × ${r1(altoMM)} mm`}>
-                    <div className="flex gap-2">
-                      <Boton tipo="primario" onClick={() => descargar(`${archivo}.dxf`, vectorDXF(res, anchoMM), "application/dxf")}>
-                        <T>DXF</T>
-                      </Boton>
-                      <Boton onClick={() => descargar(`${archivo}.svg`, vectorSVG(res, anchoMM), "image/svg+xml")}><T>SVG</T></Boton>
-                    </div>
-                    <BotonesCam nombre={archivo} dxf={() => vectorDXF(res, anchoMM)} compacto />
-                  </TarjetaExport>
-                  <TarjetaExport titulo="¿Cuánto cuesta cortarlo?" nota="Ve el precio al instante en el Cotizador.">
-                    <div className="flex gap-2">
-                      <Boton
-                        tipo="verde"
-                        onClick={() => {
-                          if (!mandarACotizador(`${archivo}.dxf`, vectorDXF(res, anchoMM), locale, { origen: "Vectorizador" }))
-                            setAviso("El archivo es muy grande para pasarlo al Cotizador. Descárgalo y súbelo ahí.")
-                        }}
-                      >
-                        <T>Cotizador</T>
-                      </Boton>
-                    </div>
-                  </TarjetaExport>
-                </div>
-                <div className="flex flex-col gap-2 rounded-[12px] border border-[#C2560A]/50 bg-[#C2560A]/10 p-4">
-                  <span className="text-[15px] font-bold"><T>¿No tienes máquina?</T></span>
-                  <span className="text-[13px] text-[#F2D29B]"><T>Un taller de HETNA lo corta o lo graba y te lo envía.</T></span>
-                  <div>
-                    <Boton
-                      tipo="primario"
-                      onClick={() => {
-                        if (
-                          !mandarAFabricar(`${archivo}.dxf`, vectorDXF(res, anchoMM), locale, {
-                            pieza: "Imagen vectorizada",
-                            medidas: `${r1(anchoMM)} × ${r1(altoMM)} mm`,
-                            proceso: "Corte láser",
-                          })
-                        )
-                          setAviso("El archivo es muy grande para mandarlo. Descárgalo y súbelo en la solicitud.")
-                      }}
-                    >
-                      <T>Fabrícamelo</T>
-                    </Boton>
-                  </div>
-                </div>
-                {aviso && <Aviso tipo="error">{aviso}</Aviso>}
-                <div className="flex flex-col justify-between gap-3 rounded-[12px] border border-[#2B3648] bg-[#1C2431] p-4 sm:flex-row sm:items-center">
-                  <p className="m-0 text-[13.5px] text-[#C9D2E0]">
-                    <strong className="text-white"><T>¿No quedó como querías?</T></strong> <T>Lo vectorizamos a mano, con contornos limpios.</T>
-                  </p>
-                  <LocalizedClientLink
-                    href="/servicios/generador-2d-3d/vectorizacion"
-                    className="shrink-0 rounded-[8px] bg-[#2B3648] px-4 py-2 text-center text-[13px] font-semibold text-white hover:bg-[#344158]"
-                  >
-                    <T>Vectorización profesional</T>
-                  </LocalizedClientLink>
-                </div>
-              </div>
-            ) : (
-              <p className="m-0 text-[14px] text-[#8A97AB]"><T>Ajusta el tamaño final para generar los archivos.</T></p>
-            )
           ) : (
             <>
               <div className={`flex min-h-0 flex-1 gap-4 ${vista === "comparar" ? "flex-col md:flex-row" : "flex-col"}`}>
@@ -477,15 +406,93 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
                   >
                     <T>Descargar DXF</T>
                   </button>
-                  <button type="button" onClick={() => setVista("exportar")} className="rounded-[8px] bg-[#2B3648] px-4 py-2 text-[13px] font-semibold hover:bg-[#344158]">
+                  <a href="#exportar-vector" className="rounded-[8px] bg-[#2B3648] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#344158] lg:hidden">
                     <T>Más opciones</T>
-                  </button>
+                  </a>
                 </div>
               )}
             </>
           )}
         </div>
       </div>
+
+      {/* Exportar y fabricar */}
+      <aside
+        id="exportar-vector"
+        aria-label="Exportar y fabricar"
+        className="flex w-full scroll-mt-16 flex-col gap-4 border-t border-[#1F2937] bg-[#111722] p-4 lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))] lg:w-[280px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-t-0 xl:w-[300px]"
+      >
+        <h2 className="m-0 text-[12px] font-bold uppercase tracking-[0.08em] text-[#8A97AB]"><T>Exportar y fabricar</T></h2>
+        {listo && res ? (
+          <div className="flex flex-col gap-4">
+            <div>
+              <h3 className="m-0 text-[15px] font-bold"><T>Archivos</T></h3>
+              <p className="m-0 mt-1 text-[13px] text-[#8A97AB]">
+                <T>DXF: contornos cerrados en mm, una capa por color. SVG: relleno por color para grabar y línea roja de 0.1 mm para cortar.</T>
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+              <TarjetaExport titulo="Para tu máquina" nota={`${r1(anchoMM)} × ${r1(altoMM)} mm`}>
+                <div className="flex gap-2">
+                  <Boton tipo="primario" onClick={() => descargar(`${archivo}.dxf`, vectorDXF(res, anchoMM), "application/dxf")}>
+                    <T>DXF</T>
+                  </Boton>
+                  <Boton onClick={() => descargar(`${archivo}.svg`, vectorSVG(res, anchoMM), "image/svg+xml")}><T>SVG</T></Boton>
+                </div>
+                <BotonesCam nombre={archivo} dxf={() => vectorDXF(res, anchoMM)} compacto />
+              </TarjetaExport>
+              <TarjetaExport titulo="¿Cuánto cuesta cortarlo?" nota="Ve el precio al instante en el Cotizador.">
+                <div className="flex gap-2">
+                  <Boton
+                    tipo="verde"
+                    onClick={() => {
+                      if (!mandarACotizador(`${archivo}.dxf`, vectorDXF(res, anchoMM), locale, { origen: "Vectorizador" }))
+                        setAviso("El archivo es muy grande para pasarlo al Cotizador. Descárgalo y súbelo ahí.")
+                    }}
+                  >
+                    <T>Cotizador</T>
+                  </Boton>
+                </div>
+              </TarjetaExport>
+            </div>
+            <div className="flex flex-col gap-2 rounded-[12px] border border-[#C2560A]/50 bg-[#C2560A]/10 p-4">
+              <span className="text-[15px] font-bold"><T>¿No tienes máquina?</T></span>
+              <span className="text-[13px] text-[#F2D29B]"><T>Un taller de HETNA lo corta o lo graba y te lo envía.</T></span>
+              <div>
+                <Boton
+                  tipo="primario"
+                  onClick={() => {
+                    if (
+                      !mandarAFabricar(`${archivo}.dxf`, vectorDXF(res, anchoMM), locale, {
+                        pieza: "Imagen vectorizada",
+                        medidas: `${r1(anchoMM)} × ${r1(altoMM)} mm`,
+                        proceso: "Corte láser",
+                      })
+                    )
+                      setAviso("El archivo es muy grande para mandarlo. Descárgalo y súbelo en la solicitud.")
+                  }}
+                >
+                  <T>Fabrícamelo</T>
+                </Boton>
+              </div>
+            </div>
+            {aviso && <Aviso tipo="error">{aviso}</Aviso>}
+            <div className="flex flex-col justify-between gap-3 rounded-[12px] border border-[#2B3648] bg-[#1C2431] p-4 sm:flex-row sm:items-center lg:flex-col lg:items-stretch">
+              <p className="m-0 text-[13.5px] text-[#C9D2E0]">
+                <strong className="text-white"><T>¿No quedó como querías?</T></strong> <T>Lo vectorizamos a mano, con contornos limpios.</T>
+              </p>
+              <LocalizedClientLink
+                href="/servicios/generador-2d-3d/vectorizacion"
+                className="shrink-0 rounded-[8px] bg-[#2B3648] px-4 py-2 text-center text-[13px] font-semibold text-white hover:bg-[#344158]"
+              >
+                <T>Vectorización profesional</T>
+              </LocalizedClientLink>
+            </div>
+          </div>
+        ) : (
+          <p className="m-0 rounded-[12px] border border-dashed border-[#2B3648] p-4 text-[13px] text-[#8A97AB]"><T>{imagen ? "Ajusta el tamaño final para generar los archivos." : "Cuando tu diseño esté listo, aquí lo descargas o lo mandas a fabricar."}</T></p>
+        )}
+      </aside>
     </div>
   )
 }
