@@ -10,7 +10,7 @@ const VENDOR_URL = (process.env.NEXT_PUBLIC_VENDOR_PANEL_URL || "https://hetnacn
 const metadataEs = {
   title: "Licitaciones de gobierno para talleres CNC",
   description:
-    "Licitaciones abiertas del gobierno de México (ComprasMX) para talleres: corte CNC, láser y plasma, maquinado, herrería, señalética, mobiliario y acrílico. Lista gratis, actualizada todos los días.",
+    "Licitaciones de gobierno abiertas para talleres en México, Estados Unidos, Colombia, Chile, Brasil y República Dominicana: corte CNC, láser y plasma, maquinado, herrería, señalética, mobiliario y acrílico. Lista gratis, actualizada todos los días.",
 }
 
 export async function generateMetadata() {
@@ -55,6 +55,16 @@ const COLOR_CATEGORIA: Record<string, { fondo: string; tinta: string }> = {
 }
 const colorDe = (c?: string | null) => COLOR_CATEGORIA[c || ""] || COLOR_CATEGORIA.corte
 
+// Qué se necesita normalmente para participar en cada país (orientativo:
+// siempre manda lo que digan las bases de cada licitación).
+const NOTA_PAIS: Record<string, string> = {
+  US: "Licitaciones del gobierno federal de EE.UU. (SAM.gov), en inglés. Para participar hay que registrarse en SAM.gov; muchas están reservadas para pequeñas empresas de EE.UU. y el T-MEC sólo abre algunas compras federales a proveedores mexicanos arriba de ciertos montos. También sirven para ofrecerte como subcontratista de la empresa que gane.",
+  CO: "Licitaciones de Colombia (SECOP II). Para participar hay que registrarse como proveedor en SECOP II; las empresas extranjeras normalmente presentan sus documentos apostillados.",
+  CL: "Licitaciones de Chile (Mercado Público). Para participar hay que inscribirse como proveedor en Mercado Público, que también acepta empresas extranjeras.",
+  BR: "Licitaciones de Brasil (PNCP), en portugués. Para participar hay que registrarse en el sistema de compras del órgano que la publica; los documentos suelen pedirse en portugués.",
+  DO: "Licitaciones de República Dominicana (DGCP). Para participar hay que inscribirse en el Registro de Proveedores del Estado.",
+}
+
 /** Días que faltan para la entrega de propuestas (null = sin fecha). */
 function diasRestantes(iso: string | null | undefined) {
   if (!iso) return null
@@ -66,11 +76,20 @@ function diasRestantes(iso: string | null | undefined) {
 export default async function LicitacionesGobiernoPage({
   searchParams,
 }: {
-  searchParams: Promise<{ categoria?: string; q?: string }>
+  searchParams: Promise<{ categoria?: string; q?: string; pais?: string }>
 }) {
   const sp = await searchParams
   const categoriaActual = sp?.categoria || ""
-  const { licitaciones, categorias } = await licitacionesDeGobierno(sp?.q, categoriaActual)
+  const paisActual = (sp?.pais || "MX").toUpperCase()
+  const { licitaciones, categorias, paises } = await licitacionesDeGobierno(sp?.q, categoriaActual, paisActual)
+  const liga = (o: { pais?: string; categoria?: string }) => {
+    const p = new URLSearchParams()
+    const pais = o.pais ?? paisActual
+    if (pais && pais !== "MX") p.set("pais", pais)
+    if (o.categoria) p.set("categoria", o.categoria)
+    const qs = p.toString()
+    return qs ? `?${qs}` : "?"
+  }
   const catPorClave = new Map(categorias.map((c) => [c.clave, c]))
 
   return (
@@ -88,14 +107,32 @@ export default async function LicitacionesGobiernoPage({
           </h1>
           <p className="mt-4 max-w-2xl text-[#C9CCD6]">
             <TS>
-              Cada día revisamos ComprasMX y juntamos las licitaciones que le sirven a un taller: corte CNC, láser y
-              plasma, maquinado, herrería, señalética, mobiliario, acrílico e impresión 3D. Verlas es gratis.
+              Cada día revisamos los portales de compras de gobierno de México, Estados Unidos, Colombia, Chile, Brasil y
+              República Dominicana, y juntamos las licitaciones que le sirven a un taller: corte CNC, láser y plasma,
+              maquinado, herrería, señalética, mobiliario, acrílico e impresión 3D. Verlas es gratis.
             </TS>
           </p>
+          {paises.length > 1 && (
+            <nav className="mt-8 flex flex-wrap gap-2" aria-label="Países">
+              {paises.map((p) => (
+                <a
+                  key={p.clave}
+                  href={liga({ pais: p.clave, categoria: "" })}
+                  className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg border px-3 text-sm font-semibold ${
+                    paisActual === p.clave ? "border-[#E8792B] bg-[#E8792B] text-white" : "border-white/25 text-white hover:bg-white/10"
+                  }`}
+                >
+                  <span aria-hidden>{p.bandera}</span>
+                  <TS>{p.nombre}</TS>
+                  <span className="rounded-full bg-black/20 px-2 text-xs">{p.abiertas}</span>
+                </a>
+              ))}
+            </nav>
+          )}
           {categorias.length > 0 && (
-            <nav className="mt-8 flex flex-wrap gap-2" aria-label="Categorías">
+            <nav className="mt-4 flex flex-wrap gap-2" aria-label="Categorías">
               <a
-                href="?"
+                href={liga({ categoria: "" })}
                 className={`inline-flex min-h-[40px] items-center rounded-full px-4 text-sm font-medium ${
                   !categoriaActual ? "bg-white text-[#142033]" : "bg-white/10 text-white hover:bg-white/20"
                 }`}
@@ -105,7 +142,7 @@ export default async function LicitacionesGobiernoPage({
               {categorias.map((c) => (
                 <a
                   key={c.clave}
-                  href={`?categoria=${c.clave}`}
+                  href={liga({ categoria: c.clave })}
                   className={`inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 text-sm font-medium ${
                     categoriaActual === c.clave ? "bg-white text-[#142033]" : "bg-white/10 text-white hover:bg-white/20"
                   }`}
@@ -120,6 +157,11 @@ export default async function LicitacionesGobiernoPage({
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        {NOTA_PAIS[paisActual] && (
+          <p className="mb-6 rounded-xl border border-[#F2C98F] bg-[#FFF8EE] p-4 text-sm leading-relaxed text-[#40403A]">
+            <TS>{NOTA_PAIS[paisActual]}</TS>
+          </p>
+        )}
         {licitaciones.length === 0 ? (
           <div className="rounded-xl border border-[#E7E4DC] bg-white p-10 text-center">
             <p className="text-[#40403A]">
