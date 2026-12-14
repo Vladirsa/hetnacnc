@@ -28,13 +28,15 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 os.environ.setdefault("TAVILY_PRIORIDAD", "alta")  # los cazadores van primero en el cupo de Tavily
-from buscar_prospectos import AVISOS, BASURA_MAIL, DATOS, EMAIL_EN_TEXTO, UA, buscar_web, dominio_de, modelo_groq  # noqa: E402
+from buscar_prospectos import (AVISOS, BASURA_MAIL, DATOS, EMAIL_EN_TEXTO, PREFERIDOS_GROQ, UA, avisar,  # noqa: E402
+                               buscar_web, dominio_de, modelo_groq)
 
 AQUI = Path(__file__).resolve().parent
 VISTAS = DATOS / "solicitudes_vistas.txt"
@@ -116,26 +118,56 @@ def texto_de(url: str) -> str:
 
 
 _modelo: dict = {}
+_IA = {"agotada": False, "agotados": set()}
+
+
+def _limite_groq(e: urllib.error.HTTPError) -> tuple[str, float]:
+    """Lee el 429 de Groq: ("dia", s) si se acabó el límite diario del modelo,
+    ("minuto", s) si sólo hay que esperar. No se imprime el mensaje completo
+    porque trae el id de la organización."""
+    try:
+        espera = float(e.headers.get("retry-after") or 0)
+    except (TypeError, ValueError):
+        espera = 0.0
+    try:
+        msg = json.loads(e.read().decode("utf-8", "ignore")).get("error", {}).get("message", "")
+    except Exception:  # noqa: BLE001
+        msg = ""
+    diario = "per day" in msg or "(TPD)" in msg or "(RPD)" in msg or espera > 120
+    return ("dia" if diario else "minuto"), espera
+
+
+def _siguiente_modelo() -> str | None:
+    for m in PREFERIDOS_GROQ:
+        if m not in _IA["agotados"]:
+            return m
+    return None
 
 
 def preguntar_ia(prompt: str) -> dict | None:
-    """Chat con salida JSON. Groq (gsk_…) u OpenAI, con la misma llave del buscador."""
+    """Chat con salida JSON. Groq (gsk_…) u OpenAI, con la misma llave del buscador.
+    Si Groq agota el límite diario de un modelo, se pasa al siguiente (cada modelo
+    tiene su propio límite); si se agotan todos, se avisa y se deja de preguntar."""
+    if _IA["agotada"]:
+        return None
     clave = os.environ.get("LLM_API_KEY", "").strip()
     if not clave:
         sys.exit("Falta LLM_API_KEY en .env")
+    groq = clave.startswith("gsk_")
     if not _modelo:
         pedido = os.environ.get("LLM_MODEL", "").strip()
-        if clave.startswith("gsk_"):
+        if groq:
             _modelo["url"] = "https://api.groq.com/openai/v1/chat/completions"
             _modelo["nombre"] = modelo_groq(clave, pedido.split("/", 1)[1] if pedido.startswith("groq/") else "")
         else:
             _modelo["url"] = "https://api.openai.com/v1/chat/completions"
             _modelo["nombre"] = pedido.split("/", 1)[1] if pedido.startswith("openai/") else "gpt-4o-mini"
-    cuerpo = json.dumps({
-        "model": _modelo["nombre"], "temperature": 0, "response_format": {"type": "json_object"},
-        "messages": [{"role": "user", "content": prompt}],
-    }).encode()
-    for intento in range(4):
+    esperas = 0
+    while True:
+        cuerpo = json.dumps({
+            "model": _modelo["nombre"], "temperature": 0, "response_format": {"type": "json_object"},
+            "messages": [{"role": "user", "content": prompt}],
+        }).encode()
         try:
             req = urllib.request.Request(_modelo["url"], data=cuerpo, headers={
                 "Authorization": f"Bearer {clave}", "Content-Type": "application/json", "User-Agent": "cazador-hetna"})
@@ -143,13 +175,42 @@ def preguntar_ia(prompt: str) -> dict | None:
                 datos = json.load(r)
             return json.loads(datos["choices"][0]["message"]["content"])
         except urllib.error.HTTPError as e:
-            espera = 20 * (intento + 1) if e.code == 429 else 5
-            print(f"  … IA respondió {e.code}; reintento en {espera} s")
-            time.sleep(espera)
+            cambiar = False
+            if e.code == 429 and groq:
+                tipo, espera = _limite_groq(e)
+                if tipo == "dia":
+                    print(f"  … Groq: se acabó el límite diario de {_modelo['nombre']}")
+                    cambiar = True
+                elif esperas < 3:
+                    esperas += 1
+                    espera = min(max(espera, 10.0), 60.0)
+                    print(f"  … IA ocupada (límite por minuto); espero {espera:.0f} s")
+                    time.sleep(espera)
+                    continue
+                else:
+                    print("  … IA sigue ocupada; se salta esta página")
+                    return None
+            elif groq and e.code in (400, 404) and any(x in e.read().decode("utf-8", "ignore").lower()
+                                                       for x in ("model_not_found", "decommissioned", "does not exist")):
+                print(f"  … Groq no acepta el modelo {_modelo['nombre']}")
+                cambiar = True
+            else:
+                print(f"  … IA respondió {e.code}; se salta esta página")
+                return None
+            if cambiar:
+                _IA["agotados"].add(_modelo["nombre"])
+                otro = _siguiente_modelo()
+                if not otro:
+                    _IA["agotada"] = True
+                    avisar("Groq: se acabó el límite diario gratis de todos los modelos; "
+                           "la IA no pudo revisar las páginas de hoy. Mañana se renueva.")
+                    return None
+                print(f"  … se cambia a {otro}")
+                _modelo["nombre"] = otro
+                esperas = 0
         except Exception as e:  # noqa: BLE001
-            print(f"  … IA falló ({type(e).__name__}); reintento")
-            time.sleep(5)
-    return None
+            print(f"  … IA falló ({type(e).__name__}); se salta esta página")
+            return None
 
 
 TLD_OTROS = (".cl", ".co", ".ar", ".pe", ".ec", ".uy", ".py", ".bo", ".ve", ".gt", ".cr", ".es", ".br", ".com.co", ".com.ar", ".com.pe")
