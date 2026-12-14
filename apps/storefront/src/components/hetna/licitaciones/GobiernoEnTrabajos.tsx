@@ -39,6 +39,20 @@ export async function GobiernoEnTrabajos() {
         </LocalizedClientLink>
       </div>
 
+      {/* Buscador rápido: lleva a la página completa con la búsqueda hecha.
+          La acción es relativa: desde /mx/trabajos va a /mx/licitaciones-gobierno */}
+      <form method="get" action="licitaciones-gobierno" className="mt-4 flex gap-2">
+        <input
+          type="search"
+          name="q"
+          placeholder="Buscar: mobiliario, letreros, acero, Jalisco…"
+          className="min-h-[44px] flex-1 rounded-lg border border-[#D9D5C9] bg-white px-3 text-sm text-[#142033]"
+        />
+        <button type="submit" className="min-h-[44px] rounded-lg bg-[#C2560A] px-5 text-sm font-semibold text-white">
+          <TS>Buscar</TS>
+        </button>
+      </form>
+
       <div className="mt-4 flex flex-wrap gap-2">
         {paises
           .filter((p) => p.abiertas > 0)

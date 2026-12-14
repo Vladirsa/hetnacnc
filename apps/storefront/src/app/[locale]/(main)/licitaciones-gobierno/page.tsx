@@ -76,20 +76,39 @@ function diasRestantes(iso: string | null | undefined) {
 export default async function LicitacionesGobiernoPage({
   searchParams,
 }: {
-  searchParams: Promise<{ categoria?: string; q?: string; pais?: string }>
+  searchParams: Promise<{ categoria?: string; q?: string; pais?: string; entidad?: string; orden?: string; cierra?: string }>
 }) {
   const sp = await searchParams
   const categoriaActual = sp?.categoria || ""
   const paisActual = (sp?.pais || "MX").toUpperCase()
-  const { licitaciones, categorias, paises } = await licitacionesDeGobierno(sp?.q, categoriaActual, paisActual)
+  const qActual = String(sp?.q || "").trim().slice(0, 80)
+  const entidadActual = String(sp?.entidad || "").trim().slice(0, 80)
+  const ordenActual = ["nuevas", "monto"].includes(String(sp?.orden)) ? String(sp?.orden) : ""
+  const cierraActual = ["3", "7", "15", "30"].includes(String(sp?.cierra)) ? String(sp?.cierra) : ""
+  const { licitaciones, categorias, paises, entidades } = await licitacionesDeGobierno(qActual, categoriaActual, paisActual, {
+    entidad: entidadActual,
+    orden: ordenActual,
+    cierra: cierraActual,
+  })
+  const hayFiltros = Boolean(qActual || entidadActual || ordenActual || cierraActual || categoriaActual)
+  // Al cambiar de país se borran estado y categoría (son de ese país); al
+  // cambiar de categoría se conservan la búsqueda y los demás filtros.
   const liga = (o: { pais?: string; categoria?: string }) => {
     const p = new URLSearchParams()
+    const cambiaPais = o.pais !== undefined && o.pais !== paisActual
     const pais = o.pais ?? paisActual
     if (pais && pais !== "MX") p.set("pais", pais)
     if (o.categoria) p.set("categoria", o.categoria)
+    if (!cambiaPais) {
+      if (qActual) p.set("q", qActual)
+      if (entidadActual) p.set("entidad", entidadActual)
+      if (ordenActual) p.set("orden", ordenActual)
+      if (cierraActual) p.set("cierra", cierraActual)
+    }
     const qs = p.toString()
     return qs ? `?${qs}` : "?"
   }
+  const campo = "min-h-[44px] w-full rounded-lg border border-[#D9D5C9] bg-white px-3 text-sm text-[#142033]"
   const catPorClave = new Map(categorias.map((c) => [c.clave, c]))
 
   return (
@@ -162,7 +181,70 @@ export default async function LicitacionesGobiernoPage({
             <TS>{NOTA_PAIS[paisActual]}</TS>
           </p>
         )}
-        {licitaciones.length === 0 ? (
+        {/* Buscador: un <form method="get"> normal; cada búsqueda es una liga que se puede compartir */}
+        <form method="get" className="mb-6 grid gap-3 rounded-2xl border border-[#E7E4DC] bg-[#FAF6EF] p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]">
+          {paisActual !== "MX" && <input type="hidden" name="pais" value={paisActual} />}
+          {categoriaActual && <input type="hidden" name="categoria" value={categoriaActual} />}
+          <label className="text-xs font-semibold text-[#6B675C]">
+            <TS>Buscar</TS>
+            <input
+              type="search"
+              name="q"
+              defaultValue={qActual}
+              placeholder="mobiliario, letreros, acero, Jalisco…"
+              className={`${campo} mt-1`}
+            />
+          </label>
+          <label className="text-xs font-semibold text-[#6B675C]">
+            <TS>Estado / región</TS>
+            <select name="entidad" defaultValue={entidadActual} className={`${campo} mt-1`}>
+              <option value="">{"Todos"}</option>
+              {entidades.map((e) => (
+                <option key={e.entidad} value={e.entidad}>
+                  {e.entidad} ({e.abiertas})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-[#6B675C]">
+            <TS>Cierra en</TS>
+            <select name="cierra" defaultValue={cierraActual} className={`${campo} mt-1`}>
+              <option value="">{"Cualquier fecha"}</option>
+              <option value="3">{"3 días o menos"}</option>
+              <option value="7">{"7 días o menos"}</option>
+              <option value="15">{"15 días o menos"}</option>
+              <option value="30">{"30 días o menos"}</option>
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-[#6B675C]">
+            <TS>Ordenar</TS>
+            <select name="orden" defaultValue={ordenActual} className={`${campo} mt-1`}>
+              <option value="">{"Las que cierran primero"}</option>
+              <option value="nuevas">{"Las más nuevas"}</option>
+              <option value="monto">{"Mayor monto"}</option>
+            </select>
+          </label>
+          <div className="flex items-end gap-2">
+            <button type="submit" className="min-h-[44px] flex-1 rounded-lg bg-[#C2560A] px-5 text-sm font-semibold text-white lg:flex-none">
+              <TS>Buscar</TS>
+            </button>
+            {hayFiltros && (
+              <a href={paisActual === "MX" ? "?" : `?pais=${paisActual}`} className="inline-flex min-h-[44px] items-center px-2 text-sm font-medium text-[#142033] underline">
+                <TS>Limpiar</TS>
+              </a>
+            )}
+          </div>
+        </form>
+
+        {licitaciones.length === 0 && hayFiltros ? (
+          <div className="rounded-xl border border-[#E7E4DC] bg-white p-10 text-center">
+            <p className="text-[#40403A]"><TS>No hay licitaciones abiertas con esos filtros. Prueba con otra palabra o quita algún filtro.</TS></p>
+          </div>
+        ) : licitaciones.length === 0 && paisActual === "US" ? (
+          <div className="rounded-xl border border-[#E7E4DC] bg-white p-10 text-center">
+            <p className="text-[#40403A]"><TS>Estamos terminando de conectar el portal del gobierno de Estados Unidos (SAM.gov). Muy pronto verás aquí sus licitaciones.</TS></p>
+          </div>
+        ) : licitaciones.length === 0 ? (
           <div className="rounded-xl border border-[#E7E4DC] bg-white p-10 text-center">
             <p className="text-[#40403A]">
               {categoriaActual ? (
