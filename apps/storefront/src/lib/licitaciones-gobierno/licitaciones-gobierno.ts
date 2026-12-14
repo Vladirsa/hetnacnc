@@ -24,29 +24,35 @@ export type LicitacionGobierno = {
 
 export type CategoriaGobierno = { clave: string; nombre: string; icono: string }
 export type PaisGobierno = { clave: string; nombre: string; bandera: string; abiertas: number }
+export type EntidadGobierno = { entidad: string; abiertas: number }
+export type FiltrosExtra = { entidad?: string; orden?: string; cierra?: string }
 
 export async function licitacionesDeGobierno(
   q?: string,
   categoria?: string,
-  pais?: string
-): Promise<{ licitaciones: LicitacionGobierno[]; categorias: CategoriaGobierno[]; paises: PaisGobierno[] }> {
+  pais?: string,
+  extra: FiltrosExtra = {}
+): Promise<{ licitaciones: LicitacionGobierno[]; categorias: CategoriaGobierno[]; paises: PaisGobierno[]; entidades: EntidadGobierno[] }> {
   try {
     const params = new URLSearchParams()
     if (q?.trim()) params.set("q", q.trim())
     if (categoria?.trim()) params.set("categoria", categoria.trim())
     if (pais?.trim()) params.set("pais", pais.trim())
+    if (extra.entidad?.trim()) params.set("entidad", extra.entidad.trim())
+    if (extra.orden?.trim()) params.set("orden", extra.orden.trim())
+    if (extra.cierra?.trim()) params.set("cierra", extra.cierra.trim())
     const res = await fetch(`${MEDUSA_BACKEND_URL}/store/hetna-gobierno?${params.toString()}`, {
       headers: {
         "Content-Type": "application/json",
         "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY as string,
       },
-      next: { revalidate: 1800 },
+      next: { revalidate: 900 },
     })
-    if (!res.ok) return { licitaciones: [], categorias: [], paises: [] }
+    if (!res.ok) return { licitaciones: [], categorias: [], paises: [], entidades: [] }
     const j = await res.json()
-    return { licitaciones: j.licitaciones || [], categorias: j.categorias || [], paises: j.paises || [] }
+    return { licitaciones: j.licitaciones || [], categorias: j.categorias || [], paises: j.paises || [], entidades: j.entidades || [] }
   } catch (e) {
     console.error("licitacionesDeGobierno:", e)
-    return { licitaciones: [], categorias: [], paises: [] }
+    return { licitaciones: [], categorias: [], paises: [], entidades: [] }
   }
 }
