@@ -56,15 +56,28 @@ PREFERIDOS_GROQ = ["llama-3.3-70b-versatile", "openai/gpt-oss-20b", "openai/gpt-
                    "meta-llama/llama-4-scout-17b-16e-instruct", "qwen/qwen3-32b", "llama-3.1-8b-instant"]
 
 
+_ACTIVOS_GROQ: dict = {}
+
+
+def modelos_groq_activos(clave: str) -> list[str] | None:
+    """Modelos que la cuenta de Groq tiene activos (None si no se pudo preguntar)."""
+    if "lista" not in _ACTIVOS_GROQ:
+        try:
+            req = urllib.request.Request("https://api.groq.com/openai/v1/models",
+                                         headers={"Authorization": f"Bearer {clave}", "User-Agent": "prospectos-hetna"})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                _ACTIVOS_GROQ["lista"] = [m["id"] for m in json.load(r).get("data", []) if m.get("active", True)]
+        except Exception as e:  # noqa: BLE001
+            print(f"No se pudo consultar la lista de modelos de Groq ({type(e).__name__})")
+            _ACTIVOS_GROQ["lista"] = None
+    return _ACTIVOS_GROQ["lista"]
+
+
 def modelo_groq(clave: str, pedido: str) -> str:
     """Groq retira modelos seguido: pregunta cuáles hay y elige uno que exista."""
-    try:
-        req = urllib.request.Request("https://api.groq.com/openai/v1/models",
-                                     headers={"Authorization": f"Bearer {clave}", "User-Agent": "prospectos-hetna"})
-        with urllib.request.urlopen(req, timeout=20) as r:
-            hay = [m["id"] for m in json.load(r).get("data", []) if m.get("active", True)]
-    except Exception as e:  # noqa: BLE001
-        print(f"No se pudo consultar la lista de modelos de Groq ({e}); se usa {pedido or PREFERIDOS_GROQ[0]}")
+    hay = modelos_groq_activos(clave)
+    if hay is None:
+        print(f"Se usa {pedido or PREFERIDOS_GROQ[0]}")
         return pedido or PREFERIDOS_GROQ[0]
     if pedido in hay:
         return pedido
