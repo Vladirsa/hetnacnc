@@ -118,9 +118,26 @@ describe("panel-roles: decisión", () => {
     // Soporte no tiene Inicio
     expect(rutaPermitida("soporte", "GET", "/admin/hetna-control")).toBe(false)
     // Patrón anclado: no se cuela por prefijo o sufijo
-    expect(rutaPermitida("operaciones", "GET", "/admin/orders/o_1")).toBe(false)
+    expect(rutaPermitida("operaciones", "GET", "/admin/orders/o_1/extra")).toBe(false)
+    expect(rutaPermitida("operaciones", "POST", "/admin/products/prod_1/confirm/extra")).toBe(false)
     expect(rutaPermitida("operaciones", "POST", "/admin/orders/o_1/cancel/extra")).toBe(false)
     expect(rutaPermitida("operaciones", "GET", "/admin/hetna-controlx")).toBe(false)
+  })
+
+  it("productos y detalle de pedido (panel en el celular)", () => {
+    expect(rutaPermitida("operaciones", "GET", "/admin/products?status[]=proposed")).toBe(true)
+    expect(rutaPermitida("operaciones", "POST", "/admin/products/prod_1/confirm")).toBe(true)
+    expect(rutaPermitida("operaciones", "POST", "/admin/products/prod_1/reject")).toBe(true)
+    expect(rutaPermitida("operaciones", "POST", "/admin/products/prod_1/request-changes")).toBe(true)
+    expect(rutaPermitida("operaciones", "GET", "/admin/orders/order_1?fields=*items")).toBe(true)
+    expect(rutaPermitida("soporte", "GET", "/admin/orders/order_1")).toBe(true)
+    // Ventas, finanzas y soporte no ven ni aprueban productos
+    for (const rol of ["ventas", "finanzas", "soporte"] as const) {
+      expect(rutaPermitida(rol, "GET", "/admin/products")).toBe(false)
+      expect(rutaPermitida(rol, "POST", "/admin/products/prod_1/confirm")).toBe(false)
+    }
+    // Finanzas ve el pedido pero no actúa
+    expect(rutaPermitida("finanzas", "GET", "/admin/orders/order_1")).toBe(true)
   })
 
   it("rutas prohibidas para cualquier rol limitado", () => {
@@ -137,7 +154,9 @@ describe("panel-roles: decisión", () => {
       ["POST", "/admin/hetna-pagos"],
       ["POST", "/admin/stores/store_1"],
       ["POST", "/admin/regions"],
-      ["GET", "/admin/products"],
+      ["POST", "/admin/products/prod_1"], // editar o borrar productos: sólo dueño
+      ["DELETE", "/admin/products/prod_1"],
+      ["POST", "/admin/products"],
       ["DELETE", "/admin/hetna-solicitudes/sol_1/accion"],
     ]
     for (const rol of ["operaciones", "ventas", "finanzas", "soporte", "sin_acceso"] as const) {

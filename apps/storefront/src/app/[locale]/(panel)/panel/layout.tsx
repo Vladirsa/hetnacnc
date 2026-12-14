@@ -6,7 +6,7 @@ import { TS } from "@/i18n/TS"
 import type { Metadata, Viewport } from "next"
 import { redirect } from "next/navigation"
 
-import { PAGINAS, puede } from "@/lib/panel/roles"
+import { NAV_PRINCIPAL, PAGINAS, puede } from "@/lib/panel/roles"
 import { usuarioPanel } from "@/lib/panel/sesion"
 
 export const dynamic = "force-dynamic"
@@ -39,6 +39,11 @@ export default async function PanelLayout({ children, params }: { children: Reac
     )
   }
   const visibles = PAGINAS.filter((p) => puede(u.rol, p.clave))
+  // En el celular caben 5 botones: hasta 4 principales y "Más" con el resto
+  const pos = (clave: string) => (NAV_PRINCIPAL.includes(clave) ? NAV_PRINCIPAL.indexOf(clave) : 99)
+  const orden = [...visibles].sort((a, b) => pos(a.clave) - pos(b.clave))
+  const abajo = orden.length <= 5 ? orden : orden.slice(0, 4)
+  const hayMas = orden.length > 5
   return (
     <div className="min-h-screen bg-[#FFFFFF] pb-20 text-[#142033]">
       <header className="sticky top-0 z-20 bg-[#142033] px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] text-white">
@@ -56,11 +61,16 @@ export default async function PanelLayout({ children, params }: { children: Reac
       <main className="mx-auto max-w-[860px] px-4 py-4">{children}</main>
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-[#E7E4DC] bg-white pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto flex max-w-[860px] justify-around">
-          {visibles.map((p) => (
-            <a key={p.clave} href={`/${locale}${p.ruta}`} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-[#40403A] hover:text-[#C2560A]">
-              <span className="text-lg leading-none">{p.icono}</span><TS>{p.nombre}</TS>
+          {abajo.map((p) => (
+            <a key={p.clave} href={`/${locale}${p.ruta}`} className="flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold text-[#40403A] active:bg-[#F8F7F2] hover:text-[#C2560A]">
+              <span className="text-xl leading-none">{p.icono}</span><TS>{p.nombre}</TS>
             </a>
           ))}
+          {hayMas && (
+            <a href={`/${locale}/panel/mas`} className="flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold text-[#40403A] active:bg-[#F8F7F2] hover:text-[#C2560A]">
+              <span className="text-xl leading-none">☰</span><TS>Más</TS>
+            </a>
+          )}
         </div>
       </nav>
     </div>

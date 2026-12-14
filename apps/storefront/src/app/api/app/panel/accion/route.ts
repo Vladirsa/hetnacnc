@@ -15,6 +15,7 @@ const PERMITIDAS: { patron: RegExp; area: string }[] = [
   { patron: /^\/admin\/hetna-distribuidores$/, area: "distribuidores" },
   { patron: /^\/admin\/hetna-creadores$/, area: "distribuidores" },
   { patron: /^\/admin\/hetna-fase4$/, area: "pedidos" },
+  { patron: /^\/admin\/products\/[\w-]+\/(confirm|reject|request-changes)$/, area: "productos" },
 ]
 
 export async function POST(req: Request) {

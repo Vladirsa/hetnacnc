@@ -2,6 +2,8 @@
 // pero para leerlo en el celular en 30 segundos.
 import { TS } from "@/i18n/TS"
 import { Etiqueta, Kpi, Tarjeta, Titulo, Vacio } from "@/components/hetna/panel/ui"
+import { porSurtir } from "@/lib/panel/pedidos"
+import { puede } from "@/lib/panel/roles"
 import { adminFetch, exigirPagina, hace, pesos } from "@/lib/panel/sesion"
 
 type Aviso = { nivel: "rojo" | "ambar" | "azul"; tipo: string; titulo: string; detalle?: string; url?: string; cuando?: string }
@@ -16,12 +18,27 @@ const dif = (a: number, b: number) => (b > 0 ? `${a >= b ? "+" : ""}${Math.round
 
 export default async function PanelInicio({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ d?: string }> }) {
   const { locale } = await params
-  await exigirPagina(locale, "inicio")
+  const u = await exigirPagina(locale, "inicio")
   const { d } = await searchParams
   const dias = [1, 7, 30, 90].includes(Number(d)) ? Number(d) : 7
   const SITIO = (process.env.NEXT_PUBLIC_BASE_URL || "https://hetnacnc.com").replace(/\/$/, "")
   let c: Control | null = null, error = ""
-  try { c = await adminFetch<Control>(`/admin/hetna-control?dias=${dias}`) } catch (e) { error = (e as Error).message }
+  // Pendientes: sólo de lo que el rol puede ver (el API también lo revisa)
+  const contar = async (pagina: string, f: () => Promise<number>) => (puede(u.rol, pagina) ? f().catch(() => null) : undefined)
+  const [control, nPedidos, nProductos, nLicitaciones, nTalleres] = await Promise.all([
+    adminFetch<Control>(`/admin/hetna-control?dias=${dias}`).catch((e: Error) => { error = e.message; return null }),
+    contar("pedidos", async () => (await adminFetch<{ orders: { status: string; payment_status: string; fulfillment_status: string }[] }>("/admin/orders?limit=100&order=-created_at&fields=id,status,payment_status,fulfillment_status")).orders.filter(porSurtir).length),
+    contar("productos", async () => (await adminFetch<{ count: number }>("/admin/products?status[]=proposed&limit=1&fields=id")).count || 0),
+    contar("licitaciones", async () => { const t = (await adminFetch<{ totales: Record<string, number> }>("/admin/hetna-solicitudes?etapa=en_revision")).totales || {}; return (t.en_revision || 0) + (t.nueva || 0) }),
+    contar("talleres", async () => ((await adminFetch<{ expedientes: unknown[] }>("/admin/hetna-verificacion?estado=en_revision")).expedientes || []).length),
+  ])
+  c = control
+  const pendientes = [
+    { n: nPedidos, icono: "📦", texto: "Pedidos por surtir", ruta: "/panel/pedidos?f=surtir" },
+    { n: nProductos, icono: "🛒", texto: "Productos por aprobar", ruta: "/panel/productos?f=proposed" },
+    { n: nLicitaciones, icono: "📋", texto: "Licitaciones por revisar", ruta: "/panel/licitaciones?f=en_revision" },
+    { n: nTalleres, icono: "🏭", texto: "Talleres por verificar", ruta: "/panel/talleres?f=en_revision" },
+  ].filter((p) => p.n !== undefined)
 
   return (
     <div className="grid gap-4">
@@ -30,22 +47,23 @@ export default async function PanelInicio({ params, searchParams }: { params: Pr
           <a key={n} href={`/${locale}/panel?d=${n}`} className={`rounded-full border px-3 py-1.5 text-[12px] font-semibold ${dias === n ? "border-[#142033] bg-[#142033] text-white" : "border-[#E7E4DC] bg-white text-[#40403A]"}`}><TS>{n === 1 ? "Hoy" : `${n} días`}</TS></a>
         ))}
       </div>
-      <Tarjeta>
-        <Titulo><TS>Administrar</TS></Titulo>
-        <div className="grid grid-cols-3 gap-2 text-center">
-          {[
-            ["📦", "Productos", "/dashboard/products"], ["🧾", "Pedidos", "/dashboard/orders"], ["🏭", "Talleres", "/dashboard/sellers"],
-            ["📋", "Solicitudes", "/dashboard/solicitudes"], ["🚚", "Envíos", "/dashboard/envios"], ["💳", "Saldos", "/dashboard/saldos"],
-            ["🏷️", "Cupones", "/dashboard/promotions"], ["📰", "Blog", "/dashboard/blog"], ["📱", "App Cotizador", "/dashboard/cotizador"],
-            ["🎛️", "Centro de control", "/dashboard/control"], ["👤", "Clientes", "/dashboard/customers"], ["⚙️", "Ajustes", "/dashboard/settings"],
-          ].map(([ic, n, ruta]) => (
-            <a key={ruta} href={`${SITIO}${ruta}`} target="_blank" rel="noreferrer" className="rounded-xl bg-[#F8F7F2] px-2 py-3 text-[12px] font-semibold text-[#142033] hover:bg-[#F3F2EE]">
-              <span className="block text-xl"><TS>{ic}</TS></span>{n}
-            </a>
-          ))}
-        </div>
-        <p className="mt-2 text-[11px] text-[#9A968B]"><TS>Abre el dashboard completo (mejor en tablet o computadora). Las acciones del día a día están en las pestañas de abajo.</TS></p>
-      </Tarjeta>
+      {pendientes.length > 0 && (
+        <Tarjeta>
+          <Titulo><TS>Pendientes</TS></Titulo>
+          <div className="grid grid-cols-2 gap-2">
+            {pendientes.map((p) => (
+              <a key={p.ruta} href={`/${locale}${p.ruta}`} className={`flex min-h-[84px] flex-col justify-between rounded-xl px-3 py-3 active:scale-[.98] ${p.n ? "bg-[#FFF1E6]" : "bg-[#F8F7F2]"}`}>
+                <span className="flex items-center justify-between">
+                  <span className="text-xl">{p.icono}</span>
+                  <span className={`text-[26px] font-black leading-none ${p.n ? "text-[#C2560A]" : "text-[#9A968B]"}`}>{p.n === null ? "?" : p.n}</span>
+                </span>
+                <span className="text-[12.5px] font-bold leading-tight text-[#142033]"><TS>{p.texto}</TS></span>
+              </a>
+            ))}
+          </div>
+          <p className="mt-2 text-[11px] text-[#9A968B]"><TS>Toca una tarjeta para atenderlo desde aquí.</TS></p>
+        </Tarjeta>
+      )}
       {error && <Vacio><TS>No pude leer el centro de control:</TS> <TS>{error}</TS></Vacio>}
       {c && (
         <>
@@ -86,6 +104,9 @@ export default async function PanelInicio({ params, searchParams }: { params: Pr
             )}
           </Tarjeta>
         </>
+      )}
+      {u.rol === "dueno" && (
+        <a href={`${SITIO}/dashboard`} target="_blank" rel="noreferrer" className="text-center text-[12px] font-semibold text-[#C2560A]"><TS>Abrir el dashboard completo (mejor en computadora) →</TS></a>
       )}
     </div>
   )
