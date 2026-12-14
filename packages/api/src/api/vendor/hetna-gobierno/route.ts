@@ -2,7 +2,7 @@
 // si el plan del taller le alcanza para participar + cuáles ya marcó.
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
-import { CATEGORIAS_GOB, esPlanPago, listarLicitacionesGobierno, misInteresesGobierno } from "../../../lib/licitaciones-gobierno"
+import { CATEGORIAS_GOB, PAISES_GOB, esPlanPago, listarLicitacionesGobierno, misInteresesGobierno } from "../../../lib/licitaciones-gobierno"
 import { DOCUMENTOS_TIPICOS } from "../../../lib/licitaciones-gobierno-avisos"
 
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
@@ -15,7 +15,7 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   const { q } = req.query as { q?: string }
 
   const [licitaciones, misIntereses] = await Promise.all([
-    listarLicitacionesGobierno(knex, { q, limit: 200 }),
+    listarLicitacionesGobierno(knex, { q, limit: 300, pais: "todos" }),
     misInteresesGobierno(knex, sellerId),
   ])
 
@@ -24,5 +24,6 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
     mi_plan_alcanza: esPlanPago(seller?.metadata),
     categorias: CATEGORIAS_GOB.map(({ clave, nombre, icono }) => ({ clave, nombre, icono })),
     documentos: DOCUMENTOS_TIPICOS,
+    paises: PAISES_GOB,
   })
 }
