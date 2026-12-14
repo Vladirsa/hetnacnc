@@ -146,9 +146,10 @@ MOTORES_DDGS = ["auto", "bing", "brave", "mojeek", "yahoo"]
 # n8n para que lleguen a Telegram en lugar de un "hoy no encontré nada" engañoso.
 AVISOS: list[str] = []
 _BRAVE = {"apagado": False}
+_GRATIS = {"caidas_seguidas": 0}
 BRAVE_ERRORES = {
     401: "la llave de Brave no es válida",
-    402: "Brave pide pago: revisa la suscripción o la tarjeta en tu cuenta de Brave Search API",
+    402: "se acabaron los créditos prepagados de Brave Search API; recarga saldo en tu cuenta de Brave",
     403: "la llave de Brave no tiene permiso para buscar",
 }
 
@@ -196,6 +197,7 @@ def buscar_web(consulta: str, maximo: int, region: str = "mx-es", tiempo: str = 
         from ddgs import DDGS
     except ImportError:
         from duckduckgo_search import DDGS
+    fallaron_todos = True
     for motor in MOTORES_DDGS:
         try:
             with DDGS() as d:
@@ -203,13 +205,16 @@ def buscar_web(consulta: str, maximo: int, region: str = "mx-es", tiempo: str = 
                     res = list(d.text(consulta, region=region, max_results=maximo, backend=motor, timelimit=tiempo or None))
                 except TypeError:  # versiones viejas sin "backend"
                     res = list(d.text(consulta, max_results=maximo))
+            fallaron_todos = False  # el motor respondió, aunque sea sin resultados
+            _GRATIS["caidas_seguidas"] = 0
             if res:
                 return res
         except Exception as e:  # noqa: BLE001
             print(f"  … {motor} falló ({type(e).__name__})")
             time.sleep(4)
-    _BRAVE["sin_resultados"] = _BRAVE.get("sin_resultados", 0) + 1
-    if _BRAVE["sin_resultados"] >= 5:
+    if fallaron_todos:
+        _GRATIS["caidas_seguidas"] += 1
+    if _GRATIS["caidas_seguidas"] >= 5:
         avisar("Los buscadores gratis tampoco responden desde el servidor: las búsquedas salen vacías.")
     return []
 
