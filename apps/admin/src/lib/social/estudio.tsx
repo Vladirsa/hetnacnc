@@ -637,6 +637,17 @@ export function EstudioDiario() {
           {d.eleven_listo ? `Ahora suena con ${d.voz_activa === "elevenlabs" ? "ElevenLabs (costo según tu plan)" : "MiniMax"}. Si ElevenLabs falla, esa frase usa MiniMax.` : "ElevenLabs no está configurado en el servidor (ELEVENLABS_API_KEY y ELEVENLABS_VOZ_VIDEO o ELEVENLABS_VOZ): se usa MiniMax."}
         </span>
       </div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 13, marginTop: 6 }}>
+        <b>🎬 Modelo de video</b>
+        <select value={d.video || "seedance"} disabled={ocupado} onChange={async (e) => { try { setD(await api({ video: e.target.value })) } catch (er) { setNota({ ok: false, t: (er as Error).message }) } }} style={{ padding: "4px 8px", border: `1px solid ${C.borde}`, borderRadius: 6 }}>
+          <option value="seedance">Seedance (como antes)</option>
+          <option value="wan">Wan 2.2 (fal.ai)</option>
+          <option value="auto">Automático (Wan si hay FAL_KEY)</option>
+        </select>
+        <span style={{ color: C.tenue }}>
+          {`Ahora anima con ${d.video_activo === "wan" ? "Wan 2.2" : "Seedance"}. Si Wan falla en una escena, esa escena usa Seedance. Costo según tarifa de fal.`}
+        </span>
+      </div>
       <div style={{ fontSize: 12, color: C.tenue, marginTop: 6 }}>
         {d.listo ? <span style={{ color: C.verde, fontWeight: 600 }}>Listo para trabajar</span> : <span style={{ color: C.rojo, fontWeight: 600 }}>Falta {d.falta} en el servidor</span>}
         {" · "}Gasto hoy: {d.gasto_hoy} USD (tope {d.tope_dia}) · este mes: {d.gasto_mes} USD
