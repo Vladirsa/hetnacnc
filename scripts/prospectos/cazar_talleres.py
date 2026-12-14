@@ -40,7 +40,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 os.environ.setdefault("TAVILY_PRIORIDAD", "alta")  # los cazadores van primero en el cupo de Tavily
 from buscar_prospectos import AVISOS, DATOS, buscar_web, dominio_de  # noqa: E402
-from cazar_solicitudes import CORREO_GRATIS, OFRECEN, correo_valido, es_de_mexico, preguntar_ia, texto_de  # noqa: E402
+from cazar_solicitudes import CORREO_GRATIS, OFRECEN, correo_valido, es_de_mexico, ia_disponible, preguntar_ia, texto_de  # noqa: E402
 
 VISTAS = DATOS / "talleres_vistos.txt"
 ESTADO = DATOS / "cazador_talleres_estado.json"
@@ -205,18 +205,24 @@ def cazar(n: int, probar: bool) -> list[dict]:
     hallazgos: list[dict] = []
     ya = claves_vistas()
     for senal, consulta in tanda_de_hoy(n, probar):
+        if not ia_disponible():
+            break  # sin IA no se gastan búsquedas ni se marcan páginas sin revisar
         print(f"• [{senal}] {consulta}")
         for r in buscar_web(consulta, 10, tiempo="m"):
             url = (r.get("href") or r.get("url") or "").split("#")[0]
             if not url.startswith("http") or url in vistas or any(x in url for x in SALTAR):
                 continue
-            vistas.add(url)
-            if not probar:
-                guardar_vista(url)
+            if not ia_disponible():
+                break
             texto = texto_de(url)
             d = preguntar_ia(PROMPT.replace("{senal}", senal).replace("{titulo}", r.get("title", "")[:200]).replace("{url}", url)
                              .replace("{fragmento}", r.get("body", "")[:600]).replace("{texto}", texto[:5000]))
             time.sleep(2)  # Groq gratis: pocas peticiones por minuto
+            if d is None:
+                continue  # la IA no contestó: se reintenta en otra corrida
+            vistas.add(url)
+            if not probar:
+                guardar_vista(url)
             try:
                 t = procesar(d, r, url, texto, senal, consulta, ya)
             except Exception as e:  # noqa: BLE001 — una respuesta rara de la IA no tumba la corrida

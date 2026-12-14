@@ -28,13 +28,15 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 os.environ.setdefault("TAVILY_PRIORIDAD", "alta")  # los cazadores van primero en el cupo de Tavily
-from buscar_prospectos import AVISOS, BASURA_MAIL, DATOS, EMAIL_EN_TEXTO, UA, buscar_web, dominio_de, modelo_groq  # noqa: E402
+from buscar_prospectos import (AVISOS, BASURA_MAIL, DATOS, EMAIL_EN_TEXTO, PREFERIDOS_GROQ, UA, avisar,  # noqa: E402
+                               buscar_web, dominio_de, modelo_groq, modelos_groq_activos)
 
 AQUI = Path(__file__).resolve().parent
 VISTAS = DATOS / "solicitudes_vistas.txt"
@@ -115,41 +117,110 @@ def texto_de(url: str) -> str:
     return re.sub(r"\s+", " ", crudo).strip()
 
 
-_modelo: dict = {}
+_IA: dict = {"url": "", "nombre": "", "groq": False, "activos": None, "agotados": set(), "agotada": False}
+
+
+def ia_disponible() -> bool:
+    return not _IA["agotada"]
+
+
+def _que_hacer(e: Exception) -> tuple[str, float]:
+    """Decide qué hacer con un error de la IA: ("esperar", s), ("cambiar", 0),
+    ("saltar", 0) o ("apagar", 0). Lee el cuerpo una sola vez y no lo imprime
+    (el 429 de Groq trae el id de la organización)."""
+    if not isinstance(e, urllib.error.HTTPError):
+        if isinstance(e, (urllib.error.URLError, TimeoutError, ConnectionError, OSError)):
+            return "esperar", 10.0  # red o timeout: suele ser pasajero
+        return "saltar", 0.0  # JSON raro u otra cosa: repetir no ayuda
+    try:
+        msg = e.read().decode("utf-8", "ignore").lower()
+    except Exception:  # noqa: BLE001
+        msg = ""
+    try:
+        espera = float(e.headers.get("retry-after") or 0)
+    except (TypeError, ValueError, AttributeError):
+        espera = 0.0
+    if e.code == 401:
+        return "apagar", 0.0
+    if e.code == 429:
+        diario = "per day" in msg or "(tpd)" in msg or "(rpd)" in msg or espera > 120
+        if diario and _IA["groq"]:
+            return "cambiar", 0.0
+        return "esperar", min(max(espera, 10.0), 60.0)
+    if _IA["groq"] and e.code in (400, 403, 404) and any(
+            x in msg for x in ("model_not_found", "decommissioned", "does not exist", "model_permission", "blocked")):
+        return "cambiar", 0.0
+    if e.code >= 500:
+        return "esperar", 15.0
+    return "saltar", 0.0
+
+
+def _siguiente_modelo() -> str | None:
+    activos = _IA["activos"]
+    for m in PREFERIDOS_GROQ:
+        if m not in _IA["agotados"] and (activos is None or m in activos):
+            return m
+    return None
 
 
 def preguntar_ia(prompt: str) -> dict | None:
-    """Chat con salida JSON. Groq (gsk_…) u OpenAI, con la misma llave del buscador."""
+    """Chat con salida JSON. Groq (gsk_…) u OpenAI, con la misma llave del buscador.
+    Si Groq agota el límite diario de un modelo, se pasa al siguiente (cada modelo
+    tiene su propio límite); si se agotan todos o la llave no sirve, se avisa y se
+    deja de preguntar en esta corrida (ver ia_disponible)."""
+    if _IA["agotada"]:
+        return None
     clave = os.environ.get("LLM_API_KEY", "").strip()
     if not clave:
         sys.exit("Falta LLM_API_KEY en .env")
-    if not _modelo:
+    if not _IA["nombre"]:
         pedido = os.environ.get("LLM_MODEL", "").strip()
-        if clave.startswith("gsk_"):
-            _modelo["url"] = "https://api.groq.com/openai/v1/chat/completions"
-            _modelo["nombre"] = modelo_groq(clave, pedido.split("/", 1)[1] if pedido.startswith("groq/") else "")
+        _IA["groq"] = clave.startswith("gsk_")
+        if _IA["groq"]:
+            _IA["url"] = "https://api.groq.com/openai/v1/chat/completions"
+            _IA["activos"] = modelos_groq_activos(clave)
+            _IA["nombre"] = modelo_groq(clave, pedido.split("/", 1)[1] if pedido.startswith("groq/") else "")
         else:
-            _modelo["url"] = "https://api.openai.com/v1/chat/completions"
-            _modelo["nombre"] = pedido.split("/", 1)[1] if pedido.startswith("openai/") else "gpt-4o-mini"
-    cuerpo = json.dumps({
-        "model": _modelo["nombre"], "temperature": 0, "response_format": {"type": "json_object"},
-        "messages": [{"role": "user", "content": prompt}],
-    }).encode()
-    for intento in range(4):
+            _IA["url"] = "https://api.openai.com/v1/chat/completions"
+            _IA["nombre"] = pedido.split("/", 1)[1] if pedido.startswith("openai/") else "gpt-4o-mini"
+    esperas = 0
+    while True:
+        cuerpo = json.dumps({
+            "model": _IA["nombre"], "temperature": 0, "response_format": {"type": "json_object"},
+            "messages": [{"role": "user", "content": prompt}],
+        }).encode()
         try:
-            req = urllib.request.Request(_modelo["url"], data=cuerpo, headers={
+            req = urllib.request.Request(_IA["url"], data=cuerpo, headers={
                 "Authorization": f"Bearer {clave}", "Content-Type": "application/json", "User-Agent": "cazador-hetna"})
             with urllib.request.urlopen(req, timeout=60) as r:
                 datos = json.load(r)
             return json.loads(datos["choices"][0]["message"]["content"])
-        except urllib.error.HTTPError as e:
-            espera = 20 * (intento + 1) if e.code == 429 else 5
-            print(f"  … IA respondió {e.code}; reintento en {espera} s")
-            time.sleep(espera)
         except Exception as e:  # noqa: BLE001
-            print(f"  … IA falló ({type(e).__name__}); reintento")
-            time.sleep(5)
-    return None
+            accion, espera = _que_hacer(e)
+            codigo = getattr(e, "code", type(e).__name__)
+        if accion == "esperar" and esperas < 3:
+            esperas += 1
+            print(f"  … IA respondió {codigo}; espero {espera:.0f} s")
+            time.sleep(espera)
+            continue
+        if accion == "cambiar":
+            print(f"  … Groq: se acabó el límite diario de {_IA['nombre']} (o no está disponible)")
+            _IA["agotados"].add(_IA["nombre"])
+            otro = _siguiente_modelo()
+            if otro:
+                print(f"  … se cambia a {otro}")
+                _IA["nombre"], esperas = otro, 0
+                continue
+            _IA["agotada"] = True
+            avisar("Groq: se acabó el límite diario gratis de todos los modelos; la IA no pudo "
+                   "revisar más páginas hoy. Las que faltaron se revisan en la siguiente corrida.")
+            return None
+        if accion == "apagar":
+            _IA["agotada"] = True
+            avisar("La llave de la IA (LLM_API_KEY) fue rechazada (401); revísala en .env.")
+            return None
+        print(f"  … IA respondió {codigo}; se salta esta página")
+        return None
 
 
 TLD_OTROS = (".cl", ".co", ".ar", ".pe", ".ec", ".uy", ".py", ".bo", ".ve", ".gt", ".cr", ".es", ".br", ".com.co", ".com.ar", ".com.pe")
@@ -199,19 +270,25 @@ def cazar(n: int, probar: bool) -> list[dict]:
     vistas = leer_vistas()
     hallazgos: list[dict] = []
     for consulta in tanda_de_hoy(n):
+        if not ia_disponible():
+            break  # sin IA no se gastan búsquedas ni se marcan páginas sin revisar
         print(f"• {consulta}")
         for r in buscar_web(consulta, 10, tiempo="w"):
             url = (r.get("href") or r.get("url") or "").split("#")[0]
             if not url.startswith("http") or url in vistas or any(x in url for x in OFRECEN):
                 continue
-            vistas.add(url)
-            if not probar:
-                guardar_vista(url)
+            if not ia_disponible():
+                break
             texto = texto_de(url)
             liga = "{liga}"
             d = preguntar_ia(PROMPT.replace("{titulo}", r.get("title", "")[:200]).replace("{url}", url)
                              .replace("{fragmento}", r.get("body", "")[:600]).replace("{texto}", texto[:5000]).replace("{liga}", liga))
             time.sleep(2)  # Groq gratis: pocas peticiones por minuto
+            if d is None:
+                continue  # la IA no contestó: se reintenta en otra corrida
+            vistas.add(url)
+            if not probar:
+                guardar_vista(url)
             if not d or not d.get("es_solicitud") or int(d.get("calificacion") or 0) < 3:
                 continue
             if not es_de_mexico(d, url) or str(d.get("servicio", "")).strip().lower() in ("otro", ""):
