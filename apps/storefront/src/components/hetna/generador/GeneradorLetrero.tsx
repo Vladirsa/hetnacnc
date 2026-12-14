@@ -9,6 +9,7 @@ import { useParams } from "next/navigation"
 
 import { ListaNombresZip } from "./ListaNombresZip"
 import { PrecioFabricar } from "./PrecioFabricar"
+import { ColumnaExportar, REJILLA_ESTUDIO } from "@/components/hetna/estudio/ColumnaExportar"
 import { type Fuente, type Letrero, type OpcionesLetrero, hacerLetrero, vistaLetrero } from "@/lib/generador/letreros"
 import { vectorDXF, vectorSVG } from "@/lib/generador/trazado"
 
@@ -247,8 +248,8 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
         </p>
       </section>
 
-      <div className="px-4 lg:px-8 pb-12 grid lg:grid-cols-[400px_1fr] lg:grid-rows-[auto_1fr] gap-5 items-start">
-        <section className="order-2 lg:order-none lg:row-span-2 bg-white border border-[#E7E4DC] rounded-[14px] p-4 lg:p-5 flex flex-col gap-4">
+      <div className={`px-4 lg:px-4 xl:px-8 pb-12 ${REJILLA_ESTUDIO}`}>
+        <section className="order-2 lg:order-none bg-white border border-[#E7E4DC] rounded-[14px] p-4 lg:p-5 flex flex-col gap-4">
           {cabecera}
           <label className="flex flex-col gap-1">
             <span className="text-[13px] font-semibold text-[#1B1B18]"><T>Texto</T></span>
@@ -414,8 +415,8 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
         </section>
 
         {/* Precio y descargas DEBAJO del editor en el celular (ronda 5, Paola y Ana:
-            había que bajar mucho para encontrar dónde escribir) */}
-        <section className="order-3 lg:order-none lg:col-start-2 flex flex-col gap-4 min-w-0">
+            había que bajar mucho para encontrar dónde escribir); en la computadora, a la derecha */}
+        <ColumnaExportar listo={!!(res && listo)} className="order-3 lg:order-none">
           <p className="m-0 text-[12.5px] text-[#6B6A63]"><T>Bajar el archivo: gratis, sin cuenta · no gasta créditos.</T></p>
           {res && listo && (
             <>
@@ -453,7 +454,7 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
               </p>
             </>
           )}
-        </section>
+        </ColumnaExportar>
       </div>
     </div>
   )

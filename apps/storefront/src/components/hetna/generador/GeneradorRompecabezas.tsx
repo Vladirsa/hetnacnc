@@ -1,5 +1,6 @@
 "use client"
 
+import { ColumnaExportar, REJILLA_ESTUDIO } from "@/components/hetna/estudio/ColumnaExportar"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useMemo, useState } from "react"
 import { useParams } from "next/navigation"
@@ -101,7 +102,7 @@ export function GeneradorRompecabezas({ cabecera }: { cabecera?: React.ReactNode
         </p>
       </section>
 
-      <div className="px-4 lg:px-8 pb-12 grid lg:grid-cols-[400px_1fr] gap-5 items-start">
+      <div className={`px-4 lg:px-4 xl:px-8 pb-12 ${REJILLA_ESTUDIO}`}>
         <section className="bg-white border border-[#E7E4DC] rounded-[14px] p-4 lg:p-5 flex flex-col gap-4">
           {cabecera}
           <div className="flex flex-col gap-2">
@@ -183,6 +184,13 @@ export function GeneradorRompecabezas({ cabecera }: { cabecera?: React.ReactNode
                   {r.avisos.map((a) => <li key={a}>{a}</li>)}
                 </ul>
               )}
+            </>
+          )}
+        </section>
+
+        <ColumnaExportar listo={listo}>
+          {listo && (
+            <>
               <button
                 type="button"
                 onClick={() => { if (!mandarACotizador(`${archivo}.dxf`, dibujoDXF(r.dibujo), locale, { origen: "Rompecabezas", servicio: "laser_co2", material: "MDF", nota: `Rompecabezas de ${r.piezas} piezas, ${ancho} × ${alto} mm.` })) setAviso("El archivo es muy grande para pasarlo al Cotizador. Descárgalo y súbelo ahí.") }}
@@ -218,7 +226,7 @@ export function GeneradorRompecabezas({ cabecera }: { cabecera?: React.ReactNode
               </p>
             </>
           )}
-        </section>
+        </ColumnaExportar>
       </div>
     </div>
   )

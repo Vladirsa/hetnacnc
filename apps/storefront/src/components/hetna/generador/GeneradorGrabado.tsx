@@ -1,5 +1,6 @@
 "use client"
 
+import { ColumnaExportar, REJILLA_ESTUDIO } from "@/components/hetna/estudio/ColumnaExportar"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useRef, useState } from "react"
 import { useParams } from "next/navigation"
@@ -319,7 +320,7 @@ export function GeneradorGrabado({ cabecera }: { cabecera?: React.ReactNode }) {
         </p>
       </section>
 
-      <div className="px-4 lg:px-8 pb-12 grid lg:grid-cols-[380px_1fr] gap-5 items-start">
+      <div className={`px-4 lg:px-4 xl:px-8 pb-12 ${REJILLA_ESTUDIO}`}>
         <section className="bg-white border border-[#E7E4DC] rounded-[14px] p-4 lg:p-5 flex flex-col gap-4">
           {cabecera}
           <label
@@ -461,7 +462,7 @@ export function GeneradorGrabado({ cabecera }: { cabecera?: React.ReactNode }) {
               />
             </div>
             {tamOk && (
-              <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 m-0">
+              <dl className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-2 m-0">
                 {[
                   ["Tamaño", `${r1(anchoMM)} × ${r1(altoMM)} mm`],
                   ["Píxeles", `${W} × ${H}`],
@@ -475,7 +476,12 @@ export function GeneradorGrabado({ cabecera }: { cabecera?: React.ReactNode }) {
                 ))}
               </dl>
             )}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          </div>
+        </section>
+
+        <ColumnaExportar listo={!!nombre}>
+          <div className={nombre ? "flex flex-col gap-4" : "hidden"}>
+            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2">
               <button type="button" disabled={preparando || !tamOk || muyGrande} onClick={bajarPNG} className="bg-[#142033] hover:bg-[#0F1826] disabled:opacity-50 text-white font-semibold py-3 rounded-[10px] text-[14px]">
                 <T>{preparando ? "Preparando..." : "Descargar PNG"}</T>
               </button>
@@ -491,7 +497,7 @@ export function GeneradorGrabado({ cabecera }: { cabecera?: React.ReactNode }) {
               <T>El PNG lleva guardada la resolución: LightBurn y otros programas lo abren al tamaño exacto. En el programa usa el modo «pasar» (threshold o pass-through) para que no vuelva a tramar la imagen.</T>
             </p>
           </div>
-        </section>
+        </ColumnaExportar>
       </div>
     </div>
   )
