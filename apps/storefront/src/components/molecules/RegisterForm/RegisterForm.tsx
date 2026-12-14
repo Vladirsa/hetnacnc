@@ -11,7 +11,7 @@ import { Button } from "@/components/atoms/Button/Button"
 import { zodResolver } from "@/lib/helpers/zod-resolver"
 import { LabeledInput } from "@/components/cells/LabeledInput/LabeledInput"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
-import { registerFormSchema, RegisterFormData } from "./schema"
+import { registerFormSchema, RegisterFormData, separarNombre } from "./schema"
 import { login, signup } from "@/lib/data/customer"
 import { enviarAltaCuandoSePueda, guardarAltaCliente } from "@/lib/analytics/events"
 import { permiteRastreo } from "@/lib/hetna/consentimiento"
@@ -20,7 +20,6 @@ import { BotonesSociales } from "@/components/hetna/cuenta/BotonesSociales"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Container } from "@medusajs/ui"
 import Link from "next/link"
-import { PasswordValidator } from "@/components/cells/PasswordValidator/PasswordValidator"
 import { toast } from "@/lib/helpers/toast"
 import { copiarAutollenado } from "@/lib/helpers/autollenado"
 import { destinoSeguro } from "@/lib/seguridad/destino-seguro"
@@ -75,8 +74,7 @@ export const RegisterForm = () => {
   const methods = useForm<RegisterFormData>({
     resolver: zodResolver(registerFormSchema),
     defaultValues: {
-      firstName: "",
-      lastName: "",
+      nombre: "",
       lada: "+52",
       phone: "",
       email: "",
@@ -92,15 +90,7 @@ export const RegisterForm = () => {
 }
 
 const Form = () => {
-  // Sólo para pintar la lista de requisitos; la validación real la hace el
-  // esquema (schema.ts) con lo que dice el campo al enviar.
-  const [, setPasswordError] = useState({
-    isValid: false,
-    lower: false,
-    upper: false,
-    "8chars": false,
-    symbolOrDigit: false,
-  })
+  const [verClave, setVerClave] = useState(false)
   const [volver, setVolver] = useState<string | null>(null)
   useEffect(() => setVolver(leerVolver()), [])
   const [plan, setPlan] = useState<string | null>(null)
@@ -134,8 +124,9 @@ const Form = () => {
     const formData = new FormData()
     formData.append("email", data.email)
     formData.append("password", data.password)
-    formData.append("first_name", data.firstName)
-    formData.append("last_name", data.lastName)
+    const { first_name, last_name } = separarNombre(data.nombre)
+    formData.append("first_name", first_name)
+    formData.append("last_name", last_name)
     // Con la lada del país: "+52 2217076014". Así se distingue México de
     // EE. UU. (+1) y de otros países al llamar o mandar WhatsApp.
     formData.append("phone", `${data.lada} ${data.phone}`)
@@ -234,29 +225,23 @@ const Form = () => {
               <input ref={trampa} type="text" name="sitio_web" tabIndex={-1} autoComplete="off" defaultValue="" />
             </label>
           </div>
-          <div className="flex flex-col md:flex-row gap-4 mb-4">
-            <LabeledInput
-              className="md:w-1/2"
-              label="Nombre"
-              placeholder="Tu nombre"
-              error={errors.firstName as FieldError}
-              data-testid="register-first-name-input"
-              {...register("firstName")}
-            />
-            <LabeledInput
-              className="md:w-1/2"
-              label="Apellidos"
-              placeholder="Tus apellidos"
-              error={errors.lastName as FieldError}
-              data-testid="register-last-name-input"
-              {...register("lastName")}
-            />
-          </div>
+          <LabeledInput
+            className="mb-4"
+            label="Tu nombre"
+            placeholder="Ej. Juan Pérez"
+            autoComplete="name"
+            error={errors.nombre as FieldError}
+            data-testid="register-name-input"
+            {...register("nombre")}
+          />
           <div className="flex flex-col md:flex-row gap-4 mb-4">
             <LabeledInput
               className="md:w-1/2"
               label="Correo electrónico"
               placeholder="Tu correo electrónico"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
               error={errors.email as FieldError}
               data-testid="register-email-input"
               {...register("email")}
@@ -291,21 +276,29 @@ const Form = () => {
               )}
             </label>
           </div>
-          <div>
-            <LabeledInput
-              className="mb-4"
-              label="Contraseña"
-              placeholder="Tu contraseña"
-              type="password"
-              error={errors.password as FieldError}
-              data-testid="register-password-input"
-              {...register("password")}
-            />
-            <PasswordValidator
-              password={watch("password")}
-              setError={setPasswordError}
-            />
-          </div>
+          <label className="label-sm block">
+            <p className={errors.password ? "text-negative" : undefined}><T>Contraseña</T></p>
+            <div className="relative mt-2">
+              <input
+                type={verClave ? "text" : "password"}
+                autoComplete="new-password"
+                placeholder="Mínimo 8 caracteres"
+                className={`w-full rounded-sm border bg-component-secondary py-[12px] pl-[16px] pr-[88px] focus:border-primary focus:outline-none ${errors.password ? "border-negative" : ""}`}
+                data-testid="register-password-input"
+                {...register("password")}
+              />
+              <button
+                type="button"
+                onClick={() => setVerClave((v) => !v)}
+                aria-pressed={verClave}
+                className="absolute inset-y-0 right-0 px-3 text-[13px] font-semibold text-secondary hover:text-primary"
+                data-testid="register-password-toggle"
+              >
+                <T>{verClave ? "Ocultar" : "Ver"}</T>
+              </button>
+            </div>
+            {errors.password && <p className="label-sm text-negative">{errors.password.message as string}</p>}
+          </label>
 
           <Button
             className="w-full flex justify-center mt-8 uppercase"

@@ -196,8 +196,9 @@ export async function signup(formData: FormData) {
   // nunca lo llena. Si viene lleno se contesta igual que siempre, sin crear nada.
   if (String(formData.get('sitio_web') || '').trim()) return { verificar: email };
   // El formulario ya los pide, pero aquí se revisa otra vez (no se confía en el navegador)
-  if (!/\p{L}/u.test(datos.first_name) || !/\p{L}/u.test(datos.last_name)) {
-    return 'Escribe tu nombre y tus apellidos.';
+  // Un solo campo «Tu nombre»: los apellidos son opcionales
+  if (!/\p{L}/u.test(datos.first_name)) {
+    return 'Escribe tu nombre.';
   }
 
   try {
