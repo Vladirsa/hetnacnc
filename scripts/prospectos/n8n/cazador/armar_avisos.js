@@ -20,8 +20,10 @@ const liga = (d) => {
   ].filter((p) => p[1]).map((p) => p[0] + '=' + encodeURIComponent(String(p[1]).slice(0, 200)));
   return 'https://hetnacnc.com/mx/cotizar?' + q.join('&');
 };
+// Avisos de la corrida (buscador sin pago, buscadores caídos): se ven aunque no haya resultados.
+const avisos = (Array.isArray(body.avisos) ? body.avisos : []).slice(0, 5).map((t) => '⚠️ ' + esc(String(t).slice(0, 300))).join(NL);
 if (!lista.length) {
-  return [{ json: { texto: '🎯 <b>Cazador de solicitudes</b>' + NL + 'Hoy no encontré solicitudes nuevas de clientes. Mañana vuelvo a buscar.' } }];
+  return [{ json: { texto: '🎯 <b>Cazador de solicitudes</b>' + NL + (avisos ? avisos + NL + 'Ojo: esto pudo limitar la búsqueda de hoy. Arréglalo y la siguiente corrida busca completo.' : 'Hoy no encontré solicitudes nuevas de clientes. Mañana vuelvo a buscar.') } }];
 }
 const empresas = lista.filter((d) => d.correo_de_empresa).length;
 const bloques = lista.map((d, i) => {
@@ -37,7 +39,7 @@ const bloques = lista.map((d, i) => {
 });
 const salida = [];
 for (let i = 0; i < bloques.length; i += 4) {
-  const cabeza = i === 0 ? '🎯 <b>Cazador de solicitudes · ' + lista.length + ' nueva(s)</b>' + (empresas ? ' · ' + empresas + ' empresa(s) a la campaña' : '') + NL + NL : '';
+  const cabeza = i === 0 ? '🎯 <b>Cazador de solicitudes · ' + lista.length + ' nueva(s)</b>' + (empresas ? ' · ' + empresas + ' empresa(s) a la campaña' : '') + (avisos ? NL + avisos : '') + NL + NL : '';
   salida.push({ json: { texto: (cabeza + bloques.slice(i, i + 4).join(NL + NL)).slice(0, 4000) } });
 }
 return salida;

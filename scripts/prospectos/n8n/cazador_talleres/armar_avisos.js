@@ -10,8 +10,10 @@ const esc = (s, tope) => String(s == null ? '' : s).slice(0, tope || 300).split(
 const num = (x) => Math.max(0, Math.min(5, Math.round(Number(x) || 0)));
 const liga = (u) => (/^https?:[/][/]/i.test(String(u || '')) ? esc(u, 500) : '');
 const SENAL = { demanda: '📣 Contrata vendedor', dolor: '😓 Busca clientes', parche: '📢 Anuncia su servicio', cambio: '🔁 Busca otra plataforma', momento: '🚀 Está creciendo' };
+// Avisos de la corrida (buscador sin pago, buscadores caídos): se ven aunque no haya resultados.
+const avisos = (Array.isArray(body.avisos) ? body.avisos : []).slice(0, 5).map((t) => '⚠️ ' + esc(t, 300)).join(NL);
 if (!lista.length) {
-  return [{ json: { texto: '🏭 <b>Cazador de talleres</b>' + NL + 'Hoy no encontré talleres con señales claras. Mañana vuelvo a buscar.' } }];
+  return [{ json: { texto: '🏭 <b>Cazador de talleres</b>' + NL + (avisos ? avisos + NL + 'Ojo: esto pudo limitar la búsqueda de hoy. Arréglalo y la siguiente corrida busca completo.' : 'Hoy no encontré talleres con señales claras. Mañana vuelvo a buscar.') } }];
 }
 const aCampana = lista.filter((d) => d.correo_de_empresa).length;
 const bloques = lista.map((d, i) => {
@@ -30,7 +32,7 @@ const bloques = lista.map((d, i) => {
 });
 // Junta bloques completos hasta ~3,800 caracteres (Telegram corta en 4,096); nunca parte el HTML.
 const salida = [];
-let texto = '🏭 <b>Cazador de talleres · ' + lista.length + ' con señal</b>' + (aCampana ? ' · ' + aCampana + ' a la campaña' : '') + NL + 'Revisa la fuente antes de escribir; nada se manda solo.';
+let texto = '🏭 <b>Cazador de talleres · ' + lista.length + ' con señal</b>' + (aCampana ? ' · ' + aCampana + ' a la campaña' : '') + NL + 'Revisa la fuente antes de escribir; nada se manda solo.' + (avisos ? NL + avisos : '');
 let enMensaje = 0;
 for (const b of bloques) {
   if (enMensaje >= 3 || texto.length + b.length > 3800) {
