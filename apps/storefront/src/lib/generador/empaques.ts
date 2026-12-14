@@ -4,6 +4,7 @@
 //  - Líneas de DOBLEZ: segmentos sueltos. Salen marcadas (capa DOBLEZ) o
 //    perforadas para cartón (capa PERFORADO, cortes con puentes).
 
+import type { Dibujo, Trazo } from "./vectores"
 export type P = [number, number]
 export type Plantilla = {
   nombre: string
@@ -1597,4 +1598,29 @@ export function hojaDXF(h: Hoja, dob: OpcionesDoblez = DOBLEZ_MARCAR) {
 // DXF de todas las piezas en una fila, desde el origen (como antes)
 export function plantillaDXF(piezas: Plantilla[], dob: OpcionesDoblez = DOBLEZ_MARCAR) {
   return hojaDXF(hojaAjustada(piezas, 0), dob)
+}
+
+// La hoja como Dibujo (mm, eje Y hacia arriba como el DXF) para la simulación del corte, la
+// revisión para fabricar y el kerf: CORTE cerrado, DOBLEZ (marcado) y PERFORADO (corte en tramos).
+// Cada trazo lleva el color de su capa para que el SVG compensado se vea igual.
+export function hojaADibujo(h: Hoja, dob: OpcionesDoblez = DOBLEZ_MARCAR): Dibujo {
+  const trazos: Trazo[] = []
+  for (const p of h.piezas) {
+    for (const pts of p.cortes) if (pts.length > 2) trazos.push({ pts: pts.map((q) => [q[0], q[1]] as P), cerrado: true, capa: "CORTE", color: "#FF0000" })
+    if (dob.modo === "marcar") for (const [a, b] of p.pliegues) trazos.push({ pts: [a, b], cerrado: false, capa: "DOBLEZ", color: "#0000FF" })
+    if (dob.modo === "perforado") for (const t of perforaciones(p, dob)) if (t.length > 1) trazos.push({ pts: t, cerrado: false, capa: "PERFORADO", color: "#FF00FF" })
+  }
+  return { trazos, avisos: [], unidades: "mm" }
+}
+
+// La hoja con los contornos de corte de cada pieza pasados por `ajustar` (p. ej. compensar el kerf);
+// los dobleces, la hoja y la posición de cada pieza se quedan igual
+export function ajustarCortes(h: Hoja, ajustar: (d: Dibujo) => Dibujo): Hoja {
+  return {
+    ...h,
+    piezas: h.piezas.map((p) => {
+      const d = ajustar({ trazos: p.cortes.filter((c) => c.length > 2).map((pts) => ({ pts, cerrado: true, capa: "CORTE" })), avisos: [], unidades: "mm" })
+      return { ...p, cortes: d.trazos.filter((t) => t.cerrado).map((t) => t.pts as P[]) }
+    }),
+  }
 }

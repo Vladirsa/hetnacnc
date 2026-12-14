@@ -1,6 +1,7 @@
 "use client"
 
 import { ColumnaExportar, REJILLA_ESTUDIO } from "@/components/hetna/estudio/ColumnaExportar"
+import { CentroFabricacion, useFabricacion } from "@/components/hetna/estudio/FabricacionPropia"
 import { T as Tr } from "@/components/hetna/i18n/Idioma"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useMemo, useState } from "react"
@@ -20,6 +21,8 @@ import {
   acomodarEnHojas,
   aprovechamiento,
   hojaAjustada,
+  hojaADibujo,
+  ajustarCortes,
   hojaDXF,
   hojaSVG,
   hojasVistaSVG,
@@ -108,6 +111,9 @@ const Opcion = ({ activa, onClick, children }: { activa: boolean; onClick: () =>
 )
 
 // Puntos de partida para perforar dobleces según el material (corte / puente, mm)
+// material de la revisión para fabricar (se cambia en el panel)
+const MATERIAL_FAB = "Cartulina o cartón de 1 mm"
+
 const PERFORADOS = [
   { nombre: "Cartulina", corte: 4, puente: 2 },
   { nombre: "Cartón gris", corte: 6, puente: 3 },
@@ -206,14 +212,19 @@ export function GeneradorEmpaques() {
   )
   const nombreHoja = tamano === "ajustar" ? "" : tamano === "medida" ? "medida propia" : TAMANOS_HOJA.find((x) => x.id === tamano)?.nombre || ""
   const usoHojas = medidaHoja && hojas.length ? Math.round((hojas.reduce((a, h) => a + aprovechamiento(h), 0) / hojas.length) * 100) : 0
+  // Simulación del corte y revisión para fabricar sobre todas las piezas (una de cada una)
+  const dibujoFab = useMemo(() => (listo ? hojaADibujo(hojaAjustada(r.piezas, 0), dob) : null), [r, listo, dob])
+  const fab = useFabricacion(dibujoFab, MATERIAL_FAB)
+  // con kerf compensado sólo cambian los contornos de corte; dobleces y hoja quedan igual
+  const conKerf = (h: Hoja) => (fab.usarKerf ? ajustarCortes(h, fab.aplicar) : h)
   // Descarga por hoja: con más de una, un archivo por hoja (-hoja1, -hoja2…)
   const descargarHojas = (ext: "dxf" | "svg") => {
     if (!medidaHoja) {
-      if (ext === "dxf") descargar(`${nombreArchivo}.dxf`, plantillaDXF(r.piezas, dob), "application/dxf")
-      else descargar(`${nombreArchivo}.svg`, plantillaSVG(r.piezas, "corte", dob), "image/svg+xml")
+      if (ext === "dxf") descargar(`${nombreArchivo}.dxf`, hojaDXF(conKerf(hojaAjustada(r.piezas, 0)), dob), "application/dxf")
+      else descargar(`${nombreArchivo}.svg`, hojaSVG(conKerf(hojaAjustada(r.piezas)), "corte", dob), "image/svg+xml")
       return
     }
-    hojas.forEach((h, i) => {
+    hojas.map(conKerf).forEach((h, i) => {
       const nombre = `${nombreArchivo}${hojas.length > 1 ? `-hoja${i + 1}` : ""}.${ext}`
       setTimeout(() => {
         if (ext === "dxf") descargar(nombre, hojaDXF(h, dob), "application/dxf")
@@ -501,23 +512,25 @@ export function GeneradorEmpaques() {
 
           {listo && (
             <>
-              <div className="bg-white border border-[#E7E4DC] rounded-[14px] p-3 lg:p-5">
-                <div
-                  className="w-full [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-[560px]"
-                  dangerouslySetInnerHTML={{ __html: vista }}
-                />
-                <div className="mt-3 flex flex-wrap gap-4 text-[12.5px] text-[#6B6A63]">
-                  <span className="flex items-center gap-2"><span className="w-6 border-t-2 border-[#C2560A]" /> <T>Corte</T></span>
-                  {dob.modo === "marcar" && <span className="flex items-center gap-2"><span className="w-6 border-t-2 border-dashed border-[#1F5FBF]" /> <T>Doblez (marcar)</T></span>}
-                  {dob.modo === "perforado" && <span className="flex items-center gap-2"><span className="w-6 border-t-2 border-dashed border-[#B0127A]" /> <T>Doblez perforado (</T>{r1(dob.corte)} <T>mm corte /</T> {r1(dob.puente)} <T>mm puente)</T></span>}
-                  {hoja && !medidaHoja && <span><T>Hoja necesaria:</T> {r1(hoja.ancho)} × {r1(hoja.alto)} <T>mm</T></span>}
-                  {medidaHoja && hojas.length > 0 && (
-                    <span>
-                      <Tr>{hojas.length === 1 ? "1 hoja" : `${hojas.length} hojas`}</Tr> {nombreHoja} <T>de</T> {r1(medidaHoja.w)} × {r1(medidaHoja.h)} <T>mm · aprovechamiento</T> {usoHojas}%
-                    </span>
-                  )}
+              <CentroFabricacion dibujo={dibujoFab} material={MATERIAL_FAB} revision={fab.revision} verZonas={fab.verZonas} ocultarZonas={() => fab.setVerZonas(false)}>
+                <div className="bg-white border border-[#E7E4DC] rounded-[14px] p-3 lg:p-5">
+                  <div
+                    className="w-full [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-[560px]"
+                    dangerouslySetInnerHTML={{ __html: vista }}
+                  />
+                  <div className="mt-3 flex flex-wrap gap-4 text-[12.5px] text-[#6B6A63]">
+                    <span className="flex items-center gap-2"><span className="w-6 border-t-2 border-[#C2560A]" /> <T>Corte</T></span>
+                    {dob.modo === "marcar" && <span className="flex items-center gap-2"><span className="w-6 border-t-2 border-dashed border-[#1F5FBF]" /> <T>Doblez (marcar)</T></span>}
+                    {dob.modo === "perforado" && <span className="flex items-center gap-2"><span className="w-6 border-t-2 border-dashed border-[#B0127A]" /> <T>Doblez perforado (</T>{r1(dob.corte)} <T>mm corte /</T> {r1(dob.puente)} <T>mm puente)</T></span>}
+                    {hoja && !medidaHoja && <span><T>Hoja necesaria:</T> {r1(hoja.ancho)} × {r1(hoja.alto)} <T>mm</T></span>}
+                    {medidaHoja && hojas.length > 0 && (
+                      <span>
+                        <Tr>{hojas.length === 1 ? "1 hoja" : `${hojas.length} hojas`}</Tr> {nombreHoja} <T>de</T> {r1(medidaHoja.w)} × {r1(medidaHoja.h)} <T>mm · aprovechamiento</T> {usoHojas}%
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
+              </CentroFabricacion>
 
               {acomodo.noCaben.length > 0 && (
                 <p className="m-0 text-[13.5px] text-[#8A1C1C] bg-[#FDECEC] border border-[#F2B8B5] rounded-[12px] px-4 py-3">
@@ -612,6 +625,8 @@ export function GeneradorEmpaques() {
                     ? "En el DXF y el SVG, la capa CORTE (rojo) es la línea de corte y la capa DOBLEZ (azul) se marca o se graba a baja potencia. En plotter (Cricut, Silhouette) usa DOBLEZ como línea de marcado."
                     : "El archivo sólo trae la capa CORTE (rojo), sin líneas de doblez."}</Tr>
               </p>
+              {fab.usarKerf && <p className="m-0 text-[12.5px] text-[#6B6A63]"><T>{`Con kerf compensado (${fab.kerf} mm) en DXF y SVG. Al Cotizador, al taller y al imprimir va sin compensar.`}</T></p>}
+              {fab.panel}
             </>
           )}
         </ColumnaExportar>

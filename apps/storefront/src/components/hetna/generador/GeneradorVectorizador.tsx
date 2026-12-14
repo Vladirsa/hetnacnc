@@ -25,6 +25,8 @@ import {
   r1,
 } from "@/components/hetna/estudio3d/Controles"
 import { mandarACotizador, mandarAFabricar } from "@/lib/generador/aCotizador"
+import { SimulacionPropia, useFabricacion, VistaZonas } from "@/components/hetna/estudio/FabricacionPropia"
+import { dibujoDXF, dibujoSVG } from "@/lib/generador/vectores"
 import {
   Imagen,
   OpcionesVector,
@@ -34,6 +36,7 @@ import {
   gris,
   orillaOscura,
   umbralAutomatico,
+  vectorADibujo,
   vectorDXF,
   vectorSVG,
   vectorizar,
@@ -82,7 +85,7 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
   const [suave, setSuave] = useState(true)
   const [ruido, setRuido] = useState(false)
   const [ancho, setAncho] = useState("200")
-  const [vista, setVista] = useState<"comparar" | "vector" | "original">("comparar")
+  const [vista, setVista] = useState<"comparar" | "vector" | "original" | "sim">("comparar")
   const [res, setRes] = useState<Vector | null>(null)
   const [procesando, setProcesando] = useState(false)
   const [aviso, setAviso] = useState("")
@@ -166,6 +169,20 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
   const altoMM = b && b.ancho ? (b.alto * anchoMM) / b.ancho : 0
   const listo = !!res && cuenta.contornos > 0 && anchoOk
   const archivo = `${nombre}-vector-${r1(anchoMM)}mm`
+  // El vector en mm para la simulación. «Un color» es corte (revisión y kerf); con varios
+  // colores cada capa es un grabado: sólo simulación.
+  const esCorte = !!res && res.capas.every((c) => c.nombre === "CORTE")
+  const dibujo = useMemo(() => {
+    if (!listo || !res) return null
+    const d = vectorADibujo(res, anchoMM)
+    return esCorte ? d : { ...d, trazos: d.trazos.map((t) => ({ ...t, capa: "grabado" })) }
+  }, [res, anchoMM, listo, esCorte])
+  const fab = useFabricacion(esCorte ? dibujo : null, "MDF de 3 mm")
+  const bajarDXF = () => (fab.usarKerf && dibujo ? dibujoDXF(fab.aplicar(dibujo)) : vectorDXF(res!, anchoMM))
+  const bajarSVG = () => (fab.usarKerf && dibujo ? dibujoSVG(fab.aplicar(dibujo), "corte") : vectorSVG(res!, anchoMM))
+  useEffect(() => {
+    if (fab.verZonas) setVista("vector")
+  }, [fab.verZonas])
 
   const opcionesPanel = imagen && (
     <>
@@ -334,6 +351,7 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
                 ["comparar", "Comparar"],
                 ["vector", "Vector"],
                 ["original", "Original"],
+                ...(dibujo ? ([["sim", "Simulación"]] as const) : []),
               ] as const
             ).map(([id, t]) => (
               <button
@@ -377,10 +395,17 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
             </div>
           ) : (
             <>
-              <div className={`flex min-h-0 flex-1 gap-4 ${vista === "comparar" ? "flex-col md:flex-row" : "flex-col"}`}>
-                {(vista === "comparar" || vista === "original") && hoja(originalDibujo, "Original")}
-                {(vista === "comparar" || vista === "vector") && hoja(vectorDibujo, "Vector")}
-              </div>
+              {vista === "sim" && dibujo ? (
+                <div className="overflow-hidden rounded-[12px] border border-[#1F2937] bg-[#0B0F15]">
+                  <SimulacionPropia dibujo={dibujo} material="MDF de 3 mm" />
+                </div>
+              ) : (
+                <div className={`flex min-h-0 flex-1 gap-4 ${vista === "comparar" ? "flex-col md:flex-row" : "flex-col"}`}>
+                  {(vista === "comparar" || vista === "original") && hoja(originalDibujo, "Original")}
+                  {(vista === "comparar" || vista === "vector" || vista === "sim") &&
+                    hoja(fab.verZonas && fab.revision && dibujo ? <VistaZonas dibujo={dibujo} revision={fab.revision} /> : vectorDibujo, fab.verZonas ? "Zonas por revisar" : "Vector")}
+                </div>
+              )}
               {res && res.capas.length > 1 && (
                 <div className="flex flex-wrap gap-2">
                   {res.capas.map((c) => (
@@ -401,7 +426,7 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
                   </span>
                   <button
                     type="button"
-                    onClick={() => res && descargar(`${archivo}.dxf`, vectorDXF(res, anchoMM), "application/dxf")}
+                    onClick={() => res && descargar(`${archivo}.dxf`, bajarDXF(), "application/dxf")}
                     className="rounded-[8px] bg-[#C2560A] px-4 py-2 text-[13px] font-semibold hover:bg-[#A84A08]"
                   >
                     <T>Descargar DXF</T>
@@ -434,12 +459,13 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
               <TarjetaExport titulo="Para tu máquina" nota={`${r1(anchoMM)} × ${r1(altoMM)} mm`}>
                 <div className="flex gap-2">
-                  <Boton tipo="primario" onClick={() => descargar(`${archivo}.dxf`, vectorDXF(res, anchoMM), "application/dxf")}>
+                  <Boton tipo="primario" onClick={() => descargar(`${archivo}.dxf`, bajarDXF(), "application/dxf")}>
                     <T>DXF</T>
                   </Boton>
-                  <Boton onClick={() => descargar(`${archivo}.svg`, vectorSVG(res, anchoMM), "image/svg+xml")}><T>SVG</T></Boton>
+                  <Boton onClick={() => descargar(`${archivo}.svg`, bajarSVG(), "image/svg+xml")}><T>SVG</T></Boton>
                 </div>
-                <BotonesCam nombre={archivo} dxf={() => vectorDXF(res, anchoMM)} compacto />
+                <BotonesCam nombre={archivo} dxf={bajarDXF} compacto />
+                {fab.usarKerf && <p className="m-0 text-[12px] text-[#8A97AB]"><T>{`Con kerf compensado (${fab.kerf} mm). Al Cotizador y al taller va sin compensar.`}</T></p>}
               </TarjetaExport>
               <TarjetaExport titulo="¿Cuánto cuesta cortarlo?" nota="Ve el precio al instante en el Cotizador.">
                 <div className="flex gap-2">
@@ -477,6 +503,7 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
               </div>
             </div>
             {aviso && <Aviso tipo="error">{aviso}</Aviso>}
+            {fab.panel}
             <div className="flex flex-col justify-between gap-3 rounded-[12px] border border-[#2B3648] bg-[#1C2431] p-4 sm:flex-row sm:items-center lg:flex-col lg:items-stretch">
               <p className="m-0 text-[13.5px] text-[#C9D2E0]">
                 <strong className="text-white"><T>¿No quedó como querías?</T></strong> <T>Lo vectorizamos a mano, con contornos limpios.</T>

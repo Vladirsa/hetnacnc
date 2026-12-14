@@ -66,3 +66,11 @@ describe("ingeniería para fabricar", () => {
     assert.deepEqual(r.holgura, [0.05, 0.15])
   })
 })
+
+test("simplificar: quita puntos en línea recta y conserva las esquinas", async () => {
+  const { simplificar } = await import("./fabricacion")
+  const lado = (a: [number, number], b: [number, number]) => Array.from({ length: 50 }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / 50, a[1] + ((b[1] - a[1]) * i) / 50] as [number, number])
+  const cuadro = [...lado([0, 0], [10, 0]), ...lado([10, 0], [10, 10]), ...lado([10, 10], [0, 10]), ...lado([0, 10], [0, 0])]
+  const s = simplificar(cuadro, 0.01)
+  assert.equal(s.length, 4)
+})
