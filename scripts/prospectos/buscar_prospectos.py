@@ -141,11 +141,19 @@ def texto_pagina(url: str) -> str:
 
 
 BRAVE_URL = "https://api.search.brave.com/res/v1/web/search"
+TAVILY_URL = "https://api.tavily.com/search"
+PAISES_TAVILY = {"mx": "mexico", "us": "united states", "co": "colombia", "cl": "chile", "ar": "argentina", "pe": "peru", "es": "spain", "br": "brazil"}
 MOTORES_DDGS = ["auto", "bing", "brave", "mojeek", "yahoo"]
 # Avisos de la corrida (p. ej. la llave de Brave sin pago): los cazadores los mandan a
 # n8n para que lleguen a Telegram en lugar de un "hoy no encontré nada" engañoso.
 AVISOS: list[str] = []
 _BRAVE = {"apagado": False}
+_TAVILY = {"apagado": False}
+TAVILY_ERRORES = {
+    401: "la llave de Tavily no es válida",
+    432: "se acabaron los créditos del mes de Tavily (o el límite de tu plan); vuelven el día 1",
+    433: "se llegó al límite de pago por uso de Tavily",
+}
 _GRATIS = {"caidas_seguidas": 0}
 BRAVE_ERRORES = {
     401: "la llave de Brave no es válida",
@@ -160,11 +168,83 @@ def avisar(texto: str) -> None:
         print(f"  !! {texto}")
 
 
+def _uso_tavily() -> dict:
+    mes = time.strftime("%Y-%m")
+    try:
+        uso = json.loads((DATOS / "tavily_uso.json").read_text())
+        return uso if uso.get("mes") == mes else {"mes": mes, "n": 0}
+    except Exception:
+        return {"mes": mes, "n": 0}
+
+
+def tavily_hay_cupo() -> bool:
+    """El plan gratis trae 1,000 créditos al mes. Los cazadores (TAVILY_PRIORIDAD=alta)
+    pueden usar hasta TAVILY_TOPE_MES (950); el raspador nocturno y los precios sólo
+    hasta TAVILY_TOPE_BAJA (450), para que no se coman lo de los cazadores."""
+    alta = os.environ.get("TAVILY_PRIORIDAD") == "alta"
+    tope = int(os.environ.get("TAVILY_TOPE_MES" if alta else "TAVILY_TOPE_BAJA", "950" if alta else "450"))
+    usadas = _uso_tavily()["n"]
+    if usadas >= tope:
+        avisar(f"Tavily: ya se usaron {usadas} búsquedas este mes (tope {tope}); se guarda el resto para el mes siguiente.")
+        _TAVILY["apagado"] = True
+        return False
+    return True
+
+
+def tavily_contar() -> None:
+    uso = _uso_tavily()
+    uso["n"] += 1
+    DATOS.mkdir(exist_ok=True)
+    (DATOS / "tavily_uso.json").write_text(json.dumps(uso))
+
+
+def buscar_tavily(consulta: str, maximo: int, region: str, tiempo: str) -> list[dict] | None:
+    """None = no se pudo usar Tavily (sin llave, sin créditos, caído): sigue el siguiente buscador."""
+    clave = os.environ.get("TAVILY_API_KEY", "").strip()
+    if not clave or _TAVILY["apagado"]:
+        return None
+    if not tavily_hay_cupo():
+        return None
+    cuerpo = {"query": consulta, "max_results": min(20, max(1, maximo)), "search_depth": "basic", "topic": "general"}
+    pais = PAISES_TAVILY.get(region.split("-")[0].lower())
+    if pais:
+        cuerpo["country"] = pais
+    if tiempo in ("d", "w", "m", "y"):
+        cuerpo["time_range"] = {"d": "day", "w": "week", "m": "month", "y": "year"}[tiempo]
+    req = urllib.request.Request(TAVILY_URL, data=json.dumps(cuerpo).encode(), headers={
+        "Authorization": f"Bearer {clave}", "Content-Type": "application/json", "User-Agent": "hetna-prospectos"})
+    for intento in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                datos = json.loads(r.read().decode("utf-8", "ignore"))
+            tavily_contar()
+            return [{"href": x.get("url", ""), "title": x.get("title", ""), "body": x.get("content", "")}
+                    for x in datos.get("results") or [] if isinstance(x, dict)]
+        except urllib.error.HTTPError as e:
+            if e.code in TAVILY_ERRORES:
+                _TAVILY["apagado"] = True
+                avisar(f"Buscador Tavily respondió {e.code}: {TAVILY_ERRORES[e.code]}.")
+                return None
+            print(f"  … Tavily respondió {e.code}; reintento en {5 * (intento + 1)} s")
+            time.sleep(5 * (intento + 1))
+        except Exception as e:  # noqa: BLE001
+            print(f"  … Tavily falló ({type(e).__name__}); reintento en {5 * (intento + 1)} s")
+            time.sleep(5 * (intento + 1))
+    print("  … Tavily no respondió; se intenta con el siguiente buscador")
+    return None
+
+
 def buscar_web(consulta: str, maximo: int, region: str = "mx-es", tiempo: str = "") -> list[dict]:
     """Resultados de búsqueda como [{href, title, body}].
+    0) Tavily si hay TAVILY_API_KEY (plan gratis: 1,000 créditos al mes, búsqueda
+       básica = 1 crédito). Es el buscador principal desde dic. 2026: a Brave se le
+       acabó el saldo prepagado y la API de Google ya no acepta clientes nuevos.
     1) Brave Search API si hay BRAVE_API_KEY (plan gratis: 2,000 búsquedas al mes,
        1 por segundo); no bloquea como DuckDuckGo desde el VPS.
     2) Si no, ddgs probando varios motores (DuckDuckGo bloqueaba casi todo: DDGSException)."""
+    res = buscar_tavily(consulta, maximo, region, tiempo)
+    if res is not None:
+        return res
     clave = os.environ.get("BRAVE_API_KEY", "").strip()
     if clave and not _BRAVE["apagado"]:
         pais = (region.split("-")[0] or "mx").upper()

@@ -33,6 +33,9 @@ MODEL_TOKENS=4000
 # Veces por noche que se usa la IA (sólo cuando la página no trae el correo a la vista)
 MAX_IA=25
 N8N_IMPORTAR_URL=http://127.0.0.1:5678/webhook/hetna-prospectos-importar
+# Buscador web (plan gratis, 1,000 créditos al mes): crea la llave en
+# https://app.tavily.com, quita el # y pégala aquí.
+# TAVILY_API_KEY=tvly-PEGA_AQUI_TU_LLAVE
 ENV
   chmod 600 .env
   echo ">> Edita $AQUI/.env y pega tu llave de Groq en LLM_API_KEY"

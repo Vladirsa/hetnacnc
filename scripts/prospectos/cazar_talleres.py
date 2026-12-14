@@ -38,6 +38,7 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+os.environ.setdefault("TAVILY_PRIORIDAD", "alta")  # los cazadores van primero en el cupo de Tavily
 from buscar_prospectos import AVISOS, DATOS, buscar_web, dominio_de  # noqa: E402
 from cazar_solicitudes import CORREO_GRATIS, OFRECEN, correo_valido, es_de_mexico, preguntar_ia, texto_de  # noqa: E402
 
