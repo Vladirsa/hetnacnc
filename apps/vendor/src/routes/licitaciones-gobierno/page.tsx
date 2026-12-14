@@ -227,6 +227,7 @@ export default function LicitacionesGobierno() {
   const [error, setError] = useState(null)
   const [buscar, setBuscar] = useState("")
   const [categoria, setCategoria] = useState("")
+  const [pais, setPais] = useState("MX")
 
   const cargar = () =>
     fetch("/vendor/hetna-gobierno", { credentials: "include" })
@@ -246,8 +247,10 @@ export default function LicitacionesGobierno() {
   const sinAcentos = (v) => String(v || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
   const q = sinAcentos(buscar).trim()
   const todas = datos.licitaciones || []
+  const paises = (datos.paises || []).map((p) => ({ ...p, abiertas: todas.filter((l) => (l.pais || "MX") === p.clave).length }))
   const lista = todas.filter(
     (l) =>
+      (l.pais || "MX") === pais &&
       (!categoria || l.categoria === categoria) &&
       (!q || sinAcentos([l.titulo, l.descripcion, l.dependencia, l.entidad].filter(Boolean).join(" ")).includes(q))
   )
@@ -267,7 +270,7 @@ export default function LicitacionesGobierno() {
     <div style={S.page}>
       <h1 style={S.h1}><T>Licitaciones de gobierno</T></h1>
       <p style={S.sub}>
-        <T>Licitaciones abiertas en ComprasMX que le sirven a tu taller. Se actualiza todos los días.</T>
+        <T>Licitaciones de gobierno abiertas que le sirven a tu taller: México (ComprasMX) y otros países. Se actualiza todos los días.</T>
         {anotadas > 0 && <> · <b>{anotadas}</b> <T>{anotadas === 1 ? "anotada" : "anotadas"}</T></>}
       </p>
 
@@ -279,6 +282,25 @@ export default function LicitacionesGobierno() {
         onChange={(e) => setBuscar(e.target.value)}
         placeholder={traducir("Buscar por título, dependencia o estado…")}
       />
+      {paises.length > 1 && (
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
+          {paises.map((p) => (
+            <button
+              key={p.clave}
+              type="button"
+              onClick={() => setPais(p.clave)}
+              style={{ ...pildora(pais === p.clave), borderRadius: 10, background: pais === p.clave ? "#C2560A" : "#EFEDE6" }}
+            >
+              {p.bandera} <T>{p.nombre}</T> · {p.abiertas}
+            </button>
+          ))}
+        </div>
+      )}
+      {pais !== "MX" && (
+        <p style={{ fontSize: 13, color: "#8A5A00", background: "#FFF8EE", border: "1px solid #F2C98F", borderRadius: 10, padding: "8px 12px", margin: "0 0 10px" }}>
+          <T>Licitaciones de otro país: para participar hay que registrarse como proveedor en su portal de compras y seguir sus bases. Si no puedes entregar allá, sirven para ofrecerte como subcontratista de quien gane.</T>
+        </p>
+      )}
       {categorias.length > 0 && (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
           <button type="button" style={pildora(!categoria)} onClick={() => setCategoria("")}><T>Todas</T></button>
