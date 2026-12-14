@@ -282,6 +282,11 @@ Método adaptado de *first-customer-finder* (licencia MIT).
   de baja. Sólo si el correo es del dominio del propio taller (su web, o la página
   fuente cuando no es bolsa de trabajo, foro o marketplace). Correos gratuitos
   (gmail, hotmail…) y el resto van sólo a Telegram.
+- **Plantas grandes → posibles clientes:** si la página es de una planta, fábrica o
+  maquiladora grande (nueva planta, inversión en millones, nota de periódico), la IA la
+  marca `es_planta` en vez de taller. Llega en su propia sección de Telegram, con un
+  mensaje para compras o mantenimiento. Si publica un correo de empresa, entra a la hoja
+  como tipo `Cliente comprador`, segmento `planta`, y recibe los correos de compradores.
 - No repite talleres: guarda nombre y dominio de los ya avisados en
   `datos/talleres_senales.jsonl`. `--probar` no marca nada ni mueve la rotación.
 - Sólo fuentes públicas; se saltan Facebook, Instagram y TikTok (no se pueden leer sin
