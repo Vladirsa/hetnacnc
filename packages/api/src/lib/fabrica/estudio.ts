@@ -525,6 +525,7 @@ export async function videoDelDia(scope: any, logger?: any, o: { forzar?: boolea
     const durs = narraciones.map((n: string, i: number) => Math.max(1.6, Math.min(8, durVoz[i] ? durVoz[i] + 0.25 : voz?.duraciones?.[i] ? voz.duraciones[i] + 0.1 : n.split(/\s+/).length * 0.42)))
     // 4. Escenas: imagen de arranque + animación (en paralelo de 3 en 3)
     const ndia = Number(hoy.slice(-2))
+    const cfgVideo = (await leerEstudioCfg(knex)).video
     const escenas: any[] = []
     const clips: string[] = new Array(g.escenas.length)
     for (let k = 0; k < g.escenas.length; k += 3) {
@@ -536,6 +537,7 @@ export async function videoDelDia(scope: any, logger?: any, o: { forzar?: boolea
         const imagen = img?.images?.[0]?.url
         if (!imagen) throw new Error("La IA de imagen no regresó imagen")
         const seg = Math.min(10, Math.max(3, Math.ceil(durs[i] + 0.5)))
+        const r = await require("./video-wan").clipEscena(cfgVideo, { prompt: p.video, imagen }, async () => {
         let url: string | null = null
         if (motorHiggsfield()) {
           // Higgsfield (Seedance 2.5): se le pasa la imagen de arranque como archivo
@@ -547,11 +549,14 @@ export async function videoDelDia(scope: any, logger?: any, o: { forzar?: boolea
           costo += seg * USD_VIDEO_SEG
           url = vid?.video?.url
         }
+        return url
+        }, logger)
+        const url = r.url
         if (!url) throw new Error("La IA de video no regresó video")
         const archivo = path.join(dir, `c${i}.mp4`)
         await bajar(url, archivo)
         clips[i] = archivo
-        escenas[i] = { imagen, video: url, segundos: seg, toma: e.toma, camara: p.video.match(/Camera: ([^.]+)/)?.[1] || null }
+        escenas[i] = { imagen, video: url, modelo: r.modelo, segundos: seg, toma: e.toma, camara: p.video.match(/Camera: ([^.]+)/)?.[1] || null }
       }))
       await knex(T_ESTUDIO).where({ id }).update({ costo_usd: costo, escenas: JSON.stringify(escenas), updated_at: new Date() })
     }
@@ -627,6 +632,8 @@ export async function resumenEstudio(knex: any) {
     voz: require("./voz-eleven").normalizarVoz((await leerEstudioCfg(knex)).voz),
     voz_activa: require("./voz-eleven").proveedorVozVideo((await leerEstudioCfg(knex)).voz),
     eleven_listo: require("./voz-eleven").elevenVideoListo(),
+    video: require("./video-wan").normalizarVideo((await leerEstudioCfg(knex)).video),
+    video_activo: require("./video-wan").proveedorVideo((await leerEstudioCfg(knex)).video),
     tope_dia: TOPE_USD(),
     gasto_hoy: +(await gastoDeHoy(knex)).toFixed(2),
     gasto_mes: +Number(mes?.s || 0).toFixed(2),
