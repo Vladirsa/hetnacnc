@@ -9,6 +9,8 @@ import dynamic from "next/dynamic"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { FORMATOS, rutaArchivo, type ArgCajas, type EsquemaCajas } from "@/lib/hetna/cajas"
 import { BloquePublicidad } from "./BloquePublicidad"
+import { SimulacionPropia, useFabricacion, VistaZonas } from "@/components/hetna/estudio/FabricacionPropia"
+import { leerSVG } from "@/lib/generador/vectores"
 
 // Interfaz HETNA para un generador de Boxes.py, dentro del 2D Studio oscuro
 // (mismo aspecto que la caja con juntas): parámetros a la izquierda, plano de
@@ -162,7 +164,7 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
   const [material, setMaterial] = useState<string>("")
   const [vista, setVista] = useState<string>("")
   const [svgCrudo, setSvgCrudo] = useState<string>("") // tal cual sale, para la vista 3D
-  const [pestana, setPestana] = useState<"plano" | "3d">("plano")
+  const [pestana, setPestana] = useState<"plano" | "3d" | "sim">("plano")
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [abiertos, setAbiertos] = useState<Record<number, boolean>>({ 0: true, 1: true })
@@ -300,6 +302,22 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
     setValores((p) => ({ ...p, thickness: m.thickness, burn: m.burn }))
   }
 
+  // El plano como Dibujo (mm) para la simulación y la revisión para fabricar. El servicio ya
+  // descuenta el kerf con «burn» del material: aquí no se compensa otra vez.
+  const dibujoFab = useMemo(() => {
+    if (!svgCrudo || error || typeof DOMParser === "undefined") return null
+    try {
+      const d = leerSVG(svgCrudo)
+      return d.trazos.length ? d : null
+    } catch {
+      return null
+    }
+  }, [svgCrudo, error])
+  const materialFab = material || `MDF ${Number(valores.thickness) || 3} mm`
+  const fab = useFabricacion(dibujoFab, materialFab, { kerfPropio: true })
+  useEffect(() => {
+    if (fab.verZonas) setPestana("plano")
+  }, [fab.verZonas])
   const medidas = ["x", "y", "h"].map((k) => valores[k]).filter((v) => v !== undefined && v !== "").join(" × ")
   const fabricar = `/${locale}/cotizar?${new URLSearchParams({
     desde: "cajas",
@@ -444,13 +462,18 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
       </aside>
 
       {/* Plano de corte: arriba y fijo en el celular */}
-      <section className="sticky top-14 z-10 order-1 flex h-[34vh] max-h-[300px] flex-col lg:max-h-none bg-[#0D1015] lg:static lg:order-none lg:h-auto lg:min-h-[60vh] lg:flex-1">
+      <section
+        className={`order-1 flex flex-col bg-[#0D1015] lg:static lg:order-none lg:h-auto lg:min-h-[60vh] lg:flex-1 ${
+          pestana === "sim" ? "" : "sticky top-14 z-10 h-[34vh] max-h-[300px] lg:max-h-none"
+        }`}
+      >
         <div className="flex items-center gap-1 border-b border-[#1F2937] bg-[#0F141C] px-2 py-1.5 text-[12.5px] text-[#8A97AB]">
           <div className="mr-auto flex gap-1">
             {(
               [
                 ["plano", "Plano 2D"],
                 ["3d", "Vista 3D"],
+                ...(dibujoFab ? ([["sim", "Simulación"]] as const) : []),
               ] as const
             ).map(([id, txt]) => (
               <button
@@ -479,6 +502,11 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
               </button>
             ))}
         </div>
+        {pestana === "sim" && dibujoFab && (
+          <div className="flex-1 overflow-y-auto">
+            <SimulacionPropia dibujo={dibujoFab} material={materialFab} />
+          </div>
+        )}
         {pestana === "3d" && (
           <div className="relative flex-1">
             {svgCrudo && !error ? (
@@ -520,6 +548,14 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
           }}
           onDoubleClick={() => setCam({ x: 0, y: 0, k: 1 })}
         >
+          {fab.verZonas && fab.revision && dibujoFab && !error && (
+            <div className="vista-clara absolute inset-0 z-[1] flex flex-col gap-2 overflow-auto bg-white p-4" onPointerDown={(e) => e.stopPropagation()}>
+              <VistaZonas dibujo={dibujoFab} revision={fab.revision} />
+              <button type="button" onClick={() => fab.setVerZonas(false)} className="self-start text-[13px] font-semibold text-[#B34D07] hover:underline">
+                <T>Volver al plano</T>
+              </button>
+            </div>
+          )}
           {vista && !error && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -600,6 +636,7 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
           </LocalizedClientLink>
           <T>.</T>
         </p>
+        {fab.panel}
       </aside>
     </div>
   )
