@@ -14,6 +14,7 @@
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useParams } from "next/navigation"
+import dynamic from "next/dynamic"
 
 import { Aviso, Boton, Interruptor, Seccion } from "@/components/hetna/estudio3d/Controles"
 import { anidar, hojasComoDibujo, separarPiezas } from "@/lib/generador/anidado"
@@ -23,6 +24,7 @@ import { type ContextoCotizacion, mandarAFabricar, precioMDF, procesoDeServicio 
 import { cajaDibujo, largoCorte } from "@/lib/generador/geo2d"
 import { dibujoDXF, dibujoSVG, type Dibujo } from "@/lib/generador/vectores"
 import { capaFinal } from "@/lib/generador/capas"
+import { CAPA_OPERACION, dibujoPorOperacion, esDeRouter, MAQUINA_INICIO, velocidadesDe } from "@/lib/generador/simulacion"
 import { BotonesCam } from "@/components/hetna/generador/BotonesCam"
 import { useTemaClaro, useTinta } from "@/lib/hetna/tema-estudio"
 import { ReglaMm } from "@/components/hetna/estudio/ReglaMm"
@@ -45,6 +47,16 @@ function descargar(nombre: string, contenido: string, tipo: string) {
 }
 
 const f = (x: number) => String(Math.round(x * 100) / 100)
+
+// Simulación del corte con capas: se carga al abrir su pestaña
+const SimulacionCorte = dynamic(() => import("@/components/hetna/estudio/SimulacionCorte"), {
+  ssr: false,
+  loading: () => <div className="grid flex-1 place-items-center p-6 text-[14px] text-[#8A97AB]">Preparando la simulación…</div>,
+})
+// colores de capa en el DXF cuando se descarga por operación
+const ACI_OPERACION = Object.fromEntries(Object.values(CAPA_OPERACION).map((c) => [c.capa, c.aci]))
+// el orden de corte no depende de las velocidades: con las de referencia basta
+const VEL_REFERENCIA = velocidadesDe(MAQUINA_INICIO)
 
 // Hojas comunes para "Acomodar en hojas" (mm)
 const HOJAS = [
@@ -142,14 +154,7 @@ export function Estudio2D({
   const vistaRef = useRef(vista)
   vistaRef.current = vista
   const [aviso, setAviso] = useState("")
-  const [pestana, setPestana] = useState<"3d" | "2d" | "plano">(vista3D ? "3d" : "2d")
-  const en3D = !!vista3D && pestana === "3d"
-  const enPlano = !!plano && pestana === "plano"
-  const pestanas: ["3d" | "2d" | "plano", string][] = [
-    ...(vista3D ? [["3d", nombre3D] as ["3d", string]] : []),
-    ["2d", vista3D ? "Piezas 2D" : "Vista 2D"],
-    ...(plano ? [["plano", "Plano técnico"] as ["plano", string]] : []),
-  ]
+  const [pestana, setPestana] = useState<"3d" | "2d" | "plano" | "sim">(vista3D ? "3d" : "2d")
 
   // ---- Acomodar en hojas: las piezas del dibujo, con copias, en hojas de
   // material (mismo motor que la herramienta Anidado). Sirve para saber
@@ -178,8 +183,29 @@ export function Estudio2D({
     return { ...dibujo, trazos: dibujo.trazos.filter((t) => t.capa !== "hoja" && t.capa !== "guia" && !(sinHojas && t.capa === "hoja")) }
   }, [dibujo, sinHojas])
 
+  // Simulación del corte: sólo para trabajos de láser (no con barrenos o ranuras de router)
+  const conSimulacion = !!paraExportar?.trazos.length && !esDeRouter(paraExportar)
+  const en3D = !!vista3D && pestana === "3d"
+  const enPlano = !!plano && pestana === "plano"
+  const enSim = conSimulacion && pestana === "sim"
+  const pestanas: ["3d" | "2d" | "plano" | "sim", string][] = [
+    ...(vista3D ? [["3d", nombre3D] as ["3d", string]] : []),
+    ["2d", vista3D ? "Piezas 2D" : "Vista 2D"],
+    ...(plano ? [["plano", "Plano técnico"] as ["plano", string]] : []),
+    ...(conSimulacion ? [["sim", "Simulación"] as ["sim", string]] : []),
+  ]
+  // descargar en el orden de la simulación con capas CORTE / GRABADO / MARCADO (no si la
+  // herramienta pone sus propios nombres de capa)
+  const capasPropias = !!renombrarCapa || !!paraExportar?.trazos.some((t) => t.capa.includes("@"))
+  const [porOperacion, setPorOperacion] = useState(false)
+  const usarOperacion = porOperacion && !capasPropias && conSimulacion
   // lo que va al archivo: capas con el nombre final
-  const alArchivo = useMemo(() => (paraExportar ? { ...paraExportar, trazos: paraExportar.trazos.map((t) => ({ ...t, capa: renombrarCapa ? renombrarCapa(t.capa) : capaFinal(t.capa) })) } : null), [paraExportar, renombrarCapa])
+  const alArchivo = useMemo(() => {
+    if (!paraExportar) return null
+    if (usarOperacion) return dibujoPorOperacion(paraExportar, VEL_REFERENCIA)
+    return { ...paraExportar, trazos: paraExportar.trazos.map((t) => ({ ...t, capa: renombrarCapa ? renombrarCapa(t.capa) : capaFinal(t.capa) })) }
+  }, [paraExportar, renombrarCapa, usarOperacion])
+  const dxf = (d: Dibujo) => dibujoDXF(d, usarOperacion ? ACI_OPERACION : undefined)
   const b = useMemo(() => (dibujo && dibujo.trazos.length ? cajaDibujo(dibujo.trazos) : null), [dibujo])
   const medidas = useMemo(() => (paraExportar && paraExportar.trazos.length ? cajaDibujo(paraExportar.trazos) : null), [paraExportar])
   // Precio en vivo: lo que dice la herramienta más las medidas de UNA pieza del
@@ -253,7 +279,7 @@ export function Estudio2D({
 
   const exportar = (tipo: "dxf" | "svg" | "pdf") => {
     if (!alArchivo?.trazos.length) return
-    if (tipo === "dxf") return descargar(`${archivo}.dxf`, dibujoDXF(alArchivo), "application/dxf")
+    if (tipo === "dxf") return descargar(`${archivo}.dxf`, dxf(alArchivo), "application/dxf")
     if (tipo === "svg") return descargar(`${archivo}.svg`, dibujoSVG(alArchivo, "corte"), "image/svg+xml")
     const w = window.open("", "_blank")
     if (!w) return setAviso("Permite las ventanas emergentes para imprimir el PDF.")
@@ -339,9 +365,9 @@ export function Estudio2D({
 
       {/* En el celular la vista va arriba y fija: se ve cada cambio del panel */}
       {/* Ronda 21 (kevin): la vista fija de 34vh tapaba «Maquinar en CAM 2D» y la cama al bajar; más baja en el celular */}
-      <section className="sticky top-14 z-10 order-1 flex h-[26vh] max-h-[230px] flex-col sm:h-[34vh] sm:max-h-[300px] lg:max-h-none bg-[#0D1015] lg:static lg:order-none lg:h-auto lg:min-h-[60vh] lg:min-w-0 lg:flex-1">
+      <section className={`order-1 flex flex-col bg-[#0D1015] lg:static lg:order-none lg:h-auto lg:max-h-none lg:min-h-[60vh] lg:min-w-0 lg:flex-1 ${enSim ? "relative" : "sticky top-14 z-10 h-[26vh] max-h-[230px] sm:h-[34vh] sm:max-h-[300px]"}`}>
         <div className="flex items-center gap-1 border-b border-[#1F2937] bg-[#0F141C] px-3 py-2 text-[12.5px] text-[#8A97AB]">
-          {vista3D || plano ? (
+          {pestanas.length > 1 ? (
             <div className="mr-auto flex gap-1" role="tablist">
               {pestanas.map(([id, t]) => (
                 <button
@@ -359,12 +385,12 @@ export function Estudio2D({
           ) : (
             <span className="mr-auto font-semibold text-[#C9D2E0]"><T>Vista 2D</T></span>
           )}
-          {!en3D && !enPlano && (
+          {!en3D && !enPlano && !enSim && (
             <button type="button" onClick={() => setRegla((r) => !r)} aria-pressed={regla} className="rounded-[7px] px-2.5 py-1 hover:bg-[#1C2431] hover:text-white">
               <T>{regla ? "Ocultar regla" : "Regla mm"}</T>
             </button>
           )}
-          {(en3D || enPlano ? [] : [
+          {(en3D || enPlano || enSim ? [] : [
             ["Ajustar", () => setVista({ x: 0, y: 0, k: 1 })],
             ["Acercar", () => zoomEn(vista.k * 1.3, 0, 0)],
             ["Alejar", () => zoomEn(vista.k / 1.3, 0, 0)],
@@ -376,9 +402,12 @@ export function Estudio2D({
         </div>
         {en3D && <div className="relative flex min-h-0 flex-1 flex-col">{vista3D}</div>}
         {enPlano && <div className="relative flex min-h-0 flex-1 flex-col">{plano}</div>}
+        {enSim && paraExportar && (
+          <SimulacionCorte dibujo={paraExportar} material={material} porOperacion={porOperacion} cambiarPorOperacion={setPorOperacion} bloqueado={capasPropias} />
+        )}
         <div
           ref={cajaRef}
-          className={`hoja-estudio relative flex-1 cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing ${en3D || enPlano ? "hidden" : ""}`}
+          className={`hoja-estudio relative flex-1 cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing ${en3D || enPlano || enSim ? "hidden" : ""}`}
           onPointerDown={(e) => {
             ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
             punteros.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
@@ -510,6 +539,14 @@ export function Estudio2D({
               <Boton onClick={() => exportar("pdf")}><T>PDF</T></Boton>
             </div>
           )}
+          {usarOperacion && (
+            <p className="m-0 flex flex-wrap items-center gap-x-2 text-[12px] text-[#8A97AB]">
+              <T>En el orden de la simulación, con capas CORTE · GRABADO · MARCADO.</T>
+              <button type="button" onClick={() => setPorOperacion(false)} className="font-semibold text-[#F28A3C] hover:underline">
+                <T>Quitar</T>
+              </button>
+            </p>
+          )}
         </Seccion>
         <Seccion titulo="¿No tienes máquina?" nota="Un taller de HETNA te lo corta y te lo manda.">
           {entradaPrecio && <PrecioEstudio entrada={entradaPrecio} unidad={precioUsado?.unidad} />}
@@ -521,7 +558,7 @@ export function Estudio2D({
                 const medidasTxt = medidasFabricar || (anidado?.hojas.length
                   ? `${anidado.hojas.length} ${anidado.hojas.length === 1 ? "hoja" : "hojas"} de ${HOJAS[hojaSel].ancho} × ${HOJAS[hojaSel].alto} mm (${anidado.totalPiezas} piezas, ${Math.round(anidado.aprovechamiento * 100)}% aprovechado)`
                   : `${Math.round(ancho)} × ${Math.round(alto)} mm`)
-                if (!mandarAFabricar(`${archivo}.dxf`, dibujoDXF(alArchivo!), locale, { pieza, texto: textoFabricar, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio) || (precioUsado ? procesoDeServicio(precioUsado.servicio as ContextoCotizacion["servicio"]) : undefined), ...(cantidadFabricar ? { nota: `${pieza}. Cantidad: ${cantidadFabricar}.` } : {}) }))
+                if (!mandarAFabricar(`${archivo}.dxf`, dxf(alArchivo!), locale, { pieza, texto: textoFabricar, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio) || (precioUsado ? procesoDeServicio(precioUsado.servicio as ContextoCotizacion["servicio"]) : undefined), ...(cantidadFabricar ? { nota: `${pieza}. Cantidad: ${cantidadFabricar}.` } : {}) }))
                   setAviso("El archivo es muy grande para mandarlo así. Descárgalo y súbelo en la solicitud.")
               }}
             >
@@ -534,7 +571,7 @@ export function Estudio2D({
                 // Precio de cliente: la solicitud de /cotizar con medidas y piezas puestas
                 // (antes abría la app del taller, con margen y "Mi taller").
                 const medidasTxt = medidasFabricar || `${Math.round(ancho)} × ${Math.round(alto)} mm`
-                if (!mandarAFabricar(`${archivo}.dxf`, dibujoDXF(alArchivo!), locale, { pieza, texto: textoFabricar, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio) || (precioUsado ? procesoDeServicio(precioUsado.servicio as ContextoCotizacion["servicio"]) : undefined), nota: `${pieza}. Medidas: ${medidasTxt}${cantidadFabricar ? `. Cantidad: ${cantidadFabricar}` : ""}. Quiero el precio del corte.` }))
+                if (!mandarAFabricar(`${archivo}.dxf`, dxf(alArchivo!), locale, { pieza, texto: textoFabricar, medidas: medidasTxt, material, proceso: procesoDeServicio(cotizar?.servicio) || (precioUsado ? procesoDeServicio(precioUsado.servicio as ContextoCotizacion["servicio"]) : undefined), nota: `${pieza}. Medidas: ${medidasTxt}${cantidadFabricar ? `. Cantidad: ${cantidadFabricar}` : ""}. Quiero el precio del corte.` }))
                   setAviso("El archivo es muy grande para mandarlo así. Descárgalo y súbelo en la solicitud.")
               }}
             >
@@ -550,7 +587,7 @@ export function Estudio2D({
               archivo={archivo}
               servicio={procesoDeServicio(cotizar?.servicio)}
               // la descarga de pago no viaja por correo
-              dxf={descargas || camBloqueado ? undefined : () => (alArchivo?.trazos.length ? dibujoDXF(alArchivo) : null)}
+              dxf={descargas || camBloqueado ? undefined : () => (alArchivo?.trazos.length ? dxf(alArchivo) : null)}
               precio={entradaPrecio}
             />
           )}
@@ -560,7 +597,7 @@ export function Estudio2D({
           {camBloqueado ? (
             <span className="text-[12px] text-[#8A97AB]">{camBloqueado}</span>
           ) : (
-            <BotonesCam nombre={archivo} dxf={() => (alArchivo?.trazos.length ? dibujoDXF(alArchivo) : null)} stl={stl} />
+            <BotonesCam nombre={archivo} dxf={() => (alArchivo?.trazos.length ? dxf(alArchivo) : null)} stl={stl} />
           )}
         </Seccion>
         <p className="m-0 mt-auto text-[11.5px] text-[#5B6880]"><T>Todo se calcula en tu navegador. Medidas en milímetros.</T></p>
