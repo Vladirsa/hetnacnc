@@ -18,6 +18,9 @@ import { SERVICIOS_SOLICITUD } from "@/lib/trabajos/servicios"
 // manda solicitudes de su proceso. Los servicios usan los mismos nombres que
 // las solicitudes de los clientes, porque así se comparan.
 const SERVICIOS = SERVICIOS_SOLICITUD.filter((s) => s !== "Otro")
+// En el celular la lista completa es muy larga: primero los 6 más comunes y
+// «Ver más» para el resto (dic 2026).
+const SERVICIOS_PRINCIPALES = ["Corte CNC", "Corte láser", "Corte plasma", "Grabado", "Impresión 3D", "Maquinado"].filter((s) => SERVICIOS.includes(s))
 const MATERIALES = [
   "MDF", "Madera", "Triplay", "Acrílico", "Acero", "Acero inoxidable", "Aluminio", "Latón",
   "Nylon / Delrin", "PVC", "Foam", "Cuero", "Filamentos 3D", "Resina",
@@ -44,10 +47,14 @@ const ETIQUETA = "mb-1 block text-[13px] font-semibold text-[#142033]"
 
 type Foto = { id: string; nombre: string; avance: number; subida?: ArchivoGuardado; error?: string }
 
-function Chips({ opciones, elegidas, alCambiar }: { opciones: string[]; elegidas: string[]; alCambiar: (v: string[]) => void }) {
+function Chips({ opciones, elegidas, alCambiar, principales }: { opciones: string[]; elegidas: string[]; alCambiar: (v: string[]) => void; principales?: string[] }) {
+  const [todas, setTodas] = useState(false)
+  // Con «principales», se ven ésas más las que ya eligió; el resto, con «Ver más»
+  const visibles = !principales || todas ? opciones : opciones.filter((o) => principales.includes(o) || elegidas.includes(o))
+  const ocultas = opciones.length - visibles.length
   return (
     <div className="flex flex-wrap gap-2">
-      {opciones.map((o) => {
+      {visibles.map((o) => {
         const activa = elegidas.includes(o)
         return (
           <button
@@ -64,6 +71,15 @@ function Chips({ opciones, elegidas, alCambiar }: { opciones: string[]; elegidas
           </button>
         )
       })}
+      {principales && (ocultas > 0 || todas) && (
+        <button
+          type="button"
+          onClick={() => setTodas(!todas)}
+          className="rounded-full px-3 py-1.5 text-sm font-semibold text-[#C2560A] underline underline-offset-2"
+        >
+          <T>{todas ? "Ver menos" : `Ver más (${ocultas})`}</T>
+        </button>
+      )}
     </div>
   )
 }
@@ -192,7 +208,7 @@ export default function FormRegistroTaller() {
 
       <div>
         <p className={ETIQUETA}><T>¿Qué haces? *</T> <span className="font-normal text-[#6B675C]"><T>(toca uno o varios)</T></span></p>
-        <Chips opciones={SERVICIOS} elegidas={servicios} alCambiar={setServicios} />
+        <Chips opciones={SERVICIOS} elegidas={servicios} alCambiar={setServicios} principales={SERVICIOS_PRINCIPALES} />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
