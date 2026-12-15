@@ -276,7 +276,8 @@ Método adaptado de *first-customer-finder* (licencia MIT).
   evidencia/5×15. Menos de 50 no pasa. La IA (la misma llave de Groq) da los puntos y
   la frase literal que los prueba.
 - **Telegram:** cada taller con su prueba, por qué ahora y un primer mensaje en voz de
-  Vladímir (máx. 90 palabras, sin ligas). **Nunca se manda solo**: tú decides.
+  Vladímir (de usted, máx. 90 palabras, sin ligas; al taller le ofrece recibir
+  solicitudes, a la planta conseguirle cotizaciones). **Nunca se manda solo**: tú decides.
 - **Talleres con correo de empresa publicado** → entran a la hoja como tipo `Taller`,
   segmento `senal`; la campaña les manda los correos de talleres de servicio, con liga
   de baja. Sólo si el correo es del dominio del propio taller (su web, o la página
