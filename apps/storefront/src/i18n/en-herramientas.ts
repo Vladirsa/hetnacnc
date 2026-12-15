@@ -235,6 +235,13 @@ export const EN_HERRAMIENTAS: Record<string, string> = {
   // (mesa 3D y regla en mm de los estudios)
   "Ocultar regla": "Hide ruler",
   "Regla mm": "mm ruler",
+  "Medir": "Measure",
+  "Rejilla": "Grid",
+  "Historial": "History",
+  "Toca dos puntos del dibujo": "Tap two points on the drawing",
+  "Toca el segundo punto": "Tap the second point",
+  "Deshacer (Ctrl+Z)": "Undo (Ctrl+Z)",
+  "Rehacer (Ctrl+Shift+Z)": "Redo (Ctrl+Shift+Z)",
   "Ajustar": "Fit",
   "Alejar": "Zoom out",
   "Cama": "Bed",
