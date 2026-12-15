@@ -46,9 +46,9 @@ const Form: React.FC<Props> = ({ handleClose }) => {
 
   const submit = async (data: FieldValues) => {
     const body = {
-      first_name: data.firstName,
-      last_name: data.lastName,
-      phone: data.phone
+      first_name: String(data.firstName || '').trim(),
+      last_name: String(data.lastName || '').trim(),
+      phone: String(data.phone || '').trim()
     };
     try {
       await updateCustomer(body as HttpTypes.StoreUpdateCustomer);
@@ -73,15 +73,18 @@ const Form: React.FC<Props> = ({ handleClose }) => {
             {...register('firstName')}
           />
           <LabeledInput
-            label="Apellidos"
+            label="Apellidos (opcional)"
             placeholder="Tus apellidos"
             error={errors.lastName as FieldError}
             data-testid="profile-details-form-last-name-input"
             {...register('lastName')}
           />
           <LabeledInput
-            label="Teléfono"
-            placeholder="Número de teléfono"
+            label="Teléfono / WhatsApp"
+            placeholder="10 dígitos"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
             error={errors.phone as FieldError}
             data-testid="profile-details-form-phone-input"
             {...register('phone')}

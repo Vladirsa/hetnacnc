@@ -14,7 +14,7 @@ export const OrderAddresses = async ({ singleOrder }: { singleOrder: any }) => {
       <div className="flex flex-col ">
         <h4 className="label-md text-primary"><TS>Dirección de envío</TS></h4>
         <p className="label-md text-secondary">
-          <TS>{`${singleOrder.shipping_address.first_name} ${singleOrder.shipping_address.last_name}`}</TS>
+          <TS>{[singleOrder.shipping_address.first_name, singleOrder.shipping_address.last_name].filter((x) => x && x !== "null").join(" ")}</TS>
         </p>
         <p className="label-md text-secondary">
           <TS>{`${singleOrder.shipping_address.address_1}, ${
@@ -40,7 +40,7 @@ export const OrderAddresses = async ({ singleOrder }: { singleOrder: any }) => {
         ) : (
           <>
             <p className="label-md text-secondary">
-              <TS>{`${singleOrder.billing_address.first_name} ${singleOrder.billing_address.last_name}`}</TS>
+              <TS>{[singleOrder.billing_address.first_name, singleOrder.billing_address.last_name].filter((x) => x && x !== "null").join(" ")}</TS>
             </p>
             <p className="label-md text-secondary">
               <TS>{`${singleOrder.billing_address.address_1}, ${

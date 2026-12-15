@@ -9,6 +9,14 @@ import { ProfileDetailsForm } from "../ProfileDetailsForm/ProfileDetailsForm"
 import { Divider, Heading } from "@medusajs/ui"
 import { PencilSquare } from "@medusajs/icons"
 
+// Algunos registros viejos guardaron "null" o "undefined" como texto
+const limpio = (v?: string | null) => {
+  const t = String(v ?? "").trim()
+  return t === "null" || t === "undefined" ? "" : t
+}
+const nombreVisible = (nombre?: string | null, apellidos?: string | null) =>
+  [limpio(nombre), limpio(apellidos)].filter(Boolean).join(" ")
+
 export const ProfileDetails = ({ user }: { user: HttpTypes.StoreCustomer }) => {
   const [showForm, setShowForm] = useState(false)
 
@@ -32,7 +40,7 @@ export const ProfileDetails = ({ user }: { user: HttpTypes.StoreCustomer }) => {
         <div className="p-4" data-testid="profile-name">
           <p className="label-md text-secondary" data-testid="profile-name-label"><T>Nombre</T></p>
           <p className="label-lg text-primary" data-testid="profile-name-value">
-            {`${user.first_name} ${user.last_name}`}
+            {nombreVisible(user.first_name, user.last_name) || <span className="text-secondary"><T>Sin nombre: toca Editar datos</T></span>}
           </p>
         </div>
         <Divider />
@@ -43,7 +51,7 @@ export const ProfileDetails = ({ user }: { user: HttpTypes.StoreCustomer }) => {
         <Divider />
         <div className="p-4" data-testid="profile-phone">
           <p className="label-md text-secondary" data-testid="profile-phone-label"><T>Teléfono</T></p>
-          <p className="label-lg text-primary" data-testid="profile-phone-value">{user.phone}</p>
+          <p className="label-lg text-primary" data-testid="profile-phone-value">{limpio(user.phone) || <span className="text-secondary"><T>Agrega tu teléfono para que los talleres te contacten</T></span>}</p>
         </div>
       </Card>
       {showForm && (
@@ -54,9 +62,9 @@ export const ProfileDetails = ({ user }: { user: HttpTypes.StoreCustomer }) => {
           <ProfileDetailsForm
             handleClose={() => setShowForm(false)}
             defaultValues={{
-              firstName: user.first_name || "",
-              lastName: user.last_name || "",
-              phone: user.phone || "",
+              firstName: limpio(user.first_name),
+              lastName: limpio(user.last_name),
+              phone: limpio(user.phone),
               email: user.email || "",
             }}
           />
