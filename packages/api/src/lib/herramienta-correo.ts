@@ -206,14 +206,14 @@ export function correoHerramientaHtml(d: PedidoHerramienta, precio: Pick<PrecioD
   const hola = d.nombre ? `Hola ${esc(d.nombre.split(" ")[0])},` : "Hola,"
   const piezas = d.precio && d.precio.cantidad > 1 ? ` (${d.precio.cantidad} piezas)` : ""
   return {
-    asunto: d.dxf ? `Tu archivo de ${nombre} — HETNA CNC` : `Tu diseño de ${nombre} — HETNA CNC`,
+    asunto: d.dxf ? `Tu archivo de ${nombre} — HETNA CNC` : `Cómo fabricar tu diseño de ${nombre} — HETNA CNC`,
     html: marco(
-      d.dxf ? "Aquí está tu archivo" : "Tu diseño te espera",
+      d.dxf ? "Aquí está tu archivo" : "¿Te lo fabricamos?",
       p(hola) +
         p(
           d.dxf
             ? `Te mandamos adjunto <b>${esc(d.archivo)}.dxf</b>, el diseño que hiciste en <b>${esc(nombre)}</b>. Ábrelo en tu programa de corte o en el CAM de HETNA.`
-            : `Te dejamos el enlace a <b>${esc(nombre)}</b> para que regreses cuando quieras y lo tengas a la mano para fabricarlo.`
+            : `Te dejamos el enlace a <b>${esc(nombre)}</b> para que regreses cuando quieras. Si ya descargaste tu archivo, guárdalo: lo vas a necesitar para fabricarlo.`
         ) +
         (precio
           ? p(`<b>¿Te lo cortamos?</b> Hacerlo en ${esc(d.precio?.material || "el material que elegiste")}${piezas} cuesta aprox. <b>${pesos(precio.minimo)} a ${pesos(precio.maximo)}</b> + IVA, con material. Talleres verificados te mandan su precio final y tú eliges.`)

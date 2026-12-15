@@ -9,6 +9,7 @@ import { EscanearPieza } from "@/components/hetna/disenar/EscanearPieza"
 import { Herramienta } from "@/components/hetna/estudio/Herramienta"
 import { JsonLd } from "@/components/hetna/JsonLd"
 import { ContarUsoHerramienta } from "@/components/hetna/estudio/ContarUsoHerramienta"
+import { CorreoTrasDescarga } from "@/components/hetna/estudio/CorreoTrasDescarga"
 import { PuertaCuenta } from "@/components/hetna/estudio/PuertaCuenta"
 import { PruebaIaSinCuenta } from "@/components/hetna/estudio/PruebaIaSinCuenta"
 import { textoCostoDescargaDesde, textoCostoModeloIa, textoCostoMuebleImagen } from "@/lib/hetna/precio-credito"
@@ -190,6 +191,7 @@ export default async function HerramientaDiseno({ params }: Props) {
         <JsonLd datos={datosHerramienta(h)} />
         {/* también se cuenta a quien la prueba sin cuenta (embudo de Resultados) */}
         <ContarUsoHerramienta herramienta={herramienta} />
+        <CorreoTrasDescarga herramienta={herramienta} />
         <VistaPreviaSinCuenta locale={locale} ruta={`/disenar/${herramienta}`} />
         {!CLARAS.has(herramienta) ? (
           <Herramienta slug={herramienta} />
@@ -233,6 +235,7 @@ export default async function HerramientaDiseno({ params }: Props) {
     <>
       {h && <JsonLd datos={datosHerramienta(h)} />}
       <ContarUsoHerramienta herramienta={herramienta} />
+      {h?.acceso === "gratis" && <CorreoTrasDescarga herramienta={herramienta} />}
       {HERRAMIENTAS_BETA.has(herramienta) && <div className="border-b border-[#2B3648] bg-[#0F1520] px-4 py-2"><AvisoBeta className="mx-auto max-w-6xl text-[#C9B8F0]" /></div>}
       {!CLARAS.has(herramienta) ? (
         <Herramienta slug={herramienta} />

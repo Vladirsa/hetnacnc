@@ -5,6 +5,7 @@ import { notFound } from "next/navigation"
 
 import { GeneradorModelos3D } from "@/components/hetna/generador/GeneradorModelos3D"
 import { ContarUsoHerramienta } from "@/components/hetna/estudio/ContarUsoHerramienta"
+import { CorreoTrasDescarga } from "@/components/hetna/estudio/CorreoTrasDescarga"
 import { JsonLd } from "@/components/hetna/JsonLd"
 import { VistaPreviaSinCuenta } from "@/components/hetna/estudio/VistaPreviaSinCuenta"
 import { retrieveCustomer } from "@/lib/data/customer"
@@ -76,6 +77,7 @@ export default async function PaginaModelo3D({ params }: Props) {
     <>
       <JsonLd datos={datos(m)} />
       <ContarUsoHerramienta herramienta="modelos-3d" />
+      <CorreoTrasDescarga herramienta="modelos-3d" servicio="Impresión 3D" />
       {!cliente && <VistaPreviaSinCuenta locale={locale} ruta={`/disenar/modelos-3d/${m.id}`} />}
       <div className="tema-estudio flex-1">
         <GeneradorModelos3D inicial={m.id} />
