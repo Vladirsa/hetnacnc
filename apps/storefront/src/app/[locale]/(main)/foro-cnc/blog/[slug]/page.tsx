@@ -1,4 +1,5 @@
 import { metaEnIdioma } from "@/i18n/servidor"
+import { TalleresPorCiudad, servicioDeSeccion } from "@/components/hetna/seo/TalleresPorCiudad"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 import { enlacesPorTema } from "@/lib/hetna/enlaces-tema"
@@ -144,6 +145,8 @@ export default async function ArticuloBlog({ params }: Props) {
               ))}
             </div>
           )}
+          {/* SEO dic 2026: ligas a las páginas por ciudad del servicio del artículo */}
+          <TalleresPorCiudad servicio={servicioDeSeccion(a.categoria)} max={10} />
           {relacionados.length > 0 && (
             <div className="flex flex-col gap-2.5">
               <span className="text-[12px] font-bold uppercase tracking-wide text-[#9A978C]"><TS>Sigue leyendo</TS></span>
