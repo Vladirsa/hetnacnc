@@ -254,7 +254,7 @@ export default function PerfilTallerPage() {
     lema: "", ciudad: "", estado: "", cp: "", ofrece: [], entrega: "", horario: "", anos: "", factura: "",
     imp_activo: false, imp_pais: "", imp_min: "", imp_max: "", paypal: "",
     servicios: [], materiales: [], otrosMateriales: "", capacidades: "", maquinas: [],
-    tarifas: {}, tipo_cuenta: "taller", marcas: "", oficios: [],
+    tarifas: {}, descuentos: [{ desde: "", pct: "" }, { desde: "", pct: "" }, { desde: "", pct: "" }], tipo_cuenta: "taller", marcas: "", oficios: [],
     // { clave: "precio desde" (texto libre, opcional) } de los acabados que hace
     acabados: {},
     tecnica: TECNICA_VACIA,
@@ -331,6 +331,13 @@ export default function PerfilTallerPage() {
             const a = a0 && Number(a0[1]) >= 50 && Number(a0[2]) >= 50 && !/\b(m|cm)\b/i.test(String(m.area)) ? a0 : null
             return { ...m, x: m.x ?? (a ? Math.round(Number(a[1])) : ""), y: m.y ?? (a ? Math.round(Number(a[2])) : ""), z: m.z ?? "" }
           }),
+          // Descuentos por volumen: son del taller; se guardan en cada tarifa y se leen de la primera que los tenga
+          descuentos: (() => {
+            const con = Object.values(p.tarifas || {}).find((t) => Array.isArray(t && t.descuentos) && t.descuentos.length)
+            const ds = con ? con.descuentos.slice(0, 3).map((d) => ({ desde: String(d.desde || ""), pct: String(d.pct || "") })) : []
+            while (ds.length < 3) ds.push({ desde: "", pct: "" })
+            return ds
+          })(),
           tarifas: Object.fromEntries(
             PROCESOS_TARIFA.map((k) => {
               const t = (p.tarifas && p.tarifas[k]) || {}
@@ -414,7 +421,17 @@ export default function PerfilTallerPage() {
           urgentes: !!t.urgentes, confidencialidad: !!t.confidencialidad,
         }
       })(),
-      tarifas: Object.fromEntries(
+      tarifas: ((tar) => {
+        // Escalones válidos: desde ≥ 2 piezas y 1–50 % menos, ordenados y sin repetir
+        const ds = []
+        for (const d of f.descuentos || []) {
+          const desde = Math.floor(Number(String(d.desde ?? "").replace(/[^\d.]/g, "")) || 0)
+          const pct = Number(String(d.pct ?? "").replace(/[^\d.]/g, "")) || 0
+          if (desde >= 2 && pct >= 1 && pct <= 50 && !ds.some((x) => x.desde === desde)) ds.push({ desde, pct })
+        }
+        ds.sort((a, b) => a.desde - b.desde)
+        return ds.length ? Object.fromEntries(Object.entries(tar).map(([k, v]) => [k, { ...v, descuentos: ds }])) : tar
+      })(Object.fromEntries(
         PROCESOS_TARIFA.flatMap((k) => {
           const t = f.tarifas[k] || TARIFA_VACIA
           const n = (v) => Math.max(0, Number(String(v).replace(/[^\d.]/g, "")) || 0)
@@ -429,7 +446,7 @@ export default function PerfilTallerPage() {
             return [[k, { m2: 0, minimo: v.minimo, ...Object.fromEntries(CAMPOS_3D.filter((c) => c !== "minimo" && v[c] > 0).map((c) => [c, v[c]])) }]]
           })
         )
-      ),
+      )),
     }
     try {
       const r = await fetch("/vendor/sellers/me", {
@@ -816,6 +833,26 @@ export default function PerfilTallerPage() {
         <p style={S.hint}>
           <T>Maquinado y torno: tiempo de máquina estimado por HETNA según el tamaño de la pieza × tu $/hora, por la cantidad, más la preparación; pon un $/hora que ya incluya tu material promedio. Impresión 3D: volumen de la pieza × $/cm³ (o gramos de PLA × $/g). Nunca menor al pedido mínimo.</T>
         </p>
+      </section>
+
+      <section style={S.card}>
+        <h2 style={S.h2}><T>Descuentos por volumen</T></h2>
+        <p style={S.hint}><T>Se aplican solos en el cotizador; el pedido mínimo sigue contando.</T></p>
+        {(f.descuentos || []).map((d, i) => {
+          const pon = (campo) => (e) => setF((x) => ({ ...x, descuentos: x.descuentos.map((y, j) => (j === i ? { ...y, [campo]: e.target.value } : y)) }))
+          const pct = Number(d.pct) || 0
+          const malo = String(d.pct).trim() !== "" && (pct < 1 || pct > 50)
+          return (
+            <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+              <span><T>Desde</T></span>
+              <input style={{ ...S.input, width: 110 }} inputMode="numeric" value={d.desde} onChange={pon("desde")} placeholder={traducir("Ej. 100")} />
+              <span><T>piezas →</T></span>
+              <input style={{ ...S.input, width: 80 }} inputMode="decimal" value={d.pct} onChange={pon("pct")} placeholder={traducir("Ej. 10")} />
+              <span><T>% menos</T></span>
+              {malo ? <span style={{ color: "#B42318", fontSize: 12 }}><T>Entre 1 y 50 %</T></span> : null}
+            </div>
+          )
+        })}
       </section>
 
       <section style={S.card}>

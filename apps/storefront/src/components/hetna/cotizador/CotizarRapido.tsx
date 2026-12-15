@@ -296,6 +296,7 @@ export function CotizarRapido({ talleres, necesidad, servicio, diseno }: { talle
                         <>
                           <span className="block text-[18px] font-extrabold text-[#142033]">{pesos(o.precio)}</span>
                           <span className="block text-[11px] text-[#6B675C]">{o.fuente === "taller" ? <T>tarifa del taller</T> : <T>referencia</T>}</span>
+                          {o.descuento ? <span className="block text-[11px] font-semibold text-[#1F7A3E]">-{o.descuento}% <T>por volumen</T></span> : null}
                         </>
                       ) : (
                         <span className="text-[13px] font-semibold text-[#6B675C]"><T>Te cotiza</T></span>

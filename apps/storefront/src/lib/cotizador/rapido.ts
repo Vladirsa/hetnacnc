@@ -10,7 +10,7 @@
 // También la revisión automática del archivo (tipo DFM) para el cliente.
 
 import type { GeoCad } from "./archivo-cad"
-import { esTarifa2D, estimar as estimarTarifa, estimarImpresion, estimarPorHora, type Tarifas } from "@/lib/hetna/estimado"
+import { descuentoPorCantidad, esTarifa2D, estimar as estimarTarifa, estimarImpresion, estimarPorHora, type Tarifas } from "@/lib/hetna/estimado"
 import { MAQUINADO, type MetalRef, metalDeNombre } from "./referencias-dueno"
 import { MATERIALES, materialesPara, type MaterialRef, type TipoMaquina } from "./estimador"
 
@@ -92,6 +92,8 @@ export type OpcionTaller = {
   precio: number | null
   fuente: "taller" | "referencia" | "sin_precio"
   proceso?: string
+  /** % de descuento por volumen que aplicó el taller (sólo si el precio no quedó en el mínimo) */
+  descuento?: number
   etiquetas: ("Económico" | "Más rápido" | "Mejor calificado")[]
 }
 
@@ -139,14 +141,17 @@ export function precioTaller(
   proceso?: string,
   metal?: MetalRef,
   material?: MaterialRapido,
-): { precio: number; proceso: string } | null {
+): { precio: number; proceso: string; descuento?: number } | null {
   if (!g) return null
   const entradas = Object.entries(t.tarifas || {}).filter(([k]) => (!proceso || k === proceso) && procesoPermitido(k, material, g))
   const met = metal ?? (material ? metalRapido(material) : undefined)
-  let mejor: { precio: number; proceso: string } | null = null
+  let mejor: { precio: number; proceso: string; descuento?: number } | null = null
   for (const [k, tar] of entradas) {
     const p = precioDeTarifa(k, tar, g, cantidad, met)
-    if (p > 0 && (!mejor || p < mejor.precio)) mejor = { precio: p, proceso: k }
+    if (p > 0 && (!mejor || p < mejor.precio)) {
+      const d = p > tar.minimo ? descuentoPorCantidad(tar, cantidad) : 0
+      mejor = { precio: p, proceso: k, ...(d > 0 ? { descuento: d } : {}) }
+    }
   }
   return mejor
 }
@@ -165,7 +170,8 @@ export function opcionesTalleres(
 ): OpcionTaller[] {
   const ops: OpcionTaller[] = talleres.map((t) => {
     const propio = precioTaller(t, g, cantidad, proceso, undefined, material)
-    if (propio) return { taller: t, precio: propio.precio, fuente: "taller", proceso: propio.proceso, etiquetas: [] }
+    if (propio)
+      return { taller: t, precio: propio.precio, fuente: "taller", proceso: propio.proceso, ...(propio.descuento ? { descuento: propio.descuento } : {}), etiquetas: [] }
     if (referencia && referencia > 0) return { taller: t, precio: referencia, fuente: "referencia", etiquetas: [] }
     return { taller: t, precio: null, fuente: "sin_precio", etiquetas: [] }
   })
