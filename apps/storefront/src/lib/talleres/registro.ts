@@ -17,7 +17,11 @@ export type RegistroTallerInput = {
   whatsapp: string
   ciudad?: string
   estado_mx?: string
+  /** taller | proveedor | ambos */
+  tipo_cuenta?: string
   servicios: string[]
+  /** Lo que vende un proveedor */
+  vende?: string[]
   materiales: string[]
   maquinas?: string
   capacidad?: string

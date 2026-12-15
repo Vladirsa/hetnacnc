@@ -38,6 +38,14 @@ const ESTADOS = [
   "Querétaro", "Quintana Roo", "San Luis Potosí", "Sinaloa", "Sonora", "Tabasco", "Tamaulipas",
   "Tlaxcala", "Veracruz", "Yucatán", "Zacatecas",
 ]
+// ¿Qué eres? Es el mismo "Tipo de cuenta" del perfil en el panel de talleres
+const TIPOS = [
+  { v: "taller", icono: "🏭", t: "Taller", d: "Fabrico piezas" },
+  { v: "proveedor", icono: "📦", t: "Proveedor", d: "Vendo material o productos" },
+  { v: "ambos", icono: "🏭📦", t: "Ambos", d: "Fabrico y vendo" },
+] as const
+type Tipo = (typeof TIPOS)[number]["v"]
+const VENDE = ["Materiales (lámina, MDF, acrílico…)", "Herramientas y fresas", "Máquinas", "Refacciones", "Insumos y consumibles", "Software", "Productos terminados"]
 const FOTOS_MAX = 8
 const EXT_FOTO = [".jpg", ".jpeg", ".png", ".webp", ".heic"]
 
@@ -89,6 +97,8 @@ export default function FormRegistroTaller() {
   const tr = useT()
   const [servicios, setServicios] = useState<string[]>([])
   const [materiales, setMateriales] = useState<string[]>([])
+  const [tipo, setTipo] = useState<Tipo>("taller")
+  const [vende, setVende] = useState<string[]>([])
   const [fotos, setFotos] = useState<Foto[]>([])
   const [estado, setEstado] = useState<"listo" | "enviando" | "ok" | "error">("listo")
   const [mensaje, setMensaje] = useState("")
@@ -100,11 +110,15 @@ export default function FormRegistroTaller() {
   // Lo escrito no se pierde al ir a otra parte de la página o a otra página y
   // volver con «Atrás» (ronda 3, Jorge). Las fotos no se guardan.
   const formRef = useRef<HTMLFormElement>(null)
-  const elegidos = useMemo(() => ({ servicios, materiales }), [servicios, materiales])
+  const elegidos = useMemo(() => ({ servicios, materiales, tipo, vende }), [servicios, materiales, tipo, vende])
   const guardadoElegidos = useFormularioGuardado("registro-taller", elegidos, (g) => {
     setServicios(g.servicios)
     setMateriales(g.materiales)
+    if (TIPOS.some((x) => x.v === g.tipo)) setTipo(g.tipo)
+    if (Array.isArray(g.vende)) setVende(g.vende)
   })
+  const fabrica = tipo !== "proveedor"
+  const vendeProductos = tipo !== "taller"
   const guardadoDom = useFormularioDomGuardado("registro-taller", formRef)
 
   const elegirFotos = (lista: FileList | null) => {
@@ -133,9 +147,14 @@ export default function FormRegistroTaller() {
       setMensaje("Espera a que terminen de subir tus fotos.")
       return
     }
-    if (!servicios.length) {
+    if (fabrica && !servicios.length) {
       setEstado("error")
-      setMensaje("Toca al menos un servicio en «¿Qué haces?»: así te llegan las solicitudes de tu proceso.")
+      setMensaje("Toca al menos un servicio en «¿Qué fabricas?»: así te llegan las solicitudes de tu proceso.")
+      return
+    }
+    if (vendeProductos && !vende.length) {
+      setEstado("error")
+      setMensaje("Toca al menos una opción en «¿Qué vendes?».")
       return
     }
     const fd = new FormData(e.currentTarget)
@@ -160,7 +179,9 @@ export default function FormRegistroTaller() {
       whatsapp: v("whatsapp"),
       ciudad: v("ciudad"),
       estado_mx: v("estado_mx"),
-      servicios,
+      tipo_cuenta: tipo,
+      servicios: fabrica ? servicios : [],
+      vende: vendeProductos ? vende : [],
       materiales,
       maquinas: v("maquinas"),
       capacidad: v("capacidad"),
@@ -174,7 +195,7 @@ export default function FormRegistroTaller() {
     if (r.ok) {
       guardadoElegidos.borrar()
       guardadoDom.borrar()
-      if (rastreo) trackRegistroTaller(eventoId, servicios)
+      if (rastreo) trackRegistroTaller(eventoId, fabrica ? servicios : vende)
       setPanel(r.panel)
       setCuenta(r.cuenta)
       setCorreo(v("email").toLowerCase())
@@ -191,7 +212,7 @@ export default function FormRegistroTaller() {
       <div className="rounded-2xl border border-[#E7E4DC] bg-white p-8 text-center">
         <p className="text-2xl">✓</p>
         <h3 className="mt-2 text-xl font-extrabold text-[#142033]">
-          <T>{cuenta === "creada" ? "¡Listo, tu taller ya tiene cuenta!" : cuenta === "existente" ? "¡Recibimos tus datos!" : "¡Recibimos tu registro!"}</T>
+          <T>{cuenta === "creada" ? (tipo === "proveedor" ? "¡Listo, tu negocio ya tiene cuenta!" : "¡Listo, tu taller ya tiene cuenta!") : cuenta === "existente" ? "¡Recibimos tus datos!" : "¡Recibimos tu registro!"}</T>
         </h3>
         {cuenta === "creada" && (
           <div className="mx-auto mt-3 max-w-md text-left text-[#40403A]">
@@ -229,14 +250,48 @@ export default function FormRegistroTaller() {
   return (
     <form ref={formRef} onSubmit={enviar} className="grid gap-5 rounded-2xl border border-[#E7E4DC] bg-white p-5 sm:p-7">
       <div>
-        <label className={ETIQUETA} htmlFor="nombre_taller"><T>Nombre del taller *</T></label>
-        <input id="nombre_taller" name="nombre_taller" required maxLength={120} className={CAMPO} placeholder="Ej. Cortes Láser del Bajío" />
+        <p className={ETIQUETA}><T>¿Qué eres? *</T></p>
+        <div className="grid grid-cols-3 gap-2" role="radiogroup">
+          {TIPOS.map((x) => {
+            const activo = tipo === x.v
+            return (
+              <button
+                key={x.v}
+                type="button"
+                role="radio"
+                aria-checked={activo}
+                onClick={() => setTipo(x.v)}
+                className={`flex min-h-[76px] flex-col items-center justify-center rounded-xl border px-1 py-2 text-center transition ${
+                  activo ? "border-[#C2560A] bg-[#FDEEE1]" : "border-[#E7E4DC] bg-white hover:border-[#C2560A]"
+                }`}
+              >
+                <span className="text-lg leading-none">{x.icono}</span>
+                <span className={`mt-1 text-sm font-bold ${activo ? "text-[#B34D07]" : "text-[#142033]"}`}><T>{x.t}</T></span>
+                <span className="text-[11px] leading-tight text-[#6B675C]"><T>{x.d}</T></span>
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       <div>
-        <p className={ETIQUETA}><T>¿Qué haces? *</T> <span className="font-normal text-[#6B675C]"><T>(toca uno o varios)</T></span></p>
-        <Chips opciones={SERVICIOS} elegidas={servicios} alCambiar={setServicios} principales={SERVICIOS_PRINCIPALES} />
+        <label className={ETIQUETA} htmlFor="nombre_taller"><T>{tipo === "proveedor" ? "Nombre de tu negocio *" : "Nombre del taller *"}</T></label>
+        <input id="nombre_taller" name="nombre_taller" required maxLength={120} className={CAMPO} placeholder={tipo === "proveedor" ? "Ej. Aceros y Maderas del Norte" : "Ej. Cortes Láser del Bajío"} />
       </div>
+
+      {fabrica && (
+        <div>
+          <p className={ETIQUETA}><T>¿Qué fabricas? *</T> <span className="font-normal text-[#6B675C]"><T>(toca uno o varios)</T></span></p>
+          <Chips opciones={SERVICIOS} elegidas={servicios} alCambiar={setServicios} principales={SERVICIOS_PRINCIPALES} />
+        </div>
+      )}
+
+      {vendeProductos && (
+        <div>
+          <p className={ETIQUETA}><T>¿Qué vendes? *</T> <span className="font-normal text-[#6B675C]"><T>(toca uno o varios)</T></span></p>
+          <Chips opciones={VENDE} elegidas={vende} alCambiar={setVende} />
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>

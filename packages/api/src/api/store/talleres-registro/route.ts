@@ -17,7 +17,7 @@ import { getSignedDownloadUrls } from "../../../lib/backblaze"
 import { VENDOR_URL, boton, esClaveDeTaller, esc, fila, marco, nuevoId } from "../../../lib/licitacion"
 import { sendEmail } from "../../../lib/resend"
 import { ipCliente } from "../../../lib/ip-cliente"
-import { CLAVE_MIN, claveValida, crearCuentaTaller, type ResultadoCuenta } from "../../../lib/cuenta-taller"
+import { CLAVE_MIN, claveValida, crearCuentaTaller, tipoCuenta, type ResultadoCuenta } from "../../../lib/cuenta-taller"
 
 export const T_PROSPECTO = "hetna_taller_prospecto"
 
@@ -114,7 +114,9 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
     whatsapp,
     ciudad: corto(b.ciudad, 120),
     estado_mx: corto(b.estado_mx, 60),
+    tipo_cuenta: tipoCuenta(b.tipo_cuenta),
     servicios: lista(b.servicios, 15),
+    vende: lista(b.vende, 10),
     materiales: lista(b.materiales, 20),
     maquinas: corto(b.maquinas, 1500),
     capacidad: corto(b.capacidad, 120),
@@ -184,6 +186,8 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
         `${nombreTaller} quiere unirse a la red`,
         `<table style="border-collapse:collapse;font-size:14px">` +
           fila("Cuenta del panel", { creada: "Creada (falta que confirme su correo)", existente: "Ya tenía cuenta", pendiente: "No se creó: debe crearla en /seller" }[cuenta.estado as string] || "") +
+          fila("Tipo", { taller: "Taller (fabrica)", proveedor: "Proveedor (vende productos)", ambos: "Taller y proveedor" }[datos.tipo_cuenta]) +
+          fila("Vende", datos.vende.join(", ")) +
           fila("Contacto", datos.contacto) +
           fila("Correo", email) +
           fila("WhatsApp", whatsapp) +
