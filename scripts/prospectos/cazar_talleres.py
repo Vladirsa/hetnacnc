@@ -36,6 +36,7 @@ import argparse
 import json
 import math
 import os
+import re
 import sys
 import time
 import urllib.request
@@ -171,6 +172,40 @@ def tanda_de_hoy(n: int, probar: bool = False) -> list[tuple[str, str]]:
     return hoy
 
 
+FRASE_CONDICIONES = "Registrarse y recibir solicitudes es gratis; sólo paga una comisión baja si gana el trabajo."
+PREGUNTA_TALLER = "¿Le interesa recibir solicitudes de clientes de su zona?"
+MAX_PALABRAS = 90
+# Condiciones que el modelo a veces inventa o revuelve: cifras, porcentajes, plazos o "sin costo".
+_CONDICION_MAL = re.compile(r"%|\bpor ?ciento\b|\bsin (costo|comisi[oó]n|cargo)\b|\bprimer[oa]s? (\w+ )?mes(es)?\b|\bcuotas?\b|\bmensualidad", re.I)
+# Fin de frase: signo seguido de espacio y mayúscula o ¿/¡. Así no se parten "1.5 %" ni "S.A. de C.V.".
+_FIN_DE_FRASE = re.compile(r"(?<=[.?!])\s+(?=[¿¡\"“A-ZÁÉÍÓÚÑ])")
+
+
+def _palabras(frases: list[str]) -> int:
+    return sum(len(f.split()) for f in frases)
+
+
+def condiciones_fijas(mensaje: str) -> str:
+    """Quita del mensaje a un taller las frases con condiciones mal dichas y pone la frase fija."""
+    frases = [f for f in _FIN_DE_FRASE.split(mensaje.strip()) if f]
+    if not any(_CONDICION_MAL.search(f) for f in frases):
+        return " ".join(mensaje.split()[:MAX_PALABRAS])
+    quedan = [f for f in frases if not _CONDICION_MAL.search(f) and "comisión baja si gana" not in f.lower()]
+    google = [f for f in quedan if "google" in f.lower()]
+    resto = [f for f in quedan if f not in google]
+    pregunta = []
+    if resto and resto[-1].endswith("?"):  # la frase va antes de la pregunta de cierre
+        pregunta, resto = [resto[-1]], resto[:-1]
+    elif not any("?" in f for f in google):
+        pregunta = [PREGUNTA_TALLER]
+    fijo = [FRASE_CONDICIONES] + pregunta + google
+    while len(resto) > 1 and _palabras(resto + fijo) > MAX_PALABRAS:
+        resto.pop()  # se recorta lo de en medio; el saludo, la frase fija y el cierre se quedan
+    cupo = max(MAX_PALABRAS - _palabras(fijo), 0)
+    inicio = " ".join(" ".join(resto).split()[:cupo])
+    return " ".join([inicio] + fijo) if inicio else " ".join(fijo)
+
+
 def procesar(d: object, r: dict, url: str, texto: str, senal: str, consulta: str, ya: set[str]) -> dict | None:
     if not isinstance(d, dict):
         return None
@@ -182,7 +217,9 @@ def procesar(d: object, r: dict, url: str, texto: str, senal: str, consulta: str
         return None
     for k in ("taller", "senal", "servicios", "ciudad", "estado", "pais", "web", "email", "fecha", "prueba", "por_que_ahora", "cuidado"):
         d[k] = txt(d.get(k))
-    d["mensaje"] = " ".join(txt(d.get("mensaje"), 1500).split()[:90])
+    d["mensaje"] = txt(d.get("mensaje"), 1500)
+    # Al taller se le corrigen las condiciones antes de recortar, para no pasar de 90 palabras.
+    d["mensaje"] = condiciones_fijas(d["mensaje"]) if tipo == "taller" else " ".join(d["mensaje"].split()[:MAX_PALABRAS])
     if d["senal"] not in SENALES:
         d["senal"] = senal
     if not d["web"].lower().startswith(("http://", "https://")):
