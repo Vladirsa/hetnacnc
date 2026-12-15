@@ -26,6 +26,7 @@ import {
 } from "@/components/hetna/estudio3d/Controles"
 import { mandarACotizador, mandarAFabricar } from "@/lib/generador/aCotizador"
 import { SimulacionPropia, useFabricacion, VistaZonas } from "@/components/hetna/estudio/FabricacionPropia"
+import { BarraDeshacer, VistaMedir } from "@/components/hetna/estudio/VistaMedir"
 import { dibujoDXF, dibujoSVG } from "@/lib/generador/vectores"
 import {
   Imagen,
@@ -85,7 +86,7 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
   const [suave, setSuave] = useState(true)
   const [ruido, setRuido] = useState(false)
   const [ancho, setAncho] = useState("200")
-  const [vista, setVista] = useState<"comparar" | "vector" | "original" | "sim">("comparar")
+  const [vista, setVista] = useState<"comparar" | "vector" | "original" | "medir" | "sim">("comparar")
   const [res, setRes] = useState<Vector | null>(null)
   const [procesando, setProcesando] = useState(false)
   const [aviso, setAviso] = useState("")
@@ -345,12 +346,13 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
       {/* Zona principal */}
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F2937] bg-[#0F151E] px-3 py-2.5">
-          <div className="flex min-w-0 max-w-full gap-0.5 overflow-x-auto lg:gap-1">
+          <div className="flex min-w-0 max-w-full gap-0.5 overflow-x-auto lg:gap-1" data-sin-deshacer>
             {(
               [
                 ["comparar", "Comparar"],
                 ["vector", "Vector"],
                 ["original", "Original"],
+                ...(dibujo ? ([["medir", "Medir"]] as const) : []),
                 ...(dibujo ? ([["sim", "Simulación"]] as const) : []),
               ] as const
             ).map(([id, t]) => (
@@ -367,6 +369,7 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
               </button>
             ))}
           </div>
+          <BarraDeshacer className="ml-auto" />
           <span className="text-[12.5px] text-[#8A97AB]" aria-live="polite">
             <T>{procesando ? "Vectorizando…" : res ? `${cuenta.contornos} contornos · ${cuenta.nodos} nodos · ${res.capas.length} ${res.capas.length === 1 ? "color" : "colores"}` : ""}</T>
           </span>
@@ -395,14 +398,16 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
             </div>
           ) : (
             <>
-              {vista === "sim" && dibujo ? (
+              {vista === "medir" && dibujo ? (
+                <VistaMedir dibujo={dibujo} />
+              ) : vista === "sim" && dibujo ? (
                 <div className="overflow-hidden rounded-[12px] border border-[#1F2937] bg-[#0B0F15]">
                   <SimulacionPropia dibujo={dibujo} material="MDF de 3 mm" />
                 </div>
               ) : (
                 <div className={`flex min-h-0 flex-1 gap-4 ${vista === "comparar" ? "flex-col md:flex-row" : "flex-col"}`}>
                   {(vista === "comparar" || vista === "original") && hoja(originalDibujo, "Original")}
-                  {(vista === "comparar" || vista === "vector" || vista === "sim") &&
+                  {(vista === "comparar" || vista === "vector" || vista === "medir" || vista === "sim") &&
                     hoja(fab.verZonas && fab.revision && dibujo ? <VistaZonas dibujo={dibujo} revision={fab.revision} /> : vectorDibujo, fab.verZonas ? "Zonas por revisar" : "Vector")}
                 </div>
               )}

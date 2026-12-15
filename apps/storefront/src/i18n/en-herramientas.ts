@@ -238,6 +238,7 @@ export const EN_HERRAMIENTAS: Record<string, string> = {
   "Medir": "Measure",
   "Rejilla": "Grid",
   "Historial": "History",
+  "Vista para medir": "Measuring view",
   "Toca dos puntos del dibujo": "Tap two points on the drawing",
   "Toca el segundo punto": "Tap the second point",
   "Deshacer (Ctrl+Z)": "Undo (Ctrl+Z)",
