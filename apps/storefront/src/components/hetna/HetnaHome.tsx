@@ -295,6 +295,18 @@ export const HetnaHome = async ({ locale }: { locale: string }) => {
       ],
     },
     {
+      etiqueta: "Muebles a tu medida",
+      titulo: "Diseña tu cocina o clóset y mándalo a cortar en CNC",
+      texto:
+        "Arma gabinetes, roperos y libreros por módulos. Saca el despiece, las hojas y el DXF, y cotízalo con talleres cerca. Diseñar y cotizar es gratis.",
+      foto: fotoHero("hero-muebles.jpg") ?? fotoHero("hetna-hero.jpg"),
+      alt: "Mueble de melamina diseñado por módulos",
+      botones: [
+        { texto: "Diseñar mueble", href: "/cam/muebles" },
+        { texto: "Cotizar con talleres", href: "/cotizar" },
+      ],
+    },
+    {
       etiqueta: "Corte y grabado láser",
       titulo: "Corte láser en madera, MDF y acrílico",
       texto:
