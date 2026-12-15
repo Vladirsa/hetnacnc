@@ -41,8 +41,6 @@ const EXT_FOTO = [".jpg", ".jpeg", ".png", ".webp", ".heic"]
 const CAMPO =
   "h-11 w-full rounded-xl border border-[#E7E4DC] bg-white px-3 text-sm text-[#142033] outline-none focus:border-[#C2560A]"
 const ETIQUETA = "mb-1 block text-[13px] font-semibold text-[#142033]"
-const PASO = "flex items-center gap-2 text-[15px] font-extrabold text-[#142033]"
-const NUM = "grid h-6 w-6 place-items-center rounded-full bg-[#142033] text-[12px] font-bold text-white"
 
 type Foto = { id: string; nombre: string; avance: number; subida?: ArchivoGuardado; error?: string }
 
@@ -119,7 +117,7 @@ export default function FormRegistroTaller() {
     }
     if (!servicios.length) {
       setEstado("error")
-      setMensaje("Elige al menos un servicio que ofreces: así te llegan las solicitudes de tu proceso.")
+      setMensaje("Toca al menos un servicio en «¿Qué haces?»: así te llegan las solicitudes de tu proceso.")
       return
     }
     const fd = new FormData(e.currentTarget)
@@ -182,163 +180,154 @@ export default function FormRegistroTaller() {
     )
   }
 
+  // Registro rápido (dic 2026): a la vista sólo lo indispensable (nombre del
+  // taller, servicios, WhatsApp y correo). Lo demás va en «Más datos» y es
+  // opcional: también se puede completar después en el panel del taller.
   return (
-    <form ref={formRef} onSubmit={enviar} className="grid gap-7 rounded-2xl border border-[#E7E4DC] bg-white p-5 sm:p-7">
-      <fieldset className="grid gap-3">
-        <legend className={PASO}>
-          <span className={NUM}>1</span> <T>Tu taller</T>
-        </legend>
-        <div className="mt-3 grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className={ETIQUETA} htmlFor="nombre_taller"><T>Nombre del taller *</T></label>
-            <input id="nombre_taller" name="nombre_taller" required maxLength={120} className={CAMPO} />
-          </div>
-          <div>
-            <label className={ETIQUETA} htmlFor="contacto"><T>Tu nombre</T></label>
-            <input id="contacto" name="contacto" maxLength={120} className={CAMPO} autoComplete="name" />
-          </div>
-          <div>
-            <label className={ETIQUETA} htmlFor="ciudad"><T>Ciudad</T></label>
-            <input id="ciudad" name="ciudad" className={CAMPO} autoComplete="address-level2" />
-          </div>
-          <div>
-            <label className={ETIQUETA} htmlFor="estado_mx"><T>Estado</T></label>
-            <select id="estado_mx" name="estado_mx" className={CAMPO} defaultValue="">
-              <option value="">{tr("Selecciona")}</option>
-              {ESTADOS.map((x) => (
-                <option key={x} value={x}>{x}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </fieldset>
+    <form ref={formRef} onSubmit={enviar} className="grid gap-5 rounded-2xl border border-[#E7E4DC] bg-white p-5 sm:p-7">
+      <div>
+        <label className={ETIQUETA} htmlFor="nombre_taller"><T>Nombre del taller *</T></label>
+        <input id="nombre_taller" name="nombre_taller" required maxLength={120} className={CAMPO} placeholder="Ej. Cortes Láser del Bajío" />
+      </div>
 
-      <fieldset className="grid gap-3">
-        <legend className={PASO}>
-          <span className={NUM}>2</span> <T>Qué haces</T>
-        </legend>
-        <div className="mt-3">
-          <p className={ETIQUETA}><T>Servicios que ofreces *</T></p>
-          <Chips opciones={SERVICIOS} elegidas={servicios} alCambiar={setServicios} />
+      <div>
+        <p className={ETIQUETA}><T>¿Qué haces? *</T> <span className="font-normal text-[#6B675C]"><T>(toca uno o varios)</T></span></p>
+        <Chips opciones={SERVICIOS} elegidas={servicios} alCambiar={setServicios} />
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label className={ETIQUETA} htmlFor="whatsapp"><T>WhatsApp *</T></label>
+          <input id="whatsapp" name="whatsapp" type="tel" inputMode="tel" required className={CAMPO} autoComplete="tel" placeholder="10 dígitos" />
         </div>
         <div>
-          <p className={ETIQUETA}><T>Materiales que trabajas</T></p>
-          <Chips opciones={MATERIALES} elegidas={materiales} alCambiar={setMateriales} />
-          <p className="mt-1 text-xs text-[#6B675C]"><T>Te avisamos primero de las solicitudes de los materiales que marques.</T></p>
+          <label className={ETIQUETA} htmlFor="email"><T>Correo *</T></label>
+          <input id="email" name="email" type="email" inputMode="email" required className={CAMPO} autoComplete="email" placeholder="tucorreo@ejemplo.com" />
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+      </div>
+
+      <details className="group rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] open:bg-white">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-bold text-[#142033]">
+          <span>
+            <T>Agregar más datos (opcional)</T>
+            <span className="block text-xs font-normal text-[#6B675C]"><T>Ciudad, materiales, máquinas y fotos: con esto te llegan más trabajos. También puedes llenarlo después.</T></span>
+          </span>
+          <span className="text-lg text-[#C2560A] transition group-open:rotate-45">+</span>
+        </summary>
+        <div className="grid gap-5 border-t border-[#E7E4DC] px-4 pb-4 pt-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className={ETIQUETA} htmlFor="contacto"><T>Tu nombre</T></label>
+              <input id="contacto" name="contacto" maxLength={120} className={CAMPO} autoComplete="name" />
+            </div>
+            <div>
+              <label className={ETIQUETA} htmlFor="ciudad"><T>Ciudad</T></label>
+              <input id="ciudad" name="ciudad" className={CAMPO} autoComplete="address-level2" />
+            </div>
+            <div>
+              <label className={ETIQUETA} htmlFor="estado_mx"><T>Estado</T></label>
+              <select id="estado_mx" name="estado_mx" className={CAMPO} defaultValue="">
+                <option value="">{tr("Selecciona")}</option>
+                {ESTADOS.map((x) => (
+                  <option key={x} value={x}>{x}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={ETIQUETA} htmlFor="capacidad"><T>¿Cuánto puedes producir?</T></label>
+              <select id="capacidad" name="capacidad" className={CAMPO} defaultValue="">
+                <option value="">{tr("Selecciona")}</option>
+                {CAPACIDAD.map((c) => (
+                  <option key={c} value={c}>{tr(c)}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div>
+            <p className={ETIQUETA}><T>Materiales que trabajas</T></p>
+            <Chips opciones={MATERIALES} elegidas={materiales} alCambiar={setMateriales} />
+            <p className="mt-1 text-xs text-[#6B675C]"><T>Te avisamos primero de las solicitudes de los materiales que marques.</T></p>
+          </div>
           <div>
             <label className={ETIQUETA} htmlFor="maquinas"><T>Máquinas</T></label>
             <textarea
               id="maquinas"
               name="maquinas"
-              rows={3}
+              rows={2}
               maxLength={1500}
-              placeholder="Ej. Router 122 × 244 cm, láser CO2 100 W 130 × 90, plasma 150 × 300"
+              placeholder="Ej. Router 122 × 244 cm, láser CO2 100 W 130 × 90"
               className="w-full rounded-xl border border-[#E7E4DC] bg-white p-3 text-sm text-[#142033] outline-none focus:border-[#C2560A]"
             />
           </div>
-          <div>
-            <label className={ETIQUETA} htmlFor="capacidad"><T>¿Cuánto puedes producir?</T></label>
-            <select id="capacidad" name="capacidad" className={CAMPO} defaultValue="">
-              <option value="">{tr("Selecciona")}</option>
-              {CAPACIDAD.map((c) => (
-                <option key={c} value={c}>{tr(c)}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </fieldset>
-
-      <fieldset className="grid gap-3">
-        <legend className={PASO}>
-          <span className={NUM}>3</span> <T>Tu trabajo</T>
-        </legend>
-        <div className="mt-3 grid gap-2">
-          <label
-            htmlFor="fotos"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault()
-              elegirFotos(e.dataTransfer.files)
-            }}
-            className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[#D9D5CA] bg-[#FFFFFF] px-4 py-5 text-center hover:border-[#C2560A]"
-          >
-            <span className="text-sm font-bold text-[#142033]"><T>Sube fotos de trabajos que has hecho</T></span>
-            <span className="text-xs text-[#6B675C]"><T>Hasta</T> {FOTOS_MAX} <T>fotos · las piezas reales convencen más que cualquier texto</T></span>
-            <span className="mt-2 rounded-lg bg-[#142033] px-4 py-2 text-xs font-semibold text-white"><T>Elegir fotos</T></span>
-          </label>
-          <input
-            ref={entrada}
-            id="fotos"
-            type="file"
-            multiple
-            accept={EXT_FOTO.join(",")}
-            className="sr-only"
-            onChange={(e) => elegirFotos(e.target.files)}
-          />
-          {fotos.length > 0 && (
-            <ul className="grid gap-2 sm:grid-cols-2">
-              {fotos.map((f) => (
-                <li key={f.id} className="flex items-center gap-3 rounded-xl border border-[#E7E4DC] px-3 py-2 text-sm">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold text-[#142033]"><T>{f.nombre}</T></span>
-                    {f.error ? (
-                      <span className="block text-xs text-[#B3261E]"><T>{f.error}</T></span>
-                    ) : f.subida ? (
-                      <span className="block text-xs text-[#2E7D32]"><T>Lista</T></span>
-                    ) : (
-                      <span className="mt-1 block h-1.5 overflow-hidden rounded bg-[#FFFFFF]">
-                        <span className="block h-full bg-[#C2560A] transition-all" style={{ width: `${f.avance}%` }} />
-                      </span>
-                    )}
-                  </span>
-                  <button type="button" onClick={() => setFotos((xs) => xs.filter((x) => x.id !== f.id))} className="text-xs font-semibold text-[#6B675C] hover:text-[#B3261E]">
-                    <T>Quitar</T>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <div>
-          <label className={ETIQUETA} htmlFor="portafolio"><T>¿Tienes Facebook, Instagram o página? Pega la liga (opcional)</T></label>
-          <input id="portafolio" name="portafolio" className={CAMPO} placeholder="facebook.com/mitaller" />
-        </div>
-      </fieldset>
-
-      <fieldset className="grid gap-3">
-        <legend className={PASO}>
-          <span className={NUM}>4</span> <T>Contacto</T>
-        </legend>
-        <div className="mt-3 grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className={ETIQUETA} htmlFor="whatsapp"><T>WhatsApp *</T></label>
-            <input id="whatsapp" name="whatsapp" type="tel" required className={CAMPO} autoComplete="tel" placeholder="10 dígitos" />
+          <div className="grid gap-2">
+            <label
+              htmlFor="fotos"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault()
+                elegirFotos(e.dataTransfer.files)
+              }}
+              className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[#D9D5CA] bg-white px-4 py-4 text-center hover:border-[#C2560A]"
+            >
+              <span className="text-sm font-bold text-[#142033]"><T>Fotos de trabajos que has hecho</T></span>
+              <span className="text-xs text-[#6B675C]"><T>Hasta</T> {FOTOS_MAX} <T>fotos · las piezas reales convencen más que cualquier texto</T></span>
+              <span className="mt-2 rounded-lg bg-[#142033] px-4 py-2 text-xs font-semibold text-white"><T>Elegir fotos</T></span>
+            </label>
+            <input
+              ref={entrada}
+              id="fotos"
+              type="file"
+              multiple
+              accept={EXT_FOTO.join(",")}
+              className="sr-only"
+              onChange={(e) => elegirFotos(e.target.files)}
+            />
+            {fotos.length > 0 && (
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {fotos.map((f) => (
+                  <li key={f.id} className="flex items-center gap-3 rounded-xl border border-[#E7E4DC] px-3 py-2 text-sm">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold text-[#142033]"><T>{f.nombre}</T></span>
+                      {f.error ? (
+                        <span className="block text-xs text-[#B3261E]"><T>{f.error}</T></span>
+                      ) : f.subida ? (
+                        <span className="block text-xs text-[#2E7D32]"><T>Lista</T></span>
+                      ) : (
+                        <span className="mt-1 block h-1.5 overflow-hidden rounded bg-[#FFFFFF]">
+                          <span className="block h-full bg-[#C2560A] transition-all" style={{ width: `${f.avance}%` }} />
+                        </span>
+                      )}
+                    </span>
+                    <button type="button" onClick={() => setFotos((xs) => xs.filter((x) => x.id !== f.id))} className="text-xs font-semibold text-[#6B675C] hover:text-[#B3261E]">
+                      <T>Quitar</T>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           <div>
-            <label className={ETIQUETA} htmlFor="email"><T>Correo *</T></label>
-            <input id="email" name="email" type="email" required className={CAMPO} autoComplete="email" />
-            <span className="mt-1 block text-xs text-[#6B675C]"><T>Al terminar te mandamos un correo y luego creas tu acceso al panel de talleres con este mismo correo (ahí pones tu contraseña).</T></span>
+            <label className={ETIQUETA} htmlFor="portafolio"><T>Facebook, Instagram o página</T></label>
+            <input id="portafolio" name="portafolio" className={CAMPO} placeholder="facebook.com/mitaller" />
           </div>
-          <div className="sm:col-span-2">
-            <label className={ETIQUETA} htmlFor="comentarios"><T>Algo más que debamos saber (opcional)</T></label>
+          <div>
+            <label className={ETIQUETA} htmlFor="comentarios"><T>Algo más que debamos saber</T></label>
             <textarea
               id="comentarios"
               name="comentarios"
               rows={2}
               maxLength={1500}
-              placeholder="Ej. Hacemos entregas en Guadalajara y zona metropolitana; tenemos pintura electrostática"
+              placeholder="Ej. Hacemos entregas en Guadalajara y zona metropolitana"
               className="w-full rounded-xl border border-[#E7E4DC] bg-white p-3 text-sm text-[#142033] outline-none focus:border-[#C2560A]"
             />
           </div>
-          <input type="text" name="sitio_web" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
         </div>
-      </fieldset>
+      </details>
+      <input type="text" name="sitio_web" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
 
       {/* Ronda 17: el registro no pedía aceptar los términos para vendedores */}
       <label className="flex items-start gap-2 text-sm text-[#142033]">
-        <input type="checkbox" name="acepta_terminos" required className="mt-1 h-5 w-5 shrink-0 accent-[#C2560A]" />
+        <input type="checkbox" name="acepta_terminos" required className="mt-0.5 h-5 w-5 shrink-0 accent-[#C2560A]" />
         <span>
           <T>Acepto los</T>{" "}
           <a href={`/${locale}/terminos-vendedores`} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#C2560A] underline"><T>Términos para vendedores</T></a>{" "}
@@ -346,17 +335,17 @@ export default function FormRegistroTaller() {
           <a href={`/${locale}/aviso-de-privacidad`} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#C2560A] underline"><T>Aviso de privacidad</T></a>.
         </span>
       </label>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="grid gap-2">
         <button
           type="submit"
           disabled={estado === "enviando" || subiendo}
-          className="rounded-xl bg-[#C2560A] px-6 py-3 font-semibold text-white hover:brightness-110 disabled:opacity-60"
+          className="h-12 w-full rounded-xl bg-[#C2560A] px-6 font-bold text-white hover:brightness-110 disabled:opacity-60 sm:w-auto sm:justify-self-start"
         >
-          <T>{estado === "enviando" ? "Enviando…" : subiendo ? "Subiendo fotos…" : "Registrar mi taller"}</T>
+          <T>{estado === "enviando" ? "Enviando…" : subiendo ? "Subiendo fotos…" : "Registrar mi taller gratis"}</T>
         </button>
         <span className="text-xs text-[#6B675C]"><T>Es gratis. Tu WhatsApp y correo no se muestran a los clientes.</T></span>
       </div>
-      {estado === "error" && <p className="text-sm text-[#B3261E]"><T>{mensaje}</T></p>}
+      {estado === "error" && <p className="text-sm font-semibold text-[#B3261E]"><T>{mensaje}</T></p>}
     </form>
   )
 }
