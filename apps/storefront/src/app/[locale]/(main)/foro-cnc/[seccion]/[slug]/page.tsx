@@ -1,4 +1,5 @@
 import { DESCRIPCIONES_SEO_FORO, TITULOS_SEO_FORO } from "@/lib/seo/titulos-foro"
+import { TalleresPorCiudad, servicioDeSeccion } from "@/components/hetna/seo/TalleresPorCiudad"
 import { textoJsonLd } from "@/lib/hetna/schema"
 import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
@@ -424,6 +425,8 @@ export default async function ForoTema({ params, searchParams }: Props) {
               </LocalizedClientLink>
             )}
             <CaptarTaller sesion={sesion} />
+            {/* SEO dic 2026: ligas a las páginas por ciudad del servicio de la sección */}
+            <TalleresPorCiudad servicio={servicioDeSeccion(t.seccion.slug)} max={10} />
             <AvisoSeguro />
             {relacionados && relacionados.temas.filter((x) => x.id !== t.id).length > 0 && (
               <div className="flex flex-col gap-3">

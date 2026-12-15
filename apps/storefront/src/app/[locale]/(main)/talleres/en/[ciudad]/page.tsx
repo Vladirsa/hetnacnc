@@ -2,6 +2,7 @@
 // las empresas del directorio de ese estado, con qué servicios hacen y cómo
 // pedirles cotización. Sólo datos reales (lib/seo/estados.ts): con menos de
 // MIN_EMPRESAS la página lleva noindex y sin ninguna da 404.
+import { LicitacionesDelEstado } from "@/components/hetna/licitaciones/LicitacionesDelEstado"
 import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
@@ -212,6 +213,9 @@ export default async function TalleresEnEstado({ params }: Props) {
           </ul>
         </section>
       )}
+
+      {/* Licitaciones de gobierno abiertas en el estado (contenido que cambia a diario) */}
+      <LicitacionesDelEstado estado={c.estado} className="mt-10" />
 
       <section className="mt-10">
         <h2 className="text-xl font-extrabold text-[#142033]"><TS>Preguntas frecuentes</TS></h2>
