@@ -25,6 +25,7 @@ const IVA = 1.16
 
 export function PrecioEstudio({ entrada, unidad = "piezas" }: { entrada: EntradaPrecioEnVivo | null; unidad?: "piezas" | "hojas" }) {
   const { precio, cargando } = usePrecioEnVivo(entrada, 600)
+  const minimo = precio?.calculo?.find((l) => /^pedido m[ií]nimo/i.test(l))
   return (
     <div className={`mb-2 rounded-[10px] bg-[#121923] px-3 py-2 ${cargando ? "opacity-60" : ""}`} data-testid="precio-estudio">
       <span className="block text-[11px] font-semibold uppercase tracking-wide text-[#9AA6B8]">
@@ -39,6 +40,9 @@ export function PrecioEstudio({ entrada, unidad = "piezas" }: { entrada: Entrada
           <span className="text-[12px] text-[#9AA6B8]"><T>con IVA y material</T></span>
           <span className="block text-[11.5px] text-[#8A97AB]"><T>Sin IVA</T>: {pesos(precio.minimo)} – {pesos(precio.maximo)}</span>
           <span className="mt-0.5 block text-[11.5px] text-[#8A97AB]"><T>Referencia sin envío. Los talleres te mandan su precio final y tú eliges.</T></span>
+          {/* Diseños de tamaños muy distintos daban la misma cifra sin explicar por qué (dic 2026):
+              el backend avisa cuando el trabajo no llega al pedido mínimo */}
+          {minimo && <span className="mt-1 block rounded-[6px] bg-[#C2560A]/15 px-2 py-1 text-[11.5px] text-[#F2D29B]" data-testid="pedido-minimo">{minimo}</span>}
         </>
       ) : (
         <span className="block text-[13px] text-[#9AA6B8]">{cargando ? "Calculando…" : "Sin estimado para este trabajo: cotízalo abajo."}</span>
