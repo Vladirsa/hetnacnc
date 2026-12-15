@@ -99,10 +99,10 @@ function aplicarPasada(raiz: HTMLElement, meta: Foto, tocados: Set<string>) {
   const resto: [string, Control][] = []
   for (const [k, el] of m) (el instanceof HTMLButtonElement ? botones : resto).push([k, el as never])
   const pendientes = botones.filter(([k, el]) => !tocados.has(k) && meta.get(k) !== undefined && valor(el) !== meta.get(k))
-  // primero lo que debe quedar elegido; luego apagar (un interruptor se apaga con
-  // otro clic; una opción de grupo se apaga sola al elegir otra, así que esa no)
+  // primero lo que debe quedar elegido (una opción de grupo apaga sola a la
+  // anterior); lo que siga encendido después es un interruptor: otro clic lo apaga
   const elegir = pendientes.find(([k]) => meta.get(k) === "1")
-  const apagar = pendientes.find(([k, el]) => meta.get(k) === "0" && !botones.some(([k2, b2]) => b2 !== el && b2.parentElement === el.parentElement && meta.get(k2) === "1"))
+  const apagar = elegir ? undefined : pendientes.find(([k]) => meta.get(k) === "0")
   const boton = elegir || apagar
   if (boton) {
     tocados.add(boton[0])
