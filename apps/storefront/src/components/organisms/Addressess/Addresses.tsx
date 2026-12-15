@@ -96,7 +96,7 @@ export const Addresses = ({
                       {address.address_name}
                     </h4>
                     <p className="label-md text-secondary" data-testid={`address-${address.id}-full-name`}>
-                      {`${address.first_name} ${address.last_name}`}
+                      {[address.first_name, address.last_name].filter((x) => x && x !== "null").join(" ")}
                     </p>
                     {address.company && (
                       <p className="label-md text-secondary" data-testid={`address-${address.id}-company`}>{address.company}</p>
