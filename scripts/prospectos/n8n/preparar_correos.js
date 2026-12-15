@@ -101,7 +101,7 @@ const T = {
         asunto: r.empresa + ': vende en línea con 1 % de comisión tus primeros meses',
         cuerpo: '<p>Vimos su trabajo' + (r.productos_servicios ? ' (' + esc(r.productos_servicios) + ')' : '') + ' y creemos que encaja en <b>HETNA CNC</b>, el marketplace mexicano 100% especializado en CNC: máquinas, herramientas, refacciones, piezas, servicios, archivos y cursos.</p>' +
           '<p>Publicar es <b>gratis</b> y sólo pagan comisión cuando venden. Comparado con otros marketplaces:</p>' + tablaComision('es') +
-          '<p>Además reciben <b>solicitudes de cotización y licitaciones de fabricación</b> de clientes que buscan justo lo que ustedes hacen (sin comisión).</p>' +
+          '<p>Además reciben <b>solicitudes de cotización y licitaciones de fabricación</b> de clientes que buscan justo lo que ustedes hacen, sin pagar por contacto: sólo pagan una comisión baja si ganan el trabajo.</p>' +
           '<p><b>Importante:</b> cada taller vende con su propio nombre y <b>emite su factura (CFDI) directamente a su cliente</b>.</p>' +
           boton(liga('/talleres/unete', r, 1), 'Abrir mi tienda gratis'),
       }),
@@ -289,8 +289,8 @@ const NOVEDADES = {
         boton(liga('/disenar', r, r._paso), 'Abrir las herramientas'),
     }),
     (r) => ({
-      asunto: 'Licitaciones sin comisión para su taller',
-      cuerpo: '<p>Si hoy pagan por cada contacto en sitios de solicitudes, vale la pena comparar: en HETNA los clientes publican su trabajo, la licitación llega a los talleres de su zona y ustedes cotizan sólo lo que les conviene, <b>sin pagar por contacto y sin comisión</b>.</p>' +
+      asunto: 'Licitaciones sin pagar por contacto para su taller',
+      cuerpo: '<p>Si hoy pagan por cada contacto en sitios de solicitudes, vale la pena comparar: en HETNA los clientes publican su trabajo, la licitación llega a los talleres de su zona y ustedes cotizan sólo lo que les conviene, <b>sin pagar por contacto</b>. Sólo si ganan un trabajo pagan 1% sus primeros 3 meses (6 si son fundadores) y después 5%, más la comisión de cobro de Mercado Pago, PayPal o Stripe.</p>' +
         boton(liga('/talleres/unete', r, r._paso), 'Quiero recibir licitaciones'),
     }),
   ],
@@ -421,7 +421,8 @@ const DISTRIBUIDOR = {
 // muchos pagan por cada contacto en sitios de solicitudes aunque el cliente no
 // conteste. A ellos les hablamos de las LICITACIONES de HETNA: les llegan los
 // trabajos de su zona, cotizan sólo lo que les conviene, sin pagar por contacto
-// y sin comisión (pedido de Vlado, 24 nov 2026). Se enlaza la página
+// (pedido de Vlado, 24 nov 2026). Desde el 13 dic 2026 los trabajos ganados pagan
+// 1% los primeros 3 meses y luego 5% (términos de vendedores, cláusula 8). Se enlaza la página
 // "<servicio> en <estado>" (storefront: talleres/en/[ciudad]/[servicio]) para
 // que vean cómo los encuentran los clientes. Sustituye los correos 1 a 4 de
 // vendedor; desde el 5 siguen las novedades.
@@ -461,7 +462,7 @@ const TALLER_SERVICIO = {
     return {
       asunto: r.empresa + ': trabajos de ' + s.nombre + (z ? ' en ' + z.estado : ' de su zona') + ' sin pagar por contacto',
       cuerpo: '<p>Muchos talleres de ' + s.nombre + ' pagan por cada contacto en sitios de solicitudes, aunque el cliente nunca conteste.</p>' +
-        '<p>En <b>HETNA CNC</b> es distinto: el cliente publica su trabajo (archivo, material, medidas y cantidad) y la licitación les llega a los talleres de su zona. <b>Ustedes cotizan sólo lo que les conviene, sin pagar por el contacto y sin comisión en las licitaciones.</b></p>' +
+        '<p>En <b>HETNA CNC</b> es distinto: el cliente publica su trabajo (archivo, material, medidas y cantidad) y la licitación les llega a los talleres de su zona. <b>Ustedes cotizan sólo lo que les conviene, sin pagar por el contacto.</b> Sólo si ganan un trabajo pagan 1% sus primeros 3 meses (6 si son fundadores) y después 5%, más la comisión de cobro de Mercado Pago, PayPal o Stripe.</p>' +
         '<ul><li>Registrar su taller es gratis.</li>' +
         '<li>El cliente compara propuestas, elige y paga dentro de HETNA; ustedes facturan directo a su cliente.</li>' +
         '<li>Su taller aparece en las páginas de ' + s.nombre + ' de su estado, donde llegan los clientes que buscan en Google.</li></ul>' +
@@ -472,7 +473,7 @@ const TALLER_SERVICIO = {
   2: (r, s) => ({
     asunto: '¿Cuánto les cuesta cada cliente, ' + r.empresa + '?',
     cuerpo: '<p>Les escribí hace unos días. Una cuenta rápida: si pagan por cada solicitud y cierran una de cada cinco, cada cliente les cuesta cinco contactos pagados.</p>' +
-      '<p>En HETNA las licitaciones no cobran comisión ni por contacto: el único costo es su tiempo para cotizar. Y para cotizar más rápido está el <b>Cotizador HETNA</b>, que tiene plan gratis.</p>' +
+      '<p>En HETNA no pagan por contacto: sólo pagan cuando ganan un trabajo (1% sus primeros 3 meses, o 6 si son fundadores; después 5%, más la comisión de cobro de Mercado Pago, PayPal o Stripe). Y para cotizar más rápido está el <b>Cotizador HETNA</b>, que tiene plan gratis.</p>' +
       boton(liga('/talleres/unete', r, 2), 'Registrar mi taller gratis'),
   }),
   3: (r, s) => {
@@ -488,7 +489,7 @@ const TALLER_SERVICIO = {
   4: (r, s) => ({
     asunto: r.empresa + ', ¿lo retomamos?',
     cuerpo: '<p>Hace un par de meses les contamos de las licitaciones de HETNA CNC. Desde entonces se han sumado más clientes que buscan ' + s.nombre + '.</p>' +
-      '<p>Siguen siendo gratis y sin comisión: ustedes cotizan sólo lo que les conviene.</p>' +
+      '<p>Registrarse sigue siendo gratis y no pagan por contacto: ustedes cotizan sólo lo que les conviene y pagan una comisión baja sólo si ganan el trabajo.</p>' +
       boton(liga('/talleres/unete', r, 4), 'Registrar mi taller gratis'),
   }),
 };

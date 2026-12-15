@@ -291,7 +291,7 @@ export default async function ServicioEnEstado({ params }: Props) {
       <section className="mt-8 rounded-3xl border border-[#E7E4DC] bg-[#FDF6EF] p-6">
         <h2 className="text-xl font-extrabold text-[#142033]"><TS>¿Tienes un taller de</TS> {pag.nombre.toLowerCase()} <TS>en</TS> <TS>{c.estado}</TS>?</h2>
         <p className="mt-2 max-w-3xl text-[#40403A]">
-          <TS>En HETNA te llegan trabajos de clientes de tu zona sin pagar por cada contacto: las licitaciones no cobran comisión. Registra tu taller gratis y empieza a mandar propuestas.</TS>
+          <TS>En HETNA te llegan trabajos de clientes de tu zona sin pagar por cada contacto. Registra tu taller gratis y cotiza sólo lo que te conviene: si ganas un trabajo pagas 1% tus primeros 3 meses (6 si eres fundador) y después 5%, más la comisión de cobro.</TS>
         </p>
         <LocalizedClientLink href="/talleres/unete" className="mt-4 inline-block rounded-xl bg-[#142033] px-5 py-3 font-semibold text-white hover:bg-[#0D1726]">
           <TS>Registrar mi taller gratis</TS>

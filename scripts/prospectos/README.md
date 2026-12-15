@@ -43,14 +43,15 @@ tiktok · productos_servicios · idioma (es/en/pt) · segmento · fuente_url ·
 desde el 26 de noviembre el nodo «Límite del día» sube solo a 40.
 
 1. Presentación según el tipo:
-   - **Talleres y proveedores** → vender en HETNA: publicar gratis y 6% de comisión
-     (5% en máquinas) contra Mercado Libre (12.5–20.5%) y Amazon (8–20% + $600/mes).
+   - **Talleres y proveedores** → vender en HETNA: publicar gratis y 1% de comisión los
+     primeros meses (luego 5%) contra Mercado Libre (12.5–20.5%) y Amazon (8–20% + $600/mes).
      Aclara que **cada vendedor factura (CFDI) a su cliente**.
    - **Instructores** → publicar cursos en la Academia HETNA.
    - **Compradores / servicios** → cotizar y publicar licitaciones de fabricación.
    - **Talleres de servicio en México** (corte láser, router, plasma, maquinado, según
      `productos_servicios`) → en lugar de los correos 1 a 4 de vendedor reciben los de
-     **licitaciones sin comisión ni pago por contacto** (`TALLER_SERVICIO`), con liga a la
+     **licitaciones sin pago por contacto** (`TALLER_SERVICIO`; desde el 13 dic 2026 los
+     trabajos ganados pagan 1% los primeros 3 meses y luego 5%), con liga a la
      página «<servicio> en <estado>» de su estado. Se miden con `utm_campaign=vendedor_p1l…`.
 2. +4 días: seguimiento corto.
 3. +6 días (día 10): último aviso (talleres fundadores) → `PAUSA`.
@@ -221,7 +222,7 @@ Si regeneras el flujo de la campaña con `generar_flujo.py`, vuelve a agregar en
 
 ## Pruebas A/B/C, novedades mensuales y encuesta (19 nov 2026)
 
-- **Versiones de correo:** en español, el correo 1 de talleres tiene 3 versiones (A: comisión 6% contra
+- **Versiones de correo:** en español, el correo 1 de talleres tiene 3 versiones (A: comisión 1% los primeros meses, luego 5%, contra
   Mercado Libre/Amazon; B: "clientes que buscan talleres en tu ciudad" + Taller fundador; C: correo corto y
   personal de Vladimir), el correo 2 de talleres 2 versiones (A: cuánto les queda de cada venta; B: Cotizador
   CNC 14 días gratis) y el correo 1 de compradores 2 versiones (A: ejemplos de su giro; B: corto y personal).

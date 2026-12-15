@@ -26,7 +26,7 @@ export const EN_S_CONTENIDO_B: Record<string, string> = {
   "Comparas, eliges la que te convence y pagas dentro de HETNA. Tus datos no se comparten.": "You compare, choose the one you like, and pay within HETNA. Your details are not shared.",
   "Más talleres de": "More shops for",
   "¿Tienes un taller de": "Do you have a shop for",
-  "En HETNA te llegan trabajos de clientes de tu zona sin pagar por cada contacto: las licitaciones no cobran comisión. Registra tu taller gratis y empieza a mandar propuestas.": "On HETNA you get jobs from customers in your area without paying for each contact: bids carry no commission. Register your shop for free and start sending proposals.",
+  "En HETNA te llegan trabajos de clientes de tu zona sin pagar por cada contacto. Registra tu taller gratis y cotiza sólo lo que te conviene: si ganas un trabajo pagas 1% tus primeros 3 meses (6 si eres fundador) y después 5%, más la comisión de cobro.": "On HETNA you get jobs from customers in your area without paying for each contact. Register your shop for free and quote only what suits you: if you win a job you pay 1% for your first 3 months (6 if you are a founder) and 5% after that, plus the payment processing fee.",
   "Registrar mi taller gratis": "Register my shop for free",
   "¿Tengo que pagar para recibir cotizaciones?": "Do I have to pay to receive quotes?",
   "No. Publicar tu trabajo en HETNA es gratis y no pagas por contacto. Comparas las propuestas, eliges una y pagas dentro de HETNA cuando decides. Tus datos de contacto no se comparten.": "No. Posting your job on HETNA is free and you don't pay per contact. You compare proposals, choose one, and pay within HETNA when you decide. Your contact details are not shared.",
