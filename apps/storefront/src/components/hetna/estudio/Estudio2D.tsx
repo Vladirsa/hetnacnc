@@ -442,7 +442,7 @@ export function Estudio2D({
         {en3D && <div className="relative flex min-h-0 flex-1 flex-col">{vista3D}</div>}
         {enPlano && <div className="relative flex min-h-0 flex-1 flex-col">{plano}</div>}
         {enSim && paraExportar && (
-          <SimulacionCorte dibujo={paraExportar} material={material} porOperacion={porOperacion} cambiarPorOperacion={setPorOperacion} bloqueado={capasPropias} />
+          <SimulacionCorte dibujo={paraExportar} material={material} porOperacion={porOperacion} cambiarPorOperacion={setPorOperacion} bloqueado={capasPropias} precio={entradaPrecio} />
         )}
         <div
           ref={cajaRef}
