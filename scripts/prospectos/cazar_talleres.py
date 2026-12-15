@@ -18,6 +18,11 @@ tú decidas. Talleres con correo de empresa publicado pasan a la hoja de
 prospectos (tipo «Taller», segmento «senal») y la campaña de correo los toma
 como a cualquier taller, con liga de baja.
 
+Las plantas, fábricas o maquiladoras grandes que aparecen en la búsqueda no son
+talleres sino posibles CLIENTES (compran piezas y maquila): van en una lista
+aparte («plantas») y, con correo en su propio dominio, entran a la hoja como
+«Cliente comprador», segmento «planta».
+
     python cazar_talleres.py --enviar http://127.0.0.1:5678/webhook/hetna-cazador-talleres
     python cazar_talleres.py --probar --tanda 3     # sólo imprime, no manda nada
 
@@ -163,10 +168,10 @@ def tanda_de_hoy(n: int, probar: bool = False) -> list[tuple[str, str]]:
 def procesar(d: object, r: dict, url: str, texto: str, senal: str, consulta: str, ya: set[str]) -> dict | None:
     if not isinstance(d, dict):
         return None
-    if d.get("es_taller") is True:
-        tipo = "taller"
-    elif d.get("es_planta") is True:
+    if d.get("es_planta") is True:  # gana sobre es_taller: una planta grande no busca pedidos
         tipo = "planta"  # posible cliente: compra piezas y maquila, no vende servicio
+    elif d.get("es_taller") is True:
+        tipo = "taller"
     else:
         return None
     for k in ("taller", "senal", "servicios", "ciudad", "estado", "pais", "web", "email", "fecha", "prueba", "por_que_ahora", "cuidado"):
@@ -196,7 +201,9 @@ def procesar(d: object, r: dict, url: str, texto: str, senal: str, consulta: str
     d["email"] = correo_valido(d["email"], texto + " " + r.get("body", ""), url)
     dom = d["email"].split("@")[1] if d["email"] else ""
     fuente = dominio_de(url)
-    propio = bool(dom) and (dom == web or (dom == fuente and not any(x in url for x in PORTALES)))
+    # Una planta casi siempre sale de una nota de periódico: ahí el correo de la página es
+    # del periódico, así que para plantas sólo vale el del sitio propio de la planta.
+    propio = bool(dom) and (dom == web or (tipo == "taller" and dom == fuente and not any(x in url for x in PORTALES)))
     d["correo_de_empresa"] = propio and not any(dom.startswith(g) for g in CORREO_GRATIS)
     d.update({"tipo": tipo, "url": url, "titulo": txt(r.get("title"), 200), "consulta": consulta, "encontrado": date.today().isoformat()})
     print(f"  ✓ {d['calificacion']} {'PLANTA ' if tipo == 'planta' else ''}{d['taller']} · {d['senal']} · {d['ciudad']}")

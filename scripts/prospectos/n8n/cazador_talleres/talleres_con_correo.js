@@ -7,10 +7,10 @@
 // compradores. Sin correo de empresa no se agrega nada.
 const body = $('Recibir talleres').first().json.body || {};
 const hoy = $now.setZone('America/Mexico_City').toISODate();
-const conTipo = (lista, tipo) => (Array.isArray(lista) ? lista : []).map((d) => Object.assign({}, d, { _tipo: tipo }));
+const conTipo = (lista, tipo) => (Array.isArray(lista) ? lista : []).map((d) => Object.assign({}, d, { tipo }));
 const todos = conTipo(body.talleres, 'taller').concat(conTipo(body.plantas, 'planta'));
 const prospectos = todos.filter((d) => d.correo_de_empresa && d.email).map((d) => {
-  const planta = d._tipo === 'planta';
+  const planta = d.tipo === 'planta';
   const dominio = String(d.email).split('@')[1].toLowerCase();
   return {
     id: dominio,
@@ -23,7 +23,8 @@ const prospectos = todos.filter((d) => d.correo_de_empresa && d.email).map((d) =
     web: d.web || '',
     dominio,
     email: String(d.email).toLowerCase(),
-    productos_servicios: String(d.servicios || '').slice(0, 300),
+    // A las plantas la campaña de compradores les ofrece refacciones y piezas maquinadas.
+    productos_servicios: ((planta ? 'Planta: refacciones y mantenimiento. ' : '') + String(d.servicios || '')).slice(0, 300),
     idioma: 'es',
     fuente_url: d.url,
     notas: (planta ? 'Planta grande (posible cliente). ' : '') + 'Señal ' + (d.senal || '') + ' vista ' + hoy + ' (' + (d.calificacion || 0) + '/100): ' + String(d.prueba || d.por_que_ahora || '').slice(0, 200),
