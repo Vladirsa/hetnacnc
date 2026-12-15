@@ -236,6 +236,9 @@ export async function asegurarGobierno(knex: any) {
     [T_LICITACION_GOB, "fecha_aclaraciones", (t) => t.timestamp("fecha_aclaraciones", { useTz: true })],
     [T_LICITACION_GOB, "avisada_en", (t) => t.timestamp("avisada_en", { useTz: true })],
     [T_LICITACION_GOB, "pais", (t) => t.text("pais").notNullable().defaultTo("MX")],
+    // 14 dic 2026: de ComprasMX se guardan TODAS (para las páginas por estado);
+    // del_giro marca las que le sirven a un taller. Todo lo demás sólo ve del_giro.
+    [T_LICITACION_GOB, "del_giro", (t) => t.boolean("del_giro").notNullable().defaultTo(true)],
     [T_INTERES_GOB, "recordado_aclaraciones", (t) => t.timestamp("recordado_aclaraciones", { useTz: true })],
     [T_INTERES_GOB, "recordado_apertura", (t) => t.timestamp("recordado_apertura", { useTz: true })],
   ]
@@ -375,11 +378,11 @@ export async function sincronizarLicitacionesGobierno(knex: any, logger: Logger)
       const estatus = String(reg.estatus_alterno || "").trim()
       estatusVistos.set(estatus || "(vacío)", (estatusVistos.get(estatus || "(vacío)") || 0) + 1)
       const palabras = coincideGiro(titulo, "")
-      if (!palabras.length) continue // sólo lo que le sirve a un taller CNC
+      const delGiro = palabras.length > 0 // las demás se guardan para las páginas por estado
       // Fecha límite = apertura de proposiciones (después ya no se recibe nada)
       const limite = fechaComprasMx(reg.fecha_apertura)
       const abierta = limite ? limite.getTime() > ahora : !/cancel|desiert|adjudic|conclu|fallo/i.test(estatus)
-      if (!abierta) yaCerradas++
+      if (!abierta && delGiro) yaCerradas++
       const unidad = String(reg.unidad_compradora || "").trim()
       const dependencia = [reg.siglas, unidad].filter(Boolean).join(" · ")
       const detalle = [
@@ -406,7 +409,8 @@ export async function sincronizarLicitacionesGobierno(knex: any, logger: Logger)
             ? `${COMPRASMX_ORIGEN}/sitiopublico/#/sitiopublico/detalle/${encodeURIComponent(String(reg.uuid_procedimiento))}/procedimiento`
             : COMPRASMX_SITIO,
           palabras_giro: JSON.stringify(palabras),
-          categoria: categoriaDe(palabras),
+          categoria: delGiro ? categoriaDe(palabras) : null,
+          del_giro: delGiro,
           entidad: String(reg.entidad_federativa_contratacion || "").trim().slice(0, 80) || null,
           numero_procedimiento: numero.slice(0, 80),
           tipo_procedimiento: String(reg.tipo_procedimiento || "").trim().slice(0, 120) || null,
@@ -416,29 +420,28 @@ export async function sincronizarLicitacionesGobierno(knex: any, logger: Logger)
         .onConflict("id")
         .merge([
           "titulo", "descripcion", "dependencia", "monto", "fecha_publicacion", "fecha_limite", "estado", "url_fuente",
-          "palabras_giro", "categoria", "entidad", "numero_procedimiento", "tipo_procedimiento", "fecha_aclaraciones", "updated_at",
+          "palabras_giro", "categoria", "del_giro", "entidad", "numero_procedimiento", "tipo_procedimiento", "fecha_aclaraciones", "updated_at",
         ])
-      guardadas++
+      if (delGiro) guardadas++
     }
-    // Las que guardamos antes y ya no pasan el filtro del giro (cambió la lista
-    // de palabras) se quitan. OJO: sólo se revisa el TÍTULO guardado; si una
-    // no vino en esta lectura (ComprasMX a veces pagina distinto) se deja
-    // como está: se cierra sola cuando pasa su fecha de entrega.
-    const enLista = (await knex(T_LICITACION_GOB).where({ fuente: "comprasmx", estado: "abierta" }).select("id", "titulo")) as {
+    // Las que antes eran del giro y ya no pasan el filtro (cambió la lista de
+    // palabras) se quedan, pero como "no del giro" (siguen en su estado).
+    const enLista = (await knex(T_LICITACION_GOB).where({ fuente: "comprasmx", estado: "abierta", del_giro: true }).select("id", "titulo")) as {
       id: string
       titulo: string
     }[]
     const sobran = enLista.filter((g) => !coincideGiro(g.titulo, "").length).map((g) => g.id)
     if (sobran.length) {
-      const conInteres = new Set(
-        ((await knex(T_INTERES_GOB).whereIn("licitacion_id", sobran).select("licitacion_id")) as any[]).map((x) => x.licitacion_id)
-      )
-      const borrar = sobran.filter((id) => !conInteres.has(id))
-      if (borrar.length) await knex(T_LICITACION_GOB).whereIn("id", borrar).delete()
-      const cerrar = sobran.filter((id) => conInteres.has(id))
-      if (cerrar.length) await knex(T_LICITACION_GOB).whereIn("id", cerrar).update({ estado: "cerrada" })
-      logger.info(`[licitaciones-gobierno] ${sobran.length} que ya no son del giro se quitaron de la lista`)
+      await knex(T_LICITACION_GOB).whereIn("id", sobran).update({ del_giro: false, categoria: null })
+      logger.info(`[licitaciones-gobierno] ${sobran.length} que ya no son del giro pasan a "otras"`)
     }
+    // Sin fecha y sin verse en 3 semanas en ComprasMX: ya no está publicada
+    if (vistas > 0)
+      await knex(T_LICITACION_GOB)
+        .where({ fuente: "comprasmx", estado: "abierta" })
+        .whereNull("fecha_limite")
+        .where("updated_at", "<", knex.raw("now() - interval '21 days'"))
+        .update({ estado: "cerrada" })
     // La que ya venció y seguía "abierta" se cierra sola
     await knex(T_LICITACION_GOB).where({ estado: "abierta" }).where("fecha_limite", "<", knex.fn.now()).update({ estado: "cerrada" })
     const resumenEstatus = [...estatusVistos.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([e, n]) => `${e}: ${n}`).join(", ")
@@ -494,6 +497,7 @@ export async function guardarLicitacion(knex: any, l: LicitacionNormal) {
     url_fuente: l.url_fuente || null,
     palabras_giro: JSON.stringify(l.palabras),
     categoria: l.categoria || categoriaDe(l.palabras),
+    del_giro: true,
     estado: abierta ? "abierta" : "cerrada",
     updated_at: knex.fn.now(),
   }
@@ -531,7 +535,7 @@ export const PAISES_GOB = [
 /** Cuántas abiertas hay por país (para las pestañas). */
 export async function conteosPorPais(knex: any): Promise<Record<string, number>> {
   await asegurarGobierno(knex)
-  const filas = (await knex(T_LICITACION_GOB).where({ estado: "abierta" }).groupBy("pais").select("pais").count({ n: "*" })) as any[]
+  const filas = (await knex(T_LICITACION_GOB).where({ estado: "abierta", del_giro: true }).groupBy("pais").select("pais").count({ n: "*" })) as any[]
   return Object.fromEntries(filas.map((f) => [f.pais, Number(f.n)]))
 }
 
@@ -557,7 +561,7 @@ export async function listarLicitacionesGobierno(
 ) {
   await asegurarGobierno(knex)
   const limit = Math.min(Math.max(o.limit || 100, 1), 300)
-  const q = knex(T_LICITACION_GOB).limit(limit)
+  const q = knex(T_LICITACION_GOB).limit(limit).where({ del_giro: true })
   if (o.orden === "nuevas") q.orderByRaw("coalesce(fecha_publicacion, created_at) desc")
   else if (o.orden === "monto") q.orderByRaw("monto desc nulls last")
   else q.orderByRaw("fecha_limite asc nulls last")
@@ -592,7 +596,7 @@ export async function listarLicitacionesGobierno(
 export async function entidadesDePais(knex: any, pais: string) {
   await asegurarGobierno(knex)
   const filas = (await knex(T_LICITACION_GOB)
-    .where({ estado: "abierta", pais: PAISES_GOB.some((p) => p.clave === pais) ? pais : "MX" })
+    .where({ estado: "abierta", del_giro: true, pais: PAISES_GOB.some((p) => p.clave === pais) ? pais : "MX" })
     .whereNotNull("entidad")
     .whereNot("entidad", "")
     .groupBy("entidad")
@@ -600,6 +604,112 @@ export async function entidadesDePais(knex: any, pais: string) {
     .count({ n: "*" })
     .orderBy("entidad", "asc")) as any[]
   return filas.map((f) => ({ entidad: String(f.entidad), abiertas: Number(f.n) }))
+}
+
+// ---------------------------------------------------------------------
+// Páginas por estado de México (/mx/licitaciones-gobierno/<estado>)
+// 14 dic 2026: Semrush mostró que la gente busca "licitaciones puebla" (1,300
+// al mes), "licitaciones hidalgo", "oaxaca"… y no por categoría. Cada página
+// muestra arriba las del giro y abajo TODAS las de ComprasMX de ese estado.
+// ---------------------------------------------------------------------
+export const ESTADOS_MX: { slug: string; nombre: string }[] = [
+  { slug: "aguascalientes", nombre: "Aguascalientes" },
+  { slug: "baja-california", nombre: "Baja California" },
+  { slug: "baja-california-sur", nombre: "Baja California Sur" },
+  { slug: "campeche", nombre: "Campeche" },
+  { slug: "chiapas", nombre: "Chiapas" },
+  { slug: "chihuahua", nombre: "Chihuahua" },
+  { slug: "ciudad-de-mexico", nombre: "Ciudad de México" },
+  { slug: "coahuila", nombre: "Coahuila" },
+  { slug: "colima", nombre: "Colima" },
+  { slug: "durango", nombre: "Durango" },
+  { slug: "estado-de-mexico", nombre: "Estado de México" },
+  { slug: "guanajuato", nombre: "Guanajuato" },
+  { slug: "guerrero", nombre: "Guerrero" },
+  { slug: "hidalgo", nombre: "Hidalgo" },
+  { slug: "jalisco", nombre: "Jalisco" },
+  { slug: "michoacan", nombre: "Michoacán" },
+  { slug: "morelos", nombre: "Morelos" },
+  { slug: "nayarit", nombre: "Nayarit" },
+  { slug: "nuevo-leon", nombre: "Nuevo León" },
+  { slug: "oaxaca", nombre: "Oaxaca" },
+  { slug: "puebla", nombre: "Puebla" },
+  { slug: "queretaro", nombre: "Querétaro" },
+  { slug: "quintana-roo", nombre: "Quintana Roo" },
+  { slug: "san-luis-potosi", nombre: "San Luis Potosí" },
+  { slug: "sinaloa", nombre: "Sinaloa" },
+  { slug: "sonora", nombre: "Sonora" },
+  { slug: "tabasco", nombre: "Tabasco" },
+  { slug: "tamaulipas", nombre: "Tamaulipas" },
+  { slug: "tlaxcala", nombre: "Tlaxcala" },
+  { slug: "veracruz", nombre: "Veracruz" },
+  { slug: "yucatan", nombre: "Yucatán" },
+  { slug: "zacatecas", nombre: "Zacatecas" },
+]
+
+/** Estado de México al que corresponde el texto de "entidad" de ComprasMX (o null). */
+export function estadoDeEntidad(entidad: string | null | undefined): string | null {
+  const e = sinAcentos(String(entidad || "").toUpperCase()).replace(/[^A-Z ]+/g, " ").replace(/\s+/g, " ").trim()
+  if (!e) return null
+  if (e === "MEXICO" || e.startsWith("ESTADO DE MEXICO")) return "estado-de-mexico"
+  if (e.startsWith("CIUDAD DE MEXICO") || e.startsWith("DISTRITO FEDERAL") || e === "CDMX") return "ciudad-de-mexico"
+  if (e.startsWith("BAJA CALIFORNIA SUR")) return "baja-california-sur"
+  if (e.startsWith("BAJA CALIFORNIA")) return "baja-california"
+  for (const est of ESTADOS_MX) {
+    const n = sinAcentos(est.nombre.toUpperCase())
+    if (est.slug === "estado-de-mexico" || est.slug === "ciudad-de-mexico" || est.slug.startsWith("baja-california")) continue
+    if (e === n || e.startsWith(`${n} `)) return est.slug
+  }
+  return null
+}
+
+/** Valores de "entidad" (tal como están guardados) agrupados por estado. */
+async function entidadesPorEstado(knex: any) {
+  const filas = (await knex(T_LICITACION_GOB)
+    .where({ estado: "abierta", pais: "MX" })
+    .whereNotNull("entidad")
+    .groupBy("entidad", "del_giro")
+    .select("entidad", "del_giro")
+    .count({ n: "*" })) as any[]
+  const mapa = new Map<string, { valores: Set<string>; del_giro: number; total: number }>()
+  for (const f of filas) {
+    const slug = estadoDeEntidad(f.entidad)
+    if (!slug) continue
+    const m = mapa.get(slug) || { valores: new Set<string>(), del_giro: 0, total: 0 }
+    m.valores.add(String(f.entidad))
+    m.total += Number(f.n)
+    if (f.del_giro) m.del_giro += Number(f.n)
+    mapa.set(slug, m)
+  }
+  return mapa
+}
+
+/** Los 32 estados con cuántas licitaciones abiertas tienen (del giro y en total). */
+export async function conteosPorEstado(knex: any) {
+  await asegurarGobierno(knex)
+  const mapa = await entidadesPorEstado(knex)
+  return ESTADOS_MX.map((e) => ({ ...e, del_giro: mapa.get(e.slug)?.del_giro || 0, total: mapa.get(e.slug)?.total || 0 }))
+}
+
+/** Licitaciones abiertas de un estado: las del giro y las demás. */
+export async function licitacionesDeEstado(knex: any, slug: string, limiteOtras = 150) {
+  await asegurarGobierno(knex)
+  const estado = ESTADOS_MX.find((e) => e.slug === slug)
+  if (!estado) return null
+  const mapa = await entidadesPorEstado(knex)
+  const valores = [...(mapa.get(slug)?.valores || [])]
+  if (!valores.length) return { estado, del_giro: [], otras: [], total_otras: 0 }
+  const base = () => knex(T_LICITACION_GOB).where({ estado: "abierta", pais: "MX" }).whereIn("entidad", valores)
+  const [delGiro, otras, total] = await Promise.all([
+    base().where({ del_giro: true }).orderByRaw("fecha_limite asc nulls last").limit(100),
+    base()
+      .where({ del_giro: false })
+      .orderByRaw("fecha_limite asc nulls last")
+      .limit(limiteOtras)
+      .select("id", "titulo", "dependencia", "fecha_limite", "tipo_procedimiento", "url_fuente", "numero_procedimiento"),
+    base().where({ del_giro: false }).count({ n: "*" }).first(),
+  ])
+  return { estado, del_giro: delGiro, otras, total_otras: Number((total as any)?.n || 0) }
 }
 
 export async function licitacionGobierno(knex: any, id: string) {
