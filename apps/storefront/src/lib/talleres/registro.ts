@@ -12,6 +12,8 @@ export type RegistroTallerInput = {
   nombre_taller: string
   contacto?: string
   email: string
+  /** Contraseña de su cuenta del panel de talleres (se crea con este mismo registro) */
+  password?: string
   whatsapp: string
   ciudad?: string
   estado_mx?: string
@@ -29,7 +31,7 @@ export type RegistroTallerInput = {
 
 export async function registrarTaller(
   entrada: RegistroTallerInput
-): Promise<{ ok: true; panel: string } | { ok: false; mensaje: string }> {
+): Promise<{ ok: true; panel: string; cuenta: "creada" | "existente" | "pendiente" } | { ok: false; mensaje: string }> {
   const { rastreo, evento_id, ...input } = entrada
   try {
     const res = await fetch(`${MEDUSA_BACKEND_URL}/store/talleres-registro`, {
@@ -46,7 +48,8 @@ export async function registrarTaller(
       const { reportarLeadMeta } = await import("@/lib/analytics/meta-lead")
       await reportarLeadMeta({ evento: "CompleteRegistration", eventId: evento_id, contenido: "Registro de taller", email: input.email, telefono: input.whatsapp, ciudad: input.ciudad, estado: input.estado_mx })
     }
-    return { ok: true, panel: body.panel || "/seller" }
+    const cuenta = ["creada", "existente"].includes(body.cuenta) ? body.cuenta : "pendiente"
+    return { ok: true, panel: body.panel || "/seller", cuenta }
   } catch {
     return { ok: false, mensaje: "No pudimos guardar tu registro. Intenta de nuevo." }
   }

@@ -1,19 +1,23 @@
 // POST /store/talleres-registro
 // Registro de un taller que quiere unirse a la red (página /talleres/unete).
 //
-// No crea la cuenta del panel: eso lo hace el taller en /seller con su correo
-// y contraseña. Esto guarda lo que necesita HETNA para conocerlo y darle de
-// alta bien (servicios, materiales, máquinas, capacidad, fotos), avisa a HETNA
-// y le manda al taller su siguiente paso. Así se arma la base de proveedores
-// aunque el taller tarde en crear su cuenta.
+// Registro en un solo paso (dic 2026): con la contraseña que escribe aquí se
+// crea su cuenta del panel de talleres (lib/cuenta-taller.ts, el mismo flujo
+// que /seller), así ya no tiene que registrarse otra vez allá. Además guarda lo
+// que necesita HETNA para conocerlo (servicios, materiales, máquinas,
+// capacidad, fotos) y avisa a HETNA. Si la cuenta no se pudo crear, el
+// registro se guarda igual y se le pide crearla en /seller como antes.
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import { createSellerAccountWorkflow } from "@mercurjs/core/workflows"
+import { MercurModules } from "@mercurjs/types"
 
 import { T_SUBIDA, asegurarSubidas } from "../../../lib/archivo-seguro"
 import { getSignedDownloadUrls } from "../../../lib/backblaze"
 import { VENDOR_URL, boton, esClaveDeTaller, esc, fila, marco, nuevoId } from "../../../lib/licitacion"
 import { sendEmail } from "../../../lib/resend"
 import { ipCliente } from "../../../lib/ip-cliente"
+import { CLAVE_MIN, claveValida, crearCuentaTaller, type ResultadoCuenta } from "../../../lib/cuenta-taller"
 
 export const T_PROSPECTO = "hetna_taller_prospecto"
 
@@ -62,13 +66,20 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
   }
   visitas.set(ip, [...previas, ahora])
 
-  const email = corto(b.email, 160)
+  // En minúsculas: es con lo que entra después al panel
+  const email = corto(b.email, 160).toLowerCase()
   const nombreTaller = corto(b.nombre_taller, 120)
   if (!nombreTaller) return res.status(400).json({ message: "Escribe el nombre de tu taller." })
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ message: "Escribe un correo válido." })
   const whatsapp = corto(b.whatsapp, 40)
   if (whatsapp.replace(/\D/g, "").length < 10) {
     return res.status(400).json({ message: "Escribe tu WhatsApp a 10 dígitos para que podamos contactarte." })
+  }
+  // Sin contraseña (formulario viejo en caché): se registra como antes y el
+  // taller crea su cuenta en /seller
+  const password = typeof b.password === "string" ? b.password : ""
+  if (password && !claveValida(password)) {
+    return res.status(400).json({ message: `Tu contraseña debe tener al menos ${CLAVE_MIN} caracteres.` })
   }
 
   const recibidas = (Array.isArray(b.fotos) ? b.fotos : []).filter((f: any) => f && f.clave).slice(0, 8)
@@ -116,16 +127,41 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
     perfil: /^[a-z0-9-]{3,120}$/.test(String(b.perfil || "")) ? String(b.perfil) : undefined,
   }
 
+  // La cuenta del panel, antes de guardar: si el correo ya es de un cliente y
+  // la contraseña no es la suya, no se guarda nada y se le pide corregirla.
+  let cuenta: ResultadoCuenta | { estado: "pendiente" } = { estado: "pendiente" }
+  if (password) {
+    try {
+      cuenta = await crearCuentaTaller(
+        {
+          auth: req.scope.resolve(Modules.AUTH) as any,
+          tiendas: req.scope.resolve(MercurModules.SELLER) as any,
+          crearCuenta: async (input) => (await createSellerAccountWorkflow(req.scope).run({ input: input as any })).result as any,
+        },
+        { ...datos, password }
+      )
+    } catch (e) {
+      logger.error(`[talleres-registro] no se pudo crear la cuenta de ${email}: ${(e as Error).message}`)
+    }
+    if (cuenta.estado === "clave_distinta") {
+      return res.status(409).json({
+        message: "Este correo ya tiene cuenta en HETNA. Escribe la contraseña de esa cuenta (la misma con la que compras) o usa otro correo.",
+      })
+    }
+  }
+  const conCuenta = cuenta.estado === "creada" || cuenta.estado === "existente"
+
   try {
     await asegurarTabla(knex)
     const id = nuevoId("tpro")
-    await knex(T_PROSPECTO).insert({ id, email, datos })
+    await knex(T_PROSPECTO).insert({ id, email, datos, estado: conCuenta ? "registrado" : "nuevo" })
     if (fotos.length) await knex(T_SUBIDA).whereIn("clave", fotos.map((f) => f.clave)).update({ usado_en: id })
   } catch (e) {
     logger.error(`[talleres-registro] no se pudo guardar: ${(e as Error).message}`)
-    return res.status(500).json({ message: "No pudimos guardar tu registro. Intenta de nuevo en unos minutos." })
+    // Con la cuenta ya creada el taller sí quedó registrado: no se le pide repetir
+    if (!conCuenta) return res.status(500).json({ message: "No pudimos guardar tu registro. Intenta de nuevo en unos minutos." })
   }
-  res.status(201).json({ ok: true, panel: VENDOR_URL })
+  res.status(201).json({ ok: true, panel: VENDOR_URL, cuenta: cuenta.estado })
 
   const destino = process.env.HETNA_LEADS_EMAIL
   if (destino) {
@@ -147,6 +183,7 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
       html: marco(
         `${nombreTaller} quiere unirse a la red`,
         `<table style="border-collapse:collapse;font-size:14px">` +
+          fila("Cuenta del panel", { creada: "Creada (falta que confirme su correo)", existente: "Ya tenía cuenta", pendiente: "No se creó: debe crearla en /seller" }[cuenta.estado as string] || "") +
           fila("Contacto", datos.contacto) +
           fila("Correo", email) +
           fila("WhatsApp", whatsapp) +
@@ -163,6 +200,10 @@ export const POST = async (req: MedusaRequest, res: MedusaResponse) => {
     })
     if (!r.sent) logger.info(`[talleres-registro] aviso a HETNA no enviado: ${r.reason}`)
   }
+
+  // Con cuenta creada, el correo que le llega es "Confirma tu correo"
+  // (seller.created -> taller-registrado-alta): no se le manda otro.
+  if (conCuenta) return
 
   const r = await sendEmail({
     to: email,

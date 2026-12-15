@@ -93,6 +93,8 @@ export default function FormRegistroTaller() {
   const [estado, setEstado] = useState<"listo" | "enviando" | "ok" | "error">("listo")
   const [mensaje, setMensaje] = useState("")
   const [panel, setPanel] = useState("/seller")
+  const [cuenta, setCuenta] = useState<"creada" | "existente" | "pendiente">("pendiente")
+  const [correo, setCorreo] = useState("")
   const entrada = useRef<HTMLInputElement>(null)
   const subiendo = fotos.some((f) => !f.subida && !f.error)
   // Lo escrito no se pierde al ir a otra parte de la página o a otra página y
@@ -138,6 +140,12 @@ export default function FormRegistroTaller() {
     }
     const fd = new FormData(e.currentTarget)
     const v = (k: string) => String(fd.get(k) || "").trim()
+    const password = String(fd.get("password") || "")
+    if (password.length < 8) {
+      setEstado("error")
+      setMensaje("Tu contraseña debe tener al menos 8 caracteres.")
+      return
+    }
     setEstado("enviando")
     const rastreo = permiteRastreo()
     const eventoId = nuevoEventoRegistro()
@@ -148,6 +156,7 @@ export default function FormRegistroTaller() {
       nombre_taller: v("nombre_taller"),
       contacto: v("contacto"),
       email: v("email"),
+      password,
       whatsapp: v("whatsapp"),
       ciudad: v("ciudad"),
       estado_mx: v("estado_mx"),
@@ -167,6 +176,8 @@ export default function FormRegistroTaller() {
       guardadoDom.borrar()
       if (rastreo) trackRegistroTaller(eventoId, servicios)
       setPanel(r.panel)
+      setCuenta(r.cuenta)
+      setCorreo(v("email").toLowerCase())
       setEstado("ok")
     } else {
       setEstado("error")
@@ -175,16 +186,32 @@ export default function FormRegistroTaller() {
   }
 
   if (estado === "ok") {
+    const lista = cuenta !== "pendiente"
     return (
       <div className="rounded-2xl border border-[#E7E4DC] bg-white p-8 text-center">
         <p className="text-2xl">✓</p>
-        <h3 className="mt-2 text-xl font-extrabold text-[#142033]"><T>¡Recibimos tu registro!</T></h3>
-        <p className="mx-auto mt-2 max-w-md text-[#6B675C]">
-          <T>Te mandamos un correo de bienvenida.</T> <strong className="text-[#142033]"><T>Tu siguiente paso:</T></strong> <T>crea tu cuenta en el
-          panel de talleres con el mismo correo y completa tu perfil. Con eso empiezas a recibir solicitudes.</T>
-        </p>
+        <h3 className="mt-2 text-xl font-extrabold text-[#142033]">
+          <T>{cuenta === "creada" ? "¡Listo, tu taller ya tiene cuenta!" : cuenta === "existente" ? "¡Recibimos tus datos!" : "¡Recibimos tu registro!"}</T>
+        </h3>
+        {cuenta === "creada" && (
+          <div className="mx-auto mt-3 max-w-md text-left text-[#40403A]">
+            <p className="flex gap-2"><span>1.</span><span><T>Abre el correo que te mandamos a</T> <strong className="text-[#142033]">{correo}</strong> <T>y toca «Confirmar mi correo». Si no lo ves, revisa Spam o Promociones.</T></span></p>
+            <p className="mt-2 flex gap-2"><span>2.</span><span><T>Entra a tu panel con tu correo y la contraseña que acabas de crear.</T></span></p>
+          </div>
+        )}
+        {cuenta === "existente" && (
+          <p className="mx-auto mt-2 max-w-md text-[#6B675C]">
+            <T>Ese correo ya tiene un taller en HETNA. Entra a tu panel con tu correo y tu contraseña. Si no la recuerdas, toca «¿Olvidaste tu contraseña?» al entrar.</T>
+          </p>
+        )}
+        {!lista && (
+          <p className="mx-auto mt-2 max-w-md text-[#6B675C]">
+            <T>Te mandamos un correo de bienvenida.</T> <strong className="text-[#142033]"><T>Tu siguiente paso:</T></strong> <T>crea tu cuenta en el
+            panel de talleres con el mismo correo y completa tu perfil. Con eso empiezas a recibir solicitudes.</T>
+          </p>
+        )}
         <a href={panel} className="mt-5 inline-flex rounded-xl bg-[#C2560A] px-6 py-3 font-semibold text-white hover:brightness-110">
-          <T>Crear mi cuenta de taller</T>
+          <T>{lista ? "Entrar a mi panel" : "Crear mi cuenta de taller"}</T>
         </a>
         <p className="mt-3 text-xs text-[#6B675C]">
           <T>¿Dudas?</T><T>{" "}</T>
@@ -218,8 +245,14 @@ export default function FormRegistroTaller() {
         </div>
         <div>
           <label className={ETIQUETA} htmlFor="email"><T>Correo *</T></label>
-          <input id="email" name="email" type="email" inputMode="email" required className={CAMPO} autoComplete="email" placeholder="tucorreo@ejemplo.com" />
+          <input id="email" name="email" type="email" inputMode="email" required className={CAMPO} autoComplete="email" autoCapitalize="none" placeholder="tucorreo@ejemplo.com" />
         </div>
+      </div>
+
+      <div>
+        <label className={ETIQUETA} htmlFor="password"><T>Crea una contraseña *</T></label>
+        <input id="password" name="password" type="password" required minLength={8} maxLength={128} className={CAMPO} autoComplete="new-password" placeholder={tr("Mínimo 8 caracteres")} />
+        <p className="mt-1 text-xs text-[#6B675C]"><T>Con tu correo y esta contraseña entras a tu panel de taller. No tienes que registrarte otra vez.</T></p>
       </div>
 
       <details className="group rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] open:bg-white">
