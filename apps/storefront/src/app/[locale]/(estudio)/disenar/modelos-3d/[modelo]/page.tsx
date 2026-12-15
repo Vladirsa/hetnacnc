@@ -75,7 +75,8 @@ export default async function PaginaModelo3D({ params }: Props) {
   return (
     <>
       <JsonLd datos={datos(m)} />
-      {cliente ? <ContarUsoHerramienta herramienta="modelos-3d" /> : <VistaPreviaSinCuenta locale={locale} ruta={`/disenar/modelos-3d/${m.id}`} />}
+      <ContarUsoHerramienta herramienta="modelos-3d" />
+      {!cliente && <VistaPreviaSinCuenta locale={locale} ruta={`/disenar/modelos-3d/${m.id}`} />}
       <div className="tema-estudio flex-1">
         <GeneradorModelos3D inicial={m.id} />
       </div>
