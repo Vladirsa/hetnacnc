@@ -37,8 +37,10 @@ const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 
 function segmento(tipo) {
   if (tipo === 'Instructor/Capacitación') return 'instructor';
-  if (tipo === 'Cliente comprador' || tipo === 'Servicios CNC') return 'comprador';
-  return 'vendedor'; // Taller (cliente y vendedor), Proveedor
+  if (tipo === 'Cliente comprador') return 'comprador';
+  // Taller (cliente y vendedor), Proveedor y Servicios CNC. "Servicios CNC" son talleres
+  // que venden maquinado o corte; hasta el 15 dic 2026 recibían el correo de compradores.
+  return 'vendedor';
 }
 
 // Ejemplos según el giro del prospecto (la búsqueda que lo encontró), para
@@ -447,7 +449,7 @@ function estadoDe(r) {
 }
 const slugEstado = (e) => sinAcentos(e).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 function servicioTaller(r) {
-  if (!/^taller/i.test(String(r.tipo || ''))) return null;
+  if (!/^taller/i.test(String(r.tipo || '')) && r.tipo !== 'Servicios CNC') return null;
   if (r.pais && !/m[eé]xico/i.test(r.pais)) return null;
   const texto = (r.productos_servicios || '') + ' ' + (r.segmento || '') + ' ' + (r.empresa || '');
   return SERVICIOS_TALLER.find((x) => x.patron.test(texto)) || null;

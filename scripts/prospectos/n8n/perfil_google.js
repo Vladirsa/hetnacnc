@@ -29,7 +29,7 @@ function slugDe(id) {
 }
 function segmento(tipo) {
   if (tipo === 'Instructor/Capacitación') return 'instructor';
-  if (tipo === 'Cliente comprador' || tipo === 'Servicios CNC') return 'comprador';
+  if (tipo === 'Cliente comprador') return 'comprador'; // Servicios CNC son talleres
   return 'vendedor';
 }
 function liga(ruta, paso) {
