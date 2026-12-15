@@ -50,6 +50,13 @@ export default function HeroFijo() {
             >
               <TS>Ver diseños (hay gratis)</TS>
             </LocalizedClientLink>
+            <LocalizedClientLink
+              href="/cam/muebles"
+              className="inline-block py-2 text-[14px] font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white md:py-3 md:text-[15px]"
+              data-testid="hero-muebles"
+            >
+              <TS>Diseña tu mueble y mándalo a cortar</TS>
+            </LocalizedClientLink>
           </div>
           <p className="m-0 hidden text-[13px] text-[#C9D2E0] sm:block">
             <a
