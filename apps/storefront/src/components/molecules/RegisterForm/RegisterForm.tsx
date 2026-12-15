@@ -332,6 +332,14 @@ const Form = () => {
           </Button>
         </Link>
       </Container>
+      {/* Clientes que además fabrican o venden: se registran allá con este mismo correo y contraseña */}
+      <p className="max-w-xl mx-auto mt-4 px-4 text-center text-sm text-[#6B675C]">
+        <T>¿Tienes taller o vendes material?</T>{" "}
+        <LocalizedClientLink href="/talleres/unete#registro" className="font-semibold text-[#C2560A] underline">
+          <T>Regístrate como taller o proveedor</T>
+        </LocalizedClientLink>
+        <T>. Si ya eres cliente, usa el mismo correo y contraseña.</T>
+      </p>
     </main>
   )
 }

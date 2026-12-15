@@ -32,7 +32,15 @@ export type DatosCuenta = {
   estado_mx?: string
   servicios?: string[]
   materiales?: string[]
+  /** taller (fabrica), proveedor (vende productos e insumos) o ambos; el mismo campo de "Tipo de cuenta" del panel */
+  tipo_cuenta?: string
+  /** Lo que vende un proveedor (Materiales, Herramientas…) */
+  vende?: string[]
 }
+
+export const TIPOS_CUENTA = ["taller", "proveedor", "ambos"] as const
+export const tipoCuenta = (v: unknown): (typeof TIPOS_CUENTA)[number] =>
+  (TIPOS_CUENTA as readonly string[]).includes(String(v)) ? (v as (typeof TIPOS_CUENTA)[number]) : "taller"
 
 type Deps = {
   // Medusa auth module
@@ -58,11 +66,12 @@ export function claveValida(p: unknown): p is string {
 // Lo que ya dijo en el formulario queda prellenado en "Perfil público del
 // taller" (apps/vendor/src/routes/perfil-taller: metadata.perfil).
 export function perfilInicial(d: DatosCuenta) {
-  const perfil: Record<string, unknown> = {}
+  const perfil: Record<string, unknown> = { tipo_cuenta: tipoCuenta(d.tipo_cuenta) }
   if (d.ciudad) perfil.ciudad = d.ciudad
   if (d.estado_mx) perfil.estado = d.estado_mx
   if (d.servicios?.length) perfil.servicios = d.servicios
   if (d.materiales?.length) perfil.materiales = d.materiales
+  if (d.vende?.length) perfil.vende = d.vende
   return perfil
 }
 

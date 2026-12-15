@@ -42,7 +42,7 @@ describe("cuenta del taller desde /talleres/unete", () => {
     expect(input.first_name).toBe("Juan")
     expect(input.last_name).toBe("Pérez López")
     expect(input.seller).toMatchObject({ name: base.nombre_taller, email: base.email, currency_code: "mxn" })
-    expect(input.seller.metadata.perfil).toEqual({ ciudad: "Querétaro", estado: "Querétaro", servicios: ["Corte láser"], materiales: ["MDF"] })
+    expect(input.seller.metadata.perfil).toEqual({ tipo_cuenta: "taller", ciudad: "Querétaro", estado: "Querétaro", servicios: ["Corte láser"], materiales: ["MDF"] })
     // La contraseña no se guarda en la tienda
     expect(JSON.stringify(input)).not.toContain(base.password)
   })
@@ -91,7 +91,14 @@ describe("cuenta del taller desde /talleres/unete", () => {
     expect(claveValida(undefined)).toBe(false)
   })
 
-  it("perfil inicial vacío si no dio datos opcionales", () => {
-    expect(perfilInicial({ email: "a@b.co", password: "x", nombre_taller: "T" })).toEqual({})
+  it("perfil inicial: sólo el tipo si no dio datos opcionales", () => {
+    expect(perfilInicial({ email: "a@b.co", password: "x", nombre_taller: "T" })).toEqual({ tipo_cuenta: "taller" })
+  })
+
+  it("proveedor: tipo de cuenta y lo que vende quedan en su perfil", () => {
+    expect(perfilInicial({ email: "a@b.co", password: "x", nombre_taller: "T", tipo_cuenta: "proveedor", vende: ["Materiales"] })).toEqual({ tipo_cuenta: "proveedor", vende: ["Materiales"] })
+    expect(perfilInicial({ email: "a@b.co", password: "x", nombre_taller: "T", tipo_cuenta: "ambos" }).tipo_cuenta).toBe("ambos")
+    // Un valor raro no se cuela: queda como taller
+    expect(perfilInicial({ email: "a@b.co", password: "x", nombre_taller: "T", tipo_cuenta: "admin" }).tipo_cuenta).toBe("taller")
   })
 })
