@@ -12,7 +12,8 @@ import { HERRAMIENTAS } from "./herramienta-correo"
 import { T_SOLICITUD } from "./licitacion"
 
 export const T_USO = "hetna_herramienta_uso"
-export const EVENTOS_USO = ["vista", "descarga", "cotizar", "fabricar", "correo", "cam"] as const
+// diseno: cambió algo del panel o subió un archivo; precio: vio el precio aproximado
+export const EVENTOS_USO = ["vista", "diseno", "precio", "descarga", "cotizar", "fabricar", "correo", "cam"] as const
 export type EventoUso = (typeof EVENTOS_USO)[number]
 
 let listo = false

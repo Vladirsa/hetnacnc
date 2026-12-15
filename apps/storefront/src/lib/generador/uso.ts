@@ -2,7 +2,8 @@
 // trae visitas, descargas, cotizaciones y fabricación). Las acciones avisan con
 // un evento del navegador y ContarUsoHerramienta (en la página de la
 // herramienta) lo cuenta; así ninguna herramienta tiene que saber del tablero.
-export const EVENTOS_USO = ["vista", "descarga", "cotizar", "fabricar", "correo", "cam"] as const
+// diseno: cambió algo del panel o subió un archivo; precio: vio el precio aproximado
+export const EVENTOS_USO = ["vista", "diseno", "precio", "descarga", "cotizar", "fabricar", "correo", "cam"] as const
 export type EventoUso = (typeof EVENTOS_USO)[number]
 export const EVENTO_USO = "hetna-uso-herramienta"
 
