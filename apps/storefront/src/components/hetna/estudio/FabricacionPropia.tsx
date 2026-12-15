@@ -9,6 +9,7 @@
 import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { T } from "@/components/hetna/i18n/Idioma"
+import { BarraDeshacer, VistaMedir } from "@/components/hetna/estudio/VistaMedir"
 import { RevisionFabricacion } from "@/components/hetna/estudio/RevisionFabricacion"
 import { compensarKerf, type Maquina2D, materialDeTexto, materialFab, type Revision, revisar } from "@/lib/generador/fabricacion"
 import { esDeRouter } from "@/lib/generador/simulacion"
@@ -95,6 +96,7 @@ export function SimulacionPropia({ dibujo, material }: { dibujo: Dibujo; materia
 
 const PESTANAS = [
   ["diseno", "Diseño"],
+  ["medir", "Medir"],
   ["sim", "Simulación"],
 ] as const
 
@@ -113,15 +115,17 @@ export function CentroFabricacion({
   ocultarZonas?: () => void
   children: React.ReactNode
 }) {
-  const [vista, setVista] = useState<"diseno" | "sim">("diseno")
+  const [vista, setVista] = useState<"diseno" | "medir" | "sim">("diseno")
   // al pedir las marcas se vuelve al diseño para verlas
   useEffect(() => {
     if (verZonas) setVista("diseno")
   }, [verZonas])
   const hay = !!dibujo && dibujo.trazos.length > 0
   const enSim = hay && vista === "sim"
+  const enMedir = hay && vista === "medir"
   return (
     <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex items-center gap-1">
       {hay && (
         <div className="flex gap-1" role="tablist" aria-label="Vista">
           {PESTANAS.map(([id, t]) => (
@@ -140,7 +144,11 @@ export function CentroFabricacion({
           ))}
         </div>
       )}
-      {enSim ? (
+        <BarraDeshacer className="ml-auto" />
+      </div>
+      {enMedir ? (
+        <VistaMedir dibujo={dibujo!} />
+      ) : enSim ? (
         <div className="overflow-hidden rounded-[14px] border border-[#1F2937] bg-[#0B0F15]">
           <SimulacionCorte dibujo={dibujo!} material={material} porOperacion={false} cambiarPorOperacion={() => {}} bloqueado />
         </div>

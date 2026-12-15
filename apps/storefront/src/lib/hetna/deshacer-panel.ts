@@ -18,7 +18,8 @@ type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTML
 
 function controles(raiz: HTMLElement): Control[] {
   return [...raiz.querySelectorAll<Control>("input, select, textarea, button[aria-pressed]")].filter((el) => {
-    if (el.closest("[data-sin-deshacer]")) return false
+    // ni la navegación ni las pestañas de vista: no son valores del diseño
+    if (el.closest("[data-sin-deshacer], nav, header, [role=tablist], [role=dialog]")) return false
     if (el instanceof HTMLInputElement) return TEXTOS.has(el.type) || el.type === "checkbox" || el.type === "radio"
     return true
   })

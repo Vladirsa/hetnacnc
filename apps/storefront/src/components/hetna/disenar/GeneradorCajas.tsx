@@ -10,6 +10,7 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 import { FORMATOS, rutaArchivo, type ArgCajas, type EsquemaCajas } from "@/lib/hetna/cajas"
 import { BloquePublicidad } from "./BloquePublicidad"
 import { SimulacionPropia, useFabricacion, VistaZonas } from "@/components/hetna/estudio/FabricacionPropia"
+import { BarraDeshacer, VistaMedir } from "@/components/hetna/estudio/VistaMedir"
 import { leerSVG } from "@/lib/generador/vectores"
 
 // Interfaz HETNA para un generador de Boxes.py, dentro del 2D Studio oscuro
@@ -170,7 +171,7 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
   const [material, setMaterial] = useState<string>("")
   const [vista, setVista] = useState<string>("")
   const [svgCrudo, setSvgCrudo] = useState<string>("") // tal cual sale, para la vista 3D
-  const [pestana, setPestana] = useState<"plano" | "3d" | "sim">("plano")
+  const [pestana, setPestana] = useState<"plano" | "3d" | "medir" | "sim">("plano")
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [abiertos, setAbiertos] = useState<Record<number, boolean>>({ 0: true, 1: true })
@@ -474,11 +475,12 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
         }`}
       >
         <div className="flex items-center gap-1 border-b border-[#1F2937] bg-[#0F141C] px-2 py-1.5 text-[12.5px] text-[#8A97AB]">
-          <div className="mr-auto flex gap-1">
+          <div className="mr-auto flex gap-1" data-sin-deshacer>
             {(
               [
                 ["plano", "Plano 2D"],
                 ["3d", "Vista 3D"],
+                ...(dibujoFab ? ([["medir", "Medir"]] as const) : []),
                 ...(dibujoFab ? ([["sim", "Simulación"]] as const) : []),
               ] as const
             ).map(([id, txt]) => (
@@ -495,6 +497,7 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
               </button>
             ))}
           </div>
+          <BarraDeshacer />
           {pestana === "plano" &&
             (
               [
@@ -508,6 +511,7 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
               </button>
             ))}
         </div>
+        {pestana === "medir" && dibujoFab && <VistaMedir dibujo={dibujoFab} className="min-h-0 flex-1 rounded-none border-0" />}
         {pestana === "sim" && dibujoFab && (
           <div className="flex-1 overflow-y-auto">
             <SimulacionPropia dibujo={dibujoFab} material={materialFab} />
