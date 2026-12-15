@@ -36,6 +36,7 @@ import argparse
 import json
 import math
 import os
+import re
 import sys
 import time
 import urllib.request
@@ -171,6 +172,29 @@ def tanda_de_hoy(n: int, probar: bool = False) -> list[tuple[str, str]]:
     return hoy
 
 
+FRASE_CONDICIONES = "Registrarse y recibir solicitudes es gratis; sólo paga una comisión baja si gana el trabajo."
+PREGUNTA_TALLER = "¿Le interesa recibir solicitudes de clientes de su zona?"
+# Condiciones que el modelo a veces inventa o revuelve: cifras, porcentajes, plazos o "sin costo".
+_CONDICION_MAL = re.compile(r"%|por ?ciento|sin (costo|comisi[oó]n|cargo)|primer[oa]s? (\w+ )?mes|cuota|mensualidad", re.I)
+
+
+def condiciones_fijas(mensaje: str) -> str:
+    """Quita del mensaje a un taller las frases con condiciones mal dichas y pone la frase fija."""
+    frases = re.findall(r"[^.?!]+[.?!]*", mensaje)
+    malas = [f for f in frases if _CONDICION_MAL.search(f)]
+    if not malas:
+        return mensaje
+    quedan = [f.strip() for f in frases if f not in malas and f.strip()]
+    sin_pregunta = any(f.strip().endswith("?") for f in malas) and not any(f.endswith("?") for f in quedan)
+    google = [f for f in quedan if "google" in f.lower()]
+    resto = [f for f in quedan if f not in google and f != FRASE_CONDICIONES]
+    pregunta = [PREGUNTA_TALLER] if sin_pregunta else []
+    if resto and resto[-1].endswith("?"):  # la frase va antes de la pregunta de cierre
+        pregunta, resto = [resto[-1]], resto[:-1]
+    nuevo = resto + [FRASE_CONDICIONES] + pregunta + google
+    return " ".join(nuevo)
+
+
 def procesar(d: object, r: dict, url: str, texto: str, senal: str, consulta: str, ya: set[str]) -> dict | None:
     if not isinstance(d, dict):
         return None
@@ -183,6 +207,8 @@ def procesar(d: object, r: dict, url: str, texto: str, senal: str, consulta: str
     for k in ("taller", "senal", "servicios", "ciudad", "estado", "pais", "web", "email", "fecha", "prueba", "por_que_ahora", "cuidado"):
         d[k] = txt(d.get(k))
     d["mensaje"] = " ".join(txt(d.get("mensaje"), 1500).split()[:90])
+    if tipo == "taller":
+        d["mensaje"] = condiciones_fijas(d["mensaje"])
     if d["senal"] not in SENALES:
         d["senal"] = senal
     if not d["web"].lower().startswith(("http://", "https://")):
