@@ -131,7 +131,7 @@ export function RegistroTaller() {
       className="mt-12 scroll-mt-24 rounded-3xl bg-[#142033] p-4 sm:p-8"
     >
       <div className="mb-5 text-white">
-        <h2 className="text-2xl font-extrabold sm:text-3xl"><TS>Registra tu taller</TS></h2>
+        <h2 className="text-2xl font-extrabold sm:text-3xl"><TS>Registra tu taller o negocio</TS></h2>
         <p className="mt-1 max-w-2xl text-white/80">
           <TS>Toma 1 minuto: con estos datos tu cuenta de taller queda lista, sin registrarte en otro lado. Lo demás lo completas después.</TS>
         </p>

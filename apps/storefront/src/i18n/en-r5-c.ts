@@ -57,8 +57,10 @@ export const EN_R5_C: Record<string, string> = {
     "Upload your workshop's basic information: name, services, materials and photos of your work.",
   "Qué pasa después de registrarte": "What happens after you register",
   "Te mandamos un correo de bienvenida.": "We send you a welcome email.",
-  "Creas tu cuenta en el panel de talleres con el mismo correo y completas tu perfil.":
-    "You create your account in the workshop panel with the same email and complete your profile.",
+  "Tu cuenta del panel queda creada al momento, con tu correo y tu contraseña.":
+    "Your panel account is created right away, with your email and password.",
+  "Confirmas tu correo con el botón que te mandamos y completas tu perfil cuando quieras.":
+    "You confirm your email with the button we send you and complete your profile whenever you like.",
   "Con eso empiezas a recibir solicitudes que sí puedes hacer.": "Then you start receiving requests you can actually do.",
   "Si el cliente paga dentro de HETNA, el pago queda registrado y protegido: cuando cobra HETNA, el dinero se queda guardado hasta que el cliente confirma que recibió, y si hay un problema HETNA lo revisa y decide antes de soltarlo. Las reseñas y la calificación de tu taller sólo cuentan con trabajos pagados dentro. Si el cliente y el taller hacen el trato por fuera, HETNA no puede ayudar ni responder por esa transacción.":
     "If the customer pays inside HETNA, the payment is recorded and protected: when HETNA collects, the money is held until the customer confirms receipt, and if there's a problem HETNA reviews it and decides before releasing it. Reviews and your workshop's rating only count jobs paid inside. If the customer and the workshop make the deal outside, HETNA can't help or answer for that transaction.",
