@@ -3,6 +3,8 @@ import { metaEnIdioma } from "@/i18n/servidor"
 import { PestanasLicitaciones } from "@/components/hetna/licitaciones/PestanasLicitaciones"
 import { estadosConLicitaciones, licitacionesDeGobierno } from "@/lib/licitaciones-gobierno/licitaciones-gobierno"
 import { ESTADOS_LICITACION } from "@/lib/licitaciones-gobierno/estados"
+import { oportunidadesParaMapa } from "@/lib/licitaciones-gobierno/oportunidades"
+import { MapaOportunidades } from "@/components/hetna/licitaciones/MapaOportunidades"
 import { EMPRESA, ligaWhatsApp } from "@/lib/hetna/empresa"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 
@@ -91,7 +93,8 @@ export default async function LicitacionesGobiernoPage({
     orden: ordenActual,
     cierra: cierraActual,
   })
-  const estadosMx = paisActual === "MX" ? await estadosConLicitaciones() : []
+  const [estadosMx, oportunidades] =
+    paisActual === "MX" ? await Promise.all([estadosConLicitaciones(), oportunidadesParaMapa().catch(() => undefined)]) : [[], undefined]
   const hayFiltros = Boolean(qActual || entidadActual || ordenActual || cierraActual || categoriaActual)
   // Al cambiar de país se borran estado y categoría (son de ese país); al
   // cambiar de categoría se conservan la búsqueda y los demás filtros.
@@ -350,6 +353,16 @@ export default async function LicitacionesGobiernoPage({
               })}
             </div>
           </>
+        )}
+
+        {/* Mapa: dónde hay licitaciones (por estado y por país) y trabajos de clientes */}
+        {paisActual === "MX" && oportunidades && (
+          <section aria-labelledby="mapa-lic" className="mt-12">
+            <h2 id="mapa-lic" className="mb-3 text-xl font-bold text-[#142033]">
+              <TS>Mapa de licitaciones y trabajos</TS>
+            </h2>
+            <MapaOportunidades oportunidades={oportunidades} />
+          </section>
         )}
 
         {/* Por estado: cada estado tiene su página (licitaciones-gobierno/<estado>) */}
