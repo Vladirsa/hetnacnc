@@ -8,6 +8,7 @@ import type { RedInfo, Pub, Config, Datos } from "../../lib/social/comun"
 import { Resultados } from "../../lib/social/resultados"
 import { CampanasAds, Estrategia, Fabrica, Puntaje, Radar } from "../../lib/social/estudio"
 import { CalendarioSemanal } from "../../lib/social/calendario"
+import { Resumen } from "../../lib/social/resumen"
 
 function Chips({ redes, todas, alCambiar }: { redes: string[]; todas: RedInfo[]; alCambiar: (r: string[]) => void }) {
   return (
@@ -1000,6 +1001,7 @@ function VideosTalleres({ redes, config, alCambiar }: { redes: RedInfo[]; config
 }
 
 const VISTAS = [
+  ["resumen", "Resumen"],
   ["referencias", "Referencias"],
   ["fabrica", "Fábrica"],
   ["estrategia", "Estrategia"],
@@ -1015,7 +1017,7 @@ const VISTAS = [
 ] as const
 
 export default function SocialHubPage() {
-  const [vista, setVista] = useState<(typeof VISTAS)[number][0]>("pendientes")
+  const [vista, setVista] = useState<(typeof VISTAS)[number][0]>("resumen")
   const [datos, setDatos] = useState<Datos | null>(null)
   const [error, setError] = useState("")
   // Filtros de las listas: red social, mercado y material (imagen/video)
@@ -1081,6 +1083,8 @@ export default function SocialHubPage() {
       </div>
       {!datos ? (
         !error && <p>Cargando…</p>
+      ) : vista === "resumen" ? (
+        <Resumen publicaciones={datos.publicaciones || []} irA={(v) => setVista(v as any)} />
       ) : vista === "fabrica" ? (
         <Fabrica alCambiar={() => void cargar()} irA={(v) => setVista(v as any)} />
       ) : vista === "radar" ? (
