@@ -1774,6 +1774,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
 
   return (
     <Estudio2D
+      sinDeshacer
       titulo={enfoque === "cocina" ? "Cocina y muebles de melamina" : "Mueble desde imagen"}
       acento="2D"
       subtitulo={enfoque === "cocina" ? "Gabinetes, libreros, roperos y cómodas a tu medida" : "Tu foto o plano, listo para maquilar"}

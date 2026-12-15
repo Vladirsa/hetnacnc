@@ -11,7 +11,7 @@
 //
 // La herramienta sólo arma el Dibujo (lib/generador/geo2d); aquí se ve, se
 // mide y se descarga en DXF, SVG o PDF, o se manda a cotizar o a fabricar.
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useParams } from "next/navigation"
 import dynamic from "next/dynamic"
@@ -30,6 +30,8 @@ import { CAPA_OPERACION, dibujoPorOperacion, esDeRouter, MAQUINA_INICIO, velocid
 import { BotonesCam } from "@/components/hetna/generador/BotonesCam"
 import { useTemaClaro, useTinta } from "@/lib/hetna/tema-estudio"
 import { ReglaMm } from "@/components/hetna/estudio/ReglaMm"
+import { useDeshacerPanel } from "@/lib/hetna/deshacer-panel"
+import { enRejilla, pasoRejilla, textoMedida, verticeCercano } from "@/lib/hetna/medir-2d"
 import { SelectorCama } from "@/components/hetna/estudio3d/SelectorCama"
 import { cabePlano, camaPara, useCamaElegida } from "@/lib/hetna/cama-elegida"
 import { CAMAS_PLANAS } from "@/lib/hetna/mesa-3d"
@@ -95,6 +97,7 @@ export function Estudio2D({
   alCotizar,
   medidasFabricar,
   cantidadFabricar,
+  sinDeshacer,
   textoFabricar,
   kerfPropio = false,
 }: {
@@ -147,6 +150,8 @@ export function Estudio2D({
   medidasFabricar?: string
   /** Cantidad de piezas, p. ej. "14 piezas" */
   cantidadFabricar?: string
+  /** la herramienta trae su propio deshacer (p. ej. Tableros): no se pone el de la barra */
+  sinDeshacer?: boolean
 }) {
   // herramienta: el slug de /disenar/[herramienta], para "Mándamelo por correo"
   // (el servidor rechaza un slug que no está en su lista)
@@ -273,6 +278,25 @@ export function Estudio2D({
   const claro = useTemaClaro()
   // cuadrícula con regla en mm detrás del dibujo (0 en la esquina de abajo a la izquierda del dibujo)
   const [regla, setRegla] = useState(true)
+  // Utilidades de la vista: rejilla que se ajusta al zoom, medir entre dos
+  // puntos y deshacer/rehacer los cambios del panel
+  const [rejilla, setRejilla] = useState(false)
+  const [medir, setMedir] = useState(false)
+  const [medida, setMedida] = useState<[number, number][]>([])
+  const asideRef = useRef<HTMLElement>(null)
+  const historial = useDeshacerPanel(asideRef, !sinDeshacer)
+  const t = useT()
+  // px por unidad del SVG (mm) con zoom 1: el SVG se ajusta a la caja menos el p-6
+  const [tamCaja, setTamCaja] = useState<[number, number]>([0, 0])
+  useEffect(() => {
+    const el = cajaRef.current
+    if (!el || typeof ResizeObserver === "undefined") return
+    const ro = new ResizeObserver(() => setTamCaja([el.clientWidth, el.clientHeight]))
+    ro.observe(el)
+    setTamCaja([el.clientWidth, el.clientHeight])
+    return () => ro.disconnect()
+  }, [])
+  const abajo = useRef<{ x: number; y: number } | null>(null)
   const svg = useMemo(() => {
     if (!dibujo || !b) return null
     const mar = Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.06 + 2
@@ -315,6 +339,99 @@ export function Estudio2D({
 
   // (memorizada: no se vuelve a armar en cada arrastre o zoom)
   const reglaSvg = useMemo(() => (svg && regla ? <ReglaMm W={svg.W} H={svg.H} mar={svg.mar} ancho={svg.ancho} alto={svg.alto} claro={claro} /> : null), [svg, regla, claro])
+
+  // escala de la vista: px de pantalla por mm (zoom incluido)
+  const pxMm0 = svg && tamCaja[0] > 48 && tamCaja[1] > 48 ? Math.min((tamCaja[0] - 48) / svg.W, (tamCaja[1] - 48) / svg.H) : 0
+  const pxMm = pxMm0 * vista.k
+  const pasos = pxMm > 0 ? pasoRejilla(pxMm) : null
+  const rejillaSvg = useMemo(() => {
+    if (!svg || !rejilla || !pasos) return null
+    // origen en el 0 de la regla (esquina de abajo a la izquierda del dibujo)
+    const ox = svg.mar
+    const oy = svg.H - svg.mar
+    const grosor = 1 / pxMm
+    const fino = claro ? "#D9D4C8" : "#1A2230"
+    const grueso = claro ? "#BDB6A6" : "#2C3A4F"
+    return (
+      <g aria-hidden="true" data-testid="rejilla">
+        <defs>
+          <pattern id="rejilla-fina" patternUnits="userSpaceOnUse" x={f(ox)} y={f(oy)} width={pasos.fino} height={pasos.fino}>
+            <path d={`M${pasos.fino} 0H0V${pasos.fino}`} fill="none" stroke={fino} strokeWidth={grosor} />
+          </pattern>
+          <pattern id="rejilla-gruesa" patternUnits="userSpaceOnUse" x={f(ox)} y={f(oy)} width={pasos.grueso} height={pasos.grueso}>
+            <path d={`M${pasos.grueso} 0H0V${pasos.grueso}`} fill="none" stroke={grueso} strokeWidth={grosor * 1.4} />
+          </pattern>
+        </defs>
+        <rect x={0} y={0} width={f(svg.W)} height={f(svg.H)} fill="url(#rejilla-fina)" />
+        <rect x={0} y={0} width={f(svg.W)} height={f(svg.H)} fill="url(#rejilla-gruesa)" />
+      </g>
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [svg, rejilla, pasos?.fino, pasos?.grueso, claro, pxMm > 0 ? Math.round(pxMm * 100) : 0])
+
+  // vértices del dibujo (en unidades del SVG) para que la medida se pegue a ellos
+  const vertices = useMemo(() => {
+    if (!svg || !dibujo || !b) return []
+    const out: [number, number][] = []
+    for (const t of dibujo.trazos) {
+      if (t.capa === "hoja" || t.capa === "guia") continue
+      for (const [x, y] of t.pts) out.push([x - b.x0 + svg.mar, svg.H - svg.mar - (y - b.y0)])
+    }
+    return out
+  }, [svg, dibujo, b])
+  // una medida nueva cuando cambia el dibujo
+  useEffect(() => setMedida([]), [svg])
+  useEffect(() => {
+    if (!medir) setMedida([])
+  }, [medir])
+  // punto de la pantalla → unidades del SVG (mm), con el arrastre y el zoom
+  useEffect(() => {
+    if (!medir) return
+    const onTecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMedida([])
+    }
+    window.addEventListener("keydown", onTecla)
+    return () => window.removeEventListener("keydown", onTecla)
+  }, [medir])
+  const aSvg = (cx: number, cy: number): [number, number] | null => {
+    if (!svg || !pxMm0) return null
+    const [px, py] = desdeCentro(cx, cy)
+    const v = vistaRef.current
+    return [svg.W / 2 + (px - v.x) / (v.k * pxMm0), svg.H / 2 + (py - v.y) / (v.k * pxMm0)]
+  }
+  const ponerPunto = (cx: number, cy: number) => {
+    const p = aSvg(cx, cy)
+    if (!p || !svg) return
+    const radio = 12 / pxMm
+    const pegado = verticeCercano(vertices, p[0], p[1], radio) || (rejilla && pasos ? enRejilla(p[0], p[1], pasos.fino, svg.mar, svg.H - svg.mar) : p)
+    setMedida((m) => (m.length >= 2 ? [pegado] : [...m, pegado]))
+  }
+  const datoMedida =
+    medida.length === 2
+      ? (() => {
+          const dx = Math.abs(medida[1][0] - medida[0][0])
+          const dy = Math.abs(medida[1][1] - medida[0][1])
+          return { d: Math.hypot(dx, dy), dx, dy }
+        })()
+      : null
+  const medidaSvg = (() => {
+    if (!medir || !medida.length || !pxMm) return null
+    const u = 1 / pxMm
+    const [a, c] = medida
+    return (
+      <g data-testid="medida" pointerEvents="none">
+        {c && <line x1={f(a[0])} y1={f(a[1])} x2={f(c[0])} y2={f(c[1])} stroke="#F28A3C" strokeWidth={f(2 * u)} strokeDasharray={`${f(6 * u)} ${f(4 * u)}`} />}
+        {medida.map((p, i) => (
+          <circle key={i} cx={f(p[0])} cy={f(p[1])} r={f(4.5 * u)} fill="#F28A3C" stroke={claro ? "#fff" : "#0D1015"} strokeWidth={f(1.5 * u)} />
+        ))}
+        {c && datoMedida && (
+          <text x={f((a[0] + c[0]) / 2)} y={f((a[1] + c[1]) / 2 - 8 * u)} fontSize={f(13 * u)} textAnchor="middle" fill="#F28A3C" stroke={claro ? "#fff" : "#0D1015"} strokeWidth={f(3 * u)} paintOrder="stroke" fontFamily="ui-monospace, monospace" fontWeight={700}>
+            {textoMedida(datoMedida.d)}
+          </text>
+        )}
+      </g>
+    )
+  })()
 
   const exportar = (tipo: "dxf" | "svg" | "pdf") => {
     if (!alArchivo?.trazos.length) return
@@ -384,7 +501,7 @@ export function Estudio2D({
 
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0D1015] text-white lg:flex-row">
-      <aside className="order-2 flex w-full flex-col gap-4 [&_button]:scroll-mt-[40vh] [&_select]:scroll-mt-[40vh] border-t border-[#1F2937] lg:order-none lg:border-t-0 bg-[#111722] p-4 lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))] lg:w-[300px] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r xl:w-[330px]">
+      <aside ref={asideRef} className="order-2 flex w-full flex-col gap-4 [&_button]:scroll-mt-[40vh] [&_select]:scroll-mt-[40vh] border-t border-[#1F2937] lg:order-none lg:border-t-0 bg-[#111722] p-4 lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))] lg:w-[300px] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r xl:w-[330px]">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-[#C2560A]/20 text-[#F28A3C]">{icono}</span>
           <div className="min-w-0">
@@ -424,10 +541,26 @@ export function Estudio2D({
           ) : (
             <span className="mr-auto font-semibold text-[#C9D2E0]"><T>Vista 2D</T></span>
           )}
-          {!en3D && !enPlano && !enSim && (
-            <button type="button" onClick={() => setRegla((r) => !r)} aria-pressed={regla} className="whitespace-nowrap rounded-[7px] px-2.5 py-1 hover:bg-[#1C2431] hover:text-white">
-              <T>{regla ? "Ocultar regla" : "Regla mm"}</T>
+          {historial.activo && <span className="flex items-center" role="group" aria-label={t("Historial")}>
+            <button type="button" onClick={historial.deshacer} disabled={!historial.puedeDeshacer} aria-label={t("Deshacer")} title={t("Deshacer (Ctrl+Z)")} className="whitespace-nowrap rounded-[7px] px-2 py-1 text-[15px] leading-none hover:bg-[#1C2431] hover:text-white disabled:opacity-35 disabled:hover:bg-transparent">
+              ↶
             </button>
+            <button type="button" onClick={historial.rehacer} disabled={!historial.puedeRehacer} aria-label={t("Rehacer")} title={t("Rehacer (Ctrl+Shift+Z)")} className="whitespace-nowrap rounded-[7px] px-2 py-1 text-[15px] leading-none hover:bg-[#1C2431] hover:text-white disabled:opacity-35 disabled:hover:bg-transparent">
+              ↷
+            </button>
+          </span>}
+          {!en3D && !enPlano && !enSim && (
+            <>
+              <button type="button" onClick={() => setMedir((m) => !m)} aria-pressed={medir} title={t("Toca dos puntos del dibujo")} className={`whitespace-nowrap rounded-[7px] px-2.5 py-1 hover:bg-[#1C2431] hover:text-white ${medir ? "bg-[#1C2431] text-white ring-1 ring-[#C2560A]" : ""}`}>
+                <T>Medir</T>
+              </button>
+              <button type="button" onClick={() => setRejilla((r) => !r)} aria-pressed={rejilla} className={`whitespace-nowrap rounded-[7px] px-2.5 py-1 hover:bg-[#1C2431] hover:text-white ${rejilla ? "bg-[#1C2431] text-white ring-1 ring-[#C2560A]" : ""}`}>
+                <T>Rejilla</T>
+              </button>
+              <button type="button" onClick={() => setRegla((r) => !r)} aria-pressed={regla} className="whitespace-nowrap rounded-[7px] px-2.5 py-1 hover:bg-[#1C2431] hover:text-white">
+                <T>{regla ? "Ocultar regla" : "Regla mm"}</T>
+              </button>
+            </>
           )}
           {(en3D || enPlano || enSim ? [] : [
             ["Ajustar", () => setVista({ x: 0, y: 0, k: 1 })],
@@ -446,10 +579,11 @@ export function Estudio2D({
         )}
         <div
           ref={cajaRef}
-          className={`hoja-estudio relative flex-1 cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing ${en3D || enPlano || enSim ? "hidden" : ""}`}
+          className={`hoja-estudio relative flex-1 ${medir ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"} touch-none select-none overflow-hidden ${en3D || enPlano || enSim ? "hidden" : ""}`}
           onPointerDown={(e) => {
             ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
             punteros.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+            abajo.current = punteros.current.size === 1 ? { x: e.clientX, y: e.clientY } : null
             empezarGesto()
           }}
           onPointerMove={(e) => {
@@ -471,13 +605,17 @@ export function Estudio2D({
           }}
           onPointerUp={(e) => {
             punteros.current.delete(e.pointerId)
+            // con Medir, un toque sin arrastrar pone un punto (arrastrar sigue moviendo la vista)
+            const d = abajo.current
+            if (medir && d && !punteros.current.size && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) ponerPunto(e.clientX, e.clientY)
+            abajo.current = null
             empezarGesto()
           }}
           onPointerCancel={(e) => {
             punteros.current.delete(e.pointerId)
             empezarGesto()
           }}
-          onDoubleClick={() => setVista({ x: 0, y: 0, k: 1 })}
+          onDoubleClick={() => !medir && setVista({ x: 0, y: 0, k: 1 })}
         >
           {svg ? (
             <svg
@@ -487,14 +625,38 @@ export function Estudio2D({
               role="img"
               aria-label={`Vista previa: ${titulo}`}
             >
+              {rejillaSvg}
               {reglaSvg}
               {svg.paths}
+              {medidaSvg}
             </svg>
           ) : (
             <div className="absolute inset-0 grid place-items-center p-6 text-center text-[14px] text-[#8A97AB]"><T>{vacio || "Ajusta los valores del panel."}</T></div>
           )}
+          {svg && (medir || (rejilla && pasos)) && (
+            <div className="pointer-events-none absolute left-2 top-2 flex flex-col gap-1 text-[12px]" aria-live="polite">
+              {medir && (
+                <span className="rounded-[7px] bg-[#0F141C]/90 px-2 py-1 text-[#C9D2E0] ring-1 ring-[#1F2937]" data-testid="dato-medida">
+                  {datoMedida ? (
+                    <>
+                      <b className="text-[#F28A3C]">{textoMedida(datoMedida.d)}</b>
+                      <span className="text-[#8A97AB]"> · ↔ {textoMedida(datoMedida.dx)} · ↕ {textoMedida(datoMedida.dy)}</span>
+                    </>
+                  ) : (
+                    <T>{medida.length ? "Toca el segundo punto" : "Toca dos puntos del dibujo"}</T>
+                  )}
+                </span>
+              )}
+              {rejilla && pasos && (
+                <span className="self-start rounded-[7px] bg-[#0F141C]/90 px-2 py-1 text-[#8A97AB] ring-1 ring-[#1F2937]" data-testid="dato-rejilla">
+                  <T>Rejilla</T>: {pasos.fino} <T>mm</T> · {pasos.grueso} <T>mm</T>
+                </span>
+              )}
+            </div>
+          )}
         </div>
-        <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-[#1F2937] bg-[#0F141C] px-4 py-2 text-[12.5px] text-[#8A97AB]">
+        {/* en el celular, un solo renglón deslizable: con varios renglones la vista se quedaba sin alto */}
+        <div className="flex gap-x-5 gap-y-1 overflow-x-auto whitespace-nowrap border-t border-[#1F2937] bg-[#0F141C] px-4 py-2 text-[12.5px] text-[#8A97AB] lg:flex-wrap lg:overflow-visible lg:whitespace-normal">
           {medidas && (
             <span>
               <T>Medidas:</T> <b className="text-white">{Math.round(ancho * 10) / 10} × {Math.round(alto * 10) / 10} <T>mm</T></b>
