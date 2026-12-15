@@ -8,6 +8,9 @@ import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useMemo, useRef, useState } from "react"
 
 import { Interruptor } from "@/components/hetna/estudio3d/Controles"
+import type { EntradaPrecioEnVivo } from "@/components/hetna/cotizar/usePrecioEnVivo"
+import { PrecioEstudio } from "@/components/hetna/estudio/PrecioEstudio"
+import { pedidoPrecioDibujo } from "@/lib/generador/precioDibujo"
 import { LENTES, MAT_CO2, TUBOS } from "@/lib/calculadora/laser-co2"
 import { MAQUINA_INICIO, type Maquina, mmss, type Operacion, OPERACIONES, simular, type Trabajo, type Velocidades, velocidadesDe } from "@/lib/generador/simulacion"
 import type { Dibujo } from "@/lib/generador/vectores"
@@ -78,9 +81,13 @@ export default function SimulacionCorte({
   porOperacion,
   cambiarPorOperacion,
   bloqueado,
+  precio,
 }: {
   dibujo: Dibujo
   material?: string
+  // el precio que ya muestra la herramienta (Estudio2D), para que no salgan dos cifras;
+  // sin él se calcula del dibujo con el material elegido aquí
+  precio?: EntradaPrecioEnVivo | null
   // descargas en el orden simulado con capas CORTE / GRABADO / MARCADO
   porOperacion: boolean
   cambiarPorOperacion: (v: boolean) => void
@@ -121,6 +128,13 @@ export default function SimulacionCorte({
   const mat = MAT_CO2[maquina.material] || MAT_CO2.mdf
   const sim = useMemo(() => simular(dibujo, vel, new Set(OPERACIONES.filter((o) => activas[o]))), [dibujo, vel, activas])
   const total = sim.total
+  // Costo del corte con las tarifas del Cotizador. En metal no: esta simulación es de láser CO2.
+  const metal = /l[aá]mina|acero|alumin|metal|lat[oó]n|cobre/i.test(material || "")
+  const delDibujo = useMemo(
+    () => (precio || metal || mat.prohibido ? null : pedidoPrecioDibujo(dibujo, maquina.material, maquina.espesor)),
+    [precio, metal, mat.prohibido, dibujo, maquina.material, maquina.espesor],
+  )
+  const entradaCosto = precio || delDibujo?.pedido || null
 
   // al cambiar el trabajo, vuelve al inicio
   useEffect(() => {
@@ -482,6 +496,12 @@ export default function SimulacionCorte({
               </>
             )}
           </dl>
+          {entradaCosto && (
+            <div data-testid="costo-simulacion">
+              <PrecioEstudio entrada={entradaCosto} />
+              {delDibujo?.grabado && <p className="m-0 text-[11.5px] text-[#8A97AB]"><T>No incluye el grabado ni el marcado: los talleres lo cotizan aparte.</T></p>}
+            </div>
+          )}
           <ol className="m-0 flex list-none flex-col gap-1 p-0">
             {orden.map((g, i) => {
               const activo = g.t0 <= t && t < g.t1
