@@ -188,6 +188,8 @@ export default async function HerramientaDiseno({ params }: Props) {
     return (
       <>
         <JsonLd datos={datosHerramienta(h)} />
+        {/* también se cuenta a quien la prueba sin cuenta (embudo de Resultados) */}
+        <ContarUsoHerramienta herramienta={herramienta} />
         <VistaPreviaSinCuenta locale={locale} ruta={`/disenar/${herramienta}`} />
         {!CLARAS.has(herramienta) ? (
           <Herramienta slug={herramienta} />
