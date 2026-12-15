@@ -77,7 +77,7 @@ CONSULTAS = [
 ]
 CIUDADES = ["", "CDMX", "Guadalajara", "Monterrey", "Puebla", "Querétaro", "León", "Toluca", "Tlaxcala", "Tijuana", "Mérida", "Aguascalientes", "Saltillo", "San Luis Potosí"]
 
-PROMPT = """Eres analista de HETNA CNC, red mexicana donde los clientes publican piezas a cotizar y los talleres CNC (corte láser, router, plasma, torno, fresadora, impresión 3D) reciben las solicitudes. Registro gratis; 1% de comisión los primeros 3 meses y luego 5%, sólo si cierran trabajo; app Cotizador para el taller; lugares de taller fundador.
+PROMPT = """Eres analista de HETNA CNC, red mexicana donde los clientes publican piezas a cotizar y los talleres CNC (corte láser, router, plasma, torno, fresadora, impresión 3D) reciben las solicitudes. Registro gratis y sin pago por contacto; el taller sólo paga una comisión baja si gana el trabajo; app Cotizador para el taller; lugares de taller fundador.
 
 Te paso un resultado de búsqueda (tipo de señal buscada: {senal}) y el texto de la página. Decide si detrás hay UN TALLER O NEGOCIO CNC CONCRETO EN MÉXICO que muestre señales de querer más clientes.
 
@@ -90,7 +90,7 @@ PLANTA GRANDE: si detrás hay una planta, fábrica o armadora grande en México 
 Criterio único: TALLER = vende servicio de corte, maquinado o fabricación A PEDIDO a otras empresas (aunque sea grande o de autopartes); PLANTA = fabrica su propio producto. Nunca marques las dos en true.
 
 MENSAJE ("mensaje"): español de México, trato de USTED en todo el texto, en primera persona como Vladímir de HETNA CNC, máx. 90 palabras, sin ligas, sin emojis, sin exagerar. Menciona la señal concreta, explica en 1 frase qué es HETNA (adaptada al tipo), cierra con UNA pregunta y sugiere buscar "HETNA CNC" en Google. Según el tipo:
-- TALLER: invítalo a recibir solicitudes de cotización de clientes que necesitan lo que él hace. NO le ofrezcas cotizaciones de otros talleres (él vende, no compra). Si mencionas condiciones, usa SÓLO las del primer párrafo (registro gratis; comisión sólo si cierran trabajo); nunca digas "sin comisión" ni inventes otras.
+- TALLER: invítalo a recibir solicitudes de cotización de clientes que necesitan lo que él hace. NO le ofrezcas cotizaciones de otros talleres (él vende, no compra). Si mencionas condiciones, copia TAL CUAL esta frase y ninguna otra: "Registrarse y recibir solicitudes es gratis; sólo paga una comisión baja si gana el trabajo." No pongas porcentajes, plazos ni cifras, nunca digas "sin comisión" ni "sin costo inicial".
 - PLANTA: dirígelo a compras o mantenimiento; ofrece conseguirles cotizaciones de varios talleres CNC de la región para piezas, herramentales y refacciones, sin costo para ellos. NO le hables como a un taller ni le menciones comisiones (las paga el taller).
 
 Califica de 0 a 5 (sé estricto, 5 es raro). Para una PLANTA, dolor y encaje se miden como dice la sección PLANTA GRANDE:
