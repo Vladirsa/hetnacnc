@@ -1,6 +1,8 @@
 import { TS } from "@/i18n/TS"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { licitacionesDeGobierno } from "@/lib/licitaciones-gobierno/licitaciones-gobierno"
+import { oportunidadesParaMapa } from "@/lib/licitaciones-gobierno/oportunidades"
+import { MapaOportunidades } from "./MapaOportunidades"
 
 // 14 dic 2026 (Vlado): "¿por qué en /trabajos no aparecen las licitaciones del
 // gobierno?". El tablero de HETNA muestra abajo una probadita de las de
@@ -16,7 +18,10 @@ function cierraEn(iso?: string | null) {
 }
 
 export async function GobiernoEnTrabajos() {
-  const { licitaciones, categorias, paises } = await licitacionesDeGobierno(undefined, undefined, "MX")
+  const [{ licitaciones, categorias, paises }, oportunidades] = await Promise.all([
+    licitacionesDeGobierno(undefined, undefined, "MX"),
+    oportunidadesParaMapa().catch(() => undefined),
+  ])
   const total = paises.reduce((n, p) => n + (p.abiertas || 0), 0)
   if (!total) return null
   const icono = new Map(categorias.map((c) => [c.clave, c.icono]))
@@ -68,6 +73,13 @@ export async function GobiernoEnTrabajos() {
             </LocalizedClientLink>
           ))}
       </div>
+
+      {/* Mapa: dónde hay licitaciones y trabajos (por estado y por país) */}
+      {oportunidades && (
+        <div className="mt-5">
+          <MapaOportunidades oportunidades={oportunidades} altura={380} />
+        </div>
+      )}
 
       {lista.length > 0 && (
         <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
