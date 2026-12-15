@@ -7,6 +7,7 @@ import "leaflet/dist/leaflet.css"
 import type { RedPorEstado } from "@/lib/foro/red"
 import type { EmpresasPorPais, PorUnirse } from "@/lib/hetna/directorio"
 import type { Taller } from "@/lib/hetna/talleres"
+import type { Oportunidades } from "@/lib/licitaciones-gobierno/oportunidades"
 
 // Mapa de la red CNC por estado, con un ícono por tipo (talleres verificados,
 // fundadores y de la comunidad, proveedores, profesionales y empresas del
@@ -52,7 +53,7 @@ const esc = (s: string) =>
 // Tipos del mapa: color e ícono (trazos de 24×24, en blanco sobre el color)
 // ---------------------------------------------------------------------
 
-type Tipo = "verificado" | "fundador" | "comunidad" | "proveedor" | "profesional" | "por_unirse"
+type Tipo = "verificado" | "fundador" | "comunidad" | "proveedor" | "profesional" | "por_unirse" | "licitacion" | "trabajo"
 
 const TIPOS: { id: Tipo; nombre: string; uno: string; varios: string; color: string; icono: string }[] = [
   {
@@ -104,6 +105,24 @@ const TIPOS: { id: Tipo; nombre: string; uno: string; varios: string; color: str
     color: "#7A7F87",
     icono: '<circle cx="12" cy="12" r="8.5" stroke-dasharray="3 2.5"/><path d="M12 8v8M8 12h8"/>',
   },
+  {
+    // 14 dic 2026: licitaciones de gobierno abiertas (todas, con las del giro aparte)
+    id: "licitacion",
+    nombre: "Licitaciones de gobierno",
+    uno: "licitación de gobierno abierta",
+    varios: "licitaciones de gobierno abiertas",
+    color: "#B34D07",
+    icono: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M9.5 12h6M9.5 15.5h6"/>',
+  },
+  {
+    // Trabajos que publican los clientes en HETNA (licitación HETNA)
+    id: "trabajo",
+    nombre: "Trabajos de clientes",
+    uno: "trabajo de cliente abierto",
+    varios: "trabajos de clientes abiertos",
+    color: "#0E7C86",
+    icono: '<rect x="3.5" y="8" width="17" height="11" rx="2"/><path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3.5 13h17"/>',
+  },
 ]
 
 const svgIcono = (t: (typeof TIPOS)[number], tam: number) =>
@@ -146,6 +165,9 @@ export default function MapaTalleres({
   locale = "mx",
   altura = 520,
   onEstado,
+  oportunidades,
+  ocultosIniciales = [],
+  soloOportunidades = false,
 }: {
   talleres: Taller[]
   red?: RedPorEstado
@@ -157,9 +179,15 @@ export default function MapaTalleres({
   altura?: number
   /** Al elegir "Ver talleres" en un globo, filtra la lista por ese estado. */
   onEstado?: (estado: string) => void
+  /** Licitaciones de gobierno y trabajos de clientes por estado/país */
+  oportunidades?: Oportunidades
+  /** Capas que empiezan apagadas (se prenden en la simbología) */
+  ocultosIniciales?: Tipo[]
+  /** Mapa sólo de oportunidades (páginas de licitaciones y trabajos) */
+  soloOportunidades?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [ocultos, setOcultos] = useState<Set<Tipo>>(new Set())
+  const [ocultos, setOcultos] = useState<Set<Tipo>>(new Set(ocultosIniciales))
 
   // Por estado: cuántos hay de cada tipo (y en qué municipios, para los talleres)
   const datos = useMemo(() => {
@@ -170,6 +198,18 @@ export default function MapaTalleres({
       proveedor: new Map(),
       profesional: new Map(),
       por_unirse: new Map(),
+      licitacion: new Map(),
+      trabajo: new Map(),
+    }
+    for (const [e, l] of Object.entries(oportunidades?.licitaciones || {})) {
+      const estado = estadoValido(e)
+      if (estado && l.total) porTipo.licitacion.set(estado, { estado, total: l.total, municipios: [] })
+    }
+    for (const [e, n] of Object.entries(oportunidades?.trabajos || {})) {
+      const estado = estadoValido(e)
+      if (!estado || !n) continue
+      const previo = porTipo.trabajo.get(estado)
+      porTipo.trabajo.set(estado, { estado, total: (previo?.total || 0) + n, municipios: [] })
     }
     for (const [e, g] of Object.entries(porUnirse)) {
       const estado = estadoValido(e)
@@ -185,7 +225,7 @@ export default function MapaTalleres({
       }
     }
     return porTipo
-  }, [talleres, red, porUnirse])
+  }, [talleres, red, porUnirse, oportunidades])
 
   const totales = useMemo(
     () => Object.fromEntries(TIPOS.map((t) => [t.id, [...datos[t.id].values()].reduce((a, g) => a + g.total, 0)])) as Record<Tipo, number>,
@@ -194,6 +234,12 @@ export default function MapaTalleres({
   const conTalleres = useMemo(() => agruparPorEstado(talleres), [talleres])
   const enPaises = useMemo(() => paises.filter((p) => CENTROS_PAIS[sinAcentos(p.pais)] && p.total > 0), [paises])
   const totalPaises = enPaises.reduce((a, p) => a + p.total, 0)
+  const licPaises = useMemo(() => (oportunidades?.licitacionesPais || []).filter((p) => CENTROS_PAIS[p.pais] && p.total > 0), [oportunidades])
+  const totalLicPaises = licPaises.reduce((a, p) => a + p.total, 0)
+  const slugDe = (estado: string) => {
+    const e = Object.entries(oportunidades?.licitaciones || {}).find(([k]) => sinAcentos(k) === sinAcentos(estado))
+    return e?.[1]
+  }
   const mapaRef = useRef<import("leaflet").Map | undefined>(undefined)
 
   // Se guarda la función en una ref para no rehacer el mapa cuando cambia
@@ -285,6 +331,29 @@ export default function MapaTalleres({
             liga.setAttribute("style", "display:block;margin:2px 0 0 26px;font-size:12.5px;font-weight:600;color:#C2560A")
             fila.appendChild(liga)
           }
+          if (t.id === "licitacion") {
+            const l = slugDe(estado)
+            if (l?.del_giro) {
+              const giro = document.createElement("div")
+              giro.setAttribute("style", "margin:2px 0 0 26px;font-size:12.5px;color:#40403A")
+              giro.textContent = `${l.del_giro} para talleres (mobiliario, herrería, corte…)`
+              fila.appendChild(giro)
+            }
+            if (l?.slug) {
+              const liga = document.createElement("a")
+              liga.href = `/${locale}/licitaciones-gobierno/${l.slug}`
+              liga.textContent = `Ver licitaciones de ${estado} →`
+              liga.setAttribute("style", "display:block;margin:2px 0 0 26px;font-size:12.5px;font-weight:600;color:#C2560A")
+              fila.appendChild(liga)
+            }
+          }
+          if (t.id === "trabajo") {
+            const liga = document.createElement("a")
+            liga.href = `/${locale}/trabajos?estado=${encodeURIComponent(estado)}#resultados`
+            liga.textContent = "Ver trabajos de este estado →"
+            liga.setAttribute("style", "display:block;margin:2px 0 0 26px;font-size:12.5px;font-weight:600;color:#C2560A")
+            fila.appendChild(liga)
+          }
           if (t.id === "proveedor" || t.id === "profesional") {
             const liga = document.createElement("a")
             liga.href = `/${locale}/foro-cnc/profesionales?estado=${encodeURIComponent(estado)}${t.id === "proveedor" ? "&tipo=proveedor" : ""}`
@@ -339,6 +408,33 @@ export default function MapaTalleres({
               `<strong style="color:#142033;font-size:15px">${esc(p.pais)}</strong>` +
                 `<div style="margin-top:6px;color:#40403A">${p.total} ${p.total === 1 ? "empresa CNC" : "empresas CNC"} por unirse a HETNA</div>` +
                 `<a href="${esc(p.ruta || `/${locale}/latinoamerica`)}" style="display:block;margin-top:4px;font-size:12.5px;font-weight:600;color:#C2560A">${p.ruta && p.ruta.includes("/importacion") ? "Ver proveedores de importación →" : "Ver empresas de " + esc(p.pais) + " →"}</a>`
+            )
+        }
+      }
+
+      // Licitaciones de otros países: un punto naranja por país (a un lado del de
+      // empresas por unirse para no encimarse)
+      const tipoLic = TIPOS.find((t) => t.id === "licitacion")!
+      if (!ocultos.has("licitacion")) {
+        for (const p of licPaises) {
+          const centro = CENTROS_PAIS[p.pais]
+          const icono = L.divIcon({
+            className: "",
+            html:
+              `<div style="position:relative;width:${TAM}px;height:${TAM}px;border-radius:50%;background:${tipoLic.color};border:2.5px solid #fff;box-sizing:border-box;` +
+              `box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center" title="${esc(p.pais)}: ${p.total}">${svgIcono(tipoLic, 17)}` +
+              `<span style="position:absolute;top:-7px;right:-8px;min-width:19px;height:19px;padding:0 4px;border-radius:10px;background:#142033;color:#fff;font:700 11px/19px system-ui,sans-serif;text-align:center;border:2px solid #fff;box-sizing:border-box">${p.total}</span></div>`,
+            iconSize: [TAM, TAM],
+            iconAnchor: [-6, TAM / 2],
+            popupAnchor: [TAM / 2 + 6, -TAM / 2],
+          })
+          const nombre = p.pais.replace(/\b\w/g, (c) => c.toUpperCase())
+          L.marker(centro, { icon: icono, title: nombre, alt: `Licitaciones de gobierno en ${nombre}` })
+            .addTo(mapa)
+            .bindPopup(
+              `<strong style="color:#142033;font-size:15px">${esc(nombre)}</strong>` +
+                `<div style="margin-top:6px;color:#40403A">${p.total} ${p.total === 1 ? "licitación de gobierno abierta" : "licitaciones de gobierno abiertas"} para talleres</div>` +
+                `<a href="/${locale}/licitaciones-gobierno?pais=${esc(p.clave)}" style="display:block;margin-top:4px;font-size:12.5px;font-weight:600;color:#C2560A">Ver licitaciones de ${esc(nombre)} →</a>`
             )
         }
       }
@@ -413,7 +509,7 @@ export default function MapaTalleres({
       activo = false
       mapa?.remove()
     }
-  }, [datos, ocultos, locale, enPaises])
+  }, [datos, ocultos, locale, enPaises, licPaises])
 
   const alternar = (id: Tipo) =>
     setOcultos((s) => {
@@ -437,11 +533,34 @@ export default function MapaTalleres({
         // mapa y no tapan la barra inferior del celular (z-40)
         className="relative z-0 isolate w-full overflow-hidden rounded-2xl border border-[#E7E4DC] bg-[#FFFFFF]"
         role="region"
-        aria-label="Mapa de la red CNC por estado"
+        aria-label={soloOportunidades ? "Mapa de licitaciones y trabajos por estado" : "Mapa de la red CNC por estado"}
       />
 
       {/* Auditoría de mejoras, tarea 5: talleres activos y empresas por unirse
           se cuentan aparte, nunca sumados */}
+      {soloOportunidades ? (
+        <p className="mt-3 text-center text-[14.5px] text-[#142033]">
+          <strong><T>Licitaciones de gobierno abiertas en México:</T> {totales.licitacion}</strong>
+          {totalLicPaises > 0 && (
+            <span className="text-[#6B675C]">
+              {" "}<T>· En otros</T> {licPaises.length} <T>países:</T> {totalLicPaises}{" "}
+              <button
+                type="button"
+                onClick={() =>
+                  mapaRef.current?.flyToBounds(
+                    [[23.6, -102.5] as [number, number], ...licPaises.map((p) => CENTROS_PAIS[p.pais])],
+                    { padding: [30, 30], maxZoom: 4 }
+                  )
+                }
+                className="font-semibold text-[#C2560A] underline"
+              >
+                <T>verlos en el mapa</T>
+              </button>
+            </span>
+          )}
+          {totales.trabajo > 0 && <span className="text-[#6B675C]"> <T>· Trabajos de clientes:</T> {totales.trabajo}</span>}
+        </p>
+      ) : (
       <p className="mt-3 text-center text-[14.5px] text-[#142033]" data-testid="conteo-red">
         {/* Ronda 17: decía «activos 3» junto a «5 talleres» del directorio; el mapa sólo cuenta los que tienen ubicación */}
         <strong><T>Talleres con ubicación en el mapa:</T> {totales.verificado + totales.fundador + totales.comunidad}</strong>
@@ -467,10 +586,11 @@ export default function MapaTalleres({
           </span>
         )}
       </p>
+      )}
 
       {/* Simbología: cada tipo se puede ocultar o mostrar */}
       <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-2 rounded-xl border border-[#E7E4DC] bg-[#FAF8F3] px-4 py-3">
-        {TIPOS.filter((t) => totales[t.id] > 0).map((t) => {
+        {TIPOS.filter((t) => totales[t.id] > 0 || (t.id === "licitacion" && totalLicPaises > 0)).map((t) => {
           const apagado = ocultos.has(t.id)
           return (
             <button
@@ -486,11 +606,17 @@ export default function MapaTalleres({
                 style={{ background: t.color }}
                 dangerouslySetInnerHTML={{ __html: svgIcono(t, 15) }}
               />
-              <T>{t.nombre}</T> <span className="text-[#6B675C]">({totales[t.id]})</span>
+              <T>{t.nombre}</T> <span className="text-[#6B675C]">({totales[t.id] + (t.id === "licitacion" ? totalLicPaises : 0)})</span>
             </button>
           )
         })}
       </div>
+
+      {!soloOportunidades && (totales.licitacion > 0 || totales.trabajo > 0) && (
+        <p className="mt-2 text-center text-xs text-[#6B675C]">
+          <T>Toca «Licitaciones de gobierno» o «Trabajos de clientes» para ver dónde hay trabajo en el mapa.</T>
+        </p>
+      )}
 
       {conTalleres.length > 0 && (
         <ul className="mt-3 flex flex-wrap gap-2 text-sm">
