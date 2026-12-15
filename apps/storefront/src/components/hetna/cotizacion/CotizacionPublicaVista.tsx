@@ -215,9 +215,10 @@ export function CotizacionPublicaVista({ token, inicial, pago }: Props) {
           </div>
           {conAnticipo ? (
             <>
-              <Fila k={c.anticipo.estado === "pagado" ? "Anticipo pagado" : "Anticipo"} v={mxn(Math.max(c.anticipo.monto, c.anticipo.pagado))} />
+              {/* Mientras no paga, el anticipo es lo que SE PIDE para iniciar (no algo ya recibido) */}
+              <Fila k={c.anticipo.estado === "pagado" ? "Anticipo pagado ✓" : c.anticipo.pagado > 0 ? "Anticipo (pago parcial)" : "Anticipo para iniciar (pendiente de pago)"} v={mxn(Math.max(c.anticipo.monto, c.anticipo.pagado))} />
               <div className="flex justify-between text-[16px] font-semibold text-[#142033]">
-                <dt><T>Resta por pagar</T></dt>
+                <dt><T>{c.anticipo.pagado > 0 ? "Resta por pagar" : "Saldo al entregar"}</T></dt>
                 <dd className="m-0">{mxn(saldo)} <Tr>{moneda}</Tr></dd>
               </div>
             </>
