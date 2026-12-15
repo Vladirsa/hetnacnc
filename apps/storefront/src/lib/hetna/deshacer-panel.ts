@@ -90,33 +90,34 @@ function poner(el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement, v
 }
 
 /** Una pasada: aplica lo que difiere. Primero los botones de opción (pueden
- *  cambiar qué campos se ven), después lo demás. Regresa si aplicó algo. */
-function aplicarPasada(raiz: HTMLElement, meta: Foto) {
+ *  cambiar qué campos se ven), después lo demás. Regresa si aplicó algo.
+ *  `tocados`: botones ya clicados en esta restauración (no se repiten: un botón
+ *  de "plantilla" que cambia varias cosas a la vez podría ciclar). */
+function aplicarPasada(raiz: HTMLElement, meta: Foto, tocados: Set<string>) {
   const m = mapaControles(raiz)
-  let hizo = false
   const botones: [string, HTMLButtonElement][] = []
   const resto: [string, Control][] = []
   for (const [k, el] of m) (el instanceof HTMLButtonElement ? botones : resto).push([k, el as never])
-  for (const [k, el] of botones) {
-    const v = meta.get(k)
-    if (v === undefined || valor(el) === v) continue
-    // Una opción que debe quedar elegida: clic. Una que debe apagarse: si en su
-    // grupo otra opción pasa de apagada a elegida, ese clic la apaga sola; si no
-    // (un interruptor), otro clic la apaga.
-    if (v === "0") {
-      const otra = botones.some(([k2, b2]) => b2 !== el && b2.parentElement === el.parentElement && meta.get(k2) === "1" && valor(b2) === "0")
-      if (otra) continue
-    }
-    el.click()
-    hizo = true
-    break // la vista puede cambiar: lo demás en la siguiente pasada
+  const pendientes = botones.filter(([k, el]) => !tocados.has(k) && meta.get(k) !== undefined && valor(el) !== meta.get(k))
+  // primero lo que debe quedar elegido; luego apagar (un interruptor se apaga con
+  // otro clic; una opción de grupo se apaga sola al elegir otra, así que esa no)
+  const elegir = pendientes.find(([k]) => meta.get(k) === "1")
+  const apagar = pendientes.find(([k, el]) => meta.get(k) === "0" && !botones.some(([k2, b2]) => b2 !== el && b2.parentElement === el.parentElement && meta.get(k2) === "1"))
+  const boton = elegir || apagar
+  if (boton) {
+    tocados.add(boton[0])
+    boton[1].click()
+    return true // la vista puede cambiar: lo demás en la siguiente pasada
   }
-  if (hizo) return true
+  let hizo = false
   for (const [k, el] of resto) {
     const v = meta.get(k)
     if (v === undefined || valor(el) === v) continue
-    if (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio")) el.click()
-    else poner(el as HTMLInputElement, v)
+    if (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio")) {
+      if (tocados.has(k)) continue
+      tocados.add(k)
+      el.click()
+    } else poner(el as HTMLInputElement, v)
     hizo = true
   }
   return hizo
@@ -125,8 +126,9 @@ function aplicarPasada(raiz: HTMLElement, meta: Foto) {
 const esperar = () => new Promise((r) => setTimeout(r, 0))
 
 export async function restaurar(raiz: HTMLElement, meta: Foto) {
-  for (let i = 0; i < 12; i++) {
-    if (!aplicarPasada(raiz, meta)) return
+  const tocados = new Set<string>()
+  for (let i = 0; i < 20; i++) {
+    if (!aplicarPasada(raiz, meta, tocados)) return
     await esperar()
   }
 }
@@ -179,6 +181,7 @@ export function useDeshacerPanel(ref: React.RefObject<HTMLElement | null>, activ
     }
     raiz.addEventListener("pointerdown", antesDeTocar, true)
     raiz.addEventListener("keydown", antesDeTocar, true)
+    raiz.addEventListener("focusin", antesDeTocar, true)
     raiz.addEventListener("input", alCambiar)
     raiz.addEventListener("change", alCambiar)
     raiz.addEventListener("click", alCambiar)
@@ -187,6 +190,7 @@ export function useDeshacerPanel(ref: React.RefObject<HTMLElement | null>, activ
       clearTimeout(t)
       raiz.removeEventListener("pointerdown", antesDeTocar, true)
       raiz.removeEventListener("keydown", antesDeTocar, true)
+      raiz.removeEventListener("focusin", antesDeTocar, true)
       raiz.removeEventListener("input", alCambiar)
       raiz.removeEventListener("change", alCambiar)
       raiz.removeEventListener("click", alCambiar)
