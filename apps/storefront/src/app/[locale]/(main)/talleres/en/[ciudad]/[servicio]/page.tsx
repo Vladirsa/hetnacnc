@@ -6,6 +6,7 @@
 // publica gratis y los talleres le mandan propuesta dentro de HETNA.
 // Sólo datos reales (lib/seo/estados.ts): con menos de MIN_EMPRESAS talleres de
 // ese servicio la página lleva noindex; sin ninguno, regresa a la del estado.
+import { LicitacionesDelEstado } from "@/components/hetna/licitaciones/LicitacionesDelEstado"
 import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
@@ -297,6 +298,9 @@ export default async function ServicioEnEstado({ params }: Props) {
           <TS>Registrar mi taller gratis</TS>
         </LocalizedClientLink>
       </section>
+
+      {/* Licitaciones de gobierno abiertas en el estado (contenido que cambia a diario) */}
+      <LicitacionesDelEstado estado={c.estado} className="mt-10" />
 
       <section className="mt-10">
         <h2 className="text-xl font-extrabold text-[#142033]"><TS>Preguntas frecuentes</TS></h2>
