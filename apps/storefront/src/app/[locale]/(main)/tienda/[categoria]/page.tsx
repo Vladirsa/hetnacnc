@@ -1,6 +1,7 @@
 // /mx/tienda/<categoria> — los productos de una categoría de la tienda.
 // Una categoría sin productos muestra "Próximamente" con Avísame (nunca 404);
 // una que no existe manda a /mx/tienda.
+import { ligaCortarDiseno } from "@/lib/cotizador/rapido"
 import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
@@ -112,8 +113,8 @@ export default async function CategoriaTiendaPage({ params }: { params: Promise<
         ) : (
           <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {productos.map((p) => (
-              <li key={p.id}>
-                <LocalizedClientLink href={`/products/${p.handle}`} className="group flex h-full flex-col rounded-md border border-[#D4D9DF] bg-white hover:border-[#1E2329]">
+              <li key={p.id} className="flex flex-col">
+                <LocalizedClientLink href={`/products/${p.handle}`} className="group flex flex-1 flex-col rounded-md border border-[#D4D9DF] bg-white hover:border-[#1E2329]">
                   <div className="relative aspect-[4/3] overflow-hidden rounded-t-md bg-[#FFFFFF]">
                     {p.imagen ? (
                       <Image src={p.imagen} alt="" fill sizes="(min-width: 1024px) 30vw, (min-width: 640px) 45vw, 100vw" className="object-cover" />
@@ -132,6 +133,14 @@ export default async function CategoriaTiendaPage({ params }: { params: Promise<
                     </div>
                   </div>
                 </LocalizedClientLink>
+                {def?.clave === "disenos-digitales" && (
+                  <LocalizedClientLink
+                    href={ligaCortarDiseno({ handle: p.handle, titulo: p.titulo })}
+                    className="mt-2 block rounded-md border border-[#C24E03] px-3 py-2 text-center text-[14px] font-semibold text-[#C24E03] hover:bg-[#FFF4EC]"
+                  >
+                    <TS>✂️ Mándalo a cortar con un taller</TS>
+                  </LocalizedClientLink>
+                )}
               </li>
             ))}
           </ul>

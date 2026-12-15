@@ -1,5 +1,8 @@
 // Cotización rápida "Trayectoria corta" (dic 2026)
 export const EN_COTIZAR_RAPIDO: Record<string, string> = {
+  "Diseño de la tienda:": "Design from the store:",
+  "No necesitas subir archivo: el taller recibe la liga al diseño. Si ya lo compraste, puedes subirlo para que lo vea al instante.": "No need to upload a file: the shop gets the link to the design. If you already bought it, you can upload it so they see it right away.",
+  "✂️ Mándalo a cortar con un taller": "✂️ Send it to a shop to cut",
   "Foto, archivo o descríbelo": "Photo, file or describe it",
   "Suelta o elige tu archivo": "Drop or choose your file",
   "DXF, SVG, STL, OBJ, STEP, PDF o foto · hasta": "DXF, SVG, STL, OBJ, STEP, PDF or photo · up to",
