@@ -77,7 +77,7 @@ CONSULTAS = [
 ]
 CIUDADES = ["", "CDMX", "Guadalajara", "Monterrey", "Puebla", "Querétaro", "León", "Toluca", "Tlaxcala", "Tijuana", "Mérida", "Aguascalientes", "Saltillo", "San Luis Potosí"]
 
-PROMPT = """Eres analista de HETNA CNC, red mexicana donde los clientes publican piezas a cotizar y los talleres CNC (corte láser, router, plasma, torno, fresadora, impresión 3D) reciben las solicitudes. Registro gratis y sin pago por contacto; el taller sólo paga una comisión baja si gana el trabajo; app Cotizador para el taller; lugares de taller fundador.
+PROMPT = """Eres analista de HETNA CNC, red mexicana donde los clientes publican piezas a cotizar y los talleres CNC (corte láser, router, plasma, torno, fresadora, impresión 3D) reciben las solicitudes. Registrarse y recibir solicitudes es gratis; sólo paga una comisión baja si gana el trabajo; app Cotizador para el taller; lugares de taller fundador.
 
 Te paso un resultado de búsqueda (tipo de señal buscada: {senal}) y el texto de la página. Decide si detrás hay UN TALLER O NEGOCIO CNC CONCRETO EN MÉXICO que muestre señales de querer más clientes.
 
