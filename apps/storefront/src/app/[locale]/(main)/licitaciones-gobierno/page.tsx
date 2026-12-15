@@ -1,7 +1,10 @@
 import { TS } from "@/i18n/TS"
 import { metaEnIdioma } from "@/i18n/servidor"
 import { PestanasLicitaciones } from "@/components/hetna/licitaciones/PestanasLicitaciones"
-import { licitacionesDeGobierno } from "@/lib/licitaciones-gobierno/licitaciones-gobierno"
+import { estadosConLicitaciones, licitacionesDeGobierno } from "@/lib/licitaciones-gobierno/licitaciones-gobierno"
+import { ESTADOS_LICITACION } from "@/lib/licitaciones-gobierno/estados"
+import { oportunidadesParaMapa } from "@/lib/licitaciones-gobierno/oportunidades"
+import { MapaOportunidades } from "@/components/hetna/licitaciones/MapaOportunidades"
 import { EMPRESA, ligaWhatsApp } from "@/lib/hetna/empresa"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 
@@ -90,6 +93,8 @@ export default async function LicitacionesGobiernoPage({
     orden: ordenActual,
     cierra: cierraActual,
   })
+  const [estadosMx, oportunidades] =
+    paisActual === "MX" ? await Promise.all([estadosConLicitaciones(), oportunidadesParaMapa().catch(() => undefined)]) : [[], undefined]
   const hayFiltros = Boolean(qActual || entidadActual || ordenActual || cierraActual || categoriaActual)
   // Al cambiar de país se borran estado y categoría (son de ese país); al
   // cambiar de categoría se conservan la búsqueda y los demás filtros.
@@ -348,6 +353,45 @@ export default async function LicitacionesGobiernoPage({
               })}
             </div>
           </>
+        )}
+
+        {/* Mapa: dónde hay licitaciones (por estado y por país) y trabajos de clientes */}
+        {paisActual === "MX" && oportunidades && (
+          <section aria-labelledby="mapa-lic" className="mt-12">
+            <h2 id="mapa-lic" className="mb-3 text-xl font-bold text-[#142033]">
+              <TS>Mapa de licitaciones y trabajos</TS>
+            </h2>
+            <MapaOportunidades oportunidades={oportunidades} />
+          </section>
+        )}
+
+        {/* Por estado: cada estado tiene su página (licitaciones-gobierno/<estado>) */}
+        {paisActual === "MX" && (
+          <section aria-labelledby="por-estado" className="mt-12">
+            <h2 id="por-estado" className="text-xl font-bold text-[#142033]">
+              <TS>Licitaciones por estado</TS>
+            </h2>
+            <p className="mt-1 text-sm text-[#6B675C]">
+              <TS>Todas las licitaciones federales abiertas de cada estado, con las de tu giro destacadas.</TS>
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+              {(estadosMx.length ? estadosMx : ESTADOS_LICITACION.map((e) => ({ ...e, del_giro: 0, total: 0 }))).map((e) => (
+                <LocalizedClientLink
+                  key={e.slug}
+                  href={`/licitaciones-gobierno/${e.slug}`}
+                  className="flex min-h-[44px] items-center justify-between gap-2 rounded-lg border border-[#E7E4DC] px-3 text-sm text-[#142033] hover:border-[#C2560A]"
+                >
+                  <span>{e.nombre}</span>
+                  {e.total > 0 && (
+                    <span className="text-xs text-[#6B675C]">
+                      {e.total}
+                      {e.del_giro > 0 && <span className="ml-1 font-bold text-[#B34D07]">· {e.del_giro}</span>}
+                    </span>
+                  )}
+                </LocalizedClientLink>
+              ))}
+            </div>
+          </section>
         )}
 
         <div className="mt-10 rounded-xl border border-[#E7E4DC] bg-white p-6 text-sm text-[#6B675C]">

@@ -84,7 +84,7 @@ export async function avisarNuevasGobierno(knex: any, logger: Logger) {
   // Nuevas = abiertas, nunca avisadas y con al menos un día para preparar la propuesta
   // Por ahora sólo México avisa (las de otros países se ven en la página)
   const nuevas = (await knex(T_LICITACION_GOB)
-    .where({ estado: "abierta", pais: "MX" })
+    .where({ estado: "abierta", pais: "MX", del_giro: true })
     .whereNull("avisada_en")
     .where((w: any) => w.whereNull("fecha_limite").orWhere("fecha_limite", ">", knex.raw("now() + interval '1 day'")))
     .orderBy("fecha_limite", "asc")) as any[]
@@ -118,7 +118,7 @@ export async function avisarNuevasGobierno(knex: any, logger: Logger) {
   // Resumen de los lunes para el plan Gratis (invitación a subir de plan)
   if (esLunesCdmx() && gratis.length) {
     const semana = (await knex(T_LICITACION_GOB)
-      .where({ estado: "abierta", pais: "MX" })
+      .where({ estado: "abierta", pais: "MX", del_giro: true })
       .where("created_at", ">", knex.raw("now() - interval '7 days'"))
       .count({ n: "*" })
       .first()) as any

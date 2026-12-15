@@ -18,6 +18,7 @@ const rutaDePais = (pais: string) => {
 }
 import { listarTalleres } from "@/lib/hetna/talleres"
 import { redPorEstado } from "@/lib/foro/red"
+import { oportunidadesParaMapa } from "@/lib/licitaciones-gobierno/oportunidades"
 import { ServicioNacional } from "@/components/hetna/seo/ServicioNacional"
 
 // SEO 5 dic 2026: «taller cnc» (posición 43.8) y «taller de maquinado cnc» (51.6).
@@ -60,7 +61,13 @@ export default async function TalleresPage({
   params: Promise<{ locale: string }>
 }) {
   const { locale } = await params
-  const [talleres, red, directorio, paises] = await Promise.all([listarTalleres(), redPorEstado(), directorioMexico(), contarPorPais()])
+  const [talleres, red, directorio, paises, oportunidades] = await Promise.all([
+    listarTalleres(),
+    redPorEstado(),
+    directorioMexico(),
+    contarPorPais(),
+    oportunidadesParaMapa().catch(() => undefined),
+  ])
 
   return (
     <main className="mx-auto w-full max-w-[1280px] px-4 py-8 lg:px-8">
@@ -133,7 +140,7 @@ export default async function TalleresPage({
           que cualquier taller real; ahora sólo sale si hay un anuncio pagado. */}
       <AnunciosEspacio espacio="directorio_talleres" titulo="Talleres destacados" columnas className="mb-6" />
 
-      <DirectorioTalleres talleres={talleres} locale={locale} red={red} porUnirse={contarPorEstado(directorio)} paises={paises.map((x) => ({ ...x, ruta: rutaDePais(x.pais) }))} />
+      <DirectorioTalleres talleres={talleres} locale={locale} red={red} porUnirse={contarPorEstado(directorio)} paises={paises.map((x) => ({ ...x, ruta: rutaDePais(x.pais) }))} oportunidades={oportunidades} />
 
       <ServicioNacional
         clave="maquinado"

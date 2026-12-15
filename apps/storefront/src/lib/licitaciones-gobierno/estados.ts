@@ -1,0 +1,38 @@
+// Los 32 estados de México con página propia de licitaciones
+// (/mx/licitaciones-gobierno/<slug>). Misma lista que el backend
+// (packages/api/src/lib/licitaciones-gobierno.ts, ESTADOS_MX); aquí la usan
+// el mapa del sitio y las páginas sin tener que preguntarle al backend.
+export const ESTADOS_LICITACION: { slug: string; nombre: string }[] = [
+  { slug: "aguascalientes", nombre: "Aguascalientes" },
+  { slug: "baja-california", nombre: "Baja California" },
+  { slug: "baja-california-sur", nombre: "Baja California Sur" },
+  { slug: "campeche", nombre: "Campeche" },
+  { slug: "chiapas", nombre: "Chiapas" },
+  { slug: "chihuahua", nombre: "Chihuahua" },
+  { slug: "ciudad-de-mexico", nombre: "Ciudad de México" },
+  { slug: "coahuila", nombre: "Coahuila" },
+  { slug: "colima", nombre: "Colima" },
+  { slug: "durango", nombre: "Durango" },
+  { slug: "estado-de-mexico", nombre: "Estado de México" },
+  { slug: "guanajuato", nombre: "Guanajuato" },
+  { slug: "guerrero", nombre: "Guerrero" },
+  { slug: "hidalgo", nombre: "Hidalgo" },
+  { slug: "jalisco", nombre: "Jalisco" },
+  { slug: "michoacan", nombre: "Michoacán" },
+  { slug: "morelos", nombre: "Morelos" },
+  { slug: "nayarit", nombre: "Nayarit" },
+  { slug: "nuevo-leon", nombre: "Nuevo León" },
+  { slug: "oaxaca", nombre: "Oaxaca" },
+  { slug: "puebla", nombre: "Puebla" },
+  { slug: "queretaro", nombre: "Querétaro" },
+  { slug: "quintana-roo", nombre: "Quintana Roo" },
+  { slug: "san-luis-potosi", nombre: "San Luis Potosí" },
+  { slug: "sinaloa", nombre: "Sinaloa" },
+  { slug: "sonora", nombre: "Sonora" },
+  { slug: "tabasco", nombre: "Tabasco" },
+  { slug: "tamaulipas", nombre: "Tamaulipas" },
+  { slug: "tlaxcala", nombre: "Tlaxcala" },
+  { slug: "veracruz", nombre: "Veracruz" },
+  { slug: "yucatan", nombre: "Yucatán" },
+  { slug: "zacatecas", nombre: "Zacatecas" },
+]

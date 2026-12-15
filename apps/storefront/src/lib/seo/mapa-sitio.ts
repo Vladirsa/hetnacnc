@@ -27,6 +27,7 @@ import { listLearningArticles } from "@/lib/data/learning-articles"
 import { PLANOS } from "@/lib/planos/modelos"
 import { listCourses } from "@/lib/data/courses"
 import { trabajosAbiertos } from "@/lib/trabajos/datos"
+import { ESTADOS_LICITACION } from "@/lib/licitaciones-gobierno/estados"
 import { SITIO_CANONICO } from "@/lib/helpers/hreflang"
 import { CIUDADES, GUIAS, enCiudad } from "@/lib/seo/guias"
 import { PROGRAMAS } from "@/lib/seo/programas"
@@ -256,6 +257,9 @@ export async function entradasMapa(archivo: ArchivoMapa): Promise<Entrada[]> {
         ...learning_articles.map((a) => pagina(`/foro-cnc/blog/${a.slug}`, "monthly", 0.6, a.published_at ? new Date(a.published_at) : hoy)),
         ...courses.map((c) => pagina(`/aprendizaje-cnc/cursos/${c.slug}`, "weekly", 0.7, c.published_at ? new Date(c.published_at) : hoy)),
         pagina("/trabajos", "daily", 0.8, hoy),
+        // Licitaciones de gobierno: la página general y una por estado (14 dic 2026)
+        pagina("/licitaciones-gobierno", "daily", 0.8, hoy),
+        ...ESTADOS_LICITACION.map((e) => pagina(`/licitaciones-gobierno/${e.slug}`, "daily", 0.7, hoy)),
         ...trabajos.map((t) => pagina(`/trabajos/${t.folio}`, "daily", 0.6, new Date(t.creada))),
       ]
     }
