@@ -18,6 +18,11 @@ tú decidas. Talleres con correo de empresa publicado pasan a la hoja de
 prospectos (tipo «Taller», segmento «senal») y la campaña de correo los toma
 como a cualquier taller, con liga de baja.
 
+Las plantas, fábricas o maquiladoras grandes que aparecen en la búsqueda no son
+talleres sino posibles CLIENTES (compran piezas y maquila): van en una lista
+aparte («plantas») y, con correo en su propio dominio, entran a la hoja como
+«Cliente comprador», segmento «planta».
+
     python cazar_talleres.py --enviar http://127.0.0.1:5678/webhook/hetna-cazador-talleres
     python cazar_talleres.py --probar --tanda 3     # sólo imprime, no manda nada
 
@@ -79,6 +84,11 @@ Te paso un resultado de búsqueda (tipo de señal buscada: {senal}) y el texto d
 NO cuenta: una nota o tutorial general, una lista de muchos talleres, un vendedor de máquinas, una empresa de otro país, una persona que busca quién le haga una pieza (eso es cliente, no taller), ni alguien que busca empleo.
 Sí cuenta: el taller que publica una vacante de vendedor, el que anuncia su servicio, el que pregunta cómo conseguir clientes, el que abre, crece o compra máquina.
 
+PLANTA GRANDE: si detrás hay una planta, fábrica, armadora, maquiladora o proveedor industrial grande en México (inversión en millones, cientos de empleados, nueva planta, nota de periódico sobre su apertura o expansión) que fabrica SUS PROPIOS productos, NO es taller: pon "es_taller": false y "es_planta": true. Esa planta es un posible CLIENTE de HETNA: puede necesitar piezas, herramentales, refacciones o maquila de talleres CNC. Para una planta:
+- dolor = qué tan probable es que necesiten piezas, herramentales o maquila externa ahora (arranque, expansión, nueva línea)
+- encaje = qué tanto lo que fabrican requiere corte, maquinado o impresión 3D
+- "mensaje" va dirigido a su área de compras o mantenimiento: ofrece que HETNA les consigue cotizaciones de varios talleres CNC de la región para piezas y refacciones, sin costo para ellos.
+
 Califica de 0 a 5 (sé estricto, 5 es raro):
 - dolor: qué tan claro es que necesitan clientes o ventas
 - encaje: qué tan bien les sirve HETNA (hacen servicio CNC a terceros en México)
@@ -89,7 +99,7 @@ Califica de 0 a 5 (sé estricto, 5 es raro):
 Reglas: NO inventes datos. "email" sólo si aparece literal en el texto y es de la empresa. Si no sabes un dato, pon "".
 
 Responde SOLO JSON:
-{"es_taller": true/false, "motivo": "1 frase", "taller": "nombre del negocio", "senal": "demanda|dolor|parche|cambio|momento",
+{"es_taller": true/false, "es_planta": true/false, "motivo": "1 frase", "taller": "nombre del negocio o de la planta", "senal": "demanda|dolor|parche|cambio|momento",
  "servicios": "corte láser, router, plasma, maquinado… lo que hagan", "ciudad": "", "estado": "", "pais": "México u otro; '' si no se sabe",
  "web": "sitio propio del taller si aparece", "email": "", "fecha": "AAAA-MM-DD o ''",
  "prueba": "frase literal corta del texto que muestra la señal", "por_que_ahora": "1 frase",
@@ -156,7 +166,13 @@ def tanda_de_hoy(n: int, probar: bool = False) -> list[tuple[str, str]]:
 
 
 def procesar(d: object, r: dict, url: str, texto: str, senal: str, consulta: str, ya: set[str]) -> dict | None:
-    if not isinstance(d, dict) or d.get("es_taller") is not True:
+    if not isinstance(d, dict):
+        return None
+    if d.get("es_planta") is True:  # gana sobre es_taller: una planta grande no busca pedidos
+        tipo = "planta"  # posible cliente: compra piezas y maquila, no vende servicio
+    elif d.get("es_taller") is True:
+        tipo = "taller"
+    else:
         return None
     for k in ("taller", "senal", "servicios", "ciudad", "estado", "pais", "web", "email", "fecha", "prueba", "por_que_ahora", "cuidado"):
         d[k] = txt(d.get(k))
@@ -185,10 +201,12 @@ def procesar(d: object, r: dict, url: str, texto: str, senal: str, consulta: str
     d["email"] = correo_valido(d["email"], texto + " " + r.get("body", ""), url)
     dom = d["email"].split("@")[1] if d["email"] else ""
     fuente = dominio_de(url)
-    propio = bool(dom) and (dom == web or (dom == fuente and not any(x in url for x in PORTALES)))
+    # Una planta casi siempre sale de una nota de periódico: ahí el correo de la página es
+    # del periódico, así que para plantas sólo vale el del sitio propio de la planta.
+    propio = bool(dom) and (dom == web or (tipo == "taller" and dom == fuente and not any(x in url for x in PORTALES)))
     d["correo_de_empresa"] = propio and not any(dom.startswith(g) for g in CORREO_GRATIS)
-    d.update({"url": url, "titulo": txt(r.get("title"), 200), "consulta": consulta, "encontrado": date.today().isoformat()})
-    print(f"  ✓ {d['calificacion']} {d['taller']} · {d['senal']} · {d['ciudad']}")
+    d.update({"tipo": tipo, "url": url, "titulo": txt(r.get("title"), 200), "consulta": consulta, "encontrado": date.today().isoformat()})
+    print(f"  ✓ {d['calificacion']} {'PLANTA ' if tipo == 'planta' else ''}{d['taller']} · {d['senal']} · {d['ciudad']}")
     return d
 
 
@@ -235,7 +253,10 @@ def cazar(n: int, probar: bool) -> list[dict]:
 
 
 def enviar(url: str, lista: list[dict]) -> None:
-    req = urllib.request.Request(url, data=json.dumps({"talleres": lista, "avisos": AVISOS}).encode(),
+    """Talleres y plantas grandes (posibles clientes) van en listas separadas."""
+    talleres = [d for d in lista if d.get("tipo") != "planta"]
+    plantas = [d for d in lista if d.get("tipo") == "planta"]
+    req = urllib.request.Request(url, data=json.dumps({"talleres": talleres, "plantas": plantas, "avisos": AVISOS}).encode(),
                                  headers={"Content-Type": "application/json", "User-Agent": "cazador-talleres-hetna"})
     with urllib.request.urlopen(req, timeout=60) as r:
         print(f"n8n respondió {r.status}")
@@ -248,10 +269,11 @@ def main() -> None:
     ap.add_argument("--probar", action="store_true", help="no marca vistas ni manda a n8n")
     a = ap.parse_args()
     lista = cazar(a.tanda, a.probar)
-    print(f"Talleres con señal: {len(lista)}")
+    plantas = sum(1 for d in lista if d.get("tipo") == "planta")
+    print(f"Talleres con señal: {len(lista) - plantas} · plantas grandes (posibles clientes): {plantas}")
     if a.probar:  # la prueba no marca a nadie como ya avisado
         for d in lista:
-            print(json.dumps({k: d.get(k) for k in ("taller", "calificacion", "senal", "ciudad", "url", "mensaje")}, ensure_ascii=False))
+            print(json.dumps({k: d.get(k) for k in ("tipo", "taller", "calificacion", "senal", "ciudad", "url", "mensaje")}, ensure_ascii=False))
         return
     DATOS.mkdir(exist_ok=True)
     with (DATOS / "talleres_senales.jsonl").open("a", encoding="utf-8") as f:
