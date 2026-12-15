@@ -56,3 +56,54 @@ export async function licitacionesDeGobierno(
     return { licitaciones: [], categorias: [], paises: [], entidades: [] }
   }
 }
+
+export type EstadoConteo = { slug: string; nombre: string; del_giro: number; total: number }
+export type OtraLicitacion = {
+  id: string
+  titulo: string
+  dependencia: string | null
+  fecha_limite: string | null
+  tipo_procedimiento: string | null
+  url_fuente: string | null
+  numero_procedimiento: string | null
+}
+
+async function pedir(ruta: string) {
+  const res = await fetch(`${MEDUSA_BACKEND_URL}${ruta}`, {
+    headers: {
+      "Content-Type": "application/json",
+      "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY as string,
+    },
+    next: { revalidate: 1800 },
+  })
+  if (res.status === 404) return null
+  if (!res.ok) throw new Error(String(res.status))
+  return res.json()
+}
+
+/** Los 32 estados con cuántas licitaciones abiertas tienen. */
+export async function estadosConLicitaciones(): Promise<EstadoConteo[]> {
+  try {
+    return (await pedir("/store/hetna-gobierno-estados"))?.estados || []
+  } catch (e) {
+    console.error("estadosConLicitaciones:", e)
+    return []
+  }
+}
+
+/** Licitaciones abiertas de un estado (null = el estado no existe). */
+export async function licitacionesDeEstado(slug: string): Promise<{
+  estado: { slug: string; nombre: string }
+  del_giro: LicitacionGobierno[]
+  otras: OtraLicitacion[]
+  total_otras: number
+  categorias: CategoriaGobierno[]
+  estados: EstadoConteo[]
+} | null> {
+  try {
+    return await pedir(`/store/hetna-gobierno-estados/${encodeURIComponent(slug)}`)
+  } catch (e) {
+    console.error("licitacionesDeEstado:", e)
+    return null
+  }
+}
