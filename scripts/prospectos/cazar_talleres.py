@@ -87,7 +87,12 @@ Sí cuenta: el taller que publica una vacante de vendedor, el que anuncia su ser
 PLANTA GRANDE: si detrás hay una planta, fábrica, armadora, maquiladora o proveedor industrial grande en México (inversión en millones, cientos de empleados, nueva planta, nota de periódico sobre su apertura o expansión) que fabrica SUS PROPIOS productos, NO es taller: pon "es_taller": false y "es_planta": true. Esa planta es un posible CLIENTE de HETNA: puede necesitar piezas, herramentales, refacciones o maquila de talleres CNC. Para una planta:
 - dolor = qué tan probable es que necesiten piezas, herramentales o maquila externa ahora (arranque, expansión, nueva línea)
 - encaje = qué tanto lo que fabrican requiere corte, maquinado o impresión 3D
-- "mensaje" va dirigido a su área de compras o mantenimiento: ofrece que HETNA les consigue cotizaciones de varios talleres CNC de la región para piezas y refacciones, sin costo para ellos.
+Si la empresa grande VENDE corte, maquinado o fabricación a otras empresas (aunque sea de autopartes), es un taller grande: "es_taller": true, "es_planta": false.
+
+MENSAJE ("mensaje"): español de México, trato de USTED en todo el texto, en primera persona como Vladímir de HETNA CNC, máx. 90 palabras, sin ligas, sin emojis, sin exagerar. Menciona la señal concreta, cierra con UNA pregunta y sugiere buscar "HETNA CNC" en Google. Según el tipo:
+- TALLER: invítalo a recibir solicitudes de cotización de clientes que necesitan lo que él hace. NO le ofrezcas cotizaciones de otros talleres (él vende, no compra).
+- PLANTA: dirígelo a compras o mantenimiento; ofrece conseguirles cotizaciones de varios talleres CNC de la región para piezas, herramentales y refacciones, sin costo para ellos. NO le hables como a un taller.
+Condiciones de HETNA: usa SÓLO las de arriba (registro gratis; 1% de comisión los primeros 3 meses y luego 5%, sólo si cierran trabajo). Si no hace falta mencionarlas, no las menciones. Nunca digas "sin comisión" ni inventes otras.
 
 Califica de 0 a 5 (sé estricto, 5 es raro):
 - dolor: qué tan claro es que necesitan clientes o ventas
@@ -104,7 +109,7 @@ Responde SOLO JSON:
  "web": "sitio propio del taller si aparece", "email": "", "fecha": "AAAA-MM-DD o ''",
  "prueba": "frase literal corta del texto que muestra la señal", "por_que_ahora": "1 frase",
  "puntos": {"dolor": 0, "encaje": 0, "momento": 0, "contacto": 0, "evidencia": 0},
- "mensaje": "primer mensaje en español de México, en primera persona como Vladímir de HETNA CNC, máx. 90 palabras, sin ligas, que mencione la señal concreta, explique en 1 frase qué es HETNA, cierre con una pregunta y sugiera buscar 'HETNA CNC' en Google. Sin exagerar, sin emojis.",
+ "mensaje": "primer mensaje según la sección MENSAJE (de usted; distinto para taller y para planta)",
  "cuidado": "qué revisar antes de escribirles, 1 frase"}
 
 RESULTADO:
