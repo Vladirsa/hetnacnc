@@ -15,6 +15,7 @@ import { TIPOS_MAQUINA, nombreTipoMaquina, tieneMaquina, ubicacion } from "@/lib
 import type { RedPorEstado } from "@/lib/foro/red"
 import type { EmpresasPorPais, PorUnirse } from "@/lib/hetna/directorio"
 
+import type { Oportunidades } from "@/lib/licitaciones-gobierno/oportunidades"
 import MapaTalleres from "./MapaTalleres"
 
 const unicos = (xs: (string | undefined)[]) =>
@@ -45,12 +46,15 @@ export default function DirectorioTalleres({
   red = {},
   porUnirse = {},
   paises = [],
+  oportunidades,
 }: {
   talleres: Taller[]
   locale: string
   red?: RedPorEstado
   porUnirse?: PorUnirse
   paises?: EmpresasPorPais
+  /** Licitaciones de gobierno y trabajos de clientes (capas del mapa, apagadas al inicio) */
+  oportunidades?: Oportunidades
 }) {
   const tr = useT()
   const [q, setQ] = useState("")
@@ -289,6 +293,9 @@ export default function DirectorioTalleres({
             paises={paises}
             locale={locale}
             altura={480}
+            // 14 dic 2026: licitaciones y trabajos como capas que se prenden en la simbología
+            oportunidades={hayFiltros ? undefined : oportunidades}
+            ocultosIniciales={["licitacion", "trabajo"]}
             onEstado={(e) => {
               // El mapa usa el nombre oficial del estado; el filtro, el que escribió cada taller
               const norm = (x: string) => x.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim()
