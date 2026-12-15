@@ -1,7 +1,7 @@
 "use client"
 
 // Cuenta el uso de la herramienta abierta (lib/generador/uso.ts): la visita al
-// abrirla, las descargas (cualquier <a download> que la herramienta dispare) y
+// abrirla, el primer cambio que hace la persona (diseñó), las descargas (cualquier <a download> que la herramienta dispare) y
 // lo que avisan Cotizar, Fabrícamelo, CAM y "Mándamelo por correo". Cada cosa
 // cuenta una vez por herramienta y por sesión del navegador: el número dice
 // cuánta gente lo hizo, no cuántos clics. No se manda nada personal.
@@ -37,11 +37,28 @@ export function ContarUsoHerramienta({ herramienta }: { herramienta: string }) {
       const a = (e.target as Element | null)?.closest?.("a[download]")
       if (a) contar(herramienta, "descarga")
     }
+    // diseñó: cambió un valor del diseño (campo, lista, casilla, archivo subido) o
+    // eligió una opción; no cuentan el menú, las pestañas de vista ni medir/deshacer
+    const fuera = "nav, header, [role=tablist], [role=dialog], [data-sin-deshacer]"
+    const alCambiar = (e: Event) => {
+      const el = e.target as Element | null
+      if (el?.closest?.("main") && !el.closest(fuera)) contar(herramienta, "diseno")
+    }
+    const alElegir = (e: MouseEvent) => {
+      const b = (e.target as Element | null)?.closest?.("button[aria-pressed]")
+      if (b?.closest("main") && !b.closest(fuera)) contar(herramienta, "diseno")
+    }
     window.addEventListener(EVENTO_USO, alAvisar)
     document.addEventListener("click", alClic, true)
+    document.addEventListener("change", alCambiar, true)
+    document.addEventListener("input", alCambiar, true)
+    document.addEventListener("click", alElegir, true)
     return () => {
       window.removeEventListener(EVENTO_USO, alAvisar)
       document.removeEventListener("click", alClic, true)
+      document.removeEventListener("change", alCambiar, true)
+      document.removeEventListener("input", alCambiar, true)
+      document.removeEventListener("click", alElegir, true)
     }
   }, [herramienta])
   return null

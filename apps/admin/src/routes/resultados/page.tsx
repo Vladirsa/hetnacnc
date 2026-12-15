@@ -62,21 +62,116 @@ const RECORDATORIO: Record<string, [string, string]> = {
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "—")
 const tiempo = (h: number | null) => (h == null ? "—" : h < 48 ? `${Math.round(h)} h` : `${Math.round((h / 24) * 10) / 10} días`)
 
-async function cargar(dias: number): Promise<Datos> {
+async function cargar<T = Datos>(dias: number, ruta = "/admin/hetna-licitaciones/embudo"): Promise<T> {
   let token: string | null = null
   try {
     token = localStorage.getItem("medusa_auth_token")
   } catch {
     /* sin almacenamiento */
   }
-  const r = await fetch(`/admin/hetna-licitaciones/embudo?dias=${dias}`, {
+  const r = await fetch(`${ruta}?dias=${dias}`, {
     credentials: "include",
     headers: token ? { authorization: `Bearer ${token}` } : {},
   })
   const d = await r.json().catch(() => ({}))
   if (r.status === 401) throw new Error("No se pudo verificar tu sesión. Cierra sesión, vuelve a entrar y recarga.")
   if (!r.ok) throw new Error(d?.message || `Error ${r.status}`)
-  return d as Datos
+  return d as T
+}
+
+// --- Embudo de compra: herramientas del Estudio y tienda ---
+type Paso = { id: string; nombre: string; n: number }
+type Embudo = { pasos: Paso[]; perdida: { de: string; a: string; pct: number } | null }
+type FilaHerramienta = {
+  herramienta: string; nombre: string; vista: number; diseno: number; precio: number
+  descarga: number; cotizar: number; fabricar: number; correo: number; solicitudes: number
+}
+type DatosCompra = {
+  dias: number
+  herramientas: { total: Embudo; por_herramienta: FilaHerramienta[] } | null
+  tienda: Embudo | null
+}
+
+function Barras({ e, nota }: { e: Embudo; nota?: string }) {
+  const primero = e.pasos[0]?.n || 0
+  return (
+    <>
+      {e.pasos.map((p, i) => {
+        const ancho = primero ? Math.max(2, (Math.min(p.n, primero) / primero) * 100) : 0
+        const previo = i ? e.pasos[i - 1].n : 0
+        return (
+          <div key={p.id} style={{ display: "grid", gridTemplateColumns: "minmax(150px, 230px) 1fr 140px", gap: 10, alignItems: "center", margin: "6px 0" }}>
+            <span style={{ fontSize: 13 }}>{p.nombre}</span>
+            <div style={{ background: C.suave, borderRadius: 6, height: 20, overflow: "hidden" }}>
+              <div style={{ width: `${ancho}%`, height: "100%", background: i === e.pasos.length - 1 ? C.verde : C.azul, borderRadius: 6 }} />
+            </div>
+            <span style={{ fontSize: 13, fontWeight: 700 }}>
+              {p.n} <span style={{ ...tenue, fontWeight: 400 }}>{i ? `(${pct(p.n, previo)} del anterior)` : ""}</span>
+            </span>
+          </div>
+        )
+      })}
+      {e.perdida && e.perdida.pct > 0 && (
+        <p style={{ margin: "10px 0 0", fontSize: 13, background: "#FFF8EE", padding: "8px 10px", borderRadius: 8 }}>
+          Donde más se pierde: de <strong>{e.perdida.de.toLowerCase()}</strong> a <strong>{e.perdida.a.toLowerCase()}</strong> (se va el {e.perdida.pct}%).
+        </p>
+      )}
+      {nota && <p style={{ ...tenue, margin: "8px 0 0" }}>{nota}</p>}
+    </>
+  )
+}
+
+export function EmbudoCompra({ d }: { d: DatosCompra }) {
+  const filas = d.herramientas?.por_herramienta || []
+  const celda: CSSProperties = { padding: "5px 6px", textAlign: "right" }
+  return (
+    <>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: 14 }}>
+        <div style={caja}>
+          <p style={h2}>Herramientas del Estudio (personas)</p>
+          {d.herramientas ? (
+            <Barras e={d.herramientas.total}
+              nota="Se cuenta una vez por persona y herramienta en cada visita. «Vieron el precio» sólo existe en las herramientas que muestran precio, y «diseñaron» empezó a contarse con esta versión." />
+          ) : <p style={tenue}>No se pudo leer el uso de herramientas.</p>}
+        </div>
+        <div style={caja}>
+          <p style={h2}>Tienda (carritos)</p>
+          {d.tienda ? (
+            <Barras e={d.tienda}
+              nota="Carritos creados en el periodo. «Llegaron al pago» = ya dejaron correo y dirección de envío." />
+          ) : <p style={tenue}>No se pudo leer la tienda.</p>}
+        </div>
+      </div>
+      {filas.length > 0 && (
+        <div style={{ ...caja, overflowX: "auto" }}>
+          <p style={h2}>Por herramienta</p>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+            <thead>
+              <tr style={{ color: C.tenue }}>
+                <th style={{ ...celda, textAlign: "left" }}>Herramienta</th>
+                <th style={celda}>Abren</th><th style={celda}>Diseñan</th><th style={celda}>Ven precio</th>
+                <th style={celda}>Descargan</th><th style={celda}>Cotizan o fabrican</th><th style={celda}>Correo</th><th style={celda}>Solicitudes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filas.map((f) => (
+                <tr key={f.herramienta} style={{ borderTop: `1px solid ${C.borde}` }}>
+                  <td style={{ ...celda, textAlign: "left", fontWeight: 600 }}>{f.nombre || f.herramienta}</td>
+                  <td style={celda}>{f.vista}</td>
+                  <td style={celda}>{f.diseno} <span style={tenue}>{pct(f.diseno, f.vista)}</span></td>
+                  <td style={celda}>{f.precio || "—"}</td>
+                  <td style={celda}>{f.descarga}</td>
+                  <td style={celda}>{f.cotizar + f.fabricar}</td>
+                  <td style={celda}>{f.correo}</td>
+                  <td style={{ ...celda, fontWeight: 700, color: f.solicitudes ? C.verde : C.texto }}>{f.solicitudes}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  )
 }
 
 function Tile({ titulo, valor, nota }: { titulo: string; valor: string; nota?: string }) {
@@ -93,18 +188,23 @@ export default function Resultados() {
   const [dias, setDias] = useState(30)
   const [d, setD] = useState<Datos | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [compra, setCompra] = useState<DatosCompra | null>(null)
+  const [errorCompra, setErrorCompra] = useState<string | null>(null)
 
   useEffect(() => {
     setD(null)
     setError(null)
+    setCompra(null)
+    setErrorCompra(null)
     cargar(dias).then(setD).catch((e) => setError(e.message))
+    cargar<DatosCompra>(dias, "/admin/hetna-embudo").then(setCompra).catch((e) => setErrorCompra(e.message))
   }, [dias])
 
   return (
     <div style={{ padding: 24, maxWidth: 1000, color: C.texto }}>
-      <h1 style={{ margin: "0 0 4px", fontSize: 22 }}>Resultados de licitaciones</h1>
+      <h1 style={{ margin: "0 0 4px", fontSize: 22 }}>Resultados</h1>
       <p style={{ ...tenue, margin: "0 0 14px", fontSize: 13 }}>
-        Solicitudes creadas en los últimos {dias} días: hasta dónde llegan, dónde se pierden y qué hacer hoy.
+        Hasta dónde llega la gente, dónde se pierde y qué hacer hoy.
       </p>
       <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
         {[7, 30, 90].map((n) => (
@@ -115,6 +215,10 @@ export default function Resultados() {
           </button>
         ))}
       </div>
+      <h2 style={{ margin: "4px 0 4px", fontSize: 18 }}>Embudo de compra</h2>
+      <p style={{ ...tenue, margin: "0 0 10px", fontSize: 13 }}>De quien abre una herramienta o arma un carrito hasta quien paga, en los últimos {dias} días.</p>
+      {errorCompra ? <p style={{ color: C.rojo }}>{errorCompra}</p> : !compra ? <p style={tenue}>Cargando…</p> : <EmbudoCompra d={compra} />}
+      <h2 style={{ margin: "18px 0 10px", fontSize: 18 }}>Licitaciones</h2>
       {error ? <p style={{ color: C.rojo }}>{error}</p> : !d ? <p style={tenue}>Cargando…</p> : <Panel d={d} />}
     </div>
   )
