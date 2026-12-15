@@ -15,7 +15,8 @@ import { type GeoCad, leerArchivoCad } from "@/lib/cotizador/archivo-cad"
 import { estimar, piezaDeGeo } from "@/lib/cotizador/estimador"
 import { useConfigPrecios } from "@/lib/cotizador/config-precios"
 import { LEYENDA_REFERENCIA } from "@/lib/cotizador/referencias-dueno"
-import { CANTIDADES, PLAZOS, NOMBRE_MATERIAL, type MaterialRapido, type Plazo, type TallerRapido, materialesRapido, opcionesTalleres, referenciaMaterial, revisarArchivo, textoSolicitud } from "@/lib/cotizador/rapido"
+import { CANTIDADES, type DisenoTienda, descripcionDiseno, PLAZOS, NOMBRE_MATERIAL, type MaterialRapido, type Plazo, type TallerRapido, materialesRapido, opcionesTalleres, referenciaMaterial, revisarArchivo, textoSolicitud } from "@/lib/cotizador/rapido"
+import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { pesos } from "@/lib/hetna/estimado"
 import { enviarSolicitudTaller } from "@/lib/cotizar/solicitud-taller"
 import { subirArchivo } from "@/lib/subir-archivo"
@@ -33,7 +34,7 @@ const NUM = "font-extrabold leading-none text-[#C2560A] text-[40px] tabular-nums
 
 const pulgadas = (mm: number) => (mm / 25.4).toLocaleString("es-MX", { maximumFractionDigits: 2 })
 
-export function CotizarRapido({ talleres, necesidad, servicio }: { talleres: TallerRapido[]; necesidad?: string; servicio?: string }) {
+export function CotizarRapido({ talleres, necesidad, servicio, diseno }: { talleres: TallerRapido[]; necesidad?: string; servicio?: string; diseno?: DisenoTienda | null }) {
   const t = useT()
   const cfg = useConfigPrecios()
   const entrada = useRef<HTMLInputElement>(null)
@@ -41,7 +42,7 @@ export function CotizarRapido({ talleres, necesidad, servicio }: { talleres: Tal
   const [archivo, setArchivo] = useState<File | null>(null)
   const [geo, setGeo] = useState<GeoCad | null>(null)
   const [leyendo, setLeyendo] = useState(false)
-  const [descripcion, setDescripcion] = useState(necesidad ? `${necesidad}: ` : "")
+  const [descripcion, setDescripcion] = useState(diseno ? descripcionDiseno(diseno) : necesidad ? `${necesidad}: ` : "")
   const [cantidad, setCantidad] = useState<number>(1)
   const [plazo, setPlazo] = useState<Plazo>("Este mes")
   const [material, setMaterial] = useState<MaterialRapido>("no_se")
@@ -162,6 +163,13 @@ export function CotizarRapido({ talleres, necesidad, servicio }: { talleres: Tal
           <span className={NUM}>01</span>
           <h2 className="text-[19px] font-bold text-[#142033]"><T>Foto, archivo o descríbelo</T></h2>
         </div>
+        {diseno && !archivo && (
+          <p className="mt-4 rounded-[14px] bg-[#FFF4EC] px-4 py-3 text-[14.5px] text-[#142033]" data-testid="aviso-diseno">
+            ✂️ <T>Diseño de la tienda:</T>{" "}
+            <LocalizedClientLink href={`/products/${diseno.handle}`} className="font-semibold text-[#B34D07] underline">{diseno.titulo}</LocalizedClientLink>
+            <span className="block text-[13.5px] text-[#6B675C]"><T>No necesitas subir archivo: el taller recibe la liga al diseño. Si ya lo compraste, puedes subirlo para que lo vea al instante.</T></span>
+          </p>
+        )}
         <button
           type="button"
           onClick={() => entrada.current?.click()}

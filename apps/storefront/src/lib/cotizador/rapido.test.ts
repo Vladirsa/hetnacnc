@@ -1,5 +1,5 @@
-import { describe, expect, test } from "bun:test"
-import { materialesRapido, minutosMaquinado, opcionesTalleres, precioTaller, referenciaMaterial, revisarArchivo, textoSolicitud, type TallerRapido } from "./rapido"
+import { describe, expect, it, test } from "bun:test"
+import { descripcionDiseno, disenoDeParams, ligaCortarDiseno, materialesRapido, minutosMaquinado, opcionesTalleres, precioTaller, referenciaMaterial, revisarArchivo, textoSolicitud, type TallerRapido } from "./rapido"
 import type { GeoCad } from "./archivo-cad"
 
 const geo2d = (largo = 300, ancho = 200): GeoCad => ({ tipo: "2d", largo, ancho, alto: 0, corte_mm: 1000, contornos: 2, perforaciones: 0, volumen_cm3: 0, trazos: [], avisos: [] })
@@ -128,5 +128,23 @@ describe("material en el cotizador rápido", () => {
     expect(materialesRapido(true)).toEqual(["no_se", "aluminio", "acero", "plastico", "madera"])
     expect(referenciaMaterial("acrilico", false)!.material.nombre).toBe("Acrílico 3 mm")
     expect(referenciaMaterial("acero", false)!.servicio).toBe("plasma")
+  })
+})
+
+describe("Mándalo a cortar (diseño de la tienda)", () => {
+  it("arma la liga al cotizador con el handle y el título", () => {
+    const l = ligaCortarDiseno({ handle: "llavero-gato", titulo: "Llavero gato" })
+    expect(l.startsWith("/cotizar?")).toBe(true)
+    const q = new URLSearchParams(l.split("?")[1])
+    expect(q.get("diseno")).toBe("llavero-gato")
+    expect(q.get("diseno_titulo")).toBe("Llavero gato")
+  })
+  it("rechaza handles raros y usa el handle si no hay título", () => {
+    expect(disenoDeParams("../x")).toBeNull()
+    expect(disenoDeParams(undefined)).toBeNull()
+    expect(disenoDeParams("caja-mdf")).toEqual({ handle: "caja-mdf", titulo: "caja mdf" })
+  })
+  it("la descripción lleva la liga al diseño", () => {
+    expect(descripcionDiseno({ handle: "caja-mdf", titulo: "Caja" })).toContain("/products/caja-mdf")
   })
 })

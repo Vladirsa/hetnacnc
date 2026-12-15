@@ -237,3 +237,26 @@ export function textoSolicitud(o: { descripcion?: string; cantidad: number; plaz
     .filter(Boolean)
     .join("\n")
 }
+
+// «Mándalo a cortar» (dic 2026): un diseño digital de la tienda va directo al
+// cotizador rápido. El cliente ya tiene el archivo (lo compró o es gratis), así
+// que no se le pide subirlo: la solicitud lleva la liga al diseño.
+export type DisenoTienda = { handle: string; titulo: string }
+
+const HANDLE_OK = /^[a-z0-9][a-z0-9-]{0,119}$/
+
+export function ligaCortarDiseno(d: DisenoTienda): string {
+  const q = new URLSearchParams({ diseno: d.handle, diseno_titulo: d.titulo.slice(0, 120), origen: "tienda-diseno" })
+  return `/cotizar?${q.toString()}`
+}
+
+/** Lee ?diseno= y ?diseno_titulo= sin confiar en ellos: handle válido o nada. */
+export function disenoDeParams(handle?: unknown, titulo?: unknown): DisenoTienda | null {
+  const h = typeof handle === "string" ? handle.trim().toLowerCase() : ""
+  if (!HANDLE_OK.test(h)) return null
+  const t = typeof titulo === "string" ? titulo.replace(/\s+/g, " ").trim().slice(0, 120) : ""
+  return { handle: h, titulo: t || h.replace(/-/g, " ") }
+}
+
+export const descripcionDiseno = (d: DisenoTienda) =>
+  `Cortar el diseño «${d.titulo}» de la tienda HETNA: https://hetnacnc.com/mx/products/${d.handle}`

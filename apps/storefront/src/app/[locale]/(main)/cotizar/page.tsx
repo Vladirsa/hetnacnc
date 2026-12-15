@@ -13,6 +13,7 @@ import FormSolicitudTaller from "@/components/hetna/taller/FormSolicitudTaller"
 import { verSolicitud } from "@/lib/cotizar/solicitud-taller"
 import { CotizadorCliente } from "@/components/hetna/cotizador/CotizadorCliente"
 import { CotizarRapido } from "@/components/hetna/cotizador/CotizarRapido"
+import { disenoDeParams } from "@/lib/cotizador/rapido"
 import type { TallerRapido } from "@/lib/cotizador/rapido"
 import { tipoDeServicio } from "@/lib/cotizador/estimador"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
@@ -85,6 +86,9 @@ export default async function CotizarPage({
     // Repetir un pedido anterior (liga que manda el agente de WhatsApp): token de la solicitud
     repite?: string
     modo?: string
+    // «Mándalo a cortar» desde la tienda de diseños
+    diseno?: string
+    diseno_titulo?: string
   }>
 }) {
   const sp = await searchParams
@@ -181,7 +185,7 @@ export default async function CotizarPage({
         {/* [&>*]:min-w-0: en el celular la tarjeta del archivo traído del generador ensanchaba la página (ronda 5, Ana) */}
         <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           {modoRapido ? (
-            <CotizarRapido talleres={rapidos} necesidad={necesidad} servicio={servicio} />
+            <CotizarRapido talleres={rapidos} necesidad={necesidad} servicio={servicio} diseno={disenoDeParams(sp.diseno, sp.diseno_titulo)} />
           ) : t || prellenado || soloSolicitud ? (
             <div className="grid content-start gap-6">
             <FormSolicitudTaller taller={t?.handle} nombreTaller={t?.nombre} servicioInicial={servicio} necesidadInicial={necesidad} descripcionInicial={descripcionInicial} prellenado={prellenado} />
