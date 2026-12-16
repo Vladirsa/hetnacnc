@@ -59,21 +59,22 @@ const CampoInput = ({ f, valor, cambiar }: { f: Campo; valor: unknown; cambiar: 
     return [...m.entries()]
   }, [f])
   return (
-    <label className="flex flex-col gap-1 min-w-0">
-      <span className="text-[12.5px] font-semibold text-[#40403A]">
+    <div className="flex min-w-0 flex-col gap-1.5">
+    <label className="flex flex-col gap-1.5 min-w-0">
+      <span className="text-[15px] font-semibold leading-snug text-[#2B2B26]">
         <T>{f.etiqueta}</T>
         {f.req && <span className="text-[#C2560A]"> *</span>}
       </span>
       {f.k === "diametro" && (
-        <span className="flex flex-wrap gap-1.5 scroll-mb-28" data-testid="diametro-pulgadas">
+        <span className="flex flex-wrap gap-2 scroll-mb-28" data-testid="diametro-pulgadas">
           {["1/8\"", "1/4\"", "1/2\""].map((p) => (
-            <button key={p} type="button" onClick={(ev) => { ev.preventDefault(); cambiar(p) }} className={`min-h-[40px] shrink-0 rounded-full border px-3 text-[13px] font-semibold ${String(valor) === p ? "border-[#C2560A] bg-[#FFF3EA] text-[#C2560A]" : "border-[#DEDACF] bg-white text-[#40403A]"}`}>{p}</button>
+            <button key={p} type="button" onClick={(ev) => { ev.preventDefault(); cambiar(p) }} className={`min-h-[44px] shrink-0 rounded-full border px-4 text-[15px] font-semibold ${String(valor) === p ? "border-[#C2560A] bg-[#FFF3EA] text-[#C2560A]" : "border-[#DEDACF] bg-white text-[#40403A]"}`}>{p}</button>
           ))}
         </span>
       )}
       {f.tipo === "opcion" ? (
-        <span className="flex items-center rounded-[10px] border border-[#DEDACF] bg-[#FBFAF7] transition focus-within:border-[#C2560A] focus-within:bg-white focus-within:shadow-[0_0_0_3px_rgba(194,86,10,0.14)]">
-          <select value={String(valor ?? "")} onChange={(e) => cambiar(e.target.value)} className="w-full min-w-0 px-3 py-2.5 text-[15px] text-[#1B1B18] bg-transparent outline-none">
+        <span className="flex min-h-[54px] items-center rounded-[12px] border-[1.5px] border-[#CFCBBF] bg-white transition focus-within:border-[#C2560A] focus-within:shadow-[0_0_0_3px_rgba(194,86,10,0.16)]">
+          <select value={String(valor ?? "")} onChange={(e) => cambiar(e.target.value)} className="w-full min-w-0 px-3.5 py-3.5 text-[17px] text-[#1B1B18] bg-transparent outline-none">
             {String(valor ?? "") === "" && <option value="">Elige…</option>}
             {grupos
               ? grupos.map(([g, os]) => (
@@ -89,34 +90,86 @@ const CampoInput = ({ f, valor, cambiar }: { f: Campo; valor: unknown; cambiar: 
           </select>
         </span>
       ) : (
-        <span className="flex items-center rounded-[10px] border border-[#DEDACF] bg-[#FBFAF7] transition focus-within:border-[#C2560A] focus-within:bg-white focus-within:shadow-[0_0_0_3px_rgba(194,86,10,0.14)]">
+        <span className="flex min-h-[54px] items-center rounded-[12px] border-[1.5px] border-[#CFCBBF] bg-white transition focus-within:border-[#C2560A] focus-within:shadow-[0_0_0_3px_rgba(194,86,10,0.16)]">
           <input
             type="text"
             inputMode={f.tipo === "numero" && f.unidad !== "mm" ? "decimal" : "text"}
             value={valor === undefined || valor === null ? "" : String(valor)}
             onChange={(e) => cambiar(e.target.value)}
             placeholder={f.req ? "necesario" : f.unidad && f.unidad.length > 6 ? "auto" : "opcional"}
-            className="w-full min-w-0 bg-transparent px-3 py-2.5 font-mono text-[16px] text-[#142033] outline-none placeholder:font-sans placeholder:text-[#C5C2B8]"
+            className="w-full min-w-0 bg-transparent px-3.5 py-3 font-mono text-[20px] font-semibold text-[#142033] outline-none placeholder:font-sans placeholder:text-[16px] placeholder:font-normal placeholder:text-[#B5B2A8]"
           />
-          {f.unidad && <span className="pr-3 text-[13px] text-[#9A978C] whitespace-nowrap"><T>{f.unidad === "mm" && pulgadasAMm(valor) !== null ? "pulg" : f.unidad}</T></span>}
+          {f.unidad && <span className="pr-3.5 text-[15px] font-semibold text-[#6B6A63] whitespace-nowrap"><T>{f.unidad === "mm" && pulgadasAMm(valor) !== null ? "pulg" : f.unidad}</T></span>}
         </span>
       )}
       {f.unidad === "mm" && f.tipo !== "opcion" && String(valor ?? "").trim() !== "" && (() => {
         const mm = medidaMm(valor)
         if (mm === null)
-          return <span className="text-[12px] font-semibold text-[#B42318]" role="alert"><T>Escribe la medida en mm o en pulgadas (ej. 6.35 o 1/4").</T></span>
+          return <span className="text-[13.5px] font-semibold text-[#B42318]" role="alert"><T>Escribe la medida en mm o en pulgadas (ej. 6.35 o 1/4").</T></span>
         if (pulgadasAMm(valor) !== null)
-          return <span className="text-[12px] font-semibold text-[#16794F]">= {mm} mm</span>
+          return <span className="text-[13.5px] font-semibold text-[#16794F]">= {mm} mm</span>
         return null
       })()}
       {f.k === "espesor" && f.inicial !== undefined && (
         // Ronda 11: el espacio queda reservado para que la página no salte al escribir
-        <span className={`min-h-[34px] text-[12px] text-[#8A5A12] ${String(valor ?? "").trim() === "" || String(valor) === String(f.inicial) ? "" : "invisible"}`} aria-hidden={!(String(valor ?? "").trim() === "" || String(valor) === String(f.inicial))}><T>{`Suponemos ${f.inicial} mm; cámbialo si tu material es de otro espesor.`}</T></span>
+        <span className={`min-h-[36px] text-[13px] text-[#8A5A12] ${String(valor ?? "").trim() === "" || String(valor) === String(f.inicial) ? "" : "invisible"}`} aria-hidden={!(String(valor ?? "").trim() === "" || String(valor) === String(f.inicial))}><T>{`Suponemos ${f.inicial} mm; cámbialo si tu material es de otro espesor.`}</T></span>
       )}
-      {f.ayuda && <span className="text-[12px] text-[#6B6A63]"><T>{f.ayuda}</T></span>}
+      {f.ayuda && <span className="text-[13.5px] leading-snug text-[#6B6A63]"><T>{f.ayuda}</T></span>}
     </label>
+    {/* Para quien empieza: qué es este dato y dónde lo encuentra (fuera del <label> para que abrirlo no mueva el cursor al campo) */}
+    {f.explica && (
+      <details className="group text-[13.5px] leading-relaxed text-[#40403A]" data-testid={`explica-${f.k}`}>
+        <summary className="inline-flex min-h-[32px] cursor-pointer list-none items-center gap-1.5 font-semibold text-[#B34D07] [&::-webkit-details-marker]:hidden">
+          <span className="grid h-5 w-5 place-items-center rounded-full border-[1.5px] border-[#B34D07] text-[12px] leading-none">?</span>
+          <T>¿Qué es esto?</T>
+        </summary>
+        <p className="m-0 mt-1 rounded-[10px] bg-[#FFF6EE] px-3 py-2"><T>{f.explica}</T></p>
+      </details>
+    )}
+    </div>
   )
 }
+
+// Glosario de resultados en palabras sencillas. La clave es "proceso:etiqueta" o sólo la etiqueta.
+const GLOSARIO: Record<string, string> = {
+  "RPM": "Las vueltas por minuto de la fresa. Se ponen en el variador del spindle o en tu programa (por ejemplo S18000).",
+  "Avance": "Qué tan rápido se mueve la máquina mientras corta, en milímetros por minuto. Se pone en tu CAM o en el programa (por ejemplo F3000).",
+  "Avance de entrada (plunge)": "La velocidad al bajar la fresa dentro del material. Va más lenta que el avance porque la fresa corta mal de punta.",
+  "Carga de viruta por filo": "El grosor de la viruta que arranca cada filo en cada vuelta. Muy delgada: la fresa roza y quema. Muy gruesa: la fresa se rompe.",
+  "Profundidad por pasada": "Cuánto baja la fresa en cada vuelta. Si el material es más grueso, se corta en varias pasadas.",
+  "Pasadas": "Cuántas veces recorre la máquina el mismo camino, bajando un poco más cada vez.",
+  "Paso lateral (stepover)": "Cuánto se recorre la fresa de lado entre una pasada y la siguiente al vaciar o tallar.",
+  "router:Velocidad de corte": "Qué tan rápido pasa el filo por el material (sale del diámetro y las RPM). Cada material tiene su rango sano.",
+  "Deflexión de la fresa": "Cuánto se dobla la fresa por la fuerza del corte. Si se dobla de más, vibra, deja paredes chuecas o se rompe.",
+  "Potencia de corte": "La fuerza de motor que pide este corte, comparada con la que tu spindle puede dar a esas RPM.",
+  "Altura de cresta (scallop)": "Las rayitas que deja la punta bola entre pasada y pasada. Con menos paso lateral, más liso (y más tiempo).",
+  "plasma:Velocidad de corte": "Qué tan rápido avanza la antorcha. Muy lento deja escoria gruesa abajo; muy rápido no atraviesa y avienta chispa hacia adelante.",
+  "Altura de corte": "La distancia entre la boquilla y la lámina mientras corta.",
+  "Altura de perforación": "La distancia a la que la antorcha atraviesa la lámina al empezar, más alta que la de corte para que la salpicadura no dañe la boquilla.",
+  "Retardo de perforación": "Los segundos que la antorcha espera quieta, ya encendida, antes de empezar a moverse, para atravesar la lámina.",
+  "Voltaje de arco (THC)": "El voltaje que mide la máquina entre la antorcha y la lámina. El control de altura (THC) lo usa para mantener la distancia: más voltaje = antorcha más alta.",
+  "Ancho de corte (kerf)": "El ancho de la ranura que se come el corte. Tu programa debe compensarlo para que la pieza salga a la medida.",
+  "laser_co2:Velocidad de corte": "Qué tan rápido se mueve el cabezal. Si no atraviesa, baja la velocidad; si quema la orilla, súbela.",
+  "Potencia": "El porcentaje de la fuerza del láser que se usa. Se pone en el programa (LightBurn, RDWorks, EZCAD).",
+  "Velocidad": "Qué tan rápido se mueve el rayo sobre el material. Más lento = marca más fuerte.",
+  "Foco": "La distancia exacta entre la lente y el material donde el rayo queda más fino. Se ajusta subiendo o bajando la mesa o el cabezal.",
+  "Intervalo de línea": "La separación entre una línea de grabado y la siguiente. Más cerrado = más detalle y más tiempo.",
+  "Frecuencia": "Cuántos pulsos por segundo dispara el láser (en miles: kHz). Se pone en EZCAD o LightBurn.",
+  "Relleno (hatch)": "La separación entre las líneas con las que el láser rellena la figura.",
+  "Ancho de pulso": "Cuánto dura cada disparo del láser, en nanosegundos. Sólo se ajusta en fuentes MOPA.",
+  "Energía por pulso": "La energía de cada disparo. Sale de dividir la potencia entre la frecuencia.",
+  "Fluencia (energía por área)": "Cuánta energía cae en cada punto del material. Es lo que decide si el láser sólo pinta, oscurece o arranca metal.",
+  "Gas de asistencia": "El gas que sopla la boquilla para sacar el metal fundido del corte.",
+  "fibra_corte:Velocidad de corte": "Qué tan rápido avanza el cabezal. Depende de los kilowatts, el metal y el espesor.",
+}
+const glosa = (procesoId: string, etiqueta: string) => GLOSARIO[`${procesoId}:${etiqueta}`] || GLOSARIO[etiqueta]
+const Glosa = ({ texto, oscuro = false }: { texto?: string; oscuro?: boolean }) =>
+  !texto ? null : (
+    <details className="text-[13px] leading-relaxed">
+      <summary className={`inline-flex min-h-[28px] cursor-pointer list-none items-center gap-1 font-semibold [&::-webkit-details-marker]:hidden ${oscuro ? "text-[#FFB27A]" : "text-[#B34D07]"}`}><T>¿Qué es?</T></summary>
+      <p className={`m-0 mt-0.5 ${oscuro ? "text-white/80" : "text-[#40403A]"}`}><T>{texto}</T></p>
+    </details>
+  )
 
 // Ronda 5: decía "confiable" con un dato fuera de rango y el aviso quedaba una
 // pantalla abajo. Con avisos, la etiqueta lo dice y el primero va aquí mismo.
@@ -314,6 +367,19 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
   const abiertoDeLiga = useRef(false)
   const tocoPreset = useRef(false)
   const e = entradas[calc.id] || valoresIniciales(calc)
+  // Modo fácil (taller nuevo): se piden sólo los datos básicos y la calculadora elige lo demás
+  // (la fresa recomendada, por ejemplo). Empieza en fácil; quien elige experto se queda en experto.
+  const [facil, setFacil] = useState(true)
+  const tieneBasicos = calc.campos.some((f) => f.basico)
+  const modoFacil = facil && tieneBasicos
+  const eCalc = useMemo<Entrada>(() => (modoFacil && calc.auto ? { ...e, ...calc.auto(normalizarPulgadas(calc, e)) } : e), [modoFacil, calc, e])
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("hetna-calc-modo") === "experto") setFacil(false)
+    } catch {
+      /* sin almacenamiento */
+    }
+  }, [])
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
@@ -324,6 +390,8 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
     const datos = leerCompartido(m, codigo)
     if (!datos && codigo !== "e30") return
     abiertoDeLiga.current = true
+    // un cálculo compartido trae todos sus datos: se abre completo
+    setFacil(false)
     setProcesoId(p.id)
     setModoId(m.id)
     setEntradas((prev) => ({ ...prev, [m.id]: { ...valoresIniciales(m), ...(datos || {}) } }))
@@ -383,6 +451,16 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
     if (!difs.length) return
     setEntradas((prev) => ({ ...prev, [calc.id]: { ...(prev[calc.id] || valoresIniciales(calc)), ...Object.fromEntries(difs.map(([k, v]) => [k, String(v)])) } }))
     if (avisar) setCambio({ texto: difs.map(([k, v]) => `${etiquetaDe(k)}: ${valorDe(k, actual[k])} → ${valorDe(k, v)}`).join(", "), previo: actual, calcId: calc.id })
+  }
+  const cambiarModo = (aFacil: boolean) => {
+    // Al pasar a experto, lo que la calculadora había elegido sola queda escrito en los campos
+    if (!aFacil && modoFacil && calc.auto) ponerVarios(calc.auto(normalizarPulgadas(calc, e)), false)
+    setFacil(aFacil)
+    try {
+      localStorage.setItem("hetna-calc-modo", aFacil ? "facil" : "experto")
+    } catch {
+      /* sin almacenamiento */
+    }
   }
   useEffect(() => {
     if (!cambio) return
@@ -479,28 +557,29 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
 
   const R = useMemo(() => {
     try {
-      return calc.calcular(normalizarPulgadas(calc, e))
+      return calc.calcular(normalizarPulgadas(calc, eCalc))
     } catch {
       return null
     }
-  }, [calc, e])
+  }, [calc, eCalc])
 
   const secciones = useMemo(() => {
     const m = new Map<string, Campo[]>()
     for (const f of calc.campos) {
-      if (!visible(f, e)) continue
+      if (!visible(f, eCalc)) continue
+      if (modoFacil && !f.basico) continue
       const s = f.seccion || "Datos"
       if (!m.has(s)) m.set(s, [])
       m.get(s)!.push(f)
     }
     return [...m.entries()]
-  }, [calc, e])
+  }, [calc, eCalc, modoFacil])
   const tieneMaquina = calc.campos.some((f) => f.maquina)
   const campoMaquina = calc.campos.find((f) => f.k === "maquina" && f.tipo === "opcion")
   const nombreMaquina = campoMaquina ? campoMaquina.opciones?.find((o) => String(o.v) === String(e.maquina ?? campoMaquina.inicial))?.t : undefined
 
   // Productos de la tienda para este trabajo: sólo los que de verdad coinciden; si no hay, no se muestra nada
-  const busqueda = busquedaTienda(proceso.id, calc, e)
+  const busqueda = busquedaTienda(proceso.id, calc, eCalc)
   const consulta = busqueda?.query || ""
   useEffect(() => {
     if (!consulta) {
@@ -514,7 +593,7 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
           if (!vivo) return
           const palabra = PALABRA_TIENDA[proceso.id]
           // en router, además, el nombre debe traer el diámetro calculado ("6 mm", "6mm")
-          const d = proceso.id === "router" ? String(e.diametro ?? "").trim().replace(",", ".") : ""
+          const d = proceso.id === "router" ? String(eCalc.diametro ?? "").trim().replace(",", ".") : ""
           const medida = d ? new RegExp(`(^|[^\\d.])${d.replace(".", "\\.")}\\s?mm\\b`, "i") : null
           setRecomendados((r.products || []).filter((x) => palabra && palabra.test(String(x.title || "")) && (!medida || medida.test(String(x.title || ""))) && precioLegible(x)).slice(0, 3))
         })
@@ -534,7 +613,7 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
     const r = await fetch("/api/calculadora/envio", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ correo: correo.trim(), proceso: proceso.id, modo: calc.id, c: codigoCalculo(calc, e), acepta_marketing: aceptaNovedades }),
+      body: JSON.stringify({ correo: correo.trim(), proceso: proceso.id, modo: calc.id, c: codigoCalculo(calc, eCalc), acepta_marketing: aceptaNovedades }),
     })
       .then((x) => x.json().then((d) => ({ ok: x.ok, d })))
       .catch(() => ({ ok: false, d: { message: "No se pudo conectar. Intenta de nuevo." } }))
@@ -544,14 +623,14 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
   const copiar = async () => {
     if (!R) return
     try {
-      await navigator.clipboard.writeText(textoResultado(proceso.id, calc, e, R, "copiado", recomendados[0]))
+      await navigator.clipboard.writeText(textoResultado(proceso.id, calc, eCalc, R, "copiado", recomendados[0]))
       setCopiado(true)
       setTimeout(() => setCopiado(false), 2000)
     } catch {
       /* sin portapapeles */
     }
   }
-  const whatsapp = R ? `https://wa.me/?text=${encodeURIComponent(textoResultado(proceso.id, calc, e, R, "whatsapp", recomendados[0]))}` : "#"
+  const whatsapp = R ? `https://wa.me/?text=${encodeURIComponent(textoResultado(proceso.id, calc, eCalc, R, "whatsapp", recomendados[0]))}` : "#"
 
   const principal = R?.bloques[0]
   const grandes = principal ? principal.filas.filter((f) => f.destacado) : []
@@ -586,33 +665,43 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
               <span className={`grid h-9 w-9 place-items-center rounded-[10px] ${activo ? "bg-[#C2560A] text-white" : "bg-white/10 text-white"}`}>
                 <IconoProceso id={p.icono} />
               </span>
-              <span className={`text-[13px] font-bold leading-tight ${activo ? "text-[#142033]" : "text-white"}`}><T>{p.corto}</T></span>
+              <span className={`text-[14.5px] font-bold leading-tight ${activo ? "text-[#142033]" : "text-white"}`}><T>{p.corto}</T></span>
             </button>
           )
         })}
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,410px)_minmax(0,1fr)]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,470px)_minmax(0,1fr)]">
         {/* formulario */}
         <section ref={formularioRef} className="scroll-mt-20 flex flex-col gap-4 rounded-[16px] border border-[#E7E4DC] bg-white p-4 shadow-[0_1px_2px_rgba(20,32,51,0.04)] lg:p-5">
           <div>
-            <h2 className="m-0 font-display text-[18px] font-bold text-[#142033]"><T>{proceso.nombre}</T></h2>
-            <p className="m-0 mt-0.5 text-[13px] leading-snug text-[#6B6A63]"><T>{proceso.texto}</T></p>
+            <h2 className="m-0 font-display text-[21px] font-bold text-[#142033]"><T>{proceso.nombre}</T></h2>
+            <p className="m-0 mt-0.5 text-[14.5px] leading-snug text-[#6B6A63]"><T>{proceso.texto}</T></p>
           </div>
+          {tieneBasicos && (
+            <div className="grid grid-cols-2 gap-1.5 rounded-[14px] bg-[#EEF1F5] p-1.5" role="group" aria-label="Nivel de detalle" data-testid="modo-calculadora">
+              {([[true, "Modo fácil", "Soy nuevo: pídeme lo mínimo"], [false, "Modo experto", "Todos los datos de máquina"]] as const).map(([valor, titulo, sub]) => (
+                <button key={titulo} type="button" aria-pressed={modoFacil === valor} onClick={() => cambiarModo(valor)} className={`min-h-[56px] rounded-[10px] px-2 py-2 text-center transition ${modoFacil === valor ? "bg-[#142033] text-white shadow-sm" : "text-[#40403A] hover:bg-white"}`}>
+                  <span className="block text-[15.5px] font-bold leading-tight"><T>{titulo}</T></span>
+                  <span className={`block text-[12.5px] leading-tight ${modoFacil === valor ? "text-white/75" : "text-[#6B6A63]"}`}><T>{sub}</T></span>
+                </button>
+              ))}
+            </div>
+          )}
           {proceso.modos.length > 1 && (
             <div className="grid grid-cols-2 gap-1 rounded-[12px] bg-[#FFFFFF] p-1">
               {proceso.modos.map((m) => (
-                <button key={m.id} type="button" onClick={() => elegirModo(m.id)} className={`rounded-[9px] px-2 py-2 text-[13px] font-semibold transition ${m.id === calc.id ? "bg-[#142033] text-white shadow-sm" : "text-[#6B6A63] hover:text-[#142033]"}`}>
+                <button key={m.id} type="button" onClick={() => elegirModo(m.id)} className={`min-h-[44px] rounded-[9px] px-2 py-2 text-[14.5px] font-semibold transition ${m.id === calc.id ? "bg-[#142033] text-white shadow-sm" : "text-[#6B6A63] hover:text-[#142033]"}`}>
                   <T>{m.nombre}</T>
                 </button>
               ))}
             </div>
           )}
 
-          {tieneMaquina && proceso.presets.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#9A978C]"><T>{proceso.presetEtiqueta}</T><T>: empieza con una típica</T></span>
-              <div className="flex flex-wrap gap-1.5">
+          {tieneMaquina && proceso.presets.length > 0 && !(modoFacil && proceso.presets.every((p) => Object.keys(p.valores).every((k) => calc.campos.some((f) => f.k === k && f.basico)))) && (
+            <div className="flex flex-col gap-2" id={modoFacil ? "calc-maquina" : undefined}>
+              <span className="text-[13px] font-bold uppercase tracking-[0.06em] text-[#40403A]"><T>{proceso.presetEtiqueta}</T><T>: empieza con una típica</T></span>
+              <div className="flex flex-wrap gap-2">
                 {proceso.presets.map((p) => {
                   const puesto = Object.entries(p.valores).every(([k, v]) => String(e[k] ?? "") === String(v))
                   return (
@@ -621,7 +710,7 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
                       type="button"
                       onClick={() => aplicarPreset(p.valores)}
                       title={p.nombre}
-                      className={`max-w-full whitespace-normal break-words rounded-[14px] border px-3 py-1.5 text-left text-[12px] font-semibold leading-snug transition ${puesto ? "border-[#C2560A] bg-[#FFF3EA] text-[#A84A08]" : "border-[#E7E4DC] bg-white text-[#1B1B18] hover:border-[#C2560A]"}`}
+                      className={`min-h-[46px] max-w-full whitespace-normal break-words rounded-[14px] border-[1.5px] px-3.5 py-2 text-left text-[14.5px] font-semibold leading-snug transition ${puesto ? "border-[#C2560A] bg-[#FFF3EA] text-[#A84A08]" : "border-[#E7E4DC] bg-white text-[#1B1B18] hover:border-[#C2560A]"}`}
                     >
                       <T>{p.nombre}</T>
                     </button>
@@ -632,10 +721,10 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
           )}
 
           {secciones.map(([titulo, campos], n) => (
-            <div key={titulo} id={titulo === "Máquina" ? "calc-maquina" : undefined} className="scroll-mt-20 flex flex-col gap-2.5 border-t border-[#EEECE5] pt-4">
+            <div key={titulo} id={titulo === "Máquina" ? "calc-maquina" : undefined} className="scroll-mt-20 flex flex-col gap-3 border-t border-[#EEECE5] pt-4">
               <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.08em] text-[#142033]">
-                  <span className="grid h-5 w-5 place-items-center rounded-full bg-[#142033] text-[10px] text-white">{n + 1}</span>
+                <span className="flex items-center gap-2 text-[14px] font-bold uppercase tracking-[0.06em] text-[#142033]">
+                  <span className="grid h-7 w-7 place-items-center rounded-full bg-[#142033] text-[13px] text-white">{n + 1}</span>
                   <T>{titulo}</T>
                 </span>
                 {titulo === "Máquina" && tieneMaquina && (
@@ -645,21 +734,26 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
                         <T>olvidar</T>
                       </button>
                     )}
-                    <button type="button" onClick={guardarMaquina} className="rounded-full border px-2.5 py-1 text-[12px] font-semibold" style={{ borderColor: NARANJA, color: NARANJA }}>
+                    <button type="button" onClick={guardarMaquina} className="min-h-[36px] rounded-full border px-3 py-1 text-[13px] font-semibold" style={{ borderColor: NARANJA, color: NARANJA }}>
                       <T>{perfilGuardado ? "Mi máquina ✓ guardada" : "Guardar como mi máquina"}</T>
                     </button>
                   </span>
                 )}
               </div>
-              <div className={`grid gap-2.5 ${campos.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+              <div className={`grid gap-x-3 gap-y-4 ${campos.length > 1 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}>
                 {campos.map((f) => (
-                  <div key={f.k} className={f.tipo === "opcion" || campos.length === 1 ? "col-span-2" : ""}>
+                  <div key={f.k} className={f.tipo === "opcion" || campos.length === 1 ? "sm:col-span-2" : ""}>
                     <CampoInput f={f} valor={e[f.k]} cambiar={(v) => poner(f.k, v)} />
                   </div>
                 ))}
               </div>
             </div>
           ))}
+          {modoFacil && (
+            <button type="button" onClick={() => cambiarModo(false)} className="min-h-[48px] rounded-[12px] border-[1.5px] border-dashed border-[#B8B4A8] px-4 py-2 text-[14.5px] font-semibold text-[#40403A] hover:border-[#C2560A] hover:text-[#B34D07]" data-testid="ver-todos-los-datos">
+              <T>Ver y cambiar todos los datos (fresa, límites de tu máquina, tiempo)</T> →
+            </button>
+          )}
         </section>
 
         {/* resultados */}
@@ -706,15 +800,38 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
                     <dl className={`m-0 grid gap-px bg-white/10 mt-4 ${grandes.length >= 3 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2"}`}>
                       {grandes.map((f, i) => (
                         <div key={f.etiqueta} className={`min-w-0 bg-[#142033] px-5 py-4 ${grandes.length % 2 === 1 && i === grandes.length - 1 ? "col-span-2 sm:col-span-1" : ""}`}>
-                          <dt className="text-[12px] font-semibold text-white/60"><T>{f.etiqueta}</T></dt>
+                          <dt className="text-[13.5px] font-semibold text-white/70"><T>{f.etiqueta}</T></dt>
                           <dd className={`m-0 mt-1 break-words font-bold leading-none tracking-tight text-white ${/^[≈<>\d$-]/.test(f.valor) ? "font-mono text-[26px] sm:text-[30px]" : "text-[19px] leading-tight sm:text-[21px]"}`}><T>{f.valor}</T></dd>
-                          {f.nota && <dd className="m-0 mt-1.5 text-[11.5px] leading-snug text-white/55"><T>{f.nota}</T></dd>}
+                          {f.nota && <dd className="m-0 mt-1.5 text-[12.5px] leading-snug text-white/65"><T>{f.nota}</T></dd>}
+                          <dd className="m-0"><Glosa texto={glosa(proceso.id, f.etiqueta)} oscuro /></dd>
                         </div>
                       ))}
                     </dl>
                   )}
                   <div className="border-t border-white/10 px-5 py-3.5">
-                    <Confianza v={R.confianza} avisos={R.avisos} veredicto={R.veredicto} estado={R.estado} sugerencia={R.sugerencia} aplicar={(c, t) => ponerVarios(c, true, t)} aplicada={aplicada} />
+                    <Confianza v={R.confianza} avisos={R.avisos} veredicto={R.veredicto} estado={R.estado} sugerencia={modoFacil && calc.auto && R.sugerencia && Object.keys(R.sugerencia.campos).every((k) => k in calc.auto!(normalizarPulgadas(calc, e))) ? undefined : R.sugerencia} aplicar={(c, t) => ponerVarios(c, true, t)} aplicada={aplicada} />
+                  </div>
+                </div>
+              )}
+              {R.recomendacion && (
+                // Qué herramienta o ajuste conviene (la fresa, el amperaje) y por qué; lleva a la tienda
+                <div className="rounded-[16px] border-2 border-[#F2A65A] bg-[#FFF8F1] p-4" data-testid="recomendacion">
+                  <span className="text-[12.5px] font-bold uppercase tracking-[0.07em] text-[#A84A08]"><T>{R.recomendacion.titulo}</T></span>
+                  <p className="m-0 mt-1 text-[19px] font-bold leading-snug text-[#142033]"><T>{R.recomendacion.nombre}</T></p>
+                  <p className="m-0 mt-1.5 text-[14.5px] leading-relaxed text-[#40403A]"><T>{R.recomendacion.porque}</T></p>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {R.recomendacion.aplicada ? (
+                      <span className="inline-flex min-h-[44px] items-center rounded-full bg-[#E6F4EC] px-4 text-[14px] font-semibold text-[#16794F]">✓ <T>Este cálculo ya está hecho con ella</T></span>
+                    ) : R.recomendacion.campos ? (
+                      <button type="button" onClick={() => ponerVarios(R.recomendacion!.campos!, true)} className="min-h-[46px] rounded-full bg-[#142033] px-5 text-[15px] font-bold text-white hover:bg-[#1F3049]" data-testid="usar-recomendacion">
+                        <T>{R.recomendacion.boton || "Usar esta recomendación"}</T>
+                      </button>
+                    ) : null}
+                    {R.recomendacion.tienda && (
+                      <LocalizedClientLink href={`/categories?query=${encodeURIComponent(R.recomendacion.tienda.query)}`} className="inline-flex min-h-[46px] items-center rounded-full bg-[#C2560A] px-5 text-[15px] font-bold text-white no-underline hover:bg-[#A84A08]" data-testid="recomendacion-tienda">
+                        <T>{R.recomendacion.tienda.texto}</T> →
+                      </LocalizedClientLink>
+                    )}
                   </div>
                 </div>
               )}
@@ -723,21 +840,22 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
                 if (!filas.length) return null
                 return (
                   <div key={b.titulo} className="rounded-[16px] border border-[#E7E4DC] bg-white p-4">
-                    <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#9A978C]"><T>{n === 0 ? "Detalle del corte" : b.titulo}</T></span>
+                    <span className="text-[13px] font-bold uppercase tracking-[0.06em] text-[#6B6A63]"><T>{n === 0 ? "Detalle del corte" : b.titulo}</T></span>
                     <dl className="m-0 mt-2 grid gap-x-6 sm:grid-cols-2">
                       {filas.map((f) => {
                         const fuera = !!f.medidor && !dentroDeRango(f.medidor) && !(R.veredicto && f.etiqueta === "Velocidad de corte")
                         return (
                         <div key={f.etiqueta} className={`flex flex-col gap-1 border-t border-[#F0EEE7] py-2.5 ${f.destacado ? "sm:col-span-2" : ""} ${fuera ? "-mx-2 rounded-[8px] bg-[#FFF6E8] px-2" : ""}`}>
                           <div className="flex items-baseline justify-between gap-3">
-                            <dt className="text-[13px] text-[#6B6A63]">
+                            <dt className="text-[14.5px] text-[#40403A]">
                               <T>{f.etiqueta}</T>
                               {fuera && <span className="ml-1.5 rounded-full bg-[#FBE3C0] px-1.5 py-0.5 text-[10.5px] font-bold uppercase text-[#8A5A12]"><T>Fuera de rango</T></span>}
                             </dt>
-                            <dd className={`m-0 text-right font-bold ${fuera ? "text-[#A15C07]" : "text-[#142033]"} ${/^[≈<>\d$-]/.test(f.valor) ? "font-mono" : ""} ${f.destacado ? "text-[20px]" : "text-[15px]"}`}><T>{f.valor}</T></dd>
+                            <dd className={`m-0 text-right font-bold ${fuera ? "text-[#A15C07]" : "text-[#142033]"} ${/^[≈<>\d$-]/.test(f.valor) ? "font-mono" : ""} ${f.destacado ? "text-[21px]" : "text-[16.5px]"}`}><T>{f.valor}</T></dd>
                           </div>
                           {f.medidor && <MedidorBarra m={f.medidor} />}
-                          {f.nota && <dd className="m-0 text-[11.5px] leading-snug text-[#9A978C]"><T>{f.nota}</T></dd>}
+                          {f.nota && <dd className="m-0 text-[12.5px] leading-snug text-[#6B6A63]"><T>{f.nota}</T></dd>}
+                          <dd className="m-0"><Glosa texto={glosa(proceso.id, f.etiqueta)} /></dd>
                         </div>
                         )
                       })}

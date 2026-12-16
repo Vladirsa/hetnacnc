@@ -39,14 +39,26 @@ export const FUENTES_PLASMA: Record<string, { nombre: string; vel: number; kerf:
 export const PRESETS_PLASMA: Preset[] = [45, 65, 85, 105, 125].map((a) => ({ id: `a${a}`, nombre: `${a} A`, valores: { amperaje: a } }))
 
 const CAMPOS: Campo[] = [
-  { k: "fuente", etiqueta: "Tipo de fuente", tipo: "opcion", opciones: opciones(FUENTES_PLASMA), inicial: "aire_calidad", seccion: "Máquina", maquina: true },
-  { k: "amperaje", etiqueta: "Amperaje de corte", tipo: "numero", unidad: "A", inicial: 65, seccion: "Máquina", maquina: true },
-  { k: "thc", etiqueta: "Control de altura (THC)", tipo: "opcion", opciones: [{ v: "si", t: "Sí, por voltaje de arco" }, { v: "no", t: "No (altura fija)" }], inicial: "si", seccion: "Máquina", maquina: true },
-  { k: "material", etiqueta: "Material", tipo: "opcion", opciones: opciones(MAT_PLASMA), inicial: "acero_dulce", seccion: "Material", req: true },
-  { k: "espesor", etiqueta: "Espesor", tipo: "numero", unidad: "mm", inicial: 6, seccion: "Material", req: true },
-  { k: "longitud_corte", etiqueta: "Largo total de corte", tipo: "numero", unidad: "m", seccion: "Trabajo" },
-  { k: "perforaciones", etiqueta: "Perforaciones (contornos)", tipo: "numero", seccion: "Trabajo" },
+  { k: "fuente", etiqueta: "Tipo de fuente", tipo: "opcion", opciones: opciones(FUENTES_PLASMA), inicial: "aire_calidad", seccion: "Máquina", maquina: true, basico: true, explica: "La fuente es la máquina de plasma (la caja con la antorcha). Las de marca cortan a la velocidad de tabla; las económicas (CUT-60, LGK) rinden como 75%, y la calculadora lo descuenta." },
+  { k: "amperaje", etiqueta: "Amperaje de corte", tipo: "numero", unidad: "A", inicial: 65, seccion: "Máquina", maquina: true, basico: true, ayuda: "¿No sabes cuál poner? Abajo te decimos el recomendado para tu espesor.", explica: "Los amperes son la fuerza del arco: se ponen con la perilla de la fuente. Más amperes cortan más grueso y más rápido, pero con corte más ancho. La boquilla debe ser del mismo amperaje que pongas." },
+  { k: "thc", etiqueta: "Control de altura (THC)", tipo: "opcion", opciones: [{ v: "si", t: "Sí, por voltaje de arco" }, { v: "no", t: "No (altura fija)" }], inicial: "si", seccion: "Máquina", maquina: true, explica: "El THC sube y baja la antorcha solo para mantener la distancia a la lámina midiendo el voltaje del arco. Si tu mesa no lo tiene, la altura se queda fija y la lámina debe estar bien plana." },
+  { k: "material", etiqueta: "Material", tipo: "opcion", opciones: opciones(MAT_PLASMA), inicial: "acero_dulce", seccion: "Material", req: true, basico: true, explica: "El metal que vas a cortar. El plasma sólo corta metales que conducen electricidad." },
+  { k: "espesor", etiqueta: "Espesor", tipo: "numero", unidad: "mm", inicial: 6, seccion: "Material", req: true, basico: true, explica: "El grueso de la lámina o placa. Puedes escribirlo en pulgadas (1/4\", 3/8\"). Calibre 16 ≈ 1.5 mm, calibre 14 ≈ 1.9 mm, calibre 11 ≈ 3 mm." },
+  { k: "longitud_corte", etiqueta: "Largo total de corte", tipo: "numero", unidad: "m", seccion: "Trabajo", explica: "Los metros de corte de todas tus piezas (su perímetro). Sirve para estimar el tiempo." },
+  { k: "perforaciones", etiqueta: "Perforaciones (contornos)", tipo: "numero", seccion: "Trabajo", explica: "Cuántas veces la antorcha tiene que atravesar la lámina para empezar un corte: una por cada pieza y una por cada agujero." },
 ]
+
+// Amperaje recomendado: el más bajo cuya tabla cubre el espesor dentro de su zona de calidad
+// (hasta 60% de su espesor máximo, donde todavía perfora bien). Menos amperes = kerf más fino,
+// menos bisel y consumibles que duran más; más amperes sólo ganan velocidad.
+export const amperajeRecomendado = (espEq: number): string => {
+  const claves = Object.keys(TABLA).sort((a, b) => Number(a) - Number(b))
+  for (const c of claves) {
+    const t = TABLA[c]
+    if (espEq <= t[t.length - 1][0] * 0.6) return c
+  }
+  return claves[claves.length - 1]
+}
 
 export const calcPlasma = (e: Entrada): Resultado => {
   const R = nuevo("Plasma CNC: velocidad y alturas")
@@ -86,13 +98,42 @@ export const calcPlasma = (e: Entrada): Resultado => {
   b.filas.push({ etiqueta: "Altura de corte", valor: `${fmt(aj.corte, 1)} mm`, destacado: true })
   b.filas.push({ etiqueta: "Altura de perforación", valor: `${fmt(perforacion, 1)} mm`, nota: "2 a 3 veces la de corte" })
   b.filas.push({ etiqueta: "Retardo de perforación", valor: `${fmt(retardo, 1)} s` })
-  if (txt(e.thc) !== "no") b.filas.push({ etiqueta: "Voltaje de arco (THC)", valor: `${aj.voltaje[0]}–${aj.voltaje[1]} V`, nota: "mide el real a la altura de corte y fija ese; sube 1–2 V por cada 0.1 mm más de altura" })
+  // El voltaje de arco sube con el espesor: se ubica dentro del rango de la tabla según qué tan
+  // grueso es el corte para ese amperaje (interpolación en escala logarítmica del espesor).
+  const x0 = tabla[0][0]
+  const xN = tabla[tabla.length - 1][0]
+  const pos = clamp((Math.log(espEq) - Math.log(x0)) / (Math.log(xN) - Math.log(x0)), 0, 1)
+  const voltEst = Math.round(aj.voltaje[0] + pos * (aj.voltaje[1] - aj.voltaje[0]))
+  if (txt(e.thc) !== "no") b.filas.push({ etiqueta: "Voltaje de arco (THC)", valor: `≈ ${voltEst} V`, nota: `rango de tabla ${aj.voltaje[0]}–${aj.voltaje[1]} V; mide el real a la altura de corte y fija ese: sube 1–2 V por cada 0.1 mm más de altura` })
   b.filas.push({ etiqueta: "Ancho de corte (kerf)", valor: `${fmt(kerf, 1)} mm`, nota: "compénsalo en el CAM" })
   b.filas.push({ etiqueta: "Entrada (lead-in)", valor: esp <= 6 ? "arco o recta de 3–5 mm" : `recta de ${fmt(Math.min(esp, 15))} mm, perfora en el desperdicio` })
   if (esp > maxCalidad) {
     R.avisos.push(`${fmt(esp)} mm pasa del espesor de corte de calidad para ${clave} A en ${M.nombre} (≈ ${fmt(maxCalidad)} mm): será corte de separación, con escoria y bisel. Empieza desde el borde, no perfores.`)
     R.confianza -= 30
   } else if (esp > maxCalidad * 0.6) R.avisos.push("Espesor grueso: perfora en zona de desperdicio o arranca desde el borde; perforar grueso gasta rápido los consumibles.")
+
+  // --- física del arco ---
+  const potArco = (voltEst * A) / 1000 // kW = V × A
+  const calor = (voltEst * A * 60) / v // J/mm = (V × A) ÷ velocidad
+  const b3 = bloque(R, "Física del arco")
+  b3.filas.push({ etiqueta: "Potencia del arco", valor: `≈ ${fmt(potArco, 1)} kW`, nota: `voltaje × amperaje (${voltEst} V × ${fmt(A)} A): tu instalación eléctrica debe dar eso más las pérdidas de la fuente` })
+  b3.filas.push({ etiqueta: "Calor aportado", valor: `≈ ${fmt(calor)} J/mm`, nota: "potencia ÷ velocidad: entre más bajo, menos se pandea la lámina y menos zona afectada por el calor" })
+
+  // --- qué amperaje conviene ---
+  const recA = amperajeRecomendado(espEq)
+  R.recomendacion = {
+    titulo: "Amperaje recomendado para este espesor",
+    nombre: `${recA} A, con boquilla y electrodo de ${recA} A`,
+    porque: Number(recA) === Number(clave)
+      ? "Es el amperaje más bajo que corta este espesor dentro de su zona de calidad: corte más fino, menos bisel y los consumibles duran más."
+      : Number(recA) < Number(clave)
+        ? `Con ${recA} A este espesor sale con corte más fino, menos bisel y los consumibles duran más. Con ${clave} A corta más rápido, pero con el corte más ancho. Si tu fuente no baja a ${recA} A, quédate con el tuyo.`
+        : `Este espesor queda en el límite de ${clave} A: perfora con trabajo y deja más escoria. Con ${recA} A corta en su zona de calidad. Si tu fuente no llega a ${recA} A, usa su máximo, baja la velocidad y empieza desde la orilla.`,
+    campos: { amperaje: Number(recA) },
+    aplicada: Number(recA) === Number(clave),
+    boton: `Calcular con ${recA} A`,
+    tienda: { texto: `Ver consumibles de plasma (boquillas y electrodos de ${recA} A) en la tienda HETNA`, query: "plasma boquilla electrodo" },
+  }
 
   const b2 = bloque(R, "Tu máquina")
   b2.filas.push({ etiqueta: "Consumibles", valor: aj.boquilla, nota: "escudo o guía de arrastre si cortas sin THC" })
@@ -113,7 +154,7 @@ export const calcPlasma = (e: Entrada): Resultado => {
   R.consejos.push(F.nota)
   R.consejos.push("La tabla del fabricante de TU antorcha y consumibles manda; esto sirve para cotizar y arrancar.")
   R.consejos.push("Protección: careta o lentes para corte por plasma (sombra 5 a 8 según el amperaje; revisa el manual de tu fuente), guantes y ropa de algodón o cuero. El arco quema la vista aunque sólo lo veas de reojo.")
-  R.datos = { ...R.datos, velocidad_mm_min: r(v), altura_corte: aj.corte, altura_perforacion: perforacion, retardo_s: retardo, kerf_mm: r(kerf, 1), voltaje: `${aj.voltaje[0]}-${aj.voltaje[1]}`, tabla_amperes: clave }
+  R.datos = { ...R.datos, velocidad_mm_min: r(v), altura_corte: aj.corte, altura_perforacion: perforacion, retardo_s: retardo, kerf_mm: r(kerf, 1), voltaje: `${aj.voltaje[0]}-${aj.voltaje[1]}`, voltaje_estimado: voltEst, potencia_arco_kw: r(potArco, 1), calor_j_mm: r(calor), amperaje_recomendado: Number(recA), tabla_amperes: clave }
   R.confianza = clamp(R.confianza, 20, 100)
   return R
 }
