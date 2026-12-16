@@ -36,6 +36,17 @@ export type DatosCuenta = {
   tipo_cuenta?: string
   /** Lo que vende un proveedor (Materiales, Herramientas…) */
   vende?: string[]
+  /** De dónde se creó (metadata.registro_desde). Por omisión "talleres_unete". */
+  origen?: string
+  /** Más datos para metadata de la tienda (p. ej. el usuario del Cotizador que la pidió) */
+  metadata?: Record<string, unknown>
+  /**
+   * El correo ya es de quien lo pide (alta desde la app del Cotizador: la cuenta
+   * no se puede usar hasta que confirme el correo con la liga de HETNA). Si es
+   * cliente de la tienda, su misma cuenta queda también como taller sin pedirle
+   * la contraseña; ésta (al azar) sólo sirve si el acceso es nuevo.
+   */
+  confiarCorreo?: boolean
 }
 
 export const TIPOS_CUENTA = ["taller", "proveedor", "ambos"] as const
@@ -88,8 +99,10 @@ export async function crearCuentaTaller(deps: Deps, d: DatosCuenta): Promise<Res
   if (provs?.length) {
     const identidad = await auth.retrieveAuthIdentity(provs[0].auth_identity_id)
     if (identidad?.app_metadata?.member_id) return { estado: "existente" }
-    const r = await auth.authenticate("emailpass", { body: { email, password: d.password } })
-    if (!r.success) return { estado: "clave_distinta" }
+    if (!d.confiarCorreo) {
+      const r = await auth.authenticate("emailpass", { body: { email, password: d.password } })
+      if (!r.success) return { estado: "clave_distinta" }
+    }
     identidadId = identidad.id
   } else {
     const r = await auth.register("emailpass", { body: { email, password: d.password } })
@@ -113,7 +126,8 @@ export async function crearCuentaTaller(deps: Deps, d: DatosCuenta): Promise<Res
         metadata: {
           ...(Object.keys(perfil).length ? { perfil } : {}),
           ...(d.whatsapp ? { whatsapp: d.whatsapp } : {}),
-          registro_desde: "talleres_unete",
+          ...(d.metadata || {}),
+          registro_desde: d.origen || "talleres_unete",
         },
       },
     })

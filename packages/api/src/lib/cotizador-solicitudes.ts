@@ -12,8 +12,10 @@
 //
 // Taller de la app sin cuenta de taller en HETNA: ve las solicitudes de las que
 // se le avisó (lib/te-traemos-clientes.ts) con la vista pública y puede
-// simular su precio, pero para mandarlo necesita activar su taller en HETNA.
-// Nunca se crea un taller ni se manda una propuesta a nombre de nadie.
+// simular su precio; para mandarlo activa su taller desde la app
+// (lib/cotizador-activar.ts: confirma su correo con HETNA, términos y tarjeta,
+// lo mismo que pide el panel). Nunca se crea un taller ni se manda una
+// propuesta a nombre de nadie sin que el taller lo pida y confirme su correo.
 
 import { ErrorSuscripcion } from "./cotizador-suscripciones"
 import { tallerDesdeToken } from "./cotizador-catalogo"
@@ -25,26 +27,44 @@ const SITIO = (process.env.STOREFRONT_URL || "https://hetnacnc.com").replace(/\/
 /** Página para crear la cuenta de taller en HETNA (con el mismo correo que la app) */
 export const LIGA_ALTA_TALLER = `${SITIO}/mx/talleres/unete`
 
-export type SellerApp = { id: string; email: string | null; name?: string | null }
+export type SellerApp = {
+  id: string
+  email: string | null
+  name?: string | null
+  status?: string | null
+  created_at?: Date | string | null
+  metadata?: Record<string, unknown> | null
+}
 
 export const correosDelTaller = (...correos: (string | null | undefined)[]) =>
   [...new Set(correos.map((c) => String(c || "").trim().toLowerCase()).filter((c) => /^[^\s@]+@[^\s@]+$/.test(c)))]
 
-/** El taller de HETNA con el correo de la cuenta del Cotizador (o el del negocio). */
+/**
+ * El taller de HETNA con ese correo (sin importar su estado: lo que puede hacer
+ * lo decide lib/cotizador-activar.ts, estadoCuenta).
+ */
 export async function sellerDeCorreos(knex: any, correos: string[]): Promise<SellerApp | null> {
   for (const c of correos) {
-    const s = await knex("seller").whereNull("deleted_at").whereRaw("lower(email) = ?", [c]).first("id", "email", "name", "status").catch(() => null)
-    // Un taller suspendido no manda propuestas (tampoco desde el panel)
-    if (s && !["suspended", "terminated"].includes(String(s.status || ""))) return { id: s.id, email: s.email, name: s.name }
+    const s = await knex("seller")
+      .whereNull("deleted_at")
+      .whereRaw("lower(email) = ?", [c])
+      .first("id", "email", "name", "status", "created_at", "metadata")
+      .catch(() => null)
+    if (s) return s
   }
   return null
 }
 
-/** Taller de la app (por su sesión de Supabase) y, si existe, su taller en HETNA. */
+/**
+ * Taller de la app (por su sesión de Supabase) y el taller de HETNA con el
+ * correo de esa sesión. Sólo ese correo: el del negocio lo escribe el taller en
+ * la app y no prueba nada. Que la app pueda usar ese taller lo decide
+ * estadoCuenta (el dueño del correo tiene que haberlo confirmado con HETNA).
+ */
 export async function tallerApp(knex: any, token: string | undefined) {
-  const { negocio, correo } = await tallerDesdeToken(token)
-  const seller = await sellerDeCorreos(knex, correosDelTaller(correo, negocio.correo))
-  return { negocio, correo, seller }
+  const { negocio, correo, usuarioId } = await tallerDesdeToken(token)
+  const seller = await sellerDeCorreos(knex, correosDelTaller(correo))
+  return { negocio, correo: correo.trim().toLowerCase(), usuarioId, seller }
 }
 
 /**
