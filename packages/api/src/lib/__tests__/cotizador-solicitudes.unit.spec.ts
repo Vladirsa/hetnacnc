@@ -38,10 +38,11 @@ describe("solicitudes en la app del Cotizador", () => {
     }
     return fn
   }
-  it("encuentra el taller de HETNA por correo; uno suspendido no cuenta", async () => {
-    const knex = knexFalso({ "a@x.mx": { id: "sel_a", email: "a@x.mx", name: "A", status: "suspended" }, "b@x.mx": { id: "sel_b", email: "b@x.mx", name: "B", status: "open" } })
-    expect(await sellerDeCorreos(knex, ["a@x.mx"])).toBeNull()
-    expect(await sellerDeCorreos(knex, ["a@x.mx", "b@x.mx"])).toEqual({ id: "sel_b", email: "b@x.mx", name: "B" })
+  it("encuentra el taller de HETNA por correo (el estado lo decide estadoDeCuenta)", async () => {
+    const a = { id: "sel_a", email: "a@x.mx", name: "A", status: "suspended" }
+    const knex = knexFalso({ "a@x.mx": a, "b@x.mx": { id: "sel_b", email: "b@x.mx", name: "B", status: "open" } })
+    expect(await sellerDeCorreos(knex, ["a@x.mx"])).toEqual(a)
+    expect((await sellerDeCorreos(knex, ["z@x.mx", "b@x.mx"]))?.id).toBe("sel_b")
     expect(await sellerDeCorreos(knex, ["z@x.mx"])).toBeNull()
   })
 

@@ -7,6 +7,7 @@ import { notFound } from "next/navigation"
 
 import { EscanearPieza } from "@/components/hetna/disenar/EscanearPieza"
 import { LandingImagen3D } from "@/components/hetna/escaneos/LandingImagen3D"
+import { DetalleEscaneo } from "@/components/hetna/escaneos/DetalleEscaneo"
 import { Herramienta } from "@/components/hetna/estudio/Herramienta"
 import { EjemplosGuia, IntroGuia } from "@/components/hetna/estudio/GuiaHerramienta"
 import { guiaDe } from "@/lib/hetna/guia-herramientas"
@@ -29,7 +30,7 @@ import { CATEGORIAS, MODELOS } from "@/lib/generador/modelos3d"
 // barra con las herramientas la pone el layout de (estudio).
 const SITIO = "https://hetnacnc.com"
 
-type Props = { params: Promise<{ locale: string; herramienta: string }> }
+type Props = { params: Promise<{ locale: string; herramienta: string }>; searchParams?: Promise<{ modelo?: string }> }
 
 // las herramientas que se abren aquí: todas las del registro menos el escaneo (que tiene su propia página)
 const SLUGS = new Set(SLUGS_GENERADORES)
@@ -38,6 +39,15 @@ const SLUGS = new Set(SLUGS_GENERADORES)
 // las herramientas que juntan varias (Imagen, Archivos) ponen su propio tema
 // las pocas que tienen su propia pantalla clara; todas las demás van con el tema oscuro del estudio
 const CLARAS = new Set(["plantillas-empaque", "partir-3d", "moldes-3d", "modelos-3d"])
+
+// Herramientas que no ponen su propio <h1> (revisión del HTML del 16 dic 2026):
+// se agrega uno con el título, oculto a la vista, para Google y lectores de pantalla.
+const SIN_H1 = new Set([
+  "letras-3d", "llaveros", "texturizador", "patrones-3d", "cortadores-galletas", "ferulas-3d",
+  "caja-con-juntas", "organizador-cajon", "etiquetas-braille", "etiquetas-cajas",
+])
+const TituloOculto = ({ h }: { h?: HerramientaDiseno }) =>
+  h && SIN_H1.has(h.slug) ? <h1 className="sr-only"><TS>{h.titulo}</TS></h1> : null
 
 async function generateMetadataEs({ params }: Props): Promise<Metadata> {
   const { herramienta } = await params
@@ -155,7 +165,7 @@ function AcercaDe({ h }: { h: HerramientaDiseno }) {
   )
 }
 
-export default async function HerramientaDiseno({ params }: Props) {
+export default async function HerramientaDiseno({ params, searchParams }: Props) {
   const { herramienta, locale } = await params
   if (herramienta === ESCANEAR) {
     // Ronda 9 (Irene): Imagen a 3D salía directo con «Iniciar sesión / Crear
@@ -165,6 +175,18 @@ export default async function HerramientaDiseno({ params }: Props) {
     // ejemplos reales, precio y preguntas (LandingImagen3D, fondo blanco).
     const conSesion = await retrieveCustomer().catch(() => null)
     const hi = buscarHerramientaDiseno(herramienta)
+    // Un modelo del cliente se abre aquí mismo, dentro del estudio (antes mandaba a
+    // /user/escaneos/<id>, otra parte del sitio; Vlado, 16 dic 2026)
+    const modelo = (await searchParams)?.modelo
+    if (conSesion && modelo && /^esc3d_[A-Za-z0-9]+$/.test(modelo)) {
+      return (
+        <div className="flex-1 bg-white px-4 pb-10 lg:px-8">
+          <div className="mx-auto max-w-[1100px]">
+            <DetalleEscaneo id={modelo} volver={{ href: `/disenar/${herramienta}`, texto: "← Imagen a 3D" }} />
+          </div>
+        </div>
+      )
+    }
     return (
       <>
         {hi && <JsonLd datos={datosHerramienta(hi)} />}
@@ -202,6 +224,7 @@ export default async function HerramientaDiseno({ params }: Props) {
         <ContarUsoHerramienta herramienta={herramienta} />
         <CorreoTrasDescarga herramienta={herramienta} />
         <VistaPreviaSinCuenta locale={locale} ruta={`/disenar/${herramienta}`} />
+        <TituloOculto h={h} />
         {guia && <IntroGuia guia={guia} nombre={h.nombre} />}
         {!CLARAS.has(herramienta) ? (
           <Herramienta slug={herramienta} />
@@ -247,6 +270,7 @@ export default async function HerramientaDiseno({ params }: Props) {
       {h && <JsonLd datos={datosHerramienta(h)} />}
       <ContarUsoHerramienta herramienta={herramienta} />
       {h?.acceso === "gratis" && <CorreoTrasDescarga herramienta={herramienta} />}
+      <TituloOculto h={h ?? undefined} />
       {HERRAMIENTAS_BETA.has(herramienta) && <div className="border-b border-[#2B3648] bg-[#0F1520] px-4 py-2"><AvisoBeta className="mx-auto max-w-6xl text-[#C9B8F0]" /></div>}
       {guia && h && <IntroGuia guia={guia} nombre={h.nombre} />}
       {!CLARAS.has(herramienta) ? (

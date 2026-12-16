@@ -132,7 +132,8 @@ const leerRef = (r: unknown): string | null => {
   return m ? m[1] : null
 }
 
-export async function ligaMercadoPago(seller: any): Promise<string> {
+/** `regreso`: página a la que vuelve el taller al terminar (por omisión, la de requisitos de su panel). */
+export async function ligaMercadoPago(seller: any, regreso: string = PAGINA): Promise<string> {
   if (!mpToken()) throw Object.assign(new Error("Mercado Pago no está disponible ahora. Usa PayPal."), { status: 503 })
   const pref = await mp<any>("/checkout/preferences", {
     method: "POST",
@@ -154,7 +155,7 @@ export async function ligaMercadoPago(seller: any): Promise<string> {
       },
       external_reference: referencia(seller.id),
       notification_url: `${API}/mp-tarjeta`,
-      back_urls: { success: `${PAGINA}?mp=1`, pending: `${PAGINA}?mp=1`, failure: `${PAGINA}?mp=error` },
+      back_urls: { success: `${regreso}?mp=1`, pending: `${regreso}?mp=1`, failure: `${regreso}?mp=error` },
       auto_return: "approved",
       statement_descriptor: "HETNA VERIFICA",
       metadata: { tipo: "verificacion_tarjeta", seller_id: seller.id },
@@ -225,7 +226,7 @@ export async function confirmarPagoMP(knex: any, pagoId: string, logger?: any): 
 // Stripe valida la tarjeta con el banco sin cobrar nada (no hay comisión ni
 // devolución). No se guarda la tarjeta: al confirmar se desliga del cliente.
 
-export async function ligaStripe(seller: any): Promise<string> {
+export async function ligaStripe(seller: any, regreso: string = PAGINA): Promise<string> {
   if (!stripeListo()) throw Object.assign(new Error("La verificación con tarjeta no está disponible ahora. Usa Mercado Pago."), { status: 503 })
   const ses = await stripe<any>("/checkout/sessions", {
     datos: {
@@ -234,8 +235,8 @@ export async function ligaStripe(seller: any): Promise<string> {
       payment_method_types: ["card"],
       client_reference_id: referencia(seller.id),
       ...(seller.email ? { customer_email: seller.email } : {}),
-      success_url: `${PAGINA}?stripe={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${PAGINA}?stripe=cancelado`,
+      success_url: `${regreso}?stripe={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${regreso}?stripe=cancelado`,
       locale: "es",
       metadata: { tipo: "verificacion_tarjeta", seller_id: seller.id },
     },

@@ -268,3 +268,37 @@ describe("Cópialo a tu programa (Aspire, ArtCAM, RhinoCAM)", () => {
     expect(fila(libre, "Cópialo a RhinoCAM", "Retract")).toBe(fila(libre, "Cópialo a RhinoCAM", "Cut (Cf)"))
   })
 })
+
+describe("láser CO₂ contra la tabla de capacidades de Stanser (40 y 60 W)", () => {
+  const corte = (tubo: string, material: string, espesor: number) => { const d = calcCO2({ tubo, lente: "2", operacion: "corte", material, espesor }).datos; return { v: Number(d.velocidad_mm_s), pasadas: Number(d.pasadas), efectiva: Number(d.velocidad_mm_s) / Number(d.pasadas) } }
+  // [tubo, espesor, velocidad máxima, velocidad óptima] en mm/s
+  const MDF: [string, number, number, number][] = [["k40", 3, 9, 7], ["k40", 5, 5, 3.5], ["60", 3, 15, 12], ["60", 5, 10, 8]]
+  const ACR: [string, number, number][] = [["k40", 3, 15], ["k40", 5, 8], ["60", 3, 20], ["60", 5, 10], ["60", 8, 3], ["60", 10, 2]]
+  test("MDF: a 30% o menos de la velocidad óptima y sin pasar de la máxima", () => {
+    for (const [tubo, esp, max, opt] of MDF) {
+      const c = corte(tubo, "mdf", esp)
+      expect(Math.abs(c.efectiva / opt - 1)).toBeLessThanOrEqual(0.3)
+      expect(c.efectiva).toBeLessThanOrEqual(max)
+    }
+  })
+  test("acrílico: nunca más rápido que la máxima del fabricante (15% de tolerancia)", () => {
+    for (const [tubo, esp, max] of ACR) expect(corte(tubo, "acrilico", esp).efectiva).toBeLessThanOrEqual(max * 1.15)
+  })
+  test("acrílico grueso: entre la óptima y la máxima del fabricante con 50, 100 y 150 W", () => {
+    // tabla de 50/100/150 W (óptima) y Stanser 60 W máxima escalada por potencia real
+    for (const [tubo, opt8, opt10] of [["50", 2.5, 0.8], ["100", 5, 1.7], ["150", 7.5, 2.5]] as [string, number, number][]) {
+      const real = Number(tubo) - 5
+      expect(corte(tubo, "acrilico", 8).efectiva).toBeGreaterThanOrEqual(opt8 * 0.85)
+      expect(corte(tubo, "acrilico", 8).efectiva).toBeLessThanOrEqual((3 * real) / 55)
+      expect(corte(tubo, "acrilico", 10).efectiva).toBeGreaterThanOrEqual(opt10)
+      expect(corte(tubo, "acrilico", 10).efectiva).toBeLessThanOrEqual((2 * real) / 55)
+    }
+  })
+  test("acrílico de 8 y 10 mm con 60 W va en una pasada lenta, no en dos rápidas", () => {
+    expect(corte("60", "acrilico", 8).pasadas).toBe(1)
+    expect(corte("60", "acrilico", 10).pasadas).toBe(1)
+  })
+  test("el MDF grueso sigue yendo en varias pasadas: lento se quema", () => {
+    expect(corte("60", "mdf", 10).pasadas).toBeGreaterThan(1)
+  })
+})

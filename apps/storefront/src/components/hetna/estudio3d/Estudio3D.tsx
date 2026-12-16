@@ -242,6 +242,8 @@ export function Estudio3D({
   }, [llenar])
   const [completa, setCompleta] = useState(false)
   const [cargando, setCargando] = useState(true)
+  // avance de la descarga del GLB (0-99), null si no se sabe
+  const [progreso, setProgreso] = useState<number | null>(null)
   // sube cada vez que se arma la escena: los ajustes (material, modo, luz,
   // rejilla) se vuelven a aplicar a la pieza nueva
   const [version, setVersion] = useState(0)
@@ -476,19 +478,34 @@ export function Estudio3D({
       geo.setAttribute("position", new THREE.Float32BufferAttribute(tris, 3))
       montar(geo)
     } else if (urlGlb) {
+      // Dic 2026: los GLB con textura pesan varios MB; se enseña el avance y, si el
+      // GLB no carga, se intenta con el STL (si la página lo dio).
+      setProgreso(null)
       new GLTFLoader().load(
         urlGlb,
-        (g) => montarGlb(g.scene),
-        undefined,
+        (g) => {
+          setProgreso(null)
+          montarGlb(g.scene)
+        },
+        (ev) => {
+          if (vivo && ev.lengthComputable && ev.total > 0) setProgreso(Math.min(99, Math.round((ev.loaded / ev.total) * 100)))
+        },
         () => {
-          if (vivo) {
+          if (!vivo) return
+          setProgreso(null)
+          if (urlStl) cargarStl(urlStl)
+          else {
             setError("No se pudo cargar el modelo")
             setCargando(false)
           }
         }
       )
     } else if (urlStl) {
-      fetch(urlStl, { credentials: "include" })
+      cargarStl(urlStl)
+    }
+
+    function cargarStl(url: string) {
+      fetch(url, { credentials: "include" })
         .then(async (r) => {
           if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.mensaje || "No se pudo cargar la pieza")
           return r.arrayBuffer()
@@ -854,7 +871,7 @@ export function Estudio3D({
           <div ref={contRef} className="absolute inset-0" />
           {mesa}
           {cargando && (
-            <div className="absolute inset-0 flex items-center justify-center text-[14px] text-[#8A97AB]"><T>Cargando la pieza…</T></div>
+            <div className="absolute inset-0 flex items-center justify-center text-[14px] text-[#8A97AB]"><T>Cargando la pieza…</T>{progreso !== null ? ` ${progreso}%` : ""}</div>
           )}
           {error && (
             <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-[14px] text-[#F2B8A8]">{error}</div>
