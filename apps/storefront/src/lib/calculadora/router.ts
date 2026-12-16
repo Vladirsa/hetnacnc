@@ -12,7 +12,8 @@ export type ClaseMaquina = { nombre: string; potencia_kw: number; rpm_min: numbe
 export const MAQUINAS_ROUTER: Record<string, ClaseMaquina> = {
   desktop: { nombre: "Desktop / 3018 (motor 775 o spindle 300–500 W)", potencia_kw: 0.3, rpm_min: 3000, rpm_max: 10000, avance_max: 1200, rigidez: 0.3, nota: "Máquina ligera: cortes poco profundos y fresas de 1 filo. Lo que la limita es la rigidez, no el spindle." },
   hobby: { nombre: "Hobby 6040 / 6090 con spindle 1.5 kW", potencia_kw: 1.5, rpm_min: 6000, rpm_max: 24000, avance_max: 3000, rigidez: 0.6, nota: "Rígida para madera y plásticos; aluminio sí, pero con pasadas de 0.3–0.5 mm y lubricación." },
-  taller: { nombre: "Router 1325 / 1530 de taller (3–4.5 kW)", potencia_kw: 3.5, rpm_min: 6000, rpm_max: 24000, avance_max: 8000, rigidez: 1, nota: "La máquina típica de taller en México: MDF, melamina, acrílico y ACM a buen ritmo." },
+  taller_pasos: { nombre: "Router 1325 de taller con motores a pasos (3–4.5 kW)", potencia_kw: 3.5, rpm_min: 6000, rpm_max: 24000, avance_max: 3000, rigidez: 0.9, nota: "Los motores a pasos pierden pasos si se les exige de más: el avance de corte seguro ronda 2,000–3,500 mm/min. Pon aquí el que de verdad usa tu máquina." },
+  taller: { nombre: "Router 1325 / 1530 de taller con servos (3–4.5 kW)", potencia_kw: 3.5, rpm_min: 6000, rpm_max: 24000, avance_max: 8000, rigidez: 1, nota: "La máquina típica de taller en México: MDF, melamina, acrílico y ACM a buen ritmo." },
   industrial: { nombre: "Industrial con ATC (9–12 kW, HSD/Hiteco)", potencia_kw: 9, rpm_min: 6000, rpm_max: 24000, avance_max: 20000, rigidez: 1.3, nota: "Puedes cortar melamina de 18 mm de una pasada con fresa de compresión de 10–12 mm." },
   fresadora: { nombre: "Fresadora / VMC para metal (7.5 kW, 8,000 RPM)", potencia_kw: 7.5, rpm_min: 100, rpm_max: 8000, avance_max: 10000, rigidez: 2, rpm_base: 1500, nota: "Para acero e inoxidable: refrigerante, fresas de 4 filos y desbaste adaptativo." },
 }
@@ -449,7 +450,7 @@ export const calcRouter = (e: Entrada): Resultado => {
   b1.filas.push({ etiqueta: "Avance", valor: `${fmt(avance)} mm/min`, // con poco paso lateral el rango ideal lleva el mismo ajuste por adelgazamiento de viruta que el avance
     nota: rangoIdealTexto(rpm * Z * clMin * (clProg / cl), rpm * Z * clMax * (clProg / cl), avMax), destacado: true })
   b1.filas.push({ etiqueta: "Avance de entrada (plunge)", valor: `${fmt(entrada)} mm/min`, nota: `mejor en rampa de ${anguloRampa}°` })
-  b1.filas.push({ etiqueta: "Carga de viruta por filo", valor: `${fmt(clProg, 3)} mm`, nota: ae < D / 2 ? `viruta real ${fmt(cl, 3)} mm (recomendado ${fmt(clMin, 3)}–${fmt(clMax, 3)})` : `recomendado ${fmt(clMin, 3)}–${fmt(clMax, 3)}`, medidor: { valor: avance / (rpm * Z) / (clProg / cl), escalaMin: 0, escalaMax: clMax * 1.6, okMin: clMin, okMax: clMax } })
+  b1.filas.push({ etiqueta: "Carga de viruta por filo", valor: `${fmt(avance / (rpm * Z), 3)} mm`, nota: ae < D / 2 ? `viruta real ${fmt(cl, 3)} mm (recomendado ${fmt(clMin, 3)}–${fmt(clMax, 3)})` : `recomendado ${fmt(clMin, 3)}–${fmt(clMax, 3)}`, medidor: { valor: avance / (rpm * Z) / (clProg / cl), escalaMin: 0, escalaMax: clMax * 1.6, okMin: clMin, okMax: clMax } })
   if (pasadas) {
     b1.filas.push({ etiqueta: "Profundidad por pasada", valor: `${fmt(docReal, 2)} mm`, destacado: true })
     b1.filas.push({ etiqueta: "Pasadas", valor: String(pasadas), nota: `para ${fmt(profTotal as number, esV ? 2 : 1)} mm` })
@@ -512,7 +513,7 @@ export const calcRouter = (e: Entrada): Resultado => {
   const rec = recomendarFresa({ material: txt(e.material), operacion: opId, espesor: prof, maquina: txt(e.maquina) })
   const recAplicada = (txt(e.tipo_fresa) || "upcut") === rec.campos.tipo_fresa && Math.abs(D - Number(rec.campos.diametro)) < 0.05 && Z === Number(rec.campos.filos)
   R.recomendacion = { titulo: "Fresa recomendada para este trabajo", nombre: rec.nombre, porque: rec.porque, campos: rec.campos, aplicada: recAplicada, boton: "Usar esta fresa", tienda: { texto: "Ver esta fresa en la tienda HETNA", query: rec.busqueda } }
-  R.datos = { ...R.datos, rpm, avance, entrada, carga_viruta: r(clProg, 3), profundidad_pasada: r(docReal, 2), pasadas, paso: r(ae, 2), potencia_kw: r(potW / 1000, 2), deflexion_mm: r(defl, 3), material: M.nombre }
+  R.datos = { ...R.datos, rpm, avance, entrada, carga_viruta: r(avance / (rpm * Z), 3), profundidad_pasada: r(docReal, 2), pasadas, paso: r(ae, 2), potencia_kw: r(potW / 1000, 2), deflexion_mm: r(defl, 3), material: M.nombre }
   // Ronda 8 (Lupita): con la deflexión en FUERA DE RANGO la etiqueta seguía en "Confiable".
   // Cualquier medidor fuera de su rango baja la confianza debajo de "confiable" y se nombra.
   // Ronda 9 (Lupita): la velocidad baja por el tope de avance de la máquina salía "FUERA DE RANGO"

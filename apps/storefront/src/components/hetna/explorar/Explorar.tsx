@@ -149,7 +149,7 @@ function TarjetaAMedida({ query }: { query: string }) {
       <span aria-hidden className="text-[22px]">📐</span>
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-extrabold leading-snug text-[#142033]"><TS>¿Lo quieres a tu medida? Cotiza en 2 minutos</TS></span>
-        <span className="block text-[13px] leading-snug text-[#6B6A63]"><TS>Escribe las medidas y el material, y ve un precio aproximado al instante. Sin cuenta.</TS></span>
+        <span className="block text-[13px] leading-snug text-[#6B6A63]"><TS>Contesta unas preguntas sencillas y los talleres te mandan su precio. Sin cuenta.</TS></span>
       </span>
       <span aria-hidden className="shrink-0 text-[15px] font-bold text-[#B34D07]">›</span>
     </LocalizedClientLink>

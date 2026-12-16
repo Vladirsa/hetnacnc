@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test"
 import { PROCESOS } from "./index"
 import { calcCO2 } from "./laser-co2"
-import { calcFibraMarcado } from "./laser-fibra"
+import { calcFibraCorte, calcFibraMarcado } from "./laser-fibra"
 import { amperajeRecomendado, calcPlasma } from "./plasma"
+import { calcRouter } from "./router"
 
 const fila = (R: { bloques: { filas: { etiqueta: string; valor: string }[] }[] }, etiqueta: string) => R.bloques.flatMap((b) => b.filas).find((f) => f.etiqueta === etiqueta)?.valor
 
@@ -87,5 +88,98 @@ describe("Plasma 65 A contra la ficha oficial de Hypertherm (Powermax65, producc
   test("inoxidable y aluminio: dentro de ±15% de la tabla de 6 a 12 mm", () => {
     for (const [esp, vel] of [[6, 2850], [10, 1250], [12, 920]]) expect(Math.abs(v("inoxidable", esp) / vel - 1)).toBeLessThan(0.15)
     for (const [esp, vel] of [[6, 4400], [10, 1650], [12, 1330]]) expect(Math.abs(v("aluminio", esp) / vel - 1)).toBeLessThan(0.15)
+  })
+})
+
+describe("Plasma 45, 85, 105 y 125 A contra las tablas de producción de Hypertherm", () => {
+  const v = (amperaje: number, espesor: number) => Number(calcPlasma({ fuente: "aire_calidad", amperaje, material: "acero_dulce", espesor }).datos.velocidad_mm_min)
+  const volt = (amperaje: number, espesor: number) => Number(calcPlasma({ fuente: "aire_calidad", amperaje, material: "acero_dulce", espesor }).datos.voltaje_estimado)
+  test("45 A (Powermax45 XP)", () => {
+    for (const [esp, vel] of [[3, 5590], [6, 2110], [10, 920], [12, 690]]) expect(v(45, esp)).toBe(vel)
+  })
+  test("85 A (Powermax85)", () => {
+    for (const [esp, vel] of [[6, 4400], [12, 1600], [20, 680], [25, 450]]) expect(v(85, esp)).toBe(vel)
+  })
+  test("105 A (Powermax105)", () => {
+    for (const [esp, vel] of [[6, 5090], [8, 3870], [12, 2060], [20, 940]]) expect(v(105, esp)).toBe(vel)
+  })
+  test("125 A (Powermax125)", () => {
+    for (const [esp, vel] of [[10, 3330], [12, 2510], [20, 1140], [25, 780], [32, 500]]) expect(v(125, esp)).toBe(vel)
+  })
+  test("a más amperaje, más velocidad en el mismo espesor; a más espesor, menos velocidad", () => {
+    for (const esp of [6, 10, 12, 16]) for (const [a, b] of [[45, 65], [65, 85], [85, 105]]) expect(v(b, esp)).toBeGreaterThan(v(a, esp))
+    for (const amp of [30, 45, 65, 85, 105, 125]) {
+      let previo = Infinity
+      for (let esp = 3; esp <= 44; esp += 1) {
+        const x = v(amp, esp)
+        expect(x).toBeLessThanOrEqual(previo)
+        previo = x
+      }
+    }
+  })
+  test("voltaje de arco dentro de ±6 V de la tabla del fabricante", () => {
+    for (const [amp, esp, V] of [[65, 10, 127], [65, 20, 138], [85, 12, 130], [85, 25, 142], [105, 10, 145], [105, 25, 157], [125, 10, 158], [125, 32, 172]]) expect(Math.abs(volt(amp, esp) - V)).toBeLessThanOrEqual(6)
+  })
+})
+
+describe("Corte por fibra contra las tablas de proceso Raycus (1 a 3 kW)", () => {
+  const v = (kw: number, material: string, espesor: number) => Number(calcFibraCorte({ potencia_kw: kw, material, espesor }).datos.velocidad_m_min)
+  test("acero al carbón con oxígeno: dentro del rango publicado", () => {
+    // [kW, espesor, mínimo, máximo] m/min
+    for (const [kw, esp, min, max] of [[1, 3, 2.5, 3.5], [1.5, 3, 3.5, 4.5], [1.5, 5, 1.5, 1.8], [3, 3, 4, 4.5], [3, 5, 3, 3.5], [3, 8, 1.8, 2.2], [3, 10, 1.4, 1.6]]) {
+      expect(v(kw, "acero_dulce", esp)).toBeGreaterThanOrEqual(min)
+      expect(v(kw, "acero_dulce", esp)).toBeLessThanOrEqual(max)
+    }
+  })
+  test("inoxidable con nitrógeno: dentro del rango publicado", () => {
+    for (const [kw, esp, min, max] of [[1, 1, 12, 14], [1, 3, 2.8, 3.2], [1.5, 2, 6.5, 7.5], [1.5, 5, 1.4, 1.6], [3, 2, 18, 24], [3, 3, 7, 10], [3, 5, 3, 3.6], [3, 6, 2, 2.7], [3, 8, 1, 1.2], [3, 10, 0.5, 0.6]]) {
+      expect(v(kw, "inoxidable", esp)).toBeGreaterThanOrEqual(min)
+      expect(v(kw, "inoxidable", esp)).toBeLessThanOrEqual(max)
+    }
+  })
+  test("más grueso nunca corta más rápido; más potencia nunca corta más lento (1 a 3 kW)", () => {
+    for (const material of ["acero_dulce", "inoxidable", "aluminio"]) {
+      for (const kw of [1, 1.5, 2, 3]) {
+        let previo = Infinity
+        for (let esp = 1; esp <= 10; esp += 0.5) {
+          const x = v(kw, material, esp)
+          expect(x).toBeLessThanOrEqual(previo + 1e-9)
+          previo = x
+        }
+      }
+      for (const esp of [1, 2, 3]) for (const [a, b] of [[1, 1.5], [1.5, 2], [2, 3]]) expect(v(b, material, esp)).toBeGreaterThanOrEqual(v(a, material, esp))
+    }
+  })
+})
+
+describe("plasma: inversor genérico calibrado con cortes reales de taller", () => {
+  const eco = (amperaje: number, espesor: number) => Number(calcPlasma({ fuente: "aire_economica", amperaje, material: "acero_dulce", espesor }).datos.velocidad_mm_min)
+  const marca = (amperaje: number, espesor: number) => Number(calcPlasma({ fuente: "aire_calidad", amperaje, material: "acero_dulce", espesor }).datos.velocidad_mm_min)
+  test("cal. 12 a 50 A: el taller corta a 2,200 mm/min (±15%)", () => {
+    expect(Math.abs(eco(50, 2.7) / 2200 - 1)).toBeLessThan(0.15)
+  })
+  test("cal. 20 a 40 A: el taller corta a 3,500 mm/min (±15%)", () => {
+    expect(Math.abs(eco(40, 0.9) / 3500 - 1)).toBeLessThan(0.15)
+  })
+  test("nunca pasa del catálogo y se le acerca en placa gruesa", () => {
+    for (const esp of [1, 2, 3, 6, 10, 12, 16]) expect(eco(45, esp)).toBeLessThan(marca(45, esp))
+    expect(eco(45, 3) / marca(45, 3)).toBeCloseTo(0.4, 2)
+    expect(eco(45, 12) / marca(45, 12)).toBeCloseTo(0.85, 2)
+  })
+  test("más grueso = más lento, también en lámina delgada", () => {
+    let antes = Infinity
+    for (const esp of [0.9, 1.5, 2.7, 3, 4.8, 6, 10, 12]) { const v = eco(45, esp); expect(v).toBeLessThanOrEqual(antes); antes = v }
+  })
+  test("la fuente de marca no cambió", () => {
+    expect(marca(65, 6)).toBe(3240)
+    expect(marca(105, 20)).toBe(940)
+  })
+})
+
+describe("router con motores a pasos", () => {
+  test("el avance no pasa de 3,000 mm/min y la carga de viruta que se reporta es la real", () => {
+    const w = calcRouter({ maquina: "taller_pasos", material: "mdf", espesor: 6, diametro: 6, filos: 2, tipo_fresa: "compresion", operacion: "perfil", potencia_kw: 3.5, rpm_max: 24000, rpm_min: 6000, avance_max: 3000 })
+    expect(Number(w.datos.avance)).toBeLessThanOrEqual(3000)
+    expect(Number(w.datos.carga_viruta)).toBeCloseTo(Number(w.datos.avance) / (Number(w.datos.rpm) * 2), 3)
   })
 })

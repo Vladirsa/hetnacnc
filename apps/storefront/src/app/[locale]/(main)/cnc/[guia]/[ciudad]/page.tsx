@@ -29,7 +29,7 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
   const url = `https://hetnacnc.com/mx/cnc/${g.slug}/${c.slug}`
   return {
     title: h1EnCiudad(g, c),
-    description: `${h1EnCiudad(g, c)}: ${indexable ? `${cuantas} talleres y empresas en ${c.estado}` : "talleres con envío"}, espesores, cómo preparar tu archivo y precio al instante.`,
+    description: `${h1EnCiudad(g, c)}: ${indexable ? `${cuantas} talleres y empresas en ${c.estado}` : "talleres con envío"}, espesores, cómo preparar tu archivo y cómo pedir precio a los talleres.`,
     alternates: { canonical: url },
     robots: indexable ? { index: true, follow: true } : { index: false, follow: true },
   }

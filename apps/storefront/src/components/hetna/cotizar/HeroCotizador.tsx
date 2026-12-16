@@ -1,11 +1,9 @@
 import { TS } from "@/i18n/TS"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { PLAZO_PRIMERA_RESPUESTA } from "@/lib/hetna/promesas"
+import { AsistenteCotizar } from "@/components/hetna/cotizador/AsistenteCotizar"
+import { ColumnasCotizar } from "./ColumnasCotizar"
 
-// Columna izquierda de las calculadoras de /cotizar/* (dic 2026): antes era sólo
-// la tarjeta del título y debajo quedaba un hueco en blanco junto al formulario.
-// Ahora lleva cómo funciona y lo que conviene saber del proceso, y en computadora
-// se estira a la altura del formulario: la última tarjeta ocupa lo que sobra.
 // Sólo lo que HETNA ya cumple hoy (nada inventado): llena la última tarjeta
 // para que no quede un bloque vacío junto al formulario.
 const GARANTIAS = [
@@ -18,48 +16,55 @@ const GARANTIAS = [
 
 export type Consejo = { texto: string; liga?: { texto: string; href: string } }
 
-// `platicaLarga`: los cotizadores con una pregunta más (grosor, calidad) tienen
-// el formulario más alto; la tarjeta de la plática lleva un párrafo más para
-// que la columna llegue al mismo alto sin dejar aire en la tarjeta verde.
-export function HeroCotizador({ etiqueta, titulo, texto, consejos, platicaLarga }: { etiqueta: string; titulo: string; texto: string; consejos: Consejo[]; platicaLarga?: boolean }) {
+type DatosMaquina = { etiqueta: string; titulo: string; texto: string; consejos: Consejo[]; servicio: string }
+
+// Páginas /cotizar/<máquina> (dic 2026): un solo cotizador para clientes. Cada
+// página conserva su URL y su texto para buscadores, pero cotiza con el mismo
+// asistente paso a paso de /cotizar (sin precio: lo ponen los talleres). El
+// título va arriba a todo lo ancho y el asistente junto a una columna fija
+// (sticky) que lo acompaña al bajar, así no queda hueco al cambiar de paso.
+export function CotizarMaquina({ etiqueta, titulo, texto, consejos, servicio }: DatosMaquina) {
   return (
-    <div className="flex flex-col gap-4 lg:h-full" data-testid="hero-cotizador">
-      <div className="bg-[#142033] text-white rounded-[18px] p-6 lg:p-10 flex flex-col gap-4">
+    <div className="flex flex-col gap-6" data-testid="cotizar-maquina">
+      <div className="bg-[#142033] text-white rounded-[18px] p-6 lg:px-10 lg:py-8 flex flex-col gap-3">
         <span className="self-start text-[12px] font-bold tracking-wide uppercase bg-[#C2560A] px-3 py-1 rounded-full">
           <TS>{etiqueta}</TS>
         </span>
-        <h1 className="font-display text-[28px] lg:text-[38px] leading-[1.1] font-bold m-0 max-w-[560px]">
+        <h1 className="font-display text-[28px] lg:text-[38px] leading-[1.1] font-bold m-0 max-w-[900px]">
           <TS>{titulo}</TS>
         </h1>
-        <p className="m-0 text-[15px] lg:text-[16px] text-[#C9D2E0] max-w-[520px] leading-relaxed">
+        <p className="m-0 text-[15px] lg:text-[16px] text-[#C9D2E0] max-w-[820px] leading-relaxed">
           <TS>{texto}</TS>
         </p>
       </div>
+      <ColumnasCotizar
+        principal={<AsistenteCotizar servicio={servicio} />}
+        lado={[<ComoFunciona key="como" />, <Consejos key="consejos" consejos={consejos} />, <PlaticaTalleres key="platica" />]}
+        abajo={<PagasProtegido estirar={false} />}
+      />
+    </div>
+  )
+}
 
-      <ComoFunciona />
-
-      <div className="rounded-[18px] border border-[#E7E4DC] bg-[#F7F6F2] p-6">
-        <h2 className="m-0 text-[17px] font-bold text-[#142033]"><TS>Lo que conviene saber</TS></h2>
-        <ul className="m-0 mt-3 grid gap-2.5 pl-5 text-[14.5px] leading-relaxed text-[#40403A]">
-          {consejos.map((c, i) => (
-            <li key={i}>
-              <TS>{c.texto}</TS>
-              {c.liga && (
-                <>
-                  {" "}
-                  <LocalizedClientLink href={c.liga.href} className="font-semibold text-[#B34D07] underline underline-offset-2">
-                    <TS>{c.liga.texto}</TS>
-                  </LocalizedClientLink>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <PlaticaTalleres larga={platicaLarga} />
-
-      <PagasProtegido />
+function Consejos({ consejos }: { consejos: Consejo[] }) {
+  return (
+    <div className="rounded-[18px] border border-[#E7E4DC] bg-[#F7F6F2] p-6">
+      <h2 className="m-0 text-[17px] font-bold text-[#142033]"><TS>Lo que conviene saber</TS></h2>
+      <ul className="m-0 mt-3 grid gap-2.5 pl-5 text-[14.5px] leading-relaxed text-[#40403A]">
+        {consejos.map((c, i) => (
+          <li key={i}>
+            <TS>{c.texto}</TS>
+            {c.liga && (
+              <>
+                {" "}
+                <LocalizedClientLink href={c.liga.href} className="font-semibold text-[#B34D07] underline underline-offset-2">
+                  <TS>{c.liga.texto}</TS>
+                </LocalizedClientLink>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -87,8 +92,8 @@ export function PlaticaTalleres({ larga }: { larga?: boolean }) {
 }
 
 const PASOS = [
-  "Pon material, medidas y cantidad, o sube tu archivo: el estimado sale al instante, sin cuenta.",
-  `Si te conviene, pide precio formal: los talleres verificados de HETNA te mandan su propuesta (las primeras en ${PLAZO_PRIMERA_RESPUESTA}).`,
+  "Contesta unas preguntas sencillas con dibujos, o sube tu archivo. No necesitas saber de máquinas ni materiales.",
+  `Los talleres verificados de HETNA te escriben aquí y te mandan su propuesta con precio (las primeras en ${PLAZO_PRIMERA_RESPUESTA}).`,
   "Comparas, eliges y pagas dentro de HETNA. El taller que hace tu trabajo te factura.",
 ]
 
@@ -115,7 +120,7 @@ export function PagasProtegido({ estirar = true }: { estirar?: boolean }) {
     <div className={`flex flex-col gap-3 rounded-[18px] bg-[#EEF7F0] p-6 ${estirar ? "lg:flex-1 lg:justify-between" : ""}`}>
       <h2 className="m-0 text-[17px] font-bold text-[#17633A]"><TS>Pagas protegido</TS></h2>
       <p className="m-0 text-[14.5px] leading-relaxed text-[#2F4A38]">
-        <TS>Pagas dentro de HETNA y el taller empieza cuando tu pago está confirmado. Pedir precio formal no te compromete a nada: si ninguna propuesta te convence, no pagas.</TS>
+        <TS>Pagas dentro de HETNA y el taller empieza cuando tu pago está confirmado. Pedir propuestas no te compromete a nada: si ninguna propuesta te convence, no pagas.</TS>
       </p>
       <ul className="m-0 grid list-none gap-2.5 p-0" data-testid="garantias-cotizador">
         {GARANTIAS.map((g) => (

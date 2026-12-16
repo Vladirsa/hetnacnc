@@ -472,7 +472,7 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
                 <BotonesCam nombre={archivo} dxf={bajarDXF} compacto />
                 {fab.usarKerf && <p className="m-0 text-[12px] text-[#8A97AB]"><T>{`Con kerf compensado (${fab.kerf} mm). Al Cotizador y al taller va sin compensar.`}</T></p>}
               </TarjetaExport>
-              <TarjetaExport titulo="¿Cuánto cuesta cortarlo?" nota="Ve el precio al instante en el Cotizador.">
+              <TarjetaExport titulo="¿Cuánto cuesta cortarlo?" nota="Manda tu archivo y los talleres te mandan su precio.">
                 <div className="flex gap-2">
                   <Boton
                     tipo="verde"
@@ -481,7 +481,7 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
                         setAviso("El archivo es muy grande para pasarlo al Cotizador. Descárgalo y súbelo ahí.")
                     }}
                   >
-                    <T>Cotizador</T>
+                    <T>Pedir precio</T>
                   </Boton>
                 </div>
               </TarjetaExport>

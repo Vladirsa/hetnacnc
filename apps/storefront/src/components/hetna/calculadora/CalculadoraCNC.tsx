@@ -964,12 +964,12 @@ export const CalculadoraCNC = ({ procesoInicial }: { procesoInicial?: string }) 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#F2A65A] bg-[#FFF6EE] px-4 py-3.5">
             <div className="min-w-0">
               <p className="m-0 text-[14.5px] font-bold text-[#142033]"><T>¿No tienes la máquina?</T></p>
-              <p className="m-0 text-[13px] text-[#6B6A63]"><T>Un taller de la red lo fabrica: ve el precio al instante o pide propuestas.</T></p>
+              <p className="m-0 text-[13px] text-[#6B6A63]"><T>Un taller de la red lo fabrica: cuéntanos tu pieza y los talleres te mandan su precio.</T></p>
             </div>
             <div className="flex flex-wrap gap-2">
               {PRECIO_INSTANTE[procesoId] && (
                 <LocalizedClientLink href={PRECIO_INSTANTE[procesoId]} className="rounded-[10px] border border-[#C2560A] px-4 py-2 text-[14px] font-bold text-[#B34D07] no-underline hover:bg-white">
-                  <T>Precio al instante</T>
+                  <T>Cotizar paso a paso</T>
                 </LocalizedClientLink>
               )}
               <LocalizedClientLink

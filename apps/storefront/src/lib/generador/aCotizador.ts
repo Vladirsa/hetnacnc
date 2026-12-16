@@ -1,11 +1,10 @@
-// Pasa un archivo hecho en el Generador 2D y 3D al Cotizador CNC.
-// Se guarda un momento en el navegador (sessionStorage), se abre el Cotizador
-// y este lo carga solo en su botón de "subir archivo". Nada se sube a un servidor.
+// Pasa lo hecho en los generadores y estudios a la solicitud del cliente
+// (/cotizar), donde los talleres ponen el precio. Se guarda un momento en el
+// navegador (sessionStorage o IndexedDB); nada se sube hasta que el cliente envía.
 
 import { avisarUso } from "./uso"
 import { trackHerramienta } from "@/lib/analytics/events"
 
-const CLAVE = "hetna-archivo-para-cotizar"
 const VIGENCIA = 10 * 60 * 1000 // 10 minutos
 const MAXIMO = 3.5 * 1024 * 1024 // sessionStorage aguanta ~5 MB
 
@@ -19,15 +18,8 @@ const aBase64 = (buf: ArrayBuffer) => {
 }
 
 // ---------- Paquete de cotización ----------
-// Lo que el cliente ya hizo en la herramienta llega completo al Cotizador:
-// una o varias piezas (cada una con su cantidad), el servicio, el material y
-// una nota. El Cotizador (public/hetna-cotizador/app.html, mismo sitio) lo lee
-// de IndexedDB al abrir, precarga todo y cotiza el proyecto completo.
-// Las claves deben coincidir con PAQ en hetna/cotizador/app.js.
-const PAQ_DB = "hetna-cotizador-paquete"
-const PAQ_ALMACEN = "paquetes"
-const PAQ_CLAVE = "pendiente"
-const PAQ_MARCA = "hetna-paquete-pendiente"
+// Una o varias piezas (cada una con su cantidad), el servicio, el material y
+// una nota: llegan juntas a la solicitud.
 const PAQ_MAXIMO = 100 * 1024 * 1024
 
 export type PiezaPaquete = { nombre: string; contenido: string | ArrayBuffer; cantidad?: number }
@@ -130,77 +122,38 @@ export function procesoDeServicio(servicio?: ContextoCotizacion["servicio"]): st
   }
 }
 
-function guardarPaquete(p: PaqueteCotizacion & { t: number }): Promise<boolean> {
-  return new Promise((ok) => {
-    try {
-      const r = indexedDB.open(PAQ_DB, 1)
-      r.onupgradeneeded = () => r.result.createObjectStore(PAQ_ALMACEN)
-      r.onerror = () => ok(false)
-      r.onsuccess = () => {
-        const db = r.result
-        try {
-          const tx = db.transaction(PAQ_ALMACEN, "readwrite")
-          tx.objectStore(PAQ_ALMACEN).put(p, PAQ_CLAVE)
-          tx.oncomplete = () => { db.close(); ok(true) }
-          tx.onerror = () => { db.close(); ok(false) }
-          tx.onabort = () => { db.close(); ok(false) }
-        } catch {
-          db.close()
-          ok(false)
-        }
-      }
-    } catch {
-      ok(false)
-    }
-  })
-}
-
-/**
- * Manda el proyecto al Cotizador y lo abre. Devuelve false (sin navegar) si es
- * muy grande o el navegador no deja guardarlo; si no, navega cuando ya quedó
- * guardado. Nada se sube a un servidor.
- */
+// Antes abría el demo del Cotizador del taller (con precio). Ahora el
+// proyecto va a la solicitud del cliente: hasta 5 piezas como archivos
+// sueltos; más, en un ZIP. El taller pone el precio.
 export function mandarPaqueteACotizador(paquete: PaqueteCotizacion, locale: string): boolean {
   const piezas = paquete.piezas.filter((p) => p.contenido && (typeof p.contenido === "string" ? p.contenido.length : p.contenido.byteLength) > 0)
   if (!piezas.length) return false
   const total = piezas.reduce((s, p) => s + (typeof p.contenido === "string" ? p.contenido.length : p.contenido.byteLength), 0)
   if (total > PAQ_MAXIMO || typeof indexedDB === "undefined") return false
-  const t = Date.now()
-  try {
-    sessionStorage.removeItem(CLAVE) // que no se cargue también un archivo suelto viejo
-    sessionStorage.removeItem(PAQ_MARCA)
-  } catch {
-    return false
+  const material = materialSolicitud(paquete)
+  const lista = piezas.map((p) => `${p.nombre}${(p.cantidad || 1) > 1 ? ` ×${Math.round(p.cantidad || 1)}` : ""}`).join(", ")
+  const juegos = Math.max(1, Math.round(paquete.juegos || 1))
+  const datos: DatosFabricar = {
+    pieza: (paquete.proyecto.trim() || "Proyecto").slice(0, 120),
+    material,
+    proceso: procesoDeServicio(paquete.servicio),
+    cantidad: juegos > 1 ? `${juegos} juegos` : undefined,
+    nota: [paquete.nota, `Piezas: ${lista}.`].filter(Boolean).join(" ").slice(0, 1500),
   }
-  trackHerramienta("maquilar")
-  const guardado = {
-    ...paquete,
-    t,
-    piezas: piezas.map((p) => ({ nombre: p.nombre, cantidad: Math.max(1, Math.round(p.cantidad || 1)), contenido: new Blob([p.contenido]) })),
-  }
-  void guardarPaquete(guardado as unknown as PaqueteCotizacion & { t: number }).then((ok) => {
-    if (ok) {
-      try {
-        sessionStorage.setItem(PAQ_MARCA, JSON.stringify({ t, proyecto: paquete.proyecto }))
-      } catch {
-        /* sin marca el Cotizador abre con su ejemplo */
-      }
-    } else if (piezas.length === 1) {
-      // Sin IndexedDB: una pieza chica todavía cabe por el camino de antes
-      const c = piezas[0].contenido
-      const binario = typeof c !== "string"
-      const datos = binario ? aBase64(c as ArrayBuffer) : (c as string)
-      if (datos.length <= MAXIMO) {
-        try {
-          sessionStorage.setItem(CLAVE, JSON.stringify({ nombre: piezas[0].nombre, datos, binario, t } satisfies Pendiente))
-        } catch {
-          /* se abre el Cotizador vacío */
-        }
-      }
+  const unaPorUna = piezas.length <= MAX_ARCHIVOS_FABRICAR
+  if (unaPorUna) return mandarArchivosAFabricar(piezas.map((p) => ({ nombre: p.nombre, contenido: p.contenido })), locale, datos)
+  void import("fflate").then(({ strToU8, zipSync }) => {
+    const z: Record<string, Uint8Array> = {}
+    const nombres = new Set<string>()
+    for (const p of piezas) {
+      let n = p.nombre
+      for (let k = 2; nombres.has(n); k++) n = p.nombre.replace(/(\.[^.]+)?$/, `-${k}$1`)
+      nombres.add(n)
+      z[n] = typeof p.contenido === "string" ? strToU8(p.contenido) : new Uint8Array(p.contenido)
     }
-    window.location.href = `/${locale}/servicios/cotizador-cnc?archivo=generador`
+    const zip = new Blob([zipSync(z, { level: 6 }) as unknown as BlobPart], { type: "application/zip" })
+    if (!mandarArchivosAFabricar([{ nombre: `${slugArchivo(paquete.proyecto, "proyecto")}.zip`, contenido: zip }], locale, datos)) window.location.href = urlFabricar(locale, datos)
   })
-  avisarUso("cotizar") // ya va en camino (si no cupo, no cuenta)
   return true
 }
 
@@ -229,54 +182,6 @@ export function mandarACotizador(nombre: string, contenido: string | ArrayBuffer
     cantidad: n > 1 ? `${n} piezas` : undefined,
     nota: contexto.nota || `Archivo hecho en ${origen || "el generador"} de HETNA${material ? `, en ${material}` : ""}. Va adjunto; quiero el precio.`,
   })
-}
-
-export function hayArchivoPendiente(): boolean {
-  try {
-    const marca = JSON.parse(sessionStorage.getItem(PAQ_MARCA) || "null") as { t: number } | null
-    if (marca && Date.now() - marca.t < 30 * 60 * 1000) return true
-    const p = JSON.parse(sessionStorage.getItem(CLAVE) || "null") as Pendiente | null
-    return !!p && Date.now() - p.t < VIGENCIA
-  } catch {
-    return false
-  }
-}
-
-// Lo mete en el <input type="file"> de la app del Cotizador (mismo sitio, dentro del iframe)
-export function cargarEnCotizador(iframe: HTMLIFrameElement) {
-  let p: Pendiente | null = null
-  try {
-    p = JSON.parse(sessionStorage.getItem(CLAVE) || "null")
-  } catch {
-    p = null
-  }
-  if (!p || Date.now() - p.t > VIGENCIA) return
-  const pendiente = p
-  let intentos = 0
-  const reloj = window.setInterval(() => {
-    intentos++
-    const win = iframe.contentWindow as (Window & typeof globalThis) | null
-    const doc = iframe.contentDocument
-    const input = (doc?.getElementById("archivo") || doc?.querySelector('input[type="file"][accept*="dxf"]')) as HTMLInputElement | null
-    if (!win || !input) {
-      if (intentos > 60) window.clearInterval(reloj)
-      return
-    }
-    window.clearInterval(reloj)
-    // espera a que la app termine de abrir la cuenta del taller antes de cargar el archivo
-    window.setTimeout(() => {
-      try {
-        const bytes = pendiente.binario ? Uint8Array.from(atob(pendiente.datos), (c) => c.charCodeAt(0)) : pendiente.datos
-        const dt = new win.DataTransfer()
-        dt.items.add(new win.File([bytes], pendiente.nombre))
-        input.files = dt.files
-        input.dispatchEvent(new win.Event("change", { bubbles: true }))
-        sessionStorage.removeItem(CLAVE)
-      } catch (e) {
-        console.error("[generador] no se pudo cargar el archivo en el Cotizador", e)
-      }
-    }, 1200)
-  }, 250)
 }
 
 // ---------- Fabrícamelo: el archivo va a la solicitud de fabricación ----------

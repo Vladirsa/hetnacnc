@@ -188,7 +188,7 @@ function Destacada() {
             <T>Fabricación a medida</T>
           </h2>
           <p className="max-w-md text-[16px] leading-relaxed text-white/80">
-            <T>Cotiza tu pieza en 2 minutos, sin registro. Sube tu archivo o escribe las medidas, ve un precio aproximado al instante y pide propuestas a los talleres.</T>
+            <T>Cotiza tu pieza paso a paso, sin registro. Contesta unas preguntas sencillas o sube tu archivo, y los talleres te mandan su precio. Comparas y eliges.</T>
           </p>
           <div>
             <LocalizedClientLink href="/cotizar" className={BTN}>
