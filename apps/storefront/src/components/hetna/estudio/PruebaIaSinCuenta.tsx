@@ -35,17 +35,69 @@ export function PruebaIaSinCuenta({
   herramienta,
   nombre,
   costo,
+  incrustado = false,
 }: {
   locale: string
   ruta: string
   herramienta: string
   nombre: string
   costo?: string
+  /** Dentro de una página de venta (fondo blanco): sólo la tarjeta para elegir la foto. */
+  incrustado?: boolean
 }) {
   const [foto, setFoto] = useState<string | null>(null)
   useEffect(() => () => { if (foto) URL.revokeObjectURL(foto) }, [foto])
   const volver = encodeURIComponent(`/${locale}${ruta}`)
   const ej = EJEMPLOS[herramienta] || EJEMPLOS["imagen-a-3d"]
+  if (incrustado) {
+    return (
+      <div className="mx-auto w-full max-w-[640px] rounded-[24px] border border-[#ECEAE4] bg-white p-5 shadow-[0_30px_60px_-36px_rgba(20,32,51,0.45)] sm:p-7" data-testid="prueba-ia-sin-cuenta">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="m-0 text-[22px] font-bold text-[#142033]"><T>Prueba con tu foto</T></h2>
+          <span className="rounded-full bg-[#EDE6FB] px-3 py-1 text-[12px] font-bold text-[#5B3FA8]">✦ <T>IA · Beta</T></span>
+        </div>
+        <label className="mt-4 flex min-h-[200px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-[18px] border-2 border-dashed border-[#E3B992] bg-[#FFFAF5] p-5 text-center">
+          {foto ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={foto} alt="Tu foto" className="max-h-[320px] w-full object-contain" />
+          ) : (
+            <>
+              <span className="grid h-16 w-16 place-items-center rounded-[18px] bg-[#B34D07] text-[28px] text-white" aria-hidden="true">📷</span>
+              <span className="mt-3 text-[18px] font-bold text-[#142033]"><T>Toca para tomar o elegir una foto</T></span>
+              <span className="mt-1 text-[14px] text-[#5C5B55]"><T>Se queda en tu teléfono hasta que decidas procesarla</T></span>
+            </>
+          )}
+          <input
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            data-testid="foto-ia"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) setFoto(URL.createObjectURL(f))
+            }}
+          />
+        </label>
+        <ul className="m-0 mt-3 grid list-none grid-cols-3 gap-2 p-0 text-center text-[12.5px] text-[#44433D]">
+          <li className="rounded-[12px] bg-[#F7F8FA] px-2 py-2.5"><T>Un solo objeto</T></li>
+          <li className="rounded-[12px] bg-[#F7F8FA] px-2 py-2.5"><T>Fondo liso</T></li>
+          <li className="rounded-[12px] bg-[#F7F8FA] px-2 py-2.5"><T>Buena luz</T></li>
+        </ul>
+        {costo && <p className="m-0 mt-3 rounded-[12px] bg-[#F0F7EC] px-3.5 py-2.5 text-[14px] font-semibold text-[#2F5A23]">{costo}</p>}
+        <a
+          href={`/${locale}/register?volver=${volver}`}
+          className="mt-4 flex min-h-[52px] w-full items-center justify-center rounded-[12px] bg-[#B34D07] px-5 py-3 text-center text-[16px] font-bold leading-tight text-white hover:bg-[#9A4206]"
+          data-testid="procesar-ia"
+        >
+          <T>Procesar con IA (crear cuenta gratis)</T>
+        </a>
+        <p className="m-0 mt-2 text-center text-[13.5px] text-[#5C5B55]">
+          <T>¿Ya tienes cuenta?</T>{" "}
+          <a href={`/${locale}/login?volver=${volver}`} className="font-semibold text-[#B34D07] underline"><T>Entrar</T></a>
+        </p>
+      </div>
+    )
+  }
   return (
     <div className="flex flex-1 bg-[#0D1015] px-4 py-8 text-white lg:px-10" data-testid="prueba-ia-sin-cuenta">
       <div className="mx-auto grid w-full max-w-[1100px] gap-6 lg:grid-cols-2">
