@@ -29,6 +29,7 @@ import { EN_R16_A } from "./en-r16-a"
 import { EN_R22_ESTUDIO } from "./en-r22-estudio"
 import { EN_R17_C, REGLAS_R17_C } from "./en-r17-c"
 import { EN_R18_C, REGLAS_R18_C } from "./en-r18-c"
+import { EN_TORNO, REGLAS_TORNO } from "./en-torno"
 import { EN_R19_C, REGLAS_R19_C } from "./en-r19-c"
 import { EN_R20_C, REGLAS_R20_C } from "./en-r20-c"
 import { EN_R21_C } from "./en-r21-c"
@@ -136,6 +137,7 @@ export const EN: Record<string, string> = {
   ...EN_R16_A,
   ...EN_R17_C,
   ...EN_R18_C,
+  ...EN_TORNO,
   ...EN_R19_C,
   ...EN_R20_C,
   ...EN_R21_C,
@@ -1811,6 +1813,7 @@ export const REGLAS: [RegExp, string][] = [
   ...REGLAS_R15_C,
   ...REGLAS_R16_C,
   ...REGLAS_R18_C,
+  ...REGLAS_TORNO,
   ...REGLAS_R20_C,
   ...REGLAS_R19_C,
   ...REGLAS_R17_C,

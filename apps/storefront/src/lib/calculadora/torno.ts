@@ -229,7 +229,7 @@ export const calcTorno = (e: Entrada): Resultado => {
   }
 
   // ---------- consejos, herramienta y supuestos ----------
-  R.recomendacion = { titulo: "Herramienta recomendada", nombre: M.inserto, porque: `Es la geometría que mejor corta ${M.nombre.split(" (")[0].toLowerCase()}: ${M.nota}`, aplicada: false }
+  R.recomendacion = { titulo: "Herramienta recomendada", nombre: M.inserto, porque: M.nota, aplicada: false }
   R.consejos.push(`Refrigerante: ${M.refrigerante}.`)
   R.consejos.push(T.nota)
   R.consejos.push("Seguridad: sin guantes, sin mangas ni cadenas sueltas, y saca la llave del chuck antes de encender. Una barra que sobresale del husillo debe ir protegida.")
