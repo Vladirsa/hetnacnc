@@ -155,7 +155,8 @@ export function EstudioModeloIA({ modeloIa, saldo, recientes }: Props) {
       setError(res.mensaje)
       return
     }
-    router.push(`/${locale}/user/escaneos/${res.datos.escaneo.id}`)
+    // se queda en el estudio (Vlado, 16 dic 2026)
+    router.push(`/${locale}/disenar/imagen-a-3d?modelo=${res.datos.escaneo.id}`)
   }
 
   const ranura = (vista: { id: Vista; nombre: string }, grande?: boolean) => {
@@ -452,7 +453,7 @@ export function EstudioModeloIA({ modeloIa, saldo, recientes }: Props) {
                   {recientes.slice(0, 8).map((e) => (
                     <LocalizedClientLink
                       key={e.id}
-                      href={`/user/escaneos/${e.id}`}
+                      href={`/disenar/imagen-a-3d?modelo=${e.id}`}
                       className="group overflow-hidden rounded-[12px] border border-white/10 bg-white/[0.03] hover:border-[#F07A1A]/60"
                     >
                       <div className="relative aspect-square bg-black/40">
