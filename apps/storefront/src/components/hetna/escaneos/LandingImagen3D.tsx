@@ -3,7 +3,6 @@ import { JsonLd } from "@/components/hetna/JsonLd"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { CREDITOS_MODELO_IA, MODELOS_IA_GRATIS_MES, PRECIO_CREDITO_MXN, precioCreditosTexto } from "@/lib/hetna/precio-credito"
 
-import { ComparadorFoto3D } from "./ComparadorFoto3D"
 import { FAQ_IMAGEN_3D } from "./PromoImagen3D"
 import { VisorMuestras3D } from "./VisorMuestras3D"
 import { muestras } from "@/lib/escaneos/muestras"
@@ -86,57 +85,55 @@ export async function LandingImagen3D({ herramienta, conSesion }: { herramienta:
   return (
     <div className="landing-i3d bg-white text-[#1B1B18]" data-testid="landing-imagen-3d">
       <style dangerouslySetInnerHTML={{ __html: COLORES_FIJOS }} />
-      {!conSesion && (
-        <section className="px-4 pb-12 pt-8 lg:px-8 lg:pb-16 lg:pt-14">
-          <div className="mx-auto grid max-w-[1200px] items-center gap-8 lg:grid-cols-[1.02fr_1fr] lg:gap-14">
+      {/* Opción C (Vlado, 16 dic 2026): "herramienta primero". Sin sesión, arriba el
+          título, un ejemplo real chico y, a un lado, la tarjeta para subir la foto. */}
+      {!conSesion ? (
+        <section id="probar" className="scroll-mt-16 border-b border-[#ECEAE4] bg-white px-4 pb-10 pt-7 lg:px-8 lg:pb-14 lg:pt-12">
+          <div className="mx-auto grid max-w-[1200px] items-start gap-7 lg:grid-cols-2 lg:gap-12">
             <div>
-              <span className="inline-block rounded-full bg-[#EDE6FB] px-3 py-1 text-[12.5px] font-bold text-[#5B3FA8]">
-                ✦ <TS>Con inteligencia artificial · Beta</TS>
-              </span>
-              <h1 className="m-0 mt-4 text-[36px] font-bold leading-[1.04] tracking-[-0.02em] text-[#142033] lg:text-[56px]">
-                <TS>De una foto a un</TS> <span className="text-[#B34D07]"><TS>modelo 3D</TS></span> <TS>listo para imprimir o maquinar</TS>
+              <h1 className="m-0 text-[34px] font-bold leading-[1.05] tracking-[-0.02em] text-[#142033] lg:text-[50px]">
+                <TS>Convierte una foto en modelo 3D para imprimir o maquinar</TS>
               </h1>
-              <p className="m-0 mt-4 max-w-[540px] text-[16.5px] leading-relaxed text-[#44433D] lg:text-[19px]">
-                <TS>Toma una foto de una figura, pieza o producto. En 3 a 5 minutos tienes el modelo 3D con textura (GLB) y en STL para tu impresora 3D o tu router CNC.</TS>
+              <p className="m-0 mt-4 max-w-[560px] text-[16px] leading-relaxed text-[#44433D] lg:text-[18px]">
+                <TS>La IA de HETNA arma el modelo con textura en 3 a 5 minutos. Descargas GLB y STL.</TS>{" "}
+                <b className="text-[#B34D07]"><TS>Tu primer modelo de cada mes es gratis.</TS></b>
               </p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <a href="#probar" className={boton}><TS>Probar gratis con mi foto</TS> →</a>
-                <a href="#ejemplos" className="hidden min-h-[52px] items-center justify-center rounded-[12px] border-[1.5px] border-[#142033] px-6 text-[16px] font-bold text-[#142033] sm:inline-flex">
-                  <TS>Ver ejemplos</TS>
-                </a>
-              </div>
-              <p className="m-0 mt-3 text-[14px] text-[#5C5B55]">
-                <b className="text-[#B34D07]"><TS>Tu primer modelo de cada mes es gratis.</TS></b>{" "}
-                <TS>Después,</TS> {CREDITOS_MODELO_IA} <TS>créditos</TS> ({precioCreditosTexto(CREDITOS_MODELO_IA)}) <TS>por modelo.</TS>
-              </p>
-              <ul className="m-0 mt-6 hidden list-none flex-wrap gap-5 p-0 text-[14px] text-[#44433D] sm:flex">
-                {["Sin instalar nada", "Ves el 3D antes de descargar", "GLB + STL"].map((t) => (
-                  <li key={t} className="flex items-center gap-2">
-                    <span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-[#E9F2E4] text-[12px] font-extrabold text-[#2F5A23]">✓</span>
+              {principal ? (
+                <div className="mt-6 flex w-full items-center justify-center gap-3.5 rounded-[18px] border border-[#ECEAE4] bg-white p-3.5 shadow-[0_14px_30px_-22px_rgba(20,32,51,0.4)] sm:w-fit">
+                  <figure className="m-0 text-center">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={principal.foto} alt={`Foto original: ${principal.titulo}`} className="h-[116px] w-[116px] rounded-[12px] bg-white object-contain lg:h-[132px] lg:w-[132px]" />
+                    <figcaption className="mt-1.5 text-[11.5px] font-semibold text-[#5C5B55]"><TS>Tu foto</TS></figcaption>
+                  </figure>
+                  <span className="text-[24px] font-extrabold text-[#B34D07]" aria-hidden="true">→</span>
+                  <figure className="m-0 text-center">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={principal.modelo} alt={`Modelo 3D generado: ${principal.titulo}`} className="h-[116px] w-[116px] rounded-[12px] object-contain lg:h-[132px] lg:w-[132px]" style={{ background: "radial-gradient(#26354E, #142033)" }} />
+                    <figcaption className="mt-1.5 text-[11.5px] font-semibold text-[#5C5B55]"><TS>Modelo 3D</TS></figcaption>
+                  </figure>
+                </div>
+              ) : (
+                <figure className="relative m-0 mt-6 w-full max-w-[340px] overflow-hidden rounded-[18px] bg-[#0B0F15] shadow-[0_14px_30px_-22px_rgba(20,32,51,0.4)]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={EJEMPLO_FIJO} alt="Ejemplo de modelo 3D con textura hecho con Imagen a 3D" className="aspect-[4/3] w-full object-contain" />
+                  <figcaption className="absolute left-3 top-3 rounded-full bg-[#E8792B] px-2.5 py-1 text-[11px] font-extrabold tracking-[0.05em] text-white"><TS>EJEMPLO REAL</TS></figcaption>
+                </figure>
+              )}
+              <ul className="m-0 mt-6 hidden list-none gap-2.5 p-0 text-[15px] text-[#33332E] lg:grid">
+                {["Ves el modelo en 3D antes de descargar", "Funciona desde el celular, sin instalar nada", "Sin mensualidad: pagas sólo lo que conviertes"].map((t) => (
+                  <li key={t} className="flex items-center gap-2.5">
+                    <span className="font-extrabold text-[#2F5A23]" aria-hidden="true">✓</span>
                     <TS>{t}</TS>
                   </li>
                 ))}
               </ul>
             </div>
-            {principal ? (
-              <ComparadorFoto3D foto={principal.foto} modelo={principal.modelo} titulo={principal.titulo} />
-            ) : (
-              <figure className="relative m-0 aspect-square overflow-hidden rounded-[24px] bg-[#0B0F15] shadow-[0_30px_60px_-30px_rgba(20,32,51,0.45)]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={EJEMPLO_FIJO} alt="Ejemplo de modelo 3D con textura hecho con Imagen a 3D" className="h-full w-full object-contain" />
-                <figcaption className="absolute left-4 top-4 rounded-full bg-[#E8792B] px-3 py-1.5 text-[12px] font-extrabold tracking-[0.06em] text-white">
-                  <TS>EJEMPLO REAL · MODELO 3D</TS>
-                </figcaption>
-              </figure>
-            )}
+            <div>{herramienta}</div>
           </div>
         </section>
+      ) : (
+        <section id="probar">{herramienta}</section>
       )}
-
-      {/* La herramienta: sin sesión, elegir foto y crear cuenta; con sesión, el estudio */}
-      <section id="probar" className={conSesion ? "" : "scroll-mt-16 border-y border-[#ECEAE4] bg-[#F7F8FA] px-4 py-10 lg:px-8"}>
-        {herramienta}
-      </section>
 
       <section className="px-4 py-14 lg:px-8 lg:py-20">
         <div className="mx-auto max-w-[1200px]">
@@ -323,6 +320,13 @@ export async function LandingImagen3D({ herramienta, conSesion }: { herramienta:
         <p className="m-0 mt-3 text-[17px] text-[#5C5B55]"><TS>El primer modelo de cada mes es gratis.</TS></p>
         <a href="#probar" className={`${boton} mt-6`}><TS>Probar gratis con mi foto</TS> →</a>
       </section>
+
+      {/* celular: botón fijo abajo (opción C) */}
+      {!conSesion && (
+        <div className="sticky bottom-0 z-30 border-t border-[#ECEAE4] bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
+          <a href="#probar" className={`${boton} w-full`}><TS>Probar con mi foto</TS> →</a>
+        </div>
+      )}
 
       <JsonLd
         datos={{
