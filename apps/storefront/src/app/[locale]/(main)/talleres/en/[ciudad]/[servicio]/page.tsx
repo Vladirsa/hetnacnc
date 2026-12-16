@@ -1,6 +1,6 @@
 // /mx/talleres/en/<estado>/<servicio> (p. ej. ciudad-de-mexico/corte-laser) —
 // "Corte láser en Ciudad de México": los talleres de ese servicio en el estado
-// (los de HETNA primero y los del directorio), precio estimado al instante y el
+// (los de HETNA primero y los del directorio), el asistente para cotizar y el
 // botón para publicar una licitación. Es la página para quien hoy busca
 // "corte láser cdmx" y termina pidiendo en un sitio de contactos pagados: aquí
 // publica gratis y los talleres le mandan propuesta dentro de HETNA.
@@ -12,7 +12,7 @@ import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 import { notFound, redirect } from "next/navigation"
 
-import { CalculadoraLead } from "@/components/hetna/cotizar/CalculadoraLead"
+import { AsistenteCotizar } from "@/components/hetna/cotizador/AsistenteCotizar"
 import { JsonLd } from "@/components/hetna/JsonLd"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { migas, servicioSchema } from "@/lib/hetna/schema"
@@ -89,7 +89,7 @@ export default async function ServicioEnEstado({ params }: Props) {
     {
       p: `¿Cuánto cuesta el ${pag.nombre.toLowerCase()} en ${c.estado}?`,
       r: calc
-        ? `Depende del material, el grosor, el tamaño y la cantidad. Arriba puedes subir tu archivo o poner medidas y ver un precio estimado al instante; para el precio final, publica tu trabajo y los talleres te mandan su propuesta.`
+        ? `Depende del material, el grosor, el tamaño y la cantidad. En esta página contestas unas preguntas sencillas o subes tu archivo, y los talleres te mandan su propuesta con precio.`
         : `Depende del material, la complejidad, las tolerancias y la cantidad. Publica tu plano y los talleres te mandan su propuesta con precio y tiempo de entrega.`,
     },
     {
@@ -171,7 +171,7 @@ export default async function ServicioEnEstado({ params }: Props) {
           </LocalizedClientLink>
           {calc && (
             <a href="#precio" className="rounded-xl border border-white/30 px-5 py-3 font-semibold text-white hover:bg-white/10">
-              <TS>Ver precio al instante</TS>
+              <TS>Cotizar paso a paso</TS>
             </a>
           )}
         </div>
@@ -210,16 +210,10 @@ export default async function ServicioEnEstado({ params }: Props) {
 
       {calc && (
         <section id="precio" className="mt-8 scroll-mt-24">
-          <h2 className="text-xl font-extrabold text-[#142033]"><TS>Precio estimado de</TS> {pag.nombre.toLowerCase()}</h2>
-          <p className="mt-1 text-sm text-[#6B675C]"><TS>Sube tu archivo o pon las medidas. El precio final te lo da el taller en su propuesta.</TS></p>
-          <div className="mt-3">
-            <CalculadoraLead
-              servicio={calc.servicio}
-              tituloServicio={calc.titulo}
-              materiales={calc.materiales}
-              opcion={calc.opcion}
-              servicioSolicitud={calc.servicioSolicitud}
-            />
+          <h2 className="text-xl font-extrabold text-[#142033]"><TS>Cotiza tu</TS> {pag.nombre.toLowerCase()}</h2>
+          <p className="mt-1 text-sm text-[#6B675C]"><TS>Contesta unas preguntas sencillas o sube tu archivo. Los talleres te mandan su propuesta con precio.</TS></p>
+          <div className="mt-3 max-w-[920px]">
+            <AsistenteCotizar servicio={calc.servicioSolicitud} />
           </div>
         </section>
       )}

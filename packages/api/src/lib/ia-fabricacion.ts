@@ -119,7 +119,7 @@ export const HERRAMIENTAS_HETNA: Herramienta[] = [
   {
     name: "precio_instantaneo",
     description:
-      "Precio estimado al instante de HETNA CNC (el mismo de hetnacnc.com/mx/cotizar) para corte láser CO2, router CNC, plasma o impresión 3D. Devuelve mínimo, recomendado y máximo en pesos con IVA. Úsala para que el taller compare su precio con el del mercado o para cotizar rápido. Medidas en centímetros.",
+      "Precio estimado de referencia de HETNA CNC para corte láser CO2, router CNC, plasma o impresión 3D. Devuelve mínimo, recomendado y máximo en pesos con IVA. Úsala para que el taller compare su precio con el del mercado o para cotizar rápido. Medidas en centímetros.",
     input_schema: {
       type: "object",
       properties: {
@@ -332,7 +332,7 @@ Cómo trabajas:
 - Si a la calculadora le faltan datos ("faltan"), pídeselos al taller en una sola pregunta, o calcula con lo que hay y di qué supusiste.
 - Repite los avisos de seguridad que dé la calculadora (materiales prohibidos, polvo, humo).
 - Los valores son puntos de partida: recuerda hacer un corte de prueba.
-- Para precios, el precio al instante de HETNA es una referencia de mercado; el taller pone su propio precio.
+- Para precios, el precio de referencia de HETNA (herramienta precio_instantaneo) es una referencia de mercado; el taller pone su propio precio.
 - Si preguntan por clientes o trabajo, usa trabajos_abiertos. Si necesitan comprar algo, buscar_productos. Si les falta un proceso, buscar_talleres.
 - Escribe en español de México, breve y práctico, en texto simple sin Markdown (nada de asteriscos ni #). Para listas usa guiones. Incluye las ligas que devuelvan las herramientas.
 - No pidas ni repitas datos personales de clientes. Si te piden algo ajeno a fabricación, negocio del taller o HETNA, dilo con amabilidad.`

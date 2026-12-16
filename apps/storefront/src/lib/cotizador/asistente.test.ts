@@ -34,3 +34,11 @@ test("las preguntas se adaptan: grabado no pide grosor ni tamaño; 3D no pide ma
   assert.ok(!preguntas(r({ que: "impresion3d" })).includes("material"))
   assert.ok(preguntas(r({ que: "letrero" })).includes("lugar"))
 })
+
+test("con archivo medido no se pregunta el tamaño y se dice de dónde salieron las medidas", () => {
+  const x = r({ que: "celosia", lugar: "adentro", material: "mdf", grosor: "6", tamano: "medidas", ancho: "60", alto: "120", medidasArchivo: true })
+  assert.ok(!preguntas(x).includes("tamano"))
+  assert.ok(descripcionSolicitud(x).includes("60 × 120 cm (de su archivo)"))
+  // sin medidas válidas sí se pregunta
+  assert.ok(preguntas({ ...x, ancho: "" }).includes("tamano"))
+})

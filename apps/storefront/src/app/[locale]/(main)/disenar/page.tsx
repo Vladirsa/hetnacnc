@@ -78,7 +78,7 @@ const FAQ = [
   },
   {
     p: "No tengo máquina, ¿quién me fabrica la pieza?",
-    r: "Con Fabrícamelo mandas tu diseño a talleres CNC de HETNA: ves el precio estimado, eliges el taller y recibes tu pieza en casa o la recoges.",
+    r: "Con Fabrícamelo mandas tu diseño a talleres CNC de HETNA: los talleres te mandan su precio, eliges uno y recibes tu pieza en casa o la recoges.",
   },
 ]
 
@@ -300,7 +300,7 @@ export default function DisenarInicio() {
             {[
               ["1", "#F07A1A", "Diseña gratis", "Pones medidas, escribes un texto o subes una foto. Lo ves en 3D al instante."],
               ["2", "#0EA5E9", "Descarga", "DXF, SVG, PDF o STL para tu máquina, sin marcas de agua."],
-              ["3", "#19B374", "O fabrícalo", "Toca «Fabrícamelo» y ve el precio de talleres cerca de ti."],
+              ["3", "#19B374", "O fabrícalo", "Toca «Fabrícamelo» y los talleres te mandan su precio."],
               ["4", "#8B5CF6", "Recibe tu pieza", "Pagas en HETNA; el taller cobra cuando entrega."],
             ].map(([n, c, t, d]) => (
               <li key={n}>

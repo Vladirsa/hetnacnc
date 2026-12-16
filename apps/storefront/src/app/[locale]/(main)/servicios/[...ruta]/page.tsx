@@ -57,9 +57,7 @@ export default async function ServicioRuta({ params, searchParams }: Props) {
   if (!s) notFound()
 
   // La app HETNA CNC para talleres (Flutter, /cotizador/): esta página la
-  // presenta, con instalación y planes; los botones abren la app real. Si un
-  // generador manda un archivo (?archivo=generador) la página abre el
-  // cotizador rápido embebido.
+  // presenta, con instalación y planes; los botones abren la app real.
   if (s.slug === "cotizador-cnc") return <CotizadorLanding locale={locale} />
 
   // Los generadores gratis ya no se abren aquí: /servicios/generador-2d-3d/<herramienta>

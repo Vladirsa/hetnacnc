@@ -74,7 +74,7 @@ const PREGUNTAS = [
   },
   {
     p: "¿Cuánto cuesta cortar una pieza en láser o router?",
-    r: "Depende del material, el espesor y los minutos de máquina. En las calculadoras de precio pones esos datos y ves el costo al momento; si quieres precios reales de talleres, sube tu archivo a Cotizar.",
+    r: "Depende del material, el espesor y los minutos de máquina. Cada taller pone su precio: en Cotizar contestas unas preguntas sencillas o subes tu archivo, y los talleres te mandan su propuesta.",
   },
   {
     p: "¿Qué es la app HETNA Cotizador?",
@@ -236,10 +236,10 @@ export default function HerramientasCnc() {
         <div id="cotizar" className="mx-auto mt-20 max-w-[1240px] scroll-mt-28 rounded-[20px] bg-[#142033] p-6 text-white lg:p-8">
           <div className="flex flex-wrap items-center justify-between gap-5">
             <div className="max-w-[620px]">
-              <h3 className="m-0 text-[22px] font-extrabold lg:text-[26px]"><TS>¿Cuánto cuesta tu pieza? Calcúlalo al momento</TS></h3>
+              <h3 className="m-0 text-[22px] font-extrabold lg:text-[26px]"><TS>¿Cuánto cuesta tu pieza? Pide precio a los talleres</TS></h3>
               <p className="m-0 mt-1.5 text-[14.5px] leading-relaxed text-white/70">
-                <TS>Calculadoras de precio gratis por proceso. Si quieres precios reales, sube tu archivo y recibe cotizaciones de
-                talleres de todo México.</TS>
+                <TS>Elige el proceso, contesta unas preguntas sencillas o sube tu archivo, y recibe propuestas con precio de talleres de
+                todo México.</TS>
               </p>
             </div>
             <LocalizedClientLink href="/cotizar" className="rounded-[10px] bg-[#FFC53D] px-5 py-3 text-[15px] font-extrabold text-[#142033] hover:brightness-105">

@@ -83,7 +83,7 @@ Responde SOLO JSON con estas llaves:
  "quien": "empresa" | "persona" | "gobierno" | "desconocido", "empresa": "", "email": "",
  "servicio": "corte láser | router | plasma | maquinado | impresión 3D | diseño | otro", "pieza": "", "material": "", "medidas": "", "cantidad": "",
  "ciudad": "", "pais": "país de quien pide, p. ej. México, Chile, Colombia; '' si no se sabe", "fecha": "AAAA-MM-DD o ''", "resumen": "qué necesita en 1 frase",
- "respuesta": "comentario breve y amable (máx. 350 caracteres) para contestarle donde publicó: que en HETNA CNC talleres verificados de su zona le cotizan sin costo y que puede ver un precio aproximado en la liga {liga}. Sin exagerar, sin emojis de más."}
+ "respuesta": "comentario breve y amable (máx. 350 caracteres) para contestarle donde publicó: que en HETNA CNC talleres verificados de su zona le cotizan sin costo y que puede pedir sus propuestas en la liga {liga}. Sin exagerar, sin emojis de más."}
 
 RESULTADO:
 Título: {titulo}

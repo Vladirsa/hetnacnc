@@ -60,7 +60,7 @@ const SERVICIOS: Servicio[] = [
     tiempo: "3 a 7 días por lote",
     necesidad: "Cortar piezas",
     servicio: "Corte CNC",
-    calculadora: { href: "/cotizar/corte-laser", texto: "Precio al instante" },
+    calculadora: { href: "/cotizar/corte-laser", texto: "Cotizar paso a paso" },
   },
   {
     titulo: "Grabado CNC",
@@ -101,7 +101,7 @@ const SERVICIOS: Servicio[] = [
     tiempo: "2 a 5 días",
     necesidad: "Prototipo",
     servicio: "Impresión 3D",
-    calculadora: { href: "/cotizar/impresion-3d", texto: "Precio 3D al instante" },
+    calculadora: { href: "/cotizar/impresion-3d", texto: "Cotizar paso a paso" },
   },
   {
     titulo: "Producción por volumen",
@@ -464,7 +464,7 @@ export default async function FabricacionPage() {
 
         <h3 className="mt-10 text-xl font-extrabold text-[#142033]"><TS>Procesos y máquinas</TS></h3>
         <p className="mt-1 max-w-2xl text-[#6B675C]">
-          <TS>En los que dicen &ldquo;precio al instante&rdquo; ves un estimado con sólo poner las medidas.</TS>
+          <TS>En los que dicen &ldquo;Cotizar paso a paso&rdquo; contestas unas preguntas sencillas o subes tu archivo, y los talleres te mandan su precio.</TS>
         </p>
         <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {PROCESOS.map((p) => (
@@ -474,7 +474,7 @@ export default async function FabricacionPage() {
               <div className="mt-auto flex flex-wrap gap-x-4 gap-y-1 pt-3 text-sm font-semibold">
                 {p.calculadora ? (
                   <LocalizedClientLink href={p.calculadora} className="text-[#1F5A2B] hover:underline">
-                    <TS>Precio al instante</TS>
+                    <TS>Cotizar paso a paso</TS>
                   </LocalizedClientLink>
                 ) : (
                   <LocalizedClientLink href={pedir(undefined, p.servicio)} className="text-[#C2560A] hover:underline">
@@ -655,7 +655,7 @@ export default async function FabricacionPage() {
                 : "Talleres CNC de distintos estados. HETNA verifica a cada uno con identificación y fotos de su taller.",
             ],
             ["Atención en México", `Desde ${EMPRESA.ciudad}, ${EMPRESA.estado}, por WhatsApp ${EMPRESA.whatsappVisible}. ${EMPRESA.horario}.`],
-            ["Cotización rápida", "Precio al instante en láser, router, plasma e impresión 3D. En lo demás, las propuestas te llegan por correo conforme los talleres cotizan."],
+            ["Cotización sencilla", "Contestas unas preguntas sencillas o subes tu archivo, sin saber de máquinas. Las propuestas te llegan por correo conforme los talleres cotizan."],
             ["Soporte técnico y revisión de archivos", "El taller revisa tu archivo antes de cotizar; si falta una cota o el grosor, te escribimos para aclararlo."],
             ["Seguimiento del proyecto", "Cada solicitud tiene folio y una liga privada donde ves las propuestas, tu pago y el avance."],
             ["Envíos a todo el país", "Cada propuesta dice si incluye el envío. También puedes recoger con el taller."],
@@ -724,7 +724,7 @@ export default async function FabricacionPage() {
           </p>
         </div>
         <LocalizedClientLink href={pedir()} className="mb-4 flex min-h-[48px] items-center justify-center rounded-xl bg-[#C2560A] px-5 text-center font-bold text-white hover:bg-[#A2470B]">
-          <TS>¿Lo quieres más rápido? Cotiza en 3 pasos con precio estimado →</TS>
+          <TS>¿No sabes de máquinas? Cotiza paso a paso con preguntas sencillas →</TS>
         </LocalizedClientLink>
         <FormSolicitudTaller />
         <p className="mt-4 text-center text-sm text-white/70">

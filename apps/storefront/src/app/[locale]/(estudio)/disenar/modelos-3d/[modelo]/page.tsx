@@ -100,7 +100,7 @@ export default async function PaginaModelo3D({ params }: Props) {
           </p>
           <p className="m-0 mt-1.5 text-[14px]">
             <LocalizedClientLink href="/cnc/impresion-3d" className="font-semibold text-[#FF8A47] hover:text-white">
-              <TS>¿No tienes impresora? Un taller de HETNA te lo imprime, con precio al instante →</TS>
+              <TS>¿No tienes impresora? Un taller de HETNA te lo imprime: pídele precio →</TS>
             </LocalizedClientLink>
           </p>
           {parecidos.length > 0 && (

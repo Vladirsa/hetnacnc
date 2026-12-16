@@ -2,7 +2,6 @@
 // el taller elige cobrar por minuto de máquina, por pieza o por hoja.
 // "m2" es el modo anterior (área × tarifa por m²) y se conserva para
 // configuraciones guardadas antes del cambio.
-// Copia idéntica en public/hetna-cotizador/app.html (COBRO_TRABAJO).
 
 import { calcularHojas, SEPARACION_HOJA } from "./hojas"
 

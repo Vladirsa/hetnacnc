@@ -12,6 +12,7 @@ import {
   HORAS_REVISION_SOLICITUD,
   MAX_ARCHIVOS,
   MAX_MB_ARCHIVO,
+  PLAZO_PRIMERA_RESPUESTA,
 } from "@/lib/hetna/promesas"
 import { ImagenSegura as Image } from '@/components/hetna/ImagenSegura'
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
@@ -148,7 +149,7 @@ export const PREGUNTAS_FABRICACION: { p: string; r: string }[] = [
   },
   {
     p: "¿Cuánto tarda la cotización?",
-    r: `En corte láser, router, plasma e impresión 3D ves un precio estimado al instante con la calculadora. Si pides propuestas, HETNA revisa tu solicitud (normalmente en menos de ${HORAS_REVISION_SOLICITUD} horas) y la publica a los talleres, que tienen ${DIAS_SOLICITUD_ABIERTA} días para mandarte precio y tiempo; te avisamos por correo cada vez que llega una.`,
+    r: `Contestas unas preguntas sencillas o subes tu archivo. HETNA revisa tu solicitud (normalmente en menos de ${HORAS_REVISION_SOLICITUD} horas) y la publica a los talleres. Las primeras propuestas suelen llegar en ${PLAZO_PRIMERA_RESPUESTA}; los talleres tienen ${DIAS_SOLICITUD_ABIERTA} días para mandarte precio y tiempo, y te avisamos por correo cada vez que llega una.`,
   },
   {
     p: "¿Hacen envíos a todo México?",
@@ -247,8 +248,8 @@ export default async function ServicioCategoria({ handle }: { handle: string }) 
       ? [
           {
             titulo: "Es algo sencillo",
-            texto: "Pon medidas, material y cantidad y ve el precio al instante.",
-            cta: "Precio al instante",
+            texto: "Contesta unas preguntas sencillas o sube tu archivo, y los talleres te mandan su precio.",
+            cta: "Cotizar paso a paso",
             // Sin calculadora propia (maquila, maquinado…) va al cotizador general, no al de láser (ronda 4, Carmen)
             href: info.calculadora || "/cotizar",
             principal: false,

@@ -6,12 +6,13 @@ import { TS } from "@/i18n/TS"
 import { ImagenSegura as Image } from "@/components/hetna/ImagenSegura"
 import { JsonLd } from "@/components/hetna/JsonLd"
 import { TarjetaTrabajo } from "@/components/hetna/trabajos/TarjetaTrabajo"
-import { CalculadoraLead } from "@/components/hetna/cotizar/CalculadoraLead"
+import { AsistenteCotizar } from "@/components/hetna/cotizador/AsistenteCotizar"
 import { ComoFunciona, PagasProtegido } from "@/components/hetna/cotizar/HeroCotizador"
+import { ColumnasCotizar } from "@/components/hetna/cotizar/ColumnasCotizar"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { listarTalleres, ubicacion, type Taller } from "@/lib/hetna/talleres"
 import { migas, servicioSchema } from "@/lib/hetna/schema"
-import { CIUDADES, GUIAS, enCiudad, h1EnCiudad, h1SinPais, seccionesJuntoACalculadora, tallerDeGuia, type Ciudad, type Guia } from "@/lib/seo/guias"
+import { CIUDADES, GUIAS, enCiudad, h1EnCiudad, h1SinPais, tallerDeGuia, type Ciudad, type Guia } from "@/lib/seo/guias"
 import { trabajosAbiertos } from "@/lib/trabajos/datos"
 import { rutaEstado } from "@/lib/seo/estados"
 import { directorioDeGuia } from "@/lib/seo/directorio-guia"
@@ -36,11 +37,9 @@ export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad
   const locales = ciudad ? talleres.filter((t) => enCiudad(ciudad, t.perfil.estado, t.perfil.ciudad)) : []
   const mostrar = (ciudad ? [...locales, ...talleres.filter((t) => !locales.includes(t))] : talleres).slice(0, 6)
   const ruta = `/mx/cnc/${g.slug}${ciudad ? `/${ciudad.slug}` : ""}`
-  // Con calculadora, las primeras secciones van en la columna de junto, las que
-  // la dejan a la altura de la calculadora (sin hueco); las demás, abajo.
-  const nArriba = seccionesJuntoACalculadora(g)
-  const arriba = g.secciones.slice(0, nArriba)
-  const abajo = g.secciones.slice(nArriba)
+  // Dic 2026: la guía cotiza con el mismo asistente que /cotizar (sin precio);
+  // todas las secciones de la guía van abajo, a todo lo ancho.
+  const abajo = g.secciones
   const h1 = ciudad ? h1EnCiudad(g, ciudad) : g.h1
 
   const faqs = ciudad
@@ -130,50 +129,15 @@ export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad
       </section>
 
       {g.calculadora && (
-        <section id="precio" className="mt-8 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)]">
-          {/* En computadora la columna se estira a la altura de la calculadora: sin hueco en blanco */}
-          {/* En celular: texto, calculadora y luego las tarjetas (contents + order) */}
-          <div className="contents lg:flex lg:h-full lg:flex-col lg:gap-4" data-testid="guia-precio-izq">
-            <div>
-            <h2 className="text-xl font-extrabold text-[#142033]">
-              <TS>Precio al instante</TS><TS>{ciudad ? ` en ${ciudad.nombre}` : ""}</TS>
-            </h2>
-            <p className="mt-2 text-[#40403A]">
-              <TS>Sube tu archivo (DXF, SVG, STL u OBJ) o escribe las medidas. Lo revisamos al momento —contornos abiertos, líneas duplicadas, textos sin
-              convertir, agujeros muy chicos— y te damos un rango de precio sin crear cuenta.</TS>
-            </p>
-            <p className="mt-2 text-sm text-[#6B675C]">
-              <TS>El estimado sirve para decidir; el precio final lo dan los talleres en sus propuestas</TS><TS>{ciudad ? `, incluido el envío a ${ciudad.nombre} si no recoges` : ""}</TS>.
-            </p>
-            </div>
-            <div className="order-2 flex flex-col gap-4 lg:order-none lg:flex-1">
-            <ComoFunciona />
-            {arriba.map((x) => (
-              <div key={x.titulo} className="rounded-[18px] border border-[#E7E4DC] bg-[#F7F6F2] p-6">
-                <h2 className="m-0 text-[17px] font-bold text-[#142033]"><TS>{x.titulo}</TS></h2>
-                {x.parrafos?.map((t, i) => (
-                  <p key={i} className="m-0 mt-2 text-[14.5px] leading-relaxed text-[#40403A]"><TS>{t}</TS></p>
-                ))}
-                {x.lista && (
-                  <ul className="m-0 mt-2 grid list-disc gap-1.5 pl-5 text-[14.5px] leading-relaxed text-[#40403A]">
-                    {x.lista.map((t) => <li key={t}><TS>{t}</TS></li>)}
-                  </ul>
-                )}
-              </div>
-            ))}
-            <PagasProtegido />
-            </div>
-          </div>
-          {/* Acompaña al bajar mientras se lee la columna de junto */}
-          <div className="order-1 lg:order-none lg:sticky lg:top-4 lg:self-start">
-          <CalculadoraLead
-            servicio={g.calculadora.servicio}
-            tituloServicio={g.calculadora.titulo}
-            materiales={g.calculadora.materiales}
-            opcion={g.calculadora.opcion}
-            pideAlto={g.calculadora.pideAlto}
-            servicioSolicitud={g.calculadora.servicioSolicitud}
-          />
+        <section id="precio" className="mt-8 scroll-mt-[120px]">
+          <h2 className="text-xl font-extrabold text-[#142033]">
+            <TS>Cotiza tu pieza con talleres</TS><TS>{ciudad ? ` en ${ciudad.nombre}` : ""}</TS>
+          </h2>
+          <p className="mt-2 max-w-[820px] text-[#40403A]">
+            <TS>Contesta unas preguntas sencillas o sube tu archivo (DXF, SVG o STL): medimos tu pieza para el taller. Los talleres te mandan su propuesta con precio</TS><TS>{ciudad ? `, incluido el envío a ${ciudad.nombre} si no recoges` : ""}</TS>.
+          </p>
+          <div className="mt-4 flex flex-col gap-6" data-testid="guia-precio">
+            <ColumnasCotizar principal={<AsistenteCotizar servicio={g.calculadora.servicioSolicitud} />} lado={[<ComoFunciona key="como" />, <PagasProtegido key="pagas" estirar={false} />]} />
           </div>
         </section>
       )}
