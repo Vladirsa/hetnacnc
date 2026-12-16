@@ -6,6 +6,7 @@ import { descripcionCorta } from "@/lib/helpers/seo"
 import { notFound, redirect } from "next/navigation"
 
 import { EscanearPieza } from "@/components/hetna/disenar/EscanearPieza"
+import { LandingImagen3D } from "@/components/hetna/escaneos/LandingImagen3D"
 import { Herramienta } from "@/components/hetna/estudio/Herramienta"
 import { JsonLd } from "@/components/hetna/JsonLd"
 import { ContarUsoHerramienta } from "@/components/hetna/estudio/ContarUsoHerramienta"
@@ -158,21 +159,25 @@ export default async function HerramientaDiseno({ params }: Props) {
     // Ronda 9 (Irene): Imagen a 3D salía directo con «Iniciar sesión / Crear
     // cuenta». Sin sesión, la misma prueba que Mueble desde imagen: elegir la
     // foto y ver el ejemplo; la cuenta se pide hasta procesar con IA.
+    // Dic 2026 (Vlado): la página tiene que vender el servicio: qué hace, con
+    // ejemplos reales, precio y preguntas (LandingImagen3D, fondo blanco).
     const conSesion = await retrieveCustomer().catch(() => null)
-    if (!conSesion) {
-      const hi = buscarHerramientaDiseno(herramienta)
-      return (
-        <>
-          {hi && <JsonLd datos={datosHerramienta(hi)} />}
-          <PruebaIaSinCuenta locale={locale} ruta={`/disenar/${herramienta}`} herramienta={herramienta} nombre={hi?.nombre || "Imagen a 3D con IA"} costo={textoCostoModeloIa()} />
-          {hi && <AcercaDe h={hi} />}
-        </>
-      )
-    }
+    const hi = buscarHerramientaDiseno(herramienta)
     return (
       <>
-        <div className="border-b border-[#2B3648] bg-[#0F1520] px-4 py-2"><AvisoBeta className="mx-auto max-w-6xl text-[#C9B8F0]" /></div>
-        <EscanearPieza locale={locale} />
+        {hi && <JsonLd datos={datosHerramienta(hi)} />}
+        {conSesion && <div className="border-b border-[#2B3648] bg-[#0F1520] px-4 py-2"><AvisoBeta className="mx-auto max-w-6xl text-[#C9B8F0]" /></div>}
+        <LandingImagen3D
+          conSesion={!!conSesion}
+          herramienta={
+            conSesion ? (
+              <EscanearPieza locale={locale} sinPromo />
+            ) : (
+              <PruebaIaSinCuenta incrustado locale={locale} ruta={`/disenar/${herramienta}`} herramienta={herramienta} nombre={hi?.nombre || "Imagen a 3D con IA"} costo={textoCostoModeloIa()} />
+            )
+          }
+        />
+        {hi && <AcercaDe h={hi} />}
       </>
     )
   }
