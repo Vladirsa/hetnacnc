@@ -284,6 +284,16 @@ describe("láser CO₂ contra la tabla de capacidades de Stanser (40 y 60 W)", (
   test("acrílico: nunca más rápido que la máxima del fabricante (15% de tolerancia)", () => {
     for (const [tubo, esp, max] of ACR) expect(corte(tubo, "acrilico", esp).efectiva).toBeLessThanOrEqual(max * 1.15)
   })
+  test("acrílico grueso: entre la óptima y la máxima del fabricante con 50, 100 y 150 W", () => {
+    // tabla de 50/100/150 W (óptima) y Stanser 60 W máxima escalada por potencia real
+    for (const [tubo, opt8, opt10] of [["50", 2.5, 0.8], ["100", 5, 1.7], ["150", 7.5, 2.5]] as [string, number, number][]) {
+      const real = Number(tubo) - 5
+      expect(corte(tubo, "acrilico", 8).efectiva).toBeGreaterThanOrEqual(opt8 * 0.85)
+      expect(corte(tubo, "acrilico", 8).efectiva).toBeLessThanOrEqual((3 * real) / 55)
+      expect(corte(tubo, "acrilico", 10).efectiva).toBeGreaterThanOrEqual(opt10)
+      expect(corte(tubo, "acrilico", 10).efectiva).toBeLessThanOrEqual((2 * real) / 55)
+    }
+  })
   test("acrílico de 8 y 10 mm con 60 W va en una pasada lenta, no en dos rápidas", () => {
     expect(corte("60", "acrilico", 8).pasadas).toBe(1)
     expect(corte("60", "acrilico", 10).pasadas).toBe(1)
