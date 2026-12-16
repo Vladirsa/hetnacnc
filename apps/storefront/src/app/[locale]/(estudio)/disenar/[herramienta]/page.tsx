@@ -40,6 +40,15 @@ const SLUGS = new Set(SLUGS_GENERADORES)
 // las pocas que tienen su propia pantalla clara; todas las demás van con el tema oscuro del estudio
 const CLARAS = new Set(["plantillas-empaque", "partir-3d", "moldes-3d", "modelos-3d"])
 
+// Herramientas que no ponen su propio <h1> (revisión del HTML del 16 dic 2026):
+// se agrega uno con el título, oculto a la vista, para Google y lectores de pantalla.
+const SIN_H1 = new Set([
+  "letras-3d", "llaveros", "texturizador", "patrones-3d", "cortadores-galletas", "ferulas-3d",
+  "caja-con-juntas", "organizador-cajon", "etiquetas-braille", "etiquetas-cajas",
+])
+const TituloOculto = ({ h }: { h?: HerramientaDiseno }) =>
+  h && SIN_H1.has(h.slug) ? <h1 className="sr-only"><TS>{h.titulo}</TS></h1> : null
+
 async function generateMetadataEs({ params }: Props): Promise<Metadata> {
   const { herramienta } = await params
   const h = buscarHerramientaDiseno(herramienta)
@@ -215,6 +224,7 @@ export default async function HerramientaDiseno({ params, searchParams }: Props)
         <ContarUsoHerramienta herramienta={herramienta} />
         <CorreoTrasDescarga herramienta={herramienta} />
         <VistaPreviaSinCuenta locale={locale} ruta={`/disenar/${herramienta}`} />
+        <TituloOculto h={h} />
         {guia && <IntroGuia guia={guia} nombre={h.nombre} />}
         {!CLARAS.has(herramienta) ? (
           <Herramienta slug={herramienta} />
@@ -260,6 +270,7 @@ export default async function HerramientaDiseno({ params, searchParams }: Props)
       {h && <JsonLd datos={datosHerramienta(h)} />}
       <ContarUsoHerramienta herramienta={herramienta} />
       {h?.acceso === "gratis" && <CorreoTrasDescarga herramienta={herramienta} />}
+      <TituloOculto h={h ?? undefined} />
       {HERRAMIENTAS_BETA.has(herramienta) && <div className="border-b border-[#2B3648] bg-[#0F1520] px-4 py-2"><AvisoBeta className="mx-auto max-w-6xl text-[#C9B8F0]" /></div>}
       {guia && h && <IntroGuia guia={guia} nombre={h.nombre} />}
       {!CLARAS.has(herramienta) ? (
