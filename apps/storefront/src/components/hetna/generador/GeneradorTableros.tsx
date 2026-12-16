@@ -7,7 +7,7 @@
 // piezas que se cortan. Leer la imagen cuesta 2 créditos (se regresan si no
 // sirve); ver, ajustar y medir es gratis; descargar los archivos, 1 crédito.
 import { SugerenciaHolgura } from "@/components/hetna/estudio/SugerenciaHolgura"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
 import { useParams } from "next/navigation"
@@ -849,18 +849,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
               type="button"
               onClick={() => {
                 const med = { ancho: numero(medModelo.ancho) || modeloActual.medidas.ancho, alto: numero(medModelo.alto) || modeloActual.medidas.alto, fondo: numero(medModelo.fondo) || modeloActual.medidas.fondo }
-                const g = gabinete({ ...opcionesModelo(modeloActual, med, opciones.grosor), repisasMovibles: movibles })
-                aplicar(() => g.tableros, null)
-                setVarios(false)
-                setNombre(`${modeloActual.nombre} ${Math.round(med.ancho)} mm`)
-                if (union === "espiga" || union === "dedos") setUnion("confirmat")
-                setPunto(null)
-                setAjustar((k) => k + 1)
-                setLectura(
-                  g.avisos.length
-                    ? { texto: g.avisos.join(" "), tipo: "aviso" }
-                    : { texto: `Listo: «${modeloActual.nombre}» ya está en el editor 3D. Cambia material, puertas o repisas, o baja a ver las piezas.`, tipo: "ok" },
-                )
+                abrirModelo(modeloActual, med)
                 // De regreso al 3D para que se vea el cambio
                 window.setTimeout(() => document.querySelector("canvas")?.scrollIntoView({ behavior: "smooth", block: "center" }), 80)
               }}
@@ -1772,6 +1761,34 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
     </Visor3D>
   )
 
+  // Abre un modelo de la biblioteca en el editor (botón "Abrir en el editor" y
+  // liga ?modelo=<id> desde los ejemplos de /disenar/despiece-muebles)
+  const abrirModelo = (m: (typeof MODELOS_COCINA)[number], med: { ancho: number; alto: number; fondo: number }) => {
+    const g = gabinete({ ...opcionesModelo(m, med, opciones.grosor), repisasMovibles: movibles })
+    aplicar(() => g.tableros, null)
+    setVarios(false)
+    setNombre(`${m.nombre} ${Math.round(med.ancho)} mm`)
+    if (union === "espiga" || union === "dedos") setUnion("confirmat")
+    setPunto(null)
+    setAjustar((k) => k + 1)
+    setLectura(
+      g.avisos.length
+        ? { texto: g.avisos.join(" "), tipo: "aviso" }
+        : { texto: `Listo: «${m.nombre}» ya está en el editor 3D. Cambia material, puertas o repisas, o baja a ver las piezas.`, tipo: "ok" },
+    )
+  }
+  const modeloDeLiga = useRef(false)
+  useEffect(() => {
+    if (enfoque !== "cocina" || modeloDeLiga.current) return
+    modeloDeLiga.current = true
+    const id = new URLSearchParams(window.location.search).get("modelo")
+    const m = MODELOS_COCINA.find((x) => x.id === id)
+    if (!m) return
+    setModeloSel(m.id)
+    setMedModelo({ ancho: String(m.medidas.ancho), alto: String(m.medidas.alto), fondo: String(m.medidas.fondo) })
+    abrirModelo(m, m.medidas)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enfoque])
   return (
     <Estudio2D
       vistaInicial={vistaInicial}

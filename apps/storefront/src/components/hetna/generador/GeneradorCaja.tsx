@@ -202,7 +202,7 @@ const TIPOS: { id: TipoCaja; nombre: string; nota: string }[] = [
 // Filtro "¿Para qué la quieres?" del paso 1: deja ver sólo los tipos que sirven para eso
 type UsoCaja = "todas" | "tapa" | "abierta" | "organizar" | "cajon"
 const USOS_CAJA: { id: UsoCaja; nombre: string; tipos: TipoCaja[] }[] = [
-  { id: "todas", nombre: "Todas", tipos: ["cerrada", "abierta", "sobrepuesta", "cajonera", "corrediza", "bisagra", "apilable", "separadores"] },
+  { id: "todas", nombre: "Todas", tipos: [] }, // "todas" no filtra (ver abajo)
   { id: "tapa", nombre: "Con tapa", tipos: ["cerrada", "sobrepuesta", "corrediza", "bisagra"] },
   { id: "abierta", nombre: "Sin tapa", tipos: ["abierta", "apilable"] },
   { id: "organizar", nombre: "Organizar", tipos: ["separadores", "abierta", "apilable"] },
@@ -318,24 +318,6 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
   const [modelo, setModelo] = useState("")
   const [despiece, setDespiece] = useState(0) // 0 = armada, 100 = piezas separadas
 
-  // Llegar con medidas desde el catálogo: ?tipo=cajonera&x=&y=&h=&thickness=&outside=
-  // (x ancho, y fondo, h alto, en mm; outside=0 son medidas interiores)
-  useEffect(() => {
-    const q = new URLSearchParams(window.location.search)
-    const num = (k: string) => {
-      const v = q.get(k)
-      return v && /^[0-9.]+$/.test(v) && Number(v) > 0 ? v : null
-    }
-    const t = q.get("tipo")
-    if (t && TIPOS.some((x) => x.id === t)) setTipo(t as TipoCaja)
-    const x = num("x"), y = num("y"), h = num("h"), e = num("thickness")
-    if (x) setAncho(x)
-    if (y) setFondo(y)
-    if (h) setAlto(h)
-    if (e) setEspesor(e)
-    if (q.get("outside") === "0") setMedidas("interiores")
-    else if (q.get("outside") === "1") setMedidas("exteriores")
-  }, [])
   const [maquina, setMaquina] = useState<keyof typeof MAQUINAS>("laser")
   const [kerf, setKerf] = useState<string>(MAQUINAS.laser.kerf)
   const [fresa, setFresa] = useState("3.175") // 1/8" en mm, fresa común para madera
@@ -371,6 +353,27 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
     filas: [filas, setFilas], asas: [asas, setAsas], ranura: [ranura, setRanura], maquina: [maquina, setMaquina], kerf: [kerf, setKerf],
     fresa: [fresa, setFresa], medidas: [medidas, setMedidas],
   })
+  // Llegar con medidas desde el catálogo: ?tipo=cajonera&x=&y=&h=&thickness=&outside=
+  // (x ancho, y fondo, h alto, en mm; outside=0 son medidas interiores).
+  // Va DESPUÉS de lo guardado: así la liga (ejemplos, catálogo) gana sobre la caja
+  // anterior de la sesión; al recargar la liga ya trae lo mismo que se guardó.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    const num = (k: string) => {
+      const v = q.get(k)
+      return v && /^[0-9.]+$/.test(v) && Number(v) > 0 ? v : null
+    }
+    const t = q.get("tipo")
+    if (t && TIPOS.some((x) => x.id === t)) setTipo(t as TipoCaja)
+    const x = num("x"), y = num("y"), h = num("h"), e = num("thickness")
+    if (x || y || h || e) setUnidad("mm")
+    if (x) setAncho(x)
+    if (y) setFondo(y)
+    if (h) setAlto(h)
+    if (e) setEspesor(e)
+    if (q.get("outside") === "0") setMedidas("interiores")
+    else if (q.get("outside") === "1") setMedidas("exteriores")
+  }, [])
 
   const k = FACTOR[unidad]
   const r = useMemo(
@@ -644,7 +647,7 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
           ))}
         </div>
         <div className="grid grid-cols-3 gap-2">
-          {TIPOS.filter((t) => USOS_CAJA.find((u) => u.id === uso)?.tipos.includes(t.id) || t.id === tipo).map((t) => (
+          {TIPOS.filter((t) => uso === "todas" || USOS_CAJA.find((u) => u.id === uso)?.tipos.includes(t.id) || t.id === tipo).map((t) => (
             <button
               key={t.id}
               type="button"
