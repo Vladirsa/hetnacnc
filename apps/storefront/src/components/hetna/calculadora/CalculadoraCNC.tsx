@@ -231,6 +231,8 @@ const IconoProceso = ({ id }: { id: string }) => {
       return <svg {...c}><circle cx="12" cy="12" r="2.2" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /></svg>
     case "plasma":
       return <svg {...c}><path d="M13 2L6 13h5l-1 9 8-12h-5l1-8z" /></svg>
+    case "torno":
+      return <svg {...c}><path d="M3 6h5v12H3zM8 9h4M8 15h4M12 10.5l9 1.5-9 1.5z" /><path d="M3 21h18" /></svg>
     case "impresora":
       return <svg {...c}><path d="M4 4h16M12 4v5M9.5 9h5l-1 3h-3l-1-3zM12 12v2" /><path d="M7 20h10M8.5 17h7" /></svg>
     default:
@@ -309,7 +311,7 @@ const textoResultado = (procesoId: string, c: Calculadora, e: Entrada, R: Result
   const t = busquedaTienda(procesoId, c, e)
   if (t && recomendado?.handle) lineas.push(`🛒 ${t.texto}: ${SITIO}/mx/products/${recomendado.handle}?${utm}`)
   lineas.push(`🧾 Convierte el tiempo de máquina en precio con la app HETNA CNC para talleres (14 días gratis): ${SITIO}/mx/servicios/cotizador-cnc?${utm}`)
-  lineas.push("", "Calculadora CNC gratis de HETNA: router, láser, fibra, plasma e impresión 3D.")
+  lineas.push("", "Calculadora CNC gratis de HETNA: router, láser, fibra, plasma, torno e impresión 3D.")
   return lineas.join("\n")
 }
 
@@ -341,6 +343,7 @@ const SERVICIO_DE: Record<string, string> = {
   fibra: "Grabado",
   fibra_corte: "Corte láser",
   plasma: "Corte plasma",
+  torno: "Maquinado",
   impresion3d: "Impresión 3D",
 }
 const PRECIO_INSTANTE: Record<string, string> = {

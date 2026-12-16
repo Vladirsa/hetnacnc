@@ -39,6 +39,7 @@ const PROCESOS_CALC = [
   ["Fibra y UV", "Marcado y grabado en metal y plástico: velocidad, frecuencia y pasadas."],
   ["Corte de lámina por fibra", "Acero, inoxidable y aluminio: velocidad, gas y presión."],
   ["Plasma CNC", "Amperaje, velocidad, altura de corte y perforación."],
+  ["Torno manual y CNC", "RPM, avance por vuelta, pasadas, potencia y cuánto se dobla la pieza."],
   ["Impresión 3D", "Temperatura, velocidad y flujo máximo de tu hotend."],
 ]
 

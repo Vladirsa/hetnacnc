@@ -5,6 +5,7 @@ import { CO2, PRESETS_CO2 } from "./laser-co2"
 import { FIBRA_CORTE, FIBRA_MARCADO, PRESETS_FIBRA, PRESETS_FIBRA_CORTE } from "./laser-fibra"
 import { PLASMA, PRESETS_PLASMA } from "./plasma"
 import { PRESETS_ROUTER, REVISAR_ROUTER, ROUTER } from "./router"
+import { PRESETS_TORNO, TORNO } from "./torno"
 
 export type Proceso = {
   id: string
@@ -23,6 +24,7 @@ export const PROCESOS: Proceso[] = [
   { id: "fibra", nombre: "Fibra y UV: marcado", corto: "Fibra / UV", texto: "Marcado, negro, color y grabado profundo en metal; plásticos, vidrio y PCB con UV.", icono: "fibra", modos: [FIBRA_MARCADO], presets: PRESETS_FIBRA, presetEtiqueta: "Tu fuente" },
   { id: "fibra_corte", nombre: "Corte por fibra", corto: "Corte fibra", texto: "Lámina de acero, inoxidable, aluminio, latón y galvanizado de 1 a 12 kW: velocidad, gas, boquilla y foco.", icono: "lamina", modos: [FIBRA_CORTE], presets: PRESETS_FIBRA_CORTE, presetEtiqueta: "Tu fuente" },
   { id: "plasma", nombre: "Plasma CNC", corto: "Plasma", texto: "Velocidad, alturas, voltaje de arco, kerf y perforación por amperaje y espesor.", icono: "plasma", modos: [PLASMA], presets: PRESETS_PLASMA, presetEtiqueta: "Tu amperaje" },
+  { id: "torno", nombre: "Torno manual y CNC", corto: "Torno", texto: "Cilindrado, refrentado, tronzado y barrenado: RPM, avance por vuelta, pasadas, potencia y cuánto se dobla la pieza.", icono: "torno", modos: [TORNO], presets: PRESETS_TORNO, presetEtiqueta: "Tu torno" },
   { id: "impresion3d", nombre: "Impresión 3D", corto: "Impresión 3D", texto: "FDM y resina: temperaturas, velocidad real, tiempo, material, costo y precio de venta.", icono: "impresora", modos: [IMPRESION3D], presets: PRESETS_3D, presetEtiqueta: "Tu impresora" },
 ]
 
