@@ -9,7 +9,7 @@
 import { mkdirSync, writeFileSync } from "fs"
 import path from "path"
 
-import { calcCO2, MAT_CO2 } from "../src/lib/calculadora/laser-co2"
+import { calcCO2, MAT_CO2, velMinUnaPasada } from "../src/lib/calculadora/laser-co2"
 import { calcFibraCorte, CORTE } from "../src/lib/calculadora/laser-fibra"
 import { AJUSTES, calcPlasma, FACTOR_TALLER, TABLA } from "../src/lib/calculadora/plasma"
 import { calcRouter, MAT_ROUTER } from "../src/lib/calculadora/router"
@@ -103,6 +103,16 @@ for (const [mat, esp, D, Z, tipo, kw, avMax] of [["mdf", 18, 6, 2, "compresion",
 for (const [mat, esp, D, Z, tipo, kw, avMax] of [["mdf", 18, 6, 2, "compresion", 3.5, 2300], ["mdf", 12, 6, 2, "compresion", 3.5, 3000], ["mdf", 6, 6, 2, "compresion", 2.2, 3000], ["madera", 19, 6, 2, "upcut", 3.5, 3000], ["mdf", 25, 6, 2, "compresion", 3.5, 4000], ["triplay", 18, 6, 2, "compresion", 3.5, 3000]] as [keyof typeof ROUTER, number, number, number, string, number, number][]) {
   const web = calcRouter({ maquina: "taller", material: ROUTER[mat], espesor: esp, diametro: D, filos: Z, tipo_fresa: tipo, operacion: "perfil", potencia_kw: kw, rpm_max: 24000, rpm_min: 6000, avance_max: avMax })
   casos.push({ tipo: "router", material: mat, espesor: esp, potencia: kw, esperado: r4(Number(web.datos.avance) / 1000 / Number(web.datos.pasadas) / 1.15), nota: `pasos, ${web.datos.rpm} RPM, ${web.datos.avance} mm/min, ${web.datos.pasadas} pasadas`, extra: `diametro: ${D}, filos: ${Z}, tipoFresa: '${tipo}', avanceMax: ${avMax}` })
+}
+
+L.push("")
+L.push("/// Láser CO₂: velocidad mínima (mm/s) a la que todavía se corta de una pasada. El acrílico aguanta ir lento; la madera se quema.")
+L.push("const laserVelUnaPasada = <String, double>{")
+for (const [app, web] of Object.entries(LASER)) L.push(`  '${app}': ${n(velMinUnaPasada(MAT_CO2[web]))},`)
+L.push("};")
+for (const [w, mat, esp] of [[60, "acrilico", 8], [60, "acrilico", 10], [60, "mdf", 10], [40, "mdf", 5]] as [number, keyof typeof LASER, number][]) {
+  const web = calcCO2({ tubo: w === 40 ? "k40" : String(w), lente: "2", operacion: "corte", material: LASER[mat], espesor: esp })
+  casos.push({ tipo: "laser_co2", material: mat, espesor: esp, potencia: w, esperado: r4((Number(web.datos.velocidad_mm_s) * 60) / 1000 / Number(web.datos.pasadas) / 1.2), nota: `${web.datos.velocidad_mm_s} mm/s en ${web.datos.pasadas} pasada(s)` })
 }
 
 const T: string[] = []

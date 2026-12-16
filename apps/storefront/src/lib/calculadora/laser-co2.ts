@@ -84,6 +84,9 @@ const CAMPOS: Campo[] = [
   { k: "area_cm2", etiqueta: "Área a grabar (para el tiempo)", tipo: "numero", unidad: "cm²", seccion: "Trabajo", si: { k: "operacion", v: "grabado" } },
 ]
 
+/** Velocidad mínima (mm/s, ya con la potencia del tubo) a la que todavía conviene cortar de una pasada. */
+export const velMinUnaPasada = (m: { grupo?: string }) => (m.grupo === "Plásticos" ? 1.5 : 4)
+
 export const calcCO2 = (e: Entrada): Resultado => {
   const R = nuevo("Láser CO₂: velocidad y potencia")
   const T = TUBOS[txt(e.tubo)] || TUBOS["80"]
@@ -116,10 +119,13 @@ export const calcCO2 = (e: Entrada): Resultado => {
     const ultimo = M.corte[M.corte.length - 1]
     const tablaCorte = M.corte
     const velA = (x: number) => (x <= ultimo[0] ? interp(tablaCorte, x, 1, true) * escala : ultimo[1] * Math.pow(ultimo[0] / x, 2) * escala)
-    // Espesor máximo de una pasada limpia: hasta donde la velocidad no baja de 4 mm/s (más lento el
-    // canto se quema o se derrite) y hasta donde la lente mantiene el foco.
+    // Espesor máximo de una pasada limpia: hasta donde la velocidad no baja del mínimo del material
+    // (más lento, la madera se quema) y hasta donde la lente mantiene el foco. El acrílico sí aguanta
+    // ir lento y queda con mejor canto en una sola pasada: las tablas de fabricante lo cortan a
+    // 1–3 mm/s en 8 y 10 mm con 60 W (Stanser), no en dos pasadas.
+    const vUnaPasada = velMinUnaPasada(M)
     let espMax = tablaCorte[0][0]
-    for (let x = tablaCorte[0][0]; x <= Math.max(ultimo[0], 30) && velA(x) >= 4; x += 0.25) espMax = x
+    for (let x = tablaCorte[0][0]; x <= Math.max(ultimo[0], 30) && velA(x) >= vUnaPasada; x += 0.25) espMax = x
     espMax = Math.min(espMax, Lz.espMax)
     let v = velA(esp)
     let pasadas = 1
