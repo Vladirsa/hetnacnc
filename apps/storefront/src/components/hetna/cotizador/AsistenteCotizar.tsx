@@ -185,10 +185,12 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
   }
 
   const m = materialFinal(r)
-  const proceso = procesoDe(r)
-  const filas = resumen(r)
+  // La máquina respeta la página por donde entró (p. ej. corte plasma) si sirve para su material
+  const rp = useMemo(() => ({ ...r, servicioPagina: servicio }), [r, servicio])
+  const proceso = procesoDe(rp)
+  const filas = resumen(rp)
   // Lo técnico sale de la Calculadora CNC con lo que ya contestó: no se le pregunta nada más
-  const parametros = useMemo(() => (actual === "datos" ? parametrosTaller(r, geo) : null), [actual, r, geo])
+  const parametros = useMemo(() => (actual === "datos" ? parametrosTaller(rp, geo) : null), [actual, rp, geo])
 
   const enviar = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -227,7 +229,7 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
         tiene_archivo: archivo ? "Tengo archivo profesional" : foto ? "Tengo boceto o foto" : "No tengo archivo, necesito diseño",
         archivos: subidos.length ? subidos : undefined,
         medidas_archivo: geo && archivo ? `${archivo.name}: ${datosArchivo(geo).map((f) => `${f.etiqueta} ${f.valor}`).join(" · ")}`.slice(0, 400) : undefined,
-        descripcion: (descripcionSolicitud(r) + extra).slice(0, 3000),
+        descripcion: (descripcionSolicitud(rp) + extra).slice(0, 3000),
       })
       if (res.ok) {
         if (permiteRastreo()) trackSolicitudFabricacion(res.folio || "", proceso.servicio || servicio)

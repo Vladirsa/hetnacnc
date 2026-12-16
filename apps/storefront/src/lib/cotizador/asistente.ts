@@ -182,6 +182,8 @@ export type Respuestas = {
   idea: string
   /** Subió su DXF/SVG/STL y de ahí salieron las medidas: no se pregunta el tamaño */
   medidasArchivo?: boolean
+  /** Servicio de la página donde entró (p. ej. «Corte plasma»): si sirve para su material, se respeta */
+  servicioPagina?: string
 }
 
 export const RESPUESTAS_INICIALES: Respuestas = {
@@ -265,6 +267,8 @@ export function procesoDe(r: Respuestas): Proceso {
   if (esGrabado(r)) return { servicio: "Grabado", maquina: esMetal(m) ? "Láser de fibra (grabado)" : "Láser (grabado)", porque: "El láser marca el dibujo sin atravesar el material." }
   if (!m) return { maquina: "Te la recomienda el taller", porque: "Con tu foto y tus medidas el taller elige la máquina." }
   if (esMetal(m)) {
+    // Entró por la página de plasma: el plasma corta lámina y placa, así que no se le cambia a láser
+    if (r.servicioPagina === "Corte plasma") return { servicio: "Corte plasma", maquina: "Plasma CNC", porque: "Elegiste corte plasma: corta lámina y placa de metal." }
     if (m === "aluminio" || (g && g.mm <= 3.2)) return { servicio: "Corte láser", maquina: "Láser de fibra", porque: "Corta lámina de metal con orilla fina y mucho detalle." }
     return { servicio: "Corte plasma", maquina: "Plasma CNC", porque: "Para placa de metal gruesa el plasma es más económico." }
   }

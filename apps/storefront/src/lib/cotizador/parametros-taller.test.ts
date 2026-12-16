@@ -36,3 +36,9 @@ test("sin material o impresión 3D: nada", () => {
   assert.equal(parametrosTaller(r({ que: "otro", forma: "no_se", material: "no_se" })), null)
   assert.equal(parametrosTaller(r({ que: "impresion3d" })), null)
 })
+
+test("página de plasma con calibre 14: parámetros de plasma", () => {
+  const x = parametrosTaller({ ...R0, que: "celosia", lugar: "afuera", material: "acero", grosor: "c14", cantidad: 1, servicioPagina: "Corte plasma" })
+  assert.ok(x && x.maquina.startsWith("Plasma CNC"), x?.maquina)
+  assert.ok(x!.liga.includes("proceso=plasma"))
+})
