@@ -39,6 +39,7 @@ export const EN_COTIZAR_RAPIDO: Record<string, string> = {
   "Más rápido": "Fastest",
   "Mejor calificado": "Top rated",
   "tarifa del taller": "shop's rate",
+  "por volumen": "volume discount",
   "referencia": "reference",
   "Te cotiza": "Quotes you",
   "Precios sin envío.": "Prices exclude shipping.",

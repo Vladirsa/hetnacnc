@@ -18,6 +18,8 @@ export type Tarifa = {
   // Impresión 3D: $ por cm³ de pieza o $ por gramo (uno de los dos)
   cm3?: number
   gramo?: number
+  // Descuentos por volumen (dic 2026): desde N piezas, pct % menos (1–50)
+  descuentos?: { desde: number; pct: number }[]
 }
 
 // Clave: el proceso tal cual aparece en SERVICIOS_SOLICITUD ("Corte láser"…)
@@ -37,6 +39,30 @@ const num = (v: unknown) => {
   return typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : 0
 }
 
+export const MAX_DESCUENTO = 50
+
+/** Escalones válidos (desde ≥ 2 piezas, 1–50 %), ordenados por `desde`, sin repetidos, máx. 3. */
+export const leerDescuentos = (v: unknown): { desde: number; pct: number }[] => {
+  if (!Array.isArray(v)) return []
+  const out: { desde: number; pct: number }[] = []
+  for (const x of v) {
+    if (!x || typeof x !== "object") continue
+    const desde = Math.floor(num((x as Record<string, unknown>).desde))
+    const pct = num((x as Record<string, unknown>).pct)
+    if (desde >= 2 && pct >= 1 && pct <= MAX_DESCUENTO && !out.some((o) => o.desde === desde)) out.push({ desde, pct })
+  }
+  return out.sort((a, b) => a.desde - b.desde).slice(0, 3)
+}
+
+/** % de descuento del escalón más alto que alcanza la cantidad (0 si ninguno). */
+export function descuentoPorCantidad(t: Pick<Tarifa, "descuentos">, cantidad: number): number {
+  let pct = 0
+  for (const d of leerDescuentos(t.descuentos)) if (cantidad >= d.desde) pct = d.pct
+  return Math.min(pct, MAX_DESCUENTO)
+}
+
+const conDescuento = (t: Tarifa, subtotal: number, cantidad: number) => subtotal * (1 - descuentoPorCantidad(t, cantidad) / 100)
+
 export const leerTarifas = (v: unknown): Tarifas => {
   if (!v || typeof v !== "object") return {}
   const out: Tarifas = {}
@@ -50,6 +76,7 @@ export const leerTarifas = (v: unknown): Tarifas => {
     const preparacion = num(o.preparacion)
     const cm3 = num(o.cm3)
     const gramo = num(o.gramo)
+    const descuentos = leerDescuentos(o.descuentos)
     if (m2 > 0 || metro > 0 || hora > 0 || cm3 > 0 || gramo > 0)
       out[k] = {
         m2,
@@ -59,6 +86,7 @@ export const leerTarifas = (v: unknown): Tarifas => {
         ...(preparacion > 0 ? { preparacion } : {}),
         ...(cm3 > 0 ? { cm3 } : {}),
         ...(gramo > 0 ? { gramo } : {}),
+        ...(descuentos.length ? { descuentos } : {}),
       }
   }
   return out
@@ -88,7 +116,7 @@ export function estimar(t: Tarifa, m: MedidaPieza, cantidad: number): number {
   const area = (m.ancho * m.alto) / 1e6 // m²
   const largo = m.largo / 1000 // m
   const porPieza = area * t.m2 + largo * (t.metro || 0)
-  const total = Math.max(t.minimo, porPieza * Math.max(1, cantidad))
+  const total = Math.max(t.minimo, conDescuento(t, porPieza * Math.max(1, cantidad), cantidad))
   return Math.round(total / 10) * 10
 }
 
@@ -115,7 +143,7 @@ export function estimarImpresion(t: Tarifa, volumenCm3: number, cantidad: number
   if (!(volumenCm3 > 0)) return 0
   const porPieza = (t.cm3 || 0) > 0 ? volumenCm3 * t.cm3! : (t.gramo || 0) > 0 ? volumenCm3 * DENSIDAD_PLA * t.gramo! : 0
   if (!(porPieza > 0)) return 0
-  const total = Math.max(t.minimo, porPieza * Math.max(1, cantidad))
+  const total = Math.max(t.minimo, conDescuento(t, porPieza * Math.max(1, cantidad), cantidad))
   return Math.round(total / 10) * 10
 }
 
@@ -124,6 +152,6 @@ export function estimarImpresion(t: Tarifa, volumenCm3: number, cantidad: number
  *  mínimo. 0 si el taller no declaró $/hora. */
 export function estimarPorHora(t: Tarifa, minutosPorPieza: number, cantidad: number): number {
   if (!((t.hora || 0) > 0) || !(minutosPorPieza > 0)) return 0
-  const total = Math.max(t.minimo, (minutosPorPieza / 60) * t.hora! * Math.max(1, cantidad) + (t.preparacion || 0))
+  const total = Math.max(t.minimo, conDescuento(t, (minutosPorPieza / 60) * t.hora! * Math.max(1, cantidad) + (t.preparacion || 0), cantidad))
   return Math.round(total / 10) * 10
 }

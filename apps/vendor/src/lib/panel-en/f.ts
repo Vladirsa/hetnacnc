@@ -208,4 +208,12 @@ export const PANEL_EN_F: Record<string, string> = {
   "Pagada": "Paid",
   "Ver": "View",
   "Abrir la app del Cotizador": "Open the Quoter app",
+  "Descuentos por volumen": "Volume discounts",
+  "Se aplican solos en el cotizador; el pedido mínimo sigue contando.": "They apply automatically in the quoter; your minimum order still counts.",
+  "Desde": "From",
+  "piezas →": "pieces →",
+  "% menos": "% off",
+  "Entre 1 y 50 %": "Between 1 and 50 %",
+  "Ej. 100": "E.g. 100",
+  "Ej. 10": "E.g. 10",
 }
