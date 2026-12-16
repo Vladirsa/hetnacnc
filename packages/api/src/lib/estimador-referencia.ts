@@ -210,6 +210,8 @@ const CORTE: Record<string, Record<string, [number, number][]>> = {
     aluminio: [[1, 6], [2, 3], [3, 2], [6, 0.6]],
   },
 }
+/** Relieve 3D: cm² de superficie que termina por minuto la pasada de acabado (ver estimar). */
+const ACABADO_3D_CM2_MIN = 11
 const REMOCION: Record<string, number> = { mdf: 20, triplay: 18, melamina: 18, madera: 15, acrilico: 8, pvc: 25, espuma: 60, aluminio: 2 }
 const IMPRESION: Record<string, number> = { pla: 12, petg: 10, abs: 10, tpu: 5, resina: 20, placf: 10 }
 
@@ -325,7 +327,10 @@ export function estimar(p: {
     const alto = pieza.alto > 0 ? pieza.alto : material.espesor
     const caja = (pieza.largo * pieza.ancho * alto) / 1000
     const quitar = Math.max(0, caja - pieza.volumenCm3)
-    const acabado = (pieza.largo * pieza.ancho) / 100 * 0.006
+    // Acabado con punta de bola: superficie ÷ (paso lateral × avance). Referencia: bola de 6 mm,
+    // paso de 10 % (0.6 mm), 2,300 mm/min y 20 % de retrocesos = 11 cm²/min. Antes eran 167 cm²/min,
+    // imposible con una bola (pediría 55 m/min): el acabado salía 15 veces más corto que el real.
+    const acabado = (pieza.largo * pieza.ancho) / 100 / ACABADO_3D_CM2_MIN
     tPieza = (quitar / rem + acabado) / vel
     como = `${quitar.toFixed(0)} cm³ a quitar ÷ ${rem} cm³/min + acabado`
     if (pieza.volumenCm3 <= 0) avisos.push("Sin modelo 3D se estima un relieve de profundidad media.")
