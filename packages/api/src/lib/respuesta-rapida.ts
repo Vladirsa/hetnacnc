@@ -5,8 +5,13 @@
 //     ya la recibieron y no dijeron que no (hasta MAX_TALLERES);
 //   - aviso a HETNA por Telegram, con la liga para atenderla a mano.
 // Una sola vez por solicitud y sólo de 8 a 20 h de CDMX (si se publicó de
-// noche, sale a las 8). Después siguen las rondas de 48 h y del cierre
-// (lib/licitacion-ampliar). RESPUESTA_RAPIDA=0 lo apaga.
+// noche, sale a las 8).
+// Segundo recordatorio (dic 2026): si al día siguiente sigue sin propuestas
+// (16 h publicada o más, 12 h o más desde el primero), otro aviso a los mismos
+// talleres de 9 a 19 h de CDMX, antes de las 44 h. Antes no había nada entre
+// las 2 h y la ronda de 48 h. Una sola vez; RESPUESTA_SEGUNDA=0 lo apaga.
+// Después siguen las rondas de 48 h y del cierre (lib/licitacion-ampliar).
+// RESPUESTA_RAPIDA=0 apaga los dos.
 import { T_AVISO } from "./difusion"
 import { T_PROPUESTA, T_RESPUESTA, T_SOLICITUD, STORE_URL, folioTexto } from "./licitacion"
 import { modalidadDe } from "./licitacion-privacidad"
@@ -37,6 +42,23 @@ export function tocaAvisoRapido(
   return h >= 8 && h < 20
 }
 
+export const HORAS_SEGUNDO = 16
+const HORAS_ENTRE_AVISOS = 12
+
+/** ¿Le toca el segundo recordatorio? Pura. Sólo después del primero. */
+export function tocaSegundoAviso(
+  s: { cierra_en: Date | string | null; difusion_ronda?: number | null; aviso_rapido?: Date | string | null; aviso_segundo?: Date | string | null },
+  ahora = new Date()
+): boolean {
+  if (!s.cierra_en || !s.aviso_rapido || s.aviso_segundo || Number(s.difusion_ronda || 1) > 1) return false
+  const desde = new Date(s.cierra_en).getTime() - DIAS_ABIERTA * 24 * HORA
+  const lleva = (ahora.getTime() - desde) / HORA
+  if (lleva < HORAS_SEGUNDO || lleva > HORAS_TOPE) return false
+  if ((ahora.getTime() - new Date(s.aviso_rapido).getTime()) / HORA < HORAS_ENTRE_AVISOS) return false
+  const h = horaCdmx(ahora)
+  return h >= 9 && h < 19
+}
+
 /** Horas que lleva publicada (para el panel). Pura. */
 export function horasPublicada(cierra_en: Date | string, ahora = new Date()) {
   return Math.max(0, Math.round(((ahora.getTime() - (new Date(cierra_en).getTime() - DIAS_ABIERTA * 24 * HORA)) / HORA) * 10) / 10)
@@ -47,6 +69,9 @@ async function asegurar(knex: any) {
   if (listo) return
   if (!(await knex.schema.hasColumn(T_SOLICITUD, "aviso_rapido"))) {
     await knex.schema.alterTable(T_SOLICITUD, (t: any) => t.timestamp("aviso_rapido", { useTz: true }).nullable())
+  }
+  if (!(await knex.schema.hasColumn(T_SOLICITUD, "aviso_segundo"))) {
+    await knex.schema.alterTable(T_SOLICITUD, (t: any) => t.timestamp("aviso_segundo", { useTz: true }).nullable())
   }
   listo = true
 }
@@ -102,6 +127,32 @@ export async function avisoRapido(knex: any, logger: any, s: any) {
   return ids.length
 }
 
+/** Segundo recordatorio: mismos talleres, otro texto. */
+export async function segundoAviso(knex: any, logger: any, s: any) {
+  const n = await knex(T_SOLICITUD).where({ id: s.id }).whereNull("aviso_segundo").update({ aviso_segundo: knex.fn.now() })
+  if (!n) return 0
+  const folio = folioTexto(s.folio)
+  const t = s.trabajo || {}
+  const que = [t.servicio, t.material, t.cantidad && `${t.cantidad}`].filter(Boolean).join(" · ") || "fabricación"
+  const ids = await talleresAvisados(knex, s)
+  if (ids.length) {
+    const aviso = {
+      titulo: "Sigue sin propuestas: sé el primero",
+      cuerpo: `${folio}: ${que}. El cliente sigue esperando precio y ningún taller ha cotizado. Contesta al WhatsApp de HETNA con precio y días (ej. 1500, 3 días) o, si no puedes hacerlo, dilo desde tu panel para no volver a avisarte.`,
+      url: `/seller/solicitudes?cotizar=${encodeURIComponent(s.id)}`,
+    }
+    await pushATalleres(knex, ids, { ...aviso, etiqueta: `segunda-${s.id}` }, logger).catch(() => null)
+  }
+  await mandarPrivado(knex, {
+    texto:
+      `⏱⏱ ${folio} lleva ${horasPublicada(s.cierra_en)} h sin propuestas (segundo recordatorio)\n${que}${t.ciudad ? ` · ${t.ciudad}` : ""}\n` +
+      `Enviado a ${ids.length} ${ids.length === 1 ? "taller" : "talleres"}. Conviene llamarle a alguno.\n` +
+      `Atiéndela: ${STORE_URL}/mx/panel/licitaciones?f=${encodeURIComponent(folio)}`,
+  }).catch(() => null)
+  logger.info(`[respuesta-rapida] ${folio}: segundo recordatorio a ${ids.length} talleres`)
+  return ids.length
+}
+
 /** Para el panel: abiertas y públicas sin propuesta con más de `horas` publicadas (todas, no sólo las primeras 44 h). */
 export async function enRiesgo(knex: any, ahora = new Date(), horas = horasRapida()) {
   await asegurar(knex)
@@ -134,6 +185,13 @@ export async function correrRespuestaRapida(knex: any, logger: any, ahora = new 
     if (!tocaAvisoRapido(s, ahora)) continue
     await avisoRapido(knex, logger, s).catch((e: Error) => logger.error(`[respuesta-rapida] ${s.id}: ${e.message}`))
     n++
+  }
+  if (process.env.RESPUESTA_SEGUNDA !== "0") {
+    for (const s of await sinPropuestaReciente(knex, ahora, HORAS_SEGUNDO)) {
+      if (!tocaSegundoAviso(s, ahora)) continue
+      await segundoAviso(knex, logger, s).catch((e: Error) => logger.error(`[respuesta-rapida] segundo ${s.id}: ${e.message}`))
+      n++
+    }
   }
   return n
 }
