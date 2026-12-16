@@ -124,6 +124,15 @@ export async function vistaAjustable(c, items?: any[]) {
     seleccion: aj.seleccion || seleccionPorDefecto(op),
     base: baseDe(c, fijasDe(lista, op)),
     original_total: num(aj.original?.total) || null,
+    // Para el "antes y después" pieza por pieza (dic 2026)
+    original: aj.original
+      ? {
+          items: (aj.original.items || []).map((i) => ({ id: String(i.id), cantidad: num(i.cantidad), precio_unitario: num(i.precio_unitario), subtotal: num(i.subtotal), descripcion: i.descripcion || null })),
+          subtotal: num(aj.original.subtotal),
+          iva: num(aj.original.iva),
+          total: num(aj.original.total),
+        }
+      : null,
     factura: aj.factura ? { quiere: true, ...aj.factura } : null,
   }
 }
@@ -144,6 +153,7 @@ export async function ajustar(token: string, b: Record<string, any>, logger?: an
     const op = aj.opciones
     const sel = validarSeleccion(op, b.seleccion)
     const factura = validarFactura(b.factura)
+    if (sel.sin_iva && factura) throw new ErrorSuscripcion("Elegiste sin factura: quita los datos fiscales o elige con factura.")
     const items = await itemsCompletos(c.id)
     if (!opcionesVigentes(op, items))
       throw new ErrorSuscripcion("El taller cambió esta cotización. Recarga la página para ver la versión nueva.", 409)
@@ -198,6 +208,7 @@ export async function ajustar(token: string, b: Record<string, any>, logger?: an
       body: JSON.stringify({
         subtotal: calc.subtotal,
         iva_monto: calc.iva,
+        iva_pct: calc.iva_pct,
         total: calc.total,
         anticipo_monto: ant.monto,
         aceptada_en: ahora,
@@ -234,7 +245,8 @@ export async function ajustar(token: string, b: Record<string, any>, logger?: an
         cuerpo:
           (lista.length ? `Cambios: ${lista.join("; ")}. ` : "Sin cambios a las opciones. ") +
           `Total ${dinero(calc.total, moneda)}. Anticipo elegido ${dinero(ant.monto, moneda)}.` +
-          (factura ? ` Quiere factura: ${factura.rfc}, ${factura.razon_social}, CP ${factura.cp}, régimen ${factura.regimen}, uso ${factura.uso}.` : " Sin factura."),
+          (factura ? ` Quiere factura: ${factura.rfc}, ${factura.razon_social}, CP ${factura.cp}, régimen ${factura.regimen}, uso ${factura.uso}.` : sel.sin_iva ? " Sin factura (sin IVA)." : " Sin factura.") +
+          (sel.nota ? ` Nota del cliente: "${sel.nota}"` : ""),
         cotizacionId: c.id,
         clienteId: c.cliente_id,
         mensajeCliente: `¡Gracias, ${nombre}! Recibimos tu cotización ${c.folio} aprobada por ${dinero(calc.total, moneda)}. Puedes pagar el anticipo de ${dinero(ant.monto, moneda)} aquí: ${ligaDe(c)}`,
@@ -260,7 +272,7 @@ export async function leerAjustes(sesion: string | undefined, cotId: string) {
   const c = await cotizacionDelTaller(sesion, cotId)
   const aj = await ajustesDe(c.id)
   const versiones = await supa<any[]>(
-    `/rest/v1/cotizacion_versiones?cotizacion_id=eq.${c.id}&select=version,totales,anticipo,factura,aprobada_por,creada&order=version.desc&limit=${MAX_VERSIONES}`
+    `/rest/v1/cotizacion_versiones?cotizacion_id=eq.${c.id}&select=version,totales,anticipo,factura,aprobada_por,creada,seleccion&order=version.desc&limit=${MAX_VERSIONES}`
   ).catch(() => [])
   // vigente = false si el taller editó la cotización después de hacerla ajustable
   const vigente = aj?.opciones ? opcionesVigentes(aj.opciones, await itemsCompletos(c.id)) : false
@@ -278,6 +290,11 @@ export async function guardarOpciones(sesion: string | undefined, cotId: string,
     if (aj?.seleccion && vigente)
       throw new ErrorSuscripcion("El cliente ya mandó una versión ajustada. Haz una cotización nueva para cambiar las opciones.", 409)
     const op = validarOpciones(opciones, new Set(items.map((i) => String(i.id))))
+    // El IVA de la cotización se guarda con las opciones: si el cliente elige "sin
+    // factura", la cotización queda con IVA 0 % y luego puede volver al original.
+    const ivaOriginal = vigente && aj?.opciones?.iva_pct != null ? num(aj.opciones.iva_pct) : num(c.iva_pct)
+    op.iva_pct = ivaOriginal
+    if (!(ivaOriginal > 0)) op.iva_opcional = false
     // La versión nunca baja: así una página abierta con opciones viejas no puede enviar
     const ultima = await supa<any[]>(`/rest/v1/cotizacion_versiones?cotizacion_id=eq.${c.id}&select=version&order=version.desc&limit=1`).catch(() => [])
     const version = Math.max(Number(aj?.version || 0), Number(ultima?.[0]?.version || 0)) + 1
