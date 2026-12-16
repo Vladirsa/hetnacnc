@@ -16,6 +16,23 @@ import { muestras } from "@/lib/escaneos/muestras"
 // de un cliente); sin muestras, el ejemplo real fijo de /img/estudio.
 // Con sesión no va el encabezado de venta: primero la herramienta.
 
+// El botón ☀️ del estudio (tema-claro-estudio.css) vuelve oscuro todo texto
+// blanco y aclara los fondos oscuros. Aquí la página ya es blanca y sus bloques
+// azul marino/naranja necesitan su color original: se restaura sólo dentro de
+// .landing-i3d (16 dic 2026: los íconos GLB/STL y el banner de precio no se leían).
+const COLORES_FIJOS = [
+  [".text-white", "color:#fff"],
+  [".text-white\\/80", "color:rgb(255 255 255/.8)"],
+  [".text-\\[\\#C9D2E0\\]", "color:#C9D2E0"],
+  [".bg-white\\/\\[0\\.06\\]", "background-color:rgb(255 255 255/.06)"],
+  [".bg-white\\/10", "background-color:rgb(255 255 255/.1)"],
+  [".hover\\:bg-white\\/20:hover", "background-color:rgb(255 255 255/.2)"],
+  [".border-white\\/15", "border-color:rgb(255 255 255/.15)"],
+  [".bg-\\[\\#0B0F15\\]", "background-color:#0B0F15"],
+]
+  .map(([c, v]) => `.zona-estudio .landing-i3d.landing-i3d ${c}{${v}}`)
+  .join("")
+
 const EJEMPLO_FIJO = "/img/estudio/ejemplo-imagen-a-3d.jpg"
 
 const PASOS = [
@@ -67,7 +84,8 @@ export async function LandingImagen3D({ herramienta, conSesion }: { herramienta:
   const con3d = lista.filter((m) => m.glb).slice(0, 8)
 
   return (
-    <div className="bg-white text-[#1B1B18]" data-testid="landing-imagen-3d">
+    <div className="landing-i3d bg-white text-[#1B1B18]" data-testid="landing-imagen-3d">
+      <style dangerouslySetInnerHTML={{ __html: COLORES_FIJOS }} />
       {!conSesion && (
         <section className="px-4 pb-12 pt-8 lg:px-8 lg:pb-16 lg:pt-14">
           <div className="mx-auto grid max-w-[1200px] items-center gap-8 lg:grid-cols-[1.02fr_1fr] lg:gap-14">
@@ -156,7 +174,7 @@ export async function LandingImagen3D({ herramienta, conSesion }: { herramienta:
 
       <section id="ejemplos" className="scroll-mt-16 border-t border-[#ECEAE4] px-4 py-14 lg:px-8 lg:py-20">
         <div className="mx-auto max-w-[1200px]">
-          <Encabezado chip="Ejemplos reales" h2="Lo que entra y lo que sale" p="Fotos de entrada y el modelo que entregó la herramienta. Gíralo y cámbialo entre color, forma y malla." />
+          <Encabezado chip="Ejemplos reales" h2="Lo que entra y lo que sale" p={con3d.length > 0 ? "Fotos de entrada y el modelo que entregó la herramienta. Gíralo y cámbialo entre color, forma y malla." : "Así queda un modelo hecho con la herramienta, con su color y textura."} />
           {con3d.length > 0 && (
             <div className="mb-10">
               <VisorMuestras3D muestras={con3d.map(({ id, titulo, foto, modelo, tipo }) => ({ id, titulo, foto, modelo, tipo }))} />
