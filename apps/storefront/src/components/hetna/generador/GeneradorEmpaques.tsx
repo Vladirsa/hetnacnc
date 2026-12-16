@@ -2,6 +2,7 @@
 
 import { ColumnaExportar, REJILLA_ESTUDIO } from "@/components/hetna/estudio/ColumnaExportar"
 import { CentroFabricacion, useFabricacion } from "@/components/hetna/estudio/FabricacionPropia"
+import { EmpaqueArmado } from "@/components/hetna/generador/EmpaqueArmado"
 import { T as Tr } from "@/components/hetna/i18n/Idioma"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useMemo, useState } from "react"
@@ -13,7 +14,6 @@ import {
   FORMAS,
   Forma,
   GRUPOS,
-  Gen,
   acomodarPlantillas,
   formaPorId,
   generarEmpaque,
@@ -45,44 +45,6 @@ const CAMPOS_NUM = ["largo", "ancho", "alto", "pestana", "lados", "diametroSup",
 const INICIO: Record<Forma, Valores> = Object.fromEntries(
   FORMAS.map((f) => [f.id, Object.fromEntries(CAMPOS_NUM.map((c) => [c, String(f.inicio[c] ?? 0)]))])
 ) as Record<Forma, Valores>
-
-// iconos por generador
-const ICONOS: Record<Gen, string> = {
-  caja: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8",
-  cajaVentana: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8M7 11h4v4",
-  tapaFondo: "M3 10h18v9H3zM2 7h20v3H2z",
-  bandeja: "M3 10h18l-2 9H5zM3 10l2-3h14l2 3",
-  bisagra: "M3 10h18v9H3zM3 10l3-6h12l3 6",
-  pillow: "M4 8c4 3 12 3 16 0v8c-4-3-12-3-16 0z",
-  cajon: "M3 8h18v10H3zM6 11h12v4H6zM10 13h4",
-  hexagonal: "M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z",
-  prisma: "M12 3l8 6-3 9H7L4 9z",
-  cilindro: "M5 6a7 2.5 0 0 0 14 0a7 2.5 0 0 0-14 0zM5 6v12a7 2.5 0 0 0 14 0V6",
-  bolsa: "M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2",
-  bolsaAsa: "M5 9h14l-1 12H6zM9 9V7a3 3 0 0 1 6 0v2M9 13h6",
-  bolsaPlana: "M6 4h12v16H6zM6 9h12",
-  sobre: "M3 6h18v12H3zM3 6l9 7 9-7",
-  sobrePuntas: "M3 6h18v12H3zM3 6l9 6 9-6M3 18l9-6 9 6",
-  sobreBolsillo: "M5 4h14v16H5zM5 10h14",
-  piramide: "M12 3L3 19h18zM12 3l3 16",
-  tetra: "M12 2L4 20h16zM12 2v18",
-  cono: "M12 3L5 18a7 3 0 0 0 14 0zM5 18a7 3 0 0 1 14 0",
-  maceta: "M6 5h12l-2 14H8zM6 5a6 2 0 0 0 12 0",
-  tarjeta: "M4 5h16v14H4zM12 5v14",
-  inserto: "M3 5h18v14H3zM8 12a2 2 0 1 0 0-.1M16 12a2 2 0 1 0 0-.1",
-  envio: "M3 9h18v10H3zM3 9l3-4h12l3 4M9 13h6",
-  leche: "M6 9h12v12H6zM6 9l6-5 6 5M12 4V2",
-  exhibidor: "M4 14h16v6H4zM6 14V4h12v10M9 8h6",
-  cartas: "M7 3h10v18H7zM10 3a2 2 0 0 0 4 0M9 8h6",
-  rebanada: "M4 18l16-6v6zM4 18l16-12v6M20 6v6",
-  explosiva: "M9 9h6v6H9zM9 9L5 5M15 9l4-4M9 15l-4 4M15 15l4 4",
-  redonda: "M4 8a8 3 0 0 0 16 0a8 3 0 0 0-16 0zM4 8v9a8 3 0 0 0 16 0V8",
-  corazon: "M12 20s-8-5-8-11a4 4 0 0 1 8-1a4 4 0 0 1 8 1c0 6-8 11-8 11z",
-  estrella: "M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z",
-  poligonal: "M8 4h8l4 8-4 8H8l-4-8z",
-  ataud: "M9 3h6l3 6-2 12H8L6 9z",
-  rombo: "M12 3l8 9-8 9-8-9z",
-}
 
 const numero = (s: string) => parseFloat((s || "").replace(",", "."))
 const r1 = (x: number) => Math.round(x * 10) / 10
@@ -305,7 +267,7 @@ export function GeneradorEmpaques() {
 
   return (
     <div className="w-full bg-[#FFFFFF]">
-      <section className="px-4 lg:px-8 pt-4 pb-3">
+      <section className="px-4 lg:px-8 pt-3 pb-2">
         <span className="inline-block text-[12px] font-bold tracking-wide uppercase bg-[#E6F4EC] text-[#16794F] px-3 py-1 rounded-full">
           <T>Gratis</T>
         </span>
@@ -313,7 +275,7 @@ export function GeneradorEmpaques() {
           <T>Generador de plantillas de empaque</T>
         </h1>
         <p className="m-0 mt-1 text-[15px] text-[#6B6A63] max-w-[680px]">
-          <T>Más de 40 modelos: cajas con tapa, de regalo, para pizza o pastel, bolsas con asas, sobres, tubos, pirámides y más, a tu medida. Descarga la plantilla para imprimir, para plotter de corte o para láser.</T>
+          {FORMAS.length} <T>modelos: cajas con tapa, de regalo, para pizza o pastel, bolsas con asas, sobres, tubos, pirámides y más, a tu medida. Descarga la plantilla para imprimir, para plotter de corte o para láser.</T>
         </p>
       </section>
 
@@ -346,9 +308,7 @@ export function GeneradorEmpaques() {
                             forma === f.id ? "border-[#C2560A] bg-[#FDEEE1] text-[#8A3D06]" : "border-[#E7E4DC] bg-white text-[#1B1B18] hover:border-[#C2560A]"
                           }`}
                         >
-                          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
-                            <path d={ICONOS[f.gen]} />
-                          </svg>
+                          <EmpaqueArmado gen={f.gen} lados={f.inicio.lados} medidas={f.inicio} trazo={1.1} className="h-10 w-12" />
                           <T>{f.nombre}</T>
                         </button>
                       ))}
@@ -509,6 +469,22 @@ export function GeneradorEmpaques() {
               {r.errores.map((e) => <p key={e} className="m-0">{e}</p>)}
             </div>
           )}
+
+          <div className="bg-white border border-[#E7E4DC] rounded-[14px] p-3 flex items-center gap-4">
+            <EmpaqueArmado
+              gen={def.gen}
+              lados={numero(v.lados) || def.inicio.lados}
+              medidas={def.inicio}
+              titulo={`${def.nombre} armada`}
+              className="h-28 w-32 lg:h-36 lg:w-40 shrink-0 text-[#1B1B18]"
+            />
+            <div className="min-w-0 flex flex-col gap-1">
+              <span className="text-[11.5px] font-bold uppercase tracking-wide text-[#C2560A]"><T>Así queda armada</T></span>
+              <span className="text-[16px] font-bold text-[#1B1B18] leading-tight"><T>{def.nombre}</T></span>
+              {def.detalle && <span className="text-[13px] text-[#6B6A63]"><T>{def.detalle}</T></span>}
+              <span className="text-[12px] text-[#9A978C]"><T>Dibujo de referencia: corta, dobla por las líneas punteadas y pega las pestañas.</T></span>
+            </div>
+          </div>
 
           {listo && (
             <>

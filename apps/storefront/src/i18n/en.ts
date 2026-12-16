@@ -26,6 +26,7 @@ import { EN_R14_C, REGLAS_R14_C } from "./en-r14-c"
 import { EN_R15_C, REGLAS_R15_C } from "./en-r15-c"
 import { EN_R16_C, REGLAS_R16_C } from "./en-r16-c"
 import { EN_R16_A } from "./en-r16-a"
+import { EN_R22_ESTUDIO } from "./en-r22-estudio"
 import { EN_R17_C, REGLAS_R17_C } from "./en-r17-c"
 import { EN_R18_C, REGLAS_R18_C } from "./en-r18-c"
 import { EN_R19_C, REGLAS_R19_C } from "./en-r19-c"
@@ -144,6 +145,7 @@ export const EN: Record<string, string> = {
   ...EN_R21_A,
   ...EN_R19_A,
   ...EN_R19_B,
+  ...EN_R22_ESTUDIO,
   ...EN_UN_COTIZADOR,
   ...EN_SIN_PRECIO,
   // Menú principal y buscador (problema 5 de la auditoría)

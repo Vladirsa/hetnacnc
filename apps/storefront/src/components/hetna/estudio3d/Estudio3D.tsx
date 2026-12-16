@@ -125,6 +125,7 @@ export function Estudio3D({
   segunda,
   colores,
   panel,
+  panelDerecho,
   diseno2d,
   exportacion,
   barra,
@@ -158,6 +159,9 @@ export function Estudio3D({
   colores?: TramoColor[]
   // controles propios de la herramienta, arriba del panel
   panel?: React.ReactNode
+  // controles secundarios (extras, avanzado): en pantallas anchas van en una columna a la
+  // derecha de la vista, con los ajustes de la vista 3D; en pantallas chicas, al final del panel
+  panelDerecho?: React.ReactNode
   // pestaña "Diseño 2D" (la hoja de corte); sin esto no aparece
   diseno2d?: React.ReactNode
   // reemplaza la pestaña Exportación de siempre
@@ -700,27 +704,8 @@ export function Estudio3D({
     </button>
   )
 
-  return (
-    <div ref={marcoRef} className={`bg-[#0B1017] text-white ${llenar && !completa ? "lg:overflow-hidden" : "overflow-hidden"} grid lg:grid-cols-[280px_1fr] ${completa ? "h-screen rounded-none" : llenar ? "flex-1 min-h-[calc(100dvh-3.5rem)] rounded-none" : "rounded-[16px]"}`}>
-      {/* ---- Panel de ajustes ---- */}
-      <aside className={`order-2 lg:order-none bg-[#121923] border-t lg:border-t-0 lg:border-b-0 lg:border-r border-[#1F2937] p-4 flex flex-col gap-5 lg:overflow-y-auto [&>*]:shrink-0 ${llenar ? "max-lg:[&_input]:scroll-mt-[calc(34vh+9rem)] max-lg:[&_select]:scroll-mt-[calc(34vh+9rem)] max-lg:[&_button]:scroll-mt-[calc(34vh+9rem)] " : ""}${llenar ? "lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))]" : "lg:max-h-[720px]"}`}>
-        <div className="flex items-center gap-2.5">
-          <span className="w-9 h-9 rounded-[10px] bg-[#C2560A]/15 text-[#F28A3C] flex items-center justify-center" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-              <path d="M12 2l9 5v10l-9 5-9-5V7z" />
-              <path d="M12 22V12M21 7l-9 5-9-5" />
-            </svg>
-          </span>
-          <div className="min-w-0">
-            <p className="m-0 font-display text-[16px] font-bold leading-tight">
-              {diseno2d && titulo ? <T>{titulo}</T> : <><T>Estudio</T> <span className="text-[#F28A3C]">3D</span></>}
-            </p>
-            <p className="m-0 text-[12px] text-[#8A97AB] truncate">{diseno2d && titulo ? subtitulo : subtitulo || titulo}</p>
-          </div>
-        </div>
-
-        {panel}
-
+  const ajustesVista = (
+    <>
         <section className="flex flex-col gap-2">
           <h3 className="m-0 text-[12px] font-bold uppercase tracking-wide text-[#8A97AB]"><T>Color de la vista 3D</T></h3>
           <div className="grid grid-cols-2 gap-2">
@@ -756,6 +741,37 @@ export function Estudio3D({
           <Interruptor activo={medidas} onClick={() => setMedidas((v) => !v)}><T>Caja de medidas</T></Interruptor>
           <Interruptor activo={girar} onClick={() => setGirar((v) => !v)}><T>Girar sola</T></Interruptor>
         </section>
+    </>
+  )
+  const columnaDerecha = (
+    <>
+      {panelDerecho}
+      {ajustesVista}
+    </>
+  )
+
+  return (
+    <div ref={marcoRef} className={`bg-[#0B1017] text-white ${llenar && !completa ? "lg:overflow-hidden" : "overflow-hidden"} grid ${panelDerecho ? "lg:grid-cols-[280px_1fr] xl:grid-cols-[280px_minmax(0,1fr)_280px]" : "lg:grid-cols-[280px_1fr]"} ${completa ? "h-screen rounded-none" : llenar ? "flex-1 min-h-[calc(100dvh-3.5rem)] rounded-none" : "rounded-[16px]"}`}>
+      {/* ---- Panel de ajustes ---- */}
+      <aside className={`order-2 lg:order-none bg-[#121923] border-t lg:border-t-0 lg:border-b-0 lg:border-r border-[#1F2937] p-4 flex flex-col gap-5 lg:overflow-y-auto [&>*]:shrink-0 ${llenar ? "max-lg:[&_input]:scroll-mt-[calc(34vh+9rem)] max-lg:[&_select]:scroll-mt-[calc(34vh+9rem)] max-lg:[&_button]:scroll-mt-[calc(34vh+9rem)] " : ""}${llenar ? "lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))]" : "lg:max-h-[720px]"}`}>
+        <div className="flex items-center gap-2.5">
+          <span className="w-9 h-9 rounded-[10px] bg-[#C2560A]/15 text-[#F28A3C] flex items-center justify-center" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+              <path d="M12 2l9 5v10l-9 5-9-5V7z" />
+              <path d="M12 22V12M21 7l-9 5-9-5" />
+            </svg>
+          </span>
+          <div className="min-w-0">
+            <p className="m-0 font-display text-[16px] font-bold leading-tight">
+              {diseno2d && titulo ? <T>{titulo}</T> : <><T>Estudio</T> <span className="text-[#F28A3C]">3D</span></>}
+            </p>
+            <p className="m-0 text-[12px] text-[#8A97AB] truncate">{diseno2d && titulo ? subtitulo : subtitulo || titulo}</p>
+          </div>
+        </div>
+
+        {panel}
+
+        {panelDerecho ? <div className="flex flex-col gap-5 xl:hidden">{columnaDerecha}</div> : ajustesVista}
 
         {avisos.length > 0 && (
           <section className="flex flex-col gap-2">
@@ -1019,6 +1035,13 @@ export function Estudio3D({
         </div>
         {barraFabricar && <div className="hidden lg:block">{barraFabricar}</div>}
       </div>
+
+      {/* ---- Columna derecha (pantallas anchas): extras, avanzado y ajustes de la vista ---- */}
+      {panelDerecho && (
+        <aside aria-label="Más opciones" className={`hidden xl:flex bg-[#121923] border-l border-[#1F2937] p-4 flex-col gap-5 overflow-y-auto [&>*]:shrink-0 ${llenar ? "xl:sticky xl:top-[var(--alto-barra,3.5rem)] xl:max-h-[calc(100dvh-var(--alto-barra,3.5rem))]" : "xl:max-h-[720px]"}`}>
+          {columnaDerecha}
+        </aside>
+      )}
     </div>
   )
 }

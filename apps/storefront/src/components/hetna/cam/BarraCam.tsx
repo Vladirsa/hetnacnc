@@ -32,12 +32,11 @@ export function BarraCam() {
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0A0C10]/95 text-white backdrop-blur">
       <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex-nowrap sm:py-0 lg:px-4">
-        <LocalizedClientLink href="/" className="flex shrink-0 items-center gap-2 text-[15px] font-extrabold tracking-wide" aria-label="Ir a HETNA CNC">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#F07A1A] shadow-[0_0_12px_#F07A1A]" />
-          <span>
-            <T>HETNA</T> <span className="text-[#F07A1A]"><T>CAM</T></span>
-            <span className="hidden sm:inline"> <T>Studio</T></span>
-          </span>
+        {/* Logo oficial de HetNa CNC, igual que en el Estudio (nada de punto y letras sueltas) */}
+        <LocalizedClientLink href="/" className="flex min-h-[44px] shrink-0 items-center gap-2 text-[15px] font-extrabold tracking-wide" aria-label="Ir a HETNA CNC">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-hetna.webp" alt="HetNa CNC" width={135} height={36} className="h-8 w-auto sm:h-9" />
+          <span className="text-[#F07A1A]"><T>CAM</T></span>
         </LocalizedClientLink>
 
         <div className="relative order-last w-full min-w-0 shrink sm:order-none sm:w-auto">
