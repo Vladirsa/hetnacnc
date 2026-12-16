@@ -102,8 +102,10 @@ export const POST = async (req: AuthenticatedMedusaRequest<Body>, res: MedusaRes
   }
   if (previa) {
     await knex(T_PROPUESTA).where({ id: previa.id }).update(datos)
-  } else {
-    await knex(T_PROPUESTA).insert({ id: nuevoId("prop"), solicitud_id: s.id, seller_id: sellerId, ...datos })
+  }
+  const propuestaId = previa ? previa.id : nuevoId("prop")
+  if (!previa) {
+    await knex(T_PROPUESTA).insert({ id: propuestaId, solicitud_id: s.id, seller_id: sellerId, ...datos })
   }
   res.json({ ok: true, actualizada: Boolean(previa), version: datos.version ?? previa?.version ?? 1 })
 
@@ -135,5 +137,5 @@ export const POST = async (req: AuthenticatedMedusaRequest<Body>, res: MedusaRes
   }
 
   // Aviso al cliente (solo la primera vez que este taller propone)
-  if (!previa) await avisarPropuestaNueva(knex, logger, s, { precio, moneda: formal.moneda, dias })
+  if (!previa) await avisarPropuestaNueva(knex, logger, s, { id: propuestaId, precio, moneda: formal.moneda, dias })
 }

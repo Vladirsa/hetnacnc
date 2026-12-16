@@ -15,7 +15,7 @@ const pesos = (n: number) => `$${n.toLocaleString("es-MX", { minimumFractionDigi
 
 type Orden = "recomendado" | "precio" | "tiempo"
 
-export default function ComparadorPropuestas({ token, solicitud }: { token: string; solicitud: VistaSolicitud }) {
+export default function ComparadorPropuestas({ token, solicitud, elegir: elegirLiga }: { token: string; solicitud: VistaSolicitud; elegir?: string }) {
   const router = useRouter()
   const [orden, setOrden] = useState<Orden>("recomendado")
   // Licitaciones 3.0: contacto "por autorización" → casilla al elegir
@@ -32,7 +32,14 @@ export default function ComparadorPropuestas({ token, solicitud }: { token: stri
   const [soloEnvio, setSoloEnvio] = useState(false)
   // Con 2 o más propuestas se abre en tabla (lado a lado); se puede cambiar a tarjetas
   const [vista, setVista] = useState<"tabla" | "tarjetas">(solicitud.propuestas.length >= 2 ? "tabla" : "tarjetas")
-  const [confirmar, setConfirmar] = useState<Propuesta | null>(null)
+  // Liga del aviso de propuesta nueva (?elegir=<id>): abre la confirmación de
+  // esa propuesta. Sólo la abre; elegir sigue siendo el clic en «Sí, elegir».
+  // Si ya se eligió, se pagó o ya no está abierta, se ve la comparación normal.
+  const [confirmar, setConfirmar] = useState<Propuesta | null>(() =>
+    elegirLiga && solicitud.estado === "abierta" && !solicitud.propuesta_elegida && !solicitud.cobro && solicitud.pago_estado !== "pagado"
+      ? solicitud.propuestas.find((p) => p.id === elegirLiga) || null
+      : null
+  )
   const [error, setError] = useState("")
   const [pendiente, iniciar] = useTransition()
 
@@ -316,6 +323,11 @@ export default function ComparadorPropuestas({ token, solicitud }: { token: stri
               {confirmar.anticipo_pct ? ` El taller pide ${confirmar.anticipo_pct}% de anticipo para empezar.` : ""} <T>Al confirmar te llevamos a pagar y
               las demás propuestas se cierran (a los otros talleres les avisamos sin dar tus datos).</T>
             </p>
+            {solicitud.propuestas.length === 1 && (
+              <p className="mt-2 rounded-xl bg-[#F7F6F2] p-3 text-sm text-[#40403A]" data-testid="aviso-mas-propuestas">
+                <T>Es la primera propuesta y pueden llegar más. Si prefieres esperar a compararlas, cancela: te avisamos por correo cuando llegue otra.</T>
+              </p>
+            )}
             {contactoPorAutorizacion && (
               <label className="mt-3 flex items-start gap-2 rounded-xl bg-[#FFFFFF] p-3 text-sm text-[#40403A]">
                 <input type="checkbox" checked={compartir} onChange={(e) => setCompartir(e.target.checked)} className="mt-1 accent-[#C2560A]" />

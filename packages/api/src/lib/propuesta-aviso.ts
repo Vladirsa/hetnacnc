@@ -2,17 +2,19 @@
 // propuesta por WhatsApp usan el mismo).
 import { pushACliente } from "./push"
 import { sendEmail } from "./resend"
-import { boton, fila, folioTexto, ligaPropuestas, marco } from "./licitacion"
+import { boton, fila, folioTexto, ligaElegir, ligaPropuestas, marco } from "./licitacion"
 
-export async function avisarPropuestaNueva(knex: any, logger: any, s: any, p: { precio: number; moneda: string; dias: number }) {
+export async function avisarPropuestaNueva(knex: any, logger: any, s: any, p: { id?: string; precio: number; moneda: string; dias: number }) {
   const folio = folioTexto(s.folio)
+  // Al cliente: directo a la confirmación de esta propuesta (un clic a pagar)
+  const liga = ligaElegir(s.token, p.id)
   await pushACliente(
     knex,
     { customerId: s.cliente_id, email: s.contacto?.email },
     {
       titulo: "Tienes una nueva propuesta",
-      cuerpo: `${folio}: $${p.precio.toLocaleString("es-MX")} ${p.moneda}, entrega en ${p.dias} días. Compárala con las demás.`,
-      url: ligaPropuestas(s.token),
+      cuerpo: `${folio}: $${p.precio.toLocaleString("es-MX")} ${p.moneda}, entrega en ${p.dias} días. Elígela y paga, o compárala con las demás.`,
+      url: liga,
       etiqueta: `sol-${s.id}`,
     },
     logger
@@ -22,7 +24,7 @@ export async function avisarPropuestaNueva(knex: any, logger: any, s: any, p: { 
   await avisarClienteWhatsapp(
     knex,
     s,
-    `Tiene una nueva propuesta para su solicitud *${folio}*: $${p.precio.toLocaleString("es-MX")} ${p.moneda}, entrega en ${p.dias} días.\n\nPuede compararla con las demás aquí: ${ligaPropuestas(s.token)}`,
+    `Tiene una nueva propuesta para su solicitud *${folio}*: $${p.precio.toLocaleString("es-MX")} ${p.moneda}, entrega en ${p.dias} días.\n\nPara elegirla y pagar: ${liga}\nPara compararla con las demás: ${ligaPropuestas(s.token)}`,
     logger
   )
   // A HETNA: cada propuesta es una venta en camino (Telegram y el celular del dueño)
@@ -53,7 +55,9 @@ export async function avisarPropuestaNueva(knex: any, logger: any, s: any, p: { 
           fila("Precio", `$${p.precio.toLocaleString("es-MX", { minimumFractionDigits: 2 })} ${p.moneda}`) +
           fila("Entrega", `${p.dias} días`) +
           `</table>` +
-          boton("Comparar propuestas", ligaPropuestas(s.token))
+          boton("Elegir y pagar esta propuesta", liga) +
+          `<p style="margin:12px 0 0;font-size:13px;color:#6B675C">Pueden llegar más propuestas. Si prefieres esperar, ` +
+          `<a href="${ligaPropuestas(s.token)}" style="color:#C2560A">compáralas aquí</a> antes de decidir. Nada se cobra hasta que confirmes.</p>`
       ),
     })
     if (!r.sent) logger?.info?.(`[licitacion] aviso de propuesta no enviado: ${r.reason}`)

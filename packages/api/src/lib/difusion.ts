@@ -15,9 +15,9 @@ import { avisarTalleresApp } from "./te-traemos-clientes"
 import {
   T_SOLICITUD,
   type Trabajo,
-  VENDOR_URL,
   esc,
   folioTexto,
+  ligaCotizarTaller,
   ligaTrabajo,
   marco,
   boton,
@@ -189,7 +189,7 @@ export async function difundirSolicitud(
         `Manda tu precio y tiempo de entrega desde tu panel de HETNA. El cliente compara propuestas y elige; ` +
         `el pago y el envío se hacen dentro de la plataforma.</p>` +
         tablaTrabajo(trabajoTaller) +
-        boton("Enviar mi propuesta", `${VENDOR_URL}/solicitudes`)
+        boton("Enviar mi propuesta", ligaCotizarTaller(s.id))
     )
 
   const destinos: { email: string; nombre?: string; id?: string }[] = []

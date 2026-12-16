@@ -39,10 +39,10 @@ export default async function PropuestasPage({
   searchParams,
 }: {
   params: Promise<{ token: string }>
-  searchParams: Promise<{ pago?: string }>
+  searchParams: Promise<{ pago?: string; elegir?: string }>
 }) {
   const { token } = await params
-  const { pago } = await searchParams
+  const { pago, elegir } = await searchParams
   const s = await verSolicitud(token)
   if (!s) notFound()
 
@@ -137,7 +137,7 @@ export default async function PropuestasPage({
 
       <PreguntasSolicitud token={token} preguntas={s.preguntas || []} abierta={s.estado === "abierta"} />
 
-      {s.estado !== "revision" && <ComparadorPropuestas token={token} solicitud={s} />}
+      {s.estado !== "revision" && <ComparadorPropuestas token={token} solicitud={s} elegir={typeof elegir === "string" ? elegir : undefined} />}
 
       <p className="mt-8 text-center text-sm text-[#6B675C]">
         <TS>¿Dudas? Escríbenos desde</TS> <LocalizedClientLink href="/contacto" className="text-[#C2560A] underline"><TS>Contacto</TS></LocalizedClientLink> <TS>con tu folio</TS> <TS>{s.folio}</TS>.

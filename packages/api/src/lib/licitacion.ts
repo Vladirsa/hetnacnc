@@ -121,6 +121,13 @@ export const folioTexto = (n: number | string) => `HET-${String(n).padStart(5, "
 export const STORE_URL = (process.env.STOREFRONT_URL || "https://hetnacnc.com").replace(/\/$/, "")
 export const VENDOR_URL = (process.env.VENDOR_PANEL_URL || "https://hetnacnc.com/seller").replace(/\/$/, "")
 export const ligaPropuestas = (token: string) => `${STORE_URL}/mx/cotizar/propuestas/${token}`
+// Liga del aviso de propuesta nueva: abre la página con la confirmación de esa
+// propuesta lista (un clic para ir a pagar). Abrirla NO elige nada: el correo o
+// WhatsApp pueden precargar la liga; sólo el botón «Sí, elegir» la elige.
+export const ligaElegir = (token: string, propuestaId?: string | null) =>
+  propuestaId ? `${ligaPropuestas(token)}?elegir=${encodeURIComponent(propuestaId)}` : ligaPropuestas(token)
+// Panel del taller con el formulario de propuesta de esa solicitud ya abierto
+export const ligaCotizarTaller = (solicitudId: string) => `${VENDOR_URL}/solicitudes?cotizar=${encodeURIComponent(solicitudId)}`
 // Página pública del trabajo (sin datos del cliente): /mx/trabajos/HET-00012
 export const ligaTrabajo = (folio: number | string) => `${STORE_URL}/mx/trabajos/${folioTexto(folio)}`
 

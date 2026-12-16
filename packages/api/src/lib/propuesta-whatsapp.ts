@@ -149,11 +149,12 @@ export async function atenderPropuestaWhatsapp(scope: any, knex: any, logger: an
       return true
     }
     const d = pend.datos
-    await knex(T_PROPUESTA).insert({ id: nuevoId("prop"), solicitud_id: s.id, seller_id: sellerId, ...d, updated_at: knex.fn.now() })
+    const propuestaId = nuevoId("prop")
+    await knex(T_PROPUESTA).insert({ id: propuestaId, solicitud_id: s.id, seller_id: sellerId, ...d, updated_at: knex.fn.now() })
     if (etapaDe(s) === "enviada_talleres") {
       await cambiarEtapa(knex, s, "cotizada", { actor: "taller", correo: false }).catch(() => null)
     }
-    await avisarPropuestaNueva(knex, logger, s, { precio: Number(d.precio), moneda: d.moneda || "MXN", dias: Number(d.dias) })
+    await avisarPropuestaNueva(knex, logger, s, { id: propuestaId, precio: Number(d.precio), moneda: d.moneda || "MXN", dias: Number(d.dias) })
     await enviarTexto(num, `✅ Propuesta enviada para ${folioTexto(s.folio)}. Le avisamos al cliente. Si quieres corregirla: ${ligaPanel(s.id)}`).catch(() => null)
     logger?.info?.(`[propuesta-whatsapp] ${folioTexto(s.folio)}: propuesta del taller ${sellerId}`)
     return true
