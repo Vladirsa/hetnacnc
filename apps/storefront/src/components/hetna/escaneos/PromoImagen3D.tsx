@@ -6,9 +6,9 @@ import { CREDITOS_MODELO_IA, precioCreditosTexto } from "@/lib/hetna/precio-cred
 import { TS } from "@/i18n/TS"
 const MEDUSA_BACKEND_URL = process.env.MEDUSA_BACKEND_URL || "http://localhost:9000"
 
-type Muestra = { id: string; titulo: string; foto: string; modelo: string }
+export type Muestra = { id: string; titulo: string; foto: string; modelo: string }
 
-async function muestras(): Promise<Muestra[]> {
+export async function muestras(): Promise<Muestra[]> {
   try {
     const r = await fetch(`${MEDUSA_BACKEND_URL}/store/hetna-muestras-3d`, {
       headers: { "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY as string },
