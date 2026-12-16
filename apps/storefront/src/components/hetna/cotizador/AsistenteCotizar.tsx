@@ -40,6 +40,8 @@ import {
 import { PLAZOS, type Plazo } from "@/lib/cotizador/rapido"
 import { enviarSolicitudTaller } from "@/lib/cotizar/solicitud-taller"
 import { subirArchivo } from "@/lib/subir-archivo"
+import { leerFotoSolicitud, type LecturaFoto } from "@/lib/cotizar/acciones"
+import { reducir } from "@/components/hetna/taller/LeerFotoIA"
 import { permiteRastreo } from "@/lib/hetna/consentimiento"
 import { leerOrigen } from "@/lib/hetna/origen-visita"
 import { trackSolicitudFabricacion } from "@/lib/analytics/events"
@@ -47,6 +49,7 @@ import { MAX_MB_ARCHIVO } from "@/lib/fabricacion/opciones"
 import type { GeoCad } from "@/lib/cotizador/archivo-cad"
 import { parametrosTaller, piezaParaTaller, textoParametros } from "@/lib/cotizador/parametros-taller"
 import { DibujoForma, DibujoQue, DibujoTamano, MuestraMaterial } from "./Dibujos"
+import { VistaMaterial } from "./VistaMaterial"
 
 const VisorCad = dynamic(() => import("@/components/hetna/visor/VisorCad").then((m) => m.VisorCad), { ssr: false })
 const ACEPTA_ARCHIVO = ".dxf,.svg,.stl,.obj,.step,.stp,.pdf,.dwg"
@@ -122,6 +125,9 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
   const [r, setR] = useState<Respuestas>(RESPUESTAS_INICIALES)
   const [paso, setPaso] = useState(0)
   const [foto, setFoto] = useState<File | null>(null)
+  const [lectura, setLectura] = useState<LecturaFoto | null>(null)
+  const [leyendoFoto, setLeyendoFoto] = useState(false)
+  const [lecturaUsada, setLecturaUsada] = useState(false)
   const [archivo, setArchivo] = useState<File | null>(null)
   const [geo, setGeo] = useState<GeoCad | null>(null)
   const [leyendo, setLeyendo] = useState(false)
@@ -421,8 +427,34 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
             {foto && (
               <p className="flex items-center justify-between gap-3 rounded-[14px] bg-[#EEF7F0] px-4 py-3 text-[16px] text-[#17633A]">
                 <span className="min-w-0 truncate">✓ {foto.name}</span>
-                <button type="button" onClick={() => setFoto(null)} className="min-h-[44px] shrink-0 font-semibold underline"><T>Quitar</T></button>
+                <button type="button" onClick={() => { setFoto(null); setLectura(null) }} className="min-h-[44px] shrink-0 font-semibold underline"><T>Quitar</T></button>
               </p>
+            )}
+            {leyendoFoto && <p className="text-[15px] text-[#5E5A50]" data-testid="foto-leyendo"><T>Estamos viendo tu foto…</T></p>}
+            {lectura && !lectura.es_pieza && (
+              <p className="rounded-[14px] bg-[#FFF8F1] px-4 py-3 text-[15px] text-[#8A3D06]"><T>No vimos una pieza en esa foto. La mandamos igual al taller; cuéntanos abajo qué quieres.</T></p>
+            )}
+            {lectura?.es_pieza && (
+              <div className="rounded-[14px] border-2 border-[#BFE3CB] bg-[#F3FBF5] px-4 py-3 text-[16px] text-[#1F3B2A]" data-testid="foto-lectura">
+                <p className="m-0 font-bold"><T>Esto vemos en tu foto:</T> {lectura.pieza}</p>
+                <ul className="m-0 mt-1 list-disc pl-5 text-[15px]">
+                  {lectura.material && <li><T>Material:</T> {lectura.material}</li>}
+                  {lectura.medidas && <li><T>Medidas</T>{lectura.medidas_aproximadas ? ` (${t("aproximadas")})` : ""}: {lectura.medidas}</li>}
+                  {lectura.acabado && <li><T>Acabado:</T> {lectura.acabado}</li>}
+                  <li><T>Se hace con:</T> {lectura.proceso}</li>
+                </ul>
+                {lectura.preguntas.length > 0 && (
+                  <p className="m-0 mt-2 text-[15px]"><T>Ayuda al taller si nos dices:</T> {lectura.preguntas.join(" · ")}</p>
+                )}
+                {lecturaUsada ? (
+                  <p className="m-0 mt-2 text-[15px] font-semibold text-[#17633A]">✓ <T>Lo agregamos a tu descripción. Revísalo y corrígelo si algo no es así.</T></p>
+                ) : (
+                  <button type="button" onClick={usarLectura} className="mt-3 min-h-[48px] rounded-full bg-[#17633A] px-5 text-[16px] font-bold text-white" data-testid="foto-usar">
+                    <T>Agregarlo a mi descripción</T>
+                  </button>
+                )}
+                <p className="m-0 mt-2 text-[13px] text-[#5E5A50]"><T>Lo lee una IA: es una guía, no medidas exactas. El taller confirma todo antes de cobrarte.</T></p>
+              </div>
             )}
             {mensaje && envio === "listo" && <p className="text-[15px] text-[#B42318]" role="alert"><T>{mensaje}</T></p>}
             <label className={ETIQUETA}>
@@ -466,6 +498,7 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
                   </div>
                 )}
               </dl>
+              <VistaMaterial material={materialFinal(r)} geo={archivo ? geo : null} cm={medidasCm(r)} />
               {parametros && (
                 <details className="mt-3 rounded-[12px] bg-[#F4F2EC] px-3 py-2" data-testid="asistente-parametros">
                   <summary className="cursor-pointer text-[14.5px] font-semibold text-[#142033]"><T>Datos técnicos para el taller (Calculadora CNC)</T></summary>
@@ -606,5 +639,36 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
     if (f.size > MAX_MB_ARCHIVO * 1024 * 1024) return setMensaje(`La foto pasa de ${MAX_MB_ARCHIVO} MB.`)
     setMensaje("")
     setFoto(f)
+    void leerFoto(f)
+  }
+
+  /** La IA ve la foto o el boceto y propone lo que lee; el cliente decide si lo agrega. */
+  async function leerFoto(f: File) {
+    setLectura(null)
+    setLecturaUsada(false)
+    if (!/^image\//.test(f.type) && !/\.(jpe?g|png|webp)$/i.test(f.name)) return
+    setLeyendoFoto(true)
+    try {
+      const { base64, medio } = await reducir(f)
+      const lr = await leerFotoSolicitud({ imagen: base64, medio, texto: r.idea })
+      if (lr.ok) setLectura(lr.lectura)
+    } catch {
+      // Sin lectura: la foto va igual al taller.
+    } finally {
+      setLeyendoFoto(false)
+    }
+  }
+
+  function usarLectura() {
+    if (!lectura) return
+    const partes = [
+      lectura.pieza,
+      lectura.material ? `${t("Material")}: ${lectura.material}` : "",
+      lectura.medidas ? `${t("Medidas")}${lectura.medidas_aproximadas ? ` (${t("aproximadas")})` : ""}: ${lectura.medidas}` : "",
+      lectura.acabado ? `${t("Acabado")}: ${lectura.acabado}` : "",
+    ].filter(Boolean)
+    const texto = `${t("De mi foto")}: ${partes.join(". ")}.`
+    setR((x) => ({ ...x, idea: (x.idea.trim() ? `${x.idea.trim()}\n${texto}` : texto).slice(0, 1500) }))
+    setLecturaUsada(true)
   }
 }
