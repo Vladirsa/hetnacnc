@@ -47,7 +47,11 @@ export const MAT_CO2: Record<string, MatCO2> = {
   madera_dura: { nombre: "Madera dura (encino, maple, nogal)", grupo: "Madera", corte: [[3, 14], [6, 5], [9, 2.5], [12, 1.5]], grabado: [200, 400, 20, 40], marcado: [250, 15], aviso: "Graba con más contraste que la madera blanda; el encino con vetas abiertas puede salir disparejo." },
   bambu: { nombre: "Bambú", grupo: "Madera", corte: [[3, 15], [5, 8], [8, 3.5]], grabado: [250, 450, 18, 35], marcado: [300, 12] },
   corcho: { nombre: "Corcho", grupo: "Madera", corte: [[2, 40], [5, 15], [10, 5]], grabado: [300, 500, 10, 20], marcado: [350, 8] },
-  acrilico: { nombre: "Acrílico fundido (cast)", grupo: "Plásticos", corte: [[2, 28], [3, 20], [5, 12], [6, 10], [8, 6], [10, 4], [15, 2], [20, 1], [25, 0.6]], grabado: [300, 500, 20, 35], marcado: [350, 10], aviso: "Para canto pulido brillante usa fundido (cast); el extruido corta bien pero graba transparente y sin contraste." },
+  // Acrílico de 8 mm en adelante (dic 2026): bajado para quedar entre la velocidad óptima y la
+  // máxima de las tablas de Stanser (60 W: 8 mm a 1–3 mm/s, 10 mm a 1–2 mm/s; equivalen a 5 y
+  // 1.8–3.6 mm/s con 100 W reales). Antes 8 mm = 6 y 10 mm = 4: más rápido que la máxima del fabricante.
+  // De 15 mm en adelante no hay tabla de fabricante: se bajó en la misma proporción.
+  acrilico: { nombre: "Acrílico fundido (cast)", grupo: "Plásticos", corte: [[2, 28], [3, 20], [5, 12], [6, 10], [8, 5], [10, 3], [15, 1.6], [20, 0.9], [25, 0.55]], grabado: [300, 500, 20, 35], marcado: [350, 10], aviso: "Para canto pulido brillante usa fundido (cast); el extruido corta bien pero graba transparente y sin contraste." },
   acrilico_extruido: { nombre: "Acrílico extruido", grupo: "Plásticos", corte: [[2, 30], [3, 22], [5, 13], [6, 11], [8, 6.5], [10, 4.5], [15, 2.2]], grabado: [300, 500, 15, 30], marcado: [350, 10], aviso: "Corta un poco más rápido que el fundido y con canto brillante, pero el grabado queda transparente." },
   policarbonato: { nombre: "Policarbonato", grupo: "Plásticos", corte: [[1, 15], [2, 8]], grabado: [300, 500, 15, 25], aviso: "Corta mal con CO₂: amarillea, hace flama y deja el canto negro. Mejor router." },
   petg: { nombre: "PET-G", grupo: "Plásticos", corte: [[1, 25], [2, 12], [3, 7]], grabado: [300, 500, 15, 25], aviso: "Corta aceptable con canto algo fundido; ventila bien." },
@@ -85,7 +89,7 @@ const CAMPOS: Campo[] = [
 ]
 
 /** Velocidad mínima (mm/s, ya con la potencia del tubo) a la que todavía conviene cortar de una pasada. */
-export const velMinUnaPasada = (m: { grupo?: string }) => (m.grupo === "Plásticos" ? 1.5 : 4)
+export const velMinUnaPasada = (m: { grupo?: string }) => (m.grupo === "Plásticos" ? 0.8 : 4)
 
 export const calcCO2 = (e: Entrada): Resultado => {
   const R = nuevo("Láser CO₂: velocidad y potencia")
@@ -122,7 +126,7 @@ export const calcCO2 = (e: Entrada): Resultado => {
     // Espesor máximo de una pasada limpia: hasta donde la velocidad no baja del mínimo del material
     // (más lento, la madera se quema) y hasta donde la lente mantiene el foco. El acrílico sí aguanta
     // ir lento y queda con mejor canto en una sola pasada: las tablas de fabricante lo cortan a
-    // 1–3 mm/s en 8 y 10 mm con 60 W (Stanser), no en dos pasadas.
+    // 1–3 mm/s en 8 y 10 mm con 60 W (Stanser), no en dos pasadas: por eso su mínimo es 0.8 mm/s.
     const vUnaPasada = velMinUnaPasada(M)
     let espMax = tablaCorte[0][0]
     for (let x = tablaCorte[0][0]; x <= Math.max(ultimo[0], 30) && velA(x) >= vUnaPasada; x += 0.25) espMax = x
