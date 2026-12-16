@@ -77,3 +77,15 @@ describe("Modo fácil", () => {
     }
   })
 })
+
+describe("Plasma 65 A contra la ficha oficial de Hypertherm (Powermax65, producción)", () => {
+  // https://www.hypertherm.com/hypertherm/powermax/powermax65/ (revisada el 16 dic 2026)
+  const v = (material: string, espesor: number) => Number(calcPlasma({ fuente: "aire_calidad", amperaje: 65, material, espesor }).datos.velocidad_mm_min)
+  test("acero al carbón: los cinco puntos de la tabla, exactos", () => {
+    for (const [esp, vel] of [[3, 6100], [6, 3240], [10, 1500], [12, 1140], [16, 650]]) expect(v("acero_dulce", esp)).toBe(vel)
+  })
+  test("inoxidable y aluminio: dentro de ±15% de la tabla de 6 a 12 mm", () => {
+    for (const [esp, vel] of [[6, 2850], [10, 1250], [12, 920]]) expect(Math.abs(v("inoxidable", esp) / vel - 1)).toBeLessThan(0.15)
+    for (const [esp, vel] of [[6, 4400], [10, 1650], [12, 1330]]) expect(Math.abs(v("aluminio", esp) / vel - 1)).toBeLessThan(0.15)
+  })
+})
