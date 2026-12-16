@@ -88,6 +88,7 @@ export function Estudio2D({
   descargas,
   vacio,
   vista3D,
+  vistaInicial,
   nombre3D = "Armado 3D",
   plano,
   sinAcomodo = false,
@@ -131,6 +132,8 @@ export function Estudio2D({
   vacio?: React.ReactNode
   // vista del objeto armado: si viene, es la vista principal y el 2D queda en otra pestaña
   vista3D?: React.ReactNode
+  // con vista 3D, cuál se abre primero (en el Estudio 2D, las piezas planas)
+  vistaInicial?: "3d" | "2d"
   // nombre de la pestaña de la vista 3D
   nombre3D?: string
   // plano técnico (pestaña aparte), p. ej. el de los engranes
@@ -164,7 +167,7 @@ export function Estudio2D({
   const vistaRef = useRef(vista)
   vistaRef.current = vista
   const [aviso, setAviso] = useState("")
-  const [pestana, setPestana] = useState<"3d" | "2d" | "plano" | "sim">(vista3D ? "3d" : "2d")
+  const [pestana, setPestana] = useState<"3d" | "2d" | "plano" | "sim">(vista3D && vistaInicial !== "2d" ? "3d" : "2d")
 
   // ---- Acomodar en hojas: las piezas del dibujo, con copias, en hojas de
   // material (mismo motor que la herramienta Anidado). Sirve para saber

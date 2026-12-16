@@ -3,11 +3,13 @@ import { AvisoBeta, HERRAMIENTAS_BETA } from "@/components/hetna/comun/InsigniaB
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 import { descripcionCorta } from "@/lib/helpers/seo"
-import { notFound, redirect } from "next/navigation"
+import { notFound } from "next/navigation"
 
 import { EscanearPieza } from "@/components/hetna/disenar/EscanearPieza"
 import { LandingImagen3D } from "@/components/hetna/escaneos/LandingImagen3D"
 import { Herramienta } from "@/components/hetna/estudio/Herramienta"
+import { EjemplosGuia, IntroGuia } from "@/components/hetna/estudio/GuiaHerramienta"
+import { guiaDe } from "@/lib/hetna/guia-herramientas"
 import { JsonLd } from "@/components/hetna/JsonLd"
 import { ContarUsoHerramienta } from "@/components/hetna/estudio/ContarUsoHerramienta"
 import { CorreoTrasDescarga } from "@/components/hetna/estudio/CorreoTrasDescarga"
@@ -181,10 +183,12 @@ export default async function HerramientaDiseno({ params }: Props) {
       </>
     )
   }
-  // Un solo diseñador de muebles: el de melamina (cocina) vive ahora en HETNA Studio · Muebles, modo Avanzado
-  if (herramienta === "despiece-muebles") redirect(`/${locale}/cam/muebles?modo=avanzado`)
+  // Despiece de muebles (melamina/cocina) se queda en el Estudio 2D: antes mandaba a
+  // CAM Studio · Muebles (otra barra, abría en 3D). Ahí sigue el editor 3D completo.
   if (!SLUGS.has(herramienta)) notFound()
   const h = buscarHerramientaDiseno(herramienta)
+  // qué hace, 3 pasos y ejemplos (sólo las que ya tienen guía)
+  const guia = guiaDe(herramienta)
   // Las herramientas se usan con cuenta (gratis): sin sesión, la puerta en lugar
   // de la herramienta; el JSON-LD y el texto de abajo se quedan para Google.
   const cliente = await retrieveCustomer().catch(() => null)
@@ -198,6 +202,7 @@ export default async function HerramientaDiseno({ params }: Props) {
         <ContarUsoHerramienta herramienta={herramienta} />
         <CorreoTrasDescarga herramienta={herramienta} />
         <VistaPreviaSinCuenta locale={locale} ruta={`/disenar/${herramienta}`} />
+        {guia && <IntroGuia guia={guia} nombre={h.nombre} />}
         {!CLARAS.has(herramienta) ? (
           <Herramienta slug={herramienta} />
         ) : (
@@ -205,6 +210,7 @@ export default async function HerramientaDiseno({ params }: Props) {
             <Herramienta slug={herramienta} />
           </div>
         )}
+        {guia && <EjemplosGuia guia={guia} locale={locale} />}
         <AcercaDe h={h} />
       </>
     )
@@ -242,6 +248,7 @@ export default async function HerramientaDiseno({ params }: Props) {
       <ContarUsoHerramienta herramienta={herramienta} />
       {h?.acceso === "gratis" && <CorreoTrasDescarga herramienta={herramienta} />}
       {HERRAMIENTAS_BETA.has(herramienta) && <div className="border-b border-[#2B3648] bg-[#0F1520] px-4 py-2"><AvisoBeta className="mx-auto max-w-6xl text-[#C9B8F0]" /></div>}
+      {guia && h && <IntroGuia guia={guia} nombre={h.nombre} />}
       {!CLARAS.has(herramienta) ? (
         <Herramienta slug={herramienta} />
       ) : (
@@ -249,6 +256,7 @@ export default async function HerramientaDiseno({ params }: Props) {
           <Herramienta slug={herramienta} />
         </div>
       )}
+      {guia && <EjemplosGuia guia={guia} locale={locale} />}
       {h && <AcercaDe h={h} />}
     </>
   )

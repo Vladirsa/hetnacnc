@@ -141,7 +141,7 @@ function tableroNuevo(ts: Tablero[], g: number): Tablero {
 // Diseño que llega del estudio de muebles (/cam/muebles, modo Avanzado) para editarlo pieza por pieza
 export type DisenoInicial = { nombre: string; tableros: TableroC[]; grosor: number; union: TipoUnion; material: string; tirador: Tirador; disenoFrente: DisenoFrente; varios?: boolean }
 
-export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial }) {
+export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vistaInicial }: { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d" }) {
   const inicioCocina = enfoque === "cocina" ? gabinete(opcionesModelo(MODELOS_COCINA[1], MODELOS_COCINA[1].medidas, 18)).tableros : null
   const { locale } = useParams<{ locale: string }>()
   const [nombre, setNombre] = useState(inicial?.nombre || (enfoque === "cocina" ? MODELOS_COCINA[1].nombre : EJEMPLO.nombre))
@@ -1774,6 +1774,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
 
   return (
     <Estudio2D
+      vistaInicial={vistaInicial}
       sinDeshacer
       titulo={enfoque === "cocina" ? "Cocina y muebles de melamina" : "Mueble desde imagen"}
       acento="2D"
