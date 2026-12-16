@@ -7,6 +7,7 @@ import { notFound } from "next/navigation"
 
 import { EscanearPieza } from "@/components/hetna/disenar/EscanearPieza"
 import { LandingImagen3D } from "@/components/hetna/escaneos/LandingImagen3D"
+import { DetalleEscaneo } from "@/components/hetna/escaneos/DetalleEscaneo"
 import { Herramienta } from "@/components/hetna/estudio/Herramienta"
 import { EjemplosGuia, IntroGuia } from "@/components/hetna/estudio/GuiaHerramienta"
 import { guiaDe } from "@/lib/hetna/guia-herramientas"
@@ -29,7 +30,7 @@ import { CATEGORIAS, MODELOS } from "@/lib/generador/modelos3d"
 // barra con las herramientas la pone el layout de (estudio).
 const SITIO = "https://hetnacnc.com"
 
-type Props = { params: Promise<{ locale: string; herramienta: string }> }
+type Props = { params: Promise<{ locale: string; herramienta: string }>; searchParams?: Promise<{ modelo?: string }> }
 
 // las herramientas que se abren aquí: todas las del registro menos el escaneo (que tiene su propia página)
 const SLUGS = new Set(SLUGS_GENERADORES)
@@ -155,7 +156,7 @@ function AcercaDe({ h }: { h: HerramientaDiseno }) {
   )
 }
 
-export default async function HerramientaDiseno({ params }: Props) {
+export default async function HerramientaDiseno({ params, searchParams }: Props) {
   const { herramienta, locale } = await params
   if (herramienta === ESCANEAR) {
     // Ronda 9 (Irene): Imagen a 3D salía directo con «Iniciar sesión / Crear
@@ -165,6 +166,18 @@ export default async function HerramientaDiseno({ params }: Props) {
     // ejemplos reales, precio y preguntas (LandingImagen3D, fondo blanco).
     const conSesion = await retrieveCustomer().catch(() => null)
     const hi = buscarHerramientaDiseno(herramienta)
+    // Un modelo del cliente se abre aquí mismo, dentro del estudio (antes mandaba a
+    // /user/escaneos/<id>, otra parte del sitio; Vlado, 16 dic 2026)
+    const modelo = (await searchParams)?.modelo
+    if (conSesion && modelo && /^esc3d_[A-Za-z0-9]+$/.test(modelo)) {
+      return (
+        <div className="flex-1 bg-white px-4 pb-10 lg:px-8">
+          <div className="mx-auto max-w-[1100px]">
+            <DetalleEscaneo id={modelo} volver={{ href: `/disenar/${herramienta}`, texto: "← Imagen a 3D" }} />
+          </div>
+        </div>
+      )
+    }
     return (
       <>
         {hi && <JsonLd datos={datosHerramienta(hi)} />}
