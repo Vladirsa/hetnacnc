@@ -554,8 +554,12 @@ export const calcRouter = (e: Entrada): Resultado => {
       bp.filas.push({ etiqueta: "Retract (Rf)", valor: `${fmt(avance)} mm/min`, nota: "salida del corte: igual al corte" })
       bp.filas.push({ etiqueta: "Departure (Df)", valor: `${fmt(r10(avance * 1.3))} mm/min`, nota: "retiro en vacío: 30% más que el corte, sin pasar del tope de tu controladora" })
       bp.filas.push({ etiqueta: "Transfer (Tf)", valor: "Use Rapid" })
-      bp.filas.push({ etiqueta: "Cut Levels → profundidad por nivel", valor: `${fmt(profCam, 2)} mm` })
-      bp.filas.push({ etiqueta: "Cut Parameters → Stepover", valor: `${fmt(ae, 2)} mm`, nota: pct })
+      // Nombres de las pestañas Tool, Cut Levels, Cut Parameters y Engage/Retract de RhinoCAM
+      bp.filas.push({ etiqueta: "Tool → Tool Dia.", valor: `${fmt(D, 2)} mm` })
+      bp.filas.push({ etiqueta: "Tool → Number of Flutes", valor: `${Z}` })
+      bp.filas.push({ etiqueta: "Cut Levels → Stepdown Control (dZ) → Distance", valor: `${fmt(profCam, 2)} mm`, nota: `o «% Tool Diameter»: ${fmt((profCam / D) * 100)}`, destacado: true })
+      bp.filas.push({ etiqueta: "Cut Parameters → Stepover Distance → % Tool Dia.", valor: `${fmt((ae / D) * 100)}`, nota: `o «Distance»: ${fmt(ae, 2)} mm` })
+      bp.filas.push({ etiqueta: "Engage/Retract → Ramp → Path → Angle (A)", valor: `${anguloRampa}°`, nota: "entrada en rampa: cuida la punta de la fresa" })
       R.supuestos.push("Approach, Engage, Retract y Departure de RhinoCAM van como proporción del avance de corte (65%, 65%, 100% y 130%): práctica de taller, no dato de fabricante.")
     }
     R.datos = { ...R.datos, programa: prog, unidades_cam: enSeg ? "mm_s" : "mm_min" }
