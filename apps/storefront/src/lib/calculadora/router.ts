@@ -5,6 +5,7 @@
 // de viruta en desbaste adaptativo, deflexión de la fresa (viga en voladizo) y
 // altura de cresta para punta bola.
 
+import { tiempoRecorrido } from "./movimiento"
 import { type Calculadora, type Campo, type Entrada, type Preset, type Resultado, bloque, clamp, fmt, interp, minutos, nuevo, num, opciones, r, txt } from "./comun"
 
 // ---------- máquinas ----------
@@ -111,6 +112,8 @@ const CAMPOS: Campo[] = [
   { k: "angulo_v", etiqueta: "Ángulo de la fresa en V", tipo: "numero", unidad: "°", inicial: 90, min: 20, max: 150, seccion: "Fresa", si: { k: "tipo_fresa", v: "v" }, explica: "El ángulo de la punta: 60° para letra chica y detalle fino, 90° para letra grande y biseles. Viene en el empaque de la fresa." },
   { k: "ancho_v", etiqueta: "Ancho de línea que quieres", tipo: "numero", unidad: "mm", seccion: "Fresa", basico: true, si: { k: "tipo_fresa", v: "v" }, ayuda: "Vacío = la mitad del diámetro de la fresa.", explica: "El trazo más ancho de tu letra o dibujo. Con una fresa en V, entre más hondo bajas, más ancha queda la línea: la calculadora te dice a qué profundidad da ese ancho." },
   { k: "material_fresa", etiqueta: "Material de la fresa", tipo: "opcion", opciones: opciones(MATERIAL_FRESA), inicial: "carburo", seccion: "Fresa", explica: "Casi todas las fresas de router son de carburo (más duro, dura más). HSS es acero rápido: más barato y se desafila antes." },
+  { k: "tope_controladora", etiqueta: "Velocidad máxima en tu controladora", tipo: "numero", unidad: "mm/min", seccion: "Máquina", maquina: true, basico: true, ayuda: "Opcional. Con este dato te decimos cuánto margen tiene tu máquina.", explica: "El tope de velocidad que tiene configurado el programa que mueve tu máquina. Dónde verlo (no cambies nada, sólo copia el número del eje X): en Mach3, menú Config → Motor Tuning → «Velocity». En GRBL (Candle, UGS), escribe $$ y busca $110. En Mach4, Configure → Control → Motors → «Velocity». En NK105 o DSP de mando, Menú → Parámetros de máquina → velocidad máxima. En LinuxCNC es MAX_VELOCITY, en mm por segundo: multiplícalo por 60." },
+  { k: "aceleracion", etiqueta: "Aceleración en tu controladora", tipo: "numero", unidad: "mm/s²", seccion: "Máquina", maquina: true, basico: true, ayuda: "Opcional. Sirve para saber cuánto frena tu máquina en las esquinas.", explica: "Qué tan rápido arranca y frena la máquina. Dónde verlo: en Mach3, Config → Motor Tuning → «Acceleration». En GRBL, escribe $$ y busca $120. En Mach4, en la misma pantalla de Motors. Con poca aceleración las piezas chicas o muy caladas tardan más de lo calculado, porque la máquina casi nunca alcanza su avance." },
   { k: "voladizo", etiqueta: "Largo fuera del collet (voladizo)", tipo: "numero", unidad: "mm", inicial: 25, seccion: "Fresa", ayuda: "Para calcular cuánto se flexiona la fresa. Pon lo mínimo que te permita la pieza.", explica: "Cuánto sobresale la fresa de la boquilla (collet) que la aprieta. Entre más larga quede, más se dobla y vibra." },
   { k: "paso_pct", etiqueta: "Paso lateral (stepover)", tipo: "numero", unidad: "% del diámetro", seccion: "Corte", ayuda: "Vacío = el típico de la operación.", explica: "Cuánto se recorre la fresa de lado entre una pasada y la siguiente al vaciar o tallar. 40% en desbaste; 8–10% en acabado 3D para que quede liso." },
   { k: "longitud_corte", etiqueta: "Largo total de corte (para el tiempo)", tipo: "numero", unidad: "m", seccion: "Corte", explica: "Los metros que la fresa va a recorrer cortando (el perímetro de todas tus piezas). Tu programa de diseño o CAM te lo da. Sirve para estimar el tiempo." },
@@ -273,7 +276,12 @@ export const calcRouter = (e: Entrada): Resultado => {
   const P = num(e.potencia_kw) ?? mq.potencia_kw
   const rpmMax = num(e.rpm_max) ?? mq.rpm_max
   const rpmMin = num(e.rpm_min) ?? mq.rpm_min
-  const avMax = num(e.avance_max) ?? mq.avance_max
+  const tope = num(e.tope_controladora)
+  const acel = num(e.aceleracion)
+  const avPedido = num(e.avance_max) ?? mq.avance_max
+  // la controladora recorta cualquier avance mayor a su tope, sin avisar
+  const avMax = tope && tope > 0 ? Math.min(avPedido, tope) : avPedido
+  if (tope && tope > 0 && avPedido > tope) R.avisos.push(`Tu controladora tiene el tope en ${fmt(tope)} mm/min: aunque el programa pida ${fmt(avPedido)}, la máquina no pasará de ahí. Calculé con ${fmt(tope)}.`)
   const prof = num(e.espesor)
   const L = num(e.voladizo) ?? 25
   const rig = mq.rigidez
@@ -503,6 +511,29 @@ export const calcRouter = (e: Entrada): Resultado => {
   b2.filas.push({ etiqueta: "Par en el spindle", valor: `${fmt(par, 2)} N·m` })
   b2.filas.push({ etiqueta: "Fuerza de corte", valor: `${fmt(Ft)} N`, nota: "media tangencial" })
   b2.filas.push({ etiqueta: "Deflexión de la fresa", valor: `${fmt(defl, 3)} mm`, nota: `${fmt(L)} mm de voladizo, núcleo ≈ ${fmt(dCore, 1)} mm`, medidor: { valor: defl, escalaMin: 0, escalaMax: 0.08, okMin: 0, okMax: 0.05 } }) // ronda 11: hasta 0.05 mm es "aceptable" según el propio aviso
+
+  // --- perfil de la controladora (opcional): margen de avance y frenado en esquinas ---
+  if ((tope && tope > 0) || (acel && acel > 0)) {
+    const bc = bloque(R, "Tu controladora")
+    if (tope && tope > 0) {
+      const uso = (avance / tope) * 100
+      bc.filas.push({ etiqueta: "Tope de velocidad", valor: `${fmt(tope)} mm/min`, nota: `este corte va al ${fmt(uso)}% de ese tope` })
+      if (uso <= 60 && rpmBajadaPorAvance) R.consejos.push(`Tu controladora permite moverse hasta ${fmt(tope)} mm/min y este corte va a ${fmt(avance)}: hay margen para subir tu avance máximo de corte. Pruébalo de 500 en 500 mm/min con un cuadro de 300 mm: marca el punto de inicio, corre el cuadro y regresa a cero; si la fresa vuelve exacto a la marca, no perdió pasos. Repítelo cortando, y quédate 20% abajo de donde empiece a fallar: el tope de la controladora es para moverse en vacío, cortando el límite es menor.`)
+      R.datos = { ...R.datos, tope_controladora: tope, uso_tope_pct: r(uso) }
+    }
+    if (acel && acel > 0) {
+      const v = avance / 60
+      const dist = (v * v) / (2 * acel)
+      const cuadro = tiempoRecorrido({ longitud: 400, esquinas: 4, avance, aceleracion: acel })
+      const calada = tiempoRecorrido({ longitud: 400, esquinas: 20, avance, aceleracion: acel })
+      bc.filas.push({ etiqueta: "Distancia para alcanzar el avance", valor: `${fmt(dist, 1)} mm`, nota: `con ${fmt(acel)} mm/s² (${fmt(acel / 9810, 3)} g)` })
+      bc.filas.push({ etiqueta: "Velocidad real en un cuadro de 100 mm", valor: `${fmt(cuadro.efectiva)} mm/min`, nota: `${fmt((cuadro.efectiva / avance) * 100)}% del avance programado` })
+      bc.filas.push({ etiqueta: "Velocidad real en pieza calada", valor: `${fmt(calada.efectiva)} mm/min`, nota: "tramos de 20 mm entre esquinas" })
+      if (calada.efectiva < avance * 0.75) R.consejos.push(`En piezas caladas tu máquina sólo alcanza ${fmt((calada.efectiva / avance) * 100)}% del avance, porque frena en cada esquina: calcula el tiempo con ${fmt(calada.efectiva)} mm/min, no con ${fmt(avance)}.`)
+      if (acel < 200) R.consejos.push(`Aceleración baja (${fmt(acel)} mm/s²): la máquina tarda en tomar velocidad. Subirla acorta los trabajos con muchas curvas, pero hazlo poco a poco y con la prueba del cuadro: de más, los motores a pasos pierden pasos.`)
+      R.datos = { ...R.datos, aceleracion: acel, distancia_aceleracion_mm: r(dist, 1), velocidad_real_cuadro: r(cuadro.efectiva), velocidad_real_calada: r(calada.efectiva) }
+    }
+  }
 
   if (T.nombre.startsWith("Punta bola")) {
     const Rb = D / 2
