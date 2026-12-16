@@ -1,7 +1,7 @@
 process.env.BAJA_SECRET = "secreto-de-prueba-123"
 process.env.ALTA_TALLER_DESDE = "2026-11-02T00:00:00Z"
 
-import { cuentaDe, datosAlta, estadoDeCuenta, ligaVincular, puedeMandar, usuarioLigado, veSolicitudesDelPanel, vinculoValido } from "../cotizador-activar"
+import { cuentaDe, datosAlta, estadoDeCuenta, ligaVincular, mandarVincular, puedeMandar, usuarioLigado, veSolicitudesDelPanel, vinculoValido } from "../cotizador-activar"
 import { TERMINOS_VERSION } from "../requisitos-vendedor"
 
 const nuevo = "2026-12-10T00:00:00Z"
@@ -64,5 +64,17 @@ describe("activar el taller desde la app", () => {
     expect(puedeMandar("k", 1_000_000)).toBe(true)
     expect(puedeMandar("k", 1_000_000 + 60_000)).toBe(false)
     expect(puedeMandar("k", 1_000_000 + 11 * 60_000)).toBe(true)
+  })
+
+  it("liga al taller que ya existía: a su correo, sin repetirla seguido, nunca a uno suspendido", async () => {
+    const mandados: any[] = []
+    const enviar = async (d: any) => (mandados.push(d), { sent: true })
+    const t = { id: "sel_v", email: "dueno@x.mx", name: "Cortes", status: "open" }
+    expect((await mandarVincular(t, "u9", "", enviar, 24 * 3600_000)).sent).toBe(true)
+    expect(mandados[0].to).toBe("dueno@x.mx")
+    expect(mandados[0].html).toContain("/api/cotizador-solicitudes/vincular?")
+    expect((await mandarVincular(t, "u9", "", enviar)).sent).toBe(false) // el botón justo después
+    expect((await mandarVincular({ ...t, id: "sel_s", status: "suspended" }, "u9", "", enviar)).sent).toBe(false)
+    expect(mandados.length).toBe(1)
   })
 })

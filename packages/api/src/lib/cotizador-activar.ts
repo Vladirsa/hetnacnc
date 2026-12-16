@@ -8,7 +8,9 @@
 //      aceptados con una casilla): se crea su tienda con el correo de su sesión
 //      de la app (lib/cuenta-taller.ts, el mismo flujo de /talleres/unete), con
 //      una contraseña al azar que nadie ve. Para entrar después al panel usa
-//      "¿Olvidaste tu contraseña?" con su correo.
+//      "¿Olvidaste tu contraseña?" con su correo. Si ese correo ya es de una
+//      cuenta de compras de la tienda, no se toca: se le pide activarlo en
+//      /talleres/unete con la contraseña de esa cuenta.
 //   2. HETNA le manda "confirma tu correo" (el suscriptor de seller.created).
 //      Al confirmarlo se aprueba solo, como cualquier taller (lib/aprobar-taller.ts).
 //   3. Verifica una tarjeta (lo que pide el panel para cotizar) desde la app.
@@ -20,7 +22,9 @@
 //
 // Talleres que ya tenían cuenta en HETNA con ese correo: se les manda una liga
 // para "usar mi taller desde la app" (firmada con el id del usuario de la app);
-// hasta que la abran, la app sólo ve la vista pública.
+// hasta que la abran, la app sólo ve la vista pública. Se manda sola al abrir
+// las solicitudes en la app (una vez al día), así también le llega a quien
+// tiene una versión de la app sin el botón.
 //
 // Lo que se guarda en la tienda: metadata.cotizador_usuarios = [ids de usuario
 // de Supabase que pueden usarla desde la app].
@@ -177,10 +181,29 @@ export async function ligarUsuario(knex: any, sellerId: string, usuarioId: strin
 
 // Para no mandar diez correos si presiona "Activar" muchas veces
 const enviados = new Map<string, number>()
-export function puedeMandar(clave: string, ahora = Date.now()) {
-  if (ahora - (enviados.get(clave) || 0) < 10 * 60_000) return false
+export function puedeMandar(clave: string, ahora = Date.now(), esperaMs = 10 * 60_000) {
+  if (ahora - (enviados.get(clave) || 0) < esperaMs) return false
   enviados.set(clave, ahora)
   return true
+}
+
+/**
+ * Manda la liga "usar mi taller desde la app" al correo del taller que ya
+ * existía. `esperaMs`: lo mínimo entre un correo y otro para este taller y usuario.
+ */
+export async function mandarVincular(
+  seller: SellerApp,
+  usuarioId: string,
+  nombre: string,
+  enviar: (d: { to: string; subject: string; html: string }) => Promise<{ sent: boolean; reason?: string }>,
+  esperaMs = 10 * 60_000
+): Promise<{ sent: boolean; reason?: string }> {
+  if (!seller.email || seller.status === "suspended" || seller.status === "terminated") return { sent: false, reason: "sin correo o suspendido" }
+  // La clave no lleva la espera: el botón no repite el correo que mandó la lista hace un minuto
+  if (!puedeMandar(`vincular:${seller.id}:${usuarioId}`, Date.now(), esperaMs)) return { sent: false, reason: "ya se mandó hace poco" }
+  const liga = ligaVincular(seller.id, usuarioId, seller.email)
+  if (!liga) return { sent: false, reason: "falta el secreto para firmar la liga (BAJA_SECRET)" }
+  return enviar({ to: seller.email, subject: "Usa tu taller de HETNA desde la app del Cotizador", html: correoVincular(seller.name || nombre, liga) })
 }
 
 export function correoVincular(nombre: string, liga: string) {

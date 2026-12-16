@@ -10,9 +10,9 @@ import { createSellerAccountWorkflow } from "@mercurjs/core/workflows"
 import { MercurModules } from "@mercurjs/types"
 
 import { mandarConfirmacion } from "../../../../lib/alta-taller"
-import { correoVincular, cuentaDe, datosAlta, ligaVincular, puedeMandar, usuarioLigado } from "../../../../lib/cotizador-activar"
+import { cuentaDe, datosAlta, mandarVincular, usuarioLigado } from "../../../../lib/cotizador-activar"
 import { ErrorSuscripcion } from "../../../../lib/cotizador-suscripciones"
-import { sellerDeCorreos, tallerApp } from "../../../../lib/cotizador-solicitudes"
+import { LIGA_ALTA_TALLER, sellerDeCorreos, tallerApp } from "../../../../lib/cotizador-solicitudes"
 import { crearCuentaTaller } from "../../../../lib/cuenta-taller"
 import { ipCliente } from "../../../../lib/ip-cliente"
 import { TERMINOS_VERSION, aceptarTerminos, estadoRequisitos } from "../../../../lib/requisitos-vendedor"
@@ -45,31 +45,26 @@ export const POST = (req: MedusaRequest, res: MedusaResponse) =>
         {
           ...datosAlta(negocio, correo),
           password: randomBytes(24).toString("base64url"),
-          confiarCorreo: true,
           origen: "cotizador_app",
           metadata: { cotizador_usuarios: [usuarioId], cotizador_negocio: negocio.id },
         }
       )
       logger.info(`[cotizador-activar] ${correo}: ${r.estado}`)
+      // Su correo ya es de una cuenta de compras: no se le pega un taller sin su contraseña
+      if (r.estado === "clave_distinta") {
+        throw new ErrorSuscripcion(
+          `Tu correo ya tiene cuenta de compras en HETNA. Activa tu taller en ${LIGA_ALTA_TALLER} con la contraseña de esa cuenta y vuelve aquí.`,
+          409
+        )
+      }
       seller = await sellerDeCorreos(knex, [correo])
       // Su acceso ya es de otro taller (con otro correo): eso lo revisa HETNA
       if (!seller && r.estado === "existente") throw new ErrorSuscripcion("Tu correo ya entra al panel de otro taller de HETNA. Escríbenos por WhatsApp para revisarlo.", 409)
       if (!seller) throw new Error(`no quedó la tienda (${r.estado})`)
     } else if (!usuarioLigado(seller, usuarioId)) {
       // Ya tenía taller: el dueño del correo decide con la liga
-      if (seller.status !== "suspended" && seller.status !== "terminated" && puedeMandar(`vincular:${seller.id}:${usuarioId}`)) {
-        const liga = ligaVincular(seller.id, usuarioId, String(seller.email || correo))
-        if (liga) {
-          const r = await sendEmail({
-            to: String(seller.email || correo),
-            subject: "Usa tu taller de HETNA desde la app del Cotizador",
-            html: correoVincular(seller.name || negocio.nombre || "", liga),
-          })
-          if (!r.sent) logger.warn(`[cotizador-activar] no se mandó la liga a ${correo}: ${r.reason}`)
-        } else {
-          logger.error("[cotizador-activar] sin secreto para firmar la liga de vincular (BAJA_SECRET)")
-        }
-      }
+      const r = await mandarVincular(seller, usuarioId, negocio.nombre || "", sendEmail as any)
+      if (!r.sent) logger.warn(`[cotizador-activar] liga para usar ${correo} desde la app: ${r.reason}`)
       return { cuenta: cuentaDe(seller, usuarioId, correo) }
     }
 

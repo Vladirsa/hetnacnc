@@ -104,19 +104,16 @@ describe("cuenta del taller desde /talleres/unete", () => {
 })
 
 describe("cuenta del taller desde la app del Cotizador", () => {
-  it("correo ya confirmado por quien lo pide: cliente de la tienda queda como taller sin pedir su contraseña", async () => {
+  it("cliente de la tienda: con la contraseña al azar no se le pega un taller", async () => {
     const { d, llamadas } = deps({ identidad: { id: "auth_cli", app_metadata: { customer_id: "cus_1" } }, login: false })
-    const r = await crearCuentaTaller(d as any, { ...base, confiarCorreo: true, origen: "cotizador_app", metadata: { cotizador_usuarios: ["u1"] } })
-    expect(r).toEqual({ estado: "creada", seller_id: "sel_nuevo" })
-    expect(llamadas.authenticate.length).toBe(0)
-    expect(llamadas.crear[0].auth_identity_id).toBe("auth_cli")
-    expect(llamadas.crear[0].seller.metadata).toMatchObject({ registro_desde: "cotizador_app", cotizador_usuarios: ["u1"] })
+    expect(await crearCuentaTaller(d as any, { ...base, origen: "cotizador_app" })).toEqual({ estado: "clave_distinta" })
+    expect(llamadas.crear.length).toBe(0)
   })
 
-  it("acceso ya ligado a un taller: tampoco lo toca aunque se confíe en el correo", async () => {
-    const { d, llamadas } = deps({ identidad: { id: "auth_1", app_metadata: { member_id: "mem_1" } } })
-    expect(await crearCuentaTaller(d as any, { ...base, confiarCorreo: true })).toEqual({ estado: "existente" })
-    expect(llamadas.crear.length).toBe(0)
+  it("de dónde vino y el usuario de la app quedan en la tienda", async () => {
+    const { d, llamadas } = deps()
+    await crearCuentaTaller(d as any, { ...base, origen: "cotizador_app", metadata: { cotizador_usuarios: ["u1"] } })
+    expect(llamadas.crear[0].seller.metadata).toMatchObject({ registro_desde: "cotizador_app", cotizador_usuarios: ["u1"] })
   })
 
   it("metadata extra no cambia de dónde vino si no se dice", async () => {
