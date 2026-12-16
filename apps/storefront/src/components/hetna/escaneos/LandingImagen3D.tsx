@@ -4,7 +4,9 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 import { CREDITOS_MODELO_IA, MODELOS_IA_GRATIS_MES, PRECIO_CREDITO_MXN, precioCreditosTexto } from "@/lib/hetna/precio-credito"
 
 import { ComparadorFoto3D } from "./ComparadorFoto3D"
-import { FAQ_IMAGEN_3D, muestras } from "./PromoImagen3D"
+import { FAQ_IMAGEN_3D } from "./PromoImagen3D"
+import { VisorMuestras3D } from "./VisorMuestras3D"
+import { muestras } from "@/lib/escaneos/muestras"
 
 // Página de venta de "Imagen a 3D con IA" (dic 2026, opción A elegida por Vlado,
 // fondo blanco). Arriba lo que hace con un antes y después REAL, luego la
@@ -31,6 +33,15 @@ const USOS = [
   { ico: "🏛️", t: "Maquetas y exhibición", d: "Piezas para aparadores, maquetas y presentaciones con clientes." },
 ]
 
+// Lo que la herramienta ya deja elegir (EstudioModeloIA): como Hunyuan 3D, que
+// enseña cada modelo con color y como "modelo blanco".
+const MODOS = [
+  { ico: "🎨", t: "Con color y textura", d: "Toma los colores de tu foto. Para mostrar y vender: tienda, redes, catálogo.", extra: "GLB" },
+  { ico: "⚪", t: "Solo forma (modelo blanco)", d: "Sin color, sólo la geometría: ideal para imprimir en 3D o maquinar en router.", extra: "STL" },
+  { ico: "🔍", t: "Nivel de detalle", d: "Ligero (150 mil caras), Normal (400 mil) o Alto (1 millón) según tu pieza.", extra: "3 niveles" },
+  { ico: "📸", t: "Una o varias fotos", d: "Con fotos de frente, lados y atrás la IA reconstruye mejor lo que no se ve.", extra: "Hasta 4 vistas" },
+]
+
 const SI = ["Un solo objeto, completo y centrado", "Fondo liso de otro color (pared, cartulina)", "Buena luz; mejor de tres cuartos que de frente"]
 const NO = ["Varios objetos o fondo con cosas", "Contraluz, sombras fuertes o foto borrosa", "Vidrio, espejos y cosas muy brillantes"]
 
@@ -52,6 +63,8 @@ function Encabezado({ chip, h2, p }: { chip: string; h2: string; p?: string }) {
 export async function LandingImagen3D({ herramienta, conSesion }: { herramienta: React.ReactNode; conSesion: boolean }) {
   const lista = await muestras()
   const principal = lista[0]
+  // las que traen GLB se pueden girar en el visor
+  const con3d = lista.filter((m) => m.glb).slice(0, 8)
 
   return (
     <div className="bg-white text-[#1B1B18]" data-testid="landing-imagen-3d">
@@ -123,9 +136,32 @@ export async function LandingImagen3D({ herramienta, conSesion }: { herramienta:
         </div>
       </section>
 
+      <section className="border-t border-[#ECEAE4] bg-[#F7F8FA] px-4 py-14 lg:px-8 lg:py-20">
+        <div className="mx-auto max-w-[1200px]">
+          <Encabezado chip="Tú decides" h2="Elige cómo lo quieres" p="Las mismas opciones que usan las plataformas profesionales de 3D con IA, en español y desde tu navegador." />
+          <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-4">
+            {MODOS.map((x) => (
+              <li key={x.t} className="rounded-[20px] border border-[#ECEAE4] bg-white p-6">
+                <div className="flex items-center justify-between">
+                  <span className="text-[30px]" aria-hidden="true">{x.ico}</span>
+                  <span className="rounded-full bg-[#142033] px-2.5 py-1 text-[11.5px] font-bold text-white"><TS>{x.extra}</TS></span>
+                </div>
+                <h3 className="m-0 mt-3 text-[18px] font-bold text-[#142033]"><TS>{x.t}</TS></h3>
+                <p className="m-0 mt-1.5 text-[14.5px] leading-relaxed text-[#5C5B55]"><TS>{x.d}</TS></p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
       <section id="ejemplos" className="scroll-mt-16 border-t border-[#ECEAE4] px-4 py-14 lg:px-8 lg:py-20">
         <div className="mx-auto max-w-[1200px]">
-          <Encabezado chip="Ejemplos reales" h2="Lo que entra y lo que sale" p="Fotos de entrada y el modelo que entregó la herramienta." />
+          <Encabezado chip="Ejemplos reales" h2="Lo que entra y lo que sale" p="Fotos de entrada y el modelo que entregó la herramienta. Gíralo y cámbialo entre color, forma y malla." />
+          {con3d.length > 0 && (
+            <div className="mb-10">
+              <VisorMuestras3D muestras={con3d.map(({ id, titulo, foto, modelo, tipo }) => ({ id, titulo, foto, modelo, tipo }))} />
+            </div>
+          )}
           {lista.length > 0 ? (
             <ul className="m-0 grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-3">
               {lista.map((m) => (
