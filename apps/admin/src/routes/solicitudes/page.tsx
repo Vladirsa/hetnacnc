@@ -386,6 +386,150 @@ function Tarjeta({ s, alCambiar }: { s: Solicitud; alCambiar: () => void }) {
   )
 }
 
+// Pedido levantado por HETNA (dic 2026): el cliente escribió por WhatsApp,
+// llamó o llegó en persona. Sale directo a los talleres (sin revisión) y el
+// cliente recibe su folio y su liga por correo y/o WhatsApp.
+const SERVICIOS = ["", "Corte CNC", "Corte láser", "Corte plasma", "Grabado", "Fresado de madera", "Fresado de metal", "Maquinado", "Impresión 3D", "Diseño CAD/CAM"]
+const ESTADOS_MX = [
+  "Aguascalientes", "Baja California", "Baja California Sur", "Campeche", "Chiapas", "Chihuahua",
+  "Ciudad de México", "Coahuila", "Colima", "Durango", "Estado de México", "Guanajuato", "Guerrero",
+  "Hidalgo", "Jalisco", "Michoacán", "Morelos", "Nayarit", "Nuevo León", "Oaxaca", "Puebla", "Querétaro",
+  "Quintana Roo", "San Luis Potosí", "Sinaloa", "Sonora", "Tabasco", "Tamaulipas", "Tlaxcala", "Veracruz",
+  "Yucatán", "Zacatecas",
+]
+const VACIA = {
+  nombre: "", whatsapp: "", email: "", estado_mx: "", ciudad: "", servicio: "", material: "", medidas: "", cantidad: "", fecha: "", descripcion: "",
+  tipo: "fabricacion", avisar_whatsapp: true, avisar_correo: true,
+}
+type Creada = { folio: string; liga: string; avisados: number; correo: boolean; whatsapp: boolean; whatsapp_numero: string }
+const campo: CSSProperties = {
+  width: "100%", height: 38, borderRadius: 8, border: `1px solid ${C.borde}`, padding: "0 10px", fontSize: 14,
+  background: C.fondo, color: C.texto, boxSizing: "border-box",
+}
+const etiqueta: CSSProperties = { display: "grid", gap: 4, fontSize: 13, fontWeight: 600 }
+
+function NuevaSolicitud({ alCrear }: { alCrear: () => void }) {
+  const [abierta, setAbierta] = useState(false)
+  const [d, setD] = useState({ ...VACIA })
+  const [ocupado, setOcupado] = useState(false)
+  const [error, setError] = useState("")
+  const [creada, setCreada] = useState<Creada | null>(null)
+  const [copiada, setCopiada] = useState(false)
+  const pon = (k: keyof typeof VACIA) => (e: { target: { value: string } }) => setD((x) => ({ ...x, [k]: e.target.value }))
+
+  const guardar = async (e: { preventDefault: () => void }) => {
+    e.preventDefault()
+    setOcupado(true)
+    setError("")
+    try {
+      const r = await api<Creada>("", d)
+      setCreada(r)
+      setD({ ...VACIA })
+      alCrear()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  if (!abierta)
+    return (
+      <button type="button" data-testid="nueva-solicitud" onClick={() => { setAbierta(true); setCreada(null) }}
+        style={{ ...boton("primario"), padding: "10px 16px", fontSize: 14, marginBottom: 14, background: C.naranja }}>
+        + Nueva solicitud de un cliente
+      </button>
+    )
+
+  if (creada) {
+    const texto = `Hola, ya registramos su pedido con el folio ${creada.folio}. Los talleres le van a mandar sus propuestas aquí, donde también puede contestar sus preguntas, elegir y pagar protegido: ${creada.liga}`
+    return (
+      <div style={{ ...caja, borderColor: C.verde }} data-testid="solicitud-creada">
+        <p style={{ margin: 0, fontSize: 16, fontWeight: 800, color: C.verde }}>✓ Solicitud {creada.folio} registrada</p>
+        <p style={{ margin: "6px 0 10px", fontSize: 13, color: C.texto }}>
+          Ya salió a {creada.avisados} {creada.avisados === 1 ? "taller" : "talleres"}.
+          {" "}{creada.correo ? "Le mandamos su liga por correo." : "Sin correo."}
+          {" "}{creada.whatsapp ? "Le mandamos su liga por WhatsApp." : ""}
+        </p>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <code style={{ background: C.suave, borderRadius: 8, padding: "6px 10px", fontSize: 12, wordBreak: "break-all" }}>{creada.liga}</code>
+          <button type="button" style={boton("normal")} onClick={() => { void navigator.clipboard?.writeText(creada.liga); setCopiada(true) }}>
+            {copiada ? "Copiada ✓" : "Copiar liga"}
+          </button>
+          {creada.whatsapp_numero && !creada.whatsapp && (
+            <a href={`https://wa.me/${creada.whatsapp_numero}?text=${encodeURIComponent(texto)}`} target="_blank" rel="noreferrer"
+              style={{ ...boton("primario"), textDecoration: "none" }}>
+              Mandarle la liga desde mi WhatsApp
+            </a>
+          )}
+          <button type="button" style={boton("normal")} onClick={() => { setCreada(null); setCopiada(false) }}>Capturar otra</button>
+          <button type="button" style={boton("normal")} onClick={() => setAbierta(false)}>Cerrar</button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <form onSubmit={guardar} style={caja} data-testid="form-nueva-solicitud">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
+        <p style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>Nueva solicitud de un cliente</p>
+        <button type="button" style={boton("normal")} onClick={() => setAbierta(false)}>Cancelar</button>
+      </div>
+      <p style={{ margin: "4px 0 12px", fontSize: 13, color: C.tenue }}>
+        Para quien te escribió por WhatsApp, te llamó o llegó en persona. Sale directo a los talleres (sin revisión); ellos cotizan
+        y le preguntan dentro de HETNA, y el cliente elige y paga desde su liga.
+      </p>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 10 }}>
+        <label style={etiqueta}>Nombre del cliente *<input style={campo} value={d.nombre} onChange={pon("nombre")} data-testid="ns-nombre" /></label>
+        <label style={etiqueta}>WhatsApp (10 dígitos)<input style={campo} inputMode="tel" value={d.whatsapp} onChange={pon("whatsapp")} data-testid="ns-whatsapp" /></label>
+        <label style={etiqueta}>Correo<input style={campo} type="email" value={d.email} onChange={pon("email")} data-testid="ns-email" /></label>
+        <label style={etiqueta}>Estado
+          <select style={campo} value={d.estado_mx} onChange={pon("estado_mx")} data-testid="ns-estado">
+            <option value="">—</option>
+            {ESTADOS_MX.map((e) => <option key={e} value={e}>{e}</option>)}
+          </select>
+        </label>
+        <label style={etiqueta}>Ciudad o municipio<input style={campo} value={d.ciudad} onChange={pon("ciudad")} data-testid="ns-ciudad" /></label>
+        <label style={etiqueta}>Tipo
+          <select style={campo} value={d.tipo} onChange={pon("tipo")}>
+            <option value="fabricacion">Fabricación (talleres)</option>
+            <option value="suministro">Material o insumos (proveedores)</option>
+          </select>
+        </label>
+        {d.tipo === "fabricacion" && (
+          <label style={etiqueta}>Proceso
+            <select style={campo} value={d.servicio} onChange={pon("servicio")} data-testid="ns-servicio">
+              {SERVICIOS.map((x) => <option key={x} value={x}>{x || "No sé / a todos los talleres"}</option>)}
+            </select>
+          </label>
+        )}
+        <label style={etiqueta}>Material<input style={campo} value={d.material} onChange={pon("material")} placeholder="MDF 6 mm, acero cal. 14…" /></label>
+        <label style={etiqueta}>Medidas<input style={campo} value={d.medidas} onChange={pon("medidas")} placeholder="60 × 120 cm" /></label>
+        <label style={etiqueta}>Cantidad<input style={campo} value={d.cantidad} onChange={pon("cantidad")} placeholder="2 piezas" /></label>
+        <label style={etiqueta}>Para cuándo<input style={campo} value={d.fecha} onChange={pon("fecha")} placeholder="Esta semana" /></label>
+      </div>
+      <label style={{ ...etiqueta, marginTop: 10 }}>Qué necesita *
+        <textarea style={{ ...area, minHeight: 90 }} value={d.descripcion} onChange={pon("descripcion")} data-testid="ns-descripcion"
+          placeholder="Pega aquí lo que te escribió por WhatsApp o describe el trabajo." />
+      </label>
+      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", margin: "10px 0", fontSize: 13 }}>
+        <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <input type="checkbox" checked={d.avisar_whatsapp} onChange={(e) => setD((x) => ({ ...x, avisar_whatsapp: e.target.checked }))} />
+          Mandarle su liga por WhatsApp (si dio su número)
+        </label>
+        <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <input type="checkbox" checked={d.avisar_correo} onChange={(e) => setD((x) => ({ ...x, avisar_correo: e.target.checked }))} />
+          Mandarle su liga por correo (si dio su correo)
+        </label>
+      </div>
+      {error && <p style={{ margin: "0 0 10px", color: C.rojo, fontSize: 13 }} data-testid="ns-error">{error}</p>}
+      <button type="submit" disabled={ocupado} style={{ ...boton("primario"), padding: "10px 16px", fontSize: 14, opacity: ocupado ? 0.6 : 1 }} data-testid="ns-guardar">
+        {ocupado ? "Registrando…" : "Registrar y mandar a talleres"}
+      </button>
+    </form>
+  )
+}
+
 export default function SolicitudesPage() {
   const [etapa, setEtapa] = useState("en_revision")
   const [lista, setLista] = useState<Solicitud[] | null>(null)
@@ -415,6 +559,7 @@ export default function SolicitudesPage() {
         Aprueba las nuevas antes de que lleguen a los talleres y sigue cada pedido hasta que se entrega.
         Las que nadie revise en 24 horas se aprueban solas (si le pediste información al cliente, 72 horas después de pedirla).
       </p>
+      <NuevaSolicitud alCrear={() => { setEtapa("enviada_talleres"); void cargar() }} />
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
         {ETAPAS.map((e) => (
           <button key={e.v} type="button" onClick={() => setEtapa(e.v)}
