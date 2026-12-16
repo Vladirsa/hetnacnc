@@ -70,6 +70,6 @@ export const PREGUNTAS_TALLER: PreguntaTaller[] = [
   },
   {
     p: "¿Qué pasa después de registrarme?",
-    r: "Te llega un correo con tu siguiente paso: crear tu cuenta en el panel y completar tu perfil. Luego verificamos tu taller con una identificación y fotos para darte la insignia de Taller verificado, que los clientes ven en tu perfil.",
+    r: "Tu cuenta del panel queda creada al momento: entras con tu correo y la contraseña que elegiste. Te llega un correo para confirmar tu correo y completas tu perfil cuando quieras. Luego verificamos tu taller con una identificación y fotos para darte la insignia de Taller verificado, que los clientes ven en tu perfil.",
   },
 ]
