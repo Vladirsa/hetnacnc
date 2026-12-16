@@ -44,9 +44,19 @@ export const MAT_PLASMA: Record<string, { nombre: string; vel: number; velGrueso
   aluminio: { nombre: "Aluminio", vel: 1.4, velGrueso: 1.15, esp: 1, nota: "Se corta más rápido que el acero; si vas lento deja mucha escoria. Altura exacta. Peligro: nunca cortes aluminio sobre una mesa de agua cerrada (hidrógeno)." },
   galvanizado: { nombre: "Lámina galvanizada", vel: 0.95, esp: 1, nota: "El zinc suelta humo tóxico: extracción obligatoria." },
 }
-export const FUENTES_PLASMA: Record<string, { nombre: string; vel: number; kerf: number; nota: string }> = {
+// Factor de velocidad de un inversor genérico contra la tabla de producción de una antorcha de marca,
+// según el espesor (mm). NO es dato de fabricante: sale de cortes reales sin rebaba.
+//   · taller HETNA (Tlaxcala, dic 2026), inversor chino de 125 A, boquilla de 1.1 mm:
+//       cal. 20 (0.9 mm) a 40 A → 3,500 mm/min;  cal. 12 (2.7 mm) a 50 A → 2,200 mm/min
+//   · velocidades con las que ya cotizaban talleres (tabla de Precio al instante, 40–60 A):
+//       3 mm → 2,500;  6 mm → 1,300;  10 mm → 800 mm/min  (0.45, 0.62 y 0.87 de la tabla de 45 A)
+// Pocos puntos y de pocas máquinas: se afina conforme lleguen más cortes medidos.
+export const FACTOR_TALLER: number[][] = [[3, 0.4], [6, 0.6], [10, 0.85]]
+export const factorTaller = (esp: number) => interp(FACTOR_TALLER, esp)
+
+export const FUENTES_PLASMA: Record<string, { nombre: string; vel: number; kerf: number; nota: string; taller?: boolean }> = {
   aire_calidad: { nombre: "Fuente de aire de marca (Hypertherm, Thermal Dynamics, Lincoln)", vel: 1, kerf: 1, nota: "Las velocidades de esta calculadora son las de producción de este tipo de antorcha." },
-  aire_economica: { nombre: "Fuente económica (CUT-60/80, LGK, Jasic, Lotos)", vel: 0.75, kerf: 1.2, nota: "Rinden 70–80% de la tabla: baja la velocidad y espera más bisel y escoria. Usa consumibles originales de la antorcha (P80, SG-55, A141)." },
+  aire_economica: { nombre: "Fuente económica / inversor genérico (CUT-60/80/120, LGK, Jasic, Lotos)", vel: 0.75, kerf: 1.2, taller: true, nota: "Velocidad de taller: en lámina delgada un inversor genérico corta limpio a menos de la mitad de la tabla de una antorcha de marca; en placa gruesa se le acerca. Usa consumibles originales de la antorcha (P80, SG-55, A141)." },
   alta_definicion: { nombre: "Alta definición (HPR, XPR, oxígeno)", vel: 1.2, kerf: 0.8, nota: "Corte casi sin bisel y canto apto para soldar; sigue la tabla de tu fuente." },
 }
 export const PRESETS_PLASMA: Preset[] = [45, 65, 85, 105, 125].map((a) => ({ id: `a${a}`, nombre: `${a} A`, valores: { amperaje: a } }))
@@ -90,14 +100,19 @@ export const calcPlasma = (e: Entrada): Resultado => {
   const maxCalidad = tabla[tabla.length - 1][0] * M.esp
   // el aluminio corre ~1.4× el acero en lámina de 6 mm pero sólo ~1.15× de 12 mm para arriba (tablas Hypertherm)
   const velM = M.velGrueso === undefined ? M.vel : M.vel + (M.velGrueso - M.vel) * clamp((esp - 6) / 6, 0, 1)
-  let v = interp(tabla, espEq, 1, true) * velM * F.vel
+  // fuente de marca: factor fijo. Inversor genérico: factor de taller, que depende del espesor
+  const fV = F.taller ? factorTaller(espEq) : F.vel
+  let v = interp(tabla, espEq, 1, true) * velM * fV
   if (espEq > tabla[tabla.length - 1][0]) {
     const u = tabla[tabla.length - 1]
-    v = u[1] * Math.pow(u[0] / espEq, 1.5) * velM * F.vel
+    v = u[1] * Math.pow(u[0] / espEq, 1.5) * velM * fV
   }
-  // amperaje de más para lámina muy delgada: escala la velocidad al mínimo útil
+  // velocidad de catálogo (antorcha de marca) del mismo corte: el techo
+  const vCatalogo = F.taller ? v / fV : 0
+  // amperaje de más para lámina muy delgada: escala la velocidad al mínimo útil. Un inversor
+  // genérico no gana velocidad por debajo de la tabla: ahí lo limita el arco, no el espesor.
   if (espEq < tabla[0][0]) {
-    v = tabla[0][1] * Math.min(2, tabla[0][0] / espEq) * velM * F.vel
+    v = tabla[0][1] * (F.taller ? 1 : Math.min(2, tabla[0][0] / espEq)) * velM * fV
     R.avisos.push(`${fmt(esp, 1)} mm es delgado para ${clave} A: va a derretir la orilla. Baja el amperaje (30–45 A con boquilla fina) o sube la velocidad al máximo de tu máquina.`)
     R.confianza -= 15
   }
@@ -107,7 +122,9 @@ export const calcPlasma = (e: Entrada): Resultado => {
   const perforacion = (clave === "65" || clave === "85") && esp >= 12 ? 4.5 : aj.perforacion
 
   const b = bloque(R, "Corte")
-  b.filas.push({ etiqueta: "Velocidad de corte", valor: `${fmt(v)} mm/min`, nota: "ajusta ±15% según la escoria", destacado: true })
+  b.filas.push({ etiqueta: "Velocidad de corte", valor: `${fmt(v)} mm/min`, nota: F.taller ? "velocidad de taller, para empezar; ajusta ±15% según la escoria" : "ajusta ±15% según la escoria", destacado: true })
+  if (F.taller && vCatalogo > v && espEq >= tabla[0][0]) b.filas.push({ etiqueta: "Máximo de catálogo", valor: `${fmt(vCatalogo)} mm/min`, nota: "antorcha de marca con consumibles nuevos: es el techo, no la meta" })
+  if (F.taller) { R.supuestos.push("La velocidad para inversor genérico sale de cortes reales de taller (pocos puntos), no de una tabla de fabricante."); R.confianza -= 10 }
   b.filas.push({ etiqueta: "Altura de corte", valor: `${fmt(aj.corte, 1)} mm`, destacado: true })
   b.filas.push({ etiqueta: "Altura de perforación", valor: `${fmt(perforacion, 1)} mm`, nota: "2 a 3 veces la de corte" })
   b.filas.push({ etiqueta: "Retardo de perforación", valor: `${fmt(retardo, 1)} s` })
