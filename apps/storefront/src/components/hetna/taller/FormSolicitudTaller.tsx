@@ -35,6 +35,7 @@ import { leerOrigen } from "@/lib/hetna/origen-visita"
 import { haySesionCliente } from "@/lib/data/customer"
 import { buscarCP } from "@/lib/envios/cotizar"
 import { ligaWhatsApp } from "@/lib/hetna/empresa"
+import { PrecioFirmeDeArchivo } from "@/components/hetna/cotizador/PrecioFirmeDeArchivo"
 import { tomarArchivoGrandeParaFabricar, tomarArchivoParaFabricar, tomarArchivosParaFabricar } from "@/lib/generador/aCotizador"
 import { type MedidaPieza, leerCantidad, medirArchivo } from "@/lib/hetna/estimado"
 import { subirArchivo } from "@/lib/subir-archivo"
@@ -325,6 +326,8 @@ export default function FormSolicitudTaller({
     const cantidad = leerCantidad(cantidadTexto ?? cantidadRef.current?.value ?? "1")
     window.dispatchEvent(new CustomEvent("hetna:pieza", { detail: { medida: medida.current, cantidad } }))
   }
+  // el archivo que llegó de una herramienta: con él se buscan precios firmes (pagar ya)
+  const [archivoHerramienta, setArchivoHerramienta] = useState<File | null>(null)
   const medir = (f: File) =>
     medirArchivo(f).then((m) => {
       medida.current = m
@@ -372,6 +375,7 @@ export default function FormSolicitudTaller({
       archivoPrellenado.current = true
       elegirArchivos([guardado])
       medir(guardado)
+      setArchivoHerramienta(guardado)
       return
     }
     // Los grandes (STL de litofanías y relieves) y los proyectos con varios
@@ -382,13 +386,17 @@ export default function FormSolicitudTaller({
         if (varios.length) {
           elegirArchivos(varios)
           const medible = varios.find((f) => /\.(dxf|svg|stl|obj)$/i.test(f.name))
-          if (varios.length === 1 && medible) medir(medible)
+          if (varios.length === 1 && medible) {
+            medir(medible)
+            setArchivoHerramienta(medible)
+          }
           return
         }
         const g = await tomarArchivoGrandeParaFabricar()
         if (!g) return
         elegirArchivos([g])
         medir(g)
+        setArchivoHerramienta(g)
       })
       return
     }
@@ -639,6 +647,9 @@ export default function FormSolicitudTaller({
     }`
 
   return (
+    <>
+    {/* Precio firme: si un taller ya tiene precio para este archivo, se paga en ese momento */}
+    <PrecioFirmeDeArchivo archivo={archivoHerramienta} proceso={prellenado?.proceso} cantidad={Number(cantidadTexto) || 1} />
     <form {...validacionEnEspanol} ref={formRef} onSubmit={enviar} className="grid min-w-0 gap-7 rounded-2xl border border-[#E7E4DC] bg-white p-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:p-7 lg:pb-7">
       {nombreTaller && (
         <p className="rounded-xl bg-[#FFFFFF] px-4 py-3 text-sm text-[#40403A]">
@@ -1220,5 +1231,6 @@ export default function FormSolicitudTaller({
       </div>
       {estado === "error" && <p className="text-sm text-[#B3261E]"><T>{mensaje}</T></p>}
     </form>
+    </>
   )
 }

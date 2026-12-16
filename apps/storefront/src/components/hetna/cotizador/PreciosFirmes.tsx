@@ -29,6 +29,7 @@ export function PreciosFirmes({
   alSubir,
   email: emailInicial,
   nombre: nombreInicial,
+  silencioso = false,
 }: {
   servicio: ServicioPF
   medidas: MedidasPF
@@ -38,6 +39,8 @@ export function PreciosFirmes({
   alSubir: (s: { clave: string; nombre: string; tamano: number }) => void
   email?: string
   nombre?: string
+  /** sin la línea «Buscando…» (donde puede no haber ningún taller con precio firme) */
+  silencioso?: boolean
 }) {
   const [estado, setEstado] = useState("")
   const [ofertas, setOfertas] = useState<PrecioFirme[] | null>(null)
@@ -67,7 +70,7 @@ export function PreciosFirmes({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clave])
 
-  if (ofertas === null) return <p className="mt-4 text-sm text-[#6B675C]"><T>Buscando precios firmes de talleres…</T></p>
+  if (ofertas === null) return silencioso ? null : <p className="mt-4 text-sm text-[#6B675C]"><T>Buscando precios firmes de talleres…</T></p>
   if (!ofertas.length) return null
 
   const pagar = async () => {
