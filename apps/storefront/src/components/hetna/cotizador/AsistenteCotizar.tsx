@@ -128,6 +128,7 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
   const [lectura, setLectura] = useState<LecturaFoto | null>(null)
   const [leyendoFoto, setLeyendoFoto] = useState(false)
   const [lecturaUsada, setLecturaUsada] = useState(false)
+  const vueltaFoto = useRef(0)
   const [archivo, setArchivo] = useState<File | null>(null)
   const [geo, setGeo] = useState<GeoCad | null>(null)
   const [leyendo, setLeyendo] = useState(false)
@@ -427,7 +428,7 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
             {foto && (
               <p className="flex items-center justify-between gap-3 rounded-[14px] bg-[#EEF7F0] px-4 py-3 text-[16px] text-[#17633A]">
                 <span className="min-w-0 truncate">✓ {foto.name}</span>
-                <button type="button" onClick={() => { setFoto(null); setLectura(null) }} className="min-h-[44px] shrink-0 font-semibold underline"><T>Quitar</T></button>
+                <button type="button" onClick={() => { vueltaFoto.current++; setFoto(null); setLectura(null); setLeyendoFoto(false) }} className="min-h-[44px] shrink-0 font-semibold underline"><T>Quitar</T></button>
               </p>
             )}
             {leyendoFoto && <p className="text-[15px] text-[#5E5A50]" data-testid="foto-leyendo"><T>Estamos viendo tu foto…</T></p>}
@@ -644,6 +645,7 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
 
   /** La IA ve la foto o el boceto y propone lo que lee; el cliente decide si lo agrega. */
   async function leerFoto(f: File) {
+    const vuelta = ++vueltaFoto.current
     setLectura(null)
     setLecturaUsada(false)
     if (!/^image\//.test(f.type) && !/\.(jpe?g|png|webp)$/i.test(f.name)) return
@@ -651,11 +653,11 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
     try {
       const { base64, medio } = await reducir(f)
       const lr = await leerFotoSolicitud({ imagen: base64, medio, texto: r.idea })
-      if (lr.ok) setLectura(lr.lectura)
+      if (lr.ok && vuelta === vueltaFoto.current) setLectura(lr.lectura)
     } catch {
       // Sin lectura: la foto va igual al taller.
     } finally {
-      setLeyendoFoto(false)
+      if (vuelta === vueltaFoto.current) setLeyendoFoto(false)
     }
   }
 
