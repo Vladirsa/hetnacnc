@@ -42,3 +42,12 @@ test("con archivo medido no se pregunta el tamaño y se dice de dónde salieron 
   // sin medidas válidas sí se pregunta
   assert.ok(preguntas({ ...x, ancho: "" }).includes("tamano"))
 })
+
+test("si entró por la página de plasma, el metal delgado se queda en plasma (no láser); madera no", () => {
+  const x = r({ que: "celosia", lugar: "afuera", material: "acero", grosor: "c14", servicioPagina: "Corte plasma" })
+  assert.equal(procesoDe(x).maquina, "Plasma CNC")
+  assert.equal(procesoDe(x).servicio, "Corte plasma")
+  assert.equal(procesoDe({ ...x, servicioPagina: undefined }).maquina, "Láser de fibra")
+  assert.notEqual(procesoDe({ ...x, material: "mdf", grosor: "6" }).maquina, "Plasma CNC")
+  assert.ok(procesoDe({ ...x, que: "grabado" }).maquina.startsWith("Láser"))
+})
