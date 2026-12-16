@@ -36,6 +36,10 @@ export type DatosCuenta = {
   tipo_cuenta?: string
   /** Lo que vende un proveedor (Materiales, Herramientas…) */
   vende?: string[]
+  /** De dónde se creó (metadata.registro_desde). Por omisión "talleres_unete". */
+  origen?: string
+  /** Más datos para metadata de la tienda (p. ej. el usuario del Cotizador que la pidió) */
+  metadata?: Record<string, unknown>
 }
 
 export const TIPOS_CUENTA = ["taller", "proveedor", "ambos"] as const
@@ -113,7 +117,8 @@ export async function crearCuentaTaller(deps: Deps, d: DatosCuenta): Promise<Res
         metadata: {
           ...(Object.keys(perfil).length ? { perfil } : {}),
           ...(d.whatsapp ? { whatsapp: d.whatsapp } : {}),
-          registro_desde: "talleres_unete",
+          ...(d.metadata || {}),
+          registro_desde: d.origen || "talleres_unete",
         },
       },
     })

@@ -53,7 +53,7 @@ export async function tallerDesdeToken(token: string | undefined) {
   if (!filas[0]) throw new ErrorSuscripcion("Tu cuenta no tiene taller.", 403)
   const n = await supa<any[]>(`/rest/v1/negocios?id=eq.${filas[0].negocio_id}&select=id,nombre,telefono,correo&limit=1`)
   if (!n[0]) throw new ErrorSuscripcion("No encontramos tu taller.", 404)
-  return { negocio: n[0] as { id: string; nombre: string | null; telefono: string | null; correo?: string | null }, correo: user.email || "" }
+  return { negocio: n[0] as { id: string; nombre: string | null; telefono: string | null; correo?: string | null }, correo: user.email || "", usuarioId: user.id }
 }
 
 export type ArchivoSubido = { originalname: string; mimetype: string; size: number; buffer: Buffer }
