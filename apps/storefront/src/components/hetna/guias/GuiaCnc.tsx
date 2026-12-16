@@ -7,10 +7,11 @@ import { ImagenSegura as Image } from "@/components/hetna/ImagenSegura"
 import { JsonLd } from "@/components/hetna/JsonLd"
 import { TarjetaTrabajo } from "@/components/hetna/trabajos/TarjetaTrabajo"
 import { CalculadoraLead } from "@/components/hetna/cotizar/CalculadoraLead"
+import { ComoFunciona, PagasProtegido } from "@/components/hetna/cotizar/HeroCotizador"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { listarTalleres, ubicacion, type Taller } from "@/lib/hetna/talleres"
 import { migas, servicioSchema } from "@/lib/hetna/schema"
-import { CIUDADES, GUIAS, enCiudad, h1EnCiudad, h1SinPais, type Ciudad, type Guia } from "@/lib/seo/guias"
+import { CIUDADES, GUIAS, enCiudad, h1EnCiudad, h1SinPais, seccionesJuntoACalculadora, tallerDeGuia, type Ciudad, type Guia } from "@/lib/seo/guias"
 import { trabajosAbiertos } from "@/lib/trabajos/datos"
 import { rutaEstado } from "@/lib/seo/estados"
 import { directorioDeGuia } from "@/lib/seo/directorio-guia"
@@ -23,7 +24,7 @@ export async function talleresDeGuia(g: Guia): Promise<Taller[]> {
   const mats = (g.materiales || []).map((m) => m.toLowerCase())
   const pesa = (t: Taller) =>
     Number(t.verificado) * 2 + Number(t.perfil.materiales.some((m) => mats.some((x) => m.toLowerCase().includes(x))))
-  return todos.filter((t) => t.perfil.servicios.some((s) => g.coincide.includes(s))).sort((a, b) => pesa(b) - pesa(a))
+  return todos.filter((t) => tallerDeGuia(g, t)).sort((a, b) => pesa(b) - pesa(a))
 }
 
 export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad }) {
@@ -35,6 +36,11 @@ export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad
   const locales = ciudad ? talleres.filter((t) => enCiudad(ciudad, t.perfil.estado, t.perfil.ciudad)) : []
   const mostrar = (ciudad ? [...locales, ...talleres.filter((t) => !locales.includes(t))] : talleres).slice(0, 6)
   const ruta = `/mx/cnc/${g.slug}${ciudad ? `/${ciudad.slug}` : ""}`
+  // Con calculadora, las primeras secciones van en la columna de junto, las que
+  // la dejan a la altura de la calculadora (sin hueco); las demás, abajo.
+  const nArriba = seccionesJuntoACalculadora(g)
+  const arriba = g.secciones.slice(0, nArriba)
+  const abajo = g.secciones.slice(nArriba)
   const h1 = ciudad ? h1EnCiudad(g, ciudad) : g.h1
 
   const faqs = ciudad
@@ -124,8 +130,11 @@ export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad
       </section>
 
       {g.calculadora && (
-        <section id="precio" className="mt-8 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)]">
-          <div>
+        <section id="precio" className="mt-8 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)]">
+          {/* En computadora la columna se estira a la altura de la calculadora: sin hueco en blanco */}
+          {/* En celular: texto, calculadora y luego las tarjetas (contents + order) */}
+          <div className="contents lg:flex lg:h-full lg:flex-col lg:gap-4" data-testid="guia-precio-izq">
+            <div>
             <h2 className="text-xl font-extrabold text-[#142033]">
               <TS>Precio al instante</TS><TS>{ciudad ? ` en ${ciudad.nombre}` : ""}</TS>
             </h2>
@@ -136,7 +145,27 @@ export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad
             <p className="mt-2 text-sm text-[#6B675C]">
               <TS>El estimado sirve para decidir; el precio final lo dan los talleres en sus propuestas</TS><TS>{ciudad ? `, incluido el envío a ${ciudad.nombre} si no recoges` : ""}</TS>.
             </p>
+            </div>
+            <div className="order-2 flex flex-col gap-4 lg:order-none lg:flex-1">
+            <ComoFunciona />
+            {arriba.map((x) => (
+              <div key={x.titulo} className="rounded-[18px] border border-[#E7E4DC] bg-[#F7F6F2] p-6">
+                <h2 className="m-0 text-[17px] font-bold text-[#142033]"><TS>{x.titulo}</TS></h2>
+                {x.parrafos?.map((t, i) => (
+                  <p key={i} className="m-0 mt-2 text-[14.5px] leading-relaxed text-[#40403A]"><TS>{t}</TS></p>
+                ))}
+                {x.lista && (
+                  <ul className="m-0 mt-2 grid list-disc gap-1.5 pl-5 text-[14.5px] leading-relaxed text-[#40403A]">
+                    {x.lista.map((t) => <li key={t}><TS>{t}</TS></li>)}
+                  </ul>
+                )}
+              </div>
+            ))}
+            <PagasProtegido />
+            </div>
           </div>
+          {/* Acompaña al bajar mientras se lee la columna de junto */}
+          <div className="order-1 lg:order-none lg:sticky lg:top-4 lg:self-start">
           <CalculadoraLead
             servicio={g.calculadora.servicio}
             tituloServicio={g.calculadora.titulo}
@@ -145,12 +174,13 @@ export async function GuiaCnc({ guia: g, ciudad }: { guia: Guia; ciudad?: Ciudad
             pideAlto={g.calculadora.pideAlto}
             servicioSolicitud={g.calculadora.servicioSolicitud}
           />
+          </div>
         </section>
       )}
 
       <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
         <article className="grid min-w-0 grid-cols-1 gap-6">
-          {g.secciones.map((s) => (
+          {abajo.map((s) => (
             <section key={s.titulo}>
               <h2 className="text-xl font-extrabold text-[#142033]"><TS>{s.titulo}</TS></h2>
               {s.parrafos?.map((p, i) => (

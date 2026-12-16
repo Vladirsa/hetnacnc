@@ -18,6 +18,8 @@ const CLAVES: Record<string, RegExp> = {
   "corte-laser-mdf": /laser/,
   "corte-laser-acrilico": /laser/,
   "corte-plasma": /plasma|oxicorte/,
+  // «fibra» a secas no: también sale en «fibra de vidrio»
+  "corte-laser-fibra": /laser (de )?fibra|fibra laser|laser (para |de |en )?(metal|acero|lamina)|corte laser de (metal|acero|lamina)/,
   "impresion-3d": /impresion 3d|impresora 3d|impresiones 3d|3d print|filamento/,
 }
 
