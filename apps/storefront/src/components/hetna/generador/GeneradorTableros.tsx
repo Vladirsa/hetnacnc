@@ -364,11 +364,12 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
   // ---- editor: cada cambio se hace sobre el mueble ya armado (lo que se ve) ----
   const base = useCallback((): TableroC[] => (m.piezas.length ? [...m.tablerosFinales, ...m.sueltos] : tableros), [m, tableros])
   const aplicar = useCallback(
-    (cambio: (ts: TableroC[]) => TableroC[], nuevaSel?: number | null) => {
+    (cambio: (ts: TableroC[]) => TableroC[], nuevaSel?: number | null, juntar = false) => {
       const antes = base()
       const despues = cambio(antes)
       if (despues === antes) return
-      setPasado((h) => [...h.slice(-49), tableros])
+      // juntar: la tecla sostenida es un solo paso de «Deshacer» (no borra el historial)
+      if (!juntar) setPasado((h) => [...h.slice(-49), tableros])
       setFuturo([])
       setTableros(despues)
       setTextos({})
@@ -394,24 +395,44 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
     setSel(null)
   }, [futuro, tableros])
   // mover la pieza elegida sobre un eje (0 = izq/der, 1 = frente/atrás, 2 = arriba/abajo)
-  const moverSel = (eje: number, d: number) => {
-    if (sel === null) return
-    aplicar((ts) => mover(ts, sel, [eje === 0 ? d : 0, eje === 1 ? d : 0, eje === 2 ? d : 0]))
-  }
+  // la pieza se sigue por su nombre: si al moverla queda suelta, la lista cambia de orden
+  const nombreMovido = useRef<string | null>(null)
+  const moverSel = useCallback(
+    (eje: number, d: number, juntar = false) => {
+      if (sel === null) return
+      nombreMovido.current = m.tablerosFinales[sel]?.nombre ?? null
+      aplicar((ts) => mover(ts, sel, [eje === 0 ? d : 0, eje === 1 ? d : 0, eje === 2 ? d : 0]), undefined, juntar)
+    },
+    [sel, aplicar, m],
+  )
+  useEffect(() => {
+    const n = nombreMovido.current
+    if (n === null) return
+    nombreMovido.current = null
+    const i = m.tablerosFinales.findIndex((t) => t.nombre === n)
+    setSel((s) => (i < 0 ? null : i === s ? s : i))
+  }, [m])
+  // marca dentro del visor 3D: las teclas de edición sólo valen con el 3D a la vista y editable
+  const marca3D = useRef<HTMLSpanElement>(null)
   // barra de atajos sobre el dibujo: el menú «Agregar» abierto
   const [menuAgregar, setMenuAgregar] = useState(false)
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return
+      // con otra pestaña (Piezas 2D, plano) o la vista de la habitación, el visor editable no está:
+      // las flechas vuelven a mover la página. Y sólo si el foco está en el visor (o en ningún lado).
+      const visor = marca3D.current?.parentElement
+      const enVisor = !!visor && (!t || t === document.body || visor.contains(t))
       // flechas: mover la pieza elegida 10 mm (Shift = 1 mm); Alt + ↑/↓ = hacia atrás / al frente
-      const flecha = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [e.altKey ? 1 : 2, 1], ArrowDown: [e.altKey ? 1 : 2, -1] }[e.key]
-      if (flecha && sel !== null && !e.ctrlKey && !e.metaKey) {
+      const flecha = ({ ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [e.altKey ? 1 : 2, 1], ArrowDown: [e.altKey ? 1 : 2, -1] } as Record<string, number[]>)[e.key]
+      const altLado = e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight") // Alt+← es «atrás» del navegador
+      if (flecha && enVisor && sel !== null && !e.ctrlKey && !e.metaKey && !altLado) {
         e.preventDefault()
-        moverSel(flecha[0], flecha[1] * (e.shiftKey ? 1 : 10))
+        moverSel(flecha[0], flecha[1] * (e.shiftKey ? 1 : 10), e.repeat)
         return
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && sel !== null) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && enVisor && sel !== null) {
         e.preventDefault()
         aplicar((ts) => duplicar(ts, sel), base().length)
         return
@@ -423,17 +444,20 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
         e.preventDefault()
         rehacer()
-      } else if ((e.key === "Delete" || e.key === "Backspace") && sel !== null) {
+      } else if ((e.key === "Delete" || e.key === "Backspace") && enVisor && sel !== null) {
         e.preventDefault()
         aplicar((ts) => quitar(ts, sel), null)
-      } else if (e.key === "Escape") {
+      } else if (e.key === "Escape" && (sel !== null || menuAgregar)) {
+        // Esc hizo algo aquí: que no saque también de la pantalla completa
+        e.preventDefault()
         setSel(null)
         setMenuAgregar(false)
       }
     }
-    window.addEventListener("keydown", tecla)
-    return () => window.removeEventListener("keydown", tecla)
-  }, [deshacer, rehacer, aplicar, sel, base])
+    // en captura: corre antes que el Esc del estudio que sale de la pantalla completa
+    window.addEventListener("keydown", tecla, true)
+    return () => window.removeEventListener("keydown", tecla, true)
+  }, [deshacer, rehacer, aplicar, sel, base, moverSel, menuAgregar])
   const selT = sel !== null ? m.tablerosFinales[sel] : null
   // piezas para el 3D con el color de su material (memo: el visor rehace las mallas si cambia la lista)
   const piezas3D = useMemo(() => m.piezas.map((p) => ({ ...p, color: materialDe(p.material).color, veta: materialDe(p.material).veta })), [m])
@@ -1819,6 +1843,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
       )}
       {/* Barra de atajos (dic 2026): agregar, mover, duplicar y quitar sin bajar al panel,
           como la barra de herramientas de un programa de dibujo. Sólo en computadora. */}
+      {m.piezas.length > 0 && !enHabitacion && <span ref={marca3D} hidden />}
       {m.piezas.length > 0 && !enHabitacion && (
         <div className="absolute right-2 top-[96px] z-10 hidden lg:block">
           <div role="toolbar" aria-label="Atajos de edición" aria-orientation="vertical" className="flex w-[92px] flex-col gap-1 rounded-[12px] bg-[#0B0F15]/90 p-1.5 text-[11.5px] text-[#C9D2E0] shadow-lg ring-1 ring-[#1F2937]">

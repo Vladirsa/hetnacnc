@@ -203,7 +203,10 @@ export function Estudio2D({
     }
     // Esc también sale cuando el navegador no dio pantalla completa (iPad viejo, permiso negado)
     const tecla = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !document.fullscreenElement) salir()
+      if (e.key !== "Escape" || document.fullscreenElement || e.defaultPrevented) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) return
+      salir()
     }
     // los botones son de computadora: si la ventana se angosta (tableta girada), se sale
     const ancho = window.matchMedia("(min-width: 1024px)")
@@ -451,10 +454,14 @@ export function Estudio2D({
   useEffect(() => {
     if (!medir) return
     const onTecla = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMedida([])
+      if (e.key === "Escape") {
+        e.preventDefault() // borra la medida; no sale además de la pantalla completa
+        setMedida([])
+      }
     }
-    window.addEventListener("keydown", onTecla)
-    return () => window.removeEventListener("keydown", onTecla)
+    // en captura: corre antes que el Esc que sale de la pantalla completa
+    window.addEventListener("keydown", onTecla, true)
+    return () => window.removeEventListener("keydown", onTecla, true)
   }, [medir])
   const aSvg = (cx: number, cy: number): [number, number] | null => {
     if (!svg || !pxMm0) return null
