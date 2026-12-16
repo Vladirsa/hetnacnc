@@ -34,7 +34,7 @@ export const POST = async (req: MedusaRequest<EntradaPrecio>, res: MedusaRespons
   // Lámina con dobleces (STEP, estrategia 3.1): se suma el doblez al precio de
   // referencia que ponen los talleres; sin talleres con precio, sólo se informa.
   const dobleces = Math.max(0, Math.min(200, Math.round(Number(b.dobleces) || 0)))
-  if (dobleces && (entrada.servicio === "plasma" || entrada.servicio === "laser_co2")) {
+  if (dobleces && (entrada.servicio === "plasma" || entrada.servicio === "laser_co2" || entrada.servicio === "laser_fibra")) {
     const p: any = r.precio
     const t = await tarifaDoblez(req.scope)
     if (t) {

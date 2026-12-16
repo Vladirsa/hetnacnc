@@ -6,6 +6,7 @@ import { migas, servicioSchema } from "@/lib/hetna/schema"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { CalculadoraLead } from "@/components/hetna/cotizar/CalculadoraLead"
+import { HeroCotizador } from "@/components/hetna/cotizar/HeroCotizador"
 import { FranjaAyuda } from "@/components/hetna/ServicioPagina"
 import { ServicioNacional } from "@/components/hetna/seo/ServicioNacional"
 
@@ -52,28 +53,28 @@ export default async function CotizarCorteLaser() {
       <JsonLd
         datos={[
           servicioSchema({ nombre: "Corte láser", descripcion: "Precio al instante de corte y grabado láser en MDF, acrílico y otros materiales con talleres de México.", ruta: "/mx/cotizar/corte-laser", tipo: "Corte láser" }),
-          migas([{ nombre: "Inicio", ruta: "https://hetnacnc.com/mx" }, { nombre: "Cotizar corte láser" }]),
+          migas([{ nombre: "Inicio", ruta: "https://hetnacnc.com/mx" }, { nombre: "Cotizar corte láser CO2" }]),
         ]}
       />
       <div className="px-4 lg:px-16 pt-5 text-[13px] text-[#6B6A63] flex flex-wrap gap-1.5">
         <LocalizedClientLink href="/" className="hover:text-[#B34D07]"><TS>Inicio</TS></LocalizedClientLink>
         <span>/</span>
-        <span className="text-[#1B1B18] font-medium"><TS>Cotizar corte láser</TS></span>
+        <span className="text-[#1B1B18] font-medium"><TS>Cotizar corte láser CO2</TS></span>
       </div>
 
-      <section className="px-4 lg:px-16 pt-5 pb-8 grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        <div className="bg-[#142033] text-white rounded-[18px] p-6 lg:p-10 flex flex-col gap-4">
-          <span className="self-start text-[12px] font-bold tracking-wide uppercase bg-[#C2560A] px-3 py-1 rounded-full">
-            <TS>Corte láser</TS>
-          </span>
-          <h1 className="font-display text-[28px] lg:text-[38px] leading-[1.1] font-bold m-0 max-w-[560px]">
-            <TS>Servicio de corte láser: ¿cuánto cuesta tu pieza?</TS>
-          </h1>
-          <p className="m-0 text-[15px] lg:text-[16px] text-[#C9D2E0] max-w-[520px] leading-relaxed">
-            <TS>Pon material, medidas y cantidad. Te damos un estimado al instante, sin subir archivo ni crear cuenta.</TS>
-          </p>
-        </div>
-        <CalculadoraLead servicio="laser_co2" tituloServicio="corte láser" materiales={MATERIALES} servicioSolicitud="Corte láser" />
+      <section className="px-4 lg:px-16 pt-5 pb-8 grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+        <HeroCotizador
+          etiqueta="Láser CO2"
+          titulo="Servicio de corte láser CO2: ¿cuánto cuesta tu pieza?"
+          texto="Pon material, medidas y cantidad. Te damos un estimado al instante, sin subir archivo ni crear cuenta."
+          consejos={[
+            { texto: "El láser CO2 corta y graba MDF, madera, triplay, acrílico, cartón, piel y tela." },
+            { texto: "¿Lámina de acero, inoxidable o aluminio? Eso va con láser de fibra.", liga: { texto: "Cotizar láser de fibra →", href: "/cotizar/laser-fibra" } },
+            { texto: "Para el precio formal manda un archivo vectorial (DXF, SVG, AI o PDF). Si no lo tienes, describe la pieza con medidas y el taller te ayuda." },
+            { texto: "El PVC no se corta con láser: suelta gases tóxicos y daña la máquina." },
+          ]}
+        />
+        <CalculadoraLead servicio="laser_co2" tituloServicio="corte láser CO2" materiales={MATERIALES} servicioSolicitud="Corte láser" />
       </section>
 
       <div className="px-4 lg:px-16">

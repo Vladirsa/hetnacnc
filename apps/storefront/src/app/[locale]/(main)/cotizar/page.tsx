@@ -38,8 +38,13 @@ async function generateMetadataEs({ searchParams }: { searchParams: Promise<{ wa
 const CALCULADORAS = [
   {
     href: "/cotizar/corte-laser",
-    titulo: "Corte láser",
+    titulo: "Láser CO2",
     texto: "Precio estimado al instante para MDF, madera y acrílico.",
+  },
+  {
+    href: "/cotizar/laser-fibra",
+    titulo: "Láser de fibra",
+    texto: "Precio estimado al instante para lámina de acero, inoxidable y aluminio.",
   },
   {
     href: "/cotizar/router-cnc",

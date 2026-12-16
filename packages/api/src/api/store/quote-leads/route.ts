@@ -42,7 +42,7 @@ export const POST = async (req: MedusaRequest<QuoteLeadBody>, res: MedusaRespons
   const { servicio, material, ancho, largo, alto, calibre, calidad, cantidad, piezas_mes_estimado, email, nombre, telefono, ciudad } = body
 
   if (!SERVICIOS_SOPORTADOS[servicio || ""]) {
-    return res.status(400).json({ message: "servicio debe ser 'laser_co2', 'router', 'plasma' o 'impresion_3d'" })
+    return res.status(400).json({ message: "servicio debe ser 'laser_co2', 'laser_fibra', 'router', 'plasma' o 'impresion_3d'" })
   }
   if (!ancho || !largo || !cantidad || !email) {
     return res.status(400).json({ message: "Faltan campos requeridos: ancho, largo, cantidad, email" })

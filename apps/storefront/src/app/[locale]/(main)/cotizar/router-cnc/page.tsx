@@ -6,6 +6,7 @@ import { migas, servicioSchema } from "@/lib/hetna/schema"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { CalculadoraLead } from "@/components/hetna/cotizar/CalculadoraLead"
+import { HeroCotizador } from "@/components/hetna/cotizar/HeroCotizador"
 import { FranjaAyuda } from "@/components/hetna/ServicioPagina"
 
 async function generateMetadataEs(): Promise<Metadata> {
@@ -41,18 +42,18 @@ export default async function CotizarRouterCnc() {
         <span className="text-[#1B1B18] font-medium"><TS>Cotizar router CNC</TS></span>
       </div>
 
-      <section className="px-4 lg:px-16 pt-5 pb-8 grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        <div className="bg-[#142033] text-white rounded-[18px] p-6 lg:p-10 flex flex-col gap-4">
-          <span className="self-start text-[12px] font-bold tracking-wide uppercase bg-[#C2560A] px-3 py-1 rounded-full">
-            <TS>Router CNC</TS>
-          </span>
-          <h1 className="font-display text-[28px] lg:text-[38px] leading-[1.1] font-bold m-0 max-w-[560px]">
-            <TS>¿Cuánto cuesta tu corte en router CNC?</TS>
-          </h1>
-          <p className="m-0 text-[15px] lg:text-[16px] text-[#C9D2E0] max-w-[520px] leading-relaxed">
-            <TS>Pon material, medidas (en mm) y cantidad. Te damos un estimado al instante, sin subir archivo ni crear cuenta.</TS>
-          </p>
-        </div>
+      <section className="px-4 lg:px-16 pt-5 pb-8 grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+        <HeroCotizador
+          etiqueta="Router CNC"
+          titulo="¿Cuánto cuesta tu corte en router CNC?"
+          texto="Pon material, medidas (en mm) y cantidad. Te damos un estimado al instante, sin subir archivo ni crear cuenta."
+          consejos={[
+            { texto: "El router corta y desbasta MDF, triplay, melamina, PVC espumado, acrílico, maderas sólidas y aluminio." },
+            { texto: "La madera sólida cambia de precio según el aserradero: el taller confirma el costo del material." },
+            { texto: "Para el precio formal manda tu DXF o SVG; si no lo tienes, describe la pieza con medidas y el taller te ayuda." },
+            { texto: "¿Piezas delgadas con mucho detalle en MDF o acrílico? Compara con láser CO2.", liga: { texto: "Cotizar láser CO2 →", href: "/cotizar/corte-laser" } },
+          ]}
+        />
         <CalculadoraLead servicio="router" tituloServicio="router CNC" materiales={MATERIALES} servicioSolicitud="Corte CNC" />
       </section>
 

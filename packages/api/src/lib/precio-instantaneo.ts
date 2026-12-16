@@ -36,11 +36,13 @@ export const MATERIALES_LASER = ["MDF delgado (hasta 2.5mm)", "MDF/Madera (3-5mm
 export const IMPRESION_CALIDAD = ["Prototipo rápido", "Pieza funcional", "Alta calidad"]
 const RELLENO_CALIDAD: Record<string, number> = { "Prototipo rápido": 15, "Pieza funcional": 20, "Alta calidad": 35 }
 
-const NOMBRES: Record<string, string> = { laser_co2: "Corte láser", router: "Router CNC", plasma: "Corte plasma", impresion_3d: "Impresión 3D" }
+const NOMBRES: Record<string, string> = { laser_co2: "Corte láser CO2", laser_fibra: "Láser de fibra", router: "Router CNC", plasma: "Corte plasma", impresion_3d: "Impresión 3D" }
 export const SERVICIOS_SOPORTADOS: Record<string, { nombre: string; maquina: TipoMaquina }> = {
   laser_co2: { nombre: NOMBRES.laser_co2, maquina: "laser_co2" },
   router: { nombre: NOMBRES.router, maquina: "router" },
   plasma: { nombre: NOMBRES.plasma, maquina: "plasma" },
+  // Láser de fibra (dic 2026): lámina de acero, inoxidable y aluminio con acabado fino
+  laser_fibra: { nombre: NOMBRES.laser_fibra, maquina: "laser_fibra" },
   impresion_3d: { nombre: NOMBRES.impresion_3d, maquina: "impresora_3d" },
 }
 
@@ -80,6 +82,14 @@ function materialPara(servicio: string, material = "", calibre = ""): { m: Mater
     if (clave === "inox") return { m: mat("Inoxidable 3 mm") }
     if (clave === "aluminio") return { m: mat(grueso === "placa" ? "Aluminio 6 mm" : "Aluminio 3 mm") }
     return { m: mat(grueso === "placa" ? 'Acero 6 mm (1/4")' : grueso === "medio" ? 'Acero 3 mm (1/8")' : "Acero cal. 14 (1.9 mm)") }
+  }
+  if (servicio === "laser_fibra") {
+    // Lámina: la fibra corta delgado y hasta 1/8" con buen acabado (la placa gruesa va a plasma)
+    const grueso = PLASMA_CALIBRE[calibre] === "delgado" ? "delgado" : "medio"
+    const clave = PLASMA_MATERIAL[material] || "acero"
+    if (clave === "inox") return { m: mat("Inoxidable 3 mm"), aviso: grueso === "delgado" ? "Se calculó con inoxidable de 3 mm; la lámina más delgada suele salir más barata." : undefined }
+    if (clave === "aluminio") return { m: mat("Aluminio 3 mm") }
+    return { m: mat(grueso === "delgado" ? "Acero cal. 14 (1.9 mm)" : 'Acero 3 mm (1/8")') }
   }
   return { m: mat(IMPRESION_MATERIAL[material] || "PLA") }
 }
@@ -128,7 +138,7 @@ export function precioInstantaneo(e: EntradaPrecio, cfg?: ConfigPrecios | null):
   const alto = Number(e.alto)
   const cantidad = Number(e.cantidad)
   const soporte = servicio ? SERVICIOS_SOPORTADOS[servicio] : undefined
-  if (!soporte) return { ok: false, mensaje: "servicio debe ser 'laser_co2', 'router', 'plasma' o 'impresion_3d'" }
+  if (!soporte) return { ok: false, mensaje: "servicio debe ser 'laser_co2', 'laser_fibra', 'router', 'plasma' o 'impresion_3d'" }
   if (!(ancho > 0) || !(largo > 0) || !(cantidad > 0)) return { ok: false, mensaje: "Faltan ancho, largo o cantidad." }
   // La impresión 3D se calcula por volumen: sin la altura no hay precio.
   if (servicio === "impresion_3d" && !(alto > 0)) return { ok: false, mensaje: "Para impresión 3D falta la altura de la pieza." }

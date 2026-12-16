@@ -21,7 +21,8 @@ const normal = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerC
 
 const PAGINAS: Sugerencia[] = [
   { tipo: "herramienta", texto: "Cotizar un trabajo con talleres", href: "/cotizar" },
-  { tipo: "herramienta", texto: "Precio de corte láser", href: "/cotizar/corte-laser" },
+  { tipo: "herramienta", texto: "Precio de corte láser CO2", href: "/cotizar/corte-laser" },
+  { tipo: "herramienta", texto: "Precio de láser de fibra", href: "/cotizar/laser-fibra" },
   { tipo: "herramienta", texto: "Precio de corte en router CNC", href: "/cotizar/router-cnc" },
   { tipo: "herramienta", texto: "Precio de corte plasma", href: "/cotizar/corte-plasma" },
   { tipo: "herramienta", texto: "Precio de impresión 3D", href: "/cotizar/impresion-3d" },
