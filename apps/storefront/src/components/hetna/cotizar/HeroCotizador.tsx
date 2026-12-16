@@ -1,0 +1,91 @@
+import { TS } from "@/i18n/TS"
+import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
+import { PLAZO_PRIMERA_RESPUESTA } from "@/lib/hetna/promesas"
+
+// Columna izquierda de las calculadoras de /cotizar/* (dic 2026): antes era sólo
+// la tarjeta del título y debajo quedaba un hueco en blanco junto al formulario.
+// Ahora lleva cómo funciona y lo que conviene saber del proceso, y en computadora
+// se estira a la altura del formulario: la última tarjeta ocupa lo que sobra.
+// Sólo lo que HETNA ya cumple hoy (nada inventado): llena la última tarjeta
+// para que no quede un bloque vacío junto al formulario.
+const GARANTIAS = [
+  "Sólo talleres verificados por HETNA",
+  "Comparas varias propuestas antes de decidir",
+  "Factura (CFDI) del taller que hace tu trabajo",
+  "Seguimiento de tu pedido dentro de HETNA",
+  "Envíos a toda la República Mexicana",
+]
+
+export type Consejo = { texto: string; liga?: { texto: string; href: string } }
+
+export function HeroCotizador({ etiqueta, titulo, texto, consejos }: { etiqueta: string; titulo: string; texto: string; consejos: Consejo[] }) {
+  const pasos = [
+    "Pon material, medidas y cantidad, o sube tu archivo: el estimado sale al instante, sin cuenta.",
+    `Si te conviene, pide precio formal: los talleres verificados de HETNA te mandan su propuesta (las primeras en ${PLAZO_PRIMERA_RESPUESTA}).`,
+    "Comparas, eliges y pagas dentro de HETNA. El taller que hace tu trabajo te factura.",
+  ]
+  return (
+    <div className="flex flex-col gap-4 lg:h-full" data-testid="hero-cotizador">
+      <div className="bg-[#142033] text-white rounded-[18px] p-6 lg:p-10 flex flex-col gap-4">
+        <span className="self-start text-[12px] font-bold tracking-wide uppercase bg-[#C2560A] px-3 py-1 rounded-full">
+          <TS>{etiqueta}</TS>
+        </span>
+        <h1 className="font-display text-[28px] lg:text-[38px] leading-[1.1] font-bold m-0 max-w-[560px]">
+          <TS>{titulo}</TS>
+        </h1>
+        <p className="m-0 text-[15px] lg:text-[16px] text-[#C9D2E0] max-w-[520px] leading-relaxed">
+          <TS>{texto}</TS>
+        </p>
+      </div>
+
+      <div className="rounded-[18px] border border-[#E7E4DC] bg-white p-6">
+        <h2 className="m-0 text-[17px] font-bold text-[#142033]"><TS>Cómo funciona</TS></h2>
+        <ol className="m-0 mt-4 grid list-none gap-3 p-0">
+          {pasos.map((p, i) => (
+            <li key={i} className="flex gap-3 text-[14.5px] leading-relaxed text-[#40403A]">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FDEEE1] text-[13px] font-bold text-[#B34D07]">{i + 1}</span>
+              <span><TS>{p}</TS></span>
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      <div className="rounded-[18px] border border-[#E7E4DC] bg-[#F7F6F2] p-6">
+        <h2 className="m-0 text-[17px] font-bold text-[#142033]"><TS>Lo que conviene saber</TS></h2>
+        <ul className="m-0 mt-3 grid gap-2.5 pl-5 text-[14.5px] leading-relaxed text-[#40403A]">
+          {consejos.map((c, i) => (
+            <li key={i}>
+              <TS>{c.texto}</TS>
+              {c.liga && (
+                <>
+                  {" "}
+                  <LocalizedClientLink href={c.liga.href} className="font-semibold text-[#B34D07] underline underline-offset-2">
+                    <TS>{c.liga.texto}</TS>
+                  </LocalizedClientLink>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="flex flex-col gap-3 rounded-[18px] bg-[#EEF7F0] p-6 lg:flex-1 lg:justify-between">
+        <h2 className="m-0 text-[17px] font-bold text-[#17633A]"><TS>Pagas protegido</TS></h2>
+        <p className="m-0 text-[14.5px] leading-relaxed text-[#2F4A38]">
+          <TS>Pagas dentro de HETNA y el taller empieza cuando tu pago está confirmado. Pedir precio formal no te compromete a nada: si ninguna propuesta te convence, no pagas.</TS>
+        </p>
+        <ul className="m-0 grid list-none gap-2.5 p-0" data-testid="garantias-cotizador">
+          {GARANTIAS.map((g) => (
+            <li key={g} className="flex gap-2.5 text-[14.5px] leading-snug text-[#2F4A38]">
+              <span aria-hidden className="mt-[1px] flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#17633A] text-[11px] font-bold text-white">✓</span>
+              <span><TS>{g}</TS></span>
+            </li>
+          ))}
+        </ul>
+        <LocalizedClientLink href="/talleres" className="mt-auto self-start text-[14.5px] font-semibold text-[#17633A] underline underline-offset-2">
+          <TS>Ver los talleres verificados →</TS>
+        </LocalizedClientLink>
+      </div>
+    </div>
+  )
+}

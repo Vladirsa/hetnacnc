@@ -44,7 +44,8 @@ const PROCESOS_CALC = [
 
 const PRECIOS = [
   ["Router CNC", "/cotizar/router-cnc"],
-  ["Corte láser", "/cotizar/corte-laser"],
+  ["Láser CO2", "/cotizar/corte-laser"],
+  ["Láser de fibra", "/cotizar/laser-fibra"],
   ["Corte plasma", "/cotizar/corte-plasma"],
   ["Impresión 3D", "/cotizar/impresion-3d"],
 ]

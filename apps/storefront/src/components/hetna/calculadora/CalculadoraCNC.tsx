@@ -293,6 +293,7 @@ const SERVICIO_DE: Record<string, string> = {
 const PRECIO_INSTANTE: Record<string, string> = {
   router: "/cotizar/router-cnc",
   laser_co2: "/cotizar/corte-laser",
+  fibra_corte: "/cotizar/laser-fibra",
   plasma: "/cotizar/corte-plasma",
   impresion3d: "/cotizar/impresion-3d",
 }

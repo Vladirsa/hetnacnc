@@ -12,7 +12,7 @@ export type CotizarLeadInput = {
   /** Medición: aceptó cookies de publicidad y el id del evento del Pixel (no viajan al backend) */
   rastreo?: boolean
   evento_id?: string
-  servicio: "laser_co2" | "router" | "plasma" | "impresion_3d"
+  servicio: "laser_co2" | "laser_fibra" | "router" | "plasma" | "impresion_3d"
   material: string
   ancho: number
   largo: number

@@ -62,6 +62,7 @@ const FIJAS: [string, Frecuencia, number][] = [
   ["/cotizar/router-cnc", "weekly", 0.8],
   ["/cotizar/corte-laser", "weekly", 0.8],
   ["/cotizar/corte-plasma", "weekly", 0.8],
+  ["/cotizar/laser-fibra", "weekly", 0.8],
   ["/cotizar/impresion-3d", "weekly", 0.8],
   ["/cotizar/suministro", "weekly", 0.7], // faltaba en el mapa (auditoría 25 nov 2026)
   ["/fabricacion", "weekly", 0.9],

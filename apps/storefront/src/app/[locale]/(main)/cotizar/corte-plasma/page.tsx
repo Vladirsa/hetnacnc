@@ -6,6 +6,7 @@ import { migas, servicioSchema } from "@/lib/hetna/schema"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { CalculadoraLead } from "@/components/hetna/cotizar/CalculadoraLead"
+import { HeroCotizador } from "@/components/hetna/cotizar/HeroCotizador"
 import { FranjaAyuda } from "@/components/hetna/ServicioPagina"
 
 async function generateMetadataEs(): Promise<Metadata> {
@@ -33,18 +34,18 @@ export default async function CotizarCortePlasma() {
         <span className="text-[#1B1B18] font-medium"><TS>Cotizar corte plasma</TS></span>
       </div>
 
-      <section className="px-4 lg:px-16 pt-5 pb-8 grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        <div className="bg-[#142033] text-white rounded-[18px] p-6 lg:p-10 flex flex-col gap-4">
-          <span className="self-start text-[12px] font-bold tracking-wide uppercase bg-[#C2560A] px-3 py-1 rounded-full">
-            <TS>Corte plasma</TS>
-          </span>
-          <h1 className="font-display text-[28px] lg:text-[38px] leading-[1.1] font-bold m-0 max-w-[560px]">
-            <TS>¿Cuánto cuesta cortar tu pieza en plasma?</TS>
-          </h1>
-          <p className="m-0 text-[15px] lg:text-[16px] text-[#C9D2E0] max-w-[520px] leading-relaxed">
-            <TS>Pon material, calibre, medidas y cantidad. Te damos un estimado al instante, sin subir archivo ni crear cuenta.</TS>
-          </p>
-        </div>
+      <section className="px-4 lg:px-16 pt-5 pb-8 grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+        <HeroCotizador
+          etiqueta="Corte plasma"
+          titulo="¿Cuánto cuesta cortar tu pieza en plasma?"
+          texto="Pon material, calibre, medidas y cantidad. Te damos un estimado al instante, sin subir archivo ni crear cuenta."
+          consejos={[
+            { texto: "El plasma corta lámina y placa de acero al carbón, inoxidable y aluminio." },
+            { texto: "Para lámina delgada con orilla más fina, compara con láser de fibra.", liga: { texto: "Cotizar láser de fibra →", href: "/cotizar/laser-fibra" } },
+            { texto: "Sube tu DXF o SVG; si la lámina lleva dobleces, súbela en STEP y el precio toma en cuenta los dobleces." },
+            { texto: "Muchos talleres tienen un cargo mínimo por trabajo: pedir varias piezas juntas baja el precio de cada una." },
+          ]}
+        />
         <CalculadoraLead
           servicio="plasma"
           tituloServicio="corte plasma"

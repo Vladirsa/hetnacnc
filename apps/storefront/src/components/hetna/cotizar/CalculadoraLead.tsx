@@ -164,7 +164,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
     const g = piezaRef.current?.geo
     if (!g || !(g.ancho > 0)) return {}
     // Lámina doblada (STEP): corte y barrenos de la lámina extendida, más sus dobleces
-    const lam = g.lamina?.esLamina && (servicio === "plasma" || servicio === "laser_co2") ? g.lamina : null
+    const lam = g.lamina?.esLamina && (servicio === "plasma" || servicio === "laser_co2" || servicio === "laser_fibra") ? g.lamina : null
     if (lam) {
       const kl = (anchoCm * 10) / Math.sqrt(lam.areaPlana)
       return { corte_mm: Math.round(lam.corte * kl), perforaciones: lam.barrenos + 1, dobleces: lam.dobleces.length }
@@ -196,7 +196,7 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
       piezaRef.current = { nombre: f.name, geo }
       archivoRef.current = f
       // Lámina doblada (estrategia 3.1): el corte se cobra por la lámina extendida
-      const lam = geo.lamina?.esLamina && (servicio === "plasma" || servicio === "laser_co2") ? geo.lamina : null
+      const lam = geo.lamina?.esLamina && (servicio === "plasma" || servicio === "laser_co2" || servicio === "laser_fibra") ? geo.lamina : null
       if (lam) {
         const lado = Math.sqrt(lam.areaPlana)
         setMedidas({ ancho: mmTexto(lado), largo: mmTexto(lado), alto: "" })
