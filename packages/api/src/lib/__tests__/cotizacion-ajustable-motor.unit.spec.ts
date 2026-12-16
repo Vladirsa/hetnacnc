@@ -78,3 +78,63 @@ describe("cotización ajustable · motor", () => {
     ])
   })
 })
+
+describe("cotización ajustable · grupos, IVA opcional y nota (dic 2026)", () => {
+  const conGrupos = {
+    lineas: [
+      {
+        item_id: "a1",
+        nombre: "Repisa",
+        materiales: [{ nombre: "Pino", precio: 350 }, { nombre: "Cedro", precio: 500 }, { nombre: "MDF", precio: 200 }],
+        tamanos: [],
+        trabajos: [{ nombre: "Grabado", precio: 40 }],
+        grupos: [
+          { nombre: "Grosor", opciones: [{ nombre: "9 mm", extra: -20 }, { nombre: "18 mm", extra: 60 }], materiales: [2] },
+          { nombre: "Acabado", opciones: [{ nombre: "Sin acabado", extra: 0 }, { nombre: "Barniz", extra: 80 }], materiales: [] },
+        ],
+        cantidad: { min: 1, max: 100 },
+        escalones: [],
+        defecto: { material: 0, tamano: 0, trabajos: [], cantidad: 3, grupos: [0, 0] },
+      },
+    ],
+    extras: [],
+    anticipo_min_pct: 50,
+    iva_opcional: true,
+  }
+  const op = { ...validarOpciones(conGrupos, items), iva_pct: 16 }
+
+  it("el grosor sólo cuenta con el material al que aplica; el acabado con todos", () => {
+    const pino = calcular(op, validarSeleccion(op, { lineas: { a1: { material: 0, tamano: 0, trabajos: [], cantidad: 3, grupos: [1, 1] } } }), base)
+    // Pino 350 + barniz 80 (el 18 mm no aplica a pino)
+    expect(pino.partidas[0]).toMatchObject({ precio: 430, descripcion: "Pino · Barniz" })
+    const mdf = calcular(op, validarSeleccion(op, { lineas: { a1: { material: 2, tamano: 0, trabajos: [0], cantidad: 3, grupos: [1, 0] } } }), base)
+    // MDF 200 + 18 mm 60 + sin acabado 0 + grabado 40
+    expect(mdf.partidas[0]).toMatchObject({ precio: 300, descripcion: "MDF · 18 mm · Sin acabado · Grabado" })
+  })
+
+  it("sin factura: IVA 0; con factura: el IVA original aunque la cotización ya esté en 0", () => {
+    const sel = validarSeleccion(op, { sin_iva: true })
+    expect(calcular(op, sel, base)).toMatchObject({ iva: 0, iva_pct: 0 })
+    expect(calcular(op, validarSeleccion(op, {}), { ...base, iva_pct: 0 }).iva_pct).toBe(16)
+    const sinOpcion = validarOpciones({ ...conGrupos, iva_opcional: false }, items)
+    expect(() => validarSeleccion(sinOpcion, { sin_iva: true })).toThrow(ErrorAjuste)
+  })
+
+  it("guarda la nota limpia y la reporta junto con los cambios", () => {
+    const sel = validarSeleccion(op, { nota: "  Lo necesito\n  para el viernes  ", lineas: { a1: { material: 2, tamano: 0, trabajos: [], cantidad: 3, grupos: [1, 0] } } })
+    expect(sel.nota).toBe("Lo necesito para el viernes")
+    expect(cambios(op, seleccionPorDefecto(op), sel)).toEqual(["Repisa: material Pino → MDF", "Repisa: grosor 18 mm"])
+  })
+
+  it("rechaza opciones de grupo fuera de rango y grupos que apuntan a materiales que no existen", () => {
+    expect(() => validarSeleccion(op, { lineas: { a1: { material: 0, tamano: 0, trabajos: [], cantidad: 3, grupos: [5, 0] } } })).toThrow(ErrorAjuste)
+    const malo = JSON.parse(JSON.stringify(conGrupos))
+    malo.lineas[0].grupos[0].materiales = [9]
+    expect(() => validarOpciones(malo, items)).toThrow(ErrorAjuste)
+  })
+
+  it("las opciones viejas (sin grupos) siguen funcionando igual", () => {
+    const viejo = validarOpciones(crudo, items)
+    expect(calcular(viejo, seleccionPorDefecto(viejo), base).total).toBe(3596)
+  })
+})
