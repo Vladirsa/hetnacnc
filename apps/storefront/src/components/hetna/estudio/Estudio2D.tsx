@@ -193,6 +193,34 @@ export function Estudio2D({
     document.addEventListener("fullscreenchange", alCambiar)
     return () => document.removeEventListener("fullscreenchange", alCambiar)
   }, [])
+  useEffect(() => {
+    if (!completa) return
+    const salir = () => {
+      setCompleta(false)
+      setSinIzq(false)
+      setSinDer(false)
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+    }
+    // Esc también sale cuando el navegador no dio pantalla completa (iPad viejo, permiso negado)
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.fullscreenElement) salir()
+    }
+    // los botones son de computadora: si la ventana se angosta (tableta girada), se sale
+    const ancho = window.matchMedia("(min-width: 1024px)")
+    const alAngostar = () => {
+      if (!ancho.matches) salir()
+    }
+    // la página de atrás no se mueve mientras el estudio la tapa
+    const antes = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    window.addEventListener("keydown", tecla)
+    ancho.addEventListener("change", alAngostar)
+    return () => {
+      document.body.style.overflow = antes
+      window.removeEventListener("keydown", tecla)
+      ancho.removeEventListener("change", alAngostar)
+    }
+  }, [completa])
   // dedos (o ratón) sobre la vista: uno arrastra, dos hacen zoom
   const punteros = useRef(new Map<number, { x: number; y: number }>())
   const gesto = useRef<{ dist: number; k: number; cx: number; cy: number; vx: number; vy: number } | null>(null)
@@ -537,7 +565,7 @@ export function Estudio2D({
   return (
     <div
       style={completa ? ({ "--alto-barra": "0px" } as React.CSSProperties) : undefined}
-      className={`flex flex-col bg-[#0D1015] text-white lg:flex-row ${completa ? "fixed inset-0 z-[80] h-dvh overflow-hidden" : "min-h-[calc(100dvh-3.5rem)]"}`}
+      className={`flex flex-col bg-[#0D1015] text-white lg:flex-row ${completa ? "fixed inset-0 z-[45] h-dvh overflow-hidden overscroll-contain" : "min-h-[calc(100dvh-3.5rem)]"}`}
     >
       <aside ref={asideRef} className={`${completa && sinIzq ? "lg:hidden " : ""}order-2 flex w-full flex-col gap-4 [&_button]:scroll-mt-[40vh] [&_select]:scroll-mt-[40vh] border-t border-[#1F2937] lg:order-none lg:border-t-0 bg-[#111722] p-4 lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))] lg:w-[300px] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r xl:w-[330px]`}>
         <div className="flex items-center gap-3">
@@ -611,10 +639,10 @@ export function Estudio2D({
           ))}
           {completa && (
             <>
-              <button type="button" onClick={() => setSinIzq((v) => !v)} aria-pressed={!sinIzq} title={t("Mostrar u ocultar el panel izquierdo")} className="hidden whitespace-nowrap rounded-[7px] px-2.5 py-1 hover:bg-[#1C2431] hover:text-white lg:inline-flex">
+              <button type="button" onClick={() => setSinIzq((v) => !v)} title={t("Mostrar u ocultar el panel izquierdo")} className="hidden whitespace-nowrap rounded-[7px] px-2.5 py-1 hover:bg-[#1C2431] hover:text-white lg:inline-flex">
                 <T>{sinIzq ? "◧ Mostrar panel" : "◧ Ocultar panel"}</T>
               </button>
-              <button type="button" onClick={() => setSinDer((v) => !v)} aria-pressed={!sinDer} title={t("Mostrar u ocultar el panel derecho")} className="hidden whitespace-nowrap rounded-[7px] px-2.5 py-1 hover:bg-[#1C2431] hover:text-white lg:inline-flex">
+              <button type="button" onClick={() => setSinDer((v) => !v)} title={t("Mostrar u ocultar el panel derecho")} className="hidden whitespace-nowrap rounded-[7px] px-2.5 py-1 hover:bg-[#1C2431] hover:text-white lg:inline-flex">
                 <T>{sinDer ? "Mostrar exportar ◨" : "Ocultar exportar ◨"}</T>
               </button>
             </>
@@ -622,7 +650,6 @@ export function Estudio2D({
           <button
             type="button"
             onClick={alternarCompleta}
-            aria-pressed={completa}
             title={t(completa ? "Salir de pantalla completa (Esc)" : "Diseñar en pantalla completa")}
             className={`hidden whitespace-nowrap rounded-[7px] px-2.5 py-1 font-semibold lg:inline-flex ${completa ? "bg-[#C2560A] text-white hover:bg-[#A84A08]" : "text-[#F28A3C] ring-1 ring-[#C2560A]/60 hover:bg-[#1C2431]"}`}
           >
@@ -735,7 +762,7 @@ export function Estudio2D({
             </span>
           )}
           {datos.map(([t, v]) => (
-            <span key={t} className="lg:hidden">
+            <span key={t} className={completa && sinDer ? undefined : "lg:hidden"}>
               {t}: <b className="text-white">{v}</b>
             </span>
           ))}
@@ -751,7 +778,13 @@ export function Estudio2D({
         <h2 className="m-0 hidden text-[12px] font-bold uppercase tracking-wide text-[#8A97AB] lg:block"><T>Exportar y fabricar</T></h2>
         {/* Resumen del diseño: antes iba abajo de la vista y le quitaba alto al dibujo */}
         {datos.length > 0 && (
-          <details className="hidden rounded-[12px] border border-[#1F2937] bg-[#0F151E] p-3 text-[12.5px] text-[#8A97AB] lg:block" open={datos.length <= 6}>
+          <details className="hidden rounded-[12px] border border-[#1F2937] bg-[#0F151E] p-3 text-[12.5px] text-[#8A97AB] lg:block" ref={(el) => {
+            // abierto o cerrado sólo al aparecer: después manda el cliente
+            if (el && !el.dataset.listo) {
+              el.dataset.listo = "1"
+              el.open = datos.length <= 6
+            }
+          }}>
             <summary className="cursor-pointer select-none font-semibold text-[#C9D2E0]">
               <T>Resumen del diseño</T>
             </summary>

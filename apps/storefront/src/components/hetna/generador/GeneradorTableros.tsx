@@ -83,6 +83,9 @@ const VISTAS: [VistaEstandar, string][] = [["iso", "Iso"], ["arriba", "Arriba"],
 
 // Ronda 8 (dic 2026): precio inicial por hoja que dio el dueño. Sólo se usa si
 // la persona no ha escrito (ni guardado) un precio para ese material: lo suyo manda.
+// botón de la barra de atajos del visor 3D
+const BTN_ATAJO = "rounded-[8px] bg-[#1C2431] px-1 py-1.5 font-semibold text-[#C9D2E0] hover:bg-[#243045] disabled:opacity-40"
+
 function precioInicialHoja(k: string): string | undefined {
   const [id, g] = k.split("|")
   if (id.startsWith("melamina")) return String(HOJA_MELAMINA_16)
@@ -390,10 +393,29 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
     setFuturo((f) => f.slice(1))
     setSel(null)
   }, [futuro, tableros])
+  // mover la pieza elegida sobre un eje (0 = izq/der, 1 = frente/atrás, 2 = arriba/abajo)
+  const moverSel = (eje: number, d: number) => {
+    if (sel === null) return
+    aplicar((ts) => mover(ts, sel, [eje === 0 ? d : 0, eje === 1 ? d : 0, eje === 2 ? d : 0]))
+  }
+  // barra de atajos sobre el dibujo: el menú «Agregar» abierto
+  const [menuAgregar, setMenuAgregar] = useState(false)
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return
+      // flechas: mover la pieza elegida 10 mm (Shift = 1 mm); Alt + ↑/↓ = hacia atrás / al frente
+      const flecha = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [e.altKey ? 1 : 2, 1], ArrowDown: [e.altKey ? 1 : 2, -1] }[e.key]
+      if (flecha && sel !== null && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault()
+        moverSel(flecha[0], flecha[1] * (e.shiftKey ? 1 : 10))
+        return
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && sel !== null) {
+        e.preventDefault()
+        aplicar((ts) => duplicar(ts, sel), base().length)
+        return
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         e.preventDefault()
         if (e.shiftKey) rehacer()
@@ -404,11 +426,14 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
       } else if ((e.key === "Delete" || e.key === "Backspace") && sel !== null) {
         e.preventDefault()
         aplicar((ts) => quitar(ts, sel), null)
-      } else if (e.key === "Escape") setSel(null)
+      } else if (e.key === "Escape") {
+        setSel(null)
+        setMenuAgregar(false)
+      }
     }
     window.addEventListener("keydown", tecla)
     return () => window.removeEventListener("keydown", tecla)
-  }, [deshacer, rehacer, aplicar, sel])
+  }, [deshacer, rehacer, aplicar, sel, base])
   const selT = sel !== null ? m.tablerosFinales[sel] : null
   // piezas para el 3D con el color de su material (memo: el visor rehace las mallas si cambia la lista)
   const piezas3D = useMemo(() => m.piezas.map((p) => ({ ...p, color: materialDe(p.material).color, veta: materialDe(p.material).veta })), [m])
@@ -851,6 +876,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
                   aria-pressed={modeloSel === x.id}
                   onClick={() => {
                     setModeloSel(x.id)
+                    setGrupoBib(x.grupo)
                     setMedModelo({ ancho: String(x.medidas.ancho), alto: String(x.medidas.alto), fondo: String(x.medidas.fondo) })
                     // Ronda 4 (dic 2026): el panel de medidas salía ~900 px abajo, fuera de la vista
                     window.setTimeout(() => document.getElementById("panel-modelo-elegido")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60)
@@ -1790,6 +1816,55 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
         </span>
         {m.sueltos.length > 0 && <span className="text-[#FF9A9A]">En rojo: tableros que no tocan al mueble</span>}
       </div>
+      )}
+      {/* Barra de atajos (dic 2026): agregar, mover, duplicar y quitar sin bajar al panel,
+          como la barra de herramientas de un programa de dibujo. Sólo en computadora. */}
+      {m.piezas.length > 0 && !enHabitacion && (
+        <div className="absolute right-2 top-[96px] z-10 hidden lg:block">
+          <div role="toolbar" aria-label="Atajos de edición" aria-orientation="vertical" className="flex w-[92px] flex-col gap-1 rounded-[12px] bg-[#0B0F15]/90 p-1.5 text-[11.5px] text-[#C9D2E0] shadow-lg ring-1 ring-[#1F2937]">
+            <div className="grid grid-cols-2 gap-1">
+              <button type="button" disabled={!pasado.length} onClick={deshacer} title="Deshacer (Ctrl+Z)" aria-label="Deshacer" className={BTN_ATAJO}>↶</button>
+              <button type="button" disabled={!futuro.length} onClick={rehacer} title="Rehacer (Ctrl+Y)" aria-label="Rehacer" className={BTN_ATAJO}>↷</button>
+            </div>
+            <button type="button" aria-expanded={menuAgregar} onClick={() => setMenuAgregar((x) => !x)} title="Agregar repisa, puerta, cajón…" className={`rounded-[8px] px-1 py-1.5 font-semibold ${menuAgregar ? "bg-[#C2560A] text-white" : "bg-[#243045] text-white hover:bg-[#2C3A52]"}`}>
+              ＋ Agregar
+            </button>
+            <span className="mt-1 px-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-[#8A97AB]">Mover</span>
+            {sel === null ? (
+              <span className="px-0.5 text-[10.5px] leading-tight text-[#8A97AB]">Toca una pieza del mueble</span>
+            ) : (
+              <>
+                <div className="grid grid-cols-3 gap-1" role="group" aria-label="Mover la pieza 10 mm">
+                  <span />
+                  <button type="button" onClick={() => moverSel(2, 10)} title="Subir 10 mm (↑)" aria-label="Subir" className={BTN_ATAJO}>↑</button>
+                  <span />
+                  <button type="button" onClick={() => moverSel(0, -10)} title="A la izquierda 10 mm (←)" aria-label="A la izquierda" className={BTN_ATAJO}>←</button>
+                  <button type="button" onClick={() => moverSel(2, -10)} title="Bajar 10 mm (↓)" aria-label="Bajar" className={BTN_ATAJO}>↓</button>
+                  <button type="button" onClick={() => moverSel(0, 10)} title="A la derecha 10 mm (→)" aria-label="A la derecha" className={BTN_ATAJO}>→</button>
+                </div>
+                <div className="grid grid-cols-2 gap-1">
+                  <button type="button" onClick={() => moverSel(1, -10)} title="Al frente 10 mm (Alt+↓)" className={BTN_ATAJO}>Frente</button>
+                  <button type="button" onClick={() => moverSel(1, 10)} title="Atrás 10 mm (Alt+↑)" className={BTN_ATAJO}>Atrás</button>
+                </div>
+                <button type="button" onClick={() => aplicar((ts) => duplicar(ts, sel), base().length)} title="Duplicar (Ctrl+D)" className={BTN_ATAJO}>⧉ Duplicar</button>
+                <button type="button" onClick={() => aplicar((ts) => quitar(ts, sel), null)} title="Quitar (Supr)" className="rounded-[8px] bg-[#2A1C1C] px-1 py-1.5 font-semibold text-[#F6B8AE] hover:bg-[#3A2222]">✕ Quitar</button>
+              </>
+            )}
+          </div>
+          {menuAgregar && (
+            <div role="menu" aria-label="Agregar al mueble" className="absolute right-[100px] top-0 w-[180px] rounded-[12px] bg-[#0B0F15]/95 p-2 text-[12px] text-[#C9D2E0] shadow-lg ring-1 ring-[#1F2937]">
+              <span className="block px-1 pb-1 text-[11px] text-[#8A97AB]">{punto ? "Se agrega en el punto azul" : "Toca el mueble donde lo quieres; si no, va al centro"}</span>
+              <div className="grid grid-cols-2 gap-1">
+                {([["repisa", "Repisa"], ["division", "División"], ["respaldo", "Respaldo"], ["travesano", "Travesaño"]] as const).map(([t, n]) => (
+                  <button key={t} type="button" role="menuitem" onClick={() => { agregarTablero(t); setMenuAgregar(false) }} className="rounded-[7px] bg-[#243045] px-1.5 py-1.5 font-semibold text-white hover:ring-1 hover:ring-[#C2560A]">{n}</button>
+                ))}
+                {([["puerta", "Puerta"], ["puertas", "2 puertas"], ["cajon", "Cajón"], ["fondo", "Fondo"], ["cubierta", "Cubierta"]] as const).map(([t, n]) => (
+                  <button key={t} type="button" role="menuitem" onClick={() => { agregarComp(t); setMenuAgregar(false) }} className="rounded-[7px] bg-[#2A1C12] px-1.5 py-1.5 font-semibold text-white hover:ring-1 hover:ring-[#C2560A]">{n}</button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
       )}
     </Visor3D>
   )
