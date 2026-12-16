@@ -241,8 +241,8 @@ export default async function UneteTallerPage() {
 
         {/* Requisitos y siguiente paso, antes del formulario (ronda 4 de
             pruebas). Requisitos: decisión del dueño, dic 2026. "Qué pasa
-            después" es lo que hace FormRegistroTaller hoy: correo de
-            bienvenida y cuenta del panel con el mismo correo. */}
+            después" es lo que hace FormRegistroTaller hoy (registro en un
+            solo paso): la cuenta del panel se crea al registrarse. */}
         <section className="mt-12 grid gap-4 sm:grid-cols-2" data-testid="requisitos-taller">
           <div className="rounded-2xl border border-[#E7E4DC] bg-white p-5">
             <h2 className="text-xl font-extrabold text-[#142033]"><TS>Qué necesitas para empezar</TS></h2>
@@ -255,8 +255,8 @@ export default async function UneteTallerPage() {
           <div className="rounded-2xl border border-[#E7E4DC] bg-white p-5">
             <h2 className="text-xl font-extrabold text-[#142033]"><TS>Qué pasa después de registrarte</TS></h2>
             <ol className="mt-3 flex list-decimal flex-col gap-1.5 pl-5 text-[15px] text-[#44433D]">
-              <li><TS>Te mandamos un correo de bienvenida.</TS></li>
-              <li><TS>Creas tu cuenta en el panel de talleres con el mismo correo y completas tu perfil.</TS></li>
+              <li><TS>Tu cuenta del panel queda creada al momento, con tu correo y tu contraseña.</TS></li>
+              <li><TS>Confirmas tu correo con el botón que te mandamos y completas tu perfil cuando quieras.</TS></li>
               <li><TS>Con eso empiezas a recibir solicitudes que sí puedes hacer.</TS></li>
             </ol>
           </div>
