@@ -183,3 +183,25 @@ describe("router con motores a pasos", () => {
     expect(Number(w.datos.carga_viruta)).toBeCloseTo(Number(w.datos.avance) / (Number(w.datos.rpm) * 2), 3)
   })
 })
+
+describe("router lento (motores a pasos): pasada honda calibrada con cortes de taller", () => {
+  const corte = (material: string, espesor: number, avance_max: number) =>
+    calcRouter({ maquina: "taller_pasos", material, espesor, diametro: 6, filos: 2, tipo_fresa: "compresion", operacion: "perfil", potencia_kw: 3.5, rpm_max: 24000, rpm_min: 6000, avance_max }).datos
+  test("MDF de 3 a 18 mm sale en una pasada, como lo corta el taller", () => {
+    for (const esp of [3, 6, 9, 12, 15, 18]) expect(Number(corte("mdf", esp, 2300).pasadas)).toBe(1)
+  })
+  test("madera sólida de 19 mm sale en dos pasadas", () => {
+    expect(Number(corte("madera_dura", 19, 2300).pasadas)).toBe(2)
+    expect(Number(corte("madera_blanda", 19, 2300).pasadas)).toBe(2)
+  })
+  test("la fresa nunca se flexiona más de 0.03 mm y el spindle no pasa de 24,000 RPM", () => {
+    for (const [mat, esp] of [["mdf", 18], ["mdf", 12], ["madera_dura", 19]] as [string, number][]) for (const av of [1500, 2300, 3000, 4000]) {
+      const d = corte(mat, esp, av)
+      expect(Number(d.deflexion_mm)).toBeLessThanOrEqual(0.03)
+      expect(Number(d.rpm)).toBeLessThanOrEqual(24000)
+    }
+  })
+  test("no se extrapola a máquinas rápidas: con servos a 8,000 mm/min sigue en varias pasadas", () => {
+    expect(Number(corte("mdf", 18, 8000).pasadas)).toBeGreaterThan(1)
+  })
+})
