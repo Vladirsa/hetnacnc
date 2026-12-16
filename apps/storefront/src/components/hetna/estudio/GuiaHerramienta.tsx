@@ -30,7 +30,8 @@ export function IntroGuia({ guia, nombre }: { guia: GuiaHerramienta; nombre: str
 }
 
 // Tarjetas debajo de la herramienta: cada una abre la herramienta con ese ejemplo.
-// Ligas normales (<a>): la herramienta lee las medidas de la URL al cargar.
+// Ligas normales (<a>): la herramienta lee de la URL las medidas (?x=, ?modelo=)
+// o el archivo de ejemplo (?ejemplo=, ver ProbarEjemplo) al cargar.
 export function EjemplosGuia({ guia, locale }: { guia: GuiaHerramienta; locale: string }) {
   return (
     <section id="ejemplos-herramienta" aria-labelledby="ejemplos-titulo" className="scroll-mt-20 border-t border-[#2B3648] bg-[#0B1017] px-4 py-8 text-[#C9D2E0] lg:px-8">
@@ -39,7 +40,7 @@ export function EjemplosGuia({ guia, locale }: { guia: GuiaHerramienta; locale: 
           <TS>Ideas para empezar</TS>
         </h2>
         <p className="m-0 mt-1 text-[14px] text-[#8A97AB]">
-          <TS>Toca un ejemplo: se abre con sus medidas y lo ajustas a lo tuyo.</TS>
+          <TS>Toca un ejemplo: se abre listo en la herramienta y lo ajustas a lo tuyo.</TS>
         </p>
         <ul className="m-0 mt-5 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
           {guia.ejemplos.map((e) => (

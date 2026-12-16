@@ -96,4 +96,5 @@ export const EN_R22_ESTUDIO: Record<string, string> = {
   "Escuadra de 120 mm: cámbiala de tamaño o pásala a SVG.": "120 mm bracket: resize it or convert it to SVG.",
   "STL a OBJ": "STL to OBJ",
   "Estrella en 3D para pasarla a tu programa de modelado.": "3D star to bring into your modeling software.",
+  "Toca un ejemplo: se abre listo en la herramienta y lo ajustas a lo tuyo.": "Tap an example: it opens ready in the tool and you adjust it to yours.",
 }
