@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { RESPUESTAS_INICIALES as R0, type Respuestas } from "./asistente"
-import { parametrosTaller, textoParametros } from "./parametros-taller"
+import { parametrosTaller, piezaParaTaller, textoParametros } from "./parametros-taller"
 
 const r = (x: Partial<Respuestas>): Respuestas => ({ ...R0, ...x })
 const plano = { tipo: "2d" as const, corte_mm: 4200, perforaciones: 12 }
@@ -41,4 +41,15 @@ test("página de plasma con calibre 14: parámetros de plasma", () => {
   const x = parametrosTaller({ ...R0, que: "celosia", lugar: "afuera", material: "acero", grosor: "c14", cantidad: 1, servicioPagina: "Corte plasma" })
   assert.ok(x && x.maquina.startsWith("Plasma CNC"), x?.maquina)
   assert.ok(x!.liga.includes("proceso=plasma"))
+})
+
+test("pieza para la app del taller: del archivo en mm, sin archivo de las medidas escritas", () => {
+  const r: Respuestas = { ...R0, que: "celosia", lugar: "afuera", material: "acero", grosor: "c14", cantidad: 3, servicioPagina: "Corte plasma" }
+  const p = piezaParaTaller(r, { tipo: "2d", largo: 600, ancho: 300, alto: 0, corte_mm: 2050.4, perforaciones: 2 }) as any
+  assert.equal(p.tipo, "2d"); assert.equal(p.de_archivo, true)
+  assert.equal(p.ancho_mm, 600); assert.equal(p.corte_mm, 2050); assert.equal(p.perforaciones, 2); assert.equal(p.area_mm2, 180000)
+  assert.equal(p.material, "acero"); assert.equal(p.maquina, "Plasma CNC"); assert.ok(p.espesor_mm > 1)
+  const sin = piezaParaTaller({ ...r, tamano: "medidas", ancho: "60", alto: "30" }) as any
+  assert.equal(sin.de_archivo, false); assert.equal(sin.ancho_mm, 600); assert.equal(sin.corte_mm, undefined)
+  assert.equal(piezaParaTaller({ ...R0 }), undefined)
 })

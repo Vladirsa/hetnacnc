@@ -247,6 +247,9 @@ export type Trabajo = {
   // archivos DXF/SVG/STL/OBJ en el navegador (medidas, metros de corte...)
   tolerancia?: string
   medidas_archivo?: string
+  // Las mismas medidas en números (lib/pieza-trabajo.ts), para que la app del
+  // Cotizador abra el simulador del taller ya lleno
+  pieza?: import("./pieza-trabajo").PiezaTrabajo | null
   // Archivos subidos al bucket privado de B2. Nunca son públicos: el taller
   // pide una liga firmada desde su panel.
   archivos?: ArchivoSolicitud[]

@@ -45,7 +45,7 @@ import { leerOrigen } from "@/lib/hetna/origen-visita"
 import { trackSolicitudFabricacion } from "@/lib/analytics/events"
 import { MAX_MB_ARCHIVO } from "@/lib/fabricacion/opciones"
 import type { GeoCad } from "@/lib/cotizador/archivo-cad"
-import { parametrosTaller, textoParametros } from "@/lib/cotizador/parametros-taller"
+import { parametrosTaller, piezaParaTaller, textoParametros } from "@/lib/cotizador/parametros-taller"
 import { DibujoForma, DibujoQue, DibujoTamano, MuestraMaterial } from "./Dibujos"
 
 const VisorCad = dynamic(() => import("@/components/hetna/visor/VisorCad").then((m) => m.VisorCad), { ssr: false })
@@ -229,6 +229,8 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
         tiene_archivo: archivo ? "Tengo archivo profesional" : foto ? "Tengo boceto o foto" : "No tengo archivo, necesito diseño",
         archivos: subidos.length ? subidos : undefined,
         medidas_archivo: geo && archivo ? `${archivo.name}: ${datosArchivo(geo).map((f) => `${f.etiqueta} ${f.valor}`).join(" · ")}`.slice(0, 400) : undefined,
+        // En números, para que el taller cotice con su simulador en la app (sin precio aquí)
+        pieza: piezaParaTaller(rp, geo, proceso.maquina),
         descripcion: (descripcionSolicitud(rp) + extra).slice(0, 3000),
       })
       if (res.ok) {

@@ -1,4 +1,5 @@
 import { confirmarSolicitudWhatsapp } from "../../../lib/solicitud-whatsapp"
+import { piezaSegura } from "../../../lib/pieza-trabajo"
 import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
@@ -63,6 +64,7 @@ type Body = {
   hetna_elige?: boolean
   tope_precio?: number | string
   medidas_archivo?: string
+  pieza?: unknown
   // Lo que devolvió /store/solicitud-archivos, uno por archivo subido.
   archivos?: { clave?: string; nombre?: string; tamano?: number; solo_elegido?: boolean }[] | string
   servicio?: string
@@ -176,6 +178,7 @@ export const POST = async (req: MedusaRequest<Body>, res: MedusaResponse) => {
     acabado: corto(b.acabado, 120),
     tolerancia: corto(b.tolerancia, 80),
     medidas_archivo: corto(b.medidas_archivo, 400),
+    pieza: piezaSegura(b.pieza),
     archivos,
     servicio: corto(b.servicio, 80),
     material: corto(b.material, 120),
