@@ -30,6 +30,10 @@ type MatRouter = {
   cl: number[][] // [diámetro mm, carga mín, carga máx] mm por filo, carburo, máquina rígida (en tableros: fresa de compresión, tablas de Onsrud)
   vc: [number, number] // velocidad de corte m/min (carburo)
   doc: number // profundidad por pasada en perfil, en veces el diámetro, en un router
+  /** Profundidad por pasada (en diámetros) cuando la máquina es lenta y la viruta sale delgada:
+   *  la fuerza baja y se puede cortar más hondo. Calibrado con cortes reales de taller (dic 2026,
+   *  fresa de compresión de 6 mm: MDF de 3 a 18 mm en una pasada; madera sólida en dos). */
+  docLento?: number
   docFresadora?: number // lo mismo en una fresadora rígida (metales): un router no aguanta esa pasada
   u: number // energía específica J/mm³ (≈ Kc / 1000)
   filos: number // filos recomendados
@@ -38,11 +42,11 @@ type MatRouter = {
   nota: string
 }
 export const MAT_ROUTER: Record<string, MatRouter> = {
-  mdf: { nombre: "MDF", grupo: "Madera y tableros", cl: [[3, 0.2, 0.28], [6, 0.3, 0.38], [10, 0.36, 0.43], [12, 0.42, 0.5]], vc: [300, 900], doc: 1, u: 0.06, filos: 2, entrada: 0.35, nota: "Extracción de polvo obligatoria: el polvo de MDF es dañino. La fresa de compresión deja limpias las dos caras." },
+  mdf: { nombre: "MDF", grupo: "Madera y tableros", cl: [[3, 0.2, 0.28], [6, 0.3, 0.38], [10, 0.36, 0.43], [12, 0.42, 0.5]], vc: [300, 900], doc: 1, docLento: 3, u: 0.06, filos: 2, entrada: 0.35, nota: "Extracción de polvo obligatoria: el polvo de MDF es dañino. La fresa de compresión deja limpias las dos caras." },
   melamina: { nombre: "Melamina / aglomerado", grupo: "Madera y tableros", cl: [[3, 0.1, 0.15], [6, 0.28, 0.38], [10, 0.42, 0.52], [12, 0.52, 0.62]], vc: [300, 900], doc: 1, u: 0.07, filos: 2, entrada: 0.35, nota: "Para que no se astille la cara de arriba usa fresa de compresión; la primera pasada más profunda que la zona ascendente." },
   triplay: { nombre: "Triplay / contrachapado", grupo: "Madera y tableros", cl: [[3, 0.08, 0.13], [6, 0.23, 0.28], [10, 0.33, 0.42], [12, 0.43, 0.5]], vc: [300, 900], doc: 1, u: 0.06, filos: 2, entrada: 0.35, nota: "El pegamento desafila rápido las fresas HSS: mejor carburo. Compresión o downcut para que no se astille." },
-  madera_blanda: { nombre: "Madera blanda (pino, cedro, caobilla)", grupo: "Madera y tableros", cl: [[3, 0.1, 0.15], [6, 0.25, 0.3], [10, 0.35, 0.45], [12, 0.45, 0.53]], vc: [300, 900], doc: 1, u: 0.04, filos: 2, entrada: 0.35, nota: "Corta a favor de la veta cuando puedas. Si se 'pela', usa downcut en la última pasada." },
-  madera_dura: { nombre: "Madera dura (encino, parota, nogal, maple)", grupo: "Madera y tableros", cl: [[3, 0.08, 0.13], [6, 0.2, 0.25], [10, 0.3, 0.38], [12, 0.4, 0.48]], vc: [300, 800], doc: 0.75, u: 0.09, filos: 2, entrada: 0.3, nota: "Se quema si el avance es bajo: no bajes el avance, baja las RPM." },
+  madera_blanda: { nombre: "Madera blanda (pino, cedro, caobilla)", grupo: "Madera y tableros", cl: [[3, 0.1, 0.15], [6, 0.25, 0.3], [10, 0.35, 0.45], [12, 0.45, 0.53]], vc: [300, 900], doc: 1, docLento: 1.6, u: 0.04, filos: 2, entrada: 0.35, nota: "Corta a favor de la veta cuando puedas. Si se 'pela', usa downcut en la última pasada." },
+  madera_dura: { nombre: "Madera dura (encino, parota, nogal, maple)", grupo: "Madera y tableros", cl: [[3, 0.08, 0.13], [6, 0.2, 0.25], [10, 0.3, 0.38], [12, 0.4, 0.48]], vc: [300, 800], doc: 0.75, docLento: 1.6, u: 0.09, filos: 2, entrada: 0.3, nota: "Se quema si el avance es bajo: no bajes el avance, baja las RPM." },
   bambu: { nombre: "Bambú laminado", grupo: "Madera y tableros", cl: [[3, 0.07, 0.11], [6, 0.18, 0.23], [10, 0.25, 0.33], [12, 0.33, 0.42]], vc: [300, 800], doc: 0.7, u: 0.1, filos: 2, entrada: 0.3, nota: "Muy abrasivo por la sílice: fresas de carburo y espera menos vida de filo." },
   acrilico: { nombre: "Acrílico fundido (cast)", grupo: "Plásticos", cl: [[3, 0.12, 0.18], [6, 0.2, 0.27], [10, 0.25, 0.3], [12, 0.3, 0.38]], vc: [150, 350], doc: 0.5, u: 0.1, filos: 1, entrada: 0.3, lub: "aire a presión", nota: "Fresa de 1 filo (O-flute) pulida. Si ves plástico fundido pegado, sube el avance o baja RPM. Para canto cristal: fresa O-flute nueva y una pasada de acabado de 0.2 mm." },
   acrilico_extruido: { nombre: "Acrílico extruido", grupo: "Plásticos", cl: [[3, 0.08, 0.1], [6, 0.15, 0.2], [10, 0.22, 0.28], [12, 0.25, 0.3]], vc: [120, 300], doc: 0.5, u: 0.1, filos: 1, entrada: 0.3, lub: "aire a presión", nota: "Se funde más fácil que el fundido: viruta grande, RPM moderadas y aire. Sujeta bien, tiende a vibrar." },
@@ -338,6 +342,8 @@ export const calcRouter = (e: Entrada): Resultado => {
   let rpm = clamp(rpmIdeal, rpmMin, rpmMax)
   let avance = rpm * Z * clProg
   let rpmBajadaPorAvance = false
+  const avisosAntes = R.avisos.length
+  const confAntes = R.confianza
   if (avance > avMax) {
     rpmBajadaPorAvance = true
     const rpm2 = avMax / (Z * clProg)
@@ -351,6 +357,34 @@ export const calcRouter = (e: Entrada): Resultado => {
       const clReal = avance / (rpm * Z)
       R.avisos.push(`Aun a ${fmt(rpmMin)} RPM la máquina no alcanza el avance ideal: la carga de viruta queda en ${fmt(clReal, 3)} mm (recomendado ${fmt(clMin, 3)}–${fmt(clMax, 3)}). Usa una fresa de menos filos o de menor diámetro.`)
       R.confianza -= 20
+    }
+  }
+  // Máquina lenta (motores a pasos): no llega al avance ideal. En vez de muchas pasadas someras,
+  // lo que rinde es una pasada honda con la viruta delgada: la fuerza sobre la fresa es
+  // F = potencia ÷ velocidad de corte, así que subir las RPM la baja. Se buscan las RPM con las
+  // que la fresa se flexiona menos de 0.025 mm (la mitad del límite) a esa profundidad.
+  // Sólo en máquinas de hasta 4,000 mm/min: es donde se midió (2,300 mm/min); no se extrapola a servos.
+  if (rpmBajadaPorAvance && avMax <= 4000 && M.docLento && opId === "perfil" && !esV && !enFresadora && prof) {
+    const doc2 = Math.min(prof, D * M.docLento)
+    if (doc2 > doc) {
+      const dC = D * (T.nombre.startsWith("Un filo") ? 0.6 : 0.75)
+      const Lf = Math.min(L, 3 * D)
+      const porNewton = (1 / (3 * MF.E)) * (Math.pow(Lf, 3) / ((Math.PI * Math.pow(dC, 4)) / 64) + (Math.pow(L, 3) - Math.pow(Lf, 3)) / ((Math.PI * Math.pow(D, 4)) / 64))
+      const potNec = ((ae * doc2 * avance) / 60) * M.u // W
+      const vcNec = potNec / (0.025 / porNewton) // m/s
+      const rpmNec = Math.ceil((vcNec * 60000) / (Math.PI * D) / 1000) * 1000
+      const rpmHonda = clamp(Math.max(rpmNec, rpm), rpmMin, rpmMax)
+      const potDispHonda = P * 1000 * clamp(rpmHonda / rpmMax, 0.1, 1)
+      if (rpmNec <= rpmMax && potNec <= potDispHonda * 0.8) {
+        R.avisos.length = avisosAntes
+        R.confianza = confAntes
+        rpm = rpmHonda
+        doc = doc2
+        const pas = Math.max(1, Math.ceil(prof / doc2 - 1e-9))
+        R.avisos.push(`Tu máquina llega a ${fmt(avMax)} mm/min, menos que el avance ideal. Te conviene ${pas === 1 ? "una sola pasada" : `${pas} pasadas`} a ${fmt(rpm)} RPM: la viruta sale delgada (${fmt(avance / (rpm * Z), 3)} mm; lo ideal es ${fmt(clMin, 3)}–${fmt(clMax, 3)}), la fresa trabaja con poca fuerza y terminas antes que con pasadas someras. Si la fresa se calienta o el canto se quema, baja las RPM. Si la pieza es chica y se mueve al soltarse, córtala en 2 pasadas o déjale puentes.`)
+        R.supuestos.push("Pasada honda con viruta delgada: estrategia de taller para máquinas con motores a pasos, calibrada con cortes reales (pocos puntos).")
+        R.confianza -= 10
+      }
     }
   }
   const vcReal = (Math.PI * Dvel * rpm) / 1000

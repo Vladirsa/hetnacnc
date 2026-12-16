@@ -11,7 +11,7 @@ import path from "path"
 
 import { calcCO2, MAT_CO2 } from "../src/lib/calculadora/laser-co2"
 import { calcFibraCorte, CORTE } from "../src/lib/calculadora/laser-fibra"
-import { AJUSTES, calcPlasma, TABLA } from "../src/lib/calculadora/plasma"
+import { AJUSTES, calcPlasma, FACTOR_TALLER, TABLA } from "../src/lib/calculadora/plasma"
 import { calcRouter, MAT_ROUTER } from "../src/lib/calculadora/router"
 
 const destino = process.argv[2]
@@ -45,6 +45,9 @@ L.push("const plasmaAjustes = <int, List<double>>{")
 for (const a of Object.keys(AJUSTES).sort(porNumero)) { const j = AJUSTES[a]; L.push(`  ${a}: [${[j.corte, j.perforacion, j.voltaje[0], j.voltaje[1], j.kerf].map(n).join(", ")}],`) }
 L.push("};")
 L.push("")
+L.push("/// Plasma, inversor genérico: [[espesor mm, fracción de la velocidad de tabla]]. Calibrado con cortes reales de taller, no es dato de fabricante.")
+L.push(`const plasmaFactorTaller = <List<double>>${tabla(FACTOR_TALLER)};`)
+L.push("")
 L.push("/// Corte por fibra: material → watts de la fuente → [[espesor mm, m/min]]. (Dart no admite decimales como llave de un mapa constante: 1.5 kW va como 1500.)")
 L.push("const fibraCorte = <String, Map<int, List<List<double>>>>{")
 for (const [app, web] of Object.entries(FIBRA)) {
@@ -64,9 +67,9 @@ L.push("const routerCarga = <String, List<List<double>>>{")
 for (const [app, web] of Object.entries(ROUTER)) L.push(`  '${app}': ${tabla(MAT_ROUTER[web].cl)},`)
 L.push("};")
 L.push("")
-L.push("/// Router: material → [vc mín m/min, vc máx m/min, profundidad por pasada en diámetros, energía específica J/mm³, entrada como fracción del avance].")
+L.push("/// Router: material → [vc mín m/min, vc máx m/min, profundidad por pasada en diámetros, energía específica J/mm³, entrada como fracción del avance, profundidad en diámetros con máquina lenta (0 = no aplica)].")
 L.push("const routerDatos = <String, List<double>>{")
-for (const [app, web] of Object.entries(ROUTER)) { const m = MAT_ROUTER[web]; L.push(`  '${app}': [${[m.vc[0], m.vc[1], m.doc, m.u, m.entrada].map(n).join(", ")}],`) }
+for (const [app, web] of Object.entries(ROUTER)) { const m = MAT_ROUTER[web]; L.push(`  '${app}': [${[m.vc[0], m.vc[1], m.doc, m.u, m.entrada, m.docLento ?? 0].map(n).join(", ")}],`) }
 L.push("};")
 L.push("")
 
@@ -76,7 +79,12 @@ const casos: Caso[] = []
 const r4 = (x: number) => Math.round(x * 10000) / 10000
 for (const [amp, mat, esp] of [[45, "acero", 3], [45, "acero", 6], [65, "acero", 6], [65, "acero", 12], [65, "inox", 6], [65, "aluminio", 6], [65, "aluminio", 12], [85, "acero", 20], [105, "acero", 12], [125, "acero", 25]] as [number, string, number][]) {
   const web = calcPlasma({ fuente: "aire_calidad", amperaje: amp, material: mat === "acero" ? "acero_dulce" : mat === "inox" ? "inoxidable" : mat, espesor: esp })
-  casos.push({ tipo: "plasma", material: mat, espesor: esp, potencia: amp, esperado: r4(Number(web.datos.velocidad_mm_min) / 1000 / 1.1), nota: `${web.datos.velocidad_mm_min} mm/min` })
+  casos.push({ tipo: "plasma", material: mat, espesor: esp, potencia: amp, esperado: r4(Number(web.datos.velocidad_mm_min) / 1000 / 1.1), nota: `de marca, ${web.datos.velocidad_mm_min} mm/min`, extra: "fuente: 'marca'" })
+}
+// inversor genérico (lo que la app supone si el taller no dice otra cosa)
+for (const [amp, mat, esp] of [[40, "acero", 0.9], [50, "acero", 2.7], [45, "acero", 6], [65, "acero", 10], [65, "inox", 3], [45, "aluminio", 3], [85, "acero", 16]] as [number, string, number][]) {
+  const web = calcPlasma({ fuente: "aire_economica", amperaje: amp, material: mat === "acero" ? "acero_dulce" : mat === "inox" ? "inoxidable" : mat, espesor: esp })
+  casos.push({ tipo: "plasma", material: mat, espesor: esp, potencia: amp, esperado: r4(Number(web.datos.velocidad_mm_min) / 1000 / 1.1), nota: `genérico, ${web.datos.velocidad_mm_min} mm/min` })
 }
 for (const [kw, mat, esp] of [[1, "acero", 3], [1.5, "acero", 5], [3, "acero", 10], [1.5, "inox", 3], [3, "inox", 6], [3, "inox", 10], [3, "aluminio", 3], [6, "acero", 10]] as [number, keyof typeof FIBRA, number][]) {
   const web = calcFibraCorte({ potencia_kw: kw, material: FIBRA[mat], espesor: esp })
@@ -91,6 +99,12 @@ for (const [mat, esp, D, Z, tipo, kw, avMax] of [["mdf", 18, 6, 2, "compresion",
   casos.push({ tipo: "router", material: mat, espesor: esp, potencia: kw, esperado: r4(Number(web.datos.avance) / 1000 / Number(web.datos.pasadas) / 1.15), nota: `${web.datos.rpm} RPM, ${web.datos.avance} mm/min, ${web.datos.pasadas} pasadas`, extra: `diametro: ${D}, filos: ${Z}, tipoFresa: '${tipo}', avanceMax: ${avMax}` })
 }
 
+// router con motores a pasos: pasada honda
+for (const [mat, esp, D, Z, tipo, kw, avMax] of [["mdf", 18, 6, 2, "compresion", 3.5, 2300], ["mdf", 12, 6, 2, "compresion", 3.5, 3000], ["mdf", 6, 6, 2, "compresion", 2.2, 3000], ["madera", 19, 6, 2, "upcut", 3.5, 3000], ["mdf", 25, 6, 2, "compresion", 3.5, 4000], ["triplay", 18, 6, 2, "compresion", 3.5, 3000]] as [keyof typeof ROUTER, number, number, number, string, number, number][]) {
+  const web = calcRouter({ maquina: "taller", material: ROUTER[mat], espesor: esp, diametro: D, filos: Z, tipo_fresa: tipo, operacion: "perfil", potencia_kw: kw, rpm_max: 24000, rpm_min: 6000, avance_max: avMax })
+  casos.push({ tipo: "router", material: mat, espesor: esp, potencia: kw, esperado: r4(Number(web.datos.avance) / 1000 / Number(web.datos.pasadas) / 1.15), nota: `pasos, ${web.datos.rpm} RPM, ${web.datos.avance} mm/min, ${web.datos.pasadas} pasadas`, extra: `diametro: ${D}, filos: ${Z}, tipoFresa: '${tipo}', avanceMax: ${avMax}` })
+}
+
 const T: string[] = []
 T.push("// GENERADO desde hetnacnc (apps/storefront/scripts/generar-tablas-app.ts). No lo edites a mano.")
 T.push("// Paridad: para cada caso, la velocidad efectiva de corte de la receta de la app debe ser la")
@@ -101,7 +115,7 @@ T.push("import 'package:hetna_cnc/simulador2/recetas.dart';")
 T.push("")
 T.push("void main() {")
 for (const c of casos) {
-  const maq = c.tipo === "router" ? `MaquinaReceta(tipo: 'router', potencia: ${c.potencia}, rpmMax: 24000, rpmMin: 6000, avanceMax: ${c.extra!.match(/avanceMax: (\d+)/)![1]})` : `MaquinaReceta(tipo: '${c.tipo}', potencia: ${c.potencia})`
+  const maq = c.tipo === "router" ? `MaquinaReceta(tipo: 'router', potencia: ${c.potencia}, rpmMax: 24000, rpmMin: 6000, avanceMax: ${c.extra!.match(/avanceMax: (\d+)/)![1]})` : `MaquinaReceta(tipo: '${c.tipo}', potencia: ${c.potencia}${c.tipo === "plasma" && c.extra ? `, ${c.extra}` : ""})`
   const llamada = c.tipo === "router"
     ? `recetaRouter(material: '${c.material}', espesor: ${c.espesor}, maq: const ${maq}, ${c.extra!.replace(/, avanceMax: \d+/, "")})`
     : `recetaPara(tipoMaquina: '${c.tipo}', servicio: 'corte2D', material: '${c.material}', espesor: ${c.espesor}, maq: const ${maq})`
