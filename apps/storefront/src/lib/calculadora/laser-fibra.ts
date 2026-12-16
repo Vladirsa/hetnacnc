@@ -237,15 +237,20 @@ export const FIBRA_MARCADO: Calculadora = {
 }
 
 // ---------- corte de lámina con fibra ----------
-// [espesor mm, m/min] por potencia (kW)
+// [espesor mm, m/min] por potencia (kW).
+// Revisado el 16 dic 2026 contra las tablas de proceso de fuentes Raycus de 1, 1.5, 2.2 y 3.3 kW que publican
+// sus distribuidores (punto medio del rango de cada espesor). Se bajaron los puntos que quedaban arriba del
+// rango: acero al carbón de 3 mm a 2 y 3 kW, 5 mm a 1.5 kW, y casi todo el inoxidable de 1 a 3 kW (de 5 mm en
+// adelante salía 20–80% más rápido que la tabla). Las tablas de 6 y 12 kW y las de latón y galvanizado no
+// tienen todavía una tabla de fabricante con qué compararlas.
 const CORTE: Record<string, { nombre: string; gas: string; tablas: Record<string, number[][]> }> = {
   acero_dulce: {
     nombre: "Acero al carbón (A36, 1018)", gas: "oxígeno (0.5–0.8 bar); en ≤ 3 mm nitrógeno o aire a 10–14 bar va más rápido y sin óxido",
     tablas: {
       "1": [[1, 10], [2, 5], [3, 3.5], [4, 2.6], [6, 1.5], [8, 1]],
-      "1.5": [[1, 14], [2, 6.5], [3, 3.8], [5, 2], [6, 1.6], [8, 1.1], [10, 0.8]],
-      "2": [[1, 20], [2, 8], [3, 5], [6, 2.2], [8, 1.5], [10, 1.1], [12, 0.9]],
-      "3": [[1, 30], [3, 5.5], [6, 2.6], [10, 1.4], [12, 1.1], [16, 0.8], [20, 0.6]],
+      "1.5": [[1, 14], [2, 6.5], [3, 3.8], [5, 1.7], [6, 1.5], [8, 1.1], [10, 0.9]],
+      "2": [[1, 20], [2, 8], [3, 4], [6, 2.2], [8, 1.5], [10, 1.1], [12, 0.9]],
+      "3": [[1, 30], [3, 4.3], [5, 3.2], [6, 2.6], [8, 2], [10, 1.5], [12, 1.1], [16, 0.8], [20, 0.6]],
       "6": [[3, 6], [6, 3], [10, 2], [16, 0.85], [20, 0.7], [25, 0.5]],
       "12": [[3, 7], [6, 3.5], [10, 2.5], [16, 1.6], [20, 1.2], [25, 0.9], [30, 0.6]],
     },
@@ -253,10 +258,10 @@ const CORTE: Record<string, { nombre: string; gas: string; tablas: Record<string
   inoxidable: {
     nombre: "Acero inoxidable (304, 316)", gas: "nitrógeno 12–18 bar (canto limpio, sin oxidar)",
     tablas: {
-      "1": [[1, 18], [2, 6], [3, 2.5], [4, 1.2]],
-      "1.5": [[1, 22], [2, 9], [3, 4], [5, 1.8]],
-      "2": [[1, 25], [2, 12], [3, 6], [5, 2.5], [6, 1.5]],
-      "3": [[1, 35], [3, 10], [5, 4], [8, 1.5], [10, 1]],
+      "1": [[1, 13], [2, 6], [3, 3], [4, 1], [5, 0.6]],
+      "1.5": [[1, 20], [2, 7], [3, 4.5], [4, 3], [5, 1.5], [6, 0.8]],
+      "2": [[1, 28], [2, 10], [3, 5], [4, 3], [5, 2], [6, 1.5]],
+      "3": [[1, 31], [2, 21], [3, 8.5], [4, 5.7], [5, 3.3], [6, 2.3], [8, 1.1], [10, 0.55]],
       "6": [[3, 18], [6, 6], [10, 3], [12, 2], [16, 1]],
       "12": [[3, 40], [6, 15], [10, 6], [16, 2.5], [20, 1.5], [25, 0.8]],
     },
@@ -264,10 +269,10 @@ const CORTE: Record<string, { nombre: string; gas: string; tablas: Record<string
   aluminio: {
     nombre: "Aluminio (5052, 6061)", gas: "nitrógeno 12–18 bar",
     tablas: {
-      "1": [[1, 12], [2, 4], [3, 1.5]],
+      "1": [[1, 12], [2, 4], [3, 1]],
       "1.5": [[1, 16], [2, 6], [3, 2.5], [4, 1.2]],
       "2": [[1, 20], [2, 8], [3, 4], [5, 1.5]],
-      "3": [[1, 28], [3, 7], [5, 3], [8, 1.2]],
+      "3": [[1, 28], [2, 16.5], [3, 7.5], [4, 5.5], [5, 3], [8, 1.2]],
       "6": [[3, 20], [6, 6], [10, 2], [12, 1.4]],
       "12": [[3, 35], [6, 12], [10, 4.5], [16, 1.8], [20, 1.1]],
     },

@@ -5,28 +5,38 @@
 
 import { type Calculadora, type Campo, type Entrada, type Preset, type Resultado, bloque, clamp, fmt, interp, masCercana, minutos, nuevo, num, opciones, r, txt } from "./comun"
 
-// [espesor mm, velocidad mm/min] acero al carbón, velocidad de PRODUCCIÓN (columna "Production" de las
-// tablas de corte Hypertherm Powermax 45 XP/65/85/105, por debajo de la máxima: a la máxima el corte sale
-// con más bisel y escoria). 30 y 125 A son estimadas a partir de las vecinas.
+// [espesor mm, velocidad mm/min] acero al carbón, velocidad de PRODUCCIÓN de antorchas de aire
+// Hypertherm Powermax (por debajo de la máxima: a la máxima el corte sale con más bisel y escoria).
+// Verificado el 16 dic 2026 contra las fichas y manuales del fabricante; cada punto dice de dónde sale:
+//   45 A  · "Production cut chart" del Powermax45 XP (hypertherm.com): 3→5590, 6→2110, 10→920, 12→690, 16→410 (16 ipm).
+//   65 A  · "Production cut chart" del Powermax65 (hypertherm.com): 3→6100, 6→3240, 10→1500, 12→1140, 16→650;
+//           20 y 25 mm = capacidad recomendada de la misma ficha (500 y 250).
+//   85 A  · "Production cut chart" del Powermax85: 6→4400, 12→1600, 20→680, 25→450; 32 mm = capacidad recomendada (250).
+//           3, 10 y 16 mm son interpolados entre esos puntos.
+//   105 A · "Production cut chart" del Powermax105 (hypertherm.com): 6→5090, 8→3870, 12→2060, 20→940; 10, 16 y 25 mm
+//           (2790, 1310, 530) de la tabla "Production Settings" del manual 807390; 38 mm = capacidad recomendada (250).
+//   125 A · tabla "Production Settings" del manual 808080 (Powermax125): 10→3330, 12→2510, 20→1140, 25→780, 32→500;
+//           38 y 44 mm = capacidad recomendada (457 y 250). 6 y 16 mm estimados al 80% de la velocidad máxima publicada.
+//   30 A  · estimada a partir de la de 45 A (no hay tabla de producción publicada para comparar).
 const TABLA: Record<string, number[][]> = {
   "30": [[1, 6500], [1.5, 5000], [3, 2000], [6, 600], [8, 350]],
-  "45": [[1.5, 8000], [3, 5500], [6, 2200], [10, 900], [12, 600], [16, 350]],
-  // 65 A, de 3 a 16 mm: tabla "Production cut chart" de la ficha oficial del Powermax65
-  // (hypertherm.com/hypertherm/powermax/powermax65, revisada el 16 dic 2026): 6100, 3240, 1500, 1140 y 650 mm/min.
-  // 20 y 25 mm: capacidad recomendada de la misma ficha (500 y 250 mm/min).
+  "45": [[1.5, 8000], [3, 5590], [6, 2110], [10, 920], [12, 690], [16, 410]],
   "65": [[3, 6100], [6, 3240], [10, 1500], [12, 1140], [16, 650], [20, 500], [25, 250]],
-  "85": [[3, 7200], [6, 4000], [10, 2250], [12, 1680], [16, 930], [20, 800], [25, 480], [32, 200]],
-  "105": [[6, 4800], [10, 2800], [12, 2240], [16, 1310], [20, 1120], [25, 720], [32, 440], [38, 200]],
-  "125": [[6, 5600], [10, 3450], [12, 2720], [16, 1920], [20, 1440], [25, 960], [32, 600], [38, 420], [44, 280]],
+  "85": [[3, 7200], [6, 4400], [10, 2250], [12, 1600], [16, 1000], [20, 680], [25, 450], [32, 250]],
+  "105": [[6, 5090], [8, 3870], [10, 2790], [12, 2060], [16, 1310], [20, 940], [25, 530], [32, 440], [38, 250]],
+  "125": [[6, 5700], [10, 3330], [12, 2510], [16, 1690], [20, 1140], [25, 780], [32, 500], [38, 457], [44, 250]],
 }
-// alturas (mm) y voltaje de arco típico por amperaje
+// alturas (mm) y voltaje de arco típico por amperaje. Voltajes de las tablas de corte con consumibles
+// Duramax a 1.5 mm de altura (45–85 A) y a 3.2 mm (105–125 A): 65 A → 127 V en 10 mm y 138 V en 20 mm;
+// 85 A → 130 V en 12 mm y 142 V en 25 mm; 105 A → 145 V en 10 mm y 157 V en 25 mm; 125 A → 158 V en 10 mm
+// y 172 V en 32 mm. Los cartuchos SYNC cortan a 3.2 mm de altura y marcan unos 15 V más.
 const AJUSTES: Record<string, { corte: number; perforacion: number; voltaje: [number, number]; kerf: number; aire: string; boquilla: string }> = {
   "30": { corte: 1.5, perforacion: 3.5, voltaje: [95, 115], kerf: 1.1, aire: "5.5 bar, 110 l/min", boquilla: "boquilla 30 A, electrodo estándar" },
   "45": { corte: 1.5, perforacion: 3.8, voltaje: [125, 141], kerf: 1.3, aire: "5.9 bar, 190 l/min", boquilla: "boquilla 45 A + escudo" },
   "65": { corte: 1.5, perforacion: 3.8, voltaje: [120, 140], kerf: 1.7, aire: "5.9 bar, 190–210 l/min", boquilla: "boquilla 65 A + escudo" },
-  "85": { corte: 1.5, perforacion: 3.8, voltaje: [120, 133], kerf: 1.7, aire: "5.9 bar, 190–210 l/min", boquilla: "boquilla 85 A + escudo" },
-  "105": { corte: 3.2, perforacion: 6.4, voltaje: [135, 160], kerf: 1.9, aire: "5.9–6.2 bar, 220–260 l/min", boquilla: "boquilla 105 A + escudo" },
-  "125": { corte: 3.2, perforacion: 6.4, voltaje: [140, 170], kerf: 2.8, aire: "5.9 bar, 280 l/min", boquilla: "boquilla 125 A + escudo" },
+  "85": { corte: 1.5, perforacion: 3.8, voltaje: [118, 144], kerf: 1.7, aire: "5.9 bar, 190–210 l/min", boquilla: "boquilla 85 A + escudo" },
+  "105": { corte: 3.2, perforacion: 6.4, voltaje: [144, 161], kerf: 1.9, aire: "5.9–6.2 bar, 220–260 l/min", boquilla: "boquilla 105 A + escudo" },
+  "125": { corte: 3.2, perforacion: 6.4, voltaje: [152, 176], kerf: 2.8, aire: "5.9 bar, 280 l/min", boquilla: "boquilla 125 A + escudo" },
 }
 export const MAT_PLASMA: Record<string, { nombre: string; vel: number; velGrueso?: number; esp: number; gas?: string; nota?: string }> = {
   acero_dulce: { nombre: "Acero al carbón", vel: 1, esp: 1 },
@@ -107,7 +117,7 @@ export const calcPlasma = (e: Entrada): Resultado => {
   const xN = tabla[tabla.length - 1][0]
   const pos = clamp((Math.log(espEq) - Math.log(x0)) / (Math.log(xN) - Math.log(x0)), 0, 1)
   const voltEst = Math.round(aj.voltaje[0] + pos * (aj.voltaje[1] - aj.voltaje[0]))
-  if (txt(e.thc) !== "no") b.filas.push({ etiqueta: "Voltaje de arco (THC)", valor: `≈ ${voltEst} V`, nota: `rango de tabla ${aj.voltaje[0]}–${aj.voltaje[1]} V; mide el real a la altura de corte y fija ese: sube 1–2 V por cada 0.1 mm más de altura` })
+  if (txt(e.thc) !== "no") b.filas.push({ etiqueta: "Voltaje de arco (THC)", valor: `≈ ${voltEst} V`, nota: `rango de tabla ${aj.voltaje[0]}–${aj.voltaje[1]} V; mide el real a la altura de corte y fija ese: sube 1–2 V por cada 0.1 mm más de altura. Con cartuchos SYNC (altura 3.2 mm) marca unos 15 V más` })
   b.filas.push({ etiqueta: "Ancho de corte (kerf)", valor: `${fmt(kerf, 1)} mm`, nota: "compénsalo en el CAM" })
   b.filas.push({ etiqueta: "Entrada (lead-in)", valor: esp <= 6 ? "arco o recta de 3–5 mm" : `recta de ${fmt(Math.min(esp, 15))} mm, perfora en el desperdicio` })
   if (esp > maxCalidad) {
