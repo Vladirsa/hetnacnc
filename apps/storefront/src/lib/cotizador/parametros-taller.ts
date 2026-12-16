@@ -10,7 +10,7 @@ import { CO2 } from "@/lib/calculadora/laser-co2"
 import { FIBRA_CORTE } from "@/lib/calculadora/laser-fibra"
 import { PLASMA, amperajeRecomendado } from "@/lib/calculadora/plasma"
 import { PRESETS_ROUTER, ROUTER } from "@/lib/calculadora/router"
-import { type Material, type Respuestas, grosorFinal, materialFinal, procesoDe } from "./asistente"
+import { type Material, type Respuestas, grosorFinal, materialFinal, medidasCm, procesoDe } from "./asistente"
 
 export type MedidaArchivo = { tipo: "2d" | "3d"; corte_mm: number; perforaciones: number }
 export type ParametrosTaller = {
@@ -102,4 +102,26 @@ function arma(maquina: string, filas: [string, string][], tiempo: unknown, l: st
 /** Renglón para la descripción que recibe el taller */
 export function textoParametros(x: ParametrosTaller): string {
   return `Parámetros de arranque (Calculadora CNC HETNA, ${x.maquina}): ${x.filas.map((f) => `${f.etiqueta.toLowerCase()} ${f.valor}`).join(", ")}. Ábrelos y ajústalos a tu máquina: ${x.liga}`
+}
+
+/** Geometría leída del archivo, con los nombres de lib/cad (sólo lo que se usa aquí) */
+export type GeoPieza = { tipo: "2d" | "3d"; largo: number; ancho: number; alto: number; corte_mm: number; perforaciones: number; volumen_cm3?: number }
+
+/**
+ * La pieza en números para la app del taller: con ella su simulador se abre ya
+ * lleno (packages/api/src/lib/pieza-trabajo.ts la valida). Sin precio.
+ */
+export function piezaParaTaller(r: Respuestas, geo?: GeoPieza | null, maquina?: string) {
+  const m = materialFinal(r)
+  const g = grosorFinal(r)
+  const cm = medidasCm(r)
+  const base = { material: m || undefined, espesor_mm: g?.mm, maquina: maquina || procesoDe(r).maquina }
+  if (geo && geo.tipo === "3d") {
+    return { tipo: "3d", de_archivo: true, ancho_mm: geo.largo, alto_mm: geo.ancho, largo_mm: geo.alto, volumen_cm3: geo.volumen_cm3, ...base }
+  }
+  if (geo) {
+    return { tipo: "2d", de_archivo: true, ancho_mm: geo.largo, alto_mm: geo.ancho, corte_mm: Math.round(geo.corte_mm), perforaciones: geo.perforaciones, area_mm2: Math.round(geo.largo * geo.ancho), ...base }
+  }
+  if (!m && !cm) return undefined
+  return { tipo: "2d", de_archivo: false, ancho_mm: cm ? cm[0] * 10 : undefined, alto_mm: cm ? cm[1] * 10 : undefined, ...base }
 }

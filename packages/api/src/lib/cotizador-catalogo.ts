@@ -39,7 +39,7 @@ const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&
 const sinTabla = (e: unknown) => /catalogo_solicitudes|42P01|PGRST205/.test((e as Error).message)
 
 /** Cualquier miembro activo del taller (no sólo el administrador). */
-async function tallerDesdeToken(token: string | undefined) {
+export async function tallerDesdeToken(token: string | undefined) {
   if (!token) throw new ErrorSuscripcion("Inicia sesión en el Cotizador.", 401)
   const r = await fetch(`${supaUrl()}/auth/v1/user`, {
     headers: { apikey: supaKey(), Authorization: `Bearer ${token}` },
@@ -51,9 +51,9 @@ async function tallerDesdeToken(token: string | undefined) {
     `/rest/v1/usuarios_negocio?user_id=eq.${user.id}&activo=eq.true&select=negocio_id&order=id.desc&limit=1`
   )
   if (!filas[0]) throw new ErrorSuscripcion("Tu cuenta no tiene taller.", 403)
-  const n = await supa<any[]>(`/rest/v1/negocios?id=eq.${filas[0].negocio_id}&select=id,nombre,telefono&limit=1`)
+  const n = await supa<any[]>(`/rest/v1/negocios?id=eq.${filas[0].negocio_id}&select=id,nombre,telefono,correo&limit=1`)
   if (!n[0]) throw new ErrorSuscripcion("No encontramos tu taller.", 404)
-  return { negocio: n[0] as { id: string; nombre: string | null; telefono: string | null }, correo: user.email || "" }
+  return { negocio: n[0] as { id: string; nombre: string | null; telefono: string | null; correo?: string | null }, correo: user.email || "" }
 }
 
 export type ArchivoSubido = { originalname: string; mimetype: string; size: number; buffer: Buffer }
