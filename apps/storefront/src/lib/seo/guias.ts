@@ -26,12 +26,15 @@ export type Guia = {
   faqs: { p: string; r: string }[]
   enlaces: Enlace[]
   ciudades?: boolean
+  // Tipo de máquina que debe tener el taller (perfil → máquinas), cuando el
+  // servicio no basta: «Corte láser» lo dan talleres de CO2 y de fibra.
+  maquina?: string
   // Calculadora de precio dentro de la página (la misma de /cotizar/<servicio>)
   calculadora?: Calculadora
 }
 
 export type Calculadora = {
-  servicio: "laser_co2" | "router" | "plasma" | "impresion_3d"
+  servicio: "laser_co2" | "laser_fibra" | "router" | "plasma" | "impresion_3d"
   titulo: string
   materiales: string[]
   servicioSolicitud: string
@@ -48,6 +51,15 @@ export const CALC_PLASMA: Calculadora = {
   materiales: ["Acero al carbón", "Acero inoxidable", "Aluminio"],
   opcion: { campo: "calibre", etiqueta: "Grosor", valores: ["Lámina delgada (cal. 20 a 12)", "Placa (cal. 10 o más grueso)"] },
   servicioSolicitud: "Corte plasma",
+}
+
+// Igual que /cotizar/laser-fibra
+export const CALC_FIBRA: Calculadora = {
+  servicio: "laser_fibra",
+  titulo: "láser de fibra",
+  materiales: ["Acero al carbón", "Acero inoxidable", "Aluminio"],
+  opcion: { campo: "calibre", etiqueta: "Grosor", valores: ["Lámina delgada (cal. 20 a 12)", 'Lámina gruesa (1/8", 3 mm)'] },
+  servicioSolicitud: "Corte láser",
 }
 
 export const CALC_3D: Calculadora = {
@@ -496,7 +508,67 @@ export const GUIAS: Guia[] = [
     enlaces: [
       { href: "/cotizar/corte-plasma", texto: "Precio de corte plasma", detalle: "Estimado al instante" },
       { href: "/cnc/preparar-archivo-corte-plasma", texto: "Cómo preparar tu archivo para plasma", detalle: "Puentes, agujeros y escala" },
+      { href: "/cnc/corte-laser-fibra", texto: "Corte láser de metal (fibra)", detalle: "Borde fino en lámina" },
       { href: "/disenar/letreros", texto: "Diseñar letreros", detalle: "Genera el DXF de tu letrero" },
+      { href: "/talleres", texto: "Talleres de la red", detalle: "Con reputación medida" },
+    ],
+  },
+  {
+    slug: "corte-laser-fibra",
+    titulo: "Corte láser de metal (fibra): acero y aluminio",
+    descripcion: "Corte láser de fibra en lámina de acero, inoxidable y aluminio con talleres de México. Qué se corta, cómo preparar tu archivo y precio al instante.",
+    h1: "Corte láser de metal con láser de fibra",
+    intro: [
+      "El láser de fibra corta lámina de metal —acero al carbón, acero inoxidable y aluminio— con un borde fino y limpio y detalle más pequeño que el plasma. Es el proceso para piezas de lámina precisas: gabinetes, soportes, placas, letreros y piezas para doblar.",
+      "Calcula el precio al instante o publica tu trabajo para que talleres con láser de fibra te manden su propuesta, en tu ciudad o con envío.",
+    ],
+    servicio: "Corte láser",
+    coincide: ["Corte láser"],
+    maquina: "laser_fibra",
+    materiales: ["Acero", "Acero inoxidable", "Aluminio"],
+    tipo: "Corte láser de fibra en metal",
+    cta: { href: "/cotizar/laser-fibra", texto: "Ver precio al instante" },
+    ciudades: true,
+    calculadora: CALC_FIBRA,
+    secciones: [
+      {
+        titulo: "Qué se corta con láser de fibra",
+        parrafos: [
+          "Lámina de acero al carbón, acero inoxidable y aluminio; con algunos equipos también latón y cobre. El grosor máximo depende de la potencia del láser: cada taller dice en su perfil qué equipo tiene. Madera, MDF y acrílico no se cortan con fibra: eso va con láser CO2.",
+        ],
+      },
+      {
+        titulo: "Láser de fibra, CO2 o plasma",
+        lista: [
+          "Fibra: lámina de metal con borde fino, agujeros pequeños y detalle.",
+          "CO2: MDF, madera, acrílico, cartón, piel y tela.",
+          "Plasma: placa de acero gruesa y piezas donde el acabado del borde importa menos; suele salir más económico.",
+        ],
+      },
+      {
+        titulo: "Cómo preparar el archivo",
+        lista: [
+          "DXF en milímetros y a escala 1:1.",
+          "Contornos cerrados y sin líneas duplicadas.",
+          "Indica el material, el grosor (calibre o milímetros) y la cantidad.",
+          "Si la pieza lleva dobleces, súbela en STEP o indica las cotas: el taller necesita el desarrollo plano.",
+        ],
+      },
+      {
+        titulo: "Usos más comunes",
+        lista: ["Gabinetes y cajas de lámina", "Soportes, escuadras y placas", "Letreros y figuras de metal", "Piezas para maquinaria", "Decoración y celosías de metal", "Prototipos de lámina"],
+      },
+    ],
+    faqs: [
+      { p: "¿Cuánto cuesta el corte láser de fibra?", r: "Depende de los metros de corte, el número de perforaciones, el material, el grosor y la cantidad. Con la calculadora ves un rango al instante; para un precio exacto publica tu trabajo y compara propuestas." },
+      { p: "¿Láser de fibra o plasma?", r: "La fibra deja un borde más fino y detalle más pequeño en lámina; el plasma es más económico y corta placa gruesa. Si no sabes, publica tu trabajo y deja que el taller te recomiende." },
+      { p: "¿Pueden doblar la pieza?", r: "Algunos talleres tienen dobladora. Indícalo al pedir precio y sube tu pieza en STEP para que tomen en cuenta los dobleces." },
+      { p: "¿Hacen envíos?", r: "Sí. Cada taller dice en su propuesta si el precio incluye envío; si prefieres recoger en tu ciudad, indícalo." },
+    ],
+    enlaces: [
+      { href: "/cotizar/laser-fibra", texto: "Precio de láser de fibra", detalle: "Estimado al instante" },
+      { href: "/cnc/corte-plasma", texto: "Corte plasma CNC", detalle: "Para placa gruesa" },
+      { href: "/cnc/corte-laser-mdf", texto: "Corte láser CO2 de MDF", detalle: "Madera y acrílico" },
       { href: "/talleres", texto: "Talleres de la red", detalle: "Con reputación medida" },
     ],
   },
@@ -963,3 +1035,40 @@ export const h1EnCiudad = (g: Pick<Guia, "h1">, c: Pick<Ciudad, "nombre">) => `$
 
 export const guiaPorSlug = (slug: string) => GUIAS.find((g) => g.slug === slug)
 export const ciudadPorSlug = (slug: string) => CIUDADES.find((c) => c.slug === slug)
+
+/** Talleres que cuentan para una guía: por servicio y, si la guía lo pide, por tipo de máquina. Pura. */
+export function tallerDeGuia(
+  g: Pick<Guia, "coincide" | "maquina">,
+  t: { perfil: { servicios: string[]; maquinas?: { tipo?: string }[] } }
+): boolean {
+  if (!t.perfil.servicios.some((s) => g.coincide.includes(s))) return false
+  return !g.maquina || (t.perfil.maquinas || []).some((m) => m.tipo === g.maquina)
+}
+
+// Alto aproximado (px, en computadora) de una sección en la columna de junto a
+// la calculadora y de lo fijo de esa columna, para decidir cuántas secciones
+// suben ahí sin que sobre espacio en blanco en ninguna de las dos columnas.
+const LINEA = 23.5
+const lineas = (t: string, ancho: number) => Math.max(1, Math.ceil(t.length / ancho))
+export const altoSeccion = (s: Seccion) =>
+  74 + (s.parrafos || []).reduce((n, p) => n + lineas(p, 70) * LINEA + 8, 0) + (s.lista || []).reduce((n, x) => n + lineas(x, 64) * LINEA + 6, 8)
+const ALTO_FIJO = 803 // texto + «Cómo funciona» + «Pagas protegido» + separaciones
+const altoCalculadora = (c: Calculadora) => 1197 + (c.opcion ? 83 : 0) + (c.pideAlto ? 9 : 0)
+
+/**
+ * Cuántas secciones van junto a la calculadora: las primeras que hacen la
+ * columna al menos tan alta como la calculadora (la calculadora acompaña al
+ * bajar, así que lo que sobre de la columna no deja hueco); si ni con 3
+ * alcanza, 3 y la tarjeta verde se estira lo que falte. Pura.
+ */
+export function seccionesJuntoACalculadora(g: Pick<Guia, "secciones" | "calculadora">): number {
+  if (!g.calculadora) return 0
+  const meta = altoCalculadora(g.calculadora) - 30
+  const tope = Math.min(3, g.secciones.length)
+  let alto = ALTO_FIJO
+  for (let n = 1; n <= tope; n++) {
+    alto += altoSeccion(g.secciones[n - 1]) + 16
+    if (alto >= meta) return n
+  }
+  return tope
+}

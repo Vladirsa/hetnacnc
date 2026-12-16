@@ -29,7 +29,7 @@ import { listCourses } from "@/lib/data/courses"
 import { trabajosAbiertos } from "@/lib/trabajos/datos"
 import { ESTADOS_LICITACION } from "@/lib/licitaciones-gobierno/estados"
 import { SITIO_CANONICO } from "@/lib/helpers/hreflang"
-import { CIUDADES, GUIAS, enCiudad } from "@/lib/seo/guias"
+import { CIUDADES, GUIAS, enCiudad, tallerDeGuia } from "@/lib/seo/guias"
 import { PROGRAMAS } from "@/lib/seo/programas"
 import { MIN_INDEXAR, categoriaMaquinas, inicioMaquinas, landingsDe, rutaModelo } from "@/lib/maquinas/datos"
 
@@ -168,7 +168,7 @@ async function ciudadesIndexables(): Promise<string[]> {
   const talleres = await listarTalleres().catch(() => [])
   const rutas: string[] = []
   for (const g of GUIAS.filter((x) => x.ciudades)) {
-    const delServicio = talleres.filter((t) => t.perfil.servicios.some((s) => g.coincide.includes(s)))
+    const delServicio = talleres.filter((t) => tallerDeGuia(g, t))
     for (const c of CIUDADES) {
       // Misma regla que la página (noindex si no): talleres de la red o empresas del directorio
       if (
