@@ -45,11 +45,11 @@ L.push("const plasmaAjustes = <int, List<double>>{")
 for (const a of Object.keys(AJUSTES).sort(porNumero)) { const j = AJUSTES[a]; L.push(`  ${a}: [${[j.corte, j.perforacion, j.voltaje[0], j.voltaje[1], j.kerf].map(n).join(", ")}],`) }
 L.push("};")
 L.push("")
-L.push("/// Corte por fibra: material → kW → [[espesor mm, m/min]].")
-L.push("const fibraCorte = <String, Map<double, List<List<double>>>>{")
+L.push("/// Corte por fibra: material → watts de la fuente → [[espesor mm, m/min]]. (Dart no admite decimales como llave de un mapa constante: 1.5 kW va como 1500.)")
+L.push("const fibraCorte = <String, Map<int, List<List<double>>>>{")
 for (const [app, web] of Object.entries(FIBRA)) {
   L.push(`  '${app}': {`)
-  for (const kw of Object.keys(CORTE[web].tablas).sort(porNumero)) L.push(`    ${kw}: ${tabla(CORTE[web].tablas[kw])},`)
+  for (const kw of Object.keys(CORTE[web].tablas).sort(porNumero)) L.push(`    ${Math.round(Number(kw) * 1000)}: ${tabla(CORTE[web].tablas[kw])},`)
   L.push("  },")
 }
 L.push("};")
