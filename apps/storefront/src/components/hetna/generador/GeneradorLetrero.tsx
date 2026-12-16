@@ -15,8 +15,8 @@ import { vectorADibujo, vectorDXF, vectorSVG } from "@/lib/generador/trazado"
 import { dibujoDXF, dibujoSVG } from "@/lib/generador/vectores"
 import { CentroFabricacion, useFabricacion } from "@/components/hetna/estudio/FabricacionPropia"
 
-const CDN = "https://cdn.jsdelivr.net/npm"
-const OPENTYPE = `${CDN}/opentype.js@1.3.4/dist/opentype.min.js`
+// servidos desde HETNA (app/api/fuentes): sin depender de cdn.jsdelivr.net en el navegador
+const OPENTYPE = "/api/fuentes/opentype.js"
 
 // Tipografías libres (licencia OFL) servidas por Fontsource
 type Tipo = { id: string; peso: number; nombre: string; grupo: "Molde" | "Cursiva" | "Esténcil" }
@@ -41,7 +41,7 @@ const FUENTES: Tipo[] = [
   { id: "stardos-stencil", peso: 700, nombre: "Stardos Stencil", grupo: "Esténcil" },
   { id: "allerta-stencil", peso: 400, nombre: "Allerta Stencil", grupo: "Esténcil" },
 ]
-const archivoFuente = (t: Tipo, ext: "woff" | "woff2") => `${CDN}/@fontsource/${t.id}@5.3.0/files/${t.id}-latin-${t.peso}-normal.${ext}`
+const archivoFuente = (t: Tipo, ext: "woff" | "woff2") => `/api/fuentes/${t.id}-${t.peso}.${ext}`
 const FRESAS = [
   { etiqueta: "1/8 in", mm: 3.175 },
   { etiqueta: "1/4 in", mm: 6.35 },

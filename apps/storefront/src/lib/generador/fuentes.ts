@@ -3,8 +3,8 @@
 
 import type { Fuente } from "@/lib/generador/letreros"
 
-const CDN = "https://cdn.jsdelivr.net/npm"
-const OPENTYPE = `${CDN}/opentype.js@1.3.4/dist/opentype.min.js`
+// servidos desde HETNA (app/api/fuentes): sin depender de cdn.jsdelivr.net en el navegador
+const OPENTYPE = "/api/fuentes/opentype.js"
 
 export type Tipo = { id: string; peso: number; nombre: string; grupo: "Molde" | "Cursiva" | "Esténcil" }
 
@@ -30,7 +30,7 @@ export const FUENTES: Tipo[] = [
   { id: "allerta-stencil", peso: 400, nombre: "Allerta Stencil", grupo: "Esténcil" },
 ]
 
-export const archivoFuente = (t: Tipo, ext: "woff" | "woff2") => `${CDN}/@fontsource/${t.id}@5.3.0/files/${t.id}-latin-${t.peso}-normal.${ext}`
+export const archivoFuente = (t: Tipo, ext: "woff" | "woff2") => `/api/fuentes/${t.id}-${t.peso}.${ext}`
 
 type Opentype = { parse(b: ArrayBuffer): Fuente }
 let opentypeListo: Promise<Opentype> | null = null
