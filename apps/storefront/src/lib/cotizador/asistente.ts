@@ -180,6 +180,8 @@ export type Respuestas = {
   alto: string // cm
   cantidad: number
   idea: string
+  /** Subió su DXF/SVG/STL y de ahí salieron las medidas: no se pregunta el tamaño */
+  medidasArchivo?: boolean
 }
 
 export const RESPUESTAS_INICIALES: Respuestas = {
@@ -204,7 +206,7 @@ export function preguntas(r: Respuestas): Pregunta[] {
   if (r.que !== "impresion3d") p.push("material")
   const m = materialFinal(r)
   if (m && grososPara(m).length && r.que !== "grabado") p.push("grosor")
-  if (r.que !== "grabado") p.push("tamano")
+  if (r.que !== "grabado" && !(r.medidasArchivo && medidasCm(r))) p.push("tamano")
   p.push("cantidad", "idea", "datos")
   return p
 }
@@ -224,6 +226,9 @@ export function grosorFinal(r: Respuestas): Grosor | null {
   if (r.grosor && r.grosor !== "no_se") return g.find((x) => x.clave === r.grosor) || null
   return grosorRecomendado(m, r.que, r.lugar || "no_se")
 }
+
+/** mm del archivo → texto en cm para el asistente (1 decimal, sin ceros de más) */
+export const mmACm = (mm: number) => String(Math.round(mm) / 10)
 
 /** Medidas en cm: las escritas o las del tamaño de referencia */
 export function medidasCm(r: Respuestas): [number, number] | null {
@@ -301,7 +306,7 @@ export function resumen(r: Respuestas): { etiqueta: string; valor: string }[] {
   add("Cómo", r.forma && r.forma !== "no_se" ? nombreDe(OPCIONES_FORMA, r.forma) : esRelieve(r) ? "Tallado con volumen (3D)" : r.que === "grabado" ? "Grabado encima" : r.que ? "Recortado (2D)" : undefined)
   add("Dónde va", r.lugar && r.lugar !== "no_se" ? nombreDe(OPCIONES_LUGAR, r.lugar) : undefined)
   add("Material", materialTexto(r) ? `${materialTexto(r)}${r.material === "no_se" ? " (recomendado)" : ""}` : r.material === "no_se" ? "Que el taller recomiende" : undefined)
-  add("Medidas", cm ? `${cm[0]} × ${cm[1]} cm${r.tamano !== "medidas" ? " aprox." : ""}` : r.tamano === "no_se" ? "Por definir con el taller" : undefined)
+  add("Medidas", cm ? `${cm[0]} × ${cm[1]} cm${r.medidasArchivo ? " (de su archivo)" : r.tamano !== "medidas" ? " aprox." : ""}` : r.tamano === "no_se" ? "Por definir con el taller" : undefined)
   add("Cantidad", `${r.cantidad} ${r.cantidad === 1 ? "pieza" : "piezas"}`)
   add("Máquina", p.maquina)
   add("Material a usar", m && hojasDe(r) ? hojasDe(r) : undefined)

@@ -90,14 +90,14 @@ const datosHerramienta = (h: HerramientaDiseno) => {
 
 // Guía con precio y talleres para mandar a fabricar lo que sale de la herramienta (lib/seo/guias.ts)
 const GUIA_DE_HERRAMIENTA: Record<string, [string, string]> = {
-  celosias: ["celosias-mdf-a-medida", "¿No tienes máquina? Celosías de MDF a medida con precio al instante"],
-  "celosia-desde-imagen": ["celosias-mdf-a-medida", "¿No tienes máquina? Celosías de MDF a medida con precio al instante"],
-  "letras-3d": ["letras-3d-acrilico", "¿No tienes máquina? Letras 3D de acrílico y MDF con precio al instante"],
-  "moldes-3d": ["moldes-3d-resina", "¿No tienes impresora? Moldes impresos en 3D con precio al instante"],
-  "partir-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D con precio al instante"],
-  "modelos-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D con precio al instante"],
-  "grabado-foto": ["grabado-laser", "¿No tienes láser? Grabado láser con precio al instante"],
-  "codigo-qr": ["grabado-laser", "¿No tienes láser? Grabado láser con precio al instante"],
+  celosias: ["celosias-mdf-a-medida", "¿No tienes máquina? Celosías de MDF a medida: pide precio a los talleres"],
+  "celosia-desde-imagen": ["celosias-mdf-a-medida", "¿No tienes máquina? Celosías de MDF a medida: pide precio a los talleres"],
+  "letras-3d": ["letras-3d-acrilico", "¿No tienes máquina? Letras 3D de acrílico y MDF: pide precio a los talleres"],
+  "moldes-3d": ["moldes-3d-resina", "¿No tienes impresora? Moldes impresos en 3D: pide precio a los talleres"],
+  "partir-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "modelos-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "grabado-foto": ["grabado-laser", "¿No tienes láser? Grabado láser: pide precio a los talleres"],
+  "codigo-qr": ["grabado-laser", "¿No tienes láser? Grabado láser: pide precio a los talleres"],
 }
 
 // Texto visible debajo de la herramienta (sale en el HTML del servidor): qué hace

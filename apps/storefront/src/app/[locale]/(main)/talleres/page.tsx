@@ -39,7 +39,7 @@ const PREGUNTAS_TALLER = [
   },
   {
     p: "¿Cuánto cobra un taller CNC?",
-    r: "Cada taller cobra según el tiempo de máquina, el material, la preparación del programa y la cantidad; muchos tienen un mínimo por trabajo. En HETNA puedes calcular un estimado al instante para corte láser, router, plasma e impresión 3D, y recibir propuestas reales de varios talleres.",
+    r: "Cada taller cobra según el tiempo de máquina, el material, la preparación del programa y la cantidad; muchos tienen un mínimo por trabajo. En HETNA publicas tu trabajo gratis y varios talleres te mandan su propuesta con precio; las comparas y eliges.",
   },
   {
     p: "¿Los talleres aceptan pedidos de una pieza?",

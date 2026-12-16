@@ -11,9 +11,10 @@ import { EN_META_C } from "./en-meta-c"
 import { EN_META_D } from "./en-meta-d"
 import { EN_META_E } from "./en-meta-e"
 import { EN_META_F } from "./en-meta-f"
+import { REGLAS_SIN_PRECIO } from "./en-sin-precio"
 
 // Metadata de las páginas (títulos y descripciones para Google): sólo en el servidor
 const EN_META = { ...EN_META_A, ...EN_META_B, ...EN_META_C, ...EN_META_D, ...EN_META_E, ...EN_META_F }
 
 export const EN: Record<string, string> = { ...EN_S, ...EN_META, ...EN_SITIO }
-export const REGLAS: [RegExp, string][] = [...REGLAS_SITIO, ...REGLAS_S]
+export const REGLAS: [RegExp, string][] = [...REGLAS_SITIO, ...REGLAS_S, ...REGLAS_SIN_PRECIO]

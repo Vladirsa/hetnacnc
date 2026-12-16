@@ -486,7 +486,7 @@ export function GeneradorLlaveros({ cabecera }: { cabecera?: React.ReactNode } =
         <BotonesCam nombre={archivo} dxf={() => dibujoDXF(r!.dibujo)} stl={() => mallaSTL(r!.malla)} />
       </TarjetaExport>
 
-      <TarjetaExport titulo="¿Cuánto cuesta?" nota={`Precio para ${piezas} ${piezas === 1 ? "pieza" : "piezas"}, al instante en el Cotizador.`}>
+      <TarjetaExport titulo="¿Cuánto cuesta?" nota="Manda tu archivo con la cantidad y los talleres te mandan su precio.">
         <div className="flex gap-2">
           <Boton
             tipo="verde"
@@ -495,7 +495,7 @@ export function GeneradorLlaveros({ cabecera }: { cabecera?: React.ReactNode } =
                 setAviso("El archivo es muy grande para pasarlo al Cotizador. Descárgalo y súbelo ahí.")
             }}
           >
-            <T>Cotizador</T>
+            <T>Pedir precio</T>
           </Boton>
         </div>
       </TarjetaExport>

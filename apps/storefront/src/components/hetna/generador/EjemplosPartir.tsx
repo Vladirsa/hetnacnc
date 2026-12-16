@@ -97,7 +97,7 @@ export function EjemplosPartir() {
           <li><T>Sube tu STL, OBJ o STEP.</T></li>
           <li><T>Elige tu impresora: repartimos los cortes para que cada pieza quepa en la cama.</T></li>
           <li><T>Mueve o agrega cortes (con las barras o tocando el modelo) y elige pernos, perno integrado o imanes, y cuántos por unión.</T></li>
-          <li><T>Descarga todo en un ZIP, ve el precio en el Cotizador o pide que un taller te lo imprima.</T></li>
+          <li><T>Descarga todo en un ZIP o pide precio a los talleres para que te lo impriman.</T></li>
         </ol>
         <ul className="m-0 mt-4 grid list-none gap-2 p-0 sm:grid-cols-2">
           {PORQUE.map(([t, d]) => (
