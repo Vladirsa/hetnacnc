@@ -243,7 +243,7 @@ export const FIBRA_MARCADO: Calculadora = {
 // rango: acero al carbón de 3 mm a 2 y 3 kW, 5 mm a 1.5 kW, y casi todo el inoxidable de 1 a 3 kW (de 5 mm en
 // adelante salía 20–80% más rápido que la tabla). Las tablas de 6 y 12 kW y las de latón y galvanizado no
 // tienen todavía una tabla de fabricante con qué compararlas.
-const CORTE: Record<string, { nombre: string; gas: string; tablas: Record<string, number[][]> }> = {
+export const CORTE: Record<string, { nombre: string; gas: string; tablas: Record<string, number[][]> }> = {
   acero_dulce: {
     nombre: "Acero al carbón (A36, 1018)", gas: "oxígeno (0.5–0.8 bar); en ≤ 3 mm nitrógeno o aire a 10–14 bar va más rápido y sin óxido",
     tablas: {

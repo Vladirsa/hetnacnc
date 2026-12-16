@@ -18,7 +18,7 @@ import { type Calculadora, type Campo, type Entrada, type Preset, type Resultado
 //   125 A · tabla "Production Settings" del manual 808080 (Powermax125): 10→3330, 12→2510, 20→1140, 25→780, 32→500;
 //           38 y 44 mm = capacidad recomendada (457 y 250). 6 y 16 mm estimados al 80% de la velocidad máxima publicada.
 //   30 A  · estimada a partir de la de 45 A (no hay tabla de producción publicada para comparar).
-const TABLA: Record<string, number[][]> = {
+export const TABLA: Record<string, number[][]> = {
   "30": [[1, 6500], [1.5, 5000], [3, 2000], [6, 600], [8, 350]],
   "45": [[1.5, 8000], [3, 5590], [6, 2110], [10, 920], [12, 690], [16, 410]],
   "65": [[3, 6100], [6, 3240], [10, 1500], [12, 1140], [16, 650], [20, 500], [25, 250]],
@@ -30,7 +30,7 @@ const TABLA: Record<string, number[][]> = {
 // Duramax a 1.5 mm de altura (45–85 A) y a 3.2 mm (105–125 A): 65 A → 127 V en 10 mm y 138 V en 20 mm;
 // 85 A → 130 V en 12 mm y 142 V en 25 mm; 105 A → 145 V en 10 mm y 157 V en 25 mm; 125 A → 158 V en 10 mm
 // y 172 V en 32 mm. Los cartuchos SYNC cortan a 3.2 mm de altura y marcan unos 15 V más.
-const AJUSTES: Record<string, { corte: number; perforacion: number; voltaje: [number, number]; kerf: number; aire: string; boquilla: string }> = {
+export const AJUSTES: Record<string, { corte: number; perforacion: number; voltaje: [number, number]; kerf: number; aire: string; boquilla: string }> = {
   "30": { corte: 1.5, perforacion: 3.5, voltaje: [95, 115], kerf: 1.1, aire: "5.5 bar, 110 l/min", boquilla: "boquilla 30 A, electrodo estándar" },
   "45": { corte: 1.5, perforacion: 3.8, voltaje: [125, 141], kerf: 1.3, aire: "5.9 bar, 190 l/min", boquilla: "boquilla 45 A + escudo" },
   "65": { corte: 1.5, perforacion: 3.8, voltaje: [120, 140], kerf: 1.7, aire: "5.9 bar, 190–210 l/min", boquilla: "boquilla 65 A + escudo" },
