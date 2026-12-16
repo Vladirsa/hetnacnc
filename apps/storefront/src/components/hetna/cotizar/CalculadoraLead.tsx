@@ -20,9 +20,7 @@ import { nuevoEventoEstimado, trackEstimadoInstantaneo } from "@/lib/analytics/e
 import { permiteRastreo } from "@/lib/hetna/consentimiento"
 import { acabadosReferencia, cotizarLead, precioEnVivo, type AcabadoReferencia, type CotizarLeadInput, type PrecioEnVivo } from "@/lib/cotizar/acciones"
 import { mandarAFabricar } from "@/lib/generador/aCotizador"
-import { EMPRESA } from "@/lib/hetna/empresa"
 import { PLAZO_PRIMERA_RESPUESTA } from "@/lib/hetna/promesas"
-import { whatsappConTexto } from "@/lib/hetna/navegacion"
 import { conIva, cuConIva } from "@/lib/cotizador/precio-mostrar"
 
 type Props = {
@@ -261,25 +259,6 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
     })
   }
 
-  // Mensaje de WhatsApp con todo lo capturado: servicio, material, medidas,
-  // cantidad, archivo y el estimado que vio (prueba 2 con 20 celulares, dic
-  // 2026: el mensaje llegaba sin material ni cantidad y había que preguntar todo).
-  const mensajeWhatsApp = () => {
-    const d = formRef.current ? new FormData(formRef.current) : null
-    const material = String(d?.get("material") || "").trim()
-    const cantidad = Number(d?.get("cantidad") || 0)
-    const partes = [`Hola HETNA CNC, quiero cotizar ${tituloServicio.toLowerCase()}`]
-    if (material) partes.push(`en ${material}`)
-    if (medidas.ancho && medidas.largo)
-      partes.push(`de ${medidas.ancho} x ${medidas.largo}${pideAlto && medidas.alto ? ` x ${medidas.alto}` : ""} mm`)
-    if (cantidad > 0) partes.push(`${cantidad} pieza${cantidad === 1 ? "" : "s"}`)
-    let texto = partes.join(", ") + "."
-    if (pieza) texto += ` Tengo el archivo ${pieza.nombre}.`
-    const est = estado.paso === "resultado" ? { min: estado.min, max: estado.max } : vivo ? { min: vivo.minimo, max: vivo.maximo } : null
-    if (est) texto += ` La calculadora me dio un estimado de ${formatoMXN(est.min)} a ${formatoMXN(est.max)}.`
-    return whatsappConTexto(EMPRESA.whatsapp, texto)
-  }
-
   // Precio formal: abre la solicitud con material, medidas, cantidad y (si lo
   // subió) el archivo ya puestos. Sin archivo, o si es muy grande para pasarlo
   // así, se abre la solicitud con los datos y el cliente lo sube ahí.
@@ -354,14 +333,9 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
         >
           <T>Pedir precio formal a talleres</T>
         </button>
-        <a
-          href={estado.whatsappUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center justify-center border border-[#E7E4DC] text-[#1B1B18] font-semibold px-5 py-3 rounded-[10px] text-[15px] hover:border-[#C2560A]"
-        >
-          <T>Preguntar por WhatsApp</T>
-        </a>
+        <p className="m-0 text-[14px] text-[#40403A]">
+          <T>Los talleres te hacen sus preguntas dentro de HETNA y tú contestas desde la liga que te llega por correo. No tienes que dar tu teléfono a nadie.</T>
+        </p>
       </div>
     )
   }
@@ -375,22 +349,22 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
       className="bg-white border border-[#E7E4DC] rounded-[14px] p-6 flex flex-col gap-4"
     >
       <p className="m-0 text-[15px] font-bold text-[#1B1B18]"><T>Calcula tu precio de</T> <T>{tituloServicio}</T></p>
-      {/* WhatsApp también arriba: abajo se movía cuando aparecía el precio en vivo
-          y el toque caía en otro lado (ronda 4, Gaby) */}
+      {/* Para quien no sabe de máquinas, materiales ni grosores (dic 2026): el
+          asistente pregunta con dibujos qué quiere hacer y arma lo técnico. */}
       <a
-        href={mensajeWhatsApp()}
-        onClick={(e) => {
-          e.currentTarget.href = mensajeWhatsApp()
-        }}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="-mt-2 inline-flex min-h-[40px] items-center self-start text-[13.5px] font-semibold text-[#137A3D] underline"
+        href={`/${locale}/cotizar`}
+        data-testid="ir-asistente"
+        className="-mt-1 flex min-h-[56px] items-center gap-3 rounded-[12px] border-2 border-[#C2560A]/40 bg-[#FFF6EE] px-4 py-3 text-left hover:border-[#C2560A]"
       >
-        <T>¿Prefieres WhatsApp? Escríbenos con tus medidas</T>
+        <span className="text-[26px] leading-none" aria-hidden="true">🧭</span>
+        <span>
+          <span className="block text-[16px] font-bold text-[#142033]"><T>¿No sabes qué material, grosor o medidas poner?</T></span>
+          <span className="block text-[14px] text-[#5A3A1E]"><T>Te guiamos paso a paso con dibujos. Sin tecnicismos →</T></span>
+        </span>
       </a>
 
       <div id="archivo-calculadora" className="flex flex-col gap-2 scroll-mt-24 rounded-[10px] border border-dashed border-[#C9C4B8] bg-[#FFFFFF] p-3">
-        <div className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
+        <div className="flex flex-col gap-1.5 text-[15px] font-semibold text-[#1B1B18]">
           <T>¿Tienes el archivo de tu pieza? Súbelo para verla y tomar sus medidas (opcional)</T>
           <ElegirArchivo
             accept=".dxf,.svg,.stl,.obj,.step,.stp"
@@ -414,9 +388,9 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
         {avisoArchivo && <span className="text-[12.5px] text-[#B34D07]"><T>{avisoArchivo}</T></span>}
       </div>
 
-      <label className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
+      <label className="flex flex-col gap-1.5 text-[15px] font-semibold text-[#1B1B18]">
         <T>Material</T>
-        <select name="material" required className="border border-[#E7E4DC] rounded-[8px] px-3 py-2.5 text-[14px]">
+        <select name="material" required className="min-h-[52px] border border-[#D9D4C8] rounded-[10px] px-3 py-3 text-[16px]">
           {materiales.map((m) => (
             <option key={m} value={m}>{m}</option>
           ))}
@@ -424,27 +398,27 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
       </label>
 
       <div className="grid grid-cols-2 gap-3">
-        <label className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
+        <label className="flex flex-col gap-1.5 text-[15px] font-semibold text-[#1B1B18]">
           <T>Ancho (mm)</T>
-          <input name="ancho" type="number" min={1} step="0.1" inputMode="decimal" required value={medidas.ancho} onChange={(e) => setMedidas({ ...medidas, ancho: e.target.value })} className="border border-[#E7E4DC] rounded-[8px] px-3 py-2.5 text-[14px]" />
+          <input name="ancho" type="number" min={1} step="0.1" inputMode="decimal" required value={medidas.ancho} onChange={(e) => setMedidas({ ...medidas, ancho: e.target.value })} className="min-h-[52px] border border-[#D9D4C8] rounded-[10px] px-3 py-3 text-[16px]" />
         </label>
-        <label className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
+        <label className="flex flex-col gap-1.5 text-[15px] font-semibold text-[#1B1B18]">
           <T>Alto (mm)</T>
-          <input name="largo" type="number" min={1} step="0.1" inputMode="decimal" required value={medidas.largo} onChange={(e) => setMedidas({ ...medidas, largo: e.target.value })} className="border border-[#E7E4DC] rounded-[8px] px-3 py-2.5 text-[14px]" />
+          <input name="largo" type="number" min={1} step="0.1" inputMode="decimal" required value={medidas.largo} onChange={(e) => setMedidas({ ...medidas, largo: e.target.value })} className="min-h-[52px] border border-[#D9D4C8] rounded-[10px] px-3 py-3 text-[16px]" />
         </label>
       </div>
 
       {pideAlto && (
-        <label className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
+        <label className="flex flex-col gap-1.5 text-[15px] font-semibold text-[#1B1B18]">
           <T>Profundidad (mm)</T>
-          <input name="alto" type="number" min={0.1} step="0.1" inputMode="decimal" required value={medidas.alto} onChange={(e) => setMedidas({ ...medidas, alto: e.target.value })} className="border border-[#E7E4DC] rounded-[8px] px-3 py-2.5 text-[14px]" />
+          <input name="alto" type="number" min={0.1} step="0.1" inputMode="decimal" required value={medidas.alto} onChange={(e) => setMedidas({ ...medidas, alto: e.target.value })} className="min-h-[52px] border border-[#D9D4C8] rounded-[10px] px-3 py-3 text-[16px]" />
         </label>
       )}
 
       {opcion && (
-        <label className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
+        <label className="flex flex-col gap-1.5 text-[15px] font-semibold text-[#1B1B18]">
           <T>{opcion.etiqueta}</T>
-          <select name={opcion.campo} defaultValue={opcion.inicial} className="border border-[#E7E4DC] rounded-[8px] px-3 py-2.5 text-[14px]">
+          <select name={opcion.campo} defaultValue={opcion.inicial} className="min-h-[52px] border border-[#D9D4C8] rounded-[10px] px-3 py-3 text-[16px]">
             {opcion.valores.map((v) => (
               <option key={v} value={v}>{v}</option>
             ))}
@@ -467,9 +441,9 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
         </fieldset>
       )}
 
-      <label className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
+      <label className="flex flex-col gap-1.5 text-[15px] font-semibold text-[#1B1B18]">
         <T>Cantidad de piezas</T>
-        <input name="cantidad" type="number" min={1} step="1" defaultValue={1} required aria-invalid={avisoCantidad ? true : undefined} className="border border-[#E7E4DC] rounded-[8px] px-3 py-2.5 text-[14px]" />
+        <input name="cantidad" type="number" min={1} step="1" defaultValue={1} required aria-invalid={avisoCantidad ? true : undefined} className="min-h-[52px] border border-[#D9D4C8] rounded-[10px] px-3 py-3 text-[16px]" />
         {avisoCantidad && <span className="text-[12.5px] text-[#B34D07]" role="alert"><T>{avisoCantidad}</T></span>}
       </label>
 
@@ -498,9 +472,9 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
 
       <PanelPrecioVivo p={vivo} calculando={calculandoVivo} hojas={hojas} acomodo={acomodo} cantidad={cantidadVivo} onPedir={servicioSolicitud ? pedirFormal : undefined} />
 
-      <label className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
+      <label className="flex flex-col gap-1.5 text-[15px] font-semibold text-[#1B1B18]">
         <T>¿Lo necesitas seguido? Piezas al mes aprox. (opcional)</T>
-        <input name="piezas_mes" type="number" min={0} step="1" className="border border-[#E7E4DC] rounded-[8px] px-3 py-2.5 text-[14px]" />
+        <input name="piezas_mes" type="number" min={0} step="1" className="min-h-[52px] border border-[#D9D4C8] rounded-[10px] px-3 py-3 text-[16px]" />
       </label>
 
       {/* El precio ya salió arriba sin correo: el correo es sólo para recibirlo
@@ -517,14 +491,14 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
         </span>
       </label>
 
-      <label className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
+      <label className="flex flex-col gap-1.5 text-[15px] font-semibold text-[#1B1B18]">
         <T>Tu correo (para recibir el estimado)</T>
-        <input name="email" type="email" required className="border border-[#E7E4DC] rounded-[8px] px-3 py-2.5 text-[14px]" />
+        <input name="email" type="email" required className="min-h-[52px] border border-[#D9D4C8] rounded-[10px] px-3 py-3 text-[16px]" />
       </label>
 
-      <label className="flex flex-col gap-1.5 text-[13.5px] font-medium text-[#1B1B18]">
+      <label className="flex flex-col gap-1.5 text-[15px] font-semibold text-[#1B1B18]">
         <T>Nombre (opcional)</T>
-        <input name="nombre" type="text" className="border border-[#E7E4DC] rounded-[8px] px-3 py-2.5 text-[14px]" />
+        <input name="nombre" type="text" className="min-h-[52px] border border-[#D9D4C8] rounded-[10px] px-3 py-3 text-[16px]" />
       </label>
 
       {estado.paso === "error" && (
@@ -538,21 +512,17 @@ export const CalculadoraLead = ({ servicio, tituloServicio, materiales, pideAlto
       >
         <T>{estado.paso === "cargando" ? "Enviando…" : "Recibir mi estimado por correo y pedir precio formal"}</T>
       </button>
-      {/* Para quien prefiere no llenar formularios: el mensaje ya trae el servicio
-          y las medidas que capturó (prueba con 20 celulares, dic 2026). */}
-      <a
-        href={mensajeWhatsApp()}
-        // El href se arma otra vez al tocar: material y cantidad viven en el
-        // formulario (no en el estado) y pudieron cambiar desde el último render.
-        onClick={(e) => {
-          e.currentTarget.href = mensajeWhatsApp()
-        }}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex items-center justify-center gap-2 rounded-[10px] border border-[#1FA855] px-5 py-3 text-[15px] font-semibold text-[#137A3D]"
+      {/* Ya no a WhatsApp de HETNA (dic 2026, Vlado): la clienta publica su
+          trabajo y los talleres le preguntan y cotizan dentro de la plataforma. */}
+      <button
+        type="button"
+        onClick={pedirFormal}
+        data-testid="talleres-preguntan"
+        className="inline-flex min-h-[52px] flex-col items-center justify-center rounded-[10px] border-2 border-[#1E7B3A] px-5 py-3 text-center text-[16px] font-semibold text-[#17633A] hover:bg-[#EEF7F0]"
       >
-        <T>Prefiero cotizar por WhatsApp</T>
-      </a>
+        <T>Prefiero que los talleres me pregunten</T>
+        <span className="text-[13px] font-normal text-[#40403A]"><T>Publicas tu trabajo y los talleres te escriben y cotizan aquí en HETNA</T></span>
+      </button>
     </form>
   )
 }

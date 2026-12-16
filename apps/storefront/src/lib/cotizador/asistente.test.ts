@@ -1,0 +1,36 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { RESPUESTAS_INICIALES as R0, descripcionSolicitud, hojasDe, materialTexto, preguntas, procesoDe, type Respuestas } from "./asistente"
+
+const r = (x: Partial<Respuestas>): Respuestas => ({ ...R0, ...x })
+
+test("celosía de afuera sin saber material: acero cal. 14 con láser de fibra", () => {
+  const x = r({ que: "celosia", lugar: "afuera", material: "no_se", grosor: "no_se", tamano: "muy_grande", cantidad: 2 })
+  assert.equal(materialTexto(x), "Acero al carbón Calibre 14 (1.9 mm)")
+  const p = procesoDe(x)
+  assert.equal(p.servicio, "Corte láser")
+  assert.equal(p.maquina, "Láser de fibra")
+  assert.match(hojasDe(x) || "", /2 hojas/)
+})
+
+test("placa gruesa de metal va a plasma", () => {
+  assert.equal(procesoDe(r({ que: "metal", material: "acero", grosor: "14" })).servicio, "Corte plasma")
+})
+
+test("MDF delgado chico va a láser; grueso a router; tallado a fresado", () => {
+  assert.equal(procesoDe(r({ que: "figura", forma: "recorte", material: "mdf", grosor: "3", tamano: "chico" })).maquina, "Láser CO2")
+  assert.equal(procesoDe(r({ que: "mueble", material: "mdf", grosor: "18", tamano: "grande" })).servicio, "Corte CNC")
+  assert.equal(procesoDe(r({ que: "relieve", material: "madera" })).servicio, "Fresado de madera")
+})
+
+test("sin material ni recomendación: sin servicio (le llega a todos)", () => {
+  const x = r({ que: "otro", forma: "no_se", material: "no_se" })
+  assert.equal(procesoDe(x).servicio, undefined)
+  assert.ok(descripcionSolicitud(x).includes("Que el taller recomiende"))
+})
+
+test("las preguntas se adaptan: grabado no pide grosor ni tamaño; 3D no pide material", () => {
+  assert.deepEqual(preguntas(r({ que: "grabado", material: "madera" })), ["que", "material", "cantidad", "idea", "datos"])
+  assert.ok(!preguntas(r({ que: "impresion3d" })).includes("material"))
+  assert.ok(preguntas(r({ que: "letrero" })).includes("lugar"))
+})

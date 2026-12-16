@@ -13,6 +13,7 @@ import FormSolicitudTaller from "@/components/hetna/taller/FormSolicitudTaller"
 import { verSolicitud } from "@/lib/cotizar/solicitud-taller"
 import { CotizadorCliente } from "@/components/hetna/cotizador/CotizadorCliente"
 import { CotizarRapido } from "@/components/hetna/cotizador/CotizarRapido"
+import { AsistenteCotizar } from "@/components/hetna/cotizador/AsistenteCotizar"
 import { disenoDeParams } from "@/lib/cotizador/rapido"
 import type { TallerRapido } from "@/lib/cotizador/rapido"
 import { tipoDeServicio } from "@/lib/cotizador/estimador"
@@ -141,6 +142,9 @@ export default async function CotizarPage({
   // Modo rápido por defecto: sin taller elegido, sin pieza traída de otra página.
   // ?modo=calculadora conserva la calculadora de antes.
   const modoRapido = !t && !prellenado && sp.modo !== "calculadora"
+  // Asistente paso a paso (dic 2026): lo primero que ve quien no sabe de CNC.
+  // ?modo=archivo abre la cotización rápida con archivo y precios de talleres.
+  const modoAsistente = modoRapido && sp.modo !== "archivo" && !sp.diseno && !necesidad
   const soloSolicitud = Boolean((servicio && !tipo) || necesidad === "Producción por volumen")
 
   return (
@@ -155,10 +159,12 @@ export default async function CotizarPage({
         <header className="mb-6">
           <p className="text-xs font-bold uppercase tracking-[.2em] text-[#C2560A]"><TS>Publica tu trabajo</TS></p>
           <h1 className="mt-1 text-3xl font-extrabold text-[#142033] sm:text-4xl">
-            <TS>{t ? `Cotiza con ${t.nombre}` : prellenado?.desde === "producto" ? "Fabrica este diseño con un taller" : prellenado?.proceso === "Impresión 3D" ? "Fabrícamelo: elige quién la imprime" : prellenado ? "Fabrícamelo: elige quién la corta" : "Publica tu trabajo CNC"}</TS>
+            <TS>{modoAsistente ? "Cotiza tu idea paso a paso" : t ? `Cotiza con ${t.nombre}` : prellenado?.desde === "producto" ? "Fabrica este diseño con un taller" : prellenado?.proceso === "Impresión 3D" ? "Fabrícamelo: elige quién la imprime" : prellenado ? "Fabrícamelo: elige quién la corta" : "Publica tu trabajo CNC"}</TS>
           </h1>
           <p className="mt-2 max-w-2xl text-[#6B675C]">
-            <TS>{modoRapido
+            <TS>{modoAsistente
+              ? "Contesta unas preguntas sencillas con dibujos. No necesitas saber de máquinas, materiales ni medidas: nosotros armamos los datos para que los talleres te coticen."
+              : modoRapido
               ? "Sube una foto o tu archivo, di cuántas necesitas y ve talleres con precio estimado. Sin cuenta y sin tecnicismos."
               : t
               ? `Describe tu trabajo y ${t.nombre} te manda su propuesta. Te llega una liga por correo para verla, elegir y pagar dentro de HETNA.`
@@ -174,7 +180,7 @@ export default async function CotizarPage({
               <TS>El maquinado (fresado de metal) muestra un rango de referencia con las medidas del bloque y el metal; el taller da el precio final. Manda tu plano en PDF, DWG o STEP con material y tolerancia.</TS>
             </p>
           )}
-          {modoRapido && (
+          {modoRapido && !modoAsistente && (
             <p className="mt-2 text-[13.5px] text-[#6B675C]">
               <LocalizedClientLink href={`/cotizar?modo=calculadora${servicio ? `&servicio=${encodeURIComponent(servicio)}` : ""}`} className="font-semibold text-[#C2560A] underline underline-offset-2">
                 <TS>Prefiero la calculadora con medidas y material →</TS>
@@ -183,13 +189,15 @@ export default async function CotizarPage({
           )}
           {/* Tarea 6 de la auditoría de mejoras: el plazo, visible antes del formulario */}
           <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#EEF7F0] px-3 py-1.5 text-[14px] font-semibold text-[#17633A]" data-testid="plazo-respuesta">
-            <TS>⏱ Primeras propuestas en</TS> {PLAZO_PRIMERA_RESPUESTA}<TS>; tu solicitud queda abierta</TS> {DIAS_SOLICITUD_ABIERTA} <TS>{modoRapido ? "días. Sin registro: sólo tu correo." : "días. Sin registro: sólo tu nombre y correo."}</TS>
+            <TS>⏱ Primeras propuestas en</TS> {PLAZO_PRIMERA_RESPUESTA}<TS>; tu solicitud queda abierta</TS> {DIAS_SOLICITUD_ABIERTA} <TS>{modoRapido && !modoAsistente ? "días. Sin registro: sólo tu correo." : "días. Sin registro: sólo tu nombre, tu ciudad y tu correo."}</TS>
           </p>
         </header>
 
         {/* [&>*]:min-w-0: en el celular la tarjeta del archivo traído del generador ensanchaba la página (ronda 5, Ana) */}
         <div className="grid gap-6 [&>*]:min-w-0 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-          {modoRapido ? (
+          {modoAsistente ? (
+            <AsistenteCotizar servicio={servicio} />
+          ) : modoRapido ? (
             <CotizarRapido talleres={rapidos} necesidad={necesidad} servicio={servicio} diseno={disenoDeParams(sp.diseno, sp.diseno_titulo)} />
           ) : t || prellenado || soloSolicitud ? (
             <div className="grid content-start gap-6">

@@ -43,6 +43,7 @@ export default async function CotizarLaserFibra() {
 
       <section className="px-4 lg:px-16 pt-5 pb-8 grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         <HeroCotizador
+          platicaLarga
           etiqueta="Láser de fibra"
           titulo="¿Cuánto cuesta cortar tu lámina con láser de fibra?"
           texto="Pon material, grosor, medidas y cantidad, o sube tu archivo. Te damos un estimado al instante, sin crear cuenta."
