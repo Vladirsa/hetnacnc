@@ -217,6 +217,10 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
   const setAb = (i: number, c: Partial<Abertura>) => setHab((h) => ({ ...h, aberturas: h.aberturas.map((a, j) => (j === i ? { ...a, ...c } : a)) }))
   // biblioteca de cocina: modelo elegido y sus medidas
   const [modeloSel, setModeloSel] = useState<string | null>(null)
+  // Filtros de la biblioteca (dic 2026, Vlado: "ese costado está muy extenso"):
+  // un grupo a la vez (o todos) y búsqueda por nombre
+  const [grupoBib, setGrupoBib] = useState<string>("Bajos")
+  const [buscarBib, setBuscarBib] = useState("")
   const [medModelo, setMedModelo] = useState({ ancho: "", alto: "", fondo: "" })
   const modelos = useMemo(() => (enfoque === "cocina" ? MODELOS_COCINA.map((x) => ({ ...x, svg: miniaturaSVG(gabinete(opcionesModelo(x, x.medidas, 18)).tableros, 120, 64).replace(/width="\d+" height="\d+"/, 'width="100%" height="100%"') })) : []), [enfoque])
   const modeloActual = MODELOS_COCINA.find((x) => x.id === modeloSel) || null
@@ -811,11 +815,36 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
       {enfoque === "cocina" && (
         <>
       <Seccion titulo="Biblioteca de cocina y muebles">
-        {GRUPOS_MODELO.map(([g, etiqueta]) => (
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Filtrar biblioteca">
+          {([["todos", "Todos"], ...GRUPOS_MODELO.map(([g, et]) => [g, g === "Casa" ? "Casa" : et.replace("Cocina: ", "")])] as [string, string][]).map(([g, et]) => (
+            <button
+              key={g}
+              type="button"
+              aria-pressed={grupoBib === g}
+              onClick={() => setGrupoBib(g)}
+              className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold capitalize ${grupoBib === g ? "bg-[#C2560A] text-white" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]"}`}
+            >
+              {et}
+            </button>
+          ))}
+        </div>
+        <input
+          type="search"
+          value={buscarBib}
+          onChange={(e) => setBuscarBib(e.target.value)}
+          placeholder="Buscar: ropero, cajones, TV…"
+          aria-label="Buscar en la biblioteca"
+          className="w-full rounded-[8px] border border-[#2A3546] bg-[#141B26] px-2.5 py-1.5 text-[12.5px] text-white placeholder:text-[#5B6880] focus:border-[#C2560A] focus:outline-none"
+        />
+        {GRUPOS_MODELO.filter(([g]) => buscarBib.trim() || grupoBib === "todos" || grupoBib === g).map(([g, etiqueta]) => {
+          const q = buscarBib.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+          const lista = modelos.filter((x) => x.grupo === g && (!q || x.nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q)))
+          if (!lista.length) return null
+          return (
           <div key={g} className="flex flex-col gap-1">
             <span className="text-[12px] font-semibold text-[#C9D2E0]">{etiqueta}</span>
             <div className="grid grid-cols-3 gap-1.5">
-              {modelos.filter((x) => x.grupo === g).map((x) => (
+              {lista.map((x) => (
                 <button
                   key={x.id}
                   type="button"
@@ -835,7 +864,11 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
               ))}
             </div>
           </div>
-        ))}
+          )
+        })}
+        {buscarBib.trim() && !modelos.some((x) => x.nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(buscarBib.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""))) && (
+          <span className="text-[12px] text-[#8A97AB]">No hay muebles con ese nombre. Prueba «cajón», «puerta» o «librero».</span>
+        )}
         {modeloActual && (
           <div id="panel-modelo-elegido" className="flex scroll-mt-24 flex-col gap-2 rounded-[10px] border border-[#C2560A] bg-[#1A1410] p-2.5">
             <b className="text-[13px] text-white">{modeloActual.nombre}</b>
@@ -1785,6 +1818,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
     const m = MODELOS_COCINA.find((x) => x.id === id)
     if (!m) return
     setModeloSel(m.id)
+    setGrupoBib(m.grupo)
     setMedModelo({ ancho: String(m.medidas.ancho), alto: String(m.medidas.alto), fondo: String(m.medidas.fondo) })
     abrirModelo(m, m.medidas)
     // eslint-disable-next-line react-hooks/exhaustive-deps

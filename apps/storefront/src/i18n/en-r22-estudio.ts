@@ -97,4 +97,16 @@ export const EN_R22_ESTUDIO: Record<string, string> = {
   "STL a OBJ": "STL to OBJ",
   "Estrella en 3D para pasarla a tu programa de modelado.": "3D star to bring into your modeling software.",
   "Toca un ejemplo: se abre listo en la herramienta y lo ajustas a lo tuyo.": "Tap an example: it opens ready in the tool and you adjust it to yours.",
+  // Pantalla completa del estudio 2D
+  "Pantalla completa ⤢": "Full screen ⤢",
+  "Salir ⤡": "Exit ⤡",
+  "◧ Ocultar panel": "◧ Hide panel",
+  "◧ Mostrar panel": "◧ Show panel",
+  "Ocultar exportar ◨": "Hide export ◨",
+  "Mostrar exportar ◨": "Show export ◨",
+  "Diseñar en pantalla completa": "Design in full screen",
+  "Salir de pantalla completa (Esc)": "Exit full screen (Esc)",
+  "Mostrar u ocultar el panel izquierdo": "Show or hide the left panel",
+  "Mostrar u ocultar el panel derecho": "Show or hide the right panel",
+  "Resumen del diseño": "Design summary",
 }
