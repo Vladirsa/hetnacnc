@@ -72,9 +72,15 @@ export function BarraEstudio() {
       {/* En celular cabe justo: gap menor y la palabra HETNA sólo desde 400 px
           (la barra se salía hasta 38 px; prueba 2 con 20 celulares, dic 2026) */}
       <div className="flex h-14 min-w-0 items-center gap-2 px-3 sm:gap-3 lg:px-4">
-        <LocalizedClientLink href="/" className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-2 text-[15px] font-extrabold tracking-wide" aria-label="Ir a HETNA CNC">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#F07A1A] shadow-[0_0_12px_#F07A1A]" />
-          <span className="hidden min-[400px]:inline"><T>HETNA</T></span>
+        {/* Logo oficial de HetNa CNC (pedido de Vlado, 16 dic 2026: nada de letras sueltas).
+            En celular sólo el hexágono, para que la barra no se salga de la pantalla. */}
+        <LocalizedClientLink href="/" className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center" aria-label="Ir a HETNA CNC">
+          <span className="block h-8 w-[31px] overflow-hidden sm:hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo-hetna.webp" alt="HetNa CNC" width={120} height={32} className="h-8 w-auto max-w-none" />
+          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-hetna.webp" alt="HetNa CNC" width={135} height={36} className="hidden h-9 w-auto sm:block" />
         </LocalizedClientLink>
 
         <nav aria-label="Estudio" className="flex shrink-0 rounded-[10px] bg-white/[0.06] p-1">
