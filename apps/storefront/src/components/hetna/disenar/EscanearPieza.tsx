@@ -15,7 +15,8 @@ const PASOS = [
   { t: "Descárgalo", d: "GLB con color o STL para imprimir y maquinar, las veces que quieras." },
 ]
 
-export const EscanearPieza = async ({ locale }: { locale: string }) => {
+// sinPromo: dentro de la página de venta (LandingImagen3D), que ya trae ejemplos y preguntas
+export const EscanearPieza = async ({ locale, sinPromo = false }: { locale: string; sinPromo?: boolean }) => {
   const cliente = await retrieveCustomer().catch(() => null)
   const volver = encodeURIComponent(`/${locale}/disenar/imagen-a-3d`)
 
@@ -38,7 +39,7 @@ export const EscanearPieza = async ({ locale }: { locale: string }) => {
       <>
         <h1 className="sr-only"><TS>Imagen a 3D con IA</TS></h1>
         <EstudioModeloIA modeloIa={modeloIa} saldo={saldo} recientes={recientes} />
-        <PromoImagen3D />
+        {!sinPromo && <PromoImagen3D />}
       </>
     )
   }
