@@ -2,8 +2,9 @@
 // "HET-00123 1500 3 días") y, tras confirmar con SÍ, queda su propuesta sin
 // abrir el panel. Para que el cliente compare igual que con las del panel:
 //   - garantía, condiciones de pago, vigencia, envío, anticipo y moneda salen
-//     de la ÚLTIMA propuesta que ese taller mandó (si nunca ha mandado una, se le
-//     manda la liga al panel para la primera);
+//     de la ÚLTIMA propuesta que ese taller mandó. Si nunca ha mandado una, el
+//     WhatsApp le pregunta una sola vez su garantía y su forma de pago (dic
+//     2026; antes se le mandaba al panel) y desde la siguiente ya no pregunta;
 //   - material: el que pidió el cliente; fecha de entrega: hoy + días hábiles.
 // Sólo números de taller verificados. Sólo propuestas nuevas (corregir, en el
 // panel). Mismas reglas que el panel: abierta, privada/NDA, verificados, cupo.
@@ -73,7 +74,52 @@ async function asegurar(knex: any) {
       t.timestamp("created_at", { useTz: true }).notNullable().defaultTo(knex.fn.now())
     })
   }
+  // Primera propuesta: en qué pregunta va ("garantia" | "pago"; null = falta el SÍ)
+  if (!(await knex.schema.hasColumn(T_WA_PROPUESTA, "paso"))) {
+    await knex.schema.alterTable(T_WA_PROPUESTA, (t: any) => t.text("paso").nullable())
+  }
   listo = true
+}
+
+// Primera propuesta por WhatsApp: dos preguntas antes de confirmar
+export const PREGUNTA_GARANTIA =
+  "Es tu primera propuesta por aquí. Dos preguntas que guardo para las siguientes (ya no te las vuelvo a hacer):\n\n" +
+  "1/2 ¿Qué garantía das? Ej.: Reposición sin costo por defecto de fabricación en 30 días.\n\nEscribe NO para cancelar."
+export const PREGUNTA_PAGO =
+  "2/2 ¿Cómo se paga? Ej.: Pago completo dentro de HETNA al confirmar el pedido; factura CFDI."
+
+/** Respuesta libre a garantía o forma de pago: texto con sentido, sin ser otra cotización. Pura. */
+export function respuestaLibre(texto: string): string | null {
+  const t = String(texto || "").replace(/\s+/g, " ").trim()
+  if (t.length < 4 || t.length > 300) return null
+  if (!/[a-záéíóúñ]{3}/i.test(t)) return null
+  if (esConfirmacion(t) || esCancelacion(t) || parsearCotizacion(t)) return null
+  return t
+}
+
+/** Datos de la propuesta por WhatsApp: precio y días del taller, lo demás de su base. Pura. */
+export function datosPropuesta(
+  c: { precio: number; dias: number },
+  base: { garantia: string; condiciones_pago: string; vigencia_dias?: number | null; incluye_envio?: string | null; anticipo_pct?: number | null; moneda?: string | null; materiales?: string | null },
+  trabajo: { material?: string; servicio?: string },
+  hoy = new Date()
+) {
+  return {
+    precio: c.precio,
+    dias: c.dias,
+    vigencia_dias: Number(base.vigencia_dias) || 15,
+    incluye_envio: base.incluye_envio || "no",
+    condiciones: "",
+    // Si cobra HETNA el anticipo es 100 %; se respeta lo de su última propuesta
+    anticipo_pct: Number(base.anticipo_pct) || 100,
+    moneda: base.moneda || "MXN",
+    materiales: trabajo.material ? `${String(trabajo.material).slice(0, 200)} (el que pidió el cliente)` : String(base.materiales || "Según la solicitud").slice(0, 600),
+    operaciones: trabajo.servicio ? String(trabajo.servicio).slice(0, 200) : null,
+    fecha_entrega: fechaHabil(c.dias, hoy),
+    condiciones_pago: base.condiciones_pago,
+    garantia: base.garantia,
+    observaciones: null,
+  }
 }
 
 const pesos = (n: number, moneda = "MXN") => `$${n.toLocaleString("es-MX")} ${moneda}`
@@ -115,6 +161,17 @@ async function puedeProponer(scope: any, knex: any, s: any, sellerId: string): P
   return null
 }
 
+/** Mensaje de "¿Mando esta propuesta?" con lo que verá el cliente. Pura. */
+export function resumenConfirmar(s: { folio: number | string; trabajo?: any }, datos: ReturnType<typeof datosPropuesta>) {
+  const t = s.trabajo || {}
+  return (
+    `¿Mando esta propuesta?\n\n${folioTexto(s.folio)}${t.servicio ? ` · ${t.servicio}` : ""}${t.material ? ` · ${t.material}` : ""}\n` +
+    `💲 ${pesos(datos.precio, datos.moneda)} (total con IVA)\n📅 ${datos.dias} días hábiles · entrega ${datos.fecha_entrega}\n` +
+    `🛡 Garantía: ${String(datos.garantia).slice(0, 120)}\n💳 Pago: ${String(datos.condiciones_pago).slice(0, 120)}\n\n` +
+    `Responde SÍ para enviarla o NO para cancelar (vale 30 min).`
+  )
+}
+
 /**
  * Atiende un mensaje de WhatsApp si es una propuesta (o su confirmación) de un
  * taller verificado. Devuelve true si lo manejó.
@@ -129,10 +186,38 @@ export async function atenderPropuestaWhatsapp(scope: any, knex: any, logger: an
   await asegurar(knex)
   const sellerId = String(wa.seller_id)
 
-  // 1) Confirmación o cancelación de una propuesta pendiente
+  // Propuesta pendiente de este número (preguntas de la primera vez o el SÍ)
   const pend = await knex(T_WA_PROPUESTA).where({ numero: num }).first()
   const vigente = pend && Date.now() - new Date(pend.created_at).getTime() < MIN_CONFIRMAR * 60_000
-  if (pend && (esConfirmacion(texto) || esCancelacion(texto))) {
+
+  // 1a) Primera propuesta: contesta la garantía o la forma de pago
+  if (pend?.paso && vigente) {
+    if (esCancelacion(texto)) {
+      await knex(T_WA_PROPUESTA).where({ numero: num }).del()
+      await enviarTexto(num, "Listo, no se mandó la propuesta.").catch(() => null)
+      return true
+    }
+    // Una cotización nueva en medio de las preguntas: se atiende como nueva (abajo)
+    if (!parsearCotizacion(texto)) {
+      const r = respuestaLibre(texto)
+      if (!r) {
+        await enviarTexto(num, `No te entendí. ${pend.paso === "garantia" ? PREGUNTA_GARANTIA.split("\n\n")[1] : PREGUNTA_PAGO} (o NO para cancelar)`).catch(() => null)
+        return true
+      }
+      const sol = await knex(T_SOLICITUD).where({ id: pend.solicitud_id }).first()
+      if (pend.paso === "garantia") {
+        await knex(T_WA_PROPUESTA).where({ numero: num }).update({ datos: { ...pend.datos, garantia: r }, paso: "pago", created_at: new Date() })
+        await enviarTexto(num, PREGUNTA_PAGO).catch(() => null)
+        return true
+      }
+      const d = datosPropuesta({ precio: Number(pend.datos.precio), dias: Number(pend.datos.dias) }, { garantia: pend.datos.garantia, condiciones_pago: r }, sol?.trabajo || {})
+      await knex(T_WA_PROPUESTA).where({ numero: num }).update({ datos: d, paso: null, created_at: new Date() })
+      await enviarTexto(num, resumenConfirmar(sol || { folio: 0 }, d)).catch(() => null)
+      return true
+    }
+  }
+  // 1b) Confirmación o cancelación de una propuesta pendiente
+  if (pend && !pend.paso && (esConfirmacion(texto) || esCancelacion(texto))) {
     await knex(T_WA_PROPUESTA).where({ numero: num }).del()
     if (esCancelacion(texto)) {
       await enviarTexto(num, "Listo, no se mandó la propuesta.").catch(() => null)
@@ -195,36 +280,19 @@ export async function atenderPropuestaWhatsapp(scope: any, knex: any, logger: an
   // Datos de siempre: de su última propuesta
   const ultima = await knex(T_PROPUESTA).where({ seller_id: sellerId }).whereNotNull("garantia").whereNotNull("condiciones_pago").orderBy("created_at", "desc").first()
   if (!ultima) {
-    await enviarTexto(num, `Tu primera propuesta mándala desde el panel (ahí pones tu garantía y condiciones de pago una vez). Ya va abierta la solicitud: ${ligaPanel(s.id)}\nDespués podrás cotizar contestando aquí con precio y días.`).catch(() => null)
+    // Primera vez: se le pregunta garantía y forma de pago aquí mismo
+    await knex(T_WA_PROPUESTA)
+      .insert({ numero: num, seller_id: sellerId, solicitud_id: s.id, datos: { precio: c.precio, dias: c.dias }, paso: "garantia", created_at: new Date() })
+      .onConflict("numero")
+      .merge()
+    await enviarTexto(num, PREGUNTA_GARANTIA).catch(() => null)
     return true
   }
-  const t = s.trabajo || {}
-  const datos = {
-    precio: c.precio,
-    dias: c.dias,
-    vigencia_dias: Number(ultima.vigencia_dias) || 15,
-    incluye_envio: ultima.incluye_envio || "no",
-    condiciones: "",
-    // Si cobra HETNA el anticipo es 100 %; se respeta lo de su última propuesta
-    anticipo_pct: Number(ultima.anticipo_pct) || 100,
-    moneda: ultima.moneda || "MXN",
-    materiales: t.material ? `${String(t.material).slice(0, 200)} (el que pidió el cliente)` : String(ultima.materiales || "Según la solicitud").slice(0, 600),
-    operaciones: t.servicio ? String(t.servicio).slice(0, 200) : null,
-    fecha_entrega: fechaHabil(c.dias),
-    condiciones_pago: ultima.condiciones_pago,
-    garantia: ultima.garantia,
-    observaciones: null,
-  }
+  const datos = datosPropuesta(c, ultima, s.trabajo || {})
   await knex(T_WA_PROPUESTA)
-    .insert({ numero: num, seller_id: sellerId, solicitud_id: s.id, datos, created_at: new Date() })
+    .insert({ numero: num, seller_id: sellerId, solicitud_id: s.id, datos, paso: null, created_at: new Date() })
     .onConflict("numero")
     .merge()
-  await enviarTexto(
-    num,
-    `¿Mando esta propuesta?\n\n${folioTexto(s.folio)}${t.servicio ? ` · ${t.servicio}` : ""}${t.material ? ` · ${t.material}` : ""}\n` +
-      `💲 ${pesos(c.precio, datos.moneda)} (total con IVA)\n📅 ${c.dias} días hábiles · entrega ${datos.fecha_entrega}\n` +
-      `🛡 Garantía: ${String(datos.garantia).slice(0, 120)}\n💳 Pago: ${String(datos.condiciones_pago).slice(0, 120)}\n\n` +
-      `Responde SÍ para enviarla o NO para cancelar (vale 30 min).`
-  ).catch(() => null)
+  await enviarTexto(num, resumenConfirmar(s, datos)).catch(() => null)
   return true
 }
