@@ -1053,7 +1053,7 @@ const lineas = (t: string, ancho: number) => Math.max(1, Math.ceil(t.length / an
 export const altoSeccion = (s: Seccion) =>
   74 + (s.parrafos || []).reduce((n, p) => n + lineas(p, 70) * LINEA + 8, 0) + (s.lista || []).reduce((n, x) => n + lineas(x, 64) * LINEA + 6, 8)
 const ALTO_FIJO = 803 // texto + «Cómo funciona» + «Pagas protegido» + separaciones
-const altoCalculadora = (c: Calculadora) => 1197 + (c.opcion ? 83 : 0) + (c.pideAlto ? 9 : 0)
+const altoCalculadora = (c: Calculadora) => 1395 + (c.opcion ? 97 : 0) + (c.pideAlto ? 20 : 0) // campos grandes (dic 2026)
 
 /**
  * Cuántas secciones van junto a la calculadora: las primeras que hacen la

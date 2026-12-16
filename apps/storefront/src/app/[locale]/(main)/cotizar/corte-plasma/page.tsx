@@ -36,6 +36,7 @@ export default async function CotizarCortePlasma() {
 
       <section className="px-4 lg:px-16 pt-5 pb-8 grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         <HeroCotizador
+          platicaLarga
           etiqueta="Corte plasma"
           titulo="¿Cuánto cuesta cortar tu pieza en plasma?"
           texto="Pon material, calibre, medidas y cantidad. Te damos un estimado al instante, sin subir archivo ni crear cuenta."

@@ -36,6 +36,7 @@ export default async function CotizarImpresion3d() {
 
       <section className="px-4 lg:px-16 pt-5 pb-8 grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         <HeroCotizador
+          platicaLarga
           etiqueta="Impresión 3D"
           titulo="¿Cuánto cuesta imprimir tu pieza en 3D?"
           texto="Pon las medidas de tu pieza (largo, ancho y alto), el material y la calidad. Te damos un estimado al instante, sin subir archivo ni crear cuenta."

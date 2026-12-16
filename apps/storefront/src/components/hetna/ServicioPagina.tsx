@@ -37,19 +37,30 @@ export const FranjaAyuda = () => (
   <section className="bg-[#142033] text-white rounded-[16px] px-6 py-8 lg:px-10 flex flex-col md:flex-row md:items-center gap-5 justify-between">
     <div>
       <h2 className="font-display text-[22px] font-bold m-0"><T>¿No sabes qué servicio necesitas?</T></h2>
-      <p className="m-0 mt-1 text-[#C9D2E0] text-[14.5px]">
-        <T>Cuéntanos tu proyecto y te decimos cómo hacerlo.</T>
+      <p className="m-0 mt-1 text-[#C9D2E0] text-[15.5px]">
+        <T>Contesta unas preguntas con dibujos y los talleres te cotizan aquí en HETNA. Sin saber de máquinas ni materiales.</T>
       </p>
     </div>
-    <a
-      href={enlaceWhatsApp("Hola HETNA CNC, quiero platicar sobre mi proyecto.")}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="shrink-0 inline-flex items-center gap-2 bg-[#25D366] hover:bg-[#1FB457] text-[#0F1826] font-semibold px-5 py-3 rounded-[10px] text-[14.5px]"
-    >
-      <IconoWhatsApp />
-      <T>Escríbenos</T>
-    </a>
+    {/* Dic 2026 (Vlado): primero el asistente, que publica la solicitud a los
+        talleres; WhatsApp queda como segunda opción (el agente también la registra). */}
+    <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
+      <LocalizedClientLink
+        href="/cotizar"
+        data-testid="franja-asistente"
+        className="inline-flex min-h-[52px] items-center justify-center gap-2 bg-[#C2560A] hover:bg-[#A84A08] text-white font-bold px-6 py-3 rounded-[12px] text-[16px]"
+      >
+        🧭 <T>Te guiamos paso a paso</T>
+      </LocalizedClientLink>
+      <a
+        href={enlaceWhatsApp("Hola HETNA CNC, quiero platicar sobre mi proyecto.")}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex min-h-[44px] items-center justify-center gap-2 text-[14.5px] font-semibold text-[#9FE3B8] underline underline-offset-2"
+      >
+        <IconoWhatsApp />
+        <T>o escríbenos por WhatsApp</T>
+      </a>
+    </div>
   </section>
 )
 

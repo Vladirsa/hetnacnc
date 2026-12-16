@@ -18,7 +18,10 @@ const GARANTIAS = [
 
 export type Consejo = { texto: string; liga?: { texto: string; href: string } }
 
-export function HeroCotizador({ etiqueta, titulo, texto, consejos }: { etiqueta: string; titulo: string; texto: string; consejos: Consejo[] }) {
+// `platicaLarga`: los cotizadores con una pregunta más (grosor, calidad) tienen
+// el formulario más alto; la tarjeta de la plática lleva un párrafo más para
+// que la columna llegue al mismo alto sin dejar aire en la tarjeta verde.
+export function HeroCotizador({ etiqueta, titulo, texto, consejos, platicaLarga }: { etiqueta: string; titulo: string; texto: string; consejos: Consejo[]; platicaLarga?: boolean }) {
   return (
     <div className="flex flex-col gap-4 lg:h-full" data-testid="hero-cotizador">
       <div className="bg-[#142033] text-white rounded-[18px] p-6 lg:p-10 flex flex-col gap-4">
@@ -54,7 +57,31 @@ export function HeroCotizador({ etiqueta, titulo, texto, consejos }: { etiqueta:
         </ul>
       </div>
 
+      <PlaticaTalleres larga={platicaLarga} />
+
       <PagasProtegido />
+    </div>
+  )
+}
+
+/** Dic 2026 (Vlado): la plática con los talleres es dentro de HETNA, no por WhatsApp */
+export function PlaticaTalleres({ larga }: { larga?: boolean }) {
+  if (!larga)
+    return (
+      <p className="m-0 rounded-[18px] border border-[#E7E4DC] bg-white px-5 py-4 text-[14.5px] leading-relaxed text-[#40403A]" data-testid="platica-talleres">
+        <b className="text-[#142033]"><TS>Platicas con los talleres aquí en HETNA:</TS></b>{" "}
+        <TS>te hacen sus preguntas en la plataforma y contestas desde tu correo, sin dar tu teléfono.</TS>
+      </p>
+    )
+  return (
+    <div className="flex flex-col gap-2 rounded-[18px] border border-[#E7E4DC] bg-white p-6" data-testid="platica-talleres">
+      <h2 className="m-0 text-[17px] font-bold text-[#142033]"><TS>Platicas con los talleres aquí en HETNA</TS></h2>
+      <p className="m-0 text-[14.5px] leading-relaxed text-[#40403A]">
+        <TS>Los talleres te hacen sus preguntas dentro de la plataforma y tú contestas desde la liga que te llega por correo. No tienes que dar tu teléfono a nadie.</TS>
+      </p>
+      <p className="m-0 text-[14.5px] leading-relaxed text-[#40403A]">
+        <TS>Cuando eliges una propuesta, sigues la plática con ese taller en tu pedido: dudas, avances y entrega, todo en un solo lugar.</TS>
+      </p>
     </div>
   )
 }
