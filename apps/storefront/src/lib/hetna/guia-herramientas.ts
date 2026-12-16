@@ -5,6 +5,7 @@
 
 import type { Gen } from "@/lib/generador/empaques"
 import type { FiguraEjemplo } from "@/components/hetna/estudio/DibujoEjemplo"
+import { GUIAS_3D } from "@/lib/hetna/guia-herramientas-3d"
 
 export type EjemploHerramienta = {
   titulo: string
@@ -100,5 +101,6 @@ export const GUIAS: Record<string, GuiaHerramienta> = {
 }
 
 export function guiaDe(slug: string): GuiaHerramienta | undefined {
-  return GUIAS[slug]
+  // las del 3D Studio viven en guia-herramientas-3d.ts
+  return GUIAS[slug] ?? GUIAS_3D[slug]
 }
