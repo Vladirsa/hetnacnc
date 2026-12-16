@@ -11,7 +11,7 @@ describe("precio de referencia igual al de /cotizar", () => {
   }
   it("láser, router e impresión 3D", () => {
     expect(total({ servicio: "laser_co2", material: "MDF delgado (hasta 2.5mm)", ancho: 5, largo: 3, cantidad: 50 })).toBe(315)
-    expect(total({ servicio: "router", material: "MDF 18mm", ancho: 60, largo: 40, cantidad: 1 })).toBe(250)
+    expect(total({ servicio: "router", material: "MDF 18mm", ancho: 60, largo: 40, cantidad: 1 })).toBe(240) // igual que /cotizar (dic 2026)
     expect(total({ servicio: "impresion_3d", material: "PLA", calidad: "Pieza funcional", ancho: 5, largo: 5, alto: 5, cantidad: 1 })).toBe(280)
   })
   it("usa el volumen real del STL en vez de la caja", () => {
