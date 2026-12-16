@@ -10,16 +10,39 @@ const OPENTYPE = "/api/fuentes/opentype.js"
 const CDN = "https://cdn.jsdelivr.net/npm"
 export const OPENTYPE_CDN = `${CDN}/opentype.js@1.3.4/dist/opentype.min.js`
 export const fuenteCdn = (t: { id: string; peso: number }, ext: "woff" | "woff2") => `${CDN}/@fontsource/${t.id}@5.3.0/files/${t.id}-latin-${t.peso}-normal.${ext}`
+// huella del opentype.min.js 1.3.4 del CDN: si el archivo cambiara, el navegador no lo corre
+const SRI_OPENTYPE_CDN = "sha384-3TaxGqyHrMuRIWY5Z5WHNIzgNRqGIUJE+mk6tm+g1wkm9Ux2kUyOLfy9AsNWXA6u"
+// si una dirección se queda colgada (backend caído) no se espera el minuto de nginx
+const ESPERA_MS = 8000
 // carga un script probando cada dirección en orden
-export function cargarScript(urls: string[], listo: () => boolean): Promise<void> {
+export function cargarScript(urls: { src: string; integrity?: string }[], listo: () => boolean): Promise<void> {
   return new Promise((ok, mal) => {
     const probar = (i: number) => {
       if (i >= urls.length) return mal(new Error("script"))
       const s = document.createElement("script")
-      s.src = urls[i]
+      let hecho = false
+      const siguiente = () => {
+        if (hecho) return
+        hecho = true
+        clearTimeout(reloj)
+        s.remove()
+        probar(i + 1)
+      }
+      const reloj = setTimeout(siguiente, ESPERA_MS)
+      s.src = urls[i].src
+      if (urls[i].integrity) {
+        s.integrity = urls[i].integrity!
+        s.crossOrigin = "anonymous"
+      }
       s.async = true
-      s.onload = () => (listo() ? ok() : probar(i + 1))
-      s.onerror = () => { s.remove(); probar(i + 1) }
+      s.onload = () => {
+        if (hecho) return
+        if (!listo()) return siguiente()
+        hecho = true
+        clearTimeout(reloj)
+        ok()
+      }
+      s.onerror = siguiente
       document.head.appendChild(s)
     }
     probar(0)
@@ -29,7 +52,7 @@ export function cargarScript(urls: string[], listo: () => boolean): Promise<void
 export async function bajarFuente(t: { id: string; peso: number }): Promise<ArrayBuffer> {
   for (const url of [`/api/fuentes/${t.id}-${t.peso}.woff`, fuenteCdn(t, "woff")]) {
     try {
-      const r = await fetch(url)
+      const r = await fetch(url, { signal: AbortSignal.timeout(ESPERA_MS) })
       if (r.ok) return await r.arrayBuffer()
     } catch {
       /* siguiente */
@@ -71,7 +94,7 @@ export function cargarOpentype(): Promise<Opentype> {
     const w = window as unknown as { opentype?: Opentype }
     opentypeListo = w.opentype
       ? Promise.resolve(w.opentype)
-      : cargarScript([OPENTYPE, OPENTYPE_CDN], () => !!w.opentype).then(() => w.opentype!)
+      : cargarScript([{ src: OPENTYPE }, { src: OPENTYPE_CDN, integrity: SRI_OPENTYPE_CDN }], () => !!w.opentype).then(() => w.opentype!)
     opentypeListo.catch(() => { opentypeListo = null })
   }
   return opentypeListo

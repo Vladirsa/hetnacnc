@@ -14,32 +14,8 @@ import { type Fuente, type Letrero, type OpcionesLetrero, hacerLetrero, vistaLet
 import { vectorADibujo, vectorDXF, vectorSVG } from "@/lib/generador/trazado"
 import { dibujoDXF, dibujoSVG } from "@/lib/generador/vectores"
 import { CentroFabricacion, useFabricacion } from "@/components/hetna/estudio/FabricacionPropia"
-import { cargarFuente, cargarOpentype, fuenteCdn } from "@/lib/generador/fuentes"
+import { FUENTES, cargarFuente, cargarOpentype, instalarFuentesVista } from "@/lib/generador/fuentes"
 
-// Tipografías libres (licencia OFL) servidas por Fontsource
-type Tipo = { id: string; peso: number; nombre: string; grupo: "Molde" | "Cursiva" | "Esténcil" }
-const FUENTES: Tipo[] = [
-  { id: "anton", peso: 400, nombre: "Anton", grupo: "Molde" },
-  { id: "bebas-neue", peso: 400, nombre: "Bebas Neue", grupo: "Molde" },
-  { id: "montserrat", peso: 800, nombre: "Montserrat", grupo: "Molde" },
-  { id: "oswald", peso: 700, nombre: "Oswald", grupo: "Molde" },
-  { id: "roboto-slab", peso: 700, nombre: "Roboto Slab", grupo: "Molde" },
-  { id: "alfa-slab-one", peso: 400, nombre: "Alfa Slab", grupo: "Molde" },
-  { id: "cinzel", peso: 700, nombre: "Cinzel", grupo: "Molde" },
-  { id: "righteous", peso: 400, nombre: "Righteous", grupo: "Molde" },
-  { id: "bungee", peso: 400, nombre: "Bungee", grupo: "Molde" },
-  { id: "black-ops-one", peso: 400, nombre: "Black Ops", grupo: "Molde" },
-  { id: "pacifico", peso: 400, nombre: "Pacifico", grupo: "Cursiva" },
-  { id: "lobster", peso: 400, nombre: "Lobster", grupo: "Cursiva" },
-  { id: "great-vibes", peso: 400, nombre: "Great Vibes", grupo: "Cursiva" },
-  { id: "dancing-script", peso: 700, nombre: "Dancing Script", grupo: "Cursiva" },
-  { id: "kaushan-script", peso: 400, nombre: "Kaushan", grupo: "Cursiva" },
-  { id: "yellowtail", peso: 400, nombre: "Yellowtail", grupo: "Cursiva" },
-  { id: "sacramento", peso: 400, nombre: "Sacramento", grupo: "Cursiva" },
-  { id: "stardos-stencil", peso: 700, nombre: "Stardos Stencil", grupo: "Esténcil" },
-  { id: "allerta-stencil", peso: 400, nombre: "Allerta Stencil", grupo: "Esténcil" },
-]
-const archivoFuente = (t: Tipo, ext: "woff" | "woff2") => `/api/fuentes/${t.id}-${t.peso}.${ext}`
 const FRESAS = [
   { etiqueta: "1/8 in", mm: 3.175 },
   { etiqueta: "1/4 in", mm: 6.35 },
@@ -141,14 +117,7 @@ export function GeneradorLetrero({ cabecera }: { cabecera?: React.ReactNode }) {
   const archivoRef = useRef<HTMLInputElement>(null)
 
   // cada botón de tipografía se ve con su propia letra
-  useEffect(() => {
-    const id = "hetna-fuentes-letrero"
-    if (document.getElementById(id)) return
-    const st = document.createElement("style")
-    st.id = id
-    st.textContent = FUENTES.map((t) => `@font-face{font-family:"hl-${t.id}";src:url(${archivoFuente(t, "woff2")}) format("woff2"),url(${fuenteCdn(t, "woff2")}) format("woff2");font-weight:${t.peso};font-display:swap}`).join("")
-    document.head.appendChild(st)
-  }, [])
+  useEffect(() => instalarFuentesVista(), [])
 
   useEffect(() => {
     if (propia) {
