@@ -1,5 +1,6 @@
 "use client"
 
+import { ProbarEjemplo } from "@/components/hetna/estudio/ProbarEjemplo"
 import { ColumnaExportar, REJILLA_ESTUDIO } from "@/components/hetna/estudio/ColumnaExportar"
 import { CentroFabricacion, useFabricacion } from "@/components/hetna/estudio/FabricacionPropia"
 import { T } from "@/components/hetna/i18n/Idioma"
@@ -201,6 +202,7 @@ export function GeneradorConvertidor({ cabecera }: { cabecera?: React.ReactNode 
             <span className="text-[12px] text-[#6B6A63]"><T>DXF, SVG, STL, OBJ o STEP · hasta 30 MB</T></span>
             <input type="file" accept=".dxf,.svg,.stl,.obj,.step,.stp" className="hidden" onChange={(e) => abrir(e.target.files?.[0])} />
           </label>
+          <ProbarEjemplo slug="convertidor" abrir={abrir} />
           {cargando && <p className="m-0 text-[13px] text-[#6B6A63]">{avisoCarga || "Leyendo archivo..."}</p>}
           {error && <p className="m-0 text-[13.5px] text-[#8A1C1C]">{error}</p>}
 

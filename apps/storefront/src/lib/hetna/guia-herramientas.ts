@@ -64,6 +64,39 @@ export const GUIAS: Record<string, GuiaHerramienta> = {
       { titulo: "Mueble para TV", texto: "Bajo y largo para la sala, a tu medida.", href: `${MUEBLES}?modelo=centro-tv`, figura: "mueble-tv" },
     ],
   },
+  vectorizador: {
+    que: "Convierte una imagen (logo, dibujo, silueta o letras) en líneas vectoriales DXF o SVG que tu láser, router o plasma puede cortar.",
+    pasos: ["Sube tu imagen o prueba con un ejemplo", "Ajusta el detalle hasta que las líneas se vean limpias", "Descarga DXF o SVG, o mándalo a cortar"],
+    ejemplos: [
+      { titulo: "Logo de tu negocio", texto: "De PNG a DXF para un letrero o sello en MDF.", href: "/disenar/vectorizador?ejemplo=logo", imagen: "/ejemplos/logo-nopal.png" },
+      { titulo: "Paisaje para letrero", texto: "Silueta de montañas para cortar en acero o MDF.", href: "/disenar/vectorizador?ejemplo=montanas", imagen: "/ejemplos/montanas.png" },
+      { titulo: "Nombre para boda", texto: "Letras para centro de mesa o letrero de recepción.", href: "/disenar/vectorizador?ejemplo=nombre", imagen: "/ejemplos/nombre-boda.png" },
+    ],
+  },
+  "grabado-foto": {
+    que: "Convierte una foto en un archivo para grabarla con láser en madera, MDF, piel o acrílico, con tonos de gris o puntos.",
+    pasos: ["Sube tu foto o prueba con un ejemplo", "Elige el material y ajusta brillo y contraste", "Descarga la imagen lista para tu láser"],
+    ejemplos: [
+      { titulo: "Foto de tu taller en madera", texto: "Un cuadro grabado para la pared de tu negocio.", href: "/disenar/grabado-foto?ejemplo=taller", imagen: "/img/relieve-ia/laser-foto.webp" },
+      { titulo: "Foto de tu máquina", texto: "Placa grabada para regalo o para tu mostrador.", href: "/disenar/grabado-foto?ejemplo=impresora", imagen: "/img/relieve-ia/impresora-foto.webp" },
+    ],
+  },
+  "organizador-herramientas": {
+    que: "Toma una foto de tus herramientas sobre una hoja blanca y te da el inserto con la silueta de cada una, para cortar en espuma o MDF y que cada herramienta tenga su lugar.",
+    pasos: ["Pon las herramientas sobre una hoja carta y toma la foto desde arriba", "Ajusta la holgura y el grosor del material", "Descarga DXF, SVG o STL, o mándalo a cortar"],
+    ejemplos: [
+      { titulo: "Llave, desarmador y pinzas", texto: "Foto de ejemplo: así debe verse la tuya (hoja blanca, mesa oscura).", href: "/disenar/organizador-herramientas?ejemplo=herramientas", imagen: "/ejemplos/herramientas-hoja.jpg" },
+    ],
+  },
+  convertidor: {
+    que: "Pasa tu archivo de un formato a otro (DXF ↔ SVG, STL ↔ OBJ, STEP a STL) y cambia su tamaño o espesor de material, sin instalar nada.",
+    pasos: ["Sube tu archivo o prueba con un ejemplo", "Elige el formato de salida y, si quieres, la nueva medida", "Descarga el archivo convertido"],
+    ejemplos: [
+      { titulo: "SVG a DXF para tu router", texto: "Placa de letrero con barrenos, lista para VCarve o Aspire.", href: "/disenar/convertidor?ejemplo=svg", imagen: "/ejemplos/placa-letrero.svg" },
+      { titulo: "DXF a SVG y reescalar", texto: "Escuadra de 120 mm: cámbiala de tamaño o pásala a SVG.", href: "/disenar/convertidor?ejemplo=dxf", imagen: "/ejemplos/vista-escuadra.png" },
+      { titulo: "STL a OBJ", texto: "Estrella en 3D para pasarla a tu programa de modelado.", href: "/disenar/convertidor?ejemplo=stl", imagen: "/ejemplos/vista-estrella.png" },
+    ],
+  },
 }
 
 export function guiaDe(slug: string): GuiaHerramienta | undefined {

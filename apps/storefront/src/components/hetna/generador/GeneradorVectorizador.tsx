@@ -3,6 +3,7 @@
 // Pasa por ImagenSegura: estas direcciones vienen de la base o del navegador,
 // y next/image TRUENA con las que no empiezan en "/" o "https://" (una vista
 // previa "blob:", por ejemplo).
+import { ProbarEjemplo } from "@/components/hetna/estudio/ProbarEjemplo"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { BotonesCam } from "./BotonesCam"
 import { ImagenSegura as Image } from '@/components/hetna/ImagenSegura'
@@ -338,6 +339,7 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
           <span className="text-[11.5px] text-[#8A97AB]"><T>JPG, PNG o WebP · hasta 20 MB · o pégala con Ctrl+V</T></span>
           <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" className="hidden" onChange={(e) => abrir(e.target.files?.[0])} />
         </label>
+        <ProbarEjemplo slug="vectorizador" abrir={abrir} oscuro />
         {error && <Aviso tipo="error">{error}</Aviso>}
         {opcionesPanel}
         <p className="m-0 mt-auto text-[11.5px] text-[#5B6880]"><T>Tu imagen no se sube a ningún servidor: todo se hace en tu navegador.</T></p>

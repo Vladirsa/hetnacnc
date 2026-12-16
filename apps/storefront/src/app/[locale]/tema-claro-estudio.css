@@ -121,6 +121,7 @@
 .zona-estudio[data-tema="claro"] .text-\[\#C9D2DF\] { color: #3A3934; }
 .zona-estudio[data-tema="claro"] .text-\[\#C9D2E0\] { color: #3A3934; }
 .zona-estudio[data-tema="claro"] .text-\[\#D6A989\] { color: #88542F; }
+.zona-estudio[data-tema="claro"] .text-\[\#D9534F\] { color: #972421; }
 .zona-estudio[data-tema="claro"] .text-\[\#E5484D\] { color: #A1171B; }
 .zona-estudio[data-tema="claro"] .text-\[\#E6EAF0\] { color: #1B1B18; }
 .zona-estudio[data-tema="claro"] .text-\[\#E6EBF2\] { color: #1B1B18; }
@@ -209,6 +210,7 @@
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#E65C12\]:hover { background-color: #E65C12; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#F07A1A\]:hover { background-color: #F07A1A; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#F3F2EE\]:hover { background-color: #F3F2EE; }
+.zona-estudio[data-tema="claro"] .hover\:bg-\[\#F6D9BF\]:hover { background-color: #F6D9BF; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#FDECEC\]:hover { background-color: #FDECEC; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#FF8B2E\]:hover { background-color: #FF8B2E; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#FFF4EC\]:hover { background-color: #FFF4EC; }

@@ -1,5 +1,6 @@
 "use client"
 
+import { ProbarEjemplo } from "@/components/hetna/estudio/ProbarEjemplo"
 import { ColumnaExportar, REJILLA_ESTUDIO } from "@/components/hetna/estudio/ColumnaExportar"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useRef, useState } from "react"
@@ -336,6 +337,7 @@ export function GeneradorGrabado({ cabecera }: { cabecera?: React.ReactNode }) {
             <span className="text-[12px] text-[#6B6A63]"><T>JPG, PNG o WebP · hasta 20 MB · también con Ctrl+V</T></span>
             <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" className="hidden" onChange={(e) => abrir(e.target.files?.[0])} />
           </label>
+          <ProbarEjemplo slug="grabado-foto" abrir={abrir} />
           {error && <p className="m-0 text-[13.5px] text-[#8A1C1C]"><T>{error}</T></p>}
 
           {nombre && cupoIA?.disponible && (

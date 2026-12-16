@@ -52,7 +52,7 @@ export function EjemplosGuia({ guia, locale }: { guia: GuiaHerramienta; locale: 
                   <span className="flex h-20 w-24 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-[#F5F1EA] text-[#3A2A1A]">
                     {e.imagen ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={e.imagen} alt="" loading="lazy" width={96} height={80} className="h-full w-full object-cover" />
+                      <img src={e.imagen} alt="" loading="lazy" width={96} height={80} className={`h-full w-full ${/\.(png|svg)$/.test(e.imagen) ? "bg-white object-contain p-1.5" : "object-cover"}`} />
                     ) : e.figura ? (
                       <DibujoEjemplo figura={e.figura} className="h-[68px] w-[84px]" />
                     ) : (
