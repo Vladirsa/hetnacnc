@@ -114,6 +114,8 @@ const CAMPOS: Campo[] = [
   { k: "material_fresa", etiqueta: "Material de la fresa", tipo: "opcion", opciones: opciones(MATERIAL_FRESA), inicial: "carburo", seccion: "Fresa", explica: "Casi todas las fresas de router son de carburo (más duro, dura más). HSS es acero rápido: más barato y se desafila antes." },
   { k: "tope_controladora", etiqueta: "Velocidad máxima en tu controladora", tipo: "numero", unidad: "mm/min", seccion: "Máquina", maquina: true, basico: true, ayuda: "Opcional. Con este dato te decimos cuánto margen tiene tu máquina.", explica: "El tope de velocidad que tiene configurado el programa que mueve tu máquina. Dónde verlo (no cambies nada, sólo copia el número del eje X): en Mach3, menú Config → Motor Tuning → «Velocity». En GRBL (Candle, UGS), escribe $$ y busca $110. En Mach4, Configure → Control → Motors → «Velocity». En NK105 o DSP de mando, Menú → Parámetros de máquina → velocidad máxima. En LinuxCNC es MAX_VELOCITY, en mm por segundo: multiplícalo por 60." },
   { k: "aceleracion", etiqueta: "Aceleración en tu controladora", tipo: "numero", unidad: "mm/s²", seccion: "Máquina", maquina: true, basico: true, ayuda: "Opcional. Sirve para saber cuánto frena tu máquina en las esquinas.", explica: "Qué tan rápido arranca y frena la máquina. Dónde verlo: en Mach3, Config → Motor Tuning → «Acceleration». En GRBL, escribe $$ y busca $120. En Mach4, en la misma pantalla de Motors. Con poca aceleración las piezas chicas o muy caladas tardan más de lo calculado, porque la máquina casi nunca alcanza su avance." },
+  { k: "programa", etiqueta: "¿Qué programa usas para hacer tus trayectorias?", tipo: "opcion", opciones: [{ v: "ninguno", t: "No sé / otro" }, { v: "aspire", t: "Aspire / VCarve (Vectric)" }, { v: "artcam", t: "ArtCAM" }, { v: "rhinocam", t: "RhinoCAM" }], inicial: "ninguno", seccion: "Tu programa", maquina: true, basico: true, explica: "El programa donde eliges la fresa y generas el recorrido (el CAM). Si lo eliges, te damos el resultado con los mismos nombres de las casillas de ese programa, listo para copiar." },
+  { k: "unidades_cam", etiqueta: "Unidades de avance en tu programa", tipo: "opcion", opciones: [{ v: "mm_s", t: "mm por segundo (mm/s)" }, { v: "mm_min", t: "mm por minuto (mm/min)" }], inicial: "mm_s", seccion: "Tu programa", maquina: true, basico: true, si: { k: "programa", v: ["aspire", "artcam"] }, explica: "Mira en la ventana de la herramienta de tu programa qué dice junto al avance: mm/s o mm/min. Es importante: 2,300 mm/min son 38 mm/s. Si escribes 2,300 donde el programa espera mm/s, le pides a la máquina 60 veces más." },
   { k: "voladizo", etiqueta: "Largo fuera del collet (voladizo)", tipo: "numero", unidad: "mm", inicial: 25, seccion: "Fresa", ayuda: "Para calcular cuánto se flexiona la fresa. Pon lo mínimo que te permita la pieza.", explica: "Cuánto sobresale la fresa de la boquilla (collet) que la aprieta. Entre más larga quede, más se dobla y vibra." },
   { k: "paso_pct", etiqueta: "Paso lateral (stepover)", tipo: "numero", unidad: "% del diámetro", seccion: "Corte", ayuda: "Vacío = el típico de la operación.", explica: "Cuánto se recorre la fresa de lado entre una pasada y la siguiente al vaciar o tallar. 40% en desbaste; 8–10% en acabado 3D para que quede liso." },
   { k: "longitud_corte", etiqueta: "Largo total de corte (para el tiempo)", tipo: "numero", unidad: "m", seccion: "Corte", explica: "Los metros que la fresa va a recorrer cortando (el perímetro de todas tus piezas). Tu programa de diseño o CAM te lo da. Sirve para estimar el tiempo." },
@@ -511,6 +513,57 @@ export const calcRouter = (e: Entrada): Resultado => {
   b2.filas.push({ etiqueta: "Par en el spindle", valor: `${fmt(par, 2)} N·m` })
   b2.filas.push({ etiqueta: "Fuerza de corte", valor: `${fmt(Ft)} N`, nota: "media tangencial" })
   b2.filas.push({ etiqueta: "Deflexión de la fresa", valor: `${fmt(defl, 3)} mm`, nota: `${fmt(L)} mm de voladizo, núcleo ≈ ${fmt(dCore, 1)} mm`, medidor: { valor: defl, escalaMin: 0, escalaMax: 0.08, okMin: 0, okMax: 0.05 } }) // ronda 11: hasta 0.05 mm es "aceptable" según el propio aviso
+
+  // --- el resultado con los nombres de las casillas del programa CAM del taller ---
+  // Nombres tomados de las pantallas de Aspire y ArtCAM en español y de RhinoCAM (pestaña Feeds & Speeds).
+  const prog = txt(e.programa)
+  if (prog === "aspire" || prog === "artcam" || prog === "rhinocam") {
+    const enSeg = prog !== "rhinocam" && txt(e.unidades_cam) !== "mm_min"
+    const u = enSeg ? "mm/s" : "mm/min"
+    const av = (x: number) => (enSeg ? `${fmt(x / 60, 1)} ${u}` : `${fmt(x)} ${u}`)
+    const topeCam = num(e.tope_controladora) || Infinity // el retiro es en vacío: lo limita la controladora, no el avance de corte
+    const pct = `${fmt((ae / D) * 100)}%`
+    const profCam = pasadas ? docReal : doc
+    if (prog === "aspire") {
+      const bp = bloque(R, "Cópialo a Aspire / VCarve")
+      bp.filas.push({ etiqueta: "Diámetro (D)", valor: `${fmt(D, 2)} mm` })
+      bp.filas.push({ etiqueta: "N.º flautas", valor: `${Z}` })
+      bp.filas.push({ etiqueta: "Profundidad de pasada", valor: `${fmt(profCam, 2)} mm`, destacado: true })
+      bp.filas.push({ etiqueta: "Recuperación", valor: `${fmt(ae, 2)} mm`, nota: `${pct} del diámetro` })
+      bp.filas.push({ etiqueta: "Veloc. husillo", valor: `${fmt(rpm)} r.p.m`, destacado: true })
+      bp.filas.push({ etiqueta: "Unidades avance", valor: u })
+      bp.filas.push({ etiqueta: "Tasa de avance", valor: av(avance), destacado: true })
+      bp.filas.push({ etiqueta: "Veloc. bajada", valor: av(entrada) })
+      bp.filas.push({ etiqueta: "Carga virutas", valor: `${fmt(avance / (rpm * Z), 4)} mm`, nota: "la calcula Aspire sola: úsala para comprobar que copiaste bien" })
+    } else if (prog === "artcam") {
+      const bp = bloque(R, "Cópialo a ArtCAM")
+      bp.filas.push({ etiqueta: "Diámetro (D)", valor: `${fmt(D, 2)} mm` })
+      bp.filas.push({ etiqueta: "Paso Vertical", valor: `${fmt(profCam, 2)} mm`, nota: "profundidad por pasada", destacado: true })
+      bp.filas.push({ etiqueta: "Paso (tamaño, % de D)", valor: `${fmt(ae, 2)} mm`, nota: pct })
+      bp.filas.push({ etiqueta: "Velocidad del husillo (rpm)", valor: `${fmt(rpm)}`, destacado: true })
+      bp.filas.push({ etiqueta: `Avance (${u})`, valor: av(avance), destacado: true })
+      bp.filas.push({ etiqueta: `Carga (${u})`, valor: av(entrada), nota: "en ArtCAM «Carga» es la velocidad de bajada, no la carga de viruta" })
+    } else {
+      const bp = bloque(R, "Cópialo a RhinoCAM (Feeds & Speeds)")
+      const r10 = (x: number) => Math.round(Math.min(x, topeCam) / 10) * 10
+      bp.filas.push({ etiqueta: "Speed", valor: `${fmt(rpm)} RPM`, destacado: true })
+      bp.filas.push({ etiqueta: "Plunge (Pf)", valor: `${fmt(entrada)} mm/min`, nota: "bajada al material" })
+      bp.filas.push({ etiqueta: "Approach (Af)", valor: `${fmt(r10(avance * 0.65))} mm/min`, nota: "acercamiento: 65% del corte" })
+      bp.filas.push({ etiqueta: "Engage (Ef)", valor: `${fmt(r10(avance * 0.65))} mm/min`, nota: "entrada al corte: 65% del corte" })
+      bp.filas.push({ etiqueta: "Cut (Cf)", valor: `${fmt(avance)} mm/min`, destacado: true })
+      bp.filas.push({ etiqueta: "Retract (Rf)", valor: `${fmt(avance)} mm/min`, nota: "salida del corte: igual al corte" })
+      bp.filas.push({ etiqueta: "Departure (Df)", valor: `${fmt(r10(avance * 1.3))} mm/min`, nota: "retiro en vacío: 30% más que el corte, sin pasar del tope de tu controladora" })
+      bp.filas.push({ etiqueta: "Transfer (Tf)", valor: "Use Rapid" })
+      // Nombres de las pestañas Tool, Cut Levels, Cut Parameters y Engage/Retract de RhinoCAM
+      bp.filas.push({ etiqueta: "Tool → Tool Dia.", valor: `${fmt(D, 2)} mm` })
+      bp.filas.push({ etiqueta: "Tool → Number of Flutes", valor: `${Z}` })
+      bp.filas.push({ etiqueta: "Cut Levels → Stepdown Control (dZ) → Distance", valor: `${fmt(profCam, 2)} mm`, nota: `o «% Tool Diameter»: ${fmt((profCam / D) * 100)}`, destacado: true })
+      bp.filas.push({ etiqueta: "Cut Parameters → Stepover Distance → % Tool Dia.", valor: `${fmt((ae / D) * 100)}`, nota: `o «Distance»: ${fmt(ae, 2)} mm` })
+      bp.filas.push({ etiqueta: "Engage/Retract → Ramp → Path → Angle (A)", valor: `${anguloRampa}°`, nota: "entrada en rampa: cuida la punta de la fresa" })
+      R.supuestos.push("Approach, Engage, Retract y Departure de RhinoCAM van como proporción del avance de corte (65%, 65%, 100% y 130%): práctica de taller, no dato de fabricante.")
+    }
+    R.datos = { ...R.datos, programa: prog, unidades_cam: enSeg ? "mm_s" : "mm_min" }
+  }
 
   // --- perfil de la controladora (opcional): margen de avance y frenado en esquinas ---
   if ((tope && tope > 0) || (acel && acel > 0)) {

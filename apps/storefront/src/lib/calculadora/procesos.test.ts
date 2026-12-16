@@ -231,3 +231,40 @@ describe("perfil de la controladora (Mach3, GRBL…)", () => {
     expect(Number(w.datos.velocidad_real_calada)).toBeLessThan(Number(w.datos.avance) * 0.6)
   })
 })
+
+describe("Cópialo a tu programa (Aspire, ArtCAM, RhinoCAM)", () => {
+  const base = { maquina: "taller_pasos", material: "mdf", espesor: 18, diametro: 6, filos: 2, tipo_fresa: "compresion", operacion: "perfil", potencia_kw: 3.5, rpm_max: 24000, rpm_min: 6000, avance_max: 2300 }
+  const fila = (w: ReturnType<typeof calcRouter>, titulo: string, etiqueta: string) => w.bloques.find((b) => b.titulo.startsWith(titulo))?.filas.find((f) => f.etiqueta.startsWith(etiqueta))?.valor
+  test("sin programa no aparece la tarjeta", () => {
+    expect(calcRouter(base).bloques.some((b) => b.titulo.startsWith("Cópialo"))).toBe(false)
+  })
+  test("Aspire en mm/s: 2,300 mm/min se entregan como 38.3 mm/s", () => {
+    const w = calcRouter({ ...base, programa: "aspire", unidades_cam: "mm_s" })
+    expect(fila(w, "Cópialo a Aspire", "Tasa de avance")).toBe("38.3 mm/s")
+    expect(fila(w, "Cópialo a Aspire", "Unidades avance")).toBe("mm/s")
+    expect(fila(w, "Cópialo a Aspire", "N.º flautas")).toBe("2")
+  })
+  test("Aspire en mm/min conserva los 2,300", () => {
+    const w = calcRouter({ ...base, programa: "aspire", unidades_cam: "mm_min" })
+    expect(fila(w, "Cópialo a Aspire", "Tasa de avance")).toBe("2,300 mm/min")
+  })
+  test("ArtCAM: «Carga» es la velocidad de bajada", () => {
+    const w = calcRouter({ ...base, programa: "artcam", unidades_cam: "mm_s" })
+    const bajada = Number(w.datos.entrada) / 60
+    expect(fila(w, "Cópialo a ArtCAM", "Carga")).toBe(`${bajada.toFixed(1)} mm/s`)
+    expect(fila(w, "Cópialo a ArtCAM", "Avance")).toBe("38.3 mm/s")
+  })
+  test("RhinoCAM siempre en mm/min; el retiro no pasa del tope de la controladora", () => {
+    const w = calcRouter({ ...base, programa: "rhinocam", unidades_cam: "mm_s" })
+    expect(fila(w, "Cópialo a RhinoCAM", "Cut (Cf)")).toBe("2,300 mm/min")
+    expect(fila(w, "Cópialo a RhinoCAM", "Approach")).toBe("1,500 mm/min")
+    expect(fila(w, "Cópialo a RhinoCAM", "Departure")).toBe("2,990 mm/min")
+    expect(fila(w, "Cópialo a RhinoCAM", "Cut Levels → Stepdown Control (dZ) → Distance")).toBe("18 mm")
+    expect(fila(w, "Cópialo a RhinoCAM", "Cut Parameters → Stepover Distance → % Tool Dia.")).toBe("100")
+    expect(fila(w, "Cópialo a RhinoCAM", "Engage/Retract → Ramp → Path → Angle (A)")).toBe("15°")
+    const conTope = calcRouter({ ...base, programa: "rhinocam", tope_controladora: 2500 })
+    expect(fila(conTope, "Cópialo a RhinoCAM", "Departure")).toBe("2,500 mm/min")
+    const libre = calcRouter({ ...base, avance_max: 2300, programa: "rhinocam", maquina: "taller" })
+    expect(fila(libre, "Cópialo a RhinoCAM", "Retract")).toBe(fila(libre, "Cópialo a RhinoCAM", "Cut (Cf)"))
+  })
+})
