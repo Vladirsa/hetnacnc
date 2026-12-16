@@ -205,3 +205,29 @@ describe("router lento (motores a pasos): pasada honda calibrada con cortes de t
     expect(Number(corte("mdf", 18, 8000).pasadas)).toBeGreaterThan(1)
   })
 })
+
+describe("perfil de la controladora (Mach3, GRBL…)", () => {
+  const base = { maquina: "taller_pasos", material: "mdf", espesor: 18, diametro: 6, filos: 2, tipo_fresa: "compresion", operacion: "perfil", potencia_kw: 3.5, rpm_max: 24000, rpm_min: 6000 }
+  test("sin datos de controladora el resultado no cambia", () => {
+    const a = calcRouter({ ...base, avance_max: 2300 })
+    expect(a.bloques.some((b) => b.titulo === "Tu controladora")).toBe(false)
+  })
+  test("taller real: tope 5,500 mm/min, 450 mm/s², corta a 2,300: hay margen y casi no pierde en esquinas", () => {
+    const w = calcRouter({ ...base, avance_max: 2300, tope_controladora: 5500, aceleracion: 450 })
+    expect(Number(w.datos.avance)).toBe(2300)
+    expect(Number(w.datos.uso_tope_pct)).toBe(42)
+    // (2300/60)² ÷ (2·450) = 1.6 mm
+    expect(Number(w.datos.distancia_aceleracion_mm)).toBeCloseTo(1.6, 1)
+    expect(Number(w.datos.velocidad_real_cuadro)).toBeGreaterThan(2300 * 0.95)
+    expect(w.consejos.some((c) => c.includes("hay margen"))).toBe(true)
+  })
+  test("el avance nunca pasa del tope de la controladora", () => {
+    const w = calcRouter({ ...base, avance_max: 8000, tope_controladora: 5500 })
+    expect(Number(w.datos.avance)).toBeLessThanOrEqual(5500)
+    expect(w.avisos.some((a) => a.includes("tope en 5,500"))).toBe(true)
+  })
+  test("con poca aceleración y avance alto, la pieza calada va mucho más lenta que el programa", () => {
+    const w = calcRouter({ ...base, maquina: "taller", avance_max: 8000, aceleracion: 300 })
+    expect(Number(w.datos.velocidad_real_calada)).toBeLessThan(Number(w.datos.avance) * 0.6)
+  })
+})
