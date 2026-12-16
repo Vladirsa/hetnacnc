@@ -17,9 +17,14 @@
 //   - Quien ya recibió el aviso como taller de la red (mismo correo) no se repite.
 //   - Nunca detiene la difusión: cualquier error se registra y se sigue.
 //   - Se apaga con TRAEMOS_CLIENTES=off en el .env de packages/api.
+//
+// Que ninguna se quede sin respuesta (dic 2026): en la ronda de "nadie ha
+// cotizado" (a 24 h del cierre, lib/licitacion-ampliar.ts) también se avisa a
+// los talleres de la app: a los de su estado que ya la tenían, un recordatorio
+// (una sola vez), y a los de los estados vecinos (VECINOS_MX) que no la tenían.
 import { avisarTaller } from "./avisos-taller"
 import { supa, supabaseListo } from "./cotizador-suscripciones"
-import { estadoDeTaller } from "./estado-mx"
+import { VECINOS_MX, estadoDeTaller } from "./estado-mx"
 import { type Trabajo, folioTexto, ligaTrabajo } from "./licitacion"
 
 export const T_AVISO_APP = "hetna_aviso_app"
@@ -86,12 +91,18 @@ const ORDEN_PLAN: Record<string, number> = { industrial: 0, pro: 0, premium: 0, 
 const ordenPlan = (p: string) => ORDEN_PLAN[p] ?? 3
 
 /** A quién avisar de esta solicitud: mismo estado, sin repetir correos ya avisados. */
-export function elegirTalleres(talleres: TallerApp[], estado: string, yaAvisados: Set<string>, tope = MAX_POR_SOLICITUD) {
+export function elegirTalleres(talleres: TallerApp[], estado: string, yaAvisados: Set<string>, tope = MAX_POR_SOLICITUD, vecinos = false) {
+  const estados = vecinos ? [estado, ...(VECINOS_MX[estado] || [])] : [estado]
+  // Primero los del estado del cliente; luego los vecinos
+  const lugar = (t: TallerApp) => estados.indexOf(String(t.estado))
   return talleres
-    .filter((t) => t.estado === estado && !(t.correo && yaAvisados.has(t.correo)))
-    .sort((a, b) => ordenPlan(a.plan) - ordenPlan(b.plan))
+    .filter((t) => lugar(t) >= 0 && !(t.correo && yaAvisados.has(t.correo)))
+    .sort((a, b) => Math.min(lugar(a), 1) - Math.min(lugar(b), 1) || ordenPlan(a.plan) - ordenPlan(b.plan))
     .slice(0, tope)
 }
+
+/** Clave del registro para el recordatorio de "nadie ha cotizado" (una vez por taller y solicitud). */
+export const claveRecordatorio = (solicitudId: string) => `${solicitudId}#sin_propuestas`
 
 // ── Registro: nadie recibe la misma solicitud dos veces ni más de 3 al día ──
 let tablaLista = false
@@ -118,6 +129,19 @@ async function filtrarPorRegistro(knex: any, solicitudId: string, ids: string[])
   return ids.filter((id) => !yaEsta.has(id) && (hoy.get(id) || 0) < MAX_POR_DIA)
 }
 
+/** Aviso de la ronda "nadie ha cotizado". `cerca`: el taller es de un estado vecino. */
+export function textoSinPropuestas(folio: string, estado: string, t: Partial<Trabajo>, cerca: boolean) {
+  const detalle = [t.servicio, t.material, t.ciudad].filter(Boolean).join(" · ")
+  return {
+    titulo: cerca ? `Cliente cerca de ti, en ${estado}: ${folio}` : `Nadie ha cotizado: ${folio}`,
+    cuerpo:
+      `${detalle ? `${detalle}. ` : ""}` +
+      (cerca
+        ? `Un cliente de ${estado} no ha recibido ninguna propuesta. Si lo puedes hacer y enviar, la tuya sería la primera.`
+        : "Este cliente sigue sin ninguna propuesta. Si cotizas ahora, la tuya es la primera que ve."),
+  }
+}
+
 export function textoAviso(folio: string, estado: string, t: Partial<Trabajo>) {
   const detalle = [t.servicio, t.material, t.ciudad].filter(Boolean).join(" · ")
   return {
@@ -135,13 +159,15 @@ export async function avisarTalleresApp(
   logger: { info: (m: string) => void; warn: (m: string) => void },
   s: { id: string; folio: number | string; trabajo?: Trabajo | null },
   trabajoTaller: Partial<Trabajo>,
-  yaAvisados: string[] = []
+  yaAvisados: string[] = [],
+  opc: { sinPropuestas?: boolean } = {}
 ): Promise<number> {
   try {
     if (traemosClientesApagado() || !supabaseListo()) return 0
     const estado = s.trabajo?.estado_mx || trabajoTaller.estado_mx
     if (!estado) return 0
     const correos = new Set(yaAvisados.map((c) => String(c || "").trim().toLowerCase()).filter(Boolean))
+    if (opc.sinPropuestas) return await avisarSinPropuestas(knex, logger, s, trabajoTaller, estado, correos)
     const candidatos = elegirTalleres(await talleresApp(), estado, correos)
     if (!candidatos.length) return 0
     await asegurarTabla(knex)
@@ -170,4 +196,46 @@ export async function avisarTalleresApp(
     logger.warn(`[traemos-clientes] no se pudo avisar: ${(e as Error).message}`)
     return 0
   }
+}
+
+/** Ronda "nadie ha cotizado": recordatorio a los de su estado y aviso a los de estados vecinos. */
+async function avisarSinPropuestas(
+  knex: any,
+  logger: { info: (m: string) => void; warn: (m: string) => void },
+  s: { id: string; folio: number | string },
+  trabajoTaller: Partial<Trabajo>,
+  estado: string,
+  correos: Set<string>
+) {
+  const candidatos = elegirTalleres(await talleresApp(), estado, correos, MAX_POR_SOLICITUD, true)
+  if (!candidatos.length) return 0
+  await asegurarTabla(knex)
+  const desde = new Date(Date.now() - 24 * HORA)
+  const filas = (await knex(T_AVISO_APP).whereIn("negocio_id", candidatos.map((c) => c.id)).where("created_at", ">=", desde).select("negocio_id")) as any[]
+  const hoy = new Map<string, number>()
+  for (const f of filas) hoy.set(f.negocio_id, (hoy.get(f.negocio_id) || 0) + 1)
+  const folio = folioTexto(s.folio)
+  const liga = `${ligaTrabajo(s.folio)}?utm_source=cotizador&utm_medium=aviso&utm_campaign=sin_propuestas`
+  let n = 0
+  for (const t of candidatos) {
+    if ((hoy.get(t.id) || 0) >= MAX_POR_DIA) continue
+    const cerca = t.estado !== estado
+    const registrar = (clave: string) =>
+      knex(T_AVISO_APP)
+        .insert({ solicitud_id: clave, negocio_id: t.id })
+        .onConflict(["solicitud_id", "negocio_id"])
+        .ignore()
+        .returning("negocio_id")
+        .then((r: any[]) => r?.length > 0)
+        .catch(() => false)
+    // Primero el registro normal (así la ve en su app). Si ya la tenía y es de
+    // su estado, un recordatorio, registrado aparte para no repetirlo.
+    if (!(await registrar(s.id)) && (cerca || !(await registrar(claveRecordatorio(s.id))))) continue
+    const { titulo, cuerpo } = textoSinPropuestas(folio, estado, trabajoTaller, cerca)
+    await avisarTaller({ negocioId: t.id, tipo: "solicitud_en_linea", titulo, cuerpo, liga, boton: "Ver el trabajo y cotizar" }, logger)
+    n++
+    await pausa(400)
+  }
+  logger.info(`[traemos-clientes] ${folio} sin propuestas: aviso a ${n} talleres de la app en ${estado} y vecinos`)
+  return n
 }
