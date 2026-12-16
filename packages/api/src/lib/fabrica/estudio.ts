@@ -39,6 +39,8 @@ import { calificarVideo, escenaHiggsfield, motorHiggsfield } from "./higgsfield"
 export const T_ESTUDIO = "hetna_estudio"
 const FAL = () => (process.env.FAL_KEY || "").trim()
 export const estudioListo = () => !!FAL() && iaSocial() && ffmpegDisponible()
+/** La ruta casi gratis (clips reales) sólo necesita la IA del guion y FFmpeg. */
+export const estudioRealListo = () => iaSocial() && ffmpegDisponible()
 // 3 USD al día: un video de 7 escenas con H3 Max cuesta ≈ 1.9 USD
 const TOPE_USD = () => Number(process.env.ESTUDIO_TOPE_USD || 3)
 const MODELO_IMAGEN = () => process.env.ESTUDIO_MODELO_IMAGEN || "fal-ai/flux-pro/v1.1"
@@ -190,7 +192,7 @@ const ESQUEMA = {
 }
 
 let ia: Anthropic | null = null
-export async function guionista(knex: any, tipo: "educativo" | "novela") {
+export async function guionista(knex: any, tipo: "educativo" | "novela", o: { real?: boolean } = {}) {
   ia ??= new Anthropic()
   const recientes = await knex(T_ESTUDIO).whereIn("estado", ["listo", "haciendo"]).whereNotIn("tipo", ["explicativo", "explicativo_largo"]).orderBy("created_at", "desc").limit(30).select("tipo", "guion")
   const temas = recientes.map((r: any) => r.guion?.tema).filter(Boolean)
@@ -201,12 +203,17 @@ export async function guionista(knex: any, tipo: "educativo" | "novela") {
   const ideas = await require("./estudio-datos").ideasParaGuion(knex).catch(() => ({ tendencias: [], referencias: [] }))
   const sistema =
     "Eres el guionista de videos cortos verticales de HETNA CNC (marketplace mexicano de fabricación CNC: tienda, talleres que cotizan piezas, Cotizador para talleres, herramientas 3D). " +
-    "Escribe en español de México, natural y hablado, con ritmo rápido de Shorts. Duración total 20 a 32 segundos: de 6 a 9 escenas cortas (2 a 4 segundos cada una).\n\n" +
+    (o.real
+      ? "Escribe en español de México, natural y hablado, con ritmo rápido de Shorts. Duración total 20 a 30 segundos: SOLO 4 o 5 escenas. Escena 1 = gancho de máximo 3 segundos (una pregunta o un problema concreto). Escenas 2 a 4 = dos o tres golpes rápidos y útiles. Última escena = la llamada a la acción.\n\n"
+      : "Escribe en español de México, natural y hablado, con ritmo rápido de Shorts. Duración total 20 a 32 segundos: de 6 a 9 escenas cortas (2 a 4 segundos cada una).\n\n") +
     "REGLA DE ORO: el primer segundo atrapa. La escena 1 abre con el gancho (sin saludos, sin «hola», sin «en este video»). Cada escena deja una pregunta abierta para que sigan viendo.\n" +
     "Enseña algo útil y verdadero de CNC, corte láser, router, plasma, impresión 3D, materiales, costos o cómo cobrar en un taller. Nunca inventes datos técnicos dudosos, precios, clientes ni testimonios.\n" +
     "MARKETING: cada video vende UNA oferta concreta de HETNA que se conecte con el tema (la de hoy: " + ofertaDelDia() + "). Presenta el problema, enseña algo útil y muestra cómo esa oferta lo resuelve con su beneficio real. La última escena es la llamada a la acción a esa oferta (con hetnacnc.com). Nada de anuncio aburrido: que se sienta como un consejo de un experto que además tiene la herramienta.\n\n" +
     `Estructuras: ${FORMULAS.estructuras.join(" | ")}\nFórmulas de títulos: ${FORMULAS.titulares.join(" | ")}\nTipos de gancho: ${FORMULAS.ganchos.join(" | ")}\nIdeas de CTA: ${FORMULAS.cta.join(" | ")}\n\n` +
-    "Tomas (campo toma, en inglés): describe una escena real y concreta del taller; cada escena con encuadre y acción DIFERENTES; nada de texto en pantalla. " +
+    (o.real
+      ? "Tomas (campo toma, en español): el video se arma con clips REALES grabados en talleres (máquinas cortando, piezas terminadas); describe en pocas palabras qué clip va mejor en cada escena. " +
+        (tipo === "novela" ? "Hoy NO es novela con personajes: usa un tono de historia corta de taller, sin nombres de personajes. " : "")
+      : "Tomas (campo toma, en inglés): describe una escena real y concreta del taller; cada escena con encuadre y acción DIFERENTES; nada de texto en pantalla. ") +
     (tipo === "novela"
       ? "\n\nHOY ES NOVELA: «El Taller», serie FICTICIA de un taller CNC en México. Personajes fijos (usa sólo estos nombres): " +
         PERSONAJES.map((p) => `${p.nombre} (${p.rol})`).join("; ") +
@@ -475,9 +482,35 @@ export async function gastoDeHoy(knex: any) {
   return Number(r?.s || 0)
 }
 
-export async function videoDelDia(scope: any, logger?: any, o: { forzar?: boolean; tipo?: "educativo" | "novela" } = {}) {
+export async function videoDelDia(scope: any, logger?: any, o: { forzar?: boolean; tipo?: "educativo" | "novela"; especial?: boolean } = {}) {
   const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
   await asegurarEstudio(knex)
+  const R = require("./clips-reales")
+  // Ruta casi gratis (por omisión): clips reales del banco, sin fal
+  const conReales = async (nota?: string) => {
+    if (!estudioRealListo()) return { hecho: false, motivo: !iaSocial() ? "Falta la IA (ANTHROPIC_API_KEY)" : "Falta FFmpeg en el servidor" }
+    if (VUELTA.activa) return { hecho: false, motivo: "Ya se está haciendo uno" }
+    if (!o.forzar && (await require("../social-hub").leerConfig(knex)).solo_imagenes) return { hecho: false, motivo: "Sólo imágenes: los videos automáticos están apagados" }
+    if (!o.forzar) {
+      const ult = await knex(T_ESTUDIO).whereNotIn("tipo", ["explicativo", "explicativo_largo"]).orderBy("created_at", "desc").limit(2).pluck("estado")
+      if (ult.length === 2 && ult.every((x: string) => x === "error")) return { hecho: false, motivo: "Los dos últimos videos fallaron: el automático se detuvo. Revisa el error y aprieta 'Hacer el de hoy'." }
+    }
+    if (!o.forzar && (await knex(T_ESTUDIO).where({ dia: diaMx() }).whereNotIn("tipo", ["explicativo", "explicativo_largo"]).whereIn("estado", ["listo", "haciendo"]).first())) return { hecho: false, motivo: "Ya se hizo el video de hoy" }
+    VUELTA.activa = true
+    try {
+      return await R.videoReal(scope, logger, { tipo: o.tipo, nota })
+    } finally {
+      VUELTA.activa = false
+    }
+  }
+  if (!o.especial) return conReales()
+  // Especial con IA: sólo si cabe en el tope de gasto del mes; si no, con clips reales
+  const mesFal = await knex(T_ESTUDIO).where("created_at", ">=", knex.raw("date_trunc('month', now())")).whereNot({ tipo: "real" }).sum({ s: "costo_usd" }).first().catch(() => null)
+  const permiso = R.puedeGastarFal(Number(mesFal?.s || 0), R.estimadoEspecial(7))
+  if (!permiso.ok) {
+    logger?.info?.(`[estudio] especial con IA no: ${permiso.motivo} Se hace con clips reales.`)
+    return conReales(`Especial con IA no se hizo: ${permiso.motivo}`)
+  }
   if (!estudioListo()) return { hecho: false, motivo: !FAL() ? "Falta FAL_KEY en el .env del backend" : !iaSocial() ? "Falta la IA (ANTHROPIC_API_KEY)" : "Falta FFmpeg en el servidor" }
   if (VUELTA.activa) return { hecho: false, motivo: "Ya se está haciendo uno" }
   // "Sólo imágenes" (1 dic 2026): el automático no gasta en videos; el botón sí funciona
@@ -623,11 +656,17 @@ export async function resumenEstudio(knex: any) {
   const videos = await knex(T_ESTUDIO).orderBy("created_at", "desc").limit(10).select("id", "dia", "tipo", "estado", "costo_usd", "video_url", "post_id", "error", "guion")
   const mes = await knex(T_ESTUDIO).where("created_at", ">=", knex.raw("date_trunc('month', now())")).sum({ s: "costo_usd" }).first().catch(() => null)
   return {
-    listo: estudioListo(),
+    listo: estudioRealListo(),
+    especial_listo: estudioListo(),
+    tope_fal_mes: require("./clips-reales").TOPE_FAL_MES(),
+    gasto_fal_mes: +Number((await knex(T_ESTUDIO).where("created_at", ">=", knex.raw("date_trunc('month', now())")).whereNot({ tipo: "real" }).sum({ s: "costo_usd" }).first().catch(() => null))?.s || 0).toFixed(2),
+    banco: await require("./clips-reales").resumenBanco(knex),
     motor: motorHiggsfield() ? "Higgsfield (Seedance 2.5 + Virality Predictor)" : "fal.ai (MiniMax H3)",
-    falta: !FAL() ? "FAL_KEY" : !iaSocial() ? "ANTHROPIC_API_KEY" : !ffmpegDisponible() ? "FFmpeg" : null,
+    falta: !iaSocial() ? "ANTHROPIC_API_KEY" : !ffmpegDisponible() ? "FFmpeg" : null,
+    falta_especial: !FAL() ? "FAL_KEY" : null,
     activo: !!(await leerEstudioCfg(knex)).activo,
-    explicativo: (await leerEstudioCfg(knex)).explicativo !== false,
+    // Carrusel de láminas (explicativo): ya no es el diario por omisión; sólo si se prende
+    explicativo: (await leerEstudioCfg(knex)).explicativo === true,
     largo: (await leerEstudioCfg(knex)).largo !== false,
     voz: require("./voz-eleven").normalizarVoz((await leerEstudioCfg(knex)).voz),
     voz_activa: require("./voz-eleven").proveedorVozVideo((await leerEstudioCfg(knex)).voz),

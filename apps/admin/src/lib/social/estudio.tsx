@@ -578,6 +578,8 @@ export function EstudioDiario() {
   const [nota, setNota] = useState<{ ok: boolean; t: string } | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [temaExp, setTemaExp] = useState("")
+  const [temaClip, setTemaClip] = useState("consejo")
+  const [subiendoClip, setSubiendoClip] = useState(false)
   const api = async (cuerpo?: unknown) => {
     const r = await fetch("/admin/hetna-fabrica/estudio", { credentials: "include", ...(cuerpo === undefined ? { headers: cabeceras() } : { method: "POST", headers: { ...cabeceras(), "content-type": "application/json" }, body: JSON.stringify(cuerpo) }) })
     const x = await r.json().catch(() => ({}))
@@ -588,35 +590,77 @@ export function EstudioDiario() {
   const cargar = () => api().then(setD).catch((e) => setNota({ ok: false, t: (e as Error).message }))
   useEffect(() => { void cargar() }, [])
   if (!d) return nota ? <section style={caja}><b>🎬 Estudio diario</b> <span style={{ color: C.rojo, fontSize: 13 }}>{nota.t}</span></section> : null
-  const hacer = async (tipo?: string) => {
+  const hacer = async (tipo?: string, especial = false) => {
     setOcupado(true)
-    try { await api({ hacer: true, tipo }); setNota({ ok: true, t: "✓ Haciendo el video: guion, voz y escenas con IA. Tarda de 5 a 15 minutos y aparece en Pendientes. Recarga esta tarjeta para ver el avance." }) } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) }
+    try {
+      await api({ hacer: true, tipo, especial })
+      setNota({ ok: true, t: especial ? "✓ Haciendo el especial con IA (si se pasa del tope del mes, se hace con tus clips). Tarda de 5 a 15 minutos y aparece en Pendientes." : "✓ Haciendo el video con tus clips reales: guion, voz y subtítulos. Tarda de 2 a 5 minutos y aparece en Pendientes. Recarga esta tarjeta para ver el avance." })
+    } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) }
+  }
+  const banco = d.banco || { total: 0, minimo: 3, listo: false, aviso: null, por_tema: {}, clips: [] }
+  const TEMAS: [string, string][] = [["falla", "Falla"], ["principiante", "Principiante"], ["negocio", "Negocio"], ["consejo", "Consejo"], ["antes-despues", "Antes y después"], ["taller", "Taller"]]
+  const subirClip = async (a: File) => {
+    if (a.size > 95 * 1024 * 1024) return setNota({ ok: false, t: "✗ El clip pesa más de 95 MB: recórtalo o bájale la calidad." })
+    setSubiendoClip(true)
+    setNota({ ok: true, t: "Subiendo el clip…" })
+    try {
+      const url = await subirImagen(a)
+      const r = await api({ accion: "clip_agregar", url, tema: temaClip, nombre: a.name })
+      setD({ ...d, banco: r.banco })
+      setNota({ ok: true, t: "✓ Clip agregado al banco." })
+    } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setSubiendoClip(false) }
   }
   return (
     <section style={caja}>
-      <h3 style={{ margin: "0 0 4px", fontSize: 15 }}>🎬 Estudio diario (video con IA)</h3>
+      <h3 style={{ margin: "0 0 4px", fontSize: 15 }}>🎬 Estudio diario (clips reales)</h3>
       <p style={{ margin: "0 0 8px", color: C.tenue, fontSize: 13 }}>
-        Un video vertical al día para YouTube, Instagram, TikTok y Facebook: el guionista escribe con gancho en el primer segundo (fórmulas AIDA, FAB, títulos y CTA), se pone la voz, cada escena se anima con IA de video sin repetir tomas y se programa a la hora que mejor ha funcionado.
-        Martes, jueves y sábado: novela <b>«El Taller»</b> (ficción con {d.personajes.map((p: any) => p.nombre).join(", ")}); los demás días, educativo.
+        Un video vertical al día para YouTube, Instagram, TikTok y Facebook, hecho con <b>tus clips reales</b> (máquinas cortando, piezas terminadas): el guionista escribe un gancho de 3 segundos, dos o tres golpes rápidos y la llamada a la acción; se pone la voz, subtítulos grandes y música, y se programa a la hora que mejor ha funcionado. Sin gasto en IA de video.
+        Antes de guardarlo se revisa que dure 15 s o más, que tenga los clips, voz que se oiga y subtítulos; si no, queda en error con el motivo.
       </p>
+      <div style={{ fontSize: 13, border: `1px solid ${C.borde}`, borderRadius: 8, padding: 8, marginBottom: 8 }}>
+        <b>📱 Banco de clips</b> <span style={{ color: C.tenue }}>({banco.total} clips · {TEMAS.map(([k, n]) => `${n} ${banco.por_tema?.[k] || 0}`).join(" · ")})</span>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 6 }}>
+          <span style={{ color: C.tenue }}>Videos de 5 a 60 s grabados con el celular, MP4 o MOV.</span>
+          <select value={temaClip} onChange={(e) => setTemaClip(e.target.value)} disabled={subiendoClip} style={{ padding: "4px 8px", border: `1px solid ${C.borde}`, borderRadius: 6 }}>
+            {TEMAS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+          </select>
+          <label style={{ ...boton("primario"), display: "inline-block", cursor: subiendoClip ? "wait" : "pointer" }}>
+            {subiendoClip ? "Subiendo…" : "⬆️ Subir clip"}
+            <input type="file" accept="video/mp4,video/quicktime" style={{ display: "none" }} disabled={subiendoClip} onChange={(e) => { const a = e.target.files?.[0]; e.target.value = ""; if (a) void subirClip(a) }} />
+          </label>
+        </div>
+        {banco.aviso && <div style={{ color: C.rojo, fontWeight: 600, marginTop: 6 }}>{banco.aviso}</div>}
+        {banco.clips?.length > 0 && (
+          <div style={{ display: "grid", gap: 2, marginTop: 6, maxHeight: 160, overflowY: "auto" }}>
+            {banco.clips.map((c: any) => (
+              <div key={c.id} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12 }}>
+                <span style={{ color: C.tenue, minWidth: 90 }}>{TEMAS.find(([k]) => k === c.tema)?.[1] || c.tema}</span>
+                <a href={c.url} target="_blank" rel="noreferrer" style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.nombre || "clip"}</a>
+                <span style={{ color: C.tenue }}>{Math.round(c.segundos)} s</span>
+                <button type="button" style={boton("normal")} disabled={ocupado} onClick={async () => { if (!confirm("¿Quitar este clip del banco?")) return; try { const r = await api({ accion: "clip_quitar", id: c.id }); setD({ ...d, banco: r.banco }) } catch (er) { setNota({ ok: false, t: (er as Error).message }) } }}>Quitar</button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 13 }}>
         <label style={{ display: "flex", gap: 4, alignItems: "center" }}>
           <input type="checkbox" checked={!!d.activo} disabled={ocupado || !d.listo} onChange={async (e) => { try { setD(await api({ activo: e.target.checked })) } catch (er) { setNota({ ok: false, t: (er as Error).message }) } }} /> Hacer uno cada día (de madrugada)
         </label>
-        <button type="button" style={boton("primario")} disabled={ocupado || !d.listo} onClick={() => void hacer()}>🎬 Hacer el de hoy ({d.toca_hoy})</button>
-        <button type="button" style={boton("normal")} disabled={ocupado || !d.listo} onClick={() => void hacer(d.toca_hoy === "novela" ? "educativo" : "novela")}>Hacer uno {d.toca_hoy === "novela" ? "educativo" : "de novela"}</button>
+        <button type="button" style={boton("primario")} disabled={ocupado || !d.listo || !banco.listo} title={banco.aviso || ""} onClick={() => void hacer()}>🎬 Hacer el de hoy</button>
+        <button type="button" style={boton("normal")} disabled={ocupado || !d.especial_listo} title={d.especial_listo ? `Con IA de video; tope del mes ${d.tope_fal_mes} USD (ESTUDIO_TOPE_FAL_MES)` : "Falta FAL_KEY en el servidor"} onClick={() => { if (confirm(`El especial con IA gasta en fal (tope del mes: ${d.tope_fal_mes} USD; van ${d.gasto_fal_mes} USD). ¿Hacerlo?`)) void hacer(undefined, true) }}>✨ Especial con IA</button>
         <button type="button" style={boton("normal")} onClick={() => void cargar()}>Actualizar</button>
         <button type="button" style={boton("normal")} disabled={ocupado} title="Hace una imagen pro de muestra (cuesta ~0.06 USD)" onClick={async () => { setOcupado(true); setNota({ ok: true, t: "Haciendo la imagen de prueba (unos 30 segundos)…" }); try { const r = await api({ accion: "imagen_prueba" }); window.open(r.url, "_blank", "noopener"); setNota({ ok: true, t: `✓ Imagen de prueba lista: «${r.idea.linea1} ${r.idea.linea2}». Se abrió en otra pestaña.` }) } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>🖼️ Imagen pro de prueba</button>
         <button type="button" style={boton("normal")} disabled={ocupado} title="Busca en el servidor los videos que se hicieron pero no se guardaron por un error" onClick={async () => { setOcupado(true); try { const r = await api({ accion: "recuperar" }); setNota({ ok: true, t: r.recuperados ? `✓ Recuperé ${r.recuperados} videos: ábrelos con "Ver video" y publícalos si te gustan.` : "No encontré videos perdidos." }); void cargar() } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>Recuperar videos</button>
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 13, marginTop: 8, borderTop: `1px solid ${C.borde}`, paddingTop: 8 }}>
-        <b>📐 Explicativo</b>
-        <span style={{ color: C.tenue }}>65 a 80 s con dibujos técnicos y voz (~0.15 USD). Queda en Pendientes y te llega a Telegram.</span>
+        <b>📐 Carrusel (láminas)</b>
+        <span style={{ color: C.tenue }}>Láminas con dibujos técnicos y voz, para carruseles de Instagram. Ya no es el video diario; hazlo cuando lo necesites. Queda en Pendientes y te llega a Telegram.</span>
         <label style={{ display: "flex", gap: 4, alignItems: "center" }}>
-          <input type="checkbox" checked={d.explicativo !== false} disabled={ocupado} onChange={async (e) => { try { setD(await api({ explicativo: e.target.checked })) } catch (er) { setNota({ ok: false, t: (er as Error).message }) } }} /> Uno cada día
+          <input type="checkbox" checked={d.explicativo === true} disabled={ocupado} onChange={async (e) => { try { setD(await api({ explicativo: e.target.checked })) } catch (er) { setNota({ ok: false, t: (er as Error).message }) } }} /> Uno cada día
         </label>
         <input value={temaExp} onChange={(e) => setTemaExp(e.target.value)} placeholder="Tema (opcional): ej. cómo elegir la fresa" maxLength={200} style={{ flex: 1, minWidth: 200, padding: "4px 8px", border: `1px solid ${C.borde}`, borderRadius: 6 }} />
-        <button type="button" style={boton("primario")} disabled={ocupado} onClick={async () => { setOcupado(true); try { await api({ accion: "explicativo", tema: temaExp.trim() || undefined }); setTemaExp(""); setNota({ ok: true, t: "✓ Haciendo el explicativo: guion, voz y dibujos. Tarda de 3 a 8 minutos; llega a Pendientes y a Telegram." }) } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>📐 Hacer explicativo</button>
+        <button type="button" style={boton("primario")} disabled={ocupado} onClick={async () => { setOcupado(true); try { await api({ accion: "explicativo", tema: temaExp.trim() || undefined }); setTemaExp(""); setNota({ ok: true, t: "✓ Haciendo el carrusel: guion, voz y dibujos. Tarda de 3 a 8 minutos; llega a Pendientes y a Telegram." }) } catch (e) { setNota({ ok: false, t: `✗ ${(e as Error).message}` }) } finally { setOcupado(false) } }}>📐 Hacer carrusel</button>
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 13, marginTop: 6 }}>
         <b>🎬 Video largo YouTube</b>
@@ -650,7 +694,7 @@ export function EstudioDiario() {
       </div>
       <div style={{ fontSize: 12, color: C.tenue, marginTop: 6 }}>
         {d.listo ? <span style={{ color: C.verde, fontWeight: 600 }}>Listo para trabajar</span> : <span style={{ color: C.rojo, fontWeight: 600 }}>Falta {d.falta} en el servidor</span>}
-        {" · "}Gasto hoy: {d.gasto_hoy} USD (tope {d.tope_dia}) · este mes: {d.gasto_mes} USD
+        {" · "}IA de video este mes: {d.gasto_fal_mes ?? 0} USD de {d.tope_fal_mes ?? 5} USD · gasto total del mes: {d.gasto_mes} USD
         {d.motor && <>{" · "}Motor de video: {d.motor}</>}
       </div>
       {d.videos?.length > 0 && (
@@ -658,7 +702,7 @@ export function EstudioDiario() {
           {d.videos.map((v: any) => (
             <div key={v.id} style={{ fontSize: 12, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", borderTop: `1px solid ${C.borde}`, paddingTop: 4 }}>
               <span style={{ color: C.tenue }}>{v.dia}</span>
-              <span>{v.tipo === "novela" ? "🎬" : v.tipo === "explicativo" ? "📐" : v.tipo === "explicativo_largo" ? "🎞️" : "🎓"}</span>
+              <span>{v.tipo === "real" ? "📱" : v.tipo === "novela" ? "🎬" : v.tipo === "explicativo" ? "📐" : v.tipo === "explicativo_largo" ? "🎞️" : "🎓"}</span>
               <b style={{ flex: 1, minWidth: 180 }}>{v.titulo || v.tema || "(guion en proceso)"}</b>
               <span style={{ color: v.estado === "listo" ? C.verde : v.estado === "error" ? C.rojo : C.tenue, fontWeight: 600 }}>{v.estado === "listo" ? "Listo" : v.estado === "error" ? "Error" : "Haciendo…"}</span>
               <span style={{ color: C.tenue }}>{v.costo.toFixed(2)} USD</span>
