@@ -6,6 +6,8 @@ import { useMemo, useState } from "react"
 import {
   anticipoMinimo,
   calcular,
+  descripcionLinea,
+  grupoAplica,
   REGIMENES,
   RFC_VALIDO,
   siguienteEscalon,
@@ -17,7 +19,8 @@ import {
 
 // Cotización ajustable: el cliente cambia material, tamaño, grabado/tallado,
 // cantidad y suma productos del taller; elige su anticipo, pide factura y la
-// manda aprobada. El precio que se ve aquí es para orientar: el servidor lo
+// manda aprobada. Dic 2026: grupos (grosor, acabado…), con o sin factura, nota
+// para el taller y el "antes y después" contra la cotización original. El precio que se ve aquí es para orientar: el servidor lo
 // recalcula con las tarifas del taller (packages/api/src/lib/cotizacion-ajustable.ts).
 
 type Props = {
@@ -46,25 +49,35 @@ export function CotizacionAjustable({ token, aj, nombreInicial, dinero, moneda, 
   const [abierta, setAbierta] = useState(!aceptada)
   const [antModo, setAntModo] = useState<number | "otro">(op.anticipo_min_pct)
   const [antOtro, setAntOtro] = useState("")
-  const [factura, setFactura] = useState(aj.factura || { quiere: false, rfc: "", razon_social: "", cp: "", regimen: "", uso: "G03", correo: "" })
+  // Si el cliente puede elegir con o sin factura, "Con factura" pide los datos fiscales
+  const conEleccionIva = Boolean(op.iva_opcional) && (op.iva_pct ?? aj.base.iva_pct) > 0
+  const [factura, setFactura] = useState(
+    aj.factura || { quiere: conEleccionIva && !aj.seleccion.sin_iva, rfc: "", razon_social: "", cp: "", regimen: "", uso: "G03", correo: "" }
+  )
   const [nombre, setNombre] = useState(nombreInicial)
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState("")
 
   const calc = useMemo(() => calcular(op, sel, aj.base), [op, sel, aj.base])
   const minimo = anticipoMinimo(calc.total, op.anticipo_min_pct)
+  const ivaPctOriginal = op.iva_pct ?? aj.base.iva_pct
+  const ivaElegible = conEleccionIva
+  const original = aj.original || null
+  const totalOriginal = original?.total ?? aj.original_total
   const anticipo =
     antModo === "otro" ? Math.min(calc.total, Number(antOtro) || 0) : Math.round(Math.max(minimo, (calc.total * antModo) / 100) * 100) / 100
   const antBajo = anticipo + 0.005 < minimo
   const opcionesAnticipo = Array.from(new Set([op.anticipo_min_pct, 70, 100])).filter((p) => p >= op.anticipo_min_pct && p <= 100)
   const rfcMal = factura.quiere && factura.rfc !== "" && !RFC_VALIDO.test(factura.rfc)
   const facturaIncompleta =
-    factura.quiere && (!RFC_VALIDO.test(factura.rfc) || !factura.razon_social.trim() || !/^\d{5}$/.test(factura.cp) || !factura.regimen || !factura.uso)
+    factura.quiere && !sel.sin_iva && (!RFC_VALIDO.test(factura.rfc) || !factura.razon_social.trim() || !/^\d{5}$/.test(factura.cp) || !factura.regimen || !factura.uso)
 
   const cambiarLinea = (id: string, cambio: Partial<SeleccionLinea>) =>
     setSel((s) => ({ ...s, lineas: { ...s.lineas, [id]: { ...s.lineas[id], ...cambio } } }))
   const cambiarExtra = (id: string, q: number, max: number) =>
     setSel((s) => ({ ...s, extras: { ...s.extras, [id]: Math.max(0, Math.min(max, q)) } }))
+
+  const signo = (n: number) => (n > 0 ? `+${dinero(n)}` : n < 0 ? `−${dinero(-n)}` : "")
 
   const enviar = async () => {
     setError("")
@@ -76,7 +89,7 @@ export function CotizacionAjustable({ token, aj, nombreInicial, dinero, moneda, 
       const res = await fetch(`/api/cotizacion-liga/${token}/ajustar`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ version: aj.version, nombre, seleccion: sel, anticipo, factura }),
+        body: JSON.stringify({ version: aj.version, nombre, seleccion: sel, anticipo, factura: sel.sin_iva ? { ...factura, quiere: false } : factura }),
       })
       const d = (await res.json().catch(() => ({}))) as { error?: string }
       if (!res.ok) throw new Error(d.error || "No se pudo enviar. Intenta de nuevo.")
@@ -106,7 +119,7 @@ export function CotizacionAjustable({ token, aj, nombreInicial, dinero, moneda, 
   return (
     <section className="space-y-4">
       <div className="rounded-[12px] border border-[#E7E4DC] bg-[#FFF6EE] px-4 py-3 text-[14px] text-[#44433D]">
-        <T>Ajusta material, tamaño, cantidad y si lleva grabado o tallado. El precio se recalcula con las tarifas del taller. Cuando quede a tu gusto, envíala aprobada.</T>
+        <T>Ajusta material, grosor, acabado, cantidad y si lleva grabado. El precio se recalcula con las tarifas del taller y abajo ves el antes y el después. Cuando quede a tu gusto, envíala aprobada.</T>
       </div>
 
       {calc.lineas.map(({ l, sel: s, precio, subtotal }) => {
@@ -131,6 +144,35 @@ export function CotizacionAjustable({ token, aj, nombreInicial, dinero, moneda, 
                 ))}
               </div>
             </fieldset>
+
+            {(l.grupos || []).map((g, gi) =>
+              grupoAplica(g, s.material) ? (
+                <fieldset key={gi} className="mt-4 border-0 p-0">
+                  <legend className={etiqueta}><T>{g.nombre}</T></legend>
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    {g.opciones.map((o, oi) => {
+                      const activa = ((s.grupos || [])[gi] ?? 0) === oi
+                      return (
+                        <button
+                          key={oi}
+                          type="button"
+                          aria-pressed={activa}
+                          className={pastilla(activa)}
+                          onClick={() => {
+                            const grupos = (l.grupos || []).map((_, k) => (s.grupos || [])[k] ?? 0)
+                            grupos[gi] = oi
+                            cambiarLinea(l.item_id, { grupos })
+                          }}
+                        >
+                          {o.nombre}
+                          {o.extra ? <span className="ml-1 font-normal">{signo(o.extra)}</span> : null}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </fieldset>
+              ) : null
+            )}
 
             {l.tamanos.length ? (
               <fieldset className="mt-4 border-0 p-0">
@@ -194,6 +236,32 @@ export function CotizacionAjustable({ token, aj, nombreInicial, dinero, moneda, 
                 </p>
               ) : null}
             </div>
+
+            {(() => {
+              // Antes y después de esta partida contra lo que mandó el taller
+              const o = original?.items.find((x) => x.id === l.item_id)
+              if (!o) return null
+              const dif = Math.round((subtotal - o.subtotal) * 100) / 100
+              const ahora = descripcionLinea(l, s)
+              if (Math.abs(dif) < 0.005 && o.cantidad === s.cantidad && (o.descripcion || "") === ahora) return null
+              return (
+                <div className="mt-4 grid gap-2 rounded-[12px] bg-[#F7F5F0] p-3 text-[13px] sm:grid-cols-2" data-testid="antes-despues">
+                  <div>
+                    <p className="m-0 font-semibold text-[#6B6A63]"><T>Antes</T></p>
+                    <p className="m-0 text-[#44433D]">{o.descripcion || l.nombre}</p>
+                    <p className="m-0 text-[#44433D]">{o.cantidad} × {dinero(o.precio_unitario)} = {dinero(o.subtotal)}</p>
+                  </div>
+                  <div>
+                    <p className="m-0 font-semibold text-[#142033]"><T>Ahora</T></p>
+                    <p className="m-0 text-[#1B1B18]">{ahora}</p>
+                    <p className="m-0 text-[#1B1B18]">
+                      {s.cantidad} × {dinero(precio)} = {dinero(subtotal)}{" "}
+                      {dif ? <span className={`font-semibold ${dif > 0 ? "text-[#9B3225]" : "text-[#2F5A23]"}`}>({signo(dif)})</span> : null}
+                    </p>
+                  </div>
+                </div>
+              )
+            })()}
           </div>
         )
       })}
@@ -231,10 +299,15 @@ export function CotizacionAjustable({ token, aj, nombreInicial, dinero, moneda, 
           <div className="flex justify-between"><dt><T>Subtotal</T></dt><dd className="m-0">{dinero(calc.subtotal)}</dd></div>
           {calc.descuento ? <div className="flex justify-between"><dt><T>Descuento</T></dt><dd className="m-0">− {dinero(calc.descuento)}</dd></div> : null}
           {aj.base.envio ? <div className="flex justify-between"><dt><T>Envío</T></dt><dd className="m-0">{dinero(aj.base.envio)}</dd></div> : null}
-          {calc.iva ? <div className="flex justify-between"><dt><T>IVA</T> {aj.base.iva_pct}%</dt><dd className="m-0">{dinero(calc.iva)}</dd></div> : null}
+          {calc.iva ? <div className="flex justify-between"><dt><T>IVA</T> {calc.iva_pct}%</dt><dd className="m-0">{dinero(calc.iva)}</dd></div> : null}
           <div className="flex justify-between pt-1 text-[20px] font-bold text-[#142033]"><dt><T>Total</T></dt><dd className="m-0">{dinero(calc.total)} {moneda}</dd></div>
-          {aj.original_total && Math.abs(aj.original_total - calc.total) > 0.005 ? (
-            <p className="m-0 text-[12px] text-[#6B6A63]"><T>Cotización original:</T> {dinero(aj.original_total)}</p>
+          {totalOriginal && Math.abs(totalOriginal - calc.total) > 0.005 ? (
+            <div className="mt-2 flex flex-wrap justify-between gap-2 rounded-[10px] bg-[#F7F5F0] px-3 py-2 text-[13px]" data-testid="total-antes-despues">
+              <span className="text-[#6B6A63]"><T>Cotización original:</T> {dinero(totalOriginal)}</span>
+              <span className={`font-semibold ${calc.total > totalOriginal ? "text-[#9B3225]" : "text-[#2F5A23]"}`}>
+                <T>Ahora:</T> {dinero(calc.total)} ({signo(Math.round((calc.total - totalOriginal) * 100) / 100)})
+              </span>
+            </div>
           ) : null}
         </dl>
 
@@ -266,11 +339,27 @@ export function CotizacionAjustable({ token, aj, nombreInicial, dinero, moneda, 
         </fieldset>
 
         <div className="mt-5 border-t border-[#E7E4DC] pt-4">
-          <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[15px] font-semibold text-[#1B1B18]">
-            <input type="checkbox" className="h-5 w-5 accent-[#C2560A]" checked={factura.quiere} onChange={(e) => setFactura({ ...factura, quiere: e.target.checked })} />
-            <T>Necesito factura (CFDI)</T>
-          </label>
-          {factura.quiere ? (
+          {ivaElegible ? (
+            <fieldset className="border-0 p-0">
+              <legend className={etiqueta}><T>¿Necesitas factura?</T></legend>
+              <div className="mt-1.5 flex flex-wrap gap-2">
+                <button type="button" aria-pressed={!sel.sin_iva} className={pastilla(!sel.sin_iva)}
+                  onClick={() => { setSel((x) => ({ ...x, sin_iva: false })); setFactura({ ...factura, quiere: true }) }}>
+                  <T>Con factura</T> (+<T>IVA</T> {ivaPctOriginal}%)
+                </button>
+                <button type="button" aria-pressed={Boolean(sel.sin_iva)} className={pastilla(Boolean(sel.sin_iva))}
+                  onClick={() => { setSel((x) => ({ ...x, sin_iva: true })); setFactura({ ...factura, quiere: false }) }}>
+                  <T>Sin factura (sin IVA)</T>
+                </button>
+              </div>
+            </fieldset>
+          ) : (
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[15px] font-semibold text-[#1B1B18]">
+              <input type="checkbox" className="h-5 w-5 accent-[#C2560A]" checked={factura.quiere} onChange={(e) => setFactura({ ...factura, quiere: e.target.checked })} />
+              <T>Necesito factura (CFDI)</T>
+            </label>
+          )}
+          {factura.quiere && !sel.sin_iva ? (
             <div className="mt-2 grid gap-3 sm:grid-cols-2">
               <div>
                 <label htmlFor="f-rfc" className={etiqueta}><T>RFC</T></label>
@@ -308,6 +397,19 @@ export function CotizacionAjustable({ token, aj, nombreInicial, dinero, moneda, 
         </div>
 
         <div className="mt-5 border-t border-[#E7E4DC] pt-4">
+          <label htmlFor="aj-nota" className={etiqueta}><T>Notas para el taller (opcional)</T></label>
+          <textarea
+            id="aj-nota"
+            rows={3}
+            maxLength={500}
+            className={campo}
+            placeholder="Ej.: lo necesito para el viernes, esquinas redondeadas, color nogal…"
+            value={sel.nota || ""}
+            onChange={(e) => setSel((x) => ({ ...x, nota: e.target.value }))}
+          />
+        </div>
+
+        <div className="mt-5 border-t border-[#E7E4DC] pt-4">
           <label htmlFor="aj-nombre" className={etiqueta}><T>Tu nombre</T></label>
           <input id="aj-nombre" className={campo} maxLength={120} value={nombre} onChange={(e) => setNombre(e.target.value)} />
           {error ? <p className="m-0 mt-2 text-[14px] font-semibold text-[#9B3225]">{error}</p> : null}
@@ -320,7 +422,7 @@ export function CotizacionAjustable({ token, aj, nombreInicial, dinero, moneda, 
             >
               {enviando ? <T>Enviando…</T> : <T>Enviar aprobada</T>}
             </button>
-            <button type="button" className={pastilla(false)} disabled={enviando} onClick={() => setSel(aj.seleccion)}>
+            <button type="button" className={pastilla(false)} disabled={enviando} onClick={() => { setSel(aj.seleccion); setFactura((f) => ({ ...f, quiere: conEleccionIva ? !aj.seleccion.sin_iva : f.quiere })) }}>
               <T>Deshacer cambios</T>
             </button>
           </div>

@@ -7,6 +7,13 @@
 // sumar. El cliente sólo manda índices y cantidades: el precio siempre se
 // calcula aquí, con las tarifas del taller.
 //
+// Dic 2026 (pedido de Vlado): además, GRUPOS de opciones por partida — grosor
+// (MDF, triplay, melamina en mm; lámina por calibre), acabado, color… El cliente
+// elige UNA opción de cada grupo y cada opción suma (o resta) a la pieza. Un grupo
+// puede aplicar sólo a ciertos materiales (el grosor sólo con MDF, el calibre sólo
+// con lámina). También: factura con IVA o sin factura (si el taller lo permite)
+// y una nota del cliente para el taller.
+//
 // La página del cliente (apps/storefront/src/lib/hetna/cotizacion-ajustable.ts)
 // tiene una copia de calcular() sólo para mostrar el precio al instante; el que
 // vale es este. Si cambias la fórmula, cambia las dos.
@@ -15,6 +22,11 @@ export type OpcionMaterial = { nombre: string; precio: number }
 export type OpcionTamano = { nombre: string; factor: number }
 export type OpcionTrabajo = { nombre: string; precio: number }
 export type Escalon = { desde: number; factor: number }
+/** Una opción de un grupo: lo que suma (o resta, si es negativo) al precio por pieza. */
+export type OpcionGrupo = { nombre: string; extra: number }
+/** Grupo de opciones (Grosor, Acabado, Color…). `materiales`: índices de los
+ *  materiales con los que aplica; vacío = con todos. */
+export type Grupo = { nombre: string; opciones: OpcionGrupo[]; materiales: number[] }
 
 export type LineaAjustable = {
   item_id: string
@@ -22,9 +34,11 @@ export type LineaAjustable = {
   materiales: OpcionMaterial[]
   tamanos: OpcionTamano[]
   trabajos: OpcionTrabajo[]
+  /** Grupos de opciones; las cotizaciones de antes no los traen. */
+  grupos?: Grupo[]
   cantidad: { min: number; max: number }
   escalones: Escalon[]
-  defecto: { material: number; tamano: number; trabajos: number[]; cantidad: number }
+  defecto: { material: number; tamano: number; trabajos: number[]; cantidad: number; grupos?: number[] }
 }
 
 export type ExtraCatalogo = { id: string; nombre: string; precio: number; max: number }
@@ -33,10 +47,21 @@ export type Opciones = {
   lineas: LineaAjustable[]
   extras: ExtraCatalogo[]
   anticipo_min_pct: number
+  /** El cliente puede elegir "sin factura (sin IVA)". */
+  iva_opcional?: boolean
+  /** IVA de la cotización cuando el taller la hizo ajustable (para poder volver a él). */
+  iva_pct?: number
 }
 
-export type SeleccionLinea = { material: number; tamano: number; trabajos: number[]; cantidad: number }
-export type Seleccion = { lineas: Record<string, SeleccionLinea>; extras: Record<string, number> }
+export type SeleccionLinea = { material: number; tamano: number; trabajos: number[]; cantidad: number; grupos?: number[] }
+export type Seleccion = {
+  lineas: Record<string, SeleccionLinea>
+  extras: Record<string, number>
+  /** Eligió "sin factura": no se cobra IVA (sólo si op.iva_opcional) */
+  sin_iva?: boolean
+  /** Nota del cliente para el taller */
+  nota?: string
+}
 
 /** Datos de la cotización que no cambian con el ajuste. */
 export type Base = {
@@ -96,6 +121,23 @@ export function validarOpciones(o: any, itemsValidos: Set<string>): Opciones {
       if (!texto(t?.nombre, 60) || !(precio >= 0)) throw new ErrorAjuste(`"${nombre}": cada trabajo necesita nombre y precio.`)
       return { nombre: texto(t.nombre, 60), precio }
     }, "trabajo")
+    const gruposIn = Array.isArray(l.grupos) ? l.grupos : []
+    if (gruposIn.length > 6) throw new ErrorAjuste(`"${nombre}": máximo 6 grupos de opciones.`)
+    const grupos: Grupo[] = gruposIn.map((g: any) => {
+      const gnombre = texto(g?.nombre, 40)
+      if (!gnombre) throw new ErrorAjuste(`"${nombre}": cada grupo de opciones necesita nombre (Grosor, Acabado…).`)
+      const opciones = lista(g?.opciones, 30, (x) => {
+        const extra = Number(x?.extra ?? 0)
+        if (!texto(x?.nombre, 60) || !Number.isFinite(extra) || extra < -1_000_000 || extra > 1_000_000)
+          throw new ErrorAjuste(`"${nombre}" · ${gnombre}: cada opción necesita nombre y lo que suma al precio.`)
+        return { nombre: texto(x.nombre, 60), extra: r2(extra) }
+      }, gnombre.toLowerCase())
+      if (!opciones.length) throw new ErrorAjuste(`"${nombre}" · ${gnombre}: pon al menos una opción.`)
+      const mats = (Array.isArray(g?.materiales) ? g.materiales : []).map(entero)
+      if (mats.some((m: number) => !(m >= 0 && m < materiales.length)))
+        throw new ErrorAjuste(`"${nombre}" · ${gnombre}: revisa con qué materiales aplica.`)
+      return { nombre: gnombre, opciones, materiales: [...new Set<number>(mats)].sort((a, b) => a - b) }
+    })
     const min = entero(l?.cantidad?.min ?? 1)
     const max = entero(l?.cantidad?.max ?? 10000)
     if (!(min >= 1 && max >= min && max <= 1_000_000)) throw new ErrorAjuste(`"${nombre}": revisa la cantidad mínima y máxima.`)
@@ -111,8 +153,9 @@ export function validarOpciones(o: any, itemsValidos: Set<string>): Opciones {
       tamano: entero(d.tamano ?? 0),
       trabajos: (Array.isArray(d.trabajos) ? d.trabajos : []).map(entero),
       cantidad: entero(d.cantidad ?? min),
+      grupos: grupos.map((_, i) => entero(Array.isArray(d.grupos) ? d.grupos[i] ?? 0 : 0)),
     }
-    const linea = { item_id: id, nombre, materiales, tamanos, trabajos, cantidad: { min, max }, escalones, defecto }
+    const linea = { item_id: id, nombre, materiales, tamanos, trabajos, grupos, cantidad: { min, max }, escalones, defecto }
     revisarSeleccionLinea(linea, defecto) // el punto de partida también debe ser válido
     return linea
   })
@@ -131,8 +174,13 @@ export function validarOpciones(o: any, itemsValidos: Set<string>): Opciones {
 
   const pct = Number(o.anticipo_min_pct ?? 50)
   if (!(pct >= 0 && pct <= 100)) throw new ErrorAjuste("El anticipo mínimo debe ir de 0 a 100 %.")
-  return { lineas, extras, anticipo_min_pct: Math.round(pct * 100) / 100 }
+  return { lineas, extras, anticipo_min_pct: Math.round(pct * 100) / 100, iva_opcional: Boolean(o.iva_opcional) }
 }
+
+const gruposDe = (l: LineaAjustable) => l.grupos || []
+
+/** El grupo aplica con el material elegido (el grosor sólo con MDF, por ejemplo). */
+export const grupoAplica = (g: Grupo, material: number) => !g.materiales?.length || g.materiales.includes(material)
 
 function revisarSeleccionLinea(l: LineaAjustable, s: SeleccionLinea) {
   const ok =
@@ -141,7 +189,11 @@ function revisarSeleccionLinea(l: LineaAjustable, s: SeleccionLinea) {
     Array.isArray(s.trabajos) && s.trabajos.length <= l.trabajos.length &&
     new Set(s.trabajos).size === s.trabajos.length &&
     s.trabajos.every((t) => Number.isInteger(t) && t >= 0 && t < l.trabajos.length) &&
-    Number.isInteger(s.cantidad) && s.cantidad >= l.cantidad.min && s.cantidad <= l.cantidad.max
+    Number.isInteger(s.cantidad) && s.cantidad >= l.cantidad.min && s.cantidad <= l.cantidad.max &&
+    gruposDe(l).every((g, i) => {
+      const x = (s.grupos || [])[i] ?? 0
+      return Number.isInteger(x) && x >= 0 && x < g.opciones.length
+    })
   if (!ok) throw new ErrorAjuste(`"${l.nombre}": esa combinación no está disponible.`)
 }
 
@@ -156,6 +208,7 @@ export function validarSeleccion(op: Opciones, s: any): Seleccion {
       tamano: entero(x?.tamano ?? 0),
       trabajos: (Array.isArray(x?.trabajos) ? x.trabajos : []).map(entero).sort((a: number, b: number) => a - b),
       cantidad: entero(x?.cantidad),
+      grupos: gruposDe(l).map((_, i) => entero(Array.isArray(x?.grupos) ? x.grupos[i] ?? 0 : 0)),
     }
     revisarSeleccionLinea(l, sel)
     lineas[l.item_id] = sel
@@ -168,11 +221,20 @@ export function validarSeleccion(op: Opciones, s: any): Seleccion {
     if (!(n >= 0 && n <= e.max)) throw new ErrorAjuste(`"${e.nombre}": máximo ${e.max} piezas.`)
     if (n > 0) extras[id] = n
   }
-  return { lineas, extras }
+  const out: Seleccion = { lineas, extras }
+  if (s?.sin_iva) {
+    if (!op.iva_opcional) throw new ErrorAjuste("Esta cotización va con IVA.")
+    out.sin_iva = true
+  }
+  const nota = String(s?.nota ?? "").replace(/\p{Cc}/gu, " ").replace(/\s+/g, " ").trim().slice(0, 500)
+  if (nota) out.nota = nota
+  return out
 }
 
 export const seleccionPorDefecto = (op: Opciones): Seleccion => ({
-  lineas: Object.fromEntries(op.lineas.map((l) => [l.item_id, { ...l.defecto, trabajos: [...l.defecto.trabajos].sort((a, b) => a - b) }])),
+  lineas: Object.fromEntries(
+    op.lineas.map((l) => [l.item_id, { ...l.defecto, trabajos: [...l.defecto.trabajos].sort((a, b) => a - b), grupos: gruposDe(l).map((_, i) => l.defecto.grupos?.[i] ?? 0) }])
+  ),
   extras: {},
 })
 
@@ -182,17 +244,34 @@ export function factorVolumen(l: LineaAjustable, cantidad: number) {
   return f
 }
 
+/** Opciones de grupo que cuentan con el material elegido. */
+export function opcionesElegidas(l: LineaAjustable, s: SeleccionLinea) {
+  return gruposDe(l)
+    .map((g, i) => ({ g, o: g.opciones[(s.grupos || [])[i] ?? 0] }))
+    .filter((x) => x.o && grupoAplica(x.g, s.material))
+}
+
+/** Material + grupos (grosor, acabado…), por tamaño y volumen; luego los trabajos extra. */
 export function precioUnitario(l: LineaAjustable, s: SeleccionLinea) {
   const tam = l.tamanos.length ? l.tamanos[s.tamano].factor : 1
-  const base = r2(l.materiales[s.material].precio * tam * factorVolumen(l, s.cantidad))
+  const pieza = Math.max(0, l.materiales[s.material].precio + opcionesElegidas(l, s).reduce((t, x) => t + x.o.extra, 0))
+  const base = r2(pieza * tam * factorVolumen(l, s.cantidad))
   return r2(base + s.trabajos.reduce((t, i) => t + l.trabajos[i].precio, 0))
 }
 
 export function descripcionLinea(l: LineaAjustable, s: SeleccionLinea) {
-  return [l.materiales[s.material].nombre, l.tamanos.length ? l.tamanos[s.tamano].nombre : null, ...s.trabajos.map((i) => l.trabajos[i].nombre)]
+  return [
+    l.materiales[s.material].nombre,
+    ...opcionesElegidas(l, s).map((x) => x.o.nombre),
+    l.tamanos.length ? l.tamanos[s.tamano].nombre : null,
+    ...s.trabajos.map((i) => l.trabajos[i].nombre),
+  ]
     .filter(Boolean)
     .join(" · ")
 }
+
+/** IVA que se cobra: 0 si eligió sin factura; si no, el de la cotización cuando se hizo ajustable. */
+export const ivaPctDe = (op: Opciones, s: Seleccion, b: Base) => (op.iva_opcional && s.sin_iva ? 0 : op.iva_pct ?? b.iva_pct)
 
 export type Partida = { item_id?: string; extra_id?: string; nombre: string; descripcion: string; cantidad: number; precio: number; subtotal: number }
 
@@ -210,9 +289,10 @@ export function calcular(op: Opciones, s: Seleccion, b: Base) {
   }
   const subtotal = r2(b.fijas + partidas.reduce((t, p) => t + p.subtotal, 0))
   const descuento = r2(Math.min(subtotal, (subtotal * b.descuento_pct) / 100 + b.descuento_fijo))
-  const iva = r2(((subtotal - descuento + (b.iva_con_envio ? b.envio : 0)) * b.iva_pct) / 100)
+  const ivaPct = ivaPctDe(op, s, b)
+  const iva = r2(((subtotal - descuento + (b.iva_con_envio ? b.envio : 0)) * ivaPct) / 100)
   const total = r2(subtotal - descuento + iva + b.envio)
-  return { partidas, subtotal, descuento, iva, total }
+  return { partidas, subtotal, descuento, iva, iva_pct: ivaPct, total }
 }
 
 /** Anticipo que elige el cliente: entre el mínimo del taller y el total. */
@@ -259,6 +339,13 @@ export function cambios(op: Opciones, antes: Seleccion, ahora: Seleccion): strin
     if (!a || !b) continue
     if (a.material !== b.material) out.push(`${l.nombre}: material ${l.materiales[a.material].nombre} → ${l.materiales[b.material].nombre}`)
     if (l.tamanos.length && a.tamano !== b.tamano) out.push(`${l.nombre}: tamaño ${l.tamanos[a.tamano].nombre} → ${l.tamanos[b.tamano].nombre}`)
+    gruposDe(l).forEach((g, i) => {
+      const x = g.opciones[(a.grupos || [])[i] ?? 0]
+      const y = g.opciones[(b.grupos || [])[i] ?? 0]
+      const antesAplica = grupoAplica(g, a.material)
+      const ahoraAplica = grupoAplica(g, b.material)
+      if (ahoraAplica && (!antesAplica || x !== y)) out.push(`${l.nombre}: ${g.nombre.toLowerCase()} ${antesAplica && x ? `${x.nombre} → ` : ""}${y?.nombre}`)
+    })
     if (a.cantidad !== b.cantidad) out.push(`${l.nombre}: cantidad ${a.cantidad} → ${b.cantidad}`)
     l.trabajos.forEach((t, i) => {
       const x = a.trabajos.includes(i)
@@ -271,5 +358,6 @@ export function cambios(op: Opciones, antes: Seleccion, ahora: Seleccion): strin
     const y = ahora.extras[e.id] || 0
     if (x !== y) out.push(y ? `${e.nombre}: ${x ? `${x} → ` : "agregó "}${y}` : `${e.nombre}: lo quitó`)
   }
+  if (Boolean(antes.sin_iva) !== Boolean(ahora.sin_iva)) out.push(ahora.sin_iva ? "sin factura (sin IVA)" : "con factura (con IVA)")
   return out
 }
