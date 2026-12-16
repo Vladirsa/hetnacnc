@@ -13,7 +13,8 @@ describe("Revisar mis parámetros (ronda 11)", () => {
     const R = REVISAR_ROUTER.calcular({ material: "mdf", diametro: 6, filos: 2, rpm: 24000, avance: 500, avance_max: 3000 })
     expect(Number(R.sugerencia?.campos.avance)).toBeLessThanOrEqual(3000)
     const filas = R.bloques.flatMap((b) => b.filas)
-    expect(filas.some((f) => f.etiqueta === "Avance sugerido" && f.valor.includes("2,700") // ronda 13: 90% del tope)).toBe(true)
+    // ronda 13: 90% del tope
+    expect(filas.some((f) => f.etiqueta === "Avance sugerido" && f.valor.includes("2,700"))).toBe(true)
   })
   test("en rango: verde y sin sugerencia", () => {
     const base = REVISAR_ROUTER.calcular({ material: "mdf", diametro: 6, filos: 2, rpm: 18000, avance: 500 })
@@ -92,5 +93,73 @@ describe("ronda 12", () => {
     const mal = REVISAR_ROUTER.calcular({ ...base, rpm: C.datos.rpm, avance: C.datos.avance, profundidad: 20 })
     expect(mal.estado).toBe("mal")
     expect(String(mal.veredicto)).toMatch(/profundidad/)
+  })
+})
+
+// ---- Calculadora científica (dic 2026): fresa recomendada, V, punta bola ----
+import { calcRouter, recomendarFresa } from "./router"
+
+describe("Fresa recomendada", () => {
+  test("tablero que se atraviesa en router de taller: compresión de 6 mm", () => {
+    const f = recomendarFresa({ material: "melamina", operacion: "perfil", espesor: 16, maquina: "taller" })
+    expect(f.campos.tipo_fresa).toBe("compresion")
+    expect(f.campos.diametro).toBe(6)
+    expect(f.campos.filos).toBe(2)
+  })
+  test("acrílico y aluminio: un filo (O-flute)", () => {
+    expect(recomendarFresa({ material: "acrilico", operacion: "perfil", espesor: 6, maquina: "taller" }).campos.tipo_fresa).toBe("un_filo")
+    expect(recomendarFresa({ material: "aluminio", operacion: "perfil", espesor: 3, maquina: "hobby" }).campos.filos).toBe(1)
+  })
+  test("máquina de escritorio: fresa de 1/8 y nunca más de 6 mm", () => {
+    expect(recomendarFresa({ material: "mdf", operacion: "perfil", espesor: 9, maquina: "desktop" }).campos.diametro).toBe(3.175)
+    expect(Number(recomendarFresa({ material: "madera_dura", operacion: "perfil", espesor: 50, maquina: "desktop" }).campos.diametro)).toBeLessThanOrEqual(6)
+  })
+  test("material grueso: sube el diámetro para que alcance el filo", () => {
+    expect(Number(recomendarFresa({ material: "madera_dura", operacion: "perfil", espesor: 38, maquina: "taller" }).campos.diametro)).toBeGreaterThanOrEqual(10)
+  })
+  test("tallado: bola para acabado 3D y V para letras", () => {
+    expect(recomendarFresa({ material: "madera_dura", operacion: "acabado" }).campos.tipo_fresa).toBe("bola")
+    const v = recomendarFresa({ material: "mdf", operacion: "grabado_v" })
+    expect(v.campos.tipo_fresa).toBe("v")
+    expect(v.campos.angulo_v).toBe(60)
+  })
+  test("la calculadora dice si ya estás usando la recomendada", () => {
+    const f = recomendarFresa({ material: "mdf", operacion: "perfil", espesor: 18, maquina: "taller" })
+    expect(calcRouter({ maquina: "taller", material: "mdf", espesor: 18, operacion: "perfil", ...f.campos }).recomendacion?.aplicada).toBe(true)
+    expect(calcRouter({ maquina: "taller", material: "mdf", espesor: 18, operacion: "perfil", diametro: 6, filos: 2, tipo_fresa: "upcut" }).recomendacion?.aplicada).toBe(false)
+  })
+  test("modo fácil: los valores automáticos son los de la fresa recomendada", () => {
+    const e = { maquina: "taller", material: "acrilico", espesor: 6, operacion: "perfil" }
+    expect(ROUTER.auto?.(e)).toEqual(recomendarFresa(e).campos)
+  })
+})
+
+describe("Fresa en V: ancho = 2 × profundidad × tan(ángulo/2)", () => {
+  const fila = (R: ReturnType<typeof calcRouter>, etiqueta: string) => R.bloques.flatMap((b) => b.filas).find((f) => f.etiqueta === etiqueta)?.valor
+  test("V de 90°: la profundidad es la mitad del ancho", () => {
+    const R = calcRouter({ maquina: "taller", material: "mdf", operacion: "grabado_v", tipo_fresa: "v", diametro: 6, filos: 2, angulo_v: 90, ancho_v: 4 })
+    expect(fila(R, "Profundidad del grabado")).toBe("2 mm")
+    expect(fila(R, "Profundidad máxima útil de esta fresa")).toBe("3 mm")
+  })
+  test("V de 60°: 4 mm de ancho piden 3.46 mm de profundidad", () => {
+    const R = calcRouter({ maquina: "taller", material: "mdf", operacion: "grabado_v", tipo_fresa: "v", diametro: 6, filos: 2, angulo_v: 60, ancho_v: 4 })
+    expect(fila(R, "Profundidad del grabado")).toBe("3.46 mm")
+  })
+  test("no promete líneas más anchas que la fresa", () => {
+    const R = calcRouter({ maquina: "taller", material: "mdf", operacion: "grabado_v", tipo_fresa: "v", diametro: 6, filos: 2, angulo_v: 90, ancho_v: 10 })
+    expect(fila(R, "Ancho de línea")).toBe("6 mm")
+    expect(R.avisos.some((a) => a.includes("no da líneas de más de"))).toBe(true)
+  })
+  test("el espesor del tablero ya no se toma como profundidad del grabado", () => {
+    const R = calcRouter({ maquina: "taller", material: "mdf", espesor: 18, operacion: "grabado_v", tipo_fresa: "v", diametro: 6, filos: 2, angulo_v: 90 })
+    expect(Number(R.datos.profundidad_pasada)).toBeLessThanOrEqual(3)
+  })
+})
+
+describe("Punta bola: diámetro efectivo", () => {
+  test("a poca profundidad la velocidad de corte usa D_ef = 2·√(ap·(D − ap)) y no cuenta como fuera de rango", () => {
+    const R = calcRouter({ maquina: "taller", material: "madera_dura", espesor: 19, operacion: "acabado", tipo_fresa: "bola", diametro: 6, filos: 2 })
+    expect(R.supuestos.some((s) => s.includes("diámetro efectivo"))).toBe(true)
+    expect(R.avisos.some((a) => a.startsWith("Fuera de rango") && a.includes("velocidad de corte"))).toBe(false)
   })
 })

@@ -33,15 +33,15 @@ export const MAT_3D: Record<string, Mat3D> = {
 }
 
 const CAMPOS: Campo[] = [
-  { k: "impresora", etiqueta: "Impresora", tipo: "opcion", opciones: opciones(IMPRESORAS), inicial: "directa", seccion: "Máquina", maquina: true },
-  { k: "material", etiqueta: "Material", tipo: "opcion", opciones: opciones(MAT_3D), inicial: "pla", seccion: "Material", req: true },
+  { k: "impresora", basico: true, etiqueta: "Impresora", tipo: "opcion", opciones: opciones(IMPRESORAS), inicial: "directa", seccion: "Máquina", maquina: true },
+  { k: "material", basico: true, etiqueta: "Material", tipo: "opcion", opciones: opciones(MAT_3D), inicial: "pla", seccion: "Material", req: true },
   { k: "boquilla", etiqueta: "Boquilla", tipo: "numero", unidad: "mm", inicial: 0.4, seccion: "Impresión", si: { k: "material", v: ["pla", "pla_plus", "petg", "abs", "asa", "tpu", "nylon", "pc"] } },
   { k: "altura_capa", etiqueta: "Altura de capa", tipo: "numero", unidad: "mm", inicial: 0.2, seccion: "Impresión" },
   { k: "relleno", etiqueta: "Relleno", tipo: "numero", unidad: "%", inicial: 20, seccion: "Impresión", si: { k: "material", v: ["pla", "pla_plus", "petg", "abs", "asa", "tpu", "nylon", "pc"] } },
   { k: "paredes", etiqueta: "Paredes (perímetros)", tipo: "numero", inicial: 3, seccion: "Impresión", si: { k: "material", v: ["pla", "pla_plus", "petg", "abs", "asa", "tpu", "nylon", "pc"] } },
-  { k: "volumen_cm3", etiqueta: "Volumen de la pieza", tipo: "numero", unidad: "cm³", inicial: 50, seccion: "Pieza", ayuda: "Lo da el laminador o el convertidor de HETNA al subir el STL." },
-  { k: "altura_mm", etiqueta: "Altura de la pieza en la cama", tipo: "numero", unidad: "mm", inicial: 50, seccion: "Pieza" },
-  { k: "cantidad", etiqueta: "Cantidad", tipo: "numero", inicial: 1, seccion: "Pieza" },
+  { k: "volumen_cm3", basico: true, etiqueta: "Volumen de la pieza", tipo: "numero", unidad: "cm³", inicial: 50, seccion: "Pieza", ayuda: "Lo da el laminador o el convertidor de HETNA al subir el STL." },
+  { k: "altura_mm", basico: true, etiqueta: "Altura de la pieza en la cama", tipo: "numero", unidad: "mm", inicial: 50, seccion: "Pieza" },
+  { k: "cantidad", basico: true, etiqueta: "Cantidad", tipo: "numero", inicial: 1, seccion: "Pieza" },
   { k: "precio_kg", etiqueta: "Precio del material por kg", tipo: "numero", unidad: "$", seccion: "Costo", ayuda: "Vacío = precio típico en México." },
   { k: "costo_hora", etiqueta: "Costo de máquina por hora", tipo: "numero", unidad: "$", inicial: 35, seccion: "Costo", ayuda: "Luz + desgaste + amortización. Típico $25–60/h." },
   { k: "margen", etiqueta: "Margen de utilidad", tipo: "numero", unidad: "%", inicial: 50, seccion: "Costo" },

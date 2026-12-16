@@ -38,6 +38,14 @@ const PREGUNTAS = [
     r: "Sí. Elige 'Desktop / 3018' o 'Hobby' en router, 'K40' en láser CO₂ o 'Q-switch 20 W' en fibra, y los parámetros se ajustan a lo que esa máquina aguanta.",
   },
   {
+    p: "Soy nuevo y no sé qué fresa o qué amperaje usar, ¿me sirve?",
+    r: "Sí. En 'Modo fácil' sólo eliges tu máquina, el material, el espesor y lo que vas a hacer (cortar, cajear, tallar en 3D o grabar en V). La calculadora elige la fresa correcta y te explica por qué; en plasma te dice el amperaje recomendado para tu espesor. Cada dato trae un '¿Qué es esto?' en palabras sencillas.",
+  },
+  {
+    p: "¿Las cuentas las hace una inteligencia artificial?",
+    r: "No, y es a propósito. Cada número sale de fórmulas fijas (RPM = Vc × 1000 ÷ π × D, ancho de la V = 2 × profundidad × tan(ángulo ÷ 2), energía por pulso = potencia ÷ frecuencia) y de tablas de fabricantes, revisadas con pruebas automáticas: el mismo dato siempre da el mismo resultado. La IA de HETNA sirve para platicar y entender tu trabajo, pero cuando necesita un número se lo pide a este mismo motor.",
+  },
+  {
     p: "¿Guarda mi máquina?",
     r: "Sí, en tu navegador con el botón 'Guardar como mi máquina'. La próxima vez que entres ya estará puesta. No necesitas cuenta.",
   },
@@ -82,7 +90,7 @@ export default async function CalculadoraCncPage({ searchParams }: { searchParam
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.07]" style={{ backgroundImage: "linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)", backgroundSize: "32px 32px" }} />
         <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#C2560A] opacity-30 blur-3xl" />
         <div className="relative mx-auto max-w-[1280px]">
-          <span className="inline-block rounded-full bg-white/10 px-3 py-1 text-[11.5px] font-bold uppercase tracking-[0.08em] text-[#FFB27A]"><TS>Gratis · sin cuenta</TS></span>
+          <span className="inline-block rounded-full bg-white/10 px-3 py-1 text-[11.5px] font-bold uppercase tracking-[0.08em] text-[#FFB27A]"><TS>Calculadora científica para CNC · gratis · sin cuenta</TS></span>
           <h1 className="m-0 mt-3 font-display text-[28px] font-bold leading-tight lg:text-[40px]"><TS>Calculadora CNC de avance y revoluciones (RPM)</TS></h1>
           <p className="m-0 mt-2 max-w-[720px] text-[15px] leading-relaxed text-white/75">
             <TS>Dile qué máquina tienes y qué vas a cortar. Te da los parámetros para empezar y revisa que tu máquina pueda con ellos: potencia, flexión de la fresa, alcance del láser, perforación del plasma.</TS>

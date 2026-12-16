@@ -74,12 +74,12 @@ export const MAT_CO2: Record<string, MatCO2> = {
 }
 
 const CAMPOS: Campo[] = [
-  { k: "tubo", etiqueta: "Tubo / fuente", tipo: "opcion", opciones: opciones(TUBOS), inicial: "80", seccion: "Máquina", maquina: true },
-  { k: "lente", etiqueta: "Lente", tipo: "opcion", opciones: opciones(LENTES), inicial: "2", seccion: "Máquina", maquina: true },
-  { k: "operacion", etiqueta: "Qué vas a hacer", tipo: "opcion", opciones: [{ v: "corte", t: "Cortar" }, { v: "grabado", t: "Grabar (raster, relleno)" }, { v: "marcado", t: "Marcar líneas (vector, sin atravesar)" }], inicial: "corte", seccion: "Trabajo" },
-  { k: "material", etiqueta: "Material", tipo: "opcion", opciones: opciones(MAT_CO2), inicial: "mdf", seccion: "Material", req: true },
-  { k: "espesor", etiqueta: "Espesor", tipo: "numero", unidad: "mm", inicial: 3, seccion: "Material", si: { k: "operacion", v: "corte" } },
-  { k: "dpi", etiqueta: "Resolución de grabado", tipo: "opcion", opciones: [{ v: "200", t: "200 DPI: rápido, relleno sencillo" }, { v: "300", t: "300 DPI: estándar" }, { v: "400", t: "400 DPI: detalle" }, { v: "500", t: "500 DPI: fotos (lente 1.5\")" }], inicial: "300", seccion: "Trabajo", si: { k: "operacion", v: "grabado" } },
+  { k: "tubo", etiqueta: "Tubo / fuente", tipo: "opcion", opciones: opciones(TUBOS), inicial: "80", seccion: "Máquina", maquina: true, basico: true, explica: "El tubo es el láser de tu máquina. Sus watts vienen en la etiqueta del tubo o en la ficha de la máquina (40, 60, 80, 100, 130 W…). Entre más watts, corta más grueso y más rápido." },
+  { k: "lente", etiqueta: "Lente", tipo: "opcion", opciones: opciones(LENTES), inicial: "2", seccion: "Máquina", maquina: true, explica: "La lente del cabezal concentra el rayo. Casi todas las máquinas traen la de 2 pulgadas; si no sabes cuál tienes, deja esa." },
+  { k: "operacion", etiqueta: "Qué vas a hacer", tipo: "opcion", opciones: [{ v: "corte", t: "Cortar" }, { v: "grabado", t: "Grabar (raster, relleno)" }, { v: "marcado", t: "Marcar líneas (vector, sin atravesar)" }], inicial: "corte", seccion: "Trabajo", basico: true, explica: "Cortar = atravesar el material. Grabar = rellenar una figura o foto, línea por línea, sin atravesar. Marcar líneas = dibujar sólo el contorno sin atravesar (mucho más rápido que grabar)." },
+  { k: "material", etiqueta: "Material", tipo: "opcion", opciones: opciones(MAT_CO2), inicial: "mdf", seccion: "Material", req: true, basico: true, explica: "Lo que vas a cortar o grabar. El CO₂ es para madera, acrílico, piel, tela, papel y hule; no corta metal. PVC y vinil nunca: sueltan gas tóxico." },
+  { k: "espesor", etiqueta: "Espesor", tipo: "numero", unidad: "mm", inicial: 3, seccion: "Material", basico: true, si: { k: "operacion", v: "corte" }, explica: "El grueso del material que vas a atravesar. Puedes escribirlo en pulgadas (1/8\", 1/4\")." },
+  { k: "dpi", etiqueta: "Resolución de grabado", tipo: "opcion", explica: "Cuántas líneas por pulgada traza el láser al rellenar. 300 DPI sirve para casi todo; más DPI da más detalle pero tarda más.", opciones: [{ v: "200", t: "200 DPI: rápido, relleno sencillo" }, { v: "300", t: "300 DPI: estándar" }, { v: "400", t: "400 DPI: detalle" }, { v: "500", t: "500 DPI: fotos (lente 1.5\")" }], inicial: "300", seccion: "Trabajo", si: { k: "operacion", v: "grabado" } },
   { k: "longitud_corte", etiqueta: "Largo total de corte (para el tiempo)", tipo: "numero", unidad: "m", seccion: "Trabajo", si: { k: "operacion", v: ["corte", "marcado"] } },
   { k: "area_cm2", etiqueta: "Área a grabar (para el tiempo)", tipo: "numero", unidad: "cm²", seccion: "Trabajo", si: { k: "operacion", v: "grabado" } },
 ]
@@ -142,6 +142,11 @@ export const calcCO2 = (e: Entrada): Resultado => {
     b.filas.push({ etiqueta: "Aire (air assist)", valor: M.grupo === "Plásticos" && M.nombre.startsWith("Acrílico") ? "bajo (mucho aire empaña el canto)" : "fuerte" })
     b.filas.push({ etiqueta: "Ancho de corte (kerf)", valor: `${fmt(Lz.kerf + esp * 0.012, 2)} mm`, nota: "compénsalo en el CAM si las piezas deben encajar" })
     b.filas.push({ etiqueta: "Espesor máximo de una pasada", valor: `≈ ${fmt(espMax, 1)} mm`, nota: `${M.nombre} con este tubo y lente` })
+    // energía de línea = potencia ÷ velocidad: el número que se conserva al pasar el trabajo a otra máquina
+    const potCorte = (Wreal * (potPct[0] + potPct[1])) / 200
+    const eLinea = potCorte / v
+    b.filas.push({ etiqueta: "Energía por milímetro", valor: `≈ ${fmt(eLinea, eLinea < 10 ? 1 : 0)} J/mm`, nota: `potencia ÷ velocidad (${fmt(potCorte)} W ÷ ${fmt(v, 1)} mm/s): si cambias de máquina, conserva este número` })
+    R.datos.energia_j_mm = r(eLinea, 1)
     const L = num(e.longitud_corte)
     if (L && L > 0) {
       const t = ((L * 1000) / v / 60) * 1.2 * pasadas
@@ -166,6 +171,11 @@ export const calcCO2 = (e: Entrada): Resultado => {
     b.filas.push({ etiqueta: "Velocidad", valor: `${g[0]}–${g[1]} mm/s`, nota: "empieza por el medio", destacado: true })
     b.filas.push({ etiqueta: "Potencia", valor: `${fmt(pmin)}–${fmt(pmax)} %`, destacado: true })
     b.filas.push({ etiqueta: "Intervalo de línea", valor: `${fmt(intervalo, 3)} mm`, nota: `${dpi} líneas por pulgada` })
+    // densidad de energía = potencia ÷ (velocidad × intervalo): lo que decide qué tan oscuro y hondo graba
+    const potGrab = (Wreal * (pmin + pmax)) / 200
+    const eArea = potGrab / (v * intervalo)
+    b.filas.push({ etiqueta: "Energía por área", valor: `≈ ${fmt(eArea, 2)} J/mm²`, nota: `potencia ÷ (velocidad × intervalo): más alto = más oscuro y más hondo` })
+    R.datos.energia_j_mm2 = r(eArea, 2)
     b.filas.push({ etiqueta: "Punto del láser", valor: `≈ ${Lz.puntoUm} µm`, nota: intervalo * 1000 < Lz.puntoUm * 0.6 ? "más fino que el punto: las líneas se enciman, baja el DPI o usa lente 1.5\"" : "adecuado para esta lente" })
     b.filas.push({ etiqueta: "Foco", valor: "en la superficie (o 1–2 mm desenfocado para relleno parejo)" })
     b.filas.push({ etiqueta: "Aire", valor: "bajo" })
