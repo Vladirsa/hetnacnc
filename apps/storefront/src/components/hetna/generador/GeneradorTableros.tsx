@@ -868,6 +868,18 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
 
       {enfoque === "cocina" && !sinBiblioteca && (
         <>
+      {/* liga al Estudio de Muebles: arma la cocina completa con muebles enteros en la pared */}
+      <Link
+        href={`/${locale}/estudio-muebles`}
+        className="mb-3 flex items-center gap-3 rounded-[12px] border border-[#FF6A1A]/50 bg-[#FF6A1A]/10 p-3 hover:border-[#FF6A1A]"
+      >
+        <span className="rounded-[6px] bg-[#FF6A1A] px-1.5 py-0.5 text-[10px] font-black uppercase text-black">Nuevo</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13px] font-bold text-white">Diseña tu cocina completa en 3D</span>
+          <span className="block text-[11.5px] leading-snug text-[#C9D2E0]">Estudio de Muebles: pon los muebles en la pared, cambia medidas y color, y ve el precio.</span>
+        </span>
+        <span className="text-[16px] font-bold text-[#FF8A3D]" aria-hidden>→</span>
+      </Link>
       <Seccion titulo="Biblioteca de cocina y muebles">
         <div className="flex flex-wrap gap-1" role="group" aria-label="Filtrar biblioteca">
           {([["todos", "Todos"], ...GRUPOS_MODELO.map(([g, et]) => [g, g === "Casa" ? "Casa" : et.replace("Cocina: ", "")])] as [string, string][]).map(([g, et]) => (

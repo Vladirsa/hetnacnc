@@ -213,6 +213,27 @@ export default function DisenarInicio() {
             />
           </div>
 
+          {/* Estudio de Muebles: programa de cocinas en pantalla completa */}
+          <LocalizedClientLink
+            href="/estudio-muebles"
+            className="group mt-4 flex flex-col gap-3 rounded-[18px] border border-[#F07A1A]/40 bg-gradient-to-r from-[#F07A1A]/15 to-transparent p-5 hover:border-[#F07A1A] sm:flex-row sm:items-center"
+          >
+            <svg viewBox="0 0 48 40" className="h-12 w-14 shrink-0 text-[#F59A4A]" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+              <rect x="4" y="4" width="40" height="11" rx="1.5" />
+              <path d="M24 4v11M2 22h44M4 22v15h40V22M17 22v15M31 22v15M4 27h13" />
+            </svg>
+            <div className="min-w-0 flex-1">
+              <span className="text-[12px] font-extrabold uppercase tracking-wide text-[#F59A4A]"><TS>Nuevo · Estudio de Muebles</TS></span>
+              <h2 className="m-0 mt-1 text-[20px] font-extrabold text-white"><TS>Diseña tu cocina completa en 3D</TS></h2>
+              <p className="m-0 mt-1 text-[14px] text-white/65">
+                <TS>Pon bajos, altos y alacenas en la pared, cambia medidas, puertas y color, ve el precio aproximado y descarga las piezas para CNC.</TS>
+              </p>
+            </div>
+            <span className="self-start rounded-[12px] bg-[#F07A1A] px-4 py-2.5 text-[14px] font-bold text-black group-hover:bg-[#F59A4A] sm:self-auto">
+              <TS>Abrir el estudio</TS> →
+            </span>
+          </LocalizedClientLink>
+
           <dl className="m-0 mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
             {[
               ["15+", "herramientas de diseño"],
