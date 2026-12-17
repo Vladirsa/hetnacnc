@@ -8,21 +8,38 @@
 // El resultado es un mapa de alturas (mm) sobre la hoja; sale a STL para el CAM 3D.
 import type { P } from "@/lib/disenador/geometria"
 
-export type Perfil = "domo" | "redondo" | "angulo" | "plano"
-export type Combinar = "sumar" | "maximo" | "restar"
-export type Componente = { id: string; nombre: string; lazos: P[][]; perfil: Perfil; altura: number; angulo: number; base: number; combinar: Combinar }
+//   punta     sube parejo hasta una cresta al centro (pirámide, cono)
+//   concavo   curva hueca: sube despacio en la orilla y rápido al centro
+//   suave     curva en "S": sale plana de la orilla y llega plana a la cima
+// Además: tope (aplana lo que pase de esa altura), inclinación (la forma sube hacia un lado)
+// y molde (todo el relieve invertido).
+export type Perfil = "domo" | "redondo" | "angulo" | "punta" | "concavo" | "suave" | "plano"
+export type Combinar = "sumar" | "maximo" | "minimo" | "restar" | "reemplazar"
+export type Componente = {
+  id: string; nombre: string; lazos: P[][]; perfil: Perfil; altura: number; angulo: number; base: number; combinar: Combinar
+  /** Aplana el perfil al llegar a esta altura (mm). 0 o vacío = sin tope. */
+  tope?: number
+  /** Inclinación: la forma sube estos grados hacia "rumbo" (0 = derecha, 90 = arriba de la hoja). */
+  inclinacion?: number
+  rumbo?: number
+}
 export type Malla = { ancho: number; alto: number; nx: number; ny: number; res: number; z: Float32Array }
 
 export const PERFILES: { id: Perfil; nombre: string }[] = [
   { id: "domo", nombre: "Domo" },
   { id: "redondo", nombre: "Redondo" },
   { id: "angulo", nombre: "Ángulo" },
+  { id: "punta", nombre: "Punta" },
+  { id: "concavo", nombre: "Cóncavo" },
+  { id: "suave", nombre: "Suave" },
   { id: "plano", nombre: "Plano" },
 ]
 export const COMBINAR: { id: Combinar; nombre: string }[] = [
   { id: "sumar", nombre: "Sumar" },
   { id: "maximo", nombre: "Lo más alto" },
+  { id: "minimo", nombre: "Lo más bajo" },
   { id: "restar", nombre: "Restar (grabar)" },
+  { id: "reemplazar", nombre: "Reemplazar" },
 ]
 
 /** Resolución para que la malla no pase de ~maxCeldas celdas. */
@@ -109,12 +126,15 @@ export function alturaPerfil(c: Pick<Componente, "perfil" | "altura" | "angulo">
     if (d >= r) return h
     return h - r + Math.sqrt(Math.max(0, r * r - (r - d) * (r - d)))
   }
-  // domo: curva suave que llega a la altura en el centro
   const t = Math.min(1, d / Math.max(1e-6, D))
+  if (c.perfil === "punta") return h * t
+  if (c.perfil === "concavo") return h * (1 - Math.sqrt(Math.max(0, 1 - t * t)))
+  if (c.perfil === "suave") return h * t * t * (3 - 2 * t)
+  // domo: curva suave que llega a la altura en el centro
   return h * Math.sqrt(Math.max(0, 1 - (1 - t) * (1 - t)))
 }
 
-export function calcularRelieve(componentes: Componente[], hoja: { ancho: number; alto: number }, o: { res?: number; suavizado?: number } = {}): Malla {
+export function calcularRelieve(componentes: Componente[], hoja: { ancho: number; alto: number }, o: { res?: number; suavizado?: number; molde?: boolean } = {}): Malla {
   const res = o.res || resolucion(hoja.ancho, hoja.alto)
   const nx = Math.max(2, Math.round(hoja.ancho / res)), ny = Math.max(2, Math.round(hoja.alto / res))
   const z = new Float32Array(nx * ny)
@@ -125,16 +145,36 @@ export function calcularRelieve(componentes: Componente[], hoja: { ancho: number
     let D = 0
     for (let i = 0; i < dist.length; i++) if (dist[i] > D) D = dist[i]
     D *= res
+    const tope = c.tope && c.tope > 0 ? c.tope : Infinity
+    // Inclinación: un plano que sube hacia "rumbo"; arranca en cero en el punto más atrasado de la forma
+    const pend = c.inclinacion ? Math.tan((Math.max(-60, Math.min(60, c.inclinacion)) * Math.PI) / 180) : 0
+    const ux = Math.cos(((c.rumbo || 0) * Math.PI) / 180), uy = Math.sin(((c.rumbo || 0) * Math.PI) / 180)
+    let pMin = Infinity
+    if (pend)
+      for (let i = 0; i < nx * ny; i++)
+        if (m[i]) {
+          const pr = (i % nx) * res * ux + Math.floor(i / nx) * res * uy
+          if (pr < pMin) pMin = pr
+        }
     for (let i = 0; i < nx * ny; i++) {
       if (!m[i]) continue
-      const h = alturaPerfil(c, dist[i] * res, D) + c.base
+      let h = Math.min(tope, alturaPerfil(c, dist[i] * res, D)) + c.base
+      if (pend) h += ((i % nx) * res * ux + Math.floor(i / nx) * res * uy - pMin) * pend
       if (c.combinar === "sumar") z[i] += h
       else if (c.combinar === "maximo") z[i] = Math.max(z[i], h)
+      else if (c.combinar === "minimo") z[i] = Math.min(z[i], h)
+      else if (c.combinar === "reemplazar") z[i] = h
       else z[i] -= h
     }
   }
   const pasadas = Math.max(0, Math.min(6, Math.round(o.suavizado || 0)))
   for (let p = 0; p < pasadas; p++) suavizar(z, nx, ny)
+  // Molde: el negativo del relieve (lo más alto queda como el fondo de la cavidad)
+  if (o.molde) {
+    let max = -Infinity
+    for (let i = 0; i < z.length; i++) if (z[i] > max) max = z[i]
+    for (let i = 0; i < z.length; i++) z[i] = z[i] - max
+  }
   return { ancho: nx * res, alto: ny * res, nx, ny, res, z }
 }
 

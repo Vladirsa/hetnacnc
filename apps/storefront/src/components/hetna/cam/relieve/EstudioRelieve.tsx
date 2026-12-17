@@ -19,7 +19,7 @@ import { COMBINAR, type Combinar, type Componente, PERFILES, type Perfil, calcul
 
 const Relieve4Vistas = dynamic(() => import("./Relieve4Vistas"), { ssr: false })
 
-type Ajuste = { perfil: Perfil; altura: number; angulo: number; base: number; combinar: Combinar; usar: boolean }
+type Ajuste = { perfil: Perfil; altura: number; angulo: number; base: number; combinar: Combinar; usar: boolean; tope?: number; inclinacion?: number; rumbo?: number }
 const AJUSTE_INICIO: Ajuste = { perfil: "domo", altura: 6, angulo: 45, base: 0, combinar: "sumar", usar: true }
 const LLAVE_DISENO = "hetna_disenador_v1"
 const CALIDAD = [
@@ -52,6 +52,7 @@ export function EstudioRelieve() {
   const [suavizado, setSuavizado] = useState(1)
   const [calidad, setCalidad] = useState<(typeof CALIDAD)[number]["id"]>("normal")
   const [cuatro, setCuatro] = useState(true)
+  const [molde, setMolde] = useState(false)
   const [aviso, setAviso] = useState("")
 
   const traerDeDisenar = () => {
@@ -89,11 +90,11 @@ export function EstudioRelieve() {
   const bases = useMemo(() => (doc ? componentesDe(doc.formas) : []), [doc])
   const ajusteDe = (id: string) => ajustes[id] || AJUSTE_INICIO
   const componentes: Componente[] = bases.filter((b) => ajusteDe(b.id).usar).map((b) => ({ ...b, ...ajusteDe(b.id) }))
-  const entrada = useDeferredValue(JSON.stringify({ c: componentes.map((c) => ({ ...c, lazos: c.lazos.length + (c.lazos[0]?.length || 0) })), suavizado, calidad, h: doc?.hoja }))
+  const entrada = useDeferredValue(JSON.stringify({ c: componentes.map((c) => ({ ...c, lazos: c.lazos.length + (c.lazos[0]?.length || 0) })), suavizado, calidad, molde, h: doc?.hoja }))
   const malla = useMemo(() => {
     if (!doc || !componentes.length) return null
     const celdas = CALIDAD.find((x) => x.id === calidad)!.celdas
-    return calcularRelieve(componentes, doc.hoja, { res: resolucion(doc.hoja.ancho, doc.hoja.alto, celdas), suavizado })
+    return calcularRelieve(componentes, doc.hoja, { res: resolucion(doc.hoja.ancho, doc.hoja.alto, celdas), suavizado, molde })
   }, [entrada]) // eslint-disable-line react-hooks/exhaustive-deps
   const r = malla ? rango(malla) : null
 
@@ -178,7 +179,18 @@ export function EstudioRelieve() {
             <Rango etiqueta="Altura" valor={a.altura} min={0.5} max={40} paso={0.5} sufijo="mm" cambiar={(v) => cambiar(sel.id, { altura: v })} />
             {a.perfil === "angulo" && <Rango etiqueta="Ángulo" valor={a.angulo} min={5} max={85} paso={1} sufijo="°" cambiar={(v) => cambiar(sel.id, { angulo: v })} />}
             <Rango etiqueta="Base (meseta abajo)" valor={a.base} min={0} max={20} paso={0.5} sufijo="mm" cambiar={(v) => cambiar(sel.id, { base: v })} />
-            <div className="grid grid-cols-3 gap-1">
+            {a.perfil !== "plano" && <Rango etiqueta="Tope (aplana arriba; 0 = sin tope)" valor={a.tope || 0} min={0} max={40} paso={0.5} sufijo="mm" cambiar={(v) => cambiar(sel.id, { tope: v })} />}
+            <Rango etiqueta="Inclinación" valor={a.inclinacion || 0} min={0} max={45} paso={1} sufijo="°" cambiar={(v) => cambiar(sel.id, { inclinacion: v })} />
+            {(a.inclinacion || 0) > 0 && (
+              <div className="grid grid-cols-4 gap-1">
+                {([[0, "→"], [90, "↓"], [180, "←"], [270, "↑"]] as const).map(([g, f]) => (
+                  <Chip key={g} activo={(a.rumbo || 0) === g} onClick={() => cambiar(sel.id, { rumbo: g })}>
+                    {f}
+                  </Chip>
+                ))}
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-1">
               {COMBINAR.map((c) => (
                 <Chip key={c.id} activo={a.combinar === c.id} onClick={() => cambiar(sel.id, { combinar: c.id })}>
                   {c.nombre}
@@ -234,6 +246,10 @@ export function EstudioRelieve() {
             </Chip>
           ))}
         </div>
+        <label className="flex min-h-[36px] cursor-pointer items-center gap-2 text-[13px]">
+          <input type="checkbox" checked={molde} onChange={(e) => setMolde(e.target.checked)} className="h-4 w-4 accent-[#F07A1A]" />
+          <T>Molde (relieve invertido)</T>
+        </label>
         <p className="m-0 text-[11.5px] leading-snug text-[#8A97AB]">
           <T>Lo que se resta baja desde la cara de arriba del bloque, como un grabado. El relieve sale sobre la hoja de Diseñar.</T>
         </p>
@@ -243,7 +259,7 @@ export function EstudioRelieve() {
         <ProyectosCam
           herramienta="relieve"
           oscuro
-          obtener={() => (doc ? { doc, ajustes, espesor, suavizado, calidad } : "Trae primero un diseño.")}
+          obtener={() => (doc ? { doc, ajustes, espesor, suavizado, calidad, molde } : "Trae primero un diseño.")}
           aplicar={(d) => {
             const v = documentoValido(d?.doc)
             if (!v) return false
@@ -252,6 +268,7 @@ export function EstudioRelieve() {
             if (Number(d.espesor) > 0) setEspesor(Number(d.espesor))
             if (Number.isFinite(Number(d.suavizado))) setSuavizado(Number(d.suavizado))
             if (CALIDAD.some((c) => c.id === d.calidad)) setCalidad(d.calidad)
+            setMolde(d.molde === true)
             return true
           }}
         />
