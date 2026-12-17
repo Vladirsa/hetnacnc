@@ -73,4 +73,16 @@ export const EN_R21_B: Record<string, string> = {
   "Sube el STL de tu pieza": "Upload your part's STL",
   "Elige el tipo de molde": "Choose the mold type",
   "Descarga las partes del molde": "Download the mold parts",
+  // CAM: Accesorios listos para fabricar y muebles en un solo módulo (17 dic 2026)
+  "Accesorios": "Accessories",
+  "listos para fabricar": "ready to make",
+  "Listo para fabricar en": "Ready to make on",
+  "STL al Laboratorio CAM (desbaste y acabado) o DXF al CAM 2D": "STL to the CAM Lab (roughing and finishing) or DXF to 2D CAM",
+  "Sólo el contorno del panel (DXF)": "Panel outline only (DXF)",
+  "No aplica: el perfil de fresa y el tallado son de router": "Not applicable: the bit profile and carving are router work",
+  "DXF al CAM 2D, con ranuras y alivio de fresa": "DXF to 2D CAM, with slots and bit relief",
+  "DXF al CAM 2D": "DXF to 2D CAM",
+  "Baja el DXF de contorno (el CAM aún no genera G-code de plasma)": "Download the outline DXF (the CAM does not generate plasma G-code yet)",
+  "Desde una foto": "From a photo",
+  "cocinas y muebles 3D": "3D kitchens and furniture",
 }
