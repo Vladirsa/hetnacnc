@@ -118,6 +118,16 @@ export default async function PerfilDirectorioPage({ params }: Props) {
   // Tipos de trabajo que se reconocen en lo que dice la empresa (los mismos de las
   // páginas por estado), para la lista de «Qué hace»
   const tipos = SERVICIOS_ESTADO.filter((s) => s.patron.test(`${e.empresa} ${e.servicios || ""}`)).map((s) => s.nombre)
+  // Reclamar llena el registro con lo que ya sabemos de la empresa (17 dic 2026):
+  // Google muestra estos perfiles cuando alguien busca el nombre del negocio, y
+  // muchas veces quien busca es el dueño.
+  const reclamar = `/talleres/unete?${new URLSearchParams({
+    perfil: e.slug,
+    nombre: nombreVisible(e),
+    ...(e.ciudad ? { ciudad: e.ciudad } : {}),
+    ...(e.estado ? { estado: e.estado } : {}),
+    ...(e.tipo === "proveedor" ? { tipo: "proveedor" } : {}),
+  })}#registro`
 
   return (
     <main className="mx-auto w-full max-w-[1000px] px-4 py-8 lg:px-8">
@@ -137,9 +147,19 @@ export default async function PerfilDirectorioPage({ params }: Props) {
       </nav>
 
       <header className={CAJA}>
-        <span className="inline-block rounded-full bg-[#FFFFFF] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#6B675C]">
-          <TS>Perfil no reclamado</TS>
-        </span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="inline-block rounded-full bg-[#FFFFFF] px-3 py-1 text-xs font-bold uppercase tracking-wide text-[#6B675C]">
+            <TS>Perfil no reclamado</TS>
+          </span>
+          <LocalizedClientLink
+            href={reclamar}
+            data-evento="clic_reclamar_perfil"
+            data-evento-detalle="arriba"
+            className="inline-flex min-h-[44px] items-center text-sm font-semibold text-[#B34D07] underline underline-offset-2 sm:min-h-0"
+          >
+            <TS>¿Es tu empresa? Reclámala gratis</TS> →
+          </LocalizedClientLink>
+        </div>
         <h1 className="mt-3 text-3xl font-extrabold text-[#142033]"><TS>{e.empresa}</TS></h1>
         <p className="mt-1 text-[#6B675C]">
           <TS>{NOMBRE_TIPO[e.tipo]}</TS>
@@ -260,7 +280,9 @@ export default async function PerfilDirectorioPage({ params }: Props) {
           tus productos y cobra seguro dentro de HETNA. Pon tus propias fotos, máquinas y servicios.</TS>
         </p>
         <LocalizedClientLink
-          href={`/talleres/unete?perfil=${encodeURIComponent(e.slug)}`}
+          href={reclamar}
+          data-evento="clic_reclamar_perfil"
+          data-evento-detalle="abajo"
           className="mt-3 inline-flex rounded-xl bg-[#C2560A] px-5 py-3 font-semibold text-white hover:brightness-110"
         >
           <TS>Reclamar mi perfil</TS>

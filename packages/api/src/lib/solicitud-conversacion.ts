@@ -3,7 +3,8 @@
 // Vlado el 27 nov 2026). Después del primer mensaje (lib/solicitud-whatsapp),
 // HETNA platica con él en tono formal y técnico (de usted) para completar lo
 // que le falta a su solicitud: medidas, material y espesor, cantidad, archivo,
-// fecha, lugar de entrega y acabado. Una o dos preguntas por mensaje, sin ligas.
+// fecha, lugar de entrega y acabado. Una o dos preguntas por mensaje; la única
+// liga es la de su solicitud, que pone el código (la IA no escribe ligas).
 //
 // - Lo que contesta se guarda en la solicitud (trabajo) y queda en su historial:
 //   los talleres cotizan con datos completos.
@@ -22,7 +23,7 @@
 // cupón, el cierre no menciona descuento.
 import Anthropic from "@anthropic-ai/sdk"
 
-import { T_SOLICITUD, folioTexto } from "./licitacion"
+import { T_SOLICITUD, folioTexto, ligaPropuestas } from "./licitacion"
 import { anotar } from "./seguimiento"
 import { iaSocial } from "./social-hub"
 import { mandarPrivado } from "./social-telegram"
@@ -109,8 +110,8 @@ const primerNombre = (n?: string | null) => {
   return x ? x.charAt(0).toUpperCase() + x.slice(1).toLowerCase() : ""
 }
 
-/** Primer mensaje: formal, sin ligas, y ya con la primera pregunta. */
-export function textoInicio(s: { folio: number | string; trabajo?: any; contacto?: any; tipo?: string }) {
+/** Primer mensaje: formal, con su liga privada y ya con la primera pregunta. */
+export function textoInicio(s: { folio: number | string; token?: string; trabajo?: any; contacto?: any; tipo?: string }) {
   const t = s.trabajo || {}
   const nombre = primerNombre(s.contacto?.nombre)
   const que = [t.servicio && t.servicio !== "Otro" ? t.servicio.toLowerCase() : "", t.material ? `en ${t.material}` : ""].filter(Boolean).join(" ")
@@ -125,25 +126,25 @@ export function textoInicio(s: { folio: number | string; trabajo?: any; contacto
     preguntas.length
       ? `Para que las cotizaciones sean precisas, ¿nos podría indicar ${preguntas.join(" y ")}?`
       : "En cuanto recibamos propuestas se las haremos saber por este medio.",
+    // 17 dic 2026: el cliente tiene que poder ver su pedido desde el chat (antes
+    // la liga sólo iba por correo y muchos no lo leen)
+    ...(s.token ? ["", `Aquí puede ver su solicitud, su avance y las propuestas de los talleres: ${ligaPropuestas(s.token)}`] : []),
   ].join("\n")
 }
 
-/** Cierre: agradecimiento, invitación a opinar (honesto) y cupón si está configurado. */
-export function textoCierre(s: { folio: number | string; contacto?: any }) {
+/**
+ * Cierre: agradecimiento, su liga y el cupón si está configurado. La invitación
+ * a opinar va hasta que el proyecto se cierra (lib/aviso-pedido-whatsapp): antes
+ * no hay servicio que opinar, y la liga de Google salía como «Sign in».
+ */
+export function textoCierre(s: { folio: number | string; token?: string; contacto?: any }) {
   const nombre = primerNombre(s.contacto?.nombre)
-  const google = (process.env.SOLICITUD_RESENA_GOOGLE || "").trim()
-  const facebook = (process.env.SOLICITUD_RESENA_FACEBOOK || "").trim()
   const cupon = (process.env.SOLICITUD_CUPON || "").trim()
   const cuponTexto = (process.env.SOLICITUD_CUPON_TEXTO || "productos seleccionados de la tienda").trim()
-  const opinar = [google && `Google: ${google}`, facebook && `Facebook: ${facebook}`].filter(Boolean)
-  const seguir = String(process.env.SOLICITUD_SEGUIR || "").split("|").map((x) => x.trim()).filter(Boolean)
   return [
-    `Muchas gracias${nombre ? `, ${nombre}` : ""}. Con esta información actualizaremos los datos de su solicitud *${folioTexto(s.folio)}* para publicarla y encontrarle el taller indicado con los mejores precios. En cuanto recibamos propuestas se las haremos saber por este medio.`,
+    `Muchas gracias${nombre ? `, ${nombre}` : ""}. Con esta información actualizaremos los datos de su solicitud *${folioTexto(s.folio)}* para publicarla y encontrarle el taller indicado con los mejores precios. Le avisaremos por este medio de cada paso: cuando llegue cada propuesta, cuando el taller empiece y cuando su pedido salga.`,
+    ...(s.token ? ["", `Su solicitud, en todo momento: ${ligaPropuestas(s.token)}`] : []),
     ...(cupon ? ["", `Como agradecimiento, tiene el código *${cupon}* con descuento en ${cuponTexto} de hetnacnc.com.`] : []),
-    ...(opinar.length
-      ? ["", "Si la atención le fue útil, nos ayudaría mucho que compartiera su opinión, con toda sinceridad:", ...opinar]
-      : []),
-    ...(seguir.length ? ["", "Síganos para enterarse de ofertas, planos gratis y novedades:", ...seguir] : []),
   ].join("\n")
 }
 

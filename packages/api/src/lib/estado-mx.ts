@@ -122,3 +122,39 @@ export function estadoDeTaller(d: DatosUbicacion): { estado: string; fuente: "cp
   }
   return null
 }
+
+/** Estados con frontera (para buscar taller cerca cuando en el del cliente nadie cotiza). */
+export const VECINOS_MX: Record<string, string[]> = {
+  "Aguascalientes": ["Jalisco", "Zacatecas"],
+  "Baja California": ["Baja California Sur", "Sonora"],
+  "Baja California Sur": ["Baja California"],
+  "Campeche": ["Yucatán", "Quintana Roo", "Tabasco"],
+  "Chiapas": ["Tabasco", "Veracruz", "Oaxaca"],
+  "Chihuahua": ["Sonora", "Sinaloa", "Durango", "Coahuila"],
+  "Ciudad de México": ["Estado de México", "Morelos"],
+  "Coahuila": ["Chihuahua", "Durango", "Zacatecas", "San Luis Potosí", "Nuevo León"],
+  "Colima": ["Jalisco", "Michoacán"],
+  "Durango": ["Chihuahua", "Coahuila", "Zacatecas", "Nayarit", "Sinaloa", "Jalisco"],
+  "Estado de México": ["Ciudad de México", "Hidalgo", "Querétaro", "Michoacán", "Guerrero", "Morelos", "Tlaxcala", "Puebla"],
+  "Guanajuato": ["Jalisco", "Zacatecas", "San Luis Potosí", "Querétaro", "Michoacán"],
+  "Guerrero": ["Michoacán", "Estado de México", "Morelos", "Puebla", "Oaxaca"],
+  "Hidalgo": ["San Luis Potosí", "Veracruz", "Puebla", "Tlaxcala", "Estado de México", "Querétaro"],
+  "Jalisco": ["Nayarit", "Zacatecas", "Aguascalientes", "Guanajuato", "Michoacán", "Colima", "Durango", "San Luis Potosí"],
+  "Michoacán": ["Colima", "Jalisco", "Guanajuato", "Querétaro", "Estado de México", "Guerrero"],
+  "Morelos": ["Ciudad de México", "Estado de México", "Puebla", "Guerrero"],
+  "Nayarit": ["Sinaloa", "Durango", "Zacatecas", "Jalisco"],
+  "Nuevo León": ["Coahuila", "Tamaulipas", "San Luis Potosí", "Zacatecas"],
+  "Oaxaca": ["Guerrero", "Puebla", "Veracruz", "Chiapas"],
+  "Puebla": ["Veracruz", "Hidalgo", "Tlaxcala", "Estado de México", "Morelos", "Guerrero", "Oaxaca"],
+  "Querétaro": ["Guanajuato", "San Luis Potosí", "Hidalgo", "Estado de México", "Michoacán"],
+  "Quintana Roo": ["Yucatán", "Campeche"],
+  "San Luis Potosí": ["Zacatecas", "Coahuila", "Nuevo León", "Tamaulipas", "Veracruz", "Hidalgo", "Querétaro", "Guanajuato", "Jalisco"],
+  "Sinaloa": ["Sonora", "Chihuahua", "Durango", "Nayarit"],
+  "Sonora": ["Baja California", "Chihuahua", "Sinaloa"],
+  "Tabasco": ["Veracruz", "Chiapas", "Campeche"],
+  "Tamaulipas": ["Nuevo León", "San Luis Potosí", "Veracruz"],
+  "Tlaxcala": ["Puebla", "Hidalgo", "Estado de México"],
+  "Veracruz": ["Tamaulipas", "San Luis Potosí", "Hidalgo", "Puebla", "Oaxaca", "Chiapas", "Tabasco"],
+  "Yucatán": ["Campeche", "Quintana Roo"],
+  "Zacatecas": ["Durango", "Coahuila", "Nuevo León", "San Luis Potosí", "Guanajuato", "Jalisco", "Aguascalientes", "Nayarit"],
+}

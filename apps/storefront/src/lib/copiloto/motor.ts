@@ -10,6 +10,7 @@
 import { calcCO2 as calcCO2Web } from "../calculadora/laser-co2"
 import { calcFibraCorte as calcFibraCorteWeb, calcFibraMarcado as calcFibraMarcadoWeb } from "../calculadora/laser-fibra"
 import { calcPlasma as calcPlasmaWeb } from "../calculadora/plasma"
+import { TORNO as TORNO_WEB } from "../calculadora/torno"
 import { REVISAR_ROUTER as REVISAR_ROUTER_WEB, calcRouter as calcRouterWeb } from "../calculadora/router"
 
 export type Opcion = { v: string; t: string }
@@ -809,6 +810,24 @@ const calcFibraUnificado = (e: Entrada): Resultado => {
   return unir(base, seguro(() => calcFibraMarcadoWeb({ fuente, lente: "110", material: MAT_FIBRA_WEB[txt(e.material)] || "inox", efecto: op === "profundo" ? "profundo" : "marcado", profundidad: e.profundidad, area_cm2: e.area_cm2 })))
 }
 
+// Torno (16 dic 2026): sólo existe en el motor de la web; la app arma su formulario con los mismos
+// campos (sin los que dependen de otro campo ni los de texto) y muestra el resultado aplanado.
+const camposTorno: Campo[] = TORNO_WEB.campos
+  .filter((c) => c.tipo !== "texto")
+  .map((c) => ({
+    k: c.k, etiqueta: c.etiqueta, tipo: c.tipo as "numero" | "opcion", ...(c.unidad ? { unidad: c.unidad } : {}),
+    ...(c.opciones ? { opciones: c.opciones.map((o) => ({ v: o.v, t: o.t })) } : {}),
+    ...(c.req ? { req: true } : {}), ...(c.ayuda ? { ayuda: c.ayuda } : {}),
+    ...(c.min !== undefined ? { min: c.min } : {}), ...(c.max !== undefined ? { max: c.max } : {}),
+  }))
+const calcTornoUnificado = (e: Entrada): Resultado => {
+  const web = seguro(() => TORNO_WEB.calcular(e) as unknown as ResultadoWeb)
+  const base = nuevo("Torno")
+  if (!web) return { ...base, avisos: ["No se pudo calcular con esos datos."] }
+  if (!web.bloques.length) return { ...base, titulo: web.titulo || base.titulo, avisos: [...web.avisos], faltan: [...web.faltan], supuestos: [...web.supuestos] }
+  return unir(base, web)
+}
+
 export const CALCULADORAS: Calculadora[] = [
   {
     id: "router_parametros",
@@ -895,6 +914,15 @@ export const CALCULADORAS: Calculadora[] = [
       { k: "longitud_corte", etiqueta: "Longitud de corte", tipo: "numero", unidad: "m" },
     ],
     calcular: calcFibraUnificado,
+  },
+  {
+    id: "torno",
+    nombre: "Torno manual y CNC",
+    maquina: "torno",
+    resumen: "RPM, avance por vuelta, pasadas, potencia y cuánto se dobla la pieza en cilindrado, refrentado, tronzado y barrenado.",
+    ia: "Calcula parámetros de torno (manual o CNC): RPM, velocidad de corte, avance por vuelta, profundidad y número de pasadas, potencia, deflexión de la pieza y tiempo de corte, para cilindrado, refrentado, tronzado y barrenado.",
+    campos: camposTorno,
+    calcular: calcTornoUnificado,
   },
   {
     id: "impresion_3d",

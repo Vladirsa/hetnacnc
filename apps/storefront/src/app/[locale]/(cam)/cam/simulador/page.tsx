@@ -5,6 +5,7 @@ import type { Metadata } from "next"
 import { JsonLd } from "@/components/hetna/JsonLd"
 import { SimuladorModos } from "@/components/hetna/simulador/SimuladorModos"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
+import { CtaHerramienta } from "@/components/hetna/CtaHerramienta"
 import { migas } from "@/lib/hetna/schema"
 
 const URL_PAGINA = "https://hetnacnc.com/mx/cam/simulador"
@@ -115,6 +116,10 @@ export default function PaginaSimulador() {
       </div>
 
       <SimuladorModos />
+
+      <div className="mx-auto max-w-[1000px]">
+        <CtaHerramienta tipo="cnc" oscuro />
+      </div>
 
       <section className="mx-auto mt-8 max-w-[1000px] text-[#C9CED6]">
         <h2 className="text-[17px] font-bold text-white"><TS>Cómo se usa</TS></h2>

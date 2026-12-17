@@ -9,6 +9,7 @@ import { retrieveCustomer } from "@/lib/data/customer"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { diasRestantes, lugarTrabajo, tituloTrabajo, trabajoPorFolio, type TrabajoPublico } from "@/lib/trabajos/datos"
+import { FICHA_RESERVADA, partirDescripcion, type FichaFila } from "@/lib/trabajos/descripcion"
 
 // Con sesión (5 dic 2026): el detalle depende de quién lo ve, ya no se guarda en caché
 // Ronda 20 (gaby): el marcador interno no se muestra tal cual
@@ -44,22 +45,23 @@ async function generateMetadataEs({
   const lugar = lugarTrabajo(t)
   return {
     title: `${tituloTrabajo(t)}${lugar ? ` en ${lugar}` : ""} · ${t.folio}`,
-    description: (t.descripcion || [t.servicio, t.material, t.ciudad || t.estado_mx].filter(Boolean).join(" · ")).slice(0, 155),
+    description: (partirDescripcion(sinMarcas(t.descripcion || "")).idea || [t.servicio, t.material, t.ciudad || t.estado_mx].filter(Boolean).join(" · ")).replace(/\s+/g, " ").slice(0, 155),
     // Un trabajo cerrado ya no le sirve a nadie que llegue de Google: se
     // sigue viendo (para no romper ligas compartidas) pero sale del índice.
     robots: t.estado === "abierta" ? { index: true, follow: true } : { index: false, follow: true },
   }
 }
 
-const DETALLES: [keyof TrabajoPublico, string][] = [
-  ["servicio", "Servicio"],
-  ["material", "Material"],
-  ["cantidad", "Cantidad"],
-  ["medidas", "Medidas"],
+// Datos del trabajo que no vienen en la descripción del asistente
+const EXTRA: [keyof TrabajoPublico, string][] = [
   ["fecha", "Lo necesita para"],
   ["frecuencia", "Frecuencia"],
-  ["acepta_envio", "Acepta envío por paquetería"],
+  ["acepta_envio", "Envío por paquetería"],
 ]
+// Sin cuenta sólo se ve qué es y en qué material; lo demás, con cuenta gratis
+const RESERVADO_SIN_CUENTA = new Set([...FICHA_RESERVADA, "Lo necesita para", "Frecuencia"])
+
+const fechaCorta = (x: string) => new Date(x).toLocaleDateString("es-MX", { day: "numeric", month: "short" })
 
 export default async function TrabajoPage({ params }: { params: Promise<{ folio: string; locale?: string }> }) {
   const { folio, locale } = await params
@@ -70,124 +72,237 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
   const dias = diasRestantes(t)
   const lugar = lugarTrabajo(t)
   const abierta = t.estado === "abierta"
+  const d = partirDescripcion(sinMarcas(t.descripcion || ""))
+
+  // Ficha: lo que contestó el cliente en el asistente o, si escribió a mano, los campos del formulario
+  const ficha: FichaFila[] = d.ficha.length
+    ? [...d.ficha]
+    : ([
+        ["Servicio", t.servicio],
+        ["Material", t.material],
+        ["Medidas", t.medidas],
+        ["Cantidad", t.cantidad],
+      ] as [string, string][])
+        .filter(([, v]) => v)
+        .map(([etiqueta, valor]) => ({ etiqueta, valor }))
+  for (const [k, etiqueta] of EXTRA) if (t[k]) ficha.push({ etiqueta, valor: String(t[k]) })
+  const maquina = d.ficha.find((f) => f.etiqueta === "Máquina")?.valor
+  // El servicio ya va en el título; aquí la máquina y si acepta envío
+  const etiquetas = [maquina, t.acepta_envio && /s[ií]/i.test(t.acepta_envio) ? "Acepta envío" : ""]
+    .filter((x): x is string => !!x)
+    .filter((x, i, a) => a.indexOf(x) === i)
 
   return (
-    <main className="mx-auto w-full max-w-[900px] px-4 py-8">
+    <main className="mx-auto w-full max-w-[1100px] px-4 py-8">
       <VolverTrabajos pais={locale || "mx"} />
 
-      <article className="mt-3 rounded-3xl border border-[#E7E4DC] bg-white p-6 sm:p-8">
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="font-bold text-[#6B675C]"><TS>{t.folio}</TS></span>
-          {abierta ? (
-            <span className="rounded-full bg-[#EEF6EE] px-2.5 py-0.5 font-bold text-[#1F5A2B]">
-              <TS>{dias === 0 ? "Recibe propuestas hasta hoy" : `Recibe propuestas ${dias === 1 ? "1 día más" : `${dias} días más`}`}</TS>
-            </span>
-          ) : (
-            <span className="rounded-full bg-[#FFFFFF] px-2.5 py-0.5 font-bold text-[#6B675C]">
-              <TS>{t.estado === "asignada" ? "El cliente ya eligió taller" : "Ya no recibe propuestas"}</TS>
-            </span>
-          )}
-          {t.propuestas > 0 && <span className="text-[#6B675C]">· <TS>{t.propuestas === 1 ? "1 propuesta" : `${t.propuestas} propuestas`}</TS></span>}
-        </div>
-
-        <h1 className="mt-2 text-2xl font-extrabold leading-snug text-[#142033] sm:text-3xl">{tituloTrabajo(t)}</h1>
-        {lugar && <p className="mt-1 text-[#6B675C]"><TS>📍 Entrega en</TS> <TS>{lugar}</TS></p>}
-
-        {!conSesion ? (
-          <>
-          {/* Ronda 16 (gaby): la tarjeta de la lista ya enseña la descripción
-              pública; aquí también. Lo reservado son medidas, archivos,
-              preguntas y contacto. */}
-          {t.descripcion && <p className="mt-5 whitespace-pre-line text-[#2B2A26]"><TS>{sinMarcas(t.descripcion)}</TS></p>}
-          <div className="mt-5 rounded-2xl border border-[#E7E4DC] bg-[#FBFAF6] p-5">
-            <p className="font-extrabold text-[#142033]"><TS>🔒 Medidas, archivos y contacto: con cuenta gratis</TS></p>
-            <p className="mt-1 text-sm text-[#44433D]">
-              <TS>Las medidas, la cantidad, los planos y las preguntas del trabajo las ven los clientes y talleres registrados en HETNA. Registrarse es gratis.</TS>
-            </p>
-            <div className="mt-4 flex flex-wrap gap-3">
-              <LocalizedClientLink href="/user" className="rounded-xl bg-[#142033] px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110">
-                <TS>Entrar o crear mi cuenta</TS>
-              </LocalizedClientLink>
-              {/* El panel del taller no vive bajo /mx */}
-              <a href="/seller/solicitudes" className="rounded-xl border-2 border-[#C2560A] px-5 py-2 text-sm font-semibold text-[#C2560A] hover:bg-[#FFF3EC]">
-                <TS>Soy taller: entrar a mi panel</TS>
-              </a>
-            </div>
+      {/* Encabezado con la marca: folio, estado, título y lo esencial de un vistazo */}
+      <header className="relative mt-3 overflow-hidden rounded-3xl bg-[#142033] text-white">
+        <div
+          className="pointer-events-none absolute inset-0 opacity-[0.07]"
+          style={{ backgroundImage: "linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)", backgroundSize: "28px 28px" }}
+          aria-hidden
+        />
+        <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[#C2560A] opacity-30 blur-3xl" aria-hidden />
+        <div className="relative p-6 sm:p-8">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold sm:text-sm">
+            <span className="rounded-full bg-white/10 px-3 py-1 tracking-wide"><TS>Solicitud</TS> <TS>{t.folio}</TS></span>
+            {abierta ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1E7B3A] px-3 py-1">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-white" aria-hidden />
+                <TS>Recibiendo propuestas</TS>
+              </span>
+            ) : (
+              <span className="rounded-full bg-white/15 px-3 py-1 text-white/80">
+                <TS>{t.estado === "asignada" ? "El cliente ya eligió taller" : "Ya no recibe propuestas"}</TS>
+              </span>
+            )}
+            {t.modalidad === "restringida" && <span className="rounded-full bg-white/10 px-3 py-1"><TS>🔐 Licitación restringida</TS></span>}
           </div>
-          </>
-        ) : t.descripcion ? (
-          <p className="mt-5 whitespace-pre-line text-[#2B2A26]"><TS>{sinMarcas(t.descripcion)}</TS></p>
-        ) : (
-          <p className="mt-5 rounded-xl bg-[#FFFFFF] px-4 py-3 text-sm text-[#40403A]">
-            <TS>🔒 El cliente reservó la descripción completa para los talleres que autorice. Regístrate como taller y pide acceso desde tu panel.</TS>
-          </p>
-        )}
-        {conSesion && t.presupuesto && <p className="mt-3 text-sm text-[#40403A]"><b><TS>Presupuesto del cliente:</TS></b> <TS>{t.presupuesto}</TS></p>}
-        {t.modalidad === "restringida" && (
-          <p className="mt-3 text-sm text-[#40403A]"><TS>🔐 Licitación restringida: los planos se comparten sólo con los talleres que el cliente autoriza.</TS></p>
-        )}
 
-        <dl className="mt-6 grid gap-x-6 gap-y-3 border-t border-[#E7E4DC] pt-5 sm:grid-cols-2">
-          {DETALLES.filter(([k]) => t[k] && (conSesion || k === "servicio")).map(([k, etiqueta]) => (
-            <div key={k}>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-[#6B675C]"><TS>{etiqueta}</TS></dt>
-              <dd className="font-semibold text-[#142033]">{String(t[k])}</dd>
-            </div>
-          ))}
-        </dl>
-        {conSesion && (t.preguntas || []).length > 0 && (
-          <section className="mt-6 border-t border-[#E7E4DC] pt-5">
-            <h2 className="text-base font-extrabold text-[#142033]"><TS>Preguntas de talleres y respuestas del cliente</TS></h2>
-            <ul className="mt-3 grid gap-3">
-              {(t.preguntas || []).map((q, i) => (
-                <li key={i} className="rounded-xl bg-[#FAF9F5] p-3 text-sm">
-                  <p className="text-[#142033]">
-                    <span className="font-bold"><TS>Pregunta:</TS></span> <TS>{q.pregunta}</TS>
-                  </p>
-                  <p className="mt-1 text-[#40403A]">
-                    <span className="font-bold text-[#1E7B3A]"><TS>Cliente:</TS></span> <TS>{q.respuesta}</TS>
-                  </p>
-                </li>
+          <h1 className="mt-4 text-3xl font-extrabold leading-tight sm:text-4xl">{tituloTrabajo(t)}</h1>
+          {lugar && <p className="mt-2 text-white/80"><TS>📍 Entrega en</TS> <span className="font-semibold text-white"><TS>{lugar}</TS></span></p>}
+
+          {etiquetas.length > 0 && (
+            <ul className="mt-4 flex flex-wrap gap-2">
+              {etiquetas.map((e) => (
+                <li key={e} className="rounded-lg border border-white/20 bg-white/5 px-3 py-1 text-sm font-semibold"><TS>{e}</TS></li>
               ))}
             </ul>
-          </section>
-        )}
-        <p className="mt-5 text-xs text-[#6B675C]">
-          <TS>Los datos del cliente y sus archivos sólo los ven los talleres registrados, desde su panel.</TS>
-        </p>
-      </article>
+          )}
+        </div>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <section className="rounded-2xl bg-[#142033] p-6 text-white">
-          <h2 className="text-lg font-extrabold"><TS>¿Eres taller?</TS></h2>
-          <p className="mt-1 text-sm text-white/75">
-            <TS>{abierta
-              ? "Manda tu precio y tiempo de entrega. Si el cliente te elige, te paga directo a tu Mercado Pago o PayPal (o por HETNA si no los conectas)."
-              : "Este ya cerró, pero cada semana llegan trabajos nuevos. Regístrate gratis y te avisamos."}</TS>
+        <dl className="relative grid grid-cols-3 divide-x divide-white/10 border-t border-white/10 bg-black/15 text-center">
+          <div className="px-2 py-4">
+            <dt className="text-[11px] font-semibold uppercase tracking-wider text-white/60"><TS>Cierra</TS></dt>
+            <dd className="mt-0.5 text-lg font-extrabold sm:text-xl">
+              <TS>{!abierta ? "Cerrada" : dias === null ? "Abierta" : dias === 0 ? "Hoy" : dias === 1 ? "En 1 día" : `En ${dias} días`}</TS>
+            </dd>
+          </div>
+          <div className="px-2 py-4">
+            <dt className="text-[11px] font-semibold uppercase tracking-wider text-white/60"><TS>Propuestas</TS></dt>
+            <dd className="mt-0.5 text-lg font-extrabold sm:text-xl">{t.propuestas || 0}</dd>
+          </div>
+          <div className="px-2 py-4">
+            <dt className="text-[11px] font-semibold uppercase tracking-wider text-white/60"><TS>Publicada</TS></dt>
+            <dd className="mt-0.5 text-lg font-extrabold sm:text-xl">{t.creada ? fechaCorta(t.creada) : "—"}</dd>
+          </div>
+        </dl>
+      </header>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid content-start gap-6">
+          {/* Lo que pidió el cliente, con sus palabras */}
+          <section className="rounded-3xl border border-[#E7E4DC] bg-white p-6 sm:p-7">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[#C2560A]"><TS>Lo que necesita el cliente</TS></h2>
+            {d.idea ? (
+              <blockquote className="mt-3 border-l-4 border-[#C2560A] pl-4 text-lg leading-relaxed text-[#142033] whitespace-pre-line">
+                <TS>{d.idea}</TS>
+              </blockquote>
+            ) : (
+              <p className="mt-3 text-[#44433D]">
+                <TS>{t.descripcion_restringida
+                  ? "🔒 El cliente reservó la descripción completa para los talleres que autorice. Pide acceso desde tu panel."
+                  : "El cliente llenó la ficha del trabajo; abajo están los datos."}</TS>
+              </p>
+            )}
+            {conSesion && d.clienteNoTecnico && (
+              <p className="mt-4 rounded-xl bg-[#FFF6EE] px-4 py-3 text-sm text-[#5A2E0A]">
+                <TS>💬 El cliente no es técnico: confirma con él material y medidas antes de mandar tu precio.</TS>
+              </p>
+            )}
+            {conSesion && t.presupuesto && (
+              <p className="mt-4 text-sm text-[#40403A]"><b><TS>Presupuesto del cliente:</TS></b> <TS>{t.presupuesto}</TS></p>
+            )}
+          </section>
+
+          {/* Ficha del trabajo en tarjetas */}
+          {ficha.length > 0 && (
+            <section className="rounded-3xl border border-[#E7E4DC] bg-white p-6 sm:p-7">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#C2560A]"><TS>Ficha del trabajo</TS></h2>
+              <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {ficha.map((f) => {
+                  const oculto = !conSesion && RESERVADO_SIN_CUENTA.has(f.etiqueta)
+                  return (
+                    <div key={f.etiqueta} className="rounded-2xl border border-[#EFEDE6] bg-[#FBFAF6] p-4">
+                      <dt className="text-[11px] font-semibold uppercase tracking-wider text-[#6B675C]"><TS>{f.etiqueta}</TS></dt>
+                      <dd className={`mt-1 font-bold leading-snug ${oculto ? "text-[#9B978C]" : "text-[#142033]"}`}>
+                        <TS>{oculto ? "🔒 Con cuenta gratis" : f.valor}</TS>
+                      </dd>
+                    </div>
+                  )
+                })}
+              </dl>
+            </section>
+          )}
+
+          {/* Notas técnicas del asistente: sólo para quien tiene cuenta */}
+          {conSesion && (d.hojas || d.parametros) && (
+            <section className="rounded-3xl border border-[#E7E4DC] bg-white p-6 sm:p-7">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#C2560A]"><TS>Notas técnicas para el taller</TS></h2>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {d.hojas && (
+                  <div className="rounded-2xl bg-[#F3F6FA] p-4">
+                    <p className="text-sm font-extrabold text-[#142033]"><TS>📐 Material en hoja</TS></p>
+                    <p className="mt-1 text-sm text-[#40403A]"><TS>{d.hojas}</TS></p>
+                  </div>
+                )}
+                {d.parametros && (
+                  <div className="rounded-2xl bg-[#F3F6FA] p-4">
+                    <p className="text-sm font-extrabold text-[#142033]"><TS>⚙️ Parámetros de arranque</TS></p>
+                    <p className="mt-1 text-xs text-[#6B675C]"><TS>{d.parametros.maquina}</TS></p>
+                    <p className="mt-1 text-sm text-[#40403A]"><TS>{d.parametros.valores}</TS></p>
+                    <LocalizedClientLink href="/calculadora-cnc" className="mt-2 inline-block text-sm font-semibold text-[#C2560A] underline">
+                      <TS>Ajustarlos en la Calculadora CNC →</TS>
+                    </LocalizedClientLink>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
+          {conSesion && (t.preguntas || []).length > 0 && (
+            <section className="rounded-3xl border border-[#E7E4DC] bg-white p-6 sm:p-7">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[#C2560A]"><TS>Preguntas de talleres y respuestas del cliente</TS></h2>
+              <ul className="mt-4 grid gap-3">
+                {(t.preguntas || []).map((q, i) => (
+                  <li key={i} className="rounded-2xl bg-[#FAF9F5] p-4 text-sm">
+                    <p className="text-[#142033]">
+                      <span className="font-bold"><TS>Pregunta:</TS></span> <TS>{q.pregunta}</TS>
+                    </p>
+                    <p className="mt-1 text-[#40403A]">
+                      <span className="font-bold text-[#1E7B3A]"><TS>Cliente:</TS></span> <TS>{q.respuesta}</TS>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {!conSesion && (
+            <section className="rounded-3xl border-2 border-dashed border-[#E7E4DC] bg-[#FBFAF6] p-6">
+              <p className="font-extrabold text-[#142033]"><TS>🔒 Medidas, archivos y contacto: con cuenta gratis</TS></p>
+              <p className="mt-1 text-sm text-[#44433D]">
+                <TS>Las medidas, la cantidad, los planos y las preguntas del trabajo las ven los clientes y talleres registrados en HETNA. Registrarse es gratis.</TS>
+              </p>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <LocalizedClientLink href="/user" className="rounded-xl bg-[#142033] px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110">
+                  <TS>Entrar o crear mi cuenta</TS>
+                </LocalizedClientLink>
+                {/* El panel del taller no vive bajo /mx */}
+                <a href="/seller/solicitudes" className="rounded-xl border-2 border-[#C2560A] px-5 py-2 text-sm font-semibold text-[#C2560A] hover:bg-[#FFF3EC]">
+                  <TS>Soy taller: entrar a mi panel</TS>
+                </a>
+              </div>
+            </section>
+          )}
+        </div>
+
+        {/* Columna para el taller: siempre a la vista en computadora */}
+        <aside className="grid content-start gap-4 lg:sticky lg:top-24 lg:self-start">
+          <section className="overflow-hidden rounded-3xl border border-[#E7E4DC] bg-white shadow-[0_12px_32px_-18px_rgba(20,32,51,0.45)]">
+            <div className="bg-[#C2560A] px-6 py-4 text-white">
+              <p className="text-xs font-bold uppercase tracking-wider text-white/80"><TS>¿Eres taller?</TS></p>
+              <p className="mt-0.5 text-xl font-extrabold leading-tight">
+                <TS>{abierta ? "Manda tu propuesta" : "Recibe trabajos como este"}</TS>
+              </p>
+            </div>
+            <div className="p-6">
+              <ul className="grid gap-2 text-sm text-[#2B2A26]">
+                <li><TS>✓ Pones tu precio y tu tiempo de entrega</TS></li>
+                <li><TS>✓ Si te elige, te paga directo a tu Mercado Pago o PayPal (o por HETNA si no los conectas)</TS></li>
+                <li><TS>✓ Registro gratis</TS></li>
+              </ul>
+              <LocalizedClientLink
+                href="/talleres/unete"
+                className="mt-5 block rounded-xl bg-[#C2560A] px-5 py-3 text-center font-semibold text-white hover:brightness-110"
+                data-evento="clic_cotizar_trabajo"
+              >
+                <TS>{abierta ? "Regístrate gratis y cotiza" : "Regístrate gratis"}</TS>
+              </LocalizedClientLink>
+              <a href="/seller/solicitudes" className="mt-3 block text-center text-sm font-semibold text-[#142033] underline">
+                <TS>{abierta ? "¿Ya tienes cuenta? Cotizar este trabajo" : "¿Ya tienes cuenta? Ver trabajos en mi panel"}</TS>
+              </a>
+            </div>
+          </section>
+
+          <section className="rounded-3xl border border-[#E7E4DC] bg-[#FBFAF6] p-6">
+            <h2 className="text-lg font-extrabold text-[#142033]"><TS>¿Necesitas algo parecido?</TS></h2>
+            <p className="mt-1 text-sm text-[#44433D]">
+              <TS>Publica tu trabajo gratis. Los talleres te mandan propuestas, comparas y pagas protegido en HETNA.</TS>
+            </p>
+            <LocalizedClientLink
+              href={`/cotizar${t.servicio ? `?servicio=${encodeURIComponent(t.servicio)}` : ""}`}
+              className="mt-4 inline-block rounded-xl border-2 border-[#142033] px-5 py-2.5 font-semibold text-[#142033] hover:bg-white"
+            >
+              <TS>Publicar mi trabajo</TS>
+            </LocalizedClientLink>
+          </section>
+
+          <p className="px-2 text-xs text-[#6B675C]">
+            <TS>Los datos del cliente y sus archivos sólo los ven los talleres registrados, desde su panel.</TS>
           </p>
-          {/* Quien llega desde el anuncio en redes casi nunca tiene cuenta: primero el registro */}
-          <LocalizedClientLink
-            href="/talleres/unete"
-            className="mt-4 inline-block rounded-xl bg-[#C2560A] px-5 py-3 font-semibold text-white hover:brightness-110"
-          >
-            <TS>{abierta ? "Regístrate gratis y cotiza" : "Regístrate gratis"}</TS>
-          </LocalizedClientLink>
-          <a href="/seller/solicitudes" className="mt-3 block text-sm font-semibold text-white/85 underline hover:text-white">
-            <TS>{abierta ? "¿Ya tienes cuenta? Cotizar este trabajo" : "¿Ya tienes cuenta? Ver trabajos en mi panel"}</TS>
-          </a>
-        </section>
-        <section className="rounded-2xl border border-[#E7E4DC] bg-[#FBFAF6] p-6">
-          <h2 className="text-lg font-extrabold text-[#142033]"><TS>¿Necesitas algo parecido?</TS></h2>
-          <p className="mt-1 text-sm text-[#44433D]">
-            <TS>Publica tu trabajo gratis. Los talleres te mandan propuestas, comparas y pagas protegido en HETNA.</TS>
-          </p>
-          <LocalizedClientLink
-            href={`/cotizar${t.servicio ? `?servicio=${encodeURIComponent(t.servicio)}` : ""}`}
-            className="mt-4 inline-block rounded-xl border-2 border-[#C2560A] px-5 py-2.5 font-semibold text-[#C2560A] hover:bg-[#FFF3EC]"
-          >
-            <TS>Publicar mi trabajo</TS>
-          </LocalizedClientLink>
-        </section>
+        </aside>
       </div>
     </main>
   )

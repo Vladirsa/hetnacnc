@@ -29,8 +29,12 @@ const COLORES_FIJOS = [
   [".border-white\\/15", "border-color:rgb(255 255 255/.15)"],
   [".bg-\\[\\#0B0F15\\]", "background-color:#0B0F15"],
 ]
-  .map(([c, v]) => `.zona-estudio .landing-i3d.landing-i3d ${c}{${v}}`)
-  .join("")
+  // Fuera de la herramienta: dentro de ella manda el tema claro del estudio
+  // (si no, sus textos blancos quedaban blancos sobre blanco y la galería negra).
+  .map(([c, v]) => `.zona-estudio .landing-i3d.landing-i3d ${c}:not(.herramienta-i3d *){${v}}`)
+  .join("") +
+  // Fondo blanco en el escenario de la herramienta (sin el brillo naranja/crema).
+  `.zona-estudio[data-tema="claro"] .herramienta-i3d [style*="rgba(240,122,26"]{background-image:none!important}`
 
 const EJEMPLO_FIJO = "/img/estudio/ejemplo-imagen-a-3d.jpg"
 
@@ -128,11 +132,11 @@ export async function LandingImagen3D({ herramienta, conSesion }: { herramienta:
                 ))}
               </ul>
             </div>
-            <div>{herramienta}</div>
+            <div className="herramienta-i3d">{herramienta}</div>
           </div>
         </section>
       ) : (
-        <section id="probar">{herramienta}</section>
+        <section id="probar" className="herramienta-i3d">{herramienta}</section>
       )}
 
       <section className="px-4 py-14 lg:px-8 lg:py-20">

@@ -1,7 +1,7 @@
 "use client"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
-import { useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useParams } from "next/navigation"
 import { useFormularioDomGuardado, useFormularioGuardado } from "@/lib/hetna/useFormularioGuardado"
 
@@ -120,6 +120,26 @@ export default function FormRegistroTaller() {
   const fabrica = tipo !== "proveedor"
   const vendeProductos = tipo !== "taller"
   const guardadoDom = useFormularioDomGuardado("registro-taller", formRef)
+  // Viene de «Reclamar mi perfil» del directorio (?perfil=&nombre=&ciudad=&estado=):
+  // se llena lo que ya sabemos de la empresa, sin pisar lo que la persona escribió.
+  // Va después de useFormularioDomGuardado para correr cuando ya restauró lo guardado.
+  const [reclamo, setReclamo] = useState("")
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    if (!q.get("perfil")) return
+    const f = formRef.current
+    const poner = (campo: string, valor: string | null) => {
+      const el = f?.elements.namedItem(campo) as HTMLInputElement | HTMLSelectElement | null
+      if (!el || !valor || el.value) return
+      if (el instanceof HTMLSelectElement && ![...el.options].some((o) => o.value === valor)) return
+      el.value = valor.slice(0, 120)
+    }
+    poner("nombre_taller", q.get("nombre"))
+    poner("ciudad", q.get("ciudad"))
+    poner("estado_mx", q.get("estado"))
+    if (q.get("tipo") === "proveedor") setTipo("proveedor")
+    setReclamo((q.get("nombre") || "").slice(0, 120))
+  }, [])
 
   const elegirFotos = (lista: FileList | null) => {
     if (!lista) return
@@ -249,6 +269,12 @@ export default function FormRegistroTaller() {
   // opcional: también se puede completar después en el panel del taller.
   return (
     <form ref={formRef} onSubmit={enviar} className="grid gap-5 rounded-2xl border border-[#E7E4DC] bg-white p-5 sm:p-7">
+      {reclamo && (
+        <p className="rounded-xl border border-[#C2560A] bg-[#FDEEE1] px-4 py-3 text-sm text-[#40403A]">
+          <T>Estás reclamando el perfil de</T> <b className="text-[#142033]">{reclamo}</b>
+          <T>. Ya llenamos lo que sabemos; revisa, elige qué fabricas y crea tu contraseña. Cuando se aprueba tu cuenta tienes 14 días del plan Pro gratis.</T>
+        </p>
+      )}
       <div>
         <p className={ETIQUETA}><T>¿Qué eres? *</T></p>
         <div className="grid grid-cols-3 gap-2" role="radiogroup">

@@ -28,7 +28,11 @@ function Conversacion({ token, taller, oculto }: { token: string; taller: string
     const t = setInterval(() => document.visibilityState === "visible" && void cargar(), 20_000)
     return () => clearInterval(t)
   }, [cargar])
-  useEffect(() => fin.current?.scrollIntoView({ block: "nearest" }), [lista.length])
+  // Con llaves: Chrome nuevo regresa una promesa de scrollIntoView y React la
+  // tomaría como limpieza («u is not a function») y tiraba toda la página
+  useEffect(() => {
+    fin.current?.scrollIntoView({ block: "nearest" })
+  }, [lista.length])
   const enviar = async () => {
     if (!texto.trim()) return
     setEnviando(true)

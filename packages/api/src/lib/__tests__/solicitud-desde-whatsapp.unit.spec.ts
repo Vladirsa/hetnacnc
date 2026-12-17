@@ -2,6 +2,7 @@ import { datosSuficientes } from "../solicitud-desde-whatsapp"
 import { textoBase } from "../social-hub"
 import { resumenRedes } from "../licitacion-privacidad"
 import { textoCierre } from "../solicitud-conversacion"
+import { textoEtapaWhatsapp } from "../aviso-pedido-whatsapp"
 
 describe("solicitud registrada desde WhatsApp y su anuncio", () => {
   it("sólo se registra con una descripción que un proveedor entienda", () => {
@@ -26,13 +27,13 @@ describe("solicitud registrada desde WhatsApp y su anuncio", () => {
     expect(textoBase("licitacion", { titulo: "Corte láser - Acrílico", lugar: "Querétaro" })).toContain("¿Tienes CNC en Querétaro?")
   })
 
-  it("el cierre invita a seguirnos si hay ligas configuradas", () => {
+  it("la invitación a seguirnos va al cerrar el proyecto, no al completar datos", () => {
     process.env.SOLICITUD_SEGUIR = "Facebook: https://facebook.com/hetna|Telegram: https://t.me/hetna"
-    const c = textoCierre({ folio: 9, contacto: {} })
+    expect(textoCierre({ folio: 9, contacto: {} })).not.toContain("Síganos")
+    const c = textoEtapaWhatsapp({ folio: 9, token: "t", propuesta_elegida: "p1" }, "cerrada")
     expect(c).toContain("Síganos")
     expect(c).toContain("https://t.me/hetna")
     delete process.env.SOLICITUD_SEGUIR
-    expect(textoCierre({ folio: 9, contacto: {} })).not.toContain("Síganos")
   })
 })
 

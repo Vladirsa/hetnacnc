@@ -3,7 +3,7 @@
 // Modelo: tablas de velocidad en acero al carbón por amperaje (antorchas de
 // aire tipo Powermax), factores por material y por calidad de la fuente.
 
-import { type Calculadora, type Campo, type Entrada, type Preset, type Resultado, bloque, clamp, fmt, interp, masCercana, minutos, nuevo, num, opciones, r, txt } from "./comun"
+import { type Calculadora, type Campo, type Entrada, type Preset, type Resultado, bloque, clamp, factorTiempo, factorVelocidad, fmt, interp, masCercana, minutos, nuevo, num, opciones, r, txt } from "./comun"
 
 // [espesor mm, velocidad mm/min] acero al carbón, velocidad de PRODUCCIÓN de antorchas de aire
 // Hypertherm Powermax (por debajo de la máxima: a la máxima el corte sale con más bisel y escoria).
@@ -101,7 +101,7 @@ export const calcPlasma = (e: Entrada): Resultado => {
   // el aluminio corre ~1.4× el acero en lámina de 6 mm pero sólo ~1.15× de 12 mm para arriba (tablas Hypertherm)
   const velM = M.velGrueso === undefined ? M.vel : M.vel + (M.velGrueso - M.vel) * clamp((esp - 6) / 6, 0, 1)
   // fuente de marca: factor fijo. Inversor genérico: factor de taller, que depende del espesor
-  const fV = F.taller ? factorTaller(espEq) : F.vel
+  const fV = (F.taller ? factorTaller(espEq) : F.vel) * factorVelocidad(e)
   let v = interp(tabla, espEq, 1, true) * velM * fV
   if (espEq > tabla[tabla.length - 1][0]) {
     const u = tabla[tabla.length - 1]
@@ -175,7 +175,7 @@ export const calcPlasma = (e: Entrada): Resultado => {
   const L = num(e.longitud_corte)
   const n = num(e.perforaciones) || 0
   if (L && L > 0) {
-    const t = ((L * 1000) / v) * 1.1 + (n * (retardo + 1.5)) / 60
+    const t = (((L * 1000) / v) * 1.1 + (n * (retardo + 1.5)) / 60) * factorTiempo(e)
     b.filas.push({ etiqueta: "Tiempo estimado", valor: minutos(t), nota: n ? `${n} perforaciones incluidas` : "sin perforaciones" })
     R.datos.tiempo_min = r(t, 2)
   }

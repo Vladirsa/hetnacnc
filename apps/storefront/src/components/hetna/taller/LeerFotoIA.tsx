@@ -9,7 +9,7 @@ import { useRef, useState } from "react"
 import { leerFotoSolicitud, type LecturaFoto } from "@/lib/cotizar/acciones"
 
 /** Reduce la foto a ≤ 1400 px y JPEG (las acciones del servidor aceptan ~1 MB). */
-async function reducir(f: File): Promise<{ base64: string; medio: string }> {
+export async function reducir(f: File): Promise<{ base64: string; medio: string }> {
   const url = URL.createObjectURL(f)
   try {
     const img = await new Promise<HTMLImageElement>((ok, mal) => {

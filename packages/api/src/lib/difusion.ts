@@ -251,6 +251,11 @@ export async function difundirSolicitud(
   // Te traemos clientes: también a los talleres de la app del Cotizador en el
   // estado del cliente (lib/te-traemos-clientes). Nunca lanza.
   if (!extra && abierta && !suministro) await avisarTalleresApp(knex, logger, s, trabajoTaller, destinos.map((d) => d.email))
+  // Nadie ha cotizado a 24 h del cierre (ronda 3): recordatorio a los de su
+  // estado y aviso a los de estados vecinos
+  if (extra && extra.ronda >= 3 && abierta && !suministro) {
+    await avisarTalleresApp(knex, logger, s, trabajoTaller, destinos.map((d) => d.email), { sinPropuestas: true })
+  }
   logger.info(`[licitacion] ${folio} difundida a ${destinos.length} talleres${extra ? ` (ronda ${extra.ronda})` : ""}`)
   return destinos.length
 }

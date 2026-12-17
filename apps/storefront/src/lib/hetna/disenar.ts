@@ -692,17 +692,18 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
   "3d": {
     nombre: "3D Studio",
     herramientas: [
-      { slug: "navidad-3d", corto: "Navidad" }, // temporada: se baja al final después del 6 de enero
+      // Ordenadas por módulo (MODULOS["3d"], opción A de Vlado, 16 dic 2026)
       { slug: ESCANEAR, corto: "Imagen a 3D" },
       { slug: "letras-3d", corto: "Letras 3D" },
       { slug: "llaveros", corto: "Llaveros y placas" },
-      { slug: "texturizador", corto: "Texturizador" },
       { slug: "cortadores-galletas", corto: "Cortadores de galletas" },
+      { slug: "texturizador", corto: "Texturizador" },
+      { slug: "navidad-3d", corto: "Navidad" }, // temporada: se baja al final después del 6 de enero
+      { slug: "modelos-3d", corto: "Modelos 3D" },
       { slug: "ferulas-3d", corto: "Férulas" },
       { slug: "patrones-3d", corto: "Patrones paramétricos" },
       { slug: "partir-3d", corto: "Partir modelo" },
       { slug: "moldes-3d", corto: "Moldes" },
-      { slug: "modelos-3d", corto: "Modelos a tu medida" },
     ],
   },
   "2d": {
@@ -786,17 +787,34 @@ export const estudioDe = (slug: string): Estudio =>
 // variantes de la herramienta abierta. Cada pestaña sigue siendo la misma
 // dirección de siempre (no cambia nada para Google); sólo se agrupan.
 // En el celular siguen todas las pestañas en una tira, como antes.
-export const MODULOS_2D: { id: string; nombre: string; pestanas: string[] }[] = [
+export type Modulo = { id: string; nombre: string; pestanas: string[] }
+
+export const MODULOS_2D: Modulo[] = [
   { id: "productos", nombre: "Productos", pestanas: ["caja-con-juntas", "plantillas-empaque", "despiece-muebles", "relojes"] },
   { id: "letreros", nombre: "Letreros y gráficos", pestanas: ["letreros", "vectorizador", "celosias"] },
   { id: "temporada", nombre: "Temporada y regalos", pestanas: ["adornos-apellido", "letreros-fiesta", "rompecabezas"] },
   { id: "archivos", nombre: "Archivos y producción", pestanas: ["convertidor"] },
 ]
 
-// Módulo de una herramienta (o de uno de sus modos); el primero si no está en ninguno
+// ── Módulos del 3D Studio ──────────────────────────────────────────────────
+// Eran 11 pestañas sueltas; Vlado eligió juntarlas en 5 por tema (opción A,
+// 16 dic 2026). Cada herramienta conserva su dirección; arriba van los 5
+// módulos y abajo las herramientas del módulo abierto (también en el celular).
+export const MODULOS_3D: Modulo[] = [
+  { id: "imagen", nombre: "Imagen a 3D", pestanas: [ESCANEAR] },
+  { id: "texto", nombre: "Texto y nombres", pestanas: ["letras-3d", "llaveros"] },
+  { id: "cocina", nombre: "Cocina y regalos", pestanas: ["cortadores-galletas", "texturizador", "navidad-3d"] },
+  { id: "modelos", nombre: "Modelos a tu medida", pestanas: ["modelos-3d", "ferulas-3d", "patrones-3d"] },
+  { id: "stl", nombre: "Herramientas STL", pestanas: ["partir-3d", "moldes-3d"] },
+]
+
+export const MODULOS: Record<Estudio, Modulo[]> = { "3d": MODULOS_3D, "2d": MODULOS_2D }
+
+// Módulo de una herramienta (o de uno de sus modos); el primero de su estudio si no está en ninguno
 export const moduloDe = (slug: string) => {
   const p = pestanaDe(slug)
-  return MODULOS_2D.find((m) => m.pestanas.includes(p)) || MODULOS_2D[0]
+  const lista = MODULOS[estudioDe(slug)]
+  return lista.find((m) => m.pestanas.includes(p)) || lista[0]
 }
 
 // Herramientas (o pestañas) que abren con variantes a la vista (SelectorModos).

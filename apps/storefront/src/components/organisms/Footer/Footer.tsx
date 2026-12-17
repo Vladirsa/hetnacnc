@@ -83,6 +83,15 @@ export async function Footer() {
     { label: "Corte plasma en Monterrey", path: "/cnc/corte-plasma/monterrey" },
     { label: "Router CNC en Guadalajara", path: "/cnc/taller-router-cnc-mexico/guadalajara" },
     { label: "Corte láser en Guadalajara", path: "/cnc/corte-laser-mdf/guadalajara" },
+    // 17 dic 2026: las páginas por estado (Jalisco salía 124 veces en Google sin
+    // clics) no tenían liga desde todo el sitio
+    { label: "Talleres CNC en Guadalajara", path: "/talleres/en/jalisco" },
+    { label: "Talleres CNC en Monterrey", path: "/talleres/en/nuevo-leon" },
+    { label: "Talleres CNC en CDMX", path: "/talleres/en/ciudad-de-mexico" },
+    { label: "Talleres CNC en Edomex", path: "/talleres/en/estado-de-mexico" },
+    { label: "Talleres CNC en León", path: "/talleres/en/guanajuato" },
+    { label: "Talleres CNC en Querétaro", path: "/talleres/en/queretaro" },
+    { label: "Talleres CNC en Tijuana", path: "/talleres/en/baja-california" },
   ]
 
   return (

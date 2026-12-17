@@ -2,6 +2,7 @@ import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { cuentaDe, datosAlta, mandarVincular, veSolicitudesDelPanel } from "../../../lib/cotizador-activar"
+import { type EtapaTaller, NOMBRE_ETAPA_TALLER, etapasDe, siguienteEtapa } from "../../../lib/etapa-taller"
 import { sendEmail } from "../../../lib/resend"
 import { LIGA_ALTA_TALLER, comoTaller, lanzarSiError, solicitudesAvisadas, tallerApp } from "../../../lib/cotizador-solicitudes"
 import { GET as panelSolicitudes } from "../../vendor/hetna-solicitudes/route"
@@ -36,5 +37,14 @@ export const GET = (req: MedusaRequest, res: MedusaResponse) =>
       }
     }
     const datos = lanzarSiError(await comoTaller(panelSolicitudes, req, seller.id, { query: { ocultas: req.query.ocultas === "1" ? "1" : "" } }))
-    return { vinculado: true, cuenta, taller: { nombre: seller.name || negocio.nombre || "" }, ...datos }
+    // Trabajos que ganó y ya pagó el cliente: en qué etapa van, para avanzarlos desde la app
+    const lista = (Array.isArray(datos?.solicitudes) ? datos.solicitudes : []) as any[]
+    const ganados = lista.filter((s) => s?.mi_propuesta?.estado === "elegida" && s.pagada)
+    const etapas = ganados.length ? await etapasDe(knex, ganados.map((s) => s.id)).catch(() => ({}) as Record<string, EtapaTaller>) : {}
+    for (const s of ganados) {
+      const clave: EtapaTaller = (etapas as Record<string, EtapaTaller>)[s.id] || "en_corte"
+      const sig = siguienteEtapa(clave)
+      s.etapa_taller = { clave, nombre: NOMBRE_ETAPA_TALLER[clave], siguiente: sig ? NOMBRE_ETAPA_TALLER[sig] : null }
+    }
+    return { vinculado: true, cuenta, taller: { nombre: seller.name || negocio.nombre || "" }, panel: cuenta.panel, ...datos }
   })

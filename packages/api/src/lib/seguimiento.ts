@@ -189,6 +189,8 @@ export const anotar = async (
     nota: nota.slice(0, 2000),
     visible_cliente: visibleCliente,
   })
+  // También por WhatsApp (lib/aviso-pedido-whatsapp): sin esperar, nunca truena
+  if (visibleCliente) void require("./aviso-pedido-whatsapp").avisarNotaWhatsapp(knex, solicitudId, actor, nota)
 }
 
 // Correo al cliente en cada etapa que le cambia algo. "cotizada", "aceptada"
@@ -246,6 +248,8 @@ export const cambiarEtapa = async (
     nota?: string
     visibleCliente?: boolean
     correo?: boolean
+    /** false: sin aviso por WhatsApp (por omisión sí, a quien platica con HETNA por ahí) */
+    whatsapp?: boolean
     extra?: Record<string, unknown>
     logger?: { info: (m: string) => void }
   }
@@ -265,6 +269,17 @@ export const cambiarEtapa = async (
   // Producción, entrega y cancelación cambian la puntualidad y los trabajos terminados del taller
   if (etapa === "en_produccion" || etapa === "entregada" || etapa === "cancelada" || etapa === "cerrada") {
     actualizarReputacion(knex, s.id).catch((e: Error) => opciones.logger?.info(`[seguimiento] reputación no actualizada: ${e.message}`))
+  }
+
+  // El cliente se entera de cada etapa también por WhatsApp, aunque no lleve correo
+  // (la elección y el pago avisan por correo desde su ruta, pero no por WhatsApp)
+  if (opciones.whatsapp !== false && etapa !== "nueva" && etapa !== "cotizada") {
+    void require("./aviso-pedido-whatsapp").avisarEtapaWhatsapp(knex, s.id, etapa, {
+      nota: opciones.visibleCliente !== false ? opciones.nota : undefined,
+      extra: opciones.extra,
+      actor: opciones.actor,
+      logger: opciones.logger,
+    })
   }
 
   let c = CORREO[etapa]

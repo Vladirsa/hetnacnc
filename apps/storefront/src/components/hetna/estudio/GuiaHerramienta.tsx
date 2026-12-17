@@ -6,13 +6,42 @@ import { EmpaqueArmado } from "@/components/hetna/generador/EmpaqueArmado"
 import { DibujoEjemplo } from "./DibujoEjemplo"
 
 // Franja corta arriba de la herramienta: una frase y los 3 pasos, sin empujar la herramienta.
-export function IntroGuia({ guia, nombre }: { guia: GuiaHerramienta; nombre: string }) {
+// Con imagen de ejemplo (3D Studio) y etiqueta de precio: el usuario sabe qué hace y
+// si es gratis antes de empezar (Vlado, 16 dic 2026).
+export function IntroGuia({
+  guia,
+  nombre,
+  acceso,
+  muestra,
+}: {
+  guia: GuiaHerramienta
+  nombre: string
+  acceso?: "gratis" | "creditos"
+  muestra?: { imagen: string; alt: string }
+}) {
   return (
     <section aria-label={`Qué hace: ${nombre}`} className="border-b border-[#1F2937] bg-[#0F151E] px-4 py-2.5 text-[#C9D2E0] lg:px-6">
       <div className="mx-auto flex max-w-[1400px] flex-col gap-2 xl:flex-row xl:items-center xl:gap-6">
-        <p className="m-0 text-[13px] leading-snug xl:max-w-[560px]">
-          <TS>{guia.que}</TS>
-        </p>
+        <div className="flex items-center gap-3 xl:max-w-[640px]">
+          {muestra && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={muestra.imagen} alt={muestra.alt} width={88} height={66} className="h-[66px] w-[88px] shrink-0 rounded-[10px] bg-white object-contain p-1" />
+          )}
+          <div className="min-w-0">
+            {acceso && (
+              <span
+                className={`mb-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                  acceso === "gratis" ? "bg-[#16A34A]/20 text-[#4ADE80]" : "bg-[#F59E0B]/20 text-[#FBBF24]"
+                }`}
+              >
+                <TS>{acceso === "gratis" ? "Gratis" : "Usa créditos"}</TS>
+              </span>
+            )}
+            <p className="m-0 text-[13px] leading-snug">
+              <TS>{guia.que}</TS>
+            </p>
+          </div>
+        </div>
         <ol className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-[12.5px]">
           {guia.pasos.map((p, i) => (
             <li key={p} className="flex items-center gap-1.5">
@@ -21,9 +50,11 @@ export function IntroGuia({ guia, nombre }: { guia: GuiaHerramienta; nombre: str
             </li>
           ))}
         </ol>
-        <a href="#ejemplos-herramienta" className="shrink-0 text-[12.5px] font-semibold text-[#F28A3C] hover:text-white xl:ml-auto">
-          <TS>Ver ejemplos</TS> ↓
-        </a>
+        {guia.ejemplos.length > 0 && (
+          <a href="#ejemplos-herramienta" className="shrink-0 text-[12.5px] font-semibold text-[#F28A3C] hover:text-white xl:ml-auto">
+            <TS>Ver ejemplos</TS> ↓
+          </a>
+        )}
       </div>
     </section>
   )
@@ -33,6 +64,7 @@ export function IntroGuia({ guia, nombre }: { guia: GuiaHerramienta; nombre: str
 // Ligas normales (<a>): la herramienta lee de la URL las medidas (?x=, ?modelo=)
 // o el archivo de ejemplo (?ejemplo=, ver ProbarEjemplo) al cargar.
 export function EjemplosGuia({ guia, locale }: { guia: GuiaHerramienta; locale: string }) {
+  if (guia.ejemplos.length === 0) return null
   return (
     <section id="ejemplos-herramienta" aria-labelledby="ejemplos-titulo" className="scroll-mt-20 border-t border-[#2B3648] bg-[#0B1017] px-4 py-8 text-[#C9D2E0] lg:px-8">
       <div className="mx-auto max-w-[1100px]">
