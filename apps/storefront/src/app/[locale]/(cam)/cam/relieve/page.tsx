@@ -1,7 +1,6 @@
 import { metaEnIdioma } from "@/i18n/servidor"
 import type { Metadata } from "next"
 
-import { EstudioRelieve } from "@/components/hetna/cam/relieve/EstudioRelieve"
 
 const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/cam/relieve" },
@@ -11,7 +10,7 @@ const metadataEs: Metadata = {
 }
 
 export default function Relieve() {
-  return <EstudioRelieve />
+  return null // la herramienta vive en el programa único del CAM (components/hetna/cam/ProgramaCam.tsx)
 }
 
 export async function generateMetadata() {

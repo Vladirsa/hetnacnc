@@ -1,7 +1,6 @@
 import { metaEnIdioma } from "@/i18n/servidor"
 import type { Metadata } from "next"
 
-import { EstudioCam2D } from "@/components/hetna/cam/EstudioCam2D"
 
 const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/cam/subir" },
@@ -14,7 +13,7 @@ const metadataEs: Metadata = {
 // de confiar en la plataforma. Pedirle cuenta primero es la forma más barata
 // de perderlo. La explicación de qué hace y qué no vive en /laboratorio-cam.
 export default function CamStudio2D() {
-  return <EstudioCam2D />
+  return null // la herramienta vive en el programa único del CAM (components/hetna/cam/ProgramaCam.tsx)
 }
 
 // Título y descripción en el idioma de la página (src/i18n/servidor.ts)

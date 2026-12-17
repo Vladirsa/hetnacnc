@@ -103,6 +103,7 @@ export const EN: Record<string, string> = {
   "HETNA es gratis para ti. Con tu donativo seguimos creciendo y sumando más herramientas y diseños gratis para la comunidad CNC.": "HETNA is free for you. Your donation helps us grow and add more free tools and designs for the CNC community.",
   "Ahora no": "Not now",
   "Abriendo…": "Opening…",
+  "Abriendo herramienta…": "Opening tool…",
   "Invítanos un café": "Buy us a coffee",
   "Pago seguro con Mercado Pago. Es voluntario y no es una compra.": "Secure payment with Mercado Pago. It's voluntary and not a purchase.",
   "¡Gracias por el café! Tu apoyo hace crecer HETNA.": "Thanks for the coffee! Your support helps HETNA grow.",

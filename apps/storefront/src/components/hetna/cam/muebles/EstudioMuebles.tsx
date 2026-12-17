@@ -15,6 +15,7 @@
 // Ver y medir es gratis; los archivos de corte y el paso al CAM se cobran igual
 // que en /disenar/despiece-muebles (créditos); mandar a maquilar no cuesta.
 import dynamic from "next/dynamic"
+import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import { cobrarSinTrabarse } from "@/lib/muebles/cobro-seguro"
 import Link from "next/link"
 import { useParams } from "next/navigation"
@@ -65,6 +66,8 @@ const MATERIALES_MUEBLE = MATERIALES.filter((m) => m.grosores.includes(18) && m.
 const mm = (n: number) => `${Math.round(n)}`
 
 export function EstudioMuebles() {
+  const activaRef = useRef(true)
+  activaRef.current = useHerramientaActiva()
   const t = useT()
   const params = useParams() as { locale?: string }
   const locale = params?.locale || "mx"
@@ -193,6 +196,7 @@ export function EstudioMuebles() {
   // teclado: deshacer y rehacer
   useEffect(() => {
     const tecla = (ev: KeyboardEvent) => {
+      if (!activaRef.current) return // oculto detrás de otra herramienta del CAM
       const el = ev.target as HTMLElement
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) return
       if (!(ev.ctrlKey || ev.metaKey)) return
