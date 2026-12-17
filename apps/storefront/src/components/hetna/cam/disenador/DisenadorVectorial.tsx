@@ -15,6 +15,7 @@
 // Se guarda solo en este navegador mientras se dibuja.
 import { useParams } from "next/navigation"
 import { irAHerramientaCam, useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
+import { useCampoProyecto } from "@/components/hetna/cam/proyecto-cam"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
@@ -213,6 +214,8 @@ export function DisenadorVectorial() {
       return nuevo
     })
   }, [])
+  // El espesor de la hoja es el del proyecto compartido del CAM (el mismo en Relieve y en 2D)
+  useCampoProyecto("espesor", doc.hoja.espesor, (v) => cambiar((d) => ({ ...d, hoja: { ...d.hoja, espesor: v } }), false))
   const marcarHistorial = useCallback(() => {
     setDoc((d) => {
       pasado.current.push(d)

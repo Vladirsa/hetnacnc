@@ -35,6 +35,7 @@ import { type Dibujo, dibujoDXF, dibujoSVG, leerDXF, leerSVG } from "@/lib/gener
 import { abrirDocumento } from "@/lib/generador/planosTaller"
 import { mandarPaqueteACotizador, materialRouterMDF } from "@/lib/generador/aCotizador"
 import { useTinta } from "@/lib/hetna/tema-estudio"
+import { useCampoProyecto } from "@/components/hetna/cam/proyecto-cam"
 
 const MATERIALES = [
   { id: "mdf", nombre: "MDF" },
@@ -259,6 +260,9 @@ export function EstudioCam2D() {
   const [material, setMaterial] = useState<Material>("mdf")
   const [espesor, setEspesor] = useState("18")
   const [grosorPorConfirmar, setGrosorPorConfirmar] = useState(false)
+  // Material y espesor del proyecto compartido del CAM (los mismos en Diseñar y Relieve)
+  useCampoProyecto("espesor", numero(espesor) > 0 ? numero(espesor) : undefined, (v) => setEspesor(String(v)))
+  useCampoProyecto("material", material, (v) => MATERIALES.some((m) => m.id === v) && setMaterial(v as Material))
   const [mias, setMias] = useState<DatosCam>({ maquinas: [], fresas: [] })
   const [sesion, setSesion] = useState(false)
   const [sesionLista, setSesionLista] = useState(false)

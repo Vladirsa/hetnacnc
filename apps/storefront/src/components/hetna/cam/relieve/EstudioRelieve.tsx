@@ -11,6 +11,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
+import { useCampoProyecto } from "@/components/hetna/cam/proyecto-cam"
 import { type Documento, type Forma, aplanar, desdeTrazos, documentoValido } from "@/lib/disenador/geometria"
 import { mandarALaboratorio } from "@/lib/generador/aLaboratorio"
 import { leerDXF, leerSVG } from "@/lib/generador/vectores"
@@ -47,6 +48,7 @@ export function EstudioRelieve() {
   const [ajustes, setAjustes] = useState<Record<string, Ajuste>>({})
   const [elegido, setElegido] = useState<string | null>(null)
   const [espesor, setEspesor] = useState(18)
+  useCampoProyecto("espesor", espesor, setEspesor) // el espesor del proyecto compartido del CAM
   const [suavizado, setSuavizado] = useState(1)
   const [calidad, setCalidad] = useState<(typeof CALIDAD)[number]["id"]>("normal")
   const [cuatro, setCuatro] = useState(true)

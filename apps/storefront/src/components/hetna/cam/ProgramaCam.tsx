@@ -13,6 +13,8 @@ import dynamic from "next/dynamic"
 import { usePathname, useRouter } from "next/navigation"
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 
+import { BarraProyecto } from "./BarraProyecto"
+import { RielCam } from "./RielCam"
 import { ActivaCamCtx, type HerramientaCam, herramientaDeRuta } from "./activa-cam"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 
@@ -100,7 +102,10 @@ export function ProgramaCam({ locale, publishableKey, children }: { locale: stri
     ) : null
 
   return (
-    <>
+    <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      <RielCam />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {(activa === "disenar" || activa === "relieve" || activa === "subir") && <BarraProyecto />}
       {panel("disenar", <DisenadorVectorial />)}
       {panel("muebles", <EstudioMuebles />)}
       {panel("relieve", <EstudioRelieve />)}
@@ -138,6 +143,7 @@ export function ProgramaCam({ locale, publishableKey, children }: { locale: stri
       )}
       {/* Lo propio de cada ruta: textos para Google (simulador), precios del servicio (3D), constancia… */}
       {children}
-    </>
+      </div>
+    </div>
   )
 }
