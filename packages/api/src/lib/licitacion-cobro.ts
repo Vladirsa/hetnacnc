@@ -97,6 +97,7 @@ export const asegurarCobro = async (knex: any) => {
     [T_SOLICITUD, "comision_pct", "numeric(5,2)"],
     [T_SOLICITUD, "pagado", "numeric(12,2)"],
     [T_SOLICITUD, "liquidado_en", "timestamptz"],
+    [T_SOLICITUD, "adelanto_taller", "numeric(12,2)"], // lo que HETNA le adelantó al taller al empezar (cobra HETNA)
     [T_PROPUESTA, "anticipo_pct", "integer"],
     // Lo que Mercado Pago o Stripe le cobraron a HETNA por ese pago (sólo
     // cobra HETNA). Se descuenta al liquidarle al taller (decisión del dueño,
@@ -558,6 +559,20 @@ export async function registrarPagoLicitacion(knex: any, solicitudId: string, da
   }
 
   const { total, pagado, completo, primero } = resultado
+  // Cobra HETNA y el cliente ya pagó todo: se le adelanta una parte al taller
+  // para que arranque; el resto se libera cuando el cliente confirma que recibió.
+  let adelanto = 0
+  const pctAdel = pctAdelantoTaller()
+  if (primero && completo && s.cobro === "hetna" && pctAdel > 0) {
+    try {
+      const liq = await liquidacionTaller(knex, s)
+      adelanto = adelantoDe(liq.aPagar, pctAdel)
+      if (adelanto > 0) await knex(T_SOLICITUD).where({ id: s.id }).update({ adelanto_taller: adelanto, updated_at: knex.fn.now() })
+    } catch (e) {
+      adelanto = 0
+      logger?.error?.(`[licitacion] ${folio} no se pudo calcular el adelanto al taller: ${(e as Error).message}`)
+    }
+  }
   if (primero) {
     await cambiarEtapa(knex, s, "en_produccion", {
       actor: "sistema",
@@ -576,6 +591,10 @@ export async function registrarPagoLicitacion(knex: any, solicitudId: string, da
       : pctHetna > 0
         ? `HETNA guarda el pago y te lo transfiere cuando el cliente confirme que recibió, menos la comisión HETNA de ${pctHetna}% y la del cobro.`
         : `HETNA guarda el pago y te lo transfiere cuando el cliente confirme que recibió.`
+  const adelantoTxt =
+    adelanto > 0
+      ? `HETNA te adelanta ${pesos(adelanto)} (${pctAdel}% de lo tuyo) para que arranques, y el resto se te libera cuando el cliente confirme que recibió su pedido.`
+      : ""
   const resumen =
     `<table style="border-collapse:collapse;font-size:14px">` +
     fila("Folio", folio) +
@@ -587,7 +606,12 @@ export async function registrarPagoLicitacion(knex: any, solicitudId: string, da
     process.env.HETNA_LEADS_EMAIL && {
       to: process.env.HETNA_LEADS_EMAIL,
       subject: `[${folio}] ${primero ? "PAGADO · arrancar producción" : "Pago del resto"} (${datos.cobra === "taller" ? "directo al taller" : "cobra HETNA"})`,
-      html: marco("Pago confirmado", resumen + `<p style="color:#40403A">${esc(dondeLlega)}</p>`),
+      html: marco(
+        "Pago confirmado",
+        resumen +
+          `<p style="color:#40403A">${esc(dondeLlega)}</p>` +
+          (adelanto > 0 ? `<p style="color:#40403A"><strong>Transferir al taller ahora: ${esc(pesos(adelanto))}</strong>${p?.taller_email ? ` (${esc(p.taller_email)})` : ""}. El resto se libera cuando el cliente confirme que recibió.</p>` : "")
+      ),
     },
     p?.taller_email && {
       to: p.taller_email,
@@ -596,6 +620,7 @@ export async function registrarPagoLicitacion(knex: any, solicitudId: string, da
         primero ? "¡El cliente pagó! Ya puedes fabricar" : "El cliente liquidó el pedido",
         resumen +
           `<p style="color:#40403A">${esc(dondeLlega)}</p>` +
+          (adelantoTxt ? `<p style="color:#40403A"><strong>${esc(adelantoTxt)}</strong></p>` : "") +
           (primero ? `<p style="color:#40403A">Entrega comprometida: ${esc(p.dias)} días. Cuando termines, márcalo en tu panel.</p>` : "") +
           boton("Ver en mi panel", `${VENDOR_URL}/solicitudes`)
       ),
@@ -802,15 +827,26 @@ export async function comisionesPaypalPendientes(knex: any, hasta: string) {
 export async function liquidacionTaller(knex: any, s: any) {
   await asegurarCobro(knex)
   const pagos = await knex(T_PAGO).where({ solicitud_id: s.id, estado: "approved", cobra: "hetna" }).select("monto", "comision", "costo_cobro")
+  const adelanto = r2(Number(s.adelanto_taller || 0))
   if (!pagos.length && !s.cobro && s.pago_estado === "pagado") {
     const cobrado = r2(Number(s.pago_monto || 0))
-    return { cobrado, comision: 0, costoCobro: 0, aPagar: cobrado }
+    return { cobrado, comision: 0, costoCobro: 0, aPagar: cobrado, adelanto: 0, restante: cobrado }
   }
   const cobrado = r2(pagos.reduce((a, x) => a + Number(x.monto), 0))
   const comision = r2(pagos.reduce((a, x) => a + Number(x.comision), 0))
   const costoCobro = r2(pagos.reduce((a, x) => a + Number(x.costo_cobro || 0), 0))
-  return { cobrado, comision, costoCobro, aPagar: r2(cobrado - comision - costoCobro) }
+  const aPagar = r2(cobrado - comision - costoCobro)
+  return { cobrado, comision, costoCobro, aPagar, adelanto, restante: r2(Math.max(0, aPagar - adelanto)) }
 }
+
+/** Porcentaje que HETNA le adelanta al taller cuando el cliente ya pagó todo
+ *  (cobra HETNA); el resto se libera cuando el cliente confirma que recibió.
+ *  ADELANTO_TALLER_PCT=0 lo apaga (todo se liquida al final). Por omisión 50. */
+export const pctAdelantoTaller = (env: Record<string, string | undefined> = process.env) => {
+  const n = Number(env.ADELANTO_TALLER_PCT ?? 50)
+  return Number.isFinite(n) ? Math.min(90, Math.max(0, n)) : 50
+}
+export const adelantoDe = (aPagar: number, pct: number) => r2((Math.max(0, aPagar) * pct) / 100)
 
 /** Aviso de Stripe de un pago de licitación: se vuelve a consultar la sesión con la llave de HETNA.
  *  OXXO y SPEI quedan "pendiente" hasta que el cliente paga; tarjeta queda aprobada al instante. */
