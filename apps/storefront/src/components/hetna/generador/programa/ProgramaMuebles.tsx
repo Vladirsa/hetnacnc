@@ -59,6 +59,11 @@ const TABS = [
   { id: "oficina", nombre: "Oficina", grupos: ["Oficina"] },
   { id: "casa", nombre: "Casa", grupos: ["Casa"] },
 ] as const
+// pestaña de la biblioteca que va con un diseño: la del primer mueble que no es hueco
+function tabDeItems(items: ItemEscena[]) {
+  const grupo = items.map((it) => modeloDe(it.modelo)).find((m) => m && !esHueco(m.id))?.grupo
+  return grupo ? TABS.find((x) => (x.grupos as readonly string[]).includes(grupo))?.id : undefined
+}
 const NOMBRE_GRUPO: Record<string, string> = { Bajos: "Bajos (piso)", Altos: "Altos (pared)", Columnas: "Columnas", Casa: "Muebles de la casa", Closet: "Closet y vestidor", Baño: "Baño", Oficina: "Oficina" }
 type Vista = "3d" | "planta" | "frente"
 const VISTAS: [Vista, string][] = [["3d", "3D"], ["planta", "Planta"], ["frente", "Frente"]]
@@ -115,6 +120,8 @@ export function ProgramaMuebles() {
       const g = leerDoc(JSON.parse(localStorage.getItem(GUARDADO) || "null"))
       if (g) {
         setDoc(g)
+        const t = tabDeItems(g.items)
+        if (t) setTab(t)
         const n = localStorage.getItem(`${GUARDADO}-nombre`)
         if (n) setNombre(n.slice(0, 60))
         const pid = localStorage.getItem(`${GUARDADO}-proyecto`)
@@ -340,8 +347,14 @@ export function ProgramaMuebles() {
     const lista = MODELOS_COCINA.filter((x) => (q ? x.nombre.toLowerCase().includes(q) : grupos.includes(x.grupo)))
     return (q ? TABS.flatMap((t) => t.grupos as readonly string[]) : grupos).map((g) => [g, lista.filter((x) => x.grupo === g)] as const).filter(([, l]) => l.length)
   }, [tab, buscar])
-  // después de cambiar todo el diseño: a la pared del fondo, encuadrar y (en tablet) ver el 3D
-  const reiniciarVista = () => {
+  // después de cambiar todo el diseño: la biblioteca en la pestaña de esos muebles (closet,
+  // baño…), a la pared del fondo, encuadrar y (en tablet) ver el 3D
+  const reiniciarVista = (nuevos: ItemEscena[]) => {
+    const t = tabDeItems(nuevos)
+    if (t) {
+      setTab(t)
+      setBuscar("")
+    }
     setParedActiva("A")
     setParedFrente("A")
     setAjustar((x) => x + 1)
@@ -355,14 +368,14 @@ export function ProgramaMuebles() {
     setSelId(null)
     setNombre(p.nombre)
     setProyectoId(p.id)
-    reiniciarVista()
+    reiniciarVista(p.doc.items)
   }
   const usarPlantilla = (k: Plantilla, titulo: string) => {
     const p = plantilla(k)
     // si aún no se guarda y el nombre es el de inicio o el de otra plantilla, toma el de esta
     if (!proyectoId && [NOMBRE_INICIO, NOMBRE_NUEVO, ...PLANTILLAS.map(([, t]) => t)].includes(nombre)) setNombre(titulo)
     cambiarDoc((d) => ({ items: p.items, cuarto: { ...d.cuarto, ...p.cuarto } }), null)
-    reiniciarVista()
+    reiniciarVista(p.items)
   }
 
   // ---- ventanas y puertas ----
@@ -570,7 +583,7 @@ export function ProgramaMuebles() {
                 ))}
                 <button type="button" onClick={() => {
                     cambiarDoc(() => ({ items: [] }), null)
-                    reiniciarVista()
+                    reiniciarVista([])
                   }} className="rounded-[10px] border border-[#1F2937] bg-[#121923] p-2 text-[11px] font-semibold text-white hover:border-[#FF6A1A]">Empezar vacío</button>
               </div>
             </section>
