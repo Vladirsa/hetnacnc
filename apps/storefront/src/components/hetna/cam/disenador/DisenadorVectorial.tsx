@@ -1368,7 +1368,7 @@ export function DisenadorVectorial() {
           <button
             key={h.id}
             type="button"
-            title={`${t(h.nombre)} (${h.tecla})`}
+            title={`${t(h.nombre)} (${h.tecla})${AYUDA[h.id] ? ` — ${t(AYUDA[h.id]!)}` : ""}`}
             aria-label={t(h.nombre)}
             aria-pressed={herr === h.id}
             onClick={() => {
@@ -1387,57 +1387,44 @@ export function DisenadorVectorial() {
 
       {/* Lienzo */}
       <section className="flex min-h-[60vh] min-w-0 flex-1 flex-col">
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-[#1F2937] bg-[#0F141C] px-2 py-1.5 text-[12.5px]">
+        <div className="flex items-center gap-1 overflow-x-auto border-b border-[#1F2937] bg-[#0F141C] px-2 py-1.5 text-[12.5px]">
           <BotonBarra onClick={deshacer} disabled={!pasado.current.length} titulo="Deshacer (Ctrl+Z)">↶</BotonBarra>
           <BotonBarra onClick={rehacer} disabled={!futuro.current.length} titulo="Rehacer (Ctrl+Y)">↷</BotonBarra>
           <span className="mx-1 h-5 w-px bg-white/10" />
-          <BotonBarra onClick={() => ajustarVista()} titulo="Ver todo (F)">⤢</BotonBarra>
           <BotonBarra onClick={() => setVista((v) => zoomCentro(v, 1.25, tam.current))} titulo="Acercar">＋</BotonBarra>
           <BotonBarra onClick={() => setVista((v) => zoomCentro(v, 0.8, tam.current))} titulo="Alejar">－</BotonBarra>
-          <span className="mx-1 h-5 w-px bg-white/10" />
-          <Casilla activo={cuadricula} cambiar={setCuadricula}><T>Cuadrícula</T></Casilla>
-          <label className="flex items-center gap-1 text-[#8A97AB]">
-            <input value={paso} onChange={(e) => setPaso(e.target.value)} inputMode="decimal" className="w-12 rounded-[6px] bg-[#1C2431] px-1.5 py-0.5 text-white outline-none" aria-label={t("Paso de la cuadrícula")} />
-            {sufijo}
-          </label>
-          <Casilla activo={iman} cambiar={setIman}><T>Imán a cuadrícula</T></Casilla>
-          <Casilla activo={orto} cambiar={setOrto}><T>Orto (F8)</T></Casilla>
-          <span className="mx-1 h-5 w-px bg-white/10" />
-          {IMANES.map((m) => (
-            <Casilla
-              key={m.id}
-              activo={imanes.has(m.id)}
-              cambiar={(v) =>
-                setImanes((s0) => {
-                  const s1 = new Set(s0)
-                  if (v) s1.add(m.id)
-                  else s1.delete(m.id)
-                  return s1
-                })
-              }
-            >
-              <T>{m.nombre}</T>
-            </Casilla>
-          ))}
+          <span className="mx-1 h-5 w-px shrink-0 bg-white/10" />
+          <IcoBarra titulo="Duplicar (Ctrl+D)" onClick={() => duplicar()} disabled={!sel.length} d="M8 8h12v12H8zM4 16V4h12" />
+          <IcoBarra titulo="Borrar (Supr)" onClick={borrarSel} disabled={!sel.length} d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+          <IcoBarra titulo="Agrupar (Ctrl+G)" onClick={agrupar} disabled={sel.length < 2} d="M3 3h18v18H3zM7 7h5v5H7zM12 12h5v5h-5" />
+          <IcoBarra titulo="Desagrupar" onClick={desagrupar} disabled={!sel.length} d="M4 4h8v8H4zM12 12h8v8h-8" />
+          <IcoBarra titulo="Espejo ↔" onClick={() => hacerEspejo("h")} disabled={!sel.length} d="M12 3v18M9 7l-5 5 5 5zM15 7l5 5-5 5z" />
+          <IcoBarra titulo="Espejo ↕" onClick={() => hacerEspejo("v")} disabled={!sel.length} d="M3 12h18M7 9l5-5 5 5zM7 15l5 5 5-5z" />
+          <IcoBarra titulo="Girar 90°" onClick={() => hacerGirar(90)} disabled={!sel.length} d="M20 12a8 8 0 11-3-6.2M20 4v5h-5" />
+          <span className="mx-1 h-5 w-px shrink-0 bg-white/10" />
+          <IcoBarra titulo="Alinear a la izquierda" onClick={() => hacerAlinear("izq")} disabled={!sel.length} d="M4 3v18M7 7h10v4H7zM7 13h6v4H7z" />
+          <IcoBarra titulo="Centrar a lo ancho" onClick={() => hacerAlinear("centroH")} disabled={!sel.length} d="M12 3v18M6 7h12v4H6zM8 13h8v4H8z" />
+          <IcoBarra titulo="Alinear a la derecha" onClick={() => hacerAlinear("der")} disabled={!sel.length} d="M20 3v18M7 7h10v4H7zM11 13h6v4h-6z" />
+          <IcoBarra titulo="Alinear arriba" onClick={() => hacerAlinear("arriba")} disabled={!sel.length} d="M3 4h18M7 7h4v10H7zM13 7h4v6h-4z" />
+          <IcoBarra titulo="Centrar a lo alto" onClick={() => hacerAlinear("centroV")} disabled={!sel.length} d="M3 12h18M7 6h4v12H7zM13 8h4v8h-4z" />
+          <IcoBarra titulo="Alinear abajo" onClick={() => hacerAlinear("abajo")} disabled={!sel.length} d="M3 20h18M7 7h4v10H7zM13 11h4v6h-4z" />
+          <IcoBarra titulo="Centrar en la hoja" onClick={centrarEnHoja} disabled={!sel.length} d="M3 3h18v18H3zM12 7v10M7 12h10" />
+          <span className="mx-1 h-5 w-px shrink-0 bg-white/10" />
+          <IcoBarra titulo="Soldar" onClick={hacerSoldar} disabled={sel.length < 2} d="M8 12a5 5 0 1010 0 5 5 0 10-10 0zM3 12a5 5 0 1010 0" />
+          <IcoBarra titulo="Restar" onClick={hacerRestar} disabled={sel.length < 2} d="M4 6h12v12H4zM14 10h6v10h-6" />
+          <IcoBarra titulo="Intersectar" onClick={hacerIntersectar} disabled={sel.length < 2} d="M9 12a5 5 0 1010 0 5 5 0 10-10 0zM5 12a5 5 0 1010 0 5 5 0 10-10 0z" />
+          <IcoBarra titulo="Cerrar vectores" onClick={hacerCerrar} disabled={false} d="M5 18V8l7-4 7 4v7M19 15l-7 3" />
+          <IcoBarra titulo="Suavizar (curvas por los mismos puntos)" onClick={hacerSuavizar} disabled={false} d="M3 17C6 5 12 19 21 10" />
           {hayRelieve && (
             <>
               <span className="mx-1 h-5 w-px bg-white/10" />
               {([["2d", "2D"], ["ambos", "2D + 3D"], ["3d", "3D"]] as const).map(([m, n]) => (
-                <button key={m} type="button" aria-pressed={verModo === m} onClick={() => setVerModo(m)} className={`h-7 rounded-[6px] px-2 text-[12px] font-bold ${verModo === m ? "bg-[#F07A1A] text-white" : "text-[#C9D2E0] hover:bg-white/10"}`}>
+                <button key={m} type="button" aria-pressed={verModo === m} onClick={() => setVerModo(m)} className={`h-7 shrink-0 whitespace-nowrap rounded-[6px] px-2 text-[12px] font-bold ${verModo === m ? "bg-[#F07A1A] text-white" : "text-[#C9D2E0] hover:bg-white/10"}`}>
                   {n}
                 </button>
               ))}
-              <Casilla activo={verAlturas} cambiar={setVerAlturas}><T>Alturas en grises</T></Casilla>
             </>
           )}
-          <span className="ml-auto font-mono text-[12px] text-[#8A97AB]">
-            X {enU(cursor[0])} · Y {enU(cursor[1])} {sufijo}
-            {medida && (
-              <b className="ml-2 text-[#F7B27A]">
-                ↔ {enU(Math.hypot(medida.b[0] - medida.a[0], medida.b[1] - medida.a[1]))} {sufijo} · {red((Math.atan2(medida.b[1] - medida.a[1], medida.b[0] - medida.a[0]) * 180) / Math.PI, 1)}°
-              </b>
-            )}
-          </span>
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
@@ -1557,7 +1544,6 @@ export function DisenadorVectorial() {
               </button>
             </div>
           )}
-          <AyudaHerramienta herr={herr} puntos={puntos.length} />
         </div>
         {hayRelieve && verModo !== "2d" && (
           <div className="relative min-h-[300px] min-w-0 flex-1 border-t border-[#1F2937] lg:border-l lg:border-t-0">
@@ -1590,10 +1576,53 @@ export function DisenadorVectorial() {
             ))}
           </datalist>
         </form>
+        {/* hilera de abajo: cuadrícula, imanes, para qué sirve la herramienta y coordenadas */}
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 border-t border-[#1F2937] bg-[#0F141C] px-2 py-1 text-[12.5px]">
+          <BotonBarra onClick={() => ajustarVista()} titulo="Ver todo (F)">⤢</BotonBarra>
+          <Casilla activo={cuadricula} cambiar={setCuadricula}><T>Cuadrícula</T></Casilla>
+          <label className="flex items-center gap-1 text-[#8A97AB]">
+            <input value={paso} onChange={(e) => setPaso(e.target.value)} inputMode="decimal" className="w-12 rounded-[6px] bg-[#1C2431] px-1.5 py-0.5 text-white outline-none" aria-label={t("Paso de la cuadrícula")} />
+            {sufijo}
+          </label>
+          <Casilla activo={iman} cambiar={setIman}><T>Imán a cuadrícula</T></Casilla>
+          <Casilla activo={orto} cambiar={setOrto}><T>Orto (F8)</T></Casilla>
+          <span className="mx-1 h-5 w-px bg-white/10" />
+          {IMANES.map((m) => (
+            <Casilla
+              key={m.id}
+              activo={imanes.has(m.id)}
+              cambiar={(v) =>
+                setImanes((s0) => {
+                  const s1 = new Set(s0)
+                  if (v) s1.add(m.id)
+                  else s1.delete(m.id)
+                  return s1
+                })
+              }
+            >
+              <T>{m.nombre}</T>
+            </Casilla>
+          ))}
+          {hayRelieve && <Casilla activo={verAlturas} cambiar={setVerAlturas}><T>Alturas en grises</T></Casilla>}
+          {AYUDA[herr] && (
+            <span className="hidden min-w-0 flex-1 truncate px-2 text-[12px] text-[#8A97AB] md:block" title={t(AYUDA[herr]!)}>
+              <T>{AYUDA[herr]!}</T>
+              {puntos.length > 0 && herr !== "arco" && <span className="text-[#F7B27A]"> · {puntos.length} pts</span>}
+            </span>
+          )}
+          <span className="ml-auto font-mono text-[12px] text-[#8A97AB]">
+            X {enU(cursor[0])} · Y {enU(cursor[1])} {sufijo}
+            {medida && (
+              <b className="ml-2 text-[#F7B27A]">
+                ↔ {enU(Math.hypot(medida.b[0] - medida.a[0], medida.b[1] - medida.a[1]))} {sufijo} · {red((Math.atan2(medida.b[1] - medida.a[1], medida.b[0] - medida.a[0]) * 180) / Math.PI, 1)}°
+              </b>
+            )}
+          </span>
+        </div>
       </section>
 
       {/* Panel */}
-      <aside className="flex w-full flex-col gap-4 border-t border-[#1F2937] bg-[#111722] p-3 lg:w-[310px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-t-0">
+      <aside className="flex w-full flex-col gap-1.5 border-t border-[#1F2937] bg-[#111722] p-3 lg:w-[310px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-t-0">
         <PanelRelieve doc={doc} cambiar={cambiar} pasoSel={pasoSel} setPasoSel={setPasoSel} llavesElegidas={llavesElegidas} malla={malla} fina={fina} />
         <Bloque titulo="Diseño">
           <input value={doc.nombre} onChange={(e) => cambiar((d) => ({ ...d, nombre: e.target.value.slice(0, 80) }), false)} className="campo" aria-label={t("Nombre del diseño")} />
@@ -1714,18 +1743,18 @@ export function DisenadorVectorial() {
 
         {/* opciones de la herramienta */}
         {herr === "rect" && (
-          <Bloque titulo="Rectángulo">
+          <Bloque titulo="Rectángulo" abierto>
             <Num etiqueta="Radio de las esquinas" valor={radio} sufijo={sufijo} cambiar={setRadio} />
             <Nota>Arrastra en la hoja. Con Shift sale cuadrado.</Nota>
           </Bloque>
         )}
         {herr === "poligono" && (
-          <Bloque titulo="Polígono">
+          <Bloque titulo="Polígono" abierto>
             <Num etiqueta="Lados" valor={lados} sufijo="" cambiar={setLados} />
           </Bloque>
         )}
         {herr === "estrella" && (
-          <Bloque titulo="Estrella">
+          <Bloque titulo="Estrella" abierto>
             <div className="grid grid-cols-2 gap-1.5">
               <Num etiqueta="Puntas" valor={puntas} sufijo="" cambiar={setPuntas} />
               <Num etiqueta="Radio interior" valor={interior} sufijo="%" cambiar={setInterior} />
@@ -1733,7 +1762,7 @@ export function DisenadorVectorial() {
           </Bloque>
         )}
         {herr === "texto" && (
-          <Bloque titulo="Texto">
+          <Bloque titulo="Texto" abierto>
             <textarea value={texto} onChange={(e) => setTexto(e.target.value.slice(0, 200))} rows={2} className="campo" aria-label={t("Texto")} />
             <div className="grid grid-cols-2 gap-1.5">
               <label className="flex flex-col gap-1 text-[12px] text-[#C9D2E0]">
@@ -1752,7 +1781,7 @@ export function DisenadorVectorial() {
           </Bloque>
         )}
         {formaNodos && (
-          <Bloque titulo="Nodos">
+          <Bloque titulo="Nodos" abierto>
             <div className="grid grid-cols-2 gap-1.5">
               <BotonPanel onClick={() => accionNodo("suave")}>Nodo suave</BotonPanel>
               <BotonPanel onClick={() => accionNodo("esquina")}>Nodo esquina</BotonPanel>
@@ -1764,7 +1793,7 @@ export function DisenadorVectorial() {
         )}
 
         {/* selección */}
-        <Bloque titulo={sel.length ? `${t("Selección")} · ${sel.length}` : "Selección"}>
+        <Bloque titulo={sel.length ? `${t("Selección")} · ${sel.length}` : "Selección"} abierto={sel.length > 0}>
           {!cajaSel ? (
             <><Nota>Toca una forma o arrastra un recuadro.</Nota><span className="hidden [@media(pointer:fine)]:inline"><Nota>Ctrl+A elige todo.</Nota></span></>
           ) : (
@@ -2037,14 +2066,31 @@ function Casilla({ activo, cambiar, children }: { activo: boolean; cambiar: (v: 
   )
 }
 
-function Bloque({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+function Bloque({ titulo, children, abierto = false }: { titulo: string; children: React.ReactNode; abierto?: boolean }) {
+  // Cada sección del panel es un botón que abre sus ajustes; "abierto" la abre sola (p. ej. al elegir algo)
+  const [ver, setVer] = useState(abierto)
+  useEffect(() => {
+    if (abierto) setVer(true)
+  }, [abierto])
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="m-0 text-[11.5px] font-bold uppercase tracking-wider text-[#8A97AB]">
+      <button type="button" aria-expanded={ver} onClick={() => setVer((v) => !v)} className={`flex min-h-[40px] items-center justify-between rounded-[8px] px-2.5 text-left text-[12px] font-bold uppercase tracking-wider ${ver ? "bg-[#2B3648] text-white" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#263143]"}`}>
         <T>{titulo}</T>
-      </h2>
-      {children}
+        <span aria-hidden="true" className="text-[14px]">{ver ? "−" : "+"}</span>
+      </button>
+      {ver && <div className="flex flex-col gap-2 px-0.5 pb-2">{children}</div>}
     </section>
+  )
+}
+
+function IcoBarra({ titulo, onClick, d, disabled }: { titulo: string; onClick: () => void; d: string; disabled?: boolean }) {
+  const t = useT()
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} title={t(titulo)} aria-label={t(titulo)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-[#C9D2E0] hover:bg-white/10 disabled:opacity-30">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={d} />
+      </svg>
+    </button>
   )
 }
 
@@ -2134,13 +2180,3 @@ const AYUDA: Partial<Record<Herramienta, string>> = {
   tijeras: "Toca la línea de un vector para cortarlo en ese punto (una forma cerrada queda abierta ahí).",
 }
 
-function AyudaHerramienta({ herr, puntos }: { herr: Herramienta; puntos: number }) {
-  const texto = AYUDA[herr]
-  if (!texto) return null
-  return (
-    <div className="pointer-events-none absolute left-3 top-3 max-w-[360px] rounded-[8px] bg-black/55 px-2.5 py-1.5 text-[12px] leading-snug text-white/80">
-      <T>{texto}</T>
-      {puntos > 0 && herr !== "arco" && <span className="text-[#F7B27A]"> · {puntos} pts</span>}
-    </div>
-  )
-}
