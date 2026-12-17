@@ -19,6 +19,8 @@ const TIPOS: { v: TipoProblema; t: string; ayuda: string }[] = [
 ]
 const fecha = (s: string | null) =>
   s ? new Date(s).toLocaleDateString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""
+// Bajo cada paso de la línea sólo cabe el día; la hora va al pasar el dedo o el ratón
+const dia = (s: string) => new Date(s).toLocaleDateString("es-MX", { day: "numeric", month: "short" })
 
 export default function SeguimientoSolicitud({ token, s }: { token: string; s: VistaSolicitud }) {
   const router = useRouter()
@@ -65,19 +67,26 @@ export default function SeguimientoSolicitud({ token, s }: { token: string; s: V
           <T>{s.etapa_nombre}</T>
         </span>
       </div>
-      {s.etapa_explica && <p className="mt-1 text-sm text-[#6B675C]"><T>{s.etapa_explica}</T></p>}
+      {(s.etapa_explica || linea.find((p) => p.estado === "actual")?.explica) && (
+        <p className="mt-1 text-sm text-[#6B675C]"><T>{s.etapa_explica || linea.find((p) => p.estado === "actual")?.explica || ""}</T></p>
+      )}
 
-      <ol className="mt-5 grid gap-0">
+      {/* Línea horizontal: los pasos de izquierda a derecha; la explicación del
+          paso actual ya va arriba, junto al título */}
+      <ol className="mt-5 grid" style={{ gridTemplateColumns: `repeat(${linea.length}, minmax(0, 1fr))` }}>
         {linea.map((p, i) => {
           const hecha = p.estado === "hecha"
           const actual = p.estado === "actual"
           return (
-            <li key={p.etapa} className="relative flex gap-3 pb-4 last:pb-0">
+            <li key={p.etapa} className="relative flex flex-col items-center px-0.5 text-center" aria-current={actual ? "step" : undefined}>
               {i < linea.length - 1 && (
-                <span className={`absolute left-[11px] top-6 h-full w-0.5 ${hecha ? "bg-[#1E7B3A]" : "bg-[#FFFFFF]"}`} aria-hidden />
+                <span
+                  className={`absolute left-1/2 top-[13px] h-0.5 w-full ${hecha ? "bg-[#1E7B3A]" : "bg-[#E7E4DC]"}`}
+                  aria-hidden
+                />
               )}
               <span
-                className={`relative z-[1] grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${
+                className={`relative z-[1] grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${
                   hecha
                     ? "bg-[#1E7B3A] text-white"
                     : actual
@@ -87,13 +96,18 @@ export default function SeguimientoSolicitud({ token, s }: { token: string; s: V
               >
                 <T>{hecha ? "✓" : p.estado === "omitida" ? "–" : i + 1}</T>
               </span>
-              <span className="min-w-0">
-                <span className={`block text-sm font-bold ${p.estado === "pendiente" || p.estado === "omitida" ? "text-[#9B978C]" : "text-[#142033]"}`}>
-                  <T>{p.nombre}</T>
-                  {p.fecha && <span className="ml-2 font-normal text-[#6B675C]">{fecha(p.fecha)}</span>}
-                </span>
-                {actual && <span className="block text-sm text-[#44433D]"><T>{p.explica}</T></span>}
+              <span
+                className={`mt-2 block text-[11px] font-bold leading-tight sm:text-sm ${
+                  actual ? "text-[#C2560A]" : p.estado === "pendiente" || p.estado === "omitida" ? "text-[#9B978C]" : "text-[#142033]"
+                }`}
+              >
+                <T>{p.nombre}</T>
               </span>
+              {p.fecha && (
+                <span className="mt-0.5 block text-[10px] leading-tight text-[#6B675C] sm:text-xs" title={fecha(p.fecha)}>
+                  {dia(p.fecha)}
+                </span>
+              )}
             </li>
           )
         })}
