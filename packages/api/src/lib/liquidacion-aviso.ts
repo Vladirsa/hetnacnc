@@ -16,11 +16,13 @@ export async function avisarLiquidacion(knex: any, s: any, motivo: string): Prom
   const liq = await liquidacionTaller(knex, s).catch(() => null)
   await sendEmail({
     to: destino,
-    subject: liq && liq.aPagar > 0 ? `[${folio}] Liquidar al taller ${pesos(liq.aPagar)}` : `[${folio}] Solicitud cerrada`,
+    subject: liq && liq.restante > 0 ? `[${folio}] Liquidar al taller ${pesos(liq.restante)}` : `[${folio}] Solicitud cerrada`,
     html:
       `<p>${motivo} ${folio}${p?.taller ? ` (${esc(p.taller)})` : ""}.</p>` +
       (liq && liq.aPagar > 0
-        ? `<p>Cobrado por HETNA: <strong>${pesos(liq.cobrado)}</strong><br>Comisión HETNA (${s.comision_pct ?? "—"}%): <strong>${pesos(liq.comision)}</strong><br>Comisión del cobro (Mercado Pago / Stripe): <strong>${pesos(liq.costoCobro || 0)}</strong><br>Transferir al taller: <strong>${pesos(liq.aPagar)}</strong>${p?.taller_email ? ` (${esc(p.taller_email)})` : ""}</p>`
+        ? `<p>Cobrado por HETNA: <strong>${pesos(liq.cobrado)}</strong><br>Comisión HETNA (${s.comision_pct ?? "—"}%): <strong>${pesos(liq.comision)}</strong><br>Comisión del cobro (Mercado Pago / Stripe): <strong>${pesos(liq.costoCobro || 0)}</strong><br>Total para el taller: <strong>${pesos(liq.aPagar)}</strong>` +
+          (liq.adelanto > 0 ? `<br>Ya adelantado al empezar: <strong>${pesos(liq.adelanto)}</strong>` : "") +
+          `<br>Transferir ahora al taller: <strong>${pesos(liq.restante)}</strong>${p?.taller_email ? ` (${esc(p.taller_email)})` : ""}</p>`
         : `<p>${s.cobro === "taller" ? "El cliente le pagó directo al taller" : "No hay pagos cobrados por HETNA"}: no hay nada que liquidar.</p>`),
   })
 }
