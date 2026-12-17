@@ -3,6 +3,7 @@ import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
+import { CtaHerramienta } from "@/components/hetna/CtaHerramienta"
 import { acomodoPorMaterial, hojasNecesarias, listaCorte, medidasGenerales } from "@/lib/planos/calculo"
 import { cajasRuedas, svgArmado } from "@/lib/planos/dibujo"
 import { todosLosPlanos } from "@/lib/planos/fuente"
@@ -30,6 +31,8 @@ export default async function Planos() {
             Bájalos gratis en PDF y en DXF para cortarlos en router CNC, o pide que un taller te los fabrique.</TS>
           </p>
         </header>
+
+        <CtaHerramienta tipo="planos" />
 
         {CATEGORIAS_PLANO.map((cat) => (
           <section key={cat} className="mt-8">

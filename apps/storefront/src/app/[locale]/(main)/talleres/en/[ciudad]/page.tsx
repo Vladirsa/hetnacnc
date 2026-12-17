@@ -23,6 +23,14 @@ type Props = { params: Promise<{ locale: string; ciudad: string }> }
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
 
+// «Guadalajara, Zapopan y Tlaquepaque»: los 3 municipios con más empresas, o el lugar
+function zonas(c: Parameters<typeof lugarSeo>[0], municipios: [string, number][]) {
+  const top = municipios.slice(0, 3).map(([m]) => m).filter(Boolean)
+  if (top.length < 2) return lugarSeo(c)
+  const lista = `${top.slice(0, -1).join(", ")} y ${top[top.length - 1]}`
+  return lista.includes(c.estado) ? lista : `${lista} (${c.estado})`
+}
+
 async function generateMetadataEs({ params }: Props): Promise<Metadata> {
   const { ciudad } = await params
   const c = ciudadPorEstadoSlug(ciudad)
@@ -36,7 +44,9 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
       `${plural(d.total, "taller CNC", "talleres CNC")} en ${c.nombre}: cotiza gratis`,
       `${plural(d.total, "taller CNC", "talleres CNC")} en ${c.nombre}`,
     ]),
-    description: `Compara ${plural(d.total, "taller", "talleres")} de corte láser, router, plasma y maquinado en ${lugarSeo(c)}. Una sola solicitud, propuestas con precio y tiempo de entrega. Gratis y sin pagar por contacto.`,
+    // 17 dic 2026: con los municipios donde están (Guadalajara, Zapopan…): quien
+    // busca «cnc guadalajara» ve su ciudad en el resultado
+    description: `Compara ${plural(d.total, "taller CNC", "talleres CNC")} de corte láser, router, plasma y maquinado en ${zonas(c, d.municipios)}. Una sola solicitud, propuestas con precio y tiempo de entrega. Gratis.`,
     alternates: { canonical: url },
     robots: d.total >= MIN_EMPRESAS ? { index: true, follow: true } : { index: false, follow: true },
   }
