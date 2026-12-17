@@ -149,3 +149,47 @@ export const bloque = (R: Resultado, titulo: string) => {
 }
 export const opciones = (o: Record<string, { nombre: string; grupo?: string }>): Opcion[] =>
   Object.entries(o).map(([v, x]) => ({ v, t: x.nombre, grupo: x.grupo }))
+
+
+// ── Ajustes con los datos del propio taller ─────────────────────────────────
+// Dos perillas que cada taller puede mover en "Mi máquina" y que sólo cambian SU pantalla:
+//   · factor_tiempo: tu tiempo real con cronómetro ÷ el tiempo de la calculadora (1.2 = tarda 20 % más).
+//   · factor_velocidad: qué tanto de la velocidad de corte de las tablas aguanta tu máquina (0.9 = 10 % más lenta).
+export const CAMPOS_AJUSTE: Campo[] = [
+  {
+    k: "factor_tiempo", etiqueta: "Ajuste del tiempo con tus cortes reales", tipo: "numero", unidad: "×", min: 0.3, max: 3, paso: 0.01,
+    seccion: "Ajustes con tus datos", maquina: true,
+    ayuda: "Opcional. Divide lo que midiste con cronómetro entre lo que dio la calculadora (12 min ÷ 10 min = 1.2). Vacío o 1 = sin ajuste.",
+    explica: "La calculadora estima el tiempo con modelos generales. Si cronometras un corte real y lo comparas, este número hace que las estimaciones se parezcan a tu máquina.",
+  },
+  {
+    k: "factor_velocidad", etiqueta: "Ajuste de la velocidad de corte", tipo: "numero", unidad: "×", min: 0.3, max: 2, paso: 0.01,
+    seccion: "Ajustes con tus datos", maquina: true,
+    ayuda: "Opcional. 0.9 = tu máquina corta un 10 % más lento que las tablas; 1.1 = un 10 % más rápido. Vacío o 1 = sin ajuste.",
+    explica: "Las tablas son puntos de partida. Si tu máquina, tu tubo o tu material aguantan más o menos velocidad, ajústala aquí y todo lo demás (tiempo, calor aportado) se recalcula.",
+  },
+]
+export const factorTiempo = (e: Record<string, unknown>) => clamp(num(e.factor_tiempo) ?? 1, 0.3, 3)
+export const factorVelocidad = (e: Record<string, unknown>) => clamp(num(e.factor_velocidad) ?? 1, 0.3, 2)
+
+/** Agrega los campos de ajuste a una calculadora y deja constancia en el resultado cuando se usan. */
+export function conAjustes(c: Calculadora, opc: { velocidad?: boolean } = {}): Calculadora {
+  const conVelocidad = opc.velocidad !== false
+  return {
+    ...c,
+    campos: [...c.campos, ...CAMPOS_AJUSTE.filter((f) => (conVelocidad || f.k !== "factor_velocidad") && !c.campos.some((x) => x.k === f.k))],
+    calcular: (e) => {
+      const R = c.calcular(e)
+      const ft = factorTiempo(e)
+      const fv = conVelocidad ? factorVelocidad(e) : 1
+      if (R.bloques.length && (ft !== 1 || fv !== 1)) {
+        const b: Bloque = { titulo: "Ajustes con tus datos", filas: [] }
+        if (ft !== 1) b.filas.push({ etiqueta: "Ajuste del tiempo", valor: `× ${fmt(ft, 2)}`, nota: "los tiempos ya traen tu ajuste" })
+        if (fv !== 1) b.filas.push({ etiqueta: "Ajuste de la velocidad de corte", valor: `× ${fmt(fv, 2)}`, nota: "la velocidad ya trae tu ajuste" })
+        R.bloques.push(b)
+        R.datos = { ...R.datos, ...(ft !== 1 ? { factor_tiempo: ft } : {}), ...(fv !== 1 ? { factor_velocidad: fv } : {}) }
+      }
+      return R
+    },
+  }
+}

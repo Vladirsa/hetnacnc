@@ -5,7 +5,7 @@
 // con la velocidad escalada por potencia; tiempo por área, relleno (hatch) y
 // pasadas. En corte: tablas por kW, gas, presión, boquilla, foco y perforación.
 
-import { type Calculadora, type Campo, type Entrada, type Preset, type Resultado, bloque, clamp, fmt, interp, masCercana, minutos, nuevo, num, opciones, r, txt } from "./comun"
+import { type Calculadora, type Campo, type Entrada, type Preset, type Resultado, bloque, clamp, factorTiempo, factorVelocidad, fmt, interp, masCercana, minutos, nuevo, num, opciones, r, txt } from "./comun"
 
 // ---------- fuentes de marcado ----------
 export type Fuente = { nombre: string; w: number; tipo: "q" | "mopa" | "uv"; nota?: string }
@@ -164,7 +164,7 @@ export const calcFibraMarcado = (e: Entrada): Resultado => {
     }
   }
   const esc = Math.pow(F.w / base, 0.8) * fLente
-  const v = clamp(P.v * esc, 20, 7000)
+  const v = clamp(P.v * esc * factorVelocidad(e), 20, 7000)
   const p = clamp(P.p / Math.pow(Math.max(1, F.w / base), 0.4), 10, 100)
   b.filas.push({ etiqueta: "Velocidad", valor: `${fmt(v)} mm/s`, destacado: true })
   b.filas.push({ etiqueta: "Potencia", valor: `${fmt(p)} %`, destacado: true })
@@ -189,7 +189,7 @@ export const calcFibraMarcado = (e: Entrada): Resultado => {
   } else if (pasadas > 1) b.filas.push({ etiqueta: "Pasadas", valor: String(pasadas) })
   const A = num(e.area_cm2)
   if (A && A > 0) {
-    const t = (((A * 100) / P.hatch / v) * total * 1.15) / 60
+    const t = ((((A * 100) / P.hatch / v) * total * 1.15) / 60) * factorTiempo(e)
     b.filas.push({ etiqueta: "Tiempo estimado", valor: minutos(t), nota: "incluye saltos del galvo" })
     R.datos.tiempo_min = r(t, 2)
   }
@@ -321,7 +321,7 @@ export const calcFibraCorte = (e: Entrada): Resultado => {
   if (Number(c) !== kw) R.supuestos.push(`Usé la tabla de ${c} kW (la más cercana a ${kw} kW).`)
   const t = M.tablas[c]
   const max = t[t.length - 1][0]
-  const v = esp > max ? t[t.length - 1][1] * Math.pow(max / esp, 2) : interp(t, esp, 1, true)
+  const v = (esp > max ? t[t.length - 1][1] * Math.pow(max / esp, 2) : interp(t, esp, 1, true)) * factorVelocidad(e)
   const b = bloque(R, "Corte")
   b.filas.push({ etiqueta: "Velocidad de corte", valor: `${fmt(v, 1)} m/min`, nota: `${fmt(v * 1000)} mm/min`, destacado: true })
   b.filas.push({ etiqueta: "Gas de asistencia", valor: M.gas, destacado: true })
@@ -340,7 +340,7 @@ export const calcFibraCorte = (e: Entrada): Resultado => {
   const L = num(e.longitud_corte)
   const n = num(e.perforaciones) || 0
   if (L && L > 0) {
-    const tm = (L / v) * 1.15 + (n * (pierce + 0.8)) / 60
+    const tm = ((L / v) * 1.15 + (n * (pierce + 0.8)) / 60) * factorTiempo(e)
     b.filas.push({ etiqueta: "Tiempo de corte", valor: minutos(tm), nota: n ? `${n} perforaciones incluidas` : "sin perforaciones" })
     R.datos.tiempo_min = r(tm, 2)
   }

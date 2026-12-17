@@ -11,7 +11,7 @@
 // (carburo recubierto) y de manuales de maquinado para HSS; no están calibrados con cortes del
 // taller. Siempre se confirman con una prueba en un retazo.
 
-import { type Calculadora, type Campo, type Entrada, type Preset, type Resultado, bloque, clamp, fmt, minutos, nuevo, num, opciones, r, txt } from "./comun"
+import { type Calculadora, type Campo, type Entrada, type Preset, type Resultado, bloque, clamp, factorTiempo, factorVelocidad, fmt, minutos, nuevo, num, opciones, r, txt } from "./comun"
 
 export const TORNOS: Record<string, { nombre: string; rpmMax: number; kw: number; rig: number; nota: string }> = {
   mini: { nombre: "Mini torno de banco (7×12 / 7×14, ≈ 0.5 kW)", rpmMax: 2500, kw: 0.5, rig: 0.35, nota: "Poca potencia y poca rigidez: pasadas finas (0.2–0.5 mm) y avance bajo; mejor con insertos de filo vivo." },
@@ -107,7 +107,7 @@ export const calcTorno = (e: Entrada): Resultado => {
   // ---------- velocidad y RPM ----------
   const Dref = idOp === "barrenado" ? Df || D0 : D0
   const vcBase = hss ? M.vcHss : M.vc
-  const vcIdeal = vcBase * OP.vc
+  const vcIdeal = vcBase * OP.vc * factorVelocidad(e)
   const nIdeal = (1000 * vcIdeal) / (Math.PI * Dref)
   const n = Math.max(20, Math.min(nIdeal, rpmMax))
   const topeRpm = nIdeal > rpmMax
@@ -223,6 +223,7 @@ export const calcTorno = (e: Entrada): Resultado => {
   }
 
   // ---------- tiempo ----------
+  tMin *= factorTiempo(e)
   if (tMin > 0) {
     const b4 = bloque(R, "Tiempo")
     b4.filas.push({ etiqueta: "Tiempo de corte", valor: minutos(tMin), nota: "sólo el filo cortando: no incluye cargar la pieza, cambiar herramienta ni medir", destacado: true })

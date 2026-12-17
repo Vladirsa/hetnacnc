@@ -80,3 +80,19 @@ export function contarEsquinas(puntos: { x: number; y: number }[], cerrado = tru
   // Un contorno sin esquinas (un círculo) igual arranca y frena una vez
   return Math.max(1, esquinas)
 }
+
+
+/**
+ * Cuántas veces más tarda un recorrido real que "metros ÷ avance" por frenar y volver a acelerar en las
+ * esquinas. Mismo cálculo que `factorFrenado` de la app (Cotizador, lib/simulador2/recetas.dart): un tramo típico
+ * de 150 mm entre esquinas, que arranca y termina a 8 mm/s. Avance en mm/min, aceleración en mm/s².
+ */
+export function factorFrenado(avanceMMin: number, aceleracion: number, tramoMm = 150, esquinaMMs = 8): number {
+  const v = avanceMMin / 60
+  if (!(v > 0) || !(aceleracion > 0) || !(tramoMm > 0)) return 1
+  const ve = Math.min(Math.max(0, esquinaMMs), v)
+  if (ve >= v) return 1
+  const d = (v * v - ve * ve) / (2 * aceleracion)
+  const t = tramoMm >= 2 * d ? tramoMm / v + (v - ve) ** 2 / (aceleracion * v) : (2 * (Math.sqrt(ve * ve + aceleracion * tramoMm) - ve)) / aceleracion
+  return t / (tramoMm / v)
+}
