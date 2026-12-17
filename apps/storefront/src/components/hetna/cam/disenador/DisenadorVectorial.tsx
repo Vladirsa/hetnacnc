@@ -19,6 +19,9 @@ import { useCampoProyecto } from "@/components/hetna/cam/proyecto-cam"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
+import dynamic from "next/dynamic"
+import { PanelRelieve, imagenGrises, levantar, useRelieveVivo } from "./ModeladoRelieve"
+import { llaveRelieve } from "@/lib/relieve/pasos"
 import { mandarPaqueteACotizador, materialRouterMDF, slugArchivo } from "@/lib/generador/aCotizador"
 import { mandarACam2D } from "@/lib/generador/aLaboratorio"
 import { FUENTES, cargarFuente } from "@/lib/generador/fuentes"
@@ -118,6 +121,8 @@ const red = (x: number, d = 2) => {
 
 // ---------------------------------------------------------------------
 
+const Vista3D = dynamic(() => import("@/components/hetna/cam/relieve/Relieve4Vistas"), { ssr: false })
+
 export function DisenadorVectorial() {
   const activaRef = useRef(true)
   activaRef.current = useHerramientaActiva()
@@ -132,6 +137,10 @@ export function DisenadorVectorial() {
   const futuro = useRef<Documento[]>([])
   const [, setVersionHist] = useState(0)
   const [sel, setSel] = useState<string[]>([])
+  // Modelado del relieve dentro del dibujo: qué se ve (2D, los dos o 3D), el paso abierto y las alturas en grises
+  const [verModo, setVerModo] = useState<"2d" | "ambos" | "3d">("2d")
+  const [pasoSel, setPasoSel] = useState<string | null>(null)
+  const [verAlturas, setVerAlturas] = useState(true)
   const [herr, setHerr] = useState<Herramienta>("seleccionar")
   const [vista, setVista] = useState<Vista>({ z: 1.4, tx: 60, ty: 600 })
   const [capaActiva, setCapaActiva] = useState("corte")
@@ -322,6 +331,7 @@ export function DisenadorVectorial() {
     if (!el || typeof ResizeObserver === "undefined") return
     const ro = new ResizeObserver(() => {
       const r = el.getBoundingClientRect()
+      if (r.width < 2 || r.height < 2) return // lienzo oculto (vista sólo 3D): se conserva el último tamaño
       tam.current = { w: r.width, h: r.height }
       setTamVersion((v) => v + 1)
     })
@@ -783,7 +793,13 @@ export function DisenadorVectorial() {
     }
     if (herr === "seleccionar") {
       const f = formaEn(aMundo(e.clientX, e.clientY))
-      if (f) {
+      if (f && f.cerrada) {
+        // forma cerrada: se levanta en relieve y se abre su paso (los nodos siguen con su herramienta)
+        setSel([f.id])
+        levantar(cambiar, llaveRelieve(f))
+        setPasoSel(llaveRelieve(f))
+        setVerModo((m) => (m === "2d" ? "ambos" : m))
+      } else if (f) {
         setSel([f.id])
         setHerr("nodos")
       }
@@ -1337,6 +1353,12 @@ export function DisenadorVectorial() {
   const formaNodos = herr === "nodos" && sel.length === 1 ? doc.formas.find((f) => f.id === sel[0]) : null
   const largoSel = formasSel.reduce((s, f) => s + largo(f), 0)
 
+  // ---------------- relieve en vivo ----------------
+  const hayRelieve = !!doc.relieve?.pasos.length
+  const { malla, fina } = useRelieveVivo(doc, hayRelieve)
+  const grises = useMemo(() => (verAlturas && verModo !== "3d" ? imagenGrises(malla) : null), [malla, verAlturas, verModo])
+  const llavesElegidas = useMemo(() => [...new Set(doc.formas.filter((f) => f.cerrada && sel.includes(f.id)).map(llaveRelieve))], [doc.formas, sel])
+
   // ---------------- interfaz ----------------
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0D1015] text-white lg:h-[calc(100dvh-3.5rem)] lg:flex-row">
@@ -1397,6 +1419,17 @@ export function DisenadorVectorial() {
               <T>{m.nombre}</T>
             </Casilla>
           ))}
+          {hayRelieve && (
+            <>
+              <span className="mx-1 h-5 w-px bg-white/10" />
+              {([["2d", "2D"], ["ambos", "2D + 3D"], ["3d", "3D"]] as const).map(([m, n]) => (
+                <button key={m} type="button" aria-pressed={verModo === m} onClick={() => setVerModo(m)} className={`h-7 rounded-[6px] px-2 text-[12px] font-bold ${verModo === m ? "bg-[#F07A1A] text-white" : "text-[#C9D2E0] hover:bg-white/10"}`}>
+                  {n}
+                </button>
+              ))}
+              <Casilla activo={verAlturas} cambiar={setVerAlturas}><T>Alturas en grises</T></Casilla>
+            </>
+          )}
           <span className="ml-auto font-mono text-[12px] text-[#8A97AB]">
             X {enU(cursor[0])} · Y {enU(cursor[1])} {sufijo}
             {medida && (
@@ -1407,7 +1440,8 @@ export function DisenadorVectorial() {
           </span>
         </div>
 
-        <div className="relative min-h-0 flex-1">
+        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <div className={`relative min-h-0 min-w-0 flex-1 ${hayRelieve && verModo === "3d" ? "hidden" : ""}`}>
           <svg
             ref={svgRef}
             className="absolute inset-0 h-full w-full touch-none select-none"
@@ -1424,6 +1458,7 @@ export function DisenadorVectorial() {
             {/* hoja de material */}
             <g transform={matriz}>
               <rect x={0} y={0} width={doc.hoja.ancho} height={doc.hoja.alto} fill="#C9A26B" fillOpacity={0.08} stroke="#C9A26B" strokeOpacity={0.6} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              {grises && <image href={grises} x={0} y={0} width={doc.hoja.ancho} height={doc.hoja.alto} preserveAspectRatio="none" opacity={0.85} style={{ pointerEvents: "none" }} />}
               {visibles.map((f) => {
                 const c = capasPorId[f.capa]
                 const elegida = sel.includes(f.id)
@@ -1524,6 +1559,12 @@ export function DisenadorVectorial() {
           )}
           <AyudaHerramienta herr={herr} puntos={puntos.length} />
         </div>
+        {hayRelieve && verModo !== "2d" && (
+          <div className="relative min-h-[300px] min-w-0 flex-1 border-t border-[#1F2937] lg:border-l lg:border-t-0">
+            <div className="absolute inset-0"><Vista3D malla={malla} espesor={doc.hoja.espesor} cuatro={false} /></div>
+          </div>
+        )}
+        </div>
         {/* línea de comandos */}
         <form
           onSubmit={(e) => {
@@ -1553,6 +1594,7 @@ export function DisenadorVectorial() {
 
       {/* Panel */}
       <aside className="flex w-full flex-col gap-4 border-t border-[#1F2937] bg-[#111722] p-3 lg:w-[310px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-t-0">
+        <PanelRelieve doc={doc} cambiar={cambiar} pasoSel={pasoSel} setPasoSel={setPasoSel} llavesElegidas={llavesElegidas} malla={malla} fina={fina} />
         <Bloque titulo="Diseño">
           <input value={doc.nombre} onChange={(e) => cambiar((d) => ({ ...d, nombre: e.target.value.slice(0, 80) }), false)} className="campo" aria-label={t("Nombre del diseño")} />
           <div className="grid grid-cols-3 gap-1.5">
