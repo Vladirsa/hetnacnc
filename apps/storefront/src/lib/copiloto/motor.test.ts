@@ -3,6 +3,7 @@ import { calcCO2 } from "../calculadora/laser-co2"
 import { calcFibraCorte } from "../calculadora/laser-fibra"
 import { calcPlasma } from "../calculadora/plasma"
 import { calcRouter } from "../calculadora/router"
+import { calcTorno } from "../calculadora/torno"
 import { CALCULADORAS, ejecutar } from "./motor"
 
 // La app y la web deben dar el mismo número: las dos salen del motor de lib/calculadora.
@@ -39,5 +40,26 @@ describe("Un solo motor: la app da lo mismo que la Calculadora CNC de la web", (
   test("sigue pidiendo lo que falta (para el asistente de IA)", () => {
     expect(ejecutar("plasma", { material: "acero_dulce" }).faltan.length).toBeGreaterThan(0)
     expect(ejecutar("router_parametros", { material: "mdf", diametro: 6 }).faltan.some((x) => x.includes("filos"))).toBe(true)
+  })
+  test("el torno de la app da el mismo número que el de la web", () => {
+    const entrada = { maquina: "taller", material: "acero_dulce", herramienta: "carburo", operacion: "cilindrado", diametro: 30, diametro_final: 24, longitud: 80 }
+    const web = calcTorno(entrada)
+    const app = ejecutar("torno", entrada)
+    expect(app.filas.length).toBeGreaterThan(0)
+    expect(app.datos.rpm).toBe(web.datos.rpm)
+    expect(app.datos.tiempo_min).toBe(web.datos.tiempo_min)
+  })
+  test("el torno de la app pide lo que falta", () => {
+    const R = ejecutar("torno", { material: "aluminio", operacion: "cilindrado" })
+    expect(R.filas.length).toBe(0)
+    expect(R.faltan.length).toBeGreaterThan(0)
+  })
+  test("el formulario del torno para la app no trae campos de texto ni opciones vacías", () => {
+    const t = CALCULADORAS.find((c) => c.id === "torno")!
+    expect(t.maquina).toBe("torno")
+    for (const c of t.campos) {
+      expect(["numero", "opcion"]).toContain(c.tipo)
+      if (c.tipo === "opcion") expect((c.opciones || []).length).toBeGreaterThan(0)
+    }
   })
 })
