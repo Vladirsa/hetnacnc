@@ -180,6 +180,7 @@
 .zona-estudio[data-tema="claro"] .text-white\/90 { color: rgb(27 27 24 / 0.90); }
 
 /* estados (al pasar el mouse, al enfocar): después de la base para que no se pierdan */
+.zona-estudio[data-tema="claro"] .disabled\:hover\:border-\[\#1F2937\]:disabled:hover { border-color: #C9C4B8; }
 .zona-estudio[data-tema="claro"] .focus-visible\:bg-\[\#FF6A1A\]\/60:focus-visible { background-color: rgb(255 106 26 / 0.6); }
 .zona-estudio[data-tema="claro"] .focus-within\:border-\[\#C2560A\]:focus-within { border-color: #C2560A; }
 .zona-estudio[data-tema="claro"] .focus-within\:ring-\[\#C2560A\]:focus-within { --tw-ring-color: #C2560A; }
