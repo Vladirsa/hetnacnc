@@ -16,7 +16,7 @@ export function RielCam() {
   return (
     <nav
       aria-label="Herramientas del CAM"
-      className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-[112px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-white/10 bg-[#0A0C10] p-2 lg:flex"
+      className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-[112px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-white/10 bg-[#0A0C10]/95 p-2 lg:flex"
     >
       {grupos.map((g) => (
         <div key={g} className="flex flex-col gap-1">
@@ -30,7 +30,7 @@ export function RielCam() {
                 aria-current={activa ? "page" : undefined}
                 title={p.nombre}
                 className={`flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-[10px] px-1 py-2 text-center transition ${
-                  activa ? "bg-[#F07A1A] text-white shadow-[0_0_14px_rgba(240,122,26,0.35)]" : "text-white/65 hover:bg-white/[0.07] hover:text-white"
+                  activa ? "bg-[#F07A1A] text-white shadow-[0_0_14px_rgba(240,122,26,0.35)]" : "text-white/65 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <IconoCam id={p.icono} />
