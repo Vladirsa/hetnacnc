@@ -79,6 +79,7 @@ const FIJAS: [string, Frecuencia, number][] = [
   ["/cam/disenar", "weekly", 0.6],
   ["/cam/muebles", "weekly", 0.8],
   ["/cam/relieve", "weekly", 0.6],
+  ["/cam/accesorios", "weekly", 0.7],
   ["/cam/subir", "weekly", 0.6],
   ["/cam/lab", "weekly", 0.6],
   ["/cam/torno", "weekly", 0.6],

@@ -147,28 +147,6 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     meta: "Sube la foto o el plano de un mueble y la IA lo convierte en piezas con caja y espiga a tu medida, listas para cortar en router CNC.",
   },
   {
-    slug: "costillas-desde-imagen",
-    nombre: "Costillas desde imagen",
-    texto: "Pared paramétrica o banca de tablas paralelas que siguen tu imagen, vista armada en 3D.",
-    icono: "mueble",
-    acceso: "gratis",
-    titulo: "Pared paramétrica y banca de costillas desde una imagen para CNC",
-    descripcion:
-      "Sube una imagen (una ola, una montaña, un logotipo o una foto con profundidad por IA) y sale una pared paramétrica, cabecera o banca hecha de costillas: cada tabla sigue la imagen. Ranuras a media madera o varillas roscadas, alivio para fresa, piezas numeradas y acomodadas en hojas, vista 3D y DXF para router CNC o láser.",
-    meta: "Sube una imagen y descarga gratis una pared paramétrica o banca de costillas en DXF, con ranuras, piezas numeradas y acomodo en hojas para router CNC.",
-  },
-  {
-    slug: "molduras-tallados",
-    nombre: "Molduras y tallados",
-    texto: "Perfiles de moldura y paneles tallados en 3D, listos para el Laboratorio CAM.",
-    icono: "mueble",
-    acceso: "gratis",
-    titulo: "Molduras y tallados 3D para router CNC gratis",
-    descripcion:
-      "Diseña molduras con perfil de fresa (media caña, bocel, gola, romana, clásica) y paneles con marco moldurado y centro tallado (rosetón, estrella, rombos o tu imagen). Vista 3D, STL para desbaste y acabado, DXF para tallar en V y envío directo al Laboratorio CAM.",
-    meta: "Diseña molduras con perfil de fresa y paneles tallados (rosetón, estrella, rombos) y descarga gratis el STL para tu router CNC.",
-  },
-  {
     slug: "muebles-ensamble",
     nombre: "Muebles de ensamble sin tornillos",
     texto: "Exhibidores, libreros y muebles de caja y espiga del catálogo, a tu medida y vistos armados en 3D.",
@@ -767,8 +745,6 @@ export const PESTANA_DE_MODO: Record<string, string> = {
   // Muebles
   "muebles-ensamble": "despiece-muebles",
   "muebles-desde-imagen": "despiece-muebles",
-  "molduras-tallados": "despiece-muebles",
-  "costillas-desde-imagen": "despiece-muebles",
   // Juegos y mecanismos
   engranes: "rompecabezas",
   // Llaveros y placas (3D)
@@ -819,9 +795,8 @@ export const moduloDe = (slug: string) => {
 
 // Herramientas (o pestañas) que abren con variantes a la vista (SelectorModos).
 // La barra les aparta la tercera fila desde el primer pintado para que no
-// brinque al cargar. Muebles desde imagen abre con una pantalla de inicio sin
-// variantes: sólo cuentan molduras y costillas.
+// brinque al cargar.
 export const ABRE_CON_VARIANTES = new Set([
   "adornos-apellido", "letreros-fiesta", "vectorizador", "letreros", "rompecabezas",
-  "convertidor", "celosias", "relojes", "llaveros", "molduras-tallados", "costillas-desde-imagen",
+  "convertidor", "celosias", "relojes", "llaveros",
 ])

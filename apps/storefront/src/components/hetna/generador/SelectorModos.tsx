@@ -20,16 +20,19 @@ export function SelectorModos<T extends string>({
   modos,
   modo,
   cambiar,
+  ruta,
 }: {
   titulo: string
   modos: Modo<T>[]
   modo: T
   cambiar: (m: T) => void
+  // dirección que se muestra al elegir un modo (sin el idioma); por defecto la del Estudio: /disenar/<slug>
+  ruta?: (m: Modo<T>) => string
 }) {
   const { locale } = useParams<{ locale: string }>()
   const elegir = (m: Modo<T>) => {
     cambiar(m.id)
-    if (typeof window !== "undefined" && locale) window.history.replaceState(null, "", `/${locale}/disenar/${m.slug}`)
+    if (typeof window !== "undefined" && locale) window.history.replaceState(null, "", `/${locale}${ruta ? ruta(m) : `/disenar/${m.slug}`}`)
   }
   const [fila, setFila] = useState<HTMLElement | null>(null)
   useEffect(() => setFila(document.getElementById("fila-modos")), [])

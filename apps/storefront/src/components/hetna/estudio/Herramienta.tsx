@@ -54,7 +54,7 @@ const GeneradorPartir3D = dynamic(() => import("@/components/hetna/generador/Gen
 const GeneradorMoldes = dynamic(() => import("@/components/hetna/generador/GeneradorMoldes").then((m) => m.GeneradorMoldes))
 const GeneradorMuebles = dynamic(() => import("@/components/hetna/generador/GeneradorMuebles").then((m) => m.GeneradorMuebles))
 // desde imagen, ensamble sin tornillos y despiece de gabinetes: Muebles
-const MODO_MUEBLES: Record<string, "imagen" | "cocina" | "molduras" | "costillas"> = { "muebles-desde-imagen": "imagen", "molduras-tallados": "molduras", "costillas-desde-imagen": "costillas", "muebles-ensamble": "imagen", "despiece-muebles": "cocina" }
+const MODO_MUEBLES: Record<string, "imagen" | "cocina"> = { "muebles-desde-imagen": "imagen", "muebles-ensamble": "imagen", "despiece-muebles": "cocina" }
 // Patrones de corte (desde imagen, celosía, Voronoi, radial, bisagra): una sola herramienta con modos
 const GeneradorPatronesCorte = dynamic(() => import("@/components/hetna/generador/GeneradorPatronesCorte").then((m) => m.GeneradorPatronesCorte))
 const MODO_PATRON: Record<string, "imagen" | "celosia" | "voronoi" | "radial" | "bisagra"> = { "celosia-desde-imagen": "imagen", celosias: "celosia", "patron-voronoi": "voronoi", "patrones-radiales": "radial", "bisagra-viva": "bisagra" }
