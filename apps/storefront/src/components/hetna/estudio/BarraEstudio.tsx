@@ -25,7 +25,9 @@ export function BarraEstudio() {
   const ruta = usePathname() || ""
   // el catálogo de cajas (/disenar/cajas y /disenar/cajas/<Id>) cuenta como "Cajas"
   // y el organizador de cajón, que ahora es un tipo de caja
-  const herramienta = String(params?.herramienta || "")
+  // Las que tienen carpeta propia (/disenar/modelos-3d y /disenar/modelos-3d/<modelo>)
+  // no traen el parámetro: se lee de la ruta (si no, Modelos 3D abría el 2D Studio).
+  const herramienta = String(params?.herramienta || ruta.match(/\/disenar\/([^/?#]+)/)?.[1] || "")
   const actual = /\/disenar\/cajas(\/|$)/.test(ruta) ? "caja-con-juntas" : pestanaDe(herramienta)
   const estudio: Estudio = estudioDe(actual)
   const modulo = moduloDe(actual)
