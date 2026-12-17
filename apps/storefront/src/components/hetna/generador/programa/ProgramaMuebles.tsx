@@ -41,6 +41,7 @@ const FRENTES: { id: Frente; nombre: string }[] = [
 ]
 const VISTAS: [VistaEstandar, string][] = [["iso", "3D"], ["frente", "Frente"], ["arriba", "Planta"]]
 const HOJA_M2 = (1220 * 2440) / 1e6
+const acotarPanel = (n: number) => Math.round(Math.max(200, Math.min(560, n)))
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`
 const BTN = "grid h-10 w-10 place-items-center rounded-[8px] text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-35 disabled:hover:bg-transparent"
 const CAMPO = "w-full rounded-[8px] border border-[#2A3546] bg-[#0B0F15] px-2 py-1.5 text-[13px] text-white outline-none focus:border-[#FF6A1A]"
@@ -143,6 +144,46 @@ export function ProgramaMuebles() {
   const [rayosX, setRayosX] = useState(false)
   const [paso, setPaso] = useState<1 | 2>(1)
   const [arrastrando, setArrastrando] = useState(false)
+  // paneles de los lados: se ensanchan arrastrando su orilla y se esconden (se recuerda en el navegador)
+  const [paneles, setPaneles] = useState({ izq: 260, der: 290, verIzq: true, verDer: true })
+  useEffect(() => {
+    try {
+      const g = JSON.parse(localStorage.getItem("hetna-programa-paneles") || "null")
+      if (g && typeof g.izq === "number" && typeof g.der === "number") setPaneles({ izq: acotarPanel(g.izq), der: acotarPanel(g.der), verIzq: g.verIzq !== false, verDer: g.verDer !== false })
+    } catch {
+      // dañado: se queda lo de inicio
+    }
+  }, [])
+  useEffect(() => {
+    try {
+      localStorage.setItem("hetna-programa-paneles", JSON.stringify(paneles))
+    } catch {
+      // sin espacio
+    }
+  }, [paneles])
+  const estirar = (lado: "izq" | "der") => (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    const x0 = e.clientX, a0 = paneles[lado]
+    const el = e.currentTarget
+    el.setPointerCapture(e.pointerId)
+    const mueve = (ev: PointerEvent) => setPaneles((p) => ({ ...p, [lado]: acotarPanel(a0 + (lado === "izq" ? ev.clientX - x0 : x0 - ev.clientX)) }))
+    const suelta = () => {
+      el.removeEventListener("pointermove", mueve)
+      el.removeEventListener("pointerup", suelta)
+      el.removeEventListener("pointercancel", suelta)
+    }
+    el.addEventListener("pointermove", mueve)
+    el.addEventListener("pointerup", suelta)
+    el.addEventListener("pointercancel", suelta)
+  }
+  // con el teclado: flechas sobre la orilla (accesible)
+  const estirarTecla = (lado: "izq" | "der") => (e: React.KeyboardEvent) => {
+    const d = e.key === "ArrowLeft" ? -20 : e.key === "ArrowRight" ? 20 : 0
+    if (!d) return
+    e.preventDefault()
+    e.stopPropagation()
+    setPaneles((p) => ({ ...p, [lado]: acotarPanel(p[lado] + (lado === "izq" ? d : -d)) }))
+  }
 
   // ---- escena, piezas y precio ----
   const escena = useMemo(() => armarEscena(items, { ...ESCENA_INICIO, cubierta, alturaAltos }), [items, cubierta, alturaAltos])
@@ -369,7 +410,11 @@ export function ProgramaMuebles() {
       )}
       {paso === 1 && (
       <>
-      <div className="flex min-h-0 flex-1 flex-col overflow-auto lg:grid lg:grid-cols-[52px_260px_minmax(0,1fr)_290px] lg:overflow-hidden">
+      <div
+        className="flex min-h-0 flex-1 flex-col overflow-auto lg:grid lg:[grid-template-columns:var(--cols)] lg:overflow-hidden"
+        /* un panel escondido sale de la cuadrícula: su columna también se quita */
+        style={{ "--cols": ["52px", paneles.verIzq && `${paneles.izq}px`, "minmax(0,1fr)", paneles.verDer && `${paneles.der}px`].filter(Boolean).join(" ") } as React.CSSProperties}
+      >
         {/* herramientas */}
         <div className="order-2 flex shrink-0 gap-1 overflow-x-auto border-[#1F2937] bg-[#0B0F15] p-1.5 lg:order-none lg:flex-col lg:overflow-visible lg:border-r" role="toolbar" aria-label="Herramientas">
           <button type="button" className={BTN} onClick={deshacer} disabled={!pasado.length} title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button>
@@ -385,7 +430,21 @@ export function ProgramaMuebles() {
         </div>
 
         {/* biblioteca */}
-        <aside className="order-3 flex shrink-0 flex-col border-[#1F2937] bg-[#0F141C] lg:order-none lg:min-h-0 lg:shrink lg:border-r" aria-label="Biblioteca">
+        <aside className={`relative order-3 flex shrink-0 flex-col border-[#1F2937] bg-[#0F141C] lg:order-none lg:min-h-0 lg:shrink lg:border-r ${paneles.verIzq ? "" : "lg:hidden"}`} aria-label="Biblioteca">
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Ancho de la biblioteca (arrastra o usa las flechas)"
+            aria-valuenow={paneles.izq}
+            aria-valuemin={200}
+            aria-valuemax={560}
+            tabIndex={0}
+            onPointerDown={estirar("izq")}
+            onKeyDown={estirarTecla("izq")}
+            onDoubleClick={() => setPaneles((p) => ({ ...p, izq: 260 }))}
+            className="absolute -right-1 top-0 z-[3] hidden h-full w-2 cursor-col-resize touch-none hover:bg-[#FF6A1A]/40 focus-visible:bg-[#FF6A1A]/60 focus-visible:outline-none lg:block"
+            title="Arrastra para ensanchar (doble clic: ancho normal)"
+          />
           <div className="flex gap-1 border-b border-[#1F2937] p-2">
             {TABS.map((t) => (
               <button key={t.id} type="button" onClick={() => { setTab(t.id); setBuscar("") }} className={`flex-1 rounded-[8px] px-2 py-1.5 text-[13px] font-semibold ${tab === t.id && !buscar ? "bg-[#1C2431] text-white" : "text-[#8A97AB] hover:text-white"}`}>
@@ -401,7 +460,7 @@ export function ProgramaMuebles() {
             {modelos.map(([g, lista]) => (
               <section key={g} className="mb-3">
                 <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">{NOMBRE_GRUPO[g]}</h3>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-1.5">
                   {lista.map((x) => (
                     <button
                       key={x.id}
@@ -422,7 +481,7 @@ export function ProgramaMuebles() {
             ))}
             <section className="mb-3">
               <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">Espacios</h3>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-1.5">
                 <button type="button" onClick={() => agregar(HUECO)} className="rounded-[10px] border border-dashed border-[#2A3546] p-2 text-[11px] font-semibold text-[#C9D2E0] hover:border-[#FF6A1A]" title="Hueco para el refri, la estufa o la lavadora">
                   Espacio libre (piso)
                 </button>
@@ -430,7 +489,7 @@ export function ProgramaMuebles() {
             </section>
             <section>
               <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">Plantillas</h3>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-1.5">
                 <button type="button" onClick={() => { cambiar(() => escenaInicio(), null); setAjustar((n) => n + 1) }} className="rounded-[10px] border border-[#1F2937] bg-[#121923] p-2 text-[11px] font-semibold text-white hover:border-[#FF6A1A]">Cocina en línea</button>
                 <button type="button" onClick={() => cambiar(() => [], null)} className="rounded-[10px] border border-[#1F2937] bg-[#121923] p-2 text-[11px] font-semibold text-white hover:border-[#FF6A1A]">Empezar vacío</button>
               </div>
@@ -456,6 +515,14 @@ export function ProgramaMuebles() {
             }
           }}
         >
+          <div className="absolute bottom-2 right-2 z-[2] hidden gap-1 rounded-[10px] bg-[#0B0F15]/90 p-1 lg:flex">
+            <button type="button" onClick={() => setPaneles((p) => ({ ...p, verIzq: !p.verIzq }))} aria-pressed={!paneles.verIzq} className="rounded-[7px] px-2 py-1 text-[12px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431]" title="Esconder o mostrar la biblioteca">
+              {paneles.verIzq ? "◧ Ocultar biblioteca" : "◧ Biblioteca"}
+            </button>
+            <button type="button" onClick={() => setPaneles((p) => ({ ...p, verDer: !p.verDer }))} aria-pressed={!paneles.verDer} className="rounded-[7px] px-2 py-1 text-[12px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431]" title="Esconder o mostrar las propiedades">
+              {paneles.verDer ? "Ocultar propiedades ◨" : "Propiedades ◨"}
+            </button>
+          </div>
           <div className="absolute left-2 top-2 z-[2] flex gap-1 rounded-[10px] bg-[#0B0F15]/90 p-1" role="tablist" aria-label="Vista">
             {VISTAS.map(([v, t]) => (
               <button key={v} type="button" role="tab" aria-selected={vista.cual === v} onClick={() => setVista((x) => ({ cual: v, n: x.n + 1 }))} className={`rounded-[7px] px-2.5 py-1 text-[12px] font-semibold ${vista.cual === v ? "bg-[#1C2431] text-white" : "text-[#8A97AB] hover:text-white"}`}>
@@ -494,7 +561,22 @@ export function ProgramaMuebles() {
         </div>
 
         {/* propiedades */}
-        <aside className="order-4 shrink-0 lg:min-h-0 lg:overflow-y-auto border-[#1F2937] bg-[#0F141C] p-3 lg:order-none lg:border-l" aria-label="Propiedades">
+        <aside className={`relative order-4 shrink-0 border-[#1F2937] bg-[#0F141C] lg:order-none lg:min-h-0 lg:border-l ${paneles.verDer ? "" : "lg:hidden"}`} aria-label="Propiedades">
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Ancho de propiedades (arrastra o usa las flechas)"
+            aria-valuenow={paneles.der}
+            aria-valuemin={200}
+            aria-valuemax={560}
+            tabIndex={0}
+            onPointerDown={estirar("der")}
+            onKeyDown={estirarTecla("der")}
+            onDoubleClick={() => setPaneles((p) => ({ ...p, der: 290 }))}
+            className="absolute -left-1 top-0 z-[3] hidden h-full w-2 cursor-col-resize touch-none hover:bg-[#FF6A1A]/40 focus-visible:bg-[#FF6A1A]/60 focus-visible:outline-none lg:block"
+            title="Arrastra para ensanchar (doble clic: ancho normal)"
+          />
+          <div className="p-3 lg:h-full lg:overflow-y-auto">
           {sel && selModelo ? (
             <section className="mb-5 space-y-3">
               <div>
@@ -581,6 +663,7 @@ export function ProgramaMuebles() {
               ))}
             </section>
           )}
+          </div>
         </aside>
       </div>
 

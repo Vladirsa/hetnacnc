@@ -178,6 +178,7 @@
 .zona-estudio[data-tema="claro"] .text-white\/90 { color: rgb(27 27 24 / 0.90); }
 
 /* estados (al pasar el mouse, al enfocar): después de la base para que no se pierdan */
+.zona-estudio[data-tema="claro"] .focus-visible\:bg-\[\#FF6A1A\]\/60:focus-visible { background-color: rgb(255 106 26 / 0.6); }
 .zona-estudio[data-tema="claro"] .focus-within\:border-\[\#C2560A\]:focus-within { border-color: #C2560A; }
 .zona-estudio[data-tema="claro"] .focus-within\:ring-\[\#C2560A\]:focus-within { --tw-ring-color: #C2560A; }
 .zona-estudio[data-tema="claro"] .focus\:border-\[\#0EA5E9\]:focus { border-color: #0EA5E9; }
@@ -219,6 +220,7 @@
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#F3F2EE\]:hover { background-color: #F3F2EE; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#F6D9BF\]:hover { background-color: #F6D9BF; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#FDECEC\]:hover { background-color: #FDECEC; }
+.zona-estudio[data-tema="claro"] .hover\:bg-\[\#FF6A1A\]\/40:hover { background-color: rgb(255 106 26 / 0.4); }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#FF8A3D\]:hover { background-color: #FF8A3D; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#FF8B2E\]:hover { background-color: #FF8B2E; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#FFF4EC\]:hover { background-color: #FFF4EC; }
