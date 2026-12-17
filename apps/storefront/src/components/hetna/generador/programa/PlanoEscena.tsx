@@ -10,7 +10,7 @@ import { opcionesModelo } from "@/lib/generador/bibliotecaCocina"
 import {
   DERECHA_PLANTA,
   ESCENA_INICIO,
-  HUECO,
+  esHueco,
   NOMBRE_PARED,
   filaDe,
   largoPared,
@@ -206,7 +206,7 @@ export default function PlanoEscena({ modo, escena, items, cuarto, selId, paredF
           const l = escena.lugar[it.id]
           const elegido = it.id === selId
           const alto = l.fila === "pared"
-          const hueco = it.modelo === HUECO
+          const hueco = esHueco(it.modelo)
           const cx = l.huella.reduce((t, p) => t + p[0], 0) / 4, cy = l.huella.reduce((t, p) => t + p[1], 0) / 4
           return (
             <g key={it.id} transform={desliz(it.id, l.pared)} onPointerDown={empezar(it)} style={{ cursor: "grab" }} role="button" tabIndex={0} aria-label={`${modeloDe(it.modelo)?.nombre}, ${it.ancho} mm`} aria-pressed={it.id === selId} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), alElegir(it.id))}>
@@ -276,7 +276,7 @@ export default function PlanoEscena({ modo, escena, items, cuarto, selId, paredF
     const alturas = new Set<number>([0])
     const cub = escena.cubiertas.filter((c) => c.pared === p)
     for (const c of cub) alturas.add(c.z1)
-    if (!cub.length) for (const { it } of pisos) if (it.modelo !== HUECO) alturas.add(escena.lugar[it.id].z1)
+    if (!cub.length) for (const { it } of pisos) if (!esHueco(it.modelo)) alturas.add(escena.lugar[it.id].z1)
     for (const { it } of altos) alturas.add(escena.lugar[it.id].z0), alturas.add(escena.lugar[it.id].z1)
     const zs = [...alturas].sort((a, b) => a - b)
     return (
@@ -319,12 +319,12 @@ export default function PlanoEscena({ modo, escena, items, cuarto, selId, paredF
           const desl = arr?.id === it.id ? arr.ds * sentidoS(p) : 0
           return (
             <g key={it.id} transform={desl ? `translate(${desl} 0)` : undefined} onPointerDown={empezar(it)} style={{ cursor: "grab" }} role="button" tabIndex={0} aria-label={`${modeloDe(it.modelo)?.nombre}, ${it.ancho} mm`} aria-pressed={it.id === selId} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), alElegir(it.id))}>
-              <rect x={x[0]} y={Y(l.z1)} width={x[1] - x[0]} height={l.z1 - l.z0} fill={elegido ? "rgba(255,106,26,0.25)" : it.modelo === HUECO ? "rgba(0,0,0,0.02)" : "#FFFFFF"} stroke={elegido ? NARANJA : TINTA} strokeWidth={elegido ? 2.5 : 1.2} strokeDasharray={it.modelo === HUECO ? "6 4" : undefined} vectorEffect="non-scaling-stroke">
+              <rect x={x[0]} y={Y(l.z1)} width={x[1] - x[0]} height={l.z1 - l.z0} fill={elegido ? "rgba(255,106,26,0.25)" : esHueco(it.modelo) ? "rgba(0,0,0,0.02)" : "#FFFFFF"} stroke={elegido ? NARANJA : TINTA} strokeWidth={elegido ? 2.5 : 1.2} strokeDasharray={esHueco(it.modelo) ? "6 4" : undefined} vectorEffect="non-scaling-stroke">
                 <title>{`${modeloDe(it.modelo)?.nombre}: ${it.ancho} × ${it.alto} mm`}</title>
               </rect>
               <Frente it={it} x0={x[0]} x1={x[1]} z0={l.z0} z1={l.z1} />
               <text x={(x[0] + x[1]) / 2} y={Y((l.z0 + l.z1) / 2)} fontSize={fs * 0.75} textAnchor="middle" dominantBaseline="middle" fill={elegido ? NARANJA : SUAVE} pointerEvents="none">
-                {it.modelo === HUECO ? "libre" : `${cm(it.alto)} alto`}
+                {esHueco(it.modelo) ? "libre" : `${cm(it.alto)} alto`}
               </text>
               {arr?.id === it.id && arr.movio && (
                 <text x={(x[0] + x[1]) / 2} y={Y(l.z1 + 120)} fontSize={fs * 0.9} textAnchor="middle" fill={NARANJA} fontWeight={800} pointerEvents="none">
@@ -357,7 +357,7 @@ export default function PlanoEscena({ modo, escena, items, cuarto, selId, paredF
 // líneas de puertas, cajones y repisas en el frente
 function Frente({ it, x0, x1, z0, z1 }: { it: ItemEscena; x0: number; x1: number; z0: number; z1: number }) {
   const m = modeloDe(it.modelo)
-  if (!m || it.modelo === HUECO) return null
+  if (!m || esHueco(it.modelo)) return null
   const op = opcionesModelo(m, it, ESCENA_INICIO.grosor)
   const f = it.frente || op.frente
   const Y = (z: number) => -z

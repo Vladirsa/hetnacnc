@@ -4,7 +4,7 @@
 //
 // Ejes: X ancho, Y fondo (0 = frente), Z alto (0 = piso). Medidas en mm.
 
-import type { TableroC } from "./componentes"
+import { DIAM_TUBO, type TableroC } from "./componentes"
 
 export type TipoGabinete = "bajo" | "alto" | "columna"
 export type Techo = "completo" | "travesanos" | "sin"
@@ -26,6 +26,7 @@ export type OpcionesGabinete = {
   cajones: number
   gFrente: number // grosor de puertas y frentes
   repisasMovibles?: boolean // sobre pines (sistema 32) en vez de fijas
+  colgador?: boolean // closet: maletero arriba y tubo para colgar la ropa debajo (las repisas van bajo el tubo)
   // esquinero: de qué lado queda el panel ciego (donde llega el otro tramo) y cuánto mide
   ciegoLado?: "izq" | "der"
   ciego?: number
@@ -84,11 +85,29 @@ export function gabinete(o0: OpcionesGabinete): { tableros: TableroC[]; avisos: 
   // repisas fijas repartidas en el hueco
   const zInt0 = zPiso + e, zInt1 = o.techo === "sin" ? H : zTecho
   const fondoRepisa = Math.max(100, (o.fondoTipo === "ranura" ? yFondo0 : F) - 5)
+  // closet: maletero (repisa fija) a 35 cm del techo y tubo de colgar 6 cm abajo; lo que queda
+  // para colgar es del tubo al piso, y las repisas que se pidan van debajo de la ropa
+  let zTopeRepisas = zInt1
+  if (o.colgador && o.frente !== "cajones" && o.frente !== "cajon-puertas") {
+    const zMal = zInt1 - 350
+    if (zMal - zInt0 < 700) avisos.push("El mueble es muy bajo para colgar ropa: dale al menos 1200 mm de alto.")
+    else {
+      t.push({ nombre: "Maletero", plano: "horizontal", rol: "estructura", x0: xi0, x1: xi1, y0: 0, y1: fondoRepisa, z0: zMal, z1: zMal + e })
+      const yT = Math.min(300, fondoRepisa / 2), zT = zMal - 60
+      t.push({ nombre: "Tubo de colgar", plano: "lateral", rol: "tubo", x0: xi0 + 2, x1: xi1 - 2, y0: yT - DIAM_TUBO / 2, y1: yT + DIAM_TUBO / 2, z0: zT - DIAM_TUBO / 2, z1: zT + DIAM_TUBO / 2 })
+      // la ropa larga necesita ~1000 mm bajo el tubo; las repisas se quedan abajo de eso
+      zTopeRepisas = Math.max(zInt0 + 100, zT - 1000)
+      if (o.repisas && zTopeRepisas - zInt0 < 250) {
+        avisos.push("Bajo la ropa colgada no caben repisas: no se ponen (haz el mueble más alto si las quieres).")
+        o.repisas = 0
+      }
+    }
+  }
   // cajón arriba y puertas abajo: un separador fijo bajo el cajón
   const altoCajonArriba = 150
   const zSep = zInt1 - altoCajonArriba - e
   if (o.frente === "cajon-puertas") t.push({ nombre: "Separador del cajón", plano: "horizontal", rol: "estructura", x0: xi0, x1: xi1, y0: 0, y1: Math.max(100, (o.fondoTipo === "ranura" ? F - RANURA.desde - RANURA.ancho : F) - 5), z0: zSep, z1: zSep + e })
-  const zRep1 = o.frente === "cajon-puertas" ? zSep : zInt1
+  const zRep1 = o.frente === "cajon-puertas" ? zSep : zTopeRepisas
   if (o.frente !== "cajones")
     for (let i = 1; i <= o.repisas; i++) {
       const z = zInt0 + ((zRep1 - zInt0) * i) / (o.repisas + 1) - e / 2

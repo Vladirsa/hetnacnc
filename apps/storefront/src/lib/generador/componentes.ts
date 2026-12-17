@@ -10,6 +10,7 @@
 //    con tornillo y van sobre correderas.
 //  - fondo: tapa trasera delgada (3 a 6 mm) clavada o atornillada por detrás.
 //  - cubierta: tapa de arriba sobrepuesta, fijada con escuadras por abajo.
+//  - tubo: tubo de closet para colgar (de catálogo: no es pieza de corte).
 // Cada tablero puede tener su material (y grosor); la estructura usa el
 // material del mueble. Patas y jaladeras son de catálogo: se compran, se ven en
 // el 3D y salen en la lista de compra.
@@ -18,7 +19,7 @@ import { aMueble, esquinasExteriores, type P } from "./ensamble"
 import { type DefSoporte, SOPORTE_BASE } from "./herrajes"
 import { type Barreno, type MuebleTableros, type OpcionesTableros, type PiezaTablero, type Tablero, muebleDeTableros } from "./tableros"
 
-export type Rol = "estructura" | "puerta" | "frente" | "cajon" | "fondo" | "cubierta" | "repisa"
+export type Rol = "estructura" | "puerta" | "frente" | "cajon" | "fondo" | "cubierta" | "repisa" | "tubo"
 export type Bisagra = "izq" | "der" | "arriba"
 export type TableroC = Tablero & { rol?: Rol; material?: string; bisagra?: Bisagra; jaladera?: number; enRanura?: boolean }
 
@@ -43,7 +44,11 @@ export const PREDETERMINADO: Record<Exclude<Rol, "estructura">, { material?: str
   fondo: { material: "hdf", grosor: 3 },
   cubierta: { material: "encino", grosor: 25 },
   repisa: {},
+  tubo: {},
 }
+// tubo de closet de 1 in (25 mm): gabinete lo pone como tablero con rol "tubo" y aquí sale como compra
+export const DIAM_TUBO = 25
+
 export const ROLES: { id: Rol; nombre: string }[] = [
   { id: "estructura", nombre: "Estructura" },
   { id: "puerta", nombre: "Puerta" },
@@ -52,6 +57,7 @@ export const ROLES: { id: Rol; nombre: string }[] = [
   { id: "fondo", nombre: "Fondo" },
   { id: "cubierta", nombre: "Cubierta" },
   { id: "repisa", nombre: "Repisa movible" },
+  { id: "tubo", nombre: "Tubo de colgar (se compra)" },
 ]
 
 // tirador: cómo se abren puertas y cajones; disenoFrente: rebajes que la router hace en puertas (y frentes)
@@ -76,7 +82,10 @@ export type Ranura = { u0: number; v0: number; u1: number; v1: number; prof: num
 // cantoLados: orillas con canto (u0 = la del u menor, etc.)
 export type PiezaMueble = PiezaTablero & { rol: Rol; material: string; ranuras: Ranura[]; cantoLados?: ("u0" | "u1" | "v0" | "v1")[] }
 // accesorios para el 3D (en mm del mueble)
-export type Accesorio = { tipo: "pata"; x: number; y: number; z0: number; z1: number; d: number } | { tipo: "jaladera"; a: [number, number, number]; b: [number, number, number]; sale: [number, number, number] }
+export type Accesorio =
+  | { tipo: "pata"; x: number; y: number; z0: number; z1: number; d: number }
+  | { tipo: "jaladera"; a: [number, number, number]; b: [number, number, number]; sale: [number, number, number] }
+  | { tipo: "tubo"; a: [number, number, number]; b: [number, number, number]; d: number }
 export type MuebleCompleto = Omit<MuebleTableros, "piezas" | "tablerosFinales"> & { piezas: PiezaMueble[]; tablerosFinales: TableroC[]; accesorios: Accesorio[]; cantoMetros: number }
 
 type Eje = 0 | 1 | 2
@@ -156,7 +165,15 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
   const vidrios: string[] = []
   const correderas: number[] = []
 
+  const tubos: number[] = []
   extras.forEach((t, j) => {
+    // tubo de closet: se compra; sólo se ve en el 3D y sale en la lista de compra
+    if (t.rol === "tubo") {
+      const yc = r1((t.y0 + t.y1) / 2), zc = r1((t.z0 + t.z1) / 2)
+      accesorios.push({ tipo: "tubo", a: [t.x0, yc, zc], b: [t.x1, yc, zc], d: DIAM_TUBO })
+      tubos.push(Math.round(t.x1 - t.x0))
+      return
+    }
     const k = ejeDelgado(t)
     const U = EJE_U[k], V = EJE_V[k]
     const lo = [t.x0, t.y0, t.z0], hi = [t.x1, t.y1, t.z1]
@@ -358,6 +375,8 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
     for (const x of columnas) for (const y of [y0 + dentro, y1 - dentro]) accesorios.push({ tipo: "pata", x, y, z0: z0 - patas, z1: z0, d: 32 })
     compras.push({ nombre: `Pata niveladora de ${patas} mm`, cantidad: columnas.length * 2, nota: "Se atornilla bajo el piso del mueble." })
   }
+  if (tubos.length)
+    compras.push({ nombre: "Tubo de closet de 1 in con 2 soportes", cantidad: tubos.length, nota: `Largos: ${[...new Set(tubos)].join(", ")} mm; se corta a la medida.` })
   if (bisagras) compras.push({ nombre: "Bisagra de cazoleta 35 mm (sobrepuesta)", cantidad: bisagras, nota: "Con su base y tornillos." })
   if (golaMm) compras.push({ nombre: "Perfil Gola de aluminio (de sobreponer)", cantidad: Math.ceil((golaMm / 1000) * 1.1), nota: "Metros, con 10 % extra; se corta a la medida de cada frente." })
   if (pushes) compras.push({ nombre: "Pulsador push para puerta", cantidad: pushes, nota: "Uno por puerta; en cajones usa corredera push." })
