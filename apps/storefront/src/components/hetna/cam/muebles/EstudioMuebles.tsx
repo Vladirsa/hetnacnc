@@ -18,7 +18,7 @@ import dynamic from "next/dynamic"
 import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import { cobrarSinTrabarse } from "@/lib/muebles/cobro-seguro"
 import Link from "next/link"
-import { useParams } from "next/navigation"
+import { useParams, useSearchParams } from "next/navigation"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
@@ -77,11 +77,13 @@ export function EstudioMuebles() {
   const [pos, setPos] = useState(0)
   const [espacio, setEspacio] = useState<Espacio>("diseno")
   // Guiado (plantillas y parámetros) o Avanzado (el editor pieza por pieza con el diseño de aquí)
-  const [modo, setModo] = useState<"guiado" | "avanzado">("guiado")
+  const [modo, setModo] = useState<"guiado" | "avanzado" | "foto">("guiado")
   const [vueltaAvanzado, setVueltaAvanzado] = useState(0)
+  // ?modo=avanzado o ?modo=foto; el programa del CAM deja la herramienta abierta, así que se escucha cada cambio de la liga
+  const modoLiga = useSearchParams()?.get("modo")
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("modo") === "avanzado") setModo("avanzado")
-  }, [])
+    if (modoLiga === "avanzado" || modoLiga === "foto") setModo(modoLiga)
+  }, [modoLiga])
   const [categoria, setCategoria] = useState<Categoria>(() => plantillaDe(estado.plantilla).categoria)
   const [busca, setBusca] = useState("")
   const [pedido, setPedido] = useState("")
@@ -315,7 +317,7 @@ export function EstudioMuebles() {
       {/* barra del estudio */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-white/[0.08] px-4 py-2.5">
         <div role="tablist" aria-label={t("Modo")} className="flex rounded-[10px] bg-white/[0.05] p-1">
-          {(["guiado", "avanzado"] as const).map((x) => (
+          {(["guiado", "avanzado", "foto"] as const).map((x) => (
             <button
               key={x}
               type="button"
@@ -327,7 +329,7 @@ export function EstudioMuebles() {
               }}
               className={`rounded-[7px] px-3 py-1.5 text-[12px] font-semibold transition ${modo === x ? "bg-[#F07A1A] text-[#0B0E13]" : "text-white/55 hover:text-white"}`}
             >
-              <T>{x === "guiado" ? "Guiado" : "Avanzado"}</T>
+              <T>{x === "guiado" ? "Guiado" : x === "avanzado" ? "Avanzado" : "Desde una foto"}</T>
             </button>
           ))}
         </div>
@@ -369,7 +371,12 @@ export function EstudioMuebles() {
         )}
       </div>
 
-      {modo === "avanzado" ? (
+      {modo === "foto" ? (
+        // Foto, plano o catálogo de caja y espiga (antes vivía en el 2D Studio, /disenar/muebles-desde-imagen)
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <GeneradorTableros key="foto" enfoque="imagen" />
+        </div>
+      ) : modo === "avanzado" ? (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <GeneradorTableros
             key={vueltaAvanzado}
