@@ -144,7 +144,9 @@ function tableroNuevo(ts: Tablero[], g: number): Tablero {
 // Diseño que llega del estudio de muebles (/cam/muebles, modo Avanzado) para editarlo pieza por pieza
 export type DisenoInicial = { nombre: string; tableros: TableroC[]; grosor: number; union: TipoUnion; material: string; tirador: Tirador; disenoFrente: DisenoFrente; varios?: boolean }
 
-export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vistaInicial }: { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d" }) {
+// sinBiblioteca: lo abre el Estudio de Muebles con su cocina ya armada; la biblioteca de
+// aquí la cambiaría por un solo gabinete, así que no se muestra (se diseña en el estudio).
+export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vistaInicial, sinBiblioteca = false }: { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d"; sinBiblioteca?: boolean }) {
   const inicioCocina = enfoque === "cocina" ? gabinete(opcionesModelo(MODELOS_COCINA[1], MODELOS_COCINA[1].medidas, 18)).tableros : null
   const { locale } = useParams<{ locale: string }>()
   const [nombre, setNombre] = useState(inicial?.nombre || (enfoque === "cocina" ? MODELOS_COCINA[1].nombre : EJEMPLO.nombre))
@@ -737,7 +739,8 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
     return true
   }
   // borrador en el navegador: se guarda solo y se recupera al volver (p. ej. después de pagar créditos)
-  const claveBorrador = `hetna-borrador-${enfoque}`
+  // el Estudio de Muebles guarda aparte: su cocina no debe pisar el borrador de esta página
+  const claveBorrador = `hetna-borrador-${sinBiblioteca ? "programa" : enfoque}`
   const guardarBorrador = () => {
     if (esEjemplo) return
     try {
@@ -747,6 +750,8 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
     }
   }
   useEffect(() => {
+    // con un diseño dado (el del Estudio de Muebles) manda ése, no un borrador viejo
+    if (inicial) return
     try {
       const b = JSON.parse(localStorage.getItem(claveBorrador) || "null") as { t: number; datos: Record<string, unknown> } | null
       if (b && Date.now() - b.t < 14 * 24 * 3600 * 1000 && aplicarDatos(b.datos)) setLectura({ texto: "Recuperamos el diseño en el que estabas trabajando.", tipo: "ok" })
@@ -861,7 +866,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
         </>
       )}
 
-      {enfoque === "cocina" && (
+      {enfoque === "cocina" && !sinBiblioteca && (
         <>
       <Seccion titulo="Biblioteca de cocina y muebles">
         <div className="flex flex-wrap gap-1" role="group" aria-label="Filtrar biblioteca">
@@ -1912,7 +1917,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
   }
   const modeloDeLiga = useRef(false)
   useEffect(() => {
-    if (enfoque !== "cocina" || modeloDeLiga.current) return
+    if (enfoque !== "cocina" || sinBiblioteca || modeloDeLiga.current) return
     modeloDeLiga.current = true
     const id = new URLSearchParams(window.location.search).get("modelo")
     const m = MODELOS_COCINA.find((x) => x.id === id)
