@@ -47,5 +47,5 @@ export function GeneradorMuebles({ modoInicial = "imagen" }: { modoInicial?: Mod
   const [modo, setModo] = useState<ModoMuebles>(modoInicial)
   const cabecera = <SelectorModos titulo="Muebles" modos={MODOS} modo={modo} cambiar={setModo} />
   // key: cada enfoque arranca con su propio mueble de inicio
-  return <GeneradorTableros key={modo} cabecera={cabecera} enfoque={modo === "cocina" ? "cocina" : "imagen"} vistaInicial={modo === "cocina" ? "2d" : undefined} />
+  return <GeneradorTableros key={modo} cabecera={cabecera} enfoque={modo === "cocina" ? "cocina" : "imagen"} vistaInicial={modo === "cocina" ? "2d" : undefined} ligaEstudio />
 }
