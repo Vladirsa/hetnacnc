@@ -33,6 +33,9 @@ export type OpcionesEscena = {
   gCubierta: number
 }
 
+// alto de referencia de los altos (los más chicos se alinean arriba con éste)
+const ALTO_ALTOS = 720
+
 export const ESCENA_INICIO: OpcionesEscena = { grosor: 16, alturaAltos: 1450, cubierta: true, gCubierta: 28 }
 
 // espacio vacío (para el refri, la estufa o una ventana): no lleva tableros
@@ -79,10 +82,32 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
   // bajos de cocina seguidos (para la cubierta): [x0, x1, alto, fondo]
   const bajos: { x0: number; x1: number; alto: number; fondo: number; corrido: boolean }[] = []
   let n = 0
+  // tramos del piso ocupados por muebles que suben más que el piso de los altos
+  // (primero se acomoda el piso, para que un alto vea también las columnas que van después en la lista)
+  const altas: [number, number][] = []
+  let xp = 0
+  for (const it of items) {
+    const md = modeloDe(it.modelo)
+    if (!md || filaDe(it) !== "piso") continue
+    const ancho = Math.max(150, Math.min(1200, it.ancho || md.medidas.ancho))
+    if (it.modelo !== HUECO && it.alto > o.alturaAltos) altas.push([xp, xp + ancho])
+    xp += ancho
+  }
+  const saltarColumnas = (xa: number, ancho: number) => {
+    let x1 = xa
+    for (let k = 0; k < 20; k++) {
+      const c = altas.find(([a, b]) => x1 < b - 0.5 && x1 + ancho > a + 0.5)
+      if (!c) break
+      x1 = c[1]
+    }
+    return x1
+  }
   for (const it of items) {
     const m = modeloDe(it.modelo)
     if (!m) continue
     const fila = filaDe(it)
+    // un alto no se cuelga donde hay una columna (alacena, ropero…) que sube hasta su altura
+    if (fila === "pared") x.pared = saltarColumnas(x.pared, Math.max(150, Math.min(1200, it.ancho || m.medidas.ancho)))
     const x0 = x[fila]
     const ancho = Math.max(150, Math.min(1200, it.ancho || m.medidas.ancho))
     if (it.modelo === HUECO) {
@@ -100,7 +125,8 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
     const pre = `M${n}`
     prefijo[it.id] = `${pre} `
     for (const a of g.avisos) avisos.push(`${pre} ${m.nombre}: ${a}`)
-    const dx = x0, dy = W - op.fondo, dz = fila === "pared" ? o.alturaAltos : 0
+    // los altos chicos (abatible, sobre el refri) se alinean arriba con los de 720
+    const dx = x0, dy = W - op.fondo, dz = fila === "pared" ? o.alturaAltos + Math.max(0, ALTO_ALTOS - op.alto) : 0
     const lo: [number, number, number] = [Infinity, Infinity, Infinity], hi: [number, number, number] = [-Infinity, -Infinity, -Infinity]
     for (const b of g.tableros) {
       const t = { ...b, nombre: `${pre} ${m.nombre}: ${b.nombre}`, x0: r1(b.x0 + dx), x1: r1(b.x1 + dx), y0: r1(b.y0 + dy), y1: r1(b.y1 + dy), z0: r1(b.z0 + dz), z1: r1(b.z1 + dz) }
@@ -110,7 +136,9 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
     }
     cajas[it.id] = { lo, hi }
     x[fila] += op.ancho
-    if (fila === "piso") bajos.push({ x0, x1: x0 + op.ancho, alto: op.alto, fondo: op.fondo, corrido: m.grupo === "Bajos" })
+    if (fila === "piso") {
+      bajos.push({ x0, x1: x0 + op.ancho, alto: op.alto, fondo: op.fondo, corrido: m.grupo === "Bajos" })
+    }
   }
 
   // cubierta corrida sobre bajos de cocina seguidos y de la misma altura

@@ -13,7 +13,7 @@ import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useState } from "react"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
-import { MODELOS_COCINA, type ModeloCocina } from "@/lib/generador/bibliotecaCocina"
+import { MODELOS_COCINA, opcionesModelo, type ModeloCocina } from "@/lib/generador/bibliotecaCocina"
 import { DISENOS_FRENTE, MATERIALES, TIRADORES, materialDe, muebleCompleto, type DisenoFrente, type Tirador } from "@/lib/generador/componentes"
 import { armarEscena, escenaInicio, filaDe, HUECO, itemDeNombre, itemNuevo, idNuevo, modeloDe, ESCENA_INICIO, type ItemEscena } from "@/lib/generador/escenaMuebles"
 import type { Frente } from "@/lib/generador/gabinete"
@@ -216,6 +216,11 @@ export function ProgramaMuebles() {
 
   const sel = items.find((it) => it.id === selId) || null
   const selModelo = sel ? modeloDe(sel.modelo) : null
+  // lo que de verdad se arma (la receta del modelo con lo de inicio de su tipo y lo que cambió el cliente)
+  const efectivo = sel && selModelo ? (() => {
+    const op = opcionesModelo(selModelo, sel, ESCENA_INICIO.grosor)
+    return { frente: sel.frente || op.frente, repisas: sel.repisas ?? op.repisas, cajones: sel.cajones ?? op.cajones }
+  })() : null
   const editar = (cambio: Partial<ItemEscena>) => sel && cambiar((xs) => xs.map((it) => (it.id === sel.id ? { ...it, ...cambio } : it)))
   const agregar = (modelo: string) => {
     const it = itemNuevo(modelo)
@@ -269,6 +274,7 @@ export function ProgramaMuebles() {
       const t = e.target as HTMLElement | null
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return
       const ctrl = e.ctrlKey || e.metaKey
+      if (!ctrl && t?.closest("button,a,[role=tab]")) return
       if (ctrl && e.key.toLowerCase() === "z") {
         e.preventDefault()
         if (e.shiftKey) rehacer()
@@ -300,7 +306,14 @@ export function ProgramaMuebles() {
     return (q ? ["Bajos", "Altos", "Columnas", "Casa"] : grupos).map((g) => [g, lista.filter((x) => x.grupo === g)] as const).filter(([, l]) => l.length)
   }, [tab, buscar])
 
-  const inicial: DisenoInicial = { nombre, tableros: escena.tableros, grosor: ESCENA_INICIO.grosor, union: "confirmat", material, tirador, disenoFrente, varios: true }
+  const claveDiseno = JSON.stringify([items, material, tirador, disenoFrente, cubierta, alturaAltos])
+  const [clavePaso2, setClavePaso2] = useState("")
+  const [inicialPaso2, setInicialPaso2] = useState<DisenoInicial | null>(null)
+  useEffect(() => {
+    if (paso !== 2 || clavePaso2 === claveDiseno) return
+    setInicialPaso2({ nombre, tableros: escena.tableros, grosor: ESCENA_INICIO.grosor, union: "confirmat", material, tirador, disenoFrente, varios: true })
+    setClavePaso2(claveDiseno)
+  }, [paso, claveDiseno, clavePaso2, nombre, escena, material, tirador, disenoFrente])
   const nMuebles = items.filter((x) => x.modelo !== HUECO).length
 
   // ---- barra de arriba ----
@@ -312,7 +325,7 @@ export function ProgramaMuebles() {
       </LocalizedClientLink>
       <nav className="flex items-center gap-1" aria-label="Pasos">
         {([[1, "1 · Diseñar", "Diseñar"], [2, "2 · Piezas y fabricar", "Piezas"]] as const).map(([n, t, corto]) => (
-          <button key={n} type="button" onClick={() => setPaso(n)} aria-current={paso === n ? "step" : undefined} className={`whitespace-nowrap rounded-[8px] px-2.5 py-1.5 text-[13px] font-semibold sm:px-3 ${paso === n ? "bg-[#FF6A1A] text-black" : "text-[#C9D2E0] hover:bg-[#1C2431]"}`}>
+          <button key={n} type="button" onClick={() => setPaso(n)} disabled={n === 2 && !nMuebles} aria-current={paso === n ? "step" : undefined} className={`whitespace-nowrap rounded-[8px] px-2.5 py-1.5 text-[13px] font-semibold sm:px-3 ${paso === n ? "bg-[#FF6A1A] text-black" : "text-[#C9D2E0] hover:bg-[#1C2431]"} disabled:opacity-40`}>
             <span className="sm:hidden">{corto}</span>
             <span className="hidden sm:inline">{t}</span>
           </button>
@@ -335,33 +348,30 @@ export function ProgramaMuebles() {
     </header>
   )
 
-  if (paso === 2)
-    return (
-      <div className="flex h-[100dvh] flex-col">
-        {barra}
-        <div className="min-h-0 flex-1 overflow-auto">
+  return (
+    <div className="flex h-[100dvh] flex-col overflow-hidden">
+      {barra}
+      {inicialPaso2 && (
+        <div className={paso === 2 ? "min-h-0 flex-1 overflow-auto" : "hidden"}>
           <GeneradorTableros
-            key={JSON.stringify([items, material, tirador, disenoFrente, cubierta, alturaAltos])}
+            key={clavePaso2}
             enfoque="cocina"
             sinBiblioteca
-            inicial={inicial}
+            inicial={inicialPaso2!}
             cabecera={
               <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#C9D2E0]">
                 <button type="button" onClick={() => setPaso(1)} className="rounded-[8px] bg-[#1C2431] px-3 py-1.5 font-semibold hover:bg-[#243045]">← Volver a diseñar</button>
-                <span>{nombre}: {nMuebles} muebles, {m.piezas.length} piezas. Aquí ves cada pieza, el acomodo en hojas y las descargas.</span>
+                <span>{nombre}: {nMuebles} muebles, {m.piezas.length} piezas. Aquí ves cada pieza, el acomodo en hojas y las descargas. Si cambias el diseño, lo que ajustes aquí se rehace.</span>
               </div>
             }
           />
         </div>
-      </div>
-    )
-
-  return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden lg:overflow-hidden">
-      {barra}
+      )}
+      {paso === 1 && (
+      <>
       <div className="flex min-h-0 flex-1 flex-col overflow-auto lg:grid lg:grid-cols-[52px_260px_minmax(0,1fr)_290px] lg:overflow-hidden">
         {/* herramientas */}
-        <div className="order-2 flex shrink-0 gap-1 border-[#1F2937] bg-[#0B0F15] p-1.5 lg:order-none lg:flex-col lg:border-r" role="toolbar" aria-label="Herramientas">
+        <div className="order-2 flex shrink-0 gap-1 overflow-x-auto border-[#1F2937] bg-[#0B0F15] p-1.5 lg:order-none lg:flex-col lg:overflow-visible lg:border-r" role="toolbar" aria-label="Herramientas">
           <button type="button" className={BTN} onClick={deshacer} disabled={!pasado.length} title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button>
           <button type="button" className={BTN} onClick={rehacer} disabled={!futuro.length} title="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷</button>
           <span className="mx-1 my-1 border-[#1F2937] lg:mx-0 lg:border-t" />
@@ -501,8 +511,8 @@ export function ProgramaMuebles() {
                   <div>
                     <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">Frente</span>
                     <div className="flex flex-wrap gap-1.5">
-                      {FRENTES.map((f) => {
-                        const actual = sel.frente || (selModelo.receta.frente as Frente) || "puertas"
+                      {(selModelo.receta.frente === "esquinero" ? [{ id: "esquinero" as Frente, nombre: "Esquinero" }, ...FRENTES] : FRENTES).map((f) => {
+                        const actual = efectivo!.frente
                         return (
                           <Chip key={f.id} activo={actual === f.id} onClick={() => editar({ frente: f.id })}>
                             {f.nombre}
@@ -512,11 +522,10 @@ export function ProgramaMuebles() {
                     </div>
                   </div>
                   {(() => {
-                    const frente = sel.frente || selModelo.receta.frente
-                    return frente === "cajones" ? (
-                      <Contador etiqueta="Cajones" valor={sel.cajones ?? selModelo.receta.cajones ?? 3} min={1} max={8} cambiar={(n) => editar({ cajones: n })} />
+                    return efectivo!.frente === "cajones" ? (
+                      <Contador etiqueta="Cajones" valor={efectivo!.cajones} min={1} max={8} cambiar={(n) => editar({ cajones: n })} />
                     ) : (
-                      <Contador etiqueta="Repisas" valor={sel.repisas ?? selModelo.receta.repisas ?? 1} min={0} max={8} cambiar={(n) => editar({ repisas: n })} />
+                      <Contador etiqueta="Repisas" valor={efectivo!.repisas} min={0} max={8} cambiar={(n) => editar({ repisas: n })} />
                     )
                   })()}
                 </>
@@ -567,8 +576,8 @@ export function ProgramaMuebles() {
           </section>
           {(escena.avisos.length > 0 || m.errores.length > 0) && (
             <section className="mt-4 space-y-1.5 border-t border-[#1F2937] pt-3" aria-label="Avisos">
-              {[...m.errores, ...escena.avisos].map((a) => (
-                <p key={a} className="rounded-[8px] bg-[#2A1A0E] px-2 py-1.5 text-[12px] leading-snug text-[#FFCF9E]">{a}</p>
+              {[...m.errores, ...escena.avisos].map((a, i) => (
+                <p key={i} className="rounded-[8px] bg-[#2A1A0E] px-2 py-1.5 text-[12px] leading-snug text-[#FFCF9E]">{a}</p>
               ))}
             </section>
           )}
@@ -585,6 +594,8 @@ export function ProgramaMuebles() {
         {precio.aparte.length > 0 && <span>Aparte: {precio.aparte.join(", ")}</span>}
         <span className="ml-auto">{LEYENDA_REFERENCIA}</span>
       </footer>
+      </>
+      )}
     </div>
   )
 }

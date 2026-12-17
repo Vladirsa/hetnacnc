@@ -739,7 +739,8 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
     return true
   }
   // borrador en el navegador: se guarda solo y se recupera al volver (p. ej. después de pagar créditos)
-  const claveBorrador = `hetna-borrador-${enfoque}`
+  // el Estudio de Muebles guarda aparte: su cocina no debe pisar el borrador de esta página
+  const claveBorrador = `hetna-borrador-${sinBiblioteca ? "programa" : enfoque}`
   const guardarBorrador = () => {
     if (esEjemplo) return
     try {
@@ -749,6 +750,8 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
     }
   }
   useEffect(() => {
+    // con un diseño dado (el del Estudio de Muebles) manda ése, no un borrador viejo
+    if (inicial) return
     try {
       const b = JSON.parse(localStorage.getItem(claveBorrador) || "null") as { t: number; datos: Record<string, unknown> } | null
       if (b && Date.now() - b.t < 14 * 24 * 3600 * 1000 && aplicarDatos(b.datos)) setLectura({ texto: "Recuperamos el diseño en el que estabas trabajando.", tipo: "ok" })
