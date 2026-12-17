@@ -40,6 +40,7 @@ import {
 import { PLAZOS, type Plazo } from "@/lib/cotizador/rapido"
 import { enviarSolicitudTaller } from "@/lib/cotizar/solicitud-taller"
 import { subirArchivo } from "@/lib/subir-archivo"
+import { contarPaso } from "@/lib/cotizador/contar-paso"
 import { leerFotoSolicitud, type LecturaFoto } from "@/lib/cotizar/acciones"
 import { reducir } from "@/components/hetna/taller/LeerFotoIA"
 import { permiteRastreo } from "@/lib/hetna/consentimiento"
@@ -171,6 +172,10 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
   const lista = useMemo(() => preguntas(r), [r])
   const actual = lista[Math.min(paso, lista.length - 1)]
   const total = lista.length
+  // Embudo: a qué pregunta llega la gente (una vez por sesión y página de entrada)
+  useEffect(() => {
+    if (actual) contarPaso(actual, servicio)
+  }, [actual, servicio])
   const ir = (n: number) => {
     setPaso(Math.max(0, Math.min(n, total - 1)))
     // En el celular, la siguiente pregunta empieza arriba
@@ -242,16 +247,19 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
       })
       if (res.ok) {
         if (permiteRastreo()) trackSolicitudFabricacion(res.folio || "", proceso.servicio || servicio)
+        contarPaso("enviada", servicio)
         setFolio(res.folio || "")
         setEnvio("ok")
         try {
           sessionStorage.removeItem(CLAVE)
         } catch {}
       } else {
+        contarPaso("error_envio", servicio)
         setEnvio("error")
         setMensaje(res.mensaje)
       }
     } catch (err) {
+      contarPaso("error_envio", servicio)
       setEnvio("error")
       setMensaje((err as Error)?.message || "No se pudo enviar. Intenta de nuevo.")
     }
@@ -614,6 +622,7 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
       const { leerArchivoCad } = await import("@/lib/cotizador/archivo-cad")
       const g = await leerArchivoCad(f)
       if (g && g.largo > 0 && g.ancho > 0) {
+        contarPaso("archivo", servicio)
         setGeo(g)
         // Desde el primer paso se salta la pregunta del tamaño; más adelante no se
         // quita un paso de la lista (movería al cliente de pregunta)
@@ -640,6 +649,7 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
     if (f.size > MAX_MB_ARCHIVO * 1024 * 1024) return setMensaje(`La foto pasa de ${MAX_MB_ARCHIVO} MB.`)
     setMensaje("")
     setFoto(f)
+    contarPaso("foto", servicio)
     void leerFoto(f)
   }
 
@@ -653,7 +663,10 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
     try {
       const { base64, medio } = await reducir(f)
       const lr = await leerFotoSolicitud({ imagen: base64, medio, texto: r.idea })
-      if (lr.ok && vuelta === vueltaFoto.current) setLectura(lr.lectura)
+      if (lr.ok && vuelta === vueltaFoto.current) {
+        setLectura(lr.lectura)
+        if (lr.lectura.es_pieza) contarPaso("foto_ia", servicio)
+      }
     } catch {
       // Sin lectura: la foto va igual al taller.
     } finally {
@@ -672,5 +685,6 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
     const texto = `${t("De mi foto")}: ${partes.join(". ")}.`
     setR((x) => ({ ...x, idea: (x.idea.trim() ? `${x.idea.trim()}\n${texto}` : texto).slice(0, 1500) }))
     setLecturaUsada(true)
+    contarPaso("foto_ia_usada", servicio)
   }
 }

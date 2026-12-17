@@ -86,8 +86,11 @@ type FilaHerramienta = {
   herramienta: string; nombre: string; vista: number; diseno: number; precio: number
   descarga: number; cotizar: number; fabricar: number; correo: number; solicitudes: number
 }
+type PasoAsistente = { paso: string; nombre: string; n: number }
+type Asistente = { total: Embudo; pasos: PasoAsistente[]; por_origen: { origen: string; abrieron: number; datos: number; enviadas: number }[] }
 type DatosCompra = {
   dias: number
+  asistente?: Asistente | null
   herramientas: { total: Embudo; por_herramienta: FilaHerramienta[] } | null
   tienda: Embudo | null
 }
@@ -121,11 +124,75 @@ function Barras({ e, nota }: { e: Embudo; nota?: string }) {
   )
 }
 
+const PREGUNTAS = new Set(["que", "forma", "lugar", "material", "grosor", "tamano", "cantidad", "idea", "datos", "enviada"])
+
+/** Cotizador de /cotizar: a qué pregunta llega la gente y cuántos mandan la solicitud. */
+export function EmbudoAsistente({ a }: { a: Asistente }) {
+  const celda: CSSProperties = { padding: "5px 6px", textAlign: "right" }
+  const abrieron = a.pasos.find((p) => p.paso === "que")?.n || 0
+  const preguntas = a.pasos.filter((p) => PREGUNTAS.has(p.paso) && (p.n > 0 || p.paso === "enviada"))
+  const extras = a.pasos.filter((p) => !PREGUNTAS.has(p.paso))
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: 14, alignItems: "start" }}>
+      <div style={caja}>
+        <p style={h2}>Cotizador (personas)</p>
+        <Barras e={a.total}
+          nota="Se cuenta una vez por persona, paso y página de entrada en cada visita. «Abrieron» = vieron la primera pregunta. Lo que pasa después de mandar la solicitud está en Licitaciones, abajo." />
+      </div>
+      <div style={caja}>
+        <p style={h2}>Paso por paso</p>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+          <tbody>
+            {preguntas.map((p) => (
+              <tr key={p.paso} style={{ borderTop: `1px solid ${C.borde}` }}>
+                <td style={{ ...celda, textAlign: "left" }}>{p.nombre}</td>
+                <td style={{ ...celda, fontWeight: 700 }}>{p.n}</td>
+                <td style={{ ...celda, ...tenue }}>{p.paso === "que" ? "" : pct(p.n, abrieron)}</td>
+              </tr>
+            ))}
+            {extras.map((p) => (
+              <tr key={p.paso} style={{ borderTop: `1px solid ${C.borde}`, color: C.tenue }}>
+                <td style={{ ...celda, textAlign: "left" }}>{p.nombre}</td>
+                <td style={celda}>{p.n}</td>
+                <td style={celda} />
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p style={{ ...tenue, margin: "8px 0 0" }}>Forma, lugar, material, grosor y tamaño sólo salen según lo que elige la persona; el % es sobre quienes abrieron.</p>
+      </div>
+      {a.por_origen.length > 0 && (
+        <div style={{ ...caja, overflowX: "auto", gridColumn: "1 / -1" }}>
+          <p style={h2}>Por página de entrada</p>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+            <thead>
+              <tr style={{ color: C.tenue }}>
+                <th style={{ ...celda, textAlign: "left" }}>Página</th><th style={celda}>Abren</th><th style={celda}>Llegan a datos</th><th style={celda}>Mandan</th>
+              </tr>
+            </thead>
+            <tbody>
+              {a.por_origen.map((o) => (
+                <tr key={o.origen} style={{ borderTop: `1px solid ${C.borde}` }}>
+                  <td style={{ ...celda, textAlign: "left", fontWeight: 600 }}>{o.origen === "general" ? "/cotizar (general)" : o.origen}</td>
+                  <td style={celda}>{o.abrieron}</td>
+                  <td style={celda}>{o.datos}</td>
+                  <td style={{ ...celda, fontWeight: 700, color: o.enviadas ? C.verde : C.texto }}>{o.enviadas} <span style={tenue}>{pct(o.enviadas, o.abrieron)}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function EmbudoCompra({ d }: { d: DatosCompra }) {
   const filas = d.herramientas?.por_herramienta || []
   const celda: CSSProperties = { padding: "5px 6px", textAlign: "right" }
   return (
     <>
+      {d.asistente ? <EmbudoAsistente a={d.asistente} /> : <p style={tenue}>No se pudo leer el embudo del cotizador.</p>}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: 14 }}>
         <div style={caja}>
           <p style={h2}>Herramientas del Estudio (personas)</p>
