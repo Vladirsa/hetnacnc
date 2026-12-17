@@ -206,8 +206,8 @@ export default async function HerramientaDiseno({ params, searchParams }: Props)
       </>
     )
   }
-  // Despiece de muebles (melamina/cocina) se queda en el Estudio 2D: antes mandaba a
-  // CAM Studio · Muebles (otra barra, abría en 3D). Ahí sigue el editor 3D completo.
+  // Muebles y cocinas (despiece, desde foto, ensamble) y molduras/costillas ya no viven aquí:
+  // están en el Laboratorio CAM (/cam/muebles y /cam/accesorios) y sus ligas viejas redirigen (next.config).
   if (!SLUGS.has(herramienta)) notFound()
   const h = buscarHerramientaDiseno(herramienta)
   // qué hace, 3 pasos y ejemplos (sólo las que ya tienen guía)
