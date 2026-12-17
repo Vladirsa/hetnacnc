@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 
 import { PESTANAS } from "./herramientas-cam"
+import { IconoCam } from "./IconoCam"
 
 export function RielCam() {
   const ruta = usePathname() || ""
@@ -15,7 +16,7 @@ export function RielCam() {
   return (
     <nav
       aria-label="Herramientas del CAM"
-      className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-[104px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-white/10 bg-[#0A0C10] p-2 lg:flex"
+      className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-[112px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-white/10 bg-[#0A0C10] p-2 lg:flex"
     >
       {grupos.map((g) => (
         <div key={g} className="flex flex-col gap-1">
@@ -28,11 +29,11 @@ export function RielCam() {
                 href={p.href}
                 aria-current={activa ? "page" : undefined}
                 title={p.nombre}
-                className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-[10px] px-1 py-1.5 text-center transition ${
+                className={`flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-[10px] px-1 py-2 text-center transition ${
                   activa ? "bg-[#F07A1A] text-white shadow-[0_0_14px_rgba(240,122,26,0.35)]" : "text-white/65 hover:bg-white/[0.07] hover:text-white"
                 }`}
               >
-                <span aria-hidden="true" className="text-[17px] leading-none">{p.icono}</span>
+                <IconoCam id={p.icono} />
                 <span className="text-[12px] font-bold leading-tight"><T>{p.corto}</T></span>
                 <span className={`text-[9.5px] leading-tight ${activa ? "text-white/85" : "text-white/40"}`}><T>{p.nombre}</T></span>
               </LocalizedClientLink>
