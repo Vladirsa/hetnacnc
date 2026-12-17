@@ -1,7 +1,6 @@
 import { metaEnIdioma } from "@/i18n/servidor"
 import type { Metadata } from "next"
 
-import { DisenadorVectorial } from "@/components/hetna/cam/disenador/DisenadorVectorial"
 
 const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/cam/disenar" },
@@ -12,7 +11,7 @@ const metadataEs: Metadata = {
 
 // Sin cuenta, como el CAM 2D: el diseño se guarda en el navegador mientras se dibuja.
 export default function DisenarVectores() {
-  return <DisenadorVectorial />
+  return null // la herramienta vive en el programa único del CAM (components/hetna/cam/ProgramaCam.tsx)
 }
 
 export async function generateMetadata() {

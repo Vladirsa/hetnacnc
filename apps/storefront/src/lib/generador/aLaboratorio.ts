@@ -3,6 +3,7 @@
 // navegador (IndexedDB, porque un relieve pesa decenas de MB), se abre el
 // laboratorio y su marco se la entrega cuando el laboratorio avisa que está
 // listo. Nada sale del navegador hasta que el cliente pida el servicio.
+import { irAHerramientaCam } from "@/components/hetna/cam/activa-cam"
 import { trackHerramienta } from "@/lib/analytics/events"
 
 const IDB = "hetna-laboratorio"
@@ -74,7 +75,8 @@ export async function mandarACam2D(nombre: string, dxf: string, locale: string, 
     })
     db.close()
     trackHerramienta("cam")
-    window.location.href = `/${locale}/cam/subir?pieza=1`
+    // Dentro del programa único del CAM se cambia de herramienta sin recargar; fuera de él (generadores del sitio) se navega normal
+    if (!irAHerramientaCam("subir", { consulta: "pieza=1", reiniciar: true })) window.location.href = `/${locale}/cam/subir?pieza=1`
     return true
   } catch {
     return false

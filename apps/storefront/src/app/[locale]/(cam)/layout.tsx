@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
 
 import { BarraCam } from "@/components/hetna/cam/BarraCam"
+import { ProgramaCam } from "@/components/hetna/cam/ProgramaCam"
 import { checkRegion } from "@/lib/helpers/check-region"
 import { GUION_TEMA } from "@/lib/hetna/tema-estudio-guion"
 
@@ -25,7 +26,9 @@ export default async function CamLayout({
       <script dangerouslySetInnerHTML={{ __html: GUION_TEMA }} />
       <BarraCam />
       <main id="contenido" className="flex min-h-0 flex-1 flex-col">
-        {children}
+        <ProgramaCam locale={locale} publishableKey={process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || ""}>
+          {children}
+        </ProgramaCam>
       </main>
     </div>
   )
