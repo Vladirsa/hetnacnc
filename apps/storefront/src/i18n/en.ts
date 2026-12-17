@@ -105,6 +105,8 @@ export const EN: Record<string, string> = {
   "Ahora no": "Not now",
   "Abriendo…": "Opening…",
   "Abriendo herramienta…": "Opening tool…",
+  "Mi proyecto": "My project",
+  "Se usa en Diseñar, Relieve y 2D": "Used in Design, Relief and 2D",
   "Invítanos un café": "Buy us a coffee",
   "Pago seguro con Mercado Pago. Es voluntario y no es una compra.": "Secure payment with Mercado Pago. It's voluntary and not a purchase.",
   "¡Gracias por el café! Tu apoyo hace crecer HETNA.": "Thanks for the coffee! Your support helps HETNA grow.",
