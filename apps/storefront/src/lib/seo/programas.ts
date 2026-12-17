@@ -110,7 +110,7 @@ export const PROGRAMAS: Programa[] = [
     meta: "Diseña molduras con perfil de fresa y paneles con marco y centro tallado. STL para desbaste y acabado, DXF para tallar en V y envío al Laboratorio CAM.",
     intro:
       "Elige el perfil de la moldura (media caña, bocel, gola, romana, clásica) o un panel con marco moldurado y centro tallado (rosetón, estrella, rombos o tu imagen). Lo ves en 3D y lo mandas al Laboratorio CAM para sacar el desbaste y el acabado.",
-    herramienta: { nombre: "Molduras y tallados", href: "/disenar/molduras-tallados", boton: "Diseñar una moldura" },
+    herramienta: { nombre: "Molduras y tallados", href: "/cam/accesorios?modo=molduras", boton: "Diseñar una moldura" },
     pasos: [
       { t: "Elige el perfil o el tallado", d: "Medidas de la moldura o del panel, ancho del marco y profundidad del tallado." },
       { t: "Revísalo en 3D", d: "El programa te dice la curva más cerrada para que elijas la fresa de bola correcta." },

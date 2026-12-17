@@ -213,6 +213,10 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       { source: "/:locale([a-z]{2})/taller/escaneos/nuevo", destination: "/:locale/disenar/imagen-a-3d", permanent: true },
+      // Molduras, tallados y costillas se pasaron del 2D Studio al Laboratorio CAM (Accesorios listos
+      // para fabricar). Las ligas viejas (Google, favoritos, correos) siguen llegando al mismo lugar.
+      { source: "/:locale([a-z]{2})/disenar/molduras-tallados", destination: "/:locale/cam/accesorios?modo=molduras", permanent: true },
+      { source: "/:locale([a-z]{2})/disenar/costillas-desde-imagen", destination: "/:locale/cam/accesorios?modo=costillas", permanent: true },
       { source: "/:locale([a-z]{2})/disenar/escanear-pieza", destination: "/:locale/disenar/imagen-a-3d", permanent: true },
       // /taller (el cotizador web viejo) se quitó: el cotizador es la app
       // (/cotizador/) y los escaneos pasaron a "Mi cuenta". Direcciones
