@@ -3,7 +3,7 @@
 // Estudio de Muebles: una pantalla como un programa de cocinas.
 // Arriba la barra con los pasos y el precio; a la izquierda las herramientas y
 // la biblioteca; al centro el 3D del cuarto (o su planta o el frente de una pared,
-// con medidas); a la derecha las propiedades del mueble elegido, de toda la cocina
+// con medidas); a la derecha las propiedades del mueble elegido, de todo el proyecto
 // y del cuarto (forma, medidas, ventanas y puertas); abajo la barra de estado.
 //
 // Se diseña con muebles enteros (no con tablas): cada mueble se agrega al final
@@ -12,17 +12,18 @@
 // editor de siempre (GeneradorTableros) con todos los tableros de la escena:
 // piezas, acomodo en hojas, descargas y cotizar.
 import dynamic from "next/dynamic"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
-import { MODELOS_COCINA, opcionesModelo, type ModeloCocina } from "@/lib/generador/bibliotecaCocina"
-import { DISENOS_FRENTE, MATERIALES, TIRADORES, materialDe, muebleCompleto, type DisenoFrente, type Tirador } from "@/lib/generador/componentes"
+import { MODELOS_COCINA, opcionesModelo } from "@/lib/generador/bibliotecaCocina"
+import { DISENOS_FRENTE, MATERIALES, TIRADORES, materialDe, muebleCompleto } from "@/lib/generador/componentes"
 import {
   armarEscena,
-  CUARTO_INICIO,
-  escenaInicio,
   filaDe,
   HUECO,
+  HUECO_ESCRITORIO,
+  esHueco,
+  PLANTILLAS,
   idNuevo,
   itemDeNombre,
   itemNuevo,
@@ -35,96 +36,36 @@ import {
   type Cuarto,
   type ItemEscena,
   type Pared,
+  type Plantilla,
 } from "@/lib/generador/escenaMuebles"
 import type { Frente } from "@/lib/generador/gabinete"
 import { TABLEROS_INICIO } from "@/lib/generador/tableros"
 import { HOJA_MELAMINA_16, HOJA_TRIPLAY_15, LEYENDA_REFERENCIA } from "@/lib/cotizador/referencias-dueno"
 import type { AmbienteVista } from "../Mueble3D"
 import type { DisenoInicial } from "../GeneradorTableros"
+import { BTN, CAMPO, Chip, Contador, IconoModelo, Medida, Num, SUBTITULO } from "./controles"
+import { Proyectos } from "./Proyectos"
+import { DOC_INICIO, FRENTES, GUARDADO, leerDoc, NOMBRE_INICIO, NOMBRE_NUEVO, type Doc } from "./docEstudio"
 
 const Mueble3D = dynamic(() => import("../Mueble3D"), { ssr: false, loading: () => <div className="grid h-full place-items-center text-[13px] text-[#8A97AB]">Cargando el 3D…</div> })
 const PlanoEscena = dynamic(() => import("./PlanoEscena"), { ssr: false })
 const GeneradorTableros = dynamic(() => import("../GeneradorTableros").then((x) => x.GeneradorTableros), { ssr: false })
 
-// pestañas de la biblioteca: cocina (bajos, altos, columnas) y casa
+// pestañas de la biblioteca: cocina (bajos, altos, columnas), closet, baño, oficina y casa
 const TABS = [
   { id: "cocina", nombre: "Cocina", grupos: ["Bajos", "Altos", "Columnas"] },
+  { id: "closet", nombre: "Closet", grupos: ["Closet"] },
+  { id: "bano", nombre: "Baño", grupos: ["Baño"] },
+  { id: "oficina", nombre: "Oficina", grupos: ["Oficina"] },
   { id: "casa", nombre: "Casa", grupos: ["Casa"] },
 ] as const
-const NOMBRE_GRUPO: Record<string, string> = { Bajos: "Bajos (piso)", Altos: "Altos (pared)", Columnas: "Columnas", Casa: "Muebles de la casa" }
-const FRENTES: { id: Frente; nombre: string }[] = [
-  { id: "puertas", nombre: "2 puertas" },
-  { id: "puerta", nombre: "1 puerta" },
-  { id: "cajones", nombre: "Cajones" },
-  { id: "cajon-puertas", nombre: "Cajón y puertas" },
-  { id: "abatible", nombre: "Abatible" },
-  { id: "nada", nombre: "Abierto" },
-]
+const NOMBRE_GRUPO: Record<string, string> = { Bajos: "Bajos (piso)", Altos: "Altos (pared)", Columnas: "Columnas", Casa: "Muebles de la casa", Closet: "Closet y vestidor", Baño: "Baño", Oficina: "Oficina" }
 type Vista = "3d" | "planta" | "frente"
 const VISTAS: [Vista, string][] = [["3d", "3D"], ["planta", "Planta"], ["frente", "Frente"]]
 const CORTO_PARED: Record<Pared, string> = { A: "Fondo", izq: "Izquierda", der: "Derecha", isla: "Isla" }
-const SUBTITULO = "mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]"
-
-// todo lo que se diseña (lo que se deshace, se guarda en el navegador y abre el paso 2)
-type Doc = { items: ItemEscena[]; material: string; tirador: Tirador; disenoFrente: DisenoFrente; cubierta: boolean; alturaAltos: number; cuarto: Cuarto }
-const DOC_INICIO = (): Doc => ({ items: escenaInicio(), material: "melamina-blanca", tirador: "jaladera", disenoFrente: "liso", cubierta: true, alturaAltos: ESCENA_INICIO.alturaAltos, cuarto: CUARTO_INICIO })
-const GUARDADO = "hetna-programa-doc"
-const num = (v: unknown, min: number, max: number, def: number) => (typeof v === "number" && isFinite(v) ? Math.max(min, Math.min(max, Math.round(v))) : def)
-// lo guardado en el navegador se revisa antes de usarlo (puede venir de otra versión o dañado)
-function leerDoc(g: unknown): Doc | null {
-  if (!g || typeof g !== "object") return null
-  const d = g as Partial<Doc>
-  if (!Array.isArray(d.items)) return null
-  const paredes: Pared[] = ["A", "izq", "der", "isla"]
-  const items = d.items
-    .filter((it): it is ItemEscena => !!it && typeof it === "object" && typeof it.id === "string" && !!modeloDe(it.modelo))
-    .filter((it, i, xs) => xs.findIndex((x) => x.id === it.id) === i)
-    .slice(0, 80)
-    .map((it) => {
-      const md = modeloDe(it.modelo)!.medidas
-      return {
-        id: it.id,
-        modelo: it.modelo,
-        frente: FRENTES.some((f) => f.id === it.frente) || it.frente === "esquinero" ? it.frente : undefined,
-        repisas: typeof it.repisas === "number" ? num(it.repisas, 0, 8, 0) : undefined,
-        cajones: typeof it.cajones === "number" ? num(it.cajones, 1, 8, 3) : undefined,
-        ancho: num(it.ancho, 150, 1200, md.ancho),
-        alto: num(it.alto, 200, 2600, md.alto),
-        fondo: num(it.fondo, 150, 900, md.fondo),
-        pared: it.pared && paredes.includes(it.pared) ? it.pared : undefined,
-        separacion: it.separacion ? num(it.separacion, 0, 3000, 0) : undefined,
-      }
-    })
-  const c = (d.cuarto || {}) as Partial<Cuarto>
-  const cuarto: Cuarto = {
-    forma: c.forma === "L" || c.forma === "U" ? c.forma : "recta",
-    ladoL: c.ladoL === "der" ? "der" : "izq",
-    isla: !!c.isla,
-    ancho: num(c.ancho, 1200, 12000, CUARTO_INICIO.ancho),
-    izq: num(c.izq, 600, 12000, CUARTO_INICIO.izq),
-    der: num(c.der, 600, 12000, CUARTO_INICIO.der),
-    alto: num(c.alto, 2100, 4000, CUARTO_INICIO.alto),
-    pasilloIsla: num(c.pasilloIsla, 700, 3000, CUARTO_INICIO.pasilloIsla),
-    aberturas: (Array.isArray(c.aberturas) ? c.aberturas : [])
-      .filter((a): a is Abertura => !!a && typeof a === "object" && ["A", "izq", "der"].includes(a.pared) && (a.tipo === "ventana" || a.tipo === "puerta"))
-      .slice(0, 12)
-      .map((a) => ({ id: idNuevo(), pared: a.pared, tipo: a.tipo, desde: num(a.desde, 0, 12000, 0), ancho: num(a.ancho, 200, 6000, 900), alto: num(a.alto, 200, 3000, 1000), sobrePiso: num(a.sobrePiso, 0, 3000, 1000) })),
-  }
-  return {
-    items,
-    material: typeof d.material === "string" && MATERIALES.some((x) => x.id === d.material) ? d.material : "melamina-blanca",
-    tirador: TIRADORES.some((x) => x.id === d.tirador) ? (d.tirador as Tirador) : "jaladera",
-    disenoFrente: DISENOS_FRENTE.some((x) => x.id === d.disenoFrente) ? (d.disenoFrente as DisenoFrente) : "liso",
-    cubierta: d.cubierta !== false,
-    alturaAltos: num(d.alturaAltos, 900, 2200, ESCENA_INICIO.alturaAltos),
-    cuarto,
-  }
-}
 const HOJA_M2 = (1220 * 2440) / 1e6
 const acotarPanel = (n: number) => Math.round(Math.max(200, Math.min(560, n)))
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`
-const BTN = "grid h-10 w-10 place-items-center rounded-[8px] text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-35 disabled:hover:bg-transparent"
-const CAMPO = "w-full rounded-[8px] border border-[#2A3546] bg-[#0B0F15] px-2 py-1.5 text-[13px] text-white outline-none focus:border-[#FF6A1A]"
 
 // precio por hoja que dio el dueño (los demás materiales van aparte)
 function precioHoja(material: string, grosor: number) {
@@ -133,110 +74,14 @@ function precioHoja(material: string, grosor: number) {
   return 0
 }
 
-// dibujo chico del mueble para la biblioteca: su silueta con puertas o cajones
-function IconoModelo({ m }: { m: ModeloCocina }) {
-  const { ancho, alto } = m.medidas
-  const k = 38 / Math.max(ancho, alto)
-  const w = ancho * k, h = alto * k
-  const x = (44 - w) / 2, y = (44 - h) / 2
-  const f = m.receta.frente
-  const lineas: React.ReactNode[] = []
-  if (f === "puertas") lineas.push(<line key="p" x1={x + w / 2} y1={y} x2={x + w / 2} y2={y + h} />)
-  if (f === "cajones" || f === "cajon-puertas") {
-    const n = f === "cajones" ? m.receta.cajones || 3 : 1
-    const hc = f === "cajones" ? h / n : h * 0.25
-    for (let i = 1; i <= n; i++) if (y + hc * i < y + h - 0.5) lineas.push(<line key={`c${i}`} x1={x} y1={y + hc * i} x2={x + w} y2={y + hc * i} />)
-    if (f === "cajon-puertas") lineas.push(<line key="cp" x1={x + w / 2} y1={y + hc} x2={x + w / 2} y2={y + h} />)
-  }
-  if (f === "nada") for (let i = 1; i <= (m.receta.repisas || 1); i++) lineas.push(<line key={`r${i}`} x1={x} y1={y + (h * i) / ((m.receta.repisas || 1) + 1)} x2={x + w} y2={y + (h * i) / ((m.receta.repisas || 1) + 1)} strokeDasharray="2 2" />)
-  if (f === "abatible") lineas.push(<line key="a" x1={x + w * 0.3} y1={y + h - 3} x2={x + w * 0.7} y2={y + h - 3} />)
-  return (
-    <svg viewBox="0 0 44 44" className="h-11 w-11 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.4} aria-hidden>
-      <rect x={x} y={y} width={w} height={h} rx={1} fill="rgba(255,106,26,0.08)" />
-      {lineas}
-    </svg>
-  )
-}
-
-// número escrito por el cliente (el 0 vale; vacío o basura deja el anterior)
-const leerNum = (txt: string, antes: number) => {
-  const n = txt.trim() === "" ? NaN : Number(txt)
-  return Number.isFinite(n) ? n : antes
-}
-
-// campo de medida en mm: se escribe libre y se aplica al salir o con Enter
-function Medida({ etiqueta, valor, min, max, cambiar }: { etiqueta: string; valor: number; min: number; max: number; cambiar: (n: number) => void }) {
-  const [txt, setTxt] = useState(String(valor))
-  useEffect(() => setTxt(String(valor)), [valor])
-  const aplicar = (n: number) => {
-    const v = Math.round(Math.max(min, Math.min(max, n)))
-    setTxt(String(v))
-    if (v !== valor) cambiar(v)
-  }
-  return (
-    <label className="block">
-      <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">{etiqueta}</span>
-      <div className="flex items-center gap-1">
-        <button type="button" onClick={() => aplicar(valor - 50)} className="h-8 w-8 shrink-0 rounded-[8px] bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]" aria-label={`${etiqueta}: 5 cm menos`}>−</button>
-        <input
-          value={txt}
-          inputMode="numeric"
-          onChange={(e) => setTxt(e.target.value)}
-          onBlur={() => aplicar(leerNum(txt, valor))}
-          onKeyDown={(e) => e.key === "Enter" && aplicar(leerNum(txt, valor))}
-          className={`${CAMPO} text-center`}
-          aria-label={`${etiqueta} en milímetros`}
-        />
-        <button type="button" onClick={() => aplicar(valor + 50)} className="h-8 w-8 shrink-0 rounded-[8px] bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]" aria-label={`${etiqueta}: 5 cm más`}>+</button>
-      </div>
-    </label>
-  )
-}
-
-function Contador({ etiqueta, valor, min, max, cambiar }: { etiqueta: string; valor: number; min: number; max: number; cambiar: (n: number) => void }) {
-  return (
-    <div className="flex items-center justify-between gap-2">
-      <span className="text-[13px] text-[#C9D2E0]">{etiqueta}</span>
-      <div className="flex items-center gap-1">
-        <button type="button" disabled={valor <= min} onClick={() => cambiar(valor - 1)} className="h-8 w-8 rounded-[8px] bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045] disabled:opacity-35" aria-label={`${etiqueta}: uno menos`}>−</button>
-        <span className="w-6 text-center text-[14px] font-semibold text-white">{valor}</span>
-        <button type="button" disabled={valor >= max} onClick={() => cambiar(valor + 1)} className="h-8 w-8 rounded-[8px] bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045] disabled:opacity-35" aria-label={`${etiqueta}: uno más`}>+</button>
-      </div>
-    </div>
-  )
-}
-
-const Chip = ({ activo, children, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { activo: boolean }) => (
-  <button type="button" {...p} aria-pressed={activo} className={`rounded-[8px] border px-2.5 py-1.5 text-[12px] font-semibold ${activo ? "border-[#FF6A1A] bg-[#FF6A1A]/15 text-white" : "border-[#2A3546] text-[#C9D2E0] hover:border-[#3A475C]"}`}>
-    {children}
-  </button>
-)
-
-
-// número chico (ventanas y puertas): se escribe libre y se aplica al salir o con Enter
-function Num({ etiqueta, valor, min, max, cambiar }: { etiqueta: string; valor: number; min: number; max: number; cambiar: (n: number) => void }) {
-  const [txt, setTxt] = useState(String(valor))
-  useEffect(() => setTxt(String(valor)), [valor])
-  const aplicar = () => {
-    const v = Math.round(Math.max(min, Math.min(max, leerNum(txt, valor))))
-    setTxt(String(v))
-    if (v !== valor) cambiar(v)
-  }
-  return (
-    <label className="block">
-      <span className="block text-[10px] font-semibold uppercase tracking-wide text-[#8A97AB]">{etiqueta}</span>
-      <input value={txt} inputMode="numeric" onChange={(e) => setTxt(e.target.value)} onBlur={aplicar} onKeyDown={(e) => e.key === "Enter" && aplicar()} className={`${CAMPO} px-1.5 py-1`} aria-label={`${etiqueta} en milímetros`} />
-    </label>
-  )
-}
-
 export function ProgramaMuebles() {
   const [doc, setDoc] = useState<Doc>(DOC_INICIO)
   const [pasado, setPasado] = useState<Doc[]>([])
   const [futuro, setFuturo] = useState<Doc[]>([])
   const { items, material, tirador, disenoFrente, cubierta, alturaAltos, cuarto } = doc
   const [selId, setSelId] = useState<string | null>(null)
-  const [nombre, setNombre] = useState("Mi cocina")
+  const [nombre, setNombre] = useState(NOMBRE_INICIO)
+  const [proyectoId, setProyectoId] = useState<string | null>(null) // el proyecto guardado que está abierto
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("cocina")
   const [buscar, setBuscar] = useState("")
   const [vista, setVista] = useState<Vista>("3d")
@@ -272,6 +117,8 @@ export function ProgramaMuebles() {
         setDoc(g)
         const n = localStorage.getItem(`${GUARDADO}-nombre`)
         if (n) setNombre(n.slice(0, 60))
+        const pid = localStorage.getItem(`${GUARDADO}-proyecto`)
+        if (pid && /^p[a-z0-9]{1,39}$/.test(pid)) setProyectoId(pid)
       }
     } catch {
       // dañado: se queda la cocina de inicio
@@ -284,12 +131,14 @@ export function ProgramaMuebles() {
       try {
         localStorage.setItem(GUARDADO, JSON.stringify(doc))
         localStorage.setItem(`${GUARDADO}-nombre`, nombre)
+        if (proyectoId) localStorage.setItem(`${GUARDADO}-proyecto`, proyectoId)
+        else localStorage.removeItem(`${GUARDADO}-proyecto`)
       } catch {
         // sin espacio
       }
     }, 400)
     return () => clearTimeout(t)
-  }, [doc, nombre, cargado])
+  }, [doc, nombre, proyectoId, cargado])
   const estirar = (lado: "izq" | "der") => (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault()
     const x0 = e.clientX, a0 = paneles[lado]
@@ -400,6 +249,15 @@ export function ProgramaMuebles() {
     return { frente: sel.frente || op.frente, repisas: sel.repisas ?? op.repisas, cajones: sel.cajones ?? op.cajones }
   })() : null
   const editar = (cambio: Partial<ItemEscena>) => sel && cambiar((xs) => xs.map((it) => (it.id === sel.id ? { ...it, ...cambio } : it)))
+  // en tablet vertical y teléfono todo va en una columna: si el 3D quedó fuera de
+  // la pantalla, se regresa a él para ver lo que cambió
+  const visor = useRef<HTMLDivElement>(null)
+  const verVisor = () => {
+    const v = visor.current
+    if (!v || window.matchMedia("(min-width: 1024px)").matches) return
+    const r = v.getBoundingClientRect()
+    if (r.bottom < 120 || r.top > window.innerHeight - 120) v.scrollIntoView({ behavior: "smooth", block: "start" })
+  }
   const agregar = (modelo: string) => {
     const it = itemNuevo(modelo, paredAgregar)
     if (!it) return
@@ -408,10 +266,11 @@ export function ProgramaMuebles() {
     if (filaDe(it) === "pared" && paredAgregar !== "izq") {
       const fin = Math.max(0, ...items.filter((b) => paredDe(b) === paredAgregar && filaDe(b) === "pared").map((b) => escena.lugar[b.id]?.s1 ?? 0))
       const debajo = items.find((b) => paredDe(b) === paredAgregar && filaDe(b) === "piso" && escena.lugar[b.id] && Math.abs(escena.lugar[b.id].s0 - fin) < 1)
-      if (debajo && debajo.modelo !== HUECO && debajo.ancho <= 1200) it.ancho = debajo.ancho
+      if (debajo && !esHueco(debajo.modelo) && debajo.ancho <= 1200) it.ancho = debajo.ancho
     }
     cambiar((xs) => [...xs, it], it.id)
     setAjustar((n) => n + 1)
+    verVisor()
   }
   const copiar = () => {
     if (!sel) return
@@ -479,13 +338,31 @@ export function ProgramaMuebles() {
     const q = buscar.trim().toLowerCase()
     const grupos = TABS.find((t) => t.id === tab)!.grupos as readonly string[]
     const lista = MODELOS_COCINA.filter((x) => (q ? x.nombre.toLowerCase().includes(q) : grupos.includes(x.grupo)))
-    return (q ? ["Bajos", "Altos", "Columnas", "Casa"] : grupos).map((g) => [g, lista.filter((x) => x.grupo === g)] as const).filter(([, l]) => l.length)
+    return (q ? TABS.flatMap((t) => t.grupos as readonly string[]) : grupos).map((g) => [g, lista.filter((x) => x.grupo === g)] as const).filter(([, l]) => l.length)
   }, [tab, buscar])
-  const usarPlantilla = (k: "recta" | "L" | "U" | "isla") => {
-    const p = plantilla(k)
-    cambiarDoc((d) => ({ items: p.items, cuarto: { ...d.cuarto, ...p.cuarto } }), null)
+  // después de cambiar todo el diseño: a la pared del fondo, encuadrar y (en tablet) ver el 3D
+  const reiniciarVista = () => {
     setParedActiva("A")
-    setAjustar((n) => n + 1)
+    setParedFrente("A")
+    setAjustar((x) => x + 1)
+    verVisor()
+  }
+  // abrir otro proyecto: empieza su propio historial (lo de antes ya quedó guardado en Proyectos)
+  const abrirProyecto = (p: { id: string | null; nombre: string; doc: Doc }) => {
+    setDoc(p.doc)
+    setPasado([])
+    setFuturo([])
+    setSelId(null)
+    setNombre(p.nombre)
+    setProyectoId(p.id)
+    reiniciarVista()
+  }
+  const usarPlantilla = (k: Plantilla, titulo: string) => {
+    const p = plantilla(k)
+    // si aún no se guarda y el nombre es el de inicio o el de otra plantilla, toma el de esta
+    if (!proyectoId && [NOMBRE_INICIO, NOMBRE_NUEVO, ...PLANTILLAS.map(([, t]) => t)].includes(nombre)) setNombre(titulo)
+    cambiarDoc((d) => ({ items: p.items, cuarto: { ...d.cuarto, ...p.cuarto } }), null)
+    reiniciarVista()
   }
 
   // ---- ventanas y puertas ----
@@ -523,14 +400,14 @@ export function ProgramaMuebles() {
     setInicialPaso2({ nombre, tableros: escena.tableros, grosor: ESCENA_INICIO.grosor, union: "confirmat", material, tirador, disenoFrente, varios: true })
     setClavePaso2(claveDiseno)
   }, [paso, claveDiseno, clavePaso2, nombre, escena, material, tirador, disenoFrente])
-  const nMuebles = items.filter((x) => x.modelo !== HUECO).length
+  const nMuebles = items.filter((x) => !esHueco(x.modelo)).length
 
   // ---- barra de arriba ----
   const barra = (
     <header className="flex h-12 shrink-0 items-center gap-3 border-b border-[#1F2937] bg-[#0B0F15] px-3">
       <LocalizedClientLink href="/disenar" className="flex items-center gap-2 text-[14px] font-black tracking-wide text-white">
         <span className="rounded-[6px] bg-[#FF6A1A] px-1.5 py-0.5 text-[12px] text-black">HETNA</span>
-        <span className="hidden sm:inline">Muebles</span>
+        <span className="hidden xl:inline">Muebles</span>
       </LocalizedClientLink>
       <nav className="flex items-center gap-1" aria-label="Pasos">
         {([[1, "1 · Diseñar", "Diseñar"], [2, "2 · Piezas y fabricar", "Piezas"]] as const).map(([n, t, corto]) => (
@@ -540,16 +417,17 @@ export function ProgramaMuebles() {
           </button>
         ))}
       </nav>
-      <input value={nombre} onChange={(e) => setNombre(e.target.value.slice(0, 60))} className="hidden w-44 rounded-[8px] border border-transparent bg-transparent px-2 py-1 text-[13px] text-white hover:border-[#2A3546] focus:border-[#FF6A1A] focus:outline-none md:block" aria-label="Nombre del proyecto" />
+      <Proyectos nombre={nombre} cambiarNombre={setNombre} doc={doc} proyectoId={proyectoId} marcar={setProyectoId} abrir={abrirProyecto} />
+      <input value={nombre} onChange={(e) => setNombre(e.target.value.slice(0, 60))} className="hidden w-40 min-w-0 rounded-[8px] border border-transparent bg-transparent px-2 py-1 text-[13px] text-white hover:border-[#2A3546] focus:border-[#FF6A1A] focus:outline-none lg:block" aria-label="Nombre del proyecto" />
       <div className="ml-auto flex items-center gap-3">
         {paso === 1 && (
           <div className="text-right leading-tight" title={LEYENDA_REFERENCIA}>
-            <div className="hidden text-[10px] font-semibold uppercase tracking-wide text-[#8A97AB] sm:block">Tableros y herrajes, aprox.</div>
-            <div className="text-[16px] font-black text-white" data-precio>{pesos(precio.total)}</div>
+            <div className="hidden whitespace-nowrap text-[10px] font-semibold uppercase tracking-wide text-[#8A97AB] lg:block">Tableros y herrajes, aprox.</div>
+            <div className="whitespace-nowrap text-[16px] font-black text-white" data-precio>{pesos(precio.total)}</div>
           </div>
         )}
         {paso === 1 && (
-          <button type="button" onClick={() => setPaso(2)} disabled={!nMuebles} className="hidden rounded-[10px] bg-[#FF6A1A] px-3 py-2 text-[13px] font-bold text-black hover:bg-[#FF8A3D] disabled:opacity-40 sm:block">
+          <button type="button" onClick={() => setPaso(2)} disabled={!nMuebles} className="hidden rounded-[10px] bg-[#FF6A1A] whitespace-nowrap px-3 py-2 text-[13px] font-bold text-black hover:bg-[#FF8A3D] disabled:opacity-40 lg:block">
             Piezas y descarga →
           </button>
         )}
@@ -594,7 +472,7 @@ export function ProgramaMuebles() {
       <div
         className="flex min-h-0 flex-1 flex-col overflow-auto lg:grid lg:[grid-template-columns:var(--cols)] lg:overflow-hidden"
         /* un panel escondido sale de la cuadrícula: su columna también se quita */
-        style={{ "--cols": ["52px", paneles.verIzq && `${paneles.izq}px`, "minmax(0,1fr)", paneles.verDer && `${paneles.der}px`].filter(Boolean).join(" ") } as React.CSSProperties}
+        style={{ "--cols": ["52px", paneles.verIzq && `min(${paneles.izq}px, 22vw)`, "minmax(0,1fr)", paneles.verDer && `min(${paneles.der}px, 26vw)`].filter(Boolean).join(" ") } as React.CSSProperties}
       >
         {/* herramientas */}
         <div className="order-2 flex shrink-0 gap-1 overflow-x-auto border-[#1F2937] bg-[#0B0F15] p-1.5 lg:order-none lg:flex-col lg:overflow-visible lg:border-r" role="toolbar" aria-label="Herramientas">
@@ -629,9 +507,9 @@ export function ProgramaMuebles() {
             className="absolute -right-1 top-0 z-[3] hidden h-full w-2 cursor-col-resize touch-none hover:bg-[#FF6A1A]/40 focus-visible:bg-[#FF6A1A]/60 focus-visible:outline-none lg:block"
             title="Arrastra para ensanchar (doble clic: ancho normal)"
           />
-          <div className="flex gap-1 border-b border-[#1F2937] p-2">
+          <div className="flex flex-wrap gap-1 border-b border-[#1F2937] p-2" role="tablist" aria-label="Tipo de mueble">
             {TABS.map((t) => (
-              <button key={t.id} type="button" onClick={() => { setTab(t.id); setBuscar("") }} className={`flex-1 rounded-[8px] px-2 py-1.5 text-[13px] font-semibold ${tab === t.id && !buscar ? "bg-[#1C2431] text-white" : "text-[#8A97AB] hover:text-white"}`}>
+              <button key={t.id} type="button" role="tab" aria-selected={tab === t.id && !buscar} onClick={() => { setTab(t.id); setBuscar("") }} className={`flex-1 whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[12px] font-semibold ${tab === t.id && !buscar ? "bg-[#1C2431] text-white" : "text-[#8A97AB] hover:text-white"}`}>
                 {t.nombre}
               </button>
             ))}
@@ -679,15 +557,21 @@ export function ProgramaMuebles() {
                 <button type="button" onClick={() => agregar(HUECO)} className="rounded-[10px] border border-dashed border-[#2A3546] p-2 text-[11px] font-semibold text-[#C9D2E0] hover:border-[#FF6A1A]" title="Hueco para el refri, la estufa o la lavadora">
                   Espacio libre (piso)
                 </button>
+                <button type="button" onClick={() => agregar(HUECO_ESCRITORIO)} className="rounded-[10px] border border-dashed border-[#2A3546] p-2 text-[11px] font-semibold text-[#C9D2E0] hover:border-[#FF6A1A]" title="Escritorio: hueco para la silla con la cubierta encima, entre dos cajoneras">
+                  Hueco para la silla (escritorio)
+                </button>
               </div>
             </section>
             <section>
               <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">Plantillas</h3>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-1.5">
-                {([["recta", "Cocina en línea"], ["L", "Cocina en L"], ["U", "Cocina en U"], ["isla", "Cocina con isla"]] as const).map(([k, t]) => (
-                  <button key={k} type="button" onClick={() => usarPlantilla(k)} className="rounded-[10px] border border-[#1F2937] bg-[#121923] p-2 text-[11px] font-semibold text-white hover:border-[#FF6A1A]">{t}</button>
+                {PLANTILLAS.map(([k, t]) => (
+                  <button key={k} type="button" onClick={() => usarPlantilla(k, t)} className="rounded-[10px] border border-[#1F2937] bg-[#121923] p-2 text-[11px] font-semibold text-white hover:border-[#FF6A1A]">{t}</button>
                 ))}
-                <button type="button" onClick={() => cambiarDoc(() => ({ items: [] }), null)} className="rounded-[10px] border border-[#1F2937] bg-[#121923] p-2 text-[11px] font-semibold text-white hover:border-[#FF6A1A]">Empezar vacío</button>
+                <button type="button" onClick={() => {
+                    cambiarDoc(() => ({ items: [] }), null)
+                    reiniciarVista()
+                  }} className="rounded-[10px] border border-[#1F2937] bg-[#121923] p-2 text-[11px] font-semibold text-white hover:border-[#FF6A1A]">Empezar vacío</button>
               </div>
             </section>
           </div>
@@ -695,6 +579,7 @@ export function ProgramaMuebles() {
 
         {/* 3D y planos */}
         <div
+          ref={visor}
           className={`relative order-1 h-[58vh] shrink-0 bg-[#0D1015] lg:order-none lg:h-auto ${arrastrando ? "outline outline-2 -outline-offset-2 outline-[#FF6A1A]" : ""}`}
           onDragOver={(e) => {
             if (!e.dataTransfer.types.includes("text/x-modelo")) return
@@ -809,7 +694,7 @@ export function ProgramaMuebles() {
                 <Medida etiqueta={paredDe(sel) === "izq" ? "Espacio a su derecha" : "Espacio a su izquierda"} valor={sel.separacion || 0} min={0} max={3000} cambiar={(n) => editar({ separacion: n || undefined })} />
                 <p className="text-[11px] leading-snug text-[#8A97AB]">En la Planta o el Frente arrastra el mueble a lo largo de su pared: se pega solo a sus vecinos y a la esquina.</p>
               </div>
-              {sel.modelo !== HUECO && (
+              {!esHueco(sel.modelo) && (
                 <>
                   <div>
                     <span className={SUBTITULO}>Frente</span>
@@ -838,7 +723,7 @@ export function ProgramaMuebles() {
           <section className="space-y-3 border-t border-[#1F2937] pt-4" aria-label="El cuarto">
             <h2 className="text-[13px] font-bold uppercase tracking-wide text-[#C9D2E0]">El cuarto</h2>
             <div>
-              <span className={SUBTITULO}>Forma de la cocina</span>
+              <span className={SUBTITULO}>Forma del cuarto</span>
               <div className="flex flex-wrap gap-1.5">
                 {([["recta", "En línea"], ["L", "En L"], ["U", "En U"]] as const).map(([f, t]) => (
                   <Chip key={f} activo={cuarto.forma === f} onClick={() => cambiarCuarto({ forma: f })}>{t}</Chip>
@@ -894,7 +779,7 @@ export function ProgramaMuebles() {
           </section>
 
           <section className="mt-4 space-y-3 border-t border-[#1F2937] pt-4">
-            <h2 className="text-[13px] font-bold uppercase tracking-wide text-[#C9D2E0]">Toda la cocina</h2>
+            <h2 className="text-[13px] font-bold uppercase tracking-wide text-[#C9D2E0]">Todo el proyecto</h2>
             <div>
               <span className={SUBTITULO}>Color</span>
               <div className="flex flex-wrap gap-1.5">

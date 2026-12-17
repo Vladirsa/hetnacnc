@@ -1223,13 +1223,14 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
             </div>
             <label className="flex items-center justify-between gap-2 text-[12px] text-[#C9D2E0]">
               Es
-              <select value={selT.rol || "estructura"} onChange={(e) => aplicar((ts) => ts.map((t, j) => (j === sel ? { ...t, rol: e.target.value as Rol } : t)))} className="rounded-[7px] border border-[#2A3546] bg-[#0B0F15] px-2 py-1 text-[12.5px] text-white">
-                {ROLES.map((r) => (
+              {/* el tubo de colgar se compra: ni otro tablero se vuelve tubo ni el tubo se vuelve tablero */}
+              <select value={selT.rol || "estructura"} disabled={selT.rol === "tubo"} onChange={(e) => aplicar((ts) => ts.map((t, j) => (j === sel ? { ...t, rol: e.target.value as Rol } : t)))} className="rounded-[7px] border border-[#2A3546] bg-[#0B0F15] px-2 py-1 text-[12.5px] text-white disabled:opacity-70">
+                {ROLES.filter((r) => r.id !== "tubo" || selT.rol === "tubo").map((r) => (
                   <option key={r.id} value={r.id}>{r.nombre}</option>
                 ))}
               </select>
             </label>
-            {selT.rol && selT.rol !== "estructura" && (
+            {selT.rol && selT.rol !== "estructura" && selT.rol !== "tubo" && (
               <div className="grid grid-cols-2 gap-2">
                 <label className="flex flex-col gap-1 text-[12px] text-[#C9D2E0]">
                   Material

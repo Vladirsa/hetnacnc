@@ -80,7 +80,7 @@ function herrajes(p: PiezaVista): THREE.Object3D[] {
 }
 export type CajaVista = { lo: Pt; hi: Pt }
 // patas y jaladeras (de catálogo): sólo se dibujan
-export type AccesorioVista = { tipo: "pata"; x: number; y: number; z0: number; z1: number; d: number } | { tipo: "jaladera"; a: Pt; b: Pt; sale: Pt }
+export type AccesorioVista = { tipo: "pata"; x: number; y: number; z0: number; z1: number; d: number } | { tipo: "jaladera"; a: Pt; b: Pt; sale: Pt } | { tipo: "tubo"; a: Pt; b: Pt; d: number }
 const MAT_METAL = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.7, roughness: 0.35 })
 const MAT_PATA = new THREE.MeshStandardMaterial({ color: 0x2a2d31, metalness: 0.3, roughness: 0.6 })
 function cilindroEntre(a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE.Material) {
@@ -533,6 +533,7 @@ export default function Mueble3D({
       const antes = s.extras.children.length
       for (const ac of accesorios) {
         if (ac.tipo === "pata") s.extras.add(cilindroEntre(aThree([ac.x, ac.y, ac.z0]), aThree([ac.x, ac.y, ac.z1]), ac.d / 2, MAT_PATA))
+        else if (ac.tipo === "tubo") s.extras.add(cilindroEntre(aThree(ac.a), aThree(ac.b), ac.d / 2, MAT_METAL))
         else {
           const a = aThree(ac.a), b = aThree(ac.b)
           const sale = aThree(ac.sale).sub(aThree([0, 0, 0]))

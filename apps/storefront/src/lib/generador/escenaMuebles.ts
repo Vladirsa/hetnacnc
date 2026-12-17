@@ -75,7 +75,15 @@ export const ESCENA_INICIO: OpcionesEscena = { grosor: 16, alturaAltos: 1450, cu
 export const HUECO = "hueco"
 export const MODELO_HUECO: ModeloCocina = { id: HUECO, nombre: "Espacio libre", grupo: "Bajos", base: "bajo", medidas: { ancho: 600, alto: 720, fondo: 560 }, receta: {} }
 
-export const modeloDe = (id: string) => (id === HUECO ? MODELO_HUECO : MODELOS_COCINA.find((m) => m.id === id))
+// hueco de escritorio: espacio para la silla con la cubierta corrida encima (las cajoneras a los lados la cargan)
+export const HUECO_ESCRITORIO = "hueco-escritorio"
+const MODELO_HUECO_ESCRITORIO: ModeloCocina = { id: HUECO_ESCRITORIO, nombre: "Hueco para la silla", grupo: "Oficina", base: "bajo", medidas: { ancho: 900, alto: 720, fondo: 600 }, receta: {}, cubierta: true }
+// espacios sin tableros: un solo registro para saber cuáles son y su modelo
+const HUECOS: Record<string, ModeloCocina> = { [HUECO]: MODELO_HUECO, [HUECO_ESCRITORIO]: MODELO_HUECO_ESCRITORIO }
+export const esHueco = (id: string) => Object.prototype.hasOwnProperty.call(HUECOS, id)
+export const modeloDe = (id: string) => (esHueco(id) ? HUECOS[id] : MODELOS_COCINA.find((m) => m.id === id))
+/** Lleva cubierta corrida encima: los bajos de cocina y los que lo marcan (lavabo, escritorio). */
+export const llevaCubierta = (m: ModeloCocina) => m.grupo === "Bajos" || !!m.cubierta
 export const filaDe = (it: Pick<ItemEscena, "modelo">): Fila => (modeloDe(it.modelo)?.base === "alto" ? "pared" : "piso")
 export const paredDe = (it: Pick<ItemEscena, "pared">): Pared => it.pared || "A"
 
@@ -105,9 +113,31 @@ export function escenaInicio(): ItemEscena[] {
   return lista("A", [["cajonera-3", 600], ["fregadero", 800], ["bajo-2p", 800], ["alto-1p", 600], ["alto-2p", 800], ["alto-2p", 800]])
 }
 
-/** Plantillas de cocina: los muebles y la forma del cuarto. */
-export function plantilla(cual: "recta" | "L" | "U" | "isla"): { items: ItemEscena[]; cuarto: Partial<Cuarto> } {
+export type Plantilla = "recta" | "L" | "U" | "isla" | "closet" | "bano" | "oficina"
+export const PLANTILLAS: [Plantilla, string][] = [
+  ["recta", "Cocina en línea"],
+  ["L", "Cocina en L"],
+  ["U", "Cocina en U"],
+  ["isla", "Cocina con isla"],
+  ["closet", "Closet de pared"],
+  ["bano", "Baño con lavabo"],
+  ["oficina", "Escritorio de oficina"],
+]
+const conSep = (it: ItemEscena, separacion: number): ItemEscena => ({ ...it, separacion })
+
+/** Plantillas: los muebles y la forma del cuarto. */
+export function plantilla(cual: Plantilla): { items: ItemEscena[]; cuarto: Partial<Cuarto> } {
   if (cual === "recta") return { items: escenaInicio(), cuarto: { forma: "recta", isla: false } }
+  if (cual === "closet")
+    return { cuarto: { forma: "recta", isla: false, ancho: 2800 }, items: lista("A", [["closet-colgar", 900], ["closet-repisas", 600], ["closet-colgar-corto", 900]]) }
+  if (cual === "bano") {
+    const [lav, wc, torre, botiquin, repisa] = lista("A", [["lavabo-puertas", 800], [HUECO, 700], ["torre-bano", 400], ["botiquin", 600], ["repisa-wc", 600]])
+    return { cuarto: { forma: "recta", isla: false, ancho: 2200 }, items: [lav, wc, torre, conSep(botiquin, 100), conSep(repisa, 150)] }
+  }
+  if (cual === "oficina") {
+    const [caj, hueco, arch, rep1, rep2] = lista("A", [["oficina-cajonera", 450], [HUECO_ESCRITORIO, 1000], ["oficina-archivero", 500], ["oficina-repisa", 900], ["oficina-repisa", 900]])
+    return { cuarto: { forma: "recta", isla: false, ancho: 2600 }, items: [caj, hueco, arch, conSep(rep1, 500), rep2] }
+  }
   const esq: [string, number][] = [["esquinero", 1000]]
   if (cual === "L")
     return {
@@ -195,7 +225,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
   let islaY: [number, number] | null = null
 
   // fondo de los bajos de la pared A: de ahí salen su cubierta, los lados y el pasillo a la isla
-  const fondoPisoA = Math.max(0, ...items.filter((it) => paredDe(it) === "A" && filaDe(it) === "piso" && it.modelo !== HUECO).map((it) => it.fondo))
+  const fondoPisoA = Math.max(0, ...items.filter((it) => paredDe(it) === "A" && filaDe(it) === "piso" && !esHueco(it.modelo)).map((it) => it.fondo))
   const frenteA = W - (fondoPisoA ? fondoPisoA + o.grosor + 20 : 0)
   // muebles en paredes que el cuarto ya no tiene
   const fuera = items.filter((it) => !paredes.includes(paredDe(it)))
@@ -222,7 +252,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
       s += sepDe(it)
       const a = anchoDe(it, m)
       pos.set(it.id, { s0: s, s1: s + a })
-      if (it.modelo !== HUECO && it.alto > o.alturaAltos) altas.push([s, s + a])
+      if (!esHueco(it.modelo) && it.alto > o.alturaAltos) altas.push([s, s + a])
       s += a
     }
     const largoPiso = s
@@ -258,7 +288,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
     else if (p === "izq") col = { x0: offset - 600, x1: offset + L + 600, origen: offset + L, giro: Math.PI / 2, dx: W, dy: W - inicioLado }
     else if (p === "der") col = { x0: offset - 600, x1: offset + L + 600, origen: offset, giro: -Math.PI / 2, dx: LA - W, dy: W - inicioLado }
     else {
-      const fondoIsla = Math.max(300, ...its.filter((it) => it.modelo !== HUECO).map((it) => it.fondo))
+      const fondoIsla = Math.max(300, ...its.filter((it) => !esHueco(it.modelo)).map((it) => it.fondo))
       const yFrenteIsla = frenteA - Math.max(700, c.pasilloIsla)
       const dy = yFrenteIsla + W - fondoIsla - o.grosor
       col = { x0: offset - 600, x1: offset + L + 600, origen: offset, giro: Math.PI, dx: LA / 2 + L / 2, dy }
@@ -267,7 +297,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
     colocacion.push(col)
 
     // ---- armar los muebles de esta pared ----
-    const bajos: { x0: number; x1: number; alto: number; fondo: number; corrido: boolean }[] = []
+    const bajos: { x0: number; x1: number; alto: number; fondo: number; corrido: boolean; hueco?: boolean }[] = []
     for (const it of its) {
       const m = modeloDe(it.modelo)!
       const fila = filaDe(it)
@@ -279,9 +309,10 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
         const y0 = W - fondo - frente
         return { huella: [aCuarto(col, x0, y0), aCuarto(col, x0 + a, y0), aCuarto(col, x0 + a, W), aCuarto(col, x0, W)], frente: [aCuarto(col, x0, y0), aCuarto(col, x0 + a, y0)] }
       }
-      if (it.modelo === HUECO) {
+      if (esHueco(it.modelo)) {
         lugar[it.id] = { pared: p, fila, s0: q.s0, s1: q.s1, z0, z1: z0 + it.alto, ...huellaDe(it.fondo, 0) }
-        if (fila === "piso") bajos.push({ x0, x1: x0 + a, alto: 0, fondo: 0, corrido: false })
+        // el libre corta la cubierta; el de escritorio la deja pasar si un vecino la carga (se ve abajo)
+        if (fila === "piso") bajos.push({ x0, x1: x0 + a, alto: 0, fondo: 0, corrido: !!m.cubierta, hueco: true })
         continue
       }
       n++
@@ -299,7 +330,20 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
       for (const b of g.tableros)
         tableros.push({ ...b, nombre: `${pre} ${m.nombre}: ${b.nombre}`, x0: r1(b.x0 + x0), x1: r1(b.x1 + x0), y0: r1(b.y0 + dy), y1: r1(b.y1 + dy), z0: r1(b.z0 + dz), z1: r1(b.z1 + dz) })
       lugar[it.id] = { pared: p, fila, s0: q.s0, s1: q.s0 + op.ancho, z0: dz, z1: dz + op.alto, ...huellaDe(op.fondo, op.gFrente) }
-      if (fila === "piso") bajos.push({ x0, x1: x0 + op.ancho, alto: op.alto, fondo: op.fondo, corrido: m.grupo === "Bajos" })
+      if (fila === "piso") bajos.push({ x0, x1: x0 + op.ancho, alto: op.alto, fondo: op.fondo, corrido: llevaCubierta(m) })
+    }
+    // hueco de escritorio: la cubierta pasa a la altura y el fondo del mueble que lo carga a un lado;
+    // sin cajonera o gabinete pegado no hay quién la sostenga
+    for (const h of bajos) {
+      if (!h.hueco || !h.corrido || !o.cubierta) continue
+      const vecino = bajos.find((b) => !b.hueco && b.corrido && (Math.abs(b.x1 - h.x0) < 1 || Math.abs(b.x0 - h.x1) < 1))
+      if (vecino) {
+        h.alto = vecino.alto
+        h.fondo = vecino.fondo
+      } else {
+        h.corrido = false
+        avisos.push(`El hueco para la silla${paredes.length > 1 ? ` (${NOMBRE_PARED[p].toLowerCase()})` : ""} necesita una cajonera o gabinete de escritorio pegado a un lado que cargue la cubierta.`)
+      }
     }
 
     // cubierta corrida sobre bajos de cocina seguidos y de la misma altura
@@ -350,7 +394,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
       const lados: ("izq" | "der")[] = c.forma === "L" ? [c.ladoL] : c.forma === "U" ? ["izq", "der"] : []
       for (const l of lados) {
         const enEsquina = l === "izq" ? pisoA[0] : pisoA[pisoA.length - 1]
-        if (enEsquina && enEsquina.modelo !== "esquinero" && enEsquina.modelo !== HUECO)
+        if (enEsquina && enEsquina.modelo !== "esquinero" && !esHueco(enEsquina.modelo))
           avisos.push(`Consejo: en la esquina ${l === "izq" ? "izquierda" : "derecha"} de la pared del fondo va mejor un «Esquinero ciego» (aprovecha el rincón).`)
       }
     } else if (p === "izq" || p === "der") {
@@ -367,7 +411,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
     const z0 = zAbertura(ab), z1 = z0 + ab.alto
     for (const it of items) {
       const l = lugar[it.id]
-      if (!l || l.pared !== ab.pared || it.modelo === HUECO) continue
+      if (!l || l.pared !== ab.pared || esHueco(it.modelo)) continue
       const a0 = base + l.s0, a1 = base + l.s1
       if (a0 < ab.desde + ab.ancho - 5 && a1 > ab.desde + 5 && l.z0 < z1 - 5 && l.z1 > z0 + 5)
         avisos.push(`${prefijo[it.id]?.trim() || ""} ${modeloDe(it.modelo)!.nombre} tapa ${ab.tipo === "puerta" ? "la puerta" : "la ventana"} de la ${NOMBRE_PARED[ab.pared].toLowerCase()}.`.trim())
