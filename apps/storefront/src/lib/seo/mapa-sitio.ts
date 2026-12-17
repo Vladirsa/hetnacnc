@@ -29,7 +29,7 @@ import { listCourses } from "@/lib/data/courses"
 import { trabajosAbiertos } from "@/lib/trabajos/datos"
 import { ESTADOS_LICITACION } from "@/lib/licitaciones-gobierno/estados"
 import { SITIO_CANONICO } from "@/lib/helpers/hreflang"
-import { CIUDADES, GUIAS, enCiudad } from "@/lib/seo/guias"
+import { CIUDADES, GUIAS, enCiudad, tallerDeGuia } from "@/lib/seo/guias"
 import { PROGRAMAS } from "@/lib/seo/programas"
 import { MIN_INDEXAR, categoriaMaquinas, inicioMaquinas, landingsDe, rutaModelo } from "@/lib/maquinas/datos"
 
@@ -62,6 +62,7 @@ const FIJAS: [string, Frecuencia, number][] = [
   ["/cotizar/router-cnc", "weekly", 0.8],
   ["/cotizar/corte-laser", "weekly", 0.8],
   ["/cotizar/corte-plasma", "weekly", 0.8],
+  ["/cotizar/laser-fibra", "weekly", 0.8],
   ["/cotizar/impresion-3d", "weekly", 0.8],
   ["/cotizar/suministro", "weekly", 0.7], // faltaba en el mapa (auditoría 25 nov 2026)
   ["/fabricacion", "weekly", 0.9],
@@ -167,7 +168,7 @@ async function ciudadesIndexables(): Promise<string[]> {
   const talleres = await listarTalleres().catch(() => [])
   const rutas: string[] = []
   for (const g of GUIAS.filter((x) => x.ciudades)) {
-    const delServicio = talleres.filter((t) => t.perfil.servicios.some((s) => g.coincide.includes(s)))
+    const delServicio = talleres.filter((t) => tallerDeGuia(g, t))
     for (const c of CIUDADES) {
       // Misma regla que la página (noindex si no): talleres de la red o empresas del directorio
       if (
@@ -197,8 +198,7 @@ export async function entradasMapa(archivo: ArchivoMapa): Promise<Entrada[]> {
           return [{ url: `${US}/cotizador`, lastModified: hoy, changeFrequency: "weekly" as Frecuencia, priority: 0.7, alternates: app }]
         })(),
         ...FIJAS.filter(([r]) => r !== "").map(([r, f, p]) => pagina(r, f, p, hoy)),
-        // despiece-muebles redirige al estudio de muebles (/cam/muebles): fuera del mapa
-        ...HERRAMIENTAS_DISENO.filter((h) => h.slug !== "despiece-muebles").map((h) => pagina(`/disenar/${h.slug}`, "weekly", 0.8, hoy)),
+        ...HERRAMIENTAS_DISENO.map((h) => pagina(`/disenar/${h.slug}`, "weekly", 0.8, hoy)),
         // Una página por modelo 3D paramétrico (STL gratis a la medida)
         ...MODELOS.map((m) => pagina(`/disenar/modelos-3d/${m.id}`, "monthly", 0.7, hoy)),
         // Guías CNC; de las ciudades sólo las que tienen talleres de ese

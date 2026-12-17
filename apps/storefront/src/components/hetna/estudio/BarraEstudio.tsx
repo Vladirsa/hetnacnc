@@ -13,7 +13,7 @@ import { useParams, usePathname } from "next/navigation"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { BotonTema } from "./BotonTema"
-import { ESCANEAR, ESTUDIOS, MODULOS_2D, ABRE_CON_VARIANTES, estudioDe, moduloDe, pestanaDe, type Estudio } from "@/lib/hetna/disenar"
+import { ESCANEAR, ESTUDIOS, MODULOS, ABRE_CON_VARIANTES, estudioDe, moduloDe, pestanaDe, type Estudio } from "@/lib/hetna/disenar"
 
 // Con qué herramienta abre cada estudio desde el botón 3D/2D. No la primera
 // pestaña: en temporada es la de Navidad y "2D Studio" abría Adornos navideños
@@ -32,7 +32,7 @@ export function BarraEstudio() {
   // En el celular las pestañas se desplazan de lado: deja a la vista la activa.
   // Sólo desplaza la tira de pestañas de lado (scrollIntoView podía mover la página).
   useEffect(() => {
-    document.querySelectorAll<HTMLElement>('[data-pestanas] [aria-current="page"]').forEach((a) => {
+    document.querySelectorAll<HTMLElement>('[data-pestanas] [aria-current="page"], [data-pestanas] [aria-current="true"]').forEach((a) => {
       const tira = a.closest<HTMLElement>("[data-pestanas]")
       if (!tira) return
       const ra = a.getBoundingClientRect(), rt = tira.getBoundingClientRect()
@@ -72,9 +72,15 @@ export function BarraEstudio() {
       {/* En celular cabe justo: gap menor y la palabra HETNA sólo desde 400 px
           (la barra se salía hasta 38 px; prueba 2 con 20 celulares, dic 2026) */}
       <div className="flex h-14 min-w-0 items-center gap-2 px-3 sm:gap-3 lg:px-4">
-        <LocalizedClientLink href="/" className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-2 text-[15px] font-extrabold tracking-wide" aria-label="Ir a HETNA CNC">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#F07A1A] shadow-[0_0_12px_#F07A1A]" />
-          <span className="hidden min-[400px]:inline"><T>HETNA</T></span>
+        {/* Logo oficial de HetNa CNC (pedido de Vlado, 16 dic 2026: nada de letras sueltas).
+            En celular sólo el hexágono, para que la barra no se salga de la pantalla. */}
+        <LocalizedClientLink href="/" className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center" aria-label="Ir a HETNA CNC">
+          <span className="block h-8 w-[31px] overflow-hidden sm:hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo-hetna.webp" alt="HetNa CNC" width={120} height={32} className="h-8 w-auto max-w-none" />
+          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-hetna.webp" alt="HetNa CNC" width={135} height={36} className="hidden h-9 w-auto sm:block" />
         </LocalizedClientLink>
 
         <nav aria-label="Estudio" className="flex shrink-0 rounded-[10px] bg-white/[0.06] p-1">
@@ -92,35 +98,13 @@ export function BarraEstudio() {
           ))}
         </nav>
 
-        {estudio === "2d" ? (
-          <nav aria-label="Módulos" className="hidden min-w-0 flex-1 lg:block">
-            <ul className="m-0 flex list-none gap-1 overflow-x-auto p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {MODULOS_2D.map((m) => {
-                const es = m.id === modulo.id
-                return (
-                  <li key={m.id} className="shrink-0">
-                    <LocalizedClientLink
-                      href={`/disenar/${m.pestanas[0]}`}
-                      aria-current={es ? "true" : undefined}
-                      className={`block whitespace-nowrap rounded-[8px] px-2.5 py-1.5 text-[13px] font-bold transition xl:px-3 ${
-                        es ? "bg-white/10 text-white" : "text-white/65 hover:bg-white/10 hover:text-white"
-                      }`}
-                    >
-                      <T>{m.nombre}</T>
-                    </LocalizedClientLink>
-                  </li>
-                )
-              })}
-            </ul>
-          </nav>
-        ) : (
-          <nav aria-label="Herramientas" className="hidden min-w-0 flex-1 lg:block">
-            <Pestanas estudio={estudio} actual={actual} />
-          </nav>
-        )}
+        {/* Módulos de los dos estudios (el 3D juntó sus 11 pestañas en 5, opción A, 16 dic 2026) */}
+        <nav aria-label="Módulos" className="hidden min-w-0 flex-1 lg:block">
+          <Modulos estudio={estudio} activo={modulo.id} />
+        </nav>
 
         <div className="ml-auto flex shrink-0 items-center gap-0.5 text-[13px] font-semibold sm:gap-1">
-          <LocalizedClientLink href="/disenar" className={`hidden rounded-[8px] px-2.5 py-1.5 text-white/65 hover:bg-white/10 hover:text-white sm:block ${estudio === "2d" ? "lg:hidden xl:block" : ""}`}>
+          <LocalizedClientLink href="/disenar" className={`hidden rounded-[8px] px-2.5 py-1.5 text-white/65 hover:bg-white/10 hover:text-white sm:block lg:hidden xl:block`}>
             <T>Todas</T>
           </LocalizedClientLink>
           <LocalizedClientLink href="/user" className="whitespace-nowrap rounded-[8px] px-2 py-1.5 text-white/65 sm:px-2.5 hover:bg-white/10 hover:text-white">
@@ -129,11 +113,19 @@ export function BarraEstudio() {
           <BotonTema />
         </div>
       </div>
-      <nav aria-label="Herramientas" className="border-t border-white/5 px-3 pb-2 pt-1 lg:hidden">
-        <Pestanas estudio={estudio} actual={actual} />
-      </nav>
-      {estudio === "2d" && (
-        <nav aria-label="Herramientas del módulo" className="hidden border-t border-white/5 px-4 py-1.5 lg:block">
+      {/* Celular: el 2D sigue con todas sus pestañas en una tira; el 3D enseña sus
+          5 módulos y abajo las herramientas del módulo. */}
+      {estudio === "3d" ? (
+        <nav aria-label="Módulos" className="border-t border-white/5 px-3 pb-2 pt-1 lg:hidden">
+          <Modulos estudio={estudio} activo={modulo.id} />
+        </nav>
+      ) : (
+        <nav aria-label="Herramientas" className="border-t border-white/5 px-3 pb-2 pt-1 lg:hidden">
+          <Pestanas estudio={estudio} actual={actual} />
+        </nav>
+      )}
+      {modulo.pestanas.length > 1 && (
+        <nav aria-label="Herramientas del módulo" className={`border-t border-white/5 px-3 py-1.5 lg:block lg:px-4 ${estudio === "3d" ? "" : "hidden"}`}>
           <Pestanas estudio={estudio} actual={actual} slugs={modulo.pestanas} />
         </nav>
       )}
@@ -146,6 +138,29 @@ export function BarraEstudio() {
         }`}
       />
     </header>
+  )
+}
+
+function Modulos({ estudio, activo }: { estudio: Estudio; activo: string }) {
+  return (
+    <ul data-pestanas className="m-0 flex list-none gap-1 overflow-x-auto p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {MODULOS[estudio].map((m) => {
+        const es = m.id === activo
+        return (
+          <li key={m.id} className="shrink-0">
+            <LocalizedClientLink
+              href={`/disenar/${m.pestanas[0]}`}
+              aria-current={es ? "true" : undefined}
+              className={`block whitespace-nowrap rounded-[8px] px-2.5 py-1.5 text-[13px] font-bold transition xl:px-3 ${
+                es ? "bg-white/10 text-white" : "text-white/65 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <T>{m.nombre}</T>
+            </LocalizedClientLink>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

@@ -44,4 +44,6 @@ export const corsAppMiddlewares = [
   { matcher: "/api/cotizador-catalogo", middlewares: [corsApp] },
   { matcher: "/api/cotizador-catalogo/*", middlewares: [corsApp] },
   { matcher: "/api/cotizador-calendario", middlewares: [corsApp] },
+  { matcher: "/api/cotizador-solicitudes", middlewares: [corsApp] },
+  { matcher: "/api/cotizador-solicitudes/*", middlewares: [corsApp] },
 ]

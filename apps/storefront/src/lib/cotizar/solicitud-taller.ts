@@ -44,6 +44,8 @@ export type SolicitudTallerInput = {
   con_factura?: boolean
   repite_folio?: string
   medidas_archivo?: string
+  /** Medidas en números para el simulador de la app del taller (packages/api/src/lib/pieza-trabajo.ts) */
+  pieza?: Record<string, unknown>
   archivos?: ArchivoSubido[]
   servicio?: string
   material?: string

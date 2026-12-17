@@ -126,7 +126,7 @@ const GUIAS = [
 
 <h2>Si nada de esto funciona</h2>
 <p>Cuéntalo en el foro con foto de la orilla, tu máquina, la fresa o la potencia, y los parámetros que usas. Con esos datos, otros talleres te dicen qué cambiar.</p>
-<p><a href="/mx/foro-cnc/router-cnc">Preguntar en Router CNC</a> · <a href="/mx/foro-cnc/corte-laser">Preguntar en Corte láser</a> · <a href="/mx/cotizar/corte-laser">Calcular precio de corte láser en MDF</a></p>
+<p><a href="/mx/foro-cnc/router-cnc">Preguntar en Router CNC</a> · <a href="/mx/foro-cnc/corte-laser">Preguntar en Corte láser</a> · <a href="/mx/cotizar/corte-laser">Pedir precio de corte láser en MDF a talleres</a></p>
 `,
   },
   {
@@ -184,7 +184,7 @@ const GUIAS = [
 
 <h2>Para practicar y conseguir clientes</h2>
 <p>Las calculadoras de HETNA te dan un rango de referencia para láser, router, plasma e impresión 3D. Y si tienes taller, en la red te llegan solicitudes reales con material, medidas y cantidad para que cotices.</p>
-<p><a href="/mx/cotizar/router-cnc">Calculadora de router CNC</a> · <a href="/mx/talleres/unete">Registrar mi taller y recibir solicitudes</a> · <a href="/mx/foro-cnc/precios-negocio">Preguntar en Precios y negocio</a></p>
+<p><a href="/mx/cotizar/router-cnc">Cotizar router CNC con talleres</a> · <a href="/mx/talleres/unete">Registrar mi taller y recibir solicitudes</a> · <a href="/mx/foro-cnc/precios-negocio">Preguntar en Precios y negocio</a></p>
 `,
   },
 ]

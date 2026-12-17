@@ -118,12 +118,12 @@ export const EFECTOS: Record<string, { nombre: string }> = {
 }
 
 const CAMPOS_MARCADO: Campo[] = [
-  { k: "fuente", etiqueta: "Fuente", tipo: "opcion", opciones: opciones(FUENTES), inicial: "q20", seccion: "Máquina", maquina: true },
-  { k: "lente", etiqueta: "Lente F-theta", tipo: "opcion", opciones: opciones(LENTES_F), inicial: "110", seccion: "Máquina", maquina: true },
-  { k: "material", etiqueta: "Material", tipo: "opcion", opciones: opciones(MAT_FIBRA), inicial: "inox", seccion: "Material", req: true },
-  { k: "efecto", etiqueta: "Efecto", tipo: "opcion", opciones: opciones(EFECTOS), inicial: "marcado", seccion: "Trabajo" },
-  { k: "profundidad", etiqueta: "Profundidad deseada", tipo: "numero", unidad: "mm", inicial: 0.1, seccion: "Trabajo", si: { k: "efecto", v: "profundo" } },
-  { k: "area_cm2", etiqueta: "Área a marcar (para el tiempo)", tipo: "numero", unidad: "cm²", seccion: "Trabajo" },
+  { k: "fuente", etiqueta: "Fuente", tipo: "opcion", opciones: opciones(FUENTES), inicial: "q20", seccion: "Máquina", maquina: true, basico: true, explica: "La fuente es el láser de tu marcadora. Su tipo y sus watts vienen en la placa: Q-switch (Raycus, Max) es la común; MOPA (JPT) permite negro y colores; UV es para plásticos y vidrio." },
+  { k: "lente", etiqueta: "Lente F-theta", tipo: "opcion", opciones: opciones(LENTES_F), inicial: "110", seccion: "Máquina", maquina: true, explica: "La lente de abajo del cabezal. Define el área de trabajo (110 × 110 mm, 200 × 200 mm…). Área más chica = punto más fino y más fuerza por punto." },
+  { k: "material", etiqueta: "Material", tipo: "opcion", opciones: opciones(MAT_FIBRA), inicial: "inox", seccion: "Material", req: true, basico: true, explica: "Lo que vas a marcar. La fibra es para metales y algunos plásticos oscuros; vidrio, silicona y plásticos claros piden láser UV; madera y acrílico, láser CO₂." },
+  { k: "efecto", etiqueta: "¿Qué acabado quieres?", tipo: "opcion", opciones: opciones(EFECTOS), inicial: "marcado", seccion: "Trabajo", basico: true, explica: "Marcado = raya la superficie (gris o blanco), rápido. Negro = oscurece sin quitar material. Grabado profundo = quita material hasta sentir el relieve, con muchas pasadas. Color = sólo con fuente MOPA." },
+  { k: "profundidad", etiqueta: "Profundidad deseada", tipo: "numero", unidad: "mm", inicial: 0.1, seccion: "Trabajo", basico: true, si: { k: "efecto", v: "profundo" }, explica: "Qué tan hondo quieres el grabado. 0.1 mm ya se siente con la uña; 0.3–0.5 mm es para sellos y troqueles." },
+  { k: "area_cm2", etiqueta: "Área a marcar (para el tiempo)", tipo: "numero", unidad: "cm²", seccion: "Trabajo", explica: "Ancho × alto de lo que se rellena, en centímetros. Un logo de 3 × 2 cm son 6 cm². Sirve para estimar el tiempo." },
 ]
 
 export const calcFibraMarcado = (e: Entrada): Resultado => {
@@ -193,17 +193,36 @@ export const calcFibraMarcado = (e: Entrada): Resultado => {
     b.filas.push({ etiqueta: "Tiempo estimado", valor: minutos(t), nota: "incluye saltos del galvo" })
     R.datos.tiempo_min = r(t, 2)
   }
+  // --- física del pulso (exacta: sale de potencia, frecuencia, velocidad y punto) ---
+  const potMedia = (F.w * p) / 100 // W que de verdad salen
+  const energia = potMedia / P.f // mJ por pulso (W ÷ kHz)
+  const dPunto = Lz.punto // mm
+  const pasoPulso = v / (P.f * 1000) // mm entre un pulso y el siguiente
+  const traslapePulso = 1 - pasoPulso / dPunto
+  const traslapeLinea = 1 - P.hatch / dPunto
+  const fluencia = energia / 1000 / (Math.PI * Math.pow(dPunto / 20, 2)) // J/cm²
+  const anchoPulsoNs = F.tipo === "mopa" ? (P.pulso ?? 200) : F.tipo === "q" ? 100 : 20
+  const pico = energia / 1000 / (anchoPulsoNs * 1e-9) / 1000 // kW
+  const bf = bloque(R, "Física del pulso")
+  bf.filas.push({ etiqueta: "Energía por pulso", valor: `${fmt(energia, 2)} mJ`, nota: `potencia media ÷ frecuencia (${fmt(potMedia, 1)} W ÷ ${P.f} kHz)` })
+  bf.filas.push({ etiqueta: "Potencia pico", valor: `≈ ${fmt(pico, pico < 10 ? 1 : 0)} kW`, nota: `energía ÷ duración del pulso (≈ ${anchoPulsoNs} ns)` })
+  bf.filas.push({ etiqueta: "Fluencia (energía por área)", valor: `${fmt(fluencia, fluencia < 10 ? 1 : 0)} J/cm²`, nota: `sobre un punto de ${fmt(dPunto * 1000)} µm: es lo que decide si marca, oscurece o arranca material` })
+  bf.filas.push({ etiqueta: "Traslape entre pulsos", valor: traslapePulso > 0 ? `${fmt(traslapePulso * 100)} %` : "0 % (puntos separados)", nota: traslapePulso > 0 ? `cada pulso cae a ${fmt(pasoPulso * 1000, 1)} µm del anterior` : `los pulsos caen a ${fmt(pasoPulso * 1000)} µm y el punto mide ${fmt(dPunto * 1000)} µm: se ve punteado; sube la frecuencia o baja la velocidad` })
+  bf.filas.push({ etiqueta: "Traslape entre líneas", valor: traslapeLinea > 0 ? `${fmt(traslapeLinea * 100)} %` : "0 % (líneas separadas)", nota: traslapeLinea > 0 ? `relleno de ${fmt(P.hatch, 3)} mm contra punto de ${fmt(dPunto, 3)} mm` : `relleno de ${fmt(P.hatch, 3)} mm contra punto de ${fmt(dPunto, 3)} mm: va rápido y el calor suele cerrar el hueco; para un relleno sólido baja el relleno a ${fmt(dPunto * 0.8, 3)} mm` })
+  if (traslapePulso <= 0 && efecto !== "marcado") R.avisos.push("Con esta velocidad y frecuencia los pulsos no se tocan: el relleno sale punteado. Sube la frecuencia o baja la velocidad.")
+  R.datos = { ...R.datos, energia_pulso_mj: r(energia, 3), fluencia_j_cm2: r(fluencia, 1), traslape_pulso_pct: r(Math.max(0, traslapePulso) * 100) }
+
   const b2 = bloque(R, "Tu máquina")
   b2.filas.push({ etiqueta: "Fuente", valor: F.nombre })
   b2.filas.push({ etiqueta: "Lente", valor: Lz.nombre, nota: Lz.nota })
-  b2.filas.push({ etiqueta: "Punto", valor: `≈ ${fmt(Lz.punto * 1000)} µm`, nota: P.hatch < Lz.punto * 0.5 ? "el hatch es más fino que el punto: sobrelapa mucho (está bien para negro/color)" : "hatch adecuado" })
+  b2.filas.push({ etiqueta: "Punto", valor: `≈ ${fmt(Lz.punto * 1000)} µm`, nota: P.hatch < Lz.punto * 0.5 ? "el hatch es más fino que el punto: sobrelapa mucho (está bien para negro/color)" : P.hatch > Lz.punto ? "relleno más abierto que el punto: marcado rápido" : "hatch adecuado" })
   if (P.nota) R.consejos.push(P.nota)
   if (M.aviso) R.consejos.push(M.aviso)
   if (F.nota) R.consejos.push(F.nota)
   R.consejos.push(F.tipo === "uv" ? "Protección de ojos: lentes certificados para 355 nm (UV). Los de fibra (1064 nm) NO protegen del UV." : "Protección de ojos: lentes certificados para 1064 nm con OD 5 o más. Una marcadora de galvo abierta es láser clase 4: el reflejo en el metal daña la retina sin que lo sientas.")
   R.consejos.push("Haz una matriz de prueba (velocidad × potencia, 5 × 5 cuadros de 5 mm) en un retazo del mismo lote: cada fuente, lente y acabado del metal cambia el resultado.")
   if (M.grupo === "Metales" && efecto !== "profundo") R.consejos.push("Extracción de humos siempre: el marcado de metal genera partículas finas de óxido.")
-  R.datos = { ...R.datos, velocidad_mm_s: r(v), potencia_pct: r(p), frecuencia_khz: P.f, hatch_mm: P.hatch, pasadas: total }
+  R.datos = { ...R.datos, velocidad_mm_s: r(v), potencia_pct: r(p), frecuencia_khz: P.f, hatch_mm: P.hatch, pasadas: total } // conserva la física del pulso
   R.confianza = clamp(R.confianza, 20, 100)
   return R
 }
@@ -218,15 +237,20 @@ export const FIBRA_MARCADO: Calculadora = {
 }
 
 // ---------- corte de lámina con fibra ----------
-// [espesor mm, m/min] por potencia (kW)
-const CORTE: Record<string, { nombre: string; gas: string; tablas: Record<string, number[][]> }> = {
+// [espesor mm, m/min] por potencia (kW).
+// Revisado el 16 dic 2026 contra las tablas de proceso de fuentes Raycus de 1, 1.5, 2.2 y 3.3 kW que publican
+// sus distribuidores (punto medio del rango de cada espesor). Se bajaron los puntos que quedaban arriba del
+// rango: acero al carbón de 3 mm a 2 y 3 kW, 5 mm a 1.5 kW, y casi todo el inoxidable de 1 a 3 kW (de 5 mm en
+// adelante salía 20–80% más rápido que la tabla). Las tablas de 6 y 12 kW y las de latón y galvanizado no
+// tienen todavía una tabla de fabricante con qué compararlas.
+export const CORTE: Record<string, { nombre: string; gas: string; tablas: Record<string, number[][]> }> = {
   acero_dulce: {
     nombre: "Acero al carbón (A36, 1018)", gas: "oxígeno (0.5–0.8 bar); en ≤ 3 mm nitrógeno o aire a 10–14 bar va más rápido y sin óxido",
     tablas: {
       "1": [[1, 10], [2, 5], [3, 3.5], [4, 2.6], [6, 1.5], [8, 1]],
-      "1.5": [[1, 14], [2, 6.5], [3, 3.8], [5, 2], [6, 1.6], [8, 1.1], [10, 0.8]],
-      "2": [[1, 20], [2, 8], [3, 5], [6, 2.2], [8, 1.5], [10, 1.1], [12, 0.9]],
-      "3": [[1, 30], [3, 5.5], [6, 2.6], [10, 1.4], [12, 1.1], [16, 0.8], [20, 0.6]],
+      "1.5": [[1, 14], [2, 6.5], [3, 3.8], [5, 1.7], [6, 1.5], [8, 1.1], [10, 0.9]],
+      "2": [[1, 20], [2, 8], [3, 4], [6, 2.2], [8, 1.5], [10, 1.1], [12, 0.9]],
+      "3": [[1, 30], [3, 4.3], [5, 3.2], [6, 2.6], [8, 2], [10, 1.5], [12, 1.1], [16, 0.8], [20, 0.6]],
       "6": [[3, 6], [6, 3], [10, 2], [16, 0.85], [20, 0.7], [25, 0.5]],
       "12": [[3, 7], [6, 3.5], [10, 2.5], [16, 1.6], [20, 1.2], [25, 0.9], [30, 0.6]],
     },
@@ -234,10 +258,10 @@ const CORTE: Record<string, { nombre: string; gas: string; tablas: Record<string
   inoxidable: {
     nombre: "Acero inoxidable (304, 316)", gas: "nitrógeno 12–18 bar (canto limpio, sin oxidar)",
     tablas: {
-      "1": [[1, 18], [2, 6], [3, 2.5], [4, 1.2]],
-      "1.5": [[1, 22], [2, 9], [3, 4], [5, 1.8]],
-      "2": [[1, 25], [2, 12], [3, 6], [5, 2.5], [6, 1.5]],
-      "3": [[1, 35], [3, 10], [5, 4], [8, 1.5], [10, 1]],
+      "1": [[1, 13], [2, 6], [3, 3], [4, 1], [5, 0.6]],
+      "1.5": [[1, 20], [2, 7], [3, 4.5], [4, 3], [5, 1.5], [6, 0.8]],
+      "2": [[1, 28], [2, 10], [3, 5], [4, 3], [5, 2], [6, 1.5]],
+      "3": [[1, 31], [2, 21], [3, 8.5], [4, 5.7], [5, 3.3], [6, 2.3], [8, 1.1], [10, 0.55]],
       "6": [[3, 18], [6, 6], [10, 3], [12, 2], [16, 1]],
       "12": [[3, 40], [6, 15], [10, 6], [16, 2.5], [20, 1.5], [25, 0.8]],
     },
@@ -245,10 +269,10 @@ const CORTE: Record<string, { nombre: string; gas: string; tablas: Record<string
   aluminio: {
     nombre: "Aluminio (5052, 6061)", gas: "nitrógeno 12–18 bar",
     tablas: {
-      "1": [[1, 12], [2, 4], [3, 1.5]],
+      "1": [[1, 12], [2, 4], [3, 1]],
       "1.5": [[1, 16], [2, 6], [3, 2.5], [4, 1.2]],
       "2": [[1, 20], [2, 8], [3, 4], [5, 1.5]],
-      "3": [[1, 28], [3, 7], [5, 3], [8, 1.2]],
+      "3": [[1, 28], [2, 16.5], [3, 7.5], [4, 5.5], [5, 3], [8, 1.2]],
       "6": [[3, 20], [6, 6], [10, 2], [12, 1.4]],
       "12": [[3, 35], [6, 12], [10, 4.5], [16, 1.8], [20, 1.1]],
     },
@@ -278,11 +302,11 @@ const CORTE: Record<string, { nombre: string; gas: string; tablas: Record<string
 export const PRESETS_FIBRA_CORTE: Preset[] = [1, 1.5, 2, 3, 6, 12].map((kw) => ({ id: `kw${kw}`, nombre: `Fuente de ${kw} kW`, valores: { potencia_kw: kw } }))
 
 const CAMPOS_CORTE: Campo[] = [
-  { k: "potencia_kw", etiqueta: "Potencia de la fuente", tipo: "numero", unidad: "kW", inicial: 1.5, seccion: "Máquina", maquina: true },
-  { k: "material", etiqueta: "Material", tipo: "opcion", opciones: opciones(Object.fromEntries(Object.entries(CORTE).map(([k, v]) => [k, { nombre: v.nombre }]))), inicial: "acero_dulce", seccion: "Material", req: true },
-  { k: "espesor", etiqueta: "Espesor", tipo: "numero", unidad: "mm", inicial: 3, seccion: "Material", req: true },
-  { k: "longitud_corte", etiqueta: "Largo total de corte", tipo: "numero", unidad: "m", seccion: "Trabajo" },
-  { k: "perforaciones", etiqueta: "Perforaciones (contornos)", tipo: "numero", seccion: "Trabajo" },
+  { k: "potencia_kw", etiqueta: "Potencia de la fuente", tipo: "numero", unidad: "kW", inicial: 1.5, seccion: "Máquina", maquina: true, basico: true, explica: "Los kilowatts del láser de tu cortadora (1 kW = 1,000 W). Viene en la placa de la fuente: 1.5 kW, 3 kW, 6 kW…" },
+  { k: "material", etiqueta: "Material", tipo: "opcion", opciones: opciones(Object.fromEntries(Object.entries(CORTE).map(([k, v]) => [k, { nombre: v.nombre }]))), inicial: "acero_dulce", seccion: "Material", req: true, basico: true, explica: "El metal de la lámina. Cada uno pide su gas: oxígeno en acero al carbón, nitrógeno en inoxidable y aluminio." },
+  { k: "espesor", etiqueta: "Espesor", tipo: "numero", unidad: "mm", inicial: 3, seccion: "Material", req: true, basico: true, explica: "El grueso de la lámina. Puedes escribirlo en pulgadas (1/8\", 1/4\"). Calibre 16 ≈ 1.5 mm, calibre 11 ≈ 3 mm." },
+  { k: "longitud_corte", etiqueta: "Largo total de corte", tipo: "numero", unidad: "m", seccion: "Trabajo", explica: "Los metros de corte de todas tus piezas (su perímetro). Sirve para estimar el tiempo." },
+  { k: "perforaciones", etiqueta: "Perforaciones (contornos)", tipo: "numero", seccion: "Trabajo", explica: "Cuántas veces el láser tiene que atravesar la lámina para empezar: una por cada pieza y una por cada agujero." },
 ]
 
 export const calcFibraCorte = (e: Entrada): Resultado => {

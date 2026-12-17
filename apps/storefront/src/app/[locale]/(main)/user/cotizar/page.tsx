@@ -2,7 +2,7 @@ import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 
-import { CotizadorCliente } from "@/components/hetna/cotizador/CotizadorCliente"
+import { AsistenteCotizar } from "@/components/hetna/cotizador/AsistenteCotizar"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { retrieveCustomer } from "@/lib/data/customer"
 
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic"
 
 const metadataEs: Metadata = {
   title: "Cotizar una pieza",
-  description: "Sube tu archivo, ve tu pieza y recibe un estimado al instante; después pide propuestas reales a talleres CNC verificados.",
+  description: "Contesta unas preguntas sencillas o sube tu archivo y recibe propuestas de talleres CNC verificados.",
   robots: { index: false, follow: false },
 }
 
@@ -24,8 +24,7 @@ export default async function CotizarClientePage() {
         <div>
           <h1 className="text-[26px] font-bold text-[#1B1B18]"><TS>Cotizar una pieza</TS></h1>
           <p className="mt-1 max-w-[640px] text-[15px] text-[#4A4943]">
-            <TS>Sube tu archivo, ve la pieza y conoce un estimado al instante. Cuando quieras el precio real, pídelo a los talleres
-            verificados: ellos te mandan su propuesta y tú eliges.</TS>
+            <TS>Contesta unas preguntas sencillas o sube tu archivo. Los talleres verificados te mandan su propuesta con precio y tú eliges.</TS>
           </p>
         </div>
         <LocalizedClientLink href="/user/solicitudes" className="text-sm font-semibold text-[#C2560A] hover:underline">
@@ -33,7 +32,7 @@ export default async function CotizarClientePage() {
         </LocalizedClientLink>
       </div>
       <div className="mt-6">
-        <CotizadorCliente email={customer?.email} nombre={nombre} />
+        <AsistenteCotizar emailInicial={customer?.email} nombreInicial={nombre} />
       </div>
     </section>
   )

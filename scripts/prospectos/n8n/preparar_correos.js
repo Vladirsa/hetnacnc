@@ -155,15 +155,15 @@ const T = {
       1: (r) => ({
         asunto: r.empresa + ': ' + ejemplosComprador(r).asunto,
         cuerpo: '<p>Les escribo de <b>HETNA CNC</b>, la red mexicana de talleres CNC (router, láser, plasma, torno y fresadora). Pensamos que les puede servir para ' + ejemplosComprador(r).para + '.</p>' +
-          '<ul><li><b>Precio aproximado al momento:</b> en la página de cotizar o mandando las medidas por WhatsApp al +52 221 707 6014.</li>' +
+          '<ul><li><b>Cotizar es sencillo:</b> en la página de cotizar contestan unas preguntas o suben su archivo; también pueden mandar las medidas por WhatsApp al +52 221 707 6014.</li>' +
           '<li><b>Varias propuestas:</b> suben su plano o foto y los talleres de la red les cotizan; ustedes eligen.</li>' +
           '<li><b>Pago seguro:</b> pagan con Mercado Pago dentro de HETNA y el taller empieza cuando el pago está confirmado; cada taller les factura (CFDI).</li></ul>' +
           '<p>Pedir cotización no tiene costo para ustedes.</p>' +
-          boton(liga('/cotizar', r, 1), 'Ver un precio aproximado'),
+          boton(liga('/cotizar', r, 1), 'Pedir propuestas'),
       }),
       2: (r) => ({
         asunto: '¿Tienen alguna pieza o proyecto por fabricar este mes?',
-        cuerpo: '<p>Retomo mi correo anterior. Si tienen algo por fabricar (' + ejemplosComprador(r).corto + '), manden las medidas, el material y la cantidad, y les damos un precio aproximado en minutos.</p>' +
+        cuerpo: '<p>Retomo mi correo anterior. Si tienen algo por fabricar (' + ejemplosComprador(r).corto + '), manden las medidas, el material y la cantidad, y les ayudamos a pedir propuestas a los talleres.</p>' +
           '<p>Si les conviene, varios talleres verificados de la red les mandan su propuesta formal.</p>' +
           boton(liga('/cotizar', r, 2), 'Cotizar mi proyecto'),
       }),
@@ -265,8 +265,8 @@ const VARIANTES = {
       (r) => ({
         asunto: '¿Necesitan cortar o maquinar algo, ' + r.empresa + '?',
         cuerpo: '<p>Soy Vladimir, de HETNA CNC. Conectamos empresas con talleres CNC verificados de México (láser, router, plasma, torno y fresadora).</p>' +
-          '<p>Si tienen una pieza o un proyecto (' + ejemplosComprador(r).corto + '), en la página de cotizar ven un precio aproximado al instante y varios talleres les mandan su propuesta. Pedirla no cuesta.</p>' +
-          '<p><a href="' + liga('/cotizar', r, 1) + '">Ver un precio aproximado</a> · o respondan este correo con las medidas y les ayudo.</p>',
+          '<p>Si tienen una pieza o un proyecto (' + ejemplosComprador(r).corto + '), en la página de cotizar contestan unas preguntas o suben su archivo, y varios talleres les mandan su propuesta con precio. Pedirla no cuesta.</p>' +
+          '<p><a href="' + liga('/cotizar', r, 1) + '">Pedir propuestas</a> · o respondan este correo con las medidas y les ayudo.</p>',
       }),
     ],
   },
@@ -277,7 +277,7 @@ const NOVEDADES = {
   vendedor: [
     (r) => ({
       asunto: 'Novedades de HETNA CNC para talleres',
-      cuerpo: '<p>Los clientes ya pueden ver en HETNA un precio aproximado al instante y pedir propuestas a los talleres de su zona. Si quieren recibir esas solicitudes, regístrense gratis (sólo pagan 1 % sus primeros meses (después 5 %) cuando venden):</p>' +
+      cuerpo: '<p>Los clientes ya pueden cotizar en HETNA paso a paso, con preguntas sencillas o subiendo su archivo, y pedir propuestas a los talleres de su zona. Si quieren recibir esas solicitudes, regístrense gratis (sólo pagan 1 % sus primeros meses (después 5 %) cuando venden):</p>' +
         boton(liga('/talleres/unete', r, r._paso), 'Recibir solicitudes'),
     }),
     (r) => ({
@@ -298,8 +298,8 @@ const NOVEDADES = {
   ],
   comprador: [
     (r) => ({
-      asunto: 'Cotiza tu pieza CNC al instante',
-      cuerpo: '<p>En HETNA ya puedes subir tu archivo o escribir las medidas y ver un precio aproximado al momento. Si te conviene, varios talleres te mandan su propuesta.</p>' + boton(liga('/cotizar', r, r._paso), 'Ver un precio aproximado'),
+      asunto: 'Cotiza tu pieza CNC paso a paso',
+      cuerpo: '<p>En HETNA ya puedes subir tu archivo o contestar unas preguntas sencillas, y varios talleres te mandan su propuesta con precio. Comparas y eliges.</p>' + boton(liga('/cotizar', r, r._paso), 'Pedir propuestas'),
     }),
     (r) => ({
       asunto: 'Talleres CNC verificados cerca de ustedes',
@@ -330,11 +330,11 @@ const SOLICITUD = {
       asunto: 'Sobre lo que buscan fabricar: ' + necesidad.slice(0, 60),
       cuerpo: '<p>Vimos su publicación donde buscan quién les fabrique: <b>' + esc(necesidad) + '</b>.</p>' +
         '<p>En <b>HETNA CNC</b> talleres verificados' + zona + ' (corte láser, router, plasma, torno y fresadora) les cotizan <b>sin costo</b>:</p>' +
-        '<ul><li>Ven un <b>precio aproximado al momento</b> con las medidas y el material.</li>' +
-        '<li>Si les conviene, varios talleres les mandan su propuesta formal y ustedes eligen.</li>' +
+        '<ul><li>Contestan unas preguntas sencillas o suben su archivo, <b>sin saber de máquinas</b>.</li>' +
+        '<li>Varios talleres les mandan su propuesta con precio y ustedes eligen.</li>' +
         '<li>Pagan con Mercado Pago dentro de HETNA y el taller empieza con el pago confirmado; cada taller factura (CFDI).</li></ul>' +
         '<p>Ya les dejamos la solicitud capturada, sólo revisen los datos:</p>' +
-        boton(liga('/cotizar?desde=cazador&pieza=' + encodeURIComponent(necesidad), r, 1), 'Ver precio y pedir cotización') +
+        boton(liga('/cotizar?desde=cazador&pieza=' + encodeURIComponent(necesidad), r, 1), 'Pedir cotización') +
         '<p style="font-size:13px;color:#6b7280">Si ya lo resolvieron, ¡qué bueno! Guarden la liga para su próximo proyecto.</p>',
     };
   },
@@ -342,7 +342,7 @@ const SOLICITUD = {
     const necesidad = String(r.productos_servicios || 'su proyecto').slice(0, 140);
     return {
       asunto: '¿Ya encontraron quién les fabrique ' + necesidad.slice(0, 50) + '?',
-      cuerpo: '<p>Retomo mi correo anterior. Si todavía buscan quién les haga <b>' + esc(necesidad) + '</b>, en un par de minutos pueden tener un precio aproximado y propuestas de talleres verificados, sin costo.</p>' +
+      cuerpo: '<p>Retomo mi correo anterior. Si todavía buscan quién les haga <b>' + esc(necesidad) + '</b>, pueden pedir propuestas de talleres verificados sin costo: contestan unas preguntas sencillas o suben su archivo.</p>' +
         '<p>También pueden mandar las medidas o una foto por WhatsApp al +52 221 707 6014.</p>' +
         boton(liga('/cotizar?desde=cazador&pieza=' + encodeURIComponent(necesidad), r, 2), 'Cotizar ahora'),
     };

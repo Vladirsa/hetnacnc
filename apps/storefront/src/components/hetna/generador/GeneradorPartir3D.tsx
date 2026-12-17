@@ -469,7 +469,7 @@ export function GeneradorPartir3D() {
 
                   <button type="button" onClick={cotizar} className="w-full bg-[#16794F] hover:bg-[#12623F] text-white font-semibold py-3.5 rounded-[10px] text-[15px] flex items-center justify-center gap-2">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5M9 13h7M9 17h4" /></svg>
-                    <T>Ver precio de todas las piezas en el Cotizador</T>
+                    <T>Pedir precio de todas las piezas a los talleres</T>
                   </button>
                   <div className="grid sm:grid-cols-2 gap-2">
                     <button type="button" onClick={bajarZip} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3.5 rounded-[10px] text-[15px]">

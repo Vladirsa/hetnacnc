@@ -11,7 +11,7 @@ import { hacerExplicativo } from "../lib/fabrica/explicativo"
 export default async function estudioExplicativo(container: MedusaContainer) {
   const logger = container.resolve("logger")
   try {
-    if ((await leerEstudioCfg(container.resolve(ContainerRegistrationKeys.PG_CONNECTION))).explicativo === false) return
+    if ((await leerEstudioCfg(container.resolve(ContainerRegistrationKeys.PG_CONNECTION))).explicativo !== true) return
     const r = await hacerExplicativo(container, logger)
     if (!r.hecho) logger.info(`[explicativo] hoy no: ${r.motivo}`)
   } catch (e) {

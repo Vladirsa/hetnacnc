@@ -3,6 +3,7 @@
 // Pasa por ImagenSegura: estas direcciones vienen de la base o del navegador,
 // y next/image TRUENA con las que no empiezan en "/" o "https://" (una vista
 // previa "blob:", por ejemplo).
+import { ProbarEjemplo } from "@/components/hetna/estudio/ProbarEjemplo"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { BotonesCam } from "./BotonesCam"
 import { ImagenSegura as Image } from '@/components/hetna/ImagenSegura'
@@ -338,6 +339,7 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
           <span className="text-[11.5px] text-[#8A97AB]"><T>JPG, PNG o WebP · hasta 20 MB · o pégala con Ctrl+V</T></span>
           <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" className="hidden" onChange={(e) => abrir(e.target.files?.[0])} />
         </label>
+        <ProbarEjemplo slug="vectorizador" abrir={abrir} oscuro />
         {error && <Aviso tipo="error">{error}</Aviso>}
         {opcionesPanel}
         <p className="m-0 mt-auto text-[11.5px] text-[#5B6880]"><T>Tu imagen no se sube a ningún servidor: todo se hace en tu navegador.</T></p>
@@ -472,7 +474,7 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
                 <BotonesCam nombre={archivo} dxf={bajarDXF} compacto />
                 {fab.usarKerf && <p className="m-0 text-[12px] text-[#8A97AB]"><T>{`Con kerf compensado (${fab.kerf} mm). Al Cotizador y al taller va sin compensar.`}</T></p>}
               </TarjetaExport>
-              <TarjetaExport titulo="¿Cuánto cuesta cortarlo?" nota="Ve el precio al instante en el Cotizador.">
+              <TarjetaExport titulo="¿Cuánto cuesta cortarlo?" nota="Manda tu archivo y los talleres te mandan su precio.">
                 <div className="flex gap-2">
                   <Boton
                     tipo="verde"
@@ -481,7 +483,7 @@ export function GeneradorVectorizador({ cabecera }: { cabecera?: React.ReactNode
                         setAviso("El archivo es muy grande para pasarlo al Cotizador. Descárgalo y súbelo ahí.")
                     }}
                   >
-                    <T>Cotizador</T>
+                    <T>Pedir precio</T>
                   </Boton>
                 </div>
               </TarjetaExport>

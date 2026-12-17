@@ -88,6 +88,7 @@ export function Estudio2D({
   descargas,
   vacio,
   vista3D,
+  vistaInicial,
   nombre3D = "Armado 3D",
   plano,
   sinAcomodo = false,
@@ -131,6 +132,8 @@ export function Estudio2D({
   vacio?: React.ReactNode
   // vista del objeto armado: si viene, es la vista principal y el 2D queda en otra pestaña
   vista3D?: React.ReactNode
+  // con vista 3D, cuál se abre primero (en el Estudio 2D, las piezas planas)
+  vistaInicial?: "3d" | "2d"
   // nombre de la pestaña de la vista 3D
   nombre3D?: string
   // plano técnico (pestaña aparte), p. ej. el de los engranes
@@ -158,13 +161,76 @@ export function Estudio2D({
   const { locale, herramienta: herramientaSlug } = useParams<{ locale: string; herramienta?: string }>()
   const cajaRef = useRef<HTMLDivElement>(null)
   const [vista, setVista] = useState<{ x: number; y: number; k: number }>({ x: 0, y: 0, k: 1 })
+  // Pantalla completa (dic 2026, Vlado: "que se ponga en pantalla completa, como Rhino"):
+  // el estudio tapa la barra del sitio y ocupa toda la pantalla; cada panel se puede ocultar.
+  const [completa, setCompleta] = useState(false)
+  const [sinIzq, setSinIzq] = useState(false)
+  const [sinDer, setSinDer] = useState(false)
+  const alternarCompleta = () => {
+    const entrar = !completa
+    setCompleta(entrar)
+    if (!entrar) {
+      setSinIzq(false)
+      setSinDer(false)
+    }
+    try {
+      // toda la página (no sólo el estudio): así los avisos y ventanas que se abren aparte se siguen viendo
+      if (entrar && !document.fullscreenElement) void document.documentElement.requestFullscreen?.().catch(() => {})
+      else if (!entrar && document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+    } catch {
+      /* sin la API de pantalla completa, igual tapa el sitio */
+    }
+  }
+  useEffect(() => {
+    // Esc del navegador sale de la pantalla completa: el estudio también
+    const alCambiar = () => {
+      if (!document.fullscreenElement) {
+        setCompleta(false)
+        setSinIzq(false)
+        setSinDer(false)
+      }
+    }
+    document.addEventListener("fullscreenchange", alCambiar)
+    return () => document.removeEventListener("fullscreenchange", alCambiar)
+  }, [])
+  useEffect(() => {
+    if (!completa) return
+    const salir = () => {
+      setCompleta(false)
+      setSinIzq(false)
+      setSinDer(false)
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+    }
+    // Esc también sale cuando el navegador no dio pantalla completa (iPad viejo, permiso negado)
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || document.fullscreenElement || e.defaultPrevented) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) return
+      salir()
+    }
+    // los botones son de computadora: si la ventana se angosta (tableta girada), se sale
+    const ancho = window.matchMedia("(min-width: 1024px)")
+    const alAngostar = () => {
+      if (!ancho.matches) salir()
+    }
+    // la página de atrás no se mueve mientras el estudio la tapa
+    const antes = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    window.addEventListener("keydown", tecla)
+    ancho.addEventListener("change", alAngostar)
+    return () => {
+      document.body.style.overflow = antes
+      window.removeEventListener("keydown", tecla)
+      ancho.removeEventListener("change", alAngostar)
+    }
+  }, [completa])
   // dedos (o ratón) sobre la vista: uno arrastra, dos hacen zoom
   const punteros = useRef(new Map<number, { x: number; y: number }>())
   const gesto = useRef<{ dist: number; k: number; cx: number; cy: number; vx: number; vy: number } | null>(null)
   const vistaRef = useRef(vista)
   vistaRef.current = vista
   const [aviso, setAviso] = useState("")
-  const [pestana, setPestana] = useState<"3d" | "2d" | "plano" | "sim">(vista3D ? "3d" : "2d")
+  const [pestana, setPestana] = useState<"3d" | "2d" | "plano" | "sim">(vista3D && vistaInicial !== "2d" ? "3d" : "2d")
 
   // ---- Acomodar en hojas: las piezas del dibujo, con copias, en hojas de
   // material (mismo motor que la herramienta Anidado). Sirve para saber
@@ -388,10 +454,14 @@ export function Estudio2D({
   useEffect(() => {
     if (!medir) return
     const onTecla = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMedida([])
+      if (e.key === "Escape") {
+        e.preventDefault() // borra la medida; no sale además de la pantalla completa
+        setMedida([])
+      }
     }
-    window.addEventListener("keydown", onTecla)
-    return () => window.removeEventListener("keydown", onTecla)
+    // en captura: corre antes que el Esc que sale de la pantalla completa
+    window.addEventListener("keydown", onTecla, true)
+    return () => window.removeEventListener("keydown", onTecla, true)
   }, [medir])
   const aSvg = (cx: number, cy: number): [number, number] | null => {
     if (!svg || !pxMm0) return null
@@ -500,8 +570,11 @@ export function Estudio2D({
   }, [medidas, ancho, alto, elegida])
 
   return (
-    <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0D1015] text-white lg:flex-row">
-      <aside ref={asideRef} className="order-2 flex w-full flex-col gap-4 [&_button]:scroll-mt-[40vh] [&_select]:scroll-mt-[40vh] border-t border-[#1F2937] lg:order-none lg:border-t-0 bg-[#111722] p-4 lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))] lg:w-[300px] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r xl:w-[330px]">
+    <div
+      style={completa ? ({ "--alto-barra": "0px" } as React.CSSProperties) : undefined}
+      className={`flex flex-col bg-[#0D1015] text-white lg:flex-row ${completa ? "fixed inset-0 z-[45] h-dvh overflow-hidden overscroll-contain" : "min-h-[calc(100dvh-3.5rem)]"}`}
+    >
+      <aside ref={asideRef} className={`${completa && sinIzq ? "lg:hidden " : ""}order-2 flex w-full flex-col gap-4 [&_button]:scroll-mt-[40vh] [&_select]:scroll-mt-[40vh] border-t border-[#1F2937] lg:order-none lg:border-t-0 bg-[#111722] p-4 lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))] lg:w-[300px] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r xl:w-[330px]`}>
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-[#C2560A]/20 text-[#F28A3C]">{icono}</span>
           <div className="min-w-0">
@@ -521,7 +594,7 @@ export function Estudio2D({
 
       {/* En el celular la vista va arriba y fija: se ve cada cambio del panel */}
       {/* Ronda 21 (kevin): la vista fija de 34vh tapaba «Maquinar en CAM 2D» y la cama al bajar; más baja en el celular */}
-      <section className={`order-1 flex flex-col bg-[#0D1015] lg:static lg:order-none lg:h-auto lg:max-h-none lg:min-h-[60vh] lg:min-w-0 lg:flex-1 ${enSim ? "relative" : "sticky top-14 z-10 h-[26vh] max-h-[230px] sm:h-[34vh] sm:max-h-[300px]"}`}>
+      <section className={`order-1 flex flex-col bg-[#0D1015] lg:[&_[data-visor-completa]]:hidden lg:static lg:order-none lg:h-auto lg:max-h-none lg:min-h-[60vh] lg:min-w-0 lg:flex-1 ${enSim ? "relative" : "sticky top-14 z-10 h-[26vh] max-h-[230px] sm:h-[34vh] sm:max-h-[300px]"}`}>
         <div className="flex items-center gap-1 overflow-x-auto border-b border-[#1F2937] bg-[#0F141C] px-3 py-2 text-[12.5px] text-[#8A97AB]">
           {pestanas.length > 1 ? (
             <div className="mr-auto flex gap-1" role="tablist">
@@ -571,6 +644,24 @@ export function Estudio2D({
               <T>{t as string}</T>
             </button>
           ))}
+          {completa && (
+            <>
+              <button type="button" onClick={() => setSinIzq((v) => !v)} title={t("Mostrar u ocultar el panel izquierdo")} className="hidden whitespace-nowrap rounded-[7px] px-2.5 py-1 hover:bg-[#1C2431] hover:text-white lg:inline-flex">
+                <T>{sinIzq ? "◧ Mostrar panel" : "◧ Ocultar panel"}</T>
+              </button>
+              <button type="button" onClick={() => setSinDer((v) => !v)} title={t("Mostrar u ocultar el panel derecho")} className="hidden whitespace-nowrap rounded-[7px] px-2.5 py-1 hover:bg-[#1C2431] hover:text-white lg:inline-flex">
+                <T>{sinDer ? "Mostrar exportar ◨" : "Ocultar exportar ◨"}</T>
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={alternarCompleta}
+            title={t(completa ? "Salir de pantalla completa (Esc)" : "Diseñar en pantalla completa")}
+            className={`hidden whitespace-nowrap rounded-[7px] px-2.5 py-1 font-semibold lg:inline-flex ${completa ? "bg-[#C2560A] text-white hover:bg-[#A84A08]" : "text-[#F28A3C] ring-1 ring-[#C2560A]/60 hover:bg-[#1C2431]"}`}
+          >
+            <T>{completa ? "Salir ⤡" : "Pantalla completa ⤢"}</T>
+          </button>
         </div>
         {en3D && <div className="relative flex min-h-0 flex-1 flex-col">{vista3D}</div>}
         {enPlano && <div className="relative flex min-h-0 flex-1 flex-col">{plano}</div>}
@@ -678,7 +769,7 @@ export function Estudio2D({
             </span>
           )}
           {datos.map(([t, v]) => (
-            <span key={t}>
+            <span key={t} className={completa && sinDer ? undefined : "lg:hidden"}>
               {t}: <b className="text-white">{v}</b>
             </span>
           ))}
@@ -689,9 +780,31 @@ export function Estudio2D({
           programa de dibujo. En el celular va después de los parámetros, como antes. */}
       <aside
         aria-label="Exportar y fabricar"
-        className="order-3 flex w-full flex-col gap-4 [&_button]:scroll-mt-[40vh] [&_select]:scroll-mt-[40vh] bg-[#111722] px-4 pb-4 lg:order-none lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))] lg:w-[280px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-[#1F2937] lg:pt-4 xl:w-[300px]"
+        className={`${completa && sinDer ? "lg:hidden " : ""}order-3 flex w-full flex-col gap-4 [&_button]:scroll-mt-[40vh] [&_select]:scroll-mt-[40vh] bg-[#111722] px-4 pb-4 lg:order-none lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))] lg:w-[280px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-[#1F2937] lg:pt-4 xl:w-[300px]`}
       >
         <h2 className="m-0 hidden text-[12px] font-bold uppercase tracking-wide text-[#8A97AB] lg:block"><T>Exportar y fabricar</T></h2>
+        {/* Resumen del diseño: antes iba abajo de la vista y le quitaba alto al dibujo */}
+        {datos.length > 0 && (
+          <details className="hidden rounded-[12px] border border-[#1F2937] bg-[#0F151E] p-3 text-[12.5px] text-[#8A97AB] lg:block" ref={(el) => {
+            // abierto o cerrado sólo al aparecer: después manda el cliente
+            if (el && !el.dataset.listo) {
+              el.dataset.listo = "1"
+              el.open = datos.length <= 6
+            }
+          }}>
+            <summary className="cursor-pointer select-none font-semibold text-[#C9D2E0]">
+              <T>Resumen del diseño</T>
+            </summary>
+            <dl className="m-0 mt-2 flex flex-col gap-1.5">
+              {datos.map(([t, v]) => (
+                <div key={t} className="flex flex-col">
+                  <dt className="text-[11.5px]">{t}</dt>
+                  <dd className="m-0 font-semibold leading-snug text-white">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+        )}
         {aviso && <Aviso tipo="error">{aviso}</Aviso>}
 
         <section className={`flex flex-col gap-2 rounded-[12px] border border-[#1F2937] bg-[#0F151E] p-3 ${sinAcomodo ? "hidden" : ""}`}>

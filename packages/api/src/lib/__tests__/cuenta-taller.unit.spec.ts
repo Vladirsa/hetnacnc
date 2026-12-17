@@ -102,3 +102,23 @@ describe("cuenta del taller desde /talleres/unete", () => {
     expect(perfilInicial({ email: "a@b.co", password: "x", nombre_taller: "T", tipo_cuenta: "admin" }).tipo_cuenta).toBe("taller")
   })
 })
+
+describe("cuenta del taller desde la app del Cotizador", () => {
+  it("cliente de la tienda: con la contraseña al azar no se le pega un taller", async () => {
+    const { d, llamadas } = deps({ identidad: { id: "auth_cli", app_metadata: { customer_id: "cus_1" } }, login: false })
+    expect(await crearCuentaTaller(d as any, { ...base, origen: "cotizador_app" })).toEqual({ estado: "clave_distinta" })
+    expect(llamadas.crear.length).toBe(0)
+  })
+
+  it("de dónde vino y el usuario de la app quedan en la tienda", async () => {
+    const { d, llamadas } = deps()
+    await crearCuentaTaller(d as any, { ...base, origen: "cotizador_app", metadata: { cotizador_usuarios: ["u1"] } })
+    expect(llamadas.crear[0].seller.metadata).toMatchObject({ registro_desde: "cotizador_app", cotizador_usuarios: ["u1"] })
+  })
+
+  it("metadata extra no cambia de dónde vino si no se dice", async () => {
+    const { d, llamadas } = deps()
+    await crearCuentaTaller(d as any, { ...base, metadata: { registro_desde: "otro" } })
+    expect(llamadas.crear[0].seller.metadata.registro_desde).toBe("talleres_unete")
+  })
+})

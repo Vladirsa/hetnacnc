@@ -5,7 +5,7 @@ import { JsonLd } from "@/components/hetna/JsonLd"
 import { migas, servicioSchema } from "@/lib/hetna/schema"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
-import { CalculadoraLead } from "@/components/hetna/cotizar/CalculadoraLead"
+import { CotizarMaquina } from "@/components/hetna/cotizar/HeroCotizador"
 import { FranjaAyuda } from "@/components/hetna/ServicioPagina"
 import { ServicioNacional } from "@/components/hetna/seo/ServicioNacional"
 
@@ -15,7 +15,7 @@ import { ServicioNacional } from "@/components/hetna/seo/ServicioNacional"
 const PREGUNTAS = [
   {
     p: "¿Cuánto cuesta el servicio de corte láser?",
-    r: "Depende de los metros de corte (el tiempo de máquina), el material y su grosor, la cantidad y si hay que preparar el archivo; muchos talleres tienen un cargo mínimo por trabajo. Arriba te damos un estimado al instante y, si publicas tu trabajo, los talleres de HETNA te mandan su precio real para que compares.",
+    r: "Depende de los metros de corte (el tiempo de máquina), el material y su grosor, la cantidad y si hay que preparar el archivo; muchos talleres tienen un cargo mínimo por trabajo. Arriba contestas unas preguntas sencillas o subes tu archivo y los talleres de HETNA te mandan su precio para que compares.",
   },
   {
     p: "¿Qué materiales se pueden cortar con láser?",
@@ -38,42 +38,41 @@ const PREGUNTAS = [
 async function generateMetadataEs(): Promise<Metadata> {
   return {
     alternates: { canonical: "https://hetnacnc.com/mx/cotizar/corte-laser" },
-    title: "Servicio de corte láser en México: precio al instante",
+    title: "Servicio de corte láser en México: cotiza con talleres",
     description:
-      "Servicio de corte y grabado láser en MDF, madera, acrílico, piel y tela con talleres de todo México. Calcula el precio al instante y recibe propuestas desde 1 pieza.",
+      "Servicio de corte y grabado láser en MDF, madera, acrílico, piel y tela con talleres de todo México. Contesta unas preguntas sencillas o sube tu archivo y recibe propuestas desde 1 pieza.",
   }
 }
 
-const MATERIALES = ["MDF delgado (hasta 2.5mm)", "MDF/Madera (3-5mm)", "Acrílico, cuero, tela u otro"]
 
 export default async function CotizarCorteLaser() {
   return (
     <main className="w-full bg-[#FFFFFF]">
       <JsonLd
         datos={[
-          servicioSchema({ nombre: "Corte láser", descripcion: "Precio al instante de corte y grabado láser en MDF, acrílico y otros materiales con talleres de México.", ruta: "/mx/cotizar/corte-laser", tipo: "Corte láser" }),
-          migas([{ nombre: "Inicio", ruta: "https://hetnacnc.com/mx" }, { nombre: "Cotizar corte láser" }]),
+          servicioSchema({ nombre: "Corte láser", descripcion: "Cotiza el corte y grabado láser en MDF, acrílico y otros materiales con talleres de México.", ruta: "/mx/cotizar/corte-laser", tipo: "Corte láser" }),
+          migas([{ nombre: "Inicio", ruta: "https://hetnacnc.com/mx" }, { nombre: "Cotizar corte láser CO2" }]),
         ]}
       />
       <div className="px-4 lg:px-16 pt-5 text-[13px] text-[#6B6A63] flex flex-wrap gap-1.5">
         <LocalizedClientLink href="/" className="hover:text-[#B34D07]"><TS>Inicio</TS></LocalizedClientLink>
         <span>/</span>
-        <span className="text-[#1B1B18] font-medium"><TS>Cotizar corte láser</TS></span>
+        <span className="text-[#1B1B18] font-medium"><TS>Cotizar corte láser CO2</TS></span>
       </div>
 
-      <section className="px-4 lg:px-16 pt-5 pb-8 grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        <div className="bg-[#142033] text-white rounded-[18px] p-6 lg:p-10 flex flex-col gap-4">
-          <span className="self-start text-[12px] font-bold tracking-wide uppercase bg-[#C2560A] px-3 py-1 rounded-full">
-            <TS>Corte láser</TS>
-          </span>
-          <h1 className="font-display text-[28px] lg:text-[38px] leading-[1.1] font-bold m-0 max-w-[560px]">
-            <TS>Servicio de corte láser: ¿cuánto cuesta tu pieza?</TS>
-          </h1>
-          <p className="m-0 text-[15px] lg:text-[16px] text-[#C9D2E0] max-w-[520px] leading-relaxed">
-            <TS>Pon material, medidas y cantidad. Te damos un estimado al instante, sin subir archivo ni crear cuenta.</TS>
-          </p>
-        </div>
-        <CalculadoraLead servicio="laser_co2" tituloServicio="corte láser" materiales={MATERIALES} servicioSolicitud="Corte láser" />
+      <section className="px-4 lg:px-16 pt-5 pb-8">
+        <CotizarMaquina
+          etiqueta="Láser CO2"
+          titulo="Servicio de corte láser CO2: ¿cuánto cuesta tu pieza?"
+          texto="Dinos qué quieres hacer con preguntas sencillas, o sube tu archivo. Los talleres de corte láser te mandan su propuesta con precio."
+          consejos={[
+            { texto: "El láser CO2 corta y graba MDF, madera, triplay, acrílico, cartón, piel y tela." },
+            { texto: "¿Lámina de acero, inoxidable o aluminio? Eso va con láser de fibra.", liga: { texto: "Cotizar láser de fibra →", href: "/cotizar/laser-fibra" } },
+            { texto: "Si tienes un archivo vectorial (DXF, SVG, AI o PDF), súbelo. Si no lo tienes, describe la pieza y el taller te ayuda." },
+            { texto: "El PVC no se corta con láser: suelta gases tóxicos y daña la máquina." },
+          ]}
+          servicio="Corte láser"
+        />
       </section>
 
       <div className="px-4 lg:px-16">

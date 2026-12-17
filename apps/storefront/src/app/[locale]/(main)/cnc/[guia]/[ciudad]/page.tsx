@@ -30,18 +30,10 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
   const url = `https://hetnacnc.com/mx/cnc/${g.slug}/${c.slug}`
   return {
     // 17 dic 2026: «Corte láser de MDF en Tlaxcala y Apizaco» salía en 7.º lugar con
-    // 63 impresiones y 1 clic. El título ahora dice cuántos talleres hay y que hay
-    // precio al instante, que es lo que el que busca quiere saber antes de entrar.
-    title: tituloQueCabe([
-      ...(indexable && cuantas > 1
-        ? [
-            ...(g.calculadora ? [`${h1EnCiudad(g, c)}: ${cuantas} talleres y precio al instante`] : []),
-            `${h1EnCiudad(g, c)}: ${cuantas} talleres`,
-          ]
-        : []),
-      h1EnCiudad(g, c),
-    ]),
-    description: `${h1EnCiudad(g, c)}: ${indexable ? `${cuantas} talleres y empresas en ${c.estado}` : "talleres con envío"}, espesores, cómo preparar tu archivo y precio al instante.`,
+    // 63 impresiones y 1 clic. El título ahora dice cuántos talleres hay, que es lo
+    // que el que busca quiere saber antes de entrar.
+    title: tituloQueCabe([...(indexable && cuantas > 1 ? [`${h1EnCiudad(g, c)}: ${cuantas} talleres`] : []), h1EnCiudad(g, c)]),
+    description: `${h1EnCiudad(g, c)}: ${indexable ? `${cuantas} talleres y empresas en ${c.estado}` : "talleres con envío"}, espesores, cómo preparar tu archivo y cómo pedir precio a los talleres.`,
     alternates: { canonical: url },
     robots: indexable ? { index: true, follow: true } : { index: false, follow: true },
   }

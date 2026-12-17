@@ -125,6 +125,7 @@ export function Estudio3D({
   segunda,
   colores,
   panel,
+  panelDerecho,
   diseno2d,
   exportacion,
   barra,
@@ -158,6 +159,9 @@ export function Estudio3D({
   colores?: TramoColor[]
   // controles propios de la herramienta, arriba del panel
   panel?: React.ReactNode
+  // controles secundarios (extras, avanzado): en pantallas anchas van en una columna a la
+  // derecha de la vista, con los ajustes de la vista 3D; en pantallas chicas, al final del panel
+  panelDerecho?: React.ReactNode
   // pestaña "Diseño 2D" (la hoja de corte); sin esto no aparece
   diseno2d?: React.ReactNode
   // reemplaza la pestaña Exportación de siempre
@@ -238,6 +242,8 @@ export function Estudio3D({
   }, [llenar])
   const [completa, setCompleta] = useState(false)
   const [cargando, setCargando] = useState(true)
+  // avance de la descarga del GLB (0-99), null si no se sabe
+  const [progreso, setProgreso] = useState<number | null>(null)
   // sube cada vez que se arma la escena: los ajustes (material, modo, luz,
   // rejilla) se vuelven a aplicar a la pieza nueva
   const [version, setVersion] = useState(0)
@@ -472,19 +478,34 @@ export function Estudio3D({
       geo.setAttribute("position", new THREE.Float32BufferAttribute(tris, 3))
       montar(geo)
     } else if (urlGlb) {
+      // Dic 2026: los GLB con textura pesan varios MB; se enseña el avance y, si el
+      // GLB no carga, se intenta con el STL (si la página lo dio).
+      setProgreso(null)
       new GLTFLoader().load(
         urlGlb,
-        (g) => montarGlb(g.scene),
-        undefined,
+        (g) => {
+          setProgreso(null)
+          montarGlb(g.scene)
+        },
+        (ev) => {
+          if (vivo && ev.lengthComputable && ev.total > 0) setProgreso(Math.min(99, Math.round((ev.loaded / ev.total) * 100)))
+        },
         () => {
-          if (vivo) {
+          if (!vivo) return
+          setProgreso(null)
+          if (urlStl) cargarStl(urlStl)
+          else {
             setError("No se pudo cargar el modelo")
             setCargando(false)
           }
         }
       )
     } else if (urlStl) {
-      fetch(urlStl, { credentials: "include" })
+      cargarStl(urlStl)
+    }
+
+    function cargarStl(url: string) {
+      fetch(url, { credentials: "include" })
         .then(async (r) => {
           if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.mensaje || "No se pudo cargar la pieza")
           return r.arrayBuffer()
@@ -700,27 +721,8 @@ export function Estudio3D({
     </button>
   )
 
-  return (
-    <div ref={marcoRef} className={`bg-[#0B1017] text-white ${llenar && !completa ? "lg:overflow-hidden" : "overflow-hidden"} grid lg:grid-cols-[280px_1fr] ${completa ? "h-screen rounded-none" : llenar ? "flex-1 min-h-[calc(100dvh-3.5rem)] rounded-none" : "rounded-[16px]"}`}>
-      {/* ---- Panel de ajustes ---- */}
-      <aside className={`order-2 lg:order-none bg-[#121923] border-t lg:border-t-0 lg:border-b-0 lg:border-r border-[#1F2937] p-4 flex flex-col gap-5 lg:overflow-y-auto [&>*]:shrink-0 ${llenar ? "max-lg:[&_input]:scroll-mt-[calc(34vh+9rem)] max-lg:[&_select]:scroll-mt-[calc(34vh+9rem)] max-lg:[&_button]:scroll-mt-[calc(34vh+9rem)] " : ""}${llenar ? "lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))]" : "lg:max-h-[720px]"}`}>
-        <div className="flex items-center gap-2.5">
-          <span className="w-9 h-9 rounded-[10px] bg-[#C2560A]/15 text-[#F28A3C] flex items-center justify-center" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-              <path d="M12 2l9 5v10l-9 5-9-5V7z" />
-              <path d="M12 22V12M21 7l-9 5-9-5" />
-            </svg>
-          </span>
-          <div className="min-w-0">
-            <p className="m-0 font-display text-[16px] font-bold leading-tight">
-              {diseno2d && titulo ? <T>{titulo}</T> : <><T>Estudio</T> <span className="text-[#F28A3C]">3D</span></>}
-            </p>
-            <p className="m-0 text-[12px] text-[#8A97AB] truncate">{diseno2d && titulo ? subtitulo : subtitulo || titulo}</p>
-          </div>
-        </div>
-
-        {panel}
-
+  const ajustesVista = (
+    <>
         <section className="flex flex-col gap-2">
           <h3 className="m-0 text-[12px] font-bold uppercase tracking-wide text-[#8A97AB]"><T>Color de la vista 3D</T></h3>
           <div className="grid grid-cols-2 gap-2">
@@ -756,6 +758,37 @@ export function Estudio3D({
           <Interruptor activo={medidas} onClick={() => setMedidas((v) => !v)}><T>Caja de medidas</T></Interruptor>
           <Interruptor activo={girar} onClick={() => setGirar((v) => !v)}><T>Girar sola</T></Interruptor>
         </section>
+    </>
+  )
+  const columnaDerecha = (
+    <>
+      {panelDerecho}
+      {ajustesVista}
+    </>
+  )
+
+  return (
+    <div ref={marcoRef} className={`bg-[#0B1017] text-white ${llenar && !completa ? "lg:overflow-hidden" : "overflow-hidden"} grid ${panelDerecho ? "lg:grid-cols-[280px_1fr] xl:grid-cols-[280px_minmax(0,1fr)_280px]" : "lg:grid-cols-[280px_1fr]"} ${completa ? "h-screen rounded-none" : llenar ? "flex-1 min-h-[calc(100dvh-3.5rem)] rounded-none" : "rounded-[16px]"}`}>
+      {/* ---- Panel de ajustes ---- */}
+      <aside className={`order-2 lg:order-none bg-[#121923] border-t lg:border-t-0 lg:border-b-0 lg:border-r border-[#1F2937] p-4 flex flex-col gap-5 lg:overflow-y-auto [&>*]:shrink-0 ${llenar ? "max-lg:[&_input]:scroll-mt-[calc(34vh+9rem)] max-lg:[&_select]:scroll-mt-[calc(34vh+9rem)] max-lg:[&_button]:scroll-mt-[calc(34vh+9rem)] " : ""}${llenar ? "lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))]" : "lg:max-h-[720px]"}`}>
+        <div className="flex items-center gap-2.5">
+          <span className="w-9 h-9 rounded-[10px] bg-[#C2560A]/15 text-[#F28A3C] flex items-center justify-center" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+              <path d="M12 2l9 5v10l-9 5-9-5V7z" />
+              <path d="M12 22V12M21 7l-9 5-9-5" />
+            </svg>
+          </span>
+          <div className="min-w-0">
+            <p className="m-0 font-display text-[16px] font-bold leading-tight">
+              {diseno2d && titulo ? <T>{titulo}</T> : <><T>Estudio</T> <span className="text-[#F28A3C]">3D</span></>}
+            </p>
+            <p className="m-0 text-[12px] text-[#8A97AB] truncate">{diseno2d && titulo ? subtitulo : subtitulo || titulo}</p>
+          </div>
+        </div>
+
+        {panel}
+
+        {panelDerecho ? <div className="flex flex-col gap-5 xl:hidden">{columnaDerecha}</div> : ajustesVista}
 
         {avisos.length > 0 && (
           <section className="flex flex-col gap-2">
@@ -838,7 +871,7 @@ export function Estudio3D({
           <div ref={contRef} className="absolute inset-0" />
           {mesa}
           {cargando && (
-            <div className="absolute inset-0 flex items-center justify-center text-[14px] text-[#8A97AB]"><T>Cargando la pieza…</T></div>
+            <div className="absolute inset-0 flex items-center justify-center text-[14px] text-[#8A97AB]"><T>Cargando la pieza…</T>{progreso !== null ? ` ${progreso}%` : ""}</div>
           )}
           {error && (
             <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-[14px] text-[#F2B8A8]">{error}</div>
@@ -1019,6 +1052,13 @@ export function Estudio3D({
         </div>
         {barraFabricar && <div className="hidden lg:block">{barraFabricar}</div>}
       </div>
+
+      {/* ---- Columna derecha (pantallas anchas): extras, avanzado y ajustes de la vista ---- */}
+      {panelDerecho && (
+        <aside aria-label="Más opciones" className={`hidden xl:flex bg-[#121923] border-l border-[#1F2937] p-4 flex-col gap-5 overflow-y-auto [&>*]:shrink-0 ${llenar ? "xl:sticky xl:top-[var(--alto-barra,3.5rem)] xl:max-h-[calc(100dvh-var(--alto-barra,3.5rem))]" : "xl:max-h-[720px]"}`}>
+          {columnaDerecha}
+        </aside>
+      )}
     </div>
   )
 }

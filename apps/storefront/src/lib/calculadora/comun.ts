@@ -28,11 +28,26 @@ export type Campo = {
   seccion?: string
   // es parte del perfil de máquina (se guarda con "Mi máquina")
   maquina?: boolean
+  // se pide también en "modo fácil" (taller nuevo): lo mínimo para dar un resultado
+  basico?: boolean
+  // explicación en palabras sencillas ("¿Qué es esto?") para quien empieza
+  explica?: string
 }
 // Medidor: dónde cae un valor respecto a su rango sano (okMin–okMax) dentro de una escala.
 export type Medidor = { valor: number; escalaMin: number; escalaMax: number; okMin: number; okMax: number }
 export type Fila = { etiqueta: string; valor: string; nota?: string; destacado?: boolean; medidor?: Medidor }
 export type Bloque = { titulo: string; filas: Fila[] }
+// Recomendación de herramienta o ajuste (la fresa correcta, el amperaje correcto) con su porqué.
+// `campos` es lo que se aplica con un toque; `tienda` es qué buscar en la tienda HETNA.
+export type Recomendacion = {
+  titulo: string
+  nombre: string
+  porque: string
+  campos?: Record<string, string | number>
+  aplicada: boolean
+  boton?: string
+  tienda?: { texto: string; query: string }
+}
 export type Resultado = {
   titulo: string
   bloques: Bloque[]
@@ -49,6 +64,8 @@ export type Resultado = {
   sugerencia?: { texto: string; campos: Record<string, string | number> }
   // Ronda 11: color del veredicto único (verde, ámbar o rojo); manda sobre la confianza
   estado?: "ok" | "atencion" | "mal"
+  // Qué herramienta o ajuste conviene para este trabajo (fresa, amperaje…)
+  recomendacion?: Recomendacion
 }
 export type Entrada = Record<string, unknown>
 export type Calculadora = {
@@ -58,6 +75,9 @@ export type Calculadora = {
   resumen: string
   campos: Campo[]
   calcular: (e: Entrada) => Resultado
+  // Modo fácil: valores que la calculadora elige sola (ej. la fresa recomendada)
+  // para los campos que el taller nuevo todavía no sabe llenar.
+  auto?: (e: Entrada) => Record<string, string | number>
 }
 export type Preset = { id: string; nombre: string; detalle?: string; valores: Record<string, string | number> }
 

@@ -7,6 +7,12 @@
 // Los valores de las tablas son PUNTOS DE PARTIDA tomados de rangos tipicos de
 // fabricantes de herramientas y maquinas. Siempre se confirman con un corte de prueba.
 
+import { calcCO2 as calcCO2Web } from "../calculadora/laser-co2"
+import { calcFibraCorte as calcFibraCorteWeb, calcFibraMarcado as calcFibraMarcadoWeb } from "../calculadora/laser-fibra"
+import { calcPlasma as calcPlasmaWeb } from "../calculadora/plasma"
+import { TORNO as TORNO_WEB } from "../calculadora/torno"
+import { REVISAR_ROUTER as REVISAR_ROUTER_WEB, calcRouter as calcRouterWeb } from "../calculadora/router"
+
 export type Opcion = { v: string; t: string }
 export type Campo = {
   k: string
@@ -722,6 +728,106 @@ export const calcCosto = (e: Entrada): Resultado => {
 // ======================================================================
 const opsMat = (o: Record<string, { nombre: string }>) => opciones(o)
 
+// ======================================================================
+// UN SOLO MOTOR (16 dic 2026)
+// ======================================================================
+// La app y la Calculadora CNC de la web daban números distintos para el mismo corte (plasma de
+// 65 A en 6 mm: 3,600 aquí contra 2,900 mm/min allá; router en MDF: 10,900 contra 21,400 RPM)
+// porque este archivo era una copia vieja de las tablas. Ahora las cuentas de router, láser CO₂,
+// plasma y fibra las hace el motor de la web (lib/calculadora/*), que es el que se verifica contra
+// las tablas de los fabricantes. Aquí sólo se traduce la entrada de la app y se aplana el
+// resultado a la forma que la app ya conoce (filas, avisos, faltan, supuestos, datos).
+// La función vieja de cada calculadora se sigue llamando para conservar sus "faltan"
+// (lo que el asistente de IA debe preguntar) y como respaldo si la web no puede calcular.
+type ResultadoWeb = { titulo: string; bloques: { titulo: string; filas: { etiqueta: string; valor: string; nota?: string }[] }[]; avisos: string[]; consejos: string[]; faltan: string[]; supuestos: string[]; datos: Record<string, number | string> }
+const unir = (base: Resultado, web: ResultadoWeb | null, quitarSupuestos: RegExp[] = []): Resultado => {
+  if (!web || !web.bloques.length) return base
+  const filas: Fila[] = web.bloques.flatMap((b) => b.filas.map((f) => ({ etiqueta: f.etiqueta, valor: f.valor, ...(f.nota ? { nota: f.nota } : {}) })))
+  return {
+    titulo: web.titulo,
+    filas,
+    avisos: [...web.avisos, ...web.consejos],
+    faltan: [...new Set([...base.faltan, ...web.faltan])],
+    // los supuestos de la función vieja ya no describen lo que se calculó: se usan los de la web
+    supuestos: web.supuestos.filter((x) => !quitarSupuestos.some((re) => re.test(x))),
+    datos: { ...base.datos, ...web.datos },
+  }
+}
+const seguro = (f: () => ResultadoWeb): ResultadoWeb | null => {
+  try {
+    return f()
+  } catch {
+    return null
+  }
+}
+
+const calcRouterUnificado = (e: Entrada): Resultado => {
+  const base = calcRouter(e)
+  const matK = MAT_ROUTER[txt(e.material)] ? txt(e.material) : "mdf"
+  const M = MAT_ROUTER[matK]
+  const op = txt(e.operacion) || "perfil"
+  const tipo = txt(e.tipo_fresa) || (op === "grabado_v" ? "v" : M.filos === 1 ? "un_filo" : "upcut")
+  const rpmMax = num(e.rpm_max) || 24000
+  const prof = num(e.profundidad_total)
+  const entrada: Entrada = {
+    material: matK, diametro: e.diametro, filos: e.filos, tipo_fresa: tipo, operacion: op,
+    espesor: prof, longitud_corte: e.longitud_corte, potencia_kw: e.potencia_kw,
+    // mismos supuestos que siempre ha dicho la app cuando faltan los datos de la máquina
+    rpm_max: rpmMax, rpm_min: num(e.rpm_min) || Math.min(6000, rpmMax * 0.25), avance_max: num(e.avance_max) || 6000,
+  }
+  // en la app el grabado en V se pide por profundidad: con V de 90° el ancho de línea es 2 × profundidad
+  if (tipo === "v" && prof) Object.assign(entrada, { angulo_v: 90, ancho_v: 2 * prof })
+  const R = unir(base, seguro(() => calcRouterWeb(entrada)), [/^No elegiste máquina/])
+  if (!num(e.rpm_max)) R.supuestos.push("RPM máximas del spindle: supuse 24,000.")
+  if (!num(e.avance_max)) R.supuestos.push("Avance máximo de la máquina: supuse 6,000 mm/min (router tipo 1325/6090).")
+  return R
+}
+
+const calcRevisarUnificado = (e: Entrada): Resultado => unir(calcRevisar(e), seguro(() => REVISAR_ROUTER_WEB.calcular(e)))
+
+// watts del tubo → tubo de vidrio más cercano de la web
+const TUBOS_W: [number, string][] = [[40, "k40"], [50, "50"], [60, "60"], [80, "80"], [100, "100"], [130, "130"], [150, "150"], [180, "180"], [300, "300"]]
+const calcLaserUnificado = (e: Entrada): Resultado => {
+  const base = calcLaser(e)
+  const w = num(e.potencia_w)
+  const tubo = w ? TUBOS_W.reduce((m, c) => (Math.abs(c[0] - w) < Math.abs(m[0] - w) ? c : m), TUBOS_W[0])[1] : "80"
+  const material = txt(e.material) === "madera" ? "madera_blanda" : txt(e.material) || "mdf"
+  const R = unir(base, seguro(() => calcCO2Web({ tubo, lente: "2", operacion: txt(e.operacion) || "corte", material, espesor: e.espesor, dpi: "300", longitud_corte: e.longitud_corte, area_cm2: e.area_cm2 })))
+  if (!w) R.supuestos.push("Potencia del tubo: supuse 80 W.")
+  return R
+}
+
+const calcPlasmaUnificado = (e: Entrada): Resultado =>
+  unir(calcPlasma(e), seguro(() => calcPlasmaWeb({ fuente: "aire_calidad", thc: "si", amperaje: e.amperaje, material: txt(e.material) || "acero_dulce", espesor: e.espesor, longitud_corte: e.longitud_corte, perforaciones: e.perforaciones })))
+
+const MAT_FIBRA_WEB: Record<string, string> = { inox: "inox", acero: "acero", aluminio: "aluminio", anodizado: "anodizado", laton: "laton", plastico: "abs", piel: "piel" }
+const calcFibraUnificado = (e: Entrada): Resultado => {
+  const base = calcFibra(e)
+  const op = txt(e.operacion) || "marcado"
+  if (op === "corte") return unir(base, seguro(() => calcFibraCorteWeb({ potencia_kw: e.potencia_kw, material: txt(e.material_corte) || "acero_dulce", espesor: e.espesor, longitud_corte: e.longitud_corte })))
+  const w = num(e.potencia_w) || 20
+  const fuente = w >= 80 ? "mopa100" : w >= 55 ? "mopa60" : w >= 40 ? "q50" : w >= 25 ? "q30" : "q20"
+  return unir(base, seguro(() => calcFibraMarcadoWeb({ fuente, lente: "110", material: MAT_FIBRA_WEB[txt(e.material)] || "inox", efecto: op === "profundo" ? "profundo" : "marcado", profundidad: e.profundidad, area_cm2: e.area_cm2 })))
+}
+
+// Torno (16 dic 2026): sólo existe en el motor de la web; la app arma su formulario con los mismos
+// campos (sin los que dependen de otro campo ni los de texto) y muestra el resultado aplanado.
+const camposTorno: Campo[] = TORNO_WEB.campos
+  .filter((c) => c.tipo !== "texto")
+  .map((c) => ({
+    k: c.k, etiqueta: c.etiqueta, tipo: c.tipo as "numero" | "opcion", ...(c.unidad ? { unidad: c.unidad } : {}),
+    ...(c.opciones ? { opciones: c.opciones.map((o) => ({ v: o.v, t: o.t })) } : {}),
+    ...(c.req ? { req: true } : {}), ...(c.ayuda ? { ayuda: c.ayuda } : {}),
+    ...(c.min !== undefined ? { min: c.min } : {}), ...(c.max !== undefined ? { max: c.max } : {}),
+  }))
+const calcTornoUnificado = (e: Entrada): Resultado => {
+  const web = seguro(() => TORNO_WEB.calcular(e) as unknown as ResultadoWeb)
+  const base = nuevo("Torno")
+  if (!web) return { ...base, avisos: ["No se pudo calcular con esos datos."] }
+  if (!web.bloques.length) return { ...base, titulo: web.titulo || base.titulo, avisos: [...web.avisos], faltan: [...web.faltan], supuestos: [...web.supuestos] }
+  return unir(base, web)
+}
+
 export const CALCULADORAS: Calculadora[] = [
   {
     id: "router_parametros",
@@ -742,7 +848,7 @@ export const CALCULADORAS: Calculadora[] = [
       { k: "rpm_min", etiqueta: "RPM mínimas del spindle", tipo: "numero", deMaquina: "rpm_min" },
       { k: "avance_max", etiqueta: "Avance máximo de la máquina", tipo: "numero", unidad: "mm/min", deMaquina: "avance_max" },
     ],
-    calcular: calcRouter,
+    calcular: calcRouterUnificado,
   },
   {
     id: "router_revisar",
@@ -757,7 +863,7 @@ export const CALCULADORAS: Calculadora[] = [
       { k: "rpm", etiqueta: "RPM que usas", tipo: "numero", req: true },
       { k: "avance", etiqueta: "Avance que usas", tipo: "numero", unidad: "mm/min", req: true },
     ],
-    calcular: calcRevisar,
+    calcular: calcRevisarUnificado,
   },
   {
     id: "laser_co2",
@@ -773,7 +879,7 @@ export const CALCULADORAS: Calculadora[] = [
       { k: "longitud_corte", etiqueta: "Longitud de corte", tipo: "numero", unidad: "m" },
       { k: "area_cm2", etiqueta: "Área a grabar", tipo: "numero", unidad: "cm²" },
     ],
-    calcular: calcLaser,
+    calcular: calcLaserUnificado,
   },
   {
     id: "plasma",
@@ -788,7 +894,7 @@ export const CALCULADORAS: Calculadora[] = [
       { k: "longitud_corte", etiqueta: "Longitud de corte", tipo: "numero", unidad: "m" },
       { k: "perforaciones", etiqueta: "Perforaciones", tipo: "numero" },
     ],
-    calcular: calcPlasma,
+    calcular: calcPlasmaUnificado,
   },
   {
     id: "laser_fibra",
@@ -807,7 +913,16 @@ export const CALCULADORAS: Calculadora[] = [
       { k: "espesor", etiqueta: "Espesor (corte)", tipo: "numero", unidad: "mm" },
       { k: "longitud_corte", etiqueta: "Longitud de corte", tipo: "numero", unidad: "m" },
     ],
-    calcular: calcFibra,
+    calcular: calcFibraUnificado,
+  },
+  {
+    id: "torno",
+    nombre: "Torno manual y CNC",
+    maquina: "torno",
+    resumen: "RPM, avance por vuelta, pasadas, potencia y cuánto se dobla la pieza en cilindrado, refrentado, tronzado y barrenado.",
+    ia: "Calcula parámetros de torno (manual o CNC): RPM, velocidad de corte, avance por vuelta, profundidad y número de pasadas, potencia, deflexión de la pieza y tiempo de corte, para cilindrado, refrentado, tronzado y barrenado.",
+    campos: camposTorno,
+    calcular: calcTornoUnificado,
   },
   {
     id: "impresion_3d",

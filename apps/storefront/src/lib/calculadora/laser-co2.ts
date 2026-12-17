@@ -47,7 +47,11 @@ export const MAT_CO2: Record<string, MatCO2> = {
   madera_dura: { nombre: "Madera dura (encino, maple, nogal)", grupo: "Madera", corte: [[3, 14], [6, 5], [9, 2.5], [12, 1.5]], grabado: [200, 400, 20, 40], marcado: [250, 15], aviso: "Graba con más contraste que la madera blanda; el encino con vetas abiertas puede salir disparejo." },
   bambu: { nombre: "Bambú", grupo: "Madera", corte: [[3, 15], [5, 8], [8, 3.5]], grabado: [250, 450, 18, 35], marcado: [300, 12] },
   corcho: { nombre: "Corcho", grupo: "Madera", corte: [[2, 40], [5, 15], [10, 5]], grabado: [300, 500, 10, 20], marcado: [350, 8] },
-  acrilico: { nombre: "Acrílico fundido (cast)", grupo: "Plásticos", corte: [[2, 28], [3, 20], [5, 12], [6, 10], [8, 6], [10, 4], [15, 2], [20, 1], [25, 0.6]], grabado: [300, 500, 20, 35], marcado: [350, 10], aviso: "Para canto pulido brillante usa fundido (cast); el extruido corta bien pero graba transparente y sin contraste." },
+  // Acrílico de 8 mm en adelante (dic 2026): bajado para quedar entre la velocidad óptima y la
+  // máxima de las tablas de Stanser (60 W: 8 mm a 1–3 mm/s, 10 mm a 1–2 mm/s; equivalen a 5 y
+  // 1.8–3.6 mm/s con 100 W reales). Antes 8 mm = 6 y 10 mm = 4: más rápido que la máxima del fabricante.
+  // De 15 mm en adelante no hay tabla de fabricante: se bajó en la misma proporción.
+  acrilico: { nombre: "Acrílico fundido (cast)", grupo: "Plásticos", corte: [[2, 28], [3, 20], [5, 12], [6, 10], [8, 5], [10, 3], [15, 1.6], [20, 0.9], [25, 0.55]], grabado: [300, 500, 20, 35], marcado: [350, 10], aviso: "Para canto pulido brillante usa fundido (cast); el extruido corta bien pero graba transparente y sin contraste." },
   acrilico_extruido: { nombre: "Acrílico extruido", grupo: "Plásticos", corte: [[2, 30], [3, 22], [5, 13], [6, 11], [8, 6.5], [10, 4.5], [15, 2.2]], grabado: [300, 500, 15, 30], marcado: [350, 10], aviso: "Corta un poco más rápido que el fundido y con canto brillante, pero el grabado queda transparente." },
   policarbonato: { nombre: "Policarbonato", grupo: "Plásticos", corte: [[1, 15], [2, 8]], grabado: [300, 500, 15, 25], aviso: "Corta mal con CO₂: amarillea, hace flama y deja el canto negro. Mejor router." },
   petg: { nombre: "PET-G", grupo: "Plásticos", corte: [[1, 25], [2, 12], [3, 7]], grabado: [300, 500, 15, 25], aviso: "Corta aceptable con canto algo fundido; ventila bien." },
@@ -74,15 +78,18 @@ export const MAT_CO2: Record<string, MatCO2> = {
 }
 
 const CAMPOS: Campo[] = [
-  { k: "tubo", etiqueta: "Tubo / fuente", tipo: "opcion", opciones: opciones(TUBOS), inicial: "80", seccion: "Máquina", maquina: true },
-  { k: "lente", etiqueta: "Lente", tipo: "opcion", opciones: opciones(LENTES), inicial: "2", seccion: "Máquina", maquina: true },
-  { k: "operacion", etiqueta: "Qué vas a hacer", tipo: "opcion", opciones: [{ v: "corte", t: "Cortar" }, { v: "grabado", t: "Grabar (raster, relleno)" }, { v: "marcado", t: "Marcar líneas (vector, sin atravesar)" }], inicial: "corte", seccion: "Trabajo" },
-  { k: "material", etiqueta: "Material", tipo: "opcion", opciones: opciones(MAT_CO2), inicial: "mdf", seccion: "Material", req: true },
-  { k: "espesor", etiqueta: "Espesor", tipo: "numero", unidad: "mm", inicial: 3, seccion: "Material", si: { k: "operacion", v: "corte" } },
-  { k: "dpi", etiqueta: "Resolución de grabado", tipo: "opcion", opciones: [{ v: "200", t: "200 DPI: rápido, relleno sencillo" }, { v: "300", t: "300 DPI: estándar" }, { v: "400", t: "400 DPI: detalle" }, { v: "500", t: "500 DPI: fotos (lente 1.5\")" }], inicial: "300", seccion: "Trabajo", si: { k: "operacion", v: "grabado" } },
+  { k: "tubo", etiqueta: "Tubo / fuente", tipo: "opcion", opciones: opciones(TUBOS), inicial: "80", seccion: "Máquina", maquina: true, basico: true, explica: "El tubo es el láser de tu máquina. Sus watts vienen en la etiqueta del tubo o en la ficha de la máquina (40, 60, 80, 100, 130 W…). Entre más watts, corta más grueso y más rápido." },
+  { k: "lente", etiqueta: "Lente", tipo: "opcion", opciones: opciones(LENTES), inicial: "2", seccion: "Máquina", maquina: true, explica: "La lente del cabezal concentra el rayo. Casi todas las máquinas traen la de 2 pulgadas; si no sabes cuál tienes, deja esa." },
+  { k: "operacion", etiqueta: "Qué vas a hacer", tipo: "opcion", opciones: [{ v: "corte", t: "Cortar" }, { v: "grabado", t: "Grabar (raster, relleno)" }, { v: "marcado", t: "Marcar líneas (vector, sin atravesar)" }], inicial: "corte", seccion: "Trabajo", basico: true, explica: "Cortar = atravesar el material. Grabar = rellenar una figura o foto, línea por línea, sin atravesar. Marcar líneas = dibujar sólo el contorno sin atravesar (mucho más rápido que grabar)." },
+  { k: "material", etiqueta: "Material", tipo: "opcion", opciones: opciones(MAT_CO2), inicial: "mdf", seccion: "Material", req: true, basico: true, explica: "Lo que vas a cortar o grabar. El CO₂ es para madera, acrílico, piel, tela, papel y hule; no corta metal. PVC y vinil nunca: sueltan gas tóxico." },
+  { k: "espesor", etiqueta: "Espesor", tipo: "numero", unidad: "mm", inicial: 3, seccion: "Material", basico: true, si: { k: "operacion", v: "corte" }, explica: "El grueso del material que vas a atravesar. Puedes escribirlo en pulgadas (1/8\", 1/4\")." },
+  { k: "dpi", etiqueta: "Resolución de grabado", tipo: "opcion", explica: "Cuántas líneas por pulgada traza el láser al rellenar. 300 DPI sirve para casi todo; más DPI da más detalle pero tarda más.", opciones: [{ v: "200", t: "200 DPI: rápido, relleno sencillo" }, { v: "300", t: "300 DPI: estándar" }, { v: "400", t: "400 DPI: detalle" }, { v: "500", t: "500 DPI: fotos (lente 1.5\")" }], inicial: "300", seccion: "Trabajo", si: { k: "operacion", v: "grabado" } },
   { k: "longitud_corte", etiqueta: "Largo total de corte (para el tiempo)", tipo: "numero", unidad: "m", seccion: "Trabajo", si: { k: "operacion", v: ["corte", "marcado"] } },
   { k: "area_cm2", etiqueta: "Área a grabar (para el tiempo)", tipo: "numero", unidad: "cm²", seccion: "Trabajo", si: { k: "operacion", v: "grabado" } },
 ]
+
+/** Velocidad mínima (mm/s, ya con la potencia del tubo) a la que todavía conviene cortar de una pasada. */
+export const velMinUnaPasada = (m: { grupo?: string }) => (m.grupo === "Plásticos" ? 0.8 : 4)
 
 export const calcCO2 = (e: Entrada): Resultado => {
   const R = nuevo("Láser CO₂: velocidad y potencia")
@@ -116,10 +123,13 @@ export const calcCO2 = (e: Entrada): Resultado => {
     const ultimo = M.corte[M.corte.length - 1]
     const tablaCorte = M.corte
     const velA = (x: number) => (x <= ultimo[0] ? interp(tablaCorte, x, 1, true) * escala : ultimo[1] * Math.pow(ultimo[0] / x, 2) * escala)
-    // Espesor máximo de una pasada limpia: hasta donde la velocidad no baja de 4 mm/s (más lento el
-    // canto se quema o se derrite) y hasta donde la lente mantiene el foco.
+    // Espesor máximo de una pasada limpia: hasta donde la velocidad no baja del mínimo del material
+    // (más lento, la madera se quema) y hasta donde la lente mantiene el foco. El acrílico sí aguanta
+    // ir lento y queda con mejor canto en una sola pasada: las tablas de fabricante lo cortan a
+    // 1–3 mm/s en 8 y 10 mm con 60 W (Stanser), no en dos pasadas: por eso su mínimo es 0.8 mm/s.
+    const vUnaPasada = velMinUnaPasada(M)
     let espMax = tablaCorte[0][0]
-    for (let x = tablaCorte[0][0]; x <= Math.max(ultimo[0], 30) && velA(x) >= 4; x += 0.25) espMax = x
+    for (let x = tablaCorte[0][0]; x <= Math.max(ultimo[0], 30) && velA(x) >= vUnaPasada; x += 0.25) espMax = x
     espMax = Math.min(espMax, Lz.espMax)
     let v = velA(esp)
     let pasadas = 1
@@ -142,6 +152,11 @@ export const calcCO2 = (e: Entrada): Resultado => {
     b.filas.push({ etiqueta: "Aire (air assist)", valor: M.grupo === "Plásticos" && M.nombre.startsWith("Acrílico") ? "bajo (mucho aire empaña el canto)" : "fuerte" })
     b.filas.push({ etiqueta: "Ancho de corte (kerf)", valor: `${fmt(Lz.kerf + esp * 0.012, 2)} mm`, nota: "compénsalo en el CAM si las piezas deben encajar" })
     b.filas.push({ etiqueta: "Espesor máximo de una pasada", valor: `≈ ${fmt(espMax, 1)} mm`, nota: `${M.nombre} con este tubo y lente` })
+    // energía de línea = potencia ÷ velocidad: el número que se conserva al pasar el trabajo a otra máquina
+    const potCorte = (Wreal * (potPct[0] + potPct[1])) / 200
+    const eLinea = potCorte / v
+    b.filas.push({ etiqueta: "Energía por milímetro", valor: `≈ ${fmt(eLinea, eLinea < 10 ? 1 : 0)} J/mm`, nota: `potencia ÷ velocidad (${fmt(potCorte)} W ÷ ${fmt(v, 1)} mm/s): si cambias de máquina, conserva este número` })
+    R.datos.energia_j_mm = r(eLinea, 1)
     const L = num(e.longitud_corte)
     if (L && L > 0) {
       const t = ((L * 1000) / v / 60) * 1.2 * pasadas
@@ -166,6 +181,11 @@ export const calcCO2 = (e: Entrada): Resultado => {
     b.filas.push({ etiqueta: "Velocidad", valor: `${g[0]}–${g[1]} mm/s`, nota: "empieza por el medio", destacado: true })
     b.filas.push({ etiqueta: "Potencia", valor: `${fmt(pmin)}–${fmt(pmax)} %`, destacado: true })
     b.filas.push({ etiqueta: "Intervalo de línea", valor: `${fmt(intervalo, 3)} mm`, nota: `${dpi} líneas por pulgada` })
+    // densidad de energía = potencia ÷ (velocidad × intervalo): lo que decide qué tan oscuro y hondo graba
+    const potGrab = (Wreal * (pmin + pmax)) / 200
+    const eArea = potGrab / (v * intervalo)
+    b.filas.push({ etiqueta: "Energía por área", valor: `≈ ${fmt(eArea, 2)} J/mm²`, nota: `potencia ÷ (velocidad × intervalo): más alto = más oscuro y más hondo` })
+    R.datos.energia_j_mm2 = r(eArea, 2)
     b.filas.push({ etiqueta: "Punto del láser", valor: `≈ ${Lz.puntoUm} µm`, nota: intervalo * 1000 < Lz.puntoUm * 0.6 ? "más fino que el punto: las líneas se enciman, baja el DPI o usa lente 1.5\"" : "adecuado para esta lente" })
     b.filas.push({ etiqueta: "Foco", valor: "en la superficie (o 1–2 mm desenfocado para relleno parejo)" })
     b.filas.push({ etiqueta: "Aire", valor: "bajo" })

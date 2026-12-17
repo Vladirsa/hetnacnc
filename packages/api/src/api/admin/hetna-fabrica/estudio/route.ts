@@ -1,7 +1,8 @@
 // GET  /admin/hetna-fabrica/estudio -> estado, gasto, últimos videos
 // POST /admin/hetna-fabrica/estudio { activo }               (prender o apagar el video diario)
 //                                   | { accion: "google" | "tendencias" | "retencion" } | { accion: "referencia", url, nota? }
-//                                   | { hacer: true, tipo? }  (hacer el de hoy ahora, en segundo plano)
+//                                   | { hacer: true, tipo?, especial? }  (hacer el de hoy ahora, en segundo plano; especial = con IA, con tope al mes)
+//                                   | { accion: "clip_agregar", url, tema, nombre? } | { accion: "clip_quitar", id } (banco de clips reales)
 //                                   | { accion: "explicativo", tema? } (video explicativo ahora, en segundo plano)
 //                                   | { explicativo: boolean }  (prender o apagar el explicativo diario)
 //                                   | { accion: "explicativo_largo", tema? } | { largo: boolean } (video largo de YouTube, semanal)
@@ -16,7 +17,8 @@ import { limpiarMedios } from "../../../../lib/limpieza-medios"
 import { posterPro } from "../../../../lib/fabrica/poster-pro"
 import { subir } from "../../../../lib/fabrica/index"
 import { publicarVideoEstudio, recuperarVideos, T_ESTUDIO } from "../../../../lib/fabrica/estudio"
-import { estudioListo, guardarEstudioCfg, resumenEstudio, videoDelDia } from "../../../../lib/fabrica/estudio"
+import { estudioListo, estudioRealListo, guardarEstudioCfg, resumenEstudio, videoDelDia } from "../../../../lib/fabrica/estudio"
+import { agregarClip, leerBanco, MIN_CLIPS, MSG_SIN_CLIPS, quitarClip, resumenBanco } from "../../../../lib/fabrica/clips-reales"
 import { VOCES_VIDEO } from "../../../../lib/fabrica/voz-eleven"
 import { MODELOS_VIDEO } from "../../../../lib/fabrica/video-wan"
 import { borradorExplicativo, explicativoListo, hacerExplicativo } from "../../../../lib/fabrica/explicativo"
@@ -37,6 +39,14 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
       return res.json({ url: await subir(req.scope, `estudio-prueba-${Date.now()}.png`, "image/png", r.png), idea: r.idea })
     }
     if (b.accion === "recuperar") return res.json(await recuperarVideos(knex))
+    if (b.accion === "clip_agregar") {
+      await agregarClip(knex, { url: String(b.url || ""), tema: String(b.tema || ""), nombre: String(b.nombre || "") })
+      return res.json({ ok: true, banco: await resumenBanco(knex) })
+    }
+    if (b.accion === "clip_quitar") {
+      await quitarClip(knex, String(b.id || ""))
+      return res.json({ ok: true, banco: await resumenBanco(knex) })
+    }
     if (b.accion === "publicar") {
       const f = await knex(T_ESTUDIO).where({ id: String(b.id || "") }).first()
       if (!f) return res.status(404).json({ message: "No encontré ese video." })
@@ -75,10 +85,14 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
       return res.json({ ok: true, ...(await resumenEstudio(knex)), datos: await resumenDatos(knex).catch(() => null) })
     }
     if (b.hacer) {
-      if (!estudioListo()) return res.status(400).json({ message: "Falta configurar el Estudio (FAL_KEY, IA o FFmpeg). Revisa el estado en la tarjeta." })
+      const especial = b.especial === true
+      if (!estudioRealListo()) return res.status(400).json({ message: "Falta configurar el Estudio (IA o FFmpeg). Revisa el estado en la tarjeta." })
+      if (especial && !estudioListo()) return res.status(400).json({ message: "El especial con IA necesita FAL_KEY en el servidor." })
+      // Sin clips en el banco no se hace nada (ni el video de láminas)
+      if (!especial && (await leerBanco(knex)).length < MIN_CLIPS) return res.status(400).json({ message: MSG_SIN_CLIPS })
       const tipo = b.tipo === "novela" || b.tipo === "educativo" ? b.tipo : undefined
-      // Tarda de 5 a 15 minutos: se hace en segundo plano y aparece en Pendientes
-      videoDelDia(req.scope, logger, { forzar: true, tipo }).catch((e) => logger.warn(`[estudio] ${(e as Error).message}`))
+      // Tarda de 2 a 15 minutos: se hace en segundo plano y aparece en Pendientes
+      videoDelDia(req.scope, logger, { forzar: true, tipo, especial }).catch((e) => logger.warn(`[estudio] ${(e as Error).message}`))
       return res.json({ ok: true })
     }
     await guardarEstudioCfg(knex, { activo: !!b.activo })

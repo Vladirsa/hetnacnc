@@ -8,6 +8,7 @@ import { T_PROPUESTA, T_SOLICITUD, folioTexto, ligaPropuestas } from "../../../l
 import { sePuedeDifundir } from "../../../lib/difusion"
 import { NOMBRE_PROBLEMA, type TipoProblema } from "../../../lib/disputa"
 import { ETAPAS, NOMBRE_ETAPA, asegurarSeguimiento, etapaDe, limiteRevision } from "../../../lib/seguimiento"
+import { crearSolicitudAdmin } from "../../../lib/solicitud-admin"
 
 // "Por revisar": las que tienen la etapa y las de antes de existir la columna,
 // que se deducen del estado. La misma regla para la lista y para su conteo.
@@ -78,4 +79,39 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
       }
     }),
   })
+}
+
+// POST /admin/hetna-solicitudes: HETNA levanta el pedido de un cliente que
+// escribió por WhatsApp, llamó o llegó en persona (lib/solicitud-admin.ts).
+export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
+  const knex = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
+  const logger = req.scope.resolve(ContainerRegistrationKeys.LOGGER) as any
+  const b = (req.body || {}) as Record<string, unknown>
+  const texto = (k: string) => (typeof b[k] === "string" ? (b[k] as string) : undefined)
+  const r = await crearSolicitudAdmin(
+    knex,
+    logger,
+    {
+      nombre: texto("nombre") || "",
+      email: texto("email"),
+      whatsapp: texto("whatsapp"),
+      ciudad: texto("ciudad"),
+      estado_mx: texto("estado_mx"),
+      servicio: texto("servicio"),
+      material: texto("material"),
+      medidas: texto("medidas"),
+      cantidad: texto("cantidad"),
+      fecha: texto("fecha"),
+      descripcion: texto("descripcion") || "",
+      tipo: b.tipo === "suministro" ? "suministro" : "fabricacion",
+      avisar_whatsapp: b.avisar_whatsapp === true,
+      avisar_correo: b.avisar_correo !== false,
+    },
+    "HETNA"
+  ).catch((e: Error) => {
+    logger.error(`[solicitud-admin] no se pudo registrar: ${e.message}`)
+    return { ok: false as const, mensaje: "No se pudo registrar la solicitud. Intenta de nuevo." }
+  })
+  if (!r.ok) return res.status(400).json({ message: r.mensaje })
+  res.json(r)
 }

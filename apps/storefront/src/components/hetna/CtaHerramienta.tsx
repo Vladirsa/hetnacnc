@@ -13,7 +13,7 @@ const OPCIONES: Record<"planos" | "cnc", { titulo: string; opciones: Opcion[] }>
     titulo: "¿No tienes router CNC? Te lo cortamos",
     opciones: [
       { href: "/cotizar?servicio=Corte%20CNC", titulo: "Pide que un taller te lo corte", texto: "Sube el plano y recibe propuestas con precio y envío." },
-      { href: "/cotizar/router-cnc", titulo: "Precio al instante", texto: "Calcula cuánto cuesta cortar tu pieza en router CNC." },
+      { href: "/cotizar/router-cnc", titulo: "Cotizar corte en router CNC", texto: "Responde unas preguntas y recibe propuestas de talleres." },
       { href: "/tienda/disenos-digitales", titulo: "Más diseños listos para cortar", texto: "DXF y STL que descargas al momento." },
     ],
   },

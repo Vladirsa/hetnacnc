@@ -1,0 +1,109 @@
+// Guías (qué hace, 3 pasos e ideas para empezar) de las herramientas del 3D Studio,
+// con el mismo formato que las del 2D (guia-herramientas.ts). Pedido de Vlado
+// (16 dic 2026): "no enseña qué hace, no da ejemplo". Cada ejemplo abre la
+// herramienta con ese diseño ya armado (las herramientas leen su URL al cargar).
+import type { GuiaHerramienta } from "@/lib/hetna/guia-herramientas"
+
+
+const LLAVEROS = "/disenar/llaveros"
+const CORTADORES = "/disenar/cortadores-galletas"
+const TEXTURIZADOR = "/disenar/texturizador"
+const NAVIDAD = "/disenar/navidad-3d"
+const MODELOS = "/disenar/modelos-3d"
+const PATRONES = "/disenar/patrones-3d"
+
+export const GUIAS_3D: Record<string, GuiaHerramienta> = {
+  "letras-3d": {
+    que: "Letras 3D en caja para fachadas, recepciones y logotipos: escribe tu texto, elige tipografía y medidas, y descarga el corte para router o láser o las piezas para impresión 3D. Con espacio para tira LED.",
+    pasos: ["Escribe el texto y elige la tipografía", "Ajusta alto, fondo y materiales", "Descarga el corte o el STL"],
+    ejemplos: [
+      { titulo: "Letras en MDF con frente de acrílico", texto: "Para router o láser: caja de MDF y frente de acrílico, con barreno para el cable.", href: "/disenar/letras-3d" },
+      { titulo: "Letras para impresión 3D", texto: "Las mismas letras en piezas para tu impresora, con hueco para LED.", href: "/disenar/letras-3d?modo=impresion" },
+    ],
+  },
+  llaveros: {
+    que: "Llaveros, placas y adornos con nombre listos para imprimir en 3D: escribe el texto, elige la forma y la tipografía, y descarga el STL. Puedes hacer muchos nombres de una vez.",
+    pasos: ["Elige un modelo o una forma", "Escribe el nombre y la tipografía", "Descarga el STL para imprimir"],
+    ejemplos: [
+      { titulo: "Llavero con nombre", texto: "Rectángulo con letra cursiva en relieve.", href: `${LLAVEROS}?texto=Sof%C3%ADa&forma=rect&fuente=pacifico` },
+      { titulo: "Placa para mascota", texto: "Círculo con el nombre; atrás cabe el teléfono.", href: `${LLAVEROS}?texto=Max&forma=circulo&fuente=montserrat` },
+      { titulo: "Llavero de corazón", texto: "Para regalar: corazón con nombre en letra Lobster.", href: `${LLAVEROS}?texto=Mam%C3%A1&forma=corazon&fuente=lobster` },
+    ],
+  },
+  "cortadores-galletas": {
+    que: "Cortadores de galletas a tu medida para imprimir en 3D: elige una forma, escribe un nombre o sube tu dibujo, ajusta tamaño y altura, agrega un sello si quieres y descarga el STL.",
+    pasos: ["Elige forma, nombre o tu dibujo", "Ajusta tamaño, pared y sello", "Descarga el STL para imprimir"],
+    ejemplos: [
+      { titulo: "Corazón", texto: "Cortador de 7 cm con ceja para apoyar la mano.", href: `${CORTADORES}?icono=corazon` },
+      { titulo: "Estrella", texto: "Clásico para fiestas y galletas decoradas.", href: `${CORTADORES}?icono=estrella` },
+      { titulo: "Copo de nieve", texto: "Para la temporada de Navidad.", href: `${CORTADORES}?icono=copo` },
+    ],
+  },
+  texturizador: {
+    que: "Placa o rodillo texturizador para barro, fondant, galletas o plastilina: escribe palabras y elige íconos que se repiten, en espejo para que se lean al presionar, y descarga el STL.",
+    pasos: ["Elige placa o rodillo", "Escribe palabras y elige íconos", "Descarga el STL para imprimir"],
+    ejemplos: [
+      { titulo: "Placa con estrellas", texto: "Patrón intercalado de estrellas para fondant o galletas.", href: `${TEXTURIZADOR}?forma=placa&iconos=estrella` },
+      { titulo: "Rodillo con nombre", texto: "El nombre se repite sin costura al rodar.", href: `${TEXTURIZADOR}?forma=rodillo&palabras=Sof%C3%ADa&iconos=corazon` },
+      { titulo: "Huellitas", texto: "Para barro o plastilina, con huellitas repetidas.", href: `${TEXTURIZADOR}?forma=placa&iconos=huella` },
+    ],
+  },
+  "navidad-3d": {
+    que: "Adornos navideños para imprimir en 3D a tu medida: esferas, árboles, estrella para la punta y casitas para vela LED. Ajusta el tamaño y descarga el STL, sin soportes.",
+    pasos: ["Elige el adorno", "Ajusta medidas y detalles", "Descarga el STL para imprimir"],
+    ejemplos: [
+      { titulo: "Esfera en espiral", texto: "Esfera con tapa para colgar en el árbol.", href: `${NAVIDAD}?modelo=esfera-espiral` },
+      { titulo: "Árbol en espiral", texto: "Árbol de mesa que se imprime en una sola pieza.", href: `${NAVIDAD}?modelo=arbol-espiral` },
+      { titulo: "Casita para vela LED", texto: "Con ventanas caladas para que salga la luz.", href: `${NAVIDAD}?modelo=casita-vela` },
+    ],
+  },
+  "modelos-3d": {
+    que: "Más de 40 modelos para imprimir en 3D que ajustas con deslizadores: cajas para electrónica, soportes de motor, organizadores, macetas y más. Ves el modelo en 3D y descargas el STL, sin saber CAD.",
+    pasos: ["Elige un modelo del catálogo", "Ajusta sus medidas", "Descarga el STL para imprimir"],
+    ejemplos: [
+      { titulo: "Caja para Arduino o ESP32", texto: "Con postes para atornillar la tarjeta y ventilación.", href: `${MODELOS}?modelo=caja-electronica` },
+      { titulo: "Organizador de fresas", texto: "Agujeros a la medida de los zancos de tus fresas.", href: `${MODELOS}?modelo=organizador-fresas` },
+      { titulo: "Cajas Gridfinity", texto: "Cajitas del sistema modular de 42 mm.", href: `${MODELOS}?modelo=gridfinity-caja` },
+    ],
+  },
+  "ferulas-3d": {
+    que: "Férulas ventiladas a la medida para persona, perro o gato: eliges la parte del cuerpo, pones las medidas del paciente y descargas el STL en 2 o 3 piezas que cierran con velcro.",
+    pasos: ["Elige la parte del cuerpo", "Pon las medidas del paciente", "Descarga el STL o pide que la impriman"],
+    ejemplos: [],
+  },
+  "patrones-3d": {
+    que: "Dale un patrón paramétrico a la superficie de una maceta, florero o pantalla de lámpara: Voronoi, panal, ondas, espiral y más. Usa uno de nuestros modelos o sube tu STL.",
+    pasos: ["Elige un modelo o sube tu STL", "Elige el patrón y ajústalo", "Descarga el STL o el relieve"],
+    ejemplos: [
+      { titulo: "Florero Voronoi", texto: "Celdas orgánicas, como espuma.", href: `${PATRONES}?patron=voronoi&modelo=florero` },
+      { titulo: "Pantalla de lámpara en panal", texto: "Celdas hexagonales que dejan pasar la luz.", href: `${PATRONES}?patron=panal&modelo=pantalla` },
+      { titulo: "Maceta con espiral", texto: "Ondas que suben girando.", href: `${PATRONES}?patron=espiral&modelo=maceta-recta` },
+    ],
+  },
+  "partir-3d": {
+    que: "Si tu modelo no cabe en tu impresora, sube el STL y lo parte en piezas que caben en tu cama, con pernos o imanes para unirlas. Descargas todas las piezas en un ZIP.",
+    pasos: ["Sube tu STL, OBJ o STEP", "Elige tu cama y dónde cortar", "Descarga las piezas con pernos"],
+    ejemplos: [],
+  },
+  "moldes-3d": {
+    que: "Convierte tu pieza en un molde de 2 partes, un molde abierto o una caja para silicona. Sube el STL y descarga el molde listo para imprimir y colar resina, yeso, jabón o chocolate.",
+    pasos: ["Sube el STL de tu pieza", "Elige el tipo de molde", "Descarga las partes del molde"],
+    ejemplos: [],
+  },
+}
+
+// Imagen de ejemplo de cada herramienta del 3D Studio (pedido de Vlado, 16 dic 2026:
+// "en cada pestaña una imagen de lo que puede hacer"). Son dibujos sacados de los
+// STL reales que descarga cada herramienta (sombreado plano, en /public/img/estudio/3d).
+export const MUESTRAS_3D: Record<string, { imagen: string; alt: string }> = {
+  "letras-3d": { imagen: "/img/estudio/3d/letras-3d.svg", alt: "Letras 3D con la palabra HOLA sobre una base" },
+  llaveros: { imagen: "/img/estudio/3d/llaveros.svg", alt: "Llavero rectangular con el nombre Sofía en relieve" },
+  "cortadores-galletas": { imagen: "/img/estudio/3d/cortadores-galletas.svg", alt: "Cortador de galletas en forma de corazón" },
+  texturizador: { imagen: "/img/estudio/3d/texturizador.svg", alt: "Placa texturizadora con patrón repetido" },
+  "navidad-3d": { imagen: "/img/estudio/3d/navidad-3d.svg", alt: "Esfera navideña en espiral con su tapa" },
+  "modelos-3d": { imagen: "/img/estudio/3d/modelos-3d.svg", alt: "Caja para tarjeta electrónica con ventilación" },
+  "ferulas-3d": { imagen: "/img/estudio/3d/ferulas-3d.svg", alt: "Férula de antebrazo con ventilación en panal" },
+  "patrones-3d": { imagen: "/img/estudio/3d/patrones-3d.svg", alt: "Florero con patrón Voronoi" },
+  "partir-3d": { imagen: "/img/estudio/3d/partir-3d.svg", alt: "Florero partido en dos piezas" },
+  "moldes-3d": { imagen: "/img/estudio/3d/moldes-3d.svg", alt: "Molde de dos partes con la cavidad de la pieza" },
+}

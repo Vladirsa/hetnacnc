@@ -4,22 +4,8 @@ import { CREDITOS_MODELO_IA, precioCreditosTexto } from "@/lib/hetna/precio-cred
 // GET /store/hetna-muestras-3d), para qué sirve, cómo funciona y preguntas.
 // Va debajo del estudio y en la portada para quien no ha entrado.
 import { TS } from "@/i18n/TS"
-const MEDUSA_BACKEND_URL = process.env.MEDUSA_BACKEND_URL || "http://localhost:9000"
-
-type Muestra = { id: string; titulo: string; foto: string; modelo: string }
-
-async function muestras(): Promise<Muestra[]> {
-  try {
-    const r = await fetch(`${MEDUSA_BACKEND_URL}/store/hetna-muestras-3d`, {
-      headers: { "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY as string },
-      next: { revalidate: 900 },
-    })
-    if (!r.ok) return []
-    return ((await r.json()) as { muestras?: Muestra[] }).muestras || []
-  } catch {
-    return []
-  }
-}
+import { type Muestra, muestras } from "@/lib/escaneos/muestras"
+export { type Muestra, muestras }
 
 const USOS = [
   ["Figuras para imprimir", "Una mascota, un personaje o un trofeo: de la foto a una figura lista para tu impresora 3D."],

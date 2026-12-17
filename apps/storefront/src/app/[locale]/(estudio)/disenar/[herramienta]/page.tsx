@@ -3,10 +3,15 @@ import { AvisoBeta, HERRAMIENTAS_BETA } from "@/components/hetna/comun/InsigniaB
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 import { descripcionCorta } from "@/lib/helpers/seo"
-import { notFound, redirect } from "next/navigation"
+import { notFound } from "next/navigation"
 
 import { EscanearPieza } from "@/components/hetna/disenar/EscanearPieza"
+import { LandingImagen3D } from "@/components/hetna/escaneos/LandingImagen3D"
+import { DetalleEscaneo } from "@/components/hetna/escaneos/DetalleEscaneo"
 import { Herramienta } from "@/components/hetna/estudio/Herramienta"
+import { EjemplosGuia, IntroGuia } from "@/components/hetna/estudio/GuiaHerramienta"
+import { guiaDe } from "@/lib/hetna/guia-herramientas"
+import { MUESTRAS_3D } from "@/lib/hetna/guia-herramientas-3d"
 import { JsonLd } from "@/components/hetna/JsonLd"
 import { ContarUsoHerramienta } from "@/components/hetna/estudio/ContarUsoHerramienta"
 import { CorreoTrasDescarga } from "@/components/hetna/estudio/CorreoTrasDescarga"
@@ -17,7 +22,7 @@ import { VistaPreviaSinCuenta } from "@/components/hetna/estudio/VistaPreviaSinC
 import { retrieveCustomer } from "@/lib/data/customer"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 
-import { ESCANEAR, ESTUDIOS, SLUGS_GENERADORES, buscarHerramientaDiseno, estudioDe, type HerramientaDiseno } from "@/lib/hetna/disenar"
+import { ESCANEAR, ESTUDIOS, SLUGS_GENERADORES, buscarHerramientaDiseno, estudioDe, pestanaDe, type HerramientaDiseno } from "@/lib/hetna/disenar"
 import { migas } from "@/lib/hetna/schema"
 import { CATEGORIAS, MODELOS } from "@/lib/generador/modelos3d"
 
@@ -26,7 +31,7 @@ import { CATEGORIAS, MODELOS } from "@/lib/generador/modelos3d"
 // barra con las herramientas la pone el layout de (estudio).
 const SITIO = "https://hetnacnc.com"
 
-type Props = { params: Promise<{ locale: string; herramienta: string }> }
+type Props = { params: Promise<{ locale: string; herramienta: string }>; searchParams?: Promise<{ modelo?: string }> }
 
 // las herramientas que se abren aquí: todas las del registro menos el escaneo (que tiene su propia página)
 const SLUGS = new Set(SLUGS_GENERADORES)
@@ -35,6 +40,15 @@ const SLUGS = new Set(SLUGS_GENERADORES)
 // las herramientas que juntan varias (Imagen, Archivos) ponen su propio tema
 // las pocas que tienen su propia pantalla clara; todas las demás van con el tema oscuro del estudio
 const CLARAS = new Set(["plantillas-empaque", "partir-3d", "moldes-3d", "modelos-3d"])
+
+// Herramientas que no ponen su propio <h1> (revisión del HTML del 16 dic 2026):
+// se agrega uno con el título, oculto a la vista, para Google y lectores de pantalla.
+const SIN_H1 = new Set([
+  "letras-3d", "llaveros", "texturizador", "patrones-3d", "cortadores-galletas", "ferulas-3d",
+  "caja-con-juntas", "organizador-cajon", "etiquetas-braille", "etiquetas-cajas",
+])
+const TituloOculto = ({ h }: { h?: HerramientaDiseno }) =>
+  h && SIN_H1.has(h.slug) ? <h1 className="sr-only"><TS>{h.titulo}</TS></h1> : null
 
 async function generateMetadataEs({ params }: Props): Promise<Metadata> {
   const { herramienta } = await params
@@ -90,14 +104,14 @@ const datosHerramienta = (h: HerramientaDiseno) => {
 
 // Guía con precio y talleres para mandar a fabricar lo que sale de la herramienta (lib/seo/guias.ts)
 const GUIA_DE_HERRAMIENTA: Record<string, [string, string]> = {
-  celosias: ["celosias-mdf-a-medida", "¿No tienes máquina? Celosías de MDF a medida con precio al instante"],
-  "celosia-desde-imagen": ["celosias-mdf-a-medida", "¿No tienes máquina? Celosías de MDF a medida con precio al instante"],
-  "letras-3d": ["letras-3d-acrilico", "¿No tienes máquina? Letras 3D de acrílico y MDF con precio al instante"],
-  "moldes-3d": ["moldes-3d-resina", "¿No tienes impresora? Moldes impresos en 3D con precio al instante"],
-  "partir-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D con precio al instante"],
-  "modelos-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D con precio al instante"],
-  "grabado-foto": ["grabado-laser", "¿No tienes láser? Grabado láser con precio al instante"],
-  "codigo-qr": ["grabado-laser", "¿No tienes láser? Grabado láser con precio al instante"],
+  celosias: ["celosias-mdf-a-medida", "¿No tienes máquina? Celosías de MDF a medida: pide precio a los talleres"],
+  "celosia-desde-imagen": ["celosias-mdf-a-medida", "¿No tienes máquina? Celosías de MDF a medida: pide precio a los talleres"],
+  "letras-3d": ["letras-3d-acrilico", "¿No tienes máquina? Letras 3D de acrílico y MDF: pide precio a los talleres"],
+  "moldes-3d": ["moldes-3d-resina", "¿No tienes impresora? Moldes impresos en 3D: pide precio a los talleres"],
+  "partir-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "modelos-3d": ["impresion-3d", "¿No tienes impresora? Impresión 3D: pide precio a los talleres"],
+  "grabado-foto": ["grabado-laser", "¿No tienes láser? Grabado láser: pide precio a los talleres"],
+  "codigo-qr": ["grabado-laser", "¿No tienes láser? Grabado láser: pide precio a los talleres"],
 }
 
 // Texto visible debajo de la herramienta (sale en el HTML del servidor): qué hace
@@ -152,34 +166,52 @@ function AcercaDe({ h }: { h: HerramientaDiseno }) {
   )
 }
 
-export default async function HerramientaDiseno({ params }: Props) {
+export default async function HerramientaDiseno({ params, searchParams }: Props) {
   const { herramienta, locale } = await params
   if (herramienta === ESCANEAR) {
     // Ronda 9 (Irene): Imagen a 3D salía directo con «Iniciar sesión / Crear
     // cuenta». Sin sesión, la misma prueba que Mueble desde imagen: elegir la
     // foto y ver el ejemplo; la cuenta se pide hasta procesar con IA.
+    // Dic 2026 (Vlado): la página tiene que vender el servicio: qué hace, con
+    // ejemplos reales, precio y preguntas (LandingImagen3D, fondo blanco).
     const conSesion = await retrieveCustomer().catch(() => null)
-    if (!conSesion) {
-      const hi = buscarHerramientaDiseno(herramienta)
+    const hi = buscarHerramientaDiseno(herramienta)
+    // Un modelo del cliente se abre aquí mismo, dentro del estudio (antes mandaba a
+    // /user/escaneos/<id>, otra parte del sitio; Vlado, 16 dic 2026)
+    const modelo = (await searchParams)?.modelo
+    if (conSesion && modelo && /^esc3d_[A-Za-z0-9]+$/.test(modelo)) {
       return (
-        <>
-          {hi && <JsonLd datos={datosHerramienta(hi)} />}
-          <PruebaIaSinCuenta locale={locale} ruta={`/disenar/${herramienta}`} herramienta={herramienta} nombre={hi?.nombre || "Imagen a 3D con IA"} costo={textoCostoModeloIa()} />
-          {hi && <AcercaDe h={hi} />}
-        </>
+        <div className="flex-1 bg-white px-4 pb-10 lg:px-8">
+          <div className="mx-auto max-w-[1100px]">
+            <DetalleEscaneo id={modelo} volver={{ href: `/disenar/${herramienta}`, texto: "← Imagen a 3D" }} />
+          </div>
+        </div>
       )
     }
     return (
       <>
-        <div className="border-b border-[#2B3648] bg-[#0F1520] px-4 py-2"><AvisoBeta className="mx-auto max-w-6xl text-[#C9B8F0]" /></div>
-        <EscanearPieza locale={locale} />
+        {hi && <JsonLd datos={datosHerramienta(hi)} />}
+        {conSesion && <div className="border-b border-[#2B3648] bg-[#0F1520] px-4 py-2"><AvisoBeta className="mx-auto max-w-6xl text-[#C9B8F0]" /></div>}
+        <LandingImagen3D
+          conSesion={!!conSesion}
+          herramienta={
+            conSesion ? (
+              <EscanearPieza locale={locale} sinPromo />
+            ) : (
+              <PruebaIaSinCuenta incrustado locale={locale} ruta={`/disenar/${herramienta}`} herramienta={herramienta} nombre={hi?.nombre || "Imagen a 3D con IA"} costo={textoCostoModeloIa()} />
+            )
+          }
+        />
+        {hi && <AcercaDe h={hi} />}
       </>
     )
   }
-  // Un solo diseñador de muebles: el de melamina (cocina) vive ahora en HETNA Studio · Muebles, modo Avanzado
-  if (herramienta === "despiece-muebles") redirect(`/${locale}/cam/muebles?modo=avanzado`)
+  // Despiece de muebles (melamina/cocina) se queda en el Estudio 2D: antes mandaba a
+  // CAM Studio · Muebles (otra barra, abría en 3D). Ahí sigue el editor 3D completo.
   if (!SLUGS.has(herramienta)) notFound()
   const h = buscarHerramientaDiseno(herramienta)
+  // qué hace, 3 pasos y ejemplos (sólo las que ya tienen guía)
+  const guia = guiaDe(herramienta)
   // Las herramientas se usan con cuenta (gratis): sin sesión, la puerta en lugar
   // de la herramienta; el JSON-LD y el texto de abajo se quedan para Google.
   const cliente = await retrieveCustomer().catch(() => null)
@@ -193,6 +225,8 @@ export default async function HerramientaDiseno({ params }: Props) {
         <ContarUsoHerramienta herramienta={herramienta} />
         <CorreoTrasDescarga herramienta={herramienta} />
         <VistaPreviaSinCuenta locale={locale} ruta={`/disenar/${herramienta}`} />
+        <TituloOculto h={h} />
+        {guia && <IntroGuia guia={guia} nombre={h.nombre} acceso={h.acceso} muestra={MUESTRAS_3D[pestanaDe(herramienta)]} />}
         {!CLARAS.has(herramienta) ? (
           <Herramienta slug={herramienta} />
         ) : (
@@ -200,6 +234,7 @@ export default async function HerramientaDiseno({ params }: Props) {
             <Herramienta slug={herramienta} />
           </div>
         )}
+        {guia && <EjemplosGuia guia={guia} locale={locale} />}
         <AcercaDe h={h} />
       </>
     )
@@ -236,7 +271,9 @@ export default async function HerramientaDiseno({ params }: Props) {
       {h && <JsonLd datos={datosHerramienta(h)} />}
       <ContarUsoHerramienta herramienta={herramienta} />
       {h?.acceso === "gratis" && <CorreoTrasDescarga herramienta={herramienta} />}
+      <TituloOculto h={h ?? undefined} />
       {HERRAMIENTAS_BETA.has(herramienta) && <div className="border-b border-[#2B3648] bg-[#0F1520] px-4 py-2"><AvisoBeta className="mx-auto max-w-6xl text-[#C9B8F0]" /></div>}
+      {guia && h && <IntroGuia guia={guia} nombre={h.nombre} acceso={h.acceso} muestra={MUESTRAS_3D[pestanaDe(herramienta)]} />}
       {!CLARAS.has(herramienta) ? (
         <Herramienta slug={herramienta} />
       ) : (
@@ -244,6 +281,7 @@ export default async function HerramientaDiseno({ params }: Props) {
           <Herramienta slug={herramienta} />
         </div>
       )}
+      {guia && <EjemplosGuia guia={guia} locale={locale} />}
       {h && <AcercaDe h={h} />}
     </>
   )

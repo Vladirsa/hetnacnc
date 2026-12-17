@@ -52,6 +52,7 @@ export function Visor3D({ children, alto = "h-[440px] lg:h-[600px]", oscuro = fa
       <button
         type="button"
         onClick={alternar}
+        data-visor-completa=""
         className="absolute top-2 right-2 z-10 flex items-center gap-1.5 rounded-[8px] bg-[#142033]/85 px-2.5 py-1.5 text-[12.5px] font-semibold text-white hover:bg-[#142033]"
         aria-label={completa ? "Salir de pantalla completa" : "Ver en pantalla completa"}
       >

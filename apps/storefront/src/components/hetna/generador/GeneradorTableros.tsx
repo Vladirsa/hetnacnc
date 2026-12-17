@@ -7,7 +7,7 @@
 // piezas que se cortan. Leer la imagen cuesta 2 créditos (se regresan si no
 // sirve); ver, ajustar y medir es gratis; descargar los archivos, 1 crédito.
 import { SugerenciaHolgura } from "@/components/hetna/estudio/SugerenciaHolgura"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
 import { useParams } from "next/navigation"
@@ -83,6 +83,9 @@ const VISTAS: [VistaEstandar, string][] = [["iso", "Iso"], ["arriba", "Arriba"],
 
 // Ronda 8 (dic 2026): precio inicial por hoja que dio el dueño. Sólo se usa si
 // la persona no ha escrito (ni guardado) un precio para ese material: lo suyo manda.
+// botón de la barra de atajos del visor 3D
+const BTN_ATAJO = "rounded-[8px] bg-[#1C2431] px-1 py-1.5 font-semibold text-[#C9D2E0] hover:bg-[#243045] disabled:opacity-40"
+
 function precioInicialHoja(k: string): string | undefined {
   const [id, g] = k.split("|")
   if (id.startsWith("melamina")) return String(HOJA_MELAMINA_16)
@@ -141,7 +144,7 @@ function tableroNuevo(ts: Tablero[], g: number): Tablero {
 // Diseño que llega del estudio de muebles (/cam/muebles, modo Avanzado) para editarlo pieza por pieza
 export type DisenoInicial = { nombre: string; tableros: TableroC[]; grosor: number; union: TipoUnion; material: string; tirador: Tirador; disenoFrente: DisenoFrente; varios?: boolean }
 
-export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial }) {
+export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vistaInicial }: { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d" }) {
   const inicioCocina = enfoque === "cocina" ? gabinete(opcionesModelo(MODELOS_COCINA[1], MODELOS_COCINA[1].medidas, 18)).tableros : null
   const { locale } = useParams<{ locale: string }>()
   const [nombre, setNombre] = useState(inicial?.nombre || (enfoque === "cocina" ? MODELOS_COCINA[1].nombre : EJEMPLO.nombre))
@@ -217,6 +220,10 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
   const setAb = (i: number, c: Partial<Abertura>) => setHab((h) => ({ ...h, aberturas: h.aberturas.map((a, j) => (j === i ? { ...a, ...c } : a)) }))
   // biblioteca de cocina: modelo elegido y sus medidas
   const [modeloSel, setModeloSel] = useState<string | null>(null)
+  // Filtros de la biblioteca (dic 2026, Vlado: "ese costado está muy extenso"):
+  // un grupo a la vez (o todos) y búsqueda por nombre
+  const [grupoBib, setGrupoBib] = useState<string>("Bajos")
+  const [buscarBib, setBuscarBib] = useState("")
   const [medModelo, setMedModelo] = useState({ ancho: "", alto: "", fondo: "" })
   const modelos = useMemo(() => (enfoque === "cocina" ? MODELOS_COCINA.map((x) => ({ ...x, svg: miniaturaSVG(gabinete(opcionesModelo(x, x.medidas, 18)).tableros, 120, 64).replace(/width="\d+" height="\d+"/, 'width="100%" height="100%"') })) : []), [enfoque])
   const modeloActual = MODELOS_COCINA.find((x) => x.id === modeloSel) || null
@@ -357,11 +364,12 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
   // ---- editor: cada cambio se hace sobre el mueble ya armado (lo que se ve) ----
   const base = useCallback((): TableroC[] => (m.piezas.length ? [...m.tablerosFinales, ...m.sueltos] : tableros), [m, tableros])
   const aplicar = useCallback(
-    (cambio: (ts: TableroC[]) => TableroC[], nuevaSel?: number | null) => {
+    (cambio: (ts: TableroC[]) => TableroC[], nuevaSel?: number | null, juntar = false) => {
       const antes = base()
       const despues = cambio(antes)
       if (despues === antes) return
-      setPasado((h) => [...h.slice(-49), tableros])
+      // juntar: la tecla sostenida es un solo paso de «Deshacer» (no borra el historial)
+      if (!juntar) setPasado((h) => [...h.slice(-49), tableros])
       setFuturo([])
       setTableros(despues)
       setTextos({})
@@ -386,10 +394,49 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
     setFuturo((f) => f.slice(1))
     setSel(null)
   }, [futuro, tableros])
+  // mover la pieza elegida sobre un eje (0 = izq/der, 1 = frente/atrás, 2 = arriba/abajo)
+  // la pieza se sigue por su nombre: si al moverla queda suelta, la lista cambia de orden
+  const nombreMovido = useRef<string | null>(null)
+  const moverSel = useCallback(
+    (eje: number, d: number, juntar = false) => {
+      if (sel === null) return
+      nombreMovido.current = m.tablerosFinales[sel]?.nombre ?? null
+      aplicar((ts) => mover(ts, sel, [eje === 0 ? d : 0, eje === 1 ? d : 0, eje === 2 ? d : 0]), undefined, juntar)
+    },
+    [sel, aplicar, m],
+  )
+  useEffect(() => {
+    const n = nombreMovido.current
+    if (n === null) return
+    nombreMovido.current = null
+    const i = m.tablerosFinales.findIndex((t) => t.nombre === n)
+    setSel((s) => (i < 0 ? null : i === s ? s : i))
+  }, [m])
+  // marca dentro del visor 3D: las teclas de edición sólo valen con el 3D a la vista y editable
+  const marca3D = useRef<HTMLSpanElement>(null)
+  // barra de atajos sobre el dibujo: el menú «Agregar» abierto
+  const [menuAgregar, setMenuAgregar] = useState(false)
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return
+      // con otra pestaña (Piezas 2D, plano) o la vista de la habitación, el visor editable no está:
+      // las flechas vuelven a mover la página. Y sólo si el foco está en el visor (o en ningún lado).
+      const visor = marca3D.current?.parentElement
+      const enVisor = !!visor && (!t || t === document.body || visor.contains(t))
+      // flechas: mover la pieza elegida 10 mm (Shift = 1 mm); Alt + ↑/↓ = hacia atrás / al frente
+      const flecha = ({ ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [e.altKey ? 1 : 2, 1], ArrowDown: [e.altKey ? 1 : 2, -1] } as Record<string, number[]>)[e.key]
+      const altLado = e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight") // Alt+← es «atrás» del navegador
+      if (flecha && enVisor && sel !== null && !e.ctrlKey && !e.metaKey && !altLado) {
+        e.preventDefault()
+        moverSel(flecha[0], flecha[1] * (e.shiftKey ? 1 : 10), e.repeat)
+        return
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && enVisor && sel !== null) {
+        e.preventDefault()
+        aplicar((ts) => duplicar(ts, sel), base().length)
+        return
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         e.preventDefault()
         if (e.shiftKey) rehacer()
@@ -397,14 +444,20 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
         e.preventDefault()
         rehacer()
-      } else if ((e.key === "Delete" || e.key === "Backspace") && sel !== null) {
+      } else if ((e.key === "Delete" || e.key === "Backspace") && enVisor && sel !== null) {
         e.preventDefault()
         aplicar((ts) => quitar(ts, sel), null)
-      } else if (e.key === "Escape") setSel(null)
+      } else if (e.key === "Escape" && (sel !== null || menuAgregar)) {
+        // Esc hizo algo aquí: que no saque también de la pantalla completa
+        e.preventDefault()
+        setSel(null)
+        setMenuAgregar(false)
+      }
     }
-    window.addEventListener("keydown", tecla)
-    return () => window.removeEventListener("keydown", tecla)
-  }, [deshacer, rehacer, aplicar, sel])
+    // en captura: corre antes que el Esc del estudio que sale de la pantalla completa
+    window.addEventListener("keydown", tecla, true)
+    return () => window.removeEventListener("keydown", tecla, true)
+  }, [deshacer, rehacer, aplicar, sel, base, moverSel, menuAgregar])
   const selT = sel !== null ? m.tablerosFinales[sel] : null
   // piezas para el 3D con el color de su material (memo: el visor rehace las mallas si cambia la lista)
   const piezas3D = useMemo(() => m.piezas.map((p) => ({ ...p, color: materialDe(p.material).color, veta: materialDe(p.material).veta })), [m])
@@ -811,17 +864,43 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
       {enfoque === "cocina" && (
         <>
       <Seccion titulo="Biblioteca de cocina y muebles">
-        {GRUPOS_MODELO.map(([g, etiqueta]) => (
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Filtrar biblioteca">
+          {([["todos", "Todos"], ...GRUPOS_MODELO.map(([g, et]) => [g, g === "Casa" ? "Casa" : et.replace("Cocina: ", "")])] as [string, string][]).map(([g, et]) => (
+            <button
+              key={g}
+              type="button"
+              aria-pressed={grupoBib === g}
+              onClick={() => setGrupoBib(g)}
+              className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold capitalize ${grupoBib === g ? "bg-[#C2560A] text-white" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]"}`}
+            >
+              {et}
+            </button>
+          ))}
+        </div>
+        <input
+          type="search"
+          value={buscarBib}
+          onChange={(e) => setBuscarBib(e.target.value)}
+          placeholder="Buscar: ropero, cajones, TV…"
+          aria-label="Buscar en la biblioteca"
+          className="w-full rounded-[8px] border border-[#2A3546] bg-[#141B26] px-2.5 py-1.5 text-[12.5px] text-white placeholder:text-[#5B6880] focus:border-[#C2560A] focus:outline-none"
+        />
+        {GRUPOS_MODELO.filter(([g]) => buscarBib.trim() || grupoBib === "todos" || grupoBib === g).map(([g, etiqueta]) => {
+          const q = buscarBib.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+          const lista = modelos.filter((x) => x.grupo === g && (!q || x.nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q)))
+          if (!lista.length) return null
+          return (
           <div key={g} className="flex flex-col gap-1">
             <span className="text-[12px] font-semibold text-[#C9D2E0]">{etiqueta}</span>
             <div className="grid grid-cols-3 gap-1.5">
-              {modelos.filter((x) => x.grupo === g).map((x) => (
+              {lista.map((x) => (
                 <button
                   key={x.id}
                   type="button"
                   aria-pressed={modeloSel === x.id}
                   onClick={() => {
                     setModeloSel(x.id)
+                    setGrupoBib(x.grupo)
                     setMedModelo({ ancho: String(x.medidas.ancho), alto: String(x.medidas.alto), fondo: String(x.medidas.fondo) })
                     // Ronda 4 (dic 2026): el panel de medidas salía ~900 px abajo, fuera de la vista
                     window.setTimeout(() => document.getElementById("panel-modelo-elegido")?.scrollIntoView({ behavior: "smooth", block: "center" }), 60)
@@ -835,7 +914,11 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
               ))}
             </div>
           </div>
-        ))}
+          )
+        })}
+        {buscarBib.trim() && !modelos.some((x) => x.nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(buscarBib.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""))) && (
+          <span className="text-[12px] text-[#8A97AB]">No hay muebles con ese nombre. Prueba «cajón», «puerta» o «librero».</span>
+        )}
         {modeloActual && (
           <div id="panel-modelo-elegido" className="flex scroll-mt-24 flex-col gap-2 rounded-[10px] border border-[#C2560A] bg-[#1A1410] p-2.5">
             <b className="text-[13px] text-white">{modeloActual.nombre}</b>
@@ -849,18 +932,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
               type="button"
               onClick={() => {
                 const med = { ancho: numero(medModelo.ancho) || modeloActual.medidas.ancho, alto: numero(medModelo.alto) || modeloActual.medidas.alto, fondo: numero(medModelo.fondo) || modeloActual.medidas.fondo }
-                const g = gabinete({ ...opcionesModelo(modeloActual, med, opciones.grosor), repisasMovibles: movibles })
-                aplicar(() => g.tableros, null)
-                setVarios(false)
-                setNombre(`${modeloActual.nombre} ${Math.round(med.ancho)} mm`)
-                if (union === "espiga" || union === "dedos") setUnion("confirmat")
-                setPunto(null)
-                setAjustar((k) => k + 1)
-                setLectura(
-                  g.avisos.length
-                    ? { texto: g.avisos.join(" "), tipo: "aviso" }
-                    : { texto: `Listo: «${modeloActual.nombre}» ya está en el editor 3D. Cambia material, puertas o repisas, o baja a ver las piezas.`, tipo: "ok" },
-                )
+                abrirModelo(modeloActual, med)
                 // De regreso al 3D para que se vea el cambio
                 window.setTimeout(() => document.querySelector("canvas")?.scrollIntoView({ behavior: "smooth", block: "center" }), 80)
               }}
@@ -1769,11 +1841,91 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial }: { c
         {m.sueltos.length > 0 && <span className="text-[#FF9A9A]">En rojo: tableros que no tocan al mueble</span>}
       </div>
       )}
+      {/* Barra de atajos (dic 2026): agregar, mover, duplicar y quitar sin bajar al panel,
+          como la barra de herramientas de un programa de dibujo. Sólo en computadora. */}
+      {m.piezas.length > 0 && !enHabitacion && <span ref={marca3D} hidden />}
+      {m.piezas.length > 0 && !enHabitacion && (
+        <div className="absolute right-2 top-[96px] z-10 hidden lg:block">
+          <div role="toolbar" aria-label="Atajos de edición" aria-orientation="vertical" className="flex w-[92px] flex-col gap-1 rounded-[12px] bg-[#0B0F15]/90 p-1.5 text-[11.5px] text-[#C9D2E0] shadow-lg ring-1 ring-[#1F2937]">
+            <div className="grid grid-cols-2 gap-1">
+              <button type="button" disabled={!pasado.length} onClick={deshacer} title="Deshacer (Ctrl+Z)" aria-label="Deshacer" className={BTN_ATAJO}>↶</button>
+              <button type="button" disabled={!futuro.length} onClick={rehacer} title="Rehacer (Ctrl+Y)" aria-label="Rehacer" className={BTN_ATAJO}>↷</button>
+            </div>
+            <button type="button" aria-expanded={menuAgregar} onClick={() => setMenuAgregar((x) => !x)} title="Agregar repisa, puerta, cajón…" className={`rounded-[8px] px-1 py-1.5 font-semibold ${menuAgregar ? "bg-[#C2560A] text-white" : "bg-[#243045] text-white hover:bg-[#2C3A52]"}`}>
+              ＋ Agregar
+            </button>
+            <span className="mt-1 px-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-[#8A97AB]">Mover</span>
+            {sel === null ? (
+              <span className="px-0.5 text-[10.5px] leading-tight text-[#8A97AB]">Toca una pieza del mueble</span>
+            ) : (
+              <>
+                <div className="grid grid-cols-3 gap-1" role="group" aria-label="Mover la pieza 10 mm">
+                  <span />
+                  <button type="button" onClick={() => moverSel(2, 10)} title="Subir 10 mm (↑)" aria-label="Subir" className={BTN_ATAJO}>↑</button>
+                  <span />
+                  <button type="button" onClick={() => moverSel(0, -10)} title="A la izquierda 10 mm (←)" aria-label="A la izquierda" className={BTN_ATAJO}>←</button>
+                  <button type="button" onClick={() => moverSel(2, -10)} title="Bajar 10 mm (↓)" aria-label="Bajar" className={BTN_ATAJO}>↓</button>
+                  <button type="button" onClick={() => moverSel(0, 10)} title="A la derecha 10 mm (→)" aria-label="A la derecha" className={BTN_ATAJO}>→</button>
+                </div>
+                <div className="grid grid-cols-2 gap-1">
+                  <button type="button" onClick={() => moverSel(1, -10)} title="Al frente 10 mm (Alt+↓)" className={BTN_ATAJO}>Frente</button>
+                  <button type="button" onClick={() => moverSel(1, 10)} title="Atrás 10 mm (Alt+↑)" className={BTN_ATAJO}>Atrás</button>
+                </div>
+                <button type="button" onClick={() => aplicar((ts) => duplicar(ts, sel), base().length)} title="Duplicar (Ctrl+D)" className={BTN_ATAJO}>⧉ Duplicar</button>
+                <button type="button" onClick={() => aplicar((ts) => quitar(ts, sel), null)} title="Quitar (Supr)" className="rounded-[8px] bg-[#2A1C1C] px-1 py-1.5 font-semibold text-[#F6B8AE] hover:bg-[#3A2222]">✕ Quitar</button>
+              </>
+            )}
+          </div>
+          {menuAgregar && (
+            <div role="menu" aria-label="Agregar al mueble" className="absolute right-[100px] top-0 w-[180px] rounded-[12px] bg-[#0B0F15]/95 p-2 text-[12px] text-[#C9D2E0] shadow-lg ring-1 ring-[#1F2937]">
+              <span className="block px-1 pb-1 text-[11px] text-[#8A97AB]">{punto ? "Se agrega en el punto azul" : "Toca el mueble donde lo quieres; si no, va al centro"}</span>
+              <div className="grid grid-cols-2 gap-1">
+                {([["repisa", "Repisa"], ["division", "División"], ["respaldo", "Respaldo"], ["travesano", "Travesaño"]] as const).map(([t, n]) => (
+                  <button key={t} type="button" role="menuitem" onClick={() => { agregarTablero(t); setMenuAgregar(false) }} className="rounded-[7px] bg-[#243045] px-1.5 py-1.5 font-semibold text-white hover:ring-1 hover:ring-[#C2560A]">{n}</button>
+                ))}
+                {([["puerta", "Puerta"], ["puertas", "2 puertas"], ["cajon", "Cajón"], ["fondo", "Fondo"], ["cubierta", "Cubierta"]] as const).map(([t, n]) => (
+                  <button key={t} type="button" role="menuitem" onClick={() => { agregarComp(t); setMenuAgregar(false) }} className="rounded-[7px] bg-[#2A1C12] px-1.5 py-1.5 font-semibold text-white hover:ring-1 hover:ring-[#C2560A]">{n}</button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </Visor3D>
   )
 
+  // Abre un modelo de la biblioteca en el editor (botón "Abrir en el editor" y
+  // liga ?modelo=<id> desde los ejemplos de /disenar/despiece-muebles)
+  const abrirModelo = (m: (typeof MODELOS_COCINA)[number], med: { ancho: number; alto: number; fondo: number }) => {
+    const g = gabinete({ ...opcionesModelo(m, med, opciones.grosor), repisasMovibles: movibles })
+    aplicar(() => g.tableros, null)
+    setVarios(false)
+    setNombre(`${m.nombre} ${Math.round(med.ancho)} mm`)
+    if (union === "espiga" || union === "dedos") setUnion("confirmat")
+    setPunto(null)
+    setAjustar((k) => k + 1)
+    setLectura(
+      g.avisos.length
+        ? { texto: g.avisos.join(" "), tipo: "aviso" }
+        : { texto: `Listo: «${m.nombre}» ya está en el editor 3D. Cambia material, puertas o repisas, o baja a ver las piezas.`, tipo: "ok" },
+    )
+  }
+  const modeloDeLiga = useRef(false)
+  useEffect(() => {
+    if (enfoque !== "cocina" || modeloDeLiga.current) return
+    modeloDeLiga.current = true
+    const id = new URLSearchParams(window.location.search).get("modelo")
+    const m = MODELOS_COCINA.find((x) => x.id === id)
+    if (!m) return
+    setModeloSel(m.id)
+    setGrupoBib(m.grupo)
+    setMedModelo({ ancho: String(m.medidas.ancho), alto: String(m.medidas.alto), fondo: String(m.medidas.fondo) })
+    abrirModelo(m, m.medidas)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enfoque])
   return (
     <Estudio2D
+      vistaInicial={vistaInicial}
       sinDeshacer
       titulo={enfoque === "cocina" ? "Cocina y muebles de melamina" : "Mueble desde imagen"}
       acento="2D"

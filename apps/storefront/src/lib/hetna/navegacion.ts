@@ -59,8 +59,8 @@ export const FABRICACION_EXTRA: EnlaceMenu[] = [
 // Accesos rápidos (arriba del menú de celular)
 export const ACCESOS_RAPIDOS: EnlaceMenu[] = [
   { texto: "Cotizar un trabajo", href: "/cotizar", detalle: "Recibe propuestas de talleres" },
-  // Ronda 18 (tomas): abría sólo láser; ahora elige el proceso
-  { texto: "Precio al instante", href: "/cotizar#precio-al-instante", detalle: "Láser, router, plasma y 3D" },
+  // Dic 2026: ya no hay precio al instante; el asistente de /cotizar mide el archivo
+  { texto: "Sube tu archivo", href: "/cotizar?modo=archivo", detalle: "DXF, SVG o STL: vemos sus medidas" },
   { texto: "Calculadora CNC", href: "/calculadora-cnc", detalle: "Avance y RPM" },
 ]
 

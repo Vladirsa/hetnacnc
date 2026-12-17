@@ -182,7 +182,7 @@ export default async function PerfilDirectorioPage({ params }: Props) {
             {guiaCiudad ? (
               <><TS>Cotiza con talleres en</TS> <TS>{guiaCiudad.ciudad}</TS></>
             ) : (
-              <><TS>Precio al instante de</TS> <TS>{calculadora.nombre}</TS></>
+              <><TS>Pide propuestas de</TS> <TS>{calculadora.nombre}</TS></>
             )}
           </LocalizedClientLink>
         </div>

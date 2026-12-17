@@ -199,6 +199,16 @@ const TIPOS: { id: TipoCaja; nombre: string; nota: string }[] = [
   { id: "separadores", nombre: "Separadores", nota: "Organizador de cajón: rejilla a media madera con paredes, a la medida de ADENTRO del cajón" },
 ]
 
+// Filtro "¿Para qué la quieres?" del paso 1: deja ver sólo los tipos que sirven para eso
+type UsoCaja = "todas" | "tapa" | "abierta" | "organizar" | "cajon"
+const USOS_CAJA: { id: UsoCaja; nombre: string; tipos: TipoCaja[] }[] = [
+  { id: "todas", nombre: "Todas", tipos: [] }, // "todas" no filtra (ver abajo)
+  { id: "tapa", nombre: "Con tapa", tipos: ["cerrada", "sobrepuesta", "corrediza", "bisagra"] },
+  { id: "abierta", nombre: "Sin tapa", tipos: ["abierta", "apilable"] },
+  { id: "organizar", nombre: "Organizar", tipos: ["separadores", "abierta", "apilable"] },
+  { id: "cajon", nombre: "Cajones", tipos: ["cajonera", "separadores"] },
+]
+
 type Modelo = {
   id: string
   nombre: string
@@ -294,6 +304,7 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
   const [dedo, setDedo] = useState("12")
   const [dedoAuto, setDedoAuto] = useState(true)
   const [tipo, setTipo] = useState<TipoCaja>(tipoInicial || "cerrada")
+  const [uso, setUso] = useState<UsoCaja>("todas")
   const [muescas, setMuescas] = useState(true) // separadores: muesca para los dedos
   const [altoTapa, setAltoTapa] = useState("30")
   const [perno, setPerno] = useState("3") // caja con bisagra: diámetro del perno, mm
@@ -307,24 +318,6 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
   const [modelo, setModelo] = useState("")
   const [despiece, setDespiece] = useState(0) // 0 = armada, 100 = piezas separadas
 
-  // Llegar con medidas desde el catálogo: ?tipo=cajonera&x=&y=&h=&thickness=&outside=
-  // (x ancho, y fondo, h alto, en mm; outside=0 son medidas interiores)
-  useEffect(() => {
-    const q = new URLSearchParams(window.location.search)
-    const num = (k: string) => {
-      const v = q.get(k)
-      return v && /^[0-9.]+$/.test(v) && Number(v) > 0 ? v : null
-    }
-    const t = q.get("tipo")
-    if (t && TIPOS.some((x) => x.id === t)) setTipo(t as TipoCaja)
-    const x = num("x"), y = num("y"), h = num("h"), e = num("thickness")
-    if (x) setAncho(x)
-    if (y) setFondo(y)
-    if (h) setAlto(h)
-    if (e) setEspesor(e)
-    if (q.get("outside") === "0") setMedidas("interiores")
-    else if (q.get("outside") === "1") setMedidas("exteriores")
-  }, [])
   const [maquina, setMaquina] = useState<keyof typeof MAQUINAS>("laser")
   const [kerf, setKerf] = useState<string>(MAQUINAS.laser.kerf)
   const [fresa, setFresa] = useState("3.175") // 1/8" en mm, fresa común para madera
@@ -360,6 +353,27 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
     filas: [filas, setFilas], asas: [asas, setAsas], ranura: [ranura, setRanura], maquina: [maquina, setMaquina], kerf: [kerf, setKerf],
     fresa: [fresa, setFresa], medidas: [medidas, setMedidas],
   })
+  // Llegar con medidas desde el catálogo: ?tipo=cajonera&x=&y=&h=&thickness=&outside=
+  // (x ancho, y fondo, h alto, en mm; outside=0 son medidas interiores).
+  // Va DESPUÉS de lo guardado: así la liga (ejemplos, catálogo) gana sobre la caja
+  // anterior de la sesión; al recargar la liga ya trae lo mismo que se guardó.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    const num = (k: string) => {
+      const v = q.get(k)
+      return v && /^[0-9.]+$/.test(v) && Number(v) > 0 ? v : null
+    }
+    const t = q.get("tipo")
+    if (t && TIPOS.some((x) => x.id === t)) setTipo(t as TipoCaja)
+    const x = num("x"), y = num("y"), h = num("h"), e = num("thickness")
+    if (x || y || h || e) setUnidad("mm")
+    if (x) setAncho(x)
+    if (y) setFondo(y)
+    if (h) setAlto(h)
+    if (e) setEspesor(e)
+    if (q.get("outside") === "0") setMedidas("interiores")
+    else if (q.get("outside") === "1") setMedidas("exteriores")
+  }, [])
 
   const k = FACTOR[unidad]
   const r = useMemo(
@@ -619,8 +633,21 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
   const panel = (
     <div className="flex flex-col gap-3">
       <Paso n={1} titulo="Tipo de caja">
+        <div role="group" aria-label="¿Para qué la quieres?" className="flex flex-wrap gap-1.5">
+          {USOS_CAJA.map((u) => (
+            <button
+              key={u.id}
+              type="button"
+              aria-pressed={uso === u.id}
+              onClick={() => setUso(u.id)}
+              className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${uso === u.id ? "bg-[#F28A3C] text-[#0B1017]" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045] hover:text-white"}`}
+            >
+              <T>{u.nombre}</T>
+            </button>
+          ))}
+        </div>
         <div className="grid grid-cols-3 gap-2">
-          {TIPOS.map((t) => (
+          {TIPOS.filter((t) => uso === "todas" || USOS_CAJA.find((u) => u.id === uso)?.tipos.includes(t.id) || t.id === tipo).map((t) => (
             <button
               key={t.id}
               type="button"
@@ -641,30 +668,9 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
           ))}
         </div>
         <span className="text-[11.5px] leading-snug text-[#8A97AB]"><T>{TIPOS.find((t) => t.id === tipo)?.nota}</T></span>
-        <span className="mt-1 text-[11.5px] font-bold uppercase tracking-wide text-[#8A97AB]"><T>Más tipos · abren en el catálogo</T></span>
-        <div className="grid grid-cols-4 gap-1.5">
-          {MAS_TIPOS.map((t) => (
-            <LocalizedClientLink
-              key={t.id}
-              href={`/disenar/cajas/${t.id}${llevarMedidas}`}
-              className="flex flex-col items-center gap-1 rounded-[10px] border border-dashed border-[#2B3648] px-1 py-1.5 text-center text-[10.5px] font-semibold leading-tight text-[#C9D2E0] hover:border-[#F28A3C] hover:text-white"
-            >
-              <svg viewBox="0 0 40 40" className="h-7 w-7" fill="none" stroke="#8A97AB" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
-                {t.icono}
-              </svg>
-              <T>{t.nombre}</T>
-            </LocalizedClientLink>
-          ))}
-          <LocalizedClientLink
-            href="/disenar/cajas"
-            className="flex flex-col items-center justify-center gap-0.5 rounded-[10px] border border-dashed border-[#C2560A]/60 px-1 py-1.5 text-center text-[10.5px] font-semibold leading-tight text-[#F28A3C] hover:border-[#F28A3C]"
-          >
-            <span className="text-[15px] font-extrabold">170+</span>
-            <T>Ver todas</T>
-          </LocalizedClientLink>
-        </div>
+        <span className="mt-1 text-[11.5px] font-bold uppercase tracking-wide text-[#8A97AB]"><T>Ejemplos listos para probar</T></span>
         <div className="flex flex-wrap gap-1.5">
-          {MODELOS.map((m) => (
+          {MODELOS.filter((m) => uso === "todas" || USOS_CAJA.find((u) => u.id === uso)?.tipos.includes(m.tipo)).map((m) => (
             <button
               key={m.id}
               type="button"
@@ -784,6 +790,25 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
         />
       </Paso>
 
+
+      {r.errores.map((e) => (
+        <Aviso key={e} tipo="error">
+          <T>{e}</T>
+        </Aviso>
+      ))}
+      {r.avisos.map((a) => (
+        <Aviso key={a}><T>{a}</T></Aviso>
+      ))}
+      {maquina === "router" && numero(fresa) * k > 0 && listo && (
+        <Aviso tipo="ok"><T>El archivo ya trae el alivio de esquina (&quot;dogbone&quot;) para tu fresa de</T> {r1(numero(fresa) * k)} <T>mm.</T></Aviso>
+      )}
+
+    </div>
+  )
+
+  // Columna derecha (pantallas anchas): lo que no se toca en cada caja
+  const panelDerecho = (
+    <div className="flex flex-col gap-3">
       <Paso n={4} titulo="Extras">
         <div className="grid grid-cols-2 gap-2">
           <Contador etiqueta="Divisiones a lo ancho" valor={columnas} cambiar={setColumnas} />
@@ -853,19 +878,30 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
           </button>
         </div>
       </details>
-
-      {r.errores.map((e) => (
-        <Aviso key={e} tipo="error">
-          <T>{e}</T>
-        </Aviso>
-      ))}
-      {r.avisos.map((a) => (
-        <Aviso key={a}><T>{a}</T></Aviso>
-      ))}
-      {maquina === "router" && numero(fresa) * k > 0 && listo && (
-        <Aviso tipo="ok"><T>El archivo ya trae el alivio de esquina (&quot;dogbone&quot;) para tu fresa de</T> {r1(numero(fresa) * k)} <T>mm.</T></Aviso>
-      )}
-
+      <section className="flex flex-col gap-2">
+        <span className="mt-1 text-[11.5px] font-bold uppercase tracking-wide text-[#8A97AB]"><T>Más tipos de caja · abren en el catálogo</T></span>
+        <div className="grid grid-cols-4 gap-1.5">
+          {MAS_TIPOS.map((t) => (
+            <LocalizedClientLink
+              key={t.id}
+              href={`/disenar/cajas/${t.id}${llevarMedidas}`}
+              className="flex flex-col items-center gap-1 rounded-[10px] border border-dashed border-[#2B3648] px-1 py-1.5 text-center text-[10.5px] font-semibold leading-tight text-[#C9D2E0] hover:border-[#F28A3C] hover:text-white"
+            >
+              <svg viewBox="0 0 40 40" className="h-7 w-7" fill="none" stroke="#8A97AB" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+                {t.icono}
+              </svg>
+              <T>{t.nombre}</T>
+            </LocalizedClientLink>
+          ))}
+          <LocalizedClientLink
+            href="/disenar/cajas"
+            className="flex flex-col items-center justify-center gap-0.5 rounded-[10px] border border-dashed border-[#C2560A]/60 px-1 py-1.5 text-center text-[10.5px] font-semibold leading-tight text-[#F28A3C] hover:border-[#F28A3C]"
+          >
+            <span className="text-[15px] font-extrabold">170+</span>
+            <T>Ver todas</T>
+          </LocalizedClientLink>
+        </div>
+      </section>
     </div>
   )
 
@@ -987,6 +1023,7 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
       dePie
       tris={tris}
       panel={panel}
+      panelDerecho={panelDerecho}
       diseno2d={diseno2d}
       exportacion={exportacion}
       avisos={[]}

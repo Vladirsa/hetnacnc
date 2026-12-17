@@ -2,23 +2,21 @@
 
 import { T as Tr } from "@/components/hetna/i18n/Idioma"
 import { T } from "@/components/hetna/i18n/Idioma"
-import { useCallback, useEffect, useState } from "react"
+import { useState } from "react"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
-import { hayArchivoPendiente } from "@/lib/generador/aCotizador"
 import { APP_TALLER, registroConPlan, DIAS_PRUEBA, ETIQUETA_ESTADO, type EstadoFuncion, FUNCIONES_PLANES, LIMITE_COTIZACIONES_GRATIS, NOTA_PLANES, PLANES_APP } from "@/lib/hetna/app-taller"
 import { trackLeadCotizador } from "@/lib/analytics/events"
 
 import { FranjaAyuda } from "../ServicioPagina"
 import { CalculadoraTiempo } from "./CalculadoraTiempo"
-import { CotizadorEmbebido, DEMO_ABIERTA } from "./CotizadorEmbebido"
 import { SoporteWhatsApp } from "./SoporteWhatsApp"
 
 // Página de la app HETNA CNC para talleres (el Cotizador): explica qué hace,
 // cómo se conecta con la plataforma, cómo instalarla y los planes. Todos los
 // botones llevan a la app real (/cotizador/, Flutter web) o a la descarga.
-// Si un generador manda un archivo (?archivo=generador) se abre el cotizador
-// rápido embebido para dar el precio al instante sin cuenta.
+// Sin demo sin cuenta (dic 2026): para calcular hay que crear el taller en la
+// app, que es donde se venden los planes. Los clientes cotizan en /cotizar.
 
 const PASOS = [
   ["Registra tu taller", "Nombre, WhatsApp y listo. Sin tarjeta, con 14 días de prueba con todo abierto."],
@@ -47,57 +45,6 @@ const PREGUNTAS = [
 ]
 
 export const CotizadorLanding = ({ locale }: { locale: string }) => {
-  const [demo, setDemo] = useState(false)
-  // ?servicio=router|plasma|laser: la demo arranca con la máquina del taller (ronda 7)
-  const [servicio, setServicio] = useState<"router" | "plasma" | "laser">("router")
-  // Al cerrar se regresa a la sección de la demo, no al tope (ronda 5)
-  const cerrar = useCallback(() => {
-    setDemo(false)
-    window.setTimeout(() => {
-      document.documentElement.style.overflow = ""
-      document.getElementById("demo")?.scrollIntoView({ block: "start" })
-      try {
-        window.history.replaceState(window.history.state, "", "#demo")
-      } catch {
-        /* sin historial */
-      }
-    }, 60)
-  }, [])
-  const abrirDemo = useCallback(() => {
-    setDemo(true)
-    window.scrollTo({ top: 0 })
-  }, [])
-
-  // si viene un archivo del espacio Diseñar, se abre el cotizador rápido con ese archivo
-  useEffect(() => {
-    const qs = new URLSearchParams(window.location.search)
-    const sv = qs.get("servicio")
-    if (sv === "router" || sv === "plasma" || sv === "laser") setServicio(sv)
-    if (qs.get("archivo") === "generador" && hayArchivoPendiente()) setDemo(true)
-    // Regresó con "atrás" desde el registro: se reabre la demo (la app restaura lo probado)
-    try {
-      const t = Number(sessionStorage.getItem(DEMO_ABIERTA) || 0)
-      if (window.location.hash === "#demo" && t && Date.now() - t < 60 * 60 * 1000) setDemo(true)
-    } catch {
-      /* sin almacenamiento */
-    }
-  }, [])
-
-  // Demo abierta: se marca para que al recargar con #demo vuelva a abrirse (ronda 6);
-  // al cerrarla se borra la marca y la recarga ya no la abre.
-  useEffect(() => {
-    try {
-      if (demo) {
-        sessionStorage.setItem(DEMO_ABIERTA, String(Date.now()))
-        if (window.location.hash !== "#demo") window.history.replaceState(window.history.state, "", "#demo")
-      } else sessionStorage.removeItem(DEMO_ABIERTA)
-    } catch {
-      /* sin almacenamiento */
-    }
-  }, [demo])
-
-  if (demo) return <CotizadorEmbebido modo="demo" locale={locale} onCerrar={cerrar} servicio={servicio} />
-
   // Cada clic que lleva a la app (registro, abrir, APK) cuenta como interesado
   // para Google Ads / GA4 / Meta (ver trackLeadCotizador).
   const alClic = (e: React.MouseEvent) => {
@@ -116,7 +63,7 @@ export const CotizadorLanding = ({ locale }: { locale: string }) => {
       <div className="px-4 lg:px-16 pt-3">
         <p className="m-0 rounded-[10px] border border-[#E7E4DC] bg-white px-4 py-2.5 text-[13.5px] text-[#1B1B18] flex flex-wrap gap-x-4 gap-y-1">
           <span><T>¿Eres cliente y quieres que te fabriquen algo?</T> <LocalizedClientLink href="/cotizar" className="font-semibold text-[#B34D07] underline underline-offset-2"><T>Cotiza tu pieza aquí</T></LocalizedClientLink></span>
-          <span><T>¿Eres taller?</T> <a href="#demo" className="font-semibold text-[#B34D07] underline underline-offset-2"><T>Prueba el Cotizador sin cuenta</T></a></span>
+          <span><T>¿Eres taller?</T> <a href={registroConPlan("prueba")} className="font-semibold text-[#B34D07] underline underline-offset-2"><T>Crea tu taller gratis y cotiza con tus costos</T></a></span>
         </p>
       </div>
       <div className="px-4 lg:px-16 pt-5 text-[13px] text-[#6B6A63] flex flex-wrap gap-1.5">
@@ -144,9 +91,6 @@ export const CotizadorLanding = ({ locale }: { locale: string }) => {
               <a href={registroConPlan("prueba")} className="inline-flex items-center bg-[#FF6A1A] hover:bg-[#E65C12] text-white font-extrabold px-5 py-3 rounded-[10px] text-[15px]">
                 <T>Crear mi taller gratis</T>
               </a>
-              <button type="button" onClick={abrirDemo} className="inline-flex items-center border border-[#3A4A63] hover:border-white text-white font-semibold px-5 py-3 rounded-[10px] text-[15px]">
-                <T>Probar la demo sin cuenta</T>
-              </button>
               <a href={APP_TALLER.web} className="inline-flex items-center border border-[#3A4A63] hover:border-white text-white font-semibold px-5 py-3 rounded-[10px] text-[15px]">
                 <T>Ya tengo cuenta: abrir la app</T>
               </a>
@@ -179,8 +123,6 @@ export const CotizadorLanding = ({ locale }: { locale: string }) => {
       </section>
 
       <div className="px-4 lg:px-16 pb-12 flex flex-col gap-12">
-        <DemoSinCuenta onAbrir={abrirDemo} />
-
         <CalculadoraTiempo />
 
         {/* Cómo funciona */}
@@ -394,46 +336,5 @@ function TablaPlanes() {
         </p>
       </div>
     </details>
-  )
-}
-
-/**
- * Demo sin cuenta (ronda 3, dic 2026: los talleres no podían ver la app sin
- * registrarse). Abre el cotizador rápido en modo demostración, que calcula en
- * el navegador y no guarda nada, y muestra una cotización de ejemplo marcada
- * como tal (los mismos datos del ejemplo del encabezado).
- */
-function DemoSinCuenta({ onAbrir }: { onAbrir: () => void }) {
-  return (
-    <section id="demo" className="scroll-mt-24 grid gap-5 rounded-[14px] border border-[#E7E4DC] bg-white p-5 lg:grid-cols-[1fr_340px] lg:p-6">
-      <div className="flex flex-col gap-3">
-        <h2 className="font-display text-[24px] font-bold m-0 text-[#1B1B18]"><T>Pruébalo sin crear cuenta</T></h2>
-        <p className="m-0 text-[14.5px] text-[#6B6A63] leading-relaxed max-w-[620px]">
-          <T>Abre el cotizador en modo demostración: sube un DXF o escribe medidas, elige material y máquina y mira el precio. Calcula en tu navegador y no guarda nada. Para guardar cotizaciones, mandar el PDF con tu logo y usar tus costos reales, crea tu taller gratis.</T>
-        </p>
-        <div className="flex flex-wrap gap-3 pt-1">
-          <button type="button" onClick={onAbrir} className="inline-flex min-h-[44px] items-center bg-[#142033] hover:bg-[#0F1826] text-white font-semibold px-5 py-2.5 rounded-[10px] text-[15px]">
-            <T>Abrir la demo</T>
-          </button>
-          <a href="#planes" className="inline-flex min-h-[44px] items-center border border-[#142033] text-[#142033] hover:bg-[#F3F2EE] font-semibold px-5 py-2.5 rounded-[10px] text-[15px]">
-            <T>Ver planes</T>
-          </a>
-        </div>
-      </div>
-      <div className="flex flex-col gap-2 rounded-[12px] border border-[#E7E4DC] bg-[#FFFFFF] p-4 text-[13px] text-[#1B1B18]">
-        <span className="self-start rounded-full bg-[#FDEEE1] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#B34D07]"><T>Ejemplo</T></span>
-        <span className="font-bold text-[14px]"><T>Cotización COT-0148</T></span>
-        <span className="text-[#6B6A63]"><T>Letrero MDF 18 mm · 120 × 60 cm · 2 piezas</T></span>
-        <div className="grid grid-cols-3 gap-1 pt-1">
-          {[["Económico", "$1,850"], ["Estándar", "$2,300"], ["Express", "$2,950"]].map(([n, p]) => (
-            <div key={n} className={`rounded-[8px] border p-1.5 text-center ${n === "Estándar" ? "border-[#FF6A1A] bg-[#FFF3EA]" : "border-[#E7E4DC] bg-white"}`}>
-              <div className="text-[11px] text-[#6B6A63]"><Tr>{n}</Tr></div>
-              <div className="font-bold">{p}</div>
-            </div>
-          ))}
-        </div>
-        <span className="text-[12px] text-[#6B6A63]"><T>Datos de ejemplo. En la app cada precio sale de tus costos de máquina, material y mano de obra, con tu margen.</T></span>
-      </div>
-    </section>
   )
 }
