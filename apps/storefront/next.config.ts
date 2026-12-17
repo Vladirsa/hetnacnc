@@ -215,6 +215,11 @@ const nextConfig: NextConfig = {
       { source: "/:locale([a-z]{2})/taller/escaneos/nuevo", destination: "/:locale/disenar/imagen-a-3d", permanent: true },
       // Molduras, tallados y costillas se pasaron del 2D Studio al Laboratorio CAM (Accesorios listos
       // para fabricar). Las ligas viejas (Google, favoritos, correos) siguen llegando al mismo lugar.
+      // Muebles y cocinas: un solo diseñador, en el Laboratorio CAM (/cam/muebles).
+      // Desde una foto y los muebles de ensamble viven en su modo "Desde una foto".
+      { source: "/:locale([a-z]{2})/disenar/despiece-muebles", destination: "/:locale/cam/muebles", permanent: true },
+      { source: "/:locale([a-z]{2})/disenar/muebles-desde-imagen", destination: "/:locale/cam/muebles?modo=foto", permanent: true },
+      { source: "/:locale([a-z]{2})/disenar/muebles-ensamble", destination: "/:locale/cam/muebles?modo=foto", permanent: true },
       { source: "/:locale([a-z]{2})/disenar/molduras-tallados", destination: "/:locale/cam/accesorios?modo=molduras", permanent: true },
       { source: "/:locale([a-z]{2})/disenar/costillas-desde-imagen", destination: "/:locale/cam/accesorios?modo=costillas", permanent: true },
       { source: "/:locale([a-z]{2})/disenar/escanear-pieza", destination: "/:locale/disenar/imagen-a-3d", permanent: true },
