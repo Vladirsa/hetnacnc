@@ -3,7 +3,6 @@ import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 
 import { JsonLd } from "@/components/hetna/JsonLd"
-import { SimuladorModos } from "@/components/hetna/simulador/SimuladorModos"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { CtaHerramienta } from "@/components/hetna/CtaHerramienta"
 import { migas } from "@/lib/hetna/schema"
@@ -78,7 +77,7 @@ const PREGUNTAS = [
 
 export default function PaginaSimulador() {
   return (
-    <div className="tema-estudio flex-1 px-3 py-4 lg:px-5">
+    <div className="tema-estudio px-3 pb-4 lg:px-5">
       <JsonLd
         datos={[
           {
@@ -105,18 +104,6 @@ export default function PaginaSimulador() {
           ]),
         ]}
       />
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="m-0 text-[16px] font-bold">
-          <TS>Simulador</TS> <span className="text-[#F28A3C]"><TS>CNC</TS></span><TS>{" "}</TS>
-          <span className="text-[12.5px] font-normal text-[#8A97AB]"><TS>fresadora, router y torno: escribe tu G-code y míralo cortar</TS></span>
-        </h1>
-        <LocalizedClientLink href="/servicios/aprendizaje-cnc" className="text-[12.5px] font-semibold text-[#F28A3C] hover:underline">
-          <TS>Cursos de la Academia →</TS>
-        </LocalizedClientLink>
-      </div>
-
-      <SimuladorModos />
-
       <div className="mx-auto max-w-[1000px]">
         <CtaHerramienta tipo="cnc" oscuro />
       </div>

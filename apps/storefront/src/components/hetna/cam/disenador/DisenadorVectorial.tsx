@@ -14,6 +14,7 @@
 // diseño va al CAM 2D con una operación por capa, o directo a cotizar con talleres.
 // Se guarda solo en este navegador mientras se dibuja.
 import { useParams } from "next/navigation"
+import { irAHerramientaCam, useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
@@ -117,6 +118,8 @@ const red = (x: number, d = 2) => {
 // ---------------------------------------------------------------------
 
 export function DisenadorVectorial() {
+  const activaRef = useRef(true)
+  activaRef.current = useHerramientaActiva()
   const t = useT()
   // figuras más oscuras si el fondo es blanco (botón ☀️/🌙 de la barra)
   const tinta = useTinta()
@@ -1178,6 +1181,7 @@ export function DisenadorVectorial() {
   // ---------------- teclado ----------------
   useEffect(() => {
     const abajo = (e: KeyboardEvent) => {
+      if (!activaRef.current) return // oculta detrás de otra herramienta del CAM
       const el = e.target as HTMLElement
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return
       const ctrl = e.ctrlKey || e.metaKey
@@ -1929,12 +1933,14 @@ export function DisenadorVectorial() {
           <button type="button" onClick={mandarAlCam} className="rounded-[8px] bg-[#C2560A] px-4 py-2.5 text-[14px] font-bold hover:bg-[#A84A08]">
             <T>Mandar al CAM</T> →
           </button>
-          <a href={`/${locale}/cam/relieve`} onClick={() => {
+          <a href={`/${locale}/cam/relieve`} onClick={(ev) => {
             try {
               localStorage.setItem(LLAVE, JSON.stringify(doc))
             } catch {
               // sin almacenamiento: el relieve no podrá traer el diseño
             }
+            // dentro del programa único del CAM se pasa a Relieve sin recargar (con el diseño nuevo)
+            if (irAHerramientaCam("relieve", { reiniciar: true })) ev.preventDefault()
           }} className="rounded-[8px] bg-[#2B3648] px-4 py-2 text-center text-[13px] font-semibold hover:bg-[#344158]">
             <T>Relieve 3D (tallado)</T> →
           </a>

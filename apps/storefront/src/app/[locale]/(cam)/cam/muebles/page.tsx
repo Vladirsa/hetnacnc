@@ -1,7 +1,6 @@
 import { metaEnIdioma } from "@/i18n/servidor"
 import type { Metadata } from "next"
 
-import { EstudioMuebles } from "@/components/hetna/cam/muebles/EstudioMuebles"
 
 const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/cam/muebles" },
@@ -12,7 +11,7 @@ const metadataEs: Metadata = {
 
 // Sin cuenta: diseñar, medir y cotizar es gratis; el diseño se guarda en el navegador.
 export default function Muebles() {
-  return <EstudioMuebles />
+  return null // la herramienta vive en el programa único del CAM (components/hetna/cam/ProgramaCam.tsx)
 }
 
 export async function generateMetadata() {

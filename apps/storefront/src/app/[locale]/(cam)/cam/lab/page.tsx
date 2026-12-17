@@ -2,7 +2,6 @@ import { metaEnIdioma } from "@/i18n/servidor"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
 
-import { MarcoLaboratorio } from "@/components/hetna/cam/lab/MarcoLaboratorio"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { listarServiciosCam } from "@/lib/data/cam"
 import { obtenerTipoCambio } from "@/lib/moneda/tipo-cambio"
@@ -32,14 +31,9 @@ export default async function CamStudio3D({ params }: { params: Promise<{ locale
   }
 
   return (
-    <div className="relative">
-      <MarcoLaboratorio
-        locale={locale}
-        publishableKey={process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || ""}
-        pantallaCompleta
-      />
+    <div>
       {/* Ronda 21 (irene, sam): abajo tapaba «Copiar» del G-code y las coordenadas X; va arriba a la derecha */}
-      <details className="group absolute top-16 right-3 z-20 sm:top-auto sm:left-auto sm:bottom-4 sm:right-4 max-w-[min(420px,calc(100vw-2rem))] text-white">
+      <details className="group fixed top-16 right-3 z-20 sm:top-auto sm:left-auto sm:bottom-4 sm:right-4 max-w-[min(420px,calc(100vw-2rem))] text-white">
         <summary className="sm:ml-auto flex w-fit cursor-pointer list-none items-center gap-2 rounded-full bg-[#C2560A] px-3 py-2 text-[13px] sm:px-4 font-bold shadow-lg hover:bg-[#A84A08] [&::-webkit-details-marker]:hidden">
           {/* Ronda 17 (sam): en el celular el botón tapaba el valor Z y el aviso de descarga; ahí sólo va «$» */}
           <span className="group-open:hidden sm:hidden" aria-hidden="true">$</span>
