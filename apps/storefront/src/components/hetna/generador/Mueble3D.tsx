@@ -100,7 +100,7 @@ const deThree = (v: THREE.Vector3): Pt => [v.x, -v.z, v.y]
 
 // cocina en habitación: cada tramo se fabrica derecho y aquí se gira a su lugar
 export type ColocacionVista = { x0: number; x1: number; origen: number; giro: number; dx: number; dy: number }
-export type AmbienteVista = { muros: { lo: Pt; hi: Pt }[]; vidrios: { lo: Pt; hi: Pt }[]; aparatos?: { tipo: string; lo: Pt; hi: Pt }[] }
+export type AmbienteVista = { muros: { lo: Pt; hi: Pt; eje?: "x" | "y" }[]; vidrios: { lo: Pt; hi: Pt; eje?: "x" | "y" }[]; aparatos?: { tipo: string; lo: Pt; hi: Pt }[] }
 const matrizTramo = (c: ColocacionVista) =>
   new THREE.Matrix4().makeTranslation(c.dx, 0, -c.dy).multiply(new THREE.Matrix4().makeRotationY(c.giro)).multiply(new THREE.Matrix4().makeTranslation(-c.origen, 0, 0))
 
@@ -338,6 +338,15 @@ export default function Mueble3D({
       const s = st.current
       const movio = controls.update()
       if (s && (movio || s.sucio > 0)) {
+        // los muros que quedan entre la cámara y los muebles se esconden (como en los programas de cocinas)
+        const amb = scene.getObjectByName("ambiente")
+        if (amb)
+          for (const o of amb.children) {
+            const e = o.userData.eje as "x" | "z" | undefined
+            if (!e) continue
+            const adentro = s.centro[e] - o.position[e], camara = camera.position[e] - o.position[e]
+            o.visible = Math.abs(adentro) < 1 || Math.sign(adentro) === Math.sign(camara)
+          }
         renderer.render(scene, camera)
         if (s.sucio > 0) s.sucio--
       }
@@ -566,15 +575,18 @@ export default function Mueble3D({
     if (!ambiente) return
     amb = new THREE.Group()
     amb.name = "ambiente"
-    const caja = (c: { lo: Pt; hi: Pt }, mat: THREE.Material) => {
+    const caja = (c: { lo: Pt; hi: Pt; eje?: "x" | "y" }, mat: THREE.Material, muro = false) => {
       const a = aThree(c.lo), b = aThree(c.hi)
       const m = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(b.x - a.x), Math.abs(b.y - a.y), Math.abs(b.z - a.z)), mat)
       m.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)
       m.receiveShadow = true
+      // eje delgado del muro: con él se sabe de qué lado queda la cámara
+      // (si no lo dicen, se adivina por la medida más delgada; "y" del generador es "z" en three)
+      if (muro) m.userData.eje = c.eje ? (c.eje === "x" ? "x" : "z") : Math.abs(b.x - a.x) < Math.abs(b.z - a.z) ? "x" : "z"
       amb!.add(m)
     }
-    for (const c of ambiente.muros) caja(c, new THREE.MeshStandardMaterial({ color: 0xe4e0d8, roughness: 0.95 }))
-    for (const c of ambiente.vidrios) caja(c, new THREE.MeshStandardMaterial({ color: 0x9fd3ff, transparent: true, opacity: 0.35, roughness: 0.1, depthWrite: false }))
+    for (const c of ambiente.muros) caja(c, new THREE.MeshStandardMaterial({ color: 0xe4e0d8, roughness: 0.95 }), true)
+    for (const c of ambiente.vidrios) caja(c, new THREE.MeshStandardMaterial({ color: 0x9fd3ff, transparent: true, opacity: 0.35, roughness: 0.1, depthWrite: false }), true)
     // electrodomésticos: acero, negro y detalles sencillos
     const acero = () => new THREE.MeshStandardMaterial({ color: 0xc9ced4, metalness: 0.6, roughness: 0.35 })
     const negro = () => new THREE.MeshStandardMaterial({ color: 0x1b1d20, metalness: 0.2, roughness: 0.4 })

@@ -1,16 +1,24 @@
-// Escena del Estudio de Muebles: una pared con muebles puestos en fila, como en
+// Escena del Estudio de Muebles: un cuarto con muebles puestos en fila, como en
 // un programa de cocinas. Cada mueble es un modelo de la biblioteca
-// (bibliotecaCocina) con sus medidas; los de piso (bajos, columnas, muebles de
-// la casa) van en una fila y los de pared (altos) en otra, de izquierda a
-// derecha, pegados a la pared. Sobre los bajos de cocina seguidos va una
-// cubierta corrida.
+// (bibliotecaCocina) con sus medidas. En cada pared los de piso (bajos,
+// columnas, muebles de la casa) van en una fila y los de pared (altos) en otra,
+// pegados a la pared. Sobre los bajos de cocina seguidos va una cubierta corrida.
 //
-// Ejes como el resto del generador (mm): X a lo ancho, Y a lo hondo (0 = frente
-// del mueble más hondo; la pared queda en y = fondo de la escena), Z alto.
+// El cuarto puede ser en línea (pared A), en L (A y un lado), en U (A y los dos
+// lados) y llevar isla. Cada pared se arma derecha (para fabricar) y el visor la
+// gira a su lugar con "colocacion", igual que la cocina en habitación (cocina.ts).
+//
+// Ejes como el resto del generador (mm): X a lo ancho, Y a lo hondo, Z alto. En el
+// cuarto, la pared A corre sobre X de 0 al ancho del cuarto y su cara queda en
+// y = W (el fondo del mueble más hondo); el cuarto queda hacia y menor.
 
 import { MODELOS_COCINA, opcionesModelo, type ModeloCocina } from "./bibliotecaCocina"
 import type { TableroC } from "./componentes"
 import { gabinete, type Frente } from "./gabinete"
+
+export type Pared = "A" | "izq" | "der" | "isla"
+export type Forma = "recta" | "L" | "U"
+export type Fila = "piso" | "pared"
 
 export type ItemEscena = {
   id: string
@@ -21,22 +29,47 @@ export type ItemEscena = {
   frente?: Frente
   repisas?: number
   cajones?: number
+  pared?: Pared // en qué pared va (A si no se dice)
+  separacion?: number // espacio libre entre él y el anterior de su fila, del lado de donde se acomoda la pared (mm)
 }
 
-export type Fila = "piso" | "pared"
-export type CajaItem = { lo: [number, number, number]; hi: [number, number, number] }
+// ventana o puerta en una pared. "desde": en la pared A, desde la esquina izquierda;
+// en los lados, desde la pared A (la esquina) hacia afuera
+export type Abertura = { id: string; pared: Exclude<Pared, "isla">; tipo: "ventana" | "puerta"; desde: number; ancho: number; alto: number; sobrePiso: number }
+
+export type Cuarto = {
+  forma: Forma
+  ladoL: "izq" | "der" // en L: de qué lado va la segunda pared
+  isla: boolean
+  ancho: number // largo de la pared A
+  izq: number // largo de la pared izquierda
+  der: number // largo de la pared derecha
+  alto: number // alto del techo
+  pasilloIsla: number // de la cubierta de la pared A al frente de la isla
+  aberturas: Abertura[]
+}
+
+export const CUARTO_INICIO: Cuarto = { forma: "recta", ladoL: "izq", isla: false, ancho: 3600, izq: 2400, der: 2400, alto: 2500, pasilloIsla: 1000, aberturas: [] }
 
 export type OpcionesEscena = {
   grosor: number
   alturaAltos: number // de dónde salen los altos (su piso), desde el suelo
   cubierta: boolean
   gCubierta: number
+  cuarto: Cuarto
 }
+
+/** Altura de donde empieza una abertura: la puerta, desde el piso. */
+export const zAbertura = (a: Pick<Abertura, "tipo" | "sobrePiso">) => (a.tipo === "puerta" ? 0 : Math.max(0, a.sobrePiso))
+
+export const NOMBRE_PARED: Record<Pared, string> = { A: "Pared del fondo", izq: "Pared izquierda", der: "Pared derecha", isla: "Isla" }
 
 // alto de referencia de los altos (los más chicos se alinean arriba con éste)
 const ALTO_ALTOS = 720
+// entre una pared y la siguiente en la tira que se fabrica (no se ve: el visor las gira a su lugar)
+const ENTRE_PAREDES = 2000
 
-export const ESCENA_INICIO: OpcionesEscena = { grosor: 16, alturaAltos: 1450, cubierta: true, gCubierta: 28 }
+export const ESCENA_INICIO: OpcionesEscena = { grosor: 16, alturaAltos: 1450, cubierta: true, gCubierta: 28, cuarto: CUARTO_INICIO }
 
 // espacio vacío (para el refri, la estufa o una ventana): no lleva tableros
 export const HUECO = "hueco"
@@ -44,139 +77,334 @@ export const MODELO_HUECO: ModeloCocina = { id: HUECO, nombre: "Espacio libre", 
 
 export const modeloDe = (id: string) => (id === HUECO ? MODELO_HUECO : MODELOS_COCINA.find((m) => m.id === id))
 export const filaDe = (it: Pick<ItemEscena, "modelo">): Fila => (modeloDe(it.modelo)?.base === "alto" ? "pared" : "piso")
+export const paredDe = (it: Pick<ItemEscena, "pared">): Pared => it.pared || "A"
+
+/** Paredes que tiene el cuarto, en el orden en que se arman. */
+export function paredesDe(c: Cuarto): Pared[] {
+  const p: Pared[] = ["A"]
+  if (c.forma === "L") p.push(c.ladoL)
+  if (c.forma === "U") p.push("izq", "der")
+  if (c.isla) p.push("isla")
+  return p
+}
 
 let ultimoId = 0
 export const idNuevo = () => `i${Date.now().toString(36)}${(ultimoId++).toString(36)}`
 
 /** Mueble nuevo con las medidas de inicio de su modelo. */
-export function itemNuevo(modelo: string): ItemEscena | null {
+export function itemNuevo(modelo: string, pared: Pared = "A"): ItemEscena | null {
   const m = modeloDe(modelo)
   if (!m) return null
-  return { id: idNuevo(), modelo, ...m.medidas }
+  return { id: idNuevo(), modelo, ...m.medidas, ...(pared !== "A" ? { pared } : {}) }
 }
+
+const lista = (pared: Pared, ids: [string, number][]) => ids.map(([id, ancho]) => ({ ...itemNuevo(id, pared)!, ancho }))
 
 /** Cocina de inicio: dos bajos y su par de altos. */
 export function escenaInicio(): ItemEscena[] {
-  return ["cajonera-3", "fregadero", "bajo-2p", "alto-1p", "alto-2p", "alto-2p"].map((id) => itemNuevo(id)!).map((it, i) => ({ ...it, ancho: [600, 800, 800, 600, 800, 800][i] }))
+  return lista("A", [["cajonera-3", 600], ["fregadero", 800], ["bajo-2p", 800], ["alto-1p", 600], ["alto-2p", 800], ["alto-2p", 800]])
+}
+
+/** Plantillas de cocina: los muebles y la forma del cuarto. */
+export function plantilla(cual: "recta" | "L" | "U" | "isla"): { items: ItemEscena[]; cuarto: Partial<Cuarto> } {
+  if (cual === "recta") return { items: escenaInicio(), cuarto: { forma: "recta", isla: false } }
+  const esq: [string, number][] = [["esquinero", 1000]]
+  if (cual === "L")
+    return {
+      cuarto: { forma: "L", ladoL: "izq", isla: false, ancho: 3400, izq: 2600 },
+      items: [
+        ...lista("A", [...esq, ["fregadero", 800], ["cajonera-3", 600], ["alacena", 600], ["alto-2p", 800], ["alto-2p", 800], ["alto-1p", 600]]),
+        ...lista("izq", [["bajo-2p", 800], ["bajo-1p", 450], ["alto-2p", 800], ["alto-1p", 450]]),
+      ],
+    }
+  if (cual === "U")
+    return {
+      cuarto: { forma: "U", isla: false, ancho: 3400, izq: 2400, der: 2400 },
+      items: [
+        ...lista("A", [...esq, ["fregadero", 800], ["bajo-1p", 600], ["esquinero", 1000], ["alto-2p", 800], ["alto-2p", 800], ["alto-2p", 800]]),
+        ...lista("izq", [["bajo-2p", 800], ["cajonera-3", 600], ["alto-2p", 800], ["alto-1p", 600]]),
+        ...lista("der", [["bajo-2p", 800], ["bajo-1p", 600], ["alto-2p", 800], ["alto-1p", 600]]),
+      ],
+    }
+  return {
+    cuarto: { forma: "recta", isla: true, ancho: 3600, pasilloIsla: 1000 },
+    items: [
+      ...lista("A", [["alacena", 600], ["cajonera-3", 600], ["fregadero", 800], ["bajo-2p", 800], ["bajo-1p", 600], ["alto-2p", 800], ["alto-2p", 800], ["alto-1p", 600]]),
+      ...lista("isla", [["bajo-2p", 800], ["cajonera-3", 600], ["bajo-2p", 800]]),
+    ],
+  }
+}
+
+// caja de muro o vidrio; eje: el lado delgado (de qué lado queda el cuarto, para esconderlo en el 3D)
+export type CajaMuro = { lo: [number, number, number]; hi: [number, number, number]; eje?: "x" | "y" }
+export type Colocacion = { x0: number; x1: number; origen: number; giro: number; dx: number; dy: number }
+type Pt2 = [number, number]
+export type Lugar = {
+  pared: Pared
+  fila: Fila
+  s0: number // a lo largo de la pared, como "desde" de las aberturas
+  s1: number
+  z0: number
+  z1: number
+  huella: Pt2[] // las 4 esquinas en el piso del cuarto (planta)
+  frente: Pt2[] // [esquina izq, esquina der] del frente, para las cotas de la planta
 }
 
 export type Escena = {
   tableros: TableroC[]
   avisos: string[]
-  cajas: Record<string, CajaItem> // por id del mueble
+  lugar: Record<string, Lugar> // por id del mueble
   prefijo: Record<string, string> // por id: con qué empiezan los nombres de sus tableros
-  largo: { piso: number; pared: number }
-  fondoPared: number // y de la pared
+  largo: Record<Pared, number> // lo que ocupan los muebles en cada pared
+  paredes: Pared[]
+  colocacion: Colocacion[]
+  muros: CajaMuro[]
+  vidrios: CajaMuro[]
+  W: number // y de la cara de la pared A
+  inicioLado: number // de la pared A a donde empiezan los muebles de los lados
+  islaY: [number, number] | null // de dónde a dónde va la isla en Y (planta)
+  frenteA: number // y del frente de la cubierta de la pared A (de ahí se mide el pasillo)
+  cubiertas: { pared: Pared; s0: number; s1: number; z0: number; z1: number; huella: Pt2[] }[]
 }
 
 const r1 = (v: number) => Math.round(v * 10) / 10
+const anchoDe = (it: ItemEscena, m: ModeloCocina) => Math.max(150, Math.min(1200, it.ancho || m.medidas.ancho))
+const sepDe = (it: ItemEscena) => Math.max(0, Math.min(3000, Math.round(it.separacion || 0)))
+// punto de la tira (x, y) a su lugar en el cuarto (la misma cuenta que hace el visor)
+export function aCuarto(c: Colocacion, x: number, y: number): Pt2 {
+  const a = x - c.origen, co = Math.round(Math.cos(c.giro)), si = Math.round(Math.sin(c.giro))
+  return [r1(c.dx + a * co - y * si), r1(c.dy + a * si + y * co)]
+}
 
 export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INICIO): Escena {
+  const c = o.cuarto
   const avisos: string[] = []
   const tableros: TableroC[] = []
-  const cajas: Record<string, CajaItem> = {}
+  const lugar: Record<string, Lugar> = {}
   const prefijo: Record<string, string> = {}
-  // la pared va detrás del mueble más hondo
+  const paredes = paredesDe(c)
+  const largo: Record<Pared, number> = { A: 0, izq: 0, der: 0, isla: 0 }
+  const colocacion: Colocacion[] = []
+  const cubiertas: Escena["cubiertas"] = []
+  // todas las paredes tienen la cara en y = W de su tira
   const W = Math.max(300, ...items.map((it) => it.fondo || 0))
-  const x = { piso: 0, pared: 0 }
-  // bajos de cocina seguidos (para la cubierta): [x0, x1, alto, fondo]
-  const bajos: { x0: number; x1: number; alto: number; fondo: number; corrido: boolean }[] = []
+  const LA = Math.max(1200, Math.min(12000, c.ancho))
   let n = 0
-  // tramos del piso ocupados por muebles que suben más que el piso de los altos
-  // (primero se acomoda el piso, para que un alto vea también las columnas que van después en la lista)
-  const altas: [number, number][] = []
-  let xp = 0
-  for (const it of items) {
-    const md = modeloDe(it.modelo)
-    if (!md || filaDe(it) !== "piso") continue
-    const ancho = Math.max(150, Math.min(1200, it.ancho || md.medidas.ancho))
-    if (it.modelo !== HUECO && it.alto > o.alturaAltos) altas.push([xp, xp + ancho])
-    xp += ancho
+  let offset = 0
+  let inicioLado = 0
+  let islaY: [number, number] | null = null
+
+  // fondo de los bajos de la pared A: de ahí salen su cubierta, los lados y el pasillo a la isla
+  const fondoPisoA = Math.max(0, ...items.filter((it) => paredDe(it) === "A" && filaDe(it) === "piso" && it.modelo !== HUECO).map((it) => it.fondo))
+  const frenteA = W - (fondoPisoA ? fondoPisoA + o.grosor + 20 : 0)
+  // muebles en paredes que el cuarto ya no tiene
+  const fuera = items.filter((it) => !paredes.includes(paredDe(it)))
+  if (fuera.length) avisos.push(`${fuera.length} mueble(s) están en una pared que el cuarto ya no tiene (${[...new Set(fuera.map((it) => NOMBRE_PARED[paredDe(it)]))].join(", ")}): cámbialos de pared o cambia la forma del cuarto.`)
+
+  for (const p of paredes) {
+    let its = items.filter((it) => paredDe(it) === p && modeloDe(it.modelo))
+    if (p === "isla") {
+      const altos = its.filter((it) => filaDe(it) === "pared")
+      if (altos.length) avisos.push("La isla no lleva muebles de pared: los altos que pusiste ahí no se arman.")
+      its = its.filter((it) => filaDe(it) === "piso")
+    }
+    // en la pared izquierda la lista va de afuera hacia la esquina (como se ve de frente):
+    // se acomoda desde la esquina con la lista al revés
+    const orden = p === "izq" ? [...its].reverse() : its
+    // posiciones "s" desde la esquina (o el inicio) de cada fila
+    const pos = new Map<string, { s0: number; s1: number }>()
+    const altas: [number, number][] = []
+    let s = 0
+    for (const it of orden) {
+      if (filaDe(it) !== "piso") continue
+      const m = modeloDe(it.modelo)!
+      // la separación queda del lado de donde arranca la pared (la esquina en los lados)
+      s += sepDe(it)
+      const a = anchoDe(it, m)
+      pos.set(it.id, { s0: s, s1: s + a })
+      if (it.modelo !== HUECO && it.alto > o.alturaAltos) altas.push([s, s + a])
+      s += a
+    }
+    const largoPiso = s
+    const saltarColumnas = (xa: number, ancho: number) => {
+      let x1 = xa
+      for (let k = 0; k < 20; k++) {
+        const col = altas.find(([a, b]) => x1 < b - 0.5 && x1 + ancho > a + 0.5)
+        if (!col) break
+        x1 = col[1]
+      }
+      return x1
+    }
+    s = 0
+    for (const it of orden) {
+      if (filaDe(it) !== "pared") continue
+      const m = modeloDe(it.modelo)!
+      const a = anchoDe(it, m)
+      s += sepDe(it)
+      // un alto no se cuelga donde hay una columna (alacena, ropero…) que sube hasta su altura
+      s = saltarColumnas(s, a)
+      pos.set(it.id, { s0: s, s1: s + a })
+      s += a
+    }
+    const L = Math.max(largoPiso, s, 1)
+    largo[p] = Math.max(largoPiso, s)
+    // de "s" a X de la tira (la izquierda va al revés: su esquina queda al final)
+    const xDe = (q: { s0: number; s1: number }) => (p === "izq" ? { x0: offset + L - q.s1, x1: offset + L - q.s0 } : { x0: offset + q.s0, x1: offset + q.s1 })
+    const sDe = (x: number) => (p === "izq" ? offset + L - x : x - offset)
+
+    // dónde va la pared en el cuarto
+    let col: Colocacion
+    if (p === "A") col = { x0: offset - 600, x1: offset + L + 600, origen: offset, giro: 0, dx: 0, dy: 0 }
+    else if (p === "izq") col = { x0: offset - 600, x1: offset + L + 600, origen: offset + L, giro: Math.PI / 2, dx: W, dy: W - inicioLado }
+    else if (p === "der") col = { x0: offset - 600, x1: offset + L + 600, origen: offset, giro: -Math.PI / 2, dx: LA - W, dy: W - inicioLado }
+    else {
+      const fondoIsla = Math.max(300, ...its.filter((it) => it.modelo !== HUECO).map((it) => it.fondo))
+      const yFrenteIsla = frenteA - Math.max(700, c.pasilloIsla)
+      const dy = yFrenteIsla + W - fondoIsla - o.grosor
+      col = { x0: offset - 600, x1: offset + L + 600, origen: offset, giro: Math.PI, dx: LA / 2 + L / 2, dy }
+      islaY = [r1(dy - W), r1(yFrenteIsla)]
+    }
+    colocacion.push(col)
+
+    // ---- armar los muebles de esta pared ----
+    const bajos: { x0: number; x1: number; alto: number; fondo: number; corrido: boolean }[] = []
+    for (const it of its) {
+      const m = modeloDe(it.modelo)!
+      const fila = filaDe(it)
+      const q = pos.get(it.id)!
+      const { x0 } = xDe(q)
+      const a = anchoDe(it, m)
+      const z0 = fila === "pared" ? o.alturaAltos + Math.max(0, ALTO_ALTOS - it.alto) : 0
+      const huellaDe = (fondo: number, frente: number) => {
+        const y0 = W - fondo - frente
+        return { huella: [aCuarto(col, x0, y0), aCuarto(col, x0 + a, y0), aCuarto(col, x0 + a, W), aCuarto(col, x0, W)], frente: [aCuarto(col, x0, y0), aCuarto(col, x0 + a, y0)] }
+      }
+      if (it.modelo === HUECO) {
+        lugar[it.id] = { pared: p, fila, s0: q.s0, s1: q.s1, z0, z1: z0 + it.alto, ...huellaDe(it.fondo, 0) }
+        if (fila === "piso") bajos.push({ x0, x1: x0 + a, alto: 0, fondo: 0, corrido: false })
+        continue
+      }
+      n++
+      const op = opcionesModelo(m, { ancho: a, alto: it.alto, fondo: it.fondo }, o.grosor)
+      if (it.frente) op.frente = it.frente
+      if (it.repisas !== undefined) op.repisas = it.repisas
+      if (it.cajones !== undefined) op.cajones = it.cajones
+      const g = gabinete(op)
+      const pre = `M${n}`
+      prefijo[it.id] = `${pre} `
+      for (const av of g.avisos) avisos.push(`${pre} ${m.nombre}: ${av}`)
+      // los altos chicos (abatible, sobre el refri) se alinean arriba con los de 720
+      const dz = fila === "pared" ? o.alturaAltos + Math.max(0, ALTO_ALTOS - op.alto) : 0
+      const dy = W - op.fondo
+      for (const b of g.tableros)
+        tableros.push({ ...b, nombre: `${pre} ${m.nombre}: ${b.nombre}`, x0: r1(b.x0 + x0), x1: r1(b.x1 + x0), y0: r1(b.y0 + dy), y1: r1(b.y1 + dy), z0: r1(b.z0 + dz), z1: r1(b.z1 + dz) })
+      lugar[it.id] = { pared: p, fila, s0: q.s0, s1: q.s0 + op.ancho, z0: dz, z1: dz + op.alto, ...huellaDe(op.fondo, op.gFrente) }
+      if (fila === "piso") bajos.push({ x0, x1: x0 + op.ancho, alto: op.alto, fondo: op.fondo, corrido: m.grupo === "Bajos" })
+    }
+
+    // cubierta corrida sobre bajos de cocina seguidos y de la misma altura
+    if (o.cubierta) {
+      const tramos: { a: number; b: number; alto: number; fondo: number; cortes: number[] }[] = []
+      for (const b of [...bajos].sort((u, v) => u.x0 - v.x0)) {
+        const ult = tramos[tramos.length - 1]
+        if (!b.corrido) continue
+        if (ult && Math.abs(ult.b - b.x0) < 0.5 && ult.alto === b.alto) {
+          ult.cortes.push(ult.b)
+          ult.b = b.x1
+          ult.fondo = Math.max(ult.fondo, b.fondo)
+        } else tramos.push({ a: b.x0, b: b.x1, alto: b.alto, fondo: b.fondo, cortes: [] })
+      }
+      const partes: { a: number; b: number; alto: number; fondo: number }[] = []
+      const partir = (t: (typeof tramos)[number], a: number, b: number) => {
+        if (b - a <= 2440) return partes.push({ a, b, alto: t.alto, fondo: t.fondo })
+        const posibles = t.cortes.filter((x) => x > a + 1 && x < b - 1 && x - a <= 2440)
+        if (!posibles.length) return partes.push({ a, b, alto: t.alto, fondo: t.fondo })
+        const x = posibles.sort((u, v) => Math.abs(u - (a + b) / 2) - Math.abs(v - (a + b) / 2))[0]
+        partir(t, a, x)
+        partir(t, x, b)
+      }
+      for (const t of tramos) partir(t, t.a, t.b)
+      const etiqueta = paredes.length > 1 ? ` (${NOMBRE_PARED[p].toLowerCase()})` : ""
+      if (partes.length > tramos.length) avisos.push(`La cubierta${etiqueta} se parte en ${partes.length} piezas en la unión de los muebles: se juntan con tornillo de unión para cubierta y silicón.`)
+      partes.forEach((q, k) => {
+        if (q.b - q.a > 2440) avisos.push(`Una cubierta${etiqueta} mide ${Math.round(q.b - q.a)} mm y no cabe en un tablero de 2440: pide una de 3050 mm.`)
+        // sale 20 mm al frente de las puertas
+        const y0 = W - q.fondo - o.grosor - 20
+        const nombre = `Cubierta${paredes.length > 1 ? ` ${NOMBRE_PARED[p].toLowerCase()}` : ""}${partes.length > 1 ? ` ${k + 1}` : ""}`
+        tableros.push({ nombre, plano: "horizontal", rol: "cubierta", material: "encino", x0: r1(q.a), x1: r1(q.b), y0: r1(y0), y1: W, z0: q.alto, z1: q.alto + o.gCubierta })
+        const sa = sDe(q.a), sb = sDe(q.b)
+        cubiertas.push({ pared: p, s0: r1(Math.min(sa, sb)), s1: r1(Math.max(sa, sb)), z0: q.alto, z1: q.alto + o.gCubierta, huella: [aCuarto(col, q.a, y0), aCuarto(col, q.b, y0), aCuarto(col, q.b, W), aCuarto(col, q.a, W)] })
+      })
+    }
+    const zCub = Math.max(0, ...bajos.filter((b) => b.corrido).map((b) => b.alto)) + (o.cubierta ? o.gCubierta : 0)
+    if (its.some((it) => filaDe(it) === "pared") && bajos.some((b) => b.corrido) && o.alturaAltos < zCub + 450)
+      avisos.push(`Los altos${paredes.length > 1 ? ` (${NOMBRE_PARED[p].toLowerCase()})` : ""} quedan muy cerca de la cubierta: súbelos (lo común es dejar 600 mm).`)
+
+    // ---- ¿cabe en la pared? ----
+    if (p === "A") {
+      // los lados empiezan pasando la cubierta de la pared A
+      inicioLado = fondoPisoA ? fondoPisoA + o.grosor + 20 + 20 : 0
+      if (largo.A > LA + 0.5) avisos.push(`No cabe: los muebles de la pared del fondo miden ${Math.round(largo.A)} mm y la pared mide ${Math.round(LA)} mm.`)
+      // en L y U, la esquina se aprovecha con un esquinero ciego
+      const pisoA = its.filter((it) => filaDe(it) === "piso")
+      const lados: ("izq" | "der")[] = c.forma === "L" ? [c.ladoL] : c.forma === "U" ? ["izq", "der"] : []
+      for (const l of lados) {
+        const enEsquina = l === "izq" ? pisoA[0] : pisoA[pisoA.length - 1]
+        if (enEsquina && enEsquina.modelo !== "esquinero" && enEsquina.modelo !== HUECO)
+          avisos.push(`Consejo: en la esquina ${l === "izq" ? "izquierda" : "derecha"} de la pared del fondo va mejor un «Esquinero ciego» (aprovecha el rincón).`)
+      }
+    } else if (p === "izq" || p === "der") {
+      const Lp = Math.max(600, Math.min(12000, c[p]))
+      if (inicioLado + largo[p] > Lp + 0.5) avisos.push(`No cabe: los muebles de la ${NOMBRE_PARED[p].toLowerCase()} llegan a ${Math.round(inicioLado + largo[p])} mm de la esquina y la pared mide ${Math.round(Lp)} mm.`)
+    } else if (largo.isla > LA - 1600) avisos.push(`La isla mide ${Math.round(largo.isla)} mm: deja al menos 800 mm de paso a cada lado (el cuarto mide ${Math.round(LA)} mm).`)
+    offset += L + ENTRE_PAREDES
   }
-  const saltarColumnas = (xa: number, ancho: number) => {
-    let x1 = xa
-    for (let k = 0; k < 20; k++) {
-      const c = altas.find(([a, b]) => x1 < b - 0.5 && x1 + ancho > a + 0.5)
-      if (!c) break
-      x1 = c[1]
-    }
-    return x1
-  }
-  for (const it of items) {
-    const m = modeloDe(it.modelo)
-    if (!m) continue
-    const fila = filaDe(it)
-    // un alto no se cuelga donde hay una columna (alacena, ropero…) que sube hasta su altura
-    if (fila === "pared") x.pared = saltarColumnas(x.pared, Math.max(150, Math.min(1200, it.ancho || m.medidas.ancho)))
-    const x0 = x[fila]
-    const ancho = Math.max(150, Math.min(1200, it.ancho || m.medidas.ancho))
-    if (it.modelo === HUECO) {
-      cajas[it.id] = { lo: [x0, W - it.fondo, fila === "pared" ? o.alturaAltos : 0], hi: [x0 + ancho, W, (fila === "pared" ? o.alturaAltos : 0) + it.alto] }
-      x[fila] += ancho
-      if (fila === "piso") bajos.push({ x0, x1: x0 + ancho, alto: 0, fondo: 0, corrido: false })
-      continue
-    }
-    n++
-    const op = opcionesModelo(m, { ancho, alto: it.alto, fondo: it.fondo }, o.grosor)
-    if (it.frente) op.frente = it.frente
-    if (it.repisas !== undefined) op.repisas = it.repisas
-    if (it.cajones !== undefined) op.cajones = it.cajones
-    const g = gabinete(op)
-    const pre = `M${n}`
-    prefijo[it.id] = `${pre} `
-    for (const a of g.avisos) avisos.push(`${pre} ${m.nombre}: ${a}`)
-    // los altos chicos (abatible, sobre el refri) se alinean arriba con los de 720
-    const dx = x0, dy = W - op.fondo, dz = fila === "pared" ? o.alturaAltos + Math.max(0, ALTO_ALTOS - op.alto) : 0
-    const lo: [number, number, number] = [Infinity, Infinity, Infinity], hi: [number, number, number] = [-Infinity, -Infinity, -Infinity]
-    for (const b of g.tableros) {
-      const t = { ...b, nombre: `${pre} ${m.nombre}: ${b.nombre}`, x0: r1(b.x0 + dx), x1: r1(b.x1 + dx), y0: r1(b.y0 + dy), y1: r1(b.y1 + dy), z0: r1(b.z0 + dz), z1: r1(b.z1 + dz) }
-      tableros.push(t)
-      lo[0] = Math.min(lo[0], t.x0), lo[1] = Math.min(lo[1], t.y0), lo[2] = Math.min(lo[2], t.z0)
-      hi[0] = Math.max(hi[0], t.x1), hi[1] = Math.max(hi[1], t.y1), hi[2] = Math.max(hi[2], t.z1)
-    }
-    cajas[it.id] = { lo, hi }
-    x[fila] += op.ancho
-    if (fila === "piso") {
-      bajos.push({ x0, x1: x0 + op.ancho, alto: op.alto, fondo: op.fondo, corrido: m.grupo === "Bajos" })
+
+  // ---- ventanas y puertas: los muebles no las tapan ----
+  for (const ab of c.aberturas) {
+    if (!paredes.includes(ab.pared)) continue
+    const base = ab.pared === "A" ? 0 : inicioLado
+    const z0 = zAbertura(ab), z1 = z0 + ab.alto
+    for (const it of items) {
+      const l = lugar[it.id]
+      if (!l || l.pared !== ab.pared || it.modelo === HUECO) continue
+      const a0 = base + l.s0, a1 = base + l.s1
+      if (a0 < ab.desde + ab.ancho - 5 && a1 > ab.desde + 5 && l.z0 < z1 - 5 && l.z1 > z0 + 5)
+        avisos.push(`${prefijo[it.id]?.trim() || ""} ${modeloDe(it.modelo)!.nombre} tapa ${ab.tipo === "puerta" ? "la puerta" : "la ventana"} de la ${NOMBRE_PARED[ab.pared].toLowerCase()}.`.trim())
     }
   }
 
-  // cubierta corrida sobre bajos de cocina seguidos y de la misma altura
-  if (o.cubierta) {
-    const tramos: { a: number; b: number; alto: number; fondo: number; cortes: number[] }[] = []
-    for (const b of bajos) {
-      const ult = tramos[tramos.length - 1]
-      if (!b.corrido) continue
-      if (ult && Math.abs(ult.b - b.x0) < 0.5 && ult.alto === b.alto) {
-        ult.cortes.push(ult.b)
-        ult.b = b.x1
-        ult.fondo = Math.max(ult.fondo, b.fondo)
-      } else tramos.push({ a: b.x0, b: b.x1, alto: b.alto, fondo: b.fondo, cortes: [] })
+  // ---- muros con sus huecos y vidrios (sólo para verlos) ----
+  const muros: Escena["muros"] = [], vidrios: Escena["vidrios"] = []
+  const e = 100, H = Math.max(2100, c.alto)
+  const muro = (pared: Exclude<Pared, "isla">, L: number, aCaja: (s0: number, s1: number, z0: number, z1: number) => CajaMuro) => {
+    const hs = c.aberturas
+      .filter((a) => a.pared === pared && a.ancho > 0)
+      .map((a) => ({ ...a, d: Math.max(0, a.desde), f: Math.min(L, a.desde + a.ancho), z0: Math.min(H, zAbertura(a)), z1: Math.min(H, zAbertura(a) + a.alto) }))
+      .filter((a) => a.f > a.d && a.z1 > a.z0)
+      .sort((a, b) => a.d - b.d)
+    // dos huecos encimados se tapan entre sí en el 3D: se avisa
+    for (let i = 1; i < hs.length; i++)
+      if (hs[i].d < hs[i - 1].f - 1) avisos.push(`En la ${NOMBRE_PARED[pared].toLowerCase()} una ${hs[i].tipo} se encima con una ${hs[i - 1].tipo}: sepáralas.`)
+    let s = 0
+    for (const h of hs) {
+      if (h.d > s) muros.push(aCaja(s, h.d, 0, H))
+      if (h.z0 > 0) muros.push(aCaja(h.d, h.f, 0, h.z0))
+      if (h.z1 < H) muros.push(aCaja(h.d, h.f, h.z1, H))
+      if (h.tipo === "ventana") vidrios.push(aCaja(h.d, h.f, h.z0, h.z1))
+      s = Math.max(s, h.f)
     }
-    let k = 0
-    const partes: { a: number; b: number; alto: number; fondo: number }[] = []
-    const partir = (t: (typeof tramos)[number], a: number, b: number) => {
-      if (b - a <= 2440) return partes.push({ a, b, alto: t.alto, fondo: t.fondo })
-      const posibles = t.cortes.filter((c) => c > a + 1 && c < b - 1 && c - a <= 2440)
-      if (!posibles.length) return partes.push({ a, b, alto: t.alto, fondo: t.fondo })
-      const c = posibles.sort((p, q) => Math.abs(p - (a + b) / 2) - Math.abs(q - (a + b) / 2))[0]
-      partir(t, a, c)
-      partir(t, c, b)
-    }
-    for (const t of tramos) partir(t, t.a, t.b)
-    if (partes.length > tramos.length) avisos.push(`La cubierta se parte en ${partes.length} piezas en la unión de los muebles: se juntan con tornillo de unión para cubierta y silicón.`)
-    for (const p of partes) {
-      k++
-      if (p.b - p.a > 2440) avisos.push(`Una cubierta mide ${Math.round(p.b - p.a)} mm y no cabe en un tablero de 2440: pide una de 3050 mm.`)
-      // sale 20 mm al frente de las puertas
-      const y0 = W - p.fondo - o.grosor - 20
-      tableros.push({ nombre: partes.length > 1 ? `Cubierta ${k}` : "Cubierta", plano: "horizontal", rol: "cubierta", material: "encino", x0: r1(p.a), x1: r1(p.b), y0: r1(y0), y1: W, z0: p.alto, z1: p.alto + o.gCubierta })
-    }
+    if (s < L) muros.push(aCaja(s, L, 0, H))
   }
-  const zCub = Math.max(0, ...bajos.filter((b) => b.corrido).map((b) => b.alto)) + (o.cubierta ? o.gCubierta : 0)
-  if (items.some((it) => filaDe(it) === "pared") && bajos.some((b) => b.corrido) && o.alturaAltos < zCub + 450)
-    avisos.push("Los altos quedan muy cerca de la cubierta: súbelos (lo común es dejar 600 mm).")
-  return { tableros, avisos, cajas, prefijo, largo: { piso: x.piso, pared: x.pared }, fondoPared: W }
+  const enLado = (l: "izq" | "der") => paredes.includes(l)
+  muro("A", LA, (s0, s1, z0, z1) => ({ lo: [s0, W, z0], hi: [s1, W + e, z1], eje: "y" }))
+  if (enLado("izq")) muro("izq", c.izq, (s0, s1, z0, z1) => ({ lo: [-e, W - s1, z0], hi: [0, W - s0, z1], eje: "x" }))
+  if (enLado("der")) muro("der", c.der, (s0, s1, z0, z1) => ({ lo: [LA, W - s1, z0], hi: [LA + e, W - s0, z1], eje: "x" }))
+  // esquinas del muro (para que no quede un hueco)
+  if (enLado("izq")) muros.push({ lo: [-e, W, 0], hi: [0, W + e, H], eje: "y" })
+  if (enLado("der")) muros.push({ lo: [LA, W, 0], hi: [LA + e, W + e, H], eje: "y" })
+
+  return { tableros, avisos, lugar, prefijo, largo, paredes, colocacion, muros, vidrios, W, inicioLado, islaY, cubiertas, frenteA }
 }
 
 /** Mueble (id) al que pertenece un tablero, por el prefijo de su nombre. */
@@ -184,3 +412,26 @@ export function itemDeNombre(e: Escena, nombre: string): string | null {
   for (const [id, p] of Object.entries(e.prefijo)) if (nombre.startsWith(p)) return id
   return null
 }
+
+/** Largo de una pared del cuarto (la isla: lo que miden sus muebles). */
+export function largoPared(e: Escena, c: Cuarto, p: Pared) {
+  if (p === "A") return c.ancho
+  if (p === "isla") return Math.max(600, e.largo.isla)
+  return c[p]
+}
+
+/**
+ * De "s" (a lo largo de la pared) a "x" viendo la pared de frente, de izquierda a derecha.
+ * Los muebles de los lados cuentan desde donde empiezan (base = inicioLado); las ventanas
+ * y puertas, desde la pared A (base = 0).
+ */
+export function xDeFrente(p: Pared, largo: number, base: number, s0: number, s1: number): [number, number] {
+  if (p === "izq") return [largo - base - s1, largo - base - s0]
+  if (p === "der") return [base + s0, base + s1]
+  return [s0, s1]
+}
+
+/** Hacia dónde crece "s" viendo la pared de frente: +1 a la derecha, -1 a la izquierda. */
+export const sentidoS = (p: Pared) => (p === "izq" ? -1 : 1)
+/** Hacia dónde va la derecha (viendo de frente) de cada pared, en la planta del cuarto. */
+export const DERECHA_PLANTA: Record<Pared, [number, number]> = { A: [1, 0], izq: [0, 1], der: [0, -1], isla: [-1, 0] }
