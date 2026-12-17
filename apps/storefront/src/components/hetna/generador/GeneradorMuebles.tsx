@@ -73,5 +73,5 @@ export function GeneradorMuebles({ modoInicial = "imagen" }: { modoInicial?: Mod
   if (modo === "molduras") return <GeneradorMolduras cabecera={cabecera} />
   if (modo === "costillas") return <GeneradorCostillas cabecera={cabecera} />
   // key: cada enfoque arranca con su propio mueble de inicio
-  return <GeneradorTableros key={modo} cabecera={cabecera} enfoque={modo === "cocina" ? "cocina" : "imagen"} vistaInicial={modo === "cocina" ? "2d" : undefined} />
+  return <GeneradorTableros key={modo} cabecera={cabecera} enfoque={modo === "cocina" ? "cocina" : "imagen"} vistaInicial={modo === "cocina" ? "2d" : undefined} ligaEstudio />
 }

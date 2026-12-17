@@ -146,7 +146,9 @@ export type DisenoInicial = { nombre: string; tableros: TableroC[]; grosor: numb
 
 // sinBiblioteca: lo abre el Estudio de Muebles con su cocina ya armada; la biblioteca de
 // aquí la cambiaría por un solo gabinete, así que no se muestra (se diseña en el estudio).
-export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vistaInicial, sinBiblioteca = false }: { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d"; sinBiblioteca?: boolean }) {
+// ligaEstudio: aviso que lleva al Estudio de Muebles (sólo en la herramienta de cocina de
+// /disenar; no en el CAM de muebles, donde la persona está editando su propio mueble).
+export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vistaInicial, sinBiblioteca = false, ligaEstudio = false }: { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d"; sinBiblioteca?: boolean; ligaEstudio?: boolean }) {
   const inicioCocina = enfoque === "cocina" ? gabinete(opcionesModelo(MODELOS_COCINA[1], MODELOS_COCINA[1].medidas, 18)).tableros : null
   const { locale } = useParams<{ locale: string }>()
   const [nombre, setNombre] = useState(inicial?.nombre || (enfoque === "cocina" ? MODELOS_COCINA[1].nombre : EJEMPLO.nombre))
@@ -869,6 +871,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
       {enfoque === "cocina" && !sinBiblioteca && (
         <>
       {/* liga al Estudio de Muebles: arma la cocina completa con muebles enteros en la pared */}
+      {ligaEstudio && (
       <Link
         href={`/${locale}/estudio-muebles`}
         className="mb-3 flex items-center gap-3 rounded-[12px] border border-[#FF6A1A]/50 bg-[#FF6A1A]/10 p-3 hover:border-[#FF6A1A]"
@@ -880,6 +883,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
         </span>
         <span className="text-[16px] font-bold text-[#FF8A3D]" aria-hidden>→</span>
       </Link>
+      )}
       <Seccion titulo="Biblioteca de cocina y muebles">
         <div className="flex flex-wrap gap-1" role="group" aria-label="Filtrar biblioteca">
           {([["todos", "Todos"], ...GRUPOS_MODELO.map(([g, et]) => [g, g === "Casa" ? "Casa" : et.replace("Cocina: ", "")])] as [string, string][]).map(([g, et]) => (

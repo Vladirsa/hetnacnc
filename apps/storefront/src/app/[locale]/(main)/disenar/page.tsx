@@ -230,7 +230,7 @@ export default function DisenarInicio() {
               </p>
             </div>
             <span className="self-start rounded-[12px] bg-[#F07A1A] px-4 py-2.5 text-[14px] font-bold text-black group-hover:bg-[#F59A4A] sm:self-auto">
-              <TS>Abrir el estudio</TS> →
+              <TS>Abrir el estudio</TS> <span aria-hidden>→</span>
             </span>
           </LocalizedClientLink>
 
