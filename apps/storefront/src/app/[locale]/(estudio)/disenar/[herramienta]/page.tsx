@@ -11,6 +11,7 @@ import { DetalleEscaneo } from "@/components/hetna/escaneos/DetalleEscaneo"
 import { Herramienta } from "@/components/hetna/estudio/Herramienta"
 import { EjemplosGuia, IntroGuia } from "@/components/hetna/estudio/GuiaHerramienta"
 import { guiaDe } from "@/lib/hetna/guia-herramientas"
+import { MUESTRAS_3D } from "@/lib/hetna/guia-herramientas-3d"
 import { JsonLd } from "@/components/hetna/JsonLd"
 import { ContarUsoHerramienta } from "@/components/hetna/estudio/ContarUsoHerramienta"
 import { CorreoTrasDescarga } from "@/components/hetna/estudio/CorreoTrasDescarga"
@@ -21,7 +22,7 @@ import { VistaPreviaSinCuenta } from "@/components/hetna/estudio/VistaPreviaSinC
 import { retrieveCustomer } from "@/lib/data/customer"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 
-import { ESCANEAR, ESTUDIOS, SLUGS_GENERADORES, buscarHerramientaDiseno, estudioDe, type HerramientaDiseno } from "@/lib/hetna/disenar"
+import { ESCANEAR, ESTUDIOS, SLUGS_GENERADORES, buscarHerramientaDiseno, estudioDe, pestanaDe, type HerramientaDiseno } from "@/lib/hetna/disenar"
 import { migas } from "@/lib/hetna/schema"
 import { CATEGORIAS, MODELOS } from "@/lib/generador/modelos3d"
 
@@ -225,7 +226,7 @@ export default async function HerramientaDiseno({ params, searchParams }: Props)
         <CorreoTrasDescarga herramienta={herramienta} />
         <VistaPreviaSinCuenta locale={locale} ruta={`/disenar/${herramienta}`} />
         <TituloOculto h={h} />
-        {guia && <IntroGuia guia={guia} nombre={h.nombre} />}
+        {guia && <IntroGuia guia={guia} nombre={h.nombre} acceso={h.acceso} muestra={MUESTRAS_3D[pestanaDe(herramienta)]} />}
         {!CLARAS.has(herramienta) ? (
           <Herramienta slug={herramienta} />
         ) : (
@@ -272,7 +273,7 @@ export default async function HerramientaDiseno({ params, searchParams }: Props)
       {h?.acceso === "gratis" && <CorreoTrasDescarga herramienta={herramienta} />}
       <TituloOculto h={h ?? undefined} />
       {HERRAMIENTAS_BETA.has(herramienta) && <div className="border-b border-[#2B3648] bg-[#0F1520] px-4 py-2"><AvisoBeta className="mx-auto max-w-6xl text-[#C9B8F0]" /></div>}
-      {guia && h && <IntroGuia guia={guia} nombre={h.nombre} />}
+      {guia && h && <IntroGuia guia={guia} nombre={h.nombre} acceso={h.acceso} muestra={MUESTRAS_3D[pestanaDe(herramienta)]} />}
       {!CLARAS.has(herramienta) ? (
         <Herramienta slug={herramienta} />
       ) : (
