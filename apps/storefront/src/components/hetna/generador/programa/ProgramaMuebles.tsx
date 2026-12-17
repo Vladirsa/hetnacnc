@@ -59,6 +59,11 @@ const TABS = [
   { id: "oficina", nombre: "Oficina", grupos: ["Oficina"] },
   { id: "casa", nombre: "Casa", grupos: ["Casa"] },
 ] as const
+// pestaña de la biblioteca que va con un diseño: la del primer mueble que no es hueco
+function tabDeItems(items: ItemEscena[]) {
+  const grupo = items.map((it) => modeloDe(it.modelo)).find((m) => m && !esHueco(m.id))?.grupo
+  return grupo ? TABS.find((x) => (x.grupos as readonly string[]).includes(grupo))?.id : undefined
+}
 const NOMBRE_GRUPO: Record<string, string> = { Bajos: "Bajos (piso)", Altos: "Altos (pared)", Columnas: "Columnas", Casa: "Muebles de la casa", Closet: "Closet y vestidor", Baño: "Baño", Oficina: "Oficina" }
 type Vista = "3d" | "planta" | "frente"
 const VISTAS: [Vista, string][] = [["3d", "3D"], ["planta", "Planta"], ["frente", "Frente"]]
@@ -115,6 +120,8 @@ export function ProgramaMuebles() {
       const g = leerDoc(JSON.parse(localStorage.getItem(GUARDADO) || "null"))
       if (g) {
         setDoc(g)
+        const t = tabDeItems(g.items)
+        if (t) setTab(t)
         const n = localStorage.getItem(`${GUARDADO}-nombre`)
         if (n) setNombre(n.slice(0, 60))
         const pid = localStorage.getItem(`${GUARDADO}-proyecto`)
@@ -342,11 +349,10 @@ export function ProgramaMuebles() {
   }, [tab, buscar])
   // después de cambiar todo el diseño: la biblioteca en la pestaña de esos muebles (closet,
   // baño…), a la pared del fondo, encuadrar y (en tablet) ver el 3D
-  const reiniciarVista = (nuevos: ItemEscena[] = items) => {
-    const grupo = nuevos.map((it) => modeloDe(it.modelo)).find((m) => m && !esHueco(m.id))?.grupo
-    const t = TABS.find((x) => (x.grupos as readonly string[]).includes(grupo || ""))
+  const reiniciarVista = (nuevos: ItemEscena[]) => {
+    const t = tabDeItems(nuevos)
     if (t) {
-      setTab(t.id)
+      setTab(t)
       setBuscar("")
     }
     setParedActiva("A")
