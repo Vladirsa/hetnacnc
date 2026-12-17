@@ -204,11 +204,18 @@ async function mandar(knex: any, filas: { endpoint: string; p256dh: string; auth
 }
 
 /** Aviso a los celulares de uno o varios talleres. */
-export async function pushATalleres(knex: any, sellerIds: (string | null | undefined)[], aviso: AvisoPush, logger?: any) {
+export async function pushATalleres(
+  knex: any,
+  sellerIds: (string | null | undefined)[],
+  aviso: AvisoPush,
+  logger?: any,
+  // whatsapp: false cuando el WhatsApp ya lo manda otro aviso más completo (solicitudes: lib/aviso-solicitud-whatsapp.ts)
+  opciones: { whatsapp?: boolean } = {}
+) {
   try {
     const ids = [...new Set(sellerIds.filter(Boolean))] as string[]
     // También por WhatsApp a los talleres con número verificado (en segundo plano: no frena a quien avisa)
-    if (ids.length) void avisarWhatsapp(knex, { sellerIds: ids }, aviso, logger)
+    if (ids.length && opciones.whatsapp !== false) void avisarWhatsapp(knex, { sellerIds: ids }, aviso, logger)
     if (!ids.length || !listo()) return 0
     await asegurarTablaPush(knex)
     const filas = await knex(T_PUSH).whereIn("seller_id", ids).select("endpoint", "p256dh", "auth")

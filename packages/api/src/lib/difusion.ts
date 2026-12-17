@@ -3,6 +3,7 @@
 // revisión, o cuando HETNA la aprueba (dashboard o job de revisión vencida).
 import { sendEmail } from "./resend"
 import { pushATalleres } from "./push"
+import { avisarTalleresSolicitudWhatsapp } from "./aviso-solicitud-whatsapp"
 import { cambiarEtapa } from "./seguimiento"
 import { invitadosDe, materialClaro, modalidadDe, resumenRedes, trabajoParaTaller } from "./licitacion-privacidad"
 import { puntajePosicion, tallerVerificado } from "./confianza"
@@ -232,8 +233,11 @@ export async function difundirSolicitud(
       url: `/seller/solicitudes?cotizar=${encodeURIComponent(s.id)}`,
       etiqueta: `sol-${s.id}`,
     },
-    logger
+    logger,
+    // El WhatsApp sale aparte, con las características y la imagen del trabajo
+    { whatsapp: false }
   )
+  void avisarTalleresSolicitudWhatsapp(knex, s.id, destinos.map((d) => d.id), { intro: extra ? extra.titulo : undefined }, logger)
   for (const d of destinos) {
     const r = await sendEmail({
       to: d.email,
