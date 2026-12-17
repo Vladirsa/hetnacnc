@@ -106,6 +106,8 @@ export const RUTAS_LLAVE: Regla[] = [
   r("GET", "/admin/hetna-cotizador"),
   r("GET", "/admin/hetna-control"),
   r("GET", "/admin/hetna-saldos"),
+  // n8n «Talleres - Recordatorio para crear su cuenta» (13 dic 2026): lee quién llenó el formulario y aún no crea su cuenta
+  r("GET", "/admin/hetna-talleres-prospectos"),
   r("GET", "/admin/disenos-digitales/lista"),
   r("POST", "/admin/disenos-digitales/publicar"),
   r("GET", "/admin/product-categories"),

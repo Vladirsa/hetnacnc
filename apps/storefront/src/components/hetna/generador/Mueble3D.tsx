@@ -94,6 +94,7 @@ function cilindroEntre(a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE
 
 const COLOR: Record<string, number> = { lateral: 0xd6b48a, horizontal: 0xe8cfa6, frontal: 0xc7a175 }
 const SELECCION = 0xff8a3d
+const TINTE_SELECCION = new THREE.Color(SELECCION)
 const aThree = (p: Pt) => new THREE.Vector3(p[0], p[2], -p[1])
 const deThree = (v: THREE.Vector3): Pt => [v.x, -v.z, v.y]
 
@@ -235,6 +236,7 @@ export default function Mueble3D({
   alSeleccionar,
   alEmpujar,
   cajaDe,
+  resaltar,
 }: {
   piezas: PiezaVista[]
   sueltos?: CajaVista[] // tableros que no tocan al mueble (se muestran en rojo)
@@ -252,6 +254,7 @@ export default function Mueble3D({
   alSeleccionar?: (indice: number | null, punto: Pt | null) => void
   alEmpujar?: (indice: number, eje: Eje, lado: 0 | 1, delta: number) => void
   cajaDe?: (indice: number) => CajaVista | null // caja del tablero (para la vista previa al arrastrar)
+  resaltar?: number[] // piezas que se pintan como elegidas además de la seleccionada (un mueble entero)
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const st = useRef<{
@@ -730,9 +733,13 @@ export default function Mueble3D({
     s.extras.visible = explotar === 0
     for (const m of s.mallas) {
       const mat = m.material as THREE.MeshStandardMaterial
-      const sel = m.userData.indice === seleccion
-      mat.color.setHex(sel ? SELECCION : m.userData.color)
-      mat.emissive.setHex(sel ? 0x401800 : 0x000000)
+      const elegida = m.userData.indice === seleccion
+      // resaltada: su color con un tinte naranja (el mueble entero se ve elegido sin perder su material)
+      const resaltada = !elegida && !!resaltar?.includes(m.userData.indice)
+      const sel = elegida || resaltada
+      if (resaltada) mat.color.setHex(m.userData.color).lerp(TINTE_SELECCION, 0.45)
+      else mat.color.setHex(elegida ? SELECCION : m.userData.color)
+      mat.emissive.setHex(elegida ? 0x401800 : resaltada ? 0x2a1000 : 0x000000)
       const transparente = rayosX && !sel
       mat.transparent = transparente
       mat.opacity = transparente ? 0.22 : 1
@@ -755,7 +762,7 @@ export default function Mueble3D({
         m.position[eje] = explotar * (d[eje] * 0.7 + lado * t * 0.12)
       }
     }
-  }, [seleccion, rayosX, explotar, listo])
+  }, [seleccion, rayosX, explotar, listo, resaltar])
 
   // punto tocado (donde se agrega una repisa o se abre un hueco)
   useEffect(() => {
