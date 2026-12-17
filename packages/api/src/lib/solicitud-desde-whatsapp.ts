@@ -90,7 +90,7 @@ export async function crearSolicitudWhatsapp(knex: any, logger: any, numero: str
     })
     .returning("*")
   await cambiarEtapa(knex, s, "nueva", { actor: "cliente", correo: false, nota: "Registrada desde WhatsApp por el Agente de HETNA." })
-  await cambiarEtapa(knex, s, revision ? "en_revision" : "enviada_talleres", { actor: "sistema", correo: false })
+  await cambiarEtapa(knex, s, revision ? "en_revision" : "enviada_talleres", { actor: "sistema", correo: false, whatsapp: false })
   const folio = folioTexto(s.folio)
   // Archivos que mandó por WhatsApp antes de tener solicitud (lib/solicitud-archivo-whatsapp)
   const { pegarPendientes } = require("./solicitud-archivo-whatsapp")

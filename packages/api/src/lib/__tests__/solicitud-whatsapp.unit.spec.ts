@@ -32,20 +32,23 @@ describe("plática por WhatsApp con el cliente que pidió cotización", () => {
     expect(cambios).toHaveLength(2)
   })
 
-  it("cierre: agradece, dice que actualizaremos y publicaremos; cupón y opinión sólo si están configurados", () => {
+  it("cierre: agradece, da su liga y el cupón si está configurado; la opinión NO va aquí", () => {
     delete process.env.SOLICITUD_CUPON
-    delete process.env.SOLICITUD_RESENA_GOOGLE
-    const sin = textoCierre({ folio: 5, contacto: { nombre: "Eréndira" } })
+    process.env.SOLICITUD_RESENA_GOOGLE = "https://g.page/r/hetna/review"
+    const sin = textoCierre({ folio: 5, token: "tok123", contacto: { nombre: "Eréndira" } })
     expect(sin).toContain("Muchas gracias, Eréndira")
     expect(sin).toContain("actualizaremos los datos de su solicitud")
-    expect(sin).not.toMatch(/código|descuento|opinión/)
+    expect(sin).toContain("/mx/cotizar/propuestas/tok123")
+    expect(sin).not.toMatch(/código|descuento|opinión|g\.page/)
     process.env.SOLICITUD_CUPON = "GRACIAS10"
-    process.env.SOLICITUD_RESENA_GOOGLE = "https://g.page/r/hetna/review"
     const con = textoCierre({ folio: 5, contacto: {} })
     expect(con).toContain("*GRACIAS10*")
-    expect(con).toContain("con toda sinceridad")
-    expect(con).toContain("https://g.page/r/hetna/review")
     delete process.env.SOLICITUD_CUPON
     delete process.env.SOLICITUD_RESENA_GOOGLE
+  })
+
+  it("el primer mensaje lleva la liga de su solicitud", () => {
+    const t = textoInicio({ folio: 4, token: "abc", trabajo: { servicio: "Corte CNC" }, contacto: {} })
+    expect(t).toContain("/mx/cotizar/propuestas/abc")
   })
 })

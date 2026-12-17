@@ -84,7 +84,10 @@ export async function leerCuenta(knex: any, numero: string, contenedor?: any): P
       .whereNotIn("estado", ["cerrada", "cancelada"])
       .where("created_at", ">=", knex.raw("now() - interval '45 days'"))
       .where((w: any) => {
-        w.whereRaw("contacto->>'whatsapp' in (?, ?)", [numero, numero.slice(2)])
+        // Sólo dígitos: en el formulario lo escriben con espacios, guiones o +52
+        // («+52 1 441 110 0909») y la comparación exacta no lo encontraba
+        const ult10 = numero.slice(-10)
+        w.whereRaw("right(regexp_replace(coalesce(contacto->>'whatsapp', contacto->>'telefono', ''), '\\D', '', 'g'), 10) = ?", [ult10])
         if (wa?.customer_id) w.orWhere("cliente_id", wa.customer_id)
       })
       .orderBy("created_at", "desc")

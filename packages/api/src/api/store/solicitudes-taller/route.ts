@@ -319,7 +319,7 @@ export const POST = async (req: MedusaRequest<Body>, res: MedusaResponse) => {
     const clienteId = (req as any).auth_context?.actor_id
     if (clienteId) await ligarCliente(knex, fila0.id, clienteId).catch(() => {})
     await cambiarEtapa(knex, sol, "nueva", { actor: "cliente", correo: false })
-    await cambiarEtapa(knex, sol, detenida ? "en_revision" : "enviada_talleres", { actor: "sistema", correo: false })
+    await cambiarEtapa(knex, sol, detenida ? "en_revision" : "enviada_talleres", { actor: "sistema", correo: false, whatsapp: false })
     if (porAprobar)
       await avisarPorAprobar(knex, porAprobar, folio, [trabajo.servicio, trabajo.material, trabajo.cantidad, descripcion.slice(0, 200)].filter(Boolean).join(" · "), contacto.nombre || email).catch(() => null)
   } catch (e) {

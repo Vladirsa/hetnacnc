@@ -102,7 +102,7 @@ export async function crearSolicitudAdmin(knex: any, logger: any, d: DatosSolici
     })
     .returning("*")
   await cambiarEtapa(knex, s, "nueva", { actor: "hetna", correo: false, nota: `Capturada en el dashboard por ${actor}.` })
-  await cambiarEtapa(knex, s, "enviada_talleres", { actor: "sistema", correo: false })
+  await cambiarEtapa(knex, s, "enviada_talleres", { actor: "sistema", correo: false, whatsapp: false })
   const folio = folioTexto(s.folio)
   const liga = ligaPropuestas(s.token)
 
