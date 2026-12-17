@@ -119,7 +119,7 @@ describe("torno: datos que faltan y registro", () => {
     }
   })
   test("está registrada en la página y sus campos dependientes existen", () => {
-    expect(PROCESOS.some((p) => p.id === "torno" && p.modos.includes(TORNO))).toBe(true)
+    expect(PROCESOS.some((p) => p.id === "torno" && p.modos.some((m) => m.id === TORNO.id))).toBe(true)
     const claves = new Set(TORNO.campos.map((c) => c.k))
     expect(claves.size).toBe(TORNO.campos.length)
     for (const c of TORNO.campos) if (c.si) expect(claves.has(c.si.k)).toBe(true)

@@ -5,8 +5,8 @@
 // de viruta en desbaste adaptativo, deflexión de la fresa (viga en voladizo) y
 // altura de cresta para punta bola.
 
-import { tiempoRecorrido } from "./movimiento"
-import { type Calculadora, type Campo, type Entrada, type Preset, type Resultado, bloque, clamp, fmt, interp, minutos, nuevo, num, opciones, r, txt } from "./comun"
+import { factorFrenado, tiempoRecorrido } from "./movimiento"
+import { type Calculadora, type Campo, type Entrada, type Preset, type Resultado, bloque, clamp, factorTiempo, fmt, interp, minutos, nuevo, num, opciones, r, txt } from "./comun"
 
 // ---------- máquinas ----------
 export type ClaseMaquina = { nombre: string; potencia_kw: number; rpm_min: number; rpm_max: number; avance_max: number; rigidez: number; nota: string; rpm_base?: number }
@@ -599,8 +599,10 @@ export const calcRouter = (e: Entrada): Resultado => {
 
   const Lc = num(e.longitud_corte)
   if (Lc && Lc > 0) {
-    const t = ((Lc * 1000 * Math.max(1, pasadas)) / avance) * 1.15
-    b2.filas.push({ etiqueta: "Tiempo de corte", valor: minutos(t), nota: "incluye 15% por aceleraciones" })
+    // Con la aceleración de tu controladora el frenado se calcula; sin ella queda el 15 % de siempre
+    const frenado = acel && acel > 0 ? factorFrenado(avance, acel) : 1.15
+    const t = ((Lc * 1000 * Math.max(1, pasadas)) / avance) * frenado * factorTiempo(e)
+    b2.filas.push({ etiqueta: "Tiempo de corte", valor: minutos(t), nota: acel && acel > 0 ? `incluye ${fmt((frenado - 1) * 100)}% por frenar en esquinas (con ${fmt(acel)} mm/s²)` : "incluye 15% por aceleraciones" })
     R.datos.tiempo_min = r(t, 2)
   }
 

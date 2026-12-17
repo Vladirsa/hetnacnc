@@ -4,7 +4,7 @@
 // máximo), pasadas cuando el espesor rebasa lo que corta el tubo, corriente
 // máxima del tubo, y grabado por intervalo de línea (LPI/DPI) para el tiempo.
 
-import { type Calculadora, type Campo, type Entrada, type Preset, type Resultado, bloque, clamp, fmt, interp, minutos, nuevo, num, opciones, r, txt } from "./comun"
+import { type Calculadora, type Campo, type Entrada, type Preset, type Resultado, bloque, clamp, factorTiempo, factorVelocidad, fmt, interp, minutos, nuevo, num, opciones, r, txt } from "./comun"
 
 export type TuboCO2 = { nombre: string; w: number; real: number; ma?: number; rf?: boolean; nota?: string }
 export const TUBOS: Record<string, TuboCO2> = {
@@ -139,6 +139,7 @@ export const calcCO2 = (e: Entrada): Resultado => {
       R.avisos.push(`${fmt(esp, 1)} mm pasa de lo que un tubo de ${T.w} W con lente ${Lz.nombre.split(":")[0]} corta de una pasada en ${M.nombre} (≈ ${fmt(espMax, 1)} mm). Te propongo ${pasadas} pasadas bajando el foco ${fmt(esp / pasadas, 1)} mm cada una; espera canto más quemado.`)
       R.confianza -= 20
     }
+    v = v * factorVelocidad(e)
     const vMin = T.rf ? 1 : 2
     if (v < vMin) {
       R.avisos.push(`La velocidad sale muy baja (${fmt(v, 1)} mm/s): el material se va a quemar o a derretir antes de atravesar. Es trabajo para un tubo más grande o para router.`)
@@ -159,7 +160,7 @@ export const calcCO2 = (e: Entrada): Resultado => {
     R.datos.energia_j_mm = r(eLinea, 1)
     const L = num(e.longitud_corte)
     if (L && L > 0) {
-      const t = ((L * 1000) / v / 60) * 1.2 * pasadas
+      const t = ((L * 1000) / v / 60) * 1.2 * pasadas * factorTiempo(e)
       b.filas.push({ etiqueta: "Tiempo de corte", valor: minutos(t), nota: "incluye 20% por movimientos y perforaciones" })
       R.datos.tiempo_min = r(t, 2)
     }
@@ -177,8 +178,8 @@ export const calcCO2 = (e: Entrada): Resultado => {
     const pmax = clamp(g[3] * f, 8, 100)
     const dpi = num(e.dpi) || 300
     const intervalo = 25.4 / dpi
-    const v = (g[0] + g[1]) / 2
-    b.filas.push({ etiqueta: "Velocidad", valor: `${g[0]}–${g[1]} mm/s`, nota: "empieza por el medio", destacado: true })
+    const v = ((g[0] + g[1]) / 2) * factorVelocidad(e)
+    b.filas.push({ etiqueta: "Velocidad", valor: `${factorVelocidad(e) === 1 ? `${g[0]}–${g[1]}` : `${fmt(g[0] * factorVelocidad(e), 1)}–${fmt(g[1] * factorVelocidad(e), 1)}`} mm/s`, nota: "empieza por el medio", destacado: true })
     b.filas.push({ etiqueta: "Potencia", valor: `${fmt(pmin)}–${fmt(pmax)} %`, destacado: true })
     b.filas.push({ etiqueta: "Intervalo de línea", valor: `${fmt(intervalo, 3)} mm`, nota: `${dpi} líneas por pulgada` })
     // densidad de energía = potencia ÷ (velocidad × intervalo): lo que decide qué tan oscuro y hondo graba
@@ -191,7 +192,7 @@ export const calcCO2 = (e: Entrada): Resultado => {
     b.filas.push({ etiqueta: "Aire", valor: "bajo" })
     const A = num(e.area_cm2)
     if (A && A > 0) {
-      const t = (((A * 100) / intervalo / v) * 1.3) / 60
+      const t = ((((A * 100) / intervalo / v) * 1.3) / 60) * factorTiempo(e)
       b.filas.push({ etiqueta: "Tiempo de grabado", valor: minutos(t), nota: "raster bidireccional, incluye sobrerecorrido" })
       R.datos.tiempo_min = r(t, 2)
     }
@@ -204,12 +205,12 @@ export const calcCO2 = (e: Entrada): Resultado => {
       return R
     }
     const f = Math.pow(80 / Wreal, 0.7)
-    b.filas.push({ etiqueta: "Velocidad", valor: `${fmt(m[0])} mm/s`, destacado: true })
+    b.filas.push({ etiqueta: "Velocidad", valor: `${fmt(m[0] * factorVelocidad(e), factorVelocidad(e) === 1 ? 0 : 1)} mm/s`, destacado: true })
     b.filas.push({ etiqueta: "Potencia", valor: `${fmt(clamp(m[1] * f, 3, 60))} %`, nota: "sube de 2 en 2 hasta que marque sin atravesar", destacado: true })
     b.filas.push({ etiqueta: "Foco", valor: "en la superficie" })
     const L = num(e.longitud_corte)
     if (L && L > 0) {
-      const t = ((L * 1000) / m[0] / 60) * 1.3
+      const t = ((L * 1000) / (m[0] * factorVelocidad(e)) / 60) * 1.3 * factorTiempo(e)
       b.filas.push({ etiqueta: "Tiempo", valor: minutos(t) })
       R.datos.tiempo_min = r(t, 2)
     }

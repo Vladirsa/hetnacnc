@@ -4,7 +4,7 @@
 // volumen efectivo (paredes + relleno). Resina: exposición por tipo de pantalla
 // y tiempo por capas.
 
-import { type Calculadora, type Campo, type Entrada, type Preset, type Resultado, bloque, clamp, fmt, minutos, nuevo, num, opciones, pesos, r, txt } from "./comun"
+import { type Calculadora, type Campo, type Entrada, type Preset, type Resultado, bloque, clamp, factorTiempo, fmt, minutos, nuevo, num, opciones, pesos, r, txt } from "./comun"
 
 export const IMPRESORAS: Record<string, { nombre: string; vel: number; flujo: number; acel: number; cerrada: boolean; nota: string }> = {
   basica: { nombre: "Básica (Ender 3, Anet, Creality clásica)", vel: 60, flujo: 10, acel: 500, cerrada: false, nota: "Hotend de PTFE: máximo 240–250 °C; no imprimas nylon ni policarbonato sin cambiarlo a all-metal." },
@@ -79,7 +79,7 @@ export const calc3D = (e: Entrada): Resultado => {
     b.filas.push({ etiqueta: "Transición", valor: "6–8 capas" })
     if (V) {
       gramos = V * M.dens * 1.12
-      if (alto) tMin = ((alto / capa) * (expo + (k8 ? 5 : 6))) / 60
+      if (alto) tMin = (((alto / capa) * (expo + (k8 ? 5 : 6))) / 60) * factorTiempo(e)
     } else R.faltan.push("Volumen de la pieza (cm³)")
     if (!alto) R.faltan.push("Altura de la pieza en la impresora (mm): define el tiempo")
     const b2 = bloque(R, "Tiempo y material")
@@ -123,7 +123,7 @@ export const calc3D = (e: Entrada): Resultado => {
       const efectivo = V * (fracParedes + (1 - fracParedes) * rel)
       gramos = efectivo * M.dens * 1.05
       const flujoReal = capa * ancho * vel * 0.55 // mm³/s con aceleraciones, viajes y perímetros lentos
-      tMin = (efectivo * 1000) / flujoReal / 60 + 4
+      tMin = ((efectivo * 1000) / flujoReal / 60 + 4) * factorTiempo(e)
       const b2 = bloque(R, "Tiempo y material")
       b2.filas.push({ etiqueta: "Material", valor: `${fmt(gramos * cant)} g`, nota: `${fmt(gramos, 1)} g por pieza, ${fmt((gramos / M.dens / 1000 / (Math.PI * 0.875 * 0.875)) * 1000 * 1000 / 1000, 1)} m de filamento 1.75` })
       b2.filas.push({ etiqueta: "Tiempo", valor: minutos(tMin * cant), nota: cant > 1 ? `${minutos(tMin)} por pieza` : "estimado; el laminador da el exacto", destacado: true })
