@@ -9,16 +9,7 @@ import { useEffect, useRef } from "react"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { BotonTema } from "@/components/hetna/estudio/BotonTema"
 
-const PESTANAS = [
-  { href: "/cam/disenar", corto: "Diseñar", nombre: "vectores" },
-  { href: "/cam/muebles", corto: "Muebles", nombre: "3D a tu medida" },
-  { href: "/cam/relieve", corto: "Relieve", nombre: "tallado 3D" },
-  { href: "/cam/accesorios", corto: "Accesorios", nombre: "listos para fabricar" },
-  { href: "/cam/subir", corto: "2D", nombre: "Router y láser" },
-  { href: "/cam/lab", corto: "3D", nombre: "3, 4 y 5 ejes" },
-  { href: "/cam/torno", corto: "Torno", nombre: "eje rotativo" },
-  { href: "/cam/simulador", corto: "Simulador", nombre: "prueba tu G-code" },
-]
+import { PESTANAS } from "./herramientas-cam"
 
 export function BarraCam() {
   const ruta = usePathname() || ""
@@ -40,7 +31,7 @@ export function BarraCam() {
           <span className="text-[#F07A1A]"><T>CAM</T></span>
         </LocalizedClientLink>
 
-        <div className="relative order-last w-full min-w-0 shrink sm:order-none sm:w-auto">
+        <div className="relative order-last w-full min-w-0 shrink sm:order-none sm:w-auto lg:hidden">
         <nav ref={nav} aria-label="Modo del CAM" className="flex min-w-0 flex-wrap justify-center gap-0.5 rounded-[10px] bg-white/[0.06] p-1 sm:flex-nowrap sm:justify-start sm:overflow-x-auto sm:overscroll-x-contain sm:[scrollbar-width:none]">
           {PESTANAS.map((p) => {
             const activa = ruta.endsWith(p.href)
