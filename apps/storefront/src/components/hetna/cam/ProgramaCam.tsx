@@ -26,6 +26,7 @@ const Cargando = () => (
 
 const DisenadorVectorial = dynamic(() => import("./disenador/DisenadorVectorial").then((m) => m.DisenadorVectorial), { loading: Cargando })
 const EstudioMuebles = dynamic(() => import("./muebles/EstudioMuebles").then((m) => m.EstudioMuebles), { loading: Cargando })
+const EstudioAccesorios = dynamic(() => import("./accesorios/EstudioAccesorios").then((m) => m.EstudioAccesorios), { loading: Cargando })
 const EstudioRelieve = dynamic(() => import("./relieve/EstudioRelieve").then((m) => m.EstudioRelieve), { loading: Cargando })
 const EstudioCam2D = dynamic(() => import("./EstudioCam2D").then((m) => m.EstudioCam2D), { loading: Cargando })
 const MarcoLaboratorio = dynamic(() => import("./lab/MarcoLaboratorio").then((m) => m.MarcoLaboratorio), { loading: Cargando })
@@ -109,6 +110,7 @@ export function ProgramaCam({ locale, publishableKey, children }: { locale: stri
       {panel("disenar", <DisenadorVectorial />)}
       {panel("muebles", <EstudioMuebles />)}
       {panel("relieve", <EstudioRelieve />)}
+      {panel("accesorios", <EstudioAccesorios />)}
       {panel("subir", <EstudioCam2D />)}
       {panel("lab", <MarcoLaboratorio locale={locale} publishableKey={publishableKey} pantallaCompleta />)}
       {panel(
