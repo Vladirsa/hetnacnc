@@ -46,3 +46,43 @@ test("relieve: domo de un círculo y grabado restado; STL cerrado", () => {
   assert.equal(stl.byteLength, 84 + n * 50)
   assert.ok(n > 1000)
 })
+
+test("perfiles nuevos: llegan a la altura en el centro y arrancan en cero", () => {
+  for (const perfil of ["punta", "concavo", "suave"] as const) {
+    assert.equal(alturaPerfil({ perfil, altura: 8, angulo: 45 }, 0, 10), 0)
+    assert.ok(Math.abs(alturaPerfil({ perfil, altura: 8, angulo: 45 }, 10, 10) - 8) < 1e-9, perfil)
+  }
+  // a media distancia: la punta va a la mitad, el cóncavo por debajo, el suave justo a la mitad
+  assert.equal(alturaPerfil({ perfil: "punta", altura: 8, angulo: 45 }, 5, 10), 4)
+  assert.ok(alturaPerfil({ perfil: "concavo", altura: 8, angulo: 45 }, 5, 10) < 4)
+  assert.ok(Math.abs(alturaPerfil({ perfil: "suave", altura: 8, angulo: 45 }, 5, 10) - 4) < 1e-9)
+})
+
+const base = { id: "a", nombre: "a", angulo: 45, base: 0 }
+test("tope: aplana lo que pase de esa altura", () => {
+  const m = calcularRelieve([{ ...base, lazos: [cuadro(5, 5, 30)], perfil: "domo", altura: 10, combinar: "sumar", tope: 4 }], { ancho: 40, alto: 40 }, { res: 1 })
+  assert.ok(Math.abs(rango(m).max - 4) < 1e-6)
+})
+
+test("combinar: reemplazar pisa lo de abajo y lo más bajo recorta", () => {
+  const abajo = { ...base, lazos: [cuadro(0, 0, 40)], perfil: "plano" as const, altura: 6, combinar: "sumar" as const }
+  const r = calcularRelieve([abajo, { ...base, id: "b", lazos: [cuadro(10, 10, 20)], perfil: "plano", altura: 2, combinar: "reemplazar" }], { ancho: 40, alto: 40 }, { res: 1 })
+  assert.equal(r.z[20 * 40 + 20], 2)
+  assert.equal(r.z[2 * 40 + 2], 6)
+  const mn = calcularRelieve([abajo, { ...base, id: "b", lazos: [cuadro(10, 10, 20)], perfil: "plano", altura: 9, combinar: "minimo" }], { ancho: 40, alto: 40 }, { res: 1 })
+  assert.equal(mn.z[20 * 40 + 20], 6)
+})
+
+test("inclinación: 45° hacia la derecha sube 1 mm por mm", () => {
+  const m = calcularRelieve([{ ...base, lazos: [cuadro(0, 0, 40)], perfil: "plano", altura: 1, combinar: "sumar", inclinacion: 45, rumbo: 0 }], { ancho: 40, alto: 40 }, { res: 1 })
+  assert.ok(Math.abs(m.z[20 * 40 + 30] - m.z[20 * 40 + 10] - 20) < 1e-4)
+  assert.ok(Math.abs(m.z[5 * 40 + 10] - m.z[30 * 40 + 10]) < 1e-4) // no cambia hacia arriba
+})
+
+test("molde: el negativo queda de cero hacia abajo", () => {
+  const m = calcularRelieve([{ ...base, lazos: [cuadro(10, 10, 20)], perfil: "plano", altura: 5, combinar: "sumar" }], { ancho: 40, alto: 40 }, { res: 1, molde: true })
+  const r = rango(m)
+  assert.equal(r.max, 0)
+  assert.equal(r.min, -5)
+  assert.equal(m.z[20 * 40 + 20], 0) // donde estaba la pieza es la cara de arriba del molde
+})
