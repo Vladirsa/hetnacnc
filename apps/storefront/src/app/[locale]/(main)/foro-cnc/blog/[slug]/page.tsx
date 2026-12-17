@@ -18,6 +18,7 @@ import { secciones } from "@/lib/foro/consultas"
 import { leerVideo } from "@/lib/foro/contenido"
 import { ctasPara, talleresDeSeccion } from "@/lib/foro/cta"
 import { SITIO } from "@/lib/foro/tipos"
+import { DESCRIPCIONES_SEO_BLOG, TITULOS_SEO_BLOG } from "@/lib/seo/titulos-foro"
 
 export const revalidate = 300
 
@@ -29,13 +30,15 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
   if (!r) return { title: { absolute: "Artículo no encontrado | Foro CNC México" }, robots: { index: false } }
   const a = r.articulo
   const url = `${SITIO}/mx${urlArticulo(a.slug)}`
+  const titulo = TITULOS_SEO_BLOG[slug]
+  const descripcion = DESCRIPCIONES_SEO_BLOG[slug] || a.seo_description || a.excerpt
   return {
-    title: { absolute: `${a.seo_title || a.title} | Blog Foro CNC` },
-    description: a.seo_description || a.excerpt,
+    title: { absolute: titulo || `${a.seo_title || a.title} | Blog Foro CNC` },
+    description: descripcion,
     alternates: { canonical: url },
     openGraph: {
-      title: a.seo_title || a.title,
-      description: a.seo_description || a.excerpt,
+      title: titulo || a.seo_title || a.title,
+      description: descripcion,
       url,
       type: "article",
       siteName: "HETNA CNC",

@@ -67,6 +67,25 @@ export const EN_R5_C: Record<string, string> = {
   "Cuando compras en hetnacnc.com, el pago lo recibe HETNA CNC y lo guarda hasta que confirmas que te llegó bien. Los talleres aliados fabrican, envían y resuelven las devoluciones; HETNA intermedia, revisa la evidencia y, si no se ponen de acuerdo, decide. La factura (CFDI) no la emite HETNA: la emite el taller que te vende o fabrica.":
     "When you buy on hetnacnc.com, HETNA CNC receives the payment and holds it until you confirm it arrived fine. Partner workshops make, ship and handle returns; HETNA mediates, reviews the evidence and decides if they can't agree. HETNA does not issue the invoice (CFDI): the shop that sells or makes your item does.",
   "Mis pedidos": "My orders",
+  // SEO y conversión (17 dic 2026)
+  "¿Es tu empresa? Reclámala gratis": "Is this your business? Claim it for free",
+  "Estás reclamando el perfil de": "You're claiming the profile of",
+  ". Ya llenamos lo que sabemos; revisa, elige qué fabricas y crea tu contraseña. Cuando se aprueba tu cuenta tienes 14 días del plan Pro gratis.":
+    ". We've filled in what we know; check it, choose what you make and create your password. Once your account is approved you get 14 days of the Pro plan for free.",
+  "¿No tienes router CNC? Te lo cortamos": "No CNC router? We'll cut it for you",
+  "Pide que un taller te lo corte": "Have a workshop cut it",
+  "Sube el plano y recibe propuestas con precio y envío.": "Upload the plan and get quotes with price and shipping.",
+  "Cotizar corte en router CNC": "Get a CNC router cutting quote",
+  "Responde unas preguntas y recibe propuestas de talleres.": "Answer a few questions and get quotes from workshops.",
+  "Más diseños listos para cortar": "More ready-to-cut designs",
+  "DXF y STL que descargas al momento.": "DXF and STL files you download right away.",
+  "Del simulador a tu máquina": "From the simulator to your machine",
+  "Fresas, herramientas y material": "Bits, tools and material",
+  "Lo que usas en tu máquina, en la tienda de HETNA.": "What you use on your machine, in the HETNA store.",
+  "Routers, láser y plasma para tu taller.": "Routers, lasers and plasma for your workshop.",
+  "¿Sin máquina? Un taller te lo fabrica": "No machine? A workshop makes it for you",
+  "Publica tu pieza gratis y compara propuestas.": "Post your part for free and compare quotes.",
+  "Talleres CNC por estado": "CNC workshops by state",
 }
 
 const PCT = String.raw`([\d.]+)% tus primeros (\d+) meses, después ([\d.]+)% por venta`

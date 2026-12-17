@@ -6,6 +6,7 @@ import Image from "@/lib/imagenes/Imagen"
 import { VistaColumnaTorno, VistaContornoMdf, VistaPlacaAluminio } from "@/components/hetna/cam/VistasConceptuales"
 import { ServicioIcono } from "@/components/hetna/ServicioIcono"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
+import { CtaHerramienta } from "@/components/hetna/CtaHerramienta"
 
 // Página del Laboratorio CAM: qué es, para quién, qué se puede hacer hoy y cómo
 // se usa. Las herramientas viven en /cam/lab (3, 4 y 5 ejes), /cam/subir
@@ -436,6 +437,10 @@ export default function LaboratorioCam() {
           ))}
         </div>
       </section>
+
+      <div className="mx-auto max-w-[1280px] px-4 lg:px-16">
+        <CtaHerramienta tipo="cnc" />
+      </div>
 
       {/* Cierre */}
       <section className="mx-auto max-w-[1280px] px-4 pb-16 pt-14 lg:px-16">

@@ -9,6 +9,7 @@ import { notFound } from "next/navigation"
 import { GuiaCnc, talleresDeGuia } from "@/components/hetna/guias/GuiaCnc"
 import { ciudadPorSlug, enCiudad, guiaPorSlug, h1EnCiudad } from "@/lib/seo/guias"
 import { MIN_DIRECTORIO, directorioDeGuia } from "@/lib/seo/directorio-guia"
+import { tituloQueCabe } from "@/lib/seo/estados"
 
 type Props = { params: Promise<{ locale: string; guia: string; ciudad: string }> }
 
@@ -28,7 +29,10 @@ async function generateMetadataEs({ params }: Props): Promise<Metadata> {
   const cuantas = locales.length + directorio.length
   const url = `https://hetnacnc.com/mx/cnc/${g.slug}/${c.slug}`
   return {
-    title: h1EnCiudad(g, c),
+    // 17 dic 2026: «Corte láser de MDF en Tlaxcala y Apizaco» salía en 7.º lugar con
+    // 63 impresiones y 1 clic. El título ahora dice cuántos talleres hay, que es lo
+    // que el que busca quiere saber antes de entrar.
+    title: tituloQueCabe([...(indexable && cuantas > 1 ? [`${h1EnCiudad(g, c)}: ${cuantas} talleres`] : []), h1EnCiudad(g, c)]),
     description: `${h1EnCiudad(g, c)}: ${indexable ? `${cuantas} talleres y empresas en ${c.estado}` : "talleres con envío"}, espesores, cómo preparar tu archivo y cómo pedir precio a los talleres.`,
     alternates: { canonical: url },
     robots: indexable ? { index: true, follow: true } : { index: false, follow: true },

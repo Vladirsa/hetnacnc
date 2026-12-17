@@ -20,6 +20,7 @@ import { listarTalleres } from "@/lib/hetna/talleres"
 import { redPorEstado } from "@/lib/foro/red"
 import { oportunidadesParaMapa } from "@/lib/licitaciones-gobierno/oportunidades"
 import { ServicioNacional } from "@/components/hetna/seo/ServicioNacional"
+import { estadosParaEnlaces } from "@/lib/seo/estados"
 
 // SEO 5 dic 2026: «taller cnc» (posición 43.8) y «taller de maquinado cnc» (51.6).
 // Título y encabezado con esas palabras exactas y un bloque de texto con
@@ -68,6 +69,7 @@ export default async function TalleresPage({
     contarPorPais(),
     oportunidadesParaMapa().catch(() => undefined),
   ])
+  const porEstado = await estadosParaEnlaces().catch(() => [])
 
   return (
     <main className="mx-auto w-full max-w-[1280px] px-4 py-8 lg:px-8">
@@ -148,6 +150,24 @@ export default async function TalleresPage({
         intro="HETNA junta talleres CNC de todo el país: corte láser, router, plasma, impresión 3D y talleres de maquinado CNC con torno y fresadora. Publicas tu trabajo una vez, recibes propuestas con precio y tiempo de entrega, y eliges el taller que más te conviene."
         preguntas={PREGUNTAS_TALLER}
       />
+
+      {/* 17 dic 2026: «taller cnc» sigue en 36.º lugar y las páginas por estado no
+          tenían liga desde aquí (la pregunta frecuente decía «busca tu estado»). */}
+      {porEstado.length > 0 && (
+        <nav aria-label="Talleres CNC por estado" className="mt-10 rounded-2xl border border-[#E7E4DC] bg-white p-5 sm:p-6">
+          <h2 className="text-xl font-extrabold text-[#142033]"><TS>Talleres CNC por estado</TS></h2>
+          <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3 lg:grid-cols-4">
+            {porEstado.map((x) => (
+              <li key={x.ruta}>
+                <LocalizedClientLink href={x.ruta} className="inline-flex min-h-[40px] items-center text-[15px] text-[#142033] hover:text-[#C2560A]">
+                  <TS>{`Talleres CNC en ${x.nombre}`}</TS>
+                  <span className="ml-1.5 text-[13px] text-[#6B675C]">({x.total})</span>
+                </LocalizedClientLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
 
       {/* Para dueños de taller: cómo funciona, beneficios, perfiles,
           preguntas y registro, aquí mismo (la versión completa vive en
