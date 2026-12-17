@@ -52,9 +52,6 @@ const MODO_LLAVERO: Record<string, ModoLlaveroPlaca> = { llaveros: "llavero", "e
 const GeneradorModelos3D = dynamic(() => import("@/components/hetna/generador/GeneradorModelos3D").then((m) => m.GeneradorModelos3D))
 const GeneradorPartir3D = dynamic(() => import("@/components/hetna/generador/GeneradorPartir3D").then((m) => m.GeneradorPartir3D))
 const GeneradorMoldes = dynamic(() => import("@/components/hetna/generador/GeneradorMoldes").then((m) => m.GeneradorMoldes))
-const GeneradorMuebles = dynamic(() => import("@/components/hetna/generador/GeneradorMuebles").then((m) => m.GeneradorMuebles))
-// desde imagen, ensamble sin tornillos y despiece de gabinetes: Muebles
-const MODO_MUEBLES: Record<string, "imagen" | "cocina"> = { "muebles-desde-imagen": "imagen", "muebles-ensamble": "imagen", "despiece-muebles": "cocina" }
 // Patrones de corte (desde imagen, celosía, Voronoi, radial, bisagra): una sola herramienta con modos
 const GeneradorPatronesCorte = dynamic(() => import("@/components/hetna/generador/GeneradorPatronesCorte").then((m) => m.GeneradorPatronesCorte))
 const MODO_PATRON: Record<string, "imagen" | "celosia" | "voronoi" | "radial" | "bisagra"> = { "celosia-desde-imagen": "imagen", celosias: "celosia", "patron-voronoi": "voronoi", "patrones-radiales": "radial", "bisagra-viva": "bisagra" }
@@ -76,7 +73,7 @@ const GENERADORES: Record<string, React.ComponentType> = {
   "navidad-3d": GeneradorNavidad3D,
 }
 
-export const HAY_HERRAMIENTA = new Set([...Object.keys(GENERADORES), ...Object.keys(MODO_NAVIDAD), ...Object.keys(MODO_FIESTAS), ...Object.keys(MODO_PATRON), ...Object.keys(MODO_LETRERO), ...Object.keys(MODO_IMAGEN), ...Object.keys(MODO_ARCHIVOS), ...Object.keys(MODO_DECORACION), ...Object.keys(MODO_JUEGOS), ...Object.keys(MODO_MUEBLES), ...Object.keys(MODO_LLAVERO)])
+export const HAY_HERRAMIENTA = new Set([...Object.keys(GENERADORES), ...Object.keys(MODO_NAVIDAD), ...Object.keys(MODO_FIESTAS), ...Object.keys(MODO_PATRON), ...Object.keys(MODO_LETRERO), ...Object.keys(MODO_IMAGEN), ...Object.keys(MODO_ARCHIVOS), ...Object.keys(MODO_DECORACION), ...Object.keys(MODO_JUEGOS), ...Object.keys(MODO_LLAVERO)])
 
 export function Herramienta({ slug }: { slug: string }) {
   if (MODO_PATRON[slug]) return <GeneradorPatronesCorte modoInicial={MODO_PATRON[slug]} />
@@ -87,7 +84,6 @@ export function Herramienta({ slug }: { slug: string }) {
   if (MODO_NAVIDAD[slug]) return <GeneradorNavidad modoInicial={MODO_NAVIDAD[slug]} />
   if (MODO_DECORACION[slug]) return <GeneradorDecoracion modoInicial={MODO_DECORACION[slug]} />
   if (MODO_JUEGOS[slug]) return <GeneradorJuegos modoInicial={MODO_JUEGOS[slug]} />
-  if (MODO_MUEBLES[slug]) return <GeneradorMuebles modoInicial={MODO_MUEBLES[slug]} />
   if (MODO_LLAVERO[slug]) return <GeneradorLlaverosPlacas modoInicial={MODO_LLAVERO[slug]} />
   const G = GENERADORES[slug]
   return G ? <G /> : null

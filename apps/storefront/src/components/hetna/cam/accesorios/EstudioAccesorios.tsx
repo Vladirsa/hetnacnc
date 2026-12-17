@@ -9,7 +9,8 @@
 // Cada accesorio dice, antes de diseñarlo, qué archivo le sirve a cada máquina
 // (router, láser y plasma) para que nadie baje algo que su máquina no puede cortar.
 import dynamic from "next/dynamic"
-import { useState } from "react"
+import { useSearchParams } from "next/navigation"
+import { useEffect, useState } from "react"
 
 import { T } from "@/components/hetna/i18n/Idioma"
 import { SelectorModos, type Modo } from "@/components/hetna/generador/SelectorModos"
@@ -88,8 +89,13 @@ function ListoPara({ modo }: { modo: ModoAccesorio }) {
   )
 }
 
-export function EstudioAccesorios({ modoInicial = "molduras" }: { modoInicial?: ModoAccesorio }) {
-  const [modo, setModo] = useState<ModoAccesorio>(modoInicial)
+export function EstudioAccesorios() {
+  // ?modo=costillas abre las costillas; como el programa del CAM deja la herramienta abierta, también se escucha al cambiar
+  const modoLiga = useSearchParams()?.get("modo")
+  const [modo, setModo] = useState<ModoAccesorio>(modoLiga === "costillas" ? "costillas" : "molduras")
+  useEffect(() => {
+    if (modoLiga === "costillas" || modoLiga === "molduras") setModo(modoLiga)
+  }, [modoLiga])
   const cabecera = (
     <div className="flex flex-col gap-3">
       <SelectorModos titulo="Accesorios" modos={MODOS} modo={modo} cambiar={setModo} ruta={(m) => `/cam/accesorios?modo=${m.slug}`} />

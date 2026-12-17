@@ -136,38 +136,6 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
       "Convierte gratis un logotipo, dibujo o foto en vector: contornos cerrados en DXF o SVG listos para corte láser, router CNC o plasma. Tu imagen no se sube a ningún servidor.",
   },
   {
-    slug: "muebles-desde-imagen",
-    nombre: "Mueble desde una imagen",
-    texto: "Sube la foto o el plano de un mueble y sale listo para maquilar, visto armado en 3D.",
-    icono: "mueble",
-    acceso: "creditos",
-    titulo: "Diseñar muebles desde una foto para CNC",
-    descripcion:
-      "Sube la foto, boceto o plano de un mueble de tablero: la IA lo convierte en piezas con espigas y mortajas a las medidas y el grosor que elijas, lo ves armado en 3D y descargas DXF, SVG o PDF listos para router CNC o láser.",
-    meta: "Sube la foto o el plano de un mueble y la IA lo convierte en piezas con caja y espiga a tu medida, listas para cortar en router CNC.",
-  },
-  {
-    slug: "muebles-ensamble",
-    nombre: "Muebles de ensamble sin tornillos",
-    texto: "Exhibidores, libreros y muebles de caja y espiga del catálogo, a tu medida y vistos armados en 3D.",
-    icono: "mueble",
-    acceso: "gratis",
-    titulo: "Muebles de ensamble sin tornillos para CNC",
-    descripcion:
-      "Elige un exhibidor, librero, mesa o banco de caja y espiga del catálogo, o sube la foto de tu mueble: cambia medidas, grosor, número de espigas y tipo de alivio (cabeza de fémur o en T), míralo armado en 3D y descarga las piezas listas para el router.",
-    meta: "Exhibidores, libreros, mesas y bancos de caja y espiga, sin tornillos: cambia medidas y grosor y descarga las piezas para router CNC.",
-  },
-  {
-    slug: "despiece-muebles",
-    nombre: "Cocina y muebles de melamina a la medida",
-    texto: "Gabinetes de cocina, libreros, roperos, cómodas y burós: elige el modelo, cambia sus medidas y sale el despiece.",
-    icono: "mueble",
-    acceso: "gratis",
-    titulo: "Planos de muebles de melamina con despiece",
-    descripcion:
-      "Gabinetes de cocina, alacenas, libreros, roperos, cómodas, burós, zapateras y muebles de TV a tu medida: cambia ancho, alto y fondo o arma la cocina completa. Melamina o MDF, minifix o confirmat, bisagras, correderas, lista de corte con canto, acomodo en hojas y DXF. Y si quieres, lo manda a cortar un taller HETNA."
-  },
-  {
     slug: "plantillas-empaque",
     nombre: "Plantillas de empaque",
     texto: "35 modelos: cajas con tapa, pizza, pastel, bolsas con asas, sobres, tubos y más.",
@@ -693,7 +661,6 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
       { slug: "vectorizador", corto: "Imagen" }, // vectorizador + foto a grabado + litofanía
       { slug: "letreros", corto: "Letreros y placas" }, // letreros + esténcil + código QR
       { slug: "rompecabezas", corto: "Juegos y mecanismos" }, // rompecabezas + engranes
-      { slug: "despiece-muebles", corto: "Muebles" },
       { slug: "plantillas-empaque", corto: "Empaques" },
       { slug: "convertidor", corto: "Archivos" }, // convertidor + anidado + rebanado + SVG a STL
       { slug: "celosias", corto: "Patrones" }, // celosías + patrones radiales + bisagra viva
@@ -743,8 +710,6 @@ export const PESTANA_DE_MODO: Record<string, string> = {
   "reloj-palabras": "relojes",
   "mapa-topografico": "relojes",
   // Muebles
-  "muebles-ensamble": "despiece-muebles",
-  "muebles-desde-imagen": "despiece-muebles",
   // Juegos y mecanismos
   engranes: "rompecabezas",
   // Llaveros y placas (3D)
@@ -766,7 +731,7 @@ export const estudioDe = (slug: string): Estudio =>
 export type Modulo = { id: string; nombre: string; pestanas: string[] }
 
 export const MODULOS_2D: Modulo[] = [
-  { id: "productos", nombre: "Productos", pestanas: ["caja-con-juntas", "plantillas-empaque", "despiece-muebles", "relojes"] },
+  { id: "productos", nombre: "Productos", pestanas: ["caja-con-juntas", "plantillas-empaque", "relojes"] },
   { id: "letreros", nombre: "Letreros y gráficos", pestanas: ["letreros", "vectorizador", "celosias"] },
   { id: "temporada", nombre: "Temporada y regalos", pestanas: ["adornos-apellido", "letreros-fiesta", "rompecabezas"] },
   { id: "archivos", nombre: "Archivos y producción", pestanas: ["convertidor"] },

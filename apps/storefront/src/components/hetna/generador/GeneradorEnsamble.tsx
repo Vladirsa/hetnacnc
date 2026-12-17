@@ -179,7 +179,7 @@ export function GeneradorEnsamble({ cabecera }: { cabecera?: React.ReactNode }) 
             <T>{lectura.texto}</T><T>{" "}</T>
             {lectura.login && <Link href={`/${locale}/login`} className="underline"><T>Iniciar sesión</T></Link>}
             {lectura.creditos && <Link href={`/${locale}/user/creditos`} className="underline"><T>Comprar créditos</T></Link>}
-            {lectura.otroMueble && <Link href={`/${locale}/disenar/muebles-desde-imagen`} className="underline"><T>Abrir Desde una imagen</T></Link>}
+            {lectura.otroMueble && <Link href={`/${locale}/cam/muebles?modo=foto`} className="underline"><T>Abrir Desde una imagen</T></Link>}
           </p>
         )}
         <span className="text-[11.5px] text-[#5B6880]"><T>Si la lectura falla o la imagen no es un exhibidor, no se cobra. Después puedes ajustar cualquier medida.</T></span>

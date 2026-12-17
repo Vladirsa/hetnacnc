@@ -146,7 +146,7 @@ export default async function CreditosPage({
               <li className="flex gap-2">
                 <span className="font-bold text-[#C2560A]">·</span>
                 <span>
-                  <LocalizedClientLink href="/disenar/muebles-ensamble" className="font-semibold text-[#B34D07] underline">
+                  <LocalizedClientLink href="/cam/muebles?modo=foto" className="font-semibold text-[#B34D07] underline">
                     <TS>Muebles</TS>
                   </LocalizedClientLink><TS>{" "}</TS>
                   y<TS>{" "}</TS>

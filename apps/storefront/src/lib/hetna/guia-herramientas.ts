@@ -28,7 +28,7 @@ export type GuiaHerramienta = {
 
 const CAJA = "/disenar/caja-con-juntas"
 const EMPAQUE = "/disenar/plantillas-empaque"
-const MUEBLES = "/disenar/despiece-muebles"
+const MUEBLES = "/cam/muebles"
 
 export const GUIAS: Record<string, GuiaHerramienta> = {
   "caja-con-juntas": {

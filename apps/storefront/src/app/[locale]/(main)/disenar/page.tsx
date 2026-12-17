@@ -207,7 +207,7 @@ export default function DisenarInicio() {
               e="2d"
               titulo="Vectores listos para cortar"
               texto="Cajas, empaques, letreros y vectorizado para láser, router y plasma. DXF, SVG o PDF en segundos."
-              puntos={[["Cajas con juntas", "caja-con-juntas"], ["Vectorizador", "vectorizador"], ["Letreros", "letreros"], ["Muebles", "despiece-muebles"], ["Empaques", "plantillas-empaque"], ["Anidado", "anidado-piezas"]]}
+              puntos={[["Cajas con juntas", "caja-con-juntas"], ["Vectorizador", "vectorizador"], ["Letreros", "letreros"], ["Empaques", "plantillas-empaque"], ["Anidado", "anidado-piezas"]]}
               acento="#0EA5E9"
               principal="caja-con-juntas"
             />

@@ -1,8 +1,9 @@
 // Las herramientas del programa único del CAM, en el orden en que se usan: diseñar → fabricar → probar.
 export const PESTANAS = [
   { href: "/cam/disenar", corto: "Diseñar", nombre: "vectores", icono: "✏️", grupo: "Diseñar" },
-  { href: "/cam/muebles", corto: "Muebles", nombre: "3D a tu medida", icono: "🪑", grupo: "Diseñar" },
+  { href: "/cam/muebles", corto: "Muebles", nombre: "cocinas y muebles 3D", icono: "🪑", grupo: "Diseñar" },
   { href: "/cam/relieve", corto: "Relieve", nombre: "tallado 3D", icono: "⛰️", grupo: "Diseñar" },
+  { href: "/cam/accesorios", corto: "Accesorios", nombre: "listos para fabricar", icono: "🧩", grupo: "Diseñar" },
   { href: "/cam/subir", corto: "2D", nombre: "Router y láser", icono: "▭", grupo: "Fabricar" },
   { href: "/cam/lab", corto: "3D", nombre: "3, 4 y 5 ejes", icono: "🧊", grupo: "Fabricar" },
   { href: "/cam/torno", corto: "Torno", nombre: "eje rotativo", icono: "🔩", grupo: "Fabricar" },
