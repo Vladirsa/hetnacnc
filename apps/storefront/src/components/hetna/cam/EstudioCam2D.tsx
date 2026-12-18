@@ -25,6 +25,8 @@ import { Aviso, Boton, CampoNum, Datos, Interruptor, Opciones, Seccion, numero }
 import type { DatosCam, FresaCam, MaquinaCam } from "@/lib/data/cam-maquinas"
 import { CandadoCam, type NegadoCam, textoCupo, textoCupoPlasma, useCupoCam } from "@/components/hetna/cam/CandadoCam"
 import { FichaFresa } from "@/components/hetna/cam/FichaFresa"
+import { FichaMaquina } from "@/components/hetna/cam/FichaMaquina"
+import { resumenMaquina } from "@/lib/cam/maquinas-ejes"
 import { ProbadoCam } from "@/components/hetna/cam/ProbadoCam"
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
 import { acomodarPiezas } from "@/lib/cam/acomodar"
@@ -380,6 +382,11 @@ export function EstudioCam2D() {
   const maquinas = useMemo(() => [...mias.maquinas, ...MAQUINAS_BASE], [mias])
   const fresas = useMemo(() => [...mias.fresas, ...FRESAS_BASE], [mias])
   const maquina = maquinas.find((m) => m.id === maquinaId) || MAQUINAS_BASE[0]
+  // una máquina con cambiador automático en su ficha lo trae prendido
+  useEffect(() => {
+    if (maquina.tipo === "router") setAtc(!!maquina.atc)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [maquina.id])
   const laser = maquina.tipo === "laser"
   const plasma = maquina.tipo === "plasma"
   const materiales = plasma ? MATERIALES_PLASMA : MATERIALES
@@ -560,7 +567,12 @@ export function EstudioCam2D() {
     // con varias copias siempre se manda el dibujo ya acomodado, no el archivo original
     const cuerpo = esSVG || origen || variasCopias ? new Blob([dibujoDXF(dibujo)], { type: "application/dxf" }) : archivo
     const config = {
-      maquina: { tipo: maquina.tipo, post: maquina.post, smax: maquina.smax, atc: maquina.tipo === "router" && atc, seguridad: plasma ? 20 : 5 },
+      maquina: {
+        tipo: maquina.tipo, post: maquina.post, smax: maquina.smax, atc: maquina.tipo === "router" && atc, seguridad: plasma ? 20 : 5,
+        // ficha de la máquina: el motor avisa si la pieza no cabe o si pide más de lo que da
+        ejes: maquina.ejes || 3, mesa_x: maquina.mesaX || 0, mesa_y: maquina.mesaY || 0, mesa_z: maquina.mesaZ || 0,
+        rpm_max: maquina.rpmMax || 0, avance_max: maquina.avanceMax || 0,
+      },
       rampa_entrada: maquina.tipo === "router" && rampa ? -1 : 0,
       operaciones: ops.map((o) => ({
         tipo: o.tipo,
@@ -1581,10 +1593,14 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
   )
 }
 
-function Fila({ texto, quitar }: { texto: string; quitar: () => void }) {
+function Fila({ texto, quitar, editar }: { texto: string; quitar: () => void; editar?: () => void }) {
   return (
     <li className="flex list-none items-center justify-between gap-2 rounded-[6px] bg-[#1C2431] px-2 py-1 text-[12.5px]">
-      <span className="min-w-0 truncate"><T>{texto}</T></span>
+      {editar ? (
+        <button type="button" onClick={editar} className="min-w-0 flex-1 truncate text-left hover:text-[#F28A3C]" title="Editar"><T>{texto}</T></button>
+      ) : (
+        <span className="min-w-0 truncate"><T>{texto}</T></span>
+      )}
       <button type="button" onClick={quitar} className="text-[#F6B8AE] hover:text-white" aria-label="Quitar">
         ✕
       </button>
@@ -1595,8 +1611,8 @@ function Fila({ texto, quitar }: { texto: string; quitar: () => void }) {
 // Editor de "Mis máquinas y fresas" (fase C)
 function EditorMias({ datos, guardar, sesion, aviso }: { datos: DatosCam; guardar: (d: DatosCam) => void; sesion: boolean; aviso: string }) {
   const tr = useT()
-  const [m, setM] = useState<MaquinaCam>({ id: "", nombre: "", tipo: "router", post: "mach3", tarifa: 300, smax: 1000 })
-  const [tarifa, setTarifa] = useState("300")
+  // null = cerrada, "" = alta nueva, id = edición de esa máquina
+  const [fichaMaq, setFichaMaq] = useState<string | null>(null)
   // null = cerrada, "" = alta nueva, id = edición de esa fresa
   const [ficha, setFicha] = useState<string | null>(null)
   return (
@@ -1606,41 +1622,26 @@ function EditorMias({ datos, guardar, sesion, aviso }: { datos: DatosCam; guarda
       {datos.maquinas.length > 0 && (
         <ul className="m-0 flex flex-col gap-1 p-0">
           {datos.maquinas.map((x) => (
-            <Fila key={x.id} texto={`${x.nombre} · ${x.tipo === "laser" ? "láser" : x.tipo === "plasma" ? "plasma" : "router"} · $${x.tarifa}/h`} quitar={() => guardar({ ...datos, maquinas: datos.maquinas.filter((y) => y.id !== x.id) })} />
+            <Fila key={x.id} texto={resumenMaquina(x)} editar={() => setFichaMaq(x.id)} quitar={() => guardar({ ...datos, maquinas: datos.maquinas.filter((y) => y.id !== x.id) })} />
           ))}
         </ul>
       )}
-      <input value={m.nombre} onChange={(e) => setM({ ...m, nombre: e.target.value })} placeholder="Nombre (ej. Router 1530)" maxLength={40} className="rounded-[8px] bg-[#1C2431] px-2.5 py-2 text-[13px] text-white outline-none placeholder:text-[#5B6880]" />
-      <div className="grid grid-cols-2 gap-2">
-        <Select
-          valor={m.tipo}
-          cambiar={(v) => {
-            const tipo = v as MaquinaCam["tipo"]
-            setM({ ...m, tipo, post: tipo === "laser" ? "laser_grbl" : postValido(tipo, m.post) ? m.post : "mach3" })
+      {fichaMaq === null ? (
+        <Boton onClick={() => setFichaMaq("")}><T>Dar de alta una máquina</T></Boton>
+      ) : (
+        <FichaMaquina
+          key={fichaMaq || "nueva"}
+          inicial={datos.maquinas.find((x) => x.id === fichaMaq)}
+          posts={POSTS}
+          postValido={postValido}
+          cancelar={() => setFichaMaq(null)}
+          guardar={(f) => {
+            const maquinas = f.id ? datos.maquinas.map((x) => (x.id === f.id ? f : x)) : [...datos.maquinas, { ...f, id: nuevoId() }]
+            guardar({ ...datos, maquinas })
+            setFichaMaq(null)
           }}
-        >
-          <option value="router">{tr("Router")}</option>
-          <option value="laser">{tr("Láser")}</option>
-          <option value="plasma">{tr("Plasma")}</option>
-        </Select>
-        <Select valor={m.post} cambiar={(v) => setM({ ...m, post: v as MaquinaCam["post"], tipo: v === "laser_grbl" ? "laser" : m.tipo === "laser" ? "router" : m.tipo })}>
-          {POSTS.filter((p) => postValido(m.tipo, p.id) || p.id === "laser_grbl").map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.nombre}
-            </option>
-          ))}
-        </Select>
-        <CampoNum etiqueta="" valor={tarifa} cambiar={setTarifa} sufijo="$/hora" />
-      </div>
-      <Boton
-        onClick={() => {
-          if (!m.nombre.trim()) return
-          guardar({ ...datos, maquinas: [...datos.maquinas, { ...m, tarifa: numero(tarifa) || 0, id: nuevoId() }] })
-          setM({ ...m, nombre: "" })
-        }}
-      >
-        <T>Agregar máquina</T>
-      </Boton>
+        />
+      )}
       <b className="text-[12.5px]"><T>Base de herramientas</T></b>
       {datos.fresas.length > 0 && (
         <ul className="m-0 flex flex-col gap-1 p-0">

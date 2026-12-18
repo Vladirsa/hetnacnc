@@ -15,7 +15,26 @@ export type MaquinaCam = {
   post: "mach3" | "grbl" | "linuxcnc" | "laser_grbl" | "ncstudio" | "richauto" | "syntec" | "fanuc" | "haas" | "centroid" | "siemens" | "mach3_pulg" | "fanuc_pulg" | "haas_pulg" | "centroid_pulg" | "plasma_codigos_m"
   tarifa: number // MXN por hora de máquina
   smax: number // S máximo del láser (GRBL: 1000)
+  // Ficha de la máquina (fase 2A). Todo es opcional: 0 o ausente = sin capturar.
+  clase?: ClaseMaquina
+  ejes?: number // 3 a 6
+  cinematica?: CinematicaId
+  rotativos?: EjeRotativo[] // los ejes que giran: letra, límites y sentido
+  mesaX?: number // recorrido útil en mm
+  mesaY?: number
+  mesaZ?: number
+  rpmMin?: number
+  rpmMax?: number
+  avanceMax?: number // mm/min
+  rapido?: number // mm/min
+  atc?: boolean // cambiador automático de herramientas
+  posicionesAtc?: number
 }
+
+export type ClaseMaquina = "aficionado" | "semi" | "industrial"
+export type CinematicaId = "xyz" | "xyza" | "xyzb" | "xyzc" | "ab_mixed" | "ac_table" | "bc_table" | "bc_head" | "seis"
+/** Un eje que gira. La letra dice alrededor de qué eje gira (A = X, B = Y, C = Z). */
+export type EjeRotativo = { letra: "A" | "B" | "C"; giroLibre: boolean; min: number; max: number; invertido: boolean }
 
 export type FresaCam = {
   id: string
@@ -51,6 +70,9 @@ export type DatosCam = { maquinas: MaquinaCam[]; fresas: FresaCam[] }
 
 const LLAVE = "cam_estudio"
 const POSTS = ["mach3", "grbl", "linuxcnc", "laser_grbl", "ncstudio", "richauto", "syntec", "fanuc", "haas", "centroid", "siemens", "mach3_pulg", "fanuc_pulg", "haas_pulg", "centroid_pulg", "plasma_codigos_m"]
+const CLASES = ["aficionado", "semi", "industrial"]
+const CINEMATICAS = ["xyz", "xyza", "xyzb", "xyzc", "ab_mixed", "ac_table", "bc_table", "bc_head", "seis"]
+const LETRAS = ["A", "B", "C"]
 const TIPOS_FRESA = ["recta", "upcut", "downcut", "compresion", "un_filo", "bola", "v", "planeadora", "desbaste", "toroidal", "conica_bola", "broca"]
 const MATERIALES_FRESA = ["carburo", "carburo_rec", "hss"]
 
@@ -58,6 +80,30 @@ const texto = (v: unknown, max = 40) => String(v ?? "").replace(/[<>]/g, "").tri
 const num = (v: unknown, min: number, max: number, def: number) => {
   const n = Number(v)
   return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def
+}
+
+/** La ficha de la máquina (fase 2A): lo que no venga o no sea válido se omite, nunca se inventa. */
+function limpiarFicha(m: any): Partial<MaquinaCam> {
+  const f: Partial<MaquinaCam> = {}
+  if (CLASES.includes(m?.clase)) f.clase = m.clase
+  const ejes = Math.round(Number(m?.ejes))
+  if (ejes >= 3 && ejes <= 6) f.ejes = ejes
+  if (CINEMATICAS.includes(m?.cinematica)) f.cinematica = m.cinematica
+  if (Array.isArray(m?.rotativos)) {
+    const letras = new Set<string>()
+    f.rotativos = m.rotativos
+      .slice(0, 3)
+      .filter((r: any) => LETRAS.includes(r?.letra) && !letras.has(r.letra) && letras.add(r.letra))
+      .map((r: any) => ({ letra: r.letra, giroLibre: !!r.giroLibre, min: num(r.min, -360, 360, -360), max: num(r.max, -360, 360, 360), invertido: !!r.invertido }))
+  }
+  for (const k of ["mesaX", "mesaY", "mesaZ", "rpmMin", "rpmMax", "avanceMax", "rapido"] as const) {
+    const v = num(m?.[k], 0, 1000000, 0)
+    if (v > 0) f[k] = v
+  }
+  if (m?.atc === true) f.atc = true
+  const pos = Math.round(Number(m?.posicionesAtc))
+  if (pos >= 1 && pos <= 99) f.posicionesAtc = pos
+  return f
 }
 
 function limpiar(d: unknown): DatosCam {
@@ -69,6 +115,7 @@ function limpiar(d: unknown): DatosCam {
     post: (POSTS.includes(m?.post) ? m.post : "mach3") as MaquinaCam["post"],
     tarifa: num(m?.tarifa, 0, 100000, 0),
     smax: num(m?.smax, 1, 100000, 1000),
+    ...limpiarFicha(m),
   }))
   const fresas = (Array.isArray(o.fresas) ? o.fresas : []).slice(0, 80).map((f: any, i: number) => ({
     id: texto(f?.id, 24) || `f${i}`,
