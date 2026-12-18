@@ -23,7 +23,11 @@ export type Operacion = "corte" | "cajeado" | "grabado" | "barrenos" | "guia"
 export type Capa = { id: string; nombre: string; color: string; visible: boolean; maquinar: boolean; bloqueada?: boolean; operacion?: Operacion }
 export const operacionDe = (c: Capa): string => c.operacion ?? c.id
 export type Hoja = { ancho: number; alto: number; espesor: number }
-export type Documento = { version: 1; nombre: string; formas: Forma[]; capas: Capa[]; hoja: Hoja; unidades: "mm" | "in"; relieve?: RelieveDoc }
+/** Cota: medida visible entre dos puntos. d = separación de la línea de cota (mm; positivo a la izquierda de a→b). No se maquina. */
+export type Cota = { id: string; a: P; b: P; d: number }
+/** Guía: línea de ayuda infinita (vertical en x = pos, u horizontal en y = pos). Atrae el cursor y no se maquina. */
+export type Guia = { id: string; eje: "x" | "y"; pos: number }
+export type Documento = { version: 1; nombre: string; formas: Forma[]; capas: Capa[]; hoja: Hoja; unidades: "mm" | "in"; relieve?: RelieveDoc; cotas?: Cota[]; guias?: Guia[] }
 export type Caja = { x0: number; y0: number; x1: number; y1: number }
 
 export const TOL = 0.02
@@ -709,6 +713,8 @@ export function documentoValido(x: unknown): Documento | null {
     hoja: { ancho: num(d.hoja.ancho) ? d.hoja.ancho : 600, alto: num(d.hoja.alto) ? d.hoja.alto : 400, espesor: num(d.hoja.espesor) ? d.hoja.espesor : 18 },
     unidades: d.unidades === "in" ? "in" : "mm",
     ...(relieveValido(d.relieve) ? { relieve: relieveValido(d.relieve) } : {}),
+    ...(Array.isArray(d.cotas) ? { cotas: d.cotas.filter((c) => c && typeof c.id === "string" && pt(c.a) && pt(c.b) && num(c.d)) } : {}),
+    ...(Array.isArray(d.guias) ? { guias: d.guias.filter((g) => g && typeof g.id === "string" && (g.eje === "x" || g.eje === "y") && num(g.pos)) } : {}),
   }
 }
 
