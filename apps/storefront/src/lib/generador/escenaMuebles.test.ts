@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { muebleCompleto } from "./componentes"
-import { CAMPANA, CAMPANA_EMPOTRADA, CUARTO_INICIO, ESCENA_INICIO, ESTUFA, PARRILLA, RELLENO, anchoUtil, nombreEnMueble, armarEscena, itemNuevo, type Cuarto, type ItemEscena } from "./escenaMuebles"
+import { CAMPANA, CAMPANA_EMPOTRADA, CUARTO_INICIO, ESCENA_INICIO, ESTUFA, PARRILLA, RELLENO, anchoUtil, nombreEnMueble, deslizar, cambiosDeslizar, estirar, armarEscena, itemNuevo, type Cuarto, type ItemEscena } from "./escenaMuebles"
 import { TABLEROS_INICIO } from "./tableros"
 import { leerDoc } from "@/components/hetna/generador/programa/docEstudio"
 
@@ -244,5 +244,25 @@ describe("piezas de cada mueble", () => {
     const d = leerDoc({ items: [{ id: "a1", modelo: "bajo-2p", ancho: 800, alto: 720, fondo: 560, material: "melamina-roble", piezas: { "Costado izquierdo": { material: "nada" , quitar: true }, "__proto__": { quitar: true }, "Techo": { material: "melamina-gris" } } }], cuarto: {} })!
     expect(d.items[0].material).toBe("melamina-roble")
     expect(d.items[0].piezas).toEqual({ "Costado izquierdo": { quitar: true }, Techo: { material: "melamina-gris" } })
+  })
+})
+
+describe("mover y estirar por la pared", () => {
+  const a = { ...it("bajo-2p", 800), id: "a" }, b = { ...it("bajo-2p", 800), id: "b", separacion: 300 }
+  const e = escena([a, b], {})
+  test("al mover se pega a la orilla del vecino y el vecino se queda en su lugar", () => {
+    expect(deslizar(e, [a, b], "a", 290, 20)).toEqual({ ds: 300, pego: true })
+    expect(deslizar(e, [a, b], "a", 137, 20)).toEqual({ ds: 140, pego: false })
+    expect(cambiosDeslizar(e, [a, b], "a", 140)).toEqual({ a: 140, b: 160 })
+    // no se mete antes del inicio de la pared
+    expect(deslizar(e, [a, b], "a", -500, 20).ds).toBe(0)
+  })
+  test("estirar del final cambia el ancho y el vecino no se mueve; del inicio, ancho y separación", () => {
+    const r = estirar(e, [a, b], "a", "fin", 104)
+    expect(r.ds).toBe(100)
+    expect(r.cambios).toEqual({ a: { ancho: 900 }, b: { separacion: 200 } })
+    expect(estirar(e, [a, b], "a", "fin", 900).cambios.a).toEqual({ ancho: 1200 })
+    expect(estirar(e, [a, b], "b", "inicio", -100).cambios.b).toEqual({ ancho: 900, separacion: 200 })
+    expect(estirar(e, [a, b], "b", "inicio", 900).cambios.b).toEqual({ ancho: 150, separacion: 950 })
   })
 })

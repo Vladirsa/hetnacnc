@@ -37,6 +37,11 @@ import {
   idNuevo,
   itemDeNombre,
   nombreEnMueble,
+  deslizar,
+  estirar as estirarItem,
+  cambiosDeslizar,
+  DERECHA_PLANTA,
+  sentidoS,
   itemNuevo,
   modeloDe,
   NOMBRE_PARED,
@@ -55,7 +60,7 @@ import {
 import type { Frente } from "@/lib/generador/gabinete"
 import { TABLEROS_INICIO } from "@/lib/generador/tableros"
 import { HOJA_MELAMINA_16, HOJA_TRIPLAY_15, LEYENDA_REFERENCIA } from "@/lib/cotizador/referencias-dueno"
-import type { AmbienteVista } from "../Mueble3D"
+import type { AmbienteVista, ArrastreMueble } from "../Mueble3D"
 import type { DisenoInicial } from "../GeneradorTableros"
 import { BTN, CAMPO, Chip, Contador, IconoModelo, Medida, Num, SUBTITULO } from "./controles"
 import { Proyectos } from "./Proyectos"
@@ -307,6 +312,40 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     else delete piezas[nombre]
     editar({ piezas: Object.keys(piezas).length ? piezas : undefined })
   }
+  // arrastrar el mueble elegido en el 3D: del centro se mueve por su pared (con imán); de una orilla se estira
+  const arrastreMueble = useMemo<ArrastreMueble | null>(() => {
+    const l = sel ? escena.lugar[sel.id] : null
+    if (!sel || !l || pzSel) return null
+    const [ux, uy] = DERECHA_PLANTA[l.pared]
+    const dir: [number, number] = [ux * sentidoS(l.pared), uy * sentidoS(l.pared)]
+    const proy = (p: readonly number[]) => p[0] * dir[0] + p[1] * dir[1]
+    return {
+      dir,
+      empezar: (pt) => {
+        const a = proy(l.frente[0]), b = proy(l.frente[1])
+        const lo = Math.min(a, b), hi = Math.max(a, b), t = proy(pt)
+        const borde = Math.max(60, (hi - lo) * 0.15)
+        return t > hi - borde ? "fin" : t < lo + borde ? "inicio" : "mover"
+      },
+      medir: (modo, dsLibre, mmPorPx) => {
+        if (modo === "mover") {
+          const { ds, pego } = deslizar(escena, items, sel.id, dsLibre, 12 * mmPorPx)
+          return { ds, texto: `${pego ? "🧲 " : ""}Mover ${ds > 0 ? "+" : ""}${Math.round(ds)} mm` }
+        }
+        const r = estirarItem(escena, items, sel.id, modo, dsLibre)
+        return { ds: r.ds, texto: `Ancho ${Math.round(r.cambios[sel.id]?.ancho ?? sel.ancho)} mm` }
+      },
+      soltar: (modo, ds) => {
+        if (modo === "mover") {
+          const c = cambiosDeslizar(escena, items, sel.id, ds)
+          cambiar((xs) => xs.map((x) => (x.id in c ? { ...x, separacion: c[x.id] || undefined } : x)))
+        } else {
+          const { cambios } = estirarItem(escena, items, sel.id, modo, ds)
+          cambiar((xs) => xs.map((x) => (cambios[x.id] ? { ...x, ...cambios[x.id] } : x)))
+        }
+      },
+    }
+  }, [sel, pzSel, escena, items, cambiar])
   const tableroSel = sel && pzSel ? escena.tableros.find((t) => nombreEnMueble(escena, sel, t.nombre) === pzSel) || null : null
   // en tablet vertical y teléfono todo va en una columna: si el 3D quedó fuera de
   // la pantalla, se regresa a él para ver lo que cambió
@@ -832,6 +871,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
                 // un clic: la pieza (si es del mueble; las que no son de ninguno, como la cubierta, eligen nada)
                 if (it && p) setPzSel(nombreEnMueble(escena, it, p.nombre))
               }}
+              arrastreMueble={arrastreMueble}
               alDobleClic={(i) => {
                 const p = m.piezas.find((x) => x.indice === i)
                 elegir(p ? itemDeNombre(escena, p.nombre) : null)
