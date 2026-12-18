@@ -14,6 +14,7 @@
 import dynamic from "next/dynamic"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { MODELOS_COCINA, opcionesModelo } from "@/lib/generador/bibliotecaCocina"
 import { DISENOS_FRENTE, MATERIALES, TIRADORES, materialDe, muebleCompleto } from "@/lib/generador/componentes"
@@ -79,7 +80,12 @@ function precioHoja(material: string, grosor: number) {
   return 0
 }
 
-export function ProgramaMuebles() {
+/**
+ * El Estudio de Muebles (cuarto completo). Vive en el Laboratorio CAM (/cam/muebles, modo
+ * «Cuarto completo»): "modos" es el selector de modos del CAM, que va en lugar de la marca.
+ */
+export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
+  const activa = useHerramientaActiva() // en el CAM, oculta mientras se usa otra herramienta
   const [doc, setDoc] = useState<Doc>(DOC_INICIO)
   const [pasado, setPasado] = useState<Doc[]>([])
   const [futuro, setFuturo] = useState<Doc[]>([])
@@ -311,7 +317,7 @@ export function ProgramaMuebles() {
 
   // ---- teclado: Supr quita, ←/→ mueve, Ctrl+D copia, Ctrl+Z/Y, Esc suelta ----
   useEffect(() => {
-    if (paso !== 1) return
+    if (paso !== 1 || !activa) return
     const tecla = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return
@@ -446,7 +452,7 @@ export function ProgramaMuebles() {
         compras: m.compras.map((c) => ({ nombre: c.nombre, cantidad: c.cantidad })),
         avisos: escena.avisos,
         leyenda: LEYENDA_REFERENCIA,
-        url: "hetnacnc.com/mx/estudio-muebles",
+        url: "hetnacnc.com/mx/cam/muebles",
       })
       const a = document.createElement("a")
       a.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }))
@@ -501,16 +507,18 @@ export function ProgramaMuebles() {
 
   // ---- barra de arriba ----
   const barra = (
-    <header className="flex h-12 shrink-0 items-center gap-3 border-b border-[#1F2937] bg-[#0B0F15] px-3">
-      <LocalizedClientLink href="/disenar" className="flex items-center gap-2 text-[14px] font-black tracking-wide text-white">
-        <span className="rounded-[6px] bg-[#FF6A1A] px-1.5 py-0.5 text-[12px] text-black">HETNA</span>
-        <span className="hidden xl:inline">Muebles</span>
-      </LocalizedClientLink>
+    <header className="flex h-12 shrink-0 items-center gap-2 border-b border-[#1F2937] bg-[#0B0F15] px-3">
+      {modos ?? (
+        <LocalizedClientLink href="/cam/muebles" className="flex items-center gap-2 text-[14px] font-black tracking-wide text-white">
+          <span className="rounded-[6px] bg-[#FF6A1A] px-1.5 py-0.5 text-[12px] text-black">HETNA</span>
+          <span className="hidden xl:inline">Muebles</span>
+        </LocalizedClientLink>
+      )}
       <nav className="flex items-center gap-1" aria-label="Pasos">
         {([[1, "1 · Diseñar", "Diseñar"], [2, "2 · Piezas y fabricar", "Piezas"]] as const).map(([n, t, corto]) => (
-          <button key={n} type="button" onClick={() => setPaso(n)} disabled={n === 2 && !nMuebles} aria-current={paso === n ? "step" : undefined} className={`whitespace-nowrap rounded-[8px] px-2.5 py-1.5 text-[13px] font-semibold sm:px-3 ${paso === n ? "bg-[#FF6A1A] text-black" : "text-[#C9D2E0] hover:bg-[#1C2431]"} disabled:opacity-40`}>
-            <span className="sm:hidden">{corto}</span>
-            <span className="hidden sm:inline">{t}</span>
+          <button key={n} type="button" onClick={() => setPaso(n)} disabled={n === 2 && !nMuebles} aria-current={paso === n ? "step" : undefined} className={`whitespace-nowrap rounded-[8px] px-2.5 py-1.5 text-[13px] font-semibold sm:px-3 ${paso === n ? "max-sm:hidden " : ""}${paso === n ? "bg-[#FF6A1A] text-black" : "text-[#C9D2E0] hover:bg-[#1C2431]"} disabled:opacity-40`}>
+            <span className="xl:hidden">{n === 2 && paso === 1 ? <><span className="sm:hidden">{corto} →</span><span className="hidden sm:inline">{corto}</span></> : n === 1 && paso === 2 ? <><span className="sm:hidden">← {corto}</span><span className="hidden sm:inline">{corto}</span></> : corto}</span>
+            <span className="hidden xl:inline">{t}</span>
           </button>
         ))}
       </nav>
@@ -518,16 +526,16 @@ export function ProgramaMuebles() {
         {haciendoPdf ? "PDF…" : "PDF ↓"}
       </button>
       <Proyectos nombre={nombre} cambiarNombre={setNombre} doc={doc} proyectoId={proyectoId} marcar={setProyectoId} abrir={abrirProyecto} />
-      <input value={nombre} onChange={(e) => setNombre(e.target.value.slice(0, 60))} className="hidden w-40 min-w-0 rounded-[8px] border border-transparent bg-transparent px-2 py-1 text-[13px] text-white hover:border-[#2A3546] focus:border-[#FF6A1A] focus:outline-none lg:block" aria-label="Nombre del proyecto" />
+      <input value={nombre} onChange={(e) => setNombre(e.target.value.slice(0, 60))} className="hidden w-40 min-w-0 rounded-[8px] border border-transparent bg-transparent px-2 py-1 text-[13px] text-white hover:border-[#2A3546] focus:border-[#FF6A1A] focus:outline-none xl:block" aria-label="Nombre del proyecto" />
       <div className="ml-auto flex items-center gap-3">
         {paso === 1 && (
           <div className="text-right leading-tight" title={LEYENDA_REFERENCIA}>
-            <div className="hidden whitespace-nowrap text-[10px] font-semibold uppercase tracking-wide text-[#8A97AB] lg:block">Tableros y herrajes, aprox.</div>
-            <div className="whitespace-nowrap text-[16px] font-black text-white" data-precio>{pesos(precio.total)}</div>
+            <div className="hidden whitespace-nowrap text-[10px] font-semibold uppercase tracking-wide text-[#8A97AB] xl:block">Tableros y herrajes, aprox.</div>
+            <div className="whitespace-nowrap text-[14px] font-black text-white sm:text-[16px]" data-precio>{pesos(precio.total)}</div>
           </div>
         )}
         {paso === 1 && (
-          <button type="button" onClick={() => setPaso(2)} disabled={!nMuebles} className="hidden rounded-[10px] bg-[#FF6A1A] whitespace-nowrap px-3 py-2 text-[13px] font-bold text-black hover:bg-[#FF8A3D] disabled:opacity-40 lg:block">
+          <button type="button" onClick={() => setPaso(2)} disabled={!nMuebles} className="hidden rounded-[10px] bg-[#FF6A1A] whitespace-nowrap px-3 py-2 text-[13px] font-bold text-black hover:bg-[#FF8A3D] disabled:opacity-40 xl:block">
             Piezas y descarga →
           </button>
         )}
@@ -547,7 +555,9 @@ export function ProgramaMuebles() {
     )
 
   return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden">
+    // dentro del CAM: toda la pantalla menos su barra de arriba (57 px). En celular esa barra trae los
+    // modos del CAM en dos renglones (138 px), y debajo de md queda la barra del sitio abajo (~60 px).
+    <div className="flex h-[calc(100dvh-200px)] min-h-[480px] flex-col overflow-hidden sm:h-[calc(100dvh-120px)] md:h-[calc(100dvh-57px)]">
       {barra}
       {inicialPaso2 && (
         <div className={paso === 2 ? "min-h-0 flex-1 overflow-auto" : "hidden"}>
@@ -680,7 +690,7 @@ export function ProgramaMuebles() {
         {/* 3D y planos */}
         <div
           ref={visor}
-          className={`relative order-1 h-[58vh] shrink-0 bg-[#0D1015] lg:order-none lg:h-auto ${arrastrando ? "outline outline-2 -outline-offset-2 outline-[#FF6A1A]" : ""}`}
+          className={`relative order-1 h-[42vh] shrink-0 md:h-[58vh] bg-[#0D1015] lg:order-none lg:h-auto ${arrastrando ? "outline outline-2 -outline-offset-2 outline-[#FF6A1A]" : ""}`}
           onDragOver={(e) => {
             if (!e.dataTransfer.types.includes("text/x-modelo")) return
             e.preventDefault()

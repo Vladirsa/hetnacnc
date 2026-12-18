@@ -85,4 +85,6 @@ export const EN_R21_B: Record<string, string> = {
   "Baja el DXF de contorno (el CAM aún no genera G-code de plasma)": "Download the outline DXF (the CAM does not generate plasma G-code yet)",
   "Desde una foto": "From a photo",
   "cocinas y muebles 3D": "3D kitchens and furniture",
+  "Cuarto completo": "Full room",
+  "Un mueble": "Single piece",
 }

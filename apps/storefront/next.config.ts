@@ -217,7 +217,10 @@ const nextConfig: NextConfig = {
       // para fabricar). Las ligas viejas (Google, favoritos, correos) siguen llegando al mismo lugar.
       // Muebles y cocinas: un solo diseñador, en el Laboratorio CAM (/cam/muebles).
       // Desde una foto y los muebles de ensamble viven en su modo "Desde una foto".
-      { source: "/:locale([a-z]{2})/disenar/despiece-muebles", destination: "/:locale/cam/muebles", permanent: true },
+      // El Estudio de Muebles (cuarto completo) es el modo principal de /cam/muebles; el diseñador de un
+      // mueble suelto (el viejo despiece) es su modo "Un mueble".
+      { source: "/:locale([a-z]{2})/estudio-muebles", destination: "/:locale/cam/muebles", permanent: true },
+      { source: "/:locale([a-z]{2})/disenar/despiece-muebles", destination: "/:locale/cam/muebles?modo=guiado", permanent: true },
       { source: "/:locale([a-z]{2})/disenar/muebles-desde-imagen", destination: "/:locale/cam/muebles?modo=foto", permanent: true },
       { source: "/:locale([a-z]{2})/disenar/muebles-ensamble", destination: "/:locale/cam/muebles?modo=foto", permanent: true },
       { source: "/:locale([a-z]{2})/disenar/molduras-tallados", destination: "/:locale/cam/accesorios?modo=molduras", permanent: true },

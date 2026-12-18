@@ -75,7 +75,6 @@ const FIJAS: [string, Frecuencia, number][] = [
   // páginas para buscadores de las herramientas de diseño y CAM (lib/seo/programas.ts)
   ...PROGRAMAS.map((x) => [`/programas/${x.slug}`, "weekly", 0.8] as [string, Frecuencia, number]),
   ["/disenar", "weekly", 0.9],
-  ["/estudio-muebles", "weekly", 0.8],
   ["/disenar/cajas", "weekly", 0.9],
   ["/cam/disenar", "weekly", 0.6],
   ["/cam/muebles", "weekly", 0.8],

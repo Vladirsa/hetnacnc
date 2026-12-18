@@ -40,6 +40,9 @@ import { DISENOS } from "@/lib/muebles/disenos"
 import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, arbol, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
 import { trackHerramienta } from "@/lib/analytics/events"
 
+const ProgramaMuebles = dynamic(() => import("@/components/hetna/generador/programa/ProgramaMuebles").then((x) => x.ProgramaMuebles), { ssr: false })
+const MODOS = ["cuarto", "guiado", "avanzado", "foto"] as const
+type Modo = (typeof MODOS)[number]
 const Mueble3D = dynamic(() => import("@/components/hetna/generador/Mueble3D"), { ssr: false })
 // Modo Avanzado: el editor pieza por pieza (cocinas en su cuarto, huecos, molduras de frente, planos, presupuesto)
 const GeneradorTableros = dynamic(() => import("@/components/hetna/generador/GeneradorTableros").then((x) => x.GeneradorTableros), { ssr: false })
@@ -76,13 +79,14 @@ export function EstudioMuebles() {
   const [pasos, setPasos] = useState<Paso[]>(() => [{ estado: estadoDe("ropero"), etiqueta: "Ropero", tipo: "inicio" }])
   const [pos, setPos] = useState(0)
   const [espacio, setEspacio] = useState<Espacio>("diseno")
-  // Guiado (plantillas y parámetros) o Avanzado (el editor pieza por pieza con el diseño de aquí)
-  const [modo, setModo] = useState<"guiado" | "avanzado" | "foto">("guiado")
+  // Cuarto completo (el Estudio de Muebles: varias paredes, plantillas, proyectos y PDF),
+  // Un mueble (plantillas y parámetros), Avanzado (el editor pieza por pieza con el mueble de aquí) o Desde una foto
+  const [modo, setModo] = useState<Modo>("cuarto")
   const [vueltaAvanzado, setVueltaAvanzado] = useState(0)
   // ?modo=avanzado o ?modo=foto; el programa del CAM deja la herramienta abierta, así que se escucha cada cambio de la liga
   const modoLiga = useSearchParams()?.get("modo")
   useEffect(() => {
-    if (modoLiga === "avanzado" || modoLiga === "foto") setModo(modoLiga)
+    if ((MODOS as readonly string[]).includes(modoLiga || "")) setModo(modoLiga as Modo)
   }, [modoLiga])
   const [categoria, setCategoria] = useState<Categoria>(() => plantillaDe(estado.plantilla).categoria)
   const [busca, setBusca] = useState("")
@@ -312,24 +316,48 @@ export function EstudioMuebles() {
   const conCajones = !!plantilla.limites.cajones && (!plantilla.frentes.length || tieneCajones(estado.frente))
   const frentes = llevaFrentes(estado)
 
+  const elegirModo = (x: Modo) => {
+    if (x === "avanzado" && modo !== "avanzado") setVueltaAvanzado((n) => n + 1)
+    setModo(x)
+  }
+  const nombreModo = (x: Modo) => (x === "cuarto" ? "Cuarto completo" : x === "guiado" ? "Un mueble" : x === "avanzado" ? "Avanzado" : "Desde una foto")
+
+  // el cuarto completo trae su propia barra: el selector de modos va en ella (en lugar de la marca)
+  if (modo === "cuarto")
+    return (
+      <ProgramaMuebles
+        modos={
+          <select
+            value={modo}
+            onChange={(e) => elegirModo(e.target.value as Modo)}
+            aria-label={t("Modo")}
+            className="w-[96px] shrink-0 cursor-pointer rounded-[8px] border border-[#FF6A1A]/60 bg-[#1C2431] px-1.5 py-1.5 text-[12px] font-semibold sm:w-auto sm:px-2 sm:text-[13px] text-white outline-none focus:border-[#FF6A1A]"
+          >
+            {MODOS.map((x) => (
+              <option key={x} value={x}>
+                {t(nombreModo(x))}
+              </option>
+            ))}
+          </select>
+        }
+      />
+    )
+
   return (
     <div className="hs flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0B0E13] text-[#E6ECF5] lg:h-[calc(100dvh-3.5rem)]">
       {/* barra del estudio */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-white/[0.08] px-4 py-2.5">
         <div role="tablist" aria-label={t("Modo")} className="flex rounded-[10px] bg-white/[0.05] p-1">
-          {(["guiado", "avanzado", "foto"] as const).map((x) => (
+          {MODOS.map((x) => (
             <button
               key={x}
               type="button"
               role="tab"
               aria-selected={modo === x}
-              onClick={() => {
-                if (x === "avanzado" && modo !== "avanzado") setVueltaAvanzado((n) => n + 1)
-                setModo(x)
-              }}
+              onClick={() => elegirModo(x)}
               className={`rounded-[7px] px-3 py-1.5 text-[12px] font-semibold transition ${modo === x ? "bg-[#F07A1A] text-[#0B0E13]" : "text-white/55 hover:text-white"}`}
             >
-              <T>{x === "guiado" ? "Guiado" : x === "avanzado" ? "Avanzado" : "Desde una foto"}</T>
+              <T>{nombreModo(x)}</T>
             </button>
           ))}
         </div>

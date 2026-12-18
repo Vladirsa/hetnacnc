@@ -873,7 +873,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
       {/* liga al Estudio de Muebles: arma la cocina completa con muebles enteros en la pared */}
       {ligaEstudio && (
       <Link
-        href={`/${locale}/estudio-muebles`}
+        href={`/${locale}/cam/muebles`}
         className="mb-3 flex items-center gap-3 rounded-[12px] border border-[#FF6A1A]/50 bg-[#FF6A1A]/10 p-3 hover:border-[#FF6A1A]"
       >
         <span className="rounded-[6px] bg-[#FF6A1A] px-1.5 py-0.5 text-[10px] font-black uppercase text-black">Nuevo</span>
