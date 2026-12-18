@@ -53,7 +53,7 @@ describe("lista de corte y etiquetas", () => {
     expect(con.grabado_mm || 0).toBeGreaterThan(0)
   })
   test("el QR lleva número, pieza y medidas, y no es muy largo", () => {
-    const t = textoQR({ n: 12, nombre: "M1 Cajonera: Costado izquierdo", material: "Melamina blanca 16 mm", largo: 720, ancho: 560, grosor: 16, hoja: "Hoja 1 de 3" })
+    const t = textoQR({ n: 12, nombre: "M1 Cajonera: Costado izquierdo", material: "Melamina blanca 16 mm", largo: 720, ancho: 560, grosor: 16, hoja: "Hoja 1 de 3", canto: "" })
     expect(t).toContain("#12 M1 Cajonera: Costado izquierdo")
     expect(t).toContain("720x560x16")
     expect(t.length).toBeLessThan(80)

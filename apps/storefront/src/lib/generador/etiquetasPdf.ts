@@ -81,10 +81,11 @@ export async function etiquetasPdf(lista: FilaCorte[], o: { proyecto: string; fe
   const M = 0.6 * PT
   const cols = [
     { t: "#", x: M, w: 26 },
-    { t: "Pieza", x: M + 30, w: 200 },
-    { t: "Medidas", x: M + 236, w: 100 },
-    { t: "Material", x: M + 340, w: 104 },
-    { t: "Hoja", x: M + 448, w: CARTA.w - M - (M + 448) },
+    { t: "Pieza", x: M + 30, w: 186 },
+    { t: "Medidas", x: M + 220, w: 96 },
+    { t: "Canto", x: M + 320, w: 32 },
+    { t: "Material", x: M + 356, w: 96 },
+    { t: "Hoja", x: M + 456, w: CARTA.w - M - (M + 456) },
   ]
   let page = pdf.addPage([CARTA.w, CARTA.h])
   let y = CARTA.h - M
@@ -94,7 +95,7 @@ export async function etiquetasPdf(lista: FilaCorte[], o: { proyecto: string; fe
       y -= 22
       page.drawText(`Lista de corte · ${lista.length} ${lista.length === 1 ? "pieza" : "piezas"} · ${fecha}`, { x: M, y: y - 10, size: 10, font: f, color: GRIS })
       y -= 16
-      page.drawText("El número de cada pieza va en el archivo (DXF, capa ETIQUETA: se marca, no se corta) y en su etiqueta. Medidas: largo × ancho × grosor.", { x: M, y: y - 9, size: 8.5, font: f, color: GRIS })
+      page.drawText("El número de cada pieza va en el archivo (DXF, capa ETIQUETA: se marca, no se corta) y en su etiqueta. Medidas: largo × ancho × grosor. Canto: orillas largas (L) y cortas (C).", { x: M, y: y - 9, size: 8.5, font: f, color: GRIS })
       y -= 22
     }
     for (const c of cols) page.drawText(c.t, { x: c.x, y: y - 9, size: 9, font: fb, color: TINTA })
@@ -109,7 +110,7 @@ export async function etiquetasPdf(lista: FilaCorte[], o: { proyecto: string; fe
       y = CARTA.h - M
       encabezado(false)
     }
-    const celdas = [String(r.n), limpio(r.nombre), limpio(medidas(r)), limpio(r.material), limpio(r.hoja)]
+    const celdas = [String(r.n), limpio(r.nombre), limpio(medidas(r)), r.canto || "-", limpio(r.material), limpio(r.hoja)]
     celdas.forEach((t, i) => page.drawText(cortar(t, i === 0 ? fb : f, 8.5, cols[i].w), { x: cols[i].x, y: y - 9, size: 8.5, font: i === 0 ? fb : f, color: TINTA }))
     y -= 13
   }
@@ -132,7 +133,7 @@ export async function etiquetasPdf(lista: FilaCorte[], o: { proyecto: string; fe
     page.drawText(cortar(limpio(proyecto), f, 6.5, ancho - fb.widthOfTextAtSize(num, 18) - 4), { x: tx + fb.widthOfTextAtSize(num, 18) + 4, y: yTop - pad - 8, size: 6.5, font: f, color: GRIS })
     const renglones = dosRenglones(limpio(r.nombre), fb, 7.5, ancho)
     renglones.forEach((t, j) => page.drawText(t, { x: tx, y: yTop - pad - 28 - j * 9, size: 7.5, font: fb, color: TINTA }))
-    page.drawText(cortar(limpio(`${medidas(r)} · ${r.material}`), f, 6.5, ancho), { x: tx, y: yTop - ET.h + pad + 1, size: 6.5, font: f, color: TINTA })
+    page.drawText(cortar(limpio(`${medidas(r)}${r.canto ? ` · canto ${r.canto}` : ""} · ${r.material}`), f, 6.5, ancho), { x: tx, y: yTop - ET.h + pad + 1, size: 6.5, font: f, color: TINTA })
   }
   return pdf.save()
 }

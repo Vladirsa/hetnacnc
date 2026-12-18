@@ -29,7 +29,9 @@ import { type Herramienta, type Mueble, type P, type PiezaEnsamble, type Plano, 
 // En mm desde la esquina menor del tablero, sobre sus ejes (u, v): lateral (Y, Z),
 // horizontal (X, Y), frontal (X, Z).
 export type Abertura = { u0: number; v0: number; u1: number; v1: number }
-export type Tablero = { nombre: string; plano?: Plano; x0: number; x1: number; y0: number; y1: number; z0: number; z1: number; aberturas?: Abertura[]; herraje?: string /* id del herraje de sus uniones (si no, el del mueble) */ }
+export type Tablero = { nombre: string; plano?: Plano; x0: number; x1: number; y0: number; y1: number; z0: number; z1: number; aberturas?: Abertura[]; herraje?: string /* id del herraje de sus uniones (si no, el del mueble) */; canto?: LadoCanto[] /* orillas con canto pedidas a mano (si no, las automáticas) */ }
+/** Orillas de una pieza tendida: u0/u1 las de u menor y mayor (largo en v), v0/v1 las de v menor y mayor (largo en u). */
+export type LadoCanto = "u0" | "u1" | "v0" | "v1"
 // pieza con el índice del tablero de donde salió (para seleccionarla y editarla)
 export type PiezaTablero = PiezaEnsamble & { origen: number; indice: number; barrenos: Barreno[]; cantos: BarrenoCanto[] }
 

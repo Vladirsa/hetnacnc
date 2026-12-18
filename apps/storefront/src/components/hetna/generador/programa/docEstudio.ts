@@ -24,15 +24,16 @@ export const grosorPara = (material: string, pedido: number) => {
 
 // todo lo que se diseña (lo que se deshace, se guarda en el navegador y abre el paso 2)
 const matValido = (v: unknown) => (typeof v === "string" && MATERIALES.some((x) => x.id === v) ? v : undefined)
-/** Cambios a piezas de un mueble: sólo material conocido o quitar, con nombres cortos (máx. 80 piezas). */
+/** Cambios a piezas de un mueble: material conocido, quitar u orillas con canto, con nombres cortos (máx. 80 piezas). */
 function leerPiezas(v: unknown): Record<string, AjustePieza> | undefined {
   if (!v || typeof v !== "object" || Array.isArray(v)) return undefined
   const r: Record<string, AjustePieza> = {}
   for (const [n, a] of Object.entries(v as Record<string, unknown>).slice(0, 80)) {
     if (!n || n.length > 80 || n === "__proto__" || !a || typeof a !== "object") continue
-    const x = a as { material?: unknown; quitar?: unknown }
-    const aj: AjustePieza = { ...(matValido(x.material) ? { material: matValido(x.material) } : {}), ...(x.quitar === true ? { quitar: true } : {}) }
-    if (aj.material || aj.quitar) r[n] = aj
+    const x = a as { material?: unknown; quitar?: unknown; canto?: unknown }
+    const canto = Array.isArray(x.canto) ? (["u0", "u1", "v0", "v1"] as const).filter((l) => (x.canto as unknown[]).includes(l)) : undefined
+    const aj: AjustePieza = { ...(matValido(x.material) ? { material: matValido(x.material) } : {}), ...(x.quitar === true ? { quitar: true } : {}), ...(canto ? { canto: [...canto] } : {}) }
+    if (aj.material || aj.quitar || aj.canto) r[n] = aj
   }
   return Object.keys(r).length ? r : undefined
 }

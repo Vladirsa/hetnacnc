@@ -17,7 +17,7 @@
 
 import { aMueble, esquinasExteriores, type P } from "./ensamble"
 import { type DefSoporte, SOPORTE_BASE } from "./herrajes"
-import { type Barreno, type MuebleTableros, type OpcionesTableros, type PiezaTablero, type Tablero, muebleDeTableros } from "./tableros"
+import { type Barreno, type MuebleTableros, type OpcionesTableros, type PiezaTablero, type Tablero, muebleDeTableros, type LadoCanto } from "./tableros"
 
 export type Rol = "estructura" | "puerta" | "frente" | "cajon" | "fondo" | "cubierta" | "repisa" | "tubo"
 export type Bisagra = "izq" | "der" | "arriba"
@@ -95,7 +95,7 @@ export type OpcionesMueble = OpcionesTableros & { material?: string; patas?: num
 // decor: rebaje de diseño (shaker, estriado, uñero), no un canal de ensamble
 export type Ranura = { u0: number; v0: number; u1: number; v1: number; prof: number; cara: 0 | 1; decor?: boolean }
 // cantoLados: orillas con canto (u0 = la del u menor, etc.)
-export type PiezaMueble = PiezaTablero & { rol: Rol; material: string; ranuras: Ranura[]; cantoLados?: ("u0" | "u1" | "v0" | "v1")[] }
+export type PiezaMueble = PiezaTablero & { rol: Rol; material: string; ranuras: Ranura[]; cantoLados?: LadoCanto[] }
 // accesorios para el 3D (en mm del mueble)
 export type Accesorio =
   | { tipo: "pata"; x: number; y: number; z0: number; z1: number; d: number }
@@ -454,6 +454,13 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
     if (!materialDe(p.material).canto) continue
     const us = p.contorno.map((q) => q[0]), vs = p.contorno.map((q) => q[1])
     const a = Math.max(...us) - Math.min(...us), b = Math.max(...vs) - Math.min(...vs)
+    // orillas escogidas a mano para esta pieza (puede ser ninguna)
+    const aMano = todos[p.origen]?.canto
+    if (aMano) {
+      p.cantoLados = LADOS_CANTO.filter((l) => aMano.includes(l))
+      for (const l of p.cantoLados) canto += l[0] === "u" ? b : a
+      continue
+    }
     if (p.rol === "puerta" || p.rol === "frente" || p.rol === "cubierta") {
       canto += 2 * (a + b)
       p.cantoLados = ["u0", "u1", "v0", "v1"]
@@ -488,6 +495,8 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
     tablerosFinales: [...m.tablerosFinales.map((t) => ({ ...t, rol: "estructura" as Rol })), ...extras],
   }
 }
+
+export const LADOS_CANTO: LadoCanto[] = ["u0", "u1", "v0", "v1"]
 
 // ---------- generadores de componentes para el editor ----------
 type Pt = [number, number, number]

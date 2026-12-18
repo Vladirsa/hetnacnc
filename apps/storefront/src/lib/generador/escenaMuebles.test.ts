@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { hojasParaFabricar } from "./hojasFabricar"
 import { muebleCompleto } from "./componentes"
 import { herrajeDe, leerHerraje } from "./herrajes"
 import { escenaInicio, CAMPANA, CAMPANA_EMPOTRADA, CUARTO_INICIO, ESCENA_INICIO, ESTUFA, PARRILLA, RELLENO, anchoUtil, nombreEnMueble, deslizar, cambiosDeslizar, estirar, armarEscena, itemNuevo, type Cuarto, type ItemEscena } from "./escenaMuebles"
@@ -317,5 +318,32 @@ describe("tablero y grosor del proyecto", () => {
     expect(leerDoc({ items: [], cuarto: {}, grosor: "18" })!.grosor).toBeUndefined()
     // al final, como lo deja cambiarDoc: si no, «sin guardar» no se apaga al guardar
     expect(Object.keys(leerDoc({ items: [], cuarto: {}, grosor: 18 })!).at(-1)).toBe("grosor")
+  })
+})
+
+describe("canto por orilla", () => {
+  const armar = (items: ItemEscena[]) => muebleCompleto(armarEscena(items, ESCENA_INICIO).tableros, { ...TABLEROS_INICIO, union: "confirmat", grosor: 16, varios: true, material: "melamina-blanca" })
+  test("a mano: todo el contorno, ninguna orilla o el automático", () => {
+    const base = escenaInicio()
+    const auto = armar(base)
+    const costado = (m: ReturnType<typeof armar>) => m.piezas.find((p) => /^M1 .*Costado izquierdo/.test(p.nombre))!
+    expect(costado(auto).cantoLados?.length).toBe(1)
+    const todo = armar(base.map((it, i) => (i === 0 ? { ...it, piezas: { "Costado izquierdo": { canto: ["u0", "u1", "v0", "v1"] } } } : it)))
+    expect(costado(todo).cantoLados).toEqual(["u0", "u1", "v0", "v1"])
+    expect(todo.cantoMetros).toBeGreaterThan(auto.cantoMetros)
+    const nada = armar(base.map((it, i) => (i === 0 ? { ...it, piezas: { "Costado izquierdo": { canto: [] } } } : it)))
+    expect(costado(nada).cantoLados).toEqual([])
+    expect(nada.cantoMetros).toBeLessThan(auto.cantoMetros)
+  })
+  test("la lista de corte dice el canto de cada pieza", () => {
+    const base = escenaInicio()
+    const m = armar(base.map((it, i) => (i === 0 ? { ...it, piezas: { "Costado izquierdo": { canto: ["u0", "u1", "v0", "v1"] } } } : it)))
+    const hp = hojasParaFabricar(m.piezas, { proyecto: "x" })
+    expect(hp.lista.find((r) => /^M1 .*Costado izquierdo/.test(r.nombre))!.canto).toBe("2L 2C")
+    expect(hp.lista.find((r) => /^M1 .*Costado derecho/.test(r.nombre))!.canto).toMatch(/^1[LC]$/)
+  })
+  test("leerDoc guarda el canto a mano y descarta lo raro", () => {
+    const d = leerDoc({ items: [{ id: "a1", modelo: "bajo-2p", ancho: 800, alto: 720, fondo: 560, piezas: { Techo: { canto: ["u0", "x", "v1", 3] }, Piso: { canto: [] }, Puerta: { canto: "u0" } } }], cuarto: {} })!
+    expect(d.items[0].piezas).toEqual({ Techo: { canto: ["u0", "v1"] }, Piso: { canto: [] } })
   })
 })

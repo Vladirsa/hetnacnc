@@ -14,7 +14,7 @@ import { type GrupoMueble, MATERIALES as MATERIALES_REF, type MaterialRef, estim
 
 export type ArchivoHoja = { nombre: string; contenido: string }
 /** Una pieza de la lista de corte: su número es el que va dibujado en el DXF y en su etiqueta. */
-export type FilaCorte = { n: number; nombre: string; material: string; largo: number; ancho: number; grosor: number; hoja: string }
+export type FilaCorte = { n: number; nombre: string; material: string; largo: number; ancho: number; grosor: number; hoja: string; canto: string /* "2L 1C": orillas largas y cortas con canto; "" sin canto */ }
 export type HojasProyecto = {
   archivos: ArchivoHoja[]
   // por material: cuántas hojas y de qué
@@ -104,7 +104,7 @@ export function hojasParaFabricar(
     // la lista de corte con los mismos números que acomodarEnTablero dibujó
     for (const x of r.numeradas) {
       const p = piezas[Number(x.id.slice(1))]
-      lista.push({ n: x.n, nombre: p.nombre, material: g.nombre, largo: Math.round(Math.max(x.w, x.h)), ancho: Math.round(Math.min(x.w, x.h)), grosor: g.grosor, hoja: x.hoja === null ? "Aparte: no cabe" : `Hoja ${x.hoja + 1} de ${r.hojas.length}` })
+      lista.push({ n: x.n, canto: textoCanto(p), nombre: p.nombre, material: g.nombre, largo: Math.round(Math.max(x.w, x.h)), ancho: Math.round(Math.min(x.w, x.h)), grosor: g.grosor, hoja: x.hoja === null ? "Aparte: no cabe" : `Hoja ${x.hoja + 1} de ${r.hojas.length}` })
       desde = Math.max(desde, x.n)
     }
     // lo que no cabe en una hoja va en su propio archivo (no se pierde)
@@ -146,6 +146,19 @@ export function hojasParaFabricar(
     estimado: e && e.max > 0 ? { min: e.min, max: e.max } : null,
     lista,
   }
+}
+
+// orillas con canto contadas como en los planos: L = del lado largo, C = del corto
+function textoCanto(p: PiezaMueble) {
+  const us = p.contorno.map((q) => q[0]), vs = p.contorno.map((q) => q[1])
+  const a = Math.max(...us) - Math.min(...us), b = Math.max(...vs) - Math.min(...vs)
+  let L = 0, C = 0
+  for (const l of p.cantoLados || []) {
+    const lng = l[0] === "u" ? b : a
+    if (lng >= Math.max(a, b) - 0.01) L++
+    else C++
+  }
+  return [L ? `${L}L` : "", C ? `${C}C` : ""].filter(Boolean).join(" ")
 }
 
 /** Para la nota del taller: lo que no cabe y lo que no entra al estimado. */
