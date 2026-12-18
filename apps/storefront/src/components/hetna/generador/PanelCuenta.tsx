@@ -15,14 +15,20 @@ import { type DisenoGuardado, abrirMiDiseno, borrarMiDiseno, guardarMiDiseno, li
 
 const pesos = (n: number) => `$${n.toLocaleString("es-MX", { maximumFractionDigits: 0 })}`
 
-export function PanelCreditos({ costo, pagado, antesDePagar, recarga = 0 }: { costo: number; pagado: boolean; antesDePagar?: () => void; recarga?: number }) {
+export function PanelCreditos({ costo, pagado, antesDePagar, recarga = 0, alSaberPlan }: { costo: number; pagado: boolean; antesDePagar?: () => void; recarga?: number; alSaberPlan?: (incluido: boolean) => void }) {
   const { locale } = useParams<{ locale: string }>()
-  const [saldo, setSaldo] = useState<{ saldo: number; ilimitado: boolean } | null | undefined>(undefined)
+  const [saldo, setSaldo] = useState<{ saldo: number; ilimitado: boolean; disenosIncluidos?: boolean } | null | undefined>(undefined)
   const [abierto, setAbierto] = useState(false)
   const [cat, setCat] = useState<{ paquetes: Paquete[]; proveedores: Proveedor[] } | null>(null)
   const [trabajando, setTrabajando] = useState("")
   const [aviso, setAviso] = useState("")
-  const leer = useCallback(() => saldoBreve().then(setSaldo), [])
+  // con alSaberPlan también se pregunta si su plan de taller incluye la descarga
+  const conPlan = !!alSaberPlan
+  const leer = useCallback(() => saldoBreve(conPlan).then(setSaldo), [conPlan])
+  const incluido = !!saldo?.disenosIncluidos
+  useEffect(() => {
+    if (saldo !== undefined) alSaberPlan?.(incluido)
+  }, [saldo, incluido, alSaberPlan])
   useEffect(() => {
     leer()
   }, [leer, recarga])
@@ -42,7 +48,7 @@ export function PanelCreditos({ costo, pagado, antesDePagar, recarga = 0 }: { co
     setAviso(r.mensaje)
   }
   const sinSesion = saldo === null
-  const alcanza = saldo ? saldo.ilimitado || saldo.saldo >= costo : false
+  const alcanza = saldo ? saldo.ilimitado || incluido || saldo.saldo >= costo : false
   return (
     <div className="flex flex-col gap-2 rounded-[10px] border border-[#2A3546] bg-[#111821] p-2.5 text-[12.5px] text-[#C9D2E0]">
       <div className="flex items-center justify-between gap-2">
@@ -51,11 +57,11 @@ export function PanelCreditos({ costo, pagado, antesDePagar, recarga = 0 }: { co
           <b className="text-[15px] text-white"><T>{saldo === undefined ? "…" : sinSesion ? "—" : saldo.ilimitado ? "∞" : saldo.saldo}</T></b>
         </span>
         <span className="text-right">
-          <T>Este diseño:</T> <b className="text-white"><T>{pagado ? "pagado" : textoCreditos(costo)}</T></b>
+          <T>Este diseño:</T> <b className="text-white"><T>{pagado ? "pagado" : incluido ? "incluido en tu plan" : textoCreditos(costo)}</T></b>
         </span>
       </div>
       {/* El precio en pesos a la vista (ronda 4: nadie sabía cuánto costaba un crédito) */}
-      {!pagado && (
+      {!pagado && !incluido && (
         <span className="text-[12px] text-[#8A97AB]" data-testid="precio-credito-panel">
           <T>{`1 crédito = ${precioCreditosTexto(1)} · bajar este diseño: ${precioCreditosTexto(costo)}`}</T>
         </span>

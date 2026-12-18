@@ -5,7 +5,7 @@ import type { Metadata } from "next"
 import PaginaInfo from "@/components/hetna/PaginaInfo"
 import { obtenerTipoCambio } from "@/lib/moneda/tipo-cambio"
 import { LEYENDA_COBRO_MXN, esLocaleUsd, soloUsd } from "@/lib/moneda/formato"
-import { CREDITOS_IMAGEN_MUEBLE, CREDITOS_MODELO_IA, MAX_CREDITOS_DESCARGA_MUEBLE, PIEZAS_POR_CREDITO_DESCARGA, PRECIO_CREDITO_MXN, precioCreditosTexto } from "@/lib/hetna/precio-credito"
+import { CREDITOS_IMAGEN_MUEBLE, CREDITOS_MODELO_IA, PRECIO_CREDITO_MXN, precioCreditosTexto } from "@/lib/hetna/precio-credito"
 
 // Precios públicos de los créditos (ronda 5, dic 2026): "Ayuda · Comprar
 // créditos" llevaba directo al login. Los paquetes son los mismos que vende
@@ -25,7 +25,7 @@ const PAQUETES = [
 
 const USOS = [
   ["Imagen a 3D con IA", `1 modelo gratis al mes; después ${CREDITOS_MODELO_IA} créditos por modelo`],
-  ["Diseñador de muebles", `Ver y editar en 3D es gratis con tu cuenta; bajar los archivos cuesta 1 crédito por cada ${PIEZAS_POR_CREDITO_DESCARGA} piezas (máximo ${MAX_CREDITOS_DESCARGA_MUEBLE})`],
+  ["Diseñador de muebles", "Ver, editar en 3D y mandar a maquilar es gratis; bajar los archivos: un mueble suelto, 4 créditos ($20 MXN); un proyecto o cocina, 10 créditos ($50 MXN); con plan Taller, Pro o Industrial va incluido"],
   ["Mueble desde una imagen", `Leer la imagen con IA: ${CREDITOS_IMAGEN_MUEBLE} créditos (se regresan si no sirve); bajar los archivos, igual que el diseñador de muebles`],
   ["Molduras", "1 crédito por descarga"],
   ["Generadores 2D (letreros, cajas, adornos)", "Gratis, sin cuenta; no gastan créditos"],

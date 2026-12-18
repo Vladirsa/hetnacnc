@@ -1,14 +1,20 @@
 // Lo mismo que packages/api/src/lib/precios-diseno.ts, para enseñar el precio
 // antes de cobrar (quien cobra de verdad es el backend).
+// Mueble suelto 4 créditos ($20 MXN); proyecto o cocina 10 créditos ($50 MXN).
+// Con plan de pago Taller, Pro o Industrial el mueble o la cocina van incluidos (molduras no).
 export type HerramientaDiseno = "mueble" | "cocina" | "moldura" | "tallado"
-export const PIEZAS_POR_CREDITO = 40
-export const MAX_CREDITOS_DESCARGA = 8
+export const CREDITOS_MUEBLE = 4
+export const CREDITOS_PROYECTO = 10
 export const CREDITOS_BIENVENIDA = 5
 
-export function creditosDescarga(herramienta: HerramientaDiseno, piezas: number): number {
+// `piezas` ya no cambia el precio (se deja para no tocar a quien lo manda)
+export function creditosDescarga(herramienta: HerramientaDiseno, _piezas?: number): number {
   if (herramienta === "moldura") return 1
   if (herramienta === "tallado") return 2
-  const n = Math.max(1, Math.round(Number(piezas) || 1))
-  return Math.min(MAX_CREDITOS_DESCARGA, Math.max(1, Math.ceil(n / PIEZAS_POR_CREDITO)))
+  return herramienta === "cocina" ? CREDITOS_PROYECTO : CREDITOS_MUEBLE
 }
 export const textoCreditos = (n: number) => `${n} ${n === 1 ? "crédito" : "créditos"}`
+
+/** Texto fijo del precio de bajar un diseño de muebles (va igual en todo el sitio, para traducirlo una vez). */
+export const TEXTO_PRECIO_DESCARGA_MUEBLES =
+  "Diseñar, editar, cotizar y mandar a maquilar es gratis. Pagas sólo al bajar los archivos para fabricar (DXF, planos, lista de corte y etiquetas): un mueble suelto, 4 créditos ($20 MXN); un proyecto o cocina, 10 créditos ($50 MXN). Con plan Taller, Pro o Industrial va incluido. El mismo diseño no se vuelve a cobrar."

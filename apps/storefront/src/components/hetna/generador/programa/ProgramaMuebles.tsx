@@ -539,8 +539,18 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     const bytes = await etiquetasPdf(hp.lista, { proyecto: nombre })
     return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
   }
+  // Las etiquetas (lista de corte) son de los archivos para fabricar: se sueltan al pagar la
+  // descarga del proyecto en el paso 2 (o si su plan de taller la incluye). Mandar a maquilar es gratis.
+  const [pagadoClave, setPagadoClave] = useState<string | null>(null)
+  const claveDisenoRef = useRef("") // la clave del diseño se calcula más abajo
   const descargarEtiquetas = async () => {
     if (armandoArchivos || !m.piezas.length) return
+    if (pagadoClave !== claveDisenoRef.current) {
+      setPaso(2)
+      setAvisoMaquila("Las etiquetas vienen con los archivos del proyecto: bájalos abajo, en «Descargar archivos» ($50 MXN, o incluido con plan Taller, Pro o Industrial). Luego dale otra vez a «Etiquetas».")
+      setTimeout(() => document.getElementById("descargar-mueble")?.scrollIntoView({ behavior: "smooth", block: "center" }), 400)
+      return
+    }
     setArmandoArchivos(true)
     try {
       const buf = await pdfEtiquetas(hojasProyecto())
@@ -581,8 +591,8 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     if (!ok) {
       enviando.current = false
       setArmandoArchivos(false)
-      setAvisoMaquila("No se pudo mandar desde este navegador. Ve a Piezas y descarga, baja los archivos y súbelos en la solicitud.")
-    } else if (!etiquetas) setAvisoMaquila("Se mandó sin la lista de corte y las etiquetas (no se pudo hacer el PDF): bájalas con «Etiquetas» y súbelas en la solicitud.")
+      setAvisoMaquila("No se pudo mandar desde este navegador. Prueba de nuevo o desde Chrome; si sigue, escríbenos y te ayudamos a mandarlo.")
+    } else if (!etiquetas) setAvisoMaquila("Se mandó sin la lista de corte y las etiquetas (no se pudo hacer el PDF): el taller las saca de los DXF, que llevan el número de cada pieza.")
   }
 
   const descargarPdf = async () => {
@@ -697,6 +707,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
 
   // el paso 2 se rehace sólo si cambian los tableros o sus acabados (no por mover una ventana)
   const claveDiseno = useMemo(() => JSON.stringify([escena.tableros, grosor, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc]), [escena, grosor, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc])
+  claveDisenoRef.current = claveDiseno
   const [clavePaso2, setClavePaso2] = useState("")
   const [inicialPaso2, setInicialPaso2] = useState<DisenoInicial | null>(null)
   useEffect(() => {
@@ -705,6 +716,10 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     setClavePaso2(claveDiseno)
   }, [paso, claveDiseno, clavePaso2, nombre, escena, grosor, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc])
   const nMuebles = items.filter((x) => !sinCaja(x.modelo)).length
+  const alPagarPaso2 = useCallback(() => {
+    setPagadoClave(clavePaso2)
+    setAvisoMaquila((a) => (/^Las etiquetas vienen/.test(a) ? "" : a))
+  }, [clavePaso2])
 
   // ---- barra de arriba ----
   const barra = (
@@ -726,7 +741,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
       <button type="button" onClick={descargarPdf} disabled={!nMuebles || haciendoPdf} className="whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40" title="Descarga un PDF con el 3D, los muebles, acabados y el precio aproximado">
         {haciendoPdf ? "PDF…" : "PDF ↓"}
       </button>
-      <button type="button" onClick={descargarEtiquetas} disabled={!nMuebles || armandoArchivos} className="hidden whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40 lg:block" title="Lista de corte y una etiqueta con número y QR por pieza, para hojas de etiquetas carta (30 por hoja, 2 5/8 × 1 pulgada)">
+      <button type="button" onClick={descargarEtiquetas} disabled={!nMuebles || armandoArchivos} className="hidden whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40 lg:block" title="Lista de corte y una etiqueta con número y QR por pieza, para hojas de etiquetas carta (30 por hoja, 2 5/8 × 1 pulgada). Se activa al bajar los archivos del proyecto.">
         Etiquetas ↓
       </button>
       <Proyectos nombre={nombre} cambiarNombre={setNombre} doc={doc} proyectoId={proyectoId} marcar={setProyectoId} abrir={abrirProyecto} />
@@ -773,6 +788,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
         <div className={paso === 2 ? "min-h-0 flex-1 overflow-auto" : "hidden"}>
           <GeneradorTableros
             key={clavePaso2}
+            alPagar={alPagarPaso2}
             enfoque="cocina"
             sinBiblioteca
             inicial={inicialPaso2!}

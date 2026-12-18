@@ -310,7 +310,7 @@ export function GeneradorEnsamble({ cabecera }: { cabecera?: React.ReactNode }) 
           ["Tablero", `${areaM2.toFixed(2)} m² · ${tableros} ${tableros === 1 ? "hoja" : "hojas"} de ${TABLERO.largo} × ${TABLERO.ancho}`],
           ...m.compras.map((c) => [c.nombre, c.nota || String(c.cantidad)] as [string, string]),
         ]}
-        camBloqueado={pagados[claveDiseno(JSON.stringify({ ...opciones, prueba }))] ? undefined : "Descarga el diseño (1 crédito) y se activa el envío al CAM 2D."}
+        camBloqueado={pagados[claveDiseno(JSON.stringify({ ...opciones, prueba }))] ? undefined : "Descarga el diseño y se activa el envío al CAM 2D."}
         descargas={(exportar) => {
           const clave = claveDiseno(JSON.stringify({ ...opciones, prueba }))
           if (pagados[clave])
@@ -343,7 +343,7 @@ export function GeneradorEnsamble({ cabecera }: { cabecera?: React.ReactNode }) 
                 }}
                 className="rounded-[8px] bg-[#C2560A] px-3 py-2.5 text-[13.5px] font-semibold text-white hover:bg-[#A84A08] disabled:opacity-50"
               >
-                <T>{cobrando ? "Cobrando…" : "Descargar DXF, SVG y PDF · 1 crédito"}</T>
+                <T>{cobrando ? "Cobrando…" : "Descargar DXF, SVG y PDF · 4 créditos ($20 MXN)"}</T>
               </button>
               {avisoCobro && (
                 <span className="text-[12px] text-[#F6B8AE]">
