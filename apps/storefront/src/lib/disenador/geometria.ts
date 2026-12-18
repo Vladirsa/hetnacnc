@@ -23,7 +23,7 @@ export type TextoMeta = { contenido: string; alto: number; fuente: string; espac
  * pts: ancho en mm a lo largo del recorrido (t de 0 a 1, por longitud). Con 2 puntos iguales el grosor es uniforme.
  */
 export type Grosor = { pts: { t: number; w: number }[]; remate: "redondo" | "plano" | "cuadrado"; esquina: "redonda" | "recta" | "bisel" }
-export type Forma = { id: string; nodos: Nodo[]; cerrada: boolean; capa: string; grupo?: string; texto?: TextoMeta; inst?: { b: string }; grosor?: Grosor }
+export type Forma = { id: string; nodos: Nodo[]; cerrada: boolean; capa: string; grupo?: string; texto?: TextoMeta; inst?: { b: string }; grosor?: Grosor; relleno?: string }
 /** operacion: qué hace el CAM con esta capa (si falta, la operación es el id de la capa: corte, cajeado...). bloqueada: no se puede elegir ni editar. */
 export type Operacion = "corte" | "cajeado" | "grabado" | "barrenos" | "guia"
 export type Capa = { id: string; nombre: string; color: string; visible: boolean; maquinar: boolean; bloqueada?: boolean; operacion?: Operacion }
@@ -870,6 +870,60 @@ export function contornoGrosor(f: Forma): Forma[] {
   if (!polys.length) return []
   const union = operar(polys, [], ClipperLib.ClipType.ctUnion)
   return aFormas(union, capa).map((x) => ({ ...x, ...(f.grupo ? { grupo: f.grupo } : {}) }))
+}
+
+/**
+ * Regiones cerradas que forman los trazos y contornos al cruzarse (como el "bote" o el "creador de formas").
+ * Cada región es una lista de contornos: el primero es el borde y los demás son huecos (islas adentro).
+ */
+export function celdasDe(formas: Forma[]): P[][][] {
+  const eps = 0.01 * ESC
+  const tinta: IP[][] = []
+  for (const f of formas) {
+    const pts = aplanar(f)
+    if (pts.length < 2) continue
+    if (f.grosor) {
+      for (const c of contornoGrosor(f)) tinta.push(aClip(aplanar(c)))
+      continue
+    }
+    const co = new ClipperLib.ClipperOffset(2, 0.25 * ESC)
+    co.AddPaths([aClip(pts)], ClipperLib.JoinType.jtMiter, f.cerrada ? ClipperLib.EndType.etClosedLine : ClipperLib.EndType.etOpenButt)
+    const sol: IP[][] = []
+    co.Execute(sol, eps)
+    tinta.push(...sol)
+  }
+  if (!tinta.length) return []
+  const union = operar(tinta, [], ClipperLib.ClipType.ctUnion)
+  const huecos = union.filter((q) => ClipperLib.Clipper.Area(q) < 0)
+  const islas = union.filter((q) => ClipperLib.Clipper.Area(q) >= 0)
+  return huecos
+    .map((h) => {
+      const borde = [...h].reverse()
+      const dentro = islas.filter((i) => puntoEnPoligono([i[0].X / ESC, i[0].Y / ESC], deClip(borde)))
+      // un hueco de la tinta es una isla de espacio libre; las islas de tinta adentro se le restan
+      const res = dentro.length ? operar([borde], dentro, ClipperLib.ClipType.ctDifference) : [borde]
+      return res.map(deClip)
+    })
+    .filter((r) => r.length && Math.abs(areaPts(r[0])) > 0.01)
+}
+
+/** La región cerrada que contiene al punto, como formas (el contorno y sus huecos). */
+export function celdaEn(formas: Forma[], p: P, capa: string): Forma[] {
+  for (const r of celdasDe(formas)) {
+    if (puntoEnPoligono(p, r[0]) && !r.slice(1).some((h) => puntoEnPoligono(p, h))) return r.map((c) => linea(c, true, capa))
+  }
+  return []
+}
+
+/** Todas las regiones cerradas, una forma por contorno. */
+export function regionesDe(formas: Forma[], capa: string): Forma[] {
+  return celdasDe(formas).flatMap((r) => r.map((c) => linea(c, true, capa)))
+}
+
+/** Une varios polígonos (listas de puntos) en formas cerradas. */
+export function unirPoligonos(polys: P[][], capa: string): Forma[] {
+  const sujetos = polys.filter((q) => q.length >= 3).map(aClip)
+  return sujetos.length ? aFormas(operar(sujetos, [], ClipperLib.ClipType.ctUnion), capa) : []
 }
 
 /** Cambia cada trazo con grosor por su contorno cerrado (las demás formas quedan igual). */
