@@ -524,20 +524,55 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   // donde salen los talleres de su ciudad ordenados por cercanía y calificación ----
   const { locale } = useParams<{ locale: string }>()
   const [avisoMaquila, setAvisoMaquila] = useState("")
-  const mandarAMaquilar = () => {
+  const [armandoArchivos, setArmandoArchivos] = useState(false)
+  // con veta (encino, nogal…) las piezas no se giran contra la veta
+  const hojasProyecto = () => hojasParaFabricar(m.piezas, { proyecto: nombre, conVeta: (mat) => materialDe(mat).veta })
+  const nombreArchivo = (fin: string) => `${nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w-]+/g, "-").slice(0, 40) || "proyecto"}-${fin}`
+  // lista de corte y etiquetas con QR (el número de cada pieza es el que va en el DXF)
+  const pdfEtiquetas = async (hp: ReturnType<typeof hojasParaFabricar>) => {
+    const { etiquetasPdf } = await import("@/lib/generador/etiquetasPdf")
+    const bytes = await etiquetasPdf(hp.lista, { proyecto: nombre })
+    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
+  }
+  const descargarEtiquetas = async () => {
+    if (armandoArchivos || !m.piezas.length) return
+    setArmandoArchivos(true)
+    try {
+      const buf = await pdfEtiquetas(hojasProyecto())
+      const a = document.createElement("a")
+      a.href = URL.createObjectURL(new Blob([buf], { type: "application/pdf" }))
+      a.download = nombreArchivo("etiquetas.pdf")
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    } catch {
+      alert("No se pudieron hacer las etiquetas. Recarga la página e intenta de nuevo.")
+    } finally {
+      setArmandoArchivos(false)
+    }
+  }
+  const mandarAMaquilar = async () => {
     setAvisoMaquila("")
-    if (!m.piezas.length || m.errores.length) return
-    // con veta (encino, nogal…) las piezas no se giran contra la veta
-    const hp = hojasParaFabricar(m.piezas, { proyecto: nombre, conVeta: (mat) => materialDe(mat).veta })
+    if (armandoArchivos || !m.piezas.length || m.errores.length) return
+    const hp = hojasProyecto()
     if (!hp.archivos.length) return setAvisoMaquila("No se pudieron acomodar las piezas en hojas.")
+    // el taller recibe también la lista de corte y las etiquetas para pegar en cada pieza
+    setArmandoArchivos(true)
+    let etiquetas: ArrayBuffer | null = null
+    try {
+      etiquetas = await pdfEtiquetas(hp)
+    } catch {
+      etiquetas = null
+    } finally {
+      setArmandoArchivos(false)
+    }
     const mats = [...new Set(m.piezas.map((p) => `${materialDe(p.material).nombre} ${Math.round(p.grosor * 10) / 10} mm`))].slice(0, 3).join(", ")
     const herr = m.compras.filter((c) => !/^Canto/.test(c.nombre)).slice(0, 6).map((c) => `${c.cantidad} ${c.nombre}`)
     const nota = [`${nombre}: ${nMuebles} ${nMuebles === 1 ? "mueble" : "muebles"}, ${m.piezas.length} piezas.`, `Material: ${textoHojas(hp)}.`, herr.length ? `Herrajes: ${herr.join(", ")}.` : "", avisosHojas(hp), "Quiero que me lo corten."].filter(Boolean).join(" ")
     const ok = mandarVariosAFabricar(
-      hp.archivos,
+      [...hp.archivos, ...(etiquetas ? [{ nombre: nombreArchivo("lista-de-corte-y-etiquetas.pdf"), contenido: etiquetas }] : [])],
       locale || "mx",
       { pieza: `${nombre} (${m.piezas.length} piezas)`, medidas: `${hp.hojas} ${hp.hojas === 1 ? "hoja" : "hojas"} con las piezas acomodadas`, material: mats, proceso: "Corte CNC", cantidad: `1 proyecto (${m.piezas.length} piezas)`, nota: nota.slice(0, 1400), ...(hp.estimado ? { estimado: hp.estimado } : {}) },
-      `${nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w-]+/g, "-").slice(0, 40) || "proyecto"}-hojas.zip`,
+      nombreArchivo("hojas.zip"),
     )
     if (!ok) setAvisoMaquila("No se pudo mandar desde este navegador. Ve a Piezas y descarga, baja los archivos y súbelos en la solicitud.")
   }
@@ -683,6 +718,9 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
       <button type="button" onClick={descargarPdf} disabled={!nMuebles || haciendoPdf} className="whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40" title="Descarga un PDF con el 3D, los muebles, acabados y el precio aproximado">
         {haciendoPdf ? "PDF…" : "PDF ↓"}
       </button>
+      <button type="button" onClick={descargarEtiquetas} disabled={!nMuebles || armandoArchivos} className="hidden whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40 lg:block" title="Lista de corte y una etiqueta con número y QR por pieza, para hojas de etiquetas carta (30 por hoja, 2 5/8 × 1 pulgada)">
+        Etiquetas ↓
+      </button>
       <Proyectos nombre={nombre} cambiarNombre={setNombre} doc={doc} proyectoId={proyectoId} marcar={setProyectoId} abrir={abrirProyecto} />
       <input value={nombre} onChange={(e) => setNombre(e.target.value.slice(0, 60))} className="hidden w-40 min-w-0 rounded-[8px] border border-transparent bg-transparent px-2 py-1 text-[13px] text-white hover:border-[#2A3546] focus:border-[#FF6A1A] focus:outline-none xl:block" aria-label="Nombre del proyecto" />
       <div className="ml-auto flex items-center gap-3">
@@ -694,8 +732,8 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
         )}
         {avisoMaquila && <span className="max-w-[16rem] text-[11px] leading-tight text-[#FFCF9E]" role="status">{avisoMaquila}</span>}
         {paso === 1 && (
-          <button type="button" onClick={mandarAMaquilar} disabled={!nMuebles || m.errores.length > 0} className="whitespace-nowrap rounded-[10px] border border-[#19B374] px-3 py-2 text-[13px] font-bold text-[#5FE0A6] hover:bg-[#0F2A1E] disabled:opacity-40" title={m.errores.length ? "Corrige los avisos del proyecto para mandarlo" : "Manda tu proyecto acomodado en hojas a los talleres de tu ciudad: te mandan su precio y eliges"}>
-            Mandar a maquilar
+          <button type="button" onClick={mandarAMaquilar} disabled={!nMuebles || m.errores.length > 0 || armandoArchivos} className="whitespace-nowrap rounded-[10px] border border-[#19B374] px-3 py-2 text-[13px] font-bold text-[#5FE0A6] hover:bg-[#0F2A1E] disabled:opacity-40" title={m.errores.length ? "Corrige los avisos del proyecto para mandarlo" : "Manda tu proyecto acomodado en hojas a los talleres de tu ciudad: te mandan su precio y eliges"}>
+            {armandoArchivos ? "Preparando…" : "Mandar a maquilar"}
           </button>
         )}
         {paso === 1 && (
