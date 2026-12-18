@@ -146,7 +146,7 @@ export default async function CotizarPage({
             <FormSolicitudTaller taller={t?.handle} nombreTaller={t?.nombre} servicioInicial={servicio} necesidadInicial={necesidad} descripcionInicial={descripcionInicial} prellenado={prellenado} />
               {/* Ronda 13: en el celular la lista (plegada) va después del formulario; elegir taller es opcional */}
               <div className="lg:hidden">
-                <TalleresCerca talleres={talleres.filter((x) => x.handle !== t?.handle)} proceso={proceso || servicio} query={query} ocultarSinUbicacion />
+                <TalleresCerca talleres={talleres.filter((x) => x.handle !== t?.handle)} proceso={proceso || servicio} query={query} ocultarSinUbicacion muebles={!!prellenado && "partes" in prellenado && !!prellenado.partes} />
               </div>
             </div>
           )}
@@ -156,7 +156,7 @@ export default async function CotizarPage({
             {/* Ronda 10: en el celular la lista salía dos veces (aquí y antes del botón
                 final). En el celular va sólo antes del botón final. */}
             <div className="hidden lg:block">
-              <TalleresCerca talleres={talleres.filter((x) => x.handle !== t?.handle)} proceso={proceso || servicio} query={query} />
+              <TalleresCerca talleres={talleres.filter((x) => x.handle !== t?.handle)} proceso={proceso || servicio} query={query} muebles={!!prellenado && "partes" in prellenado && !!prellenado.partes} />
             </div>
             <LocalizedClientLink
               href="/cotizar/suministro"
