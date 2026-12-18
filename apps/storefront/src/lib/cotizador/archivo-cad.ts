@@ -244,7 +244,7 @@ export function leerDxf(texto: string): GeoCad {
   let poliCerrada = false
   let poliGrabado = false
   let grabado = 0
-  const esCapaGrabado = (d: [number, string][]) => /GRAB|ENGRAV/i.test(d.find((x) => x[0] === 8)?.[1] || "")
+  const esCapaGrabado = (d: [number, string][]) => /GRAB|ENGRAV|ETIQUETA/i.test(d.find((x) => x[0] === 8)?.[1] || "") // ETIQUETA: el número de pieza (se marca, no se corta)
   while (i < lista.length) {
     if (lista[i][0] !== 0) {
       i++

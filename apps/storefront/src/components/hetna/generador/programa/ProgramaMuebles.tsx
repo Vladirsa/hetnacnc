@@ -62,7 +62,7 @@ import type { Frente } from "@/lib/generador/gabinete"
 import { TABLEROS_INICIO } from "@/lib/generador/tableros"
 import { herrajeDe } from "@/lib/generador/herrajes"
 import { BibliotecaHerrajes, useHerrajes } from "../BibliotecaHerrajes"
-import { mandarVariosAFabricar } from "@/lib/generador/aCotizador"
+import { mandarVariosAFabricar, slugArchivo } from "@/lib/generador/aCotizador"
 import { avisosHojas, hojasParaFabricar, materialReferencia, textoHojas } from "@/lib/generador/hojasFabricar"
 import { HOJA_MELAMINA_16, HOJA_TRIPLAY_15, LEYENDA_REFERENCIA } from "@/lib/cotizador/referencias-dueno"
 import type { AmbienteVista, ArrastreMueble } from "../Mueble3D"
@@ -526,8 +526,9 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   const [avisoMaquila, setAvisoMaquila] = useState("")
   const [armandoArchivos, setArmandoArchivos] = useState(false)
   // con veta (encino, nogal…) las piezas no se giran contra la veta
-  const hojasProyecto = () => hojasParaFabricar(m.piezas, { proyecto: nombre, conVeta: (mat) => materialDe(mat).veta })
-  const nombreArchivo = (fin: string) => `${nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w-]+/g, "-").slice(0, 40) || "proyecto"}-${fin}`
+  const hojasProyecto = () => hojasParaFabricar(m.piezas, { proyecto: nombre, numeros: true, conVeta: (mat) => materialDe(mat).veta })
+  const nombreArchivo = (fin: string) => `${slugArchivo(nombre, "proyecto")}-${fin}`
+  const enviando = useRef(false) // un solo envío aunque le den doble clic
   // lista de corte y etiquetas con QR (el número de cada pieza es el que va en el DXF)
   const pdfEtiquetas = async (hp: ReturnType<typeof hojasParaFabricar>) => {
     const { etiquetasPdf } = await import("@/lib/generador/etiquetasPdf")
@@ -552,29 +553,32 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   }
   const mandarAMaquilar = async () => {
     setAvisoMaquila("")
-    if (armandoArchivos || !m.piezas.length || m.errores.length) return
+    if (enviando.current || !m.piezas.length || m.errores.length) return
     const hp = hojasProyecto()
     if (!hp.archivos.length) return setAvisoMaquila("No se pudieron acomodar las piezas en hojas.")
     // el taller recibe también la lista de corte y las etiquetas para pegar en cada pieza
+    enviando.current = true
     setArmandoArchivos(true)
     let etiquetas: ArrayBuffer | null = null
     try {
       etiquetas = await pdfEtiquetas(hp)
     } catch {
       etiquetas = null
-    } finally {
-      setArmandoArchivos(false)
     }
     const mats = [...new Set(m.piezas.map((p) => `${materialDe(p.material).nombre} ${Math.round(p.grosor * 10) / 10} mm`))].slice(0, 3).join(", ")
     const herr = m.compras.filter((c) => !/^Canto/.test(c.nombre)).slice(0, 6).map((c) => `${c.cantidad} ${c.nombre}`)
-    const nota = [`${nombre}: ${nMuebles} ${nMuebles === 1 ? "mueble" : "muebles"}, ${m.piezas.length} piezas.`, `Material: ${textoHojas(hp)}.`, herr.length ? `Herrajes: ${herr.join(", ")}.` : "", avisosHojas(hp), "Quiero que me lo corten."].filter(Boolean).join(" ")
+    const nota = [`${nombre}: ${nMuebles} ${nMuebles === 1 ? "mueble" : "muebles"}, ${m.piezas.length} piezas.`, `Material: ${textoHojas(hp)}.`, herr.length ? `Herrajes: ${herr.join(", ")}.` : "", avisosHojas(hp), "Los números de pieza van en la capa ETIQUETA (se marcan, no se cortan) y en el PDF de etiquetas.", "Quiero que me lo corten."].filter(Boolean).join(" ")
     const ok = mandarVariosAFabricar(
       [...hp.archivos, ...(etiquetas ? [{ nombre: nombreArchivo("lista-de-corte-y-etiquetas.pdf"), contenido: etiquetas }] : [])],
       locale || "mx",
       { pieza: `${nombre} (${m.piezas.length} piezas)`, medidas: `${hp.hojas} ${hp.hojas === 1 ? "hoja" : "hojas"} con las piezas acomodadas`, material: mats, proceso: "Corte CNC", cantidad: `1 proyecto (${m.piezas.length} piezas)`, nota: nota.slice(0, 1400), ...(hp.estimado ? { estimado: hp.estimado } : {}) },
       nombreArchivo("hojas.zip"),
     )
-    if (!ok) setAvisoMaquila("No se pudo mandar desde este navegador. Ve a Piezas y descarga, baja los archivos y súbelos en la solicitud.")
+    if (!ok) {
+      enviando.current = false
+      setArmandoArchivos(false)
+      setAvisoMaquila("No se pudo mandar desde este navegador. Ve a Piezas y descarga, baja los archivos y súbelos en la solicitud.")
+    } else if (!etiquetas) setAvisoMaquila("Se mandó sin la lista de corte y las etiquetas (no se pudo hacer el PDF): bájalas con «Etiquetas» y súbelas en la solicitud.")
   }
 
   const descargarPdf = async () => {

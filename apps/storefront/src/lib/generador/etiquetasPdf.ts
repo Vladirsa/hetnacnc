@@ -8,7 +8,7 @@
 //
 // El QR lleva el texto de la etiqueta (no una liga): se lee sin internet.
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib"
-import { encode } from "uqr"
+import { codigoQR } from "./qr"
 import type { FilaCorte } from "./hojasFabricar"
 
 const PT = 72 // puntos por pulgada
@@ -23,7 +23,7 @@ const limpio = (s: string) =>
   s
     .replace(/[\u2013\u2014]/g, "-")
     .replace(/[\u201C\u201D«»]/g, '"')
-    .replace(/[^\x20-\x7E\u00A0-\u00FF]/g, "")
+    .replace(/[^\x20-\x7E\u00A0-\u00FF\u20AC\u2018\u2019\u2022\u2026]/g, "")
 
 function cortar(t: string, f: PDFFont, tam: number, ancho: number) {
   if (f.widthOfTextAtSize(t, tam) <= ancho) return t
@@ -50,15 +50,22 @@ function dosRenglones(t: string, f: PDFFont, tam: number, ancho: number): string
 
 const medidas = (r: FilaCorte) => `${r.largo} × ${r.ancho} × ${Math.round(r.grosor * 10) / 10} mm`
 
-/** Texto del QR de una pieza (corto, para que el código no salga muy denso). */
-export const textoQR = (proyecto: string, r: FilaCorte) =>
-  `HETNA ${proyecto.slice(0, 40)} | #${r.n} ${r.nombre.slice(0, 70)} | ${r.largo}x${r.ancho}x${Math.round(r.grosor * 10) / 10} mm | ${r.material.slice(0, 40)}`
+/** Texto del QR de una pieza: corto, para que el código salga poco denso y se lea impreso en papelería. */
+export const textoQR = (r: FilaCorte) => `#${r.n} ${r.nombre.slice(0, 48)} ${r.largo}x${r.ancho}x${Math.round(r.grosor * 10) / 10}`
 
 function qr(page: PDFPage, texto: string, x: number, y: number, lado: number) {
-  const { data, size } = encode(texto, { ecc: "M", border: 0 })
+  const data = codigoQR(texto)
+  const size = data.length
   const m = lado / size
+  // un rectángulo por cada tramo de módulos negros seguidos del renglón (no uno por módulo)
   for (let i = 0; i < size; i++)
-    for (let j = 0; j < size; j++) if (data[i][j]) page.drawRectangle({ x: x + j * m, y: y + lado - (i + 1) * m, width: m + 0.05, height: m + 0.05, color: TINTA })
+    for (let j = 0; j < size; j++) {
+      if (!data[i][j]) continue
+      let k = j
+      while (k + 1 < size && data[i][k + 1]) k++
+      page.drawRectangle({ x: x + j * m, y: y + lado - (i + 1) * m, width: (k - j + 1) * m + 0.05, height: m + 0.05, color: TINTA })
+      j = k
+    }
 }
 
 export async function etiquetasPdf(lista: FilaCorte[], o: { proyecto: string; fecha?: Date }): Promise<Uint8Array> {
@@ -74,10 +81,10 @@ export async function etiquetasPdf(lista: FilaCorte[], o: { proyecto: string; fe
   const M = 0.6 * PT
   const cols = [
     { t: "#", x: M, w: 26 },
-    { t: "Pieza", x: M + 30, w: 230 },
-    { t: "Medidas", x: M + 266, w: 104 },
-    { t: "Material", x: M + 374, w: 104 },
-    { t: "Hoja", x: M + 482, w: CARTA.w - M - (M + 482) },
+    { t: "Pieza", x: M + 30, w: 200 },
+    { t: "Medidas", x: M + 236, w: 100 },
+    { t: "Material", x: M + 340, w: 104 },
+    { t: "Hoja", x: M + 448, w: CARTA.w - M - (M + 448) },
   ]
   let page = pdf.addPage([CARTA.w, CARTA.h])
   let y = CARTA.h - M
@@ -87,7 +94,7 @@ export async function etiquetasPdf(lista: FilaCorte[], o: { proyecto: string; fe
       y -= 22
       page.drawText(`Lista de corte · ${lista.length} ${lista.length === 1 ? "pieza" : "piezas"} · ${fecha}`, { x: M, y: y - 10, size: 10, font: f, color: GRIS })
       y -= 16
-      page.drawText("El número de cada pieza va dibujado en el archivo (DXF) y en su etiqueta. Medidas de corte: largo × ancho × grosor.", { x: M, y: y - 9, size: 8.5, font: f, color: GRIS })
+      page.drawText("El número de cada pieza va en el archivo (DXF, capa ETIQUETA: se marca, no se corta) y en su etiqueta. Medidas: largo × ancho × grosor.", { x: M, y: y - 9, size: 8.5, font: f, color: GRIS })
       y -= 22
     }
     for (const c of cols) page.drawText(c.t, { x: c.x, y: y - 9, size: 9, font: fb, color: TINTA })
@@ -117,7 +124,7 @@ export async function etiquetasPdf(lista: FilaCorte[], o: { proyecto: string; fe
     const yTop = CARTA.h - ET.y0 - Math.floor(i / ET.cols) * ET.h
     const pad = 6
     const lado = ET.h - 2 * pad
-    qr(page, textoQR(proyecto, { ...r, nombre: limpio(r.nombre), material: limpio(r.material) }), x + pad, yTop - pad - lado, lado)
+    qr(page, textoQR(r), x + pad, yTop - pad - lado, lado)
     const tx = x + pad + lado + 6
     const ancho = ET.w - (tx - x) - pad
     const num = `#${r.n}`

@@ -575,7 +575,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
     const filas = listaCorte(m)
     const herr = m.compras.filter((c) => !/^Canto/.test(c.nombre)).slice(0, 6).map((c) => `${c.cantidad} ${c.nombre}`)
     // el proyecto acomodado en hojas: un DXF por hoja y el estimado de referencia
-    const hp = hojasParaFabricar(m.piezas, { proyecto: nombre, copias, largo: hoja.largo, ancho: hoja.ancho, separacion, margen: Math.max(0, numero(ah.margen) || 0), conVeta, vetaDe })
+    const hp = hojasParaFabricar(m.piezas, { proyecto: nombre, copias, largo: hoja.largo, ancho: hoja.ancho, separacion, margen: Math.max(0, numero(ah.margen) || 0), conVeta, vetaDe, numeros: etiquetas })
     const nota = [`${nombre}: ${m.piezas.length} piezas, ${Math.round(m.medidas.ancho)} × ${Math.round(m.medidas.fondo)} × ${Math.round(m.medidas.alto)} mm.`, `Material: ${textoHojas(hp)}.`, m.cantoMetros ? `Canto: ${m.cantoMetros} m.` : "", herr.length ? `Herrajes: ${herr.join(", ")}.` : "", avisosHojas(hp), fabricar ? "Quiero que me lo corten." : "Quiero el precio del corte."].filter(Boolean).join(" ")
     // Precio de cliente: la solicitud de /cotizar con el mueble, su material
     // (melamina tal cual, como texto) y sus piezas; ya no la app del taller.

@@ -72,7 +72,7 @@ export function hojasParaFabricar(
     copias?: number
     conVeta?: boolean | ((material: string) => boolean) // respetar la veta (todo, o por material)
     vetaDe?: (nombrePieza: string) => Veta
-    numeros?: boolean // número de cada pieza dibujado en el DXF (sin dato: sí)
+    numeros?: boolean // número de cada pieza dibujado en el DXF, capa ETIQUETA (sin dato: no)
   },
 ): HojasProyecto {
   const copias = Math.max(1, Math.round(o.copias || 1))
@@ -99,19 +99,14 @@ export function hojasParaFabricar(
     const ancho = o.ancho || hojaRef.ancho
     const r = acomodarEnTablero(
       g.idx.map((i) => ({ id: `p${i}`, nombre: piezas[i].nombre, trazos: piezasTendidas([piezas[i]]), veta: o.vetaDe ? o.vetaDe(piezas[i].nombre) : ("largo" as const), cantidad: copias })),
-      { largo, ancho, separacion: o.separacion ?? 8, margen: o.margen ?? 10, conVeta: typeof o.conVeta === "function" ? o.conVeta(material) : !!o.conVeta, etiquetas: o.numeros !== false, desde },
+      { largo, ancho, separacion: o.separacion ?? 8, margen: o.margen ?? 10, conVeta: typeof o.conVeta === "function" ? o.conVeta(material) : !!o.conVeta, etiquetas: !!o.numeros, desde },
     )
-    // el número de cada pieza: acomodarEnTablero los da en orden (pieza por pieza, copia por copia)
-    const enHoja = new Map<number, string>()
-    r.hojas.forEach((h, k) => h.colocadas.forEach((c) => enHoja.set(c.n, `Hoja ${k + 1} de ${r.hojas.length}`)))
-    g.idx.forEach((i, t) => {
-      const b = cajaPieza(piezas[i])
-      for (let c = 0; c < copias; c++) {
-        const n = desde + t * copias + c + 1
-        lista.push({ n, nombre: piezas[i].nombre, material: g.nombre, largo: Math.round(Math.max(b.w, b.h)), ancho: Math.round(Math.min(b.w, b.h)), grosor: g.grosor, hoja: enHoja.get(n) || "Archivo aparte (no cabe en la hoja)" })
-      }
-    })
-    desde += g.idx.length * copias
+    // la lista de corte con los mismos números que acomodarEnTablero dibujó
+    for (const x of r.numeradas) {
+      const p = piezas[Number(x.id.slice(1))]
+      lista.push({ n: x.n, nombre: p.nombre, material: g.nombre, largo: Math.round(Math.max(x.w, x.h)), ancho: Math.round(Math.min(x.w, x.h)), grosor: g.grosor, hoja: x.hoja === null ? "Aparte: no cabe" : `Hoja ${x.hoja + 1} de ${r.hojas.length}` })
+      desde = Math.max(desde, x.n)
+    }
     // lo que no cabe en una hoja va en su propio archivo (no se pierde)
     for (const nom of new Set(r.noCaben)) {
       // acomodarEnTablero las nombra "Costado (2100 × 560 mm)"
@@ -151,18 +146,6 @@ export function hojasParaFabricar(
     estimado: e && e.max > 0 ? { min: e.min, max: e.max } : null,
     lista,
   }
-}
-
-// rectángulo que envuelve la pieza tendida (sus medidas de corte)
-function cajaPieza(p: PiezaMueble) {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
-  for (const t of piezasTendidas([p])) for (const [x, y] of t.pts) {
-    x0 = Math.min(x0, x)
-    y0 = Math.min(y0, y)
-    x1 = Math.max(x1, x)
-    y1 = Math.max(y1, y)
-  }
-  return isFinite(x0) ? { w: x1 - x0, h: y1 - y0 } : { w: 0, h: 0 }
 }
 
 /** Para la nota del taller: lo que no cabe y lo que no entra al estimado. */

@@ -32,7 +32,9 @@ export type OpcionesHoja = {
 }
 export type Colocada = { id: string; nombre: string; n: number; x: number; y: number; w: number; h: number; girada: boolean }
 export type HojaAcomodada = { colocadas: Colocada[]; usado: number }
-export type Acomodo = { hojas: HojaAcomodada[]; noCaben: string[]; aprovechamiento: number; piezas: number; trazos: Trazo[] }
+/** Cada pieza (y copia) con el número que lleva dibujado; hoja: índice de su hoja, null si no cupo. */
+export type Numerada = { id: string; n: number; w: number; h: number; hoja: number | null }
+export type Acomodo = { hojas: HojaAcomodada[]; noCaben: string[]; aprovechamiento: number; piezas: number; trazos: Trazo[]; numeradas: Numerada[] }
 
 export const HOJAS_TABLERO: { id: string; nombre: string; largo: number; ancho: number }[] = [
   { id: "2440x1220", nombre: "MDF / triplay 2440 × 1220", largo: 2440, ancho: 1220 },
@@ -213,12 +215,15 @@ export function acomodarEnTablero(piezas: PiezaHoja[], o: OpcionesHoja): Acomodo
     }
   })
   const areaPiezas = res.hojas.reduce((t, h) => t + h.usado, 0)
+  const hojaDe = new Map<number, number>()
+  res.hojas.forEach((h, k) => h.col.forEach((c) => hojaDe.set(c.n, k)))
   return {
     hojas: res.hojas.map((h) => ({ colocadas: h.col.map((c) => ({ ...c, x: c.x + m, y: c.y + m })), usado: h.usado })),
     noCaben: res.noCaben.map((it) => `${it.nombre} (${Math.round(Math.max(it.w, it.h))} × ${Math.round(Math.min(it.w, it.h))} mm)`),
     aprovechamiento: res.hojas.length ? areaPiezas / (res.hojas.length * o.largo * o.ancho) : 0,
     piezas: items.length,
     trazos,
+    numeradas: items.map((it) => ({ id: it.id, n: it.n, w: it.w, h: it.h, hoja: hojaDe.get(it.n) ?? null })),
   }
 }
 
