@@ -32,6 +32,7 @@ import { BIBLIOTECA, IMANES, type TipoIman, cortarPorLimite, formasDeVector, fra
 import { anidar, hojasComoDibujo, separarPiezas } from "@/lib/generador/anidado"
 import { gris, umbralAutomatico, vectorizar } from "@/lib/generador/trazado"
 import { dibujoDXF, dibujoSVG, leerDXF, leerSVG } from "@/lib/generador/vectores"
+import { leerPDF } from "@/lib/generador/leerPDF"
 import { useTinta } from "@/lib/hetna/tema-estudio"
 import { desplazamiento, leerMedida } from "@/lib/disenador/medidas"
 import { ajustarACurva, rectanguloPor3, copiasEnCurva, dividirConVector, espiral, inclinar } from "@/lib/disenador/copias"
@@ -294,6 +295,17 @@ export function DisenadorVectorial() {
     })
     setNodoSel(null)
   }, [])
+  /** Salta a cualquier paso del historial (los pasos de adelante siguen disponibles para rehacer). */
+  const irAPaso = (j: number) => {
+    const todos = [...pasado.current, doc, ...[...futuro.current].reverse()]
+    if (j < 0 || j >= todos.length || j === pasado.current.length) return
+    pasado.current = todos.slice(0, j)
+    futuro.current = todos.slice(j + 1).reverse()
+    setDoc(todos[j])
+    setSel([])
+    setNodoSel(null)
+    setVersionHist((v) => v + 1)
+  }
   const rehacer = useCallback(() => {
     setDoc((d) => {
       const sig = futuro.current.pop()
@@ -1493,8 +1505,9 @@ export function DisenadorVectorial() {
   const importar = async (archivo?: File | null) => {
     if (!archivo) return
     try {
-      const txt = await archivo.text()
-      const d = archivo.name.toLowerCase().endsWith(".svg") ? leerSVG(txt) : leerDXF(txt)
+      const nom = archivo.name.toLowerCase()
+      const esPdf = nom.endsWith(".pdf") || nom.endsWith(".ai")
+      const d = esPdf ? await leerPDF(await archivo.arrayBuffer()) : nom.endsWith(".svg") ? leerSVG(await archivo.text()) : leerDXF(await archivo.text())
       if (!d.trazos.length) return setAviso(d.avisos[0] || "No encontré líneas en el archivo.")
       const formas = desdeTrazos(d.trazos, capaActiva, doc.capas.map((c) => c.id))
       const b = cajaDe(formas)!
@@ -1503,8 +1516,9 @@ export function DisenadorVectorial() {
       agregar(puestas)
       if (b.x1 - b.x0 > doc.hoja.ancho || b.y1 - b.y0 > doc.hoja.alto) setAviso("El dibujo es más grande que la hoja: revisa la medida de la hoja.")
       setTimeout(() => ajustarVista(cajaDe(puestas)), 30)
+      if (esPdf && d.avisos.length) setAviso(d.avisos[0])
     } catch {
-      setAviso("No pude leer el archivo. Sube un DXF o un SVG.")
+      setAviso("No pude leer el archivo. Sube un DXF, SVG, PDF o AI.")
     }
   }
 
@@ -2838,10 +2852,52 @@ export function DisenadorVectorial() {
           </div>
         </Bloque>
 
+        <Bloque titulo="Historial de cambios">
+          <Nota>Cada cambio es un paso. Toca uno para volver a ese momento; los pasos de adelante se pueden rehacer mientras no hagas algo nuevo.</Nota>
+          {(() => {
+            const todos = [...pasado.current, doc, ...[...futuro.current].reverse()]
+            const actual = pasado.current.length
+            const describir = (i: number) => {
+              if (i === 0) return t("Inicio")
+              const a = todos[i - 1], b = todos[i]
+              const dn = b.formas.length - a.formas.length
+              if (dn > 0) return `+${dn} ${t("formas")}`
+              if (dn < 0) return `${dn} ${t("formas")}`
+              if ((b.cotas?.length || 0) !== (a.cotas?.length || 0) || (b.guias?.length || 0) !== (a.guias?.length || 0)) return t("Cotas o guías")
+              if (b.capas !== a.capas) return t("Capas")
+              return t("Cambio de forma o posición")
+            }
+            const desde = Math.max(0, todos.length - 30)
+            return (
+              <ul className="flex max-h-56 flex-col gap-0.5 overflow-y-auto">
+                {todos
+                  .map((_, i) => i)
+                  .slice(desde)
+                  .reverse()
+                  .map((i) => (
+                    <li key={i}>
+                      <button
+                        type="button"
+                        onClick={() => irAPaso(i)}
+                        aria-current={i === actual}
+                        className={`flex w-full items-center justify-between rounded-[6px] px-2 py-1 text-left text-[12.5px] ${i === actual ? "bg-[#F07A1A]/25 font-semibold" : i > actual ? "text-white/40 hover:bg-white/5" : "hover:bg-white/5"}`}
+                      >
+                        <span>
+                          {t("Paso")} {i}
+                        </span>
+                        <span className="text-[11.5px] text-[#8A97AB]">{describir(i)}</span>
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            )
+          })()}
+        </Bloque>
+
         <Bloque titulo="Archivo">
           <label className="cursor-pointer rounded-[8px] bg-[#2B3648] px-3 py-2 text-center text-[13px] font-semibold hover:bg-[#344158]">
-            <T>Importar DXF o SVG</T>
-            <input type="file" accept=".dxf,.svg" className="hidden" onChange={(e) => {
+            <T>Importar DXF, SVG, PDF o AI</T>
+            <input type="file" accept=".dxf,.svg,.pdf,.ai" className="hidden" onChange={(e) => {
               importar(e.target.files?.[0])
               e.target.value = ""
             }} />
