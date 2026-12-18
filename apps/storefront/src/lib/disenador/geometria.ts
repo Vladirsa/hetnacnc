@@ -24,7 +24,19 @@ export type Capa = { id: string; nombre: string; color: string; visible: boolean
 export const operacionDe = (c: Capa): string => c.operacion ?? c.id
 export type Hoja = { ancho: number; alto: number; espesor: number }
 /** Cota: medida visible entre dos puntos. d = separación de la línea de cota (mm; positivo a la izquierda de a→b). No se maquina. */
-export type Cota = { id: string; a: P; b: P; d: number }
+export type Cota = { id: string; a: P; b: P; d: number; ra?: Ancla; rb?: Ancla }
+/** Punto al que se pega un extremo de la cota: un nodo de una forma, o una esquina de la caja de varias formas. Así la cota sigue a la pieza. */
+export type Ancla = { f: string; n: number } | { c: string[]; x: 0 | 1; y: 0 | 1 }
+const esAncla = (a: unknown): a is Ancla => {
+  const o = a as Record<string, unknown> | null
+  if (!o || typeof o !== "object") return false
+  if (typeof o.f === "string") return Number.isInteger(o.n)
+  return Array.isArray(o.c) && o.c.every((x) => typeof x === "string") && (o.x === 0 || o.x === 1) && (o.y === 0 || o.y === 1)
+}
+export const limpiarCota = (c: Cota): Cota => {
+  const { ra, rb, ...base } = c
+  return { ...base, ...(esAncla(ra) ? { ra } : {}), ...(esAncla(rb) ? { rb } : {}) }
+}
 /** Guía: línea de ayuda infinita (vertical en x = pos, u horizontal en y = pos). Atrae el cursor y no se maquina. */
 export type Guia = { id: string; eje: "x" | "y"; pos: number }
 export type Documento = { version: 1; nombre: string; formas: Forma[]; capas: Capa[]; hoja: Hoja; unidades: "mm" | "in"; relieve?: RelieveDoc; cotas?: Cota[]; guias?: Guia[] }
@@ -722,7 +734,7 @@ export function documentoValido(x: unknown): Documento | null {
     hoja: { ancho: num(d.hoja.ancho) ? d.hoja.ancho : 600, alto: num(d.hoja.alto) ? d.hoja.alto : 400, espesor: num(d.hoja.espesor) ? d.hoja.espesor : 18 },
     unidades: d.unidades === "in" ? "in" : "mm",
     ...(relieveValido(d.relieve) ? { relieve: relieveValido(d.relieve) } : {}),
-    ...(Array.isArray(d.cotas) ? { cotas: d.cotas.filter((c) => c && typeof c.id === "string" && pt(c.a) && pt(c.b) && num(c.d)) } : {}),
+    ...(Array.isArray(d.cotas) ? { cotas: d.cotas.filter((c) => c && typeof c.id === "string" && pt(c.a) && pt(c.b) && num(c.d)).map(limpiarCota) } : {}),
     ...(Array.isArray(d.guias) ? { guias: d.guias.filter((g) => g && typeof g.id === "string" && (g.eje === "x" || g.eje === "y") && num(g.pos)) } : {}),
   }
 }

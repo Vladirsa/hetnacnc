@@ -106,6 +106,7 @@ export const EN: Record<string, string> = {
   "Abriendo…": "Opening…",
   "Abriendo herramienta…": "Opening tool…",
   "Mi proyecto": "My project",
+  "Las guías se arrastran con la herramienta Seleccionar. Una cota que empieza y termina en nodos, o la de «Acotar lo elegido», sigue a la pieza cuando la mueves o la cambias de tamaño.": "Guides can be dragged with the Select tool. A dimension that starts and ends on nodes, or the one from “Dimension the selection”, follows the piece when you move or resize it.",
   "Letra de una línea y plantilla (stencil)": "Single-line text and stencil",
   "Letra de una línea: la fresa o el láser recorre cada letra con un solo trazo (rápido, ideal para grabar). Plantilla: abre puentes en las letras con hueco para que no se caigan al cortar.": "Single-line text: the bit or laser follows each letter with one stroke (fast, ideal for engraving). Stencil: opens bridges in letters with holes so they do not fall out when cut.",
   "Texto de una línea": "Single-line text",

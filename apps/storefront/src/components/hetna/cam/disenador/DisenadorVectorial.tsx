@@ -38,7 +38,7 @@ import { useTinta } from "@/lib/hetna/tema-estudio"
 import { desplazamiento, leerMedida } from "@/lib/disenador/medidas"
 import { sabeLetra, textoUnaLinea } from "@/lib/disenador/letraLinea"
 import { ajustarACurva, rectanguloPor3, copiasEnCurva, dividirConVector, espiral, inclinar } from "@/lib/disenador/copias"
-import { acotarCaja, geometriaCota, separacionPor } from "@/lib/disenador/cotas"
+import { acotarCaja, anclaEnPunto, geometriaCota, resolverCota, separacionPor } from "@/lib/disenador/cotas"
 import { type Aviso, type ModoPerro, chaflan, esquinasDePerro, esquinasDificiles, extender, ranura, revisarDiseno } from "@/lib/disenador/fabricacion"
 import {
   type Alineacion,
@@ -280,7 +280,8 @@ export function DisenadorVectorial() {
 
   const svgRef = useRef<SVGSVGElement>(null)
   const arrastre = useRef<null | {
-    tipo: "mover" | "escala" | "girar" | "pan" | "nodo" | "manija" | "caja" | "dibujo" | "curva" | "medir"
+    tipo: "mover" | "escala" | "girar" | "pan" | "nodo" | "manija" | "caja" | "dibujo" | "curva" | "medir" | "guia"
+    guiaId?: string
     inicio: P
     inicioPx: [number, number]
     original: Forma[]
@@ -388,7 +389,7 @@ export function DisenadorVectorial() {
   const acotarSeleccion = () => {
     const c = cajaDe(formasSel)
     if (!c) return setAviso("Elige algo para acotarlo.")
-    cambiar((d) => ({ ...d, cotas: [...(d.cotas || []), ...acotarCaja(c)] }))
+    cambiar((d) => ({ ...d, cotas: [...(d.cotas || []), ...acotarCaja(c, 10, formasSel.map((f) => f.id))] }))
   }
   const cargarFondo = (archivo: File | undefined) => {
     if (!archivo) return
@@ -639,6 +640,11 @@ export function DisenadorVectorial() {
   }
 
   // forma bajo el cursor: la línea más cercana; si no, la cerrada más chica que lo contiene
+  // guía bajo el cursor (a 6 px o menos)
+  const guiaCerca = (p: P) => {
+    const tol = 6 / vista.z
+    return (doc.guias || []).find((g) => Math.abs((g.eje === "x" ? p[0] : p[1]) - g.pos) < tol) ?? null
+  }
   const formaEn = (p: P): Forma | null => {
     const tol = PX_TOCAR / vista.z
     let mejor: Forma | null = null, dm = tol
@@ -800,7 +806,7 @@ export function DisenadorVectorial() {
       const a = puntos[0].p
       const b = puntos[1].p
       const d = separacionPor(a, b, q)
-      cambiar((dd) => ({ ...dd, cotas: [...(dd.cotas || []), { id: nuevoId(), a, b, d: Math.abs(d) < 1e-6 ? 10 : d }] }))
+      cambiar((dd) => ({ ...dd, cotas: [...(dd.cotas || []), { id: nuevoId(), a, b, d: Math.abs(d) < 1e-6 ? 10 : d, ...(anclaEnPunto(dd.formas, a) ? { ra: anclaEnPunto(dd.formas, a) } : {}), ...(anclaEnPunto(dd.formas, b) ? { rb: anclaEnPunto(dd.formas, b) } : {}) }] }))
       setPuntos([])
       return
     }
@@ -818,6 +824,12 @@ export function DisenadorVectorial() {
         return
       }
       const f = formaEn(p)
+      // una guía se agarra y se arrastra (si no hay una forma encima)
+      const gt = !f ? guiaCerca(p) : null
+      if (gt) {
+        arrastre.current = { tipo: "guia", guiaId: gt.id, inicio: p, inicioPx: px, original: [] }
+        return
+      }
       if (f) {
         let ids = sel
         if (e.shiftKey) ids = sel.includes(f.id) ? sel.filter((i) => !conGrupo([f.id]).includes(i)) : conGrupo([...sel, f.id])
@@ -989,6 +1001,11 @@ export function DisenadorVectorial() {
     setCursor(p)
     const ar = arrastre.current
     if (!ar) {
+      if (herr === "seleccionar") {
+        const g = guiaCerca(p)
+        const eje = g && !formaEn(p) ? g.eje : null
+        if (eje !== guiaSobre) setGuiaSobre(eje)
+      }
       if (["linea", "curva", "arco", "rect", "ranura", "circulo", "elipse", "poligono", "estrella", "texto", "medir", "cota", "guia", "espiral", "rectrot"].includes(herr) || calibrando) imantar(p)
       return
     }
@@ -1030,6 +1047,17 @@ export function DisenadorVectorial() {
     if (!ar.yaGuardo) {
       marcarHistorial()
       ar.yaGuardo = true
+    }
+    if (ar.tipo === "guia" && ar.guiaId) {
+      setDoc((d) => ({
+        ...d,
+        guias: (d.guias || []).map((g) => {
+          if (g.id !== ar.guiaId) return g
+          const v = g.eje === "x" ? p[0] : p[1]
+          return { ...g, pos: iman && cuadricula ? Math.round(v / pasoMm) * pasoMm : red(v, 2) }
+        }),
+      }))
+      return
     }
     const ids = ar.original.map((f) => f.id)
     const reemplazar = (nuevas: Forma[]) => {
@@ -1980,6 +2008,7 @@ export function DisenadorVectorial() {
   // ---------------- buscador de herramientas y acciones, y pestañas del panel ----------------
   const [pestana, setPestana] = useState<Pestana>("objeto")
   // cinta de herramientas con pestañas (como Rhino, Vectric o ArtCAM) y destino de los botones de envío en la franja del proyecto
+  const [guiaSobre, setGuiaSobre] = useState<"x" | "y" | null>(null)
   const [ramas, setRamas] = useState<Record<string, boolean>>({ vectores: true })
   const alternaRama = (k: string) => setRamas((r) => ({ ...r, [k]: !r[k] }))
   const [cinta, setCinta] = useState<"estandar" | "transformar" | "alinear" | "combinar" | "relieve">("estandar")
@@ -2022,7 +2051,7 @@ export function DisenadorVectorial() {
     campoBusca.current?.blur()
   }
 
-  const cursorLienzo = espacio || herr === "mano" ? "grab" : herr === "seleccionar" ? "default" : herr === "nodos" || herr === "tijeras" || herr === "recortar" || herr === "filete" || herr === "chaflan" || herr === "extender" ? "pointer" : "crosshair"
+  const cursorLienzo = espacio || herr === "mano" ? "grab" : herr === "seleccionar" && guiaSobre ? (guiaSobre === "x" ? "ew-resize" : "ns-resize") : herr === "seleccionar" ? "default" : herr === "nodos" || herr === "tijeras" || herr === "recortar" || herr === "filete" || herr === "chaflan" || herr === "extender" ? "pointer" : "crosshair"
   const formaNodos = herr === "nodos" && sel.length === 1 ? doc.formas.find((f) => f.id === sel[0]) : null
   const largoSel = formasSel.reduce((s, f) => s + largo(f), 0)
 
@@ -2232,7 +2261,7 @@ export function DisenadorVectorial() {
                   <line key={g.id} x1={0} y1={q[1]} x2={tam.current.w} y2={q[1]} stroke={tinta("#22D3EE")} strokeWidth={1} strokeDasharray="6 4" opacity={0.8} />
                 )
               })}
-              {[...(doc.cotas || []), ...(cotaVivo ? [cotaVivo] : [])].map((c) => {
+              {[...(doc.cotas || []).map((c) => resolverCota(c, doc.formas)), ...(cotaVivo ? [cotaVivo] : [])].map((c) => {
                 const g = geometriaCota(c, 2 / vista.z)
                 if (!g) return null
                 const a2 = aPx(g.linea[0])
@@ -3051,6 +3080,7 @@ export function DisenadorVectorial() {
 
         <Bloque titulo="Cotas y guías">
           <Nota>Una cota es una medida que se queda dibujada para revisar el diseño. No se maquina ni sale al CAM.</Nota>
+          <Nota>Las guías se arrastran con la herramienta Seleccionar. Una cota que empieza y termina en nodos, o la de «Acotar lo elegido», sigue a la pieza cuando la mueves o la cambias de tamaño.</Nota>
           <div className="grid grid-cols-2 gap-1.5">
             <BotonPanel
               onClick={() => {
