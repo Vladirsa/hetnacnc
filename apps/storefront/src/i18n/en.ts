@@ -107,6 +107,8 @@ export const EN: Record<string, string> = {
   "Abriendo…": "Opening…",
   "Abriendo herramienta…": "Opening tool…",
   "Mi proyecto": "My project",
+  "Plasma StarCAM / Starfire (M07 · M08)": "Plasma StarCAM / Starfire (M07 · M08)",
+  "Plasma · StarCAM / Starfire (M07 · M08)": "Plasma · StarCAM / Starfire (M07 · M08)",
   "Copias en rejilla": "Copies in a grid",
   "Columnas": "Columns",
   "Filas": "Rows",

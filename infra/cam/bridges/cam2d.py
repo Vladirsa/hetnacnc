@@ -306,7 +306,7 @@ POSTS = {
     # donde está el soplete (G92). Los códigos son los de los controles más
     # comunes; confírmalos con el manual de tu control (plasma_enciende/apaga).
     "plasma_codigos_m": {"inicio": ["G90", "G92 X0 Y0"], "fin": "M02", "pausa": None, "comentarios": False, "envolver": False, "programa": None, "crlf": True,
-                         "sin_z": True, "plasma_enciende": "M07", "plasma_apaga": "M08"},
+                         "sin_z": True, "plasma_enciende": "M07", "plasma_apaga": "M08", "ceros_g": True},
 }
 
 
@@ -401,6 +401,9 @@ def texto_para_maquina(lineas: list[str], post: str) -> str:
         salida = ["; " + l[1:-1] if l.startswith("(") and l.endswith(")") else l for l in salida]
     if perfil.get("unidades") == "pulg":
         salida = [l if l.startswith(("(", ";")) else _a_pulgadas(l) for l in salida]
+    if perfil.get("ceros_g"):
+        # G0 → G00, G1 → G01...: así los escribe la configuración de StarCAM
+        salida = [l if l.startswith(("(", ";")) else re.sub(r"^G(\d)(?!\d)", r"G0\1", l) for l in salida]
     if perfil["programa"]:
         salida = [perfil["programa"]] + salida
     if perfil["envolver"]:
@@ -1365,7 +1368,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
         if not (math.isfinite(rampa_cfg) and (rampa_cfg == -1 or 0 <= rampa_cfg <= 200)):
             return error("entrada_invalida", "El largo de la rampa de entrada no es válido.", "Captúralo en mm, entre 0 y 200 (0 = bajar en vertical).")
         if post == "plasma_codigos_m":
-            avisos.append("Este formato enciende el soplete con M07 y lo apaga con M08, sin eje Z: confirma esos códigos en el manual de tu control y haz la primera prueba sin lámina.")
+            avisos.append("Este formato sigue la configuración de StarCAM: soplete M07 (enciende) y M08 (apaga), sin eje Z, inicio G92 X0 Y0 y fin M02. Haz la primera prueba sin lámina.")
         if POSTS[post].get("unidades") == "pulg":
             avisos.append("Este programa sale en pulgadas (G20): revisa que tu control esté en pulgadas antes de correrlo.")
         g.c(f"HETNA CAM Studio 2D - {material_propio['nombre'] if material_propio else material} {espesor:g} mm - post {post}")
