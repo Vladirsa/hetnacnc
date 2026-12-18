@@ -19,6 +19,7 @@ import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { MODELOS_COCINA, opcionesModelo } from "@/lib/generador/bibliotecaCocina"
 import { DISENOS_FRENTE, MATERIALES, TIRADORES, materialDe, muebleCompleto } from "@/lib/generador/componentes"
+import CantoPieza from "./CantoPieza"
 import {
   armarEscena,
   filaDe,
@@ -260,6 +261,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     if (!it || !pzSel) return null
     return m.piezas.find((p) => itemDeNombre(escena, p.nombre) === it.id && nombreEnMueble(escena, it, p.nombre) === pzSel)?.indice ?? null
   }, [selId, pzSel, itemPorId, m, escena])
+  const piezaSel = idxPieza === null ? null : m.piezas.find((p) => p.indice === idxPieza) || null
   const resaltar = useMemo(() => (selId && idxPieza === null ? piezasDe[selId] || [] : []), [selId, idxPieza, piezasDe])
   const precio = useMemo(() => {
     const areas = new Map<string, { material: string; grosor: number; area: number }>()
@@ -347,7 +349,8 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   const ajustarPieza = (nombre: string, aj: AjustePieza | null) => {
     if (!sel) return
     const piezas = { ...(sel.piezas || {}) }
-    if (aj && (aj.material || aj.quitar)) piezas[nombre] = aj
+    // siempre en el mismo orden que leerDoc: si no, «sin guardar» no se apaga al guardar
+    if (aj && (aj.material || aj.quitar || aj.canto)) piezas[nombre] = { ...(aj.material ? { material: aj.material } : {}), ...(aj.quitar ? { quitar: true } : {}), ...(aj.canto ? { canto: aj.canto } : {}) }
     else delete piezas[nombre]
     editar({ piezas: Object.keys(piezas).length ? piezas : undefined })
   }
@@ -567,7 +570,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     }
     const mats = [...new Set(m.piezas.map((p) => `${materialDe(p.material).nombre} ${Math.round(p.grosor * 10) / 10} mm`))].slice(0, 3).join(", ")
     const herr = m.compras.filter((c) => !/^Canto/.test(c.nombre)).slice(0, 6).map((c) => `${c.cantidad} ${c.nombre}`)
-    const nota = [`${nombre}: ${nMuebles} ${nMuebles === 1 ? "mueble" : "muebles"}, ${m.piezas.length} piezas.`, `Material: ${textoHojas(hp)}.`, herr.length ? `Herrajes: ${herr.join(", ")}.` : "", avisosHojas(hp), "Los números de pieza van en la capa ETIQUETA (se marcan, no se cortan) y en el PDF de etiquetas.", "Quiero que me lo corten."].filter(Boolean).join(" ")
+    const nota = [`${nombre}: ${nMuebles} ${nMuebles === 1 ? "mueble" : "muebles"}, ${m.piezas.length} piezas.`, `Material: ${textoHojas(hp)}.`, herr.length ? `Herrajes: ${herr.join(", ")}.` : "", m.cantoMetros ? `Canto: ${m.cantoMetros} m de PVC en las orillas que dice la lista (enchapado aparte).` : "", avisosHojas(hp), "Los números de pieza van en la capa ETIQUETA (se marcan, no se cortan) y en el PDF de etiquetas.", "Quiero que me lo corten."].filter(Boolean).join(" ")
     const ok = mandarVariosAFabricar(
       [...hp.archivos, ...(etiquetas ? [{ nombre: nombreArchivo("lista-de-corte-y-etiquetas.pdf"), contenido: etiquetas }] : [])],
       locale || "mx",
@@ -1062,6 +1065,19 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
                   )}
                 </div>
               </div>
+              {piezaSel && materialDe(piezaSel.material).canto && (
+                <CantoPieza
+                  pieza={piezaSel}
+                  aMano={!!sel.piezas?.[pzSel]?.canto}
+                  cambiar={(canto) => ajustarPieza(pzSel, { ...sel.piezas?.[pzSel], canto })}
+                />
+              )}
+              {piezaSel && !materialDe(piezaSel.material).canto && sel.piezas?.[pzSel]?.canto && (
+                <p className="text-[11px] leading-snug text-[#8A97AB]">
+                  {materialDe(piezaSel.material).nombre} no lleva canto de PVC: el canto que escogiste se guarda para cuando cambies a melamina.{" "}
+                  <button type="button" onClick={() => ajustarPieza(pzSel, { ...sel.piezas?.[pzSel], canto: undefined })} className="underline hover:text-white">Quitarlo</button>
+                </p>
+              )}
               <div className="flex flex-wrap gap-1.5">
                 <button type="button" onClick={() => setPzSel(null)} className="rounded-[8px] border border-[#2A3546] px-2.5 py-1.5 text-[12px] font-semibold text-[#C9D2E0] hover:border-[#FF6A1A]">
                   Todo el mueble
@@ -1394,6 +1410,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
         <span><b className="text-white">{nMuebles}</b> muebles</span>
         <span><b className="text-white">{m.piezas.length}</b> piezas</span>
         <span><b className="text-white">{precio.hojas}</b> hojas aprox.</span>
+        {m.cantoMetros > 0 && <span title="Canto de PVC de las orillas marcadas (sin desperdicio). El enchapado lo cotiza el taller aparte."><b className="text-white">{m.cantoMetros} m</b> de canto</span>}
         {paredes.map((p) => (
           <span key={p}>{CORTO_PARED[p]} <b className="text-white">{(escena.largo[p] / 1000).toFixed(2)} m</b></span>
         ))}
@@ -1405,3 +1422,4 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     </div>
   )
 }
+

@@ -6,7 +6,7 @@
 // salía de 3 × 28 m) y la revisión del archivo lo marcaba como "enorme, puede
 // que esté en otra unidad", y el estimado se calculaba sobre esa tira.
 import { HOJAS_TABLERO, type Veta, acomodarEnTablero } from "./acomodoHojas"
-import { type PiezaMueble, materialDe } from "./componentes"
+import { type PiezaMueble, materialDe, textoCantoPieza } from "./componentes"
 import { type Trazo, dibujo } from "./geo2d"
 import { piezasTendidas } from "./piezasTendidas"
 import { dibujoDXF } from "./vectores"
@@ -14,7 +14,7 @@ import { type GrupoMueble, MATERIALES as MATERIALES_REF, type MaterialRef, estim
 
 export type ArchivoHoja = { nombre: string; contenido: string }
 /** Una pieza de la lista de corte: su número es el que va dibujado en el DXF y en su etiqueta. */
-export type FilaCorte = { n: number; nombre: string; material: string; largo: number; ancho: number; grosor: number; hoja: string }
+export type FilaCorte = { n: number; nombre: string; material: string; largo: number; ancho: number; grosor: number; hoja: string; canto: string /* "1L (frente)": orillas largas y cortas con canto y dónde; "" sin canto */ }
 export type HojasProyecto = {
   archivos: ArchivoHoja[]
   // por material: cuántas hojas y de qué
@@ -104,7 +104,7 @@ export function hojasParaFabricar(
     // la lista de corte con los mismos números que acomodarEnTablero dibujó
     for (const x of r.numeradas) {
       const p = piezas[Number(x.id.slice(1))]
-      lista.push({ n: x.n, nombre: p.nombre, material: g.nombre, largo: Math.round(Math.max(x.w, x.h)), ancho: Math.round(Math.min(x.w, x.h)), grosor: g.grosor, hoja: x.hoja === null ? "Aparte: no cabe" : `Hoja ${x.hoja + 1} de ${r.hojas.length}` })
+      lista.push({ n: x.n, canto: textoCantoPieza(p), nombre: p.nombre, material: g.nombre, largo: Math.round(Math.max(x.w, x.h)), ancho: Math.round(Math.min(x.w, x.h)), grosor: g.grosor, hoja: x.hoja === null ? "Aparte: no cabe" : `Hoja ${x.hoja + 1} de ${r.hojas.length}` })
       desde = Math.max(desde, x.n)
     }
     // lo que no cabe en una hoja va en su propio archivo (no se pierde)

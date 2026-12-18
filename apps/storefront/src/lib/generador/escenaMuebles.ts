@@ -1,3 +1,4 @@
+import type { LadoCanto } from "./tableros"
 // Escena del Estudio de Muebles: un cuarto con muebles puestos en fila, como en
 // un programa de cocinas. Cada mueble es un modelo de la biblioteca
 // (bibliotecaCocina) con sus medidas. En cada pared los de piso (bajos,
@@ -38,7 +39,7 @@ export type ItemEscena = {
   herraje?: string // id del herraje de las uniones de este mueble (sin dato: el del proyecto)
 }
 /** Lo que se le cambia a una pieza de un mueble: su material o quitarla. */
-export type AjustePieza = { material?: string; quitar?: boolean }
+export type AjustePieza = { material?: string; quitar?: boolean; canto?: LadoCanto[] /* orillas con canto a mano ([] = sin canto) */ }
 /** Nombre de la pieza dentro de su mueble ("M2 Bajo 2 puertas: Costado izquierdo" → "Costado izquierdo"). */
 export function nombreEnMueble(e: Pick<Escena, "prefijo">, it: Pick<ItemEscena, "id" | "modelo">, nombre: string): string | null {
   const pre = `${e.prefijo[it.id] || ""}${modeloDe(it.modelo)?.nombre || ""}: `
@@ -590,7 +591,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
         const aj = it.piezas?.[b0.nombre]
         if (aj?.quitar) continue
         const mat = aj?.material || b0.material || it.material
-        const b = { ...b0, ...(mat ? { material: mat } : {}), ...(it.herraje ? { herraje: it.herraje } : {}) }
+        const b = { ...b0, ...(mat ? { material: mat } : {}), ...(it.herraje ? { herraje: it.herraje } : {}), ...(aj?.canto ? { canto: aj.canto } : {}) }
         tableros.push({ ...b, nombre: `${pre} ${m.nombre}: ${b.nombre}`, x0: r1(b.x0 + x0), x1: r1(b.x1 + x0), y0: r1(b.y0 + dy), y1: r1(b.y1 + dy), z0: r1(b.z0 + dz), z1: r1(b.z1 + dz) })
       }
       lugar[it.id] = { pared: p, fila, s0: q.s0, s1: q.s0 + op.ancho, z0: dz, z1: dz + op.alto, ...huellaDe(op.fondo + sep, op.gFrente) }
