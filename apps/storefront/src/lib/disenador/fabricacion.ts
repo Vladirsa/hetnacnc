@@ -1,6 +1,6 @@
 // Funciones del Diseñar pensadas para fabricar: ranura, chaflán, extender, esquina de perro y revisor de diseño.
 // Todo en milímetros, sin pantalla (así se puede probar).
-import { type Capa, type Forma, type Hoja, type Nodo, type P, operacionDe, aplanar, areaPts, cajaDe, circulo, copiaNodo, duplicados, nuevoId, offset, puntoEnPoligono, restar, soldar } from "./geometria"
+import { type Capa, type Forma, type Hoja, type Nodo, type P, operacionDe, aplanar, areaPts, cajaDe, circulo, copiaNodo, distSegmento, duplicados, nuevoId, offset, puntoEnPoligono, restar, soldar } from "./geometria"
 
 const K = 0.5522847498 // manija de un cuarto de círculo
 
@@ -133,7 +133,7 @@ export type Aviso = {
 
 const redondear = (x: number) => Math.round(x * 100) / 100
 
-export function revisarDiseno(formas: Forma[], capas: Capa[], hoja: Hoja, fresa: number): Aviso[] {
+export function revisarDiseno(formas: Forma[], capas: Capa[], hoja: Hoja, fresa: number, paredMin = 1.5): Aviso[] {
   const maquinan = new Set(capas.filter((c) => c.maquinar && c.visible).map((c) => c.id))
   const fs = formas.filter((f) => maquinan.has(f.capa))
   const op = new Map(capas.map((c) => [c.id, operacionDe(c)]))
@@ -172,6 +172,42 @@ export function revisarDiseno(formas: Forma[], capas: Capa[], hoja: Hoja, fresa:
       return !!c && Math.max(c.x1 - c.x0, c.y1 - c.y0) < fresa - 0.01
     })
     if (chicos.length) avisos.push({ id: "barrenos", nivel: "aviso", clave: "{n} barrenos son más chicos que la fresa de {d} mm: hazlos con broca.", datos: { n: chicos.length, d }, formas: chicos.map((f) => f.id) })
+  }
+
+  // 2b) paredes delgadas: material que queda entre un hueco y otro hueco, o entre un hueco y el borde de su pieza
+  const distPoli = (a: P[], b: P[]) => {
+    const paso = Math.max(1, Math.ceil(a.length / 150))
+    let m = Infinity
+    for (let i = 0; i < a.length; i += paso) {
+      for (let j = 0; j < b.length; j++) {
+        const dd = distSegmento(a[i], b[j], b[(j + 1) % b.length])
+        if (dd < m) m = dd
+      }
+    }
+    return m
+  }
+  if (paredMin > 0) {
+    const finas = new Set<string>()
+    let nFinas = 0
+    for (const h of huecos) {
+      const ph = poligonos.get(h.id)!
+      const ah = Math.abs(areaPts(ph))
+      for (const o of cerradas) {
+        if (o.id === h.id) continue
+        const po = poligonos.get(o.id)!
+        const otroHueco = huecos.includes(o)
+        if (otroHueco && o.id < h.id) continue // cada par una sola vez
+        const contiene = !otroHueco && opDe(o) === "corte" && Math.abs(areaPts(po)) > ah && puntoEnPoligono(ph[0], po)
+        if (!otroHueco && !contiene) continue
+        const dist = Math.min(distPoli(ph, po), distPoli(po, ph))
+        if (dist > 0.02 && dist < paredMin) {
+          nFinas++
+          finas.add(h.id)
+          finas.add(o.id)
+        }
+      }
+    }
+    if (nFinas) avisos.push({ id: "delgadas", nivel: "aviso", clave: "{n} paredes más delgadas que {d} mm entre huecos o bordes: se pueden romper al cortar.", datos: { n: nFinas, d: redondear(paredMin) }, formas: [...finas] })
   }
 
   // 3) fuera de la hoja

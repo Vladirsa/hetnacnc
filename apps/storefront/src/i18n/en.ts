@@ -106,6 +106,8 @@ export const EN: Record<string, string> = {
   "Abriendo…": "Opening…",
   "Abriendo herramienta…": "Opening tool…",
   "Mi proyecto": "My project",
+ "{n} paredes más delgadas que {d} mm entre huecos o bordes: se pueden romper al cortar.": "{n} walls are thinner than {d} mm between pockets or edges: they can break while cutting.",
+ "Arrastra los nodos y manijas. Shift suma nodos; arrastra en vacío para marcar varios y muévelos juntos. Doble clic en la línea agrega un nodo; Supr lo borra.": "Drag nodes and handles. Shift adds nodes; drag on empty space to mark several and move them together. Double-click the line to add a node; Del removes it.",
  "Objeto": "Object",
  "Crear": "Create",
  "Combinar": "Combine",
