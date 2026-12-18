@@ -52,6 +52,8 @@ export function BarraProyecto() {
         mm
       </label>
       <span className="hidden text-white/45 sm:inline"><T>Se usa en Diseñar, Relieve y 2D</T></span>
+      {/* aquí se acomodan los botones de envío del diseñador (Al CAM, Relieve 3D, Maquilar) */}
+      <div id="hetna-envio-cam" className="ml-auto flex items-center gap-1" />
     </div>
   )
 }
