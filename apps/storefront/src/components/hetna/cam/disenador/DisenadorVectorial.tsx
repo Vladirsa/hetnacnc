@@ -36,6 +36,7 @@ import { dibujoDXF, dibujoSVG, leerDXF, leerSVG } from "@/lib/generador/vectores
 import { leerPDF } from "@/lib/generador/leerPDF"
 import { useTinta } from "@/lib/hetna/tema-estudio"
 import { desplazamiento, leerMedida } from "@/lib/disenador/medidas"
+import { sabeLetra, textoUnaLinea } from "@/lib/disenador/letraLinea"
 import { ajustarACurva, rectanguloPor3, copiasEnCurva, dividirConVector, espiral, inclinar } from "@/lib/disenador/copias"
 import { acotarCaja, geometriaCota, separacionPor } from "@/lib/disenador/cotas"
 import { type Aviso, type ModoPerro, chaflan, esquinasDePerro, esquinasDificiles, extender, ranura, revisarDiseno } from "@/lib/disenador/fabricacion"
@@ -94,6 +95,8 @@ import {
   restar,
   rutaSVG,
   soldar,
+  plantillaStencil,
+  tieneHuecos,
   suavizarNodo,
   unirAbiertas,
 } from "@/lib/disenador/geometria"
@@ -116,7 +119,7 @@ const PESTANAS: { id: Pestana; nombre: string; color: string; icono: string }[] 
 const TAB_DE: Record<string, Pestana> = {
   "Proyecto": "proyecto", "Información del modelo": "proyecto", "Capas": "proyecto",
   "Selección": "objeto", "Editar objetos": "objeto", "Alinear": "objeto",
-  "Biblioteca de formas": "crear", "Gadgets": "crear", "Bloques reutilizables": "crear", "Copias a lo largo, dividir e inclinar": "crear", "Copias en fila": "crear", "Copias en círculo": "crear",
+  "Biblioteca de formas": "crear", "Letra de una línea y plantilla (stencil)": "crear", "Gadgets": "crear", "Bloques reutilizables": "crear", "Copias a lo largo, dividir e inclinar": "crear", "Copias en fila": "crear", "Copias en círculo": "crear",
   "Combinar": "combinar", "Contorno paralelo (offset)": "combinar", "Fabricación": "combinar",
   "Diseño": "diseno", "Cotas y guías": "diseno", "Imagen para calcar": "diseno",
   "Guardar y abrir": "archivo", "Historial de cambios": "archivo", "Archivo": "archivo",
@@ -223,6 +226,10 @@ export function DisenadorVectorial() {
   const [fuenteId, setFuenteId] = useState(FUENTES[0].id)
   const [altoTexto, setAltoTexto] = useState("40")
   const [espaciadoTexto, setEspaciadoTexto] = useState("0")
+  const [textoLinea, setTextoLinea] = useState("HETNA CNC")
+  const [altoLinea, setAltoLinea] = useState("20")
+  const [espLinea, setEspLinea] = useState("0")
+  const [puenteStencil, setPuenteStencil] = useState("1.5")
   const [interTexto, setInterTexto] = useState("1.25")
   const [alineTexto, setAlineTexto] = useState<TextoMeta["alineacion"]>("centro")
   // operaciones
@@ -1221,6 +1228,28 @@ export function DisenadorVectorial() {
       return null
     }
     return c
+  }
+  // letra de una línea: trazos abiertos al centro de la hoja (para grabar con fresa en V o láser)
+  const ponerTextoLinea = () => {
+    const alto = deU(altoLinea)
+    if (!textoLinea.trim() || !(alto > 0)) return setAviso("Escribe el texto y su alto.")
+    const trazos = textoUnaLinea(textoLinea, alto, deU(espLinea) || 0)
+    if (!trazos.length) return setAviso("Esa letra de una línea no tiene esos caracteres. Usa letras, números y - . , : / + ! ? ( ) # % &")
+    const omitidas = [...new Set([...textoLinea].filter((ch) => !sabeLetra(ch)))]
+    const capa = doc.capas.some((c) => c.id === "grabado") ? "grabado" : capaActiva
+    const g = nuevoId()
+    const cx = doc.hoja.ancho / 2, cy = doc.hoja.alto / 2
+    agregar(trazos.map((pts) => ({ ...linea(pts.map(([x, y]) => [x + cx, y + cy] as P), false, capa), grupo: g })))
+    setAviso(omitidas.length ? `${t("No se escribieron estos caracteres:")} ${omitidas.join(" ")}` : "")
+  }
+  // plantilla (stencil): abre puentes para que las islas de las letras (O, A, 8…) no se caigan
+  const hacerStencil = () => {
+    const c = requiereCerradas(1)
+    if (!c) return
+    if (!tieneHuecos(c)) return setAviso("Esas figuras no tienen huecos que sujetar. Elige letras con huecos (O, A, B, 8…).")
+    const puente = deU(puenteStencil)
+    if (!(puente > 0)) return setAviso("Escribe el ancho del puente.")
+    reemplazarSel(plantillaStencil(c, puente), c.map((f) => f.id))
   }
   const hacerSoldar = () => {
     const c = requiereCerradas(2)
@@ -2613,6 +2642,17 @@ export function DisenadorVectorial() {
               )
             })}
           </div>
+        </Bloque>
+
+        <Bloque titulo="Letra de una línea y plantilla (stencil)">
+          <Nota>Letra de una línea: la fresa o el láser recorre cada letra con un solo trazo (rápido, ideal para grabar). Plantilla: abre puentes en las letras con hueco para que no se caigan al cortar.</Nota>
+          <input value={textoLinea} onChange={(e) => setTextoLinea(e.target.value.slice(0, 120))} className="campo" aria-label={t("Texto de una línea")} />
+          <Num etiqueta="Alto de la letra" valor={altoLinea} sufijo={sufijo} cambiar={setAltoLinea} />
+          <Num etiqueta="Espacio extra entre letras" valor={espLinea} sufijo={sufijo} cambiar={setEspLinea} />
+          <BotonPanel onClick={ponerTextoLinea}>Poner texto de una línea</BotonPanel>
+          <Num etiqueta="Ancho del puente" valor={puenteStencil} sufijo={sufijo} cambiar={setPuenteStencil} />
+          <BotonPanel onClick={hacerStencil}>Hacer plantilla (stencil) con lo elegido</BotonPanel>
+          <Nota>Para una plantilla: pon texto normal con la herramienta Texto, elígelo y presiona el botón. Cada puente es una tira de material: con menos de 1 mm se rompe fácil.</Nota>
         </Bloque>
 
         <Bloque titulo="Gadgets">

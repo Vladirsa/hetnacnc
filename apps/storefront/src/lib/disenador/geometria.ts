@@ -806,3 +806,50 @@ export function duplicados(formas: Forma[], tol = 0.05): string[] {
   }
   return fuera
 }
+
+/**
+ * Plantilla (stencil): en cada figura con huecos (la O, la A, el 8…) la isla de adentro se caería al
+ * cortar. Se abren puentes de "puente" mm de ancho arriba y abajo del hueco para que la isla quede
+ * sujeta al material. Las figuras sin huecos pasan igual. Los huecos son las figuras que quedan
+ * dentro de otra (profundidad impar).
+ */
+export function plantillaStencil(formas: Forma[], puente: number): Forma[] {
+  const cerradas = formas.filter((f) => f.cerrada && f.nodos.length >= 2)
+  const pts = cerradas.map((f) => aplanar(f))
+  const area = pts.map((p) => Math.abs(areaPts(p)))
+  const padres = pts.map((p, i) => {
+    // contenedores = figuras que tienen adentro un punto de esta
+    const cont: number[] = []
+    for (let j = 0; j < pts.length; j++) if (j !== i && area[j] > area[i] && puntoEnPoligono(p[0], pts[j])) cont.push(j)
+    return cont
+  })
+  const profundidad = padres.map((c) => c.length)
+  const inmediato = (i: number) => padres[i].slice().sort((a, b) => area[a] - area[b])[0] // el contenedor más chico
+  const salida: Forma[] = []
+  const w = Math.max(0.2, puente)
+  cerradas.forEach((f, i) => {
+    if (profundidad[i] % 2 === 1) return // los huecos se tratan con su figura
+    const huecos = cerradas.map((_, j) => j).filter((j) => profundidad[j] === profundidad[i] + 1 && padres[j].length && inmediato(j) === i)
+    if (!huecos.length) return void salida.push(copiaForma(f, true))
+    let tinta = poligonosDe([f])
+    for (const j of huecos) tinta = operar(tinta, poligonosDe([cerradas[j]]), ClipperLib.ClipType.ctXor)
+    const caja = cajaDe([f])!
+    const xs: number[] = []
+    const cortes: Forma[] = []
+    for (const j of huecos) {
+      const b = cajaDe([cerradas[j]])!
+      const cx = (b.x0 + b.x1) / 2
+      if (xs.some((x) => Math.abs(x - cx) < w)) continue
+      xs.push(cx)
+      cortes.push(rectangulo(cx - w / 2, caja.y0 - 1, w, caja.y1 - caja.y0 + 2))
+    }
+    salida.push(...aFormas(operar(tinta, poligonosDe(cortes), ClipperLib.ClipType.ctDifference), f.capa))
+  })
+  return salida
+}
+
+/** ¿Alguna de las figuras cerradas tiene otra adentro (un hueco)? */
+export function tieneHuecos(formas: Forma[]): boolean {
+  const cerradas = formas.filter((f) => f.cerrada && f.nodos.length >= 2).map((f) => aplanar(f))
+  return cerradas.some((p, i) => cerradas.some((q, j) => j !== i && Math.abs(areaPts(q)) > Math.abs(areaPts(p)) && puntoEnPoligono(p[0], q)))
+}
