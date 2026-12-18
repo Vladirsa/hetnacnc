@@ -32,6 +32,7 @@ import type { Frente } from "@/lib/generador/gabinete"
 import { dibujo } from "@/lib/generador/geo2d"
 import { claveDiseno } from "@/lib/generador/piezasTendidas"
 import { listaCorte, medidasPieza } from "@/lib/generador/planosTaller"
+import { esAnotacion } from "@/lib/generador/rotulo"
 import { dibujoDXF } from "@/lib/generador/vectores"
 import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
 import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
@@ -75,26 +76,35 @@ export function EstudioMuebles() {
   const params = useParams() as { locale?: string }
   const locale = params?.locale || "mx"
 
-  const [estado, setEstado] = useState<EstadoMueble>(() => estadoDe("ropero"))
-  const [pasos, setPasos] = useState<Paso[]>(() => [{ estado: estadoDe("ropero"), etiqueta: "Ropero", tipo: "inicio" }])
+  const liga = useSearchParams()
+  // ?mueble=<plantilla> abre ese mueble en "Un mueble" (no ?modelo, que es de la biblioteca del Avanzado)
+  const [inicial] = useState(() => {
+    const id = liga?.get("mueble")
+    return id && PLANTILLAS.some((p) => p.id === id) ? id : "ropero"
+  })
+  const [estado, setEstado] = useState<EstadoMueble>(() => estadoDe(inicial))
+  const [pasos, setPasos] = useState<Paso[]>(() => [{ estado: estadoDe(inicial), etiqueta: plantillaDe(inicial).nombre, tipo: "inicio" }])
   const [pos, setPos] = useState(0)
   const [espacio, setEspacio] = useState<Espacio>("diseno")
   // Cuarto completo (el Estudio de Muebles: varias paredes, plantillas, proyectos y PDF),
   // Un mueble (plantillas y parámetros), Avanzado (el editor pieza por pieza con el mueble de aquí) o Desde una foto
   // ?modo=guiado, avanzado o foto: se abre directo en ese modo (sin montar antes el cuarto completo); el
   // programa del CAM deja la herramienta abierta, así que también se escucha cada cambio de la liga
-  const modoLiga = useSearchParams()?.get("modo")
+  const modoLiga = liga?.get("modo")
   const [modo, setModo] = useState<Modo>(() => ((MODOS as readonly string[]).includes(modoLiga || "") ? (modoLiga as Modo) : "cuarto"))
   const modoRef = useRef<Modo>(modo)
   modoRef.current = modo
   // el cuarto completo, una vez abierto, se queda montado (oculto en los otros modos): así no se pierde
   // su deshacer, el paso 2 ni un guardado pendiente al cambiar de modo
   // y los otros modos no se montan (ni su 3D) hasta que se usan
-  const [cuartoMontado, setCuartoMontado] = useState(modo === "cuarto")
-  const [otrosMontado, setOtrosMontado] = useState(modo !== "cuarto")
+  // (se deriva en el render: con un efecto habría un cuadro en blanco al primer cambio)
+  const [cuartoAbierto, setCuartoAbierto] = useState(modo === "cuarto")
+  const [otrosAbiertos, setOtrosAbiertos] = useState(modo !== "cuarto")
+  const cuartoMontado = cuartoAbierto || modo === "cuarto"
+  const otrosMontado = otrosAbiertos || modo !== "cuarto"
   useEffect(() => {
-    if (modo === "cuarto") setCuartoMontado(true)
-    else setOtrosMontado(true)
+    if (modo === "cuarto") setCuartoAbierto(true)
+    else setOtrosAbiertos(true)
   }, [modo])
   const [vueltaAvanzado, setVueltaAvanzado] = useState(0)
   useEffect(() => {
@@ -188,7 +198,9 @@ export function EstudioMuebles() {
   useEffect(() => {
     try {
       const e = estadoValido(JSON.parse(localStorage.getItem(LLAVE) || "null"))
-      if (e) {
+      // una liga con ?mueble= de otro mueble gana sobre el guardado
+      const pedido = liga?.get("mueble")
+      if (e && (!pedido || pedido !== inicial || e.plantilla === inicial)) {
         setEstado(e)
         setCategoria(plantillaDe(e.plantilla).categoria)
         setPasos([{ estado: e, etiqueta: e.nombre, tipo: "inicio" }])
@@ -268,7 +280,7 @@ export function EstudioMuebles() {
   // conRotulo: el material escrito al costado de cada hoja (en la descarga sí; al CAM no, ahí no se maquina)
   const dxfHojas = (conRotulo = true) => {
     if (!acomodo) return null
-    const d = dibujo(conRotulo ? acomodo.trazos : acomodo.trazos.filter((t) => t.capa !== "MATERIAL"))
+    const d = dibujo(conRotulo ? acomodo.trazos : acomodo.trazos.filter((t) => !esAnotacion(t.capa)))
     return dibujoDXF({ ...d, trazos: d.trazos.map((x) => ({ ...x, capa: capaFinal(x.capa, CAPAS_INICIO) })) })
   }
   const bajar = (nombre: string, contenido: string) => {

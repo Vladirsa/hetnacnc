@@ -74,7 +74,12 @@ export function textoRotulo(t: string) {
 export const largoRotulo = (t: string, alto: number) => Math.max(0, textoRotulo(t).length * 6 - 2) * (alto / 6)
 
 /** Rótulo en trazos abiertos, con la esquina de abajo a la izquierda en (0, 0). */
-export function rotulo(texto: string, alto: number, capa = "MATERIAL"): Trazo[] {
+/** Capa del rótulo de material: se lee, no se maquina. */
+export const CAPA_ROTULO = "MATERIAL"
+/** ¿Es una anotación para leer (no va a la máquina ni al taller)? */
+export const esAnotacion = (capa: string) => capa === CAPA_ROTULO
+
+export function rotulo(texto: string, alto: number, capa = CAPA_ROTULO): Trazo[] {
   const s = alto / 6
   const out: Trazo[] = []
   ;[...textoRotulo(texto)].forEach((ch, i) => {

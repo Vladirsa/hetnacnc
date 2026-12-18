@@ -32,6 +32,7 @@ import { anidar, separarPiezas } from "@/lib/generador/anidado"
 import type { Movimiento } from "@/lib/cam/leer-gcode"
 import { FRESAS_BASE, guardarBase, leerBase, porGrupo } from "@/lib/hetna/base-herramientas"
 import { type Dibujo, dibujoDXF, dibujoSVG, leerDXF, leerSVG } from "@/lib/generador/vectores"
+import { esAnotacion } from "@/lib/generador/rotulo"
 import { abrirDocumento } from "@/lib/generador/planosTaller"
 import { mandarPaqueteACotizador, materialRouterMDF } from "@/lib/generador/aCotizador"
 import { useTinta } from "@/lib/hetna/tema-estudio"
@@ -138,6 +139,9 @@ const CON_ACABADO: TipoOp[] = ["corte", "fuera", "dentro", "cajeado", "incrustac
 const CON_PESTANAS: TipoOp[] = ["corte", "fuera", "incrustacion_macho"]
 const CON_ALIVIO: TipoOp[] = ["corte", "fuera", "dentro", "cajeado", "incrustacion_hembra"]
 const sinCero = (v?: number) => (v && v > 0 ? String(v) : "")
+
+/** Quita el rótulo de material (se lee, no se maquina). Devuelve el mismo dibujo si no lo trae. */
+const sinRotulo = (d: Dibujo): Dibujo => (d.trazos.some((t) => esAnotacion(t.capa)) ? { ...d, trazos: d.trazos.filter((t) => !esAnotacion(t.capa)) } : d)
 
 let contador = 0
 const nuevaOp = (tipo: TipoOp, espesor: string): Op => ({
@@ -363,7 +367,10 @@ export function EstudioCam2D() {
     const ext = f.name.split(".").pop()?.toLowerCase()
     try {
       const texto = await f.text()
-      const d = ext === "svg" ? leerSVG(texto) : leerDXF(texto)
+      const leido = ext === "svg" ? leerSVG(texto) : leerDXF(texto)
+      const d = sinRotulo(leido)
+      // el rótulo de material de las hojas es para leerse: no se maquina (ni con "todas las capas")
+      if (d !== leido) setArchivo(new File([dibujoDXF(d)], f.name, { type: "application/dxf" }))
       setDibujo(d.trazos.length ? d : null)
       if (!d.trazos.length) setError({ mensaje: "No encontré líneas en el archivo.", remedio: d.avisos[0] || "Revisa que tenga contornos y no sólo texto o imágenes." })
     } catch {
@@ -376,7 +383,7 @@ export function EstudioCam2D() {
     if (!f) return
     try {
       const texto = await f.text()
-      const d = f.name.toLowerCase().endsWith(".svg") ? leerSVG(texto) : leerDXF(texto)
+      const d = sinRotulo(f.name.toLowerCase().endsWith(".svg") ? leerSVG(texto) : leerDXF(texto))
       if (!d.trazos.length) return setError({ mensaje: `No encontré líneas en ${f.name}.`, remedio: "Revisa que tenga contornos y no sólo texto o imágenes." })
       setExtras((l) => [...l, { id: `px${Date.now()}`, nombre: f.name.slice(0, 60), dibujo: d, copias: "1" }].slice(0, 12))
       setPlan(null)
@@ -417,9 +424,11 @@ export function EstudioCam2D() {
     } catch {
       return false
     }
-    if (!leido.trazos.length) return false
+    const limpio = sinRotulo(leido)
+    if (!limpio.trazos.length) return false
     const nombre = typeof d.archivo === "string" ? d.archivo.replace(/[^\w.\- ]/g, "").slice(0, 80) || "pieza.dxf" : "pieza.dxf"
-    setArchivo(new File([d.dxf], nombre, { type: "application/dxf" }))
+    setArchivo(new File([limpio === leido ? d.dxf : dibujoDXF(limpio)], nombre, { type: "application/dxf" }))
+    leido = limpio
     setDibujo(leido)
     if (MATERIALES.some((m) => m.id === d.material)) setMaterial(d.material)
     if (typeof d.espesor === "string" && numero(d.espesor) > 0) setEspesor(d.espesor)
@@ -433,7 +442,7 @@ export function EstudioCam2D() {
     const otras: typeof extras = []
     for (const x of Array.isArray(d.extras) ? d.extras.slice(0, 12) : []) {
       try {
-        const dib = leerDXF(String(x?.dxf ?? ""))
+        const dib = sinRotulo(leerDXF(String(x?.dxf ?? "")))
         if (dib.trazos.length) otras.push({ id: `px${otras.length}`, nombre: String(x?.nombre ?? "pieza").replace(/[^\w.\- ]/g, "").slice(0, 60) || "pieza", dibujo: dib, copias: txt(x?.copias, "1") })
       } catch {
         // una pieza que no se puede leer se salta; el resto del proyecto abre igual

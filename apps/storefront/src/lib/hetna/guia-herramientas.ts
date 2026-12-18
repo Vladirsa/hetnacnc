@@ -59,10 +59,10 @@ export const GUIAS: Record<string, GuiaHerramienta> = {
     que: "Diseña muebles de melamina o MDF (gabinetes de cocina, closets, libreros) y obtén el despiece: cada tabla con sus medidas, los cantos y el acomodo en hojas.",
     pasos: ["Elige un mueble y ajusta sus medidas", "Revisa las piezas planas y cómo se ve armado", "Descarga el despiece o cotiza el corte con un taller"],
     ejemplos: [
-      { titulo: "Gabinete de cocina", texto: "Bajo de 2 puertas con medidas estándar; hay altos y alacenas.", href: `${MUEBLES}&modelo=bajo-2p`, figura: "gabinete" },
-      { titulo: "Closet o ropero", texto: "Ropero de 2 puertas a tu medida, con su despiece.", href: `${MUEBLES}&modelo=ropero-2p`, figura: "closet" },
-      { titulo: "Librero", texto: "Repisas a la altura que necesites.", href: `${MUEBLES}&modelo=librero-abierto`, figura: "librero" },
-      { titulo: "Mueble para TV", texto: "Bajo y largo para la sala, a tu medida.", href: `${MUEBLES}&modelo=centro-tv`, figura: "mueble-tv" },
+      { titulo: "Gabinete de cocina", texto: "Bajo de 2 puertas con medidas estándar; hay altos y alacenas.", href: `${MUEBLES}&mueble=gabinete`, figura: "gabinete" },
+      { titulo: "Closet o ropero", texto: "Ropero de 2 puertas a tu medida, con su despiece.", href: `${MUEBLES}&mueble=ropero`, figura: "closet" },
+      { titulo: "Librero", texto: "Repisas a la altura que necesites.", href: `${MUEBLES}&mueble=librero`, figura: "librero" },
+      { titulo: "Mueble para TV", texto: "Bajo y largo para la sala, a tu medida.", href: `${MUEBLES}&mueble=centro-tv`, figura: "mueble-tv" },
     ],
   },
   vectorizador: {
