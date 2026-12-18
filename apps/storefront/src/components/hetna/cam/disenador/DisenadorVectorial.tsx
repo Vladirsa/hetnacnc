@@ -194,6 +194,7 @@ export function DisenadorVectorial() {
   const [guardados, setGuardados] = useState<{ nombre: string; fecha: string }[]>([])
   const [cursor, setCursor] = useState<P>([0, 0])
   const [nodoSel, setNodoSel] = useState<NodoSel>(null)
+  const [nodosMarcados, setNodosMarcados] = useState<number[]>([]) // varios nodos de la forma elegida (Shift o caja)
   const [aviso, setAviso] = useState("")
   // borrador de la herramienta de dibujo
   const [puntos, setPuntos] = useState<{ p: P; a?: P; b?: P }[]>([])
@@ -252,6 +253,9 @@ export function DisenadorVectorial() {
   const [giroCurva, setGiroCurva] = useState(true)
   const [escalaCurva, setEscalaCurva] = useState("100")
   const [angInclinar, setAngInclinar] = useState("15")
+  useEffect(() => {
+    setNodosMarcados([])
+  }, [sel.join("|"), herr]) // eslint-disable-line react-hooks/exhaustive-deps
   const [ejeGuia, setEjeGuia] = useState<"x" | "y">("x")
   const [fondo, setFondo] = useState<Fondo | null>(null)
   const [calibrando, setCalibrando] = useState(false)
@@ -268,7 +272,7 @@ export function DisenadorVectorial() {
     caja?: Caja
     asa?: string
     vista?: Vista
-    nodo?: { id: string; i: number; cual: "p" | "a" | "b" }
+    nodo?: { id: string; i: number; cual: "p" | "a" | "b"; varios?: number[] }
     yaGuardo?: boolean
   }>(null)
   const portapapeles = useRef<Forma[]>([])
@@ -816,13 +820,28 @@ export function DisenadorVectorial() {
       const objetivo = (e.target as Element).getAttribute?.("data-nodo")
       if (objetivo) {
         const [id, i, cual] = objetivo.split("|")
-        setNodoSel({ id, i: Number(i) })
-        arrastre.current = { tipo: cual === "p" ? "nodo" : "manija", inicio: p, inicioPx: px, original: doc.formas.filter((x) => x.id === id).map((x) => copiaForma(x)), nodo: { id, i: Number(i), cual: cual as "p" | "a" | "b" } }
+        const idx = Number(i)
+        if (cual === "p" && e.shiftKey) {
+          setNodoSel({ id, i: idx })
+          setNodosMarcados((l) => (l.includes(idx) ? l.filter((x) => x !== idx) : [...l, idx]))
+          return
+        }
+        const varios = cual === "p" && nodosMarcados.includes(idx) && nodosMarcados.length > 1 ? nodosMarcados : undefined
+        if (cual === "p" && !varios) setNodosMarcados([idx])
+        setNodoSel({ id, i: idx })
+        arrastre.current = { tipo: cual === "p" ? "nodo" : "manija", inicio: p, inicioPx: px, original: doc.formas.filter((x) => x.id === id).map((x) => copiaForma(x)), nodo: { id, i: idx, cual: cual as "p" | "a" | "b", varios } }
         return
       }
       const f = formaEn(p)
+      if (!f && sel.length === 1) {
+        // en vacío con una forma elegida: caja para marcar varios nodos
+        arrastre.current = { tipo: "caja", inicio: p, inicioPx: px, original: [] }
+        setCaja({ a: p, b: p })
+        return
+      }
       setSel(f ? [f.id] : [])
       setNodoSel(null)
+      setNodosMarcados([])
       return
     }
     if (herr === "recortar") {
@@ -1058,6 +1077,15 @@ export function DisenadorVectorial() {
         }
       }
       nodos[i] = n
+      if (cual === "p" && ar.nodo.varios) {
+        // varios nodos marcados: todos se mueven lo mismo que el que se arrastra
+        const ddx = n.p[0] - f0.nodos[i].p[0], ddy = n.p[1] - f0.nodos[i].p[1]
+        for (const k of ar.nodo.varios) {
+          const o = f0.nodos[k]
+          if (k === i || !o) continue
+          nodos[k] = { p: [o.p[0] + ddx, o.p[1] + ddy], ...(o.a ? { a: [o.a[0] + ddx, o.a[1] + ddy] as P } : {}), ...(o.b ? { b: [o.b[0] + ddx, o.b[1] + ddy] as P } : {}) }
+        }
+      }
       reemplazar([{ ...f0, nodos }])
     }
   }
@@ -1071,7 +1099,24 @@ export function DisenadorVectorial() {
       setCaja(null)
       if (!c) return
       const x0 = Math.min(c.a[0], c.b[0]), x1 = Math.max(c.a[0], c.b[0]), y0 = Math.min(c.a[1], c.b[1]), y1 = Math.max(c.a[1], c.b[1])
-      if ((x1 - x0) * vista.z < 3 && (y1 - y0) * vista.z < 3) return
+      if ((x1 - x0) * vista.z < 3 && (y1 - y0) * vista.z < 3) {
+        if (herr === "nodos") {
+          setSel([])
+          setNodoSel(null)
+          setNodosMarcados([])
+        }
+        return
+      }
+      if (herr === "nodos") {
+        const fn = sel.length === 1 ? doc.formas.find((x) => x.id === sel[0]) : null
+        if (fn) {
+          const dentro = fn.nodos.map((_, i) => i).filter((i) => fn.nodos[i].p[0] >= x0 && fn.nodos[i].p[0] <= x1 && fn.nodos[i].p[1] >= y0 && fn.nodos[i].p[1] <= y1)
+          const todos = e.shiftKey ? [...new Set([...nodosMarcados, ...dentro])] : dentro
+          setNodosMarcados(todos)
+          setNodoSel(todos.length ? { id: fn.id, i: todos[0] } : null)
+          return
+        }
+      }
       // de izquierda a derecha: completas adentro; de derecha a izquierda: las que toca
       const completa = c.b[0] >= c.a[0]
       const dentro = seleccionables.filter((f) => {
@@ -1130,7 +1175,13 @@ export function DisenadorVectorial() {
     if (herr === "nodos" && nodoSel) {
       const f = doc.formas.find((x) => x.id === nodoSel.id)
       if (!f) return
-      const g = borrarNodo(f, nodoSel.i)
+      let g: Forma | null = f
+      const lista = nodosMarcados.length > 1 ? [...nodosMarcados].sort((a, b) => b - a) : [nodoSel.i]
+      for (const k of lista) {
+        g = g ? borrarNodo(g, k) : null
+        if (!g) break
+      }
+      setNodosMarcados([])
       cambiar((d) => ({ ...d, formas: g ? d.formas.map((x) => (x.id === f.id ? g : x)) : d.formas.filter((x) => x.id !== f.id) }))
       setNodoSel(null)
       return
@@ -2139,7 +2190,7 @@ export function DisenadorVectorial() {
               <g>
                 {formaNodos.nodos.map((n, i) => {
                   const p = aPx(n.p)
-                  const activo = nodoSel?.id === formaNodos.id && nodoSel.i === i
+                  const activo = (nodoSel?.id === formaNodos.id && nodoSel.i === i) || nodosMarcados.includes(i)
                   return (
                     <g key={i}>
                       {(["a", "b"] as const).map((k) => {
@@ -3226,7 +3277,7 @@ function Chip({ activo, onClick, children }: { activo: boolean; onClick: () => v
 
 const AYUDA: Partial<Record<Herramienta, string>> = {
   seleccionar: "Toca para elegir (Shift suma). Arrastra para mover; las asas cambian la medida y el círculo gira. Doble clic edita los nodos.",
-  nodos: "Arrastra los nodos y manijas. Doble clic en la línea agrega un nodo; Supr lo borra.",
+  nodos: "Arrastra los nodos y manijas. Shift suma nodos; arrastra en vacío para marcar varios y muévelos juntos. Doble clic en la línea agrega un nodo; Supr lo borra.",
   mano: "Arrastra para mover la vista. También: barra espaciadora o botón de en medio. La rueda acerca y aleja.",
   linea: "Clic para cada punto. Enter o doble clic termina; clic en el primer punto la cierra. Retroceso quita el último.",
   curva: "Clic para un punto recto o clic y arrastra para una curva. Enter termina; clic en el primer punto la cierra.",

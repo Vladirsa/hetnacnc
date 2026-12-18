@@ -104,3 +104,17 @@ test("una capa propia con operación Cajeado se revisa y se manda al CAM como Ca
   const conGuia = capas.map((c) => (c.id === "bolsas" ? { ...c, operacion: "guia" as const, maquinar: false } : c))
   assert.equal(aDibujo({ formas: [angosta], capas: conGuia }).trazos.length, 0)
 })
+
+test("revisor: pared delgada entre un hueco y el borde de la pieza", () => {
+  const capas = CAPAS_BASE
+  const pieza = rectangulo(0, 0, 100, 100, 0, "corte")
+  const cerca = rectangulo(1, 40, 10, 10, 0, "cajeado")
+  const lejos = rectangulo(40, 40, 10, 10, 0, "cajeado")
+  const a = revisarDiseno([pieza, cerca, lejos], capas, { ancho: 200, alto: 200, espesor: 18 }, 3)
+  const f = a.find((x) => x.id === "delgadas")
+  assert.ok(f, "debe avisar de la pared delgada")
+  assert.equal(f!.datos.n, 1)
+  assert.ok(f!.formas.includes(cerca.id) && !f!.formas.includes(lejos.id))
+  const b = revisarDiseno([pieza, lejos], capas, { ancho: 200, alto: 200, espesor: 18 }, 3)
+  assert.ok(!b.find((x) => x.id === "delgadas"))
+})
