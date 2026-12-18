@@ -296,6 +296,9 @@ POSTS = {
     "centroid": {"inicio": ["G21 G90 G17 G40 G49 G80"], "fin": "M30", "pausa": "M0", "comentarios": True, "envolver": False, "programa": None, "crlf": False},
     # Siemens Sinumerik 802D/840D en su lenguaje propio: G71 = milímetros y comentarios con ";"
     "siemens": {"inicio": ["G17 G90 G71 G94"], "fin": "M30", "pausa": "M0", "comentarios": True, "envolver": False, "programa": None, "crlf": False, "comentario": ";"},
+    # ShopBot (OpenSBP, .sbp): el programa se traduce al escribirlo (ver _a_sbp)
+    "shopbot": {"inicio": ["G21 G90"], "fin": "M30", "pausa": "M0", "comentarios": True, "envolver": False, "programa": None, "crlf": True, "formato": "sbp"},
+    "shopbot_pulg": {"inicio": ["G20 G90"], "fin": "M30", "pausa": "M0", "comentarios": True, "envolver": False, "programa": None, "crlf": True, "formato": "sbp", "unidades": "pulg"},
     # Las mismas en pulgadas (G20): el programa se convierte al escribirlo
     "mach3_pulg": {"inicio": ["G20 G90 G17 G94"], "fin": "M30", "pausa": "M0", "comentarios": True, "envolver": False, "programa": None, "crlf": False, "unidades": "pulg"},
     "fanuc_pulg": {"inicio": ["G20 G90 G17 G40 G49 G80 G94"], "fin": "M30", "pausa": "M00", "comentarios": True, "envolver": True, "programa": "O0001", "crlf": False, "unidades": "pulg"},
@@ -320,6 +323,88 @@ def _a_pulgadas(linea: str) -> str:
     no cambian."""
     linea = _COORD.sub(lambda m: f"{m.group(1)}{float(m.group(2)) / 25.4:.4f}", linea)
     return _AVANCE.sub(lambda m: f"F{float(m.group(1)) / 25.4:.2f}", linea)
+
+
+_PALABRAS_G = re.compile(r"([A-Z])(-?\d+(?:\.\d+)?)")
+
+
+def _a_sbp(lineas: list[str], pulgadas: bool) -> list[str]:
+    """Traduce el programa (G-code del motor) a OpenSBP, el lenguaje de ShopBot.
+    Solo entiende lo que este motor escribe en un router: G0/G1 (arcos no hay:
+    el motor los parte en tramos), G4, M3/M5, M0, refrigerante y el fin.
+    Las velocidades de ShopBot son unidades POR SEGUNDO: el avance F (por
+    minuto) se divide entre 60. Los comentarios van con apóstrofo."""
+    sal: list[str] = []
+    pos = {"X": None, "Y": None, "Z": None}
+    vel = {"xy": None, "z": None}
+    vel_puesta = (None, None)
+    nombres = {"G0": "J", "G1": "M"}
+    for l in lineas:
+        t = l.strip()
+        if not t:
+            continue
+        if t.startswith("(") or t.startswith(";"):
+            sal.append("'" + t.strip("();").rstrip() if t.startswith("(") else "'" + t[1:])
+            continue
+        pal = [(m.group(1), float(m.group(2))) for m in _PALABRAS_G.finditer(t)]
+        codigos = [f"{c}{int(v)}" for c, v in pal if c in "GM"]
+        d = {c: v for c, v in pal if c in "XYZFSP"}
+        mov = next((c for c in codigos if c in ("G0", "G1")), None)
+        if mov:
+            if mov == "G1" and "F" in d:
+                eje_z = "Z" in d and "X" not in d and "Y" not in d
+                vel["z" if eje_z else "xy"] = d["F"] / 60
+                if vel["xy"] is None:
+                    vel["xy"] = vel["z"]
+                if vel["z"] is None:
+                    vel["z"] = vel["xy"]
+                if (vel["xy"], vel["z"]) != vel_puesta:
+                    sal.append(f"MS,{vel['xy']:.3f},{vel['z']:.3f}")
+                    vel_puesta = (vel["xy"], vel["z"])
+            pref = nombres[mov]
+            ejes = [e for e in "XYZ" if e in d]
+            if not ejes:
+                continue
+            if set(ejes) == {"Z"}:
+                sal.append(f"{pref}Z,{d['Z']:.4f}")
+            elif set(ejes) == {"X"} or set(ejes) == {"Y"}:
+                sal.append(f"{pref}{ejes[0]},{d[ejes[0]]:.4f}")
+            elif set(ejes) == {"X", "Y"}:
+                sal.append(f"{pref}2,{d['X']:.4f},{d['Y']:.4f}")
+            else:
+                # X o Y junto con Z: se necesitan los tres para M3/J3. Si aún no
+                # se conoce algún eje, se separa en dos movimientos.
+                completo = {e: d.get(e, pos[e]) for e in "XYZ"}
+                if all(v is not None for v in completo.values()):
+                    sal.append(f"{pref}3,{completo['X']:.4f},{completo['Y']:.4f},{completo['Z']:.4f}")
+                else:
+                    if "X" in d and "Y" in d:
+                        sal.append(f"{pref}2,{d['X']:.4f},{d['Y']:.4f}")
+                    else:
+                        sal.append(f"{pref}{ejes[0]},{d[ejes[0]]:.4f}")
+                    sal.append(f"{pref}Z,{d['Z']:.4f}")
+            for e in ejes:
+                pos[e] = d[e]
+            continue
+        if "G4" in codigos:
+            sal.append(f"PAUSE,{d.get('P', 0):.2f}")
+        elif "M3" in codigos or "M4" in codigos:
+            if "S" in d:
+                sal.append(f"TR,{d['S']:.0f}")
+            sal.append("C6")
+            sal.append("PAUSE,2")  # espera a que el husillo llegue a su velocidad
+        elif "M5" in codigos:
+            sal.append("C7")
+        elif "M0" in codigos or "M00" in t.split():
+            sal.append("PAUSE")
+        elif "M30" in codigos or "M2" in codigos:
+            sal.append("END")
+        elif any(c in codigos for c in ("M7", "M8", "M9")):
+            sal.append("'" + t + " (refrigerante: ShopBot no lo maneja desde el programa)")
+        elif "G21" in codigos or "G20" in codigos:
+            sal.append("SA")  # coordenadas absolutas
+        # G90, G17, G94, G40, G49, G43... no tienen equivalente: se omiten
+    return sal
 
 
 POSTS_PLASMA = ("mach3", "linuxcnc", "grbl", "mach3_pulg", "plasma_codigos_m")
@@ -404,6 +489,9 @@ def texto_para_maquina(lineas: list[str], post: str) -> str:
     if perfil.get("ceros_g"):
         # G0 → G00, G1 → G01...: así los escribe la configuración de StarCAM
         salida = [l if l.startswith(("(", ";")) else re.sub(r"^G(\d)(?!\d)", r"G0\1", l) for l in salida]
+    if perfil.get("formato") == "sbp":
+        pul = perfil.get("unidades") == "pulg"
+        salida = ["'HETNA CAM Studio 2D - OpenSBP: las medidas salen en " + ("PULGADAS" if pul else "MILIMETROS") + "; el control de ShopBot debe estar en " + ("pulgadas" if pul else "mm")] + _a_sbp(salida, pul)
     if perfil["programa"]:
         salida = [perfil["programa"]] + salida
     if perfil["envolver"]:
@@ -1369,6 +1457,8 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
             return error("entrada_invalida", "El largo de la rampa de entrada no es válido.", "Captúralo en mm, entre 0 y 200 (0 = bajar en vertical).")
         if post == "plasma_codigos_m":
             avisos.append("Este formato sigue la configuración de StarCAM: soplete M07 (enciende) y M08 (apaga), sin eje Z, inicio G92 X0 Y0 y fin M02. Haz la primera prueba sin lámina.")
+        if POSTS[post].get("formato") == "sbp":
+            avisos.append("Este es un archivo ShopBot (.sbp): el control de ShopBot debe estar en " + ("pulgadas" if POSTS[post].get("unidades") == "pulg" else "milímetros") + " (Configuración de unidades) y el encendido del husillo usa TR + C6/C7: confírmalo con tu equipo y corre primero un corte en el aire.")
         if POSTS[post].get("unidades") == "pulg":
             avisos.append("Este programa sale en pulgadas (G20): revisa que tu control esté en pulgadas antes de correrlo.")
         g.c(f"HETNA CAM Studio 2D - {material_propio['nombre'] if material_propio else material} {espesor:g} mm - post {post}")
