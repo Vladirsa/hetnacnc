@@ -265,9 +265,10 @@ export function EstudioMuebles() {
   const pagado = !!pagados[clave]
   const costo = creditosDescarga("mueble", m.piezas.length)
   const nombreArchivo = (estado.nombre || plantilla.nombre).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "mueble"
-  const dxfHojas = () => {
+  // conRotulo: el material escrito al costado de cada hoja (en la descarga sí; al CAM no, ahí no se maquina)
+  const dxfHojas = (conRotulo = true) => {
     if (!acomodo) return null
-    const d = dibujo(acomodo.trazos)
+    const d = dibujo(conRotulo ? acomodo.trazos : acomodo.trazos.filter((t) => t.capa !== "MATERIAL"))
     return dibujoDXF({ ...d, trazos: d.trazos.map((x) => ({ ...x, capa: capaFinal(x.capa, CAPAS_INICIO) })) })
   }
   const bajar = (nombre: string, contenido: string) => {
@@ -296,7 +297,7 @@ export function EstudioMuebles() {
     if (dxf) bajar(`${nombreArchivo}-hojas.dxf`, dxf)
   }
   const alCam = async () => {
-    const dxf = pagado ? dxfHojas() : null
+    const dxf = pagado ? dxfHojas(false) : null
     if (!dxf) return
     const bien = await mandarACam2D(`${nombreArchivo}-hojas.dxf`, dxf, locale, { espesor: estado.grosor })
     if (!bien) setAviso({ texto: "No se pudo pasar al CAM. Descarga el DXF y súbelo en el CAM 2D." })

@@ -941,7 +941,8 @@ export function Estudio2D({
           {camBloqueado ? (
             <span className="text-[12px] text-[#8A97AB]">{camBloqueado}</span>
           ) : (
-            <BotonesCam nombre={archivo} dxf={() => (alArchivo?.trazos.length ? dxf(alArchivo) : null)} stl={stl} />
+            // al CAM no va el rótulo del material (capa MATERIAL): es para leerlo, no para maquinarlo
+            <BotonesCam nombre={archivo} dxf={() => (alArchivo?.trazos.length ? dxf({ ...alArchivo, trazos: alArchivo.trazos.filter((t) => t.capa !== "MATERIAL") }) : null)} stl={stl} />
           )}
         </Seccion>
         <p className="m-0 mt-auto text-[11.5px] text-[#5B6880]"><T>Todo se calcula en tu navegador. Medidas en milímetros.</T></p>

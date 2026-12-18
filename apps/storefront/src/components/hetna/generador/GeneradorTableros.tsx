@@ -306,7 +306,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
     for (const g of grupos.values()) {
       const r = acomodarEnTablero(
         g.idx.map((i) => ({ id: `p${i}`, nombre: m.piezas[i].nombre, trazos: piezasTendidas([m.piezas[i]]), veta: vetaDe(m.piezas[i].nombre), cantidad: acomodar ? copias : 1 })),
-        { largo: hoja.largo, ancho: hoja.ancho, separacion, margen: Math.max(0, numero(ah.margen) || 0), conVeta, etiquetas: acomodar && etiquetas, desde: n0 },
+        { largo: hoja.largo, ancho: hoja.ancho, separacion, margen: Math.max(0, numero(ah.margen) || 0), conVeta, etiquetas: acomodar && etiquetas, desde: n0, rotulo: g.nombre },
       )
       n0 += r.piezas
       for (const t of r.trazos) trazos.push({ ...t, pts: t.pts.map(([x, y]) => [x, y + dy] as [number, number]) })
