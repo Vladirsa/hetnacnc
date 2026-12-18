@@ -46,6 +46,14 @@ import { type Aviso, type ModoPerro, chaflan, esquinasDePerro, esquinasDificiles
 import {
   type Alineacion,
   type Restriccion,
+  type Grosor,
+  PERFILES_GROSOR,
+  conAnchoEn,
+  contornoGrosor,
+  expandirGrosores,
+  grosorDePerfil,
+  grosorUniforme,
+  posicionEnForma,
   type Caja,
   type Capa,
   type Cota,
@@ -105,7 +113,7 @@ import {
   unirAbiertas,
 } from "@/lib/disenador/geometria"
 
-type Herramienta = "seleccionar" | "nodos" | "tijeras" | "recortar" | "filete" | "chaflan" | "extender" | "mano" | "linea" | "curva" | "rect" | "ranura" | "circulo" | "elipse" | "poligono" | "estrella" | "arco" | "texto" | "medir" | "cota" | "guia" | "espiral" | "rectrot"
+type Herramienta = "anchura" | "seleccionar" | "nodos" | "tijeras" | "recortar" | "filete" | "chaflan" | "extender" | "mano" | "linea" | "curva" | "rect" | "ranura" | "circulo" | "elipse" | "poligono" | "estrella" | "arco" | "texto" | "medir" | "cota" | "guia" | "espiral" | "rectrot"
 type Vista = { z: number; tx: number; ty: number }
 type NodoSel = { id: string; i: number } | null
 
@@ -122,7 +130,7 @@ const PESTANAS: { id: Pestana; nombre: string; color: string; icono: string }[] 
 ]
 const TAB_DE: Record<string, Pestana> = {
   "Proyecto": "proyecto", "Información del modelo": "proyecto", "Capas": "proyecto", "Trayectorias": "proyecto",
-  "Selección": "objeto", "Restricciones": "objeto", "Editar objetos": "objeto", "Alinear": "objeto",
+  "Selección": "objeto", "Restricciones": "objeto", "Trazo (grosor)": "objeto", "Editar objetos": "objeto", "Alinear": "objeto",
   "Biblioteca de formas": "crear", "Letra de una línea y plantilla (stencil)": "crear", "Gadgets": "crear", "Bloques reutilizables": "crear", "Copias a lo largo, dividir e inclinar": "crear", "Copias en fila": "crear", "Copias en círculo": "crear",
   "Combinar": "combinar", "Contorno paralelo (offset)": "combinar", "Fabricación": "combinar",
   "Diseño": "diseno", "Cotas y guías": "diseno", "Medidas con nombre (parámetros)": "diseno", "Imagen para calcar": "diseno",
@@ -133,7 +141,7 @@ const NOMBRE_ALINEA: Record<Alineacion, string> = { izq: "Por la izquierda", der
 const PanelCtx = createContext<{ pestana: Pestana; abrir: string; n: number }>({ pestana: "objeto", abrir: "", n: 0 })
 /** Grupos de la barra de herramientas: todas caben en una sola pantalla, en cuadrícula y con color por grupo. */
 const GRUPOS_BARRA: { nombre: string; color: string; ids: Herramienta[] }[] = [
-  { nombre: "Editar", color: "#60A5FA", ids: ["seleccionar", "nodos", "tijeras", "recortar", "filete", "chaflan", "extender", "mano"] },
+  { nombre: "Editar", color: "#60A5FA", ids: ["seleccionar", "nodos", "tijeras", "recortar", "filete", "chaflan", "extender", "anchura", "mano"] },
   { nombre: "Dibujar", color: "#34D399", ids: ["linea", "curva", "arco", "rect", "rectrot", "ranura", "circulo", "elipse", "poligono", "estrella", "espiral"] },
   { nombre: "Texto y medidas", color: "#C084FC", ids: ["texto", "medir", "cota", "guia"] },
 ]
@@ -152,6 +160,7 @@ const HERRAMIENTAS: { id: Herramienta; nombre: string; tecla: string; icono: str
   { id: "filete", nombre: "Fillet: redondear una esquina", tecla: "J", icono: "M4 20V10a6 6 0 016-6h10" },
   { id: "chaflan", nombre: "Chaflán: cortar una esquina en recta", tecla: "Q", icono: "M4 20V10l6-6h10" },
   { id: "extender", nombre: "Extender: alargar un vector hasta el siguiente", tecla: "W", icono: "M3 12h12M15 8l4 4-4 4M21 4v16" },
+  { id: "anchura", nombre: "Anchura: ensanchar o adelgazar el trazo en un punto", tecla: "⇧W", icono: "M4 12c4-8 12-8 16 0-4 8-12 8-16 0zM12 9v6M9.5 12h5" },
   { id: "mano", nombre: "Mover la vista", tecla: "H", icono: "M8 13V5a1.5 1.5 0 013 0v6m0-1V4a1.5 1.5 0 013 0v7m0-5a1.5 1.5 0 013 0v7c0 4-2 7-6 7s-6-3-7-6l-1-3a1.5 1.5 0 012.6-1.4L8 13" },
   { id: "linea", nombre: "Línea y polilínea", tecla: "L", icono: "M4 18l6-10 5 6 5-9" },
   { id: "curva", nombre: "Curva (Bézier)", tecla: "P", icono: "M4 18C6 6 18 18 20 6" },
@@ -239,6 +248,11 @@ export function DisenadorVectorial() {
   const [puenteStencil, setPuenteStencil] = useState("1.5")
   const [anguloStencil, setAnguloStencil] = useState("0")
   const [modoRestr, setModoRestr] = useState<Alineacion>("izq")
+  // trazo con grosor: valores que se usan al aplicar o al ensanchar con la herramienta Anchura
+  const [grosorTxt, setGrosorTxt] = useState("2")
+  const [remateG, setRemateG] = useState<Grosor["remate"]>("redondo")
+  const [esquinaG, setEsquinaG] = useState<Grosor["esquina"]>("redonda")
+  const [perfilG, setPerfilG] = useState("uniforme")
   const [interTexto, setInterTexto] = useState("1.25")
   const [alineTexto, setAlineTexto] = useState<TextoMeta["alineacion"]>("centro")
   // operaciones
@@ -289,8 +303,10 @@ export function DisenadorVectorial() {
 
   const svgRef = useRef<SVGSVGElement>(null)
   const arrastre = useRef<null | {
-    tipo: "mover" | "escala" | "girar" | "pan" | "nodo" | "manija" | "caja" | "dibujo" | "curva" | "medir" | "guia"
+    tipo: "mover" | "escala" | "girar" | "pan" | "nodo" | "manija" | "caja" | "dibujo" | "curva" | "medir" | "guia" | "ancho"
     guiaId?: string
+    anchoT?: number
+    anchoPunto?: P
     inicio: P
     inicioPx: [number, number]
     original: Forma[]
@@ -886,6 +902,17 @@ export function DisenadorVectorial() {
       cambiar((dd) => ({ ...dd, guias: [...(dd.guias || []), { id: nuevoId(), eje: ejeGuia, pos }] }))
       return
     }
+    if (herr === "anchura") {
+      const f = formaEn(p)
+      if (!f) return setAviso("Toca un trazo para ensanchar o adelgazar esa parte.")
+      const pos = posicionEnForma(f, p)
+      if (!pos) return
+      setSel(conGrupo([f.id]))
+      const base = Math.max(0.05, deU(grosorTxt) || 2)
+      const conG = f.grosor ? f : { ...f, grosor: grosorUniforme(base, remateG, esquinaG) }
+      arrastre.current = { tipo: "ancho", inicio: p, inicioPx: px, original: [conG], anchoT: pos.t, anchoPunto: pos.punto }
+      return
+    }
     if (herr === "seleccionar") {
       // asas de la caja de selección
       const asa = (e.target as Element).getAttribute?.("data-asa")
@@ -1118,6 +1145,13 @@ export function DisenadorVectorial() {
       marcarHistorial()
       ar.yaGuardo = true
     }
+    if (ar.tipo === "ancho" && ar.anchoPunto && ar.anchoT !== undefined) {
+      const w = 2 * Math.hypot(p[0] - ar.anchoPunto[0], p[1] - ar.anchoPunto[1])
+      const orig = ar.original[0]
+      const nuevo = { ...orig, grosor: conAnchoEn(orig.grosor!, ar.anchoT, w) }
+      setDoc((d) => ({ ...d, formas: d.formas.map((x) => (x.id === orig.id ? nuevo : x)) }))
+      return
+    }
     if (ar.tipo === "guia" && ar.guiaId) {
       setDoc((d) => ({
         ...d,
@@ -1309,6 +1343,30 @@ export function DisenadorVectorial() {
     setModoBase(modo)
     setBaseP(null)
     setAviso(modo === "girar" ? "Toca el punto alrededor del que quieres girar (usa el ángulo del campo Girar)." : "Toca el punto base (de donde agarras la pieza).")
+  }
+  // ---------------- grosor del trazo ----------------
+  const contornosGrosor = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const f of doc.formas) if (f.grosor) m.set(f.id, contornoGrosor(f).map(rutaSVG).join(" "))
+    return m
+  }, [doc.formas])
+  const aplicarGrosor = () => {
+    if (!formasSel.length) return setAviso("Elige los trazos a los que quieres dar grosor.")
+    const w = deU(grosorTxt)
+    if (!(w > 0)) return setAviso("Escribe el grosor en milímetros.")
+    transformarSel((f) => ({ ...f, grosor: perfilG === "uniforme" ? grosorUniforme(w, remateG, esquinaG) : grosorDePerfil(perfilG, w, { pts: [], remate: remateG, esquina: esquinaG }) }))
+  }
+  const cambiarRemates = (r: Grosor["remate"], e2: Grosor["esquina"]) => {
+    setRemateG(r)
+    setEsquinaG(e2)
+    if (formasSel.some((f) => f.grosor)) transformarSel((f) => (f.grosor ? { ...f, grosor: { ...f.grosor, remate: r, esquina: e2 } } : f))
+  }
+  const quitarGrosor = () => transformarSel((f) => ({ ...f, grosor: undefined }))
+  const convertirTrazo = () => {
+    const con = formasSel.filter((f) => f.grosor)
+    if (!con.length) return setAviso("Elige un trazo con grosor para convertirlo en forma sólida.")
+    reemplazarSel(expandirGrosores(con), con.map((f) => f.id))
+    setAviso("Listo: el trazo ahora es una forma cerrada, editable por nodos.")
   }
   const ponerRestriccion = (tipo: Restriccion["tipo"], modo?: Alineacion) => {
     if (sel.length < 2) return setAviso("Elige al menos dos figuras: la primera manda.")
@@ -1962,6 +2020,11 @@ export function DisenadorVectorial() {
         setSel(seleccionables.map((f) => f.id))
         return
       }
+      if (ctrl && e.shiftKey && k === "q") {
+        e.preventDefault()
+        convertirTrazo()
+        return
+      }
       if (ctrl && k === "d") {
         e.preventDefault()
         duplicar()
@@ -2028,6 +2091,12 @@ export function DisenadorVectorial() {
         e.preventDefault()
         setMedidaTxt(e.key)
         campoMedida.current?.focus()
+        return
+      }
+      if (e.shiftKey && k === "w") {
+        e.preventDefault()
+        setHerr("anchura")
+        setPuntos([])
         return
       }
       const h = HERRAMIENTAS.find((x) => x.tecla.toLowerCase() === k)
@@ -2216,6 +2285,8 @@ export function DisenadorVectorial() {
         { n: "Contorno paralelo", f: hacerOffset, off: !sel.length },
         { n: "Redondear esquinas", f: hacerRedondear, off: !sel.length },
         { n: "Plantilla (stencil)", f: hacerStencil, off: !sel.length },
+        "-",
+        { n: "Convertir trazo en forma sólida", f: convertirTrazo, atajo: "Ctrl+Mayús+Q", off: !sel.length },
       ],
     },
     {
@@ -2522,6 +2593,9 @@ export function DisenadorVectorial() {
                 </g>
               )}
               {grises && <image href={grises} x={0} y={0} width={doc.hoja.ancho} height={doc.hoja.alto} preserveAspectRatio="none" opacity={0.85} style={{ pointerEvents: "none" }} />}
+              {visibles.filter((f) => f.grosor).map((f) => (
+                <path key={`g${f.id}`} d={contornosGrosor.get(f.id) || ""} transform="scale(1,-1)" fill={tinta(capasPorId[f.capa]?.color || "#FFFFFF")} fillOpacity={sel.includes(f.id) ? 0.55 : 0.4} stroke="none" pointerEvents="none" />
+              ))}
               {visibles.map((f) => {
                 const c = capasPorId[f.capa]
                 const elegida = sel.includes(f.id)
@@ -3170,6 +3244,39 @@ export function DisenadorVectorial() {
               <Nota>{`${t("Largo de corte")}: ${enU(largoSel)} ${sufijo} · ${formasSel.filter((f) => f.cerrada).length} ${t("cerradas")}, ${formasSel.filter((f) => !f.cerrada).length} ${t("abiertas")}`}</Nota>
             </>
           )}
+        </Bloque>
+
+        <Bloque titulo="Trazo (grosor)">
+          <Nota>Dale grosor a una línea: se ve y se maquina con ese ancho. La herramienta Anchura (Mayús+W) ensancha o adelgaza un punto: toca el trazo y arrastra hacia afuera o hacia adentro.</Nota>
+          <Num etiqueta="Grosor" valor={grosorTxt} sufijo={sufijo} cambiar={setGrosorTxt} />
+          <label className="flex flex-col gap-1 text-[12px] text-[#C9D2E0]">
+            <T>Perfil de anchura</T>
+            <select value={perfilG} onChange={(e) => setPerfilG(e.target.value)} className="campo">
+              {PERFILES_GROSOR.map((x) => (
+                <option key={x.id} value={x.id}>{t(x.nombre)}</option>
+              ))}
+            </select>
+          </label>
+          <div className="grid grid-cols-2 gap-1.5">
+            <label className="flex flex-col gap-1 text-[12px] text-[#C9D2E0]">
+              <T>Remates</T>
+              <select value={remateG} onChange={(e) => cambiarRemates(e.target.value as Grosor["remate"], esquinaG)} className="campo">
+                {([["redondo", "Redondos"], ["plano", "Planos"], ["cuadrado", "Cuadrados"]] as const).map(([v, n]) => <option key={v} value={v}>{t(n)}</option>)}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-[12px] text-[#C9D2E0]">
+              <T>Esquinas</T>
+              <select value={esquinaG} onChange={(e) => cambiarRemates(remateG, e.target.value as Grosor["esquina"])} className="campo">
+                {([["redonda", "Redondas"], ["recta", "En punta"], ["bisel", "Biseladas"]] as const).map(([v, n]) => <option key={v} value={v}>{t(n)}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <BotonPanel onClick={aplicarGrosor}>Dar grosor a lo elegido</BotonPanel>
+            <BotonPanel onClick={quitarGrosor}>Quitar grosor</BotonPanel>
+          </div>
+          <BotonPanel onClick={convertirTrazo}>Convertir trazo en forma sólida</BotonPanel>
+          <Nota>Remates y esquinas aplican a grosor parejo; con un perfil variable los remates y esquinas son redondos. Al mandar al CAM, el trazo con grosor va como su contorno cerrado.</Nota>
         </Bloque>
 
         <Bloque titulo="Restricciones">
