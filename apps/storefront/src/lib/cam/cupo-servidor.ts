@@ -10,9 +10,9 @@ import { PRECIO_PLAN } from "@/lib/hetna/app-taller"
 const BACKEND = process.env.MEDUSA_BACKEND_URL || "http://localhost:9000"
 const PK = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY as string
 
-export type TipoCam = "2d" | "3d" | "torno" | "torno_grabado" | "multieje"
+export type TipoCam = "2d" | "3d" | "plasma" | "torno" | "torno_grabado" | "multieje"
 export type Cupo = { incluido: boolean; limite: number | null; usadas: number; restantes: number | null }
-export type EstadoCam = { plan: string; plan_nombre: string; mes: string; basico: Cupo; torno: Cupo; grabado: boolean; multieje: boolean }
+export type EstadoCam = { plan: string; plan_nombre: string; mes: string; basico: Cupo; torno: Cupo; plasma: boolean; grabado: boolean; multieje: boolean }
 export type Negado = { ok: false; candado: true; codigo: "sesion" | "plan" | "cupo" | "servicio"; mensaje: string; plan_necesario?: string; estado?: EstadoCam }
 
 /** Huella del programa: volver a bajar el mismo no gasta otro del cupo. */
@@ -41,7 +41,9 @@ export async function autorizarDescarga(tipo: TipoCam, ref: string): Promise<{ n
     // Ronda 4 (dic 2026): la pieza de ejemplo del CAM Lab es de 5 ejes y el
     // aviso decía "gratis, 5 al mes" sin aclarar que esa no entra en el Gratis.
     const mensaje =
-      tipo === "multieje"
+      tipo === "plasma"
+        ? `Entra a tu cuenta para descargar. El corte por plasma se descarga con el plan Taller (${PRECIO_PLAN.taller} MXN al mes, en la página de planes del Cotizador). Calcular y simular es gratis.`
+        : tipo === "multieje"
         ? `Entra a tu cuenta para descargar. Este programa es de 4 o 5 ejes: se descarga con el plan Industrial (${PRECIO_PLAN.industrial} MXN al mes, en la página de planes del Cotizador). Con la cuenta gratis bajas 5 programas al mes de 2D y 3D (3 ejes).`
         : "Entra a tu cuenta para descargar el programa. Es gratis y tienes 5 al mes en 2D y 3D."
     return { status: 401, negado: { ok: false, candado: true, codigo: "sesion", mensaje } }

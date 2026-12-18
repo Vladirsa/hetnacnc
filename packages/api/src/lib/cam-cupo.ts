@@ -5,7 +5,7 @@
 // la web y cualquier otro cliente decidan igual.
 //
 //   Gratis      2D y 3D (3 ejes): 5 programas al mes
-//   Taller      2D y 3D sin límite + torno: 30 programas al mes
+//   Taller      2D y 3D sin límite + corte por plasma + torno: 30 programas al mes
 //   Pro         + torno sin límite, con grabado 2D y 3D
 //   Industrial  + 4 y 5 ejes; todo sin límite
 //
@@ -17,21 +17,21 @@ import { mesActual } from "./cotizador-plan"
 import { anotarIntentoCam } from "./cam-correos"
 import { planDelCliente } from "./descargas-gratis"
 
-export const TIPOS_CAM = ["2d", "3d", "torno", "torno_grabado", "multieje"] as const
+export const TIPOS_CAM = ["2d", "3d", "plasma", "torno", "torno_grabado", "multieje"] as const
 export type TipoCam = (typeof TIPOS_CAM)[number]
 export type PlanCam = "gratis" | "taller" | "pro" | "industrial"
 
 // null = sin límite. `torno: false` = el plan no incluye el torno.
-type Regla = { basico: number | null; torno: number | null | false; grabado: boolean; multieje: boolean }
+type Regla = { basico: number | null; torno: number | null | false; plasma: boolean; grabado: boolean; multieje: boolean }
 export const REGLAS_CAM: Record<PlanCam, Regla> = {
-  gratis: { basico: 5, torno: false, grabado: false, multieje: false },
-  taller: { basico: null, torno: 30, grabado: false, multieje: false },
-  pro: { basico: null, torno: null, grabado: true, multieje: false },
-  industrial: { basico: null, torno: null, grabado: true, multieje: true },
+  gratis: { basico: 5, torno: false, plasma: false, grabado: false, multieje: false },
+  taller: { basico: null, torno: 30, plasma: true, grabado: false, multieje: false },
+  pro: { basico: null, torno: null, plasma: true, grabado: true, multieje: false },
+  industrial: { basico: null, torno: null, plasma: true, grabado: true, multieje: true },
 }
 export const NOMBRE_PLAN: Record<PlanCam, string> = { gratis: "Gratis", taller: "Taller", pro: "Pro", industrial: "Industrial" }
 // El plan más barato que incluye cada cosa: es el que se le ofrece al que no la tiene.
-const PLAN_MINIMO: Record<TipoCam, PlanCam> = { "2d": "gratis", "3d": "gratis", torno: "taller", torno_grabado: "pro", multieje: "industrial" }
+const PLAN_MINIMO: Record<TipoCam, PlanCam> = { "2d": "gratis", "3d": "gratis", plasma: "taller", torno: "taller", torno_grabado: "pro", multieje: "industrial" }
 
 const T_USO = "hetna_cam_uso"
 type Cubeta = "basico" | "torno"
@@ -44,6 +44,7 @@ export type EstadoCam = {
   mes: string
   basico: Cupo // 2D y 3D de 3 ejes
   torno: Cupo
+  plasma: boolean // descargar el programa de corte por plasma
   grabado: boolean
   multieje: boolean
 }
@@ -91,6 +92,7 @@ function armar(plan: PlanCam, usadas: Record<Cubeta, number>): EstadoCam {
     mes: mesActual(),
     basico: cupo(r.basico, usadas.basico),
     torno: cupo(r.torno, usadas.torno),
+    plasma: r.plasma,
     grabado: r.grabado,
     multieje: r.multieje,
   }
@@ -131,9 +133,9 @@ export async function consumirCam(
   const estado = await estadoCam(container, customerId)
   const minimo = PLAN_MINIMO[tipo]
 
-  if ((tipo === "multieje" && !estado.multieje) || (tipo === "torno_grabado" && !estado.grabado) || (cubetaDe(tipo) === "torno" && !estado.torno.incluido)) {
+  if ((tipo === "plasma" && !estado.plasma) || (tipo === "multieje" && !estado.multieje) || (tipo === "torno_grabado" && !estado.grabado) || (cubetaDe(tipo) === "torno" && !estado.torno.incluido)) {
     await anotarIntentoCam(knex, customerId, tipo, "plan", minimo) // para el correo "te falta el plan X"
-    const que = tipo === "multieje" ? "Los programas de 4 y 5 ejes vienen" : tipo === "torno_grabado" ? "El grabado en el torno viene" : "El torno CNC viene"
+    const que = tipo === "plasma" ? "El programa de corte por plasma viene" : tipo === "multieje" ? "Los programas de 4 y 5 ejes vienen" : tipo === "torno_grabado" ? "El grabado en el torno viene" : "El torno CNC viene"
     throw new CamCupoError("plan", `${que} desde el plan ${NOMBRE_PLAN[minimo]}. Tu plan es ${estado.plan_nombre}.`, minimo)
   }
 

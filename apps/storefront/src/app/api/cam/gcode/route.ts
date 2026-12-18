@@ -17,7 +17,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { NextResponse } from "next/server"
 
-import { autorizarDescarga, huella } from "@/lib/cam/cupo-servidor"
+import { autorizarDescarga, huella, type TipoCam } from "@/lib/cam/cupo-servidor"
 import { leerGcode } from "@/lib/cam/leer-gcode"
 
 // CAM_PYTHON apunta al intérprete que tiene ezdxf y shapely instalados (ver
@@ -135,9 +135,21 @@ export async function POST(req: Request) {
   }
 }
 
+/**
+ * El corte por plasma se descarga desde el plan Taller. Se decide por la máquina
+ * y también por el tipo de las operaciones: así no se salta el candado mandando
+ * "router" con operaciones de plasma (el motor además lo rechaza).
+ */
+function esPlasma(config: Record<string, unknown>): boolean {
+  const maquina = config.maquina as { tipo?: unknown } | undefined
+  if (maquina?.tipo === "plasma") return true
+  const ops = Array.isArray(config.operaciones) ? (config.operaciones as { tipo?: unknown }[]) : []
+  return ops.some((o) => typeof o?.tipo === "string" && o.tipo.startsWith("plasma"))
+}
+
 /** Al calcular: el dibujo de la trayectoria. Al descargar: el programa, si el plan lo permite. */
 // sim: la versión con comentarios (diámetro de cada fresa) cuando el controlador no los acepta
-async function entregar(gcode: string, plan: unknown, descargar: boolean, sim?: string, ingles = false) {
+async function entregar(gcode: string, plan: unknown, descargar: boolean, sim?: string, ingles = false, tipo: TipoCam = "2d") {
   // /us: comentarios del programa en inglés (ronda 11, Sam)
   if (ingles) gcode = comentariosEnIngles(gcode)
   // Ronda 16 (Sam): comentarios solo ASCII en /mx y /us
@@ -146,7 +158,7 @@ async function entregar(gcode: string, plan: unknown, descargar: boolean, sim?: 
   // Ronda 9 (Gaby): sin cuenta se enseñan las primeras líneas del programa
   // (encabezado y arranque); el programa completo sigue pidiendo la descarga.
   if (!descargar) return NextResponse.json({ ok: true, plan, trayectoria: leerGcode(sim || gcode), vista: gcode.split("\n").slice(0, 20).join("\n"), lineas: gcode.split("\n").length })
-  const no = await autorizarDescarga("2d", huella(gcode))
+  const no = await autorizarDescarga(tipo, huella(gcode))
   if (no) return NextResponse.json(no.negado, { status: no.status })
   return NextResponse.json({ ok: true, plan, gcode })
 }
@@ -162,7 +174,7 @@ async function conOperaciones(archivo: Blob, config: Record<string, unknown>, de
     const resultado = await correrBridge([entrada, salida, rutaConfig], BRIDGE_OPS)
     if (!resultado.ok) return NextResponse.json(resultado, { status: 422 })
     const sim = await readFile(`${salida}.sim`, "utf-8").catch(() => undefined)
-    return entregar(await readFile(salida, "utf-8"), (resultado as any).plan, descargar, sim, ingles)
+    return entregar(await readFile(salida, "utf-8"), (resultado as any).plan, descargar, sim, ingles, esPlasma(config) ? "plasma" : "2d")
   } catch (e) {
     console.error("[cam] falló la generación por operaciones", e)
     return falloServidor(ingles)

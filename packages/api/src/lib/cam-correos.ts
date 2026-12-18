@@ -71,6 +71,11 @@ const liga = (tipo: TipoCorreoCam, ruta = "/mx/servicios/cotizador-cnc", ancla =
 const precio = (plan: "taller" | "pro" | "industrial") => `$${PLANES_COTIZADOR[plan].precio.toLocaleString("es-MX")} al mes`
 
 const QUE_ES: Record<string, { que: string; plan: "taller" | "pro" | "industrial"; trae: string[] }> = {
+  plasma: {
+    que: "un programa de corte por plasma",
+    plan: "taller",
+    trae: ["<b>Corte por plasma</b>: orden de corte, kerf, entrada en arco y perforación con retardo", "<b>CAM 2D y 3D sin límite</b> (en Gratis son 5 al mes)", "Hasta 100 proyectos guardados en tu cuenta"],
+  },
   torno: {
     que: "un programa de torno CNC",
     plan: "taller",

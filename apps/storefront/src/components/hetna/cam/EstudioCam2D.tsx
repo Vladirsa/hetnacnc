@@ -23,7 +23,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { tomarPiezaParaCam2D } from "@/lib/generador/aLaboratorio"
 import { Aviso, Boton, CampoNum, Datos, Interruptor, Opciones, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
 import type { DatosCam, FresaCam, MaquinaCam } from "@/lib/data/cam-maquinas"
-import { CandadoCam, type NegadoCam, textoCupo, useCupoCam } from "@/components/hetna/cam/CandadoCam"
+import { CandadoCam, type NegadoCam, textoCupo, textoCupoPlasma, useCupoCam } from "@/components/hetna/cam/CandadoCam"
 import { FichaFresa } from "@/components/hetna/cam/FichaFresa"
 import { ProbadoCam } from "@/components/hetna/cam/ProbadoCam"
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
@@ -1523,7 +1523,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
                   window.location.href = `/${window.location.pathname.split("/")[1] || "mx"}/login?volver=${encodeURIComponent(window.location.pathname)}`
                 }}
               >
-                <T>Entrar para descargar (cuenta gratis)</T>
+                <T>{plasma ? "Entrar para descargar" : "Entrar para descargar (cuenta gratis)"}</T>
               </Boton>
             ) : (
               <Boton tipo="primario" onClick={descargar}>
@@ -1533,7 +1533,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
             {negado ? (
               <CandadoCam negado={negado} oscuro regreso="/mx/cam/subir" />
             ) : (
-              cupo?.estado && <span className="text-[12px] leading-snug text-[#8A97AB]">{textoCupo(cupo.sesion, cupo.estado.basico, cupo.estado.plan_nombre, "El CAM 2D")}</span>
+              cupo?.estado && <span className="text-[12px] leading-snug text-[#8A97AB]">{plasma ? textoCupoPlasma(cupo.sesion, cupo.estado.plasma, cupo.estado.plan_nombre) : textoCupo(cupo.sesion, cupo.estado.basico, cupo.estado.plan_nombre, "El CAM 2D")}</span>
             )}
             {bajado && sesion && ultimoGcode.current && (
               <div className="flex flex-col gap-1.5">
