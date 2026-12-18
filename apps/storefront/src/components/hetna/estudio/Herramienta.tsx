@@ -33,7 +33,7 @@ const MODO_FIESTAS: Record<string, ModoFiestas> = { "letreros-fiesta": "letrero"
 // Navidad en el 3D Studio: los modelos navideños de Modelos a tu medida
 const GeneradorNavidad3D = dynamic(() =>
   import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
-    const Navidad3D = () => <m.GeneradorModelos3D inicial="esfera-espiral" />
+    const Navidad3D = () => <m.GeneradorModelos3D inicial="esfera-espiral" titulo="Adornos navideños para imprimir en 3D" descripcion="Esferas, árboles, estrella para la punta y casitas para vela LED. Elige uno, ajusta las medidas y descarga el STL, sin soportes." />
     return Navidad3D
   }),
 )
