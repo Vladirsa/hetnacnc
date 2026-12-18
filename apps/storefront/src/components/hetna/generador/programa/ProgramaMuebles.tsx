@@ -12,6 +12,7 @@
 // editor de siempre (GeneradorTableros) con todos los tableros de la escena:
 // piezas, acomodo en hojas, descargas y cotizar.
 import dynamic from "next/dynamic"
+import { useParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
@@ -36,6 +37,12 @@ import {
   PLANTILLAS,
   idNuevo,
   itemDeNombre,
+  nombreEnMueble,
+  deslizar,
+  estirar as estirarItem,
+  cambiosDeslizar,
+  DERECHA_PLANTA,
+  sentidoS,
   itemNuevo,
   modeloDe,
   NOMBRE_PARED,
@@ -47,13 +54,18 @@ import {
   type MedidaReal,
   type ParedReal,
   type ItemEscena,
+  type AjustePieza,
   type Pared,
   type Plantilla,
 } from "@/lib/generador/escenaMuebles"
 import type { Frente } from "@/lib/generador/gabinete"
 import { TABLEROS_INICIO } from "@/lib/generador/tableros"
+import { herrajeDe } from "@/lib/generador/herrajes"
+import { BibliotecaHerrajes, useHerrajes } from "../BibliotecaHerrajes"
+import { mandarVariosAFabricar } from "@/lib/generador/aCotizador"
+import { avisosHojas, hojasParaFabricar, textoHojas } from "@/lib/generador/hojasFabricar"
 import { HOJA_MELAMINA_16, HOJA_TRIPLAY_15, LEYENDA_REFERENCIA } from "@/lib/cotizador/referencias-dueno"
-import type { AmbienteVista } from "../Mueble3D"
+import type { AmbienteVista, ArrastreMueble } from "../Mueble3D"
 import type { DisenoInicial } from "../GeneradorTableros"
 import { BTN, CAMPO, Chip, Contador, IconoModelo, Medida, Num, SUBTITULO } from "./controles"
 import { Proyectos } from "./Proyectos"
@@ -101,7 +113,14 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   const [pasado, setPasado] = useState<Doc[]>([])
   const [futuro, setFuturo] = useState<Doc[]>([])
   const { items, material, tirador, disenoFrente, cubierta, alturaAltos, cuarto } = doc
+  // herrajes de las uniones: el del proyecto (confirmat si no se escogió) y los que piden los muebles
+  const herrajesLista = useHerrajes()
+  const herrajeProyecto = doc.herraje || herrajeDe("confirmat")
+  // los de este navegador mandan (con sus medidas al día); los guardados en el proyecto, si este navegador no los tiene
+  const herrajesDoc = useMemo(() => [...herrajesLista.todos, ...(doc.herrajes || []).filter((h) => !herrajesLista.todos.some((x) => x.id === h.id))], [doc.herrajes, herrajesLista.todos])
   const [selId, setSelId] = useState<string | null>(null)
+  // pieza elegida dentro del mueble elegido (por su nombre en el mueble): un clic elige la pieza, doble clic el mueble
+  const [pzSel, setPzSel] = useState<string | null>(null)
   const [nombre, setNombre] = useState(NOMBRE_INICIO)
   const [proyectoId, setProyectoId] = useState<string | null>(null) // el proyecto guardado que está abierto
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("cocina")
@@ -192,8 +211,8 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   const paredes = escena.paredes
   const paredAgregar: Pared = paredes.includes(paredActiva) ? paredActiva : "A"
   const m = useMemo(
-    () => muebleCompleto(escena.tableros, { ...TABLEROS_INICIO, union: "confirmat", grosor: ESCENA_INICIO.grosor, varios: true, material, tirador, disenoFrente }),
-    [escena, material, tirador, disenoFrente],
+    () => muebleCompleto(escena.tableros, { ...TABLEROS_INICIO, union: "biblioteca", herraje: herrajeProyecto, herrajes: herrajesDoc, grosor: ESCENA_INICIO.grosor, varios: true, material, tirador, disenoFrente }),
+    [escena, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc],
   )
   const piezas3D = useMemo(() => m.piezas.map((p) => ({ ...p, color: materialDe(p.material).color, veta: materialDe(p.material).veta })), [m])
   // piezas (por su índice en el 3D) de cada mueble
@@ -205,7 +224,14 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     }
     return r
   }, [m, escena])
-  const resaltar = useMemo(() => (selId ? piezasDe[selId] || [] : []), [selId, piezasDe])
+  const itemPorId = useMemo(() => new Map(items.map((it) => [it.id, it])), [items])
+  // índice en el 3D de la pieza elegida
+  const idxPieza = useMemo(() => {
+    const it = selId ? itemPorId.get(selId) : null
+    if (!it || !pzSel) return null
+    return m.piezas.find((p) => itemDeNombre(escena, p.nombre) === it.id && nombreEnMueble(escena, it, p.nombre) === pzSel)?.indice ?? null
+  }, [selId, pzSel, itemPorId, m, escena])
+  const resaltar = useMemo(() => (selId && idxPieza === null ? piezasDe[selId] || [] : []), [selId, idxPieza, piezasDe])
   const precio = useMemo(() => {
     const areas = new Map<string, { material: string; grosor: number; area: number }>()
     for (const p of m.piezas) {
@@ -275,6 +301,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   const selModelo = sel ? modeloDe(sel.modelo) : null
   const elegir = (id: string | null) => {
     setSelId(id)
+    setPzSel(null)
     const it = id ? items.find((x) => x.id === id) : null
     if (it && paredes.includes(paredDe(it))) {
       setParedActiva(paredDe(it))
@@ -287,6 +314,49 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     return { frente: sel.frente || op.frente, repisas: sel.repisas ?? op.repisas, cajones: sel.cajones ?? op.cajones, cajonesInt: sel.cajonesInt ?? op.cajonesInternos ?? 0, movibles: sel.movibles ?? !!op.repisasMovibles }
   })() : null
   const editar = (cambio: Partial<ItemEscena>) => sel && cambiar((xs) => xs.map((it) => (it.id === sel.id ? { ...it, ...cambio } : it)))
+  // cambiar una pieza del mueble elegido (null: dejarla como sale del mueble)
+  const ajustarPieza = (nombre: string, aj: AjustePieza | null) => {
+    if (!sel) return
+    const piezas = { ...(sel.piezas || {}) }
+    if (aj && (aj.material || aj.quitar)) piezas[nombre] = aj
+    else delete piezas[nombre]
+    editar({ piezas: Object.keys(piezas).length ? piezas : undefined })
+  }
+  // arrastrar el mueble elegido en el 3D: del centro se mueve por su pared (con imán); de una orilla se estira
+  const arrastreMueble = useMemo<ArrastreMueble | null>(() => {
+    const l = sel ? escena.lugar[sel.id] : null
+    if (!sel || !l || pzSel) return null
+    const [ux, uy] = DERECHA_PLANTA[l.pared]
+    const dir: [number, number] = [ux * sentidoS(l.pared), uy * sentidoS(l.pared)]
+    const proy = (p: readonly number[]) => p[0] * dir[0] + p[1] * dir[1]
+    return {
+      dir,
+      empezar: (pt) => {
+        const a = proy(l.frente[0]), b = proy(l.frente[1])
+        const lo = Math.min(a, b), hi = Math.max(a, b), t = proy(pt)
+        const borde = Math.max(60, (hi - lo) * 0.15)
+        return t > hi - borde ? "fin" : t < lo + borde ? "inicio" : "mover"
+      },
+      medir: (modo, dsLibre, mmPorPx) => {
+        if (modo === "mover") {
+          const { ds, pego } = deslizar(escena, items, sel.id, dsLibre, 12 * mmPorPx)
+          return { ds, texto: `${pego ? "🧲 " : ""}Mover ${ds > 0 ? "+" : ""}${Math.round(ds)} mm` }
+        }
+        const r = estirarItem(escena, items, sel.id, modo, dsLibre)
+        return { ds: r.ds, texto: `Ancho ${Math.round(r.cambios[sel.id]?.ancho ?? sel.ancho)} mm` }
+      },
+      soltar: (modo, ds) => {
+        if (modo === "mover") {
+          const c = cambiosDeslizar(escena, items, sel.id, ds)
+          cambiar((xs) => xs.map((x) => (x.id in c ? { ...x, separacion: c[x.id] || undefined } : x)))
+        } else {
+          const { cambios } = estirarItem(escena, items, sel.id, modo, ds)
+          cambiar((xs) => xs.map((x) => (cambios[x.id] ? { ...x, ...cambios[x.id] } : x)))
+        }
+      },
+    }
+  }, [sel, pzSel, escena, items, cambiar])
+  const tableroSel = sel && pzSel ? escena.tableros.find((t) => nombreEnMueble(escena, sel, t.nombre) === pzSel) || null : null
   // en tablet vertical y teléfono todo va en una columna: si el 3D quedó fuera de
   // la pantalla, se regresa a él para ver lo que cambió
   const visor = useRef<HTMLDivElement>(null)
@@ -363,11 +433,17 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
         copiar()
       } else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault()
-        quitar()
+        if (pzSel) {
+          ajustarPieza(pzSel, { ...sel.piezas?.[pzSel], quitar: true })
+          setPzSel(null)
+        } else quitar()
       } else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.altKey && !ctrl) {
         e.preventDefault()
         mover(e.key === "ArrowLeft" ? -1 : 1)
-      } else if (e.key === "Escape") setSelId(null)
+      } else if (e.key === "Escape") {
+        if (pzSel) setPzSel(null)
+        else setSelId(null)
+      }
     }
     window.addEventListener("keydown", tecla)
     return () => window.removeEventListener("keydown", tecla)
@@ -415,6 +491,28 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   const [haciendoPdf, setHaciendoPdf] = useState(false)
   const captura = useRef<(() => string | null) | null>(null)
   const pdfEnCurso = useRef(false)
+  // ---- mandar a maquilar: la cocina acomodada en hojas (un DXF por hoja) a la solicitud,
+  // donde salen los talleres de su ciudad ordenados por cercanía y calificación ----
+  const { locale } = useParams<{ locale: string }>()
+  const [avisoMaquila, setAvisoMaquila] = useState("")
+  const mandarAMaquilar = () => {
+    setAvisoMaquila("")
+    if (!m.piezas.length || m.errores.length) return
+    // con veta (encino, nogal…) las piezas no se giran contra la veta
+    const hp = hojasParaFabricar(m.piezas, { proyecto: nombre, conVeta: (mat) => materialDe(mat).veta })
+    if (!hp.archivos.length) return setAvisoMaquila("No se pudieron acomodar las piezas en hojas.")
+    const mats = [...new Set(m.piezas.map((p) => `${materialDe(p.material).nombre} ${Math.round(p.grosor * 10) / 10} mm`))].slice(0, 3).join(", ")
+    const herr = m.compras.filter((c) => !/^Canto/.test(c.nombre)).slice(0, 6).map((c) => `${c.cantidad} ${c.nombre}`)
+    const nota = [`${nombre}: ${nMuebles} ${nMuebles === 1 ? "mueble" : "muebles"}, ${m.piezas.length} piezas.`, `Material: ${textoHojas(hp)}.`, herr.length ? `Herrajes: ${herr.join(", ")}.` : "", avisosHojas(hp), "Quiero que me lo corten."].filter(Boolean).join(" ")
+    const ok = mandarVariosAFabricar(
+      hp.archivos,
+      locale || "mx",
+      { pieza: `${nombre} (${m.piezas.length} piezas)`, medidas: `${hp.hojas} ${hp.hojas === 1 ? "hoja" : "hojas"} con las piezas acomodadas`, material: mats, proceso: "Corte CNC", cantidad: `1 proyecto (${m.piezas.length} piezas)`, nota: nota.slice(0, 1400), ...(hp.estimado ? { estimado: hp.estimado } : {}) },
+      `${nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w-]+/g, "-").slice(0, 40) || "proyecto"}-hojas.zip`,
+    )
+    if (!ok) setAvisoMaquila("No se pudo mandar desde este navegador. Ve a Piezas y descarga, baja los archivos y súbelos en la solicitud.")
+  }
+
   const descargarPdf = async () => {
     if (pdfEnCurso.current) return
     pdfEnCurso.current = true
@@ -526,14 +624,14 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   const editarAbertura = (id: string, c: Partial<Abertura>) => cambiarCuarto({ aberturas: cuarto.aberturas.map((a) => (a.id === id ? { ...a, ...c } : a)) })
 
   // el paso 2 se rehace sólo si cambian los tableros o sus acabados (no por mover una ventana)
-  const claveDiseno = useMemo(() => JSON.stringify([escena.tableros, material, tirador, disenoFrente]), [escena, material, tirador, disenoFrente])
+  const claveDiseno = useMemo(() => JSON.stringify([escena.tableros, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc]), [escena, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc])
   const [clavePaso2, setClavePaso2] = useState("")
   const [inicialPaso2, setInicialPaso2] = useState<DisenoInicial | null>(null)
   useEffect(() => {
     if (paso !== 2 || clavePaso2 === claveDiseno) return
-    setInicialPaso2({ nombre, tableros: escena.tableros, grosor: ESCENA_INICIO.grosor, union: "confirmat", material, tirador, disenoFrente, varios: true })
+    setInicialPaso2({ nombre, tableros: escena.tableros, grosor: ESCENA_INICIO.grosor, union: "biblioteca", herraje: herrajeProyecto, herrajes: herrajesDoc, material, tirador, disenoFrente, varios: true })
     setClavePaso2(claveDiseno)
-  }, [paso, claveDiseno, clavePaso2, nombre, escena, material, tirador, disenoFrente])
+  }, [paso, claveDiseno, clavePaso2, nombre, escena, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc])
   const nMuebles = items.filter((x) => !sinCaja(x.modelo)).length
 
   // ---- barra de arriba ----
@@ -564,6 +662,12 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
             <div className="hidden whitespace-nowrap text-[10px] font-semibold uppercase tracking-wide text-[#8A97AB] xl:block">Tableros y herrajes, aprox.</div>
             <div className="whitespace-nowrap text-[14px] font-black text-white sm:text-[16px]" data-precio>{pesos(precio.total)}</div>
           </div>
+        )}
+        {avisoMaquila && <span className="max-w-[16rem] text-[11px] leading-tight text-[#FFCF9E]" role="status">{avisoMaquila}</span>}
+        {paso === 1 && (
+          <button type="button" onClick={mandarAMaquilar} disabled={!nMuebles || m.errores.length > 0} className="whitespace-nowrap rounded-[10px] border border-[#19B374] px-3 py-2 text-[13px] font-bold text-[#5FE0A6] hover:bg-[#0F2A1E] disabled:opacity-40" title={m.errores.length ? "Corrige los avisos del proyecto para mandarlo" : "Manda tu proyecto acomodado en hojas a los talleres de tu ciudad: te mandan su precio y eliges"}>
+            Mandar a maquilar
+          </button>
         )}
         {paso === 1 && (
           <button type="button" onClick={() => setPaso(2)} disabled={!nMuebles} className="hidden rounded-[10px] bg-[#FF6A1A] whitespace-nowrap px-3 py-2 text-[13px] font-bold text-black hover:bg-[#FF8A3D] disabled:opacity-40 xl:block">
@@ -601,7 +705,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
               <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#C9D2E0]">
                 <button type="button" onClick={() => setPaso(1)} className="rounded-[8px] bg-[#1C2431] px-3 py-1.5 font-semibold hover:bg-[#243045]">← Volver a diseñar</button>
                 <span>
-                  {nombre}: {nMuebles} muebles, {m.piezas.length} piezas. Aquí ves cada pieza, el acomodo en hojas y las descargas{paredes.length > 1 ? " (las paredes se ven una tras otra, como se fabrican)" : ""}. Si cambias el diseño, lo que ajustes aquí se rehace.
+                  {nombre}: {nMuebles} {nMuebles === 1 ? "mueble" : "muebles"}, {m.piezas.length} piezas. Aquí ves cada pieza, el acomodo en hojas y las descargas{paredes.length > 1 ? " (las paredes se ven una tras otra, como se fabrican)" : ""}. Si cambias el diseño, lo que ajustes aquí se rehace.
                 </span>
               </div>
             }
@@ -789,7 +893,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
             <Mueble3D
               piezas={piezas3D}
               accesorios={m.accesorios}
-              seleccion={null}
+              seleccion={idxPieza}
               resaltar={resaltar}
               rayosX={rayosX}
               cotas={!sel}
@@ -799,6 +903,15 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
               capturar={captura}
               alSeleccionar={(i) => {
                 const p = i === null ? null : m.piezas.find((x) => x.indice === i)
+                const id = p ? itemDeNombre(escena, p.nombre) : null
+                const it = id ? itemPorId.get(id) : null
+                elegir(id)
+                // un clic: la pieza (si es del mueble; las que no son de ninguno, como la cubierta, eligen nada)
+                if (it && p) setPzSel(nombreEnMueble(escena, it, p.nombre))
+              }}
+              arrastreMueble={arrastreMueble}
+              alDobleClic={(i) => {
+                const p = m.piezas.find((x) => x.indice === i)
                 elegir(p ? itemDeNombre(escena, p.nombre) : null)
               }}
             />
@@ -847,6 +960,54 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
             title="Arrastra para ensanchar (doble clic: ancho normal)"
           />
           <div className="p-3 lg:h-full lg:overflow-y-auto">
+          {sel && selModelo && pzSel && (
+            <section className="mb-4 space-y-3 rounded-[12px] border border-[#FF6A1A]/60 bg-[#1A1410] p-3" aria-label="Pieza elegida">
+              <div>
+                <p className="text-[11px] uppercase tracking-wide text-[#FF8A3D]">Pieza</p>
+                <h2 className="text-[15px] font-bold text-white">{pzSel}</h2>
+                {tableroSel && (
+                  <p className="text-[11px] text-[#8A97AB]">
+                    {(() => {
+                      const d = [tableroSel.x1 - tableroSel.x0, tableroSel.y1 - tableroSel.y0, tableroSel.z1 - tableroSel.z0].map((v) => Math.round(v))
+                      const g = Math.min(...d)
+                      const [a, b] = d.filter((_, k) => k !== d.indexOf(g)).sort((u, v) => v - u)
+                      return `${a} × ${b} mm · ${g} mm de grueso · ${materialDe(tableroSel.material || material).nombre}`
+                    })()}
+                  </p>
+                )}
+                <p className="text-[11px] text-[#8A97AB]">Doble clic en el 3D (o «Todo el mueble») para elegir el mueble completo.</p>
+              </div>
+              <div>
+                <span className={SUBTITULO}>Color de esta pieza</span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {MATERIALES.filter((x) => x.canto).map((x) => (
+                    <button key={x.id} type="button" onClick={() => ajustarPieza(pzSel, { ...sel.piezas?.[pzSel], material: x.id })} aria-pressed={sel.piezas?.[pzSel]?.material === x.id} title={x.nombre} aria-label={`${x.nombre} para esta pieza`} className={`h-7 w-7 rounded-full border-2 ${sel.piezas?.[pzSel]?.material === x.id ? "border-[#FF6A1A]" : "border-[#2A3546]"}`} style={{ background: x.color }} />
+                  ))}
+                  {sel.piezas?.[pzSel]?.material && (
+                    <button type="button" onClick={() => ajustarPieza(pzSel, { ...sel.piezas?.[pzSel], material: undefined })} className="rounded-[8px] px-2 py-1 text-[11px] text-[#C9D2E0] underline hover:text-white">
+                      Como el mueble
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" onClick={() => setPzSel(null)} className="rounded-[8px] border border-[#2A3546] px-2.5 py-1.5 text-[12px] font-semibold text-[#C9D2E0] hover:border-[#FF6A1A]">
+                  Todo el mueble
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    ajustarPieza(pzSel, { ...sel.piezas?.[pzSel], quitar: true })
+                    setPzSel(null)
+                  }}
+                  className="rounded-[8px] border border-[#2A3546] px-2.5 py-1.5 text-[12px] font-semibold text-[#FF8A80] hover:border-[#FF8A80]"
+                  title="No se corta ni se arma (se puede regresar desde el mueble)"
+                >
+                  Quitar pieza
+                </button>
+              </div>
+            </section>
+          )}
           {sel && selModelo ? (
             <section className="mb-5 space-y-3">
               <div>
@@ -866,6 +1027,36 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
                 <Medida etiqueta={paredDe(sel) === "izq" ? "Espacio a su derecha" : "Espacio a su izquierda"} valor={sel.separacion || 0} min={0} max={3000} cambiar={(n) => editar({ separacion: n || undefined })} />
                 <p className="text-[11px] leading-snug text-[#8A97AB]">En la Planta o el Frente arrastra el mueble a lo largo de su pared: se pega solo a sus vecinos y a la esquina.</p>
               </div>
+              {!sinCaja(sel.modelo) && (
+                <div>
+                  <span className={SUBTITULO}>Color de este mueble</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {MATERIALES.filter((x) => x.canto).map((x) => (
+                      <button key={x.id} type="button" onClick={() => editar({ material: x.id })} aria-pressed={sel.material === x.id} title={x.nombre} aria-label={`${x.nombre} para este mueble`} className={`h-7 w-7 rounded-full border-2 ${sel.material === x.id ? "border-[#FF6A1A]" : "border-[#2A3546]"}`} style={{ background: x.color }} />
+                    ))}
+                    {sel.material && (
+                      <button type="button" onClick={() => editar({ material: undefined })} className="rounded-[8px] px-2 py-1 text-[11px] text-[#C9D2E0] underline hover:text-white">
+                        Como el proyecto
+                      </button>
+                    )}
+                  </div>
+                  <p className="mt-1 text-[11px] text-[#8A97AB]">Toca una pieza en el 3D para cambiarle el color o quitarla.</p>
+                  {(() => {
+                    const quitadas = Object.entries(sel.piezas || {}).filter(([, a]) => a.quitar).map(([n]) => n)
+                    return quitadas.length ? (
+                      <div className="mt-2 rounded-[8px] border border-[#2A3546] p-2">
+                        <p className="text-[11px] text-[#C9D2E0]">Piezas quitadas: {quitadas.join(", ")}</p>
+                        <button type="button" onClick={() => {
+                            const quedan = Object.fromEntries(Object.entries(sel.piezas || {}).flatMap(([n, a]) => (a.material ? [[n, { material: a.material }]] : [])))
+                            editar({ piezas: Object.keys(quedan).length ? quedan : undefined })
+                          }} className="mt-1 text-[11px] font-semibold text-[#FF8A3D] underline">
+                          Regresarlas
+                        </button>
+                      </div>
+                    ) : null
+                  })()}
+                </div>
+              )}
               {!sinCaja(sel.modelo) && (
                 <>
                   <div>
@@ -894,6 +1085,29 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
                   {selModelo.grupo === "Closet" && selModelo.base === "columna" && ["puerta", "puertas", "nada"].includes(efectivo!.frente) && (
                     <Contador etiqueta="Cajones por dentro" valor={efectivo!.cajonesInt} min={0} max={4} cambiar={(n) => editar({ cajonesInt: n })} />
                   )}
+                  <label className="block">
+                    <span className={SUBTITULO}>Herraje de este mueble</span>
+                    <select
+                      value={sel?.herraje || ""}
+                      onChange={(e) => {
+                        const id = e.target.value
+                        const h = herrajesDoc.find((x) => x.id === id)
+                        // los herrajes del cliente se guardan en el proyecto (para abrirlo en otro equipo)
+                        cambiarDoc((d) => ({
+                          items: d.items.map((it) => (it.id === sel?.id ? { ...it, herraje: id || undefined } : it)),
+                          ...(h && herrajesLista.esMio(h.id) ? { herrajes: [h, ...(d.herrajes || []).filter((x) => x.id !== h.id)].slice(0, 12) } : {}),
+                        }))
+                      }}
+                      className={CAMPO}
+                      aria-label="Herraje de este mueble"
+                    >
+                      <option value="">Como el proyecto ({herrajeProyecto.nombre})</option>
+                      {sel?.herraje && !herrajesDoc.some((h) => h.id === sel.herraje) && <option value={sel.herraje}>Herraje que ya no está (se usa el del proyecto)</option>}
+                      {herrajesDoc.map((h) => (
+                        <option key={h.id} value={h.id}>{h.nombre}{h.precio ? ` · $${h.precio}` : ""}</option>
+                      ))}
+                    </select>
+                  </label>
                 </>
               )}
             </section>
@@ -1052,6 +1266,11 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
                   </Chip>
                 ))}
               </div>
+            </div>
+            <div>
+              <span className={SUBTITULO}>Herrajes y barrenos de las uniones</span>
+              <BibliotecaHerrajes valor={herrajeProyecto} lista={herrajesLista} cambiar={(h) => cambiarDoc(() => ({ herraje: h }))} />
+              <p className="mt-1 text-[11px] leading-snug text-[#8A97AB]">Los barrenos salen en el 3D y en el archivo; el herraje va en la lista de compra y en el precio. Cada mueble puede llevar otro.</p>
             </div>
             <label className="flex items-center gap-2 text-[13px] text-[#C9D2E0]">
               <input type="checkbox" checked={cubierta} onChange={(e) => cambiarDoc(() => ({ cubierta: e.target.checked }))} className="h-4 w-4 accent-[#FF6A1A]" />

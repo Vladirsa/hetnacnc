@@ -33,6 +33,16 @@ export type ItemEscena = {
   movibles?: boolean // repisas movibles sobre pines (se acomodan a la altura que se quiera)
   pared?: Pared // en qué pared va (A si no se dice)
   separacion?: number // espacio libre entre él y el anterior de su fila, del lado de donde se acomoda la pared (mm)
+  material?: string // color/material de este mueble (si no, el del diseño)
+  piezas?: Record<string, AjustePieza> // cambios a piezas sueltas, por su nombre dentro del mueble ("Costado izquierdo")
+  herraje?: string // id del herraje de las uniones de este mueble (sin dato: el del proyecto)
+}
+/** Lo que se le cambia a una pieza de un mueble: su material o quitarla. */
+export type AjustePieza = { material?: string; quitar?: boolean }
+/** Nombre de la pieza dentro de su mueble ("M2 Bajo 2 puertas: Costado izquierdo" → "Costado izquierdo"). */
+export function nombreEnMueble(e: Pick<Escena, "prefijo">, it: Pick<ItemEscena, "id" | "modelo">, nombre: string): string | null {
+  const pre = `${e.prefijo[it.id] || ""}${modeloDe(it.modelo)?.nombre || ""}: `
+  return e.prefijo[it.id] && nombre.startsWith(pre) ? nombre.slice(pre.length) : null
 }
 
 // ventana o puerta en una pared. "desde": en la pared A, desde la esquina izquierda;
@@ -575,8 +585,14 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
       // los altos chicos (abatible, sobre el refri) se alinean arriba con los de 720
       const dz = fila === "pared" ? o.alturaAltos + Math.max(0, ALTO_ALTOS - op.alto) : 0
       const dy = W - sep - op.fondo
-      for (const b of g.tableros)
+      for (const b0 of g.tableros) {
+        // piezas que se cambiaron a mano: material propio o quitada
+        const aj = it.piezas?.[b0.nombre]
+        if (aj?.quitar) continue
+        const mat = aj?.material || b0.material || it.material
+        const b = { ...b0, ...(mat ? { material: mat } : {}), ...(it.herraje ? { herraje: it.herraje } : {}) }
         tableros.push({ ...b, nombre: `${pre} ${m.nombre}: ${b.nombre}`, x0: r1(b.x0 + x0), x1: r1(b.x1 + x0), y0: r1(b.y0 + dy), y1: r1(b.y1 + dy), z0: r1(b.z0 + dz), z1: r1(b.z1 + dz) })
+      }
       lugar[it.id] = { pared: p, fila, s0: q.s0, s1: q.s0 + op.ancho, z0: dz, z1: dz + op.alto, ...huellaDe(op.fondo + sep, op.gFrente) }
       // fondo + separación: la cubierta llega hasta la pared y tapa el hueco del zoclo
       if (fila === "piso") bajos.push({ x0, x1: x0 + op.ancho, alto: op.alto, fondo: op.fondo + sep, corrido: llevaCubierta(m) })
@@ -819,3 +835,78 @@ export function xDeFrente(p: Pared, largo: number, base: number, s0: number, s1:
 export const sentidoS = (p: Pared) => (p === "izq" ? -1 : 1)
 /** Hacia dónde va la derecha (viendo de frente) de cada pared, en la planta del cuarto. */
 export const DERECHA_PLANTA: Record<Pared, [number, number]> = { A: [1, 0], izq: [0, 1], der: [0, -1], isla: [-1, 0] }
+
+// ---- mover y estirar a lo largo de la pared (lo usan la planta, el frente y el 3D) ----
+type ConLugar = Pick<Escena, "lugar">
+/** El que le sigue en su fila: se queda en su lugar (su separación absorbe el movimiento). */
+export function siguienteEnFila(e: ConLugar, items: ItemEscena[], id: string): ItemEscena | null {
+  const l = e.lugar[id]
+  if (!l) return null
+  let mejor: ItemEscena | null = null
+  for (const o of items) {
+    const lo = e.lugar[o.id]
+    if (o.id === id || !lo || lo.pared !== l.pared || lo.fila !== l.fila || lo.s0 < l.s1 - 1) continue
+    if (!mejor || lo.s0 < e.lugar[mejor.id].s0) mejor = o
+  }
+  return mejor
+}
+/**
+ * Cuánto se recorre "s" un mueble que se arrastra dsLibre mm: se pega a las orillas de los demás
+ * de su pared (o a la esquina) si queda a menos de "iman" mm; si no, de 10 en 10 mm.
+ */
+export function deslizar(e: ConLugar, items: ItemEscena[], id: string, dsLibre: number, iman: number): { ds: number; pego: boolean } {
+  const l = e.lugar[id]
+  const it = items.find((x) => x.id === id)
+  if (!l || !it) return { ds: 0, pego: false }
+  const sep0 = Math.max(0, it.separacion || 0)
+  let ds = Math.max(-sep0, dsLibre)
+  const orillas = [0]
+  for (const o of items) {
+    const lo = e.lugar[o.id]
+    if (o.id === id || !lo || lo.pared !== l.pared) continue
+    orillas.push(lo.s0, lo.s1)
+  }
+  let mejor: number | null = null
+  for (const o of orillas)
+    for (const borde of [l.s0, l.s1]) {
+      const d = o - (borde + ds)
+      if (Math.abs(d) < iman && (mejor === null || Math.abs(d) < Math.abs(mejor))) mejor = d
+    }
+  if (sep0 + ds < iman) mejor = -(sep0 + ds) // pegado al anterior
+  const pego = mejor !== null && sep0 + ds + mejor >= 0
+  if (pego) ds += mejor!
+  else ds = Math.round(ds / 10) * 10
+  return { ds: Math.max(-sep0, ds) || 0, pego }
+}
+/** Separaciones nuevas al recorrer un mueble ds mm (el siguiente se queda donde estaba). */
+export function cambiosDeslizar(e: ConLugar, items: ItemEscena[], id: string, ds: number): Record<string, number> {
+  const it = items.find((x) => x.id === id)
+  if (!it || !ds) return {}
+  const cambios: Record<string, number> = { [id]: Math.max(0, Math.round((it.separacion || 0) + ds)) }
+  const sig = siguienteEnFila(e, items, id)
+  if (sig) cambios[sig.id] = Math.max(0, Math.round((sig.separacion || 0) - ds))
+  return cambios
+}
+/**
+ * Estirar un mueble desde una orilla: "fin" (s1) cambia su ancho; "inicio" (s0) cambia su ancho y su
+ * separación (la orilla de enfrente no se mueve). El siguiente de la fila se queda en su lugar si hay
+ * espacio. Regresa cuánto se movió de verdad la orilla y los cambios por mueble.
+ */
+export function estirar(e: ConLugar, items: ItemEscena[], id: string, orilla: "inicio" | "fin", dsLibre: number): { ds: number; cambios: Record<string, Partial<ItemEscena>> } {
+  const it = items.find((x) => x.id === id)
+  const m = it && modeloDe(it.modelo)
+  if (!it || !m || !e.lugar[id]) return { ds: 0, cambios: {} }
+  const min = esRelleno(it.modelo) ? ANCHO_MIN_RELLENO : 150
+  const a0 = anchoDe(it, m)
+  let ds = Math.round(dsLibre / 10) * 10
+  if (orilla === "fin") ds = Math.max(min - a0, Math.min(1200 - a0, ds))
+  else ds = Math.max(-(it.separacion || 0), Math.max(a0 - 1200, Math.min(a0 - min, ds)))
+  if (!ds) return { ds: 0, cambios: {} }
+  const cambios: Record<string, Partial<ItemEscena>> = {}
+  if (orilla === "fin") {
+    cambios[id] = { ancho: a0 + ds }
+    const sig = siguienteEnFila(e, items, id)
+    if (sig && (sig.separacion || 0) > 0) cambios[sig.id] = { separacion: Math.max(0, (sig.separacion || 0) - ds) || undefined }
+  } else cambios[id] = { ancho: a0 - ds, separacion: Math.max(0, (it.separacion || 0) + ds) || undefined }
+  return { ds, cambios }
+}

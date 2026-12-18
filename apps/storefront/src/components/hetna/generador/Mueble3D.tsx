@@ -95,6 +95,13 @@ function cilindroEntre(a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE
 const COLOR: Record<string, number> = { lateral: 0xd6b48a, horizontal: 0xe8cfa6, frontal: 0xc7a175 }
 const SELECCION = 0xff8a3d
 const TINTE_SELECCION = new THREE.Color(SELECCION)
+export type ModoArrastre = "mover" | "inicio" | "fin"
+export type ArrastreMueble = {
+  dir: [number, number] // hacia dónde crece "s" del mueble, en la planta del cuarto
+  empezar: (punto: Pt) => ModoArrastre | null // qué hace el arrastre según dónde se tomó (punto en el cuarto)
+  medir: (modo: ModoArrastre, dsLibre: number, mmPorPx: number) => { ds: number; texto: string }
+  soltar: (modo: ModoArrastre, ds: number) => void
+}
 const aThree = (p: Pt) => new THREE.Vector3(p[0], p[2], -p[1])
 const deThree = (v: THREE.Vector3): Pt => [v.x, -v.z, v.y]
 
@@ -234,6 +241,8 @@ export default function Mueble3D({
   ambiente,
   punto,
   alSeleccionar,
+  alDobleClic,
+  arrastreMueble,
   alEmpujar,
   cajaDe,
   resaltar,
@@ -253,6 +262,8 @@ export default function Mueble3D({
   ambiente?: AmbienteVista // muros y vidrios de la habitación
   punto?: Pt | null
   alSeleccionar?: (indice: number | null, punto: Pt | null) => void
+  alDobleClic?: (indice: number) => void // doble clic en una pieza (p. ej. para elegir todo su mueble)
+  arrastreMueble?: ArrastreMueble | null // con un mueble resaltado: arrastrarlo lo mueve por su pared o lo estira de una orilla
   alEmpujar?: (indice: number, eje: Eje, lado: 0 | 1, delta: number) => void
   cajaDe?: (indice: number) => CajaVista | null // caja del tablero (para la vista previa al arrastrar)
   resaltar?: number[] // piezas que se pintan como elegidas además de la seleccionada (un mueble entero)
@@ -278,8 +289,8 @@ export default function Mueble3D({
     cotasG: THREE.Group
     sucio: number // cuadros que faltan por dibujar (sólo se dibuja cuando algo cambia)
   } | null>(null)
-  const props = useRef({ seleccion, editable, alSeleccionar, alEmpujar, cajaDe, explotar })
-  props.current = { seleccion, editable, alSeleccionar, alEmpujar, cajaDe, explotar }
+  const props = useRef({ seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar, resaltar, arrastreMueble })
+  props.current = { seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar, resaltar, arrastreMueble }
   const [etiqueta, setEtiqueta] = useState<{ x: number; y: number; texto: string } | null>(null)
   const [listo, setListo] = useState(0)
 
@@ -389,8 +400,71 @@ export default function Mueble3D({
       fantasma.visible = true
       if (st.current) st.current.sucio = 3
     }
+    // arrastre del mueble resaltado (todas sus piezas): mover por su pared o estirar de una orilla
+    let grupoArr: { modo: ModoArrastre; dir3: THREE.Vector3; dirPx: THREE.Vector2; mmPorPx: number; mallas: THREE.Mesh[]; caja: THREE.Box3; ds: number; movio: boolean } | null = null
+    const empezarGrupo = (e: PointerEvent) => {
+      const pr = props.current
+      const am = pr.arrastreMueble
+      if (e.button !== 0 || !am || !pr.resaltar?.length || pr.explotar > 0) return false
+      const g = golpe(e)
+      if (!g || !pr.resaltar.includes(g.object.userData.indice as number)) return false
+      const pt = g.point.clone().sub(st.current!.grupo.position)
+      const modo = am.empezar(deThree(pt))
+      if (!modo) return false
+      const dir3 = aThree([am.dir[0], am.dir[1], 0]).normalize()
+      const s0 = aPantalla(g.point), s1 = aPantalla(g.point.clone().add(dir3.clone().multiplyScalar(100)))
+      const d = s1.clone().sub(s0)
+      if (d.length() < 2) return false
+      const mallas = st.current!.mallas.filter((m) => pr.resaltar!.includes(m.userData.indice as number))
+      const caja = new THREE.Box3()
+      for (const m of mallas) caja.expandByObject(m)
+      grupoArr = { modo, dir3, dirPx: d.clone().normalize(), mmPorPx: 100 / d.length(), mallas, caja, ds: 0, movio: false }
+      controls.enabled = false
+      renderer.domElement.setPointerCapture(e.pointerId)
+      return true
+    }
+    const moverGrupo = (e: PointerEvent) => {
+      const a = grupoArr
+      if (!a || !inicio) return
+      const m = new THREE.Vector2(e.clientX - inicio.x, e.clientY - inicio.y)
+      if (!a.movio && m.length() < 5) return
+      a.movio = true
+      const r0 = props.current.arrastreMueble!.medir(a.modo, m.dot(a.dirPx) * a.mmPorPx, a.mmPorPx)
+      a.ds = r0.ds
+      if (a.modo === "mover") {
+        for (const x of a.mallas) x.position.copy(a.dir3.clone().multiplyScalar(a.ds))
+      } else {
+        // la orilla que se jala se recorre ds a lo largo de la pared
+        const c = a.caja.clone()
+        const k = Math.abs(a.dir3.x) > 0.5 ? "x" : "z"
+        const sg = Math.sign(a.dir3[k])
+        const haciaMas = (a.modo === "fin") === sg > 0
+        if (haciaMas) c.max[k] += a.ds * sg
+        else c.min[k] += a.ds * sg
+        const centro = c.getCenter(new THREE.Vector3()), tam = c.getSize(new THREE.Vector3())
+        fantasma.position.copy(centro)
+        fantasma.scale.set(Math.max(1, tam.x), Math.max(1, tam.y), Math.max(1, tam.z))
+        fantasma.visible = true
+      }
+      if (st.current) st.current.sucio = 3
+      const r = renderer.domElement.getBoundingClientRect()
+      setEtiqueta({ x: e.clientX - r.left, y: e.clientY - r.top, texto: r0.texto })
+    }
+    const soltarGrupo = () => {
+      const a = grupoArr
+      grupoArr = null
+      if (!a) return
+      for (const x of a.mallas) x.position.set(0, 0, 0)
+      fantasma.visible = false
+      controls.enabled = true
+      setEtiqueta(null)
+      if (st.current) st.current.sucio = 3
+      if (a.movio && a.ds) props.current.arrastreMueble?.soltar(a.modo, a.ds)
+      return a.movio
+    }
     const abajo = (e: PointerEvent) => {
       inicio = { x: e.clientX, y: e.clientY }
+      if (empezarGrupo(e)) return
       const pr = props.current
       if (!pr.editable || pr.seleccion === null || pr.explotar > 0 || !pr.cajaDe) return
       const g = golpe(e)
@@ -418,6 +492,7 @@ export default function Mueble3D({
       renderer.domElement.setPointerCapture(e.pointerId)
     }
     const mueve = (e: PointerEvent) => {
+      if (grupoArr) return moverGrupo(e)
       if (!arrastre || !inicio) return
       const m = new THREE.Vector2(e.clientX - inicio.x, e.clientY - inicio.y)
       const paso = e.shiftKey ? 1 : 5
@@ -436,6 +511,10 @@ export default function Mueble3D({
     }
     const arriba = (e: PointerEvent) => {
       const movido = inicio ? Math.hypot(e.clientX - inicio.x, e.clientY - inicio.y) : 0
+      if (grupoArr && soltarGrupo()) {
+        inicio = null
+        return
+      }
       if (arrastre) {
         const a = arrastre
         arrastre = null
@@ -452,6 +531,11 @@ export default function Mueble3D({
       }
       inicio = null
     }
+    const doble = (e: MouseEvent) => {
+      const g = golpe(e as PointerEvent)
+      if (g) props.current.alDobleClic?.(g.object.userData.indice as number)
+    }
+    renderer.domElement.addEventListener("dblclick", doble)
     renderer.domElement.addEventListener("pointerdown", abajo)
     renderer.domElement.addEventListener("pointermove", mueve)
     renderer.domElement.addEventListener("pointerup", arriba)
@@ -468,6 +552,7 @@ export default function Mueble3D({
       if (capturar) capturar.current = null
       quitarTema()
       ro.disconnect()
+      renderer.domElement.removeEventListener("dblclick", doble)
       renderer.domElement.removeEventListener("pointerdown", abajo)
       renderer.domElement.removeEventListener("pointermove", mueve)
       renderer.domElement.removeEventListener("pointerup", arriba)

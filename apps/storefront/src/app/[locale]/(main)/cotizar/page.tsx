@@ -15,8 +15,10 @@ import { AsistenteCotizar } from "@/components/hetna/cotizador/AsistenteCotizar"
 import { descripcionDiseno, disenoDeParams } from "@/lib/cotizador/rapido"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { BloquePublicidad } from "@/components/hetna/disenar/BloquePublicidad"
+import { Suspense } from "react"
+import { LateralCotizar } from "@/components/hetna/cotizar/LateralCotizar"
 import { TalleresCerca } from "@/components/hetna/taller/TalleresCerca"
-import { datos3d } from "@/lib/cotizador/datos-3d"
+import { datos3d, estimadoDeParams } from "@/lib/cotizador/datos-3d"
 import { listarTalleres, tallerPorHandle } from "@/lib/hetna/talleres"
 
 const METADATA: Metadata = {
@@ -33,8 +35,10 @@ async function generateMetadataEs({ searchParams }: { searchParams: Promise<{ wa
 }
 
 export default async function CotizarPage({
+  params,
   searchParams,
 }: {
+  params: Promise<{ locale: string }>
   searchParams: Promise<{
     taller?: string
     servicio?: string
@@ -55,6 +59,9 @@ export default async function CotizarPage({
     medidas_pieza?: string
     gramos?: string
     volumen_cm3?: string
+    // Proyectos de muebles: estimado de referencia (sin IVA) ya calculado por hojas
+    est_min?: string
+    est_max?: string
     // Desde la tienda: lo que se buscó y no había
     descripcion?: string
     // Repetir un pedido anterior (liga que manda el agente de WhatsApp): token de la solicitud
@@ -66,6 +73,7 @@ export default async function CotizarPage({
   }>
 }) {
   const sp = await searchParams
+  const { locale } = await params
   const { taller, servicio, necesidad, desde, pieza, medidas, material, archivo, proceso, descripcion, cantidad, nota, repite } = sp
   const textoPersonal = typeof sp.texto === "string" && sp.texto.trim() ? sp.texto.trim().slice(0, 120) : undefined
   const descripcionInicial = typeof descripcion === "string" && descripcion.trim() ? descripcion.trim() : undefined
@@ -87,7 +95,7 @@ export default async function CotizarPage({
         descripcion: String(t0.descripcion || "").slice(0, 1500) || undefined,
         repiteFolio: anterior!.folio,
       }
-    : desde && pieza ? { desde, pieza, medidas: texto(sp.medidas_pieza, 80) || medidas, material, archivo: archivo?.startsWith("/") ? archivo : undefined, proceso, cantidad: texto(cantidad, 60), descripcion: texto(nota, 1500), texto: textoPersonal, ...datos3d(sp) } : undefined
+    : desde && pieza ? { desde, pieza, medidas: texto(sp.medidas_pieza, 80) || medidas, material, archivo: archivo?.startsWith("/") ? archivo : undefined, proceso, cantidad: texto(cantidad, 60), descripcion: texto(nota, 1500), texto: textoPersonal, ...datos3d(sp), ...estimadoDeParams(sp) } : undefined
 
   // Un solo cotizador para clientes (dic 2026): el asistente paso a paso, también
   // con su archivo (?modo=archivo) o con un diseño de la tienda. Sin precio: el
@@ -109,7 +117,7 @@ export default async function CotizarPage({
         <header className="mb-6">
           <p className="text-xs font-bold uppercase tracking-[.2em] text-[#C2560A]"><TS>Publica tu trabajo</TS></p>
           <h1 className="mt-1 text-3xl font-extrabold text-[#142033] sm:text-4xl">
-            <TS>{modoAsistente ? "Cotiza tu idea paso a paso" : t ? `Cotiza con ${t.nombre}` : prellenado?.desde === "producto" ? "Fabrica este diseño con un taller" : prellenado?.proceso === "Impresión 3D" ? "Fabrícamelo: elige quién la imprime" : prellenado ? "Fabrícamelo: elige quién la corta" : "Publica tu trabajo CNC"}</TS>
+            <TS>{modoAsistente ? "Cotiza tu idea paso a paso" : t ? `Cotiza con ${t.nombre}` : (prellenado && "desde" in prellenado ? prellenado.desde : undefined) === "producto" ? "Fabrica este diseño con un taller" : prellenado?.proceso === "Impresión 3D" ? "Fabrícamelo: elige quién la imprime" : prellenado ? "Fabrícamelo: elige quién la corta" : "Publica tu trabajo CNC"}</TS>
           </h1>
           <p className="mt-2 max-w-2xl text-[#6B675C]">
             <TS>{modoAsistente
@@ -161,7 +169,11 @@ export default async function CotizarPage({
               <p className="font-bold"><TS>Ver directorio de talleres →</TS></p>
               <p className="mt-1 text-sm text-white/70"><TS>Elige un taller por servicio, material o estado.</TS></p>
             </LocalizedClientLink>
-            <BloquePublicidad />
+            {/* lo de abajo acompaña al formulario (que es largo) mientras se baja: sin huecos vacíos */}
+            <div className="grid content-start gap-4 lg:sticky lg:top-[96px]">
+              <BloquePublicidad />
+              <Suspense fallback={null}><LateralCotizar locale={locale} talleres={talleres.filter((x) => x.handle !== t?.handle)} /></Suspense>
+            </div>
           </aside>
         </div>
         <CasosReales compacto />

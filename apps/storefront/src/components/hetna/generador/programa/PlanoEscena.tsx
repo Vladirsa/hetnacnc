@@ -9,6 +9,8 @@ import { useRef, useState } from "react"
 import { opcionesModelo } from "@/lib/generador/bibliotecaCocina"
 import {
   DERECHA_PLANTA,
+  cambiosDeslizar,
+  deslizar,
   ESCENA_INICIO,
   esHueco,
   esAparato,
@@ -62,40 +64,7 @@ export default function PlanoEscena({ modo, escena, items, cuarto, selId, paredF
     return [q.x, q.y] as const
   }
 
-  // cuánto cambia "s" con el arrastre y a dónde se pega
-  // el que le sigue en su fila (se queda en su lugar: su separación absorbe el movimiento)
-  const siguiente = (it: ItemEscena) => {
-    const l = escena.lugar[it.id]
-    let mejor: ItemEscena | null = null
-    for (const o of items) {
-      const lo = escena.lugar[o.id]
-      if (o.id === it.id || !lo || lo.pared !== l.pared || lo.fila !== l.fila || lo.s0 < l.s1 - 1) continue
-      if (!mejor || lo.s0 < escena.lugar[mejor.id].s0) mejor = o
-    }
-    return mejor
-  }
-  const conIman = (it: ItemEscena, dsLibre: number, iman: number) => {
-    const l = escena.lugar[it.id]
-    const sep0 = Math.max(0, it.separacion || 0)
-    let ds = Math.max(-sep0, dsLibre)
-    const orillas = [0]
-    for (const o of items) {
-      const lo = escena.lugar[o.id]
-      if (o.id === it.id || !lo || lo.pared !== l.pared) continue
-      orillas.push(lo.s0, lo.s1)
-    }
-    let mejor: number | null = null
-    for (const o of orillas)
-      for (const borde of [l.s0, l.s1]) {
-        const d = o - (borde + ds)
-        if (Math.abs(d) < iman && (mejor === null || Math.abs(d) < Math.abs(mejor))) mejor = d
-      }
-    if (sep0 + ds < iman) mejor = -(sep0 + ds) // pegado al anterior
-    const pego = mejor !== null && sep0 + ds + mejor >= 0
-    if (pego) ds += mejor!
-    else ds = Math.round(ds / 10) * 10
-    return { ds: Math.max(-sep0, ds), pego }
-  }
+  const conIman = (it: ItemEscena, dsLibre: number, iman: number) => deslizar(escena, items, it.id, dsLibre, iman)
 
   const empezar = (it: ItemEscena) => (e: React.PointerEvent) => {
     e.stopPropagation()
@@ -125,10 +94,7 @@ export default function PlanoEscena({ modo, escena, items, cuarto, selId, paredF
     if (!arr) return
     const it = items.find((x) => x.id === arr.id)
     if (it && arr.movio && arr.ds) {
-      const cambios: Record<string, number> = { [it.id]: Math.max(0, Math.round((it.separacion || 0) + arr.ds)) }
-      const sig = siguiente(it)
-      if (sig) cambios[sig.id] = Math.max(0, Math.round((sig.separacion || 0) - arr.ds))
-      alSeparar(cambios)
+      alSeparar(cambiosDeslizar(escena, items, it.id, arr.ds))
     }
     if (it) alElegir(it.id)
     setArr(null)

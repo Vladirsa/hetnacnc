@@ -30,6 +30,20 @@ export const MATERIALES: Material[] = [
   { id: "melamina-gris", nombre: "Melamina gris grafito", color: "#5B6068", veta: false, grosores: [15, 16, 18], canto: true },
   { id: "melamina-roble", nombre: "Melamina roble", color: "#C9A26E", veta: true, grosores: [15, 16, 18], canto: true },
   { id: "melamina-nogal", nombre: "Melamina nogal", color: "#7A5236", veta: true, grosores: [15, 16, 18], canto: true },
+  { id: "melamina-negra", nombre: "Melamina negra mate", color: "#26272A", veta: false, grosores: [15, 16, 18], canto: true },
+  { id: "melamina-gris-claro", nombre: "Melamina gris claro", color: "#B9BCBF", veta: false, grosores: [15, 16, 18], canto: true },
+  { id: "melamina-concreto", nombre: "Melamina gris concreto", color: "#8E8B86", veta: false, grosores: [15, 16, 18], canto: true },
+  { id: "melamina-arena", nombre: "Melamina arena", color: "#D8C8AE", veta: false, grosores: [15, 16, 18], canto: true },
+  { id: "melamina-capuchino", nombre: "Melamina capuchino", color: "#9C7F66", veta: false, grosores: [15, 16, 18], canto: true },
+  { id: "melamina-verde-salvia", nombre: "Melamina verde salvia", color: "#8E9F88", veta: false, grosores: [15, 16, 18], canto: true },
+  { id: "melamina-azul-marino", nombre: "Melamina azul marino", color: "#2E3C55", veta: false, grosores: [15, 16, 18], canto: true },
+  { id: "melamina-terracota", nombre: "Melamina terracota", color: "#B0654A", veta: false, grosores: [15, 16, 18], canto: true },
+  { id: "melamina-fresno-blanco", nombre: "Melamina fresno blanco", color: "#E4DCCD", veta: true, grosores: [15, 16, 18], canto: true },
+  { id: "melamina-roble-claro", nombre: "Melamina roble claro", color: "#D9BC8C", veta: true, grosores: [15, 16, 18], canto: true },
+  { id: "melamina-pino-nordico", nombre: "Melamina pino nórdico", color: "#E0C49A", veta: true, grosores: [15, 16, 18], canto: true },
+  { id: "melamina-cerezo", nombre: "Melamina cerezo", color: "#A85D3B", veta: true, grosores: [15, 16, 18], canto: true },
+  { id: "melamina-teca", nombre: "Melamina teca", color: "#9A6B3F", veta: true, grosores: [15, 16, 18], canto: true },
+  { id: "melamina-wengue", nombre: "Melamina wengué", color: "#3E2C22", veta: true, grosores: [15, 16, 18], canto: true },
   { id: "mdf", nombre: "MDF crudo", color: "#C8A27A", veta: false, grosores: [3, 6, 9, 12, 15, 18, 25], canto: false },
   { id: "mdf-brillo", nombre: "MDF alto brillo blanco", color: "#FFFFFF", veta: false, grosores: [16, 18], canto: true },
   { id: "triplay-pino", nombre: "Triplay de pino", color: "#E2C38F", veta: true, grosores: [6, 9, 12, 15, 18], canto: false },
@@ -185,7 +199,7 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
   }
 
   // piezas de estructura: con su material y el índice en la lista completa
-  const piezas: PiezaMueble[] = m.piezas.map((p) => ({ ...p, origen: idxE[p.origen] ?? p.origen, rol: "estructura" as Rol, material: matE, barrenos: [...p.barrenos], ranuras: [] }))
+  const piezas: PiezaMueble[] = m.piezas.map((p) => ({ ...p, origen: idxE[p.origen] ?? p.origen, rol: "estructura" as Rol, material: materialDe(todos[idxE[p.origen] ?? p.origen]?.material || matE).id, barrenos: [...p.barrenos], ranuras: [] }))
   // muesca para el zoclo de la pared: esquina de atrás (u mayor = Y) y abajo (v menor = Z) del costado
   let sinMuesca = 0, barrenosQuitados = 0
   for (const p of piezas) {

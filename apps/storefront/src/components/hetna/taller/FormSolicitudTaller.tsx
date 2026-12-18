@@ -119,7 +119,14 @@ export type Prellenado = {
   // Ronda 13: peso o volumen real de una pieza 3D (?gramos=…, ?volumen_cm3=…)
   gramos?: number
   volumenCm3?: number
+  // Proyecto de muebles: estimado del corte con su tablero (sin IVA), calculado por hojas en el generador
+  estimado?: { min: number; max: number }
 }
+
+// Qué cubre el estimado: que no se confunda con el precio de la cocina instalada
+const QUE_INCLUYE = "Incluye: corte CNC (maquila) de las piezas y el tablero de referencia. No incluye canto, herrajes, armado, instalación, flete ni electrodomésticos: pídeselos al taller en la nota si los quieres."
+const QUE_INCLUYE_PIEZA = "Incluye: el corte y el material de referencia. No incluye armado, instalación ni flete."
+
 
 // Con ?servicio=… el tipo de proyecto ya se sabe (ronda 3: Raúl llegó desde
 // Maquinado y el paso 1 no traía nada elegido)
@@ -669,9 +676,19 @@ export default function FormSolicitudTaller({
       )}
       {/* Rango de referencia con el archivo traído de un generador (ronda 9, Paola y Mariana:
           "Fabrícamelo" no daba ninguna cifra). Sólo con un plano 2D leído y un proceso con precio. */}
-      {prellenado && !prellenado.archivos?.length && (() => {
+      {prellenado?.estimado && (
+        <div className="rounded-xl border-2 border-[#142033] bg-[#F8F7F2] px-4 py-3 text-sm text-[#142033]" data-testid="rango-archivo">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#6B675C]"><T>Estimado HETNA · referencia, no es precio final</T></p>
+          <p className="mt-1 text-[20px] font-extrabold">{pesos(prellenado.estimado.min * 1.16)} – {pesos(prellenado.estimado.max * 1.16)} <span className="text-xs font-bold text-[#6B675C]">MXN <T>con IVA</T></span></p>
+          <p className="text-xs text-[#40403A]"><T>Con</T> <T>{prellenado.material || "el material del diseño"}</T>, <T>las piezas acomodadas en hojas</T> · {pesos(prellenado.estimado.min)} – {pesos(prellenado.estimado.max)} <T>sin IVA. Los talleres te mandan su precio real.</T></p>
+          <p className="mt-1.5 text-xs font-semibold text-[#142033]"><T>{QUE_INCLUYE}</T></p>
+        </div>
+      )}
+      {prellenado && !prellenado.estimado && !prellenado.archivos?.length && (() => {
         const cad = archivos.find((a) => a.cad && a.cad.tipo !== "3d" && !a.error)?.cad
-        const srv = tipoDeServicio(prellenado.proceso || servicioInicial || "Corte láser") || "laser_co2"
+        // melamina, triplay y aglomerado van en router aunque no venga el proceso (salía "MDF 3 mm" de láser)
+        const porMaterial = /melamina|triplay|aglomerado/i.test(prellenado.material || "") ? "Corte CNC" : "Corte láser"
+        const srv = tipoDeServicio(prellenado.proceso || servicioInicial || porMaterial) || "laser_co2"
         if (!cad || srv === "impresora_3d" || srv === "router_3d") return null
         const mats = materialesPara(srv)
         const nom = (prellenado.material || "").toLowerCase()
@@ -690,6 +707,7 @@ export default function FormSolicitudTaller({
             <p className="mt-1 text-[20px] font-extrabold">{pesos(e.min * 1.16)} – {pesos(e.max * 1.16)} <span className="text-xs font-bold text-[#6B675C]">MXN <T>con IVA</T></span></p>
             {nPiezas > 1 && <p className="text-xs font-semibold text-[#142033]"><T>Total por</T> {nPiezas} <T>piezas</T> · ≈ {pesos((e.min * 1.16) / nPiezas)} – {pesos((e.max * 1.16) / nPiezas)} <T>c/u con IVA</T></p>}
             <p className="text-xs text-[#40403A]"><T>{supuesto ? "Calculado como" : "Con"}</T> <T>{matUsado.nombre}</T>{supuesto && <T> (aún no eliges material: el tuyo puede cambiar el precio)</T>} · {pesos(e.min)} – {pesos(e.max)} <T>sin IVA. Los talleres te mandan su precio real.</T></p>
+            <p className="mt-1.5 text-xs font-semibold text-[#142033]"><T>{QUE_INCLUYE_PIEZA}</T></p>
           </div>
         )
       })()}

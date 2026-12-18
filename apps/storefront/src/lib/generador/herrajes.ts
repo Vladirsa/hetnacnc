@@ -119,3 +119,50 @@ export const SOPORTE_BASE: DefSoporte = { d: 5, prof: 12, delFrente: 37, deAtras
 // las uniones de siempre, como herrajes de la biblioteca
 export const HERRAJE_DE_UNION: Record<string, string> = { confirmat: "confirmat", minifix: "minifix-taquete", taquete: "taquete" }
 export const herrajeDe = (id: string | undefined, lista: DefHerraje[] = HERRAJES_BASE) => lista.find((h) => h.id === id) || HERRAJES_BASE[0]
+
+// ---- herraje guardado en un proyecto o en un archivo: sólo números en rango y textos cortos ----
+const numEn = (v: unknown, a: number, b: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d)
+const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, max) : "")
+const leerAgujero = (v: unknown): Agujero | undefined => {
+  if (!v || typeof v !== "object") return undefined
+  const a = v as Record<string, unknown>
+  const capa = txt(a.capa, 30).replace(/[^\w\- ]/g, "")
+  return { d: numEn(a.d, 1, 40, 8), prof: numEn(a.prof, 0, 60, 12), ...(capa ? { capa } : {}) }
+}
+/** Un herraje leído de algo guardado (proyecto, archivo), o null si no sirve. */
+export function leerHerraje(v: unknown): DefHerraje | null {
+  if (!v || typeof v !== "object") return null
+  const h = v as Record<string, unknown>
+  const id = txt(h.id, 40).replace(/[^\w-]/g, "")
+  const nombre = txt(h.nombre, 60)
+  if (!id || !nombre || id === "__proto__") return null
+  const caraQ = leerAgujero(h.caraQ)
+  const ac = h.acompanante && typeof h.acompanante === "object" ? (h.acompanante as Record<string, unknown>) : null
+  const largoMinQ = numEn(h.largoMinQ, 0, 2000, 0)
+  return {
+    id,
+    nombre,
+    compra: txt(h.compra, 80) || nombre,
+    precio: numEn(h.precio, 0, 100000, 0),
+    borde: numEn(h.borde, 10, 500, 50),
+    separacion: numEn(h.separacion, 32, 2000, 320),
+    sistema32: h.sistema32 === true,
+    minimo: Math.round(numEn(h.minimo, 1, 10, 1)),
+    ...(largoMinQ ? { largoMinQ } : {}),
+    ...(leerAgujero(h.caraP) ? { caraP: leerAgujero(h.caraP) } : {}),
+    ...(leerAgujero(h.cantoQ) ? { cantoQ: leerAgujero(h.cantoQ) } : {}),
+    ...(caraQ ? { caraQ: { ...caraQ, L: numEn((h.caraQ as Record<string, unknown>).L, 0, 200, 34) } } : {}),
+    ...(ac
+      ? {
+          acompanante: {
+            C: numEn(ac.C, 0, 500, 32),
+            compra: txt(ac.compra, 80) || "Taquete",
+            precio: numEn(ac.precio, 0, 100000, 0),
+            ...(leerAgujero(ac.caraP) ? { caraP: leerAgujero(ac.caraP) } : {}),
+            ...(leerAgujero(ac.cantoQ) ? { cantoQ: leerAgujero(ac.cantoQ) } : {}),
+          },
+        }
+      : {}),
+    ...(txt(h.nota, 200) ? { nota: txt(h.nota, 200) } : {}),
+  }
+}

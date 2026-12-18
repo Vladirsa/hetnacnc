@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { muebleCompleto } from "./componentes"
-import { CAMPANA, CAMPANA_EMPOTRADA, CUARTO_INICIO, ESCENA_INICIO, ESTUFA, PARRILLA, RELLENO, anchoUtil, armarEscena, itemNuevo, type Cuarto, type ItemEscena } from "./escenaMuebles"
+import { herrajeDe, leerHerraje } from "./herrajes"
+import { escenaInicio, CAMPANA, CAMPANA_EMPOTRADA, CUARTO_INICIO, ESCENA_INICIO, ESTUFA, PARRILLA, RELLENO, anchoUtil, nombreEnMueble, deslizar, cambiosDeslizar, estirar, armarEscena, itemNuevo, type Cuarto, type ItemEscena } from "./escenaMuebles"
 import { TABLEROS_INICIO } from "./tableros"
 import { leerDoc } from "@/components/hetna/generador/programa/docEstudio"
 
@@ -219,5 +220,77 @@ describe("estufas y campanas", () => {
       expect(a.hi[0]).toBeLessThan(1000)
     }
     expect(tiene(e.avisos, /no tiene campana|no tiene estufa/)).toBe(false)
+  })
+})
+
+describe("piezas de cada mueble", () => {
+  test("un mueble con su color y una pieza con otro; una pieza quitada no se corta", () => {
+    const base = it("bajo-2p", 800)
+    const sinCambios = escena([base], {})
+    const b = { ...base, material: "melamina-nogal", piezas: { "Costado izquierdo": { material: "melamina-gris" }, Repisa: { quitar: true } } }
+    const e = escena([b], {})
+    const de = (n: string) => e.tableros.find((t) => nombreEnMueble(e, b, t.nombre) === n)
+    expect(de("Costado izquierdo")?.material).toBe("melamina-gris")
+    expect(de("Costado derecho")?.material).toBe("melamina-nogal")
+    // las que ya traen su material (el fondo de HDF) no cambian
+    expect(de("Fondo")?.material).toBe("hdf")
+    const repisas = (x: typeof e) => x.tableros.filter((t) => /Repisa/.test(t.nombre)).length
+    expect(repisas(e)).toBe(repisas(sinCambios) - 1)
+    // y en las piezas de corte sale el material de cada una
+    const m = muebleCompleto(e.tableros, { ...TABLEROS_INICIO, union: "confirmat", grosor: 16, varios: true, material: "melamina-blanca" })
+    expect(m.piezas.find((p) => /Costado izquierdo$/.test(p.nombre))?.material).toBe("melamina-gris")
+    expect(m.piezas.find((p) => /Costado derecho$/.test(p.nombre))?.material).toBe("melamina-nogal")
+  })
+  test("lo guardado conserva el color y las piezas, y descarta lo que no sirve", () => {
+    const d = leerDoc({ items: [{ id: "a1", modelo: "bajo-2p", ancho: 800, alto: 720, fondo: 560, material: "melamina-roble", piezas: { "Costado izquierdo": { material: "nada" , quitar: true }, "__proto__": { quitar: true }, "Techo": { material: "melamina-gris" } } }], cuarto: {} })!
+    expect(d.items[0].material).toBe("melamina-roble")
+    expect(d.items[0].piezas).toEqual({ "Costado izquierdo": { quitar: true }, Techo: { material: "melamina-gris" } })
+  })
+})
+
+describe("mover y estirar por la pared", () => {
+  const a = { ...it("bajo-2p", 800), id: "a" }, b = { ...it("bajo-2p", 800), id: "b", separacion: 300 }
+  const e = escena([a, b], {})
+  test("al mover se pega a la orilla del vecino y el vecino se queda en su lugar", () => {
+    expect(deslizar(e, [a, b], "a", 290, 20)).toEqual({ ds: 300, pego: true })
+    expect(deslizar(e, [a, b], "a", 137, 20)).toEqual({ ds: 140, pego: false })
+    expect(cambiosDeslizar(e, [a, b], "a", 140)).toEqual({ a: 140, b: 160 })
+    // no se mete antes del inicio de la pared
+    expect(deslizar(e, [a, b], "a", -500, 20).ds).toBe(0)
+  })
+  test("estirar del final cambia el ancho y el vecino no se mueve; del inicio, ancho y separación", () => {
+    const r = estirar(e, [a, b], "a", "fin", 104)
+    expect(r.ds).toBe(100)
+    expect(r.cambios).toEqual({ a: { ancho: 900 }, b: { separacion: 200 } })
+    expect(estirar(e, [a, b], "a", "fin", 900).cambios.a).toEqual({ ancho: 1200 })
+    expect(estirar(e, [a, b], "b", "inicio", -100).cambios.b).toEqual({ ancho: 900, separacion: 200 })
+    expect(estirar(e, [a, b], "b", "inicio", 900).cambios.b).toEqual({ ancho: 150, separacion: 950 })
+  })
+})
+
+describe("herrajes de las uniones en el cuarto", () => {
+  const armarCon = (items: ItemEscena[]) =>
+    muebleCompleto(armarEscena(items, { ...ESCENA_INICIO }).tableros, { ...TABLEROS_INICIO, union: "biblioteca", herraje: herrajeDe("confirmat"), grosor: 16, varios: true })
+  test("todo el proyecto con confirmat; un mueble con minifix lleva sus cajas y su compra", () => {
+    const base = escenaInicio()
+    const solo = armarCon(base)
+    expect(solo.compras.some((c) => /confirmat/i.test(c.nombre))).toBe(true)
+    expect(solo.compras.some((c) => /Minifix/.test(c.nombre))).toBe(false)
+    const items = base.map((it, i) => (i === 0 ? { ...it, herraje: "minifix-taquete" } : it))
+    const mix = armarCon(items)
+    expect(mix.compras.some((c) => /Minifix/.test(c.nombre))).toBe(true)
+    expect(mix.compras.some((c) => /confirmat/i.test(c.nombre))).toBe(true)
+    // la caja del minifix (Ø15) sólo en las piezas de ese mueble
+    const conCaja = mix.piezas.filter((p) => p.barrenos.some((b) => b.d === 15))
+    expect(conCaja.length).toBeGreaterThan(0)
+    const pre = items[0].id ? conCaja[0].nombre.split(" ")[0] : ""
+    expect(conCaja.every((p) => p.nombre.startsWith(pre + " "))).toBe(true)
+  })
+  test("un herraje guardado se limpia al leerlo", () => {
+    expect(leerHerraje({ id: "x<y>", nombre: "Mío", precio: -5, borde: 9999, caraP: { d: 900, prof: 12 } })).toEqual({
+      id: "xy", nombre: "Mío", compra: "Mío", precio: 0, borde: 500, separacion: 320, sistema32: false, minimo: 1, caraP: { d: 40, prof: 12 },
+    })
+    expect(leerHerraje({ id: "__proto__", nombre: "x" })).toBeNull()
+    expect(leerHerraje("nada")).toBeNull()
   })
 })

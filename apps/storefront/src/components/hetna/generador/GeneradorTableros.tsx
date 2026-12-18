@@ -23,7 +23,8 @@ import { type DefHerraje, HERRAJE_DE_UNION, HERRAJES_BASE } from "@/lib/generado
 import { CAPAS_INICIO, type PlantillasCapas, capaFinal } from "@/lib/generador/capas"
 import { dibujoDXF } from "@/lib/generador/vectores"
 import { hacerZip } from "@/lib/generador/zip"
-import { mandarAFabricar, mandarArchivosAFabricar, MAX_ARCHIVOS_FABRICAR } from "@/lib/generador/aCotizador"
+import { mandarArchivosAFabricar, mandarVariosAFabricar, MAX_ARCHIVOS_FABRICAR } from "@/lib/generador/aCotizador"
+import { avisosHojas, hojasParaFabricar, textoHojas } from "@/lib/generador/hojasFabricar"
 import { listaCorte } from "@/lib/generador/planosTaller"
 import { type DatosPresupuesto, abrirDocumento, htmlEtiquetas, htmlPlanos, htmlPresupuesto } from "@/lib/generador/planosTaller"
 import { GRUPOS_MODELO, MODELOS_COCINA, opcionesModelo } from "@/lib/generador/bibliotecaCocina"
@@ -143,7 +144,7 @@ function tableroNuevo(ts: Tablero[], g: number): Tablero {
 
 // enfoque "imagen": mueble desde una foto o del catálogo; "cocina": biblioteca de gabinetes de cocina y cocina completa
 // Diseño que llega del estudio de muebles (/cam/muebles, modo Avanzado) para editarlo pieza por pieza
-export type DisenoInicial = { nombre: string; tableros: TableroC[]; grosor: number; union: TipoUnion; material: string; tirador: Tirador; disenoFrente: DisenoFrente; varios?: boolean }
+export type DisenoInicial = { nombre: string; tableros: TableroC[]; grosor: number; union: TipoUnion; material: string; tirador: Tirador; disenoFrente: DisenoFrente; varios?: boolean; herraje?: DefHerraje; herrajes?: DefHerraje[] }
 
 // sinBiblioteca: lo abre el Estudio de Muebles con su cocina ya armada; la biblioteca de
 // aquí la cambiaría por un solo gabinete, así que no se muestra (se diseña en el estudio).
@@ -171,7 +172,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
   const [esquinas, setEsquinas] = useState<{ tipo: "recta" | "redonda" | "chaflan"; medida: string }>({ tipo: "recta", medida: "10" })
   const [union, setUnion] = useState<TipoUnion>(inicial?.union || (enfoque === "cocina" ? "confirmat" : "espiga"))
   const herrajes = useHerrajes()
-  const [herraje, setHerraje] = useState<DefHerraje>(HERRAJES_BASE[0])
+  const [herraje, setHerraje] = useState<DefHerraje>(inicial?.herraje || HERRAJES_BASE[0])
   // al escoger Confirmat, Minifix o Taquete se usa ese herraje (con las medidas que el cliente le haya puesto)
   useEffect(() => {
     const id = HERRAJE_DE_UNION[union]
@@ -252,6 +253,8 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
   const opciones = {
     union,
     herraje,
+    // los que piden los muebles del Cuarto completo por su id
+    herrajes: [...(inicial?.herrajes || []), ...herrajes.todos],
     tirador,
     disenoFrente,
     material,
@@ -566,24 +569,30 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
 
   // ---- cotizador: mandar el mueble acomodado en hojas (área y metros de corte reales) con su resumen ----
   const [avisoCotiz, setAvisoCotiz] = useState("")
-  const cotizarMueble = () => {
+  const cotizarMueble = (fabricar = false) => {
     if (!m.piezas.length || m.errores.length) return
     // piezas iguales juntas: cada una va con su DXF (sólo el corte) y su cantidad
     const filas = listaCorte(m)
-    const piezasPaq = filas.map((f) => {
-      const p = m.piezas[f.nums[0] - 1]
-      const dib = dibujo(piezasTendidas([p]).filter((t) => t.capa === "corte"))
-      return { nombre: `${nombreArchivo(f.nombres[0])}-${f.largo}x${f.ancho}x${f.grosor}.dxf`, contenido: dibujoDXF({ ...dib, trazos: dib.trazos.map((t) => ({ ...t, capa: "corte" })) }), cantidad: f.nums.length }
-    })
-    const hojasTxt = costo.filas.map((f) => `${f.hojas} ${f.hojas === 1 ? "hoja" : "hojas"} de ${f.nombre}`)
     const herr = m.compras.filter((c) => !/^Canto/.test(c.nombre)).slice(0, 6).map((c) => `${c.cantidad} ${c.nombre}`)
-    const nota = [`${nombre}: ${m.piezas.length} piezas, ${Math.round(m.medidas.ancho)} × ${Math.round(m.medidas.fondo)} × ${Math.round(m.medidas.alto)} mm.`, `Material: ${hojasTxt.join(", ")}.`, m.cantoMetros ? `Canto: ${m.cantoMetros} m.` : "", herr.length ? `Herrajes: ${herr.join(", ")}.` : ""].filter(Boolean).join(" ")
+    // el proyecto acomodado en hojas: un DXF por hoja y el estimado de referencia
+    const hp = hojasParaFabricar(m.piezas, { proyecto: nombre, copias, largo: hoja.largo, ancho: hoja.ancho, separacion, margen: Math.max(0, numero(ah.margen) || 0), conVeta, vetaDe })
+    const nota = [`${nombre}: ${m.piezas.length} piezas, ${Math.round(m.medidas.ancho)} × ${Math.round(m.medidas.fondo)} × ${Math.round(m.medidas.alto)} mm.`, `Material: ${textoHojas(hp)}.`, m.cantoMetros ? `Canto: ${m.cantoMetros} m.` : "", herr.length ? `Herrajes: ${herr.join(", ")}.` : "", avisosHojas(hp), fabricar ? "Quiero que me lo corten." : "Quiero el precio del corte."].filter(Boolean).join(" ")
     // Precio de cliente: la solicitud de /cotizar con el mueble, su material
     // (melamina tal cual, como texto) y sus piezas; ya no la app del taller.
-    const datos = { pieza: `${nombre} (${m.piezas.length} piezas)`, medidas: medidasTxt, material: materialTexto, proceso: "Corte CNC", cantidad: `${copias} ${copias === 1 ? "mueble" : "muebles"} (${m.piezas.length} piezas cada uno)`, nota: nota.slice(0, 1400) }
-    const ok = piezasPaq.length <= MAX_ARCHIVOS_FABRICAR
-      ? mandarArchivosAFabricar(piezasPaq.map((p) => ({ nombre: p.nombre, contenido: p.contenido })), locale, datos)
-      : mandarAFabricar(`mueble-${m.medidas.ancho}x${m.medidas.alto}.dxf`, dibujoDXF({ ...d, trazos: d.trazos.filter((t) => t.capa === "corte") }), locale, datos)
+    const datos = { pieza: `${nombre} (${m.piezas.length} piezas)`, medidas: medidasTxt, material: materialTexto, proceso: "Corte CNC", cantidad: `${copias} ${copias === 1 ? "mueble" : "muebles"} (${m.piezas.length} piezas cada uno)`, nota: nota.slice(0, 1400), ...(hp.estimado ? { estimado: hp.estimado } : {}) }
+    let ok: boolean
+    if (filas.length <= MAX_ARCHIVOS_FABRICAR) {
+      const piezasPaq = filas.map((f) => {
+        const p = m.piezas[f.nums[0] - 1]
+        const dib = dibujo(piezasTendidas([p]).filter((t) => t.capa === "corte"))
+        return { nombre: `${nombreArchivo(f.nombres[0])}-${f.largo}x${f.ancho}x${f.grosor}.dxf`, contenido: dibujoDXF({ ...dib, trazos: dib.trazos.map((t) => ({ ...t, capa: "corte" })) }) }
+      })
+      ok = mandarArchivosAFabricar(piezasPaq, locale, datos)
+    } else {
+      // muchas piezas: un DXF por hoja (antes iba una tira de 28 m que la revisión marcaba como "enorme")
+      if (!hp.archivos.length) return setAvisoCotiz("No se pudieron acomodar las piezas en hojas: revisa la medida de la hoja.")
+      ok = mandarVariosAFabricar(hp.archivos, locale, { ...datos, medidas: `${medidasTxt} · ${hp.hojas} ${hp.hojas === 1 ? "hoja" : "hojas"}`.slice(0, 120) }, `${nombreArchivo(nombre)}-hojas.zip`)
+    }
     if (!ok) setAvisoCotiz("El proyecto es muy grande para mandarlo así. Descarga los archivos y súbelos en la solicitud.")
   }
   // ---- precios: los del cotizador del taller llenan el costo del mueble ----
@@ -682,7 +691,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
   const fondoDistinto = fondoEscrito > 0 && Math.abs(fondoEscrito - m.medidas.fondo) > 1
   const medidasTxt = `${m.medidas.ancho} × ${m.medidas.fondo} × ${m.medidas.alto} mm${fondoDistinto ? ` (fondo total con puertas; el cuerpo mide ${fondoEscrito})` : ""}`
   // Material real de las piezas como texto (p. ej. "Melamina blanca 16 mm"), no "Triplay o MDF"
-  const materialTexto = [...new Set(m.piezas.map((p) => `${materialDe(p.material).nombre} ${p.grosor} mm`))].slice(0, 3).join(", ") || `Melamina de ${opciones.grosor} mm`
+  const materialTexto = [...new Set(m.piezas.map((p) => `${materialDe(p.material).nombre} ${Math.round(p.grosor * 10) / 10} mm`))].slice(0, 3).join(", ") || `Melamina de ${opciones.grosor} mm`
   const avisos = [...m.errores, ...m.avisos]
 
   // ---- créditos: cuánto cuesta bajar este diseño (según sus piezas) ----
@@ -1486,7 +1495,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
           <button type="button" disabled={!m.piezas.length} onClick={verPresupuesto} className="rounded-[8px] bg-[#C2560A] px-3 py-2 text-[13px] font-semibold text-white hover:bg-[#A84A08] disabled:opacity-50">
             Ver presupuesto
           </button>
-          <button type="button" disabled={!m.piezas.length || !!m.errores.length} onClick={cotizarMueble} className="rounded-[8px] bg-[#16794F] px-3 py-2 text-[13px] font-semibold text-white hover:bg-[#12623F] disabled:opacity-50">
+          <button type="button" disabled={!m.piezas.length || !!m.errores.length} onClick={() => cotizarMueble()} className="rounded-[8px] bg-[#16794F] px-3 py-2 text-[13px] font-semibold text-white hover:bg-[#12623F] disabled:opacity-50">
             Cotizar con mi tarifa (Cotizador CNC)
           </button>
           <span className="text-[11px] text-[#8A97AB]">Manda cada pieza con su cantidad: el cotizador precia el proyecto completo con tus tarifas, con el resumen de piezas, material y herrajes en la nota para el cliente, y lo guarda en tu historial.</span>
@@ -1969,7 +1978,8 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
       material={materialTexto}
       medidasFabricar={medidasTxt}
       cantidadFabricar={`${copias} ${copias === 1 ? "mueble" : "muebles"}`}
-      alCotizar={cotizarMueble}
+      alCotizar={() => cotizarMueble()}
+      alFabricar={() => cotizarMueble(true)}
       datos={[
         ["Armado", medidasTxt],
         ["Nota de medidas", `El fondo que escribes es el del cuerpo (cajón)${fondoEscrito ? `: ${fondoEscrito} mm` : ""}. Fondo total con puertas: ${m.medidas.fondo} mm; con jaladeras la cota del 3D sale un poco mayor.`],

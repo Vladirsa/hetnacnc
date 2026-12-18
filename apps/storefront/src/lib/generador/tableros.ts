@@ -22,14 +22,14 @@
 //
 // Límite: tableros planos a escuadra. Curvas o inclinaciones se aproximan.
 
-import { type DefHerraje, HERRAJE_DE_UNION, herrajeDe } from "./herrajes"
+import { type DefHerraje, HERRAJE_DE_UNION, HERRAJES_BASE, herrajeDe } from "./herrajes"
 import { type Herramienta, type Mueble, type P, type PiezaEnsamble, type Plano, type TipoAlivio, type TipoEsquina, aMueble, esquinasExteriores, exteriorConAlivios, mortaja } from "./ensamble"
 
 // Abertura: hueco rectangular dentro de un tablero (pasacables, ventana, agarradera).
 // En mm desde la esquina menor del tablero, sobre sus ejes (u, v): lateral (Y, Z),
 // horizontal (X, Y), frontal (X, Z).
 export type Abertura = { u0: number; v0: number; u1: number; v1: number }
-export type Tablero = { nombre: string; plano?: Plano; x0: number; x1: number; y0: number; y1: number; z0: number; z1: number; aberturas?: Abertura[] }
+export type Tablero = { nombre: string; plano?: Plano; x0: number; x1: number; y0: number; y1: number; z0: number; z1: number; aberturas?: Abertura[]; herraje?: string /* id del herraje de sus uniones (si no, el del mueble) */ }
 // pieza con el índice del tablero de donde salió (para seleccionarla y editarla)
 export type PiezaTablero = PiezaEnsamble & { origen: number; indice: number; barrenos: Barreno[]; cantos: BarrenoCanto[] }
 
@@ -71,6 +71,8 @@ export type OpcionesTableros = {
   anchoEspiga?: number
   // herraje de la biblioteca para la unión "biblioteca" (o para reemplazar los de siempre)
   herraje?: DefHerraje
+  // herrajes que pueden pedir los tableros por su id (los del cliente; los de fábrica siempre están)
+  herrajes?: DefHerraje[]
 }
 
 export const TABLEROS_INICIO: Omit<OpcionesTableros, "ancho" | "fondo" | "alto"> = {
@@ -424,11 +426,21 @@ function armar(tableros: Tablero[], o0: OpcionesTableros): MuebleTableros {
   // ---- 6b. herrajes: barrenos en la cara de P y en el canto (y la cara) de Q ----
   const barrenos: Barreno[][] = fin.map(() => [])
   const cantos: BarrenoCanto[][] = fin.map(() => [])
-  const def: DefHerraje = o0.herraje && (tipoUnion === "biblioteca" || HERRAJE_DE_UNION[tipoUnion] === o0.herraje.id) ? o0.herraje : herrajeDe(HERRAJE_DE_UNION[tipoUnion])
-  const cuenta = { principal: 0, acompanante: 0 }
+  const defGeneral: DefHerraje = o0.herraje && (tipoUnion === "biblioteca" || HERRAJE_DE_UNION[tipoUnion] === o0.herraje.id) ? o0.herraje : herrajeDe(HERRAJE_DE_UNION[tipoUnion])
+  // cada tablero puede pedir otro herraje (p. ej. un mueble de la cocina con Rafix)
+  const defPorId = (id?: string): DefHerraje | undefined =>
+    !id ? undefined : id === defGeneral.id ? defGeneral : (o0.herrajes || []).find((h) => h.id === id) || HERRAJES_BASE.find((h) => h.id === id)
+  const cuentas = new Map<string, { def: DefHerraje; principal: number; acompanante: number }>()
+  const cuentaDe = (d: DefHerraje) => {
+    let c = cuentas.get(d.id)
+    if (!c) cuentas.set(d.id, (c = { def: d, principal: 0, acompanante: 0 }))
+    return c
+  }
   const cxyz = [0, 1, 2].map((i) => (Math.min(...fin.map((c) => c.lo[i])) + Math.max(...fin.map((c) => c.hi[i]))) / 2)
   const enPlano = (k: Eje, val: Record<number, number>): [number, number] => [val[EJE_U[k]], val[EJE_V[k]]]
   const herraje = (u: Union) => {
+    const def = defPorId(tableros[fin[u.q].origen]?.herraje) || defPorId(tableros[fin[u.p].origen]?.herraje) || defGeneral
+    const cuenta = cuentaDe(def)
     const Q = fin[u.q], Pc = fin[u.p]
     const A = u.A, B = Q.k
     const C = (3 - A - B) as Eje
@@ -653,9 +665,19 @@ function armar(tableros: Tablero[], o0: OpcionesTableros): MuebleTableros {
   if (tipoUnion === "dedos" && uniones.length > dedosPuestos) avisos.push(`${uniones.length - dedosPuestos} unión${uniones.length - dedosPuestos > 1 ? "es no son esquinas y llevan" : " no es esquina y lleva"} caja y espiga.`)
   if (alTope) avisos.push(`${alTope} unión${alTope > 1 ? "es son" : " es"} muy angosta${alTope > 1 ? "s" : ""} para ${tipoUnion === "espiga" || tipoUnion === "dedos" ? "espiga" : "herraje"} y queda${alTope > 1 ? "n" : ""} a tope: lleva${alTope > 1 ? "n" : ""} pegamento.`)
   const compras: Mueble["compras"] = []
-  if (cuenta.principal) compras.push({ nombre: def.compra, cantidad: Math.ceil(cuenta.principal * (def.precio < 2 ? 1.05 : 1)), nota: def.nota, precio: def.precio || undefined })
-  if (cuenta.acompanante && def.acompanante) compras.push({ nombre: def.acompanante.compra, cantidad: Math.ceil(cuenta.acompanante * 1.1), nota: "Con pegamento blanco.", precio: def.acompanante.precio || undefined })
-  if (tipoUnion !== "espiga" && tipoUnion !== "dedos" && cuenta.principal)
+  // herrajes iguales (mismo nombre de compra) se juntan en un renglón
+  const sumar = (nombre: string, cantidad: number, precio: number, nota?: string) => {
+    const x = compras.find((c) => c.nombre === nombre && (c.precio || 0) === (precio || 0))
+    if (x) x.cantidad += cantidad
+    else compras.push({ nombre, cantidad, nota, precio: precio || undefined })
+  }
+  let principales = 0
+  for (const { def, principal, acompanante } of cuentas.values()) {
+    principales += principal
+    if (principal) sumar(def.compra, Math.ceil(principal * (def.precio < 2 ? 1.05 : 1)), def.precio, def.nota)
+    if (acompanante && def.acompanante) sumar(def.acompanante.compra, Math.ceil(acompanante * 1.1), def.acompanante.precio, "Con pegamento blanco.")
+  }
+  if (tipoUnion !== "espiga" && tipoUnion !== "dedos" && principales)
     avisos.push("Los barrenos de la cara van en el archivo. Los del canto se hacen con taladro y guía: van marcados en la orilla de cada pieza.")
 
   // aberturas: dentro del cuerpo de la pieza y lejos de las mortajas
