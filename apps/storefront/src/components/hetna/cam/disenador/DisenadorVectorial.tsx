@@ -2068,7 +2068,96 @@ export function DisenadorVectorial() {
   const [guiaSobre, setGuiaSobre] = useState<"x" | "y" | null>(null)
   const [ramas, setRamas] = useState<Record<string, boolean>>({ vectores: true })
   const alternaRama = (k: string) => setRamas((r) => ({ ...r, [k]: !r[k] }))
-  const [cinta, setCinta] = useState<"estandar" | "transformar" | "alinear" | "combinar" | "relieve">("estandar")
+  const [cinta, setCinta] = useState<"estandar" | "transformar" | "alinear" | "combinar" | "vector" | "vista" | "relieve">("estandar")
+  // barra de menús (Archivo, Editar, Ver, Vector, Organizar): cada opción llama a una acción que ya existe
+  const [menuAbierto, setMenuAbierto] = useState<string | null>(null)
+  const copiarSel = () => {
+    portapapeles.current = formasSel.map((f) => copiaForma(f))
+  }
+  const pegarSel = () => {
+    if (portapapeles.current.length) agregar(portapapeles.current.map((f) => mover(copiaForma(f, true), 10, -10)))
+  }
+  const irAPanel = (p: Pestana) => setPestana(p)
+  const MENUS: { nombre: string; items: ({ n: string; f: () => void; atajo?: string; off?: boolean } | "-")[] }[] = [
+    {
+      nombre: "Archivo",
+      items: [
+        { n: "Guardar en este navegador", f: guardarEnNavegador },
+        { n: "Abrir o importar…", f: () => irAPanel("archivo") },
+        "-",
+        { n: "Mandar al CAM", f: mandarAlCam },
+        { n: "Mandar a maquilar", f: mandarAMaquilar },
+      ],
+    },
+    {
+      nombre: "Editar",
+      items: [
+        { n: "Deshacer", f: deshacer, atajo: "Ctrl+Z", off: !pasado.current.length },
+        { n: "Rehacer", f: rehacer, atajo: "Ctrl+Y", off: !futuro.current.length },
+        "-",
+        { n: "Copiar", f: copiarSel, atajo: "Ctrl+C", off: !sel.length },
+        { n: "Pegar", f: pegarSel, atajo: "Ctrl+V" },
+        { n: "Duplicar", f: () => duplicar(), atajo: "Ctrl+D", off: !sel.length },
+        { n: "Borrar", f: borrarSel, atajo: "Supr", off: !sel.length },
+        "-",
+        { n: "Elegir todo", f: () => setSel(seleccionables.map((x) => x.id)), atajo: "Ctrl+A" },
+        { n: "Quitar la selección", f: () => setSel([]), atajo: "Esc", off: !sel.length },
+      ],
+    },
+    {
+      nombre: "Ver",
+      items: [
+        { n: "Ver todo", f: () => ajustarVista(), atajo: "F" },
+        { n: "Acercar", f: () => setVista((v) => zoomCentro(v, 1.25, tam.current)) },
+        { n: "Alejar", f: () => setVista((v) => zoomCentro(v, 0.8, tam.current)) },
+        "-",
+        { n: "Panel: Proyecto", f: () => irAPanel("proyecto") },
+        { n: "Panel: Objeto", f: () => irAPanel("objeto") },
+        { n: "Panel: Crear", f: () => irAPanel("crear") },
+        { n: "Panel: Combinar", f: () => irAPanel("combinar") },
+        { n: "Panel: Diseño", f: () => irAPanel("diseno") },
+      ],
+    },
+    {
+      nombre: "Vector",
+      items: [
+        { n: "Soldar", f: hacerSoldar, off: sel.length < 2 },
+        { n: "Restar", f: hacerRestar, off: sel.length < 2 },
+        { n: "Intersectar", f: hacerIntersectar, off: sel.length < 2 },
+        "-",
+        { n: "Cerrar vectores", f: hacerCerrar },
+        { n: "Unir rutas abiertas", f: hacerUnirRutas },
+        { n: "Suavizar", f: hacerSuavizar },
+        { n: "Reparar", f: hacerReparar },
+        { n: "Quitar duplicados", f: hacerDuplicados },
+        "-",
+        { n: "Contorno paralelo", f: hacerOffset, off: !sel.length },
+        { n: "Redondear esquinas", f: hacerRedondear, off: !sel.length },
+        { n: "Plantilla (stencil)", f: hacerStencil, off: !sel.length },
+      ],
+    },
+    {
+      nombre: "Organizar",
+      items: [
+        { n: "Agrupar", f: agrupar, atajo: "Ctrl+G", off: sel.length < 2 },
+        { n: "Desagrupar", f: desagrupar, atajo: "Ctrl+Shift+G", off: !sel.length },
+        "-",
+        { n: "Espejo horizontal", f: () => hacerEspejo("h"), off: !sel.length },
+        { n: "Espejo vertical", f: () => hacerEspejo("v"), off: !sel.length },
+        { n: "Girar 90°", f: () => hacerGirar(90), off: !sel.length },
+        "-",
+        { n: "Alinear a la izquierda", f: () => hacerAlinear("izq"), off: !sel.length },
+        { n: "Centrar a lo ancho", f: () => hacerAlinear("centroH"), off: !sel.length },
+        { n: "Alinear a la derecha", f: () => hacerAlinear("der"), off: !sel.length },
+        { n: "Alinear arriba", f: () => hacerAlinear("arriba"), off: !sel.length },
+        { n: "Centrar a lo alto", f: () => hacerAlinear("centroV"), off: !sel.length },
+        { n: "Alinear abajo", f: () => hacerAlinear("abajo"), off: !sel.length },
+        { n: "Centrar en la hoja", f: centrarEnHoja, off: !sel.length },
+        { n: "Distribuir horizontal", f: () => hacerDistribuir("x"), off: sel.length < 3 },
+        { n: "Distribuir vertical", f: () => hacerDistribuir("y"), off: sel.length < 3 },
+      ],
+    },
+  ]
   const [destinoEnvio, setDestinoEnvio] = useState<HTMLElement | null>(null)
   useEffect(() => setDestinoEnvio(document.getElementById("hetna-envio-cam")), [])
   const [seccion, setSeccion] = useState({ abrir: "", n: 0 })
@@ -2192,9 +2281,53 @@ export function DisenadorVectorial() {
 
       {/* Lienzo */}
       <section className="flex min-h-[60vh] min-w-0 flex-1 flex-col">
+        {/* barra de menús */}
+        <div role="menubar" aria-label={t("Menús")} className="relative z-30 flex items-center gap-0.5 border-b border-[#1F2937] bg-[#0A0D12] px-2 py-0.5">
+          {menuAbierto && <div className="fixed inset-0 z-30" onPointerDown={() => setMenuAbierto(null)} aria-hidden="true" />}
+          {MENUS.map((m) => (
+            <div key={m.nombre} className="relative z-40">
+              <button
+                type="button"
+                role="menuitem"
+                aria-haspopup="true"
+                aria-expanded={menuAbierto === m.nombre}
+                onClick={() => setMenuAbierto((v) => (v === m.nombre ? null : m.nombre))}
+                onPointerEnter={() => menuAbierto && setMenuAbierto(m.nombre)}
+                className={`rounded-[6px] px-2.5 py-1 text-[12.5px] font-semibold ${menuAbierto === m.nombre ? "bg-[#F07A1A]" : "text-[#C9D2E0] hover:bg-white/10"}`}
+                style={menuAbierto === m.nombre ? { color: "#fff" } : undefined}
+              >
+                {t(m.nombre)}
+              </button>
+              {menuAbierto === m.nombre && (
+                <div role="menu" className="absolute left-0 top-full mt-0.5 max-h-[70vh] min-w-[230px] overflow-y-auto rounded-[8px] border border-[#2B3648] bg-[#111722] py-1 shadow-xl">
+                  {m.items.map((it, i) =>
+                    it === "-" ? (
+                      <div key={i} className="my-1 h-px bg-white/10" />
+                    ) : (
+                      <button
+                        key={it.n}
+                        type="button"
+                        role="menuitem"
+                        disabled={it.off}
+                        onClick={() => {
+                          setMenuAbierto(null)
+                          it.f()
+                        }}
+                        className="flex w-full items-center justify-between gap-6 px-3 py-1.5 text-left text-[12.5px] text-[#E5EAF2] hover:bg-[#232E40] disabled:cursor-not-allowed disabled:opacity-35"
+                      >
+                        <span>{t(it.n)}</span>
+                        {it.atajo && <span className="text-[10.5px] text-[#8A97AB]">{it.atajo}</span>}
+                      </button>
+                    ),
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
         {/* pestañas de la cinta */}
         <div role="tablist" aria-label={t("Cinta de herramientas")} className="flex items-end gap-0.5 overflow-x-auto border-b border-[#1F2937] bg-[#0B0F15] px-2 pt-1">
-          {([["estandar", "Estándar"], ["transformar", "Transformar"], ["alinear", "Alinear"], ["combinar", "Combinar"], ...(hayRelieve ? [["relieve", "Relieve"]] : [])] as const).map(([id, nombre]) => (
+          {([["estandar", "Estándar"], ["transformar", "Transformar"], ["alinear", "Alinear"], ["combinar", "Combinar"], ["vector", "Vector"], ["vista", "Vista"], ...(hayRelieve ? [["relieve", "Relieve"]] : [])] as const).map(([id, nombre]) => (
             <button
               key={id}
               type="button"
@@ -2248,6 +2381,24 @@ export function DisenadorVectorial() {
             <IcoBarra color="#06B6D4" titulo="Intersectar" onClick={hacerIntersectar} disabled={sel.length < 2} d="M9 12a5 5 0 1010 0 5 5 0 10-10 0zM5 12a5 5 0 1010 0 5 5 0 10-10 0z" />
             <IcoBarra color="#EC4899" titulo="Cerrar vectores" onClick={hacerCerrar} disabled={false} d="M5 18V8l7-4 7 4v7M19 15l-7 3" />
             <IcoBarra color="#8B5CF6" titulo="Suavizar (curvas por los mismos puntos)" onClick={hacerSuavizar} disabled={false} d="M3 17C6 5 12 19 21 10" />
+            </>
+          )}
+          {cinta === "vector" && (
+            <>
+            <IcoBarra color="#22C55E" titulo="Contorno paralelo" onClick={hacerOffset} disabled={!sel.length} d="M4 4h16v16H4zM8 8h8v8H8z" />
+            <IcoBarra color="#F97316" titulo="Redondear esquinas" onClick={hacerRedondear} disabled={!sel.length} d="M4 20V10a6 6 0 016-6h10" />
+            <IcoBarra color="#06B6D4" titulo="Unir rutas abiertas" onClick={hacerUnirRutas} d="M3 8h7v8H3zM14 8h7v8h-7zM10 12h4" />
+            <IcoBarra color="#EC4899" titulo="Reparar" onClick={hacerReparar} d="M14 6l4 4-9 9H5v-4zM12 8l4 4" />
+            <IcoBarra color="#A855F7" titulo="Quitar duplicados" onClick={hacerDuplicados} d="M8 8h12v12H8zM4 16V4h12M11 14h6" />
+            <IcoBarra color="#F59E0B" titulo="Fraccionar" onClick={hacerFraccionar} d="M4 12h6M14 12h6M12 4v6M12 14v6" />
+            <IcoBarra color="#14B8A6" titulo="Plantilla (stencil)" onClick={hacerStencil} disabled={!sel.length} d="M5 5h14v14H5zM9 9h2v6H9zM13 9h2v2h-2z" />
+            </>
+          )}
+          {cinta === "vista" && (
+            <>
+            <IcoBarra color="#22C55E" titulo="Ver todo (F)" onClick={() => ajustarVista()} d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+            <IcoBarra color="#F59E0B" titulo="Elegir todo (Ctrl+A)" onClick={() => setSel(seleccionables.map((x) => x.id))} d="M4 4h16v16H4zM8 12l3 3 5-6" />
+            <IcoBarra color="#3B82F6" titulo="Quitar la selección (Esc)" onClick={() => setSel([])} disabled={!sel.length} d="M5 5l14 14M19 5L5 19" />
             </>
           )}
           {cinta === "relieve" && hayRelieve && (
