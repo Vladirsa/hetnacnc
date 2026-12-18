@@ -57,6 +57,8 @@ export const MODELOS_COCINA: ModeloCocina[] = [
   { id: "closet-repisas", nombre: "Closet de repisas", grupo: "Closet", base: "columna", medidas: { ancho: 600, alto: 2200, fondo: 600 }, receta: { frente: "puertas", repisas: 5, zoclo: 80, zocloRemetido: 30 } },
   { id: "closet-abierto", nombre: "Vestidor abierto (colgar)", grupo: "Closet", base: "columna", medidas: { ancho: 900, alto: 2200, fondo: 600 }, receta: { frente: "nada", colgador: true, repisas: 0, zoclo: 80, zocloRemetido: 30 } },
   { id: "closet-zapatos", nombre: "Zapatero abierto", grupo: "Closet", base: "columna", medidas: { ancho: 600, alto: 2200, fondo: 400 }, receta: { frente: "nada", repisas: 8, zoclo: 80, zocloRemetido: 30 } },
+  { id: "closet-esquinero", nombre: "Closet esquinero", grupo: "Closet", base: "columna", medidas: { ancho: 1200, alto: 2200, fondo: 600 }, receta: { frente: "esquinero", colgador: true, repisas: 0, zoclo: 80, zocloRemetido: 30 } },
+  { id: "closet-cajones-int", nombre: "Closet con cajones por dentro", grupo: "Closet", base: "columna", medidas: { ancho: 600, alto: 2200, fondo: 600 }, receta: { frente: "puertas", cajonesInternos: 2, repisas: 3, zoclo: 80, zocloRemetido: 30 } },
   { id: "closet-cajonera", nombre: "Cajonera de closet", grupo: "Closet", base: "bajo", medidas: { ancho: 900, alto: 900, fondo: 550 }, receta: { frente: "cajones", cajones: 3, techo: "completo", zoclo: 80, zocloRemetido: 30 } },
   // baño: el mueble de lavabo va abierto por atrás (tubería) y lleva cubierta
   { id: "lavabo-puertas", nombre: "Mueble de lavabo", grupo: "Baño", base: "bajo", medidas: { ancho: 800, alto: 820, fondo: 460 }, receta: { frente: "puertas", fondoTipo: "sin", techo: "travesanos", repisas: 0 }, cubierta: true },

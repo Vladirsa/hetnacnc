@@ -237,6 +237,7 @@ export default function Mueble3D({
   alEmpujar,
   cajaDe,
   resaltar,
+  capturable = false,
 }: {
   piezas: PiezaVista[]
   sueltos?: CajaVista[] // tableros que no tocan al mueble (se muestran en rojo)
@@ -255,6 +256,7 @@ export default function Mueble3D({
   alEmpujar?: (indice: number, eje: Eje, lado: 0 | 1, delta: number) => void
   cajaDe?: (indice: number) => CajaVista | null // caja del tablero (para la vista previa al arrastrar)
   resaltar?: number[] // piezas que se pintan como elegidas además de la seleccionada (un mueble entero)
+  capturable?: boolean // guarda la imagen dibujada para poder copiarla (PDF); sólo se lee al montar
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const st = useRef<{
@@ -288,7 +290,7 @@ export default function Mueble3D({
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(0x0f151e)
     const camera = new THREE.PerspectiveCamera(40, Math.max(1, el.clientWidth) / Math.max(1, el.clientHeight), 1, 50000)
-    const renderer = new THREE.WebGLRenderer({ antialias: true })
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: capturable })
     pintarEscena(scene) // fondo blanco o negro según el botón de la barra
     const quitarTema = alCambiarTema(() => {
       pintarEscena(scene)
@@ -466,7 +468,7 @@ export default function Mueble3D({
       if (renderer.domElement.parentNode === el) el.removeChild(renderer.domElement)
       st.current = null
     }
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- capturable sólo se lee al crear el renderer
 
   // cualquier cambio que pase por React vuelve a dibujar unos cuadros
   useEffect(() => {

@@ -43,6 +43,8 @@ export function leerDoc(g: unknown): Doc | null {
         frente: FRENTES.some((f) => f.id === it.frente) || it.frente === "esquinero" ? it.frente : undefined,
         repisas: typeof it.repisas === "number" ? num(it.repisas, 0, 8, 0) : undefined,
         cajones: typeof it.cajones === "number" ? num(it.cajones, 1, 8, 3) : undefined,
+        cajonesInt: typeof it.cajonesInt === "number" ? num(it.cajonesInt, 0, 4, 0) : undefined,
+        movibles: typeof it.movibles === "boolean" ? it.movibles : undefined,
         ancho: num(it.ancho, 150, 1200, md.ancho),
         alto: num(it.alto, 200, 2600, md.alto),
         fondo: num(it.fondo, 150, 900, md.fondo),

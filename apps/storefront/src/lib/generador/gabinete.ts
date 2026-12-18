@@ -26,6 +26,7 @@ export type OpcionesGabinete = {
   cajones: number
   gFrente: number // grosor de puertas y frentes
   repisasMovibles?: boolean // sobre pines (sistema 32) en vez de fijas
+  cajonesInternos?: number // closet: cajones abajo, detrás de las puertas (0 a 4)
   colgador?: boolean // closet: maletero arriba y tubo para colgar la ropa debajo (las repisas van bajo el tubo)
   // esquinero: de qué lado queda el panel ciego (donde llega el otro tramo) y cuánto mide
   ciegoLado?: "izq" | "der"
@@ -85,19 +86,54 @@ export function gabinete(o0: OpcionesGabinete): { tableros: TableroC[]; avisos: 
   // repisas fijas repartidas en el hueco
   const zInt0 = zPiso + e, zInt1 = o.techo === "sin" ? H : zTecho
   const fondoRepisa = Math.max(100, (o.fondoTipo === "ranura" ? yFondo0 : F) - 5)
+  const LARGOS = [550, 500, 450, 400, 350, 300, 250]
+  const hondo = o.fondoTipo === "ranura" ? yFondo0 : F
+  const largoCajon = LARGOS.find((l) => l <= hondo - 20) || 250
+  const gC = 15
+  // cajas de cajón (lados, frente interior, trasera y fondo de HDF) entre bx0 y bx1, desde y0 hacia atrás
+  const cajaCajon = (nom: string, bx0: number, bx1: number, bz0: number, bz1: number, y0 = 0, largo = largoCajon) => {
+    t.push({ nombre: `${nom}: lado izquierdo`, plano: "lateral", rol: "cajon", x0: bx0, x1: bx0 + gC, y0, y1: y0 + largo, z0: bz0, z1: bz1 })
+    t.push({ nombre: `${nom}: lado derecho`, plano: "lateral", rol: "cajon", x0: bx1 - gC, x1: bx1, y0, y1: y0 + largo, z0: bz0, z1: bz1 })
+    t.push({ nombre: `${nom}: frente interior`, plano: "frontal", rol: "cajon", x0: bx0 + gC, x1: bx1 - gC, y0, y1: y0 + gC, z0: bz0, z1: bz1 })
+    t.push({ nombre: `${nom}: trasera`, plano: "frontal", rol: "cajon", x0: bx0 + gC, x1: bx1 - gC, y0: y0 + largo - gC, y1: y0 + largo, z0: bz0, z1: bz1 })
+    t.push({ nombre: `${nom}: fondo`, plano: "horizontal", rol: "cajon", material: "hdf", x0: bx0, x1: bx1, y0, y1: y0 + largo, z0: bz0 - 3, z1: bz0 })
+  }
+  // closet: cajones por dentro, abajo y detrás de las puertas. Con puertas van sobre calzas
+  // (tablas pegadas a los costados) para que la caja libre la bisagra abierta; las calzas y
+  // las cajas empiezan 60 mm atrás del frente para no tapar la base de la bisagra (a 37 mm).
+  // Arriba de ellos una repisa fija; lo demás (repisas, tubo) empieza sobre esa repisa.
+  let zBase = zInt0
+  const nInt = o.frente === "puerta" || o.frente === "puertas" || o.frente === "nada" ? Math.round(acotar(o.cajonesInternos || 0, 0, 4)) : 0
+  if (nInt) {
+    const hZ = 200, zZona = zInt0 + nInt * hZ
+    if (zZona + e > zInt1 - 250) avisos.push("No caben los cajones por dentro: el mueble es muy bajo, quita cajones.")
+    else {
+      const calza = o.frente === "nada" ? 0 : e
+      const yInt = calza ? 60 : 0
+      const largoInt = LARGOS.find((l) => l <= hondo - 20 - yInt) || 250
+      if (calza) {
+        t.push({ nombre: "Calza izquierda de cajones", plano: "lateral", rol: "estructura", x0: xi0, x1: xi0 + calza, y0: yInt, y1: yInt + largoInt + 5, z0: zInt0, z1: zZona })
+        t.push({ nombre: "Calza derecha de cajones", plano: "lateral", rol: "estructura", x0: xi1 - calza, x1: xi1, y0: yInt, y1: yInt + largoInt + 5, z0: zInt0, z1: zZona })
+      }
+      t.push({ nombre: "Repisa sobre cajones", plano: "horizontal", rol: "estructura", x0: xi0, x1: xi1, y0: 0, y1: fondoRepisa, z0: zZona, z1: zZona + e })
+      for (let i = 0; i < nInt; i++) cajaCajon(nInt > 1 ? `Cajón interior ${i + 1}` : "Cajón interior", xi0 + calza + 12.7, xi1 - calza - 12.7, zInt0 + i * hZ + 15, zInt0 + (i + 1) * hZ - 30, yInt, largoInt)
+      zBase = zZona + e
+    }
+  }
   // closet: maletero (repisa fija) a 35 cm del techo y tubo de colgar 6 cm abajo; lo que queda
   // para colgar es del tubo al piso, y las repisas que se pidan van debajo de la ropa
   let zTopeRepisas = zInt1
   if (o.colgador && o.frente !== "cajones" && o.frente !== "cajon-puertas") {
     const zMal = zInt1 - 350
-    if (zMal - zInt0 < 700) avisos.push("El mueble es muy bajo para colgar ropa: dale al menos 1200 mm de alto.")
+    if (zMal - zBase < 700) avisos.push(nInt ? "Con los cajones por dentro no queda espacio para colgar: quita cajones o haz el mueble más alto." : "El mueble es muy bajo para colgar ropa: dale al menos 1200 mm de alto.")
     else {
       t.push({ nombre: "Maletero", plano: "horizontal", rol: "estructura", x0: xi0, x1: xi1, y0: 0, y1: fondoRepisa, z0: zMal, z1: zMal + e })
       const yT = Math.min(300, fondoRepisa / 2), zT = zMal - 60
       t.push({ nombre: "Tubo de colgar", plano: "lateral", rol: "tubo", x0: xi0 + 2, x1: xi1 - 2, y0: yT - DIAM_TUBO / 2, y1: yT + DIAM_TUBO / 2, z0: zT - DIAM_TUBO / 2, z1: zT + DIAM_TUBO / 2 })
       // la ropa larga necesita ~1000 mm bajo el tubo; las repisas se quedan abajo de eso
-      zTopeRepisas = Math.max(zInt0 + 100, zT - 1000)
-      if (o.repisas && zTopeRepisas - zInt0 < 250) {
+      zTopeRepisas = Math.max(zBase + 100, zT - 1000)
+      if (nInt && zT - zBase < 900) avisos.push("Sobre los cajones por dentro sólo cabe ropa corta (camisas, sacos).")
+      if (o.repisas && zTopeRepisas - zBase < 250) {
         avisos.push("Bajo la ropa colgada no caben repisas: no se ponen (haz el mueble más alto si las quieres).")
         o.repisas = 0
       }
@@ -110,7 +146,7 @@ export function gabinete(o0: OpcionesGabinete): { tableros: TableroC[]; avisos: 
   const zRep1 = o.frente === "cajon-puertas" ? zSep : zTopeRepisas
   if (o.frente !== "cajones")
     for (let i = 1; i <= o.repisas; i++) {
-      const z = zInt0 + ((zRep1 - zInt0) * i) / (o.repisas + 1) - e / 2
+      const z = zBase + ((zRep1 - zBase) * i) / (o.repisas + 1) - e / 2
       t.push(
         o.repisasMovibles
           ? { nombre: o.repisas > 1 ? `Repisa movible ${i}` : "Repisa movible", plano: "horizontal", rol: "repisa", x0: xi0 + 1, x1: xi1 - 1, y0: 0, y1: fondoRepisa - 5, z0: z, z1: z + e }
@@ -156,20 +192,12 @@ export function gabinete(o0: OpcionesGabinete): { tableros: TableroC[]; avisos: 
       t.push({ nombre: "Puerta derecha", plano: "frontal", rol: "puerta", bisagra: "der", jaladera: 128, x0: mm + 1.5, x1: fx1, y0: yF0, y1: yF1, z0: fz0, z1: fSep - 1.5 })
     } else t.push({ nombre: "Puerta", plano: "frontal", rol: "puerta", bisagra: "izq", jaladera: 128, x0: fx0, x1: fx1, y0: yF0, y1: yF1, z0: fz0, z1: fSep - 1.5 })
     // caja del cajón entre el separador y el techo
-    const gC = 15
-    const largo = [550, 500, 450, 400, 350, 300, 250].find((l) => l <= (o.fondoTipo === "ranura" ? yFondo0 : F) - 20) || 250
-    const bx0 = xi0 + 12.7, bx1 = xi1 - 12.7, bz0 = zSep + e + 10, bz1 = Math.max(bz0 + 60, zInt1 - 20)
-    t.push({ nombre: "Cajón: lado izquierdo", plano: "lateral", rol: "cajon", x0: bx0, x1: bx0 + gC, y0: 0, y1: largo, z0: bz0, z1: bz1 })
-    t.push({ nombre: "Cajón: lado derecho", plano: "lateral", rol: "cajon", x0: bx1 - gC, x1: bx1, y0: 0, y1: largo, z0: bz0, z1: bz1 })
-    t.push({ nombre: "Cajón: frente interior", plano: "frontal", rol: "cajon", x0: bx0 + gC, x1: bx1 - gC, y0: 0, y1: gC, z0: bz0, z1: bz1 })
-    t.push({ nombre: "Cajón: trasera", plano: "frontal", rol: "cajon", x0: bx0 + gC, x1: bx1 - gC, y0: largo - gC, y1: largo, z0: bz0, z1: bz1 })
-    t.push({ nombre: "Cajón: fondo", plano: "horizontal", rol: "cajon", material: "hdf", x0: bx0, x1: bx1, y0: 0, y1: largo, z0: bz0 - 3, z1: bz0 })
+    const bz0 = zSep + e + 10
+    cajaCajon("Cajón", xi0 + 12.7, xi1 - 12.7, bz0, Math.max(bz0 + 60, zInt1 - 20))
   } else if (o.frente === "cajones") {
     // cajones iguales en el hueco; cada uno con su frente y su caja sobre correderas
     const n = o.cajones
     const altoF = (fz1 - fz0 - 3 * (n - 1)) / n
-    const gC = 15
-    const largo = [550, 500, 450, 400, 350, 300, 250].find((l) => l <= (o.fondoTipo === "ranura" ? yFondo0 : F) - 20) || 250
     const bx0 = xi0 + 12.7, bx1 = xi1 - 12.7
     // separadores entre cajones: no hay; las cajas van en el hueco completo, una sobre otra
     const huecoZ0 = zInt0, huecoZ1 = zInt1
@@ -183,11 +211,7 @@ export function gabinete(o0: OpcionesGabinete): { tableros: TableroC[]; avisos: 
         avisos.push("Los cajones quedan muy bajos: pon menos cajones o un gabinete más alto.")
         break
       }
-      t.push({ nombre: `${nom}: lado izquierdo`, plano: "lateral", rol: "cajon", x0: bx0, x1: bx0 + gC, y0: 0, y1: largo, z0: bz0, z1: bz1 })
-      t.push({ nombre: `${nom}: lado derecho`, plano: "lateral", rol: "cajon", x0: bx1 - gC, x1: bx1, y0: 0, y1: largo, z0: bz0, z1: bz1 })
-      t.push({ nombre: `${nom}: frente interior`, plano: "frontal", rol: "cajon", x0: bx0 + gC, x1: bx1 - gC, y0: 0, y1: gC, z0: bz0, z1: bz1 })
-      t.push({ nombre: `${nom}: trasera`, plano: "frontal", rol: "cajon", x0: bx0 + gC, x1: bx1 - gC, y0: largo - gC, y1: largo, z0: bz0, z1: bz1 })
-      t.push({ nombre: `${nom}: fondo`, plano: "horizontal", rol: "cajon", material: "hdf", x0: bx0, x1: bx1, y0: 0, y1: largo, z0: bz0 - 3, z1: bz0 })
+      cajaCajon(nom, bx0, bx1, bz0, bz1)
     }
   }
   return { tableros: t, avisos }
