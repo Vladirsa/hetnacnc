@@ -84,6 +84,17 @@ export async function estadoVinculo(knex: any, customerId: string): Promise<Esta
   }
 }
 
+/** Negocio del Cotizador vinculado a la cuenta de la tienda (null si no hay o la app no está lista). */
+export async function negocioVinculado(knex: any, customerId: string): Promise<string | null> {
+  await asegurarTablas(knex)
+  if (!supabaseListo()) return null
+  const v = await knex(T_VINCULO).where({ customer_id: customerId }).first("negocio_id")
+  if (!v?.negocio_id) return null
+  // el negocio pudo borrarse en la app: entonces es como no tener vínculo
+  const t = await tallerPorId(v.negocio_id)
+  return t ? v.negocio_id : null
+}
+
 /** Plan del Cotizador del taller vinculado ("gratis" si no hay). Para la tienda. */
 export async function planVinculado(knex: any, customerId: string): Promise<PlanEfectivo> {
   try {

@@ -26,13 +26,13 @@ import { hacerZip } from "@/lib/generador/zip"
 import { mandarArchivosAFabricar, mandarVariosAFabricar, MAX_ARCHIVOS_FABRICAR } from "@/lib/generador/aCotizador"
 import { avisosHojas, hojasParaFabricar, textoHojas } from "@/lib/generador/hojasFabricar"
 import { listaCorte } from "@/lib/generador/planosTaller"
-import { type DatosPresupuesto, abrirDocumento, htmlEtiquetas, htmlPlanos, htmlPresupuesto } from "@/lib/generador/planosTaller"
+import { type DatosPresupuesto, abrirDocumento, abrirPestana, escribirDocumento, htmlEtiquetas, htmlPlanos, htmlPresupuesto, partidasPresupuesto } from "@/lib/generador/planosTaller"
 import { GRUPOS_MODELO, MODELOS_COCINA, opcionesModelo } from "@/lib/generador/bibliotecaCocina"
 import { CATALOGO, miniaturaSVG } from "@/lib/generador/catalogoMuebles"
 import { type Abertura, COCINA_INICIO, HABITACION_INICIO, MODULOS, type Modulo, type OpcionesHabitacion, type TipoModulo, cocina, habitacion, proponerModulos } from "@/lib/generador/cocina"
 import { GABINETE_INICIO, type OpcionesGabinete, type TipoGabinete, gabinete } from "@/lib/generador/gabinete"
 import { DISENOS_FRENTE, type DisenoFrente, TIRADORES, type Tirador, MATERIALES, PREDETERMINADO, ROLES, type Rol, type TableroC, type TipoComponente, agregarComponente, esEstructura, materialDe, muebleCompleto } from "@/lib/generador/componentes"
-import { cobrarDescargaMueble, disenarTablerosDesdeImagen } from "@/lib/muebles/acciones"
+import { cobrarDescargaMueble, disenarTablerosDesdeImagen, mandarAlCotizador, permisoPresupuesto } from "@/lib/muebles/acciones"
 
 import { type TipoNuevo, abrirHueco, agregar, duplicar, empujar, mover, quitar, quitarHuecos } from "@/lib/generador/editorTableros"
 
@@ -150,7 +150,8 @@ export type DisenoInicial = { nombre: string; tableros: TableroC[]; grosor: numb
 // sinBiblioteca: lo abre el Estudio de Muebles con su cocina ya armada; la biblioteca de
 // aquí la cambiaría por un solo gabinete, así que no se muestra (se diseña en el estudio).
 // alPagar: avisa a quien lo contiene (el Cuarto completo) que este diseño ya se pagó, para soltar sus etiquetas
-export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vistaInicial, sinBiblioteca = false, alPagar }: { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d"; sinBiblioteca?: boolean; alPagar?: () => void }) {
+// claveAlias / alClave: el Cuarto completo y este paso 2 comparten el cupo del presupuesto con sus dos claves
+export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vistaInicial, sinBiblioteca = false, alPagar, claveAlias, alClave }: { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d"; sinBiblioteca?: boolean; alPagar?: () => void; claveAlias?: string; alClave?: (clave: string) => void }) {
   const inicioCocina = enfoque === "cocina" ? gabinete(opcionesModelo(MODELOS_COCINA[1], MODELOS_COCINA[1].medidas, 18)).tableros : null
   const { locale } = useParams<{ locale: string }>()
   const [nombre, setNombre] = useState(inicial?.nombre || (enfoque === "cocina" ? MODELOS_COCINA[1].nombre : EJEMPLO.nombre))
@@ -642,13 +643,53 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
   const [avisoDoc, setAvisoDoc] = useState("")
   const datosDoc = () => ({ nombre, m, union: nombreUnion, taller: presu.taller || undefined, vetaLarga: (n: string) => vetaDe(n) !== "ancho" })
   const abrir = (html: string) => setAvisoDoc(abrirDocumento(html) ? "" : "Permite las ventanas emergentes para ver el documento.")
-  const verPresupuesto = () => {
-    const partidas = [
+  const partidasMateriales = () => [
       ...costo.filas.filter((f) => f.precio).map((f) => ({ concepto: `${f.nombre} (${f.hojas} ${f.hojas === 1 ? "hoja" : "hojas"})`, importe: f.total })),
       ...(costo.pCanto && costo.metrosCanto ? [{ concepto: `Canto (${costo.metrosCanto} m)`, importe: costo.metrosCanto * costo.pCanto }] : []),
       ...(costo.herr.length || costo.otras.some((o) => o.unit) ? [{ concepto: "Herrajes", importe: costo.herr.reduce((t, h) => t + h.total, 0) + costo.otras.reduce((t, o) => t + o.total, 0) }] : []),
-    ]
-    abrir(htmlPresupuesto(datosDoc(), { ...presu, cliente, nota: "", material: costo.total, partidas }))
+  ]
+  const datosPresupuesto = (): DatosPresupuesto => ({ ...presu, cliente, nota: "", material: costo.total, partidas: partidasMateriales() })
+  // PDF del presupuesto: 1 diseño gratis al mes; libre si ya pagó la descarga de este diseño o tiene plan.
+  // La pestaña se abre en el clic y se llena cuando el servidor dice que sí.
+  const [avisoPresu, setAvisoPresu] = useState<{ texto: string; login?: boolean; pagar?: boolean } | null>(null)
+  const [revisandoPresu, setRevisandoPresu] = useState(false)
+  const verPresupuesto = async () => {
+    if (revisandoPresu) return
+    setAvisoPresu(null)
+    const w = abrirPestana()
+    if (!w) return setAvisoDoc("Permite las ventanas emergentes para ver el documento.")
+    w.document.write("<p style='font-family:sans-serif;padding:20px'>Preparando tu presupuesto…</p>")
+    setRevisandoPresu(true)
+    const r = await permisoPresupuesto(claveDiseno(clave), claveAlias)
+    setRevisandoPresu(false)
+    if (!r.ok) {
+      w.close()
+      return setAvisoPresu({ texto: r.noAutenticado ? "Inicia sesión para ver el presupuesto: con tu cuenta gratis tienes 1 al mes." : r.mensaje, login: r.noAutenticado, pagar: r.cupo })
+    }
+    escribirDocumento(w, htmlPresupuesto(datosDoc(), datosPresupuesto()))
+  }
+  // Registrar el presupuesto como cotización formal en el Cotizador (app) vinculado
+  const [whatsCliente, setWhatsCliente] = useState("")
+  const [enviandoCotiz, setEnviandoCotiz] = useState(false)
+  const [registro, setRegistro] = useState<{ folio: string | null; liga: string; whatsapp: string | null } | null>(null)
+  const [avisoRegistro, setAvisoRegistro] = useState<{ texto: string; login?: boolean; vincular?: boolean } | null>(null)
+  const registrarEnCotizador = async () => {
+    if (enviandoCotiz) return
+    setAvisoRegistro(null)
+    setRegistro(null)
+    if (!cliente.trim()) return setAvisoRegistro({ texto: "Escribe el nombre del cliente." })
+    setEnviandoCotiz(true)
+    const r = await mandarAlCotizador({
+      cliente: { nombre: cliente.trim(), ...(whatsCliente.trim() ? { whatsapp: whatsCliente.trim() } : {}) },
+      partidas: partidasPresupuesto(nombre, datosPresupuesto()),
+      iva: presu.iva,
+      anticipo_pct: presu.anticipo,
+      vigencia_dias: Math.min(365, Math.max(1, Math.round(presu.vigencia || 15))),
+      notas: [`${nombre}: ${Math.round(m.medidas.ancho)} × ${Math.round(m.medidas.fondo)} × ${Math.round(m.medidas.alto)} mm, ${m.piezas.length} piezas.`, presu.entrega ? `Entrega: ${presu.entrega} a partir del anticipo.` : ""].filter(Boolean).join(" "),
+    })
+    setEnviandoCotiz(false)
+    if (!r.ok) return setAvisoRegistro({ texto: r.mensaje, login: r.noAutenticado, vincular: r.sinVinculo })
+    setRegistro({ folio: r.folio, liga: r.liga, whatsapp: r.whatsapp })
   }
 
   const subirImagen = async (archivo?: File | null) => {
@@ -701,6 +742,10 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
   const herramientaCobro = varios ? "cocina" : "mueble"
   const costoCreditos = creditosDescarga(herramientaCobro, m.piezas.length)
   const pagadoEste = !!pagados[claveDiseno(clave)]
+  const claveCobroActual = claveDiseno(clave)
+  useEffect(() => {
+    alClave?.(claveCobroActual)
+  }, [claveCobroActual, alClave])
   const [recargaSaldo, setRecargaSaldo] = useState(0)
   // su plan de taller (Taller, Pro o Industrial) incluye la descarga: no gasta créditos
   const [incluidoPlan, setIncluidoPlan] = useState(false)
@@ -1446,7 +1491,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
             </button>
           </div>
         ) : (
-          <span className="text-[12px] text-[#8A97AB]">Los planos de taller y las etiquetas se activan al descargar el diseño. El presupuesto es gratis.</span>
+          <span className="text-[12px] text-[#8A97AB]">Los planos de taller y las etiquetas se activan al descargar el diseño.</span>
         )}
         <div className="flex flex-col gap-1.5 rounded-[9px] border border-[#2A3546] bg-[#111821] p-2.5">
           <span className="text-[12.5px] font-semibold text-white">Presupuesto para tu cliente</span>
@@ -1459,9 +1504,13 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
               Teléfono
               <input value={presu.telefono} onChange={(e) => setPresu((x) => ({ ...x, telefono: e.target.value.slice(0, 30) }))} className="rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-[12px] text-white" />
             </label>
-            <label className="col-span-2 flex flex-col gap-0.5 text-[11px] text-[#8A97AB]">
+            <label className="flex flex-col gap-0.5 text-[11px] text-[#8A97AB]">
               Cliente
               <input value={cliente} onChange={(e) => setCliente(e.target.value.slice(0, 80))} className="rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-[12px] text-white" />
+            </label>
+            <label className="flex flex-col gap-0.5 text-[11px] text-[#8A97AB]">
+              WhatsApp del cliente
+              <input value={whatsCliente} onChange={(e) => setWhatsCliente(e.target.value.slice(0, 20))} inputMode="tel" placeholder="Opcional" className="rounded-[6px] border border-[#2A3546] bg-[#0B0F15] px-1.5 py-1 text-[12px] text-white" />
             </label>
             <label className="flex flex-col gap-0.5 text-[11px] text-[#8A97AB]">
               Mano de obra $
@@ -1500,9 +1549,34 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
               </div>
             )
           })()}
-          <button type="button" disabled={!m.piezas.length} onClick={verPresupuesto} className="rounded-[8px] bg-[#C2560A] px-3 py-2 text-[13px] font-semibold text-white hover:bg-[#A84A08] disabled:opacity-50">
-            Ver presupuesto
+          <button type="button" disabled={!m.piezas.length || revisandoPresu} onClick={verPresupuesto} className="rounded-[8px] bg-[#C2560A] px-3 py-2 text-[13px] font-semibold text-white hover:bg-[#A84A08] disabled:opacity-50">
+            {revisandoPresu ? "Preparando…" : "Ver presupuesto (PDF)"}
           </button>
+          <span className="text-[11px] text-[#8A97AB]">Con cuenta gratis, 1 presupuesto al mes. Si bajas los archivos de este diseño, o con plan Taller, Pro o Industrial, sin límite.</span>
+          {avisoPresu && (
+            <span className="text-[12px] text-[#F6D58E]" role="status" data-testid="aviso-presupuesto">
+              {avisoPresu.texto}{" "}
+              {avisoPresu.login && <Link href={`/${locale}/login`} className="underline">Iniciar sesión</Link>}
+              {avisoPresu.pagar && <a href="#descargar-mueble" className="underline">Bajar los archivos</a>}
+            </span>
+          )}
+          <button type="button" disabled={!m.piezas.length || enviandoCotiz || !!costo.faltan} onClick={registrarEnCotizador} title={costo.faltan ? "Faltan precios en Costo del mueble" : "Se guarda en tu Cotizador con folio y liga para que tu cliente la acepte y pague el anticipo"} className="rounded-[8px] border border-[#19B374] px-3 py-2 text-[13px] font-semibold text-[#5FE0A6] hover:bg-[#0F2A1E] disabled:opacity-50" data-testid="registrar-cotizador">
+            {enviandoCotiz ? "Registrando…" : "Registrar en mi Cotizador"}
+          </button>
+          {registro && (
+            <span className="text-[12px] text-[#9FE0B5]" role="status" data-testid="registro-cotizador">
+              Quedó en tu Cotizador{registro.folio ? ` con el folio ${registro.folio}` : ""}.{" "}
+              <a href={registro.liga} target="_blank" rel="noopener noreferrer" className="underline">Ver la liga del cliente</a>
+              {registro.whatsapp && <>{" · "}<a href={registro.whatsapp} target="_blank" rel="noopener noreferrer" className="underline">Mandarla por WhatsApp</a></>}
+            </span>
+          )}
+          {avisoRegistro && (
+            <span className="text-[12px] text-[#F6D58E]" role="status">
+              {avisoRegistro.texto}{" "}
+              {avisoRegistro.login && <Link href={`/${locale}/login`} className="underline">Iniciar sesión</Link>}
+              {avisoRegistro.vincular && <a href="/api/app/entrar-cotizador" target="_blank" rel="noopener noreferrer" className="underline">Conectar mi Cotizador</a>}
+            </span>
+          )}
           <button type="button" disabled={!m.piezas.length || !!m.errores.length} onClick={() => cotizarMueble()} className="rounded-[8px] bg-[#16794F] px-3 py-2 text-[13px] font-semibold text-white hover:bg-[#12623F] disabled:opacity-50">
             Cotizar con mi tarifa (Cotizador CNC)
           </button>

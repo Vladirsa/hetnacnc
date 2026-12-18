@@ -15,6 +15,9 @@ import dynamic from "next/dynamic"
 import { useParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import { claveDiseno as huellaDiseno } from "@/lib/generador/piezasTendidas"
+import { permisoPresupuesto } from "@/lib/muebles/acciones"
+
 import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { MODELOS_COCINA, opcionesModelo } from "@/lib/generador/bibliotecaCocina"
@@ -542,10 +545,19 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   // Las etiquetas (lista de corte) son de los archivos para fabricar: se sueltan al pagar la
   // descarga del proyecto en el paso 2 (o si su plan de taller la incluye). Mandar a maquilar es gratis.
   const [pagadoClave, setPagadoClave] = useState<string | null>(null)
+  const [claveCobroPaso2, setClaveCobroPaso2] = useState<string | null>(null) // la clave con la que el paso 2 cobra
+  const yaPagado = (k: string) => {
+    if (pagadoClave === k) return true
+    try {
+      return (JSON.parse(localStorage.getItem("hetna-proyectos-pagados") || "[]") as string[]).includes(huellaDiseno(k))
+    } catch {
+      return false
+    }
+  }
   const claveDisenoRef = useRef("") // la clave del diseño se calcula más abajo
   const descargarEtiquetas = async () => {
     if (armandoArchivos || !m.piezas.length) return
-    if (pagadoClave !== claveDisenoRef.current) {
+    if (!yaPagado(claveDisenoRef.current)) {
       setPaso(2)
       setAvisoMaquila("Las etiquetas vienen con los archivos del proyecto: bájalos abajo, en «Descargar archivos» ($50 MXN, o incluido con plan Taller, Pro o Industrial). Luego dale otra vez a «Etiquetas».")
       setTimeout(() => document.getElementById("descargar-mueble")?.scrollIntoView({ behavior: "smooth", block: "center" }), 400)
@@ -601,6 +613,14 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     setHaciendoPdf(true)
     const selAntes = selId
     try {
+      // el PDF es el presupuesto del proyecto: 1 gratis al mes; libre si ya se pagó la descarga o con plan
+      if (!yaPagado(claveDisenoRef.current)) {
+        const r = await permisoPresupuesto(huellaDiseno(claveDisenoRef.current), clavePaso2 === claveDisenoRef.current ? claveCobroPaso2 : null)
+        if (!r.ok) {
+          setAvisoMaquila(r.noAutenticado ? "Inicia sesión para bajar el PDF: con tu cuenta gratis tienes 1 presupuesto al mes." : r.cupo ? "Ya usaste tu presupuesto gratis del mes. Baja los archivos del proyecto ($50 MXN) en «Piezas y fabricar» y el PDF queda libre; con plan Taller, Pro o Industrial es sin límite." : r.mensaje)
+          return
+        }
+      }
       // Sin la pieza elegida resaltada en naranja: se quita, se deja pintar y luego se regresa.
       const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
       if (selAntes) {
@@ -718,6 +738,13 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   const nMuebles = items.filter((x) => !sinCaja(x.modelo)).length
   const alPagarPaso2 = useCallback(() => {
     setPagadoClave(clavePaso2)
+    try {
+      const h = huellaDiseno(clavePaso2)
+      const lista = (JSON.parse(localStorage.getItem("hetna-proyectos-pagados") || "[]") as string[]).filter((x) => x !== h)
+      localStorage.setItem("hetna-proyectos-pagados", JSON.stringify([h, ...lista].slice(0, 50)))
+    } catch {
+      // sin localStorage sólo dura esta visita
+    }
     setAvisoMaquila((a) => (/^Las etiquetas vienen/.test(a) ? "" : a))
   }, [clavePaso2])
 
@@ -789,6 +816,8 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
           <GeneradorTableros
             key={clavePaso2}
             alPagar={alPagarPaso2}
+            claveAlias={huellaDiseno(clavePaso2)}
+            alClave={setClaveCobroPaso2}
             enfoque="cocina"
             sinBiblioteca
             inicial={inicialPaso2!}

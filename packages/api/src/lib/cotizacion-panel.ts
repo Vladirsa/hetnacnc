@@ -58,6 +58,11 @@ export async function crearCotizacionPanel(seller: { email?: string | null }, bo
   const d = validarCotizacion(body)
   const negocioId = await negocioDelTaller(seller)
   if (!negocioId) throw new ErrorSuscripcion("Primero activa la app del Cotizador con el mismo correo de tu taller.", 409)
+  return crearCotizacionEnNegocio(negocioId, d, "Creado desde el panel de HETNA")
+}
+
+/** Lo mismo, para un negocio ya conocido (p. ej. el vinculado a la cuenta de la tienda). */
+export async function crearCotizacionEnNegocio(negocioId: string, d: ReturnType<typeof validarCotizacion>, origen: string) {
   const t = totalesCotizacion(d)
   const json = { "Content-Type": "application/json", Prefer: "return=representation" }
 
@@ -71,7 +76,7 @@ export async function crearCotizacionPanel(seller: { email?: string | null }, bo
       telefono: d.cliente.whatsapp || null,
       correo: d.cliente.correo,
       tipo_cliente: "Cliente potencial",
-      notas: "Creado desde el panel de HETNA",
+      notas: origen,
     }),
   })
 

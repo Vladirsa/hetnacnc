@@ -21,6 +21,18 @@ export const storeMueblesMiddlewares: MiddlewareRoute[] = [
     middlewares: conCorreo,
   },
   {
+    // PDF del presupuesto: 1 al mes gratis (lib/presupuesto-cupo.ts)
+    method: ["POST"],
+    matcher: "/store/muebles/presupuesto",
+    middlewares: conCorreo,
+  },
+  {
+    // registrar el presupuesto como cotización en el Cotizador vinculado
+    method: ["POST"],
+    matcher: "/store/muebles/cotizacion",
+    middlewares: conCorreo,
+  },
+  {
     method: ["POST"],
     matcher: "/store/muebles/texto",
     middlewares: [soloClientes],

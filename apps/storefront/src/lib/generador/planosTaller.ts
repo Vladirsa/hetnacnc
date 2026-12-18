@@ -220,6 +220,31 @@ export type DatosPresupuesto = {
   desglose: boolean // mostrar materiales al cliente
   partidas?: { concepto: string; importe: number }[] // desglose de materiales
 }
+/** Las mismas partidas (antes de IVA) que enseña el PDF del presupuesto, para registrarlo en el Cotizador. */
+export function partidasPresupuesto(nombre: string, p: DatosPresupuesto): { concepto: string; cantidad: number; precio: number }[] {
+  const costo = p.material + p.manoObra
+  const subtotal = costo * (1 + p.margen / 100)
+  const r2 = (n: number) => Math.round(n * 100) / 100
+  if (!(p.desglose && p.partidas?.length)) return [{ concepto: `Fabricación de ${nombre}, con materiales y herrajes`, cantidad: 1, precio: r2(subtotal) }]
+  const k = subtotal / Math.max(costo, 0.01)
+  const filas = [...p.partidas.map((x) => ({ concepto: x.concepto, cantidad: 1, precio: r2(x.importe * k) })), ...(p.manoObra ? [{ concepto: "Fabricación e instalación", cantidad: 1, precio: r2(p.manoObra * k) }] : [])]
+  // los centavos del redondeo van a la última partida, para que el total sea el mismo que el PDF
+  const dif = r2(r2(subtotal) - filas.reduce((t, f) => t + f.precio, 0))
+  if (dif && filas.length) filas[filas.length - 1].precio = r2(filas[filas.length - 1].precio + dif)
+  return filas
+}
+
+/** Abre la pestaña al hacer clic (los navegadores bloquean las que se abren después de esperar al servidor). */
+export function abrirPestana(): Window | null {
+  return window.open("", "_blank")
+}
+export function escribirDocumento(w: Window, html: string) {
+  w.document.open()
+  w.document.write(html)
+  w.document.close()
+  w.focus()
+}
+
 export function htmlPresupuesto(d: DatosDoc, p: DatosPresupuesto): string {
   const { m } = d
   const costo = p.material + p.manoObra
@@ -234,7 +259,7 @@ export function htmlPresupuesto(d: DatosDoc, p: DatosPresupuesto): string {
   c += `<h2>${esc(d.nombre)}</h2><div class="fila"><div>${svgVista(m.tablerosFinales, "frente", 300)}</div><div><table>`
   c += `<tr><th>Medidas</th><td>${fmt(m.medidas.ancho)} × ${fmt(m.medidas.fondo)} × ${fmt(m.medidas.alto)} mm<div class="nota">ancho × fondo × alto</div></td></tr>`
   c += `<tr><th>Material</th><td>${mats.map(esc).join(", ")}</td></tr><tr><th>Armado</th><td>${esc(d.union)}</td></tr>`
-  const incl = m.compras.filter((x) => !/^Canto|^Tornillo para madera|^Clavo/.test(x.nombre))
+  const incl = m.compras.filter((x) => !/^Canto|^Tornillo para madera|^Clavo|^Pija/.test(x.nombre))
   if (incl.length) c += `<tr><th>Incluye</th><td>${incl.map((x) => `${x.cantidad} ${esc(x.nombre)}`).join("<br>")}</td></tr>`
   c += `</table></div></div><h2>Importe</h2><table>`
   if (p.desglose && p.partidas?.length) {
@@ -256,11 +281,8 @@ export function htmlPresupuesto(d: DatosDoc, p: DatosPresupuesto): string {
 
 // abre el documento en otra pestaña (desde ahí se imprime o se guarda en PDF)
 export function abrirDocumento(html: string): boolean {
-  const w = window.open("", "_blank")
+  const w = abrirPestana()
   if (!w) return false
-  w.document.open()
-  w.document.write(html)
-  w.document.close()
-  w.focus()
+  escribirDocumento(w, html)
   return true
 }
