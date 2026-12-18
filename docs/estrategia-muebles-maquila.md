@@ -41,7 +41,8 @@ publicidad de proveedores.
 2. Esas fichas salen en la biblioteca del diseñador, con filtros por marca, precio y medida.
 3. **Lista de compra → carrito**: los herrajes y accesorios del diseño se compran en un clic; HETNA cobra comisión.
    - **Hecho (C3, primera parte):** en «Piezas y descarga», «Compra los herrajes en HETNA» busca cada renglón de la lista en la tienda (una palabra por búsqueda, y el título o la variante deben traer las palabras clave y la medida), toma la oferta más barata que se puede comprar y calcula cuántos paquetes cubren lo del diseño («bolsa de 100», «rollo de 50 m»). Se ajustan las cantidades y se agrega todo al carrito; la línea lleva `origen: disenador-muebles`. Lo que no hay en la tienda se lista aparte. Reglas en `apps/storefront/src/lib/generador/comprasTienda.ts`.
-   - Falta: que los proveedores marquen a qué herraje del diseño corresponde su producto (C1), para no depender del título.
+   - **Hecho (C1, herrajes):** en la página del producto del portal `/seller`, «Ficha para el diseñador de muebles» deja al taller marcar qué herraje es (17 tipos), la medida si aplica (largo de corredera o de pija, alto de pata) y cuántas piezas, pares o metros trae cada presentación. Se guarda en `offer.metadata.ficha_herraje`; `GET /store/herrajes-diseno` las da a la tienda, y «Compra los herrajes en HETNA» las prefiere sobre el título y usa sus piezas para la cantidad. Tipos en `packages/api/src/lib/ficha-herraje.ts` (la tienda tiene la misma lista en `comprasTienda.ts`).
+   - Falta de C1: fichas de accesorios con modelo 3D (fregaderos, electrodomésticos, melaminas con su color) para usarlas dentro del diseño, no sólo en la lista de compra.
 4. Publicidad pagada: espacio en /cotizar, en el diseñador y en "De la tienda para tu proyecto".
 
 ## Fase D — Diseño más rápido y vistoso (continuo)

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
-import { agruparCompras, busquedaDeCompra, cantidadAPedir, coincide, MAX_POR_RENGLON, piezasPorPaquete, puntaje } from "./comprasTienda"
+import { TIPOS_HERRAJE } from "../../../../../packages/api/src/lib/ficha-herraje"
+import { TIPOS_REGLAS, agruparCompras, busquedaDeCompra, cantidadAPedir, coincide, fichaSirve, MAX_POR_RENGLON, piezasPorPaquete, puntaje } from "./comprasTienda"
 
 const regla = (n: string) => busquedaDeCompra(n)!
 
@@ -83,5 +84,33 @@ describe("lista de compra → tienda", () => {
         { nombre: "Bisagra de cazoleta 35 mm", cantidad: 0 },
       ])
     ).toEqual([{ nombre: "Tornillo para madera 4 × 40", cantidad: 121 }])
+  })
+
+  test("C1: la ficha del taller manda sobre el título", () => {
+    const cor = "Corredera telescópica de 450 mm (par)"
+    expect(fichaSirve(cor, { tipo: "corredera", medida: 450, piezas: 1 })).toBe(true)
+    expect(fichaSirve(cor, { tipo: "corredera", medida: 350, piezas: 1 })).toBe(false)
+    expect(fichaSirve(cor, { tipo: "bisagra-cazoleta", piezas: 1 })).toBe(false)
+    const pija = "Pija para madera 3.5 × 16 mm (#6 × 5/8 in), cabeza plana"
+    expect(regla(pija).medida).toBe(16)
+    expect(fichaSirve(pija, { tipo: "pija", medida: 16, piezas: 100 })).toBe(true)
+    expect(fichaSirve(pija, { tipo: "pija", medida: 13, piezas: 100 })).toBe(false)
+    // la bisagra no lleva medida: cualquier ficha de bisagra sirve
+    expect(fichaSirve("Bisagra de cazoleta 35 mm (sobrepuesta)", { tipo: "bisagra-cazoleta", piezas: 10 })).toBe(true)
+    // el título dice «Kit» sin número; la ficha dice 50
+    expect(cantidadAPedir({ nombre: pija, cantidad: 154 }, "Kit de pijas", { tipo: "pija", medida: 16, piezas: 50 })).toEqual({ cantidad: 4, paquete: 50 })
+    expect(cantidadAPedir({ nombre: cor, cantidad: 3 }, "Correderas", { tipo: "corredera", medida: 450, piezas: 1 }).cantidad).toBe(3)
+    // una ficha que no sirve se ignora y se lee el título
+    expect(cantidadAPedir({ nombre: pija, cantidad: 154 }, "Pija bolsa de 100", { tipo: "pija", medida: 13, piezas: 50 }).cantidad).toBe(2)
+  })
+
+  test("los tipos de ficha son los mismos que en el servidor", () => {
+    const servidor = TIPOS_HERRAJE.map((t) => ({ id: t.id, conMedida: !!t.medida })).sort((a, z) => a.id.localeCompare(z.id))
+    expect([...TIPOS_REGLAS].sort((a, z) => a.id.localeCompare(z.id))).toEqual(servidor)
+  })
+
+  test("C1: una ficha con piezas fuera de tope no sirve", () => {
+    expect(fichaSirve("Corredera telescópica de 450 mm (par)", { tipo: "corredera", medida: 450, piezas: 51 })).toBe(false)
+    expect(fichaSirve("Pija para madera 3.5 × 16 mm", { tipo: "pija", medida: 16, piezas: 100000 })).toBe(false)
   })
 })

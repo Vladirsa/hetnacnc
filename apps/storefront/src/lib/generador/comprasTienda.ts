@@ -22,6 +22,10 @@ export const normalizar = (s: string) =>
     .toLowerCase()
 
 type Regla = {
+  /** id del tipo en la ficha de herraje del taller (packages/api/src/lib/ficha-herraje.ts, misma lista) */
+  tipo: string
+  /** medida (mm) que la ficha debe tener, sacada del nombre del renglón */
+  medida?: (nombre: string) => number
   /** el nombre de la compra empieza o trae esto */
   si: RegExp
   /** lo que se escribe en el buscador de la tienda: una palabra por búsqueda
@@ -49,32 +53,37 @@ const medidaPija = (n: string) => {
 }
 
 const REGLAS: Regla[] = [
-  { si: /^bisagra/i, q: ["bisagra"], claves: () => ["bisagra", "cazoleta|35"], excluye: ["piano", "libro", "puerta de madera"] },
-  { si: /^corredera/i, q: ["corredera"], claves: (n) => ["corredera", ...(medidaMm(n) ? [medidaMm(n)] : [])], pares: true },
-  { si: /^jaladera/i, q: ["jaladera", "manija"], claves: () => ["jaladera|manija|tirador"], excluye: ["puerta de entrada", "auto", "refrigerador"] },
-  { si: /^pija/i, q: ["pija"], claves: () => ["pija"], excluye: ["tablaroca", "lamina", "concreto", "autoperforante"], prefiere: medidaPija },
-  { si: /^minifix/i, q: ["minifix"], claves: () => ["minifix"] },
-  { si: /^taquete/i, q: ["taquete"], claves: () => ["taquete", "madera"] },
-  { si: /confirmat/i, q: ["confirmat"], claves: () => ["confirmat"] },
-  { si: /rafix/i, q: ["rafix"], claves: () => ["rafix"] },
-  { si: /^tornillo para madera/i, q: ["tornillo"], claves: () => ["tornillo", "madera"], caja: true, prefiere: () => ["4 x 40|4x40"] },
-  { si: /^canto/i, q: ["canto"], claves: () => ["canto|tapacanto|cubrecanto"], excluye: ["cantonera"], metros: true },
-  { si: /^perfil gola/i, q: ["gola"], claves: () => ["gola"], metros: true },
-  { si: /^pata niveladora/i, q: ["pata"], claves: () => ["pata", "nivel"], excluye: ["mesa", "cama", "silla"] },
-  { si: /^tubo de closet/i, q: ["tubo"], claves: () => ["tubo", "closet|colgar|ropero"] },
-  { si: /^pulsador push/i, q: ["push"], claves: () => ["push|pulsador"], excluye: ["corredera", "boton de"] },
-  { si: /^escuadra/i, q: ["escuadra"], claves: () => ["escuadra"], excluye: ["carpintero", "medir", "falsa", "combinacion", "dibujo"] },
-  { si: /^soporte/i, q: ["soporte"], claves: () => ["soporte", "repisa|entrepano|pin"], excluye: ["tv", "television", "monitor", "pared para"], prefiere: () => ["5 mm|5mm"] },
-  { si: /^clavo o grapa/i, q: ["grapa", "clavo"], claves: () => ["grapa|clavo"], caja: true },
+  { tipo: "bisagra-cazoleta", si: /^bisagra/i, q: ["bisagra"], claves: () => ["bisagra", "cazoleta|35"], excluye: ["piano", "libro", "puerta de madera"] },
+  { tipo: "corredera", medida: (n) => Number(medidaMm(n)) || 0, si: /^corredera/i, q: ["corredera"], claves: (n) => ["corredera", ...(medidaMm(n) ? [medidaMm(n)] : [])], pares: true },
+  { tipo: "jaladera", si: /^jaladera/i, q: ["jaladera", "manija"], claves: () => ["jaladera|manija|tirador"], excluye: ["puerta de entrada", "auto", "refrigerador"] },
+  { tipo: "pija", medida: (n) => Number(n.match(/×\s*(\d+)\s*mm/)?.[1]) || 0, si: /^pija/i, q: ["pija"], claves: () => ["pija"], excluye: ["tablaroca", "lamina", "concreto", "autoperforante"], prefiere: medidaPija },
+  { tipo: "minifix", si: /^minifix/i, q: ["minifix"], claves: () => ["minifix"] },
+  { tipo: "taquete", si: /^taquete/i, q: ["taquete"], claves: () => ["taquete", "madera"] },
+  { tipo: "confirmat", si: /confirmat/i, q: ["confirmat"], claves: () => ["confirmat"] },
+  { tipo: "rafix", si: /rafix/i, q: ["rafix"], claves: () => ["rafix"] },
+  { tipo: "tornillo-madera", si: /^tornillo para madera/i, q: ["tornillo"], claves: () => ["tornillo", "madera"], caja: true, prefiere: () => ["4 x 40|4x40"] },
+  { tipo: "canto", si: /^canto/i, q: ["canto"], claves: () => ["canto|tapacanto|cubrecanto"], excluye: ["cantonera"], metros: true },
+  { tipo: "gola", si: /^perfil gola/i, q: ["gola"], claves: () => ["gola"], metros: true },
+  { tipo: "pata-niveladora", medida: (n) => Number(n.match(/(\d+)\s*mm/)?.[1]) || 0, si: /^pata niveladora/i, q: ["pata"], claves: () => ["pata", "nivel"], excluye: ["mesa", "cama", "silla"] },
+  { tipo: "tubo-closet", si: /^tubo de closet/i, q: ["tubo"], claves: () => ["tubo", "closet|colgar|ropero"] },
+  { tipo: "push", si: /^pulsador push/i, q: ["push"], claves: () => ["push|pulsador"], excluye: ["corredera", "boton de"] },
+  { tipo: "escuadra", si: /^escuadra/i, q: ["escuadra"], claves: () => ["escuadra"], excluye: ["carpintero", "medir", "falsa", "combinacion", "dibujo"] },
+  { tipo: "soporte-repisa", si: /^soporte/i, q: ["soporte"], claves: () => ["soporte", "repisa|entrepano|pin"], excluye: ["tv", "television", "monitor", "pared para"], prefiere: () => ["5 mm|5mm"] },
+  { tipo: "grapa-clavo", si: /^clavo o grapa/i, q: ["grapa", "clavo"], claves: () => ["grapa|clavo"], caja: true },
 ]
 
-export type Busqueda = { q: string[]; claves: string[]; excluye: string[]; prefiere: string[]; metros: boolean; pares: boolean; caja: boolean }
+/** Los tipos de ficha que usan las reglas (la prueba los compara con los del servidor). */
+export const TIPOS_REGLAS = REGLAS.map((r) => ({ id: r.tipo, conMedida: !!r.medida }))
+
+export type Busqueda = { tipo: string; medida: number; q: string[]; claves: string[]; excluye: string[]; prefiere: string[]; metros: boolean; pares: boolean; caja: boolean }
 
 /** Cómo buscar en la tienda un renglón de la lista; null si no se vende ahí (vidrio, barrote a medida). */
 export function busquedaDeCompra(nombre: string): Busqueda | null {
   const r = REGLAS.find((x) => x.si.test(nombre || ""))
   if (!r) return null
   return {
+    tipo: r.tipo,
+    medida: r.medida ? r.medida(nombre) : 0,
     q: r.q,
     claves: r.claves(nombre),
     excluye: r.excluye || [],
@@ -137,10 +146,26 @@ export type Pedido = {
   paquete: number
 }
 
-/** Cuántos productos agregar al carrito para cubrir lo que pide el diseño. */
-export function cantidadAPedir(compra: CompraDiseno, titulo: string): Pedido {
+/** Ficha que el taller puso en su oferta (C1). Las piezas de una corredera son pares. */
+export type FichaHerraje = { tipo: string; medida?: number; piezas: number }
+
+/** ¿La ficha del taller corresponde a este renglón (mismo tipo y, si el renglón la trae, misma medida)? */
+export function fichaSirve(nombre: string, ficha: FichaHerraje): boolean {
+  const b = busquedaDeCompra(nombre)
+  // mismo tope que el servidor (packages/api/src/lib/ficha-herraje.ts, MAX_PIEZAS)
+  const tope = b?.pares ? 50 : b?.metros ? 1000 : 10000
+  if (!b || ficha.tipo !== b.tipo || !(ficha.piezas >= 1) || ficha.piezas > tope) return false
+  return !b.medida || ficha.medida === b.medida
+}
+
+/** Cuántos productos agregar al carrito para cubrir lo que pide el diseño. Con ficha, sus piezas mandan sobre el título. */
+export function cantidadAPedir(compra: CompraDiseno, titulo: string, ficha?: FichaHerraje | null): Pedido {
   const b = busquedaDeCompra(compra.nombre)
   if (!b || !(compra.cantidad > 0)) return { cantidad: 0, paquete: 0 }
+  if (ficha && fichaSirve(compra.nombre, ficha)) {
+    if (b.caja && compra.cantidad <= 1) return { cantidad: 1, paquete: ficha.piezas }
+    return { cantidad: Math.min(MAX_POR_RENGLON, Math.max(1, Math.ceil(compra.cantidad / ficha.piezas))), paquete: ficha.piezas }
+  }
   let paquete = piezasPorPaquete(titulo, b.metros)
   if (b.pares) {
     // el diseño cuenta pares: «par» o «juego de 2» es uno; «juego de 4» son dos

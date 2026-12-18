@@ -124,7 +124,7 @@ export function ComprasEnTienda({ compras, locale }: { compras: CompraDiseno[]; 
                       <span className="sr-only"> (abre en otra pestaña)</span>
                     </Link>
                     <span className="block text-[11px] text-[#8A97AB]">
-                      Para: {x.cantidadDiseno} × {x.nombre} · {pesos(x.precio)} c/u
+                      Para: {x.cantidadDiseno} × {x.nombre} · {pesos(x.precio)} c/u{x.conFicha ? " · marcado por el taller" : ""}
                       {x.paquete > 1 ? ` · trae ${x.paquete}, pedimos ${x.cantidad}` : x.paquete === 0 && x.cantidad > 1 ? " · contado por pieza" : ""}
                     </span>
                   </span>
