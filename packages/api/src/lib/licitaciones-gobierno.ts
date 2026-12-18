@@ -240,6 +240,8 @@ export async function asegurarGobierno(knex: any) {
     // del_giro marca las que le sirven a un taller. Todo lo demás sólo ve del_giro.
     [T_LICITACION_GOB, "del_giro", (t) => t.boolean("del_giro").notNullable().defaultTo(true)],
     [T_INTERES_GOB, "recordado_aclaraciones", (t) => t.timestamp("recordado_aclaraciones", { useTz: true })],
+    // 17 dic 2026 (nivel 2, parte 2): documentos que el taller ya tiene listos
+    [T_INTERES_GOB, "documentos_listos", (t) => t.jsonb("documentos_listos")],
     [T_INTERES_GOB, "recordado_apertura", (t) => t.timestamp("recordado_apertura", { useTz: true })],
   ]
   for (const [tabla, col, fn] of columnas) {
@@ -722,6 +724,25 @@ export async function misInteresesGobierno(knex: any, sellerId: string): Promise
   await asegurarGobierno(knex)
   const filas = await knex(T_INTERES_GOB).where({ seller_id: sellerId }).select("licitacion_id")
   return new Set(filas.map((f: { licitacion_id: string }) => f.licitacion_id))
+}
+
+/** Documentos que cada taller ya marcó como listos, por licitación: { licitacion_id: [clave, ...] }. */
+export async function documentosListosGobierno(knex: any, sellerId: string): Promise<Record<string, string[]>> {
+  await asegurarGobierno(knex)
+  const filas = await knex(T_INTERES_GOB).where({ seller_id: sellerId }).select("licitacion_id", "documentos_listos")
+  const r: Record<string, string[]> = {}
+  for (const f of filas) r[f.licitacion_id] = Array.isArray(f.documentos_listos) ? f.documentos_listos : []
+  return r
+}
+
+/** Guarda la lista de documentos listos de una licitación a la que el taller ya se anotó. */
+export async function guardarDocumentosListos(knex: any, o: { licitacionId: string; sellerId: string; listos: string[] }) {
+  await asegurarGobierno(knex)
+  const n = await knex(T_INTERES_GOB)
+    .where({ licitacion_id: o.licitacionId, seller_id: o.sellerId })
+    .update({ documentos_listos: JSON.stringify(o.listos) })
+  if (!n) throw new Error("Primero anótate en esta licitación.")
+  return { ok: true as const }
 }
 
 /** Para el panel de HETNA: quién ya avisó que le interesa cuál licitación. */

@@ -44,6 +44,26 @@ export const DOCUMENTOS_TIPICOS: { doc: string; nota: string }[] = [
   { doc: "Experiencia: contratos o trabajos parecidos", nota: "Si las bases lo piden (fotos, facturas o contratos)." },
 ]
 
+/** Clave estable de un documento (para guardar cuáles ya tiene listos el taller). */
+export const claveDocumento = (doc: string) =>
+  doc
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 60)
+
+/** Guía paso a paso para participar (nivel 2, parte 2). Las fechas las pone el panel con los datos de cada licitación. */
+export const PASOS_GOBIERNO: { clave: string; titulo: string; detalle: string }[] = [
+  { clave: "bases", titulo: "Lee las bases", detalle: "Abre la ficha oficial y revisa qué piden comprar (partidas, cantidades, plazos de entrega) y qué requisitos hay. Si no puedes cumplir algo, mejor no participar." },
+  { clave: "aclaraciones", titulo: "Manda tus dudas a la junta de aclaraciones", detalle: "Es la única oportunidad de preguntar. Las dudas se mandan por ComprasMX antes de la junta." },
+  { clave: "documentos", titulo: "Junta tus documentos", detalle: "Marca en la lista los que ya tienes. Los fiscales (SAT, IMSS, INFONAVIT) tienen vigencia corta: sácalos cerca de la entrega." },
+  { clave: "precio", titulo: "Calcula tu precio", detalle: "Saca tus costos reales (material, horas de máquina, mano de obra, flete) y agrega tu utilidad. Con el Cotizador de HETNA lo haces en minutos." },
+  { clave: "envio", titulo: "Firma y envía tu propuesta", detalle: "Se envía en ComprasMX con tu e.firma antes de la hora límite. Hazlo con tiempo: el sistema no recibe propuestas después." },
+  { clave: "fallo", titulo: "Revisa el fallo", detalle: "La fecha del fallo viene en las bases. Si ganas, te piden garantías y el contrato; si no, pide el motivo y aprende para la siguiente." },
+]
+
 const fechaCorta = (d: any) =>
   d ? new Date(d).toLocaleString("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "sin fecha publicada"
 
