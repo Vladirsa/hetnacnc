@@ -63,7 +63,7 @@ import { TABLEROS_INICIO } from "@/lib/generador/tableros"
 import { herrajeDe } from "@/lib/generador/herrajes"
 import { BibliotecaHerrajes, useHerrajes } from "../BibliotecaHerrajes"
 import { mandarVariosAFabricar } from "@/lib/generador/aCotizador"
-import { hojasParaFabricar, textoHojas } from "@/lib/generador/hojasFabricar"
+import { avisosHojas, hojasParaFabricar, textoHojas } from "@/lib/generador/hojasFabricar"
 import { HOJA_MELAMINA_16, HOJA_TRIPLAY_15, LEYENDA_REFERENCIA } from "@/lib/cotizador/referencias-dueno"
 import type { AmbienteVista, ArrastreMueble } from "../Mueble3D"
 import type { DisenoInicial } from "../GeneradorTableros"
@@ -116,7 +116,8 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   // herrajes de las uniones: el del proyecto (confirmat si no se escogió) y los que piden los muebles
   const herrajesLista = useHerrajes()
   const herrajeProyecto = doc.herraje || herrajeDe("confirmat")
-  const herrajesDoc = useMemo(() => [...(doc.herrajes || []), ...herrajesLista.todos.filter((h) => !(doc.herrajes || []).some((x) => x.id === h.id))], [doc.herrajes, herrajesLista.todos])
+  // los de este navegador mandan (con sus medidas al día); los guardados en el proyecto, si este navegador no los tiene
+  const herrajesDoc = useMemo(() => [...herrajesLista.todos, ...(doc.herrajes || []).filter((h) => !herrajesLista.todos.some((x) => x.id === h.id))], [doc.herrajes, herrajesLista.todos])
   const [selId, setSelId] = useState<string | null>(null)
   // pieza elegida dentro del mueble elegido (por su nombre en el mueble): un clic elige la pieza, doble clic el mueble
   const [pzSel, setPzSel] = useState<string | null>(null)
@@ -497,16 +498,17 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   const mandarAMaquilar = () => {
     setAvisoMaquila("")
     if (!m.piezas.length || m.errores.length) return
-    const hp = hojasParaFabricar(m.piezas, { proyecto: nombre })
+    // con veta (encino, nogal…) las piezas no se giran contra la veta
+    const hp = hojasParaFabricar(m.piezas, { proyecto: nombre, conVeta: (mat) => materialDe(mat).veta })
     if (!hp.archivos.length) return setAvisoMaquila("No se pudieron acomodar las piezas en hojas.")
     const mats = [...new Set(m.piezas.map((p) => `${materialDe(p.material).nombre} ${Math.round(p.grosor * 10) / 10} mm`))].slice(0, 3).join(", ")
     const herr = m.compras.filter((c) => !/^Canto/.test(c.nombre)).slice(0, 6).map((c) => `${c.cantidad} ${c.nombre}`)
-    const nota = [`${nombre}: ${nMuebles} muebles, ${m.piezas.length} piezas.`, `Material: ${textoHojas(hp)}.`, herr.length ? `Herrajes: ${herr.join(", ")}.` : "", hp.noCaben.length ? `No caben en una hoja: ${hp.noCaben.slice(0, 5).join(", ")}.` : "", "Quiero que me lo corten."].filter(Boolean).join(" ")
+    const nota = [`${nombre}: ${nMuebles} ${nMuebles === 1 ? "mueble" : "muebles"}, ${m.piezas.length} piezas.`, `Material: ${textoHojas(hp)}.`, herr.length ? `Herrajes: ${herr.join(", ")}.` : "", avisosHojas(hp), "Quiero que me lo corten."].filter(Boolean).join(" ")
     const ok = mandarVariosAFabricar(
       hp.archivos,
       locale || "mx",
       { pieza: `${nombre} (${m.piezas.length} piezas)`, medidas: `${hp.hojas} ${hp.hojas === 1 ? "hoja" : "hojas"} con las piezas acomodadas`, material: mats, proceso: "Corte CNC", cantidad: `1 proyecto (${m.piezas.length} piezas)`, nota: nota.slice(0, 1400), ...(hp.estimado ? { estimado: hp.estimado } : {}) },
-      `${nombre.replace(/[^\w-]+/g, "-").slice(0, 40) || "proyecto"}-hojas.zip`,
+      `${nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w-]+/g, "-").slice(0, 40) || "proyecto"}-hojas.zip`,
     )
     if (!ok) setAvisoMaquila("No se pudo mandar desde este navegador. Ve a Piezas y descarga, baja los archivos y súbelos en la solicitud.")
   }
@@ -622,14 +624,14 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   const editarAbertura = (id: string, c: Partial<Abertura>) => cambiarCuarto({ aberturas: cuarto.aberturas.map((a) => (a.id === id ? { ...a, ...c } : a)) })
 
   // el paso 2 se rehace sólo si cambian los tableros o sus acabados (no por mover una ventana)
-  const claveDiseno = useMemo(() => JSON.stringify([escena.tableros, material, tirador, disenoFrente]), [escena, material, tirador, disenoFrente])
+  const claveDiseno = useMemo(() => JSON.stringify([escena.tableros, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc]), [escena, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc])
   const [clavePaso2, setClavePaso2] = useState("")
   const [inicialPaso2, setInicialPaso2] = useState<DisenoInicial | null>(null)
   useEffect(() => {
     if (paso !== 2 || clavePaso2 === claveDiseno) return
     setInicialPaso2({ nombre, tableros: escena.tableros, grosor: ESCENA_INICIO.grosor, union: "biblioteca", herraje: herrajeProyecto, herrajes: herrajesDoc, material, tirador, disenoFrente, varios: true })
     setClavePaso2(claveDiseno)
-  }, [paso, claveDiseno, clavePaso2, nombre, escena, material, tirador, disenoFrente])
+  }, [paso, claveDiseno, clavePaso2, nombre, escena, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc])
   const nMuebles = items.filter((x) => !sinCaja(x.modelo)).length
 
   // ---- barra de arriba ----
@@ -663,7 +665,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
         )}
         {avisoMaquila && <span className="max-w-[16rem] text-[11px] leading-tight text-[#FFCF9E]" role="status">{avisoMaquila}</span>}
         {paso === 1 && (
-          <button type="button" onClick={mandarAMaquilar} disabled={!nMuebles || m.errores.length > 0} className="whitespace-nowrap rounded-[10px] border border-[#19B374] px-3 py-2 text-[13px] font-bold text-[#5FE0A6] hover:bg-[#0F2A1E] disabled:opacity-40" title="Manda tu proyecto acomodado en hojas a los talleres de tu ciudad: te mandan su precio y eliges">
+          <button type="button" onClick={mandarAMaquilar} disabled={!nMuebles || m.errores.length > 0} className="whitespace-nowrap rounded-[10px] border border-[#19B374] px-3 py-2 text-[13px] font-bold text-[#5FE0A6] hover:bg-[#0F2A1E] disabled:opacity-40" title={m.errores.length ? "Corrige los avisos del proyecto para mandarlo" : "Manda tu proyecto acomodado en hojas a los talleres de tu ciudad: te mandan su precio y eliges"}>
             Mandar a maquilar
           </button>
         )}
@@ -703,7 +705,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
               <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#C9D2E0]">
                 <button type="button" onClick={() => setPaso(1)} className="rounded-[8px] bg-[#1C2431] px-3 py-1.5 font-semibold hover:bg-[#243045]">← Volver a diseñar</button>
                 <span>
-                  {nombre}: {nMuebles} muebles, {m.piezas.length} piezas. Aquí ves cada pieza, el acomodo en hojas y las descargas{paredes.length > 1 ? " (las paredes se ven una tras otra, como se fabrican)" : ""}. Si cambias el diseño, lo que ajustes aquí se rehace.
+                  {nombre}: {nMuebles} {nMuebles === 1 ? "mueble" : "muebles"}, {m.piezas.length} piezas. Aquí ves cada pieza, el acomodo en hojas y las descargas{paredes.length > 1 ? " (las paredes se ven una tras otra, como se fabrican)" : ""}. Si cambias el diseño, lo que ajustes aquí se rehace.
                 </span>
               </div>
             }
@@ -1100,6 +1102,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
                       aria-label="Herraje de este mueble"
                     >
                       <option value="">Como el proyecto ({herrajeProyecto.nombre})</option>
+                      {sel?.herraje && !herrajesDoc.some((h) => h.id === sel.herraje) && <option value={sel.herraje}>Herraje que ya no está (se usa el del proyecto)</option>}
                       {herrajesDoc.map((h) => (
                         <option key={h.id} value={h.id}>{h.nombre}{h.precio ? ` · $${h.precio}` : ""}</option>
                       ))}

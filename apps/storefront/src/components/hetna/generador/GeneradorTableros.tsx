@@ -24,7 +24,7 @@ import { CAPAS_INICIO, type PlantillasCapas, capaFinal } from "@/lib/generador/c
 import { dibujoDXF } from "@/lib/generador/vectores"
 import { hacerZip } from "@/lib/generador/zip"
 import { mandarArchivosAFabricar, mandarVariosAFabricar, MAX_ARCHIVOS_FABRICAR } from "@/lib/generador/aCotizador"
-import { hojasParaFabricar, textoHojas } from "@/lib/generador/hojasFabricar"
+import { avisosHojas, hojasParaFabricar, textoHojas } from "@/lib/generador/hojasFabricar"
 import { listaCorte } from "@/lib/generador/planosTaller"
 import { type DatosPresupuesto, abrirDocumento, htmlEtiquetas, htmlPlanos, htmlPresupuesto } from "@/lib/generador/planosTaller"
 import { GRUPOS_MODELO, MODELOS_COCINA, opcionesModelo } from "@/lib/generador/bibliotecaCocina"
@@ -575,8 +575,8 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
     const filas = listaCorte(m)
     const herr = m.compras.filter((c) => !/^Canto/.test(c.nombre)).slice(0, 6).map((c) => `${c.cantidad} ${c.nombre}`)
     // el proyecto acomodado en hojas: un DXF por hoja y el estimado de referencia
-    const hp = hojasParaFabricar(m.piezas, { proyecto: nombre, copias })
-    const nota = [`${nombre}: ${m.piezas.length} piezas, ${Math.round(m.medidas.ancho)} × ${Math.round(m.medidas.fondo)} × ${Math.round(m.medidas.alto)} mm.`, `Material: ${textoHojas(hp)}.`, m.cantoMetros ? `Canto: ${m.cantoMetros} m.` : "", herr.length ? `Herrajes: ${herr.join(", ")}.` : "", fabricar ? "Quiero que me lo corten." : "Quiero el precio del corte."].filter(Boolean).join(" ")
+    const hp = hojasParaFabricar(m.piezas, { proyecto: nombre, copias, largo: hoja.largo, ancho: hoja.ancho, separacion, margen: Math.max(0, numero(ah.margen) || 0), conVeta, vetaDe })
+    const nota = [`${nombre}: ${m.piezas.length} piezas, ${Math.round(m.medidas.ancho)} × ${Math.round(m.medidas.fondo)} × ${Math.round(m.medidas.alto)} mm.`, `Material: ${textoHojas(hp)}.`, m.cantoMetros ? `Canto: ${m.cantoMetros} m.` : "", herr.length ? `Herrajes: ${herr.join(", ")}.` : "", avisosHojas(hp), fabricar ? "Quiero que me lo corten." : "Quiero el precio del corte."].filter(Boolean).join(" ")
     // Precio de cliente: la solicitud de /cotizar con el mueble, su material
     // (melamina tal cual, como texto) y sus piezas; ya no la app del taller.
     const datos = { pieza: `${nombre} (${m.piezas.length} piezas)`, medidas: medidasTxt, material: materialTexto, proceso: "Corte CNC", cantidad: `${copias} ${copias === 1 ? "mueble" : "muebles"} (${m.piezas.length} piezas cada uno)`, nota: nota.slice(0, 1400), ...(hp.estimado ? { estimado: hp.estimado } : {}) }
@@ -590,6 +590,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
       ok = mandarArchivosAFabricar(piezasPaq, locale, datos)
     } else {
       // muchas piezas: un DXF por hoja (antes iba una tira de 28 m que la revisión marcaba como "enorme")
+      if (!hp.archivos.length) return setAvisoCotiz("No se pudieron acomodar las piezas en hojas: revisa la medida de la hoja.")
       ok = mandarVariosAFabricar(hp.archivos, locale, { ...datos, medidas: `${medidasTxt} · ${hp.hojas} ${hp.hojas === 1 ? "hoja" : "hojas"}`.slice(0, 120) }, `${nombreArchivo(nombre)}-hojas.zip`)
     }
     if (!ok) setAvisoCotiz("El proyecto es muy grande para mandarlo así. Descarga los archivos y súbelos en la solicitud.")

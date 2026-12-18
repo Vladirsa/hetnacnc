@@ -405,7 +405,7 @@ export default function Mueble3D({
     const empezarGrupo = (e: PointerEvent) => {
       const pr = props.current
       const am = pr.arrastreMueble
-      if (!am || !pr.resaltar?.length || pr.explotar > 0) return false
+      if (e.button !== 0 || !am || !pr.resaltar?.length || pr.explotar > 0) return false
       const g = golpe(e)
       if (!g || !pr.resaltar.includes(g.object.userData.indice as number)) return false
       const pt = g.point.clone().sub(st.current!.grupo.position)

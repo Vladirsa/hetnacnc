@@ -4,7 +4,7 @@ import { leerDXF } from "./vectores"
 import { armarEscena, ESCENA_INICIO, escenaInicio } from "./escenaMuebles"
 import { muebleCompleto } from "./componentes"
 import { TABLEROS_INICIO } from "./tableros"
-import { hojasParaFabricar, materialReferencia, textoHojas } from "./hojasFabricar"
+import { avisosHojas, hojasParaFabricar, materialReferencia, textoHojas } from "./hojasFabricar"
 import { estimadoDeParams } from "@/lib/cotizador/datos-3d"
 
 const cocina = () => {
@@ -30,14 +30,30 @@ describe("mandar a maquilar por hojas", () => {
   })
 
   test("material de referencia por nombre y grosor", () => {
-    expect(materialReferencia("Melamina nogal", 16).nombre).toBe("Melamina 16 mm")
-    expect(materialReferencia("HDF / fibracel", 3).nombre).toBe("MDF 3 mm")
-    expect(materialReferencia("Triplay de pino", 15).nombre).toBe("Triplay 15 mm")
+    expect(materialReferencia("Melamina nogal", 16)?.nombre).toBe("Melamina 16 mm")
+    expect(materialReferencia("HDF / fibracel", 3)?.nombre).toBe("MDF 3 mm")
+    expect(materialReferencia("Triplay de pino", 15)?.nombre).toBe("Triplay 15 mm")
   })
 
   test("estimado de la URL: sólo números válidos", () => {
     expect(estimadoDeParams({ est_min: "12000", est_max: "15000" })).toEqual({ estimado: { min: 12000, max: 15000 } })
     expect(estimadoDeParams({ est_min: "15000", est_max: "100" })).toEqual({})
     expect(estimadoDeParams({ est_min: "abc", est_max: "1" })).toEqual({})
+  })
+})
+
+describe("lo que no cabe y lo que no se estima", () => {
+  test("la madera maciza no entra al estimado y se dice", () => {
+    expect(materialReferencia("Madera de encino", 28)).toBeNull()
+    const hp = hojasParaFabricar(cocina().piezas, { proyecto: "c" })
+    expect(hp.sinEstimar.some((n) => /encino/i.test(n))).toBe(true)
+    expect(avisosHojas(hp)).toMatch(/Sin estimar/)
+  })
+  test("una pieza más grande que la hoja va en su propio archivo", () => {
+    const m = cocina()
+    const hp = hojasParaFabricar(m.piezas, { proyecto: "c", largo: 900, ancho: 600 })
+    expect(hp.noCaben.length).toBeGreaterThan(0)
+    for (const n of hp.noCaben) expect(hp.archivos.some((a) => a.nombre.includes("no-cabe"))).toBe(true)
+    expect(avisosHojas(hp)).toMatch(/No caben en una hoja/)
   })
 })

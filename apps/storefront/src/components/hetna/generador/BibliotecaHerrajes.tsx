@@ -4,9 +4,9 @@
 // (barrenos, borde, separación, sistema 32, capas, precio) o crear uno nuevo.
 // Los del cliente se guardan en su navegador.
 import { T } from "@/components/hetna/i18n/Idioma"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 
-import { type Agujero, type DefHerraje, HERRAJES_BASE } from "@/lib/generador/herrajes"
+import { type Agujero, type DefHerraje, HERRAJES_BASE, leerHerraje } from "@/lib/generador/herrajes"
 
 const CLAVE = "hetna-herrajes"
 
@@ -15,7 +15,7 @@ export function useHerrajes() {
   useEffect(() => {
     try {
       const x = JSON.parse(localStorage.getItem(CLAVE) || "[]")
-      if (Array.isArray(x)) setMios(x.filter((h) => h && typeof h.id === "string" && typeof h.nombre === "string"))
+      if (Array.isArray(x)) setMios(x.map(leerHerraje).filter((h): h is DefHerraje => !!h))
     } catch {
       // sin biblioteca guardada
     }
@@ -28,7 +28,8 @@ export function useHerrajes() {
       // navegador sin espacio: queda sólo en esta visita
     }
   }
-  const todos = [...mios, ...HERRAJES_BASE.filter((b) => !mios.some((m) => m.id === b.id))]
+  // la misma lista mientras no cambien (si no, el que la usa en un useMemo se recalcula en cada render)
+  const todos = useMemo(() => [...mios, ...HERRAJES_BASE.filter((b) => !mios.some((m) => m.id === b.id))], [mios])
   return {
     todos,
     esMio: (id: string) => mios.some((m) => m.id === id),

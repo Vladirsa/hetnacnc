@@ -15,6 +15,7 @@ import { AsistenteCotizar } from "@/components/hetna/cotizador/AsistenteCotizar"
 import { descripcionDiseno, disenoDeParams } from "@/lib/cotizador/rapido"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { BloquePublicidad } from "@/components/hetna/disenar/BloquePublicidad"
+import { Suspense } from "react"
 import { LateralCotizar } from "@/components/hetna/cotizar/LateralCotizar"
 import { TalleresCerca } from "@/components/hetna/taller/TalleresCerca"
 import { datos3d, estimadoDeParams } from "@/lib/cotizador/datos-3d"
@@ -171,7 +172,7 @@ export default async function CotizarPage({
             {/* lo de abajo acompaña al formulario (que es largo) mientras se baja: sin huecos vacíos */}
             <div className="grid content-start gap-4 lg:sticky lg:top-[96px]">
               <BloquePublicidad />
-              <LateralCotizar locale={locale} talleres={talleres.filter((x) => x.handle !== t?.handle)} />
+              <Suspense fallback={null}><LateralCotizar locale={locale} talleres={talleres.filter((x) => x.handle !== t?.handle)} /></Suspense>
             </div>
           </aside>
         </div>
