@@ -11,6 +11,7 @@ import {
   DERECHA_PLANTA,
   ESCENA_INICIO,
   esHueco,
+  sinCaja,
   NOMBRE_PARED,
   filaDe,
   largoPared,
@@ -357,7 +358,7 @@ export default function PlanoEscena({ modo, escena, items, cuarto, selId, paredF
 // líneas de puertas, cajones y repisas en el frente
 function Frente({ it, x0, x1, z0, z1 }: { it: ItemEscena; x0: number; x1: number; z0: number; z1: number }) {
   const m = modeloDe(it.modelo)
-  if (!m || esHueco(it.modelo)) return null
+  if (!m || sinCaja(it.modelo)) return null
   const op = opcionesModelo(m, it, ESCENA_INICIO.grosor)
   const f = it.frente || op.frente
   const Y = (z: number) => -z

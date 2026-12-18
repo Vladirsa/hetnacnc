@@ -31,6 +31,8 @@ export type OpcionesGabinete = {
   // esquinero: de qué lado queda el panel ciego (donde llega el otro tramo) y cuánto mide
   ciegoLado?: "izq" | "der"
   ciego?: number
+  // zoclo de la pared: muesca atrás y abajo en los costados (sólo si queda abajo del piso del mueble)
+  muescaZoclo?: { atras: number; abajo: number }
 }
 
 export const GABINETE_INICIO: Record<TipoGabinete, Omit<OpcionesGabinete, "grosor" | "gFrente">> = {
@@ -60,8 +62,10 @@ export function gabinete(o0: OpcionesGabinete): { tableros: TableroC[]; avisos: 
   const t: TableroC[] = []
   const xi0 = e, xi1 = A - e // caras de adentro de los costados
   // costados: del piso hasta arriba (el zoclo va entre ellos)
-  t.push({ nombre: "Costado izquierdo", plano: "lateral", rol: "estructura", x0: 0, x1: e, y0: 0, y1: F, z0: 0, z1: H })
-  t.push({ nombre: "Costado derecho", plano: "lateral", rol: "estructura", x0: A - e, x1: A, y0: 0, y1: F, z0: 0, z1: H })
+  const mz = o.muescaZoclo && o.tipo !== "alto" && o.muescaZoclo.abajo < o.zoclo && o.muescaZoclo.atras < 40 ? { muesca: o.muescaZoclo } : {}
+  if (o.muescaZoclo && !("muesca" in mz)) avisos.push("El zoclo de la pared no pasa con muesca en este mueble: sepáralo de la pared.")
+  t.push({ nombre: "Costado izquierdo", plano: "lateral", rol: "estructura", x0: 0, x1: e, y0: 0, y1: F, z0: 0, z1: H, ...mz })
+  t.push({ nombre: "Costado derecho", plano: "lateral", rol: "estructura", x0: A - e, x1: A, y0: 0, y1: F, z0: 0, z1: H, ...mz })
   // piso
   const zPiso = o.zoclo > 0 ? o.zoclo : 0
   t.push({ nombre: "Piso", plano: "horizontal", rol: "estructura", x0: xi0, x1: xi1, y0: 0, y1: F, z0: zPiso, z1: zPiso + e })
