@@ -3,6 +3,7 @@
 import { DISENOS_FRENTE, MATERIALES, TIRADORES, type DisenoFrente, type Tirador } from "@/lib/generador/componentes"
 import { ANCHO_MIN_RELLENO, CUARTO_INICIO, ESCENA_INICIO, escenaInicio, esRelleno, idNuevo, modeloDe, type Abertura, type Cuarto, type ItemEscena, type MedidaReal, type Pared, type ParedReal, type AjustePieza } from "@/lib/generador/escenaMuebles"
 import type { Frente } from "@/lib/generador/gabinete"
+import { type DefHerraje, leerHerraje } from "@/lib/generador/herrajes"
 
 export const FRENTES: { id: Frente; nombre: string }[] = [
   { id: "puertas", nombre: "2 puertas" },
@@ -28,7 +29,8 @@ function leerPiezas(v: unknown): Record<string, AjustePieza> | undefined {
   return Object.keys(r).length ? r : undefined
 }
 
-export type Doc = { items: ItemEscena[]; material: string; tirador: Tirador; disenoFrente: DisenoFrente; cubierta: boolean; alturaAltos: number; cuarto: Cuarto }
+// herraje: el de las uniones de todo el proyecto; herrajes: los del cliente que piden sus muebles (por id)
+export type Doc = { items: ItemEscena[]; material: string; tirador: Tirador; disenoFrente: DisenoFrente; cubierta: boolean; alturaAltos: number; cuarto: Cuarto; herraje?: DefHerraje; herrajes?: DefHerraje[] }
 export const DOC_INICIO = (): Doc => ({ items: escenaInicio(), material: "melamina-blanca", tirador: "jaladera", disenoFrente: "liso", cubierta: true, alturaAltos: ESCENA_INICIO.alturaAltos, cuarto: CUARTO_INICIO })
 export const GUARDADO = "hetna-programa-doc"
 const num = (v: unknown, min: number, max: number, def: number) => (typeof v === "number" && isFinite(v) ? Math.max(min, Math.min(max, Math.round(v))) : def)
@@ -82,6 +84,7 @@ export function leerDoc(g: unknown): Doc | null {
         separacion: it.separacion ? num(it.separacion, 0, 3000, 0) : undefined,
         material: matValido(it.material),
         piezas: leerPiezas(it.piezas),
+        herraje: typeof it.herraje === "string" && /^[\w-]{1,40}$/.test(it.herraje) ? it.herraje : undefined,
       }
     })
   const c = (d.cuarto || {}) as Partial<Cuarto>
@@ -111,6 +114,8 @@ export function leerDoc(g: unknown): Doc | null {
     cubierta: d.cubierta !== false,
     alturaAltos: num(d.alturaAltos, 900, 2200, ESCENA_INICIO.alturaAltos),
     cuarto,
+    ...(leerHerraje(d.herraje) ? { herraje: leerHerraje(d.herraje)! } : {}),
+    ...(Array.isArray(d.herrajes) ? { herrajes: d.herrajes.map(leerHerraje).filter((h): h is DefHerraje => !!h).slice(0, 12) } : {}),
   }
 }
 

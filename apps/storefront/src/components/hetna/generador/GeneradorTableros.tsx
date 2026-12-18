@@ -144,7 +144,7 @@ function tableroNuevo(ts: Tablero[], g: number): Tablero {
 
 // enfoque "imagen": mueble desde una foto o del catálogo; "cocina": biblioteca de gabinetes de cocina y cocina completa
 // Diseño que llega del estudio de muebles (/cam/muebles, modo Avanzado) para editarlo pieza por pieza
-export type DisenoInicial = { nombre: string; tableros: TableroC[]; grosor: number; union: TipoUnion; material: string; tirador: Tirador; disenoFrente: DisenoFrente; varios?: boolean }
+export type DisenoInicial = { nombre: string; tableros: TableroC[]; grosor: number; union: TipoUnion; material: string; tirador: Tirador; disenoFrente: DisenoFrente; varios?: boolean; herraje?: DefHerraje; herrajes?: DefHerraje[] }
 
 // sinBiblioteca: lo abre el Estudio de Muebles con su cocina ya armada; la biblioteca de
 // aquí la cambiaría por un solo gabinete, así que no se muestra (se diseña en el estudio).
@@ -172,7 +172,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
   const [esquinas, setEsquinas] = useState<{ tipo: "recta" | "redonda" | "chaflan"; medida: string }>({ tipo: "recta", medida: "10" })
   const [union, setUnion] = useState<TipoUnion>(inicial?.union || (enfoque === "cocina" ? "confirmat" : "espiga"))
   const herrajes = useHerrajes()
-  const [herraje, setHerraje] = useState<DefHerraje>(HERRAJES_BASE[0])
+  const [herraje, setHerraje] = useState<DefHerraje>(inicial?.herraje || HERRAJES_BASE[0])
   // al escoger Confirmat, Minifix o Taquete se usa ese herraje (con las medidas que el cliente le haya puesto)
   useEffect(() => {
     const id = HERRAJE_DE_UNION[union]
@@ -253,6 +253,8 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
   const opciones = {
     union,
     herraje,
+    // los que piden los muebles del Cuarto completo por su id
+    herrajes: [...(inicial?.herrajes || []), ...herrajes.todos],
     tirador,
     disenoFrente,
     material,

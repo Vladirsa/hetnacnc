@@ -60,6 +60,8 @@ import {
 } from "@/lib/generador/escenaMuebles"
 import type { Frente } from "@/lib/generador/gabinete"
 import { TABLEROS_INICIO } from "@/lib/generador/tableros"
+import { herrajeDe } from "@/lib/generador/herrajes"
+import { BibliotecaHerrajes, useHerrajes } from "../BibliotecaHerrajes"
 import { mandarVariosAFabricar } from "@/lib/generador/aCotizador"
 import { hojasParaFabricar, textoHojas } from "@/lib/generador/hojasFabricar"
 import { HOJA_MELAMINA_16, HOJA_TRIPLAY_15, LEYENDA_REFERENCIA } from "@/lib/cotizador/referencias-dueno"
@@ -111,6 +113,10 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   const [pasado, setPasado] = useState<Doc[]>([])
   const [futuro, setFuturo] = useState<Doc[]>([])
   const { items, material, tirador, disenoFrente, cubierta, alturaAltos, cuarto } = doc
+  // herrajes de las uniones: el del proyecto (confirmat si no se escogió) y los que piden los muebles
+  const herrajesLista = useHerrajes()
+  const herrajeProyecto = doc.herraje || herrajeDe("confirmat")
+  const herrajesDoc = useMemo(() => [...(doc.herrajes || []), ...herrajesLista.todos.filter((h) => !(doc.herrajes || []).some((x) => x.id === h.id))], [doc.herrajes, herrajesLista.todos])
   const [selId, setSelId] = useState<string | null>(null)
   // pieza elegida dentro del mueble elegido (por su nombre en el mueble): un clic elige la pieza, doble clic el mueble
   const [pzSel, setPzSel] = useState<string | null>(null)
@@ -204,8 +210,8 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   const paredes = escena.paredes
   const paredAgregar: Pared = paredes.includes(paredActiva) ? paredActiva : "A"
   const m = useMemo(
-    () => muebleCompleto(escena.tableros, { ...TABLEROS_INICIO, union: "confirmat", grosor: ESCENA_INICIO.grosor, varios: true, material, tirador, disenoFrente }),
-    [escena, material, tirador, disenoFrente],
+    () => muebleCompleto(escena.tableros, { ...TABLEROS_INICIO, union: "biblioteca", herraje: herrajeProyecto, herrajes: herrajesDoc, grosor: ESCENA_INICIO.grosor, varios: true, material, tirador, disenoFrente }),
+    [escena, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc],
   )
   const piezas3D = useMemo(() => m.piezas.map((p) => ({ ...p, color: materialDe(p.material).color, veta: materialDe(p.material).veta })), [m])
   // piezas (por su índice en el 3D) de cada mueble
@@ -621,7 +627,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   const [inicialPaso2, setInicialPaso2] = useState<DisenoInicial | null>(null)
   useEffect(() => {
     if (paso !== 2 || clavePaso2 === claveDiseno) return
-    setInicialPaso2({ nombre, tableros: escena.tableros, grosor: ESCENA_INICIO.grosor, union: "confirmat", material, tirador, disenoFrente, varios: true })
+    setInicialPaso2({ nombre, tableros: escena.tableros, grosor: ESCENA_INICIO.grosor, union: "biblioteca", herraje: herrajeProyecto, herrajes: herrajesDoc, material, tirador, disenoFrente, varios: true })
     setClavePaso2(claveDiseno)
   }, [paso, claveDiseno, clavePaso2, nombre, escena, material, tirador, disenoFrente])
   const nMuebles = items.filter((x) => !sinCaja(x.modelo)).length
@@ -1077,6 +1083,28 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
                   {selModelo.grupo === "Closet" && selModelo.base === "columna" && ["puerta", "puertas", "nada"].includes(efectivo!.frente) && (
                     <Contador etiqueta="Cajones por dentro" valor={efectivo!.cajonesInt} min={0} max={4} cambiar={(n) => editar({ cajonesInt: n })} />
                   )}
+                  <label className="block">
+                    <span className={SUBTITULO}>Herraje de este mueble</span>
+                    <select
+                      value={sel?.herraje || ""}
+                      onChange={(e) => {
+                        const id = e.target.value
+                        const h = herrajesDoc.find((x) => x.id === id)
+                        // los herrajes del cliente se guardan en el proyecto (para abrirlo en otro equipo)
+                        cambiarDoc((d) => ({
+                          items: d.items.map((it) => (it.id === sel?.id ? { ...it, herraje: id || undefined } : it)),
+                          ...(h && herrajesLista.esMio(h.id) ? { herrajes: [h, ...(d.herrajes || []).filter((x) => x.id !== h.id)].slice(0, 12) } : {}),
+                        }))
+                      }}
+                      className={CAMPO}
+                      aria-label="Herraje de este mueble"
+                    >
+                      <option value="">Como el proyecto ({herrajeProyecto.nombre})</option>
+                      {herrajesDoc.map((h) => (
+                        <option key={h.id} value={h.id}>{h.nombre}{h.precio ? ` · $${h.precio}` : ""}</option>
+                      ))}
+                    </select>
+                  </label>
                 </>
               )}
             </section>
@@ -1235,6 +1263,11 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
                   </Chip>
                 ))}
               </div>
+            </div>
+            <div>
+              <span className={SUBTITULO}>Herrajes y barrenos de las uniones</span>
+              <BibliotecaHerrajes valor={herrajeProyecto} lista={herrajesLista} cambiar={(h) => cambiarDoc(() => ({ herraje: h }))} />
+              <p className="mt-1 text-[11px] leading-snug text-[#8A97AB]">Los barrenos salen en el 3D y en el archivo; el herraje va en la lista de compra y en el precio. Cada mueble puede llevar otro.</p>
             </div>
             <label className="flex items-center gap-2 text-[13px] text-[#C9D2E0]">
               <input type="checkbox" checked={cubierta} onChange={(e) => cambiarDoc(() => ({ cubierta: e.target.checked }))} className="h-4 w-4 accent-[#FF6A1A]" />

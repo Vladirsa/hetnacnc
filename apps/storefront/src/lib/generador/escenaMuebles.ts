@@ -35,6 +35,7 @@ export type ItemEscena = {
   separacion?: number // espacio libre entre él y el anterior de su fila, del lado de donde se acomoda la pared (mm)
   material?: string // color/material de este mueble (si no, el del diseño)
   piezas?: Record<string, AjustePieza> // cambios a piezas sueltas, por su nombre dentro del mueble ("Costado izquierdo")
+  herraje?: string // id del herraje de las uniones de este mueble (sin dato: el del proyecto)
 }
 /** Lo que se le cambia a una pieza de un mueble: su material o quitarla. */
 export type AjustePieza = { material?: string; quitar?: boolean }
@@ -589,7 +590,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
         const aj = it.piezas?.[b0.nombre]
         if (aj?.quitar) continue
         const mat = aj?.material || b0.material || it.material
-        const b = mat ? { ...b0, material: mat } : b0
+        const b = { ...b0, ...(mat ? { material: mat } : {}), ...(it.herraje ? { herraje: it.herraje } : {}) }
         tableros.push({ ...b, nombre: `${pre} ${m.nombre}: ${b.nombre}`, x0: r1(b.x0 + x0), x1: r1(b.x1 + x0), y0: r1(b.y0 + dy), y1: r1(b.y1 + dy), z0: r1(b.z0 + dz), z1: r1(b.z1 + dz) })
       }
       lugar[it.id] = { pared: p, fila, s0: q.s0, s1: q.s0 + op.ancho, z0: dz, z1: dz + op.alto, ...huellaDe(op.fondo + sep, op.gFrente) }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { muebleCompleto } from "./componentes"
-import { CAMPANA, CAMPANA_EMPOTRADA, CUARTO_INICIO, ESCENA_INICIO, ESTUFA, PARRILLA, RELLENO, anchoUtil, nombreEnMueble, deslizar, cambiosDeslizar, estirar, armarEscena, itemNuevo, type Cuarto, type ItemEscena } from "./escenaMuebles"
+import { herrajeDe, leerHerraje } from "./herrajes"
+import { escenaInicio, CAMPANA, CAMPANA_EMPOTRADA, CUARTO_INICIO, ESCENA_INICIO, ESTUFA, PARRILLA, RELLENO, anchoUtil, nombreEnMueble, deslizar, cambiosDeslizar, estirar, armarEscena, itemNuevo, type Cuarto, type ItemEscena } from "./escenaMuebles"
 import { TABLEROS_INICIO } from "./tableros"
 import { leerDoc } from "@/components/hetna/generador/programa/docEstudio"
 
@@ -264,5 +265,32 @@ describe("mover y estirar por la pared", () => {
     expect(estirar(e, [a, b], "a", "fin", 900).cambios.a).toEqual({ ancho: 1200 })
     expect(estirar(e, [a, b], "b", "inicio", -100).cambios.b).toEqual({ ancho: 900, separacion: 200 })
     expect(estirar(e, [a, b], "b", "inicio", 900).cambios.b).toEqual({ ancho: 150, separacion: 950 })
+  })
+})
+
+describe("herrajes de las uniones en el cuarto", () => {
+  const armarCon = (items: ItemEscena[]) =>
+    muebleCompleto(armarEscena(items, { ...ESCENA_INICIO }).tableros, { ...TABLEROS_INICIO, union: "biblioteca", herraje: herrajeDe("confirmat"), grosor: 16, varios: true })
+  test("todo el proyecto con confirmat; un mueble con minifix lleva sus cajas y su compra", () => {
+    const base = escenaInicio()
+    const solo = armarCon(base)
+    expect(solo.compras.some((c) => /confirmat/i.test(c.nombre))).toBe(true)
+    expect(solo.compras.some((c) => /Minifix/.test(c.nombre))).toBe(false)
+    const items = base.map((it, i) => (i === 0 ? { ...it, herraje: "minifix-taquete" } : it))
+    const mix = armarCon(items)
+    expect(mix.compras.some((c) => /Minifix/.test(c.nombre))).toBe(true)
+    expect(mix.compras.some((c) => /confirmat/i.test(c.nombre))).toBe(true)
+    // la caja del minifix (Ø15) sólo en las piezas de ese mueble
+    const conCaja = mix.piezas.filter((p) => p.barrenos.some((b) => b.d === 15))
+    expect(conCaja.length).toBeGreaterThan(0)
+    const pre = items[0].id ? conCaja[0].nombre.split(" ")[0] : ""
+    expect(conCaja.every((p) => p.nombre.startsWith(pre + " "))).toBe(true)
+  })
+  test("un herraje guardado se limpia al leerlo", () => {
+    expect(leerHerraje({ id: "x<y>", nombre: "Mío", precio: -5, borde: 9999, caraP: { d: 900, prof: 12 } })).toEqual({
+      id: "xy", nombre: "Mío", compra: "Mío", precio: 0, borde: 500, separacion: 320, sistema32: false, minimo: 1, caraP: { d: 40, prof: 12 },
+    })
+    expect(leerHerraje({ id: "__proto__", nombre: "x" })).toBeNull()
+    expect(leerHerraje("nada")).toBeNull()
   })
 })
