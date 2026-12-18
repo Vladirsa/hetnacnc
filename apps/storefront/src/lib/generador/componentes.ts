@@ -215,6 +215,7 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
   let bisagras = 0, jaladeras = 0, golaMm = 0, pushes = 0
   const vidrios: string[] = []
   const correderas: number[] = []
+  let paresCorredera = 0
 
   const tubos: number[] = []
   extras.forEach((t, j) => {
@@ -414,6 +415,7 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
 
   // ---- patas: 4 (o 6) bajo la huella del mueble ----
   const patas = Math.max(0, o.patas || 0)
+  let patasPuestas = 0
   if (patas > 0 && piezas.length) {
     const xs = piezas.flatMap((p) => p.contorno.map(([u, v]) => aMueble(p, u, v, 0)))
     const est = piezas.filter((p) => p.rol === "estructura")
@@ -424,16 +426,20 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
     const dentro = 50
     const columnas = x1 - x0 > 1200 ? [x0 + dentro, (x0 + x1) / 2, x1 - dentro] : [x0 + dentro, x1 - dentro]
     for (const x of columnas) for (const y of [y0 + dentro, y1 - dentro]) accesorios.push({ tipo: "pata", x, y, z0: z0 - patas, z1: z0, d: 32 })
-    compras.push({ nombre: `Pata niveladora de ${patas} mm`, cantidad: columnas.length * 2, nota: "Se atornilla bajo el piso del mueble." })
+    patasPuestas = columnas.length * 2
+    compras.push({ nombre: `Pata niveladora de ${patas} mm`, cantidad: patasPuestas, nota: "Se atornilla bajo el piso del mueble; las pijas van en la lista (4 por pata)." })
   }
   if (tubos.length)
     compras.push({ nombre: "Tubo de closet de 1 in con 2 soportes", cantidad: tubos.length, nota: `Largos: ${[...new Set(tubos)].join(", ")} mm; se corta a la medida.` })
-  if (bisagras) compras.push({ nombre: "Bisagra de cazoleta 35 mm (sobrepuesta)", cantidad: bisagras, nota: "Con su base y tornillos." })
+  if (bisagras) compras.push({ nombre: "Bisagra de cazoleta 35 mm (sobrepuesta)", cantidad: bisagras, nota: "Con su base; las pijas van en la lista (4 por bisagra)." })
   if (golaMm) compras.push({ nombre: "Perfil Gola de aluminio (de sobreponer)", cantidad: Math.ceil((golaMm / 1000) * 1.1), nota: "Metros, con 10 % extra; se corta a la medida de cada frente." })
   if (pushes) compras.push({ nombre: "Pulsador push para puerta", cantidad: pushes, nota: "Uno por puerta; en cajones usa corredera push." })
   if (vidrios.length) compras.push({ nombre: "Vidrio de 4 mm", cantidad: vidrios.length, nota: `Medidas: ${[...new Set(vidrios)].join(", ")} mm; se fija con silicón o junquillo.` })
   if ((o.disenoFrente || "liso") !== "liso" && piezas.some((p) => (p.rol === "puerta" || p.rol === "frente") && /^melamina/.test(p.material))) avisos.push("Los rebajes del frente dejan ver el aglomerado en la melamina: para shaker, estriado o vidrio usa MDF y píntalo.")
-  if (jaladeras) compras.push({ nombre: "Jaladera", cantidad: jaladeras, nota: `Con tornillo de 5 mm${extras.some((t) => t.jaladera) ? `, centros a ${[...new Set(extras.filter((t) => t.jaladera).map((t) => t.jaladera))].join(" / ")} mm` : ""}.` })
+  const grosorFrente = Math.round(Math.max(0, ...piezas.filter((p) => p.rol === "puerta" || p.rol === "frente").map((p) => p.grosor)) || 16)
+  // M4 de largo comercial que pase el frente y entre ~8 mm en la jaladera
+  const tornilloJaladera = [22, 25, 30, 35, 40].find((l) => l >= grosorFrente + 8) ?? 45
+  if (jaladeras) compras.push({ nombre: "Jaladera", cantidad: jaladeras, nota: `Con 2 tornillos M4 × ${tornilloJaladera} mm (pasan el frente de ${grosorFrente} mm; casi siempre vienen con ella)${extras.some((t) => t.jaladera) ? `, centros a ${[...new Set(extras.filter((t) => t.jaladera).map((t) => t.jaladera))].join(" / ")} mm` : ""}.` })
   // correderas: un par por cajón (cada caja tiene dos lados)
   if (correderas.length) {
     const porLargo = new Map<number, number>()
@@ -441,11 +447,18 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
       const std = [250, 300, 350, 400, 450, 500, 550].reduce((b, s) => (s <= l + 5 ? s : b), 250)
       porLargo.set(std, (porLargo.get(std) || 0) + 1)
     }
-    for (const [l, n] of porLargo) compras.push({ nombre: `Corredera telescópica de ${l} mm (par)`, cantidad: Math.max(1, Math.round(n / 2)), nota: "Holgura de 12.7 mm por lado." })
+    for (const [l, n] of porLargo) {
+      const pares = Math.max(1, Math.round(n / 2))
+      paresCorredera += pares
+      compras.push({ nombre: `Corredera telescópica de ${l} mm (par)`, cantidad: pares, nota: "Holgura de 12.7 mm por lado; las pijas van en la lista (12 por par)." })
+    }
   }
-  if (extras.some((t) => t.rol === "fondo" && !t.enRanura)) compras.push({ nombre: "Clavo o grapa para fondo", cantidad: 1, nota: "Una caja; también se puede atornillar." })
-  if (extras.some((t) => t.rol === "cubierta")) compras.push({ nombre: "Escuadra de fijación para cubierta", cantidad: 4 + 2 * Math.max(0, Math.floor((m.medidas.ancho - 600) / 600)), nota: "Se atornilla por abajo." })
+  if (extras.some((t) => t.rol === "fondo" && !t.enRanura)) compras.push({ nombre: "Clavo o grapa para fondo", cantidad: 1, nota: "Una caja: clavo de 1 in (25 mm) o grapa de 1/2 in, cada 15 cm. También se puede atornillar con pija de 3.5 × 16 mm." })
+  const escuadras = extras.some((t) => t.rol === "cubierta") ? 4 + 2 * Math.max(0, Math.floor((m.medidas.ancho - 600) / 600)) : 0
+  if (escuadras) compras.push({ nombre: "Escuadra de fijación para cubierta", cantidad: escuadras, nota: "Se atornilla por abajo; las pijas van en la lista (4 por escuadra)." })
   if (extras.some((t) => t.rol === "cajon")) compras.push({ nombre: "Tornillo para madera 4 × 40", cantidad: 1, nota: "Una caja: armado de los cajones y frentes." })
+  const pija = pijaHerrajes(piezas.filter((p) => p.material !== "hdf").map((p) => p.grosor), { bisagras, paresCorredera, escuadras, patas: patas > 0 ? patasPuestas : 0, soportesTubo: tubos.length * 2 })
+  if (pija) compras.push(pija)
 
   // canto: orillas del frente de la estructura y todo el contorno de puertas y frentes (en materiales que se cantean)
   let canto = 0
@@ -616,4 +629,30 @@ export function agregarComponente(ts: TableroC[], tipo: TipoComponente, punto: P
     nuevos.push({ nombre: nombreLibre(ts, "Cubierta"), plano: "horizontal", rol: "cubierta", material: PREDETERMINADO.cubierta.material, x0: cx[0] - 15, x1: cx[1] + 15, y0: cy[0] - 25, y1: cy[1], z0: cz[1], z1: cz[1] + g })
   }
   return { tableros: [...ts, ...nuevos], indice: ts.length }
+}
+
+/** Pijas para fijar los herrajes (bisagras, correderas, escuadras, patas, soportes de tubo).
+ *  El largo es el comercial que no traspasa el tablero más delgado donde se atornilla
+ *  (deja 3 mm): con 15–17 mm, 3.5 × 13 (#6 × 1/2 in); con 18 mm o más, 3.5 × 16 (#6 × 5/8 in).
+ *  Se pide 10 % extra porque se pierden o se barren. null si no hay herrajes que atornillar. */
+export function pijaHerrajes(grosores: number[], n: { bisagras: number; paresCorredera: number; escuadras: number; patas: number; soportesTubo: number }): { nombre: string; cantidad: number; nota: string } | null {
+  const partes = [
+    [n.bisagras * 4, `${n.bisagras} ${n.bisagras === 1 ? "bisagra" : "bisagras"} × 4`],
+    [n.paresCorredera * 12, `${n.paresCorredera} ${n.paresCorredera === 1 ? "par de correderas" : "pares de correderas"} × 12`],
+    [n.escuadras * 4, `${n.escuadras} ${n.escuadras === 1 ? "escuadra" : "escuadras"} × 4`],
+    [n.patas * 4, `${n.patas} ${n.patas === 1 ? "pata" : "patas"} × 4`],
+    [n.soportesTubo * 3, `${n.soportesTubo} ${n.soportesTubo === 1 ? "soporte de tubo" : "soportes de tubo"} × 3`],
+  ] as const
+  const usadas = partes.filter(([c]) => c > 0)
+  const total = usadas.reduce((a, [c]) => a + c, 0)
+  if (!total) return null
+  const validos = grosores.filter((g) => g > 0)
+  const delgado = validos.length ? Math.min(...validos) : 16
+  const larga = delgado >= 18
+  const medida = larga ? "3.5 × 16 mm (#6 × 5/8 in)" : "3.5 × 13 mm (#6 × 1/2 in)"
+  return {
+    nombre: `Pija para madera ${medida}, cabeza plana`,
+    cantidad: Math.ceil(total * 1.1),
+    nota: `Para fijar los herrajes: ${usadas.map(([, t]) => t).join(", ")}, más 10 % extra. Mide ${larga ? 16 : 13} mm para no traspasar el tablero de ${Math.round(delgado * 10) / 10} mm.`,
+  }
 }
