@@ -11,7 +11,9 @@ import type { HttpTypes } from "@medusajs/types"
 import { listOffers } from "@/lib/data/offers"
 import { searchProducts } from "@/lib/data/products"
 import { getOfferAmount, getOfferStock, rankOffers, type StoreOffer } from "@/lib/helpers/buybox"
-import { agruparCompras, busquedaDeCompra, cantidadAPedir, coincide, puntaje, type CompraDiseno } from "@/lib/generador/comprasTienda"
+import { agruparCompras, busquedaDeCompra, cantidadAPedir, coincide, fichaSirve, puntaje, type CompraDiseno, type FichaHerraje } from "@/lib/generador/comprasTienda"
+
+const MEDUSA_BACKEND_URL = process.env.MEDUSA_BACKEND_URL || "http://localhost:9000"
 
 export type CompraEnTienda = {
   nombre: string
@@ -26,6 +28,8 @@ export type CompraEnTienda = {
   titulo: string
   handle: string
   foto: string | null
+  /** el taller marcó este producto con su ficha de herraje (C1) */
+  conFicha: boolean
 }
 
 export type RenglonTienda = { nombre: string; cantidadDiseno: number; producto: CompraEnTienda | null }
@@ -57,9 +61,45 @@ const ofertasDe = (memo: Memo, productId: string, countryCode: string) => {
   return memo.ofertas.get(productId)!
 }
 
-async function mejorProducto(memo: Memo, compra: CompraDiseno, countryCode: string): Promise<CompraEnTienda | null> {
-  const b = busquedaDeCompra(compra.nombre)
-  if (!b) return null
+type Opcion = { o: StoreOffer; titulo: string; handle: string; foto: string | null; ficha: FichaHerraje | null }
+
+// Fase C1: las ofertas que su taller marcó con ficha de herraje (GET /store/herrajes-diseno)
+type FichaPublica = FichaHerraje & { offer_id: string; product_id: string }
+async function fichasPublicas(): Promise<FichaPublica[]> {
+  try {
+    const r = await fetch(`${MEDUSA_BACKEND_URL}/store/herrajes-diseno`, {
+      headers: { "x-publishable-api-key": process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY as string },
+      next: { revalidate: 120 },
+    })
+    if (!r.ok) return []
+    const j = (await r.json()) as { fichas?: FichaPublica[] }
+    return Array.isArray(j.fichas) ? j.fichas : []
+  } catch {
+    return []
+  }
+}
+
+/** Las ofertas con ficha que sirven para el renglón y se pueden comprar. */
+async function porFicha(memo: Memo, fichas: FichaPublica[], compra: CompraDiseno, countryCode: string): Promise<Opcion[]> {
+  const sirven = fichas.filter((f) => fichaSirve(compra.nombre, f)).slice(0, 12)
+  const porProducto = new Map<string, FichaPublica[]>()
+  for (const f of sirven) porProducto.set(f.product_id, [...(porProducto.get(f.product_id) || []), f])
+  const listas = await Promise.all(
+    [...porProducto.entries()].map(async ([productId, fs]) =>
+      (await ofertasDe(memo, productId, countryCode)).flatMap((o) => {
+        const ficha = fs.find((f) => f.offer_id === o.id)
+        const p = (o as { product?: { title?: string; handle?: string; thumbnail?: string | null; metadata?: Record<string, unknown> | null } }).product
+        if (!ficha || !p?.handle || p.metadata?.personalizable) return []
+        return [{ o, titulo: p.title || "", handle: p.handle, foto: p.thumbnail || null, ficha }]
+      })
+    )
+  )
+  return listas.flat()
+}
+
+/** Las ofertas cuyo título (con el de su variante) trae las palabras clave. */
+async function porTitulo(memo: Memo, compra: CompraDiseno, countryCode: string): Promise<Opcion[]> {
+  const b = busquedaDeCompra(compra.nombre)!
   const listas = await Promise.all(b.q.map((q) => buscar(memo, q, countryCode)))
   const vistos = new Set<string>()
   const productos = listas.flat().filter((p) => !vistos.has(p.id) && !!vistos.add(p.id))
@@ -74,16 +114,24 @@ async function mejorProducto(memo: Memo, compra: CompraDiseno, countryCode: stri
         .map((o) => {
           const variante = (p.variants || []).find((v) => v.id === o.variant_id)
           const titulo = [p.title, variante?.title && variante.title !== "Default variant" ? variante.title : ""].filter(Boolean).join(" · ")
-          return { p, o, titulo }
+          return { o, titulo, handle: p.handle || "", foto: p.thumbnail || null, ficha: null }
         })
         .filter((x) => coincide(x.titulo, b.claves, b.excluye))
     )
   )
+  return opciones.flat()
+}
+
+async function mejorProducto(memo: Memo, fichas: FichaPublica[], compra: CompraDiseno, countryCode: string): Promise<CompraEnTienda | null> {
+  const b = busquedaDeCompra(compra.nombre)
+  if (!b) return null
+  // Lo que el taller marcó con su ficha va primero; si no hay, se adivina por el título
+  let opciones = await porFicha(memo, fichas, compra, countryCode)
+  if (!opciones.length) opciones = await porTitulo(memo, compra, countryCode)
   const elegibles = opciones
-    .flat()
     .map((x) => {
-      const pedido = cantidadAPedir(compra, x.titulo)
-      return { ...x, ...pedido, puntos: puntaje(x.titulo, b.prefiere), costo: pedido.cantidad * (getOfferAmount(x.o) as number) }
+      const pedido = cantidadAPedir(compra, x.titulo, x.ficha)
+      return { ...x, ...pedido, puntos: x.ficha ? 0 : puntaje(x.titulo, b.prefiere), costo: pedido.cantidad * (getOfferAmount(x.o) as number) }
     })
     .filter((x) => x.cantidad > 0)
   if (!elegibles.length) return null
@@ -97,8 +145,9 @@ async function mejorProducto(memo: Memo, compra: CompraDiseno, countryCode: stri
     ofertaId: g.o.id,
     precio: getOfferAmount(g.o) as number,
     titulo: g.titulo,
-    handle: g.p.handle || "",
-    foto: g.p.thumbnail || null,
+    handle: g.handle,
+    foto: g.foto,
+    conFicha: !!g.ficha,
   }
 }
 
@@ -107,7 +156,8 @@ export async function buscarComprasEnTienda(compras: CompraDiseno[], countryCode
   const lista = agruparCompras(Array.isArray(compras) ? compras : [])
   const pais = typeof countryCode === "string" && /^[a-z]{2}$/i.test(countryCode) ? countryCode.toLowerCase() : "mx"
   const memo: Memo = { busquedas: new Map(), ofertas: new Map() }
+  const fichas = lista.length ? await fichasPublicas() : []
   return Promise.all(
-    lista.map(async (c) => ({ nombre: c.nombre, cantidadDiseno: c.cantidad, producto: await mejorProducto(memo, c, pais).catch(() => null) }))
+    lista.map(async (c) => ({ nombre: c.nombre, cantidadDiseno: c.cantidad, producto: await mejorProducto(memo, fichas, c, pais).catch(() => null) }))
   )
 }
