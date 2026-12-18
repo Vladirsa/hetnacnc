@@ -12,6 +12,7 @@ import dynamic from "next/dynamic"
 import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import Link from "next/link"
 import { useParams } from "next/navigation"
+import { ComprasEnTienda } from "./ComprasEnTienda"
 
 import { CampoNum, Opciones, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
 import { Estudio2D } from "@/components/hetna/estudio/Estudio2D"
@@ -1405,6 +1406,9 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
               </li>
             ))}
           </ul>
+        )}
+        {m.compras.length > 0 && !m.errores.length && (
+          <ComprasEnTienda compras={m.compras.map((c) => ({ nombre: c.nombre, cantidad: c.cantidad * costo.veces }))} locale={locale} />
         )}
       </Seccion>
 
