@@ -8,6 +8,7 @@
 import { T } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
 import { useEffect, useMemo, useRef, useState } from "react"
+import { ProbarEjemplo } from "@/components/hetna/estudio/ProbarEjemplo"
 import { useParams } from "next/navigation"
 
 import { MandarDisenoCorreo } from "@/components/hetna/estudio/MandarDisenoCorreo"
@@ -245,6 +246,7 @@ export function GeneradorMoldes() {
             <span className="text-[12.5px] text-[#6B6A63]"><T>STL, OBJ o STEP · hasta 60 MB</T></span>
             <input type="file" accept=".stl,.obj,.step,.stp" className="hidden" onChange={(e) => abrir(e.target.files?.[0])} />
           </label>
+          {!malla && <ProbarEjemplo slug="moldes-3d" abrir={abrir} />}
           {cargando && <p className="m-0 text-[13px] text-[#C2560A]"><T>{cargando}</T></p>}
           {error && <p className="m-0 rounded-[10px] bg-[#FDECEC] px-3 py-2 text-[13px] text-[#8A1C1C]"><T>{error}</T></p>}
 

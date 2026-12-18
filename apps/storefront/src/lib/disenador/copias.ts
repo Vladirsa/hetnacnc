@@ -91,3 +91,56 @@ export function inclinar(f: Forma, grados: number, eje: "x" | "y", c: P): Forma 
   const t = Math.tan((Math.max(-80, Math.min(80, grados)) * Math.PI) / 180)
   return transformar(f, ([x, y]) => (eje === "x" ? [x + t * (y - c[1]), y] : [x, y + t * (x - c[0])]))
 }
+
+/** Rectángulo inclinado por 3 puntos: a→b es un lado y q da el ancho (de qué lado y cuánto). */
+export function rectanguloPor3(a: P, b: P, q: P, capa?: string): Forma | null {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1])
+  if (L < 1e-9) return null
+  const nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L
+  const w = (q[0] - a[0]) * nx + (q[1] - a[1]) * ny
+  if (Math.abs(w) < 1e-9) return null
+  return linea([a, b, [b[0] + nx * w, b[1] + ny * w], [a[0] + nx * w, a[1] + ny * w]], true, capa)
+}
+
+/** Punto a la distancia s del inicio; pasado el final sigue en línea recta (también antes del inicio). */
+function puntoYNormal(pts: P[], cerrada: boolean, s: number): { p: P; n: P } {
+  const total = cerrada ? pts.length : pts.length - 1
+  let resto = s
+  let ultimo = { a: pts[0], b: pts[1] }
+  for (let i = 0; i < total; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length]
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1])
+    if (L < 1e-12) continue
+    ultimo = { a, b }
+    if (resto < 0 && i === 0) return normalEn(a, b, resto / L)
+    if (resto <= L) return normalEn(a, b, resto / L)
+    resto -= L
+  }
+  const L = Math.hypot(ultimo.b[0] - ultimo.a[0], ultimo.b[1] - ultimo.a[1]) || 1
+  return normalEn(ultimo.a, ultimo.b, 1 + resto / L)
+}
+function normalEn(a: P, b: P, u: number): { p: P; n: P } {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+  return { p: [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], n: [-(b[1] - a[1]) / L, (b[0] - a[0]) / L] }
+}
+
+/**
+ * Pone formas (un texto, por ejemplo) sobre una curva: lo ancho del dibujo corre a lo largo de la curva y lo alto sale
+ * hacia un lado de ella. Deforma cada punto, así que las letras con huecos se mantienen enteras.
+ */
+export function ajustarACurva(formas: Forma[], curva: Forma, alLado = true): Forma[] {
+  const caja = cajaDe(formas)
+  const pts = aplanar(curva)
+  if (!caja || pts.length < 2) return []
+  const signo = alLado ? 1 : -1
+  return formas.map((f) =>
+    copiaForma(
+      transformar(f, ([x, y]) => {
+        const { p, n } = puntoYNormal(pts, curva.cerrada, x - caja.x0)
+        const h = (y - caja.y0) * signo
+        return [p[0] + n[0] * h, p[1] + n[1] * h]
+      }),
+      true
+    )
+  )
+}

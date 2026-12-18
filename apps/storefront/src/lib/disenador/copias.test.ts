@@ -59,3 +59,32 @@ test("inclinar sesga sin cambiar el alto y conserva el área", () => {
   cerca(Math.abs(areaPts(aplanar(i))), 200, 1e-6)
   void circulo
 })
+
+import { ajustarACurva, rectanguloPor3 } from "./copias"
+
+test("rectángulo por 3 puntos: lado, ancho y de qué lado", () => {
+  const r = rectanguloPor3([0, 0], [10, 0], [3, 4])!
+  const c = cajaDe([r])!
+  cerca(c.x1 - c.x0, 10)
+  cerca(c.y1 - c.y0, 4)
+  cerca(Math.abs(areaPts(aplanar(r))), 40)
+  const r2 = rectanguloPor3([0, 0], [10, 10], [0, 10])!
+  cerca(Math.abs(areaPts(aplanar(r2))), 10 * Math.SQRT2 * (10 / Math.SQRT2))
+  assert.equal(rectanguloPor3([1, 1], [1, 1], [5, 5]), null)
+})
+
+test("ajustar a curva: sobre una recta se queda igual, sobre una curva en L dobla", () => {
+  const barra = rectangulo(0, 0, 20, 2)
+  const [recta] = ajustarACurva([barra], linea([[0, 0], [100, 0]]))
+  const c = cajaDe([recta])!
+  cerca(c.x1 - c.x0, 20, 1e-6)
+  cerca(c.y1 - c.y0, 2, 1e-6)
+  // en una curva que sube en vertical la barra queda parada
+  const [vertical] = ajustarACurva([barra], linea([[0, 0], [0, 100]]))
+  const v = cajaDe([vertical])!
+  cerca(v.y1 - v.y0, 20, 1e-6)
+  cerca(v.x1 - v.x0, 2, 1e-6)
+  // más larga que la curva: sigue en línea recta
+  const [larga] = ajustarACurva([rectangulo(0, 0, 200, 2)], linea([[0, 0], [100, 0]]))
+  cerca(cajaDe([larga])!.x1, 200, 1e-6)
+})

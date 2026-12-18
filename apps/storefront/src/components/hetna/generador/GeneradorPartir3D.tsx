@@ -10,6 +10,7 @@ import { useParams } from "next/navigation"
 
 import { leerOBJ, leerSTL, mallaSTL, medidasMalla, type Malla } from "@/lib/generador/vectores"
 import { EjemplosPartir } from "./EjemplosPartir"
+import { ProbarEjemplo } from "@/components/hetna/estudio/ProbarEjemplo"
 import { mandarArchivosAFabricar, mandarPaqueteACotizador } from "@/lib/generador/aCotizador"
 import { camaGuardada, ponerCamaPropia } from "@/lib/hetna/cama-elegida"
 import { OPCIONES_BASE, cabe, cortesParaCama, partir, type Corte, type Eje, type Resultado, type TipoConector } from "@/lib/generador/partir3d"
@@ -314,6 +315,7 @@ export function GeneradorPartir3D() {
             <span className="text-[12px] text-[#6B6A63]"><T>STL, OBJ o STEP · hasta 60 MB</T></span>
             <input type="file" accept=".stl,.obj,.step,.stp" className="hidden" onChange={(e) => abrir(e.target.files?.[0])} />
           </label>
+          {!malla && <ProbarEjemplo slug="partir-3d" abrir={abrir} />}
           {cargando && <p className="m-0 text-[13px] text-[#6B6A63]">{cargando}</p>}
           {error && <p className="m-0 text-[13.5px] text-[#8A1C1C]">{error}</p>}
 

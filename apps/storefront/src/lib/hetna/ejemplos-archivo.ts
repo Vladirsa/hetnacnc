@@ -11,6 +11,8 @@ export type EjemploArchivo = {
   // ruta en /public
   archivo: string
   tipo: string
+  // Si viene, el archivo se arma en el navegador (piezas 3D de ejemplo) y `archivo` se ignora
+  generar?: () => Promise<File>
 }
 
 export const EJEMPLOS_ARCHIVO: Record<string, EjemploArchivo[]> = {
@@ -24,6 +26,13 @@ export const EJEMPLOS_ARCHIVO: Record<string, EjemploArchivo[]> = {
     { id: "impresora", nombre: "Foto de máquina", archivo: "/img/relieve-ia/impresora-foto.webp", tipo: "image/webp" },
   ],
   "organizador-herramientas": [{ id: "herramientas", nombre: "Foto de herramientas", archivo: "/ejemplos/herramientas-hoja.jpg", tipo: "image/jpeg" }],
+  // 3D Studio (17 dic 2026): piezas reales para probar sin tener un STL
+  "moldes-3d": [
+    { id: "figura", nombre: "Figura (peón)", archivo: "", tipo: "model/stl", generar: async () => { const m = await import("@/lib/generador/piezas-ejemplo"); return m.archivoSTL("peon.stl", m.peonDeEjemplo()) } },
+  ],
+  "partir-3d": [
+    { id: "jarron", nombre: "Jarrón de 36 cm", archivo: "", tipo: "model/stl", generar: async () => { const m = await import("@/lib/generador/piezas-ejemplo"); return m.archivoSTL("jarron-36cm.stl", m.jarronDeEjemplo()) } },
+  ],
   convertidor: [
     { id: "svg", nombre: "SVG de letrero", archivo: "/ejemplos/placa-letrero.svg", tipo: "image/svg+xml" },
     { id: "dxf", nombre: "DXF de escuadra", archivo: "/ejemplos/escuadra.dxf", tipo: "application/dxf" },
@@ -32,6 +41,7 @@ export const EJEMPLOS_ARCHIVO: Record<string, EjemploArchivo[]> = {
 }
 
 export async function archivoDeEjemplo(e: EjemploArchivo): Promise<File> {
+  if (e.generar) return e.generar()
   const r = await fetch(e.archivo)
   if (!r.ok) throw new Error("No se pudo bajar el ejemplo")
   const nombre = e.archivo.split("/").pop() || e.id
