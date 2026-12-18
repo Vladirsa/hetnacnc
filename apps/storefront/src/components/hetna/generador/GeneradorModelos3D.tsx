@@ -33,7 +33,8 @@ function descargar(nombre: string, datos: ArrayBuffer) {
 }
 
 // `inicial`: la página de un modelo (/disenar/modelos-3d/<id>) abre ya en ese modelo
-export function GeneradorModelos3D({ inicial }: { inicial?: string } = {}) {
+// `titulo` y `descripcion`: la pestaña Navidad del 3D Studio usa el mismo catálogo con su propio encabezado
+export function GeneradorModelos3D({ inicial, titulo, descripcion }: { inicial?: string; titulo?: string; descripcion?: string } = {}) {
   const t = useT()
   const { locale } = useParams<{ locale: string }>()
   const [modelo, setModelo] = useState<Modelo3D>(() => (inicial && modeloPorId(inicial)) || MODELOS[0])
@@ -177,9 +178,9 @@ export function GeneradorModelos3D({ inicial }: { inicial?: string } = {}) {
     <main className="flex-1 bg-[#FFFFFF]">
       <div className="mx-auto max-w-[1280px] px-4 py-6 lg:px-8">
         <p className="m-0 text-[12px] font-bold uppercase tracking-[.18em] text-[#0EA5E9]"><T>Impresión 3D · paramétrico</T></p>
-        <h1 className="font-display m-0 mt-1 text-[26px] font-bold text-[#1B1B18] lg:text-[34px]"><T>{inicial ? `${modelo.nombre}: modelo 3D a tu medida` : "Modelos 3D a tu medida"}</T></h1>
+        <h1 className="font-display m-0 mt-1 text-[26px] font-bold text-[#1B1B18] lg:text-[34px]"><T>{titulo ?? (inicial ? `${modelo.nombre}: modelo 3D a tu medida` : "Modelos 3D a tu medida")}</T></h1>
         <p className="m-0 mt-1 max-w-3xl text-[15px] text-[#4A4943]">
-          <T>Elige un modelo, ajusta sus medidas y descarga el STL listo para imprimir, sin saber CAD. O pide que un taller de HETNA te lo imprima.</T>
+          <T>{descripcion ?? "Elige un modelo, ajusta sus medidas y descarga el STL listo para imprimir, sin saber CAD. O pide que un taller de HETNA te lo imprima."}</T>
         </p>
 
         {/* Modelos: buscador + categorías (28 nov 2026, Vlado: la lista de botones llenaba el celular).
