@@ -55,10 +55,10 @@ export function AvisoCookies() {
       role="dialog"
       aria-live="polite"
       aria-label="Aviso de cookies"
-      className={`fixed inset-x-0 z-[60] px-3 md:top-auto md:bottom-4 ${desdeBoton ? "bottom-[calc(76px+env(safe-area-inset-bottom))]" : "top-2"}`}
+      className={`fixed inset-x-0 z-[60] px-3 md:inset-x-auto md:right-4 md:top-auto md:bottom-4 md:max-w-[400px] ${desdeBoton ? "bottom-[calc(76px+env(safe-area-inset-bottom))]" : "top-2"}`}
       data-testid="aviso-cookies"
     >
-      <div className="mx-auto flex max-w-3xl flex-col gap-2 rounded-xl border border-[#E7E4DC] bg-white px-3 py-2.5 text-[#1B1B18] shadow-xl sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3">
+      <div className="mx-auto flex max-w-3xl flex-col gap-2 rounded-xl border border-[#E7E4DC] bg-white px-3 py-2.5 text-[#1B1B18] shadow-xl sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3 md:flex-col md:items-stretch md:gap-2">
         {/* Texto corto a propósito: en celular el aviso no debe tapar la portada
             ni ser lo más grande de la pantalla (Google lo mide como el contenido principal). */}
         <p className="text-[13px] leading-snug sm:text-sm">
