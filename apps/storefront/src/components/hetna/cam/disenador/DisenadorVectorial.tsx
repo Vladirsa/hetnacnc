@@ -114,6 +114,7 @@ import {
   suavizarNodo,
   unirAbiertas,
 } from "@/lib/disenador/geometria"
+import { pixelesPara, pngConPPP, svgDeDocumento, vectorDegradado } from "@/lib/disenador/imagen"
 import { formaDeTrazo, plumillaCaligrafica, simplificarMuestras, suavizarPuntos, type Muestra } from "@/lib/disenador/pincel"
 
 type Herramienta = "bote" | "creador" | "pincel" | "anchura" | "seleccionar" | "nodos" | "tijeras" | "recortar" | "filete" | "chaflan" | "extender" | "mano" | "linea" | "curva" | "rect" | "ranura" | "circulo" | "elipse" | "poligono" | "estrella" | "arco" | "texto" | "medir" | "cota" | "guia" | "espiral" | "rectrot"
@@ -261,6 +262,10 @@ export function DisenadorVectorial() {
   const [plumAngulo, setPlumAngulo] = useState("45")
   const [trazoPincel, setTrazoPincel] = useState<P[]>([])
   const [colorRelleno, setColorRelleno] = useState("#F59E0B")
+  const [colorRelleno2, setColorRelleno2] = useState("#2563EB")
+  const [anguloDeg, setAnguloDeg] = useState("0")
+  const [pppPng, setPppPng] = useState("300")
+  const [fondoPng, setFondoPng] = useState(false)
   const muestrasPincel = useRef<Muestra[]>([])
   const [remateG, setRemateG] = useState<Grosor["remate"]>("redondo")
   const [esquinaG, setEsquinaG] = useState<Grosor["esquina"]>("redonda")
@@ -423,9 +428,46 @@ export function DisenadorVectorial() {
     if (!ids.size) return setAviso("Elige una o más formas cerradas para pintarlas.")
     cambiar((d) => ({ ...d, formas: d.formas.map((x) => (ids.has(x.id) ? { ...x, relleno: colorRelleno } : x)) }))
   }
+  const degradarSeleccion = () => {
+    const ids = new Set(formasSel.filter((x) => x.cerrada).map((x) => x.id))
+    if (!ids.size) return setAviso("Elige una o más formas cerradas (o regiones pintadas) para darles degradado.")
+    cambiar((d) => ({ ...d, formas: d.formas.map((x) => (ids.has(x.id) ? { ...x, relleno: colorRelleno, degradado: { c2: colorRelleno2, angulo: num(anguloDeg) || 0 } } : x)) }))
+  }
+  const descargarPNG = async () => {
+    const r = svgDeDocumento(doc, { margen: 2, fondo: fondoPng ? "#FFFFFF" : null })
+    if (!r) return setAviso("No hay nada visible para exportar.")
+    const ppp = Math.max(30, Math.min(1200, num(pppPng) || 300))
+    const px = pixelesPara(r.ancho, r.alto, ppp)
+    try {
+      const url = URL.createObjectURL(new Blob([r.svg], { type: "image/svg+xml" }))
+      const img = new Image()
+      await new Promise<void>((ok, mal) => {
+        img.onload = () => ok()
+        img.onerror = () => mal(new Error("imagen"))
+        img.src = url
+      })
+      const lienzo = document.createElement("canvas")
+      lienzo.width = px.w
+      lienzo.height = px.h
+      lienzo.getContext("2d")!.drawImage(img, 0, 0, px.w, px.h)
+      URL.revokeObjectURL(url)
+      const blob: Blob | null = await new Promise((ok) => lienzo.toBlob(ok, "image/png"))
+      if (!blob) return setAviso("No se pudo crear el PNG.")
+      const bytes = pngConPPP(new Uint8Array(await blob.arrayBuffer()), px.pppReal)
+      const u2 = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "image/png" }))
+      const a = document.createElement("a")
+      a.href = u2
+      a.download = `${nombreArchivo}.png`
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(u2), 2000)
+      setAviso(px.recortado ? `El diseño es muy grande: el PNG salió a ${px.pppReal} ppp (el máximo del navegador). Tamaño: ${px.w}×${px.h} px.` : `PNG listo: ${px.w}×${px.h} px a ${px.pppReal} ppp.`)
+    } catch {
+      setAviso("No se pudo crear el PNG en este navegador.")
+    }
+  }
   const quitarRelleno = () => {
     const ids = new Set(formasSel.map((x) => x.id))
-    cambiar((d) => ({ ...d, formas: d.formas.filter((x) => !(ids.has(x.id) && x.relleno && x.capa === "guia")).map((x) => (ids.has(x.id) && x.relleno ? { ...x, relleno: undefined } : x)) }))
+    cambiar((d) => ({ ...d, formas: d.formas.filter((x) => !(ids.has(x.id) && x.relleno && x.capa === "guia")).map((x) => (ids.has(x.id) && x.relleno ? { ...x, relleno: undefined, degradado: undefined } : x)) }))
     setSel([])
   }
   const dividirRegiones = () => {
@@ -2685,13 +2727,25 @@ export function DisenadorVectorial() {
               {grises && <image href={grises} x={0} y={0} width={doc.hoja.ancho} height={doc.hoja.alto} preserveAspectRatio="none" opacity={0.85} style={{ pointerEvents: "none" }} />}
               {Array.from(visibles.filter((f) => f.relleno && f.cerrada).reduce((m, f) => m.set(f.grupo || f.id, [...(m.get(f.grupo || f.id) || []), f]), new Map<string, Forma[]>())).map(([k, fs]) => {
                 const elegida = fs.some((x) => sel.includes(x.id))
-                return <path key={`r${k}`} d={fs.map((x) => rutaSVG(x)).join(" ")} fillRule="evenodd" fill={fs[0].relleno} fillOpacity={0.92} stroke={elegida ? "#FFFFFF" : "none"} strokeWidth={2} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+                const dg = fs[0].degradado
+                const v = dg ? vectorDegradado(dg.angulo) : null
+                return (
+                  <g key={`r${k}`}>
+                    {dg && v && (
+                      <linearGradient id={`dg${k}`} x1={v.x1} y1={v.y1} x2={v.x2} y2={v.y2}>
+                        <stop offset="0" stopColor={fs[0].relleno} />
+                        <stop offset="1" stopColor={dg.c2} />
+                      </linearGradient>
+                    )}
+                    <path d={fs.map((x) => rutaSVG(x)).join(" ")} fillRule="evenodd" fill={dg ? `url(#dg${k})` : fs[0].relleno} fillOpacity={0.92} stroke={elegida ? "#FFFFFF" : "none"} strokeWidth={2} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+                  </g>
+                )
               })}
               {trazoPincel.length > 1 && (
-                <polyline points={trazoPincel.map((q) => `${q[0]},${q[1]}`).join(" ")} transform="scale(1,-1)" fill="none" stroke="#7DB4FF" strokeWidth={pincelModo === "caligrafico" ? Math.max(1, (deU(grosorTxt) || 3) * vista.z) / vista.z : Math.max(0.1, deU(grosorTxt) || 2)} strokeLinecap="round" strokeLinejoin="round" strokeOpacity={0.55} pointerEvents="none" />
+                <polyline points={trazoPincel.map((q) => `${q[0]},${q[1]}`).join(" ")} fill="none" stroke="#7DB4FF" strokeWidth={pincelModo === "caligrafico" ? Math.max(1, (deU(grosorTxt) || 3) * vista.z) / vista.z : Math.max(0.1, deU(grosorTxt) || 2)} strokeLinecap="round" strokeLinejoin="round" strokeOpacity={0.55} pointerEvents="none" />
               )}
               {visibles.filter((f) => f.grosor).map((f) => (
-                <path key={`g${f.id}`} d={contornosGrosor.get(f.id) || ""} transform="scale(1,-1)" fill={tinta(capasPorId[f.capa]?.color || "#FFFFFF")} fillOpacity={sel.includes(f.id) ? 0.55 : 0.4} stroke="none" pointerEvents="none" />
+                <path key={`g${f.id}`} d={contornosGrosor.get(f.id) || ""} fill={tinta(capasPorId[f.capa]?.color || "#FFFFFF")} fillOpacity={sel.includes(f.id) ? 0.55 : 0.4} stroke="none" pointerEvents="none" />
               ))}
               {visibles.filter((f) => !(f.relleno && f.cerrada)).map((f) => {
                 const c = capasPorId[f.capa]
@@ -3356,6 +3410,14 @@ export function DisenadorVectorial() {
             <BotonPanel onClick={quitarRelleno}>Quitar color</BotonPanel>
           </div>
           <BotonPanel onClick={dividirRegiones}>Dividir selección en regiones</BotonPanel>
+          <div className="grid grid-cols-2 gap-1.5">
+            <label className="flex items-center justify-between gap-2 text-[12px] text-[#C9D2E0]">
+              <T>Color 2</T>
+              <input type="color" value={colorRelleno2} onChange={(e) => setColorRelleno2(e.target.value)} className="h-8 w-14 cursor-pointer rounded-[8px] bg-transparent" aria-label={t("Color 2")} />
+            </label>
+            <Num etiqueta="Ángulo" valor={anguloDeg} sufijo="°" cambiar={setAnguloDeg} />
+          </div>
+          <BotonPanel onClick={degradarSeleccion}>Aplicar degradado a la selección</BotonPanel>
         </Bloque>
 
         <Bloque titulo="Pincel">
@@ -3969,6 +4031,11 @@ export function DisenadorVectorial() {
               e.target.value = ""
             }} />
           </label>
+          <div className="grid grid-cols-2 gap-1.5">
+            <Num etiqueta="Resolución PNG" valor={pppPng} sufijo="ppp" cambiar={setPppPng} />
+            <Chip activo={fondoPng} onClick={() => setFondoPng(!fondoPng)}>{fondoPng ? "Fondo blanco" : "Fondo transparente"}</Chip>
+          </div>
+          <BotonPanel onClick={descargarPNG}>Descargar PNG (transparente, 300 ppp)</BotonPanel>
           <div className="grid grid-cols-2 gap-1.5">
             <BotonPanel onClick={() => {
               const d = dibujoSalida()
