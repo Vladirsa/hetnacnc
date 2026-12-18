@@ -112,7 +112,7 @@ function precioHoja(material: string, grosor: number) {
   if (material.startsWith("triplay") && Math.round(grosor) === 15) return HOJA_TRIPLAY_15
   if (material === "mdf" || material === "hdf" || material.startsWith("triplay")) {
     const ref = materialReferencia(material.startsWith("triplay") ? "Triplay" : "MDF", grosor)
-    return ref && ref.unidad === "hoja" ? ref.precio : 0
+    return ref && ref.unidad === "hoja" && Math.abs(ref.espesor - grosor) <= 1 ? ref.precio : 0
   }
   return 0
 }
@@ -129,6 +129,19 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   const { items, material, tirador, disenoFrente, cubierta, alturaAltos, cuarto } = doc
   // grosor de la estructura: el escogido, si el material lo tiene (si no, el más cercano)
   const grosor = grosorPara(material, doc.grosor ?? ESCENA_INICIO.grosor)
+  const grosoresMat = materialDe(material).grosores.filter((g) => GROSORES_PROYECTO.includes(g))
+  // colores (con canto) que sí vienen en el grosor de la estructura
+  const coloresGrosor = useMemo(() => MATERIALES.filter((x) => x.canto && x.grosores.includes(grosor)), [grosor])
+  // muebles o piezas con un color que no viene en ese grosor
+  const avisosGrosor = useMemo(() => {
+    const malos = new Set<string>()
+    for (const it of items) {
+      for (const mt of [it.material, ...Object.values(it.piezas || {}).map((x) => x?.material)]) {
+        if (mt && !materialDe(mt).grosores.includes(grosor)) malos.add(materialDe(mt).nombre)
+      }
+    }
+    return [...malos].map((n) => `${n} no viene en ${grosor} mm: cambia el color de ese mueble o el grosor del proyecto.`)
+  }, [items, grosor])
   // herrajes de las uniones: el del proyecto (confirmat si no se escogió) y los que piden los muebles
   const herrajesLista = useHerrajes()
   const herrajeProyecto = doc.herraje || herrajeDe("confirmat")
@@ -595,7 +608,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
         ],
         resumen: { muebles: muebles.length, piezas: m.piezas.length, hojas: precio.hojas, tableros: precio.tableros, herrajes: precio.herrajes, total: precio.total, aparte: precio.aparte },
         compras: m.compras.map((c) => ({ nombre: c.nombre, cantidad: c.cantidad })),
-        avisos: escena.avisos,
+        avisos: [...avisosGrosor, ...escena.avisos],
         leyenda: LEYENDA_REFERENCIA,
         url: "hetnacnc.com/mx/cam/muebles",
       })
@@ -997,7 +1010,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
               <div>
                 <span className={SUBTITULO}>Color de esta pieza</span>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {MATERIALES.filter((x) => x.canto).map((x) => (
+                  {coloresGrosor.map((x) => (
                     <button key={x.id} type="button" onClick={() => ajustarPieza(pzSel, { ...sel.piezas?.[pzSel], material: x.id })} aria-pressed={sel.piezas?.[pzSel]?.material === x.id} title={x.nombre} aria-label={`${x.nombre} para esta pieza`} className={`h-7 w-7 rounded-full border-2 ${sel.piezas?.[pzSel]?.material === x.id ? "border-[#FF6A1A]" : "border-[#2A3546]"}`} style={{ background: x.color }} />
                   ))}
                   {sel.piezas?.[pzSel]?.material && (
@@ -1048,7 +1061,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
                 <div>
                   <span className={SUBTITULO}>Color de este mueble</span>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {MATERIALES.filter((x) => x.canto).map((x) => (
+                    {coloresGrosor.map((x) => (
                       <button key={x.id} type="button" onClick={() => editar({ material: x.id })} aria-pressed={sel.material === x.id} title={x.nombre} aria-label={`${x.nombre} para este mueble`} className={`h-7 w-7 rounded-full border-2 ${sel.material === x.id ? "border-[#FF6A1A]" : "border-[#2A3546]"}`} style={{ background: x.color }} />
                     ))}
                     {sel.material && (
@@ -1261,18 +1274,19 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
                 {TIPOS_TABLERO.map((t) => {
                   const activo = t.es(material)
                   return (
-                    <Chip key={t.id} activo={activo} onClick={() => !activo && cambiarDoc((d) => ({ material: t.id, grosor: grosorPara(t.id, d.grosor ?? grosor) }))} title={t.nota}>
+                    <Chip key={t.id} activo={activo} onClick={() => !activo && cambiarDoc(() => ({ material: t.id, grosor: grosorPara(t.id, grosor) }))} title={t.nota}>
                       {t.nombre}
                     </Chip>
                   )
                 })}
               </div>
+              <p className="mt-1 text-[11px] leading-snug text-[#8A97AB]">{TIPOS_TABLERO.find((t) => t.es(material))?.nota}</p>
             </div>
             <div>
               <span className={SUBTITULO}>Grosor de la estructura</span>
               <div className="flex flex-wrap gap-1.5" role="group" aria-label="Grosor de la estructura">
-                {(materialDe(material).grosores.filter((g) => GROSORES_PROYECTO.includes(g)).length ? materialDe(material).grosores.filter((g) => GROSORES_PROYECTO.includes(g)) : [grosor]).map((g) => (
-                  <Chip key={g} activo={grosor === g} onClick={() => cambiarDoc(() => ({ grosor: g }))} title={`${g} mm`}>
+                {(grosoresMat.length ? grosoresMat : [grosor]).map((g) => (
+                  <Chip key={g} activo={grosor === g} onClick={() => grosor !== g && cambiarDoc(() => ({ grosor: g }))} title={`${g} mm`}>
                     {g} mm
                   </Chip>
                 ))}
@@ -1284,7 +1298,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
               <span className={SUBTITULO}>Color</span>
               <div className="flex flex-wrap gap-1.5">
                 {MATERIALES.filter((x) => x.canto).map((x) => (
-                  <button key={x.id} type="button" onClick={() => cambiarDoc(() => ({ material: x.id }))} aria-pressed={material === x.id} title={x.nombre} aria-label={x.nombre} className={`h-8 w-8 rounded-full border-2 ${material === x.id ? "border-[#FF6A1A]" : "border-[#2A3546]"}`} style={{ background: x.color }} />
+                  <button key={x.id} type="button" onClick={() => cambiarDoc(() => ({ material: x.id, grosor: grosorPara(x.id, grosor) }))} aria-pressed={material === x.id} title={x.nombre} aria-label={x.nombre} className={`h-8 w-8 rounded-full border-2 ${material === x.id ? "border-[#FF6A1A]" : "border-[#2A3546]"}`} style={{ background: x.color }} />
                 ))}
               </div>
               <p className="mt-1 text-[11px] text-[#8A97AB]">{materialDe(material).nombre}</p>
@@ -1322,9 +1336,9 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
             </label>
             <Medida etiqueta="Altura de los altos (desde el piso)" valor={alturaAltos} min={900} max={2200} cambiar={(n) => cambiarDoc(() => ({ alturaAltos: n }))} />
           </section>
-          {(escena.avisos.length > 0 || m.errores.length > 0) && (
+          {(escena.avisos.length > 0 || m.errores.length > 0 || avisosGrosor.length > 0) && (
             <section className="mt-4 space-y-1.5 border-t border-[#1F2937] pt-3" aria-label="Avisos">
-              {[...m.errores, ...escena.avisos].map((a, i) => (
+              {[...m.errores, ...avisosGrosor, ...escena.avisos].map((a, i) => (
                 <p key={i} className="rounded-[8px] bg-[#2A1A0E] px-2 py-1.5 text-[12px] leading-snug text-[#FFCF9E]">{a}</p>
               ))}
             </section>

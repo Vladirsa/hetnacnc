@@ -315,5 +315,7 @@ describe("tablero y grosor del proyecto", () => {
     expect(leerDoc({ items: [], cuarto: {}, grosor: 18 })!.grosor).toBe(18)
     expect(leerDoc({ items: [], cuarto: {}, grosor: 3 })!.grosor).toBeUndefined()
     expect(leerDoc({ items: [], cuarto: {}, grosor: "18" })!.grosor).toBeUndefined()
+    // al final, como lo deja cambiarDoc: si no, «sin guardar» no se apaga al guardar
+    expect(Object.keys(leerDoc({ items: [], cuarto: {}, grosor: 18 })!).at(-1)).toBe("grosor")
   })
 })

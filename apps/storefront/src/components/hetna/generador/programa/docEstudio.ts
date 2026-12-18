@@ -38,7 +38,7 @@ function leerPiezas(v: unknown): Record<string, AjustePieza> | undefined {
 }
 
 // herraje: el de las uniones de todo el proyecto; herrajes: los del cliente que piden sus muebles (por id)
-export type Doc = { items: ItemEscena[]; material: string; tirador: Tirador; disenoFrente: DisenoFrente; cubierta: boolean; alturaAltos: number; cuarto: Cuarto; herraje?: DefHerraje; herrajes?: DefHerraje[]; grosor?: number /* del tablero de la estructura (sin dato: 16) */ }
+export type Doc = { items: ItemEscena[]; material: string; tirador: Tirador; disenoFrente: DisenoFrente; cubierta: boolean; alturaAltos: number; cuarto: Cuarto; herraje?: DefHerraje; herrajes?: DefHerraje[]; grosor?: number /* de la estructura; sin dato: el más cercano a 16 que tenga el material */ }
 export const DOC_INICIO = (): Doc => ({ items: escenaInicio(), material: "melamina-blanca", tirador: "jaladera", disenoFrente: "liso", cubierta: true, alturaAltos: ESCENA_INICIO.alturaAltos, cuarto: CUARTO_INICIO })
 export const GUARDADO = "hetna-programa-doc"
 const num = (v: unknown, min: number, max: number, def: number) => (typeof v === "number" && isFinite(v) ? Math.max(min, Math.min(max, Math.round(v))) : def)
@@ -120,11 +120,12 @@ export function leerDoc(g: unknown): Doc | null {
     tirador: TIRADORES.some((x) => x.id === d.tirador) ? (d.tirador as Tirador) : "jaladera",
     disenoFrente: DISENOS_FRENTE.some((x) => x.id === d.disenoFrente) ? (d.disenoFrente as DisenoFrente) : "liso",
     cubierta: d.cubierta !== false,
-    ...(typeof d.grosor === "number" && GROSORES_PROYECTO.includes(d.grosor) ? { grosor: d.grosor } : {}),
     alturaAltos: num(d.alturaAltos, 900, 2200, ESCENA_INICIO.alturaAltos),
     cuarto,
     ...(leerHerraje(d.herraje) ? { herraje: leerHerraje(d.herraje)! } : {}),
     ...(Array.isArray(d.herrajes) ? { herrajes: d.herrajes.map(leerHerraje).filter((h): h is DefHerraje => !!h).slice(0, 12) } : {}),
+    // al final, como lo deja cambiarDoc (la firma de «sin guardar» compara el texto)
+    ...(typeof d.grosor === "number" && GROSORES_PROYECTO.includes(d.grosor) ? { grosor: d.grosor } : {}),
   }
 }
 
