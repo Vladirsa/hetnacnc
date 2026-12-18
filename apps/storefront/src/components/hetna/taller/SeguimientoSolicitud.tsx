@@ -22,6 +22,8 @@ const fecha = (s: string | null) =>
 // Bajo cada paso de la línea sólo cabe el día; la hora va al pasar el dedo o el ratón
 const dia = (s: string) => new Date(s).toLocaleDateString("es-MX", { day: "numeric", month: "short" })
 
+const pesos = (n: number) => `$${n.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
 export default function SeguimientoSolicitud({ token, s }: { token: string; s: VistaSolicitud }) {
   const router = useRouter()
   const [pendiente, iniciar] = useTransition()
@@ -131,6 +133,12 @@ export default function SeguimientoSolicitud({ token, s }: { token: string; s: V
             confirmas ni reportas nada, el proyecto se cierra solo a los</T> {DIAS_CIERRE_AUTOMATICO} <T>días de la entrega</T>
             <T>{s.cobro_directo ? "." : " y HETNA le libera el pago al taller."}</T>
           </p>
+          {/* Fase B3: saldo contra entrega; el resto se paga arriba (PagoSolicitud) */}
+          {s.cobro?.siguiente?.tipo === "resto" && (
+            <p className="w-full rounded-lg bg-[#FFF1E6] px-3 py-2 text-sm font-semibold text-[#8A3B05]" data-testid="saldo-pendiente">
+              <T>Te falta pagar el resto:</T> {pesos(s.cobro.siguiente.monto)} <T>MXN. Págalo arriba cuando recibas tu pedido.</T>
+            </p>
+          )}
           <button
             type="button"
             onClick={confirmar}

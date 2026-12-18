@@ -4,6 +4,7 @@
 // Llama a POST /store/solicitudes-taller desde el servidor.
 
 import { getAuthHeaders } from "@/lib/data/cookies"
+import type { Desglose } from "@/lib/cotizador/partes-proyecto"
 import { eventoSocial } from "@/lib/hetna/social-evento"
 import { reportarLeadMeta } from "@/lib/analytics/meta-lead"
 
@@ -134,6 +135,8 @@ export type Propuesta = {
   destacado: boolean
   // Anticipo que pide el taller si le pagas directo (null = pago completo)
   anticipo_pct?: number | null
+  /** Fase B3: precio por partes (la suma es el precio total) */
+  desglose?: Desglose | null
   taller: {
     nombre: string
     handle: string

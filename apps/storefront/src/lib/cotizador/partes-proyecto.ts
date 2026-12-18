@@ -41,3 +41,18 @@ export function descripcionCon(d: string, extras: string[]) {
   const base = d.slice(0, cabe).trimEnd()
   return (base ? `${base}\n\n${extra}` : extra).slice(0, MAX_DESCRIPCION)
 }
+
+// Fase B3: el taller desglosa su precio total en estas partes (packages/api
+// lib/licitacion-propuesta.ts PARTES_DESGLOSE); el cliente compara parte por parte.
+export const PARTES_DESGLOSE = [
+  ["corte", "Corte y tablero"],
+  ["canto", "Canto"],
+  ["herrajes", "Herrajes"],
+  ["armado", "Armado"],
+  ["instalacion", "Instalación"],
+  ["flete", "Flete"],
+] as const
+export type ParteDesglose = (typeof PARTES_DESGLOSE)[number][0]
+export type Desglose = Partial<Record<ParteDesglose, number>>
+/** Las partes que trae al menos una de las propuestas, en orden. */
+export const partesConMonto = (ds: (Desglose | null | undefined)[]) => PARTES_DESGLOSE.filter(([k]) => ds.some((d) => (d?.[k] || 0) > 0))

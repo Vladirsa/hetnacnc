@@ -30,6 +30,8 @@ export async function asegurarPropuestaFormal(knex: any) {
     [T_PROPUESTA, "garantia", "text"],
     [T_PROPUESTA, "observaciones", "text"],
     [T_PROPUESTA, "adjuntos", "jsonb"],
+    // Fase B3: precio por partes (corte, canto, herrajes, armado, instalación, flete)
+    [T_PROPUESTA, "desglose", "jsonb"],
     // Fase 2: fabricación (piezas a la medida) o suministro (material/insumos)
     [T_SOLICITUD, "tipo", "text"],
     // Resumen de la IA ya calculado, con la "huella" de las propuestas que vio
@@ -59,6 +61,35 @@ export function leerPropuestaFormal(b: Record<string, unknown>, ocultar: (s: str
     garantia: ocultar(corto(b.garantia, 600)) || null,
     observaciones: ocultar(corto(b.observaciones, 1500)) || null,
   }
+}
+
+// Fase B3: el cliente de un proyecto de muebles pide cotizar canto, herrajes,
+// armado, instalación y flete (storefront lib/cotizador/partes-proyecto.ts). El
+// taller puede desglosar su precio total en esas partes; la suma debe dar el
+// precio (es lo que se cobra), así el cliente compara parte por parte.
+export const PARTES_DESGLOSE = ["corte", "canto", "herrajes", "armado", "instalacion", "flete"] as const
+export type ParteDesglose = (typeof PARTES_DESGLOSE)[number]
+export type Desglose = Partial<Record<ParteDesglose, number>>
+const r2 = (n: number) => Math.round(n * 100) / 100
+
+/** Sólo las partes conocidas con monto > 0 (redondeado a centavos); null si no queda ninguna. */
+export function limpiarDesglose(v: unknown): Desglose | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null
+  const d: Desglose = {}
+  for (const k of PARTES_DESGLOSE) {
+    const n = Number(String((v as Record<string, unknown>)[k] ?? "").replace(/[\s,$]/g, "")) // "4,500" sí; "-3" o "abc" no
+    if (Number.isFinite(n) && n > 0 && n <= 50_000_000) d[k] = r2(n)
+  }
+  return Object.keys(d).length ? d : null
+}
+
+/** El desglose del cuerpo de la propuesta: la suma tiene que dar el precio total (±$1). */
+export function leerDesglose(v: unknown, precio: number): { desglose: Desglose | null; error?: string } {
+  const desglose = limpiarDesglose(v)
+  if (!desglose) return { desglose: null }
+  const suma = r2(Object.values(desglose).reduce((a, b) => a + (b || 0), 0))
+  if (Math.abs(suma - precio) > 1) return { desglose: null, error: `El desglose por partes suma $${suma.toLocaleString("es-MX")} y el precio total es $${precio.toLocaleString("es-MX")}: deben ser iguales.` }
+  return { desglose }
 }
 
 export type PropuestaComparable = {

@@ -8,6 +8,7 @@ import { textoRespuesta } from "@/lib/hetna/respuesta"
 import { analizarPropuestas, elegirPropuesta, type Propuesta, type VistaSolicitud } from "@/lib/cotizar/solicitud-taller"
 
 import PagoSolicitud from "./PagoSolicitud"
+import { PARTES_DESGLOSE } from "@/lib/cotizador/partes-proyecto"
 import TablaPropuestas from "./TablaPropuestas"
 import NegociacionPropuesta from "./NegociacionPropuesta"
 
@@ -245,6 +246,21 @@ export default function ComparadorPropuestas({ token, solicitud, elegir: elegirL
               </div>
 
               {p.condiciones && <p className="mt-3 whitespace-pre-line text-sm text-[#40403A]">{p.condiciones}</p>}
+
+              {/* Fase B3: precio por partes */}
+              {p.desglose && (
+                <div className="mt-3 rounded-xl bg-[#F8F7F2] px-3 py-2 text-sm" data-testid="desglose-propuesta">
+                  <p className="font-semibold text-[#142033]"><T>Precio por partes</T></p>
+                  <dl className="mt-1 grid gap-x-6 gap-y-0.5 sm:grid-cols-2">
+                    {PARTES_DESGLOSE.filter(([k]) => p.desglose?.[k]).map(([k, nombre]) => (
+                      <div key={k} className="flex justify-between gap-3">
+                        <dt className="text-[#40403A]"><T>{nombre}</T></dt>
+                        <dd className="font-semibold text-[#142033]">{pesos(p.desglose![k] as number)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              )}
 
               {/* Propuesta formal (Fase 2) */}
               {(p.materiales || p.operaciones || p.fecha_entrega || p.condiciones_pago || p.garantia || p.observaciones) && (
