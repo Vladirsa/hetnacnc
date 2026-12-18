@@ -104,12 +104,12 @@ type NodoSel = { id: string; i: number } | null
 const LLAVE = "hetna_disenador_v1"
 /** Pestañas del panel de la derecha: cada sección vive en una. Las secciones de la herramienta activa se ven siempre. */
 type Pestana = "objeto" | "crear" | "combinar" | "diseno" | "archivo"
-const PESTANAS: { id: Pestana; nombre: string }[] = [
-  { id: "objeto", nombre: "Objeto" },
-  { id: "crear", nombre: "Crear" },
-  { id: "combinar", nombre: "Combinar" },
-  { id: "diseno", nombre: "Diseño" },
-  { id: "archivo", nombre: "Archivo" },
+const PESTANAS: { id: Pestana; nombre: string; color: string; icono: string }[] = [
+  { id: "objeto", nombre: "Objeto", color: "#60A5FA", icono: "M5 3l14 8-6 1.5L10 19z" },
+  { id: "crear", nombre: "Crear", color: "#34D399", icono: "M4 20l4-1 11-11-3-3L5 16zM14 6l3 3" },
+  { id: "combinar", nombre: "Combinar", color: "#C084FC", icono: "M4 4h10v10H4zM10 10h10v10H10z" },
+  { id: "diseno", nombre: "Diseño", color: "#F59E0B", icono: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" },
+  { id: "archivo", nombre: "Archivo", color: "#94A3B8", icono: "M6 3h8l4 4v14H6zM14 3v4h4" },
 ]
 const TAB_DE: Record<string, Pestana> = {
   "Selección": "objeto", "Editar objetos": "objeto", "Alinear": "objeto",
@@ -119,8 +119,13 @@ const TAB_DE: Record<string, Pestana> = {
   "Guardar y abrir": "archivo", "Historial de cambios": "archivo", "Archivo": "archivo",
 }
 const PanelCtx = createContext<{ pestana: Pestana; abrir: string; n: number }>({ pestana: "objeto", abrir: "", n: 0 })
-/** Herramientas que empiezan un grupo nuevo en la barra (se dibuja una raya antes). */
-const SEPARA_ANTES = new Set(["linea", "medir"])
+/** Grupos de la barra de herramientas: todas caben en una sola pantalla, en cuadrícula y con color por grupo. */
+const GRUPOS_BARRA: { nombre: string; color: string; ids: Herramienta[] }[] = [
+  { nombre: "Editar", color: "#60A5FA", ids: ["seleccionar", "nodos", "tijeras", "recortar", "filete", "chaflan", "extender", "mano"] },
+  { nombre: "Dibujar", color: "#34D399", ids: ["linea", "curva", "arco", "rect", "rectrot", "ranura", "circulo", "elipse", "poligono", "estrella", "espiral"] },
+  { nombre: "Texto y medidas", color: "#C084FC", ids: ["texto", "medir", "cota", "guia"] },
+]
+const COLOR_PESTANA: Record<string, string> = Object.fromEntries(PESTANAS.map((x) => [x.id, x.color]))
 const LLAVE_FONDO = "hetna_disenador_fondo_v1"
 /** Imagen para calcar: vive aparte del diseño (pesa mucho) y no sale al CAM. x,y = esquina de abajo a la izquierda, en mm. */
 type Fondo = { src: string; x: number; y: number; w: number; h: number; op: number; visible: boolean }
@@ -1992,28 +1997,42 @@ export function DisenadorVectorial() {
   // ---------------- interfaz ----------------
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0D1015] text-white lg:h-[calc(100dvh-3.5rem)] lg:flex-row">
-      {/* Herramientas */}
-      <nav aria-label={t("Herramientas de dibujo")} className="flex shrink-0 gap-1 overflow-x-auto border-b border-[#1F2937] bg-[#111722] p-1.5 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r">
-        {HERRAMIENTAS.map((h) => (
-          <Fragment key={h.id}>
-            {SEPARA_ANTES.has(h.id) && <span aria-hidden="true" className="w-px shrink-0 self-stretch bg-white/10 lg:h-px lg:w-full lg:self-auto" />}
-          <button
-            type="button"
-            title={`${t(h.nombre)} (${h.tecla})${AYUDA[h.id] ? ` — ${t(AYUDA[h.id]!)}` : ""}`}
-            aria-label={t(h.nombre)}
-            aria-pressed={herr === h.id}
-            onClick={() => {
-              setHerr(h.id)
-              setPuntos([])
-              setMedida(null)
-            }}
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] ${herr === h.id ? "bg-[#F07A1A] text-white" : "text-[#C9D2E0] hover:bg-white/10"}`}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d={h.icono} />
-            </svg>
-          </button>
-          </Fragment>
+      {/* Herramientas: cuadrícula por grupos, sin barra de desplazamiento */}
+      <nav aria-label={t("Herramientas de dibujo")} className="flex shrink-0 gap-2 overflow-x-auto border-b border-[#1F2937] bg-[#111722] p-1.5 lg:w-[132px] lg:flex-col lg:gap-2.5 lg:overflow-x-hidden lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-2">
+        {GRUPOS_BARRA.map((g) => (
+          <div key={g.nombre} className="flex shrink-0 flex-col gap-1">
+            <span className="hidden items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] lg:flex" style={{ color: g.color }}>
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: g.color }} />
+              {t(g.nombre)}
+            </span>
+            <div className="flex gap-1 lg:grid lg:grid-cols-3">
+              {g.ids.map((id) => {
+                const h = HERRAMIENTAS.find((x) => x.id === id)!
+                const activa = herr === h.id
+                return (
+                  <button
+                    key={h.id}
+                    type="button"
+                    title={`${t(h.nombre)} (${h.tecla})${AYUDA[h.id] ? ` — ${t(AYUDA[h.id]!)}` : ""}`}
+                    aria-label={t(h.nombre)}
+                    aria-pressed={activa}
+                    onClick={() => {
+                      setHerr(h.id)
+                      setPuntos([])
+                      setMedida(null)
+                    }}
+                    className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] border lg:h-9 lg:w-full ${activa ? "border-[#F07A1A] bg-[#F07A1A] shadow-[0_0_12px_rgba(240,122,26,0.45)]" : "border-white/5 bg-[#1A2230] hover:border-white/20 hover:bg-[#232E40]"}`}
+                    style={{ color: activa ? "#fff" : g.color }}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d={h.icono} />
+                    </svg>
+                    <span aria-hidden="true" className="absolute bottom-[1px] right-[3px] text-[8px] font-bold leading-none opacity-60">{h.tecla}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
         ))}
       </nav>
 
@@ -2356,7 +2375,7 @@ export function DisenadorVectorial() {
       {/* Panel */}
       <PanelCtx.Provider value={{ pestana, abrir: seccion.abrir, n: seccion.n }}>
       <aside className="flex w-full flex-col gap-1.5 border-t border-[#1F2937] bg-[#111722] p-3 lg:w-[310px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-t-0">
-        <div className="sticky top-0 z-10 -mx-3 -mt-3 flex flex-col gap-1.5 border-b border-[#1F2937] bg-[#111722] px-3 pb-2 pt-3">
+        <div className="sticky top-0 z-10 -mx-3 -mt-3 flex flex-col gap-1.5 border-b border-[#F07A1A]/40 bg-[#111722] px-3 pb-2 pt-3" style={{ backgroundImage: "linear-gradient(rgba(96,165,250,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(96,165,250,0.07) 1px, transparent 1px)", backgroundSize: "14px 14px" }}>
           <div className="relative">
             <input
               ref={campoBusca}
@@ -2412,9 +2431,12 @@ export function DisenadorVectorial() {
                 role="tab"
                 aria-selected={pestana === x.id}
                 onClick={() => setPestana(x.id)}
-                className={`rounded-[7px] px-1 py-1.5 text-[11.5px] font-semibold ${pestana === x.id ? "bg-[#F07A1A]" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#2B3648]"}`}
-                style={pestana === x.id ? { color: "#fff" } : undefined}
+                className={`flex flex-col items-center gap-0.5 rounded-[8px] border px-0.5 pb-1 pt-1.5 text-[10.5px] font-semibold leading-tight ${pestana === x.id ? "bg-[#1C2431]" : "border-transparent bg-transparent text-[#8A97AB] hover:bg-[#1C2431]"}`}
+                style={pestana === x.id ? { color: "#fff", borderColor: x.color, boxShadow: `inset 0 -2px 0 ${x.color}, 0 0 12px ${x.color}33` } : undefined}
               >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={x.color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d={x.icono} />
+                </svg>
                 {t(x.nombre)}
               </button>
             ))}
@@ -3177,11 +3199,18 @@ function Bloque({ titulo, children, abierto = false }: { titulo: string; childre
       setTimeout(() => ref.current?.scrollIntoView({ block: "nearest" }), 30)
     }
   }, [ctx.n]) // eslint-disable-line react-hooks/exhaustive-deps
+  const acento = COLOR_PESTANA[tab ?? ctx.pestana] ?? "#F07A1A"
   return (
     <section ref={ref} className={`flex flex-col gap-2 ${tab && tab !== ctx.pestana ? "hidden" : ""}`}>
-      <button type="button" aria-expanded={ver} onClick={() => setVer((v) => !v)} className={`flex min-h-[40px] items-center justify-between rounded-[8px] px-2.5 text-left text-[12px] font-bold uppercase tracking-wider ${ver ? "bg-[#2B3648] text-white" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#263143]"}`}>
+      <button
+        type="button"
+        aria-expanded={ver}
+        onClick={() => setVer((v) => !v)}
+        className={`flex min-h-[40px] items-center justify-between rounded-[8px] border-l-[3px] px-2.5 text-left text-[12px] font-bold uppercase tracking-wider ${ver ? "bg-[#2B3648] text-white" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#263143]"}`}
+        style={{ borderLeftColor: acento, backgroundImage: ver ? `linear-gradient(90deg, ${acento}22, transparent 70%)` : undefined }}
+      >
         <T>{titulo}</T>
-        <span aria-hidden="true" className="text-[14px]">{ver ? "−" : "+"}</span>
+        <span aria-hidden="true" className="text-[15px] leading-none" style={{ color: acento }}>{ver ? "−" : "+"}</span>
       </button>
       {ver && <div className="flex flex-col gap-2 px-0.5 pb-2">{children}</div>}
     </section>
