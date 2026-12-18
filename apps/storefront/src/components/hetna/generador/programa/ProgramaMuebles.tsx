@@ -28,6 +28,9 @@ import {
   esRelleno,
   RELLENO,
   RELLENO_ALTO,
+  MODELOS_COCCION,
+  esCampana,
+  esCoccion,
   ANCHO_MIN_RELLENO,
   variacionPared,
   PLANTILLAS,
@@ -227,7 +230,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     const herrajes = m.compras.reduce((t, c) => t + (c.precio ? c.precio * c.cantidad : 0), 0)
     return { total: tableros + herrajes, tableros, herrajes, hojas, aparte }
   }, [m])
-  const ambiente: AmbienteVista = useMemo(() => ({ muros: escena.muros, vidrios: escena.vidrios }), [escena])
+  const ambiente: AmbienteVista = useMemo(() => ({ muros: escena.muros, vidrios: escena.vidrios, aparatos: escena.aparatos }), [escena])
 
   // ---- cambios con deshacer (todo el diseño: muebles, colores y cuarto) ----
   const cambiarDoc = useCallback(
@@ -301,7 +304,9 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     if (filaDe(it) === "pared" && paredAgregar !== "izq") {
       const fin = Math.max(0, ...items.filter((b) => paredDe(b) === paredAgregar && filaDe(b) === "pared").map((b) => escena.lugar[b.id]?.s1 ?? 0))
       const debajo = items.find((b) => paredDe(b) === paredAgregar && filaDe(b) === "piso" && escena.lugar[b.id] && Math.abs(escena.lugar[b.id].s0 - fin) < 1)
-      if (debajo && (esRelleno(it.modelo) ? esRelleno(debajo.modelo) : !sinCaja(debajo.modelo)) && debajo.ancho <= 1200) it.ancho = debajo.ancho
+      // la campana toma el ancho de la estufa o parrilla de abajo
+      const igualA = (b: ItemEscena) => (esRelleno(it.modelo) ? esRelleno(b.modelo) : esCampana(it.modelo) ? esCoccion(b.modelo) || !sinCaja(b.modelo) : !sinCaja(b.modelo))
+      if (debajo && igualA(debajo) && debajo.ancho <= 1200) it.ancho = debajo.ancho
     }
     cambiar((xs) => [...xs, it], it.id)
     setAjustar((n) => n + 1)
@@ -687,6 +692,30 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
                 </div>
               </section>
             ))}
+            {tab === "cocina" && !buscar.trim() && (
+              <section className="mb-3">
+                <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">Cocción</h3>
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-1.5">
+                  {MODELOS_COCCION.map(([id, ayuda]) => {
+                    const noVa = paredAgregar === "isla" && modeloDe(id)?.base === "alto"
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        draggable={!noVa}
+                        disabled={noVa}
+                        onDragStart={(e) => e.dataTransfer.setData("text/x-modelo", id)}
+                        onClick={() => agregar(id)}
+                        className="rounded-[10px] border border-[#2A3546] p-2 text-[11px] font-semibold text-[#C9D2E0] hover:border-[#FF6A1A] disabled:opacity-35 disabled:hover:border-[#2A3546]"
+                        title={noVa ? "La isla no lleva muebles de pared (la campana de isla va colgada del techo)" : ayuda}
+                      >
+                        {modeloDe(id)?.nombre}
+                      </button>
+                    )
+                  })}
+                </div>
+              </section>
+            )}
             <section className="mb-3">
               <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">Espacios</h3>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-1.5">

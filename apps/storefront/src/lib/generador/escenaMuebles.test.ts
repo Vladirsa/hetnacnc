@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { muebleCompleto } from "./componentes"
-import { CUARTO_INICIO, ESCENA_INICIO, RELLENO, anchoUtil, armarEscena, itemNuevo, type Cuarto, type ItemEscena } from "./escenaMuebles"
+import { CAMPANA, CAMPANA_EMPOTRADA, CUARTO_INICIO, ESCENA_INICIO, ESTUFA, PARRILLA, RELLENO, anchoUtil, armarEscena, itemNuevo, type Cuarto, type ItemEscena } from "./escenaMuebles"
 import { TABLEROS_INICIO } from "./tableros"
 import { leerDoc } from "@/components/hetna/generador/programa/docEstudio"
 
@@ -127,5 +127,97 @@ describe("lo guardado", () => {
   test("un relleno guardado conserva su ancho angosto", () => {
     const d = leerDoc({ items: [{ id: "abc", modelo: RELLENO, ancho: 40, alto: 720, fondo: 560 }], cuarto: {} })!
     expect(d.items[0].ancho).toBe(40)
+  })
+})
+
+describe("estufas y campanas", () => {
+  test("la estufa corta la cubierta y se dibuja; con campana arriba a buena altura no hay avisos de cocción", () => {
+    const e = escena([it("bajo-2p", 800), it(ESTUFA, 760), it("bajo-2p", 800), it("alto-2p", 800), it(CAMPANA, 760), it("alto-2p", 800)], {})
+    expect(e.tableros.filter((t) => t.rol === "cubierta").length).toBe(2)
+    expect(e.aparatos.map((a) => a.tipo).sort()).toEqual(["campana", "chimenea", "estufa"])
+    expect(tiene(e.avisos, /campana|estufa/i)).toBe(false)
+    // la chimenea llega al techo
+    expect(e.aparatos.find((a) => a.tipo === "chimenea")!.hi[2]).toBe(CUARTO_INICIO.alto)
+  })
+  test("estufa sin campana: consejo; con un alto encima: aviso", () => {
+    expect(tiene(escena([it("bajo-2p", 800), it(ESTUFA, 760)], {}).avisos, /no tiene campana/)).toBe(true)
+    const e = escena([it("bajo-2p", 800), it(ESTUFA, 760), it("alto-2p", 800), it("alto-2p", 800)], {})
+    expect(tiene(e.avisos, /justo arriba de la estufa sin campana/)).toBe(true)
+  })
+  test("la parrilla lleva su recorte en la cubierta, al centro de su gabinete y dentro de la pieza", () => {
+    const e = escena([it("bajo-2p", 800), it(PARRILLA, 800), it("bajo-2p", 800)], {})
+    const cub = e.tableros.find((t) => t.rol === "cubierta")!
+    expect(cub.aberturas?.length).toBe(1)
+    const a = cub.aberturas![0]
+    expect((a.u0 + a.u1) / 2 + cub.x0).toBeCloseTo(1200, 0)
+    expect(a.u1 - a.u0).toBe(560)
+    expect(a.v0).toBeGreaterThanOrEqual(10)
+    expect(a.v1).toBeLessThanOrEqual(cub.y1 - cub.y0 - 10)
+    // el hueco sí sale en la pieza de corte
+    const pz = muebleCompleto(e.tableros, { ...TABLEROS_INICIO, union: "confirmat", grosor: 16, varios: true }).piezas.find((p) => p.nombre === cub.nombre)!
+    expect(pz.huecos.length).toBe(1)
+    expect(e.aparatos.some((x) => x.tipo === "parrilla")).toBe(true)
+  })
+  test("el recorte de la parrilla no cae sobre ningún tablero de su gabinete", () => {
+    const e = escena([it("bajo-2p", 800), it(PARRILLA, 800), it("bajo-2p", 800)], {})
+    const cub = e.tableros.find((t) => t.rol === "cubierta")!
+    const a = cub.aberturas![0]
+    const [x0, x1, y0, y1] = [cub.x0 + a.u0, cub.x0 + a.u1, cub.y0 + a.v0, cub.y0 + a.v1]
+    const choca = e.tableros.filter((t) => /Bajo para parrilla/.test(t.nombre) && t.x1 > x0 && t.x0 < x1 && t.y1 > y0 && t.y0 < y1 && t.z1 > cub.z0 - 150)
+    expect(choca.map((t) => t.nombre)).toEqual([])
+  })
+  test("una parrilla en un gabinete poco hondo no lleva recorte y avisa", () => {
+    const e = escena([it("bajo-2p", 800), { ...it(PARRILLA, 800), fondo: 450 }], {})
+    expect(e.tableros.some((t) => t.rol === "cubierta" && t.aberturas)).toBe(false)
+    expect(tiene(e.avisos, /no cabe a lo hondo/)).toBe(true)
+    expect(e.aparatos.some((x) => x.tipo === "parrilla")).toBe(false)
+  })
+  test("campana corrida y alto encima de la estufa aunque haya campana: avisa", () => {
+    const e = escena([it("bajo-2p", 800), it(ESTUFA, 760), it("alto-2p", 1200), it(CAMPANA, 760)], {})
+    expect(tiene(e.avisos, /corrida del centro de la estufa/)).toBe(true)
+    expect(tiene(e.avisos, /queda en parte arriba de la estufa/)).toBe(true)
+  })
+  test("la chimenea que pasa por una ventana avisa", () => {
+    const e = escena([it("bajo-2p", 800), it(ESTUFA, 760), it("alto-2p", 800), it(CAMPANA, 760)], { aberturas: [{ id: "v", pared: "A", tipo: "ventana", desde: 850, ancho: 600, alto: 600, sobrePiso: 1100 }] })
+    expect(tiene(e.avisos, /Campana de pared tapa la ventana/)).toBe(true)
+  })
+  test("en la pared derecha el frente de la estufa mira hacia el cuarto (-x)", () => {
+    const der = (m: string, a: number) => ({ ...it(m, a), pared: "der" as const })
+    const e = escena([der("bajo-2p", 800), der(ESTUFA, 760)], { forma: "L", ladoL: "der" })
+    expect(e.aparatos.find((a) => a.tipo === "estufa")!.frente).toBe("x-")
+    const a = escena([it(ESTUFA, 760)], {})
+    expect(a.aparatos[0].frente).toBe("y-")
+  })
+  test("una estufa en la pared del fondo empuja a los muebles del lado", () => {
+    const e = escena([it(ESTUFA, 760), { ...it("bajo-2p", 800), pared: "izq" }], { forma: "L", ladoL: "izq" })
+    expect(e.inicioLado).toBeGreaterThan(600)
+  })
+  test("una parrilla en un gabinete angosto no lleva recorte y avisa", () => {
+    const e = escena([it("bajo-2p", 800), it(PARRILLA, 450)], {})
+    expect(e.tableros.find((t) => t.rol === "cubierta")!.aberturas).toBeUndefined()
+    expect(tiene(e.avisos, /la parrilla no cabe/)).toBe(true)
+  })
+  test("campana empotrada: recorte en el piso y ducto en el techo; muy alta, avisa la distancia", () => {
+    const e = escena([it(PARRILLA, 800), it(CAMPANA_EMPOTRADA, 800)], {})
+    const piso = e.tableros.find((t) => /Alto con campana empotrada: Piso$/.test(t.nombre))!
+    const techo = e.tableros.find((t) => /Alto con campana empotrada: Techo$/.test(t.nombre))!
+    expect(piso.aberturas?.length).toBe(1)
+    expect(techo.aberturas?.length).toBe(1)
+    expect(tiene(e.avisos, /no tiene campana/)).toBe(false)
+    const alta = escena([it(PARRILLA, 800), { ...it(CAMPANA_EMPOTRADA, 800), alto: 360 }], {})
+    expect(tiene(alta.avisos, /queda a \d+ mm de la parrilla/)).toBe(true)
+  })
+  test("campana sin estufa abajo y campana más angosta avisan", () => {
+    expect(tiene(escena([it("bajo-2p", 800), it(CAMPANA, 760)], {}).avisos, /no tiene estufa ni parrilla abajo/)).toBe(true)
+    expect(tiene(escena([it(ESTUFA, 900), it(CAMPANA, 600)], {}).avisos, /lo común es que la campana sea igual o más ancha/)).toBe(true)
+  })
+  test("estufa y campana en la pared izquierda se dibujan dentro del cuarto", () => {
+    const izq = (m: string, a: number) => ({ ...it(m, a), pared: "izq" as const })
+    const e = escena([izq("bajo-2p", 800), izq(ESTUFA, 760), izq(CAMPANA, 760)], { forma: "L", ladoL: "izq" })
+    for (const a of e.aparatos) {
+      expect(a.lo[0]).toBeGreaterThanOrEqual(-1)
+      expect(a.hi[0]).toBeLessThan(1000)
+    }
+    expect(tiene(e.avisos, /no tiene campana|no tiene estufa/)).toBe(false)
   })
 })
