@@ -380,22 +380,29 @@ export function ProgramaMuebles() {
 
   // ---- PDF para el cliente: el 3D como se ve, los muebles, acabados, herrajes y avisos ----
   const [haciendoPdf, setHaciendoPdf] = useState(false)
+  const captura = useRef<(() => string | null) | null>(null)
+  const pdfEnCurso = useRef(false)
   const descargarPdf = async () => {
-    if (haciendoPdf) return
+    if (pdfEnCurso.current) return
+    pdfEnCurso.current = true
     setHaciendoPdf(true)
     const selAntes = selId
     try {
       // Sin la pieza elegida resaltada en naranja: se quita, se deja pintar y luego se regresa.
+      const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
       if (selAntes) {
         setSelId(null)
-        await new Promise((r) => setTimeout(r, 150))
+        await espera(150)
+      }
+      // desde el paso 2 el 3D no está montado: se regresa al diseño y se espera a que aparezca
+      if (!captura.current) {
+        setPaso(1)
+        for (let i = 0; i < 40 && !captura.current; i++) await espera(100)
+        await espera(500)
       }
       let imagen: { bytes: Uint8Array; tipo: "jpg" } | undefined
-      const lienzo = visor.current?.querySelector("canvas")
-      if (lienzo && lienzo.width > 0) {
-        const url = lienzo.toDataURL("image/jpeg", 0.9)
-        if (url.startsWith("data:image/jpeg")) imagen = { bytes: Uint8Array.from(atob(url.split(",")[1]), (c) => c.charCodeAt(0)), tipo: "jpg" }
-      }
+      const url = captura.current?.()
+      if (url?.startsWith("data:image/jpeg")) imagen = { bytes: Uint8Array.from(atob(url.split(",")[1]), (c) => c.charCodeAt(0)), tipo: "jpg" }
       const nombreFrente = (f: string) => (f === "esquinero" ? "Esquinero" : FRENTES.find((x) => x.id === f)?.nombre || f)
       const muebles = items
         .filter((it) => !esHueco(it.modelo) && escena.prefijo[it.id])
@@ -404,8 +411,21 @@ export function ProgramaMuebles() {
           const md = modeloDe(it.modelo)!
           const op = opcionesModelo(md, it, ESCENA_INICIO.grosor)
           const f = it.frente || op.frente
-          const rep = it.repisas ?? op.repisas, caj = it.cajones ?? op.cajones, ci = it.cajonesInt ?? op.cajonesInternos ?? 0
-          const det = [nombreFrente(f), f === "cajones" ? `${caj} cajones` : rep ? `${rep} repisa${rep > 1 ? "s" : ""}${it.movibles ?? op.repisasMovibles ? " movibles" : ""}` : "", ci ? (ci > 1 ? `${ci} cajones por dentro` : "1 cajón por dentro") : "", op.colgador && f !== "cajones" ? "tubo para colgar" : ""]
+          // el detalle se cuenta de las piezas que de verdad salieron (lo que no cupo no aparece)
+          const pre = `${escena.prefijo[it.id]}${md.nombre}: ` // los tableros se llaman "M1 Closet esquinero: Repisa 1"
+          const nombres = escena.tableros.filter((tb) => tb.nombre.startsWith(pre)).map((tb) => tb.nombre.slice(pre.length))
+          const cuenta = (re: RegExp) => nombres.filter((n) => re.test(n)).length
+          const caj = cuenta(/^Cajón( \d+)?: frente interior$/)
+          const ci = cuenta(/^Cajón interior( \d+)?: frente interior$/)
+          const rep = cuenta(/^Repisa( \d+)?$/), mov = cuenta(/^Repisa movible( \d+)?$/)
+          const det = [
+            nombreFrente(f),
+            caj ? `${caj} ${caj > 1 ? "cajones" : "cajón"}` : "",
+            rep ? `${rep} repisa${rep > 1 ? "s" : ""}` : "",
+            mov ? `${mov} repisa${mov > 1 ? "s movibles" : " movible"}` : "",
+            ci ? (ci > 1 ? `${ci} cajones por dentro` : "1 cajón por dentro") : "",
+            nombres.includes("Tubo de colgar") ? "tubo para colgar" : "",
+          ]
           return { clave: escena.prefijo[it.id].trim(), nombre: md.nombre, medidas: `${it.ancho} × ${it.alto} × ${it.fondo} mm`, pared: NOMBRE_PARED[paredDe(it)], detalle: det.filter(Boolean).join(", ") }
         })
       const forma = cuarto.forma === "recta" ? "En línea" : cuarto.forma === "L" ? "En L" : "En U"
@@ -422,7 +442,7 @@ export function ProgramaMuebles() {
           ["Cubierta", escena.cubiertas.length ? "Madera de encino 28 mm" : "Sin cubierta"],
           ["Cuarto", `${forma}${cuarto.isla ? " con isla" : ""} · pared del fondo ${cuarto.ancho} mm · techo ${cuarto.alto} mm`],
         ],
-        resumen: { muebles: nMuebles, piezas: m.piezas.length, hojas: precio.hojas, tableros: precio.tableros, herrajes: precio.herrajes, total: precio.total, aparte: precio.aparte },
+        resumen: { muebles: muebles.length, piezas: m.piezas.length, hojas: precio.hojas, tableros: precio.tableros, herrajes: precio.herrajes, total: precio.total, aparte: precio.aparte },
         compras: m.compras.map((c) => ({ nombre: c.nombre, cantidad: c.cantidad })),
         avisos: escena.avisos,
         leyenda: LEYENDA_REFERENCIA,
@@ -433,7 +453,10 @@ export function ProgramaMuebles() {
       a.download = `${nombre.replace(/[^\p{L}\p{N} _-]/gu, "").trim().replace(/\s+/g, "-") || "proyecto"}-hetna.pdf`
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    } catch {
+      alert("No se pudo hacer el PDF. Recarga la página e intenta de nuevo.")
     } finally {
+      pdfEnCurso.current = false
       setHaciendoPdf(false)
       if (selAntes) setSelId((s) => s ?? selAntes)
     }
@@ -702,7 +725,7 @@ export function ProgramaMuebles() {
               ajustar={ajustar}
               colocacion={escena.colocacion}
               ambiente={ambiente}
-              capturable
+              capturar={captura}
               alSeleccionar={(i) => {
                 const p = i === null ? null : m.piezas.find((x) => x.indice === i)
                 elegir(p ? itemDeNombre(escena, p.nombre) : null)
@@ -789,7 +812,7 @@ export function ProgramaMuebles() {
                   ) : (
                     <>
                       <Contador etiqueta="Repisas" valor={efectivo!.repisas} min={0} max={8} cambiar={(n) => editar({ repisas: n })} />
-                      {efectivo!.repisas > 0 && efectivo!.frente !== "cajon-puertas" && (
+                      {efectivo!.repisas > 0 && (
                         <label className="flex items-center gap-2 text-[12px] text-[#C9D2E0]">
                           <input type="checkbox" checked={efectivo!.movibles} onChange={(e) => editar({ movibles: e.target.checked })} className="h-4 w-4 accent-[#FF6A1A]" />
                           Repisas movibles (se suben o bajan sobre pijas)

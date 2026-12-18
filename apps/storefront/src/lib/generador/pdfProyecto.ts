@@ -53,7 +53,19 @@ export async function pdfProyecto(d: DatosPdf): Promise<Uint8Array> {
     const r: string[] = []
     for (const parrafo of latin1(texto).split("\n")) {
       let linea = ""
-      for (const palabra of parrafo.split(/\s+/).filter(Boolean)) {
+      // una palabra más ancha que el renglón (un nombre sin espacios) se parte por letras
+      const palabras: string[] = []
+      for (const pal of parrafo.split(/\s+/).filter(Boolean)) {
+        let resto = pal
+        while (f.widthOfTextAtSize(resto, tam) > ancho && resto.length > 1) {
+          let n = resto.length - 1
+          while (n > 1 && f.widthOfTextAtSize(resto.slice(0, n), tam) > ancho) n--
+          palabras.push(resto.slice(0, n))
+          resto = resto.slice(n)
+        }
+        palabras.push(resto)
+      }
+      for (const palabra of palabras) {
         const prueba = linea ? `${linea} ${palabra}` : palabra
         if (f.widthOfTextAtSize(prueba, tam) <= ancho || !linea) linea = prueba
         else {
@@ -86,8 +98,8 @@ export async function pdfProyecto(d: DatosPdf): Promise<Uint8Array> {
       y -= tam * (o.inter || 1.4)
     }
   }
-  const titulo = (t: string) => {
-    espacio(40)
+  const titulo = (t: string, minimo = 40) => {
+    espacio(minimo)
     y -= 10
     hoja.drawText(latin1(t), { x: ORILLA, y: y - 13, size: 13, font: negrita, color: TINTA })
     y -= 19
@@ -119,30 +131,34 @@ export async function pdfProyecto(d: DatosPdf): Promise<Uint8Array> {
   }
 
   // precio
-  const cajaH = 30 * MM
+  const det = [`Tableros (${d.resumen.hojas} hojas): ${pesos(d.resumen.tableros)}`, `Herrajes: ${pesos(d.resumen.herrajes)}`, ...(d.resumen.aparte.length ? [`Aparte: ${d.resumen.aparte.join(", ")}`] : [])]
+  const lineasDet = det.flatMap((l) => renglones(l, 9, anchoUtil / 2 - 8 * MM))
+  const cajaH = Math.max(30 * MM, 8 * MM + lineasDet.length * 12)
   espacio(cajaH + 10)
   hoja.drawRectangle({ x: ORILLA, y: y - cajaH, width: anchoUtil, height: cajaH, borderColor: LINEA, borderWidth: 1, color: rgb(1, 0.97, 0.94) })
   hoja.drawText("Tableros y herrajes, aproximado", { x: ORILLA + 5 * MM, y: y - 8 * MM, size: 10, font: negrita, color: GRIS })
   hoja.drawText(pesos(d.resumen.total), { x: ORILLA + 5 * MM, y: y - 18 * MM, size: 26, font: negrita, color: TINTA })
-  const det = [`Tableros (${d.resumen.hojas} hojas): ${pesos(d.resumen.tableros)}`, `Herrajes: ${pesos(d.resumen.herrajes)}`, ...(d.resumen.aparte.length ? [`Aparte: ${d.resumen.aparte.join(", ")}`] : [])]
   let yd = y - 8 * MM
-  for (const l of det) {
-    for (const r of renglones(l, 9, anchoUtil / 2 - 8 * MM)) {
-      hoja.drawText(r, { x: ORILLA + anchoUtil / 2, y: yd, size: 9, font: letra, color: TINTA })
-      yd -= 12
-    }
+  for (const r of lineasDet) {
+    hoja.drawText(r, { x: ORILLA + anchoUtil / 2, y: yd, size: 9, font: letra, color: TINTA })
+    yd -= 12
   }
   y -= cajaH + 6
   texto(d.leyenda, { tam: 8, color: GRIS })
   texto("No incluye corte, enchapado de cantos, armado, flete ni instalación: eso lo cotiza el taller.", { tam: 8, color: GRIS })
 
   // ---- muebles ----
-  titulo("Muebles")
-  const cols = [{ t: "", w: 12 * MM }, { t: "Mueble", w: 62 * MM }, { t: "Ancho × alto × fondo", w: 42 * MM }, { t: "Pared", w: 22 * MM }, { t: "Frente y detalle", w: anchoUtil - 138 * MM }]
+  titulo("Muebles", 100) // el título no se queda solo al pie: pide lugar para el encabezado y una fila
+  const cols = [{ t: "", w: 12 * MM }, { t: "Mueble", w: 54 * MM }, { t: "Ancho × alto × fondo", w: 40 * MM }, { t: "Pared", w: 30 * MM }, { t: "Frente y detalle", w: anchoUtil - 136 * MM }]
+  const encabezado = cols.map((c) => c.t)
   const fila = (vals: string[], f = letra, fondo?: ReturnType<typeof rgb>) => {
     const partes = vals.map((v, i) => renglones(v, 9, cols[i].w - 4, f))
     const h = Math.max(...partes.map((p) => p.length)) * 11 + 6
-    espacio(h)
+    if (y - h < ORILLA + 10) {
+      // hoja nueva a media tabla: se repite el encabezado
+      nuevaHoja()
+      if (vals !== encabezado) fila(encabezado, negrita, rgb(0.95, 0.96, 0.97))
+    }
     if (fondo) hoja.drawRectangle({ x: ORILLA, y: y - h, width: anchoUtil, height: h, color: fondo })
     let x = ORILLA
     partes.forEach((p, i) => {
@@ -152,7 +168,7 @@ export async function pdfProyecto(d: DatosPdf): Promise<Uint8Array> {
     y -= h
     hoja.drawLine({ start: { x: ORILLA, y }, end: { x: ANCHO - ORILLA, y }, thickness: 0.5, color: LINEA })
   }
-  fila(cols.map((c) => c.t), negrita, rgb(0.95, 0.96, 0.97))
+  fila(encabezado, negrita, rgb(0.95, 0.96, 0.97))
   for (const m of d.muebles) fila([m.clave, m.nombre, m.medidas, m.pared, m.detalle])
 
   // ---- acabados ----

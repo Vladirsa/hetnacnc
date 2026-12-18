@@ -237,7 +237,7 @@ export default function Mueble3D({
   alEmpujar,
   cajaDe,
   resaltar,
-  capturable = false,
+  capturar,
 }: {
   piezas: PiezaVista[]
   sueltos?: CajaVista[] // tableros que no tocan al mueble (se muestran en rojo)
@@ -256,7 +256,7 @@ export default function Mueble3D({
   alEmpujar?: (indice: number, eje: Eje, lado: 0 | 1, delta: number) => void
   cajaDe?: (indice: number) => CajaVista | null // caja del tablero (para la vista previa al arrastrar)
   resaltar?: number[] // piezas que se pintan como elegidas además de la seleccionada (un mueble entero)
-  capturable?: boolean // guarda la imagen dibujada para poder copiarla (PDF); sólo se lee al montar
+  capturar?: { current: (() => string | null) | null } // aquí se deja una función que dibuja la vista y la regresa como JPEG (PDF)
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const st = useRef<{
@@ -290,7 +290,7 @@ export default function Mueble3D({
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(0x0f151e)
     const camera = new THREE.PerspectiveCamera(40, Math.max(1, el.clientWidth) / Math.max(1, el.clientHeight), 1, 50000)
-    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: capturable })
+    const renderer = new THREE.WebGLRenderer({ antialias: true })
     pintarEscena(scene) // fondo blanco o negro según el botón de la barra
     const quitarTema = alCambiarTema(() => {
       pintarEscena(scene)
@@ -455,9 +455,17 @@ export default function Mueble3D({
     renderer.domElement.addEventListener("pointerdown", abajo)
     renderer.domElement.addEventListener("pointermove", mueve)
     renderer.domElement.addEventListener("pointerup", arriba)
+    // dibujar y copiar en el mismo paso: así no hace falta guardar cada cuadro (preserveDrawingBuffer)
+    if (capturar)
+      capturar.current = () => {
+        if (!renderer.domElement.width) return null
+        renderer.render(scene, camera)
+        return renderer.domElement.toDataURL("image/jpeg", 0.9)
+      }
 
     return () => {
       activo = false
+      if (capturar) capturar.current = null
       quitarTema()
       ro.disconnect()
       renderer.domElement.removeEventListener("pointerdown", abajo)
@@ -468,7 +476,7 @@ export default function Mueble3D({
       if (renderer.domElement.parentNode === el) el.removeChild(renderer.domElement)
       st.current = null
     }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- capturable sólo se lee al crear el renderer
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- capturar es una ref: sólo se lee al montar
 
   // cualquier cambio que pase por React vuelve a dibujar unos cuadros
   useEffect(() => {

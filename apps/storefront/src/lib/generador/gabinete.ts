@@ -110,14 +110,17 @@ export function gabinete(o0: OpcionesGabinete): { tableros: TableroC[]; avisos: 
     else {
       const calza = o.frente === "nada" ? 0 : e
       const yInt = calza ? 60 : 0
-      const largoInt = LARGOS.find((l) => l <= hondo - 20 - yInt) || 250
-      if (calza) {
-        t.push({ nombre: "Calza izquierda de cajones", plano: "lateral", rol: "estructura", x0: xi0, x1: xi0 + calza, y0: yInt, y1: yInt + largoInt + 5, z0: zInt0, z1: zZona })
-        t.push({ nombre: "Calza derecha de cajones", plano: "lateral", rol: "estructura", x0: xi1 - calza, x1: xi1, y0: yInt, y1: yInt + largoInt + 5, z0: zInt0, z1: zZona })
+      const largoInt = LARGOS.find((l) => l <= hondo - 20 - yInt) || 0
+      if (!largoInt) avisos.push("No caben los cajones por dentro: el mueble es muy poco hondo, dale más fondo.")
+      else {
+        if (calza) {
+          t.push({ nombre: "Calza izquierda de cajones", plano: "lateral", rol: "estructura", x0: xi0, x1: xi0 + calza, y0: yInt, y1: yInt + largoInt + 5, z0: zInt0, z1: zZona })
+          t.push({ nombre: "Calza derecha de cajones", plano: "lateral", rol: "estructura", x0: xi1 - calza, x1: xi1, y0: yInt, y1: yInt + largoInt + 5, z0: zInt0, z1: zZona })
+        }
+        t.push({ nombre: "Repisa sobre cajones", plano: "horizontal", rol: "estructura", x0: xi0, x1: xi1, y0: 0, y1: fondoRepisa, z0: zZona, z1: zZona + e })
+        for (let i = 0; i < nInt; i++) cajaCajon(nInt > 1 ? `Cajón interior ${i + 1}` : "Cajón interior", xi0 + calza + 12.7, xi1 - calza - 12.7, zInt0 + i * hZ + 15, zInt0 + (i + 1) * hZ - 30, yInt, largoInt)
+        zBase = zZona + e
       }
-      t.push({ nombre: "Repisa sobre cajones", plano: "horizontal", rol: "estructura", x0: xi0, x1: xi1, y0: 0, y1: fondoRepisa, z0: zZona, z1: zZona + e })
-      for (let i = 0; i < nInt; i++) cajaCajon(nInt > 1 ? `Cajón interior ${i + 1}` : "Cajón interior", xi0 + calza + 12.7, xi1 - calza - 12.7, zInt0 + i * hZ + 15, zInt0 + (i + 1) * hZ - 30, yInt, largoInt)
-      zBase = zZona + e
     }
   }
   // closet: maletero (repisa fija) a 35 cm del techo y tubo de colgar 6 cm abajo; lo que queda
@@ -175,13 +178,16 @@ export function gabinete(o0: OpcionesGabinete): { tableros: TableroC[]; avisos: 
     t.push({ nombre: "Puerta abatible", plano: "frontal", rol: "puerta", bisagra: "arriba", jaladera: 128, x0: fx0, x1: fx1, y0: yF0, y1: yF1, z0: fz0, z1: fz1 })
   } else if (o.frente === "esquinero") {
     // esquinero ciego: la puerta de un lado y un panel fijo donde llega el otro tramo de la cocina
-    const anchoPuerta = o.ciego ? Math.max(250, Math.min(600, fx1 - fx0 - o.ciego - 3)) : Math.min(500, Math.max(300, A - 450))
+    if (o.ciego && fx1 - fx0 - o.ciego - 3 < 250)
+      avisos.push(`El esquinero es muy angosto para la esquina: la puerta queda tapada por el mueble de al lado. Dale al menos ${Math.ceil(o.ciego + 260)} mm de ancho.`)
+    const anchoPuerta = Math.min(fx1 - fx0, o.ciego ? Math.max(250, Math.min(600, fx1 - fx0 - o.ciego - 3)) : Math.min(500, Math.max(300, A - 450)))
+    const conPanel = fx1 - fx0 - anchoPuerta - 3 >= 50
     if (o.ciegoLado === "izq") {
-      t.push({ nombre: "Panel ciego", plano: "frontal", rol: "frente", jaladera: 0, x0: fx0, x1: fx1 - anchoPuerta - 3, y0: yF0, y1: yF1, z0: fz0, z1: fz1 })
-      t.push({ nombre: "Puerta", plano: "frontal", rol: "puerta", bisagra: "der", jaladera: 128, x0: fx1 - anchoPuerta, x1: fx1, y0: yF0, y1: yF1, z0: fz0, z1: fz1 })
+      if (conPanel) t.push({ nombre: "Panel ciego", plano: "frontal", rol: "frente", jaladera: 0, x0: fx0, x1: fx1 - anchoPuerta - 3, y0: yF0, y1: yF1, z0: fz0, z1: fz1 })
+      t.push({ nombre: "Puerta", plano: "frontal", rol: "puerta", bisagra: "der", jaladera: 128, x0: conPanel ? fx1 - anchoPuerta : fx0, x1: fx1, y0: yF0, y1: yF1, z0: fz0, z1: fz1 })
     } else {
-      t.push({ nombre: "Puerta", plano: "frontal", rol: "puerta", bisagra: "izq", jaladera: 128, x0: fx0, x1: fx0 + anchoPuerta, y0: yF0, y1: yF1, z0: fz0, z1: fz1 })
-      t.push({ nombre: "Panel ciego", plano: "frontal", rol: "frente", jaladera: 0, x0: fx0 + anchoPuerta + 3, x1: fx1, y0: yF0, y1: yF1, z0: fz0, z1: fz1 })
+      t.push({ nombre: "Puerta", plano: "frontal", rol: "puerta", bisagra: "izq", jaladera: 128, x0: fx0, x1: conPanel ? fx0 + anchoPuerta : fx1, y0: yF0, y1: yF1, z0: fz0, z1: fz1 })
+      if (conPanel) t.push({ nombre: "Panel ciego", plano: "frontal", rol: "frente", jaladera: 0, x0: fx0 + anchoPuerta + 3, x1: fx1, y0: yF0, y1: yF1, z0: fz0, z1: fz1 })
     }
   } else if (o.frente === "cajon-puertas") {
     const fSep = fz1 - altoCajonArriba

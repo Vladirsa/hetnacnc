@@ -421,7 +421,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
       const lados: ("izq" | "der")[] = c.forma === "L" ? [c.ladoL] : c.forma === "U" ? ["izq", "der"] : []
       for (const l of lados) {
         const enEsquina = l === "izq" ? pisoA[0] : pisoA[pisoA.length - 1]
-        if (enEsquina && modeloDe(enEsquina.modelo)?.receta.frente !== "esquinero" && enEsquina.frente !== "esquinero" && !esHueco(enEsquina.modelo))
+        if (enEsquina && (enEsquina.frente || modeloDe(enEsquina.modelo)?.receta.frente) !== "esquinero" && !esHueco(enEsquina.modelo))
           avisos.push(`Consejo: en la esquina ${l === "izq" ? "izquierda" : "derecha"} de la pared del fondo va mejor un «${modeloDe(enEsquina.modelo)?.grupo === "Closet" ? "Closet esquinero" : "Esquinero ciego"}» (aprovecha el rincón).`)
       }
     } else if (p === "izq" || p === "der") {
