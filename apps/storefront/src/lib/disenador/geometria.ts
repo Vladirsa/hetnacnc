@@ -27,7 +27,8 @@ export type Hoja = { ancho: number; alto: number; espesor: number }
 /** Cota: medida visible entre dos puntos. d = separación de la línea de cota (mm; positivo a la izquierda de a→b). No se maquina. */
 /** Cotas especiales: radio (a = centro, b = punto del borde), diámetro (igual) y ángulo (v = vértice, a y b = un punto de cada lado, d = radio del arco). */
 export type TipoCota = "radio" | "diametro" | "angulo"
-export type Cota = { id: string; a: P; b: P; d: number; ra?: Ancla; rb?: Ancla; tipo?: TipoCota; v?: P }
+/** par: nombre del parámetro que manda sobre la longitud de esta cota (ver parametros.ts). */
+export type Cota = { id: string; a: P; b: P; d: number; ra?: Ancla; rb?: Ancla; tipo?: TipoCota; v?: P; par?: string }
 /** Punto al que se pega un extremo de la cota: un nodo de una forma, o una esquina de la caja de varias formas. Así la cota sigue a la pieza. */
 export type Ancla = { f: string; n: number } | { c: string[]; x: 0 | 1; y: 0 | 1 }
 const esAncla = (a: unknown): a is Ancla => {
@@ -37,7 +38,7 @@ const esAncla = (a: unknown): a is Ancla => {
   return Array.isArray(o.c) && o.c.every((x) => typeof x === "string") && (o.x === 0 || o.x === 1) && (o.y === 0 || o.y === 1)
 }
 export const limpiarCota = (c: Cota): Cota => {
-  const { ra, rb, tipo, v, ...base } = c
+  const { ra, rb, tipo, v, par, ...base } = c
   const pto = Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === "number" && Number.isFinite(x))
   return {
     ...base,
@@ -45,11 +46,12 @@ export const limpiarCota = (c: Cota): Cota => {
     ...(esAncla(rb) ? { rb } : {}),
     ...(tipo === "radio" || tipo === "diametro" || tipo === "angulo" ? { tipo } : {}),
     ...(pto ? { v: [v![0], v![1]] as P } : {}),
+    ...(typeof par === "string" && par.trim() ? { par: par.trim().slice(0, 30) } : {}),
   }
 }
 /** Guía: línea de ayuda infinita (vertical en x = pos, u horizontal en y = pos). Atrae el cursor y no se maquina. */
 export type Guia = { id: string; eje: "x" | "y"; pos: number }
-export type Documento = { version: 1; nombre: string; formas: Forma[]; capas: Capa[]; hoja: Hoja; unidades: "mm" | "in"; relieve?: RelieveDoc; cotas?: Cota[]; guias?: Guia[] }
+export type Documento = { version: 1; nombre: string; formas: Forma[]; capas: Capa[]; hoja: Hoja; unidades: "mm" | "in"; relieve?: RelieveDoc; cotas?: Cota[]; guias?: Guia[]; parametros?: Record<string, number> }
 export type Caja = { x0: number; y0: number; x1: number; y1: number }
 
 export const TOL = 0.02
@@ -745,6 +747,9 @@ export function documentoValido(x: unknown): Documento | null {
     unidades: d.unidades === "in" ? "in" : "mm",
     ...(relieveValido(d.relieve) ? { relieve: relieveValido(d.relieve) } : {}),
     ...(Array.isArray(d.cotas) ? { cotas: d.cotas.filter((c) => c && typeof c.id === "string" && pt(c.a) && pt(c.b) && num(c.d)).map(limpiarCota) } : {}),
+    ...(d.parametros && typeof d.parametros === "object" && !Array.isArray(d.parametros)
+      ? { parametros: Object.fromEntries(Object.entries(d.parametros).filter(([k, v]) => k.trim() && k.length <= 30 && num(v) && v > 0)) }
+      : {}),
     ...(Array.isArray(d.guias) ? { guias: d.guias.filter((g) => g && typeof g.id === "string" && (g.eje === "x" || g.eje === "y") && num(g.pos)) } : {}),
   }
 }

@@ -37,6 +37,7 @@ import { leerPDF } from "@/lib/generador/leerPDF"
 import { useTinta } from "@/lib/hetna/tema-estudio"
 import { desplazamiento, leerMedida } from "@/lib/disenador/medidas"
 import { sabeLetra, textoUnaLinea } from "@/lib/disenador/letraLinea"
+import { aplicarParametro, esMandable, fijarLongitudCota, ligarParametro, longitudCota, quitarParametro } from "@/lib/disenador/parametros"
 import { aplicarCopiaAlBloque, colocarEnlazado, copiaDeSeleccion, copiasDe, soltarEnlace } from "@/lib/disenador/bloquesEnlazados"
 import { ajustarACurva, rectanguloPor3, copiasEnCurva, dividirConVector, espiral, inclinar } from "@/lib/disenador/copias"
 import { acotarCaja, anclaEnPunto, circuloDeForma, geometriaCota, resolverCota, separacionPor } from "@/lib/disenador/cotas"
@@ -122,7 +123,7 @@ const TAB_DE: Record<string, Pestana> = {
   "Selección": "objeto", "Editar objetos": "objeto", "Alinear": "objeto",
   "Biblioteca de formas": "crear", "Letra de una línea y plantilla (stencil)": "crear", "Gadgets": "crear", "Bloques reutilizables": "crear", "Copias a lo largo, dividir e inclinar": "crear", "Copias en fila": "crear", "Copias en círculo": "crear",
   "Combinar": "combinar", "Contorno paralelo (offset)": "combinar", "Fabricación": "combinar",
-  "Diseño": "diseno", "Cotas y guías": "diseno", "Imagen para calcar": "diseno",
+  "Diseño": "diseno", "Cotas y guías": "diseno", "Medidas con nombre (parámetros)": "diseno", "Imagen para calcar": "diseno",
   "Guardar y abrir": "archivo", "Historial de cambios": "archivo", "Archivo": "archivo",
 }
 const PanelCtx = createContext<{ pestana: Pestana; abrir: string; n: number }>({ pestana: "objeto", abrir: "", n: 0 })
@@ -3477,6 +3478,40 @@ export function DisenadorVectorial() {
             </div>
           ))}
           <Nota>Las guías atraen el cursor al dibujar y no se maquinan. Se pueden escribir exactas.</Nota>
+        </Bloque>
+
+        <Bloque titulo="Medidas con nombre (parámetros)">
+          <Nota>Cambia la medida de una cota y la figura se estira o se mueve. Si le pones un nombre (por ejemplo «ancho»), todas las cotas con ese nombre miden lo mismo y se cambian en un solo lugar.</Nota>
+          {(doc.cotas ?? []).filter(esMandable).map((c, i) => {
+            const horizontal = Math.abs(c.b[0] - c.a[0]) >= Math.abs(c.b[1] - c.a[1])
+            return (
+              <div key={c.id} className="overflow-hidden rounded-[6px] border border-white/[0.08]">
+                <Num etiqueta={`${horizontal ? t("Ancho") : t("Alto")} ${i + 1}`} valor={String(enU(longitudCota(doc, c)))} sufijo={sufijo} cambiar={(v) => {
+                  const mm = deU(v)
+                  if (!(mm > 0)) return setAviso("Escribe una medida mayor que cero.")
+                  cambiar((d) => (c.par ? aplicarParametro(d, c.par, mm) : fijarLongitudCota(d, c.id, mm)))
+                }} />
+                <Num etiqueta="Nombre" valor={c.par ?? ""} sufijo="" cambiar={(v) => cambiar((d) => ligarParametro(d, c.id, v))} />
+              </div>
+            )
+          })}
+          {!(doc.cotas ?? []).some(esMandable) && <Nota>No hay cotas pegadas a figuras. Elige una figura y toca «Acotar lo elegido» en Cotas y guías, o pon una cota tocando nodos.</Nota>}
+          {Object.entries(doc.parametros ?? {}).map(([nombre, valor]) => {
+            const desfasada = (doc.cotas ?? []).some((c) => c.par === nombre && Math.abs(longitudCota(doc, c) - valor) > 0.01)
+            return (
+              <div key={nombre} className="flex items-center gap-1.5">
+                <div className="min-w-0 flex-1 overflow-hidden rounded-[6px] border border-white/[0.08]">
+                  <Num etiqueta={nombre} valor={String(enU(valor))} sufijo={sufijo} cambiar={(v) => {
+                    const mm = deU(v)
+                    if (!(mm > 0)) return setAviso("Escribe una medida mayor que cero.")
+                    cambiar((d) => aplicarParametro(d, nombre, mm))
+                  }} />
+                  {desfasada && <p className="m-0 px-2 py-1 text-[11px] text-[#FBBF24]"><T>Una cota ya no mide esto (la moviste a mano). Vuelve a escribir el valor para igualarlas.</T></p>}
+                </div>
+                <button type="button" aria-label={t("Borrar el parámetro")} title={t("Borrar el parámetro")} onClick={() => cambiar((d) => quitarParametro(d, nombre))} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-[#4A1D1D] text-[#FCA5A5] hover:bg-[#5C2424]">×</button>
+              </div>
+            )
+          })}
         </Bloque>
 
         <Bloque titulo="Imagen para calcar">
