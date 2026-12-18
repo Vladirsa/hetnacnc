@@ -8,7 +8,7 @@ import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useState } from "react"
 
 export type CupoVista = { incluido: boolean; limite: number | null; usadas: number; restantes: number | null }
-export type EstadoCamVista = { plan: string; plan_nombre: string; basico: CupoVista; torno: CupoVista; grabado: boolean; multieje: boolean }
+export type EstadoCamVista = { plan: string; plan_nombre: string; basico: CupoVista; torno: CupoVista; plasma?: boolean; grabado: boolean; multieje: boolean }
 export type NegadoCam = { codigo: "sesion" | "plan" | "cupo" | "servicio"; mensaje: string; plan_necesario?: string; estado?: EstadoCamVista }
 
 const PLANES = "/mx/servicios/cotizador-cnc#planes"
@@ -35,6 +35,12 @@ export function textoCupo(sesion: boolean, c: CupoVista | undefined, plan: strin
   if (!c.incluido) return `${que} se descarga con plan Taller o mayor. Tu plan es ${plan}.`
   if (c.restantes === null) return `Plan ${plan}: descargas sin límite.`
   return `Plan ${plan}: te quedan ${c.restantes} de ${c.limite} programas este mes.`
+}
+
+/** Línea de cupo del corte por plasma: calcular y simular es libre; descargar es desde el plan Taller. */
+export function textoCupoPlasma(sesion: boolean, incluido: boolean | undefined, plan: string | undefined): string {
+  if (incluido) return `Plan ${plan}: el corte por plasma se descarga sin límite.`
+  return sesion ? `El corte por plasma se descarga con plan Taller o mayor. Tu plan es ${plan}. Calcular y simular es gratis.` : "Calcular y simular es gratis. El corte por plasma se descarga con plan Taller o mayor."
 }
 
 export function CandadoCam({ negado, oscuro = false, regreso }: { negado: NegadoCam; oscuro?: boolean; regreso: string }) {

@@ -54,5 +54,6 @@ export default async function verPlanCam({ container, args }: ExecArgs) {
   console.log(`CAM Studio (${cam.mes}) — plan ${cam.plan_nombre}`)
   console.log(`  2D y 3D: ${cupo(cam.basico)}`)
   console.log(`  Torno:   ${cupo(cam.torno)}`)
+  console.log(`  Plasma:  ${cam.plasma ? "sí" : "no"}`)
   console.log(`  Grabado en torno: ${cam.grabado ? "sí" : "no"} | 4 y 5 ejes: ${cam.multieje ? "sí" : "no"}\n`)
 }
