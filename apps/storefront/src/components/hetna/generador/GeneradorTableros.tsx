@@ -150,7 +150,8 @@ export type DisenoInicial = { nombre: string; tableros: TableroC[]; grosor: numb
 // sinBiblioteca: lo abre el Estudio de Muebles con su cocina ya armada; la biblioteca de
 // aquí la cambiaría por un solo gabinete, así que no se muestra (se diseña en el estudio).
 // alPagar: avisa a quien lo contiene (el Cuarto completo) que este diseño ya se pagó, para soltar sus etiquetas
-export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vistaInicial, sinBiblioteca = false, alPagar }: { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d"; sinBiblioteca?: boolean; alPagar?: () => void }) {
+// claveAlias / alClave: el Cuarto completo y este paso 2 comparten el cupo del presupuesto con sus dos claves
+export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vistaInicial, sinBiblioteca = false, alPagar, claveAlias, alClave }: { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d"; sinBiblioteca?: boolean; alPagar?: () => void; claveAlias?: string; alClave?: (clave: string) => void }) {
   const inicioCocina = enfoque === "cocina" ? gabinete(opcionesModelo(MODELOS_COCINA[1], MODELOS_COCINA[1].medidas, 18)).tableros : null
   const { locale } = useParams<{ locale: string }>()
   const [nombre, setNombre] = useState(inicial?.nombre || (enfoque === "cocina" ? MODELOS_COCINA[1].nombre : EJEMPLO.nombre))
@@ -659,7 +660,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
     if (!w) return setAvisoDoc("Permite las ventanas emergentes para ver el documento.")
     w.document.write("<p style='font-family:sans-serif;padding:20px'>Preparando tu presupuesto…</p>")
     setRevisandoPresu(true)
-    const r = await permisoPresupuesto(claveDiseno(clave))
+    const r = await permisoPresupuesto(claveDiseno(clave), claveAlias)
     setRevisandoPresu(false)
     if (!r.ok) {
       w.close()
@@ -741,6 +742,10 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
   const herramientaCobro = varios ? "cocina" : "mueble"
   const costoCreditos = creditosDescarga(herramientaCobro, m.piezas.length)
   const pagadoEste = !!pagados[claveDiseno(clave)]
+  const claveCobroActual = claveDiseno(clave)
+  useEffect(() => {
+    alClave?.(claveCobroActual)
+  }, [claveCobroActual, alClave])
   const [recargaSaldo, setRecargaSaldo] = useState(0)
   // su plan de taller (Taller, Pro o Industrial) incluye la descarga: no gasta créditos
   const [incluidoPlan, setIncluidoPlan] = useState(false)

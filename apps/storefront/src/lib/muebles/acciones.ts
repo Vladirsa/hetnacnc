@@ -20,7 +20,7 @@ async function llamar<T>(ruta: string, cuerpo: unknown): Promise<({ ok: true } &
   const auth = (await getAuthHeaders()) as { authorization?: string }
   if (!auth.authorization) return { ok: false, mensaje: "Inicia sesión para usar tus créditos.", noAutenticado: true }
   try {
-    const res = await fetch(`${MEDUSA_BACKEND_URL}${ruta}`, { method: "POST", headers: await encabezados(), body: JSON.stringify(cuerpo), cache: "no-store" })
+    const res = await fetch(`${MEDUSA_BACKEND_URL}${ruta}`, { method: "POST", headers: await encabezados(), body: JSON.stringify(cuerpo), cache: "no-store", signal: AbortSignal.timeout(30000) })
     if (res.status === 401) return { ok: false, mensaje: "Tu sesión expiró. Vuelve a iniciar sesión.", noAutenticado: true }
     const datos = (await res.json().catch(() => null)) as ({ ok?: boolean; mensaje?: string; message?: string; saldoInsuficiente?: boolean; sinVinculo?: boolean; cupo?: boolean } & T) | null
     // `message`: el aviso de "confirma tu correo" (403) que manda el backend antes de gastar créditos
@@ -38,8 +38,9 @@ export async function cobrarDescargaMueble(clave: string, descripcion: string, h
 }
 
 // PDF del presupuesto: 1 diseño gratis al mes; libre si ya pagó la descarga de ese diseño o tiene plan
-export async function permisoPresupuesto(clave: string) {
-  return llamar<{ motivo: "plan" | "pagado" | "gratis" | "repetido" }>("/store/muebles/presupuesto", { clave })
+// alias: la otra clave del mismo proyecto (Cuarto completo y su paso 2), para no gastar dos cupos
+export async function permisoPresupuesto(clave: string, alias?: string | null) {
+  return llamar<{ motivo: "plan" | "pagado" | "gratis" | "repetido" }>("/store/muebles/presupuesto", { clave, ...(alias && alias !== clave ? { alias } : {}) })
 }
 
 export type PartidaCotizador = { concepto: string; cantidad: number; precio: number }

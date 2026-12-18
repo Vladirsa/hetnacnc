@@ -15,4 +15,7 @@ describe("PDF del presupuesto (B5)", () => {
     expect(decidirPresupuesto({ ...base, pagado: true, usadasMes: ["otro0000"] })).toEqual({ ok: true, motivo: "pagado", anotar: false })
     expect(decidirPresupuesto({ ...base, planPago: true, usadasMes: ["otro0000"] })).toEqual({ ok: true, motivo: "plan", anotar: false })
   })
+  it("la otra clave del mismo proyecto (alias) cuenta como el mismo diseño", () => {
+    expect(decidirPresupuesto({ ...base, alias: "paso2xyz", usadasMes: ["paso2xyz"] })).toEqual({ ok: true, motivo: "repetido", anotar: false })
+  })
 })

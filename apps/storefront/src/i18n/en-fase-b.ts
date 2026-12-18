@@ -71,4 +71,12 @@ export const EN_FASE_B: Record<string, string> = {
   "Ya usaste tu presupuesto gratis del mes. Baja los archivos del proyecto ($50 MXN) en «Piezas y fabricar» y el PDF queda libre; con plan Taller, Pro o Industrial es sin límite.": "You've used your free estimate for this month. Download the project files ($50 MXN) in “Piezas y fabricar” and the PDF is unlocked; with the Taller, Pro or Industrial plan it's unlimited.",
   "Tu cuenta gratis incluye 1 presupuesto al mes y ya lo usaste. Baja los archivos de este diseño ($20 un mueble suelto, $50 un proyecto) y su presupuesto queda libre, o con plan Taller, Pro o Industrial es sin límite.": "Your free account includes 1 estimate per month and you've used it. Download this design's files ($20 for a single piece, $50 for a project) and its estimate is unlocked, or with the Taller, Pro or Industrial plan it's unlimited.",
   "Para registrar la cotización, conecta tu Cotizador (si no lo tienes, se activa con 14 días de prueba). Luego vuelve a darle a «Registrar en mi Cotizador».": "To save the quote, connect your Cotizador (if you don't have it, it starts with a 14-day trial). Then click “Registrar en mi Cotizador” again.",
+  "Permite las ventanas emergentes para ver el documento.": "Allow pop-ups to see the document.",
+  "Faltan precios en Costo del mueble": "Prices are missing in the furniture cost",
+  "Se guarda en tu Cotizador con folio y liga para que tu cliente la acepte y pague el anticipo": "It's saved in your Cotizador with a number and a link so your customer can accept it and pay the deposit",
+  "No se pudo registrar la cotización en tu Cotizador. Intenta en un momento.": "The quote couldn't be saved in your Cotizador. Try again in a moment.",
+  "Ya usaste las cotizaciones de tu plan este mes. Puedes subir de plan en la app del Cotizador.": "You've used your plan's quotes for this month. You can upgrade in the Cotizador app.",
+  "Diseño inválido.": "Invalid design.",
+  "Revisa el WhatsApp del cliente: 10 dígitos o con lada del país.": "Check the customer's WhatsApp: 10 digits or with the country code.",
+  "Agrega al menos una partida.": "Add at least one line item.",
 }
