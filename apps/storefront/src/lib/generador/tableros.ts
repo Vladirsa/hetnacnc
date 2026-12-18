@@ -175,7 +175,7 @@ function armar(tableros: Tablero[], o0: OpcionesTableros): MuebleTableros {
     const { lo, hi } = cajaDeTablero({ ...t, x0: acotar(t.x0, -L, L), x1: acotar(t.x1, -L, L), y0: acotar(t.y0, -L, L), y1: acotar(t.y1, -L, L), z0: acotar(t.z0, -5000, 5000), z1: acotar(t.z1, -5000, 5000) })
     const ext = [0, 1, 2].map((i) => hi[i] - lo[i])
     const k = ext.indexOf(Math.min(...ext)) as Eje
-    let nombre = (t.nombre || "Tablero").trim().slice(0, 40) || "Tablero"
+    let nombre = (t.nombre || "Tablero").trim().slice(0, 80) || "Tablero"
     const n = (nombres.get(nombre) || 0) + 1
     nombres.set(nombre, n)
     if (n > 1) nombre = `${nombre} ${n}`

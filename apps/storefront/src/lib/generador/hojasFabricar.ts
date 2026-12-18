@@ -13,6 +13,8 @@ import { dibujoDXF } from "./vectores"
 import { type GrupoMueble, MATERIALES as MATERIALES_REF, type MaterialRef, estimarMueble } from "@/lib/cotizador/estimador"
 
 export type ArchivoHoja = { nombre: string; contenido: string }
+/** Una pieza de la lista de corte: su número es el que va dibujado en el DXF y en su etiqueta. */
+export type FilaCorte = { n: number; nombre: string; material: string; largo: number; ancho: number; grosor: number; hoja: string }
 export type HojasProyecto = {
   archivos: ArchivoHoja[]
   // por material: cuántas hojas y de qué
@@ -21,6 +23,7 @@ export type HojasProyecto = {
   noCaben: string[] // van cada una en su propio DXF
   sinEstimar: string[] // materiales sin precio de referencia (madera maciza): no entran al estimado
   estimado: { min: number; max: number } | null
+  lista: FilaCorte[] // en orden de número
 }
 
 const SEP_HOJAS = 150 // separación entre hojas en el dibujo de acomodarEnTablero
@@ -69,6 +72,7 @@ export function hojasParaFabricar(
     copias?: number
     conVeta?: boolean | ((material: string) => boolean) // respetar la veta (todo, o por material)
     vetaDe?: (nombrePieza: string) => Veta
+    numeros?: boolean // número de cada pieza dibujado en el DXF, capa ETIQUETA (sin dato: no)
   },
 ): HojasProyecto {
   const copias = Math.max(1, Math.round(o.copias || 1))
@@ -85,6 +89,8 @@ export function hojasParaFabricar(
   const noCaben: string[] = []
   const sinEstimar: string[] = []
   const base = slug(o.proyecto)
+  const lista: FilaCorte[] = []
+  let desde = 0 // los números siguen de un material al otro
   for (const [clave, g] of grupos.entries()) {
     const material = clave.split("|")[0]
     // la melamina se vende en hojas de 2440 × 1830; MDF, HDF y triplay, de 2440 × 1220
@@ -93,8 +99,14 @@ export function hojasParaFabricar(
     const ancho = o.ancho || hojaRef.ancho
     const r = acomodarEnTablero(
       g.idx.map((i) => ({ id: `p${i}`, nombre: piezas[i].nombre, trazos: piezasTendidas([piezas[i]]), veta: o.vetaDe ? o.vetaDe(piezas[i].nombre) : ("largo" as const), cantidad: copias })),
-      { largo, ancho, separacion: o.separacion ?? 8, margen: o.margen ?? 10, conVeta: typeof o.conVeta === "function" ? o.conVeta(material) : !!o.conVeta, etiquetas: false },
+      { largo, ancho, separacion: o.separacion ?? 8, margen: o.margen ?? 10, conVeta: typeof o.conVeta === "function" ? o.conVeta(material) : !!o.conVeta, etiquetas: !!o.numeros, desde },
     )
+    // la lista de corte con los mismos números que acomodarEnTablero dibujó
+    for (const x of r.numeradas) {
+      const p = piezas[Number(x.id.slice(1))]
+      lista.push({ n: x.n, nombre: p.nombre, material: g.nombre, largo: Math.round(Math.max(x.w, x.h)), ancho: Math.round(Math.min(x.w, x.h)), grosor: g.grosor, hoja: x.hoja === null ? "Aparte: no cabe" : `Hoja ${x.hoja + 1} de ${r.hojas.length}` })
+      desde = Math.max(desde, x.n)
+    }
     // lo que no cabe en una hoja va en su propio archivo (no se pierde)
     for (const nom of new Set(r.noCaben)) {
       // acomodarEnTablero las nombra "Costado (2100 × 560 mm)"
@@ -132,6 +144,7 @@ export function hojasParaFabricar(
     noCaben,
     sinEstimar,
     estimado: e && e.max > 0 ? { min: e.min, max: e.max } : null,
+    lista,
   }
 }
 
