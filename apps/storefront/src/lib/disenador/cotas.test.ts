@@ -2,8 +2,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { acotarCaja, anclaEnPunto, geometriaCota, resolverCota, separacionPor } from "./cotas"
-import { documentoNuevo, documentoValido, escalar, mover, rectangulo } from "./geometria"
+import { acotarCaja, anclaEnPunto, circuloDeForma, geometriaCota, resolverCota, separacionPor } from "./cotas"
+import { circulo, documentoNuevo, documentoValido, escalar, linea, mover, rectangulo } from "./geometria"
 
 const cerca = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≉ ${b}`)
 
@@ -81,4 +81,38 @@ test("cota: las anclas sobreviven a guardar y abrir; las dañadas se descartan",
   const v = documentoValido(JSON.parse(JSON.stringify(d)))!
   assert.deepEqual(v.cotas![0].ra, { f: "f1", n: 0 })
   assert.equal(v.cotas![0].rb, undefined)
+})
+
+
+test("cota de radio y de diámetro", () => {
+  const r = geometriaCota({ id: "r", a: [0, 0], b: [10, 0], d: 0, tipo: "radio" })!
+  cerca(r.longitud, 10)
+  assert.equal(r.prefijo, "R ")
+  const d = geometriaCota({ id: "d", a: [0, 0], b: [10, 0], d: 0, tipo: "diametro" })!
+  cerca(d.longitud, 20)
+  assert.deepEqual(d.linea[0], [-10, 0])
+})
+
+test("cota de ángulo: 90° entre dos lados y arco a la distancia pedida", () => {
+  const g = geometriaCota({ id: "a", a: [10, 0], b: [0, 10], v: [0, 0], d: 6, tipo: "angulo" })!
+  cerca(g.longitud, 90)
+  assert.equal(g.unidad, "°")
+  assert.ok(g.arco && g.arco.every((p) => Math.abs(Math.hypot(p[0], p[1]) - 6) < 1e-9))
+  const g2 = geometriaCota({ id: "a", a: [10, 0], b: [10, 0.0000001], v: [0, 0], d: 6, tipo: "angulo" })
+  assert.equal(g2, null)
+})
+
+test("círculo de una forma: acepta círculos y rechaza rectángulos", () => {
+  const c = circuloDeForma(circulo(5, 5, 12))!
+  assert.ok(c && Math.abs(c.r - 12) < 0.05 && Math.abs(c.c[0] - 5) < 0.05)
+  assert.equal(circuloDeForma(linea([[0, 0], [10, 0], [10, 10], [0, 10]], true)), null)
+})
+
+test("cota especial: tipo y vértice sobreviven a guardar", () => {
+  const d = { ...documentoNuevo(), cotas: [{ id: "x", a: [1, 0], b: [0, 1], d: 5, tipo: "angulo", v: [0, 0] }, { id: "y", a: [0, 0], b: [1, 0], d: 0, tipo: "raro", v: [1] }] }
+  const v = documentoValido(JSON.parse(JSON.stringify(d)))!
+  assert.equal(v.cotas![0].tipo, "angulo")
+  assert.deepEqual(v.cotas![0].v, [0, 0])
+  assert.equal(v.cotas![1].tipo, undefined)
+  assert.equal(v.cotas![1].v, undefined)
 })

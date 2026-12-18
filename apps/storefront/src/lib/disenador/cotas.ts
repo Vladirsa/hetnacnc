@@ -1,6 +1,6 @@
 // Cotas del Diseñar: dónde se dibujan sus líneas y su texto (sin pantalla, para poder probarlo).
 import type { Ancla, Caja, Cota, Forma, P } from "./geometria"
-import { cajaDe, nuevoId } from "./geometria"
+import { aplanar, cajaDe, circuloPor3, nuevoId } from "./geometria"
 
 export type GeometriaCota = {
   longitud: number
@@ -12,9 +12,54 @@ export type GeometriaCota = {
   texto: P
   /** ángulo del texto en grados, siempre legible (de -90 a 90) */
   angulo: number
+  /** cotas de ángulo: el arco que se dibuja (en lugar de la línea de cota) */
+  arco?: P[]
+  sinLinea?: boolean
+  /** lo que va antes del número ("R ", "⌀ ") y la unidad ("°" para los ángulos; si falta, la unidad del diseño) */
+  prefijo?: string
+  unidad?: string
+}
+
+/** Círculo (centro y radio) por el que pasa una forma, o null si no es un círculo o un arco de círculo. */
+export function circuloDeForma(f: Forma, tolRel = 0.02): { c: P; r: number } | null {
+  const pts = aplanar(f, 0.05)
+  if (pts.length < 6) return null
+  const m = (i: number) => pts[Math.floor((i * (pts.length - 1)) / 3)]
+  const ci = circuloPor3(m(0), m(1), m(3))
+  if (!ci || !(ci.r > 1e-6)) return null
+  const ok = pts.every((p) => Math.abs(Math.hypot(p[0] - ci.c[0], p[1] - ci.c[1]) - ci.r) <= ci.r * tolRel + 0.02)
+  return ok ? ci : null
 }
 
 export function geometriaCota(c: Cota, sobrepaso = 2): GeometriaCota | null {
+  if (c.tipo === "radio" || c.tipo === "diametro") {
+    const r = Math.hypot(c.b[0] - c.a[0], c.b[1] - c.a[1])
+    if (r < 1e-9) return null
+    const lejos: P = c.tipo === "diametro" ? [2 * c.a[0] - c.b[0], 2 * c.a[1] - c.b[1]] : c.a
+    const mid: P = [(lejos[0] + c.b[0]) / 2, (lejos[1] + c.b[1]) / 2]
+    let ang = (Math.atan2(c.b[1] - lejos[1], c.b[0] - lejos[0]) * 180) / Math.PI
+    if (ang > 90) ang -= 180
+    else if (ang <= -90) ang += 180
+    return { longitud: c.tipo === "diametro" ? 2 * r : r, linea: [lejos, c.b], extension: [[c.b, c.b], [c.b, c.b]], texto: mid, angulo: ang, prefijo: c.tipo === "diametro" ? "⌀ " : "R " }
+  }
+  if (c.tipo === "angulo" && c.v) {
+    const v = c.v
+    const a1 = Math.atan2(c.a[1] - v[1], c.a[0] - v[0])
+    const a2 = Math.atan2(c.b[1] - v[1], c.b[0] - v[0])
+    let delta = a2 - a1
+    while (delta > Math.PI) delta -= 2 * Math.PI
+    while (delta <= -Math.PI) delta += 2 * Math.PI
+    const R = Math.max(1e-6, Math.abs(c.d) || 10)
+    if (Math.abs(delta) < 1e-6) return null
+    const n = Math.max(6, Math.ceil(Math.abs(delta) / (Math.PI / 24)))
+    const arco: P[] = Array.from({ length: n + 1 }, (_, i) => {
+      const t = a1 + (delta * i) / n
+      return [v[0] + R * Math.cos(t), v[1] + R * Math.sin(t)] as P
+    })
+    const tm = a1 + delta / 2
+    const pata = (a: number): [P, P] => [v, [v[0] + (R + sobrepaso) * Math.cos(a), v[1] + (R + sobrepaso) * Math.sin(a)]]
+    return { longitud: (Math.abs(delta) * 180) / Math.PI, linea: [arco[0], arco[n]], extension: [pata(a1), pata(a2)], texto: [v[0] + (R + 4 * sobrepaso) * Math.cos(tm), v[1] + (R + 4 * sobrepaso) * Math.sin(tm)], angulo: 0, arco, sinLinea: true, unidad: "°" }
+  }
   const L = Math.hypot(c.b[0] - c.a[0], c.b[1] - c.a[1])
   if (L < 1e-9) return null
   const ux = (c.b[0] - c.a[0]) / L, uy = (c.b[1] - c.a[1]) / L
