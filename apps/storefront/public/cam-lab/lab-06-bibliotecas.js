@@ -120,9 +120,17 @@ function baseInit(){
       let id=S.tools.reduce((a,t)=>Math.max(a,t.id),0);const mine=(Array.isArray(d.fresas)?d.fresas:[]).slice(0,80).map(f=>fromBase(f,++id)).filter(Boolean);
       S.tools=S.tools.concat(mine);BASE.sig=JSON.stringify(mine.map(toBase));BASE.ready=true;renderToolList();
       $('#o_toolstore').textContent=d.sesion?'Tu base de herramientas se guarda en tu cuenta y es la misma del CAM 2D y el torno.':'Tu base de herramientas es la misma del CAM 2D y el torno. Sin sesión se guarda en este navegador.';
+    }else if(d.type==='hetna-cam:machines'&&Array.isArray(d.maquinas)){
+      // Máquinas router de tu biblioteca del sitio: se leen aquí, se editan allá
+      for(const k of Object.keys(MACHINES))if(MACHINES[k].tienda)delete MACHINES[k];
+      for(const m of d.maquinas.slice(0,10)){const c=m&&typeof m==='object'?cleanMachine(m):null;if(!c)continue;
+        c.user=false;c.tienda=true;c.name=txt(m.name,'Mi máquina',70);MACHINES['t_'+txt(m.id,'x',24)]=c;}
+      if(!MACHINES[S.presetKey])S.presetKey='r3';
+      refreshLibUI();
     }else if(d.type==='hetna-cam:tools-saved'&&d.aviso)$('#o_toolstore').textContent=String(d.aviso).slice(0,160)+' Es la misma base del CAM 2D y el torno.';
   });
   window.parent.postMessage({type:'hetna-cam:tools-get'},location.origin);
+  window.parent.postMessage({type:'hetna-cam:machines-get'},location.origin);
 }
 function libExport(){
   const blob=new Blob([JSON.stringify({hetnaCamLibrary:1,tools:S.tools,machines:userMachines(),posts:LIB.posts},null,2)],{type:'application/json'});

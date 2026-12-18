@@ -9,6 +9,7 @@ import { addCamJobToCart } from "@/lib/data/cam"
 import type { FresaCam } from "@/lib/data/cam-maquinas"
 import { tomarPiezaParaLaboratorio } from "@/lib/generador/aLaboratorio"
 import { guardarBase, leerBase } from "@/lib/hetna/base-herramientas"
+import { maquinasParaElLaboratorio } from "@/lib/cam/maquinas-ejes"
 import { traducirDocumento } from "@/components/hetna/Traductor"
 
 type TrabajoCreado = {
@@ -80,6 +81,12 @@ export function MarcoLaboratorio({
       if (base?.type === "hetna-cam:tools-get") {
         const r = await leerBase()
         marco.current?.contentWindow?.postMessage({ type: "hetna-cam:tools", fresas: r.datos.fresas, sesion: r.sesion }, window.location.origin)
+        return
+      }
+      // Las máquinas router de la biblioteca del sitio se ven en el laboratorio (solo lectura)
+      if (base?.type === "hetna-cam:machines-get") {
+        const r = await leerBase()
+        marco.current?.contentWindow?.postMessage({ type: "hetna-cam:machines", maquinas: maquinasParaElLaboratorio(r.datos.maquinas) }, window.location.origin)
         return
       }
       if (base?.type === "hetna-cam:tools-save" && Array.isArray(base.fresas)) {
