@@ -34,11 +34,13 @@ import { gris, umbralAutomatico, vectorizar } from "@/lib/generador/trazado"
 import { dibujoDXF, dibujoSVG, leerDXF, leerSVG } from "@/lib/generador/vectores"
 import { useTinta } from "@/lib/hetna/tema-estudio"
 import { desplazamiento, leerMedida } from "@/lib/disenador/medidas"
+import { acotarCaja, geometriaCota, separacionPor } from "@/lib/disenador/cotas"
 import { type Aviso, type ModoPerro, chaflan, esquinasDePerro, esquinasDificiles, extender, ranura, revisarDiseno } from "@/lib/disenador/fabricacion"
 import {
   type Alineacion,
   type Caja,
   type Capa,
+  type Cota,
   type Documento,
   type Forma,
   type P,
@@ -92,11 +94,14 @@ import {
   unirAbiertas,
 } from "@/lib/disenador/geometria"
 
-type Herramienta = "seleccionar" | "nodos" | "tijeras" | "recortar" | "filete" | "chaflan" | "extender" | "mano" | "linea" | "curva" | "rect" | "ranura" | "circulo" | "elipse" | "poligono" | "estrella" | "arco" | "texto" | "medir"
+type Herramienta = "seleccionar" | "nodos" | "tijeras" | "recortar" | "filete" | "chaflan" | "extender" | "mano" | "linea" | "curva" | "rect" | "ranura" | "circulo" | "elipse" | "poligono" | "estrella" | "arco" | "texto" | "medir" | "cota" | "guia"
 type Vista = { z: number; tx: number; ty: number }
 type NodoSel = { id: string; i: number } | null
 
 const LLAVE = "hetna_disenador_v1"
+const LLAVE_FONDO = "hetna_disenador_fondo_v1"
+/** Imagen para calcar: vive aparte del diseño (pesa mucho) y no sale al CAM. x,y = esquina de abajo a la izquierda, en mm. */
+type Fondo = { src: string; x: number; y: number; w: number; h: number; op: number; visible: boolean }
 const FIGURAS: string[] = ["rect", "ranura", "circulo", "elipse", "poligono", "estrella"] // herramientas que se dibujan con dos puntos
 const PX_TOCAR = 7
 
@@ -120,6 +125,8 @@ const HERRAMIENTAS: { id: Herramienta; nombre: string; tecla: string; icono: str
   { id: "arco", nombre: "Arco por 3 puntos", tecla: "A", icono: "M4 18A8 8 0 0120 18" },
   { id: "texto", nombre: "Texto", tecla: "T", icono: "M5 5h14M12 5v14M9 19h6" },
   { id: "medir", nombre: "Medir", tecla: "M", icono: "M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2" },
+  { id: "cota", nombre: "Cota (medida que se queda dibujada)", tecla: "D", icono: "M4 7v10M20 7v10M4 12h16M8 9l-4 3 4 3M16 9l4 3-4 3" },
+  { id: "guia", nombre: "Guía (línea de ayuda)", tecla: "I", icono: "M12 3v18M3 9h18" },
 ]
 
 const num = (s: string) => parseFloat(String(s).replace(",", "."))
@@ -209,6 +216,13 @@ export function DisenadorVectorial() {
   const [medidaTxt, setMedidaTxt] = useState("")
   const [editMedida, setEditMedida] = useState(false)
   const campoMedida = useRef<HTMLInputElement>(null)
+  // guías, cotas e imagen para calcar
+  const [ejeGuia, setEjeGuia] = useState<"x" | "y">("x")
+  const [fondo, setFondo] = useState<Fondo | null>(null)
+  const [calibrando, setCalibrando] = useState(false)
+  const [calibPts, setCalibPts] = useState<P[]>([])
+  const [calibMm, setCalibMm] = useState("")
+  const entradaFondo = useRef<HTMLInputElement>(null)
 
   const svgRef = useRef<SVGSVGElement>(null)
   const arrastre = useRef<null | {
@@ -305,6 +319,50 @@ export function DisenadorVectorial() {
     setSel(nuevas.map((f) => f.id))
   }
 
+  // ---------------- cotas, guías e imagen para calcar ----------------
+  const acotarSeleccion = () => {
+    const c = cajaDe(formasSel)
+    if (!c) return setAviso("Elige algo para acotarlo.")
+    cambiar((d) => ({ ...d, cotas: [...(d.cotas || []), ...acotarCaja(c)] }))
+  }
+  const cargarFondo = (archivo: File | undefined) => {
+    if (!archivo) return
+    const lector = new FileReader()
+    lector.onload = () => {
+      const img = new Image()
+      img.onload = () => {
+        const esc = Math.min(1, 1600 / Math.max(img.width, img.height))
+        const lienzo = document.createElement("canvas")
+        lienzo.width = Math.max(1, Math.round(img.width * esc))
+        lienzo.height = Math.max(1, Math.round(img.height * esc))
+        const g = lienzo.getContext("2d")
+        if (!g) return
+        g.fillStyle = "#fff"
+        g.fillRect(0, 0, lienzo.width, lienzo.height)
+        g.drawImage(img, 0, 0, lienzo.width, lienzo.height)
+        const w = doc.hoja.ancho
+        setFondo({ src: lienzo.toDataURL("image/jpeg", 0.82), x: 0, y: 0, w, h: (w * lienzo.height) / lienzo.width, op: 0.5, visible: true })
+        setAviso("")
+      }
+      img.onerror = () => setAviso("No se pudo leer esa imagen.")
+      img.src = String(lector.result)
+    }
+    lector.readAsDataURL(archivo)
+  }
+  const aplicarCalibracion = () => {
+    if (!fondo || calibPts.length < 2) return
+    const real = deU(calibMm)
+    const d = Math.hypot(calibPts[1][0] - calibPts[0][0], calibPts[1][1] - calibPts[0][1])
+    if (!(real > 0) || d < 1e-9) return setAviso("Escribe la distancia real entre los dos puntos.")
+    const f = real / d
+    const o = calibPts[0]
+    setFondo({ ...fondo, x: o[0] + (fondo.x - o[0]) * f, y: o[1] + (fondo.y - o[1]) * f, w: fondo.w * f, h: fondo.h * f })
+    setCalibrando(false)
+    setCalibPts([])
+    setCalibMm("")
+    setAviso("")
+  }
+
   // ---------------- guardado en el navegador ----------------
   const cargado = useRef(false)
   useEffect(() => {
@@ -316,6 +374,26 @@ export function DisenadorVectorial() {
     }
     cargado.current = true
   }, [])
+  useEffect(() => {
+    try {
+      const f = JSON.parse(localStorage.getItem(LLAVE_FONDO) || "null")
+      if (f && typeof f.src === "string" && [f.x, f.y, f.w, f.h, f.op].every((n: unknown) => typeof n === "number" && Number.isFinite(n)) && f.w > 0 && f.h > 0) setFondo({ ...f, visible: f.visible !== false })
+    } catch {
+      // sin imagen guardada
+    }
+  }, [])
+  useEffect(() => {
+    if (!cargado.current) return
+    const id = setTimeout(() => {
+      try {
+        if (fondo) localStorage.setItem(LLAVE_FONDO, JSON.stringify(fondo))
+        else localStorage.removeItem(LLAVE_FONDO)
+      } catch {
+        // imagen muy pesada para el navegador: se usa esta vez, pero no se guarda
+      }
+    }, 600)
+    return () => clearTimeout(id)
+  }, [fondo])
   useEffect(() => {
     if (!cargado.current) return
     const id = setTimeout(() => {
@@ -416,6 +494,11 @@ export function DisenadorVectorial() {
     setImantado(null)
     setTipoImantado(null)
     let q: P = iman && cuadricula ? [Math.round(p[0] / pasoMm) * pasoMm, Math.round(p[1] / pasoMm) * pasoMm] : p
+    // las guías atraen el cursor en su eje
+    for (const g of doc.guias || []) {
+      if (g.eje === "x" && Math.abs(q[0] - g.pos) < tol) q = [g.pos, q[1]]
+      else if (g.eje === "y" && Math.abs(q[1] - g.pos) < tol) q = [q[0], g.pos]
+    }
     // Orto: sólo horizontal o vertical desde el punto anterior
     if (orto && ref) q = Math.abs(q[0] - ref[0]) >= Math.abs(q[1] - ref[1]) ? [q[0], ref[1]] : [ref[0], q[1]]
     return q
@@ -571,6 +654,31 @@ export function DisenadorVectorial() {
       arrastre.current = { tipo: "pan", inicio: p, inicioPx: px, original: [], vista }
       return
     }
+    // calibrar la imagen: dos puntos de la imagen
+    if (calibrando) {
+      setCalibPts((l) => (l.length >= 2 ? [imantar(p)] : [...l, imantar(p)]))
+      return
+    }
+    if (herr === "cota") {
+      const q = imantar(p)
+      if (puntos.length < 2) {
+        if (puntos.length === 1 && Math.hypot(q[0] - puntos[0].p[0], q[1] - puntos[0].p[1]) < 1e-6) return
+        setPuntos((l) => [...l, { p: q }])
+        return
+      }
+      const a = puntos[0].p
+      const b = puntos[1].p
+      const d = separacionPor(a, b, q)
+      cambiar((dd) => ({ ...dd, cotas: [...(dd.cotas || []), { id: nuevoId(), a, b, d: Math.abs(d) < 1e-6 ? 10 : d }] }))
+      setPuntos([])
+      return
+    }
+    if (herr === "guia") {
+      const q = imantar(p)
+      const pos = ejeGuia === "x" ? q[0] : q[1]
+      cambiar((dd) => ({ ...dd, guias: [...(dd.guias || []), { id: nuevoId(), eje: ejeGuia, pos }] }))
+      return
+    }
     if (herr === "seleccionar") {
       // asas de la caja de selección
       const asa = (e.target as Element).getAttribute?.("data-asa")
@@ -723,7 +831,7 @@ export function DisenadorVectorial() {
     setCursor(p)
     const ar = arrastre.current
     if (!ar) {
-      if (["linea", "curva", "arco", "rect", "ranura", "circulo", "elipse", "poligono", "estrella", "texto", "medir"].includes(herr)) imantar(p)
+      if (["linea", "curva", "arco", "rect", "ranura", "circulo", "elipse", "poligono", "estrella", "texto", "medir", "cota", "guia"].includes(herr) || calibrando) imantar(p)
       return
     }
     const movido = Math.hypot(e.clientX - ar.inicioPx[0], e.clientY - ar.inicioPx[1]) > 2
@@ -1235,7 +1343,7 @@ export function DisenadorVectorial() {
       setComando("")
       return
     }
-    const herramientas: Record<string, Herramienta> = { seleccionar: "seleccionar", v: "seleccionar", nodos: "nodos", n: "nodos", linea: "linea", l: "linea", polilinea: "linea", curva: "curva", bezier: "curva", rect: "rect", rectangulo: "rect", r: "rect", circulo: "circulo", c: "circulo", elipse: "elipse", poligono: "poligono", estrella: "estrella", arco: "arco", texto: "texto", medir: "medir", tijeras: "tijeras", recortar: "recortar", trim: "recortar", fillet: "filete", filete: "filete", chaflan: "chaflan", chamfer: "chaflan", extender: "extender", extend: "extender", ranura: "ranura", slot: "ranura", mano: "mano" }
+    const herramientas: Record<string, Herramienta> = { seleccionar: "seleccionar", v: "seleccionar", nodos: "nodos", n: "nodos", linea: "linea", l: "linea", polilinea: "linea", curva: "curva", bezier: "curva", rect: "rect", rectangulo: "rect", r: "rect", circulo: "circulo", c: "circulo", elipse: "elipse", poligono: "poligono", estrella: "estrella", arco: "arco", texto: "texto", medir: "medir", tijeras: "tijeras", recortar: "recortar", trim: "recortar", fillet: "filete", filete: "filete", chaflan: "chaflan", chamfer: "chaflan", extender: "extender", extend: "extender", ranura: "ranura", slot: "ranura", cota: "cota", dimension: "cota", guia: "guia", mano: "mano" }
     const acciones: Record<string, () => void> = {
       unir: hacerUnirTol, join: hacerUnirTol, cerrar: hacerCerrar, soldar: hacerSoldar, union: hacerSoldar, restar: hacerRestar, intersectar: hacerIntersectar,
       offset: hacerOffset, fraccionar: hacerFraccionar, explotar: hacerFraccionar, reparar: hacerReparar, anidar: hacerAnidar, suavizar: hacerSuavizar,
@@ -1604,6 +1712,12 @@ export function DisenadorVectorial() {
     return null
   }, [arrastreDibujo, puntos, cursor, imantado, orto, herr, radio, lados, puntas, interior, capaActiva]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const cotaVivo: Cota | null =
+    herr === "cota" && puntos.length >= 1
+      ? puntos.length === 1
+        ? { id: "vivo", a: puntos[0].p, b: imantado || cursor, d: 0 }
+        : { id: "vivo", a: puntos[0].p, b: puntos[1].p, d: separacionPor(puntos[0].p, puntos[1].p, imantado || cursor) }
+      : null
   const cajaPx = cajaSel && herr === "seleccionar" ? { a: aPx([cajaSel.x0, cajaSel.y1]), b: aPx([cajaSel.x1, cajaSel.y0]) } : null
   const asas: [string, number, number][] = cajaPx
     ? [
@@ -1739,6 +1853,11 @@ export function DisenadorVectorial() {
             {/* hoja de material */}
             <g transform={matriz}>
               <rect x={0} y={0} width={doc.hoja.ancho} height={doc.hoja.alto} fill="#C9A26B" fillOpacity={0.08} stroke="#C9A26B" strokeOpacity={0.6} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              {fondo?.visible && (
+                <g transform={`translate(${fondo.x},${fondo.y + fondo.h}) scale(1,-1)`} style={{ pointerEvents: "none" }}>
+                  <image href={fondo.src} x={0} y={0} width={fondo.w} height={fondo.h} preserveAspectRatio="none" opacity={fondo.op} />
+                </g>
+              )}
               {grises && <image href={grises} x={0} y={0} width={doc.hoja.ancho} height={doc.hoja.alto} preserveAspectRatio="none" opacity={0.85} style={{ pointerEvents: "none" }} />}
               {visibles.map((f) => {
                 const c = capasPorId[f.capa]
@@ -1758,6 +1877,48 @@ export function DisenadorVectorial() {
                 )
               })}
               {borrador && <path d={rutaSVG(borrador)} fill="none" stroke="#F7B27A" strokeWidth={1.5} strokeDasharray="5 3" vectorEffect="non-scaling-stroke" pointerEvents="none" />}
+            </g>
+
+            {/* guías, cotas y calibración (se dibujan en pantalla; no se maquinan) */}
+            <g pointerEvents="none">
+              {(doc.guias || []).map((g) => {
+                const q = aPx(g.eje === "x" ? [g.pos, 0] : [0, g.pos])
+                return g.eje === "x" ? (
+                  <line key={g.id} x1={q[0]} y1={0} x2={q[0]} y2={tam.current.h} stroke={tinta("#22D3EE")} strokeWidth={1} strokeDasharray="6 4" opacity={0.8} />
+                ) : (
+                  <line key={g.id} x1={0} y1={q[1]} x2={tam.current.w} y2={q[1]} stroke={tinta("#22D3EE")} strokeWidth={1} strokeDasharray="6 4" opacity={0.8} />
+                )
+              })}
+              {[...(doc.cotas || []), ...(cotaVivo ? [cotaVivo] : [])].map((c) => {
+                const g = geometriaCota(c, 2 / vista.z)
+                if (!g) return null
+                const a2 = aPx(g.linea[0])
+                const b2 = aPx(g.linea[1])
+                const m = aPx(g.texto)
+                const e1 = [aPx(g.extension[0][0]), aPx(g.extension[0][1])]
+                const e2 = [aPx(g.extension[1][0]), aPx(g.extension[1][1])]
+                const color = tinta(c.id === "vivo" ? "#FDE68A" : "#FBBF24")
+                return (
+                  <g key={c.id} stroke={color} strokeWidth={1} fill="none">
+                    <line x1={e1[0][0]} y1={e1[0][1]} x2={e1[1][0]} y2={e1[1][1]} />
+                    <line x1={e2[0][0]} y1={e2[0][1]} x2={e2[1][0]} y2={e2[1][1]} />
+                    <line x1={a2[0]} y1={a2[1]} x2={b2[0]} y2={b2[1]} />
+                    <circle cx={a2[0]} cy={a2[1]} r={2.5} fill={color} />
+                    <circle cx={b2[0]} cy={b2[1]} r={2.5} fill={color} />
+                    <text x={m[0]} y={m[1]} dy={-5} transform={`rotate(${-g.angulo} ${m[0]} ${m[1]})`} textAnchor="middle" fill={color} stroke="none" fontSize={12} fontFamily="monospace">
+                      {`${enU(g.longitud)} ${sufijo}`}
+                    </text>
+                  </g>
+                )
+              })}
+              {calibrando &&
+                calibPts.map((q, i) => {
+                  const z = aPx(q)
+                  return <circle key={i} cx={z[0]} cy={z[1]} r={5} fill="none" stroke={tinta("#F472B6")} strokeWidth={2} />
+                })}
+              {calibrando && calibPts.length === 2 && (
+                <line x1={aPx(calibPts[0])[0]} y1={aPx(calibPts[0])[1]} x2={aPx(calibPts[1])[0]} y2={aPx(calibPts[1])[1]} stroke={tinta("#F472B6")} strokeWidth={1.5} strokeDasharray="5 3" />
+              )}
             </g>
 
             {/* caja de selección con asas */}
@@ -2349,6 +2510,120 @@ export function DisenadorVectorial() {
           <Nota>Lo que dibujas va a la capa marcada. Para pasar algo a otra capa, elígelo y cámbiala en «Selección».</Nota>
         </Bloque>
 
+        <Bloque titulo="Cotas y guías">
+          <Nota>Una cota es una medida que se queda dibujada para revisar el diseño. No se maquina ni sale al CAM.</Nota>
+          <div className="grid grid-cols-2 gap-1.5">
+            <BotonPanel
+              onClick={() => {
+                setHerr("cota")
+                setPuntos([])
+              }}
+            >
+              Poner una cota
+            </BotonPanel>
+            <BotonPanel onClick={acotarSeleccion}>Acotar lo elegido</BotonPanel>
+          </div>
+          {!!doc.cotas?.length && (
+            <BotonPanel onClick={() => cambiar((d) => ({ ...d, cotas: [] }))} peligro>
+              Borrar todas las cotas
+            </BotonPanel>
+          )}
+          <Nota>Para una cota: toca un punto, toca el otro y toca dónde quieres que quede la línea.</Nota>
+          <div className="flex gap-1.5">
+            <Chip activo={ejeGuia === "x"} onClick={() => setEjeGuia("x")}>
+              <T>Guía vertical</T>
+            </Chip>
+            <Chip activo={ejeGuia === "y"} onClick={() => setEjeGuia("y")}>
+              <T>Guía horizontal</T>
+            </Chip>
+          </div>
+          <BotonPanel
+            onClick={() => {
+              setHerr("guia")
+              setPuntos([])
+            }}
+          >
+            Poner guías
+          </BotonPanel>
+          {(doc.guias || []).map((g) => (
+            <div key={g.id} className="flex items-end gap-1.5">
+              <div className="min-w-0 flex-1">
+                <Num
+                  etiqueta={g.eje === "x" ? "Guía vertical en X" : "Guía horizontal en Y"}
+                  valor={String(enU(g.pos))}
+                  sufijo={sufijo}
+                  cambiar={(v) => cambiar((d) => ({ ...d, guias: (d.guias || []).map((x) => (x.id === g.id ? { ...x, pos: deU(v) } : x)) }))}
+                />
+              </div>
+              <button
+                type="button"
+                aria-label={t("Borrar la guía")}
+                title={t("Borrar la guía")}
+                onClick={() => cambiar((d) => ({ ...d, guias: (d.guias || []).filter((x) => x.id !== g.id) }))}
+                className="mb-0.5 flex h-7 w-7 items-center justify-center rounded-[6px] bg-[#4A1D1D] text-[#FCA5A5] hover:bg-[#5C2424]"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          <Nota>Las guías atraen el cursor al dibujar y no se maquinan. Se pueden escribir exactas.</Nota>
+        </Bloque>
+
+        <Bloque titulo="Imagen para calcar">
+          <Nota>Pon una foto o plano de fondo, ajústalo a su medida real y calca encima con las herramientas. La imagen no sale al CAM.</Nota>
+          <input ref={entradaFondo} type="file" accept="image/*" className="hidden" onChange={(e) => { cargarFondo(e.target.files?.[0]); e.target.value = "" }} />
+          <BotonPanel onClick={() => entradaFondo.current?.click()}>{fondo ? "Cambiar la imagen" : "Elegir una imagen"}</BotonPanel>
+          {fondo && (
+            <div className="flex flex-col gap-1.5">
+              <Casilla activo={fondo.visible} cambiar={(v) => setFondo({ ...fondo, visible: v })}>
+                <T>Mostrar la imagen</T>
+              </Casilla>
+              <label className="flex items-center gap-2 text-[12.5px] text-[#C9D2E0]">
+                <span className="shrink-0">
+                  <T>Visibilidad</T>
+                </span>
+                <input type="range" min={10} max={100} value={Math.round(fondo.op * 100)} onChange={(e) => setFondo({ ...fondo, op: Number(e.target.value) / 100 })} className="w-full accent-[#F07A1A]" />
+              </label>
+              <Num etiqueta="Ancho de la imagen" valor={String(enU(fondo.w))} sufijo={sufijo} cambiar={(v) => deU(v) > 0 && setFondo({ ...fondo, w: deU(v), h: (deU(v) * fondo.h) / fondo.w })} />
+              <Num etiqueta="Posición X" valor={String(enU(fondo.x))} sufijo={sufijo} cambiar={(v) => setFondo({ ...fondo, x: deU(v) })} />
+              <Num etiqueta="Posición Y" valor={String(enU(fondo.y))} sufijo={sufijo} cambiar={(v) => setFondo({ ...fondo, y: deU(v) })} />
+              {!calibrando ? (
+                <BotonPanel
+                  onClick={() => {
+                    setCalibrando(true)
+                    setCalibPts([])
+                    setCalibMm("")
+                    setAviso("")
+                  }}
+                >
+                  Calibrar con 2 puntos
+                </BotonPanel>
+              ) : (
+                <div className="flex flex-col gap-1.5 rounded-[8px] bg-[#1C2431] p-2">
+                  <Nota>{calibPts.length === 0 ? "Toca el primer punto en la imagen (una distancia que conozcas)." : calibPts.length === 1 ? "Ahora toca el segundo punto." : "Escribe cuánto mide en la vida real y aplica."}</Nota>
+                  {calibPts.length === 2 && (
+                    <>
+                      <Num etiqueta="Distancia real" valor={calibMm} sufijo={sufijo} cambiar={setCalibMm} />
+                      <BotonPanel onClick={aplicarCalibracion}>Aplicar escala</BotonPanel>
+                    </>
+                  )}
+                  <BotonPanel
+                    onClick={() => {
+                      setCalibrando(false)
+                      setCalibPts([])
+                    }}
+                  >
+                    Cancelar
+                  </BotonPanel>
+                </div>
+              )}
+              <BotonPanel onClick={() => setFondo(null)} peligro>
+                Quitar la imagen
+              </BotonPanel>
+            </div>
+          )}
+        </Bloque>
+
         <Bloque titulo="Guardar y abrir">
           <div className="grid grid-cols-2 gap-1.5">
             <BotonPanel onClick={() => descargarTexto(`${nombreArchivo}.hetna`, JSON.stringify(doc), "application/json")}>Guardar archivo</BotonPanel>
@@ -2597,6 +2872,8 @@ const AYUDA: Partial<Record<Herramienta, string>> = {
   recortar: "Toca el pedazo de línea que sobra entre dos cruces y se quita.",
   filete: "Toca una esquina: se redondea con el radio de «Redondear esquinas».",
   ranura: "Arrastra del centro de un extremo al centro del otro. El ancho se pone en el panel de la derecha.",
+  cota: "Toca un punto, toca el otro y toca dónde quieres que quede la línea de la cota. Se queda dibujada pero no se maquina.",
+  guia: "Toca para poner una línea de ayuda (vertical u horizontal, se elige en el panel). El cursor se pega a ella.",
   chaflan: "Toca una esquina recta: se corta en línea con la distancia del panel de la derecha.",
   extender: "Toca cerca del extremo de una línea abierta: se alarga hasta el primer vector que encuentre.",
   tijeras: "Toca la línea de un vector para cortarlo en ese punto (una forma cerrada queda abierta ahí).",
