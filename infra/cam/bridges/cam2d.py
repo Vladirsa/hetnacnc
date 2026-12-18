@@ -46,6 +46,7 @@ MAX_LINEAS = 400_000  # G-code demasiado grande = algo salió mal (relleno o V m
 
 TIPOS_ROUTER = {"corte", "fuera", "dentro", "linea", "cajeado", "grabado_v", "barrenado", "roscado", "acanalado", "textura", "incrustacion_hembra", "incrustacion_macho"}
 TIPOS_LASER = {"laser_corte", "laser_linea", "laser_relleno"}
+TIPOS_PLASMA = {"plasma_corte"}
 
 NOMBRES = {
     "corte": "Corte de pieza",
@@ -63,6 +64,7 @@ NOMBRES = {
     "laser_corte": "Láser: corte",
     "laser_linea": "Láser: línea",
     "laser_relleno": "Láser: relleno",
+    "plasma_corte": "Plasma: corte",
 }
 
 
@@ -369,6 +371,23 @@ class Gcode:
         self.emitir(f"M4 S{s:.0f}" if self.post == "laser_grbl" else f"M3 S{s:.0f}")
 
     def apagar_laser(self):
+        self.emitir("M5")
+
+    # --- Plasma: el cero de Z es la cara superior de la lámina ---------------
+    def perforar(self, altura_perforacion: float, retardo: float, altura_corte: float, descenso: float):
+        """Baja a la altura de perforación, enciende el arco, espera a que
+        perfore y baja a la altura de corte. (M3 = encender el soplete.)"""
+        self.emitir(f"G0 Z{altura_perforacion:.3f}")
+        self.z = altura_perforacion
+        self.emitir("M3")
+        if retardo > 0:
+            self.emitir(f"G4 P{retardo:.2f}")
+            self.minutos += retardo / 60
+        self.emitir(f"G1 Z{altura_corte:.3f} F{descenso:.0f}")
+        self.minutos += abs(altura_perforacion - altura_corte) / max(1, descenso)
+        self.z = altura_corte
+
+    def apagar_plasma(self):
         self.emitir("M5")
 
 
@@ -912,6 +931,207 @@ def op_laser(g, trazos, polys, modo, potencia, velocidad, pasadas, separacion, a
     return 1
 
 
+# --- Plasma ----------------------------------------------------------------
+#
+# Reglas del oficio que aquí se aplican solas:
+#   - El soplete come material: la trayectoria se corre medio ancho de corte
+#     (kerf) hacia el desperdicio, para que la pieza y los agujeros salgan a
+#     su medida.
+#   - Se perfora en el desperdicio, nunca sobre la pieza: se entra en arco
+#     (o recta) por el lado del desperdicio y se sale igual.
+#   - Primero lo de adentro: agujeros antes que el contorno, para que la
+#     pieza no se mueva ni se caiga a media operación.
+#   - El mejor lado del corte del soplete es el derecho (según su remolino),
+#     así que los contornos exteriores van en sentido horario y los agujeros
+#     en antihorario. Si tu antorcha es al revés, se invierte con "lado_bueno".
+
+
+def _area_firmada(pts) -> float:
+    return sum(pts[i][0] * pts[i + 1][1] - pts[i + 1][0] * pts[i][1] for i in range(len(pts) - 1)) / 2
+
+
+def _orientar_anillo(pts, horario: bool):
+    pts = list(pts)
+    if pts[0] != pts[-1]:
+        pts.append(pts[0])
+    if (_area_firmada(pts) < 0) != horario:
+        pts.reverse()
+    return pts
+
+
+def _anillo_desde_mitad(pts):
+    """Reacomoda el anillo para que empiece a la mitad de su lado más largo
+    (lejos de las esquinas, donde la perforación deja peor acabado)."""
+    mejor = max(range(len(pts) - 1), key=lambda i: math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]))
+    a, b = pts[mejor], pts[mejor + 1]
+    s = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    return [s] + list(pts[mejor + 1:-1]) + list(pts[:mejor + 1]) + [s]
+
+
+def _arco_tangente(s, t, n, r: float, desde: float, hasta: float, pasos: int = 8):
+    """Puntos del círculo de radio r que pasa por s (tangente a t) con el
+    centro del lado n. El ángulo 0 es el punto s; negativo = antes de s."""
+    cx, cy = s[0] + n[0] * r, s[1] + n[1] * r
+    ux, uy = -n[0], -n[1]
+    pts = []
+    for k in range(pasos + 1):
+        fi = desde + (hasta - desde) * k / pasos
+        c, sn = math.cos(fi), math.sin(fi)
+        pts.append((cx + r * (c * ux + sn * t[0]), cy + r * (c * uy + sn * t[1])))
+    return pts
+
+
+def _parametros_plasma(op: dict, espesor: float, seguridad: float) -> dict:
+    """Lee y valida los datos de la operación. Lo que no venga queda con un
+    valor de partida razonable para un inversor de 100 a 125 A; afínalo con
+    una lámina de prueba."""
+    def num(llave, defecto, lo, hi, unidad):
+        v = op.get(llave)
+        v = defecto if v in (None, "") else v
+        try:
+            v = float(v)
+        except (TypeError, ValueError):
+            v = float("nan")
+        if not (math.isfinite(v) and lo <= v <= hi):
+            raise ValueError(f"El valor de '{llave}' no es válido. Captúralo en {unidad}, entre {lo:g} y {hi:g}.")
+        return v
+
+    try:
+        p = {
+            "velocidad": num("velocidad", 2000, 100, 12000, "mm/min"),
+            "kerf": num("kerf", 1.5, 0, 5, "mm"),
+            "altura_perforacion": num("altura_perforacion", 3.5, 0.5, 20, "mm"),
+            "altura_corte": num("altura_corte", 1.5, 0.3, 15, "mm"),
+            "retardo": num("retardo", round(min(3.0, 0.3 + 0.1 * espesor), 1), 0, 10, "segundos"),
+            "descenso": num("descenso", 1500, 100, 6000, "mm/min"),
+            "largo_entrada": num("largo_entrada", max(3.0, round(espesor * 1.5, 1)), 1, 50, "mm"),
+            "sobrecorte": num("sobrecorte", 2, 0, 20, "mm"),
+            "velocidad_agujeros": num("velocidad_agujeros", 60, 20, 100, "por ciento"),
+        }
+    except ValueError as e:
+        return error("entrada_invalida", str(e), "Corrígelo en la operación de plasma.")
+    if p["altura_perforacion"] < p["altura_corte"]:
+        return error("entrada_invalida", "La altura de perforación debe ser mayor o igual que la de corte.", "Lo normal es perforar más alto (3 a 4 mm) y bajar a cortar (1 a 2 mm).")
+    if seguridad <= p["altura_perforacion"]:
+        return error("entrada_invalida", f"La altura de seguridad ({seguridad:g} mm) debe ser mayor que la de perforación ({p['altura_perforacion']:g} mm).", "Sube la altura de seguridad de la máquina (por ejemplo a 20 mm).")
+    entrada = str(op.get("entrada") or "arco")
+    salida = str(op.get("salida") or "arco")
+    lado = str(op.get("lado_bueno") or "derecha")
+    p["entrada"] = entrada if entrada in ("arco", "recta", "ninguna") else "arco"
+    p["salida"] = salida if salida in ("arco", "sobrecorte", "ninguna") else "arco"
+    p["lado_bueno"] = lado if lado in ("derecha", "izquierda") else "derecha"
+    return p
+
+
+def op_plasma(g, polys, p: dict, espesor: float, avisos, nombre):
+    kerf = p["kerf"]
+    region = _region(polys)
+    if region.is_empty:
+        return 0
+    piezas = list(region.geoms) if hasattr(region, "geoms") else [region]
+    piezas = [x for x in piezas if isinstance(x, Polygon) and not x.is_empty]
+    crecidas = []
+    for pz in piezas:
+        c = pz.buffer(kerf / 2, join_style=1, resolution=8) if kerf > 0 else pz
+        crecidas.extend([q for q in (list(c.geoms) if hasattr(c, "geoms") else [c]) if isinstance(q, Polygon) and not q.is_empty])
+    unidas = unary_union(crecidas)
+    partes = [q for q in (list(unidas.geoms) if hasattr(unidas, "geoms") else [unidas]) if isinstance(q, Polygon) and not q.is_empty]
+    if len(partes) < len(crecidas):
+        avisos.append(f"{nombre}: hay piezas a menos de un ancho de corte ({kerf:g} mm) una de otra; el corte las une. Sepáralas un poco más.")
+    crecidas = partes  # si dos se tocan, se corta el contorno de las dos juntas
+    material = unidas.buffer(-0.01)  # lo que la trayectoria no puede cruzar al entrar
+
+    # Todos los anillos (exteriores y agujeros) con su profundidad de anidado
+    anillos = []
+    for q in crecidas:
+        anillos.append({"pts": list(q.exterior.coords), "agujero": False, "poly": Polygon(q.exterior)})
+        for h in q.interiors:
+            anillos.append({"pts": list(h.coords), "agujero": True, "poly": Polygon(h)})
+    for a in anillos:
+        a["pts"] = _orientar_anillo(a["pts"], horario=(not a["agujero"]) == (p["lado_bueno"] == "derecha"))
+        a["pts"] = _anillo_desde_mitad(a["pts"])
+        s = a["pts"][0]
+        a["profundidad"] = sum(1 for o in anillos if o is not a and o["poly"].area > a["poly"].area and o["poly"].contains(Point(s)))
+
+    r_base = p["largo_entrada"]
+    hechos = 0
+    pendientes = sorted(anillos, key=lambda a: -a["profundidad"])
+    while pendientes:
+        # lo más profundo primero; dentro del nivel, el que queda más cerca
+        top = pendientes[0]["profundidad"]
+        candidatos = [a for a in pendientes if a["profundidad"] == top]
+        a = min(candidatos, key=lambda c: math.hypot(c["pts"][0][0] - g.x, c["pts"][0][1] - g.y))
+        pendientes.remove(a)
+        pts = a["pts"]
+        s = pts[0]
+        dx, dy = pts[1][0] - s[0], pts[1][1] - s[1]
+        largo = math.hypot(dx, dy) or 1.0
+        t = (dx / largo, dy / largo)
+        n = (-t[1], t[0]) if p["lado_bueno"] == "derecha" else (t[1], -t[0])  # el lado del desperdicio
+
+        def libre(pt, a=a):
+            if material.contains(Point(pt)):
+                return False
+            return a["poly"].buffer(-0.01).contains(Point(pt)) if a["agujero"] else True
+
+        entrada = []
+        salida = []
+        if p["entrada"] != "ninguna":
+            for factor in (1.0, 0.75, 0.5, 0.35):
+                r = r_base * factor
+                if r < 1.0:
+                    break
+                if p["entrada"] == "arco":
+                    cand = _arco_tangente(s, t, n, r, -math.pi / 2, 0.0)
+                else:
+                    k = r * math.sqrt(0.5)
+                    cand = [(s[0] + n[0] * k - t[0] * k, s[1] + n[1] * k - t[1] * k), s]
+                if all(libre(q) for q in cand[:-1]):
+                    entrada = cand
+                    if p["salida"] == "arco" and p["entrada"] == "arco":
+                        sal = _arco_tangente(s, t, n, r, 0.0, math.pi / 2)[1:]
+                        if all(libre(q) for q in sal):
+                            salida = sal
+                    break
+        if not entrada:
+            if p["entrada"] != "ninguna":
+                avisos.append(f"{nombre}: no cupo la entrada en una figura (muy chica o muy pegada a otra); se perfora sobre la línea. Revísala.")
+            entrada = [s]
+        if not salida and p["salida"] != "ninguna" and p["sobrecorte"] > 0:
+            # sobrecorte: seguir un poco sobre el mismo camino para cerrar bien
+            restante = p["sobrecorte"]
+            for i in range(1, len(pts)):
+                seg = math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])
+                if seg >= restante:
+                    f = restante / seg if seg else 0
+                    salida.append((pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f))
+                    break
+                salida.append(pts[i])
+                restante -= seg
+
+        # Agujeros chicos: el soplete los deja cónicos; se cortan más despacio
+        vel = p["velocidad"]
+        if a["agujero"]:
+            diam_eq = 2 * math.sqrt(a["poly"].area / math.pi) + kerf
+            if diam_eq < espesor:
+                avisos.append(f"{nombre}: un agujero de {diam_eq:.1f} mm es menor que el espesor ({espesor:g} mm); con plasma casi seguro no sale redondo.")
+            if diam_eq < 2 * espesor:
+                vel = vel * p["velocidad_agujeros"] / 100
+
+        g.ir(entrada[0][0], entrada[0][1])
+        g.perforar(p["altura_perforacion"], p["retardo"], p["altura_corte"], p["descenso"])
+        for q in entrada[1:]:
+            g.mover(q[0], q[1], vel)
+        for q in pts[1:]:
+            g.mover(q[0], q[1], vel)
+        for q in salida:
+            g.mover(q[0], q[1], vel)
+        g.apagar_plasma()
+        g.subir()
+        hechos += 1
+    return hechos
+
+
 # --- Principal -------------------------------------------------------------
 
 
@@ -920,9 +1140,11 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
         material = str(config.get("material", "mdf"))
         espesor = float(config.get("espesor", 18))
         maquina = config.get("maquina") or {}
-        tipo_maquina = "laser" if maquina.get("tipo") == "laser" else "router"
+        tipo_maquina = maquina.get("tipo") if maquina.get("tipo") in ("laser", "plasma") else "router"
         post = str(maquina.get("post", "mach3"))
         if post not in POSTS:
+            post = "mach3"
+        if tipo_maquina == "plasma" and post not in ("mach3", "linuxcnc", "grbl"):
             post = "mach3"
         if tipo_maquina == "laser" and post not in ("laser_grbl", "grbl"):
             post = "laser_grbl"
@@ -931,7 +1153,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
             return error("entrada_invalida", "La altura de seguridad no es válida.", "Captúrala en mm, entre 1 y 100.")
         smax = float(maquina.get("smax", 1000))
         # cambiador automático de herramientas: cada fresa va con su número T y M6 (sin pausa)
-        atc = bool(maquina.get("atc")) and tipo_maquina != "laser"
+        atc = bool(maquina.get("atc")) and tipo_maquina == "router"
         ops = config.get("operaciones") or []
         if not ops:
             return error("entrada_invalida", "No hay operaciones.", "Agrega al menos una operación (por ejemplo, Corte de pieza).")
@@ -973,10 +1195,11 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
         resumen = []
         for i, op in enumerate(ops, 1):
             tipo = str(op.get("tipo", ""))
-            if tipo not in TIPOS_ROUTER | TIPOS_LASER:
+            if tipo not in TIPOS_ROUTER | TIPOS_LASER | TIPOS_PLASMA:
                 avisos.append(f"Operación {i}: tipo desconocido, se omitió.")
                 continue
-            if (tipo in TIPOS_LASER) != (tipo_maquina == "laser"):
+            familia = "laser" if tipo in TIPOS_LASER else "plasma" if tipo in TIPOS_PLASMA else "router"
+            if familia != tipo_maquina:
                 avisos.append(f"Operación {i} ({NOMBRES[tipo]}): no es para esta máquina, se omitió.")
                 continue
             capa = op.get("capa")
@@ -1104,6 +1327,13 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                 else:
                     figuras = op_barrenado(g, polys, diam, prof, receta, avisos)
                 g.subir()
+            elif tipo in TIPOS_PLASMA:
+                par = _parametros_plasma(op, espesor, seguridad)
+                if isinstance(par, dict) and par.get("ok") is False:
+                    return par
+                g.c(f"Plasma {espesor:g} mm: corte a {par['velocidad']:g} mm/min, kerf {par['kerf']:g} mm, perforación a {par['altura_perforacion']:g} mm por {par['retardo']:g} s, corte a {par['altura_corte']:g} mm")
+                g.c("El cero de Z es la cara superior de la lamina. Sin control automatico de altura (THC): la lamina debe estar plana.")
+                figuras = op_plasma(g, polys, par, espesor, avisos, nombre)
             else:
                 figuras = op_laser(g, sel, polys, tipo.split("_")[1], float(op.get("potencia", 80)),
                                    float(op.get("velocidad", 1500)), int(op.get("pasadas", 1)), float(op.get("separacion", 0.15)), avisos)
