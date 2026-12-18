@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import sys
 from dataclasses import dataclass
 from functools import reduce
@@ -285,7 +286,43 @@ POSTS = {
     "ncstudio": {"inicio": ["G17 G21 G90"], "fin": "M30", "pausa": "M00", "comentarios": True, "envolver": False, "programa": None, "crlf": True},
     "richauto": {"inicio": ["G21 G90"], "fin": "M30", "pausa": None, "comentarios": False, "envolver": False, "programa": None, "crlf": True},
     "syntec": {"inicio": ["G21 G90 G17"], "fin": "M30", "pausa": "M00", "comentarios": True, "envolver": True, "programa": "O0001", "crlf": True},
+    # --- Biblioteca de controladores (fase 3A) --------------------------------
+    # Escritos con sus propios formatos; no copian archivos de otros programas.
+    # Fanuc y los que lo imitan: "%", número de programa "O" y cabecera de seguridad
+    "fanuc": {"inicio": ["G21 G90 G17 G40 G49 G80 G94"], "fin": "M30", "pausa": "M00", "comentarios": True, "envolver": True, "programa": "O0001", "crlf": False},
+    # Haas: igual que Fanuc, programa de cinco cifras
+    "haas": {"inicio": ["G21 G90 G17 G40 G49 G80 G94"], "fin": "M30", "pausa": "M00", "comentarios": True, "envolver": True, "programa": "O00001", "crlf": False},
+    # Centroid (Acorn, Oak): sin "%" ni número de programa
+    "centroid": {"inicio": ["G21 G90 G17 G40 G49 G80"], "fin": "M30", "pausa": "M0", "comentarios": True, "envolver": False, "programa": None, "crlf": False},
+    # Siemens Sinumerik 802D/840D en su lenguaje propio: G71 = milímetros y comentarios con ";"
+    "siemens": {"inicio": ["G17 G90 G71 G94"], "fin": "M30", "pausa": "M0", "comentarios": True, "envolver": False, "programa": None, "crlf": False, "comentario": ";"},
+    # Las mismas en pulgadas (G20): el programa se convierte al escribirlo
+    "mach3_pulg": {"inicio": ["G20 G90 G17 G94"], "fin": "M30", "pausa": "M0", "comentarios": True, "envolver": False, "programa": None, "crlf": False, "unidades": "pulg"},
+    "fanuc_pulg": {"inicio": ["G20 G90 G17 G40 G49 G80 G94"], "fin": "M30", "pausa": "M00", "comentarios": True, "envolver": True, "programa": "O0001", "crlf": False, "unidades": "pulg"},
+    "haas_pulg": {"inicio": ["G20 G90 G17 G40 G49 G80 G94"], "fin": "M30", "pausa": "M00", "comentarios": True, "envolver": True, "programa": "O00001", "crlf": False, "unidades": "pulg"},
+    "centroid_pulg": {"inicio": ["G20 G90 G17 G40 G49 G80"], "fin": "M30", "pausa": "M0", "comentarios": True, "envolver": False, "programa": None, "crlf": False, "unidades": "pulg"},
+    # Plasma de controles industriales (tipo StarCAM/MultiCAM): el soplete se
+    # prende y apaga con códigos M y no hay eje Z en el programa. El cero se fija
+    # donde está el soplete (G92). Los códigos son los de los controles más
+    # comunes; confírmalos con el manual de tu control (plasma_enciende/apaga).
+    "plasma_codigos_m": {"inicio": ["G90", "G92 X0 Y0"], "fin": "M02", "pausa": None, "comentarios": False, "envolver": False, "programa": None, "crlf": True,
+                         "sin_z": True, "plasma_enciende": "M07", "plasma_apaga": "M08"},
 }
+
+
+_COORD = re.compile(r"(?<![A-Za-z])([XYZIJ])(-?\d+(?:\.\d+)?)")
+_AVANCE = re.compile(r"(?<![A-Za-z])F(\d+(?:\.\d+)?)")
+
+
+def _a_pulgadas(linea: str) -> str:
+    """Convierte una línea de milímetros a pulgadas: X Y Z I J con 4 decimales y
+    el avance F en pulgadas por minuto con 2. La espera (P) y la velocidad (S)
+    no cambian."""
+    linea = _COORD.sub(lambda m: f"{m.group(1)}{float(m.group(2)) / 25.4:.4f}", linea)
+    return _AVANCE.sub(lambda m: f"F{float(m.group(1)) / 25.4:.2f}", linea)
+
+
+POSTS_PLASMA = ("mach3", "linuxcnc", "grbl", "mach3_pulg", "plasma_codigos_m")
 
 
 def texto_para_maquina(lineas: list[str], post: str) -> str:
@@ -294,6 +331,10 @@ def texto_para_maquina(lineas: list[str], post: str) -> str:
     Windows para los que se cargan desde su software de escritorio."""
     perfil = POSTS.get(post, POSTS["mach3"])
     salida = [l for l in lineas if perfil["comentarios"] or not l.startswith("(")]
+    if perfil.get("comentario") == ";":
+        salida = ["; " + l[1:-1] if l.startswith("(") and l.endswith(")") else l for l in salida]
+    if perfil.get("unidades") == "pulg":
+        salida = [l if l.startswith(("(", ";")) else _a_pulgadas(l) for l in salida]
     if perfil["programa"]:
         salida = [perfil["programa"]] + salida
     if perfil["envolver"]:
@@ -307,6 +348,9 @@ class Gcode:
         self.post = post
         self.seg = seguridad
         self.laser = laser
+        self.perfil = POSTS.get(post, POSTS["mach3"])
+        # sin eje Z en el programa: láser, o plasma de control industrial
+        self.sinz = laser or bool(self.perfil.get("sin_z"))
         self.smax = smax
         self.lineas: list[str] = []
         self.x = 0.0
@@ -331,7 +375,7 @@ class Gcode:
             raise OverflowError("demasiadas líneas")
 
     def subir(self):
-        if not self.laser and self.z < self.seg:
+        if not self.sinz and self.z < self.seg:
             self.emitir(f"G0 Z{self.seg:.3f}")
             self.z = self.seg
 
@@ -347,7 +391,7 @@ class Gcode:
         self.x, self.y = x, y
 
     def bajar(self, z: float, f: float):
-        if self.laser:
+        if self.sinz:
             return
         self.emitir(f"G1 Z{z:.3f} F{f:.0f}")
         self.minutos += abs(self.z - z) / max(1, f)
@@ -357,7 +401,7 @@ class Gcode:
         d = math.hypot(x - self.x, y - self.y)
         if d < 1e-4 and (z is None or abs(z - self.z) < 1e-4):
             return
-        if z is not None and not self.laser:
+        if z is not None and not self.sinz:
             self.emitir(f"G1 X{x:.3f} Y{y:.3f} Z{z:.3f} F{f:.0f}")
             self.z = z
         else:
@@ -377,6 +421,14 @@ class Gcode:
     def perforar(self, altura_perforacion: float, retardo: float, altura_corte: float, descenso: float):
         """Baja a la altura de perforación, enciende el arco, espera a que
         perfore y baja a la altura de corte. (M3 = encender el soplete.)"""
+        if self.sinz:
+            # control industrial: un código M enciende el soplete y el control
+            # maneja la altura solo
+            self.emitir(self.perfil["plasma_enciende"])
+            if retardo > 0:
+                self.emitir(f"G4 P{retardo:.2f}")
+                self.minutos += retardo / 60
+            return
         self.emitir(f"G0 Z{altura_perforacion:.3f}")
         self.z = altura_perforacion
         self.emitir("M3")
@@ -388,7 +440,7 @@ class Gcode:
         self.z = altura_corte
 
     def apagar_plasma(self):
-        self.emitir("M5")
+        self.emitir(self.perfil["plasma_apaga"] if self.sinz else "M5")
 
 
 def _punto_a(anillo, dist: float):
@@ -1144,10 +1196,12 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
         post = str(maquina.get("post", "mach3"))
         if post not in POSTS:
             post = "mach3"
-        if tipo_maquina == "plasma" and post not in ("mach3", "linuxcnc", "grbl"):
+        if tipo_maquina == "plasma" and post not in POSTS_PLASMA:
             post = "mach3"
         if tipo_maquina == "laser" and post not in ("laser_grbl", "grbl"):
             post = "laser_grbl"
+        if tipo_maquina == "router" and POSTS[post].get("sin_z"):
+            post = "mach3"
         seguridad = float(maquina.get("seguridad", 5))
         if not (math.isfinite(seguridad) and 1 <= seguridad <= 100):
             return error("entrada_invalida", "La altura de seguridad no es válida.", "Captúrala en mm, entre 1 y 100.")
@@ -1181,11 +1235,15 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
             rampa_cfg = 0.0
         if not (math.isfinite(rampa_cfg) and (rampa_cfg == -1 or 0 <= rampa_cfg <= 200)):
             return error("entrada_invalida", "El largo de la rampa de entrada no es válido.", "Captúralo en mm, entre 0 y 200 (0 = bajar en vertical).")
+        if post == "plasma_codigos_m":
+            avisos.append("Este formato enciende el soplete con M07 y lo apaga con M08, sin eje Z: confirma esos códigos en el manual de tu control y haz la primera prueba sin lámina.")
+        if POSTS[post].get("unidades") == "pulg":
+            avisos.append("Este programa sale en pulgadas (G20): revisa que tu control esté en pulgadas antes de correrlo.")
         g.c(f"HETNA CAM Studio 2D - {material} {espesor:g} mm - post {post}")
         perfil = POSTS[post]
         for linea in perfil["inicio"]:
             g.emitir(linea)
-        if tipo_maquina != "laser":
+        if not g.sinz:
             # Antes de cualquier traslado: la máquina puede venir de poner el
             # cero con la fresa tocando el material.
             g.emitir(f"G0 Z{seguridad:.3f}")
@@ -1348,7 +1406,8 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                 "minutos": round(g.minutos - antes[1], 2),
             })
         g.subir()
-        g.emitir("M5")
+        if not g.sinz or tipo_maquina == "laser":
+            g.emitir("M5")
         g.emitir("G0 X0 Y0")
         g.emitir(perfil["fin"])
         # el archivo para la máquina; si el controlador no acepta comentarios,
