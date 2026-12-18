@@ -356,6 +356,8 @@ export function EstudioCam2D() {
   // Entrada en rampa: la fresa baja avanzando por el contorno (o en hélice) en
   // vez de entrar de punta. El motor usa 3 × el diámetro (rampa_entrada: -1).
   const [rampa, setRampa] = useState(true)
+  // Orden de corte: por defecto el más corto (menos recorrido en vacío); en láser, lo de adentro primero
+  const [ordenOptimo, setOrdenOptimo] = useState(true)
   // cambiador automático de herramientas (M6 con el número T de cada fresa)
   const [atc, setAtc] = useState(false)
   // plantillas de operaciones por material, guardadas en este navegador
@@ -594,6 +596,7 @@ export function EstudioCam2D() {
         rpm_max: maquina.rpmMax || 0, avance_max: maquina.avanceMax || 0,
       },
       rampa_entrada: maquina.tipo === "router" && rampa ? -1 : 0,
+      orden_corte: ordenOptimo ? "optimo" : "archivo",
       operaciones: ops.map((o) => ({
         tipo: o.tipo,
         capa: o.capa || null,
@@ -988,6 +991,17 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
             activo={rampa}
             cambiar={(v) => {
               setRampa(v)
+              setPlan(null)
+              setGcode(null)
+            }}
+          />
+        )}
+        {!plasma && (
+          <Interruptor
+            etiqueta="Ordenar los cortes (recorrido más corto)"
+            activo={ordenOptimo}
+            cambiar={(v) => {
+              setOrdenOptimo(v)
               setPlan(null)
               setGcode(null)
             }}

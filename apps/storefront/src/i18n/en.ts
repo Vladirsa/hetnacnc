@@ -107,6 +107,7 @@ export const EN: Record<string, string> = {
   "Abriendo…": "Opening…",
   "Abriendo herramienta…": "Opening tool…",
   "Mi proyecto": "My project",
+  "Ordenar los cortes (recorrido más corto)": "Order the cuts (shortest travel)",
   "Dar de alta un material": "Add a material",
   "Agregar material": "Add material",
   "Partir de un material de fábrica (opcional)": "Start from a factory material (optional)",
