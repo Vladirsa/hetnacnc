@@ -27,7 +27,7 @@ export async function guardarFicha(scope: any, sellerId: string, offerId: string
   const oferta = (data as any[])[0]
   if (!oferta || oferta.seller_id !== sellerId) return { error: "No encontramos esa oferta en tu taller." }
   const ficha = crudo === null ? null : leerFicha(crudo)
-  if (crudo !== null && !ficha) return { error: "Escoge el herraje y cuántas piezas trae (al menos 1)." }
+  if (crudo !== null && !ficha) return { error: "Escoge el herraje, su medida si la pide y cuántas trae (al menos 1; hasta 10,000 piezas, 50 pares o 1,000 metros)." }
   const metadata = { ...(oferta.metadata || {}) }
   if (ficha) metadata.ficha_herraje = ficha
   else delete metadata.ficha_herraje

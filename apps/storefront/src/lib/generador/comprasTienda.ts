@@ -72,6 +72,9 @@ const REGLAS: Regla[] = [
   { tipo: "grapa-clavo", si: /^clavo o grapa/i, q: ["grapa", "clavo"], claves: () => ["grapa|clavo"], caja: true },
 ]
 
+/** Los tipos de ficha que usan las reglas (la prueba los compara con los del servidor). */
+export const TIPOS_REGLAS = REGLAS.map((r) => ({ id: r.tipo, conMedida: !!r.medida }))
+
 export type Busqueda = { tipo: string; medida: number; q: string[]; claves: string[]; excluye: string[]; prefiere: string[]; metros: boolean; pares: boolean; caja: boolean }
 
 /** Cómo buscar en la tienda un renglón de la lista; null si no se vende ahí (vidrio, barrote a medida). */
@@ -149,7 +152,9 @@ export type FichaHerraje = { tipo: string; medida?: number; piezas: number }
 /** ¿La ficha del taller corresponde a este renglón (mismo tipo y, si el renglón la trae, misma medida)? */
 export function fichaSirve(nombre: string, ficha: FichaHerraje): boolean {
   const b = busquedaDeCompra(nombre)
-  if (!b || ficha.tipo !== b.tipo || !(ficha.piezas >= 1)) return false
+  // mismo tope que el servidor (packages/api/src/lib/ficha-herraje.ts, MAX_PIEZAS)
+  const tope = b?.pares ? 50 : b?.metros ? 1000 : 10000
+  if (!b || ficha.tipo !== b.tipo || !(ficha.piezas >= 1) || ficha.piezas > tope) return false
   return !b.medida || ficha.medida === b.medida
 }
 

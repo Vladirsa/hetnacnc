@@ -38,20 +38,22 @@ export const TIPOS_HERRAJE: TipoHerraje[] = [
 
 export type FichaHerraje = { tipo: string; medida?: number; piezas: number }
 
-export const MAX_PIEZAS_FICHA = 100000
+/** Tope de piezas por presentación, según lo que se cuenta (evita «1 paquete de 100000» que gane todo). */
+export const MAX_PIEZAS = { piezas: 10000, pares: 50, metros: 1000 } as const
+export const MAX_PIEZAS_FICHA = MAX_PIEZAS.piezas
 
-/** Limpia la ficha que manda el taller; null si no es válida. */
+/** Limpia la ficha que manda el taller; null si no es válida. Los tipos con medida la exigen. */
 export function leerFicha(crudo: unknown): FichaHerraje | null {
   if (!crudo || typeof crudo !== "object") return null
   const c = crudo as Record<string, unknown>
   const tipo = TIPOS_HERRAJE.find((t) => t.id === c.tipo)
   if (!tipo) return null
   const piezas = Math.floor(Number(c.piezas))
-  if (!Number.isFinite(piezas) || piezas < 1 || piezas > MAX_PIEZAS_FICHA) return null
+  if (!Number.isFinite(piezas) || piezas < 1 || piezas > MAX_PIEZAS[tipo.unidad]) return null
   const ficha: FichaHerraje = { tipo: tipo.id, piezas }
-  if (tipo.medida && c.medida !== undefined && c.medida !== null && c.medida !== "") {
+  if (tipo.medida) {
     const medida = Math.round(Number(c.medida))
-    if (!Number.isFinite(medida) || medida < 1 || medida > 5000) return null
+    if (c.medida === undefined || c.medida === null || c.medida === "" || !Number.isFinite(medida) || medida < 1 || medida > 5000) return null
     ficha.medida = medida
   }
   return ficha

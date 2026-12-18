@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
-import { agruparCompras, busquedaDeCompra, cantidadAPedir, coincide, fichaSirve, MAX_POR_RENGLON, piezasPorPaquete, puntaje } from "./comprasTienda"
+import { TIPOS_HERRAJE } from "../../../../../packages/api/src/lib/ficha-herraje"
+import { TIPOS_REGLAS, agruparCompras, busquedaDeCompra, cantidadAPedir, coincide, fichaSirve, MAX_POR_RENGLON, piezasPorPaquete, puntaje } from "./comprasTienda"
 
 const regla = (n: string) => busquedaDeCompra(n)!
 
@@ -101,5 +102,15 @@ describe("lista de compra → tienda", () => {
     expect(cantidadAPedir({ nombre: cor, cantidad: 3 }, "Correderas", { tipo: "corredera", medida: 450, piezas: 1 }).cantidad).toBe(3)
     // una ficha que no sirve se ignora y se lee el título
     expect(cantidadAPedir({ nombre: pija, cantidad: 154 }, "Pija bolsa de 100", { tipo: "pija", medida: 13, piezas: 50 }).cantidad).toBe(2)
+  })
+
+  test("los tipos de ficha son los mismos que en el servidor", () => {
+    const servidor = TIPOS_HERRAJE.map((t) => ({ id: t.id, conMedida: !!t.medida })).sort((a, z) => a.id.localeCompare(z.id))
+    expect([...TIPOS_REGLAS].sort((a, z) => a.id.localeCompare(z.id))).toEqual(servidor)
+  })
+
+  test("C1: una ficha con piezas fuera de tope no sirve", () => {
+    expect(fichaSirve("Corredera telescópica de 450 mm (par)", { tipo: "corredera", medida: 450, piezas: 51 })).toBe(false)
+    expect(fichaSirve("Pija para madera 3.5 × 16 mm", { tipo: "pija", medida: 16, piezas: 100000 })).toBe(false)
   })
 })

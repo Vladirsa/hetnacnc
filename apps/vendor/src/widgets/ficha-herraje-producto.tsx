@@ -18,12 +18,16 @@ function FichaHerrajeProducto({ data }) {
   const [filas, setFilas] = useState(null)
   const [tipo, setTipo] = useState("")
   const [estado, setEstado] = useState({ guardando: false, error: "", ok: "" })
+  const [fallo, setFallo] = useState(false)
 
   useEffect(() => {
     if (!productId) return
     let vivo = true
     fetch(`/vendor/hetna-ficha-herraje?product_id=${productId}`, { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : { tipos: [], ofertas: [] }))
+      .then((r) => {
+        if (!r.ok) throw new Error()
+        return r.json()
+      })
       .then((j) => {
         if (!vivo) return
         const os = Array.isArray(j.ofertas) ? j.ofertas : []
@@ -31,22 +35,32 @@ function FichaHerrajeProducto({ data }) {
         setTipo(os.find((o) => o.ficha)?.ficha.tipo || "")
         setFilas(os.map((o) => ({ id: o.id, variante: o.variante, medida: o.ficha?.medida ?? "", piezas: o.ficha?.piezas ?? 1 })))
       })
-      .catch(() => vivo && setFilas([]))
+      .catch(() => vivo && setFallo(true))
     return () => {
       vivo = false
     }
   }, [productId])
 
-  if (!filas?.length) return null // sin oferta propia en este producto, nada que marcar
+  if (fallo)
+    return (
+      <div style={caja}>
+        <div style={{ fontSize: 16, fontWeight: 700 }}><T>Ficha para el diseñador de muebles</T></div>
+        <div style={{ fontSize: 13, color: "#9B3225", marginTop: 6 }}><T>No se pudo cargar la ficha. Recarga la página.</T></div>
+      </div>
+    )
+  if (!filas?.length) return null // cargando, o sin oferta propia en este producto: nada que marcar
 
   const def = tipos.find((t) => t.id === tipo)
   const cambiar = (id, k, v) => setFilas((fs) => fs.map((f) => (f.id === id ? { ...f, [k]: v } : f)))
 
   const guardar = async () => {
     if (def && filas.some((f) => !(Number(f.piezas) >= 1))) return setEstado({ guardando: false, error: "Pon cuántas trae cada presentación (al menos 1).", ok: "" })
+    if (def?.medida && filas.some((f) => !(Number(f.medida) >= 1))) return setEstado({ guardando: false, error: `Pon el ${def.medida.toLowerCase()} de cada presentación: sin medida el diseñador no puede proponerla.`, ok: "" })
     setEstado({ guardando: true, error: "", ok: "" })
+    let actual = null
     try {
       for (const f of filas) {
+        actual = f
         const ficha = def ? { tipo: def.id, piezas: Number(f.piezas), ...(def.medida && f.medida !== "" ? { medida: Number(f.medida) } : {}) } : null
         const r = await fetch("/vendor/hetna-ficha-herraje", {
           method: "POST",
@@ -57,9 +71,10 @@ function FichaHerrajeProducto({ data }) {
         const j = await r.json().catch(() => ({}))
         if (!r.ok) throw new Error(j.message || "No se pudo guardar.")
       }
-      setEstado({ guardando: false, error: "", ok: def ? "Listo: el diseñador de muebles ya propone este producto." : "Listo: el producto ya no tiene ficha." })
+      setEstado({ guardando: false, error: "", ok: def ? "Listo: en unos minutos el diseñador de muebles propone este producto." : "Listo: el producto ya no tiene ficha." })
     } catch (e) {
-      setEstado({ guardando: false, error: e.message, ok: "" })
+      const cual = actual && filas.length > 1 ? ` (${actual.variante || "presentación"}; las anteriores sí se guardaron)` : ""
+      setEstado({ guardando: false, error: `${e.message}${cual}`, ok: "" })
     }
   }
 

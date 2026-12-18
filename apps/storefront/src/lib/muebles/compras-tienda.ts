@@ -10,8 +10,12 @@ import type { HttpTypes } from "@medusajs/types"
 
 import { listOffers } from "@/lib/data/offers"
 import { searchProducts } from "@/lib/data/products"
+import { productoPersonalizable } from "@/lib/personalizacion"
 import { getOfferAmount, getOfferStock, rankOffers, type StoreOffer } from "@/lib/helpers/buybox"
 import { agruparCompras, busquedaDeCompra, cantidadAPedir, coincide, fichaSirve, puntaje, type CompraDiseno, type FichaHerraje } from "@/lib/generador/comprasTienda"
+
+// Productos que el carrito no deja agregar sin pasar por «Personalizar»
+const noSeAgregaDirecto = (metadata: unknown) => !!(metadata as Record<string, unknown> | null)?.personalizable || productoPersonalizable(metadata)
 
 const MEDUSA_BACKEND_URL = process.env.MEDUSA_BACKEND_URL || "http://localhost:9000"
 
@@ -79,18 +83,21 @@ async function fichasPublicas(): Promise<FichaPublica[]> {
   }
 }
 
-/** Las ofertas con ficha que sirven para el renglón y se pueden comprar. */
+/** Las ofertas con ficha que sirven para el renglón, se pueden comprar y cuyo producto
+ *  sí parece ese herraje (la ficha la pone el taller: no basta por sí sola). */
 async function porFicha(memo: Memo, fichas: FichaPublica[], compra: CompraDiseno, countryCode: string): Promise<Opcion[]> {
-  const sirven = fichas.filter((f) => fichaSirve(compra.nombre, f)).slice(0, 12)
+  const b = busquedaDeCompra(compra.nombre)!
   const porProducto = new Map<string, FichaPublica[]>()
-  for (const f of sirven) porProducto.set(f.product_id, [...(porProducto.get(f.product_id) || []), f])
+  for (const f of fichas.filter((f) => fichaSirve(compra.nombre, f))) porProducto.set(f.product_id, [...(porProducto.get(f.product_id) || []), f])
   const listas = await Promise.all(
-    [...porProducto.entries()].map(async ([productId, fs]) =>
+    [...porProducto.entries()].slice(0, 24).map(async ([productId, fs]) =>
       (await ofertasDe(memo, productId, countryCode)).flatMap((o) => {
         const ficha = fs.find((f) => f.offer_id === o.id)
         const p = (o as { product?: { title?: string; handle?: string; thumbnail?: string | null; metadata?: Record<string, unknown> | null } }).product
-        if (!ficha || !p?.handle || p.metadata?.personalizable) return []
-        return [{ o, titulo: p.title || "", handle: p.handle, foto: p.thumbnail || null, ficha }]
+        if (!ficha || !p?.handle || noSeAgregaDirecto(p.metadata) || !coincide(p.title || "", b.claves.slice(0, 1), b.excluye)) return []
+        // la medida de la ficha a la vista (el título de la oferta no trae la presentación)
+        const titulo = ficha.medida && !new RegExp(`\\b${ficha.medida}\\b`).test(p.title || "") ? `${p.title} · ${ficha.medida} mm` : p.title || ""
+        return [{ o, titulo, handle: p.handle, foto: p.thumbnail || null, ficha }]
       })
     )
   )
@@ -106,7 +113,7 @@ async function porTitulo(memo: Memo, compra: CompraDiseno, countryCode: string):
   // Primero se filtra por el título del producto (la palabra principal y las
   // excluidas); la medida puede venir en la variante y se revisa con la oferta.
   const candidatos = productos
-    .filter((p) => p.handle && !(p.metadata as Record<string, unknown> | null)?.personalizable && coincide(p.title || "", b.claves.slice(0, 1), b.excluye))
+    .filter((p) => p.handle && !noSeAgregaDirecto(p.metadata) && coincide(p.title || "", b.claves.slice(0, 1), b.excluye))
     .slice(0, 6)
   const opciones = await Promise.all(
     candidatos.map(async (p) =>
@@ -125,13 +132,15 @@ async function porTitulo(memo: Memo, compra: CompraDiseno, countryCode: string):
 async function mejorProducto(memo: Memo, fichas: FichaPublica[], compra: CompraDiseno, countryCode: string): Promise<CompraEnTienda | null> {
   const b = busquedaDeCompra(compra.nombre)
   if (!b) return null
-  // Lo que el taller marcó con su ficha va primero; si no hay, se adivina por el título
-  let opciones = await porFicha(memo, fichas, compra, countryCode)
-  if (!opciones.length) opciones = await porTitulo(memo, compra, countryCode)
+  // Con ficha y por título compiten juntos; la ficha (tipo y medida exactos) suma más que
+  // adivinar la medida por el título, pero no deja fuera a los demás.
+  const [conFicha, deTitulo] = await Promise.all([porFicha(memo, fichas, compra, countryCode), porTitulo(memo, compra, countryCode)])
+  const ya = new Set(conFicha.map((x) => x.o.id))
+  const opciones = [...conFicha, ...deTitulo.filter((x) => !ya.has(x.o.id))]
   const elegibles = opciones
     .map((x) => {
       const pedido = cantidadAPedir(compra, x.titulo, x.ficha)
-      return { ...x, ...pedido, puntos: x.ficha ? 0 : puntaje(x.titulo, b.prefiere), costo: pedido.cantidad * (getOfferAmount(x.o) as number) }
+      return { ...x, ...pedido, puntos: x.ficha ? 2 : puntaje(x.titulo, b.prefiere), costo: pedido.cantidad * (getOfferAmount(x.o) as number) }
     })
     .filter((x) => x.cantidad > 0)
   if (!elegibles.length) return null

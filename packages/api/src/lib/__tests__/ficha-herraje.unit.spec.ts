@@ -5,10 +5,17 @@ describe("ficha de herraje (C1)", () => {
     expect(leerFicha({ tipo: "bisagra-cazoleta", piezas: "10" })).toEqual({ tipo: "bisagra-cazoleta", piezas: 10 })
   })
 
-  it("guarda la medida sólo en los tipos que la llevan", () => {
+  it("la medida es obligatoria en los tipos que la llevan y se ignora en los demás", () => {
     expect(leerFicha({ tipo: "corredera", medida: "450", piezas: 1 })).toEqual({ tipo: "corredera", medida: 450, piezas: 1 })
     expect(leerFicha({ tipo: "bisagra-cazoleta", medida: 35, piezas: 2 })).toEqual({ tipo: "bisagra-cazoleta", piezas: 2 })
-    expect(leerFicha({ tipo: "pija", medida: "", piezas: 100 })).toEqual({ tipo: "pija", piezas: 100 })
+    expect(leerFicha({ tipo: "pija", medida: "", piezas: 100 })).toBeNull()
+    expect(leerFicha({ tipo: "corredera", piezas: 1 })).toBeNull()
+  })
+
+  it("tope de piezas según lo que se cuenta", () => {
+    expect(leerFicha({ tipo: "corredera", medida: 450, piezas: 51 })).toBeNull()
+    expect(leerFicha({ tipo: "canto", piezas: 1000 })).toEqual({ tipo: "canto", piezas: 1000 })
+    expect(leerFicha({ tipo: "canto", piezas: 1001 })).toBeNull()
   })
 
   it("rechaza lo que no es válido", () => {
