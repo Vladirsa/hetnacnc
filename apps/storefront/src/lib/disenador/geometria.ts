@@ -23,7 +23,7 @@ export type TextoMeta = { contenido: string; alto: number; fuente: string; espac
  * pts: ancho en mm a lo largo del recorrido (t de 0 a 1, por longitud). Con 2 puntos iguales el grosor es uniforme.
  */
 export type Grosor = { pts: { t: number; w: number }[]; remate: "redondo" | "plano" | "cuadrado"; esquina: "redonda" | "recta" | "bisel" }
-export type Forma = { id: string; nodos: Nodo[]; cerrada: boolean; capa: string; grupo?: string; texto?: TextoMeta; inst?: { b: string }; grosor?: Grosor; relleno?: string }
+export type Forma = { id: string; nodos: Nodo[]; cerrada: boolean; capa: string; grupo?: string; texto?: TextoMeta; inst?: { b: string }; grosor?: Grosor; relleno?: string; degradado?: { c2: string; angulo: number } }
 /** operacion: qué hace el CAM con esta capa (si falta, la operación es el id de la capa: corte, cajeado...). bloqueada: no se puede elegir ni editar. */
 export type Operacion = "corte" | "cajeado" | "grabado" | "barrenos" | "guia"
 export type Capa = { id: string; nombre: string; color: string; visible: boolean; maquinar: boolean; bloqueada?: boolean; operacion?: Operacion }
