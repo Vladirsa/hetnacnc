@@ -428,6 +428,9 @@ export function DisenadorVectorial() {
     if (!ids.size) return setAviso("Elige una o más formas cerradas para pintarlas.")
     cambiar((d) => ({ ...d, formas: d.formas.map((x) => (ids.has(x.id) ? { ...x, relleno: colorRelleno } : x)) }))
   }
+  // filtro de capas: dejar a la vista solo la capa activa (o volver a ver todas)
+  const soloEstaCapa = () => cambiar((d) => ({ ...d, capas: d.capas.map((c) => ({ ...c, visible: c.id === capaActiva })) }), false)
+  const verTodasCapas = () => cambiar((d) => ({ ...d, capas: d.capas.map((c) => ({ ...c, visible: true })) }), false)
   const degradarSeleccion = () => {
     const ids = new Set(formasSel.filter((x) => x.cerrada).map((x) => x.id))
     if (!ids.size) return setAviso("Elige una o más formas cerradas (o regiones pintadas) para darles degradado.")
@@ -2524,7 +2527,7 @@ export function DisenadorVectorial() {
     </>
   )
   return (
-    <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0D1015] text-white lg:h-[calc(100dvh-3.5rem)] lg:flex-row">
+    <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0D1015] text-white lg:min-h-0 lg:flex-1 lg:flex-row">
       {/* Herramientas: cuadrícula por grupos, sin barra de desplazamiento */}
       <nav aria-label={t("Herramientas de dibujo")} className="flex shrink-0 gap-2 overflow-x-auto border-b border-[#1F2937] bg-[#111722] p-1.5 lg:w-[132px] lg:flex-col lg:gap-2.5 lg:overflow-x-hidden lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-2">
         {GRUPOS_BARRA.map((g) => (
@@ -2549,13 +2552,13 @@ export function DisenadorVectorial() {
                       setPuntos([])
                       setMedida(null)
                     }}
-                    className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] border lg:h-9 lg:w-full ${activa ? "border-[#F07A1A] bg-[#F07A1A] shadow-[0_0_12px_rgba(240,122,26,0.45)]" : "border-white/5 bg-[#1A2230] hover:border-white/20 hover:bg-[#232E40]"}`}
-                    style={{ color: activa ? "#fff" : g.color }}
+                    className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] border-2 lg:h-9 lg:w-full ${activa ? "border-[#111722] shadow-[0_0_0_2px_#F07A1A]" : "border-transparent hover:brightness-110"}`}
+                    style={{ color: "#fff", backgroundColor: activa ? "#F07A1A" : g.color }}
                   >
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d={h.icono} />
                     </svg>
-                    <span aria-hidden="true" className="absolute bottom-[1px] right-[3px] text-[8px] font-bold leading-none opacity-60">{h.tecla}</span>
+                    <span aria-hidden="true" className="absolute bottom-[1px] right-[3px] text-[8px] font-bold leading-none opacity-80">{h.tecla}</span>
                   </button>
                 )
               })}
@@ -3005,8 +3008,8 @@ export function DisenadorVectorial() {
 
       {/* Panel */}
       <PanelCtx.Provider value={{ pestana, abrir: seccion.abrir, n: seccion.n }}>
-      <aside className="flex w-full flex-col gap-1.5 border-t border-[#1F2937] bg-[#111722] p-3 lg:w-[310px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-t-0">
-        <div className="sticky top-0 z-10 -mx-3 -mt-3 flex flex-col gap-1.5 border-b border-[#F07A1A]/40 bg-[#111722] px-3 pb-2 pt-3" style={{ backgroundImage: "linear-gradient(rgba(96,165,250,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(96,165,250,0.07) 1px, transparent 1px)", backgroundSize: "14px 14px" }}>
+      <aside className="flex w-full flex-col gap-1.5 border-t border-[#1F2937] bg-[#111722] p-3 lg:min-h-0 lg:w-[310px] lg:shrink-0 lg:overflow-hidden lg:border-l lg:border-t-0 lg:!gap-0 lg:!p-0">
+        <div className="relative z-10 flex shrink-0 flex-col gap-1.5 border-b border-[#F07A1A]/40 bg-[#111722] px-3 pb-2 pt-3" style={{ backgroundImage: "linear-gradient(rgba(96,165,250,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(96,165,250,0.07) 1px, transparent 1px)", backgroundSize: "14px 14px" }}>
           <div className="relative">
             <input
               ref={campoBusca}
@@ -3073,8 +3076,13 @@ export function DisenadorVectorial() {
             ))}
           </div>
         </div>
+        <div className="flex min-h-0 flex-1 flex-col gap-1.5 p-3 lg:overflow-y-auto">
         <PanelRelieve doc={doc} cambiar={cambiar} pasoSel={pasoSel} setPasoSel={setPasoSel} llavesElegidas={llavesElegidas} malla={malla} fina={fina} />
         <Bloque titulo="Proyecto" abierto>
+          <div className="grid grid-cols-2 gap-1.5">
+            <BotonPanel onClick={soloEstaCapa}>Solo esta capa</BotonPanel>
+            <BotonPanel onClick={verTodasCapas}>Ver todas</BotonPanel>
+          </div>
           <div className="flex flex-col rounded-[6px] border border-white/[0.08] bg-[#151B27] py-1 text-[12.5px]">
             <div className="flex items-center gap-2 px-2 py-1 font-semibold text-white">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4" /></svg>
@@ -4058,6 +4066,7 @@ export function DisenadorVectorial() {
           </BotonPanel>
         </Bloque>
 
+        </div>
       </aside>
       </PanelCtx.Provider>
       <style>{`.campo{width:100%;min-width:0;border-radius:8px;background:#1C2431;padding:6px 9px;font-size:13.5px;color:#fff;outline:none}.campo:focus{box-shadow:0 0 0 1px #C2560A}`}</style>
@@ -4091,7 +4100,7 @@ function BotonBarra({ onClick, disabled, titulo, children, color }: { onClick: (
       disabled={disabled}
       title={t(titulo)}
       aria-label={t(titulo)}
-      style={color ? { color, backgroundColor: `${color}26` } : undefined}
+      style={color ? { color: "#fff", backgroundColor: color } : undefined}
       className={`h-7 min-w-7 rounded-[7px] px-1.5 text-[15px] font-bold transition disabled:opacity-35 ${color ? "hover:brightness-125" : "text-[#C9D2E0] hover:bg-white/10"}`}
     >
       {children}
@@ -4188,7 +4197,7 @@ function IcoBarra({ titulo, onClick, d, disabled, color }: { titulo: string; onC
       disabled={disabled}
       title={t(titulo)}
       aria-label={t(titulo)}
-      style={{ color, backgroundColor: `${color}26` }}
+      style={{ color: "#fff", backgroundColor: color }}
       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] transition hover:brightness-125 disabled:opacity-35"
     >
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
