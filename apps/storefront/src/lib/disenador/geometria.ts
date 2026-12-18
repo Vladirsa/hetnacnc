@@ -872,6 +872,12 @@ export function contornoGrosor(f: Forma): Forma[] {
   return aFormas(union, capa).map((x) => ({ ...x, ...(f.grupo ? { grupo: f.grupo } : {}) }))
 }
 
+/** Une varios polígonos (listas de puntos) en formas cerradas. */
+export function unirPoligonos(polys: P[][], capa: string): Forma[] {
+  const sujetos = polys.filter((q) => q.length >= 3).map(aClip)
+  return sujetos.length ? aFormas(operar(sujetos, [], ClipperLib.ClipType.ctUnion), capa) : []
+}
+
 /** Cambia cada trazo con grosor por su contorno cerrado (las demás formas quedan igual). */
 export function expandirGrosores(formas: Forma[]): Forma[] {
   return formas.flatMap((f) => (f.grosor ? contornoGrosor(f) : [f]))
