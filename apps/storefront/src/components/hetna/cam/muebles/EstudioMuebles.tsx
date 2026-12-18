@@ -15,7 +15,7 @@
 // Ver y medir es gratis; los archivos de corte y el paso al CAM se cobran igual
 // que en /disenar/despiece-muebles (créditos); mandar a maquilar no cuesta.
 import dynamic from "next/dynamic"
-import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
+import { ActivaCamCtx, useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import { cobrarSinTrabarse } from "@/lib/muebles/cobro-seguro"
 import Link from "next/link"
 import { useParams, useSearchParams } from "next/navigation"
@@ -32,6 +32,7 @@ import type { Frente } from "@/lib/generador/gabinete"
 import { dibujo } from "@/lib/generador/geo2d"
 import { claveDiseno } from "@/lib/generador/piezasTendidas"
 import { listaCorte, medidasPieza } from "@/lib/generador/planosTaller"
+import { esAnotacion } from "@/lib/generador/rotulo"
 import { dibujoDXF } from "@/lib/generador/vectores"
 import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
 import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
@@ -40,6 +41,9 @@ import { DISENOS } from "@/lib/muebles/disenos"
 import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, arbol, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
 import { trackHerramienta } from "@/lib/analytics/events"
 
+const ProgramaMuebles = dynamic(() => import("@/components/hetna/generador/programa/ProgramaMuebles").then((x) => x.ProgramaMuebles), { ssr: false })
+const MODOS = ["cuarto", "guiado", "avanzado", "foto"] as const
+type Modo = (typeof MODOS)[number]
 const Mueble3D = dynamic(() => import("@/components/hetna/generador/Mueble3D"), { ssr: false })
 // Modo Avanzado: el editor pieza por pieza (cocinas en su cuarto, huecos, molduras de frente, planos, presupuesto)
 const GeneradorTableros = dynamic(() => import("@/components/hetna/generador/GeneradorTableros").then((x) => x.GeneradorTableros), { ssr: false })
@@ -72,17 +76,39 @@ export function EstudioMuebles() {
   const params = useParams() as { locale?: string }
   const locale = params?.locale || "mx"
 
-  const [estado, setEstado] = useState<EstadoMueble>(() => estadoDe("ropero"))
-  const [pasos, setPasos] = useState<Paso[]>(() => [{ estado: estadoDe("ropero"), etiqueta: "Ropero", tipo: "inicio" }])
+  const liga = useSearchParams()
+  // ?mueble=<plantilla> abre ese mueble en "Un mueble" (no ?modelo, que es de la biblioteca del Avanzado)
+  const [inicial] = useState(() => {
+    const id = liga?.get("mueble")
+    return id && PLANTILLAS.some((p) => p.id === id) ? id : "ropero"
+  })
+  const [estado, setEstado] = useState<EstadoMueble>(() => estadoDe(inicial))
+  const [pasos, setPasos] = useState<Paso[]>(() => [{ estado: estadoDe(inicial), etiqueta: plantillaDe(inicial).nombre, tipo: "inicio" }])
   const [pos, setPos] = useState(0)
   const [espacio, setEspacio] = useState<Espacio>("diseno")
-  // Guiado (plantillas y parámetros) o Avanzado (el editor pieza por pieza con el diseño de aquí)
-  const [modo, setModo] = useState<"guiado" | "avanzado" | "foto">("guiado")
-  const [vueltaAvanzado, setVueltaAvanzado] = useState(0)
-  // ?modo=avanzado o ?modo=foto; el programa del CAM deja la herramienta abierta, así que se escucha cada cambio de la liga
-  const modoLiga = useSearchParams()?.get("modo")
+  // Cuarto completo (el Estudio de Muebles: varias paredes, plantillas, proyectos y PDF),
+  // Un mueble (plantillas y parámetros), Avanzado (el editor pieza por pieza con el mueble de aquí) o Desde una foto
+  // ?modo=guiado, avanzado o foto: se abre directo en ese modo (sin montar antes el cuarto completo); el
+  // programa del CAM deja la herramienta abierta, así que también se escucha cada cambio de la liga
+  const modoLiga = liga?.get("modo")
+  const [modo, setModo] = useState<Modo>(() => ((MODOS as readonly string[]).includes(modoLiga || "") ? (modoLiga as Modo) : "cuarto"))
+  const modoRef = useRef<Modo>(modo)
+  modoRef.current = modo
+  // el cuarto completo, una vez abierto, se queda montado (oculto en los otros modos): así no se pierde
+  // su deshacer, el paso 2 ni un guardado pendiente al cambiar de modo
+  // y los otros modos no se montan (ni su 3D) hasta que se usan
+  // (se deriva en el render: con un efecto habría un cuadro en blanco al primer cambio)
+  const [cuartoAbierto, setCuartoAbierto] = useState(modo === "cuarto")
+  const [otrosAbiertos, setOtrosAbiertos] = useState(modo !== "cuarto")
+  const cuartoMontado = cuartoAbierto || modo === "cuarto"
+  const otrosMontado = otrosAbiertos || modo !== "cuarto"
   useEffect(() => {
-    if (modoLiga === "avanzado" || modoLiga === "foto") setModo(modoLiga)
+    if (modo === "cuarto") setCuartoAbierto(true)
+    else setOtrosAbiertos(true)
+  }, [modo])
+  const [vueltaAvanzado, setVueltaAvanzado] = useState(0)
+  useEffect(() => {
+    if ((MODOS as readonly string[]).includes(modoLiga || "")) setModo(modoLiga as Modo)
   }, [modoLiga])
   const [categoria, setCategoria] = useState<Categoria>(() => plantillaDe(estado.plantilla).categoria)
   const [busca, setBusca] = useState("")
@@ -172,7 +198,9 @@ export function EstudioMuebles() {
   useEffect(() => {
     try {
       const e = estadoValido(JSON.parse(localStorage.getItem(LLAVE) || "null"))
-      if (e) {
+      // una liga con ?mueble= de otro mueble gana sobre el guardado
+      const pedido = liga?.get("mueble")
+      if (e && (!pedido || pedido !== inicial || e.plantilla === inicial)) {
         setEstado(e)
         setCategoria(plantillaDe(e.plantilla).categoria)
         setPasos([{ estado: e, etiqueta: e.nombre, tipo: "inicio" }])
@@ -199,6 +227,7 @@ export function EstudioMuebles() {
   useEffect(() => {
     const tecla = (ev: KeyboardEvent) => {
       if (!activaRef.current) return // oculto detrás de otra herramienta del CAM
+      if (modoRef.current !== "guiado") return // los otros modos tienen su propio deshacer
       const el = ev.target as HTMLElement
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) return
       if (!(ev.ctrlKey || ev.metaKey)) return
@@ -248,9 +277,10 @@ export function EstudioMuebles() {
   const pagado = !!pagados[clave]
   const costo = creditosDescarga("mueble", m.piezas.length)
   const nombreArchivo = (estado.nombre || plantilla.nombre).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "mueble"
-  const dxfHojas = () => {
+  // conRotulo: el material escrito al costado de cada hoja (en la descarga sí; al CAM no, ahí no se maquina)
+  const dxfHojas = (conRotulo = true) => {
     if (!acomodo) return null
-    const d = dibujo(acomodo.trazos)
+    const d = dibujo(conRotulo ? acomodo.trazos : acomodo.trazos.filter((t) => !esAnotacion(t.capa)))
     return dibujoDXF({ ...d, trazos: d.trazos.map((x) => ({ ...x, capa: capaFinal(x.capa, CAPAS_INICIO) })) })
   }
   const bajar = (nombre: string, contenido: string) => {
@@ -279,7 +309,7 @@ export function EstudioMuebles() {
     if (dxf) bajar(`${nombreArchivo}-hojas.dxf`, dxf)
   }
   const alCam = async () => {
-    const dxf = pagado ? dxfHojas() : null
+    const dxf = pagado ? dxfHojas(false) : null
     if (!dxf) return
     const bien = await mandarACam2D(`${nombreArchivo}-hojas.dxf`, dxf, locale, { espesor: estado.grosor })
     if (!bien) setAviso({ texto: "No se pudo pasar al CAM. Descarga el DXF y súbelo en el CAM 2D." })
@@ -312,24 +342,54 @@ export function EstudioMuebles() {
   const conCajones = !!plantilla.limites.cajones && (!plantilla.frentes.length || tieneCajones(estado.frente))
   const frentes = llevaFrentes(estado)
 
+  const elegirModo = (x: Modo) => {
+    if (x === "avanzado" && modo !== "avanzado") setVueltaAvanzado((n) => n + 1)
+    setModo(x)
+  }
+  const nombreModo = (x: Modo) => (x === "cuarto" ? "Cuarto completo" : x === "guiado" ? "Un mueble" : x === "avanzado" ? "Avanzado" : "Desde una foto")
+
+  // el cuarto completo trae su propia barra: el selector de modos va en ella (en lugar de la marca)
+  const cuarto = cuartoMontado && (
+    <div className={modo === "cuarto" ? "contents" : "hidden"}>
+      <ActivaCamCtx.Provider value={activaRef.current && modo === "cuarto"}>
+      <ProgramaMuebles
+        modos={
+          <select
+            value={modo}
+            onChange={(e) => elegirModo(e.target.value as Modo)}
+            aria-label={t("Modo")}
+            className="w-[96px] shrink-0 cursor-pointer rounded-[8px] border border-[#FF6A1A]/60 bg-[#1C2431] px-1.5 py-1.5 text-[12px] font-semibold sm:w-auto sm:px-2 sm:text-[13px] text-white outline-none focus:border-[#FF6A1A]"
+          >
+            {MODOS.map((x) => (
+              <option key={x} value={x}>
+                {t(nombreModo(x))}
+              </option>
+            ))}
+          </select>
+        }
+      />
+      </ActivaCamCtx.Provider>
+    </div>
+  )
+
   return (
-    <div className="hs flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0B0E13] text-[#E6ECF5] lg:h-[calc(100dvh-3.5rem)]">
+    <>
+    {cuarto}
+    {otrosMontado && (
+    <div className={`hs flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0B0E13] text-[#E6ECF5] lg:h-[calc(100dvh-3.5rem)] ${modo === "cuarto" ? "hidden" : ""}`}>
       {/* barra del estudio */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-white/[0.08] px-4 py-2.5">
         <div role="tablist" aria-label={t("Modo")} className="flex rounded-[10px] bg-white/[0.05] p-1">
-          {(["guiado", "avanzado", "foto"] as const).map((x) => (
+          {MODOS.map((x) => (
             <button
               key={x}
               type="button"
               role="tab"
               aria-selected={modo === x}
-              onClick={() => {
-                if (x === "avanzado" && modo !== "avanzado") setVueltaAvanzado((n) => n + 1)
-                setModo(x)
-              }}
+              onClick={() => elegirModo(x)}
               className={`rounded-[7px] px-3 py-1.5 text-[12px] font-semibold transition ${modo === x ? "bg-[#F07A1A] text-[#0B0E13]" : "text-white/55 hover:text-white"}`}
             >
-              <T>{x === "guiado" ? "Guiado" : x === "avanzado" ? "Avanzado" : "Desde una foto"}</T>
+              <T>{nombreModo(x)}</T>
             </button>
           ))}
         </div>
@@ -932,6 +992,8 @@ export function EstudioMuebles() {
         .hs ::-webkit-scrollbar{width:8px;height:8px}.hs ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:8px}
       `}</style>
     </div>
+    )}
+    </>
   )
 }
 

@@ -85,4 +85,9 @@ export const EN_R21_B: Record<string, string> = {
   "Baja el DXF de contorno (el CAM aún no genera G-code de plasma)": "Download the outline DXF (the CAM does not generate plasma G-code yet)",
   "Desde una foto": "From a photo",
   "cocinas y muebles 3D": "3D kitchens and furniture",
+  "Cuarto completo": "Full room",
+  "Un mueble": "Single piece",
+  "Diseñador de cocinas, closets y muebles 3D gratis": "Free 3D kitchen, closet and furniture designer",
+  "Arma tu cocina, closet, baño u oficina completa en 3D con muebles listos, o diseña un ropero, cómoda o librero suelto, o sube la foto de un mueble. Ve el precio aproximado, descarga el PDF y la lista de corte, y mándalo a maquilar con talleres CNC.":
+    "Build your whole kitchen, closet, bathroom or office in 3D with ready-made cabinets, or design a single wardrobe, dresser or bookcase, or upload a photo of a piece. See the approximate price, download the PDF and cut list, and send it to CNC shops to make.",
 }

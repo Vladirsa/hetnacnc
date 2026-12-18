@@ -4,9 +4,9 @@ import type { Metadata } from "next"
 
 const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/cam/muebles" },
-  title: "Diseñador de cocinas y muebles 3D gratis: roperos, cómodas, libreros y gabinetes a tu medida",
+  title: "Diseñador de cocinas, closets y muebles 3D gratis",
   description:
-    "Diseña tu cocina, ropero, cómoda, librero, alacena o buró en 3D, o sube la foto de un mueble: cambia ancho, alto y fondo y obtén al instante la lista de corte, los herrajes y el acomodo en hojas. Mándalo a maquilar con talleres CNC.",
+    "Arma tu cocina, closet, baño u oficina completa en 3D con muebles listos, o diseña un ropero, cómoda o librero suelto, o sube la foto de un mueble. Ve el precio aproximado, descarga el PDF y la lista de corte, y mándalo a maquilar con talleres CNC.",
 }
 
 // Sin cuenta: diseñar, medir y cotizar es gratis; el diseño se guarda en el navegador.

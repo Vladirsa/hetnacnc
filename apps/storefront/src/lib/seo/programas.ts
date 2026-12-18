@@ -233,7 +233,7 @@ PROGRAMAS.push(
     meta: "Cama, cama con cajones al pie, litera, ropero, clóset, cómoda y buró a tu medida: despiece, acomodo en hojas y archivos para CNC o mandar a maquilar.",
     intro:
       "Elige el mueble de recámara, ponle la medida de tu colchón o de tu pared y sale completo en 3D con su despiece: cama con cabecera, cama con 1 a 3 cajones grandes al pie, litera, ropero, clóset, cómoda, buró, tocador y zapatera, con el estilo y el frente que quieras.",
-    herramienta: { nombre: "Muebles de recámara", href: "/cam/muebles", boton: "Diseñar mi mueble gratis" },
+    herramienta: { nombre: "Muebles de recámara", href: "/cam/muebles?modo=guiado", boton: "Diseñar mi mueble gratis" },
     pasos: [
       { t: "Elige el mueble", d: "Recámara: cama, cama con cajones, litera, ropero, clóset, cómoda, buró, tocador o zapatera." },
       { t: "Pon tus medidas y estilo", d: "Ancho y largo del colchón, alto de la cabecera, número de cajones; estilo, material, jaladera y diseño del frente." },

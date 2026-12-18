@@ -362,7 +362,7 @@ export function acomodarMueble(m: MuebleCompleto, o: OpcionesAcomodo): AcomodoMu
   for (const g of grupos.values()) {
     const r = acomodarEnTablero(
       g.idx.map((i) => ({ id: `p${i}`, nombre: m.piezas[i].nombre, trazos: piezasTendidas([m.piezas[i]]), veta: o.veta ? o.veta(m.piezas[i].nombre) : "largo", cantidad: Math.max(1, o.copias || 1) })),
-      { largo: o.largo, ancho: o.ancho, separacion: o.separacion, margen: o.margen, conVeta: o.conVeta, etiquetas: o.etiquetas, desde: n0 }
+      { largo: o.largo, ancho: o.ancho, separacion: o.separacion, margen: o.margen, conVeta: o.conVeta, etiquetas: o.etiquetas, desde: n0, rotulo: g.nombre }
     )
     n0 += r.piezas
     piezas += r.piezas

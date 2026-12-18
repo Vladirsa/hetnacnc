@@ -9,6 +9,7 @@
 import { SugerenciaHolgura } from "@/components/hetna/estudio/SugerenciaHolgura"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic"
+import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 
@@ -146,9 +147,7 @@ export type DisenoInicial = { nombre: string; tableros: TableroC[]; grosor: numb
 
 // sinBiblioteca: lo abre el Estudio de Muebles con su cocina ya armada; la biblioteca de
 // aquí la cambiaría por un solo gabinete, así que no se muestra (se diseña en el estudio).
-// ligaEstudio: aviso que lleva al Estudio de Muebles (sólo en la herramienta de cocina de
-// /disenar; no en el CAM de muebles, donde la persona está editando su propio mueble).
-export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vistaInicial, sinBiblioteca = false, ligaEstudio = false }: { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d"; sinBiblioteca?: boolean; ligaEstudio?: boolean }) {
+export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vistaInicial, sinBiblioteca = false }: { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d"; sinBiblioteca?: boolean }) {
   const inicioCocina = enfoque === "cocina" ? gabinete(opcionesModelo(MODELOS_COCINA[1], MODELOS_COCINA[1].medidas, 18)).tableros : null
   const { locale } = useParams<{ locale: string }>()
   const [nombre, setNombre] = useState(inicial?.nombre || (enfoque === "cocina" ? MODELOS_COCINA[1].nombre : EJEMPLO.nombre))
@@ -307,7 +306,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
     for (const g of grupos.values()) {
       const r = acomodarEnTablero(
         g.idx.map((i) => ({ id: `p${i}`, nombre: m.piezas[i].nombre, trazos: piezasTendidas([m.piezas[i]]), veta: vetaDe(m.piezas[i].nombre), cantidad: acomodar ? copias : 1 })),
-        { largo: hoja.largo, ancho: hoja.ancho, separacion, margen: Math.max(0, numero(ah.margen) || 0), conVeta, etiquetas: acomodar && etiquetas, desde: n0 },
+        { largo: hoja.largo, ancho: hoja.ancho, separacion, margen: Math.max(0, numero(ah.margen) || 0), conVeta, etiquetas: acomodar && etiquetas, desde: n0, rotulo: g.nombre },
       )
       n0 += r.piezas
       for (const t of r.trazos) trazos.push({ ...t, pts: t.pts.map(([x, y]) => [x, y + dy] as [number, number]) })
@@ -418,10 +417,17 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
   }, [m])
   // marca dentro del visor 3D: las teclas de edición sólo valen con el 3D a la vista y editable
   const marca3D = useRef<HTMLSpanElement>(null)
+  // el editor puede quedar montado pero oculto (paso 1 del Estudio, otra herramienta del CAM):
+  // entonces no escucha el teclado. "centinela" va junto al editor; si su contenedor no se ve, está oculto.
+  const centinela = useRef<HTMLSpanElement>(null)
+  const activa = useHerramientaActiva()
   // barra de atajos sobre el dibujo: el menú «Agregar» abierto
   const [menuAgregar, setMenuAgregar] = useState(false)
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
+      if (!activa) return
+      const contenedor = centinela.current?.parentElement
+      if (contenedor && !contenedor.getClientRects().length) return
       const t = e.target as HTMLElement | null
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return
       // con otra pestaña (Piezas 2D, plano) o la vista de la habitación, el visor editable no está:
@@ -461,7 +467,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
     // en captura: corre antes que el Esc del estudio que sale de la pantalla completa
     window.addEventListener("keydown", tecla, true)
     return () => window.removeEventListener("keydown", tecla, true)
-  }, [deshacer, rehacer, aplicar, sel, base, moverSel, menuAgregar])
+  }, [deshacer, rehacer, aplicar, sel, base, moverSel, menuAgregar, activa])
   const selT = sel !== null ? m.tablerosFinales[sel] : null
   // piezas para el 3D con el color de su material (memo: el visor rehace las mallas si cambia la lista)
   const piezas3D = useMemo(() => m.piezas.map((p) => ({ ...p, color: materialDe(p.material).color, veta: materialDe(p.material).veta })), [m])
@@ -870,20 +876,6 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
 
       {enfoque === "cocina" && !sinBiblioteca && (
         <>
-      {/* liga al Estudio de Muebles: arma la cocina completa con muebles enteros en la pared */}
-      {ligaEstudio && (
-      <Link
-        href={`/${locale}/estudio-muebles`}
-        className="mb-3 flex items-center gap-3 rounded-[12px] border border-[#FF6A1A]/50 bg-[#FF6A1A]/10 p-3 hover:border-[#FF6A1A]"
-      >
-        <span className="rounded-[6px] bg-[#FF6A1A] px-1.5 py-0.5 text-[10px] font-black uppercase text-black">Nuevo</span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[13px] font-bold text-white">Diseña tu cocina completa en 3D</span>
-          <span className="block text-[11.5px] leading-snug text-[#C9D2E0]">Estudio de Muebles: pon los muebles en la pared, cambia medidas y color, y ve el precio.</span>
-        </span>
-        <span className="text-[16px] font-bold text-[#FF8A3D]" aria-hidden>→</span>
-      </Link>
-      )}
       <Seccion titulo="Biblioteca de cocina y muebles">
         <div className="flex flex-wrap gap-1" role="group" aria-label="Filtrar biblioteca">
           {([["todos", "Todos"], ...GRUPOS_MODELO.map(([g, et]) => [g, g === "Casa" ? "Casa" : et.replace("Cocina: ", "")])] as [string, string][]).map(([g, et]) => (
@@ -1946,6 +1938,8 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enfoque])
   return (
+    <>
+    <span ref={centinela} hidden />
     <Estudio2D
       vistaInicial={vistaInicial}
       sinDeshacer
@@ -2039,5 +2033,6 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
         )
       }}
     />
+    </>
   )
 }

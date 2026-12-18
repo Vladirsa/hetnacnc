@@ -97,7 +97,11 @@ export function Proyectos({ nombre, cambiarNombre, doc, proyectoId, marcar, abri
   return (
     <div ref={caja} className="relative">
       <button type="button" onClick={() => setAbierto((v) => !v)} aria-expanded={abierto} aria-haspopup="dialog" className="whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431]">
-        Proyectos ▾
+        <span className="hidden sm:inline">Proyectos </span>
+        <svg viewBox="0 0 20 16" className="inline h-4 w-5 sm:hidden" fill="none" stroke="currentColor" strokeWidth={1.6} aria-label="Proyectos">
+          <path d="M1.5 3.5v10h17v-8.5h-8l-2-2h-7z" />
+        </svg>{" "}
+        ▾
       </button>
       {abierto && (
         <div role="dialog" aria-label="Proyectos" className="absolute left-0 top-full z-40 mt-1 w-[min(340px,calc(100vw-24px))] rounded-[12px] border border-[#2A3546] bg-[#121821] p-3 shadow-2xl">

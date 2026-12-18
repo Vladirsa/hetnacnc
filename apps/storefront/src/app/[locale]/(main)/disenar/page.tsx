@@ -213,9 +213,9 @@ export default function DisenarInicio() {
             />
           </div>
 
-          {/* Estudio de Muebles: programa de cocinas en pantalla completa */}
+          {/* Estudio de Muebles: el modo «Cuarto completo» del diseñador de muebles del CAM */}
           <LocalizedClientLink
-            href="/estudio-muebles"
+            href="/cam/muebles"
             className="group mt-4 flex flex-col gap-3 rounded-[18px] border border-[#F07A1A]/40 bg-gradient-to-r from-[#F07A1A]/15 to-transparent p-5 hover:border-[#F07A1A] sm:flex-row sm:items-center"
           >
             <svg viewBox="0 0 48 40" className="h-12 w-14 shrink-0 text-[#F59A4A]" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>

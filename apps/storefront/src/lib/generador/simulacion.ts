@@ -33,12 +33,12 @@ export const CAPA_OPERACION: Record<Operacion, { capa: string; color: string; ac
 
 const MARCADO = new Set(["marcar", "marcado", "doblez", "texto", "etiqueta", "etiquetas", "score"])
 
-/** ¿Qué operación es esta capa? (null = no se maquina: hojas y guías) */
+/** ¿Qué operación es esta capa? (null = no se maquina: hojas, guías y rótulo de material) */
 export function operacionDe(t: Trazo): Operacion | null {
   const c = (t.capa || "").toLowerCase()
   const at = c.indexOf("@")
   const base = at >= 0 ? c.slice(0, at) : c
-  if (base === "hoja" || base === "guia") return null
+  if (base === "hoja" || base === "guia" || base === "material") return null
   if (base === "grabado") return t.cerrado ? "grabado" : "marcado"
   if (MARCADO.has(base)) return "marcado"
   return "corte"

@@ -24,6 +24,7 @@ import { type ContextoCotizacion, mandarAFabricar, precioMDF, procesoDeServicio 
 import { cajaDibujo, largoCorte } from "@/lib/generador/geo2d"
 import { dibujoDXF, dibujoSVG, type Dibujo } from "@/lib/generador/vectores"
 import { capaFinal } from "@/lib/generador/capas"
+import { esAnotacion } from "@/lib/generador/rotulo"
 import { compensarKerf, type Maquina2D, materialDeTexto, materialFab, revisar } from "@/lib/generador/fabricacion"
 import { RevisionFabricacion } from "@/components/hetna/estudio/RevisionFabricacion"
 import { CAPA_OPERACION, dibujoPorOperacion, esDeRouter, MAQUINA_INICIO, velocidadesDe } from "@/lib/generador/simulacion"
@@ -254,10 +255,17 @@ export function Estudio2D({
     return { ...d, trazos: d.trazos.map((t) => ({ ...t, capa: t.capa === "HOJA" ? "hoja" : t.capa === "CORTE" ? "corte" : t.capa })) }
   }, [anidado, dibujoOriginal, hojaSel])
 
-  const paraExportar = useMemo(() => {
+  // lo que se descarga (con el rótulo de material para leerlo en el taller)
+  const paraArchivo = useMemo(() => {
     if (!dibujo) return null
     return { ...dibujo, trazos: dibujo.trazos.filter((t) => t.capa !== "hoja" && t.capa !== "guia" && !(sinHojas && t.capa === "hoja")) }
   }, [dibujo, sinHojas])
+  // lo que se maquina: sin el rótulo. Medidas, «Cabe», largo de corte, revisión, simulación,
+  // CAM y taller salen de aquí
+  const paraExportar = useMemo(
+    () => (paraArchivo && paraArchivo.trazos.some((t) => esAnotacion(t.capa)) ? { ...paraArchivo, trazos: paraArchivo.trazos.filter((t) => !esAnotacion(t.capa)) } : paraArchivo),
+    [paraArchivo],
+  )
 
   // Simulación del corte: sólo para trabajos de láser (no con barrenos o ranuras de router)
   const conSimulacion = !!paraExportar?.trazos.length && !esDeRouter(paraExportar)
@@ -297,9 +305,11 @@ export function Estudio2D({
       usarOperacion ? dibujoPorOperacion(base, VEL_REFERENCIA) : { ...base, trazos: base.trazos.map((t) => ({ ...t, capa: renombrarCapa ? renombrarCapa(t.capa) : capaFinal(t.capa) })) },
     [renombrarCapa, usarOperacion],
   )
-  const alArchivo = useMemo(() => (paraExportar ? conCapas(usarKerf ? compensarKerf(paraExportar, kerf) : paraExportar) : null), [paraExportar, conCapas, usarKerf, kerf])
-  // al taller va sin compensar: el taller aplica el kerf de su máquina
-  const alTaller = useMemo(() => (paraExportar ? (usarKerf ? conCapas(paraExportar) : alArchivo) : null), [paraExportar, usarKerf, conCapas, alArchivo])
+  const alArchivo = useMemo(() => (paraArchivo ? conCapas(usarKerf ? compensarKerf(paraArchivo, kerf) : paraArchivo) : null), [paraArchivo, conCapas, usarKerf, kerf])
+  // al CAM: lo mismo que el archivo, sin el rótulo
+  const alCam = useMemo(() => (paraExportar ? conCapas(usarKerf ? compensarKerf(paraExportar, kerf) : paraExportar) : null), [paraExportar, conCapas, usarKerf, kerf])
+  // al taller va sin compensar (el taller aplica el kerf de su máquina) y sin el rótulo
+  const alTaller = useMemo(() => (paraExportar ? (usarKerf ? conCapas(paraExportar) : alCam) : null), [paraExportar, usarKerf, conCapas, alCam])
   const dxf = (d: Dibujo) => dibujoDXF(d, usarOperacion ? ACI_OPERACION : undefined)
   const b = useMemo(() => (dibujo && dibujo.trazos.length ? cajaDibujo(dibujo.trazos) : null), [dibujo])
   const medidas = useMemo(() => (paraExportar && paraExportar.trazos.length ? cajaDibujo(paraExportar.trazos) : null), [paraExportar])
@@ -941,7 +951,8 @@ export function Estudio2D({
           {camBloqueado ? (
             <span className="text-[12px] text-[#8A97AB]">{camBloqueado}</span>
           ) : (
-            <BotonesCam nombre={archivo} dxf={() => (alArchivo?.trazos.length ? dxf(alArchivo) : null)} stl={stl} />
+            // al CAM no va el rótulo del material: es para leerlo, no para maquinarlo
+            <BotonesCam nombre={archivo} dxf={() => (alCam?.trazos.length ? dxf(alCam) : null)} stl={stl} />
           )}
         </Seccion>
         <p className="m-0 mt-auto text-[11.5px] text-[#5B6880]"><T>Todo se calcula en tu navegador. Medidas en milímetros.</T></p>

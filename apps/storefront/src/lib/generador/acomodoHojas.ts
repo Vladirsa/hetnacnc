@@ -14,11 +14,22 @@
 // Ejes de la hoja: X a lo largo (la veta), Y a lo ancho. Todo en mm.
 
 import type { Trazo } from "./geo2d"
+import { largoRotulo, rotulo } from "./rotulo"
 
 type P = [number, number]
 export type Veta = "largo" | "ancho" | "libre"
 export type PiezaHoja = { id: string; nombre: string; trazos: Trazo[]; veta: Veta; cantidad: number }
-export type OpcionesHoja = { largo: number; ancho: number; separacion: number; margen: number; conVeta: boolean; etiquetas: boolean; desde?: number /* primer número de pieza - 1 */ }
+export type OpcionesHoja = {
+  largo: number
+  ancho: number
+  separacion: number
+  margen: number
+  conVeta: boolean
+  etiquetas: boolean
+  desde?: number /* primer número de pieza - 1 */
+  /** material de estas hojas ("Melamina blanca 16 mm"): se escribe al costado izquierdo de cada hoja, en la capa MATERIAL (no se corta) */
+  rotulo?: string
+}
 export type Colocada = { id: string; nombre: string; n: number; x: number; y: number; w: number; h: number; girada: boolean }
 export type HojaAcomodada = { colocadas: Colocada[]; usado: number }
 export type Acomodo = { hojas: HojaAcomodada[]; noCaben: string[]; aprovechamiento: number; piezas: number; trazos: Trazo[] }
@@ -165,6 +176,14 @@ export function acomodarEnTablero(piezas: PiezaHoja[], o: OpcionesHoja): Acomodo
   res.hojas.forEach((hj, k) => {
     const oy = -k * (o.ancho + sepHojas)
     trazos.push({ pts: [[0, oy], [o.largo, oy], [o.largo, oy + o.ancho], [0, oy + o.ancho]], cerrado: true, capa: "hoja" })
+    if (o.rotulo) {
+      // de abajo hacia arriba, pegado al costado izquierdo (fuera de la hoja), centrado en su alto
+      const txt = `${o.rotulo} · Hoja ${k + 1} de ${res.hojas.length}`
+      const alto = Math.max(8, Math.min(30, (o.ancho * 0.9) / Math.max(0.1, largoRotulo(txt, 1))))
+      const L = largoRotulo(txt, alto)
+      const y0 = oy + (o.ancho - L) / 2
+      for (const t of rotulo(txt, alto)) trazos.push({ ...t, pts: t.pts.map(([x, y]) => [-20 - y, y0 + x] as P) })
+    }
     for (const c of hj.col) {
       const p = porId.get(c.id)!
       const b = cajas.get(c.id)!
