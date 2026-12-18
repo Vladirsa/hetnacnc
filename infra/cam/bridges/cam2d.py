@@ -325,6 +325,40 @@ def _a_pulgadas(linea: str) -> str:
 POSTS_PLASMA = ("mach3", "linuxcnc", "grbl", "mach3_pulg", "plasma_codigos_m")
 
 
+def _positivo(v) -> float:
+    try:
+        n = float(v)
+    except (TypeError, ValueError):
+        return 0.0
+    return n if math.isfinite(n) and n > 0 else 0.0
+
+
+def avisos_de_maquina(maquina: dict, tipo_maquina: str, lineas: list[str], xs, ys, espesor: float, seguridad: float) -> list[str]:
+    """Compara el programa con la ficha de la máquina (mesa, husillo, avance).
+    Sólo avisa: no cambia lo que se programó. Lo que la ficha no trae (0) no se revisa."""
+    a: list[str] = []
+    ejes = int(_positivo(maquina.get("ejes")) or 3)
+    if ejes > 3:
+        a.append(f"Esta máquina es de {ejes} ejes: el CAM 2D programa solo X, Y y Z. Para usar los ejes rotativos usa el CAM 3D y multieje.")
+    mx, my, mz = _positivo(maquina.get("mesa_x")), _positivo(maquina.get("mesa_y")), _positivo(maquina.get("mesa_z"))
+    if mx and max(xs) > mx + 0.01:
+        a.append(f"La pieza llega hasta X {max(xs):.0f} mm y tu mesa recorre {mx:.0f} mm: no cabe a lo largo de X.")
+    if my and max(ys) > my + 0.01:
+        a.append(f"La pieza llega hasta Y {max(ys):.0f} mm y tu mesa recorre {my:.0f} mm: no cabe a lo largo de Y.")
+    if mz and tipo_maquina == "router" and espesor + seguridad > mz:
+        a.append(f"El material ({espesor:g} mm) más la altura de seguridad ({seguridad:g} mm) suman más que el recorrido en Z de tu máquina ({mz:.0f} mm).")
+    rpm_max, avance_max = _positivo(maquina.get("rpm_max")), _positivo(maquina.get("avance_max"))
+    if rpm_max and tipo_maquina == "router":
+        pedidas = [int(m.group(1)) for l in lineas if not l.startswith("(") for m in [re.search(r"(?<![A-Za-z])S(\d+)", l)] if m]
+        if pedidas and max(pedidas) > rpm_max:
+            a.append(f"El programa pide hasta {max(pedidas)} rpm y tu husillo llega a {rpm_max:.0f}: baja las rpm de la fresa o revisa la ficha de la máquina.")
+    if avance_max:
+        avances = [float(m.group(1)) for l in lineas if l.startswith("G1") for m in [re.search(r"F(\d+(?:\.\d+)?)", l)] if m]
+        if avances and max(avances) > avance_max:
+            a.append(f"El programa pide hasta {max(avances):.0f} mm/min de avance y tu máquina da {avance_max:.0f}: la máquina irá más lento de lo calculado.")
+    return a
+
+
 def texto_para_maquina(lineas: list[str], post: str) -> str:
     """El programa como lo lee el controlador: sin comentarios si no los
     acepta, con "%" y número de programa si los pide, y con fin de línea de
@@ -1423,6 +1457,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
         ys = [p[1] for p in todos]
         if min(xs) < -0.01 or min(ys) < -0.01:
             avisos.append("El dibujo tiene partes con X o Y negativas: revisa el origen antes de cortar.")
+        avisos.extend(avisos_de_maquina(maquina, tipo_maquina, g.lineas, xs, ys, espesor, seguridad))
         return {
             "ok": True,
             "plan": {

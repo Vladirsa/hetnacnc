@@ -119,3 +119,42 @@ class Controladores(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FichaDeLaMaquina(unittest.TestCase):
+    def _avisos(self, **maquina):
+        r, _ = _correr("mach3", extra=maquina)
+        self.assertTrue(r["ok"], r)
+        return r["plan"]["advertencias"]
+
+    def test_sin_ficha_no_avisa_nada_de_la_maquina(self):
+        a = self._avisos()
+        self.assertFalse([x for x in a if "mesa" in x or "husillo" in x or "ejes" in x])
+
+    def test_avisa_si_la_pieza_no_cabe_en_la_mesa(self):
+        a = self._avisos(mesa_x=80, mesa_y=200)
+        self.assertTrue(any("a lo largo de X" in x for x in a))
+        self.assertFalse(any("a lo largo de Y" in x for x in a))
+        a = self._avisos(mesa_x=300, mesa_y=30)
+        self.assertTrue(any("a lo largo de Y" in x for x in a))
+
+    def test_no_avisa_si_cabe(self):
+        a = self._avisos(mesa_x=300, mesa_y=300, mesa_z=100)
+        self.assertFalse([x for x in a if "no cabe" in x or "recorrido en Z" in x])
+
+    def test_avisa_si_el_recorrido_en_z_no_alcanza(self):
+        a = self._avisos(mesa_z=20)  # mdf de 18 + 5 de seguridad
+        self.assertTrue(any("recorrido en Z" in x for x in a))
+
+    def test_avisa_si_las_rpm_o_el_avance_pasan_de_la_ficha(self):
+        a = self._avisos(rpm_max=3000, avance_max=100)
+        self.assertTrue(any("rpm" in x and "husillo" in x for x in a))
+        self.assertTrue(any("mm/min" in x for x in a))
+
+    def test_maquina_de_mas_de_tres_ejes_avisa_que_el_2d_programa_xyz(self):
+        a = self._avisos(ejes=5)
+        self.assertTrue(any("5 ejes" in x and "CAM 3D" in x for x in a))
+
+    def test_valores_raros_se_ignoran(self):
+        a = self._avisos(mesa_x="hola", mesa_y=-5, rpm_max=float("nan"), ejes="x")
+        self.assertFalse([x for x in a if "mesa" in x or "husillo" in x])
