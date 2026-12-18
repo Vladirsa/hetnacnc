@@ -40,7 +40,7 @@ class Controladores(unittest.TestCase):
                 continue
             r, txt = _correr(post)
             self.assertTrue(r["ok"], (post, r))
-            self.assertTrue(txt.rstrip().endswith(("M30", "M2", "%")), post)
+            self.assertTrue(txt.rstrip().endswith(("M30", "M2", "%", "END")), post)
 
     def test_fanuc_y_haas_llevan_porcentaje_y_numero_de_programa(self):
         r, txt = _correr("fanuc")

@@ -75,7 +75,7 @@ const MAQUINAS_BASE: MaquinaCam[] = [
   { id: "base-plasma-grbl", nombre: "Plasma · GRBL", tipo: "plasma", post: "grbl", tarifa: 350, smax: 1000 },
   { id: "base-plasma-m", nombre: "Plasma · StarCAM / Starfire (M07 · M08)", tipo: "plasma", post: "plasma_codigos_m", tarifa: 350, smax: 1000 },
 ]
-const EXTENSION: Record<MaquinaCam["post"], string> = { mach3: "tap", grbl: "nc", linuxcnc: "ngc", laser_grbl: "nc", ncstudio: "nc", richauto: "nc", syntec: "nc", fanuc: "nc", haas: "nc", centroid: "nc", siemens: "mpf", mach3_pulg: "tap", fanuc_pulg: "nc", haas_pulg: "nc", centroid_pulg: "nc", plasma_codigos_m: "nc" }
+const EXTENSION: Record<MaquinaCam["post"], string> = { mach3: "tap", grbl: "nc", linuxcnc: "ngc", laser_grbl: "nc", ncstudio: "nc", richauto: "nc", syntec: "nc", fanuc: "nc", haas: "nc", centroid: "nc", siemens: "mpf", mach3_pulg: "tap", fanuc_pulg: "nc", haas_pulg: "nc", centroid_pulg: "nc", plasma_codigos_m: "nc", shopbot: "sbp", shopbot_pulg: "sbp" }
 const POSTS: { id: MaquinaCam["post"]; nombre: string }[] = [
   { id: "mach3", nombre: "Mach3" },
   { id: "grbl", nombre: "GRBL" },
@@ -91,6 +91,8 @@ const POSTS: { id: MaquinaCam["post"]; nombre: string }[] = [
   { id: "fanuc_pulg", nombre: "Fanuc (pulgadas)" },
   { id: "haas_pulg", nombre: "Haas (pulgadas)" },
   { id: "centroid_pulg", nombre: "Centroid (pulgadas)" },
+  { id: "shopbot", nombre: "ShopBot (.sbp, mm)" },
+  { id: "shopbot_pulg", nombre: "ShopBot (.sbp, pulgadas)" },
   { id: "plasma_codigos_m", nombre: "Plasma StarCAM / Starfire (M07 · M08)" },
   { id: "laser_grbl", nombre: "Láser GRBL" },
 ]
