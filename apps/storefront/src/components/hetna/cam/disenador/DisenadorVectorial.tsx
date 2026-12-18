@@ -20,6 +20,7 @@ import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, u
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
+import { createPortal } from "react-dom"
 import { PanelRelieve, imagenGrises, levantar, useRelieveVivo } from "./ModeladoRelieve"
 import { llaveRelieve } from "@/lib/relieve/pasos"
 import { mandarPaqueteACotizador, materialRouterMDF, slugArchivo } from "@/lib/generador/aCotizador"
@@ -1947,6 +1948,10 @@ export function DisenadorVectorial() {
     : []
   // ---------------- buscador de herramientas y acciones, y pestañas del panel ----------------
   const [pestana, setPestana] = useState<Pestana>("objeto")
+  // cinta de herramientas con pestañas (como Rhino, Vectric o ArtCAM) y destino de los botones de envío en la franja del proyecto
+  const [cinta, setCinta] = useState<"estandar" | "transformar" | "alinear" | "combinar" | "relieve">("estandar")
+  const [destinoEnvio, setDestinoEnvio] = useState<HTMLElement | null>(null)
+  useEffect(() => setDestinoEnvio(document.getElementById("hetna-envio-cam")), [])
   const [seccion, setSeccion] = useState({ abrir: "", n: 0 })
   const [busca, setBusca] = useState("")
   const [buscaIdx, setBuscaIdx] = useState(0)
@@ -1995,6 +2000,36 @@ export function DisenadorVectorial() {
   const llavesElegidas = useMemo(() => [...new Set(doc.formas.filter((f) => f.cerrada && sel.includes(f.id)).map(llaveRelieve))], [doc.formas, sel])
 
   // ---------------- interfaz ----------------
+  useEffect(() => {
+    if (cinta === "relieve" && !hayRelieve) setCinta("estandar")
+  }, [cinta, hayRelieve])
+  const botonesEnvio = (
+    <>
+      <button type="button" onClick={mandarAlCam} title={t("Mandar al CAM")} style={{ backgroundColor: "#C2560A", color: "#fff" }} className="h-8 whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110">
+              <T>Al CAM</T> →
+            </button>
+            <a
+              href={`/${locale}/cam/relieve`}
+              title={t("Relieve 3D (tallado)")}
+              onClick={(ev) => {
+                try {
+                  localStorage.setItem(LLAVE, JSON.stringify(doc))
+                } catch {
+                  // sin almacenamiento: el relieve no podrá traer el diseño
+                }
+                // dentro del programa único del CAM se pasa a Relieve sin recargar (con el diseño nuevo)
+                if (irAHerramientaCam("relieve", { reiniciar: true })) ev.preventDefault()
+              }}
+              style={{ backgroundColor: "#2563EB", color: "#fff" }}
+              className="flex h-8 items-center whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110"
+            >
+              <T>Relieve 3D</T> →
+            </a>
+            <button type="button" onClick={mandarAMaquilar} title={t("Mandar a maquilar")} style={{ backgroundColor: "#16794F", color: "#fff" }} className="h-8 whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110">
+              <T>Maquilar</T>
+            </button>
+    </>
+  )
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0D1015] text-white lg:h-[calc(100dvh-3.5rem)] lg:flex-row">
       {/* Herramientas: cuadrícula por grupos, sin barra de desplazamiento */}
@@ -2038,6 +2073,22 @@ export function DisenadorVectorial() {
 
       {/* Lienzo */}
       <section className="flex min-h-[60vh] min-w-0 flex-1 flex-col">
+        {/* pestañas de la cinta */}
+        <div role="tablist" aria-label={t("Cinta de herramientas")} className="flex items-end gap-0.5 overflow-x-auto border-b border-[#1F2937] bg-[#0B0F15] px-2 pt-1">
+          {([["estandar", "Estándar"], ["transformar", "Transformar"], ["alinear", "Alinear"], ["combinar", "Combinar"], ...(hayRelieve ? [["relieve", "Relieve"]] : [])] as const).map(([id, nombre]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={cinta === id}
+              onClick={() => setCinta(id as typeof cinta)}
+              className={`shrink-0 whitespace-nowrap rounded-t-[7px] border border-b-0 px-3 py-1 text-[12px] font-semibold ${cinta === id ? "border-[#2B3648] bg-[#0F141C] text-white" : "border-transparent text-[#8A97AB] hover:text-white"}`}
+              style={cinta === id ? { color: "#fff", boxShadow: "inset 0 2px 0 #F07A1A" } : undefined}
+            >
+              {t(nombre)}
+            </button>
+          ))}
+        </div>
         <div className="flex items-center gap-1 overflow-x-auto border-b border-[#1F2937] bg-[#0F141C] px-2 py-1.5 text-[12.5px]">
           <BotonBarra onClick={deshacer} disabled={!pasado.current.length} titulo="Deshacer (Ctrl+Z)" color="#3B82F6">↶</BotonBarra>
           <BotonBarra onClick={rehacer} disabled={!futuro.current.length} titulo="Rehacer (Ctrl+Y)" color="#3B82F6">↷</BotonBarra>
@@ -2045,30 +2096,43 @@ export function DisenadorVectorial() {
           <BotonBarra onClick={() => setVista((v) => zoomCentro(v, 1.25, tam.current))} titulo="Acercar" color="#22C55E">＋</BotonBarra>
           <BotonBarra onClick={() => setVista((v) => zoomCentro(v, 0.8, tam.current))} titulo="Alejar" color="#F59E0B">－</BotonBarra>
           <span className="mx-1 h-5 w-px shrink-0 bg-white/10" />
-          <IcoBarra color="#3B82F6" titulo="Duplicar (Ctrl+D)" onClick={() => duplicar()} disabled={!sel.length} d="M8 8h12v12H8zM4 16V4h12" />
-          <IcoBarra color="#EF4444" titulo="Borrar (Supr)" onClick={borrarSel} disabled={!sel.length} d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
-          <IcoBarra color="#A855F7" titulo="Agrupar (Ctrl+G)" onClick={agrupar} disabled={sel.length < 2} d="M3 3h18v18H3zM7 7h5v5H7zM12 12h5v5h-5" />
-          <IcoBarra color="#A855F7" titulo="Desagrupar" onClick={desagrupar} disabled={!sel.length} d="M4 4h8v8H4zM12 12h8v8h-8" />
-          <IcoBarra color="#14B8A6" titulo="Espejo ↔" onClick={() => hacerEspejo("h")} disabled={!sel.length} d="M12 3v18M9 7l-5 5 5 5zM15 7l5 5-5 5z" />
-          <IcoBarra color="#14B8A6" titulo="Espejo ↕" onClick={() => hacerEspejo("v")} disabled={!sel.length} d="M3 12h18M7 9l5-5 5 5zM7 15l5 5 5-5z" />
-          <IcoBarra color="#14B8A6" titulo="Girar 90°" onClick={() => hacerGirar(90)} disabled={!sel.length} d="M20 12a8 8 0 11-3-6.2M20 4v5h-5" />
-          <span className="mx-1 h-5 w-px shrink-0 bg-white/10" />
-          <IcoBarra color="#F59E0B" titulo="Alinear a la izquierda" onClick={() => hacerAlinear("izq")} disabled={!sel.length} d="M4 3v18M7 7h10v4H7zM7 13h6v4H7z" />
-          <IcoBarra color="#F59E0B" titulo="Centrar a lo ancho" onClick={() => hacerAlinear("centroH")} disabled={!sel.length} d="M12 3v18M6 7h12v4H6zM8 13h8v4H8z" />
-          <IcoBarra color="#F59E0B" titulo="Alinear a la derecha" onClick={() => hacerAlinear("der")} disabled={!sel.length} d="M20 3v18M7 7h10v4H7zM11 13h6v4h-6z" />
-          <IcoBarra color="#F59E0B" titulo="Alinear arriba" onClick={() => hacerAlinear("arriba")} disabled={!sel.length} d="M3 4h18M7 7h4v10H7zM13 7h4v6h-4z" />
-          <IcoBarra color="#F59E0B" titulo="Centrar a lo alto" onClick={() => hacerAlinear("centroV")} disabled={!sel.length} d="M3 12h18M7 6h4v12H7zM13 8h4v8h-4z" />
-          <IcoBarra color="#F59E0B" titulo="Alinear abajo" onClick={() => hacerAlinear("abajo")} disabled={!sel.length} d="M3 20h18M7 7h4v10H7zM13 11h4v6h-4z" />
-          <IcoBarra color="#F59E0B" titulo="Centrar en la hoja" onClick={centrarEnHoja} disabled={!sel.length} d="M3 3h18v18H3zM12 7v10M7 12h10" />
-          <span className="mx-1 h-5 w-px shrink-0 bg-white/10" />
-          <IcoBarra color="#22C55E" titulo="Soldar" onClick={hacerSoldar} disabled={sel.length < 2} d="M8 12a5 5 0 1010 0 5 5 0 10-10 0zM3 12a5 5 0 1010 0" />
-          <IcoBarra color="#F97316" titulo="Restar" onClick={hacerRestar} disabled={sel.length < 2} d="M4 6h12v12H4zM14 10h6v10h-6" />
-          <IcoBarra color="#06B6D4" titulo="Intersectar" onClick={hacerIntersectar} disabled={sel.length < 2} d="M9 12a5 5 0 1010 0 5 5 0 10-10 0zM5 12a5 5 0 1010 0 5 5 0 10-10 0z" />
-          <IcoBarra color="#EC4899" titulo="Cerrar vectores" onClick={hacerCerrar} disabled={false} d="M5 18V8l7-4 7 4v7M19 15l-7 3" />
-          <IcoBarra color="#8B5CF6" titulo="Suavizar (curvas por los mismos puntos)" onClick={hacerSuavizar} disabled={false} d="M3 17C6 5 12 19 21 10" />
-          {hayRelieve && (
+          {cinta === "estandar" && (
             <>
-              <span className="mx-1 h-5 w-px bg-white/10" />
+            <IcoBarra color="#3B82F6" titulo="Duplicar (Ctrl+D)" onClick={() => duplicar()} disabled={!sel.length} d="M8 8h12v12H8zM4 16V4h12" />
+            <IcoBarra color="#EF4444" titulo="Borrar (Supr)" onClick={borrarSel} disabled={!sel.length} d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+            <IcoBarra color="#A855F7" titulo="Agrupar (Ctrl+G)" onClick={agrupar} disabled={sel.length < 2} d="M3 3h18v18H3zM7 7h5v5H7zM12 12h5v5h-5" />
+            <IcoBarra color="#A855F7" titulo="Desagrupar" onClick={desagrupar} disabled={!sel.length} d="M4 4h8v8H4zM12 12h8v8h-8" />
+            </>
+          )}
+          {cinta === "transformar" && (
+            <>
+            <IcoBarra color="#14B8A6" titulo="Espejo ↔" onClick={() => hacerEspejo("h")} disabled={!sel.length} d="M12 3v18M9 7l-5 5 5 5zM15 7l5 5-5 5z" />
+            <IcoBarra color="#14B8A6" titulo="Espejo ↕" onClick={() => hacerEspejo("v")} disabled={!sel.length} d="M3 12h18M7 9l5-5 5 5zM7 15l5 5 5-5z" />
+            <IcoBarra color="#14B8A6" titulo="Girar 90°" onClick={() => hacerGirar(90)} disabled={!sel.length} d="M20 12a8 8 0 11-3-6.2M20 4v5h-5" />
+            </>
+          )}
+          {cinta === "alinear" && (
+            <>
+            <IcoBarra color="#F59E0B" titulo="Alinear a la izquierda" onClick={() => hacerAlinear("izq")} disabled={!sel.length} d="M4 3v18M7 7h10v4H7zM7 13h6v4H7z" />
+            <IcoBarra color="#F59E0B" titulo="Centrar a lo ancho" onClick={() => hacerAlinear("centroH")} disabled={!sel.length} d="M12 3v18M6 7h12v4H6zM8 13h8v4H8z" />
+            <IcoBarra color="#F59E0B" titulo="Alinear a la derecha" onClick={() => hacerAlinear("der")} disabled={!sel.length} d="M20 3v18M7 7h10v4H7zM11 13h6v4h-6z" />
+            <IcoBarra color="#F59E0B" titulo="Alinear arriba" onClick={() => hacerAlinear("arriba")} disabled={!sel.length} d="M3 4h18M7 7h4v10H7zM13 7h4v6h-4z" />
+            <IcoBarra color="#F59E0B" titulo="Centrar a lo alto" onClick={() => hacerAlinear("centroV")} disabled={!sel.length} d="M3 12h18M7 6h4v12H7zM13 8h4v8h-4z" />
+            <IcoBarra color="#F59E0B" titulo="Alinear abajo" onClick={() => hacerAlinear("abajo")} disabled={!sel.length} d="M3 20h18M7 7h4v10H7zM13 11h4v6h-4z" />
+            <IcoBarra color="#F59E0B" titulo="Centrar en la hoja" onClick={centrarEnHoja} disabled={!sel.length} d="M3 3h18v18H3zM12 7v10M7 12h10" />
+            </>
+          )}
+          {cinta === "combinar" && (
+            <>
+            <IcoBarra color="#22C55E" titulo="Soldar" onClick={hacerSoldar} disabled={sel.length < 2} d="M8 12a5 5 0 1010 0 5 5 0 10-10 0zM3 12a5 5 0 1010 0" />
+            <IcoBarra color="#F97316" titulo="Restar" onClick={hacerRestar} disabled={sel.length < 2} d="M4 6h12v12H4zM14 10h6v10h-6" />
+            <IcoBarra color="#06B6D4" titulo="Intersectar" onClick={hacerIntersectar} disabled={sel.length < 2} d="M9 12a5 5 0 1010 0 5 5 0 10-10 0zM5 12a5 5 0 1010 0 5 5 0 10-10 0z" />
+            <IcoBarra color="#EC4899" titulo="Cerrar vectores" onClick={hacerCerrar} disabled={false} d="M5 18V8l7-4 7 4v7M19 15l-7 3" />
+            <IcoBarra color="#8B5CF6" titulo="Suavizar (curvas por los mismos puntos)" onClick={hacerSuavizar} disabled={false} d="M3 17C6 5 12 19 21 10" />
+            </>
+          )}
+          {cinta === "relieve" && hayRelieve && (
+            <>
               {([["2d", "2D"], ["ambos", "2D + 3D"], ["3d", "3D"]] as const).map(([m, n]) => (
                 <button key={m} type="button" aria-pressed={verModo === m} onClick={() => setVerModo(m)} className={`h-7 shrink-0 whitespace-nowrap rounded-[6px] px-2 text-[12px] font-bold ${verModo === m ? "bg-[#F07A1A] text-white" : "text-[#C9D2E0] hover:bg-white/10"}`}>
                   {n}
@@ -2076,33 +2140,10 @@ export function DisenadorVectorial() {
               ))}
             </>
           )}
-          {/* mandar el diseño: pegado a la derecha y siempre a la vista aunque la barra se desplace */}
-          <div className="sticky right-0 z-10 ml-auto flex shrink-0 items-center gap-1 bg-[#0F141C] pl-2">
-            <button type="button" onClick={mandarAlCam} title={t("Mandar al CAM")} style={{ backgroundColor: "#C2560A", color: "#fff" }} className="h-8 whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110">
-              <T>Al CAM</T> →
-            </button>
-            <a
-              href={`/${locale}/cam/relieve`}
-              title={t("Relieve 3D (tallado)")}
-              onClick={(ev) => {
-                try {
-                  localStorage.setItem(LLAVE, JSON.stringify(doc))
-                } catch {
-                  // sin almacenamiento: el relieve no podrá traer el diseño
-                }
-                // dentro del programa único del CAM se pasa a Relieve sin recargar (con el diseño nuevo)
-                if (irAHerramientaCam("relieve", { reiniciar: true })) ev.preventDefault()
-              }}
-              style={{ backgroundColor: "#2563EB", color: "#fff" }}
-              className="flex h-8 items-center whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110"
-            >
-              <T>Relieve 3D</T> →
-            </a>
-            <button type="button" onClick={mandarAMaquilar} title={t("Mandar a maquilar")} style={{ backgroundColor: "#16794F", color: "#fff" }} className="h-8 whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110">
-              <T>Maquilar</T>
-            </button>
-          </div>
+          {/* envío del diseño: vive en la franja del proyecto; si esa franja no está, queda aquí a la derecha */}
+          {!destinoEnvio && <div className="sticky right-0 z-10 ml-auto flex shrink-0 items-center gap-1 bg-[#0F141C] pl-2">{botonesEnvio}</div>}
         </div>
+        {destinoEnvio && createPortal(botonesEnvio, destinoEnvio)}
 
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className={`relative min-h-0 min-w-0 flex-1 ${hayRelieve && verModo === "3d" ? "hidden" : ""}`}>

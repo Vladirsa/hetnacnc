@@ -106,6 +106,8 @@ export const EN: Record<string, string> = {
   "Abriendo…": "Opening…",
   "Abriendo herramienta…": "Opening tool…",
   "Mi proyecto": "My project",
+  "Transformar": "Transform",
+  "Cinta de herramientas": "Tool ribbon",
   "Dibujar": "Draw",
   "Texto y medidas": "Text and measures",
   "Cuántas pestañas": "How many tabs",
