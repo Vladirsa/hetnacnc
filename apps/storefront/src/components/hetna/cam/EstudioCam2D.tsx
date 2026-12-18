@@ -26,6 +26,7 @@ import type { DatosCam, FresaCam, MaquinaCam } from "@/lib/data/cam-maquinas"
 import { CandadoCam, type NegadoCam, textoCupo, textoCupoPlasma, useCupoCam } from "@/components/hetna/cam/CandadoCam"
 import { FichaFresa } from "@/components/hetna/cam/FichaFresa"
 import { FichaMaquina } from "@/components/hetna/cam/FichaMaquina"
+import { catalogoPorGrupo, yaEsta } from "@/lib/cam/catalogo-fresas"
 import { resumenMaquina } from "@/lib/cam/maquinas-ejes"
 import { ProbadoCam } from "@/components/hetna/cam/ProbadoCam"
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
@@ -163,6 +164,8 @@ type Op = {
   alivio?: "ninguno" | "hueso" | "t"
   // posición T de la fresa en el cambiador (de la ficha de la fresa)
   numero?: number
+  refrigerante?: string
+  ajuste?: number
   // plasma (vacío = automático según el espesor)
   kerf?: string
   alturaPerf?: string
@@ -601,6 +604,8 @@ export function EstudioCam2D() {
         ...(o.tipo === "incrustacion_macho" ? { holgura: Math.max(0, numero(o.holgura) || 0) } : {}),
         ...(CON_ALIVIO.includes(o.tipo) && o.alivio && o.alivio !== "ninguno" ? { alivio: o.alivio } : {}),
         ...(o.numero && o.numero > 0 ? { numero: o.numero } : {}),
+        ...(o.refrigerante ? { refrigerante: o.refrigerante } : {}),
+        ...(o.ajuste && o.ajuste > 0 ? { ajuste: o.ajuste } : {}),
         ...(o.tipo === "plasma_corte"
           ? {
               velocidad: numero(o.velocidad) || 2000,
@@ -1208,6 +1213,8 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
                             fresa: fr.nombre,
                             largoCorte: fr.largoCorte || 0,
                             numero: fr.numero || undefined,
+                            refrigerante: fr.refrigerante && fr.refrigerante !== "ninguno" ? fr.refrigerante : undefined,
+                            ajuste: fr.registroAjuste || undefined,
                           })
                       }}
                     >
@@ -1223,7 +1230,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
                       ))}
                     </Select>
                     <div className="grid grid-cols-2 gap-2">
-                      <CampoNum etiqueta={o.tipo === "grabado_v" ? "Ø de la V" : "Ø fresa"} valor={o.diametro} cambiar={(v) => cambiarOp(i, { diametro: v, fresa: "", largoCorte: 0, numero: undefined })} />
+                      <CampoNum etiqueta={o.tipo === "grabado_v" ? "Ø de la V" : "Ø fresa"} valor={o.diametro} cambiar={(v) => cambiarOp(i, { diametro: v, fresa: "", largoCorte: 0, numero: undefined, refrigerante: undefined, ajuste: undefined })} />
                       <CampoNum etiqueta={o.tipo === "grabado_v" ? "Prof. máxima" : "Profundidad"} valor={o.profundidad} cambiar={(v) => cambiarOp(i, { profundidad: v })} />
                       {o.tipo === "grabado_v" && <CampoNum etiqueta="Ángulo" valor={o.angulo} cambiar={(v) => cambiarOp(i, { angulo: v })} sufijo="°" />}
                     </div>
@@ -1671,6 +1678,41 @@ function EditorMias({ datos, guardar, sesion, aviso }: { datos: DatosCam; guarda
             )),
           ])}
         </ul>
+      )}
+      {ficha === null && (
+        <details className="rounded-[8px] bg-[#1C2431] px-2.5 py-2">
+          <summary className="cursor-pointer text-[12.5px] font-semibold text-[#E6EBF2]"><T>Agregar fresas comunes (catálogo)</T></summary>
+          <div className="mt-2 flex flex-col gap-2">
+            <span className="text-[11.5px] leading-snug text-[#8A97AB]"><T>Trae solo las medidas. Los avances y las rpm los calcula el CAM según el material, o los capturas en su ficha.</T></span>
+            {catalogoPorGrupo().map(([g, lista]) => {
+              const faltan = lista.filter((x) => !yaEsta(datos.fresas, x))
+              return (
+                <div key={g} className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <b className="text-[11px] font-bold uppercase tracking-wide text-[#8A97AB]"><T>{g}</T></b>
+                    {faltan.length > 1 && (
+                      <button type="button" onClick={() => guardar({ ...datos, fresas: [...datos.fresas, ...faltan.map((x) => ({ ...x, id: nuevoId() }))] })} className="text-[11.5px] text-[#F28A3C] underline">
+                        <T>Agregar todo el grupo</T>
+                      </button>
+                    )}
+                  </div>
+                  {lista.map((x) => (
+                    <div key={x.nombre} className="flex items-center justify-between gap-2 text-[12.5px]">
+                      <span className="min-w-0 truncate"><T>{x.nombre}</T></span>
+                      {yaEsta(datos.fresas, x) ? (
+                        <span className="text-[11.5px] text-[#9BE3B8]"><T>✓ En tu base</T></span>
+                      ) : (
+                        <button type="button" onClick={() => guardar({ ...datos, fresas: [...datos.fresas, { ...x, id: nuevoId() }] })} className="shrink-0 text-[12px] text-[#F28A3C] underline">
+                          <T>Agregar</T>
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )
+            })}
+          </div>
+        </details>
       )}
       {ficha === null ? (
         <Boton onClick={() => setFicha("")}><T>Dar de alta una herramienta</T></Boton>

@@ -11,7 +11,7 @@ import { Boton, CampoNum, numero } from "@/components/hetna/estudio3d/Controles"
 import { MAQUINAS_ROUTER, MAT_ROUTER, MATERIAL_FRESA, TIPOS_FRESA, calcRouter } from "@/lib/calculadora/router"
 import type { FresaCam } from "@/lib/data/cam-maquinas"
 
-type Texto = Record<"diametro" | "zanco" | "largoCorte" | "largoTotal" | "voladizo" | "filos" | "angulo" | "numero" | "pasada" | "traslape" | "rpm" | "avance" | "penetracion", string>
+type Texto = Record<"diametro" | "zanco" | "largoCorte" | "largoTotal" | "voladizo" | "hombro" | "registroAjuste" | "filos" | "angulo" | "numero" | "pasada" | "traslape" | "rpm" | "avance" | "penetracion", string>
 type Calculo = { carga: number; deflexion: number; avisos: string[] }
 
 // Tipos que sólo usa el CAM de 3, 4 y 5 ejes, con el tipo de la calculadora que más se les parece
@@ -44,6 +44,9 @@ export function avisosDeFicha(f: FresaCam): string[] {
   if (voladizo && largoCorte && voladizo < largoCorte) a.push("El voladizo es menor que el largo de corte: parte del filo quedaría dentro del collet.")
   const dentro = largoTotal && voladizo ? largoTotal - voladizo : 0
   if (dentro && dentro < Math.max(12, (zanco || d) * 2)) a.push(`Solo quedan ${dentro.toFixed(0)} mm de zanco dentro del collet: lo sano es al menos ${Math.max(12, (zanco || d) * 2).toFixed(0)} mm.`)
+  const { hombro = 0 } = f
+  if (hombro && largoCorte && hombro < largoCorte) a.push("El largo de hombro es menor que el largo de corte: el hombro empieza donde termina el filo.")
+  if (hombro && voladizo && hombro > voladizo) a.push("El largo de hombro no puede ser mayor que el voladizo.")
   if (voladizo && d && voladizo > d * 6) a.push(`Voladizo largo para Ø${d} (más de 6 diámetros): la fresa se flexiona y vibra. Baja el avance o usa una más corta.`)
   return a
 }
@@ -56,8 +59,9 @@ export function FichaFresa({ inicial, guardar, cancelar, grupos = [] }: { inicia
   const [matFresa, setMatFresa] = useState<NonNullable<FresaCam["materialFresa"]>>(base.materialFresa ?? "carburo")
   const [notas, setNotas] = useState(base.notas ?? "")
   const [grupo, setGrupo] = useState(base.grupo ?? "")
+  const [refrigerante, setRefrigerante] = useState<NonNullable<FresaCam["refrigerante"]>>(base.refrigerante ?? "ninguno")
   const [t, setT] = useState<Texto>({
-    diametro: s(base.diametro), zanco: s(base.zanco), largoCorte: s(base.largoCorte), largoTotal: s(base.largoTotal), voladizo: s(base.voladizo), filos: s(base.filos), angulo: s(base.angulo), numero: s(base.numero),
+    diametro: s(base.diametro), zanco: s(base.zanco), largoCorte: s(base.largoCorte), largoTotal: s(base.largoTotal), voladizo: s(base.voladizo), hombro: s(base.hombro), registroAjuste: s(base.registroAjuste), filos: s(base.filos), angulo: s(base.angulo), numero: s(base.numero),
     pasada: s(base.pasada), traslape: s(base.traslape), rpm: s(base.rpm), avance: s(base.avance), penetracion: s(base.penetracion),
   })
   const [material, setMaterial] = useState("mdf")
@@ -71,7 +75,7 @@ export function FichaFresa({ inicial, guardar, cancelar, grupos = [] }: { inicia
   const ficha = (): FresaCam => ({
     ...base, // conserva lo que esta ficha no edita (radio de esquina, portaherramienta…)
     id: base.id, nombre: nombre.trim(), tipo, materialFresa: matFresa, notas: notas.trim(), grupo: grupo.trim(),
-    diametro: n("diametro"), angulo: n("angulo") || 90, zanco: n("zanco"), largoCorte: n("largoCorte"), largoTotal: n("largoTotal"), voladizo: n("voladizo"), filos: Math.round(n("filos")), numero: Math.round(n("numero")),
+    diametro: n("diametro"), angulo: n("angulo") || 90, zanco: n("zanco"), largoCorte: n("largoCorte"), largoTotal: n("largoTotal"), voladizo: n("voladizo"), hombro: n("hombro"), registroAjuste: Math.round(n("registroAjuste")), refrigerante, filos: Math.round(n("filos")), numero: Math.round(n("numero")),
     pasada: n("pasada"), traslape: n("traslape"), rpm: n("rpm"), avance: n("avance"), penetracion: n("penetracion"),
   })
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -136,8 +140,19 @@ export function FichaFresa({ inicial, guardar, cancelar, grupos = [] }: { inicia
         <CampoNum etiqueta="Voladizo (fuera del collet)" valor={t.voladizo} cambiar={pon("voladizo")} />
         <CampoNum etiqueta="Filos" valor={t.filos} cambiar={pon("filos")} sufijo="" />
         {tipo === "v" && <CampoNum etiqueta="Ángulo de la V" valor={t.angulo} cambiar={pon("angulo")} sufijo="°" />}
+        <CampoNum etiqueta="Largo de hombro (cuello)" valor={t.hombro} cambiar={pon("hombro")} />
         <CampoNum etiqueta="Número en máquina (T)" valor={t.numero} cambiar={pon("numero")} sufijo="" />
+        <CampoNum etiqueta="Registro de largo (H)" valor={t.registroAjuste} cambiar={pon("registroAjuste")} sufijo="" />
+        <label className="flex min-w-0 flex-col gap-1">
+          <span className="text-[12.5px] text-[#C9D2E0]"><T>Refrigerante</T></span>
+          <select value={refrigerante} onChange={(e) => setRefrigerante(e.target.value as NonNullable<FresaCam["refrigerante"]>)} className={campoTexto}>
+            <option value="ninguno">Ninguno</option>
+            <option value="m7">Aire o niebla (M7)</option>
+            <option value="m8">Líquido (M8)</option>
+          </select>
+        </label>
       </div>
+      <span className="text-[11.5px] leading-snug text-[#8A97AB]"><T>El refrigerante sale en el programa como M7 o M8. El registro H (G43 H) sale solo con cambiador automático.</T></span>
       {avisos.map((a) => (
         <span key={a} className="rounded-[8px] bg-[#2a1a0c] px-2.5 py-1.5 text-[12px] leading-snug text-[#F6C79B]"><T>{a}</T></span>
       ))}
