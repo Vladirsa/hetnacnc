@@ -22,10 +22,10 @@ export default async function CamLayout({
   if (!(await checkRegion(locale))) return redirect("/")
   return (
     // data-tema="claro" lo pone el guion (fondo blanco elegido con el botón de la barra; lib/hetna/tema-estudio)
-    <div className="zona-estudio flex min-h-[100dvh] flex-col bg-[#0D1015]" suppressHydrationWarning>
+    <div className="zona-estudio flex min-h-[100dvh] flex-col bg-[#0D1015] lg:h-[100dvh]" suppressHydrationWarning>
       <script dangerouslySetInnerHTML={{ __html: GUION_TEMA }} />
       <BarraCam />
-      <main id="contenido" className="flex min-h-0 flex-1 flex-col">
+      <main id="contenido" className="flex min-h-0 flex-1 flex-col lg:overflow-y-auto">
         <ProgramaCam locale={locale} publishableKey={process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY || ""}>
           {children}
         </ProgramaCam>

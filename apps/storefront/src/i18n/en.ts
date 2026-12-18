@@ -107,6 +107,7 @@ export const EN: Record<string, string> = {
   "Abriendo…": "Opening…",
   "Abriendo herramienta…": "Opening tool…",
   "Mi proyecto": "My project",
+  "Solo esta capa": "Only this layer",
   "Elige una o más formas cerradas (o regiones pintadas) para darles degradado.": "Pick one or more closed shapes (or painted regions) to give them a gradient.",
   "No hay nada visible para exportar.": "There is nothing visible to export.",
   "No se pudo crear el PNG.": "Could not create the PNG.",
