@@ -17,7 +17,8 @@ export type P = [number, number]
 export type Nodo = { p: P; a?: P; b?: P }
 /** Datos de un texto para poder volver a editarlo (todas las formas del grupo de letras los llevan). */
 export type TextoMeta = { contenido: string; alto: number; fuente: string; espaciado: number; interlineado: number; alineacion: "izquierda" | "centro" | "derecha" }
-export type Forma = { id: string; nodos: Nodo[]; cerrada: boolean; capa: string; grupo?: string; texto?: TextoMeta }
+/** inst: la forma es parte de una copia enlazada del bloque `b` (cada copia es un grupo). */
+export type Forma = { id: string; nodos: Nodo[]; cerrada: boolean; capa: string; grupo?: string; texto?: TextoMeta; inst?: { b: string } }
 /** operacion: qué hace el CAM con esta capa (si falta, la operación es el id de la capa: corte, cajeado...). bloqueada: no se puede elegir ni editar. */
 export type Operacion = "corte" | "cajeado" | "grabado" | "barrenos" | "guia"
 export type Capa = { id: string; nombre: string; color: string; visible: boolean; maquinar: boolean; bloqueada?: boolean; operacion?: Operacion }
