@@ -18,7 +18,12 @@ export type Nodo = { p: P; a?: P; b?: P }
 /** Datos de un texto para poder volver a editarlo (todas las formas del grupo de letras los llevan). */
 export type TextoMeta = { contenido: string; alto: number; fuente: string; espaciado: number; interlineado: number; alineacion: "izquierda" | "centro" | "derecha" }
 /** inst: la forma es parte de una copia enlazada del bloque `b` (cada copia es un grupo). */
-export type Forma = { id: string; nodos: Nodo[]; cerrada: boolean; capa: string; grupo?: string; texto?: TextoMeta; inst?: { b: string } }
+/**
+ * Grosor del trazo: la forma se sigue editando como una línea, pero se ve (y se maquina) con este ancho.
+ * pts: ancho en mm a lo largo del recorrido (t de 0 a 1, por longitud). Con 2 puntos iguales el grosor es uniforme.
+ */
+export type Grosor = { pts: { t: number; w: number }[]; remate: "redondo" | "plano" | "cuadrado"; esquina: "redonda" | "recta" | "bisel" }
+export type Forma = { id: string; nodos: Nodo[]; cerrada: boolean; capa: string; grupo?: string; texto?: TextoMeta; inst?: { b: string }; grosor?: Grosor }
 /** operacion: qué hace el CAM con esta capa (si falta, la operación es el id de la capa: corte, cajeado...). bloqueada: no se puede elegir ni editar. */
 export type Operacion = "corte" | "cajeado" | "grabado" | "barrenos" | "guia"
 export type Capa = { id: string; nombre: string; color: string; visible: boolean; maquinar: boolean; bloqueada?: boolean; operacion?: Operacion }
@@ -336,9 +341,16 @@ export function transformar(f: Forma, fn: (p: P) => P): Forma {
 export const mover = (f: Forma, dx: number, dy: number) => transformar(f, ([x, y]) => [x + dx, y + dy])
 
 export const escalar = (f: Forma, kx: number, ky: number, c: P) => {
-  const g = transformar(f, ([x, y]) => [c[0] + (x - c[0]) * kx, c[1] + (y - c[1]) * ky])
+  const g0 = transformar(f, ([x, y]) => [c[0] + (x - c[0]) * kx, c[1] + (y - c[1]) * ky])
+  // el grosor del trazo crece o se encoge con la figura
+  const k = Math.sqrt(Math.abs(kx * ky))
+  const g = f.grosor ? { ...g0, grosor: { ...f.grosor, pts: f.grosor.pts.map((q) => ({ t: q.t, w: q.w * k })) } } : g0
   // escala negativa en un solo eje voltea el sentido de giro: se conserva
-  return kx * ky < 0 ? invertir(g) : g
+  if (kx * ky < 0) {
+    const inv = invertir(g)
+    return g.grosor ? { ...inv, grosor: { ...g.grosor, pts: g.grosor.pts.map((q) => ({ t: 1 - q.t, w: q.w })).reverse() } } : inv
+  }
+  return g
 }
 
 export const girar = (f: Forma, ang: number, c: P) => {
@@ -709,12 +721,168 @@ export function desdeTrazos(trazos: Trazo[], capaPorOmision = "corte", capasCono
     })
 }
 
+// ---------------------------------------------------------------------
+// Grosor del trazo: perfiles, contorno sólido y conversión a forma
+// ---------------------------------------------------------------------
+
+/** Perfiles de anchura listos (k = proporción del grosor base a lo largo del trazo). */
+export const PERFILES_GROSOR: { id: string; nombre: string; k: [number, number][] }[] = [
+  { id: "uniforme", nombre: "Uniforme", k: [[0, 1], [1, 1]] },
+  { id: "puntaAmbos", nombre: "Punta en los dos extremos", k: [[0, 0.04], [0.5, 1], [1, 0.04]] },
+  { id: "puntaInicio", nombre: "Punta al inicio", k: [[0, 0.04], [1, 1]] },
+  { id: "puntaFin", nombre: "Punta al final", k: [[0, 1], [1, 0.04]] },
+  { id: "gota", nombre: "Gota", k: [[0, 0.5], [0.3, 1], [1, 0.04]] },
+  { id: "reloj", nombre: "Reloj de arena", k: [[0, 1], [0.5, 0.25], [1, 1]] },
+]
+
+export const grosorUniforme = (w: number, remate: Grosor["remate"] = "redondo", esquina: Grosor["esquina"] = "redonda"): Grosor => ({ pts: [{ t: 0, w }, { t: 1, w }], remate, esquina })
+
+export const grosorDePerfil = (idPerfil: string, base: number, previo?: Grosor): Grosor => {
+  const pf = PERFILES_GROSOR.find((x) => x.id === idPerfil) ?? PERFILES_GROSOR[0]
+  return { pts: pf.k.map(([t, k]) => ({ t, w: Math.max(0.02, base * k) })), remate: previo?.remate ?? "redondo", esquina: previo?.esquina ?? "redonda" }
+}
+
+export const esGrosorUniforme = (g: Grosor) => g.pts.every((q) => Math.abs(q.w - g.pts[0].w) < 1e-6)
+
+/** Ancho (mm) del trazo en la posición t (0 a 1), por interpolación entre los puntos del perfil. */
+export function anchoEn(g: Grosor, t: number): number {
+  const pts = [...g.pts].sort((a, b) => a.t - b.t)
+  if (!pts.length) return 0
+  if (t <= pts[0].t) return pts[0].w
+  for (let i = 1; i < pts.length; i++) {
+    if (t <= pts[i].t) {
+      const a = pts[i - 1], b = pts[i]
+      return b.t - a.t < 1e-9 ? b.w : a.w + ((b.w - a.w) * (t - a.t)) / (b.t - a.t)
+    }
+  }
+  return pts[pts.length - 1].w
+}
+
+/** Punto de la forma más cercano a p: su posición t (0 a 1 por longitud), el punto y la distancia. */
+export function posicionEnForma(f: Forma, p: P): { t: number; punto: P; dist: number } | null {
+  const pts = aplanar(f, 0.05)
+  if (pts.length < 2) return null
+  const n = f.cerrada ? pts.length : pts.length - 1
+  let total = 0
+  const largos: number[] = []
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length]
+    largos.push(Math.hypot(b[0] - a[0], b[1] - a[1]))
+    total += largos[i]
+  }
+  if (total < 1e-9) return null
+  let mejor = { t: 0, punto: pts[0], dist: Infinity }
+  let acum = 0
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length]
+    const dx = b[0] - a[0], dy = b[1] - a[1]
+    const l2 = dx * dx + dy * dy
+    const u = l2 < 1e-12 ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2))
+    const q: P = [a[0] + dx * u, a[1] + dy * u]
+    const d = Math.hypot(p[0] - q[0], p[1] - q[1])
+    if (d < mejor.dist) mejor = { t: (acum + largos[i] * u) / total, punto: q, dist: d }
+    acum += largos[i]
+  }
+  return mejor
+}
+
+/** Pone o mueve un punto del perfil de anchura en t (si ya hay uno muy cerca, lo mueve). */
+export function conAnchoEn(g: Grosor, t: number, w: number): Grosor {
+  const ancho = Math.max(0.02, w)
+  const i = g.pts.findIndex((q) => Math.abs(q.t - t) < 0.02)
+  const pts = i >= 0 ? g.pts.map((q, j) => (j === i ? { ...q, w: ancho } : q)) : [...g.pts, { t, w: ancho }].sort((a, b) => a.t - b.t)
+  return { ...g, pts }
+}
+
+/** El trazo con su grosor, como formas cerradas (lo que se ve y se maquina). */
+export function contornoGrosor(f: Forma): Forma[] {
+  const g = f.grosor
+  if (!g || f.nodos.length < 2) return []
+  const capa = f.capa
+  const pts = aplanar(f, 0.05)
+  if (pts.length < 2) return []
+  if (esGrosorUniforme(g)) {
+    // grosor parejo: Clipper hace remates y esquinas de verdad
+    const co = new ClipperLib.ClipperOffset(2, 0.01 * ESC)
+    co.ArcTolerance = TOL * ESC
+    const jt = g.esquina === "redonda" ? ClipperLib.JoinType.jtRound : g.esquina === "recta" ? ClipperLib.JoinType.jtMiter : ClipperLib.JoinType.jtSquare
+    const et = f.cerrada ? ClipperLib.EndType.etClosedLine : g.remate === "redondo" ? ClipperLib.EndType.etOpenRound : g.remate === "cuadrado" ? ClipperLib.EndType.etOpenSquare : ClipperLib.EndType.etOpenButt
+    co.AddPaths([aClip(pts)], jt, et)
+    const sol: IP[][] = []
+    co.Execute(sol, (g.pts[0].w / 2) * ESC)
+    return aFormas(sol, capa).map((x) => ({ ...x, ...(f.grupo ? { grupo: f.grupo } : {}) }))
+  }
+  // grosor variable: tramos trapezoidales + círculos en las uniones (remates y esquinas redondos)
+  // primero se parten los tramos largos, para que el ancho cambie poco a poco a lo largo de ellos
+  let largoTotal = 0
+  for (let i = 0; i < (f.cerrada ? pts.length : pts.length - 1); i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length]
+    largoTotal += Math.hypot(b[0] - a[0], b[1] - a[1])
+  }
+  const paso = Math.max(largoTotal / 120, 0.2)
+  const fino: P[] = []
+  for (let i = 0; i < (f.cerrada ? pts.length : pts.length - 1); i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length]
+    const m = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / paso))
+    for (let k = 0; k < m; k++) fino.push([a[0] + ((b[0] - a[0]) * k) / m, a[1] + ((b[1] - a[1]) * k) / m])
+  }
+  if (!f.cerrada) fino.push(pts[pts.length - 1])
+  pts.splice(0, pts.length, ...fino)
+  const n = f.cerrada ? pts.length : pts.length - 1
+  const acum: number[] = [0]
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length]
+    acum.push(acum[i] + Math.hypot(b[0] - a[0], b[1] - a[1]))
+  }
+  const total = acum[n]
+  if (total < 1e-9) return []
+  const r = pts.map((_, i) => anchoEn(g, acum[Math.min(i, n)] / total) / 2)
+  const polys: IP[][] = []
+  const orient = (q: P[]): P[] => {
+    let a = 0
+    for (let i = 0; i < q.length; i++) {
+      const [x1, y1] = q[i], [x2, y2] = q[(i + 1) % q.length]
+      a += x1 * y2 - x2 * y1
+    }
+    return a < 0 ? [...q].reverse() : q
+  }
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % pts.length
+    const a = pts[i], b = pts[j]
+    const dx = b[0] - a[0], dy = b[1] - a[1]
+    const l = Math.hypot(dx, dy)
+    if (l < 1e-9) continue
+    const nx = -dy / l, ny = dx / l
+    polys.push(aClip(orient([[a[0] + nx * r[i], a[1] + ny * r[i]], [b[0] + nx * r[j], b[1] + ny * r[j]], [b[0] - nx * r[j], b[1] - ny * r[j]], [a[0] - nx * r[i], a[1] - ny * r[i]]])))
+  }
+  const circulo = (c: P, rad: number) => {
+    const m = Math.max(8, Math.min(24, Math.ceil(rad * 6)))
+    return aClip(Array.from({ length: m }, (_, k) => [c[0] + rad * Math.cos((2 * Math.PI * k) / m), c[1] + rad * Math.sin((2 * Math.PI * k) / m)] as P))
+  }
+  pts.forEach((c, i) => {
+    if (r[i] < 0.01) return
+    // sólo en los extremos y donde la línea cambia de dirección (así no se llenan de círculos las curvas)
+    const extremo = !f.cerrada && (i === 0 || i === pts.length - 1)
+    const a = pts[(i + pts.length - 1) % pts.length], b = pts[(i + 1) % pts.length]
+    const ang = Math.abs(Math.atan2(c[1] - a[1], c[0] - a[0]) - Math.atan2(b[1] - c[1], b[0] - c[0]))
+    if (extremo || ang > 0.05) polys.push(circulo(c, r[i]))
+  })
+  if (!polys.length) return []
+  const union = operar(polys, [], ClipperLib.ClipType.ctUnion)
+  return aFormas(union, capa).map((x) => ({ ...x, ...(f.grupo ? { grupo: f.grupo } : {}) }))
+}
+
+/** Cambia cada trazo con grosor por su contorno cerrado (las demás formas quedan igual). */
+export function expandirGrosores(formas: Forma[]): Forma[] {
+  return formas.flatMap((f) => (f.grosor ? contornoGrosor(f) : [f]))
+}
+
 /** Lo que se maquina, como dibujo para el CAM 2D o el DXF (capas visibles y que se maquinan). */
 export function aDibujo(doc: Pick<Documento, "formas" | "capas">): Dibujo {
   const maquinar = new Set(doc.capas.filter((c) => c.maquinar && c.visible).map((c) => c.id))
   // el CAM reconoce la operación por el nombre de la capa: las capas propias se mandan con su operación
   const operacion = new Map(doc.capas.map((c) => [c.id, operacionDe(c)]))
-  const trazos: Trazo[] = doc.formas
+  const trazos: Trazo[] = expandirGrosores(doc.formas)
     .filter((f) => maquinar.has(f.capa) && f.nodos.length >= 2)
     .map((f) => ({ pts: aplanar(f), cerrado: f.cerrada, capa: operacion.get(f.capa) || f.capa }))
   return { trazos, avisos: [], unidades: "mm" }
