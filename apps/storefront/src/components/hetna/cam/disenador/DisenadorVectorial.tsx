@@ -16,7 +16,7 @@
 import { useParams } from "next/navigation"
 import { irAHerramientaCam, useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import { useCampoProyecto } from "@/components/hetna/cam/proyecto-cam"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
@@ -102,6 +102,25 @@ type Vista = { z: number; tx: number; ty: number }
 type NodoSel = { id: string; i: number } | null
 
 const LLAVE = "hetna_disenador_v1"
+/** Pestañas del panel de la derecha: cada sección vive en una. Las secciones de la herramienta activa se ven siempre. */
+type Pestana = "objeto" | "crear" | "combinar" | "diseno" | "archivo"
+const PESTANAS: { id: Pestana; nombre: string }[] = [
+  { id: "objeto", nombre: "Objeto" },
+  { id: "crear", nombre: "Crear" },
+  { id: "combinar", nombre: "Combinar" },
+  { id: "diseno", nombre: "Diseño" },
+  { id: "archivo", nombre: "Archivo" },
+]
+const TAB_DE: Record<string, Pestana> = {
+  "Selección": "objeto", "Editar objetos": "objeto", "Alinear": "objeto",
+  "Biblioteca de formas": "crear", "Gadgets": "crear", "Bloques reutilizables": "crear", "Copias a lo largo, dividir e inclinar": "crear", "Copias en fila": "crear", "Copias en círculo": "crear",
+  "Combinar": "combinar", "Contorno paralelo (offset)": "combinar", "Fabricación": "combinar",
+  "Diseño": "diseno", "Capas": "diseno", "Cotas y guías": "diseno", "Imagen para calcar": "diseno",
+  "Guardar y abrir": "archivo", "Historial de cambios": "archivo", "Archivo": "archivo",
+}
+const PanelCtx = createContext<{ pestana: Pestana; abrir: string; n: number }>({ pestana: "objeto", abrir: "", n: 0 })
+/** Herramientas que empiezan un grupo nuevo en la barra (se dibuja una raya antes). */
+const SEPARA_ANTES = new Set(["linea", "medir"])
 const LLAVE_FONDO = "hetna_disenador_fondo_v1"
 /** Imagen para calcar: vive aparte del diseño (pesa mucho) y no sale al CAM. x,y = esquina de abajo a la izquierda, en mm. */
 type Fondo = { src: string; x: number; y: number; w: number; h: number; op: number; visible: boolean }
@@ -1688,6 +1707,12 @@ export function DisenadorVectorial() {
   useEffect(() => {
     const abajo = (e: KeyboardEvent) => {
       if (!activaRef.current) return // oculta detrás de otra herramienta del CAM
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault()
+        campoBusca.current?.focus()
+        campoBusca.current?.select()
+        return
+      }
       const el = e.target as HTMLElement
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return
       const ctrl = e.ctrlKey || e.metaKey
@@ -1789,6 +1814,10 @@ export function DisenadorVectorial() {
         setPuntos([])
       }
       if (k === "f") ajustarVista()
+      if (e.key === "/") {
+        e.preventDefault()
+        campoBusca.current?.focus()
+      }
     }
     const arriba = (e: KeyboardEvent) => {
       if (e.key === " ") setEspacio(false)
@@ -1860,6 +1889,45 @@ export function DisenadorVectorial() {
         ["w", cajaPx.a[0], (cajaPx.a[1] + cajaPx.b[1]) / 2],
       ]
     : []
+  // ---------------- buscador de herramientas y acciones, y pestañas del panel ----------------
+  const [pestana, setPestana] = useState<Pestana>("objeto")
+  const [seccion, setSeccion] = useState({ abrir: "", n: 0 })
+  const [busca, setBusca] = useState("")
+  const [buscaIdx, setBuscaIdx] = useState(0)
+  const campoBusca = useRef<HTMLInputElement>(null)
+  const irASeccion = (titulo: string) => {
+    const tab = TAB_DE[titulo]
+    if (tab) setPestana(tab)
+    setSeccion((x) => ({ abrir: titulo, n: x.n + 1 }))
+  }
+  type Accion = { id: string; grupo: "Herramienta" | "Acción" | "Ir a"; nombre: string; tecla?: string; ir: () => void }
+  const acciones: Accion[] = [
+    ...HERRAMIENTAS.map((h): Accion => ({ id: `h-${h.id}`, grupo: "Herramienta", nombre: h.nombre, tecla: h.tecla, ir: () => { setHerr(h.id); setPuntos([]); setMedida(null) } })),
+    ...(
+      [
+        ["Soldar", hacerSoldar], ["Restar", hacerRestar], ["Intersectar", hacerIntersectar], ["Excluir", hacerExcluir],
+        ["Unir rutas abiertas", hacerUnirRutas], ["Cerrar rutas abiertas", hacerCerrar], ["Suavizar nodos", hacerSuavizar],
+        ["Agrupar", agrupar], ["Desagrupar", desagrupar], ["Duplicar", () => duplicar()], ["Borrar", borrarSel],
+        ["Seleccionar todo", () => setSel(seleccionables.map((f) => f.id))], ["Centrar en la hoja", centrarEnHoja], ["Ver todo", () => ajustarVista()],
+        ["Deshacer", deshacer], ["Rehacer", rehacer], ["Revisar el diseño", () => { hacerRevisar(); irASeccion("Fabricación") }],
+        ["Acotar lo elegido", acotarSeleccion], ["Dividir con un vector", () => pedirGuia("dividir")],
+        ["Copiar a lo largo de una curva", () => pedirGuia("curva")], ["Poner lo elegido sobre una curva", () => pedirGuia("texto")],
+        ["Guardar lo elegido como bloque", crearBloque], ["Mandar al CAM", () => void mandarAlCam()], ["Mandar a maquilar", mandarAMaquilar],
+      ] as [string, () => void][]
+    ).map(([nombre, ir]): Accion => ({ id: `a-${nombre}`, grupo: "Acción", nombre, ir })),
+    ...Object.keys(TAB_DE).map((nombre): Accion => ({ id: `s-${nombre}`, grupo: "Ir a", nombre, ir: () => irASeccion(nombre) })),
+  ]
+  const normaliza = (x: string) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  const consulta = normaliza(busca.trim())
+  const resultados = consulta ? acciones.filter((a) => normaliza(`${a.nombre} ${t(a.nombre)}`).includes(consulta)).slice(0, 9) : []
+  const correrBusqueda = (a?: Accion) => {
+    if (!a) return
+    a.ir()
+    setBusca("")
+    setBuscaIdx(0)
+    campoBusca.current?.blur()
+  }
+
   const cursorLienzo = espacio || herr === "mano" ? "grab" : herr === "seleccionar" ? "default" : herr === "nodos" || herr === "tijeras" || herr === "recortar" || herr === "filete" || herr === "chaflan" || herr === "extender" ? "pointer" : "crosshair"
   const formaNodos = herr === "nodos" && sel.length === 1 ? doc.formas.find((f) => f.id === sel[0]) : null
   const largoSel = formasSel.reduce((s, f) => s + largo(f), 0)
@@ -1876,8 +1944,9 @@ export function DisenadorVectorial() {
       {/* Herramientas */}
       <nav aria-label={t("Herramientas de dibujo")} className="flex shrink-0 gap-1 overflow-x-auto border-b border-[#1F2937] bg-[#111722] p-1.5 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r">
         {HERRAMIENTAS.map((h) => (
+          <Fragment key={h.id}>
+            {SEPARA_ANTES.has(h.id) && <span aria-hidden="true" className="w-px shrink-0 self-stretch bg-white/10 lg:h-px lg:w-full lg:self-auto" />}
           <button
-            key={h.id}
             type="button"
             title={`${t(h.nombre)} (${h.tecla})${AYUDA[h.id] ? ` — ${t(AYUDA[h.id]!)}` : ""}`}
             aria-label={t(h.nombre)}
@@ -1893,6 +1962,7 @@ export function DisenadorVectorial() {
               <path d={h.icono} />
             </svg>
           </button>
+          </Fragment>
         ))}
       </nav>
 
@@ -2233,7 +2303,72 @@ export function DisenadorVectorial() {
       </section>
 
       {/* Panel */}
+      <PanelCtx.Provider value={{ pestana, abrir: seccion.abrir, n: seccion.n }}>
       <aside className="flex w-full flex-col gap-1.5 border-t border-[#1F2937] bg-[#111722] p-3 lg:w-[310px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-t-0">
+        <div className="sticky top-0 z-10 -mx-3 -mt-3 flex flex-col gap-1.5 border-b border-[#1F2937] bg-[#111722] px-3 pb-2 pt-3">
+          <div className="relative">
+            <input
+              ref={campoBusca}
+              value={busca}
+              onChange={(e) => {
+                setBusca(e.target.value)
+                setBuscaIdx(0)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown") {
+                  e.preventDefault()
+                  setBuscaIdx((i) => Math.min(resultados.length - 1, i + 1))
+                } else if (e.key === "ArrowUp") {
+                  e.preventDefault()
+                  setBuscaIdx((i) => Math.max(0, i - 1))
+                } else if (e.key === "Enter") {
+                  e.preventDefault()
+                  correrBusqueda(resultados[buscaIdx])
+                } else if (e.key === "Escape") {
+                  e.stopPropagation()
+                  setBusca("")
+                  campoBusca.current?.blur()
+                }
+              }}
+              placeholder={t("Buscar herramienta o acción… (Ctrl+K)")}
+              aria-label={t("Buscar herramienta o acción")}
+              className="w-full rounded-[8px] bg-[#1C2431] px-2.5 py-2 text-[13px] text-white outline-none placeholder:text-white/35 focus:ring-1 focus:ring-[#C2560A]"
+            />
+            {!!consulta && (
+              <ul role="listbox" className="absolute left-0 right-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-[8px] border border-[#2B3648] bg-[#0F141C] p-1 shadow-xl">
+                {resultados.length === 0 && <li className="px-2 py-1.5 text-[12.5px] text-[#8A97AB]">{t("Sin resultados")}</li>}
+                {resultados.map((a, i) => (
+                  <li key={a.id} role="option" aria-selected={i === buscaIdx}>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => correrBusqueda(a)}
+                      className={`flex w-full items-center justify-between gap-2 rounded-[6px] px-2 py-1.5 text-left text-[12.5px] ${i === buscaIdx ? "bg-[#F07A1A]/25" : "hover:bg-white/5"}`}
+                    >
+                      <span className="min-w-0 truncate">{t(a.nombre)}</span>
+                      <span className="shrink-0 text-[11px] text-[#8A97AB]">{a.tecla ? `${t(a.grupo)} · ${a.tecla}` : t(a.grupo)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div role="tablist" aria-label={t("Secciones del panel")} className="grid grid-cols-5 gap-1">
+            {PESTANAS.map((x) => (
+              <button
+                key={x.id}
+                type="button"
+                role="tab"
+                aria-selected={pestana === x.id}
+                onClick={() => setPestana(x.id)}
+                className={`rounded-[7px] px-1 py-1.5 text-[11.5px] font-semibold ${pestana === x.id ? "bg-[#F07A1A]" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#2B3648]"}`}
+                style={pestana === x.id ? { color: "#fff" } : undefined}
+              >
+                {t(x.nombre)}
+              </button>
+            ))}
+          </div>
+        </div>
         <PanelRelieve doc={doc} cambiar={cambiar} pasoSel={pasoSel} setPasoSel={setPasoSel} llavesElegidas={llavesElegidas} malla={malla} fina={fina} />
         <Bloque titulo="Diseño">
           <input value={doc.nombre} onChange={(e) => cambiar((d) => ({ ...d, nombre: e.target.value.slice(0, 80) }), false)} className="campo" aria-label={t("Nombre del diseño")} />
@@ -2925,6 +3060,7 @@ export function DisenadorVectorial() {
         </Bloque>
 
       </aside>
+      </PanelCtx.Provider>
       <style>{`.campo{width:100%;min-width:0;border-radius:8px;background:#1C2431;padding:6px 9px;font-size:13.5px;color:#fff;outline:none}.campo:focus{box-shadow:0 0 0 1px #C2560A}`}</style>
     </div>
   )
@@ -2976,11 +3112,22 @@ function Casilla({ activo, cambiar, children }: { activo: boolean; cambiar: (v: 
 function Bloque({ titulo, children, abierto = false }: { titulo: string; children: React.ReactNode; abierto?: boolean }) {
   // Cada sección del panel es un botón que abre sus ajustes; "abierto" la abre sola (p. ej. al elegir algo)
   const [ver, setVer] = useState(abierto)
+  const ctx = useContext(PanelCtx)
+  const ref = useRef<HTMLElement>(null)
+  const nombre = titulo.split(" · ")[0]
+  const tab = TAB_DE[nombre]
   useEffect(() => {
     if (abierto) setVer(true)
   }, [abierto])
+  // "Ir a…" del buscador: abre la sección y la deja a la vista
+  useEffect(() => {
+    if (ctx.n && ctx.abrir === nombre) {
+      setVer(true)
+      setTimeout(() => ref.current?.scrollIntoView({ block: "nearest" }), 30)
+    }
+  }, [ctx.n]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <section className="flex flex-col gap-2">
+    <section ref={ref} className={`flex flex-col gap-2 ${tab && tab !== ctx.pestana ? "hidden" : ""}`}>
       <button type="button" aria-expanded={ver} onClick={() => setVer((v) => !v)} className={`flex min-h-[40px] items-center justify-between rounded-[8px] px-2.5 text-left text-[12px] font-bold uppercase tracking-wider ${ver ? "bg-[#2B3648] text-white" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#263143]"}`}>
         <T>{titulo}</T>
         <span aria-hidden="true" className="text-[14px]">{ver ? "−" : "+"}</span>
