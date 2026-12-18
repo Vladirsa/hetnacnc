@@ -90,3 +90,17 @@ test("revisor: agujero dentro de una pieza de Corte cuenta como hueco", () => {
   const av = revisarDiseno([pieza, agujero], CAPAS_BASE, hoja, 6)
   assert.ok(av.some((x) => x.id === "nocabe"))
 })
+
+test("una capa propia con operación Cajeado se revisa y se manda al CAM como Cajeado", async () => {
+  const { aDibujo } = await import("./geometria")
+  const capas = [...CAPAS_BASE, { id: "bolsas", nombre: "Bolsas", color: "#a855f7", visible: true, maquinar: true, operacion: "cajeado" as const }]
+  const angosta = rectangulo(10, 10, 40, 4)
+  angosta.capa = "bolsas"
+  const av = revisarDiseno([angosta], capas, hoja, 6)
+  assert.ok(av.some((x) => x.id === "nocabe"))
+  const dib = aDibujo({ formas: [angosta], capas })
+  assert.equal(dib.trazos[0].capa, "cajeado")
+  // una capa Guía no se manda
+  const conGuia = capas.map((c) => (c.id === "bolsas" ? { ...c, operacion: "guia" as const, maquinar: false } : c))
+  assert.equal(aDibujo({ formas: [angosta], capas: conGuia }).trazos.length, 0)
+})
