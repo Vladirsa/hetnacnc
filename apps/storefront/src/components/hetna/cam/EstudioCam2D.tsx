@@ -97,6 +97,10 @@ type Op = {
   angulo: string
   profundidad: string
   pestanas: boolean
+  // pestañas (puentes): cuántas, cuánto material queda en cada una (mm) y qué alto (mm)
+  numPestanas: string
+  largoPestana: string
+  altoPestana: string
   potencia: string
   velocidad: string
   pasadas: string
@@ -152,6 +156,9 @@ const nuevaOp = (tipo: TipoOp, espesor: string): Op => ({
   angulo: "90",
   profundidad: tipo === "cajeado" || tipo === "acanalado" || tipo === "incrustacion_hembra" ? "3" : tipo === "grabado_v" ? "4" : tipo === "linea" ? "1" : tipo === "textura" ? "2" : espesor,
   pestanas: CON_PESTANAS.includes(tipo),
+  numPestanas: "4",
+  largoPestana: "6",
+  altoPestana: "1.5",
   potencia: tipo === "laser_corte" ? "90" : tipo === "laser_linea" ? "25" : "40",
   velocidad: tipo === "laser_corte" ? "600" : "2500",
   pasadas: "1",
@@ -500,7 +507,9 @@ export function EstudioCam2D() {
         diametro: numero(o.diametro) || 6,
         angulo: numero(o.angulo) || 90,
         profundidad: numero(o.profundidad) || numero(espesor),
-        pestanas: o.pestanas ? 4 : 0,
+        pestanas: o.pestanas ? Math.min(12, Math.max(1, Math.round(numero(o.numPestanas) || 4))) : 0,
+        largo_pestana: Math.min(50, Math.max(1, numero(o.largoPestana) || 6)),
+        alto_pestana: Math.max(0.2, numero(o.altoPestana) || 1.5),
         con_pestanas: o.pestanas,
         potencia: numero(o.potencia) || 50,
         velocidad: numero(o.velocidad) || 1000,
@@ -1162,6 +1171,13 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
                       <span className="text-[11.5px] leading-snug text-[#8A97AB]"><T>Usa la misma figura y el mismo diámetro de fresa en la caja y en la pieza: las esquinas de la pieza salen redondeadas igual que las de la caja.</T></span>
                     )}
                     {CON_PESTANAS.includes(o.tipo) && <Interruptor etiqueta="Pestañas" activo={o.pestanas} cambiar={(v) => cambiarOp(i, { pestanas: v })} />}
+                    {CON_PESTANAS.includes(o.tipo) && o.pestanas && (
+                      <>
+                        <CampoNum etiqueta="Cuántas pestañas" valor={o.numPestanas} cambiar={(v) => cambiarOp(i, { numPestanas: v })} sufijo="" />
+                        <CampoNum etiqueta="Largo de cada pestaña" valor={o.largoPestana} cambiar={(v) => cambiarOp(i, { largoPestana: v })} />
+                        <CampoNum etiqueta="Alto de cada pestaña" valor={o.altoPestana} cambiar={(v) => cambiarOp(i, { altoPestana: v })} />
+                      </>
+                    )}
                     {CON_ALIVIO.includes(o.tipo) && maquina.tipo !== "laser" && (
                       <div className="flex flex-col gap-1">
                         <span className="text-[12px] text-[#C9D2E0]"><T>Esquinas interiores</T></span>

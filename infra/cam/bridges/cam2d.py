@@ -486,7 +486,7 @@ def _profundidades(total: float, pasada: float) -> list[float]:
 # --- Operaciones -----------------------------------------------------------
 
 
-def op_contorno(g, polys, modo, r, prof, receta, pestanas, altura_pestana, avisos, nombre, sobre=0.0, alivio="ninguno"):
+def op_contorno(g, polys, modo, r, prof, receta, pestanas, altura_pestana, avisos, nombre, sobre=0.0, alivio="ninguno", largo_pestana=6.0):
     figuras = 0
     if modo == "corte":
         # barrenos por dentro primero, luego el borde por fuera
@@ -528,7 +528,7 @@ def op_contorno(g, polys, modo, r, prof, receta, pestanas, altura_pestana, aviso
                     continue
                 _recorrer(g, anillo, -hasta, receta["avance"], receta["penetracion"])
                 if lleva_pestanas:
-                    tramos = _pestanas(anillo, pestanas, 6.0, 2 * r)
+                    tramos = _pestanas(anillo, pestanas, largo_pestana, 2 * r)
                     for z in _profundidades(altura_pestana, receta["profundidad_pasada"]):
                         _recorrer(g, anillo, -hasta + z, receta["avance"], receta["penetracion"], tramos, z_pest)
             g.subir()
@@ -538,7 +538,7 @@ def op_contorno(g, polys, modo, r, prof, receta, pestanas, altura_pestana, aviso
                 continue
             zs = _profundidades(prof, receta["profundidad_pasada"])
             for z in zs:
-                tramos = _pestanas(anillo, pestanas, 6.0, 2 * r) if (lleva_pestanas and z < z_pest) else []
+                tramos = _pestanas(anillo, pestanas, largo_pestana, 2 * r) if (lleva_pestanas and z < z_pest) else []
                 _recorrer(g, anillo, z, receta["avance"], receta["penetracion"], tramos, z_pest)
         g.subir()
     if chicos:
@@ -1064,9 +1064,12 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                     g.emitir(f"S{receta['rpm']}")
                     rpm_actual = receta["rpm"]
                 if tipo in ("corte", "fuera", "dentro"):
+                    largo_pest = float(op.get("largo_pestana", 6.0))
+                    if not (math.isfinite(largo_pest) and 1 <= largo_pest <= 50):
+                        return error("entrada_invalida", f"Operación {i}: el largo de la pestaña no es válido.", "Captúralo en mm, entre 1 y 50.")
                     figuras = op_contorno(g, polys, tipo, diam / 2, prof, receta,
                                           int(op.get("pestanas", 4 if tipo != "dentro" else 0)) if op.get("con_pestanas", True) else 0,
-                                          min(prof * 0.5, float(op.get("alto_pestana", 1.5))), avisos, nombre, sobre, alivio)
+                                          min(prof * 0.5, float(op.get("alto_pestana", 1.5))), avisos, nombre, sobre, alivio, largo_pest)
                 elif tipo == "linea":
                     figuras = op_linea(g, sel, prof, receta)
                 elif tipo in ("cajeado", "incrustacion_hembra"):
@@ -1077,7 +1080,8 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                         return error("entrada_invalida", f"Operación {i}: la holgura no es válida.", "Captúrala en mm, entre 0 y 2.")
                     piezas = forma_incrustable(polys, diam / 2, holgura)
                     figuras = op_contorno(g, piezas, "fuera", diam / 2, prof, receta,
-                                          4 if op.get("con_pestanas", True) else 0, min(prof * 0.5, 1.5), avisos, nombre, sobre)
+                                          int(op.get("pestanas", 4)) if op.get("con_pestanas", True) else 0,
+                                          min(prof * 0.5, float(op.get("alto_pestana", 1.5))), avisos, nombre, sobre, "ninguno", float(op.get("largo_pestana", 6.0)))
                 elif tipo == "acanalado":
                     rampa = float(op.get("rampa", 10))
                     if not (math.isfinite(rampa) and 0 <= rampa <= 500):
