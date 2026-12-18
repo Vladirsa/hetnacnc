@@ -117,7 +117,7 @@ const PESTANAS: { id: Pestana; nombre: string; color: string; icono: string }[] 
   { id: "archivo", nombre: "Archivo", color: "#94A3B8", icono: "M6 3h8l4 4v14H6zM14 3v4h4" },
 ]
 const TAB_DE: Record<string, Pestana> = {
-  "Proyecto": "proyecto", "Información del modelo": "proyecto", "Capas": "proyecto",
+  "Proyecto": "proyecto", "Información del modelo": "proyecto", "Capas": "proyecto", "Trayectorias": "proyecto",
   "Selección": "objeto", "Editar objetos": "objeto", "Alinear": "objeto",
   "Biblioteca de formas": "crear", "Letra de una línea y plantilla (stencil)": "crear", "Gadgets": "crear", "Bloques reutilizables": "crear", "Copias a lo largo, dividir e inclinar": "crear", "Copias en fila": "crear", "Copias en círculo": "crear",
   "Combinar": "combinar", "Contorno paralelo (offset)": "combinar", "Fabricación": "combinar",
@@ -1515,6 +1515,28 @@ export function DisenadorVectorial() {
     const color = COLORES_CAPA[doc.capas.length % COLORES_CAPA.length]
     cambiar((d) => ({ ...d, capas: [...d.capas, { id, nombre: `${t("Capa")} ${d.capas.length + 1}`, color, visible: true, maquinar: true, operacion: "corte" as Operacion }] }), false)
     setCapaActiva(id)
+  }
+  // Trayectorias (como Aspire): cada operación del CAM tiene su capa; con algo elegido, se le asigna esa operación
+  const OPERACIONES_CAPA: { op: Operacion; nombre: string; color: string; icono: string; ayuda: string }[] = [
+    { op: "corte", nombre: "Corte", color: "#F59E0B", icono: "M4 4h16v16H4z", ayuda: "Sigue el contorno y separa la pieza" },
+    { op: "cajeado", nombre: "Cajeado", color: "#22C55E", icono: "M4 4h16v16H4zM8 8h8v8H8z", ayuda: "Vacía el interior de la forma" },
+    { op: "grabado", nombre: "Grabado en V", color: "#A855F7", icono: "M3 5l9 14 9-14M7 5l5 8 5-8", ayuda: "Marca líneas con fresa en V" },
+    { op: "barrenos", nombre: "Barrenos", color: "#38BDF8", icono: "M12 12m-3 0a3 3 0 106 0 3 3 0 10-6 0M12 3v3M12 18v3M3 12h3M18 12h3", ayuda: "Hace agujeros en el centro de círculos" },
+    { op: "guia", nombre: "Guía", color: "#94A3B8", icono: "M3 12h18M12 3v18", ayuda: "Solo de referencia: no se maquina" },
+  ]
+  const asignarOperacion = (op: Operacion) => {
+    const info = OPERACIONES_CAPA.find((o) => o.op === op)!
+    const actual = doc.capas.find((c) => c.id === capaActiva)
+    const existente = actual && operacionDe(actual) === op ? actual : doc.capas.find((c) => operacionDe(c) === op)
+    const id = existente ? existente.id : `c${Date.now().toString(36)}`
+    const ids = new Set(formasSel.map((f) => f.id))
+    cambiar((d) => ({
+      ...d,
+      capas: existente ? d.capas : [...d.capas, { id, nombre: t(info.nombre), color: info.color, visible: true, maquinar: op !== "guia", operacion: op }],
+      formas: ids.size ? d.formas.map((f) => (ids.has(f.id) ? { ...f, capa: id } : f)) : d.formas,
+    }))
+    setCapaActiva(id)
+    setAviso(ids.size ? `${t("Lo elegido ahora es")}: ${t(info.nombre)}` : `${t("Lo que dibujes ahora será")}: ${t(info.nombre)}`)
   }
   const borrarCapa = (id: string) => {
     if (doc.capas.length <= 1) return setAviso("Debe quedar al menos una capa.")
@@ -3221,6 +3243,63 @@ export function DisenadorVectorial() {
               <Nota>Toca un aviso para elegir esos vectores. Vuelve a revisar después de corregir.</Nota>
             </div>
           )}
+        </Bloque>
+
+        <Bloque titulo="Trayectorias">
+          <Nota>Elige qué hará el CAM. Con algo elegido, se lo asignas; sin nada elegido, lo que dibujes después irá con esa operación.</Nota>
+          <div className="grid grid-cols-5 gap-1">
+            {OPERACIONES_CAPA.map((o) => {
+              const activa = !!capaActual && operacionDe(capaActual) === o.op
+              return (
+                <button
+                  key={o.op}
+                  type="button"
+                  title={`${t(o.nombre)} — ${t(o.ayuda)}`}
+                  aria-label={t(o.nombre)}
+                  aria-pressed={activa}
+                  onClick={() => asignarOperacion(o.op)}
+                  className={`flex flex-col items-center gap-0.5 rounded-[8px] border px-0.5 py-1.5 ${activa ? "border-white/40 bg-white/10" : "border-white/5 bg-[#1A2230] hover:border-white/20 hover:bg-[#232E40]"}`}
+                  style={{ color: o.color }}
+                >
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d={o.icono} />
+                  </svg>
+                  <span className="max-w-full truncate text-[9.5px] font-semibold leading-none text-[#C9D2E0]">{t(o.nombre)}</span>
+                </button>
+              )
+            })}
+          </div>
+          <div className="overflow-hidden rounded-[6px] border border-white/[0.08] text-[12px]">
+            <div className="grid grid-cols-[minmax(0,1fr)_58px_62px] items-center bg-[#1C2431] px-1.5 py-1 text-[10.5px] font-bold uppercase tracking-wider text-[#8A97AB]">
+              <span><T>Trayectoria</T></span><span className="text-right"><T>Formas</T></span><span className="text-right"><T>Largo</T></span>
+            </div>
+            {doc.capas.map((c) => {
+              const fs = doc.formas.filter((f) => f.capa === c.id)
+              const op = OPERACIONES_CAPA.find((o) => o.op === operacionDe(c))
+              const total = fs.reduce((acc, f) => acc + largo(f), 0)
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  title={t("Elegir todo lo de esta trayectoria")}
+                  onClick={() => {
+                    setCapaActiva(c.id)
+                    setSel(fs.map((f) => f.id))
+                  }}
+                  className={`grid w-full grid-cols-[minmax(0,1fr)_58px_62px] items-center border-t border-white/[0.06] px-1.5 py-1 text-left ${capaActiva === c.id ? "bg-[#38BDF8]/20" : "hover:bg-white/[0.05]"} ${c.maquinar ? "" : "opacity-50"}`}
+                >
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="h-3 w-3 shrink-0 rounded-[3px]" style={{ background: op?.color ?? c.color }} />
+                    <span className="truncate">{c.nombre}</span>
+                    <span className="shrink-0 text-[10.5px] text-[#8A97AB]">{op ? t(op.nombre) : ""}</span>
+                  </span>
+                  <span className="text-right text-[#C9D2E0]">{fs.length}</span>
+                  <span className="text-right text-[#C9D2E0]">{op?.op === "guia" || !c.maquinar ? "—" : `${enU(total)}`}</span>
+                </button>
+              )
+            })}
+          </div>
+          <Nota>{`${t("Largo total que se maquina")}: ${enU(doc.capas.filter((c) => c.maquinar && operacionDe(c) !== "guia").reduce((acc, c) => acc + doc.formas.filter((f) => f.capa === c.id).reduce((a2, f) => a2 + largo(f), 0), 0))} ${sufijo}`}</Nota>
         </Bloque>
 
         <Bloque titulo="Capas">
