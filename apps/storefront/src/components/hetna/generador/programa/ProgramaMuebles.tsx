@@ -245,7 +245,9 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   const cambiarReal = (p: ParedReal, k: keyof MedidaReal, v: number) =>
     cambiarDoc((d) => {
       const actual: MedidaReal = { ...(d.cuarto.reales?.[p] || {}) }
-      if (v) actual[k] = v
+      // lo mismo que acepta lo guardado (leerReales): fuera de eso cuenta como "sin dato"
+      const ok = k === "desplome" || k === "desnivel" ? v !== 0 : k === "techo" ? v >= 2000 : v >= 300
+      if (ok) actual[k] = v
       else delete actual[k]
       const reales = { ...(d.cuarto.reales || {}) }
       if (Object.keys(actual).length) reales[p] = actual
@@ -432,7 +434,11 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
       const nombreFrente = (f: string) => (f === "esquinero" ? "Esquinero" : FRENTES.find((x) => x.id === f)?.nombre || f)
       const muebles = items
         .filter((it) => !esHueco(it.modelo) && escena.prefijo[it.id])
-        .sort((a, b) => parseInt(escena.prefijo[a.id].slice(1)) - parseInt(escena.prefijo[b.id].slice(1)))
+        // los muebles (M1, M2…) primero y luego los rellenos (R1…), cada uno en su orden
+        .sort((a, b) => {
+          const pa = escena.prefijo[a.id], pb = escena.prefijo[b.id]
+          return pa[0] !== pb[0] ? (pa[0] === "M" ? -1 : 1) : parseInt(pa.slice(1)) - parseInt(pb.slice(1))
+        })
         .map((it) => {
           const md = modeloDe(it.modelo)!
           const op = opcionesModelo(md, it, ESCENA_INICIO.grosor)
@@ -444,7 +450,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
           const caj = cuenta(/^Cajón( \d+)?: frente interior$/)
           const ci = cuenta(/^Cajón interior( \d+)?: frente interior$/)
           const rep = cuenta(/^Repisa( \d+)?$/), mov = cuenta(/^Repisa movible( \d+)?$/)
-          const det = [
+          const det = esRelleno(it.modelo) ? [nombres.find((n) => n.startsWith("Frente")) || "Frente"] : [
             nombreFrente(f),
             caj ? `${caj} ${caj > 1 ? "cajones" : "cajón"}` : "",
             rep ? `${rep} repisa${rep > 1 ? "s" : ""}` : "",

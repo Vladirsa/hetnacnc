@@ -14,7 +14,7 @@
 
 import { MODELOS_COCINA, opcionesModelo, type ModeloCocina } from "./bibliotecaCocina"
 import type { TableroC } from "./componentes"
-import { gabinete, type Frente } from "./gabinete"
+import { GABINETE_INICIO, gabinete, type Frente } from "./gabinete"
 
 export type Pared = "A" | "izq" | "der" | "isla"
 export type Forma = "recta" | "L" | "U"
@@ -254,20 +254,27 @@ export function variacionPared(m?: MedidaReal) {
   const a = anchosReales(m)
   return a.length > 1 ? Math.max(...a) - Math.min(...a) : 0
 }
+const zonaDe = (m: MedidaReal | undefined, fila: Fila, sube = false) =>
+  (m ? (fila === "piso" ? (sube ? [m.abajo, m.medio, m.arriba] : [m.abajo, m.medio]) : [m.medio, m.arriba]) : []).filter((v): v is number => typeof v === "number" && v > 0)
+/** Cuánto varía la pared en la zona de una fila (lo que hay que rebajar a su relleno). */
+export function variacionZona(m: MedidaReal | undefined, fila: Fila, sube = false) {
+  const a = zonaDe(m, fila, sube)
+  return a.length > 1 ? Math.max(...a) - Math.min(...a) : 0
+}
 /**
  * Lo que cabe en una pared para cada fila: la medida más chica entre la de diseño y las
  * reales de esa zona (abajo y a media altura para los de piso; media y arriba para los altos).
  */
-export function anchoUtil(nominal: number, m: MedidaReal | undefined, fila: Fila) {
-  const zona = m ? (fila === "piso" ? [m.abajo, m.medio] : [m.medio, m.arriba]) : []
-  return Math.min(nominal, ...zona.filter((v): v is number => typeof v === "number" && v > 0))
+// sube: en la fila de piso hay columnas que llegan a la altura de los altos (cuenta también arriba)
+export function anchoUtil(nominal: number, m: MedidaReal | undefined, fila: Fila, sube = false) {
+  return Math.min(nominal, ...zonaDe(m, fila, sube))
 }
 /** Zoclo de pared que sí cuenta (con alto y grueso). */
+export const HOLGURA_MUESCA = 3
 export const zocloDe = (c: Cuarto): ZocloPared | null => (c.zoclo && c.zoclo.alto > 0 && c.zoclo.grueso > 0 ? c.zoclo : null)
-// la muesca del costado: hasta dónde se puede sin tocar el zoclo trasero del mueble ni la unión del piso
+// la muesca del costado: el grueso, sin llegar al zoclo trasero del mueble (a 40 mm de atrás);
+// el alto, por debajo del piso del mueble (su propio zoclo)
 const MUESCA_MAX_GRUESO = 30
-const MUESCA_MAX_ALTO = 200
-const HOLGURA_MUESCA = 3
 
 export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INICIO): Escena {
   const c = o.cuarto
@@ -291,9 +298,20 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
   // zoclo de la pared: separa los muebles de piso (o lleva muesca en sus costados)
   const zp = zocloDe(c)
   let muesca = zp?.solucion === "muesca"
-  if (zp && muesca && (zp.grueso > MUESCA_MAX_GRUESO || zp.alto > MUESCA_MAX_ALTO)) {
-    muesca = false
-    avisos.push(`El zoclo de la pared (${zp.alto} × ${zp.grueso} mm) es muy grande para pasarlo con una muesca en los costados (hasta ${MUESCA_MAX_ALTO} × ${MUESCA_MAX_GRUESO} mm): los muebles de piso se separan ${zp.grueso} mm de la pared.`)
+  if (zp && muesca) {
+    // el zoclo más bajo de los muebles de piso pegados a la pared: la muesca tiene que quedar abajo de su piso
+    const zoclos = items
+      .filter((it) => paredDe(it) !== "isla" && filaDe(it) === "piso" && !sinCaja(it.modelo) && modeloDe(it.modelo))
+      .map((it) => opcionesModelo(modeloDe(it.modelo)!, { ancho: it.ancho, alto: it.alto, fondo: it.fondo }, o.grosor).zoclo)
+    const zMin = zoclos.length ? Math.min(...zoclos) : Infinity
+    if (zp.grueso > MUESCA_MAX_GRUESO || zp.alto + HOLGURA_MUESCA >= zMin) {
+      muesca = false
+      avisos.push(
+        zp.grueso > MUESCA_MAX_GRUESO
+          ? `El zoclo de la pared mide ${zp.grueso} mm de grueso: con muesca se toparía con el zoclo de atrás de los muebles (hasta ${MUESCA_MAX_GRUESO} mm). Los muebles de piso se separan ${zp.grueso} mm de la pared.`
+          : `El zoclo de la pared mide ${zp.alto} mm de alto y el piso de los muebles está a ${zMin} mm: la muesca chocaría con su piso. Los muebles de piso se separan ${zp.grueso} mm de la pared.`,
+      )
+    }
   }
   const sepZ = zp && !muesca ? zp.grueso : 0
   // fondo de los bajos de la pared A: de ahí salen su cubierta, los lados y el pasillo a la isla
@@ -311,13 +329,13 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
   if (fuera.length) avisos.push(`${fuera.length} mueble(s) están en una pared que el cuarto ya no tiene (${[...new Set(fuera.map((it) => NOMBRE_PARED[paredDe(it)]))].join(", ")}): cámbialos de pared o cambia la forma del cuarto.`)
 
   // ¿cabe cada fila en lo que de verdad mide la pared? (con las medidas reales, la más chica de su zona)
-  function revisarFilas(p: Exclude<Pared, "isla">, nominal: number, base: number, largoPiso: number, largoAltos: number, real?: MedidaReal) {
+  function revisarFilas(p: Exclude<Pared, "isla">, nominal: number, base: number, largoPiso: number, largoAltos: number, real: MedidaReal | undefined, sube: boolean, conRelleno: boolean) {
     const nombreP = NOMBRE_PARED[p].toLowerCase()
     const hayAltos = largoAltos > 0
     const filas: [Fila, number][] = [["piso", largoPiso], ...(hayAltos ? ([["pared", largoAltos]] as [Fila, number][]) : [])]
     for (const [fila, largoF] of filas) {
       if (largoF <= 0) continue
-      const util = anchoUtil(nominal, real, fila)
+      const util = anchoUtil(nominal, real, fila, fila === "piso" && sube)
       const ocupa = base + largoF
       const quien = fila === "piso" ? "los muebles de piso" : "los altos"
       if (ocupa > util + 0.5) {
@@ -327,12 +345,15 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
         // con medidas reales: holgura para meterlos y lo que sobra, para un relleno
         const sobra = util - ocupa
         if (sobra < 5) avisos.push(`En la ${nombreP} ${quien} quedan a ${Math.round(sobra)} mm de la pared: deja al menos 5 mm de holgura para poder meterlos.`)
+        else if (sobra - 3 < ANCHO_MIN_RELLENO) avisos.push(`En la ${nombreP} sobran ${Math.round(sobra)} mm junto a ${quien}: déjalos como holgura (es muy poco para un relleno).`)
         else if (sobra <= 150) avisos.push(`En la ${nombreP} sobran ${Math.round(sobra)} mm junto a ${quien}: pon un «Relleno de ajuste» de ${Math.round(sobra) - 3} mm (deja 3 mm de holgura).`)
       }
     }
-    if (!real) return
+    // sin muebles en esa pared no hay nada que avisar
+    if (!real || largoPiso + largoAltos <= 0) return
     const v = variacionPared(real)
-    if (v >= 5) avisos.push(`La ${nombreP} varía ${Math.round(v)} mm de abajo a arriba: se diseña con la medida más chica y el relleno junto a la pared se corta ${Math.round(v)} mm más ancho para rebajarlo en obra.`)
+    if (v >= 5)
+      avisos.push(`La ${nombreP} varía ${Math.round(v)} mm de abajo a arriba: se diseña con la medida más chica${conRelleno ? " y el relleno junto a la pared se corta más ancho para rebajarlo en obra" : "; pon un «Relleno de ajuste» junto a la pared para rebajarlo en obra"}.`)
     const d = real.desplome || 0
     if (Math.abs(d) >= 3)
       avisos.push(
@@ -428,25 +449,38 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
       if (esRelleno(it.modelo)) {
         // si es el primero o el último de su fila y la pared varía, se corta más ancho del lado de la pared
         const fila_ = orden.filter((x) => filaDe(x) === fila)
-        const extremo = fila_[0]?.id === it.id ? "inicio" : fila_[fila_.length - 1]?.id === it.id ? "fin" : null
-        const extra = p !== "isla" && extremo ? Math.round(variacionPared(c.reales?.[p as ParedReal])) : 0
+        const k = fila_.findIndex((x) => x.id === it.id)
+        // en los lados, el inicio es la esquina sólo si la pared del fondo no tiene bajos (si no, ahí está su cubierta, no la pared)
+        const conParedInicio = p === "A" || inicioLado === 0
+        const extremo = k === 0 && conParedInicio ? "inicio" : k === fila_.length - 1 ? "fin" : null
+        const subeFila = fila === "piso" && fila_.some((x) => !esHueco(x.modelo) && x.alto > o.alturaAltos)
+        const extra = p !== "isla" && extremo ? Math.round(variacionZona(c.reales?.[p as ParedReal], fila, subeFila)) : 0
+        // el fondo y el zoclo los toma del mueble de junto (para quedar al ras de sus puertas)
+        const vecino = [fila_[k - 1], fila_[k + 1]].find((x) => x && !sinCaja(x.modelo))
+        const fondoR = vecino?.fondo ?? it.fondo
+        const zocloR = fila === "piso" ? (vecino && modeloDe(vecino.modelo) ? opcionesModelo(modeloDe(vecino.modelo)!, { ancho: vecino.ancho, alto: vecino.alto, fondo: vecino.fondo }, o.grosor) : GABINETE_INICIO.bajo) : null
         // "inicio" es s0 (la esquina en los lados); en X de la tira la izquierda va al revés
         const haciaX0 = (extremo === "inicio") !== (p === "izq")
         const fx0 = extra && haciaX0 ? x0 - extra : x0
         const fx1 = extra && !haciaX0 ? x0 + a + extra : x0 + a
         const zr = fila === "pared" ? z0 : 0
-        // el frente al ras de las puertas (salen un grueso delante de la caja)
-        const yF = W - sep - it.fondo - o.grosor
+        // el frente al ras de las puertas (salen un grueso delante de la caja); en los de piso, de su zoclo para arriba
+        const yCaja = W - sep - fondoR
+        const yF = yCaja - o.grosor
+        const zF = zocloR ? zocloR.zoclo : zr
         const pre = `R${++nR}`
         prefijo[it.id] = `${pre} `
         const nombre = `${pre} ${m.nombre}`
-        tableros.push({ nombre: `${nombre}: Frente${extra ? ` (+${extra} mm para rebajar en obra)` : ""}`, plano: "frontal", rol: "estructura", x0: r1(fx0), x1: r1(fx1), y0: r1(yF), y1: r1(yF + o.grosor), z0: r1(zr), z1: r1(zr + it.alto) })
+        tableros.push({ nombre: `${nombre}: Frente${extra ? ` (+${extra} mm para rebajar en obra)` : ""}`, plano: "frontal", rol: "estructura", x0: r1(fx0), x1: r1(fx1), y0: r1(yF), y1: r1(yF + o.grosor), z0: r1(zF), z1: r1(zr + it.alto) })
+        // zoclo del relleno: metido como el de los muebles de junto, para no cortar el hueco de los pies
+        if (zocloR && zocloR.zoclo > 0)
+          tableros.push({ nombre: `${nombre}: Zoclo`, plano: "frontal", rol: "estructura", x0: r1(fx0), x1: r1(fx1), y0: r1(yCaja + zocloR.zocloRemetido), y1: r1(yCaja + zocloR.zocloRemetido + o.grosor), z0: 0, z1: r1(zocloR.zoclo) })
         // costilla para atornillar el frente al mueble vecino
         const xc = haciaX0 ? x0 + a - o.grosor : x0
-        tableros.push({ nombre: `${nombre}: Costilla`, plano: "lateral", rol: "estructura", x0: r1(xc), x1: r1(xc + o.grosor), y0: r1(yF + o.grosor), y1: r1(Math.min(W - sep, yF + o.grosor + 80)), z0: r1(zr), z1: r1(zr + it.alto) })
+        tableros.push({ nombre: `${nombre}: Costilla`, plano: "lateral", rol: "estructura", x0: r1(xc), x1: r1(xc + o.grosor), y0: r1(yF + o.grosor), y1: r1(Math.min(W - sep, yF + o.grosor + 80)), z0: r1(zF), z1: r1(zr + it.alto) })
         if (extra) avisos.push(`${nombre}: córtalo ${extra} mm más ancho (la pared varía) y rebájalo en obra hasta que asiente contra la pared.`)
-        lugar[it.id] = { pared: p, fila, s0: q.s0, s1: q.s1, z0: zr, z1: zr + it.alto, ...huellaDe(it.fondo + sep, 0) }
-        if (fila === "piso") bajos.push({ x0, x1: x0 + a, alto: it.alto, fondo: it.fondo + sep, corrido: true })
+        lugar[it.id] = { pared: p, fila, s0: q.s0, s1: q.s1, z0: zr, z1: zr + it.alto, ...huellaDe(fondoR + sep, o.grosor) }
+        if (fila === "piso") bajos.push({ x0, x1: x0 + a, alto: it.alto, fondo: fondoR + sep, corrido: true })
         continue
       }
       if (esHueco(it.modelo)) {
@@ -469,10 +503,9 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
         if (sIzq > 0) Object.assign(op, { ciegoLado: "izq", ciego: sIzq + 30 })
         else if (sDer > 0) Object.assign(op, { ciegoLado: "der", ciego: sDer + 30 })
       }
-      const g = gabinete(op)
       // zoclo de la pared con muesca: los costados de los de piso la llevan atrás, abajo
-      if (fila === "piso" && p !== "isla" && zp && muesca)
-        for (const b of g.tableros) if (b.plano === "lateral" && /^Costado/.test(b.nombre) && b.z0 < 1) b.muesca = { atras: zp.grueso + HOLGURA_MUESCA, abajo: zp.alto + HOLGURA_MUESCA }
+      if (fila === "piso" && p !== "isla" && zp && muesca) op.muescaZoclo = { atras: zp.grueso + HOLGURA_MUESCA, abajo: zp.alto + HOLGURA_MUESCA }
+      const g = gabinete(op)
       const pre = `M${n}`
       prefijo[it.id] = `${pre} `
       for (const av of g.avisos) avisos.push(`${pre} ${m.nombre}: ${av}`)
@@ -542,18 +575,18 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
     if (p === "A") {
       // los lados empiezan pasando la cubierta de la pared A
       inicioLado = fondoPisoA ? fondoPisoA + o.grosor + 20 + 20 : 0
-      revisarFilas(p, LA, 0, largoPiso, largoAltos, real)
+      revisarFilas(p, LA, 0, largoPiso, largoAltos, real, altas.length > 0, its.some((x) => esRelleno(x.modelo)))
       // en L y U, la esquina se aprovecha con un esquinero ciego
       const pisoA = its.filter((it) => filaDe(it) === "piso")
       const lados: ("izq" | "der")[] = c.forma === "L" ? [c.ladoL] : c.forma === "U" ? ["izq", "der"] : []
       for (const l of lados) {
         const enEsquina = l === "izq" ? pisoA[0] : pisoA[pisoA.length - 1]
-        if (enEsquina && (enEsquina.frente || modeloDe(enEsquina.modelo)?.receta.frente) !== "esquinero" && !esHueco(enEsquina.modelo))
+        if (enEsquina && (enEsquina.frente || modeloDe(enEsquina.modelo)?.receta.frente) !== "esquinero" && !sinCaja(enEsquina.modelo))
           avisos.push(`Consejo: en la esquina ${l === "izq" ? "izquierda" : "derecha"} de la pared del fondo va mejor un «${modeloDe(enEsquina.modelo)?.grupo === "Closet" ? "Closet esquinero" : "Esquinero ciego"}» (aprovecha el rincón).`)
       }
     } else if (p === "izq" || p === "der") {
       const Lp = Math.max(600, Math.min(12000, c[p]))
-      revisarFilas(p, Lp, inicioLado, largoPiso, largoAltos, real)
+      revisarFilas(p, Lp, inicioLado, largoPiso, largoAltos, real, altas.length > 0, its.some((x) => esRelleno(x.modelo)))
     } else if (largo.isla > LA - 1600) avisos.push(`La isla mide ${Math.round(largo.isla)} mm: deja al menos 800 mm de paso a cada lado (el cuarto mide ${Math.round(LA)} mm).`)
     offset += L + ENTRE_PAREDES
   }

@@ -38,7 +38,38 @@ describe("medidas reales de la pared", () => {
   })
 })
 
+describe("columnas y sobrantes", () => {
+  test("una columna en la fila de piso se compara también con la medida de arriba", () => {
+    const e = escena([it("bajo-2p", 800), it("alacena", 600)], { ancho: 1500, reales: { A: { abajo: 1410, medio: 1410, arriba: 1395 } } })
+    expect(tiene(e.avisos, /No cabe: los muebles de piso .*1395/)).toBe(true)
+  })
+  test("si sobra muy poco para un relleno, se deja como holgura", () => {
+    const e = escena([it("bajo-2p", 800), it("bajo-2p", 800)], { ancho: 1700, reales: { A: { abajo: 1612 } } })
+    expect(tiene(e.avisos, /sobran 12 mm .*déjalos como holgura/)).toBe(true)
+  })
+  test("sin muebles en una pared no avisa de sus medidas", () => {
+    const e = escena([it("bajo-2p", 800)], { forma: "L", ladoL: "izq", reales: { izq: { abajo: 2400, arriba: 2380, desplome: 9 } } })
+    expect(tiene(e.avisos, /pared izquierda/)).toBe(false)
+  })
+})
+
 describe("relleno de ajuste", () => {
+  test("en una pared de lado, junto a la cubierta del fondo no se ensancha", () => {
+    const r = { ...it(RELLENO, 60), pared: "der" as const }
+    const e = escena([it("bajo-2p", 800), r, { ...it("bajo-2p", 800), pared: "der" as const }], { forma: "L", ladoL: "der", der: 2400, reales: { der: { abajo: 2400, medio: 2390 } } })
+    expect(e.tableros.find((t) => /^R1 .*Frente/.test(t.nombre))!.nombre).not.toContain("rebajar")
+  })
+  test("lo extra es la variación de su zona; toma el fondo y el zoclo del vecino", () => {
+    const r = it(RELLENO, 60)
+    const vecino = { ...it("bajo-2p", 800), fondo: 600 }
+    const e = escena([vecino, r], { ancho: 2000, reales: { A: { abajo: 870, medio: 870, arriba: 840 } } })
+    expect(e.tableros.find((t) => /^R1 .*Frente/.test(t.nombre))!.nombre).not.toContain("rebajar")
+    const frente = e.tableros.find((t) => /^R1 .*Frente/.test(t.nombre))!
+    const puerta = e.tableros.find((t) => /^M1 .*Puerta/.test(t.nombre))!
+    expect(frente.y0).toBeCloseTo(puerta.y0, 5)
+    expect(frente.z0).toBe(100)
+    expect(e.tableros.some((t) => t.nombre === "R1 Relleno de ajuste: Zoclo")).toBe(true)
+  })
   test("pegado a una pared que varía se corta más ancho, del lado de la pared", () => {
     const r = it(RELLENO, 60)
     const e = escena([it("bajo-2p", 800), r], { ancho: 2000, reales: { A: { abajo: 870, medio: 862 } } })
@@ -76,7 +107,13 @@ describe("zoclo de la pared", () => {
   })
   test("un zoclo muy grueso para muesca se separa con aviso", () => {
     const e = escena(items(), { zoclo: { alto: 80, grueso: 40, solucion: "muesca" } })
-    expect(tiene(e.avisos, /muy grande para pasarlo con una muesca/)).toBe(true)
+    expect(tiene(e.avisos, /40 mm de grueso: con muesca se toparía/)).toBe(true)
+  })
+  test("un zoclo más alto que el piso de los muebles no lleva muesca: se separan", () => {
+    const e = escena(items(), { zoclo: { alto: 120, grueso: 15, solucion: "muesca" } })
+    expect(tiene(e.avisos, /120 mm de alto y el piso de los muebles está a 100 mm/)).toBe(true)
+    expect(e.tableros.filter((t) => t.muesca).length).toBe(0)
+    expect(Math.max(...e.tableros.filter((t) => /^M1 /.test(t.nombre)).map((t) => t.y1))).toBeCloseTo(e.W - 15, 5)
   })
 })
 
