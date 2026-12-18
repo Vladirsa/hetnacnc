@@ -36,6 +36,7 @@ import {
   PLANTILLAS,
   idNuevo,
   itemDeNombre,
+  nombreEnMueble,
   itemNuevo,
   modeloDe,
   NOMBRE_PARED,
@@ -47,6 +48,7 @@ import {
   type MedidaReal,
   type ParedReal,
   type ItemEscena,
+  type AjustePieza,
   type Pared,
   type Plantilla,
 } from "@/lib/generador/escenaMuebles"
@@ -102,6 +104,8 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   const [futuro, setFuturo] = useState<Doc[]>([])
   const { items, material, tirador, disenoFrente, cubierta, alturaAltos, cuarto } = doc
   const [selId, setSelId] = useState<string | null>(null)
+  // pieza elegida dentro del mueble elegido (por su nombre en el mueble): un clic elige la pieza, doble clic el mueble
+  const [pzSel, setPzSel] = useState<string | null>(null)
   const [nombre, setNombre] = useState(NOMBRE_INICIO)
   const [proyectoId, setProyectoId] = useState<string | null>(null) // el proyecto guardado que está abierto
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("cocina")
@@ -205,7 +209,14 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     }
     return r
   }, [m, escena])
-  const resaltar = useMemo(() => (selId ? piezasDe[selId] || [] : []), [selId, piezasDe])
+  const itemPorId = useMemo(() => new Map(items.map((it) => [it.id, it])), [items])
+  // índice en el 3D de la pieza elegida
+  const idxPieza = useMemo(() => {
+    const it = selId ? itemPorId.get(selId) : null
+    if (!it || !pzSel) return null
+    return m.piezas.find((p) => itemDeNombre(escena, p.nombre) === it.id && nombreEnMueble(escena, it, p.nombre) === pzSel)?.indice ?? null
+  }, [selId, pzSel, itemPorId, m, escena])
+  const resaltar = useMemo(() => (selId && idxPieza === null ? piezasDe[selId] || [] : []), [selId, idxPieza, piezasDe])
   const precio = useMemo(() => {
     const areas = new Map<string, { material: string; grosor: number; area: number }>()
     for (const p of m.piezas) {
@@ -275,6 +286,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   const selModelo = sel ? modeloDe(sel.modelo) : null
   const elegir = (id: string | null) => {
     setSelId(id)
+    setPzSel(null)
     const it = id ? items.find((x) => x.id === id) : null
     if (it && paredes.includes(paredDe(it))) {
       setParedActiva(paredDe(it))
@@ -287,6 +299,15 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     return { frente: sel.frente || op.frente, repisas: sel.repisas ?? op.repisas, cajones: sel.cajones ?? op.cajones, cajonesInt: sel.cajonesInt ?? op.cajonesInternos ?? 0, movibles: sel.movibles ?? !!op.repisasMovibles }
   })() : null
   const editar = (cambio: Partial<ItemEscena>) => sel && cambiar((xs) => xs.map((it) => (it.id === sel.id ? { ...it, ...cambio } : it)))
+  // cambiar una pieza del mueble elegido (null: dejarla como sale del mueble)
+  const ajustarPieza = (nombre: string, aj: AjustePieza | null) => {
+    if (!sel) return
+    const piezas = { ...(sel.piezas || {}) }
+    if (aj && (aj.material || aj.quitar)) piezas[nombre] = aj
+    else delete piezas[nombre]
+    editar({ piezas: Object.keys(piezas).length ? piezas : undefined })
+  }
+  const tableroSel = sel && pzSel ? escena.tableros.find((t) => nombreEnMueble(escena, sel, t.nombre) === pzSel) || null : null
   // en tablet vertical y teléfono todo va en una columna: si el 3D quedó fuera de
   // la pantalla, se regresa a él para ver lo que cambió
   const visor = useRef<HTMLDivElement>(null)
@@ -363,11 +384,17 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
         copiar()
       } else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault()
-        quitar()
+        if (pzSel) {
+          ajustarPieza(pzSel, { ...sel.piezas?.[pzSel], quitar: true })
+          setPzSel(null)
+        } else quitar()
       } else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.altKey && !ctrl) {
         e.preventDefault()
         mover(e.key === "ArrowLeft" ? -1 : 1)
-      } else if (e.key === "Escape") setSelId(null)
+      } else if (e.key === "Escape") {
+        if (pzSel) setPzSel(null)
+        else setSelId(null)
+      }
     }
     window.addEventListener("keydown", tecla)
     return () => window.removeEventListener("keydown", tecla)
@@ -789,7 +816,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
             <Mueble3D
               piezas={piezas3D}
               accesorios={m.accesorios}
-              seleccion={null}
+              seleccion={idxPieza}
               resaltar={resaltar}
               rayosX={rayosX}
               cotas={!sel}
@@ -799,6 +826,14 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
               capturar={captura}
               alSeleccionar={(i) => {
                 const p = i === null ? null : m.piezas.find((x) => x.indice === i)
+                const id = p ? itemDeNombre(escena, p.nombre) : null
+                const it = id ? itemPorId.get(id) : null
+                elegir(id)
+                // un clic: la pieza (si es del mueble; las que no son de ninguno, como la cubierta, eligen nada)
+                if (it && p) setPzSel(nombreEnMueble(escena, it, p.nombre))
+              }}
+              alDobleClic={(i) => {
+                const p = m.piezas.find((x) => x.indice === i)
                 elegir(p ? itemDeNombre(escena, p.nombre) : null)
               }}
             />
@@ -847,6 +882,54 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
             title="Arrastra para ensanchar (doble clic: ancho normal)"
           />
           <div className="p-3 lg:h-full lg:overflow-y-auto">
+          {sel && selModelo && pzSel && (
+            <section className="mb-4 space-y-3 rounded-[12px] border border-[#FF6A1A]/60 bg-[#1A1410] p-3" aria-label="Pieza elegida">
+              <div>
+                <p className="text-[11px] uppercase tracking-wide text-[#FF8A3D]">Pieza</p>
+                <h2 className="text-[15px] font-bold text-white">{pzSel}</h2>
+                {tableroSel && (
+                  <p className="text-[11px] text-[#8A97AB]">
+                    {(() => {
+                      const d = [tableroSel.x1 - tableroSel.x0, tableroSel.y1 - tableroSel.y0, tableroSel.z1 - tableroSel.z0].map((v) => Math.round(v))
+                      const g = Math.min(...d)
+                      const [a, b] = d.filter((_, k) => k !== d.indexOf(g)).sort((u, v) => v - u)
+                      return `${a} × ${b} mm · ${g} mm de grueso · ${materialDe(tableroSel.material || material).nombre}`
+                    })()}
+                  </p>
+                )}
+                <p className="text-[11px] text-[#8A97AB]">Doble clic en el 3D (o «Todo el mueble») para elegir el mueble completo.</p>
+              </div>
+              <div>
+                <span className={SUBTITULO}>Color de esta pieza</span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {MATERIALES.filter((x) => x.canto).map((x) => (
+                    <button key={x.id} type="button" onClick={() => ajustarPieza(pzSel, { ...sel.piezas?.[pzSel], material: x.id })} aria-pressed={sel.piezas?.[pzSel]?.material === x.id} title={x.nombre} aria-label={`${x.nombre} para esta pieza`} className={`h-7 w-7 rounded-full border-2 ${sel.piezas?.[pzSel]?.material === x.id ? "border-[#FF6A1A]" : "border-[#2A3546]"}`} style={{ background: x.color }} />
+                  ))}
+                  {sel.piezas?.[pzSel]?.material && (
+                    <button type="button" onClick={() => ajustarPieza(pzSel, { ...sel.piezas?.[pzSel], material: undefined })} className="rounded-[8px] px-2 py-1 text-[11px] text-[#C9D2E0] underline hover:text-white">
+                      Como el mueble
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" onClick={() => setPzSel(null)} className="rounded-[8px] border border-[#2A3546] px-2.5 py-1.5 text-[12px] font-semibold text-[#C9D2E0] hover:border-[#FF6A1A]">
+                  Todo el mueble
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    ajustarPieza(pzSel, { ...sel.piezas?.[pzSel], quitar: true })
+                    setPzSel(null)
+                  }}
+                  className="rounded-[8px] border border-[#2A3546] px-2.5 py-1.5 text-[12px] font-semibold text-[#FF8A80] hover:border-[#FF8A80]"
+                  title="No se corta ni se arma (se puede regresar desde el mueble)"
+                >
+                  Quitar pieza
+                </button>
+              </div>
+            </section>
+          )}
           {sel && selModelo ? (
             <section className="mb-5 space-y-3">
               <div>
@@ -866,6 +949,36 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
                 <Medida etiqueta={paredDe(sel) === "izq" ? "Espacio a su derecha" : "Espacio a su izquierda"} valor={sel.separacion || 0} min={0} max={3000} cambiar={(n) => editar({ separacion: n || undefined })} />
                 <p className="text-[11px] leading-snug text-[#8A97AB]">En la Planta o el Frente arrastra el mueble a lo largo de su pared: se pega solo a sus vecinos y a la esquina.</p>
               </div>
+              {!sinCaja(sel.modelo) && (
+                <div>
+                  <span className={SUBTITULO}>Color de este mueble</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {MATERIALES.filter((x) => x.canto).map((x) => (
+                      <button key={x.id} type="button" onClick={() => editar({ material: x.id })} aria-pressed={sel.material === x.id} title={x.nombre} aria-label={`${x.nombre} para este mueble`} className={`h-7 w-7 rounded-full border-2 ${sel.material === x.id ? "border-[#FF6A1A]" : "border-[#2A3546]"}`} style={{ background: x.color }} />
+                    ))}
+                    {sel.material && (
+                      <button type="button" onClick={() => editar({ material: undefined })} className="rounded-[8px] px-2 py-1 text-[11px] text-[#C9D2E0] underline hover:text-white">
+                        Como el proyecto
+                      </button>
+                    )}
+                  </div>
+                  <p className="mt-1 text-[11px] text-[#8A97AB]">Toca una pieza en el 3D para cambiarle el color o quitarla.</p>
+                  {(() => {
+                    const quitadas = Object.entries(sel.piezas || {}).filter(([, a]) => a.quitar).map(([n]) => n)
+                    return quitadas.length ? (
+                      <div className="mt-2 rounded-[8px] border border-[#2A3546] p-2">
+                        <p className="text-[11px] text-[#C9D2E0]">Piezas quitadas: {quitadas.join(", ")}</p>
+                        <button type="button" onClick={() => {
+                            const quedan = Object.fromEntries(Object.entries(sel.piezas || {}).flatMap(([n, a]) => (a.material ? [[n, { material: a.material }]] : [])))
+                            editar({ piezas: Object.keys(quedan).length ? quedan : undefined })
+                          }} className="mt-1 text-[11px] font-semibold text-[#FF8A3D] underline">
+                          Regresarlas
+                        </button>
+                      </div>
+                    ) : null
+                  })()}
+                </div>
+              )}
               {!sinCaja(sel.modelo) && (
                 <>
                   <div>

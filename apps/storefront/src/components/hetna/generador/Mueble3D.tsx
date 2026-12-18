@@ -234,6 +234,7 @@ export default function Mueble3D({
   ambiente,
   punto,
   alSeleccionar,
+  alDobleClic,
   alEmpujar,
   cajaDe,
   resaltar,
@@ -253,6 +254,7 @@ export default function Mueble3D({
   ambiente?: AmbienteVista // muros y vidrios de la habitación
   punto?: Pt | null
   alSeleccionar?: (indice: number | null, punto: Pt | null) => void
+  alDobleClic?: (indice: number) => void // doble clic en una pieza (p. ej. para elegir todo su mueble)
   alEmpujar?: (indice: number, eje: Eje, lado: 0 | 1, delta: number) => void
   cajaDe?: (indice: number) => CajaVista | null // caja del tablero (para la vista previa al arrastrar)
   resaltar?: number[] // piezas que se pintan como elegidas además de la seleccionada (un mueble entero)
@@ -278,8 +280,8 @@ export default function Mueble3D({
     cotasG: THREE.Group
     sucio: number // cuadros que faltan por dibujar (sólo se dibuja cuando algo cambia)
   } | null>(null)
-  const props = useRef({ seleccion, editable, alSeleccionar, alEmpujar, cajaDe, explotar })
-  props.current = { seleccion, editable, alSeleccionar, alEmpujar, cajaDe, explotar }
+  const props = useRef({ seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar })
+  props.current = { seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar }
   const [etiqueta, setEtiqueta] = useState<{ x: number; y: number; texto: string } | null>(null)
   const [listo, setListo] = useState(0)
 
@@ -452,6 +454,11 @@ export default function Mueble3D({
       }
       inicio = null
     }
+    const doble = (e: MouseEvent) => {
+      const g = golpe(e as PointerEvent)
+      if (g) props.current.alDobleClic?.(g.object.userData.indice as number)
+    }
+    renderer.domElement.addEventListener("dblclick", doble)
     renderer.domElement.addEventListener("pointerdown", abajo)
     renderer.domElement.addEventListener("pointermove", mueve)
     renderer.domElement.addEventListener("pointerup", arriba)
@@ -468,6 +475,7 @@ export default function Mueble3D({
       if (capturar) capturar.current = null
       quitarTema()
       ro.disconnect()
+      renderer.domElement.removeEventListener("dblclick", doble)
       renderer.domElement.removeEventListener("pointerdown", abajo)
       renderer.domElement.removeEventListener("pointermove", mueve)
       renderer.domElement.removeEventListener("pointerup", arriba)

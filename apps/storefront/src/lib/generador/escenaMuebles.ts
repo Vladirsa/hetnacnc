@@ -33,6 +33,15 @@ export type ItemEscena = {
   movibles?: boolean // repisas movibles sobre pines (se acomodan a la altura que se quiera)
   pared?: Pared // en qué pared va (A si no se dice)
   separacion?: number // espacio libre entre él y el anterior de su fila, del lado de donde se acomoda la pared (mm)
+  material?: string // color/material de este mueble (si no, el del diseño)
+  piezas?: Record<string, AjustePieza> // cambios a piezas sueltas, por su nombre dentro del mueble ("Costado izquierdo")
+}
+/** Lo que se le cambia a una pieza de un mueble: su material o quitarla. */
+export type AjustePieza = { material?: string; quitar?: boolean }
+/** Nombre de la pieza dentro de su mueble ("M2 Bajo 2 puertas: Costado izquierdo" → "Costado izquierdo"). */
+export function nombreEnMueble(e: Pick<Escena, "prefijo">, it: Pick<ItemEscena, "id" | "modelo">, nombre: string): string | null {
+  const pre = `${e.prefijo[it.id] || ""}${modeloDe(it.modelo)?.nombre || ""}: `
+  return e.prefijo[it.id] && nombre.startsWith(pre) ? nombre.slice(pre.length) : null
 }
 
 // ventana o puerta en una pared. "desde": en la pared A, desde la esquina izquierda;
@@ -575,8 +584,14 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
       // los altos chicos (abatible, sobre el refri) se alinean arriba con los de 720
       const dz = fila === "pared" ? o.alturaAltos + Math.max(0, ALTO_ALTOS - op.alto) : 0
       const dy = W - sep - op.fondo
-      for (const b of g.tableros)
+      for (const b0 of g.tableros) {
+        // piezas que se cambiaron a mano: material propio o quitada
+        const aj = it.piezas?.[b0.nombre]
+        if (aj?.quitar) continue
+        const mat = aj?.material || b0.material || it.material
+        const b = mat ? { ...b0, material: mat } : b0
         tableros.push({ ...b, nombre: `${pre} ${m.nombre}: ${b.nombre}`, x0: r1(b.x0 + x0), x1: r1(b.x1 + x0), y0: r1(b.y0 + dy), y1: r1(b.y1 + dy), z0: r1(b.z0 + dz), z1: r1(b.z1 + dz) })
+      }
       lugar[it.id] = { pared: p, fila, s0: q.s0, s1: q.s0 + op.ancho, z0: dz, z1: dz + op.alto, ...huellaDe(op.fondo + sep, op.gFrente) }
       // fondo + separación: la cubierta llega hasta la pared y tapa el hueco del zoclo
       if (fila === "piso") bajos.push({ x0, x1: x0 + op.ancho, alto: op.alto, fondo: op.fondo + sep, corrido: llevaCubierta(m) })

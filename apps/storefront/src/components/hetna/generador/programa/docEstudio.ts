@@ -1,7 +1,7 @@
 // Lo que se diseña en el Estudio de Muebles (el "documento"): su forma, el
 // inicial, cómo se revisa lo guardado y los proyectos con nombre del navegador.
 import { DISENOS_FRENTE, MATERIALES, TIRADORES, type DisenoFrente, type Tirador } from "@/lib/generador/componentes"
-import { ANCHO_MIN_RELLENO, CUARTO_INICIO, ESCENA_INICIO, escenaInicio, esRelleno, idNuevo, modeloDe, type Abertura, type Cuarto, type ItemEscena, type MedidaReal, type Pared, type ParedReal } from "@/lib/generador/escenaMuebles"
+import { ANCHO_MIN_RELLENO, CUARTO_INICIO, ESCENA_INICIO, escenaInicio, esRelleno, idNuevo, modeloDe, type Abertura, type Cuarto, type ItemEscena, type MedidaReal, type Pared, type ParedReal, type AjustePieza } from "@/lib/generador/escenaMuebles"
 import type { Frente } from "@/lib/generador/gabinete"
 
 export const FRENTES: { id: Frente; nombre: string }[] = [
@@ -14,6 +14,20 @@ export const FRENTES: { id: Frente; nombre: string }[] = [
 ]
 
 // todo lo que se diseña (lo que se deshace, se guarda en el navegador y abre el paso 2)
+const matValido = (v: unknown) => (typeof v === "string" && MATERIALES.some((x) => x.id === v) ? v : undefined)
+/** Cambios a piezas de un mueble: sólo material conocido o quitar, con nombres cortos (máx. 80 piezas). */
+function leerPiezas(v: unknown): Record<string, AjustePieza> | undefined {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined
+  const r: Record<string, AjustePieza> = {}
+  for (const [n, a] of Object.entries(v as Record<string, unknown>).slice(0, 80)) {
+    if (!n || n.length > 80 || n === "__proto__" || !a || typeof a !== "object") continue
+    const x = a as { material?: unknown; quitar?: unknown }
+    const aj: AjustePieza = { ...(matValido(x.material) ? { material: matValido(x.material) } : {}), ...(x.quitar === true ? { quitar: true } : {}) }
+    if (aj.material || aj.quitar) r[n] = aj
+  }
+  return Object.keys(r).length ? r : undefined
+}
+
 export type Doc = { items: ItemEscena[]; material: string; tirador: Tirador; disenoFrente: DisenoFrente; cubierta: boolean; alturaAltos: number; cuarto: Cuarto }
 export const DOC_INICIO = (): Doc => ({ items: escenaInicio(), material: "melamina-blanca", tirador: "jaladera", disenoFrente: "liso", cubierta: true, alturaAltos: ESCENA_INICIO.alturaAltos, cuarto: CUARTO_INICIO })
 export const GUARDADO = "hetna-programa-doc"
@@ -66,6 +80,8 @@ export function leerDoc(g: unknown): Doc | null {
         fondo: num(it.fondo, 150, 900, md.fondo),
         pared: it.pared && paredes.includes(it.pared) ? it.pared : undefined,
         separacion: it.separacion ? num(it.separacion, 0, 3000, 0) : undefined,
+        material: matValido(it.material),
+        piezas: leerPiezas(it.piezas),
       }
     })
   const c = (d.cuarto || {}) as Partial<Cuarto>

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { muebleCompleto } from "./componentes"
-import { CAMPANA, CAMPANA_EMPOTRADA, CUARTO_INICIO, ESCENA_INICIO, ESTUFA, PARRILLA, RELLENO, anchoUtil, armarEscena, itemNuevo, type Cuarto, type ItemEscena } from "./escenaMuebles"
+import { CAMPANA, CAMPANA_EMPOTRADA, CUARTO_INICIO, ESCENA_INICIO, ESTUFA, PARRILLA, RELLENO, anchoUtil, nombreEnMueble, armarEscena, itemNuevo, type Cuarto, type ItemEscena } from "./escenaMuebles"
 import { TABLEROS_INICIO } from "./tableros"
 import { leerDoc } from "@/components/hetna/generador/programa/docEstudio"
 
@@ -219,5 +219,30 @@ describe("estufas y campanas", () => {
       expect(a.hi[0]).toBeLessThan(1000)
     }
     expect(tiene(e.avisos, /no tiene campana|no tiene estufa/)).toBe(false)
+  })
+})
+
+describe("piezas de cada mueble", () => {
+  test("un mueble con su color y una pieza con otro; una pieza quitada no se corta", () => {
+    const base = it("bajo-2p", 800)
+    const sinCambios = escena([base], {})
+    const b = { ...base, material: "melamina-nogal", piezas: { "Costado izquierdo": { material: "melamina-gris" }, Repisa: { quitar: true } } }
+    const e = escena([b], {})
+    const de = (n: string) => e.tableros.find((t) => nombreEnMueble(e, b, t.nombre) === n)
+    expect(de("Costado izquierdo")?.material).toBe("melamina-gris")
+    expect(de("Costado derecho")?.material).toBe("melamina-nogal")
+    // las que ya traen su material (el fondo de HDF) no cambian
+    expect(de("Fondo")?.material).toBe("hdf")
+    const repisas = (x: typeof e) => x.tableros.filter((t) => /Repisa/.test(t.nombre)).length
+    expect(repisas(e)).toBe(repisas(sinCambios) - 1)
+    // y en las piezas de corte sale el material de cada una
+    const m = muebleCompleto(e.tableros, { ...TABLEROS_INICIO, union: "confirmat", grosor: 16, varios: true, material: "melamina-blanca" })
+    expect(m.piezas.find((p) => /Costado izquierdo$/.test(p.nombre))?.material).toBe("melamina-gris")
+    expect(m.piezas.find((p) => /Costado derecho$/.test(p.nombre))?.material).toBe("melamina-nogal")
+  })
+  test("lo guardado conserva el color y las piezas, y descarta lo que no sirve", () => {
+    const d = leerDoc({ items: [{ id: "a1", modelo: "bajo-2p", ancho: 800, alto: 720, fondo: 560, material: "melamina-roble", piezas: { "Costado izquierdo": { material: "nada" , quitar: true }, "__proto__": { quitar: true }, "Techo": { material: "melamina-gris" } } }], cuarto: {} })!
+    expect(d.items[0].material).toBe("melamina-roble")
+    expect(d.items[0].piezas).toEqual({ "Costado izquierdo": { quitar: true }, Techo: { material: "melamina-gris" } })
   })
 })

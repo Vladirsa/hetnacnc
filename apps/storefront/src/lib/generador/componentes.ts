@@ -185,7 +185,7 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
   }
 
   // piezas de estructura: con su material y el índice en la lista completa
-  const piezas: PiezaMueble[] = m.piezas.map((p) => ({ ...p, origen: idxE[p.origen] ?? p.origen, rol: "estructura" as Rol, material: matE, barrenos: [...p.barrenos], ranuras: [] }))
+  const piezas: PiezaMueble[] = m.piezas.map((p) => ({ ...p, origen: idxE[p.origen] ?? p.origen, rol: "estructura" as Rol, material: materialDe(todos[idxE[p.origen] ?? p.origen]?.material || matE).id, barrenos: [...p.barrenos], ranuras: [] }))
   // muesca para el zoclo de la pared: esquina de atrás (u mayor = Y) y abajo (v menor = Z) del costado
   let sinMuesca = 0, barrenosQuitados = 0
   for (const p of piezas) {
