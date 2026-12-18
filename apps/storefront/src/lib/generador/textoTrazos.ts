@@ -4,9 +4,9 @@ import { type P, type Trazo, cajaDibujo, curvasATrazos, mover } from "@/lib/gene
 import { type Fuente, textoACurvas } from "@/lib/generador/letreros"
 import { unirContornos } from "@/lib/generador/unirContornos"
 
-export function textoATrazos(fuente: Fuente, texto: string, alto: number, capa = "grabado", espaciado = 0): Trazo[] {
+export function textoATrazos(fuente: Fuente, texto: string, alto: number, capa = "grabado", espaciado = 0, opciones: { interlineado?: number; alineacion?: "izquierda" | "centro" | "derecha" } = {}): Trazo[] {
   if (!texto.trim() || !(alto > 0)) return []
-  const { curvas } = textoACurvas(fuente, { texto: texto.trim(), alto, espaciado, interlineado: 1.25, alineacion: "centro" })
+  const { curvas } = textoACurvas(fuente, { texto: texto.trim(), alto, espaciado, interlineado: opciones.interlineado ?? 1.25, alineacion: opciones.alineacion ?? "centro" })
   // unidas: en letra cursiva las letras se enciman y, sin unir, se "borran" pedazos
   const unidos = unirContornos(curvasATrazos(curvas, capa).map((tr) => tr.pts.map(([x, y]) => [x, -y] as P)))
   const t: Trazo[] = unidos.map((pts) => ({ pts, cerrado: true, capa }))

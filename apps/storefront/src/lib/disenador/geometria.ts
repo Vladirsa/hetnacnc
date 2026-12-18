@@ -15,8 +15,13 @@ import { type RelieveDoc, relieveValido } from "@/lib/relieve/documento"
 
 export type P = [number, number]
 export type Nodo = { p: P; a?: P; b?: P }
-export type Forma = { id: string; nodos: Nodo[]; cerrada: boolean; capa: string; grupo?: string }
-export type Capa = { id: string; nombre: string; color: string; visible: boolean; maquinar: boolean }
+/** Datos de un texto para poder volver a editarlo (todas las formas del grupo de letras los llevan). */
+export type TextoMeta = { contenido: string; alto: number; fuente: string; espaciado: number; interlineado: number; alineacion: "izquierda" | "centro" | "derecha" }
+export type Forma = { id: string; nodos: Nodo[]; cerrada: boolean; capa: string; grupo?: string; texto?: TextoMeta }
+/** operacion: qué hace el CAM con esta capa (si falta, la operación es el id de la capa: corte, cajeado...). bloqueada: no se puede elegir ni editar. */
+export type Operacion = "corte" | "cajeado" | "grabado" | "barrenos" | "guia"
+export type Capa = { id: string; nombre: string; color: string; visible: boolean; maquinar: boolean; bloqueada?: boolean; operacion?: Operacion }
+export const operacionDe = (c: Capa): string => c.operacion ?? c.id
 export type Hoja = { ancho: number; alto: number; espesor: number }
 export type Documento = { version: 1; nombre: string; formas: Forma[]; capas: Capa[]; hoja: Hoja; unidades: "mm" | "in"; relieve?: RelieveDoc }
 export type Caja = { x0: number; y0: number; x1: number; y1: number }
@@ -667,9 +672,11 @@ export function desdeTrazos(trazos: Trazo[], capaPorOmision = "corte", capasCono
 /** Lo que se maquina, como dibujo para el CAM 2D o el DXF (capas visibles y que se maquinan). */
 export function aDibujo(doc: Pick<Documento, "formas" | "capas">): Dibujo {
   const maquinar = new Set(doc.capas.filter((c) => c.maquinar && c.visible).map((c) => c.id))
+  // el CAM reconoce la operación por el nombre de la capa: las capas propias se mandan con su operación
+  const operacion = new Map(doc.capas.map((c) => [c.id, operacionDe(c)]))
   const trazos: Trazo[] = doc.formas
     .filter((f) => maquinar.has(f.capa) && f.nodos.length >= 2)
-    .map((f) => ({ pts: aplanar(f), cerrado: f.cerrada, capa: f.capa }))
+    .map((f) => ({ pts: aplanar(f), cerrado: f.cerrada, capa: operacion.get(f.capa) || f.capa }))
   return { trazos, avisos: [], unidades: "mm" }
 }
 
