@@ -90,4 +90,8 @@ export const EN_R21_B: Record<string, string> = {
   "Diseñador de cocinas, closets y muebles 3D gratis": "Free 3D kitchen, closet and furniture designer",
   "Arma tu cocina, closet, baño u oficina completa en 3D con muebles listos, o diseña un ropero, cómoda o librero suelto, o sube la foto de un mueble. Ve el precio aproximado, descarga el PDF y la lista de corte, y mándalo a maquilar con talleres CNC.":
     "Build your whole kitchen, closet, bathroom or office in 3D with ready-made cabinets, or design a single wardrobe, dresser or bookcase, or upload a photo of a piece. See the approximate price, download the PDF and cut list, and send it to CNC shops to make.",
+  "Adornos navideños para imprimir en 3D": "Christmas ornaments to 3D print",
+  "Esferas, árboles, estrella para la punta y casitas para vela LED. Elige uno, ajusta las medidas y descarga el STL, sin soportes.": "Baubles, trees, a tree-top star and houses for LED candles. Pick one, adjust the sizes and download the STL, no supports needed.",
+  "Figura (peón)": "Figure (pawn)",
+  "Jarrón de 36 cm": "36 cm vase",
 }
