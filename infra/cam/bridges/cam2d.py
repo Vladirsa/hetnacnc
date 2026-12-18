@@ -299,6 +299,8 @@ POSTS = {
     # ShopBot (OpenSBP, .sbp): el programa se traduce al escribirlo (ver _a_sbp)
     "shopbot": {"inicio": ["G21 G90"], "fin": "M30", "pausa": "M0", "comentarios": True, "envolver": False, "programa": None, "crlf": True, "formato": "sbp"},
     "shopbot_pulg": {"inicio": ["G20 G90"], "fin": "M30", "pausa": "M0", "comentarios": True, "envolver": False, "programa": None, "crlf": True, "formato": "sbp", "unidades": "pulg"},
+    # HPGL (plotters y cortadores de vinil): el programa se traduce al escribirlo (ver _a_hpgl)
+    "hpgl": {"inicio": ["G21 G90"], "fin": "M30", "pausa": None, "comentarios": False, "envolver": False, "programa": None, "crlf": True, "formato": "hpgl"},
     # Las mismas en pulgadas (G20): el programa se convierte al escribirlo
     "mach3_pulg": {"inicio": ["G20 G90 G17 G94"], "fin": "M30", "pausa": "M0", "comentarios": True, "envolver": False, "programa": None, "crlf": False, "unidades": "pulg"},
     "fanuc_pulg": {"inicio": ["G20 G90 G17 G40 G49 G80 G94"], "fin": "M30", "pausa": "M00", "comentarios": True, "envolver": True, "programa": "O0001", "crlf": False, "unidades": "pulg"},
@@ -407,6 +409,90 @@ def _a_sbp(lineas: list[str], pulgadas: bool) -> list[str]:
     return sal
 
 
+UNIDADES_HPGL_POR_MM = 40  # HPGL mide en pasos de 0.025 mm
+
+
+def _a_hpgl(lineas: list[str]) -> list[str]:
+    """Traduce el programa a HPGL (plotters y cortadores de vinil). La "pluma"
+    baja cuando la herramienta corta: en un programa con Z, cuando Z es
+    negativa; en uno sin Z (láser), mientras el láser está encendido. Los
+    rápidos (G0) siempre van con la pluma arriba. El avance F pasa a VS
+    (cm/s); la potencia y las rpm no existen en HPGL y se omiten."""
+    usa_z = any(re.search(r"(?<![A-Za-z])Z-?\d", l) for l in lineas if not l.startswith("("))
+    sal = ["IN", "SP1"]
+    x = y = None
+    z = None
+    encendido = False
+    abajo = False
+    tramo: list[str] = []
+    vs_puesta = None
+
+    vistos: set[str] = set()
+
+    def cerrar():
+        nonlocal tramo
+        if tramo:
+            texto = "PD" + ",".join(tramo)
+            if texto not in vistos:  # una segunda pasada por el mismo contorno no se vuelve a dibujar
+                vistos.add(texto)
+                sal.append(texto)
+            tramo = []
+
+    def pasos(v: float) -> int:
+        return int(round(v * UNIDADES_HPGL_POR_MM))
+
+    for l in lineas:
+        t = l.strip()
+        if not t or t.startswith(("(", ";")):
+            continue
+        pal = {m.group(1): float(m.group(2)) for m in _PALABRAS_G.finditer(t) if m.group(1) in "XYZFS"}
+        codigos = [f"{m.group(1)}{int(float(m.group(2)))}" for m in _PALABRAS_G.finditer(t) if m.group(1) in "GM"]
+        if "M3" in codigos or "M4" in codigos:
+            encendido = True
+        elif "M5" in codigos:
+            encendido = False
+        mov = next((c for c in codigos if c in ("G0", "G1")), None)
+        if not mov:
+            continue
+        if "Z" in pal:
+            z = pal["Z"]
+        nx, ny = pal.get("X", x), pal.get("Y", y)
+        if "X" not in pal and "Y" not in pal:
+            # solo cambió la altura: puede bajar o subir la pluma en el mismo punto
+            if mov == "G1" and usa_z and z is not None and z < 0 and not abajo and x is not None:
+                cerrar()
+                sal.append(f"PU{pasos(x)},{pasos(y)}")
+                abajo = True
+            elif abajo and usa_z and (z is None or z >= 0):
+                cerrar()
+                abajo = False
+            elif abajo and usa_z and mov == "G1":
+                cerrar()  # bajó otra pasada: el siguiente tramo se compara con los ya dibujados
+            continue
+        corta = mov == "G1" and ((z is not None and z < 0) if usa_z else encendido)
+        if mov == "G1" and "F" in pal:
+            vs = round(pal["F"] / 600, 1)
+            if vs > 0 and vs != vs_puesta:
+                cerrar()
+                sal.append(f"VS{vs:g}")
+                vs_puesta = vs
+        if corta:
+            if not abajo:
+                cerrar()
+                if x is not None:
+                    sal.append(f"PU{pasos(x)},{pasos(y)}")
+                abajo = True
+            tramo.append(f"{pasos(nx)},{pasos(ny)}")
+        else:
+            cerrar()
+            abajo = False
+            sal.append(f"PU{pasos(nx)},{pasos(ny)}")
+        x, y = nx, ny
+    cerrar()
+    sal += ["PU", "SP0"]
+    return [l for i, l in enumerate(sal) if i == 0 or l != sal[i - 1]]
+
+
 POSTS_PLASMA = ("mach3", "linuxcnc", "grbl", "mach3_pulg", "plasma_codigos_m")
 
 
@@ -489,6 +575,9 @@ def texto_para_maquina(lineas: list[str], post: str) -> str:
     if perfil.get("ceros_g"):
         # G0 → G00, G1 → G01...: así los escribe la configuración de StarCAM
         salida = [l if l.startswith(("(", ";")) else re.sub(r"^G(\d)(?!\d)", r"G0\1", l) for l in salida]
+    if perfil.get("formato") == "hpgl":
+        salida = _a_hpgl(salida)
+        salida = [l + ";" for l in salida]
     if perfil.get("formato") == "sbp":
         pul = perfil.get("unidades") == "pulg"
         salida = ["'HETNA CAM Studio 2D - OpenSBP: las medidas salen en " + ("PULGADAS" if pul else "MILIMETROS") + "; el control de ShopBot debe estar en " + ("pulgadas" if pul else "mm")] + _a_sbp(salida, pul)
@@ -1414,7 +1503,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
             post = "mach3"
         if tipo_maquina == "plasma" and post not in POSTS_PLASMA:
             post = "mach3"
-        if tipo_maquina == "laser" and post not in ("laser_grbl", "grbl"):
+        if tipo_maquina == "laser" and post not in ("laser_grbl", "grbl", "hpgl"):
             post = "laser_grbl"
         if tipo_maquina == "router" and POSTS[post].get("sin_z"):
             post = "mach3"
@@ -1457,6 +1546,8 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
             return error("entrada_invalida", "El largo de la rampa de entrada no es válido.", "Captúralo en mm, entre 0 y 200 (0 = bajar en vertical).")
         if post == "plasma_codigos_m":
             avisos.append("Este formato sigue la configuración de StarCAM: soplete M07 (enciende) y M08 (apaga), sin eje Z, inicio G92 X0 Y0 y fin M02. Haz la primera prueba sin lámina.")
+        if POSTS[post].get("formato") == "hpgl":
+            avisos.append("Este es un archivo HPGL (.plt) para plotters y cortadores de vinil: sale en pasos de 0.025 mm, sin potencia ni rpm. Si la pieza lleva varias pasadas, el vinil se recorta varias veces: usa una sola pasada. Pruébalo primero con un lápiz o sin material.")
         if POSTS[post].get("formato") == "sbp":
             avisos.append("Este es un archivo ShopBot (.sbp): el control de ShopBot debe estar en " + ("pulgadas" if POSTS[post].get("unidades") == "pulg" else "milímetros") + " (Configuración de unidades) y el encendido del husillo usa TR + C6/C7: confírmalo con tu equipo y corre primero un corte en el aire.")
         if POSTS[post].get("unidades") == "pulg":

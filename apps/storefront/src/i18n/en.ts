@@ -107,6 +107,7 @@ export const EN: Record<string, string> = {
   "Abriendo…": "Opening…",
   "Abriendo herramienta…": "Opening tool…",
   "Mi proyecto": "My project",
+  "HPGL (plotter / cortador de vinil, .plt)": "HPGL (plotter / vinyl cutter, .plt)",
   "ShopBot (.sbp, pulgadas)": "ShopBot (.sbp, inches)",
   "ShopBot (.sbp, mm)": "ShopBot (.sbp, mm)",
   "Plasma StarCAM / Starfire (M07 · M08)": "Plasma StarCAM / Starfire (M07 · M08)",
