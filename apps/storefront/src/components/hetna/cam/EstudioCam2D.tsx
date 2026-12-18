@@ -26,6 +26,8 @@ import type { DatosCam, FresaCam, MaquinaCam } from "@/lib/data/cam-maquinas"
 import { CandadoCam, type NegadoCam, textoCupo, textoCupoPlasma, useCupoCam } from "@/components/hetna/cam/CandadoCam"
 import { FichaFresa } from "@/components/hetna/cam/FichaFresa"
 import { FichaMaquina } from "@/components/hetna/cam/FichaMaquina"
+import { FichaMaterial } from "@/components/hetna/cam/FichaMaterial"
+import { PREFIJO_PROPIO, esMaterialPropio, idPropio, paraElMotor, resumenMaterial } from "@/lib/cam/materiales-cam"
 import { catalogoPorGrupo, yaEsta } from "@/lib/cam/catalogo-fresas"
 import { resumenMaquina } from "@/lib/cam/maquinas-ejes"
 import { ProbadoCam } from "@/components/hetna/cam/ProbadoCam"
@@ -53,8 +55,8 @@ const MATERIALES_PLASMA = [
   { id: "inoxidable", nombre: "Acero inoxidable" },
   { id: "aluminio_placa", nombre: "Aluminio" },
 ] as const
-type Material = (typeof MATERIALES)[number]["id"] | (typeof MATERIALES_PLASMA)[number]["id"]
-const ES_MATERIAL = (v: string) => MATERIALES.some((m) => m.id === v) || MATERIALES_PLASMA.some((m) => m.id === v)
+type Material = (typeof MATERIALES)[number]["id"] | (typeof MATERIALES_PLASMA)[number]["id"] | `propio:${string}`
+const ES_MATERIAL = (v: string) => MATERIALES.some((m) => m.id === v) || MATERIALES_PLASMA.some((m) => m.id === v) || esMaterialPropio(v)
 
 const MAQUINAS_BASE: MaquinaCam[] = [
   { id: "base-mach3", nombre: "Router · Mach3", tipo: "router", post: "mach3", tarifa: 300, smax: 1000 },
@@ -326,7 +328,7 @@ export function EstudioCam2D() {
   // Material y espesor del proyecto compartido del CAM (los mismos en Diseñar y Relieve)
   useCampoProyecto("espesor", numero(espesor) > 0 ? numero(espesor) : undefined, (v) => setEspesor(String(v)))
   useCampoProyecto("material", material, (v) => ES_MATERIAL(v) && setMaterial(v as Material))
-  const [mias, setMias] = useState<DatosCam>({ maquinas: [], fresas: [] })
+  const [mias, setMias] = useState<DatosCam>({ maquinas: [], fresas: [], materiales: [] })
   const [sesion, setSesion] = useState(false)
   const [sesionLista, setSesionLista] = useState(false)
   const [maquinaId, setMaquinaId] = useState("base-mach3")
@@ -392,7 +394,15 @@ export function EstudioCam2D() {
   }, [maquina.id])
   const laser = maquina.tipo === "laser"
   const plasma = maquina.tipo === "plasma"
-  const materiales = plasma ? MATERIALES_PLASMA : MATERIALES
+  // materiales de fábrica (o de lámina, con plasma) y, en router, los de tu biblioteca
+  const materiales: { id: Material; nombre: string }[] = plasma
+    ? [...MATERIALES_PLASMA]
+    : [...MATERIALES, ...(maquina.tipo === "router" ? mias.materiales.map((m) => ({ id: `${PREFIJO_PROPIO}${m.id}` as Material, nombre: m.nombre })) : [])]
+  const nombreDeMaterial = (id: string) => [...materiales, ...MATERIALES, ...MATERIALES_PLASMA].find((m) => m.id === id)?.nombre || mias.materiales.find((m) => `${PREFIJO_PROPIO}${m.id}` === id)?.nombre || id
+  // si se borró de la biblioteca el material elegido, se vuelve a MDF
+  useEffect(() => {
+    if (sesionLista && esMaterialPropio(material) && !mias.materiales.some((m) => m.id === idPropio(material))) setMaterial("mdf")
+  }, [sesionLista, mias.materiales, material])
   const esSVG = !!archivo?.name.toLowerCase().endsWith(".svg")
 
   // Máquinas y fresas guardadas: de la cuenta o, sin sesión, del navegador
@@ -569,7 +579,14 @@ export function EstudioCam2D() {
     await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)))
     // con varias copias siempre se manda el dibujo ya acomodado, no el archivo original
     const cuerpo = esSVG || origen || variasCopias ? new Blob([dibujoDXF(dibujo)], { type: "application/dxf" }) : archivo
+    // material de tu biblioteca: su tabla de corte viaja con la petición
+    const propio = esMaterialPropio(material) ? mias.materiales.find((m) => m.id === idPropio(material)) : undefined
+    if (esMaterialPropio(material) && !propio) {
+      setTrabajando(false)
+      return setError({ mensaje: "No encuentro ese material en tu biblioteca.", remedio: "Elige otro material o vuelve a darlo de alta." })
+    }
     const config = {
+      ...(propio ? { material_propio: paraElMotor(propio) } : {}),
       maquina: {
         tipo: maquina.tipo, post: maquina.post, smax: maquina.smax, atc: maquina.tipo === "router" && atc, seguridad: plasma ? 20 : 5,
         // ficha de la máquina: el motor avisa si la pieza no cabe o si pide más de lo que da
@@ -623,7 +640,7 @@ export function EstudioCam2D() {
     }
     const form = new FormData()
     form.append("dxf", cuerpo, "pieza.dxf")
-    form.append("material", material)
+    form.append("material", propio ? "propio" : material)
     form.append("espesor", espesor)
     form.append("config", JSON.stringify(config))
     if (window.location.pathname.startsWith("/us")) form.append("idioma", "en")
@@ -857,7 +874,7 @@ export function EstudioCam2D() {
   const hojaDeTrabajo = () => {
     if (!plan || !dibujo) return
     const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!)
-    const nombreMat = [...MATERIALES, ...MATERIALES_PLASMA].find((m) => m.id === material)?.nombre || material
+    const nombreMat = nombreDeMaterial(material)
     const filas = plan.operaciones.map((po, i) => {
       const o = ops[i]
       const herr = o ? (o.fresa || (o.tipo === "grabado_v" ? `V ${o.angulo}° · Ø${o.diametro}` : laser ? tr("Láser") : plasma ? tr("Plasma") : `${tr("Fresa")} Ø${o.diametro} mm`)) : ""
@@ -891,7 +908,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
   // cotizar con la tarifa del taller: el dibujo y el tiempo de máquina ya calculados
   const cotizar = () => {
     if (!plan || !pieza) return
-    const nombreMat = [...MATERIALES, ...MATERIALES_PLASMA].find((m) => m.id === material)?.nombre || material
+    const nombreMat = nombreDeMaterial(material)
     const nota = [`${archivo?.name || "Pieza"}: ${nombreMat} de ${espesor} mm, ${plan.medidas[0]} × ${plan.medidas[1]} mm.`, `Tiempo de máquina estimado: ${reloj(plan.tiempo_estimado_min)} min (${plan.operaciones.map((o) => NOMBRE_OP[o.tipo] || o.nombre).join(", ")}).`, costo ? `Costo de máquina: $${Math.round(costo)} MXN.` : ""].filter(Boolean).join(" ")
     const ok = mandarPaqueteACotizador(
       {
@@ -1622,6 +1639,8 @@ function EditorMias({ datos, guardar, sesion, aviso }: { datos: DatosCam; guarda
   const [fichaMaq, setFichaMaq] = useState<string | null>(null)
   // null = cerrada, "" = alta nueva, id = edición de esa fresa
   const [ficha, setFicha] = useState<string | null>(null)
+  // null = cerrada, "" = alta nueva, id = edición de ese material
+  const [fichaMat, setFichaMat] = useState<string | null>(null)
   return (
     <div className="flex flex-col gap-3 rounded-[10px] border border-[#2B3648] bg-[#151C27] p-3">
       <span className="text-[12px] text-[#8A97AB]"><T>{sesion ? "Se guardan en tu cuenta." : "Sin sesión se guardan en este navegador. Inicia sesión para tenerlas en tu cuenta."}</T></span>
@@ -1726,6 +1745,28 @@ function EditorMias({ datos, guardar, sesion, aviso }: { datos: DatosCam; guarda
             const fresas = f.id ? datos.fresas.map((x) => (x.id === f.id ? f : x)) : [...datos.fresas, { ...f, id: nuevoId() }]
             guardar({ ...datos, fresas })
             setFicha(null)
+          }}
+        />
+      )}
+      <b className="text-[12.5px]"><T>Materiales</T></b>
+      {datos.materiales.length > 0 && (
+        <ul className="m-0 flex flex-col gap-1 p-0">
+          {datos.materiales.map((x) => (
+            <Fila key={x.id} texto={resumenMaterial(x)} editar={() => setFichaMat(x.id)} quitar={() => guardar({ ...datos, materiales: datos.materiales.filter((y) => y.id !== x.id) })} />
+          ))}
+        </ul>
+      )}
+      {fichaMat === null ? (
+        <Boton onClick={() => setFichaMat("")}><T>Dar de alta un material</T></Boton>
+      ) : (
+        <FichaMaterial
+          key={fichaMat || "nueva"}
+          inicial={datos.materiales.find((x) => x.id === fichaMat)}
+          cancelar={() => setFichaMat(null)}
+          guardar={(f) => {
+            const materiales = f.id ? datos.materiales.map((x) => (x.id === f.id ? f : x)) : [...datos.materiales, { ...f, id: nuevoId() }]
+            guardar({ ...datos, materiales })
+            setFichaMat(null)
           }}
         />
       )}

@@ -90,12 +90,16 @@ def cargar_materiales() -> dict:
         return json.load(f)
 
 
-def parametros_de_corte(material: str, diametro: float) -> dict | None:
+def parametros_de_corte(material: str, diametro: float, propio: dict | None = None) -> dict | None:
     """Busca la receta para ese material y diámetro. Si el diámetro exacto no
     está en la tabla, usa el más cercano hacia abajo: pasarse de avance con una
-    fresa más chica de la prevista rompe la fresa, quedarse corto sólo tarda."""
-    datos = cargar_materiales()
-    m = next((x for x in datos["materiales"] if x["clave"] == material), None)
+    fresa más chica de la prevista rompe la fresa, quedarse corto sólo tarda.
+    `propio` es un material de la biblioteca del cliente (ya validado)."""
+    if propio is not None:
+        m = propio
+    else:
+        datos = cargar_materiales()
+        m = next((x for x in datos["materiales"] if x["clave"] == material), None)
     if not m:
         return None
 

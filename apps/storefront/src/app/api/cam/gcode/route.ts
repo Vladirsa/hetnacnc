@@ -37,7 +37,9 @@ const MAX_CONFIG = 20_000
 const MAX_BYTES = 4 * 1024 * 1024
 const TIMEOUT_MS = 30_000
 
-const MATERIALES = ["mdf", "acrilico", "pino", "encino", "aluminio"]
+// "propio" = material de la biblioteca del cliente (su tabla viaja en la config).
+// Los de lámina son del plasma: el motor no les busca receta, sólo los anota.
+const MATERIALES = ["mdf", "acrilico", "pino", "encino", "aluminio", "propio", "acero", "inoxidable", "aluminio_placa"]
 
 type Respuesta = { ok: true; plan: Record<string, unknown>; gcode: string } | { ok: false; [k: string]: unknown }
 

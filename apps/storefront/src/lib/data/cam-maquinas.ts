@@ -3,6 +3,7 @@
 // CAM Studio, fase C: las máquinas y fresas del cliente, guardadas en su
 // cuenta (metadata del cliente, llave "cam_estudio") para no capturarlas cada
 // vez. Sin sesión, la pantalla las guarda en el navegador.
+import { limpiarMateriales } from "@/lib/cam/materiales-cam"
 import { revalidateTag } from "next/cache"
 
 import { sdk } from "../client"
@@ -71,7 +72,25 @@ export type FresaCam = {
 
 export type Refrigerante = "ninguno" | "m7" | "m8"
 
-export type DatosCam = { maquinas: MaquinaCam[]; fresas: FresaCam[] }
+/** Una fila de la tabla de corte de un material: lo que se usa con una fresa de ese diámetro. */
+export type RecetaCorte = {
+  diametro: number // mm de la fresa
+  avance: number // mm/min en el plano
+  penetracion: number // mm/min al bajar en Z
+  pasada: number // mm por vuelta
+  rpm: number
+}
+
+/** Material de la biblioteca del cliente, con su tabla de corte por diámetro de fresa. */
+export type MaterialCam = {
+  id: string
+  nombre: string
+  densidad: number // g/cm³ (0 = sin dato)
+  notas: string
+  tabla: RecetaCorte[]
+}
+
+export type DatosCam = { maquinas: MaquinaCam[]; fresas: FresaCam[]; materiales: MaterialCam[] }
 
 const LLAVE = "cam_estudio"
 const POSTS = ["mach3", "grbl", "linuxcnc", "laser_grbl", "ncstudio", "richauto", "syntec", "fanuc", "haas", "centroid", "siemens", "mach3_pulg", "fanuc_pulg", "haas_pulg", "centroid_pulg", "plasma_codigos_m"]
@@ -152,7 +171,8 @@ function limpiar(d: unknown): DatosCam {
     avance: num(f?.avance, 0, 30000, 0),
     penetracion: num(f?.penetracion, 0, 10000, 0),
   }))
-  return { maquinas, fresas }
+  const materiales = limpiarMateriales(o.materiales)
+  return { maquinas, fresas, materiales }
 }
 
 async function leerMetadata(): Promise<Record<string, unknown> | null> {
@@ -168,7 +188,7 @@ async function leerMetadata(): Promise<Record<string, unknown> | null> {
 /** Máquinas y fresas guardadas; sesion=false si no hay cuenta abierta. */
 export async function leerMaquinasCam(): Promise<{ sesion: boolean; datos: DatosCam }> {
   const metadata = await leerMetadata()
-  if (!metadata) return { sesion: false, datos: { maquinas: [], fresas: [] } }
+  if (!metadata) return { sesion: false, datos: { maquinas: [], fresas: [], materiales: [] } }
   return { sesion: true, datos: limpiar(metadata[LLAVE]) }
 }
 
