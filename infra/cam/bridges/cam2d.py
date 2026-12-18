@@ -422,6 +422,9 @@ class Gcode:
         self.x = 0.0
         self.y = 0.0
         self.z = seguridad
+        # "optimo": figuras en orden de cercanía (menos recorrido en vacío);
+        # "archivo": en el orden en que vienen en el dibujo
+        self.orden = "optimo"
         # Al arrancar no se sabe dónde está la máquina: el primer traslado se
         # escribe siempre, aunque la figura empiece justo en X0 Y0.
         self.ubicado = False
@@ -623,6 +626,41 @@ def _profundidades(total: float, pasada: float) -> list[float]:
 # --- Operaciones -----------------------------------------------------------
 
 
+def _por_cercania(g, items, punto):
+    """Reordena `items` visitando siempre el más cercano a donde está la
+    herramienta (vecino más cercano). `punto(item)` da donde empieza cada
+    uno. Con orden "archivo" no cambia nada. Es estable: a igual distancia
+    se respeta el orden original."""
+    if getattr(g, "orden", "optimo") != "optimo" or len(items) < 3:
+        return list(items)
+    pendientes = list(items)
+    x, y = g.x, g.y
+    salida = []
+    while pendientes:
+        mejor = min(range(len(pendientes)), key=lambda i: math.hypot(punto(pendientes[i])[0] - x, punto(pendientes[i])[1] - y))
+        it = pendientes.pop(mejor)
+        salida.append(it)
+        x, y = punto(it)
+    return salida
+
+
+def _profundidad_de_anidado(trazos):
+    """Cuántas figuras cerradas contiene cada trazo cerrado por fuera (0 = exterior)."""
+    polys = {}
+    for i, t in enumerate(trazos):
+        if t.cerrado and len(t.pts) >= 3:
+            q = Polygon(t.pts)
+            if not q.is_valid:
+                q = q.buffer(0)
+            if not q.is_empty:
+                polys[i] = q
+    prof = {}
+    for i, q in polys.items():
+        pt = Point(trazos[i].pts[0])
+        prof[i] = sum(1 for j, o in polys.items() if j != i and o.area > q.area and o.bounds[0] <= pt.x <= o.bounds[2] and o.bounds[1] <= pt.y <= o.bounds[3] and o.contains(pt))
+    return prof
+
+
 def op_contorno(g, polys, modo, r, prof, receta, pestanas, altura_pestana, avisos, nombre, sobre=0.0, alivio="ninguno", largo_pestana=6.0):
     figuras = 0
     if modo == "corte":
@@ -630,8 +668,12 @@ def op_contorno(g, polys, modo, r, prof, receta, pestanas, altura_pestana, aviso
         exteriores, interiores = [], []
         for i, p in enumerate(polys):
             (interiores if any(j != i and o.contains(p) for j, o in enumerate(polys)) else exteriores).append(p)
+        inicio = lambda q: q.exterior.coords[0]  # noqa: E731
+        interiores = _por_cercania(g, interiores, inicio)
+        exteriores = _por_cercania(g, exteriores, inicio)
         trabajos = [(p, -r, False) for p in interiores] + [(p, r, True) for p in exteriores]
     else:
+        polys = _por_cercania(g, polys, lambda q: q.exterior.coords[0])
         trabajos = [(p, r if modo == "fuera" else -r, modo == "fuera") for p in polys]
     # alivios en las esquinas que la fresa no alcanza (afuera si el desfase es positivo)
     if alivio in ("hueso", "t"):
@@ -685,7 +727,7 @@ def op_contorno(g, polys, modo, r, prof, receta, pestanas, altura_pestana, aviso
 
 def op_linea(g, trazos, prof, receta):
     n = 0
-    for t in trazos:
+    for t in _por_cercania(g, [t for t in trazos if t.pts], lambda t: t.pts[0]):
         pts = list(t.pts) + ([t.pts[0]] if t.cerrado else [])
         if len(pts) < 2:
             continue
@@ -1006,6 +1048,18 @@ def _rosca_exterior(g, polys, diam, prof, receta, paso, izquierda, avisos):
 def op_laser(g, trazos, polys, modo, potencia, velocidad, pasadas, separacion, avisos):
     n = 0
     if modo in ("corte", "linea"):
+        trazos = [t for t in trazos if t.pts]
+        if getattr(g, "orden", "optimo") == "optimo" and modo == "corte":
+            # lo de adentro primero (agujeros antes que el contorno), y dentro de cada nivel el más cercano
+            prof_n = _profundidad_de_anidado(trazos)
+            niveles = sorted({prof_n.get(i, 0) for i in range(len(trazos))}, reverse=True)
+            ordenados = []
+            for nivel in niveles:
+                grupo = [t for i, t in enumerate(trazos) if prof_n.get(i, 0) == nivel]
+                ordenados += _por_cercania(g, grupo, lambda t: t.pts[0])
+            trazos = ordenados
+        else:
+            trazos = _por_cercania(g, trazos, lambda t: t.pts[0])
         for t in trazos:
             pts = list(t.pts) + ([t.pts[0]] if t.cerrado else [])
             if len(pts) < 2 or (modo == "corte" and not t.cerrado):
@@ -1299,6 +1353,10 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                 avisos.append("Conviene dejar el corte de la pieza al final: si la pieza se suelta antes, las demás operaciones se mueven.")
                 break
         g = Gcode(post, seguridad, tipo_maquina == "laser", smax)
+        orden_cfg = str(config.get("orden_corte") or "optimo")
+        if orden_cfg not in ("optimo", "archivo"):
+            return error("entrada_invalida", "El orden de corte no es válido.", "Elige «más corto» o «como viene en el archivo».")
+        g.orden = orden_cfg
         rampa_cfg = config.get("rampa_entrada", 0)
         try:
             rampa_cfg = float(rampa_cfg or 0)
