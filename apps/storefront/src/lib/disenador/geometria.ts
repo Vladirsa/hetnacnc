@@ -24,7 +24,9 @@ export type Capa = { id: string; nombre: string; color: string; visible: boolean
 export const operacionDe = (c: Capa): string => c.operacion ?? c.id
 export type Hoja = { ancho: number; alto: number; espesor: number }
 /** Cota: medida visible entre dos puntos. d = separación de la línea de cota (mm; positivo a la izquierda de a→b). No se maquina. */
-export type Cota = { id: string; a: P; b: P; d: number; ra?: Ancla; rb?: Ancla }
+/** Cotas especiales: radio (a = centro, b = punto del borde), diámetro (igual) y ángulo (v = vértice, a y b = un punto de cada lado, d = radio del arco). */
+export type TipoCota = "radio" | "diametro" | "angulo"
+export type Cota = { id: string; a: P; b: P; d: number; ra?: Ancla; rb?: Ancla; tipo?: TipoCota; v?: P }
 /** Punto al que se pega un extremo de la cota: un nodo de una forma, o una esquina de la caja de varias formas. Así la cota sigue a la pieza. */
 export type Ancla = { f: string; n: number } | { c: string[]; x: 0 | 1; y: 0 | 1 }
 const esAncla = (a: unknown): a is Ancla => {
@@ -34,8 +36,15 @@ const esAncla = (a: unknown): a is Ancla => {
   return Array.isArray(o.c) && o.c.every((x) => typeof x === "string") && (o.x === 0 || o.x === 1) && (o.y === 0 || o.y === 1)
 }
 export const limpiarCota = (c: Cota): Cota => {
-  const { ra, rb, ...base } = c
-  return { ...base, ...(esAncla(ra) ? { ra } : {}), ...(esAncla(rb) ? { rb } : {}) }
+  const { ra, rb, tipo, v, ...base } = c
+  const pto = Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === "number" && Number.isFinite(x))
+  return {
+    ...base,
+    ...(esAncla(ra) ? { ra } : {}),
+    ...(esAncla(rb) ? { rb } : {}),
+    ...(tipo === "radio" || tipo === "diametro" || tipo === "angulo" ? { tipo } : {}),
+    ...(pto ? { v: [v![0], v![1]] as P } : {}),
+  }
 }
 /** Guía: línea de ayuda infinita (vertical en x = pos, u horizontal en y = pos). Atrae el cursor y no se maquina. */
 export type Guia = { id: string; eje: "x" | "y"; pos: number }

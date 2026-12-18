@@ -38,7 +38,7 @@ import { useTinta } from "@/lib/hetna/tema-estudio"
 import { desplazamiento, leerMedida } from "@/lib/disenador/medidas"
 import { sabeLetra, textoUnaLinea } from "@/lib/disenador/letraLinea"
 import { ajustarACurva, rectanguloPor3, copiasEnCurva, dividirConVector, espiral, inclinar } from "@/lib/disenador/copias"
-import { acotarCaja, anclaEnPunto, geometriaCota, resolverCota, separacionPor } from "@/lib/disenador/cotas"
+import { acotarCaja, anclaEnPunto, circuloDeForma, geometriaCota, resolverCota, separacionPor } from "@/lib/disenador/cotas"
 import { type Aviso, type ModoPerro, chaflan, esquinasDePerro, esquinasDificiles, extender, ranura, revisarDiseno } from "@/lib/disenador/fabricacion"
 import {
   type Alineacion,
@@ -209,6 +209,7 @@ export function DisenadorVectorial() {
   const [aviso, setAviso] = useState("")
   // borrador de la herramienta de dibujo
   const [puntos, setPuntos] = useState<{ p: P; a?: P; b?: P }[]>([])
+  const [tipoCota, setTipoCota] = useState<"lineal" | "radio" | "diametro" | "angulo">("lineal")
   const [arrastreDibujo, setArrastreDibujo] = useState<{ a: P; b: P } | null>(null)
   const [caja, setCaja] = useState<{ a: P; b: P } | null>(null)
   const [medida, setMedida] = useState<{ a: P; b: P } | null>(null)
@@ -767,6 +768,26 @@ export function DisenadorVectorial() {
       setCalibPts((l) => (l.length >= 2 ? [imantar(p)] : [...l, imantar(p)]))
       return
     }
+    if (modoBase) {
+      const q = imantar(p)
+      if (modoBase === "girar") {
+        transformarSel((f) => girar(f, ((num(giro) || 0) * Math.PI) / 180, q))
+        setModoBase(null)
+        return
+      }
+      if (!baseP) {
+        setBaseP(q)
+        setAviso("Ahora toca el punto de destino.")
+        return
+      }
+      const dx = q[0] - baseP[0], dy = q[1] - baseP[1]
+      if (modoBase === "copiar") duplicar(dx, dy)
+      else transformarSel((f) => mover(f, dx, dy))
+      setModoBase(null)
+      setBaseP(null)
+      setAviso("")
+      return
+    }
     if (modoPick) {
       const f = formaEn(p)
       if (!f) return
@@ -793,6 +814,29 @@ export function DisenadorVectorial() {
         reemplazarSel(nuevas, quitar)
       }
       setModoPick(null)
+      setAviso("")
+      return
+    }
+    if (herr === "cota" && (tipoCota === "radio" || tipoCota === "diametro")) {
+      const f = formaEn(p)
+      const ci = f ? circuloDeForma(f) : null
+      if (!f || !ci) return setAviso("Toca un círculo o un arco.")
+      const ang = Math.atan2(p[1] - ci.c[1], p[0] - ci.c[0])
+      cambiar((dd) => ({ ...dd, cotas: [...(dd.cotas || []), { id: nuevoId(), a: ci.c, b: [ci.c[0] + ci.r * Math.cos(ang), ci.c[1] + ci.r * Math.sin(ang)], d: 0, tipo: tipoCota }] }))
+      setAviso("")
+      return
+    }
+    if (herr === "cota" && tipoCota === "angulo") {
+      const q = imantar(p)
+      if (puntos.length < 2) {
+        setPuntos((l) => [...l, { p: q }])
+        setAviso(puntos.length === 0 ? "Toca un punto de un lado del ángulo." : "Toca un punto del otro lado.")
+        return
+      }
+      const [v, a] = [puntos[0].p, puntos[1].p]
+      const R = Math.max(2, Math.min(Math.hypot(a[0] - v[0], a[1] - v[1]), Math.hypot(q[0] - v[0], q[1] - v[1])) * 0.6)
+      cambiar((dd) => ({ ...dd, cotas: [...(dd.cotas || []), { id: nuevoId(), a, b: q, v, d: R, tipo: "angulo" }] }))
+      setPuntos([])
       setAviso("")
       return
     }
@@ -1232,6 +1276,13 @@ export function DisenadorVectorial() {
     if (!sel.length) return
     cambiar((d) => ({ ...d, formas: d.formas.filter((f) => !sel.includes(f.id)) }))
     setSel([])
+  }
+  const empezarBase = (modo: "copiar" | "mover" | "girar") => {
+    if (!formasSel.length) return setAviso("Elige algo primero.")
+    setHerr("seleccionar")
+    setModoBase(modo)
+    setBaseP(null)
+    setAviso(modo === "girar" ? "Toca el punto alrededor del que quieres girar (usa el ángulo del campo Girar)." : "Toca el punto base (de donde agarras la pieza).")
   }
   const duplicar = (dx = 10, dy = -10) => {
     if (!formasSel.length) return
@@ -1888,7 +1939,10 @@ export function DisenadorVectorial() {
         return
       }
       if (k === "escape") {
-        if (modoPick) setModoPick(null)
+        if (modoBase) {
+          setModoBase(null)
+          setBaseP(null)
+        } else if (modoPick) setModoPick(null)
         else if (puntos.length) setPuntos([])
         else if (herr !== "seleccionar") setHerr("seleccionar")
         else setSel([])
@@ -1987,7 +2041,7 @@ export function DisenadorVectorial() {
   }, [arrastreDibujo, puntos, cursor, imantado, orto, herr, rectCentro, radio, lados, puntas, interior, capaActiva]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const cotaVivo: Cota | null =
-    herr === "cota" && puntos.length >= 1
+    herr === "cota" && tipoCota === "lineal" && puntos.length >= 1
       ? puntos.length === 1
         ? { id: "vivo", a: puntos[0].p, b: imantado || cursor, d: 0 }
         : { id: "vivo", a: puntos[0].p, b: puntos[1].p, d: separacionPor(puntos[0].p, puntos[1].p, imantado || cursor) }
@@ -2008,6 +2062,9 @@ export function DisenadorVectorial() {
   // ---------------- buscador de herramientas y acciones, y pestañas del panel ----------------
   const [pestana, setPestana] = useState<Pestana>("objeto")
   // cinta de herramientas con pestañas (como Rhino, Vectric o ArtCAM) y destino de los botones de envío en la franja del proyecto
+  // copiar / mover / girar tomando un punto como referencia (se toca el punto base y luego el destino)
+  const [modoBase, setModoBase] = useState<null | "copiar" | "mover" | "girar">(null)
+  const [baseP, setBaseP] = useState<P | null>(null)
   const [guiaSobre, setGuiaSobre] = useState<"x" | "y" | null>(null)
   const [ramas, setRamas] = useState<Record<string, boolean>>({ vectores: true })
   const alternaRama = (k: string) => setRamas((r) => ({ ...r, [k]: !r[k] }))
@@ -2274,15 +2331,27 @@ export function DisenadorVectorial() {
                   <g key={c.id} stroke={color} strokeWidth={1} fill="none">
                     <line x1={e1[0][0]} y1={e1[0][1]} x2={e1[1][0]} y2={e1[1][1]} />
                     <line x1={e2[0][0]} y1={e2[0][1]} x2={e2[1][0]} y2={e2[1][1]} />
-                    <line x1={a2[0]} y1={a2[1]} x2={b2[0]} y2={b2[1]} />
-                    <circle cx={a2[0]} cy={a2[1]} r={2.5} fill={color} />
-                    <circle cx={b2[0]} cy={b2[1]} r={2.5} fill={color} />
+                    {g.arco ? (
+                      <polyline points={g.arco.map((q) => aPx(q).join(",")).join(" ")} />
+                    ) : (
+                      <>
+                        <line x1={a2[0]} y1={a2[1]} x2={b2[0]} y2={b2[1]} />
+                        <circle cx={a2[0]} cy={a2[1]} r={2.5} fill={color} />
+                        <circle cx={b2[0]} cy={b2[1]} r={2.5} fill={color} />
+                      </>
+                    )}
                     <text x={m[0]} y={m[1]} dy={-5} transform={`rotate(${-g.angulo} ${m[0]} ${m[1]})`} textAnchor="middle" fill={color} stroke="none" fontSize={12} fontFamily="monospace">
-                      {`${enU(g.longitud)} ${sufijo}`}
+                      {g.unidad ? `${g.prefijo ?? ""}${red(g.longitud, 1)}${g.unidad}` : `${g.prefijo ?? ""}${enU(g.longitud)} ${sufijo}`}
                     </text>
                   </g>
                 )
               })}
+              {modoBase && baseP && (
+                <g stroke={tinta("#F472B6")} strokeWidth={1.5} fill="none">
+                  <circle cx={aPx(baseP)[0]} cy={aPx(baseP)[1]} r={6} />
+                  <line x1={aPx(baseP)[0]} y1={aPx(baseP)[1]} x2={aPx(imantado || cursor)[0]} y2={aPx(imantado || cursor)[1]} strokeDasharray="5 3" />
+                </g>
+              )}
               {calibrando &&
                 calibPts.map((q, i) => {
                   const z = aPx(q)
@@ -2857,6 +2926,12 @@ export function DisenadorVectorial() {
                   Borrar
                 </BotonPanel>
               </div>
+              <div className="grid grid-cols-1 gap-1.5">
+                <BotonPanel onClick={() => empezarBase("copiar")}>Copiar con punto base</BotonPanel>
+                <BotonPanel onClick={() => empezarBase("mover")}>Mover con punto base</BotonPanel>
+                <BotonPanel onClick={() => empezarBase("girar")}>Girar alrededor de un punto</BotonPanel>
+                {modoBase && <BotonPanel onClick={() => { setModoBase(null); setBaseP(null); setAviso("") }}>Cancelar</BotonPanel>}
+              </div>
               <Nota>{`${t("Largo de corte")}: ${enU(largoSel)} ${sufijo} · ${formasSel.filter((f) => f.cerrada).length} ${t("cerradas")}, ${formasSel.filter((f) => !f.cerrada).length} ${t("abiertas")}`}</Nota>
             </>
           )}
@@ -3081,6 +3156,13 @@ export function DisenadorVectorial() {
         <Bloque titulo="Cotas y guías">
           <Nota>Una cota es una medida que se queda dibujada para revisar el diseño. No se maquina ni sale al CAM.</Nota>
           <Nota>Las guías se arrastran con la herramienta Seleccionar. Una cota que empieza y termina en nodos, o la de «Acotar lo elegido», sigue a la pieza cuando la mueves o la cambias de tamaño.</Nota>
+          <div className="flex gap-1.5">
+            {([["lineal", "Medida"], ["radio", "Radio"], ["diametro", "Diámetro"], ["angulo", "Ángulo"]] as const).map(([v, n]) => (
+              <Chip key={v} activo={tipoCota === v} onClick={() => { setTipoCota(v); setPuntos([]); setAviso("") }}>
+                <T>{n}</T>
+              </Chip>
+            ))}
+          </div>
           <div className="grid grid-cols-2 gap-1.5">
             <BotonPanel
               onClick={() => {
@@ -3097,7 +3179,7 @@ export function DisenadorVectorial() {
               Borrar todas las cotas
             </BotonPanel>
           )}
-          <Nota>Para una cota: toca un punto, toca el otro y toca dónde quieres que quede la línea.</Nota>
+          <Nota>Medida: toca un punto, toca el otro y toca dónde quieres que quede la línea. Radio y diámetro: toca un círculo o un arco. Ángulo: toca el vértice y un punto de cada lado.</Nota>
           <div className="flex gap-1.5">
             <Chip activo={ejeGuia === "x"} onClick={() => setEjeGuia("x")}>
               <T>Guía vertical</T>
