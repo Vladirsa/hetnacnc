@@ -140,19 +140,27 @@ export function mandarPaqueteACotizador(paquete: PaqueteCotizacion, locale: stri
     cantidad: juegos > 1 ? `${juegos} juegos` : undefined,
     nota: [paquete.nota, `Piezas: ${lista}.`].filter(Boolean).join(" ").slice(0, 1500),
   }
-  const unaPorUna = piezas.length <= MAX_ARCHIVOS_FABRICAR
-  if (unaPorUna) return mandarArchivosAFabricar(piezas.map((p) => ({ nombre: p.nombre, contenido: p.contenido })), locale, datos)
+  return mandarVariosAFabricar(piezas, locale, datos, `${slugArchivo(paquete.proyecto, "proyecto")}.zip`)
+}
+
+/**
+ * Varios archivos a la solicitud: hasta 5 sueltos; más, en un ZIP (el
+ * formulario acepta 5). Devuelve false si no hay archivos o no hay dónde guardarlos.
+ */
+export function mandarVariosAFabricar(archivos: { nombre: string; contenido: string | ArrayBuffer }[], locale: string, datos: DatosFabricar, nombreZip: string): boolean {
+  if (!archivos.length || typeof indexedDB === "undefined") return false
+  if (archivos.length <= MAX_ARCHIVOS_FABRICAR) return mandarArchivosAFabricar(archivos, locale, datos)
   void import("fflate").then(({ strToU8, zipSync }) => {
     const z: Record<string, Uint8Array> = {}
     const nombres = new Set<string>()
-    for (const p of piezas) {
+    for (const p of archivos) {
       let n = p.nombre
       for (let k = 2; nombres.has(n); k++) n = p.nombre.replace(/(\.[^.]+)?$/, `-${k}$1`)
       nombres.add(n)
       z[n] = typeof p.contenido === "string" ? strToU8(p.contenido) : new Uint8Array(p.contenido)
     }
     const zip = new Blob([zipSync(z, { level: 6 }) as unknown as BlobPart], { type: "application/zip" })
-    if (!mandarArchivosAFabricar([{ nombre: `${slugArchivo(paquete.proyecto, "proyecto")}.zip`, contenido: zip }], locale, datos)) window.location.href = urlFabricar(locale, datos)
+    if (!mandarArchivosAFabricar([{ nombre: nombreZip, contenido: zip }], locale, datos)) window.location.href = urlFabricar(locale, datos)
   })
   return true
 }
@@ -328,6 +336,8 @@ export type DatosFabricar = {
   gramos?: number
   /** Volumen sólido aproximado en cm³ (impresión 3D). */
   volumenCm3?: number
+  /** Estimado de referencia del corte con su tablero, sin IVA (proyectos de muebles acomodados en hojas). */
+  estimado?: { min: number; max: number }
 }
 
 /** Pone en la URL los datos de la pieza 3D que /cotizar usa para el precio de referencia. */
@@ -347,6 +357,10 @@ export function urlFabricar(locale: string, datos: DatosFabricar) {
   if (datos.cantidad) q.set("cantidad", datos.cantidad.slice(0, 60))
   if (datos.nota) q.set("nota", datos.nota.slice(0, 1500))
   datosPieza3D(q, datos)
+  if (datos.estimado && datos.estimado.max > 0) {
+    q.set("est_min", String(Math.round(datos.estimado.min)))
+    q.set("est_max", String(Math.round(datos.estimado.max)))
+  }
   return `/${locale}/cotizar?${q.toString()}`
 }
 

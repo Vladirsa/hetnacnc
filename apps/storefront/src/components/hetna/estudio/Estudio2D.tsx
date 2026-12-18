@@ -97,6 +97,7 @@ export function Estudio2D({
   stl,
   camBloqueado,
   alCotizar,
+  alFabricar,
   medidasFabricar,
   cantidadFabricar,
   sinDeshacer,
@@ -150,6 +151,8 @@ export function Estudio2D({
   // la herramienta manda su propio paquete al Cotizador (p. ej. muebles: cada pieza
   // con su cantidad en vez del acomodo entero como una sola pieza; ronda 5)
   alCotizar?: () => void
+  // "Mandar a fabricar" propio (proyectos de muebles: una hoja por archivo, no la tira de piezas)
+  alFabricar?: () => void
   /** Medidas reales de lo diseñado (p. ej. el mueble), en vez de las hojas del acomodo */
   medidasFabricar?: string
   /** Cantidad de piezas, p. ej. "14 piezas" */
@@ -908,6 +911,7 @@ export function Estudio2D({
             <Boton
               tipo="verde"
               onClick={() => {
+                if (alFabricar) return alFabricar()
                 if (!paraExportar?.trazos.length) return
                 const medidasTxt = medidasFabricar || (anidado?.hojas.length
                   ? `${anidado.hojas.length} ${anidado.hojas.length === 1 ? "hoja" : "hojas"} de ${HOJAS[hojaSel].ancho} × ${HOJAS[hojaSel].alto} mm (${anidado.totalPiezas} piezas, ${Math.round(anidado.aprovechamiento * 100)}% aprovechado)`

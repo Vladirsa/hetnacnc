@@ -12,6 +12,7 @@
 // editor de siempre (GeneradorTableros) con todos los tableros de la escena:
 // piezas, acomodo en hojas, descargas y cotizar.
 import dynamic from "next/dynamic"
+import { useParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
@@ -59,6 +60,8 @@ import {
 } from "@/lib/generador/escenaMuebles"
 import type { Frente } from "@/lib/generador/gabinete"
 import { TABLEROS_INICIO } from "@/lib/generador/tableros"
+import { mandarVariosAFabricar } from "@/lib/generador/aCotizador"
+import { hojasParaFabricar, textoHojas } from "@/lib/generador/hojasFabricar"
 import { HOJA_MELAMINA_16, HOJA_TRIPLAY_15, LEYENDA_REFERENCIA } from "@/lib/cotizador/referencias-dueno"
 import type { AmbienteVista, ArrastreMueble } from "../Mueble3D"
 import type { DisenoInicial } from "../GeneradorTableros"
@@ -481,6 +484,27 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   const [haciendoPdf, setHaciendoPdf] = useState(false)
   const captura = useRef<(() => string | null) | null>(null)
   const pdfEnCurso = useRef(false)
+  // ---- mandar a maquilar: la cocina acomodada en hojas (un DXF por hoja) a la solicitud,
+  // donde salen los talleres de su ciudad ordenados por cercanía y calificación ----
+  const { locale } = useParams<{ locale: string }>()
+  const [avisoMaquila, setAvisoMaquila] = useState("")
+  const mandarAMaquilar = () => {
+    setAvisoMaquila("")
+    if (!m.piezas.length || m.errores.length) return
+    const hp = hojasParaFabricar(m.piezas, { proyecto: nombre })
+    if (!hp.archivos.length) return setAvisoMaquila("No se pudieron acomodar las piezas en hojas.")
+    const mats = [...new Set(m.piezas.map((p) => `${materialDe(p.material).nombre} ${Math.round(p.grosor * 10) / 10} mm`))].slice(0, 3).join(", ")
+    const herr = m.compras.filter((c) => !/^Canto/.test(c.nombre)).slice(0, 6).map((c) => `${c.cantidad} ${c.nombre}`)
+    const nota = [`${nombre}: ${nMuebles} muebles, ${m.piezas.length} piezas.`, `Material: ${textoHojas(hp)}.`, herr.length ? `Herrajes: ${herr.join(", ")}.` : "", hp.noCaben.length ? `No caben en una hoja: ${hp.noCaben.slice(0, 5).join(", ")}.` : "", "Quiero que me lo corten."].filter(Boolean).join(" ")
+    const ok = mandarVariosAFabricar(
+      hp.archivos,
+      locale || "mx",
+      { pieza: `${nombre} (${m.piezas.length} piezas)`, medidas: `${hp.hojas} ${hp.hojas === 1 ? "hoja" : "hojas"} con las piezas acomodadas`, material: mats, proceso: "Corte CNC", cantidad: `1 proyecto (${m.piezas.length} piezas)`, nota: nota.slice(0, 1400), ...(hp.estimado ? { estimado: hp.estimado } : {}) },
+      `${nombre.replace(/[^\w-]+/g, "-").slice(0, 40) || "proyecto"}-hojas.zip`,
+    )
+    if (!ok) setAvisoMaquila("No se pudo mandar desde este navegador. Ve a Piezas y descarga, baja los archivos y súbelos en la solicitud.")
+  }
+
   const descargarPdf = async () => {
     if (pdfEnCurso.current) return
     pdfEnCurso.current = true
@@ -630,6 +654,12 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
             <div className="hidden whitespace-nowrap text-[10px] font-semibold uppercase tracking-wide text-[#8A97AB] xl:block">Tableros y herrajes, aprox.</div>
             <div className="whitespace-nowrap text-[14px] font-black text-white sm:text-[16px]" data-precio>{pesos(precio.total)}</div>
           </div>
+        )}
+        {avisoMaquila && <span className="max-w-[16rem] text-[11px] leading-tight text-[#FFCF9E]" role="status">{avisoMaquila}</span>}
+        {paso === 1 && (
+          <button type="button" onClick={mandarAMaquilar} disabled={!nMuebles || m.errores.length > 0} className="whitespace-nowrap rounded-[10px] border border-[#19B374] px-3 py-2 text-[13px] font-bold text-[#5FE0A6] hover:bg-[#0F2A1E] disabled:opacity-40" title="Manda tu proyecto acomodado en hojas a los talleres de tu ciudad: te mandan su precio y eliges">
+            Mandar a maquilar
+          </button>
         )}
         {paso === 1 && (
           <button type="button" onClick={() => setPaso(2)} disabled={!nMuebles} className="hidden rounded-[10px] bg-[#FF6A1A] whitespace-nowrap px-3 py-2 text-[13px] font-bold text-black hover:bg-[#FF8A3D] disabled:opacity-40 xl:block">

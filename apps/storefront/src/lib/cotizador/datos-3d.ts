@@ -36,3 +36,12 @@ export function aviso3d(d: Datos3d): string {
     ? "El taller cotiza con el peso real de tu pieza (va en tu solicitud)."
     : "Precio a confirmar por el taller: tu pieza se imprime hueca o en espiral, así que un cálculo de bloque lleno no aplica."
 }
+
+// Proyectos de muebles (generador): estimado de referencia del corte con su
+// tablero, sin IVA, ya calculado con las piezas acomodadas en hojas.
+//   est_min=<pesos>&est_max=<pesos>
+export function estimadoDeParams(sp: Record<string, unknown>): { estimado?: { min: number; max: number } } {
+  const min = num(sp.est_min, 5_000_000)
+  const max = num(sp.est_max, 5_000_000)
+  return min && max && max >= min ? { estimado: { min, max } } : {}
+}
