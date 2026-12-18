@@ -427,6 +427,31 @@ export function arregloLineal(formas: Forma[], n: number, dx: number, dy: number
   return out
 }
 
+/**
+ * Copias en rejilla: `columnas` × `filas` piezas en total contando la original
+ * (que no se repite). La separación es el hueco entre piezas, no entre
+ * orígenes: el paso sale del tamaño de lo seleccionado más ese hueco. Las
+ * columnas avanzan hacia +X y las filas hacia +Y. Tope: 500 piezas.
+ */
+export function arregloRejilla(formas: Forma[], columnas: number, filas: number, huecoX: number, huecoY: number): Forma[] {
+  const caja = cajaDe(formas)
+  if (!caja) return []
+  const c = Math.max(1, Math.round(columnas) || 1)
+  const f = Math.max(1, Math.round(filas) || 1)
+  if (c * f > 500) return []
+  const px = caja.x1 - caja.x0 + huecoX
+  const py = caja.y1 - caja.y0 + huecoY
+  const out: Forma[] = []
+  for (let j = 0; j < f; j++) {
+    for (let i = 0; i < c; i++) {
+      if (i === 0 && j === 0) continue
+      const g = nuevoId()
+      out.push(...formas.map((fo) => ({ ...mover(copiaForma(fo, true), px * i, py * j), ...(fo.grupo ? { grupo: `${fo.grupo}-${g}` } : {}) })))
+    }
+  }
+  return out
+}
+
 /** Copias alrededor de un centro: total de piezas en el ángulo dado (360 = vuelta completa). */
 export function arregloCircular(formas: Forma[], total: number, c: P, anguloGrados = 360): Forma[] {
   const n = Math.min(500, Math.max(2, Math.round(total)))
