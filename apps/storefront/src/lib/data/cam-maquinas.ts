@@ -56,6 +56,9 @@ export type FresaCam = {
   radio?: number // radio de esquina (toroidal)
   puntaD?: number // diámetro de la punta (cónica de bola)
   conicidad?: number // grados por lado (cónica de bola)
+  hombro?: number // largo del hombro: de la punta al inicio del zanco grueso (fresas de cuello)
+  refrigerante?: Refrigerante // M7 / M8 en el programa
+  registroAjuste?: number // número H del largo de herramienta (G43 H), con cambiador automático
   portaD?: number // portaherramienta: diámetro y largo, para colisiones
   portaLargo?: number
   // Parámetros de corte propios de la fresa; 0 o ausente = los del material
@@ -66,10 +69,13 @@ export type FresaCam = {
   penetracion?: number // mm/min
 }
 
+export type Refrigerante = "ninguno" | "m7" | "m8"
+
 export type DatosCam = { maquinas: MaquinaCam[]; fresas: FresaCam[] }
 
 const LLAVE = "cam_estudio"
 const POSTS = ["mach3", "grbl", "linuxcnc", "laser_grbl", "ncstudio", "richauto", "syntec", "fanuc", "haas", "centroid", "siemens", "mach3_pulg", "fanuc_pulg", "haas_pulg", "centroid_pulg", "plasma_codigos_m"]
+const REFRIGERANTES = ["ninguno", "m7", "m8"]
 const CLASES = ["aficionado", "semi", "industrial"]
 const CINEMATICAS = ["xyz", "xyza", "xyzb", "xyzc", "ab_mixed", "ac_table", "bc_table", "bc_head", "seis"]
 const LETRAS = ["A", "B", "C"]
@@ -135,6 +141,9 @@ function limpiar(d: unknown): DatosCam {
     radio: num(f?.radio, 0, 100, 0),
     puntaD: num(f?.puntaD, 0, 100, 0),
     conicidad: num(f?.conicidad, 0, 45, 0),
+    hombro: num(f?.hombro, 0, 500, 0),
+    refrigerante: (REFRIGERANTES.includes(f?.refrigerante) ? f.refrigerante : "ninguno") as Refrigerante,
+    registroAjuste: Math.round(num(f?.registroAjuste, 0, 99, 0)),
     portaD: num(f?.portaD, 0, 400, 0),
     portaLargo: num(f?.portaLargo, 0, 400, 0),
     pasada: num(f?.pasada, 0, 50, 0),
