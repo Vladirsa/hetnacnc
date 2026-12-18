@@ -12,7 +12,6 @@ import dynamic from "next/dynamic"
 import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import Link from "next/link"
 import { useParams } from "next/navigation"
-import { ComprasEnTienda } from "./ComprasEnTienda"
 
 import { CampoNum, Opciones, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
 import { Estudio2D } from "@/components/hetna/estudio/Estudio2D"
@@ -37,6 +36,7 @@ import { cobrarDescargaMueble, disenarTablerosDesdeImagen, mandarAlCotizador, pe
 
 import { type TipoNuevo, abrirHueco, agregar, duplicar, empujar, mover, quitar, quitarHuecos } from "@/lib/generador/editorTableros"
 
+import { ComprasEnTienda } from "./ComprasEnTienda"
 import { claveDiseno, piezasTendidas, reducirImagen } from "./GeneradorEnsamble"
 import { BibliotecaHerrajes, useHerrajes } from "./BibliotecaHerrajes"
 import { MisDisenos, PanelCreditos } from "./PanelCuenta"
