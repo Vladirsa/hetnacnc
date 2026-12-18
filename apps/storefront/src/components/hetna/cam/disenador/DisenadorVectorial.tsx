@@ -37,6 +37,7 @@ import { leerPDF } from "@/lib/generador/leerPDF"
 import { useTinta } from "@/lib/hetna/tema-estudio"
 import { desplazamiento, leerMedida } from "@/lib/disenador/medidas"
 import { sabeLetra, textoUnaLinea } from "@/lib/disenador/letraLinea"
+import { aplicarCopiaAlBloque, colocarEnlazado, copiaDeSeleccion, copiasDe, soltarEnlace } from "@/lib/disenador/bloquesEnlazados"
 import { ajustarACurva, rectanguloPor3, copiasEnCurva, dividirConVector, espiral, inclinar } from "@/lib/disenador/copias"
 import { acotarCaja, anclaEnPunto, circuloDeForma, geometriaCota, resolverCota, separacionPor } from "@/lib/disenador/cotas"
 import { type Aviso, type ModoPerro, chaflan, esquinasDePerro, esquinasDificiles, extender, ranura, revisarDiseno } from "@/lib/disenador/fabricacion"
@@ -452,7 +453,7 @@ export function DisenadorVectorial() {
     if (!formasSel.length || !cajaSel) return setAviso("Elige lo que quieres guardar como bloque.")
     const [cx, cy] = centro(cajaSel)
     const nombre = nombreBloque.trim() || `Bloque ${bloques.length + 1}`
-    guardarBloques([...bloques, { id: nuevoId(), nombre, formas: formasSel.map((f) => mover(copiaForma(f), -cx, -cy)) }])
+    guardarBloques([...bloques, { id: nuevoId(), nombre, formas: formasSel.map((f) => mover(copiaForma(soltarEnlace(f)), -cx, -cy)) }])
     setNombreBloque("")
   }
   const ponerBloque = (b: { formas: Forma[] }) => {
@@ -463,6 +464,22 @@ export function DisenadorVectorial() {
       return { ...h, capa: capasPorId[f.capa] ? f.capa : capaActiva, ...(g ? { grupo: g } : {}) }
     })
     agregar(nuevas)
+  }
+
+  // bloques enlazados: las copias se actualizan juntas cuando aplicas la edición de una al bloque
+  const copiaSel = copiaDeSeleccion(doc.formas, formasSel)
+  const ponerEnlazado = (b: { id: string; formas: Forma[] }) => {
+    agregar(colocarEnlazado(b.formas, b.id, [doc.hoja.ancho / 2, doc.hoja.alto / 2], (id) => !!capasPorId[id], capaActiva))
+    setAviso("Copia enlazada puesta. Edítala y toca «Aplicar a todas las copias».")
+  }
+  const aplicarAlBloque = () => {
+    if (!copiaSel) return
+    const r = aplicarCopiaAlBloque(doc.formas, copiaSel.grupo)
+    if (!r) return
+    const existe = bloques.some((b) => b.id === r.bloque)
+    if (existe) guardarBloques(bloques.map((b) => (b.id === r.bloque ? { ...b, formas: r.maestro } : b)))
+    if (r.otras) cambiar((d) => ({ ...d, formas: r.formas }))
+    setAviso(`${r.otras} ${t("copias actualizadas")}${existe ? "" : ` · ${t("el bloque no está en este navegador: sólo se actualizó este diseño")}`}`)
   }
 
   // ---------------- guardado en el navegador ----------------
@@ -3167,11 +3184,23 @@ export function DisenadorVectorial() {
               <button type="button" onClick={() => ponerBloque(b)} title={t("Poner en el centro de la hoja")} className="min-w-0 flex-1 truncate rounded-[8px] bg-[#2B3648] px-2 py-1.5 text-left text-[12.5px] font-semibold hover:bg-[#364258]">
                 {b.nombre}
               </button>
+              <button type="button" aria-label={t("Poner una copia enlazada")} title={`${t("Poner una copia enlazada")} (${copiasDe(doc.formas, b.id).size} ${t("en este diseño")})`} onClick={() => ponerEnlazado(b)} className="flex h-7 shrink-0 items-center justify-center gap-0.5 rounded-[6px] bg-[#1E3A5F] px-1.5 text-[11px] font-bold text-[#93C5FD] hover:bg-[#274A78]">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" /></svg>
+                {copiasDe(doc.formas, b.id).size || ""}
+              </button>
               <button type="button" aria-label={t("Borrar el bloque")} title={t("Borrar el bloque")} onClick={() => guardarBloques(bloques.filter((x) => x.id !== b.id))} className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-[#4A1D1D] text-[#FCA5A5] hover:bg-[#5C2424]">
                 ×
               </button>
             </div>
           ))}
+          <Nota>El botón con el eslabón pone una copia enlazada: todas las copias de un bloque se actualizan juntas.</Nota>
+          {copiaSel && (
+            <div className="flex flex-col gap-1.5 rounded-[8px] border border-[#2B4C7A] p-2">
+              <Nota>Elegiste una copia enlazada. Edítala y aplica el cambio al bloque y a todas sus copias.</Nota>
+              <BotonPanel onClick={aplicarAlBloque}>Aplicar a todas las copias</BotonPanel>
+              <BotonPanel onClick={() => transformarSel(soltarEnlace)}>Soltar el enlace de esta copia</BotonPanel>
+            </div>
+          )}
         </Bloque>
 
         <Bloque titulo="Contorno paralelo (offset)">
