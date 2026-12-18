@@ -455,7 +455,8 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
     const us = p.contorno.map((q) => q[0]), vs = p.contorno.map((q) => q[1])
     const a = Math.max(...us) - Math.min(...us), b = Math.max(...vs) - Math.min(...vs)
     // orillas escogidas a mano para esta pieza (puede ser ninguna)
-    const aMano = todos[p.origen]?.canto
+    const am = todos[p.origen]?.canto
+    const aMano = Array.isArray(am) ? am : undefined // de un borrador o archivo puede venir cualquier cosa
     if (aMano) {
       p.cantoLados = LADOS_CANTO.filter((l) => aMano.includes(l))
       for (const l of p.cantoLados) canto += l[0] === "u" ? b : a
@@ -497,6 +498,33 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
 }
 
 export const LADOS_CANTO: LadoCanto[] = ["u0", "u1", "v0", "v1"]
+
+/** Medidas de la pieza tendida: a = a lo largo de u, b = a lo largo de v. */
+export function ladosPieza(p: { contorno: [number, number][] }) {
+  const us = p.contorno.map((q) => q[0]), vs = p.contorno.map((q) => q[1])
+  return { a: Math.max(...us) - Math.min(...us), b: Math.max(...vs) - Math.min(...vs) }
+}
+/** Largo de una orilla: u0/u1 miden b; v0/v1 miden a. */
+export const largoOrilla = (p: { contorno: [number, number][] }, l: LadoCanto) => (l[0] === "u" ? ladosPieza(p).b : ladosPieza(p).a)
+/** Dónde queda la orilla en el mueble, según el plano de la pieza (lateral: u = fondo, v = alto; frontal: u = ancho, v = alto; horizontal: u = ancho, v = fondo). */
+export function nombreOrilla(plano: string, l: LadoCanto) {
+  const n: Record<string, Record<LadoCanto, string>> = {
+    lateral: { u0: "frente", u1: "atrás", v0: "abajo", v1: "arriba" },
+    frontal: { u0: "izquierda", u1: "derecha", v0: "abajo", v1: "arriba" },
+    horizontal: { u0: "izquierda", u1: "derecha", v0: "frente", v1: "atrás" },
+  }
+  return (n[plano] || n.frontal)[l]
+}
+/** Canto de la pieza para la lista de corte: "1L (frente)", "2L 2C (todo)" o "" sin canto. */
+export function textoCantoPieza(p: PiezaMueble) {
+  const lados = p.cantoLados || []
+  if (!lados.length) return ""
+  const { a, b } = ladosPieza(p)
+  let L = 0, C = 0
+  for (const l of lados) (l[0] === "u" ? b : a) >= Math.max(a, b) - 0.01 ? L++ : C++
+  const cuenta = [L ? `${L}L` : "", C ? `${C}C` : ""].filter(Boolean).join(" ")
+  return `${cuenta} (${lados.length === 4 ? "todo" : lados.map((l) => nombreOrilla(p.plano, l)).join(", ")})`
+}
 
 // ---------- generadores de componentes para el editor ----------
 type Pt = [number, number, number]

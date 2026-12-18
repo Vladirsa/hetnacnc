@@ -339,8 +339,27 @@ describe("canto por orilla", () => {
     const base = escenaInicio()
     const m = armar(base.map((it, i) => (i === 0 ? { ...it, piezas: { "Costado izquierdo": { canto: ["u0", "u1", "v0", "v1"] } } } : it)))
     const hp = hojasParaFabricar(m.piezas, { proyecto: "x" })
-    expect(hp.lista.find((r) => /^M1 .*Costado izquierdo/.test(r.nombre))!.canto).toBe("2L 2C")
-    expect(hp.lista.find((r) => /^M1 .*Costado derecho/.test(r.nombre))!.canto).toMatch(/^1[LC]$/)
+    expect(hp.lista.find((r) => /^M1 .*Costado izquierdo/.test(r.nombre))!.canto).toBe("2L 2C (todo)")
+    expect(hp.lista.find((r) => /^M1 .*Costado derecho/.test(r.nombre))!.canto).toBe("1L (frente)")
+  })
+  test("una puerta sin canto y un costado solo atrás (la lista dice dónde)", () => {
+    const base = escenaInicio()
+    const m = armar(base.map((it, i) => (i === 1 ? { ...it, piezas: { "Puerta izquierda": { canto: [] }, "Costado derecho": { canto: ["u1"] } } } : it)))
+    const puerta = m.piezas.find((p) => /^M2 .*Puerta izquierda/.test(p.nombre))!
+    expect(puerta.cantoLados).toEqual([])
+    const hp = hojasParaFabricar(m.piezas, { proyecto: "x" })
+    expect(hp.lista.find((r) => /^M2 .*Costado derecho/.test(r.nombre))!.canto).toBe("1L (atrás)")
+    expect(hp.lista.find((r) => /^M2 .*Puerta izquierda/.test(r.nombre))!.canto).toBe("")
+  })
+  test("un material sin canto no lleva canto aunque se haya escogido", () => {
+    const base = escenaInicio()
+    const m = armar(base.map((it, i) => (i === 0 ? { ...it, piezas: { "Costado izquierdo": { material: "mdf", canto: ["u0", "u1"] } } } : it)))
+    expect(m.piezas.find((p) => /^M1 .*Costado izquierdo/.test(p.nombre))!.cantoLados).toBeUndefined()
+  })
+  test("un canto raro (de un archivo) no tumba el cálculo", () => {
+    const e = armarEscena(escenaInicio(), ESCENA_INICIO)
+    const ts = e.tableros.map((t, i) => (i === 0 ? { ...t, canto: {} as unknown as never } : t))
+    expect(() => muebleCompleto(ts, { ...TABLEROS_INICIO, union: "confirmat", grosor: 16, varios: true })).not.toThrow()
   })
   test("leerDoc guarda el canto a mano y descarta lo raro", () => {
     const d = leerDoc({ items: [{ id: "a1", modelo: "bajo-2p", ancho: 800, alto: 720, fondo: 560, piezas: { Techo: { canto: ["u0", "x", "v1", 3] }, Piso: { canto: [] }, Puerta: { canto: "u0" } } }], cuarto: {} })!

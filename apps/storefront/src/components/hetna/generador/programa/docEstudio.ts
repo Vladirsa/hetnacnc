@@ -1,6 +1,6 @@
 // Lo que se diseña en el Estudio de Muebles (el "documento"): su forma, el
 // inicial, cómo se revisa lo guardado y los proyectos con nombre del navegador.
-import { DISENOS_FRENTE, MATERIALES, TIRADORES, type DisenoFrente, type Tirador } from "@/lib/generador/componentes"
+import { DISENOS_FRENTE, LADOS_CANTO, MATERIALES, TIRADORES, type DisenoFrente, type Tirador } from "@/lib/generador/componentes"
 import { ANCHO_MIN_RELLENO, CUARTO_INICIO, ESCENA_INICIO, escenaInicio, esRelleno, idNuevo, modeloDe, type Abertura, type Cuarto, type ItemEscena, type MedidaReal, type Pared, type ParedReal, type AjustePieza } from "@/lib/generador/escenaMuebles"
 import type { Frente } from "@/lib/generador/gabinete"
 import { type DefHerraje, leerHerraje } from "@/lib/generador/herrajes"
@@ -31,8 +31,8 @@ function leerPiezas(v: unknown): Record<string, AjustePieza> | undefined {
   for (const [n, a] of Object.entries(v as Record<string, unknown>).slice(0, 80)) {
     if (!n || n.length > 80 || n === "__proto__" || !a || typeof a !== "object") continue
     const x = a as { material?: unknown; quitar?: unknown; canto?: unknown }
-    const canto = Array.isArray(x.canto) ? (["u0", "u1", "v0", "v1"] as const).filter((l) => (x.canto as unknown[]).includes(l)) : undefined
-    const aj: AjustePieza = { ...(matValido(x.material) ? { material: matValido(x.material) } : {}), ...(x.quitar === true ? { quitar: true } : {}), ...(canto ? { canto: [...canto] } : {}) }
+    const canto = Array.isArray(x.canto) ? LADOS_CANTO.filter((l) => (x.canto as unknown[]).includes(l)) : undefined
+    const aj: AjustePieza = { ...(matValido(x.material) ? { material: matValido(x.material) } : {}), ...(x.quitar === true ? { quitar: true } : {}), ...(canto ? { canto } : {}) }
     if (aj.material || aj.quitar || aj.canto) r[n] = aj
   }
   return Object.keys(r).length ? r : undefined

@@ -18,8 +18,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { MODELOS_COCINA, opcionesModelo } from "@/lib/generador/bibliotecaCocina"
-import { DISENOS_FRENTE, LADOS_CANTO, MATERIALES, TIRADORES, materialDe, muebleCompleto, type PiezaMueble } from "@/lib/generador/componentes"
-import type { LadoCanto } from "@/lib/generador/tableros"
+import { DISENOS_FRENTE, MATERIALES, TIRADORES, materialDe, muebleCompleto } from "@/lib/generador/componentes"
+import CantoPieza from "./CantoPieza"
 import {
   armarEscena,
   filaDe,
@@ -349,7 +349,8 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   const ajustarPieza = (nombre: string, aj: AjustePieza | null) => {
     if (!sel) return
     const piezas = { ...(sel.piezas || {}) }
-    if (aj && (aj.material || aj.quitar || aj.canto)) piezas[nombre] = aj
+    // siempre en el mismo orden que leerDoc: si no, «sin guardar» no se apaga al guardar
+    if (aj && (aj.material || aj.quitar || aj.canto)) piezas[nombre] = { ...(aj.material ? { material: aj.material } : {}), ...(aj.quitar ? { quitar: true } : {}), ...(aj.canto ? { canto: aj.canto } : {}) }
     else delete piezas[nombre]
     editar({ piezas: Object.keys(piezas).length ? piezas : undefined })
   }
@@ -1071,6 +1072,12 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
                   cambiar={(canto) => ajustarPieza(pzSel, { ...sel.piezas?.[pzSel], canto })}
                 />
               )}
+              {piezaSel && !materialDe(piezaSel.material).canto && sel.piezas?.[pzSel]?.canto && (
+                <p className="text-[11px] leading-snug text-[#8A97AB]">
+                  {materialDe(piezaSel.material).nombre} no lleva canto de PVC: el canto que escogiste se guarda para cuando cambies a melamina.{" "}
+                  <button type="button" onClick={() => ajustarPieza(pzSel, { ...sel.piezas?.[pzSel], canto: undefined })} className="underline hover:text-white">Quitarlo</button>
+                </p>
+              )}
               <div className="flex flex-wrap gap-1.5">
                 <button type="button" onClick={() => setPzSel(null)} className="rounded-[8px] border border-[#2A3546] px-2.5 py-1.5 text-[12px] font-semibold text-[#C9D2E0] hover:border-[#FF6A1A]">
                   Todo el mueble
@@ -1416,63 +1423,3 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   )
 }
 
-// Las orillas de la pieza que llevan canto: se toca cada orilla del dibujo para ponerlo o quitarlo.
-// La pieza se dibuja tendida (u a lo ancho, v a lo alto), con sus medidas en cada orilla.
-function CantoPieza({ pieza, aMano, cambiar }: { pieza: PiezaMueble; aMano: boolean; cambiar: (c: LadoCanto[] | undefined) => void }) {
-  const us = pieza.contorno.map((q) => q[0]), vs = pieza.contorno.map((q) => q[1])
-  const a = Math.max(...us) - Math.min(...us), b = Math.max(...vs) - Math.min(...vs)
-  const lados = pieza.cantoLados || []
-  const metros = lados.reduce((t, l) => t + (l[0] === "u" ? b : a), 0) / 1000
-  const W = 200, H = 120
-  const k = Math.min((W - 60) / Math.max(1, a), (H - 44) / Math.max(1, b))
-  const w = a * k, h = b * k, x0 = (W - w) / 2, y0 = (H - h) / 2
-  const orillas: { l: LadoCanto; x1: number; y1: number; x2: number; y2: number; largo: number; tx: number; ty: number; rot?: boolean }[] = [
-    { l: "v1", x1: x0, y1: y0, x2: x0 + w, y2: y0, largo: a, tx: x0 + w / 2, ty: y0 - 7 },
-    { l: "v0", x1: x0, y1: y0 + h, x2: x0 + w, y2: y0 + h, largo: a, tx: x0 + w / 2, ty: y0 + h + 14 },
-    { l: "u0", x1: x0, y1: y0, x2: x0, y2: y0 + h, largo: b, tx: x0 - 7, ty: y0 + h / 2, rot: true },
-    { l: "u1", x1: x0 + w, y1: y0, x2: x0 + w, y2: y0 + h, largo: b, tx: x0 + w + 7, ty: y0 + h / 2, rot: true },
-  ]
-  const alternar = (l: LadoCanto) => cambiar(LADOS_CANTO.filter((x) => (x === l ? !lados.includes(l) : lados.includes(x))))
-  return (
-    <div>
-      <span className={SUBTITULO}>Canto de esta pieza</span>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-[260px]" role="group" aria-label="Orillas con canto">
-        <rect x={x0} y={y0} width={w} height={h} fill="#2A3546" />
-        {orillas.map((o) => {
-          const con = lados.includes(o.l)
-          return (
-            <g key={o.l}>
-              <line x1={o.x1} y1={o.y1} x2={o.x2} y2={o.y2} stroke={con ? "#FF6A1A" : "#5C6B80"} strokeWidth={con ? 5 : 2} strokeDasharray={con ? undefined : "4 3"} />
-              <line
-                x1={o.x1}
-                y1={o.y1}
-                x2={o.x2}
-                y2={o.y2}
-                stroke="transparent"
-                strokeWidth={16}
-                className="cursor-pointer focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#FF6A1A]"
-                role="button"
-                tabIndex={0}
-                aria-pressed={con}
-                aria-label={`Orilla de ${Math.round(o.largo)} mm: ${con ? "con canto" : "sin canto"}`}
-                onClick={() => alternar(o.l)}
-                onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), alternar(o.l))}
-              />
-              <text x={o.tx} y={o.ty} fontSize={9} fill={con ? "#FFB27A" : "#8A97AB"} textAnchor="middle" dominantBaseline="middle" transform={o.rot ? `rotate(-90 ${o.tx} ${o.ty})` : undefined}>
-                {Math.round(o.largo)}
-              </text>
-            </g>
-          )
-        })}
-      </svg>
-      <p className="text-[11px] leading-snug text-[#8A97AB]">
-        Toca una orilla para ponerle o quitarle canto. {metros > 0 ? `${Math.round(metros * 100) / 100} m de canto.` : "Sin canto."} {aMano ? "" : "Ahora: el automático (el frente)."}
-      </p>
-      <div className="mt-1 flex flex-wrap gap-1.5">
-        <Chip activo={false} onClick={() => cambiar([...LADOS_CANTO])} title="Las cuatro orillas">Todo el contorno</Chip>
-        <Chip activo={false} onClick={() => cambiar([])} title="Ninguna orilla">Sin canto</Chip>
-        {aMano && <Chip activo={false} onClick={() => cambiar(undefined)} title="Como lo pone el programa: el frente de la estructura y todo el contorno de puertas y frentes">Automático</Chip>}
-      </div>
-    </div>
-  )
-}

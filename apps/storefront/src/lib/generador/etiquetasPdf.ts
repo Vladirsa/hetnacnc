@@ -81,11 +81,11 @@ export async function etiquetasPdf(lista: FilaCorte[], o: { proyecto: string; fe
   const M = 0.6 * PT
   const cols = [
     { t: "#", x: M, w: 26 },
-    { t: "Pieza", x: M + 30, w: 186 },
-    { t: "Medidas", x: M + 220, w: 96 },
-    { t: "Canto", x: M + 320, w: 32 },
-    { t: "Material", x: M + 356, w: 96 },
-    { t: "Hoja", x: M + 456, w: CARTA.w - M - (M + 456) },
+    { t: "Pieza", x: M + 30, w: 164 },
+    { t: "Medidas", x: M + 198, w: 90 },
+    { t: "Canto", x: M + 292, w: 84 },
+    { t: "Material", x: M + 380, w: 84 },
+    { t: "Hoja", x: M + 468, w: CARTA.w - M - (M + 468) },
   ]
   let page = pdf.addPage([CARTA.w, CARTA.h])
   let y = CARTA.h - M
@@ -95,7 +95,7 @@ export async function etiquetasPdf(lista: FilaCorte[], o: { proyecto: string; fe
       y -= 22
       page.drawText(`Lista de corte · ${lista.length} ${lista.length === 1 ? "pieza" : "piezas"} · ${fecha}`, { x: M, y: y - 10, size: 10, font: f, color: GRIS })
       y -= 16
-      page.drawText("El número de cada pieza va en el archivo (DXF, capa ETIQUETA: se marca, no se corta) y en su etiqueta. Medidas: largo × ancho × grosor. Canto: orillas largas (L) y cortas (C).", { x: M, y: y - 9, size: 8.5, font: f, color: GRIS })
+      page.drawText("El número de cada pieza va en el archivo (DXF, capa ETIQUETA: se marca, no se corta) y en su etiqueta. Medidas: largo × ancho × grosor. Canto: orillas largas (L) y cortas (C), y dónde van.", { x: M, y: y - 9, size: 8.5, font: f, color: GRIS })
       y -= 22
     }
     for (const c of cols) page.drawText(c.t, { x: c.x, y: y - 9, size: 9, font: fb, color: TINTA })
