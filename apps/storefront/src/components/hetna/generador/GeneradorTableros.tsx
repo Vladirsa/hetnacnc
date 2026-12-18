@@ -5,7 +5,7 @@
 // escala y el motor (lib/generador/tableros.ts) calcula espigas, mortajas y
 // alivios. La vista principal es el mueble armado en 3D, hecho con las mismas
 // piezas que se cortan. Leer la imagen cuesta 2 créditos (se regresan si no
-// sirve); ver, ajustar y medir es gratis; descargar los archivos, 1 crédito.
+// sirve); ver, ajustar y medir es gratis; descargar los archivos, $20 un mueble suelto o $50 un proyecto.
 import { SugerenciaHolgura } from "@/components/hetna/estudio/SugerenciaHolgura"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic"
@@ -39,7 +39,7 @@ import { type TipoNuevo, abrirHueco, agregar, duplicar, empujar, mover, quitar, 
 import { claveDiseno, piezasTendidas, reducirImagen } from "./GeneradorEnsamble"
 import { BibliotecaHerrajes, useHerrajes } from "./BibliotecaHerrajes"
 import { MisDisenos, PanelCreditos } from "./PanelCuenta"
-import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
+import { TEXTO_PRECIO_DESCARGA_MUEBLES, creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
 import { HOJA_MELAMINA_16, HOJA_TRIPLAY_15 } from "@/lib/cotizador/referencias-dueno"
 import { partesDeMueble } from "@/lib/cotizador/partes-proyecto"
 import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
@@ -149,7 +149,8 @@ export type DisenoInicial = { nombre: string; tableros: TableroC[]; grosor: numb
 
 // sinBiblioteca: lo abre el Estudio de Muebles con su cocina ya armada; la biblioteca de
 // aquí la cambiaría por un solo gabinete, así que no se muestra (se diseña en el estudio).
-export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vistaInicial, sinBiblioteca = false }: { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d"; sinBiblioteca?: boolean }) {
+// alPagar: avisa a quien lo contiene (el Cuarto completo) que este diseño ya se pagó, para soltar sus etiquetas
+export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vistaInicial, sinBiblioteca = false, alPagar }: { cabecera?: React.ReactNode; enfoque?: "imagen" | "cocina"; inicial?: DisenoInicial; vistaInicial?: "3d" | "2d"; sinBiblioteca?: boolean; alPagar?: () => void }) {
   const inicioCocina = enfoque === "cocina" ? gabinete(opcionesModelo(MODELOS_COCINA[1], MODELOS_COCINA[1].medidas, 18)).tableros : null
   const { locale } = useParams<{ locale: string }>()
   const [nombre, setNombre] = useState(inicial?.nombre || (enfoque === "cocina" ? MODELOS_COCINA[1].nombre : EJEMPLO.nombre))
@@ -700,6 +701,8 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
   const costoCreditos = creditosDescarga(herramientaCobro, m.piezas.length)
   const pagadoEste = !!pagados[claveDiseno(clave)]
   const [recargaSaldo, setRecargaSaldo] = useState(0)
+  // su plan de taller (Taller, Pro o Industrial) incluye la descarga: no gasta créditos
+  const [incluidoPlan, setIncluidoPlan] = useState(false)
 
   // ---- el diseño completo, para guardarlo en la cuenta o en el navegador ----
   const datosDiseno = () => ({
@@ -793,7 +796,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
 
   const panelCuenta = (
     <Seccion titulo="Créditos y mis diseños">
-      <PanelCreditos costo={costoCreditos} pagado={pagadoEste} antesDePagar={guardarBorrador} recarga={recargaSaldo} />
+      <PanelCreditos costo={costoCreditos} pagado={pagadoEste} antesDePagar={guardarBorrador} recarga={recargaSaldo} alSaberPlan={setIncluidoPlan} />
       <MisDisenos
         herramienta={herramientaCobro}
         tipos={["mueble", "cocina"]}
@@ -802,7 +805,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
           if (!aplicarDatos(d, n)) setLectura({ texto: "Ese diseño no se pudo abrir.", tipo: "error" })
         }}
       />
-      <span className="text-[11.5px] text-[#8A97AB]">Diseñar, editar, ver medidas, costo y presupuesto es gratis. Pagas al bajar los archivos para fabricar: 1 crédito por cada 40 piezas (un mueble, 1; una cocina, unos 5). El mismo diseño no se vuelve a cobrar.</span>
+      <span className="text-[11.5px] text-[#8A97AB]">{TEXTO_PRECIO_DESCARGA_MUEBLES}</span>
     </Seccion>
   )
 
@@ -1439,7 +1442,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
             </button>
           </div>
         ) : (
-          <span className="text-[12px] text-[#8A97AB]">Los planos de taller y las etiquetas se activan al descargar el diseño (1 crédito). El presupuesto es gratis.</span>
+          <span className="text-[12px] text-[#8A97AB]">Los planos de taller y las etiquetas se activan al descargar el diseño. El presupuesto es gratis.</span>
         )}
         <div className="flex flex-col gap-1.5 rounded-[9px] border border-[#2A3546] bg-[#111821] p-2.5">
           <span className="text-[12.5px] font-semibold text-white">Presupuesto para tu cliente</span>
@@ -1970,7 +1973,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
       }
       vista3D={vista3D}
       renombrarCapa={renombrarCapa}
-      camBloqueado={pagados[claveDiseno(clave)] ? undefined : "Descarga el diseño (1 crédito) y se activa el envío al CAM 2D."}
+      camBloqueado={pagados[claveDiseno(clave)] ? undefined : "Descarga el diseño y se activa el envío al CAM 2D."}
       sinAcomodo
       dibujo={d}
       avisos={avisos}
@@ -2025,12 +2028,13 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
                 setRecargaSaldo((n) => n + 1)
                 if (!r.ok) return setAvisoCobro({ texto: r.mensaje, login: r.noAutenticado, creditos: r.saldoInsuficiente })
                 setPagados((p) => ({ ...p, [claveCobro]: true }))
+                alPagar?.()
                 trackHerramienta("descarga")
                 exportar("dxf")
               }}
               className="rounded-[8px] bg-[#C2560A] px-3 py-2.5 text-[13.5px] font-semibold text-white hover:bg-[#A84A08] disabled:opacity-50"
             >
-              {cobrando ? "Cobrando…" : `Descargar archivos, planos y etiquetas · ${textoCreditos(costoCreditos)} (${precioCreditosTexto(costoCreditos)})`}
+              {cobrando ? "Cobrando…" : incluidoPlan ? "Descargar archivos, planos y etiquetas · incluido en tu plan" : `Descargar archivos, planos y etiquetas · ${textoCreditos(costoCreditos)} (${precioCreditosTexto(costoCreditos)})`}
             </button>
             {avisoCobro && (
               <span className="text-[12px] text-[#F6B8AE]">

@@ -4,6 +4,8 @@ import { CREDIT_MODULE } from "../../../../modules/credit"
 import CreditModuleService from "../../../../modules/credit/service"
 import { creditosDe } from "../../../../workflows/create-escaneo/steps/create-escaneo"
 import { esCuentaDeLaCasa } from "../../../../lib/cuentas-casa"
+import { planDelCliente } from "../../../../lib/descargas-gratis"
+import { planIncluyeDescargas } from "../../../../lib/precios-diseno"
 
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
   const customerId = req.auth_context.actor_id
@@ -15,8 +17,12 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
 
   // ?resumen=1: sólo el número, para el saldo del encabezado (se pide en cada
   // página, así que no carga los movimientos).
+  // &plan=1 (sólo desde las herramientas de diseño, no en cada página): si su
+  // plan de taller incluye bajar los diseños sin pagar créditos.
   if (req.query.resumen) {
-    return res.json({ saldo: balance?.balance ?? 0, ilimitado })
+    if (!req.query.plan) return res.json({ saldo: balance?.balance ?? 0, ilimitado })
+    const plan = await planDelCliente(req.scope, customerId).catch(() => "gratis")
+    return res.json({ saldo: balance?.balance ?? 0, ilimitado, disenos_incluidos: planIncluyeDescargas(plan) })
   }
 
   const movimientos = await creditModuleService.listCreditLedgerEntries(

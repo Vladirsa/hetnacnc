@@ -79,17 +79,19 @@ export async function obtenerSaldo(): Promise<RespuestaSaldo> {
 
 // Sólo el número de créditos, para el encabezado. null = sin sesión o sin
 // respuesta: el encabezado no enseña nada en vez de un saldo equivocado.
-export async function saldoBreve(): Promise<{ saldo: number; ilimitado: boolean } | null> {
+// conPlan: también si su plan de taller incluye bajar los diseños (pide el plan
+// a la app; sólo lo usan las herramientas de diseño, no el encabezado).
+export async function saldoBreve(conPlan = false): Promise<{ saldo: number; ilimitado: boolean; disenosIncluidos?: boolean } | null> {
   const auth = (await getAuthHeaders()) as { authorization?: string }
   if (!auth.authorization) return null
   try {
-    const res = await fetch(`${MEDUSA_BACKEND_URL}/store/creditos-3d/saldo?resumen=1`, {
+    const res = await fetch(`${MEDUSA_BACKEND_URL}/store/creditos-3d/saldo?resumen=1${conPlan ? "&plan=1" : ""}`, {
       headers: await encabezados(),
       cache: "no-store",
     })
     if (!res.ok) return null
-    const cuerpo = (await res.json()) as { saldo?: number; ilimitado?: boolean }
-    return { saldo: typeof cuerpo.saldo === "number" ? cuerpo.saldo : 0, ilimitado: cuerpo.ilimitado === true }
+    const cuerpo = (await res.json()) as { saldo?: number; ilimitado?: boolean; disenos_incluidos?: boolean }
+    return { saldo: typeof cuerpo.saldo === "number" ? cuerpo.saldo : 0, ilimitado: cuerpo.ilimitado === true, ...(conPlan ? { disenosIncluidos: cuerpo.disenos_incluidos === true } : {}) }
   } catch {
     return null
   }
