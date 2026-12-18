@@ -33,6 +33,7 @@ import { anidar, hojasComoDibujo, separarPiezas } from "@/lib/generador/anidado"
 import { gris, umbralAutomatico, vectorizar } from "@/lib/generador/trazado"
 import { dibujoDXF, dibujoSVG, leerDXF, leerSVG } from "@/lib/generador/vectores"
 import { useTinta } from "@/lib/hetna/tema-estudio"
+import { desplazamiento, leerMedida } from "@/lib/disenador/medidas"
 import {
   type Alineacion,
   type Caja,
@@ -188,6 +189,11 @@ export function DisenadorVectorial() {
   const [tolUnir, setTolUnir] = useState("0.1")
   const [valoresGadget, setValoresGadget] = useState<Record<string, Valores>>({})
   const [espacio, setEspacio] = useState(false)
+  // campo de medidas (abajo a la derecha): "auto" mide/edita; "mover" (tecla M) mueve lo elegido
+  const [modoMedida, setModoMedida] = useState<"auto" | "mover">("auto")
+  const [medidaTxt, setMedidaTxt] = useState("")
+  const [editMedida, setEditMedida] = useState(false)
+  const campoMedida = useRef<HTMLInputElement>(null)
 
   const svgRef = useRef<SVGSVGElement>(null)
   const arrastre = useRef<null | {
@@ -1197,6 +1203,122 @@ export function DisenadorVectorial() {
     if (!ok) setAviso("El diseño es muy grande para mandarlo así. Descarga el DXF y súbelo en el cotizador.")
   }
 
+  // ---------------- campo de medidas ----------------
+  // Lo escrito se aplica según lo que estás haciendo: mover (M), dibujar una línea o figura, o cambiar la medida de lo elegido.
+  const aplicarMedida = (texto: string): boolean => {
+    const m = leerMedida(texto)
+    if (!m) {
+      setAviso("No entendí esa medida. Ejemplos: 50 · 50,30 · 50<45")
+      return false
+    }
+    // ¿hacia dónde apunta el cursor? si casi es horizontal o vertical (o Orto está activo) se fija al eje
+    const dirigido = (hacia: P): [number, number] | null => {
+      const ang = (Math.atan2(Math.abs(hacia[1]), Math.abs(hacia[0])) * 180) / Math.PI
+      return desplazamiento(m, hacia, orto || ang < 15 || ang > 75)
+    }
+    const sinDireccion = () => setAviso("Mueve el cursor hacia donde quieres ir y vuelve a escribir la distancia.")
+    // 1) mover lo elegido (tecla M)
+    if (modoMedida === "mover") {
+      const c = cajaDe(formasSel)
+      if (!c) {
+        setAviso("Elige algo para mover.")
+        return false
+      }
+      const cen = centro(c)
+      const d = dirigido([cursor[0] - cen[0], cursor[1] - cen[1]])
+      if (!d) {
+        sinDireccion()
+        return false
+      }
+      transformarSel((f) => mover(f, d[0] * u, d[1] * u))
+      return true
+    }
+    // 2) siguiente punto de la línea que estás dibujando
+    if ((herr === "linea" || herr === "curva") && puntos.length) {
+      const b = puntos[puntos.length - 1].p
+      const d = dirigido([cursor[0] - b[0], cursor[1] - b[1]])
+      if (!d) {
+        sinDireccion()
+        return false
+      }
+      setPuntos((l) => [...l, { p: [b[0] + d[0] * u, b[1] + d[1] * u] as P }])
+      return true
+    }
+    // 3) tamaño de la figura que estás dibujando (el primer punto ya está puesto)
+    if (["rect", "circulo", "elipse", "poligono", "estrella"].includes(herr) && puntos.length === 1) {
+      const p0 = puntos[0].p
+      const hacia: P = [cursor[0] - p0[0], cursor[1] - p0[1]]
+      let q: P | null = null
+      if (herr === "rect" || herr === "elipse") {
+        const sx = hacia[0] < 0 ? -1 : 1, sy = hacia[1] < 0 ? -1 : 1
+        if (m.tipo === "par") q = [p0[0] + sx * Math.abs(m.a) * u, p0[1] + sy * Math.abs(m.b) * u]
+        else if (m.tipo === "numero") q = [p0[0] + sx * Math.abs(m.valor) * u, p0[1] + sy * Math.abs(m.valor) * u]
+      }
+      if (!q) {
+        const d = desplazamiento(m, hacia, false)
+        if (d) q = [p0[0] + d[0] * u, p0[1] + d[1] * u]
+      }
+      const f = q ? figuraBorrador(p0, q) : null
+      if (!f) {
+        sinDireccion()
+        return false
+      }
+      agregar([f])
+      setPuntos([])
+      return true
+    }
+    // 4) cambiar la medida de lo elegido
+    if (formasSel.length) {
+      const poner = (dest: { ancho?: number; alto?: number }, prop: boolean) => {
+        const nuevas = ajustarCaja(formasSel, dest, prop)
+        const mp = new Map(nuevas.map((f) => [f.id, f]))
+        cambiar((d) => ({ ...d, formas: d.formas.map((f) => mp.get(f.id) || f) }))
+      }
+      if (m.tipo === "par") {
+        if (!(m.a > 0 && m.b > 0)) return false
+        poner({ ancho: m.a * u, alto: m.b * u }, false)
+        return true
+      }
+      if (m.tipo === "numero" && m.valor > 0) {
+        if (formasSel.length === 1 && !formasSel[0].cerrada) {
+          // una línea o curva abierta: su largo
+          const f0 = formasSel[0]
+          const largoActual = largo(f0)
+          if (largoActual > 1e-9) {
+            const k = (m.valor * u) / largoActual
+            transformarSel((f) => escalar(f, k, k, f.nodos[0].p))
+            return true
+          }
+        }
+        poner({ ancho: m.valor * u }, true)
+        return true
+      }
+      setAviso("Con algo elegido escribe un número (largo o ancho) o ancho,alto. Con M lo mueves.")
+      return false
+    }
+    setAviso("Dibuja algo o elige un objeto. Con M mueves lo elegido.")
+    return false
+  }
+  // lo que muestra el campo cuando no estás escribiendo: la medida de lo que haces o de lo elegido
+  const medidaAuto = (() => {
+    const grados = (a: P, b: P) => red((Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI, 1)
+    if ((herr === "linea" || herr === "curva") && puntos.length) {
+      const b = puntos[puntos.length - 1].p
+      return `${enU(Math.hypot(cursor[0] - b[0], cursor[1] - b[1]))} ${sufijo} · ${grados(b, cursor)}°`
+    }
+    if (["rect", "circulo", "elipse", "poligono", "estrella"].includes(herr) && puntos.length === 1) {
+      const a = puntos[0].p
+      if (herr === "rect" || herr === "elipse") return `${enU(Math.abs(cursor[0] - a[0]))} × ${enU(Math.abs(cursor[1] - a[1]))} ${sufijo}`
+      return `${t("Radio")} ${enU(Math.hypot(cursor[0] - a[0], cursor[1] - a[1]))} ${sufijo}`
+    }
+    const c = cajaDe(formasSel)
+    if (c) {
+      if (formasSel.length === 1 && !formasSel[0].cerrada) return `${t("Largo")} ${enU(largo(formasSel[0]))} ${sufijo}`
+      return `${enU(c.x1 - c.x0)} × ${enU(c.y1 - c.y0)} ${sufijo}`
+    }
+    return ""
+  })()
+
   // ---------------- teclado ----------------
   useEffect(() => {
     const abajo = (e: KeyboardEvent) => {
@@ -1280,6 +1402,21 @@ export function DisenadorVectorial() {
         return
       }
       if (ctrl || e.altKey) return
+      // M con algo elegido: mover una distancia exacta (sin selección, M sigue siendo la herramienta Medir)
+      if (k === "m" && sel.length && !puntos.length) {
+        e.preventDefault()
+        setModoMedida("mover")
+        setMedidaTxt("")
+        campoMedida.current?.focus()
+        return
+      }
+      // un número mientras dibujas o con algo elegido: va directo al campo de medidas
+      if (/^[0-9.]$/.test(e.key) && (puntos.length || sel.length)) {
+        e.preventDefault()
+        setMedidaTxt(e.key)
+        campoMedida.current?.focus()
+        return
+      }
       const h = HERRAMIENTAS.find((x) => x.tecla.toLowerCase() === k)
       if (h) {
         setHerr(h.id)
@@ -1388,33 +1525,33 @@ export function DisenadorVectorial() {
       {/* Lienzo */}
       <section className="flex min-h-[60vh] min-w-0 flex-1 flex-col">
         <div className="flex items-center gap-1 overflow-x-auto border-b border-[#1F2937] bg-[#0F141C] px-2 py-1.5 text-[12.5px]">
-          <BotonBarra onClick={deshacer} disabled={!pasado.current.length} titulo="Deshacer (Ctrl+Z)">↶</BotonBarra>
-          <BotonBarra onClick={rehacer} disabled={!futuro.current.length} titulo="Rehacer (Ctrl+Y)">↷</BotonBarra>
+          <BotonBarra onClick={deshacer} disabled={!pasado.current.length} titulo="Deshacer (Ctrl+Z)" color="#3B82F6">↶</BotonBarra>
+          <BotonBarra onClick={rehacer} disabled={!futuro.current.length} titulo="Rehacer (Ctrl+Y)" color="#3B82F6">↷</BotonBarra>
           <span className="mx-1 h-5 w-px bg-white/10" />
-          <BotonBarra onClick={() => setVista((v) => zoomCentro(v, 1.25, tam.current))} titulo="Acercar">＋</BotonBarra>
-          <BotonBarra onClick={() => setVista((v) => zoomCentro(v, 0.8, tam.current))} titulo="Alejar">－</BotonBarra>
+          <BotonBarra onClick={() => setVista((v) => zoomCentro(v, 1.25, tam.current))} titulo="Acercar" color="#22C55E">＋</BotonBarra>
+          <BotonBarra onClick={() => setVista((v) => zoomCentro(v, 0.8, tam.current))} titulo="Alejar" color="#F59E0B">－</BotonBarra>
           <span className="mx-1 h-5 w-px shrink-0 bg-white/10" />
-          <IcoBarra titulo="Duplicar (Ctrl+D)" onClick={() => duplicar()} disabled={!sel.length} d="M8 8h12v12H8zM4 16V4h12" />
-          <IcoBarra titulo="Borrar (Supr)" onClick={borrarSel} disabled={!sel.length} d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
-          <IcoBarra titulo="Agrupar (Ctrl+G)" onClick={agrupar} disabled={sel.length < 2} d="M3 3h18v18H3zM7 7h5v5H7zM12 12h5v5h-5" />
-          <IcoBarra titulo="Desagrupar" onClick={desagrupar} disabled={!sel.length} d="M4 4h8v8H4zM12 12h8v8h-8" />
-          <IcoBarra titulo="Espejo ↔" onClick={() => hacerEspejo("h")} disabled={!sel.length} d="M12 3v18M9 7l-5 5 5 5zM15 7l5 5-5 5z" />
-          <IcoBarra titulo="Espejo ↕" onClick={() => hacerEspejo("v")} disabled={!sel.length} d="M3 12h18M7 9l5-5 5 5zM7 15l5 5 5-5z" />
-          <IcoBarra titulo="Girar 90°" onClick={() => hacerGirar(90)} disabled={!sel.length} d="M20 12a8 8 0 11-3-6.2M20 4v5h-5" />
+          <IcoBarra color="#3B82F6" titulo="Duplicar (Ctrl+D)" onClick={() => duplicar()} disabled={!sel.length} d="M8 8h12v12H8zM4 16V4h12" />
+          <IcoBarra color="#EF4444" titulo="Borrar (Supr)" onClick={borrarSel} disabled={!sel.length} d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+          <IcoBarra color="#A855F7" titulo="Agrupar (Ctrl+G)" onClick={agrupar} disabled={sel.length < 2} d="M3 3h18v18H3zM7 7h5v5H7zM12 12h5v5h-5" />
+          <IcoBarra color="#A855F7" titulo="Desagrupar" onClick={desagrupar} disabled={!sel.length} d="M4 4h8v8H4zM12 12h8v8h-8" />
+          <IcoBarra color="#14B8A6" titulo="Espejo ↔" onClick={() => hacerEspejo("h")} disabled={!sel.length} d="M12 3v18M9 7l-5 5 5 5zM15 7l5 5-5 5z" />
+          <IcoBarra color="#14B8A6" titulo="Espejo ↕" onClick={() => hacerEspejo("v")} disabled={!sel.length} d="M3 12h18M7 9l5-5 5 5zM7 15l5 5 5-5z" />
+          <IcoBarra color="#14B8A6" titulo="Girar 90°" onClick={() => hacerGirar(90)} disabled={!sel.length} d="M20 12a8 8 0 11-3-6.2M20 4v5h-5" />
           <span className="mx-1 h-5 w-px shrink-0 bg-white/10" />
-          <IcoBarra titulo="Alinear a la izquierda" onClick={() => hacerAlinear("izq")} disabled={!sel.length} d="M4 3v18M7 7h10v4H7zM7 13h6v4H7z" />
-          <IcoBarra titulo="Centrar a lo ancho" onClick={() => hacerAlinear("centroH")} disabled={!sel.length} d="M12 3v18M6 7h12v4H6zM8 13h8v4H8z" />
-          <IcoBarra titulo="Alinear a la derecha" onClick={() => hacerAlinear("der")} disabled={!sel.length} d="M20 3v18M7 7h10v4H7zM11 13h6v4h-6z" />
-          <IcoBarra titulo="Alinear arriba" onClick={() => hacerAlinear("arriba")} disabled={!sel.length} d="M3 4h18M7 7h4v10H7zM13 7h4v6h-4z" />
-          <IcoBarra titulo="Centrar a lo alto" onClick={() => hacerAlinear("centroV")} disabled={!sel.length} d="M3 12h18M7 6h4v12H7zM13 8h4v8h-4z" />
-          <IcoBarra titulo="Alinear abajo" onClick={() => hacerAlinear("abajo")} disabled={!sel.length} d="M3 20h18M7 7h4v10H7zM13 11h4v6h-4z" />
-          <IcoBarra titulo="Centrar en la hoja" onClick={centrarEnHoja} disabled={!sel.length} d="M3 3h18v18H3zM12 7v10M7 12h10" />
+          <IcoBarra color="#F59E0B" titulo="Alinear a la izquierda" onClick={() => hacerAlinear("izq")} disabled={!sel.length} d="M4 3v18M7 7h10v4H7zM7 13h6v4H7z" />
+          <IcoBarra color="#F59E0B" titulo="Centrar a lo ancho" onClick={() => hacerAlinear("centroH")} disabled={!sel.length} d="M12 3v18M6 7h12v4H6zM8 13h8v4H8z" />
+          <IcoBarra color="#F59E0B" titulo="Alinear a la derecha" onClick={() => hacerAlinear("der")} disabled={!sel.length} d="M20 3v18M7 7h10v4H7zM11 13h6v4h-6z" />
+          <IcoBarra color="#F59E0B" titulo="Alinear arriba" onClick={() => hacerAlinear("arriba")} disabled={!sel.length} d="M3 4h18M7 7h4v10H7zM13 7h4v6h-4z" />
+          <IcoBarra color="#F59E0B" titulo="Centrar a lo alto" onClick={() => hacerAlinear("centroV")} disabled={!sel.length} d="M3 12h18M7 6h4v12H7zM13 8h4v8h-4z" />
+          <IcoBarra color="#F59E0B" titulo="Alinear abajo" onClick={() => hacerAlinear("abajo")} disabled={!sel.length} d="M3 20h18M7 7h4v10H7zM13 11h4v6h-4z" />
+          <IcoBarra color="#F59E0B" titulo="Centrar en la hoja" onClick={centrarEnHoja} disabled={!sel.length} d="M3 3h18v18H3zM12 7v10M7 12h10" />
           <span className="mx-1 h-5 w-px shrink-0 bg-white/10" />
-          <IcoBarra titulo="Soldar" onClick={hacerSoldar} disabled={sel.length < 2} d="M8 12a5 5 0 1010 0 5 5 0 10-10 0zM3 12a5 5 0 1010 0" />
-          <IcoBarra titulo="Restar" onClick={hacerRestar} disabled={sel.length < 2} d="M4 6h12v12H4zM14 10h6v10h-6" />
-          <IcoBarra titulo="Intersectar" onClick={hacerIntersectar} disabled={sel.length < 2} d="M9 12a5 5 0 1010 0 5 5 0 10-10 0zM5 12a5 5 0 1010 0 5 5 0 10-10 0z" />
-          <IcoBarra titulo="Cerrar vectores" onClick={hacerCerrar} disabled={false} d="M5 18V8l7-4 7 4v7M19 15l-7 3" />
-          <IcoBarra titulo="Suavizar (curvas por los mismos puntos)" onClick={hacerSuavizar} disabled={false} d="M3 17C6 5 12 19 21 10" />
+          <IcoBarra color="#22C55E" titulo="Soldar" onClick={hacerSoldar} disabled={sel.length < 2} d="M8 12a5 5 0 1010 0 5 5 0 10-10 0zM3 12a5 5 0 1010 0" />
+          <IcoBarra color="#F97316" titulo="Restar" onClick={hacerRestar} disabled={sel.length < 2} d="M4 6h12v12H4zM14 10h6v10h-6" />
+          <IcoBarra color="#06B6D4" titulo="Intersectar" onClick={hacerIntersectar} disabled={sel.length < 2} d="M9 12a5 5 0 1010 0 5 5 0 10-10 0zM5 12a5 5 0 1010 0 5 5 0 10-10 0z" />
+          <IcoBarra color="#EC4899" titulo="Cerrar vectores" onClick={hacerCerrar} disabled={false} d="M5 18V8l7-4 7 4v7M19 15l-7 3" />
+          <IcoBarra color="#8B5CF6" titulo="Suavizar (curvas por los mismos puntos)" onClick={hacerSuavizar} disabled={false} d="M3 17C6 5 12 19 21 10" />
           {hayRelieve && (
             <>
               <span className="mx-1 h-5 w-px bg-white/10" />
@@ -1425,6 +1562,32 @@ export function DisenadorVectorial() {
               ))}
             </>
           )}
+          {/* mandar el diseño: pegado a la derecha y siempre a la vista aunque la barra se desplace */}
+          <div className="sticky right-0 z-10 ml-auto flex shrink-0 items-center gap-1 bg-[#0F141C] pl-2">
+            <button type="button" onClick={mandarAlCam} title={t("Mandar al CAM")} style={{ backgroundColor: "#C2560A", color: "#fff" }} className="h-8 whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110">
+              <T>Al CAM</T> →
+            </button>
+            <a
+              href={`/${locale}/cam/relieve`}
+              title={t("Relieve 3D (tallado)")}
+              onClick={(ev) => {
+                try {
+                  localStorage.setItem(LLAVE, JSON.stringify(doc))
+                } catch {
+                  // sin almacenamiento: el relieve no podrá traer el diseño
+                }
+                // dentro del programa único del CAM se pasa a Relieve sin recargar (con el diseño nuevo)
+                if (irAHerramientaCam("relieve", { reiniciar: true })) ev.preventDefault()
+              }}
+              style={{ backgroundColor: "#2563EB", color: "#fff" }}
+              className="flex h-8 items-center whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110"
+            >
+              <T>Relieve 3D</T> →
+            </a>
+            <button type="button" onClick={mandarAMaquilar} title={t("Mandar a maquilar")} style={{ backgroundColor: "#16794F", color: "#fff" }} className="h-8 whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110">
+              <T>Maquilar</T>
+            </button>
+          </div>
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
@@ -1618,6 +1781,33 @@ export function DisenadorVectorial() {
               </b>
             )}
           </span>
+          <label className="flex shrink-0 items-center gap-1.5 rounded-[6px] border border-[#2B3648] px-1.5 py-0.5" title={t("Medidas: escribe un número y Enter. Con algo elegido, M lo mueve esa distancia (o X,Y, o distancia<ángulo).")}>
+            <span className={`text-[11.5px] font-bold ${modoMedida === "mover" ? "text-[#F7B27A]" : "text-[#8A97AB]"}`}>{modoMedida === "mover" ? t("Mover") : t("Medidas")}</span>
+            <input
+              ref={campoMedida}
+              value={editMedida ? medidaTxt : modoMedida === "mover" ? "" : medidaAuto}
+              onChange={(e) => setMedidaTxt(e.target.value)}
+              onFocus={() => setEditMedida(true)}
+              onBlur={() => {
+                setEditMedida(false)
+                setMedidaTxt("")
+                setModoMedida("auto")
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault()
+                  if (aplicarMedida(medidaTxt)) (e.target as HTMLInputElement).blur()
+                } else if (e.key === "Escape") {
+                  e.stopPropagation()
+                  ;(e.target as HTMLInputElement).blur()
+                }
+              }}
+              placeholder={modoMedida === "mover" ? t("distancia, X,Y o dist<ángulo") : t("escribe y Enter")}
+              inputMode="text"
+              aria-label={t("Medidas")}
+              className="w-[170px] rounded-[5px] bg-[#1C2431] px-1.5 py-0.5 font-mono text-[12.5px] text-white outline-none placeholder:text-white/30 focus:ring-1 focus:ring-[#C2560A]"
+            />
+          </label>
         </div>
       </section>
 
@@ -2003,28 +2193,6 @@ export function DisenadorVectorial() {
           </BotonPanel>
         </Bloque>
 
-        <div className="sticky -bottom-3 -mx-3 -mb-3 flex flex-col gap-1.5 border-t border-[#1F2937] bg-[#111722] p-3">
-          <button type="button" onClick={mandarAlCam} className="rounded-[8px] bg-[#C2560A] px-4 py-2.5 text-[14px] font-bold hover:bg-[#A84A08]">
-            <T>Mandar al CAM</T> →
-          </button>
-          <a href={`/${locale}/cam/relieve`} onClick={(ev) => {
-            try {
-              localStorage.setItem(LLAVE, JSON.stringify(doc))
-            } catch {
-              // sin almacenamiento: el relieve no podrá traer el diseño
-            }
-            // dentro del programa único del CAM se pasa a Relieve sin recargar (con el diseño nuevo)
-            if (irAHerramientaCam("relieve", { reiniciar: true })) ev.preventDefault()
-          }} className="rounded-[8px] bg-[#2B3648] px-4 py-2 text-center text-[13px] font-semibold hover:bg-[#344158]">
-            <T>Relieve 3D (tallado)</T> →
-          </a>
-          <button type="button" onClick={mandarAMaquilar} className="rounded-[8px] bg-[#16794F] px-4 py-2.5 text-[14px] font-bold hover:bg-[#12623F]">
-            <T>Mandar a maquilar</T>
-          </button>
-          <span className="text-center text-[11.5px] text-[#8A97AB]">
-            <T>En el CAM eliges fresas y ves la trayectoria; para maquilar, los talleres te cotizan.</T>
-          </span>
-        </div>
       </aside>
       <style>{`.campo{width:100%;min-width:0;border-radius:8px;background:#1C2431;padding:6px 9px;font-size:13.5px;color:#fff;outline:none}.campo:focus{box-shadow:0 0 0 1px #C2560A}`}</style>
     </div>
@@ -2048,10 +2216,18 @@ function zoomCentro(v: Vista, k: number, tam: { w: number; h: number }): Vista {
   return { z, tx: sx - (sx - v.tx) * f, ty: sy - (sy - v.ty) * f }
 }
 
-function BotonBarra({ onClick, disabled, titulo, children }: { onClick: () => void; disabled?: boolean; titulo: string; children: React.ReactNode }) {
+function BotonBarra({ onClick, disabled, titulo, children, color }: { onClick: () => void; disabled?: boolean; titulo: string; children: React.ReactNode; color?: string }) {
   const t = useT()
   return (
-    <button type="button" onClick={onClick} disabled={disabled} title={t(titulo)} aria-label={t(titulo)} className="h-7 min-w-7 rounded-[6px] px-1.5 text-[15px] text-[#C9D2E0] hover:bg-white/10 disabled:opacity-30">
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      title={t(titulo)}
+      aria-label={t(titulo)}
+      style={color ? { color, backgroundColor: `${color}26` } : undefined}
+      className={`h-7 min-w-7 rounded-[7px] px-1.5 text-[15px] font-bold transition disabled:opacity-35 ${color ? "hover:brightness-125" : "text-[#C9D2E0] hover:bg-white/10"}`}
+    >
       {children}
     </button>
   )
@@ -2083,11 +2259,20 @@ function Bloque({ titulo, children, abierto = false }: { titulo: string; childre
   )
 }
 
-function IcoBarra({ titulo, onClick, d, disabled }: { titulo: string; onClick: () => void; d: string; disabled?: boolean }) {
+function IcoBarra({ titulo, onClick, d, disabled, color }: { titulo: string; onClick: () => void; d: string; disabled?: boolean; color: string }) {
   const t = useT()
+  // cada grupo de funciones tiene su color: se reconoce de un vistazo y se ve igual en tema claro y oscuro
   return (
-    <button type="button" onClick={onClick} disabled={disabled} title={t(titulo)} aria-label={t(titulo)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-[#C9D2E0] hover:bg-white/10 disabled:opacity-30">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      title={t(titulo)}
+      aria-label={t(titulo)}
+      style={{ color, backgroundColor: `${color}26` }}
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] transition hover:brightness-125 disabled:opacity-35"
+    >
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d={d} />
       </svg>
     </button>
