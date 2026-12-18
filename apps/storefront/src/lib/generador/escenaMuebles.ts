@@ -98,7 +98,38 @@ export const MODELO_HUECO: ModeloCocina = { id: HUECO, nombre: "Espacio libre", 
 export const HUECO_ESCRITORIO = "hueco-escritorio"
 const MODELO_HUECO_ESCRITORIO: ModeloCocina = { id: HUECO_ESCRITORIO, nombre: "Hueco para la silla", grupo: "Oficina", base: "bajo", medidas: { ancho: 900, alto: 720, fondo: 600 }, receta: {}, cubierta: true }
 // espacios sin tableros: un solo registro para saber cuáles son y su modelo
-const HUECOS: Record<string, ModeloCocina> = { [HUECO]: MODELO_HUECO, [HUECO_ESCRITORIO]: MODELO_HUECO_ESCRITORIO }
+// ---- cocción: estufa y campana de pared son aparatos (no llevan tableros, se ven en el 3D);
+// la parrilla y la campana empotrada van dentro de un mueble que lleva su recorte ----
+export const ESTUFA = "estufa"
+export const CAMPANA = "campana"
+export const PARRILLA = "bajo-parrilla"
+export const CAMPANA_EMPOTRADA = "alto-campana"
+const MODELO_ESTUFA: ModeloCocina = { id: ESTUFA, nombre: "Estufa de piso", grupo: "Bajos", base: "bajo", medidas: { ancho: 760, alto: 720, fondo: 600 }, receta: {} }
+const MODELO_CAMPANA: ModeloCocina = { id: CAMPANA, nombre: "Campana de pared", grupo: "Altos", base: "alto", medidas: { ancho: 760, alto: 720, fondo: 500 }, receta: {} }
+const COCCION: Record<string, ModeloCocina> = {
+  // sin techo ni travesaños (el cuerpo de la parrilla baja por ahí) y sin fondo (paso del gas o la luz)
+  [PARRILLA]: { id: PARRILLA, nombre: "Bajo para parrilla", grupo: "Bajos", base: "bajo", medidas: { ancho: 800, alto: 720, fondo: 560 }, receta: { frente: "puertas", repisas: 0, techo: "sin", fondoTipo: "sin" } },
+  [CAMPANA_EMPOTRADA]: { id: CAMPANA_EMPOTRADA, nombre: "Alto con campana empotrada", grupo: "Altos", base: "alto", medidas: { ancho: 600, alto: 720, fondo: 320 }, receta: { frente: "puertas", repisas: 0 } },
+}
+/** Para los botones de la biblioteca: [id, ayuda]. */
+export const MODELOS_COCCION: [string, string][] = [
+  [ESTUFA, "Hueco para la estufa: corta la cubierta y se ve en el 3D"],
+  [PARRILLA, "Gabinete con el recorte de la parrilla en la cubierta"],
+  [CAMPANA, "Campana con chimenea, en la fila de los altos"],
+  [CAMPANA_EMPOTRADA, "Alto con el recorte abajo para la campana y salida del ducto arriba"],
+]
+// medidas de cocción (mm). Recortes de referencia: cada marca pide el suyo
+const RECORTE_PARRILLA = { ancho: 560, fondo: 490, anchoMin: 450 }
+const CAMPANA_DIST = { min: 650, max: 750 } // de los quemadores a la campana
+const MARGEN_EMPOTRADA = 25 // del recorte de la campana empotrada a la orilla de su piso
+const DUCTO = 170 // salida para un ducto de Ø150
+const CENTRO_CAMPANA = 50 // cuánto se puede correr la campana del centro de la estufa
+export const esCoccion = (id: string) => id === ESTUFA || id === PARRILLA
+export const esCampana = (id: string) => id === CAMPANA || id === CAMPANA_EMPOTRADA
+/** Estufa o campana de pared: hueco en la escena, pero se dibuja el aparato. */
+export const esAparato = (id: string) => id === ESTUFA || id === CAMPANA
+
+const HUECOS: Record<string, ModeloCocina> = { [HUECO]: MODELO_HUECO, [HUECO_ESCRITORIO]: MODELO_HUECO_ESCRITORIO, [ESTUFA]: MODELO_ESTUFA, [CAMPANA]: MODELO_CAMPANA }
 export const esHueco = (id: string) => Object.prototype.hasOwnProperty.call(HUECOS, id)
 
 // relleno de ajuste: tira de frente entre el último mueble y la pared (con su costilla para
@@ -113,7 +144,7 @@ export const esRelleno = (id: string) => Object.prototype.hasOwnProperty.call(RE
 /** Sin caja de mueble (no lleva frente, repisas ni cajones): los espacios y los rellenos. */
 export const sinCaja = (id: string) => esHueco(id) || esRelleno(id)
 export const ANCHO_MIN_RELLENO = 20
-export const modeloDe = (id: string) => (esHueco(id) ? HUECOS[id] : esRelleno(id) ? RELLENOS[id] : MODELOS_COCINA.find((m) => m.id === id))
+export const modeloDe = (id: string) => (esHueco(id) ? HUECOS[id] : esRelleno(id) ? RELLENOS[id] : Object.prototype.hasOwnProperty.call(COCCION, id) ? COCCION[id] : MODELOS_COCINA.find((m) => m.id === id))
 /** Lleva cubierta corrida encima: los bajos de cocina y los que lo marcan (lavabo, escritorio). */
 export const llevaCubierta = (m: ModeloCocina) => m.grupo === "Bajos" || !!m.cubierta
 export const filaDe = (it: Pick<ItemEscena, "modelo">): Fila => (modeloDe(it.modelo)?.base === "alto" ? "pared" : "piso")
@@ -236,7 +267,9 @@ export type Escena = {
   islaY: [number, number] | null // de dónde a dónde va la isla en Y (planta)
   frenteA: number // y del frente de la cubierta de la pared A (de ahí se mide el pasillo)
   cubiertas: { pared: Pared; s0: number; s1: number; z0: number; z1: number; huella: Pt2[] }[]
+  aparatos: Aparato3D[] // estufa, parrilla y campanas, en coordenadas del cuarto (sólo para verlos)
 }
+export type Aparato3D = { tipo: string; lo: [number, number, number]; hi: [number, number, number]; frente?: "x-" | "x+" | "y-" | "y+" }
 
 const r1 = (v: number) => Math.round(v * 10) / 10
 const anchoDe = (it: ItemEscena, m: ModeloCocina) => Math.max(esRelleno(m.id) ? ANCHO_MIN_RELLENO : 150, Math.min(1200, it.ancho || m.medidas.ancho))
@@ -315,11 +348,11 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
   }
   const sepZ = zp && !muesca ? zp.grueso : 0
   // fondo de los bajos de la pared A: de ahí salen su cubierta, los lados y el pasillo a la isla
-  const fondoPisoA = Math.max(0, ...items.filter((it) => paredDe(it) === "A" && filaDe(it) === "piso" && !esHueco(it.modelo)).map((it) => it.fondo + sepZ))
+  const fondoPisoA = Math.max(0, ...items.filter((it) => paredDe(it) === "A" && filaDe(it) === "piso" && (!esHueco(it.modelo) || esAparato(it.modelo))).map((it) => it.fondo + sepZ))
   // cuánto entran al cuarto los muebles de piso de cada lado (con su puerta): tapan esa parte de la pared A
   const tapaLado = (l: "izq" | "der") => {
     if (!paredes.includes(l)) return 0
-    const f = items.filter((it) => paredDe(it) === l && filaDe(it) === "piso" && !esHueco(it.modelo)).map((it) => it.fondo)
+    const f = items.filter((it) => paredDe(it) === l && filaDe(it) === "piso" && (!esHueco(it.modelo) || esAparato(it.modelo))).map((it) => it.fondo)
     return f.length ? Math.max(...f) + sepZ + o.grosor : 0
   }
   const tapa = { izq: tapaLado("izq"), der: tapaLado("der") }
@@ -363,6 +396,20 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
       )
     const dn = real.desnivel || 0
     if (Math.abs(dn) >= 3) avisos.push(`El piso de la ${nombreP} tiene ${Math.round(Math.abs(dn))} mm de desnivel: usa patas niveladoras (con al menos ${Math.round(Math.abs(dn)) + 10} mm de ajuste) o calza los muebles, y recorta el zoclo del frente en obra.`)
+  }
+
+  // cocción: lo que se revisa al final (estufa/parrilla contra campana) y lo que se dibuja
+  const aparatos: Aparato3D[] = []
+  const tiraX: Record<string, number> = {} // x0 de cada mueble en su tira
+  const colDe: Partial<Record<Pared, Colocacion>> = {}
+  const zCubDe: Partial<Record<Pared, number>> = {} // a qué altura queda la cubierta de cada pared (arriba)
+  // caja de la tira a caja del cuarto (las paredes giran de 90 en 90: sigue alineada)
+  const aCajaCuarto = (col: Colocacion, tipo: string, lo: [number, number, number], hi: [number, number, number]) => {
+    const a = aCuarto(col, lo[0], lo[1]), b = aCuarto(col, hi[0], hi[1])
+    // el frente de la tira mira a -y; girado, a dónde mira en el cuarto
+    const fx = Math.round(Math.sin(col.giro)), fy = -Math.round(Math.cos(col.giro))
+    const frente = fx > 0 ? "x+" : fx < 0 ? "x-" : fy > 0 ? "y+" : "y-"
+    aparatos.push({ tipo, lo: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), lo[2]], hi: [Math.max(a[0], b[0]), Math.max(a[1], b[1]), hi[2]], frente })
   }
 
   for (const p of paredes) {
@@ -430,6 +477,8 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
       islaY = [r1(dy - W), r1(yFrenteIsla)]
     }
     colocacion.push(col)
+    colDe[p] = col
+    const parrillas: { id: string; c: number; ancho: number; yc: number }[] = []
 
     // ---- armar los muebles de esta pared ----
     const bajos: { x0: number; x1: number; alto: number; fondo: number; corrido: boolean; hueco?: boolean }[] = []
@@ -438,6 +487,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
       const fila = filaDe(it)
       const q = pos.get(it.id)!
       const { x0 } = xDe(q)
+      tiraX[it.id] = x0
       const a = anchoDe(it, m)
       const z0 = fila === "pared" ? o.alturaAltos + Math.max(0, ALTO_ALTOS - it.alto) : 0
       const huellaDe = (fondo: number, frente: number) => {
@@ -507,6 +557,19 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
       if (fila === "piso" && p !== "isla" && zp && muesca) op.muescaZoclo = { atras: zp.grueso + HOLGURA_MUESCA, abajo: zp.alto + HOLGURA_MUESCA }
       const g = gabinete(op)
       const pre = `M${n}`
+      // campana empotrada: recorte en el piso del mueble y salida del ducto en el techo, hacia atrás
+      let pisoCampana: (typeof g.tableros)[number] | undefined
+      if (it.modelo === CAMPANA_EMPOTRADA) {
+        const M = MARGEN_EMPOTRADA
+        g.tableros = g.tableros.map((b) => {
+          const w = b.x1 - b.x0, d = b.y1 - b.y0
+          if (b.nombre === "Piso" && w > 120 && d > 120) return (pisoCampana = { ...b, aberturas: [{ u0: M, v0: M, u1: r1(w - M), v1: r1(d - M) }] })
+          if (b.nombre === "Techo" && w > DUCTO + 50 && d > DUCTO + 50) return { ...b, aberturas: [{ u0: r1(w / 2 - DUCTO / 2), v0: r1(d - 30 - DUCTO), u1: r1(w / 2 + DUCTO / 2), v1: r1(d - 30) }] }
+          return b
+        })
+        if (!pisoCampana) avisos.push(`${pre} ${m.nombre}: no tiene piso donde hacer el recorte de la campana.`)
+        else avisos.push(`${pre} ${m.nombre}: confirma la medida del recorte con el manual de tu campana (aquí deja ${Math.round(pisoCampana.x1 - pisoCampana.x0 - 2 * M)} × ${Math.round(pisoCampana.y1 - pisoCampana.y0 - 2 * M)} mm y salida de ${DUCTO} × ${DUCTO} mm arriba para el ducto).`)
+      }
       prefijo[it.id] = `${pre} `
       for (const av of g.avisos) avisos.push(`${pre} ${m.nombre}: ${av}`)
       // los altos chicos (abatible, sobre el refri) se alinean arriba con los de 720
@@ -517,6 +580,11 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
       lugar[it.id] = { pared: p, fila, s0: q.s0, s1: q.s0 + op.ancho, z0: dz, z1: dz + op.alto, ...huellaDe(op.fondo + sep, op.gFrente) }
       // fondo + separación: la cubierta llega hasta la pared y tapa el hueco del zoclo
       if (fila === "piso") bajos.push({ x0, x1: x0 + op.ancho, alto: op.alto, fondo: op.fondo + sep, corrido: llevaCubierta(m) })
+      if (it.modelo === PARRILLA) parrillas.push({ id: it.id, c: x0 + op.ancho / 2, ancho: op.ancho, yc: W - sep - op.fondo / 2 })
+      if (pisoCampana) {
+        const b = pisoCampana, M = MARGEN_EMPOTRADA
+        aCajaCuarto(col, "campana", [b.x0 + x0 + M, b.y0 + dy + M, b.z0 + dz - 12], [b.x1 + x0 - M, b.y1 + dy - M, b.z0 + dz])
+      }
     }
     // hueco de escritorio: la cubierta pasa a la altura y el fondo del mueble que lo carga a un lado;
     // sin cajonera o gabinete pegado no hay quién la sostenga
@@ -561,12 +629,37 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
         // sale 20 mm al frente de las puertas
         const y0 = W - q.fondo - o.grosor - 20
         const nombre = `Cubierta${paredes.length > 1 ? ` ${NOMBRE_PARED[p].toLowerCase()}` : ""}${partes.length > 1 ? ` ${k + 1}` : ""}`
-        tableros.push({ nombre, plano: "horizontal", rol: "cubierta", material: "encino", x0: r1(q.a), x1: r1(q.b), y0: r1(y0), y1: W, z0: q.alto, z1: q.alto + o.gCubierta })
+        // recorte de cada parrilla que cae en esta pieza: al centro del gabinete, sin pasar sus costados
+        const aberturas: NonNullable<TableroC["aberturas"]> = []
+        for (const pr of parrillas) {
+          if (pr.c <= q.a || pr.c >= q.b) continue
+          const R = RECORTE_PARRILLA
+          const mitad = Math.min(R.ancho / 2, (pr.ancho - 2 * o.grosor - 20) / 2, pr.c - q.a - 15, q.b - pr.c - 15)
+          const nombreP = `${prefijo[pr.id]?.trim() || ""} ${modeloDe(PARRILLA)!.nombre}`.trim()
+          if (mitad < R.anchoMin / 2) {
+            avisos.push(`${nombreP}: la parrilla no cabe (el recorte quedaría de ${Math.max(0, Math.round(mitad * 2))} mm y se necesitan ${R.anchoMin}). Haz ese gabinete de ${Math.ceil((R.anchoMin + 2 * o.grosor + 20) / 10)} cm o más.`)
+            continue
+          }
+          // a lo hondo: centrado en la caja y a 10 mm o más de las orillas de la cubierta
+          const v0 = pr.yc - R.fondo / 2 - y0, v1 = v0 + R.fondo
+          if (v0 < 10 || v1 > W - y0 - 10) {
+            avisos.push(`${nombreP}: la parrilla no cabe a lo hondo (su recorte mide ${R.fondo} mm y la cubierta ${Math.round(W - y0)} mm). Hazlo de 560 mm de fondo o más.`)
+            continue
+          }
+          aberturas.push({ u0: r1(pr.c - mitad - q.a), v0: r1(v0), u1: r1(pr.c + mitad - q.a), v1: r1(v1) })
+          avisos.push(`${nombreP}: confirma el recorte con el manual de tu parrilla (aquí queda de ${Math.round(mitad * 2)} × ${R.fondo} mm, al centro del gabinete).`)
+          aCajaCuarto(col, "parrilla", [pr.c - mitad - 15, pr.yc - R.fondo / 2 - 15, q.alto + o.gCubierta], [pr.c + mitad + 15, pr.yc + R.fondo / 2 + 15, q.alto + o.gCubierta + 8])
+        }
+        tableros.push({ nombre, plano: "horizontal", rol: "cubierta", material: "encino", x0: r1(q.a), x1: r1(q.b), y0: r1(y0), y1: W, z0: q.alto, z1: q.alto + o.gCubierta, ...(aberturas.length ? { aberturas } : {}) })
         const sa = sDe(q.a), sb = sDe(q.b)
         cubiertas.push({ pared: p, s0: r1(Math.min(sa, sb)), s1: r1(Math.max(sa, sb)), z0: q.alto, z1: q.alto + o.gCubierta, huella: [aCuarto(col, q.a, y0), aCuarto(col, q.b, y0), aCuarto(col, q.b, W), aCuarto(col, q.a, W)] })
       })
     }
-    const zCub = Math.max(0, ...bajos.filter((b) => b.corrido).map((b) => b.alto)) + (o.cubierta ? o.gCubierta : 0)
+    const altoBajos = Math.max(0, ...bajos.filter((b) => b.corrido).map((b) => b.alto))
+    const zCub = altoBajos + (o.cubierta ? o.gCubierta : 0)
+    // la estufa sola (sin bajos junto) queda a la altura de una cubierta de cocina
+    zCubDe[p] = (altoBajos || ALTO_ALTOS) + (o.cubierta ? o.gCubierta : 0)
+    if (parrillas.length && !o.cubierta) avisos.push("La parrilla necesita cubierta para su recorte: activa la cubierta.")
     if (its.some((it) => filaDe(it) === "pared") && bajos.some((b) => b.corrido) && o.alturaAltos < zCub + 450)
       avisos.push(`Los altos${paredes.length > 1 ? ` (${NOMBRE_PARED[p].toLowerCase()})` : ""} quedan muy cerca de la cubierta: súbelos (lo común es dejar 600 mm).`)
 
@@ -591,12 +684,59 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
     offset += L + ENTRE_PAREDES
   }
 
+  // ---- cocción: se dibujan la estufa y la campana; cada estufa o parrilla con su campana encima ----
+  const nombreDe = (it: ItemEscena) => `${prefijo[it.id]?.trim() || ""} ${modeloDe(it.modelo)!.nombre}`.trim()
+  const techoDe = (p: Pared) => Math.min(c.alto, (p !== "isla" && c.reales?.[p as ParedReal]?.techo) || Infinity)
+  for (const it of items) {
+    const l = lugar[it.id], col = l && colDe[l.pared]
+    if (!l || !col || !esAparato(it.modelo)) continue
+    const x0 = tiraX[it.id], x1 = x0 + (l.s1 - l.s0)
+    const sep = l.pared !== "isla" ? sepZ : 0
+    if (it.modelo === ESTUFA) aCajaCuarto(col, "estufa", [x0 + 3, W - sep - it.fondo, 0], [x1 - 3, W - sep - 20, zCubDe[l.pared] ?? ALTO_ALTOS])
+    else {
+      // campana: la "caja" abajo (de lo que pide su fondo) y la chimenea hasta el techo
+      const zc = l.z0, cx = (x0 + x1) / 2
+      aCajaCuarto(col, "campana", [x0, W - Math.min(550, Math.max(300, it.fondo)), zc], [x1, W, zc + 120])
+      aCajaCuarto(col, "chimenea", [cx - 140, W - 260, zc + 120], [cx + 140, W, Math.max(zc + 400, techoDe(l.pared))])
+    }
+  }
+  const encima = (a: Lugar, b: Lugar) => a.pared === b.pared && Math.min(a.s1, b.s1) - Math.max(a.s0, b.s0) > 50
+  for (const it of items) {
+    const l = lugar[it.id]
+    if (!l || !esCoccion(it.modelo)) continue
+    const que = it.modelo === ESTUFA ? "la estufa" : "la parrilla"
+    // a qué altura quedan los quemadores
+    const zQ = it.modelo === ESTUFA ? zCubDe[l.pared] ?? ALTO_ALTOS : l.z1 + (o.cubierta ? o.gCubierta : 0)
+    const arriba = items.filter((x) => x.id !== it.id && lugar[x.id]?.fila === "pared" && encima(lugar[x.id], l))
+    const camp = arriba.find((x) => esCampana(x.modelo))
+    const nombreC = it.modelo === ESTUFA ? `Estufa (${NOMBRE_PARED[l.pared].toLowerCase()})` : nombreDe(it)
+    const alto = arriba.find((x) => !sinCaja(x.modelo) && x.id !== camp?.id)
+    if (camp && alto) avisos.push(`${nombreDe(alto)} queda en parte arriba de ${que}: el vapor y la grasa lo dañan. Recórrelo para que sólo la campana quede encima.`)
+    if (!camp) {
+      if (l.pared === "isla") avisos.push(`Consejo: ${que} de la isla necesita campana de isla (va colgada del techo): pídela aparte, aquí no se diseña.`)
+      else if (alto) avisos.push(`${nombreDe(alto)} queda justo arriba de ${que} sin campana: el vapor y la grasa lo dañan. Cámbialo por «Campana de pared» o «Alto con campana empotrada».`)
+      else avisos.push(`Consejo: ${nombreC} no tiene campana arriba: agrégala desde «Cocción».`)
+      continue
+    }
+    const lc = lugar[camp.id]
+    const corrida = Math.round((lc.s0 + lc.s1) / 2 - (l.s0 + l.s1) / 2)
+    if (Math.abs(corrida) > CENTRO_CAMPANA) avisos.push(`${nombreDe(camp)} está ${Math.abs(corrida)} mm corrida del centro de ${que}: céntrala sobre ella.`)
+    if (lc.s1 - lc.s0 < l.s1 - l.s0 - 5) avisos.push(`${nombreDe(camp)} mide ${Math.round(lc.s1 - lc.s0)} mm y ${que} ${Math.round(l.s1 - l.s0)} mm: lo común es que la campana sea igual o más ancha.`)
+    const d = Math.round(lc.z0 - zQ)
+    if (d < CAMPANA_DIST.min || d > CAMPANA_DIST.max) avisos.push(`${nombreDe(camp)} queda a ${d} mm de ${que}: lo común es de ${CAMPANA_DIST.min} a ${CAMPANA_DIST.max} mm (confírmalo con el manual de tu campana). Muévela con la altura de los altos o con su alto.`)
+  }
+  for (const it of items) {
+    const l = lugar[it.id]
+    if (!l || !esCampana(it.modelo)) continue
+    if (!items.some((x) => esCoccion(x.modelo) && lugar[x.id] && encima(l, lugar[x.id]))) avisos.push(`${nombreDe(it)} no tiene estufa ni parrilla abajo: ponla sobre «Estufa de piso» o «Bajo para parrilla».`)
+  }
+
   // ---- techo: los muebles altos caben parados y se pueden levantar (se paran girándolos) ----
   for (const it of items) {
     const l = lugar[it.id]
     if (!l || esHueco(it.modelo) || l.pared === "isla") continue
     const techo = Math.min(c.alto, c.reales?.[l.pared as ParedReal]?.techo || Infinity)
-    const nombreM = `${prefijo[it.id]?.trim() || ""} ${modeloDe(it.modelo)!.nombre}`.trim()
+    const nombreM = nombreDe(it)
     if (l.z1 > techo - 0.5) avisos.push(`${nombreM} mide hasta ${Math.round(l.z1)} mm y el techo ${techo < c.alto ? "en su punto más bajo " : ""}está a ${Math.round(techo)} mm: no cabe.`)
     else if (l.fila === "piso" && Math.hypot(l.z1 - l.z0, it.fondo) > techo - 5)
       avisos.push(`${nombreM}: acostado no se puede parar (su diagonal mide ${Math.round(Math.hypot(l.z1 - l.z0, it.fondo))} mm y el techo está a ${Math.round(techo)} mm). Ármalo en su lugar o bájale ${Math.ceil(Math.hypot(l.z1 - l.z0, it.fondo) - techo + 10)} mm.`)
@@ -609,9 +749,11 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
     const z0 = zAbertura(ab), z1 = z0 + ab.alto
     for (const it of items) {
       const l = lugar[it.id]
-      if (!l || l.pared !== ab.pared || esHueco(it.modelo)) continue
+      if (!l || l.pared !== ab.pared || (esHueco(it.modelo) && !esAparato(it.modelo))) continue
       const a0 = base + l.s0, a1 = base + l.s1
-      if (a0 < ab.desde + ab.ancho - 5 && a1 > ab.desde + 5 && l.z0 < z1 - 5 && l.z1 > z0 + 5)
+      // la chimenea de la campana sube hasta el techo
+      const lz1 = it.modelo === CAMPANA ? techoDe(l.pared) : l.z1
+      if (a0 < ab.desde + ab.ancho - 5 && a1 > ab.desde + 5 && l.z0 < z1 - 5 && lz1 > z0 + 5)
         avisos.push(`${prefijo[it.id]?.trim() || ""} ${modeloDe(it.modelo)!.nombre} tapa ${ab.tipo === "puerta" ? "la puerta" : "la ventana"} de la ${NOMBRE_PARED[ab.pared].toLowerCase()}.`.trim())
     }
   }
@@ -646,7 +788,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
   if (enLado("izq")) muros.push({ lo: [-e, W, 0], hi: [0, W + e, H], eje: "y" })
   if (enLado("der")) muros.push({ lo: [LA, W, 0], hi: [LA + e, W + e, H], eje: "y" })
 
-  return { tableros, avisos, lugar, prefijo, largo, paredes, colocacion, muros, vidrios, W, inicioLado, islaY, cubiertas, frenteA }
+  return { tableros, avisos, lugar, prefijo, largo, paredes, colocacion, muros, vidrios, W, inicioLado, islaY, cubiertas, frenteA, aparatos }
 }
 
 /** Mueble (id) al que pertenece un tablero, por el prefijo de su nombre. */

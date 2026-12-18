@@ -100,7 +100,7 @@ const deThree = (v: THREE.Vector3): Pt => [v.x, -v.z, v.y]
 
 // cocina en habitación: cada tramo se fabrica derecho y aquí se gira a su lugar
 export type ColocacionVista = { x0: number; x1: number; origen: number; giro: number; dx: number; dy: number }
-export type AmbienteVista = { muros: { lo: Pt; hi: Pt; eje?: "x" | "y" }[]; vidrios: { lo: Pt; hi: Pt; eje?: "x" | "y" }[]; aparatos?: { tipo: string; lo: Pt; hi: Pt }[] }
+export type AmbienteVista = { muros: { lo: Pt; hi: Pt; eje?: "x" | "y" }[]; vidrios: { lo: Pt; hi: Pt; eje?: "x" | "y" }[]; aparatos?: { tipo: string; lo: Pt; hi: Pt; frente?: "x-" | "x+" | "y-" | "y+" }[] }
 const matrizTramo = (c: ColocacionVista) =>
   new THREE.Matrix4().makeTranslation(c.dx, 0, -c.dy).multiply(new THREE.Matrix4().makeRotationY(c.giro)).multiply(new THREE.Matrix4().makeTranslation(-c.origen, 0, 0))
 
@@ -619,7 +619,17 @@ export default function Mueble3D({
       // refri: línea de las puertas (congelador arriba)
       if (ap.tipo === "refri") caja({ lo: [x0 + 5, y0 - 2, z0 + (z1 - z0) * 0.68], hi: [x1 - 5, y0, z0 + (z1 - z0) * 0.68 + 8] }, negro())
       // lavavajillas y estufa: tablero de mandos negro arriba al frente
-      if (ap.tipo === "lavavajillas" || ap.tipo === "estufa") caja({ lo: [x0 + 5, y0 - 2, z1 - 90], hi: [x1 - 5, y0, z1 - 20] }, negro())
+      // (en la cara que mira al cuarto: -y si no se dice)
+      if (ap.tipo === "lavavajillas" || ap.tipo === "estufa") {
+        const f = ap.frente || "y-"
+        const za = z1 - 90, zb = z1 - 20
+        const panel: { lo: Pt; hi: Pt } =
+          f === "y-" ? { lo: [x0 + 5, y0 - 2, za], hi: [x1 - 5, y0, zb] }
+          : f === "y+" ? { lo: [x0 + 5, y1, za], hi: [x1 - 5, y1 + 2, zb] }
+          : f === "x-" ? { lo: [x0 - 2, y0 + 5, za], hi: [x0, y1 - 5, zb] }
+          : { lo: [x1, y0 + 5, za], hi: [x1 + 2, y1 - 5, zb] }
+        caja(panel, negro())
+      }
     }
     s.scene.add(amb)
   }, [ambiente])
