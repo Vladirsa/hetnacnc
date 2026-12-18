@@ -63,13 +63,13 @@ import { TABLEROS_INICIO } from "@/lib/generador/tableros"
 import { herrajeDe } from "@/lib/generador/herrajes"
 import { BibliotecaHerrajes, useHerrajes } from "../BibliotecaHerrajes"
 import { mandarVariosAFabricar } from "@/lib/generador/aCotizador"
-import { avisosHojas, hojasParaFabricar, textoHojas } from "@/lib/generador/hojasFabricar"
+import { avisosHojas, hojasParaFabricar, materialReferencia, textoHojas } from "@/lib/generador/hojasFabricar"
 import { HOJA_MELAMINA_16, HOJA_TRIPLAY_15, LEYENDA_REFERENCIA } from "@/lib/cotizador/referencias-dueno"
 import type { AmbienteVista, ArrastreMueble } from "../Mueble3D"
 import type { DisenoInicial } from "../GeneradorTableros"
 import { BTN, CAMPO, Chip, Contador, IconoModelo, Medida, Num, SUBTITULO } from "./controles"
 import { Proyectos } from "./Proyectos"
-import { DOC_INICIO, FRENTES, GUARDADO, leerDoc, NOMBRE_INICIO, NOMBRE_NUEVO, type Doc } from "./docEstudio"
+import { DOC_INICIO, FRENTES, GROSORES_PROYECTO, GUARDADO, grosorPara, leerDoc, NOMBRE_INICIO, NOMBRE_NUEVO, type Doc } from "./docEstudio"
 
 const Mueble3D = dynamic(() => import("../Mueble3D"), { ssr: false, loading: () => <div className="grid h-full place-items-center text-[13px] text-[#8A97AB]">Cargando el 3D…</div> })
 const PlanoEscena = dynamic(() => import("./PlanoEscena"), { ssr: false })
@@ -96,10 +96,24 @@ const HOJA_M2 = (1220 * 2440) / 1e6
 const acotarPanel = (n: number) => Math.round(Math.max(200, Math.min(560, n)))
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`
 
-// precio por hoja que dio el dueño (los demás materiales van aparte)
+// tipos de tablero para todo el proyecto (la melamina escoge además su color)
+const TIPOS_TABLERO: { id: string; nombre: string; nota: string; es: (m: string) => boolean }[] = [
+  { id: "melamina-blanca", nombre: "Melamina", nota: "Con canto de PVC; muchos colores", es: (m) => m.startsWith("melamina") },
+  { id: "mdf-brillo", nombre: "MDF alto brillo", nota: "Blanco brillante, con canto", es: (m) => m === "mdf-brillo" },
+  { id: "mdf", nombre: "MDF para pintar", nota: "Crudo: se pinta o laquea", es: (m) => m === "mdf" },
+  { id: "triplay-pino", nombre: "Triplay", nota: "De pino: barniz o pintura", es: (m) => m.startsWith("triplay") },
+  { id: "encino", nombre: "Madera de encino", nota: "Maciza: el taller la cotiza aparte", es: (m) => m === "encino" },
+]
+
+// precio por hoja de 122 × 244: el que dio el dueño y, para MDF y triplay, el de referencia
+// del cotizador. El MDF alto brillo y la madera maciza van aparte (el taller los cotiza).
 function precioHoja(material: string, grosor: number) {
   if (material.startsWith("melamina")) return HOJA_MELAMINA_16
   if (material.startsWith("triplay") && Math.round(grosor) === 15) return HOJA_TRIPLAY_15
+  if (material === "mdf" || material === "hdf" || material.startsWith("triplay")) {
+    const ref = materialReferencia(material.startsWith("triplay") ? "Triplay" : "MDF", grosor)
+    return ref && ref.unidad === "hoja" ? ref.precio : 0
+  }
   return 0
 }
 
@@ -113,6 +127,8 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   const [pasado, setPasado] = useState<Doc[]>([])
   const [futuro, setFuturo] = useState<Doc[]>([])
   const { items, material, tirador, disenoFrente, cubierta, alturaAltos, cuarto } = doc
+  // grosor de la estructura: el escogido, si el material lo tiene (si no, el más cercano)
+  const grosor = grosorPara(material, doc.grosor ?? ESCENA_INICIO.grosor)
   // herrajes de las uniones: el del proyecto (confirmat si no se escogió) y los que piden los muebles
   const herrajesLista = useHerrajes()
   const herrajeProyecto = doc.herraje || herrajeDe("confirmat")
@@ -207,12 +223,12 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   }
 
   // ---- escena, piezas y precio ----
-  const escena = useMemo(() => armarEscena(items, { ...ESCENA_INICIO, cubierta, alturaAltos, cuarto }), [items, cubierta, alturaAltos, cuarto])
+  const escena = useMemo(() => armarEscena(items, { ...ESCENA_INICIO, grosor, cubierta, alturaAltos, cuarto }), [items, grosor, cubierta, alturaAltos, cuarto])
   const paredes = escena.paredes
   const paredAgregar: Pared = paredes.includes(paredActiva) ? paredActiva : "A"
   const m = useMemo(
-    () => muebleCompleto(escena.tableros, { ...TABLEROS_INICIO, union: "biblioteca", herraje: herrajeProyecto, herrajes: herrajesDoc, grosor: ESCENA_INICIO.grosor, varios: true, material, tirador, disenoFrente }),
-    [escena, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc],
+    () => muebleCompleto(escena.tableros, { ...TABLEROS_INICIO, union: "biblioteca", herraje: herrajeProyecto, herrajes: herrajesDoc, grosor, varios: true, material, tirador, disenoFrente }),
+    [escena, grosor, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc],
   )
   const piezas3D = useMemo(() => m.piezas.map((p) => ({ ...p, color: materialDe(p.material).color, veta: materialDe(p.material).veta })), [m])
   // piezas (por su índice en el 3D) de cada mueble
@@ -310,7 +326,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   }
   // lo que de verdad se arma (la receta del modelo con lo de inicio de su tipo y lo que cambió el cliente)
   const efectivo = sel && selModelo ? (() => {
-    const op = opcionesModelo(selModelo, sel, ESCENA_INICIO.grosor)
+    const op = opcionesModelo(selModelo, sel, grosor)
     return { frente: sel.frente || op.frente, repisas: sel.repisas ?? op.repisas, cajones: sel.cajones ?? op.cajones, cajonesInt: sel.cajonesInt ?? op.cajonesInternos ?? 0, movibles: sel.movibles ?? !!op.repisasMovibles }
   })() : null
   const editar = (cambio: Partial<ItemEscena>) => sel && cambiar((xs) => xs.map((it) => (it.id === sel.id ? { ...it, ...cambio } : it)))
@@ -544,7 +560,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
         })
         .map((it) => {
           const md = modeloDe(it.modelo)!
-          const op = opcionesModelo(md, it, ESCENA_INICIO.grosor)
+          const op = opcionesModelo(md, it, grosor)
           const f = it.frente || op.frente
           // el detalle se cuenta de las piezas que de verdad salieron (lo que no cupo no aparece)
           const pre = `${escena.prefijo[it.id]}${md.nombre}: ` // los tableros se llaman "M1 Closet esquinero: Repisa 1"
@@ -624,14 +640,14 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   const editarAbertura = (id: string, c: Partial<Abertura>) => cambiarCuarto({ aberturas: cuarto.aberturas.map((a) => (a.id === id ? { ...a, ...c } : a)) })
 
   // el paso 2 se rehace sólo si cambian los tableros o sus acabados (no por mover una ventana)
-  const claveDiseno = useMemo(() => JSON.stringify([escena.tableros, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc]), [escena, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc])
+  const claveDiseno = useMemo(() => JSON.stringify([escena.tableros, grosor, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc]), [escena, grosor, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc])
   const [clavePaso2, setClavePaso2] = useState("")
   const [inicialPaso2, setInicialPaso2] = useState<DisenoInicial | null>(null)
   useEffect(() => {
     if (paso !== 2 || clavePaso2 === claveDiseno) return
-    setInicialPaso2({ nombre, tableros: escena.tableros, grosor: ESCENA_INICIO.grosor, union: "biblioteca", herraje: herrajeProyecto, herrajes: herrajesDoc, material, tirador, disenoFrente, varios: true })
+    setInicialPaso2({ nombre, tableros: escena.tableros, grosor, union: "biblioteca", herraje: herrajeProyecto, herrajes: herrajesDoc, material, tirador, disenoFrente, varios: true })
     setClavePaso2(claveDiseno)
-  }, [paso, claveDiseno, clavePaso2, nombre, escena, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc])
+  }, [paso, claveDiseno, clavePaso2, nombre, escena, grosor, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc])
   const nMuebles = items.filter((x) => !sinCaja(x.modelo)).length
 
   // ---- barra de arriba ----
@@ -927,6 +943,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
                 cuarto={cuarto}
                 selId={selId}
                 paredFrente={paredFrente}
+                grosor={grosor}
                 alElegir={elegir}
                 alSeparar={(cambios) => cambiar((xs) => xs.map((x) => (x.id in cambios ? { ...x, separacion: cambios[x.id] || undefined } : x)))}
               />
@@ -1239,6 +1256,31 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
           <section className="mt-4 space-y-3 border-t border-[#1F2937] pt-4">
             <h2 className="text-[13px] font-bold uppercase tracking-wide text-[#C9D2E0]">Todo el proyecto</h2>
             <div>
+              <span className={SUBTITULO}>Tablero</span>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tipo de tablero">
+                {TIPOS_TABLERO.map((t) => {
+                  const activo = t.es(material)
+                  return (
+                    <Chip key={t.id} activo={activo} onClick={() => !activo && cambiarDoc((d) => ({ material: t.id, grosor: grosorPara(t.id, d.grosor ?? grosor) }))} title={t.nota}>
+                      {t.nombre}
+                    </Chip>
+                  )
+                })}
+              </div>
+            </div>
+            <div>
+              <span className={SUBTITULO}>Grosor de la estructura</span>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Grosor de la estructura">
+                {(materialDe(material).grosores.filter((g) => GROSORES_PROYECTO.includes(g)).length ? materialDe(material).grosores.filter((g) => GROSORES_PROYECTO.includes(g)) : [grosor]).map((g) => (
+                  <Chip key={g} activo={grosor === g} onClick={() => cambiarDoc(() => ({ grosor: g }))} title={`${g} mm`}>
+                    {g} mm
+                  </Chip>
+                ))}
+              </div>
+              <p className="mt-1 text-[11px] leading-snug text-[#8A97AB]">Costados, piso, techo y repisas. El fondo va en HDF de 3 mm.</p>
+            </div>
+            {materialDe(material).canto && (
+            <div>
               <span className={SUBTITULO}>Color</span>
               <div className="flex flex-wrap gap-1.5">
                 {MATERIALES.filter((x) => x.canto).map((x) => (
@@ -1247,6 +1289,8 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
               </div>
               <p className="mt-1 text-[11px] text-[#8A97AB]">{materialDe(material).nombre}</p>
             </div>
+            )}
+            {!materialDe(material).canto && <p className="text-[11px] leading-snug text-[#8A97AB]">{materialDe(material).nombre}: sin canto de PVC. Las orillas se lijan y se pintan o barnizan.</p>}
             <div>
               <span className={SUBTITULO}>Para abrir</span>
               <div className="flex flex-wrap gap-1.5">

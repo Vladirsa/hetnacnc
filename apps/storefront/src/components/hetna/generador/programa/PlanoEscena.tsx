@@ -45,12 +45,13 @@ type Props = {
   paredFrente: Pared
   alElegir: (id: string | null) => void
   alSeparar: (cambios: Record<string, number>) => void // separación nueva de cada mueble (un solo paso de deshacer)
+  grosor?: number // de la estructura (sin dato: el de inicio)
 }
 
 // arrastre: cuánto se movió a lo largo de la pared (ya con el imán)
 type Arrastre = { id: string; x0: number; y0: number; ds: number; pego: boolean; movio: boolean; mmPx: number }
 
-export default function PlanoEscena({ modo, escena, items, cuarto, selId, paredFrente, alElegir, alSeparar }: Props) {
+export default function PlanoEscena({ modo, escena, items, cuarto, selId, paredFrente, alElegir, alSeparar, grosor = ESCENA_INICIO.grosor }: Props) {
   const ref = useRef<SVGSVGElement>(null)
   const [arr, setArr] = useState<Arrastre | null>(null)
 
@@ -291,7 +292,7 @@ export default function PlanoEscena({ modo, escena, items, cuarto, selId, paredF
               <rect x={x[0]} y={Y(l.z1)} width={x[1] - x[0]} height={l.z1 - l.z0} fill={elegido ? "rgba(255,106,26,0.25)" : esHueco(it.modelo) ? "rgba(0,0,0,0.02)" : "#FFFFFF"} stroke={elegido ? NARANJA : TINTA} strokeWidth={elegido ? 2.5 : 1.2} strokeDasharray={esHueco(it.modelo) ? "6 4" : undefined} vectorEffect="non-scaling-stroke">
                 <title>{`${modeloDe(it.modelo)?.nombre}: ${it.ancho} × ${it.alto} mm`}</title>
               </rect>
-              <Frente it={it} x0={x[0]} x1={x[1]} z0={l.z0} z1={l.z1} />
+              <Frente it={it} x0={x[0]} x1={x[1]} z0={l.z0} z1={l.z1} grosor={grosor} />
               <text x={(x[0] + x[1]) / 2} y={Y((l.z0 + l.z1) / 2)} fontSize={fs * 0.75} textAnchor="middle" dominantBaseline="middle" fill={elegido ? NARANJA : SUAVE} pointerEvents="none">
                 {esAparato(it.modelo) ? (it.modelo === ESTUFA ? "estufa" : "campana") : esHueco(it.modelo) ? "libre" : `${cm(it.alto)} alto`}
               </text>
@@ -324,10 +325,10 @@ export default function PlanoEscena({ modo, escena, items, cuarto, selId, paredF
 }
 
 // líneas de puertas, cajones y repisas en el frente
-function Frente({ it, x0, x1, z0, z1 }: { it: ItemEscena; x0: number; x1: number; z0: number; z1: number }) {
+function Frente({ it, x0, x1, z0, z1, grosor }: { it: ItemEscena; x0: number; x1: number; z0: number; z1: number; grosor: number }) {
   const m = modeloDe(it.modelo)
   if (!m || sinCaja(it.modelo)) return null
-  const op = opcionesModelo(m, it, ESCENA_INICIO.grosor)
+  const op = opcionesModelo(m, it, grosor)
   const f = it.frente || op.frente
   const Y = (z: number) => -z
   const h = z1 - z0, w = x1 - x0, xm = (x0 + x1) / 2
