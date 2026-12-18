@@ -15,7 +15,7 @@ import {
 import { servicioTalleres } from "../../../lib/alta-taller"
 import { cupoLicitacion } from "../../../lib/licitacion-plan"
 import { NOMBRE_ETAPA, asegurarSeguimiento, etapaDe } from "../../../lib/seguimiento"
-import { asegurarPropuestaFormal, limpiarDesglose } from "../../../lib/licitacion-propuesta"
+import { asegurarPropuestaFormal, desgloseVigente } from "../../../lib/licitacion-propuesta"
 import { T_INVITADO, asegurarPrivacidad, modalidadDe, relacionesTaller, tallerPuedeVer, trabajoParaTaller } from "../../../lib/licitacion-privacidad"
 import { asegurarCobro, cuentaTaller, pctComision, planComision } from "../../../lib/licitacion-cobro"
 import { asegurarExtra, preguntasDe, rangoGanador } from "../../../lib/licitacion-extra"
@@ -212,7 +212,7 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
           condiciones_pago: f.condiciones_pago || "",
           garantia: f.garantia || "",
           observaciones: f.observaciones || "",
-          desglose: limpiarDesglose(f.desglose),
+          desglose: desgloseVigente(f.desglose, Number(f.precio)),
           adjuntos: (Array.isArray(f.adjuntos) ? f.adjuntos : []).map((a: any) => ({ clave: a.clave, nombre: a.nombre, tamano: a.tamano })),
         }
       : null,

@@ -90,7 +90,7 @@ export default function TablaPropuestas({
   // Fase B3: una fila por parte que desglosó al menos un taller, justo debajo del precio total
   const partes: Fila[] = partesConMonto(propuestas.map((p) => p.desglose)).map(([k, nombre]) => ({
     etiqueta: nombre,
-    valor: (p) => (p.desglose?.[k] ? pesos(p.desglose[k] as number) : <span className="text-xs text-[#8A867B]"><T>Sin desglosar</T></span>),
+    valor: (p) => (p.desglose?.[k] ? `${pesos(p.desglose[k] as number)} ${p.moneda || "MXN"}` : <span className="text-xs text-[#8A867B]"><T>Sin desglosar</T></span>),
     num: (p) => p.desglose?.[k] ?? null,
     mejor: "menor",
   }))

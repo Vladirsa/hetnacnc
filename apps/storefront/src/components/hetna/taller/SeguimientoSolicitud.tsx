@@ -136,7 +136,7 @@ export default function SeguimientoSolicitud({ token, s }: { token: string; s: V
           {/* Fase B3: saldo contra entrega; el resto se paga arriba (PagoSolicitud) */}
           {s.cobro?.siguiente?.tipo === "resto" && (
             <p className="w-full rounded-lg bg-[#FFF1E6] px-3 py-2 text-sm font-semibold text-[#8A3B05]" data-testid="saldo-pendiente">
-              <T>Te falta pagar el resto:</T> {pesos(s.cobro.siguiente.monto)} <T>MXN. Págalo arriba cuando recibas tu pedido.</T>
+              <T>Te falta pagar el resto:</T> {pesos(s.cobro.siguiente.monto)} <T>MXN. Págalo abajo, en «Falta pagar el resto», cuando recibas tu pedido.</T>
             </p>
           )}
           <button

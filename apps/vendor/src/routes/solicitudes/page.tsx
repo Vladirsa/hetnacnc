@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { T, traducir } from "../../lib/idioma"
-import { useEffect, useState } from "react"
+import { useEffect, useId, useState } from "react"
 import type { RouteConfig } from "@mercurjs/dashboard-sdk"
 
 const Icono = (props) => (
@@ -1023,22 +1023,23 @@ const sumaDesglose = (d) => Math.round(PARTES_DESGLOSE.reduce((a, [k]) => a + mo
 
 function DesglosePropuesta({ f, set, pidio }) {
   const [abierto, setAbierto] = useState(pidio || sumaDesglose(f.desglose) > 0)
+  const idPanel = useId()
   const suma = sumaDesglose(f.desglose)
   const precio = montoDe(f.precio)
   const cuadra = !suma || Math.abs(suma - precio) <= 1
   const setParte = (k, v) => set("desglose", { ...(f.desglose || {}), [k]: v })
   return (
     <div style={{ marginTop: 12, border: "1px solid #E7E4DC", borderRadius: 10, padding: "10px 12px", background: pidio ? "#FFF8EE" : "#fff" }}>
-      <button type="button" aria-expanded={abierto} onClick={() => setAbierto((x) => !x)} style={{ ...S.btn2, border: 0, padding: 0, background: "none", fontWeight: 700, fontSize: 13, color: "#142033" }}>
-        <T>{abierto ? "▾" : "▸"}</T> <T>Precio por partes</T> <span style={{ fontWeight: 400, color: "#6B675C" }}><T>{pidio ? "— el cliente pidió cotizar cada parte por separado" : "(opcional)"}</T></span>
+      <button type="button" aria-expanded={abierto} aria-controls={idPanel} onClick={() => setAbierto((x) => !x)} style={{ ...S.btn2, border: 0, padding: 0, background: "none", fontWeight: 700, fontSize: 13, color: "#142033" }}>
+        <span aria-hidden="true">{abierto ? "▾" : "▸"}</span> <T>Precio por partes</T> <span style={{ fontWeight: 400, color: "#6B675C" }}><T>{pidio ? "— el cliente pidió cotizar cada parte por separado" : "(opcional)"}</T></span>
       </button>
       {abierto && (
-        <>
+        <div id={idPanel}>
           <div style={{ ...S.grid, marginTop: 8 }}>
             {PARTES_DESGLOSE.map(([k, nombre]) => (
               <div key={k}>
-                <label style={S.label}><T>{nombre}</T></label>
-                <input style={S.input} inputMode="decimal" value={f.desglose?.[k] ?? ""} onChange={(e) => setParte(k, e.target.value)} placeholder="0" />
+                <label style={S.label} htmlFor={`${idPanel}-${k}`}><T>{nombre}</T></label>
+                <input id={`${idPanel}-${k}`} style={S.input} inputMode="decimal" value={f.desglose?.[k] ?? ""} onChange={(e) => setParte(k, e.target.value)} placeholder="0" />
               </div>
             ))}
           </div>
@@ -1050,7 +1051,7 @@ function DesglosePropuesta({ f, set, pidio }) {
             )}
           </p>
           <p style={{ margin: "4px 0 0", fontSize: 12, color: "#6B675C" }}><T>Deja en 0 lo que no hagas. El cliente paga el precio total; el desglose le sirve para comparar parte por parte.</T></p>
-        </>
+        </div>
       )}
     </div>
   )

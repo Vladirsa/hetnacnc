@@ -83,6 +83,14 @@ export function limpiarDesglose(v: unknown): Desglose | null {
   return Object.keys(d).length ? d : null
 }
 
+/** El desglose guardado, sólo si todavía suma el precio total (±$1); si no, null (no se muestra uno que no cuadra). */
+export function desgloseVigente(v: unknown, precio: number): Desglose | null {
+  const d = limpiarDesglose(typeof v === "string" ? (() => { try { return JSON.parse(v) } catch { return null } })() : v)
+  if (!d) return null
+  const suma = r2(Object.values(d).reduce((a, b) => a + (b || 0), 0))
+  return Math.abs(suma - Number(precio)) <= 1 ? d : null
+}
+
 /** El desglose del cuerpo de la propuesta: la suma tiene que dar el precio total (±$1). */
 export function leerDesglose(v: unknown, precio: number): { desglose: Desglose | null; error?: string } {
   const desglose = limpiarDesglose(v)
