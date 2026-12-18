@@ -11,13 +11,14 @@
 import ClipperLib from "clipper-lib"
 
 import type { Dibujo, Trazo } from "@/lib/generador/vectores"
+import { type RelieveDoc, relieveValido } from "@/lib/relieve/documento"
 
 export type P = [number, number]
 export type Nodo = { p: P; a?: P; b?: P }
 export type Forma = { id: string; nodos: Nodo[]; cerrada: boolean; capa: string; grupo?: string }
 export type Capa = { id: string; nombre: string; color: string; visible: boolean; maquinar: boolean }
 export type Hoja = { ancho: number; alto: number; espesor: number }
-export type Documento = { version: 1; nombre: string; formas: Forma[]; capas: Capa[]; hoja: Hoja; unidades: "mm" | "in" }
+export type Documento = { version: 1; nombre: string; formas: Forma[]; capas: Capa[]; hoja: Hoja; unidades: "mm" | "in"; relieve?: RelieveDoc }
 export type Caja = { x0: number; y0: number; x1: number; y1: number }
 
 export const TOL = 0.02
@@ -700,6 +701,7 @@ export function documentoValido(x: unknown): Documento | null {
     capas,
     hoja: { ancho: num(d.hoja.ancho) ? d.hoja.ancho : 600, alto: num(d.hoja.alto) ? d.hoja.alto : 400, espesor: num(d.hoja.espesor) ? d.hoja.espesor : 18 },
     unidades: d.unidades === "in" ? "in" : "mm",
+    ...(relieveValido(d.relieve) ? { relieve: relieveValido(d.relieve) } : {}),
   }
 }
 

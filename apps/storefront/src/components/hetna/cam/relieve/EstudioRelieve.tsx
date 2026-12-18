@@ -60,6 +60,12 @@ export function EstudioRelieve() {
       const d = documentoValido(JSON.parse(localStorage.getItem(LLAVE_DISENO) || "null"))
       if (!d || !d.formas.some((f) => f.cerrada)) return setAviso("En Diseñar no hay formas cerradas. Dibuja o importa algo allá primero.")
       setDoc(d)
+      // Si en Diseñar ya se modeló el relieve, se traen sus pasos (perfil, altura…) y sus ajustes generales
+      if (d.relieve?.pasos.length) {
+        setAjustes(Object.fromEntries(d.relieve.pasos.map((p) => [p.id, p])))
+        setSuavizado(d.relieve.suavizado)
+        setMolde(d.relieve.molde)
+      }
       setAviso("")
     } catch {
       setAviso("No se pudo leer el diseño de este navegador.")
