@@ -574,7 +574,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     const ok = mandarVariosAFabricar(
       [...hp.archivos, ...(etiquetas ? [{ nombre: nombreArchivo("lista-de-corte-y-etiquetas.pdf"), contenido: etiquetas }] : [])],
       locale || "mx",
-      { pieza: `${nombre} (${m.piezas.length} piezas)`, medidas: `${hp.hojas} ${hp.hojas === 1 ? "hoja" : "hojas"} con las piezas acomodadas`, material: mats, proceso: "Corte CNC", cantidad: `1 proyecto (${m.piezas.length} piezas)`, nota: nota.slice(0, 1400), ...(hp.estimado ? { estimado: hp.estimado } : {}) },
+      { pieza: `${nombre} (${m.piezas.length} piezas)`, medidas: `${hp.hojas} ${hp.hojas === 1 ? "hoja" : "hojas"} con las piezas acomodadas`, material: mats, proceso: "Corte CNC", cantidad: `1 proyecto (${m.piezas.length} piezas)`, nota: nota.slice(0, 1400), ...(hp.estimado ? { estimado: hp.estimado } : {}), partes: { cantoM: m.cantoMetros, muebles: nMuebles, herrajes: m.compras.some((c) => !/^Canto/.test(c.nombre)) } },
       nombreArchivo("hojas.zip"),
     )
     if (!ok) {

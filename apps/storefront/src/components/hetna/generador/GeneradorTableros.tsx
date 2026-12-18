@@ -579,7 +579,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
     const nota = [`${nombre}: ${m.piezas.length} piezas, ${Math.round(m.medidas.ancho)} × ${Math.round(m.medidas.fondo)} × ${Math.round(m.medidas.alto)} mm.`, `Material: ${textoHojas(hp)}.`, m.cantoMetros ? `Canto: ${m.cantoMetros} m.` : "", herr.length ? `Herrajes: ${herr.join(", ")}.` : "", avisosHojas(hp), fabricar ? "Quiero que me lo corten." : "Quiero el precio del corte."].filter(Boolean).join(" ")
     // Precio de cliente: la solicitud de /cotizar con el mueble, su material
     // (melamina tal cual, como texto) y sus piezas; ya no la app del taller.
-    const datos = { pieza: `${nombre} (${m.piezas.length} piezas)`, medidas: medidasTxt, material: materialTexto, proceso: "Corte CNC", cantidad: `${copias} ${copias === 1 ? "mueble" : "muebles"} (${m.piezas.length} piezas cada uno)`, nota: nota.slice(0, 1400), ...(hp.estimado ? { estimado: hp.estimado } : {}) }
+    const datos = { pieza: `${nombre} (${m.piezas.length} piezas)`, medidas: medidasTxt, material: materialTexto, proceso: "Corte CNC", cantidad: `${copias} ${copias === 1 ? "mueble" : "muebles"} (${m.piezas.length} piezas cada uno)`, nota: nota.slice(0, 1400), ...(hp.estimado ? { estimado: hp.estimado } : {}), partes: { cantoM: m.cantoMetros * copias, muebles: copias, herrajes: m.compras.some((c) => !/^Canto/.test(c.nombre)) } }
     let ok: boolean
     if (filas.length <= MAX_ARCHIVOS_FABRICAR) {
       const piezasPaq = filas.map((f) => {

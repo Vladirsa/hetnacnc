@@ -40,6 +40,15 @@ export function aviso3d(d: Datos3d): string {
 // Proyectos de muebles (generador): estimado de referencia del corte con su
 // tablero, sin IVA, ya calculado con las piezas acomodadas en hojas.
 //   est_min=<pesos>&est_max=<pesos>
+/** Partes del proyecto de muebles (?canto_m=…&muebles=…&herrajes=1) para que el cliente pida cotizarlas. */
+export function partesDeParams(sp: Record<string, unknown>): { partes?: { cantoM?: number; muebles?: number; herrajes?: boolean } } {
+  const cantoM = num(sp.canto_m, 5000)
+  const muebles = num(sp.muebles, 200)
+  const herrajes = sp.herrajes === "1"
+  const partes = { ...(cantoM ? { cantoM: Math.round(cantoM * 10) / 10 } : {}), ...(muebles ? { muebles: Math.round(muebles) } : {}), ...(herrajes ? { herrajes } : {}) }
+  return Object.keys(partes).length ? { partes } : {}
+}
+
 export function estimadoDeParams(sp: Record<string, unknown>): { estimado?: { min: number; max: number } } {
   const min = num(sp.est_min, 5_000_000)
   const max = num(sp.est_max, 5_000_000)
