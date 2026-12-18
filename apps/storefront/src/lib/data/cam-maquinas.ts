@@ -13,7 +13,7 @@ export type MaquinaCam = {
   id: string
   nombre: string
   tipo: "router" | "laser" | "plasma"
-  post: "mach3" | "grbl" | "linuxcnc" | "laser_grbl" | "ncstudio" | "richauto" | "syntec" | "fanuc" | "haas" | "centroid" | "siemens" | "mach3_pulg" | "fanuc_pulg" | "haas_pulg" | "centroid_pulg" | "plasma_codigos_m" | "shopbot" | "shopbot_pulg"
+  post: "mach3" | "grbl" | "linuxcnc" | "laser_grbl" | "ncstudio" | "richauto" | "syntec" | "fanuc" | "haas" | "centroid" | "siemens" | "mach3_pulg" | "fanuc_pulg" | "haas_pulg" | "centroid_pulg" | "plasma_codigos_m" | "shopbot" | "shopbot_pulg" | "hpgl"
   tarifa: number // MXN por hora de máquina
   smax: number // S máximo del láser (GRBL: 1000)
   // Ficha de la máquina (fase 2A). Todo es opcional: 0 o ausente = sin capturar.
@@ -93,7 +93,7 @@ export type MaterialCam = {
 export type DatosCam = { maquinas: MaquinaCam[]; fresas: FresaCam[]; materiales: MaterialCam[] }
 
 const LLAVE = "cam_estudio"
-const POSTS = ["mach3", "grbl", "linuxcnc", "laser_grbl", "ncstudio", "richauto", "syntec", "fanuc", "haas", "centroid", "siemens", "mach3_pulg", "fanuc_pulg", "haas_pulg", "centroid_pulg", "plasma_codigos_m", "shopbot", "shopbot_pulg"]
+const POSTS = ["mach3", "grbl", "linuxcnc", "laser_grbl", "ncstudio", "richauto", "syntec", "fanuc", "haas", "centroid", "siemens", "mach3_pulg", "fanuc_pulg", "haas_pulg", "centroid_pulg", "plasma_codigos_m", "shopbot", "shopbot_pulg", "hpgl"]
 const REFRIGERANTES = ["ninguno", "m7", "m8"]
 const CLASES = ["aficionado", "semi", "industrial"]
 const CINEMATICAS = ["xyz", "xyza", "xyzb", "xyzc", "ab_mixed", "ac_table", "bc_table", "bc_head", "seis"]

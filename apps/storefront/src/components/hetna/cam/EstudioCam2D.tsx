@@ -75,7 +75,7 @@ const MAQUINAS_BASE: MaquinaCam[] = [
   { id: "base-plasma-grbl", nombre: "Plasma · GRBL", tipo: "plasma", post: "grbl", tarifa: 350, smax: 1000 },
   { id: "base-plasma-m", nombre: "Plasma · StarCAM / Starfire (M07 · M08)", tipo: "plasma", post: "plasma_codigos_m", tarifa: 350, smax: 1000 },
 ]
-const EXTENSION: Record<MaquinaCam["post"], string> = { mach3: "tap", grbl: "nc", linuxcnc: "ngc", laser_grbl: "nc", ncstudio: "nc", richauto: "nc", syntec: "nc", fanuc: "nc", haas: "nc", centroid: "nc", siemens: "mpf", mach3_pulg: "tap", fanuc_pulg: "nc", haas_pulg: "nc", centroid_pulg: "nc", plasma_codigos_m: "nc", shopbot: "sbp", shopbot_pulg: "sbp" }
+const EXTENSION: Record<MaquinaCam["post"], string> = { mach3: "tap", grbl: "nc", linuxcnc: "ngc", laser_grbl: "nc", ncstudio: "nc", richauto: "nc", syntec: "nc", fanuc: "nc", haas: "nc", centroid: "nc", siemens: "mpf", mach3_pulg: "tap", fanuc_pulg: "nc", haas_pulg: "nc", centroid_pulg: "nc", plasma_codigos_m: "nc", shopbot: "sbp", shopbot_pulg: "sbp", hpgl: "plt" }
 const POSTS: { id: MaquinaCam["post"]; nombre: string }[] = [
   { id: "mach3", nombre: "Mach3" },
   { id: "grbl", nombre: "GRBL" },
@@ -93,13 +93,14 @@ const POSTS: { id: MaquinaCam["post"]; nombre: string }[] = [
   { id: "centroid_pulg", nombre: "Centroid (pulgadas)" },
   { id: "shopbot", nombre: "ShopBot (.sbp, mm)" },
   { id: "shopbot_pulg", nombre: "ShopBot (.sbp, pulgadas)" },
+  { id: "hpgl", nombre: "HPGL (plotter / cortador de vinil, .plt)" },
   { id: "plasma_codigos_m", nombre: "Plasma StarCAM / Starfire (M07 · M08)" },
   { id: "laser_grbl", nombre: "Láser GRBL" },
 ]
 /** Qué controladores sirven para cada tipo de máquina (el motor aplica la misma regla). */
 const POSTS_PLASMA: MaquinaCam["post"][] = ["mach3", "linuxcnc", "grbl", "mach3_pulg", "plasma_codigos_m"]
 const postValido = (tipo: MaquinaCam["tipo"], post: MaquinaCam["post"]) =>
-  tipo === "laser" ? post === "laser_grbl" || post === "grbl" : tipo === "plasma" ? POSTS_PLASMA.includes(post) : post !== "laser_grbl" && post !== "plasma_codigos_m"
+  tipo === "laser" ? post === "laser_grbl" || post === "grbl" || post === "hpgl" : tipo === "plasma" ? POSTS_PLASMA.includes(post) : post !== "laser_grbl" && post !== "plasma_codigos_m"
 
 type TipoOp = "corte" | "fuera" | "dentro" | "linea" | "cajeado" | "grabado_v" | "barrenado" | "roscado" | "acanalado" | "textura" | "incrustacion_hembra" | "incrustacion_macho" | "laser_corte" | "laser_linea" | "laser_relleno" | "plasma_corte"
 const OPS_ROUTER: { id: TipoOp; nombre: string; nota: string }[] = [
