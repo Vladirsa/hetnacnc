@@ -14,6 +14,14 @@ export const FRENTES: { id: Frente; nombre: string }[] = [
   { id: "nada", nombre: "Abierto" },
 ]
 
+// grosores de la estructura que se pueden escoger (de 12 a 25 mm)
+export const GROSORES_PROYECTO = [12, 15, 16, 18, 19, 25]
+/** El grosor que sí tiene ese material, el más cercano al pedido. */
+export const grosorPara = (material: string, pedido: number) => {
+  const g = MATERIALES.find((x) => x.id === material)?.grosores.filter((n) => GROSORES_PROYECTO.includes(n)) || []
+  return g.length ? g.reduce((a, b) => (Math.abs(b - pedido) < Math.abs(a - pedido) ? b : a)) : 16
+}
+
 // todo lo que se diseña (lo que se deshace, se guarda en el navegador y abre el paso 2)
 const matValido = (v: unknown) => (typeof v === "string" && MATERIALES.some((x) => x.id === v) ? v : undefined)
 /** Cambios a piezas de un mueble: sólo material conocido o quitar, con nombres cortos (máx. 80 piezas). */
@@ -30,7 +38,7 @@ function leerPiezas(v: unknown): Record<string, AjustePieza> | undefined {
 }
 
 // herraje: el de las uniones de todo el proyecto; herrajes: los del cliente que piden sus muebles (por id)
-export type Doc = { items: ItemEscena[]; material: string; tirador: Tirador; disenoFrente: DisenoFrente; cubierta: boolean; alturaAltos: number; cuarto: Cuarto; herraje?: DefHerraje; herrajes?: DefHerraje[] }
+export type Doc = { items: ItemEscena[]; material: string; tirador: Tirador; disenoFrente: DisenoFrente; cubierta: boolean; alturaAltos: number; cuarto: Cuarto; herraje?: DefHerraje; herrajes?: DefHerraje[]; grosor?: number /* de la estructura; sin dato: el más cercano a 16 que tenga el material */ }
 export const DOC_INICIO = (): Doc => ({ items: escenaInicio(), material: "melamina-blanca", tirador: "jaladera", disenoFrente: "liso", cubierta: true, alturaAltos: ESCENA_INICIO.alturaAltos, cuarto: CUARTO_INICIO })
 export const GUARDADO = "hetna-programa-doc"
 const num = (v: unknown, min: number, max: number, def: number) => (typeof v === "number" && isFinite(v) ? Math.max(min, Math.min(max, Math.round(v))) : def)
@@ -116,6 +124,8 @@ export function leerDoc(g: unknown): Doc | null {
     cuarto,
     ...(leerHerraje(d.herraje) ? { herraje: leerHerraje(d.herraje)! } : {}),
     ...(Array.isArray(d.herrajes) ? { herrajes: d.herrajes.map(leerHerraje).filter((h): h is DefHerraje => !!h).slice(0, 12) } : {}),
+    // al final, como lo deja cambiarDoc (la firma de «sin guardar» compara el texto)
+    ...(typeof d.grosor === "number" && GROSORES_PROYECTO.includes(d.grosor) ? { grosor: d.grosor } : {}),
   }
 }
 

@@ -3,7 +3,7 @@ import { muebleCompleto } from "./componentes"
 import { herrajeDe, leerHerraje } from "./herrajes"
 import { escenaInicio, CAMPANA, CAMPANA_EMPOTRADA, CUARTO_INICIO, ESCENA_INICIO, ESTUFA, PARRILLA, RELLENO, anchoUtil, nombreEnMueble, deslizar, cambiosDeslizar, estirar, armarEscena, itemNuevo, type Cuarto, type ItemEscena } from "./escenaMuebles"
 import { TABLEROS_INICIO } from "./tableros"
-import { leerDoc } from "@/components/hetna/generador/programa/docEstudio"
+import { grosorPara, leerDoc } from "@/components/hetna/generador/programa/docEstudio"
 
 const it = (modelo: string, ancho: number): ItemEscena => ({ ...itemNuevo(modelo)!, ancho })
 const escena = (items: ItemEscena[], cuarto: Partial<Cuarto>) => armarEscena(items, { ...ESCENA_INICIO, cuarto: { ...CUARTO_INICIO, ...cuarto } })
@@ -292,5 +292,30 @@ describe("herrajes de las uniones en el cuarto", () => {
     })
     expect(leerHerraje({ id: "__proto__", nombre: "x" })).toBeNull()
     expect(leerHerraje("nada")).toBeNull()
+  })
+})
+
+describe("tablero y grosor del proyecto", () => {
+  test("el grosor escogido llega a las piezas de la estructura", () => {
+    const items = escenaInicio()
+    const e18 = armarEscena(items, { ...ESCENA_INICIO, grosor: 18 })
+    const m = muebleCompleto(e18.tableros, { ...TABLEROS_INICIO, union: "confirmat", grosor: 18, varios: true, material: "mdf" })
+    const costados = m.piezas.filter((p) => /Costado/.test(p.nombre))
+    expect(costados.length).toBeGreaterThan(0)
+    expect(costados.every((p) => p.grosor === 18 && p.material === "mdf")).toBe(true)
+  })
+  test("grosorPara usa el grosor que sí tiene el material", () => {
+    expect(grosorPara("mdf", 16)).toBe(15)
+    expect(grosorPara("mdf", 18)).toBe(18)
+    expect(grosorPara("encino", 18)).toBe(19)
+    expect(grosorPara("triplay-pino", 25)).toBe(18)
+    expect(grosorPara("no-existe", 18)).toBe(16)
+  })
+  test("leerDoc solo acepta grosores de la lista", () => {
+    expect(leerDoc({ items: [], cuarto: {}, grosor: 18 })!.grosor).toBe(18)
+    expect(leerDoc({ items: [], cuarto: {}, grosor: 3 })!.grosor).toBeUndefined()
+    expect(leerDoc({ items: [], cuarto: {}, grosor: "18" })!.grosor).toBeUndefined()
+    // al final, como lo deja cambiarDoc: si no, «sin guardar» no se apaga al guardar
+    expect(Object.keys(leerDoc({ items: [], cuarto: {}, grosor: 18 })!).at(-1)).toBe("grosor")
   })
 })
