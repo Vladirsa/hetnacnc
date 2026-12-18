@@ -86,3 +86,58 @@ export function resumenMaquina(m: MaquinaCam): string {
   const mesa = m.mesaX && m.mesaY ? `${m.mesaX}×${m.mesaY}` : ""
   return [m.nombre, tipo, clase, m.ejes && m.ejes > 3 ? `${m.ejes} ejes` : "", mesa, `$${m.tarifa}/h`].filter(Boolean).join(" · ")
 }
+
+/** Control del laboratorio de 4 y 5 ejes que corresponde al posprocesador de la tienda. */
+const CONTROL_DEL_LABORATORIO: Partial<Record<MaquinaCam["post"], string>> = {
+  mach3: "mach3", mach3_pulg: "mach3", grbl: "grbl", linuxcnc: "linuxcnc", fanuc: "fanuc", fanuc_pulg: "fanuc", haas: "haas", haas_pulg: "haas",
+  siemens: "siemens", ncstudio: "ncstudio", richauto: "dsp", syntec: "syntec", centroid: "acorn", centroid_pulg: "acorn",
+}
+
+export type MaquinaDelLaboratorio = {
+  id: string; name: string; kin: string; ctrl: string
+  lim: { x: [number, number]; y: [number, number]; z: [number, number] }
+  rot: [[number, number], [number, number]]; inv: [boolean, boolean]
+  pivot: number; tcp: boolean; rc: [number, number, number]; maxRPM: number; maxFeed: number; rapid: number
+}
+
+const SIN_LIMITE = 100000
+
+/**
+ * Las máquinas router de la biblioteca de la tienda, traducidas para el
+ * laboratorio de 4 y 5 ejes (que no las edita: se editan en la biblioteca).
+ * Se dejan fuera las que el laboratorio no calcula (láser, plasma, 6 ejes,
+ * letras de eje distintas a las de fábrica o un control que no conoce).
+ * La mesa se centra en X e Y; en Z se reparte 70 % hacia abajo y 30 % hacia
+ * arriba del cero de la pieza, que es una aproximación razonable.
+ */
+export function maquinasParaElLaboratorio(maquinas: MaquinaCam[]): MaquinaDelLaboratorio[] {
+  const salida: MaquinaDelLaboratorio[] = []
+  for (const m of maquinas) {
+    if (m.tipo !== "router") continue
+    const kin = cinematicaDelLaboratorio(m)
+    const ctrl = CONTROL_DEL_LABORATORIO[m.post]
+    if (!kin || !ctrl || !m.id) continue
+    const mitad = (v?: number, def = 400) => (v && v > 0 ? v / 2 : def)
+    const z = m.mesaZ && m.mesaZ > 0 ? m.mesaZ : 210
+    const rotativos = m.rotativos ?? []
+    const orden = ["A", "B", "C"]
+    const giran = rotativos.slice().sort((a, b) => orden.indexOf(a.letra) - orden.indexOf(b.letra))
+    const limite = (r?: EjeRotativo): [number, number] => (!r || r.giroLibre ? [-SIN_LIMITE, SIN_LIMITE] : [r.min, r.max])
+    salida.push({
+      id: m.id,
+      name: `${m.nombre} (tu máquina)`,
+      kin,
+      ctrl,
+      lim: { x: [-mitad(m.mesaX), mitad(m.mesaX)], y: [-mitad(m.mesaY, 300), mitad(m.mesaY, 300)], z: [-Math.round(z * 0.7), Math.round(z * 0.3)] },
+      rot: [limite(giran[0]), limite(giran[1])],
+      inv: [!!giran[0]?.invertido, !!giran[1]?.invertido],
+      pivot: 0,
+      tcp: false,
+      rc: [0, 0, 0],
+      maxRPM: m.rpmMax && m.rpmMax > 0 ? m.rpmMax : 24000,
+      maxFeed: m.avanceMax && m.avanceMax > 0 ? m.avanceMax : 5000,
+      rapid: m.rapido && m.rapido > 0 ? m.rapido : 5000,
+    })
+  }
+  return salida.slice(0, 10)
+}

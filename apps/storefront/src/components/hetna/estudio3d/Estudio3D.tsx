@@ -354,7 +354,27 @@ export function Estudio3D({
       const radio = tam.length() / 2
       const vfov = (camara.fov * Math.PI) / 180
       const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camara.aspect)
-      const distancia = Math.max(radio / Math.sin(vfov / 2), radio / Math.sin(hfov / 2)) * 1.02
+      const porEsfera = Math.max(radio / Math.sin(vfov / 2), radio / Math.sin(hfov / 2)) * 1.02
+      // Piezas "de pie" (cajas, muebles): se acerca hasta que las 8 esquinas de la
+      // pieza llenen el cuadro en la vista de siempre (la esfera deja mucho aire).
+      let distancia = porEsfera
+      if (dePie) {
+        const d = new THREE.Vector3(0.55, 0.35, 1).normalize()
+        const der = new THREE.Vector3(0, 1, 0).cross(d).normalize()
+        const arr = d.clone().cross(der).normalize()
+        const t = new THREE.Vector3(0, tam.y / 2, 0)
+        const tanV = Math.tan(vfov / 2)
+        const tanH = Math.tan(hfov / 2)
+        let necesaria = 0
+        for (const x of [cajaPieza.min.x, cajaPieza.max.x])
+          for (const y of [cajaPieza.min.y, cajaPieza.max.y])
+            for (const z of [cajaPieza.min.z, cajaPieza.max.z]) {
+              const v = new THREE.Vector3(x, y, z).sub(t)
+              const hacia = v.dot(d)
+              necesaria = Math.max(necesaria, hacia + Math.abs(v.dot(der)) / tanH, hacia + Math.abs(v.dot(arr)) / tanV)
+            }
+        if (necesaria > 0) distancia = Math.min(porEsfera, necesaria * 1.1)
+      }
       camara.near = lado0 / 1000
       camara.far = lado0 * 100
       camara.updateProjectionMatrix()
@@ -398,7 +418,7 @@ export function Estudio3D({
       if (lineas && (geo.getAttribute("position")?.count || 0) < 900000) {
         const orillas = new THREE.LineSegments(
           new THREE.EdgesGeometry(geo, 28),
-          new THREE.LineBasicMaterial({ color: 0x3b2716, transparent: true, opacity: 0.55 })
+          new THREE.LineBasicMaterial({ color: 0x24150a, transparent: true, opacity: 0.92 })
         )
         scene.add(orillas)
       }
