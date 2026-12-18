@@ -45,7 +45,13 @@ const MATERIALES = [
   { id: "acrilico", nombre: "Acrílico" },
   { id: "aluminio", nombre: "Aluminio" },
 ] as const
-type Material = (typeof MATERIALES)[number]["id"]
+const MATERIALES_PLASMA = [
+  { id: "acero", nombre: "Acero al carbón" },
+  { id: "inoxidable", nombre: "Acero inoxidable" },
+  { id: "aluminio_placa", nombre: "Aluminio" },
+] as const
+type Material = (typeof MATERIALES)[number]["id"] | (typeof MATERIALES_PLASMA)[number]["id"]
+const ES_MATERIAL = (v: string) => MATERIALES.some((m) => m.id === v) || MATERIALES_PLASMA.some((m) => m.id === v)
 
 const MAQUINAS_BASE: MaquinaCam[] = [
   { id: "base-mach3", nombre: "Router · Mach3", tipo: "router", post: "mach3", tarifa: 300, smax: 1000 },
@@ -55,6 +61,9 @@ const MAQUINAS_BASE: MaquinaCam[] = [
   { id: "base-richauto", nombre: "Router · Richauto DSP", tipo: "router", post: "richauto", tarifa: 300, smax: 1000 },
   { id: "base-syntec", nombre: "Router · Syntec", tipo: "router", post: "syntec", tarifa: 300, smax: 1000 },
   { id: "base-laser", nombre: "Láser · GRBL", tipo: "laser", post: "laser_grbl", tarifa: 200, smax: 1000 },
+  { id: "base-plasma-mach3", nombre: "Plasma · Mach3", tipo: "plasma", post: "mach3", tarifa: 350, smax: 1000 },
+  { id: "base-plasma-linuxcnc", nombre: "Plasma · LinuxCNC", tipo: "plasma", post: "linuxcnc", tarifa: 350, smax: 1000 },
+  { id: "base-plasma-grbl", nombre: "Plasma · GRBL", tipo: "plasma", post: "grbl", tarifa: 350, smax: 1000 },
 ]
 const EXTENSION: Record<MaquinaCam["post"], string> = { mach3: "tap", grbl: "nc", linuxcnc: "ngc", laser_grbl: "nc", ncstudio: "nc", richauto: "nc", syntec: "nc" }
 const POSTS: { id: MaquinaCam["post"]; nombre: string }[] = [
@@ -67,7 +76,7 @@ const POSTS: { id: MaquinaCam["post"]; nombre: string }[] = [
   { id: "laser_grbl", nombre: "Láser GRBL" },
 ]
 
-type TipoOp = "corte" | "fuera" | "dentro" | "linea" | "cajeado" | "grabado_v" | "barrenado" | "roscado" | "acanalado" | "textura" | "incrustacion_hembra" | "incrustacion_macho" | "laser_corte" | "laser_linea" | "laser_relleno"
+type TipoOp = "corte" | "fuera" | "dentro" | "linea" | "cajeado" | "grabado_v" | "barrenado" | "roscado" | "acanalado" | "textura" | "incrustacion_hembra" | "incrustacion_macho" | "laser_corte" | "laser_linea" | "laser_relleno" | "plasma_corte"
 const OPS_ROUTER: { id: TipoOp; nombre: string; nota: string }[] = [
   { id: "corte", nombre: "Corte de pieza", nota: "Barrenos por dentro y borde por fuera, con pestañas" },
   { id: "fuera", nombre: "Perfilado por fuera", nota: "La fresa va por fuera de la línea" },
@@ -87,7 +96,10 @@ const OPS_LASER: { id: TipoOp; nombre: string; nota: string }[] = [
   { id: "laser_linea", nombre: "Línea", nota: "Marca las líneas con poca potencia" },
   { id: "laser_relleno", nombre: "Relleno", nota: "Graba el área con líneas" },
 ]
-const NOMBRE_OP = Object.fromEntries([...OPS_ROUTER, ...OPS_LASER].map((o) => [o.id, o.nombre])) as Record<TipoOp, string>
+const OPS_PLASMA: { id: TipoOp; nombre: string; nota: string }[] = [
+  { id: "plasma_corte", nombre: "Plasma: corte", nota: "Agujeros primero y contorno al final, con entrada en arco y ancho de corte compensado" },
+]
+const NOMBRE_OP = Object.fromEntries([...OPS_ROUTER, ...OPS_LASER, ...OPS_PLASMA].map((o) => [o.id, o.nombre])) as Record<TipoOp, string>
 
 type Op = {
   id: string
@@ -131,6 +143,15 @@ type Op = {
   alivio?: "ninguno" | "hueso" | "t"
   // posición T de la fresa en el cambiador (de la ficha de la fresa)
   numero?: number
+  // plasma (vacío = automático según el espesor)
+  kerf?: string
+  alturaPerf?: string
+  alturaCorte?: string
+  retardo?: string
+  largoEntrada?: string
+  entrada?: "arco" | "recta" | "ninguna"
+  salida?: "arco" | "sobrecorte" | "ninguna"
+  ladoBueno?: "derecha" | "izquierda"
 }
 // Capas del diseñador de vectores → operación (en este orden: el corte al final)
 const OPS_POR_CAPA: [string, TipoOp][] = [
@@ -160,7 +181,7 @@ const nuevaOp = (tipo: TipoOp, espesor: string): Op => ({
   largoPestana: "6",
   altoPestana: "1.5",
   potencia: tipo === "laser_corte" ? "90" : tipo === "laser_linea" ? "25" : "40",
-  velocidad: tipo === "laser_corte" ? "600" : "2500",
+  velocidad: tipo === "laser_corte" ? "600" : tipo === "plasma_corte" ? "2000" : "2500",
   pasadas: "1",
   separacion: "0.15",
   acabado: false,
@@ -173,6 +194,14 @@ const nuevaOp = (tipo: TipoOp, espesor: string): Op => ({
   fresa: "",
   largoCorte: 0,
   rampa: "10",
+  kerf: "1.5",
+  alturaPerf: "3.5",
+  alturaCorte: "1.5",
+  retardo: "",
+  largoEntrada: "",
+  entrada: "arco",
+  salida: "arco",
+  ladoBueno: "derecha",
   sepTextura: "5",
   onda: "30",
   anguloTextura: "0",
@@ -273,7 +302,7 @@ export function EstudioCam2D() {
   const [grosorPorConfirmar, setGrosorPorConfirmar] = useState(false)
   // Material y espesor del proyecto compartido del CAM (los mismos en Diseñar y Relieve)
   useCampoProyecto("espesor", numero(espesor) > 0 ? numero(espesor) : undefined, (v) => setEspesor(String(v)))
-  useCampoProyecto("material", material, (v) => MATERIALES.some((m) => m.id === v) && setMaterial(v as Material))
+  useCampoProyecto("material", material, (v) => ES_MATERIAL(v) && setMaterial(v as Material))
   const [mias, setMias] = useState<DatosCam>({ maquinas: [], fresas: [] })
   const [sesion, setSesion] = useState(false)
   const [sesionLista, setSesionLista] = useState(false)
@@ -334,6 +363,8 @@ export function EstudioCam2D() {
   const fresas = useMemo(() => [...mias.fresas, ...FRESAS_BASE], [mias])
   const maquina = maquinas.find((m) => m.id === maquinaId) || MAQUINAS_BASE[0]
   const laser = maquina.tipo === "laser"
+  const plasma = maquina.tipo === "plasma"
+  const materiales = plasma ? MATERIALES_PLASMA : MATERIALES
   const esSVG = !!archivo?.name.toLowerCase().endsWith(".svg")
 
   // Máquinas y fresas guardadas: de la cuenta o, sin sesión, del navegador
@@ -356,8 +387,20 @@ export function EstudioCam2D() {
   const tipoAnterior = useRef(maquina.tipo)
   useEffect(() => {
     if (tipoAnterior.current === maquina.tipo) return
+    const veniaDePlasma = tipoAnterior.current === "plasma"
     tipoAnterior.current = maquina.tipo
-    setOps([nuevaOp(maquina.tipo === "laser" ? "laser_corte" : "corte", espesor)])
+    // el plasma corta lámina de metal: material y espesor de partida propios
+    if (maquina.tipo === "plasma") {
+      setMaterial("acero")
+      setEspesor("3")
+      setOps([nuevaOp("plasma_corte", "3")])
+    } else {
+      if (veniaDePlasma) {
+        setMaterial("mdf")
+        setEspesor("18")
+      }
+      setOps([nuevaOp(maquina.tipo === "laser" ? "laser_corte" : "corte", veniaDePlasma ? "18" : espesor)])
+    }
     setPlan(null)
     setGcode(null)
   }, [maquina.tipo, espesor])
@@ -415,7 +458,7 @@ export function EstudioCam2D() {
       const esp = p.extra?.espesor ? String(Math.round(p.extra.espesor * 100) / 100) : espesor
       if (p.extra?.espesor) setEspesor(esp)
       else setGrosorPorConfirmar(true)
-      if (p.extra?.porCapas && maquina.tipo !== "laser") {
+      if (p.extra?.porCapas && maquina.tipo === "router") {
         const enDibujo = new Set(leerDXF(p.dxf).trazos.map((t) => t.capa))
         const sugeridas = OPS_POR_CAPA.filter(([capa]) => enDibujo.has(capa)).map(([capa, tipo]) => ({ ...nuevaOp(tipo, esp), capa }))
         if (sugeridas.length) setOps(sugeridas)
@@ -437,7 +480,7 @@ export function EstudioCam2D() {
     setArchivo(new File([limpio === leido ? d.dxf : dibujoDXF(limpio)], nombre, { type: "application/dxf" }))
     leido = limpio
     setDibujo(leido)
-    if (MATERIALES.some((m) => m.id === d.material)) setMaterial(d.material)
+    if (ES_MATERIAL(d.material)) setMaterial(d.material as Material)
     if (typeof d.espesor === "string" && numero(d.espesor) > 0) setEspesor(d.espesor)
     if (typeof d.maquinaId === "string" && maquinas.some((m) => m.id === d.maquinaId)) setMaquinaId(d.maquinaId)
     setOrigen(d.origen !== false)
@@ -499,8 +542,8 @@ export function EstudioCam2D() {
     // con varias copias siempre se manda el dibujo ya acomodado, no el archivo original
     const cuerpo = esSVG || origen || variasCopias ? new Blob([dibujoDXF(dibujo)], { type: "application/dxf" }) : archivo
     const config = {
-      maquina: { tipo: maquina.tipo, post: maquina.post, smax: maquina.smax, atc: maquina.tipo !== "laser" && atc },
-      rampa_entrada: maquina.tipo !== "laser" && rampa ? -1 : 0,
+      maquina: { tipo: maquina.tipo, post: maquina.post, smax: maquina.smax, atc: maquina.tipo === "router" && atc, seguridad: plasma ? 20 : 5 },
+      rampa_entrada: maquina.tipo === "router" && rampa ? -1 : 0,
       operaciones: ops.map((o) => ({
         tipo: o.tipo,
         capa: o.capa || null,
@@ -528,6 +571,19 @@ export function EstudioCam2D() {
         ...(o.tipo === "incrustacion_macho" ? { holgura: Math.max(0, numero(o.holgura) || 0) } : {}),
         ...(CON_ALIVIO.includes(o.tipo) && o.alivio && o.alivio !== "ninguno" ? { alivio: o.alivio } : {}),
         ...(o.numero && o.numero > 0 ? { numero: o.numero } : {}),
+        ...(o.tipo === "plasma_corte"
+          ? {
+              velocidad: numero(o.velocidad) || 2000,
+              kerf: o.kerf === "" || o.kerf === undefined ? 1.5 : Math.max(0, numero(o.kerf)),
+              altura_perforacion: numero(o.alturaPerf ?? "") || 3.5,
+              altura_corte: numero(o.alturaCorte ?? "") || 1.5,
+              ...(numero(o.retardo ?? "") > 0 ? { retardo: numero(o.retardo ?? "") } : {}),
+              ...(numero(o.largoEntrada ?? "") > 0 ? { largo_entrada: numero(o.largoEntrada ?? "") } : {}),
+              entrada: o.entrada || "arco",
+              salida: o.salida || "arco",
+              lado_bueno: o.ladoBueno || "derecha",
+            }
+          : {}),
       })),
     }
     const form = new FormData()
@@ -766,18 +822,18 @@ export function EstudioCam2D() {
   const hojaDeTrabajo = () => {
     if (!plan || !dibujo) return
     const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!)
-    const nombreMat = MATERIALES.find((m) => m.id === material)?.nombre || material
+    const nombreMat = [...MATERIALES, ...MATERIALES_PLASMA].find((m) => m.id === material)?.nombre || material
     const filas = plan.operaciones.map((po, i) => {
       const o = ops[i]
-      const herr = o ? (o.fresa || (o.tipo === "grabado_v" ? `V ${o.angulo}° · Ø${o.diametro}` : laser ? tr("Láser") : `${tr("Fresa")} Ø${o.diametro} mm`)) : ""
+      const herr = o ? (o.fresa || (o.tipo === "grabado_v" ? `V ${o.angulo}° · Ø${o.diametro}` : laser ? tr("Láser") : plasma ? tr("Plasma") : `${tr("Fresa")} Ø${o.diametro} mm`)) : ""
       const t = o?.numero && atc ? ` (T${o.numero})` : ""
-      const datos = o && !laser ? [`${tr("prof.")} ${o.profundidad || espesor} mm`, o.rpm ? `${o.rpm} rpm` : "", o.avance ? `${o.avance} mm/min` : "", o.alivio && o.alivio !== "ninguno" ? `${tr(o.alivio === "t" ? "alivio en T" : "alivio hueso")}` : "", o.pestanas && CON_PESTANAS.includes(o.tipo) ? tr("con pestañas") : ""].filter(Boolean).join(" · ") : o ? `${o.potencia}% · ${o.velocidad} mm/min · ${o.pasadas} ${tr("pasada(s)")}` : ""
+      const datos = o && plasma ? [`${o.velocidad} mm/min`, `kerf ${o.kerf || "1.5"} mm`, `${tr("perforar a")} ${o.alturaPerf || "3.5"} mm`, `${tr("cortar a")} ${o.alturaCorte || "1.5"} mm`].join(" · ") : o && !laser ? [`${tr("prof.")} ${o.profundidad || espesor} mm`, o.rpm ? `${o.rpm} rpm` : "", o.avance ? `${o.avance} mm/min` : "", o.alivio && o.alivio !== "ninguno" ? `${tr(o.alivio === "t" ? "alivio en T" : "alivio hueso")}` : "", o.pestanas && CON_PESTANAS.includes(o.tipo) ? tr("con pestañas") : ""].filter(Boolean).join(" · ") : o ? `${o.potencia}% · ${o.velocidad} mm/min · ${o.pasadas} ${tr("pasada(s)")}` : ""
       return `<tr><td>${i + 1}</td><td>${esc(tr(NOMBRE_OP[po.tipo] || po.nombre))}</td><td>${esc(po.capa || tr("todas"))}</td><td>${esc(tr(herr) + t)}</td><td>${esc(datos)}</td><td class="n">${po.figuras}</td><td class="n">${reloj(po.minutos)}</td></tr>`
     }).join("")
     // cambios de herramienta en orden
     const cambios: string[] = []
     ops.forEach((o) => {
-      const h = laser ? tr("Láser") : tr(o.fresa || "") || (o.tipo === "grabado_v" ? `V ${o.angulo}° Ø${o.diametro}` : `${tr("Fresa")} Ø${o.diametro} mm`)
+      const h = laser ? tr("Láser") : plasma ? tr("Plasma") : tr(o.fresa || "") || (o.tipo === "grabado_v" ? `V ${o.angulo}° Ø${o.diametro}` : `${tr("Fresa")} Ø${o.diametro} mm`)
       if (cambios[cambios.length - 1] !== h) cambios.push(h)
     })
     const html = `<!doctype html><html lang="${enIngles ? "en" : "es"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${tr("Hoja de trabajo")} · ${esc(archivo?.name || "pieza")}</title><style>
@@ -791,23 +847,23 @@ svg{max-width:100%;height:auto;max-height:360px;display:block;margin:0 auto}.bar
 <div class="caja"><b>${tr("Tiempo estimado:")}</b> ${reloj(plan.tiempo_estimado_min)}${plan.tiempo_estimado_min >= 60 ? " min" : " min"}<br><b>${tr("Corte:")}</b> ${(plan.largo_corte_mm / 1000).toFixed(2)} m<br><b>${tr("Origen:")}</b> ${tr(origen ? "esquina de abajo a la izquierda del dibujo" : "el del archivo")} · <b>Z0</b> ${tr("en la cara del material")}</div></div>
 <h2>${tr("Vista del trabajo")}</h2>${dibujoSVG(dibujo, "vista")}
 <h2>${tr("Operaciones (en este orden)")}</h2><div class="tabla"><table><tr><th>#</th><th>${tr("Operación")}</th><th>${tr("Capa")}</th><th>${tr("Herramienta")}</th><th>${tr("Datos")}</th><th>${tr("Figuras")}</th><th>${tr("Tiempo")}</th></tr>${filas}</table></div>
-${!laser ? `<h2>${tr("Herramientas en orden")}</h2><ol>${cambios.map((c) => `<li>${esc(c)}</li>`).join("")}</ol>` : ""}
+${!laser && !plasma ? `<h2>${tr("Herramientas en orden")}</h2><ol>${cambios.map((c) => `<li>${esc(c)}</li>`).join("")}</ol>` : ""}
 ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.map((a) => `<li>${esc(tr(a))}</li>`).join("")}</ul>` : ""}
-<h2>${tr("Antes de arrancar")}</h2><div>${["Material sujeto y plano", "Cero X/Y en el origen", "Cero Z en la cara del material", "Fresa correcta y apretada", "Primera pasada en vacío o con avance reducido", "Aspiración y protección"].map((c) => `<span class="check"></span>${tr(c)}`).join(" · ")}</div>
+<h2>${tr("Antes de arrancar")}</h2><div>${(plasma ? ["Lámina plana y bien sujeta", "Cero X/Y en el origen", "Cero Z en la cara de la lámina", "Boquilla y electrodo en buen estado", "Aire seco y presión correcta", "Pinza de tierra firme y mesa con extracción"] : ["Material sujeto y plano", "Cero X/Y en el origen", "Cero Z en la cara del material", "Fresa correcta y apretada", "Primera pasada en vacío o con avance reducido", "Aspiración y protección"]).map((c) => `<span class="check"></span>${tr(c)}`).join(" · ")}</div>
 </div></body></html>`
     setAvisoDoc(abrirDocumento(html) ? "" : tr("Permite las ventanas emergentes para ver la hoja de trabajo."))
   }
   // cotizar con la tarifa del taller: el dibujo y el tiempo de máquina ya calculados
   const cotizar = () => {
     if (!plan || !pieza) return
-    const nombreMat = MATERIALES.find((m) => m.id === material)?.nombre || material
+    const nombreMat = [...MATERIALES, ...MATERIALES_PLASMA].find((m) => m.id === material)?.nombre || material
     const nota = [`${archivo?.name || "Pieza"}: ${nombreMat} de ${espesor} mm, ${plan.medidas[0]} × ${plan.medidas[1]} mm.`, `Tiempo de máquina estimado: ${reloj(plan.tiempo_estimado_min)} min (${plan.operaciones.map((o) => NOMBRE_OP[o.tipo] || o.nombre).join(", ")}).`, costo ? `Costo de máquina: $${Math.round(costo)} MXN.` : ""].filter(Boolean).join(" ")
     const ok = mandarPaqueteACotizador(
       {
         proyecto: (archivo?.name || "pieza").replace(/\.[^.]+$/, ""),
         origen: "cam2d",
-        servicio: laser ? "laser_co2" : "router",
-        ...(material === "mdf" && !laser ? { material: materialRouterMDF(numero(espesor) || 18) } : {}),
+        servicio: laser ? "laser_co2" : plasma ? "plasma" : "router",
+        ...(material === "mdf" && !laser && !plasma ? { material: materialRouterMDF(numero(espesor) || 18) } : {}),
         nota: nota.slice(0, 900),
         piezas: [
           { nombre: (archivo?.name || "pieza").replace(/\.svg$/i, ".dxf"), contenido: dibujoDXF(pieza), cantidad: Math.max(1, Math.round(numero(hoja.copias) || 1)) },
@@ -819,7 +875,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
     if (!ok) setAvisoDoc("El trabajo es muy grande para mandarlo así. Descarga el DXF y súbelo en el cotizador.")
   }
   const costo = plan && maquina.tarifa ? (plan.tiempo_estimado_min / 60) * maquina.tarifa : 0
-  const catalogo = laser ? OPS_LASER : OPS_ROUTER
+  const catalogo = laser ? OPS_LASER : plasma ? OPS_PLASMA : OPS_ROUTER
 
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0D1015] text-white lg:flex-row">
@@ -874,7 +930,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
           <T>Calcular y ver la trayectoria es gratis y sin cuenta. Descargar el G-code pide tu cuenta gratis: 5 programas al mes.</T>
         </p>
         {archivo && !esSVG && <Interruptor etiqueta="Mover el dibujo al origen (0,0)" activo={origen} cambiar={setOrigen} />}
-        {!laser && (
+        {!laser && !plasma && (
           <Interruptor
             etiqueta="Entrar en rampa (cuida la fresa)"
             activo={rampa}
@@ -910,7 +966,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
             <T>{editar ? "Cerrar mis máquinas y fresas" : "Mis máquinas y fresas"}</T>
           </button>
           {editar && <EditorMias datos={mias} guardar={guardarMias} sesion={sesion} aviso={guardado} />}
-          {!laser && (
+          {!laser && !plasma && (
             <>
               <Interruptor etiqueta="Cambiador automático de herramientas (M6)" activo={atc} cambiar={(v) => { setAtc(v); setPlan(null); setGcode(null) }} />
               {atc && <span className="text-[11.5px] leading-snug text-[#8A97AB]"><T>Cada fresa sale con su número T (el de su ficha en «Mis máquinas y fresas»; si no tiene, uno en orden) y M6, sin pausas.</T></span>}
@@ -919,7 +975,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
         </Seccion>
 
         <Seccion titulo="Material">
-          <Opciones opciones={MATERIALES.map((m) => ({ id: m.id, nombre: m.nombre }))} valor={material} cambiar={setMaterial} columnas={3} />
+          <Opciones opciones={materiales.map((m) => ({ id: m.id, nombre: m.nombre }))} valor={material} cambiar={setMaterial} columnas={3} />
           <CampoNum etiqueta="Espesor" valor={espesor} cambiar={(v) => { setEspesor(v); setGrosorPorConfirmar(false) }} />
         </Seccion>
 
@@ -1066,7 +1122,8 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
           </div>
           {ops.map((o, i) => {
             const info = catalogo.find((c) => c.id === o.tipo)
-            const router = !o.tipo.startsWith("laser")
+            const router = !o.tipo.startsWith("laser") && !o.tipo.startsWith("plasma")
+            const esPlasma = o.tipo.startsWith("plasma")
             return (
               <div key={o.id} className="flex flex-col gap-2 rounded-[10px] border border-[#2B3648] bg-[#151C27] p-2.5">
                 <div className="flex items-center gap-1.5">
@@ -1214,6 +1271,32 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
                       <p className="m-0 mt-1.5 text-[11.5px] leading-snug text-[#8A97AB]"><T>Deja un campo vacío para usar el valor recomendado para el material.</T></p>
                     </details>
                   </>
+                ) : esPlasma ? (
+                  <>
+                    <div className="grid grid-cols-2 gap-2">
+                      <CampoNum etiqueta="Velocidad de corte" valor={o.velocidad} cambiar={(v) => cambiarOp(i, { velocidad: v })} sufijo="mm/min" />
+                      <CampoNum etiqueta="Ancho de corte (kerf)" valor={o.kerf ?? ""} cambiar={(v) => cambiarOp(i, { kerf: v })} />
+                      <CampoNum etiqueta="Altura de perforación" valor={o.alturaPerf ?? ""} cambiar={(v) => cambiarOp(i, { alturaPerf: v })} />
+                      <CampoNum etiqueta="Altura de corte" valor={o.alturaCorte ?? ""} cambiar={(v) => cambiarOp(i, { alturaCorte: v })} />
+                      <CampoNum etiqueta="Retardo de perforación" valor={o.retardo ?? ""} cambiar={(v) => cambiarOp(i, { retardo: v })} sufijo="s" />
+                      <CampoNum etiqueta="Largo de la entrada" valor={o.largoEntrada ?? ""} cambiar={(v) => cambiarOp(i, { largoEntrada: v })} />
+                    </div>
+                    <Select etiqueta="Entrada" valor={o.entrada || "arco"} cambiar={(v) => cambiarOp(i, { entrada: v as Op["entrada"] })}>
+                      <option value="arco">{tr("En arco (recomendada)")}</option>
+                      <option value="recta">{tr("Recta a 45°")}</option>
+                      <option value="ninguna">{tr("Perforar sobre la línea")}</option>
+                    </Select>
+                    <Select etiqueta="Salida" valor={o.salida || "arco"} cambiar={(v) => cambiarOp(i, { salida: v as Op["salida"] })}>
+                      <option value="arco">{tr("En arco")}</option>
+                      <option value="sobrecorte">{tr("Seguir 2 mm sobre el corte")}</option>
+                      <option value="ninguna">{tr("Apagar al cerrar")}</option>
+                    </Select>
+                    <Select etiqueta="Lado bueno del corte" valor={o.ladoBueno || "derecha"} cambiar={(v) => cambiarOp(i, { ladoBueno: v as Op["ladoBueno"] })}>
+                      <option value="derecha">{tr("Derecha (lo más común)")}</option>
+                      <option value="izquierda">{tr("Izquierda")}</option>
+                    </Select>
+                    <p className="m-0 text-[11.5px] leading-snug text-[#8A97AB]"><T>Deja vacíos el retardo y el largo de la entrada para que se calculen según el espesor. Sin control automático de altura (THC): el cero de Z es la cara de la lámina y debe estar plana. Prueba siempre en una lámina de desecho.</T></p>
+                  </>
                 ) : (
                   <div className="grid grid-cols-2 gap-2">
                     <CampoNum etiqueta="Potencia" valor={o.potencia} cambiar={(v) => cambiarOp(i, { potencia: v })} sufijo="%" />
@@ -1228,7 +1311,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
           {ops.length < 12 && (
             <button
               type="button"
-              onClick={() => setOps((l) => [...l, nuevaOp(laser ? "laser_linea" : "cajeado", espesor)])}
+              onClick={() => setOps((l) => [...l, nuevaOp(laser ? "laser_linea" : plasma ? "plasma_corte" : "cajeado", espesor)])}
               className="rounded-[8px] border border-dashed border-[#3A4A63] px-3 py-2 text-[13px] font-semibold text-[#C9D2E0] hover:border-[#C2560A] hover:text-white"
             >
               <T>+ Agregar operación</T>
@@ -1257,7 +1340,7 @@ ${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.ma
       <section id="cam2d-vista" className="relative flex min-h-[60vh] flex-1 scroll-mt-16 flex-col">
         {/* Pestañas que caben en 360 px (ronda 11: "Material quitado" se partía) */}
         <div className="flex flex-wrap items-center gap-1.5 border-b border-[#1F2937] bg-[#0F141C] px-3 py-2 text-[12.5px]">
-          {(["pieza", "trayectoria", ...(laser ? [] : (["material"] as const))] as const).map((v) => (
+          {(["pieza", "trayectoria", ...(laser || plasma ? [] : (["material"] as const))] as const).map((v) => (
             <button
               key={v}
               type="button"
@@ -1493,6 +1576,7 @@ function Fila({ texto, quitar }: { texto: string; quitar: () => void }) {
 
 // Editor de "Mis máquinas y fresas" (fase C)
 function EditorMias({ datos, guardar, sesion, aviso }: { datos: DatosCam; guardar: (d: DatosCam) => void; sesion: boolean; aviso: string }) {
+  const tr = useT()
   const [m, setM] = useState<MaquinaCam>({ id: "", nombre: "", tipo: "router", post: "mach3", tarifa: 300, smax: 1000 })
   const [tarifa, setTarifa] = useState("300")
   // null = cerrada, "" = alta nueva, id = edición de esa fresa
@@ -1504,13 +1588,25 @@ function EditorMias({ datos, guardar, sesion, aviso }: { datos: DatosCam; guarda
       {datos.maquinas.length > 0 && (
         <ul className="m-0 flex flex-col gap-1 p-0">
           {datos.maquinas.map((x) => (
-            <Fila key={x.id} texto={`${x.nombre} · ${x.tipo === "laser" ? "láser" : "router"} · $${x.tarifa}/h`} quitar={() => guardar({ ...datos, maquinas: datos.maquinas.filter((y) => y.id !== x.id) })} />
+            <Fila key={x.id} texto={`${x.nombre} · ${x.tipo === "laser" ? "láser" : x.tipo === "plasma" ? "plasma" : "router"} · $${x.tarifa}/h`} quitar={() => guardar({ ...datos, maquinas: datos.maquinas.filter((y) => y.id !== x.id) })} />
           ))}
         </ul>
       )}
       <input value={m.nombre} onChange={(e) => setM({ ...m, nombre: e.target.value })} placeholder="Nombre (ej. Router 1530)" maxLength={40} className="rounded-[8px] bg-[#1C2431] px-2.5 py-2 text-[13px] text-white outline-none placeholder:text-[#5B6880]" />
       <div className="grid grid-cols-2 gap-2">
-        <Select valor={m.post} cambiar={(v) => setM({ ...m, post: v as MaquinaCam["post"], tipo: v === "laser_grbl" ? "laser" : "router" })}>
+        <Select
+          valor={m.tipo}
+          cambiar={(v) => {
+            const tipo = v as MaquinaCam["tipo"]
+            const postPlasma = ["mach3", "grbl", "linuxcnc"].includes(m.post)
+            setM({ ...m, tipo, post: tipo === "laser" ? "laser_grbl" : tipo === "plasma" && !postPlasma ? "mach3" : tipo === "router" && m.post === "laser_grbl" ? "mach3" : m.post })
+          }}
+        >
+          <option value="router">{tr("Router")}</option>
+          <option value="laser">{tr("Láser")}</option>
+          <option value="plasma">{tr("Plasma")}</option>
+        </Select>
+        <Select valor={m.post} cambiar={(v) => setM({ ...m, post: v as MaquinaCam["post"], tipo: v === "laser_grbl" ? "laser" : m.tipo === "laser" ? "router" : m.tipo })}>
           {POSTS.map((p) => (
             <option key={p.id} value={p.id}>
               {p.nombre}

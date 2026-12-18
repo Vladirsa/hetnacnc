@@ -11,7 +11,7 @@ import { getAuthHeaders, getCacheTag } from "./cookies"
 export type MaquinaCam = {
   id: string
   nombre: string
-  tipo: "router" | "laser"
+  tipo: "router" | "laser" | "plasma"
   post: "mach3" | "grbl" | "linuxcnc" | "laser_grbl" | "ncstudio" | "richauto" | "syntec"
   tarifa: number // MXN por hora de máquina
   smax: number // S máximo del láser (GRBL: 1000)
@@ -65,7 +65,7 @@ function limpiar(d: unknown): DatosCam {
   const maquinas = (Array.isArray(o.maquinas) ? o.maquinas : []).slice(0, 10).map((m: any, i: number) => ({
     id: texto(m?.id, 24) || `m${i}`,
     nombre: texto(m?.nombre) || `Máquina ${i + 1}`,
-    tipo: m?.tipo === "laser" ? ("laser" as const) : ("router" as const),
+    tipo: m?.tipo === "laser" ? ("laser" as const) : m?.tipo === "plasma" ? ("plasma" as const) : ("router" as const),
     post: (POSTS.includes(m?.post) ? m.post : "mach3") as MaquinaCam["post"],
     tarifa: num(m?.tarifa, 0, 100000, 0),
     smax: num(m?.smax, 1, 100000, 1000),
