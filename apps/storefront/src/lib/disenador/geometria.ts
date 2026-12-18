@@ -28,7 +28,7 @@ export type Hoja = { ancho: number; alto: number; espesor: number }
 /** Cotas especiales: radio (a = centro, b = punto del borde), diámetro (igual) y ángulo (v = vértice, a y b = un punto de cada lado, d = radio del arco). */
 export type TipoCota = "radio" | "diametro" | "angulo"
 /** par: nombre del parámetro que manda sobre la longitud de esta cota (ver parametros.ts). */
-export type Cota = { id: string; a: P; b: P; d: number; ra?: Ancla; rb?: Ancla; tipo?: TipoCota; v?: P; par?: string }
+export type Cota = { id: string; a: P; b: P; d: number; ra?: Ancla; rb?: Ancla; tipo?: TipoCota; v?: P; par?: string; rf?: string }
 /** Punto al que se pega un extremo de la cota: un nodo de una forma, o una esquina de la caja de varias formas. Así la cota sigue a la pieza. */
 export type Ancla = { f: string; n: number } | { c: string[]; x: 0 | 1; y: 0 | 1 }
 const esAncla = (a: unknown): a is Ancla => {
@@ -38,7 +38,7 @@ const esAncla = (a: unknown): a is Ancla => {
   return Array.isArray(o.c) && o.c.every((x) => typeof x === "string") && (o.x === 0 || o.x === 1) && (o.y === 0 || o.y === 1)
 }
 export const limpiarCota = (c: Cota): Cota => {
-  const { ra, rb, tipo, v, par, ...base } = c
+  const { ra, rb, tipo, v, par, rf, ...base } = c
   const pto = Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === "number" && Number.isFinite(x))
   return {
     ...base,
@@ -46,6 +46,7 @@ export const limpiarCota = (c: Cota): Cota => {
     ...(esAncla(rb) ? { rb } : {}),
     ...(tipo === "radio" || tipo === "diametro" || tipo === "angulo" ? { tipo } : {}),
     ...(pto ? { v: [v![0], v![1]] as P } : {}),
+    ...(typeof rf === "string" && rf && (tipo === "radio" || tipo === "diametro") ? { rf } : {}),
     ...(typeof par === "string" && par.trim() ? { par: par.trim().slice(0, 30) } : {}),
   }
 }
@@ -840,7 +841,8 @@ export function duplicados(formas: Forma[], tol = 0.05): string[] {
  * sujeta al material. Las figuras sin huecos pasan igual. Los huecos son las figuras que quedan
  * dentro de otra (profundidad impar).
  */
-export function plantillaStencil(formas: Forma[], puente: number): Forma[] {
+/** angulo: dirección del puente en grados (0 = vertical, 90 = horizontal). */
+export function plantillaStencil(formas: Forma[], puente: number, angulo = 0): Forma[] {
   const cerradas = formas.filter((f) => f.cerrada && f.nodos.length >= 2)
   const pts = cerradas.map((f) => aplanar(f))
   const area = pts.map((p) => Math.abs(areaPts(p)))
@@ -861,14 +863,22 @@ export function plantillaStencil(formas: Forma[], puente: number): Forma[] {
     let tinta = poligonosDe([f])
     for (const j of huecos) tinta = operar(tinta, poligonosDe([cerradas[j]]), ClipperLib.ClipType.ctXor)
     const caja = cajaDe([f])!
+    const rad = (angulo * Math.PI) / 180
+    const nx = Math.cos(rad), ny = Math.sin(rad)
+    const largo = Math.hypot(caja.x1 - caja.x0, caja.y1 - caja.y0) + 2
     const xs: number[] = []
     const cortes: Forma[] = []
     for (const j of huecos) {
       const b = cajaDe([cerradas[j]])!
-      const cx = (b.x0 + b.x1) / 2
-      if (xs.some((x) => Math.abs(x - cx) < w)) continue
-      xs.push(cx)
-      cortes.push(rectangulo(cx - w / 2, caja.y0 - 1, w, caja.y1 - caja.y0 + 2))
+      const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2
+      const s = cx * nx + cy * ny // posición del puente de lado a lado: dos huecos en la misma línea comparten puente
+      if (xs.some((x) => Math.abs(x - s) < w)) continue
+      xs.push(s)
+      // el corte pasa por el centro del hueco y se centra a lo largo de la figura entera
+      const dx = -ny, dy = nx
+      const t = ((caja.x0 + caja.x1) / 2 - cx) * dx + ((caja.y0 + caja.y1) / 2 - cy) * dy
+      const mx = cx + dx * t, my = cy + dy * t
+      cortes.push(girar(rectangulo(mx - w / 2, my - largo / 2, w, largo), rad, [mx, my]))
     }
     salida.push(...aFormas(operar(tinta, poligonosDe(cortes), ClipperLib.ClipType.ctDifference), f.capa))
   })

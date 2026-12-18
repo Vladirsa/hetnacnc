@@ -64,3 +64,28 @@ test("los parámetros y las ligas sobreviven a guardar y abrir", () => {
   assert.equal(v.parametros!.malo, undefined)
   assert.equal(v.cotas![0].par, "ancho")
 })
+
+import { circulo } from "./geometria"
+import { circuloDeForma, resolverCota } from "./cotas"
+
+test("cota de radio y de diámetro: siguen al círculo y mandan sobre su tamaño", () => {
+  const c = circulo(50, 50, 10)
+  const d0 = documentoNuevo()
+  const radio = { id: "r", a: [50, 50] as [number, number], b: [60, 50] as [number, number], d: 0, tipo: "radio" as const, rf: c.id }
+  const diam = { id: "d", a: [50, 50] as [number, number], b: [60, 50] as [number, number], d: 0, tipo: "diametro" as const, rf: c.id }
+  let d: Documento = { ...d0, formas: [c], cotas: [radio, diam] }
+  assert.ok(Math.abs(longitudCota(d, radio) - 10) < 0.05)
+  assert.ok(Math.abs(longitudCota(d, diam) - 20) < 0.1)
+  d = fijarLongitudCota(d, "d", 50) // diámetro 50 → radio 25
+  const ci = circuloDeForma(d.formas[0])!
+  assert.ok(Math.abs(ci.r - 25) < 0.1 && Math.abs(ci.c[0] - 50) < 0.1, "el círculo creció alrededor de su centro")
+  // si el círculo se mueve, la cota lo sigue
+  const movido: Documento = { ...d, formas: [{ ...d.formas[0], nodos: d.formas[0].nodos.map((n) => ({ ...n, p: [n.p[0] + 100, n.p[1]] as [number, number], ...(n.a ? { a: [n.a[0] + 100, n.a[1]] as [number, number] } : {}), ...(n.b ? { b: [n.b[0] + 100, n.b[1]] as [number, number] } : {}) })) }] }
+  assert.ok(Math.abs(resolverCota(radio, movido.formas).a[0] - 150) < 0.1)
+  // un parámetro puede mandar sobre radio y diámetro juntos
+  let e: Documento = { ...d0, formas: [circulo(0, 0, 10)], cotas: [{ ...radio, a: [0, 0], b: [10, 0], rf: undefined }] }
+  e = { ...e, cotas: [{ ...radio, id: "rr", a: [0, 0], b: [10, 0], rf: e.formas[0].id }] }
+  e = ligarParametro(e, "rr", "radio")
+  e = aplicarParametro(e, "radio", 15)
+  assert.ok(Math.abs(circuloDeForma(e.formas[0])!.r - 15) < 0.1)
+})

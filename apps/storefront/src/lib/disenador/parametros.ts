@@ -2,14 +2,14 @@
 // Al cambiar una cota o su parámetro, las figuras a las que está pegada se estiran o se mueven.
 import type { Documento, Forma } from "./geometria"
 import { transformar } from "./geometria"
-import { resolverCota } from "./cotas"
+import { geometriaCota, resolverCota } from "./cotas"
 import type { Ancla, Cota } from "./geometria"
 
 const idsDe = (an: Ancla | undefined): string[] | null => (!an ? null : "f" in an ? [an.f] : [...an.c])
 const mismo = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join("|") === [...b].sort().join("|")
 
 /** ¿Se puede mandar sobre esta cota? Debe ser de medida lineal y estar pegada a figuras en sus dos extremos. */
-export const esMandable = (c: Cota): boolean => !c.tipo && !!c.ra && !!c.rb
+export const esMandable = (c: Cota): boolean => (!c.tipo && !!c.ra && !!c.rb) || ((c.tipo === "radio" || c.tipo === "diametro") && !!c.rf)
 
 /**
  * Hace que la cota mida `nueva`:
@@ -20,6 +20,14 @@ export function fijarLongitudCota(doc: Documento, cotaId: string, nueva: number)
   const cruda = (doc.cotas ?? []).find((c) => c.id === cotaId)
   if (!cruda || !esMandable(cruda) || !(nueva > 0)) return doc
   const c = resolverCota(cruda, doc.formas)
+  if (c.rf) {
+    // radio o diámetro: el círculo crece o se encoge alrededor de su centro
+    const r = Math.hypot(c.b[0] - c.a[0], c.b[1] - c.a[1])
+    const rNuevo = c.tipo === "diametro" ? nueva / 2 : nueva
+    if (r < 1e-9 || Math.abs(rNuevo - r) < 1e-9) return doc
+    const k = rNuevo / r
+    return { ...doc, formas: doc.formas.map((f) => (f.id === c.rf ? transformar(f, ([x, y]) => [c.a[0] + (x - c.a[0]) * k, c.a[1] + (y - c.a[1]) * k]) : f)) }
+  }
   const L = Math.hypot(c.b[0] - c.a[0], c.b[1] - c.a[1])
   if (L < 1e-9 || Math.abs(nueva - L) < 1e-9) return doc
   const ux = (c.b[0] - c.a[0]) / L, uy = (c.b[1] - c.a[1]) / L
@@ -45,7 +53,7 @@ export function fijarLongitudCota(doc: Documento, cotaId: string, nueva: number)
 /** Longitud de la cota hoy (con sus extremos al día). */
 export function longitudCota(doc: Documento, c: Cota): number {
   const r = resolverCota(c, doc.formas)
-  return Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1])
+  return geometriaCota(r)?.longitud ?? Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1])
 }
 
 /** Da el valor al parámetro y hace que todas las cotas ligadas a él midan eso. */
