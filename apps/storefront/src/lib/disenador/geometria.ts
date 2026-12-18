@@ -52,7 +52,9 @@ export const limpiarCota = (c: Cota): Cota => {
 }
 /** Guía: línea de ayuda infinita (vertical en x = pos, u horizontal en y = pos). Atrae el cursor y no se maquina. */
 export type Guia = { id: string; eje: "x" | "y"; pos: number }
-export type Documento = { version: 1; nombre: string; formas: Forma[]; capas: Capa[]; hoja: Hoja; unidades: "mm" | "in"; relieve?: RelieveDoc; cotas?: Cota[]; guias?: Guia[]; parametros?: Record<string, number> }
+/** a manda, b la sigue (ver restricciones.ts). */
+export type Restriccion = { id: string; tipo: "igualAncho" | "igualAlto" | "igualTamano" | "centrar" | "alinear"; a: string[]; b: string[]; modo?: Alineacion }
+export type Documento = { version: 1; nombre: string; formas: Forma[]; capas: Capa[]; hoja: Hoja; unidades: "mm" | "in"; relieve?: RelieveDoc; cotas?: Cota[]; guias?: Guia[]; parametros?: Record<string, number>; restricciones?: Restriccion[] }
 export type Caja = { x0: number; y0: number; x1: number; y1: number }
 
 export const TOL = 0.02
@@ -750,6 +752,13 @@ export function documentoValido(x: unknown): Documento | null {
     ...(Array.isArray(d.cotas) ? { cotas: d.cotas.filter((c) => c && typeof c.id === "string" && pt(c.a) && pt(c.b) && num(c.d)).map(limpiarCota) } : {}),
     ...(d.parametros && typeof d.parametros === "object" && !Array.isArray(d.parametros)
       ? { parametros: Object.fromEntries(Object.entries(d.parametros).filter(([k, v]) => k.trim() && k.length <= 30 && num(v) && v > 0)) }
+      : {}),
+    ...(Array.isArray(d.restricciones)
+      ? {
+          restricciones: d.restricciones
+            .filter((r) => r && typeof r.id === "string" && ["igualAncho", "igualAlto", "igualTamano", "centrar", "alinear"].includes(r.tipo) && Array.isArray(r.a) && Array.isArray(r.b) && r.a.every((i) => typeof i === "string") && r.b.every((i) => typeof i === "string"))
+            .map((r) => ({ id: r.id, tipo: r.tipo, a: r.a, b: r.b, ...(r.modo ? { modo: r.modo } : {}) })),
+        }
       : {}),
     ...(Array.isArray(d.guias) ? { guias: d.guias.filter((g) => g && typeof g.id === "string" && (g.eje === "x" || g.eje === "y") && num(g.pos)) } : {}),
   }
