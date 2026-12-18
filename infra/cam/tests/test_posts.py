@@ -158,3 +158,45 @@ class FichaDeLaMaquina(unittest.TestCase):
     def test_valores_raros_se_ignoran(self):
         a = self._avisos(mesa_x="hola", mesa_y=-5, rpm_max=float("nan"), ejes="x")
         self.assertFalse([x for x in a if "mesa" in x or "husillo" in x])
+
+
+class FichaDeLaHerramienta(unittest.TestCase):
+    def _prog(self, ops, atc=False, post="mach3"):
+        r, txt = _correr(post, ops=ops, extra={"atc": atc})
+        self.assertTrue(r["ok"], r)
+        return [l for l in txt.splitlines() if l]
+
+    def test_sin_refrigerante_no_sale_m7_ni_m8(self):
+        l = self._prog([{"tipo": "corte", "diametro": 6, "profundidad": 18}])
+        self.assertFalse([x for x in l if x in ("M7", "M8", "M9")])
+
+    def test_refrigerante_se_prende_con_el_husillo_y_se_apaga_antes_del_m5(self):
+        l = self._prog([{"tipo": "corte", "diametro": 6, "profundidad": 18, "refrigerante": "m8"}])
+        i = l.index("M8")
+        self.assertTrue(l[i - 1].startswith("M3 S"))
+        self.assertLess(l.index("M9"), len(l) - 1 - l[::-1].index("M5"))
+        self.assertEqual(l.count("M8"), 1)
+
+    def test_cambio_de_herramienta_apaga_y_vuelve_a_prender(self):
+        ops = [{"tipo": "corte", "diametro": 6, "profundidad": 6, "refrigerante": "m7", "dentro": False},
+               {"tipo": "linea", "diametro": 3, "profundidad": 1, "refrigerante": "m8"}]
+        l = self._prog(ops, atc=True)
+        self.assertEqual(l.count("M9"), 2)
+        self.assertLess(l.index("M7"), l.index("M8"))
+
+    def test_registro_h_solo_con_cambiador(self):
+        ops = [{"tipo": "corte", "diametro": 6, "profundidad": 18, "numero": 3, "ajuste": 3}]
+        l = self._prog(ops, atc=True)
+        i = l.index("T3 M6")
+        self.assertEqual(l[i + 1], "G43 H3")
+        l = self._prog(ops, atc=False)
+        self.assertFalse([x for x in l if x.startswith("G43")])
+
+    def test_registro_h_no_aplica_en_siemens(self):
+        ops = [{"tipo": "corte", "diametro": 6, "profundidad": 18, "numero": 3, "ajuste": 3}]
+        l = self._prog(ops, atc=True, post="siemens")
+        self.assertFalse([x for x in l if x.startswith("G43")])
+
+    def test_valores_raros_se_ignoran(self):
+        l = self._prog([{"tipo": "corte", "diametro": 6, "profundidad": 18, "refrigerante": "xx", "ajuste": "hola"}], atc=True)
+        self.assertFalse([x for x in l if x in ("M7", "M8", "M9") or x.startswith("G43")])

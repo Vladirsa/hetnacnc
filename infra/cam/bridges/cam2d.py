@@ -1282,6 +1282,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
             # cero con la fresa tocando el material.
             g.emitir(f"G0 Z{seguridad:.3f}")
         herramienta_actual = None
+        refri_actual = None  # "M7" o "M8" mientras esté prendido
         rpm_actual = None
         herramientas_t: list = []  # (herramienta, número T) con cambiador automático
         resumen = []
@@ -1353,12 +1354,21 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                     # con cambiador: la máquina guarda la fresa y toma la que sigue
                     if herramienta_actual is not None:
                         g.subir()
+                        if refri_actual:
+                            g.emitir("M9")
+                            refri_actual = None
                         g.emitir("M5")
                     usadas = [h for h in herramientas_t if h[0] == herramienta]
                     t = num_t or (usadas[0][1] if usadas else len({h[1] for h in herramientas_t}) + 1)
                     herramientas_t.append((herramienta, t))
                     g.c(f"Herramienta T{t}: {op.get('herramienta') or (f'V {herramienta[2]:g} grados' if en_v else f'fresa {diam:g} mm')}")
                     g.emitir(f"T{t} M6")
+                    try:
+                        ajuste = int(op.get("ajuste") or 0)
+                    except (TypeError, ValueError):
+                        ajuste = 0
+                    if 1 <= ajuste <= 99 and post != "siemens":
+                        g.emitir(f"G43 H{ajuste}")  # largo de herramienta de su registro
                     g.emitir(f"M3 S{receta['rpm']}")
                     herramienta_actual = herramienta
                     rpm_actual = receta["rpm"]
@@ -1368,6 +1378,9 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                             return error("entrada_invalida", "Tu controlador no puede pausar a mitad del programa para cambiar la herramienta.",
                                          "Haz un programa por herramienta: deja sólo las operaciones de una fresa, baja el archivo y repite con la siguiente.")
                         g.subir()
+                        if refri_actual:
+                            g.emitir("M9")
+                            refri_actual = None
                         g.emitir("M5")
                         de_fabrica = f"fresa en V de {herramienta[2]:g} grados" if en_v else f"fresa {diam:g} mm"
                         g.c(f"Cambia la herramienta: {op.get('herramienta') or de_fabrica}")
@@ -1378,6 +1391,14 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                 elif rpm_actual != receta["rpm"]:
                     g.emitir(f"S{receta['rpm']}")
                     rpm_actual = receta["rpm"]
+                # refrigerante de la herramienta de esta operación (M7 aire/niebla, M8 líquido)
+                refri = {"m7": "M7", "m8": "M8"}.get(str(op.get("refrigerante") or "").lower())
+                if refri != refri_actual:
+                    if refri_actual:
+                        g.emitir("M9")
+                    if refri:
+                        g.emitir(refri)
+                    refri_actual = refri
                 if tipo in ("corte", "fuera", "dentro"):
                     largo_pest = float(op.get("largo_pestana", 6.0))
                     if not (math.isfinite(largo_pest) and 1 <= largo_pest <= 50):
@@ -1440,6 +1461,8 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                 "minutos": round(g.minutos - antes[1], 2),
             })
         g.subir()
+        if refri_actual:
+            g.emitir("M9")
         if not g.sinz or tipo_maquina == "laser":
             g.emitir("M5")
         g.emitir("G0 X0 Y0")
