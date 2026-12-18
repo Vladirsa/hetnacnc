@@ -98,8 +98,21 @@ class Controladores(unittest.TestCase):
         r, txt = _correr("plasma_codigos_m", tipo="plasma")
         l = [x for x in txt.splitlines() if x]
         i = l.index("M07")
-        self.assertTrue(l[i - 1].startswith("G0 X"))
-        self.assertTrue(any(x.startswith("G1 ") for x in l[i:l.index("M08")]))
+        self.assertTrue(l[i - 1].startswith("G00 X"))
+        self.assertTrue(any(x.startswith("G01 ") for x in l[i:l.index("M08")]))
+
+    def test_plasma_starcam_escribe_g00_g01_y_no_toca_g90_ni_g92(self):
+        r, txt = _correr("plasma_codigos_m", tipo="plasma")
+        l = [x for x in txt.splitlines() if x]
+        self.assertFalse([x for x in l if re.match(r"G[0-3] ", x)])
+        self.assertIn("G90", l)
+        self.assertIn("G92 X0 Y0", l)
+        self.assertTrue(any(x.startswith("G00 ") for x in l))
+
+    def test_los_demas_posts_siguen_con_g0_g1(self):
+        _, txt = _correr("mach3", tipo="plasma")
+        self.assertRegex(txt, r"(?m)^G0 X")
+        self.assertNotRegex(txt, r"(?m)^G00 ")
 
     def test_plasma_en_pulgadas_con_mach3(self):
         r, txt = _correr("mach3_pulg", tipo="plasma")

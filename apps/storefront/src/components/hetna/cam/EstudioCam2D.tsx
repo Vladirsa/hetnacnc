@@ -73,7 +73,7 @@ const MAQUINAS_BASE: MaquinaCam[] = [
   { id: "base-plasma-mach3", nombre: "Plasma · Mach3", tipo: "plasma", post: "mach3", tarifa: 350, smax: 1000 },
   { id: "base-plasma-linuxcnc", nombre: "Plasma · LinuxCNC", tipo: "plasma", post: "linuxcnc", tarifa: 350, smax: 1000 },
   { id: "base-plasma-grbl", nombre: "Plasma · GRBL", tipo: "plasma", post: "grbl", tarifa: 350, smax: 1000 },
-  { id: "base-plasma-m", nombre: "Plasma · Control industrial (códigos M)", tipo: "plasma", post: "plasma_codigos_m", tarifa: 350, smax: 1000 },
+  { id: "base-plasma-m", nombre: "Plasma · StarCAM / Starfire (M07 · M08)", tipo: "plasma", post: "plasma_codigos_m", tarifa: 350, smax: 1000 },
 ]
 const EXTENSION: Record<MaquinaCam["post"], string> = { mach3: "tap", grbl: "nc", linuxcnc: "ngc", laser_grbl: "nc", ncstudio: "nc", richauto: "nc", syntec: "nc", fanuc: "nc", haas: "nc", centroid: "nc", siemens: "mpf", mach3_pulg: "tap", fanuc_pulg: "nc", haas_pulg: "nc", centroid_pulg: "nc", plasma_codigos_m: "nc" }
 const POSTS: { id: MaquinaCam["post"]; nombre: string }[] = [
@@ -91,7 +91,7 @@ const POSTS: { id: MaquinaCam["post"]; nombre: string }[] = [
   { id: "fanuc_pulg", nombre: "Fanuc (pulgadas)" },
   { id: "haas_pulg", nombre: "Haas (pulgadas)" },
   { id: "centroid_pulg", nombre: "Centroid (pulgadas)" },
-  { id: "plasma_codigos_m", nombre: "Plasma industrial (códigos M)" },
+  { id: "plasma_codigos_m", nombre: "Plasma StarCAM / Starfire (M07 · M08)" },
   { id: "laser_grbl", nombre: "Láser GRBL" },
 ]
 /** Qué controladores sirven para cada tipo de máquina (el motor aplica la misma regla). */
