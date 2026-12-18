@@ -104,6 +104,8 @@ export default async function CotizarPage({
   // con su archivo (?modo=archivo) o con un diseño de la tienda. Sin precio: el
   // precio lo ponen los talleres. El formulario completo queda para un taller
   // elegido, una pieza que ya viene armada y la producción por volumen.
+  // viene del diseñador de muebles (trae las partes del proyecto): talleres que hacen muebles primero
+  const esMuebles = !!prellenado && "partes" in prellenado && !!prellenado.partes
   const modoAsistente = !t && !prellenado && necesidad !== "Producción por volumen"
   const diseno = disenoDeParams(sp.diseno, sp.diseno_titulo)
   const ideaInicial = diseno ? descripcionDiseno(diseno) : descripcionInicial
@@ -146,7 +148,7 @@ export default async function CotizarPage({
             <FormSolicitudTaller taller={t?.handle} nombreTaller={t?.nombre} servicioInicial={servicio} necesidadInicial={necesidad} descripcionInicial={descripcionInicial} prellenado={prellenado} />
               {/* Ronda 13: en el celular la lista (plegada) va después del formulario; elegir taller es opcional */}
               <div className="lg:hidden">
-                <TalleresCerca talleres={talleres.filter((x) => x.handle !== t?.handle)} proceso={proceso || servicio} query={query} ocultarSinUbicacion muebles={!!prellenado && "partes" in prellenado && !!prellenado.partes} />
+                <TalleresCerca talleres={talleres.filter((x) => x.handle !== t?.handle)} proceso={proceso || servicio} query={query} ocultarSinUbicacion muebles={esMuebles} />
               </div>
             </div>
           )}
@@ -156,7 +158,7 @@ export default async function CotizarPage({
             {/* Ronda 10: en el celular la lista salía dos veces (aquí y antes del botón
                 final). En el celular va sólo antes del botón final. */}
             <div className="hidden lg:block">
-              <TalleresCerca talleres={talleres.filter((x) => x.handle !== t?.handle)} proceso={proceso || servicio} query={query} muebles={!!prellenado && "partes" in prellenado && !!prellenado.partes} />
+              <TalleresCerca talleres={talleres.filter((x) => x.handle !== t?.handle)} proceso={proceso || servicio} query={query} muebles={esMuebles} />
             </div>
             <LocalizedClientLink
               href="/cotizar/suministro"

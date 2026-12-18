@@ -12,6 +12,7 @@ describe("talleres rankeados (B2)", () => {
     expect(calificacionBayes(5, 1)!).toBeLessThan(calificacionBayes(4.8, 30)!)
     expect(calificacionBayes(undefined, 3)).toBeNull()
     expect(calificacionBayes(5, 0)).toBeNull()
+    expect(calificacionBayes(5, -3)).toBeNull()
   })
   test("responder rápido suma; sin dato queda en medio", () => {
     expect(puntoRespuesta(1)).toBe(1)
@@ -26,6 +27,17 @@ describe("talleres rankeados (B2)", () => {
     const nuevo = taller("nuevo", {})
     expect(ordenar([nuevo, lento, rapido])).toEqual(["rapido", "lento", "nuevo"])
     expect(puntajeTaller(rapido)).toBeLessThanOrEqual(1)
+  })
+  test("con historial suficiente manda el puntaje de HETNA (los reclamos bajan)", () => {
+    const base = { calificacion: 4.8, resenas: 20 }
+    const limpio = taller("limpio", { ...base, medido: { suficiente: true, puntaje: 90, terminados: 40 } })
+    const reclamos = taller("reclamos", { ...base, medido: { suficiente: true, puntaje: 40, terminados: 40, reclamos: 6 } })
+    expect(ordenar([reclamos, limpio])).toEqual(["limpio", "reclamos"])
+  })
+  test("dentro de la misma cercanía los verificados van primero", () => {
+    const estrella = taller("estrella", { calificacion: 5, resenas: 40 })
+    const verificado = taller("verificado", {}, { verificado: true })
+    expect(ordenar([estrella, verificado])).toEqual(["verificado", "estrella"])
   })
   test("en un proyecto de muebles van primero los que hacen muebles", () => {
     const laser = taller("laser", { calificacion: 5, resenas: 50, servicios: ["Corte láser"], materiales: ["MDF"] })
@@ -42,5 +54,6 @@ describe("talleres rankeados (B2)", () => {
     expect(desdeHoja(taller("b", { tarifas: { "Corte CNC": { m2: 100, minimo: 500 } } }))).toBe(500)
     expect(desdeHoja(taller("c", { tarifas: { "Corte láser": { m2: 100, minimo: 0 } } }))).toBeNull()
     expect(desdeHoja(taller("d", {}))).toBeNull()
+    expect(desdeHoja(taller("e", { tarifas: { "Corte CNC": { m2: 100, metro: 8, minimo: 0 } } }))).toBeNull()
   })
 })

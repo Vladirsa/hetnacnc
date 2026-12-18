@@ -7,7 +7,7 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 import { CreditoIp, TuUbicacion } from "@/components/hetna/ubicacion/TuUbicacion"
 import { type MedidaPieza, esTarifa2D, estimar, pesos } from "@/lib/hetna/estimado"
 import { textoRespuesta, type Taller } from "@/lib/hetna/talleres"
-import { compararTalleres, desdeHoja, haceMuebles } from "@/lib/hetna/orden-talleres"
+import { claveOrden, compararClaves, desdeHoja } from "@/lib/hetna/orden-talleres"
 import { ETIQUETA_NIVEL, conNivel, hayCerca, kmEntreEstados, textoUbicacion, type Nivel } from "@/lib/ubicacion/cercania"
 import { nombreProcesos, type Proceso } from "@/lib/ubicacion/procesos"
 import { useUbicacion } from "@/lib/ubicacion/useUbicacion"
@@ -78,8 +78,9 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5, 
     }
     // del más cercano al más lejano; más allá de los estados vecinos, primero
     // los que envían a todo México; luego (lib/hetna/orden-talleres.ts) los que hacen
-    // muebles si es un proyecto de muebles, y el puntaje: calificación, respuesta,
-    // trabajos terminados y verificado
+    // muebles si es un proyecto de muebles, los verificados y el puntaje
+    // (calificación y lo que HETNA midió: terminados, respuesta, reclamos)
+    const claves = new Map(hacen.map((t) => [t.id, claveOrden(t)]))
     const lejosSinEnvio = (n: Nivel, t: Taller) => Number(n >= 3 && !t.perfil.ofrece.includes("envio"))
     // En /cotizar los perfiles traen el CP: el mismo CP que el cliente es "en tu municipio"
     return conNivel(hacen, (t) => t.perfil, u)
@@ -90,10 +91,10 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5, 
           // más allá de los vecinos: el más cercano primero (por capital del estado)
           (a.nivel === 3 && b.nivel === 3 ? kmEntreEstados(u?.estado, a.item.perfil.estado) - kmEntreEstados(u?.estado, b.item.perfil.estado) : 0) ||
           lejosSinEnvio(a.nivel, a.item) - lejosSinEnvio(b.nivel, b.item) ||
-          compararTalleres(a.item, b.item, muebles)
+          compararClaves(claves.get(a.item.id)!, claves.get(b.item.id)!, muebles)
       )
       .slice(0, limite)
-      .map(({ item: t, nivel: n }) => ({ t, n, precio: precio(t) }))
+      .map(({ item: t, nivel: n }) => ({ t, n, precio: precio(t), hoja: muebles ? desdeHoja(t) : null, haceMuebles: muebles && (claves.get(t.id)?.muebles ?? false) }))
   }, [talleres, proceso, enFicha, u, pieza, soloTodo, limite, muebles])
 
   // Ronda 13 (Beto, Luis, Marisol, Raúl): la lista abierta alargaba el formulario
@@ -151,7 +152,7 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5, 
         <p className="mt-3 rounded-xl bg-[#FFFFFF] px-3 py-2 text-[13px] text-[#6B675C]"><T>Ningún taller con todo incluido hace este proceso todavía. Quita el filtro para ver los demás.</T></p>
       ) : (
         <ul className="mt-3 grid gap-2.5">
-          {lista.map(({ t, n, precio }) => {
+          {lista.map(({ t, n, precio, hoja, haceMuebles: hm }) => {
             const e = etiqueta(n)
             return (
               <li key={t.id} className="rounded-xl border border-[#E7E4DC] p-3">
@@ -173,12 +174,12 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5, 
                       {t.perfil.calificacion ? ` · ★ ${t.perfil.calificacion.toFixed(1)}${t.perfil.resenas ? ` (${t.perfil.resenas})` : ""}` : ""}
                       <T>{t.perfil.entrega ? ` · ${t.perfil.entrega}` : ""}</T>
                     </p>
-                    {(t.perfil.medido?.respuesta_horas != null || !!t.perfil.medido?.terminados || (muebles && desdeHoja(t) !== null)) && (
+                    {(t.perfil.medido?.respuesta_horas != null || !!t.perfil.medido?.terminados || hoja !== null) && (
                       <p className="text-[12px] text-[#40403A]" data-testid="datos-taller">
                         {[
                           t.perfil.medido?.respuesta_horas != null ? <span key="r"><T>Responde en</T> ~{textoRespuesta(t.perfil.medido.respuesta_horas)}</span> : null,
                           t.perfil.medido?.terminados ? <span key="t">{t.perfil.medido.terminados} <T>{t.perfil.medido.terminados === 1 ? "trabajo terminado" : "trabajos terminados"}</T></span> : null,
-                          muebles && desdeHoja(t) !== null ? <span key="h" className="font-bold text-[#0F7A4A]"><T>Corte desde</T> {pesos(desdeHoja(t) as number)} <T>por hoja</T></span> : null,
+                          hoja !== null ? <span key="h" className="font-bold text-[#0F7A4A]"><T>Corte desde</T> {pesos(hoja)} <T>por hoja</T></span> : null,
                         ].filter(Boolean).flatMap((x, i) => (i ? [<span key={`s${i}`}> · </span>, x] : [x]))}
                       </p>
                     )}
@@ -190,7 +191,7 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5, 
                       {t.perfil.ofrece.map((o) => ETIQUETA_OFRECE[o] && !(o === "entrega_local" && u && n >= 2) && (
                         <span key={o} className="rounded-full bg-[#EEE7FB] px-2 py-0.5 text-[11px] font-bold text-[#6D28D9]">{ETIQUETA_OFRECE[o]}</span>
                       ))}
-                      {muebles && haceMuebles(t) && <span className="rounded-full bg-[#FFE9D6] px-2 py-0.5 text-[11px] font-bold text-[#8A3B05]"><T>Hace muebles</T></span>}
+                      {hm && <span className="rounded-full bg-[#FFE9D6] px-2 py-0.5 text-[11px] font-bold text-[#8A3B05]"><T>Hace muebles</T></span>}
                       {t.verificado && <span className="rounded-full bg-[#D9F6E8] px-2 py-0.5 text-[11px] font-bold text-[#0F7A4A]"><T>Verificado</T></span>}
                     </div>
                   </div>
@@ -222,8 +223,8 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5, 
           <T>y te contesta quien pueda hacerlo.</T>
         </div>
       )}
-      {muebles && lista.some((x) => desdeHoja(x.t) !== null) && (
-        <p className="mt-2 text-[11.5px] text-[#9A978C]"><T>«Corte desde» sale de la tarifa de Corte CNC por m² que publicó cada taller, en una hoja de 1.22 × 2.44 m. El precio de tu proyecto te llega en su propuesta.</T></p>
+      {lista.some((x) => x.hoja !== null) && (
+        <p className="mt-2 text-[11.5px] text-[#9A978C]"><T>«Corte desde» sale de la tarifa por m² de Corte CNC que publicó cada taller, en una hoja de 1.22 × 2.44 m; puede incluir el tablero. El precio de tu proyecto te llega en su propuesta.</T></p>
       )}
       {hayEstimados && (
         <p className="mt-2 text-[11.5px] text-[#9A978C]">
