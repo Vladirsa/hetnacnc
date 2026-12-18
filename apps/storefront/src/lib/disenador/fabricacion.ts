@@ -1,6 +1,6 @@
 // Funciones del Diseñar pensadas para fabricar: ranura, chaflán, extender, esquina de perro y revisor de diseño.
 // Todo en milímetros, sin pantalla (así se puede probar).
-import { type Capa, type Forma, type Hoja, type Nodo, type P, aplanar, areaPts, cajaDe, circulo, copiaNodo, duplicados, nuevoId, offset, puntoEnPoligono, restar, soldar } from "./geometria"
+import { type Capa, type Forma, type Hoja, type Nodo, type P, operacionDe, aplanar, areaPts, cajaDe, circulo, copiaNodo, duplicados, nuevoId, offset, puntoEnPoligono, restar, soldar } from "./geometria"
 
 const K = 0.5522847498 // manija de un cuarto de círculo
 
@@ -136,20 +136,22 @@ const redondear = (x: number) => Math.round(x * 100) / 100
 export function revisarDiseno(formas: Forma[], capas: Capa[], hoja: Hoja, fresa: number): Aviso[] {
   const maquinan = new Set(capas.filter((c) => c.maquinar && c.visible).map((c) => c.id))
   const fs = formas.filter((f) => maquinan.has(f.capa))
+  const op = new Map(capas.map((c) => [c.id, operacionDe(c)]))
+  const opDe = (f: Forma) => op.get(f.capa) ?? f.capa
   const avisos: Aviso[] = []
   const d = redondear(fresa)
   const r = fresa / 2
 
   // 1) abiertos donde se necesita zona cerrada
-  const abiertos = fs.filter((f) => !f.cerrada && f.capa === "cajeado")
+  const abiertos = fs.filter((f) => !f.cerrada && opDe(f) === "cajeado")
   if (abiertos.length) avisos.push({ id: "abiertos", nivel: "error", clave: "Hay {n} vectores abiertos en Cajeado: ciérralos para poder vaciar la zona.", datos: { n: abiertos.length }, formas: abiertos.map((f) => f.id) })
 
   // 2) huecos: todo lo cerrado en Cajeado y lo cerrado dentro de otra forma de Corte
   const cerradas = fs.filter((f) => f.cerrada && f.nodos.length >= 3)
   const poligonos = new Map(cerradas.map((f) => [f.id, aplanar(f, 0.05)] as const))
   const esHueco = (f: Forma) => {
-    if (f.capa === "cajeado") return true
-    if (f.capa !== "corte") return false
+    if (opDe(f) === "cajeado") return true
+    if (opDe(f) !== "corte") return false
     const p0 = poligonos.get(f.id)![0]
     const a = Math.abs(areaPts(poligonos.get(f.id)!))
     return cerradas.some((g) => g.id !== f.id && g.capa === f.capa && Math.abs(areaPts(poligonos.get(g.id)!)) > a && puntoEnPoligono(p0, poligonos.get(g.id)!))
@@ -165,7 +167,7 @@ export function revisarDiseno(formas: Forma[], capas: Capa[], hoja: Hoja, fresa:
     if (total) avisos.push({ id: "esquinas", nivel: "aviso", clave: "{n} esquinas interiores agudas: la fresa de {d} mm las deja redondeadas (radio {r} mm). Usa «Esquina de perro» o una fresa más chica.", datos: { n: total, d, r: redondear(r) }, formas: conEsquinas.map((f) => f.id), arreglo: "perro" })
 
     const chicos = fs.filter((f) => {
-      if (f.capa !== "barrenos" || !f.cerrada) return false
+      if (opDe(f) !== "barrenos" || !f.cerrada) return false
       const c = cajaDe([f])
       return !!c && Math.max(c.x1 - c.x0, c.y1 - c.y0) < fresa - 0.01
     })

@@ -43,6 +43,9 @@ import {
   type Forma,
   type P,
   aDibujo,
+  type Operacion,
+  type TextoMeta,
+  operacionDe,
   ajustarCaja,
   alinear,
   arco3Puntos,
@@ -179,6 +182,9 @@ export function DisenadorVectorial() {
   const [texto, setTexto] = useState("HETNA")
   const [fuenteId, setFuenteId] = useState(FUENTES[0].id)
   const [altoTexto, setAltoTexto] = useState("40")
+  const [espaciadoTexto, setEspaciadoTexto] = useState("0")
+  const [interTexto, setInterTexto] = useState("1.25")
+  const [alineTexto, setAlineTexto] = useState<TextoMeta["alineacion"]>("centro")
   // operaciones
   const [dOffset, setDOffset] = useState("3")
   const [ladoOffset, setLadoOffset] = useState<"afuera" | "adentro">("afuera")
@@ -273,6 +279,8 @@ export function DisenadorVectorial() {
   const cajaSel = useMemo(() => cajaDe(formasSel), [formasSel])
   const capasPorId = useMemo(() => Object.fromEntries(doc.capas.map((c) => [c.id, c])) as Record<string, Capa>, [doc.capas])
   const visibles = useMemo(() => doc.formas.filter((f) => capasPorId[f.capa]?.visible !== false), [doc.formas, capasPorId])
+  // lo que se puede elegir con el ratón: lo visible que no está en una capa bloqueada
+  const seleccionables = useMemo(() => visibles.filter((f) => !capasPorId[f.capa]?.bloqueada), [visibles, capasPorId])
 
   // seleccionar todo el grupo al tocar una forma agrupada
   const conGrupo = useCallback(
@@ -451,7 +459,7 @@ export function DisenadorVectorial() {
   const formaEn = (p: P): Forma | null => {
     const tol = PX_TOCAR / vista.z
     let mejor: Forma | null = null, dm = tol
-    for (const f of visibles) {
+    for (const f of seleccionables) {
       const d = distanciaAForma(p, f)
       if (d <= dm) {
         dm = d
@@ -460,7 +468,7 @@ export function DisenadorVectorial() {
     }
     if (mejor) return mejor
     let chica: Forma | null = null, am = Infinity
-    for (const f of visibles) {
+    for (const f of seleccionables) {
       if (!f.cerrada || distanciaAForma(p, f, true) > 0) continue
       const c = cajaDe([f])!
       const a = (c.x1 - c.x0) * (c.y1 - c.y0)
@@ -501,16 +509,50 @@ export function DisenadorVectorial() {
     return null
   }
 
+  // texto elegido (todas sus letras llevan los datos para volver a editarlo)
+  const textoSel = formasSel.length && formasSel[0].texto && formasSel.every((f) => f.grupo && f.grupo === formasSel[0].grupo) ? formasSel[0] : null
+  useEffect(() => {
+    const m = textoSel?.texto
+    if (!m) return
+    setTexto(m.contenido)
+    setAltoTexto(String(enU(m.alto)))
+    setFuenteId(m.fuente)
+    setEspaciadoTexto(String(m.espaciado))
+    setInterTexto(String(m.interlineado))
+    setAlineTexto(m.alineacion)
+  }, [textoSel?.grupo]) // eslint-disable-line react-hooks/exhaustive-deps
+  // cambia el contenido, la fuente, el alto o el espaciado de un texto ya puesto (queda en el mismo centro)
+  const aplicarTextoElegido = async () => {
+    if (!textoSel) return
+    const tipo = FUENTES.find((f) => f.id === fuenteId) || FUENTES[0]
+    const alto = deU(altoTexto)
+    if (!texto.trim() || !(alto > 0)) return setAviso("Escribe el texto y su alto en el panel de la derecha.")
+    try {
+      const fuente = await cargarFuente(tipo)
+      const meta: TextoMeta = { contenido: texto, alto, fuente: tipo.id, espaciado: num(espaciadoTexto) || 0, interlineado: num(interTexto) || 1.25, alineacion: alineTexto }
+      const trazos = textoATrazos(fuente, texto, alto, textoSel.capa, meta.espaciado, { interlineado: meta.interlineado, alineacion: meta.alineacion })
+      if (!trazos.length) return setAviso("Esa fuente no tiene esas letras.")
+      const c = cajaDe(formasSel)!
+      const cen = centro(c)
+      const g = nuevoId()
+      const nuevas = desdeTrazos(trazos, textoSel.capa, [textoSel.capa]).map((f) => ({ ...mover(f, cen[0], cen[1]), grupo: g, texto: meta }))
+      reemplazarSel(nuevas, formasSel.map((f) => f.id))
+    } catch {
+      setAviso("No se pudo cargar la fuente. Revisa tu conexión e intenta de nuevo.")
+    }
+  }
+
   const ponerTexto = async (en: P) => {
     const tipo = FUENTES.find((f) => f.id === fuenteId) || FUENTES[0]
     const alto = deU(altoTexto)
     if (!texto.trim() || !(alto > 0)) return setAviso("Escribe el texto y su alto en el panel de la derecha.")
     try {
       const fuente = await cargarFuente(tipo)
-      const trazos = textoATrazos(fuente, texto, alto, capaActiva)
+      const meta: TextoMeta = { contenido: texto, alto, fuente: tipo.id, espaciado: num(espaciadoTexto) || 0, interlineado: num(interTexto) || 1.25, alineacion: alineTexto }
+      const trazos = textoATrazos(fuente, texto, alto, capaActiva, meta.espaciado, { interlineado: meta.interlineado, alineacion: meta.alineacion })
       if (!trazos.length) return setAviso("Esa fuente no tiene esas letras.")
       const g = nuevoId()
-      const formas = desdeTrazos(trazos, capaActiva, [capaActiva]).map((f) => ({ ...mover(f, en[0], en[1]), grupo: g }))
+      const formas = desdeTrazos(trazos, capaActiva, [capaActiva]).map((f) => ({ ...mover(f, en[0], en[1]), grupo: g, texto: meta }))
       agregar(formas)
       setHerr("seleccionar")
     } catch {
@@ -800,7 +842,7 @@ export function DisenadorVectorial() {
       if ((x1 - x0) * vista.z < 3 && (y1 - y0) * vista.z < 3) return
       // de izquierda a derecha: completas adentro; de derecha a izquierda: las que toca
       const completa = c.b[0] >= c.a[0]
-      const dentro = visibles.filter((f) => {
+      const dentro = seleccionables.filter((f) => {
         const b = cajaDe([f])
         if (!b) return false
         return completa ? b.x0 >= x0 && b.x1 <= x1 && b.y0 >= y0 && b.y1 <= y1 : b.x1 >= x0 && b.x0 <= x1 && b.y1 >= y0 && b.y0 <= y1
@@ -1042,6 +1084,32 @@ export function DisenadorVectorial() {
     reemplazarSel(r.formas, objetivo().map((f) => f.id))
     setAviso(`${t("Reparado")}: ${r.quitados} ${t("repetidos quitados")}, ${t("abiertos")} ${r.antes} → ${r.despues}.`)
   }
+  // ---------------- capas ----------------
+  const COLORES_CAPA = ["#A855F7", "#14B8A6", "#F43F5E", "#EAB308", "#0EA5E9", "#84CC16"]
+  const capaActual = capasPorId[capaActiva] || doc.capas[0]
+  const actualizarCapa = (id: string, cambio: Partial<Capa>) => {
+    cambiar((d) => ({ ...d, capas: d.capas.map((c) => (c.id === id ? { ...c, ...cambio } : c)) }), false)
+    // una capa que se bloquea o se oculta suelta lo que estaba elegido en ella
+    if (cambio.bloqueada || cambio.visible === false) setSel((l) => l.filter((fid) => doc.formas.find((f) => f.id === fid)?.capa !== id))
+  }
+  const nuevaCapa = () => {
+    const id = `c${Date.now().toString(36)}`
+    const color = COLORES_CAPA[doc.capas.length % COLORES_CAPA.length]
+    cambiar((d) => ({ ...d, capas: [...d.capas, { id, nombre: `${t("Capa")} ${d.capas.length + 1}`, color, visible: true, maquinar: true, operacion: "corte" as Operacion }] }), false)
+    setCapaActiva(id)
+  }
+  const borrarCapa = (id: string) => {
+    if (doc.capas.length <= 1) return setAviso("Debe quedar al menos una capa.")
+    const destino = doc.capas.find((c) => c.id !== id)!
+    const n = doc.formas.filter((f) => f.capa === id).length
+    if (n && !window.confirm(`${t("Esta capa tiene")} ${n} ${t("vectores. Se pasan a la capa")} «${destino.nombre}».`)) return
+    cambiar((d) => ({ ...d, capas: d.capas.filter((c) => c.id !== id), formas: d.formas.map((f) => (f.capa === id ? { ...f, capa: destino.id } : f)) }))
+    if (capaActiva === id) setCapaActiva(destino.id)
+  }
+  useEffect(() => {
+    if (!capasPorId[capaActiva] && doc.capas.length) setCapaActiva(doc.capas[0].id)
+  }, [capasPorId, capaActiva, doc.capas])
+
   // esquina de perro: hueco extra en las esquinas que la fresa redonda no alcanza
   const hacerPerro = (ids: string[], modo: ModoPerro) => {
     const r = deU(fresaDis) / 2
@@ -1172,7 +1240,7 @@ export function DisenadorVectorial() {
       unir: hacerUnirTol, join: hacerUnirTol, cerrar: hacerCerrar, soldar: hacerSoldar, union: hacerSoldar, restar: hacerRestar, intersectar: hacerIntersectar,
       offset: hacerOffset, fraccionar: hacerFraccionar, explotar: hacerFraccionar, reparar: hacerReparar, anidar: hacerAnidar, suavizar: hacerSuavizar,
       espejo: () => hacerEspejo("h"), girar: () => hacerGirar(num(giro) || 90), duplicar: () => duplicar(), borrar: borrarSel, deshacer, rehacer,
-      todo: () => setSel(visibles.map((f) => f.id)), zoom: () => ajustarVista(), ver: () => ajustarVista(), agrupar, desagrupar, guardar: guardarEnNavegador,
+      todo: () => setSel(seleccionables.map((f) => f.id)), zoom: () => ajustarVista(), ver: () => ajustarVista(), agrupar, desagrupar, guardar: guardarEnNavegador,
       perro: () => hacerPerro(objetivo().map((f) => f.id), "hueco"), revisar: hacerRevisar,
       cortar: hacerCortarLimite, repetidos: hacerDuplicados, orto: () => setOrto((v) => !v),
     }
@@ -1413,7 +1481,7 @@ export function DisenadorVectorial() {
       }
       if (ctrl && k === "a") {
         e.preventDefault()
-        setSel(visibles.map((f) => f.id))
+        setSel(seleccionables.map((f) => f.id))
         return
       }
       if (ctrl && k === "d") {
@@ -2025,7 +2093,7 @@ export function DisenadorVectorial() {
             </div>
           </Bloque>
         )}
-        {herr === "texto" && (
+        {(herr === "texto" || textoSel) && (
           <Bloque titulo="Texto" abierto>
             <textarea value={texto} onChange={(e) => setTexto(e.target.value.slice(0, 200))} rows={2} className="campo" aria-label={t("Texto")} />
             <div className="grid grid-cols-2 gap-1.5">
@@ -2040,8 +2108,24 @@ export function DisenadorVectorial() {
                 </select>
               </label>
               <Num etiqueta="Alto" valor={altoTexto} sufijo={sufijo} cambiar={setAltoTexto} />
+              <Num etiqueta="Espacio entre letras" valor={espaciadoTexto} sufijo="" cambiar={setEspaciadoTexto} />
+              <Num etiqueta="Espacio entre renglones" valor={interTexto} sufijo="×" cambiar={setInterTexto} />
             </div>
-            <Nota>Toca la hoja donde va el centro del texto. Las letras quedan como contornos que se pueden editar.</Nota>
+            <div className="flex gap-1.5">
+              {([["izquierda", "Izquierda"], ["centro", "Centro"], ["derecha", "Derecha"]] as const).map(([v, n]) => (
+                <Chip key={v} activo={alineTexto === v} onClick={() => setAlineTexto(v)}>
+                  {t(n)}
+                </Chip>
+              ))}
+            </div>
+            {textoSel ? (
+              <>
+                <BotonPanel onClick={aplicarTextoElegido}>Aplicar al texto elegido</BotonPanel>
+                <Nota>Se vuelve a escribir en el mismo centro. Si lo giraste o estiraste, tendrás que girarlo otra vez.</Nota>
+              </>
+            ) : (
+              <Nota>Toca la hoja donde va el centro del texto. Con varios renglones, cada uno va en su línea. Las letras quedan como contornos que se pueden editar; si eliges el texto después, aquí cambias lo escrito.</Nota>
+            )}
           </Bloque>
         )}
         {formaNodos && (
@@ -2194,10 +2278,10 @@ export function DisenadorVectorial() {
         </Bloque>
 
         <Bloque titulo="Capas">
-          <Nota>Cada capa es una operación en el CAM: corte, cajeado, grabado en V y barrenos. Lo de la capa Guía no se maquina.</Nota>
+          <Nota>Cada capa le dice al CAM qué hacer: corte, cajeado, grabado en V o barrenos. Lo de una capa Guía no se maquina.</Nota>
           <ul className="flex flex-col gap-1">
             {doc.capas.map((c) => (
-              <li key={c.id} className={`flex items-center gap-2 rounded-[8px] px-2 py-1.5 ${capaActiva === c.id ? "bg-white/10" : ""}`}>
+              <li key={c.id} className={`flex items-center gap-1.5 rounded-[8px] px-2 py-1.5 ${capaActiva === c.id ? "bg-white/10" : ""}`}>
                 <button type="button" onClick={() => setCapaActiva(c.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left text-[13px]" aria-pressed={capaActiva === c.id}>
                   <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: c.color }} />
                   <span className="truncate">{c.nombre}</span>
@@ -2205,17 +2289,64 @@ export function DisenadorVectorial() {
                 </button>
                 <button
                   type="button"
+                  title={c.bloqueada ? t("Desbloquear") : t("Bloquear (no se puede elegir ni mover)")}
+                  aria-label={c.bloqueada ? t("Desbloquear") : t("Bloquear")}
+                  aria-pressed={!!c.bloqueada}
+                  onClick={() => actualizarCapa(c.id, { bloqueada: !c.bloqueada })}
+                  className={`flex h-6 w-6 items-center justify-center rounded-[6px] ${c.bloqueada ? "bg-[#F59E0B]/25 text-[#F59E0B]" : "text-white/40 hover:bg-white/10"}`}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    {c.bloqueada ? <path d="M6 11h12v9H6zM8 11V8a4 4 0 018 0v3" /> : <path d="M6 11h12v9H6zM8 11V8a4 4 0 017.5-2" />}
+                  </svg>
+                </button>
+                <button
+                  type="button"
                   title={c.visible ? t("Ocultar") : t("Mostrar")}
                   aria-label={c.visible ? t("Ocultar") : t("Mostrar")}
-                  onClick={() => cambiar((d) => ({ ...d, capas: d.capas.map((x) => (x.id === c.id ? { ...x, visible: !x.visible } : x)) }), false)}
-                  className={`text-[13px] ${c.visible ? "text-white" : "text-white/30"}`}
+                  onClick={() => actualizarCapa(c.id, { visible: !c.visible })}
+                  className={`flex h-6 w-6 items-center justify-center rounded-[6px] text-[13px] hover:bg-white/10 ${c.visible ? "text-white" : "text-white/30"}`}
                 >
                   ◉
                 </button>
               </li>
             ))}
           </ul>
-          <Nota>Lo que dibujas va a la capa marcada.</Nota>
+          <BotonPanel onClick={nuevaCapa}>+ Nueva capa</BotonPanel>
+          {capaActual && (
+            <div className="flex flex-col gap-1.5 rounded-[8px] border border-[#2B3648] p-2">
+              <label className="flex flex-col gap-1 text-[12px] text-[#C9D2E0]">
+                <T>Nombre de la capa</T>
+                <input value={capaActual.nombre} onChange={(e) => actualizarCapa(capaActual.id, { nombre: e.target.value.slice(0, 40) })} className="campo" />
+              </label>
+              <div className="grid grid-cols-2 gap-1.5">
+                <label className="flex flex-col gap-1 text-[12px] text-[#C9D2E0]">
+                  <T>Color</T>
+                  <input type="color" value={capaActual.color} onChange={(e) => actualizarCapa(capaActual.id, { color: e.target.value })} className="h-8 w-full cursor-pointer rounded-[8px] bg-transparent" aria-label={t("Color")} />
+                </label>
+                <label className="flex flex-col gap-1 text-[12px] text-[#C9D2E0]">
+                  <T>Qué hace en el CAM</T>
+                  <select
+                    value={operacionDe(capaActual)}
+                    onChange={(e) => {
+                      const op = e.target.value as Operacion
+                      actualizarCapa(capaActual.id, { operacion: op, maquinar: op !== "guia" })
+                    }}
+                    className="campo"
+                  >
+                    {([["corte", "Corte (perfil)"], ["cajeado", "Cajeado"], ["grabado", "Grabado"], ["barrenos", "Barrenos"], ["guia", "Guía (no se maquina)"]] as const).map(([v, n]) => (
+                      <option key={v} value={v}>
+                        {t(n)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <BotonPanel onClick={() => borrarCapa(capaActual.id)} peligro>
+                Borrar esta capa
+              </BotonPanel>
+            </div>
+          )}
+          <Nota>Lo que dibujas va a la capa marcada. Para pasar algo a otra capa, elígelo y cámbiala en «Selección».</Nota>
         </Bloque>
 
         <Bloque titulo="Guardar y abrir">
