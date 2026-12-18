@@ -29,6 +29,8 @@ export type ItemEscena = {
   frente?: Frente
   repisas?: number
   cajones?: number
+  cajonesInt?: number // cajones por dentro (closet), detrás de las puertas
+  movibles?: boolean // repisas movibles sobre pines (se acomodan a la altura que se quiera)
   pared?: Pared // en qué pared va (A si no se dice)
   separacion?: number // espacio libre entre él y el anterior de su fila, del lado de donde se acomoda la pared (mm)
 }
@@ -113,13 +115,14 @@ export function escenaInicio(): ItemEscena[] {
   return lista("A", [["cajonera-3", 600], ["fregadero", 800], ["bajo-2p", 800], ["alto-1p", 600], ["alto-2p", 800], ["alto-2p", 800]])
 }
 
-export type Plantilla = "recta" | "L" | "U" | "isla" | "closet" | "bano" | "oficina"
+export type Plantilla = "recta" | "L" | "U" | "isla" | "closet" | "closetL" | "bano" | "oficina"
 export const PLANTILLAS: [Plantilla, string][] = [
   ["recta", "Cocina en línea"],
   ["L", "Cocina en L"],
   ["U", "Cocina en U"],
   ["isla", "Cocina con isla"],
   ["closet", "Closet de pared"],
+  ["closetL", "Closet en L (vestidor)"],
   ["bano", "Baño con lavabo"],
   ["oficina", "Escritorio de oficina"],
 ]
@@ -130,6 +133,14 @@ export function plantilla(cual: Plantilla): { items: ItemEscena[]; cuarto: Parti
   if (cual === "recta") return { items: escenaInicio(), cuarto: { forma: "recta", isla: false } }
   if (cual === "closet")
     return { cuarto: { forma: "recta", isla: false, ancho: 2800 }, items: lista("A", [["closet-colgar", 900], ["closet-repisas", 600], ["closet-colgar-corto", 900]]) }
+  if (cual === "closetL")
+    return {
+      cuarto: { forma: "L", ladoL: "izq", isla: false, ancho: 2800, izq: 2400 },
+      items: [
+        ...lista("A", [["closet-esquinero", 1200], ["closet-colgar", 900], ["closet-cajones-int", 600]]),
+        ...lista("izq", [["closet-colgar-corto", 900], ["closet-zapatos", 600]]),
+      ],
+    }
   if (cual === "bano") {
     const [lav, wc, torre, botiquin, repisa] = lista("A", [["lavabo-puertas", 800], [HUECO, 700], ["torre-bano", 400], ["botiquin", 600], ["repisa-wc", 600]])
     return { cuarto: { forma: "recta", isla: false, ancho: 2200 }, items: [lav, wc, torre, conSep(botiquin, 100), conSep(repisa, 150)] }
@@ -226,6 +237,13 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
 
   // fondo de los bajos de la pared A: de ahí salen su cubierta, los lados y el pasillo a la isla
   const fondoPisoA = Math.max(0, ...items.filter((it) => paredDe(it) === "A" && filaDe(it) === "piso" && !esHueco(it.modelo)).map((it) => it.fondo))
+  // cuánto entran al cuarto los muebles de piso de cada lado (con su puerta): tapan esa parte de la pared A
+  const tapaLado = (l: "izq" | "der") => {
+    if (!paredes.includes(l)) return 0
+    const f = items.filter((it) => paredDe(it) === l && filaDe(it) === "piso" && !esHueco(it.modelo)).map((it) => it.fondo)
+    return f.length ? Math.max(...f) + o.grosor : 0
+  }
+  const tapa = { izq: tapaLado("izq"), der: tapaLado("der") }
   const frenteA = W - (fondoPisoA ? fondoPisoA + o.grosor + 20 : 0)
   // muebles en paredes que el cuarto ya no tiene
   const fuera = items.filter((it) => !paredes.includes(paredDe(it)))
@@ -320,6 +338,15 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
       if (it.frente) op.frente = it.frente
       if (it.repisas !== undefined) op.repisas = it.repisas
       if (it.cajones !== undefined) op.cajones = it.cajones
+      if (it.cajonesInt !== undefined) op.cajonesInternos = it.cajonesInt
+      if (it.movibles !== undefined) op.repisasMovibles = it.movibles
+      // esquinero en la pared del fondo: el panel ciego va del lado donde llega el otro tramo
+      // (si no, la puerta queda tapada por los muebles de esa pared) y mide lo que ellos entran + 30 mm
+      if (op.frente === "esquinero" && p === "A" && fila === "piso") {
+        const sIzq = tapa.izq - q.s0, sDer = q.s0 + a - (LA - tapa.der)
+        if (sIzq > 0) Object.assign(op, { ciegoLado: "izq", ciego: sIzq + 30 })
+        else if (sDer > 0) Object.assign(op, { ciegoLado: "der", ciego: sDer + 30 })
+      }
       const g = gabinete(op)
       const pre = `M${n}`
       prefijo[it.id] = `${pre} `
@@ -394,8 +421,8 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
       const lados: ("izq" | "der")[] = c.forma === "L" ? [c.ladoL] : c.forma === "U" ? ["izq", "der"] : []
       for (const l of lados) {
         const enEsquina = l === "izq" ? pisoA[0] : pisoA[pisoA.length - 1]
-        if (enEsquina && enEsquina.modelo !== "esquinero" && !esHueco(enEsquina.modelo))
-          avisos.push(`Consejo: en la esquina ${l === "izq" ? "izquierda" : "derecha"} de la pared del fondo va mejor un «Esquinero ciego» (aprovecha el rincón).`)
+        if (enEsquina && (enEsquina.frente || modeloDe(enEsquina.modelo)?.receta.frente) !== "esquinero" && !esHueco(enEsquina.modelo))
+          avisos.push(`Consejo: en la esquina ${l === "izq" ? "izquierda" : "derecha"} de la pared del fondo va mejor un «${modeloDe(enEsquina.modelo)?.grupo === "Closet" ? "Closet esquinero" : "Esquinero ciego"}» (aprovecha el rincón).`)
       }
     } else if (p === "izq" || p === "der") {
       const Lp = Math.max(600, Math.min(12000, c[p]))
