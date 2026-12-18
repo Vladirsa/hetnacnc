@@ -10,6 +10,7 @@ import {
   arco3Puntos,
   areaPts,
   arregloCircular,
+  arregloRejilla,
   arregloLineal,
   cajaDe,
   circulo,
@@ -176,4 +177,18 @@ test("editar vectores: cerrar, tijeras, suavizar, distribuir y duplicados", asyn
   assert.ok(Math.abs(xs[1] - 45) < 0.01, String(xs))
   const r = g.rectangulo(0, 0, 10, 10)
   assert.deepEqual(g.duplicados([r, { ...g.copiaForma(r, true) }, g.circulo(5, 5, 2)]).length, 1)
+})
+
+test("rejilla de copias", () => {
+  const r = rectangulo(0, 0, 10, 20)
+  const rej = arregloRejilla([r], 4, 3, 5, 2)
+  assert.equal(rej.length, 11) // 4×3 = 12 piezas, la original ya existe
+  const c = cajaDe([r, ...rej])!
+  assert.equal(c.x1, 3 * 15 + 10) // 4 columnas con paso 10 + 5
+  assert.equal(c.y1, 2 * 22 + 20) // 3 filas con paso 20 + 2
+  assert.equal(new Set(rej.map((f) => f.id)).size, 11)
+  assert.equal(arregloRejilla([r], 1, 1, 5, 5).length, 0)
+  assert.equal(arregloRejilla([r], 30, 30, 0, 0).length, 0) // pasa de 500: no hace nada
+  assert.equal(arregloRejilla([], 3, 3, 0, 0).length, 0)
+  assert.equal(arregloRejilla([r], 3, 1, 0, 0).length, 2)
 })

@@ -69,6 +69,7 @@ import {
   arco3Puntos,
   arregloCircular,
   arregloLineal,
+  arregloRejilla,
   borrarNodo,
   cajaDe,
   centro,
@@ -135,7 +136,7 @@ const PESTANAS: { id: Pestana; nombre: string; color: string; icono: string }[] 
 const TAB_DE: Record<string, Pestana> = {
   "Proyecto": "proyecto", "Información del modelo": "proyecto", "Capas": "proyecto", "Trayectorias": "proyecto",
   "Selección": "objeto", "Restricciones": "objeto", "Trazo (grosor)": "objeto", "Pincel": "objeto", "Color y regiones": "objeto", "Editar objetos": "objeto", "Alinear": "objeto",
-  "Biblioteca de formas": "crear", "Letra de una línea y plantilla (stencil)": "crear", "Gadgets": "crear", "Bloques reutilizables": "crear", "Copias a lo largo, dividir e inclinar": "crear", "Copias en fila": "crear", "Copias en círculo": "crear",
+  "Biblioteca de formas": "crear", "Letra de una línea y plantilla (stencil)": "crear", "Gadgets": "crear", "Bloques reutilizables": "crear", "Copias a lo largo, dividir e inclinar": "crear", "Copias en fila": "crear", "Copias en rejilla": "crear", "Copias en círculo": "crear",
   "Combinar": "combinar", "Contorno paralelo (offset)": "combinar", "Fabricación": "combinar",
   "Diseño": "diseno", "Cotas y guías": "diseno", "Medidas con nombre (parámetros)": "diseno", "Imagen para calcar": "diseno",
   "Guardar y abrir": "archivo", "Historial de cambios": "archivo", "Archivo": "archivo",
@@ -281,6 +282,10 @@ export function DisenadorVectorial() {
   const [filaN, setFilaN] = useState("3")
   const [filaDx, setFilaDx] = useState("50")
   const [filaDy, setFilaDy] = useState("0")
+  const [rejC, setRejC] = useState("4")
+  const [rejF, setRejF] = useState("3")
+  const [rejHx, setRejHx] = useState("5")
+  const [rejHy, setRejHy] = useState("5")
   const [cirN, setCirN] = useState("6")
   const [cirAng, setCirAng] = useState("360")
   const [cirCx, setCirCx] = useState("")
@@ -1614,6 +1619,14 @@ export function DisenadorVectorial() {
   const hacerFila = () => {
     if (!formasSel.length) return
     agregar([...arregloLineal(formasSel, num(filaN) || 0, deU(filaDx) || 0, deU(filaDy) || 0)])
+  }
+  const hacerRejilla = () => {
+    if (!formasSel.length) return setAviso("Elige lo que quieres repetir.")
+    const c = Math.round(num(rejC)) || 1
+    const f = Math.round(num(rejF)) || 1
+    if (c * f > 500) return setAviso("Una rejilla puede tener hasta 500 piezas. Baja las columnas o las filas.")
+    if (c * f < 2) return setAviso("Pon al menos 2 piezas entre columnas y filas.")
+    agregar(arregloRejilla(formasSel, c, f, deU(rejHx) || 0, deU(rejHy) || 0))
   }
   const hacerCircular = () => {
     if (!formasSel.length) return
@@ -3604,6 +3617,16 @@ export function DisenadorVectorial() {
             <Num etiqueta="Cada Y" valor={filaDy} sufijo={sufijo} cambiar={setFilaDy} />
           </div>
           <BotonPanel onClick={hacerFila}>Hacer copias</BotonPanel>
+        </Bloque>
+
+        <Bloque titulo="Copias en rejilla">
+          <div className="grid grid-cols-2 gap-x-1.5 gap-y-0">
+            <Num etiqueta="Columnas" valor={rejC} sufijo="" cambiar={setRejC} />
+            <Num etiqueta="Filas" valor={rejF} sufijo="" cambiar={setRejF} />
+            <Num etiqueta="Hueco en X" valor={rejHx} sufijo={sufijo} cambiar={setRejHx} />
+            <Num etiqueta="Hueco en Y" valor={rejHy} sufijo={sufijo} cambiar={setRejHy} />
+          </div>
+          <BotonPanel onClick={hacerRejilla}>Hacer rejilla</BotonPanel>
         </Bloque>
 
         <Bloque titulo="Copias en círculo">
