@@ -15,6 +15,9 @@ import dynamic from "next/dynamic"
 import { useParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import { claveDiseno as huellaDiseno } from "@/lib/generador/piezasTendidas"
+import { permisoPresupuesto } from "@/lib/muebles/acciones"
+
 import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { MODELOS_COCINA, opcionesModelo } from "@/lib/generador/bibliotecaCocina"
@@ -601,6 +604,14 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     setHaciendoPdf(true)
     const selAntes = selId
     try {
+      // el PDF es el presupuesto del proyecto: 1 gratis al mes; libre si ya se pagó la descarga o con plan
+      if (pagadoClave !== claveDisenoRef.current) {
+        const r = await permisoPresupuesto(huellaDiseno(claveDisenoRef.current))
+        if (!r.ok) {
+          setAvisoMaquila(r.noAutenticado ? "Inicia sesión para bajar el PDF: con tu cuenta gratis tienes 1 presupuesto al mes." : r.cupo ? "Ya usaste tu presupuesto gratis del mes. Baja los archivos del proyecto ($50 MXN) en «Piezas y fabricar» y el PDF queda libre; con plan Taller, Pro o Industrial es sin límite." : r.mensaje)
+          return
+        }
+      }
       // Sin la pieza elegida resaltada en naranja: se quita, se deja pintar y luego se regresa.
       const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
       if (selAntes) {

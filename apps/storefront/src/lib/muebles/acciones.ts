@@ -14,7 +14,7 @@ const encabezados = async () => ({
   ...((await getAuthHeaders()) as Record<string, string>),
 })
 
-export type Fallo = { ok: false; mensaje: string; noAutenticado?: boolean; saldoInsuficiente?: boolean }
+export type Fallo = { ok: false; mensaje: string; noAutenticado?: boolean; saldoInsuficiente?: boolean; sinVinculo?: boolean; cupo?: boolean }
 
 async function llamar<T>(ruta: string, cuerpo: unknown): Promise<({ ok: true } & T) | Fallo> {
   const auth = (await getAuthHeaders()) as { authorization?: string }
@@ -22,9 +22,9 @@ async function llamar<T>(ruta: string, cuerpo: unknown): Promise<({ ok: true } &
   try {
     const res = await fetch(`${MEDUSA_BACKEND_URL}${ruta}`, { method: "POST", headers: await encabezados(), body: JSON.stringify(cuerpo), cache: "no-store" })
     if (res.status === 401) return { ok: false, mensaje: "Tu sesión expiró. Vuelve a iniciar sesión.", noAutenticado: true }
-    const datos = (await res.json().catch(() => null)) as ({ ok?: boolean; mensaje?: string; message?: string; saldoInsuficiente?: boolean } & T) | null
+    const datos = (await res.json().catch(() => null)) as ({ ok?: boolean; mensaje?: string; message?: string; saldoInsuficiente?: boolean; sinVinculo?: boolean; cupo?: boolean } & T) | null
     // `message`: el aviso de "confirma tu correo" (403) que manda el backend antes de gastar créditos
-    if (!res.ok || !datos?.ok) return { ok: false, mensaje: datos?.mensaje || datos?.message || "No se pudo completar. Intenta de nuevo.", saldoInsuficiente: !!datos?.saldoInsuficiente }
+    if (!res.ok || !datos?.ok) return { ok: false, mensaje: datos?.mensaje || datos?.message || "No se pudo completar. Intenta de nuevo.", saldoInsuficiente: !!datos?.saldoInsuficiente, sinVinculo: !!datos?.sinVinculo, cupo: !!datos?.cupo }
     return { ...datos, ok: true }
   } catch (e) {
     console.error(`[muebles] ${ruta}`, e)
@@ -35,6 +35,17 @@ async function llamar<T>(ruta: string, cuerpo: unknown): Promise<({ ok: true } &
 // Cobra la descarga de un diseño según su tamaño (el mismo diseño no se cobra dos veces)
 export async function cobrarDescargaMueble(clave: string, descripcion: string, herramienta?: "mueble" | "cocina" | "moldura" | "tallado", piezas?: number) {
   return llamar<{ cobrado: number; saldo: number | null }>("/store/muebles/descarga", { clave, descripcion: descripcion.slice(0, 200), ...(herramienta ? { herramienta } : {}), ...(piezas ? { piezas: Math.max(1, Math.round(piezas)) } : {}) })
+}
+
+// PDF del presupuesto: 1 diseño gratis al mes; libre si ya pagó la descarga de ese diseño o tiene plan
+export async function permisoPresupuesto(clave: string) {
+  return llamar<{ motivo: "plan" | "pagado" | "gratis" | "repetido" }>("/store/muebles/presupuesto", { clave })
+}
+
+export type PartidaCotizador = { concepto: string; cantidad: number; precio: number }
+// Registra el presupuesto como cotización formal en el Cotizador (app) vinculado a la cuenta
+export async function mandarAlCotizador(d: { cliente: { nombre: string; whatsapp?: string; correo?: string }; partidas: PartidaCotizador[]; iva: boolean; anticipo_pct: number; vigencia_dias: number; notas?: string }) {
+  return llamar<{ folio: string | null; liga: string; total: number; anticipo: number; whatsapp: string | null; mensaje: string }>("/store/muebles/cotizacion", d)
 }
 
 // ---- Mis diseños: guardados en la cuenta del cliente (gratis) ----
