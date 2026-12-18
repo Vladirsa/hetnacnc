@@ -46,6 +46,7 @@ import { EN_R21_B } from "./en-r21-b"
 import { EN_COTIZAR_RAPIDO } from "./en-cotizar-rapido"
 import { EN_UN_COTIZADOR } from "./en-un-cotizador"
 import { EN_SIN_PRECIO } from "./en-sin-precio"
+import { EN_FASE_B } from "./en-fase-b"
 export const EN: Record<string, string> = {
   ...EN_R20_B,
   ...EN_R21_B,
@@ -550,6 +551,7 @@ export const EN: Record<string, string> = {
   ...EN_R22_ESTUDIO,
   ...EN_UN_COTIZADOR,
   ...EN_SIN_PRECIO,
+  ...EN_FASE_B,
   // Menú principal y buscador (problema 5 de la auditoría)
   "Fabricación": "Manufacturing",
   "Cotizar un trabajo": "Get a quote",

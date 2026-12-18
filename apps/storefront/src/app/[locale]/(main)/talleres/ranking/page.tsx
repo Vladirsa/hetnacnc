@@ -4,6 +4,7 @@ import type { Metadata } from "next"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { listarTalleres, textoRespuesta, type Taller } from "@/lib/hetna/talleres"
+import { calificacionBayes } from "@/lib/hetna/orden-talleres"
 
 // HETNA Trust & Ranking (Licitaciones 3.0, Fase 4 — sección 8.E y 8.F):
 // clasificaciones públicas por especialidad y región, con reputación
@@ -30,11 +31,10 @@ const ESPECIALIDADES: { clave: string; nombre: string; re: RegExp }[] = [
 const ORDENES = { general: "General", comercial: "Reputación comercial", tecnica: "Capacidad técnica" } as const
 type Orden = keyof typeof ORDENES
 
-// Promedio bayesiano: con pocas evaluaciones, la calificación se acerca a 4.0
-// para que un taller con una sola reseña de 5 no gane a uno con 30 de 4.8.
-const PRIOR = 4
-const PESO = 3
-const puntaje = (valor: number | undefined, n: number) => (valor == null || !n ? 0 : (PRIOR * PESO + valor * n) / (PESO + n))
+// Promedio bayesiano (lib/hetna/orden-talleres.ts, el mismo de /cotizar): con
+// pocas evaluaciones la calificación se acerca a 4.0. Sin evaluaciones, 0: aquí
+// sólo se clasifica lo evaluado.
+const puntaje = (valor: number | undefined, n: number) => calificacionBayes(valor, n) ?? 0
 
 const textoDe = (t: Taller) => [...t.perfil.servicios, ...t.perfil.capacidades, ...t.perfil.maquinas.map((m) => JSON.stringify(m))].join(" ")
 
