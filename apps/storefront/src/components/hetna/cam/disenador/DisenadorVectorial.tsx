@@ -104,8 +104,9 @@ type NodoSel = { id: string; i: number } | null
 
 const LLAVE = "hetna_disenador_v1"
 /** Pestañas del panel de la derecha: cada sección vive en una. Las secciones de la herramienta activa se ven siempre. */
-type Pestana = "objeto" | "crear" | "combinar" | "diseno" | "archivo"
+type Pestana = "proyecto" | "objeto" | "crear" | "combinar" | "diseno" | "archivo"
 const PESTANAS: { id: Pestana; nombre: string; color: string; icono: string }[] = [
+  { id: "proyecto", nombre: "Proyecto", color: "#38BDF8", icono: "M5 4h6v4H5zM8 8v10h8M8 13h8M16 11h4v4h-4zM16 16h4v4h-4z" },
   { id: "objeto", nombre: "Objeto", color: "#60A5FA", icono: "M5 3l14 8-6 1.5L10 19z" },
   { id: "crear", nombre: "Crear", color: "#34D399", icono: "M4 20l4-1 11-11-3-3L5 16zM14 6l3 3" },
   { id: "combinar", nombre: "Combinar", color: "#C084FC", icono: "M4 4h10v10H4zM10 10h10v10H10z" },
@@ -113,10 +114,11 @@ const PESTANAS: { id: Pestana; nombre: string; color: string; icono: string }[] 
   { id: "archivo", nombre: "Archivo", color: "#94A3B8", icono: "M6 3h8l4 4v14H6zM14 3v4h4" },
 ]
 const TAB_DE: Record<string, Pestana> = {
+  "Proyecto": "proyecto", "Información del modelo": "proyecto", "Capas": "proyecto",
   "Selección": "objeto", "Editar objetos": "objeto", "Alinear": "objeto",
   "Biblioteca de formas": "crear", "Gadgets": "crear", "Bloques reutilizables": "crear", "Copias a lo largo, dividir e inclinar": "crear", "Copias en fila": "crear", "Copias en círculo": "crear",
   "Combinar": "combinar", "Contorno paralelo (offset)": "combinar", "Fabricación": "combinar",
-  "Diseño": "diseno", "Capas": "diseno", "Cotas y guías": "diseno", "Imagen para calcar": "diseno",
+  "Diseño": "diseno", "Cotas y guías": "diseno", "Imagen para calcar": "diseno",
   "Guardar y abrir": "archivo", "Historial de cambios": "archivo", "Archivo": "archivo",
 }
 const PanelCtx = createContext<{ pestana: Pestana; abrir: string; n: number }>({ pestana: "objeto", abrir: "", n: 0 })
@@ -1949,6 +1951,8 @@ export function DisenadorVectorial() {
   // ---------------- buscador de herramientas y acciones, y pestañas del panel ----------------
   const [pestana, setPestana] = useState<Pestana>("objeto")
   // cinta de herramientas con pestañas (como Rhino, Vectric o ArtCAM) y destino de los botones de envío en la franja del proyecto
+  const [ramas, setRamas] = useState<Record<string, boolean>>({ vectores: true })
+  const alternaRama = (k: string) => setRamas((r) => ({ ...r, [k]: !r[k] }))
   const [cinta, setCinta] = useState<"estandar" | "transformar" | "alinear" | "combinar" | "relieve">("estandar")
   const [destinoEnvio, setDestinoEnvio] = useState<HTMLElement | null>(null)
   useEffect(() => setDestinoEnvio(document.getElementById("hetna-envio-cam")), [])
@@ -2464,7 +2468,7 @@ export function DisenadorVectorial() {
               </ul>
             )}
           </div>
-          <div role="tablist" aria-label={t("Secciones del panel")} className="grid grid-cols-5 gap-1">
+          <div role="tablist" aria-label={t("Secciones del panel")} className="grid grid-cols-6 gap-0.5">
             {PESTANAS.map((x) => (
               <button
                 key={x.id}
@@ -2484,6 +2488,63 @@ export function DisenadorVectorial() {
           </div>
         </div>
         <PanelRelieve doc={doc} cambiar={cambiar} pasoSel={pasoSel} setPasoSel={setPasoSel} llavesElegidas={llavesElegidas} malla={malla} fina={fina} />
+        <Bloque titulo="Proyecto" abierto>
+          <div className="flex flex-col rounded-[6px] border border-white/[0.08] bg-[#151B27] py-1 text-[12.5px]">
+            <div className="flex items-center gap-2 px-2 py-1 font-semibold text-white">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4" /></svg>
+              <span className="min-w-0 truncate">{doc.nombre || t("(Sin título)")}</span>
+            </div>
+            <Rama nombre="Vectores" color="#60A5FA" cuenta={doc.formas.length} abierta={!!ramas.vectores} alternar={() => alternaRama("vectores")}
+              ojo={doc.capas.some((c) => c.visible)} alOjo={() => { const ver = !doc.capas.some((c) => c.visible); cambiar((d) => ({ ...d, capas: d.capas.map((c) => ({ ...c, visible: ver })) }), false) }}>
+              {doc.capas.map((c) => {
+                const forms = doc.formas.filter((f) => f.capa === c.id)
+                return (
+                  <Rama key={c.id} nombre={c.nombre} color={c.color} cuenta={forms.length} abierta={!!ramas[`c-${c.id}`]} alternar={() => alternaRama(`c-${c.id}`)} activa={capaActiva === c.id}
+                    alNombre={() => setCapaActiva(c.id)} ojo={c.visible} alOjo={() => actualizarCapa(c.id, { visible: !c.visible })}>
+                    {forms.slice(0, 40).map((f, i) => (
+                      <button key={f.id} type="button" onClick={() => !c.bloqueada && setSel([f.id])} className={`flex items-center gap-2 rounded-[4px] px-2 py-0.5 text-left text-[12px] ${sel.includes(f.id) ? "bg-[#F07A1A]/30 text-white" : "text-[#C9D2E0] hover:bg-white/5"}`}>
+                        <span className="min-w-0 truncate">{f.texto ? t("Texto") : f.cerrada ? t("Forma cerrada") : t("Vector abierto")} {i + 1}</span>
+                      </button>
+                    ))}
+                    {forms.length > 40 && <span className="px-2 text-[11px] text-[#8A97AB]">+{forms.length - 40}</span>}
+                  </Rama>
+                )
+              })}
+            </Rama>
+            <Rama nombre="Imágenes" color="#34D399" cuenta={fondo ? 1 : 0} abierta={!!ramas.imagenes} alternar={() => alternaRama("imagenes")} ojo={!!fondo?.visible} alOjo={fondo ? () => setFondo({ ...fondo, visible: !fondo.visible }) : undefined}>
+              {fondo && <span className="px-2 py-0.5 text-[12px] text-[#C9D2E0]">{t("Imagen para calcar")}</span>}
+            </Rama>
+            <Rama nombre="Relieve" color="#FBBF24" cuenta={doc.relieve?.pasos.length ?? 0} abierta={!!ramas.relieve} alternar={() => alternaRama("relieve")}>
+              {(doc.relieve?.pasos ?? []).map((pa, i) => (
+                <span key={pa.id} className={`px-2 py-0.5 text-[12px] ${pa.usar ? "text-[#C9D2E0]" : "text-white/30 line-through"}`}>{i + 1}. {pa.perfil} · {pa.altura} mm</span>
+              ))}
+            </Rama>
+            <Rama nombre="Cotas y guías" color="#C084FC" cuenta={(doc.cotas?.length ?? 0) + (doc.guias?.length ?? 0)} abierta={!!ramas.cotas} alternar={() => alternaRama("cotas")}>
+              <span className="px-2 py-0.5 text-[12px] text-[#C9D2E0]">{doc.cotas?.length ?? 0} {t("cotas")} · {doc.guias?.length ?? 0} {t("guías")}</span>
+            </Rama>
+            <Rama nombre="Hojas" color="#F59E0B" cuenta={1} abierta={!!ramas.hojas} alternar={() => alternaRama("hojas")}>
+              <span className="px-2 py-0.5 text-[12px] text-[#C9D2E0]">{t("Hoja")} 1 · {enU(doc.hoja.ancho)} × {enU(doc.hoja.alto)} {sufijo}</span>
+            </Rama>
+          </div>
+        </Bloque>
+
+        <Bloque titulo="Información del modelo" abierto>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-[6px] border border-white/[0.08] bg-[#151B27] p-2 text-[12px] text-[#C9D2E0]">
+            <div className="flex flex-col gap-0.5">
+              <b className="text-white"><T>Lienzo</T></b>
+              <span className="font-mono">X: {enU(doc.hoja.ancho)} {sufijo}</span>
+              <span className="font-mono">Y: {enU(doc.hoja.alto)} {sufijo}</span>
+              <span className="font-mono">Z: {enU(doc.hoja.espesor)} {sufijo}</span>
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <b className="text-white"><T>Diseño</T></b>
+              <span className="font-mono">{doc.formas.length} {t("vectores")}</span>
+              <span className="font-mono">{doc.formas.filter((f) => f.cerrada).length} {t("cerrados")}</span>
+              <span className="font-mono">{enU(doc.formas.filter((f) => doc.capas.find((c) => c.id === f.capa)?.maquinar).reduce((a, f) => a + largo(f), 0))} {sufijo} {t("a maquinar")}</span>
+            </div>
+          </div>
+        </Bloque>
+
         <Bloque titulo="Diseño">
           <input value={doc.nombre} onChange={(e) => cambiar((d) => ({ ...d, nombre: e.target.value.slice(0, 80) }), false)} className="campo" aria-label={t("Nombre del diseño")} />
           <div className="grid grid-cols-3 gap-x-1.5 gap-y-0">
@@ -2869,38 +2930,47 @@ export function DisenadorVectorial() {
 
         <Bloque titulo="Capas">
           <Nota>Cada capa le dice al CAM qué hacer: corte, cajeado, grabado en V o barrenos. Lo de una capa Guía no se maquina.</Nota>
-          <ul className="flex flex-col gap-1">
+          <div className="overflow-hidden rounded-[6px] border border-white/[0.08] text-[12px]">
+            <div className="grid grid-cols-[minmax(0,1fr)_72px_34px_34px_28px] items-center bg-[#1C2431] px-1.5 py-1 text-[10.5px] font-bold uppercase tracking-wider text-[#8A97AB]">
+              <span><T>Capa</T></span><span><T>Modo</T></span><span className="text-center"><T>Salida</T></span><span className="text-center"><T>Mostrar</T></span><span />
+            </div>
             {doc.capas.map((c) => (
-              <li key={c.id} className={`flex items-center gap-1.5 rounded-[8px] px-2 py-1.5 ${capaActiva === c.id ? "bg-white/10" : ""}`}>
-                <button type="button" onClick={() => setCapaActiva(c.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left text-[13px]" aria-pressed={capaActiva === c.id}>
-                  <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: c.color }} />
+              <div key={c.id} className={`grid grid-cols-[minmax(0,1fr)_72px_34px_34px_28px] items-center gap-0 border-t border-white/[0.06] px-1.5 py-1 ${capaActiva === c.id ? "bg-[#38BDF8]/20" : "hover:bg-white/5"}`}>
+                <button type="button" onClick={() => setCapaActiva(c.id)} aria-pressed={capaActiva === c.id} className="flex min-w-0 items-center gap-1.5 text-left">
+                  <span className="h-3.5 w-3.5 shrink-0 rounded-[3px] border border-white/30" style={{ background: c.color }} />
                   <span className="truncate">{c.nombre}</span>
-                  <span className="ml-auto text-[11px] text-[#8A97AB]">{doc.formas.filter((f) => f.capa === c.id).length}</span>
+                  <span className="ml-auto pr-1 text-[10.5px] text-[#8A97AB]">{doc.formas.filter((f) => f.capa === c.id).length}</span>
                 </button>
+                <select
+                  value={operacionDe(c)}
+                  onChange={(e) => {
+                    const op = e.target.value as Operacion
+                    actualizarCapa(c.id, { operacion: op, maquinar: op !== "guia" })
+                  }}
+                  aria-label={t("Qué hace en el CAM")}
+                  className="h-6 min-w-0 rounded-[4px] border border-white/10 bg-[#0D1015] px-0.5 text-[11px] text-white"
+                >
+                  {([["corte", "Corte"], ["cajeado", "Cajeado"], ["grabado", "Grabado"], ["barrenos", "Barrenos"], ["guia", "Guía"]] as const).map(([v, n]) => (
+                    <option key={v} value={v}>{t(n)}</option>
+                  ))}
+                </select>
+                <Interr activo={c.maquinar} titulo="Salida al CAM" color="#22C55E" cambiar={() => actualizarCapa(c.id, { maquinar: !c.maquinar })} />
+                <Interr activo={c.visible} titulo="Mostrar" color="#38BDF8" cambiar={() => actualizarCapa(c.id, { visible: !c.visible })} />
                 <button
                   type="button"
                   title={c.bloqueada ? t("Desbloquear") : t("Bloquear (no se puede elegir ni mover)")}
                   aria-label={c.bloqueada ? t("Desbloquear") : t("Bloquear")}
                   aria-pressed={!!c.bloqueada}
                   onClick={() => actualizarCapa(c.id, { bloqueada: !c.bloqueada })}
-                  className={`flex h-6 w-6 items-center justify-center rounded-[6px] ${c.bloqueada ? "bg-[#F59E0B]/25 text-[#F59E0B]" : "text-white/40 hover:bg-white/10"}`}
+                  className={`mx-auto flex h-6 w-6 items-center justify-center rounded-[5px] ${c.bloqueada ? "bg-[#F59E0B]/25 text-[#F59E0B]" : "text-white/40 hover:bg-white/10"}`}
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     {c.bloqueada ? <path d="M6 11h12v9H6zM8 11V8a4 4 0 018 0v3" /> : <path d="M6 11h12v9H6zM8 11V8a4 4 0 017.5-2" />}
                   </svg>
                 </button>
-                <button
-                  type="button"
-                  title={c.visible ? t("Ocultar") : t("Mostrar")}
-                  aria-label={c.visible ? t("Ocultar") : t("Mostrar")}
-                  onClick={() => actualizarCapa(c.id, { visible: !c.visible })}
-                  className={`flex h-6 w-6 items-center justify-center rounded-[6px] text-[13px] hover:bg-white/10 ${c.visible ? "text-white" : "text-white/30"}`}
-                >
-                  ◉
-                </button>
-              </li>
+              </div>
             ))}
-          </ul>
+          </div>
           <BotonPanel onClick={nuevaCapa}>+ Nueva capa</BotonPanel>
           {capaActual && (
             <div className="flex flex-col gap-1.5 rounded-[8px] border border-[#2B3648] p-2">
@@ -3211,6 +3281,39 @@ function BotonBarra({ onClick, disabled, titulo, children, color }: { onClick: (
     >
       {children}
     </button>
+  )
+}
+
+/** Interruptor pequeño (como Salida / Mostrar de LightBurn). */
+function Interr({ activo, cambiar, titulo, color }: { activo: boolean; cambiar: () => void; titulo: string; color: string }) {
+  const t = useT()
+  return (
+    <button type="button" role="switch" aria-checked={activo} title={t(titulo)} aria-label={t(titulo)} onClick={cambiar} className="mx-auto flex h-4 w-7 items-center rounded-full p-0.5 transition" style={{ background: activo ? color : "#2B3648" }}>
+      <span className="h-3 w-3 rounded-full bg-white transition" style={{ transform: activo ? "translateX(12px)" : "none" }} />
+    </button>
+  )
+}
+
+/** Rama del árbol del proyecto (como el panel Proyecto de Aspire): flecha, color, nombre, cuenta y ojo. */
+function Rama({ nombre, color, cuenta, abierta, alternar, ojo, alOjo, activa, alNombre, children }: { nombre: string; color: string; cuenta: number; abierta: boolean; alternar: () => void; ojo?: boolean; alOjo?: () => void; activa?: boolean; alNombre?: () => void; children?: React.ReactNode }) {
+  const t = useT()
+  return (
+    <div className="flex flex-col">
+      <div className={`flex items-center gap-1 px-1.5 py-0.5 ${activa ? "bg-[#38BDF8]/20" : ""}`}>
+        <button type="button" aria-expanded={abierta} aria-label={t(nombre)} onClick={alternar} className="flex h-5 w-5 shrink-0 items-center justify-center text-white/60 hover:text-white">
+          <svg width="9" height="9" viewBox="0 0 10 10" style={{ transform: abierta ? "rotate(90deg)" : "none", transition: "transform .15s" }}><path d="M3 1l5 4-5 4z" fill="currentColor" /></svg>
+        </button>
+        <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: color }} />
+        <button type="button" onClick={alNombre ?? alternar} className="min-w-0 flex-1 truncate text-left font-semibold text-white">{t(nombre)}</button>
+        <span className="text-[11px] text-[#8A97AB]">{cuenta}</span>
+        {alOjo && (
+          <button type="button" onClick={alOjo} title={ojo ? t("Ocultar") : t("Mostrar")} aria-label={ojo ? t("Ocultar") : t("Mostrar")} aria-pressed={!!ojo} className={`flex h-5 w-5 items-center justify-center rounded-[4px] hover:bg-white/10 ${ojo ? "text-[#FBBF24]" : "text-white/25"}`}>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
+          </button>
+        )}
+      </div>
+      {abierta && <div className="ml-[18px] flex flex-col border-l border-white/10 pl-1">{children}</div>}
+    </div>
   )
 }
 
