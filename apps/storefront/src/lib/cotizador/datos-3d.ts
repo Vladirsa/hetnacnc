@@ -7,6 +7,8 @@
 //   volumen_cm3=<número>   volumen real impreso en cm³
 //   medidas_pieza=<texto>  medidas de la pieza sola (sin la tapa acomodada al lado)
 
+import type { PartesProyecto } from "./partes-proyecto"
+
 const num = (v: unknown, max: number): number | undefined => {
   if (typeof v !== "string") return undefined
   const n = Number(v.replace(",", "."))
@@ -35,6 +37,15 @@ export function aviso3d(d: Datos3d): string {
   return d.gramos || d.volumenCm3
     ? "El taller cotiza con el peso real de tu pieza (va en tu solicitud)."
     : "Precio a confirmar por el taller: tu pieza se imprime hueca o en espiral, así que un cálculo de bloque lleno no aplica."
+}
+
+/** Partes del proyecto de muebles (?canto_m=…&muebles=…&herrajes=1) para que el cliente pida cotizarlas. */
+export function partesDeParams(sp: Record<string, unknown>): { partes?: PartesProyecto } {
+  const cantoM = num(sp.canto_m, 5000)
+  const muebles = num(sp.muebles, 200)
+  const herrajes = sp.herrajes === "1"
+  const partes = { ...(cantoM ? { cantoM: Math.round(cantoM * 10) / 10 } : {}), ...(muebles ? { muebles: Math.round(muebles) } : {}), ...(herrajes ? { herrajes } : {}) }
+  return Object.keys(partes).length ? { partes } : {}
 }
 
 // Proyectos de muebles (generador): estimado de referencia del corte con su

@@ -43,6 +43,7 @@ import { DIAS_CONSERVACION_ARCHIVOS, DIAS_SOLICITUD_ABIERTA, PLAZO_PRIMERA_RESPU
 import { SERVICIOS_SOLICITUD } from "@/lib/trabajos/servicios"
 import { claveDe } from "@/lib/hetna/formulario-guardado"
 import { estimar, materialesPara, pesos, piezaDeGeo, tipoDeServicio } from "@/lib/cotizador/estimador"
+import { PARTES, type ParteProyecto, type PartesProyecto, descripcionCon, esParte, textoPartes } from "@/lib/cotizador/partes-proyecto"
 import { useConfigPrecios } from "@/lib/cotizador/config-precios"
 import { REGIMENES_FISCALES, USOS_CFDI, descripcionConProceso, opcionArchivoInicial, textoFactura } from "@/lib/cotizador/solicitud-texto"
 import { useFormularioDomGuardado, useFormularioGuardado } from "@/lib/hetna/useFormularioGuardado"
@@ -121,10 +122,13 @@ export type Prellenado = {
   volumenCm3?: number
   // Proyecto de muebles: estimado del corte con su tablero (sin IVA), calculado por hojas en el generador
   estimado?: { min: number; max: number }
+  // Del mismo proyecto: metros de canto, cuántos muebles y si lleva herrajes (lo demás que el taller puede cotizar)
+  partes?: PartesProyecto
 }
 
 // Qué cubre el estimado: que no se confunda con el precio de la cocina instalada
-const QUE_INCLUYE = "Incluye: corte CNC (maquila) de las piezas y el tablero de referencia. No incluye canto, herrajes, armado, instalación, flete ni electrodomésticos: pídeselos al taller en la nota si los quieres."
+// Estimado por partes: lo que el cliente pide que el taller cotice además del corte y el tablero
+const QUE_INCLUYE_CORTE = "El estimado es solo del corte CNC (maquila) con el tablero de referencia. No incluye canto, herrajes, armado, instalación, flete ni electrodomésticos: márcalos abajo y el taller te los cotiza aparte."
 const QUE_INCLUYE_PIEZA = "Incluye: el corte y el material de referencia. No incluye armado, instalación ni flete."
 
 
@@ -260,7 +264,12 @@ export default function FormSolicitudTaller({
   // Lo escrito no se pierde al ir a otra página y volver con «Atrás» (ronda 3)
   const formRef = useRef<HTMLFormElement>(null)
   const claveForm = claveDe("solicitud", tallerProp, servicioInicial, necesidadInicial, prellenado?.pieza, prellenado?.medidas, prellenado?.material, prellenado?.cantidad, descripcionInicial)
-  const [controlados, setControlados] = useState({ necesidad: "", tieneArchivo: "", cp: "", ciudad: "", estadoMx: "", crearCuenta: false, abiertaOtros: false })
+  // estimado por partes: el canto y los herrajes van marcados si el diseño los lleva
+  const [partes, setPartes] = useState<ParteProyecto[]>(() => [
+    ...(prellenado?.partes?.cantoM ? (["canto"] as const) : []),
+    ...(prellenado?.partes?.herrajes ? (["herrajes"] as const) : []),
+  ])
+  const [controlados, setControlados] = useState({ necesidad: "", tieneArchivo: "", cp: "", ciudad: "", estadoMx: "", crearCuenta: false, abiertaOtros: false, partes: partes as string[] })
   const [archivos, setArchivos] = useState<Pendiente[]>(() =>
     (prellenado?.archivos || []).map((a, i) => ({ id: `ini-${i}`, nombre: a.nombre, tamano: a.tamano, avance: 100, subido: a, geo: a.geo }))
   )
@@ -288,11 +297,12 @@ export default function FormSolicitudTaller({
     if (g.estadoMx) setEstadoMx(g.estadoMx)
     setCrearCuenta(g.crearCuenta)
     setAbiertaOtros(g.abiertaOtros)
+    setPartes(g.partes.filter(esParte))
     setControlados(g)
   })
   useEffect(() => {
-    setControlados({ necesidad, tieneArchivo, cp, ciudad, estadoMx, crearCuenta, abiertaOtros })
-  }, [necesidad, tieneArchivo, cp, ciudad, estadoMx, crearCuenta, abiertaOtros])
+    setControlados({ necesidad, tieneArchivo, cp, ciudad, estadoMx, crearCuenta, abiertaOtros, partes })
+  }, [necesidad, tieneArchivo, cp, ciudad, estadoMx, crearCuenta, abiertaOtros, partes])
   // Ronda 10 (Luis): el borrador guardado traía la descripción y el acabado de
   // antes, sin el LED ni el pulido que venían del cotizador. Lo que manda el
   // cotizador gana sobre el borrador.
@@ -517,6 +527,7 @@ export default function FormSolicitudTaller({
 
   const quitar = (id: string) => setArchivos((xs) => xs.filter((a) => a.id !== id))
 
+  const textoDePartes = () => (prellenado?.estimado ? textoPartes(partes, prellenado.partes || {}) : "")
   const enviar = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (subiendo) {
@@ -564,7 +575,7 @@ export default function FormSolicitudTaller({
       material: v("material"),
       cantidad: v("cantidad"),
       fecha: v("fecha"),
-      descripcion: facturaInvitado && !conSesion ? `${v("descripcion")}\n\n${textoFactura(v("rfc"), v("razon_social"), { regimen: v("regimen_fiscal"), uso: v("uso_cfdi"), cp: v("cp_fiscal") })}`.slice(0, 3000) : v("descripcion"),
+      descripcion: descripcionCon(v("descripcion"), [textoDePartes(), facturaInvitado && !conSesion ? textoFactura(v("rfc"), v("razon_social"), { regimen: v("regimen_fiscal"), uso: v("uso_cfdi"), cp: v("cp_fiscal") }) : ""]),
       archivo_url: v("archivo_url"),
       sitio_web: v("sitio_web"),
       // Licitaciones 3.0: privacidad y modalidad (PrivacidadSolicitud)
@@ -681,7 +692,19 @@ export default function FormSolicitudTaller({
           <p className="text-xs font-semibold uppercase tracking-wider text-[#6B675C]"><T>Estimado HETNA · referencia, no es precio final</T></p>
           <p className="mt-1 text-[20px] font-extrabold">{pesos(prellenado.estimado.min * 1.16)} – {pesos(prellenado.estimado.max * 1.16)} <span className="text-xs font-bold text-[#6B675C]">MXN <T>con IVA</T></span></p>
           <p className="text-xs text-[#40403A]"><T>Con</T> <T>{prellenado.material || "el material del diseño"}</T>, <T>las piezas acomodadas en hojas</T> · {pesos(prellenado.estimado.min)} – {pesos(prellenado.estimado.max)} <T>sin IVA. Los talleres te mandan su precio real.</T></p>
-          <p className="mt-1.5 text-xs font-semibold text-[#142033]"><T>{QUE_INCLUYE}</T></p>
+          <p className="mt-1.5 text-xs font-semibold text-[#142033]"><T>{QUE_INCLUYE_CORTE}</T></p>
+          <fieldset className="mt-3 border-t border-[#E7E4DC] pt-2.5" data-testid="partes-proyecto" aria-describedby="partes-ayuda">
+            <legend className="text-xs font-semibold text-[#142033]"><T>¿Qué más quieres que te cotice el taller?</T></legend>
+            <p id="partes-ayuda" className="text-[11px] text-[#6B675C]"><T>Le pedimos al taller el precio de cada parte por separado.</T></p>
+            <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+              {PARTES.map((x) => (
+                <label key={x.id} className="flex min-h-[36px] cursor-pointer items-center gap-2 rounded-lg border border-[#E7E4DC] bg-white px-2.5 py-1.5 text-xs text-[#142033] has-[:checked]:border-[#142033] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#142033]">
+                  <input type="checkbox" name="partes" value={x.id} className="h-4 w-4 accent-[#142033]" checked={partes.includes(x.id)} onChange={(e) => setPartes((ps) => (e.target.checked ? [...ps, x.id] : ps.filter((y) => y !== x.id)))} />
+                  <span><b><T>{x.nombre}</T>{x.dato(prellenado.partes || {}) ? ` (${x.dato(prellenado.partes || {})})` : ""}</b> <span className="text-[#6B675C]">· <T>{x.nota(prellenado.partes || {})}</T></span></span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
         </div>
       )}
       {prellenado && !prellenado.estimado && !prellenado.archivos?.length && (() => {

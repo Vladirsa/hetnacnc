@@ -66,6 +66,7 @@ import { BibliotecaHerrajes, useHerrajes } from "../BibliotecaHerrajes"
 import { mandarVariosAFabricar, slugArchivo } from "@/lib/generador/aCotizador"
 import { avisosHojas, hojasParaFabricar, materialReferencia, textoHojas } from "@/lib/generador/hojasFabricar"
 import { HOJA_MELAMINA_16, HOJA_TRIPLAY_15, LEYENDA_REFERENCIA } from "@/lib/cotizador/referencias-dueno"
+import { partesDeMueble } from "@/lib/cotizador/partes-proyecto"
 import type { AmbienteVista, ArrastreMueble } from "../Mueble3D"
 import type { DisenoInicial } from "../GeneradorTableros"
 import { BTN, CAMPO, Chip, Contador, IconoModelo, Medida, Num, SUBTITULO } from "./controles"
@@ -574,7 +575,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     const ok = mandarVariosAFabricar(
       [...hp.archivos, ...(etiquetas ? [{ nombre: nombreArchivo("lista-de-corte-y-etiquetas.pdf"), contenido: etiquetas }] : [])],
       locale || "mx",
-      { pieza: `${nombre} (${m.piezas.length} piezas)`, medidas: `${hp.hojas} ${hp.hojas === 1 ? "hoja" : "hojas"} con las piezas acomodadas`, material: mats, proceso: "Corte CNC", cantidad: `1 proyecto (${m.piezas.length} piezas)`, nota: nota.slice(0, 1400), ...(hp.estimado ? { estimado: hp.estimado } : {}) },
+      { pieza: `${nombre} (${m.piezas.length} piezas)`, medidas: `${hp.hojas} ${hp.hojas === 1 ? "hoja" : "hojas"} con las piezas acomodadas`, material: mats, proceso: "Corte CNC", cantidad: `1 proyecto (${m.piezas.length} piezas)`, nota: nota.slice(0, 1400), ...(hp.estimado ? { estimado: hp.estimado } : {}), partes: partesDeMueble(m, nMuebles) },
       nombreArchivo("hojas.zip"),
     )
     if (!ok) {

@@ -3,6 +3,7 @@
 // navegador (sessionStorage o IndexedDB); nada se sube hasta que el cliente envía.
 
 import { avisarUso } from "./uso"
+import type { PartesProyecto } from "@/lib/cotizador/partes-proyecto"
 import { trackHerramienta } from "@/lib/analytics/events"
 
 const VIGENCIA = 10 * 60 * 1000 // 10 minutos
@@ -338,6 +339,8 @@ export type DatosFabricar = {
   volumenCm3?: number
   /** Estimado de referencia del corte con su tablero, sin IVA (proyectos de muebles acomodados en hojas). */
   estimado?: { min: number; max: number }
+  /** Proyecto de muebles: lo que el cliente puede pedir que el taller cotice además del corte (canto, herrajes, armado…). */
+  partes?: PartesProyecto
 }
 
 /** Pone en la URL los datos de la pieza 3D que /cotizar usa para el precio de referencia. */
@@ -360,6 +363,12 @@ export function urlFabricar(locale: string, datos: DatosFabricar) {
   if (datos.estimado && datos.estimado.max > 0) {
     q.set("est_min", String(Math.round(datos.estimado.min)))
     q.set("est_max", String(Math.round(datos.estimado.max)))
+  }
+  if (datos.partes) {
+    const p = datos.partes
+    if (p.cantoM && p.cantoM > 0) q.set("canto_m", String(Math.round(p.cantoM * 10) / 10))
+    if (p.muebles && p.muebles > 0) q.set("muebles", String(Math.round(p.muebles)))
+    if (p.herrajes) q.set("herrajes", "1")
   }
   return `/${locale}/cotizar?${q.toString()}`
 }

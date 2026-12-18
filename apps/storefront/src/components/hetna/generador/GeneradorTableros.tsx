@@ -41,6 +41,7 @@ import { BibliotecaHerrajes, useHerrajes } from "./BibliotecaHerrajes"
 import { MisDisenos, PanelCreditos } from "./PanelCuenta"
 import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
 import { HOJA_MELAMINA_16, HOJA_TRIPLAY_15 } from "@/lib/cotizador/referencias-dueno"
+import { partesDeMueble } from "@/lib/cotizador/partes-proyecto"
 import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 import type { AmbienteVista, CajaVista, ColocacionVista, VistaEstandar } from "./Mueble3D"
 import { SelectorFresa, useFresas } from "./SelectorFresa"
@@ -576,10 +577,10 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
     const herr = m.compras.filter((c) => !/^Canto/.test(c.nombre)).slice(0, 6).map((c) => `${c.cantidad} ${c.nombre}`)
     // el proyecto acomodado en hojas: un DXF por hoja y el estimado de referencia
     const hp = hojasParaFabricar(m.piezas, { proyecto: nombre, copias, largo: hoja.largo, ancho: hoja.ancho, separacion, margen: Math.max(0, numero(ah.margen) || 0), conVeta, vetaDe, numeros: etiquetas })
-    const nota = [`${nombre}: ${m.piezas.length} piezas, ${Math.round(m.medidas.ancho)} × ${Math.round(m.medidas.fondo)} × ${Math.round(m.medidas.alto)} mm.`, `Material: ${textoHojas(hp)}.`, m.cantoMetros ? `Canto: ${m.cantoMetros} m.` : "", herr.length ? `Herrajes: ${herr.join(", ")}.` : "", avisosHojas(hp), fabricar ? "Quiero que me lo corten." : "Quiero el precio del corte."].filter(Boolean).join(" ")
+    const nota = [`${nombre}: ${m.piezas.length} piezas, ${Math.round(m.medidas.ancho)} × ${Math.round(m.medidas.fondo)} × ${Math.round(m.medidas.alto)} mm.`, `Material: ${textoHojas(hp)}.`, m.cantoMetros ? `Canto: ${m.cantoMetros} m por mueble${copias > 1 ? ` (${Math.round(m.cantoMetros * copias * 10) / 10} m en total)` : ""}.` : "", herr.length ? `Herrajes por mueble: ${herr.join(", ")}.` : "", avisosHojas(hp), fabricar ? "Quiero que me lo corten." : "Quiero el precio del corte."].filter(Boolean).join(" ")
     // Precio de cliente: la solicitud de /cotizar con el mueble, su material
     // (melamina tal cual, como texto) y sus piezas; ya no la app del taller.
-    const datos = { pieza: `${nombre} (${m.piezas.length} piezas)`, medidas: medidasTxt, material: materialTexto, proceso: "Corte CNC", cantidad: `${copias} ${copias === 1 ? "mueble" : "muebles"} (${m.piezas.length} piezas cada uno)`, nota: nota.slice(0, 1400), ...(hp.estimado ? { estimado: hp.estimado } : {}) }
+    const datos = { pieza: `${nombre} (${m.piezas.length} piezas)`, medidas: medidasTxt, material: materialTexto, proceso: "Corte CNC", cantidad: `${copias} ${copias === 1 ? "mueble" : "muebles"} (${m.piezas.length} piezas cada uno)`, nota: nota.slice(0, 1400), ...(hp.estimado ? { estimado: hp.estimado } : {}), partes: partesDeMueble(m, copias, copias) }
     let ok: boolean
     if (filas.length <= MAX_ARCHIVOS_FABRICAR) {
       const piezasPaq = filas.map((f) => {

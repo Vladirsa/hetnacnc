@@ -18,7 +18,7 @@ import { BloquePublicidad } from "@/components/hetna/disenar/BloquePublicidad"
 import { Suspense } from "react"
 import { LateralCotizar } from "@/components/hetna/cotizar/LateralCotizar"
 import { TalleresCerca } from "@/components/hetna/taller/TalleresCerca"
-import { datos3d, estimadoDeParams } from "@/lib/cotizador/datos-3d"
+import { datos3d, estimadoDeParams, partesDeParams } from "@/lib/cotizador/datos-3d"
 import { listarTalleres, tallerPorHandle } from "@/lib/hetna/talleres"
 
 const METADATA: Metadata = {
@@ -61,6 +61,9 @@ export default async function CotizarPage({
     volumen_cm3?: string
     // Proyectos de muebles: estimado de referencia (sin IVA) ya calculado por hojas
     est_min?: string
+    canto_m?: string
+    muebles?: string
+    herrajes?: string
     est_max?: string
     // Desde la tienda: lo que se buscó y no había
     descripcion?: string
@@ -95,7 +98,7 @@ export default async function CotizarPage({
         descripcion: String(t0.descripcion || "").slice(0, 1500) || undefined,
         repiteFolio: anterior!.folio,
       }
-    : desde && pieza ? { desde, pieza, medidas: texto(sp.medidas_pieza, 80) || medidas, material, archivo: archivo?.startsWith("/") ? archivo : undefined, proceso, cantidad: texto(cantidad, 60), descripcion: texto(nota, 1500), texto: textoPersonal, ...datos3d(sp), ...estimadoDeParams(sp) } : undefined
+    : desde && pieza ? { desde, pieza, medidas: texto(sp.medidas_pieza, 80) || medidas, material, archivo: archivo?.startsWith("/") ? archivo : undefined, proceso, cantidad: texto(cantidad, 60), descripcion: texto(nota, 1500), texto: textoPersonal, ...datos3d(sp), ...estimadoDeParams(sp), ...partesDeParams(sp) } : undefined
 
   // Un solo cotizador para clientes (dic 2026): el asistente paso a paso, también
   // con su archivo (?modo=archivo) o con un diseño de la tienda. Sin precio: el
