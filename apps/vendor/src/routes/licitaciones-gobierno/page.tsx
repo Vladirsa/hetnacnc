@@ -112,7 +112,108 @@ function Documentos({ documentos, abiertoInicial = false }) {
   )
 }
 
-function Tarjeta({ lic, cat, puedeParticipar, alParticipar }) {
+// Guía paso a paso + lista de documentos con avance (nivel 2, parte 2).
+// Sólo aparece cuando el taller ya se anotó. El avance se guarda en el servidor
+// (PUT /vendor/hetna-gobierno/:id/documentos) y no cambia nada fuera de HETNA.
+function GuiaParticipacion({ lic, documentos, pasos }) {
+  const [abierta, setAbierta] = useState(false)
+  const [listos, setListos] = useState(lic.documentos_listos || [])
+  const [error, setError] = useState(null)
+  const total = documentos.length
+  const hechos = documentos.filter((d) => listos.includes(d.clave)).length
+  const pct = total ? Math.round((hechos / total) * 100) : 0
+  const dias = diasRestantes(lic.fecha_limite)
+  const fechas = {
+    aclaraciones: fechaHora(lic.fecha_aclaraciones),
+    envio: fechaHora(lic.fecha_limite),
+  }
+
+  const marcar = async (clave) => {
+    const antes = listos
+    const nuevos = antes.includes(clave) ? antes.filter((c) => c !== clave) : [...antes, clave]
+    setListos(nuevos)
+    setError(null)
+    try {
+      const r = await fetch(`/vendor/hetna-gobierno/${encodeURIComponent(lic.id)}/documentos`, {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ listos: nuevos }),
+      })
+      if (!r.ok) throw new Error(String(r.status))
+    } catch {
+      setListos(antes)
+      setError("No se pudo guardar. Intenta de nuevo.")
+    }
+  }
+
+  return (
+    <div style={{ marginTop: 10, background: "#F7F9FC", borderRadius: 12, padding: 12 }}>
+      <p style={{ margin: 0, fontSize: 13, color: "#1E7B3A", fontWeight: 700 }}>
+        <T>✓ Te anotaste. Te recordamos la junta de aclaraciones y la entrega.</T>
+      </p>
+      <div style={{ marginTop: 8 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#40403A", marginBottom: 4 }}>
+          <span><T>Documentos listos</T></span>
+          <b>{hechos} / {total}</b>
+        </div>
+        <div style={{ height: 8, background: "#E3E8F0", borderRadius: 999, overflow: "hidden" }}>
+          <div style={{ width: `${pct}%`, height: "100%", background: pct === 100 ? "#1E7B3A" : "#C2560A", transition: "width .2s" }} />
+        </div>
+        {pct === 100 && dias !== null && dias > 0 && (
+          <p style={{ margin: "6px 0 0", fontSize: 12, color: "#1E7B3A" }}>
+            <T>Ya tienes todo. Revisa que los documentos del SAT, IMSS e INFONAVIT sigan vigentes el día de la entrega.</T>
+          </p>
+        )}
+      </div>
+      <button type="button" onClick={() => setAbierta(!abierta)} style={{ ...S.btn2, marginTop: 10, width: "100%" }}>
+        <T>{abierta ? "Ocultar guía y documentos" : "Ver guía paso a paso y documentos"}</T>
+      </button>
+      {abierta && (
+        <div style={{ marginTop: 12 }}>
+          <b style={{ fontSize: 13, color: "#142033" }}><T>Guía paso a paso</T></b>
+          <ol style={{ margin: "8px 0 14px", paddingLeft: 20, fontSize: 13, color: "#40403A", lineHeight: 1.45 }}>
+            {pasos.map((p) => (
+              <li key={p.clave} style={{ marginBottom: 8 }}>
+                <b><T>{p.titulo}</T></b>
+                {fechas[p.clave] && <span style={{ ...S.tag("#FFF1E6", "#C2560A"), marginLeft: 6 }}>{fechas[p.clave]}</span>}
+                <br />
+                <span style={{ color: "#6B675C" }}><T>{p.detalle}</T></span>
+                {p.clave === "precio" && (
+                  <>
+                    {" "}
+                    <a href={`${SITIO}/servicios/cotizador-cnc`} target="_blank" rel="noopener noreferrer" style={{ color: "#C2560A", fontWeight: 700 }}>
+                      <T>Abrir el Cotizador</T>
+                    </a>
+                  </>
+                )}
+              </li>
+            ))}
+          </ol>
+          <b style={{ fontSize: 13, color: "#142033" }}><T>Marca los documentos que ya tienes</T></b>
+          <div style={{ marginTop: 6 }}>
+            {documentos.map((d) => (
+              <label key={d.clave} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "8px 0", borderTop: "1px solid #E3E8F0", cursor: "pointer", fontSize: 13 }}>
+                <input type="checkbox" checked={listos.includes(d.clave)} onChange={() => marcar(d.clave)} style={{ width: 20, height: 20, marginTop: 1, flexShrink: 0 }} />
+                <span style={{ color: listos.includes(d.clave) ? "#6B675C" : "#142033", textDecoration: listos.includes(d.clave) ? "line-through" : "none" }}>
+                  <b><T>{d.doc}</T></b>
+                  <br />
+                  <span style={{ color: "#6B675C", textDecoration: "none" }}><T>{d.nota}</T></span>
+                </span>
+              </label>
+            ))}
+          </div>
+          {error && <p style={{ fontSize: 12, color: "#B3261E", margin: "6px 0 0" }}><T>{error}</T></p>}
+          <p style={{ fontSize: 11, color: "#8A877C", margin: "10px 0 0" }}>
+            <T>Es una guía general: cada licitación tiene sus propios formatos. Las bases oficiales mandan.</T>
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Tarjeta({ lic, cat, puedeParticipar, alParticipar, documentos, pasos }) {
   const [abierto, setAbierto] = useState(false)
   const [mensaje, setMensaje] = useState("")
   const [enviando, setEnviando] = useState(false)
@@ -186,9 +287,7 @@ function Tarjeta({ lic, cat, puedeParticipar, alParticipar }) {
             </a>
           )}
           {lic.ya_interesado ? (
-            <p style={{ marginTop: 10, fontSize: 13, color: "#1E7B3A", fontWeight: 700 }}>
-              <T>✓ Te anotaste. Te recordamos la junta de aclaraciones y la entrega por correo, en tu panel y por WhatsApp. Te mandamos por correo la lista de documentos.</T>
-            </p>
+<GuiaParticipacion lic={lic} documentos={documentos} pasos={pasos} />
           ) : !puedeParticipar ? (
             <p style={{ marginTop: 10, fontSize: 13, color: "#8A5A00" }}><T>Sube al plan Taller o superior para anotarte en esta licitación.</T></p>
           ) : !abierto ? (
@@ -322,7 +421,7 @@ export default function LicitacionesGobierno() {
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 14 }}>
         {lista.map((lic) => (
-          <Tarjeta key={lic.id} lic={lic} cat={catPorClave[lic.categoria]} puedeParticipar={datos.mi_plan_alcanza} alParticipar={cargar} />
+          <Tarjeta key={lic.id} lic={lic} cat={catPorClave[lic.categoria]} puedeParticipar={datos.mi_plan_alcanza} alParticipar={cargar} documentos={datos.documentos || []} pasos={datos.pasos || []} />
         ))}
       </div>
     </div>
