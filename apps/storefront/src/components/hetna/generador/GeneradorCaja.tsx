@@ -841,6 +841,19 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
           <span className="text-[12.5px] font-semibold text-[#C9D2E0]"><T>Ver cómo se arma</T></span>
           <span className="text-[12px] font-semibold text-[#F28A3C]"><T>{despiece === 0 ? "Armada" : `${despiece}%`}</T></span>
         </div>
+        <div className="flex gap-1.5" role="group" aria-label="Vistas del armado">
+          {([["Armada", 0], ["Abierta", 35], ["Separada", 100]] as const).map(([nombre, valor]) => (
+            <button
+              key={nombre}
+              type="button"
+              onClick={() => setDespiece(valor)}
+              aria-pressed={despiece === valor}
+              className={`flex-1 rounded-[8px] px-2 py-1.5 text-[12.5px] font-semibold transition ${despiece === valor ? "bg-[#C2560A] text-white" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]"}`}
+            >
+              <T>{nombre}</T>
+            </button>
+          ))}
+        </div>
         <input type="range" min={0} max={100} value={despiece} onChange={(e) => setDespiece(Number(e.target.value))} aria-label="Separar las piezas en la vista 3D" className="touch-pan-y" style={{ accentColor: "#F28A3C" }} />
       </section>
 
