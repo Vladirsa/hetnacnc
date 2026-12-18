@@ -34,6 +34,7 @@ import { gris, umbralAutomatico, vectorizar } from "@/lib/generador/trazado"
 import { dibujoDXF, dibujoSVG, leerDXF, leerSVG } from "@/lib/generador/vectores"
 import { useTinta } from "@/lib/hetna/tema-estudio"
 import { desplazamiento, leerMedida } from "@/lib/disenador/medidas"
+import { type Aviso, type ModoPerro, chaflan, esquinasDePerro, esquinasDificiles, extender, ranura, revisarDiseno } from "@/lib/disenador/fabricacion"
 import {
   type Alineacion,
   type Caja,
@@ -88,11 +89,12 @@ import {
   unirAbiertas,
 } from "@/lib/disenador/geometria"
 
-type Herramienta = "seleccionar" | "nodos" | "tijeras" | "recortar" | "filete" | "mano" | "linea" | "curva" | "rect" | "circulo" | "elipse" | "poligono" | "estrella" | "arco" | "texto" | "medir"
+type Herramienta = "seleccionar" | "nodos" | "tijeras" | "recortar" | "filete" | "chaflan" | "extender" | "mano" | "linea" | "curva" | "rect" | "ranura" | "circulo" | "elipse" | "poligono" | "estrella" | "arco" | "texto" | "medir"
 type Vista = { z: number; tx: number; ty: number }
 type NodoSel = { id: string; i: number } | null
 
 const LLAVE = "hetna_disenador_v1"
+const FIGURAS: string[] = ["rect", "ranura", "circulo", "elipse", "poligono", "estrella"] // herramientas que se dibujan con dos puntos
 const PX_TOCAR = 7
 
 const HERRAMIENTAS: { id: Herramienta; nombre: string; tecla: string; icono: string }[] = [
@@ -101,10 +103,13 @@ const HERRAMIENTAS: { id: Herramienta; nombre: string; tecla: string; icono: str
   { id: "tijeras", nombre: "Tijeras: cortar un vector", tecla: "X", icono: "M6 9a3 3 0 100-6 3 3 0 000 6zM6 21a3 3 0 100-6 3 3 0 000 6zM8.1 7.9L20 20M8.1 16.1L20 4" },
   { id: "recortar", nombre: "Recortar entre cruces", tecla: "K", icono: "M4 20L20 4M4 4l6 6M14 14l6 6M9 15l-3 3" },
   { id: "filete", nombre: "Fillet: redondear una esquina", tecla: "J", icono: "M4 20V10a6 6 0 016-6h10" },
+  { id: "chaflan", nombre: "Chaflán: cortar una esquina en recta", tecla: "Q", icono: "M4 20V10l6-6h10" },
+  { id: "extender", nombre: "Extender: alargar un vector hasta el siguiente", tecla: "W", icono: "M3 12h12M15 8l4 4-4 4M21 4v16" },
   { id: "mano", nombre: "Mover la vista", tecla: "H", icono: "M8 13V5a1.5 1.5 0 013 0v6m0-1V4a1.5 1.5 0 013 0v7m0-5a1.5 1.5 0 013 0v7c0 4-2 7-6 7s-6-3-7-6l-1-3a1.5 1.5 0 012.6-1.4L8 13" },
   { id: "linea", nombre: "Línea y polilínea", tecla: "L", icono: "M4 18l6-10 5 6 5-9" },
   { id: "curva", nombre: "Curva (Bézier)", tecla: "P", icono: "M4 18C6 6 18 18 20 6" },
   { id: "rect", nombre: "Rectángulo", tecla: "R", icono: "M4 6h16v12H4z" },
+  { id: "ranura", nombre: "Ranura (rectángulo con extremos redondos)", tecla: "U", icono: "M7 8h10a4 4 0 010 8H7a4 4 0 010-8z" },
   { id: "circulo", nombre: "Círculo (desde el centro)", tecla: "C", icono: "M12 4a8 8 0 100 16 8 8 0 100-16z" },
   { id: "elipse", nombre: "Elipse", tecla: "E", icono: "M12 7c5 0 9 2.2 9 5s-4 5-9 5-9-2.2-9-5 4-5 9-5z" },
   { id: "poligono", nombre: "Polígono", tecla: "G", icono: "M12 3l8 6-3 10H7L4 9z" },
@@ -164,6 +169,10 @@ export function DisenadorVectorial() {
   const [imantado, setImantado] = useState<P | null>(null)
   // parámetros de las figuras
   const [radio, setRadio] = useState("0")
+  const [anchoRanura, setAnchoRanura] = useState("8")
+  const [distChaflan, setDistChaflan] = useState("3")
+  const [fresaDis, setFresaDis] = useState("6") // diámetro de la fresa para el revisor y la esquina de perro
+  const [revision, setRevision] = useState<Aviso[] | null>(null)
   const [lados, setLados] = useState("6")
   const [puntas, setPuntas] = useState("5")
   const [interior, setInterior] = useState("45")
@@ -428,7 +437,7 @@ export function DisenadorVectorial() {
       return setPuntos([])
     }
     if (herr === "texto") return ponerTexto(q)
-    if (["rect", "circulo", "elipse", "poligono", "estrella"].includes(herr)) {
+    if (FIGURAS.includes(herr)) {
       if (!puntos.length) return setPuntos([{ p: q }])
       const f = figuraBorrador(puntos[0].p, q)
       if (f) agregar([f])
@@ -484,6 +493,7 @@ export function DisenadorVectorial() {
     const dx = b[0] - a[0], dy = b[1] - a[1]
     const r = Math.hypot(dx, dy)
     if (herr === "rect") return Math.abs(dx) > 1e-6 && Math.abs(dy) > 1e-6 ? rectangulo(a[0], a[1], dx, dy, Math.max(0, deU(radio) || 0), capaActiva) : null
+    if (herr === "ranura") return r > 1e-6 ? ranura(a, b, Math.max(0.1, deU(anchoRanura) || 8 * u), capaActiva) : null
     if (herr === "circulo") return r > 1e-6 ? circulo(a[0], a[1], r, capaActiva) : null
     if (herr === "elipse") return Math.abs(dx) > 1e-6 && Math.abs(dy) > 1e-6 ? elipse(a[0] + dx / 2, a[1] + dy / 2, dx / 2, dy / 2, capaActiva) : null
     if (herr === "poligono") return r > 1e-6 ? poligono(a[0], a[1], r, num(lados) || 6, Math.atan2(dy, dx), capaActiva) : null
@@ -584,6 +594,35 @@ export function DisenadorVectorial() {
       cambiar((d) => ({ ...d, formas: d.formas.map((x) => (x.id === f.id ? limpia : x)) }))
       return
     }
+    if (herr === "chaflan") {
+      const f = formaEn(p)
+      if (!f) return setAviso("Toca la esquina de un vector.")
+      let i = -1, dm = (PX_TOCAR * 2) / vista.z
+      f.nodos.forEach((n, k) => {
+        const d = Math.hypot(n.p[0] - p[0], n.p[1] - p[1])
+        if (d < dm) {
+          dm = d
+          i = k
+        }
+      })
+      if (i < 0) return setAviso("Toca justo la esquina (un nodo).")
+      const dist = deU(distChaflan)
+      if (!(dist > 0)) return setAviso("Pon la distancia del chaflán en el panel de la derecha.")
+      const g = chaflan(f, i, dist)
+      if (!g) return setAviso("Esa esquina tiene curva: el chaflán es para esquinas rectas.")
+      cambiar((d) => ({ ...d, formas: d.formas.map((x) => (x.id === f.id ? g : x)) }))
+      return
+    }
+    if (herr === "extender") {
+      const f = formaEn(p)
+      if (!f || f.cerrada) return setAviso("Toca cerca del extremo de una línea abierta.")
+      const ini = f.nodos[0].p, fin = f.nodos[f.nodos.length - 1].p
+      const extremo = Math.hypot(ini[0] - p[0], ini[1] - p[1]) < Math.hypot(fin[0] - p[0], fin[1] - p[1]) ? "inicio" : "fin"
+      const g = extender(f, extremo, visibles)
+      if (!g) return setAviso("No hay ningún vector adelante donde llegue ese extremo (o el último tramo es curvo).")
+      cambiar((d) => ({ ...d, formas: d.formas.map((x) => (x.id === f.id ? g : x)) }))
+      return
+    }
     if (herr === "tijeras") {
       const f = formaEn(p)
       if (!f || distanciaAForma(p, f) * vista.z > PX_TOCAR * 1.5) return setAviso("Toca la línea del vector donde quieres cortarlo.")
@@ -642,7 +681,7 @@ export function DisenadorVectorial() {
     setCursor(p)
     const ar = arrastre.current
     if (!ar) {
-      if (["linea", "curva", "arco", "rect", "circulo", "elipse", "poligono", "estrella", "texto", "medir"].includes(herr)) imantar(p)
+      if (["linea", "curva", "arco", "rect", "ranura", "circulo", "elipse", "poligono", "estrella", "texto", "medir"].includes(herr)) imantar(p)
       return
     }
     const movido = Math.hypot(e.clientX - ar.inicioPx[0], e.clientY - ar.inicioPx[1]) > 2
@@ -1003,6 +1042,28 @@ export function DisenadorVectorial() {
     reemplazarSel(r.formas, objetivo().map((f) => f.id))
     setAviso(`${t("Reparado")}: ${r.quitados} ${t("repetidos quitados")}, ${t("abiertos")} ${r.antes} → ${r.despues}.`)
   }
+  // esquina de perro: hueco extra en las esquinas que la fresa redonda no alcanza
+  const hacerPerro = (ids: string[], modo: ModoPerro) => {
+    const r = deU(fresaDis) / 2
+    if (!(r > 0)) return setAviso("Pon el diámetro de la fresa.")
+    const base = doc.formas.filter((f) => ids.includes(f.id) && f.cerrada)
+    if (!base.length) return setAviso("Elige los huecos o las piezas que quieres corregir.")
+    let total = 0
+    const nuevas = base.flatMap((f) => {
+      const n = esquinasDificiles(f, modo).length
+      total += n
+      return n ? esquinasDePerro(f, r, modo) : [f]
+    })
+    if (!total) return setAviso("No hay esquinas que corregir en lo elegido.")
+    reemplazarSel(nuevas, base.map((f) => f.id))
+    setAviso(`${t("Esquinas de perro")}: ${total}.`)
+    setRevision(null)
+  }
+  const hacerRevisar = () => {
+    const d = deU(fresaDis)
+    if (!(d > 0)) return setAviso("Pon el diámetro de la fresa.")
+    setRevision(revisarDiseno(doc.formas, doc.capas, doc.hoja, d))
+  }
   const hacerAnidar = () => {
     const base = objetivo()
     if (!base.length) return setAviso("No hay nada que acomodar.")
@@ -1106,12 +1167,13 @@ export function DisenadorVectorial() {
       setComando("")
       return
     }
-    const herramientas: Record<string, Herramienta> = { seleccionar: "seleccionar", v: "seleccionar", nodos: "nodos", n: "nodos", linea: "linea", l: "linea", polilinea: "linea", curva: "curva", bezier: "curva", rect: "rect", rectangulo: "rect", r: "rect", circulo: "circulo", c: "circulo", elipse: "elipse", poligono: "poligono", estrella: "estrella", arco: "arco", texto: "texto", medir: "medir", tijeras: "tijeras", recortar: "recortar", trim: "recortar", fillet: "filete", filete: "filete", mano: "mano" }
+    const herramientas: Record<string, Herramienta> = { seleccionar: "seleccionar", v: "seleccionar", nodos: "nodos", n: "nodos", linea: "linea", l: "linea", polilinea: "linea", curva: "curva", bezier: "curva", rect: "rect", rectangulo: "rect", r: "rect", circulo: "circulo", c: "circulo", elipse: "elipse", poligono: "poligono", estrella: "estrella", arco: "arco", texto: "texto", medir: "medir", tijeras: "tijeras", recortar: "recortar", trim: "recortar", fillet: "filete", filete: "filete", chaflan: "chaflan", chamfer: "chaflan", extender: "extender", extend: "extender", ranura: "ranura", slot: "ranura", mano: "mano" }
     const acciones: Record<string, () => void> = {
       unir: hacerUnirTol, join: hacerUnirTol, cerrar: hacerCerrar, soldar: hacerSoldar, union: hacerSoldar, restar: hacerRestar, intersectar: hacerIntersectar,
       offset: hacerOffset, fraccionar: hacerFraccionar, explotar: hacerFraccionar, reparar: hacerReparar, anidar: hacerAnidar, suavizar: hacerSuavizar,
       espejo: () => hacerEspejo("h"), girar: () => hacerGirar(num(giro) || 90), duplicar: () => duplicar(), borrar: borrarSel, deshacer, rehacer,
       todo: () => setSel(visibles.map((f) => f.id)), zoom: () => ajustarVista(), ver: () => ajustarVista(), agrupar, desagrupar, guardar: guardarEnNavegador,
+      perro: () => hacerPerro(objetivo().map((f) => f.id), "hueco"), revisar: hacerRevisar,
       cortar: hacerCortarLimite, repetidos: hacerDuplicados, orto: () => setOrto((v) => !v),
     }
     if (herramientas[c]) {
@@ -1245,7 +1307,7 @@ export function DisenadorVectorial() {
       return true
     }
     // 3) tamaño de la figura que estás dibujando (el primer punto ya está puesto)
-    if (["rect", "circulo", "elipse", "poligono", "estrella"].includes(herr) && puntos.length === 1) {
+    if (FIGURAS.includes(herr) && puntos.length === 1) {
       const p0 = puntos[0].p
       const hacia: P = [cursor[0] - p0[0], cursor[1] - p0[1]]
       let q: P | null = null
@@ -1306,9 +1368,10 @@ export function DisenadorVectorial() {
       const b = puntos[puntos.length - 1].p
       return `${enU(Math.hypot(cursor[0] - b[0], cursor[1] - b[1]))} ${sufijo} · ${grados(b, cursor)}°`
     }
-    if (["rect", "circulo", "elipse", "poligono", "estrella"].includes(herr) && puntos.length === 1) {
+    if (FIGURAS.includes(herr) && puntos.length === 1) {
       const a = puntos[0].p
       if (herr === "rect" || herr === "elipse") return `${enU(Math.abs(cursor[0] - a[0]))} × ${enU(Math.abs(cursor[1] - a[1]))} ${sufijo}`
+      if (herr === "ranura") return `${t("Largo")} ${enU(Math.hypot(cursor[0] - a[0], cursor[1] - a[1]))} ${sufijo}`
       return `${t("Radio")} ${enU(Math.hypot(cursor[0] - a[0], cursor[1] - a[1]))} ${sufijo}`
     }
     const c = cajaDe(formasSel)
@@ -1463,7 +1526,7 @@ export function DisenadorVectorial() {
     const ref = puntos.length ? puntos[puntos.length - 1].p : null
     const vivo: P = imantado || (orto && ref ? (Math.abs(cursor[0] - ref[0]) >= Math.abs(cursor[1] - ref[1]) ? [cursor[0], ref[1]] : [ref[0], cursor[1]]) : cursor)
     if (arrastreDibujo) return figuraBorrador(arrastreDibujo.a, arrastreDibujo.b)
-    if (puntos.length && ["rect", "circulo", "elipse", "poligono", "estrella"].includes(herr)) return figuraBorrador(puntos[0].p, vivo)
+    if (puntos.length && FIGURAS.includes(herr)) return figuraBorrador(puntos[0].p, vivo)
     if ((herr === "linea" || herr === "curva") && puntos.length) {
       const extra = herr === "linea" || !arrastre.current ? [{ p: vivo }] : []
       return { id: "borrador", nodos: [...puntos, ...extra], cerrada: false, capa: capaActiva } as Forma
@@ -1486,7 +1549,7 @@ export function DisenadorVectorial() {
         ["w", cajaPx.a[0], (cajaPx.a[1] + cajaPx.b[1]) / 2],
       ]
     : []
-  const cursorLienzo = espacio || herr === "mano" ? "grab" : herr === "seleccionar" ? "default" : herr === "nodos" || herr === "tijeras" || herr === "recortar" || herr === "filete" ? "pointer" : "crosshair"
+  const cursorLienzo = espacio || herr === "mano" ? "grab" : herr === "seleccionar" ? "default" : herr === "nodos" || herr === "tijeras" || herr === "recortar" || herr === "filete" || herr === "chaflan" || herr === "extender" ? "pointer" : "crosshair"
   const formaNodos = herr === "nodos" && sel.length === 1 ? doc.formas.find((f) => f.id === sel[0]) : null
   const largoSel = formasSel.reduce((s, f) => s + largo(f), 0)
 
@@ -1734,7 +1797,7 @@ export function DisenadorVectorial() {
             className="min-w-0 flex-1 rounded-[6px] bg-[#1C2431] px-2 py-1 font-mono text-[12.5px] text-white outline-none placeholder:text-white/30 focus:ring-1 focus:ring-[#C2560A]"
           />
           <datalist id="comandos-disenador">
-            {["linea", "curva", "rect", "circulo", "elipse", "poligono", "estrella", "arco", "texto", "nodos", "tijeras", "recortar", "fillet", "medir", "unir", "cerrar", "soldar", "restar", "intersectar", "offset", "fraccionar", "reparar", "anidar", "suavizar", "espejo", "girar", "duplicar", "agrupar", "desagrupar", "borrar", "deshacer", "rehacer", "zoom", "guardar"].map((c) => (
+            {["linea", "curva", "rect", "circulo", "elipse", "poligono", "estrella", "arco", "texto", "nodos", "tijeras", "recortar", "fillet", "chaflan", "extender", "ranura", "perro", "revisar", "medir", "unir", "cerrar", "soldar", "restar", "intersectar", "offset", "fraccionar", "reparar", "anidar", "suavizar", "espejo", "girar", "duplicar", "agrupar", "desagrupar", "borrar", "deshacer", "rehacer", "zoom", "guardar"].map((c) => (
               <option key={c} value={c} />
             ))}
           </datalist>
@@ -1938,6 +2001,17 @@ export function DisenadorVectorial() {
             <Nota>Arrastra en la hoja. Con Shift sale cuadrado.</Nota>
           </Bloque>
         )}
+        {herr === "ranura" && (
+          <Bloque titulo="Ranura" abierto>
+            <Num etiqueta="Ancho de la ranura" valor={anchoRanura} sufijo={sufijo} cambiar={setAnchoRanura} />
+            <Nota>Arrastra de un centro al otro. También puedes teclear el largo en «Medidas».</Nota>
+          </Bloque>
+        )}
+        {herr === "chaflan" && (
+          <Bloque titulo="Chaflán" abierto>
+            <Num etiqueta="Distancia del chaflán" valor={distChaflan} sufijo={sufijo} cambiar={setDistChaflan} />
+          </Bloque>
+        )}
         {herr === "poligono" && (
           <Bloque titulo="Polígono" abierto>
             <Num etiqueta="Lados" valor={lados} sufijo="" cambiar={setLados} />
@@ -2088,6 +2162,35 @@ export function DisenadorVectorial() {
           </div>
           <BotonPanel onClick={hacerCircular}>Hacer copias</BotonPanel>
           <Nota>Sin centro, giran alrededor del centro de la hoja.</Nota>
+        </Bloque>
+
+        <Bloque titulo="Fabricación">
+          <Num etiqueta="Fresa (diámetro)" valor={fresaDis} sufijo={sufijo} cambiar={setFresaDis} />
+          <div className="grid grid-cols-2 gap-1.5">
+            <BotonPanel onClick={() => hacerPerro(objetivo().map((f) => f.id), "hueco")}>Esquina de perro en huecos</BotonPanel>
+            <BotonPanel onClick={() => hacerPerro(objetivo().map((f) => f.id), "pieza")}>Esquina de perro en piezas</BotonPanel>
+          </div>
+          <Nota>La fresa es redonda y no llega al fondo de una esquina interior. La esquina de perro hace un hueco extra del tamaño de la fresa para que la pieza encaje. En huecos se agrega; en piezas se quita.</Nota>
+          <BotonPanel onClick={hacerRevisar}>Revisar el diseño</BotonPanel>
+          {revision && (
+            <div className="flex flex-col gap-1">
+              {revision.length === 0 && <p className="m-0 rounded-[8px] bg-[#16794F]/25 px-2 py-1.5 text-[12.5px] text-[#7FE0B0]">✓ <T>Sin problemas: todo cabe y está dentro de la hoja.</T></p>}
+              {revision.map((a) => (
+                <div key={a.id} className={`rounded-[8px] px-2 py-1.5 text-[12.5px] ${a.nivel === "error" ? "bg-[#E11D48]/20" : "bg-[#F59E0B]/20"}`}>
+                  <button type="button" onClick={() => setSel(a.formas)} className="block w-full text-left" title={t("Elegir esos vectores")}>
+                    <b className={a.nivel === "error" ? "text-[#FB7185]" : "text-[#FBBF24]"}>{a.nivel === "error" ? "✕ " : "! "}</b>
+                    {Object.entries(a.datos).reduce((txt, [k, v]) => txt.replace(`{${k}}`, String(v)), t(a.clave))}
+                  </button>
+                  {a.arreglo === "perro" && (
+                    <button type="button" onClick={() => hacerPerro(a.formas, "hueco")} className="mt-1 rounded-[6px] bg-[#2B3648] px-2 py-1 text-[12px] font-semibold text-white hover:bg-[#344158]">
+                      <T>Corregir con esquina de perro</T>
+                    </button>
+                  )}
+                </div>
+              ))}
+              <Nota>Toca un aviso para elegir esos vectores. Vuelve a revisar después de corregir.</Nota>
+            </div>
+          )}
         </Bloque>
 
         <Bloque titulo="Capas">
@@ -2362,6 +2465,9 @@ const AYUDA: Partial<Record<Herramienta, string>> = {
   medir: "Arrastra para medir distancia y ángulo.",
   recortar: "Toca el pedazo de línea que sobra entre dos cruces y se quita.",
   filete: "Toca una esquina: se redondea con el radio de «Redondear esquinas».",
+  ranura: "Arrastra del centro de un extremo al centro del otro. El ancho se pone en el panel de la derecha.",
+  chaflan: "Toca una esquina recta: se corta en línea con la distancia del panel de la derecha.",
+  extender: "Toca cerca del extremo de una línea abierta: se alarga hasta el primer vector que encuentre.",
   tijeras: "Toca la línea de un vector para cortarlo en ese punto (una forma cerrada queda abierta ahí).",
 }
 
