@@ -47,3 +47,12 @@ test("letra de una línea: dos renglones quedan uno bajo otro", () => {
   const ys = t.flat().map((p) => p[1])
   assert.ok(Math.max(...ys) - Math.min(...ys) > 10)
 })
+
+test("stencil: el puente puede ir en horizontal y el resultado sigue siendo dos piezas", () => {
+  const r = plantillaStencil([rectangulo(0, 0, 20, 20), rectangulo(6, 6, 8, 8)], 1.5, 90)
+  assert.equal(r.length, 2)
+  // con puente horizontal, las dos mitades quedan una arriba y otra abajo
+  const cajas = r.map((f) => cajaDe([f])!).sort((a, b) => a.y0 - b.y0)
+  assert.ok(cajas[0].y1 <= cajas[1].y0 + 1e-6 + 6, "una pieza queda abajo y la otra arriba")
+  assert.ok(Math.abs(cajas[0].x0) < 1e-6 && Math.abs(cajas[0].x1 - 20) < 1e-6, "cada mitad abarca todo el ancho")
+})

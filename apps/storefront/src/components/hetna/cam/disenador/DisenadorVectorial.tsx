@@ -233,6 +233,7 @@ export function DisenadorVectorial() {
   const [altoLinea, setAltoLinea] = useState("20")
   const [espLinea, setEspLinea] = useState("0")
   const [puenteStencil, setPuenteStencil] = useState("1.5")
+  const [anguloStencil, setAnguloStencil] = useState("0")
   const [interTexto, setInterTexto] = useState("1.25")
   const [alineTexto, setAlineTexto] = useState<TextoMeta["alineacion"]>("centro")
   // operaciones
@@ -840,7 +841,7 @@ export function DisenadorVectorial() {
       const ci = f ? circuloDeForma(f) : null
       if (!f || !ci) return setAviso("Toca un círculo o un arco.")
       const ang = Math.atan2(p[1] - ci.c[1], p[0] - ci.c[0])
-      cambiar((dd) => ({ ...dd, cotas: [...(dd.cotas || []), { id: nuevoId(), a: ci.c, b: [ci.c[0] + ci.r * Math.cos(ang), ci.c[1] + ci.r * Math.sin(ang)], d: 0, tipo: tipoCota }] }))
+      cambiar((dd) => ({ ...dd, cotas: [...(dd.cotas || []), { id: nuevoId(), a: ci.c, b: [ci.c[0] + ci.r * Math.cos(ang), ci.c[1] + ci.r * Math.sin(ang)], d: 0, tipo: tipoCota, rf: f.id }] }))
       setAviso("")
       return
     }
@@ -1346,7 +1347,7 @@ export function DisenadorVectorial() {
     if (!tieneHuecos(c)) return setAviso("Esas figuras no tienen huecos que sujetar. Elige letras con huecos (O, A, B, 8…).")
     const puente = deU(puenteStencil)
     if (!(puente > 0)) return setAviso("Escribe el ancho del puente.")
-    reemplazarSel(plantillaStencil(c, puente), c.map((f) => f.id))
+    reemplazarSel(plantillaStencil(c, puente, num(anguloStencil) || 0), c.map((f) => f.id))
   }
   const hacerSoldar = () => {
     const c = requiereCerradas(2)
@@ -2118,6 +2119,36 @@ export function DisenadorVectorial() {
     if (portapapeles.current.length) agregar(portapapeles.current.map((f) => mover(copiaForma(f, true), 10, -10)))
   }
   const irAPanel = (p: Pestana) => setPestana(p)
+  const barraMenus = useRef<HTMLDivElement>(null)
+  // teclado en los menús: ← → cambian de menú, ↓ ↑ recorren las opciones, Esc cierra, Enter elige
+  const teclaMenu = (e: React.KeyboardEvent) => {
+    const nombres = ["Archivo", "Editar", "Ver", "Vector", "Organizar"]
+    const enc = (e.target as HTMLElement).closest("[data-menu]") as HTMLElement | null
+    const actual = menuAbierto ?? enc?.dataset.menu ?? null
+    const irA = (nombre: string, abrir: boolean) => {
+      if (abrir) setMenuAbierto(nombre)
+      setTimeout(() => barraMenus.current?.querySelector<HTMLElement>(`button[data-menu="${nombre}"]`)?.focus(), 0)
+    }
+    if (e.key === "Escape" && menuAbierto) {
+      e.preventDefault()
+      setMenuAbierto(null)
+      irA(menuAbierto, false)
+      return
+    }
+    if (!actual) return
+    const i = nombres.indexOf(actual)
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault()
+      irA(nombres[(i + (e.key === "ArrowRight" ? 1 : nombres.length - 1)) % nombres.length], !!menuAbierto)
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault()
+      if (!menuAbierto) return void setMenuAbierto(actual)
+      const items = [...(barraMenus.current?.querySelectorAll<HTMLElement>(`[data-lista="${actual}"] button:not(:disabled)`) ?? [])]
+      if (!items.length) return
+      const k = items.indexOf(document.activeElement as HTMLElement)
+      items[(k + (e.key === "ArrowDown" ? 1 : items.length - 1 + (k < 0 ? 1 : 0))) % items.length]?.focus()
+    }
+  }
   const MENUS: { nombre: string; items: ({ n: string; f: () => void; atajo?: string; off?: boolean } | "-")[] }[] = [
     {
       nombre: "Archivo",
@@ -2322,13 +2353,14 @@ export function DisenadorVectorial() {
       {/* Lienzo */}
       <section className="flex min-h-[60vh] min-w-0 flex-1 flex-col">
         {/* barra de menús */}
-        <div role="menubar" aria-label={t("Menús")} className="relative z-30 flex items-center gap-0.5 border-b border-[#1F2937] bg-[#0A0D12] px-2 py-0.5">
+        <div ref={barraMenus} onKeyDown={teclaMenu} role="menubar" aria-label={t("Menús")} className="relative z-30 flex items-center gap-0.5 border-b border-[#1F2937] bg-[#0A0D12] px-2 py-0.5">
           {menuAbierto && <div className="fixed inset-0 z-30" onPointerDown={() => setMenuAbierto(null)} aria-hidden="true" />}
           {MENUS.map((m) => (
             <div key={m.nombre} className="relative z-40">
               <button
                 type="button"
                 role="menuitem"
+                data-menu={m.nombre}
                 aria-haspopup="true"
                 aria-expanded={menuAbierto === m.nombre}
                 onClick={() => setMenuAbierto((v) => (v === m.nombre ? null : m.nombre))}
@@ -2339,7 +2371,7 @@ export function DisenadorVectorial() {
                 {t(m.nombre)}
               </button>
               {menuAbierto === m.nombre && (
-                <div role="menu" className="absolute left-0 top-full mt-0.5 max-h-[70vh] min-w-[230px] overflow-y-auto rounded-[8px] border border-[#2B3648] bg-[#111722] py-1 shadow-xl">
+                <div role="menu" data-lista={m.nombre} className="absolute left-0 top-full mt-0.5 max-h-[70vh] min-w-[230px] overflow-y-auto rounded-[8px] border border-[#2B3648] bg-[#111722] py-1 shadow-xl">
                   {m.items.map((it, i) =>
                     it === "-" ? (
                       <div key={i} className="my-1 h-px bg-white/10" />
@@ -2940,6 +2972,7 @@ export function DisenadorVectorial() {
           <Num etiqueta="Espacio extra entre letras" valor={espLinea} sufijo={sufijo} cambiar={setEspLinea} />
           <BotonPanel onClick={ponerTextoLinea}>Poner texto de una línea</BotonPanel>
           <Num etiqueta="Ancho del puente" valor={puenteStencil} sufijo={sufijo} cambiar={setPuenteStencil} />
+          <Num etiqueta="Dirección del puente (0 = vertical, 90 = horizontal)" valor={anguloStencil} sufijo="°" cambiar={setAnguloStencil} />
           <BotonPanel onClick={hacerStencil}>Hacer plantilla (stencil) con lo elegido</BotonPanel>
           <Nota>Para una plantilla: pon texto normal con la herramienta Texto, elígelo y presiona el botón. Cada puente es una tira de material: con menos de 1 mm se rompe fácil.</Nota>
         </Bloque>
@@ -3484,9 +3517,10 @@ export function DisenadorVectorial() {
           <Nota>Cambia la medida de una cota y la figura se estira o se mueve. Si le pones un nombre (por ejemplo «ancho»), todas las cotas con ese nombre miden lo mismo y se cambian en un solo lugar.</Nota>
           {(doc.cotas ?? []).filter(esMandable).map((c, i) => {
             const horizontal = Math.abs(c.b[0] - c.a[0]) >= Math.abs(c.b[1] - c.a[1])
+            const etq = c.tipo === "radio" ? t("Radio") : c.tipo === "diametro" ? t("Diámetro") : horizontal ? t("Ancho") : t("Alto")
             return (
               <div key={c.id} className="overflow-hidden rounded-[6px] border border-white/[0.08]">
-                <Num etiqueta={`${horizontal ? t("Ancho") : t("Alto")} ${i + 1}`} valor={String(enU(longitudCota(doc, c)))} sufijo={sufijo} cambiar={(v) => {
+                <Num etiqueta={`${etq} ${i + 1}`} valor={String(enU(longitudCota(doc, c)))} sufijo={sufijo} cambiar={(v) => {
                   const mm = deU(v)
                   if (!(mm > 0)) return setAviso("Escribe una medida mayor que cero.")
                   cambiar((d) => (c.par ? aplicarParametro(d, c.par, mm) : fijarLongitudCota(d, c.id, mm)))

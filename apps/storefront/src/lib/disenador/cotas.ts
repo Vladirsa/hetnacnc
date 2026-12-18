@@ -104,6 +104,14 @@ export function resolverAncla(an: Ancla | undefined, formas: Forma[]): P | null 
 
 /** La cota con sus extremos al día: sigue a las formas a las que está pegada. Si una ya no existe, queda donde estaba. */
 export function resolverCota(c: Cota, formas: Forma[]): Cota {
+  // radio y diámetro: siguen al círculo o arco (si ya no es círculo, quedan donde estaban)
+  if (c.rf && (c.tipo === "radio" || c.tipo === "diametro")) {
+    const f = formas.find((x) => x.id === c.rf)
+    const ci = f ? circuloDeForma(f) : null
+    if (!ci) return c
+    const ang = Math.atan2(c.b[1] - c.a[1], c.b[0] - c.a[0])
+    return { ...c, a: ci.c, b: [ci.c[0] + ci.r * Math.cos(ang), ci.c[1] + ci.r * Math.sin(ang)] }
+  }
   if (!c.ra && !c.rb) return c
   return { ...c, a: resolverAncla(c.ra, formas) ?? c.a, b: resolverAncla(c.rb, formas) ?? c.b }
 }

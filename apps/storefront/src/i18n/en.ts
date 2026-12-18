@@ -106,6 +106,7 @@ export const EN: Record<string, string> = {
   "Abriendo…": "Opening…",
   "Abriendo herramienta…": "Opening tool…",
   "Mi proyecto": "My project",
+  "Dirección del puente (0 = vertical, 90 = horizontal)": "Bridge direction (0 = vertical, 90 = horizontal)",
   "Medidas con nombre (parámetros)": "Named measurements (parameters)",
   "Cambia la medida de una cota y la figura se estira o se mueve. Si le pones un nombre (por ejemplo «ancho»), todas las cotas con ese nombre miden lo mismo y se cambian en un solo lugar.": "Change a dimension and the shape stretches or moves. If you give it a name (for example “width”), all dimensions with that name are equal and change in one place.",
   "No hay cotas pegadas a figuras. Elige una figura y toca «Acotar lo elegido» en Cotas y guías, o pon una cota tocando nodos.": "There are no dimensions attached to shapes. Select a shape and tap “Dimension the selection” in Dimensions and guides, or place a dimension by tapping nodes.",
