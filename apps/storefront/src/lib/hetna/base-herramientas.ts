@@ -17,14 +17,14 @@ export const FRESAS_BASE: FresaCam[] = [
   { id: "base-v60", nombre: "V 60°", tipo: "v", diametro: 12, angulo: 60, zanco: 6, largoCorte: 10, largoTotal: 45, voladizo: 25, filos: 2, materialFresa: "carburo" },
 ]
 
-const VACIA: DatosCam = { maquinas: [], fresas: [] }
+const VACIA: DatosCam = { maquinas: [], fresas: [], materiales: [] }
 
 export async function leerBase(): Promise<{ sesion: boolean; datos: DatosCam }> {
   const r = await leerMaquinasCam().catch(() => ({ sesion: false, datos: VACIA }))
   if (r.sesion) return r
   try {
     const local = JSON.parse(localStorage.getItem(ALMACEN) || "null")
-    if (local && Array.isArray(local.maquinas) && Array.isArray(local.fresas)) return { sesion: false, datos: local as DatosCam }
+    if (local && Array.isArray(local.maquinas) && Array.isArray(local.fresas)) return { sesion: false, datos: { ...local, materiales: Array.isArray(local.materiales) ? local.materiales : [] } as DatosCam }
   } catch {}
   return { sesion: false, datos: VACIA }
 }

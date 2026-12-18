@@ -325,6 +325,38 @@ def _a_pulgadas(linea: str) -> str:
 POSTS_PLASMA = ("mach3", "linuxcnc", "grbl", "mach3_pulg", "plasma_codigos_m")
 
 
+_LIMITES_RECETA = (("avance", 10, 30000), ("penetracion", 5, 10000), ("profundidad_pasada", 0.05, 50), ("rpm", 500, 60000))
+
+
+def validar_material_propio(datos) -> tuple[dict | None, str]:
+    """Material de la biblioteca del cliente: {nombre, notas, por_diametro:
+    {"6": {avance, penetracion, profundidad_pasada, rpm}}}. Devuelve el
+    material limpio o el motivo por el que no sirve."""
+    if not isinstance(datos, dict) or not isinstance(datos.get("por_diametro"), dict) or not datos["por_diametro"]:
+        return None, "El material propio no trae su tabla de corte."
+    if len(datos["por_diametro"]) > 20:
+        return None, "El material propio trae demasiados diámetros (máximo 20)."
+    tabla: dict = {}
+    for d, r in datos["por_diametro"].items():
+        try:
+            dia = float(d)
+        except (TypeError, ValueError):
+            return None, f"El diámetro «{d}» del material propio no es un número."
+        if not (math.isfinite(dia) and 0.1 <= dia <= 30) or not isinstance(r, dict):
+            return None, f"El diámetro {d} del material propio no es válido (0.1 a 30 mm)."
+        fila = {}
+        for campo, lo, hi in _LIMITES_RECETA:
+            try:
+                v = float(r.get(campo))
+            except (TypeError, ValueError):
+                return None, f"Al material propio le falta «{campo}» en el diámetro {d}."
+            if not (math.isfinite(v) and lo <= v <= hi):
+                return None, f"En el material propio, «{campo}» del diámetro {d} debe estar entre {lo} y {hi}."
+            fila[campo] = int(round(v)) if campo == "rpm" else v
+        tabla[(str(int(dia)) if dia.is_integer() else str(dia))] = fila
+    return {"nombre": str(datos.get("nombre") or "Material propio")[:40], "notas": str(datos.get("notas") or "")[:200], "por_diametro": tabla}, ""
+
+
 def _positivo(v) -> float:
     try:
         n = float(v)
@@ -1224,6 +1256,11 @@ def op_plasma(g, polys, p: dict, espesor: float, avisos, nombre):
 def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
     try:
         material = str(config.get("material", "mdf"))
+        material_propio = None
+        if material == "propio":
+            material_propio, motivo = validar_material_propio(config.get("material_propio"))
+            if not material_propio:
+                return error("entrada_invalida", motivo, "Revisa la tabla de tu material en la biblioteca.")
         espesor = float(config.get("espesor", 18))
         maquina = config.get("maquina") or {}
         tipo_maquina = maquina.get("tipo") if maquina.get("tipo") in ("laser", "plasma") else "router"
@@ -1273,7 +1310,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
             avisos.append("Este formato enciende el soplete con M07 y lo apaga con M08, sin eje Z: confirma esos códigos en el manual de tu control y haz la primera prueba sin lámina.")
         if POSTS[post].get("unidades") == "pulg":
             avisos.append("Este programa sale en pulgadas (G20): revisa que tu control esté en pulgadas antes de correrlo.")
-        g.c(f"HETNA CAM Studio 2D - {material} {espesor:g} mm - post {post}")
+        g.c(f"HETNA CAM Studio 2D - {material_propio['nombre'] if material_propio else material} {espesor:g} mm - post {post}")
         perfil = POSTS[post]
         for linea in perfil["inicio"]:
             g.emitir(linea)
@@ -1311,7 +1348,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                 # los barrenos y las roscas entran como siempre). Si se pide en
                 # automático (-1), 3 veces el diámetro.
                 g.rampa = (diam * 3 if rampa_cfg < 0 else rampa_cfg) if tipo in ("corte", "fuera", "dentro", "cajeado", "incrustacion_hembra", "incrustacion_macho") else 0.0
-                receta = parametros_de_corte(material, diam if tipo != "grabado_v" else max(3, diam))
+                receta = parametros_de_corte(material, diam if tipo != "grabado_v" else max(3, diam), material_propio)
                 if not receta:
                     return error("entrada_invalida", f"No conozco el material '{material}'.", "Elige uno de la lista.")
                 # Parámetros propios de la herramienta (base de herramientas del
