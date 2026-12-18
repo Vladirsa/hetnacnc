@@ -1,6 +1,6 @@
 // Cotas del Diseñar: dónde se dibujan sus líneas y su texto (sin pantalla, para poder probarlo).
-import type { Caja, Cota, P } from "./geometria"
-import { nuevoId } from "./geometria"
+import type { Ancla, Caja, Cota, Forma, P } from "./geometria"
+import { cajaDe, nuevoId } from "./geometria"
 
 export type GeometriaCota = {
   longitud: number
@@ -35,12 +35,41 @@ export function geometriaCota(c: Cota, sobrepaso = 2): GeometriaCota | null {
   }
 }
 
-/** Dos cotas para una caja: el ancho (abajo) y el alto (a la izquierda). */
-export function acotarCaja(c: Caja, separacion = 10): Cota[] {
+/** Dos cotas para una caja: el ancho (abajo) y el alto (a la izquierda). Con "ids" la cota queda pegada a esas formas y las sigue. */
+export function acotarCaja(c: Caja, separacion = 10, ids?: string[]): Cota[] {
   const out: Cota[] = []
-  if (c.x1 - c.x0 > 1e-6) out.push({ id: nuevoId(), a: [c.x0, c.y0], b: [c.x1, c.y0], d: -separacion })
-  if (c.y1 - c.y0 > 1e-6) out.push({ id: nuevoId(), a: [c.x0, c.y1], b: [c.x0, c.y0], d: -separacion })
+  const an = (x: 0 | 1, y: 0 | 1): { ra?: Ancla } => (ids?.length ? { ra: { c: ids, x, y } } : {})
+  const bn = (x: 0 | 1, y: 0 | 1): { rb?: Ancla } => (ids?.length ? { rb: { c: ids, x, y } } : {})
+  if (c.x1 - c.x0 > 1e-6) out.push({ id: nuevoId(), a: [c.x0, c.y0], b: [c.x1, c.y0], d: -separacion, ...an(0, 0), ...bn(1, 0) })
+  if (c.y1 - c.y0 > 1e-6) out.push({ id: nuevoId(), a: [c.x0, c.y1], b: [c.x0, c.y0], d: -separacion, ...an(0, 1), ...bn(0, 0) })
   return out
+}
+
+/** Dónde está hoy el punto al que se pegó la cota (null si la forma ya no existe). */
+export function resolverAncla(an: Ancla | undefined, formas: Forma[]): P | null {
+  if (!an) return null
+  if ("f" in an) {
+    const n = formas.find((f) => f.id === an.f)?.nodos[an.n]
+    return n ? [n.p[0], n.p[1]] : null
+  }
+  const lista = formas.filter((f) => an.c.includes(f.id))
+  const caja = lista.length ? cajaDe(lista) : null
+  return caja ? [an.x ? caja.x1 : caja.x0, an.y ? caja.y1 : caja.y0] : null
+}
+
+/** La cota con sus extremos al día: sigue a las formas a las que está pegada. Si una ya no existe, queda donde estaba. */
+export function resolverCota(c: Cota, formas: Forma[]): Cota {
+  if (!c.ra && !c.rb) return c
+  return { ...c, a: resolverAncla(c.ra, formas) ?? c.a, b: resolverAncla(c.rb, formas) ?? c.b }
+}
+
+/** Si el punto cae justo en un nodo de alguna forma, devuelve el ancla de ese nodo. */
+export function anclaEnPunto(formas: Forma[], p: P, tol = 1e-6): Ancla | undefined {
+  for (const f of formas) {
+    const i = f.nodos.findIndex((n) => Math.hypot(n.p[0] - p[0], n.p[1] - p[1]) <= tol)
+    if (i >= 0) return { f: f.id, n: i }
+  }
+  return undefined
 }
 
 /** Separación de la línea de cota para que pase por el punto q (lo que se toca en el tercer clic). */
