@@ -15,7 +15,7 @@
 // Ver y medir es gratis; los archivos de corte y el paso al CAM se cobran igual
 // que en /disenar/despiece-muebles (créditos); mandar a maquilar no cuesta.
 import dynamic from "next/dynamic"
-import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
+import { ActivaCamCtx, useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import { cobrarSinTrabarse } from "@/lib/muebles/cobro-seguro"
 import Link from "next/link"
 import { useParams, useSearchParams } from "next/navigation"
@@ -81,10 +81,22 @@ export function EstudioMuebles() {
   const [espacio, setEspacio] = useState<Espacio>("diseno")
   // Cuarto completo (el Estudio de Muebles: varias paredes, plantillas, proyectos y PDF),
   // Un mueble (plantillas y parámetros), Avanzado (el editor pieza por pieza con el mueble de aquí) o Desde una foto
-  const [modo, setModo] = useState<Modo>("cuarto")
-  const [vueltaAvanzado, setVueltaAvanzado] = useState(0)
-  // ?modo=avanzado o ?modo=foto; el programa del CAM deja la herramienta abierta, así que se escucha cada cambio de la liga
+  // ?modo=guiado, avanzado o foto: se abre directo en ese modo (sin montar antes el cuarto completo); el
+  // programa del CAM deja la herramienta abierta, así que también se escucha cada cambio de la liga
   const modoLiga = useSearchParams()?.get("modo")
+  const [modo, setModo] = useState<Modo>(() => ((MODOS as readonly string[]).includes(modoLiga || "") ? (modoLiga as Modo) : "cuarto"))
+  const modoRef = useRef<Modo>(modo)
+  modoRef.current = modo
+  // el cuarto completo, una vez abierto, se queda montado (oculto en los otros modos): así no se pierde
+  // su deshacer, el paso 2 ni un guardado pendiente al cambiar de modo
+  // y los otros modos no se montan (ni su 3D) hasta que se usan
+  const [cuartoMontado, setCuartoMontado] = useState(modo === "cuarto")
+  const [otrosMontado, setOtrosMontado] = useState(modo !== "cuarto")
+  useEffect(() => {
+    if (modo === "cuarto") setCuartoMontado(true)
+    else setOtrosMontado(true)
+  }, [modo])
+  const [vueltaAvanzado, setVueltaAvanzado] = useState(0)
   useEffect(() => {
     if ((MODOS as readonly string[]).includes(modoLiga || "")) setModo(modoLiga as Modo)
   }, [modoLiga])
@@ -203,6 +215,7 @@ export function EstudioMuebles() {
   useEffect(() => {
     const tecla = (ev: KeyboardEvent) => {
       if (!activaRef.current) return // oculto detrás de otra herramienta del CAM
+      if (modoRef.current !== "guiado") return // los otros modos tienen su propio deshacer
       const el = ev.target as HTMLElement
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) return
       if (!(ev.ctrlKey || ev.metaKey)) return
@@ -323,8 +336,9 @@ export function EstudioMuebles() {
   const nombreModo = (x: Modo) => (x === "cuarto" ? "Cuarto completo" : x === "guiado" ? "Un mueble" : x === "avanzado" ? "Avanzado" : "Desde una foto")
 
   // el cuarto completo trae su propia barra: el selector de modos va en ella (en lugar de la marca)
-  if (modo === "cuarto")
-    return (
+  const cuarto = cuartoMontado && (
+    <div className={modo === "cuarto" ? "contents" : "hidden"}>
+      <ActivaCamCtx.Provider value={activaRef.current && modo === "cuarto"}>
       <ProgramaMuebles
         modos={
           <select
@@ -341,10 +355,15 @@ export function EstudioMuebles() {
           </select>
         }
       />
-    )
+      </ActivaCamCtx.Provider>
+    </div>
+  )
 
   return (
-    <div className="hs flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0B0E13] text-[#E6ECF5] lg:h-[calc(100dvh-3.5rem)]">
+    <>
+    {cuarto}
+    {otrosMontado && (
+    <div className={`hs flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0B0E13] text-[#E6ECF5] lg:h-[calc(100dvh-3.5rem)] ${modo === "cuarto" ? "hidden" : ""}`}>
       {/* barra del estudio */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-white/[0.08] px-4 py-2.5">
         <div role="tablist" aria-label={t("Modo")} className="flex rounded-[10px] bg-white/[0.05] p-1">
@@ -960,6 +979,8 @@ export function EstudioMuebles() {
         .hs ::-webkit-scrollbar{width:8px;height:8px}.hs ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:8px}
       `}</style>
     </div>
+    )}
+    </>
   )
 }
 

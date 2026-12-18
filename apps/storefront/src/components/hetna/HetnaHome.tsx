@@ -302,7 +302,7 @@ export const HetnaHome = async ({ locale }: { locale: string }) => {
       foto: fotoHero("hero-muebles.jpg") ?? fotoHero("hetna-hero.jpg"),
       alt: "Mueble de melamina diseñado por módulos",
       botones: [
-        { texto: "Diseñar mueble", href: "/cam/muebles" },
+        { texto: "Diseñar mueble", href: "/cam/muebles?modo=guiado" },
         { texto: "Cotizar con talleres", href: "/cotizar" },
       ],
     },

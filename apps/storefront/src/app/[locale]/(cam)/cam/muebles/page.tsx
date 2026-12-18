@@ -4,7 +4,7 @@ import type { Metadata } from "next"
 
 const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/cam/muebles" },
-  title: "Diseñador de cocinas, closets y muebles 3D gratis: arma tu cuarto a la medida",
+  title: "Diseñador de cocinas, closets y muebles 3D gratis",
   description:
     "Arma tu cocina, closet, baño u oficina completa en 3D con muebles listos, o diseña un ropero, cómoda o librero suelto, o sube la foto de un mueble. Ve el precio aproximado, descarga el PDF y la lista de corte, y mándalo a maquilar con talleres CNC.",
 }
