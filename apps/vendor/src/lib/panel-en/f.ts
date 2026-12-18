@@ -238,4 +238,18 @@ export const PANEL_EN_F: Record<string, string> = {
   "Se envía en ComprasMX con tu e.firma antes de la hora límite. Hazlo con tiempo: el sistema no recibe propuestas después.": "It is sent through ComprasMX with your e.firma before the deadline. Do it early: the system accepts no proposals afterwards.",
   "Revisa el fallo": "Check the award decision",
   "La fecha del fallo viene en las bases. Si ganas, te piden garantías y el contrato; si no, pide el motivo y aprende para la siguiente.": "The award date is in the terms. If you win, they ask for guarantees and the contract; if not, ask the reason and learn for the next one.",
+  // Fase B3: precio por partes en la propuesta
+  "Precio por partes": "Price by part",
+  "— el cliente pidió cotizar cada parte por separado": "— the client asked to price each part separately",
+  "(opcional)": "(optional)",
+  "Corte y tablero": "Cutting and board",
+  "Canto": "Edge banding",
+  "Herrajes": "Hardware",
+  "Armado": "Assembly",
+  "Instalación": "Installation",
+  "Flete": "Delivery",
+  "Suma de las partes:": "Sum of the parts:",
+  "no coincide con el precio total": "doesn't match the total price",
+  "Usar la suma como precio total": "Use the sum as the total price",
+  "Deja en 0 lo que no hagas. El cliente paga el precio total; el desglose le sirve para comparar parte por parte.": "Leave at 0 what you don't do. The client pays the total price; the breakdown lets them compare part by part.",
 }

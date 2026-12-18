@@ -4,6 +4,7 @@
 
 import { T } from "@/components/hetna/i18n/Idioma"
 import type { Propuesta } from "@/lib/cotizar/solicitud-taller"
+import { partesConMonto } from "@/lib/cotizador/partes-proyecto"
 
 // Comparación lado a lado: una columna por taller y una fila por dato. En cada fila
 // con un "mejor" claro (precio, días, cumplimiento…) esa celda se marca en verde.
@@ -86,8 +87,16 @@ export default function TablaPropuestas({
   /** Versiones y contraofertas de cada propuesta (renglón "Negociación") */
   negociacion?: (p: Propuesta) => React.JSX.Element
 }) {
+  // Fase B3: una fila por parte que desglosó al menos un taller, justo debajo del precio total
+  const partes: Fila[] = partesConMonto(propuestas.map((p) => p.desglose)).map(([k, nombre]) => ({
+    etiqueta: nombre,
+    valor: (p) => (p.desglose?.[k] ? `${pesos(p.desglose[k] as number)} ${p.moneda || "MXN"}` : <span className="text-xs text-[#8A867B]"><T>Sin desglosar</T></span>),
+    num: (p) => p.desglose?.[k] ?? null,
+    mejor: "menor",
+  }))
+  const filas = [FILAS[0], ...partes, ...FILAS.slice(1)]
   // Celda ganadora de cada fila (si no empatan todos)
-  const ganadores = FILAS.map((f) => {
+  const ganadores = filas.map((f) => {
     if (!f.num || !f.mejor) return new Set<string>()
     const vals = propuestas.map((p) => ({ id: p.id, v: f.num!(p) })).filter((x) => x.v != null) as { id: string; v: number }[]
     if (vals.length < 2) return new Set<string>()
@@ -112,7 +121,7 @@ export default function TablaPropuestas({
           </tr>
         </thead>
         <tbody>
-          {FILAS.map((f, i) => (
+          {filas.map((f, i) => (
             <tr key={f.etiqueta} className={i % 2 ? "bg-[#FFFFFF]" : "bg-white"}>
               <th scope="row" className={`sticky left-0 z-10 p-3 text-left align-top font-semibold text-[#142033] ${i % 2 ? "bg-[#FFFFFF]" : "bg-white"}`} title={f.ayuda}>
                 <T>{f.etiqueta}</T>

@@ -23,5 +23,11 @@ export const EN_FASE_B: Record<string, string> = {
   "Corte desde": "Cutting from",
   "por hoja": "per sheet",
   "Hace muebles": "Makes furniture",
+  // B3: precio por partes en las propuestas y saldo contra entrega
+  "Precio por partes": "Price by part",
+  "Corte y tablero": "Cutting and board",
+  "Sin desglosar": "Not itemized",
+  "Te falta pagar el resto:": "You still owe the balance:",
+  "MXN. Págalo abajo, en «Falta pagar el resto», cuando recibas tu pedido.": "MXN. Pay it below, under “Falta pagar el resto”, when you receive your order.",
   "«Corte desde» sale de la tarifa por m² de Corte CNC que publicó cada taller, en una hoja de 1.22 × 2.44 m; puede incluir el tablero. El precio de tu proyecto te llega en su propuesta.": "“Cutting from” comes from each shop's published CNC cutting rate per m², on a 1.22 × 2.44 m sheet; it may include the board. Your project's price comes in their proposal.",
 }

@@ -8,7 +8,7 @@ import { avisarPropuestaNueva } from "../../../../../lib/propuesta-aviso"
 import {
   T_PROPUESTA, T_SOLICITUD, asegurarTablas, boton, fila, folioTexto, ligaPropuestas, marco, nuevoId, ocultarContacto, recibePropuestas,
 } from "../../../../../lib/licitacion"
-import { asegurarPropuestaFormal, faltantesObligatorios, leerPropuestaFormal } from "../../../../../lib/licitacion-propuesta"
+import { asegurarPropuestaFormal, faltantesObligatorios, leerDesglose, leerPropuestaFormal } from "../../../../../lib/licitacion-propuesta"
 import { faltaNda, relacionTaller, tallerPuedeVer } from "../../../../../lib/licitacion-privacidad"
 import { cambiarEtapa, etapaDe } from "../../../../../lib/seguimiento"
 import { asegurarCobro } from "../../../../../lib/licitacion-cobro"
@@ -33,6 +33,8 @@ type Body = {
   observaciones?: string
   // Por qué cambia la propuesta (lo ve el cliente en el historial de versiones)
   motivo_cambio?: string
+  // Fase B3: precio por partes { corte, canto, herrajes, armado, instalacion, flete }; suma = precio
+  desglose?: Record<string, unknown>
 }
 
 // El taller manda (o actualiza) su propuesta a una solicitud.
@@ -52,6 +54,8 @@ export const POST = async (req: AuthenticatedMedusaRequest<Body>, res: MedusaRes
   const incluye = b.incluye_envio === true || b.incluye_envio === "true" || b.incluye_envio === "si" ? "si" : "no"
   const anticipoRaw = Math.round(Number(b.anticipo_pct ?? 100) / 5) * 5
   const anticipo = anticipoRaw >= 10 && anticipoRaw <= 100 ? anticipoRaw : 100
+  const desglose = leerDesglose(b.desglose, precio)
+  if (desglose.error) return res.status(400).json({ message: desglose.error })
 
   await asegurarTablas(knex)
   await asegurarCobro(knex)
@@ -92,7 +96,7 @@ export const POST = async (req: AuthenticatedMedusaRequest<Body>, res: MedusaRes
       return res.status(402).json({ message: mensajeSinCupo(cupo), cupo })
     }
   }
-  const datos: Record<string, any> = { precio, dias, vigencia_dias: vigencia, incluye_envio: incluye, condiciones, anticipo_pct: anticipo, ...formal, updated_at: knex.fn.now() }
+  const datos: Record<string, any> = { precio, dias, vigencia_dias: vigencia, incluye_envio: incluye, condiciones, anticipo_pct: anticipo, desglose: desglose.desglose ? JSON.stringify(desglose.desglose) : null, ...formal, updated_at: knex.fn.now() }
   // Corrección: la propuesta anterior se guarda como versión (antes se perdía)
   let cambios: ReturnType<typeof diferencias> = []
   if (previa && cambio(previa, datos)) {

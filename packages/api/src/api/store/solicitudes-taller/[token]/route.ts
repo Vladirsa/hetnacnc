@@ -10,7 +10,7 @@ import { T_PROPUESTA, T_SOLICITUD, asegurarTablas, folioTexto, ocultarContacto, 
 import { asegurarCobro, estadoCobro } from "../../../../lib/licitacion-cobro"
 import { T_ACCESO, T_INVITADO, asegurarPrivacidad, modalidadDe, privacidadDe } from "../../../../lib/licitacion-privacidad"
 import { ligarCliente, preguntasDe, resenaDe } from "../../../../lib/licitacion-extra"
-import { asegurarPropuestaFormal, compararPropuestas } from "../../../../lib/licitacion-propuesta"
+import { asegurarPropuestaFormal, compararPropuestas, desgloseVigente } from "../../../../lib/licitacion-propuesta"
 import { getSignedDownloadUrls } from "../../../../lib/backblaze"
 import { puntajePosicion } from "../../../../lib/confianza"
 import { evaluacionesDe } from "../../../../lib/trust"
@@ -54,7 +54,7 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
     .where("p.solicitud_id", s.id)
     .select(
       "p.id", "p.precio", "p.dias", "p.vigencia_dias", "p.incluye_envio", "p.condiciones", "p.estado", "p.created_at", "p.anticipo_pct",
-      "p.moneda", "p.materiales", "p.operaciones", "p.fecha_entrega", "p.condiciones_pago", "p.garantia", "p.observaciones", "p.adjuntos", "p.version",
+      "p.moneda", "p.materiales", "p.operaciones", "p.fecha_entrega", "p.condiciones_pago", "p.garantia", "p.observaciones", "p.adjuntos", "p.version", "p.desglose",
       "p.seller_id", "v.name as taller", "v.handle", "v.metadata"
     )) as any[]
 
@@ -102,6 +102,8 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
         condiciones_pago: p.condiciones_pago || "",
         garantia: p.garantia || "",
         observaciones: p.observaciones || "",
+        // Fase B3: precio por partes (corte, canto, herrajes, armado, instalación, flete)
+        desglose: desgloseVigente(p.desglose, Number(p.precio)),
         adjuntos: (Array.isArray(p.adjuntos) ? p.adjuntos : []).map((a: any) => ({ nombre: a.nombre, tamano: a.tamano, url: ligasAdj.get(a.clave) || null })),
         taller: {
           nombre: p.taller,

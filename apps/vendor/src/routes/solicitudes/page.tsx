@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { T, traducir } from "../../lib/idioma"
-import { useEffect, useState } from "react"
+import { useEffect, useId, useState } from "react"
 import type { RouteConfig } from "@mercurjs/dashboard-sdk"
 
 const Icono = (props) => (
@@ -1004,6 +1004,59 @@ function fechaDesdeDias(dias) {
   return d.toISOString().slice(0, 10)
 }
 
+// Fase B3: precio por partes. El cliente de un proyecto de muebles pide
+// cotizar canto, herrajes, armado, instalación y flete ("Cotízame también: …"
+// en la descripción). La suma de las partes debe dar el precio total.
+const PARTES_DESGLOSE = [
+  ["corte", "Corte y tablero"],
+  ["canto", "Canto"],
+  ["herrajes", "Herrajes"],
+  ["armado", "Armado"],
+  ["instalacion", "Instalación"],
+  ["flete", "Flete"],
+]
+const montoDe = (v) => {
+  const n = Number(String(v ?? "").replace(/[\s,$]/g, ""))
+  return Number.isFinite(n) && n > 0 ? n : 0
+}
+const sumaDesglose = (d) => Math.round(PARTES_DESGLOSE.reduce((a, [k]) => a + montoDe(d?.[k]), 0) * 100) / 100
+
+function DesglosePropuesta({ f, set, pidio }) {
+  const [abierto, setAbierto] = useState(pidio || sumaDesglose(f.desglose) > 0)
+  const idPanel = useId()
+  const suma = sumaDesglose(f.desglose)
+  const precio = montoDe(f.precio)
+  const cuadra = !suma || Math.abs(suma - precio) <= 1
+  const setParte = (k, v) => set("desglose", { ...(f.desglose || {}), [k]: v })
+  return (
+    <div style={{ marginTop: 12, border: "1px solid #E7E4DC", borderRadius: 10, padding: "10px 12px", background: pidio ? "#FFF8EE" : "#fff" }}>
+      <button type="button" aria-expanded={abierto} aria-controls={idPanel} onClick={() => setAbierto((x) => !x)} style={{ ...S.btn2, border: 0, padding: 0, background: "none", fontWeight: 700, fontSize: 13, color: "#142033" }}>
+        <span aria-hidden="true">{abierto ? "▾" : "▸"}</span> <T>Precio por partes</T> <span style={{ fontWeight: 400, color: "#6B675C" }}><T>{pidio ? "— el cliente pidió cotizar cada parte por separado" : "(opcional)"}</T></span>
+      </button>
+      {abierto && (
+        <div id={idPanel}>
+          <div style={{ ...S.grid, marginTop: 8 }}>
+            {PARTES_DESGLOSE.map(([k, nombre]) => (
+              <div key={k}>
+                <label style={S.label} htmlFor={`${idPanel}-${k}`}><T>{nombre}</T></label>
+                <input id={`${idPanel}-${k}`} style={S.input} inputMode="decimal" value={f.desglose?.[k] ?? ""} onChange={(e) => setParte(k, e.target.value)} placeholder="0" />
+              </div>
+            ))}
+          </div>
+          <p style={{ margin: "8px 0 0", fontSize: 12.5, color: cuadra ? "#17633A" : "#B3261E" }}>
+            <T>Suma de las partes:</T> ${suma.toLocaleString("es-MX")}
+            {!cuadra && <> · <T>no coincide con el precio total</T> (${precio.toLocaleString("es-MX")})</>}
+            {!cuadra && suma > 0 && (
+              <button type="button" style={{ ...S.btn2, padding: "2px 8px", fontSize: 12, marginLeft: 8 }} onClick={() => set("precio", String(suma))}><T>Usar la suma como precio total</T></button>
+            )}
+          </p>
+          <p style={{ margin: "4px 0 0", fontSize: 12, color: "#6B675C" }}><T>Deja en 0 lo que no hagas. El cliente paga el precio total; el desglose le sirve para comparar parte por parte.</T></p>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function FormPropuesta({ sol, alGuardar, cobroTaller }) {
   const p = sol.mi_propuesta
   const base = p ? null : leerBase()
@@ -1017,7 +1070,9 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
     fecha_entrega: p?.fecha_entrega ?? "", condiciones_pago: p?.condiciones_pago ?? base?.condiciones_pago ?? "", garantia: p?.garantia ?? base?.garantia ?? "",
     observaciones: p?.observaciones ?? "",
     motivo_cambio: "",
+    desglose: p?.desglose ?? {},
   })
+  const pidioPartes = /Cotízame también/i.test(sol.trabajo?.descripcion || "")
   const [adjuntos, setAdjuntos] = useState(p?.adjuntos || [])
   const [subiendo, setSubiendo] = useState(false)
   const subir = async (archivo) => {
@@ -1064,7 +1119,7 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         // Sin cuenta conectada cobra HETNA el 100 %: no se ofrece anticipo
-        body: JSON.stringify({ ...f, anticipo_pct: directo ? f.anticipo_pct : 100 }),
+        body: JSON.stringify({ ...f, anticipo_pct: directo ? f.anticipo_pct : 100, desglose: sumaDesglose(f.desglose) > 0 ? f.desglose : null }),
       })
       const d = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(d.message || String(r.status))
@@ -1137,6 +1192,7 @@ function FormPropuesta({ sol, alGuardar, cobroTaller }) {
           ? `Si ganas, el cliente te paga directo a tu ${cobroTaller.mercadopago ? "Mercado Pago" : "PayPal"}. HETNA no cobra comisión.`
           : `Sin Mercado Pago ni PayPal conectados, el cliente paga el 100% a HETNA y te lo transferimos completo al confirmar la entrega. Conéctalos en la app para pedir anticipo y cobrar directo.`}</T>
       </p>
+      <DesglosePropuesta f={f} set={set} pidio={pidioPartes} />
       <p style={{ margin: "14px 0 4px", fontSize: 13, fontWeight: 700, color: "#142033" }}>
         <T>Propuesta formal</T> <span style={{ fontWeight: 400, color: "#6B675C" }}><T>— los campos con * son obligatorios para que el cliente compare todas las propuestas con los mismos datos</T></span>
       </p>
