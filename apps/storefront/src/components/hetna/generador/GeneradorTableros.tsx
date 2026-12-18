@@ -36,6 +36,7 @@ import { cobrarDescargaMueble, disenarTablerosDesdeImagen, mandarAlCotizador, pe
 
 import { type TipoNuevo, abrirHueco, agregar, duplicar, empujar, mover, quitar, quitarHuecos } from "@/lib/generador/editorTableros"
 
+import { ComprasEnTienda } from "./ComprasEnTienda"
 import { claveDiseno, piezasTendidas, reducirImagen } from "./GeneradorEnsamble"
 import { BibliotecaHerrajes, useHerrajes } from "./BibliotecaHerrajes"
 import { MisDisenos, PanelCreditos } from "./PanelCuenta"
@@ -1405,6 +1406,9 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
               </li>
             ))}
           </ul>
+        )}
+        {m.compras.length > 0 && !m.errores.length && (
+          <ComprasEnTienda compras={m.compras.map((c) => ({ nombre: c.nombre, cantidad: c.cantidad * costo.veces }))} locale={locale} />
         )}
       </Seccion>
 
