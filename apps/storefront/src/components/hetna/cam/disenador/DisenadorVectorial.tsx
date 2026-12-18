@@ -20,6 +20,7 @@ import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, u
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
+import { createPortal } from "react-dom"
 import { PanelRelieve, imagenGrises, levantar, useRelieveVivo } from "./ModeladoRelieve"
 import { llaveRelieve } from "@/lib/relieve/pasos"
 import { mandarPaqueteACotizador, materialRouterMDF, slugArchivo } from "@/lib/generador/aCotizador"
@@ -35,6 +36,7 @@ import { dibujoDXF, dibujoSVG, leerDXF, leerSVG } from "@/lib/generador/vectores
 import { leerPDF } from "@/lib/generador/leerPDF"
 import { useTinta } from "@/lib/hetna/tema-estudio"
 import { desplazamiento, leerMedida } from "@/lib/disenador/medidas"
+import { sabeLetra, textoUnaLinea } from "@/lib/disenador/letraLinea"
 import { ajustarACurva, rectanguloPor3, copiasEnCurva, dividirConVector, espiral, inclinar } from "@/lib/disenador/copias"
 import { acotarCaja, geometriaCota, separacionPor } from "@/lib/disenador/cotas"
 import { type Aviso, type ModoPerro, chaflan, esquinasDePerro, esquinasDificiles, extender, ranura, revisarDiseno } from "@/lib/disenador/fabricacion"
@@ -93,6 +95,8 @@ import {
   restar,
   rutaSVG,
   soldar,
+  plantillaStencil,
+  tieneHuecos,
   suavizarNodo,
   unirAbiertas,
 } from "@/lib/disenador/geometria"
@@ -103,24 +107,31 @@ type NodoSel = { id: string; i: number } | null
 
 const LLAVE = "hetna_disenador_v1"
 /** Pestañas del panel de la derecha: cada sección vive en una. Las secciones de la herramienta activa se ven siempre. */
-type Pestana = "objeto" | "crear" | "combinar" | "diseno" | "archivo"
-const PESTANAS: { id: Pestana; nombre: string }[] = [
-  { id: "objeto", nombre: "Objeto" },
-  { id: "crear", nombre: "Crear" },
-  { id: "combinar", nombre: "Combinar" },
-  { id: "diseno", nombre: "Diseño" },
-  { id: "archivo", nombre: "Archivo" },
+type Pestana = "proyecto" | "objeto" | "crear" | "combinar" | "diseno" | "archivo"
+const PESTANAS: { id: Pestana; nombre: string; color: string; icono: string }[] = [
+  { id: "proyecto", nombre: "Proyecto", color: "#38BDF8", icono: "M5 4h6v4H5zM8 8v10h8M8 13h8M16 11h4v4h-4zM16 16h4v4h-4z" },
+  { id: "objeto", nombre: "Objeto", color: "#60A5FA", icono: "M5 3l14 8-6 1.5L10 19z" },
+  { id: "crear", nombre: "Crear", color: "#34D399", icono: "M4 20l4-1 11-11-3-3L5 16zM14 6l3 3" },
+  { id: "combinar", nombre: "Combinar", color: "#C084FC", icono: "M4 4h10v10H4zM10 10h10v10H10z" },
+  { id: "diseno", nombre: "Diseño", color: "#F59E0B", icono: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" },
+  { id: "archivo", nombre: "Archivo", color: "#94A3B8", icono: "M6 3h8l4 4v14H6zM14 3v4h4" },
 ]
 const TAB_DE: Record<string, Pestana> = {
+  "Proyecto": "proyecto", "Información del modelo": "proyecto", "Capas": "proyecto",
   "Selección": "objeto", "Editar objetos": "objeto", "Alinear": "objeto",
-  "Biblioteca de formas": "crear", "Gadgets": "crear", "Bloques reutilizables": "crear", "Copias a lo largo, dividir e inclinar": "crear", "Copias en fila": "crear", "Copias en círculo": "crear",
+  "Biblioteca de formas": "crear", "Letra de una línea y plantilla (stencil)": "crear", "Gadgets": "crear", "Bloques reutilizables": "crear", "Copias a lo largo, dividir e inclinar": "crear", "Copias en fila": "crear", "Copias en círculo": "crear",
   "Combinar": "combinar", "Contorno paralelo (offset)": "combinar", "Fabricación": "combinar",
-  "Diseño": "diseno", "Capas": "diseno", "Cotas y guías": "diseno", "Imagen para calcar": "diseno",
+  "Diseño": "diseno", "Cotas y guías": "diseno", "Imagen para calcar": "diseno",
   "Guardar y abrir": "archivo", "Historial de cambios": "archivo", "Archivo": "archivo",
 }
 const PanelCtx = createContext<{ pestana: Pestana; abrir: string; n: number }>({ pestana: "objeto", abrir: "", n: 0 })
-/** Herramientas que empiezan un grupo nuevo en la barra (se dibuja una raya antes). */
-const SEPARA_ANTES = new Set(["linea", "medir"])
+/** Grupos de la barra de herramientas: todas caben en una sola pantalla, en cuadrícula y con color por grupo. */
+const GRUPOS_BARRA: { nombre: string; color: string; ids: Herramienta[] }[] = [
+  { nombre: "Editar", color: "#60A5FA", ids: ["seleccionar", "nodos", "tijeras", "recortar", "filete", "chaflan", "extender", "mano"] },
+  { nombre: "Dibujar", color: "#34D399", ids: ["linea", "curva", "arco", "rect", "rectrot", "ranura", "circulo", "elipse", "poligono", "estrella", "espiral"] },
+  { nombre: "Texto y medidas", color: "#C084FC", ids: ["texto", "medir", "cota", "guia"] },
+]
+const COLOR_PESTANA: Record<string, string> = Object.fromEntries(PESTANAS.map((x) => [x.id, x.color]))
 const LLAVE_FONDO = "hetna_disenador_fondo_v1"
 /** Imagen para calcar: vive aparte del diseño (pesa mucho) y no sale al CAM. x,y = esquina de abajo a la izquierda, en mm. */
 type Fondo = { src: string; x: number; y: number; w: number; h: number; op: number; visible: boolean }
@@ -215,6 +226,10 @@ export function DisenadorVectorial() {
   const [fuenteId, setFuenteId] = useState(FUENTES[0].id)
   const [altoTexto, setAltoTexto] = useState("40")
   const [espaciadoTexto, setEspaciadoTexto] = useState("0")
+  const [textoLinea, setTextoLinea] = useState("HETNA CNC")
+  const [altoLinea, setAltoLinea] = useState("20")
+  const [espLinea, setEspLinea] = useState("0")
+  const [puenteStencil, setPuenteStencil] = useState("1.5")
   const [interTexto, setInterTexto] = useState("1.25")
   const [alineTexto, setAlineTexto] = useState<TextoMeta["alineacion"]>("centro")
   // operaciones
@@ -1214,6 +1229,28 @@ export function DisenadorVectorial() {
     }
     return c
   }
+  // letra de una línea: trazos abiertos al centro de la hoja (para grabar con fresa en V o láser)
+  const ponerTextoLinea = () => {
+    const alto = deU(altoLinea)
+    if (!textoLinea.trim() || !(alto > 0)) return setAviso("Escribe el texto y su alto.")
+    const trazos = textoUnaLinea(textoLinea, alto, deU(espLinea) || 0)
+    if (!trazos.length) return setAviso("Esa letra de una línea no tiene esos caracteres. Usa letras, números y - . , : / + ! ? ( ) # % &")
+    const omitidas = [...new Set([...textoLinea].filter((ch) => !sabeLetra(ch)))]
+    const capa = doc.capas.some((c) => c.id === "grabado") ? "grabado" : capaActiva
+    const g = nuevoId()
+    const cx = doc.hoja.ancho / 2, cy = doc.hoja.alto / 2
+    agregar(trazos.map((pts) => ({ ...linea(pts.map(([x, y]) => [x + cx, y + cy] as P), false, capa), grupo: g })))
+    setAviso(omitidas.length ? `${t("No se escribieron estos caracteres:")} ${omitidas.join(" ")}` : "")
+  }
+  // plantilla (stencil): abre puentes para que las islas de las letras (O, A, 8…) no se caigan
+  const hacerStencil = () => {
+    const c = requiereCerradas(1)
+    if (!c) return
+    if (!tieneHuecos(c)) return setAviso("Esas figuras no tienen huecos que sujetar. Elige letras con huecos (O, A, B, 8…).")
+    const puente = deU(puenteStencil)
+    if (!(puente > 0)) return setAviso("Escribe el ancho del puente.")
+    reemplazarSel(plantillaStencil(c, puente), c.map((f) => f.id))
+  }
   const hacerSoldar = () => {
     const c = requiereCerradas(2)
     if (c) reemplazarSel(soldar(c), c.map((f) => f.id))
@@ -1942,6 +1979,12 @@ export function DisenadorVectorial() {
     : []
   // ---------------- buscador de herramientas y acciones, y pestañas del panel ----------------
   const [pestana, setPestana] = useState<Pestana>("objeto")
+  // cinta de herramientas con pestañas (como Rhino, Vectric o ArtCAM) y destino de los botones de envío en la franja del proyecto
+  const [ramas, setRamas] = useState<Record<string, boolean>>({ vectores: true })
+  const alternaRama = (k: string) => setRamas((r) => ({ ...r, [k]: !r[k] }))
+  const [cinta, setCinta] = useState<"estandar" | "transformar" | "alinear" | "combinar" | "relieve">("estandar")
+  const [destinoEnvio, setDestinoEnvio] = useState<HTMLElement | null>(null)
+  useEffect(() => setDestinoEnvio(document.getElementById("hetna-envio-cam")), [])
   const [seccion, setSeccion] = useState({ abrir: "", n: 0 })
   const [busca, setBusca] = useState("")
   const [buscaIdx, setBuscaIdx] = useState(0)
@@ -1990,76 +2033,12 @@ export function DisenadorVectorial() {
   const llavesElegidas = useMemo(() => [...new Set(doc.formas.filter((f) => f.cerrada && sel.includes(f.id)).map(llaveRelieve))], [doc.formas, sel])
 
   // ---------------- interfaz ----------------
-  return (
-    <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0D1015] text-white lg:h-[calc(100dvh-3.5rem)] lg:flex-row">
-      {/* Herramientas */}
-      <nav aria-label={t("Herramientas de dibujo")} className="flex shrink-0 gap-1 overflow-x-auto border-b border-[#1F2937] bg-[#111722] p-1.5 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r">
-        {HERRAMIENTAS.map((h) => (
-          <Fragment key={h.id}>
-            {SEPARA_ANTES.has(h.id) && <span aria-hidden="true" className="w-px shrink-0 self-stretch bg-white/10 lg:h-px lg:w-full lg:self-auto" />}
-          <button
-            type="button"
-            title={`${t(h.nombre)} (${h.tecla})${AYUDA[h.id] ? ` — ${t(AYUDA[h.id]!)}` : ""}`}
-            aria-label={t(h.nombre)}
-            aria-pressed={herr === h.id}
-            onClick={() => {
-              setHerr(h.id)
-              setPuntos([])
-              setMedida(null)
-            }}
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] ${herr === h.id ? "bg-[#F07A1A] text-white" : "text-[#C9D2E0] hover:bg-white/10"}`}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d={h.icono} />
-            </svg>
-          </button>
-          </Fragment>
-        ))}
-      </nav>
-
-      {/* Lienzo */}
-      <section className="flex min-h-[60vh] min-w-0 flex-1 flex-col">
-        <div className="flex items-center gap-1 overflow-x-auto border-b border-[#1F2937] bg-[#0F141C] px-2 py-1.5 text-[12.5px]">
-          <BotonBarra onClick={deshacer} disabled={!pasado.current.length} titulo="Deshacer (Ctrl+Z)" color="#3B82F6">↶</BotonBarra>
-          <BotonBarra onClick={rehacer} disabled={!futuro.current.length} titulo="Rehacer (Ctrl+Y)" color="#3B82F6">↷</BotonBarra>
-          <span className="mx-1 h-5 w-px bg-white/10" />
-          <BotonBarra onClick={() => setVista((v) => zoomCentro(v, 1.25, tam.current))} titulo="Acercar" color="#22C55E">＋</BotonBarra>
-          <BotonBarra onClick={() => setVista((v) => zoomCentro(v, 0.8, tam.current))} titulo="Alejar" color="#F59E0B">－</BotonBarra>
-          <span className="mx-1 h-5 w-px shrink-0 bg-white/10" />
-          <IcoBarra color="#3B82F6" titulo="Duplicar (Ctrl+D)" onClick={() => duplicar()} disabled={!sel.length} d="M8 8h12v12H8zM4 16V4h12" />
-          <IcoBarra color="#EF4444" titulo="Borrar (Supr)" onClick={borrarSel} disabled={!sel.length} d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
-          <IcoBarra color="#A855F7" titulo="Agrupar (Ctrl+G)" onClick={agrupar} disabled={sel.length < 2} d="M3 3h18v18H3zM7 7h5v5H7zM12 12h5v5h-5" />
-          <IcoBarra color="#A855F7" titulo="Desagrupar" onClick={desagrupar} disabled={!sel.length} d="M4 4h8v8H4zM12 12h8v8h-8" />
-          <IcoBarra color="#14B8A6" titulo="Espejo ↔" onClick={() => hacerEspejo("h")} disabled={!sel.length} d="M12 3v18M9 7l-5 5 5 5zM15 7l5 5-5 5z" />
-          <IcoBarra color="#14B8A6" titulo="Espejo ↕" onClick={() => hacerEspejo("v")} disabled={!sel.length} d="M3 12h18M7 9l5-5 5 5zM7 15l5 5 5-5z" />
-          <IcoBarra color="#14B8A6" titulo="Girar 90°" onClick={() => hacerGirar(90)} disabled={!sel.length} d="M20 12a8 8 0 11-3-6.2M20 4v5h-5" />
-          <span className="mx-1 h-5 w-px shrink-0 bg-white/10" />
-          <IcoBarra color="#F59E0B" titulo="Alinear a la izquierda" onClick={() => hacerAlinear("izq")} disabled={!sel.length} d="M4 3v18M7 7h10v4H7zM7 13h6v4H7z" />
-          <IcoBarra color="#F59E0B" titulo="Centrar a lo ancho" onClick={() => hacerAlinear("centroH")} disabled={!sel.length} d="M12 3v18M6 7h12v4H6zM8 13h8v4H8z" />
-          <IcoBarra color="#F59E0B" titulo="Alinear a la derecha" onClick={() => hacerAlinear("der")} disabled={!sel.length} d="M20 3v18M7 7h10v4H7zM11 13h6v4h-6z" />
-          <IcoBarra color="#F59E0B" titulo="Alinear arriba" onClick={() => hacerAlinear("arriba")} disabled={!sel.length} d="M3 4h18M7 7h4v10H7zM13 7h4v6h-4z" />
-          <IcoBarra color="#F59E0B" titulo="Centrar a lo alto" onClick={() => hacerAlinear("centroV")} disabled={!sel.length} d="M3 12h18M7 6h4v12H7zM13 8h4v8h-4z" />
-          <IcoBarra color="#F59E0B" titulo="Alinear abajo" onClick={() => hacerAlinear("abajo")} disabled={!sel.length} d="M3 20h18M7 7h4v10H7zM13 11h4v6h-4z" />
-          <IcoBarra color="#F59E0B" titulo="Centrar en la hoja" onClick={centrarEnHoja} disabled={!sel.length} d="M3 3h18v18H3zM12 7v10M7 12h10" />
-          <span className="mx-1 h-5 w-px shrink-0 bg-white/10" />
-          <IcoBarra color="#22C55E" titulo="Soldar" onClick={hacerSoldar} disabled={sel.length < 2} d="M8 12a5 5 0 1010 0 5 5 0 10-10 0zM3 12a5 5 0 1010 0" />
-          <IcoBarra color="#F97316" titulo="Restar" onClick={hacerRestar} disabled={sel.length < 2} d="M4 6h12v12H4zM14 10h6v10h-6" />
-          <IcoBarra color="#06B6D4" titulo="Intersectar" onClick={hacerIntersectar} disabled={sel.length < 2} d="M9 12a5 5 0 1010 0 5 5 0 10-10 0zM5 12a5 5 0 1010 0 5 5 0 10-10 0z" />
-          <IcoBarra color="#EC4899" titulo="Cerrar vectores" onClick={hacerCerrar} disabled={false} d="M5 18V8l7-4 7 4v7M19 15l-7 3" />
-          <IcoBarra color="#8B5CF6" titulo="Suavizar (curvas por los mismos puntos)" onClick={hacerSuavizar} disabled={false} d="M3 17C6 5 12 19 21 10" />
-          {hayRelieve && (
-            <>
-              <span className="mx-1 h-5 w-px bg-white/10" />
-              {([["2d", "2D"], ["ambos", "2D + 3D"], ["3d", "3D"]] as const).map(([m, n]) => (
-                <button key={m} type="button" aria-pressed={verModo === m} onClick={() => setVerModo(m)} className={`h-7 shrink-0 whitespace-nowrap rounded-[6px] px-2 text-[12px] font-bold ${verModo === m ? "bg-[#F07A1A] text-white" : "text-[#C9D2E0] hover:bg-white/10"}`}>
-                  {n}
-                </button>
-              ))}
-            </>
-          )}
-          {/* mandar el diseño: pegado a la derecha y siempre a la vista aunque la barra se desplace */}
-          <div className="sticky right-0 z-10 ml-auto flex shrink-0 items-center gap-1 bg-[#0F141C] pl-2">
-            <button type="button" onClick={mandarAlCam} title={t("Mandar al CAM")} style={{ backgroundColor: "#C2560A", color: "#fff" }} className="h-8 whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110">
+  useEffect(() => {
+    if (cinta === "relieve" && !hayRelieve) setCinta("estandar")
+  }, [cinta, hayRelieve])
+  const botonesEnvio = (
+    <>
+      <button type="button" onClick={mandarAlCam} title={t("Mandar al CAM")} style={{ backgroundColor: "#C2560A", color: "#fff" }} className="h-8 whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110">
               <T>Al CAM</T> →
             </button>
             <a
@@ -2082,8 +2061,122 @@ export function DisenadorVectorial() {
             <button type="button" onClick={mandarAMaquilar} title={t("Mandar a maquilar")} style={{ backgroundColor: "#16794F", color: "#fff" }} className="h-8 whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110">
               <T>Maquilar</T>
             </button>
+    </>
+  )
+  return (
+    <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0D1015] text-white lg:h-[calc(100dvh-3.5rem)] lg:flex-row">
+      {/* Herramientas: cuadrícula por grupos, sin barra de desplazamiento */}
+      <nav aria-label={t("Herramientas de dibujo")} className="flex shrink-0 gap-2 overflow-x-auto border-b border-[#1F2937] bg-[#111722] p-1.5 lg:w-[132px] lg:flex-col lg:gap-2.5 lg:overflow-x-hidden lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-2">
+        {GRUPOS_BARRA.map((g) => (
+          <div key={g.nombre} className="flex shrink-0 flex-col gap-1">
+            <span className="hidden items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] lg:flex" style={{ color: g.color }}>
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: g.color }} />
+              {t(g.nombre)}
+            </span>
+            <div className="flex gap-1 lg:grid lg:grid-cols-3">
+              {g.ids.map((id) => {
+                const h = HERRAMIENTAS.find((x) => x.id === id)!
+                const activa = herr === h.id
+                return (
+                  <button
+                    key={h.id}
+                    type="button"
+                    title={`${t(h.nombre)} (${h.tecla})${AYUDA[h.id] ? ` — ${t(AYUDA[h.id]!)}` : ""}`}
+                    aria-label={t(h.nombre)}
+                    aria-pressed={activa}
+                    onClick={() => {
+                      setHerr(h.id)
+                      setPuntos([])
+                      setMedida(null)
+                    }}
+                    className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] border lg:h-9 lg:w-full ${activa ? "border-[#F07A1A] bg-[#F07A1A] shadow-[0_0_12px_rgba(240,122,26,0.45)]" : "border-white/5 bg-[#1A2230] hover:border-white/20 hover:bg-[#232E40]"}`}
+                    style={{ color: activa ? "#fff" : g.color }}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d={h.icono} />
+                    </svg>
+                    <span aria-hidden="true" className="absolute bottom-[1px] right-[3px] text-[8px] font-bold leading-none opacity-60">{h.tecla}</span>
+                  </button>
+                )
+              })}
+            </div>
           </div>
+        ))}
+      </nav>
+
+      {/* Lienzo */}
+      <section className="flex min-h-[60vh] min-w-0 flex-1 flex-col">
+        {/* pestañas de la cinta */}
+        <div role="tablist" aria-label={t("Cinta de herramientas")} className="flex items-end gap-0.5 overflow-x-auto border-b border-[#1F2937] bg-[#0B0F15] px-2 pt-1">
+          {([["estandar", "Estándar"], ["transformar", "Transformar"], ["alinear", "Alinear"], ["combinar", "Combinar"], ...(hayRelieve ? [["relieve", "Relieve"]] : [])] as const).map(([id, nombre]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={cinta === id}
+              onClick={() => setCinta(id as typeof cinta)}
+              className={`shrink-0 whitespace-nowrap rounded-t-[7px] border border-b-0 px-3 py-1 text-[12px] font-semibold ${cinta === id ? "border-[#2B3648] bg-[#0F141C] text-white" : "border-transparent text-[#8A97AB] hover:text-white"}`}
+              style={cinta === id ? { color: "#fff", boxShadow: "inset 0 2px 0 #F07A1A" } : undefined}
+            >
+              {t(nombre)}
+            </button>
+          ))}
         </div>
+        <div className="flex items-center gap-1 overflow-x-auto border-b border-[#1F2937] bg-[#0F141C] px-2 py-1.5 text-[12.5px]">
+          <BotonBarra onClick={deshacer} disabled={!pasado.current.length} titulo="Deshacer (Ctrl+Z)" color="#3B82F6">↶</BotonBarra>
+          <BotonBarra onClick={rehacer} disabled={!futuro.current.length} titulo="Rehacer (Ctrl+Y)" color="#3B82F6">↷</BotonBarra>
+          <span className="mx-1 h-5 w-px bg-white/10" />
+          <BotonBarra onClick={() => setVista((v) => zoomCentro(v, 1.25, tam.current))} titulo="Acercar" color="#22C55E">＋</BotonBarra>
+          <BotonBarra onClick={() => setVista((v) => zoomCentro(v, 0.8, tam.current))} titulo="Alejar" color="#F59E0B">－</BotonBarra>
+          <span className="mx-1 h-5 w-px shrink-0 bg-white/10" />
+          {cinta === "estandar" && (
+            <>
+            <IcoBarra color="#3B82F6" titulo="Duplicar (Ctrl+D)" onClick={() => duplicar()} disabled={!sel.length} d="M8 8h12v12H8zM4 16V4h12" />
+            <IcoBarra color="#EF4444" titulo="Borrar (Supr)" onClick={borrarSel} disabled={!sel.length} d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+            <IcoBarra color="#A855F7" titulo="Agrupar (Ctrl+G)" onClick={agrupar} disabled={sel.length < 2} d="M3 3h18v18H3zM7 7h5v5H7zM12 12h5v5h-5" />
+            <IcoBarra color="#A855F7" titulo="Desagrupar" onClick={desagrupar} disabled={!sel.length} d="M4 4h8v8H4zM12 12h8v8h-8" />
+            </>
+          )}
+          {cinta === "transformar" && (
+            <>
+            <IcoBarra color="#14B8A6" titulo="Espejo ↔" onClick={() => hacerEspejo("h")} disabled={!sel.length} d="M12 3v18M9 7l-5 5 5 5zM15 7l5 5-5 5z" />
+            <IcoBarra color="#14B8A6" titulo="Espejo ↕" onClick={() => hacerEspejo("v")} disabled={!sel.length} d="M3 12h18M7 9l5-5 5 5zM7 15l5 5 5-5z" />
+            <IcoBarra color="#14B8A6" titulo="Girar 90°" onClick={() => hacerGirar(90)} disabled={!sel.length} d="M20 12a8 8 0 11-3-6.2M20 4v5h-5" />
+            </>
+          )}
+          {cinta === "alinear" && (
+            <>
+            <IcoBarra color="#F59E0B" titulo="Alinear a la izquierda" onClick={() => hacerAlinear("izq")} disabled={!sel.length} d="M4 3v18M7 7h10v4H7zM7 13h6v4H7z" />
+            <IcoBarra color="#F59E0B" titulo="Centrar a lo ancho" onClick={() => hacerAlinear("centroH")} disabled={!sel.length} d="M12 3v18M6 7h12v4H6zM8 13h8v4H8z" />
+            <IcoBarra color="#F59E0B" titulo="Alinear a la derecha" onClick={() => hacerAlinear("der")} disabled={!sel.length} d="M20 3v18M7 7h10v4H7zM11 13h6v4h-6z" />
+            <IcoBarra color="#F59E0B" titulo="Alinear arriba" onClick={() => hacerAlinear("arriba")} disabled={!sel.length} d="M3 4h18M7 7h4v10H7zM13 7h4v6h-4z" />
+            <IcoBarra color="#F59E0B" titulo="Centrar a lo alto" onClick={() => hacerAlinear("centroV")} disabled={!sel.length} d="M3 12h18M7 6h4v12H7zM13 8h4v8h-4z" />
+            <IcoBarra color="#F59E0B" titulo="Alinear abajo" onClick={() => hacerAlinear("abajo")} disabled={!sel.length} d="M3 20h18M7 7h4v10H7zM13 11h4v6h-4z" />
+            <IcoBarra color="#F59E0B" titulo="Centrar en la hoja" onClick={centrarEnHoja} disabled={!sel.length} d="M3 3h18v18H3zM12 7v10M7 12h10" />
+            </>
+          )}
+          {cinta === "combinar" && (
+            <>
+            <IcoBarra color="#22C55E" titulo="Soldar" onClick={hacerSoldar} disabled={sel.length < 2} d="M8 12a5 5 0 1010 0 5 5 0 10-10 0zM3 12a5 5 0 1010 0" />
+            <IcoBarra color="#F97316" titulo="Restar" onClick={hacerRestar} disabled={sel.length < 2} d="M4 6h12v12H4zM14 10h6v10h-6" />
+            <IcoBarra color="#06B6D4" titulo="Intersectar" onClick={hacerIntersectar} disabled={sel.length < 2} d="M9 12a5 5 0 1010 0 5 5 0 10-10 0zM5 12a5 5 0 1010 0 5 5 0 10-10 0z" />
+            <IcoBarra color="#EC4899" titulo="Cerrar vectores" onClick={hacerCerrar} disabled={false} d="M5 18V8l7-4 7 4v7M19 15l-7 3" />
+            <IcoBarra color="#8B5CF6" titulo="Suavizar (curvas por los mismos puntos)" onClick={hacerSuavizar} disabled={false} d="M3 17C6 5 12 19 21 10" />
+            </>
+          )}
+          {cinta === "relieve" && hayRelieve && (
+            <>
+              {([["2d", "2D"], ["ambos", "2D + 3D"], ["3d", "3D"]] as const).map(([m, n]) => (
+                <button key={m} type="button" aria-pressed={verModo === m} onClick={() => setVerModo(m)} className={`h-7 shrink-0 whitespace-nowrap rounded-[6px] px-2 text-[12px] font-bold ${verModo === m ? "bg-[#F07A1A] text-white" : "text-[#C9D2E0] hover:bg-white/10"}`}>
+                  {n}
+                </button>
+              ))}
+            </>
+          )}
+          {/* envío del diseño: vive en la franja del proyecto; si esa franja no está, queda aquí a la derecha */}
+          {!destinoEnvio && <div className="sticky right-0 z-10 ml-auto flex shrink-0 items-center gap-1 bg-[#0F141C] pl-2">{botonesEnvio}</div>}
+        </div>
+        {destinoEnvio && createPortal(botonesEnvio, destinoEnvio)}
 
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className={`relative min-h-0 min-w-0 flex-1 ${hayRelieve && verModo === "3d" ? "hidden" : ""}`}>
@@ -2356,7 +2449,7 @@ export function DisenadorVectorial() {
       {/* Panel */}
       <PanelCtx.Provider value={{ pestana, abrir: seccion.abrir, n: seccion.n }}>
       <aside className="flex w-full flex-col gap-1.5 border-t border-[#1F2937] bg-[#111722] p-3 lg:w-[310px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-t-0">
-        <div className="sticky top-0 z-10 -mx-3 -mt-3 flex flex-col gap-1.5 border-b border-[#1F2937] bg-[#111722] px-3 pb-2 pt-3">
+        <div className="sticky top-0 z-10 -mx-3 -mt-3 flex flex-col gap-1.5 border-b border-[#F07A1A]/40 bg-[#111722] px-3 pb-2 pt-3" style={{ backgroundImage: "linear-gradient(rgba(96,165,250,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(96,165,250,0.07) 1px, transparent 1px)", backgroundSize: "14px 14px" }}>
           <div className="relative">
             <input
               ref={campoBusca}
@@ -2404,7 +2497,7 @@ export function DisenadorVectorial() {
               </ul>
             )}
           </div>
-          <div role="tablist" aria-label={t("Secciones del panel")} className="grid grid-cols-5 gap-1">
+          <div role="tablist" aria-label={t("Secciones del panel")} className="grid grid-cols-6 gap-0.5">
             {PESTANAS.map((x) => (
               <button
                 key={x.id}
@@ -2412,18 +2505,78 @@ export function DisenadorVectorial() {
                 role="tab"
                 aria-selected={pestana === x.id}
                 onClick={() => setPestana(x.id)}
-                className={`rounded-[7px] px-1 py-1.5 text-[11.5px] font-semibold ${pestana === x.id ? "bg-[#F07A1A]" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#2B3648]"}`}
-                style={pestana === x.id ? { color: "#fff" } : undefined}
+                className={`flex flex-col items-center gap-0.5 rounded-[8px] border px-0.5 pb-1 pt-1.5 text-[10.5px] font-semibold leading-tight ${pestana === x.id ? "bg-[#1C2431]" : "border-transparent bg-transparent text-[#8A97AB] hover:bg-[#1C2431]"}`}
+                style={pestana === x.id ? { color: "#fff", borderColor: x.color, boxShadow: `inset 0 -2px 0 ${x.color}, 0 0 12px ${x.color}33` } : undefined}
               >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={x.color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d={x.icono} />
+                </svg>
                 {t(x.nombre)}
               </button>
             ))}
           </div>
         </div>
         <PanelRelieve doc={doc} cambiar={cambiar} pasoSel={pasoSel} setPasoSel={setPasoSel} llavesElegidas={llavesElegidas} malla={malla} fina={fina} />
+        <Bloque titulo="Proyecto" abierto>
+          <div className="flex flex-col rounded-[6px] border border-white/[0.08] bg-[#151B27] py-1 text-[12.5px]">
+            <div className="flex items-center gap-2 px-2 py-1 font-semibold text-white">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4" /></svg>
+              <span className="min-w-0 truncate">{doc.nombre || t("(Sin título)")}</span>
+            </div>
+            <Rama nombre="Vectores" color="#60A5FA" cuenta={doc.formas.length} abierta={!!ramas.vectores} alternar={() => alternaRama("vectores")}
+              ojo={doc.capas.some((c) => c.visible)} alOjo={() => { const ver = !doc.capas.some((c) => c.visible); cambiar((d) => ({ ...d, capas: d.capas.map((c) => ({ ...c, visible: ver })) }), false) }}>
+              {doc.capas.map((c) => {
+                const forms = doc.formas.filter((f) => f.capa === c.id)
+                return (
+                  <Rama key={c.id} nombre={c.nombre} color={c.color} cuenta={forms.length} abierta={!!ramas[`c-${c.id}`]} alternar={() => alternaRama(`c-${c.id}`)} activa={capaActiva === c.id}
+                    alNombre={() => setCapaActiva(c.id)} ojo={c.visible} alOjo={() => actualizarCapa(c.id, { visible: !c.visible })}>
+                    {forms.slice(0, 40).map((f, i) => (
+                      <button key={f.id} type="button" onClick={() => !c.bloqueada && setSel([f.id])} className={`flex items-center gap-2 rounded-[4px] px-2 py-0.5 text-left text-[12px] ${sel.includes(f.id) ? "bg-[#F07A1A]/30 text-white" : "text-[#C9D2E0] hover:bg-white/5"}`}>
+                        <span className="min-w-0 truncate">{f.texto ? t("Texto") : f.cerrada ? t("Forma cerrada") : t("Vector abierto")} {i + 1}</span>
+                      </button>
+                    ))}
+                    {forms.length > 40 && <span className="px-2 text-[11px] text-[#8A97AB]">+{forms.length - 40}</span>}
+                  </Rama>
+                )
+              })}
+            </Rama>
+            <Rama nombre="Imágenes" color="#34D399" cuenta={fondo ? 1 : 0} abierta={!!ramas.imagenes} alternar={() => alternaRama("imagenes")} ojo={!!fondo?.visible} alOjo={fondo ? () => setFondo({ ...fondo, visible: !fondo.visible }) : undefined}>
+              {fondo && <span className="px-2 py-0.5 text-[12px] text-[#C9D2E0]">{t("Imagen para calcar")}</span>}
+            </Rama>
+            <Rama nombre="Relieve" color="#FBBF24" cuenta={doc.relieve?.pasos.length ?? 0} abierta={!!ramas.relieve} alternar={() => alternaRama("relieve")}>
+              {(doc.relieve?.pasos ?? []).map((pa, i) => (
+                <span key={pa.id} className={`px-2 py-0.5 text-[12px] ${pa.usar ? "text-[#C9D2E0]" : "text-white/30 line-through"}`}>{i + 1}. {pa.perfil} · {pa.altura} mm</span>
+              ))}
+            </Rama>
+            <Rama nombre="Cotas y guías" color="#C084FC" cuenta={(doc.cotas?.length ?? 0) + (doc.guias?.length ?? 0)} abierta={!!ramas.cotas} alternar={() => alternaRama("cotas")}>
+              <span className="px-2 py-0.5 text-[12px] text-[#C9D2E0]">{doc.cotas?.length ?? 0} {t("cotas")} · {doc.guias?.length ?? 0} {t("guías")}</span>
+            </Rama>
+            <Rama nombre="Hojas" color="#F59E0B" cuenta={1} abierta={!!ramas.hojas} alternar={() => alternaRama("hojas")}>
+              <span className="px-2 py-0.5 text-[12px] text-[#C9D2E0]">{t("Hoja")} 1 · {enU(doc.hoja.ancho)} × {enU(doc.hoja.alto)} {sufijo}</span>
+            </Rama>
+          </div>
+        </Bloque>
+
+        <Bloque titulo="Información del modelo" abierto>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-[6px] border border-white/[0.08] bg-[#151B27] p-2 text-[12px] text-[#C9D2E0]">
+            <div className="flex flex-col gap-0.5">
+              <b className="text-white"><T>Lienzo</T></b>
+              <span className="font-mono">X: {enU(doc.hoja.ancho)} {sufijo}</span>
+              <span className="font-mono">Y: {enU(doc.hoja.alto)} {sufijo}</span>
+              <span className="font-mono">Z: {enU(doc.hoja.espesor)} {sufijo}</span>
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <b className="text-white"><T>Diseño</T></b>
+              <span className="font-mono">{doc.formas.length} {t("vectores")}</span>
+              <span className="font-mono">{doc.formas.filter((f) => f.cerrada).length} {t("cerrados")}</span>
+              <span className="font-mono">{enU(doc.formas.filter((f) => doc.capas.find((c) => c.id === f.capa)?.maquinar).reduce((a, f) => a + largo(f), 0))} {sufijo} {t("a maquinar")}</span>
+            </div>
+          </div>
+        </Bloque>
+
         <Bloque titulo="Diseño">
           <input value={doc.nombre} onChange={(e) => cambiar((d) => ({ ...d, nombre: e.target.value.slice(0, 80) }), false)} className="campo" aria-label={t("Nombre del diseño")} />
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-3 gap-x-1.5 gap-y-0">
             <Num etiqueta="Ancho hoja" valor={String(enU(doc.hoja.ancho))} sufijo={sufijo} cambiar={(v) => deU(v) > 0 && cambiar((d) => ({ ...d, hoja: { ...d.hoja, ancho: deU(v) } }), false)} />
             <Num etiqueta="Alto hoja" valor={String(enU(doc.hoja.alto))} sufijo={sufijo} cambiar={(v) => deU(v) > 0 && cambiar((d) => ({ ...d, hoja: { ...d.hoja, alto: deU(v) } }), false)} />
             <Num etiqueta="Espesor" valor={String(enU(doc.hoja.espesor))} sufijo={sufijo} cambiar={(v) => deU(v) > 0 && cambiar((d) => ({ ...d, hoja: { ...d.hoja, espesor: deU(v) } }), false)} />
@@ -2489,6 +2642,17 @@ export function DisenadorVectorial() {
               )
             })}
           </div>
+        </Bloque>
+
+        <Bloque titulo="Letra de una línea y plantilla (stencil)">
+          <Nota>Letra de una línea: la fresa o el láser recorre cada letra con un solo trazo (rápido, ideal para grabar). Plantilla: abre puentes en las letras con hueco para que no se caigan al cortar.</Nota>
+          <input value={textoLinea} onChange={(e) => setTextoLinea(e.target.value.slice(0, 120))} className="campo" aria-label={t("Texto de una línea")} />
+          <Num etiqueta="Alto de la letra" valor={altoLinea} sufijo={sufijo} cambiar={setAltoLinea} />
+          <Num etiqueta="Espacio extra entre letras" valor={espLinea} sufijo={sufijo} cambiar={setEspLinea} />
+          <BotonPanel onClick={ponerTextoLinea}>Poner texto de una línea</BotonPanel>
+          <Num etiqueta="Ancho del puente" valor={puenteStencil} sufijo={sufijo} cambiar={setPuenteStencil} />
+          <BotonPanel onClick={hacerStencil}>Hacer plantilla (stencil) con lo elegido</BotonPanel>
+          <Nota>Para una plantilla: pon texto normal con la herramienta Texto, elígelo y presiona el botón. Cada puente es una tira de material: con menos de 1 mm se rompe fácil.</Nota>
         </Bloque>
 
         <Bloque titulo="Gadgets">
@@ -2573,7 +2737,7 @@ export function DisenadorVectorial() {
         )}
         {herr === "estrella" && (
           <Bloque titulo="Estrella" abierto>
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-2 gap-x-1.5 gap-y-0">
               <Num etiqueta="Puntas" valor={puntas} sufijo="" cambiar={setPuntas} />
               <Num etiqueta="Radio interior" valor={interior} sufijo="%" cambiar={setInterior} />
             </div>
@@ -2632,7 +2796,7 @@ export function DisenadorVectorial() {
             <><Nota>Toca una forma o arrastra un recuadro.</Nota><span className="hidden [@media(pointer:fine)]:inline"><Nota>Ctrl+A elige todo.</Nota></span></>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-x-1.5 gap-y-0">
                 <Num etiqueta="X" valor={String(enU(cajaSel.x0))} sufijo={sufijo} cambiar={(v) => Number.isFinite(deU(v)) && reemplazarPos({ x: deU(v) })} />
                 <Num etiqueta="Y" valor={String(enU(cajaSel.y0))} sufijo={sufijo} cambiar={(v) => Number.isFinite(deU(v)) && reemplazarPos({ y: deU(v) })} />
                 <Num etiqueta="Ancho" valor={String(enU(cajaSel.x1 - cajaSel.x0))} sufijo={sufijo} cambiar={(v) => deU(v) > 0 && reemplazarPos({ ancho: deU(v) })} />
@@ -2696,7 +2860,7 @@ export function DisenadorVectorial() {
 
         <Bloque titulo="Copias a lo largo, dividir e inclinar">
           <Nota>Elige las formas y luego toca la curva guía (o la cuchilla). Si cambias de idea, Esc o Cancelar.</Nota>
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-2 gap-x-1.5 gap-y-0">
             <Num etiqueta="Número de copias" valor={copiasCurva} sufijo="" cambiar={setCopiasCurva} />
             <Num etiqueta="Tamaño de la última" valor={escalaCurva} sufijo="%" cambiar={setEscalaCurva} />
           </div>
@@ -2734,7 +2898,7 @@ export function DisenadorVectorial() {
         </Bloque>
 
         <Bloque titulo="Contorno paralelo (offset)">
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-2 gap-x-1.5 gap-y-0">
             <Num etiqueta="Distancia" valor={dOffset} sufijo={sufijo} cambiar={setDOffset} />
             <label className="flex flex-col gap-1 text-[12px] text-[#C9D2E0]">
               <T>Esquinas</T>
@@ -2756,7 +2920,7 @@ export function DisenadorVectorial() {
         </Bloque>
 
         <Bloque titulo="Copias en fila">
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-3 gap-x-1.5 gap-y-0">
             <Num etiqueta="Copias" valor={filaN} sufijo="" cambiar={setFilaN} />
             <Num etiqueta="Cada X" valor={filaDx} sufijo={sufijo} cambiar={setFilaDx} />
             <Num etiqueta="Cada Y" valor={filaDy} sufijo={sufijo} cambiar={setFilaDy} />
@@ -2765,7 +2929,7 @@ export function DisenadorVectorial() {
         </Bloque>
 
         <Bloque titulo="Copias en círculo">
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-2 gap-x-1.5 gap-y-0">
             <Num etiqueta="Piezas en total" valor={cirN} sufijo="" cambiar={setCirN} />
             <Num etiqueta="Ángulo" valor={cirAng} sufijo="°" cambiar={setCirAng} />
             <Num etiqueta="Centro X" valor={cirCx} sufijo={sufijo} cambiar={setCirCx} />
@@ -2806,38 +2970,47 @@ export function DisenadorVectorial() {
 
         <Bloque titulo="Capas">
           <Nota>Cada capa le dice al CAM qué hacer: corte, cajeado, grabado en V o barrenos. Lo de una capa Guía no se maquina.</Nota>
-          <ul className="flex flex-col gap-1">
+          <div className="overflow-hidden rounded-[6px] border border-white/[0.08] text-[12px]">
+            <div className="grid grid-cols-[minmax(0,1fr)_72px_34px_34px_28px] items-center bg-[#1C2431] px-1.5 py-1 text-[10.5px] font-bold uppercase tracking-wider text-[#8A97AB]">
+              <span><T>Capa</T></span><span><T>Modo</T></span><span className="text-center"><T>Salida</T></span><span className="text-center"><T>Mostrar</T></span><span />
+            </div>
             {doc.capas.map((c) => (
-              <li key={c.id} className={`flex items-center gap-1.5 rounded-[8px] px-2 py-1.5 ${capaActiva === c.id ? "bg-white/10" : ""}`}>
-                <button type="button" onClick={() => setCapaActiva(c.id)} className="flex min-w-0 flex-1 items-center gap-2 text-left text-[13px]" aria-pressed={capaActiva === c.id}>
-                  <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: c.color }} />
+              <div key={c.id} className={`grid grid-cols-[minmax(0,1fr)_72px_34px_34px_28px] items-center gap-0 border-t border-white/[0.06] px-1.5 py-1 ${capaActiva === c.id ? "bg-[#38BDF8]/20" : "hover:bg-white/5"}`}>
+                <button type="button" onClick={() => setCapaActiva(c.id)} aria-pressed={capaActiva === c.id} className="flex min-w-0 items-center gap-1.5 text-left">
+                  <span className="h-3.5 w-3.5 shrink-0 rounded-[3px] border border-white/30" style={{ background: c.color }} />
                   <span className="truncate">{c.nombre}</span>
-                  <span className="ml-auto text-[11px] text-[#8A97AB]">{doc.formas.filter((f) => f.capa === c.id).length}</span>
+                  <span className="ml-auto pr-1 text-[10.5px] text-[#8A97AB]">{doc.formas.filter((f) => f.capa === c.id).length}</span>
                 </button>
+                <select
+                  value={operacionDe(c)}
+                  onChange={(e) => {
+                    const op = e.target.value as Operacion
+                    actualizarCapa(c.id, { operacion: op, maquinar: op !== "guia" })
+                  }}
+                  aria-label={t("Qué hace en el CAM")}
+                  className="h-6 min-w-0 rounded-[4px] border border-white/10 bg-[#0D1015] px-0.5 text-[11px] text-white"
+                >
+                  {([["corte", "Corte"], ["cajeado", "Cajeado"], ["grabado", "Grabado"], ["barrenos", "Barrenos"], ["guia", "Guía"]] as const).map(([v, n]) => (
+                    <option key={v} value={v}>{t(n)}</option>
+                  ))}
+                </select>
+                <Interr activo={c.maquinar} titulo="Salida al CAM" color="#22C55E" cambiar={() => actualizarCapa(c.id, { maquinar: !c.maquinar })} />
+                <Interr activo={c.visible} titulo="Mostrar" color="#38BDF8" cambiar={() => actualizarCapa(c.id, { visible: !c.visible })} />
                 <button
                   type="button"
                   title={c.bloqueada ? t("Desbloquear") : t("Bloquear (no se puede elegir ni mover)")}
                   aria-label={c.bloqueada ? t("Desbloquear") : t("Bloquear")}
                   aria-pressed={!!c.bloqueada}
                   onClick={() => actualizarCapa(c.id, { bloqueada: !c.bloqueada })}
-                  className={`flex h-6 w-6 items-center justify-center rounded-[6px] ${c.bloqueada ? "bg-[#F59E0B]/25 text-[#F59E0B]" : "text-white/40 hover:bg-white/10"}`}
+                  className={`mx-auto flex h-6 w-6 items-center justify-center rounded-[5px] ${c.bloqueada ? "bg-[#F59E0B]/25 text-[#F59E0B]" : "text-white/40 hover:bg-white/10"}`}
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     {c.bloqueada ? <path d="M6 11h12v9H6zM8 11V8a4 4 0 018 0v3" /> : <path d="M6 11h12v9H6zM8 11V8a4 4 0 017.5-2" />}
                   </svg>
                 </button>
-                <button
-                  type="button"
-                  title={c.visible ? t("Ocultar") : t("Mostrar")}
-                  aria-label={c.visible ? t("Ocultar") : t("Mostrar")}
-                  onClick={() => actualizarCapa(c.id, { visible: !c.visible })}
-                  className={`flex h-6 w-6 items-center justify-center rounded-[6px] text-[13px] hover:bg-white/10 ${c.visible ? "text-white" : "text-white/30"}`}
-                >
-                  ◉
-                </button>
-              </li>
+              </div>
             ))}
-          </ul>
+          </div>
           <BotonPanel onClick={nuevaCapa}>+ Nueva capa</BotonPanel>
           {capaActual && (
             <div className="flex flex-col gap-1.5 rounded-[8px] border border-[#2B3648] p-2">
@@ -3151,11 +3324,44 @@ function BotonBarra({ onClick, disabled, titulo, children, color }: { onClick: (
   )
 }
 
+/** Interruptor pequeño (como Salida / Mostrar de LightBurn). */
+function Interr({ activo, cambiar, titulo, color }: { activo: boolean; cambiar: () => void; titulo: string; color: string }) {
+  const t = useT()
+  return (
+    <button type="button" role="switch" aria-checked={activo} title={t(titulo)} aria-label={t(titulo)} onClick={cambiar} className="mx-auto flex h-4 w-7 items-center rounded-full p-0.5 transition" style={{ background: activo ? color : "#2B3648" }}>
+      <span className="h-3 w-3 rounded-full bg-white transition" style={{ transform: activo ? "translateX(12px)" : "none" }} />
+    </button>
+  )
+}
+
+/** Rama del árbol del proyecto (como el panel Proyecto de Aspire): flecha, color, nombre, cuenta y ojo. */
+function Rama({ nombre, color, cuenta, abierta, alternar, ojo, alOjo, activa, alNombre, children }: { nombre: string; color: string; cuenta: number; abierta: boolean; alternar: () => void; ojo?: boolean; alOjo?: () => void; activa?: boolean; alNombre?: () => void; children?: React.ReactNode }) {
+  const t = useT()
+  return (
+    <div className="flex flex-col">
+      <div className={`flex items-center gap-1 px-1.5 py-0.5 ${activa ? "bg-[#38BDF8]/20" : ""}`}>
+        <button type="button" aria-expanded={abierta} aria-label={t(nombre)} onClick={alternar} className="flex h-5 w-5 shrink-0 items-center justify-center text-white/60 hover:text-white">
+          <svg width="9" height="9" viewBox="0 0 10 10" style={{ transform: abierta ? "rotate(90deg)" : "none", transition: "transform .15s" }}><path d="M3 1l5 4-5 4z" fill="currentColor" /></svg>
+        </button>
+        <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: color }} />
+        <button type="button" onClick={alNombre ?? alternar} className="min-w-0 flex-1 truncate text-left font-semibold text-white">{t(nombre)}</button>
+        <span className="text-[11px] text-[#8A97AB]">{cuenta}</span>
+        {alOjo && (
+          <button type="button" onClick={alOjo} title={ojo ? t("Ocultar") : t("Mostrar")} aria-label={ojo ? t("Ocultar") : t("Mostrar")} aria-pressed={!!ojo} className={`flex h-5 w-5 items-center justify-center rounded-[4px] hover:bg-white/10 ${ojo ? "text-[#FBBF24]" : "text-white/25"}`}>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
+          </button>
+        )}
+      </div>
+      {abierta && <div className="ml-[18px] flex flex-col border-l border-white/10 pl-1">{children}</div>}
+    </div>
+  )
+}
+
 function Casilla({ activo, cambiar, children }: { activo: boolean; cambiar: (v: boolean) => void; children: React.ReactNode }) {
   return (
-    <label className="flex cursor-pointer items-center gap-1.5 rounded-[6px] px-1.5 py-0.5 text-[12.5px] text-[#C9D2E0] hover:bg-white/5">
-      <input type="checkbox" checked={activo} onChange={(e) => cambiar(e.target.checked)} className="h-3.5 w-3.5 accent-[#F07A1A]" />
-      {children}
+    <label className="col-span-full flex cursor-pointer items-center justify-between gap-2 border-b border-white/[0.08] py-1 pl-2 pr-2 text-[12px] leading-tight text-[#C9D2E0] hover:bg-white/5">
+      <span className="min-w-0">{children}</span>
+      <input type="checkbox" checked={activo} onChange={(e) => cambiar(e.target.checked)} className="h-3.5 w-3.5 shrink-0 accent-[#F07A1A]" />
     </label>
   )
 }
@@ -3177,13 +3383,22 @@ function Bloque({ titulo, children, abierto = false }: { titulo: string; childre
       setTimeout(() => ref.current?.scrollIntoView({ block: "nearest" }), 30)
     }
   }, [ctx.n]) // eslint-disable-line react-hooks/exhaustive-deps
+  const acento = COLOR_PESTANA[tab ?? ctx.pestana] ?? "#F07A1A"
   return (
     <section ref={ref} className={`flex flex-col gap-2 ${tab && tab !== ctx.pestana ? "hidden" : ""}`}>
-      <button type="button" aria-expanded={ver} onClick={() => setVer((v) => !v)} className={`flex min-h-[40px] items-center justify-between rounded-[8px] px-2.5 text-left text-[12px] font-bold uppercase tracking-wider ${ver ? "bg-[#2B3648] text-white" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#263143]"}`}>
+      <button
+        type="button"
+        aria-expanded={ver}
+        onClick={() => setVer((v) => !v)}
+        className={`flex min-h-[34px] items-center gap-2 rounded-[4px] border-l-[3px] px-2 text-left text-[13px] font-bold ${ver ? "bg-[#2B3648] text-white" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#263143]"}`}
+        style={{ borderLeftColor: acento, backgroundImage: ver ? `linear-gradient(90deg, ${acento}22, transparent 70%)` : undefined }}
+      >
+        <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style={{ color: acento, transform: ver ? "rotate(90deg)" : "none", transition: "transform .15s" }}>
+          <path d="M3 1l5 4-5 4z" fill="currentColor" />
+        </svg>
         <T>{titulo}</T>
-        <span aria-hidden="true" className="text-[14px]">{ver ? "−" : "+"}</span>
       </button>
-      {ver && <div className="flex flex-col gap-2 px-0.5 pb-2">{children}</div>}
+      {ver && <div className="flex flex-col gap-1.5 px-0.5 pb-2">{children}</div>}
     </section>
   )
 }
@@ -3224,9 +3439,9 @@ function Num({ etiqueta, valor, cambiar, sufijo }: { etiqueta: string; valor: st
     if (!editando) setLocal(valor)
   }, [valor, editando])
   return (
-    <label className="flex min-w-0 flex-col gap-1 text-[12px] text-[#C9D2E0]">
-      <T>{etiqueta}</T>
-      <span className="flex items-center rounded-[8px] bg-[#1C2431] focus-within:ring-1 focus-within:ring-[#C2560A]">
+    <label className="col-span-full grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] items-stretch border-b border-white/[0.08] text-[12px] text-[#C9D2E0]">
+      <span className="flex items-center py-1 pl-2 pr-1 leading-tight"><T>{etiqueta}</T></span>
+      <span className="flex items-center border-l border-white/[0.08] bg-[#151B27] focus-within:bg-[#1C2635] focus-within:ring-1 focus-within:ring-inset focus-within:ring-[#F07A1A]">
         <input
           type="text"
           inputMode="decimal"
@@ -3240,7 +3455,7 @@ function Num({ etiqueta, valor, cambiar, sufijo }: { etiqueta: string; valor: st
           onKeyDown={(e) => {
             if (e.key === "Enter") (e.target as HTMLInputElement).blur()
           }}
-          className="w-full min-w-0 bg-transparent px-2 py-1.5 text-[13.5px] text-white outline-none"
+          className="w-full min-w-0 bg-transparent px-2 py-1 font-mono text-[13px] text-white outline-none"
         />
         {sufijo && <span className="pr-2 text-[11.5px] text-[#8A97AB]">{sufijo}</span>}
       </span>
