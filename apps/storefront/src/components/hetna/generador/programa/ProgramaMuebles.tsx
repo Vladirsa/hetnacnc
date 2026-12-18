@@ -24,6 +24,12 @@ import {
   HUECO,
   HUECO_ESCRITORIO,
   esHueco,
+  sinCaja,
+  esRelleno,
+  RELLENO,
+  RELLENO_ALTO,
+  ANCHO_MIN_RELLENO,
+  variacionPared,
   PLANTILLAS,
   idNuevo,
   itemDeNombre,
@@ -35,6 +41,8 @@ import {
   ESCENA_INICIO,
   type Abertura,
   type Cuarto,
+  type MedidaReal,
+  type ParedReal,
   type ItemEscena,
   type Pared,
   type Plantilla,
@@ -62,7 +70,7 @@ const TABS = [
 ] as const
 // pestaña de la biblioteca que va con un diseño: la del primer mueble que no es hueco
 function tabDeItems(items: ItemEscena[]) {
-  const grupo = items.map((it) => modeloDe(it.modelo)).find((m) => m && !esHueco(m.id))?.grupo
+  const grupo = items.map((it) => modeloDe(it.modelo)).find((m) => m && !sinCaja(m.id))?.grupo
   return grupo ? TABS.find((x) => (x.grupos as readonly string[]).includes(grupo))?.id : undefined
 }
 const NOMBRE_GRUPO: Record<string, string> = { Bajos: "Bajos (piso)", Altos: "Altos (pared)", Columnas: "Columnas", Casa: "Muebles de la casa", Closet: "Closet y vestidor", Baño: "Baño", Oficina: "Oficina" }
@@ -233,6 +241,18 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
   )
   const cambiar = useCallback((f: (xs: ItemEscena[]) => ItemEscena[], nuevaSel?: string | null) => cambiarDoc((d) => ({ items: f(d.items) }), nuevaSel), [cambiarDoc])
   const cambiarCuarto = (c: Partial<Cuarto>) => cambiarDoc((d) => ({ cuarto: { ...d.cuarto, ...c } }))
+  // medida real de una pared (0 = sin dato: se quita)
+  const cambiarReal = (p: ParedReal, k: keyof MedidaReal, v: number) =>
+    cambiarDoc((d) => {
+      const actual: MedidaReal = { ...(d.cuarto.reales?.[p] || {}) }
+      if (v) actual[k] = v
+      else delete actual[k]
+      const reales = { ...(d.cuarto.reales || {}) }
+      if (Object.keys(actual).length) reales[p] = actual
+      else delete reales[p]
+      return { cuarto: { ...d.cuarto, reales: Object.keys(reales).length ? reales : undefined } }
+    })
+  const [verReales, setVerReales] = useState(false)
   const deshacer = useCallback(() => {
     if (!pasado.length) return
     setFuturo((f) => [doc, ...f])
@@ -279,7 +299,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     if (filaDe(it) === "pared" && paredAgregar !== "izq") {
       const fin = Math.max(0, ...items.filter((b) => paredDe(b) === paredAgregar && filaDe(b) === "pared").map((b) => escena.lugar[b.id]?.s1 ?? 0))
       const debajo = items.find((b) => paredDe(b) === paredAgregar && filaDe(b) === "piso" && escena.lugar[b.id] && Math.abs(escena.lugar[b.id].s0 - fin) < 1)
-      if (debajo && !esHueco(debajo.modelo) && debajo.ancho <= 1200) it.ancho = debajo.ancho
+      if (debajo && (esRelleno(it.modelo) ? esRelleno(debajo.modelo) : !sinCaja(debajo.modelo)) && debajo.ancho <= 1200) it.ancho = debajo.ancho
     }
     cambiar((xs) => [...xs, it], it.id)
     setAjustar((n) => n + 1)
@@ -503,7 +523,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     setInicialPaso2({ nombre, tableros: escena.tableros, grosor: ESCENA_INICIO.grosor, union: "confirmat", material, tirador, disenoFrente, varios: true })
     setClavePaso2(claveDiseno)
   }, [paso, claveDiseno, clavePaso2, nombre, escena, material, tirador, disenoFrente])
-  const nMuebles = items.filter((x) => !esHueco(x.modelo)).length
+  const nMuebles = items.filter((x) => !sinCaja(x.modelo)).length
 
   // ---- barra de arriba ----
   const barra = (
@@ -667,6 +687,12 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
                 <button type="button" onClick={() => agregar(HUECO)} className="rounded-[10px] border border-dashed border-[#2A3546] p-2 text-[11px] font-semibold text-[#C9D2E0] hover:border-[#FF6A1A]" title="Hueco para el refri, la estufa o la lavadora">
                   Espacio libre (piso)
                 </button>
+                <button type="button" onClick={() => agregar(RELLENO)} className="rounded-[10px] border border-dashed border-[#2A3546] p-2 text-[11px] font-semibold text-[#C9D2E0] hover:border-[#FF6A1A]" title="Tira de ajuste entre el último mueble de piso y la pared">
+                  Relleno de ajuste (piso)
+                </button>
+                <button type="button" onClick={() => agregar(RELLENO_ALTO)} className="rounded-[10px] border border-dashed border-[#2A3546] p-2 text-[11px] font-semibold text-[#C9D2E0] hover:border-[#FF6A1A]" title="Tira de ajuste entre el último alto y la pared">
+                  Relleno de ajuste (alto)
+                </button>
                 <button type="button" onClick={() => agregar(HUECO_ESCRITORIO)} className="rounded-[10px] border border-dashed border-[#2A3546] p-2 text-[11px] font-semibold text-[#C9D2E0] hover:border-[#FF6A1A]" title="Escritorio: hueco para la silla con la cubierta encima, entre dos cajoneras">
                   Hueco para la silla (escritorio)
                 </button>
@@ -799,13 +825,13 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
                 </div>
               )}
               <div className="grid grid-cols-1 gap-2">
-                <Medida etiqueta="Ancho" valor={sel.ancho} min={150} max={1200} cambiar={(n) => editar({ ancho: n })} />
+                <Medida etiqueta="Ancho" valor={sel.ancho} min={esRelleno(sel.modelo) ? ANCHO_MIN_RELLENO : 150} max={1200} cambiar={(n) => editar({ ancho: n })} />
                 <Medida etiqueta="Alto" valor={sel.alto} min={200} max={2600} cambiar={(n) => editar({ alto: n })} />
                 <Medida etiqueta="Fondo" valor={sel.fondo} min={150} max={900} cambiar={(n) => editar({ fondo: n })} />
                 <Medida etiqueta={paredDe(sel) === "izq" ? "Espacio a su derecha" : "Espacio a su izquierda"} valor={sel.separacion || 0} min={0} max={3000} cambiar={(n) => editar({ separacion: n || undefined })} />
                 <p className="text-[11px] leading-snug text-[#8A97AB]">En la Planta o el Frente arrastra el mueble a lo largo de su pared: se pega solo a sus vecinos y a la esquina.</p>
               </div>
-              {!esHueco(sel.modelo) && (
+              {!sinCaja(sel.modelo) && (
                 <>
                   <div>
                     <span className={SUBTITULO}>Frente</span>
@@ -870,6 +896,67 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
             {paredes.includes("der") && <Medida etiqueta="Pared derecha" valor={cuarto.der} min={600} max={12000} cambiar={(n) => cambiarCuarto({ der: n })} />}
             <Medida etiqueta="Alto del techo" valor={cuarto.alto} min={2100} max={4000} cambiar={(n) => cambiarCuarto({ alto: n })} />
             {cuarto.isla && <Medida etiqueta="Pasillo hasta la isla" valor={cuarto.pasilloIsla} min={700} max={3000} cambiar={(n) => cambiarCuarto({ pasilloIsla: n })} />}
+            <div>
+              <span className={SUBTITULO}>Zoclo de la pared (rodapié)</span>
+              <label className="mb-1.5 flex items-center gap-2 text-[13px] text-[#C9D2E0]">
+                <input type="checkbox" checked={!!cuarto.zoclo} onChange={(e) => cambiarCuarto({ zoclo: e.target.checked ? { alto: 80, grueso: 12, solucion: "separar" } : undefined })} className="h-4 w-4 accent-[#FF6A1A]" />
+                Las paredes tienen zoclo en el piso
+              </label>
+              {cuarto.zoclo && (
+                <div className="space-y-1.5 rounded-[10px] border border-[#1F2937] bg-[#121923] p-2">
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <Num etiqueta="Alto" valor={cuarto.zoclo.alto} min={10} max={300} cambiar={(n) => cambiarCuarto({ zoclo: { ...cuarto.zoclo!, alto: n } })} />
+                    <Num etiqueta="Grueso" valor={cuarto.zoclo.grueso} min={1} max={60} cambiar={(n) => cambiarCuarto({ zoclo: { ...cuarto.zoclo!, grueso: n } })} />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Chip activo={cuarto.zoclo.solucion === "separar"} onClick={() => cambiarCuarto({ zoclo: { ...cuarto.zoclo!, solucion: "separar" } })}>Separar de la pared</Chip>
+                    <Chip activo={cuarto.zoclo.solucion === "muesca"} onClick={() => cambiarCuarto({ zoclo: { ...cuarto.zoclo!, solucion: "muesca" } })}>Muesca en costados</Chip>
+                  </div>
+                  <p className="text-[11px] leading-snug text-[#8A97AB]">
+                    {cuarto.zoclo.solucion === "separar"
+                      ? "Los muebles de piso quedan separados de la pared lo que mide el zoclo de grueso; la cubierta llega hasta la pared y tapa el hueco."
+                      : "Los costados de los muebles de piso llevan una muesca atrás, abajo (3 mm más grande que el zoclo), y quedan pegados a la pared."}
+                  </p>
+                </div>
+              )}
+            </div>
+            <div>
+              <button type="button" onClick={() => setVerReales((v) => !v)} aria-expanded={verReales} className="flex w-full items-center justify-between text-left">
+                <span className={SUBTITULO}>Medidas reales (paredes chuecas)</span>
+                <span className="text-[12px] text-[#8A97AB]">{verReales ? "▲" : "▼"}</span>
+              </button>
+              {verReales && (
+                <div className="space-y-2">
+                  <p className="text-[11px] leading-snug text-[#8A97AB]">
+                    Mide cada pared en tres alturas y anota cuánto se sale de plomo. Se diseña con la medida más chica y te dice qué rellenos poner. Deja en 0 lo que no midas.
+                  </p>
+                  {(["A", "izq", "der"] as ParedReal[]).filter((p) => paredes.includes(p)).map((p) => {
+                    const r = cuarto.reales?.[p] || {}
+                    const v = variacionPared(r)
+                    return (
+                      <div key={p} className="rounded-[10px] border border-[#1F2937] bg-[#121923] p-2">
+                        <div className="mb-1.5 flex items-baseline justify-between">
+                          <span className="text-[12px] font-bold text-white">{NOMBRE_PARED[p]}</span>
+                          {v > 0 && <span className={`text-[11px] ${v >= 5 ? "text-[#F5A524]" : "text-[#8A97AB]"}`}>varía {v} mm</span>}
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          <Num etiqueta="Abajo" valor={r.abajo || 0} min={0} max={12000} cambiar={(n) => cambiarReal(p, "abajo", n)} />
+                          <Num etiqueta="A 90 cm" valor={r.medio || 0} min={0} max={12000} cambiar={(n) => cambiarReal(p, "medio", n)} />
+                          <Num etiqueta="A 2 m" valor={r.arriba || 0} min={0} max={12000} cambiar={(n) => cambiarReal(p, "arriba", n)} />
+                          <Num etiqueta="Desplome" valor={r.desplome || 0} min={-100} max={100} cambiar={(n) => cambiarReal(p, "desplome", n)} />
+                          <Num etiqueta="Desnivel piso" valor={r.desnivel || 0} min={-100} max={100} cambiar={(n) => cambiarReal(p, "desnivel", n)} />
+                          <Num etiqueta="Techo" valor={r.techo || 0} min={0} max={4000} cambiar={(n) => cambiarReal(p, "techo", n)} />
+                        </div>
+                      </div>
+                    )
+                  })}
+                  <p className="text-[11px] leading-snug text-[#8A97AB]">
+                    {paredes.length > 1 ? "Ancho: la del fondo de muro a muro; las de los lados, de la esquina al final. " : "Ancho: de muro a muro. "}
+                    Desplome: cuántos mm se viene la pared hacia ti de abajo a arriba (negativo si se va hacia atrás). Desnivel: diferencia del piso de un extremo al otro. Techo: su punto más bajo en esa pared.
+                  </p>
+                </div>
+              )}
+            </div>
             <div>
               <span className={SUBTITULO}>Ventanas y puertas</span>
               <div className="space-y-2">

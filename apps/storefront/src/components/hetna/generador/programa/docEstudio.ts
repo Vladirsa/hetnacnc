@@ -1,7 +1,7 @@
 // Lo que se diseña en el Estudio de Muebles (el "documento"): su forma, el
 // inicial, cómo se revisa lo guardado y los proyectos con nombre del navegador.
 import { DISENOS_FRENTE, MATERIALES, TIRADORES, type DisenoFrente, type Tirador } from "@/lib/generador/componentes"
-import { CUARTO_INICIO, ESCENA_INICIO, escenaInicio, idNuevo, modeloDe, type Abertura, type Cuarto, type ItemEscena, type Pared } from "@/lib/generador/escenaMuebles"
+import { ANCHO_MIN_RELLENO, CUARTO_INICIO, ESCENA_INICIO, escenaInicio, esRelleno, idNuevo, modeloDe, type Abertura, type Cuarto, type ItemEscena, type MedidaReal, type Pared, type ParedReal } from "@/lib/generador/escenaMuebles"
 import type { Frente } from "@/lib/generador/gabinete"
 
 export const FRENTES: { id: Frente; nombre: string }[] = [
@@ -25,6 +25,22 @@ function idValido(id: unknown, vistos: Set<string>) {
   vistos.add(v)
   return v
 }
+// medidas reales del cuarto: sólo los números que tengan sentido
+function leerReales(g: unknown): Pick<Cuarto, "reales"> | Record<string, never> {
+  if (!g || typeof g !== "object") return {}
+  const out: Partial<Record<ParedReal, MedidaReal>> = {}
+  for (const p of ["A", "izq", "der"] as ParedReal[]) {
+    const m = (g as Record<string, unknown>)[p]
+    if (!m || typeof m !== "object") continue
+    const r = m as Record<string, unknown>
+    const pos = (k: string, min: number, max: number) => (typeof r[k] === "number" && isFinite(r[k] as number) && (r[k] as number) > 0 ? { [k]: num(r[k], min, max, min) } : {})
+    const con = (k: string, lim: number) => (typeof r[k] === "number" && isFinite(r[k] as number) && r[k] !== 0 ? { [k]: num(r[k], -lim, lim, 0) } : {})
+    const mr: MedidaReal = { ...pos("abajo", 300, 12000), ...pos("medio", 300, 12000), ...pos("arriba", 300, 12000), ...con("desplome", 100), ...con("desnivel", 100), ...pos("techo", 2000, 4000) }
+    if (Object.keys(mr).length) out[p] = mr
+  }
+  return Object.keys(out).length ? { reales: out } : {}
+}
+
 // lo guardado en el navegador se revisa antes de usarlo (puede venir de otra versión o dañado)
 export function leerDoc(g: unknown): Doc | null {
   if (!g || typeof g !== "object") return null
@@ -45,7 +61,7 @@ export function leerDoc(g: unknown): Doc | null {
         cajones: typeof it.cajones === "number" ? num(it.cajones, 1, 8, 3) : undefined,
         cajonesInt: typeof it.cajonesInt === "number" ? num(it.cajonesInt, 0, 4, 0) : undefined,
         movibles: typeof it.movibles === "boolean" ? it.movibles : undefined,
-        ancho: num(it.ancho, 150, 1200, md.ancho),
+        ancho: num(it.ancho, esRelleno(it.modelo) ? ANCHO_MIN_RELLENO : 150, 1200, md.ancho),
         alto: num(it.alto, 200, 2600, md.alto),
         fondo: num(it.fondo, 150, 900, md.fondo),
         pared: it.pared && paredes.includes(it.pared) ? it.pared : undefined,
@@ -66,6 +82,10 @@ export function leerDoc(g: unknown): Doc | null {
       .filter((a): a is Abertura => !!a && typeof a === "object" && ["A", "izq", "der"].includes(a.pared) && (a.tipo === "ventana" || a.tipo === "puerta"))
       .slice(0, 12)
       .map((a) => ({ id: idValido(a.id, vistos), pared: a.pared, tipo: a.tipo, desde: num(a.desde, 0, 12000, 0), ancho: num(a.ancho, 200, 6000, 900), alto: num(a.alto, 200, 3000, 1000), sobrePiso: num(a.sobrePiso, 0, 3000, 1000) })),
+    ...leerReales(c.reales),
+    ...(c.zoclo && typeof c.zoclo === "object" && num(c.zoclo.alto, 0, 300, 0) > 0
+      ? { zoclo: { alto: num(c.zoclo.alto, 0, 300, 0), grueso: num(c.zoclo.grueso, 1, 60, 15), solucion: c.zoclo.solucion === "muesca" ? "muesca" : "separar" } }
+      : {}),
   }
   return {
     items,
