@@ -12,8 +12,9 @@
 
 export type HerramientaDiseno = "mueble" | "cocina" | "moldura" | "tallado"
 
-export const CREDITOS_MUEBLE = Number(process.env.DISENO_CREDITOS_MUEBLE) || 4
-export const CREDITOS_PROYECTO = Number(process.env.DISENO_CREDITOS_PROYECTO) || 10
+// Fijos (la tienda los repite en sus textos: apps/storefront/src/lib/hetna/precios-diseno.ts)
+export const CREDITOS_MUEBLE = 4
+export const CREDITOS_PROYECTO = 10
 export const CREDITOS_MOLDURA = 1
 export const CREDITOS_TALLADO = 2
 // créditos de regalo al abrir la cuenta ($25): alcanzan para bajar un mueble suelto
@@ -28,7 +29,9 @@ export function creditosDescarga(herramienta: HerramientaDiseno, _piezas?: numbe
   return herramienta === "cocina" ? CREDITOS_PROYECTO : CREDITOS_MUEBLE
 }
 
-// Planes de pago que incluyen bajar los diseños de muebles y cocinas sin costo
-// (los mismos que bajan sin límite los archivos gratis; lib/descargas-gratis.ts).
+// Planes DE PAGO que incluyen bajar los diseños de muebles y cocinas sin costo.
+// La prueba de 14 días del Cotizador no cuenta (ver planDePagoDelCliente). Las
+// molduras y los tallados se cobran siempre.
 export const PLANES_CON_DESCARGAS = ["taller", "pro", "industrial"]
 export const planIncluyeDescargas = (plan: string | null | undefined) => PLANES_CON_DESCARGAS.includes(String(plan || "").toLowerCase())
+export const herramientaConPlan = (h: HerramientaDiseno) => h === "mueble" || h === "cocina"

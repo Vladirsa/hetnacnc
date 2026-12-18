@@ -591,8 +591,8 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     if (!ok) {
       enviando.current = false
       setArmandoArchivos(false)
-      setAvisoMaquila("No se pudo mandar desde este navegador. Ve a Piezas y descarga, baja los archivos y súbelos en la solicitud.")
-    } else if (!etiquetas) setAvisoMaquila("Se mandó sin la lista de corte y las etiquetas (no se pudo hacer el PDF): bájalas con «Etiquetas» y súbelas en la solicitud.")
+      setAvisoMaquila("No se pudo mandar desde este navegador. Prueba de nuevo o desde Chrome; si sigue, escríbenos y te ayudamos a mandarlo.")
+    } else if (!etiquetas) setAvisoMaquila("Se mandó sin la lista de corte y las etiquetas (no se pudo hacer el PDF): el taller las saca de los DXF, que llevan el número de cada pieza.")
   }
 
   const descargarPdf = async () => {
@@ -716,6 +716,10 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     setClavePaso2(claveDiseno)
   }, [paso, claveDiseno, clavePaso2, nombre, escena, grosor, material, tirador, disenoFrente, herrajeProyecto, herrajesDoc])
   const nMuebles = items.filter((x) => !sinCaja(x.modelo)).length
+  const alPagarPaso2 = useCallback(() => {
+    setPagadoClave(clavePaso2)
+    setAvisoMaquila((a) => (/^Las etiquetas vienen/.test(a) ? "" : a))
+  }, [clavePaso2])
 
   // ---- barra de arriba ----
   const barra = (
@@ -784,7 +788,7 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
         <div className={paso === 2 ? "min-h-0 flex-1 overflow-auto" : "hidden"}>
           <GeneradorTableros
             key={clavePaso2}
-            alPagar={() => setPagadoClave(clavePaso2)}
+            alPagar={alPagarPaso2}
             enfoque="cocina"
             sinBiblioteca
             inicial={inicialPaso2!}

@@ -79,6 +79,24 @@ export async function planDelCliente(container: MedusaContainer, customerId: str
   return app === "prueba" ? "taller" : app === "master" ? "industrial" : app
 }
 
+/** Plan DE PAGO del cliente, para no cobrarle los diseños de muebles (B4): igual que
+ *  planDelCliente pero la prueba del Cotizador queda como "prueba" (no regala descargas
+ *  de $50). Se guarda 60 s por cliente: cada descarga y cada saldo lo preguntarían a la app. */
+const cachePlanPago = new Map<string, { plan: string; hasta: number }>()
+export async function planDePagoDelCliente(container: MedusaContainer, customerId: string): Promise<string> {
+  const c = cachePlanPago.get(customerId)
+  if (c && c.hasta > Date.now()) return c.plan
+  let plan: string
+  if (await esCuentaDeLaCasa(container, customerId)) plan = PLAN_DE_LA_CASA
+  else {
+    const app = await planVinculado(container.resolve(ContainerRegistrationKeys.PG_CONNECTION), customerId)
+    plan = app === "master" ? "industrial" : app
+  }
+  if (cachePlanPago.size > 5000) cachePlanPago.clear()
+  cachePlanPago.set(customerId, { plan, hasta: Date.now() + 60_000 })
+  return plan
+}
+
 async function descargasEnVentana(container: MedusaContainer, customerId: string) {
   const desde = new Date(Date.now() - VENTANA_MS)
   return servicio(container).listDescargas(

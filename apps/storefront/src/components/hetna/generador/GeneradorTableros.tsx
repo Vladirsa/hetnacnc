@@ -697,12 +697,16 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
   const avisos = [...m.errores, ...m.avisos]
 
   // ---- créditos: cuánto cuesta bajar este diseño (según sus piezas) ----
-  const herramientaCobro = varios || enfoque === "cocina" ? "cocina" : "mueble"
+  // proyecto ($50) = varios muebles (Cuarto completo, cocinas del catálogo); un solo mueble, $20
+  const herramientaCobro = varios ? "cocina" : "mueble"
   const costoCreditos = creditosDescarga(herramientaCobro, m.piezas.length)
   const pagadoEste = !!pagados[claveDiseno(clave)]
   const [recargaSaldo, setRecargaSaldo] = useState(0)
   // su plan de taller (Taller, Pro o Industrial) incluye la descarga: no gasta créditos
   const [incluidoPlan, setIncluidoPlan] = useState(false)
+  useEffect(() => {
+    if (incluidoPlan) alPagar?.()
+  }, [incluidoPlan, alPagar])
 
   // ---- el diseño completo, para guardarlo en la cuenta o en el navegador ----
   const datosDiseno = () => ({
@@ -1603,9 +1607,13 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
                     No caben: {acomodo.noCaben.slice(0, 3).join(", ")}{acomodo.noCaben.length > 3 ? "…" : ""}. {conVeta ? "Prueba con su veta libre o " : ""}Elige una hoja más grande.
                   </span>
                 )}
-                <button type="button" onClick={bajarLista} className="self-start rounded-[7px] bg-[#1C2431] px-2.5 py-1.5 text-[12.5px] font-semibold text-[#C9D2E0] hover:bg-[#243045]">
-                  Descargar lista de corte (CSV)
-                </button>
+                {pagadoEste ? (
+                  <button type="button" onClick={bajarLista} className="self-start rounded-[7px] bg-[#1C2431] px-2.5 py-1.5 text-[12.5px] font-semibold text-[#C9D2E0] hover:bg-[#243045]">
+                    Descargar lista de corte (CSV)
+                  </button>
+                ) : (
+                  <span className="text-[12px] text-[#8A97AB]">La lista de corte (CSV) se activa al descargar el diseño.</span>
+                )}
               </div>
             )}
             <span className="text-[12px] text-[#8A97AB]">En «Piezas 2D» ves las hojas; la descarga DXF, SVG o PDF sale ya acomodada.</span>

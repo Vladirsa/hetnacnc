@@ -2,7 +2,8 @@
 // de un diseño (mueble, cocina, moldura o tallado). Mueble suelto $20, proyecto
 // $50 (lib/precios-diseno.ts). El mismo diseño (misma clave) no se vuelve a
 // cobrar nunca: el cliente puede bajar DXF, planos, etiquetas o mandarlo al
-// CAM cuantas veces quiera. Con plan Taller, Pro o Industrial no se cobra.
+// CAM cuantas veces quiera. Con plan de pago Taller, Pro o Industrial no se cobra
+// el mueble ni la cocina (molduras y tallados sí).
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
@@ -10,8 +11,8 @@ import { z } from "@medusajs/framework/zod"
 import { CREDIT_MODULE } from "../../../../modules/credit"
 import CreditModuleService from "../../../../modules/credit/service"
 import { spendCreditsWorkflow } from "../../../../workflows/spend-credits"
-import { planDelCliente } from "../../../../lib/descargas-gratis"
-import { creditosDescarga, planIncluyeDescargas } from "../../../../lib/precios-diseno"
+import { planDePagoDelCliente } from "../../../../lib/descargas-gratis"
+import { creditosDescarga, herramientaConPlan, planIncluyeDescargas } from "../../../../lib/precios-diseno"
 
 const Cuerpo = z.object({
   clave: z.string().min(8).max(80).regex(/^[a-z0-9-]+$/),
@@ -37,9 +38,10 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse<
     return res.json({ ok: true, cobrado: 0, saldo: b?.balance ?? 0 })
   }
 
-  // Talleres con plan de pago: la descarga va incluida. Si no se puede leer el
-  // plan (la app no responde), se cobra como a cualquier cliente.
-  const plan = await planDelCliente(req.scope, customerId).catch(() => "gratis")
+  // Talleres con plan de pago: el mueble o la cocina van incluidos. Si no se
+  // puede leer el plan (la app no responde), se cobra como a cualquier cliente.
+  const herramienta = datos.data.herramienta || "mueble"
+  const plan = herramientaConPlan(herramienta) ? await planDePagoDelCliente(req.scope, customerId).catch(() => "gratis") : "gratis"
   if (planIncluyeDescargas(plan)) {
     const [b] = await creditos.listCreditBalances({ customer_id: customerId })
     return res.json({ ok: true, cobrado: 0, saldo: b?.balance ?? 0, plan })

@@ -4,7 +4,7 @@ import { CREDIT_MODULE } from "../../../../modules/credit"
 import CreditModuleService from "../../../../modules/credit/service"
 import { creditosDe } from "../../../../workflows/create-escaneo/steps/create-escaneo"
 import { esCuentaDeLaCasa } from "../../../../lib/cuentas-casa"
-import { planDelCliente } from "../../../../lib/descargas-gratis"
+import { planDePagoDelCliente } from "../../../../lib/descargas-gratis"
 import { planIncluyeDescargas } from "../../../../lib/precios-diseno"
 
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
@@ -21,7 +21,7 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
   // plan de taller incluye bajar los diseños sin pagar créditos.
   if (req.query.resumen) {
     if (!req.query.plan) return res.json({ saldo: balance?.balance ?? 0, ilimitado })
-    const plan = await planDelCliente(req.scope, customerId).catch(() => "gratis")
+    const plan = ilimitado ? "industrial" : await planDePagoDelCliente(req.scope, customerId).catch(() => "gratis")
     return res.json({ saldo: balance?.balance ?? 0, ilimitado, disenos_incluidos: planIncluyeDescargas(plan) })
   }
 

@@ -50,4 +50,7 @@ export const EN_FASE_B: Record<string, string> = {
   "incluido en tu plan": "included in your plan",
   "Las etiquetas vienen con los archivos del proyecto: bájalos abajo, en «Descargar archivos» ($50 MXN, o incluido con plan Taller, Pro o Industrial). Luego dale otra vez a «Etiquetas».": "Labels come with the project files: download them below, under “Descargar archivos” ($50 MXN, or included with the Taller, Pro or Industrial plan). Then click “Etiquetas” again.",
   "Lista de corte y una etiqueta con número y QR por pieza, para hojas de etiquetas carta (30 por hoja, 2 5/8 × 1 pulgada). Se activa al bajar los archivos del proyecto.": "Cut list and a numbered label with a QR code for each part, for letter label sheets (30 per sheet, 2 5/8 × 1 inch). Unlocked when you download the project files.",
+  "La lista de corte (CSV) se activa al descargar el diseño.": "The cut list (CSV) is unlocked when you download the design.",
+  "No se pudo mandar desde este navegador. Prueba de nuevo o desde Chrome; si sigue, escríbenos y te ayudamos a mandarlo.": "It couldn't be sent from this browser. Try again or use Chrome; if it keeps failing, write to us and we'll help you send it.",
+  "Se mandó sin la lista de corte y las etiquetas (no se pudo hacer el PDF): el taller las saca de los DXF, que llevan el número de cada pieza.": "It was sent without the cut list and labels (the PDF couldn't be made): the shop can get them from the DXF files, which carry each part's number.",
 }

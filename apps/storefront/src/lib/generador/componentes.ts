@@ -457,7 +457,8 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
   const escuadras = extras.some((t) => t.rol === "cubierta") ? 4 + 2 * Math.max(0, Math.floor((m.medidas.ancho - 600) / 600)) : 0
   if (escuadras) compras.push({ nombre: "Escuadra de fijación para cubierta", cantidad: escuadras, nota: "Se atornilla por abajo; las pijas van en la lista (4 por escuadra)." })
   if (extras.some((t) => t.rol === "cajon")) compras.push({ nombre: "Tornillo para madera 4 × 40", cantidad: 1, nota: "Una caja: armado de los cajones y frentes." })
-  const pija = pijaHerrajes(piezas.filter((p) => p.material !== "hdf").map((p) => p.grosor), { bisagras, paresCorredera, escuadras, patas: patas > 0 ? patasPuestas : 0, soportesTubo: tubos.length * 2 })
+  // sólo los tableros donde se atornillan herrajes (no el fondo ni el HDF)
+  const pija = pijaHerrajes(piezas.filter((p) => p.rol !== "fondo" && p.material !== "hdf").map((p) => p.grosor), { bisagras, paresCorredera, escuadras, patas: patas > 0 ? patasPuestas : 0, soportesTubo: tubos.length * 2 })
   if (pija) compras.push(pija)
 
   // canto: orillas del frente de la estructura y todo el contorno de puertas y frentes (en materiales que se cantean)
@@ -633,7 +634,9 @@ export function agregarComponente(ts: TableroC[], tipo: TipoComponente, punto: P
 
 /** Pijas para fijar los herrajes (bisagras, correderas, escuadras, patas, soportes de tubo).
  *  El largo es el comercial que no traspasa el tablero más delgado donde se atornilla
- *  (deja 3 mm): con 15–17 mm, 3.5 × 13 (#6 × 1/2 in); con 18 mm o más, 3.5 × 16 (#6 × 5/8 in).
+ *  (deja unos 2 mm, más el grueso de la placa del herraje): 18 mm o más, 3.5 × 16
+ *  (#6 × 5/8 in); 15–17 mm, 3.5 × 13 (#6 × 1/2 in); 12–14 mm, 3.5 × 10 (#6 × 3/8 in).
+ *  Más delgado que 12 mm avisa que se revise.
  *  Se pide 10 % extra porque se pierden o se barren. null si no hay herrajes que atornillar. */
 export function pijaHerrajes(grosores: number[], n: { bisagras: number; paresCorredera: number; escuadras: number; patas: number; soportesTubo: number }): { nombre: string; cantidad: number; nota: string } | null {
   const partes = [
@@ -648,11 +651,11 @@ export function pijaHerrajes(grosores: number[], n: { bisagras: number; paresCor
   if (!total) return null
   const validos = grosores.filter((g) => g > 0)
   const delgado = validos.length ? Math.min(...validos) : 16
-  const larga = delgado >= 18
-  const medida = larga ? "3.5 × 16 mm (#6 × 5/8 in)" : "3.5 × 13 mm (#6 × 1/2 in)"
+  const [largo, medida] = delgado >= 18 ? [16, "3.5 × 16 mm (#6 × 5/8 in)"] : delgado >= 15 ? [13, "3.5 × 13 mm (#6 × 1/2 in)"] : [10, "3.5 × 10 mm (#6 × 3/8 in)"]
+  const g = Math.round(delgado * 10) / 10
   return {
     nombre: `Pija para madera ${medida}, cabeza plana`,
     cantidad: Math.ceil(total * 1.1),
-    nota: `Para fijar los herrajes: ${usadas.map(([, t]) => t).join(", ")}, más 10 % extra. Mide ${larga ? 16 : 13} mm para no traspasar el tablero de ${Math.round(delgado * 10) / 10} mm.`,
+    nota: `Para fijar los herrajes: ${usadas.map(([, t]) => t).join(", ")}, más 10 % extra. ${delgado < 12 ? `Ojo: hay tableros de ${g} mm; revisa que la pija de ${largo} mm no los traspase.` : `Mide ${largo} mm para no traspasar el tablero de ${g} mm.`}`,
   }
 }
