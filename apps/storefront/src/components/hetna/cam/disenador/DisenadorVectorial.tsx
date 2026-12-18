@@ -34,7 +34,7 @@ import { gris, umbralAutomatico, vectorizar } from "@/lib/generador/trazado"
 import { dibujoDXF, dibujoSVG, leerDXF, leerSVG } from "@/lib/generador/vectores"
 import { useTinta } from "@/lib/hetna/tema-estudio"
 import { desplazamiento, leerMedida } from "@/lib/disenador/medidas"
-import { copiasEnCurva, dividirConVector, espiral, inclinar } from "@/lib/disenador/copias"
+import { ajustarACurva, rectanguloPor3, copiasEnCurva, dividirConVector, espiral, inclinar } from "@/lib/disenador/copias"
 import { acotarCaja, geometriaCota, separacionPor } from "@/lib/disenador/cotas"
 import { type Aviso, type ModoPerro, chaflan, esquinasDePerro, esquinasDificiles, extender, ranura, revisarDiseno } from "@/lib/disenador/fabricacion"
 import {
@@ -96,7 +96,7 @@ import {
   unirAbiertas,
 } from "@/lib/disenador/geometria"
 
-type Herramienta = "seleccionar" | "nodos" | "tijeras" | "recortar" | "filete" | "chaflan" | "extender" | "mano" | "linea" | "curva" | "rect" | "ranura" | "circulo" | "elipse" | "poligono" | "estrella" | "arco" | "texto" | "medir" | "cota" | "guia" | "espiral"
+type Herramienta = "seleccionar" | "nodos" | "tijeras" | "recortar" | "filete" | "chaflan" | "extender" | "mano" | "linea" | "curva" | "rect" | "ranura" | "circulo" | "elipse" | "poligono" | "estrella" | "arco" | "texto" | "medir" | "cota" | "guia" | "espiral" | "rectrot"
 type Vista = { z: number; tx: number; ty: number }
 type NodoSel = { id: string; i: number } | null
 
@@ -130,6 +130,7 @@ const HERRAMIENTAS: { id: Herramienta; nombre: string; tecla: string; icono: str
   { id: "cota", nombre: "Cota (medida que se queda dibujada)", tecla: "D", icono: "M4 7v10M20 7v10M4 12h16M8 9l-4 3 4 3M16 9l4 3-4 3" },
   { id: "guia", nombre: "Guía (línea de ayuda)", tecla: "I", icono: "M12 3v18M3 9h18" },
   { id: "espiral", nombre: "Espiral", tecla: "O", icono: "M12 12h1a2 2 0 10-2-2 4 4 0 104 4 6 6 0 10-8-6" },
+  { id: "rectrot", nombre: "Rectángulo inclinado (3 puntos)", tecla: "B", icono: "M4 14l9-9 7 7-9 9z" },
 ]
 
 const num = (s: string) => parseFloat(String(s).replace(",", "."))
@@ -220,9 +221,13 @@ export function DisenadorVectorial() {
   const [editMedida, setEditMedida] = useState(false)
   const campoMedida = useRef<HTMLInputElement>(null)
   // guías, cotas e imagen para calcar
+  const [rectCentro, setRectCentro] = useState(false)
+  const [ladoCurvaInv, setLadoCurvaInv] = useState(false)
+  const [bloques, setBloques] = useState<{ id: string; nombre: string; formas: Forma[] }[]>([])
+  const [nombreBloque, setNombreBloque] = useState("")
   const [vueltasEsp, setVueltasEsp] = useState("4")
   const [iniEsp, setIniEsp] = useState("10")
-  const [modoPick, setModoPick] = useState<null | "curva" | "dividir">(null)
+  const [modoPick, setModoPick] = useState<null | "curva" | "dividir" | "texto">(null)
   const [copiasCurva, setCopiasCurva] = useState("6")
   const [giroCurva, setGiroCurva] = useState(true)
   const [escalaCurva, setEscalaCurva] = useState("100")
@@ -371,6 +376,41 @@ export function DisenadorVectorial() {
     setCalibPts([])
     setCalibMm("")
     setAviso("")
+  }
+
+  // ---------------- bloques reutilizables (se guardan en este navegador) ----------------
+  const LLAVE_BLOQUES = "hetna_disenador_bloques_v1"
+  useEffect(() => {
+    try {
+      const b = JSON.parse(localStorage.getItem(LLAVE_BLOQUES) || "[]")
+      if (Array.isArray(b)) setBloques(b.filter((x) => x && typeof x.id === "string" && typeof x.nombre === "string" && Array.isArray(x.formas)))
+    } catch {
+      // sin bloques guardados
+    }
+  }, [])
+  const guardarBloques = (lista: typeof bloques) => {
+    setBloques(lista)
+    try {
+      localStorage.setItem(LLAVE_BLOQUES, JSON.stringify(lista))
+    } catch {
+      setAviso("No se pudo guardar el bloque en este navegador.")
+    }
+  }
+  const crearBloque = () => {
+    if (!formasSel.length || !cajaSel) return setAviso("Elige lo que quieres guardar como bloque.")
+    const [cx, cy] = centro(cajaSel)
+    const nombre = nombreBloque.trim() || `Bloque ${bloques.length + 1}`
+    guardarBloques([...bloques, { id: nuevoId(), nombre, formas: formasSel.map((f) => mover(copiaForma(f), -cx, -cy)) }])
+    setNombreBloque("")
+  }
+  const ponerBloque = (b: { formas: Forma[] }) => {
+    const grupos = new Map<string, string>()
+    const nuevas = b.formas.map((f) => {
+      const g = f.grupo ? grupos.get(f.grupo) || grupos.set(f.grupo, nuevoId()).get(f.grupo)! : undefined
+      const h = mover(copiaForma(f, true), doc.hoja.ancho / 2, doc.hoja.alto / 2)
+      return { ...h, capa: capasPorId[f.capa] ? f.capa : capaActiva, ...(g ? { grupo: g } : {}) }
+    })
+    agregar(nuevas)
   }
 
   // ---------------- guardado en el navegador ----------------
@@ -593,6 +633,7 @@ export function DisenadorVectorial() {
   const figuraBorrador = (a: P, b: P): Forma | null => {
     const dx = b[0] - a[0], dy = b[1] - a[1]
     const r = Math.hypot(dx, dy)
+    if (herr === "rect" && rectCentro) return Math.abs(dx) > 1e-6 && Math.abs(dy) > 1e-6 ? rectangulo(a[0] - Math.abs(dx), a[1] - Math.abs(dy), 2 * Math.abs(dx), 2 * Math.abs(dy), Math.max(0, deU(radio) || 0), capaActiva) : null
     if (herr === "rect") return Math.abs(dx) > 1e-6 && Math.abs(dy) > 1e-6 ? rectangulo(a[0], a[1], dx, dy, Math.max(0, deU(radio) || 0), capaActiva) : null
     if (herr === "espiral") return r > 1e-6 ? espiral(a, (r * Math.min(95, Math.max(0, num(iniEsp) || 0))) / 100, r, num(vueltasEsp) || 4, Math.atan2(dy, dx), capaActiva) : null
     if (herr === "ranura") return r > 1e-6 ? ranura(a, b, Math.max(0.1, deU(anchoRanura) || 8 * u), capaActiva) : null
@@ -674,7 +715,11 @@ export function DisenadorVectorial() {
       const f = formaEn(p)
       if (!f) return
       if (sel.includes(f.id)) return setAviso("Toca otra forma, la que sirve de guía o de cuchilla.")
-      if (modoPick === "curva") {
+      if (modoPick === "texto") {
+        const nuevas = ajustarACurva(formasSel, f, !ladoCurvaInv)
+        if (!nuevas.length) return setAviso("Esa forma no sirve de guía.")
+        reemplazarSel(nuevas, formasSel.map((g) => g.id))
+      } else if (modoPick === "curva") {
         const cs = copiasEnCurva(formasSel, f, { n: num(copiasCurva) || 2, girar: giroCurva, escalaFin: Math.max(0.05, (num(escalaCurva) || 100) / 100) })
         if (!cs.length) return setAviso("Esa forma no sirve de guía.")
         agregar(cs)
@@ -840,6 +885,18 @@ export function DisenadorVectorial() {
       arrastre.current = { tipo: "curva", inicio: q, inicioPx: px, original: [] }
       return
     }
+    if (herr === "rectrot") {
+      const q = imantar(p)
+      if (puntos.length < 2) {
+        if (puntos.length === 1 && Math.hypot(q[0] - puntos[0].p[0], q[1] - puntos[0].p[1]) < 1e-6) return
+        setPuntos((l) => [...l, { p: q }])
+      } else {
+        const f = rectanguloPor3(puntos[0].p, puntos[1].p, q, capaActiva)
+        if (f) agregar([f])
+        setPuntos([])
+      }
+      return
+    }
     if (herr === "arco") {
       const q = imantar(p)
       if (puntos.length < 2) setPuntos((l) => [...l, { p: q }])
@@ -867,7 +924,7 @@ export function DisenadorVectorial() {
     setCursor(p)
     const ar = arrastre.current
     if (!ar) {
-      if (["linea", "curva", "arco", "rect", "ranura", "circulo", "elipse", "poligono", "estrella", "texto", "medir", "cota", "guia", "espiral"].includes(herr) || calibrando) imantar(p)
+      if (["linea", "curva", "arco", "rect", "ranura", "circulo", "elipse", "poligono", "estrella", "texto", "medir", "cota", "guia", "espiral", "rectrot"].includes(herr) || calibrando) imantar(p)
       return
     }
     const movido = Math.hypot(e.clientX - ar.inicioPx[0], e.clientY - ar.inicioPx[1]) > 2
@@ -1104,10 +1161,10 @@ export function DisenadorVectorial() {
     const c = centro(cajaSel)
     transformarSel((f) => inclinar(f, g, eje, c))
   }
-  const pedirGuia = (m: "curva" | "dividir") => {
+  const pedirGuia = (m: "curva" | "dividir" | "texto") => {
     if (!formasSel.length) return setAviso("Primero elige las formas.")
     setModoPick(m)
-    setAviso(m === "curva" ? "Toca la curva por donde van las copias." : "Toca el vector que sirve de cuchilla.")
+    setAviso(m === "dividir" ? "Toca el vector que sirve de cuchilla." : m === "curva" ? "Toca la curva por donde van las copias." : "Toca la curva donde va a quedar el texto.")
   }
   const hacerIntersectar = () => {
     const c = requiereCerradas(2)
@@ -1763,10 +1820,12 @@ export function DisenadorVectorial() {
       const extra = herr === "linea" || !arrastre.current ? [{ p: vivo }] : []
       return { id: "borrador", nodos: [...puntos, ...extra], cerrada: false, capa: capaActiva } as Forma
     }
+    if (herr === "rectrot" && puntos.length === 1) return linea([puntos[0].p, vivo])
+    if (herr === "rectrot" && puntos.length === 2) return rectanguloPor3(puntos[0].p, puntos[1].p, vivo, capaActiva) || linea([puntos[0].p, puntos[1].p])
     if (herr === "arco" && puntos.length === 1) return linea([puntos[0].p, vivo])
     if (herr === "arco" && puntos.length === 2) return arco3Puntos(puntos[0].p, puntos[1].p, vivo) || linea([puntos[0].p, puntos[1].p])
     return null
-  }, [arrastreDibujo, puntos, cursor, imantado, orto, herr, radio, lados, puntas, interior, capaActiva]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [arrastreDibujo, puntos, cursor, imantado, orto, herr, rectCentro, radio, lados, puntas, interior, capaActiva]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const cotaVivo: Cota | null =
     herr === "cota" && puntos.length >= 1
@@ -2283,6 +2342,9 @@ export function DisenadorVectorial() {
         {herr === "rect" && (
           <Bloque titulo="Rectángulo" abierto>
             <Num etiqueta="Radio de las esquinas" valor={radio} sufijo={sufijo} cambiar={setRadio} />
+            <Casilla activo={rectCentro} cambiar={setRectCentro}>
+              <T>Dibujar desde el centro</T>
+            </Casilla>
             <Nota>Arrastra en la hoja. Con Shift sale cuadrado.</Nota>
           </Bloque>
         )}
@@ -2443,12 +2505,32 @@ export function DisenadorVectorial() {
           </Casilla>
           <BotonPanel onClick={() => pedirGuia("curva")}>Copiar a lo largo de una curva</BotonPanel>
           <BotonPanel onClick={() => pedirGuia("dividir")}>Dividir con un vector</BotonPanel>
+          <BotonPanel onClick={() => pedirGuia("texto")}>Poner lo elegido sobre una curva</BotonPanel>
+          <Casilla activo={ladoCurvaInv} cambiar={setLadoCurvaInv}>
+            <T>Hacia el otro lado de la curva</T>
+          </Casilla>
           {modoPick && <BotonPanel onClick={() => { setModoPick(null); setAviso("") }}>Cancelar</BotonPanel>}
           <Num etiqueta="Ángulo de inclinación" valor={angInclinar} sufijo="°" cambiar={setAngInclinar} />
           <div className="grid grid-cols-2 gap-1.5">
             <BotonPanel onClick={() => hacerInclinar("x")}>Inclinar horizontal</BotonPanel>
             <BotonPanel onClick={() => hacerInclinar("y")}>Inclinar vertical</BotonPanel>
           </div>
+        </Bloque>
+
+        <Bloque titulo="Bloques reutilizables">
+          <Nota>Guarda lo elegido (una pieza, un herraje, un logotipo) y vuélvelo a poner en cualquier diseño de este navegador.</Nota>
+          <Num etiqueta="Nombre del bloque" valor={nombreBloque} sufijo="" cambiar={setNombreBloque} />
+          <BotonPanel onClick={crearBloque}>Guardar lo elegido como bloque</BotonPanel>
+          {bloques.map((b) => (
+            <div key={b.id} className="flex items-center gap-1.5">
+              <button type="button" onClick={() => ponerBloque(b)} title={t("Poner en el centro de la hoja")} className="min-w-0 flex-1 truncate rounded-[8px] bg-[#2B3648] px-2 py-1.5 text-left text-[12.5px] font-semibold hover:bg-[#364258]">
+                {b.nombre}
+              </button>
+              <button type="button" aria-label={t("Borrar el bloque")} title={t("Borrar el bloque")} onClick={() => guardarBloques(bloques.filter((x) => x.id !== b.id))} className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-[#4A1D1D] text-[#FCA5A5] hover:bg-[#5C2424]">
+                ×
+              </button>
+            </div>
+          ))}
         </Bloque>
 
         <Bloque titulo="Contorno paralelo (offset)">
@@ -2957,6 +3039,7 @@ const AYUDA: Partial<Record<Herramienta, string>> = {
   filete: "Toca una esquina: se redondea con el radio de «Redondear esquinas».",
   ranura: "Arrastra del centro de un extremo al centro del otro. El ancho se pone en el panel de la derecha.",
   cota: "Toca un punto, toca el otro y toca dónde quieres que quede la línea de la cota. Se queda dibujada pero no se maquina.",
+  rectrot: "Toca los dos extremos de un lado y luego toca hasta dónde llega el ancho. Sirve para rectángulos en ángulo.",
   espiral: "Arrastra desde el centro: el largo del arrastre es el radio final. Vueltas y radio inicial en el panel de la derecha.",
   guia: "Toca para poner una línea de ayuda (vertical u horizontal, se elige en el panel). El cursor se pega a ella.",
   chaflan: "Toca una esquina recta: se corta en línea con la distancia del panel de la derecha.",
