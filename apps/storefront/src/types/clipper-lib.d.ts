@@ -21,7 +21,7 @@ declare module "clipper-lib" {
     JoinType: { jtSquare: number; jtRound: number; jtMiter: number }
     EndType: { etClosedPolygon: number; etClosedLine: number; etOpenButt: number; etOpenSquare: number; etOpenRound: number }
     PolyType: { ptSubject: number; ptClip: number }
-    ClipType: { ctUnion: number; ctIntersection: number; ctDifference: number }
+    ClipType: { ctUnion: number; ctIntersection: number; ctDifference: number; ctXor: number }
     PolyFillType: { pftNonZero: number; pftEvenOdd: number }
   }
   export default ClipperLib

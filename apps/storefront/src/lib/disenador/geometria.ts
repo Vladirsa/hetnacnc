@@ -584,6 +584,15 @@ export function restar(base: Forma[], quitar: Forma[]): Forma[] {
   return aFormas(operar(poligonosDe(base), poligonosDe(quitar), ClipperLib.ClipType.ctDifference), capa)
 }
 
+/** Excluir (XOR): queda lo que NO comparten; donde se traslapan se hace un hueco. */
+export function excluir(formas: Forma[]): Forma[] {
+  if (formas.length < 2) return []
+  const capa = formas[0].capa
+  let acc = poligonosDe([formas[0]])
+  for (const f of formas.slice(1)) acc = operar(acc, poligonosDe([f]), ClipperLib.ClipType.ctXor)
+  return aFormas(acc, capa)
+}
+
 /** Lo que tienen en común todas las formas. */
 export function intersectar(formas: Forma[]): Forma[] {
   if (formas.length < 2) return []
