@@ -1,9 +1,9 @@
-import type { PartesProyecto } from "@/lib/cotizador/partes-proyecto"
 // Pasa lo hecho en los generadores y estudios a la solicitud del cliente
 // (/cotizar), donde los talleres ponen el precio. Se guarda un momento en el
 // navegador (sessionStorage o IndexedDB); nada se sube hasta que el cliente envía.
 
 import { avisarUso } from "./uso"
+import type { PartesProyecto } from "@/lib/cotizador/partes-proyecto"
 import { trackHerramienta } from "@/lib/analytics/events"
 
 const VIGENCIA = 10 * 60 * 1000 // 10 minutos
