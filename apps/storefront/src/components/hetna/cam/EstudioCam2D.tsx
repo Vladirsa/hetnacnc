@@ -60,12 +60,17 @@ const MAQUINAS_BASE: MaquinaCam[] = [
   { id: "base-ncstudio", nombre: "Router · NcStudio (Weihong)", tipo: "router", post: "ncstudio", tarifa: 300, smax: 1000 },
   { id: "base-richauto", nombre: "Router · Richauto DSP", tipo: "router", post: "richauto", tarifa: 300, smax: 1000 },
   { id: "base-syntec", nombre: "Router · Syntec", tipo: "router", post: "syntec", tarifa: 300, smax: 1000 },
+  { id: "base-fanuc", nombre: "Router · Fanuc", tipo: "router", post: "fanuc", tarifa: 300, smax: 1000 },
+  { id: "base-haas", nombre: "Router · Haas", tipo: "router", post: "haas", tarifa: 300, smax: 1000 },
+  { id: "base-centroid", nombre: "Router · Centroid", tipo: "router", post: "centroid", tarifa: 300, smax: 1000 },
+  { id: "base-siemens", nombre: "Router · Siemens Sinumerik", tipo: "router", post: "siemens", tarifa: 300, smax: 1000 },
   { id: "base-laser", nombre: "Láser · GRBL", tipo: "laser", post: "laser_grbl", tarifa: 200, smax: 1000 },
   { id: "base-plasma-mach3", nombre: "Plasma · Mach3", tipo: "plasma", post: "mach3", tarifa: 350, smax: 1000 },
   { id: "base-plasma-linuxcnc", nombre: "Plasma · LinuxCNC", tipo: "plasma", post: "linuxcnc", tarifa: 350, smax: 1000 },
   { id: "base-plasma-grbl", nombre: "Plasma · GRBL", tipo: "plasma", post: "grbl", tarifa: 350, smax: 1000 },
+  { id: "base-plasma-m", nombre: "Plasma · Control industrial (códigos M)", tipo: "plasma", post: "plasma_codigos_m", tarifa: 350, smax: 1000 },
 ]
-const EXTENSION: Record<MaquinaCam["post"], string> = { mach3: "tap", grbl: "nc", linuxcnc: "ngc", laser_grbl: "nc", ncstudio: "nc", richauto: "nc", syntec: "nc" }
+const EXTENSION: Record<MaquinaCam["post"], string> = { mach3: "tap", grbl: "nc", linuxcnc: "ngc", laser_grbl: "nc", ncstudio: "nc", richauto: "nc", syntec: "nc", fanuc: "nc", haas: "nc", centroid: "nc", siemens: "mpf", mach3_pulg: "tap", fanuc_pulg: "nc", haas_pulg: "nc", centroid_pulg: "nc", plasma_codigos_m: "nc" }
 const POSTS: { id: MaquinaCam["post"]; nombre: string }[] = [
   { id: "mach3", nombre: "Mach3" },
   { id: "grbl", nombre: "GRBL" },
@@ -73,8 +78,21 @@ const POSTS: { id: MaquinaCam["post"]; nombre: string }[] = [
   { id: "ncstudio", nombre: "NcStudio (Weihong)" },
   { id: "richauto", nombre: "Richauto DSP (A11/A18)" },
   { id: "syntec", nombre: "Syntec" },
+  { id: "fanuc", nombre: "Fanuc" },
+  { id: "haas", nombre: "Haas" },
+  { id: "centroid", nombre: "Centroid" },
+  { id: "siemens", nombre: "Siemens Sinumerik" },
+  { id: "mach3_pulg", nombre: "Mach3 (pulgadas)" },
+  { id: "fanuc_pulg", nombre: "Fanuc (pulgadas)" },
+  { id: "haas_pulg", nombre: "Haas (pulgadas)" },
+  { id: "centroid_pulg", nombre: "Centroid (pulgadas)" },
+  { id: "plasma_codigos_m", nombre: "Plasma industrial (códigos M)" },
   { id: "laser_grbl", nombre: "Láser GRBL" },
 ]
+/** Qué controladores sirven para cada tipo de máquina (el motor aplica la misma regla). */
+const POSTS_PLASMA: MaquinaCam["post"][] = ["mach3", "linuxcnc", "grbl", "mach3_pulg", "plasma_codigos_m"]
+const postValido = (tipo: MaquinaCam["tipo"], post: MaquinaCam["post"]) =>
+  tipo === "laser" ? post === "laser_grbl" || post === "grbl" : tipo === "plasma" ? POSTS_PLASMA.includes(post) : post !== "laser_grbl" && post !== "plasma_codigos_m"
 
 type TipoOp = "corte" | "fuera" | "dentro" | "linea" | "cajeado" | "grabado_v" | "barrenado" | "roscado" | "acanalado" | "textura" | "incrustacion_hembra" | "incrustacion_macho" | "laser_corte" | "laser_linea" | "laser_relleno" | "plasma_corte"
 const OPS_ROUTER: { id: TipoOp; nombre: string; nota: string }[] = [
@@ -1598,8 +1616,7 @@ function EditorMias({ datos, guardar, sesion, aviso }: { datos: DatosCam; guarda
           valor={m.tipo}
           cambiar={(v) => {
             const tipo = v as MaquinaCam["tipo"]
-            const postPlasma = ["mach3", "grbl", "linuxcnc"].includes(m.post)
-            setM({ ...m, tipo, post: tipo === "laser" ? "laser_grbl" : tipo === "plasma" && !postPlasma ? "mach3" : tipo === "router" && m.post === "laser_grbl" ? "mach3" : m.post })
+            setM({ ...m, tipo, post: tipo === "laser" ? "laser_grbl" : postValido(tipo, m.post) ? m.post : "mach3" })
           }}
         >
           <option value="router">{tr("Router")}</option>
@@ -1607,7 +1624,7 @@ function EditorMias({ datos, guardar, sesion, aviso }: { datos: DatosCam; guarda
           <option value="plasma">{tr("Plasma")}</option>
         </Select>
         <Select valor={m.post} cambiar={(v) => setM({ ...m, post: v as MaquinaCam["post"], tipo: v === "laser_grbl" ? "laser" : m.tipo === "laser" ? "router" : m.tipo })}>
-          {POSTS.map((p) => (
+          {POSTS.filter((p) => postValido(m.tipo, p.id) || p.id === "laser_grbl").map((p) => (
             <option key={p.id} value={p.id}>
               {p.nombre}
             </option>
