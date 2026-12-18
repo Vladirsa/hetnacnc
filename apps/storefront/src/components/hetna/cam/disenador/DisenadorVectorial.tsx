@@ -2445,7 +2445,7 @@ export function DisenadorVectorial() {
         <PanelRelieve doc={doc} cambiar={cambiar} pasoSel={pasoSel} setPasoSel={setPasoSel} llavesElegidas={llavesElegidas} malla={malla} fina={fina} />
         <Bloque titulo="Diseño">
           <input value={doc.nombre} onChange={(e) => cambiar((d) => ({ ...d, nombre: e.target.value.slice(0, 80) }), false)} className="campo" aria-label={t("Nombre del diseño")} />
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-3 gap-x-1.5 gap-y-0">
             <Num etiqueta="Ancho hoja" valor={String(enU(doc.hoja.ancho))} sufijo={sufijo} cambiar={(v) => deU(v) > 0 && cambiar((d) => ({ ...d, hoja: { ...d.hoja, ancho: deU(v) } }), false)} />
             <Num etiqueta="Alto hoja" valor={String(enU(doc.hoja.alto))} sufijo={sufijo} cambiar={(v) => deU(v) > 0 && cambiar((d) => ({ ...d, hoja: { ...d.hoja, alto: deU(v) } }), false)} />
             <Num etiqueta="Espesor" valor={String(enU(doc.hoja.espesor))} sufijo={sufijo} cambiar={(v) => deU(v) > 0 && cambiar((d) => ({ ...d, hoja: { ...d.hoja, espesor: deU(v) } }), false)} />
@@ -2595,7 +2595,7 @@ export function DisenadorVectorial() {
         )}
         {herr === "estrella" && (
           <Bloque titulo="Estrella" abierto>
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-2 gap-x-1.5 gap-y-0">
               <Num etiqueta="Puntas" valor={puntas} sufijo="" cambiar={setPuntas} />
               <Num etiqueta="Radio interior" valor={interior} sufijo="%" cambiar={setInterior} />
             </div>
@@ -2654,7 +2654,7 @@ export function DisenadorVectorial() {
             <><Nota>Toca una forma o arrastra un recuadro.</Nota><span className="hidden [@media(pointer:fine)]:inline"><Nota>Ctrl+A elige todo.</Nota></span></>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-x-1.5 gap-y-0">
                 <Num etiqueta="X" valor={String(enU(cajaSel.x0))} sufijo={sufijo} cambiar={(v) => Number.isFinite(deU(v)) && reemplazarPos({ x: deU(v) })} />
                 <Num etiqueta="Y" valor={String(enU(cajaSel.y0))} sufijo={sufijo} cambiar={(v) => Number.isFinite(deU(v)) && reemplazarPos({ y: deU(v) })} />
                 <Num etiqueta="Ancho" valor={String(enU(cajaSel.x1 - cajaSel.x0))} sufijo={sufijo} cambiar={(v) => deU(v) > 0 && reemplazarPos({ ancho: deU(v) })} />
@@ -2718,7 +2718,7 @@ export function DisenadorVectorial() {
 
         <Bloque titulo="Copias a lo largo, dividir e inclinar">
           <Nota>Elige las formas y luego toca la curva guía (o la cuchilla). Si cambias de idea, Esc o Cancelar.</Nota>
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-2 gap-x-1.5 gap-y-0">
             <Num etiqueta="Número de copias" valor={copiasCurva} sufijo="" cambiar={setCopiasCurva} />
             <Num etiqueta="Tamaño de la última" valor={escalaCurva} sufijo="%" cambiar={setEscalaCurva} />
           </div>
@@ -2756,7 +2756,7 @@ export function DisenadorVectorial() {
         </Bloque>
 
         <Bloque titulo="Contorno paralelo (offset)">
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-2 gap-x-1.5 gap-y-0">
             <Num etiqueta="Distancia" valor={dOffset} sufijo={sufijo} cambiar={setDOffset} />
             <label className="flex flex-col gap-1 text-[12px] text-[#C9D2E0]">
               <T>Esquinas</T>
@@ -2778,7 +2778,7 @@ export function DisenadorVectorial() {
         </Bloque>
 
         <Bloque titulo="Copias en fila">
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-3 gap-x-1.5 gap-y-0">
             <Num etiqueta="Copias" valor={filaN} sufijo="" cambiar={setFilaN} />
             <Num etiqueta="Cada X" valor={filaDx} sufijo={sufijo} cambiar={setFilaDx} />
             <Num etiqueta="Cada Y" valor={filaDy} sufijo={sufijo} cambiar={setFilaDy} />
@@ -2787,7 +2787,7 @@ export function DisenadorVectorial() {
         </Bloque>
 
         <Bloque titulo="Copias en círculo">
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-2 gap-x-1.5 gap-y-0">
             <Num etiqueta="Piezas en total" valor={cirN} sufijo="" cambiar={setCirN} />
             <Num etiqueta="Ángulo" valor={cirAng} sufijo="°" cambiar={setCirAng} />
             <Num etiqueta="Centro X" valor={cirCx} sufijo={sufijo} cambiar={setCirCx} />
@@ -3175,9 +3175,9 @@ function BotonBarra({ onClick, disabled, titulo, children, color }: { onClick: (
 
 function Casilla({ activo, cambiar, children }: { activo: boolean; cambiar: (v: boolean) => void; children: React.ReactNode }) {
   return (
-    <label className="flex cursor-pointer items-center gap-1.5 rounded-[6px] px-1.5 py-0.5 text-[12.5px] text-[#C9D2E0] hover:bg-white/5">
-      <input type="checkbox" checked={activo} onChange={(e) => cambiar(e.target.checked)} className="h-3.5 w-3.5 accent-[#F07A1A]" />
-      {children}
+    <label className="col-span-full flex cursor-pointer items-center justify-between gap-2 border-b border-white/[0.08] py-1 pl-2 pr-2 text-[12px] leading-tight text-[#C9D2E0] hover:bg-white/5">
+      <span className="min-w-0">{children}</span>
+      <input type="checkbox" checked={activo} onChange={(e) => cambiar(e.target.checked)} className="h-3.5 w-3.5 shrink-0 accent-[#F07A1A]" />
     </label>
   )
 }
@@ -3206,13 +3206,15 @@ function Bloque({ titulo, children, abierto = false }: { titulo: string; childre
         type="button"
         aria-expanded={ver}
         onClick={() => setVer((v) => !v)}
-        className={`flex min-h-[40px] items-center justify-between rounded-[8px] border-l-[3px] px-2.5 text-left text-[12px] font-bold uppercase tracking-wider ${ver ? "bg-[#2B3648] text-white" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#263143]"}`}
+        className={`flex min-h-[34px] items-center gap-2 rounded-[4px] border-l-[3px] px-2 text-left text-[13px] font-bold ${ver ? "bg-[#2B3648] text-white" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#263143]"}`}
         style={{ borderLeftColor: acento, backgroundImage: ver ? `linear-gradient(90deg, ${acento}22, transparent 70%)` : undefined }}
       >
+        <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" style={{ color: acento, transform: ver ? "rotate(90deg)" : "none", transition: "transform .15s" }}>
+          <path d="M3 1l5 4-5 4z" fill="currentColor" />
+        </svg>
         <T>{titulo}</T>
-        <span aria-hidden="true" className="text-[15px] leading-none" style={{ color: acento }}>{ver ? "−" : "+"}</span>
       </button>
-      {ver && <div className="flex flex-col gap-2 px-0.5 pb-2">{children}</div>}
+      {ver && <div className="flex flex-col gap-1.5 px-0.5 pb-2">{children}</div>}
     </section>
   )
 }
@@ -3253,9 +3255,9 @@ function Num({ etiqueta, valor, cambiar, sufijo }: { etiqueta: string; valor: st
     if (!editando) setLocal(valor)
   }, [valor, editando])
   return (
-    <label className="flex min-w-0 flex-col gap-1 text-[12px] text-[#C9D2E0]">
-      <T>{etiqueta}</T>
-      <span className="flex items-center rounded-[8px] bg-[#1C2431] focus-within:ring-1 focus-within:ring-[#C2560A]">
+    <label className="col-span-full grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] items-stretch border-b border-white/[0.08] text-[12px] text-[#C9D2E0]">
+      <span className="flex items-center py-1 pl-2 pr-1 leading-tight"><T>{etiqueta}</T></span>
+      <span className="flex items-center border-l border-white/[0.08] bg-[#151B27] focus-within:bg-[#1C2635] focus-within:ring-1 focus-within:ring-inset focus-within:ring-[#F07A1A]">
         <input
           type="text"
           inputMode="decimal"
@@ -3269,7 +3271,7 @@ function Num({ etiqueta, valor, cambiar, sufijo }: { etiqueta: string; valor: st
           onKeyDown={(e) => {
             if (e.key === "Enter") (e.target as HTMLInputElement).blur()
           }}
-          className="w-full min-w-0 bg-transparent px-2 py-1.5 text-[13.5px] text-white outline-none"
+          className="w-full min-w-0 bg-transparent px-2 py-1 font-mono text-[13px] text-white outline-none"
         />
         {sufijo && <span className="pr-2 text-[11.5px] text-[#8A97AB]">{sufijo}</span>}
       </span>
