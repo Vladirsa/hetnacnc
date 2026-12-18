@@ -37,6 +37,7 @@ import { leerPDF } from "@/lib/generador/leerPDF"
 import { useTinta } from "@/lib/hetna/tema-estudio"
 import { desplazamiento, leerMedida } from "@/lib/disenador/medidas"
 import { sabeLetra, textoUnaLinea } from "@/lib/disenador/letraLinea"
+import { agregarRestriccion, quitarRestriccion, resolverRestricciones } from "@/lib/disenador/restricciones"
 import { aplicarParametro, esMandable, fijarLongitudCota, ligarParametro, longitudCota, quitarParametro } from "@/lib/disenador/parametros"
 import { aplicarCopiaAlBloque, colocarEnlazado, copiaDeSeleccion, copiasDe, soltarEnlace } from "@/lib/disenador/bloquesEnlazados"
 import { ajustarACurva, rectanguloPor3, copiasEnCurva, dividirConVector, espiral, inclinar } from "@/lib/disenador/copias"
@@ -44,6 +45,7 @@ import { acotarCaja, anclaEnPunto, circuloDeForma, geometriaCota, resolverCota, 
 import { type Aviso, type ModoPerro, chaflan, esquinasDePerro, esquinasDificiles, extender, ranura, revisarDiseno } from "@/lib/disenador/fabricacion"
 import {
   type Alineacion,
+  type Restriccion,
   type Caja,
   type Capa,
   type Cota,
@@ -120,12 +122,14 @@ const PESTANAS: { id: Pestana; nombre: string; color: string; icono: string }[] 
 ]
 const TAB_DE: Record<string, Pestana> = {
   "Proyecto": "proyecto", "Información del modelo": "proyecto", "Capas": "proyecto", "Trayectorias": "proyecto",
-  "Selección": "objeto", "Editar objetos": "objeto", "Alinear": "objeto",
+  "Selección": "objeto", "Restricciones": "objeto", "Editar objetos": "objeto", "Alinear": "objeto",
   "Biblioteca de formas": "crear", "Letra de una línea y plantilla (stencil)": "crear", "Gadgets": "crear", "Bloques reutilizables": "crear", "Copias a lo largo, dividir e inclinar": "crear", "Copias en fila": "crear", "Copias en círculo": "crear",
   "Combinar": "combinar", "Contorno paralelo (offset)": "combinar", "Fabricación": "combinar",
   "Diseño": "diseno", "Cotas y guías": "diseno", "Medidas con nombre (parámetros)": "diseno", "Imagen para calcar": "diseno",
   "Guardar y abrir": "archivo", "Historial de cambios": "archivo", "Archivo": "archivo",
 }
+const NOMBRE_RESTR: Record<Restriccion["tipo"], string> = { igualAncho: "Igual ancho", igualAlto: "Igual alto", igualTamano: "Mismo tamaño", centrar: "Centrada", alinear: "Alineadas" }
+const NOMBRE_ALINEA: Record<Alineacion, string> = { izq: "Por la izquierda", der: "Por la derecha", arriba: "Por arriba", abajo: "Por abajo", centroH: "Centradas a lo ancho", centroV: "Centradas a lo alto" }
 const PanelCtx = createContext<{ pestana: Pestana; abrir: string; n: number }>({ pestana: "objeto", abrir: "", n: 0 })
 /** Grupos de la barra de herramientas: todas caben en una sola pantalla, en cuadrícula y con color por grupo. */
 const GRUPOS_BARRA: { nombre: string; color: string; ids: Herramienta[] }[] = [
@@ -234,6 +238,7 @@ export function DisenadorVectorial() {
   const [espLinea, setEspLinea] = useState("0")
   const [puenteStencil, setPuenteStencil] = useState("1.5")
   const [anguloStencil, setAnguloStencil] = useState("0")
+  const [modoRestr, setModoRestr] = useState<Alineacion>("izq")
   const [interTexto, setInterTexto] = useState("1.25")
   const [alineTexto, setAlineTexto] = useState<TextoMeta["alineacion"]>("centro")
   // operaciones
@@ -306,7 +311,9 @@ export function DisenadorVectorial() {
   // ---------------- documento e historial ----------------
   const cambiar = useCallback((fn: (d: Documento) => Documento, guardar = true) => {
     setDoc((d) => {
-      const nuevo = fn(d)
+      const crudo = fn(d)
+      // las restricciones (igual medida, alineado, centrado) se cumplen solas después de cada cambio
+      const nuevo = crudo.restricciones?.length ? resolverRestricciones(crudo) : crudo
       if (nuevo === d) return d
       if (guardar) {
         pasado.current.push(d)
@@ -1302,6 +1309,10 @@ export function DisenadorVectorial() {
     setModoBase(modo)
     setBaseP(null)
     setAviso(modo === "girar" ? "Toca el punto alrededor del que quieres girar (usa el ángulo del campo Girar)." : "Toca el punto base (de donde agarras la pieza).")
+  }
+  const ponerRestriccion = (tipo: Restriccion["tipo"], modo?: Alineacion) => {
+    if (sel.length < 2) return setAviso("Elige al menos dos figuras: la primera manda.")
+    cambiar((d) => agregarRestriccion(d, tipo, sel, modo))
   }
   const duplicar = (dx = 10, dy = -10) => {
     if (!formasSel.length) return
@@ -3159,6 +3170,34 @@ export function DisenadorVectorial() {
               <Nota>{`${t("Largo de corte")}: ${enU(largoSel)} ${sufijo} · ${formasSel.filter((f) => f.cerrada).length} ${t("cerradas")}, ${formasSel.filter((f) => !f.cerrada).length} ${t("abiertas")}`}</Nota>
             </>
           )}
+        </Bloque>
+
+        <Bloque titulo="Restricciones">
+          <Nota>Una restricción se mantiene sola. Elige dos o más figuras: la que tocaste primero manda y las demás la siguen cuando la mueves o la cambias de tamaño.</Nota>
+          <div className="grid grid-cols-2 gap-1.5">
+            <BotonPanel onClick={() => ponerRestriccion("igualAncho")}>Igual ancho</BotonPanel>
+            <BotonPanel onClick={() => ponerRestriccion("igualAlto")}>Igual alto</BotonPanel>
+            <BotonPanel onClick={() => ponerRestriccion("igualTamano")}>Mismo tamaño</BotonPanel>
+            <BotonPanel onClick={() => ponerRestriccion("centrar")}>Centrada en la primera</BotonPanel>
+          </div>
+          <label className="flex flex-col gap-1 text-[12px] text-[#C9D2E0]">
+            <T>Mantener alineadas</T>
+            <select value={modoRestr} onChange={(e) => setModoRestr(e.target.value as Alineacion)} className="campo">
+              {([["izq", "Por la izquierda"], ["der", "Por la derecha"], ["arriba", "Por arriba"], ["abajo", "Por abajo"], ["centroH", "Centradas a lo ancho"], ["centroV", "Centradas a lo alto"]] as const).map(([v, n]) => (
+                <option key={v} value={v}>{t(n)}</option>
+              ))}
+            </select>
+          </label>
+          <BotonPanel onClick={() => ponerRestriccion("alinear", modoRestr)}>Mantener alineadas</BotonPanel>
+          {(doc.restricciones ?? []).map((r) => (
+            <div key={r.id} className="flex items-center gap-1.5">
+              <span className="min-w-0 flex-1 truncate rounded-[8px] bg-[#2B3648] px-2 py-1.5 text-[12.5px] font-semibold" title={`${r.b.length} → ${r.a.length}`}>
+                🔒 {t(NOMBRE_RESTR[r.tipo])}{r.tipo === "alinear" && r.modo ? ` · ${t(NOMBRE_ALINEA[r.modo])}` : ""} · {r.b.length}
+              </span>
+              <button type="button" aria-label={t("Quitar la restricción")} title={t("Quitar la restricción")} onClick={() => cambiar((d) => quitarRestriccion(d, r.id))} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-[#4A1D1D] text-[#FCA5A5] hover:bg-[#5C2424]">×</button>
+            </div>
+          ))}
+          <Nota>Si mueves a mano una figura que sigue a otra, vuelve a su lugar. Quita la restricción con la × para soltarla.</Nota>
         </Bloque>
 
         <Bloque titulo="Alinear">
