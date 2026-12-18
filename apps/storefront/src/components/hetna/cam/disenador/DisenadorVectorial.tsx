@@ -112,8 +112,9 @@ import {
   suavizarNodo,
   unirAbiertas,
 } from "@/lib/disenador/geometria"
+import { formaDeTrazo, plumillaCaligrafica, simplificarMuestras, suavizarPuntos, type Muestra } from "@/lib/disenador/pincel"
 
-type Herramienta = "anchura" | "seleccionar" | "nodos" | "tijeras" | "recortar" | "filete" | "chaflan" | "extender" | "mano" | "linea" | "curva" | "rect" | "ranura" | "circulo" | "elipse" | "poligono" | "estrella" | "arco" | "texto" | "medir" | "cota" | "guia" | "espiral" | "rectrot"
+type Herramienta = "pincel" | "anchura" | "seleccionar" | "nodos" | "tijeras" | "recortar" | "filete" | "chaflan" | "extender" | "mano" | "linea" | "curva" | "rect" | "ranura" | "circulo" | "elipse" | "poligono" | "estrella" | "arco" | "texto" | "medir" | "cota" | "guia" | "espiral" | "rectrot"
 type Vista = { z: number; tx: number; ty: number }
 type NodoSel = { id: string; i: number } | null
 
@@ -130,7 +131,7 @@ const PESTANAS: { id: Pestana; nombre: string; color: string; icono: string }[] 
 ]
 const TAB_DE: Record<string, Pestana> = {
   "Proyecto": "proyecto", "Información del modelo": "proyecto", "Capas": "proyecto", "Trayectorias": "proyecto",
-  "Selección": "objeto", "Restricciones": "objeto", "Trazo (grosor)": "objeto", "Editar objetos": "objeto", "Alinear": "objeto",
+  "Selección": "objeto", "Restricciones": "objeto", "Trazo (grosor)": "objeto", "Pincel": "objeto", "Editar objetos": "objeto", "Alinear": "objeto",
   "Biblioteca de formas": "crear", "Letra de una línea y plantilla (stencil)": "crear", "Gadgets": "crear", "Bloques reutilizables": "crear", "Copias a lo largo, dividir e inclinar": "crear", "Copias en fila": "crear", "Copias en círculo": "crear",
   "Combinar": "combinar", "Contorno paralelo (offset)": "combinar", "Fabricación": "combinar",
   "Diseño": "diseno", "Cotas y guías": "diseno", "Medidas con nombre (parámetros)": "diseno", "Imagen para calcar": "diseno",
@@ -141,7 +142,7 @@ const NOMBRE_ALINEA: Record<Alineacion, string> = { izq: "Por la izquierda", der
 const PanelCtx = createContext<{ pestana: Pestana; abrir: string; n: number }>({ pestana: "objeto", abrir: "", n: 0 })
 /** Grupos de la barra de herramientas: todas caben en una sola pantalla, en cuadrícula y con color por grupo. */
 const GRUPOS_BARRA: { nombre: string; color: string; ids: Herramienta[] }[] = [
-  { nombre: "Editar", color: "#60A5FA", ids: ["seleccionar", "nodos", "tijeras", "recortar", "filete", "chaflan", "extender", "anchura", "mano"] },
+  { nombre: "Editar", color: "#60A5FA", ids: ["seleccionar", "nodos", "tijeras", "recortar", "filete", "chaflan", "extender", "anchura", "pincel", "mano"] },
   { nombre: "Dibujar", color: "#34D399", ids: ["linea", "curva", "arco", "rect", "rectrot", "ranura", "circulo", "elipse", "poligono", "estrella", "espiral"] },
   { nombre: "Texto y medidas", color: "#C084FC", ids: ["texto", "medir", "cota", "guia"] },
 ]
@@ -161,6 +162,7 @@ const HERRAMIENTAS: { id: Herramienta; nombre: string; tecla: string; icono: str
   { id: "chaflan", nombre: "Chaflán: cortar una esquina en recta", tecla: "Q", icono: "M4 20V10l6-6h10" },
   { id: "extender", nombre: "Extender: alargar un vector hasta el siguiente", tecla: "W", icono: "M3 12h12M15 8l4 4-4 4M21 4v16" },
   { id: "anchura", nombre: "Anchura: ensanchar o adelgazar el trazo en un punto", tecla: "⇧W", icono: "M4 12c4-8 12-8 16 0-4 8-12 8-16 0zM12 9v6M9.5 12h5" },
+  { id: "pincel", nombre: "Pincel: dibuja a mano con grosor (presión o velocidad) o plumilla caligráfica", tecla: "⇧B", icono: "M4 20c1-4 3-5 5-5l9-9a2.1 2.1 0 013 3l-9 9c0 2-1 4-5 5-1.5.3-2.5.1-3-.5-.6-.5-.2-1.5 0-2.5z" },
   { id: "mano", nombre: "Mover la vista", tecla: "H", icono: "M8 13V5a1.5 1.5 0 013 0v6m0-1V4a1.5 1.5 0 013 0v7m0-5a1.5 1.5 0 013 0v7c0 4-2 7-6 7s-6-3-7-6l-1-3a1.5 1.5 0 012.6-1.4L8 13" },
   { id: "linea", nombre: "Línea y polilínea", tecla: "L", icono: "M4 18l6-10 5 6 5-9" },
   { id: "curva", nombre: "Curva (Bézier)", tecla: "P", icono: "M4 18C6 6 18 18 20 6" },
@@ -250,6 +252,11 @@ export function DisenadorVectorial() {
   const [modoRestr, setModoRestr] = useState<Alineacion>("izq")
   // trazo con grosor: valores que se usan al aplicar o al ensanchar con la herramienta Anchura
   const [grosorTxt, setGrosorTxt] = useState("2")
+  // pincel a mano: "libre" (grosor por presión o velocidad) o "caligrafico" (plumilla plana inclinada)
+  const [pincelModo, setPincelModo] = useState<"libre" | "caligrafico">("libre")
+  const [plumAngulo, setPlumAngulo] = useState("45")
+  const [trazoPincel, setTrazoPincel] = useState<P[]>([])
+  const muestrasPincel = useRef<Muestra[]>([])
   const [remateG, setRemateG] = useState<Grosor["remate"]>("redondo")
   const [esquinaG, setEsquinaG] = useState<Grosor["esquina"]>("redonda")
   const [perfilG, setPerfilG] = useState("uniforme")
@@ -303,7 +310,7 @@ export function DisenadorVectorial() {
 
   const svgRef = useRef<SVGSVGElement>(null)
   const arrastre = useRef<null | {
-    tipo: "mover" | "escala" | "girar" | "pan" | "nodo" | "manija" | "caja" | "dibujo" | "curva" | "medir" | "guia" | "ancho"
+    tipo: "mover" | "escala" | "girar" | "pan" | "nodo" | "manija" | "caja" | "dibujo" | "curva" | "medir" | "guia" | "ancho" | "pincel"
     guiaId?: string
     anchoT?: number
     anchoPunto?: P
@@ -902,6 +909,13 @@ export function DisenadorVectorial() {
       cambiar((dd) => ({ ...dd, guias: [...(dd.guias || []), { id: nuevoId(), eje: ejeGuia, pos }] }))
       return
     }
+    if (herr === "pincel") {
+      muestrasPincel.current = [{ p, presion: e.pressure || 0.5, ms: e.timeStamp }]
+      setTrazoPincel([p])
+      setSel([])
+      arrastre.current = { tipo: "pincel", inicio: p, inicioPx: px, original: [] }
+      return
+    }
     if (herr === "anchura") {
       const f = formaEn(p)
       if (!f) return setAviso("Toca un trazo para ensanchar o adelgazar esa parte.")
@@ -1107,6 +1121,15 @@ export function DisenadorVectorial() {
       return
     }
     const movido = Math.hypot(e.clientX - ar.inicioPx[0], e.clientY - ar.inicioPx[1]) > 2
+    if (ar.tipo === "pincel") {
+      const m = muestrasPincel.current
+      const ult = m[m.length - 1]
+      // ignora movimientos de menos de 1 píxel de pantalla
+      if (ult && Math.hypot(p[0] - ult.p[0], p[1] - ult.p[1]) * vista.z < 1) return
+      m.push({ p, presion: e.pressure || 0.5, ms: e.timeStamp })
+      setTrazoPincel(m.map((x) => x.p))
+      return
+    }
     if (ar.tipo === "pan" && ar.vista) {
       setVista({ ...ar.vista, tx: ar.vista.tx + e.clientX - ar.inicioPx[0], ty: ar.vista.ty + e.clientY - ar.inicioPx[1] })
       return
@@ -1241,6 +1264,24 @@ export function DisenadorVectorial() {
     const ar = arrastre.current
     arrastre.current = null
     if (!ar) return
+    if (ar.tipo === "pincel") {
+      const m = muestrasPincel.current
+      muestrasPincel.current = []
+      setTrazoPincel([])
+      if (m.length < 2) return
+      const tol = Math.max(0.05, 0.8 / vista.z)
+      if (pincelModo === "caligrafico") {
+        const pts = suavizarPuntos(simplificarMuestras(m, tol).map((x) => x.p), 2)
+        const formas = plumillaCaligrafica(pts, Math.max(0.1, deU(grosorTxt) || 3), num(plumAngulo) || 0, capaActiva)
+        if (!formas.length) return setAviso("El trazo quedó muy corto.")
+        agregar(formas)
+        return
+      }
+      const f = formaDeTrazo(m, capaActiva, Math.max(0.1, deU(grosorTxt) || 2), tol)
+      if (!f) return setAviso("El trazo quedó muy corto.")
+      agregar([f])
+      return
+    }
     if (ar.tipo === "caja") {
       const c = caja
       setCaja(null)
@@ -2093,6 +2134,12 @@ export function DisenadorVectorial() {
         campoMedida.current?.focus()
         return
       }
+      if (e.shiftKey && k === "b") {
+        e.preventDefault()
+        setHerr("pincel")
+        setPuntos([])
+        return
+      }
       if (e.shiftKey && k === "w") {
         e.preventDefault()
         setHerr("anchura")
@@ -2593,6 +2640,9 @@ export function DisenadorVectorial() {
                 </g>
               )}
               {grises && <image href={grises} x={0} y={0} width={doc.hoja.ancho} height={doc.hoja.alto} preserveAspectRatio="none" opacity={0.85} style={{ pointerEvents: "none" }} />}
+              {trazoPincel.length > 1 && (
+                <polyline points={trazoPincel.map((q) => `${q[0]},${q[1]}`).join(" ")} transform="scale(1,-1)" fill="none" stroke="#7DB4FF" strokeWidth={pincelModo === "caligrafico" ? Math.max(1, (deU(grosorTxt) || 3) * vista.z) / vista.z : Math.max(0.1, deU(grosorTxt) || 2)} strokeLinecap="round" strokeLinejoin="round" strokeOpacity={0.55} pointerEvents="none" />
+              )}
               {visibles.filter((f) => f.grosor).map((f) => (
                 <path key={`g${f.id}`} d={contornosGrosor.get(f.id) || ""} transform="scale(1,-1)" fill={tinta(capasPorId[f.capa]?.color || "#FFFFFF")} fillOpacity={sel.includes(f.id) ? 0.55 : 0.4} stroke="none" pointerEvents="none" />
               ))}
@@ -3244,6 +3294,16 @@ export function DisenadorVectorial() {
               <Nota>{`${t("Largo de corte")}: ${enU(largoSel)} ${sufijo} · ${formasSel.filter((f) => f.cerrada).length} ${t("cerradas")}, ${formasSel.filter((f) => !f.cerrada).length} ${t("abiertas")}`}</Nota>
             </>
           )}
+        </Bloque>
+
+        <Bloque titulo="Pincel">
+          <Nota>Mayús+B y dibuja a mano. Con tableta o lápiz el trazo se engrosa con la presión; con ratón, se adelgaza donde vas más rápido. Los extremos terminan en punta.</Nota>
+          <div className="grid grid-cols-2 gap-1.5">
+            <Chip activo={pincelModo === "libre"} onClick={() => { setPincelModo("libre"); setHerr("pincel") }}>Libre</Chip>
+            <Chip activo={pincelModo === "caligrafico"} onClick={() => { setPincelModo("caligrafico"); setHerr("pincel") }}>Caligráfico</Chip>
+          </div>
+          <Num etiqueta={pincelModo === "caligrafico" ? "Ancho de la plumilla" : "Grosor máximo"} valor={grosorTxt} sufijo={sufijo} cambiar={setGrosorTxt} />
+          {pincelModo === "caligrafico" && <Num etiqueta="Inclinación de la plumilla" valor={plumAngulo} sufijo="°" cambiar={setPlumAngulo} />}
         </Bloque>
 
         <Bloque titulo="Trazo (grosor)">
