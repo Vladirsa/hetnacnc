@@ -10,12 +10,12 @@ Nadie ha cortado, armado ni instalado físicamente las piezas que genera el dise
 |---|---|---|
 | 1 | Un solo motor para Cuarto completo, Un mueble y Desde una foto: que lo diseñado en uno entre a los otros (18 dic) | Parcial. Comparten menú de 3 modos, exportación y PDF. Un mueble ya se mete al Cuarto completo con «Meterlo al Cuarto completo» (13 muebles con equivalente; ropero, cómoda, buró, closet, librero, etc.). Falta: cama, escritorio, vitrina, aparador y los de negocio; el camino de regreso al cuarto; y Desde una foto |
 | 2 | Render del diseño (18 dic) | No hecho |
-| 3 | Biblioteca de accesorios (refri, estufa, campana, sillas, mesas, islas, lámparas) con medidas editables y color por cosa (18 dic) | Parcial. Hay estufas, parrillas y campanas. Faltan refri, sillas, mesas, islas y lámparas con medidas editables |
+| 3 | Biblioteca de accesorios (refri, estufa, campana, sillas, mesas, islas, lámparas) con medidas editables y color por cosa (18 dic) | Parcial. Hay estufas, parrillas, campanas y 11 accesorios (refri, lavadora, mesas, sillas, banco, isla, sillón, sofá, lámpara de pie) con medidas y color editables y filtros. Falta la lámpara colgante |
 | 4 | Filtros en todos los módulos de diseño: tipo, medida, marca, color, precio (18 dic) | Parcial. Hay filtros en la biblioteca de muebles y en las cajas. Faltan los demás |
-| 5 | Proveedores que suben sus productos con ficha de diseño: manijas, fregaderos, electrodomésticos (18 dic) | Parcial. Está la ficha de herrajes (C1). Faltan fichas de accesorios con modelo 3D |
-| 6 | Marcar dónde van las bisagras (18 dic) | Sin verificar. Los herrajes salen en el archivo de corte, pero no se comprobó que se marquen en el dibujo |
-| 7 | Agregar entrepaños donde se toque (18 dic) | Parcial. Hay repisas movibles. Falta agregar repisas o divisiones tocando el mueble |
-| 8 | Paredes chuecas e inclinadas (18 dic) | Parcial. Están las medidas reales de las paredes y el zoclo. No se comprobó la inclinación de una pared |
+| 5 | Proveedores que suben sus productos con ficha de diseño: manijas, fregaderos, electrodomésticos (18 dic) | Parcial. Está la ficha de herrajes (C1) y la de accesorios de proveedores (tienda y vendedor). Faltan fregaderos y manijas con ficha 3D y meter los accesorios de proveedor a la lista de compra |
+| 6 | Marcar dónde van las bisagras (18 dic) | Hecho en el Frente del Cuarto completo (círculos de cazoleta Ø35 con leyenda). Falta verlas en el 3D |
+| 7 | Agregar entrepaños donde se toque (18 dic) | Hecho. Repisas a la altura que se quiera (panel + Frente) y divisiones verticales con repisas por hueco. Falta tocar directo en el dibujo (hoy se hace desde el panel) |
+| 8 | Paredes chuecas e inclinadas (18 dic) | Parcial. Medidas reales, zoclo y desplome con cifras por fila (cuánto se separa cada fila del muro y cuánto pierde el pasillo a la isla). Falta dibujar la inclinación en el 3D |
 | 9 | Cobrar $50 por diseño (18 dic) | El dueño preguntaba qué opinábamos. Hoy cobra $20 un mueble suelto y $50 un proyecto al exportar (B4). Falta que el dueño confirme |
 | 10 | Que el visor 3D de todos los diseños se vea como fast3d.fr (7 dic) | Sin verificar |
 | 11 | Programa de pantalla completa, "como un programa" y no como página (16 y 17 dic) | Hecho en Cuarto completo. Falta revisar con el dueño si ya le gusta |
