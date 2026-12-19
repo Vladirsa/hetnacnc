@@ -9,6 +9,7 @@ import { Fragment, useEffect, useRef } from "react"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { BotonTema } from "@/components/hetna/estudio/BotonTema"
 
+import { InstalarApp } from "./InstalarApp"
 import { PESTANAS, entradaActiva } from "./herramientas-cam"
 
 export function BarraCam() {
@@ -65,6 +66,7 @@ export function BarraCam() {
           <LocalizedClientLink href="/user/cam" className="hidden rounded-[8px] px-2.5 py-1.5 text-white/65 min-[420px]:block hover:bg-white/10 hover:text-white">
             <T>Mis trabajos</T>
           </LocalizedClientLink>
+          <InstalarApp />
           <BotonTema />
         </div>
       </div>

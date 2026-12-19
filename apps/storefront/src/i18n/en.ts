@@ -107,6 +107,8 @@ export const EN: Record<string, string> = {
   "Abriendo…": "Opening…",
   "Abriendo herramienta…": "Opening tool…",
   "Mi proyecto": "My project",
+  "Instalar app": "Install app",
+  "Toca Compartir y luego \"Agregar a pantalla de inicio\".": "Tap Share, then \"Add to Home Screen\".",
   "1. Desbaste con fresa plana": "1. Roughing with flat end mill",
   "2. Acabado en el simulador": "2. Finishing in the simulator",
   "Diámetro de la fresa plana": "Flat end mill diameter",

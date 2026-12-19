@@ -1,6 +1,7 @@
 'use client';
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useState } from 'react';
+import { guardarAvisoInstalacion } from '@/lib/instalar-app';
 
 const KEY = 'hetna-install-dismissed';
 const VISITAS = 'hetna-visitas';
@@ -14,6 +15,12 @@ export function InstallPrompt() {
   const [ios, setIos] = useState(false);
   const [hidden, setHidden] = useState(true);
   const [listo, setListo] = useState(false);
+
+  // El navegador avisa una sola vez que se puede instalar: se guarda para el botón «Instalar app» del CAM
+  useEffect(() => {
+    window.addEventListener('beforeinstallprompt', guardarAvisoInstalacion);
+    return () => window.removeEventListener('beforeinstallprompt', guardarAvisoInstalacion);
+  }, []);
 
   useEffect(() => {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -38,7 +45,7 @@ export function InstallPrompt() {
     const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
     if (isIos) { setIos(true); setHidden(false); }
 
-    const onPrompt = (e: Event) => { e.preventDefault(); setEvt(e); setHidden(false); };
+    const onPrompt = (e: Event) => { setEvt(e); setHidden(false); };
     window.addEventListener('beforeinstallprompt', onPrompt);
     return () => {
       window.clearTimeout(timer);
@@ -52,8 +59,7 @@ export function InstallPrompt() {
   };
   const install = async () => {
     if (!evt) return;
-    evt.prompt();
-    await evt.userChoice;
+    try { evt.prompt(); await evt.userChoice; } catch {}
     setEvt(null);
     dismiss();
   };
