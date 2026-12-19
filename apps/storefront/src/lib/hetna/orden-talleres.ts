@@ -43,9 +43,9 @@ const MUEBLES = /mueble|carpinter|ebanist|cocina|cl[oó]set|melamina/i
 export function haceMuebles(t: Taller): boolean {
   const p = t.perfil
   return (
-    p.tecnica.industrias.includes("Muebles y carpintería") ||
+    (p.tecnica?.industrias || []).includes("Muebles y carpintería") ||
     (p.oficios || []).some((o) => /carpinter|ebanist/i.test(o)) ||
-    [...p.servicios, ...p.capacidades].some((s) => MUEBLES.test(s))
+    [...(p.servicios || []), ...(p.capacidades || [])].some((s) => MUEBLES.test(s))
   )
 }
 
