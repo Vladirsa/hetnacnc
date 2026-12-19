@@ -11,6 +11,7 @@
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { type ResumenAsistente, resumenAsistente } from "./asistente-embudo"
+import { type ResumenTalleres, resumenTalleres } from "./embudo-talleres"
 import { type FilaUso, resumenUso } from "./herramienta-uso"
 import { CAMPOS_PAGO, pedidoPagado } from "./pago-pedido"
 
@@ -76,6 +77,13 @@ export async function calcularEmbudo(scope: any, dias: number, logger?: any) {
     logger?.warn?.(`[embudo] asistente: ${(e as Error).message}`)
   }
 
+  let talleres: ResumenTalleres | null = null
+  try {
+    talleres = await resumenTalleres(knex, query, desde)
+  } catch (e) {
+    logger?.warn?.(`[embudo] talleres: ${(e as Error).message}`)
+  }
+
   let tienda: Embudo | null = null
   try {
     const { data: carritos } = await query.graph({
@@ -95,5 +103,5 @@ export async function calcularEmbudo(scope: any, dias: number, logger?: any) {
     logger?.warn?.(`[embudo] tienda: ${(e as Error).message}`)
   }
 
-  return { dias, desde: desde.toISOString().slice(0, 10), asistente, herramientas, tienda }
+  return { dias, desde: desde.toISOString().slice(0, 10), asistente, talleres, herramientas, tienda }
 }
