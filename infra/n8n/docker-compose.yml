@@ -45,6 +45,16 @@ services:
       # seguridad para instancias compartidas). Acá son nuestras propias
       # variables (URLs, claves internas), así que se habilita el acceso.
       N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      # Historial de ejecuciones (dic 2026): de fábrica n8n guardaba cada ejecución
+      # con todos sus datos y sólo borraba al llegar a 10,000. Con ~7,000 al día
+      # eran 443 MB y 200 MB diarios en cada respaldo. Ahora sólo se guardan las
+      # que fallan (para depurarlas) y se borran a los 7 días; las exitosas no
+      # guardan datos. Las ejecuciones manuales de prueba sí se guardan.
+      EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
+      EXECUTIONS_DATA_SAVE_ON_ERROR: all
+      EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS: "true"
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168"
       # Variables usadas dentro de los workflows (nodos HTTP Request / Code) vía $env.*
       MEDUSA_BACKEND_URL: ${MEDUSA_BACKEND_URL:-http://host.docker.internal:9000}
       MEDUSA_PUBLISHABLE_KEY: ${MEDUSA_PUBLISHABLE_KEY}
