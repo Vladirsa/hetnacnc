@@ -111,6 +111,12 @@ export const NOMBRE_PARED: Record<Pared, string> = { A: "Pared del fondo", izq: 
 const ALTO_ALTOS = 720
 // entre una pared y la siguiente en la tira que se fabrica (no se ve: el visor las gira a su lugar)
 const ENTRE_PAREDES = 2000
+/** Hasta dónde llegan, de abajo a arriba, los muebles de piso (cubierta o la columna más alta) y los altos de una pared. */
+function topesDe(its: ItemEscena[], zCub: number, alturaAltos = 0): { piso: number; altos: number } {
+  const piso = its.filter((it) => filaDe(it) === "piso" && !esHueco(it.modelo))
+  const altos = its.filter((it) => filaDe(it) === "pared" && !esHueco(it.modelo))
+  return { piso: piso.length ? Math.max(zCub, ...piso.map((it) => it.alto)) : 0, altos: altos.length ? Math.max(...altos.map((it) => alturaAltos + Math.max(0, ALTO_ALTOS - it.alto) + it.alto)) : 0 }
+}
 
 export const ESCENA_INICIO: OpcionesEscena = { grosor: 16, alturaAltos: 1450, cubierta: true, gCubierta: 28, cuarto: CUARTO_INICIO }
 
@@ -392,6 +398,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
   if (fuera.length) avisos.push(`${fuera.length} mueble(s) están en una pared que el cuarto ya no tiene (${[...new Set(fuera.map((it) => NOMBRE_PARED[paredDe(it)]))].join(", ")}): cámbialos de pared o cambia la forma del cuarto.`)
 
   // ¿cabe cada fila en lo que de verdad mide la pared? (con las medidas reales, la más chica de su zona)
+  let topes = { piso: 0, altos: 0 } // hasta qué altura llegan los muebles de piso y los altos de la pared que se revisa (mm)
   function revisarFilas(p: Exclude<Pared, "isla">, nominal: number, base: number, largoPiso: number, largoAltos: number, real: MedidaReal | undefined, sube: boolean, conRelleno: boolean) {
     const nombreP = NOMBRE_PARED[p].toLowerCase()
     const hayAltos = largoAltos > 0
@@ -418,12 +425,17 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
     if (v >= 5)
       avisos.push(`La ${nombreP} varía ${Math.round(v)} mm de abajo a arriba: se diseña con la medida más chica${conRelleno ? " y el relleno junto a la pared se corta más ancho para rebajarlo en obra" : "; pon un «Relleno de ajuste» junto a la pared para rebajarlo en obra"}.`)
     const d = real.desplome || 0
-    if (Math.abs(d) >= 3)
+    if (Math.abs(d) >= 3) {
+      // el muro se inclina parejo en todo el alto del cuarto: a cada altura, cuánto se corre (mm)
+      const corre = (z: number) => Math.round((Math.abs(d) * Math.min(z, c.alto)) / Math.max(1000, c.alto))
+      const sP = corre(topes.piso), sA = topes.altos ? corre(topes.altos) : 0
+      const cifras = `${topes.piso ? `los muebles de piso (hasta ${Math.round(topes.piso)} mm de alto): ${sP} mm` : ""}${topes.piso && topes.altos ? " y " : ""}${topes.altos ? `los altos (hasta ${Math.round(topes.altos)} mm de alto): ${sA} mm` : ""}`
       avisos.push(
         d > 0
-          ? `La ${nombreP} se viene ${Math.round(d)} mm hacia el cuarto arriba: los altos y las columnas se fijan a plomo (con nivel, no contra la pared); calza abajo ${Math.round(d)} mm o rebaja el fondo de los altos.`
-          : `La ${nombreP} se va ${Math.round(-d)} mm hacia atrás arriba: queda un hueco detrás de los altos; fíjalos a plomo y calza atrás antes de atornillar.`,
+          ? `La ${nombreP} se viene ${Math.round(d)} mm hacia el cuarto arriba (en todo el cuarto): para fijar a plomo, ${cifras || "los muebles"} se separan de la pared (calza abajo o rebaja el fondo).${p === "A" && c.isla && sP > 0 ? ` El pasillo a la isla pierde ${sP} mm.` : ""}`
+          : `La ${nombreP} se va ${Math.round(-d)} mm hacia atrás arriba: quedan huecos detrás de ${cifras || "los muebles"}; fíjalos a plomo y calza atrás antes de atornillar.`,
       )
+    }
     const dn = real.desnivel || 0
     if (Math.abs(dn) >= 3) avisos.push(`El piso de la ${nombreP} tiene ${Math.round(Math.abs(dn))} mm de desnivel: usa patas niveladoras (con al menos ${Math.round(Math.abs(dn)) + 10} mm de ajuste) o calza los muebles, y recorta el zoclo del frente en obra.`)
   }
@@ -708,6 +720,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
     if (p === "A") {
       // los lados empiezan pasando la cubierta de la pared A
       inicioLado = fondoPisoA ? fondoPisoA + o.grosor + 20 + 20 : 0
+      topes = topesDe(its, zCub, o.alturaAltos)
       revisarFilas(p, LA, 0, largoPiso, largoAltos, real, altas.length > 0, its.some((x) => esRelleno(x.modelo)))
       // en L y U, la esquina se aprovecha con un esquinero ciego
       const pisoA = its.filter((it) => filaDe(it) === "piso")
@@ -719,6 +732,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
       }
     } else if (p === "izq" || p === "der") {
       const Lp = Math.max(600, Math.min(12000, c[p]))
+      topes = topesDe(its, zCub, o.alturaAltos)
       revisarFilas(p, Lp, inicioLado, largoPiso, largoAltos, real, altas.length > 0, its.some((x) => esRelleno(x.modelo)))
     } else if (largo.isla > LA - 1600) avisos.push(`La isla mide ${Math.round(largo.isla)} mm: deja al menos 800 mm de paso a cada lado (el cuarto mide ${Math.round(LA)} mm).`)
     offset += L + ENTRE_PAREDES

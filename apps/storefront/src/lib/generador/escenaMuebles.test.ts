@@ -32,7 +32,7 @@ describe("medidas reales de la pared", () => {
   })
   test("desplome, desnivel y techo bajo avisan", () => {
     const e = escena([it("alacena", 600)], { reales: { A: { desplome: 8, desnivel: -6, techo: 2150 } } })
-    expect(tiene(e.avisos, /se viene 8 mm hacia el cuarto/)).toBe(true)
+    expect(tiene(e.avisos, /se viene 8 mm hacia el cuarto arriba/)).toBe(true)
     expect(tiene(e.avisos, /6 mm de desnivel/)).toBe(true)
     expect(tiene(e.avisos, /acostado no se puede parar/)).toBe(true)
     const bajo = escena([it("alacena", 600)], { reales: { A: { techo: 2050 } } })
@@ -425,5 +425,21 @@ describe("repisas a mano (repisasEn)", () => {
   test("sin lugar para una división, cambio de frente la quita con aviso", () => {
     const e = armarEscena([{ ...itemNuevo("bajo-2p")!, frente: "abatible" as never, divisionesX: [400] }], ESCENA_INICIO)
     expect(e.tableros.some((t) => /División/.test(t.nombre))).toBe(false)
+  })
+  test("el desplome dice cuánto se separa cada fila según su altura", () => {
+    const e = escena([it("bajo-2p", 800), it("alto-2p", 800)], { reales: { A: { desplome: 25 } } })
+    const a = e.avisos.find((x) => /se viene 25 mm/.test(typeof x === "string" ? x : x.texto))!
+    const t = typeof a === "string" ? a : a.texto
+    const m = t.match(/muebles de piso \(hasta (\d+) mm de alto\): (\d+) mm y los altos \(hasta (\d+) mm de alto\): (\d+) mm/)!
+    expect(m).toBeTruthy()
+    expect(Number(m[4])).toBeGreaterThan(Number(m[2])) // arriba el muro se corre más
+    const atras = escena([it("alto-2p", 800)], { reales: { A: { desplome: -25 } } })
+    expect(tiene(atras.avisos, /se va 25 mm hacia atrás arriba: quedan huecos detrás de los altos/)).toBe(true)
+  })
+  test("desplome con isla: avisa cuánto pierde el pasillo", () => {
+    const e = escena([it("bajo-2p", 800)], { isla: true, reales: { A: { desplome: 25 } } } as never)
+    expect(tiene(e.avisos, /El pasillo a la isla pierde \d+ mm/)).toBe(true)
+    const sin = escena([it("bajo-2p", 800)], { reales: { A: { desplome: 25 } } })
+    expect(tiene(sin.avisos, /pasillo a la isla/)).toBe(false)
   })
 })
