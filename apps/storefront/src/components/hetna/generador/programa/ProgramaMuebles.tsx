@@ -683,12 +683,14 @@ export function ProgramaMuebles({ modos, entrada }: { modos?: React.ReactNode; e
           const cuenta = (re: RegExp) => nombres.filter((n) => re.test(n)).length
           const caj = cuenta(/^Cajón( \d+)?: frente interior$/)
           const ci = cuenta(/^Cajón interior( \d+)?: frente interior$/)
-          const rep = cuenta(/^Repisa( \d+)?$/), mov = cuenta(/^Repisa movible( \d+)?$/)
+          const rep = cuenta(/^Repisa( \d+)?( \(hueco \d+\))?$/), mov = cuenta(/^Repisa movible( \d+)?( \(hueco \d+\))?$/), div = cuenta(/^División \d+$/)
+          const porHueco = (n: number) => (div ? n / (div + 1) : n) // con divisiones, cada hueco repite las mismas repisas
           const det = esRelleno(it.modelo) ? [nombres.find((n) => n.startsWith("Frente")) || "Frente"] : [
             nombreFrente(f),
             caj ? `${caj} ${caj > 1 ? "cajones" : "cajón"}` : "",
-            rep ? `${rep} repisa${rep > 1 ? "s" : ""}` : "",
-            mov ? `${mov} repisa${mov > 1 ? "s movibles" : " movible"}` : "",
+            rep ? `${porHueco(rep)} repisa${porHueco(rep) > 1 ? "s" : ""}${div ? " por hueco" : ""}` : "",
+            mov ? `${porHueco(mov)} repisa${porHueco(mov) > 1 ? "s movibles" : " movible"}${div ? " por hueco" : ""}` : "",
+            div ? `${div} división${div > 1 ? "es" : ""} vertical${div > 1 ? "es" : ""}` : "",
             ci ? (ci > 1 ? `${ci} cajones por dentro` : "1 cajón por dentro") : "",
             nombres.includes("Tubo de colgar") ? "tubo para colgar" : "",
           ]
@@ -1301,6 +1303,9 @@ export function ProgramaMuebles({ modos, entrada }: { modos?: React.ReactNode; e
                     <>
                       <Contador etiqueta="Repisas" valor={sel.repisasEn ? sel.repisasEn.length : efectivo!.repisas} min={0} max={8} cambiar={(n) => editar({ repisas: n, repisasEn: undefined })} />
                       <RepisasAMano alto={sel.alto} zs={sel.repisasEn} reparto={Array.from({ length: efectivo!.repisas }, (_, k) => Math.round(((k + 1) * sel.alto) / (efectivo!.repisas + 1)))} cambiar={(zs) => editar(zs ? { repisasEn: zs, repisas: zs.length } : { repisasEn: undefined })} />
+                      {["puerta", "puertas", "nada"].includes(efectivo!.frente) && !efectivo!.cajonesInt && !opcionesModelo(selModelo, sel, grosor).colgador && (
+                        <DivisionesAMano ancho={sel.ancho} xs={sel.divisionesX} cambiar={(xs) => editar({ divisionesX: xs ?? undefined })}  />
+                      )}
                       {efectivo!.repisas > 0 && (
                         <label className="flex items-center gap-2 text-[12px] text-[#C9D2E0]">
                           <input type="checkbox" checked={efectivo!.movibles} onChange={(e) => editar({ movibles: e.target.checked })} className="h-4 w-4 accent-[#FF6A1A]" />
@@ -1597,4 +1602,38 @@ function RepisasAMano({ alto, zs, reparto, cambiar }: { alto: number; zs?: numbe
       </div>
     </div>
   )
+}
+
+/** Divisiones verticales dentro del mueble: posición del centro de cada una, en mm desde el costado izquierdo. */
+function DivisionesAMano({ ancho, xs, cambiar }: { ancho: number; xs?: number[]; cambiar: (xs: number[] | null) => void }) {
+  const lista = xs ?? []
+  const poner = (i: number, v: number) => cambiar(lista.map((x, k) => (k === i ? Math.max(0, Math.min(ancho, Math.round(v) || 0)) : x)).sort((a, b) => a - b))
+  return (
+    <div className="flex flex-col gap-1.5" data-testid="divisiones">
+      {lista.length > 0 && <p className="text-[11px] leading-snug text-[#8A97AB]">Posición de cada división, en mm desde el costado izquierdo. Cada hueco lleva sus propias repisas.</p>}
+      {lista.map((x, i) => (
+        <div key={`${i}-${x}`} className="flex items-center gap-2 text-[12px] text-[#C9D2E0]">
+          <span className="w-20">División {i + 1}</span>
+          <input type="number" min={0} max={ancho} step={10} defaultValue={x} aria-label={`Posición de la división ${i + 1} en mm`} onBlur={(e) => e.target.value !== "" && Number(e.target.value) !== x && poner(i, Number(e.target.value))} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className="w-20 rounded bg-[#0F1829] px-2 py-1 text-right text-white" />
+          <span>mm</span>
+          <button type="button" aria-label={`Quitar la división ${i + 1}`} onClick={() => cambiar(lista.filter((_, k) => k !== i).length ? lista.filter((_, k) => k !== i) : null)} className="ml-auto text-[#FF6A1A]">
+            Quitar
+          </button>
+        </div>
+      ))}
+      {lista.length < 5 && (
+        <button type="button" data-testid="agregar-division" onClick={() => cambiar([...lista, masLibre(ancho, lista)].sort((a, b) => a - b))} className="self-start rounded-md border border-[#2B3A55] px-2 py-1 text-[11px] font-semibold text-[#C9D2E0] hover:border-[#FF6A1A]">
+          + Agregar división vertical
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** Centro del hueco más ancho entre costados y divisiones (para que la nueva división no caiga sobre otra). */
+function masLibre(ancho: number, xs: number[]): number {
+  const p = [0, ...[...xs].sort((a, b) => a - b), ancho]
+  let mejor = [0, ancho]
+  for (let i = 0; i < p.length - 1; i++) if (p[i + 1] - p[i] > mejor[1] - mejor[0]) mejor = [p[i], p[i + 1]]
+  return Math.round((mejor[0] + mejor[1]) / 2)
 }

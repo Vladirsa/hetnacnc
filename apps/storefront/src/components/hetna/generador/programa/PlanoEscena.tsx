@@ -30,6 +30,7 @@ import {
 } from "@/lib/generador/escenaMuebles"
 import { esAccesorio } from "@/lib/generador/accesorios"
 import { DIAMETRO_CAZOLETA, marcasBisagras, type PuertaFrente } from "@/lib/generador/bisagras"
+import { huecosDivisiones } from "@/lib/generador/gabinete"
 
 const TINTA = "#1F2937"
 const SUAVE = "#8A97AB"
@@ -361,6 +362,7 @@ function Frente({ it, x0, x1, z0, z1, grosor, puertas }: { it: ItemEscena; x0: n
     if (w >= 500 && !conPuertas) L(xm, zBase, xm, zc, "cpv")
   }
   if (f === "nada") {
+    for (const [i, c] of huecosDivisiones({ frente: f, colgador: op.colgador, cajonesInternos: it.cajonesInt ?? op.cajonesInternos, divisionesX: it.divisionesX }, grosor, it.ancho - grosor, grosor).centros.entries()) L(x0 + c, zBase, x0 + c, z1, `d${i}`, "5 4")
     const n = it.repisas ?? op.repisas ?? 1
     if (it.repisasEn) for (const [i, z] of it.repisasEn.entries()) L(x0, z0 + z + grosor / 2, x1, z0 + z + grosor / 2, `r${i}`, "5 4")
     else for (let i = 1; i <= n; i++) L(x0, zBase + ((z1 - zBase) * i) / (n + 1), x1, zBase + ((z1 - zBase) * i) / (n + 1), `r${i}`, "5 4")
