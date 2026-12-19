@@ -56,4 +56,18 @@ describe("Un mueble → Cuarto completo", () => {
     expect(esCocinaDeMuestra(frente, muestra)).toBe(false)
     expect(esCocinaDeMuestra(escenaInicio().slice(1), muestra)).toBe(false)
   })
+
+  test("aparador, herramientas, anaquel y vitrina ya tienen equivalente y conservan su frente y medidas", () => {
+    for (const id of ["aparador", "herramientas", "anaquel", "vitrina"]) {
+      expect(tieneEquivalenteEnCuarto(id)).toBe(true)
+      const e = estadoDe(id)
+      const it = itemDesdeMueble(e)!
+      expect(it).not.toBeNull()
+      expect(it.ancho).toBe(Math.round(e.ancho))
+      expect(it.alto).toBe(Math.round(e.alto))
+      expect(it.frente).toBe(e.frente)
+      expect(modeloDe(it.modelo)).toBeTruthy()
+    }
+    expect(itemDesdeMueble({ ...estadoDe("vitrina"), frente: "puertas" })!.modelo).toBe("librero-puertas")
+  })
 })

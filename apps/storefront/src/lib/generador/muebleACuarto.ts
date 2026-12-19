@@ -18,6 +18,16 @@ export const MODELO_DE_PLANTILLA: Record<string, string> = {
   "centro-tv": "centro-tv",
   repisa: "repisa-pared",
   archivero: "oficina-archivero",
+  aparador: "comoda-4", // cajón y puertas (o cajones) para el comedor; su frente se respeta
+  herramientas: "bajo-cajon-puertas", // gabinete de taller
+  anaquel: "librero-abierto", // repisas abiertas para bodega
+  vitrina: "librero-puertas", // las puertas salen de madera: el vidrio no se dibuja en el cuarto
+}
+
+/** Lo que cambia al meter el mueble al cuarto (se avisa junto al botón). */
+export const NOTA_EQUIVALENCIA: Record<string, string> = {
+  vitrina: "En el Cuarto completo las puertas de la vitrina salen de madera: el vidrio no se dibuja ahí.",
+  herramientas: "En el Cuarto completo se arma como gabinete bajo de cocina (con la misma estructura y zoclo).",
 }
 
 const ALTO_POR_FRENTE: Record<string, string> = { puerta: "alto-1p", puertas: "alto-2p", abatible: "alto-abatible", nada: "alto-abierto" }
