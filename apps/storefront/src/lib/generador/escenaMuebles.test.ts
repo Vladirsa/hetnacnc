@@ -390,4 +390,13 @@ describe("repisas a mano (repisasEn)", () => {
     expect(d.items[0].repisasEn).toEqual([0, 200, 500, 2600])
     expect(leerDoc({ items: [{ id: "abc", modelo: "abierto-bajo", ancho: 300, alto: 720, fondo: 560 }], cuarto: {} })!.items[0].repisasEn).toBeUndefined()
   })
+  test("closet con colgador sin lugar: las repisas a mano también se apagan", () => {
+    const c = { ...itemNuevo("closet-colgar")!, alto: 1300, repisasEn: [300, 600] }
+    const e = armarEscena([c], ESCENA_INICIO)
+    expect(e.tableros.filter((t) => /Repisa/.test(t.nombre)).length).toBe(0)
+  })
+  test("avisa cuando una repisa no cabe donde se pidió", () => {
+    const e = armarEscena([{ ...itemNuevo("abierto-bajo")!, repisasEn: [300, 305] }], ESCENA_INICIO)
+    expect(e.avisos.some((a) => /repisas no caben/.test(a.texto ?? String(a)))).toBe(true)
+  })
 })

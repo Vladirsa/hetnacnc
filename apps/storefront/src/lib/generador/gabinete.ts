@@ -141,9 +141,10 @@ export function gabinete(o0: OpcionesGabinete): { tableros: TableroC[]; avisos: 
       // la ropa larga necesita ~1000 mm bajo el tubo; las repisas se quedan abajo de eso
       zTopeRepisas = Math.max(zBase + 100, zT - 1000)
       if (nInt && zT - zBase < 900) avisos.push("Sobre los cajones por dentro sólo cabe ropa corta (camisas, sacos).")
-      if (o.repisas && zTopeRepisas - zBase < 250) {
+      if ((o.repisas || o.repisasZ?.length) && zTopeRepisas - zBase < 250) {
         avisos.push("Bajo la ropa colgada no caben repisas: no se ponen (haz el mueble más alto si las quieres).")
         o.repisas = 0
+        o.repisasZ = undefined
       }
     }
   }
@@ -154,6 +155,8 @@ export function gabinete(o0: OpcionesGabinete): { tableros: TableroC[]; avisos: 
   const zRep1 = o.frente === "cajon-puertas" ? zSep : zTopeRepisas
   if (o.frente !== "cajones") {
     const zs = alturasRepisas(o, zBase, zRep1, e)
+    if (o.repisasZ && (zs.length < o.repisasZ.length || o.repisasZ.some((z, k) => Math.abs(z - zs[k]) > 1)))
+      avisos.push("Algunas repisas no caben a la altura pedida (techo, cajones, ropa colgada o muy juntas): se movieron o se quitaron.")
     zs.forEach((z, k) => {
       const i = k + 1
       t.push(

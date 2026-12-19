@@ -1574,11 +1574,11 @@ function RepisasAMano({ alto, zs, reparto, cambiar }: { alto: number; zs?: numbe
   const poner = (i: number, v: number) => cambiar(zs.map((z, k) => (k === i ? Math.max(0, Math.min(alto, Math.round(v) || 0)) : z)).sort((a, b) => a - b))
   return (
     <div className="flex flex-col gap-1.5 rounded-md border border-[#2B3A55] p-2" data-testid="lista-repisas">
-      <p className="text-[11px] leading-snug text-[#8A97AB]">Altura de cada repisa, en mm desde el piso del mueble. Las que queden pegadas se juntan al guardar.</p>
+      <p className="text-[11px] leading-snug text-[#8A97AB]">Altura de cada repisa, en mm desde el piso del mueble. Si una no cabe o queda pegada a otra, al armar el mueble se mueve o se quita y sale un aviso.</p>
       {zs.map((z, i) => (
         <div key={i} className="flex items-center gap-2 text-[12px] text-[#C9D2E0]">
           <span className="w-16">Repisa {i + 1}</span>
-          <input type="number" min={0} max={alto} step={10} value={z} aria-label={`Altura de la repisa ${i + 1} en mm`} onChange={(e) => poner(i, Number(e.target.value))} className="w-20 rounded bg-[#0F1829] px-2 py-1 text-right text-white" />
+          <input key={`${i}-${z}`} type="number" min={0} max={alto} step={10} defaultValue={z} aria-label={`Altura de la repisa ${i + 1} en mm`} onBlur={(e) => e.target.value !== "" && Number(e.target.value) !== z && poner(i, Number(e.target.value))} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className="w-20 rounded bg-[#0F1829] px-2 py-1 text-right text-white" />
           <span>mm</span>
           <button type="button" aria-label={`Quitar la repisa ${i + 1}`} onClick={() => cambiar(zs.filter((_, k) => k !== i))} className="ml-auto text-[#FF6A1A]">
             Quitar
