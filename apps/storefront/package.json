@@ -3,6 +3,7 @@
   "version": "2.3.6-canary.1",
   "private": true,
   "scripts": {
+    "prueba:multieje": "tsx --tsconfig tsconfig.json --test src/lib/cam/lab-multieje.test.ts",
     "tema:claro": "node scripts/generar-tema-claro-estudio.mjs \"src/app/[locale]/tema-claro-estudio.css\"",
     "tema:claro:revisar": "node scripts/generar-tema-claro-estudio.mjs \"src/app/[locale]/tema-claro-estudio.css\" --revisar",
     "dev": "next dev --turbopack",

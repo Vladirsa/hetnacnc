@@ -1,0 +1,245 @@
+// Pruebas del motor multieje del Laboratorio CAM (4 y 5 ejes): cinemática y posprocesador.
+// Correr: `npx tsx --tsconfig tsconfig.json --test src/lib/cam/lab-multieje.test.ts`
+//
+// El motor vive en public/cam-lab/lab-01-motor.js y el posprocesador en cam-servidor/; aquí se cargan igual
+// que en el servidor (src/app/api/cam/post/route.ts) y se revisan con una cinemática escrita APARTE en esta
+// prueba: si el motor y esta cuenta independiente no coinciden, la fresa no estaría donde dice el programa.
+import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
+import path from "node:path"
+import test from "node:test"
+import vm from "node:vm"
+
+const RAIZ = process.cwd()
+const FUENTES = [path.join(RAIZ, "public", "cam-lab", "lab-01-motor.js"), path.join(RAIZ, "cam-servidor", "lab-03-posprocesadores.js")].map((f) => new vm.Script(readFileSync(f, "utf-8"), { filename: path.basename(f) }))
+
+function motor() {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
+  for (const s of FUENTES) s.runInContext(ctx)
+  return <T>(codigo: string, datos: unknown = null): T => JSON.parse(vm.runInContext(`JSON.stringify((function(e){${codigo}})(${JSON.stringify(datos)}))`, ctx))
+}
+
+// ---------- Cinemática independiente (no usa nada del motor) ----------
+type V3 = [number, number, number]
+type Cin = "xyza" | "ab_mixed" | "ac_table" | "bc_table" | "bc_head"
+const G = Math.PI / 180
+const giro = (eje: "x" | "y" | "z", grados: number, v: V3): V3 => {
+  const c = Math.cos(grados * G), s = Math.sin(grados * G), [x, y, z] = v
+  return eje === "x" ? [x, c * y - s * z, s * y + c * z] : eje === "y" ? [c * x + s * z, y, -s * x + c * z] : [c * x - s * y, s * x + c * y, z]
+}
+/** Punto de la pieza visto desde la máquina, con la mesa girada (los giros de mesa mueven la pieza). */
+const mesa = (cin: Cin, ang: number[], p: V3): V3 =>
+  cin === "xyza" || cin === "ab_mixed" ? giro("x", ang[0], p) : cin === "ac_table" ? giro("x", ang[0], giro("z", ang[1], p)) : cin === "bc_table" ? giro("y", ang[0], giro("z", ang[1], p)) : p
+const mesaInversa = (cin: Cin, ang: number[], q: V3): V3 =>
+  cin === "xyza" || cin === "ab_mixed" ? giro("x", -ang[0], q) : cin === "ac_table" ? giro("z", -ang[1], giro("x", -ang[0], q)) : cin === "bc_table" ? giro("z", -ang[1], giro("y", -ang[0], q)) : q
+/** Hacia dónde apunta el husillo (de la punta al cabezal), en la máquina. */
+const husillo = (cin: Cin, ang: number[]): V3 =>
+  cin === "ab_mixed" ? giro("y", ang[1], [0, 0, 1]) : cin === "bc_head" ? giro("z", ang[1], giro("y", ang[0], [0, 0, 1])) : [0, 0, 1]
+const deCabezal = (cin: Cin) => cin === "ab_mixed" || cin === "bc_head"
+/** De lo que dice un bloque de G-code (sin TCP) a dónde queda la punta sobre la pieza. */
+function puntaEnPieza(cin: Cin, cmd: V3, ang: number[], cero: V3, largoPivote: number): V3 {
+  let q: V3 = [cmd[0] + cero[0], cmd[1] + cero[1], cmd[2] + cero[2]]
+  if (deCabezal(cin)) { const h = husillo(cin, ang); q = [q[0] - h[0] * largoPivote, q[1] - h[1] * largoPivote, q[2] - (h[2] - 1) * largoPivote] }
+  return mesaInversa(cin, ang, q)
+}
+/** Minutos de corte reales del trabajo: cada tramo entre puntos programados, a su avance (penetración o corte). */
+const minutosReales = (t: { puntos: V3[]; tipos: string[]; avance: number; penetracion: number }) =>
+  t.puntos.reduce((s, p, i) => (i === 0 || t.tipos[i] === "R" ? s : s + dist(t.puntos[i - 1], p) / (t.tipos[i] === "P" ? t.penetracion : t.avance)), 0)
+const dist = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+const medio = (a: number[], b: number[]) => a.map((v, i) => (v + b[i]) / 2)
+function distASegmento(p: V3, a: V3, b: V3) {
+  const ab: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l2 = ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2
+  const u = l2 < 1e-18 ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1] + (p[2] - a[2]) * ab[2]) / l2))
+  return dist(p, [a[0] + ab[0] * u, a[1] + ab[1] * u, a[2] + ab[2] * u])
+}
+
+// ---------- Trabajo de prueba: una pasada con la herramienta cambiando de inclinación ----------
+const EJES: Record<Cin, string[]> = { xyza: ["A"], ab_mixed: ["A", "B"], ac_table: ["A", "C"], bc_table: ["B", "C"], bc_head: ["B", "C"] }
+const PRESET: Record<Cin, string> = { xyza: "r4", ab_mixed: "ab", ac_table: "ac", bc_table: "bc", bc_head: "hh" }
+const CINES = Object.keys(EJES) as Cin[]
+
+type Trabajo = { texto: string; cero: V3; largoPivote: number; avance: number; penetracion: number; puntos: V3[]; angulos: number[][]; tipos: string[] }
+function trabajo(cin: Cin, ctrl: string, opciones: { tcp?: boolean; inv?: boolean; pivote?: number } = {}): Trabajo {
+  const correr = motor()
+  return correr<Trabajo>(
+    `
+    const m = JSON.parse(JSON.stringify(MACHINES[e.preset])); m.tcp = !!e.tcp; if (e.pivote !== null) m.pivot = e.pivote;
+    S.machine = m; S.post.ctrl = e.ctrl; S.post.inv = !!e.inv; S.post.dec = 4; S.partName = "prueba";
+    S.stock = { type: "box", min: [-60, -40, -20], max: [60, 40, 15] }; S.zero = { top: "tc", rot: "c" };
+    const tl = tool(), tcp = useTCP(), N = 60, moves = [], puntos = [], angulos = [], tipos = [];
+    let prev = null, antes = null;
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, w = u * Math.PI;
+      const p = [-30 + 60 * u, -12 + 24 * u + 4 * Math.sin(3 * w), 4 + 6 * Math.sin(w)];
+      const a = m.kin === "xyza" ? V.norm([0, Math.sin((-35 + 80 * u) * DEG), Math.cos((-35 + 80 * u) * DEG)])
+                                 : V.norm([0.15 + 0.45 * Math.sin(w), 0.1 + 0.4 * Math.cos(1.7 * w), 1]);
+      const k = kinSolve(m, a, prev); if (!k) throw new Error("sin solución en " + i);
+      prev = k.ang;
+      const t = i === 0 ? "R" : i === 1 ? "P" : "F";
+      const mv = { p, a, ang: k.ang, R: k.R, ha: k.ha, t, kfail: false, len: antes ? V.dist(antes, p) : 0, tid: tl.id };
+      mv.pm = linearOut(mv, m, tl, tcp); moves.push(mv); antes = p; puntos.push(p); angulos.push(k.ang); tipos.push(t);
+    }
+    S.moves = moves; const fd = feedsCalc(tl);
+    return { texto: postProcess().text, cero: zeroOff(), largoPivote: m.pivot + tl.stickout + tl.holderLen, avance: fd.feed, penetracion: fd.plunge, puntos, angulos, tipos };
+  `,
+    { preset: PRESET[cin], ctrl, tcp: opciones.tcp ?? false, inv: opciones.inv ?? false, pivote: opciones.pivote ?? null }
+  )
+}
+
+type Bloque = { g: 0 | 1; pos: V3; ang: number[]; f: number | null; g93: boolean; linea: string }
+/** Lee los bloques de movimiento de un programa ISO (palabras modales). */
+function leer(texto: string, ejes: string[]): Bloque[] {
+  const v: Record<string, number> = { X: NaN, Y: NaN, Z: NaN }
+  for (const e of ejes) v[e] = NaN
+  let g: 0 | 1 | null = null, g93 = false, f: number | null = null
+  const r: Bloque[] = []
+  for (const cruda of texto.split("\n")) {
+    const linea = cruda.replace(/\(.*?\)/g, "").replace(/;.*$/, "").trim()
+    if (!linea || linea === "%" || /^O\d/.test(linea)) continue
+    if (/\bG93\b/.test(linea)) { g93 = true; f = null }
+    if (/\bG94\b/.test(linea)) g93 = false
+    const gm = linea.match(/\bG0?([01])\b/)
+    if (gm) g = Number(gm[1]) as 0 | 1
+    let movio = false
+    for (const m of linea.matchAll(/([XYZABC])(-?\d+\.?\d*)/g)) if (m[1] in v) { v[m[1]] = Number(m[2]); movio = true }
+    const fm = linea.match(/\bF(\d+\.?\d*)/)
+    if (fm) f = Number(fm[1])
+    if (!movio || g === null) continue
+    if ([v.X, v.Y, v.Z, ...ejes.map((e) => v[e])].some(Number.isNaN)) continue // aún no se conocen todos los ejes
+    r.push({ g, pos: [v.X, v.Y, v.Z], ang: ejes.map((e) => v[e]), f: g === 1 ? f : null, g93, linea })
+  }
+  return r
+}
+
+// ============================ Pruebas ============================
+
+test("cinemática inversa: el eje pedido coincide con una cinemática escrita aparte, y respeta los límites", () => {
+  const correr = motor()
+  for (const cin of CINES) {
+    const r = correr<{ a: V3; ang: number[]; lim: [number, number][] }[]>(
+      `
+      const m = JSON.parse(JSON.stringify(MACHINES[e.preset])), rnd = mulberry(7), out = []; let prev = null;
+      for (let i = 0; i < 600; i++) {
+        const a = m.kin === "xyza" ? V.norm([0, rnd() * 2 - 1, rnd() * 2 - 1]) : V.norm([rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 1.6 - 0.6]);
+        const k = kinSolve(m, a, prev); if (!k) continue; prev = k.ang; out.push({ a, ang: k.ang, lim: m.rot });
+      }
+      return out;`,
+      { preset: PRESET[cin] }
+    )
+    assert.ok(r.length > 100, `${cin}: casi nada alcanzable (${r.length})`)
+    for (const { a, ang, lim } of r) {
+      // la herramienta, vista desde la máquina con la mesa girada, debe apuntar igual que el husillo
+      const enMaquina = mesa(cin, ang, a), h = husillo(cin, ang)
+      assert.ok(dist(enMaquina, h) < 1e-9, `${cin}: eje ${a} con ángulos ${ang} da ${enMaquina}, el husillo apunta a ${h}`)
+      ang.forEach((v, q) => assert.ok(v >= lim[q][0] - 1e-6 && v <= lim[q][1] + 1e-6, `${cin}: ángulo ${v} fuera de límite`))
+    }
+  }
+})
+
+test("cinemática: herramienta vertical conserva el giro anterior (no da un salto en la singularidad)", () => {
+  const correr = motor()
+  for (const cin of ["ac_table", "bc_table", "bc_head"] as Cin[]) {
+    const ang = correr<number[]>(`const m = JSON.parse(JSON.stringify(MACHINES[e.preset])); return kinSolve(m, [0, 0, 1], [0, 137]).ang;`, { preset: PRESET[cin] })
+    assert.ok(Math.abs(ang[0]) < 1e-9 && Math.abs(ang[1] - 137) < 1e-9, `${cin}: ${ang}`)
+  }
+})
+
+for (const cin of CINES) {
+  test(`G-code sin TCP (${cin}, Mach3): la punta queda donde se programó y no se sale de la recta entre bloques`, () => {
+    const t = trabajo(cin, "mach3", { pivote: deCabezal(cin) ? 150 : undefined })
+    const ejes = EJES[cin], bloques = leer(t.texto, ejes)
+    assert.ok(bloques.length >= t.puntos.length, "faltan bloques")
+    const puntas = bloques.map((b) => puntaEnPieza(cin, b.pos, b.ang, t.cero, t.largoPivote))
+    // 1) cada punto programado aparece, en orden, en el G-code (tolerancia: redondeo a 4 decimales con brazo de palanca)
+    let j = 0
+    for (const p of t.puntos) {
+      while (j < puntas.length && dist(puntas[j], p) > 0.005) j++
+      assert.ok(j < puntas.length, `${cin}: el punto ${p} no aparece en el programa`)
+    }
+    // 2) entre dos bloques de corte seguidos la máquina mueve cada eje en línea recta: la punta, a medio camino,
+    //    no debe separarse de la recta más de la tolerancia del posprocesador (0.01 mm) más el redondeo
+    let peor = 0
+    for (let i = 1; i < bloques.length; i++) {
+      if (bloques[i].g !== 1) continue
+      const a = bloques[i - 1], b = bloques[i]
+      const mitad = puntaEnPieza(cin, medio(a.pos, b.pos) as V3, medio(a.ang, b.ang), t.cero, t.largoPivote)
+      peor = Math.max(peor, distASegmento(mitad, puntas[i - 1], puntas[i]))
+    }
+    assert.ok(peor <= 0.015, `${cin}: la punta se sale ${peor.toFixed(4)} mm de la recta`)
+  })
+}
+
+test("G94 con eje rotativo (Mach3): cada bloque dura lo que el corte real", () => {
+  for (const cin of CINES) {
+    const t = trabajo(cin, "mach3", { pivote: deCabezal(cin) ? 150 : undefined })
+    const bloques = leer(t.texto, EJES[cin])
+    assert.ok(!/G93/.test(t.texto), "Mach3 no debe llevar G93")
+    const real = minutosReales(t)
+    let programado = 0
+    for (let i = 1; i < bloques.length; i++) {
+      const a = bloques[i - 1], b = bloques[i]
+      if (b.g !== 1 || b.f === null) continue
+      const giro = Math.hypot(...b.ang.map((v, q) => v - a.ang[q]))
+      const largoControl = giro > 1e-4 ? Math.hypot(dist(a.pos, b.pos), giro) : dist(a.pos, b.pos) // así mide Mach3 el bloque
+      programado += largoControl / b.f
+    }
+    assert.ok(Math.abs(programado - real) / real < 0.02, `${cin}: el programa dura ${programado.toFixed(4)} min y el corte real ${real.toFixed(4)} min`)
+  }
+})
+
+test("G93 (LinuxCNC sin TCP): tiempo inverso correcto y regresa a G94 antes de terminar", () => {
+  const cin: Cin = "ac_table"
+  const t = trabajo(cin, "linuxcnc", { tcp: false, inv: true })
+  const bloques = leer(t.texto, EJES[cin])
+  assert.ok(/G93/.test(t.texto), "debe usar G93")
+  const lineas = t.texto.trim().split("\n")
+  assert.ok(lineas.lastIndexOf("G94") > lineas.findIndex((l) => l.includes("G93")), "no regresa a G94")
+  const real = minutosReales(t)
+  let programado = 0, con93 = 0
+  for (let i = 1; i < bloques.length; i++) {
+    const b = bloques[i]
+    if (b.g !== 1 || !b.g93) continue
+    assert.ok(b.f !== null && b.f > 0, `bloque G93 sin F: ${b.linea}`) // en G93 cada bloque lleva su F
+    assert.ok(/F\d/.test(b.linea), `bloque G93 sin F propia: ${b.linea}`)
+    programado += 1 / (b.f as number); con93++
+  }
+  assert.ok(con93 > 20, "casi ningún bloque en G93")
+  assert.ok(Math.abs(programado - real) / real < 0.01, `G93: ${programado.toFixed(4)} min contra ${real.toFixed(4)} min reales`)
+})
+
+test("con TCP el programa lleva coordenadas de pieza y los códigos de cada control", () => {
+  const casos: [string, Cin, RegExp[], RegExp[]][] = [
+    ["fanuc", "bc_table", [/^G43\.4 H\d+$/m, /^G49$/m, /^M30$/m], [/TRAORI/]],
+    ["haas", "bc_table", [/^G234 H\d+$/m, /^G49$/m], [/G43\.4/]],
+    ["siemens", "bc_head", [/^TRAORI$/m, /^TRAFOOF$/m], [/G43/]],
+    ["linuxcnc", "ac_table", [/^G43 H\d+$/m, /^M2$/m], [/M30/]],
+  ]
+  for (const [ctrl, cin, debe, noDebe] of casos) {
+    const t = trabajo(cin, ctrl, { tcp: true, inv: true })
+    for (const r of debe) assert.match(t.texto, r, `${ctrl}: falta ${r}`)
+    for (const r of noDebe) assert.doesNotMatch(t.texto, r, `${ctrl}: sobra ${r}`)
+    assert.doesNotMatch(t.texto, /G93/, `${ctrl}: con TCP no se usa tiempo inverso`)
+    const bloques = leer(t.texto, EJES[cin])
+    let j = 0
+    for (const p of t.puntos) {
+      const q: V3 = [p[0] - t.cero[0], p[1] - t.cero[1], p[2] - t.cero[2]]
+      while (j < bloques.length && dist(bloques[j].pos, q) > 2e-4) j++
+      assert.ok(j < bloques.length, `${ctrl}: el punto ${q} no sale tal cual en el programa`)
+    }
+  }
+})
+
+test("Heidenhain con TCP: M128 al entrar y M129 al salir", () => {
+  const t = trabajo("bc_table", "heidenhain", { tcp: true })
+  assert.match(t.texto, /BEGIN PGM PRUEBA MM/)
+  assert.match(t.texto, /\bM128\b/)
+  assert.match(t.texto, /\bM129\b/)
+  assert.match(t.texto, /END PGM PRUEBA MM/)
+})
+
+test("DSP de mano: sin comentarios, sin G43 y sin cambio de herramienta", () => {
+  const t = trabajo("xyza", "dsp")
+  assert.doesNotMatch(t.texto, /[(;]/)
+  assert.doesNotMatch(t.texto, /G43|M6|G54|M8/)
+  assert.match(t.texto, /^G21 G90 G17$/m)
+})
