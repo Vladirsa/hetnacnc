@@ -87,6 +87,12 @@ export async function asegurarTablaSaldos(knex: any) {
       t.decimal("cargo_procesador", 12, 2).notNullable().defaultTo(0)
     })
   }
+  // Con qué procesador se cobró (stripe | mercadopago | paypal): el panel avisa cuándo le llega a HETNA
+  if (!(await knex.schema.hasColumn(T_SALDO, "procesador"))) {
+    await knex.schema.alterTable(T_SALDO, (t: any) => {
+      t.text("procesador")
+    })
+  }
   lista = true
 }
 
@@ -154,7 +160,8 @@ export async function registrarVenta(c: MedusaContainer, orderId: string): Promi
   // Lo que se cobró al cliente por este pedido (productos + envío) y con qué procesador
   const proveedor = cobrosDe(o).flatMap((c: any) => c.payments || []).map((p: any) => p?.provider_id).find(Boolean)
   const moneda = String(o.currency_code || "mxn").toLowerCase()
-  const cargo = cargoProcesador(procesadorDe(proveedor), productos + r2(Number(o.shipping_total) || 0), moneda)
+  const procesador = procesadorDe(proveedor)
+  const cargo = cargoProcesador(procesador, productos + r2(Number(o.shipping_total) || 0), moneda)
 
   const ahora = new Date()
   await knex(T_SALDO)
@@ -167,6 +174,7 @@ export async function registrarVenta(c: MedusaContainer, orderId: string): Promi
       envio: r2(Number(o.shipping_total) || 0),
       comision,
       cargo_procesador: cargo,
+      procesador,
       envio_al_taller: digital ? false : null,
       digital,
       estado: digital ? "disponible" : "pendiente",
@@ -480,6 +488,7 @@ export function filaParaRespuesta(f: any) {
     envio: Number(f.envio),
     comision: Number(f.comision),
     cargo_procesador: Number(f.cargo_procesador) || 0,
+    procesador: f.procesador ?? null,
     neto: netoTaller(f),
     digital: f.digital,
     estado: f.estado,
