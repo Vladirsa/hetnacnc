@@ -5,6 +5,7 @@
 // sirven, y la lista de las que están atoradas hoy para actuar.
 import { useEffect, useState } from "react"
 import type { CSSProperties } from "react"
+import { aCsv, aTexto, filasDeResultados } from "./exportar"
 
 type Datos = {
   dias: number
@@ -309,6 +310,26 @@ export default function Resultados() {
     cargar<DatosCompra>(dias, "/admin/hetna-embudo").then(setCompra).catch((e) => setErrorCompra(e.message))
   }, [dias])
 
+  const [aviso, setAviso] = useState<string | null>(null)
+  const filas = () => filasDeResultados(dias, compra, d)
+  const bajar = () => {
+    const blob = new Blob(["\ufeff" + aCsv(filas())], { type: "text/csv;charset=utf-8" })
+    const a = document.createElement("a")
+    a.href = URL.createObjectURL(blob)
+    a.download = `resultados-hetna-${dias}d-${new Date().toISOString().slice(0, 10)}.csv`
+    a.click()
+    URL.revokeObjectURL(a.href)
+  }
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(aTexto(filas()))
+      setAviso("Copiado. Pégalo en la conversación.")
+    } catch {
+      setAviso("No se pudo copiar; usa «Exportar CSV».")
+    }
+    setTimeout(() => setAviso(null), 4000)
+  }
+
   return (
     <div style={{ padding: 24, maxWidth: 1000, color: C.texto }}>
       <h1 style={{ margin: "0 0 4px", fontSize: 22 }}>Resultados</h1>
@@ -323,7 +344,17 @@ export default function Resultados() {
             {n} días
           </button>
         ))}
+        <span style={{ flex: 1 }} />
+        <button type="button" onClick={bajar} disabled={!compra && !d}
+          style={{ cursor: "pointer", borderRadius: 999, padding: "6px 14px", fontSize: 13, fontWeight: 600, border: `1px solid ${C.borde}`, background: C.fondo, color: C.texto }}>
+          Exportar CSV
+        </button>
+        <button type="button" onClick={copiar} disabled={!compra && !d}
+          style={{ cursor: "pointer", borderRadius: 999, padding: "6px 14px", fontSize: 13, fontWeight: 600, border: `1px solid ${C.borde}`, background: C.fondo, color: C.texto }}>
+          Copiar como texto
+        </button>
       </div>
+      {aviso && <p style={{ ...tenue, margin: "-6px 0 10px" }}>{aviso}</p>}
       <h2 style={{ margin: "4px 0 4px", fontSize: 18 }}>Embudo de compra</h2>
       <p style={{ ...tenue, margin: "0 0 10px", fontSize: 13 }}>De quien abre una herramienta o arma un carrito hasta quien paga, en los últimos {dias} días.</p>
       {errorCompra ? <p style={{ color: C.rojo }}>{errorCompra}</p> : !compra ? <p style={tenue}>Cargando…</p> : <EmbudoCompra d={compra} />}
