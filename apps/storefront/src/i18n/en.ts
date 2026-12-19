@@ -107,6 +107,7 @@ export const EN: Record<string, string> = {
   "Abriendo…": "Opening…",
   "Abriendo herramienta…": "Opening tool…",
   "Mi proyecto": "My project",
+  "Mostrar herramientas": "Show tools",
   "tallado y accesorios": "carving and accessories",
   "tallado 3D desde una imagen o un diseño": "3D carving from an image or a design",
   "piezas listas para fabricar": "ready-to-make parts",
