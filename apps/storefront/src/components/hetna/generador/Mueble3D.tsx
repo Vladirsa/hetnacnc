@@ -555,9 +555,11 @@ export default function Mueble3D({
         const s = st.current
         if (!s) return null
         const w0 = renderer.domElement.width, h0 = renderer.domElement.height, pr = renderer.getPixelRatio()
+        const tam0 = renderer.getSize(new THREE.Vector2()) // tamaño en píxeles CSS, tal cual estaba
         const tope = Math.min(4096, renderer.capabilities.maxTextureSize || 4096)
-        const ancho = Math.round(Math.min(tope, Math.max(w0, opc.ancho)))
-        const alto = Math.round((ancho * h0) / w0)
+        // el lado más largo no pasa del tope (si el panel es muy alto, se reduce el ancho en proporción)
+        const k = Math.min(tope / Math.max(w0, h0), Math.max(1, opc.ancho / w0))
+        const ancho = Math.round(w0 * k), alto = Math.round(h0 * k)
         const ocultar: THREE.Object3D[] = []
         for (const o of [s.fantasma, s.marca, s.rejilla, s.cotasG]) if (o) ocultar.push(o)
         const visibles = ocultar.map((o) => o.visible)
@@ -577,7 +579,7 @@ export default function Mueble3D({
           sombra(2048)
           ocultar.forEach((o, i) => (o.visible = visibles[i]))
           renderer.setPixelRatio(pr)
-          renderer.setSize(w0 / pr, h0 / pr, false)
+          renderer.setSize(tam0.x, tam0.y, false)
           renderer.render(scene, camera)
         }
       }
