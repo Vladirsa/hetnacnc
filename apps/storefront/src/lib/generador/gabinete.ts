@@ -27,6 +27,7 @@ export type OpcionesGabinete = {
   gFrente: number // grosor de puertas y frentes
   repisasMovibles?: boolean // sobre pines (sistema 32) en vez de fijas
   repisasZ?: number[] // alturas (mm desde el piso del mueble) de cada repisa; si se da, manda sobre `repisas` y el reparto parejo
+  divisionesX?: number[] // divisiones verticales: centro de cada una, en mm desde el costado izquierdo (cada hueco lleva sus repisas)
   cajonesInternos?: number // closet: cajones abajo, detrás de las puertas (0 a 4)
   colgador?: boolean // closet: maletero arriba y tubo para colgar la ropa debajo (las repisas van bajo el tubo)
   // esquinero: de qué lado queda el panel ciego (donde llega el otro tramo) y cuánto mide
@@ -153,17 +154,26 @@ export function gabinete(o0: OpcionesGabinete): { tableros: TableroC[]; avisos: 
   const zSep = zInt1 - altoCajonArriba - e
   if (o.frente === "cajon-puertas") t.push({ nombre: "Separador del cajón", plano: "horizontal", rol: "estructura", x0: xi0, x1: xi1, y0: 0, y1: Math.max(100, (o.fondoTipo === "ranura" ? F - RANURA.desde - RANURA.ancho : F) - 5), z0: zSep, z1: zSep + e })
   const zRep1 = o.frente === "cajon-puertas" ? zSep : zTopeRepisas
+  // divisiones verticales: del piso interior al techo; sólo en los que tienen un solo hueco libre
+  const huecos = huecosDivisiones(o, xi0, xi1, e)
+  if (o.divisionesX?.length && !huecos.permitido) avisos.push("Este mueble (cajones, ropa colgada o cajones por dentro) no lleva divisiones verticales: se quitaron.")
+  else if (o.divisionesX && huecos.centros.length < o.divisionesX.length) avisos.push("Alguna división no cabe donde se pidió (muy junto a un costado o a otra división): se movió o se quitó.")
+  if (huecos.permitido) huecos.centros.forEach((c, k) => t.push({ nombre: `División ${k + 1}`, plano: "lateral", rol: "estructura", x0: c - e / 2, x1: c + e / 2, y0: 0, y1: fondoRepisa, z0: zInt0, z1: zInt1 }))
+  const segs = huecos.permitido ? huecos.segmentos : [[xi0, xi1] as [number, number]]
   if (o.frente !== "cajones") {
     const zs = alturasRepisas(o, zBase, zRep1, e)
     if (o.repisasZ && (zs.length < o.repisasZ.length || o.repisasZ.some((z, k) => Math.abs(z - zs[k]) > 1)))
       avisos.push("Algunas repisas no caben a la altura pedida (techo, cajones, ropa colgada o muy juntas): se movieron o se quitaron.")
-    zs.forEach((z, k) => {
-      const i = k + 1
-      t.push(
-        o.repisasMovibles
-          ? { nombre: zs.length > 1 ? `Repisa movible ${i}` : "Repisa movible", plano: "horizontal", rol: "repisa", x0: xi0 + 1, x1: xi1 - 1, y0: 0, y1: fondoRepisa - 5, z0: z, z1: z + e }
-          : { nombre: zs.length > 1 ? `Repisa ${i}` : "Repisa", plano: "horizontal", rol: "estructura", x0: xi0, x1: xi1, y0: 0, y1: fondoRepisa, z0: z, z1: z + e },
-      )
+    segs.forEach(([sx0, sx1], j) => {
+      const sufijo = segs.length > 1 ? ` (hueco ${j + 1})` : ""
+      zs.forEach((z, k) => {
+        const i = k + 1
+        t.push(
+          o.repisasMovibles
+            ? { nombre: (zs.length > 1 ? `Repisa movible ${i}` : "Repisa movible") + sufijo, plano: "horizontal", rol: "repisa", x0: sx0 + 1, x1: sx1 - 1, y0: 0, y1: fondoRepisa - 5, z0: z, z1: z + e }
+            : { nombre: (zs.length > 1 ? `Repisa ${i}` : "Repisa") + sufijo, plano: "horizontal", rol: "estructura", x0: sx0, x1: sx1, y0: 0, y1: fondoRepisa, z0: z, z1: z + e },
+        )
+      })
     })
   }
   // fondo
@@ -244,4 +254,21 @@ export function alturasRepisas(o: { repisas: number; repisasZ?: number[] }, zBas
     if (out.length === 0 || c - out[out.length - 1] >= e + 20) out.push(c)
   }
   return out
+}
+
+const HUECO_MIN = 80 // un hueco entre divisiones o costados no baja de esto (mm)
+
+/** Divisiones verticales ya acomodadas (centros ordenados, sin pegarse) y los huecos que dejan entre los costados. */
+export function huecosDivisiones(o: { frente: string; colgador?: boolean; cajonesInternos?: number; divisionesX?: number[] }, xi0: number, xi1: number, e: number): { permitido: boolean; centros: number[]; segmentos: [number, number][] } {
+  const permitido = !["cajones", "cajon-puertas"].includes(o.frente) && !o.colgador && !(o.cajonesInternos && o.cajonesInternos > 0)
+  const centros: number[] = []
+  if (permitido)
+    for (const x of [...(o.divisionesX || [])].filter(Number.isFinite).sort((a, b) => a - b)) {
+      const c = Math.min(xi1 - e / 2 - HUECO_MIN, Math.max(xi0 + e / 2 + HUECO_MIN, x))
+      if (centros.length === 0 ? c - e / 2 - xi0 >= HUECO_MIN - 0.5 : c - centros[centros.length - 1] - e >= HUECO_MIN - 0.5) centros.push(c)
+    }
+  const cortes = [xi0, ...centros.flatMap((c) => [c - e / 2, c + e / 2]), xi1]
+  const segmentos: [number, number][] = []
+  for (let i = 0; i < cortes.length; i += 2) segmentos.push([cortes[i], cortes[i + 1]])
+  return { permitido, centros, segmentos }
 }

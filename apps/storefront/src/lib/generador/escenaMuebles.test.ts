@@ -399,4 +399,21 @@ describe("repisas a mano (repisasEn)", () => {
     const e = armarEscena([{ ...itemNuevo("abierto-bajo")!, repisasEn: [300, 305] }], ESCENA_INICIO)
     expect(e.avisos.some((a) => /repisas no caben/.test(a.texto ?? String(a)))).toBe(true)
   })
+  test("divisiones verticales: una pieza por división y repisas por hueco", () => {
+    const e = armarEscena([{ ...itemNuevo("abierto-bajo")!, ancho: 800, repisasEn: [300], divisionesX: [400] }], ESCENA_INICIO)
+    const n = (re: RegExp) => e.tableros.filter((t) => re.test(t.nombre)).length
+    expect(n(/División/)).toBe(1)
+    expect(n(/Repisa/)).toBe(2)
+  })
+  test("divisiones: sin lugar o en mueble con cajones se avisan y se quitan", () => {
+    const c = armarEscena([{ ...itemNuevo("cajonera-3")!, divisionesX: [300] }], ESCENA_INICIO)
+    expect(c.tableros.some((t) => /División/.test(t.nombre))).toBe(false)
+    expect(c.avisos.length).toBeGreaterThan(0)
+    const j = armarEscena([{ ...itemNuevo("abierto-bajo")!, ancho: 800, divisionesX: [400, 410] }], ESCENA_INICIO)
+    expect(j.tableros.filter((t) => /División/.test(t.nombre)).length).toBe(1)
+  })
+  test("leerDoc limpia las divisiones", () => {
+    const d = leerDoc({ items: [{ id: "abc", modelo: "abierto-bajo", ancho: 800, alto: 720, fondo: 560, divisionesX: [500, "x", null, 200] }], cuarto: {} })!
+    expect(d.items[0].divisionesX).toEqual([200, 500])
+  })
 })
