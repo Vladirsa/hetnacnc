@@ -1299,7 +1299,8 @@ export function ProgramaMuebles({ modos, entrada }: { modos?: React.ReactNode; e
                     <Contador etiqueta="Cajones" valor={efectivo!.cajones} min={1} max={8} cambiar={(n) => editar({ cajones: n })} />
                   ) : (
                     <>
-                      <Contador etiqueta="Repisas" valor={efectivo!.repisas} min={0} max={8} cambiar={(n) => editar({ repisas: n })} />
+                      <Contador etiqueta="Repisas" valor={sel.repisasEn ? sel.repisasEn.length : efectivo!.repisas} min={0} max={8} cambiar={(n) => editar({ repisas: n, repisasEn: undefined })} />
+                      <RepisasAMano alto={sel.alto} zs={sel.repisasEn} reparto={Array.from({ length: efectivo!.repisas }, (_, k) => Math.round(((k + 1) * sel.alto) / (efectivo!.repisas + 1)))} cambiar={(zs) => editar(zs ? { repisasEn: zs, repisas: zs.length } : { repisasEn: undefined })} />
                       {efectivo!.repisas > 0 && (
                         <label className="flex items-center gap-2 text-[12px] text-[#C9D2E0]">
                           <input type="checkbox" checked={efectivo!.movibles} onChange={(e) => editar({ movibles: e.target.checked })} className="h-4 w-4 accent-[#FF6A1A]" />
@@ -1561,3 +1562,39 @@ export function ProgramaMuebles({ modos, entrada }: { modos?: React.ReactNode; e
   )
 }
 
+
+/** Repisas con la altura que se quiera (mm desde el piso del mueble): sin esto se reparten parejo. */
+function RepisasAMano({ alto, zs, reparto, cambiar }: { alto: number; zs?: number[]; reparto: number[]; cambiar: (zs: number[] | null) => void }) {
+  if (!zs)
+    return (
+      <button type="button" data-testid="repisas-a-mano" onClick={() => cambiar(reparto.length ? reparto : [Math.round(alto / 2)])} className="self-start rounded-md border border-[#2B3A55] px-2 py-1 text-[11px] font-semibold text-[#C9D2E0] hover:border-[#FF6A1A]">
+        Poner cada repisa a la altura que quiera
+      </button>
+    )
+  const poner = (i: number, v: number) => cambiar(zs.map((z, k) => (k === i ? Math.max(0, Math.min(alto, Math.round(v) || 0)) : z)).sort((a, b) => a - b))
+  return (
+    <div className="flex flex-col gap-1.5 rounded-md border border-[#2B3A55] p-2" data-testid="lista-repisas">
+      <p className="text-[11px] leading-snug text-[#8A97AB]">Altura de cada repisa, en mm desde el piso del mueble. Si una no cabe o queda pegada a otra, al armar el mueble se mueve o se quita y sale un aviso.</p>
+      {zs.map((z, i) => (
+        <div key={i} className="flex items-center gap-2 text-[12px] text-[#C9D2E0]">
+          <span className="w-16">Repisa {i + 1}</span>
+          <input key={`${i}-${z}`} type="number" min={0} max={alto} step={10} defaultValue={z} aria-label={`Altura de la repisa ${i + 1} en mm`} onBlur={(e) => e.target.value !== "" && Number(e.target.value) !== z && poner(i, Number(e.target.value))} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className="w-20 rounded bg-[#0F1829] px-2 py-1 text-right text-white" />
+          <span>mm</span>
+          <button type="button" aria-label={`Quitar la repisa ${i + 1}`} onClick={() => cambiar(zs.filter((_, k) => k !== i))} className="ml-auto text-[#FF6A1A]">
+            Quitar
+          </button>
+        </div>
+      ))}
+      <div className="flex gap-2">
+        {zs.length < 8 && (
+          <button type="button" onClick={() => cambiar([...zs, Math.round(alto / 2)].sort((a, b) => a - b))} className="rounded-md border border-[#2B3A55] px-2 py-1 text-[11px] font-semibold text-[#C9D2E0] hover:border-[#FF6A1A]">
+            + Agregar repisa
+          </button>
+        )}
+        <button type="button" onClick={() => cambiar(null)} className="rounded-md px-2 py-1 text-[11px] text-[#8A97AB] underline">
+          Repartirlas parejo
+        </button>
+      </div>
+    </div>
+  )
+}

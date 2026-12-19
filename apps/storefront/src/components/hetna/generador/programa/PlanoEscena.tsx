@@ -362,7 +362,8 @@ function Frente({ it, x0, x1, z0, z1, grosor, puertas }: { it: ItemEscena; x0: n
   }
   if (f === "nada") {
     const n = it.repisas ?? op.repisas ?? 1
-    for (let i = 1; i <= n; i++) L(x0, zBase + ((z1 - zBase) * i) / (n + 1), x1, zBase + ((z1 - zBase) * i) / (n + 1), `r${i}`, "5 4")
+    if (it.repisasEn) for (const [i, z] of it.repisasEn.entries()) L(x0, z0 + z + grosor / 2, x1, z0 + z + grosor / 2, `r${i}`, "5 4")
+    else for (let i = 1; i <= n; i++) L(x0, zBase + ((z1 - zBase) * i) / (n + 1), x1, zBase + ((z1 - zBase) * i) / (n + 1), `r${i}`, "5 4")
   }
   // bisagras de cazoleta: un círculo de Ø35 por cada una, del lado donde cuelga la puerta
   for (const [i, pu] of (puertas || []).entries())
