@@ -1,6 +1,6 @@
 // PDF del presupuesto de muebles (B5): con cuenta gratis, 1 diseño al mes.
 // Se suelta sin límite:
-//   - si ya pagó la descarga de ESE diseño ($20 mueble suelto, $50 proyecto),
+//   - si ya pagó la descarga de ESE diseño ($50 cada diseño),
 //   - o con plan de pago Taller, Pro o Industrial.
 // El mismo diseño se puede volver a abrir en el mes sin gastar otro presupuesto.
 // Se cuenta por mes de México (cotizador-plan.ts mesActual).

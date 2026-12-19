@@ -44,7 +44,7 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
     return res.status(402).json({
       ok: false,
       cupo: true,
-      mensaje: `Tu cuenta gratis incluye ${PRESUPUESTOS_GRATIS_MES} presupuesto al mes y ya lo usaste. Baja los archivos de este diseño ($20 un mueble suelto, $50 un proyecto) y su presupuesto queda libre, o con plan Taller, Pro o Industrial es sin límite.`,
+      mensaje: `Tu cuenta gratis incluye ${PRESUPUESTOS_GRATIS_MES} presupuesto al mes y ya lo usaste. Baja los archivos de este diseño ($50 cada diseño) y su presupuesto queda libre, o con plan Taller, Pro o Industrial es sin límite.`,
     })
   }
   await anotarActividad(knex, customerId)

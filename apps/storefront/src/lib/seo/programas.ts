@@ -18,7 +18,7 @@ export type Programa = {
 }
 
 const CREDITOS =
-  "Diseñar, editar en 3D, ver medidas, costo y presupuesto y mandar a maquilar es gratis. Pagas al bajar los archivos para fabricar: un mueble suelto, 4 créditos ($20 MXN); un proyecto o cocina, 10 créditos ($50 MXN); con plan Taller, Pro o Industrial va incluido. Al abrir tu cuenta recibes 5 créditos de regalo y un diseño que ya pagaste no se vuelve a cobrar."
+  "Diseñar, editar en 3D, ver medidas, costo y presupuesto y mandar a maquilar es gratis. Pagas al bajar los archivos para fabricar: cada diseño (mueble suelto, proyecto o cocina), 10 créditos ($50 MXN); con plan Taller, Pro o Industrial va incluido. Al abrir tu cuenta recibes 5 créditos de regalo y un diseño que ya pagaste no se vuelve a cobrar."
 
 export const PROGRAMAS: Programa[] = [
   {
@@ -96,7 +96,7 @@ export const PROGRAMAS: Programa[] = [
       "Vistas estándar y rayos X para revisar barrenos",
       "Envío al CAM 2D para sacar el G-code de tu máquina",
     ],
-    precio: "Leer la imagen con IA cuesta 2 créditos (se regresan si no sirve). Diseñar y editar es gratis; bajar los archivos, $20 MXN un mueble suelto o $50 MXN un proyecto (incluido con plan de taller).",
+    precio: "Leer la imagen con IA cuesta 2 créditos (se regresan si no sirve). Diseñar y editar es gratis; bajar los archivos, $50 MXN cada diseño (incluido con plan de taller).",
     preguntas: [
       { p: "¿Qué tipo de muebles reconoce?", r: "Muebles de tablero plano a escuadra: libreros, repisas, mesas, bancos, exhibidores y gabinetes. Las curvas se aproximan con rectángulos." },
       { p: "¿Necesito saber dibujar en CAD?", r: "No. La foto se convierte en piezas y todo lo demás se cambia con números y botones." },
@@ -161,7 +161,7 @@ export const PROGRAMAS: Programa[] = [
       { t: "Imprime o manda el PDF", d: "Presupuesto para tu cliente, planos para tu taller y etiquetas para las piezas." },
     ],
     incluye: ["Vistas acotadas y lista de corte", "Plano de cada pieza con barrenos", "Etiquetas A4 de 70 × 37 mm con QR", "Presupuesto con IVA, anticipo y entrega", "Envío al cotizador con tus tarifas"],
-    precio: "El presupuesto es gratis. Los planos y las etiquetas se activan al bajar el diseño ($20 MXN un mueble suelto, $50 MXN un proyecto; incluido con plan de taller).",
+    precio: "El presupuesto es gratis. Los planos y las etiquetas se activan al bajar el diseño ($50 MXN cada diseño; incluido con plan de taller).",
     preguntas: [{ p: "¿El presupuesto lleva mi marca?", r: "Lleva el nombre y el teléfono de tu taller, y se guardan para la próxima vez." }],
     palabras: ["planos de taller", "presupuesto de muebles", "etiquetas de piezas"],
   },

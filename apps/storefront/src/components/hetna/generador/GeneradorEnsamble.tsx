@@ -343,7 +343,7 @@ export function GeneradorEnsamble({ cabecera }: { cabecera?: React.ReactNode }) 
                 }}
                 className="rounded-[8px] bg-[#C2560A] px-3 py-2.5 text-[13.5px] font-semibold text-white hover:bg-[#A84A08] disabled:opacity-50"
               >
-                <T>{cobrando ? "Cobrando…" : "Descargar DXF, SVG y PDF · 4 créditos ($20 MXN)"}</T>
+                <T>{cobrando ? "Cobrando…" : "Descargar DXF, SVG y PDF · 10 créditos ($50 MXN)"}</T>
               </button>
               {avisoCobro && (
                 <span className="text-[12px] text-[#F6B8AE]">
