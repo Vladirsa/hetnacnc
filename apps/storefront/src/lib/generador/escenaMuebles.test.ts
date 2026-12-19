@@ -366,3 +366,28 @@ describe("canto por orilla", () => {
     expect(d.items[0].piezas).toEqual({ Techo: { canto: ["u0", "v1"] }, Piso: { canto: [] } })
   })
 })
+
+describe("repisas a mano (repisasEn)", () => {
+  const base = { ...itemNuevo("abierto-bajo")!, frente: "nada" as const }
+  const repisas = (it: Record<string, unknown>) => {
+    const e = armarEscena([{ ...base, ...it } as never], ESCENA_INICIO)
+    return e.tableros.filter((t) => /Repisa/.test(t.nombre)).map((t) => Math.round(t.z0))
+  }
+  test("las alturas dadas mandan sobre el reparto parejo", () => {
+    expect(repisas({ repisas: 3, repisasEn: [300, 500] })).toEqual([300, 500])
+  })
+  test("se acomodan dentro del hueco y no se pegan", () => {
+    const zs = repisas({ repisasEn: [-50, 5000, 5000] })
+    expect(zs.length).toBe(2)
+    expect(zs[0]).toBeLessThan(zs[1])
+    expect(zs[1]).toBeLessThan(720)
+  })
+  test("sin alturas se reparten parejo", () => {
+    expect(repisas({ repisas: 2 }).length).toBe(2)
+  })
+  test("leerDoc limpia las alturas de las repisas", () => {
+    const d = leerDoc({ items: [{ id: "abc", modelo: "abierto-bajo", ancho: 300, alto: 720, fondo: 560, repisasEn: [500, "x", -20, 99999, null, 200] }], cuarto: {} })!
+    expect(d.items[0].repisasEn).toEqual([0, 200, 500, 2600])
+    expect(leerDoc({ items: [{ id: "abc", modelo: "abierto-bajo", ancho: 300, alto: 720, fondo: 560 }], cuarto: {} })!.items[0].repisasEn).toBeUndefined()
+  })
+})

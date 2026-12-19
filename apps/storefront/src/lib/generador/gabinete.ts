@@ -26,6 +26,7 @@ export type OpcionesGabinete = {
   cajones: number
   gFrente: number // grosor de puertas y frentes
   repisasMovibles?: boolean // sobre pines (sistema 32) en vez de fijas
+  repisasZ?: number[] // alturas (mm desde el piso del mueble) de cada repisa; si se da, manda sobre `repisas` y el reparto parejo
   cajonesInternos?: number // closet: cajones abajo, detrás de las puertas (0 a 4)
   colgador?: boolean // closet: maletero arriba y tubo para colgar la ropa debajo (las repisas van bajo el tubo)
   // esquinero: de qué lado queda el panel ciego (donde llega el otro tramo) y cuánto mide
@@ -151,15 +152,17 @@ export function gabinete(o0: OpcionesGabinete): { tableros: TableroC[]; avisos: 
   const zSep = zInt1 - altoCajonArriba - e
   if (o.frente === "cajon-puertas") t.push({ nombre: "Separador del cajón", plano: "horizontal", rol: "estructura", x0: xi0, x1: xi1, y0: 0, y1: Math.max(100, (o.fondoTipo === "ranura" ? F - RANURA.desde - RANURA.ancho : F) - 5), z0: zSep, z1: zSep + e })
   const zRep1 = o.frente === "cajon-puertas" ? zSep : zTopeRepisas
-  if (o.frente !== "cajones")
-    for (let i = 1; i <= o.repisas; i++) {
-      const z = zBase + ((zRep1 - zBase) * i) / (o.repisas + 1) - e / 2
+  if (o.frente !== "cajones") {
+    const zs = alturasRepisas(o, zBase, zRep1, e)
+    zs.forEach((z, k) => {
+      const i = k + 1
       t.push(
         o.repisasMovibles
-          ? { nombre: o.repisas > 1 ? `Repisa movible ${i}` : "Repisa movible", plano: "horizontal", rol: "repisa", x0: xi0 + 1, x1: xi1 - 1, y0: 0, y1: fondoRepisa - 5, z0: z, z1: z + e }
-          : { nombre: o.repisas > 1 ? `Repisa ${i}` : "Repisa", plano: "horizontal", rol: "estructura", x0: xi0, x1: xi1, y0: 0, y1: fondoRepisa, z0: z, z1: z + e },
+          ? { nombre: zs.length > 1 ? `Repisa movible ${i}` : "Repisa movible", plano: "horizontal", rol: "repisa", x0: xi0 + 1, x1: xi1 - 1, y0: 0, y1: fondoRepisa - 5, z0: z, z1: z + e }
+          : { nombre: zs.length > 1 ? `Repisa ${i}` : "Repisa", plano: "horizontal", rol: "estructura", x0: xi0, x1: xi1, y0: 0, y1: fondoRepisa, z0: z, z1: z + e },
       )
-    }
+    })
+  }
   // fondo
   if (o.fondoTipo === "ranura") {
     const meter = RANURA.prof - 1 // se mete 7 mm en cada ranura
@@ -225,4 +228,17 @@ export function gabinete(o0: OpcionesGabinete): { tableros: TableroC[]; avisos: 
     }
   }
   return { tableros: t, avisos }
+}
+
+/** Altura de la cara de abajo de cada repisa: las que se pidieron (`repisasZ`, acomodadas dentro del hueco y sin pegarse) o el reparto parejo. */
+export function alturasRepisas(o: { repisas: number; repisasZ?: number[] }, zBase: number, zTope: number, e: number): number[] {
+  if (!o.repisasZ) return Array.from({ length: o.repisas }, (_, k) => zBase + ((zTope - zBase) * (k + 1)) / (o.repisas + 1) - e / 2)
+  const lim0 = zBase, lim1 = zTope - e
+  if (lim1 < lim0) return []
+  const out: number[] = []
+  for (const z of [...o.repisasZ].filter(Number.isFinite).sort((a, b) => a - b)) {
+    const c = Math.min(lim1, Math.max(lim0, z))
+    if (out.length === 0 || c - out[out.length - 1] >= e + 20) out.push(c)
+  }
+  return out
 }

@@ -86,6 +86,7 @@ export function leerDoc(g: unknown): Doc | null {
         repisas: typeof it.repisas === "number" ? num(it.repisas, 0, 8, 0) : undefined,
         cajones: typeof it.cajones === "number" ? num(it.cajones, 1, 8, 3) : undefined,
         cajonesInt: typeof it.cajonesInt === "number" ? num(it.cajonesInt, 0, 4, 0) : undefined,
+        repisasEn: Array.isArray(it.repisasEn) ? it.repisasEn.filter((z): z is number => typeof z === "number" && Number.isFinite(z)).slice(0, 8).map((z) => Math.round(num(z, 0, 2600, 0))).sort((a, b) => a - b) : undefined,
         movibles: typeof it.movibles === "boolean" ? it.movibles : undefined,
         ancho: num(it.ancho, esRelleno(it.modelo) ? ANCHO_MIN_RELLENO : 150, maxAncho(it.modelo), md.ancho),
         alto: num(it.alto, 200, 2600, md.alto),
