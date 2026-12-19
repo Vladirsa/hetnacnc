@@ -30,6 +30,7 @@ import { FichaMaterial } from "@/components/hetna/cam/FichaMaterial"
 import { PREFIJO_PROPIO, esMaterialPropio, idPropio, paraElMotor, resumenMaterial } from "@/lib/cam/materiales-cam"
 import { catalogoPorGrupo, yaEsta } from "@/lib/cam/catalogo-fresas"
 import { resumenMaquina } from "@/lib/cam/maquinas-ejes"
+import { nombreDelPrograma, revisarContraMaquina } from "@/lib/cam/hoja-preparacion"
 import { ProbadoCam } from "@/components/hetna/cam/ProbadoCam"
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
 import { acomodarPiezas } from "@/lib/cam/acomodar"
@@ -888,6 +889,10 @@ export function EstudioCam2D() {
       const datos = o && plasma ? [`${o.velocidad} mm/min`, `kerf ${o.kerf || "1.5"} mm`, `${tr("perforar a")} ${o.alturaPerf || "3.5"} mm`, `${tr("cortar a")} ${o.alturaCorte || "1.5"} mm`].join(" · ") : o && !laser ? [`${tr("prof.")} ${o.profundidad || espesor} mm`, o.rpm ? `${o.rpm} rpm` : "", o.avance ? `${o.avance} mm/min` : "", o.alivio && o.alivio !== "ninguno" ? `${tr(o.alivio === "t" ? "alivio en T" : "alivio hueso")}` : "", o.pestanas && CON_PESTANAS.includes(o.tipo) ? tr("con pestañas") : ""].filter(Boolean).join(" · ") : o ? `${o.potencia}% · ${o.velocidad} mm/min · ${o.pasadas} ${tr("pasada(s)")}` : ""
       return `<tr><td>${i + 1}</td><td>${esc(tr(NOMBRE_OP[po.tipo] || po.nombre))}</td><td>${esc(po.capa || tr("todas"))}</td><td>${esc(tr(herr) + t)}</td><td>${esc(datos)}</td><td class="n">${po.figuras}</td><td class="n">${reloj(po.minutos)}</td></tr>`
     }).join("")
+    const revisiones = revisarContraMaquina(plan.medidas as [number, number], maquina, ops.map((o) => ({ rpm: o.rpm, avance: o.avance })), enIngles)
+    const avisosHoja = [...plan.advertencias.map((a) => tr(a)), ...revisiones]
+    const seguridadHoja = plasma ? 20 : 5
+    const hojaAnidada = anidarHojas && anidado ? `${anidado.totalPiezas} ${tr("piezas en")} ${anidado.hojas.length} ${tr(anidado.hojas.length === 1 ? "hoja" : "hojas")} ${tr("de")} ${numero(hoja.ancho) || 1220} × ${numero(hoja.largo) || 2440} mm · ${tr("aprovechamiento")} ${Math.round(anidado.aprovechamiento * 100)}%${anidado.hojas.length > 1 ? ` · ${tr("hoja")} ${hojaActual + 1}` : ""}` : ""
     // cambios de herramienta en orden
     const cambios: string[] = []
     ops.forEach((o) => {
@@ -903,11 +908,14 @@ svg{max-width:100%;height:auto;max-height:360px;display:block;margin:0 auto}.bar
 <h1>${tr("Hoja de trabajo")} · ${esc(archivo?.name || "pieza")}</h1><div>${new Date().toLocaleString(enIngles ? "en-US" : "es-MX")} · HETNA CAM Studio 2D</div>
 <div class="fila" style="margin-top:10px"><div class="caja"><b>${tr("Material:")}</b> ${esc(tr(nombreMat))} · ${esc(espesor)} mm<br><b>${tr("Medidas del trabajo:")}</b> ${plan.medidas[0]} × ${plan.medidas[1]} mm<br><b>${tr("Máquina:")}</b> ${esc(tr(maquina.nombre))} · ${esc(POSTS.find((p) => p.id === maquina.post)?.nombre || maquina.post)}${atc ? ` · ${tr("cambiador automático")}` : ""}</div>
 <div class="caja"><b>${tr("Tiempo estimado:")}</b> ${reloj(plan.tiempo_estimado_min)}${plan.tiempo_estimado_min >= 60 ? " min" : " min"}<br><b>${tr("Corte:")}</b> ${(plan.largo_corte_mm / 1000).toFixed(2)} m<br><b>${tr("Origen:")}</b> ${tr(origen ? "esquina de abajo a la izquierda del dibujo" : "el del archivo")} · <b>Z0</b> ${tr("en la cara del material")}</div></div>
+<div class="fila" style="margin-top:10px"><div class="caja"><b>${tr("Programa:")}</b> ${esc(nombreDelPrograma(archivo?.name, EXTENSION[maquina.post]))}<br><b>${tr("Altura de seguridad:")}</b> ${seguridadHoja} mm${hojaAnidada ? `<br><b>${tr("Hoja:")}</b> ${esc(hojaAnidada)}` : ""}${costo ? `<br><b>${tr("Costo de máquina:")}</b> $${Math.round(costo)} MXN` : ""}</div>
+<div class="caja">${["Folio", "Operador", "Fecha de corrida"].map((c) => `<div style="margin-bottom:6px"><b>${tr(c)}:</b> <span style="display:inline-block;border-bottom:1px solid #333;width:60%">&nbsp;</span></div>`).join("")}</div></div>
 <h2>${tr("Vista del trabajo")}</h2>${dibujoSVG(dibujo, "vista")}
 <h2>${tr("Operaciones (en este orden)")}</h2><div class="tabla"><table><tr><th>#</th><th>${tr("Operación")}</th><th>${tr("Capa")}</th><th>${tr("Herramienta")}</th><th>${tr("Datos")}</th><th>${tr("Figuras")}</th><th>${tr("Tiempo")}</th></tr>${filas}</table></div>
 ${!laser && !plasma ? `<h2>${tr("Herramientas en orden")}</h2><ol>${cambios.map((c) => `<li>${esc(c)}</li>`).join("")}</ol>` : ""}
-${plan.advertencias.length ? `<h2>${tr("Avisos")}</h2><ul>${plan.advertencias.map((a) => `<li>${esc(tr(a))}</li>`).join("")}</ul>` : ""}
-<h2>${tr("Antes de arrancar")}</h2><div>${(plasma ? ["Lámina plana y bien sujeta", "Cero X/Y en el origen", "Cero Z en la cara de la lámina", "Boquilla y electrodo en buen estado", "Aire seco y presión correcta", "Pinza de tierra firme y mesa con extracción"] : ["Material sujeto y plano", "Cero X/Y en el origen", "Cero Z en la cara del material", "Fresa correcta y apretada", "Primera pasada en vacío o con avance reducido", "Aspiración y protección"]).map((c) => `<span class="check"></span>${tr(c)}`).join(" · ")}</div>
+${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
+<h2>${tr("Antes de arrancar")}</h2><div>${(plasma ? ["Lámina plana y bien sujeta", "Cero X/Y en el origen", "Cero Z en la cara de la lámina", "Boquilla y electrodo en buen estado", "Aire seco y presión correcta", "Pinza de tierra firme y mesa con extracción"] : ["Material sujeto y plano", "Cero X/Y en el origen", "Cero Z en la cara del material", "Fresa correcta y apretada", "Primera pasada en vacío o con avance reducido", "Aspiración y protección"]).concat(["Primera pieza revisada (medidas y acabado)"]).map((c) => `<span class="check"></span>${tr(c)}`).join(" · ")}</div>
+<h2>${tr("Notas")}</h2><div style="height:70px;border:1px solid #bbb;border-radius:6px"></div>
 </div></body></html>`
     setAvisoDoc(abrirDocumento(html) ? "" : tr("Permite las ventanas emergentes para ver la hoja de trabajo."))
   }
