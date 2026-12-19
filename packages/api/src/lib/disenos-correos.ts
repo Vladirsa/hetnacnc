@@ -2,14 +2,16 @@
 // Cada diseño guardado o crédito gastado es un cliente interesado: se le da
 // seguimiento solo, sin que nadie lo haga a mano.
 //
-//   diseno_espera   guardó un diseño hace 3 a 7 días y no ha bajado nada desde
-//                   entonces: "tu diseño te espera" con la liga para abrirlo.
+//   diseno_espera   guardó un diseño hace 3 a 7 días y desde entonces no lo ha
+//                   bajado, ni sacado el presupuesto, ni pedido precio para
+//                   maquilarlo (sinMandar): "tu diseño te espera" con la liga que
+//                   abre ese diseño, el taller de su ciudad y los herrajes.
 //   regalo_sin_usar recibió los créditos de bienvenida hace 4 a 10 días y no ha
 //                   gastado ninguno: "tienes N créditos para diseñar".
 //   creditos_bajos  gastó créditos en los últimos 3 días y le queda 1 o ninguno:
 //                   "recarga" con el paquete más barato (máximo uno cada 14 días).
 //   sin_volver      guardó su último diseño hace 10 a 21 días y no ha vuelto (ni
-//                   diseño nuevo ni créditos gastados): segundo recordatorio.
+//                   diseño nuevo ni nada de sinMandar): segundo recordatorio.
 //
 // Si la persona tiene WhatsApp verificado con avisos activos, también le llega
 // un mensaje corto con la misma liga (DISENOS_WHATSAPP=off lo apaga).
@@ -23,9 +25,12 @@
 // se manda ahí para que el CRM lo registre (header x-hetna-secreto con
 // N8N_PROSPECTOS_SECRETO si existe).
 import { ligaBaja, T_BAJA } from "./baja"
-import { STORE_URL, boton, esc, marco } from "./licitacion"
+import { STORE_URL, T_SOLICITUD, boton, esc, marco } from "./licitacion"
 import { T_PROMO, asegurarTablaPromo } from "./marketing-correos"
 import { PAQUETES } from "./creditos-compra"
+import { T_ESTIMADO } from "./estimados"
+import { T_PRESUPUESTO_USO } from "./presupuesto-cupo"
+import { T_ACTIVIDAD_DISENO } from "./actividad-diseno"
 import { sendEmail } from "./resend"
 import { avisarWhatsapp } from "./whatsapp"
 
@@ -53,9 +58,17 @@ export async function avisarN8n(evento: string, datos: Record<string, unknown>) 
 const utm = (url: string, tipo: string) => `${url}${url.includes("?") ? "&" : "?"}utm_source=correo&utm_medium=email&utm_campaign=${tipo}`
 const p = (t: string) => `<p style="margin:0 0 12px;color:#40403A;line-height:1.6">${t}</p>`
 const saludo = (n?: string | null) => (n ? `Hola ${esc(n)},` : "Hola,")
-const herramientaUrl = (h: string) => `${STORE_URL}/mx/disenar/${h === "cocina" ? "despiece-muebles" : "muebles-ensamble"}`
+// Para empezar: el diseñador guiado (un mueble) o el cuarto completo (cocina). Las ligas
+// viejas /disenar/despiece-muebles y /disenar/muebles-ensamble redirigen a /cam/muebles.
+const herramientaUrl = (h: string) => `${STORE_URL}/mx/cam/muebles${h === "cocina" ? "" : "?modo=guiado"}`
 
-export function correoDiseno(tipo: TipoDiseno, d: { nombre?: string | null; diseno?: string; herramienta?: string; saldo?: number }): { asunto: string; html: string } {
+/** Abre el diseño guardado de la persona: «Mis diseños» lo carga solo con ?abrir=<id>. */
+export function ligaDiseno(herramienta?: string, id?: string) {
+  const base = herramienta === "moldura" ? `${STORE_URL}/mx/cam/accesorios?modo=molduras` : `${STORE_URL}/mx/cam/muebles?modo=avanzado`
+  return id && /^[A-Za-z0-9_-]{4,80}$/.test(id) ? `${base}&abrir=${encodeURIComponent(id)}` : base
+}
+
+export function correoDiseno(tipo: TipoDiseno, d: { nombre?: string | null; diseno?: string; herramienta?: string; saldo?: number; ref?: string }): { asunto: string; html: string } {
   const prueba = PAQUETES.reduce((a, b) => (b.precio < a.precio ? b : a))
   switch (tipo) {
     case "diseno_espera":
@@ -65,8 +78,9 @@ export function correoDiseno(tipo: TipoDiseno, d: { nombre?: string | null; dise
           "Tu diseño está guardado",
           p(`${saludo(d.nombre)} guardaste <b>${esc(d.diseno || "tu diseño")}</b> en HETNA. Ábrelo cuando quieras para ajustar medidas, sacar el presupuesto para tu cliente o bajar los archivos para fabricar.`) +
             p("Desde ahí también puedes mandarlo al cotizador con tus tarifas o directo al CAM de tu router.") +
-            boton("Abrir mi diseño", utm(herramientaUrl(d.herramienta || "mueble"), tipo)) +
-            p(`¿No tienes máquina? <a href="${esc(utm(`${STORE_URL}/mx/cotizar`, tipo))}" style="color:#C2560A">Un taller de HETNA te lo fabrica</a>.`)
+            boton("Abrir mi diseño", utm(ligaDiseno(d.herramienta, d.ref), tipo)) +
+            p(`<b>¿No tienes máquina?</b> Mándalo a maquilar desde el diseño: talleres de HETNA de tu ciudad te dan precio y te lo cortan. <a href="${esc(utm(`${STORE_URL}/mx/cotizar`, tipo))}" style="color:#C2560A">Pedir precio a talleres</a>.`) +
+            p("Los herrajes de tu lista (bisagras, correderas, jaladeras, pijas) los agregas al carrito en un clic, en «Piezas y descarga».")
         ),
       }
     case "regalo_sin_usar":
@@ -91,7 +105,8 @@ export function correoDiseno(tipo: TipoDiseno, d: { nombre?: string | null; dise
           "Tu diseño sigue guardado",
           p(`${saludo(d.nombre)} hace unos días empezaste <b>${esc(d.diseno || "un diseño")}</b> en HETNA y ahí sigue, tal como lo dejaste.`) +
             p("Si te atoraste en algo (medidas, uniones, herrajes o cómo bajar los archivos), contesta este correo y te ayudamos.") +
-            boton("Seguir con mi diseño", utm(herramientaUrl(d.herramienta || "mueble"), tipo)) +
+            boton("Seguir con mi diseño", utm(ligaDiseno(d.herramienta, d.ref), tipo)) +
+            p(`¿Prefieres que te lo hagan? <a href="${esc(utm(`${STORE_URL}/mx/cotizar`, tipo))}" style="color:#C2560A">Un taller de tu ciudad te lo corta y te lo arma</a>.`) +
             p(`Mientras diseñas no gastas nada; los créditos sólo se usan al bajar los archivos. <a href="${esc(utm(`${STORE_URL}/mx/user/creditos`, tipo))}" style="color:#C2560A">Ver mis créditos</a>.`)
         ),
       }
@@ -109,13 +124,14 @@ export function correoDiseno(tipo: TipoDiseno, d: { nombre?: string | null; dise
 }
 
 /** El mismo aviso, corto, para WhatsApp (sólo a quien lo verificó y tiene avisos activos). */
-export function whatsappDiseno(tipo: TipoDiseno, d: { diseno?: string; herramienta?: string; saldo?: number }) {
+export function whatsappDiseno(tipo: TipoDiseno, d: { diseno?: string; herramienta?: string; saldo?: number; ref?: string }) {
   const diseno = (d.diseno || "tu diseño").slice(0, 40)
-  const liga = `${herramientaUrl(d.herramienta || "mueble")}?utm_source=whatsapp&utm_medium=mensaje&utm_campaign=${tipo}`
+  const conUtm = (u: string) => `${u}${u.includes("?") ? "&" : "?"}utm_source=whatsapp&utm_medium=mensaje&utm_campaign=${tipo}`
+  const liga = conUtm(tipo === "diseno_espera" || tipo === "sin_volver" ? ligaDiseno(d.herramienta, d.ref) : herramientaUrl(d.herramienta || "mueble"))
   const creditos = `${STORE_URL}/mx/user/creditos?utm_source=whatsapp&utm_medium=mensaje&utm_campaign=${tipo}`
   switch (tipo) {
     case "diseno_espera":
-      return { titulo: "Tu diseño te espera", cuerpo: `«${diseno}» está guardado en HETNA. Ábrelo para sacar el presupuesto o los archivos para fabricar.`, url: liga }
+      return { titulo: "Tu diseño te espera", cuerpo: `«${diseno}» está guardado en HETNA. Ábrelo para sacar el presupuesto, bajar los archivos o mandarlo a maquilar con un taller de tu ciudad.`, url: liga }
     case "sin_volver":
       return { titulo: "¿Seguimos con tu diseño?", cuerpo: `«${diseno}» sigue guardado tal como lo dejaste. Si te atoraste en algo, contéstanos aquí y te ayudamos.`, url: liga }
     case "regalo_sin_usar":
@@ -123,6 +139,33 @@ export function whatsappDiseno(tipo: TipoDiseno, d: { diseno?: string; herramien
     case "creditos_bajos":
       return { titulo: d.saldo ? `Te queda ${d.saldo} crédito` : "Te quedaste sin créditos", cuerpo: "Diseñar sigue siendo gratis; los créditos son para bajar los archivos. Recarga desde $" + PAQUETES.reduce((a, b) => (b.precio < a.precio ? b : a)).precio + ".", url: creditos }
   }
+}
+
+/**
+ * Condición SQL: desde «desde» la persona no ha hecho nada con su diseño. Ni gastó
+ * créditos, ni bajó archivos incluidos en su plan o ya pagados, ni abrió el PDF del
+ * presupuesto (hetna_actividad_diseno y hetna_presupuesto_uso), ni pidió precio
+ * (hetna_estimado) o fabricación a talleres (hetna_solicitud), por correo. Las tablas
+ * que aún no existen no cuentan. Solo acepta los alias fijos de candidatosDiseno.
+ */
+const COLUMNAS = {
+  d: { cliente: "d.customer_id", correo: "c.email", desde: "d.actualizado" },
+  u: { cliente: "u.customer_id", correo: "u.correo", desde: "u.actualizado" },
+} as const
+
+export async function sinMandar(knex: any, alias: keyof typeof COLUMNAS) {
+  const { cliente, correo, desde } = COLUMNAS[alias]
+  const partes = [`not exists (select 1 from credit_ledger_entry l where l.customer_id = ${cliente} and l.type = 'consumo' and l.created_at >= ${desde} and l.deleted_at is null)`]
+  if (await knex.schema.hasTable(T_ACTIVIDAD_DISENO))
+    partes.push(`not exists (select 1 from ${T_ACTIVIDAD_DISENO} ad where ad.customer_id = ${cliente} and ad.ultimo >= ${desde})`)
+  if (await knex.schema.hasTable(T_PRESUPUESTO_USO))
+    partes.push(`not exists (select 1 from ${T_PRESUPUESTO_USO} pu where pu.customer_id = ${cliente} and pu.created_at >= ${desde})`)
+  // guardarEstimado ya guarda el correo en minúsculas: así se usa el índice.
+  if (await knex.schema.hasTable(T_ESTIMADO))
+    partes.push(`not exists (select 1 from ${T_ESTIMADO} e where e.email = lower(${correo}) and e.created_at >= ${desde})`)
+  if (await knex.schema.hasTable(T_SOLICITUD))
+    partes.push(`not exists (select 1 from ${T_SOLICITUD} s where lower(s.contacto->>'email') = lower(${correo}) and s.created_at >= ${desde})`)
+  return partes.join(" and ")
 }
 
 type Candidato = { customer_id: string; correo: string; nombre: string | null; ref: string; diseno?: string; herramienta?: string; saldo?: number }
@@ -135,7 +178,7 @@ export async function candidatosDiseno(knex: any, tipo: TipoDiseno): Promise<Can
       `select distinct on (d.customer_id) d.customer_id, c.email as correo, c.first_name as nombre, d.id as ref, d.nombre as diseno, d.herramienta
        from hetna_disenos d join customer c on c.id = d.customer_id and c.deleted_at is null
        where d.actualizado between ? and ? and ${sinBaja}
-         and not exists (select 1 from credit_ledger_entry l where l.customer_id = d.customer_id and l.type = 'consumo' and l.created_at >= d.actualizado and l.deleted_at is null)
+         and ${await sinMandar(knex, "d")}
        order by d.customer_id, d.actualizado desc`,
       [dias(7), dias(3)]
     )
@@ -151,7 +194,7 @@ export async function candidatosDiseno(knex: any, tipo: TipoDiseno): Promise<Can
          order by d.customer_id, d.actualizado desc
        ) u
        where u.actualizado between ? and ?
-         and not exists (select 1 from credit_ledger_entry l where l.customer_id = u.customer_id and l.type = 'consumo' and l.created_at >= u.actualizado and l.deleted_at is null)`,
+         and ${await sinMandar(knex, "u")}`,
       [dias(21), dias(10)]
     )
     return rows

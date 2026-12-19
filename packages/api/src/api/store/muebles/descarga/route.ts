@@ -5,7 +5,7 @@
 // CAM cuantas veces quiera. Con plan de pago Taller, Pro o Industrial no se cobra
 // el mueble ni la cocina (molduras y tallados sí).
 import { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
-import { MedusaError } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 
 import { CREDIT_MODULE } from "../../../../modules/credit"
@@ -13,6 +13,7 @@ import CreditModuleService from "../../../../modules/credit/service"
 import { spendCreditsWorkflow } from "../../../../workflows/spend-credits"
 import { planDePagoDelCliente } from "../../../../lib/descargas-gratis"
 import { creditosDescarga, herramientaConPlan, planIncluyeDescargas } from "../../../../lib/precios-diseno"
+import { anotarActividad } from "../../../../lib/actividad-diseno"
 
 const Cuerpo = z.object({
   clave: z.string().min(8).max(80).regex(/^[a-z0-9-]+$/),
@@ -34,6 +35,7 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse<
   // ¿ya pagó este mismo diseño? (no se cobra dos veces)
   const previos = await creditos.listCreditLedgerEntries({ customer_id: customerId, reference_id: referencia, type: "consumo" }, { order: { created_at: "DESC" }, take: 1 })
   if (previos[0]) {
+    await anotarActividad(req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION), customerId)
     const [b] = await creditos.listCreditBalances({ customer_id: customerId })
     return res.json({ ok: true, cobrado: 0, saldo: b?.balance ?? 0 })
   }
@@ -43,6 +45,7 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse<
   const herramienta = datos.data.herramienta || "mueble"
   const plan = herramientaConPlan(herramienta) ? await planDePagoDelCliente(req.scope, customerId).catch(() => "gratis") : "gratis"
   if (planIncluyeDescargas(plan)) {
+    await anotarActividad(req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION), customerId)
     const [b] = await creditos.listCreditBalances({ customer_id: customerId })
     return res.json({ ok: true, cobrado: 0, saldo: b?.balance ?? 0, plan })
   }
