@@ -82,3 +82,83 @@ export function filtrarAccesorios(f: FiltroAcc, lista: Accesorio[] = ACCESORIOS)
 
 /** Hex válido (#rrggbb) o undefined: el color viene de un diseño guardado. */
 export const hexValido = (s: unknown): string | undefined => (typeof s === "string" && /^#[0-9a-fA-F]{6}$/.test(s) ? s : undefined)
+
+// ---- accesorios de proveedores: su ficha dibuja uno de los accesorios de arriba con sus medidas ----
+
+/** Qué accesorio base se usa para cada forma de la ficha del proveedor. */
+export const BASE_DE_DIBUJO: Record<Accesorio["dibujo"], string> = {
+  refri: "acc-refri",
+  lavadora: "acc-lavadora",
+  mesa: "acc-mesa-chica",
+  silla: "acc-silla",
+  sillon: "acc-sillon",
+  isla: "acc-isla",
+  lampara: "acc-lampara-pie",
+}
+
+/** Producto de un proveedor con su ficha de accesorio y su precio de hoy. */
+export type AccesorioProveedor = {
+  ofertaId: string
+  productoId: string
+  titulo: string
+  handle: string
+  foto: string | null
+  marca?: string
+  dibujo: Accesorio["dibujo"]
+  ancho: number
+  alto: number
+  fondo: number
+  color?: string
+  precio: number
+}
+
+/** Producto de proveedor que se pone en el diseño: lo mínimo para mostrarlo y comprarlo. */
+export type OfertaItem = { id: string; titulo: string; handle: string; marca?: string }
+
+const texto = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, max) : "")
+/** Los mismos rangos que el editor del diseñador y que la ficha del proveedor. */
+export const LIMITES_MEDIDA = { ancho: [150, 3000], alto: [200, 2600], fondo: [150, 900] } as const
+const medidaOk = (v: unknown, eje: keyof typeof LIMITES_MEDIDA) => (typeof v === "number" && Number.isFinite(v) && v >= LIMITES_MEDIDA[eje][0] && v <= LIMITES_MEDIDA[eje][1] ? Math.round(v) : null)
+
+/** Lee una ficha pública del servidor (sin precio: lo pone la oferta); null si no sirve. */
+export function leerAccesorioProveedor(c: unknown): Omit<AccesorioProveedor, "precio"> | null {
+  if (!c || typeof c !== "object") return null
+  const x = c as Record<string, unknown>
+  const dibujo = ACCESORIOS.find((a) => a.dibujo === x.dibujo)?.dibujo
+  const ancho = medidaOk(x.ancho, "ancho"), alto = medidaOk(x.alto, "alto"), fondo = medidaOk(x.fondo, "fondo")
+  const ofertaId = texto(x.offer_id, 60), productoId = texto(x.product_id, 60), handle = texto(x.handle, 200), titulo = texto(x.titulo, 120)
+  if (!dibujo || ancho === null || alto === null || fondo === null || !/^offer_\w+$/.test(ofertaId) || !/^[\w-]+$/.test(handle) || !productoId || !titulo) return null
+  const marca = texto(x.marca, 40)
+  return {
+    ofertaId, productoId, titulo, handle, dibujo, ancho, alto, fondo,
+    foto: typeof x.foto === "string" && /^https?:\/\//.test(x.foto) ? x.foto : null,
+    ...(marca ? { marca } : {}),
+    ...(hexValido(x.color) ? { color: hexValido(x.color) } : {}),
+  }
+}
+
+/** Lee la oferta guardada en un mueble de un diseño; undefined si no es válida. */
+export function leerOfertaItem(c: unknown): OfertaItem | undefined {
+  if (!c || typeof c !== "object") return undefined
+  const x = c as Record<string, unknown>
+  const id = texto(x.id, 60), handle = texto(x.handle, 200), titulo = texto(x.titulo, 120), marca = texto(x.marca, 40)
+  return /^offer_\w+$/.test(id) && /^[\w-]+$/.test(handle) && titulo ? { id, handle, titulo, ...(marca ? { marca } : {}) } : undefined
+}
+
+export type FiltroProveedor = { marca: string; precioMax: number | null }
+/** Productos de proveedores que cumplen los filtros comunes (texto, categoría, tamaño, color) y los de marca y precio. */
+export function filtrarProveedores(lista: AccesorioProveedor[], f: FiltroAcc, p: FiltroProveedor): AccesorioProveedor[] {
+  const q = sinAcentos(f.texto.trim())
+  return lista.filter((a) => {
+    const base = ACCESORIOS.find((b) => b.id === BASE_DE_DIBUJO[a.dibujo])!
+    const ficha = { ...base, medidas: { ancho: a.ancho, alto: a.alto, fondo: a.fondo }, color: a.color || base.color }
+    return (
+      (!q || sinAcentos(`${a.titulo} ${a.marca || ""} ${base.categoria}`).includes(q)) &&
+      (!f.categoria || base.categoria === f.categoria) &&
+      (!f.tamano || tamanoDe(ficha) === f.tamano) &&
+      (!f.color || colorDe(ficha) === f.color) &&
+      (!p.marca || a.marca === p.marca) &&
+      (p.precioMax === null || a.precio <= p.precioMax)
+    )
+  })
+}

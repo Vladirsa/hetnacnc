@@ -47,3 +47,21 @@ test("si ni con la separación máxima cabe, lo dice con claridad", () => {
   assert.equal(r.ok, false)
   if (!r.ok) assert.match(r.motivo, /demasiado grande/)
 })
+
+import { programaDesbasteParaSimulador } from "./a-simulador"
+
+test("el desbaste usa fresa plana y el simulador lo lee sin errores", () => {
+  const r = programaDesbasteParaSimulador({ malla: domo(80, 60, 0.5, 8), espesor: 18, diametro: 6, avance: 2000, rpm: 18000 })
+  assert.ok(r.ok)
+  if (!r.ok) return
+  assert.equal(r.programa.fresa.tipo, "plana")
+  assert.equal(interpretar(r.programa.codigo, r.programa.material).alarmas.filter((a) => a.nivel === "error").length, 0)
+})
+
+test("un desbaste enorme se espacía para caber y lo avisa", () => {
+  const r = programaDesbasteParaSimulador({ malla: domo(600, 400, 2, 25), espesor: 18, diametro: 3, avance: 2000, rpm: 18000, pasada: 0.5, pasoLateralPct: 10 })
+  if (r.ok) {
+    assert.equal(r.programa.engrosado, true)
+    assert.ok(r.programa.avisos.some((a) => /más espaciado/.test(a)))
+  } else assert.match(r.motivo, /demasiado grande/)
+})

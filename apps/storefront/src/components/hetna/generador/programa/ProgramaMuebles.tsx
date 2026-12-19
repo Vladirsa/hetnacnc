@@ -49,6 +49,7 @@ import {
   DERECHA_PLANTA,
   sentidoS,
   itemNuevo,
+  itemDeProveedor,
   modeloDe,
   NOMBRE_PARED,
   paredDe,
@@ -64,6 +65,7 @@ import {
   type Plantilla,
   escenaInicio,
 } from "@/lib/generador/escenaMuebles"
+import { AccesoriosProveedor, CompraAccesorio } from "./AccesoriosProveedor"
 import { ACCESORIOS, CATEGORIAS_ACC, COLORES_ACC, FILTRO_ACC_VACIO, esAccesorio, filtrarAccesorios, hexValido, tamanoDe, type FiltroAcc } from "@/lib/generador/accesorios"
 import type { Frente } from "@/lib/generador/gabinete"
 import { esCocinaDeMuestra } from "@/lib/generador/muebleACuarto"
@@ -953,6 +955,19 @@ export function ProgramaMuebles({ modos, entrada }: { modos?: React.ReactNode; e
                 )}
               </section>
             )}
+            {tab === "accesorios" && (
+              <AccesoriosProveedor
+                locale={locale || "mx"}
+                filtro={{ ...filtroAcc, texto: buscar }}
+                onElegir={(a) => {
+                  const it = itemDeProveedor(a, paredAgregar)
+                  if (!it) return
+                  cambiar((xs) => [...xs, it], it.id)
+                  setAjustar((n) => n + 1)
+                  verVisor()
+                }}
+              />
+            )}
             {(tab !== "accesorios" || buscar.trim()) && modelos.map(([g, lista]) => (
               <section key={g} className="mb-3">
                 <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">{NOMBRE_GRUPO[g]}</h3>
@@ -1225,6 +1240,7 @@ export function ProgramaMuebles({ modos, entrada }: { modos?: React.ReactNode; e
                 <Medida etiqueta={paredDe(sel) === "izq" ? "Espacio a su derecha" : "Espacio a su izquierda"} valor={sel.separacion || 0} min={0} max={3000} cambiar={(n) => editar({ separacion: n || undefined })} />
                 <p className="text-[11px] leading-snug text-[#8A97AB]">En la Planta o el Frente arrastra el mueble a lo largo de su pared: se pega solo a sus vecinos y a la esquina.</p>
               </div>
+              {sel.oferta && <CompraAccesorio oferta={sel.oferta} locale={locale || "mx"} />}
               {esAccesorio(sel.modelo) && (
                 <div>
                   <span className={SUBTITULO}>Color</span>
@@ -1234,7 +1250,7 @@ export function ProgramaMuebles({ modos, entrada }: { modos?: React.ReactNode; e
                     ))}
                     {sel.color && <button type="button" onClick={() => editar({ color: undefined })} className="rounded-[8px] px-2 py-1 text-[11px] text-[#C9D2E0] underline hover:text-white">Color de inicio</button>}
                   </div>
-                  <p className="mt-1 text-[11px] text-[#8A97AB]">Accesorio: sólo para ver el cuarto amueblado. No se fabrica, no lleva piezas y no se cobra.</p>
+                  <p className="mt-1 text-[11px] text-[#8A97AB]">{sel.oferta ? "El diseño no lo cobra: se compra aparte con el botón de arriba. No se fabrica ni lleva piezas." : "Accesorio: sólo para ver el cuarto amueblado. No se fabrica, no lleva piezas y no se cobra."}</p>
                 </div>
               )}
               {!sinCaja(sel.modelo) && (
