@@ -156,7 +156,7 @@ export function MisDisenos({
     yaAbrio.current = true
     url.searchParams.delete("abrir")
     window.history.replaceState(window.history.state, "", url.toString())
-    if (!lista.some((d) => d.id === id)) return setAviso("Ese diseño no está en tu cuenta.")
+    if (!lista.some((d) => d.id === id)) return setAviso("No encontramos ese diseño aquí. Revisa tu lista de diseños guardados.")
     abrirMiDiseno(id).then((r) => {
       if (!r.ok) return setAviso(r.mensaje)
       abrir(r.diseno.datos, r.diseno.nombre)

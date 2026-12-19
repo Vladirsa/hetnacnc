@@ -25,11 +25,12 @@
 // se manda ahí para que el CRM lo registre (header x-hetna-secreto con
 // N8N_PROSPECTOS_SECRETO si existe).
 import { ligaBaja, T_BAJA } from "./baja"
-import { STORE_URL, boton, esc, marco } from "./licitacion"
+import { STORE_URL, T_SOLICITUD, boton, esc, marco } from "./licitacion"
 import { T_PROMO, asegurarTablaPromo } from "./marketing-correos"
 import { PAQUETES } from "./creditos-compra"
 import { T_ESTIMADO } from "./estimados"
 import { T_PRESUPUESTO_USO } from "./presupuesto-cupo"
+import { T_ACTIVIDAD_DISENO } from "./actividad-diseno"
 import { sendEmail } from "./resend"
 import { avisarWhatsapp } from "./whatsapp"
 
@@ -142,16 +143,28 @@ export function whatsappDiseno(tipo: TipoDiseno, d: { diseno?: string; herramien
 
 /**
  * Condición SQL: desde «desde» la persona no ha hecho nada con su diseño. Ni gastó
- * créditos (bajar archivos), ni sacó el presupuesto en PDF (hetna_presupuesto_uso),
- * ni pidió precio para maquilarlo (hetna_estimado, por correo). Las tablas que aún no
- * existen no cuentan. Los nombres de columna son fijos (nada del usuario).
+ * créditos, ni bajó archivos incluidos en su plan o ya pagados, ni abrió el PDF del
+ * presupuesto (hetna_actividad_diseno y hetna_presupuesto_uso), ni pidió precio
+ * (hetna_estimado) o fabricación a talleres (hetna_solicitud), por correo. Las tablas
+ * que aún no existen no cuentan. Solo acepta los alias fijos de candidatosDiseno.
  */
-export async function sinMandar(knex: any, cliente: string, correo: string, desde: string) {
+const COLUMNAS = {
+  d: { cliente: "d.customer_id", correo: "c.email", desde: "d.actualizado" },
+  u: { cliente: "u.customer_id", correo: "u.correo", desde: "u.actualizado" },
+} as const
+
+export async function sinMandar(knex: any, alias: keyof typeof COLUMNAS) {
+  const { cliente, correo, desde } = COLUMNAS[alias]
   const partes = [`not exists (select 1 from credit_ledger_entry l where l.customer_id = ${cliente} and l.type = 'consumo' and l.created_at >= ${desde} and l.deleted_at is null)`]
+  if (await knex.schema.hasTable(T_ACTIVIDAD_DISENO))
+    partes.push(`not exists (select 1 from ${T_ACTIVIDAD_DISENO} ad where ad.customer_id = ${cliente} and ad.ultimo >= ${desde})`)
   if (await knex.schema.hasTable(T_PRESUPUESTO_USO))
     partes.push(`not exists (select 1 from ${T_PRESUPUESTO_USO} pu where pu.customer_id = ${cliente} and pu.created_at >= ${desde})`)
+  // guardarEstimado ya guarda el correo en minúsculas: así se usa el índice.
   if (await knex.schema.hasTable(T_ESTIMADO))
-    partes.push(`not exists (select 1 from ${T_ESTIMADO} e where lower(e.email) = lower(${correo}) and e.created_at >= ${desde})`)
+    partes.push(`not exists (select 1 from ${T_ESTIMADO} e where e.email = lower(${correo}) and e.created_at >= ${desde})`)
+  if (await knex.schema.hasTable(T_SOLICITUD))
+    partes.push(`not exists (select 1 from ${T_SOLICITUD} s where lower(s.contacto->>'email') = lower(${correo}) and s.created_at >= ${desde})`)
   return partes.join(" and ")
 }
 
@@ -165,7 +178,7 @@ export async function candidatosDiseno(knex: any, tipo: TipoDiseno): Promise<Can
       `select distinct on (d.customer_id) d.customer_id, c.email as correo, c.first_name as nombre, d.id as ref, d.nombre as diseno, d.herramienta
        from hetna_disenos d join customer c on c.id = d.customer_id and c.deleted_at is null
        where d.actualizado between ? and ? and ${sinBaja}
-         and ${await sinMandar(knex, "d.customer_id", "c.email", "d.actualizado")}
+         and ${await sinMandar(knex, "d")}
        order by d.customer_id, d.actualizado desc`,
       [dias(7), dias(3)]
     )
@@ -181,7 +194,7 @@ export async function candidatosDiseno(knex: any, tipo: TipoDiseno): Promise<Can
          order by d.customer_id, d.actualizado desc
        ) u
        where u.actualizado between ? and ?
-         and ${await sinMandar(knex, "u.customer_id", "u.correo", "u.actualizado")}`,
+         and ${await sinMandar(knex, "u")}`,
       [dias(21), dias(10)]
     )
     return rows
