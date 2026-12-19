@@ -14,7 +14,7 @@ import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
 import { useCampoProyecto } from "@/components/hetna/cam/proyecto-cam"
 import { type Documento, type Forma, aplanar, desdeTrazos, documentoValido } from "@/lib/disenador/geometria"
 import { irAHerramientaCam } from "@/components/hetna/cam/activa-cam"
-import { guardarRelieveAlSimulador, programaRelieveParaSimulador } from "@/lib/relieve/a-simulador"
+import { guardarRelieveAlSimulador, programaDesbasteParaSimulador, programaRelieveParaSimulador } from "@/lib/relieve/a-simulador"
 import { mandarALaboratorio } from "@/lib/generador/aLaboratorio"
 import { leerDXF, leerSVG } from "@/lib/generador/vectores"
 import { COMBINAR, type Combinar, type Componente, PERFILES, type Perfil, calcularRelieve, rango, relieveSTL, resolucion } from "@/lib/relieve/relieve"
@@ -62,6 +62,10 @@ export function EstudioRelieve() {
   const [avanceSim, setAvanceSim] = useState(1500)
   const [rpmSim, setRpmSim] = useState(18000)
   const [pasoSim, setPasoSim] = useState(12)
+  // desbaste con fresa plana
+  const [desbD, setDesbD] = useState(6)
+  const [desbCapa, setDesbCapa] = useState(3)
+  const [desbMargen, setDesbMargen] = useState(0.4)
 
   const traerDeDisenar = () => {
     try {
@@ -138,6 +142,14 @@ export function EstudioRelieve() {
   const alSimulador = () => {
     if (!malla) return
     const r = programaRelieveParaSimulador({ malla, espesor, fresa: { diametro: fresaD, tipo: fresaTipo }, avance: avanceSim, rpm: rpmSim, pasoLateralPct: pasoSim })
+    if (!r.ok) return setAviso(r.motivo)
+    if (!guardarRelieveAlSimulador(r.programa)) return setAviso("Tu navegador no deja pasar el programa al simulador.")
+    setAviso(r.programa.avisos.join(" "))
+    if (!irAHerramientaCam("simulador")) window.location.href = `/${locale}/cam/simulador`
+  }
+  const desbastarEnSimulador = () => {
+    if (!malla) return
+    const r = programaDesbasteParaSimulador({ malla, espesor, diametro: desbD, avance: avanceSim, rpm: rpmSim, pasada: desbCapa, margen: desbMargen })
     if (!r.ok) return setAviso(r.motivo)
     if (!guardarRelieveAlSimulador(r.programa)) return setAviso("Tu navegador no deja pasar el programa al simulador.")
     setAviso(r.programa.avisos.join(" "))
@@ -302,7 +314,16 @@ export function EstudioRelieve() {
             <T>Descargar STL</T>
           </button>
           <h2 className="m-0 mt-2 text-[11.5px] font-bold uppercase tracking-wider text-[#8A97AB]">
-            <T>Probar el acabado en el simulador</T>
+            <T>1. Desbaste con fresa plana</T>
+          </h2>
+          <Rango etiqueta="Diámetro de la fresa plana" valor={desbD} min={2} max={25} paso={0.5} sufijo="mm" cambiar={setDesbD} />
+          <Rango etiqueta="Profundidad de cada capa" valor={desbCapa} min={0.5} max={8} paso={0.5} sufijo="mm" cambiar={setDesbCapa} />
+          <Rango etiqueta="Material que se deja para el acabado" valor={desbMargen} min={0} max={2} paso={0.1} sufijo="mm" cambiar={setDesbMargen} />
+          <button type="button" onClick={desbastarEnSimulador} disabled={!malla} className="rounded-[8px] bg-[#2B3648] px-4 py-2.5 text-[14px] font-bold hover:bg-[#344158] disabled:opacity-40">
+            <T>Probar el desbaste en el simulador</T> →
+          </button>
+          <h2 className="m-0 mt-2 text-[11.5px] font-bold uppercase tracking-wider text-[#8A97AB]">
+            <T>2. Acabado en el simulador</T>
           </h2>
           <div className="grid grid-cols-2 gap-1">
             <Chip activo={fresaTipo === "bola"} onClick={() => setFresaTipo("bola")}>Punta de bola</Chip>
@@ -316,7 +337,7 @@ export function EstudioRelieve() {
             <T>Probar en el simulador</T> →
           </button>
           <span className="text-center text-[11.5px] text-[#8A97AB]">
-            <T>Es solo el acabado (sin desbaste). Sirve para ver cortar la fresa y revisar profundidades.</T>
+            <T>Cada pasada se prueba por separado, porque el simulador usa una fresa a la vez: primero el desbaste, luego el acabado. El avance y las rpm de abajo se usan en las dos.</T>
           </span>
           <span className="text-center text-[11.5px] text-[#8A97AB]">
             <T>En el CAM 3D eliges desbaste y acabado con fresa de bola.</T>
