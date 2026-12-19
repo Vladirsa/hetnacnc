@@ -252,6 +252,7 @@
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#D96A10\]:hover { background-color: #D96A10; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#E65C12\]:hover { background-color: #E65C12; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#F07A1A\]:hover { background-color: #F07A1A; }
+.zona-estudio[data-tema="claro"] .hover\:bg-\[\#F07A1A\]\/15:hover { background-color: rgb(240 122 26 / 0.15); }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#F3F2EE\]:hover { background-color: #F3F2EE; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#F6D9BF\]:hover { background-color: #F6D9BF; }
 .zona-estudio[data-tema="claro"] .hover\:bg-\[\#FDECEC\]:hover { background-color: #FDECEC; }

@@ -107,6 +107,8 @@ export const EN: Record<string, string> = {
   "Abriendo…": "Opening…",
   "Abriendo herramienta…": "Opening tool…",
   "Mi proyecto": "My project",
+  "Instalar app": "Install app",
+  "Toca Compartir y luego \"Agregar a pantalla de inicio\".": "Tap Share, then \"Add to Home Screen\".",
   "Probar el acabado en el simulador": "Try the finish in the simulator",
   "Probar en el simulador": "Try it in the simulator",
   "Es solo el acabado (sin desbaste). Sirve para ver cortar la fresa y revisar profundidades.": "Finishing pass only (no roughing). Use it to watch the cutter and check depths.",
