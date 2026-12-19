@@ -323,27 +323,35 @@ export function EstudioMuebles() {
   const nombreUnion = UNIONES_MUEBLE.find((u) => u.id === estado.union)?.nombre || estado.union
   const datosDoc = () => {
     const ajustes = leerGuardado(PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO)
-    return { nombre: estado.nombre || plantilla.nombre, m, union: nombreUnion, taller: ajustes.taller || undefined, vetaLarga: () => conVeta }
+    return { nombre: estado.nombre || plantilla.nombre, m, union: nombreUnion, taller: String(ajustes.taller || "") || undefined, vetaLarga: () => conVeta }
   }
   const abrirDoc = (html: string) => {
-    if (!abrirDocumento(html)) setAviso({ texto: "Permite las ventanas emergentes para ver el documento." })
+    setAviso(abrirDocumento(html) ? null : { texto: "Permite las ventanas emergentes para ver el documento." })
   }
   const verPresupuesto = async () => {
     if (!ok || revisandoPresu) return
     setAviso(null)
+    // primero los precios: si faltan, no se gasta el presupuesto gratis del mes en un PDF incompleto
+    const hojas = Object.fromEntries((acomodo?.grupos || []).map((g) => [g.nombre, g.hojas.length]))
+    const p = datosPresupuestoMueble(m, hojas, m.cantoMetros || 0, leerGuardado<Record<string, unknown>>(PRECIOS_GUARDADOS, {}), leerGuardado(PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO))
+    if (p.faltan) return setAviso({ texto: "Faltan precios (canto, herrajes o material) para armar el presupuesto. Ponlos una vez en «Editar pieza por pieza»: se guardan para todos tus muebles." })
     const w = abrirPestana()
     if (!w) return setAviso({ texto: "Permite las ventanas emergentes para ver el documento." })
     w.document.write("<p style='font-family:sans-serif;padding:20px'>Preparando tu presupuesto…</p>")
     setRevisandoPresu(true)
-    const r = await permisoPresupuesto(clave)
-    setRevisandoPresu(false)
-    if (!r.ok) {
+    try {
+      const r = await permisoPresupuesto(clave)
+      if (!r.ok) {
+        w.close()
+        return setAviso({ texto: r.noAutenticado ? "Inicia sesión para ver el presupuesto: con tu cuenta gratis tienes 1 al mes." : r.mensaje, login: r.noAutenticado, creditos: r.cupo })
+      }
+      escribirDocumento(w, htmlPresupuesto(datosDoc(), p))
+    } catch {
       w.close()
-      return setAviso({ texto: r.noAutenticado ? "Inicia sesión para ver el presupuesto: con tu cuenta gratis tienes 1 al mes." : r.mensaje, login: r.noAutenticado })
+      setAviso({ texto: "No se pudo armar el presupuesto. Intenta de nuevo." })
+    } finally {
+      setRevisandoPresu(false)
     }
-    const hojas = Object.fromEntries((acomodo?.grupos || []).map((g) => [g.nombre, g.hojas.length]))
-    const p = datosPresupuestoMueble(m, hojas, m.cantoMetros || 0, leerGuardado<Record<string, unknown>>(PRECIOS_GUARDADOS, {}), leerGuardado(PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO))
-    escribirDocumento(w, htmlPresupuesto(datosDoc(), p))
   }
   const maquilar = () => {
     if (!ok) return
@@ -474,7 +482,7 @@ export function EstudioMuebles() {
               ← <T>Volver al mueble</T>
             </button>
             <span>
-              <T>Editando pieza por pieza: aquí ajustas costos, mano de obra y los datos de tu taller para el presupuesto.</T>
+              <T>Editando pieza por pieza: aquí ajustas costos, mano de obra y los datos de tu taller para el presupuesto. Los cambios de piezas no regresan al mueble.</T>
             </span>
           </div>
           <GeneradorTableros

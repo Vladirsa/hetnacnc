@@ -63,6 +63,9 @@ export function costoMaterial(m: MuebleParaPrecio, hojas: Record<string, number>
     if (!precio) faltan = true
     else if (n) partidas.push({ concepto: `${nombre} (${n} ${n === 1 ? "hoja" : "hojas"})`, importe: n * precio })
   }
+  // igual que el panel de costos: los metros de la compra «Canto de PVC» (ya con su 10 % extra)
+  const cantoCompra = m.compras.find((c) => c.nombre.startsWith("Canto de PVC"))?.cantidad
+  metrosCanto = cantoCompra ?? metrosCanto
   const pCanto = numero(precios.canto)
   if (metrosCanto > 0) {
     if (pCanto) partidas.push({ concepto: `Canto (${metrosCanto} m)`, importe: metrosCanto * pCanto })

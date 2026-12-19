@@ -29,6 +29,13 @@ describe("presupuesto de Un mueble", () => {
     expect(c.partidas.map((p) => p.concepto)).toContain("Herrajes")
   })
 
+  test("el canto sale de la compra de canto (con su extra), como en el panel de costos", () => {
+    const blanca = grupoHoja(m.piezas[0]).nombre
+    const mdf = grupoHoja(m.piezas[2]).nombre
+    const c = costoMaterial(m, { [blanca]: 1, [mdf]: 1 }, 3, { "mdf|3": "100", canto: "$5", "h:Jaladera": "40" })
+    expect(c.partidas.find((p) => p.concepto.startsWith("Canto"))?.importe).toBe(12 * 5)
+  })
+
   test("sin precio se marca como faltante y no suma", () => {
     const mdf = grupoHoja(m.piezas[2]).nombre
     const c = costoMaterial(m, { [mdf]: 1 }, 12, {})
