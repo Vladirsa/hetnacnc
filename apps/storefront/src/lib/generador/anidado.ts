@@ -24,7 +24,9 @@ export type OpcionesAnidado = {
 
 export type Colocacion = { pieza: PiezaAnidar; x: number; y: number; w: number; h: number; girada: boolean; n: number }
 export type HojaAnidada = { colocaciones: Colocacion[]; trazos: Trazo[] }
-export type ResultadoAnidado = { hojas: HojaAnidada[]; aprovechamiento: number; noCaben: string[]; totalPiezas: number }
+// aprovechamiento: lo que ocupan las CAJAS de las piezas (así acomoda el motor);
+// aprovechamientoReal: el material que de verdad usan (un círculo ocupa 78 % de su caja).
+export type ResultadoAnidado = { hojas: HojaAnidada[]; aprovechamiento: number; aprovechamientoReal: number; noCaben: string[]; totalPiezas: number }
 
 function dentro(p: P, poly: P[]) {
   let c = false
@@ -48,6 +50,65 @@ export function separarPiezas(d: Dibujo): Dibujo[] {
     avisos: [],
     trazos: [e, ...cerrados.filter((c) => c !== e && dentro(c.pts[0], e.pts)), ...abiertos.filter((a) => dentro(a.pts[0], e.pts))],
   }))
+}
+
+function areaFirmada(pts: P[]) {
+  let a = 0
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += (pts[j][0] + pts[i][0]) * (pts[j][1] - pts[i][1])
+  return a / 2
+}
+
+/** Área de material de un dibujo: cada contorno cerrado suma si está a profundidad par y resta si es un hueco (impar). */
+export function areaDeDibujo(d: Dibujo): number {
+  const cerrados = d.trazos.filter((t) => t.cerrado && t.pts.length >= 3)
+  let total = 0
+  for (const c of cerrados) {
+    const profundidad = cerrados.filter((o) => o !== c && dentro(c.pts[0], o.pts)).length
+    total += (profundidad % 2 === 0 ? 1 : -1) * Math.abs(areaFirmada(c.pts))
+  }
+  return Math.max(0, total)
+}
+
+const EPS = 1e-6
+
+/**
+ * Revisa un acomodo ya hecho y devuelve lo que esté mal (vacío = todo bien):
+ * piezas fuera de la hoja o dentro del margen, piezas más juntas que la
+ * separación, trazos fuera de la hoja y piezas que faltan o sobran.
+ */
+export function verificarAnidado(r: ResultadoAnidado, o: OpcionesAnidado): string[] {
+  const mal: string[] = []
+  let colocadas = 0
+  r.hojas.forEach((h, k) => {
+    const nom = `Hoja ${k + 1}`
+    colocadas += h.colocaciones.length
+    for (const c of h.colocaciones) {
+      if (c.x < o.margen - EPS || c.y < o.margen - EPS || c.x + c.w > o.hoja.ancho - o.margen + EPS || c.y + c.h > o.hoja.alto - o.margen + EPS) {
+        mal.push(`${nom}: la pieza ${c.n} se sale de la hoja o invade el margen.`)
+      }
+    }
+    for (let i = 0; i < h.colocaciones.length; i++) {
+      for (let j = i + 1; j < h.colocaciones.length; j++) {
+        const a = h.colocaciones[i]
+        const b = h.colocaciones[j]
+        const huecoX = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w))
+        const huecoY = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h))
+        const hueco = Math.max(huecoX, huecoY) // negativo = se empalman
+        if (hueco < -EPS) mal.push(`${nom}: las piezas ${a.n} y ${b.n} se empalman.`)
+        else if (hueco < o.separacion - 1e-3) mal.push(`${nom}: las piezas ${a.n} y ${b.n} quedan más juntas que la separación.`)
+      }
+    }
+    for (const t of h.trazos) {
+      if (t.capa === "HOJA") continue
+      if (t.pts.some(([x, y]) => x < -EPS || y < -EPS || x > o.hoja.ancho + EPS || y > o.hoja.alto + EPS)) {
+        mal.push(`${nom}: un dibujo se sale de la hoja.`)
+        break
+      }
+    }
+  })
+  const esperadas = r.totalPiezas - r.noCaben.length
+  if (colocadas !== esperadas) mal.push(`Se acomodaron ${colocadas} piezas y debían ser ${esperadas}.`)
+  return mal
 }
 
 export function anidar(piezas: PiezaAnidar[], o: OpcionesAnidado): ResultadoAnidado {
@@ -88,7 +149,10 @@ export function anidar(piezas: PiezaAnidar[], o: OpcionesAnidado): ResultadoAnid
     const id = s.split(" ")[0]
     return s.replace(id, porId.get(id)?.nombre || id)
   })
-  return { hojas, aprovechamiento: a.aprovechamiento, noCaben, totalPiezas: lista.reduce((s, p) => s + p.cantidad, 0) }
+  const areaHojas = hojas.length * o.hoja.ancho * o.hoja.alto
+  const areaPieza = new Map(piezas.map((p) => [p.id, areaDeDibujo(p.dibujo)]))
+  const usadaReal = hojas.reduce((t, h) => t + h.colocaciones.reduce((u, c) => u + (areaPieza.get(c.pieza.id) || 0), 0), 0)
+  return { hojas, aprovechamiento: a.aprovechamiento, aprovechamientoReal: areaHojas ? usadaReal / areaHojas : 0, noCaben, totalPiezas: lista.reduce((s, p) => s + p.cantidad, 0) }
 }
 
 const f = (x: number) => String(Math.round(x * 100) / 100)
