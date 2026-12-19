@@ -8,7 +8,7 @@ Nadie ha cortado, armado ni instalado físicamente las piezas que genera el dise
 
 | # | Indicación (fecha) | Estado |
 |---|---|---|
-| 1 | Un solo motor para Cuarto completo, Un mueble y Desde una foto: que lo diseñado en uno entre a los otros (18 dic) | Parcial. Ya comparten menú de 3 modos, exportación y PDF. Falta que el mueble pase de un modo a otro |
+| 1 | Un solo motor para Cuarto completo, Un mueble y Desde una foto: que lo diseñado en uno entre a los otros (18 dic) | Parcial. Comparten menú de 3 modos, exportación y PDF. Un mueble ya se mete al Cuarto completo con «Meterlo al Cuarto completo» (13 muebles con equivalente; ropero, cómoda, buró, closet, librero, etc.). Falta: cama, escritorio, vitrina, aparador y los de negocio; el camino de regreso al cuarto; y Desde una foto |
 | 2 | Render del diseño (18 dic) | No hecho |
 | 3 | Biblioteca de accesorios (refri, estufa, campana, sillas, mesas, islas, lámparas) con medidas editables y color por cosa (18 dic) | Parcial. Hay estufas, parrillas y campanas. Faltan refri, sillas, mesas, islas y lámparas con medidas editables |
 | 4 | Filtros en todos los módulos de diseño: tipo, medida, marca, color, precio (18 dic) | Parcial. Hay filtros en la biblioteca de muebles y en las cajas. Faltan los demás |

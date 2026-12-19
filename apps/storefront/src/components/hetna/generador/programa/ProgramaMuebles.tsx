@@ -61,6 +61,7 @@ import {
   type AjustePieza,
   type Pared,
   type Plantilla,
+  escenaInicio,
 } from "@/lib/generador/escenaMuebles"
 import type { Frente } from "@/lib/generador/gabinete"
 import { TABLEROS_INICIO } from "@/lib/generador/tableros"
@@ -126,7 +127,10 @@ function precioHoja(material: string, grosor: number) {
  * El Estudio de Muebles (cuarto completo). Vive en el Laboratorio CAM (/cam/muebles, modo
  * «Cuarto completo»): "modos" es el selector de modos del CAM, que va en lugar de la marca.
  */
-export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
+/** Un mueble que llega de «Un mueble» para meterse al cuarto (n cambia con cada envío). */
+export type EntradaMueble = { n: number; item: ItemEscena }
+
+export function ProgramaMuebles({ modos, entrada }: { modos?: React.ReactNode; entrada?: EntradaMueble | null } = {}) {
   const activa = useHerramientaActiva() // en el CAM, oculta mientras se usa otra herramienta
   const [doc, setDoc] = useState<Doc>(DOC_INICIO)
   const [pasado, setPasado] = useState<Doc[]>([])
@@ -332,6 +336,22 @@ export function ProgramaMuebles({ modos }: { modos?: React.ReactNode } = {}) {
     setFuturo((f) => f.slice(1))
   }, [futuro, doc])
 
+  // un mueble de «Un mueble»: entra al cuarto (con su deshacer), queda elegido y su pestaña de la biblioteca se abre
+  const entradaHecha = useRef(0)
+  useEffect(() => {
+    if (!entrada || !cargado || entradaHecha.current === entrada.n) return
+    entradaHecha.current = entrada.n
+    const it: ItemEscena = { ...entrada.item, ...(entrada.item.material === doc.material ? { material: undefined } : {}) }
+    if (!it.material) delete it.material
+    const t = tabDeItems([it])
+    if (t) setTab(t)
+    setParedActiva("A")
+    setPaso(1)
+    // si el cuarto sigue siendo la cocina de muestra que viene de inicio, el mueble queda solo en su cuarto; si ya hay un diseño, se suma
+    const muestra = escenaInicio().map((x) => x.modelo).join()
+    cambiar((xs) => (xs.map((x) => x.modelo).join() === muestra && !xs.some((x) => x.piezas || x.material) ? [it] : [...xs, it]), it.id)
+    setAjustar((n) => n + 1)
+  }, [entrada, cargado, doc.material, cambiar])
   const sel = items.find((it) => it.id === selId) || null
   const selModelo = sel ? modeloDe(sel.modelo) : null
   const elegir = (id: string | null) => {
