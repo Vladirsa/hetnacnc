@@ -554,7 +554,8 @@ export function ProgramaMuebles({ modos, entrada }: { modos?: React.ReactNode; e
 
   // ---- PDF para el cliente: el 3D como se ve, los muebles, acabados, herrajes y avisos ----
   const [haciendoPdf, setHaciendoPdf] = useState(false)
-  const captura = useRef<(() => string | null) | null>(null)
+  const captura = useRef<((opc?: { ancho: number }) => string | null) | null>(null)
+  const [haciendoRender, setHaciendoRender] = useState(false)
   const pdfEnCurso = useRef(false)
   // ---- mandar a maquilar: la cocina acomodada en hojas (un DXF por hoja) a la solicitud,
   // donde salen los talleres de su ciudad ordenados por cercanía y calificación ----
@@ -636,6 +637,36 @@ export function ProgramaMuebles({ modos, entrada }: { modos?: React.ReactNode; e
     } else if (!etiquetas) setAvisoMaquila("Se mandó sin la lista de corte y las etiquetas (no se pudo hacer el PDF): el taller las saca de los DXF, que llevan el número de cada pieza.")
   }
 
+  // render: el 3D como se ve, en PNG grande y limpio (sin rejilla, cotas ni pieza resaltada)
+  const descargarRender = async () => {
+    if (haciendoRender) return
+    setHaciendoRender(true)
+    const selAntes = selId
+    try {
+      const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
+      if (selAntes) {
+        setSelId(null)
+        await espera(150)
+      }
+      if (!captura.current) {
+        setPaso(1)
+        for (let i = 0; i < 40 && !captura.current; i++) await espera(100)
+        await espera(500)
+      }
+      const url = captura.current?.({ ancho: 3000 })
+      if (!url?.startsWith("data:image/png")) {
+        alert("No se pudo hacer el render. Recarga la página e intenta de nuevo.")
+        return
+      }
+      const a = document.createElement("a")
+      a.href = url
+      a.download = nombreArchivo("render.png")
+      a.click()
+    } finally {
+      if (selAntes) setSelId(selAntes)
+      setHaciendoRender(false)
+    }
+  }
   const descargarPdf = async () => {
     if (pdfEnCurso.current) return
     pdfEnCurso.current = true
@@ -798,6 +829,9 @@ export function ProgramaMuebles({ modos, entrada }: { modos?: React.ReactNode; e
       </nav>
       <button type="button" onClick={descargarPdf} disabled={!nMuebles || haciendoPdf} className="whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40" title="Descarga un PDF con el 3D, los muebles, acabados y el precio aproximado">
         {haciendoPdf ? "PDF…" : "PDF ↓"}
+      </button>
+      <button type="button" data-testid="descargar-render" onClick={descargarRender} disabled={!nMuebles || haciendoRender} className="hidden whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40 lg:block" title="Descarga una imagen PNG grande del 3D, limpia, para mostrar el diseño">
+        {haciendoRender ? "Render…" : "Render ↓"}
       </button>
       <button type="button" onClick={descargarEtiquetas} disabled={!nMuebles || armandoArchivos} className="hidden whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40 lg:block" title="Lista de corte y una etiqueta con número y QR por pieza, para hojas de etiquetas carta (30 por hoja, 2 5/8 × 1 pulgada). Se activa al bajar los archivos del proyecto.">
         Etiquetas ↓
