@@ -20,7 +20,7 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
     return res.json({ movimientos: filas.map(filaParaRespuesta) })
   }
 
-  const filas = await knex(T_SALDO).select("order_id", "seller_id", "estado", "moneda", "productos", "envio", "comision", "envio_al_taller")
+  const filas = await knex(T_SALDO).select("order_id", "seller_id", "estado", "moneda", "productos", "envio", "comision", "cargo_procesador", "envio_al_taller")
   type Totales = { seller_id: string; moneda: string; pendiente: number; disponible: number; pagado: number; retenido: number; descuentos: number }
   const porTaller = new Map<string, Totales>()
   const r2 = (n: number) => Math.round(n * 100) / 100

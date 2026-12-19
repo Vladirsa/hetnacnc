@@ -9,6 +9,7 @@ import { TablaTarifas } from "@/components/hetna/TablaTarifas"
 import { DIAS_CIERRE_AUTOMATICO, DIAS_HABILES_DECISION_DISPUTA, DIAS_RETRASO_CANCELACION } from "@/lib/hetna/promesas"
 
 // Términos y condiciones para vendedores y talleres (contrato del marketplace).
+// Versión 2.0 · 19 dic 2026 (ventas de la tienda: el cargo del procesador de pago corre por cuenta del taller, cláusula 8).
 // Versión 1.9 · 30 nov 2026 (verificación de tarjeta sin costo con Stripe, cláusula 3).
 // Versión 1.8 · 28 nov 2026 (licitaciones: 1% HETNA + comisión del procesador por cuenta del taller desde el 13 dic 2026, cláusula 8).
 // Versión 1.7 · 25 nov 2026 (el cliente libera el pago o reporta un problema con evidencia; reclamos hasta 7 días con descuento al taller, cláusulas 8 y 11).
@@ -119,6 +120,7 @@ export default function TerminosVendedores() {
       <ul>
         <li><TS>El cliente paga dentro de la plataforma (PayPal, Mercado Pago u otros medios que indique HETNA). HETNA recibe el pago por tu cuenta.</TS></li>
         <li><TS>HETNA te paga el importe de cada venta menos la comisión vigente y, en su caso, las retenciones de impuestos (cláusula 9) y los costos de envío que correspondan. La comisión depende del tipo de producto y está en la lista de precios de esta misma cláusula (abajo) y en tu panel, en Mi tablero. Publicar es gratis: sólo se cobra cuando vendes.</TS></li>
+        <li><TS>Cargo del procesador de pago: en las ventas de la tienda, a partir del 19 de diciembre de 2026, el cargo que cobra el procesador (Stripe o Mercado Pago: un porcentaje más una cuota fija por cobro, con IVA) corre por tu cuenta y se descuenta de tu saldo en cada venta. Lo ves en tu panel, en Mi saldo, en la columna «Cargo de pago». No aplica a ventas anteriores a esa fecha.</TS></li>
         <li><TS>Cuándo se libera tu pago: los diseños y archivos digitales, en cuanto se confirma el pago del cliente; los productos físicos, en cuanto el cliente toca «Todo bien, liberar pago» en su compra o, si no hace nada, 3 días después de que el pedido se entrega (lo marca el rastreo de la guía). Si el cliente toca «Tengo un problema», el pago se congela hasta que HETNA decide. Ves tu saldo pendiente, disponible y pagado en tu panel, en Mi saldo.</TS></li>
         <li><TS>El cliente puede reportar un problema hasta 7 días naturales después de la entrega. Si el reclamo procede cuando tu pago ya se liberó o ya se te pagó, el reembolso (y la guía de regreso, cuando la culpa es tuya) se descuenta de tus siguientes ventas. Lo mismo aplica a una devolución o un contracargo procedente. HETNA puede retener pagos relacionados con una devolución, un contracargo, un reclamo o una sospecha de fraude, mientras se resuelve.</TS></li>
         <li><TS>Cursos, libros y PDF de la Academia HETNA: publicarlos es gratis. Si los cobras, HETNA cobra la comisión que indica la lista de precios (abajo) sobre el precio de cada venta y el resto se abona a tu saldo en cuanto se confirma el pago. Lo que publicas gratis no paga comisión.</TS></li>

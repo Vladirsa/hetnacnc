@@ -26,7 +26,8 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { T_GUIAS, asegurarTablaGuias } from "./guias"
 import { T_SOBREPESO, asegurarTablaSobrepesos } from "./sobrepesos"
-import { CAMPOS_PAGO, pedidoPagado, pedidoReembolsado } from "./pago-pedido"
+import { cargoProcesador, procesadorDe } from "./cargo-procesador"
+import { CAMPOS_PAGO, cobrosDe, pedidoPagado, pedidoReembolsado } from "./pago-pedido"
 
 export const T_SALDO = "hetna_saldo_taller"
 
@@ -79,13 +80,20 @@ export async function asegurarTablaSaldos(knex: any) {
       t.timestamp("aceptado_en", { useTz: true })
     })
   }
+  // Cargo del procesador de pago (Stripe / Mercado Pago) de esta venta, por cuenta del taller
+  // (lib/cargo-procesador.ts). Las ventas anteriores quedan en 0: su saldo no cambia.
+  if (!(await knex.schema.hasColumn(T_SALDO, "cargo_procesador"))) {
+    await knex.schema.alterTable(T_SALDO, (t: any) => {
+      t.decimal("cargo_procesador", 12, 2).notNullable().defaultTo(0)
+    })
+  }
   lista = true
 }
 
 /** Lo que le toca al taller por un renglón del saldo. */
-export function netoTaller(f: { productos: any; envio: any; comision: any; envio_al_taller: boolean | null }) {
+export function netoTaller(f: { productos: any; envio: any; comision: any; envio_al_taller: boolean | null; cargo_procesador?: any }) {
   const envio = f.envio_al_taller === false ? 0 : Number(f.envio) || 0
-  return r2((Number(f.productos) || 0) - (Number(f.comision) || 0) + envio)
+  return r2((Number(f.productos) || 0) - (Number(f.comision) || 0) + envio - (Number(f.cargo_procesador) || 0))
 }
 
 
@@ -143,6 +151,11 @@ export async function registrarVenta(c: MedusaContainer, orderId: string): Promi
     digital = prods.length > 0 && prods.every((p: any) => p?.metadata?.producto_digital === true)
   }
 
+  // Lo que se cobró al cliente por este pedido (productos + envío) y con qué procesador
+  const proveedor = cobrosDe(o).flatMap((c: any) => c.payments || []).map((p: any) => p?.provider_id).find(Boolean)
+  const moneda = String(o.currency_code || "mxn").toLowerCase()
+  const cargo = cargoProcesador(procesadorDe(proveedor), productos + r2(Number(o.shipping_total) || 0), moneda)
+
   const ahora = new Date()
   await knex(T_SALDO)
     .insert({
@@ -153,6 +166,7 @@ export async function registrarVenta(c: MedusaContainer, orderId: string): Promi
       productos,
       envio: r2(Number(o.shipping_total) || 0),
       comision,
+      cargo_procesador: cargo,
       envio_al_taller: digital ? false : null,
       digital,
       estado: digital ? "disponible" : "pendiente",
@@ -465,6 +479,7 @@ export function filaParaRespuesta(f: any) {
     productos: Number(f.productos),
     envio: Number(f.envio),
     comision: Number(f.comision),
+    cargo_procesador: Number(f.cargo_procesador) || 0,
     neto: netoTaller(f),
     digital: f.digital,
     estado: f.estado,
@@ -485,7 +500,7 @@ export function filaParaRespuesta(f: any) {
 /** Totales por estado y moneda de un taller (o de todos si sellerId es null). */
 export async function resumenSaldos(knex: any, sellerId: string | null) {
   await asegurarTablaSaldos(knex)
-  let q = knex(T_SALDO).select("seller_id", "estado", "moneda", "productos", "envio", "comision", "envio_al_taller")
+  let q = knex(T_SALDO).select("seller_id", "estado", "moneda", "productos", "envio", "comision", "cargo_procesador", "envio_al_taller")
   if (sellerId) q = q.where({ seller_id: sellerId })
   const filas = await q
   const out: Record<string, Record<string, number>> = {}
