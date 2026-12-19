@@ -35,7 +35,7 @@ import { abrirDocumento, abrirPestana, escribirDocumento, htmlEtiquetas, htmlPla
 import { PRECIOS_GUARDADOS, PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO, datosPresupuestoMueble, leerGuardado } from "@/lib/generador/presupuestoMueble"
 import { esAnotacion } from "@/lib/generador/rotulo"
 import { dibujoDXF } from "@/lib/generador/vectores"
-import { itemDesdeMueble, tieneEquivalenteEnCuarto } from "@/lib/generador/muebleACuarto"
+import { NOTA_EQUIVALENCIA, itemDesdeMueble, tieneEquivalenteEnCuarto } from "@/lib/generador/muebleACuarto"
 import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
 import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 import { cobrarDescargaMueble, disenarMuebleDesdeTexto, permisoPresupuesto } from "@/lib/muebles/acciones"
@@ -1046,6 +1046,9 @@ export function EstudioMuebles() {
               <button type="button" onClick={alCuarto} disabled={!ok} className="rounded-[10px] border border-white/15 px-3 py-2 text-[12px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-40" title={t("Lo pasa al Cuarto completo con sus medidas, frente, repisas, cajones y color. Ahí lo mueves, le cambias piezas y lo juntas con otros muebles. El zoclo, el grosor y el diseño del frente son los del proyecto del cuarto.")}>
                 <T>Meterlo al Cuarto completo</T> <span aria-hidden="true">→</span>
               </button>
+            )}
+            {tieneEquivalenteEnCuarto(estado.plantilla) && NOTA_EQUIVALENCIA[estado.plantilla] && (
+              <p className="m-0 text-[11.5px] leading-snug text-white/50"><T>{NOTA_EQUIVALENCIA[estado.plantilla]}</T></p>
             )}
             <p className="m-0 text-[11.5px] leading-snug text-white/40">
               <T>Diseñar y cotizar con talleres es gratis.</T>{" "}
