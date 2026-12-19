@@ -115,6 +115,8 @@ import {
   suavizarNodo,
   unirAbiertas,
 } from "@/lib/disenador/geometria"
+import { APPS_VECTOR, type AppVector, type Contexto, PanelAplicacion } from "./AplicacionesVector"
+import type { Marca as MarcaRepara } from "@/lib/disenador/reparador"
 import { pixelesPara, pngConPPP, svgDeDocumento, vectorDegradado } from "@/lib/disenador/imagen"
 import { formaDeTrazo, plumillaCaligrafica, simplificarMuestras, suavizarPuntos, type Muestra } from "@/lib/disenador/pincel"
 
@@ -2357,7 +2359,10 @@ export function DisenadorVectorial() {
   const [guiaSobre, setGuiaSobre] = useState<"x" | "y" | null>(null)
   const [ramas, setRamas] = useState<Record<string, boolean>>({ vectores: true })
   const alternaRama = (k: string) => setRamas((r) => ({ ...r, [k]: !r[k] }))
-  const [cinta, setCinta] = useState<"estandar" | "transformar" | "alinear" | "combinar" | "vector" | "vista" | "relieve">("estandar")
+  const [cinta, setCinta] = useState<"estandar" | "transformar" | "alinear" | "combinar" | "vector" | "aplicaciones" | "vista" | "relieve">("estandar")
+  // aplicaciones con panel (compensar, matriz, malla circular, anidar, reparador) y las marcas rojas del reparador
+  const [appVector, setAppVector] = useState<AppVector | null>(null)
+  const [marcasRep, setMarcasRep] = useState<MarcaRepara[]>([])
   // barra de menús (Archivo, Editar, Ver, Vector, Organizar): cada opción llama a una acción que ya existe
   const [menuAbierto, setMenuAbierto] = useState<string | null>(null)
   const copiarSel = () => {
@@ -2649,7 +2654,7 @@ export function DisenadorVectorial() {
         </div>
         {/* pestañas de la cinta */}
         <div role="tablist" aria-label={t("Cinta de herramientas")} className="flex items-end gap-0.5 overflow-x-auto border-b border-[#1F2937] bg-[#0B0F15] px-2 pt-1">
-          {([["estandar", "Estándar"], ["transformar", "Transformar"], ["alinear", "Alinear"], ["combinar", "Combinar"], ["vector", "Vector"], ["vista", "Vista"], ...(hayRelieve ? [["relieve", "Relieve"]] : [])] as const).map(([id, nombre]) => (
+          {([["estandar", "Estándar"], ["transformar", "Transformar"], ["alinear", "Alinear"], ["combinar", "Combinar"], ["vector", "Vector"], ["aplicaciones", "Aplicaciones"], ["vista", "Vista"], ...(hayRelieve ? [["relieve", "Relieve"]] : [])] as const).map(([id, nombre]) => (
             <button
               key={id}
               type="button"
@@ -2714,6 +2719,23 @@ export function DisenadorVectorial() {
             <IcoBarra color="#A855F7" titulo="Quitar duplicados" onClick={hacerDuplicados} d="M8 8h12v12H8zM4 16V4h12M11 14h6" />
             <IcoBarra color="#F59E0B" titulo="Fraccionar" onClick={hacerFraccionar} d="M4 12h6M14 12h6M12 4v6M12 14v6" />
             <IcoBarra color="#14B8A6" titulo="Plantilla (stencil)" onClick={hacerStencil} disabled={!sel.length} d="M5 5h14v14H5zM9 9h2v6H9zM13 9h2v2h-2z" />
+            </>
+          )}
+          {cinta === "aplicaciones" && (
+            <>
+              {APPS_VECTOR.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => setAppVector((v) => (v === a.id ? null : a.id))}
+                  aria-pressed={appVector === a.id}
+                  title={t(a.nota)}
+                  className={`flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[7px] border px-2 text-[12px] font-semibold transition ${appVector === a.id ? "border-[#F07A1A] bg-[#F07A1A]/15 text-white" : "border-[#2B3648] bg-[#1C2431] text-[#C9D2E0] hover:bg-[#252F3F]"}`}
+                >
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={a.color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={a.icono} /></svg>
+                  {t(a.nombre)}
+                </button>
+              ))}
             </>
           )}
           {cinta === "vista" && (
@@ -2805,6 +2827,15 @@ export function DisenadorVectorial() {
 
             {/* guías, cotas y calibración (se dibujan en pantalla; no se maquinan) */}
             <g pointerEvents="none">
+              {marcasRep.map((m, i) => {
+                const q = aPx(m.p)
+                return (
+                  <g key={`rep${i}`} stroke="#EF4444" strokeWidth={2} fill="none">
+                    <circle cx={q[0]} cy={q[1]} r={8} />
+                    <path d={`M${q[0] - 4} ${q[1] - 4}l8 8M${q[0] + 4} ${q[1] - 4}l-8 8`} />
+                  </g>
+                )
+              })}
               {(doc.guias || []).map((g) => {
                 const q = aPx(g.eje === "x" ? [g.pos, 0] : [0, g.pos])
                 const elegida = marca?.tipo === "guia" && marca.id === g.id
@@ -2929,6 +2960,38 @@ export function DisenadorVectorial() {
               )
             })()}
           </svg>
+
+          {appVector && (
+            <PanelAplicacion
+              app={appVector}
+              cerrar={() => setAppVector(null)}
+              ctx={{
+                todas: visibles,
+                elegidas: formasSel,
+                caja: cajaSel,
+                hoja: { ancho: doc.hoja.ancho, alto: doc.hoja.alto },
+                u,
+                sufijo,
+                capaActiva,
+                capasIds: doc.capas.map((c) => c.id),
+                poner: (nuevas, o = {}) => {
+                  const quitar = o.quitar || []
+                  cambiar((d) => ({ ...d, formas: [...d.formas.filter((f) => !quitar.includes(f.id)), ...nuevas] }))
+                  if (o.elegir === false) setSel((l) => l.filter((id) => !quitar.includes(id)))
+                  else setSel(nuevas.map((f) => f.id))
+                  if (nuevas.length) setTimeout(() => ajustarVista(cajaDe(nuevas.concat(formasSel))), 30)
+                },
+                sustituir: (fs) => {
+                  const m = new Map(fs.map((f) => [f.id, f]))
+                  cambiar((d) => ({ ...d, formas: d.formas.map((f) => m.get(f.id) || f) }))
+                },
+                elegir: (ids) => setSel(ids),
+                aviso: (x) => setAviso(x),
+                marcas: marcasRep,
+                ponerMarcas: setMarcasRep,
+              } satisfies Contexto}
+            />
+          )}
 
           {aviso && (
             <div role="status" className="absolute bottom-3 left-1/2 max-w-[90%] -translate-x-1/2 rounded-[10px] bg-[#3A1F12] px-3 py-2 text-[13px] text-[#FBD3B5] shadow-lg">
