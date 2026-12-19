@@ -35,6 +35,7 @@ import { abrirDocumento, abrirPestana, escribirDocumento, htmlEtiquetas, htmlPla
 import { PRECIOS_GUARDADOS, PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO, datosPresupuestoMueble, leerGuardado } from "@/lib/generador/presupuestoMueble"
 import { esAnotacion } from "@/lib/generador/rotulo"
 import { dibujoDXF } from "@/lib/generador/vectores"
+import { itemDesdeMueble, tieneEquivalenteEnCuarto } from "@/lib/generador/muebleACuarto"
 import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
 import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 import { cobrarDescargaMueble, disenarMuebleDesdeTexto, permisoPresupuesto } from "@/lib/muebles/acciones"
@@ -43,6 +44,7 @@ import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, 
 import { trackHerramienta } from "@/lib/analytics/events"
 
 const ProgramaMuebles = dynamic(() => import("@/components/hetna/generador/programa/ProgramaMuebles").then((x) => x.ProgramaMuebles), { ssr: false })
+import type { EntradaMueble } from "@/components/hetna/generador/programa/ProgramaMuebles"
 const MODOS = ["cuarto", "guiado", "avanzado", "foto"] as const
 type Modo = (typeof MODOS)[number]
 // En el menú solo hay 3 modos: «Editar pieza por pieza» (avanzado) es parte de Un mueble.
@@ -353,6 +355,14 @@ export function EstudioMuebles() {
       setRevisandoPresu(false)
     }
   }
+  // «Un mueble» y «Cuarto completo» son el mismo mueble: se mete al cuarto y se sigue editando ahí
+  const [entrada, setEntrada] = useState<EntradaMueble | null>(null)
+  const alCuarto = () => {
+    const item = ok ? itemDesdeMueble(estado) : null
+    if (!item) return
+    setEntrada((e) => ({ n: (e?.n || 0) + 1, item }))
+    elegirModo("cuarto")
+  }
   const maquilar = () => {
     if (!ok) return
     const bien = mandarPaqueteACotizador(paqueteMaquila(m, estado.nombre || plantilla.nombre, hojasTxt), locale)
@@ -392,6 +402,7 @@ export function EstudioMuebles() {
     <div className={modo === "cuarto" ? "contents" : "hidden"}>
       <ActivaCamCtx.Provider value={activaRef.current && modo === "cuarto"}>
       <ProgramaMuebles
+        entrada={entrada}
         modos={
           <select
             value={enMenu(modo)}
@@ -1030,6 +1041,11 @@ export function EstudioMuebles() {
                 {aviso.login && <Link href={`/${locale}/login?volver=${encodeURIComponent(typeof window !== "undefined" ? window.location.pathname + window.location.search : `/${locale}/cam/muebles`)}`} className="underline"><T>Iniciar sesión</T></Link>}
                 {aviso.creditos && <Link href={`/${locale}/user/creditos`} className="underline"><T>Comprar créditos</T></Link>}
               </p>
+            )}
+            {tieneEquivalenteEnCuarto(estado.plantilla) && (
+              <button type="button" onClick={alCuarto} disabled={!ok} className="rounded-[10px] border border-white/15 px-3 py-2 text-[12px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-40" title={t("Lo pasa al Cuarto completo con sus medidas, frente, repisas, cajones y color. Ahí lo mueves, le cambias piezas y lo juntas con otros muebles. El zoclo, el grosor y el diseño del frente son los del proyecto del cuarto.")}>
+                <T>Meterlo al Cuarto completo</T> <span aria-hidden="true">→</span>
+              </button>
             )}
             <p className="m-0 text-[11.5px] leading-snug text-white/40">
               <T>Diseñar y cotizar con talleres es gratis.</T>{" "}

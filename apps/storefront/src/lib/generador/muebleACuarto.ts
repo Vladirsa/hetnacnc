@@ -1,0 +1,55 @@
+// «Un mueble» y «Cuarto completo» usan el mismo mueble: aquí se traduce un mueble de «Un mueble»
+// (plantilla + medidas + frente) al mueble equivalente de la biblioteca del cuarto, para meterlo
+// ahí y seguirlo editando con todo (piezas, colores, herrajes, paso 2, exportación).
+import type { EstadoMueble } from "@/lib/muebles/estudio"
+import { type ItemEscena, idNuevo, modeloDe } from "./escenaMuebles"
+
+/** Plantilla de «Un mueble» → modelo de la biblioteca del cuarto. Lo que no está aquí no tiene equivalente todavía. */
+export const MODELO_DE_PLANTILLA: Record<string, string> = {
+  gabinete: "bajo-2p",
+  bano: "lavabo-puertas",
+  ropero: "ropero-2p",
+  comoda: "comoda-4",
+  buro: "buro-2",
+  zapatera: "zapatera",
+  closet: "closet-colgar",
+  tocador: "comoda-4",
+  librero: "librero-abierto",
+  "centro-tv": "centro-tv",
+  repisa: "repisa-pared",
+  archivero: "oficina-archivero",
+}
+
+const ALTO_POR_FRENTE: Record<string, string> = { puerta: "alto-1p", puertas: "alto-2p", abatible: "alto-abatible", nada: "alto-abierto" }
+
+export const tieneEquivalenteEnCuarto = (plantilla: string) => plantilla === "alacena" || !!MODELO_DE_PLANTILLA[plantilla]
+
+/** El mueble de «Un mueble» como mueble del cuarto (con sus medidas, frente, repisas, cajones y material). */
+export function itemDesdeMueble(e: EstadoMueble, materialProyecto?: string): ItemEscena | null {
+  let modelo: string | undefined = MODELO_DE_PLANTILLA[e.plantilla]
+  // la alacena de «Un mueble» es un gabinete alto de pared: se va a los altos del cuarto, según su frente
+  if (e.plantilla === "alacena") modelo = ALTO_POR_FRENTE[e.frente] || "alto-2p"
+  // el librero con puertas tiene su propio modelo
+  if (e.plantilla === "librero" && e.frente !== "nada") modelo = "librero-puertas"
+  const base = modelo ? modeloDe(modelo) : undefined
+  if (!modelo || !base) return null
+  const llevaCajones = e.frente === "cajones" || e.frente === "cajon-puertas"
+  return {
+    id: idNuevo(),
+    modelo,
+    ancho: Math.round(e.ancho),
+    alto: Math.round(e.alto),
+    fondo: Math.round(e.fondo),
+    frente: e.frente,
+    repisas: Math.max(0, Math.round(e.repisas)),
+    ...(llevaCajones && e.cajones > 0 ? { cajones: Math.round(e.cajones) } : {}),
+    ...(e.repisasMovibles ? { movibles: true } : {}),
+    ...(e.material && e.material !== materialProyecto ? { material: e.material } : {}),
+  }
+}
+
+/** ¿La lista de muebles es todavía exactamente la cocina de muestra que viene de inicio (sin tocar nada)? */
+export function esCocinaDeMuestra(items: ItemEscena[], muestra: ItemEscena[]) {
+  const sinId = (x: ItemEscena) => JSON.stringify({ ...x, id: undefined })
+  return items.length === muestra.length && items.every((x, i) => sinId(x) === sinId(muestra[i]))
+}
