@@ -34,7 +34,7 @@ publicidad de proveedores.
    - insignia "Hace cocinas";
    - precio "desde" por hoja cortada.
 3. **Elegir y pagar dentro de HETNA** con anticipo y saldo contra entrega; reseña obligatoria al cerrar.
-4. **Cobro del diseño**: diseñar gratis y pagar $50 al exportar o mandar el proyecto. Un mueble suelto, $20. Plan mensual para talleres.
+4. **Cobro del diseño**: diseñar gratis y pagar $50 al exportar o mandar el proyecto. También el mueble suelto: $50 (decisión del dueño). Plan mensual para talleres.
 
 ## Fase C — Marketplace de proveedores (3–4 semanas)
 1. Proveedores (portal `/seller`) suben "fichas de diseño": manijas, fregaderos, electrodomésticos y melaminas de marca, con medidas y modelo 3D sencillo.
