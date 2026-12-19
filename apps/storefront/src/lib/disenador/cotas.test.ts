@@ -2,8 +2,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { acotarCaja, anclaEnPunto, circuloDeForma, geometriaCota, resolverCota, separacionPor } from "./cotas"
-import { circulo, documentoNuevo, documentoValido, escalar, linea, mover, rectangulo } from "./geometria"
+import { acotarCaja, anclaEnPunto, circuloDeForma, cotaCerca, geometriaCota, resolverCota, separacionDeCota, separacionPor } from "./cotas"
+import { type Cota, circulo, documentoNuevo, documentoValido, escalar, linea, mover, rectangulo } from "./geometria"
 
 const cerca = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≉ ${b}`)
 
@@ -115,4 +115,48 @@ test("cota especial: tipo y vértice sobreviven a guardar", () => {
   assert.deepEqual(v.cotas![0].v, [0, 0])
   assert.equal(v.cotas![1].tipo, undefined)
   assert.equal(v.cotas![1].v, undefined)
+})
+
+test("cota horizontal: mide solo X aunque los puntos estén a distinta altura", () => {
+  const d = separacionDeCota("horizontal", [0, 0], [100, 40], [50, -10])
+  assert.equal(d, -10)
+  const g = geometriaCota({ id: "h", a: [0, 0], b: [100, 40], d, tipo: "horizontal" })!
+  assert.equal(g.longitud, 100)
+  assert.equal(g.angulo, 0)
+  assert.deepEqual(g.linea, [[0, -10], [100, -10]])
+  // la extensión del segundo punto baja desde el punto real hasta la línea de cota
+  assert.deepEqual(g.extension[1][0], [100, 40])
+})
+
+test("cota vertical: mide solo Y y la línea de cota queda donde se tocó", () => {
+  const d = separacionDeCota("vertical", [0, 0], [30, 80], [-10, 40])
+  const g = geometriaCota({ id: "v", a: [0, 0], b: [30, 80], d, tipo: "vertical" })!
+  assert.equal(g.longitud, 80)
+  assert.equal(g.angulo, 90)
+  assert.deepEqual(g.linea, [[-10, 0], [-10, 80]])
+  assert.deepEqual(g.texto, [-10, 40])
+})
+
+test("una cota horizontal que va hacia la izquierda también mide positivo", () => {
+  const g = geometriaCota({ id: "h", a: [100, 0], b: [0, 0], d: 5, tipo: "horizontal" })!
+  assert.equal(g.longitud, 100)
+  assert.ok(g.angulo >= -90 && g.angulo <= 90)
+})
+
+test("las cotas horizontal y vertical sobreviven a guardar y cargar", () => {
+  const doc = documentoNuevo()
+  doc.cotas = [{ id: "a", a: [0, 0], b: [10, 5], d: 3, tipo: "horizontal" }, { id: "b", a: [0, 0], b: [10, 5], d: 3, tipo: "vertical" }]
+  const otra = documentoValido(JSON.parse(JSON.stringify(doc)))
+  assert.deepEqual(otra?.cotas?.map((c) => c.tipo), ["horizontal", "vertical"])
+})
+
+test("cotaCerca elige la cota más cercana y nada si está lejos", () => {
+  const cotas: Cota[] = [
+    { id: "a", a: [0, 0], b: [100, 0], d: -10 },
+    { id: "b", a: [0, 50], b: [100, 50], d: -10 },
+  ]
+  assert.equal(cotaCerca(cotas, [], [50, -10.5], 2)?.id, "a")
+  assert.equal(cotaCerca(cotas, [], [50, 39.5], 2)?.id, "b")
+  assert.equal(cotaCerca(cotas, [], [50, 20], 2), null)
+  assert.equal(cotaCerca(cotas, [], [0, -5], 2)?.id, "a") // la línea de extensión también cuenta
 })

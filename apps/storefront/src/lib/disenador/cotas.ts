@@ -60,12 +60,14 @@ export function geometriaCota(c: Cota, sobrepaso = 2): GeometriaCota | null {
     const pata = (a: number): [P, P] => [v, [v[0] + (R + sobrepaso) * Math.cos(a), v[1] + (R + sobrepaso) * Math.sin(a)]]
     return { longitud: (Math.abs(delta) * 180) / Math.PI, linea: [arco[0], arco[n]], extension: [pata(a1), pata(a2)], texto: [v[0] + (R + 4 * sobrepaso) * Math.cos(tm), v[1] + (R + 4 * sobrepaso) * Math.sin(tm)], angulo: 0, arco, sinLinea: true, unidad: "°" }
   }
-  const L = Math.hypot(c.b[0] - c.a[0], c.b[1] - c.a[1])
+  // horizontal / vertical: se mide solo la parte de un eje; la línea de cota va paralela a ese eje
+  const bp = puntoMedido(c)
+  const L = Math.hypot(bp[0] - c.a[0], bp[1] - c.a[1])
   if (L < 1e-9) return null
-  const ux = (c.b[0] - c.a[0]) / L, uy = (c.b[1] - c.a[1]) / L
+  const ux = (bp[0] - c.a[0]) / L, uy = (bp[1] - c.a[1]) / L
   const nx = -uy, ny = ux
   const a2: P = [c.a[0] + nx * c.d, c.a[1] + ny * c.d]
-  const b2: P = [c.b[0] + nx * c.d, c.b[1] + ny * c.d]
+  const b2: P = [bp[0] + nx * c.d, bp[1] + ny * c.d]
   const signo = c.d >= 0 ? 1 : -1
   const mas = (p: P): P => [p[0] + nx * signo * sobrepaso, p[1] + ny * signo * sobrepaso]
   let ang = (Math.atan2(uy, ux) * 180) / Math.PI
@@ -78,6 +80,39 @@ export function geometriaCota(c: Cota, sobrepaso = 2): GeometriaCota | null {
     texto: [(a2[0] + b2[0]) / 2, (a2[1] + b2[1]) / 2],
     angulo: ang,
   }
+}
+
+/** El segundo punto que de verdad se mide: en una cota horizontal es el de la misma altura que A; en una vertical, el de la misma X. */
+export function puntoMedido(c: Pick<Cota, "a" | "b" | "tipo">): P {
+  return c.tipo === "horizontal" ? [c.b[0], c.a[1]] : c.tipo === "vertical" ? [c.a[0], c.b[1]] : c.b
+}
+
+/** Separación de la línea de cota (lo que se toca en el tercer clic) según el tipo de cota. */
+export function separacionDeCota(tipo: Cota["tipo"], a: P, b: P, q: P): number {
+  return separacionPor(a, puntoMedido({ a, b, tipo }), q)
+}
+
+function distSegmento(p: P, a: P, b: P): number {
+  const dx = b[0] - a[0], dy = b[1] - a[1]
+  const l2 = dx * dx + dy * dy
+  const t = l2 < 1e-12 ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2))
+  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy))
+}
+
+/** La cota que pasa a menos de "tol" del punto p (la más cercana), o null. Para elegirla con un clic. */
+export function cotaCerca(cotas: Cota[], formas: Forma[], p: P, tol: number): Cota | null {
+  let mejor: { c: Cota; d: number } | null = null
+  for (const cruda of cotas) {
+    const c = resolverCota(cruda, formas)
+    const g = geometriaCota(c, 0)
+    if (!g) continue
+    const tramos: [P, P][] = [g.extension[0], g.extension[1]]
+    if (g.arco) for (let i = 0; i + 1 < g.arco.length; i++) tramos.push([g.arco[i], g.arco[i + 1]])
+    else tramos.push(g.linea)
+    const d = Math.min(Math.hypot(p[0] - g.texto[0], p[1] - g.texto[1]), ...tramos.map(([u, v]) => distSegmento(p, u, v)))
+    if (d <= tol && (!mejor || d < mejor.d)) mejor = { c: cruda, d }
+  }
+  return mejor ? mejor.c : null
 }
 
 /** Dos cotas para una caja: el ancho (abajo) y el alto (a la izquierda). Con "ids" la cota queda pegada a esas formas y las sigue. */
