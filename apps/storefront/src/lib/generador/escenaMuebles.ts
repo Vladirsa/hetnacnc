@@ -429,7 +429,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
       // el muro se inclina parejo en todo el alto del cuarto: a cada altura, cuánto se corre (mm)
       const corre = (z: number) => Math.round((Math.abs(d) * Math.min(z, c.alto)) / Math.max(1000, c.alto))
       const sP = corre(topes.piso), sA = topes.altos ? corre(topes.altos) : 0
-      const cifras = `${topes.piso ? `los muebles de piso (hasta ${Math.round(topes.piso)} mm) ${sP} mm` : ""}${topes.piso && topes.altos ? " y " : ""}${topes.altos ? `los altos (hasta ${Math.round(topes.altos)} mm) ${sA} mm` : ""}`
+      const cifras = `${topes.piso ? `los muebles de piso (hasta ${Math.round(topes.piso)} mm de alto): ${sP} mm` : ""}${topes.piso && topes.altos ? " y " : ""}${topes.altos ? `los altos (hasta ${Math.round(topes.altos)} mm de alto): ${sA} mm` : ""}`
       avisos.push(
         d > 0
           ? `La ${nombreP} se viene ${Math.round(d)} mm hacia el cuarto arriba (en todo el cuarto): para fijar a plomo, ${cifras || "los muebles"} se separan de la pared (calza abajo o rebaja el fondo).${p === "A" && c.isla && sP > 0 ? ` El pasillo a la isla pierde ${sP} mm.` : ""}`

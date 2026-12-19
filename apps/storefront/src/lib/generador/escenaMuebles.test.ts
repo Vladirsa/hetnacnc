@@ -430,10 +430,16 @@ describe("repisas a mano (repisasEn)", () => {
     const e = escena([it("bajo-2p", 800), it("alto-2p", 800)], { reales: { A: { desplome: 25 } } })
     const a = e.avisos.find((x) => /se viene 25 mm/.test(typeof x === "string" ? x : x.texto))!
     const t = typeof a === "string" ? a : a.texto
-    const m = t.match(/muebles de piso \(hasta (\d+) mm\) (\d+) mm y los altos \(hasta (\d+) mm\) (\d+) mm/)!
+    const m = t.match(/muebles de piso \(hasta (\d+) mm de alto\): (\d+) mm y los altos \(hasta (\d+) mm de alto\): (\d+) mm/)!
     expect(m).toBeTruthy()
     expect(Number(m[4])).toBeGreaterThan(Number(m[2])) // arriba el muro se corre más
     const atras = escena([it("alto-2p", 800)], { reales: { A: { desplome: -25 } } })
     expect(tiene(atras.avisos, /se va 25 mm hacia atrás arriba: quedan huecos detrás de los altos/)).toBe(true)
+  })
+  test("desplome con isla: avisa cuánto pierde el pasillo", () => {
+    const e = escena([it("bajo-2p", 800)], { isla: true, reales: { A: { desplome: 25 } } } as never)
+    expect(tiene(e.avisos, /El pasillo a la isla pierde \d+ mm/)).toBe(true)
+    const sin = escena([it("bajo-2p", 800)], { reales: { A: { desplome: 25 } } })
+    expect(tiene(sin.avisos, /pasillo a la isla/)).toBe(false)
   })
 })
