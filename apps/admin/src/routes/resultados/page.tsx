@@ -88,11 +88,52 @@ type FilaHerramienta = {
 }
 type PasoAsistente = { paso: string; nombre: string; n: number }
 type Asistente = { total: Embudo; pasos: PasoAsistente[]; por_origen: { origen: string; abrieron: number; datos: number; enviadas: number }[] }
+type Talleres = {
+  pasos: { id: string; nombre: string; n: number }[]
+  atorados: { id: string; nombre: string; n: number }[]
+  perdida: { de: string; a: string; pct: number } | null
+  periodo: { solicitudes: number; sin_propuesta: number; propuestas: number; talleres_app_avisados: number; avisos: number }
+  suspendidos: number
+}
 type DatosCompra = {
   dias: number
   asistente?: Asistente | null
+  talleres?: Talleres | null
   herramientas: { total: Embudo; por_herramienta: FilaHerramienta[] } | null
   tienda: Embudo | null
+}
+
+/** Talleres: en qué paso del alta se quedan antes de poder cotizar. */
+export function EmbudoTalleres({ t }: { t: Talleres }) {
+  const celda: CSSProperties = { padding: "5px 6px", textAlign: "right" }
+  const e: Embudo = { pasos: t.pasos, perdida: t.perdida }
+  const p = t.periodo
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: 14, alignItems: "start" }}>
+      <div style={caja}>
+        <p style={h2}>Talleres: del registro a la primera propuesta</p>
+        <Barras e={e} nota="Foto de hoy. Cada paso cuenta sólo a quienes pasaron los anteriores; no cuenta las cuentas de la casa ni las suspendidas." />
+      </div>
+      <div style={caja}>
+        <p style={h2}>Dónde está parado cada taller</p>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+          <tbody>
+            {t.atorados.map((a) => (
+              <tr key={a.id} style={{ borderTop: `1px solid ${C.borde}` }}>
+                <td style={{ ...celda, textAlign: "left" }}>{a.nombre}</td>
+                <td style={{ ...celda, fontWeight: 700, color: a.n ? C.rojo : C.tenue }}>{a.n}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p style={{ ...h2, marginTop: 14 }}>En el periodo</p>
+        <p style={{ margin: 0, fontSize: 13 }}>
+          <strong>{p.solicitudes}</strong> solicitudes llegaron; <strong style={{ color: p.sin_propuesta ? C.rojo : C.verde }}>{p.sin_propuesta}</strong> siguen sin ninguna propuesta.
+          Se mandaron <strong>{p.propuestas}</strong> propuestas. A <strong>{p.talleres_app_avisados}</strong> talleres de la app se les avisó ({p.avisos} avisos).
+        </p>
+      </div>
+    </div>
+  )
 }
 
 function Barras({ e, nota }: { e: Embudo; nota?: string }) {
@@ -192,6 +233,7 @@ export function EmbudoCompra({ d }: { d: DatosCompra }) {
   const celda: CSSProperties = { padding: "5px 6px", textAlign: "right" }
   return (
     <>
+      {d.talleres && <EmbudoTalleres t={d.talleres} />}
       {d.asistente ? <EmbudoAsistente a={d.asistente} /> : <p style={tenue}>No se pudo leer el embudo del cotizador.</p>}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: 14 }}>
         <div style={caja}>
