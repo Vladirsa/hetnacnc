@@ -2,7 +2,7 @@
 // inicial, cómo se revisa lo guardado y los proyectos con nombre del navegador.
 import { DISENOS_FRENTE, LADOS_CANTO, MATERIALES, TIRADORES, type DisenoFrente, type Tirador } from "@/lib/generador/componentes"
 import { ANCHO_MIN_RELLENO, CUARTO_INICIO, ESCENA_INICIO, escenaInicio, esRelleno, idNuevo, maxAncho, modeloDe, type Abertura, type Cuarto, type ItemEscena, type MedidaReal, type Pared, type ParedReal, type AjustePieza } from "@/lib/generador/escenaMuebles"
-import { esAccesorio, hexValido } from "@/lib/generador/accesorios"
+import { esAccesorio, hexValido, leerOfertaItem } from "@/lib/generador/accesorios"
 import type { Frente } from "@/lib/generador/gabinete"
 import { type DefHerraje, leerHerraje } from "@/lib/generador/herrajes"
 
@@ -96,6 +96,7 @@ export function leerDoc(g: unknown): Doc | null {
         piezas: leerPiezas(it.piezas),
         herraje: typeof it.herraje === "string" && /^[\w-]{1,40}$/.test(it.herraje) ? it.herraje : undefined,
         color: esAccesorio(it.modelo) ? hexValido(it.color) : undefined,
+        oferta: esAccesorio(it.modelo) ? leerOfertaItem(it.oferta) : undefined,
       }
     })
   const c = (d.cuarto || {}) as Partial<Cuarto>
