@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { ACCESORIOS, FILTRO_ACC_VACIO, esAccesorio, filtrarAccesorios, hexValido, tamanoDe } from "./accesorios"
+import { leerDoc } from "@/components/hetna/generador/programa/docEstudio"
 import { armarEscena, escenaInicio, itemNuevo, modeloDe, sinCaja, ESCENA_INICIO } from "./escenaMuebles"
 
 describe("accesorios", () => {
@@ -33,5 +34,25 @@ describe("accesorios", () => {
     expect(hexValido("#A8463C")).toBe("#A8463C")
     expect(hexValido("red;")).toBeUndefined()
     expect(hexValido(undefined)).toBeUndefined()
+  })
+  test("el color y el ancho del catálogo sobreviven a guardar y cargar", () => {
+    const sofa = { ...itemNuevo("acc-sofa")!, color: "#A8463C" }
+    const d = leerDoc({ items: [sofa, { ...itemNuevo("acc-silla")!, color: "red;" }] })!
+    expect(d.items[0].color).toBe("#A8463C")
+    expect(d.items[0].ancho).toBe(2000)
+    expect(d.items[1].color).toBeUndefined()
+  })
+  test("sofá y mesa de comedor miden lo que dice su ficha", () => {
+    const e = armarEscena([itemNuevo("acc-sofa")!, itemNuevo("acc-mesa-comedor")!], ESCENA_INICIO)
+    const ancho = (t: string) => { const a = e.aparatos.find((x) => x.tipo === t)!; return a.hi[0] - a.lo[0] }
+    expect(ancho("acc-sillon")).toBe(2000)
+    expect(ancho("acc-mesa")).toBe(1600)
+  })
+  test("un accesorio en la isla cuenta su fondo", () => {
+    const base = { ...itemNuevo("acc-mesa-chica", "isla")! }
+    const e = armarEscena([...escenaInicio(), base], { ...ESCENA_INICIO, cuarto: { ...ESCENA_INICIO.cuarto, isla: true } })
+    const ap = e.aparatos.find((x) => x.tipo === "acc-mesa")!
+    expect(ap.hi[1] - ap.lo[1]).toBe(800)
+    expect(e.islaY![1] - e.islaY![0]).toBeGreaterThanOrEqual(800)
   })
 })

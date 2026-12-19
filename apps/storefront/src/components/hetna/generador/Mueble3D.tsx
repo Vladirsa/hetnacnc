@@ -16,6 +16,7 @@
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useRef, useState } from "react"
 import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
+import { hexValido } from "@/lib/generador/accesorios"
 import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
@@ -689,7 +690,7 @@ export default function Mueble3D({
     for (const ap of ambiente.aparatos || []) {
       // accesorios (refri, mesa, silla…): formas sencillas del color elegido, sin caja completa
       if (ap.tipo.startsWith("acc-")) {
-        const color = new THREE.MeshStandardMaterial({ color: ap.color && /^#[0-9a-f]{6}$/i.test(ap.color) ? ap.color : "#9AA0A8", roughness: 0.6 })
+        const color = new THREE.MeshStandardMaterial({ color: hexValido(ap.color) || "#9AA0A8", roughness: 0.6 })
         const [x0, y0, z0] = ap.lo, [x1, y1, z1] = ap.hi
         const f = ap.frente || "y-"
         const sobreY = f === "y-" || f === "y+"
@@ -707,7 +708,7 @@ export default function Mueble3D({
         }
         switch (ap.tipo) {
           case "acc-refri": {
-            L(0, A, 0, P, 0, H, new THREE.MeshStandardMaterial({ color: ap.color || "#C9CED4", metalness: 0.1, roughness: 0.5 }))
+            L(0, A, 0, P, 0, H, new THREE.MeshStandardMaterial({ color: hexValido(ap.color) || "#C9CED4", metalness: 0.1, roughness: 0.5 }))
             // línea del congelador y manijas, de frente
             L(5, A - 5, -2, 0, H * 0.68, H * 0.68 + 8, negro())
             L(A * 0.08, A * 0.12, -12, -2, H * 0.7, H * 0.95, negro())

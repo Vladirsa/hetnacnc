@@ -285,7 +285,11 @@ export type Escena = {
 export type Aparato3D = { tipo: string; lo: [number, number, number]; hi: [number, number, number]; frente?: "x-" | "x+" | "y-" | "y+"; color?: string }
 
 const r1 = (v: number) => Math.round(v * 10) / 10
-const anchoDe = (it: ItemEscena, m: ModeloCocina) => Math.max(esRelleno(m.id) ? ANCHO_MIN_RELLENO : 150, Math.min(1200, it.ancho || m.medidas.ancho))
+/** Ancho máximo de un mueble: los accesorios (sofá, mesa de comedor) pasan de 1200. */
+export const maxAncho = (id: string) => (esAccesorio(id) ? 3000 : 1200)
+/** Ocupa fondo en el piso (se dibuja): lo que lleva tableros, la estufa y los accesorios; un espacio libre no. */
+const ocupaFondo = (id: string) => !esHueco(id) || esAparato(id) || esAccesorio(id)
+const anchoDe = (it: ItemEscena, m: ModeloCocina) => Math.max(esRelleno(m.id) ? ANCHO_MIN_RELLENO : 150, Math.min(maxAncho(it.modelo), it.ancho || m.medidas.ancho))
 const sepDe = (it: ItemEscena) => Math.max(0, Math.min(3000, Math.round(it.separacion || 0)))
 // punto de la tira (x, y) a su lugar en el cuarto (la misma cuenta que hace el visor)
 export function aCuarto(c: Colocacion, x: number, y: number): Pt2 {
@@ -361,11 +365,11 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
   }
   const sepZ = zp && !muesca ? zp.grueso : 0
   // fondo de los bajos de la pared A: de ahí salen su cubierta, los lados y el pasillo a la isla
-  const fondoPisoA = Math.max(0, ...items.filter((it) => paredDe(it) === "A" && filaDe(it) === "piso" && (!esHueco(it.modelo) || esAparato(it.modelo))).map((it) => it.fondo + sepZ))
+  const fondoPisoA = Math.max(0, ...items.filter((it) => paredDe(it) === "A" && filaDe(it) === "piso" && ocupaFondo(it.modelo)).map((it) => it.fondo + sepZ))
   // cuánto entran al cuarto los muebles de piso de cada lado (con su puerta): tapan esa parte de la pared A
   const tapaLado = (l: "izq" | "der") => {
     if (!paredes.includes(l)) return 0
-    const f = items.filter((it) => paredDe(it) === l && filaDe(it) === "piso" && (!esHueco(it.modelo) || esAparato(it.modelo))).map((it) => it.fondo)
+    const f = items.filter((it) => paredDe(it) === l && filaDe(it) === "piso" && ocupaFondo(it.modelo)).map((it) => it.fondo)
     return f.length ? Math.max(...f) + sepZ + o.grosor : 0
   }
   const tapa = { izq: tapaLado("izq"), der: tapaLado("der") }
@@ -483,7 +487,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
     else if (p === "izq") col = { x0: offset - 600, x1: offset + L + 600, origen: offset + L, giro: Math.PI / 2, dx: W, dy: W - inicioLado }
     else if (p === "der") col = { x0: offset - 600, x1: offset + L + 600, origen: offset, giro: -Math.PI / 2, dx: LA - W, dy: W - inicioLado }
     else {
-      const fondoIsla = Math.max(300, ...its.filter((it) => !esHueco(it.modelo)).map((it) => it.fondo))
+      const fondoIsla = Math.max(300, ...its.filter((it) => ocupaFondo(it.modelo) && !esAparato(it.modelo)).map((it) => it.fondo))
       const yFrenteIsla = frenteA - Math.max(700, c.pasilloIsla)
       const dy = yFrenteIsla + W - fondoIsla - o.grosor
       col = { x0: offset - 600, x1: offset + L + 600, origen: offset, giro: Math.PI, dx: LA / 2 + L / 2, dy }
@@ -516,7 +520,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
         // en los lados, el inicio es la esquina sólo si la pared del fondo no tiene bajos (si no, ahí está su cubierta, no la pared)
         const conParedInicio = p === "A" || inicioLado === 0
         const extremo = k === 0 && conParedInicio ? "inicio" : k === fila_.length - 1 ? "fin" : null
-        const subeFila = fila === "piso" && fila_.some((x) => !esHueco(x.modelo) && x.alto > o.alturaAltos)
+        const subeFila = fila === "piso" && fila_.some((x) => (!esHueco(x.modelo) || esAccesorio(x.modelo)) && x.alto > o.alturaAltos)
         const extra = p !== "isla" && extremo ? Math.round(variacionZona(c.reales?.[p as ParedReal], fila, subeFila)) : 0
         // el fondo y el zoclo los toma del mueble de junto (para quedar al ras de sus puertas)
         const vecino = [fila_[k - 1], fila_[k + 1]].find((x) => x && !sinCaja(x.modelo))
@@ -759,7 +763,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
   // ---- techo: los muebles altos caben parados y se pueden levantar (se paran girándolos) ----
   for (const it of items) {
     const l = lugar[it.id]
-    if (!l || esHueco(it.modelo) || l.pared === "isla") continue
+    if (!l || (esHueco(it.modelo) && !esAccesorio(it.modelo)) || l.pared === "isla") continue
     const techo = Math.min(c.alto, c.reales?.[l.pared as ParedReal]?.techo || Infinity)
     const nombreM = nombreDe(it)
     if (l.z1 > techo - 0.5) avisos.push(`${nombreM} mide hasta ${Math.round(l.z1)} mm y el techo ${techo < c.alto ? "en su punto más bajo " : ""}está a ${Math.round(techo)} mm: no cabe.`)
@@ -774,7 +778,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
     const z0 = zAbertura(ab), z1 = z0 + ab.alto
     for (const it of items) {
       const l = lugar[it.id]
-      if (!l || l.pared !== ab.pared || (esHueco(it.modelo) && !esAparato(it.modelo))) continue
+      if (!l || l.pared !== ab.pared || (esHueco(it.modelo) && !esAparato(it.modelo) && !esAccesorio(it.modelo))) continue
       const a0 = base + l.s0, a1 = base + l.s1
       // la chimenea de la campana sube hasta el techo
       const lz1 = it.modelo === CAMPANA ? techoDe(l.pared) : l.z1
@@ -908,8 +912,8 @@ export function estirar(e: ConLugar, items: ItemEscena[], id: string, orilla: "i
   const min = esRelleno(it.modelo) ? ANCHO_MIN_RELLENO : 150
   const a0 = anchoDe(it, m)
   let ds = Math.round(dsLibre / 10) * 10
-  if (orilla === "fin") ds = Math.max(min - a0, Math.min(1200 - a0, ds))
-  else ds = Math.max(-(it.separacion || 0), Math.max(a0 - 1200, Math.min(a0 - min, ds)))
+  if (orilla === "fin") ds = Math.max(min - a0, Math.min(maxAncho(it.modelo) - a0, ds))
+  else ds = Math.max(-(it.separacion || 0), Math.max(a0 - maxAncho(it.modelo), Math.min(a0 - min, ds)))
   if (!ds) return { ds: 0, cambios: {} }
   const cambios: Record<string, Partial<ItemEscena>> = {}
   if (orilla === "fin") {

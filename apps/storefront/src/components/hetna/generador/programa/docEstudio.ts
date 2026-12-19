@@ -1,7 +1,8 @@
 // Lo que se diseña en el Estudio de Muebles (el "documento"): su forma, el
 // inicial, cómo se revisa lo guardado y los proyectos con nombre del navegador.
 import { DISENOS_FRENTE, LADOS_CANTO, MATERIALES, TIRADORES, type DisenoFrente, type Tirador } from "@/lib/generador/componentes"
-import { ANCHO_MIN_RELLENO, CUARTO_INICIO, ESCENA_INICIO, escenaInicio, esRelleno, idNuevo, modeloDe, type Abertura, type Cuarto, type ItemEscena, type MedidaReal, type Pared, type ParedReal, type AjustePieza } from "@/lib/generador/escenaMuebles"
+import { ANCHO_MIN_RELLENO, CUARTO_INICIO, ESCENA_INICIO, escenaInicio, esRelleno, idNuevo, maxAncho, modeloDe, type Abertura, type Cuarto, type ItemEscena, type MedidaReal, type Pared, type ParedReal, type AjustePieza } from "@/lib/generador/escenaMuebles"
+import { esAccesorio, hexValido } from "@/lib/generador/accesorios"
 import type { Frente } from "@/lib/generador/gabinete"
 import { type DefHerraje, leerHerraje } from "@/lib/generador/herrajes"
 
@@ -86,7 +87,7 @@ export function leerDoc(g: unknown): Doc | null {
         cajones: typeof it.cajones === "number" ? num(it.cajones, 1, 8, 3) : undefined,
         cajonesInt: typeof it.cajonesInt === "number" ? num(it.cajonesInt, 0, 4, 0) : undefined,
         movibles: typeof it.movibles === "boolean" ? it.movibles : undefined,
-        ancho: num(it.ancho, esRelleno(it.modelo) ? ANCHO_MIN_RELLENO : 150, 1200, md.ancho),
+        ancho: num(it.ancho, esRelleno(it.modelo) ? ANCHO_MIN_RELLENO : 150, maxAncho(it.modelo), md.ancho),
         alto: num(it.alto, 200, 2600, md.alto),
         fondo: num(it.fondo, 150, 900, md.fondo),
         pared: it.pared && paredes.includes(it.pared) ? it.pared : undefined,
@@ -94,6 +95,7 @@ export function leerDoc(g: unknown): Doc | null {
         material: matValido(it.material),
         piezas: leerPiezas(it.piezas),
         herraje: typeof it.herraje === "string" && /^[\w-]{1,40}$/.test(it.herraje) ? it.herraje : undefined,
+        color: esAccesorio(it.modelo) ? hexValido(it.color) : undefined,
       }
     })
   const c = (d.cuarto || {}) as Partial<Cuarto>

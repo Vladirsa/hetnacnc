@@ -31,6 +31,7 @@ import {
   esHueco,
   sinCaja,
   esRelleno,
+  maxAncho,
   RELLENO,
   RELLENO_ALTO,
   MODELOS_COCCION,
@@ -510,7 +511,7 @@ export function ProgramaMuebles({ modos, entrada }: { modos?: React.ReactNode; e
   })
 
   // ---- biblioteca ----
-  const accesorios = useMemo(() => filtrarAccesorios({ ...filtroAcc, texto: buscar }), [filtroAcc, buscar])
+  const accesorios = useMemo(() => filtrarAccesorios({ ...(tab === "accesorios" ? filtroAcc : FILTRO_ACC_VACIO), texto: buscar }), [filtroAcc, buscar, tab])
   const verAccesorios = tab === "accesorios" || !!buscar.trim()
   const modelos = useMemo(() => {
     const q = buscar.trim().toLowerCase()
@@ -1218,7 +1219,7 @@ export function ProgramaMuebles({ modos, entrada }: { modos?: React.ReactNode; e
                 </div>
               )}
               <div className="grid grid-cols-1 gap-2">
-                <Medida etiqueta="Ancho" valor={sel.ancho} min={esRelleno(sel.modelo) ? ANCHO_MIN_RELLENO : 150} max={esAccesorio(sel.modelo) ? 3000 : 1200} cambiar={(n) => editar({ ancho: n })} />
+                <Medida etiqueta="Ancho" valor={sel.ancho} min={esRelleno(sel.modelo) ? ANCHO_MIN_RELLENO : 150} max={maxAncho(sel.modelo)} cambiar={(n) => editar({ ancho: n })} />
                 <Medida etiqueta="Alto" valor={sel.alto} min={200} max={2600} cambiar={(n) => editar({ alto: n })} />
                 <Medida etiqueta="Fondo" valor={sel.fondo} min={150} max={900} cambiar={(n) => editar({ fondo: n })} />
                 <Medida etiqueta={paredDe(sel) === "izq" ? "Espacio a su derecha" : "Espacio a su izquierda"} valor={sel.separacion || 0} min={0} max={3000} cambiar={(n) => editar({ separacion: n || undefined })} />

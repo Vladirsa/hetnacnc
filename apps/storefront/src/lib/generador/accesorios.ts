@@ -80,5 +80,5 @@ export function filtrarAccesorios(f: FiltroAcc, lista: Accesorio[] = ACCESORIOS)
   )
 }
 
-/** Hex válido (#rgb o #rrggbb) o undefined: el color viene de un diseño guardado. */
+/** Hex válido (#rrggbb) o undefined: el color viene de un diseño guardado. */
 export const hexValido = (s: unknown): string | undefined => (typeof s === "string" && /^#[0-9a-fA-F]{6}$/.test(s) ? s : undefined)
