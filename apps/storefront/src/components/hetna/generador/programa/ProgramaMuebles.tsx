@@ -63,6 +63,7 @@ import {
   type Plantilla,
   escenaInicio,
 } from "@/lib/generador/escenaMuebles"
+import { ACCESORIOS, CATEGORIAS_ACC, COLORES_ACC, FILTRO_ACC_VACIO, esAccesorio, filtrarAccesorios, hexValido, tamanoDe, type FiltroAcc } from "@/lib/generador/accesorios"
 import type { Frente } from "@/lib/generador/gabinete"
 import { esCocinaDeMuestra } from "@/lib/generador/muebleACuarto"
 import { TABLEROS_INICIO } from "@/lib/generador/tableros"
@@ -89,6 +90,7 @@ const TABS = [
   { id: "bano", nombre: "Baño", grupos: ["Baño"] },
   { id: "oficina", nombre: "Oficina", grupos: ["Oficina"] },
   { id: "casa", nombre: "Casa", grupos: ["Casa"] },
+  { id: "accesorios", nombre: "Accesorios", grupos: [] },
 ] as const
 // pestaña de la biblioteca que va con un diseño: la del primer mueble que no es hueco
 function tabDeItems(items: ItemEscena[]) {
@@ -164,6 +166,7 @@ export function ProgramaMuebles({ modos, entrada }: { modos?: React.ReactNode; e
   const [proyectoId, setProyectoId] = useState<string | null>(null) // el proyecto guardado que está abierto
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("cocina")
   const [buscar, setBuscar] = useState("")
+  const [filtroAcc, setFiltroAcc] = useState<FiltroAcc>(FILTRO_ACC_VACIO)
   const [vista, setVista] = useState<Vista>("3d")
   const [ajustar, setAjustar] = useState(0)
   const [rayosX, setRayosX] = useState(false)
@@ -507,6 +510,8 @@ export function ProgramaMuebles({ modos, entrada }: { modos?: React.ReactNode; e
   })
 
   // ---- biblioteca ----
+  const accesorios = useMemo(() => filtrarAccesorios({ ...filtroAcc, texto: buscar }), [filtroAcc, buscar])
+  const verAccesorios = tab === "accesorios" || !!buscar.trim()
   const modelos = useMemo(() => {
     const q = buscar.trim().toLowerCase()
     const grupos = TABS.find((t) => t.id === tab)!.grupos as readonly string[]
@@ -911,7 +916,43 @@ export function ProgramaMuebles({ modos, entrada }: { modos?: React.ReactNode; e
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
             <p className="mb-2 text-[11px] leading-snug text-[#8A97AB]">Toca un mueble o arrástralo al 3D: se pone junto al anterior.</p>
-            {modelos.map(([g, lista]) => (
+            {verAccesorios && (
+              <section className="mb-3">
+                <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">Accesorios (no se fabrican)</h3>
+                {tab === "accesorios" && (
+                  <div className="mb-2 grid grid-cols-1 gap-1.5" aria-label="Filtros de accesorios">
+                    <select aria-label="Categoría" value={filtroAcc.categoria} onChange={(e) => setFiltroAcc((f) => ({ ...f, categoria: e.target.value as FiltroAcc["categoria"] }))} className={CAMPO}>
+                      <option value="">Todas las categorías</option>
+                      {CATEGORIAS_ACC.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                    <select aria-label="Tamaño" value={filtroAcc.tamano} onChange={(e) => setFiltroAcc((f) => ({ ...f, tamano: e.target.value as FiltroAcc["tamano"] }))} className={CAMPO}>
+                      <option value="">Cualquier tamaño</option>
+                      <option value="chico">Chico (menos de 90 cm)</option>
+                      <option value="mediano">Mediano</option>
+                      <option value="grande">Grande (más de 170 cm)</option>
+                    </select>
+                    <select aria-label="Color" value={filtroAcc.color} onChange={(e) => setFiltroAcc((f) => ({ ...f, color: e.target.value }))} className={CAMPO}>
+                      <option value="">Cualquier color</option>
+                      {COLORES_ACC.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                    </select>
+                  </div>
+                )}
+                {accesorios.length === 0 ? (
+                  <p className="text-[11px] text-[#8A97AB]">Ninguno cumple esos filtros.{" "}<button type="button" className="underline" onClick={() => { setFiltroAcc(FILTRO_ACC_VACIO); setBuscar("") }}>Quitar filtros</button></p>
+                ) : (
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-1.5">
+                    {accesorios.map((a) => (
+                      <button key={a.id} type="button" draggable onDragStart={(e) => e.dataTransfer.setData("text/x-modelo", a.id)} onClick={() => agregar(a.id)} className="flex flex-col items-center gap-1 rounded-[10px] border border-dashed border-[#2A3546] p-2 text-center hover:border-[#FF6A1A]" title={`${a.nombre}: ${a.medidas.ancho} × ${a.medidas.alto} × ${a.medidas.fondo} mm. Sólo para ver el cuarto amueblado: no se fabrica ni se cobra.`}>
+                        <span className="h-5 w-5 rounded-full border border-[#2A3546]" style={{ background: a.color }} aria-hidden />
+                        <span className="text-[11px] font-semibold leading-tight text-white">{a.nombre}</span>
+                        <span className="text-[10px] text-[#8A97AB]">{a.medidas.ancho / 10} × {a.medidas.fondo / 10} cm · {tamanoDe(a)}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+            {(tab !== "accesorios" || buscar.trim()) && modelos.map(([g, lista]) => (
               <section key={g} className="mb-3">
                 <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">{NOMBRE_GRUPO[g]}</h3>
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-1.5">
@@ -961,7 +1002,7 @@ export function ProgramaMuebles({ modos, entrada }: { modos?: React.ReactNode; e
                 </div>
               </section>
             )}
-            <section className="mb-3">
+            {tab !== "accesorios" && (<section className="mb-3">
               <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">Espacios</h3>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-1.5">
                 <button type="button" onClick={() => agregar(HUECO)} className="rounded-[10px] border border-dashed border-[#2A3546] p-2 text-[11px] font-semibold text-[#C9D2E0] hover:border-[#FF6A1A]" title="Hueco para el refri, la estufa o la lavadora">
@@ -978,7 +1019,8 @@ export function ProgramaMuebles({ modos, entrada }: { modos?: React.ReactNode; e
                 </button>
               </div>
             </section>
-            <section>
+            )}
+            {tab !== "accesorios" && (<section>
               <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">Plantillas</h3>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-1.5">
                 {PLANTILLAS.map(([k, t]) => (
@@ -989,7 +1031,7 @@ export function ProgramaMuebles({ modos, entrada }: { modos?: React.ReactNode; e
                     reiniciarVista([])
                   }} className="rounded-[10px] border border-[#1F2937] bg-[#121923] p-2 text-[11px] font-semibold text-white hover:border-[#FF6A1A]">Empezar vacío</button>
               </div>
-            </section>
+            </section>)}
           </div>
         </aside>
 
@@ -1176,12 +1218,24 @@ export function ProgramaMuebles({ modos, entrada }: { modos?: React.ReactNode; e
                 </div>
               )}
               <div className="grid grid-cols-1 gap-2">
-                <Medida etiqueta="Ancho" valor={sel.ancho} min={esRelleno(sel.modelo) ? ANCHO_MIN_RELLENO : 150} max={1200} cambiar={(n) => editar({ ancho: n })} />
+                <Medida etiqueta="Ancho" valor={sel.ancho} min={esRelleno(sel.modelo) ? ANCHO_MIN_RELLENO : 150} max={esAccesorio(sel.modelo) ? 3000 : 1200} cambiar={(n) => editar({ ancho: n })} />
                 <Medida etiqueta="Alto" valor={sel.alto} min={200} max={2600} cambiar={(n) => editar({ alto: n })} />
                 <Medida etiqueta="Fondo" valor={sel.fondo} min={150} max={900} cambiar={(n) => editar({ fondo: n })} />
                 <Medida etiqueta={paredDe(sel) === "izq" ? "Espacio a su derecha" : "Espacio a su izquierda"} valor={sel.separacion || 0} min={0} max={3000} cambiar={(n) => editar({ separacion: n || undefined })} />
                 <p className="text-[11px] leading-snug text-[#8A97AB]">En la Planta o el Frente arrastra el mueble a lo largo de su pared: se pega solo a sus vecinos y a la esquina.</p>
               </div>
+              {esAccesorio(sel.modelo) && (
+                <div>
+                  <span className={SUBTITULO}>Color</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {COLORES_ACC.map((x) => (
+                      <button key={x.id} type="button" onClick={() => editar({ color: x.hex })} aria-pressed={hexValido(sel.color)?.toLowerCase() === x.hex.toLowerCase()} title={x.nombre} aria-label={x.nombre} className={`h-7 w-7 rounded-full border-2 ${hexValido(sel.color)?.toLowerCase() === x.hex.toLowerCase() ? "border-[#FF6A1A]" : "border-[#2A3546]"}`} style={{ background: x.hex }} />
+                    ))}
+                    {sel.color && <button type="button" onClick={() => editar({ color: undefined })} className="rounded-[8px] px-2 py-1 text-[11px] text-[#C9D2E0] underline hover:text-white">Color de inicio</button>}
+                  </div>
+                  <p className="mt-1 text-[11px] text-[#8A97AB]">Accesorio: sólo para ver el cuarto amueblado. No se fabrica, no lleva piezas y no se cobra.</p>
+                </div>
+              )}
               {!sinCaja(sel.modelo) && (
                 <div>
                   <span className={SUBTITULO}>Color de este mueble</span>

@@ -28,6 +28,7 @@ import {
   type ItemEscena,
   type Pared,
 } from "@/lib/generador/escenaMuebles"
+import { esAccesorio } from "@/lib/generador/accesorios"
 
 const TINTA = "#1F2937"
 const SUAVE = "#8A97AB"
@@ -294,7 +295,7 @@ export default function PlanoEscena({ modo, escena, items, cuarto, selId, paredF
               </rect>
               <Frente it={it} x0={x[0]} x1={x[1]} z0={l.z0} z1={l.z1} grosor={grosor} />
               <text x={(x[0] + x[1]) / 2} y={Y((l.z0 + l.z1) / 2)} fontSize={fs * 0.75} textAnchor="middle" dominantBaseline="middle" fill={elegido ? NARANJA : SUAVE} pointerEvents="none">
-                {esAparato(it.modelo) ? (it.modelo === ESTUFA ? "estufa" : "campana") : esHueco(it.modelo) ? "libre" : `${cm(it.alto)} alto`}
+                {esAccesorio(it.modelo) ? modeloDe(it.modelo)?.nombre.toLowerCase() : esAparato(it.modelo) ? (it.modelo === ESTUFA ? "estufa" : "campana") : esHueco(it.modelo) ? "libre" : `${cm(it.alto)} alto`}
               </text>
               {arr?.id === it.id && arr.movio && (
                 <text x={(x[0] + x[1]) / 2} y={Y(l.z1 + 120)} fontSize={fs * 0.9} textAnchor="middle" fill={NARANJA} fontWeight={800} pointerEvents="none">

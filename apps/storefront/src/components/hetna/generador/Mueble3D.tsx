@@ -107,7 +107,7 @@ const deThree = (v: THREE.Vector3): Pt => [v.x, -v.z, v.y]
 
 // cocina en habitación: cada tramo se fabrica derecho y aquí se gira a su lugar
 export type ColocacionVista = { x0: number; x1: number; origen: number; giro: number; dx: number; dy: number }
-export type AmbienteVista = { muros: { lo: Pt; hi: Pt; eje?: "x" | "y" }[]; vidrios: { lo: Pt; hi: Pt; eje?: "x" | "y" }[]; aparatos?: { tipo: string; lo: Pt; hi: Pt; frente?: "x-" | "x+" | "y-" | "y+" }[] }
+export type AmbienteVista = { muros: { lo: Pt; hi: Pt; eje?: "x" | "y" }[]; vidrios: { lo: Pt; hi: Pt; eje?: "x" | "y" }[]; aparatos?: { tipo: string; lo: Pt; hi: Pt; frente?: "x-" | "x+" | "y-" | "y+"; color?: string }[] }
 const matrizTramo = (c: ColocacionVista) =>
   new THREE.Matrix4().makeTranslation(c.dx, 0, -c.dy).multiply(new THREE.Matrix4().makeRotationY(c.giro)).multiply(new THREE.Matrix4().makeTranslation(-c.origen, 0, 0))
 
@@ -687,6 +687,75 @@ export default function Mueble3D({
     const acero = () => new THREE.MeshStandardMaterial({ color: 0xc9ced4, metalness: 0.6, roughness: 0.35 })
     const negro = () => new THREE.MeshStandardMaterial({ color: 0x1b1d20, metalness: 0.2, roughness: 0.4 })
     for (const ap of ambiente.aparatos || []) {
+      // accesorios (refri, mesa, silla…): formas sencillas del color elegido, sin caja completa
+      if (ap.tipo.startsWith("acc-")) {
+        const color = new THREE.MeshStandardMaterial({ color: ap.color && /^#[0-9a-f]{6}$/i.test(ap.color) ? ap.color : "#9AA0A8", roughness: 0.6 })
+        const [x0, y0, z0] = ap.lo, [x1, y1, z1] = ap.hi
+        const f = ap.frente || "y-"
+        const sobreY = f === "y-" || f === "y+"
+        // medidas locales: A = ancho de frente, P = profundidad, H = alto; (u, v) desde la esquina izquierda del frente
+        const A = sobreY ? x1 - x0 : y1 - y0, P = sobreY ? y1 - y0 : x1 - x0, H = z1 - z0
+        const L = (u0: number, u1: number, v0: number, v1: number, za: number, zb: number, m = color) => {
+          const pt = (u: number, v: number): [number, number] =>
+            f === "y-" ? [x0 + u, y0 + v] : f === "y+" ? [x1 - u, y1 - v] : f === "x-" ? [x0 + v, y1 - u] : [x1 - v, y0 + u]
+          const p = pt(u0, v0), q = pt(u1, v1)
+          caja({ lo: [Math.min(p[0], q[0]), Math.min(p[1], q[1]), z0 + za], hi: [Math.max(p[0], q[0]), Math.max(p[1], q[1]), z0 + zb] }, m)
+        }
+        const patas = (zt: number, ins = 0) => {
+          const t = Math.min(40, A / 10, P / 10)
+          for (const [u, v] of [[ins, ins], [A - ins - t, ins], [ins, P - ins - t], [A - ins - t, P - ins - t]]) L(u, u + t, v, v + t, 0, zt)
+        }
+        switch (ap.tipo) {
+          case "acc-refri": {
+            L(0, A, 0, P, 0, H, new THREE.MeshStandardMaterial({ color: ap.color || "#C9CED4", metalness: 0.1, roughness: 0.5 }))
+            // línea del congelador y manijas, de frente
+            L(5, A - 5, -2, 0, H * 0.68, H * 0.68 + 8, negro())
+            L(A * 0.08, A * 0.12, -12, -2, H * 0.7, H * 0.95, negro())
+            L(A * 0.08, A * 0.12, -12, -2, H * 0.3, H * 0.62, negro())
+            break
+          }
+          case "acc-lavadora": {
+            L(0, A, 0, P, 0, H)
+            L(A * 0.25, A * 0.75, -4, 0, H * 0.2, H * 0.65, new THREE.MeshStandardMaterial({ color: 0x1b1d20, metalness: 0.2, roughness: 0.3 }))
+            L(5, A - 5, -2, 0, H - 60, H - 15, negro())
+            break
+          }
+          case "acc-mesa": {
+            L(0, A, 0, P, H - 35, H)
+            patas(H - 35, Math.min(60, A / 12))
+            break
+          }
+          case "acc-silla": {
+            const asiento = H < 800 ? H * 0.95 : H * 0.5
+            L(0, A, 0, P, asiento - 30, asiento)
+            patas(asiento - 30, 10)
+            if (H >= 800) L(0, A, P - 30, P, asiento, H) // respaldo: del lado contrario al frente
+            break
+          }
+          case "acc-sillon": {
+            const br = Math.min(110, A * 0.12)
+            L(0, A, 0, P, 90, H * 0.45) // asiento
+            L(0, A, P * 0.78, P, H * 0.45, H) // respaldo
+            L(0, br, 0, P, 90, H * 0.65) // brazos
+            L(A - br, A, 0, P, 90, H * 0.65)
+            patas(90, 15)
+            break
+          }
+          case "acc-isla": {
+            L(20, A - 20, 20, P - 20, 0, H - 40) // cuerpo
+            L(0, A, 0, P, H - 40, H, new THREE.MeshStandardMaterial({ color: 0xe9e6df, roughness: 0.4 })) // cubierta
+            break
+          }
+          case "acc-lampara": {
+            const cu = A / 2, cv = P / 2
+            L(A * 0.1, A * 0.9, P * 0.1, P * 0.9, 0, 20, negro()) // base
+            L(cu - 12, cu + 12, cv - 12, cv + 12, 20, H * 0.82, negro()) // poste
+            L(0, A, 0, P, H * 0.82, H) // pantalla
+            break
+          }
+        }
+        continue
+      }
       caja(ap, ap.tipo === "parrilla" ? negro() : acero())
       const [x0, y0, z0] = ap.lo, [x1, y1, z1] = ap.hi
       // quemadores: parrilla y estufa

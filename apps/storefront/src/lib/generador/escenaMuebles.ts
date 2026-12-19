@@ -1,3 +1,4 @@
+import { esAccesorio, modeloAccesorio, accesorioDe, hexValido } from "./accesorios"
 import type { LadoCanto } from "./tableros"
 // Escena del Estudio de Muebles: un cuarto con muebles puestos en fila, como en
 // un programa de cocinas. Cada mueble es un modelo de la biblioteca
@@ -37,6 +38,7 @@ export type ItemEscena = {
   material?: string // color/material de este mueble (si no, el del diseño)
   piezas?: Record<string, AjustePieza> // cambios a piezas sueltas, por su nombre dentro del mueble ("Costado izquierdo")
   herraje?: string // id del herraje de las uniones de este mueble (sin dato: el del proyecto)
+  color?: string // sólo accesorios (refri, mesa…): su color en el 3D, "#rrggbb"
 }
 /** Lo que se le cambia a una pieza de un mueble: su material o quitarla. */
 export type AjustePieza = { material?: string; quitar?: boolean; canto?: LadoCanto[] /* orillas con canto a mano ([] = sin canto) */ }
@@ -141,7 +143,7 @@ export const esCampana = (id: string) => id === CAMPANA || id === CAMPANA_EMPOTR
 export const esAparato = (id: string) => id === ESTUFA || id === CAMPANA
 
 const HUECOS: Record<string, ModeloCocina> = { [HUECO]: MODELO_HUECO, [HUECO_ESCRITORIO]: MODELO_HUECO_ESCRITORIO, [ESTUFA]: MODELO_ESTUFA, [CAMPANA]: MODELO_CAMPANA }
-export const esHueco = (id: string) => Object.prototype.hasOwnProperty.call(HUECOS, id)
+export const esHueco = (id: string) => Object.prototype.hasOwnProperty.call(HUECOS, id) || esAccesorio(id)
 
 // relleno de ajuste: tira de frente entre el último mueble y la pared (con su costilla para
 // fijarla). Si va pegado a una pared que varía, se corta más ancho y se rebaja en obra.
@@ -155,7 +157,7 @@ export const esRelleno = (id: string) => Object.prototype.hasOwnProperty.call(RE
 /** Sin caja de mueble (no lleva frente, repisas ni cajones): los espacios y los rellenos. */
 export const sinCaja = (id: string) => esHueco(id) || esRelleno(id)
 export const ANCHO_MIN_RELLENO = 20
-export const modeloDe = (id: string) => (esHueco(id) ? HUECOS[id] : esRelleno(id) ? RELLENOS[id] : Object.prototype.hasOwnProperty.call(COCCION, id) ? COCCION[id] : MODELOS_COCINA.find((m) => m.id === id))
+export const modeloDe = (id: string) => (esAccesorio(id) ? modeloAccesorio(id) : esHueco(id) ? HUECOS[id] : esRelleno(id) ? RELLENOS[id] : Object.prototype.hasOwnProperty.call(COCCION, id) ? COCCION[id] : MODELOS_COCINA.find((m) => m.id === id))
 /** Lleva cubierta corrida encima: los bajos de cocina y los que lo marcan (lavabo, escritorio). */
 export const llevaCubierta = (m: ModeloCocina) => m.grupo === "Bajos" || !!m.cubierta
 export const filaDe = (it: Pick<ItemEscena, "modelo">): Fila => (modeloDe(it.modelo)?.base === "alto" ? "pared" : "piso")
@@ -280,7 +282,7 @@ export type Escena = {
   cubiertas: { pared: Pared; s0: number; s1: number; z0: number; z1: number; huella: Pt2[] }[]
   aparatos: Aparato3D[] // estufa, parrilla y campanas, en coordenadas del cuarto (sólo para verlos)
 }
-export type Aparato3D = { tipo: string; lo: [number, number, number]; hi: [number, number, number]; frente?: "x-" | "x+" | "y-" | "y+" }
+export type Aparato3D = { tipo: string; lo: [number, number, number]; hi: [number, number, number]; frente?: "x-" | "x+" | "y-" | "y+"; color?: string }
 
 const r1 = (v: number) => Math.round(v * 10) / 10
 const anchoDe = (it: ItemEscena, m: ModeloCocina) => Math.max(esRelleno(m.id) ? ANCHO_MIN_RELLENO : 150, Math.min(1200, it.ancho || m.medidas.ancho))
@@ -415,12 +417,12 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
   const colDe: Partial<Record<Pared, Colocacion>> = {}
   const zCubDe: Partial<Record<Pared, number>> = {} // a qué altura queda la cubierta de cada pared (arriba)
   // caja de la tira a caja del cuarto (las paredes giran de 90 en 90: sigue alineada)
-  const aCajaCuarto = (col: Colocacion, tipo: string, lo: [number, number, number], hi: [number, number, number]) => {
+  const aCajaCuarto = (col: Colocacion, tipo: string, lo: [number, number, number], hi: [number, number, number], color?: string) => {
     const a = aCuarto(col, lo[0], lo[1]), b = aCuarto(col, hi[0], hi[1])
     // el frente de la tira mira a -y; girado, a dónde mira en el cuarto
     const fx = Math.round(Math.sin(col.giro)), fy = -Math.round(Math.cos(col.giro))
     const frente = fx > 0 ? "x+" : fx < 0 ? "x-" : fy > 0 ? "y+" : "y-"
-    aparatos.push({ tipo, lo: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), lo[2]], hi: [Math.max(a[0], b[0]), Math.max(a[1], b[1]), hi[2]], frente })
+    aparatos.push({ tipo, lo: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), lo[2]], hi: [Math.max(a[0], b[0]), Math.max(a[1], b[1]), hi[2]], frente, ...(color ? { color } : {}) })
   }
 
   for (const p of paredes) {
@@ -444,7 +446,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
       s += sepDe(it)
       const a = anchoDe(it, m)
       pos.set(it.id, { s0: s, s1: s + a })
-      if (!esHueco(it.modelo) && it.alto > o.alturaAltos) altas.push([s, s + a])
+      if ((!esHueco(it.modelo) || esAccesorio(it.modelo)) && it.alto > o.alturaAltos) altas.push([s, s + a])
       s += a
     }
     const largoPiso = s
@@ -706,9 +708,15 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
   const techoDe = (p: Pared) => Math.min(c.alto, (p !== "isla" && c.reales?.[p as ParedReal]?.techo) || Infinity)
   for (const it of items) {
     const l = lugar[it.id], col = l && colDe[l.pared]
-    if (!l || !col || !esAparato(it.modelo)) continue
+    if (!l || !col || !(esAparato(it.modelo) || esAccesorio(it.modelo))) continue
     const x0 = tiraX[it.id], x1 = x0 + (l.s1 - l.s0)
     const sep = l.pared !== "isla" ? sepZ : 0
+    const acc = accesorioDe(it.modelo)
+    if (acc) {
+      // pegado a la pared, sin zoclo; el color es el que se le puso (o el de inicio)
+      aCajaCuarto(col, `acc-${acc.dibujo}`, [x0, W - it.fondo, 0], [x1, W, it.alto], hexValido(it.color) || acc.color)
+      continue
+    }
     if (it.modelo === ESTUFA) aCajaCuarto(col, "estufa", [x0 + 3, W - sep - it.fondo, 0], [x1 - 3, W - sep - 20, zCubDe[l.pared] ?? ALTO_ALTOS])
     else {
       // campana: la "caja" abajo (de lo que pide su fondo) y la chimenea hasta el techo
