@@ -29,6 +29,7 @@ import {
   type Pared,
 } from "@/lib/generador/escenaMuebles"
 import { esAccesorio } from "@/lib/generador/accesorios"
+import { DIAMETRO_CAZOLETA, marcasBisagras, type PuertaFrente } from "@/lib/generador/bisagras"
 
 const TINTA = "#1F2937"
 const SUAVE = "#8A97AB"
@@ -265,6 +266,10 @@ export default function PlanoEscena({ modo, escena, items, cuarto, selId, paredF
         <rect x={minX} y={Y(maxZ)} width={maxX - minX} height={maxZ - minZ} fill="#F7F5F0" />
         {p !== "isla" && <rect x={0} y={Y(cuarto.alto)} width={L} height={cuarto.alto} fill="#ECE8E0" stroke={SUAVE} vectorEffect="non-scaling-stroke" />}
         <line x1={minX} x2={maxX} y1={0} y2={0} stroke={TINTA} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+        <g pointerEvents="none" aria-hidden>
+          <circle cx={minX + fs * 0.9} cy={Y(minZ) - fs * 1.1} r={DIAMETRO_CAZOLETA / 2} fill="rgba(255,106,26,0.25)" stroke={NARANJA} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+          <text x={minX + fs * 1.7} y={Y(minZ) - fs * 0.8} fontSize={fs * 0.7} fill={SUAVE}>Bisagra de cazoleta (Ø35, a 100 mm de las puntas)</text>
+        </g>
         {p !== "isla" &&
           cuarto.aberturas
             .filter((a) => a.pared === p)
@@ -293,7 +298,7 @@ export default function PlanoEscena({ modo, escena, items, cuarto, selId, paredF
               <rect x={x[0]} y={Y(l.z1)} width={x[1] - x[0]} height={l.z1 - l.z0} fill={elegido ? "rgba(255,106,26,0.25)" : esHueco(it.modelo) ? "rgba(0,0,0,0.02)" : "#FFFFFF"} stroke={elegido ? NARANJA : TINTA} strokeWidth={elegido ? 2.5 : 1.2} strokeDasharray={esHueco(it.modelo) ? "6 4" : undefined} vectorEffect="non-scaling-stroke">
                 <title>{`${modeloDe(it.modelo)?.nombre}: ${it.ancho} × ${it.alto} mm`}</title>
               </rect>
-              <Frente it={it} x0={x[0]} x1={x[1]} z0={l.z0} z1={l.z1} grosor={grosor} />
+              <Frente it={it} x0={x[0]} x1={x[1]} z0={l.z0} z1={l.z1} grosor={grosor} puertas={escena.puertas[it.id]} />
               <text x={(x[0] + x[1]) / 2} y={Y((l.z0 + l.z1) / 2)} fontSize={fs * 0.75} textAnchor="middle" dominantBaseline="middle" fill={elegido ? NARANJA : SUAVE} pointerEvents="none">
                 {esAccesorio(it.modelo) ? modeloDe(it.modelo)?.nombre.toLowerCase() : esAparato(it.modelo) ? (it.modelo === ESTUFA ? "estufa" : "campana") : esHueco(it.modelo) ? "libre" : `${cm(it.alto)} alto`}
               </text>
@@ -326,7 +331,7 @@ export default function PlanoEscena({ modo, escena, items, cuarto, selId, paredF
 }
 
 // líneas de puertas, cajones y repisas en el frente
-function Frente({ it, x0, x1, z0, z1, grosor }: { it: ItemEscena; x0: number; x1: number; z0: number; z1: number; grosor: number }) {
+function Frente({ it, x0, x1, z0, z1, grosor, puertas }: { it: ItemEscena; x0: number; x1: number; z0: number; z1: number; grosor: number; puertas?: PuertaFrente[] }) {
   const m = modeloDe(it.modelo)
   if (!m || sinCaja(it.modelo)) return null
   const op = opcionesModelo(m, it, grosor)
@@ -352,6 +357,14 @@ function Frente({ it, x0, x1, z0, z1, grosor }: { it: ItemEscena; x0: number; x1
     const n = it.repisas ?? op.repisas ?? 1
     for (let i = 1; i <= n; i++) L(x0, zBase + ((z1 - zBase) * i) / (n + 1), x1, zBase + ((z1 - zBase) * i) / (n + 1), `r${i}`, "5 4")
   }
+  // bisagras de cazoleta: un círculo de Ø35 por cada una, del lado donde cuelga la puerta
+  for (const [i, pu] of (puertas || []).entries())
+    for (const [j, b] of marcasBisagras(pu).entries())
+      ls.push(
+        <circle key={`b${i}-${j}`} cx={x0 + b.x} cy={Y(z0 + b.z)} r={DIAMETRO_CAZOLETA / 2} fill="rgba(255,106,26,0.25)" stroke={NARANJA} strokeWidth={1.5} vectorEffect="non-scaling-stroke" data-testid="bisagra">
+          <title>Bisagra de cazoleta 35 mm</title>
+        </circle>,
+      )
   return <g pointerEvents="none">{ls}</g>
 }
 

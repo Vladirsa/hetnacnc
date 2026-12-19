@@ -1,4 +1,5 @@
 import { esAccesorio, modeloAccesorio, accesorioDe, hexValido, BASE_DE_DIBUJO, type AccesorioProveedor, type OfertaItem } from "./accesorios"
+import { type PuertaFrente } from "./bisagras"
 import type { LadoCanto } from "./tableros"
 // Escena del Estudio de Muebles: un cuarto con muebles puestos en fila, como en
 // un programa de cocinas. Cada mueble es un modelo de la biblioteca
@@ -277,6 +278,7 @@ export type Escena = {
   tableros: TableroC[]
   avisos: string[]
   lugar: Record<string, Lugar> // por id del mueble
+  puertas: Record<string, PuertaFrente[]> // por id: las puertas de cada mueble vistas de frente (x desde su izquierda, z desde su base)
   prefijo: Record<string, string> // por id: con qué empiezan los nombres de sus tableros
   largo: Record<Pared, number> // lo que ocupan los muebles en cada pared
   paredes: Pared[]
@@ -339,6 +341,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
   const avisos: string[] = []
   const tableros: TableroC[] = []
   const lugar: Record<string, Lugar> = {}
+  const puertas: Record<string, PuertaFrente[]> = {}
   const prefijo: Record<string, string> = {}
   const paredes = paredesDe(c)
   const largo: Record<Pared, number> = { A: 0, izq: 0, der: 0, isla: 0 }
@@ -581,6 +584,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
       // zoclo de la pared con muesca: los costados de los de piso la llevan atrás, abajo
       if (fila === "piso" && p !== "isla" && zp && muesca) op.muescaZoclo = { atras: zp.grueso + HOLGURA_MUESCA, abajo: zp.alto + HOLGURA_MUESCA }
       const g = gabinete(op)
+      puertas[it.id] = g.tableros.flatMap((b) => (b.rol === "puerta" && b.bisagra ? [{ x0: r1(b.x0), x1: r1(b.x1), z0: r1(b.z0), z1: r1(b.z1), bisagra: b.bisagra as PuertaFrente["bisagra"] }] : []))
       const pre = `M${n}`
       // campana empotrada: recorte en el piso del mueble y salida del ducto en el techo, hacia atrás
       let pisoCampana: (typeof g.tableros)[number] | undefined
@@ -825,7 +829,7 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
   if (enLado("izq")) muros.push({ lo: [-e, W, 0], hi: [0, W + e, H], eje: "y" })
   if (enLado("der")) muros.push({ lo: [LA, W, 0], hi: [LA + e, W + e, H], eje: "y" })
 
-  return { tableros, avisos, lugar, prefijo, largo, paredes, colocacion, muros, vidrios, W, inicioLado, islaY, cubiertas, frenteA, aparatos }
+  return { tableros, avisos, lugar, prefijo, largo, paredes, colocacion, muros, vidrios, W, inicioLado, islaY, cubiertas, frenteA, aparatos, puertas }
 }
 
 /** Mueble (id) al que pertenece un tablero, por el prefijo de su nombre. */
