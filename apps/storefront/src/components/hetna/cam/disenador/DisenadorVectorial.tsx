@@ -29,6 +29,7 @@ import { FUENTES, cargarFuente } from "@/lib/generador/fuentes"
 import { textoATrazos } from "@/lib/generador/textoTrazos"
 import { GADGETS, type Valores, valoresIniciales } from "@/lib/disenador/gadgets"
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
+import { BarraHerramientas } from "./BarraHerramientas"
 import { BIBLIOTECA, IMANES, type TipoIman, cortarPorLimite, formasDeVector, fraccionar, imanEn, recortar, reparar } from "@/lib/disenador/herramientas"
 import { anidar, hojasComoDibujo, separarPiezas } from "@/lib/generador/anidado"
 import { gris, umbralAutomatico, vectorizar } from "@/lib/generador/trazado"
@@ -2570,45 +2571,6 @@ export function DisenadorVectorial() {
   )
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0D1015] text-white lg:min-h-0 lg:flex-1 lg:flex-row">
-      {/* Herramientas: cuadrícula por grupos, sin barra de desplazamiento */}
-      <nav aria-label={t("Herramientas de dibujo")} className="flex shrink-0 gap-2 overflow-x-auto border-b border-[#1F2937] bg-[#111722] p-1.5 lg:w-[132px] lg:flex-col lg:gap-2.5 lg:overflow-x-hidden lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-2">
-        {GRUPOS_BARRA.map((g) => (
-          <div key={g.nombre} className="flex shrink-0 flex-col gap-1">
-            <span className="hidden items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] lg:flex" style={{ color: g.color }}>
-              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: g.color }} />
-              {t(g.nombre)}
-            </span>
-            <div className="flex gap-1 lg:grid lg:grid-cols-3">
-              {g.ids.map((id) => {
-                const h = HERRAMIENTAS.find((x) => x.id === id)!
-                const activa = herr === h.id
-                return (
-                  <button
-                    key={h.id}
-                    type="button"
-                    title={`${t(h.nombre)} (${h.tecla})${AYUDA[h.id] ? ` — ${t(AYUDA[h.id]!)}` : ""}`}
-                    aria-label={t(h.nombre)}
-                    aria-pressed={activa}
-                    onClick={() => {
-                      setHerr(h.id)
-                      setPuntos([])
-                      setMedida(null)
-                    }}
-                    className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] border-2 lg:h-9 lg:w-full ${activa ? "border-[#111722] shadow-[0_0_0_2px_#F07A1A]" : "border-transparent hover:brightness-110"}`}
-                    style={{ color: "#fff", backgroundColor: activa ? "#F07A1A" : g.color }}
-                  >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d={h.icono} />
-                    </svg>
-                    <span aria-hidden="true" className="absolute bottom-[1px] right-[3px] text-[8px] font-bold leading-none opacity-80">{h.tecla}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        ))}
-      </nav>
-
       {/* Lienzo */}
       <section className="flex min-h-[60vh] min-w-0 flex-1 flex-col">
         {/* barra de menús */}
@@ -2656,6 +2618,18 @@ export function DisenadorVectorial() {
             </div>
           ))}
         </div>
+        {/* herramientas de dibujo: una sola hilera con grupos y filtros */}
+        <BarraHerramientas
+          grupos={GRUPOS_BARRA}
+          herramientas={HERRAMIENTAS}
+          activa={herr}
+          ayuda={AYUDA}
+          onElegir={(id) => {
+            setHerr(id)
+            setPuntos([])
+            setMedida(null)
+          }}
+        />
         {/* pestañas de la cinta */}
         <div role="tablist" aria-label={t("Cinta de herramientas")} className="flex items-end gap-0.5 overflow-x-auto border-b border-[#1F2937] bg-[#0B0F15] px-2 pt-1">
           {([["estandar", "Estándar"], ["transformar", "Transformar"], ["alinear", "Alinear"], ["combinar", "Combinar"], ["vector", "Vector"], ["aplicaciones", "Aplicaciones"], ["vista", "Vista"], ...(hayRelieve ? [["relieve", "Relieve"]] : [])] as const).map(([id, nombre]) => (
