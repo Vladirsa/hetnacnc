@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
-import { ACCESORIOS, FILTRO_ACC_VACIO, esAccesorio, filtrarAccesorios, hexValido, tamanoDe } from "./accesorios"
+import { filtrarProveedores, leerAccesorioProveedor, leerOfertaItem, ACCESORIOS, FILTRO_ACC_VACIO, esAccesorio, filtrarAccesorios, hexValido, tamanoDe } from "./accesorios"
 import { leerDoc } from "@/components/hetna/generador/programa/docEstudio"
-import { armarEscena, escenaInicio, itemNuevo, modeloDe, sinCaja, ESCENA_INICIO } from "./escenaMuebles"
+import { itemDeProveedor, armarEscena, escenaInicio, itemNuevo, modeloDe, sinCaja, ESCENA_INICIO } from "./escenaMuebles"
 
 describe("accesorios", () => {
   test("cada accesorio es un hueco sin tableros", () => {
@@ -54,5 +54,40 @@ describe("accesorios", () => {
     const ap = e.aparatos.find((x) => x.tipo === "acc-mesa")!
     expect(ap.hi[1] - ap.lo[1]).toBe(800)
     expect(e.islaY![1] - e.islaY![0]).toBeGreaterThanOrEqual(800)
+  })
+
+  const cruda = { offer_id: "offer_01ABC", product_id: "prod_01X", titulo: "Refri Mabe 14 pies", handle: "refri-mabe", foto: "https://x.test/a.png", dibujo: "refri", ancho: 700, alto: 1700, fondo: 690, color: "#C9CED4", marca: "Mabe" }
+  test("la ficha de un proveedor se lee y se ignora si viene mal", () => {
+    expect(leerAccesorioProveedor(cruda)).toMatchObject({ ofertaId: "offer_01ABC", dibujo: "refri", ancho: 700, marca: "Mabe", color: "#C9CED4" })
+    expect(leerAccesorioProveedor({ ...cruda, dibujo: "cohete" })).toBeNull()
+    expect(leerAccesorioProveedor({ ...cruda, ancho: 50 })).toBeNull()
+    expect(leerAccesorioProveedor({ ...cruda, fondo: 1000 })).toBeNull()
+    expect(leerAccesorioProveedor({ ...cruda, handle: "../x" })).toBeNull()
+    expect(leerAccesorioProveedor({ ...cruda, foto: "javascript:alert(1)" })!.foto).toBeNull()
+    expect(leerAccesorioProveedor({ ...cruda, color: "red" })!.color).toBeUndefined()
+  })
+  test("el producto de proveedor entra al diseño con sus medidas y su oferta, y sobrevive a guardar", () => {
+    const a = { ...leerAccesorioProveedor(cruda)!, precio: 12500 }
+    const it = itemDeProveedor(a)!
+    expect(it).toMatchObject({ modelo: "acc-refri", ancho: 700, alto: 1700, fondo: 690, color: "#C9CED4" })
+    expect(it.oferta).toEqual({ id: "offer_01ABC", titulo: "Refri Mabe 14 pies", handle: "refri-mabe", marca: "Mabe" })
+    expect(leerDoc({ items: [it] })!.items[0].oferta).toEqual(it.oferta)
+    // en los límites de la ficha, el diseño guardado conserva las medidas
+    const lim = itemDeProveedor({ ...a, ancho: 3000, alto: 200, fondo: 900 })!
+    expect(leerDoc({ items: [lim] })!.items[0]).toMatchObject({ ancho: 3000, alto: 200, fondo: 900 })
+    expect(leerOfertaItem({ id: "x", handle: "a", titulo: "t" })).toBeUndefined()
+    // en un mueble que no es accesorio se descarta
+    expect(leerDoc({ items: [{ ...itemNuevo("bajo-2p")!, oferta: it.oferta }] })!.items[0].oferta).toBeUndefined()
+  })
+  test("filtros de marca y precio", () => {
+    const m = { ...leerAccesorioProveedor(cruda)!, precio: 12500 }
+    const o = { ...leerAccesorioProveedor({ ...cruda, offer_id: "offer_02", marca: "LG", dibujo: "mesa", titulo: "Mesa LG" })!, precio: 3000 }
+    const todos = [m, o]
+    const sinF = { marca: "", precioMax: null }
+    expect(filtrarProveedores(todos, FILTRO_ACC_VACIO, sinF)).toHaveLength(2)
+    expect(filtrarProveedores(todos, FILTRO_ACC_VACIO, { marca: "LG", precioMax: null })).toEqual([o])
+    expect(filtrarProveedores(todos, FILTRO_ACC_VACIO, { marca: "", precioMax: 5000 })).toEqual([o])
+    expect(filtrarProveedores(todos, { ...FILTRO_ACC_VACIO, categoria: "Electrodomésticos" }, sinF)).toEqual([m])
+    expect(filtrarProveedores(todos, { ...FILTRO_ACC_VACIO, texto: "mabe" }, sinF)).toEqual([m])
   })
 })

@@ -1,4 +1,4 @@
-import { esAccesorio, modeloAccesorio, accesorioDe, hexValido } from "./accesorios"
+import { esAccesorio, modeloAccesorio, accesorioDe, hexValido, BASE_DE_DIBUJO, type AccesorioProveedor, type OfertaItem } from "./accesorios"
 import type { LadoCanto } from "./tableros"
 // Escena del Estudio de Muebles: un cuarto con muebles puestos en fila, como en
 // un programa de cocinas. Cada mueble es un modelo de la biblioteca
@@ -39,6 +39,14 @@ export type ItemEscena = {
   piezas?: Record<string, AjustePieza> // cambios a piezas sueltas, por su nombre dentro del mueble ("Costado izquierdo")
   herraje?: string // id del herraje de las uniones de este mueble (sin dato: el del proyecto)
   color?: string // sólo accesorios (refri, mesa…): su color en el 3D, "#rrggbb"
+  oferta?: OfertaItem // accesorio de un proveedor de HETNA: el producto que se compra
+}
+
+/** Un accesorio del diseño a partir del producto de un proveedor (su forma, medidas y color). */
+export function itemDeProveedor(a: AccesorioProveedor, pared: Pared = "A"): ItemEscena | null {
+  const it = itemNuevo(BASE_DE_DIBUJO[a.dibujo], pared)
+  if (!it) return null
+  return { ...it, ancho: a.ancho, alto: a.alto, fondo: a.fondo, ...(a.color ? { color: a.color } : {}), oferta: { id: a.ofertaId, titulo: a.titulo, handle: a.handle, ...(a.marca ? { marca: a.marca } : {}) } }
 }
 /** Lo que se le cambia a una pieza de un mueble: su material o quitarla. */
 export type AjustePieza = { material?: string; quitar?: boolean; canto?: LadoCanto[] /* orillas con canto a mano ([] = sin canto) */ }
