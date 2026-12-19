@@ -369,6 +369,10 @@ export function DisenadorVectorial() {
   }, [])
   // El espesor de la hoja es el del proyecto compartido del CAM (el mismo en Relieve y en 2D)
   useCampoProyecto("espesor", doc.hoja.espesor, (v) => cambiar((d) => ({ ...d, hoja: { ...d.hoja, espesor: v } }), false))
+  // Las medidas de la hoja y las unidades también son las del proyecto (Configuración del material)
+  useCampoProyecto("ancho", doc.hoja.ancho, (v) => cambiar((d) => ({ ...d, hoja: { ...d.hoja, ancho: v } }), false))
+  useCampoProyecto("alto", doc.hoja.alto, (v) => cambiar((d) => ({ ...d, hoja: { ...d.hoja, alto: v } }), false))
+  useCampoProyecto("unidades", doc.unidades, (v) => cambiar((d) => ({ ...d, unidades: v }), false))
   const marcarHistorial = useCallback(() => {
     setDoc((d) => {
       pasado.current.push(d)

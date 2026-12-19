@@ -44,7 +44,8 @@ import { esAnotacion } from "@/lib/generador/rotulo"
 import { abrirDocumento } from "@/lib/generador/planosTaller"
 import { mandarPaqueteACotizador, materialRouterMDF } from "@/lib/generador/aCotizador"
 import { useTinta } from "@/lib/hetna/tema-estudio"
-import { useCampoProyecto } from "@/components/hetna/cam/proyecto-cam"
+import { leerProyecto, useCampoProyecto } from "@/components/hetna/cam/proyecto-cam"
+import { NOMBRE_TIPO_TRABAJO, resumenMedidas } from "@/lib/cam/proyecto-campos"
 
 const MATERIALES = [
   { id: "mdf", nombre: "MDF" },
@@ -902,6 +903,9 @@ export function EstudioCam2D() {
   const hojaDeTrabajo = () => {
     if (!plan || !dibujo) return
     const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!)
+    const proy = leerProyecto()
+    const medidasProyecto = proy.ancho && proy.alto ? resumenMedidas({ ancho: proy.ancho, alto: proy.alto, espesor: numero(espesor) || proy.espesor }) : ""
+    const tipoTrabajoProyecto = proy.tipoTrabajo ?? "un_lado"
     const nombreMat = nombreDeMaterial(material)
     const filas = plan.operaciones.map((po, i) => {
       const o = ops[i]
@@ -927,7 +931,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:4p
 svg{max-width:100%;height:auto;max-height:360px;display:block;margin:0 auto}.barra{background:#1d1d1b;color:#fff;padding:8px;text-align:center}.barra button{font:600 13px Arial;padding:6px 14px;margin-left:8px}@media print{.barra{display:none}}.tabla{overflow-x:auto}@media (max-width:640px){.fila{flex-direction:column}.pag{padding:12px!important}th,td{padding:3px 4px;font-size:11px}h1{font-size:16px}}
 </style></head><body><div class="barra">${tr("Hoja de trabajo")} <button onclick="print()">${tr("Imprimir")}</button></div><div class="pag" style="padding:10mm">
 <h1>${tr("Hoja de trabajo")} · ${esc(archivo?.name || "pieza")}</h1><div>${new Date().toLocaleString(enIngles ? "en-US" : "es-MX")} · HETNA CAM Studio 2D</div>
-<div class="fila" style="margin-top:10px"><div class="caja"><b>${tr("Material:")}</b> ${esc(tr(nombreMat))} · ${esc(espesor)} mm<br><b>${tr("Medidas del trabajo:")}</b> ${plan.medidas[0]} × ${plan.medidas[1]} mm<br><b>${tr("Máquina:")}</b> ${esc(tr(maquina.nombre))} · ${esc(POSTS.find((p) => p.id === maquina.post)?.nombre || maquina.post)}${atc ? ` · ${tr("cambiador automático")}` : ""}</div>
+<div class="fila" style="margin-top:10px"><div class="caja"><b>${tr("Material:")}</b> ${esc(tr(nombreMat))} · ${esc(espesor)} mm<br><b>${tr("Medidas del trabajo:")}</b> ${plan.medidas[0]} × ${plan.medidas[1]} mm${medidasProyecto ? `<br><b>${tr("Material del proyecto:")}</b> ${esc(medidasProyecto)} · ${esc(tr(NOMBRE_TIPO_TRABAJO[tipoTrabajoProyecto]))}` : ""}<br><b>${tr("Máquina:")}</b> ${esc(tr(maquina.nombre))} · ${esc(POSTS.find((p) => p.id === maquina.post)?.nombre || maquina.post)}${atc ? ` · ${tr("cambiador automático")}` : ""}</div>
 <div class="caja"><b>${tr("Tiempo estimado:")}</b> ${reloj(plan.tiempo_estimado_min)}${plan.tiempo_estimado_min >= 60 ? " min" : " min"}<br><b>${tr("Corte:")}</b> ${(plan.largo_corte_mm / 1000).toFixed(2)} m<br><b>${tr("Origen:")}</b> ${tr(origen ? "esquina de abajo a la izquierda del dibujo" : "el del archivo")} · <b>Z0</b> ${tr("en la cara del material")}</div></div>
 <div class="fila" style="margin-top:10px"><div class="caja"><b>${tr("Programa:")}</b> ${esc(nombreDelPrograma(archivo?.name, EXTENSION[maquina.post]))}<br><b>${tr("Altura de seguridad:")}</b> ${seguridadHoja} mm${hojaAnidada ? `<br><b>${tr("Hoja:")}</b> ${esc(hojaAnidada)}` : ""}${costo ? `<br><b>${tr("Costo de máquina:")}</b> $${Math.round(costo)} MXN` : ""}</div>
 <div class="caja">${["Folio", "Operador", "Fecha de corrida"].map((c) => `<div style="margin-bottom:6px"><b>${tr(c)}:</b> <span style="display:inline-block;border-bottom:1px solid #333;width:60%">&nbsp;</span></div>`).join("")}</div></div>
