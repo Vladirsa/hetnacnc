@@ -64,6 +64,7 @@ import {
   escenaInicio,
 } from "@/lib/generador/escenaMuebles"
 import type { Frente } from "@/lib/generador/gabinete"
+import { esCocinaDeMuestra } from "@/lib/generador/muebleACuarto"
 import { TABLEROS_INICIO } from "@/lib/generador/tableros"
 import { herrajeDe } from "@/lib/generador/herrajes"
 import { BibliotecaHerrajes, useHerrajes } from "../BibliotecaHerrajes"
@@ -347,11 +348,11 @@ export function ProgramaMuebles({ modos, entrada }: { modos?: React.ReactNode; e
     if (t) setTab(t)
     setParedActiva("A")
     setPaso(1)
-    // si el cuarto sigue siendo la cocina de muestra que viene de inicio, el mueble queda solo en su cuarto; si ya hay un diseño, se suma
-    const muestra = escenaInicio().map((x) => x.modelo).join()
-    cambiar((xs) => (xs.map((x) => x.modelo).join() === muestra && !xs.some((x) => x.piezas || x.material) ? [it] : [...xs, it]), it.id)
+    // si el cuarto sigue siendo la cocina de muestra, sin tocar nada, el mueble queda solo en su cuarto; si no, se suma
+    const sola = esCocinaDeMuestra(items, escenaInicio()) && !proyectoId
+    cambiar((xs) => (sola ? [it] : [...xs, it]), it.id)
     setAjustar((n) => n + 1)
-  }, [entrada, cargado, doc.material, cambiar])
+  }, [entrada, cargado, doc.material, cambiar, items, proyectoId])
   const sel = items.find((it) => it.id === selId) || null
   const selModelo = sel ? modeloDe(sel.modelo) : null
   const elegir = (id: string | null) => {

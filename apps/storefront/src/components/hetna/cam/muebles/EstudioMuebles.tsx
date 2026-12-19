@@ -361,7 +361,7 @@ export function EstudioMuebles() {
     const item = ok ? itemDesdeMueble(estado) : null
     if (!item) return
     setEntrada((e) => ({ n: (e?.n || 0) + 1, item }))
-    setModo("cuarto")
+    elegirModo("cuarto")
   }
   const maquilar = () => {
     if (!ok) return
@@ -1043,8 +1043,8 @@ export function EstudioMuebles() {
               </p>
             )}
             {tieneEquivalenteEnCuarto(estado.plantilla) && (
-              <button type="button" onClick={alCuarto} disabled={!ok} className="rounded-[10px] border border-white/15 px-3 py-2 text-[12px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-40" title={t("Lo pasa tal cual al Cuarto completo, donde lo mueves, le cambias piezas y colores y lo juntas con otros muebles.")}>
-                <T>Meterlo al Cuarto completo</T> →
+              <button type="button" onClick={alCuarto} disabled={!ok} className="rounded-[10px] border border-white/15 px-3 py-2 text-[12px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-40" title={t("Lo pasa al Cuarto completo con sus medidas, frente, repisas, cajones y color. Ahí lo mueves, le cambias piezas y lo juntas con otros muebles. El zoclo, el grosor y el diseño del frente son los del proyecto del cuarto.")}>
+                <T>Meterlo al Cuarto completo</T> <span aria-hidden="true">→</span>
               </button>
             )}
             <p className="m-0 text-[11.5px] leading-snug text-white/40">

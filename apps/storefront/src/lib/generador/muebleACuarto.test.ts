@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { PLANTILLAS, estadoDe } from "@/lib/muebles/estudio"
-import { modeloDe } from "./escenaMuebles"
-import { MODELO_DE_PLANTILLA, itemDesdeMueble, tieneEquivalenteEnCuarto } from "./muebleACuarto"
+import { escenaInicio, modeloDe } from "./escenaMuebles"
+import { MODELO_DE_PLANTILLA, esCocinaDeMuestra, itemDesdeMueble, tieneEquivalenteEnCuarto } from "./muebleACuarto"
 
 describe("Un mueble → Cuarto completo", () => {
   test("cada equivalencia apunta a una plantilla y a un modelo que existen", () => {
@@ -36,5 +36,24 @@ describe("Un mueble → Cuarto completo", () => {
   test("el librero con puertas usa su modelo", () => {
     expect(itemDesdeMueble({ ...estadoDe("librero"), frente: "puertas" })!.modelo).toBe("librero-puertas")
     expect(itemDesdeMueble({ ...estadoDe("librero"), frente: "nada" })!.modelo).toBe("librero-abierto")
+  })
+
+  test("la alacena es un mueble alto de pared, no la columna de piso", () => {
+    const a = itemDesdeMueble({ ...estadoDe("alacena"), frente: "puertas" })!
+    expect(modeloDe(a.modelo)?.base).toBe("alto")
+    expect(modeloDe(itemDesdeMueble({ ...estadoDe("alacena"), frente: "abatible" })!.modelo)?.base).toBe("alto")
+    expect(tieneEquivalenteEnCuarto("alacena")).toBe(true)
+  })
+
+  test("solo es cocina de muestra si no se tocó nada", () => {
+    const muestra = escenaInicio()
+    expect(esCocinaDeMuestra(escenaInicio(), muestra)).toBe(true)
+    const tocada = escenaInicio()
+    tocada[1] = { ...tocada[1], ancho: tocada[1].ancho + 50 }
+    expect(esCocinaDeMuestra(tocada, muestra)).toBe(false)
+    const frente = escenaInicio()
+    frente[0] = { ...frente[0], frente: "puertas" }
+    expect(esCocinaDeMuestra(frente, muestra)).toBe(false)
+    expect(esCocinaDeMuestra(escenaInicio().slice(1), muestra)).toBe(false)
   })
 })

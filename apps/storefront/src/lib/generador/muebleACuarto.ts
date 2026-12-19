@@ -6,7 +6,6 @@ import { type ItemEscena, idNuevo, modeloDe } from "./escenaMuebles"
 
 /** Plantilla de «Un mueble» → modelo de la biblioteca del cuarto. Lo que no está aquí no tiene equivalente todavía. */
 export const MODELO_DE_PLANTILLA: Record<string, string> = {
-  alacena: "alacena",
   gabinete: "bajo-2p",
   bano: "lavabo-puertas",
   ropero: "ropero-2p",
@@ -21,11 +20,15 @@ export const MODELO_DE_PLANTILLA: Record<string, string> = {
   archivero: "oficina-archivero",
 }
 
-export const tieneEquivalenteEnCuarto = (plantilla: string) => !!MODELO_DE_PLANTILLA[plantilla]
+const ALTO_POR_FRENTE: Record<string, string> = { puerta: "alto-1p", puertas: "alto-2p", abatible: "alto-abatible", nada: "alto-abierto" }
+
+export const tieneEquivalenteEnCuarto = (plantilla: string) => plantilla === "alacena" || !!MODELO_DE_PLANTILLA[plantilla]
 
 /** El mueble de «Un mueble» como mueble del cuarto (con sus medidas, frente, repisas, cajones y material). */
 export function itemDesdeMueble(e: EstadoMueble, materialProyecto?: string): ItemEscena | null {
-  let modelo = MODELO_DE_PLANTILLA[e.plantilla]
+  let modelo: string | undefined = MODELO_DE_PLANTILLA[e.plantilla]
+  // la alacena de «Un mueble» es un gabinete alto de pared: se va a los altos del cuarto, según su frente
+  if (e.plantilla === "alacena") modelo = ALTO_POR_FRENTE[e.frente] || "alto-2p"
   // el librero con puertas tiene su propio modelo
   if (e.plantilla === "librero" && e.frente !== "nada") modelo = "librero-puertas"
   const base = modelo ? modeloDe(modelo) : undefined
@@ -43,4 +46,10 @@ export function itemDesdeMueble(e: EstadoMueble, materialProyecto?: string): Ite
     ...(e.repisasMovibles ? { movibles: true } : {}),
     ...(e.material && e.material !== materialProyecto ? { material: e.material } : {}),
   }
+}
+
+/** ¿La lista de muebles es todavía exactamente la cocina de muestra que viene de inicio (sin tocar nada)? */
+export function esCocinaDeMuestra(items: ItemEscena[], muestra: ItemEscena[]) {
+  const sinId = (x: ItemEscena) => JSON.stringify({ ...x, id: undefined })
+  return items.length === muestra.length && items.every((x, i) => sinId(x) === sinId(muestra[i]))
 }
