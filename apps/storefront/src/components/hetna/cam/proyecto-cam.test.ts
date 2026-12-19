@@ -17,3 +17,12 @@ describe("proyecto compartido del CAM", () => {
     expect(leerProyecto().espesor).toBe(18.46)
   })
 })
+
+describe("proyecto compartido: medidas del área de trabajo", () => {
+  test("guarda ancho, alto, unidades y tipo de trabajo, y descarta lo inválido", () => {
+    publicarProyecto({ ancho: 1220, alto: 2440, unidades: "in", tipoTrabajo: "doble_cara" })
+    publicarProyecto({ ancho: -5, alto: 99999 })
+    const p = leerProyecto()
+    expect([p.ancho, p.alto, p.unidades, p.tipoTrabajo]).toEqual([1220, 2440, "in", "doble_cara"])
+  })
+})
