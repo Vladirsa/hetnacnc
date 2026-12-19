@@ -5,7 +5,7 @@
 export type HerramientaDiseno = "mueble" | "cocina" | "moldura" | "tallado"
 export const CREDITOS_MUEBLE = 10
 export const CREDITOS_PROYECTO = 10
-export const CREDITOS_BIENVENIDA = 5
+export const CREDITOS_BIENVENIDA = 10
 
 // `piezas` ya no cambia el precio (se deja para no tocar a quien lo manda)
 export function creditosDescarga(herramienta: HerramientaDiseno, _piezas?: number): number {

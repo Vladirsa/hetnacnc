@@ -17,8 +17,8 @@ export const CREDITOS_MUEBLE = 10
 export const CREDITOS_PROYECTO = 10
 export const CREDITOS_MOLDURA = 1
 export const CREDITOS_TALLADO = 2
-// créditos de regalo al abrir la cuenta ($25): ya no alcanzan para bajar un diseño (10); falta que el dueño decida si los sube
-export const CREDITOS_BIENVENIDA = Number(process.env.CREDITOS_BIENVENIDA ?? 5)
+// créditos de regalo al abrir la cuenta ($50): alcanzan para bajar un diseño (10)
+export const CREDITOS_BIENVENIDA = Number(process.env.CREDITOS_BIENVENIDA ?? 10)
 // diseños que cada cliente puede guardar en su cuenta (gratis)
 export const MAX_DISENOS_GUARDADOS = Number(process.env.DISENO_MAX_GUARDADOS) || 50
 
