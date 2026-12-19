@@ -34,6 +34,8 @@ import { nombreDelPrograma, revisarContraMaquina } from "@/lib/cam/hoja-preparac
 import { ProbadoCam } from "@/components/hetna/cam/ProbadoCam"
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
 import { acomodarPiezas } from "@/lib/cam/acomodar"
+import { guardarEnvioAlSimulador, programaParaSimulador } from "@/lib/cam/a-simulador"
+import { irAHerramientaCam } from "@/components/hetna/cam/activa-cam"
 import { anidar, separarPiezas, verificarAnidado } from "@/lib/generador/anidado"
 import type { Movimiento } from "@/lib/cam/leer-gcode"
 import { FRESAS_BASE, guardarBase, leerBase, porGrupo } from "@/lib/hetna/base-herramientas"
@@ -887,6 +889,16 @@ export function EstudioCam2D() {
     if (fresa > 0 && sep < fresa) mal.push(`${tr("La separación entre piezas")} (${sep} mm) ${tr("es menor que la fresa")} (Ø${fresa} mm): ${tr("los cortes de piezas vecinas se pisarían.")}`)
     return mal
   }, [anidado, hoja, ops, laser, plasma, tr])
+  // Manda la trayectoria calculada al Simulador (sólo router: la fresa es lo que se simula).
+  // Lo que se manda es una copia del recorrido que ya se ve aquí, no el G-code de la máquina.
+  const probarEnSimulador = () => {
+    const p = programaParaSimulador(movimientos, numero(espesor))
+    if (!p) return setAvisoDoc("No hay cortes que simular todavía. Calcula el G-code primero.")
+    if (!guardarEnvioAlSimulador(p)) return setAvisoDoc("Tu navegador no deja pasar el programa al simulador. Descarga el G-code y pégalo allá.")
+    setAvisoDoc(p.recortado ? `El simulador acepta hasta 55 m de recorrido: se mandaron los primeros ${p.tramos.usados} de ${p.tramos.total} tramos.` : "")
+    if (!irAHerramientaCam("simulador")) window.location.href = `/${window.location.pathname.split("/")[1] || "mx"}/cam/simulador`
+  }
+
   const hojaDeTrabajo = () => {
     if (!plan || !dibujo) return
     const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!)
@@ -1594,6 +1606,9 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
         ))}
         {gcode && (
           <Seccion titulo="G-code" nota="Pruébalo primero en vacío y con avance reducido: los parámetros dependen de tu máquina.">
+            {!laser && !plasma && (
+              <Boton onClick={probarEnSimulador}><T>▶ Probar en el simulador</T></Boton>
+            )}
             {vistaG?.texto && (
               <details className="rounded-[8px] border border-[#2B3648] bg-[#0B0F15]">
                 <summary className="cursor-pointer px-3 py-2 text-[12.5px] font-semibold text-[#C9D2E0]"><T>Ver las primeras líneas (gratis, sin cuenta)</T></summary>
