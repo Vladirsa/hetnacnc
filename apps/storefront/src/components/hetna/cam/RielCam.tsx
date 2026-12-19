@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 
-import { PESTANAS } from "./herramientas-cam"
+import { PESTANAS, entradaActiva } from "./herramientas-cam"
 import { IconoCam } from "./IconoCam"
 
 export function RielCam() {
@@ -22,7 +22,7 @@ export function RielCam() {
         <div key={g} className="flex flex-col gap-1">
           <span className="px-1 text-[10.5px] font-bold uppercase tracking-wider text-white/35"><T>{g}</T></span>
           {PESTANAS.filter((p) => p.grupo === g).map((p) => {
-            const activa = ruta.endsWith(p.href)
+            const activa = entradaActiva(p, ruta)
             return (
               <LocalizedClientLink
                 key={p.href}

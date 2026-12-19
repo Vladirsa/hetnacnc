@@ -562,6 +562,26 @@ def avisos_de_maquina(maquina: dict, tipo_maquina: str, lineas: list[str], xs, y
     return a
 
 
+def _num_g(v: float) -> str:
+    t = f"{v:.3f}".rstrip("0").rstrip(".")
+    return "0" if t in ("", "-0") else t
+
+
+def con_cero_z_en_cama(lineas: list[str], espesor: float) -> list[str]:
+    """Pasa el programa de "Z0 en la cara de arriba del material" a "Z0 en la cama
+    de la máquina": a cada Z se le suma el espesor. Los comentarios no se tocan.
+    Así la cara de arriba queda en Z=espesor y el fondo de un corte pasante en Z=0."""
+    salida = []
+    for l in lineas:
+        if l.startswith(("(", ";")):
+            salida.append(l)
+            continue
+        codigo, sep, nota = l.partition("(")
+        codigo = re.sub(r"(?<![A-Za-z])Z(-?\d+(?:\.\d+)?)", lambda m: "Z" + _num_g(float(m.group(1)) + espesor), codigo)
+        salida.append(codigo + sep + nota)
+    return salida
+
+
 def texto_para_maquina(lineas: list[str], post: str) -> str:
     """El programa como lo lee el controlador: sin comentarios si no los
     acepta, con "%" y número de programa si los pide, y con fin de línea de
@@ -1496,6 +1516,8 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
             if not material_propio:
                 return error("entrada_invalida", motivo, "Revisa la tabla de tu material en la biblioteca.")
         espesor = float(config.get("espesor", 18))
+        cero_z_cama = config.get("cero_z") == "cama"
+        origen_xy = str(config.get("origen_xy") or "bi")
         maquina = config.get("maquina") or {}
         tipo_maquina = maquina.get("tipo") if maquina.get("tipo") in ("laser", "plasma") else "router"
         post = str(maquina.get("post", "mach3"))
@@ -1553,6 +1575,11 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
         if POSTS[post].get("unidades") == "pulg":
             avisos.append("Este programa sale en pulgadas (G20): revisa que tu control esté en pulgadas antes de correrlo.")
         g.c(f"HETNA CAM Studio 2D - {material_propio['nombre'] if material_propio else material} {espesor:g} mm - post {post}")
+        cero_z_cama = cero_z_cama and tipo_maquina == "router" and not g.sinz
+        if config.get("cero_z") == "cama" and not cero_z_cama:
+            avisos.append("El cero Z en la cama sólo aplica a router con eje Z: se usó el cero en la cara de arriba del material.")
+        if cero_z_cama:
+            g.c(f"Cero Z en la CAMA de la maquina: la cara de arriba del material queda en Z{_num_g(espesor)}")
         perfil = POSTS[post]
         for linea in perfil["inicio"]:
             g.emitir(linea)
@@ -1749,15 +1776,17 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
         # el archivo para la máquina; si el controlador no acepta comentarios,
         # aparte va la versión con comentarios para la simulación (trae el
         # diámetro de cada fresa)
+        lineas_maquina = con_cero_z_en_cama(g.lineas, espesor) if cero_z_cama else g.lineas
         with open(ruta_salida, "w", encoding="utf-8", newline="") as f:
-            f.write(texto_para_maquina(g.lineas, post))
-        if not perfil["comentarios"]:
+            f.write(texto_para_maquina(lineas_maquina, post))
+        # la vista previa y el simulador siempre trabajan con Z0 arriba del material
+        if not perfil["comentarios"] or cero_z_cama:
             with open(ruta_salida + ".sim", "w", encoding="utf-8") as f:
                 f.write("\n".join(g.lineas) + "\n")
         todos = [p for t in trazos for p in t.pts]
         xs = [p[0] for p in todos]
         ys = [p[1] for p in todos]
-        if min(xs) < -0.01 or min(ys) < -0.01:
+        if (min(xs) < -0.01 or min(ys) < -0.01) and origen_xy == "bi":
             avisos.append("El dibujo tiene partes con X o Y negativas: revisa el origen antes de cortar.")
         avisos.extend(avisos_de_maquina(maquina, tipo_maquina, g.lineas, xs, ys, espesor, seguridad))
         return {

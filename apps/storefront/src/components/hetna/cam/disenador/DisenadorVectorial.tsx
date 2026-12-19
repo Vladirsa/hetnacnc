@@ -41,7 +41,7 @@ import { agregarRestriccion, quitarRestriccion, resolverRestricciones } from "@/
 import { aplicarParametro, esMandable, fijarLongitudCota, ligarParametro, longitudCota, quitarParametro } from "@/lib/disenador/parametros"
 import { aplicarCopiaAlBloque, colocarEnlazado, copiaDeSeleccion, copiasDe, soltarEnlace } from "@/lib/disenador/bloquesEnlazados"
 import { ajustarACurva, rectanguloPor3, copiasEnCurva, dividirConVector, espiral, inclinar } from "@/lib/disenador/copias"
-import { acotarCaja, anclaEnPunto, circuloDeForma, geometriaCota, resolverCota, separacionPor } from "@/lib/disenador/cotas"
+import { acotarCaja, anclaEnPunto, circuloDeForma, cotaCerca, geometriaCota, resolverCota, separacionDeCota, separacionPor } from "@/lib/disenador/cotas"
 import { type Aviso, type ModoPerro, chaflan, esquinasDePerro, esquinasDificiles, extender, ranura, revisarDiseno } from "@/lib/disenador/fabricacion"
 import {
   type Alineacion,
@@ -115,6 +115,8 @@ import {
   suavizarNodo,
   unirAbiertas,
 } from "@/lib/disenador/geometria"
+import { APPS_VECTOR, type AppVector, type Contexto, PanelAplicacion } from "./AplicacionesVector"
+import type { Marca as MarcaRepara } from "@/lib/disenador/reparador"
 import { pixelesPara, pngConPPP, svgDeDocumento, vectorDegradado } from "@/lib/disenador/imagen"
 import { formaDeTrazo, plumillaCaligrafica, simplificarMuestras, suavizarPuntos, type Muestra } from "@/lib/disenador/pincel"
 
@@ -232,7 +234,10 @@ export function DisenadorVectorial() {
   const [aviso, setAviso] = useState("")
   // borrador de la herramienta de dibujo
   const [puntos, setPuntos] = useState<{ p: P; a?: P; b?: P }[]>([])
-  const [tipoCota, setTipoCota] = useState<"lineal" | "radio" | "diametro" | "angulo">("lineal")
+  const [tipoCota, setTipoCota] = useState<"lineal" | "horizontal" | "vertical" | "radio" | "diametro" | "angulo">("lineal")
+  // la guía o la cota que se eligió con un clic (se borra con Supr o con el bote de la cinta)
+  const [marca, setMarca] = useState<{ tipo: "guia" | "cota"; id: string } | null>(null)
+  useEffect(() => setMarca(null), [herr]) // al cambiar de herramienta se suelta la elección
   const [arrastreDibujo, setArrastreDibujo] = useState<{ a: P; b: P } | null>(null)
   const [caja, setCaja] = useState<{ a: P; b: P } | null>(null)
   const [medida, setMedida] = useState<{ a: P; b: P } | null>(null)
@@ -364,6 +369,10 @@ export function DisenadorVectorial() {
   }, [])
   // El espesor de la hoja es el del proyecto compartido del CAM (el mismo en Relieve y en 2D)
   useCampoProyecto("espesor", doc.hoja.espesor, (v) => cambiar((d) => ({ ...d, hoja: { ...d.hoja, espesor: v } }), false))
+  // Las medidas de la hoja y las unidades también son las del proyecto (Configuración del material)
+  useCampoProyecto("ancho", doc.hoja.ancho, (v) => cambiar((d) => ({ ...d, hoja: { ...d.hoja, ancho: v } }), false))
+  useCampoProyecto("alto", doc.hoja.alto, (v) => cambiar((d) => ({ ...d, hoja: { ...d.hoja, alto: v } }), false))
+  useCampoProyecto("unidades", doc.unidades, (v) => cambiar((d) => ({ ...d, unidades: v }), false))
   const marcarHistorial = useCallback(() => {
     setDoc((d) => {
       pasado.current.push(d)
@@ -970,8 +979,9 @@ export function DisenadorVectorial() {
       }
       const a = puntos[0].p
       const b = puntos[1].p
-      const d = separacionPor(a, b, q)
-      cambiar((dd) => ({ ...dd, cotas: [...(dd.cotas || []), { id: nuevoId(), a, b, d: Math.abs(d) < 1e-6 ? 10 : d, ...(anclaEnPunto(dd.formas, a) ? { ra: anclaEnPunto(dd.formas, a) } : {}), ...(anclaEnPunto(dd.formas, b) ? { rb: anclaEnPunto(dd.formas, b) } : {}) }] }))
+      const hv = tipoCota === "horizontal" || tipoCota === "vertical" ? tipoCota : undefined
+      const d = separacionDeCota(hv, a, b, q)
+      cambiar((dd) => ({ ...dd, cotas: [...(dd.cotas || []), { id: nuevoId(), a, b, d: Math.abs(d) < 1e-6 ? 10 : d, ...(hv ? { tipo: hv } : {}), ...(anclaEnPunto(dd.formas, a) ? { ra: anclaEnPunto(dd.formas, a) } : {}), ...(anclaEnPunto(dd.formas, b) ? { rb: anclaEnPunto(dd.formas, b) } : {}) }] }))
       setPuntos([])
       return
     }
@@ -1016,12 +1026,22 @@ export function DisenadorVectorial() {
         return
       }
       const f = formaEn(p)
-      // una guía se agarra y se arrastra (si no hay una forma encima)
+      // una guía se agarra y se arrastra (si no hay una forma encima); también queda elegida para borrarla
       const gt = !f ? guiaCerca(p) : null
       if (gt) {
+        setMarca({ tipo: "guia", id: gt.id })
+        setSel([])
         arrastre.current = { tipo: "guia", guiaId: gt.id, inicio: p, inicioPx: px, original: [] }
         return
       }
+      // una cota se elige con un clic sobre su línea, sus patas o su texto
+      const ct = !f ? cotaCerca(doc.cotas || [], doc.formas, p, 6 / vista.z) : null
+      if (ct) {
+        setMarca({ tipo: "cota", id: ct.id })
+        setSel([])
+        return
+      }
+      if (marca) setMarca(null)
       if (f) {
         let ids = sel
         if (e.shiftKey) ids = sel.includes(f.id) ? sel.filter((i) => !conGrupo([f.id]).includes(i)) : conGrupo([...sel, f.id])
@@ -1441,6 +1461,12 @@ export function DisenadorVectorial() {
 
   // ---------------- acciones ----------------
   const borrarSel = () => {
+    if (marca) {
+      const m = marca
+      setMarca(null)
+      cambiar((d) => (m.tipo === "guia" ? { ...d, guias: (d.guias || []).filter((x) => x.id !== m.id) } : { ...d, cotas: (d.cotas || []).filter((x) => x.id !== m.id) }))
+      return
+    }
     if (herr === "nodos" && nodoSel) {
       const f = doc.formas.find((x) => x.id === nodoSel.id)
       if (!f) return
@@ -2310,10 +2336,10 @@ export function DisenadorVectorial() {
   }, [arrastreDibujo, puntos, cursor, imantado, orto, herr, rectCentro, radio, lados, puntas, interior, capaActiva]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const cotaVivo: Cota | null =
-    herr === "cota" && tipoCota === "lineal" && puntos.length >= 1
+    herr === "cota" && (tipoCota === "lineal" || tipoCota === "horizontal" || tipoCota === "vertical") && puntos.length >= 1
       ? puntos.length === 1
-        ? { id: "vivo", a: puntos[0].p, b: imantado || cursor, d: 0 }
-        : { id: "vivo", a: puntos[0].p, b: puntos[1].p, d: separacionPor(puntos[0].p, puntos[1].p, imantado || cursor) }
+        ? { id: "vivo", a: puntos[0].p, b: imantado || cursor, d: 0, ...(tipoCota !== "lineal" ? { tipo: tipoCota } : {}) }
+        : { id: "vivo", a: puntos[0].p, b: puntos[1].p, d: separacionDeCota(tipoCota === "lineal" ? undefined : tipoCota, puntos[0].p, puntos[1].p, imantado || cursor), ...(tipoCota !== "lineal" ? { tipo: tipoCota } : {}) }
       : null
   const cajaPx = cajaSel && herr === "seleccionar" ? { a: aPx([cajaSel.x0, cajaSel.y1]), b: aPx([cajaSel.x1, cajaSel.y0]) } : null
   const asas: [string, number, number][] = cajaPx
@@ -2337,7 +2363,10 @@ export function DisenadorVectorial() {
   const [guiaSobre, setGuiaSobre] = useState<"x" | "y" | null>(null)
   const [ramas, setRamas] = useState<Record<string, boolean>>({ vectores: true })
   const alternaRama = (k: string) => setRamas((r) => ({ ...r, [k]: !r[k] }))
-  const [cinta, setCinta] = useState<"estandar" | "transformar" | "alinear" | "combinar" | "vector" | "vista" | "relieve">("estandar")
+  const [cinta, setCinta] = useState<"estandar" | "transformar" | "alinear" | "combinar" | "vector" | "aplicaciones" | "vista" | "relieve">("estandar")
+  // aplicaciones con panel (compensar, matriz, malla circular, anidar, reparador) y las marcas rojas del reparador
+  const [appVector, setAppVector] = useState<AppVector | null>(null)
+  const [marcasRep, setMarcasRep] = useState<MarcaRepara[]>([])
   // barra de menús (Archivo, Editar, Ver, Vector, Organizar): cada opción llama a una acción que ya existe
   const [menuAbierto, setMenuAbierto] = useState<string | null>(null)
   const copiarSel = () => {
@@ -2397,7 +2426,7 @@ export function DisenadorVectorial() {
         { n: "Copiar", f: copiarSel, atajo: "Ctrl+C", off: !sel.length },
         { n: "Pegar", f: pegarSel, atajo: "Ctrl+V" },
         { n: "Duplicar", f: () => duplicar(), atajo: "Ctrl+D", off: !sel.length },
-        { n: "Borrar", f: borrarSel, atajo: "Supr", off: !sel.length },
+        { n: "Borrar", f: borrarSel, atajo: "Supr", off: !sel.length && !marca },
         "-",
         { n: "Elegir todo", f: () => setSel(seleccionables.map((x) => x.id)), atajo: "Ctrl+A" },
         { n: "Quitar la selección", f: () => setSel([]), atajo: "Esc", off: !sel.length },
@@ -2629,7 +2658,7 @@ export function DisenadorVectorial() {
         </div>
         {/* pestañas de la cinta */}
         <div role="tablist" aria-label={t("Cinta de herramientas")} className="flex items-end gap-0.5 overflow-x-auto border-b border-[#1F2937] bg-[#0B0F15] px-2 pt-1">
-          {([["estandar", "Estándar"], ["transformar", "Transformar"], ["alinear", "Alinear"], ["combinar", "Combinar"], ["vector", "Vector"], ["vista", "Vista"], ...(hayRelieve ? [["relieve", "Relieve"]] : [])] as const).map(([id, nombre]) => (
+          {([["estandar", "Estándar"], ["transformar", "Transformar"], ["alinear", "Alinear"], ["combinar", "Combinar"], ["vector", "Vector"], ["aplicaciones", "Aplicaciones"], ["vista", "Vista"], ...(hayRelieve ? [["relieve", "Relieve"]] : [])] as const).map(([id, nombre]) => (
             <button
               key={id}
               type="button"
@@ -2637,7 +2666,7 @@ export function DisenadorVectorial() {
               aria-selected={cinta === id}
               onClick={() => setCinta(id as typeof cinta)}
               className={`shrink-0 whitespace-nowrap rounded-t-[7px] border border-b-0 px-3 py-1 text-[12px] font-semibold ${cinta === id ? "border-[#2B3648] bg-[#0F141C] text-white" : "border-transparent text-[#8A97AB] hover:text-white"}`}
-              style={cinta === id ? { color: "#fff", boxShadow: "inset 0 2px 0 #F07A1A" } : undefined}
+              style={cinta === id ? { boxShadow: "inset 0 2px 0 #F07A1A" } : undefined}
             >
               {t(nombre)}
             </button>
@@ -2653,7 +2682,7 @@ export function DisenadorVectorial() {
           {cinta === "estandar" && (
             <>
             <IcoBarra color="#3B82F6" titulo="Duplicar (Ctrl+D)" onClick={() => duplicar()} disabled={!sel.length} d="M8 8h12v12H8zM4 16V4h12" />
-            <IcoBarra color="#EF4444" titulo="Borrar (Supr)" onClick={borrarSel} disabled={!sel.length} d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+            <IcoBarra color="#EF4444" titulo="Borrar (Supr)" onClick={borrarSel} disabled={!sel.length && !marca} d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
             <IcoBarra color="#A855F7" titulo="Agrupar (Ctrl+G)" onClick={agrupar} disabled={sel.length < 2} d="M3 3h18v18H3zM7 7h5v5H7zM12 12h5v5h-5" />
             <IcoBarra color="#A855F7" titulo="Desagrupar" onClick={desagrupar} disabled={!sel.length} d="M4 4h8v8H4zM12 12h8v8h-8" />
             </>
@@ -2694,6 +2723,23 @@ export function DisenadorVectorial() {
             <IcoBarra color="#A855F7" titulo="Quitar duplicados" onClick={hacerDuplicados} d="M8 8h12v12H8zM4 16V4h12M11 14h6" />
             <IcoBarra color="#F59E0B" titulo="Fraccionar" onClick={hacerFraccionar} d="M4 12h6M14 12h6M12 4v6M12 14v6" />
             <IcoBarra color="#14B8A6" titulo="Plantilla (stencil)" onClick={hacerStencil} disabled={!sel.length} d="M5 5h14v14H5zM9 9h2v6H9zM13 9h2v2h-2z" />
+            </>
+          )}
+          {cinta === "aplicaciones" && (
+            <>
+              {APPS_VECTOR.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => setAppVector((v) => (v === a.id ? null : a.id))}
+                  aria-pressed={appVector === a.id}
+                  title={t(a.nota)}
+                  className={`flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[7px] border px-2 text-[12px] font-semibold transition ${appVector === a.id ? "border-[#F07A1A] bg-[#F07A1A]/15 text-white" : "border-[#2B3648] bg-[#1C2431] text-[#C9D2E0] hover:bg-[#252F3F]"}`}
+                >
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke={a.color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={a.icono} /></svg>
+                  {t(a.nombre)}
+                </button>
+              ))}
             </>
           )}
           {cinta === "vista" && (
@@ -2785,12 +2831,23 @@ export function DisenadorVectorial() {
 
             {/* guías, cotas y calibración (se dibujan en pantalla; no se maquinan) */}
             <g pointerEvents="none">
+              {marcasRep.map((m, i) => {
+                const q = aPx(m.p)
+                return (
+                  <g key={`rep${i}`} stroke="#EF4444" strokeWidth={2} fill="none">
+                    <circle cx={q[0]} cy={q[1]} r={8} />
+                    <path d={`M${q[0] - 4} ${q[1] - 4}l8 8M${q[0] + 4} ${q[1] - 4}l-8 8`} />
+                  </g>
+                )
+              })}
               {(doc.guias || []).map((g) => {
                 const q = aPx(g.eje === "x" ? [g.pos, 0] : [0, g.pos])
+                const elegida = marca?.tipo === "guia" && marca.id === g.id
+                const color = tinta(elegida ? "#F87171" : "#22D3EE")
                 return g.eje === "x" ? (
-                  <line key={g.id} x1={q[0]} y1={0} x2={q[0]} y2={tam.current.h} stroke={tinta("#22D3EE")} strokeWidth={1} strokeDasharray="6 4" opacity={0.8} />
+                  <line key={g.id} x1={q[0]} y1={0} x2={q[0]} y2={tam.current.h} stroke={color} strokeWidth={elegida ? 2.5 : 1} strokeDasharray="6 4" opacity={elegida ? 1 : 0.8} />
                 ) : (
-                  <line key={g.id} x1={0} y1={q[1]} x2={tam.current.w} y2={q[1]} stroke={tinta("#22D3EE")} strokeWidth={1} strokeDasharray="6 4" opacity={0.8} />
+                  <line key={g.id} x1={0} y1={q[1]} x2={tam.current.w} y2={q[1]} stroke={color} strokeWidth={elegida ? 2.5 : 1} strokeDasharray="6 4" opacity={elegida ? 1 : 0.8} />
                 )
               })}
               {[...(doc.cotas || []).map((c) => resolverCota(c, doc.formas)), ...(cotaVivo ? [cotaVivo] : [])].map((c) => {
@@ -2801,9 +2858,10 @@ export function DisenadorVectorial() {
                 const m = aPx(g.texto)
                 const e1 = [aPx(g.extension[0][0]), aPx(g.extension[0][1])]
                 const e2 = [aPx(g.extension[1][0]), aPx(g.extension[1][1])]
-                const color = tinta(c.id === "vivo" ? "#FDE68A" : "#FBBF24")
+                const elegida = marca?.tipo === "cota" && marca.id === c.id
+                const color = tinta(elegida ? "#F87171" : c.id === "vivo" ? "#FDE68A" : "#FBBF24")
                 return (
-                  <g key={c.id} stroke={color} strokeWidth={1} fill="none">
+                  <g key={c.id} stroke={color} strokeWidth={elegida ? 2.5 : 1} fill="none">
                     <line x1={e1[0][0]} y1={e1[0][1]} x2={e1[1][0]} y2={e1[1][1]} />
                     <line x1={e2[0][0]} y1={e2[0][1]} x2={e2[1][0]} y2={e2[1][1]} />
                     {g.arco ? (
@@ -2906,6 +2964,38 @@ export function DisenadorVectorial() {
               )
             })()}
           </svg>
+
+          {appVector && (
+            <PanelAplicacion
+              app={appVector}
+              cerrar={() => setAppVector(null)}
+              ctx={{
+                todas: visibles,
+                elegidas: formasSel,
+                caja: cajaSel,
+                hoja: { ancho: doc.hoja.ancho, alto: doc.hoja.alto },
+                u,
+                sufijo,
+                capaActiva,
+                capasIds: doc.capas.map((c) => c.id),
+                poner: (nuevas, o = {}) => {
+                  const quitar = o.quitar || []
+                  cambiar((d) => ({ ...d, formas: [...d.formas.filter((f) => !quitar.includes(f.id)), ...nuevas] }))
+                  if (o.elegir === false) setSel((l) => l.filter((id) => !quitar.includes(id)))
+                  else setSel(nuevas.map((f) => f.id))
+                  if (nuevas.length) setTimeout(() => ajustarVista(cajaDe(nuevas.concat(formasSel))), 30)
+                },
+                sustituir: (fs) => {
+                  const m = new Map(fs.map((f) => [f.id, f]))
+                  cambiar((d) => ({ ...d, formas: d.formas.map((f) => m.get(f.id) || f) }))
+                },
+                elegir: (ids) => setSel(ids),
+                aviso: (x) => setAviso(x),
+                marcas: marcasRep,
+                ponerMarcas: setMarcasRep,
+              } satisfies Contexto}
+            />
+          )}
 
           {aviso && (
             <div role="status" className="absolute bottom-3 left-1/2 max-w-[90%] -translate-x-1/2 rounded-[10px] bg-[#3A1F12] px-3 py-2 text-[13px] text-[#FBD3B5] shadow-lg">
@@ -3809,9 +3899,9 @@ export function DisenadorVectorial() {
 
         <Bloque titulo="Cotas y guías">
           <Nota>Una cota es una medida que se queda dibujada para revisar el diseño. No se maquina ni sale al CAM.</Nota>
-          <Nota>Las guías se arrastran con la herramienta Seleccionar. Una cota que empieza y termina en nodos, o la de «Acotar lo elegido», sigue a la pieza cuando la mueves o la cambias de tamaño.</Nota>
-          <div className="flex gap-1.5">
-            {([["lineal", "Medida"], ["radio", "Radio"], ["diametro", "Diámetro"], ["angulo", "Ángulo"]] as const).map(([v, n]) => (
+          <Nota>Para borrar una guía o una cota: con la herramienta Seleccionar toca su línea (se pone roja) y presiona Supr o el bote de la cinta. Las guías se arrastran con Seleccionar. Una cota que empieza y termina en nodos, o la de «Acotar lo elegido», sigue a la pieza cuando la mueves o la cambias de tamaño.</Nota>
+          <div className="flex flex-wrap gap-1.5">
+            {([["lineal", "Alineada"], ["horizontal", "Horizontal"], ["vertical", "Vertical"], ["radio", "Radio"], ["diametro", "Diámetro"], ["angulo", "Ángulo"]] as const).map(([v, n]) => (
               <Chip key={v} activo={tipoCota === v} onClick={() => { setTipoCota(v); setPuntos([]); setAviso("") }}>
                 <T>{n}</T>
               </Chip>
@@ -3828,12 +3918,31 @@ export function DisenadorVectorial() {
             </BotonPanel>
             <BotonPanel onClick={acotarSeleccion}>Acotar lo elegido</BotonPanel>
           </div>
+          {(doc.cotas ?? []).map((c, i) => {
+            const g = geometriaCota(resolverCota(c, doc.formas))
+            return (
+              <div key={c.id} className="flex items-center gap-1.5">
+                <button type="button" onClick={() => setMarca({ tipo: "cota", id: c.id })} className={`min-w-0 flex-1 truncate rounded-[6px] px-2 py-1 text-left text-[12px] ${marca?.id === c.id ? "bg-[#5C2424] text-white" : "bg-[#141C28] text-[#C9D2E0] hover:bg-[#1B2535]"}`}>
+                  {t(c.tipo === "radio" ? "Radio" : c.tipo === "diametro" ? "Diámetro" : c.tipo === "angulo" ? "Ángulo" : c.tipo === "horizontal" ? "Horizontal" : c.tipo === "vertical" ? "Vertical" : "Alineada")} {i + 1}
+                  {g ? ` · ${g.unidad ? `${red(g.longitud, 1)}${g.unidad}` : `${g.prefijo ?? ""}${enU(g.longitud)} ${sufijo}`}` : ""}
+                </button>
+                <button type="button" aria-label={t("Borrar la cota")} title={t("Borrar la cota")} onClick={() => cambiar((d) => ({ ...d, cotas: (d.cotas || []).filter((x) => x.id !== c.id) }))} className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-[#4A1D1D] text-[#FCA5A5] hover:bg-[#5C2424]">
+                  ×
+                </button>
+              </div>
+            )
+          })}
           {!!doc.cotas?.length && (
             <BotonPanel onClick={() => cambiar((d) => ({ ...d, cotas: [] }))} peligro>
               Borrar todas las cotas
             </BotonPanel>
           )}
-          <Nota>Medida: toca un punto, toca el otro y toca dónde quieres que quede la línea. Radio y diámetro: toca un círculo o un arco. Ángulo: toca el vértice y un punto de cada lado.</Nota>
+          {(doc.guias?.length ?? 0) > 1 && (
+            <BotonPanel onClick={() => { setMarca(null); cambiar((d) => ({ ...d, guias: [] })) }} peligro>
+              Borrar todas las guías
+            </BotonPanel>
+          )}
+          <Nota>Alineada, horizontal o vertical: toca un punto, toca el otro y toca dónde quieres que quede la línea (la horizontal mide solo el ancho entre los dos puntos y la vertical solo el alto). Radio y diámetro: toca un círculo o un arco. Ángulo: toca el vértice y un punto de cada lado.</Nota>
           <div className="flex gap-1.5">
             <Chip activo={ejeGuia === "x"} onClick={() => setEjeGuia("x")}>
               <T>Guía vertical</T>

@@ -1,13 +1,15 @@
 "use client"
 
 // PROYECTO COMPARTIDO DEL CAM: lo que se captura una vez y usan todas las herramientas
-// (hoy: material y espesor; se guarda en el navegador). Cada herramienta lo toma al abrirse y lo
+// (material, espesor, medidas del área de trabajo, unidades y tipo de trabajo; se guarda en el navegador). Cada herramienta lo toma al abrirse y lo
 // actualiza cuando el usuario lo cambia, así Diseñar, Relieve y 2D hablan del mismo tablero.
 import { useEffect, useRef, useSyncExternalStore } from "react"
 
+import { CAMPOS_PROYECTO, normalizarCampo, type ProyectoCam } from "@/lib/cam/proyecto-campos"
+
 import { useHerramientaActiva } from "./activa-cam"
 
-export type ProyectoCam = { espesor?: number; material?: string }
+export type { ProyectoCam }
 
 const LLAVE = "hetna_cam_proyecto_v1"
 let estado: ProyectoCam = {}
@@ -20,8 +22,10 @@ function cargar() {
   try {
     const d = JSON.parse(localStorage.getItem(LLAVE) || "null")
     if (d && typeof d === "object") {
-      if (Number(d.espesor) > 0 && Number(d.espesor) <= 200) estado.espesor = Number(d.espesor)
-      if (typeof d.material === "string" && d.material.length < 30) estado.material = d.material
+      for (const c of CAMPOS_PROYECTO) {
+        const v = normalizarCampo(c, d[c])
+        if (v !== undefined) (estado as Record<string, unknown>)[c] = v
+      }
     }
   } catch {
     // sin almacenamiento: el proyecto vive sólo en esta pestaña
@@ -36,18 +40,18 @@ export const leerProyecto = (): ProyectoCam => {
 /** Cambia uno o varios datos del proyecto y avisa a las herramientas. Sin cambios reales no avisa. */
 export function publicarProyecto(cambio: ProyectoCam) {
   cargar()
-  const nuevo = { ...estado }
+  const nuevo: Record<string, unknown> = { ...estado }
   let hubo = false
-  if (cambio.espesor !== undefined && Number.isFinite(cambio.espesor) && cambio.espesor > 0 && cambio.espesor <= 200 && cambio.espesor !== estado.espesor) {
-    nuevo.espesor = Math.round(cambio.espesor * 100) / 100
-    hubo = true
-  }
-  if (cambio.material !== undefined && cambio.material && cambio.material !== estado.material) {
-    nuevo.material = cambio.material
-    hubo = true
+  for (const c of CAMPOS_PROYECTO) {
+    if (cambio[c] === undefined) continue
+    const v = normalizarCampo(c, cambio[c])
+    if (v !== undefined && v !== estado[c]) {
+      nuevo[c] = v
+      hubo = true
+    }
   }
   if (!hubo) return
-  estado = nuevo
+  estado = nuevo as ProyectoCam
   try {
     localStorage.setItem(LLAVE, JSON.stringify(estado))
   } catch {

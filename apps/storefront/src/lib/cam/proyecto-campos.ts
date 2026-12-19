@@ -1,0 +1,96 @@
+// Datos del PROYECTO COMPARTIDO del CAM y su validación (sin pantalla, para poder probarla).
+// Todo se guarda en milímetros; las pulgadas son sólo una forma de mostrarlo.
+export type TipoTrabajo = "un_lado" | "doble_cara" | "giratorio"
+export type UnidadesProyecto = "mm" | "in"
+
+/** Punto de la pieza que será el (0,0): fila (a = abajo, c = centro, s = arriba) + columna (i = izquierda, c = centro, d = derecha). */
+export type OrigenXY = "ai" | "ac" | "ad" | "ci" | "cc" | "cd" | "si" | "sc" | "sd"
+export type CeroZ = "superficie" | "cama"
+
+export type ProyectoCam = {
+  espesor?: number
+  material?: string
+  /** Ancho (X) del material, en mm */
+  ancho?: number
+  /** Alto (Y) del material, en mm */
+  alto?: number
+  unidades?: UnidadesProyecto
+  tipoTrabajo?: TipoTrabajo
+  /** Dónde queda el (0,0) en X/Y respecto a la pieza. Por omisión, esquina de abajo a la izquierda. */
+  origenXY?: OrigenXY
+  /** Dónde está el Z0: en la cara de arriba del material (por omisión) o en la cama de la máquina. */
+  ceroZ?: CeroZ
+}
+
+export const TIPOS_TRABAJO: readonly TipoTrabajo[] = ["un_lado", "doble_cara", "giratorio"]
+export const NOMBRE_TIPO_TRABAJO: Record<TipoTrabajo, string> = {
+  un_lado: "Un solo lado",
+  doble_cara: "Doble cara",
+  giratorio: "Giratorio",
+}
+export const ORIGENES_XY: readonly OrigenXY[] = ["si", "sc", "sd", "ci", "cc", "cd", "ai", "ac", "ad"] // en el orden en que se dibujan (arriba→abajo)
+export const NOMBRE_ORIGEN_XY: Record<OrigenXY, string> = {
+  si: "esquina de arriba a la izquierda",
+  sc: "centro de arriba",
+  sd: "esquina de arriba a la derecha",
+  ci: "centro del lado izquierdo",
+  cc: "centro de la pieza",
+  cd: "centro del lado derecho",
+  ai: "esquina de abajo a la izquierda",
+  ac: "centro de abajo",
+  ad: "esquina de abajo a la derecha",
+}
+
+/** Fracción del ancho y del alto de la pieza donde queda el (0,0): [0|0.5|1, 0|0.5|1]. */
+export function fraccionOrigen(o: OrigenXY | undefined): [number, number] {
+  const id = o ?? "ai"
+  const fx = id[1] === "i" ? 0 : id[1] === "c" ? 0.5 : 1
+  const fy = id[0] === "a" ? 0 : id[0] === "c" ? 0.5 : 1
+  return [fx, fy]
+}
+
+export const MEDIDA_MAX_MM = 20_000 // un tablero grande de taller cabe de sobra; arriba de esto es un dedazo
+
+const redondear = (v: number) => Math.round(v * 100) / 100
+
+/** Valida un dato del proyecto. Regresa el valor listo para guardar, o undefined si no sirve. */
+export function normalizarCampo<K extends keyof ProyectoCam>(campo: K, valor: unknown): ProyectoCam[K] | undefined {
+  let r: unknown
+  switch (campo) {
+    case "espesor": {
+      const n = Number(valor)
+      if (Number.isFinite(n) && n > 0 && n <= 200) r = redondear(n)
+      break
+    }
+    case "ancho":
+    case "alto": {
+      const n = Number(valor)
+      if (Number.isFinite(n) && n > 0 && n <= MEDIDA_MAX_MM) r = redondear(n)
+      break
+    }
+    case "material":
+      if (typeof valor === "string" && valor.length > 0 && valor.length < 30) r = valor
+      break
+    case "unidades":
+      if (valor === "mm" || valor === "in") r = valor
+      break
+    case "origenXY":
+      if (typeof valor === "string" && (ORIGENES_XY as readonly string[]).includes(valor)) r = valor
+      break
+    case "ceroZ":
+      if (valor === "superficie" || valor === "cama") r = valor
+      break
+    case "tipoTrabajo":
+      if (typeof valor === "string" && (TIPOS_TRABAJO as readonly string[]).includes(valor)) r = valor
+      break
+  }
+  return r as ProyectoCam[K] | undefined
+}
+
+export const CAMPOS_PROYECTO: readonly (keyof ProyectoCam)[] = ["espesor", "material", "ancho", "alto", "unidades", "tipoTrabajo", "origenXY", "ceroZ"]
+
+/** Texto corto con las medidas del material, p. ej. "1220 × 2440 × 18 mm" (siempre en mm). */
+export function resumenMedidas(p: ProyectoCam): string {
+  const f = (v?: number) => (v === undefined ? "—" : String(v))
+  return `${f(p.ancho)} × ${f(p.alto)} × ${f(p.espesor)} mm`
+}
