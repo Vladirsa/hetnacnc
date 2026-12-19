@@ -18,6 +18,11 @@ export type ProyectoCam = {
   tipoTrabajo?: TipoTrabajo
   /** Dónde queda el (0,0) en X/Y respecto a la pieza. Por omisión, esquina de abajo a la izquierda. */
   origenXY?: OrigenXY
+  /** Sobre qué se mide el origen X/Y: la pieza dibujada (por omisión) o el tablero completo. */
+  origenSobre?: "pieza" | "tablero"
+  /** Con el origen sobre el tablero: distancia de su esquina de abajo a la izquierda a la de la pieza, en mm */
+  piezaX?: number
+  piezaY?: number
   /** Dónde está el Z0: en la cara de arriba del material (por omisión) o en la cama de la máquina. */
   ceroZ?: CeroZ
 }
@@ -74,6 +79,15 @@ export function normalizarCampo<K extends keyof ProyectoCam>(campo: K, valor: un
     case "unidades":
       if (valor === "mm" || valor === "in") r = valor
       break
+    case "origenSobre":
+      if (valor === "pieza" || valor === "tablero") r = valor
+      break
+    case "piezaX":
+    case "piezaY": {
+      const n = Number(valor)
+      if (valor !== "" && valor !== null && Number.isFinite(n) && n >= 0 && n <= MEDIDA_MAX_MM) r = redondear(n)
+      break
+    }
     case "origenXY":
       if (typeof valor === "string" && (ORIGENES_XY as readonly string[]).includes(valor)) r = valor
       break
@@ -87,7 +101,7 @@ export function normalizarCampo<K extends keyof ProyectoCam>(campo: K, valor: un
   return r as ProyectoCam[K] | undefined
 }
 
-export const CAMPOS_PROYECTO: readonly (keyof ProyectoCam)[] = ["espesor", "material", "ancho", "alto", "unidades", "tipoTrabajo", "origenXY", "ceroZ"]
+export const CAMPOS_PROYECTO: readonly (keyof ProyectoCam)[] = ["espesor", "material", "ancho", "alto", "unidades", "tipoTrabajo", "origenXY", "origenSobre", "piezaX", "piezaY", "ceroZ"]
 
 /** Texto corto con las medidas del material, p. ej. "1220 × 2440 × 18 mm" (siempre en mm). */
 export function resumenMedidas(p: ProyectoCam): string {
