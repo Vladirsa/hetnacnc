@@ -26,7 +26,7 @@ const NOTA_TIPO: Record<TipoTrabajo, string> = {
 const MM_POR_PULGADA = 25.4
 
 /** Campo numérico que muestra el valor en la unidad elegida y guarda siempre en mm. */
-function CampoMedida({ etiqueta, mm, pulgadas, cambiar }: { etiqueta: string; mm?: number; pulgadas: boolean; cambiar: (mm: number) => void }) {
+function CampoMedida({ etiqueta, mm, pulgadas, cambiar, permitirCero }: { etiqueta: string; mm?: number; pulgadas: boolean; cambiar: (mm: number) => void; permitirCero?: boolean }) {
   const mostrar = (v?: number) => (v === undefined ? "" : String(pulgadas ? Math.round((v / MM_POR_PULGADA) * 1000) / 1000 : v))
   const [texto, setTexto] = useState(mostrar(mm))
   useEffect(() => setTexto(mostrar(mm)), [mm, pulgadas]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -41,7 +41,7 @@ function CampoMedida({ etiqueta, mm, pulgadas, cambiar }: { etiqueta: string; mm
             const v = e.target.value.replace(",", ".")
             setTexto(v)
             const n = Number(v)
-            if (n > 0) cambiar(pulgadas ? n * MM_POR_PULGADA : n)
+            if (n > 0 || (permitirCero && n === 0 && v.trim() !== "")) cambiar(pulgadas ? n * MM_POR_PULGADA : n)
           }}
           className="min-h-[34px] w-24 rounded-[6px] border border-[#2B3648] bg-[#0D1015] px-2 text-white"
         />
@@ -58,6 +58,7 @@ export function BarraProyecto() {
   useEffect(() => setTexto(p.espesor !== undefined ? String(p.espesor) : ""), [p.espesor])
   const pulgadas = p.unidades === "in"
   const tipo: TipoTrabajo = p.tipoTrabajo ?? "un_lado"
+  const sobreTablero = (p.origenSobre ?? "pieza") === "tablero"
   return (
     <div className="relative border-b border-white/10 bg-[#111722] text-[12.5px] text-white/80">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1.5 lg:px-4">
@@ -167,8 +168,32 @@ export function BarraProyecto() {
                 )
               })}
             </div>
-            <p className="text-[11.5px] text-white/50"><T>El 0,0 queda en este punto de la pieza dibujada (no del tablero). Se aplica en el CAM 2D cuando «Mover el dibujo al origen» está activo.</T></p>
+            <p className="text-[11.5px] text-white/50"><T>{sobreTablero ? "El 0,0 queda en este punto del TABLERO completo. Se aplica en el CAM 2D cuando «Mover el dibujo al origen» está activo." : "El 0,0 queda en este punto de la pieza dibujada. Se aplica en el CAM 2D cuando «Mover el dibujo al origen» está activo."}</T></p>
           </div>
+          <div className="mb-1 text-[12px] text-white/60"><T>El origen se mide sobre</T></div>
+          <div className="mb-1 flex flex-wrap gap-1.5">
+            {([["pieza", "La pieza dibujada"], ["tablero", "El tablero completo"]] as ["pieza" | "tablero", string][]).map(([o, nombre]) => (
+              <button
+                key={o}
+                type="button"
+                onClick={() => publicarProyecto({ origenSobre: o })}
+                aria-pressed={(p.origenSobre ?? "pieza") === o}
+                className={`min-h-[34px] rounded-[6px] border px-2.5 ${(p.origenSobre ?? "pieza") === o ? "border-[#F28A3C] bg-[#F28A3C]/15 text-white" : "border-[#2B3648] bg-[#0D1015] text-white/80"}`}
+              >
+                <T>{nombre}</T>
+              </button>
+            ))}
+          </div>
+          {(p.origenSobre ?? "pieza") === "tablero" && (
+            <div className="mb-2">
+              {!(Number(p.ancho) > 0 && Number(p.alto) > 0) && <p className="mb-1 text-[11.5px] text-[#F6B8AE]"><T>Captura arriba el ancho y el alto del tablero; sin ellos el origen se mide sobre la pieza.</T></p>}
+              <div className="flex flex-wrap gap-3">
+                <CampoMedida etiqueta="Pieza a X del tablero" mm={p.piezaX ?? 0} pulgadas={pulgadas} permitirCero cambiar={(mm) => publicarProyecto({ piezaX: mm })} />
+                <CampoMedida etiqueta="Pieza a Y del tablero" mm={p.piezaY ?? 0} pulgadas={pulgadas} permitirCero cambiar={(mm) => publicarProyecto({ piezaY: mm })} />
+              </div>
+              <p className="mt-1 text-[11.5px] text-white/50"><T>Distancia de la esquina de abajo a la izquierda del tablero a la esquina de abajo a la izquierda de la pieza. Así el G-code sale con las coordenadas del tablero, como en Vectric.</T></p>
+            </div>
+          )}
 
           <div className="mb-1 text-[12px] text-white/60"><T>Cero Z</T></div>
           <div className="mb-1 flex flex-wrap gap-1.5">

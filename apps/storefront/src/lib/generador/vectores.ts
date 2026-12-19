@@ -673,10 +673,11 @@ export function dibujoSVG(d: Dibujo, modo: "corte" | "vista" = "corte") {
 // DXF R12 con una capa por cada capa original
 // colores: índice de color (ACI) por nombre de capa, p. ej. { CORTE: 1 } (rojo); las demás, blanco/negro (7)
 /** `referencia`: fracción [x, y] de la pieza que queda en (0,0). Por omisión [0, 0] = esquina de abajo a la izquierda. */
-export function dibujoDXF(d: Dibujo, colores?: Record<string, number>, referencia: [number, number] = [0, 0]) {
+/** `absoluta`: punto del dibujo original que queda en (0,0) (en coordenadas del dibujo); si se da, manda sobre `referencia`. */
+export function dibujoDXF(d: Dibujo, colores?: Record<string, number>, referencia: [number, number] = [0, 0], absoluta?: [number, number]) {
   const m = medidas(d)
-  const rx = m.x0 + referencia[0] * m.ancho
-  const ry = m.y0 + referencia[1] * m.alto
+  const rx = absoluta ? absoluta[0] : m.x0 + referencia[0] * m.ancho
+  const ry = absoluta ? absoluta[1] : m.y0 + referencia[1] * m.alto
   const l: string[] = []
   const par = (c: number | string, v: number | string) => l.push(String(c), String(v))
   const limpiarCapa = (s: string) => (s || "0").replace(/[<>/\\":;?*|=`,]/g, "_").slice(0, 60) || "0"
