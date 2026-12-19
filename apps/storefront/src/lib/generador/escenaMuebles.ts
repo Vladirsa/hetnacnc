@@ -584,7 +584,8 @@ export function armarEscena(items: ItemEscena[], o: OpcionesEscena = ESCENA_INIC
       // zoclo de la pared con muesca: los costados de los de piso la llevan atrás, abajo
       if (fila === "piso" && p !== "isla" && zp && muesca) op.muescaZoclo = { atras: zp.grueso + HOLGURA_MUESCA, abajo: zp.alto + HOLGURA_MUESCA }
       const g = gabinete(op)
-      puertas[it.id] = g.tableros.flatMap((b) => (b.rol === "puerta" && b.bisagra ? [{ x0: r1(b.x0), x1: r1(b.x1), z0: r1(b.z0), z1: r1(b.z1), bisagra: b.bisagra as PuertaFrente["bisagra"] }] : []))
+      // las puertas que se quitaron a mano ya no se dibujan ni llevan bisagras
+      puertas[it.id] = g.tableros.flatMap((b) => (b.rol === "puerta" && !it.piezas?.[b.nombre]?.quitar ? [{ x0: r1(b.x0), x1: r1(b.x1), z0: r1(b.z0), z1: r1(b.z1), bisagra: (b.bisagra || "izq") as PuertaFrente["bisagra"] }] : []))
       const pre = `M${n}`
       // campana empotrada: recorte en el piso del mueble y salida del ducto en el techo, hacia atrás
       let pisoCampana: (typeof g.tableros)[number] | undefined

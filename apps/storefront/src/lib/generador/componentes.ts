@@ -15,7 +15,7 @@
 // material del mueble. Patas y jaladeras son de catálogo: se compran, se ven en
 // el 3D y salen en la lista de compra.
 
-import { posicionesBisagras } from "./bisagras"
+import { ORILLA_CAZOLETA, posicionesBisagras } from "./bisagras"
 import { aMueble, esquinasExteriores, type P } from "./ensamble"
 import { type DefSoporte, SOPORTE_BASE } from "./herrajes"
 import { type Barreno, type MuebleTableros, type OpcionesTableros, type PiezaTablero, type Tablero, muebleDeTableros, type LadoCanto } from "./tableros"
@@ -269,8 +269,8 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
       // la cara de atrás de la puerta (hacia el mueble) es la de w = grosor
       const atras: 0 | 1 = 1
       for (const s of pos) {
-        const cu = vertical ? (lado === "izq" ? u0 + 21.5 : u1 - 21.5) : u0 + s
-        const cv = vertical ? v0 + s : v1 - 21.5
+        const cu = vertical ? (lado === "izq" ? u0 + ORILLA_CAZOLETA : u1 - ORILLA_CAZOLETA) : u0 + s
+        const cv = vertical ? v0 + s : v1 - ORILLA_CAZOLETA
         barrenos.push({ u: cu, v: cv, d: 35, prof: Math.min(12.5, g - 3), cara: atras, tipo: "cazoleta" })
         bisagras++
         // base de la bisagra en el costado de ese lado: dos barrenos de 5 mm a 37 mm de la orilla del frente

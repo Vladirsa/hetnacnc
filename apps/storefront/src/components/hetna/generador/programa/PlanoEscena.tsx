@@ -266,10 +266,12 @@ export default function PlanoEscena({ modo, escena, items, cuarto, selId, paredF
         <rect x={minX} y={Y(maxZ)} width={maxX - minX} height={maxZ - minZ} fill="#F7F5F0" />
         {p !== "isla" && <rect x={0} y={Y(cuarto.alto)} width={L} height={cuarto.alto} fill="#ECE8E0" stroke={SUAVE} vectorEffect="non-scaling-stroke" />}
         <line x1={minX} x2={maxX} y1={0} y2={0} stroke={TINTA} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+        {deLaPared.some((it) => escena.puertas[it.id]?.length) && (
         <g pointerEvents="none" aria-hidden>
           <circle cx={minX + fs * 0.9} cy={Y(minZ) - fs * 1.1} r={DIAMETRO_CAZOLETA / 2} fill="rgba(255,106,26,0.25)" stroke={NARANJA} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
           <text x={minX + fs * 1.7} y={Y(minZ) - fs * 0.8} fontSize={fs * 0.7} fill={SUAVE}>Bisagra de cazoleta (Ø35, a 100 mm de las puntas)</text>
         </g>
+        )}
         {p !== "isla" &&
           cuarto.aberturas
             .filter((a) => a.pared === p)
@@ -342,16 +344,21 @@ function Frente({ it, x0, x1, z0, z1, grosor, puertas }: { it: ItemEscena; x0: n
   const L = (a: number, b: number, c: number, d: number, k: string, dash?: string) => ls.push(<line key={k} x1={a} y1={Y(b)} x2={c} y2={Y(d)} stroke={TINTA} strokeOpacity={0.55} strokeDasharray={dash} vectorEffect="non-scaling-stroke" />)
   const zBase = m.base === "alto" ? z0 : z0 + 100 // los de piso llevan zoclo
   if (m.base !== "alto") L(x0, zBase, x1, zBase, "z")
-  if (f === "puertas") L(xm, zBase, xm, z1, "p")
-  if (f === "esquinero") L(x0 + w * 0.55, zBase, x0 + w * 0.55, z1, "e")
+  // con la geometría real de las puertas (la misma de las bisagras) se dibujan sus bordes; sin ella, una línea aproximada
+  const conPuertas = !!puertas?.length
+  if (conPuertas)
+    for (const [i, pu] of puertas!.entries())
+      ls.push(<rect key={`pu${i}`} x={x0 + pu.x0} y={Y(z0 + pu.z1)} width={pu.x1 - pu.x0} height={pu.z1 - pu.z0} fill="none" stroke={TINTA} strokeOpacity={0.55} vectorEffect="non-scaling-stroke" />)
+  if (f === "puertas" && !conPuertas) L(xm, zBase, xm, z1, "p")
+  if (f === "esquinero" && !conPuertas) L(x0 + w * 0.55, zBase, x0 + w * 0.55, z1, "e")
   if (f === "cajones") {
     const n = it.cajones ?? op.cajones ?? 3
     for (let i = 1; i < n; i++) L(x0, zBase + ((z1 - zBase) * i) / n, x1, zBase + ((z1 - zBase) * i) / n, `c${i}`)
   }
   if (f === "cajon-puertas") {
-    const zc = z1 - Math.min(180, h * 0.25)
+    const zc = conPuertas ? z0 + Math.max(...puertas!.map((pu) => pu.z1)) + 1.5 : z1 - Math.min(180, h * 0.25)
     L(x0, zc, x1, zc, "cp")
-    if (w > 500) L(xm, zBase, xm, zc, "cpv")
+    if (w >= 500 && !conPuertas) L(xm, zBase, xm, zc, "cpv")
   }
   if (f === "nada") {
     const n = it.repisas ?? op.repisas ?? 1
@@ -362,7 +369,6 @@ function Frente({ it, x0, x1, z0, z1, grosor, puertas }: { it: ItemEscena; x0: n
     for (const [j, b] of marcasBisagras(pu).entries())
       ls.push(
         <circle key={`b${i}-${j}`} cx={x0 + b.x} cy={Y(z0 + b.z)} r={DIAMETRO_CAZOLETA / 2} fill="rgba(255,106,26,0.25)" stroke={NARANJA} strokeWidth={1.5} vectorEffect="non-scaling-stroke" data-testid="bisagra">
-          <title>Bisagra de cazoleta 35 mm</title>
         </circle>,
       )
   return <g pointerEvents="none">{ls}</g>

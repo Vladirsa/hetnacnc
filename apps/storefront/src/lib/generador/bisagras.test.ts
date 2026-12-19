@@ -24,6 +24,9 @@ describe("bisagras en el dibujo", () => {
     expect(e.puertas[dosPuertas.id].map((p) => p.bisagra)).toEqual(["izq", "der"])
     const cajonera = items.find((i) => i.modelo === "cajonera-3")!
     expect(e.puertas[cajonera.id]).toEqual([])
+    // una puerta quitada a mano ya no se marca
+    const sinPuerta = armarEscena(items.map((i) => (i.id === dosPuertas.id ? { ...i, piezas: { "Puerta izquierda": { quitar: true } } } : i)), ESCENA_INICIO)
+    expect(sinPuerta.puertas[dosPuertas.id].map((p) => p.bisagra)).toEqual(["der"])
     for (const id of Object.keys(e.puertas)) for (const p of e.puertas[id]) expect(p.x1).toBeGreaterThan(p.x0)
   })
 })
