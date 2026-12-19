@@ -156,9 +156,9 @@ export function gabinete(o0: OpcionesGabinete): { tableros: TableroC[]; avisos: 
   const zRep1 = o.frente === "cajon-puertas" ? zSep : zTopeRepisas
   // divisiones verticales: del piso interior al techo; sólo en los que tienen un solo hueco libre
   const huecos = huecosDivisiones(o, xi0, xi1, e)
-  if (o.divisionesX?.length && !huecos.permitido) avisos.push("Este mueble (cajones, ropa colgada o cajones por dentro) no lleva divisiones verticales: se quitaron.")
-  else if (o.divisionesX && huecos.centros.length < o.divisionesX.length) avisos.push("Alguna división no cabe donde se pidió (muy junto a un costado o a otra división): se movió o se quitó.")
-  if (huecos.permitido) huecos.centros.forEach((c, k) => t.push({ nombre: `División ${k + 1}`, plano: "lateral", rol: "estructura", x0: c - e / 2, x1: c + e / 2, y0: 0, y1: fondoRepisa, z0: zInt0, z1: zInt1 }))
+  if (o.divisionesX?.length && !huecos.permitido) avisos.push("Este mueble (cajones, abatible, esquinero, ropa colgada o cajones por dentro) no lleva divisiones verticales: se quitaron.")
+  else if (o.divisionesX && (huecos.centros.length < o.divisionesX.length || o.divisionesX.some((x, k) => Math.abs(x - huecos.centros[k]) > 1))) avisos.push("Alguna división no cabe donde se pidió (muy junto a un costado o a otra división): se movió o se quitó.")
+  if (huecos.permitido) huecos.centros.forEach((c, k) => t.push({ nombre: `División ${k + 1}`, plano: "lateral", rol: "estructura", x0: c - e / 2, x1: c + e / 2, y0: 0, y1: fondoRepisa, z0: zInt0, z1: o.techo === "sin" ? zInt1 : zInt1 - (o.techo === "travesanos" ? e : 0) }))
   const segs = huecos.permitido ? huecos.segmentos : [[xi0, xi1] as [number, number]]
   if (o.frente !== "cajones") {
     const zs = alturasRepisas(o, zBase, zRep1, e)
@@ -260,7 +260,7 @@ const HUECO_MIN = 80 // un hueco entre divisiones o costados no baja de esto (mm
 
 /** Divisiones verticales ya acomodadas (centros ordenados, sin pegarse) y los huecos que dejan entre los costados. */
 export function huecosDivisiones(o: { frente: string; colgador?: boolean; cajonesInternos?: number; divisionesX?: number[] }, xi0: number, xi1: number, e: number): { permitido: boolean; centros: number[]; segmentos: [number, number][] } {
-  const permitido = !["cajones", "cajon-puertas"].includes(o.frente) && !o.colgador && !(o.cajonesInternos && o.cajonesInternos > 0)
+  const permitido = ["puerta", "puertas", "nada"].includes(o.frente) && !o.colgador && !(o.cajonesInternos && o.cajonesInternos > 0)
   const centros: number[] = []
   if (permitido)
     for (const x of [...(o.divisionesX || [])].filter(Number.isFinite).sort((a, b) => a - b)) {

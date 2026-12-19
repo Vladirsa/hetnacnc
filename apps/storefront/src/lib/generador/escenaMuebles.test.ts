@@ -416,4 +416,14 @@ describe("repisas a mano (repisasEn)", () => {
     const d = leerDoc({ items: [{ id: "abc", modelo: "abierto-bajo", ancho: 800, alto: 720, fondo: 560, divisionesX: [500, "x", null, 200] }], cuarto: {} })!
     expect(d.items[0].divisionesX).toEqual([200, 500])
   })
+  test("las divisiones no atraviesan los travesaños del techo", () => {
+    const e = armarEscena([{ ...itemNuevo("bajo-2p")!, divisionesX: [400] }], ESCENA_INICIO)
+    const d = e.tableros.find((t) => /División 1/.test(t.nombre))!
+    const tr = e.tableros.find((t) => /Travesaño del frente/.test(t.nombre))!
+    expect(d.z1).toBeLessThanOrEqual(tr.z0 + 0.01)
+  })
+  test("sin lugar para una división, cambio de frente la quita con aviso", () => {
+    const e = armarEscena([{ ...itemNuevo("bajo-2p")!, frente: "abatible" as never, divisionesX: [400] }], ESCENA_INICIO)
+    expect(e.tableros.some((t) => /División/.test(t.nombre))).toBe(false)
+  })
 })
