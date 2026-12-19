@@ -41,7 +41,7 @@ import { claveDiseno, piezasTendidas, reducirImagen } from "./GeneradorEnsamble"
 import { BibliotecaHerrajes, useHerrajes } from "./BibliotecaHerrajes"
 import { MisDisenos, PanelCreditos } from "./PanelCuenta"
 import { TEXTO_PRECIO_DESCARGA_MUEBLES, creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
-import { HOJA_MELAMINA_16, HOJA_TRIPLAY_15 } from "@/lib/cotizador/referencias-dueno"
+import { precioInicialHoja } from "@/lib/generador/presupuestoMueble"
 import { partesDeMueble } from "@/lib/cotizador/partes-proyecto"
 import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 import type { AmbienteVista, CajaVista, ColocacionVista, VistaEstandar } from "./Mueble3D"
@@ -90,12 +90,6 @@ const VISTAS: [VistaEstandar, string][] = [["iso", "Iso"], ["arriba", "Arriba"],
 // botón de la barra de atajos del visor 3D
 const BTN_ATAJO = "rounded-[8px] bg-[#1C2431] px-1 py-1.5 font-semibold text-[#C9D2E0] hover:bg-[#243045] disabled:opacity-40"
 
-function precioInicialHoja(k: string): string | undefined {
-  const [id, g] = k.split("|")
-  if (id.startsWith("melamina")) return String(HOJA_MELAMINA_16)
-  if (id.startsWith("triplay") && Number(g) === 15) return String(HOJA_TRIPLAY_15)
-  return undefined
-}
 
 // valor guardado en el navegador (precios, capas): se lee al abrir y se guarda al cambiar
 function useGuardado<T>(clave: string, inicio: T): [T, (f: (x: T) => T) => void] {
