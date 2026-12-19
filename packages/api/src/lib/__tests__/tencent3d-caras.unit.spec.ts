@@ -1,4 +1,4 @@
-import { CARAS_ESTANDAR, carasParaTencent } from "../tencent3d"
+import { CARAS_ESTANDAR, carasParaTencent } from "../tencent3d-caras"
 
 // El detalle "normal" no manda cantidad de caras a Tencent (evita +10 créditos).
 describe("carasParaTencent", () => {
