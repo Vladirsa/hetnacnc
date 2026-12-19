@@ -2,7 +2,8 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 
-import { MEDIDA_MAX_MM, normalizarCampo, resumenMedidas } from "./proyecto-campos"
+import { dibujoDXF, leerDXF } from "@/lib/generador/vectores"
+import { MEDIDA_MAX_MM, ORIGENES_XY, fraccionOrigen, normalizarCampo, resumenMedidas } from "./proyecto-campos"
 
 describe("datos del proyecto compartido", () => {
   test("espesor: positivo, hasta 200 mm y redondeado a centésimas", () => {
@@ -34,5 +35,34 @@ describe("datos del proyecto compartido", () => {
   test("resumen de medidas, con guion donde falta el dato", () => {
     assert.equal(resumenMedidas({ ancho: 1220, alto: 2440, espesor: 18 }), "1220 × 2440 × 18 mm")
     assert.equal(resumenMedidas({ espesor: 18 }), "— × — × 18 mm")
+  })
+})
+
+describe("origen X/Y de 9 puntos y cero Z", () => {
+  test("las fracciones de cada punto", () => {
+    assert.deepEqual(fraccionOrigen(undefined), [0, 0])
+    assert.deepEqual(fraccionOrigen("ai"), [0, 0])
+    assert.deepEqual(fraccionOrigen("cc"), [0.5, 0.5])
+    assert.deepEqual(fraccionOrigen("sd"), [1, 1])
+    assert.deepEqual(fraccionOrigen("ac"), [0.5, 0])
+    assert.deepEqual(fraccionOrigen("ci"), [0, 0.5])
+    assert.equal(new Set(ORIGENES_XY.map((o) => fraccionOrigen(o).join())).size, 9)
+  })
+  test("se validan origen y cero Z", () => {
+    assert.equal(normalizarCampo("origenXY", "cc"), "cc")
+    assert.equal(normalizarCampo("origenXY", "zz"), undefined)
+    assert.equal(normalizarCampo("ceroZ", "cama"), "cama")
+    assert.equal(normalizarCampo("ceroZ", "arriba"), undefined)
+  })
+  test("el DXF deja el punto elegido en (0,0)", () => {
+    const base = { avisos: [], unidades: "mm", trazos: [{ capa: "0", cerrado: true, pts: [[10, 20], [110, 20], [110, 70], [10, 70]] as [number, number][] }] }
+    const caja = (ref?: [number, number]) => {
+      const t = leerDXF(dibujoDXF(base as never, undefined, ref)).trazos[0].pts
+      const xs = t.map((p) => p[0]), ys = t.map((p) => p[1])
+      return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+    }
+    assert.deepEqual(caja(), [0, 0, 100, 50]) // como siempre: esquina de abajo a la izquierda
+    assert.deepEqual(caja(fraccionOrigen("cc")), [-50, -25, 50, 25])
+    assert.deepEqual(caja(fraccionOrigen("sd")), [-100, -50, 0, 0])
   })
 })

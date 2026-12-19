@@ -4,7 +4,7 @@
 // de trabajo se capturan aquí una vez y los usan Diseñar, Relieve y 2D. Sólo aparece en las herramientas
 // que los ocupan. El botón «Configuración del material» abre el panel completo (como el de Vectric).
 import { T } from "@/components/hetna/i18n/Idioma"
-import { NOMBRE_TIPO_TRABAJO as NOMBRE_TIPO, TIPOS_TRABAJO, resumenMedidas, type TipoTrabajo } from "@/lib/cam/proyecto-campos"
+import { NOMBRE_ORIGEN_XY, NOMBRE_TIPO_TRABAJO as NOMBRE_TIPO, ORIGENES_XY, TIPOS_TRABAJO, resumenMedidas, type CeroZ, type TipoTrabajo } from "@/lib/cam/proyecto-campos"
 import { useEffect, useState } from "react"
 
 import { publicarProyecto, useProyectoCam } from "./proyecto-cam"
@@ -147,6 +147,45 @@ export function BarraProyecto() {
               </button>
             ))}
           </div>
+          <div className="mb-1 text-[12px] text-white/60"><T>Origen X/Y (el 0,0 de la pieza)</T></div>
+          <div className="mb-2 flex items-start gap-3">
+            <div className="grid grid-cols-3 gap-1" role="group" aria-label="Origen X/Y">
+              {ORIGENES_XY.map((o) => {
+                const activo = (p.origenXY ?? "ai") === o
+                return (
+                  <button
+                    key={o}
+                    type="button"
+                    onClick={() => publicarProyecto({ origenXY: o })}
+                    aria-pressed={activo}
+                    aria-label={NOMBRE_ORIGEN_XY[o]}
+                    title={NOMBRE_ORIGEN_XY[o]}
+                    className={`h-9 w-9 rounded-[6px] border ${activo ? "border-[#F28A3C] bg-[#F28A3C]/25" : "border-[#2B3648] bg-[#0D1015]"}`}
+                  >
+                    <span className={`mx-auto block h-2.5 w-2.5 rounded-full ${activo ? "bg-[#F28A3C]" : "bg-white/40"}`} />
+                  </button>
+                )
+              })}
+            </div>
+            <p className="text-[11.5px] text-white/50"><T>El 0,0 queda en este punto de la pieza dibujada (no del tablero). Se aplica en el CAM 2D cuando «Mover el dibujo al origen» está activo.</T></p>
+          </div>
+
+          <div className="mb-1 text-[12px] text-white/60"><T>Cero Z</T></div>
+          <div className="mb-1 flex flex-wrap gap-1.5">
+            {([["superficie", "Superficie del material"], ["cama", "Cama de la máquina"]] as [CeroZ, string][]).map(([z, nombre]) => (
+              <button
+                key={z}
+                type="button"
+                onClick={() => publicarProyecto({ ceroZ: z })}
+                aria-pressed={(p.ceroZ ?? "superficie") === z}
+                className={`min-h-[34px] rounded-[6px] border px-2.5 ${(p.ceroZ ?? "superficie") === z ? "border-[#F28A3C] bg-[#F28A3C]/15 text-white" : "border-[#2B3648] bg-[#0D1015] text-white/80"}`}
+              >
+                <T>{nombre}</T>
+              </button>
+            ))}
+          </div>
+          <p className="mb-2 text-[11.5px] text-white/50"><T>Con «Cama de la máquina» el programa de router sale con la cara de arriba del material en Z = espesor. En láser y plasma no aplica.</T></p>
+
           <p className="text-[11.5px] text-white/50"><T>Las medidas se guardan en milímetros; las pulgadas sólo cambian cómo se ven. Se comparten con Diseñar y la hoja de trabajo del CAM 2D.</T></p>
         </div>
       )}
