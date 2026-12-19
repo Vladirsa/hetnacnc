@@ -227,6 +227,9 @@ const DIR_VISTA: Record<VistaEstandar, THREE.Vector3> = {
 const SIN_SUELTOS: CajaVista[] = []
 const SIN_ACCESORIOS: AccesorioVista[] = []
 
+/** Opciones de la captura grande (render). */
+export type OpcionCaptura = { ancho: number }
+
 export default function Mueble3D({
   piezas,
   sueltos = SIN_SUELTOS,
@@ -268,7 +271,7 @@ export default function Mueble3D({
   alEmpujar?: (indice: number, eje: Eje, lado: 0 | 1, delta: number) => void
   cajaDe?: (indice: number) => CajaVista | null // caja del tablero (para la vista previa al arrastrar)
   resaltar?: number[] // piezas que se pintan como elegidas además de la seleccionada (un mueble entero)
-  capturar?: { current: (() => string | null) | null } // aquí se deja una función que dibuja la vista y la regresa como JPEG (PDF)
+  capturar?: { current: ((opc?: OpcionCaptura) => string | null) | null } // aquí se deja una función que dibuja la vista y la regresa como JPEG (PDF) o, con opciones, como PNG grande y limpio (render)
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const st = useRef<{
@@ -542,10 +545,41 @@ export default function Mueble3D({
     renderer.domElement.addEventListener("pointerup", arriba)
     // dibujar y copiar en el mismo paso: así no hace falta guardar cada cuadro (preserveDrawingBuffer)
     if (capturar)
-      capturar.current = () => {
+      capturar.current = (opc) => {
         if (!renderer.domElement.width) return null
-        renderer.render(scene, camera)
-        return renderer.domElement.toDataURL("image/jpeg", 0.9)
+        if (!opc) {
+          renderer.render(scene, camera)
+          return renderer.domElement.toDataURL("image/jpeg", 0.9)
+        }
+        // render: la misma vista, más grande, sin rejilla, cotas ni marcas y con sombras más finas
+        const s = st.current
+        if (!s) return null
+        const w0 = renderer.domElement.width, h0 = renderer.domElement.height, pr = renderer.getPixelRatio()
+        const tope = Math.min(4096, renderer.capabilities.maxTextureSize || 4096)
+        const ancho = Math.round(Math.min(tope, Math.max(w0, opc.ancho)))
+        const alto = Math.round((ancho * h0) / w0)
+        const ocultar: THREE.Object3D[] = []
+        for (const o of [s.fantasma, s.marca, s.rejilla, s.cotasG]) if (o) ocultar.push(o)
+        const visibles = ocultar.map((o) => o.visible)
+        const sombra = (n: number) => {
+          s.luz.shadow.mapSize.set(n, n)
+          s.luz.shadow.map?.dispose()
+          s.luz.shadow.map = null
+        }
+        try {
+          ocultar.forEach((o) => (o.visible = false))
+          renderer.setPixelRatio(1)
+          renderer.setSize(ancho, alto, false)
+          sombra(4096)
+          renderer.render(scene, camera)
+          return renderer.domElement.toDataURL("image/png")
+        } finally {
+          sombra(2048)
+          ocultar.forEach((o, i) => (o.visible = visibles[i]))
+          renderer.setPixelRatio(pr)
+          renderer.setSize(w0 / pr, h0 / pr, false)
+          renderer.render(scene, camera)
+        }
       }
 
     return () => {
