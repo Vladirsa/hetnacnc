@@ -6,7 +6,7 @@
 import { T } from "@/components/hetna/i18n/Idioma"
 import Link from "next/link"
 import { useParams } from "next/navigation"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import { type Paquete, type Proveedor, iniciarCompraCreditos, listarPaquetes, saldoBreve } from "@/lib/creditos/acciones"
 import { CREDITOS_BIENVENIDA, textoCreditos } from "@/lib/hetna/precios-diseno"
@@ -145,6 +145,25 @@ export function MisDisenos({
   useEffect(() => {
     cargar()
   }, [cargar])
+  // Liga de los recordatorios (packages/api/src/lib/disenos-correos.ts): ?abrir=<id> abre
+  // ese diseño en cuanto llega la lista, una sola vez y sólo si es de esta cuenta.
+  const yaAbrio = useRef(false)
+  useEffect(() => {
+    if (yaAbrio.current || !lista?.length) return
+    const url = new URL(window.location.href)
+    const id = url.searchParams.get("abrir")
+    if (!id) return
+    yaAbrio.current = true
+    url.searchParams.delete("abrir")
+    window.history.replaceState(window.history.state, "", url.toString())
+    if (!lista.some((d) => d.id === id)) return setAviso("Ese diseño no está en tu cuenta.")
+    abrirMiDiseno(id).then((r) => {
+      if (!r.ok) return setAviso(r.mensaje)
+      abrir(r.diseno.datos, r.diseno.nombre)
+      setIdActual(id)
+      setAviso(`Abrimos «${r.diseno.nombre}».`)
+    })
+  }, [lista]) // eslint-disable-line react-hooks/exhaustive-deps
   const guardar = async (comoNuevo: boolean) => {
     setTrabajando(true)
     setAviso("")
@@ -156,15 +175,18 @@ export function MisDisenos({
     setAviso("Guardado en tu cuenta.")
     cargar()
   }
-  if (!sesion)
+  if (!sesion) {
+    // al entrar regresa aquí (con ?abrir=, el diseño se abre solo)
+    const volver = typeof window !== "undefined" ? encodeURIComponent(window.location.pathname + window.location.search) : ""
     return (
       <span className="text-[12px] text-[#8A97AB]">
-        <Link href={`/${locale}/login`} className="font-semibold text-[#FFB27A] underline">
+        <Link href={`/${locale}/login${volver ? `?volver=${volver}` : ""}`} className="font-semibold text-[#FFB27A] underline">
           <T>Entra a tu cuenta</T>
         </Link><T>{" "}</T>
-        <T>para guardar tus diseños y volver a abrirlos después (es gratis).</T>
+        <T>{typeof window !== "undefined" && new URLSearchParams(window.location.search).has("abrir") ? "para abrir tu diseño guardado." : "para guardar tus diseños y volver a abrirlos después (es gratis)."}</T>
       </span>
     )
+  }
   return (
     <div className="flex flex-col gap-1.5 text-[12.5px] text-[#C9D2E0]">
       <div className="flex gap-1.5">
@@ -177,7 +199,7 @@ export function MisDisenos({
           </button>
         )}
       </div>
-      {aviso && <span className={/Guardado/.test(aviso) ? "text-[#9FE0B5]" : "text-[#F6B8AE]"}>{aviso}</span>}
+      {aviso && <span className={/Guardado|Abrimos/.test(aviso) ? "text-[#9FE0B5]" : "text-[#F6B8AE]"}>{aviso}</span>}
       {lista === null ? (
         <span className="text-[#8A97AB]"><T>Cargando…</T></span>
       ) : lista.length === 0 ? (

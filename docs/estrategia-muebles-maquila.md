@@ -57,7 +57,7 @@ publicidad de proveedores.
 - Cada diseño mandado → correo y WhatsApp automáticos: "tu cocina ya está con 3 talleres de tu ciudad".
 - Video corto automático del 3D girando, para redes del cliente y de HETNA.
 - Campaña local por ciudad, donde haya talleres afiliados: "Diseña tu cocina gratis, te la cortan en <ciudad>".
-- Reactivar diseños guardados sin mandar (a los 3 y 10 días).
+- Reactivar diseños guardados sin mandar (a los 3 y 10 días). Hecho: el correo y el WhatsApp abren el diseño exacto (`?abrir=`), invitan a maquilarlo y a comprar herrajes, y no se mandan si el cliente ya descargó, sacó presupuesto o pidió cotización. Límite: las descargas incluidas en un plan no dejan rastro y no se detectan.
 
 ## Cómo medimos
 - Diseños empezados → mandados a maquilar (%).
