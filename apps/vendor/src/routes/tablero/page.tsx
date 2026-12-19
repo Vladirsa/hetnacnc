@@ -1313,23 +1313,55 @@ function PrimerProducto() {
 // de los Términos para vendedores). Plegada para no estorbar el tablero.
 type GrupoTarifas = { id: string; titulo: string; texto?: string; filas: { concepto: string; precio: string; nota?: string }[] }
 
+let _tarifasPeticion: Promise<{ grupos?: GrupoTarifas[]; mi_comision?: MiComision | null } | null> | null = null
+const pedirTarifas = () =>
+  (_tarifasPeticion ??= fetch("/vendor/hetna-tarifas", { credentials: "include" })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null))
+
 type MiComision = { pct: number; promo: boolean; hasta: string | null; despues: number; fundador: boolean }
+
+/** Arriba del tablero: lo que HETNA le cobra HOY a este taller (el dato real, no una estimación). */
+function TuComision() {
+  const [mia, setMia] = useState<MiComision | null>(null)
+  useEffect(() => {
+    pedirTarifas().then((d) => setMia(d?.mi_comision || null))
+  }, [])
+  if (!mia) return null
+  return (
+    <div style={{ ...S.card, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, background: mia.promo ? "#FDEEE1" : "#F3F1EA" }}>
+      <div style={{ fontSize: 28, fontWeight: 700, color: "#B34D07", lineHeight: 1 }}>{mia.pct}%</div>
+      <div style={{ flex: 1, minWidth: 220, fontSize: 14 }}>
+        <b><T>Tu comisión por venta en la tienda</T></b>
+        <div>
+          {mia.promo ? (
+            <>
+              <T>De bienvenida hasta el</T>{" "}
+              {new Date(mia.hasta as string).toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" })}
+              {mia.fundador ? <> (<T>taller fundador</T>)</> : null}. <T>Después,</T> {mia.despues}%.
+            </>
+          ) : (
+            <T>Se descuenta de cada venta en la tienda.</T>
+          )}
+        </div>
+      </div>
+      <a href="#precios-hetna" style={{ color: "#B34D07", fontSize: 14 }}><T>Ver todos los precios</T></a>
+    </div>
+  )
+}
 
 function Tarifas() {
   const [grupos, setGrupos] = useState<GrupoTarifas[] | null>(null)
   const [mia, setMia] = useState<MiComision | null>(null)
   useEffect(() => {
-    fetch("/vendor/hetna-tarifas", { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
+    pedirTarifas().then((d) => {
         setGrupos(d?.grupos || [])
         setMia(d?.mi_comision || null)
       })
-      .catch(() => setGrupos([]))
   }, [])
   if (!grupos?.length) return null
   return (
-    <div style={S.card}>
+    <div style={S.card} id="precios-hetna">
       <h2 style={S.h2}><T>Precios y comisiones de HETNA</T></h2>
       {/* Comisión de bienvenida (lib/comision-promo.ts): lo que paga HOY este taller */}
       {mia && (
@@ -1447,6 +1479,8 @@ export default function TableroPage() {
   return (
     <div style={S.page}>
       <ResumenInicio datos={datos} />
+
+      <TuComision />
 
       <AvisoAlta onEstado={(a) => setPuedePublicar(!!a?.puede_publicar)} />
       <AvisoRequisitos />
