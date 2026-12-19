@@ -8,7 +8,7 @@ import { getOfferAmount, getOfferStock, rankOffers, type StoreOffer } from "@/li
 import { leerAccesorioProveedor, type AccesorioProveedor } from "@/lib/generador/accesorios"
 
 const MEDUSA_BACKEND_URL = process.env.MEDUSA_BACKEND_URL || "http://localhost:9000"
-const MAX_PRODUCTOS = 30
+const MAX_PRODUCTOS = 40
 
 /** Una oferta se muestra si tiene precio y existencia (o se vende sobre pedido). */
 const sePuedeComprar = (o: StoreOffer) => {

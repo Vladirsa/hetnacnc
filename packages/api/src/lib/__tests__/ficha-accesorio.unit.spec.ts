@@ -16,8 +16,11 @@ describe("ficha de accesorio", () => {
   it("rechaza forma desconocida o medidas fuera de rango", () => {
     expect(leerFichaAccesorio(null)).toBeNull()
     expect(leerFichaAccesorio({ ...ok, dibujo: "cohete" })).toBeNull()
-    expect(leerFichaAccesorio({ ...ok, ancho: 99 })).toBeNull()
-    expect(leerFichaAccesorio({ ...ok, alto: 3001 })).toBeNull()
+    expect(leerFichaAccesorio({ ...ok, ancho: 149 })).toBeNull()
+    expect(leerFichaAccesorio({ ...ok, alto: 2601 })).toBeNull()
+    expect(leerFichaAccesorio({ ...ok, fondo: 901 })).toBeNull()
+    expect(leerFichaAccesorio({ ...ok, fondo: [700] })).toBeNull()
+    expect(leerFichaAccesorio({ ...ok, ancho: 3000, alto: 200, fondo: 900 })).toMatchObject({ ancho: 3000, alto: 200, fondo: 900 })
     expect(leerFichaAccesorio({ ...ok, fondo: "" })).toBeNull()
     expect(leerFichaAccesorio({ ...ok, fondo: "abc" })).toBeNull()
   })

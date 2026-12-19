@@ -18,13 +18,15 @@ export const DIBUJOS_ACCESORIO = [
 
 export type FichaAccesorio = { dibujo: string; ancho: number; alto: number; fondo: number; color?: string; marca?: string }
 
-/** Medidas en mm que acepta la ficha (el diseñador las usa tal cual). */
-export const LIMITES_ACCESORIO = { min: 100, max: 3000 }
+/** Medidas en mm que acepta la ficha por eje: son las mismas del editor del diseñador, que las usa tal cual. */
+export const LIMITES_ACCESORIO = { ancho: [150, 3000], alto: [200, 2600], fondo: [150, 900] } as const
 
-const medida = (v: unknown) => {
-  if (v === undefined || v === null || v === "") return null
+const medida = (v: unknown, eje: keyof typeof LIMITES_ACCESORIO) => {
+  if (typeof v !== "number" && typeof v !== "string") return null
+  if (v === "") return null
   const n = Math.round(Number(v))
-  return Number.isFinite(n) && n >= LIMITES_ACCESORIO.min && n <= LIMITES_ACCESORIO.max ? n : null
+  const [min, max] = LIMITES_ACCESORIO[eje]
+  return Number.isFinite(n) && n >= min && n <= max ? n : null
 }
 
 /** Limpia la ficha que manda el proveedor; null si no es válida. */
@@ -32,7 +34,7 @@ export function leerFichaAccesorio(crudo: unknown): FichaAccesorio | null {
   if (!crudo || typeof crudo !== "object") return null
   const c = crudo as Record<string, unknown>
   const dibujo = DIBUJOS_ACCESORIO.find((d) => d.id === c.dibujo)
-  const ancho = medida(c.ancho), alto = medida(c.alto), fondo = medida(c.fondo)
+  const ancho = medida(c.ancho, "ancho"), alto = medida(c.alto, "alto"), fondo = medida(c.fondo, "fondo")
   if (!dibujo || ancho === null || alto === null || fondo === null) return null
   const ficha: FichaAccesorio = { dibujo: dibujo.id, ancho, alto, fondo }
   if (typeof c.color === "string" && /^#[0-9a-fA-F]{6}$/.test(c.color)) ficha.color = c.color.toUpperCase()

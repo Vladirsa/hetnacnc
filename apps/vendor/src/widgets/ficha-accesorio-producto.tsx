@@ -26,7 +26,7 @@ const campo = { border: "1px solid #D9D6CE", borderRadius: 8, padding: "8px 10px
 function FichaAccesorioProducto({ data }) {
   const productId = data?.id || (window.location.pathname.match(/\/products\/(prod_[A-Za-z0-9]+)/) || [])[1] || ""
   const [dibujos, setDibujos] = useState([])
-  const [limites, setLimites] = useState({ min: 100, max: 3000 })
+  const [limites, setLimites] = useState({ ancho: [150, 3000], alto: [200, 2600], fondo: [150, 900] })
   const [filas, setFilas] = useState(null)
   const [dibujo, setDibujo] = useState("")
   const [marca, setMarca] = useState("")
@@ -51,7 +51,7 @@ function FichaAccesorioProducto({ data }) {
         setDibujo(f0?.dibujo || "")
         setMarca(f0?.marca || "")
         setColor(f0?.color || "")
-        setFilas(os.map((o) => ({ id: o.id, ancho: o.ficha?.ancho ?? f0?.ancho ?? "", alto: o.ficha?.alto ?? f0?.alto ?? "", fondo: o.ficha?.fondo ?? f0?.fondo ?? "" })))
+        setFilas(os.map((o) => ({ id: o.id, variante: o.variante, ancho: o.ficha?.ancho ?? f0?.ancho ?? "", alto: o.ficha?.alto ?? f0?.alto ?? "", fondo: o.ficha?.fondo ?? f0?.fondo ?? "" })))
       })
       .catch(() => vivo && setFallo(true))
     return () => {
@@ -69,14 +69,16 @@ function FichaAccesorioProducto({ data }) {
   if (!filas?.length) return null
 
   const cambiar = (id, k, v) => setFilas((fs) => fs.map((f) => (f.id === id ? { ...f, [k]: v } : f)))
-  const enRango = (v) => Number(v) >= limites.min && Number(v) <= limites.max
+  const enRango = (v, eje) => v !== "" && Number(v) >= limites[eje][0] && Number(v) <= limites[eje][1]
 
   const guardar = async () => {
-    if (dibujo && filas.some((f) => !enRango(f.ancho) || !enRango(f.alto) || !enRango(f.fondo)))
-      return setEstado({ guardando: false, error: `Pon ancho, alto y fondo de cada presentación en milímetros (de ${limites.min} a ${limites.max}).`, ok: "" })
+    if (dibujo && filas.some((f) => !enRango(f.ancho, "ancho") || !enRango(f.alto, "alto") || !enRango(f.fondo, "fondo")))
+      return setEstado({ guardando: false, error: `Pon las medidas de cada presentación en milímetros: ancho de ${limites.ancho[0]} a ${limites.ancho[1]}, alto de ${limites.alto[0]} a ${limites.alto[1]} y fondo de ${limites.fondo[0]} a ${limites.fondo[1]}.`, ok: "" })
     setEstado({ guardando: true, error: "", ok: "" })
+    let actual = null
     try {
       for (const f of filas) {
+        actual = f
         const ficha = dibujo ? { dibujo, ancho: Number(f.ancho), alto: Number(f.alto), fondo: Number(f.fondo), ...(color ? { color } : {}), ...(marca.trim() ? { marca: marca.trim() } : {}) } : null
         const r = await fetch("/vendor/hetna-ficha-accesorio", {
           method: "POST",
@@ -89,7 +91,8 @@ function FichaAccesorioProducto({ data }) {
       }
       setEstado({ guardando: false, error: "", ok: dibujo ? "Listo: en unos minutos tu producto sale en la biblioteca de accesorios del diseñador." : "Listo: el producto ya no tiene ficha de accesorio." })
     } catch (e) {
-      setEstado({ guardando: false, error: e.message, ok: "" })
+      const cual = actual && filas.length > 1 ? ` (${actual.variante || "presentación"}; las anteriores sí se guardaron)` : ""
+      setEstado({ guardando: false, error: `${e.message}${cual}`, ok: "" })
     }
   }
 
@@ -125,13 +128,16 @@ function FichaAccesorioProducto({ data }) {
             </div>
           </div>
           {filas.map((f) => (
-            <div key={f.id} style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
+            <div key={f.id} style={{ display: "grid", gap: 4 }}>
+              {filas.length > 1 && <span style={{ fontSize: 13, fontWeight: 600, color: "#40403A" }}>{f.variante && f.variante !== "Default variant" ? f.variante : <T>Presentación única</T>}</span>}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
               {[["ancho", "Ancho"], ["alto", "Alto"], ["fondo", "Fondo"]].map(([k, t]) => (
                 <label key={k} style={{ fontSize: 12, fontWeight: 600 }}>
                   <T>{t}</T> (mm)
-                  <input type="number" min={limites.min} max={limites.max} value={f[k]} onChange={(e) => cambiar(f.id, k, e.target.value)} style={{ ...campo, marginTop: 4 }} />
+                  <input type="number" min={limites[k][0]} max={limites[k][1]} value={f[k]} onChange={(e) => cambiar(f.id, k, e.target.value)} style={{ ...campo, marginTop: 4 }} />
                 </label>
               ))}
+              </div>
             </div>
           ))}
           <span style={{ fontSize: 12, color: "#6B6A63" }}>

@@ -61,6 +61,7 @@ describe("accesorios", () => {
     expect(leerAccesorioProveedor(cruda)).toMatchObject({ ofertaId: "offer_01ABC", dibujo: "refri", ancho: 700, marca: "Mabe", color: "#C9CED4" })
     expect(leerAccesorioProveedor({ ...cruda, dibujo: "cohete" })).toBeNull()
     expect(leerAccesorioProveedor({ ...cruda, ancho: 50 })).toBeNull()
+    expect(leerAccesorioProveedor({ ...cruda, fondo: 1000 })).toBeNull()
     expect(leerAccesorioProveedor({ ...cruda, handle: "../x" })).toBeNull()
     expect(leerAccesorioProveedor({ ...cruda, foto: "javascript:alert(1)" })!.foto).toBeNull()
     expect(leerAccesorioProveedor({ ...cruda, color: "red" })!.color).toBeUndefined()
@@ -71,6 +72,9 @@ describe("accesorios", () => {
     expect(it).toMatchObject({ modelo: "acc-refri", ancho: 700, alto: 1700, fondo: 690, color: "#C9CED4" })
     expect(it.oferta).toEqual({ id: "offer_01ABC", titulo: "Refri Mabe 14 pies", handle: "refri-mabe", marca: "Mabe" })
     expect(leerDoc({ items: [it] })!.items[0].oferta).toEqual(it.oferta)
+    // en los límites de la ficha, el diseño guardado conserva las medidas
+    const lim = itemDeProveedor({ ...a, ancho: 3000, alto: 200, fondo: 900 })!
+    expect(leerDoc({ items: [lim] })!.items[0]).toMatchObject({ ancho: 3000, alto: 200, fondo: 900 })
     expect(leerOfertaItem({ id: "x", handle: "a", titulo: "t" })).toBeUndefined()
     // en un mueble que no es accesorio se descarta
     expect(leerDoc({ items: [{ ...itemNuevo("bajo-2p")!, oferta: it.oferta }] })!.items[0].oferta).toBeUndefined()

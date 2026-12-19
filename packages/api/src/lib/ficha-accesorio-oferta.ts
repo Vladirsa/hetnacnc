@@ -1,15 +1,23 @@
 // Leer y guardar la ficha de accesorio de las ofertas (lib/ficha-accesorio.ts).
 // La usan GET/POST /vendor/hetna-ficha-accesorio y GET /store/accesorios-diseno.
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { updateOffersWorkflow } from "@mercurjs/core/workflows"
 
 import { type FichaAccesorio, leerFichaAccesorio } from "./ficha-accesorio"
 
-/** Las ofertas del taller en ese producto con su ficha de accesorio. */
+/** Las ofertas del taller en ese producto, con el nombre de su presentación y su ficha de accesorio. */
 export async function fichasDelProveedor(scope: any, sellerId: string, productId: string) {
   const query = scope.resolve(ContainerRegistrationKeys.QUERY)
-  const { data } = await query.graph({ entity: "offer", fields: ["id", "metadata"], filters: { seller_id: sellerId, product_id: productId } as any })
-  return (data as any[]).map((o) => ({ id: o.id as string, ficha: leerFichaAccesorio(o.metadata?.ficha_accesorio) }))
+  const { data } = await query.graph({ entity: "offer", fields: ["id", "variant_id", "metadata"], filters: { seller_id: sellerId, product_id: productId } as any })
+  const ofertas = data as any[]
+  const ids = [...new Set(ofertas.map((o) => o.variant_id).filter(Boolean))]
+  const nombres = new Map<string, string>()
+  if (ids.length) {
+    const productos = scope.resolve(Modules.PRODUCT)
+    const variantes = await productos.listProductVariants({ id: ids }, { select: ["id", "title"] }).catch(() => [])
+    for (const v of variantes as any[]) nombres.set(v.id, v.title || "")
+  }
+  return ofertas.map((o) => ({ id: o.id as string, variante: nombres.get(o.variant_id) || "", ficha: leerFichaAccesorio(o.metadata?.ficha_accesorio) }))
 }
 
 /** Guarda (o quita, con null) la ficha de una oferta del proveedor. */
@@ -19,7 +27,7 @@ export async function guardarFichaAccesorio(scope: any, sellerId: string, offerI
   const oferta = (data as any[])[0]
   if (!oferta || oferta.seller_id !== sellerId) return { error: "No encontramos esa oferta en tu taller." }
   const ficha = crudo === null ? null : leerFichaAccesorio(crudo)
-  if (crudo !== null && !ficha) return { error: "Escoge la forma y pon ancho, alto y fondo en milímetros (de 100 a 3,000)." }
+  if (crudo !== null && !ficha) return { error: "Escoge la forma y pon ancho (150 a 3,000), alto (200 a 2,600) y fondo (150 a 900) en milímetros." }
   const metadata = { ...(oferta.metadata || {}) }
   if (ficha) metadata.ficha_accesorio = ficha
   else delete metadata.ficha_accesorio
@@ -40,7 +48,7 @@ export async function fichasAccesorioPublicas(scope: any): Promise<FichaAccesori
      join product_variant v on v.id = o.variant_id and v.deleted_at is null
      join product p on p.id = v.product_id and p.deleted_at is null and p.status = 'published'
      where o.deleted_at is null and (o.metadata::jsonb -> 'ficha_accesorio') is not null
-     order by o.id
+     order by o.created_at desc
      limit ${MAX_FICHAS}`
   )
   const fichas: FichaAccesorioPublica[] = []

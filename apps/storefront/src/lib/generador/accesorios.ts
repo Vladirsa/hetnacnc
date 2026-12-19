@@ -116,14 +116,16 @@ export type AccesorioProveedor = {
 export type OfertaItem = { id: string; titulo: string; handle: string; marca?: string }
 
 const texto = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, max) : "")
-const medidaOk = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 100 && v <= 3000 ? Math.round(v) : null)
+/** Los mismos rangos que el editor del diseñador y que la ficha del proveedor. */
+export const LIMITES_MEDIDA = { ancho: [150, 3000], alto: [200, 2600], fondo: [150, 900] } as const
+const medidaOk = (v: unknown, eje: keyof typeof LIMITES_MEDIDA) => (typeof v === "number" && Number.isFinite(v) && v >= LIMITES_MEDIDA[eje][0] && v <= LIMITES_MEDIDA[eje][1] ? Math.round(v) : null)
 
 /** Lee una ficha pública del servidor (sin precio: lo pone la oferta); null si no sirve. */
 export function leerAccesorioProveedor(c: unknown): Omit<AccesorioProveedor, "precio"> | null {
   if (!c || typeof c !== "object") return null
   const x = c as Record<string, unknown>
   const dibujo = ACCESORIOS.find((a) => a.dibujo === x.dibujo)?.dibujo
-  const ancho = medidaOk(x.ancho), alto = medidaOk(x.alto), fondo = medidaOk(x.fondo)
+  const ancho = medidaOk(x.ancho, "ancho"), alto = medidaOk(x.alto, "alto"), fondo = medidaOk(x.fondo, "fondo")
   const ofertaId = texto(x.offer_id, 60), productoId = texto(x.product_id, 60), handle = texto(x.handle, 200), titulo = texto(x.titulo, 120)
   if (!dibujo || ancho === null || alto === null || fondo === null || !/^offer_\w+$/.test(ofertaId) || !/^[\w-]+$/.test(handle) || !productoId || !titulo) return null
   const marca = texto(x.marca, 40)
