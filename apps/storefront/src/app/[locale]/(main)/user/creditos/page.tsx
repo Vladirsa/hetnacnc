@@ -51,7 +51,7 @@ export default async function CreditosPage({
           )}
           <h2 className="mt-6 text-[16px] font-bold text-[#1B1B18]"><TS>¿En qué se gastan?</TS></h2>
           <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5 text-[14px] leading-relaxed text-[#4A4943]">
-            <li><TS>Muebles y cocina integral: diseñar, editar, cotizar y mandar a maquilar es gratis. Bajar archivos, planos y etiquetas: un mueble suelto, 4 créditos ($20 MXN); un proyecto o cocina, 10 créditos ($50 MXN); con plan Taller, Pro o Industrial va incluido.</TS></li>
+            <li><TS>Muebles y cocina integral: diseñar, editar, cotizar y mandar a maquilar es gratis. Bajar archivos, planos y etiquetas: cada diseño (mueble suelto, proyecto o cocina), 10 créditos ($50 MXN); con plan Taller, Pro o Industrial va incluido.</TS></li>
             <li><TS>Molduras: 1 crédito; panel tallado: 2. El mismo diseño nunca se cobra dos veces.</TS></li>
             <li><TS>Escaneo 3D: se cobra en créditos por pieza. La vista previa es gratis.</TS></li>
             <li><TS>El Laboratorio CAM es gratis y sin cuenta.</TS></li>
@@ -153,7 +153,7 @@ export default async function CreditosPage({
                   <LocalizedClientLink href="/cam/muebles?modo=avanzado" className="font-semibold text-[#B34D07] underline">
                     <TS>cocina integral</TS>
                   </LocalizedClientLink>
-                  <TS>: diseñar, editar, cotizar y guardar es gratis. Bajar archivos, planos y etiquetas: un mueble suelto, 4 créditos ($20 MXN); un proyecto o cocina, 10 créditos ($50 MXN); con plan Taller, Pro o Industrial va incluido. Leer una imagen con IA: 2 (se regresan si no sirve).</TS>
+                  <TS>: diseñar, editar, cotizar y guardar es gratis. Bajar archivos, planos y etiquetas: cada diseño (mueble suelto, proyecto o cocina), 10 créditos ($50 MXN); con plan Taller, Pro o Industrial va incluido. Leer una imagen con IA: 2 (se regresan si no sirve).</TS>
                 </span>
               </li>
               <li className="flex gap-2">

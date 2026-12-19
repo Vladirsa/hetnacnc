@@ -4,7 +4,7 @@
 // (DXF, planos, lista de corte y etiquetas).
 //
 // Precio (decisión del dueño, dic 2026; el crédito vale $5 MXN):
-//   mueble suelto              4 créditos = $20 MXN
+//   mueble suelto              10 créditos = $50 MXN
 //   proyecto (cocina, cuarto)  10 créditos = $50 MXN
 // Los talleres con plan Taller, Pro o Industrial bajan sin pagar (ver
 // planIncluyeDescargas). Un diseño de cocina con planos se cobra en México
@@ -13,11 +13,11 @@
 export type HerramientaDiseno = "mueble" | "cocina" | "moldura" | "tallado"
 
 // Fijos (la tienda los repite en sus textos: apps/storefront/src/lib/hetna/precios-diseno.ts)
-export const CREDITOS_MUEBLE = 4
+export const CREDITOS_MUEBLE = 10
 export const CREDITOS_PROYECTO = 10
 export const CREDITOS_MOLDURA = 1
 export const CREDITOS_TALLADO = 2
-// créditos de regalo al abrir la cuenta ($25): alcanzan para bajar un mueble suelto
+// créditos de regalo al abrir la cuenta ($25): ya no alcanzan para bajar un diseño (10); falta que el dueño decida si los sube
 export const CREDITOS_BIENVENIDA = Number(process.env.CREDITOS_BIENVENIDA ?? 5)
 // diseños que cada cliente puede guardar en su cuenta (gratis)
 export const MAX_DISENOS_GUARDADOS = Number(process.env.DISENO_MAX_GUARDADOS) || 50

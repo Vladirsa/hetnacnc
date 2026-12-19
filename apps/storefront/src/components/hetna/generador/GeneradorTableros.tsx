@@ -5,7 +5,7 @@
 // escala y el motor (lib/generador/tableros.ts) calcula espigas, mortajas y
 // alivios. La vista principal es el mueble armado en 3D, hecho con las mismas
 // piezas que se cortan. Leer la imagen cuesta 2 créditos (se regresan si no
-// sirve); ver, ajustar y medir es gratis; descargar los archivos, $20 un mueble suelto o $50 un proyecto.
+// sirve); ver, ajustar y medir es gratis; descargar los archivos, $50 cada diseño.
 import { SugerenciaHolgura } from "@/components/hetna/estudio/SugerenciaHolgura"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic"
@@ -733,7 +733,7 @@ export function GeneradorTableros({ cabecera, enfoque = "imagen", inicial, vista
   const avisos = [...m.errores, ...m.avisos]
 
   // ---- créditos: cuánto cuesta bajar este diseño (según sus piezas) ----
-  // proyecto ($50) = varios muebles (Cuarto completo, cocinas del catálogo); un solo mueble, $20
+  // proyecto ($50) = varios muebles (Cuarto completo, cocinas del catálogo); un solo mueble, $50 también
   const herramientaCobro = varios ? "cocina" : "mueble"
   const costoCreditos = creditosDescarga(herramientaCobro, m.piezas.length)
   const pagadoEste = !!pagados[claveDiseno(clave)]

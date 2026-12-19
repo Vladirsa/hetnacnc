@@ -1,6 +1,6 @@
 // POST /store/muebles/descarga — cobra los créditos de descargar los archivos
-// de un diseño (mueble, cocina, moldura o tallado). Mueble suelto $20, proyecto
-// $50 (lib/precios-diseno.ts). El mismo diseño (misma clave) no se vuelve a
+// de un diseño (mueble, cocina, moldura o tallado). Cada diseño $50
+// (mueble suelto, proyecto o cocina; lib/precios-diseno.ts). El mismo diseño (misma clave) no se vuelve a
 // cobrar nunca: el cliente puede bajar DXF, planos, etiquetas o mandarlo al
 // CAM cuantas veces quiera. Con plan de pago Taller, Pro o Industrial no se cobra
 // el mueble ni la cocina (molduras y tallados sí).

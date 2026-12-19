@@ -16,7 +16,7 @@ Nadie ha cortado, armado ni instalado físicamente las piezas que genera el dise
 | 6 | Marcar dónde van las bisagras (18 dic) | Hecho en el Frente del Cuarto completo (círculos de cazoleta Ø35 con leyenda). Falta verlas en el 3D |
 | 7 | Agregar entrepaños donde se toque (18 dic) | Hecho. Repisas a la altura que se quiera (panel + Frente) y divisiones verticales con repisas por hueco. Falta tocar directo en el dibujo (hoy se hace desde el panel) |
 | 8 | Paredes chuecas e inclinadas (18 dic) | Parcial. Medidas reales, zoclo y desplome con cifras por fila (cuánto se separa cada fila del muro y cuánto pierde el pasillo a la isla). Falta dibujar la inclinación en el 3D |
-| 9 | Cobrar $50 por diseño (18 dic) | El dueño preguntaba qué opinábamos. Hoy cobra $20 un mueble suelto y $50 un proyecto al exportar (B4). Falta que el dueño confirme |
+| 9 | Cobrar $50 por diseño (18 dic) | Hecho: el dueño decidió $50 (10 créditos) por cada diseño, también el mueble suelto. Falta decidir el regalo de bienvenida (5 créditos ya no alcanzan para un diseño) y el paquete «Prueba» de 5 créditos |
 | 10 | Que el visor 3D de todos los diseños se vea como fast3d.fr (7 dic) | Sin verificar |
 | 11 | Programa de pantalla completa, "como un programa" y no como página (16 y 17 dic) | Hecho en Cuarto completo. Falta revisar con el dueño si ya le gusta |
 

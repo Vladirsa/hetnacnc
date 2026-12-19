@@ -52,9 +52,9 @@ export function textoCostoDescargaDesde(): string {
 // CREDITOS_IMAGEN_MUEBLE = 2; bajar los archivos: lib/hetna/precios-diseno.ts).
 export const CREDITOS_IMAGEN_MUEBLE = 2
 
-/** "Leer la imagen con IA: 2 créditos ($10 MXN)…; bajar archivos: $20 un mueble suelto" */
+/** "Leer la imagen con IA: 2 créditos ($10 MXN)…; bajar archivos: $50 cada diseño" */
 export function textoCostoMuebleImagen(): string {
-  return `Leer la imagen con IA: ${CREDITOS_IMAGEN_MUEBLE} créditos (${precioCreditosTexto(CREDITOS_IMAGEN_MUEBLE)}), se regresan si no sirve. Ver y editar en 3D es gratis con tu cuenta; bajar los archivos: un mueble suelto, 4 créditos ($20 MXN); con plan Taller, Pro o Industrial va incluido`
+  return `Leer la imagen con IA: ${CREDITOS_IMAGEN_MUEBLE} créditos (${precioCreditosTexto(CREDITOS_IMAGEN_MUEBLE)}), se regresan si no sirve. Ver y editar en 3D es gratis con tu cuenta; bajar los archivos: cada diseño, 10 créditos ($50 MXN); con plan Taller, Pro o Industrial va incluido`
 }
 
 /** Texto del precio por crédito de un paquete. Si el paquete regala

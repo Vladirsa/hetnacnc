@@ -86,7 +86,7 @@ export default async function PaginaPrograma({ params }: Props) {
           <span className="text-[14px] text-[#6B6A63]"><TS>{p.herramienta.nombre === "Mueble desde imagen"
             ? `Sin instalar nada. ${textoCostoMuebleImagen()}.`
             : /muebles|cocina/i.test(p.herramienta.href)
-              ? "Diseñar es gratis en el navegador, sin instalar nada. Bajar los archivos: un mueble suelto, 4 créditos ($20 MXN); un proyecto o cocina, 10 créditos ($50 MXN); con plan Taller, Pro o Industrial va incluido."
+              ? "Diseñar es gratis en el navegador, sin instalar nada. Bajar los archivos: cada diseño (mueble suelto, proyecto o cocina), 10 créditos ($50 MXN); con plan Taller, Pro o Industrial va incluido."
               : "Gratis en el navegador, sin instalar nada."}</TS></span>
         </div>
       </section>

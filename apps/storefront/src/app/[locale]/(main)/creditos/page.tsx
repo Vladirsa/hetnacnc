@@ -25,7 +25,7 @@ const PAQUETES = [
 
 const USOS = [
   ["Imagen a 3D con IA", `1 modelo gratis al mes; después ${CREDITOS_MODELO_IA} créditos por modelo`],
-  ["Diseñador de muebles", "Ver, editar en 3D y mandar a maquilar es gratis; bajar los archivos: un mueble suelto, 4 créditos ($20 MXN); un proyecto o cocina, 10 créditos ($50 MXN); con plan Taller, Pro o Industrial va incluido"],
+  ["Diseñador de muebles", "Ver, editar en 3D y mandar a maquilar es gratis; bajar los archivos: cada diseño (mueble suelto, proyecto o cocina), 10 créditos ($50 MXN); con plan Taller, Pro o Industrial va incluido"],
   ["Mueble desde una imagen", `Leer la imagen con IA: ${CREDITOS_IMAGEN_MUEBLE} créditos (se regresan si no sirve); bajar los archivos, igual que el diseñador de muebles`],
   ["Molduras", "1 crédito por descarga"],
   ["Generadores 2D (letreros, cajas, adornos)", "Gratis, sin cuenta; no gastan créditos"],

@@ -2,9 +2,9 @@ import { creditosDescarga, herramientaConPlan, planIncluyeDescargas } from "../p
 import { PRECIO_CREDITO_MXN } from "../creditos-compra"
 
 describe("precio de bajar un diseño (B4)", () => {
-  it("mueble suelto $20 y proyecto o cocina $50, sin importar las piezas", () => {
-    expect(creditosDescarga("mueble", 12) * PRECIO_CREDITO_MXN).toBe(20)
-    expect(creditosDescarga("mueble", 400) * PRECIO_CREDITO_MXN).toBe(20)
+  it("cada diseño (mueble suelto, proyecto o cocina) $50, sin importar las piezas", () => {
+    expect(creditosDescarga("mueble", 12) * PRECIO_CREDITO_MXN).toBe(50)
+    expect(creditosDescarga("mueble", 400) * PRECIO_CREDITO_MXN).toBe(50)
     expect(creditosDescarga("cocina", 30) * PRECIO_CREDITO_MXN).toBe(50)
     expect(creditosDescarga("cocina", 900) * PRECIO_CREDITO_MXN).toBe(50)
   })
