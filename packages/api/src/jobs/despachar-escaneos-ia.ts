@@ -10,7 +10,7 @@ import { ESCANEO_MODULE } from "../modules/escaneo"
 import EscaneoModuleService from "../modules/escaneo/service"
 import { getSignedDownloadUrl, uploadFile } from "../lib/backblaze"
 import { glbAStl } from "../lib/glb-a-stl"
-import { consultarModelo, enviarModelo, ErrorTencent, tencentListo, type Vista } from "../lib/tencent3d"
+import { carasParaTencent, consultarModelo, enviarModelo, ErrorTencent, tencentListo, type Vista } from "../lib/tencent3d"
 import { cerrarComoFallido } from "./despachar-escaneos"
 
 // Tencent acepta 3 trabajos al mismo tiempo por cuenta.
@@ -92,7 +92,7 @@ export default async function despacharEscaneosIa(container: MedusaContainer) {
         vistas,
         modelo: "3.1",
         tipo: op.tipo === "Geometry" ? "Geometry" : "Normal",
-        caras: Number(op.caras) || Number(process.env.ESCANEO_IA_CARAS) || 400000,
+        caras: carasParaTencent(op.caras, process.env.ESCANEO_IA_CARAS),
       })
       await servicio.updateEscaneo3ds({
         id: escaneo.id,
