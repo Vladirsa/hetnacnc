@@ -61,6 +61,9 @@ export default function SaldoPage() {
         solos</T> <T>{datos.dias_liberacion}</T> <T>días después de entregados. Si el cliente reporta un problema, el pago se congela
         (ve Reclamos). HETNA te transfiere lo disponible a la cuenta que guardaste en tu perfil.</T>
       </p>
+      <p style={S.meta}>
+        <T>Cuándo recibe HETNA el dinero: los pagos con tarjeta (Stripe) tardan de 3 a 4 días en llegar a HETNA; los de Mercado Pago llegan al instante. Tu saldo aparece como disponible en cuanto se libera, pero HETNA te transfiere cuando el dinero ya está en su cuenta.</T>
+      </p>
 
       {monedas.length === 0 ? (
         <div style={{ ...S.card, marginTop: 16 }}>
@@ -117,6 +120,12 @@ export default function SaldoPage() {
                         <T>{f.estado_nombre}</T>
                       </span>
                       {f.aceptado_en && <span style={{ display: "block", ...S.meta }}><T>El cliente liberó el pago</T></span>}
+                      {!f.ajuste && f.estado !== "pagado" && f.procesador === "stripe" && (
+                        <span style={{ display: "block", ...S.meta }}><T>Pago con tarjeta (Stripe): HETNA lo recibe en 3 a 4 días</T></span>
+                      )}
+                      {!f.ajuste && f.estado !== "pagado" && f.procesador === "mercadopago" && (
+                        <span style={{ display: "block", ...S.meta }}><T>Pago con Mercado Pago: HETNA lo recibe al instante</T></span>
+                      )}
                       {f.estado === "pendiente" && f.disponible_en && (
                         <span style={{ display: "block", ...S.meta }}><T>Se libera el</T> {fecha(f.disponible_en)}</span>
                       )}
