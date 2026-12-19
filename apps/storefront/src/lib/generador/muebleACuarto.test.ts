@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { PLANTILLAS, estadoDe } from "@/lib/muebles/estudio"
-import { escenaInicio, modeloDe } from "./escenaMuebles"
-import { MODELO_DE_PLANTILLA, esCocinaDeMuestra, itemDesdeMueble, tieneEquivalenteEnCuarto } from "./muebleACuarto"
+import { ESCENA_INICIO, armarEscena, escenaInicio, modeloDe } from "./escenaMuebles"
+import { MODELO_DE_PLANTILLA, NOTA_EQUIVALENCIA, esCocinaDeMuestra, itemDesdeMueble, tieneEquivalenteEnCuarto } from "./muebleACuarto"
 
 describe("Un mueble → Cuarto completo", () => {
   test("cada equivalencia apunta a una plantilla y a un modelo que existen", () => {
@@ -69,5 +69,18 @@ describe("Un mueble → Cuarto completo", () => {
       expect(modeloDe(it.modelo)).toBeTruthy()
     }
     expect(itemDesdeMueble({ ...estadoDe("vitrina"), frente: "puertas" })!.modelo).toBe("librero-puertas")
+  })
+
+  test("cada nota de equivalencia es de una plantilla que sí tiene equivalente", () => {
+    for (const id of Object.keys(NOTA_EQUIVALENCIA)) expect(tieneEquivalenteEnCuarto(id)).toBe(true)
+  })
+  test("los demás frentes de aparador, herramientas y vitrina también se arman", () => {
+    for (const [id, frente] of [["aparador", "puertas"], ["aparador", "cajones"], ["herramientas", "puertas"], ["herramientas", "cajon-puertas"], ["vitrina", "puerta"]] as const) {
+      const it = itemDesdeMueble({ ...estadoDe(id), frente })!
+      expect(it.frente).toBe(frente)
+      expect(armarEscena([it], ESCENA_INICIO).tableros.length).toBeGreaterThan(5)
+      // los cajones sólo viajan si el frente los lleva
+      expect(it.cajones !== undefined).toBe(frente === "cajones" || frente === "cajon-puertas")
+    }
   })
 })
