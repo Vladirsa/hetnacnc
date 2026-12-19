@@ -92,6 +92,7 @@ export async function tarifasHetna(container: MedusaContainer): Promise<{ actual
         // Comisión de bienvenida (lib/comision-promo.ts): tienda y licitaciones
         { concepto: `Tus primeros ${MESES_NORMAL} meses`, precio: `${PROMO_PCT}% por venta`, nota: `Desde tu alta. Talleres fundadores: ${MESES_FUNDADOR} meses` },
         { concepto: "Después", precio: pct(general), nota: "En toda venta: máquinas, fresas, refacciones, materiales, piezas, servicios y archivos" },
+        { concepto: "Cargo del procesador de pago", precio: "Por cuenta del taller", nota: "Desde el 19 de diciembre de 2026 se descuenta de cada venta de la tienda (Stripe o Mercado Pago: un porcentaje más una cuota fija, con IVA). Lo ves en Mi saldo" },
         { concepto: "Licitaciones de fabricación", precio: `${PROMO_PCT}% tus primeros ${MESES_NORMAL} meses (fundadores ${MESES_FUNDADOR}), después ${COMISION_GENERAL_PCT}%`, nota: "Desde el 13 de diciembre de 2026, por usar la plataforma, más la comisión de cobro de Mercado Pago, PayPal o Stripe" },
       ],
     },

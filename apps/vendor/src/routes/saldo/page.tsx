@@ -77,7 +77,7 @@ export default function SaldoPage() {
                 </p>
                 <p style={{ margin: "8px 0 0", fontSize: 26, fontWeight: 800, color: e === "disponible" ? "#fff" : "#142033", letterSpacing: "-0.02em" }}>{dinero(datos.resumen[m][e], m)}</p>
                 <p style={{ margin: "4px 0 0", fontSize: 12, color: e === "disponible" ? "rgba(255,255,255,0.7)" : "#6B675C" }}>
-                  <T>{e === "pendiente" ? `se libera ${datos.dias_liberacion} días después de entregar` : e === "disponible" ? "listo para transferirte" : "ya está en tu cuenta"}</T>
+                  <T>{e === "pendiente" ? `se libera ${datos.dias_liberacion} días después de entregar` : e === "disponible" ? "HETNA lo transfiere cuando el pago llega a su cuenta (3 a 4 días)" : "ya está en tu cuenta"}</T>
                 </p>
               </div>
             ))}
@@ -95,6 +95,7 @@ export default function SaldoPage() {
                   <th style={{ padding: "6px 8px" }}><T>Pedido</T></th>
                   <th style={{ padding: "6px 8px" }}><T>Venta</T></th>
                   <th style={{ padding: "6px 8px" }}><T>Comisión</T></th>
+                  <th style={{ padding: "6px 8px" }}><T>Cargo de pago</T></th>
                   <th style={{ padding: "6px 8px" }}><T>Te toca</T></th>
                   <th style={{ padding: "6px 8px" }}><T>Estado</T></th>
                   <th style={{ padding: "6px 8px" }}><T>Fecha</T></th>
@@ -109,6 +110,7 @@ export default function SaldoPage() {
                     </td>
                     <td style={{ padding: "8px" }}>{dinero(f.productos, f.moneda)}</td>
                     <td style={{ padding: "8px" }}>−{dinero(f.comision, f.moneda)}</td>
+                    <td style={{ padding: "8px" }}>{f.cargo_procesador > 0 ? `−${dinero(f.cargo_procesador, f.moneda)}` : "—"}</td>
                     <td style={{ padding: "8px", fontWeight: 700 }}>{dinero(f.neto, f.moneda)}</td>
                     <td style={{ padding: "8px" }}>
                       <span style={{ background: COLOR[f.estado]?.bg, color: COLOR[f.estado]?.c, borderRadius: 999, padding: "2px 8px", fontWeight: 600 }}>
