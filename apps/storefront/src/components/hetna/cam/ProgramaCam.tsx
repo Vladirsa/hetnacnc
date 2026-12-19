@@ -14,6 +14,8 @@ import { usePathname, useRouter } from "next/navigation"
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 
 import { BarraProyecto } from "./BarraProyecto"
+import { SeccionesCam } from "./SeccionesCam"
+import { SECCIONES_DISENAR_FABRICAR } from "./herramientas-cam"
 import { ActivaCamCtx, type HerramientaCam, herramientaDeRuta } from "./activa-cam"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 
@@ -104,6 +106,8 @@ export function ProgramaCam({ locale, publishableKey, children }: { locale: stri
   return (
     <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {/* Diseñar y el CAM 2D son una sola pantalla con dos secciones */}
+      {(activa === "disenar" || activa === "subir") && <SeccionesCam secciones={SECCIONES_DISENAR_FABRICAR} activa={activa} />}
       {(activa === "disenar" || activa === "relieve" || activa === "subir") && <BarraProyecto />}
       {panel("disenar", <DisenadorVectorial />)}
       {panel("muebles", <EstudioMuebles />)}
