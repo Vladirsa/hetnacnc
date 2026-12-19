@@ -57,3 +57,11 @@ describe("talleres rankeados (B2)", () => {
     expect(desdeHoja(taller("e", { tarifas: { "Corte CNC": { m2: 100, metro: 8, minimo: 0 } } }))).toBeNull()
   })
 })
+
+describe("taller ligero de la ficha (sin ficha técnica)", () => {
+  test("haceMuebles y puntaje no truenan si faltan tecnica o servicios", () => {
+    const t = { id: "1", verificado: false, perfil: { calificacion: 4.5 } } as never
+    expect(haceMuebles(t)).toBe(false)
+    expect(Number.isFinite(puntajeTaller(t))).toBe(true)
+  })
+})

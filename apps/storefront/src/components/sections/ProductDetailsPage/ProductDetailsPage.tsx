@@ -35,6 +35,7 @@ import { campoDeDescripcion, medidasEnTexto, tipoProducto } from "@/lib/hetna/ti
 import { datosImpresion, esImpresionBajoPedido } from "@/lib/data/impresion"
 import { ResumenImpresion, TalleresImpresion } from "@/components/hetna/impresion/TalleresImpresion"
 import { TalleresCerca } from "@/components/hetna/taller/TalleresCerca"
+import { leerFichaTecnica } from "@/lib/hetna/taller-tecnico"
 import { listarTalleres, type Taller } from "@/lib/hetna/talleres"
 import { PROCESOS, procesosDeProducto, tallerHace } from "@/lib/ubicacion/procesos"
 
@@ -55,12 +56,17 @@ const tallerLigero = (t: Taller): Taller => ({
   verificado: t.verificado,
   empresaVerificada: false,
   certificaciones: [],
+  paquetes: [],
   capacidadLibre: null,
   perfil: {
     ciudad: t.perfil.ciudad,
     estado: t.perfil.estado,
     ofrece: t.perfil.ofrece,
     calificacion: t.perfil.calificacion,
+    resenas: t.perfil.resenas,
+    medido: t.perfil.medido,
+    oficios: t.perfil.oficios,
+    tecnica: leerFichaTecnica({ industrias: t.perfil.tecnica?.industrias }),
     entrega: t.perfil.entrega,
     tarifas: {},
     servicios: [],
