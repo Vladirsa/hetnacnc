@@ -10,6 +10,7 @@ import CreditModuleService from "../../../../modules/credit/service"
 import { planDePagoDelCliente } from "../../../../lib/descargas-gratis"
 import { planIncluyeDescargas } from "../../../../lib/precios-diseno"
 import { mesActual } from "../../../../lib/cotizador-plan"
+import { anotarActividad } from "../../../../lib/actividad-diseno"
 import { PRESUPUESTOS_GRATIS_MES, T_PRESUPUESTO_USO, decidirPresupuesto, prepararCupo } from "../../../../lib/presupuesto-cupo"
 
 const CLAVE = z.string().min(8).max(80).regex(/^[a-z0-9-]+$/)
@@ -46,5 +47,6 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
       mensaje: `Tu cuenta gratis incluye ${PRESUPUESTOS_GRATIS_MES} presupuesto al mes y ya lo usaste. Baja los archivos de este diseño ($20 un mueble suelto, $50 un proyecto) y su presupuesto queda libre, o con plan Taller, Pro o Industrial es sin límite.`,
     })
   }
+  await anotarActividad(knex, customerId)
   res.json({ ok: true, motivo: d.motivo })
 }

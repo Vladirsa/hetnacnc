@@ -31,12 +31,13 @@ import { DISENOS_FRENTE, MATERIALES, TIRADORES, materialDe } from "@/lib/generad
 import type { Frente } from "@/lib/generador/gabinete"
 import { dibujo } from "@/lib/generador/geo2d"
 import { claveDiseno } from "@/lib/generador/piezasTendidas"
-import { listaCorte, medidasPieza } from "@/lib/generador/planosTaller"
+import { abrirDocumento, abrirPestana, escribirDocumento, htmlEtiquetas, htmlPlanos, htmlPresupuesto, listaCorte, medidasPieza } from "@/lib/generador/planosTaller"
+import { PRECIOS_GUARDADOS, PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO, datosPresupuestoMueble, leerGuardado } from "@/lib/generador/presupuestoMueble"
 import { esAnotacion } from "@/lib/generador/rotulo"
 import { dibujoDXF } from "@/lib/generador/vectores"
 import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
 import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
-import { cobrarDescargaMueble, disenarMuebleDesdeTexto } from "@/lib/muebles/acciones"
+import { cobrarDescargaMueble, disenarMuebleDesdeTexto, permisoPresupuesto } from "@/lib/muebles/acciones"
 import { DISENOS } from "@/lib/muebles/disenos"
 import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, arbol, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
 import { trackHerramienta } from "@/lib/analytics/events"
@@ -44,6 +45,9 @@ import { trackHerramienta } from "@/lib/analytics/events"
 const ProgramaMuebles = dynamic(() => import("@/components/hetna/generador/programa/ProgramaMuebles").then((x) => x.ProgramaMuebles), { ssr: false })
 const MODOS = ["cuarto", "guiado", "avanzado", "foto"] as const
 type Modo = (typeof MODOS)[number]
+// En el menú solo hay 3 modos: «Editar pieza por pieza» (avanzado) es parte de Un mueble.
+const MODOS_MENU = ["cuarto", "guiado", "foto"] as const satisfies readonly Modo[]
+const enMenu = (x: Modo) => (x === "avanzado" ? "guiado" : x)
 const Mueble3D = dynamic(() => import("@/components/hetna/generador/Mueble3D"), { ssr: false })
 // Modo Avanzado: el editor pieza por pieza (cocinas en su cuarto, huecos, molduras de frente, planos, presupuesto)
 const GeneradorTableros = dynamic(() => import("@/components/hetna/generador/GeneradorTableros").then((x) => x.GeneradorTableros), { ssr: false })
@@ -314,6 +318,41 @@ export function EstudioMuebles() {
     const bien = await mandarACam2D(`${nombreArchivo}-hojas.dxf`, dxf, locale, { espesor: estado.grosor })
     if (!bien) setAviso({ texto: "No se pudo pasar al CAM. Descarga el DXF y súbelo en el CAM 2D." })
   }
+  // ---------------- PDF: presupuesto, planos y etiquetas (los mismos que en los otros modos) ----------------
+  const [revisandoPresu, setRevisandoPresu] = useState(false)
+  const nombreUnion = UNIONES_MUEBLE.find((u) => u.id === estado.union)?.nombre || estado.union
+  const datosDoc = () => {
+    const ajustes = leerGuardado(PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO)
+    return { nombre: estado.nombre || plantilla.nombre, m, union: nombreUnion, taller: String(ajustes.taller || "") || undefined, vetaLarga: () => conVeta }
+  }
+  const abrirDoc = (html: string) => {
+    setAviso(abrirDocumento(html) ? null : { texto: "Permite las ventanas emergentes para ver el documento." })
+  }
+  const verPresupuesto = async () => {
+    if (!ok || revisandoPresu) return
+    setAviso(null)
+    // primero los precios: si faltan, no se gasta el presupuesto gratis del mes en un PDF incompleto
+    const hojas = Object.fromEntries((acomodo?.grupos || []).map((g) => [g.nombre, g.hojas.length]))
+    const p = datosPresupuestoMueble(m, hojas, m.cantoMetros || 0, leerGuardado<Record<string, unknown>>(PRECIOS_GUARDADOS, {}), leerGuardado(PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO))
+    if (p.faltan) return setAviso({ texto: "Faltan precios (canto, herrajes o material) para armar el presupuesto. Ponlos una vez en «Editar pieza por pieza»: se guardan para todos tus muebles." })
+    const w = abrirPestana()
+    if (!w) return setAviso({ texto: "Permite las ventanas emergentes para ver el documento." })
+    w.document.write("<p style='font-family:sans-serif;padding:20px'>Preparando tu presupuesto…</p>")
+    setRevisandoPresu(true)
+    try {
+      const r = await permisoPresupuesto(clave)
+      if (!r.ok) {
+        w.close()
+        return setAviso({ texto: r.noAutenticado ? "Inicia sesión para ver el presupuesto: con tu cuenta gratis tienes 1 al mes." : r.mensaje, login: r.noAutenticado, creditos: r.cupo })
+      }
+      escribirDocumento(w, htmlPresupuesto(datosDoc(), p))
+    } catch {
+      w.close()
+      setAviso({ texto: "No se pudo armar el presupuesto. Intenta de nuevo." })
+    } finally {
+      setRevisandoPresu(false)
+    }
+  }
   const maquilar = () => {
     if (!ok) return
     const bien = mandarPaqueteACotizador(paqueteMaquila(m, estado.nombre || plantilla.nombre, hojasTxt), locale)
@@ -346,7 +385,7 @@ export function EstudioMuebles() {
     if (x === "avanzado" && modo !== "avanzado") setVueltaAvanzado((n) => n + 1)
     setModo(x)
   }
-  const nombreModo = (x: Modo) => (x === "cuarto" ? "Cuarto completo" : x === "guiado" ? "Un mueble" : x === "avanzado" ? "Avanzado" : "Desde una foto")
+  const nombreModo = (x: Modo) => (x === "cuarto" ? "Cuarto completo" : x === "guiado" || x === "avanzado" ? "Un mueble" : "Desde una foto")
 
   // el cuarto completo trae su propia barra: el selector de modos va en ella (en lugar de la marca)
   const cuarto = cuartoMontado && (
@@ -355,12 +394,12 @@ export function EstudioMuebles() {
       <ProgramaMuebles
         modos={
           <select
-            value={modo}
+            value={enMenu(modo)}
             onChange={(e) => elegirModo(e.target.value as Modo)}
             aria-label={t("Modo")}
             className="w-[96px] shrink-0 cursor-pointer rounded-[8px] border border-[#FF6A1A]/60 bg-[#1C2431] px-1.5 py-1.5 text-[12px] font-semibold sm:w-auto sm:px-2 sm:text-[13px] text-white outline-none focus:border-[#FF6A1A]"
           >
-            {MODOS.map((x) => (
+            {MODOS_MENU.map((x) => (
               <option key={x} value={x}>
                 {t(nombreModo(x))}
               </option>
@@ -380,14 +419,14 @@ export function EstudioMuebles() {
       {/* barra del estudio */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-white/[0.08] px-4 py-2.5">
         <div role="tablist" aria-label={t("Modo")} className="flex rounded-[10px] bg-white/[0.05] p-1">
-          {MODOS.map((x) => (
+          {MODOS_MENU.map((x) => (
             <button
               key={x}
               type="button"
               role="tab"
-              aria-selected={modo === x}
+              aria-selected={enMenu(modo) === x}
               onClick={() => elegirModo(x)}
-              className={`rounded-[7px] px-3 py-1.5 text-[12px] font-semibold transition ${modo === x ? "bg-[#F07A1A] text-[#0B0E13]" : "text-white/55 hover:text-white"}`}
+              className={`rounded-[7px] px-3 py-1.5 text-[12px] font-semibold transition ${enMenu(modo) === x ? "bg-[#F07A1A] text-[#0B0E13]" : "text-white/55 hover:text-white"}`}
             >
               <T>{nombreModo(x)}</T>
             </button>
@@ -438,6 +477,14 @@ export function EstudioMuebles() {
         </div>
       ) : modo === "avanzado" ? (
         <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="flex flex-wrap items-center gap-3 border-b border-white/[0.08] px-4 py-2 text-[12.5px] text-white/65">
+            <button type="button" onClick={() => setModo("guiado")} className="rounded-[8px] border border-white/15 px-2.5 py-1 font-semibold text-white/85 hover:border-white/40">
+              ← <T>Volver al mueble</T>
+            </button>
+            <span>
+              <T>Editando pieza por pieza: aquí ajustas costos, mano de obra y los datos de tu taller para el presupuesto. Los cambios de piezas no regresan al mueble.</T>
+            </span>
+          </div>
           <GeneradorTableros
             key={vueltaAvanzado}
             enfoque="cocina"
@@ -960,6 +1007,17 @@ export function EstudioMuebles() {
                 <T>Abrir en el CAM</T> →
               </button>
             </div>
+            <div className="grid grid-cols-3 gap-2">
+              <button type="button" onClick={verPresupuesto} disabled={!ok || revisandoPresu} className="rounded-[10px] border border-white/15 px-2 py-2 text-[11.5px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-40">
+                {revisandoPresu ? t("Preparando…") : t("Presupuesto PDF")}
+              </button>
+              <button type="button" onClick={() => abrirDoc(htmlPlanos(datosDoc()))} disabled={!ok} className="rounded-[10px] border border-white/15 px-2 py-2 text-[11.5px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-40">
+                <T>Planos PDF</T>
+              </button>
+              <button type="button" onClick={() => abrirDoc(htmlEtiquetas(datosDoc(), 1))} disabled={!ok} className="rounded-[10px] border border-white/15 px-2 py-2 text-[11.5px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-40">
+                <T>Etiquetas PDF</T>
+              </button>
+            </div>
             {!pagado && !aviso && (
               // Se avisa antes de tocar, no hasta el error (prueba 2 con 20 celulares, dic 2026)
               <p className="m-0 text-[11.5px] leading-snug text-white/55">
@@ -975,7 +1033,7 @@ export function EstudioMuebles() {
             )}
             <p className="m-0 text-[11.5px] leading-snug text-white/40">
               <T>Diseñar y cotizar con talleres es gratis.</T>{" "}
-              <button type="button" onClick={() => { setVueltaAvanzado((n) => n + 1); setModo("avanzado") }} className="text-white/60 underline hover:text-white"><T>Editar pieza por pieza (Avanzado)</T></button>
+              <button type="button" onClick={() => { setVueltaAvanzado((n) => n + 1); setModo("avanzado") }} className="text-white/60 underline hover:text-white"><T>Editar pieza por pieza</T></button>
             </p>
           </div>
         </aside>

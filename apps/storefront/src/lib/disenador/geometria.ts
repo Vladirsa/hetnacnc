@@ -31,7 +31,7 @@ export const operacionDe = (c: Capa): string => c.operacion ?? c.id
 export type Hoja = { ancho: number; alto: number; espesor: number }
 /** Cota: medida visible entre dos puntos. d = separación de la línea de cota (mm; positivo a la izquierda de a→b). No se maquina. */
 /** Cotas especiales: radio (a = centro, b = punto del borde), diámetro (igual) y ángulo (v = vértice, a y b = un punto de cada lado, d = radio del arco). */
-export type TipoCota = "radio" | "diametro" | "angulo"
+export type TipoCota = "radio" | "diametro" | "angulo" | "horizontal" | "vertical"
 /** par: nombre del parámetro que manda sobre la longitud de esta cota (ver parametros.ts). */
 export type Cota = { id: string; a: P; b: P; d: number; ra?: Ancla; rb?: Ancla; tipo?: TipoCota; v?: P; par?: string; rf?: string }
 /** Punto al que se pega un extremo de la cota: un nodo de una forma, o una esquina de la caja de varias formas. Así la cota sigue a la pieza. */
@@ -49,7 +49,7 @@ export const limpiarCota = (c: Cota): Cota => {
     ...base,
     ...(esAncla(ra) ? { ra } : {}),
     ...(esAncla(rb) ? { rb } : {}),
-    ...(tipo === "radio" || tipo === "diametro" || tipo === "angulo" ? { tipo } : {}),
+    ...(tipo === "radio" || tipo === "diametro" || tipo === "angulo" || tipo === "horizontal" || tipo === "vertical" ? { tipo } : {}),
     ...(pto ? { v: [v![0], v![1]] as P } : {}),
     ...(typeof rf === "string" && rf && (tipo === "radio" || tipo === "diametro") ? { rf } : {}),
     ...(typeof par === "string" && par.trim() ? { par: par.trim().slice(0, 30) } : {}),

@@ -9,7 +9,7 @@ import { Fragment, useEffect, useRef } from "react"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { BotonTema } from "@/components/hetna/estudio/BotonTema"
 
-import { PESTANAS } from "./herramientas-cam"
+import { PESTANAS, entradaActiva } from "./herramientas-cam"
 
 export function BarraCam() {
   const ruta = usePathname() || ""
@@ -34,7 +34,7 @@ export function BarraCam() {
         <div className="relative order-last w-full min-w-0 shrink sm:order-none sm:w-auto">
         <nav ref={nav} aria-label="Modo del CAM" className="flex min-w-0 flex-wrap justify-center gap-0.5 rounded-[10px] bg-white/[0.06] p-1 sm:flex-nowrap sm:justify-start sm:overflow-x-auto sm:overscroll-x-contain sm:[scrollbar-width:none]">
           {PESTANAS.map((p, i) => {
-            const activa = ruta.endsWith(p.href)
+            const activa = entradaActiva(p, ruta)
             return (
               <Fragment key={p.href}>
               {i > 0 && PESTANAS[i - 1].grupo !== p.grupo && <span aria-hidden="true" className="mx-1 hidden h-5 w-px shrink-0 self-center bg-white/20 lg:block" />}

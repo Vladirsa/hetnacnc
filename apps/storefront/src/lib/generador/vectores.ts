@@ -672,8 +672,11 @@ export function dibujoSVG(d: Dibujo, modo: "corte" | "vista" = "corte") {
 
 // DXF R12 con una capa por cada capa original
 // colores: índice de color (ACI) por nombre de capa, p. ej. { CORTE: 1 } (rojo); las demás, blanco/negro (7)
-export function dibujoDXF(d: Dibujo, colores?: Record<string, number>) {
+/** `referencia`: fracción [x, y] de la pieza que queda en (0,0). Por omisión [0, 0] = esquina de abajo a la izquierda. */
+export function dibujoDXF(d: Dibujo, colores?: Record<string, number>, referencia: [number, number] = [0, 0]) {
   const m = medidas(d)
+  const rx = m.x0 + referencia[0] * m.ancho
+  const ry = m.y0 + referencia[1] * m.alto
   const l: string[] = []
   const par = (c: number | string, v: number | string) => l.push(String(c), String(v))
   const limpiarCapa = (s: string) => (s || "0").replace(/[<>/\\":;?*|=`,]/g, "_").slice(0, 60) || "0"
@@ -686,7 +689,7 @@ export function dibujoDXF(d: Dibujo, colores?: Record<string, number>) {
   for (const t of d.trazos) {
     const capa = limpiarCapa(t.capa)
     par(0, "POLYLINE"); par(8, capa); par(66, 1); par(10, 0); par(20, 0); par(30, 0); par(70, t.cerrado ? 1 : 0)
-    for (const [x, y] of t.pts) { par(0, "VERTEX"); par(8, capa); par(10, f(x - m.x0)); par(20, f(y - m.y0)); par(30, 0) }
+    for (const [x, y] of t.pts) { par(0, "VERTEX"); par(8, capa); par(10, f(x - rx)); par(20, f(y - ry)); par(30, 0) }
     par(0, "SEQEND"); par(8, capa)
   }
   par(0, "ENDSEC"); par(0, "EOF")

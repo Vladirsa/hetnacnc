@@ -34,6 +34,8 @@ import { nombreDelPrograma, revisarContraMaquina } from "@/lib/cam/hoja-preparac
 import { ProbadoCam } from "@/components/hetna/cam/ProbadoCam"
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
 import { acomodarPiezas } from "@/lib/cam/acomodar"
+import { guardarEnvioAlSimulador, programaParaSimulador } from "@/lib/cam/a-simulador"
+import { irAHerramientaCam } from "@/components/hetna/cam/activa-cam"
 import { anidar, separarPiezas, verificarAnidado } from "@/lib/generador/anidado"
 import type { Movimiento } from "@/lib/cam/leer-gcode"
 import { FRESAS_BASE, guardarBase, leerBase, porGrupo } from "@/lib/hetna/base-herramientas"
@@ -42,7 +44,8 @@ import { esAnotacion } from "@/lib/generador/rotulo"
 import { abrirDocumento } from "@/lib/generador/planosTaller"
 import { mandarPaqueteACotizador, materialRouterMDF } from "@/lib/generador/aCotizador"
 import { useTinta } from "@/lib/hetna/tema-estudio"
-import { useCampoProyecto } from "@/components/hetna/cam/proyecto-cam"
+import { leerProyecto, useCampoProyecto, useProyectoCam } from "@/components/hetna/cam/proyecto-cam"
+import { NOMBRE_ORIGEN_XY, NOMBRE_TIPO_TRABAJO, fraccionOrigen, resumenMedidas } from "@/lib/cam/proyecto-campos"
 
 const MATERIALES = [
   { id: "mdf", nombre: "MDF" },
@@ -332,6 +335,10 @@ export function EstudioCam2D() {
   // Material y espesor del proyecto compartido del CAM (los mismos en Diseñar y Relieve)
   useCampoProyecto("espesor", numero(espesor) > 0 ? numero(espesor) : undefined, (v) => setEspesor(String(v)))
   useCampoProyecto("material", material, (v) => ES_MATERIAL(v) && setMaterial(v as Material))
+  // Origen X/Y (9 puntos) y cero Z del proyecto («Configuración del material»)
+  const proyecto = useProyectoCam()
+  const origenXY = proyecto.origenXY ?? "ai"
+  const ceroZ = proyecto.ceroZ ?? "superficie"
   const [mias, setMias] = useState<DatosCam>({ maquinas: [], fresas: [], materiales: [] })
   const [sesion, setSesion] = useState(false)
   const [sesionLista, setSesionLista] = useState(false)
@@ -410,6 +417,8 @@ export function EstudioCam2D() {
     if (sesionLista && esMaterialPropio(material) && !mias.materiales.some((m) => m.id === idPropio(material))) setMaterial("mdf")
   }, [sesionLista, mias.materiales, material])
   const esSVG = !!archivo?.name.toLowerCase().endsWith(".svg")
+  // el origen de 9 puntos sólo se aplica cuando el dibujo se mueve al origen (o es SVG, que siempre se mueve)
+  const referencia: [number, number] = origen || esSVG ? fraccionOrigen(origenXY) : [0, 0]
 
   // Máquinas y fresas guardadas: de la cuenta o, sin sesión, del navegador
   useEffect(() => {
@@ -584,7 +593,7 @@ export function EstudioCam2D() {
     // deja pintar «Calculando…» antes del trabajo síncrono del DXF (en celular parecía que no hacía nada)
     await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)))
     // con varias copias siempre se manda el dibujo ya acomodado, no el archivo original
-    const cuerpo = esSVG || origen || variasCopias ? new Blob([dibujoDXF(dibujo)], { type: "application/dxf" }) : archivo
+    const cuerpo = esSVG || origen || variasCopias ? new Blob([dibujoDXF(dibujo, undefined, referencia)], { type: "application/dxf" }) : archivo
     // material de tu biblioteca: su tabla de corte viaja con la petición
     const propio = esMaterialPropio(material) ? mias.materiales.find((m) => m.id === idPropio(material)) : undefined
     if (esMaterialPropio(material) && !propio) {
@@ -593,6 +602,8 @@ export function EstudioCam2D() {
     }
     const config = {
       ...(propio ? { material_propio: paraElMotor(propio) } : {}),
+      cero_z: ceroZ,
+      origen_xy: referencia[0] === 0 && referencia[1] === 0 ? "bi" : origenXY,
       maquina: {
         tipo: maquina.tipo, post: maquina.post, smax: maquina.smax, atc: maquina.tipo === "router" && atc, seguridad: plasma ? 20 : 5,
         // ficha de la máquina: el motor avisa si la pieza no cabe o si pide más de lo que da
@@ -709,7 +720,7 @@ export function EstudioCam2D() {
     if (!restaurado.current || !pieza) return
     const t = setTimeout(guardarTemporal, 800)
     return () => clearTimeout(t)
-  }, [pieza, material, espesor, maquinaId, origen, ops, hoja, anidarHojas, extras]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pieza, material, espesor, maquinaId, origen, ops, hoja, anidarHojas, extras, origenXY, ceroZ]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const descargar = async () => {
     if (!pedido.current || bajando) return
@@ -801,8 +812,14 @@ export function EstudioCam2D() {
             if (x < x0) x0 = x
             if (y < y0) y0 = y
           }
-        dx = -x0
-        dy = -y0
+        let x1 = -Infinity, y1 = -Infinity
+        for (const t of dibujo.trazos)
+          for (const [x, y] of t.pts) {
+            if (x > x1) x1 = x
+            if (y > y1) y1 = y
+          }
+        dx = -(x0 + referencia[0] * (x1 - x0))
+        dy = -(y0 + referencia[1] * (y1 - y0))
       }
       for (const t of dibujo.trazos) {
         const i = capas.indexOf(t.capa || "0")
@@ -862,7 +879,7 @@ export function EstudioCam2D() {
     const H = y1 - y0 + 2 * mar
     const ult = vista !== "pieza" && movimientos.length ? movimientos[Math.max(0, Math.min(movimientos.length - 1, Math.floor(movimientos.length * avance) - 1))] : null
     return { lineas, x0, y0, W, H, mar, ancho: x1 - x0, alto: y1 - y0, pieza: pz, punta: ult ? ult.pts[ult.pts.length - 1] : null }
-  }, [vista, dibujo, movimientos, avance, capas, origen, esSVG, zMin, espesor])
+  }, [vista, dibujo, movimientos, avance, capas, origen, esSVG, zMin, espesor, referencia[0], referencia[1]])
 
   const X = (x: number) => f2(x - (lienzo?.x0 || 0) + (lienzo?.mar || 0))
   const Y = (y: number) => f2((lienzo?.H || 0) - (lienzo?.mar || 0) - (y - (lienzo?.y0 || 0)))
@@ -887,9 +904,22 @@ export function EstudioCam2D() {
     if (fresa > 0 && sep < fresa) mal.push(`${tr("La separación entre piezas")} (${sep} mm) ${tr("es menor que la fresa")} (Ø${fresa} mm): ${tr("los cortes de piezas vecinas se pisarían.")}`)
     return mal
   }, [anidado, hoja, ops, laser, plasma, tr])
+  // Manda la trayectoria calculada al Simulador (sólo router: la fresa es lo que se simula).
+  // Lo que se manda es una copia del recorrido que ya se ve aquí, no el G-code de la máquina.
+  const probarEnSimulador = () => {
+    const p = programaParaSimulador(movimientos, numero(espesor))
+    if (!p) return setAvisoDoc("No hay cortes que simular todavía. Calcula el G-code primero.")
+    if (!guardarEnvioAlSimulador(p)) return setAvisoDoc("Tu navegador no deja pasar el programa al simulador. Descarga el G-code y pégalo allá.")
+    setAvisoDoc(p.recortado ? `El simulador acepta hasta 55 m de recorrido: se mandaron los primeros ${p.tramos.usados} de ${p.tramos.total} tramos.` : "")
+    if (!irAHerramientaCam("simulador")) window.location.href = `/${window.location.pathname.split("/")[1] || "mx"}/cam/simulador`
+  }
+
   const hojaDeTrabajo = () => {
     if (!plan || !dibujo) return
     const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!)
+    const proy = leerProyecto()
+    const medidasProyecto = proy.ancho && proy.alto ? resumenMedidas({ ancho: proy.ancho, alto: proy.alto, espesor: numero(espesor) || proy.espesor }) : ""
+    const tipoTrabajoProyecto = proy.tipoTrabajo ?? "un_lado"
     const nombreMat = nombreDeMaterial(material)
     const filas = plan.operaciones.map((po, i) => {
       const o = ops[i]
@@ -915,15 +945,15 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:4p
 svg{max-width:100%;height:auto;max-height:360px;display:block;margin:0 auto}.barra{background:#1d1d1b;color:#fff;padding:8px;text-align:center}.barra button{font:600 13px Arial;padding:6px 14px;margin-left:8px}@media print{.barra{display:none}}.tabla{overflow-x:auto}@media (max-width:640px){.fila{flex-direction:column}.pag{padding:12px!important}th,td{padding:3px 4px;font-size:11px}h1{font-size:16px}}
 </style></head><body><div class="barra">${tr("Hoja de trabajo")} <button onclick="print()">${tr("Imprimir")}</button></div><div class="pag" style="padding:10mm">
 <h1>${tr("Hoja de trabajo")} · ${esc(archivo?.name || "pieza")}</h1><div>${new Date().toLocaleString(enIngles ? "en-US" : "es-MX")} · HETNA CAM Studio 2D</div>
-<div class="fila" style="margin-top:10px"><div class="caja"><b>${tr("Material:")}</b> ${esc(tr(nombreMat))} · ${esc(espesor)} mm<br><b>${tr("Medidas del trabajo:")}</b> ${plan.medidas[0]} × ${plan.medidas[1]} mm<br><b>${tr("Máquina:")}</b> ${esc(tr(maquina.nombre))} · ${esc(POSTS.find((p) => p.id === maquina.post)?.nombre || maquina.post)}${atc ? ` · ${tr("cambiador automático")}` : ""}</div>
-<div class="caja"><b>${tr("Tiempo estimado:")}</b> ${reloj(plan.tiempo_estimado_min)}${plan.tiempo_estimado_min >= 60 ? " min" : " min"}<br><b>${tr("Corte:")}</b> ${(plan.largo_corte_mm / 1000).toFixed(2)} m<br><b>${tr("Origen:")}</b> ${tr(origen ? "esquina de abajo a la izquierda del dibujo" : "el del archivo")} · <b>Z0</b> ${tr("en la cara del material")}</div></div>
+<div class="fila" style="margin-top:10px"><div class="caja"><b>${tr("Material:")}</b> ${esc(tr(nombreMat))} · ${esc(espesor)} mm<br><b>${tr("Medidas del trabajo:")}</b> ${plan.medidas[0]} × ${plan.medidas[1]} mm${medidasProyecto ? `<br><b>${tr("Material del proyecto:")}</b> ${esc(medidasProyecto)} · ${esc(tr(NOMBRE_TIPO_TRABAJO[tipoTrabajoProyecto]))}` : ""}<br><b>${tr("Máquina:")}</b> ${esc(tr(maquina.nombre))} · ${esc(POSTS.find((p) => p.id === maquina.post)?.nombre || maquina.post)}${atc ? ` · ${tr("cambiador automático")}` : ""}</div>
+<div class="caja"><b>${tr("Tiempo estimado:")}</b> ${reloj(plan.tiempo_estimado_min)}${plan.tiempo_estimado_min >= 60 ? " min" : " min"}<br><b>${tr("Corte:")}</b> ${(plan.largo_corte_mm / 1000).toFixed(2)} m<br><b>${tr("Origen:")}</b> ${tr(origen ? (origenXY === "ai" ? "esquina de abajo a la izquierda del dibujo" : NOMBRE_ORIGEN_XY[origenXY]) : "el del archivo")} · <b>Z0</b> ${tr(!laser && !plasma && ceroZ === "cama" ? "en la cama de la máquina" : "en la cara del material")}</div></div>
 <div class="fila" style="margin-top:10px"><div class="caja"><b>${tr("Programa:")}</b> ${esc(nombreDelPrograma(archivo?.name, EXTENSION[maquina.post]))}<br><b>${tr("Altura de seguridad:")}</b> ${seguridadHoja} mm${hojaAnidada ? `<br><b>${tr("Hoja:")}</b> ${esc(hojaAnidada)}` : ""}${costo ? `<br><b>${tr("Costo de máquina:")}</b> $${Math.round(costo)} MXN` : ""}</div>
 <div class="caja">${["Folio", "Operador", "Fecha de corrida"].map((c) => `<div style="margin-bottom:6px"><b>${tr(c)}:</b> <span style="display:inline-block;border-bottom:1px solid #333;width:60%">&nbsp;</span></div>`).join("")}</div></div>
 <h2>${tr("Vista del trabajo")}</h2>${dibujoSVG(dibujo, "vista")}
 <h2>${tr("Operaciones (en este orden)")}</h2><div class="tabla"><table><tr><th>#</th><th>${tr("Operación")}</th><th>${tr("Capa")}</th><th>${tr("Herramienta")}</th><th>${tr("Datos")}</th><th>${tr("Figuras")}</th><th>${tr("Tiempo")}</th></tr>${filas}</table></div>
 ${!laser && !plasma ? `<h2>${tr("Herramientas en orden")}</h2><ol>${cambios.map((c) => `<li>${esc(c)}</li>`).join("")}</ol>` : ""}
 ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
-<h2>${tr("Antes de arrancar")}</h2><div>${(plasma ? ["Lámina plana y bien sujeta", "Cero X/Y en el origen", "Cero Z en la cara de la lámina", "Boquilla y electrodo en buen estado", "Aire seco y presión correcta", "Pinza de tierra firme y mesa con extracción"] : ["Material sujeto y plano", "Cero X/Y en el origen", "Cero Z en la cara del material", "Fresa correcta y apretada", "Primera pasada en vacío o con avance reducido", "Aspiración y protección"]).concat(["Primera pieza revisada (medidas y acabado)"]).map((c) => `<span class="check"></span>${tr(c)}`).join(" · ")}</div>
+<h2>${tr("Antes de arrancar")}</h2><div>${(plasma ? ["Lámina plana y bien sujeta", "Cero X/Y en el origen", "Cero Z en la cara de la lámina", "Boquilla y electrodo en buen estado", "Aire seco y presión correcta", "Pinza de tierra firme y mesa con extracción"] : ["Material sujeto y plano", "Cero X/Y en el origen", (ceroZ === "cama" ? "Cero Z en la cama de la máquina" : "Cero Z en la cara del material"), "Fresa correcta y apretada", "Primera pasada en vacío o con avance reducido", "Aspiración y protección"]).concat(["Primera pieza revisada (medidas y acabado)"]).map((c) => `<span class="check"></span>${tr(c)}`).join(" · ")}</div>
 <h2>${tr("Notas")}</h2><div style="height:70px;border:1px solid #bbb;border-radius:6px"></div>
 </div></body></html>`
     setAvisoDoc(abrirDocumento(html) ? "" : tr("Permite las ventanas emergentes para ver la hoja de trabajo."))
@@ -1535,7 +1565,7 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
             </span>
           )}
           <span><T>Unidades: mm</T></span>
-          <span><T>Origen:</T> <T>{origen || esSVG ? "esquina inferior izquierda de la pieza" : "el del archivo"}</T><T>, cara superior</T></span>
+          <span><T>Origen:</T> <T>{origen || esSVG ? (origenXY === "ai" ? "esquina inferior izquierda de la pieza" : NOMBRE_ORIGEN_XY[origenXY]) : "el del archivo"}</T><T>{!laser && !plasma && ceroZ === "cama" ? ", Z0 en la cama" : ", cara superior"}</T></span>
         </div>
       </section>
 
@@ -1594,6 +1624,9 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
         ))}
         {gcode && (
           <Seccion titulo="G-code" nota="Pruébalo primero en vacío y con avance reducido: los parámetros dependen de tu máquina.">
+            {!laser && !plasma && (
+              <Boton onClick={probarEnSimulador}><T>▶ Probar en el simulador</T></Boton>
+            )}
             {vistaG?.texto && (
               <details className="rounded-[8px] border border-[#2B3648] bg-[#0B0F15]">
                 <summary className="cursor-pointer px-3 py-2 text-[12.5px] font-semibold text-[#C9D2E0]"><T>Ver las primeras líneas (gratis, sin cuenta)</T></summary>
