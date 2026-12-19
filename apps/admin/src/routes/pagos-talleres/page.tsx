@@ -208,6 +208,87 @@ function Fila({ t, alPagar }: { t: Taller; alPagar: () => void }) {
   )
 }
 
+type Archivo = { csv: string; filas: { seller_id: string; nombre: string; monto: number }[]; omitidos: { nombre: string; monto: number; motivo: string }[]; total: number }
+
+/** Pagar a varios talleres de una vez: baja el archivo para el banco y, ya transferido, marca todos con una referencia. */
+function PagarTodos({ alPagar }: { alPagar: () => void }) {
+  const [a, setA] = useState<Archivo | null>(null)
+  const [ref, setRef] = useState("")
+  const [msg, setMsg] = useState("")
+  const [trabajando, setTrabajando] = useState(false)
+
+  const preparar = async () => {
+    setMsg("")
+    const r = await fetch("/admin/hetna-saldos/archivo", { credentials: "include", headers: cabeceras() }).catch(() => null)
+    if (!r?.ok) return setMsg("No se pudo armar el archivo. Recarga e intenta de nuevo.")
+    const j: Archivo = await r.json()
+    setA(j)
+    if (!j.filas.length) return setMsg("No hay talleres a los que se les pueda transferir hoy.")
+    const blob = new Blob(["\ufeff" + j.csv], { type: "text/csv;charset=utf-8" })
+    const l = document.createElement("a")
+    l.href = URL.createObjectURL(blob)
+    l.download = `pagos-talleres-${new Date().toISOString().slice(0, 10)}.csv`
+    l.click()
+    URL.revokeObjectURL(l.href)
+  }
+
+  const marcar = async () => {
+    if (!a?.filas.length) return
+    if (ref.trim().length < 4) return setMsg("Pon la clave de rastreo o el folio del lote que te dio el banco.")
+    if (!confirm(`¿Ya transferiste ${dinero(a.total, "mxn")} a ${a.filas.length} talleres? Se marcarán todos como pagados con la referencia "${ref.trim()}".`)) return
+    setTrabajando(true)
+    setMsg("")
+    const fallas: string[] = []
+    for (const f of a.filas) {
+      const r = await fetch("/admin/hetna-saldos/pagar", {
+        method: "POST",
+        credentials: "include",
+        headers: { ...cabeceras(), "content-type": "application/json" },
+        // total = lo que se vio y se transfirió: si cambió, el servidor no marca ese taller
+        body: JSON.stringify({ seller_id: f.seller_id, referencia: ref.trim(), metodo: "spei", total: f.monto, moneda: "mxn" }),
+      }).catch(() => null)
+      if (!r?.ok) fallas.push(`${f.nombre}: ${(await r?.json().catch(() => null))?.message || "no se pudo marcar"}`)
+    }
+    setTrabajando(false)
+    if (fallas.length) alert(`Se marcaron ${a.filas.length - fallas.length} de ${a.filas.length}. Revisa:\n\n${fallas.join("\n")}`)
+    else setMsg("")
+    setA(null)
+    setRef("")
+    alPagar()
+  }
+
+  return (
+    <div style={S.card}>
+      <p style={{ margin: 0, fontWeight: 700 }}>Pagar a varios talleres de una vez</p>
+      <p style={S.meta}>
+        Baja el archivo, súbelo a tu banco (pago a varios proveedores) y, cuando el banco confirme, marca todos con una sola referencia.
+        El archivo no mueve dinero ni marca nada como pagado.
+      </p>
+      <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap", alignItems: "center" }}>
+        <button style={S.btn} onClick={preparar}>Descargar archivo de pagos</button>
+        {msg && <span style={{ color: "#B3261E", fontSize: 13 }}>{msg}</span>}
+      </div>
+      {a && a.filas.length > 0 && (
+        <div style={{ marginTop: 12 }}>
+          <p style={{ margin: 0, fontWeight: 600 }}>{a.filas.length} talleres · {dinero(a.total, "mxn")}</p>
+          <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <input style={S.input} placeholder="Clave de rastreo o folio del lote" value={ref} onChange={(e) => setRef(e.target.value)} />
+            <button style={S.btn} disabled={trabajando} onClick={marcar}>{trabajando ? "Guardando…" : "Marcar todos como pagados"}</button>
+          </div>
+        </div>
+      )}
+      {a && a.omitidos.length > 0 && (
+        <div style={{ marginTop: 12 }}>
+          <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "#9A6A06" }}>Se quedaron fuera del archivo:</p>
+          {a.omitidos.map((o, i) => (
+            <p key={i} style={S.meta}>{o.nombre} ({dinero(o.monto, "mxn")}): {o.motivo}</p>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function PagosTalleresPage() {
   const [datos, setDatos] = useState<{ dias_liberacion: number; talleres: Taller[] } | null>(null)
   const [error, setError] = useState("")
@@ -234,6 +315,7 @@ export default function PagosTalleresPage() {
         <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: "#1E7B3A" }}>TOTAL POR PAGAR HOY (MXN)</p>
         <p style={{ margin: 0, fontSize: 26, fontWeight: 700 }}>{dinero(total, "mxn")}</p>
       </div>
+      {datos.talleres.length > 0 && <PagarTodos alPagar={cargar} />}
       {datos.talleres.length === 0 ? (
         <p style={S.meta}>Todavía no hay ventas registradas.</p>
       ) : (
