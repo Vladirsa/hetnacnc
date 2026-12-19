@@ -10,7 +10,8 @@ import { ESCANEO_MODULE } from "../modules/escaneo"
 import EscaneoModuleService from "../modules/escaneo/service"
 import { getSignedDownloadUrl, uploadFile } from "../lib/backblaze"
 import { glbAStl } from "../lib/glb-a-stl"
-import { carasParaTencent, consultarModelo, enviarModelo, ErrorTencent, tencentListo, type Vista } from "../lib/tencent3d"
+import { consultarModelo, enviarModelo, ErrorTencent, tencentListo, type Vista } from "../lib/tencent3d"
+import { carasParaTencent } from "../lib/tencent3d-caras"
 import { cerrarComoFallido } from "./despachar-escaneos"
 
 // Tencent acepta 3 trabajos al mismo tiempo por cuenta.
