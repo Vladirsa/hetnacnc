@@ -7,7 +7,7 @@ import type { Movimiento } from "@/lib/cam/leer-gcode"
 export type ProgramaSimulador = {
   codigo: string
   material: { ancho: number; largo: number; alto: number; cero: "esquina" }
-  fresa: { diametro: number; tipo: "plana" }
+  fresa: { diametro: number; tipo: "plana" | "bola" }
   /** true si el programa se cortó para caber en el límite del simulador */
   recortado: boolean
   /** cuántos tramos de corte entraron de los que había */
@@ -102,7 +102,7 @@ export function programaParaSimulador(movs: Movimiento[], espesor: number): Prog
 // ---- Del CAM al Simulador: el paquete viaja por sessionStorage (no pesa en la URL y muere al cerrar la pestaña)
 export const CLAVE_AL_SIMULADOR = "hetna_cam_al_simulador"
 
-export type EnvioAlSimulador = ProgramaSimulador & { clave: number; desde: "subir" }
+export type EnvioAlSimulador = ProgramaSimulador & { clave: number; desde: "subir" | "relieve"; avisos?: string[] }
 
 export function guardarEnvioAlSimulador(p: ProgramaSimulador): boolean {
   try {
@@ -117,9 +117,11 @@ export function guardarEnvioAlSimulador(p: ProgramaSimulador): boolean {
 /** Lee (y borra) lo que el CAM dejó para el simulador. Devuelve null si no hay nada o viene dañado. */
 export function tomarEnvioAlSimulador(): EnvioAlSimulador | null {
   try {
-    const txt = sessionStorage.getItem(CLAVE_AL_SIMULADOR)
+    // el CAM 2D y el Relieve dejan su programa en claves distintas
+    const clave = sessionStorage.getItem(CLAVE_AL_SIMULADOR) ? CLAVE_AL_SIMULADOR : "hetna_relieve_al_simulador"
+    const txt = sessionStorage.getItem(clave)
     if (!txt) return null
-    sessionStorage.removeItem(CLAVE_AL_SIMULADOR)
+    sessionStorage.removeItem(clave)
     const d = JSON.parse(txt) as Partial<EnvioAlSimulador>
     const m = d.material
     if (

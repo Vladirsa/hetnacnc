@@ -52,7 +52,9 @@ export function SimuladorModos() {
   }, [activa]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const volverAlCam = () => {
-    if (!irAHerramientaCam("subir")) window.location.href = `/${window.location.pathname.split("/")[1] || "mx"}/cam/subir`
+    const aRelieve = desdeCam?.desde === "relieve"
+    const dest = aRelieve ? "relieve" : "subir"
+    if (!irAHerramientaCam(dest)) window.location.href = `/${window.location.pathname.split("/")[1] || "mx"}/cam/${dest}`
   }
 
   const alProbar = (p: Probar) => {
@@ -84,14 +86,23 @@ export function SimuladorModos() {
   const inicialCam: InicialFresa | undefined = !probando && desdeCam ? { clave: desdeCam.clave, codigo: desdeCam.codigo, material: desdeCam.material, fresa: desdeCam.fresa } : undefined
   const avisoCam = inicialCam && desdeCam && (
     <div className="rounded-[12px] border border-[#F07A1A] bg-[#F07A1A]/10 p-3 text-[13px] text-white">
-      <T>Esta es la trayectoria de tu CAM 2D, copiada para simularla. No es el G-code de tu máquina: ese se descarga en el CAM, con su posprocesador y avances.</T>
+      {desdeCam.desde === "relieve" ? (
+        <>
+          <T>Este es el barrido de acabado de tu relieve, para ver cortar la fresa. No incluye desbaste ni es el G-code de tu máquina.</T>
+          {(desdeCam.avisos || []).map((a, i) => (
+            <p key={i} className="m-0 mt-1.5 text-[#F6C79B]"><T>{a}</T></p>
+          ))}
+        </>
+      ) : (
+        <T>Esta es la trayectoria de tu CAM 2D, copiada para simularla. No es el G-code de tu máquina: ese se descarga en el CAM, con su posprocesador y avances.</T>
+      )}
       {desdeCam.recortado && (
         <p className="m-0 mt-1.5 text-[#F6C79B]">
           <T>{`El simulador acepta hasta 55 m de recorrido: aquí van los primeros ${desdeCam.tramos.usados} de ${desdeCam.tramos.total} tramos.`}</T>
         </p>
       )}
       <button type="button" onClick={volverAlCam} className="mt-2 block font-semibold text-[#F28A3C] hover:underline">
-        <T>← Volver al CAM 2D</T>
+        {desdeCam.desde === "relieve" ? <T>← Volver a Relieve</T> : <T>← Volver al CAM 2D</T>}
       </button>
     </div>
   )

@@ -13,6 +13,8 @@ import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
 import { useCampoProyecto } from "@/components/hetna/cam/proyecto-cam"
 import { type Documento, type Forma, aplanar, desdeTrazos, documentoValido } from "@/lib/disenador/geometria"
+import { irAHerramientaCam } from "@/components/hetna/cam/activa-cam"
+import { guardarRelieveAlSimulador, programaRelieveParaSimulador } from "@/lib/relieve/a-simulador"
 import { mandarALaboratorio } from "@/lib/generador/aLaboratorio"
 import { leerDXF, leerSVG } from "@/lib/generador/vectores"
 import { COMBINAR, type Combinar, type Componente, PERFILES, type Perfil, calcularRelieve, rango, relieveSTL, resolucion } from "@/lib/relieve/relieve"
@@ -54,6 +56,12 @@ export function EstudioRelieve() {
   const [cuatro, setCuatro] = useState(true)
   const [molde, setMolde] = useState(false)
   const [aviso, setAviso] = useState("")
+  // fresa y avance para probar el acabado en el simulador
+  const [fresaD, setFresaD] = useState(6)
+  const [fresaTipo, setFresaTipo] = useState<"bola" | "plana">("bola")
+  const [avanceSim, setAvanceSim] = useState(1500)
+  const [rpmSim, setRpmSim] = useState(18000)
+  const [pasoSim, setPasoSim] = useState(12)
 
   const traerDeDisenar = () => {
     try {
@@ -126,6 +134,14 @@ export function EstudioRelieve() {
     const b = stl()
     if (!b) return
     if (!(await mandarALaboratorio(`${nombre}.stl`, b, locale))) setAviso("No se pudo pasar al CAM 3D. Descarga el STL y súbelo allá.")
+  }
+  const alSimulador = () => {
+    if (!malla) return
+    const r = programaRelieveParaSimulador({ malla, espesor, fresa: { diametro: fresaD, tipo: fresaTipo }, avance: avanceSim, rpm: rpmSim, pasoLateralPct: pasoSim })
+    if (!r.ok) return setAviso(r.motivo)
+    if (!guardarRelieveAlSimulador(r.programa)) return setAviso("Tu navegador no deja pasar el programa al simulador.")
+    setAviso(r.programa.avisos.join(" "))
+    if (!irAHerramientaCam("simulador")) window.location.href = `/${locale}/cam/simulador`
   }
   const sel = elegido ? bases.find((b) => b.id === elegido) : null
   const a = elegido ? ajusteDe(elegido) : null
@@ -285,6 +301,23 @@ export function EstudioRelieve() {
           <button type="button" onClick={descargar} disabled={!malla} className="rounded-[8px] bg-[#2B3648] px-4 py-2 text-[13px] font-semibold hover:bg-[#344158] disabled:opacity-40">
             <T>Descargar STL</T>
           </button>
+          <h2 className="m-0 mt-2 text-[11.5px] font-bold uppercase tracking-wider text-[#8A97AB]">
+            <T>Probar el acabado en el simulador</T>
+          </h2>
+          <div className="grid grid-cols-2 gap-1">
+            <Chip activo={fresaTipo === "bola"} onClick={() => setFresaTipo("bola")}>Punta de bola</Chip>
+            <Chip activo={fresaTipo === "plana"} onClick={() => setFresaTipo("plana")}>Fresa plana</Chip>
+          </div>
+          <Rango etiqueta="Diámetro de la fresa" valor={fresaD} min={1} max={25} paso={0.5} sufijo="mm" cambiar={setFresaD} />
+          <Rango etiqueta="Separación entre líneas" valor={pasoSim} min={3} max={80} paso={1} sufijo="%" cambiar={setPasoSim} />
+          <Rango etiqueta="Avance de corte" valor={avanceSim} min={200} max={6000} paso={100} sufijo="mm/min" cambiar={setAvanceSim} />
+          <Rango etiqueta="Giro del husillo" valor={rpmSim} min={6000} max={24000} paso={1000} sufijo="rpm" cambiar={setRpmSim} />
+          <button type="button" onClick={alSimulador} disabled={!malla} className="rounded-[8px] bg-[#F07A1A] px-4 py-2.5 text-[14px] font-bold hover:bg-[#D96A10] disabled:opacity-40" style={{ color: "#fff" }}>
+            <T>Probar en el simulador</T> →
+          </button>
+          <span className="text-center text-[11.5px] text-[#8A97AB]">
+            <T>Es solo el acabado (sin desbaste). Sirve para ver cortar la fresa y revisar profundidades.</T>
+          </span>
           <span className="text-center text-[11.5px] text-[#8A97AB]">
             <T>En el CAM 3D eliges desbaste y acabado con fresa de bola.</T>
           </span>
