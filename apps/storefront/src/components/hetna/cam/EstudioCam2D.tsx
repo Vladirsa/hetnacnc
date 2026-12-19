@@ -34,7 +34,7 @@ import { nombreDelPrograma, revisarContraMaquina } from "@/lib/cam/hoja-preparac
 import { ProbadoCam } from "@/components/hetna/cam/ProbadoCam"
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
 import { acomodarPiezas } from "@/lib/cam/acomodar"
-import { anidar, separarPiezas } from "@/lib/generador/anidado"
+import { anidar, separarPiezas, verificarAnidado } from "@/lib/generador/anidado"
 import type { Movimiento } from "@/lib/cam/leer-gcode"
 import { FRESAS_BASE, guardarBase, leerBase, porGrupo } from "@/lib/hetna/base-herramientas"
 import { type Dibujo, dibujoDXF, dibujoSVG, leerDXF, leerSVG } from "@/lib/generador/vectores"
@@ -878,6 +878,15 @@ export function EstudioCam2D() {
   }
   const [avisoDoc, setAvisoDoc] = useState("")
   // hoja de trabajo para el operador: lo que necesita saber antes de arrancar la máquina
+  // Revisión del acomodo: lo que el motor no debió hacer (nunca debería salir nada) y la separación contra la fresa
+  const avisosAnidado = useMemo(() => {
+    if (!anidado) return [] as string[]
+    const sep = numero(hoja.separacion) || 0
+    const mal = verificarAnidado(anidado, { hoja: { ancho: numero(hoja.ancho) || 1220, alto: numero(hoja.largo) || 2440 }, separacion: sep, margen: 0, girar: true })
+    const fresa = !laser && !plasma ? Math.max(0, ...ops.map((o) => numero(o.diametro) || 0)) : 0
+    if (fresa > 0 && sep < fresa) mal.push(`${tr("La separación entre piezas")} (${sep} mm) ${tr("es menor que la fresa")} (Ø${fresa} mm): ${tr("los cortes de piezas vecinas se pisarían.")}`)
+    return mal
+  }, [anidado, hoja, ops, laser, plasma, tr])
   const hojaDeTrabajo = () => {
     if (!plan || !dibujo) return
     const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!)
@@ -890,9 +899,9 @@ export function EstudioCam2D() {
       return `<tr><td>${i + 1}</td><td>${esc(tr(NOMBRE_OP[po.tipo] || po.nombre))}</td><td>${esc(po.capa || tr("todas"))}</td><td>${esc(tr(herr) + t)}</td><td>${esc(datos)}</td><td class="n">${po.figuras}</td><td class="n">${reloj(po.minutos)}</td></tr>`
     }).join("")
     const revisiones = revisarContraMaquina(plan.medidas as [number, number], maquina, ops.map((o) => ({ rpm: o.rpm, avance: o.avance })), enIngles)
-    const avisosHoja = [...plan.advertencias.map((a) => tr(a)), ...revisiones]
+    const avisosHoja = [...plan.advertencias.map((a) => tr(a)), ...revisiones, ...(anidarHojas ? avisosAnidado : [])]
     const seguridadHoja = plasma ? 20 : 5
-    const hojaAnidada = anidarHojas && anidado ? `${anidado.totalPiezas} ${tr("piezas en")} ${anidado.hojas.length} ${tr(anidado.hojas.length === 1 ? "hoja" : "hojas")} ${tr("de")} ${numero(hoja.ancho) || 1220} × ${numero(hoja.largo) || 2440} mm · ${tr("aprovechamiento")} ${Math.round(anidado.aprovechamiento * 100)}%${anidado.hojas.length > 1 ? ` · ${tr("hoja")} ${hojaActual + 1}` : ""}` : ""
+    const hojaAnidada = anidarHojas && anidado ? `${anidado.totalPiezas} ${tr("piezas en")} ${anidado.hojas.length} ${tr(anidado.hojas.length === 1 ? "hoja" : "hojas")} ${tr("de")} ${numero(hoja.ancho) || 1220} × ${numero(hoja.largo) || 2440} mm · ${tr("aprovechamiento")} ${Math.round(anidado.aprovechamiento * 100)}%${Math.abs(anidado.aprovechamientoReal - anidado.aprovechamiento) >= 0.01 ? ` · ${tr("material real")} ${Math.round(anidado.aprovechamientoReal * 100)}%` : ""}${anidado.hojas.length > 1 ? ` · ${tr("hoja")} ${hojaActual + 1}` : ""}` : ""
     // cambios de herramienta en orden
     const cambios: string[] = []
     ops.forEach((o) => {
@@ -1119,6 +1128,8 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
                 <p className="m-0 rounded-[8px] bg-[#C2560A]/10 px-2.5 py-2 text-[12px] leading-snug text-[#F2D29B]">
                   <T>{anidado.totalPiezas}</T> <T>piezas en</T> <b className="text-white"><T>{anidado.hojas.length}</T> <T>{anidado.hojas.length === 1 ? "hoja" : "hojas"}</T></b> <T>de</T> {numero(hoja.ancho) || 1220} × {numero(hoja.largo) || 2440} <T>mm · aprovechamiento</T><T>{" "}</T>
                   <b className="text-white">{Math.round(anidado.aprovechamiento * 100)}%</b>
+                  {Math.abs(anidado.aprovechamientoReal - anidado.aprovechamiento) >= 0.01 && <> · <T>material real</T> <b className="text-white">{Math.round(anidado.aprovechamientoReal * 100)}%</b></>}
+                  {avisosAnidado.length > 0 && <span className="mt-1 block text-[#F6B8AE]">{avisosAnidado.slice(0, 3).map((a, i) => <span key={i} className="block">{a}</span>)}</span>}
                   {anidado.noCaben.length > 0 && <span className="mt-1 block text-[#F6B8AE]"><T>No caben en la hoja:</T> <T>{anidado.noCaben.slice(0, 3).join(", ")}</T>.</span>}
                 </p>
                 {anidado.hojas.length > 1 && (
