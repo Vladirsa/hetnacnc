@@ -509,6 +509,32 @@ function buildMoves(res,st){
   const [l1,l2,m1]=toSafe(last.p,last.a);push(l1,last.a,'P');if(m1)push(m1,last.a,'R');push(l2,last.a,'R');
   return moves;
 }
+/* Rápidos contra la pieza: un G0 no corta, así que si la fresa, el zanco o el porta pasan por dentro de la
+   pieza terminada es un choque seguro. Se recorre cada rápido por donde de verdad va la punta: en línea recta
+   con TCP o sin giro; si la máquina no tiene TCP y el rápido gira, cada eje se mueve por su lado y la punta
+   hace una curva, que aquí se reconstruye. Devuelve cuántos rápidos chocan y dónde está el primero. */
+function tipOnRapid(pv,mv,u,m,tl,tcp){
+  const rot=KIN_AXES[m.kin].length;const turns=rot&&mv.ang.some((v,q)=>Math.abs(v-pv.ang[q])>0.01);
+  if(tcp||!turns)return{p:V.lerp(pv.p,mv.p,u),a:V.norm(V.lerp(pv.a,mv.a,u))};
+  const ang=mv.ang.map((v,q)=>pv.ang[q]+(v-pv.ang[q])*u);const k=kinMats(m.kin,ang);const z=zeroOff();const c=m.rc;
+  let q=V.add(V.lerp(pv.pm,mv.pm,u),z);
+  if(isHeadKin(m.kin)){const Lp=m.pivot+tl.stickout+tl.holderLen;q=[q[0]-k.ha[0]*Lp,q[1]-k.ha[1]*Lp,q[2]-(k.ha[2]-1)*Lp];}
+  const R=k.R,d=V.sub(q,c);const Rt=v=>[R[0]*v[0]+R[3]*v[1]+R[6]*v[2],R[1]*v[0]+R[4]*v[1]+R[7]*v[2],R[2]*v[0]+R[5]*v[1]+R[8]*v[2]]; // la inversa de un giro es su transpuesta
+  return{p:V.add(Rt(d),c),a:V.norm(Rt(k.ha))};
+}
+function rapidCheck(moves,st){
+  const out={hits:0,first:-1,why:{}};if(!moves||!S.cloudF||!S.cloudC)return out;
+  const m=S.machine,tcp=useTCP();const chks={};
+  for(let i=1;i<moves.length;i++){
+    const mv=moves[i],pv=moves[i-1];if(mv.t!=='R'||pv.tid!==mv.tid||mv.kfail||pv.kfail)continue;
+    const tl=toolById(mv.tid);const chk=chks[tl.id]||(chks[tl.id]=checker(tl,st));
+    const d=Math.max(V.dist(pv.p,mv.p),V.dist(pv.pm,mv.pm));if(d<0.05)continue;
+    const n=clamp(Math.ceil(d/Math.max(tl.D*0.5,1)),2,48);let w=0;
+    for(let q=1;q<n&&!w;q++){const t=tipOnRapid(pv,mv,q/n,m,tl,tcp);w=chk(t.p,t.a,false);}
+    if(w){out.hits++;out.why[w]=(out.why[w]||0)+1;mv.rhit=w;if(out.first<0)out.first=i;}else if(mv.rhit)delete mv.rhit;
+  }
+  return out;
+}
 function annotateMoves(moves){
   const m=S.machine;let prev=null,jumps=0,cum=0,lenCut=0,limFail=0,changes=0;const tcp=useTCP();
   const fds={};const fdOf=id=>fds[id]||(fds[id]=feedsCalc(toolById(id)));const TOOL_CHANGE_MIN=0.5;
