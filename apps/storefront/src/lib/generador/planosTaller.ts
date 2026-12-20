@@ -131,7 +131,12 @@ export type DatosDoc = {
   taller?: string
   fecha?: string
   vetaLarga?: (nombre: string) => boolean // la veta corre a lo largo (si el material tiene veta)
+  /** Número que lleva grabado cada pieza en la hoja (índice de m.piezas → número). Sin él, su lugar en la lista + 1. */
+  numero?: (indice: number) => number
 }
+
+/** El número de la pieza en planos y etiquetas: el mismo que va grabado en la hoja de corte. */
+const numeroDePieza = (d: DatosDoc, indice: number) => d.numero?.(indice) ?? indice + 1
 
 const encabezado = (d: DatosDoc, sub: string) =>
   `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px"><div><h1>${esc(d.nombre)}</h1><div class="gris">${esc(sub)}</div></div><div class="gris" style="text-align:right">${d.taller ? `<b>${esc(d.taller)}</b><br>` : ""}${esc(d.fecha || new Date().toLocaleDateString("es-MX"))}</div></div>`
@@ -150,7 +155,7 @@ export function htmlPlanos(d: DatosDoc): string {
   c += `</div></div><p class="nota">Medidas en milímetros. Colores: estructura, puertas y frentes (azul), fondo (café), cubierta (gris).</p></section>`
   // hoja 2: lista de corte
   c += `<section class="hoja">${encabezado(d, "Lista de corte")}<table style="margin-top:8px"><tr><th>#</th><th>Pieza</th><th>Cant.</th><th>Largo</th><th>Ancho</th><th>Grosor</th><th>Material</th><th>Canto</th><th>Barr.</th></tr>`
-  c += lista.map((f) => `<tr><td>${f.nums.join(", ")}</td><td>${esc(f.nombres.join(" / "))}<div class="nota">${esc(ROL[f.rol] || f.rol)}</div></td><td class="n">${f.nums.length}</td><td class="n">${f.largo}</td><td class="n">${f.ancho}</td><td class="n">${f.grosor}</td><td>${esc(f.material)}</td><td>${f.canto}</td><td class="n">${f.barrenos || ""}</td></tr>`).join("")
+  c += lista.map((f) => `<tr><td>${f.nums.map((n) => numeroDePieza(d, n - 1)).sort((a, b) => a - b).join(", ")}</td><td>${esc(f.nombres.join(" / "))}<div class="nota">${esc(ROL[f.rol] || f.rol)}</div></td><td class="n">${f.nums.length}</td><td class="n">${f.largo}</td><td class="n">${f.ancho}</td><td class="n">${f.grosor}</td><td>${esc(f.material)}</td><td>${f.canto}</td><td class="n">${f.barrenos || ""}</td></tr>`).join("")
   c += `</table><p class="nota">Canto: L = orillas largas, C = orillas cortas con canto. Las medidas son finales (sin descontar el grueso del canto). El número de pieza (#) es el de las etiquetas y los planos.</p></section>`
   // planos por pieza (dos por hoja)
   for (let i = 0; i < m.piezas.length; i += 2) {
@@ -160,7 +165,7 @@ export function htmlPlanos(d: DatosDoc): string {
       if (!p) continue
       const md = medidasPieza(p)
       const veta = materialDe(p.material).veta ? (d.vetaLarga?.(p.nombre) === false ? "a lo ancho" : "a lo largo") : ""
-      c += `<div class="pieza"><h3>#${k + 1} · ${esc(p.nombre)} <span class="gris">— ${md.largo} × ${md.ancho} × ${md.grosor} mm · ${esc(materialDe(p.material).nombre)} · canto ${md.canto}${veta ? ` · veta ${veta}` : ""}</span></h3>${svgPieza(p, 560)}`
+      c += `<div class="pieza"><h3>#${numeroDePieza(d, k)} · ${esc(p.nombre)} <span class="gris">— ${md.largo} × ${md.ancho} × ${md.grosor} mm · ${esc(materialDe(p.material).nombre)} · canto ${md.canto}${veta ? ` · veta ${veta}` : ""}</span></h3>${svgPieza(p, 560)}`
       if (p.barrenos.length) {
         const grupos = new Map<string, { n: number; pts: string[] }>()
         const us = p.contorno.map((q) => q[0]), vs = p.contorno.map((q) => q[1])
@@ -196,8 +201,8 @@ export function htmlEtiquetas(d: DatosDoc, copias = 1): string {
       const md = medidasPieza(p)
       const mat = materialDe(p.material).nombre
       const veta = materialDe(p.material).veta ? (d.vetaLarga?.(p.nombre) === false ? " · veta ↕" : " · veta ↔") : ""
-      const texto = `HETNA|${d.nombre.slice(0, 40)}|#${i + 1}|${p.nombre.slice(0, 40)}|${md.largo}x${md.ancho}x${md.grosor}|${mat}|canto ${md.canto}`
-      ets.push(`<div class="e">${svgQR(texto, 90)}<div class="t"><span class="n">#${i + 1}${copias > 1 ? ` <span class="g">(${c + 1}/${copias})</span>` : ""}</span><span class="p">${esc(p.nombre)}</span><span class="m">${md.largo} × ${md.ancho}</span><span class="g">${md.grosor} mm · ${esc(mat)}</span><span class="g">Canto ${md.canto}${veta}${p.barrenos.length ? ` · ${p.barrenos.length} barr.` : ""}</span><span class="g">${esc(d.nombre)}</span></div></div>`)
+      const texto = `HETNA|${d.nombre.slice(0, 40)}|#${numeroDePieza(d, i)}|${p.nombre.slice(0, 40)}|${md.largo}x${md.ancho}x${md.grosor}|${mat}|canto ${md.canto}`
+      ets.push(`<div class="e">${svgQR(texto, 90)}<div class="t"><span class="n">#${numeroDePieza(d, i)}${copias > 1 ? ` <span class="g">(${c + 1}/${copias})</span>` : ""}</span><span class="p">${esc(p.nombre)}</span><span class="m">${md.largo} × ${md.ancho}</span><span class="g">${md.grosor} mm · ${esc(mat)}</span><span class="g">Canto ${md.canto}${veta}${p.barrenos.length ? ` · ${p.barrenos.length} barr.` : ""}</span><span class="g">${esc(d.nombre)}</span></div></div>`)
     })
   let c = `<div class="barra">${ets.length} etiquetas de 70 × 37 mm (hoja A4 de 24) <button onclick="print()">Imprimir</button></div>`
   for (let i = 0; i < ets.length; i += 24) c += `<section class="hoja">${ets.slice(i, i + 24).join("")}</section>`
