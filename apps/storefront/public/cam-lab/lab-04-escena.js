@@ -150,9 +150,31 @@ function buildToolMesh(tl=tool()){
   toolGroup.userData.holder=[holderMesh,sp];
   applyVisibility();
 }
-const VIS={part:true,stock:true,path:true,needles:false,holder:true,machine:false};
+/* Mapa de colores de lo cortado contra la pieza: verde = igual a la pieza, azul = sobra material (más azul, más
+   sobra; tope a 2 mm), rojo = el programa cortó de más. Se dibuja sobre lo cortado, con los datos de cutCompare. */
+let cmpMesh=null;
+function buildCompareMesh(){
+  if(cmpMesh){workGroup.remove(cmpMesh);cmpMesh.geometry.dispose();cmpMesh.material.dispose();cmpMesh=null;}
+  const mp=S.cmp&&S.cmp.checked&&S.cmp.map;if(!mp)return;
+  const{gx,gy,dev,alt,cyl}=mp;const pos=new Float32Array(gx*gy*3),col=new Float32Array(gx*gy*3),idx=[];
+  for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){const c=j*gx+i,h=alt[c]+0.06,x=mp.x0+i*mp.step+mp.off; // apenas encima, para que no parpadee con el material
+    if(cyl){const th=j*mp.dT;pos[c*3]=x;pos[c*3+1]=h*Math.sin(th);pos[c*3+2]=h*Math.cos(th);}else{pos[c*3]=x;pos[c*3+1]=mp.y0+j*mp.step+mp.off;pos[c*3+2]=h;}
+    const d=dev[c];let r=0.16,g=0.72,b=0.38;
+    if(d<0){r=0.93;g=0.18;b=0.16;}else if(d>0){const u=0.35+0.65*Math.min(1,d/2);r=0.16+0.02*u;g=0.72-0.34*u;b=0.38+0.57*u;}
+    col[c*3]=r;col[c*3+1]=g;col[c*3+2]=b;}
+  const ok=c=>!Number.isNaN(dev[c]);const jn=cyl?gy:gy-1;
+  for(let j=0;j<jn;j++)for(let i=0;i<gx-1;i++){const a=j*gx+i,b2=a+1,c=((j+1)%gy)*gx+i,d=c+1;if(ok(a)&&ok(b2)&&ok(c)&&ok(d))idx.push(a,b2,d,a,d,c);}
+  if(!idx.length)return;
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('color',new THREE.BufferAttribute(col,3));geo.setIndex(new THREE.Uint32BufferAttribute(idx,1));
+  geo.computeVertexNormals(); // con luz, para que se siga leyendo la forma de la pieza
+  cmpMesh=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));cmpMesh.renderOrder=3;workGroup.add(cmpMesh);applyVisibility();
+}
+const VIS={part:true,stock:true,path:true,needles:false,holder:true,machine:false,compare:false};
 function applyVisibility(){
-  if(partMesh)partMesh.visible=VIS.part;if(stockMesh)stockMesh.visible=VIS.stock;pathGroup.visible=VIS.path;if(needleObj)needleObj.visible=VIS.needles;
+  // con «Comparar» encendido se esconden la pieza y el bruto: taparían el mapa (el bruto empieza entero) o se encimarían con él
+  const cmpOn=VIS.compare&&!!cmpMesh;
+  if(partMesh)partMesh.visible=VIS.part&&!cmpOn;if(stockMesh)stockMesh.visible=VIS.stock&&!cmpOn;if(cmpMesh)cmpMesh.visible=VIS.compare;
+  document.querySelectorAll('#legend span').forEach(e=>{e.hidden=e.hasAttribute('data-cmp')?!cmpOn:cmpOn;});pathGroup.visible=VIS.path;if(needleObj)needleObj.visible=VIS.needles;
   (toolGroup.userData.holder||[]).forEach(o=>o.visible=VIS.holder);
 }
 function fitView(kind){
@@ -260,7 +282,7 @@ async function compute(){
     setBusy('Enlazando pasadas y resolviendo ejes de máquina…',0.97);await tick();
     const moves=buildMoves(res,st);S.moves=moves;S.job={res,kind:st.kind,ms:now()-t0,toolId:tl.id};
     S.jobStats=annotateMoves(moves);S.jobStats.rapid=rapidCheck(moves,st);
-    setBusy('Comparando lo cortado contra la pieza…',0.99);await tick();S.cmp=cutCompare(moves);
+    setBusy('Comparando lo cortado contra la pieza…',0.99);await tick();S.cmp=cutCompare(moves);buildCompareMesh();{const bt=document.querySelector('#viewToggles [data-v="compare"]');if(bt)bt.hidden=!(S.cmp&&S.cmp.checked);}
     S.gcode=null;S.outs={};
     buildPathObjects();buildToolMesh();resetStockCut();stockSolid(false);SIM.t=0;
     S.stale=false;refreshOutputs();renderReport();askPreview();

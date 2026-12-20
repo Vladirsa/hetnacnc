@@ -668,11 +668,18 @@ function compararConPieza(zCorte: number, hasta = 30, zProfundo: number | null =
         const a = [ida ? -30 : 30, y, z], b = [ida ? 30 : -30, y, z];
         moves.push({ p: a, a: [0, 0, 1], t: "F", tid: tl.id }, { p: b, a: [0, 0, 1], t: "F", tid: tl.id }); ida = !ida;
       }
-      return cutCompare(moves);
+      const r = cutCompare(moves), m = r.map; // el mapa no viaja en el JSON: aquí se resume para probarlo
+      let igual = 0, sobra = 0, deMas = 0, yDeMas = [1e9, -1e9], altoDeMas = 0, sobraMax = 0;
+      for (let j = 0; j < m.gy; j++) for (let i = 0; i < m.gx; i++) {
+        const d = m.dev[j * m.gx + i]; if (Number.isNaN(d)) continue;
+        if (d === 0) igual++; else if (d > 0) { sobra++; sobraMax = Math.max(sobraMax, d); }
+        else { deMas++; const y = m.y0 + j * m.step + m.off; yDeMas = [Math.min(yDeMas[0], y), Math.max(yDeMas[1], y)]; altoDeMas = m.alt[j * m.gx + i]; }
+      }
+      return Object.assign({}, r, { mapa: { igual, sobra, deMas, yDeMas, altoDeMas, sobraMax, enJson: JSON.stringify(r).includes("dev") } });
     })(${JSON.stringify({ z: zCorte, hasta, zProfundo })}))`,
       ctx
     )
-  ) as { checked: boolean; within: number; gougeMax: number; gougePct: number; excessMax: number; excessP95: number; gougeAt: [number, number] | null }
+  ) as { checked: boolean; within: number; gougeMax: number; gougePct: number; excessMax: number; excessP95: number; gougeAt: [number, number] | null; mapa: { igual: number; sobra: number; deMas: number; yDeMas: [number, number]; altoDeMas: number; sobraMax: number; enJson: boolean } }
 }
 
 test("comparar con la pieza: un programa que deja la cara justo a su altura sale limpio", () => {
@@ -687,6 +694,18 @@ test("comparar con la pieza: una pasada 2 mm más honda se detecta como «cortó
   assert.ok(Math.abs(r.gougeMax - 2) < 0.05, `cortó de más ${r.gougeMax}`)
   assert.ok(r.gougePct > 5 && r.gougePct < 30)
   assert.ok(Math.abs(r.gougeAt![1]) < 4, `el peor punto está en la pasada de en medio (Y ${r.gougeAt![1]})`)
+})
+test("mapa de colores: cada casilla dice si quedó igual, sobra o se cortó de más, y dónde", () => {
+  const limpio = compararConPieza(-5).mapa
+  assert.ok(limpio.igual > 100 && limpio.sobra === 0 && limpio.deMas === 0, JSON.stringify(limpio))
+  assert.equal(limpio.enJson, false, "el mapa no se manda junto con el resumen")
+  const hondo = compararConPieza(-5, 30, -7).mapa // la pasada de en medio va 2 mm más honda
+  assert.ok(hondo.deMas > 0 && hondo.igual > hondo.deMas)
+  assert.ok(hondo.yDeMas[0] > -5 && hondo.yDeMas[1] < 5, `lo rojo queda en la franja de en medio (Y ${hondo.yDeMas})`)
+  assert.ok(Math.abs(hondo.altoDeMas + 7) < 0.05, `y se dibuja a la altura cortada (Z ${hondo.altoDeMas})`)
+  const mitad = compararConPieza(-5, 0).mapa // sólo barrió la mitad
+  assert.ok(mitad.sobra > 50 && mitad.igual > 50 && mitad.deMas === 0)
+  assert.ok(Math.abs(mitad.sobraMax - 5) < 0.05)
 })
 test("comparar con la pieza: si el programa se queda corto o no termina, se ve como sobrante", () => {
   const alto = compararConPieza(-3) // 2 mm arriba de la pieza en todos lados

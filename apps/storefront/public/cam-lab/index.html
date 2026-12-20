@@ -839,6 +839,7 @@ label.c input{width:17px;height:17px}
         <button data-v="path" class="on">Trayectoria</button>
         <button data-v="needles">Ejes</button>
         <button data-v="holder" class="on">Porta</button>
+        <button data-v="compare" hidden title="Compara lo cortado contra la pieza. Verde: igual a la pieza. Azul: sobra material (más azul, más sobra). Rojo: el programa cortó de más.">Comparar</button>
         <button data-v="machine">Vista máquina</button>
       </div>
       <div class="vt">
@@ -851,6 +852,9 @@ label.c input{width:17px;height:17px}
       <span><i style="background:var(--warn)"></i>Reorientado</span>
       <span><i style="background:var(--bad)"></i>Colisión / límite</span>
       <span><i style="background:var(--rapid)"></i>Rápido</span>
+      <span data-cmp hidden><i style="background:#29b861"></i>Igual a la pieza</span>
+      <span data-cmp hidden><i style="background:#2e61f2"></i>Sobra material</span>
+      <span data-cmp hidden><i style="background:#ed2e29"></i>Cortó de más</span>
     </div>
     <div class="simbar">
       <button class="ib" id="simReset" aria-label="Reiniciar simulación"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 2h2v12H3zM6 8l8-6v12z"/></svg></button>
@@ -877,9 +881,9 @@ label.c input{width:17px;height:17px}
 <script src="vendor/three-r128/STLLoader.js"></script>
 <script src="vendor/three-r128/OBJLoader.js"></script>
 <script src="lab-01-motor.js?v=r8"></script>
-<script src="lab-02-estrategias.js?v=r15"></script>
-<script src="lab-04-escena.js?v=r15"></script>
-<script src="lab-05-interfaz.js?v=r12"></script>
+<script src="lab-02-estrategias.js?v=r16"></script>
+<script src="lab-04-escena.js?v=r16"></script>
+<script src="lab-05-interfaz.js?v=r16"></script>
 <script src="lab-06-bibliotecas.js?v=r11"></script>
 <script src="lab-07-proyectos.js?v=r4"></script>
 <script>
