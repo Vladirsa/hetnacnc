@@ -50,17 +50,20 @@ const MATERIALS={
   cera:{name:'Cera / espuma de modelado',vc:[300,600],fz6:[0.10,0.30]},
 };
 const CTRL={
-  mach3:{name:'Mach3',tcp:false,maxAxes:6,style:'iso',comment:'paren'},
-  mach4:{name:'Mach4',tcp:false,maxAxes:6,style:'iso',comment:'paren'},
-  linuxcnc:{name:'LinuxCNC',tcp:true,maxAxes:9,style:'iso',comment:'paren'},
-  grbl:{name:'GRBL (3 ejes)',tcp:false,maxAxes:3,style:'iso',comment:'paren'},
+  // cv: el control acepta G64 (velocidad constante: no frena en cada punto y el tallado no queda marcado).
+  // dwell: acepta G4 P en segundos, para esperar a que el husillo tome velocidad antes de entrar al material.
+  // Sólo se marcan los controles donde se conoce la sintaxis; los industriales esperan solos la señal de velocidad.
+  mach3:{name:'Mach3',cv:true,dwell:true,tcp:false,maxAxes:6,style:'iso',comment:'paren'},
+  mach4:{name:'Mach4',cv:true,dwell:true,tcp:false,maxAxes:6,style:'iso',comment:'paren'},
+  linuxcnc:{name:'LinuxCNC',dwell:true,tcp:true,maxAxes:9,style:'iso',comment:'paren'},
+  grbl:{name:'GRBL (3 ejes)',dwell:true,tcp:false,maxAxes:3,style:'iso',comment:'paren'},
   fanuc:{name:'Fanuc (G43.4)',tcp:true,maxAxes:9,style:'iso',comment:'paren'},
   haas:{name:'Haas (G234)',tcp:true,maxAxes:9,style:'iso',comment:'paren'},
   siemens:{name:'Siemens 840D (TRAORI)',tcp:true,maxAxes:9,style:'iso',comment:'semi'},
   heidenhain:{name:'Heidenhain TNC (M128)',tcp:true,maxAxes:9,style:'heid',comment:'semi'},
   // Perfiles que parten de uno de los dialectos de arriba (base) y cambian lo que su control no acepta.
   // Son puntos de partida: cada uno se confirma en máquina con el registro de "programas probados".
-  uccnc:{name:'UCCNC',base:'mach3',ext:'nc',tcp:false,maxAxes:6,style:'iso',comment:'paren'},
+  uccnc:{name:'UCCNC',cv:true,dwell:true,base:'mach3',ext:'nc',tcp:false,maxAxes:6,style:'iso',comment:'paren'},
   planetcnc:{name:'PlanetCNC',base:'mach3',ext:'nc',tcp:false,maxAxes:6,style:'iso',comment:'paren'},
   eding:{name:'EdingCNC',base:'mach3',ext:'nc',tcp:false,maxAxes:6,style:'iso',comment:'paren'},
   masso:{name:'MASSO G3',base:'mach3',ext:'nc',tcp:false,maxAxes:5,style:'iso',comment:'paren'},
@@ -69,7 +72,7 @@ const CTRL={
   ncstudio:{name:'Weihong NcStudio',base:'mach3',ext:'nc',tcp:false,maxAxes:4,style:'iso',comment:'paren',noG43:true,manualTC:true},
   dsp:{name:'DSP de mano: RichAuto A11 / B11 / A18, Weihong NK105',base:'grbl',ext:'nc',tcp:false,maxAxes:4,style:'iso',comment:'paren',noComments:true,noCool:true,header:'G21 G90 G17',noG54:true,
     note:'Formato mínimo: sin comentarios, sin cambio de herramienta, sin G43 ni refrigerante. Estos controles fijan la velocidad de los rápidos en el mando, y algunos ignoran la F del programa: revisa el avance en el mando.'},
-  fluidnc:{name:'FluidNC / grblHAL (4 ejes o más)',base:'grbl',ext:'nc',tcp:false,maxAxes:6,style:'iso',comment:'paren'},
+  fluidnc:{name:'FluidNC / grblHAL (4 ejes o más)',dwell:true,base:'grbl',ext:'nc',tcp:false,maxAxes:6,style:'iso',comment:'paren'},
   marlin:{name:'Marlin (MPCNC, LowRider, impresora convertida)',base:'grbl',ext:'gcode',tcp:false,maxAxes:3,style:'iso',comment:'semi',noCool:true,header:'G21 G90',noG54:true,end:'',
     note:'Marlin no conoce M6 ni M30: el programa termina apagando el husillo. Si tu husillo no se controla desde la tarjeta, enciéndelo a mano.'},
   rrf:{name:'Duet / RepRapFirmware (modo CNC)',base:'grbl',ext:'gcode',tcp:false,maxAxes:4,style:'iso',comment:'semi',header:'G21 G90 G17',end:'',

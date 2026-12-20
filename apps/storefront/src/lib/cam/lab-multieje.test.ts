@@ -69,12 +69,12 @@ const PRESET: Record<Cin, string> = { xyza: "r4", ab_mixed: "ab", ac_table: "ac"
 const CINES = Object.keys(EJES) as Cin[]
 
 type Trabajo = { texto: string; cero: V3; largoPivote: number; avance: number; penetracion: number; puntos: V3[]; angulos: number[][]; tipos: string[] }
-function trabajo(cin: Cin, ctrl: string, opciones: { tcp?: boolean; inv?: boolean; pivote?: number; rotY?: boolean; letra?: string } = {}): Trabajo {
+function trabajo(cin: Cin, ctrl: string, opciones: { tcp?: boolean; inv?: boolean; pivote?: number; rotY?: boolean; letra?: string; espera?: number } = {}): Trabajo {
   const correr = motor()
   return correr<Trabajo>(
     `
     const m = JSON.parse(JSON.stringify(MACHINES[e.preset])); m.tcp = !!e.tcp; if (e.pivote !== null) m.pivot = e.pivote; m.rotY = e.rotY; m.rotLetter = e.letra;
-    S.machine = m; S.post.ctrl = e.ctrl; S.post.inv = !!e.inv; S.post.dec = 4; S.partName = "prueba";
+    S.machine = m; S.post.ctrl = e.ctrl; S.post.inv = !!e.inv; S.post.dec = 4; S.partName = "prueba"; if (e.espera !== null) S.post.dwell = e.espera;
     S.stock = { type: "box", min: [-60, -40, -20], max: [60, 40, 15] }; S.zero = { top: "tc", rot: "c" };
     const tl = tool(), tcp = useTCP(), N = 60, moves = [], puntos = [], angulos = [], tipos = [];
     let prev = null, antes = null;
@@ -92,7 +92,7 @@ function trabajo(cin: Cin, ctrl: string, opciones: { tcp?: boolean; inv?: boolea
     S.moves = moves; const fd = feedsCalc(tl);
     return { texto: postProcess().text, cero: zeroOff(), largoPivote: m.pivot + tl.stickout + tl.holderLen, avance: fd.feed, penetracion: fd.plunge, puntos, angulos, tipos };
   `,
-    { preset: PRESET[cin], ctrl, tcp: opciones.tcp ?? false, inv: opciones.inv ?? false, pivote: opciones.pivote ?? null, rotY: opciones.rotY ?? false, letra: opciones.letra ?? "A" }
+    { preset: PRESET[cin], ctrl, tcp: opciones.tcp ?? false, inv: opciones.inv ?? false, pivote: opciones.pivote ?? null, rotY: opciones.rotY ?? false, letra: opciones.letra ?? "A", espera: opciones.espera ?? null }
   )
 }
 
@@ -426,4 +426,27 @@ test("prueba de giro: programa seguro (sin husillo, sin Z) y respeta «Invertir�
   // sin ejes rotativos o con Heidenhain: se explica, no se inventa un programa
   assert.ok(pruebaGiro("r3", "mach3").error)
   assert.ok(pruebaGiro("bc", "heidenhain").error)
+})
+
+// ---------- Tallado limpio: velocidad constante y husillo a velocidad antes de entrar ----------
+test("Mach3: velocidad constante (G64) y pausa del husillo justo después de encenderlo", () => {
+  const t = trabajo("xyza", "mach3").texto, l = t.split("\n")
+  assert.ok(l.includes("G64"), "falta G64")
+  const i = l.findIndex((x) => /^S\d+ M3$/.test(x))
+  assert.ok(i > 0 && /^G4 P3 \(PAUSA/.test(l[i + 1]), `tras el M3 debe ir la pausa: ${l[i + 1]}`)
+  assert.ok(l.indexOf("G64") < i, "G64 va antes de arrancar")
+  // la pausa va antes del primer movimiento
+  assert.ok(i + 1 < l.findIndex((x) => /^G0 /.test(x)))
+})
+test("la pausa se puede cambiar o quitar, y cada control recibe sólo lo que entiende", () => {
+  assert.match(trabajo("xyza", "mach3", { espera: 5.5 }).texto, /^G4 P5\.5 /m)
+  assert.doesNotMatch(trabajo("xyza", "mach3", { espera: 0 }).texto, /^G4 /m)
+  const linux = trabajo("ac_table", "linuxcnc", { tcp: true }).texto
+  assert.match(linux, /^G64 P0\.02$/m); assert.match(linux, /^G4 P3 /m)
+  // industriales y mandos de mano: ni G64 ni pausa (esperan solos la velocidad, o no se conoce su sintaxis)
+  for (const [cin, ctrl, tcp] of [["bc_table", "fanuc", true], ["bc_table", "haas", true], ["bc_head", "siemens", true], ["xyza", "dsp", false], ["xyza", "ncstudio", false]] as [Cin, string, boolean][]) {
+    const x = trabajo(cin, ctrl, { tcp }).texto
+    assert.doesNotMatch(x, /^G4\b/m, `${ctrl}: no debe llevar pausa`)
+    assert.doesNotMatch(x, /^G64/m, `${ctrl}: no debe llevar G64`)
+  }
 })

@@ -235,7 +235,7 @@ async function deliverOutput(copy){
   if(k==='gcode')askVerify();
 }
 function syncPostUI(){
-  const c=S.post,m=S.machine,ctrl=CTRL[c.ctrl];$('#p_cool').value=c.cool;$('#p_dec').value=c.dec;$('#p_prog').value=c.prog;$('#p_lines').checked=c.lines;$('#p_inv').checked=c.inv;
+  const c=S.post,m=S.machine,ctrl=CTRL[c.ctrl];$('#p_cool').value=c.cool;$('#p_dec').value=c.dec;$('#p_dwell').value=c.dwell===undefined?3:c.dwell;$('#p_dwellWrap').hidden=!ctrl.dwell;$('#p_prog').value=c.prog;$('#p_lines').checked=c.lines;$('#p_inv').checked=c.inv;
   const axes=KIN_AXES[m.kin];let note='';
   if(!axes.length)note='Trabajo de 3 ejes: salida XYZ estándar.';
   else if(useTCP())note=`${ctrl.name} con TCP: el programa lleva coordenadas de pieza y el control compensa la rotación (${{fanuc:'G43.4',haas:'G234',siemens:'TRAORI',heidenhain:'M128',linuxcnc:'cinemática TCP de LinuxCNC, p. ej. xyzac-trt-kins'}[dialOf(c.ctrl)]||'TCP'}).`;
@@ -248,6 +248,7 @@ function syncPostUI(){
 function initPostUI(){
   syncPostUI();
   $('#p_cool').addEventListener('change',e=>{S.post.cool=e.target.value;refreshPostIfAny();refreshOutputs();});
+  $('#p_dwell').addEventListener('change',e=>{const v=parseFloat(e.target.value);S.post.dwell=clamp(Number.isFinite(v)?v:3,0,30);e.target.value=S.post.dwell;refreshPostIfAny();refreshOutputs();});
   $('#p_dec').addEventListener('change',e=>{S.post.dec=clamp(parseInt(e.target.value)||3,1,5);e.target.value=S.post.dec;refreshPostIfAny();refreshOutputs();});
   $('#p_prog').addEventListener('change',e=>{S.post.prog=parseInt(e.target.value)||1000;refreshPostIfAny();refreshOutputs();});
   $('#p_lines').addEventListener('change',e=>{S.post.lines=e.target.checked;refreshPostIfAny();refreshOutputs();});

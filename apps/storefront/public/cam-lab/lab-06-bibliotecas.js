@@ -28,7 +28,7 @@ function cleanMachine(m){
 }
 function cleanPost(p){
   if(!p||typeof p!=='object'||!CTRL[p.ctrl])return null;
-  return{ctrl:p.ctrl,cool:['M8','M7','none'].includes(p.cool)?p.cool:'M8',dec:Math.round(num(p.dec,3,1,5)),prog:Math.round(num(p.prog,1000,1,99999)),lines:!!p.lines,inv:!!p.inv,pre:cleanLines(p.pre),end:cleanLines(p.end)};
+  return{ctrl:p.ctrl,cool:['M8','M7','none'].includes(p.cool)?p.cool:'M8',dec:Math.round(num(p.dec,3,1,5)),dwell:num(p.dwell,3,0,30),prog:Math.round(num(p.prog,1000,1,99999)),lines:!!p.lines,inv:!!p.inv,pre:cleanLines(p.pre),end:cleanLines(p.end)};
 }
 // Los comandos extra van tal cual al programa: solo caracteres de G-code, sin saltos raros.
 function cleanLines(t){return String(t||'').split(/\r?\n/).map(l=>l.replace(/[^\x20-\x7E]/g,'').trim().slice(0,80)).filter(Boolean).slice(0,12).join('\n');}
