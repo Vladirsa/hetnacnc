@@ -1,4 +1,4 @@
-// Inglés del «Revisor del diseño» de Un mueble (components/hetna/cam/muebles/RevisorDiseno.tsx
+// Inglés del «Revisor del diseño» y del árbol de estructura de Un mueble (components/hetna/cam/muebles/RevisorDiseno.tsx
 // y lib/muebles/revisor.ts). Las frases con números se traducen con reglas.
 export const EN_REVISOR: Record<string, string> = {
   "Revisor del diseño": "Design reviewer",
@@ -18,9 +18,22 @@ export const EN_REVISOR: Record<string, string> = {
   "Repisas largas se pueden pandear": "Long shelves can sag",
   "Usar tablero de 18 mm": "Use 18 mm board",
   "Puedes ahorrar una hoja": "You can save a sheet",
+
+  // Árbol de estructura (ArbolEstructura.tsx)
+  "Estructura del mueble": "Furniture structure",
+  "Estructura": "Carcass",
+  "Repisas": "Shelves",
+  "Puertas y frentes": "Doors and fronts",
+  "Fondo y cubierta": "Back and top",
+  "Lado izquierdo": "Left side",
+  "Lado derecho": "Right side",
+  "Frente interior": "Inner front",
+  "Trasera": "Back",
+  "Cubierta": "Countertop",
 }
 
 export const REGLAS_REVISOR: [RegExp, string][] = [
+  [/^Cajón (\d+)$/, "Drawer $1"],
   [/^Puedes ahorrar (\d+) hojas$/, "You can save $1 sheets"],
   [/^Bajar (\d+) mm$/, "Lower by $1 mm"],
   [/^No cabe en la hoja elegida: (.+)\. Con la hoja (.+) sí cabe\.$/, "Does not fit on the chosen sheet: $1. It fits on the $2 sheet."],
