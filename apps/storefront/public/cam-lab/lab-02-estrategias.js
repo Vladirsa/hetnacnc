@@ -637,6 +637,8 @@ function cutCompare(moves){
   }else{const zTop=M.bmax[2]+5;
     for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){const x=G.x0+(i*k+0.5)*cell,y=G.y0+(j*k+0.5)*cell;P[j*gx+i]=raycast(M,x,y,zTop,0,0,-1,1e6)?zTop-HIT.t:NaN;}}
   const tol=0.2;let n=0,ok=0,gougeMax=0,gougeN=0,excessMax=0;const ex=[];let gougeAt=null;
+  const dev=new Float32Array(gx*gy).fill(NaN),alt=new Float32Array(gx*gy); // desviación por casilla (+ sobra, − cortó de más) y altura cortada
+  for(let j=0;j<gy;j++)for(let i=0;i<gx;i++)alt[j*gx+i]=H[(j*k)*nx+i*k];
   // en el cilindro el ángulo da la vuelta: la última fila es vecina de la primera
   const j0=cyl?0:1,j1=cyl?gy:gy-1;
   for(let j=j0;j<j1;j++)for(let i=1;i<gx-1;i++){
@@ -648,10 +650,13 @@ function cutCompare(moves){
     if(g>tol){gougeN++;if(g>gougeMax){gougeMax=g;gougeAt=cyl?[G.x0+(i*k+0.5)*cell,(j*k)*G.dT*RAD]:[G.x0+(i*k+0.5)*cell,G.y0+(j*k+0.5)*cell];}}
     if(e>0){ex.push(e);if(e>excessMax)excessMax=e;}else ex.push(0);
     if(g<=tol&&e<=tol)ok++;
+    dev[j*gx+i]=g>tol?-g:e>tol?e:0;
   }
   if(!n)return out;
   ex.sort((a,b)=>a-b);
-  return{checked:true,cyl,cells:n,within:ok/n*100,tol,gougeMax,gougePct:gougeN/n*100,gougeAt,excessMax,excessP95:ex[Math.min(ex.length-1,Math.floor(ex.length*0.95))]};
+  const res={checked:true,cyl,cells:n,within:ok/n*100,tol,gougeMax,gougePct:gougeN/n*100,gougeAt,excessMax,excessP95:ex[Math.min(ex.length-1,Math.floor(ex.length*0.95))]};
+  Object.defineProperty(res,'map',{enumerable:false,value:{cyl,gx,gy,dev,alt,x0:G.x0,y0:G.y0,step:cell*k,off:cell*0.5,dT:cyl?G.dT*k:0}});
+  return res;
 }
 function rapidCheck(moves,st){
   const out={hits:0,first:-1,why:{},stock:rapidStockCheck(moves)};if(!moves||!S.cloudF||!S.cloudC)return out;

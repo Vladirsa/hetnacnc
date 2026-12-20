@@ -270,6 +270,8 @@ function initChrome(){
     // Ronda 4: llevaba al formulario de servicio de pago; ahora va directo al código
     {const c=document.querySelector('#outText');const p=(c&&c.closest('.codebox'))||document.querySelector('.pane[data-pane="post"]');if(p)requestAnimationFrame(()=>p.scrollIntoView({behavior:'smooth',block:'center'}));}});
   $('#btnCompute').addEventListener('click',compute);$('#btnCompute2').addEventListener('click',compute);
+  // ?ver=comparar abre el laboratorio con el mapa de colores encendido (sirve para mandar la liga a soporte)
+  if(QS.get('ver')==='comparar'){VIS.compare=true;VIS.path=false;$$('#viewToggles button').forEach(b=>b.classList.toggle('on',!!VIS[b.dataset.v]));}
   $('#viewToggles').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.v;VIS[k]=!VIS[k];b.classList.toggle('on',VIS[k]);applyVisibility();});
   $$('[data-cam]').forEach(b=>b.addEventListener('click',()=>fitView(b.dataset.cam)));
   $('#simPlay').addEventListener('click',()=>{if(!S.moves)return;if(SIM.t>=simTotal())SIM.t=0,resetStockCut();setPlaying(!SIM.playing);});
