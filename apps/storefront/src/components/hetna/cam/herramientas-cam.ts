@@ -1,14 +1,13 @@
-// Las herramientas del programa único del CAM, en el orden en que se usan: diseñar → fabricar → probar.
-// `tambien`: otras ligas que viven dentro de la misma entrada del menú (pantallas unidas). Por ejemplo,
-// "Diseñar" y el CAM 2D son una sola pantalla con dos secciones; /cam/subir sigue existiendo pero ya no
-// tiene botón propio en el menú, se llega desde la barra de secciones de Diseñar.
+// Las herramientas del programa único del CAM, en el orden en que se usan: diseñar → maquinar.
+// `tambien`: otras ligas que viven dentro de la misma entrada del menú (pantallas unidas). «Maquinar» junta
+// todo lo que convierte un diseño ya terminado en G-code (router, láser y plasma 2D; 3, 4 y 5 ejes; torno)
+// y el simulador para probarlo. Cada liga de siempre (/cam/subir, /cam/lab, /cam/torno, /cam/simulador)
+// sigue existiendo: ahora se llega a ellas por la barra de secciones de Maquinar.
 export const PESTANAS: { href: string; corto: string; nombre: string; icono: string; grupo: string; tambien?: string[] }[] = [
-  { href: "/cam/disenar", corto: "Diseñar", nombre: "dibuja y fabrica", icono: "disenar", grupo: "Diseñar", tambien: ["/cam/subir"] },
+  { href: "/cam/disenar", corto: "Diseñar", nombre: "dibuja vectores, texto y formas", icono: "disenar", grupo: "Diseñar" },
   { href: "/cam/muebles", corto: "Muebles", nombre: "cocinas y muebles 3D", icono: "muebles", grupo: "Diseñar" },
   { href: "/cam/relieve", corto: "Relieve", nombre: "tallado y accesorios", icono: "relieve", grupo: "Diseñar", tambien: ["/cam/accesorios"] },
-  { href: "/cam/lab", corto: "3D", nombre: "3, 4 y 5 ejes", icono: "3d", grupo: "Fabricar" },
-  { href: "/cam/torno", corto: "Torno", nombre: "eje rotativo", icono: "torno", grupo: "Fabricar" },
-  { href: "/cam/simulador", corto: "Simulador", nombre: "prueba tu G-code", icono: "simulador", grupo: "Probar" },
+  { href: "/cam/subir", corto: "Maquinar", nombre: "genera el G-code y simúlalo", icono: "3d", grupo: "Maquinar", tambien: ["/cam/lab", "/cam/torno", "/cam/simulador"] },
 ]
 
 /** ¿Esta entrada del menú es la de la ruta actual? (cuenta también las ligas unidas dentro de ella) */
@@ -18,10 +17,12 @@ export function entradaActiva(p: { href: string; tambien?: string[] }, ruta: str
 }
 
 /** Pantallas unidas: una sola entrada del menú con varias secciones adentro. */
-export type SeccionUnida = { href: string; herramienta: "disenar" | "subir" | "relieve" | "accesorios"; titulo: string; nota: string }
-export const SECCIONES_DISENAR_FABRICAR: SeccionUnida[] = [
-  { href: "/cam/disenar", herramienta: "disenar", titulo: "Dibujar", nota: "vectores, texto y formas" },
-  { href: "/cam/subir", herramienta: "subir", titulo: "Fabricar", nota: "router, láser o plasma → G-code" },
+export type SeccionUnida = { href: string; herramienta: "subir" | "lab" | "torno" | "simulador" | "relieve" | "accesorios"; titulo: string; nota: string }
+export const SECCIONES_MAQUINAR: SeccionUnida[] = [
+  { href: "/cam/subir", herramienta: "subir", titulo: "Router, láser y plasma", nota: "corte y grabado 2D → G-code" },
+  { href: "/cam/lab", herramienta: "lab", titulo: "3, 4 y 5 ejes", nota: "piezas 3D: STL, STEP u OBJ → G-code" },
+  { href: "/cam/torno", herramienta: "torno", titulo: "Torno", nota: "eje rotativo → G-code" },
+  { href: "/cam/simulador", herramienta: "simulador", titulo: "Simulador", nota: "prueba tu G-code antes de cortar" },
 ]
 export const SECCIONES_RELIEVE_ACCESORIOS: SeccionUnida[] = [
   { href: "/cam/relieve", herramienta: "relieve", titulo: "Relieve 3D", nota: "tallado 3D desde una imagen o un diseño" },
@@ -29,6 +30,6 @@ export const SECCIONES_RELIEVE_ACCESORIOS: SeccionUnida[] = [
 ]
 /** Las secciones de la pantalla unida a la que pertenece una herramienta (o null si va sola). */
 export function seccionesDe(herramienta: string | null): SeccionUnida[] | null {
-  for (const lista of [SECCIONES_DISENAR_FABRICAR, SECCIONES_RELIEVE_ACCESORIOS]) if (lista.some((x) => x.herramienta === herramienta)) return lista
+  for (const lista of [SECCIONES_MAQUINAR, SECCIONES_RELIEVE_ACCESORIOS]) if (lista.some((x) => x.herramienta === herramienta)) return lista
   return null
 }

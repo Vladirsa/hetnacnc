@@ -2562,7 +2562,7 @@ export function DisenadorVectorial() {
   const botonesEnvio = (
     <>
       <button type="button" onClick={mandarAlCam} title={t("Mandar al CAM")} style={{ backgroundColor: "#C2560A", color: "#fff" }} className="h-8 whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110">
-              <T>Al CAM</T> →
+              <T>Maquinar</T> →
             </button>
             <a
               href={`/${locale}/cam/relieve`}
