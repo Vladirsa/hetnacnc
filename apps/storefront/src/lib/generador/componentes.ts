@@ -377,36 +377,69 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
   const sop = o.soporte || SOPORTE_BASE
   const filasPuestas = new Set<string>()
   let pines = 0
-  extras.forEach((t) => {
-    if (t.rol !== "repisa" || ejeDelgado(t) !== 2) return
+  // costado (o división) de la estructura cuya cara toca ese extremo de la repisa
+  const soporteDe = (t: TableroC, lado: 0 | 1): PiezaMueble | null => {
+    const xBorde = lado === 0 ? t.x0 : t.x1
+    let mejor: { p: PiezaMueble; d: number } | null = null
+    for (const p of piezas) {
+      if (p.rol !== "estructura" || p.plano !== "lateral") continue
+      const cara = lado === 0 ? p.desfase + p.grosor : p.desfase
+      const d = Math.abs(cara - xBorde)
+      const vs = p.contorno.map((q) => q[1])
+      if (d < 6 && t.z0 > Math.min(...vs) && t.z1 < Math.max(...vs) && (!mejor || d < mejor.d)) mejor = { p, d }
+    }
+    return mejor ? mejor.p : null
+  }
+  const repisasMov = extras.filter((t) => t.rol === "repisa" && ejeDelgado(t) === 2)
+  // Las piezas que comparten una repisa (costado · división · costado) usan la misma retícula de 32 mm,
+  // la de la que empieza más abajo: así los pines de los dos extremos de una repisa quedan a la misma altura.
+  const grupoDe = new Map<number, number>()
+  const raiz = (i: number): number => {
+    const g = grupoDe.get(i)
+    return g === undefined || g === i ? i : raiz(g)
+  }
+  for (const t of repisasMov) {
+    const a = soporteDe(t, 0), b = soporteDe(t, 1)
+    for (const x of [a, b]) if (x && !grupoDe.has(x.indice)) grupoDe.set(x.indice, x.indice)
+    if (a && b && raiz(a.indice) !== raiz(b.indice)) grupoDe.set(raiz(a.indice), raiz(b.indice))
+  }
+  const baseDe = new Map<number, number>()
+  for (const p of piezas) {
+    if (!grupoDe.has(p.indice)) continue
+    const v0 = Math.min(...p.contorno.map((q) => q[1])), r = raiz(p.indice)
+    baseDe.set(r, Math.min(baseDe.get(r) ?? Infinity, v0))
+  }
+  repisasMov.forEach((t) => {
     pines += 4
     for (const lado of [0, 1] as const) {
-      const xBorde = lado === 0 ? t.x0 : t.x1
-      // costado (o división) de la estructura cuya cara toca ese extremo de la repisa
-      let mejor: { p: PiezaMueble; d: number } | null = null
-      for (const p of piezas) {
-        if (p.rol !== "estructura" || p.plano !== "lateral") continue
-        const cara = lado === 0 ? p.desfase + p.grosor : p.desfase
-        const d = Math.abs(cara - xBorde)
-        const vs = p.contorno.map((q) => q[1])
-        if (d < 6 && t.z0 > Math.min(...vs) && t.z1 < Math.max(...vs) && (!mejor || d < mejor.d)) mejor = { p, d }
-      }
-      if (!mejor) continue
-      const p = mejor.p
+      const p = soporteDe(t, lado)
+      if (!p) continue
       const clave = `${p.indice}:${lado}`
       if (filasPuestas.has(clave)) continue
       filasPuestas.add(clave)
       const us = p.contorno.map((q) => q[0]), vs = p.contorno.map((q) => q[1])
       const u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs)
       const cara: 0 | 1 = lado === 0 ? 1 : 0 // la repisa está del lado de la cara mayor del costado izquierdo
+      const prof = Math.min(sop.prof, p.grosor - 3)
+      // primer punto de la retícula común que queda dentro de esta pieza
+      const inicio = (baseDe.get(raiz(p.indice)) ?? v0) + sop.margen
+      const v00 = inicio + Math.max(0, Math.ceil((v0 + sop.margen - inicio) / sop.paso - 1e-9)) * sop.paso
       for (const u of [u0 + sop.delFrente, u1 - sop.deAtras]) {
-        for (let v = v0 + sop.margen; v <= v1 - sop.margen; v += sop.paso) {
+        for (let v = v00; v <= v1 - sop.margen + 1e-9; v += sop.paso) {
+          // una división sostiene repisas por sus dos caras: si del otro lado ya está el barreno de ese pin,
+          // se hace pasado (uno solo sirve a las dos secciones; dos ciegos no caben en el grosor)
+          const gemelo = p.barrenos.find((b) => b.tipo === "soporte-repisa" && b.cara !== cara && Math.abs(b.u - u) < 0.5 && Math.abs(b.v - v) < 0.5)
+          if (gemelo) {
+            gemelo.prof = p.grosor
+            gemelo.cara = 1 // pasado: se barrena desde arriba, sin voltear la pieza
+            continue
+          }
           // no encima de otro barreno ni de una mortaja
           const libre = p.barrenos.every((b) => Math.hypot(b.u - u, b.v - v) > (b.d + sop.d) / 2 + 2) && p.huecos.every((h) => {
             const hu = h.map((q) => q[0]), hv = h.map((q) => q[1])
             return u + sop.d < Math.min(...hu) || u - sop.d > Math.max(...hu) || v + sop.d < Math.min(...hv) || v - sop.d > Math.max(...hv)
           })
-          if (libre) p.barrenos.push({ u, v, d: sop.d, prof: Math.min(sop.prof, p.grosor - 3), cara, tipo: "soporte-repisa" })
+          if (libre) p.barrenos.push({ u, v, d: sop.d, prof, cara, tipo: "soporte-repisa" })
         }
       }
     }
