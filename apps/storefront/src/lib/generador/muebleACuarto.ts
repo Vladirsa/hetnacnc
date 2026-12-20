@@ -1,7 +1,7 @@
 // «Un mueble» y «Cuarto completo» usan el mismo mueble: aquí se traduce un mueble de «Un mueble»
 // (plantilla + medidas + frente) al mueble equivalente de la biblioteca del cuarto, para meterlo
 // ahí y seguirlo editando con todo (piezas, colores, herrajes, paso 2, exportación).
-import type { EstadoMueble } from "@/lib/muebles/estudio"
+import { type EstadoMueble, PLANTILLAS, estadoDe, estadoValido } from "@/lib/muebles/estudio"
 import { type ItemEscena, idNuevo, modeloDe } from "./escenaMuebles"
 
 /** Plantilla de «Un mueble» → modelo de la biblioteca del cuarto. Lo que no está aquí no tiene equivalente todavía. */
@@ -63,4 +63,60 @@ export function itemDesdeMueble(e: EstadoMueble, materialProyecto?: string): Ite
 export function esCocinaDeMuestra(items: ItemEscena[], muestra: ItemEscena[]) {
   const sinId = (x: ItemEscena) => JSON.stringify({ ...x, id: undefined })
   return items.length === muestra.length && items.every((x, i) => sinId(x) === sinId(muestra[i]))
+}
+
+/** Modelo del cuarto → plantilla de «Un mueble» (sólo los que vuelven sin ambigüedad: los de cocina y los accesorios no). */
+const PLANTILLA_DE_MODELO: Record<string, string> = {
+  "bajo-2p": "gabinete",
+  "lavabo-puertas": "bano",
+  "ropero-2p": "ropero",
+  "comoda-4": "comoda",
+  "buro-2": "buro",
+  zapatera: "zapatera",
+  "closet-colgar": "closet",
+  "librero-abierto": "librero",
+  "librero-puertas": "librero",
+  "centro-tv": "centro-tv",
+  "repisa-pared": "repisa",
+  "oficina-archivero": "archivero",
+  "alto-1p": "alacena",
+  "alto-2p": "alacena",
+  "alto-abatible": "alacena",
+  "alto-abierto": "alacena",
+}
+
+export const puedeEditarSolo = (it: Pick<ItemEscena, "modelo">) => !!PLANTILLA_DE_MODELO[it.modelo]
+
+/** Lo que «Un mueble» no guarda de una pieza del cuarto (se avisa antes de llevarla). */
+export function perdidasAlEditarSolo(it: ItemEscena): string[] {
+  const x: string[] = []
+  if (it.repisasEn?.length) x.push("las alturas de repisa a mano")
+  if (it.divisionesX?.length) x.push("las divisiones verticales")
+  if (it.piezas && Object.keys(it.piezas).length) x.push("los cambios a piezas sueltas")
+  if (it.cajonesInt) x.push("los cajones interiores")
+  if (it.herraje) x.push("el herraje propio")
+  return x
+}
+
+/** La pieza del cuarto como mueble de «Un mueble» (medidas, frente, repisas, cajones y material; el resto no viaja). */
+export function estadoDesdeItem(it: ItemEscena, materialProyecto?: string): EstadoMueble | null {
+  const plantilla = PLANTILLA_DE_MODELO[it.modelo]
+  if (!plantilla || !PLANTILLAS.some((p) => p.id === plantilla)) return null
+  const base = estadoDe(plantilla)
+  // la pieza nueva del cuarto no trae frente, repisas ni cajones: son los de la receta de su modelo
+  const r = modeloDe(it.modelo)?.receta
+  const frente = it.frente ?? r?.frente
+  const repisas = it.repisas ?? r?.repisas
+  const cajones = it.cajones ?? r?.cajones
+  return estadoValido({
+    ...base,
+    ancho: it.ancho,
+    alto: it.alto,
+    fondo: it.fondo,
+    ...(frente ? { frente } : {}),
+    ...(repisas !== undefined ? { repisas } : {}),
+    ...(cajones ? { cajones } : {}),
+    repisasMovibles: !!it.movibles,
+    material: it.material || materialProyecto || base.material,
+  })
 }
