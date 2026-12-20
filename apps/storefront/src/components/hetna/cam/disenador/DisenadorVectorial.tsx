@@ -2566,7 +2566,7 @@ export function DisenadorVectorial() {
             </button>
             <a
               href={`/${locale}/cam/relieve`}
-              title={t("Relieve 3D (tallado)")}
+              title={t("Maquinar el relieve: STL, desbaste y acabado")}
               onClick={(ev) => {
                 try {
                   localStorage.setItem(LLAVE, JSON.stringify(doc))
