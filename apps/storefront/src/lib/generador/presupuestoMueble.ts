@@ -49,7 +49,15 @@ export function grupoHoja(p: Pieza) {
  * Materiales del mueble con los precios guardados. `hojas` da las hojas reales por
  * nombre de grupo (del acomodo); `metrosCanto` los metros de canto.
  */
-export function costoMaterial(m: MuebleParaPrecio, hojas: Record<string, number>, metrosCanto: number, precios: Record<string, unknown>) {
+/** La clave del mismo material con el grosor de catálogo, si la pieza es ese tablero medido con vernier (17.6 de un «18»). */
+function claveNominal(k: string, nominal?: number): string | undefined {
+  if (nominal === undefined) return undefined
+  const [id, g] = k.split("|")
+  const medido = Number(g)
+  return medido !== nominal && Math.abs(medido - nominal) <= 1.5 ? `${id}|${nominal}` : undefined
+}
+
+export function costoMaterial(m: MuebleParaPrecio, hojas: Record<string, number>, metrosCanto: number, precios: Record<string, unknown>, grosorNominal?: number) {
   const grupos = new Map<string, string>()
   for (const p of m.piezas) {
     const { k, nombre } = grupoHoja(p)
@@ -59,7 +67,9 @@ export function costoMaterial(m: MuebleParaPrecio, hojas: Record<string, number>
   let faltan = false
   for (const [k, nombre] of grupos) {
     const n = hojas[nombre] || 0
-    const precio = numero(precios[k] ?? precioInicialHoja(k))
+    // con el tablero medido, el precio guardado sigue siendo el de la hoja «de 18»
+    const kn = claveNominal(k, grosorNominal)
+    const precio = numero(precios[k] ?? (kn ? precios[kn] : undefined) ?? precioInicialHoja(kn ?? k))
     if (!precio) faltan = true
     else if (n) partidas.push({ concepto: `${nombre} (${n} ${n === 1 ? "hoja" : "hojas"})`, importe: n * precio })
   }
@@ -93,9 +103,9 @@ export function leerGuardado<T extends object>(clave: string, inicio: T): T {
   }
 }
 
-export function datosPresupuestoMueble(m: MuebleParaPrecio, hojas: Record<string, number>, metrosCanto: number, precios: Record<string, unknown>, ajustes: Partial<AjustesPresupuesto>, cliente = ""): DatosPresupuesto & { faltan: boolean } {
+export function datosPresupuestoMueble(m: MuebleParaPrecio, hojas: Record<string, number>, metrosCanto: number, precios: Record<string, unknown>, ajustes: Partial<AjustesPresupuesto>, cliente = "", grosorNominal?: number): DatosPresupuesto & { faltan: boolean } {
   const a = { ...PRESUPUESTO_INICIO, ...ajustes }
-  const c = costoMaterial(m, hojas, metrosCanto, precios)
+  const c = costoMaterial(m, hojas, metrosCanto, precios, grosorNominal)
   return {
     taller: String(a.taller || ""),
     telefono: String(a.telefono || ""),
