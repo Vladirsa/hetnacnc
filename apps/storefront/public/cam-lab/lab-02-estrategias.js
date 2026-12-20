@@ -496,7 +496,8 @@ function stockTrackerCyl(stock){
     // ¿la fresa apunta al eje de giro en ese punto? (si no, este modelo no sirve)
     aligned(p,a){const r=Math.hypot(p[1],p[2]);return r>0.2&&Math.abs(a[0])<0.02&&(a[1]*p[1]+a[2]*p[2])/r>0.9995;},
     // el mismo punto, llevado al radio dado
-    atHeight(p,z){const r=Math.hypot(p[1],p[2])||1;return[p[0],p[1]/r*z,p[2]/r*z];},height(p){return Math.hypot(p[1],p[2]);}};
+    atHeight(p,z){const r=Math.hypot(p[1],p[2])||1;return[p[0],p[1]/r*z,p[2]/r*z];},height(p){return Math.hypot(p[1],p[2]);},
+    grid(){return{H,nx,nt,cell,dT,x0:stock.x0};}};
   return T;
 }
 function stockTracker(stock){
@@ -622,29 +623,35 @@ function rapidStockCheck(moves){
    Para no dar falsas alarmas en paredes inclinadas, cada casilla se compara con la pieza en ella y en sus
    vecinas: sólo cuenta si se sale del rango de todas. */
 function cutCompare(moves){
-  const out={checked:false};if(!moves||!moves.length||S.frame!=='top'||!S.M||!S.stock||S.stock.type!=='box')return out;
-  for(const mv of moves)if(mv.t!=='R'&&mv.a[2]<=0.9995)return out; // con la fresa inclinada este modelo no sirve
+  const out={checked:false};if(!moves||!moves.length||!S.M||!S.stock)return out;
+  const cyl=S.stock.type==='cyl';if(cyl!==(S.frame!=='top'))return out;
   const B=stockTracker(S.stock);if(!B)return out;
+  for(const mv of moves)if(mv.t!=='R'&&!B.aligned(mv.p,mv.a))return out; // con la fresa inclinada este modelo no sirve
   for(let i=1;i<moves.length;i++){const mv=moves[i],pv=moves[i-1];if(mv.t!=='R'&&pv.tid===mv.tid)B.cutSeg(pv.p,mv.p,toolById(mv.tid));}
-  const{H,nx,ny,cell,x0,y0}=B.grid();const M=S.M,zTop=M.bmax[2]+5;
-  const k=Math.max(1,Math.ceil(Math.sqrt(nx*ny/60000)));const gx=Math.floor((nx-1)/k)+1,gy=Math.floor((ny-1)/k)+1;
-  // la pieza vista desde arriba, en la misma cuadrícula (NaN = ahí no hay pieza)
+  const M=S.M,G=B.grid(),H=G.H,nx=G.nx,nv=cyl?G.nt:G.ny,cell=G.cell;
+  const k=Math.max(1,Math.ceil(Math.sqrt(nx*nv/60000)));const gx=Math.floor((nx-1)/k)+1,gy=Math.floor((nv-1)/k)+1;
+  // la pieza en la misma cuadrícula (NaN = ahí no hay pieza): vista desde arriba, o su radio visto desde afuera hacia el eje
   const P=new Float32Array(gx*gy);
-  for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){const x=x0+(i*k+0.5)*cell,y=y0+(j*k+0.5)*cell;P[j*gx+i]=raycast(M,x,y,zTop,0,0,-1,1e6)?zTop-HIT.t:NaN;}
+  if(cyl){const Ro=S.stock.r+5;
+    for(let j=0;j<gy;j++){const th=(j*k)*G.dT,sy=Math.sin(th),cz=Math.cos(th);for(let i=0;i<gx;i++){const x=G.x0+(i*k+0.5)*cell;P[j*gx+i]=raycast(M,x,Ro*sy,Ro*cz,0,-sy,-cz,Ro)?Ro-HIT.t:NaN;}}
+  }else{const zTop=M.bmax[2]+5;
+    for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){const x=G.x0+(i*k+0.5)*cell,y=G.y0+(j*k+0.5)*cell;P[j*gx+i]=raycast(M,x,y,zTop,0,0,-1,1e6)?zTop-HIT.t:NaN;}}
   const tol=0.2;let n=0,ok=0,gougeMax=0,gougeN=0,excessMax=0;const ex=[];let gougeAt=null;
-  for(let j=1;j<gy-1;j++)for(let i=1;i<gx-1;i++){
+  // en el cilindro el ángulo da la vuelta: la última fila es vecina de la primera
+  const j0=cyl?0:1,j1=cyl?gy:gy-1;
+  for(let j=j0;j<j1;j++)for(let i=1;i<gx-1;i++){
     const zp=P[j*gx+i];if(Number.isNaN(zp))continue;
-    let lo=zp,hi=zp,edge=false;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const v=P[(j+b)*gx+i+a];if(Number.isNaN(v)){edge=true;continue;}if(v<lo)lo=v;if(v>hi)hi=v;}
-    if(edge)continue; // orilla de la pieza: abajo no hay nada con qué comparar
+    let lo=zp,hi=zp,edge=false;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const jj=cyl?((j+b)%gy+gy)%gy:j+b;const v=P[jj*gx+i+a];if(Number.isNaN(v)){edge=true;continue;}if(v<lo)lo=v;if(v>hi)hi=v;}
+    if(edge)continue; // orilla de la pieza: al lado no hay nada con qué comparar
     const h=H[(j*k)*nx+i*k];n++;
-    const g=lo-h,e=h-hi; // cuánto más abajo que la pieza / cuánto arriba de ella
-    if(g>tol){gougeN++;if(g>gougeMax){gougeMax=g;gougeAt=[x0+(i*k+0.5)*cell,y0+(j*k+0.5)*cell];}}
+    const g=lo-h,e=h-hi; // cuánto más adentro que la pieza / cuánto por fuera de ella
+    if(g>tol){gougeN++;if(g>gougeMax){gougeMax=g;gougeAt=cyl?[G.x0+(i*k+0.5)*cell,(j*k)*G.dT*RAD]:[G.x0+(i*k+0.5)*cell,G.y0+(j*k+0.5)*cell];}}
     if(e>0){ex.push(e);if(e>excessMax)excessMax=e;}else ex.push(0);
     if(g<=tol&&e<=tol)ok++;
   }
   if(!n)return out;
   ex.sort((a,b)=>a-b);
-  return{checked:true,cells:n,within:ok/n*100,tol,gougeMax,gougePct:gougeN/n*100,gougeAt,excessMax,excessP95:ex[Math.min(ex.length-1,Math.floor(ex.length*0.95))]};
+  return{checked:true,cyl,cells:n,within:ok/n*100,tol,gougeMax,gougePct:gougeN/n*100,gougeAt,excessMax,excessP95:ex[Math.min(ex.length-1,Math.floor(ex.length*0.95))]};
 }
 function rapidCheck(moves,st){
   const out={hits:0,first:-1,why:{},stock:rapidStockCheck(moves)};if(!moves||!S.cloudF||!S.cloudC)return out;

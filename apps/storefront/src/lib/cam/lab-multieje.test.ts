@@ -697,3 +697,41 @@ test("comparar con la pieza: si el programa se queda corto o no termina, se ve c
   assert.ok(Math.abs(mitad.excessMax - 5) < 0.05)
   assert.ok(mitad.within > 40 && mitad.within < 62, `dentro de tolerancia ${mitad.within}`)
 })
+
+// ---------- Lo cortado contra la pieza: 4.º eje (cilindro) ----------
+/** Pieza: cilindro de radio 20 dentro de material de radio 30. Fresa plana dando anillos al radio dado. */
+function compararCilindro(radio: number, radioEnMedio: number | null = null, hastaX = 34) {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  return JSON.parse(
+    vm.runInContext(
+      `JSON.stringify((function(e){
+      S.machine = JSON.parse(JSON.stringify(MACHINES.r4)); S.frame = "rot"; S.fixtures = [];
+      S.stock = { type: "cyl", r: 30, sq: 0, x0: -40, x1: 40 }; S.zero = { top: "tc", rot: "c" };
+      S.M = buildMesh(cylTris(-30, 30, 20, 96));
+      const tl = tool(); tl.type = "flat"; tl.D = 6;
+      const moves = [{ p: [-34, 0, 45], a: [0, 0, 1], t: "R", tid: tl.id }];
+      for (let x = -34; x <= e.hastaX; x += 2) {
+        const r = e.enMedio !== null && Math.abs(x) < 1 ? e.enMedio : e.radio;
+        for (let g = 0; g <= 360; g += 3) { const t = g * DEG; moves.push({ p: [x, r * Math.sin(t), r * Math.cos(t)], a: [0, Math.sin(t), Math.cos(t)], t: "F", tid: tl.id }); }
+      }
+      return cutCompare(moves);
+    })(${JSON.stringify({ radio, enMedio: radioEnMedio, hastaX })}))`,
+      ctx
+    )
+  ) as { checked: boolean; cyl: boolean; within: number; gougeMax: number; excessMax: number; excessP95: number; gougeAt: [number, number] | null }
+}
+
+test("4.º eje, comparar con la pieza: limpio, cortó de más y sobrante", () => {
+  const limpio = compararCilindro(20)
+  assert.equal(limpio.checked, true); assert.equal(limpio.cyl, true)
+  assert.equal(limpio.gougeMax, 0)
+  assert.ok(limpio.excessP95 < 0.25, `sobrante ${limpio.excessP95}`) // el cilindro de prueba es un polígono de 96 lados
+  const hondo = compararCilindro(20, 18) // el anillo de en medio va 2 mm más adentro
+  assert.ok(hondo.gougeMax > 1.7 && hondo.gougeMax < 2.05, `cortó de más ${hondo.gougeMax}`)
+  assert.ok(Math.abs(hondo.gougeAt![0]) < 4, `el peor punto está en el anillo de en medio (X ${hondo.gougeAt![0]})`)
+  const corto = compararCilindro(20, null, 0) // sólo se hizo la mitad del largo: el resto sigue a radio 30
+  assert.equal(corto.gougeMax, 0)
+  assert.ok(Math.abs(corto.excessMax - 10) < 0.3, `sobrante ${corto.excessMax}`)
+})
