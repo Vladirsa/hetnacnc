@@ -1,5 +1,5 @@
 // Créditos de regalo al abrir la cuenta (lib/precios-diseno.ts): alcanzan para
-// diseñar y bajar 2–3 muebles o una cocina, así el taller prueba sin pagar.
+// bajar un diseño (10 créditos), así el taller prueba sin pagar.
 // Sólo para cuentas reales (no los clientes que crea un pago como invitado) y
 // una sola vez por cliente (se revisa el ledger antes de dar).
 import { SubscriberArgs, SubscriberConfig } from "@medusajs/framework"
