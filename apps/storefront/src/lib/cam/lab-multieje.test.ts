@@ -333,3 +333,50 @@ test("sin la opción, el 4.º eje sigue saliendo a lo largo de X (nada cambia)",
   assert.equal(a.texto, b.texto)
   assert.doesNotMatch(a.texto, /ROTATIVO PARALELO A Y/)
 })
+
+// ---------- Rápidos contra la pieza ----------
+const ESTRATEGIAS = new vm.Script(readFileSync(path.join(RAIZ, "public", "cam-lab", "lab-02-estrategias.js"), "utf-8"), { filename: "lab-02-estrategias.js" })
+
+/** Un bloque de 40 × 40 × 10 mm (de Z −10 a 0) como pieza, y un rápido de lado a lado a la altura que se pida. */
+function rapidoSobreBloque(preset: string, alturaZ: number, tcp: boolean, gira: boolean) {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  return JSON.parse(
+    vm.runInContext(
+      `JSON.stringify((function(e){
+      const m = JSON.parse(JSON.stringify(MACHINES[e.preset])); m.tcp = e.tcp; S.machine = m; S.post.ctrl = "linuxcnc";
+      S.stock = { type: "box", min: [-30, -30, -10], max: [30, 30, 0] }; S.zero = { top: "tc", rot: "c" };
+      const pts = []; const paso = 0.5;
+      for (let x = -20; x <= 20; x += paso) for (let y = -20; y <= 20; y += paso) { pts.push(x, y, 0, x, y, -10); }
+      for (let t = -20; t <= 20; t += paso) for (let z = -10; z <= 0; z += paso) { pts.push(t, -20, z, t, 20, z, -20, t, z, 20, t, z); }
+      const nube = new Float32Array(pts); S.cloudF = buildPointGrid(nube, 1.5); S.cloudC = buildPointGrid(nube, 6);
+      const tl = tool(), moves = []; let prev = null;
+      const eje = (g) => m.kin === "xyz" ? [0, 0, 1] : [Math.sin(g * DEG), 0, Math.cos(g * DEG)];
+      const lista = [[[-45, 0, 40], 0, "R"], [[-45, 0, e.z], 0, "R"], [[45, 0, e.z], e.gira ? 25 : 0, "R"], [[45, 0, 40], e.gira ? 25 : 0, "R"]];
+      for (const [p, g, t] of lista) { moves.push({ p, a: eje(g), t, st: 0, rough: false, tid: tl.id }); }
+      annotateMoves(moves);
+      const r = rapidCheck(moves, S.strat);
+      return { hits: r.hits, first: r.first, why: r.why };
+    })(${JSON.stringify({ preset, z: alturaZ, tcp, gira })}))`,
+      ctx
+    )
+  ) as { hits: number; first: number; why: Record<string, number> }
+}
+
+test("un rápido que cruza por dentro de la pieza se detecta; por arriba, libre", () => {
+  for (const [preset, tcp, gira] of [["r3", false, false], ["bc", true, true], ["bc", false, false], ["hh", false, false], ["hh", true, true]] as [string, boolean, boolean][]) {
+    const dentro = rapidoSobreBloque(preset, -5, tcp, gira)
+    assert.equal(dentro.hits, 1, `${preset} tcp=${tcp}: debe chocar al cruzar a Z −5 (${JSON.stringify(dentro)})`)
+    assert.equal(dentro.first, 2)
+    const arriba = rapidoSobreBloque(preset, 25, tcp, gira)
+    assert.equal(arriba.hits, 0, `${preset} tcp=${tcp}: a Z +25 va libre (${JSON.stringify(arriba)})`)
+  }
+})
+
+test("sin TCP, un rápido que gira no va en línea recta: se revisa por donde de verdad pasa la punta", () => {
+  // Mesa BC sin TCP girando 25° durante el rápido: cada eje se mueve por su lado y la punta hace un arco
+  // que pasa casi 5 mm POR ENCIMA del bloque. Con TCP el mismo rápido va recto y lo atraviesa.
+  assert.equal(rapidoSobreBloque("bc", -5, false, true).hits, 0)
+  assert.equal(rapidoSobreBloque("bc", -5, true, true).hits, 1)
+})
