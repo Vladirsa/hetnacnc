@@ -17,6 +17,9 @@ function postProcess(){
   const out=(s,num=true)=>{if(s===null||s==='')return;if(heid){L.push(`${L.length} ${s}`);return;}if(c.lines&&num&&!/^[(%;]/.test(s)){s=`N${N} ${s}`;N+=10;}L.push(s);};
   const inv=c.inv&&axes.length>0&&!tcp&&c.ctrl!=='heidenhain';
   const dirs=[m.inv[0]?-1:1,m.inv[1]?-1:1];
+  // Giro máximo de los ejes rotativos (grados/min). Sin este tope, un bloque que casi no avanza pero sí gira
+  // (reorientar la fresa en un punto) saldría con una F altísima y el eje giraría de golpe a todo lo que da.
+  const wMax=m.rotVel>0?m.rotVel:10800;let limitados=0;
   const name=(S.partName||'PIEZA').replace(/\.[^.]+$/,'').toUpperCase().replace(/[^A-Z0-9_-]/g,'_').slice(0,20)||'PIEZA';
   const dt=new Date().toISOString().slice(0,10);
   let tn=tl.num|0||1;const cool=c.cool==='none'||ctrl.noCool?null:c.cool;
@@ -94,13 +97,17 @@ function postProcess(){
     if(!rapid){
       const f=mv.t==='P'?fd.plunge:fd.feed;
       const dAng=pv?Math.hypot(...axes.map((a,q)=>sp.ang[q]-pv.ang[q])):0;const multi=pv&&dAng>1e-4;
-      if(multi&&inv){const Fi=Math.min(f/Math.max(len,1e-3),99999);if(!g93){pre+='G93 ';g93=true;}feedWord=' F'+Fi.toFixed(3);lastF=null;}
+      // minutos que debe durar el bloque: lo que tarda la punta en recorrerlo, pero nunca menos de lo que
+      // el eje que más gira necesita a su giro máximo
+      const tCorte=Math.max(len,1e-3)/f;const tGiro=pv?Math.max(...axes.map((a,q)=>Math.abs(sp.ang[q]-pv.ang[q])),0)/wMax:0;
+      const t=Math.max(tCorte,tGiro);if(multi&&tGiro>tCorte*1.001)limitados++;
+      if(multi&&inv){const Fi=Math.min(1/t,99999);if(!g93){pre+='G93 ';g93=true;}feedWord=' F'+Fi.toFixed(3);lastF=null;}
       else if(multi){
         // G94 con eje rotativo: Mach3/Mach4/GRBL miden el bloque como hipot(mm, grados).
         // Para que dure lo que dura el corte real (len / f), la F del bloque es esa
         // "distancia" entre ese tiempo. Es lo mismo que hacen los posts "wrap" de Vectric.
         if(g93){pre+='G94 ';g93=false;}
-        const dLin=Math.hypot(pm[0]-pv.pm[0],pm[1]-pv.pm[1],pm[2]-pv.pm[2]);const t=Math.max(len,1e-3)/f;
+        const dLin=Math.hypot(pm[0]-pv.pm[0],pm[1]-pv.pm[1],pm[2]-pv.pm[2]);
         const Fe=Math.round(Math.min(99999,Math.max(1,Math.hypot(dLin,dAng)/t)));
         if(lastF!==Fe){feedWord=' F'+Fe;lastF=Fe;}
       }
@@ -121,6 +128,7 @@ function postProcess(){
   }
   // pie
   extra(c.end);
+  if(limitados&&!heid)out(cm(`${limitados} BLOQUES CON EL AVANCE BAJADO PARA NO PASAR DE ${wMax} GRADOS/MIN DE GIRO`),false);
   if(heid){if(tcp&&axes.length)out('M129');out('M5');if(cool)out('M9');out('M30');out(`END PGM ${name} MM`);}
   else{
     if(g93)out('G94');
