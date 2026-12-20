@@ -1,8 +1,8 @@
 "use client"
 
-// Barra de secciones de una pantalla unida del CAM (hoy: Diseñar + CAM 2D).
-// Cada sección sigue siendo una liga de siempre (/cam/disenar, /cam/subir): al cambiar de sección
-// el dibujo, el DXF y el G-code se conservan porque ambas herramientas se quedan abiertas.
+// Barra de secciones de una pantalla unida del CAM (hoy: Maquinar, y Relieve + Accesorios).
+// Cada sección sigue siendo una liga de siempre (/cam/subir, /cam/lab, /cam/torno, /cam/simulador): al cambiar
+// de sección el trabajo se conserva porque las herramientas ya abiertas se quedan montadas.
 import { T } from "@/components/hetna/i18n/Idioma"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
@@ -12,7 +12,7 @@ import type { SeccionUnida } from "./herramientas-cam"
 export function SeccionesCam({ secciones, activa }: { secciones: SeccionUnida[]; activa: string | null }) {
   return (
     <nav aria-label="Secciones de la pantalla" className="flex flex-wrap items-center gap-2 border-b border-white/10 bg-[#0A0C10]/95 px-3 py-1.5 lg:px-4">
-      <div role="tablist" className="inline-flex rounded-[10px] bg-white/[0.06] p-1">
+      <div role="tablist" className="inline-flex max-w-full overflow-x-auto rounded-[10px] bg-white/[0.06] p-1">
         {secciones.map((s) => {
           const elegida = s.herramienta === activa
           return (
@@ -22,7 +22,7 @@ export function SeccionesCam({ secciones, activa }: { secciones: SeccionUnida[];
               role="tab"
               aria-selected={elegida}
               aria-current={elegida ? "page" : undefined}
-              className={`whitespace-nowrap rounded-[8px] px-4 py-1.5 text-[13px] font-bold transition ${
+              className={`whitespace-nowrap rounded-[8px] px-3 py-1.5 text-[13px] font-bold transition sm:px-4 ${
                 elegida ? "bg-[#F07A1A] text-white" : "text-white/70 hover:text-white"
               }`}
             >
