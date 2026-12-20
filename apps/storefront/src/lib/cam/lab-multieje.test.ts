@@ -754,3 +754,34 @@ test("4.º eje, comparar con la pieza: limpio, cortó de más y sobrante", () =>
   assert.equal(corto.gougeMax, 0)
   assert.ok(Math.abs(corto.excessMax - 10) < 0.3, `sobrante ${corto.excessMax}`)
 })
+
+// ---------- Acabado en espiral (3 ejes) ----------
+test("espiral de 3 ejes: una sola pasada continua cubre lo que el patrón circular hace en decenas de círculos", () => {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  const r = JSON.parse(vm.runInContext(`JSON.stringify((function(){
+    const rc = [-50, 50, -30, 30], so = 1, res = 0.5;
+    const esp = spiralXY(rc, so, res), cir = circXY(rc, so, res);
+    let salto = 0, fuera = 0;
+    for (const pl of esp) for (let i = 0; i < pl.length; i++) {
+      const [x, y] = pl[i];
+      if (x < rc[0] - 1e-6 || x > rc[1] + 1e-6 || y < rc[2] - 1e-6 || y > rc[3] + 1e-6) fuera++;
+      if (i) salto = Math.max(salto, Math.hypot(x - pl[i - 1][0], y - pl[i - 1][1]));
+    }
+    // radio hasta donde llega la primera pasada sin cortarse
+    const p0 = esp[0], fin = p0[p0.length - 1];
+    // cobertura: ningún punto del área queda a más de un paso lateral de la trayectoria
+    const pts = esp.flat(); let hueco = 0;
+    for (let y = rc[2]; y <= rc[3]; y += 3) for (let x = rc[0]; x <= rc[1]; x += 3) {
+      let d = 1e9; for (const q of pts) { const e = Math.hypot(q[0] - x, q[1] - y); if (e < d) d = e; } hueco = Math.max(hueco, d);
+    }
+    return { nEsp: esp.length, nCir: cir.length, salto, fuera, rContinuo: Math.hypot(fin[0], fin[1]), inicio: Math.hypot(p0[0][0], p0[0][1]), hueco };
+  })())`, ctx)) as { nEsp: number; nCir: number; salto: number; fuera: number; rContinuo: number; inicio: number; hueco: number }
+  assert.equal(r.fuera, 0, "ningún punto fuera del área")
+  assert.ok(r.inicio < 0.01, "arranca en el centro")
+  assert.ok(Math.abs(r.rContinuo - 30) < 1, `la primera pasada llega sin cortarse hasta el borde más cercano (radio ${r.rContinuo})`)
+  assert.ok(r.salto <= 0.55, `puntos seguidos a no más del paso pedido (${r.salto})`)
+  assert.ok(r.hueco <= 1.01, `sin huecos mayores al paso lateral (${r.hueco})`)
+  assert.ok(r.nCir >= 30, `el circular levanta la fresa en cada círculo (${r.nCir} pasadas)`)
+})

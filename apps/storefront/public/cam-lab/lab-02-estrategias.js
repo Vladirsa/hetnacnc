@@ -129,6 +129,16 @@ function circXY(rc,so,res){
       if(x<rc[0]-1e-9||x>rc[1]+1e-9||y<rc[2]-1e-9||y>rc[3]+1e-9){if(pl.length>1)out.push(pl);pl=[];}else pl.push([x,y]);}
     if(pl.length>1)out.push(pl);}
   return out;}
+/* Espiral continua desde el centro: una sola pasada sin levantar la fresa mientras la vuelta quepa en el área
+   (no deja la marca de entrada y salida de cada círculo). Las esquinas, donde la vuelta ya se sale, quedan como arcos sueltos. */
+function spiralXY(rc,so,res){
+  const cx=(rc[0]+rc[1])/2,cy=(rc[2]+rc[3])/2,Rm=Math.hypot(rc[1]-cx,rc[3]-cy);const out=[];let pl=[];
+  const k=so/(2*Math.PI),thMax=(Rm+so)/k;let th=0;
+  for(let n=0;n<600000&&th<=thMax;n++){const r=k*th,x=cx+r*Math.cos(th),y=cy+r*Math.sin(th);
+    if(x<rc[0]-1e-9||x>rc[1]+1e-9||y<rc[2]-1e-9||y>rc[3]+1e-9){if(pl.length>1)out.push(pl);pl=[];}else pl.push([x,y]);
+    th+=Math.min(0.35,res/Math.hypot(r,k));} // paso de ángulo para avanzar ~res sobre la curva (el largo de arco cuenta también lo que crece el radio)
+  if(pl.length>1)out.push(pl);
+  return out;}
 function radXY(rc,so,res){
   const cx=(rc[0]+rc[1])/2,cy=(rc[2]+rc[3])/2,Rm=Math.hypot(rc[1]-cx,rc[3]-cy);const n=Math.max(8,Math.ceil(2*Math.PI*Rm/so));const out=[];
   for(let l=0;l<n;l++){const a=2*Math.PI*l/n,d=[Math.cos(a),Math.sin(a)];const t=clipSeg([cx,cy],d,rc);if(!t||t[1]<=0)continue;
@@ -176,6 +186,7 @@ async function genTop3(tl,st,opt={}){
   if(!opt.roughOnly){const fin=(x,y)=>Tat(x,y);
     if(st.pat3==='circ')lineSet(circXY(rc,st.stepover,res),fin,false);
     else if(st.pat3==='rad')lineSet(radXY(rc,st.stepover,res),fin,false);
+    else if(st.pat3==='spi')lineSet(spiralXY(rc,st.stepover,res),fin,false);
     else{lineSet(rasterXY(rc,st.stepover,st.ang,res),fin,false);if(st.pat3==='cross')lineSet(rasterXY(rc,st.stepover,st.ang+90,res),fin,false);}}
   if(!passes.length)throw new Error(opt.roughOnly?'El desbaste no generó pasadas.':'No hay nada que maquinar con estos parámetros.');
   // verificación de zanco y porta (herramienta vertical)
