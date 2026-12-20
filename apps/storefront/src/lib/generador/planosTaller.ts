@@ -1,6 +1,7 @@
 // Documentos para el taller y para el cliente, hechos en el navegador e impresos
 // a PDF (sin servidor): planos de taller (vistas acotadas, lista de corte y un
 // plano por pieza con sus barrenos), etiquetas con QR por pieza y presupuesto.
+import { conCaraArriba } from "./caraArriba"
 import { type MuebleCompleto, type PiezaMueble, type TableroC, materialDe } from "./componentes"
 import { svgQR } from "./qr"
 
@@ -131,6 +132,8 @@ export type DatosDoc = {
   taller?: string
   fecha?: string
   vetaLarga?: (nombre: string) => boolean // la veta corre a lo largo (si el material tiene veta)
+  /** El acomodo pone en espejo las piezas con trabajo sólo en la cara de abajo (no se voltean): el plano las dibuja igual. */
+  caraArriba?: boolean
   /** Número que lleva grabado cada pieza en la hoja (índice de m.piezas → número). Sin él, su lugar en la lista + 1. */
   numero?: (indice: number) => number
 }
@@ -161,11 +164,14 @@ export function htmlPlanos(d: DatosDoc): string {
   for (let i = 0; i < m.piezas.length; i += 2) {
     c += `<section class="hoja">${i === 0 ? encabezado(d, "Plano de cada pieza") : ""}`
     for (const k of [i, i + 1]) {
-      const p = m.piezas[k]
-      if (!p) continue
-      const md = medidasPieza(p)
+      const p0 = m.piezas[k]
+      if (!p0) continue
+      // tal como va en la hoja de corte
+      const p = d.caraArriba ? conCaraArriba(p0) : p0
+      const md = medidasPieza(p0)
       const veta = materialDe(p.material).veta ? (d.vetaLarga?.(p.nombre) === false ? "a lo ancho" : "a lo largo") : ""
       c += `<div class="pieza"><h3>#${numeroDePieza(d, k)} · ${esc(p.nombre)} <span class="gris">— ${md.largo} × ${md.ancho} × ${md.grosor} mm · ${esc(materialDe(p.material).nombre)} · canto ${md.canto}${veta ? ` · veta ${veta}` : ""}</span></h3>${svgPieza(p, 560)}`
+      if (d.caraArriba) c += `<p class="nota">Dibujada como va en la hoja de corte, vista desde arriba.</p>`
       if (p.barrenos.length) {
         const grupos = new Map<string, { n: number; pts: string[] }>()
         const us = p.contorno.map((q) => q[0]), vs = p.contorno.map((q) => q[1])
