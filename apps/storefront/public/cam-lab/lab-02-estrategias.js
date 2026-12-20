@@ -466,11 +466,43 @@ function simplify(pts,tol=0.004){
 /* =========================================================
    ENLACES Y DATOS DE MÁQUINA
    ========================================================= */
+/* Material en bruto visto desde arriba (bloque, fresa vertical): un mapa de alturas que va bajando con cada
+   corte, en el orden del programa. Sirve para dos cosas: que el acercamiento en rápido se detenga ANTES de
+   tocar material que todavía no se ha cortado (y de ahí baje cortando), y para revisar al final que ningún
+   rápido atraviese material. La forma de la fresa (bola, plana, tórica, cónica) sale de toolH. */
+function stockTracker(stock){
+  if(!stock||stock.type!=='box')return null;
+  const x0=stock.min[0],y0=stock.min[1],w=stock.max[0]-x0,h=stock.max[1]-y0;if(!(w>0&&h>0))return null;
+  const cell=Math.max(0.4,Math.sqrt(w*h/360000));const nx=Math.max(1,Math.ceil(w/cell)),ny=Math.max(1,Math.ceil(h/cell));
+  const H=new Float32Array(nx*ny).fill(stock.max[2]);const forms={};
+  const form=tl=>{let f=forms[tl.id];if(f)return f;const R=tl.D/2,n=Math.max(1,Math.ceil(R/cell))+1;const k=[];
+    // casillas bajo la fresa y a qué altura sobre la punta está su superficie ahí
+    for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++){const d=Math.hypot(i,j)*cell;if(d<=R+cell*0.5)k.push(i,j,toolH(tl,Math.min(d,R)));}
+    return forms[tl.id]=f={k,step:Math.max(cell*0.7,0.2)};};
+  const each=(p,tl,fn)=>{const f=form(tl),k=f.k;const ci=Math.floor((p[0]-x0)/cell),cj=Math.floor((p[1]-y0)/cell);
+    for(let q=0;q<k.length;q+=3){const i=ci+k[q],j=cj+k[q+1];if(i<0||j<0||i>=nx||j>=ny)continue;fn(j*nx+i,p[2]+k[q+2]);}};
+  const T={cell,
+    cut(p,tl){each(p,tl,(c,z)=>{if(z<H[c])H[c]=z;});},
+    cutSeg(a,b,tl){const n=Math.max(1,Math.ceil(V.dist(a,b)/form(tl).step));for(let q=1;q<=n;q++)T.cut(V.lerp(a,b,q/n),tl);},
+    // cuánto se mete la fresa en material sin cortar si su punta está en p (0 = libre)
+    depth(p,tl){let d=0;each(p,tl,(c,z)=>{const e=H[c]-z;if(e>d)d=e;});return d;},
+    // la altura más baja a la que puede estar la punta en ese XY sin tocar material
+    floor(p,tl){let z=-Infinity;const q=[p[0],p[1],0];each(q,tl,(c,dz)=>{const e=H[c]-dz;if(e>z)z=e;});return z;}};
+  return T;
+}
 function buildMoves(res,st){
   const moves=[];const frame=S.frame,stock=S.stock;let tid=tool().id; // cada movimiento lleva la herramienta con la que se hace
-  const push=(p,a,t,s=0,rough=false)=>moves.push({p,a,t,st:s,rough,tid});
-  const safeTop=stock.type==='box'?stock.max[2]+st.safe:0;const safeR=stock.type==='cyl'?Math.max(stock.r+st.safe,(S.fixtures[0]?.r||0)+4):0;
   const clr=Math.max(1,Math.min(st.safe,4));
+  // material en bruto (sólo bloque con fresa vertical): cada corte lo va bajando, en el orden del programa
+  const bruto=frame==='top'?stockTracker(stock):null;const vert=a=>a[2]>0.9995;let antes=null;
+  const push=(p,a,t,s=0,rough=false)=>{
+    if(bruto&&t!=='R'&&antes&&vert(a)&&vert(antes.a))bruto.cutSeg(antes.p,p,toolById(tid));
+    const mv={p,a,t,st:s,rough,tid};moves.push(mv);antes=mv;};
+  // acercamiento: el rápido baja sólo hasta quedar libre del material que sigue ahí; el resto se baja cortando
+  const acercar=(a1,a)=>{
+    if(bruto&&vert(a)){const z=bruto.floor(a1,toolById(tid))+clr;if(z>a1[2]+1e-6){push([a1[0],a1[1],Math.min(z,Math.max(safeTop,a1[2]))],a,'R');return;}}
+    push(a1,a,'R');};
+  const safeTop=stock.type==='box'?stock.max[2]+st.safe:0;const safeR=stock.type==='cyl'?Math.max(stock.r+st.safe,(S.fixtures[0]?.r||0)+4):0;
   // separar tramos en colisión si se pide omitir
   let passes=[];for(const p of res.passes){if(!st.skip){passes.push(p);continue;}let cur=[];for(const q of p.pts){if(q.st>=2){if(cur.length>1)passes.push({...p,pts:cur});cur=[];}else cur.push(q);}if(cur.length>1)passes.push({...p,pts:cur});}
   // Con la herramienta inclinada fija (3+2) primero se sale a lo largo de su eje hasta librar el material y
@@ -499,8 +531,8 @@ function buildMoves(res,st){
     if(direct){push(first.p,first.a,'F',first.st,rough);}
     else{
       if(last){const [l1,l2,m1]=toSafe(last.p,last.a);push(l1,last.a,'P',0,rough);if(m1)push(m1,last.a,'R');push(l2,last.a,'R');tid=ptid; // el cambio de herramienta ocurre ya retirado, en la zona segura
-        const [a1,a2,m2]=toSafe(first.p,first.a);travel(l2,last.a,a2,first.a);if(m2)push(m2,first.a,'R');push(a1,first.a,'R');}
-      else{const [a1,a2,m2]=toSafe(first.p,first.a);travel(home,f0.a,a2,first.a);if(m2)push(m2,first.a,'R');push(a1,first.a,'R');}
+        const [a1,a2,m2]=toSafe(first.p,first.a);travel(l2,last.a,a2,first.a);if(m2)push(m2,first.a,'R');acercar(a1,first.a);}
+      else{const [a1,a2,m2]=toSafe(first.p,first.a);travel(home,f0.a,a2,first.a);if(m2)push(m2,first.a,'R');acercar(a1,first.a);}
       push(first.p,first.a,'P',first.st,rough);
     }
     for(let i=1;i<pts.length;i++)push(pts[i].p,pts[i].a,'F',pts[i].st,rough);
@@ -522,8 +554,26 @@ function tipOnRapid(pv,mv,u,m,tl,tcp){
   const R=k.R,d=V.sub(q,c);const Rt=v=>[R[0]*v[0]+R[3]*v[1]+R[6]*v[2],R[1]*v[0]+R[4]*v[1]+R[7]*v[2],R[2]*v[0]+R[5]*v[1]+R[8]*v[2]]; // la inversa de un giro es su transpuesta
   return{p:V.add(Rt(d),c),a:V.norm(Rt(k.ha))};
 }
+/* Rápidos contra el material en bruto: se vuelve a recorrer el programa ya armado, bajando el material con
+   cada corte, y se mira si algún rápido mete la fresa en material que todavía está ahí. Sólo para bloque con
+   la fresa siempre vertical; con la fresa inclinada no se puede saber con este modelo y se dice. */
+function rapidStockCheck(moves){
+  const out={checked:false,hits:0,first:-1,depth:0};if(!moves||!moves.length||S.frame!=='top')return out;
+  const B=stockTracker(S.stock);if(!B)return out;
+  for(const mv of moves)if(mv.a[2]<=0.9995)return out; // fresa inclinada en algún punto: no se revisa
+  out.checked=true;const tol=Math.max(0.3,B.cell*0.6);
+  for(let i=1;i<moves.length;i++){
+    const mv=moves[i],pv=moves[i-1];const tl=toolById(mv.tid);
+    if(mv.t!=='R'){if(pv.tid===mv.tid)B.cutSeg(pv.p,mv.p,tl);continue;}
+    if(pv.tid!==mv.tid)continue; // el cambio de fresa ocurre retirado
+    const n=Math.max(1,Math.ceil(V.dist(pv.p,mv.p)/Math.max(B.cell,tl.D*0.25)));let worst=0;
+    for(let q=1;q<=n;q++){const d=B.depth(V.lerp(pv.p,mv.p,q/n),tl);if(d>worst)worst=d;}
+    if(worst>tol){out.hits++;if(out.first<0)out.first=i;if(worst>out.depth)out.depth=worst;mv.shit=worst;}else if(mv.shit)delete mv.shit;
+  }
+  return out;
+}
 function rapidCheck(moves,st){
-  const out={hits:0,first:-1,why:{}};if(!moves||!S.cloudF||!S.cloudC)return out;
+  const out={hits:0,first:-1,why:{},stock:rapidStockCheck(moves)};if(!moves||!S.cloudF||!S.cloudC)return out;
   const m=S.machine,tcp=useTCP();const chks={};
   for(let i=1;i<moves.length;i++){
     const mv=moves[i],pv=moves[i-1];if(mv.t!=='R'||pv.tid!==mv.tid||mv.kfail||pv.kfail)continue;

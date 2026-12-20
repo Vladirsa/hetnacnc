@@ -450,3 +450,54 @@ test("la pausa se puede cambiar o quitar, y cada control recibe sólo lo que ent
     assert.doesNotMatch(x, /^G64/m, `${ctrl}: no debe llevar G64`)
   }
 })
+
+// ---------- Rápidos contra el material en bruto ----------
+/** Arma un programa con buildMoves a partir de pasadas dadas (bloque de Z −20 a 0) y lo revisa. */
+function programaSobreBloque(pasadas: { pts: V3[] }[], forzarRapidoA?: V3) {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  return JSON.parse(
+    vm.runInContext(
+      `JSON.stringify((function(e){
+      S.machine = JSON.parse(JSON.stringify(MACHINES.r3)); S.frame = "top"; S.fixtures = [];
+      S.stock = { type: "box", min: [-50, -50, -20], max: [50, 50, 0] }; S.zero = { top: "tc", rot: "c" };
+      const st = { ...S.strat, safe: 8, skip: false, stepover: 1, rso: 3 };
+      const res = { passes: e.pasadas.map((p) => ({ pts: p.pts.map((q) => ({ p: q, a: [0, 0, 1], st: 0 })) })) };
+      const moves = buildMoves(res, st);
+      if (e.forzar) moves.splice(2, 0, { p: e.forzar, a: [0, 0, 1], t: "R", st: 0, rough: false, tid: moves[0].tid });
+      annotateMoves(moves);
+      const r = rapidStockCheck(moves);
+      return { r, moves: moves.map((m) => ({ t: m.t, p: m.p })) };
+    })(${JSON.stringify({ pasadas, forzar: forzarRapidoA ?? null })}))`,
+      ctx
+    )
+  ) as { r: { checked: boolean; hits: number; first: number; depth: number }; moves: { t: string; p: V3 }[] }
+}
+const linea = (y: number, z: number): V3[] => Array.from({ length: 41 }, (_, i) => [-20 + i, y, z] as V3)
+
+test("acabado sin desbaste: el rápido de acercamiento ya no baja dentro del material sin cortar", () => {
+  // una pasada a 8 mm de profundidad en un bloque intacto: antes el rápido bajaba hasta 4 mm arriba del primer
+  // punto (o sea, 4 mm DENTRO de la madera). Ahora se detiene arriba del material y baja cortando.
+  const { r, moves } = programaSobreBloque([{ pts: linea(0, -8) }])
+  assert.equal(r.checked, true)
+  assert.equal(r.hits, 0, `ningún rápido debe entrar al material: ${JSON.stringify(r)}`)
+  const rapidos = moves.filter((m) => m.t === "R")
+  assert.ok(Math.min(...rapidos.map((m) => m.p[2])) >= 0.99, "todos los rápidos quedan por encima de la cara del material")
+  const baja = moves.find((m) => m.t === "P")!
+  assert.deepEqual(baja.p, [-20, 0, -8]) // la bajada al primer punto es cortando, no en rápido
+})
+
+test("donde el material ya se quitó, el rápido sí aprovecha y baja más (no se pierde tiempo)", () => {
+  // dos pasadas iguales una tras otra: la segunda encuentra el canal ya hecho
+  const { r, moves } = programaSobreBloque([{ pts: linea(0, -8) }, { pts: linea(0, -8).reverse() }])
+  assert.equal(r.hits, 0)
+  const zs = moves.filter((m) => m.t === "R").map((m) => m.p[2])
+  assert.ok(Math.min(...zs) < -3, `en el canal ya cortado el rápido debe bajar cerca del fondo (mínimo ${Math.min(...zs)})`)
+})
+
+test("la revisión detecta un rápido metido a la fuerza en material sin cortar", () => {
+  const { r } = programaSobreBloque([{ pts: linea(0, -8) }], [30, 30, -5])
+  assert.equal(r.hits >= 1, true)
+  assert.ok(r.depth > 4.5 && r.depth < 5.6, `profundidad ${r.depth}`)
+})
