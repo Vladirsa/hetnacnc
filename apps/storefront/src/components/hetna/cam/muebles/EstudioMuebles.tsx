@@ -40,9 +40,11 @@ import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
 import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 import { cobrarDescargaMueble, disenarMuebleDesdeTexto, permisoPresupuesto } from "@/lib/muebles/acciones"
 import { DISENOS } from "@/lib/muebles/disenos"
-import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, arbol, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
+import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
 import { trackHerramienta } from "@/lib/analytics/events"
 import { RevisorDiseno } from "./RevisorDiseno"
+import { ArbolEstructura } from "./ArbolEstructura"
+import { arbolEstructura, nodoDe } from "@/lib/muebles/arbolEstructura"
 import { CuboVistas, Dato, Deslizador, Opcion, Pastilla, Titulo } from "./PiezasUi"
 import { type Accion, type Sugerencia, buscarAhorroHoja, revisarRapido } from "@/lib/muebles/revisor"
 
@@ -260,7 +262,13 @@ export function EstudioMuebles() {
   const { mueble: m, avisos, escena } = useMemo(() => armar(calculado), [calculado])
   const ok = m.piezas.length > 0 && !m.errores.length
   const piezas3D = useMemo(() => m.piezas.map((p) => ({ ...p, color: materialDe(p.material).color, veta: materialDe(p.material).veta })), [m])
-  const grupos = useMemo(() => arbol(m), [m])
+  // árbol de estructura: tocar una rama (una sección, las repisas, un cajón…) la pinta completa en el 3D
+  const raizArbol = useMemo(() => arbolEstructura(calculado.nombre, m.piezas), [m, calculado.nombre])
+  const [rama, setRama] = useState<string | null>(null)
+  const resaltadas = useMemo(() => (rama && sel === null ? nodoDe(raizArbol, rama)?.piezas : undefined), [rama, sel, raizArbol])
+  useEffect(() => {
+    if (rama && !nodoDe(raizArbol, rama)) setRama(null)
+  }, [raizArbol, rama])
   const filas = useMemo(() => (ok ? listaCorte(m) : []), [m, ok])
   const hoja = HOJAS_TABLERO.find((h) => h.id === hojaId) || HOJAS_TABLERO[0]
   const tieneVeta = materialDe(calculado.material).veta
@@ -665,38 +673,23 @@ export function EstudioMuebles() {
             </ul>
           </section>
 
-          <section className="hidden min-h-0 lg:block">
-            <Titulo>Componentes</Titulo>
-            <ul className="flex flex-col gap-3">
-              {grupos.map((g) => (
-                <li key={g.id}>
-                  <span className="mb-1 flex items-center justify-between text-[12px] font-semibold text-white/75">
-                    <T>{g.nombre}</T>
-                    <span className="font-mono text-[10.5px] text-white/35">{g.piezas.length}</span>
-                  </span>
-                  <ul className="ml-1 border-l border-white/10">
-                    {g.piezas.map((p) => (
-                      <li key={p.indice}>
-                        <button
-                          type="button"
-                          aria-pressed={sel === p.indice}
-                          onClick={() => {
-                            setSel(sel === p.indice ? null : p.indice)
-                            setEspacio("diseno")
-                          }}
-                          className={`flex w-full items-center gap-2 py-1 pl-3 text-left text-[12.5px] transition ${sel === p.indice ? "text-white" : "text-white/50 hover:text-white/85"}`}
-                        >
-                          <span className={`h-[7px] w-[7px] shrink-0 border ${sel === p.indice ? "border-[#F07A1A] bg-[#F07A1A]" : "border-white/35"}`} />
-                          <span className="truncate">
-                            <T>{p.nombre}</T>
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ul>
+          <section className="min-h-0">
+            <Titulo>Estructura del mueble</Titulo>
+            <ArbolEstructura
+              raiz={raizArbol}
+              pieza={sel}
+              rama={sel === null ? rama : null}
+              alTocarPieza={(i) => {
+                setRama(null)
+                setSel(sel === i ? null : i)
+                setEspacio("diseno")
+              }}
+              alTocarRama={(id) => {
+                setSel(null)
+                setRama(rama === id && sel === null ? null : id)
+                setEspacio("diseno")
+              }}
+            />
           </section>
         </aside>
 
@@ -706,7 +699,7 @@ export function EstudioMuebles() {
             <div className="relative flex min-h-0 flex-1 flex-col bg-[#0F151E]">
               <div className="relative min-h-[320px] flex-1">
               {ok ? (
-                <Mueble3D piezas={piezas3D} accesorios={m.accesorios} colocacion={escena?.colocacion} ambiente={escena?.ambiente} seleccion={sel} explotar={explotar} rayosX={rayosX} cotas={cotas} editable={false} ajustar={ajustar} vista={vista} alSeleccionar={(i) => setSel(i)} />
+                <Mueble3D piezas={piezas3D} accesorios={m.accesorios} colocacion={escena?.colocacion} ambiente={escena?.ambiente} seleccion={sel} resaltar={resaltadas} explotar={explotar} rayosX={rayosX} cotas={cotas} editable={false} ajustar={ajustar} vista={vista} alSeleccionar={(i) => { setRama(null); setSel(i) }} />
               ) : (
                 <div className="grid h-full place-items-center px-6 text-center text-[14px] text-white/55">
                   <T>{m.errores[0] || "Elige un mueble."}</T>
