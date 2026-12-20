@@ -29,6 +29,7 @@
 .zona-estudio[data-tema="claro"] .bg-\[\#0F1520\] { background-color: #FFFFFF; }
 .zona-estudio[data-tema="claro"] .bg-\[\#0F1829\] { background-color: #E9EEF7; }
 .zona-estudio[data-tema="claro"] .bg-\[\#111722\] { background-color: #FFFFFF; }
+.zona-estudio[data-tema="claro"] .bg-\[\#111722\]\/90 { background-color: rgb(255 255 255 / 0.9); }
 .zona-estudio[data-tema="claro"] .bg-\[\#111821\] { background-color: #FFFFFF; }
 .zona-estudio[data-tema="claro"] .bg-\[\#12161D\] { background-color: #FFFFFF; }
 .zona-estudio[data-tema="claro"] .bg-\[\#121821\] { background-color: #FFFFFF; }
