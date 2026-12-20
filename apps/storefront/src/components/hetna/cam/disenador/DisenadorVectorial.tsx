@@ -2143,7 +2143,8 @@ export function DisenadorVectorial() {
       if (!activaRef.current) return // oculta detrás de otra herramienta del CAM
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault()
-        campoBusca.current?.focus()
+        setPanelOculto(false)
+        setTimeout(() => campoBusca.current?.focus(), 0)
         campoBusca.current?.select()
         return
       }
@@ -2282,7 +2283,8 @@ export function DisenadorVectorial() {
       if (k === "f") ajustarVista()
       if (e.key === "/") {
         e.preventDefault()
-        campoBusca.current?.focus()
+        setPanelOculto(false)
+        setTimeout(() => campoBusca.current?.focus(), 0)
       }
     }
     const arriba = (e: KeyboardEvent) => {
@@ -2357,6 +2359,15 @@ export function DisenadorVectorial() {
     : []
   // ---------------- buscador de herramientas y acciones, y pestañas del panel ----------------
   const [pestana, setPestana] = useState<Pestana>("objeto")
+  // Panel de la derecha: se puede esconder para que el dibujo ocupe todo el ancho (se recuerda en este navegador)
+  const [panelOculto, setPanelOculto] = useState(false)
+  useEffect(() => {
+    try { setPanelOculto(localStorage.getItem("hetna_disenador_panel_oculto") === "1") } catch {}
+  }, [])
+  const alternarPanel = (oculto: boolean) => {
+    setPanelOculto(oculto)
+    try { localStorage.setItem("hetna_disenador_panel_oculto", oculto ? "1" : "0") } catch {}
+  }
   // cinta de herramientas con pestañas (como Rhino, Vectric o ArtCAM) y destino de los botones de envío en la franja del proyecto
   // copiar / mover / girar tomando un punto como referencia (se toca el punto base y luego el destino)
   const [modoBase, setModoBase] = useState<null | "copiar" | "mover" | "girar">(null)
@@ -2492,6 +2503,12 @@ export function DisenadorVectorial() {
   const [destinoEnvio, setDestinoEnvio] = useState<HTMLElement | null>(null)
   useEffect(() => setDestinoEnvio(document.getElementById("hetna-envio-cam")), [])
   const [seccion, setSeccion] = useState({ abrir: "", n: 0 })
+  // si algo abre una pestaña o sección del panel, el panel se muestra solo
+  const primeraVezPanel = useRef(true)
+  useEffect(() => {
+    if (primeraVezPanel.current) { primeraVezPanel.current = false; return }
+    setPanelOculto(false)
+  }, [pestana, seccion.n])
   const [busca, setBusca] = useState("")
   const [buscaIdx, setBuscaIdx] = useState(0)
   const campoBusca = useRef<HTMLInputElement>(null)
@@ -3131,7 +3148,18 @@ export function DisenadorVectorial() {
 
       {/* Panel */}
       <PanelCtx.Provider value={{ pestana, abrir: seccion.abrir, n: seccion.n }}>
-      <aside className="flex w-full flex-col gap-1.5 border-t border-[#1F2937] bg-[#111722] p-3 lg:min-h-0 lg:w-[310px] lg:shrink-0 lg:overflow-hidden lg:border-l lg:border-t-0 lg:!gap-0 lg:!p-0">
+      {/* pestaña para esconder o mostrar el panel (sólo en pantallas grandes; en celular el panel va abajo) */}
+      <button
+        type="button"
+        onClick={() => alternarPanel(!panelOculto)}
+        aria-expanded={!panelOculto}
+        aria-label={t(panelOculto ? "Mostrar el panel" : "Esconder el panel")}
+        title={t(panelOculto ? "Mostrar el panel" : "Esconder el panel para ver más dibujo")}
+        className="hidden w-[18px] shrink-0 items-center justify-center border-l border-[#1F2937] bg-[#0F141C] text-[18px] font-bold leading-none text-[#F28A3C] hover:bg-[#F07A1A]/20 lg:flex"
+      >
+        <span aria-hidden="true">{panelOculto ? "‹" : "›"}</span>
+      </button>
+      <aside className={`flex w-full flex-col gap-1.5 border-t border-[#1F2937] bg-[#111722] p-3 lg:min-h-0 lg:w-[310px] lg:shrink-0 lg:overflow-hidden lg:border-l lg:border-t-0 lg:!gap-0 lg:!p-0 ${panelOculto ? "lg:hidden" : ""}`}>
         <div className="relative z-10 flex shrink-0 flex-col gap-1.5 border-b border-[#F07A1A]/40 bg-[#111722] px-3 pb-2 pt-3" style={{ backgroundImage: "linear-gradient(rgba(96,165,250,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(96,165,250,0.07) 1px, transparent 1px)", backgroundSize: "14px 14px" }}>
           <div className="relative">
             <input
