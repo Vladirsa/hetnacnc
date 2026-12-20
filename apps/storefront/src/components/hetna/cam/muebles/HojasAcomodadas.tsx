@@ -25,15 +25,15 @@ type Props = {
 
 function Hoja({ h, largo, ancho, nombre, borde, sel, alElegir, children }: { h: HojaAcomodada; largo: number; ancho: number; nombre: string; borde: string; sel: number | null; alElegir: (i: number) => void; children?: React.ReactNode }) {
   return (
-    <svg viewBox={`-6 -6 ${largo + 12} ${ancho + 12}`} className="w-full rounded-[6px] bg-[#0F151E]" role="img" aria-label={nombre}>
-      <rect x={0} y={0} width={largo} height={ancho} fill="none" stroke={borde} strokeOpacity={borde === VERDE ? 0.8 : 0.35} strokeWidth={3} />
+    <svg viewBox={`-6 -6 ${largo + 12} ${ancho + 12}`} className="w-full rounded-[6px] bg-[#0F151E] text-[#E6ECF5]" role="img" aria-label={nombre}>
+      <rect x={0} y={0} width={largo} height={ancho} fill="none" stroke={borde} strokeOpacity={borde === VERDE ? 0.8 : 0.45} strokeWidth={3} />
       {h.colocadas.map((c) => {
         const elegida = sel !== null && c.id === `p${sel}`
         return (
           <g key={`${c.id}-${c.n}`} onClick={() => alElegir(Number(c.id.slice(1)))} style={{ cursor: "pointer" }}>
-            <rect x={c.x} y={ancho - c.y - c.h} width={c.w} height={c.h} fill={elegida ? NAR : "#E6ECF5"} fillOpacity={elegida ? 0.3 : 0.07} stroke={elegida ? NAR : "#E6ECF5"} strokeOpacity={elegida ? 1 : 0.6} strokeWidth={3} />
+            <rect x={c.x} y={ancho - c.y - c.h} width={c.w} height={c.h} fill={elegida ? NAR : "currentColor"} fillOpacity={elegida ? 0.3 : 0.07} stroke={elegida ? NAR : "currentColor"} strokeOpacity={elegida ? 1 : 0.6} strokeWidth={3} />
             {Math.min(c.w, c.h) > 90 && (
-              <text x={c.x + c.w / 2} y={ancho - c.y - c.h / 2 + 16} textAnchor="middle" fontSize={46} fontFamily="ui-monospace, monospace" fill="#E6ECF5" fillOpacity={0.6}>
+              <text x={c.x + c.w / 2} y={ancho - c.y - c.h / 2 + 16} textAnchor="middle" fontSize={46} fontFamily="ui-monospace, monospace" fill="currentColor" fillOpacity={0.6}>
                 {c.n}
               </text>
             )}
@@ -85,7 +85,7 @@ export function HojasAcomodadas({ acomodo, hoja, retazos, sel, alElegir }: Props
             </span>
             <div className="grid gap-4 xl:grid-cols-2">
               {g.hojas.map((h, i) => (
-                <Hoja key={i} h={h} largo={hoja.largo} ancho={hoja.ancho} nombre={`${t("Hoja")} ${i + 1}`} borde="#E6ECF5" sel={sel} alElegir={alElegir}>
+                <Hoja key={i} h={h} largo={hoja.largo} ancho={hoja.ancho} nombre={`${t("Hoja")} ${i + 1}`} borde="currentColor" sel={sel} alElegir={alElegir}>
                   <RetazosEnHoja retazos={retazos.filter((r) => r.material === g.nombre && r.hoja === i + 1)} altoHoja={hoja.ancho} />
                 </Hoja>
               ))}
