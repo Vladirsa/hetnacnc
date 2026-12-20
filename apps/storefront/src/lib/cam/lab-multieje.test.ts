@@ -380,3 +380,50 @@ test("sin TCP, un rápido que gira no va en línea recta: se revisa por donde de
   assert.equal(rapidoSobreBloque("bc", -5, false, true).hits, 0)
   assert.equal(rapidoSobreBloque("bc", -5, true, true).hits, 1)
 })
+
+// ---------- Prueba de sentido de giro ----------
+type PruebaGiro = { error?: string; text?: string; name?: string; steps?: { axis: string; angle: number; expect: string; q?: number }[] }
+const pruebaGiro = (preset: string, ctrl: string, cambios: Record<string, unknown> = {}) =>
+  motor()<PruebaGiro>(`const m = JSON.parse(JSON.stringify(MACHINES[e.preset])); Object.assign(m, e.cambios); return rotTestProgram(m, e.ctrl);`, { preset, ctrl, cambios })
+
+test("prueba de giro: lo que se le dice al dueño coincide con el sentido que usa el motor", () => {
+  // Para cada máquina se gira cada eje +30° con las matrices del motor y se mira hacia dónde se va lo de arriba,
+  // el frente o el husillo; el texto que ve el dueño debe decir justo eso.
+  const correr = motor()
+  const mov = (cin: Cin, ang: number[]) => correr<{ arriba: V3; frenteX: V3; husillo: V3 }>(`const k = kinMats(e.cin, e.ang); return { arriba: m3v(k.R, [0, 0, 1]), frenteX: m3v(k.R, [1, 0, 0]), husillo: k.ha };`, { cin, ang })
+  const texto = (preset: string, q: number) => pruebaGiro(preset, "mach3").steps![q].expect
+  assert.ok(mov("xyza", [30]).arriba[1] < -0.4); assert.match(texto("r4", 0), /ARRIBA.*Y negativo/)
+  assert.ok(mov("ab_mixed", [30, 0]).arriba[1] < -0.4); assert.match(texto("ab", 0), /ARRIBA.*Y negativo/)
+  assert.ok(mov("ab_mixed", [0, 30]).husillo[0] > 0.4); assert.match(texto("ab", 1), /inclinarse hacia X positivo/)
+  assert.ok(mov("ac_table", [30, 0]).arriba[1] < -0.4); assert.match(texto("ac", 0), /ARRIBA.*Y negativo/)
+  assert.ok(mov("ac_table", [0, 30]).frenteX[1] > 0.4); assert.match(texto("ac", 1), /en contra de las manecillas/)
+  assert.ok(mov("bc_table", [30, 0]).arriba[0] > 0.4); assert.match(texto("bc", 0), /ARRIBA.*X positivo/)
+  assert.ok(mov("bc_table", [0, 30]).frenteX[1] > 0.4); assert.match(texto("bc", 1), /en contra de las manecillas/)
+  assert.ok(mov("bc_head", [30, 0]).husillo[0] > 0.4); assert.match(texto("hh", 0), /inclinarse hacia X positivo/)
+  assert.ok(mov("bc_head", [30, 30]).husillo[1] > 0.2); assert.match(texto("hh", 1), /en contra de las manecillas/)
+  // rotativo paralelo a Y: el programa sale girado +90° sobre Z, así que lo de arriba se va a X positivo
+  assert.ok(giro("y", 30, [0, 0, 1])[0] > 0.4); assert.match(pruebaGiro("r4", "mach3", { rotY: true }).steps![0].expect, /ARRIBA.*X positivo/)
+})
+
+test("prueba de giro: programa seguro (sin husillo, sin Z) y respeta «Invertir», la letra y el control", () => {
+  const p = pruebaGiro("r4", "mach3")
+  assert.match(p.text!, /SIN FRESA, SIN PIEZA Y CON EL HUSILLO APAGADO/)
+  assert.doesNotMatch(p.text!.replace(/\(.*?\)/g, ""), /\bM0?3\b|\bS\d|[XYZ]-?\d/, "no debe encender el husillo ni mover X, Y o Z")
+  assert.match(p.text!, /^G1 A30\.000 F600$/m)
+  assert.match(p.text!, /^M30$/m)
+  assert.doesNotMatch(p.text!, /\bG0?0\b/, "ningún rápido: no se sabe dónde quedó el eje")
+  assert.match(pruebaGiro("r4", "mach3", { inv: [true, false] }).text!, /^G1 A-30\.000 F600$/m)
+  assert.match(pruebaGiro("r4", "mach3", { rotY: true, rotLetter: "B" }).text!, /^G1 B30\.000 F600$/m)
+  // dos ejes, cada uno con su letra
+  const cinco = pruebaGiro("bc", "linuxcnc")
+  assert.match(cinco.text!, /^G1 B30\.000 F600$/m); assert.match(cinco.text!, /^G1 C30\.000 F600$/m); assert.match(cinco.text!, /^M2$/m)
+  // límite corto: mesa AC con A de −30 a 120 va a +30; si sólo llegara a 20, va a 20
+  assert.match(pruebaGiro("ac", "linuxcnc", { rot: [[-30, 20], [-1e9, 1e9]] }).text!, /^G1 A20\.000 F600$/m)
+  // DSP de mano: sin comentarios ni pausas
+  const dsp = pruebaGiro("r4", "dsp")
+  assert.doesNotMatch(dsp.text!, /[(;]|M0/)
+  assert.match(dsp.text!, /^G1 A30\.000 F600$/m)
+  // sin ejes rotativos o con Heidenhain: se explica, no se inventa un programa
+  assert.ok(pruebaGiro("r3", "mach3").error)
+  assert.ok(pruebaGiro("bc", "heidenhain").error)
+})

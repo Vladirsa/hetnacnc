@@ -449,6 +449,47 @@ function kinSolve(m,a,prev){
 }
 const isHeadKin=k=>k==='ab_mixed'||k==='bc_head';
 function useTCP(){const m=S.machine;return m.kin!=='xyz'&&m.tcp&&CTRL[S.post.ctrl].tcp;}
+/* =========================================================
+   PRUEBA DE SENTIDO DE GIRO
+   Un programa corto, sin husillo y sin cortar, que mueve cada eje rotativo 30° para que el dueño de la
+   máquina vea hacia dónde gira y lo compare con lo que este CAM espera (el sentido que usa kinMats).
+   Si gira al revés, se marca «Invertir» en ese eje y listo: no hay que adivinar con una pieza montada.
+   ========================================================= */
+const ROT_EXPECT={
+  xyza:['La parte de ARRIBA de la pieza debe moverse hacia Y negativo (en casi todas las máquinas, hacia el frente, hacia ti).'],
+  xyza_y:['La parte de ARRIBA de la pieza debe moverse hacia X positivo.'],
+  ab_mixed:['La parte de ARRIBA de la pieza debe moverse hacia Y negativo.','El cabezal debe inclinarse hacia X positivo: la punta de la fresa se va hacia X negativo.'],
+  ac_table:['La mesa se inclina: su parte de ARRIBA debe moverse hacia Y negativo.','Vista desde arriba, la mesa debe girar en contra de las manecillas del reloj.'],
+  bc_table:['La mesa se inclina: su parte de ARRIBA debe moverse hacia X positivo.','Vista desde arriba, la mesa debe girar en contra de las manecillas del reloj.'],
+  bc_head:['El cabezal debe inclinarse hacia X positivo: la punta de la fresa se va hacia X negativo.','Visto desde arriba, el cabezal debe girar en contra de las manecillas del reloj.'],
+};
+function rotTestProgram(m,ctrlKey){
+  const axes=KIN_AXES[m.kin]||[];const ctrl=CTRL[ctrlKey];
+  if(!axes.length)return{error:'Esta máquina no tiene ejes rotativos.'};
+  if(!ctrl)return{error:'Elige primero el control de tu máquina.'};
+  if(ctrl.style==='heid')return{error:'Para Heidenhain haz la prueba a mano: gira cada eje 30° en positivo desde el control y compara con lo que dice aquí.'};
+  const rotY=m.kin==='xyza'&&!!m.rotY;const letters=rotY?[m.rotLetter==='B'?'B':'A']:axes;const expect=ROT_EXPECT[rotY?'xyza_y':m.kin];
+  const cm=s=>ctrl.noComments?null:ctrl.comment==='paren'?`(${s})`:`; ${s}`;const pause=ctrl.noComments?null:'M0';
+  const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[():;]/g,' ').replace(/\s+/g,' ').trim();
+  const L=[];const out=s=>{if(s)L.push(s);};const steps=[];
+  out(cm('HETNA CNC - PRUEBA DE SENTIDO DE GIRO'));out(cm('SIN FRESA, SIN PIEZA Y CON EL HUSILLO APAGADO'));out(cm('MESA DESPEJADA. MANO EN EL PARO DE EMERGENCIA'));
+  out('G21 G90 G94');
+  axes.forEach((a,q)=>{
+    const lim=m.rot[q],dir=m.inv[q]?-1:1;
+    // 30° en positivo; si el límite no deja, lo más que se pueda (o en negativo, y se avisa)
+    let ang=30;if(lim[1]<30)ang=lim[1]>=5?lim[1]:(lim[0]<=-5?Math.max(lim[0],-30):0);
+    if(!ang){steps.push({axis:letters[q],angle:0,expect:'Este eje no tiene recorrido para la prueba.'});return;}
+    const txt=ang>0?expect[q]:'Giro en NEGATIVO (el límite no deja ir a positivo): debe verse AL REVÉS de esto → '+expect[q];
+    steps.push({axis:letters[q],angle:ang,expect:txt,q});
+    const w=v=>`${letters[q]}${(v*dir).toFixed(3)}`;
+    out(`G1 ${w(0)} F600`); // a cero despacio, nunca en rápido: no se sabe dónde quedó el eje
+    if(pause)out(`${pause} ${cm(`EJE ${letters[q]} EN CERO. PULSA INICIO Y MIRA HACIA DONDE GIRA`)}`);
+    out(`G1 ${w(ang)} F600`);if(pause)out(`${pause} ${cm(plain(`EJE ${letters[q]} ${ang>0?'+':''}${ang} GRADOS. ${txt}`).slice(0,150))}`);
+    out(`G1 ${w(0)} F600`);
+  });
+  out(ctrl.end!==undefined?ctrl.end:dialOf(ctrlKey)==='linuxcnc'?'M2':'M30');
+  return{text:L.join('\n')+'\n',steps,name:`prueba-giro.${ctrl.ext||'nc'}`};
+}
 function linearOut(mv,m,tl,tcp){
   const z=zeroOff();
   if(tcp||m.kin==='xyz')return V.sub(mv.p,z);

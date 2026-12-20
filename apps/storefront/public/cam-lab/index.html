@@ -84,6 +84,7 @@ label.f textarea{background:var(--panel-2);border:1px solid var(--line);border-r
 label.c{display:flex;align-items:center;gap:8px;font-size:13.5px}
 label.c input{accent-color:var(--accent);width:16px;height:16px}
 .hint{font-size:12.5px;color:var(--ink-3);margin:0}
+.rot-test{margin:8px 0;padding:8px 10px;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:10px}.rot-test summary{cursor:pointer;font-weight:600;font-size:13px}.rot-test>*+*{margin-top:8px}.rot-step{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line,rgba(255,255,255,.12))}.rot-step .row{margin-top:6px;gap:6px}
 .drop{border:1.5px dashed var(--ink-3);border-radius:10px;padding:16px;text-align:center;display:flex;flex-direction:column;gap:6px;align-items:center;cursor:pointer;background:var(--panel-2)}
 .drop.over{border-color:var(--accent);background:var(--accent-2)}
 .drop b{font-size:15px}
@@ -570,6 +571,12 @@ label.c input{width:17px;height:17px}
             <p class="hint">Para routers con el rotativo acostado a lo largo de Y. En pantalla la pieza se sigue dibujando a lo largo de X; el programa sale girado 90°: X ↔ Y. Si gira al revés, marca «Invertir». Pruébalo en vacío.</p>
           </div>
           <p class="hint">Un rango de 720° o más se trata como giro continuo.</p>
+          <details id="rotTest" class="rot-test">
+            <summary>¿No sabes hacia dónde gira tu máquina? Haz la prueba de 2 minutos</summary>
+            <p class="hint">Descarga un programa corto que mueve cada eje rotativo 30°, <b>sin fresa, sin pieza y con el husillo apagado</b>. Córrelo, mira hacia dónde gira cada eje y dinos aquí lo que viste. Nosotros marcamos «Invertir» por ti.</p>
+            <button type="button" class="btn" id="rotTestGet">Descargar programa de prueba</button>
+            <div id="rotTestSteps"></div>
+          </details>
           <div class="row">
             <label class="f" id="pivotWrap">Pivote → nariz del husillo (mm)<input id="m_pivot" type="number" step="1"></label>
             <label class="c" style="align-self:end;padding-bottom:6px"><input type="checkbox" id="m_tcp">Control con TCP / RTCP</label>
@@ -862,10 +869,10 @@ label.c input{width:17px;height:17px}
 <script src="vendor/three-r128/OrbitControls.js"></script>
 <script src="vendor/three-r128/STLLoader.js"></script>
 <script src="vendor/three-r128/OBJLoader.js"></script>
-<script src="lab-01-motor.js?v=r4"></script>
+<script src="lab-01-motor.js?v=r7"></script>
 <script src="lab-02-estrategias.js?v=r6"></script>
 <script src="lab-04-escena.js?v=r6"></script>
-<script src="lab-05-interfaz.js?v=r5"></script>
+<script src="lab-05-interfaz.js?v=r7"></script>
 <script src="lab-06-bibliotecas.js?v=r5"></script>
 <script src="lab-07-proyectos.js?v=r4"></script>
 <script>
