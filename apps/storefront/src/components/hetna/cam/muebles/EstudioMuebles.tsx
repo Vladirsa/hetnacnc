@@ -40,9 +40,10 @@ import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
 import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 import { cobrarDescargaMueble, disenarMuebleDesdeTexto, permisoPresupuesto } from "@/lib/muebles/acciones"
 import { DISENOS } from "@/lib/muebles/disenos"
-import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
+import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, grosorDe, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
 import { trackHerramienta } from "@/lib/analytics/events"
 import { RevisorDiseno } from "./RevisorDiseno"
+import { GrosorReal } from "./GrosorReal"
 import { ArbolEstructura } from "./ArbolEstructura"
 import { arbolEstructura, nodoDe } from "@/lib/muebles/arbolEstructura"
 import { CuboVistas, Dato, Deslizador, Opcion, Pastilla, Titulo } from "./PiezasUi"
@@ -353,7 +354,7 @@ export function EstudioMuebles() {
       setAviso(null)
       // Nunca se queda en "Cobrando…": cualquier falla regresa un aviso (ronda 4)
       const r = await cobrarSinTrabarse(() =>
-        cobrarDescargaMueble(clave, `${estado.nombre} ${mm(m.medidas.ancho)} × ${mm(m.medidas.fondo)} × ${mm(m.medidas.alto)} mm, ${estado.grosor} mm`, "mueble", m.piezas.length)
+        cobrarDescargaMueble(clave, `${estado.nombre} ${mm(m.medidas.ancho)} × ${mm(m.medidas.fondo)} × ${mm(m.medidas.alto)} mm, ${grosorDe(estado)} mm`, "mueble", m.piezas.length)
       )
       setCobrando(false)
       if (!r.ok) return setAviso({ texto: r.mensaje, login: r.noAutenticado, creditos: r.saldoInsuficiente })
@@ -366,7 +367,7 @@ export function EstudioMuebles() {
   const alCam = async () => {
     const dxf = pagado ? dxfHojas(false) : null
     if (!dxf) return
-    const bien = await mandarACam2D(`${nombreArchivo}-hojas.dxf`, dxf, locale, { espesor: estado.grosor })
+    const bien = await mandarACam2D(`${nombreArchivo}-hojas.dxf`, dxf, locale, { espesor: grosorDe(estado) })
     if (!bien) setAviso({ texto: "No se pudo pasar al CAM. Descarga el DXF y súbelo en el CAM 2D." })
   }
   // ---------------- PDF: presupuesto, planos y etiquetas (los mismos que en los otros modos) ----------------
@@ -384,7 +385,7 @@ export function EstudioMuebles() {
     setAviso(null)
     // primero los precios: si faltan, no se gasta el presupuesto gratis del mes en un PDF incompleto
     const hojas = Object.fromEntries((acomodo?.grupos || []).map((g) => [g.nombre, g.hojas.length]))
-    const p = datosPresupuestoMueble(m, hojas, m.cantoMetros || 0, leerGuardado<Record<string, unknown>>(PRECIOS_GUARDADOS, {}), leerGuardado(PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO))
+    const p = datosPresupuestoMueble(m, hojas, m.cantoMetros || 0, leerGuardado<Record<string, unknown>>(PRECIOS_GUARDADOS, {}), leerGuardado(PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO), "", calculado.grosor)
     if (p.faltan) return setAviso({ texto: "Faltan precios (canto, herrajes o material) para armar el presupuesto. Ponlos una vez en «Editar pieza por pieza»: se guardan para todos tus muebles." })
     const w = abrirPestana()
     if (!w) return setAviso({ texto: "Permite las ventanas emergentes para ver el documento." })
@@ -427,7 +428,7 @@ export function EstudioMuebles() {
   }
   const maquilar = () => {
     if (!ok) return
-    const bien = mandarPaqueteACotizador(paqueteMaquila(m, estado.nombre || plantilla.nombre, hojasTxt), locale)
+    const bien = mandarPaqueteACotizador(paqueteMaquila(m, estado.nombre || plantilla.nombre, hojasTxt, calculado.grosor), locale)
     if (!bien) setAviso({ texto: "El mueble es muy grande para mandarlo así. Descarga los archivos y súbelos en el cotizador." })
   }
 
@@ -562,7 +563,7 @@ export function EstudioMuebles() {
           <GeneradorTableros
             key={vueltaAvanzado}
             enfoque="cocina"
-            inicial={{ nombre: estado.nombre, ...tablerosDe(estado), grosor: estado.grosor, union: estado.union, material: estado.material, tirador: estado.tirador, disenoFrente: estado.disenoFrente }}
+            inicial={{ nombre: estado.nombre, ...tablerosDe(estado), grosor: grosorDe(estado), union: estado.union, material: estado.material, tirador: estado.tirador, disenoFrente: estado.disenoFrente }}
           />
         </div>
       ) : (
@@ -1011,15 +1012,16 @@ export function EstudioMuebles() {
                 ))}
               </div>
               <span className="text-[12.5px] text-white/65">
-                <T>{materialDe(estado.material).nombre}</T> · {estado.grosor} mm
+                <T>{materialDe(estado.material).nombre}</T> · {grosorDe(estado)} mm
               </span>
               <div className="flex gap-1.5">
                 {[15, 16, 18].map((g) => (
-                  <Opcion key={g} activo={estado.grosor === g} onClick={() => cambiar({ grosor: g }, `Grosor ${g}`)}>
+                  <Opcion key={g} activo={estado.grosor === g} onClick={() => cambiar({ grosor: g, grosorReal: undefined }, `Grosor ${g}`)}>
                     {`${g} mm`}
                   </Opcion>
                 ))}
               </div>
+              <GrosorReal nominal={estado.grosor} real={estado.grosorReal} alCambiar={(real) => cambiar({ grosorReal: real }, real === undefined ? `Grosor ${estado.grosor}` : `Grosor real ${real}`)} />
             </section>
 
             <section className="flex flex-col gap-2">
