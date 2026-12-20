@@ -23,7 +23,7 @@ function cleanMachine(m){
   const pair=(v,d,lo,hi)=>Array.isArray(v)&&v.length===2?[num(v[0],d[0],lo,hi),num(v[1],d[1],lo,hi)]:d.slice();
   return{name:txt(m.name,'Mi máquina'),kin:m.kin,ctrl:m.ctrl,user:true,
     lim:{x:pair(m.lim?.x,b.lim.x,-1e5,1e5),y:pair(m.lim?.y,b.lim.y,-1e5,1e5),z:pair(m.lim?.z,b.lim.z,-1e5,1e5)},
-    rot:[pair(m.rot?.[0],[-INF,INF],-INF,INF),pair(m.rot?.[1],[-INF,INF],-INF,INF)],inv:[!!m.inv?.[0],!!m.inv?.[1]],
+    rot:[pair(m.rot?.[0],[-INF,INF],-INF,INF),pair(m.rot?.[1],[-INF,INF],-INF,INF)],inv:[!!m.inv?.[0],!!m.inv?.[1]],rotY:m.kin==='xyza'&&!!m.rotY,rotLetter:m.rotLetter==='B'?'B':'A',
     pivot:num(m.pivot,0,0,2000),tcp:!!m.tcp,rc:[0,1,2].map(q=>num(m.rc?.[q],0,-1e4,1e4)),maxRPM:num(m.maxRPM,24000,100,200000),maxFeed:num(m.maxFeed,5000,10,200000),rapid:num(m.rapid,5000,10,200000)};
 }
 function cleanPost(p){

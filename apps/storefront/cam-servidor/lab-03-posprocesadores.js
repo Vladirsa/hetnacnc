@@ -9,7 +9,10 @@
 function postProcess(){
   const moves=S.moves;if(!moves||!moves.length)return{text:'',lines:[]};
   let tl=toolById(moves[0].tid),fd=feedsCalc(tl);const used=[...new Set(moves.map(q=>q.tid))].map(toolById); // fresas del trabajo, en el orden en que entran
-  const m=S.machine,ctrl=CTRL[S.post.ctrl],c={...S.post,ctrl:dialOf(S.post.ctrl)};const axes=KIN_AXES[m.kin];const tcp=useTCP(); // c.ctrl es el dialecto; ctrl, el perfil elegido con sus excepciones
+  const m=S.machine,ctrl=CTRL[S.post.ctrl],c={...S.post,ctrl:dialOf(S.post.ctrl)};const axes=KIN_AXES[m.kin];const tcp=useTCP();
+  // 4.º eje paralelo a Y (routers 1325 largos): la trayectoria se calcula con el rotativo a lo largo de X y aquí se gira
+  // 90° sobre Z: X sale como −Y, Y como X, y el giro (ISO B) con la letra que pida el control (A en Mach3 y DSP).
+  const rotY=m.kin==='xyza'&&!!m.rotY;const ejes=rotY?[m.rotLetter==='B'?'B':'A']:axes;const xy=p=>rotY?[-p[1],p[0],p[2]]:p; // c.ctrl es el dialecto; ctrl, el perfil elegido con sus excepciones
   const dec=clamp(c.dec|0,1,5);const heid=ctrl.style==='heid';
   const fmt=v=>{let s=(Math.abs(v)<0.5*10**-dec?0:v).toFixed(dec);if(heid&&!s.startsWith('-'))s='+'+s;return s;};
   const cm=s=>ctrl.noComments?null:ctrl.comment==='paren'?`(${String(s).replace(/[()]/g,'')})`:`; ${s}`;
@@ -24,11 +27,13 @@ function postProcess(){
   const dt=new Date().toISOString().slice(0,10);
   let tn=tl.num|0||1;const cool=c.cool==='none'||ctrl.noCool?null:c.cool;
   const z0=zeroOff();const zs=S.stock;const stk=zs.type==='box'?{type:'box',min:V.sub(zs.min,z0),max:V.sub(zs.max,z0)}:{type:'cyl',x0:zs.x0-z0[0],x1:zs.x1-z0[0],r:zs.r};
+  if(rotY&&stk.type==='box'){const a=xy(stk.min),b=xy(stk.max);stk.min=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),a[2]];stk.max=[Math.max(a[0],b[0]),Math.max(a[1],b[1]),b[2]];}
   const extra=t=>String(t||'').split('\n').map(x=>x.trim()).filter(Boolean).forEach(x=>out(x,!heid));
   // encabezado
   if(heid){
-    out(`BEGIN PGM ${name} MM`);out(`; HETNA CAM LAB ${dt} - ${KIN_NAME[m.kin]}`);used.forEach(u=>out(`; T${u.num|0||1} ${u.name}`));out('; CERO DE PIEZA: '+ZERO_NAME[zeroKey()]);out('; VERIFICAR EN VACIO ANTES DE CORTAR');
+    out(`BEGIN PGM ${name} MM`);out(`; HETNA CAM LAB ${dt} - ${KIN_NAME[m.kin]}`);used.forEach(u=>out(`; T${u.num|0||1} ${u.name}`));out('; CERO DE PIEZA: '+ZERO_NAME[zeroKey()]);if(rotY)out(`; ROTATIVO PARALELO A Y - GIRO EN LETRA ${ejes[0]}`);out('; VERIFICAR EN VACIO ANTES DE CORTAR');
     if(stk.type==='box'){out(`BLK FORM 0.1 Z X${fmt(stk.min[0])} Y${fmt(stk.min[1])} Z${fmt(stk.min[2])}`);out(`BLK FORM 0.2 X${fmt(stk.max[0])} Y${fmt(stk.max[1])} Z${fmt(stk.max[2])}`);}
+    else if(rotY){out(`BLK FORM 0.1 Y X${fmt(-stk.r)} Y${fmt(stk.x0)} Z${fmt(-stk.r)}`);out(`BLK FORM 0.2 X${fmt(stk.r)} Y${fmt(stk.x1)} Z${fmt(stk.r)}`);}
     else{out(`BLK FORM 0.1 X X${fmt(stk.x0)} Y${fmt(-stk.r)} Z${fmt(-stk.r)}`);out(`BLK FORM 0.2 X${fmt(stk.x1)} Y${fmt(stk.r)} Z${fmt(stk.r)}`);}
     out(`TOOL CALL ${tn} Z S${fd.rpm}`);if(tcp&&axes.length)out('M128');
   }else{
@@ -41,6 +46,7 @@ function postProcess(){
     if(used.length>1)out(cm(`${used.length} HERRAMIENTAS: MIDE EL LARGO DE CADA UNA ANTES DE CORRER`),false);
     if(tcp&&axes.length&&c.ctrl==='linuxcnc')out(cm('TCP: ACTIVA LA CINEMATICA TCP DE TU CONFIGURACION LINUXCNC ANTES DE EJECUTAR'),false);
     out(cm('CERO DE PIEZA: '+ZERO_NAME[zeroKey()]),false);
+    if(rotY)out(cm(`ROTATIVO PARALELO A Y - GIRO EN LETRA ${ejes[0]} - LA PIEZA CORRE A LO LARGO DE Y`),false);
     out(cm('VERIFICAR EN VACIO CON AVANCE REDUCIDO ANTES DE CORTAR'),false);
     if(c.ctrl==='siemens'){out('G17 G90 G71 G94');out('G54');out(`T${tn} D1`);out('M6');}
     else if(c.ctrl==='grbl'||ctrl.manualTC){out(ctrl.header||(c.ctrl==='grbl'?'G21 G90 G94 G17':'G21 G90 G94 G17 G40 G49 G80'));if(!ctrl.noG54)out('G54');out(cm(`CAMBIO MANUAL DE HERRAMIENTA T${tn}`),false);}
@@ -79,14 +85,14 @@ function postProcess(){
     const st=[];for(let q=1;q<n;q++)st.push(at(q/n));st.push({pm:mv.pm,ang:mv.ang});return st;
   };
   const block=(i,mv,sp,pv,len)=>{
-    const pm=sp.pm;const words=[];const W={X:pm[0],Y:pm[1],Z:pm[2]};axes.forEach((a,q)=>W[a]=sp.ang[q]*dirs[q]);
+    const pm=sp.pm;const words=[];const o=xy(pm);const W={X:o[0],Y:o[1],Z:o[2]};ejes.forEach((a,q)=>W[a]=sp.ang[q]*dirs[q]);
     const rapid=mv.t==='R';
     if(heid){
-      const parts=['X','Y','Z',...axes].map(k=>`${k}${fmt(W[k])}`);const f=rapid?'FMAX':`F${mv.t==='P'?fd.plunge:fd.feed}`;
+      const parts=['X','Y','Z',...ejes].map(k=>`${k}${fmt(W[k])}`);const f=rapid?'FMAX':`F${mv.t==='P'?fd.plunge:fd.feed}`;
       let extra='';if(needM3){needM3=false;extra=' M3'+(cool?(cool==='M8'?' M8':' M7'):'');}
       out(`L ${parts.join(' ')} R0 ${f}${extra}`);return;
     }
-    for(const k of ['X','Y','Z',...axes]){const s=fmt(W[k]);if(last[k]!==s){words.push(k+s);last[k]=s;}}
+    for(const k of ['X','Y','Z',...ejes]){const s=fmt(W[k]);if(last[k]!==s){words.push(k+s);last[k]=s;}}
     const g=rapid?'G0':'G1';
     // tras un cambio de fresa: primero se coloca en XY (y giros) y luego baja a la altura segura
     if(split){split=false;const zw=words.filter(w=>w[0]==='Z'),ow=words.filter(w=>w[0]!=='Z');if(rapid&&zw.length&&ow.length){out('G0 '+ow.join(' '));out('G0 '+zw.join(' '));lastG='G0';return;}}
