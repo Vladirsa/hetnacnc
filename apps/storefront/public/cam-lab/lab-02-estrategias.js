@@ -470,7 +470,33 @@ function simplify(pts,tol=0.004){
    corte, en el orden del programa. Sirve para dos cosas: que el acercamiento en rápido se detenga ANTES de
    tocar material que todavía no se ha cortado (y de ahí baje cortando), y para revisar al final que ningún
    rápido atraviese material. La forma de la fresa (bola, plana, tórica, cónica) sale de toolH. */
+/* Lo mismo para material cilíndrico (4.º eje) con la fresa apuntando al eje de giro: un mapa del RADIO que
+   queda en cada ángulo y posición a lo largo del eje. "Altura" aquí es radio: floor() devuelve el radio más
+   chico al que puede estar la punta sin tocar material. */
+function stockTrackerCyl(stock){
+  if(!stock||stock.type!=='cyl'||!(stock.r>0)||!(stock.x1>stock.x0))return null;
+  const w=stock.x1-stock.x0,per=2*Math.PI*stock.r;const cell=Math.max(0.4,Math.sqrt(w*per/360000));
+  const nx=Math.max(1,Math.ceil(w/cell)),nt=Math.max(8,Math.ceil(per/cell)),dT=2*Math.PI/nt;
+  const H=new Float32Array(nx*nt);
+  for(let j=0;j<nt;j++){const th=j*dT;const r=stock.sq?stock.sq/Math.max(Math.abs(Math.sin(th)),Math.abs(Math.cos(th))):stock.r;for(let i=0;i<nx;i++)H[j*nx+i]=r;}
+  const each=(p,tl,fn)=>{const R=tl.D/2,rt=Math.hypot(p[1],p[2]);const th=Math.atan2(p[1],p[2]);
+    const ci=Math.floor((p[0]-stock.x0)/cell),cj=Math.round(th/dT);const n=Math.ceil(R/cell)+1;
+    const arc=dT*Math.max(rt,0.5);const mt=Math.min(nt>>1,Math.ceil(R/arc)+1); // casillas de ángulo que tapa la fresa a ese radio
+    for(let b=-mt;b<=mt;b++)for(let a=-n;a<=n;a++){const i=ci+a;if(i<0||i>=nx)continue;
+      const d=Math.hypot(a*cell,b*arc);if(d>R+cell*0.5)continue;const j=((cj+b)%nt+nt)%nt;fn(j*nx+i,rt+toolH(tl,Math.min(d,R)));}};
+  const T={cell,
+    cut(p,tl){each(p,tl,(c,z)=>{if(z<H[c])H[c]=z;});},
+    cutSeg(a,b,tl){const n=Math.max(1,Math.ceil(V.dist(a,b)/Math.max(cell*0.7,0.2)));for(let q=1;q<=n;q++)T.cut(V.lerp(a,b,q/n),tl);},
+    depth(p,tl){let d=0;each(p,tl,(c,z)=>{const e=H[c]-z;if(e>d)d=e;});return d;},
+    floor(p,tl){const rt=Math.hypot(p[1],p[2]);let z=-Infinity;each(p,tl,(c,zc)=>{const e=H[c]-(zc-rt);if(e>z)z=e;});return z;},
+    // ¿la fresa apunta al eje de giro en ese punto? (si no, este modelo no sirve)
+    aligned(p,a){const r=Math.hypot(p[1],p[2]);return r>0.2&&Math.abs(a[0])<0.02&&(a[1]*p[1]+a[2]*p[2])/r>0.9995;},
+    // el mismo punto, llevado al radio dado
+    atHeight(p,z){const r=Math.hypot(p[1],p[2])||1;return[p[0],p[1]/r*z,p[2]/r*z];},height(p){return Math.hypot(p[1],p[2]);}};
+  return T;
+}
 function stockTracker(stock){
+  if(stock&&stock.type==='cyl')return stockTrackerCyl(stock);
   if(!stock||stock.type!=='box')return null;
   const x0=stock.min[0],y0=stock.min[1],w=stock.max[0]-x0,h=stock.max[1]-y0;if(!(w>0&&h>0))return null;
   const cell=Math.max(0.4,Math.sqrt(w*h/360000));const nx=Math.max(1,Math.ceil(w/cell)),ny=Math.max(1,Math.ceil(h/cell));
@@ -487,20 +513,22 @@ function stockTracker(stock){
     // cuánto se mete la fresa en material sin cortar si su punta está en p (0 = libre)
     depth(p,tl){let d=0;each(p,tl,(c,z)=>{const e=H[c]-z;if(e>d)d=e;});return d;},
     // la altura más baja a la que puede estar la punta en ese XY sin tocar material
-    floor(p,tl){let z=-Infinity;const q=[p[0],p[1],0];each(q,tl,(c,dz)=>{const e=H[c]-dz;if(e>z)z=e;});return z;}};
+    floor(p,tl){let z=-Infinity;const q=[p[0],p[1],0];each(q,tl,(c,dz)=>{const e=H[c]-dz;if(e>z)z=e;});return z;},
+    aligned(p,a){return a[2]>0.9995;},atHeight(p,z){return[p[0],p[1],z];},height(p){return p[2];}};
   return T;
 }
 function buildMoves(res,st){
   const moves=[];const frame=S.frame,stock=S.stock;let tid=tool().id; // cada movimiento lleva la herramienta con la que se hace
   const clr=Math.max(1,Math.min(st.safe,4));
   // material en bruto (sólo bloque con fresa vertical): cada corte lo va bajando, en el orden del programa
-  const bruto=frame==='top'?stockTracker(stock):null;const vert=a=>a[2]>0.9995;let antes=null;
+  const bruto=stockTracker(stock);let antes=null;
   const push=(p,a,t,s=0,rough=false)=>{
-    if(bruto&&t!=='R'&&antes&&vert(a)&&vert(antes.a))bruto.cutSeg(antes.p,p,toolById(tid));
+    if(bruto&&t!=='R'&&antes&&bruto.aligned(p,a)&&bruto.aligned(antes.p,antes.a))bruto.cutSeg(antes.p,p,toolById(tid));
     const mv={p,a,t,st:s,rough,tid};moves.push(mv);antes=mv;};
   // acercamiento: el rápido baja sólo hasta quedar libre del material que sigue ahí; el resto se baja cortando
   const acercar=(a1,a)=>{
-    if(bruto&&vert(a)){const z=bruto.floor(a1,toolById(tid))+clr;if(z>a1[2]+1e-6){push([a1[0],a1[1],Math.min(z,Math.max(safeTop,a1[2]))],a,'R');return;}}
+    if(bruto&&bruto.aligned(a1,a)){const z=bruto.floor(a1,toolById(tid))+clr,tope=frame==='top'?safeTop:safeR;
+      if(z>bruto.height(a1)+1e-6){push(bruto.atHeight(a1,Math.min(z,Math.max(tope,bruto.height(a1)))),a,'R');return;}}
     push(a1,a,'R');};
   const safeTop=stock.type==='box'?stock.max[2]+st.safe:0;const safeR=stock.type==='cyl'?Math.max(stock.r+st.safe,(S.fixtures[0]?.r||0)+4):0;
   // separar tramos en colisión si se pide omitir
@@ -558,9 +586,9 @@ function tipOnRapid(pv,mv,u,m,tl,tcp){
    cada corte, y se mira si algún rápido mete la fresa en material que todavía está ahí. Sólo para bloque con
    la fresa siempre vertical; con la fresa inclinada no se puede saber con este modelo y se dice. */
 function rapidStockCheck(moves){
-  const out={checked:false,hits:0,first:-1,depth:0};if(!moves||!moves.length||S.frame!=='top')return out;
-  const B=stockTracker(S.stock);if(!B)return out;
-  for(const mv of moves)if(mv.a[2]<=0.9995)return out; // fresa inclinada en algún punto: no se revisa
+  const out={checked:false,hits:0,first:-1,depth:0};if(!moves||!moves.length)return out;
+  const B=stockTracker(S.stock);if(!B||(S.stock.type==='box')!==(S.frame==='top'))return out;
+  for(const mv of moves)if(mv.t!=='R'&&!B.aligned(mv.p,mv.a))return out; // fresa inclinada (o fuera del eje) en algún corte: no se revisa
   out.checked=true;const tol=Math.max(0.3,B.cell*0.6);
   for(let i=1;i<moves.length;i++){
     const mv=moves[i],pv=moves[i-1];const tl=toolById(mv.tid);

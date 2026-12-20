@@ -501,3 +501,42 @@ test("la revisión detecta un rápido metido a la fuerza en material sin cortar"
   assert.equal(r.hits >= 1, true)
   assert.ok(r.depth > 4.5 && r.depth < 5.6, `profundidad ${r.depth}`)
 })
+
+// ---------- Rápidos contra el material en bruto: cilindro (4.º eje) ----------
+function programaSobreCilindro(vueltas: number, forzarRapidoA?: V3) {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  return JSON.parse(
+    vm.runInContext(
+      `JSON.stringify((function(e){
+      S.machine = JSON.parse(JSON.stringify(MACHINES.r4)); S.frame = "rot"; S.fixtures = [];
+      S.stock = { type: "cyl", r: 30, sq: 0, x0: -40, x1: 40 }; S.zero = { top: "tc", rot: "c" };
+      const st = { ...S.strat, safe: 8, skip: false, stepover: 1, rso: 3 };
+      // un anillo a radio 22 (8 mm de profundidad) dando la vuelta completa en X = 0
+      const anillo = () => { const pts = []; for (let g = 0; g <= 360; g += 3) { const t = g * DEG; pts.push({ p: [0, 22 * Math.sin(t), 22 * Math.cos(t)], a: [0, Math.sin(t), Math.cos(t)], st: 0 }); } return { pts }; };
+      const moves = buildMoves({ passes: Array.from({ length: e.vueltas }, anillo) }, st);
+      if (e.forzar) moves.splice(2, 0, { p: e.forzar, a: V.norm([0, e.forzar[1], e.forzar[2]]), t: "R", st: 0, rough: false, tid: moves[0].tid });
+      annotateMoves(moves);
+      const r = rapidStockCheck(moves);
+      return { r, radios: moves.filter((m) => m.t === "R").map((m) => Math.hypot(m.p[1], m.p[2])) };
+    })(${JSON.stringify({ vueltas, forzar: forzarRapidoA ?? null })}))`,
+      ctx
+    )
+  ) as { r: { checked: boolean; hits: number; depth: number }; radios: number[] }
+}
+
+test("4.º eje, acabado sin desbaste: el rápido ya no se mete en el cilindro sin cortar", () => {
+  const { r, radios } = programaSobreCilindro(1)
+  assert.equal(r.checked, true)
+  assert.equal(r.hits, 0, JSON.stringify(r))
+  assert.ok(Math.min(...radios) >= 30.9, `el rápido más cercano al eje queda fuera del material (radio ${Math.min(...radios).toFixed(2)}, el cilindro mide 30)`)
+})
+test("4.º eje: en la ranura ya cortada el rápido sí baja, y la revisión detecta un rápido metido a la fuerza", () => {
+  const dos = programaSobreCilindro(2)
+  assert.equal(dos.r.hits, 0)
+  assert.ok(Math.min(...dos.radios) < 27, `en la ranura ya hecha debe bajar (radio mínimo ${Math.min(...dos.radios).toFixed(2)})`)
+  const malo = programaSobreCilindro(1, [20, 0, 25]) // punta a radio 25 en una zona intacta: 5 mm adentro
+  assert.ok(malo.r.hits >= 1)
+  assert.ok(malo.r.depth > 4.5 && malo.r.depth < 5.6, `profundidad ${malo.r.depth}`)
+})
