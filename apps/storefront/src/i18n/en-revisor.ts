@@ -39,6 +39,19 @@ export const EN_REVISOR: Record<string, string> = {
   "Si tu tablero es otro, elige su grosor arriba.": "If your board is a different one, pick its thickness above.",
   "Las piezas, ranuras y barrenos ya salen para este grosor.": "Parts, grooves and holes are now calculated for this thickness.",
   "Mide tu tablero con vernier: casi nunca mide el número exacto.": "Measure your board with calipers: it almost never matches the nominal number.",
+
+  // Retazos (RetazosTrabajo.tsx)
+  "Retazos": "Offcuts",
+  "Retazos de este trabajo": "Offcuts from this job",
+  "Mis retazos": "My offcuts",
+  "Sobran": "There are",
+  "aprovechables (en verde en las hojas).": "of usable leftover (in green on the sheets).",
+  "Guardar en Mis retazos": "Save to My offcuts",
+  "Guardados en Mis retazos": "Saved to My offcuts",
+  "Este trabajo no deja retazos que valga la pena guardar (menos de 30 cm de lado).": "This job leaves no offcuts worth keeping (less than 30 cm on a side).",
+  "Todavía no guardas ninguno.": "You haven't saved any yet.",
+  "No se pudo guardar: el navegador no deja escribir (¿modo privado?).": "Could not save: the browser won't allow writing (private mode?).",
+  "Se guardan en este navegador. Quita el retazo cuando lo uses.": "They are saved in this browser. Remove an offcut once you use it.",
 }
 
 export const REGLAS_REVISOR: [RegExp, string][] = [
