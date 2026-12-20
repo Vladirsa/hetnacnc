@@ -530,7 +530,8 @@ function buildMoves(res,st){
     if(bruto&&t!=='R'&&antes&&bruto.aligned(p,a)&&bruto.aligned(antes.p,antes.a))bruto.cutSeg(antes.p,p,toolById(tid));
     const mv={p,a,t,st:s,rough,tid};moves.push(mv);antes=mv;};
   // acercamiento: el rápido baja sólo hasta quedar libre del material que sigue ahí; el resto se baja cortando
-  const acercar=(a1,a)=>{
+  const acercar=(a1,a,m2)=>{
+    if(m2&&sinDesbaste&&!(frame==='top'?a[2]>0.9995:alEje(a1,a)))return; // inclinada sin desbaste: desde fuera del material se baja cortando
     if(bruto&&bruto.aligned(a1,a)){const z=bruto.floor(a1,toolById(tid))+clr,tope=frame==='top'?safeTop:safeR;
       if(z>bruto.height(a1)+1e-6){push(bruto.atHeight(a1,Math.min(z,Math.max(tope,bruto.height(a1)))),a,'R');return;}}
     push(a1,a,'R');};
@@ -540,8 +541,17 @@ function buildMoves(res,st){
   // Con la herramienta inclinada fija (3+2) primero se sale a lo largo de su eje hasta librar el material y
   // luego se sube: subir en vertical desde la pieza haría pasar el zanco por dentro del bloque.
   const salidaEje=(p,a)=>{let t=0;const bmin=stock.min,bmax=stock.max;for(let q=0;q<3;q++){if(Math.abs(a[q])<1e-9)continue;const tq=((a[q]>0?bmax[q]:bmin[q])-p[q])/a[q];if(tq>t)t=tq;}return V.madd(p,a,t+st.safe);};
+  // Fresa inclinada y SIN desbaste: nada ha quitado el material que rodea a la fresa, así que subir en vertical
+  // (o hacia afuera en el 4.º eje) la haría atravesar material en rápido. Se entra y se sale a lo largo de su
+  // propio eje, por el canal que ella misma abre, hasta librar el material en bruto.
+  const sinDesbaste=!st.rough;
+  const alEje=(p,a)=>{const r=Math.hypot(p[1],p[2]);return r>0.2&&Math.abs(a[0])<0.02&&(a[1]*p[1]+a[2]*p[2])/r>0.9995;};
+  const salidaCil=(p,a)=>{const R=stock.r,A=a[1]*a[1]+a[2]*a[2];if(A<1e-9)return null; // paralela al eje de giro: no sale por el costado
+    const B=2*(p[1]*a[1]+p[2]*a[2]),C=p[1]*p[1]+p[2]*p[2]-R*R,D=B*B-4*A*C;const t=D>0?Math.max(0,(-B+Math.sqrt(D))/(2*A)):0;return V.madd(p,a,t+st.safe);};
   const toSafe=(p,a)=>{ // punto de retracción seguro
-    if(frame==='top'&&res.salidaEje&&a[2]<0.999){const l=V.madd(p,a,clr),s=salidaEje(p,a);return[l,[s[0],s[1],Math.max(safeTop,s[2])],s];}
+    if(frame!=='top'&&sinDesbaste&&stock.type==='cyl'&&!alEje(p,a)){const s=salidaCil(p,a);
+      if(s){const l=V.madd(p,a,clr),rs=Math.hypot(s[1],s[2])||1,k=Math.max(safeR,rs)/rs;return[l,[s[0],s[1]*k,s[2]*k],s];}}
+    if(frame==='top'&&(res.salidaEje||sinDesbaste)&&a[2]<0.999){const l=V.madd(p,a,clr),s=salidaEje(p,a);return[l,[s[0],s[1],Math.max(safeTop,s[2])],s];}
     if(frame==='top'){const l=V.madd(p,a,clr);return[l,[l[0],l[1],Math.max(safeTop,l[2])]];}
     const l=V.madd(p,a,clr);const r=Math.hypot(l[1],l[2])||1;const th=Math.atan2(l[1],l[2]);return[l,[l[0],safeR*Math.sin(th),safeR*Math.cos(th)]];
   };
@@ -563,8 +573,8 @@ function buildMoves(res,st){
     if(direct){push(first.p,first.a,'F',first.st,rough);}
     else{
       if(last){const [l1,l2,m1]=toSafe(last.p,last.a);push(l1,last.a,'P',0,rough);if(m1)push(m1,last.a,'R');push(l2,last.a,'R');tid=ptid; // el cambio de herramienta ocurre ya retirado, en la zona segura
-        const [a1,a2,m2]=toSafe(first.p,first.a);travel(l2,last.a,a2,first.a);if(m2)push(m2,first.a,'R');acercar(a1,first.a);}
-      else{const [a1,a2,m2]=toSafe(first.p,first.a);travel(home,f0.a,a2,first.a);if(m2)push(m2,first.a,'R');acercar(a1,first.a);}
+        const [a1,a2,m2]=toSafe(first.p,first.a);travel(l2,last.a,a2,first.a);if(m2)push(m2,first.a,'R');acercar(a1,first.a,m2);}
+      else{const [a1,a2,m2]=toSafe(first.p,first.a);travel(home,f0.a,a2,first.a);if(m2)push(m2,first.a,'R');acercar(a1,first.a,m2);}
       push(first.p,first.a,'P',first.st,rough);
     }
     for(let i=1;i<pts.length;i++)push(pts[i].p,pts[i].a,'F',pts[i].st,rough);

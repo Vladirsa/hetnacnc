@@ -569,3 +569,81 @@ test("el cuerpo del husillo (Ø80 por omisión) se revisa contra una pared alta;
   assert.equal(contraPared(200, 0).toca, 0) // con diámetro 0 no se revisa
   assert.equal(contraPared(200, 50).toca, 0) // un husillo de Ø50 (radio 25) no llega a la pared a 30 mm
 })
+
+// ---------- Fresa inclinada sin desbaste: entrar y salir por su propio eje ----------
+function inclinadaSobreBloque(desbaste: boolean) {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  return JSON.parse(
+    vm.runInContext(
+      `JSON.stringify((function(e){
+      S.machine = JSON.parse(JSON.stringify(MACHINES.bc)); S.frame = "top"; S.fixtures = [];
+      S.stock = { type: "box", min: [-50, -50, -20], max: [50, 50, 0] }; S.zero = { top: "tc", rot: "c" };
+      const st = { ...S.strat, safe: 8, skip: false, stepover: 1, rso: 3, rough: e.desbaste };
+      const a = V.norm([Math.sin(30 * DEG), 0, Math.cos(30 * DEG)]); // fresa inclinada 30° hacia +X
+      const pts = []; for (let i = 0; i <= 30; i++) pts.push({ p: [-15 + i, 0, -8], a, st: 0 });
+      const moves = buildMoves({ passes: [{ pts }] }, st);
+      return moves.map((m) => ({ t: m.t, p: m.p }));
+    })(${JSON.stringify({ desbaste })}))`,
+      ctx
+    )
+  ) as { t: string; p: V3[] | V3 }[]
+}
+const dentroDelBloque = (p: V3) => Math.abs(p[0]) < 50 && Math.abs(p[1]) < 50 && p[2] < -0.01 && p[2] > -20
+
+test("5 ejes sin desbaste: ningún rápido lleva la punta por dentro del material en bruto", () => {
+  const mv = inclinadaSobreBloque(false) as { t: string; p: V3 }[]
+  let rapidos = 0
+  for (let i = 1; i < mv.length; i++) {
+    if (mv[i].t !== "R") continue
+    rapidos++
+    for (let q = 0; q <= 20; q++) {
+      const u = q / 20, a = mv[i - 1].p, b = mv[i].p
+      const p: V3 = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]
+      // se permite el tramo de salida por el canal que abrió la propia fresa (sobre su eje desde el último punto)
+      const porSuCanal = Math.abs(p[1]) < 1e-6 && Math.abs((p[0] - 15) - (p[2] + 8) * Math.tan(30 * G)) < 1e-6
+      assert.ok(!dentroDelBloque(p) || porSuCanal, `rápido ${i} pasa por dentro del material en ${p.map((v) => v.toFixed(2))}`)
+    }
+  }
+  assert.ok(rapidos >= 3)
+  // la entrada al primer punto es cortando y viene de fuera del material, a lo largo del eje de la fresa
+  const k = mv.findIndex((m) => m.t === "P"), desde = mv[k - 1].p, hasta = mv[k].p
+  assert.deepEqual(hasta, [-15, 0, -8])
+  assert.ok(!dentroDelBloque(desde), "la bajada cortando empieza fuera del material")
+  const dir: V3 = [desde[0] - hasta[0], desde[1] - hasta[1], desde[2] - hasta[2]], largo = Math.hypot(...dir)
+  assert.ok(Math.abs(dir[0] / largo - Math.sin(30 * G)) < 1e-6 && Math.abs(dir[2] / largo - Math.cos(30 * G)) < 1e-6, "entra por el eje de la fresa")
+})
+test("5 ejes con desbaste: el acercamiento queda como estaba (el desbaste ya quitó el material)", () => {
+  const mv = inclinadaSobreBloque(true) as { t: string; p: V3 }[]
+  const k = mv.findIndex((m) => m.t === "P")
+  assert.equal(mv[k - 1].t, "R")
+  assert.ok(dist(mv[k - 1].p, mv[k].p) <= 4.01, "el rápido llega hasta unos milímetros del primer punto")
+})
+
+test("4.º/5.º eje sobre cilindro, inclinada y sin desbaste: la bajada cortando empieza fuera del material y por el eje de la fresa", () => {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  const mv = JSON.parse(
+    vm.runInContext(
+      `JSON.stringify((function(){
+      S.machine = JSON.parse(JSON.stringify(MACHINES.ab)); S.frame = "rot"; S.fixtures = [];
+      S.stock = { type: "cyl", r: 30, sq: 0, x0: -40, x1: 40 }; S.zero = { top: "tc", rot: "c" };
+      const st = { ...S.strat, safe: 8, skip: false, stepover: 1, rso: 3, rough: false };
+      const pts = []; for (let g = 0; g <= 180; g += 3) { const t = g * DEG, rad = [0, Math.sin(t), Math.cos(t)]; pts.push({ p: [0, 22 * rad[1], 22 * rad[2]], a: V.norm([0.5, rad[1], rad[2]]), st: 0 }); }
+      return buildMoves({ passes: [{ pts }] }, st).map((m) => ({ t: m.t, p: m.p, a: m.a }));
+    })())`,
+      ctx
+    )
+  ) as { t: string; p: V3; a: V3 }[]
+  const k = mv.findIndex((m) => m.t === "P"), desde = mv[k - 1].p, hasta = mv[k].p, eje = mv[k].a
+  assert.ok(Math.hypot(desde[1], desde[2]) >= 30, `empieza a bajar a radio ${Math.hypot(desde[1], desde[2]).toFixed(1)} (el cilindro mide 30)`)
+  const dir: V3 = [desde[0] - hasta[0], desde[1] - hasta[1], desde[2] - hasta[2]], largo = Math.hypot(...dir)
+  assert.ok(dist([dir[0] / largo, dir[1] / largo, dir[2] / largo], eje) < 1e-6, "entra por el eje de la fresa")
+  // y ningún rápido ANTES de esa bajada lleva la punta dentro del cilindro
+  for (let i = 1; i < k; i++) for (let q = 0; q <= 20; q++) {
+    const u = q / 20, a = mv[i - 1].p, b = mv[i].p
+    assert.ok(Math.hypot(a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u) >= 29.99, `rápido ${i} entra al cilindro`)
+  }
+})
