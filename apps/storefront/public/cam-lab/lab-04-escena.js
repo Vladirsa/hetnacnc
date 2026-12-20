@@ -260,6 +260,7 @@ async function compute(){
     setBusy('Enlazando pasadas y resolviendo ejes de máquina…',0.97);await tick();
     const moves=buildMoves(res,st);S.moves=moves;S.job={res,kind:st.kind,ms:now()-t0,toolId:tl.id};
     S.jobStats=annotateMoves(moves);S.jobStats.rapid=rapidCheck(moves,st);
+    setBusy('Comparando lo cortado contra la pieza…',0.99);await tick();S.cmp=cutCompare(moves);
     S.gcode=null;S.outs={};
     buildPathObjects();buildToolMesh();resetStockCut();stockSolid(false);SIM.t=0;
     S.stale=false;refreshOutputs();renderReport();askPreview();
@@ -279,6 +280,8 @@ function renderReport(){
   k.push({l:'Puntos de corte',v:feedPts.toLocaleString('es-MX')});
   k.push({l:'Líneas G-code',v:S.gcode?S.gcode.total.toLocaleString('es-MX'):'…'});
   if(js.rapid)k.push({l:'Rápidos contra pieza',v:js.rapid.hits?String(js.rapid.hits):'Libre',c:js.rapid.hits?'bad':'ok'});
+  const cmp=S.cmp;
+  if(cmp&&cmp.checked){k.push({l:'Cortó de más',v:cmp.gougeMax>0?`${nf(cmp.gougeMax,1)} mm`:'No',c:cmp.gougeMax>0?'bad':'ok'});k.push({l:'Sobrante (95 %)',v:`${nf(cmp.excessP95,2)} mm`,c:cmp.excessP95>Math.max(0.5,(st.allow||0)+0.5)?'warn':'ok'});}
   if(js.rapid&&js.rapid.stock&&js.rapid.stock.checked)k.push({l:'Rápidos contra material',v:js.rapid.stock.hits?String(js.rapid.stock.hits):'Libre',c:js.rapid.stock.hits?'bad':'ok'});
   if(s5){k.push({l:'Reorientados',v:s5.adjusted.toLocaleString('es-MX'),c:s5.adjusted?'warn':'ok'});k.push({l:'Colisión sin resolver',v:(s5.coll).toLocaleString('es-MX'),c:s5.coll?'bad':'ok'});}
   else{const cc=S.job.res.passes.reduce((s,p)=>s+p.pts.filter(q=>q.st>=2).length,0);k.push({l:'Zanco / porta',v:cc?`${cc} pts`:'Libre',c:cc?'bad':'ok'});k.push({l:'Sin alcanzar',v:`${nf(res.unreachedPct,1)} %`,c:res.unreachedPct>2?'warn':'ok'});}
@@ -296,6 +299,8 @@ function renderReport(){
   if(res.maxDepth>tl.fluteLen+0.1)I.push({sev:'warn',title:`Profundidad de ${nf(res.maxDepth,1)} mm mayor que la longitud de corte (${tl.fluteLen} mm)`,cause:'El zanco puede rozar las paredes en zonas profundas.',fix:'Usa desbaste por niveles y una herramienta con más longitud de corte.'});
   if(js.rapid&&js.rapid.hits)I.push({sev:'err',title:`${js.rapid.hits} movimientos rápidos atraviesan la pieza`,cause:`En un rápido (G0) la máquina no corta: ${Object.entries(js.rapid.why).map(([k,v])=>`${WHY[k]||k} (${v})`).join(', ')} pasan por dentro de la pieza terminada.`,fix:'Sube la altura segura, usa enlaces con retiro completo o revisa el cero de pieza. No cortes hasta que desaparezca este aviso.'});
   if(js.rapid&&js.rapid.stock&&js.rapid.stock.hits)I.push({sev:'err',title:`${js.rapid.stock.hits} movimientos rápidos entran en material sin cortar`,cause:`Un rápido (G0) baja hasta ${nf(js.rapid.stock.depth,1)} mm dentro del material en bruto que todavía no se ha quitado.`,fix:'Activa el desbaste, sube la altura segura o revisa las medidas y el cero del material. No cortes hasta que desaparezca este aviso.'});
+  if(cmp&&cmp.checked&&cmp.gougeMax>0)I.push({sev:'err',title:`El programa corta ${nf(cmp.gougeMax,1)} mm más abajo que la pieza`,cause:`En ${nf(cmp.gougePct,1)} % de la superficie lo cortado queda por debajo de la pieza${cmp.gougeAt?` (el peor punto está cerca de X ${nf(cmp.gougeAt[0],0)}, Y ${nf(cmp.gougeAt[1],0)})`:''}.`,fix:'Revisa la fresa elegida (forma y diámetro), el sobrematerial y el cero de pieza. No cortes hasta que desaparezca este aviso.'});
+  if(cmp&&cmp.checked&&!cmp.gougeMax&&cmp.excessMax>Math.max(1,(st.allow||0)+1))I.push({sev:'info',title:`Queda material sobrante de hasta ${nf(cmp.excessMax,1)} mm`,cause:`El 95 % de la superficie queda a ${nf(cmp.excessP95,2)} mm o menos de la pieza; el resto son rincones y paredes donde esta fresa no cabe.`,fix:'Si necesitas esos detalles, programa un repaso con una fresa más delgada o cónica de bola.'});
   if(js.jumps)I.push({sev:'warn',title:`${js.jumps} saltos de eje rotativo mayores a 30°`,cause:'Paso cerca de una singularidad (herramienta paralela a un eje rotativo) o cambio de solución cinemática.',fix:'Activa el suavizado, agrega inclinación lateral o gira la pieza 90°.'});
   const lin=m.kin==='xyza'&&m.rotY?[[-js.lin[1][1],-js.lin[1][0]],js.lin[0],js.lin[2]]:js.lin; // rotativo paralelo a Y: el programa sale girado 90°
   const out=[];['x','y','z'].forEach((a,c)=>{const L=m.lim[a],r=lin[c];if(r[0]<L[0]-1e-6||r[1]>L[1]+1e-6)out.push(`${a.toUpperCase()} ${nf(r[0],1)}…${nf(r[1],1)} (límite ${L[0]}…${L[1]})`);});
