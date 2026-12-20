@@ -1262,17 +1262,17 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo }: { modos?: Reac
               <div>
                 <h2 className="text-[15px] font-bold text-white">{selModelo.nombre}</h2>
                 <p className="text-[11px] text-[#8A97AB]">{filaDe(sel) === "pared" ? "Va colgado en la pared" : "Va en el piso"}</p>
-                {alEditarSolo && puedeEditarSolo(sel) && (
+                {alEditarSolo && puedeEditarSolo(sel) && (() => { const pierde = perdidasAlEditarSolo(sel); return (
                   <div className="mt-2">
                     <button type="button" data-testid="editar-solo" onClick={() => alEditarSolo(sel, doc.material)} className="rounded-[8px] border border-[#2A3546] px-2.5 py-1 text-[12px] font-semibold text-[#C9D2E0] hover:border-[#FF6A1A] hover:text-white">
                       Editar solo este mueble
                     </button>
                     <p className="mt-1 text-[11px] text-[#8A97AB]">
-                      Lo lleva a «Un mueble» (con sus medidas, frente y material).
-                      {perdidasAlEditarSolo(sel).length > 0 && ` No viaja: ${perdidasAlEditarSolo(sel).join(", ")}.`}
+                      Abre una copia en «Un mueble» (con sus medidas, frente y material); esta pieza se queda en el cuarto.
+                      {pierde.length > 0 && ` No viaja: ${pierde.join(", ")}.`}
                     </p>
                   </div>
-                )}
+                ) })()}
               </div>
               {paredes.length > 1 && (
                 <div>

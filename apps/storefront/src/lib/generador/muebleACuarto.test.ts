@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { PLANTILLAS, estadoDe } from "@/lib/muebles/estudio"
-import { ESCENA_INICIO, armarEscena, escenaInicio, modeloDe } from "./escenaMuebles"
+import { PLANTILLAS, estadoDe, plantillaDe } from "@/lib/muebles/estudio"
+import { ESCENA_INICIO, armarEscena, escenaInicio, itemNuevo, modeloDe } from "./escenaMuebles"
 import { MODELO_DE_PLANTILLA, NOTA_EQUIVALENCIA, esCocinaDeMuestra, estadoDesdeItem, itemDesdeMueble, perdidasAlEditarSolo, puedeEditarSolo, tieneEquivalenteEnCuarto } from "./muebleACuarto"
 
 describe("Un mueble → Cuarto completo", () => {
@@ -124,5 +124,22 @@ describe("Cuarto completo → Un mueble (camino de vuelta)", () => {
     for (const p of ["gabinete", "ropero", "comoda", "buro", "zapatera", "closet", "librero", "centro-tv", "repisa", "archivero", "bano"]) {
       expect(estadoDesdeItem(itemDesdeMueble(estadoDe(p))!)!.plantilla).toBe(p)
     }
+  })
+
+  test("una pieza nueva del cuarto (sin frente ni repisas) vuelve con los de su receta", () => {
+    const vuelta = (m: string) => estadoDesdeItem(itemNuevo(m)!)!
+    expect(vuelta("alto-1p").frente).toBe("puerta")
+    expect(vuelta("alto-abatible").frente).toBe("abatible")
+    expect(vuelta("alto-abierto").frente).toBe("nada")
+    for (const m of ["alto-1p", "alto-2p", "alto-abierto", "ropero-2p", "closet-colgar", "bajo-2p", "comoda-4", "librero-abierto", "librero-puertas"]) {
+      const r = modeloDe(m)!.receta
+      const e = vuelta(m)
+      if (r.repisas !== undefined) expect(e.repisas).toBe(Math.min(r.repisas, plantillaDe(e.plantilla).limites.repisas?.max ?? r.repisas))
+      if (r.frente && plantillaDe(e.plantilla).frentes.includes(r.frente)) expect(e.frente).toBe(r.frente)
+    }
+  })
+
+  test("avisa de los cajones interiores", () => {
+    expect(perdidasAlEditarSolo({ ...itemNuevo("closet-colgar")!, cajonesInt: 2 })).toContain("los cajones interiores")
   })
 })

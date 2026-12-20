@@ -93,6 +93,7 @@ export function perdidasAlEditarSolo(it: ItemEscena): string[] {
   if (it.repisasEn?.length) x.push("las alturas de repisa a mano")
   if (it.divisionesX?.length) x.push("las divisiones verticales")
   if (it.piezas && Object.keys(it.piezas).length) x.push("los cambios a piezas sueltas")
+  if (it.cajonesInt) x.push("los cajones interiores")
   if (it.herraje) x.push("el herraje propio")
   return x
 }
@@ -102,15 +103,19 @@ export function estadoDesdeItem(it: ItemEscena, materialProyecto?: string): Esta
   const plantilla = PLANTILLA_DE_MODELO[it.modelo]
   if (!plantilla || !PLANTILLAS.some((p) => p.id === plantilla)) return null
   const base = estadoDe(plantilla)
-  const frente = it.modelo === "librero-puertas" && (!it.frente || it.frente === "nada") ? "puertas" : it.frente
+  // la pieza nueva del cuarto no trae frente, repisas ni cajones: son los de la receta de su modelo
+  const r = modeloDe(it.modelo)?.receta
+  const frente = it.frente ?? r?.frente
+  const repisas = it.repisas ?? r?.repisas
+  const cajones = it.cajones ?? r?.cajones
   return estadoValido({
     ...base,
     ancho: it.ancho,
     alto: it.alto,
     fondo: it.fondo,
     ...(frente ? { frente } : {}),
-    ...(it.repisas !== undefined ? { repisas: it.repisas } : {}),
-    ...(it.cajones ? { cajones: it.cajones } : {}),
+    ...(repisas !== undefined ? { repisas } : {}),
+    ...(cajones ? { cajones } : {}),
     repisasMovibles: !!it.movibles,
     material: it.material || materialProyecto || base.material,
   })
