@@ -144,7 +144,9 @@ function buildToolMesh(tl=tool()){
   const cut=new THREE.Mesh(new THREE.LatheGeometry(pts,40),MAT.cutter);cutterMesh=cut;toolGroup.add(cut);
   const shL=Math.max(0.5,tl.stickout-tl.fluteLen);const sh=new THREE.Mesh(new THREE.CylinderGeometry(tl.shankD/2,tl.shankD/2,shL,32),MAT.shank);sh.position.y=tl.fluteLen+shL/2;toolGroup.add(sh);
   const hg=new THREE.CylinderGeometry(tl.holderD/2,tl.holderD/2*0.72,tl.holderLen,40);holderMesh=new THREE.Mesh(hg,MAT.holder);holderMesh.position.y=tl.stickout+tl.holderLen/2;toolGroup.add(holderMesh);
-  const sp=new THREE.Mesh(new THREE.CylinderGeometry(tl.holderD*0.75,tl.holderD*0.75,40,40),MAT.fixture);sp.position.y=tl.stickout+tl.holderLen+20;toolGroup.add(sp);
+  // cuerpo del husillo con las medidas de la máquina (las mismas que usa la revisión de choques)
+  const mq=S.machine||{};const spD=mq.spD===undefined?80:+mq.spD||0,spL=mq.spL===undefined?120:+mq.spL||0;const sR=spD>tl.holderD?spD/2:tl.holderD*0.75,sL=spD>tl.holderD&&spL>0?spL:40;
+  const sp=new THREE.Mesh(new THREE.CylinderGeometry(sR,sR,sL,40),MAT.fixture);sp.position.y=tl.stickout+tl.holderLen+sL/2;toolGroup.add(sp);
   toolGroup.userData.holder=[holderMesh,sp];
   applyVisibility();
 }
@@ -285,7 +287,7 @@ function renderReport(){
   const I=[];
   if(S.stockWarn)I.push({sev:'err',title:'La pieza no cabe en el material',cause:S.stockWarn,fix:'En Material agranda el bloque, cambia la posición de la pieza o vuelve a medidas automáticas.'});
   if(!S.M.closed&&!S.supportN)I.push({sev:'warn',title:'La malla tiene bordes abiertos',cause:`${S.M.open} aristas sin cerrar${S.M.nonman?` y ${S.M.nonman} no-manifold`:''}. Los rayos pueden atravesar huecos.`,fix:'En Pieza pulsa "Revisar y reparar la malla", o expórtala otra vez como sólido cerrado.'});
-  const WHY={cutter:'el cortador (desbaste de la pieza)',flute:'la zona de filos',shank:'el zanco',holder:'el portaherramienta o la sujeción',rough:'el zanco o el porta durante el desbaste con la herramienta recta'};
+  const WHY={spindle:'el cuerpo del husillo',cutter:'el cortador (desbaste de la pieza)',flute:'la zona de filos',shank:'el zanco',holder:'el portaherramienta o la sujeción',rough:'el zanco o el porta durante el desbaste con la herramienta recta'};
   if(s5&&s5.coll)I.push({sev:'err',title:`${s5.coll} puntos con colisión sin resolver`,cause:`Toca ${Object.entries(s5.why||{}).map(([k,v])=>`${WHY[k]||k} (${v})`).join(', ')} aun inclinando hasta ${st.maxTilt}°.`,fix:`${st.skip?'Se omitieron del G-code. ':''}Aumenta el voladizo, usa un porta más delgado, sube la inclinación máxima o usa herramienta de cuello largo.`});
   if(s5&&s5.adjusted)I.push({sev:'info',title:`${s5.adjusted} puntos reorientados automáticamente`,cause:`Desvío promedio ${nf(s5.devSum/Math.max(1,s5.adjusted),1)}° respecto a la normal para librar la pieza.`,fix:'Revisa la zona en amarillo durante la simulación.'});
   if(s5&&s5.lim)I.push({sev:'err',title:`${s5.lim} puntos fuera de los límites rotativos`,cause:`La orientación requerida excede ${axes.map((a,q)=>`${a} ${m.rot[q][0]}…${m.rot[q][1]}°`).join(', ')}.`,fix:'Reduce la inclinación máxima, cambia la cinemática o reposiciona la pieza.'});

@@ -595,6 +595,12 @@ label.c input{width:17px;height:17px}
             <label class="f">Avance máx<input id="m_feed" type="number" step="100"></label>
             <label class="f">Rápido<input id="m_rapid" type="number" step="100"></label>
           </div>
+          <h2>Cuerpo del husillo (mm)</h2>
+          <div class="row">
+            <label class="f">Diámetro<input id="m_spD" type="number" min="0" max="400" step="1"></label>
+            <label class="f">Largo<input id="m_spL" type="number" min="0" max="600" step="5"></label>
+          </div>
+          <p class="hint">El motor que va arriba del porta. Se revisa que no pegue contra la pieza, el plato ni el contrapunto. Los husillos de router miden 65, 80, 100 o 125 mm de diámetro. Con 0 no se revisa.</p>
         </div>
       </section>
 
@@ -871,10 +877,10 @@ label.c input{width:17px;height:17px}
 <script src="vendor/three-r128/STLLoader.js"></script>
 <script src="vendor/three-r128/OBJLoader.js"></script>
 <script src="lab-01-motor.js?v=r8"></script>
-<script src="lab-02-estrategias.js?v=r10"></script>
-<script src="lab-04-escena.js?v=r9"></script>
-<script src="lab-05-interfaz.js?v=r8"></script>
-<script src="lab-06-bibliotecas.js?v=r8"></script>
+<script src="lab-02-estrategias.js?v=r11"></script>
+<script src="lab-04-escena.js?v=r11"></script>
+<script src="lab-05-interfaz.js?v=r11"></script>
+<script src="lab-06-bibliotecas.js?v=r11"></script>
 <script src="lab-07-proyectos.js?v=r4"></script>
 <script>
 /* Apariencia: tema claro u oscuro y paneles que se pueden esconder para ver más visor. */

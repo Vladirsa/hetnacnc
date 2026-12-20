@@ -540,3 +540,32 @@ test("4.º eje: en la ranura ya cortada el rápido sí baja, y la revisión dete
   assert.ok(malo.r.hits >= 1)
   assert.ok(malo.r.depth > 4.5 && malo.r.depth < 5.6, `profundidad ${malo.r.depth}`)
 })
+
+// ---------- Choque del cuerpo del husillo ----------
+/** Una pared vertical a 30 mm del eje de la fresa, de la altura dada; ¿qué parte de la herramienta la toca? */
+function contraPared(alturaPared: number, husilloD: number | null) {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  return JSON.parse(
+    vm.runInContext(
+      `JSON.stringify((function(e){
+      const m = JSON.parse(JSON.stringify(MACHINES.r3)); if (e.d !== null) m.spD = e.d; S.machine = m;
+      const pts = []; for (let y = -60; y <= 60; y += 1) for (let z = 0; z <= e.h; z += 1) pts.push(30, y, z);
+      const nube = new Float32Array(pts); S.cloudF = buildPointGrid(nube, 1.5); S.cloudC = buildPointGrid(nube, 6);
+      const tl = tool();
+      return { toca: checker(tl, S.strat)([0, 0, 0], [0, 0, 1], false), inicioHusillo: Math.max(tl.stickout, tl.fluteLen) + tl.holderLen, porta: tl.holderD };
+    })(${JSON.stringify({ h: alturaPared, d: husilloD })}))`,
+      ctx
+    )
+  ) as { toca: string | 0; inicioHusillo: number; porta: number }
+}
+
+test("el cuerpo del husillo (Ø80 por omisión) se revisa contra una pared alta; si la pared no llega, libre", () => {
+  const alta = contraPared(200, null)
+  assert.ok(alta.porta / 2 < 26, "el porta de la fresa de prueba no alcanza la pared: lo que pega es el husillo")
+  assert.equal(alta.toca, "spindle")
+  assert.equal(contraPared(Math.floor(alta.inicioHusillo) - 6, null).toca, 0) // la pared termina abajo del husillo
+  assert.equal(contraPared(200, 0).toca, 0) // con diámetro 0 no se revisa
+  assert.equal(contraPared(200, 50).toca, 0) // un husillo de Ø50 (radio 25) no llega a la pared a 30 mm
+})
