@@ -107,6 +107,8 @@ export const EN: Record<string, string> = {
   "Abriendo…": "Opening…",
   "Abriendo herramienta…": "Opening tool…",
   "Mi proyecto": "My project",
+  "Tu lienzo está vacío. Elige una herramienta de dibujo a la izquierda o abre un archivo para empezar.": "Your canvas is empty. Pick a drawing tool on the left or open a file to start.",
+  "Abrir DXF, SVG, PDF o AI": "Open DXF, SVG, PDF or AI",
   "CAM 2D y 3D sin límite, corte por plasma y 30 programas de torno al mes.": "Unlimited 2D and 3D CAM, plasma cutting and 30 lathe programs per month.",
   "Todo lo del plan Taller, torno sin límite y grabado en torno.": "Everything in the Workshop plan, unlimited lathe and lathe engraving.",
   "Todo lo del plan Pro y los programas de 4 y 5 ejes.": "Everything in the Pro plan plus 4- and 5-axis programs.",

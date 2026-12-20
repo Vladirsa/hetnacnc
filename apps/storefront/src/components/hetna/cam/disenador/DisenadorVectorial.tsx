@@ -3029,6 +3029,22 @@ export function DisenadorVectorial() {
             {reglas}
           </svg>
 
+          {/* lienzo vacío: una guía corta con el paso que sigue (se quita al elegir una herramienta o al haber un dibujo) */}
+          {doc.formas.length === 0 && herr === "seleccionar" && !appVector && (
+            <div className="pointer-events-none absolute inset-0 grid place-items-center px-6">
+              <div className="pointer-events-auto flex max-w-[380px] flex-col items-center gap-2.5 rounded-[12px] border border-[#2B3648] bg-[#111722]/95 p-4 text-center shadow-xl">
+                <p className="m-0 text-[14px] text-white/85"><T>Tu lienzo está vacío. Elige una herramienta de dibujo a la izquierda o abre un archivo para empezar.</T></p>
+                <label className="cursor-pointer rounded-[8px] bg-[#F07A1A] px-4 py-2 text-[13.5px] font-bold hover:bg-[#D96A10]" style={{ color: "#fff" }}>
+                  <T>Abrir DXF, SVG, PDF o AI</T>
+                  <input type="file" accept=".dxf,.svg,.pdf,.ai" className="hidden" onChange={(e) => {
+                    importar(e.target.files?.[0])
+                    e.target.value = ""
+                  }} />
+                </label>
+              </div>
+            </div>
+          )}
+
           {appVector && (
             <PanelAplicacion
               app={appVector}
