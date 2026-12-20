@@ -90,6 +90,21 @@ export const EN_REVISOR: Record<string, string> = {
   "Primero descarga los archivos de corte de este diseño; el recorte sale sin costo extra.": "First download this design's cut files; the recut comes at no extra cost.",
   "Se dañó: volver a cortar": "Damaged: cut again",
   "Marcada para volver a cortar": "Marked to cut again",
+
+  // Barra de 4 pasos (BarraPasos.tsx)
+  "Pasos del mueble": "Furniture steps",
+  "Herrajes": "Hardware",
+  "Despiece y hojas": "Cut list and sheets",
+  "Despiece": "Cut list",
+  "Corte y cotizar": "Cut and quote",
+  "Corte": "Cut",
+  "Qué ver": "What to view",
+  "Lista de corte": "Cut list",
+  "Siguiente": "Next",
+  "aviso del Revisor": "reviewer warning",
+  "avisos del Revisor": "reviewer warnings",
+  "Jaladera": "Handle",
+  "Este mueble no lleva herrajes.": "This piece needs no hardware.",
 }
 
 export const REGLAS_REVISOR: [RegExp, string][] = [
