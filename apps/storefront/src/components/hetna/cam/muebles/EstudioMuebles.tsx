@@ -43,7 +43,9 @@ import { DISENOS } from "@/lib/muebles/disenos"
 import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, grosorDe, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
 import { trackHerramienta } from "@/lib/analytics/events"
 import { RevisorDiseno } from "./RevisorDiseno"
-import { RetazosEnHoja, RetazosTrabajo } from "./RetazosTrabajo"
+import { RetazosTrabajo } from "./RetazosTrabajo"
+import { HojasAcomodadas } from "./HojasAcomodadas"
+import { useRetazos } from "./useRetazos"
 import { retazosDeAcomodo } from "@/lib/muebles/retazos"
 import { GrosorReal } from "./GrosorReal"
 import { ArbolEstructura } from "./ArbolEstructura"
@@ -276,36 +278,46 @@ export function EstudioMuebles() {
   const hoja = HOJAS_TABLERO.find((h) => h.id === hojaId) || HOJAS_TABLERO[0]
   const tieneVeta = materialDe(calculado.material).veta
   const conVeta = vetaElegida ?? tieneVeta
-  const acomodo = useMemo(() => (ok ? acomodarMueble(m, { largo: hoja.largo, ancho: hoja.ancho, separacion: 8.35, margen: 10, conVeta, etiquetas: true }) : null), [m, ok, hoja.largo, hoja.ancho, conVeta])
+  // retazos guardados del taller: si se pide, el acomodo los llena antes de abrir hoja nueva
+  const misRetazos = useRetazos()
+  const [usarRetazos, setUsarRetazos] = useState(false)
+  const opHojas = useMemo(() => ({ largo: hoja.largo, ancho: hoja.ancho, separacion: 8.35, margen: 10, conVeta, etiquetas: true }), [hoja.largo, hoja.ancho, conVeta])
+  const acomodoBase = useMemo(() => (ok ? acomodarMueble(m, opHojas) : null), [m, ok, opHojas])
+  // los retazos que se acaban de guardar de este mismo trabajo no cuentan: salen de estas hojas, aún no existen
+  const retazosListos = useMemo(() => misRetazos.inventario.filter((r) => !misRetazos.recientes.includes(r.id)), [misRetazos.inventario, misRetazos.recientes])
+  const olvidarRecientes = misRetazos.olvidarRecientes
+  useEffect(() => olvidarRecientes(), [estado.plantilla, olvidarRecientes])
+  const acomodo = useMemo(() => (ok && usarRetazos && retazosListos.length ? acomodarMueble(m, { ...opHojas, retazos: retazosListos }) : acomodoBase), [m, ok, opHojas, usarRetazos, retazosListos, acomodoBase])
   // número de cada pieza: el que el acomodo graba en la hoja (por material), no su lugar en la lista
   const numeroDe = useMemo(() => {
     const n = new Map<number, number>()
-    for (const h of acomodo?.hojas || []) for (const c of h.colocadas) n.set(Number(c.id.slice(1)), c.n)
+    for (const h of [...(acomodo?.hojas || []), ...(acomodo?.enRetazos || []).map((r) => r.hoja)]) for (const c of h.colocadas) n.set(Number(c.id.slice(1)), c.n)
     return n
   }, [acomodo])
   const numero = (indice: number) => numeroDe.get(indice) ?? indice + 1
   const area = useMemo(() => (ok ? areaM2(m) : 0), [m, ok])
   const retazos = useMemo(() => (acomodo ? retazosDeAcomodo(acomodo.grupos, { largo: hoja.largo, ancho: hoja.ancho, separacion: 8.35 }) : []), [acomodo, hoja.largo, hoja.ancho])
-  const hojasTxt = acomodo ? acomodo.grupos.map((g) => `${g.hojas.length} ${g.hojas.length === 1 ? "hoja" : "hojas"} de ${g.nombre}`) : []
+  const hojasTxt = acomodoBase ? acomodoBase.grupos.filter((g) => g.hojas.length).map((g) => `${g.hojas.length} ${g.hojas.length === 1 ? "hoja" : "hojas"} de ${g.nombre}`) : []
 
+  // (el revisor mira el acomodo en hojas nuevas, sin retazos: sus consejos no dependen de lo que haya guardado)
   // ---------------- revisor del diseño ----------------
   // Lo rápido (avisos, piezas que no caben, repisas que se pandean) sale al momento;
   // «ahorrar una hoja» prueba varias medidas, así que se calcula aparte y sin trabar la pantalla.
-  const entradaRevisor = useMemo(() => (ok && modo === "guiado" ? { estado: calculado, mueble: m, avisos, acomodo, hoja: { id: hoja.id, largo: hoja.largo, ancho: hoja.ancho }, conVeta } : null), [ok, modo, calculado, m, avisos, acomodo, hoja.id, hoja.largo, hoja.ancho, conVeta])
+  const entradaRevisor = useMemo(() => (ok && modo === "guiado" ? { estado: calculado, mueble: m, avisos, acomodo: acomodoBase, hoja: { id: hoja.id, largo: hoja.largo, ancho: hoja.ancho }, conVeta } : null), [ok, modo, calculado, m, avisos, acomodoBase, hoja.id, hoja.largo, hoja.ancho, conVeta])
   const sugerenciasRapidas = useMemo(() => (entradaRevisor ? revisarRapido(entradaRevisor) : []), [entradaRevisor])
   const [ahorroHoja, setAhorroHoja] = useState<Sugerencia | null>(null)
   const [buscandoAhorro, setBuscandoAhorro] = useState(false)
   useEffect(() => {
     // al cambiar el diseño se borra la sugerencia vieja: no se puede aplicar una medida calculada para otro diseño
     setAhorroHoja(null)
-    if (!entradaRevisor || !acomodo || acomodo.noCaben.length) {
+    if (!entradaRevisor || !acomodoBase || acomodoBase.noCaben.length) {
       setBuscandoAhorro(false)
       return
     }
     let vigente = true
     setBuscandoAhorro(true)
     const espera = setTimeout(async () => {
-      const r = await buscarAhorroHoja({ estado: entradaRevisor.estado, hoja: entradaRevisor.hoja, conVeta: entradaRevisor.conVeta, hojasActuales: acomodo.hojas.length }, { cede: () => new Promise((f) => setTimeout(f, 0)), cancelado: () => !vigente })
+      const r = await buscarAhorroHoja({ estado: entradaRevisor.estado, hoja: entradaRevisor.hoja, conVeta: entradaRevisor.conVeta, hojasActuales: acomodoBase.hojas.length }, { cede: () => new Promise((f) => setTimeout(f, 0)), cancelado: () => !vigente })
       if (!vigente) return
       setAhorroHoja(r)
       setBuscandoAhorro(false)
@@ -314,7 +326,7 @@ export function EstudioMuebles() {
       vigente = false
       clearTimeout(espera)
     }
-  }, [entradaRevisor, acomodo])
+  }, [entradaRevisor, acomodoBase])
   const sugerencias = useMemo(() => (ahorroHoja ? [...sugerenciasRapidas.filter((x) => x.nivel !== "info"), ahorroHoja, ...sugerenciasRapidas.filter((x) => x.nivel === "info")] : sugerenciasRapidas), [sugerenciasRapidas, ahorroHoja])
   const aplicarSugerencia = (a: Accion) => {
     if (a.tipo === "estado") cambiar(a.cambio, a.etiqueta)
@@ -387,7 +399,7 @@ export function EstudioMuebles() {
     if (!ok || revisandoPresu) return
     setAviso(null)
     // primero los precios: si faltan, no se gasta el presupuesto gratis del mes en un PDF incompleto
-    const hojas = Object.fromEntries((acomodo?.grupos || []).map((g) => [g.nombre, g.hojas.length]))
+    const hojas = Object.fromEntries((acomodoBase?.grupos || []).map((g) => [g.nombre, g.hojas.length]))
     const p = datosPresupuestoMueble(m, hojas, m.cantoMetros || 0, leerGuardado<Record<string, unknown>>(PRECIOS_GUARDADOS, {}), leerGuardado(PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO), "", calculado.grosor)
     if (p.faltan) return setAviso({ texto: "Faltan precios (canto, herrajes o material) para armar el presupuesto. Ponlos una vez en «Editar pieza por pieza»: se guardan para todos tus muebles." })
     const w = abrirPestana()
@@ -841,43 +853,11 @@ export function EstudioMuebles() {
                 </label>
               </div>
               {acomodo?.noCaben.length ? <p className="mb-3 rounded-[8px] bg-[#3A1F12] px-3 py-2 text-[12.5px] text-[#FBD3B5]"><T>No caben en esta hoja:</T> {acomodo.noCaben.join(", ")}</p> : null}
-              <div className="flex flex-col gap-7">
-                {acomodo?.grupos.map((g) => (
-                  <div key={g.nombre}>
-                    <span className="mb-2 flex items-baseline justify-between text-[12.5px] text-white/75">
-                      <T>{g.nombre}</T>
-                      <span className="font-mono text-[11.5px] text-white/45">
-                        {g.hojas.length} × {hoja.largo} × {hoja.ancho} · {Math.round(g.aprovechamiento * 100)}%
-                      </span>
-                    </span>
-                    <div className="grid gap-4 xl:grid-cols-2">
-                      {g.hojas.map((h, i) => (
-                        <svg key={i} viewBox={`-6 -6 ${hoja.largo + 12} ${hoja.ancho + 12}`} className="w-full rounded-[6px] bg-[#0F151E]" role="img" aria-label={`${t("Hoja")} ${i + 1}`}>
-                          <rect x={0} y={0} width={hoja.largo} height={hoja.ancho} fill="none" stroke="#E6ECF5" strokeOpacity={0.35} strokeWidth={3} />
-                          {h.colocadas.map((c) => {
-                            const elegida = sel !== null && c.id === `p${sel}`
-                            return (
-                              <g key={`${c.id}-${c.n}`} onClick={() => setSel(Number(c.id.slice(1)))} style={{ cursor: "pointer" }}>
-                                <rect x={c.x} y={hoja.ancho - c.y - c.h} width={c.w} height={c.h} fill={elegida ? NAR : "#E6ECF5"} fillOpacity={elegida ? 0.3 : 0.07} stroke={elegida ? NAR : "#E6ECF5"} strokeOpacity={elegida ? 1 : 0.6} strokeWidth={3} />
-                                {Math.min(c.w, c.h) > 90 && (
-                                  <text x={c.x + c.w / 2} y={hoja.ancho - c.y - c.h / 2 + 16} textAnchor="middle" fontSize={46} fontFamily="ui-monospace, monospace" fill="#E6ECF5" fillOpacity={0.6}>
-                                    {c.n}
-                                  </text>
-                                )}
-                              </g>
-                            )
-                          })}
-                          <RetazosEnHoja retazos={retazos.filter((r) => r.material === g.nombre && r.hoja === i + 1)} altoHoja={hoja.ancho} />
-                        </svg>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
+              {acomodo && <HojasAcomodadas acomodo={acomodo} hoja={hoja} retazos={retazos} sel={sel} alElegir={setSel} />}
               <p className="mt-4 text-[12px] text-white/40">
                 <T>El número de cada pieza es el de la lista de corte y va grabado en la hoja. Separación de 8 mm entre piezas (fresa de 1/4″) y 10 mm de margen.</T>
               </p>
-              {ok && <RetazosTrabajo retazos={retazos} origen={estado.nombre || plantilla.nombre} />}
+              {ok && acomodo && <RetazosTrabajo retazos={retazos} origen={estado.nombre || plantilla.nombre} inventario={misRetazos.inventario} cambiar={misRetazos.cambiar} fallo={misRetazos.fallo} recientes={misRetazos.recientes} usar={usarRetazos && retazosListos.length > 0} alUsar={setUsarRetazos} usados={acomodo.enRetazos.map((r) => r.id)} hojasAhorradas={Math.max(0, (acomodoBase?.hojas.length || 0) - acomodo.hojas.length)} />}
             </div>
           )}
 
@@ -1048,8 +1028,8 @@ export function EstudioMuebles() {
             <section className="flex flex-col gap-1.5">
               <Titulo>Resumen</Titulo>
               <Dato nombre="Tablero" valor={`${area.toFixed(2)} m²`} />
-              {acomodo?.grupos.map((g) => <Dato key={g.nombre} nombre={g.nombre} valor={`${g.hojas.length} ${g.hojas.length === 1 ? t("hoja") : t("hojas")}`} />)}
-              {acomodo && <Dato nombre="Aprovechamiento" valor={`${Math.round(acomodo.aprovechamiento * 100)}%`} acento />}
+              {acomodo?.grupos.filter((g) => g.hojas.length).map((g) => <Dato key={g.nombre} nombre={g.nombre} valor={`${g.hojas.length} ${g.hojas.length === 1 ? t("hoja") : t("hojas")}`} />)}
+              {acomodo && acomodo.hojas.length > 0 && <Dato nombre="Aprovechamiento" valor={`${Math.round(acomodo.aprovechamiento * 100)}%`} acento />}
               {m.cantoMetros > 0 && <Dato nombre="Canto" valor={`${m.cantoMetros} m`} />}
               {herrajes.slice(0, 4).map((c, i) => <Dato key={i} nombre={c.nombre} valor={`×${c.cantidad}`} />)}
             </section>
