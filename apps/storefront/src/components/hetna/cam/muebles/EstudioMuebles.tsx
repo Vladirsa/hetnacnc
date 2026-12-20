@@ -35,7 +35,7 @@ import { abrirDocumento, abrirPestana, escribirDocumento, htmlEtiquetas, htmlPla
 import { PRECIOS_GUARDADOS, PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO, datosPresupuestoMueble, leerGuardado } from "@/lib/generador/presupuestoMueble"
 import { esAnotacion } from "@/lib/generador/rotulo"
 import { dibujoDXF } from "@/lib/generador/vectores"
-import { NOTA_EQUIVALENCIA, itemDesdeMueble, tieneEquivalenteEnCuarto } from "@/lib/generador/muebleACuarto"
+import { NOTA_EQUIVALENCIA, estadoDesdeItem, itemDesdeMueble, tieneEquivalenteEnCuarto } from "@/lib/generador/muebleACuarto"
 import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
 import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 import { cobrarDescargaMueble, disenarMuebleDesdeTexto, permisoPresupuesto } from "@/lib/muebles/acciones"
@@ -44,6 +44,7 @@ import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, 
 import { trackHerramienta } from "@/lib/analytics/events"
 
 const ProgramaMuebles = dynamic(() => import("@/components/hetna/generador/programa/ProgramaMuebles").then((x) => x.ProgramaMuebles), { ssr: false })
+import type { ItemEscena } from "@/lib/generador/escenaMuebles"
 import type { EntradaMueble } from "@/components/hetna/generador/programa/ProgramaMuebles"
 const MODOS = ["cuarto", "guiado", "avanzado", "foto"] as const
 type Modo = (typeof MODOS)[number]
@@ -363,6 +364,19 @@ export function EstudioMuebles() {
     setEntrada((e) => ({ n: (e?.n || 0) + 1, item }))
     elegirModo("cuarto")
   }
+  // el camino de vuelta: una pieza del cuarto se sigue editando sola en «Un mueble»
+  const editarSolo = (item: ItemEscena, materialDoc: string) => {
+    const e = estadoDesdeItem(item, materialDoc)
+    if (!e) return
+    setEstado(e)
+    setCategoria(plantillaDe(e.plantilla).categoria)
+    setSel(null)
+    setExplotar(0)
+    confirmar(e.nombre, "inicio", e)
+    setAjustar((n) => n + 1)
+    setEspacio("diseno")
+    elegirModo("guiado")
+  }
   const maquilar = () => {
     if (!ok) return
     const bien = mandarPaqueteACotizador(paqueteMaquila(m, estado.nombre || plantilla.nombre, hojasTxt), locale)
@@ -403,6 +417,7 @@ export function EstudioMuebles() {
       <ActivaCamCtx.Provider value={activaRef.current && modo === "cuarto"}>
       <ProgramaMuebles
         entrada={entrada}
+        alEditarSolo={editarSolo}
         modos={
           <select
             value={enMenu(modo)}
