@@ -29,8 +29,14 @@ type Parte = { indice: number; seccion: string | null; cajon: string | null; hoj
 /** Separa «Sección: Cajón 2: frente» en sección, cajón y nombre corto de la pieza. */
 function partir(p: PiezaArbol, indice: number): Parte {
   const tramos = p.nombre.split(": ")
-  const hoja = tramos.pop() ?? p.nombre
+  let hoja = tramos.pop() ?? p.nombre
   let seccion: string | null = null
+  // «Repisa movible 2 (hueco 3)»: el hueco entre divisiones es la sección 3 del mueble
+  const hueco = /^(.*) \(hueco (\d+)\)$/.exec(hoja)
+  if (hueco) {
+    hoja = hueco[1]
+    tramos.push(`Sección ${hueco[2]}`)
+  }
   let cajon: string | null = null
   for (const t of tramos) {
     if (ES_CAJON.test(t)) cajon = t

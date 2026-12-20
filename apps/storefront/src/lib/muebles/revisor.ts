@@ -13,7 +13,7 @@ import { HOJAS_TABLERO } from "@/lib/generador/acomodoHojas"
 import { type MuebleCompleto, materialDe } from "@/lib/generador/componentes"
 import { medidasPieza } from "@/lib/generador/planosTaller"
 
-import { type AcomodoMueble, type EstadoMueble, acomodarMueble, armar, plantillaDe } from "./estudio"
+import { type AcomodoMueble, type EstadoMueble, acomodarMueble, armar, divisionesDe, maxDivisiones, plantillaDe } from "./estudio"
 
 export type Nivel = "urgente" | "atencion" | "info"
 export type Accion = { tipo: "estado"; cambio: Partial<EstadoMueble>; etiqueta: string } | { tipo: "hoja"; id: string }
@@ -98,6 +98,8 @@ export function revisarRapido(e: EntradaRevisor): Sugerencia[] {
     const max = Math.round(Math.max(...largas.map((x) => x.largo)))
     const g = r1(largas[0].p.grosor)
     const puede18 = e.estado.grosor < 18 && materialDe(e.estado.material).grosores.includes(18)
+    // una división más acorta las repisas a menos de la mitad
+    const masDivisiones = divisionesDe(e.estado) < maxDivisiones(e.estado) ? divisionesDe(e.estado) + 1 : 0
     const una = largas.length === 1
     s.push({
       id: "pandeo",
@@ -106,7 +108,12 @@ export function revisarRapido(e: EntradaRevisor): Sugerencia[] {
       detalle: una
         ? `Una repisa mide ${max} mm de largo y el tablero es de ${g} mm: con peso se dobla. Usa tablero de 18 mm o ponle una división en medio.`
         : `${largas.length} repisas miden más de ${LARGO_REPISA_MAX_MM} mm (la más larga, ${max} mm) y el tablero es de ${g} mm: con peso se doblan. Usa tablero de 18 mm o ponles una división en medio.`,
-      aplicar: puede18 ? { texto: "Usar tablero de 18 mm", accion: { tipo: "estado", cambio: { grosor: 18, grosorReal: undefined }, etiqueta: "Grosor 18" } } : undefined,
+      // primero la división (una pieza más); si el mueble no las admite, el tablero más grueso
+      aplicar: masDivisiones
+        ? { texto: "Poner una división", accion: { tipo: "estado", cambio: { divisiones: masDivisiones }, etiqueta: `Divisiones ${masDivisiones}` } }
+        : puede18
+          ? { texto: "Usar tablero de 18 mm", accion: { tipo: "estado", cambio: { grosor: 18, grosorReal: undefined }, etiqueta: "Grosor 18" } }
+          : undefined,
       revisar: { pieza: largas[0].i, espacio: "diseno" },
     })
   }
@@ -145,6 +152,8 @@ export async function buscarAhorroHoja(e: Pick<EntradaRevisor, "estado" | "hoja"
       if (mejor && baja >= mejor.baja) break // ya hay una bajada igual o menor
       const nuevo = e.estado[medida] - baja
       if (nuevo < lim.min) break
+      // si al bajar ya no cabe una división, ese «ahorro» sería quitarle una sección al mueble
+      if (divisionesDe({ ...e.estado, [medida]: nuevo }) !== divisionesDe(e.estado)) break
       if (ayuda.cancelado?.()) return null
       const { mueble } = armar({ ...e.estado, [medida]: nuevo })
       if (mueble.errores.length || !mueble.piezas.length) break

@@ -25,7 +25,13 @@ test("repisa larga con tablero de 16 mm: avisa y propone el de 18 mm; con 18 ya 
   const p = delgado.find((x) => x.id === "pandeo")
   assert.ok(p, "debe avisar del pandeo")
   assert.equal(p.nivel, "atencion")
-  assert.deepEqual(p.aplicar?.accion, { tipo: "estado", cambio: { grosor: 18, grosorReal: undefined }, etiqueta: "Grosor 18" })
+  assert.deepEqual(p.aplicar?.accion, { tipo: "estado", cambio: { divisiones: 1 }, etiqueta: "Divisiones 1" }, "el librero admite divisiones: es el arreglo de una sola pieza")
+  // con la división puesta, las repisas quedan cortas y el aviso se va
+  assert.ok(!revisarRapido(entrada({ ...estadoDe("librero"), ancho: 1200, repisas: 4, grosor: 16, divisiones: 1 })).some((x) => x.id === "pandeo"))
+  // un mueble que no admite divisiones propone el tablero de 18 mm
+  const sinDiv = revisarRapido(entrada({ ...estadoDe("gabinete"), ancho: 1200, grosor: 16 })).find((x) => x.id === "pandeo")
+  assert.ok(sinDiv, "el gabinete de 1200 con tablero de 16 avisa")
+  assert.deepEqual(sinDiv.aplicar?.accion, { tipo: "estado", cambio: { grosor: 18, grosorReal: undefined }, etiqueta: "Grosor 18" })
   assert.ok(p.revisar && p.revisar.pieza !== undefined, "Revisar lleva a la primera repisa larga")
 
   const grueso = revisarRapido(entrada({ ...estadoDe("librero"), ancho: 1200, repisas: 4, grosor: 18 }))

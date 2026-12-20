@@ -40,7 +40,7 @@ import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
 import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 import { cobrarDescargaMueble, disenarMuebleDesdeTexto, permisoPresupuesto } from "@/lib/muebles/acciones"
 import { DISENOS } from "@/lib/muebles/disenos"
-import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, grosorDe, numerosDePiezas, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
+import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, grosorDe, numerosDePiezas, divisionesDe, maxDivisiones, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
 import { trackHerramienta } from "@/lib/analytics/events"
 import { RevisorDiseno } from "./RevisorDiseno"
 import { RecortePiezas } from "./RecortePiezas"
@@ -280,21 +280,21 @@ export function EstudioMuebles() {
   const hoja = HOJAS_TABLERO.find((h) => h.id === hojaId) || HOJAS_TABLERO[0]
   const tieneVeta = materialDe(calculado.material).veta
   const conVeta = vetaElegida ?? tieneVeta
-  // retazos guardados del taller: si se pide, el acomodo los llena antes de abrir hoja nueva
+  // retazos guardados: si se pide, el acomodo los llena primero
   const misRetazos = useRetazos()
   const [usarRetazos, setUsarRetazos] = useState(false)
   const opHojas = useMemo(() => ({ largo: hoja.largo, ancho: hoja.ancho, separacion: 8.35, margen: 10, conVeta, etiquetas: true }), [hoja.largo, hoja.ancho, conVeta])
   const acomodoBase = useMemo(() => (ok ? acomodarMueble(m, opHojas) : null), [m, ok, opHojas])
-  // los retazos que se acaban de guardar de este mismo trabajo no cuentan: salen de estas hojas, aún no existen
+  // los recién guardados de este trabajo no cuentan: aún no existen
   const retazosListos = useMemo(() => misRetazos.inventario.filter((r) => !misRetazos.recientes.includes(r.id)), [misRetazos.inventario, misRetazos.recientes])
   const olvidarRecientes = misRetazos.olvidarRecientes
   useEffect(() => olvidarRecientes(), [estado.plantilla, olvidarRecientes])
-  // número de cada pieza: el del acomodo en hojas nuevas. Es el mismo con o sin retazos, así la hoja, las etiquetas y un recorte dicen siempre lo mismo
+  // número de cada pieza: el del acomodo en hojas nuevas (igual con o sin retazos y en un recorte)
   const numero = useMemo(() => numerosDePiezas(m, acomodoBase), [m, acomodoBase])
   const acomodo = useMemo(() => (ok && usarRetazos && retazosListos.length ? acomodarMueble(m, { ...opHojas, retazos: retazosListos, numero }) : acomodoBase), [m, ok, opHojas, usarRetazos, retazosListos, acomodoBase, numero])
-  // piezas dañadas en el taller: se vuelven a cortar sólo ellas, con su mismo número y en los retazos que este trabajo no ocupó (los suyos ya existen)
+  // piezas dañadas: se vuelven a cortar sólo ellas, con su número y en retazos libres
   const [danadas, setDanadas] = useState<number[]>([])
-  const disenoCorte = useMemo(() => JSON.stringify({ ...calculado, nombre: "" }), [calculado])
+  const disenoCorte = useMemo(() => JSON.stringify({ ...calculado, nombre: "", divisiones: divisionesDe(calculado) }), [calculado])
   useEffect(() => setDanadas([]), [disenoCorte])
   const marcarDanada = (i: number) => setDanadas((d) => (d.includes(i) ? d.filter((x) => x !== i) : [...d, i]))
   const recorte = useMemo(() => (ok && danadas.length ? acomodarMueble(m, { ...opHojas, solo: danadas, numero, retazos: misRetazos.inventario.filter((r) => !acomodo?.enRetazos.some((u) => u.id === r.id)) }) : null), [m, ok, danadas, opHojas, numero, misRetazos.inventario, acomodo])
@@ -303,7 +303,7 @@ export function EstudioMuebles() {
   const retazos = useMemo(() => (acomodo ? retazosDeAcomodo(acomodo.grupos, { largo: hoja.largo, ancho: hoja.ancho, separacion: 8.35 }) : []), [acomodo, hoja.largo, hoja.ancho])
   const hojasTxt = acomodoBase ? acomodoBase.grupos.filter((g) => g.hojas.length).map((g) => `${g.hojas.length} ${g.hojas.length === 1 ? "hoja" : "hojas"} de ${g.nombre}`) : []
 
-  // (el revisor mira el acomodo en hojas nuevas, sin retazos: sus consejos no dependen de lo que haya guardado)
+  // (el revisor mira el acomodo sin retazos)
   // ---------------- revisor del diseño ----------------
   // Lo rápido (avisos, piezas que no caben, repisas que se pandean) sale al momento;
   // «ahorrar una hoja» prueba varias medidas, así que se calcula aparte y sin trabar la pantalla.
@@ -348,7 +348,7 @@ export function EstudioMuebles() {
   const medSel = piezaSel ? medidasPieza(piezaSel) : null
 
   // ---------------- salidas ----------------
-  const clave = claveDiseno(JSON.stringify({ ...calculado, nombre: "", hoja: hojaId, veta: conVeta }))
+  const clave = claveDiseno(JSON.stringify({ ...calculado, nombre: "", divisiones: undefined, hoja: hojaId, veta: conVeta, ...(divisionesDe(calculado) ? { div: divisionesDe(calculado) } : {}) }))
   const pagado = !!pagados[clave]
   const costo = creditosDescarga("mueble", m.piezas.length)
   const nombreArchivo = (estado.nombre || plantilla.nombre).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "mueble"
@@ -889,6 +889,7 @@ export function EstudioMuebles() {
               {deslizador("fondo")}
               {deslizador("alto")}
               {conCajones ? deslizador("cajones") : deslizador("repisas")}
+              {maxDivisiones(estado) > 0 && <Deslizador key={`${plantilla.id}-div`} etiqueta="Divisiones" valor={divisionesDe(estado)} limite={{ min: 0, max: maxDivisiones(estado), paso: 1 }} sufijo="" cambiar={(v) => setEstado((e) => ({ ...e, divisiones: v || undefined }))} soltar={() => confirmar(`Divisiones ${divisionesDe(vivo.current)}`)} />}
               {deslizador("zoclo")}
               {plantilla.cocina && (
                 <div className="flex flex-wrap gap-1.5 pt-1">

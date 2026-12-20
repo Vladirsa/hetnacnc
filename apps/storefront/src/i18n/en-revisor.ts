@@ -18,6 +18,8 @@ export const EN_REVISOR: Record<string, string> = {
   "Repisas largas se pueden pandear": "Long shelves can sag",
   "Usar tablero de 18 mm": "Use 18 mm board",
   "Puedes ahorrar una hoja": "You can save a sheet",
+  "Poner una división": "Add a divider",
+  "Divisiones": "Dividers",
 
   // Árbol de estructura (ArbolEstructura.tsx)
   "Estructura del mueble": "Furniture structure",
@@ -86,6 +88,9 @@ export const EN_REVISOR: Record<string, string> = {
 }
 
 export const REGLAS_REVISOR: [RegExp, string][] = [
+  [/^Divisiones (\d+)$/, "Dividers $1"],
+  [/^Sección (\d+)$/, "Section $1"],
+  [/^División (\d+)$/, "Divider $1"],
   [/^Grosor real ([\d.]+)$/, "Real thickness $1"],
   [/^Cajón (\d+)$/, "Drawer $1"],
   [/^Puedes ahorrar (\d+) hojas$/, "You can save $1 sheets"],
