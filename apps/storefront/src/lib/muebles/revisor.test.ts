@@ -1,0 +1,85 @@
+// Pruebas: `cd apps/storefront && bun test src/lib/muebles/revisor.test.ts`
+import assert from "node:assert/strict"
+import { test } from "node:test"
+
+import { acomodarMueble, armar, estadoDe } from "./estudio"
+import { buscarAhorroHoja, revisarRapido } from "./revisor"
+
+const MDF = { id: "2440x1220", largo: 2440, ancho: 1220 }
+const LASER = { id: "1300x900", largo: 1300, ancho: 900 }
+const opciones = (h: { largo: number; ancho: number }) => ({ largo: h.largo, ancho: h.ancho, separacion: 8.35, margen: 10, conVeta: false, etiquetas: false })
+
+function entrada(estado = estadoDe("ropero"), hoja = MDF) {
+  const { mueble, avisos } = armar(estado)
+  return { estado, mueble, avisos, acomodo: acomodarMueble(mueble, opciones(hoja)), hoja, conVeta: false }
+}
+
+test("un ropero normal no trae problemas, sólo notas", () => {
+  const s = revisarRapido(entrada())
+  assert.ok(s.every((x) => x.nivel === "info"))
+  assert.ok(!s.some((x) => x.id === "pandeo" || x.id === "no-caben"))
+})
+
+test("repisa larga con tablero de 16 mm: avisa y propone el de 18 mm; con 18 ya no avisa", () => {
+  const delgado = revisarRapido(entrada({ ...estadoDe("librero"), ancho: 1200, repisas: 4, grosor: 16 }))
+  const p = delgado.find((x) => x.id === "pandeo")
+  assert.ok(p, "debe avisar del pandeo")
+  assert.equal(p.nivel, "atencion")
+  assert.deepEqual(p.aplicar?.accion, { tipo: "estado", cambio: { grosor: 18 }, etiqueta: "Grosor 18" })
+  assert.ok(p.revisar && p.revisar.pieza !== undefined, "Revisar lleva a la primera repisa larga")
+
+  const grueso = revisarRapido(entrada({ ...estadoDe("librero"), ancho: 1200, repisas: 4, grosor: 18 }))
+  assert.ok(!grueso.some((x) => x.id === "pandeo"))
+
+  const corto = revisarRapido(entrada({ ...estadoDe("librero"), ancho: 700, repisas: 4, grosor: 16 }))
+  assert.ok(!corto.some((x) => x.id === "pandeo"), "una repisa de menos de 800 mm no se pandea")
+})
+
+test("pieza que no cabe: urgente, y propone la hoja más chica donde sí cabe", () => {
+  const s = revisarRapido(entrada(estadoDe("ropero"), LASER))
+  const n = s.find((x) => x.id === "no-caben")
+  assert.ok(n, "el ropero no cabe en una hoja láser de 1300 × 900")
+  assert.equal(n.nivel, "urgente")
+  assert.equal(s[0].id, "no-caben", "lo urgente va primero")
+  assert.deepEqual(n.aplicar?.accion, { tipo: "hoja", id: "2440x1220" })
+  // con esa hoja ya no hay aviso
+  assert.ok(!revisarRapido(entrada(estadoDe("ropero"), MDF)).some((x) => x.id === "no-caben"))
+})
+
+test("los errores del generador salen como urgentes", () => {
+  const e = entrada()
+  const s = revisarRapido({ ...e, mueble: { ...e.mueble, errores: ["Falta una medida"] } })
+  assert.equal(s[0].nivel, "urgente")
+  assert.equal(s[0].detalle, "Falta una medida")
+})
+
+test("ahorro de hoja: una bajada chica que de verdad deja el mueble en menos hojas", async () => {
+  const estado = { ...estadoDe("closet"), ancho: 1200 }
+  const e = entrada(estado)
+  const s = await buscarAhorroHoja({ estado, hoja: MDF, conVeta: false, hojasActuales: e.acomodo!.hojas.length })
+  assert.ok(s, "el clóset de 1200 mm debe poder ahorrar una hoja")
+  assert.equal(s.aplicar?.accion.tipo, "estado")
+  const cambio = s.aplicar!.accion.tipo === "estado" ? s.aplicar!.accion.cambio : {}
+  const medida = Object.keys(cambio)[0] as "ancho" | "alto" | "fondo"
+  assert.ok((cambio[medida] as number) < estado[medida], "baja la medida")
+  assert.ok(estado[medida] - (cambio[medida] as number) <= 30, "baja 30 mm o menos")
+  // aplicarlo de verdad deja menos hojas
+  const despues = armar({ ...estado, ...cambio })
+  assert.ok(acomodarMueble(despues.mueble, opciones(MDF)).hojas.length < e.acomodo!.hojas.length)
+})
+
+test("ahorro de hoja: si no hay forma, no inventa nada", async () => {
+  const estado = { ...estadoDe("ropero"), ancho: 800 }
+  const e = entrada(estado)
+  const s = await buscarAhorroHoja({ estado, hoja: MDF, conVeta: false, hojasActuales: e.acomodo!.hojas.length })
+  assert.equal(s, null)
+})
+
+test("la búsqueda se detiene en cuanto el diseño cambia", async () => {
+  const estado = { ...estadoDe("closet"), ancho: 1200 }
+  const e = entrada(estado)
+  let llamadas = 0
+  const s = await buscarAhorroHoja({ estado, hoja: MDF, conVeta: false, hojasActuales: e.acomodo!.hojas.length }, { cancelado: () => ++llamadas > 1 })
+  assert.equal(s, null)
+  assert.ok(llamadas <= 3)
+})
