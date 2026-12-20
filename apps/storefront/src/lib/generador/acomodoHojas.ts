@@ -18,7 +18,7 @@ import { largoRotulo, rotulo } from "./rotulo"
 
 type P = [number, number]
 export type Veta = "largo" | "ancho" | "libre"
-export type PiezaHoja = { id: string; nombre: string; trazos: Trazo[]; veta: Veta; cantidad: number }
+export type PiezaHoja = { id: string; nombre: string; trazos: Trazo[]; veta: Veta; cantidad: number; /** número fijo de la pieza (sólo con cantidad 1): para volver a cortarla con el mismo número que ya lleva */ numero?: number }
 export type OpcionesHoja = {
   largo: number
   ancho: number
@@ -131,10 +131,12 @@ export function acomodarEnTablero(piezas: PiezaHoja[], o: OpcionesHoja): Acomodo
   const H = o.ancho - 2 * m + s
   const cajas = new Map(piezas.map((p) => [p.id, caja(p.trazos)]))
   const items: Item[] = []
-  let n = Math.max(0, Math.round(o.desde || 0))
+  // las piezas con número fijo conservan el suyo; las demás siguen después del mayor (nunca se repite un número)
+  const fijos = piezas.filter((p) => p.numero !== undefined && Math.round(p.cantidad) === 1).map((p) => p.numero as number)
+  let n = Math.max(0, Math.round(o.desde || 0), ...(fijos.length < piezas.length ? fijos : []))
   for (const p of piezas) {
     const c = cajas.get(p.id)!
-    for (let k = 0; k < Math.max(0, Math.round(p.cantidad)); k++) items.push({ id: p.id, nombre: p.nombre, n: ++n, w: c.w, h: c.h, veta: p.veta })
+    for (let k = 0; k < Math.max(0, Math.round(p.cantidad)); k++) items.push({ id: p.id, nombre: p.nombre, n: p.numero !== undefined && Math.round(p.cantidad) === 1 ? p.numero : ++n, w: c.w, h: c.h, veta: p.veta })
   }
   const ordenes: ((a: Item, b: Item) => number)[] = [
     (a, b) => b.w * b.h - a.w * a.h,
