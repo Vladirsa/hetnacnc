@@ -47,6 +47,7 @@ function Hoja({ h, largo, ancho, nombre, borde, sel, alElegir, children }: { h: 
 
 export function HojasAcomodadas({ acomodo, hoja, retazos, sel, alElegir }: Props) {
   const t = useT()
+  const enRetazo = acomodo.enRetazos.reduce((n, r) => n + r.hoja.colocadas.length, 0)
   return (
     <div className="flex flex-col gap-7">
       {acomodo.enRetazos.length > 0 && (
@@ -54,7 +55,7 @@ export function HojasAcomodadas({ acomodo, hoja, retazos, sel, alElegir }: Props
           <span className="mb-2 flex items-baseline justify-between text-[12.5px] text-[#5FE0A6]">
             <T>Se cortan en tus retazos guardados</T>
             <span className="font-mono text-[11.5px] text-white/45">
-              {acomodo.enRetazos.reduce((n, r) => n + r.hoja.colocadas.length, 0)} {t("piezas")}
+              {enRetazo} {t(enRetazo === 1 ? "pieza" : "piezas")}
             </span>
           </span>
           <div className="grid gap-4 xl:grid-cols-2">
