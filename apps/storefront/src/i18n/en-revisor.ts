@@ -24,6 +24,7 @@ export const EN_REVISOR: Record<string, string> = {
   "Usar dos puertas": "Use two doors",
   "Puerta alta en tablero delgado": "Tall door in thin board",
   "Fíjalo a la pared": "Anchor it to the wall",
+  "Una pieza se maquina por las dos caras": "One part is machined on both faces",
   "Divisiones": "Dividers",
 
   // Árbol de estructura (ArbolEstructura.tsx)
@@ -108,6 +109,9 @@ export const EN_REVISOR: Record<string, string> = {
 }
 
 export const REGLAS_REVISOR: [RegExp, string][] = [
+  [/^(\d+) piezas se maquinan por las dos caras$/, "$1 parts are machined on both faces"],
+  [/^(.+): lleva barrenos o ranuras por arriba y por abajo\. Se corta, se voltea y se termina; en el archivo, lo de abajo va en las capas «ABAJO»\. Las demás piezas salen sin voltear\.$/, "$1: it has holes or grooves on the top and the bottom. Cut it, flip it and finish it; in the file, the bottom work is on the «ABAJO» layers. The other parts need no flipping."],
+  [/^(.+): llevan barrenos o ranuras por arriba y por abajo\. Se cortan, se voltean y se terminan; en el archivo, lo de abajo va en las capas «ABAJO»\. Las demás piezas salen sin voltear\.$/, "$1: they have holes or grooves on the top and the bottom. Cut them, flip them and finish them; in the file, the bottom work is on the «ABAJO» layers. The other parts need no flipping."],
   [/^El tablero de la puerta mide ([\d.]+) mm y la cazoleta sólo puede bajar ([\d.]+) mm \(se dejan 3 mm para no traspasar\)\. La bisagra de 35 mm pide 12\.5 mm: la puerta quedaría botada\. Usa tablero más grueso o bisagra de cazoleta baja\.$/, "The door board is $1 mm thick and the hinge cup can only go $2 mm deep (3 mm are left so it doesn't break through). A 35 mm hinge needs 12.5 mm: the door would sit proud. Use thicker board or a shallow-cup hinge."],
   [/^La puerta mide (\d+) mm de ancho\. Arriba de (\d+) mm el peso vence las bisagras y la puerta se cuelga con el tiempo: con dos puertas queda mejor\.$/, "The door is $1 mm wide. Above $2 mm the weight overcomes the hinges and the door sags over time: two doors work better."],
   [/^La puerta mide (\d+) mm de ancho\. Arriba de (\d+) mm el peso vence las bisagras y la puerta se cuelga con el tiempo\.$/, "The door is $1 mm wide. Above $2 mm the weight overcomes the hinges and the door sags over time."],
