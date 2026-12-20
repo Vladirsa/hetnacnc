@@ -17,7 +17,7 @@ function syncMachineUI(){
   if($('#rotTest')&&$('#rotTest').open)setTimeout(renderRotTest,0);
   $('#rotYWrap').hidden=m.kin!=='xyza';$('#m_rotY').checked=!!m.rotY;$('#m_rotLetter').value=m.rotLetter==='B'?'B':'A';$('#rotLetterWrap').hidden=!m.rotY;
   $('#m_cx').value=m.rc[0];$('#m_cy').value=m.rc[1];$('#m_cz').value=m.rc[2];
-  $('#m_rpm').value=m.maxRPM;$('#m_feed').value=m.maxFeed;$('#m_rapid').value=m.rapid;$('#p_ctrl').value=S.post.ctrl;
+  $('#m_rpm').value=m.maxRPM;$('#m_feed').value=m.maxFeed;$('#m_rapid').value=m.rapid;$('#m_spD').value=m.spD===undefined?80:m.spD;$('#m_spL').value=m.spL===undefined?120:m.spL;$('#p_ctrl').value=S.post.ctrl;
 }
 function initMachineUI(){
   fillSelect($('#m_preset'),MACHINES,S.presetKey);fillSelect($('#m_ctrl'),CTRL,S.post.ctrl);fillSelect($('#p_ctrl'),CTRL,S.post.ctrl);
@@ -37,6 +37,7 @@ function initMachineUI(){
   $('#m_rpm').addEventListener('change',e=>{m().maxRPM=+e.target.value||24000;updateFeedsUI();refreshPostIfAny();});
   $('#m_feed').addEventListener('change',e=>{m().maxFeed=+e.target.value||5000;updateFeedsUI();refreshPostIfAny();});
   $('#m_rapid').addEventListener('change',e=>{m().rapid=+e.target.value||5000;refreshPostIfAny();});
+  [['m_spD','spD',80,400],['m_spL','spL',120,600]].forEach(([id,k,d,mx])=>$('#'+id).addEventListener('change',e=>{const v=parseFloat(e.target.value);m()[k]=clamp(Number.isFinite(v)?v:d,0,mx);e.target.value=m()[k];buildToolMesh();markStale();}));
   syncMachineUI();
 }
 function applyPreset(k){S.presetKey=k;S.machine=JSON.parse(JSON.stringify(MACHINES[k]));S.post.ctrl=MACHINES[k].ctrl;S.post.inv=KIN_AXES[S.machine.kin].length>0&&!g94Rot(S.post.ctrl);$('#m_preset').value=k;syncMachineUI();syncPostUI();updateFeedsUI();}

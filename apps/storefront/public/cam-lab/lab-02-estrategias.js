@@ -92,6 +92,9 @@ function updateMeshInfo(){
 function checker(tl,st){
   const G=S.cloudF,Gc=S.cloudC;const {R:Re,r:re}=cutterRadii(tl);
   const tol=Math.max(0.03,Re*0.012);const fl=tl.fluteLen,so=Math.max(tl.stickout,fl),shR=tl.shankD/2,hR=tl.holderD/2,hL=tl.holderLen,clr=st.clear;
+  // cuerpo del husillo, arriba del porta: el motor de un router mide 65 a 125 mm de diámetro y es lo primero que
+  // pega contra una pared alta, el plato o la pieza cuando la fresa va inclinada. 0 = no revisarlo.
+  const m=S.machine||{};const spR=(m.spD===undefined?80:+m.spD||0)/2,spL=m.spL===undefined?120:+m.spL||0;
   const slices=[];const hStart=(tl.type==='ball'||tl.type==='taperball')?re:(tl.type==='bull'?re:0);
   const nS=5;for(let s=0;s<nS;s++){const h0=hStart+tol+(fl-hStart-tol)*s/nS,h1=hStart+tol+(fl-hStart-tol)*(s+1)/nS;const r=toolRadiusAt(tl,h0)-tol;if(r>0.05&&h1>h0)slices.push([h0,h1,r]);}
   return function(T,a,vertical){
@@ -101,6 +104,7 @@ function checker(tl,st){
     }
     if(so>fl+0.01&&cylHit(G,T,a,fl+0.01,so,shR+clr*0.5))return 'shank';
     if(cylHit(Gc,T,a,so,so+hL,hR+clr))return 'holder';
+    if(spR>hR&&spL>0&&cylHit(Gc,T,a,so+hL,so+hL+spL,spR+clr))return 'spindle';
     return 0;
   };
 }
