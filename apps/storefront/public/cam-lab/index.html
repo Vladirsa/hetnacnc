@@ -564,6 +564,11 @@ label.c input{width:17px;height:17px}
             <label class="f" id="r2a"><span id="r2lbl">B</span> mín<input id="m_r2min" type="number"></label><label class="f" id="r2b"><span id="r2lbl2">B</span> máx<input id="m_r2max" type="number"></label>
             <label class="c" id="r2c" style="align-self:end;padding-bottom:6px"><input type="checkbox" id="m_r2inv">Invertir</label>
           </div>
+          <div id="rotYWrap" hidden>
+            <label class="c"><input type="checkbox" id="m_rotY">El rotativo va a lo largo de Y (no de X)</label>
+            <label class="f" id="rotLetterWrap">Letra del giro en el programa<select id="m_rotLetter"><option value="A">A (Mach3, DSP, la mayoría)</option><option value="B">B (norma ISO)</option></select></label>
+            <p class="hint">Para routers con el rotativo acostado a lo largo de Y. En pantalla la pieza se sigue dibujando a lo largo de X; el programa sale girado 90°: X ↔ Y. Si gira al revés, marca «Invertir». Pruébalo en vacío.</p>
+          </div>
           <p class="hint">Un rango de 720° o más se trata como giro continuo.</p>
           <div class="row">
             <label class="f" id="pivotWrap">Pivote → nariz del husillo (mm)<input id="m_pivot" type="number" step="1"></label>

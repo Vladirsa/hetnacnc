@@ -69,11 +69,11 @@ const PRESET: Record<Cin, string> = { xyza: "r4", ab_mixed: "ab", ac_table: "ac"
 const CINES = Object.keys(EJES) as Cin[]
 
 type Trabajo = { texto: string; cero: V3; largoPivote: number; avance: number; penetracion: number; puntos: V3[]; angulos: number[][]; tipos: string[] }
-function trabajo(cin: Cin, ctrl: string, opciones: { tcp?: boolean; inv?: boolean; pivote?: number } = {}): Trabajo {
+function trabajo(cin: Cin, ctrl: string, opciones: { tcp?: boolean; inv?: boolean; pivote?: number; rotY?: boolean; letra?: string } = {}): Trabajo {
   const correr = motor()
   return correr<Trabajo>(
     `
-    const m = JSON.parse(JSON.stringify(MACHINES[e.preset])); m.tcp = !!e.tcp; if (e.pivote !== null) m.pivot = e.pivote;
+    const m = JSON.parse(JSON.stringify(MACHINES[e.preset])); m.tcp = !!e.tcp; if (e.pivote !== null) m.pivot = e.pivote; m.rotY = e.rotY; m.rotLetter = e.letra;
     S.machine = m; S.post.ctrl = e.ctrl; S.post.inv = !!e.inv; S.post.dec = 4; S.partName = "prueba";
     S.stock = { type: "box", min: [-60, -40, -20], max: [60, 40, 15] }; S.zero = { top: "tc", rot: "c" };
     const tl = tool(), tcp = useTCP(), N = 60, moves = [], puntos = [], angulos = [], tipos = [];
@@ -92,7 +92,7 @@ function trabajo(cin: Cin, ctrl: string, opciones: { tcp?: boolean; inv?: boolea
     S.moves = moves; const fd = feedsCalc(tl);
     return { texto: postProcess().text, cero: zeroOff(), largoPivote: m.pivot + tl.stickout + tl.holderLen, avance: fd.feed, penetracion: fd.plunge, puntos, angulos, tipos };
   `,
-    { preset: PRESET[cin], ctrl, tcp: opciones.tcp ?? false, inv: opciones.inv ?? false, pivote: opciones.pivote ?? null }
+    { preset: PRESET[cin], ctrl, tcp: opciones.tcp ?? false, inv: opciones.inv ?? false, pivote: opciones.pivote ?? null, rotY: opciones.rotY ?? false, letra: opciones.letra ?? "A" }
   )
 }
 
@@ -290,4 +290,46 @@ test("un giro casi en el sitio no sale a toda velocidad: se respeta el giro máx
     }
     assert.ok(minutos >= (t.giro / GIRO_MAX) * 0.97, `${ctrl}: 60 grados en ${(minutos * 60).toFixed(3)} s (mínimo ${((t.giro / GIRO_MAX) * 60).toFixed(3)} s)`)
   }
+})
+
+// ---------- 4.º eje paralelo a Y ----------
+/** Cinemática aparte: la pieza va a lo largo de Y de la máquina y gira sobre Y. De un bloque a la punta sobre la pieza. */
+function puntaConRotativoEnY(cmd: V3, grados: number, cero: V3): V3 {
+  // el cero, que se midió sobre la pieza (a lo largo de X), visto en la máquina (girado +90° sobre Z)
+  const q: V3 = [cmd[0] - cero[1], cmd[1] + cero[0], cmd[2] + cero[2]]
+  const sinGiro = girar("y", -grados, q)
+  return girar("z", -90, sinGiro) // de la máquina a la pieza
+}
+const girar = giro
+
+for (const letra of ["A", "B"]) {
+  test(`4.º eje paralelo a Y con giro en ${letra} (Mach3): la punta queda donde se programó y no se sale de la recta`, () => {
+    const t = trabajo("xyza", "mach3", { rotY: true, letra })
+    assert.match(t.texto, new RegExp(`ROTATIVO PARALELO A Y - GIRO EN LETRA ${letra}`))
+    if (letra === "A") assert.doesNotMatch(t.texto.replace(/\(.*?\)/g, ""), /B-?\d/, "no debe salir la letra B")
+    const bloques = leer(t.texto, [letra])
+    const puntas = bloques.map((b) => puntaConRotativoEnY(b.pos, b.ang[0], t.cero))
+    let j = 0
+    for (const p of t.puntos) {
+      while (j < puntas.length && dist(puntas[j], p) > 0.005) j++
+      assert.ok(j < puntas.length, `el punto ${p} no aparece en el programa`)
+    }
+    let peor = 0
+    for (let i = 1; i < bloques.length; i++) {
+      if (bloques[i].g !== 1) continue
+      const a = bloques[i - 1], b = bloques[i]
+      const mitad = puntaConRotativoEnY(medio(a.pos, b.pos) as V3, (a.ang[0] + b.ang[0]) / 2, t.cero)
+      peor = Math.max(peor, distASegmento(mitad, puntas[i - 1], puntas[i]))
+    }
+    assert.ok(peor <= 0.015, `la punta se sale ${peor.toFixed(4)} mm de la recta`)
+    // la pieza corre a lo largo de Y: el recorrido en Y es el largo de la pasada (60 mm) y X queda corto
+    const ys = bloques.filter((b) => b.g === 1).map((b) => b.pos[1])
+    assert.ok(Math.max(...ys) - Math.min(...ys) > 55, "el avance largo debe ir en Y")
+  })
+}
+
+test("sin la opción, el 4.º eje sigue saliendo a lo largo de X (nada cambia)", () => {
+  const a = trabajo("xyza", "mach3"), b = trabajo("xyza", "mach3", { rotY: false, letra: "B" })
+  assert.equal(a.texto, b.texto)
+  assert.doesNotMatch(a.texto, /ROTATIVO PARALELO A Y/)
 })

@@ -14,6 +14,7 @@ function syncMachineUI(){
   ['#r2a','#r2b','#r2c'].forEach(s=>$(s).hidden=ax.length<2);
   $('#m_r1min').value=m.rot[0][0];$('#m_r1max').value=m.rot[0][1];$('#m_r2min').value=m.rot[1][0];$('#m_r2max').value=m.rot[1][1];
   $('#m_r1inv').checked=m.inv[0];$('#m_r2inv').checked=m.inv[1];$('#m_pivot').value=m.pivot;$('#pivotWrap').hidden=!isHeadKin(m.kin);$('#m_tcp').checked=m.tcp;
+  $('#rotYWrap').hidden=m.kin!=='xyza';$('#m_rotY').checked=!!m.rotY;$('#m_rotLetter').value=m.rotLetter==='B'?'B':'A';$('#rotLetterWrap').hidden=!m.rotY;
   $('#m_cx').value=m.rc[0];$('#m_cy').value=m.rc[1];$('#m_cz').value=m.rc[2];
   $('#m_rpm').value=m.maxRPM;$('#m_feed').value=m.maxFeed;$('#m_rapid').value=m.rapid;$('#p_ctrl').value=S.post.ctrl;
 }
@@ -27,6 +28,7 @@ function initMachineUI(){
   ['x','y','z'].forEach(a=>{[0,1].forEach(q=>{const el=$(`#m_${a}${q?'max':'min'}`);el.addEventListener('change',()=>{const v=parseFloat(el.value);if(Number.isFinite(v)){m().lim[a][q]=v;refreshPostIfAny();}});});});
   [['m_r1min',0,0],['m_r1max',0,1],['m_r2min',1,0],['m_r2max',1,1]].forEach(([id,a,q])=>{const el=$('#'+id);el.addEventListener('change',()=>{const v=parseFloat(el.value);if(Number.isFinite(v)){m().rot[a][q]=v;markStale();}});});
   $('#m_r1inv').addEventListener('change',e=>{m().inv[0]=e.target.checked;refreshPostIfAny();});$('#m_r2inv').addEventListener('change',e=>{m().inv[1]=e.target.checked;refreshPostIfAny();});
+  $('#m_rotY').addEventListener('change',e=>{m().rotY=e.target.checked;$('#rotLetterWrap').hidden=!e.target.checked;refreshPostIfAny();});$('#m_rotLetter').addEventListener('change',e=>{m().rotLetter=e.target.value==='B'?'B':'A';refreshPostIfAny();});
   $('#m_pivot').addEventListener('change',e=>{m().pivot=+e.target.value||0;refreshPostIfAny();});$('#m_tcp').addEventListener('change',e=>{m().tcp=e.target.checked;refreshPostIfAny();syncPostUI();});
   ['cx','cy','cz'].forEach((k,q)=>$('#m_'+k).addEventListener('change',e=>{m().rc[q]=+e.target.value||0;refreshPostIfAny();}));
   $('#m_rpm').addEventListener('change',e=>{m().maxRPM=+e.target.value||24000;updateFeedsUI();refreshPostIfAny();});
@@ -137,7 +139,7 @@ function genJSON(){
   const m=S.machine,c=S.post,tl=tool(),fd=feedsCalc();
   return JSON.stringify({generator:'Hetna CAM Lab',version:1,date:new Date().toISOString(),
     controller:{id:c.ctrl,dialect:dialOf(c.ctrl),name:CTRL[c.ctrl].name,tcp:useTCP(),inverseTime:c.inv,decimals:c.dec,lineNumbers:c.lines,coolant:c.cool,program:c.prog},
-    machine:{kinematics:m.kin,axes:['X','Y','Z',...KIN_AXES[m.kin]],travel:m.lim,rotary:KIN_AXES[m.kin].map((a,q)=>({axis:a,range:m.rot[q],continuous:m.rot[q][1]-m.rot[q][0]>=720,inverted:m.inv[q]})),
+    machine:{kinematics:m.kin,rotaryAlongY:m.kin==='xyza'&&!!m.rotY,axes:['X','Y','Z',...(m.kin==='xyza'&&m.rotY?[m.rotLetter==='B'?'B':'A']:KIN_AXES[m.kin])],travel:m.lim,rotary:KIN_AXES[m.kin].map((a,q)=>({axis:a,range:m.rot[q],continuous:m.rot[q][1]-m.rot[q][0]>=720,inverted:m.inv[q]})),
       pivotToSpindleNose:m.pivot,rotationCenter:m.rc,maxRPM:m.maxRPM,maxFeed:m.maxFeed,rapid:m.rapid},
     tool:{number:tl.num,name:tl.name,type:tl.type,diameter:tl.D,cornerRadius:tl.r,flutes:tl.flutes,fluteLength:tl.fluteLen,stickout:tl.stickout,shankDiameter:tl.shankD,holder:{diameter:tl.holderD,length:tl.holderLen}},
     cutting:{material:MATERIALS[S.feeds.mat].name,vc:S.feeds.vc,fz:S.feeds.fz,rpm:fd.rpm,feed:fd.feed,plunge:fd.plunge},
