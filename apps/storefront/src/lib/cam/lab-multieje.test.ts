@@ -42,9 +42,19 @@ function puntaEnPieza(cin: Cin, cmd: V3, ang: number[], cero: V3, largoPivote: n
   if (deCabezal(cin)) { const h = husillo(cin, ang); q = [q[0] - h[0] * largoPivote, q[1] - h[1] * largoPivote, q[2] - (h[2] - 1) * largoPivote] }
   return mesaInversa(cin, ang, q)
 }
-/** Minutos de corte reales del trabajo: cada tramo entre puntos programados, a su avance (penetración o corte). */
-const minutosReales = (t: { puntos: V3[]; tipos: string[]; avance: number; penetracion: number }) =>
-  t.puntos.reduce((s, p, i) => (i === 0 || t.tipos[i] === "R" ? s : s + dist(t.puntos[i - 1], p) / (t.tipos[i] === "P" ? t.penetracion : t.avance)), 0)
+/** Giro máximo de los ejes rotativos que respeta el posprocesador, en grados por minuto. */
+const GIRO_MAX = 10800
+/**
+ * Minutos que debe durar el trabajo: cada tramo entre puntos programados, a su avance (penetración o corte),
+ * pero nunca menos de lo que el eje que más gira necesita a su giro máximo.
+ */
+const minutosReales = (t: { puntos: V3[]; angulos: number[][]; tipos: string[]; avance: number; penetracion: number }) =>
+  t.puntos.reduce((s, p, i) => {
+    if (i === 0 || t.tipos[i] === "R") return s
+    const corte = dist(t.puntos[i - 1], p) / (t.tipos[i] === "P" ? t.penetracion : t.avance)
+    const giro = Math.max(0, ...t.angulos[i].map((v, q) => Math.abs(v - t.angulos[i - 1][q]))) / GIRO_MAX
+    return s + Math.max(corte, giro)
+  }, 0)
 const dist = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 const medio = (a: number[], b: number[]) => a.map((v, i) => (v + b[i]) / 2)
 function distASegmento(p: V3, a: V3, b: V3) {
@@ -242,4 +252,42 @@ test("DSP de mano: sin comentarios, sin G43 y sin cambio de herramienta", () => 
   assert.doesNotMatch(t.texto, /[(;]/)
   assert.doesNotMatch(t.texto, /G43|M6|G54|M8/)
   assert.match(t.texto, /^G21 G90 G17$/m)
+})
+
+// Un trabajo que en un tramo casi no avanza pero gira mucho (reorientar la fresa en un punto)
+function trabajoConGiroEnSitio(ctrl: string, inv: boolean) {
+  const correr = motor()
+  return correr<{ texto: string; giro: number }>(
+    `
+    const m = JSON.parse(JSON.stringify(MACHINES.r4)); m.tcp = false;
+    S.machine = m; S.post.ctrl = e.ctrl; S.post.inv = e.inv; S.post.dec = 4; S.partName = "giro";
+    S.stock = { type: "box", min: [-60, -40, -20], max: [60, 40, 15] }; S.zero = { top: "tc", rot: "c" };
+    const tl = tool(), moves = []; let prev = null, antes = null;
+    const pts = [[0, 0, 30, 0, "R"], [0, 0, 5, 0, "P"], [10, 0, 5, 0, "F"], [10.002, 0, 5, 60, "F"], [20, 0, 5, 60, "F"]];
+    for (const [x, y, z, grados, t] of pts) {
+      const p = [x, y, z], a = [0, Math.sin(grados * DEG), Math.cos(grados * DEG)], k = kinSolve(m, a, prev); prev = k.ang;
+      const mv = { p, a, ang: k.ang, R: k.R, ha: k.ha, t, kfail: false, len: antes ? V.dist(antes, p) : 0, tid: tl.id };
+      mv.pm = linearOut(mv, m, tl, false); moves.push(mv); antes = p;
+    }
+    S.moves = moves;
+    return { texto: postProcess().text, giro: 60 };`,
+    { ctrl, inv }
+  )
+}
+
+test("un giro casi en el sitio no sale a toda velocidad: se respeta el giro máximo del eje (10 800 °/min)", () => {
+  for (const [ctrl, inv] of [["mach3", false], ["linuxcnc", true]] as [string, boolean][]) {
+    const t = trabajoConGiroEnSitio(ctrl, inv)
+    const bloques = leer(t.texto, ["A"])
+    assert.doesNotMatch(t.texto, /F99999/, `${ctrl}: avance desbocado`)
+    assert.match(t.texto, /BLOQUES CON EL AVANCE BAJADO/, `${ctrl}: debe avisar en el programa`)
+    // tiempo total de los bloques en que A va de 0 a 60 grados
+    let minutos = 0
+    for (let i = 1; i < bloques.length; i++) {
+      const a = bloques[i - 1], b = bloques[i], dA = Math.abs(b.ang[0] - a.ang[0])
+      if (b.g !== 1 || dA < 1e-6 || b.f === null) continue
+      minutos += b.g93 ? 1 / b.f : Math.hypot(dist(a.pos, b.pos), dA) / b.f
+    }
+    assert.ok(minutos >= (t.giro / GIRO_MAX) * 0.97, `${ctrl}: 60 grados en ${(minutos * 60).toFixed(3)} s (mínimo ${((t.giro / GIRO_MAX) * 60).toFixed(3)} s)`)
+  }
 })
