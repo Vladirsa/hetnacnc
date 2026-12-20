@@ -518,7 +518,8 @@ function stockTracker(stock){
     depth(p,tl){let d=0;each(p,tl,(c,z)=>{const e=H[c]-z;if(e>d)d=e;});return d;},
     // la altura más baja a la que puede estar la punta en ese XY sin tocar material
     floor(p,tl){let z=-Infinity;const q=[p[0],p[1],0];each(q,tl,(c,dz)=>{const e=H[c]-dz;if(e>z)z=e;});return z;},
-    aligned(p,a){return a[2]>0.9995;},atHeight(p,z){return[p[0],p[1],z];},height(p){return p[2];}};
+    aligned(p,a){return a[2]>0.9995;},atHeight(p,z){return[p[0],p[1],z];},height(p){return p[2];},
+    grid(){return{H,nx,ny,cell,x0,y0};}};
   return T;
 }
 function buildMoves(res,st){
@@ -613,6 +614,37 @@ function rapidStockCheck(moves){
     if(worst>tol){out.hits++;if(out.first<0)out.first=i;if(worst>out.depth)out.depth=worst;mv.shit=worst;}else if(mv.shit)delete mv.shit;
   }
   return out;
+}
+/* Lo cortado contra la pieza (3 ejes, bloque, fresa vertical): se corre el programa completo sobre el material y
+   se compara lo que queda con la pieza, casilla por casilla.
+     gouge  = el programa cortó MÁS ABAJO que la pieza (se la comió): es lo grave.
+     excess = material que quedó ARRIBA de la pieza (sobrante: crestas, rincones donde la fresa no cabe).
+   Para no dar falsas alarmas en paredes inclinadas, cada casilla se compara con la pieza en ella y en sus
+   vecinas: sólo cuenta si se sale del rango de todas. */
+function cutCompare(moves){
+  const out={checked:false};if(!moves||!moves.length||S.frame!=='top'||!S.M||!S.stock||S.stock.type!=='box')return out;
+  for(const mv of moves)if(mv.t!=='R'&&mv.a[2]<=0.9995)return out; // con la fresa inclinada este modelo no sirve
+  const B=stockTracker(S.stock);if(!B)return out;
+  for(let i=1;i<moves.length;i++){const mv=moves[i],pv=moves[i-1];if(mv.t!=='R'&&pv.tid===mv.tid)B.cutSeg(pv.p,mv.p,toolById(mv.tid));}
+  const{H,nx,ny,cell,x0,y0}=B.grid();const M=S.M,zTop=M.bmax[2]+5;
+  const k=Math.max(1,Math.ceil(Math.sqrt(nx*ny/60000)));const gx=Math.floor((nx-1)/k)+1,gy=Math.floor((ny-1)/k)+1;
+  // la pieza vista desde arriba, en la misma cuadrícula (NaN = ahí no hay pieza)
+  const P=new Float32Array(gx*gy);
+  for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){const x=x0+(i*k+0.5)*cell,y=y0+(j*k+0.5)*cell;P[j*gx+i]=raycast(M,x,y,zTop,0,0,-1,1e6)?zTop-HIT.t:NaN;}
+  const tol=0.2;let n=0,ok=0,gougeMax=0,gougeN=0,excessMax=0;const ex=[];let gougeAt=null;
+  for(let j=1;j<gy-1;j++)for(let i=1;i<gx-1;i++){
+    const zp=P[j*gx+i];if(Number.isNaN(zp))continue;
+    let lo=zp,hi=zp,edge=false;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const v=P[(j+b)*gx+i+a];if(Number.isNaN(v)){edge=true;continue;}if(v<lo)lo=v;if(v>hi)hi=v;}
+    if(edge)continue; // orilla de la pieza: abajo no hay nada con qué comparar
+    const h=H[(j*k)*nx+i*k];n++;
+    const g=lo-h,e=h-hi; // cuánto más abajo que la pieza / cuánto arriba de ella
+    if(g>tol){gougeN++;if(g>gougeMax){gougeMax=g;gougeAt=[x0+(i*k+0.5)*cell,y0+(j*k+0.5)*cell];}}
+    if(e>0){ex.push(e);if(e>excessMax)excessMax=e;}else ex.push(0);
+    if(g<=tol&&e<=tol)ok++;
+  }
+  if(!n)return out;
+  ex.sort((a,b)=>a-b);
+  return{checked:true,cells:n,within:ok/n*100,tol,gougeMax,gougePct:gougeN/n*100,gougeAt,excessMax,excessP95:ex[Math.min(ex.length-1,Math.floor(ex.length*0.95))]};
 }
 function rapidCheck(moves,st){
   const out={hits:0,first:-1,why:{},stock:rapidStockCheck(moves)};if(!moves||!S.cloudF||!S.cloudC)return out;

@@ -647,3 +647,53 @@ test("4.º/5.º eje sobre cilindro, inclinada y sin desbaste: la bajada cortando
     assert.ok(Math.hypot(a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u) >= 29.99, `rápido ${i} entra al cilindro`)
   }
 })
+
+// ---------- Lo cortado contra la pieza ----------
+/** Pieza: bloque de 40 × 40 con su cara de arriba en Z −5, dentro de material de Z −20 a 0. Fresa plana barriendo a la Z dada. */
+function compararConPieza(zCorte: number, hasta = 30, zProfundo: number | null = null) {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  return JSON.parse(
+    vm.runInContext(
+      `JSON.stringify((function(e){
+      S.machine = JSON.parse(JSON.stringify(MACHINES.r3)); S.frame = "top"; S.fixtures = [];
+      S.stock = { type: "box", min: [-30, -30, -20], max: [30, 30, 0] }; S.zero = { top: "tc", rot: "c" };
+      S.M = buildMesh(boxTris([-20, -20, -20], [20, 20, -5]));
+      const tl = tool(); tl.type = "flat"; tl.D = 6;
+      const moves = [{ p: [-30, -30, 10], a: [0, 0, 1], t: "R", tid: tl.id }];
+      let ida = true;
+      for (let y = -30; y <= e.hasta; y += 2) {
+        const z = e.zProfundo !== null && Math.abs(y) < 1 ? e.zProfundo : e.z; // una pasada, en medio, puede ir más honda
+        const a = [ida ? -30 : 30, y, z], b = [ida ? 30 : -30, y, z];
+        moves.push({ p: a, a: [0, 0, 1], t: "F", tid: tl.id }, { p: b, a: [0, 0, 1], t: "F", tid: tl.id }); ida = !ida;
+      }
+      return cutCompare(moves);
+    })(${JSON.stringify({ z: zCorte, hasta, zProfundo })}))`,
+      ctx
+    )
+  ) as { checked: boolean; within: number; gougeMax: number; gougePct: number; excessMax: number; excessP95: number; gougeAt: [number, number] | null }
+}
+
+test("comparar con la pieza: un programa que deja la cara justo a su altura sale limpio", () => {
+  const r = compararConPieza(-5)
+  assert.equal(r.checked, true)
+  assert.equal(r.gougeMax, 0)
+  assert.ok(r.excessMax < 0.05, `sobrante ${r.excessMax}`)
+  assert.ok(r.within > 99.9)
+})
+test("comparar con la pieza: una pasada 2 mm más honda se detecta como «cortó de más», y dice dónde", () => {
+  const r = compararConPieza(-5, 30, -7)
+  assert.ok(Math.abs(r.gougeMax - 2) < 0.05, `cortó de más ${r.gougeMax}`)
+  assert.ok(r.gougePct > 5 && r.gougePct < 30)
+  assert.ok(Math.abs(r.gougeAt![1]) < 4, `el peor punto está en la pasada de en medio (Y ${r.gougeAt![1]})`)
+})
+test("comparar con la pieza: si el programa se queda corto o no termina, se ve como sobrante", () => {
+  const alto = compararConPieza(-3) // 2 mm arriba de la pieza en todos lados
+  assert.equal(alto.gougeMax, 0)
+  assert.ok(Math.abs(alto.excessP95 - 2) < 0.05 && Math.abs(alto.excessMax - 2) < 0.05)
+  const mitad = compararConPieza(-5, 0) // sólo barrió la mitad: la otra mitad sigue con sus 5 mm de material
+  assert.equal(mitad.gougeMax, 0)
+  assert.ok(Math.abs(mitad.excessMax - 5) < 0.05)
+  assert.ok(mitad.within > 40 && mitad.within < 62, `dentro de tolerancia ${mitad.within}`)
+})
