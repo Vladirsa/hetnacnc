@@ -19,6 +19,11 @@ export const EN_REVISOR: Record<string, string> = {
   "Usar tablero de 18 mm": "Use 18 mm board",
   "Puedes ahorrar una hoja": "You can save a sheet",
   "Poner una división": "Add a divider",
+  "La bisagra no va a asentar bien": "The hinge will not seat properly",
+  "La puerta es muy ancha": "The door is too wide",
+  "Usar dos puertas": "Use two doors",
+  "Puerta alta en tablero delgado": "Tall door in thin board",
+  "Fíjalo a la pared": "Anchor it to the wall",
   "Divisiones": "Dividers",
 
   // Árbol de estructura (ArbolEstructura.tsx)
@@ -88,6 +93,11 @@ export const EN_REVISOR: Record<string, string> = {
 }
 
 export const REGLAS_REVISOR: [RegExp, string][] = [
+  [/^El tablero de la puerta mide ([\d.]+) mm y la cazoleta sólo puede bajar ([\d.]+) mm \(se dejan 3 mm para no traspasar\)\. La bisagra de 35 mm pide 12\.5 mm: la puerta quedaría botada\. Usa tablero más grueso o bisagra de cazoleta baja\.$/, "The door board is $1 mm thick and the hinge cup can only go $2 mm deep (3 mm are left so it doesn't break through). A 35 mm hinge needs 12.5 mm: the door would sit proud. Use thicker board or a shallow-cup hinge."],
+  [/^La puerta mide (\d+) mm de ancho\. Arriba de (\d+) mm el peso vence las bisagras y la puerta se cuelga con el tiempo: con dos puertas queda mejor\.$/, "The door is $1 mm wide. Above $2 mm the weight overcomes the hinges and the door sags over time: two doors work better."],
+  [/^La puerta mide (\d+) mm de ancho\. Arriba de (\d+) mm el peso vence las bisagras y la puerta se cuelga con el tiempo\.$/, "The door is $1 mm wide. Above $2 mm the weight overcomes the hinges and the door sags over time."],
+  [/^La puerta mide (\d+) mm de alto en tablero de (\d+) mm: a esa altura se tuerce y deja de cerrar parejo\. Usa tablero de 18 mm o ponle un enderezador\.$/, "The door is $1 mm tall in $2 mm board: at that height it warps and stops closing evenly. Use 18 mm board or add a door straightener."],
+  [/^Mide (\d+) mm de alto y sólo (\d+) mm de fondo: cargado o con un niño colgándose se puede volcar\. Atorníllalo a la pared con dos escuadras arriba, o dale una base más ancha\.$/, "It is $1 mm tall and only $2 mm deep: loaded, or with a child hanging on it, it can tip over. Screw it to the wall with two brackets at the top, or give it a wider base."],
   [/^Divisiones (\d+)$/, "Dividers $1"],
   [/^Sección (\d+)$/, "Section $1"],
   [/^División (\d+)$/, "Divider $1"],

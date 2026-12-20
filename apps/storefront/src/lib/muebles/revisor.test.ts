@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { acomodarMueble, armar, estadoDe } from "./estudio"
+import { PLANTILLAS, acomodarMueble, armar, estadoDe } from "./estudio"
 import { buscarAhorroHoja, revisarRapido } from "./revisor"
 
 const MDF = { id: "2440x1220", largo: 2440, ancho: 1220 }
@@ -88,4 +88,47 @@ test("la búsqueda se detiene en cuanto el diseño cambia", async () => {
   const s = await buscarAhorroHoja({ estado, hoja: MDF, conVeta: false, hojasActuales: e.acomodo!.hojas.length }, { cancelado: () => ++llamadas > 1 })
   assert.equal(s, null)
   assert.ok(llamadas <= 3)
+})
+
+// ---- reglas de carpintería ----
+test("cazoleta: con tablero que mide menos de 15 mm la bisagra no asienta; propone el de 18", () => {
+  const bajo = revisarRapido(entrada({ ...estadoDe("ropero"), grosor: 15, grosorReal: 14.6 })).find((x) => x.id === "cazoleta")
+  assert.ok(bajo, "14.6 mm deja la cazoleta en 11.6")
+  assert.equal(bajo.nivel, "atencion")
+  assert.deepEqual(bajo.aplicar?.accion, { tipo: "estado", cambio: { grosor: 18, grosorReal: undefined }, etiqueta: "Grosor 18" })
+  assert.ok(!revisarRapido(entrada({ ...estadoDe("ropero"), grosor: 15 })).some((x) => x.id === "cazoleta"), "15.0 mm deja 12: alcanza")
+  assert.ok(!revisarRapido(entrada(estadoDe("ropero"))).some((x) => x.id === "cazoleta"))
+  assert.ok(!revisarRapido(entrada({ ...estadoDe("librero"), grosor: 15, grosorReal: 14.6 })).some((x) => x.id === "cazoleta"), "sin puertas no hay aviso")
+})
+
+test("puerta ancha: una sola hoja de más de 600 mm propone dos puertas", () => {
+  const ancha = revisarRapido(entrada({ ...estadoDe("ropero"), frente: "puerta", ancho: 800 })).find((x) => x.id === "puerta-ancha")
+  assert.ok(ancha)
+  assert.deepEqual(ancha.aplicar?.accion, { tipo: "estado", cambio: { frente: "puertas" }, etiqueta: "Dos puertas" })
+  // aplicarlo quita el aviso
+  assert.ok(!revisarRapido(entrada({ ...estadoDe("ropero"), frente: "puertas", ancho: 800 })).some((x) => x.id === "puerta-ancha"))
+  assert.ok(!revisarRapido(entrada({ ...estadoDe("ropero"), frente: "puerta", ancho: 550 })).some((x) => x.id === "puerta-ancha"))
+})
+
+test("puerta alta en tablero delgado: avisa con 16 mm y no con 18", () => {
+  const alta = revisarRapido(entrada({ ...estadoDe("ropero"), alto: 2400, grosor: 16 })).find((x) => x.id === "puerta-alta")
+  assert.ok(alta)
+  assert.equal(alta.aplicar?.accion.tipo, "estado")
+  assert.ok(!revisarRapido(entrada({ ...estadoDe("ropero"), alto: 2400, grosor: 18 })).some((x) => x.id === "puerta-alta"))
+  assert.ok(!revisarRapido(entrada({ ...estadoDe("ropero"), alto: 1800, grosor: 16 })).some((x) => x.id === "puerta-alta"))
+})
+
+test("mueble alto y poco profundo: pide fijarlo a la pared", () => {
+  assert.ok(revisarRapido(entrada({ ...estadoDe("librero"), alto: 2000, fondo: 300 })).some((x) => x.id === "volcar"))
+  assert.ok(!revisarRapido(entrada({ ...estadoDe("librero"), alto: 1100, fondo: 250 })).some((x) => x.id === "volcar"), "bajo: no")
+  assert.ok(!revisarRapido(entrada(estadoDe("ropero"))).some((x) => x.id === "volcar"), "ropero 2000 × 580: no")
+  assert.ok(!revisarRapido(entrada(estadoDe("comoda"))).some((x) => x.id === "volcar"))
+})
+
+test("los muebles de inicio no estrenan avisos de más (sólo el de fijar a la pared donde toca)", () => {
+  const nuevos = ["cazoleta", "puerta-ancha", "puerta-alta"]
+  for (const p of PLANTILLAS) {
+    const s = revisarRapido(entrada(estadoDe(p.id)))
+    assert.deepEqual(s.filter((x) => nuevos.includes(x.id)).map((x) => x.id), [], p.id)
+  }
 })

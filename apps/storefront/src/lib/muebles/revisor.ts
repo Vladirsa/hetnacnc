@@ -42,6 +42,20 @@ export type EntradaRevisor = {
 export const LARGO_REPISA_MAX_MM = 800
 /** «Delgado»: 16 mm o menos (con tolerancia: el tablero real mide 15.2, 16.0…). */
 export const GROSOR_DELGADO_MM = 16.5
+/** Reglas de carpintería que revisa el Revisor (mm). */
+export const REGLAS_REVISOR = {
+  /** la bisagra de cazoleta de 35 mm pide este fondo para asentar; con menos, la puerta queda botada */
+  cazoletaMin: 12,
+  /** una puerta más ancha que esto se cuelga con el tiempo: mejor dos hojas */
+  puertaAnchaMax: 600,
+  /** una puerta más alta que esto, en tablero delgado, se tuerce */
+  puertaAltaMax: 2000,
+  /** mueble alto y poco profundo: de esta altura en adelante… */
+  volcarAltoMin: 1200,
+  /** …y más de estas veces más alto que profundo, hay que fijarlo a la pared */
+  volcarEsbeltez: 4,
+}
+
 /** Lo más que se prueba bajar una medida para ahorrar una hoja. */
 export const AHORRO_MAX_MM = 30
 export const AHORRO_PASO_MM = 2
@@ -118,7 +132,57 @@ export function revisarRapido(e: EntradaRevisor): Sugerencia[] {
     })
   }
 
-  // 4. avisos del generador
+  // 4. puertas: cazoleta que no asienta, hoja muy ancha, hoja alta en tablero delgado
+  const puertas = e.mueble.piezas.map((p, i) => ({ p, i, m: medidasPieza(p) })).filter((x) => x.p.rol === "puerta")
+  const bajas = puertas.filter((x) => x.p.barrenos.some((b) => b.tipo === "cazoleta" && b.prof < REGLAS_REVISOR.cazoletaMin))
+  if (bajas.length) {
+    const prof = r1(Math.min(...bajas.flatMap((x) => x.p.barrenos.filter((b) => b.tipo === "cazoleta").map((b) => b.prof))))
+    const puede = e.estado.grosor < 18 && materialDe(e.estado.material).grosores.includes(18)
+    s.push({
+      id: "cazoleta",
+      nivel: "atencion",
+      titulo: "La bisagra no va a asentar bien",
+      detalle: `El tablero de la puerta mide ${r1(bajas[0].p.grosor)} mm y la cazoleta sólo puede bajar ${prof} mm (se dejan 3 mm para no traspasar). La bisagra de 35 mm pide 12.5 mm: la puerta quedaría botada. Usa tablero más grueso o bisagra de cazoleta baja.`,
+      aplicar: puede ? { texto: "Usar tablero de 18 mm", accion: { tipo: "estado", cambio: { grosor: 18, grosorReal: undefined }, etiqueta: "Grosor 18" } } : undefined,
+      revisar: { pieza: bajas[0].i, espacio: "diseno" },
+    })
+  }
+  const anchas = puertas.filter((x) => x.m.ancho > REGLAS_REVISOR.puertaAnchaMax)
+  if (anchas.length) {
+    const dos = e.estado.frente === "puerta" && plantillaDe(e.estado.plantilla).frentes.includes("puertas")
+    s.push({
+      id: "puerta-ancha",
+      nivel: "atencion",
+      titulo: "La puerta es muy ancha",
+      detalle: `La puerta mide ${Math.round(anchas[0].m.ancho)} mm de ancho. Arriba de ${REGLAS_REVISOR.puertaAnchaMax} mm el peso vence las bisagras y la puerta se cuelga con el tiempo${dos ? ": con dos puertas queda mejor." : "."}`,
+      aplicar: dos ? { texto: "Usar dos puertas", accion: { tipo: "estado", cambio: { frente: "puertas" }, etiqueta: "Dos puertas" } } : undefined,
+      revisar: { pieza: anchas[0].i, espacio: "diseno" },
+    })
+  }
+  const altas = puertas.filter((x) => x.m.largo > REGLAS_REVISOR.puertaAltaMax && e.estado.grosor < 18)
+  if (altas.length) {
+    const puede = materialDe(e.estado.material).grosores.includes(18)
+    s.push({
+      id: "puerta-alta",
+      nivel: "atencion",
+      titulo: "Puerta alta en tablero delgado",
+      detalle: `La puerta mide ${Math.round(altas[0].m.largo)} mm de alto en tablero de ${e.estado.grosor} mm: a esa altura se tuerce y deja de cerrar parejo. Usa tablero de 18 mm o ponle un enderezador.`,
+      aplicar: puede ? { texto: "Usar tablero de 18 mm", accion: { tipo: "estado", cambio: { grosor: 18, grosorReal: undefined }, etiqueta: "Grosor 18" } } : undefined,
+      revisar: { pieza: altas[0].i, espacio: "diseno" },
+    })
+  }
+
+  // 5. mueble alto y poco profundo: se puede volcar
+  const { alto, fondo } = e.mueble.medidas
+  if (!plantillaDe(e.estado.plantilla).cocina && alto >= REGLAS_REVISOR.volcarAltoMin && fondo > 0 && alto / fondo > REGLAS_REVISOR.volcarEsbeltez)
+    s.push({
+      id: "volcar",
+      nivel: "atencion",
+      titulo: "Fíjalo a la pared",
+      detalle: `Mide ${Math.round(alto)} mm de alto y sólo ${Math.round(fondo)} mm de fondo: cargado o con un niño colgándose se puede volcar. Atorníllalo a la pared con dos escuadras arriba, o dale una base más ancha.`,
+    })
+
+  // 6. avisos del generador
   e.avisos.forEach((a, i) => s.push({ id: `aviso-${i}`, nivel: AVISO_PIDE_ACCION.test(a) ? "atencion" : "info", titulo: "Nota del diseño", detalle: a }))
 
   return s.sort((a, b) => ORDEN[a.nivel] - ORDEN[b.nivel])
