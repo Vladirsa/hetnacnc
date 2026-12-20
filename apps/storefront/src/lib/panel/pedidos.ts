@@ -35,12 +35,3 @@ export const porSurtir = (o: Basico) =>
   o.status !== "archived" &&
   ["captured", "authorized", "partially_captured"].includes(String(o.payment_status)) &&
   ["not_fulfilled", "partially_fulfilled"].includes(String(o.fulfillment_status))
-
-/** Teléfono para wa.me: sólo dígitos; 10 dígitos de México → +52. */
-export function telefonoWhatsApp(tel?: string | null): string {
-  const d = String(tel || "").replace(/\D/g, "")
-  if (d.length === 10) return `52${d}`
-  if (d.length === 12 && d.startsWith("52")) return d
-  if (d.length === 13 && d.startsWith("521")) return `52${d.slice(3)}`
-  return d.length >= 8 ? d : ""
-}

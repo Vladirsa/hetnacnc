@@ -8,6 +8,7 @@ import { STORE_URL } from "./licitacion"
 import { generarPdfEntrega, type ArchivoEntrega } from "./pdf-entrega"
 import { sendEmail } from "./resend"
 import { CAMPOS_PAGO, pedidoPagado } from "./pago-pedido"
+import { cerrarCumplimientoDigital } from "./cumplimiento-digital"
 
 export const CONTACTO_HETNA = "contacto@hetnacnc.com"
 export const ligaMisDescargas = () => `${STORE_URL}/mx/user/descargas`
@@ -175,7 +176,10 @@ export async function deliverDigitalProductsForOrder(
   if (!archivos.length) {
     if (faltantes.length) await avisarFalla(faltantes.join(" · "))
     // Todo se había entregado ya en intentos anteriores: se cierra la orden
-    else await guardar({ digital_delivery_sent_at: new Date().toISOString(), digital_delivery_error: null })
+    else {
+      await guardar({ digital_delivery_sent_at: new Date().toISOString(), digital_delivery_error: null })
+      await cerrarCumplimientoDigital(container, order.id)
+    }
     return
   }
 
@@ -225,4 +229,6 @@ export async function deliverDigitalProductsForOrder(
     return
   }
   await guardar({ digital_entregados: ahora, digital_delivery_sent_at: new Date().toISOString(), digital_delivery_error: null })
+  // Todo salió: el pedido digital queda cumplido y entregado (ya no "Por surtir")
+  await cerrarCumplimientoDigital(container, order.id)
 }

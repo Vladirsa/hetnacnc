@@ -431,7 +431,7 @@ export async function importarPedidos(scope: { resolve: (k: string) => any }, kn
     entity: "order",
     fields: [
       "id", "display_id", "status", ...CAMPOS_PAGO, "created_at",
-      "shipping_address.first_name", "shipping_address.last_name", "shipping_address.company", "shipping_address.phone",
+      "shipping_address.first_name", "shipping_address.last_name", "shipping_address.company",
       "email", "items.title", "items.product_title", "items.variant_title", "items.quantity",
     ],
     filters: { id: faltan.slice(0, 200) } as any,
@@ -456,7 +456,8 @@ export async function importarPedidos(scope: { resolve: (k: string) => any }, kn
             nombre: texto(nombreCliente, 120),
             empresa: texto(dir.company, 120) || null,
             correo: texto(o.email, 160) || null,
-            telefono: texto(dir.phone, 40) || null,
+            // El teléfono del comprador no se le da al taller: los tratos van por el chat de HETNA
+            telefono: null,
             notas: "Cliente de la tienda HETNA",
           })
         }
