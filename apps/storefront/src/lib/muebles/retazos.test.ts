@@ -15,6 +15,8 @@ test("una pieza chica en la esquina deja la tira del final y la franja de arriba
   assert.deepEqual([a.largo, a.ancho], [1821, 1220], "tira del final: 2440 − 610 − 8.35, a todo lo ancho")
   assert.deepEqual([b.largo, b.ancho], [701, 618], "franja: 1220 − 510 − 8.35 de alto, hasta donde empieza la tira")
   assert.ok(b.x + b.w <= a.x + 1e-9, "no se enciman")
+  assert.equal(a.vetaLargo, true, "la tira del final aquí es más larga a lo largo de la hoja")
+  assert.equal(retazosDeHoja({ colocadas: [col(10, 10, 1900, 1200)], usado: 0 }, HOJA)[0].vetaLargo, false, "una tira angosta al final queda con la veta atravesada a su lado largo")
   assert.ok(a.x + a.w <= HOJA.largo && a.y + a.h <= HOJA.ancho && b.y + b.h <= HOJA.ancho, "caben en la hoja")
 })
 
@@ -70,6 +72,9 @@ test("inventario: agregar, quitar, buscar dónde cabe una pieza y limpiar lo gua
 
   assert.deepEqual(quitarRetazo(inv, "t-0").map((r) => r.id), ["u-0", "t-1"])
 
+  assert.equal(agregarRetazos([], [{ material: "x", largo: 1220, ancho: 503, vetaLargo: false }], "o", ahora, "v")[0].vetaLargo, false, "se guarda hacia dónde corre la veta")
+  assert.equal(retazosValidos([{ id: "a", material: "x", largo: 1220, ancho: 503, vetaLargo: false }])[0].vetaLargo, false)
+  assert.equal("vetaLargo" in retazosValidos([{ id: "a", material: "x", largo: 1220, ancho: 503 }])[0], false, "los viejos siguen sin el dato")
   assert.deepEqual(retazosValidos("basura"), [])
   assert.deepEqual(retazosValidos([{ id: "a", material: "MDF 15 mm", largo: 300, ancho: 900 }, { id: "b", material: "", largo: 1, ancho: 1 }, { id: "c", material: "x", largo: -5, ancho: 10 }, null]).map((r) => [r.id, r.largo, r.ancho]), [["a", 900, 300]])
   const muchos = Array.from({ length: 300 }, (_, i) => ({ material: "MDF 15 mm", largo: 500, ancho: 400 + i }))
