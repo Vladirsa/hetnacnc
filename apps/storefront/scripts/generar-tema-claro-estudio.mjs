@@ -146,6 +146,9 @@ ${Z} .hs ::-webkit-scrollbar-thumb { background: rgba(20, 18, 10, 0.18); }
 ${Z} .boton-tema { color: #1B1B18; }
 ${Z} .reja-linea { stroke: #E4DFD4; }
 ${Z} .reja-eje { stroke: #B9B2A3; }
+${Z} .regla-fondo { fill: #F2EEE6; }
+${Z} .regla-marca { stroke: #A39C8D; }
+${Z} .regla-texto { fill: #5C5648; }
 ${Z} select option { background: #FFFFFF; color: #1B1B18; }
 `
 const destino = process.argv[2]
