@@ -67,11 +67,12 @@ export const materialRouterMDF = (mm: number) => `MDF ${[3, 9, 15, 18].reduce((a
  * tiene melamina: sin esto abría con "MDF 3mm" (ronda 3, dic 2026); el
  * material real va en la nota.
  */
-export function materialRouterDePiezas(piezas: { material: string; grosor: number }[]): string | undefined {
+/** `nominal`: grosor de catálogo del tablero; una pieza que mide casi eso (tablero medido con vernier) cuenta como ese grosor. */
+export function materialRouterDePiezas(piezas: { material: string; grosor: number }[], nominal?: number): string | undefined {
   const cuenta = new Map<string, number>()
   for (const p of piezas) {
     if (!/^(mdf|melamina|triplay)/.test(p.material) || !(p.grosor > 0)) continue
-    const k = String(Math.round(p.grosor))
+    const k = String(nominal !== undefined && Math.abs(p.grosor - nominal) <= 1.5 ? nominal : Math.round(p.grosor))
     cuenta.set(k, (cuenta.get(k) || 0) + 1)
   }
   const mas = [...cuenta.entries()].sort((a, b) => b[1] - a[1])[0]

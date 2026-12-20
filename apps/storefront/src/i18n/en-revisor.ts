@@ -30,9 +30,19 @@ export const EN_REVISOR: Record<string, string> = {
   "Frente interior": "Inner front",
   "Trasera": "Back",
   "Cubierta": "Countertop",
+
+  // Grosor real (GrosorReal.tsx)
+  "Grosor real (medido)": "Real thickness (measured)",
+  "Grosor real del tablero en milímetros": "Real board thickness in millimeters",
+  "Debe estar entre": "It must be between",
+  "y": "and",
+  "Si tu tablero es otro, elige su grosor arriba.": "If your board is a different one, pick its thickness above.",
+  "Las piezas, ranuras y barrenos ya salen para este grosor.": "Parts, grooves and holes are now calculated for this thickness.",
+  "Mide tu tablero con vernier: casi nunca mide el número exacto.": "Measure your board with calipers: it almost never matches the nominal number.",
 }
 
 export const REGLAS_REVISOR: [RegExp, string][] = [
+  [/^Grosor real ([\d.]+)$/, "Real thickness $1"],
   [/^Cajón (\d+)$/, "Drawer $1"],
   [/^Puedes ahorrar (\d+) hojas$/, "You can save $1 sheets"],
   [/^Bajar (\d+) mm$/, "Lower by $1 mm"],

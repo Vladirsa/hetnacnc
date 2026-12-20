@@ -93,7 +93,7 @@ export function revisarRapido(e: EntradaRevisor): Sugerencia[] {
   // 3. repisas largas con tablero delgado
   const largas = e.mueble.piezas
     .map((p, i) => ({ p, i, largo: medidasPieza(p).largo }))
-    .filter((x) => x.p.rol === "repisa" && x.largo > LARGO_REPISA_MAX_MM && x.p.grosor <= GROSOR_DELGADO_MM)
+    .filter((x) => x.p.rol === "repisa" && x.largo > LARGO_REPISA_MAX_MM && x.p.grosor <= GROSOR_DELGADO_MM + 1 && e.estado.grosor < 18)
   if (largas.length) {
     const max = Math.round(Math.max(...largas.map((x) => x.largo)))
     const g = r1(largas[0].p.grosor)
@@ -106,7 +106,7 @@ export function revisarRapido(e: EntradaRevisor): Sugerencia[] {
       detalle: una
         ? `Una repisa mide ${max} mm de largo y el tablero es de ${g} mm: con peso se dobla. Usa tablero de 18 mm o ponle una división en medio.`
         : `${largas.length} repisas miden más de ${LARGO_REPISA_MAX_MM} mm (la más larga, ${max} mm) y el tablero es de ${g} mm: con peso se doblan. Usa tablero de 18 mm o ponles una división en medio.`,
-      aplicar: puede18 ? { texto: "Usar tablero de 18 mm", accion: { tipo: "estado", cambio: { grosor: 18 }, etiqueta: "Grosor 18" } } : undefined,
+      aplicar: puede18 ? { texto: "Usar tablero de 18 mm", accion: { tipo: "estado", cambio: { grosor: 18, grosorReal: undefined }, etiqueta: "Grosor 18" } } : undefined,
       revisar: { pieza: largas[0].i, espacio: "diseno" },
     })
   }

@@ -61,6 +61,8 @@ export type EstadoMueble = {
   zoclo: number
   frente: Frente
   grosor: number
+  /** Grosor que de verdad mide el tablero (con vernier). Si falta, se usa el nominal. */
+  grosorReal?: number
   material: string
   union: TipoUnion
   tirador: Tirador
@@ -265,6 +267,27 @@ const UNIONES_VALIDAS: TipoUnion[] = ["minifix", "confirmat", "taquete", "espiga
 const TIRADORES_VALIDOS: Tirador[] = ["jaladera", "gola", "unero", "push"]
 const DISENOS_VALIDOS: DisenoFrente[] = ["liso", "shaker", "estriado", "vidrio"]
 
+// ---------------------------------------------------------------------
+// Grosor real: el tablero «de 18» casi nunca mide 18.0. Con el grosor medido,
+// pisos, repisas, ranuras y barrenos salen para el tablero que de verdad se corta.
+// ---------------------------------------------------------------------
+
+export const GROSORES_NOMINALES = [15, 16, 18]
+/** Cuánto se puede apartar el grosor medido del nominal (mm) y con qué paso se captura. */
+export const GROSOR_REAL = { tolerancia: 1.5, paso: 0.1 }
+
+/** El grosor con el que se calcula el mueble: el medido si lo hay, si no el nominal. */
+export const grosorDe = (e: Pick<EstadoMueble, "grosor" | "grosorReal">): number => e.grosorReal ?? e.grosor
+
+/** Un grosor medido válido para ese nominal (redondeado a décimas), o undefined si no sirve o es igual al nominal. */
+export function grosorRealValido(nominal: number, medido: unknown): number | undefined {
+  if (typeof medido !== "number" || !Number.isFinite(medido)) return undefined
+  const r = Math.round(medido / GROSOR_REAL.paso) * GROSOR_REAL.paso
+  const v = Math.round(r * 10) / 10
+  if (Math.abs(v - nominal) > GROSOR_REAL.tolerancia + 1e-9 || v === nominal) return undefined
+  return v
+}
+
 /** Deja el estado dentro de los límites de su plantilla (lo que llegue del navegador o de un guardado). */
 export function estadoValido(x: unknown): EstadoMueble | null {
   const e = x as Partial<EstadoMueble>
@@ -288,7 +311,8 @@ export function estadoValido(x: unknown): EstadoMueble | null {
     cajones: param("cajones", true),
     zoclo: param("zoclo"),
     frente: p.frentes.includes(e.frente as Frente) ? (e.frente as Frente) : b.frente,
-    grosor: [15, 16, 18].includes(e.grosor as number) ? (e.grosor as number) : 18,
+    grosor: GROSORES_NOMINALES.includes(e.grosor as number) ? (e.grosor as number) : 18,
+    grosorReal: grosorRealValido(GROSORES_NOMINALES.includes(e.grosor as number) ? (e.grosor as number) : 18, e.grosorReal),
     material: typeof e.material === "string" && materialDe(e.material).id === e.material ? e.material : b.material,
     union: UNIONES_VALIDAS.includes(e.union as TipoUnion) ? (e.union as TipoUnion) : b.union,
     tirador: TIRADORES_VALIDOS.includes(e.tirador as Tirador) ? (e.tirador as Tirador) : b.tirador,
@@ -312,9 +336,11 @@ export type MuebleArmado = { mueble: MuebleCompleto; avisos: string[]; escena?: 
 
 /** Estado → mueble completo (piezas con uniones, barrenos, canto, herrajes y compras). */
 export function armar(e: EstadoMueble): MuebleArmado {
-  const g = plantillaDe(e.plantilla).generar(e)
+  // todo se calcula con el grosor medido del tablero (si lo hay), no con el nominal
+  const grosor = grosorDe(e)
+  const g = plantillaDe(e.plantilla).generar(grosor === e.grosor ? e : { ...e, grosor })
   // sin ancho/fondo/alto: las medidas las da la plantilla (ponerlas aquí reescalaría el mueble)
-  const mueble = muebleCompleto(g.tableros, { ...TABLEROS_INICIO, grosor: e.grosor, union: e.union, material: e.material, tirador: e.tirador, disenoFrente: e.disenoFrente, varios: g.varios })
+  const mueble = muebleCompleto(g.tableros, { ...TABLEROS_INICIO, grosor, union: e.union, material: e.material, tirador: e.tirador, disenoFrente: e.disenoFrente, varios: g.varios })
   return { mueble, avisos: [...new Set([...g.avisos, ...mueble.avisos])], escena: g.escena }
 }
 
@@ -387,7 +413,7 @@ export function areaM2(m: MuebleCompleto) {
 
 const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "pieza"
 
-export function paqueteMaquila(m: MuebleCompleto, nombre: string, hojasTxt: string[]): PaqueteCotizacion {
+export function paqueteMaquila(m: MuebleCompleto, nombre: string, hojasTxt: string[], grosorNominal?: number): PaqueteCotizacion {
   const piezas = listaCorte(m).map((f) => {
     const p = m.piezas[f.nums[0] - 1]
     const dib = dibujo(piezasTendidas([p]).filter((t) => t.capa === "corte"))
@@ -402,7 +428,7 @@ export function paqueteMaquila(m: MuebleCompleto, nombre: string, hojasTxt: stri
   ]
     .filter(Boolean)
     .join(" ")
-  const material = materialRouterDePiezas(m.piezas)
+  const material = materialRouterDePiezas(m.piezas, grosorNominal)
   // El Cotizador no tiene melamina: se avisa en vez de inventar un precio (ronda 5)
   const avisoMel = m.piezas.some((p) => /^melamina/.test(p.material)) ? "Ojo: la lista del Cotizador no tiene melamina; va como MDF del mismo grosor. Ajusta el precio del material en Mi taller. " : ""
   return { proyecto: nombre, origen: "muebles", servicio: "router", ...(material ? { material } : {}), nota: (avisoMel + nota).slice(0, 900), piezas }
@@ -444,6 +470,7 @@ export function estadoDesdeIA(r: { plantilla: string; nombre: string; ancho: num
 
 /** Los tableros de la plantilla (sin uniones) para abrirlos en el editor avanzado pieza por pieza. */
 export function tablerosDe(e: EstadoMueble) {
-  const g = plantillaDe(e.plantilla).generar(e)
+  const grosor = grosorDe(e)
+  const g = plantillaDe(e.plantilla).generar(grosor === e.grosor ? e : { ...e, grosor })
   return { tableros: g.tableros, varios: !!g.varios }
 }

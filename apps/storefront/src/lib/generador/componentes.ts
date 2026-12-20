@@ -331,7 +331,7 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
     }
     // ---- diseño del frente: rebajes en la cara de afuera (cara 0) ----
     const diseno = o.disenoFrente || "liso"
-    if (diseno !== "liso" && k === 1 && (t.rol === "puerta" || (t.rol === "frente" && diseno !== "vidrio")) && g >= 15) {
+    if (diseno !== "liso" && k === 1 && (t.rol === "puerta" || (t.rol === "frente" && diseno !== "vidrio")) && g >= 13.5) {
       const w = u1 - u0, h = v1 - v0
       const marco = Math.max(50, Math.min(75, Math.min(w, h) * 0.12))
       if (diseno === "shaker" && w - 2 * marco >= 80 && h - 2 * marco >= 60) pz.ranuras.push({ u0: u0 + marco, u1: u1 - marco, v0: v0 + marco, v1: v1 - marco, prof: 5, cara: 0, decor: true })
@@ -651,7 +651,7 @@ export function pijaHerrajes(grosores: number[], n: { bisagras: number; paresCor
   if (!total) return null
   const validos = grosores.filter((g) => g > 0)
   const delgado = validos.length ? Math.min(...validos) : 16
-  const [largo, medida] = delgado >= 18 ? [16, "3.5 × 16 mm (#6 × 5/8 in)"] : delgado >= 15 ? [13, "3.5 × 13 mm (#6 × 1/2 in)"] : [10, "3.5 × 10 mm (#6 × 3/8 in)"]
+  const [largo, medida] = delgado >= 17 ? [16, "3.5 × 16 mm (#6 × 5/8 in)"] : delgado >= 14 ? [13, "3.5 × 13 mm (#6 × 1/2 in)"] : [10, "3.5 × 10 mm (#6 × 3/8 in)"]
   const g = Math.round(delgado * 10) / 10
   return {
     nombre: `Pija para madera ${medida}, cabeza plana`,
