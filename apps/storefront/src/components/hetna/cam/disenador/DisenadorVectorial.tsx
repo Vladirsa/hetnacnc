@@ -225,6 +225,7 @@ export function DisenadorVectorial() {
   const [iman, setIman] = useState(true)
   const [imanes, setImanes] = useState<Set<TipoIman>>(() => new Set<TipoIman>(["fin", "medio", "centro", "interseccion"]))
   const [orto, setOrto] = useState(false)
+  const [verImanes, setVerImanes] = useState(false)
   const [tipoImantado, setTipoImantado] = useState<TipoIman | "inicio" | null>(null)
   const [comando, setComando] = useState("")
   const [guardados, setGuardados] = useState<{ nombre: string; fecha: string }[]>([])
@@ -2611,8 +2612,9 @@ export function DisenadorVectorial() {
 
       {/* Lienzo */}
       <section className="flex min-h-[60vh] min-w-0 flex-1 flex-col">
-        {/* barra de menús */}
-        <div ref={barraMenus} onKeyDown={teclaMenu} role="menubar" aria-label={t("Menús")} className="relative z-30 flex items-center gap-0.5 border-b border-[#1F2937] bg-[#0A0D12] px-2 py-0.5">
+        {/* barra de menús y pestañas de la cinta: una sola franja en pantallas grandes (más alto para el lienzo) */}
+        <div className="relative z-30 flex flex-col border-b border-[#1F2937] bg-[#0A0D12] min-[1400px]:flex-row min-[1400px]:items-end">
+        <div ref={barraMenus} onKeyDown={teclaMenu} role="menubar" aria-label={t("Menús")} className="relative z-30 flex shrink-0 items-center gap-0.5 border-b border-[#1F2937] px-2 py-0.5 min-[1400px]:border-b-0 min-[1400px]:border-r min-[1400px]:py-1">
           {menuAbierto && <div className="fixed inset-0 z-30" onPointerDown={() => setMenuAbierto(null)} aria-hidden="true" />}
           {MENUS.map((m) => (
             <div key={m.nombre} className="relative z-40">
@@ -2657,7 +2659,7 @@ export function DisenadorVectorial() {
           ))}
         </div>
         {/* pestañas de la cinta */}
-        <div role="tablist" aria-label={t("Cinta de herramientas")} className="flex items-end gap-0.5 overflow-x-auto border-b border-[#1F2937] bg-[#0B0F15] px-2 pt-1">
+        <div role="tablist" aria-label={t("Cinta de herramientas")} className="flex min-w-0 flex-1 items-end gap-0.5 overflow-x-auto bg-[#0B0F15] px-2 pt-1">
           {([["estandar", "Estándar"], ["transformar", "Transformar"], ["alinear", "Alinear"], ["combinar", "Combinar"], ["vector", "Vector"], ["aplicaciones", "Aplicaciones"], ["vista", "Vista"], ...(hayRelieve ? [["relieve", "Relieve"]] : [])] as const).map(([id, nombre]) => (
             <button
               key={id}
@@ -2671,6 +2673,7 @@ export function DisenadorVectorial() {
               {t(nombre)}
             </button>
           ))}
+        </div>
         </div>
         <div className="flex items-center gap-1 overflow-x-auto border-b border-[#1F2937] bg-[#0F141C] px-2 py-1.5 text-[12.5px]">
           <BotonBarra onClick={deshacer} disabled={!pasado.current.length} titulo="Deshacer (Ctrl+Z)" color="#3B82F6">↶</BotonBarra>
@@ -3012,31 +3015,6 @@ export function DisenadorVectorial() {
           </div>
         )}
         </div>
-        {/* línea de comandos */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            ejecutar(comando)
-          }}
-          className="flex items-center gap-2 border-t border-[#1F2937] bg-[#0F141C] px-2 py-1.5"
-        >
-          <label htmlFor="comando-disenador" className="font-mono text-[11.5px] font-semibold text-[#8A97AB]">
-            <T>Comando:</T>
-          </label>
-          <input
-            id="comando-disenador"
-            value={comando}
-            onChange={(e) => setComando(e.target.value)}
-            list="comandos-disenador"
-            placeholder={t("linea, rect, circulo, unir, cerrar, soldar, recortar, offset, anidar…")}
-            className="min-w-0 flex-1 rounded-[6px] bg-[#1C2431] px-2 py-1 font-mono text-[12.5px] text-white outline-none placeholder:text-white/30 focus:ring-1 focus:ring-[#C2560A]"
-          />
-          <datalist id="comandos-disenador">
-            {["linea", "curva", "rect", "circulo", "elipse", "poligono", "estrella", "arco", "texto", "nodos", "tijeras", "recortar", "fillet", "chaflan", "extender", "ranura", "perro", "revisar", "medir", "unir", "cerrar", "soldar", "restar", "intersectar", "offset", "fraccionar", "reparar", "anidar", "suavizar", "espejo", "girar", "duplicar", "agrupar", "desagrupar", "borrar", "deshacer", "rehacer", "zoom", "guardar"].map((c) => (
-              <option key={c} value={c} />
-            ))}
-          </datalist>
-        </form>
         {/* hilera de abajo: cuadrícula, imanes, para qué sirve la herramienta y coordenadas */}
         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 border-t border-[#1F2937] bg-[#0F141C] px-2 py-1 text-[12.5px]">
           <BotonBarra onClick={() => ajustarVista()} titulo="Ver todo (F)">⤢</BotonBarra>
@@ -3045,26 +3023,68 @@ export function DisenadorVectorial() {
             <input value={paso} onChange={(e) => setPaso(e.target.value)} inputMode="decimal" className="w-12 rounded-[6px] bg-[#1C2431] px-1.5 py-0.5 text-white outline-none" aria-label={t("Paso de la cuadrícula")} />
             {sufijo}
           </label>
-          <Casilla activo={iman} cambiar={setIman}><T>Imán a cuadrícula</T></Casilla>
           <Casilla activo={orto} cambiar={setOrto}><T>Orto (F8)</T></Casilla>
-          <span className="mx-1 h-5 w-px bg-white/10" />
-          {IMANES.map((m) => (
-            <Casilla
-              key={m.id}
-              activo={imanes.has(m.id)}
-              cambiar={(v) =>
-                setImanes((s0) => {
-                  const s1 = new Set(s0)
-                  if (v) s1.add(m.id)
-                  else s1.delete(m.id)
-                  return s1
-                })
-              }
+          {/* imanes a puntos del dibujo: un solo botón que abre la lista (antes eran varias casillas a lo largo) */}
+          <span className="relative">
+            {verImanes && <span className="fixed inset-0 z-30" onPointerDown={() => setVerImanes(false)} aria-hidden="true" />}
+            <button
+              type="button"
+              aria-haspopup="true"
+              aria-expanded={verImanes}
+              onClick={() => setVerImanes((v) => !v)}
+              title={t("Imanes: a qué puntos del dibujo se pega el cursor")}
+              className={`relative z-40 flex h-7 items-center gap-1 whitespace-nowrap rounded-[6px] border px-2 text-[12px] font-semibold ${imanes.size || iman ? "border-[#F07A1A]/60 text-white" : "border-[#2B3648] text-[#8A97AB]"}`}
             >
-              <T>{m.nombre}</T>
-            </Casilla>
-          ))}
+              <T>Imanes</T> <span className="font-mono text-[11px] text-[#F7B27A]">{imanes.size + (iman ? 1 : 0)}/{IMANES.length + 1}</span> <span aria-hidden="true">▴</span>
+            </button>
+            {verImanes && (
+              <span role="group" aria-label={t("Imanes")} className="absolute bottom-full left-0 z-40 mb-1 flex w-[210px] flex-col rounded-[8px] border border-[#2B3648] bg-[#111722] py-1 shadow-xl">
+                <Casilla activo={iman} cambiar={setIman}><T>Imán a cuadrícula</T></Casilla>
+                {IMANES.map((m) => (
+                  <Casilla
+                    key={m.id}
+                    activo={imanes.has(m.id)}
+                    cambiar={(v) =>
+                      setImanes((s0) => {
+                        const s1 = new Set(s0)
+                        if (v) s1.add(m.id)
+                        else s1.delete(m.id)
+                        return s1
+                      })
+                    }
+                  >
+                    <T>{m.nombre}</T>
+                  </Casilla>
+                ))}
+              </span>
+            )}
+          </span>
           {hayRelieve && <Casilla activo={verAlturas} cambiar={setVerAlturas}><T>Alturas en grises</T></Casilla>}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              ejecutar(comando)
+            }}
+            className="order-last flex w-full min-w-0 items-center gap-1.5 lg:order-none lg:w-[180px] lg:shrink-0"
+          >
+            <label htmlFor="comando-disenador" className="font-mono text-[11.5px] font-semibold text-[#8A97AB] lg:sr-only">
+              <T>Comando:</T>
+            </label>
+            <input
+              id="comando-disenador"
+              value={comando}
+              onChange={(e) => setComando(e.target.value)}
+              list="comandos-disenador"
+              placeholder={`${t("Comando:")} ${t("linea, rect, circulo, unir, cerrar, soldar, recortar, offset, anidar…")}`}
+              title={t("linea, rect, circulo, unir, cerrar, soldar, recortar, offset, anidar…")}
+              className="min-w-0 flex-1 rounded-[6px] bg-[#1C2431] px-2 py-0.5 font-mono text-[12.5px] text-white outline-none placeholder:text-white/30 focus:ring-1 focus:ring-[#C2560A]"
+            />
+            <datalist id="comandos-disenador">
+              {["linea", "curva", "rect", "circulo", "elipse", "poligono", "estrella", "arco", "texto", "nodos", "tijeras", "recortar", "fillet", "chaflan", "extender", "ranura", "perro", "revisar", "medir", "unir", "cerrar", "soldar", "restar", "intersectar", "offset", "fraccionar", "reparar", "anidar", "suavizar", "espejo", "girar", "duplicar", "agrupar", "desagrupar", "borrar", "deshacer", "rehacer", "zoom", "guardar"].map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </form>
           {AYUDA[herr] && (
             <span className="hidden min-w-0 flex-1 truncate px-2 text-[12px] text-[#8A97AB] md:block" title={t(AYUDA[herr]!)}>
               <T>{AYUDA[herr]!}</T>
@@ -3103,7 +3123,7 @@ export function DisenadorVectorial() {
               placeholder={modoMedida === "mover" ? t("distancia, X,Y o dist<ángulo") : t("escribe y Enter")}
               inputMode="text"
               aria-label={t("Medidas")}
-              className="w-[170px] rounded-[5px] bg-[#1C2431] px-1.5 py-0.5 font-mono text-[12.5px] text-white outline-none placeholder:text-white/30 focus:ring-1 focus:ring-[#C2560A]"
+              className="w-[170px] lg:w-[125px] lg:focus:w-[190px] rounded-[5px] bg-[#1C2431] px-1.5 py-0.5 font-mono text-[12.5px] text-white outline-none placeholder:text-white/30 focus:ring-1 focus:ring-[#C2560A]"
             />
           </label>
         </div>

@@ -107,6 +107,8 @@ export const EN: Record<string, string> = {
   "Abriendo…": "Opening…",
   "Abriendo herramienta…": "Opening tool…",
   "Mi proyecto": "My project",
+  "Imanes": "Snaps",
+  "Imanes: a qué puntos del dibujo se pega el cursor": "Snaps: which drawing points the cursor sticks to",
   "El origen se mide sobre": "The origin is measured on",
   "La pieza dibujada": "The drawn piece",
   "El tablero completo": "The whole board",
