@@ -207,7 +207,10 @@ function paginaActual(){try{const l=window.top.location;return l.pathname+l.sear
 function showGate(d){
   const el=$('#o_gate');if(!d){el.hidden=true;el.innerHTML='';return;}
   el.hidden=false;el.textContent=d.mensaje||'No se pudo entregar el programa.';
-  const link=d.codigo==='sesion'?[PAIS_LAB+'/login?volver='+encodeURIComponent(paginaActual()),'Entrar o crear mi cuenta gratis']:(d.codigo==='plan'||d.codigo==='cupo')?[PLANES_URL,'Ver los planes']:null;
+  // qué plan lo abre, cuánto cuesta y qué trae (lo manda el servidor con el precio de la página de planes)
+  const of=(d.codigo==='plan'||d.codigo==='cupo')?d.oferta:null;
+  if(of&&of.nombre){const b=document.createElement('div');b.style.cssText='margin:8px 0;padding:8px 10px;border:1px solid var(--accent);border-radius:8px';const t=document.createElement('b');t.textContent=`Plan ${of.nombre} · ${of.precio} ${of.nota||''}`;const p=document.createElement('div');p.style.cssText='font-size:12.5px;margin-top:4px';p.textContent=(of.anual?of.anual+'. ':'')+(of.incluye||'');b.appendChild(t);b.appendChild(p);el.appendChild(b);}
+  const link=d.codigo==='sesion'?[PAIS_LAB+'/login?volver='+encodeURIComponent(paginaActual()),'Entrar o crear mi cuenta gratis']:(d.codigo==='plan'||d.codigo==='cupo')?[PLANES_URL,of&&of.nombre?'Ver el plan '+of.nombre:'Ver los planes']:null;
   if(link){const a=document.createElement('a');a.href=link[0];a.target='_top';a.className='btn sm primary';a.style.marginLeft='8px';a.textContent=link[1];el.appendChild(a);}
 }
 async function refreshCupo(){
