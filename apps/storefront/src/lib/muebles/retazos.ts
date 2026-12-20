@@ -25,6 +25,8 @@ export type Retazo = {
   /** lado largo y lado corto, en mm enteros (hacia abajo: nunca promete más de lo que hay) */
   largo: number
   ancho: number
+  /** ¿la veta de la hoja corre por el lado largo del retazo? (la tira del final suele quedar atravesada) */
+  vetaLargo: boolean
   /** de qué hoja del grupo salió (1, 2, 3…) */
   hoja: number
   /** dónde queda en la hoja (para dibujarlo): esquina y tamaño en mm de la hoja */
@@ -46,7 +48,7 @@ export function retazosDeHoja(h: HojaAcomodada, m: MedidasHoja): Omit<Retazo, "m
   const salida: Omit<Retazo, "material" | "hoja">[] = []
   const agrega = (x: number, y: number, w: number, alto: number) => {
     const fw = Math.floor(w), fh = Math.floor(alto)
-    if (fw > 0 && fh > 0 && sirve(fw, fh)) salida.push({ largo: Math.max(fw, fh), ancho: Math.min(fw, fh), x, y, w: fw, h: fh })
+    if (fw > 0 && fh > 0 && sirve(fw, fh)) salida.push({ largo: Math.max(fw, fh), ancho: Math.min(fw, fh), vetaLargo: fw >= fh, x, y, w: fw, h: fh })
   }
   // A: del final de las piezas (más el paso de la fresa) al final de la hoja, a todo lo ancho
   const xa = xMax + m.separacion
@@ -69,7 +71,7 @@ export const areaRetazosM2 = (rs: { largo: number; ancho: number }[]) => rs.redu
 // ---------------------------------------------------------------------
 
 export const LLAVE_RETAZOS = "hetna_retazos_v1"
-export type RetazoGuardado = { id: string; material: string; largo: number; ancho: number; origen: string; fecha: string }
+export type RetazoGuardado = { id: string; material: string; largo: number; ancho: number; origen: string; fecha: string; /** ¿la veta corre por su lado largo? Los guardados antes de tener el dato no lo traen. */ vetaLargo?: boolean }
 
 /** Lo guardado, ya revisado: descarta lo que no tenga forma de retazo. */
 export function retazosValidos(x: unknown): RetazoGuardado[] {
@@ -79,15 +81,15 @@ export function retazosValidos(x: unknown): RetazoGuardado[] {
     if (!r || typeof r.id !== "string" || typeof r.material !== "string" || !r.material.trim()) continue
     const largo = Number(r.largo), ancho = Number(r.ancho)
     if (!Number.isFinite(largo) || !Number.isFinite(ancho) || largo <= 0 || ancho <= 0 || largo > 6000 || ancho > 6000) continue
-    ok.push({ id: r.id, material: r.material.slice(0, 80), largo: Math.max(largo, ancho), ancho: Math.min(largo, ancho), origen: typeof r.origen === "string" ? r.origen.slice(0, 60) : "", fecha: typeof r.fecha === "string" ? r.fecha.slice(0, 10) : "" })
+    ok.push({ id: r.id, material: r.material.slice(0, 80), largo: Math.max(largo, ancho), ancho: Math.min(largo, ancho), origen: typeof r.origen === "string" ? r.origen.slice(0, 60) : "", fecha: typeof r.fecha === "string" ? r.fecha.slice(0, 10) : "", ...(typeof r.vetaLargo === "boolean" ? { vetaLargo: largo >= ancho ? r.vetaLargo : !r.vetaLargo } : {}) })
   }
   return ok.slice(0, REGLAS_RETAZO.maximo)
 }
 
 /** Agrega los retazos de un trabajo al inventario (los nuevos primero). `ahora` e `idBase` se pasan para que sea predecible. */
-export function agregarRetazos(inventario: RetazoGuardado[], nuevos: Pick<Retazo, "material" | "largo" | "ancho">[], origen: string, ahora: Date, idBase = `${ahora.getTime().toString(36)}`): RetazoGuardado[] {
+export function agregarRetazos(inventario: RetazoGuardado[], nuevos: (Pick<Retazo, "material" | "largo" | "ancho"> & { vetaLargo?: boolean })[], origen: string, ahora: Date, idBase = `${ahora.getTime().toString(36)}`): RetazoGuardado[] {
   const fecha = ahora.toISOString().slice(0, 10)
-  const entran = nuevos.map((r, i) => ({ id: `${idBase}-${i}`, material: r.material, largo: r.largo, ancho: r.ancho, origen: origen.slice(0, 60), fecha }))
+  const entran = nuevos.map((r, i) => ({ id: `${idBase}-${i}`, material: r.material, largo: r.largo, ancho: r.ancho, origen: origen.slice(0, 60), fecha, ...(typeof r.vetaLargo === "boolean" ? { vetaLargo: r.vetaLargo } : {}) }))
   return [...entran, ...inventario].slice(0, REGLAS_RETAZO.maximo)
 }
 

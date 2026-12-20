@@ -12,7 +12,7 @@ import { type DisenoFrente, type MuebleCompleto, type TableroC, type Tirador, ma
 import { type Frente, GABINETE_INICIO, type OpcionesGabinete, type TipoGabinete, gabinete } from "@/lib/generador/gabinete"
 import { type Trazo, dibujo } from "@/lib/generador/geo2d"
 import { piezasTendidas } from "@/lib/generador/piezasTendidas"
-import { listaCorte } from "@/lib/generador/planosTaller"
+import { listaCorte, medidasPieza } from "@/lib/generador/planosTaller"
 import { TABLEROS_INICIO, type TipoUnion } from "@/lib/generador/tableros"
 import { dibujoDXF } from "@/lib/generador/vectores"
 
@@ -369,9 +369,14 @@ export function arbol(m: MuebleCompleto): GrupoArbol[] {
 // Hojas: un acomodo por material y grosor (no se mezclan en la misma hoja)
 // ---------------------------------------------------------------------
 
-export type OpcionesAcomodo = { largo: number; ancho: number; separacion: number; margen: number; conVeta: boolean; etiquetas: boolean; copias?: number; veta?: (nombre: string) => Veta }
+/** Un retazo guardado del taller que se puede usar antes de abrir hoja nueva (`material` = nombre del grupo: «Melamina blanca 18 mm»). */
+export type RetazoDisponible = { id: string; material: string; largo: number; ancho: number; /** ¿la veta corre por su lado largo? (sin el dato, no se usa cuando se respeta la veta) */ vetaLargo?: boolean }
+/** Las piezas que se cortan en un retazo guardado, acomodadas en él. `largo` va en el sentido de la veta de la hoja (puede ser el lado corto del retazo). */
+export type RetazoUsado = { id: string; material: string; largo: number; ancho: number; hoja: HojaAcomodada }
+export type OpcionesAcomodo = { largo: number; ancho: number; separacion: number; margen: number; conVeta: boolean; etiquetas: boolean; copias?: number; veta?: (nombre: string) => Veta; /** retazos guardados: se llenan primero, del más chico al más grande */ retazos?: RetazoDisponible[] }
 export type GrupoHojas = { nombre: string; hojas: HojaAcomodada[]; aprovechamiento: number }
-export type AcomodoMueble = { grupos: GrupoHojas[]; hojas: HojaAcomodada[]; piezas: number; noCaben: string[]; aprovechamiento: number; trazos: Trazo[] }
+/** `hojas` son sólo las hojas nuevas; lo que va en retazos guardados está en `enRetazos`. */
+export type AcomodoMueble = { grupos: GrupoHojas[]; hojas: HojaAcomodada[]; piezas: number; noCaben: string[]; aprovechamiento: number; trazos: Trazo[]; enRetazos: RetazoUsado[] }
 
 export function acomodarMueble(m: MuebleCompleto, o: OpcionesAcomodo): AcomodoMueble {
   const grupos = new Map<string, { nombre: string; idx: number[] }>()
@@ -384,22 +389,61 @@ export function acomodarMueble(m: MuebleCompleto, o: OpcionesAcomodo): AcomodoMu
   const res: GrupoHojas[] = []
   const trazos: Trazo[] = []
   const noCaben: string[] = []
-  let dy = 0, n0 = 0, piezas = 0
+  const enRetazos: RetazoUsado[] = []
+  const copias = Math.max(1, o.copias || 1)
+  // cada bloque (retazo o grupo de hojas) se dibuja debajo del anterior: `piso` es hasta dónde llegó lo ya dibujado
+  let dy = 0, piso = o.ancho, n0 = 0, piezas = 0
+  const cajas = m.piezas.map((p) => medidasPieza(p))
+  const piezaHoja = (i: number) => ({ id: `p${i}`, nombre: m.piezas[i].nombre, trazos: piezasTendidas([m.piezas[i]]), veta: o.veta ? o.veta(m.piezas[i].nombre) : ("largo" as Veta), cantidad: copias })
+  const dibuja = (ts: Trazo[]) => {
+    for (const t of ts) trazos.push({ ...t, pts: t.pts.map(([x, y]) => [x, y + dy] as [number, number]) })
+  }
   for (const g of grupos.values()) {
-    const r = acomodarEnTablero(
-      g.idx.map((i) => ({ id: `p${i}`, nombre: m.piezas[i].nombre, trazos: piezasTendidas([m.piezas[i]]), veta: o.veta ? o.veta(m.piezas[i].nombre) : "largo", cantidad: Math.max(1, o.copias || 1) })),
-      { largo: o.largo, ancho: o.ancho, separacion: o.separacion, margen: o.margen, conVeta: o.conVeta, etiquetas: o.etiquetas, desde: n0, rotulo: g.nombre }
-    )
+    let quedan = g.idx
+    // 1. los retazos guardados de este material, del más chico al más grande (el grande se guarda para lo que no quepa en otro)
+    const suyos = copias === 1 ? (o.retazos || []).filter((r) => r.material === g.nombre && (!o.conVeta || r.vetaLargo !== undefined)).sort((a, b) => a.largo * a.ancho - b.largo * b.ancho) : []
+    for (const rz of suyos) {
+      if (!quedan.length) break
+      // con veta, el «largo» que ve el acomodo es el lado por donde corre la veta del retazo
+      const alReves = o.conVeta && rz.vetaLargo === false
+      const largo = alReves ? rz.ancho : rz.largo, ancho = alReves ? rz.largo : rz.ancho
+      // si ninguna pieza cabe por medidas, ni se intenta (ahorra el cálculo con muchos retazos guardados)
+      const utilL = Math.max(largo, ancho) - 2 * o.margen, utilA = Math.min(largo, ancho) - 2 * o.margen
+      if (!quedan.some((i) => Math.max(cajas[i].largo, cajas[i].ancho) <= utilL && Math.min(cajas[i].largo, cajas[i].ancho) <= utilA)) continue
+      const op = { largo, ancho, separacion: o.separacion, margen: o.margen, conVeta: o.conVeta }
+      const prueba = acomodarEnTablero(quedan.map(piezaHoja), { ...op, etiquetas: false })
+      const caben = new Set((prueba.hojas[0]?.colocadas || []).map((c) => Number(c.id.slice(1))))
+      if (!caben.size) continue
+      // sólo lo que cupo en el retazo: acomodado solo da la misma colocación, en una sola «hoja»
+      const idx = quedan.filter((i) => caben.has(i))
+      const r = acomodarEnTablero(idx.map(piezaHoja), { ...op, etiquetas: o.etiquetas, desde: n0, rotulo: `${g.nombre} · retazo ${rz.largo} × ${rz.ancho}` })
+      if (r.hojas.length !== 1 || r.noCaben.length) continue
+      n0 += r.piezas
+      piezas += r.piezas
+      dy = piso - ancho
+      dibuja(r.trazos)
+      piso = dy - 150
+      enRetazos.push({ id: rz.id, material: g.nombre, largo, ancho, hoja: r.hojas[0] })
+      quedan = quedan.filter((i) => !caben.has(i))
+    }
+    if (!quedan.length) {
+      // todo cupo en retazos: este material no abre hoja nueva
+      res.push({ nombre: g.nombre, hojas: [], aprovechamiento: 0 })
+      continue
+    }
+    // 2. lo demás, en hojas nuevas
+    const r = acomodarEnTablero(quedan.map(piezaHoja), { largo: o.largo, ancho: o.ancho, separacion: o.separacion, margen: o.margen, conVeta: o.conVeta, etiquetas: o.etiquetas, desde: n0, rotulo: g.nombre })
     n0 += r.piezas
     piezas += r.piezas
     noCaben.push(...r.noCaben)
-    for (const t of r.trazos) trazos.push({ ...t, pts: t.pts.map(([x, y]) => [x, y + dy] as [number, number]) })
-    dy -= r.hojas.length * (o.ancho + 150) + (r.hojas.length ? 250 : 0)
+    dy = piso - o.ancho
+    dibuja(r.trazos)
+    if (r.hojas.length) piso = dy - (r.hojas.length - 1) * (o.ancho + 150) - 400
     res.push({ nombre: g.nombre, hojas: r.hojas, aprovechamiento: r.aprovechamiento })
   }
   const hojas = res.flatMap((x) => x.hojas)
   const area = res.reduce((t, x) => t + x.aprovechamiento * x.hojas.length, 0)
-  return { grupos: res, hojas, piezas, noCaben, aprovechamiento: hojas.length ? area / hojas.length : 0, trazos }
+  return { grupos: res, hojas, piezas, noCaben, aprovechamiento: hojas.length ? area / hojas.length : 0, trazos, enRetazos }
 }
 
 /** Metros cuadrados de tablero de las piezas (sin desperdicio). */
