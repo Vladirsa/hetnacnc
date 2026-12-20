@@ -373,7 +373,7 @@ export function arbol(m: MuebleCompleto): GrupoArbol[] {
 export type RetazoDisponible = { id: string; material: string; largo: number; ancho: number; /** ¿la veta corre por su lado largo? (sin el dato, no se usa cuando se respeta la veta) */ vetaLargo?: boolean }
 /** Las piezas que se cortan en un retazo guardado, acomodadas en él. `largo` va en el sentido de la veta de la hoja (puede ser el lado corto del retazo). */
 export type RetazoUsado = { id: string; material: string; largo: number; ancho: number; hoja: HojaAcomodada }
-export type OpcionesAcomodo = { largo: number; ancho: number; separacion: number; margen: number; conVeta: boolean; etiquetas: boolean; copias?: number; veta?: (nombre: string) => Veta; /** retazos guardados: se llenan primero, del más chico al más grande */ retazos?: RetazoDisponible[] }
+export type OpcionesAcomodo = { largo: number; ancho: number; separacion: number; margen: number; conVeta: boolean; etiquetas: boolean; copias?: number; veta?: (nombre: string) => Veta; /** retazos guardados: se llenan primero, del más chico al más grande */ retazos?: RetazoDisponible[]; /** sólo estas piezas (índices de mueble.piezas): para volver a cortar las que se dañaron */ solo?: number[]; /** número que ya lleva cada pieza (índice → número): el recorte la graba igual */ numero?: (indice: number) => number }
 export type GrupoHojas = { nombre: string; hojas: HojaAcomodada[]; aprovechamiento: number }
 /** `hojas` son sólo las hojas nuevas; lo que va en retazos guardados está en `enRetazos`. */
 export type AcomodoMueble = { grupos: GrupoHojas[]; hojas: HojaAcomodada[]; piezas: number; noCaben: string[]; aprovechamiento: number; trazos: Trazo[]; enRetazos: RetazoUsado[] }
@@ -394,12 +394,15 @@ export function acomodarMueble(m: MuebleCompleto, o: OpcionesAcomodo): AcomodoMu
   // cada bloque (retazo o grupo de hojas) se dibuja debajo del anterior: `piso` es hasta dónde llegó lo ya dibujado
   let dy = 0, piso = o.ancho, n0 = 0, piezas = 0
   const cajas = m.piezas.map((p) => medidasPieza(p))
-  const piezaHoja = (i: number) => ({ id: `p${i}`, nombre: m.piezas[i].nombre, trazos: piezasTendidas([m.piezas[i]]), veta: o.veta ? o.veta(m.piezas[i].nombre) : ("largo" as Veta), cantidad: copias })
+  const piezaHoja = (i: number) => ({ id: `p${i}`, nombre: m.piezas[i].nombre, trazos: piezasTendidas([m.piezas[i]]), veta: o.veta ? o.veta(m.piezas[i].nombre) : ("largo" as Veta), cantidad: copias, numero: o.numero?.(i) })
+  const solo = o.solo ? new Set(o.solo) : null
   const dibuja = (ts: Trazo[]) => {
     for (const t of ts) trazos.push({ ...t, pts: t.pts.map(([x, y]) => [x, y + dy] as [number, number]) })
   }
   for (const g of grupos.values()) {
-    let quedan = g.idx
+    let quedan = solo ? g.idx.filter((i) => solo.has(i)) : g.idx
+    // en un recorte, el material que no tiene piezas dañadas no aparece
+    if (solo && !quedan.length) continue
     // 1. los retazos guardados de este material, del más chico al más grande (el grande se guarda para lo que no quepa en otro)
     const suyos = copias === 1 ? (o.retazos || []).filter((r) => r.material === g.nombre && (!o.conVeta || r.vetaLargo !== undefined)).sort((a, b) => a.largo * a.ancho - b.largo * b.ancho) : []
     for (const rz of suyos) {
@@ -444,6 +447,21 @@ export function acomodarMueble(m: MuebleCompleto, o: OpcionesAcomodo): AcomodoMu
   const hojas = res.flatMap((x) => x.hojas)
   const area = res.reduce((t, x) => t + x.aprovechamiento * x.hojas.length, 0)
   return { grupos: res, hojas, piezas, noCaben, aprovechamiento: hojas.length ? area / hojas.length : 0, trazos, enRetazos }
+}
+
+/**
+ * El número de cada pieza (índice de mueble.piezas → número): el que le da el acomodo en hojas
+ * nuevas, sin retazos. Pasándolo a `acomodarMueble` como `numero`, la pieza lleva el mismo
+ * número con o sin retazos y en un recorte. Las que no caben en la hoja siguen después de la última.
+ */
+export function numerosDePiezas(m: MuebleCompleto, base: AcomodoMueble | null): (indice: number) => number {
+  const n = new Map<number, number>()
+  for (const h of base?.hojas || []) for (const c of h.colocadas) n.set(Number(c.id.slice(1)), c.n)
+  let ultimo = Math.max(0, ...n.values())
+  m.piezas.forEach((_, i) => {
+    if (!n.has(i)) n.set(i, ++ultimo)
+  })
+  return (indice) => n.get(indice) ?? indice + 1
 }
 
 /** Metros cuadrados de tablero de las piezas (sin desperdicio). */
