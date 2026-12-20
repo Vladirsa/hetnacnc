@@ -8,7 +8,7 @@ Nadie ha cortado, armado ni instalado físicamente las piezas que genera el dise
 
 | # | Indicación (fecha) | Estado |
 |---|---|---|
-| 1 | Un solo motor para Cuarto completo, Un mueble y Desde una foto: que lo diseñado en uno entre a los otros (18 dic) | Parcial. Comparten menú de 3 modos, exportación y PDF. Un mueble ya se mete al Cuarto completo con «Meterlo al Cuarto completo» (13 muebles con equivalente; ropero, cómoda, buró, closet, librero, etc.). Falta: cama, escritorio, vitrina, aparador y los de negocio; el camino de regreso al cuarto; y Desde una foto |
+| 1 | Un solo motor para Cuarto completo, Un mueble y Desde una foto: que lo diseñado en uno entre a los otros (18 dic) | Parcial. Comparten menú de 3 modos, exportación y PDF. Un mueble ya se mete al Cuarto completo con «Meterlo al Cuarto completo» (13 muebles con equivalente; ropero, cómoda, buró, closet, librero, etc.). Falta: cama, escritorio y los de negocio; y Desde una foto. El camino de vuelta (botón «Editar solo este mueble» en el Cuarto) está en la rama |
 | 2 | Render del diseño (18 dic) | No hecho |
 | 3 | Biblioteca de accesorios (refri, estufa, campana, sillas, mesas, islas, lámparas) con medidas editables y color por cosa (18 dic) | Parcial. Hay estufas, parrillas, campanas y 11 accesorios (refri, lavadora, mesas, sillas, banco, isla, sillón, sofá, lámpara de pie) con medidas y color editables y filtros. Falta la lámpara colgante |
 | 4 | Filtros en todos los módulos de diseño: tipo, medida, marca, color, precio (18 dic) | Parcial. Hay filtros en la biblioteca de muebles y en las cajas. Faltan los demás |
@@ -17,7 +17,7 @@ Nadie ha cortado, armado ni instalado físicamente las piezas que genera el dise
 | 7 | Agregar entrepaños donde se toque (18 dic) | Hecho. Repisas a la altura que se quiera (panel + Frente) y divisiones verticales con repisas por hueco. Falta tocar directo en el dibujo (hoy se hace desde el panel) |
 | 8 | Paredes chuecas e inclinadas (18 dic) | Parcial. Medidas reales, zoclo y desplome con cifras por fila (cuánto se separa cada fila del muro y cuánto pierde el pasillo a la isla). Falta dibujar la inclinación en el 3D |
 | 9 | Cobrar $50 por diseño (18 dic) | Hecho: el dueño decidió $50 (10 créditos) por cada diseño, también el mueble suelto. Regalo de bienvenida subido a 10 créditos. Falta decidir el paquete «Prueba» de 5 créditos (ya no alcanza para un diseño) |
-| 10 | Que el visor 3D de todos los diseños se vea como fast3d.fr (7 dic) | Sin verificar |
+| 10 | Que el visor 3D de todos los diseños se vea realista, como fast3d.fr y los configuradores de closet y cocina que el dueño mandó en captura (7 y 20 dic) | Pedido de nuevo el 20 dic (punto 10 del plan «Vista realista»): veta de madera por material, luz de estudio con sombras suaves y de contacto, fondo claro opcional (también para el PNG), manijas visibles y, después, contenido adentro (ropa en el clóset, libros en el librero). Sin librerías nuevas |
 | 11 | Programa de pantalla completa, "como un programa" y no como página (16 y 17 dic) | Hecho en Cuarto completo. Falta revisar con el dueño si ya le gusta |
 
 ## B. Pedido y sin poder verificar desde este entorno
@@ -48,5 +48,6 @@ Nadie ha cortado, armado ni instalado físicamente las piezas que genera el dise
 6. **Edición fina:** marcar bisagras en el dibujo, repisas y divisiones donde se toque, y la inclinación de las paredes (filas 6, 7 y 8).
 7. **Render** (fila 2): primero una imagen PNG de buena calidad, luego trazado de rayos.
 8. **Precio** (fila 9): el dueño decide el monto; el cambio es pequeño.
+9. **Vista realista** (fila 10): se hace justo después de cerrar el camino de vuelta, porque la imagen es lo que decide la compra.
 
 Cada paso sale en su propio PR, con su prueba en el navegador.
