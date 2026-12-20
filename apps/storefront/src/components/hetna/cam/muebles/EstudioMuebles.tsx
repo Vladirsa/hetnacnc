@@ -43,6 +43,8 @@ import { DISENOS } from "@/lib/muebles/disenos"
 import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, grosorDe, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
 import { trackHerramienta } from "@/lib/analytics/events"
 import { RevisorDiseno } from "./RevisorDiseno"
+import { RetazosEnHoja, RetazosTrabajo } from "./RetazosTrabajo"
+import { retazosDeAcomodo } from "@/lib/muebles/retazos"
 import { GrosorReal } from "./GrosorReal"
 import { ArbolEstructura } from "./ArbolEstructura"
 import { arbolEstructura, nodoDe } from "@/lib/muebles/arbolEstructura"
@@ -283,6 +285,7 @@ export function EstudioMuebles() {
   }, [acomodo])
   const numero = (indice: number) => numeroDe.get(indice) ?? indice + 1
   const area = useMemo(() => (ok ? areaM2(m) : 0), [m, ok])
+  const retazos = useMemo(() => (acomodo ? retazosDeAcomodo(acomodo.grupos, { largo: hoja.largo, ancho: hoja.ancho, separacion: 8.35 }) : []), [acomodo, hoja.largo, hoja.ancho])
   const hojasTxt = acomodo ? acomodo.grupos.map((g) => `${g.hojas.length} ${g.hojas.length === 1 ? "hoja" : "hojas"} de ${g.nombre}`) : []
 
   // ---------------- revisor del diseño ----------------
@@ -864,6 +867,7 @@ export function EstudioMuebles() {
                               </g>
                             )
                           })}
+                          <RetazosEnHoja retazos={retazos.filter((r) => r.material === g.nombre && r.hoja === i + 1)} altoHoja={hoja.ancho} />
                         </svg>
                       ))}
                     </div>
@@ -873,6 +877,7 @@ export function EstudioMuebles() {
               <p className="mt-4 text-[12px] text-white/40">
                 <T>El número de cada pieza es el de la lista de corte y va grabado en la hoja. Separación de 8 mm entre piezas (fresa de 1/4″) y 10 mm de margen.</T>
               </p>
+              {ok && <RetazosTrabajo retazos={retazos} origen={estado.nombre || plantilla.nombre} />}
             </div>
           )}
 
