@@ -18,7 +18,7 @@ export type Programa = {
 }
 
 const CREDITOS =
-  "Diseñar, editar en 3D, ver medidas, costo y presupuesto y mandar a maquilar es gratis. Pagas al bajar los archivos para fabricar: cada diseño (mueble suelto, proyecto o cocina), 10 créditos ($50 MXN); con plan Taller, Pro o Industrial va incluido. Al abrir tu cuenta recibes 5 créditos de regalo y un diseño que ya pagaste no se vuelve a cobrar."
+  "Diseñar, editar en 3D, ver medidas, costo y presupuesto y mandar a maquilar es gratis. Pagas al bajar los archivos para fabricar: cada diseño (mueble suelto, proyecto o cocina), 10 créditos ($50 MXN); con plan Taller, Pro o Industrial va incluido. Al abrir tu cuenta recibes 10 créditos de regalo y un diseño que ya pagaste no se vuelve a cobrar."
 
 export const PROGRAMAS: Programa[] = [
   {

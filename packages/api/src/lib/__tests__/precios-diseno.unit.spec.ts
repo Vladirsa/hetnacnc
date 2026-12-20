@@ -1,4 +1,4 @@
-import { creditosDescarga, herramientaConPlan, planIncluyeDescargas } from "../precios-diseno"
+import { CREDITOS_BIENVENIDA, CREDITOS_MUEBLE, creditosDescarga, herramientaConPlan, planIncluyeDescargas } from "../precios-diseno"
 import { PRECIO_CREDITO_MXN } from "../creditos-compra"
 
 describe("precio de bajar un diseño (B4)", () => {
@@ -21,5 +21,13 @@ describe("precio de bajar un diseño (B4)", () => {
     expect(herramientaConPlan("cocina")).toBe(true)
     expect(herramientaConPlan("moldura")).toBe(false)
     expect(herramientaConPlan("tallado")).toBe(false)
+  })
+})
+
+describe("regalo de bienvenida", () => {
+  it("alcanza para bajar un diseño", () => {
+    if (process.env.CREDITOS_BIENVENIDA === undefined) {
+      expect(CREDITOS_BIENVENIDA).toBeGreaterThanOrEqual(CREDITOS_MUEBLE)
+    }
   })
 })
