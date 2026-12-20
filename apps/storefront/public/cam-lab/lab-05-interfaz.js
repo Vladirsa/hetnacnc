@@ -14,6 +14,7 @@ function syncMachineUI(){
   ['#r2a','#r2b','#r2c'].forEach(s=>$(s).hidden=ax.length<2);
   $('#m_r1min').value=m.rot[0][0];$('#m_r1max').value=m.rot[0][1];$('#m_r2min').value=m.rot[1][0];$('#m_r2max').value=m.rot[1][1];
   $('#m_r1inv').checked=m.inv[0];$('#m_r2inv').checked=m.inv[1];$('#m_pivot').value=m.pivot;$('#pivotWrap').hidden=!isHeadKin(m.kin);$('#m_tcp').checked=m.tcp;
+  if($('#rotTest')&&$('#rotTest').open)setTimeout(renderRotTest,0);
   $('#rotYWrap').hidden=m.kin!=='xyza';$('#m_rotY').checked=!!m.rotY;$('#m_rotLetter').value=m.rotLetter==='B'?'B':'A';$('#rotLetterWrap').hidden=!m.rotY;
   $('#m_cx').value=m.rc[0];$('#m_cy').value=m.rc[1];$('#m_cz').value=m.rc[2];
   $('#m_rpm').value=m.maxRPM;$('#m_feed').value=m.maxFeed;$('#m_rapid').value=m.rapid;$('#p_ctrl').value=S.post.ctrl;
@@ -29,6 +30,8 @@ function initMachineUI(){
   [['m_r1min',0,0],['m_r1max',0,1],['m_r2min',1,0],['m_r2max',1,1]].forEach(([id,a,q])=>{const el=$('#'+id);el.addEventListener('change',()=>{const v=parseFloat(el.value);if(Number.isFinite(v)){m().rot[a][q]=v;markStale();}});});
   $('#m_r1inv').addEventListener('change',e=>{m().inv[0]=e.target.checked;refreshPostIfAny();});$('#m_r2inv').addEventListener('change',e=>{m().inv[1]=e.target.checked;refreshPostIfAny();});
   $('#m_rotY').addEventListener('change',e=>{m().rotY=e.target.checked;$('#rotLetterWrap').hidden=!e.target.checked;refreshPostIfAny();});$('#m_rotLetter').addEventListener('change',e=>{m().rotLetter=e.target.value==='B'?'B':'A';refreshPostIfAny();});
+  $('#rotTest').addEventListener('toggle',e=>{if(e.target.open)renderRotTest();});
+  $('#rotTestGet').addEventListener('click',()=>{const r=rotTestProgram(S.machine,S.post.ctrl);if(r.error){toast(r.error);return;}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([r.text],{type:'text/plain'}));a.download=r.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},800);});
   $('#m_pivot').addEventListener('change',e=>{m().pivot=+e.target.value||0;refreshPostIfAny();});$('#m_tcp').addEventListener('change',e=>{m().tcp=e.target.checked;refreshPostIfAny();syncPostUI();});
   ['cx','cy','cz'].forEach((k,q)=>$('#m_'+k).addEventListener('change',e=>{m().rc[q]=+e.target.value||0;refreshPostIfAny();}));
   $('#m_rpm').addEventListener('change',e=>{m().maxRPM=+e.target.value||24000;updateFeedsUI();refreshPostIfAny();});
@@ -37,6 +40,15 @@ function initMachineUI(){
   syncMachineUI();
 }
 function applyPreset(k){S.presetKey=k;S.machine=JSON.parse(JSON.stringify(MACHINES[k]));S.post.ctrl=MACHINES[k].ctrl;S.post.inv=KIN_AXES[S.machine.kin].length>0&&!g94Rot(S.post.ctrl);$('#m_preset').value=k;syncMachineUI();syncPostUI();updateFeedsUI();}
+/* Prueba de sentido de giro: se descarga el programa y, por cada eje, el dueño dice si giró como se esperaba */
+function renderRotTest(){
+  const host=$('#rotTestSteps');if(!host)return;const m=S.machine;const r=rotTestProgram(m,S.post.ctrl);
+  if(r.error){host.innerHTML=`<p class="hint">${r.error}</p>`;$('#rotTestGet').disabled=true;return;}
+  $('#rotTestGet').disabled=false;
+  host.innerHTML=r.steps.map(s=>`<div class="rot-step"><b>Eje ${s.axis}${s.angle?` · ${s.angle>0?'+':''}${s.angle}°`:''}</b><p class="hint">${s.expect}</p>${s.q===undefined?'':`<div class="row"><button type="button" class="btn" data-rot-ok="${s.q}">Giró así ✓</button><button type="button" class="btn" data-rot-inv="${s.q}">Giró al revés</button></div>`}</div>`).join('');
+  host.querySelectorAll('[data-rot-ok]').forEach(b=>b.addEventListener('click',()=>toast(`Eje ${KIN_AXES[m.kin][+b.dataset.rotOk]}: correcto, no cambies nada.`)));
+  host.querySelectorAll('[data-rot-inv]').forEach(b=>b.addEventListener('click',()=>{const q=+b.dataset.rotInv;m.inv[q]=!m.inv[q];$(q?'#m_r2inv':'#m_r1inv').checked=m.inv[q];refreshPostIfAny();renderRotTest();toast(`Listo: «Invertir» quedó ${m.inv[q]?'marcado':'desmarcado'} en ese eje. Descarga la prueba otra vez y confirma que ya gira bien.`);}));
+}
 function refreshPostIfAny(){if(S.moves&&!S.busy){refreshPost();}}
 /* herramientas */
 function renderToolList(){
