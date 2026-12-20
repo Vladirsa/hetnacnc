@@ -20,6 +20,10 @@ function postProcess(){
   const out=(s,num=true)=>{if(s===null||s==='')return;if(heid){L.push(`${L.length} ${s}`);return;}if(c.lines&&num&&!/^[(%;]/.test(s)){s=`N${N} ${s}`;N+=10;}L.push(s);};
   const inv=c.inv&&axes.length>0&&!tcp&&c.ctrl!=='heidenhain';
   const dirs=[m.inv[0]?-1:1,m.inv[1]?-1:1];
+  // Pausa tras encender el husillo (segundos; 0 la quita): un husillo de router tarda en tomar velocidad y, si la
+  // fresa entra antes, quema o se rompe. Sólo en los controles que aceptan G4 P en segundos.
+  const espera=ctrl.dwell?clamp(c.dwell===undefined?3:+c.dwell||0,0,30):0;
+  const husillo=()=>{out(`S${fd.rpm} M3`);if(espera)out(`G4 P${+espera.toFixed(1)} ${cm('PAUSA: EL HUSILLO TOMA VELOCIDAD')||''}`.trim());};
   // Giro máximo de los ejes rotativos (grados/min). Sin este tope, un bloque que casi no avanza pero sí gira
   // (reorientar la fresa en un punto) saldría con una F altísima y el eje giraría de golpe a todo lo que da.
   const wMax=m.rotVel>0?m.rotVel:10800;let limitados=0;
@@ -51,8 +55,8 @@ function postProcess(){
     if(c.ctrl==='siemens'){out('G17 G90 G71 G94');out('G54');out(`T${tn} D1`);out('M6');}
     else if(c.ctrl==='grbl'||ctrl.manualTC){out(ctrl.header||(c.ctrl==='grbl'?'G21 G90 G94 G17':'G21 G90 G94 G17 G40 G49 G80'));if(!ctrl.noG54)out('G54');out(cm(`CAMBIO MANUAL DE HERRAMIENTA T${tn}`),false);}
     else{out('G21 G90 G94 G17 G40 G49 G80');out('G54');out(`T${tn} M6`);}
-    if(c.ctrl==='linuxcnc')out('G64 P0.02');
-    out(`S${fd.rpm} M3`);if(cool)out(cool);
+    if(c.ctrl==='linuxcnc')out('G64 P0.02');else if(ctrl.cv)out('G64'); // velocidad constante: sin esto, en modo de parada exacta el tallado 3D sale a tirones y marcado
+    husillo();if(cool)out(cool);
     if(tcp&&axes.length){if(c.ctrl==='siemens')out('TRAORI');}
   }
   extra(c.pre);
@@ -69,7 +73,7 @@ function postProcess(){
     if(c.ctrl==='siemens'){out(`T${tn} D1`);out('M6');}
     else if(c.ctrl==='grbl'||ctrl.manualTC){out(cm(`CAMBIO MANUAL: MONTA T${tn}, VUELVE A MEDIR EL CERO EN Z Y CONTINUA`),false);out('M0');}
     else{if(!ctrl.noG43)out('G49');out(`T${tn} M6`);}
-    out(`S${fd.rpm} M3`);if(cool)out(cool);
+    husillo();if(cool)out(cool);
     if(tcp&&axes.length){if(c.ctrl==='siemens')out('TRAORI');else if(c.ctrl==='fanuc')out('G43.4 H'+tn);else if(c.ctrl==='haas')out('G234 H'+tn);else if(c.ctrl==='linuxcnc')out('G43 H'+tn);}
     else if(c.ctrl!=='siemens'&&c.ctrl!=='grbl'&&!ctrl.noG43&&!ctrl.manualTC)out('G43 H'+tn);
     last={};lastG=null;lastF=null;split=true;
