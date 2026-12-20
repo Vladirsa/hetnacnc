@@ -40,9 +40,11 @@ import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
 import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 import { cobrarDescargaMueble, disenarMuebleDesdeTexto, permisoPresupuesto } from "@/lib/muebles/acciones"
 import { DISENOS } from "@/lib/muebles/disenos"
-import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, grosorDe, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
+import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, grosorDe, numerosDePiezas, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
 import { trackHerramienta } from "@/lib/analytics/events"
 import { RevisorDiseno } from "./RevisorDiseno"
+import { RecortePiezas } from "./RecortePiezas"
+import { TarjetaPieza } from "./TarjetaPieza"
 import { RetazosTrabajo } from "./RetazosTrabajo"
 import { HojasAcomodadas } from "./HojasAcomodadas"
 import { useRetazos } from "./useRetazos"
@@ -287,14 +289,16 @@ export function EstudioMuebles() {
   const retazosListos = useMemo(() => misRetazos.inventario.filter((r) => !misRetazos.recientes.includes(r.id)), [misRetazos.inventario, misRetazos.recientes])
   const olvidarRecientes = misRetazos.olvidarRecientes
   useEffect(() => olvidarRecientes(), [estado.plantilla, olvidarRecientes])
-  const acomodo = useMemo(() => (ok && usarRetazos && retazosListos.length ? acomodarMueble(m, { ...opHojas, retazos: retazosListos }) : acomodoBase), [m, ok, opHojas, usarRetazos, retazosListos, acomodoBase])
-  // número de cada pieza: el que el acomodo graba en la hoja (por material), no su lugar en la lista
-  const numeroDe = useMemo(() => {
-    const n = new Map<number, number>()
-    for (const h of [...(acomodo?.hojas || []), ...(acomodo?.enRetazos || []).map((r) => r.hoja)]) for (const c of h.colocadas) n.set(Number(c.id.slice(1)), c.n)
-    return n
-  }, [acomodo])
-  const numero = (indice: number) => numeroDe.get(indice) ?? indice + 1
+  // número de cada pieza: el del acomodo en hojas nuevas. Es el mismo con o sin retazos, así la hoja, las etiquetas y un recorte dicen siempre lo mismo
+  const numero = useMemo(() => numerosDePiezas(m, acomodoBase), [m, acomodoBase])
+  const acomodo = useMemo(() => (ok && usarRetazos && retazosListos.length ? acomodarMueble(m, { ...opHojas, retazos: retazosListos, numero }) : acomodoBase), [m, ok, opHojas, usarRetazos, retazosListos, acomodoBase, numero])
+  // piezas dañadas en el taller: se vuelven a cortar sólo ellas, con su mismo número y en los retazos que este trabajo no ocupó (los suyos ya existen)
+  const [danadas, setDanadas] = useState<number[]>([])
+  const disenoCorte = useMemo(() => JSON.stringify({ ...calculado, nombre: "" }), [calculado])
+  useEffect(() => setDanadas([]), [disenoCorte])
+  const marcarDanada = (i: number) => setDanadas((d) => (d.includes(i) ? d.filter((x) => x !== i) : [...d, i]))
+  const recorte = useMemo(() => (ok && danadas.length ? acomodarMueble(m, { ...opHojas, solo: danadas, numero, retazos: misRetazos.inventario.filter((r) => !acomodo?.enRetazos.some((u) => u.id === r.id)) }) : null), [m, ok, danadas, opHojas, numero, misRetazos.inventario, acomodo])
+  const fichaPieza = (i: number) => ({ indice: i, numero: numero(i), nombre: m.piezas[i].nombre, medida: `${medidasPieza(m.piezas[i]).largo} × ${medidasPieza(m.piezas[i]).ancho}` })
   const area = useMemo(() => (ok ? areaM2(m) : 0), [m, ok])
   const retazos = useMemo(() => (acomodo ? retazosDeAcomodo(acomodo.grupos, { largo: hoja.largo, ancho: hoja.ancho, separacion: 8.35 }) : []), [acomodo, hoja.largo, hoja.ancho])
   const hojasTxt = acomodoBase ? acomodoBase.grupos.filter((g) => g.hojas.length).map((g) => `${g.hojas.length} ${g.hojas.length === 1 ? "hoja" : "hojas"} de ${g.nombre}`) : []
@@ -349,9 +353,9 @@ export function EstudioMuebles() {
   const costo = creditosDescarga("mueble", m.piezas.length)
   const nombreArchivo = (estado.nombre || plantilla.nombre).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "mueble"
   // conRotulo: el material escrito al costado de cada hoja (en la descarga sí; al CAM no, ahí no se maquina)
-  const dxfHojas = (conRotulo = true) => {
-    if (!acomodo) return null
-    const d = dibujo(conRotulo ? acomodo.trazos : acomodo.trazos.filter((t) => !esAnotacion(t.capa)))
+  const dxfHojas = (conRotulo = true, a = acomodo) => {
+    if (!a) return null
+    const d = dibujo(conRotulo ? a.trazos : a.trazos.filter((t) => !esAnotacion(t.capa)))
     return dibujoDXF({ ...d, trazos: d.trazos.map((x) => ({ ...x, capa: capaFinal(x.capa, CAPAS_INICIO) })) })
   }
   const bajar = (nombre: string, contenido: string) => {
@@ -728,28 +732,7 @@ export function EstudioMuebles() {
               <CuboVistas actual={vista.cual} elegir={(cual) => setVista((v) => ({ cual, n: v.n + 1 }))} />
 
               {/* pieza elegida */}
-              {piezaSel && medSel && (
-                <div className="absolute left-4 top-4 w-[220px] rounded-[12px] border border-[#F07A1A]/50 bg-[#0B0E13]/85 p-3 backdrop-blur">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#F07A1A]">
-                    <T>Pieza</T> {String(numero(sel!)).padStart(2, "0")}
-                  </span>
-                  <p className="m-0 mt-1 text-[14px] font-semibold text-white">
-                    <T>{piezaSel.nombre}</T>
-                  </p>
-                  <dl className="m-0 mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12px]">
-                    <dt className="text-white/45"><T>Medida</T></dt>
-                    <dd className="m-0 text-right font-mono text-white/90">
-                      {medSel.largo} × {medSel.ancho} · {medSel.grosor} mm
-                    </dd>
-                    <dt className="text-white/45"><T>Material</T></dt>
-                    <dd className="m-0 truncate text-right text-white/90"><T>{materialDe(piezaSel.material).nombre}</T></dd>
-                    <dt className="text-white/45"><T>Canto</T></dt>
-                    <dd className="m-0 text-right font-mono text-white/90">{medSel.canto}</dd>
-                    <dt className="text-white/45"><T>Barrenos</T></dt>
-                    <dd className="m-0 text-right font-mono text-white/90">{piezaSel.barrenos.length + piezaSel.cantos.length}</dd>
-                  </dl>
-                </div>
-              )}
+              {piezaSel && medSel && <TarjetaPieza numero={numero(sel!)} nombre={piezaSel.nombre} medida={`${medSel.largo} × ${medSel.ancho} · ${medSel.grosor} mm`} material={materialDe(piezaSel.material).nombre} canto={medSel.canto} barrenos={piezaSel.barrenos.length + piezaSel.cantos.length} danada={danadas.includes(sel!)} alMarcarDanada={() => marcarDanada(sel!)} />}
 
               </div>
 
@@ -857,7 +840,8 @@ export function EstudioMuebles() {
               <p className="mt-4 text-[12px] text-white/40">
                 <T>El número de cada pieza es el de la lista de corte y va grabado en la hoja. Separación de 8 mm entre piezas (fresa de 1/4″) y 10 mm de margen.</T>
               </p>
-              {ok && acomodo && <RetazosTrabajo retazos={retazos} origen={estado.nombre || plantilla.nombre} inventario={misRetazos.inventario} cambiar={misRetazos.cambiar} fallo={misRetazos.fallo} recientes={misRetazos.recientes} usar={usarRetazos && retazosListos.length > 0} alUsar={setUsarRetazos} usados={acomodo.enRetazos.map((r) => r.id)} hojasAhorradas={Math.max(0, (acomodoBase?.hojas.length || 0) - acomodo.hojas.length)} />}
+              {ok && acomodo && <RecortePiezas marcadas={danadas.filter((i) => i < m.piezas.length).map(fichaPieza)} elegida={sel !== null && sel < m.piezas.length && !danadas.includes(sel) ? fichaPieza(sel) : null} alMarcar={marcarDanada} alQuitar={marcarDanada} alLimpiar={() => setDanadas([])} recorte={recorte} hoja={hoja} sel={sel} alElegir={setSel} pagado={pagado} dxf={(r) => (pagado ? dxfHojas(r, recorte) : null)} nombreArchivo={nombreArchivo} alCam={(dxf) => mandarACam2D(`${nombreArchivo}-recorte.dxf`, dxf, locale, { espesor: grosorDe(estado) })} />}
+              {ok && acomodo && <RetazosTrabajo retazos={retazos} origen={estado.nombre || plantilla.nombre} inventario={misRetazos.inventario} cambiar={misRetazos.cambiar} fallo={misRetazos.fallo} recientes={misRetazos.recientes} usar={usarRetazos && retazosListos.length > 0} alUsar={setUsarRetazos} usados={[...acomodo.enRetazos, ...(recorte?.enRetazos || [])].map((r) => r.id)} hojasAhorradas={Math.max(0, (acomodoBase?.hojas.length || 0) - acomodo.hojas.length)} />}
             </div>
           )}
 

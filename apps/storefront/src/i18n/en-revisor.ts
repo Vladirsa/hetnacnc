@@ -52,6 +52,7 @@ export const EN_REVISOR: Record<string, string> = {
   "Se cortan en tus retazos guardados": "Cut from your saved offcuts",
   "Retazo": "Offcut",
   "piezas": "parts",
+  "pieza": "part",
   "en uso": "in use",
   "de este trabajo": "from this job",
   "Sale de las hojas de este trabajo: se podrá usar en el siguiente.": "It comes from this job's sheets: it can be used on the next one.",
@@ -65,6 +66,23 @@ export const EN_REVISOR: Record<string, string> = {
   "Todavía no guardas ninguno.": "You haven't saved any yet.",
   "No se pudo guardar: el navegador no deja escribir (¿modo privado?).": "Could not save: the browser won't allow writing (private mode?).",
   "Se guardan en este navegador. Quita el retazo cuando lo uses.": "They are saved in this browser. Remove an offcut once you use it.",
+
+  // Recorte de piezas dañadas (RecortePiezas.tsx, TarjetaPieza.tsx)
+  "Volver a cortar piezas dañadas": "Recut damaged parts",
+  "¿Se dañó una pieza?": "Did a part get damaged?",
+  "Quitar todas": "Clear all",
+  "Volver a cortar la": "Recut",
+  "Toca la pieza en la hoja de arriba y márcala aquí: se vuelve a cortar sólo esa, con su mismo número.": "Tap the part on the sheet above and mark it here: only that one is cut again, with its same number.",
+  "Todo cabe en tus retazos guardados: no abres hoja nueva.": "Everything fits in your saved offcuts: no new sheet needed.",
+  "Necesitas": "You need",
+  "retazo guardado": "saved offcut",
+  "retazos guardados": "saved offcuts",
+  "Descargar el recorte (DXF)": "Download the recut (DXF)",
+  "Abrir el recorte en el CAM": "Open the recut in CAM",
+  "El recorte no se cobra: es del diseño que ya pagaste.": "The recut is free: it belongs to the design you already paid for.",
+  "Primero descarga los archivos de corte de este diseño; el recorte sale sin costo extra.": "First download this design's cut files; the recut comes at no extra cost.",
+  "Se dañó: volver a cortar": "Damaged: cut again",
+  "Marcada para volver a cortar": "Marked to cut again",
 }
 
 export const REGLAS_REVISOR: [RegExp, string][] = [
