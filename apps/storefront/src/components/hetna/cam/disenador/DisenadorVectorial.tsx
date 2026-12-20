@@ -659,7 +659,7 @@ export function DisenadorVectorial() {
     return () => clearTimeout(id)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // medida del lienzo (para la cuadrícula) al cambiar la ventana
-  const [, setTamVersion] = useState(0)
+  const [tamVersion, setTamVersion] = useState(0)
   useEffect(() => {
     const el = svgRef.current
     if (!el || typeof ResizeObserver === "undefined") return
@@ -2320,7 +2320,50 @@ export function DisenadorVectorial() {
       ls.push(<line key={`y${i}`} x1={0} y1={py} x2={w} y2={py} className={Math.abs(y) < 1e-6 ? "reja-eje" : "reja-linea"} stroke={Math.abs(y) < 1e-6 ? "#3B4A61" : "#1A2230"} strokeWidth={1} />)
     }
     return ls
-  }, [cuadricula, pasoMm, vista]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cuadricula, pasoMm, vista, tamVersion]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Reglas graduadas (arriba y a la izquierda), en mm, que siguen al zoom y al origen (0,0) del dibujo
+  const reglas = useMemo(() => {
+    const { w, h } = tam.current
+    if (!(w > 0 && h > 0)) return null
+    const G = 16 // grosor de la regla, en px
+    let paso = 1
+    for (const c of [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000]) { paso = c; if (c * vista.z >= 55) break }
+    const menor = paso / 5
+    const xs: React.ReactNode[] = [], ys: React.ReactNode[] = []
+    const x0 = Math.floor(-vista.tx / vista.z / menor) * menor, x1 = (w - vista.tx) / vista.z
+    for (let x = x0, i = 0; x <= x1 && i < 800; x += menor, i++) {
+      const px = x * vista.z + vista.tx
+      if (px < G) continue
+      const mayor = Math.abs(x / paso - Math.round(x / paso)) < 1e-6
+      xs.push(<line key={`a${i}`} x1={px} y1={mayor ? 0 : G - 4} x2={px} y2={G} className="regla-marca" stroke="#55627A" strokeWidth={1} />)
+      if (mayor) xs.push(<text key={`b${i}`} x={px + 2} y={9} className="regla-texto" fill="#9AA6BA" fontSize={9} fontFamily="monospace">{Math.round(x)}</text>)
+    }
+    const y1 = Math.ceil(vista.ty / vista.z / menor) * menor, y0 = -(h - vista.ty) / vista.z
+    for (let y = y1, i = 0; y >= y0 && i < 800; y -= menor, i++) {
+      const py = -y * vista.z + vista.ty
+      if (py < G) continue
+      const mayor = Math.abs(y / paso - Math.round(y / paso)) < 1e-6
+      ys.push(<line key={`c${i}`} x1={mayor ? 0 : G - 4} y1={py} x2={G} y2={py} className="regla-marca" stroke="#55627A" strokeWidth={1} />)
+      if (mayor) ys.push(<text key={`d${i}`} x={9} y={py - 2} className="regla-texto" fill="#9AA6BA" fontSize={9} fontFamily="monospace" transform={`rotate(-90 9 ${py - 2})`}>{Math.round(y)}</text>)
+    }
+    return (
+      <g pointerEvents="none" aria-hidden="true">
+        <rect x={0} y={0} width={w} height={G} className="regla-fondo" fill="#0F141C" opacity={0.94} />
+        <rect x={0} y={0} width={G} height={h} className="regla-fondo" fill="#0F141C" opacity={0.94} />
+        {xs}
+        {ys}
+        <rect x={0} y={0} width={G} height={G} className="regla-fondo" fill="#0F141C" />
+        <text x={2} y={11} className="regla-texto" fill="#9AA6BA" fontSize={8} fontFamily="monospace">mm</text>
+      </g>
+    )
+  }, [vista, tamVersion]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Diagnóstico rápido para la barra de abajo: cuántos vectores hay y cuántos quedaron abiertos (no se pueden vaciar ni levantar)
+  const cuentaVectores = useMemo(() => {
+    const abiertos = visibles.filter((f) => !f.cerrada)
+    return { total: visibles.length, abiertos: abiertos.length, idsAbiertos: abiertos.filter((f) => !capasPorId[f.capa]?.bloqueada).map((f) => f.id) }
+  }, [visibles, capasPorId])
 
   const borrador = useMemo(() => {
     const ref = puntos.length ? puntos[puntos.length - 1].p : null
@@ -2983,6 +3026,7 @@ export function DisenadorVectorial() {
                 </g>
               )
             })()}
+            {reglas}
           </svg>
 
           {appVector && (
@@ -3082,7 +3126,7 @@ export function DisenadorVectorial() {
               e.preventDefault()
               ejecutar(comando)
             }}
-            className="order-last flex w-full min-w-0 items-center gap-1.5 lg:order-none lg:w-[180px] lg:shrink-0"
+            className="order-last flex w-full min-w-0 items-center gap-1.5 lg:order-none lg:w-[120px] lg:shrink-0"
           >
             <label htmlFor="comando-disenador" className="font-mono text-[11.5px] font-semibold text-[#8A97AB] lg:sr-only">
               <T>Comando:</T>
@@ -3102,6 +3146,15 @@ export function DisenadorVectorial() {
               ))}
             </datalist>
           </form>
+          <button
+            type="button"
+            onClick={() => cuentaVectores.idsAbiertos.length && setSel(cuentaVectores.idsAbiertos)}
+            disabled={!cuentaVectores.abiertos}
+            title={t(cuentaVectores.abiertos ? "Hay vectores abiertos: no se pueden vaciar ni levantar en relieve. Toca para seleccionarlos y ciérralos con «cerrar» o «unir»." : "Todos los vectores están cerrados")}
+            className={`shrink-0 whitespace-nowrap rounded-[6px] border px-1.5 py-0.5 font-mono text-[11.5px] ${cuentaVectores.abiertos ? "border-[#F07A1A] text-[#F7B27A] hover:bg-[#F07A1A]/15" : "border-transparent text-[#8A97AB]"}`}
+          >
+            {cuentaVectores.total} <T>vectores</T>{cuentaVectores.abiertos > 0 && <> · {cuentaVectores.abiertos} <T>abiertos</T></>}
+          </button>
           {AYUDA[herr] && (
             <span className="hidden min-w-0 flex-1 truncate px-2 text-[12px] text-[#8A97AB] md:block" title={t(AYUDA[herr]!)}>
               <T>{AYUDA[herr]!}</T>
@@ -3140,7 +3193,7 @@ export function DisenadorVectorial() {
               placeholder={modoMedida === "mover" ? t("distancia, X,Y o dist<ángulo") : t("escribe y Enter")}
               inputMode="text"
               aria-label={t("Medidas")}
-              className="w-[170px] lg:w-[125px] lg:focus:w-[190px] rounded-[5px] bg-[#1C2431] px-1.5 py-0.5 font-mono text-[12.5px] text-white outline-none placeholder:text-white/30 focus:ring-1 focus:ring-[#C2560A]"
+              className="w-[170px] lg:w-[100px] lg:focus:w-[190px] rounded-[5px] bg-[#1C2431] px-1.5 py-0.5 font-mono text-[12.5px] text-white outline-none placeholder:text-white/30 focus:ring-1 focus:ring-[#C2560A]"
             />
           </label>
         </div>
