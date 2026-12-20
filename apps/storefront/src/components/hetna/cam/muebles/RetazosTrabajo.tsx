@@ -2,10 +2,10 @@
 
 // Retazos (Un mueble → Hojas): lo que sobra de cada hoja de este trabajo y el
 // inventario «Mis retazos» del taller. Se guarda en este navegador.
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
-import { LLAVE_RETAZOS, type Retazo, type RetazoGuardado, agregarRetazos, areaRetazosM2, quitarRetazo, retazosValidos } from "@/lib/muebles/retazos"
+import { type Retazo, type RetazoGuardado, agregarRetazos, areaRetazosM2, quitarRetazo } from "@/lib/muebles/retazos"
 
 const VERDE = "#19B374"
 
@@ -25,34 +25,32 @@ export function RetazosEnHoja({ retazos, altoHoja }: { retazos: Retazo[]; altoHo
   )
 }
 
-function leer(): RetazoGuardado[] {
-  try {
-    return retazosValidos(JSON.parse(window.localStorage.getItem(LLAVE_RETAZOS) || "[]"))
-  } catch {
-    return []
-  }
+type Props = {
+  /** sobrantes de las hojas nuevas de este trabajo */
+  retazos: Retazo[]
+  origen: string
+  inventario: RetazoGuardado[]
+  cambiar: (hacer: (actual: RetazoGuardado[]) => RetazoGuardado[]) => void
+  fallo: boolean
+  /** ids guardados desde este trabajo: aún no existen, no se pueden usar en él */
+  recientes: string[]
+  /** ¿el acomodo llena primero los retazos guardados? */
+  usar: boolean
+  alUsar: (usar: boolean) => void
+  /** ids de los retazos guardados que este trabajo ocupa */
+  usados: string[]
+  /** hojas nuevas que se ahorran por usar retazos (0 si ninguna) */
+  hojasAhorradas: number
 }
 
-export function RetazosTrabajo({ retazos, origen }: { retazos: Retazo[]; origen: string }) {
+export function RetazosTrabajo({ retazos, origen, inventario, cambiar, fallo, recientes, usar, alUsar, usados, hojasAhorradas }: Props) {
   const t = useT()
-  const [inventario, setInventario] = useState<RetazoGuardado[]>([])
   const [guardado, setGuardado] = useState<string | null>(null)
-  const [fallo, setFallo] = useState(false)
-  useEffect(() => setInventario(leer()), [])
   // la «firma» del trabajo: si el acomodo cambia, se puede volver a guardar
   const firma = useMemo(() => retazos.map((r) => `${r.material}|${r.hoja}|${r.largo}x${r.ancho}`).join(";"), [retazos])
 
-  const escribir = (nuevo: RetazoGuardado[]) => {
-    setInventario(nuevo)
-    try {
-      window.localStorage.setItem(LLAVE_RETAZOS, JSON.stringify(nuevo))
-      setFallo(false)
-    } catch {
-      setFallo(true)
-    }
-  }
   const guardar = () => {
-    escribir(agregarRetazos(leer(), retazos, origen, new Date()))
+    cambiar((actual) => agregarRetazos(actual, retazos, origen, new Date()))
     setGuardado(firma)
   }
   const yaGuardado = guardado === firma
@@ -95,14 +93,45 @@ export function RetazosTrabajo({ retazos, origen }: { retazos: Retazo[]; origen:
           <T>Mis retazos</T>
           <span className="font-mono tracking-normal text-white/55">{inventario.length}</span>
         </h3>
+        {inventario.some((r) => !recientes.includes(r.id)) && (
+          <label className="mb-2 flex cursor-pointer items-start gap-2 text-[12.5px] text-white/80">
+            <input type="checkbox" checked={usar} onChange={(e) => alUsar(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#19B374]" />
+            <span>
+              <T>Usar mis retazos primero</T>
+              <span className="block text-[11px] text-white/45">
+                {!usar ? (
+                  <T>Las piezas que quepan se cortan en lo que ya tienes guardado.</T>
+                ) : !usados.length ? (
+                  <T>Ninguna pieza de este trabajo cabe en tus retazos de este material.</T>
+                ) : hojasAhorradas > 0 ? (
+                  <>
+                    {t("Ahorras")} {hojasAhorradas} {t(hojasAhorradas === 1 ? "hoja nueva" : "hojas nuevas")}.
+                  </>
+                ) : (
+                  <T>Aprovechas tus retazos; las hojas nuevas son las mismas, pero sobra más.</T>
+                )}
+              </span>
+            </span>
+          </label>
+        )}
         {inventario.length ? (
           <ul className="m-0 flex max-h-[220px] list-none flex-col gap-1 overflow-y-auto p-0 pr-1">
             {inventario.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-2 text-[12.5px]">
                 <span className="min-w-0 flex-1 truncate text-white/60" title={`${r.origen} · ${r.fecha}`}>
                   <span className="font-mono text-white/90">{medida(r)}</span> · <T>{r.material}</T>
+                  {recientes.includes(r.id) && (
+                    <span className="ml-1.5 rounded-full bg-white/10 px-1.5 py-px text-[10px] font-semibold text-white/60" title={t("Sale de las hojas de este trabajo: se podrá usar en el siguiente.")}>
+                      <T>de este trabajo</T>
+                    </span>
+                  )}
+                  {usados.includes(r.id) && (
+                    <span className="ml-1.5 rounded-full bg-[#19B374]/20 px-1.5 py-px text-[10px] font-semibold text-[#5FE0A6]">
+                      <T>en uso</T>
+                    </span>
+                  )}
                 </span>
-                <button type="button" onClick={() => escribir(quitarRetazo(leer(), r.id))} className="min-h-[30px] shrink-0 rounded-[7px] border border-white/15 px-2 text-[11px] text-white/60 transition hover:border-white/45 hover:text-white" aria-label={`${t("Quitar")} ${medida(r)}`}>
+                <button type="button" onClick={() => cambiar((actual) => quitarRetazo(actual, r.id))} className="min-h-[30px] shrink-0 rounded-[7px] border border-white/15 px-2 text-[11px] text-white/60 transition hover:border-white/45 hover:text-white" aria-label={`${t("Quitar")} ${medida(r)}`}>
                   <T>Quitar</T>
                 </button>
               </li>
