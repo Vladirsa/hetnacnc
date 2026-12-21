@@ -25,6 +25,7 @@ export const EN_REVISOR: Record<string, string> = {
   "Puerta alta en tablero delgado": "Tall door in thin board",
   "Fíjalo a la pared": "Anchor it to the wall",
   "Una pieza se maquina por las dos caras": "One part is machined on both faces",
+  "La veta sigue de un frente al otro": "The grain runs on from one front to the next",
   "Divisiones": "Dividers",
 
   // Árbol de estructura (ArbolEstructura.tsx)
@@ -109,6 +110,8 @@ export const EN_REVISOR: Record<string, string> = {
 }
 
 export const REGLAS_REVISOR: [RegExp, string][] = [
+  [/^La veta sigue de un frente al otro en (\d+) grupos$/, "The grain runs on from one front to the next in $1 groups"],
+  [/^(.+): se cortan juntos en la hoja, en el orden en que van en el mueble\. Al armar, respeta ese orden\.$/, "$1: they are cut together on the sheet, in the order they go on the furniture. Keep that order when assembling."],
   [/^(\d+) piezas se maquinan por las dos caras$/, "$1 parts are machined on both faces"],
   [/^(.+): lleva barrenos o ranuras por arriba y por abajo\. Se corta, se voltea y se termina; en el archivo, lo de abajo va en las capas «ABAJO»\. Las demás piezas salen sin voltear\.$/, "$1: it has holes or grooves on the top and the bottom. Cut it, flip it and finish it; in the file, the bottom work is on the «ABAJO» layers. The other parts need no flipping."],
   [/^(.+): llevan barrenos o ranuras por arriba y por abajo\. Se cortan, se voltean y se terminan; en el archivo, lo de abajo va en las capas «ABAJO»\. Las demás piezas salen sin voltear\.$/, "$1: they have holes or grooves on the top and the bottom. Cut them, flip them and finish them; in the file, the bottom work is on the «ABAJO» layers. The other parts need no flipping."],
