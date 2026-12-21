@@ -130,3 +130,24 @@ export function CuboVistas({ actual, elegir }: { actual: VistaEstandar; elegir: 
     </div>
   )
 }
+
+/** Paneles (sólo en pantalla grande): esconder el panel izquierdo o el derecho y partir el centro en dos (3D + despiece u hojas). */
+export function BotonesPaneles({ sinIzq, sinDer, dividir, puedeDividir, alIzq, alDer, alDividir }: { sinIzq: boolean; sinDer: boolean; dividir: boolean; puedeDividir: boolean; alIzq: () => void; alDer: () => void; alDividir: () => void }) {
+  const t = useT()
+  const b = (activo: boolean) => `grid h-[30px] min-w-[30px] place-items-center rounded-[7px] border px-1.5 font-mono text-[11px] transition ${activo ? "border-[#F07A1A] text-[#F07A1A]" : "border-white/15 text-white/60 hover:border-white/40 hover:text-white"}`
+  return (
+    <span className="hidden shrink-0 items-center gap-1 lg:flex">
+      <button type="button" className={b(sinIzq)} onClick={alIzq} aria-pressed={sinIzq} title={t(sinIzq ? "Mostrar el panel de muebles" : "Esconder el panel de muebles")} aria-label={t(sinIzq ? "Mostrar el panel de muebles" : "Esconder el panel de muebles")}>
+        {sinIzq ? "▸|" : "|◂"}
+      </button>
+      {puedeDividir && (
+        <button type="button" className={b(dividir)} onClick={alDividir} aria-pressed={dividir} title={t("Ver el mueble en 3D junto al despiece")}>
+          <T>Dividir</T>
+        </button>
+      )}
+      <button type="button" className={b(sinDer)} onClick={alDer} aria-pressed={sinDer} title={t(sinDer ? "Mostrar el panel de resumen" : "Esconder el panel de resumen")} aria-label={t(sinDer ? "Mostrar el panel de resumen" : "Esconder el panel de resumen")}>
+        {sinDer ? "|◂" : "▸|"}
+      </button>
+    </span>
+  )
+}

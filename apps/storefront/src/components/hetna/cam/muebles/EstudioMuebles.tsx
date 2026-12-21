@@ -53,12 +53,13 @@ import { HojasAcomodadas } from "./HojasAcomodadas"
 import { useRetazos } from "./useRetazos"
 import { retazosDeAcomodo } from "@/lib/muebles/retazos"
 import { GrosorReal } from "./GrosorReal"
+import { ListaCorte } from "./ListaCorte"
 import { ligaPieza } from "@/lib/muebles/ligaPieza"
 import { ReglasDelTaller, useReglasTaller } from "./ReglasTaller"
 import { reglasDeInicio, reglasValidas } from "@/lib/generador/reglasTaller"
 import { ArbolEstructura } from "./ArbolEstructura"
 import { arbolEstructura, nodoDe } from "@/lib/muebles/arbolEstructura"
-import { CuboVistas, Dato, Deslizador, Opcion, Pastilla, Titulo } from "./PiezasUi"
+import { CuboVistas, Dato, Deslizador, Opcion, Pastilla, Titulo, BotonesPaneles } from "./PiezasUi"
 import { type Accion, type Sugerencia, buscarAhorroHoja, revisarRapido } from "@/lib/muebles/revisor"
 
 const ProgramaMuebles = dynamic(() => import("@/components/hetna/generador/programa/ProgramaMuebles").then((x) => x.ProgramaMuebles), { ssr: false })
@@ -160,6 +161,11 @@ export function EstudioMuebles() {
   const [rayosX, setRayosX] = useState(false)
   const [abierto, setAbierto] = useState(false)
   const [realista, setRealista] = useState(false)
+  // paneles: el centro partido en dos (3D + despiece u hojas) y los laterales escondidos, en pantalla grande
+  const [dividir, setDividir] = useState(false)
+  const [sinIzq, setSinIzq] = useState(false)
+  const [sinDer, setSinDer] = useState(false)
+  const partido = dividir && espacio !== "diseno"
   const [cotas, setCotas] = useState(true)
   const [vista, setVista] = useState<{ cual: VistaEstandar; n: number }>({ cual: "iso", n: 0 })
   const [ajustar, setAjustar] = useState(0)
@@ -608,7 +614,7 @@ export function EstudioMuebles() {
       ) : (
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* izquierda: plantillas y componentes */}
-        <aside className="flex w-full shrink-0 flex-col gap-5 border-b border-white/[0.08] p-4 lg:w-[248px] lg:overflow-y-auto lg:border-b-0 lg:border-r">
+        <aside className={`flex w-full shrink-0 flex-col gap-5 border-b border-white/[0.08] p-4 lg:w-[248px] lg:overflow-y-auto lg:border-b-0 lg:border-r ${sinIzq ? "lg:hidden" : ""}`}>
           <section>
             <Titulo>Diseña con IA</Titulo>
             <textarea
@@ -735,8 +741,9 @@ export function EstudioMuebles() {
 
         {/* centro */}
         <section className="relative flex min-h-[62vh] min-w-0 flex-1 flex-col lg:min-h-0">
-          {espacio === "diseno" && (
-            <div className="relative flex min-h-0 flex-1 flex-col bg-[#0F151E]">
+          <div className={partido ? "flex min-h-0 flex-1 flex-col lg:flex-row" : "contents"}>
+          {(espacio === "diseno" || dividir) && (
+            <div className={`relative flex min-h-0 flex-1 flex-col bg-[#0F151E] ${partido ? "hidden min-w-0 overflow-hidden lg:flex lg:w-1/2 lg:flex-none lg:border-r lg:border-white/[0.08]" : ""}`}>
               <div className="relative min-h-[320px] flex-1">
               {ok ? (
                 <Mueble3D piezas={piezas3D} accesorios={m.accesorios} colocacion={escena?.colocacion} ambiente={escena?.ambiente} seleccion={sel} resaltar={resaltadas} explotar={explotar} abrir={abierto ? 1 : 0} aperturas={aperturas} capturar={captura} rayosX={rayosX} realista={realista} cotas={cotas && !realista && !abierto} editable={false} ajustar={ajustar} vista={vista} alSeleccionar={(i) => { setRama(null); setSel(i) }} />
@@ -775,71 +782,13 @@ export function EstudioMuebles() {
           )}
 
           {espacio === "despiece" && (
-            <div className="min-h-0 flex-1 overflow-auto p-5">
-              <Titulo>Lista de corte</Titulo>
-              <table className="w-full min-w-[620px] border-collapse text-[13px]">
-                <thead>
-                  <tr className="text-left text-[10px] uppercase tracking-[0.2em] text-white/40">
-                    {["#", "Pieza", "Largo", "Ancho", "Grosor", "Cant.", "Material", "Canto", "Barrenos"].map((h) => (
-                      <th key={h} className="border-b border-white/10 px-2 py-2 font-semibold">
-                        <T>{h}</T>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {filas.map((f, i) => {
-                    const elegida = sel !== null && f.nums.includes(sel + 1)
-                    const nums = f.nums.map((n) => numero(n - 1)).sort((a, b) => a - b)
-                    return (
-                      <tr key={i} onClick={() => setSel(f.nums[0] - 1)} className={`cursor-pointer border-b border-white/[0.06] transition hover:bg-white/[0.04] ${elegida ? "bg-[#F07A1A]/[0.08]" : ""}`}>
-                        <td className="whitespace-nowrap px-2 py-2 font-mono text-[11.5px] text-white/40" title={nums.join(" ")}>
-                          {nums.slice(0, 3).join(" ")}
-                          {nums.length > 3 ? " …" : ""}
-                        </td>
-                        <td className="px-2 py-2 text-white/90" title={f.nombres.join(", ")}>
-                          <T>{f.nombres[0]}</T>
-                          {f.nombres.length > 1 && <span className="text-white/45"> +{f.nombres.length - 1}</span>}
-                        </td>
-                        <td className="px-2 py-2 font-mono text-white">{f.largo}</td>
-                        <td className="px-2 py-2 font-mono text-white">{f.ancho}</td>
-                        <td className="px-2 py-2 font-mono text-white/70">{f.grosor}</td>
-                        <td className="px-2 py-2 font-mono text-[#F7A45C]">×{f.nums.length}</td>
-                        <td className="whitespace-nowrap px-2 py-2 text-white/70"><T>{f.material}</T></td>
-                        <td className="px-2 py-2 font-mono text-white/70">{f.canto}</td>
-                        <td className="px-2 py-2 font-mono text-white/70">{f.barrenos || "—"}</td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-              <p className="mt-3 text-[12px] text-white/40">
-                <T>Canto: L = orillas largas, C = orillas cortas. Medidas en mm. «+2» junto al nombre: hay otras piezas iguales (pasa el cursor para verlas).</T>
-              </p>
-              {m.medidas.fondo > estado.fondo && (
-                <p className="mt-1.5 text-[12px] text-white/40">
-                  <T>{`El fondo que eliges (${mm(estado.fondo)} mm) es el del cuerpo: costados y piso miden eso. Arriba dice ${mm(m.medidas.fondo)} mm porque las puertas y frentes suman su grueso al frente.`}</T>
-                </p>
-              )}
-              {herrajes.length > 0 && (
-                <>
-                  <div className="mt-7" />
-                  <Titulo>Herrajes y compras</Titulo>
-                  <ul className="grid gap-x-8 gap-y-1.5 text-[13px] sm:grid-cols-2">
-                    {herrajes.map((c, i) => (
-                      <li key={i} className="flex items-baseline justify-between gap-3 border-b border-white/[0.06] py-1.5">
-                        <span className="text-white/80"><T>{c.nombre}</T></span>
-                        <span className="font-mono text-[#F7A45C]">×{c.cantidad}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
+            <div className="min-h-0 min-w-0 flex-1 overflow-auto p-5">
+              <ListaCorte filas={filas} sel={sel} setSel={setSel} numero={numero} herrajes={herrajes} notaFondo={m.medidas.fondo > estado.fondo ? `El fondo que eliges (${mm(estado.fondo)} mm) es el del cuerpo: costados y piso miden eso. Arriba dice ${mm(m.medidas.fondo)} mm porque las puertas y frentes suman su grueso al frente.` : null} />
             </div>
           )}
 
           {espacio === "hojas" && (
-            <div className="min-h-0 flex-1 overflow-auto p-5">
+            <div className="min-h-0 min-w-0 flex-1 overflow-auto p-5">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 [&>h2]:mb-0">
                 <Titulo>Acomodo en hojas</Titulo>
                 <label className="ml-auto flex cursor-pointer items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-white/45" title={t("Con veta, las piezas no se giran en la hoja: se ve pareja, pero puede usar más hojas.")}>
@@ -866,6 +815,7 @@ export function EstudioMuebles() {
               {ok && acomodo && <RetazosTrabajo retazos={retazos} origen={estado.nombre || plantilla.nombre} inventario={misRetazos.inventario} cambiar={misRetazos.cambiar} fallo={misRetazos.fallo} recientes={misRetazos.recientes} usar={usarRetazos && retazosListos.length > 0} alUsar={setUsarRetazos} usados={[...acomodo.enRetazos, ...(recorte?.enRetazos || [])].map((r) => r.id)} hojasAhorradas={Math.max(0, (acomodoBase?.hojas.length || 0) - acomodo.hojas.length)} />}
             </div>
           )}
+          </div>
 
           {/* historial */}
           <div className="flex items-center gap-4 border-t border-white/[0.08] px-4 py-2.5">
@@ -895,6 +845,7 @@ export function EstudioMuebles() {
                 )
               })}
             </ol>
+            <BotonesPaneles sinIzq={sinIzq} sinDer={sinDer} dividir={dividir} puedeDividir={espacio !== "diseno"} alIzq={() => setSinIzq(!sinIzq)} alDer={() => setSinDer(!sinDer)} alDividir={() => setDividir(!dividir)} />
             <span className="shrink-0 font-mono text-[11px] tracking-wider text-white/45">
               <span className="hidden text-white/70 md:inline"><T>{pasos[pos]?.etiqueta || ""}</T> · </span>
               {String(pos + 1).padStart(2, "0")} / {String(pasos.length).padStart(2, "0")}
@@ -903,7 +854,7 @@ export function EstudioMuebles() {
         </section>
 
         {/* derecha: parámetros y salida */}
-        <aside className="flex w-full shrink-0 flex-col border-t border-white/[0.08] lg:w-[328px] lg:border-l lg:border-t-0">
+        <aside className={`flex w-full shrink-0 flex-col border-t border-white/[0.08] lg:w-[328px] lg:border-l lg:border-t-0 ${sinDer ? "lg:hidden" : ""}`}>
           <div className="flex min-h-0 flex-1 flex-col gap-5 p-4 lg:overflow-y-auto">
             {paso === 1 && (
             <>
