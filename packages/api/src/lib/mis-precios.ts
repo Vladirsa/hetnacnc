@@ -107,6 +107,13 @@ export function normalizarTarifas(cuerpo: any): Record<string, any> {
   return out
 }
 
+/** ¿Cobra el dibujo o diseño? "no" | "si" (aparte) | "descuenta" (lo cobra y lo descuenta si fabrica). null = no lo ha dicho. */
+export function normalizarDiseno(v: any): { cobra: "no" | "si" | "descuenta"; desde?: number } | null {
+  if (!v || !["no", "si", "descuenta"].includes(v.cobra)) return null
+  const desde = Math.round(num(v.desde))
+  return { cobra: v.cobra, ...(v.cobra !== "no" && desde > 0 ? { desde } : {}) }
+}
+
 const meta = (m: any) => (typeof m === "string" ? JSON.parse(m) : m) || {}
 
 export async function leerMisPrecios(knex: any, sellerId: string, cfg?: ConfigPrecios | null) {
@@ -120,6 +127,7 @@ export async function leerMisPrecios(knex: any, sellerId: string, cfg?: ConfigPr
   return {
     handle: s?.handle || null,
     tarifas,
+    diseno: normalizarDiseno(perfil.diseno),
     servicios,
     procesos_corte: PROCESOS_CORTE.map((p) => p.proceso),
     procesos_3d: [...PROCESOS_3D],
@@ -131,11 +139,12 @@ export async function leerMisPrecios(knex: any, sellerId: string, cfg?: ConfigPr
 
 export async function guardarMisPrecios(knex: any, sellerId: string, cuerpo: any) {
   const tarifas = normalizarTarifas(cuerpo)
-  // Sólo se toca perfil.tarifas: lo demás del perfil queda como está
+  const diseno = normalizarDiseno(cuerpo?.diseno)
+  // Sólo se tocan perfil.tarifas y perfil.diseno: lo demás del perfil queda como está
   await knex.raw(
-    `update seller set metadata = jsonb_set(coalesce(metadata, '{}'::jsonb), '{perfil}', coalesce(metadata->'perfil', '{}'::jsonb) || jsonb_build_object('tarifas', ?::jsonb)) where id = ?`,
-    [JSON.stringify(tarifas), sellerId]
+    `update seller set metadata = jsonb_set(coalesce(metadata, '{}'::jsonb), '{perfil}', coalesce(metadata->'perfil', '{}'::jsonb) || jsonb_build_object('tarifas', ?::jsonb, 'diseno', ?::jsonb)) where id = ?`,
+    [JSON.stringify(tarifas), JSON.stringify(diseno), sellerId]
   )
-  return tarifas
+  return { tarifas, diseno }
 }
 

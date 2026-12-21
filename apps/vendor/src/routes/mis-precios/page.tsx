@@ -72,6 +72,7 @@ export default function MisPreciosPage() {
   const [error, setError] = useState("")
   const [tar, setTar] = useState({})
   const [desc, setDesc] = useState([{ desde: "", pct: "" }, { desde: "", pct: "" }, { desde: "", pct: "" }])
+  const [diseno, setDiseno] = useState({ cobra: "", desde: "" })
   const [cantidad, setCantidad] = useState(10)
   const [guardando, setGuardando] = useState(false)
   const [msg, setMsg] = useState(null)
@@ -92,6 +93,7 @@ export default function MisPreciosPage() {
           inicial[p] = Object.fromEntries(["hora", "preparacion", "cm3", "gramo", "minimo"].map((c) => [c, txt(o[c])]))
         }
         setTar(inicial)
+        setDiseno({ cobra: d.diseno?.cobra || "", desde: txt(d.diseno?.desde) })
         const con = Object.values(t).find((x) => Array.isArray(x?.descuentos) && x.descuentos.length)
         const ds = con ? con.descuentos.slice(0, 3).map((x) => ({ desde: String(x.desde), pct: String(x.pct) })) : []
         while (ds.length < 3) ds.push({ desde: "", pct: "" })
@@ -141,11 +143,11 @@ export default function MisPreciosPage() {
         method: "POST",
         credentials: "include",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ tarifas: tar, descuentos: desc }),
+        body: JSON.stringify({ tarifas: tar, descuentos: desc, diseno }),
       })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j.message || "No se pudo guardar. Intenta de nuevo.")
-      setDatos((d) => ({ ...d, tarifas: j.tarifas }))
+      setDatos((d) => ({ ...d, tarifas: j.tarifas, diseno: j.diseno }))
       setMsg({ ok: true, t: Object.keys(j.tarifas).length ? "Precios guardados. En corte, el cliente que sube su archivo ya ve tu estimado." : "Guardado. Sin precios, el cliente no ve estimado junto a tu taller." })
     } catch (e) {
       setMsg({ ok: false, t: e.message })
@@ -260,6 +262,22 @@ export default function MisPreciosPage() {
             )
           })}
         </div>
+      </section>
+
+      <section style={S.card}>
+        <h2 style={S.h2}><span style={S.num}>4</span><T>El dibujo o diseño de la pieza</T></h2>
+        <p style={S.hint}><T>Muchos clientes llegan sólo con una foto, sin medidas. Diles desde antes si les cobras el dibujo con medidas; lo ven junto a tu taller al cotizar.</T></p>
+        <div style={{ display: "grid", gap: 6, fontSize: 14 }}>
+          {[["no", "No lo cobro: va incluido si fabrican conmigo"], ["descuenta", "Lo cobro y lo descuento si fabrican conmigo"], ["si", "Lo cobro aparte"]].map(([v, etiqueta]) => (
+            <label key={v} style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer" }}>
+              <input type="radio" name="cobro_diseno" checked={diseno.cobra === v} onChange={() => { setMsg(null); setDiseno((x) => ({ ...x, cobra: v })) }} />
+              <T>{etiqueta}</T>
+            </label>
+          ))}
+        </div>
+        {(diseno.cobra === "si" || diseno.cobra === "descuenta") && (
+          <label style={{ ...S.label, marginTop: 8, maxWidth: 220 }}><T>Desde $ (opcional)</T><input style={S.input} inputMode="decimal" aria-label="Dibujo desde" value={diseno.desde} onChange={(e) => { setMsg(null); setDiseno((x) => ({ ...x, desde: e.target.value })) }} /></label>
+        )}
       </section>
 
       <section style={{ ...S.card, background: "#F3F1EA" }}>

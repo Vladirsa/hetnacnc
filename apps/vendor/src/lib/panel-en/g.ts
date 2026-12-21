@@ -55,4 +55,10 @@ export const PANEL_EN_G: Record<string, string> = {
   "3. Pon tus precios (para que el cliente vea tu estimado)": "3. Set your prices (so the customer sees your estimate)",
   "No es obligatorio, pero es lo que hace que un cliente te elija: tu precio por material, tu pedido mínimo y tus descuentos. Trae una referencia para empezar y lo cambias cuando quieras.": "Not required, but it's what makes a customer pick you: your price per material, your minimum order and your discounts. It comes with a reference to start from and you can change it anytime.",
   "Recomendado": "Recommended",
+  "El dibujo o diseño de la pieza": "The drawing or design of the part",
+  "Muchos clientes llegan sólo con una foto, sin medidas. Diles desde antes si les cobras el dibujo con medidas; lo ven junto a tu taller al cotizar.": "Many customers arrive with just a photo and no dimensions. Tell them up front whether you charge for the dimensioned drawing; they see it next to your shop when quoting.",
+  "No lo cobro: va incluido si fabrican conmigo": "I don't charge for it: included if they fabricate with me",
+  "Lo cobro y lo descuento si fabrican conmigo": "I charge for it and deduct it if they fabricate with me",
+  "Lo cobro aparte": "I charge for it separately",
+  "Desde $ (opcional)": "From $ (optional)",
 }

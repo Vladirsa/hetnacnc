@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { CreditoIp, TuUbicacion } from "@/components/hetna/ubicacion/TuUbicacion"
+import { textoCobroDiseno } from "@/lib/cotizar/medidas-obligatorias"
 import { type MedidaPieza, esTarifa2D, estimar, familiaMaterial, pesos } from "@/lib/hetna/estimado"
 import { textoRespuesta, type Taller } from "@/lib/hetna/talleres"
 import { claveOrden, compararClaves, desdeHoja } from "@/lib/hetna/orden-talleres"
@@ -175,6 +176,7 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5, 
                       {t.perfil.calificacion ? ` · ★ ${t.perfil.calificacion.toFixed(1)}${t.perfil.resenas ? ` (${t.perfil.resenas})` : ""}` : ""}
                       <T>{t.perfil.entrega ? ` · ${t.perfil.entrega}` : ""}</T>
                     </p>
+                    {t.perfil.diseno && <p className="text-[12px] text-[#40403A]" data-testid="cobro-diseno"><T>{textoCobroDiseno(t.perfil.diseno)}</T></p>}
                     {(t.perfil.medido?.respuesta_horas != null || !!t.perfil.medido?.terminados || hoja !== null) && (
                       <p className="text-[12px] text-[#40403A]" data-testid="datos-taller">
                         {[
