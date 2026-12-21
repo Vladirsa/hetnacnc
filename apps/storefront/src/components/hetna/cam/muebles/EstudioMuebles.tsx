@@ -54,6 +54,7 @@ import { useRetazos } from "./useRetazos"
 import { retazosDeAcomodo } from "@/lib/muebles/retazos"
 import { CatalogoMuebles } from "./CatalogoMuebles"
 import { GrosorReal } from "./GrosorReal"
+import { RecorteZoclo } from "./RecorteZoclo"
 import { useInterior } from "./useInterior"
 import { ListaCorte } from "./ListaCorte"
 import { ligaPieza } from "@/lib/muebles/ligaPieza"
@@ -813,6 +814,7 @@ export function EstudioMuebles() {
               {conCajones ? deslizador("cajones") : deslizador("repisas")}
               {maxDivisiones(estado) > 0 && <Deslizador key={`${plantilla.id}-div`} etiqueta="Divisiones" valor={divisionesDe(estado)} limite={{ min: 0, max: maxDivisiones(estado), paso: 1 }} sufijo="" cambiar={(v) => setEstado((e) => ({ ...e, divisiones: v || undefined, divisionesEn: undefined }))} soltar={() => confirmar(`Divisiones ${divisionesDe(vivo.current)}`)} />}
               {deslizador("zoclo")}
+              <RecorteZoclo estado={estado} cambiar={cambiar} />
               {plantilla.cocina && (
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   <Opcion activo={estado.conAltos} onClick={() => cambiar({ conAltos: !estado.conAltos }, estado.conAltos ? "Sin altos" : "Con altos")}>
