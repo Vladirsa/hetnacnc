@@ -189,8 +189,7 @@ export default function EnviosHetnaPage() {
           (packages/api/src/lib/envio-hetna.ts). Montos en empresa.ts */}
       <div className="mb-5 rounded-2xl border border-[#F2A25F]/50 bg-[#FFF6EC] px-5 py-4 text-[15px] text-[#142033]" data-testid="envio-estandar">
         <p className="font-bold">
-          <TS>Envío estándar a todo México:</TS> ${EMPRESA.envioEstandar} MXN. <TS>Gratis en compras desde</TS> $
-          {EMPRESA.envioGratisDesde.toLocaleString("en-US")} MXN.
+          <TS>El envío estándar de tus compras se calcula con tu código postal: pagas lo que cotiza la paquetería.</TS>
         </p>
         <p className="mt-1 text-[#4A4740]">
           <TS>Preparación de</TS> {EMPRESA.entregaPreparacion} <TS>días hábiles y entrega de</TS> {EMPRESA.entregaTransporte}{" "}
