@@ -16,7 +16,7 @@ export function entradaActiva(p: { href: string; tambien?: string[] }, ruta: str
 }
 
 /** Pantallas unidas: una sola entrada del menú con varias secciones adentro. */
-export type SeccionUnida = { href: string; herramienta: "subir" | "lab" | "torno" | "simulador" | "disenar" | "accesorios"; titulo: string; nota: string }
+export type SeccionUnida = { href: string; herramienta: "subir" | "lab" | "torno" | "simulador" | "disenar" | "accesorios" | "armar3d"; titulo: string; nota: string }
 export const SECCIONES_MAQUINAR: SeccionUnida[] = [
   { href: "/cam/subir", herramienta: "subir", titulo: "Router, láser y plasma", nota: "corte y grabado 2D → G-code" },
   { href: "/cam/lab", herramienta: "lab", titulo: "3, 4 y 5 ejes", nota: "relieves y piezas 3D: STL, STEP u OBJ → G-code" },
@@ -27,6 +27,8 @@ export const SECCIONES_MAQUINAR: SeccionUnida[] = [
 export const SECCIONES_DISENAR: SeccionUnida[] = [
   { href: "/cam/disenar", herramienta: "disenar", titulo: "Vectores y relieve", nota: "dibuja vectores, texto y formas" },
   { href: "/cam/accesorios", herramienta: "accesorios", titulo: "Accesorios", nota: "molduras, paneles tallados y costillas" },
+  // liga al Diseño libre de Muebles: el armado con tableros en 3D y su despiece viven allá
+  { href: "/cam/muebles?modo=libre", herramienta: "armar3d", titulo: "Armar en 3D", nota: "arma un mueble tablero por tablero y sácale el despiece" },
 ]
 /** Las secciones de la pantalla unida a la que pertenece una herramienta (o null si va sola). */
 export function seccionesDe(herramienta: string | null): SeccionUnida[] | null {
