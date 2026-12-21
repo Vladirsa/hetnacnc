@@ -27,6 +27,7 @@ import { listLearningArticles } from "@/lib/data/learning-articles"
 import { PLANOS } from "@/lib/planos/modelos"
 import { listCourses } from "@/lib/data/courses"
 import { trabajosAbiertos } from "@/lib/trabajos/datos"
+import { leerDirectorio } from "@/lib/cotizador/taller-publico"
 import { ESTADOS_LICITACION } from "@/lib/licitaciones-gobierno/estados"
 import { SITIO_CANONICO } from "@/lib/helpers/hreflang"
 import { CIUDADES, GUIAS, enCiudad, tallerDeGuia } from "@/lib/seo/guias"
@@ -99,6 +100,14 @@ const FIJAS: [string, Frecuencia, number][] = [
   ["/foro-cnc/eventos", "weekly", 0.6],
   ["/talleres/fundadores", "weekly", 0.7],
   ["/talleres/ranking", "daily", 0.7],
+  // Públicas e indexables que no estaban en el mapa (revisión del 21 dic 2026: se compararon todas las
+  // páginas del sitio contra este archivo)
+  ["/artesanos", "weekly", 0.6],
+  ["/novedades", "daily", 0.7],
+  ["/paquetes", "weekly", 0.6],
+  ["/talleres/sello", "monthly", 0.5],
+  ["/t", "weekly", 0.7], // directorio de talleres que cotizan en línea
+  ["/rastrear", "yearly", 0.2],
   ["/servicios/envios-hetna", "monthly", 0.6],
   ["/servicios/envios-hetna/condiciones", "yearly", 0.3],
   ["/planos", "weekly", 0.7],
@@ -224,6 +233,8 @@ export async function entradasMapa(archivo: ArchivoMapa): Promise<Entrada[]> {
     case "talleres":
       return [
         ...(await listarTalleres().catch(() => [])).map((t) => pagina(`/talleres/${t.handle}`, "weekly", 0.6, hoy)),
+        // Cada taller con cotizador en línea tiene su página /t/<slug> (sube tu archivo y pide cotización): faltaban en el mapa
+        ...(await leerDirectorio()).filter((t) => /^[a-z0-9-]{1,60}$/.test(t.slug)).map((t) => pagina(`/t/${t.slug}`, "weekly", 0.6, hoy)),
         // "Talleres CNC en <estado>": sólo los estados con suficientes empresas (lib/seo/estados.ts)
         ...(await estadosIndexables()).map((x) => pagina(rutaEstado(x.ciudad), "weekly", 0.7, hoy)),
         // "Corte láser en <estado>", "Router CNC en <estado>"…: sólo con suficientes talleres de ese servicio
