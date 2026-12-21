@@ -5,7 +5,7 @@
 import { AbstractFulfillmentProviderService } from "@medusajs/framework/utils"
 import { SkydropxClient, mejorTarifa } from "./client"
 import { tarifaRapida, armarPaquete } from "./tarifas"
-import { precioEstandar, totalDelCarrito } from "../../lib/envio-hetna"
+import { ESPERA_COTIZACION_MS, respaldoEstandar } from "../../lib/envio-hetna"
 
 type Opciones = {
   clientId: string
@@ -90,35 +90,39 @@ export default class SkydropxProviderService extends AbstractFulfillmentProvider
     // el envío gratis del taller es el económico; el express se cobra
     if (!express && envioGratisDelTaller(context)) return { calculated_amount: 0, is_calculated_price_tax_inclusive: true }
     const { paquete, real } = armarPaquete(renglonesDelTaller(context), PAQUETE_BASE)
-    // Estándar: $199 por paquete, gratis con carrito desde $3,000; más de 10 kg
-    // facturables se cotiza en vivo (lib/envio-hetna.ts)
-    if (!express) {
-      const fijo = precioEstandar(paquete, totalDelCarrito(context?.items))
-      if (fijo !== null) {
-        console.log(`[skydropx] estándar tarifa fija: ${fijo} (paquete ${JSON.stringify(paquete)})`)
-        return { calculated_amount: fijo, is_calculated_price_tax_inclusive: true }
-      }
-    }
     const cp = context?.shipping_address?.postal_code
     if (!cp) throw new Error("Falta el código postal de destino")
     const origen = origenDe(context, this.opts)
     // Mensaje de diagnóstico: permite ver en los registros si se usó el peso real o el paquete base
     console.log(`[skydropx] cotizando ${origen.cp} → CP ${cp} con paquete ${real ? "REAL" : "BASE"}: ${JSON.stringify(paquete)} opción ${optionData?.id}`)
-    const cot = await this.cliente.cotizar(
-      origen,
-      {
-        cp,
-        estado: context.shipping_address.province,
-        ciudad: context.shipping_address.city,
-        colonia: context.shipping_address.address_2,
-      },
-      paquete
-    )
     const margen = this.opts.margenPct ?? 0
-    const t = express ? tarifaRapida(cot, margen) : mejorTarifa(cot, margen)
-    if (!t) throw new Error("Sin tarifas disponibles para ese destino")
-    console.log(`[skydropx] ${express ? "express" : "económico"}: ${t.paqueteria} ${t.servicio} ${t.dias} días costo ${t.costo} precio ${t.precio}`)
-    return { calculated_amount: t.precio, is_calculated_price_tax_inclusive: true }
+    try {
+      let reloj: ReturnType<typeof setTimeout> | undefined
+      const cot = await Promise.race([
+        this.cliente.cotizar(
+          origen,
+          {
+            cp,
+            estado: context.shipping_address.province,
+            ciudad: context.shipping_address.city,
+            colonia: context.shipping_address.address_2,
+          },
+          paquete
+        ),
+        new Promise<never>((_, no) => { reloj = setTimeout(() => no(new Error("La paquetería tardó demasiado en cotizar")), ESPERA_COTIZACION_MS) }),
+      ]).finally(() => clearTimeout(reloj))
+      const t = express ? tarifaRapida(cot, margen) : mejorTarifa(cot, margen)
+      if (!t) throw new Error("Sin tarifas disponibles para ese destino")
+      console.log(`[skydropx] ${express ? "express" : "económico"}: ${t.paqueteria} ${t.servicio} ${t.dias} días costo ${t.costo} precio ${t.precio}`)
+      return { calculated_amount: t.precio, is_calculated_price_tax_inclusive: true }
+    } catch (e) {
+      // Estándar de hasta 10 kg: si la paquetería no cotiza, se cobra el respaldo
+      // para no perder la venta (lib/envio-hetna.ts). Express y más de 10 kg, no.
+      const respaldo = express ? null : respaldoEstandar(paquete)
+      if (respaldo === null) throw e
+      console.warn(`[skydropx] sin cotización (${(e as Error).message}): se cobra el respaldo de ${respaldo}`)
+      return { calculated_amount: respaldo, is_calculated_price_tax_inclusive: true }
+    }
   }
   // Fases 2 y 3 (guías y rastreo) aún no implementadas.
   async createFulfillment() {

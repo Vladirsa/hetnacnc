@@ -23,7 +23,6 @@
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 
 import { obtenerPerfilDigital } from "./envios-automaticos"
-import { ENVIO_ESTANDAR, ENVIO_GRATIS_DESDE } from "./envio-hetna"
 
 const NOMBRE_RECOGER = "Recoger en taller"
 const NOMBRE_DIGITAL = "Entrega digital"
@@ -186,14 +185,10 @@ export async function preciosDeEnvio(container, sellerIds: string[]): Promise<Re
         opciones.map(async (o) => {
           const p = await leerPreciosDeOpcion(container, o.id)
           if (o.price_type !== "calculated") return p
-          // Envío HETNA calculado (modules/skydropx): el económico cobra la tarifa
-          // fija de lib/envio-hetna.ts ($199, gratis desde $3,000) y no el precio
-          // guardado en la opción, que ya no se usa (prueba con 20 celulares,
-          // dic 2026: la ficha decía $150 y el pago cobraba $199). El express se
-          // cotiza en vivo y no tiene precio que enseñar antes del carrito.
-          if (o.data?.id !== "envios-hetna") return { precio: null, gratis_desde: null }
-          const gratisTaller = p.gratis_desde > 0 ? p.gratis_desde : null
-          return { precio: ENVIO_ESTANDAR, gratis_desde: gratisTaller ? Math.min(gratisTaller, ENVIO_GRATIS_DESDE) : ENVIO_GRATIS_DESDE }
+          // Envío HETNA calculado (modules/skydropx): se cotiza en vivo con el código
+          // postal (lib/envio-hetna.ts), así que no hay precio que enseñar antes del
+          // carrito. La ficha dice «se calcula con tu código postal».
+          return { precio: null, gratis_desde: null }
         })
       )
       for (const p of precios) {

@@ -354,7 +354,6 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
   const precioOpcion = (option: any) =>
     option.price_type === 'flat' ? option.amount : calculatedPricesMap[option.id];
   const dinero = (n: number) => convertToLocale({ amount: n, currency_code: cart?.currency_code });
-  const faltaGratis = Math.max(0, 3000 - (cart?.item_subtotal || 0));
   // "Envío económico" es el nombre guardado en las opciones de cada taller; al
   // cliente se le dice "Envío estándar", como en /servicios/envios-hetna
   const nombreEnvio = (n: string) => (/env[ií]o econ[oó]mico/i.test(n) ? 'Envío estándar' : n);
@@ -482,11 +481,6 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
               </div>
             );
           })}
-          {faltaGratis > 0 && (
-            <p className="text-[13px] text-[#44433D]">
-              💡 <T>Agrega</T> {dinero(faltaGratis)} <T>más y tu envío estándar es</T> <b className="text-[#17803F]"><T>gratis</T></b>.
-            </p>
-          )}
         </div>
       )}
       <ErrorMessage error={error} data-testid="delivery-option-error-message" />
