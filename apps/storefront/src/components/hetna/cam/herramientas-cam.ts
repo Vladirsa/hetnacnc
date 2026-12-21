@@ -4,8 +4,8 @@
 // y el simulador para probarlo. Cada liga de siempre (/cam/subir, /cam/lab, /cam/torno, /cam/simulador)
 // sigue existiendo: ahora se llega a ellas por la barra de secciones de Maquinar.
 export const PESTANAS: { href: string; corto: string; nombre: string; icono: string; grupo: string; tambien?: string[] }[] = [
-  { href: "/cam/disenar", corto: "Diseñar", nombre: "dibuja vectores, texto y formas", icono: "disenar", grupo: "Diseñar" },
-  { href: "/cam/muebles", corto: "Muebles", nombre: "cocinas, muebles y accesorios", icono: "muebles", grupo: "Diseñar", tambien: ["/cam/accesorios"] },
+  { href: "/cam/disenar", corto: "Diseñar", nombre: "vectores, texto, formas y accesorios", icono: "disenar", grupo: "Diseñar", tambien: ["/cam/accesorios"] },
+  { href: "/cam/muebles", corto: "Muebles", nombre: "cocinas y muebles 3D", icono: "muebles", grupo: "Diseñar" },
   { href: "/cam/subir", corto: "Maquinar", nombre: "genera el G-code y simúlalo", icono: "3d", grupo: "Maquinar", tambien: ["/cam/lab", "/cam/torno", "/cam/simulador"] },
 ]
 
@@ -16,19 +16,20 @@ export function entradaActiva(p: { href: string; tambien?: string[] }, ruta: str
 }
 
 /** Pantallas unidas: una sola entrada del menú con varias secciones adentro. */
-export type SeccionUnida = { href: string; herramienta: "subir" | "lab" | "torno" | "simulador" | "muebles" | "accesorios"; titulo: string; nota: string }
+export type SeccionUnida = { href: string; herramienta: "subir" | "lab" | "torno" | "simulador" | "disenar" | "accesorios"; titulo: string; nota: string }
 export const SECCIONES_MAQUINAR: SeccionUnida[] = [
   { href: "/cam/subir", herramienta: "subir", titulo: "Router, láser y plasma", nota: "corte y grabado 2D → G-code" },
   { href: "/cam/lab", herramienta: "lab", titulo: "3, 4 y 5 ejes", nota: "relieves y piezas 3D: STL, STEP u OBJ → G-code" },
   { href: "/cam/torno", herramienta: "torno", titulo: "Torno", nota: "eje rotativo → G-code" },
   { href: "/cam/simulador", herramienta: "simulador", titulo: "Simulador", nota: "prueba tu G-code antes de cortar" },
 ]
-export const SECCIONES_MUEBLES: SeccionUnida[] = [
-  { href: "/cam/muebles", herramienta: "muebles", titulo: "Muebles", nota: "cocinas y muebles 3D" },
-  { href: "/cam/accesorios", herramienta: "accesorios", titulo: "Accesorios", nota: "piezas listas para fabricar" },
+// Accesorios (molduras, paneles tallados y costillas) son piezas que se diseñan, no muebles: van con Diseñar (21 dic 2026).
+export const SECCIONES_DISENAR: SeccionUnida[] = [
+  { href: "/cam/disenar", herramienta: "disenar", titulo: "Vectores y relieve", nota: "dibuja vectores, texto y formas" },
+  { href: "/cam/accesorios", herramienta: "accesorios", titulo: "Accesorios", nota: "molduras, paneles tallados y costillas" },
 ]
 /** Las secciones de la pantalla unida a la que pertenece una herramienta (o null si va sola). */
 export function seccionesDe(herramienta: string | null): SeccionUnida[] | null {
-  for (const lista of [SECCIONES_MAQUINAR, SECCIONES_MUEBLES]) if (lista.some((x) => x.herramienta === herramienta)) return lista
+  for (const lista of [SECCIONES_MAQUINAR, SECCIONES_DISENAR]) if (lista.some((x) => x.herramienta === herramienta)) return lista
   return null
 }
