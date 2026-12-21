@@ -5,7 +5,7 @@
 import { AbstractFulfillmentProviderService } from "@medusajs/framework/utils"
 import { SkydropxClient, mejorTarifa } from "./client"
 import { tarifaRapida, armarPaquete } from "./tarifas"
-import { ESPERA_COTIZACION_MS, respaldoEstandar } from "../../lib/envio-hetna"
+import { ESPERA_COTIZACION_MS, respaldoEstandar, totalDelCarrito } from "../../lib/envio-hetna"
 
 type Opciones = {
   clientId: string
@@ -36,6 +36,22 @@ export function envioGratisDelTaller(context: any): boolean {
   const ids = new Set(gratis)
   return renglones.length > 0 && renglones.every((i) => ids.has(i?.id))
 }
+
+/**
+ * «Envío gratis desde $X» del taller (lo pone en su panel, Envíos): el carrito
+ * completo llega a su monto. Lo pasa el hook workflows/hooks/envio-por-taller.ts.
+ */
+export function carritoLlegaAlGratisDelTaller(context: any): boolean {
+  const almacen = context?.from_location?.id as string | undefined
+  const desde = Number(almacen ? context?.hetna_gratis_desde_por_almacen?.[almacen] : 0)
+  return desde > 0 && totalDelCarrito(context?.items) >= desde
+}
+
+// Cotizaciones recientes: el económico y el express piden la misma, y Medusa
+// vuelve a calcular al elegir el envío y al refrescar el carrito. Así el pago
+// no espera a la paquetería cada vez y el precio no cambia entre un paso y otro.
+const COTIZACIONES = new Map<string, { hasta: number; cot: any }>()
+const MINUTOS_COTIZACION = 10
 
 export function renglonesDelTaller(context: any): any[] {
   const items = (context?.items || []) as any[]
@@ -88,7 +104,7 @@ export default class SkydropxProviderService extends AbstractFulfillmentProvider
   async calculatePrice(optionData: any, _data: any, context: any) {
     const express = optionData?.id === "envios-hetna-express"
     // el envío gratis del taller es el económico; el express se cobra
-    if (!express && envioGratisDelTaller(context)) return { calculated_amount: 0, is_calculated_price_tax_inclusive: true }
+    if (!express && (envioGratisDelTaller(context) || carritoLlegaAlGratisDelTaller(context))) return { calculated_amount: 0, is_calculated_price_tax_inclusive: true }
     const { paquete, real } = armarPaquete(renglonesDelTaller(context), PAQUETE_BASE)
     const cp = context?.shipping_address?.postal_code
     if (!cp) throw new Error("Falta el código postal de destino")
@@ -97,20 +113,26 @@ export default class SkydropxProviderService extends AbstractFulfillmentProvider
     console.log(`[skydropx] cotizando ${origen.cp} → CP ${cp} con paquete ${real ? "REAL" : "BASE"}: ${JSON.stringify(paquete)} opción ${optionData?.id}`)
     const margen = this.opts.margenPct ?? 0
     try {
-      let reloj: ReturnType<typeof setTimeout> | undefined
-      const cot = await Promise.race([
-        this.cliente.cotizar(
-          origen,
-          {
-            cp,
-            estado: context.shipping_address.province,
-            ciudad: context.shipping_address.city,
-            colonia: context.shipping_address.address_2,
-          },
-          paquete
-        ),
-        new Promise<never>((_, no) => { reloj = setTimeout(() => no(new Error("La paquetería tardó demasiado en cotizar")), ESPERA_COTIZACION_MS) }),
-      ]).finally(() => clearTimeout(reloj))
+      const destino = {
+        cp,
+        estado: context.shipping_address.province,
+        ciudad: context.shipping_address.city,
+        colonia: context.shipping_address.address_2,
+      }
+      const llave = JSON.stringify([origen.cp, cp, paquete])
+      const guardada = COTIZACIONES.get(llave)
+      let cot = guardada && guardada.hasta > Date.now() ? guardada.cot : null
+      if (!cot) {
+        let reloj: ReturnType<typeof setTimeout> | undefined
+        cot = await Promise.race([
+          this.cliente.cotizar(origen, destino, paquete),
+          new Promise<never>((_, no) => { reloj = setTimeout(() => no(new Error("La paquetería tardó demasiado en cotizar")), ESPERA_COTIZACION_MS) }),
+        ]).finally(() => clearTimeout(reloj))
+        if ((cot?.rates || []).length) {
+          if (COTIZACIONES.size > 500) COTIZACIONES.clear()
+          COTIZACIONES.set(llave, { hasta: Date.now() + MINUTOS_COTIZACION * 60_000, cot })
+        }
+      }
       const t = express ? tarifaRapida(cot, margen) : mejorTarifa(cot, margen)
       if (!t) throw new Error("Sin tarifas disponibles para ese destino")
       console.log(`[skydropx] ${express ? "express" : "económico"}: ${t.paqueteria} ${t.servicio} ${t.dias} días costo ${t.costo} precio ${t.precio}`)

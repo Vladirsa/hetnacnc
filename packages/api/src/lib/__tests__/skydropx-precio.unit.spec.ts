@@ -15,8 +15,7 @@ describe("precio del envío HETNA en el pago", () => {
   it("paquete chico: cobra lo cotizado, ya no el fijo", async () => {
     const s = servicio(async () => ({ rates: [tarifa(137, 3), tarifa(260, 1)] }))
     const r = await s.calculatePrice({ id: "envios-hetna" }, {}, ctx())
-    expect(r.calculated_amount).not.toBe(199)
-    expect(r.calculated_amount).toBeGreaterThan(0)
+    expect(r.calculated_amount).toBe(137)
   })
 
   it("carrito de más de $3,000 ya no sale gratis", async () => {
@@ -32,14 +31,42 @@ describe("precio del envío HETNA en el pago", () => {
     expect(cotizar).not.toHaveBeenCalled()
   })
 
+  it("el «gratis desde» del taller se cumple cuando el carrito llega a su monto", async () => {
+    const s = servicio(async () => ({ rates: [tarifa(137, 3)] }))
+    const base = { from_location: { id: "loc1" }, hetna_gratis_desde_por_almacen: { loc1: 2000 }, shipping_address: { postal_code: "06601" } }
+    expect((await s.calculatePrice({ id: "envios-hetna" }, {}, ctx({ ...base, items: [{ ...chico, subtotal: 2000 }] }))).calculated_amount).toBe(0)
+    expect((await s.calculatePrice({ id: "envios-hetna" }, {}, ctx({ ...base, items: [{ ...chico, subtotal: 1999 }] }))).calculated_amount).toBe(137)
+    // el express no es gratis
+    expect((await s.calculatePrice({ id: "envios-hetna-express" }, {}, ctx({ ...base, items: [{ ...chico, subtotal: 2000 }] }))).calculated_amount).toBeGreaterThan(0)
+  })
+
+  it("el económico y el express comparten una sola cotización", async () => {
+    const cotizar = jest.fn(async () => ({ rates: [tarifa(137, 3), tarifa(260, 1)] }))
+    const s = servicio(cotizar)
+    const c = ctx({ shipping_address: { postal_code: "06602" } })
+    await s.calculatePrice({ id: "envios-hetna" }, {}, c)
+    await s.calculatePrice({ id: "envios-hetna-express" }, {}, c)
+    await s.calculatePrice({ id: "envios-hetna" }, {}, c)
+    expect(cotizar).toHaveBeenCalledTimes(1)
+  })
+
+  it("si la paquetería tarda más de 12 s, el estándar chico cobra el respaldo", async () => {
+    jest.useFakeTimers()
+    const s = servicio(() => new Promise(() => undefined))
+    const pendiente = s.calculatePrice({ id: "envios-hetna" }, {}, ctx({ shipping_address: { postal_code: "06603" } }))
+    await jest.advanceTimersByTimeAsync(12_001)
+    expect((await pendiente).calculated_amount).toBe(199)
+    jest.useRealTimers()
+  })
+
   it("si la paquetería falla, el estándar chico cobra el respaldo de $199", async () => {
     const s = servicio(async () => { throw new Error("502") })
-    expect((await s.calculatePrice({ id: "envios-hetna" }, {}, ctx())).calculated_amount).toBe(199)
+    expect((await s.calculatePrice({ id: "envios-hetna" }, {}, ctx({ shipping_address: { postal_code: "06604" } }))).calculated_amount).toBe(199)
   })
 
   it("sin respaldo para el express ni para más de 10 kg", async () => {
     const s = servicio(async () => { throw new Error("502") })
-    await expect(s.calculatePrice({ id: "envios-hetna-express" }, {}, ctx())).rejects.toThrow()
+    await expect(s.calculatePrice({ id: "envios-hetna-express" }, {}, ctx({ shipping_address: { postal_code: "06605" } }))).rejects.toThrow()
     const pesado = { ...chico, variant: { ...chico.variant, weight: 15 } }
     await expect(s.calculatePrice({ id: "envios-hetna" }, {}, ctx({ items: [pesado] }))).rejects.toThrow()
   })
