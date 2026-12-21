@@ -83,6 +83,7 @@ function herrajes(p: PiezaVista): THREE.Object3D[] {
 export type CajaVista = { lo: Pt; hi: Pt }
 // patas y jaladeras (de catálogo): sólo se dibujan
 export type AccesorioVista = { tipo: "pata"; x: number; y: number; z0: number; z1: number; d: number } | { tipo: "jaladera"; a: Pt; b: Pt; sale: Pt } | { tipo: "tubo"; a: Pt; b: Pt; d: number }
+const FONDO_REALISTA = 0xece8e1 // pared clara y cálida de la vista realista
 const MAT_METAL = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.7, roughness: 0.35 })
 const MAT_PATA = new THREE.MeshStandardMaterial({ color: 0x2a2d31, metalness: 0.3, roughness: 0.6 })
 function cilindroEntre(a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE.Material) {
@@ -283,6 +284,7 @@ export default function Mueble3D({
   accesorios = SIN_ACCESORIOS,
   seleccion,
   explotar = 0,
+  realista = false,
   abrir = 0,
   aperturas,
   rayosX = false,
@@ -306,6 +308,7 @@ export default function Mueble3D({
   accesorios?: AccesorioVista[]
   seleccion: number | null // índice de la pieza
   explotar?: number // 0 a 1
+  realista?: boolean // vista para enseñar el mueble: piso, luz cálida y sin rejilla ni marcas de trabajo
   abrir?: number // 0 = cerrado, 1 = puertas y cajones abiertos (se anima)
   aperturas?: Aperturas // cómo se abre cada pieza y accesorio (sólo muebles derechos, sin tramos girados)
   rayosX?: boolean
@@ -341,12 +344,13 @@ export default function Mueble3D({
     encuadrado: boolean
     luz: THREE.DirectionalLight
     piso: THREE.Mesh
+    suelo: THREE.Mesh // piso de verdad, sólo en la vista realista
     cotasG: THREE.Group
     abierto: number // qué tan abiertas van puertas y cajones ahora (0 a 1)
     sucio: number // cuadros que faltan por dibujar (sólo se dibuja cuando algo cambia)
   } | null>(null)
-  const props = useRef({ seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar, resaltar, arrastreMueble, abrir, aperturas })
-  props.current = { seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar, resaltar, arrastreMueble, abrir, aperturas }
+  const props = useRef({ seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar, resaltar, arrastreMueble, abrir, aperturas, realista })
+  props.current = { seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar, resaltar, arrastreMueble, abrir, aperturas, realista }
   const [etiqueta, setEtiqueta] = useState<{ x: number; y: number; texto: string } | null>(null)
   const [listo, setListo] = useState(0)
 
@@ -361,6 +365,7 @@ export default function Mueble3D({
     pintarEscena(scene) // fondo blanco o negro según el botón de la barra
     const quitarTema = alCambiarTema(() => {
       pintarEscena(scene)
+      if (props.current.realista) scene.background = new THREE.Color(FONDO_REALISTA)
       if (st.current) st.current.sucio = Math.max(st.current.sucio, 2)
     })
     renderer.shadowMap.enabled = true
@@ -380,6 +385,11 @@ export default function Mueble3D({
     piso.rotation.x = -Math.PI / 2
     piso.receiveShadow = true
     scene.add(piso)
+    const suelo = new THREE.Mesh(new THREE.CircleGeometry(0.5, 64), new THREE.MeshStandardMaterial({ color: 0xd8d2c8, roughness: 0.95, metalness: 0 }))
+    suelo.rotation.x = -Math.PI / 2
+    suelo.receiveShadow = true
+    suelo.visible = false
+    scene.add(suelo)
     const cotasG = new THREE.Group()
     scene.add(cotasG)
     const luz2 = new THREE.DirectionalLight(0xffffff, 0.4)
@@ -397,7 +407,7 @@ export default function Mueble3D({
     scene.add(marca)
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enableDamping = true
-    st.current = { abierto: 0, scene, camera, renderer, controls, grupo, extras, fantasma, marca, rejilla: null, mallas: [], lineas: [], centro: new THREE.Vector3(), encuadrado: false, luz, piso, cotasG, sucio: 3 }
+    st.current = { abierto: 0, scene, camera, renderer, controls, grupo, extras, fantasma, marca, rejilla: null, mallas: [], lineas: [], centro: new THREE.Vector3(), encuadrado: false, luz, piso, suelo, cotasG, sucio: 3 }
 
     let activo = true
     // se dibuja sólo cuando la cámara se mueve o algo cambió: con el mueble quieto
@@ -908,6 +918,8 @@ export default function Mueble3D({
     const lado = Math.max(tam.x, tam.z) * 4
     s.piso.scale.set(lado, lado, 1)
     s.piso.position.set(centro.x, pisoY - 0.2, centro.z)
+    s.suelo.scale.set(lado * 2.5, lado * 2.5, 1)
+    s.suelo.position.set(centro.x, pisoY - 0.6, centro.z)
     // la luz que da sombra sigue al mueble
     const r2 = tam.length()
     s.luz.position.copy(centro.clone().add(new THREE.Vector3(0.45, 1.3, 0.7).normalize().multiplyScalar(r2 * 1.5)))
@@ -1053,6 +1065,28 @@ export default function Mueble3D({
     colocarAbiertas(s, aperturas, explotar > 0)
     s.sucio = Math.max(s.sucio, 2)
   }, [seleccion, rayosX, explotar, listo, resaltar, aperturas])
+
+  // vista realista: el mueble como se verá puesto (piso, luz cálida, sin rejilla ni marcas de trabajo)
+  useEffect(() => {
+    const s = st.current
+    if (!s) return
+    if (s.rejilla) s.rejilla.visible = !realista
+    s.piso.visible = !realista
+    s.suelo.visible = realista
+    for (const m of s.mallas) {
+      for (const h of m.children) if (h.userData.herraje) h.visible = !realista
+      // las aristas se quedan, muy tenues: separan un tablero del otro sin verse a dibujo técnico
+      const l = (m.children[0] as THREE.LineSegments).material as THREE.LineBasicMaterial
+      l.transparent = realista
+      l.opacity = realista ? 0.22 : 1
+      l.needsUpdate = true
+    }
+    s.renderer.toneMapping = realista ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping
+    s.renderer.toneMappingExposure = realista ? 1.12 : 1
+    if (realista) s.scene.background = new THREE.Color(FONDO_REALISTA)
+    else pintarEscena(s.scene)
+    s.sucio = Math.max(s.sucio, 3)
+  }, [realista, listo])
 
   // punto tocado (donde se agrega una repisa o se abre un hueco)
   useEffect(() => {

@@ -146,6 +146,7 @@ export function EstudioMuebles() {
   const [explotar, setExplotar] = useState(0)
   const [rayosX, setRayosX] = useState(false)
   const [abierto, setAbierto] = useState(false)
+  const [realista, setRealista] = useState(false)
   const [cotas, setCotas] = useState(true)
   const [vista, setVista] = useState<{ cual: VistaEstandar; n: number }>({ cual: "iso", n: 0 })
   const [ajustar, setAjustar] = useState(0)
@@ -719,7 +720,7 @@ export function EstudioMuebles() {
             <div className="relative flex min-h-0 flex-1 flex-col bg-[#0F151E]">
               <div className="relative min-h-[320px] flex-1">
               {ok ? (
-                <Mueble3D piezas={piezas3D} accesorios={m.accesorios} colocacion={escena?.colocacion} ambiente={escena?.ambiente} seleccion={sel} resaltar={resaltadas} explotar={explotar} abrir={abierto ? 1 : 0} aperturas={aperturas} rayosX={rayosX} cotas={cotas} editable={false} ajustar={ajustar} vista={vista} alSeleccionar={(i) => { setRama(null); setSel(i) }} />
+                <Mueble3D piezas={piezas3D} accesorios={m.accesorios} colocacion={escena?.colocacion} ambiente={escena?.ambiente} seleccion={sel} resaltar={resaltadas} explotar={explotar} abrir={abierto ? 1 : 0} aperturas={aperturas} rayosX={rayosX} realista={realista} cotas={cotas && !realista && !abierto} editable={false} ajustar={ajustar} vista={vista} alSeleccionar={(i) => { setRama(null); setSel(i) }} />
               ) : (
                 <div className="grid h-full place-items-center px-6 text-center text-[14px] text-white/55">
                   <T>{m.errores[0] || "Elige un mueble."}</T>
@@ -745,6 +746,7 @@ export function EstudioMuebles() {
                 </label>
                 <span className="hidden h-4 w-px bg-white/12 sm:block" />
                 {aperturas && <Pastilla activo={abierto} onClick={() => setAbierto(!abierto)}>Abrir</Pastilla>}
+                <Pastilla activo={realista} onClick={() => setRealista(!realista)}>Realista</Pastilla>
                 <Pastilla activo={rayosX} onClick={() => setRayosX(!rayosX)}>Rayos X</Pastilla>
                 <Pastilla activo={cotas} onClick={() => setCotas(!cotas)}>Cotas</Pastilla>
                 <Pastilla activo={false} onClick={() => setAjustar((n) => n + 1)}>Encuadrar</Pastilla>
