@@ -13,10 +13,12 @@ function init3D(){
   scene.add(new THREE.HemisphereLight(0xffffff,0x445566,0.75));
   const d1=new THREE.DirectionalLight(0xffffff,0.75);d1.position.set(120,-160,260);scene.add(d1);
   const d2=new THREE.DirectionalLight(0xffffff,0.35);d2.position.set(-200,140,80);scene.add(d2);
-  workGroup=new THREE.Group();workGroup.matrixAutoUpdate=false;scene.add(workGroup);
+  // todo lo que es pieza, sujeción y fresa cuelga de rootG: con el rotativo paralelo a Y se gira 90° para verlo como está en la máquina
+  rootG=new THREE.Group();scene.add(rootG);
+  workGroup=new THREE.Group();workGroup.matrixAutoUpdate=false;rootG.add(workGroup);
   pathGroup=new THREE.Group();workGroup.add(pathGroup);
   fixtureGroup=new THREE.Group();workGroup.add(fixtureGroup);
-  toolGroup=new THREE.Group();scene.add(toolGroup);
+  toolGroup=new THREE.Group();rootG.add(toolGroup);
   MAT.part=new THREE.MeshStandardMaterial({color:0x888888,metalness:0.15,roughness:0.55,side:THREE.DoubleSide});
   MAT.stock=new THREE.MeshStandardMaterial({color:0xaa8855,metalness:0,roughness:0.85,flatShading:true,side:THREE.DoubleSide,transparent:true,opacity:0.22,depthWrite:false});
   MAT.cutter=new THREE.MeshStandardMaterial({color:0xd4d9de,metalness:0.8,roughness:0.28});
@@ -179,7 +181,8 @@ function applyVisibility(){
 }
 function fitView(kind){
   if(!S.M)return;const M=S.M;const c=S.frame==='top'?[0,0,(M.bmin[2])/2]:[0,0,0];const d=M.diag*1.35+40;
-  const dirs={iso:[0.62,-0.78,0.55],top:[0,-0.0001,1],front:[0,-1,0.12],side:[1,0,0.12]};const v=V.norm(dirs[kind]||dirs.iso);
+  const dirs={iso:[0.62,-0.78,0.55],top:[0,-0.0001,1],front:[0,-1,0.12],side:[1,0,0.12]};if(typeof rotYOn==='function'&&rotYOn())dirs.iso=[0.9,-0.4,0.5]; // pieza a lo largo de Y: se mira de costado para que el mandril no la tape
+  const v=V.norm(dirs[kind]||dirs.iso);
   camera.position.set(c[0]+v[0]*d,c[1]+v[1]*d,c[2]+v[2]*d);controls.target.set(...c);controls.update();
 }
 
@@ -211,6 +214,16 @@ function advanceCut(ti,tf,budget){
 }
 function resetStockCut(){S.sg.H?.fill(S.stock.max?.[2]??0);if(S.sg.Rg)fillStockR(S.sg);syncStockGeo(false);SIM.cutIdx=1;SIM.cutFrac=0;}
 let lastFrame=now();
+let rootG=null;
+/* Rotativo paralelo a Y (routers 1325 largos): la trayectoria se calcula con la pieza a lo largo de X y el
+   posprocesador la gira 90° (X sale como −Y, Y como X). La vista hace el mismo giro, así la pieza, el mandril
+   y el contrapunto se ven a lo largo de Y, igual que en la máquina, y los ejes de colores son los del programa. */
+const rotYOn=()=>S.machine.kin==='xyza'&&!!S.machine.rotY;
+function syncRotY(){
+  const on=rotYOn();const want=on?Math.PI/2:0;
+  if(rootG&&rootG.rotation.z!==want){rootG.rotation.z=want;rootG.updateMatrixWorld(true);fitView('iso');} // al cambiar, la cámara se vuelve a acomodar
+  if(axesHelper){const z=zeroOff();if(on)axesHelper.position.set(-z[1],z[0],z[2]);else axesHelper.position.set(z[0],z[1],z[2]);}
+}
 let lastBusyRender=0;
 function frame(){
   const t=now();
@@ -225,7 +238,7 @@ function frame(){
     if(!SIM.scrubbing)$('#simScrub').value=Math.round(SIM.t/tot*1000)||0;
     $('#simTime').textContent=`${fmtTime(SIM.t)} / ${fmtTime(tot)}`;
   }
-  controls.update();renderer.render(scene,camera);
+  syncRotY();controls.update();renderer.render(scene,camera);
 }
 function placeTool(pose){
   const m=S.machine;let p=pose.p,a=pose.a;
@@ -244,7 +257,8 @@ function placeTool(pose){
 function updateDRO(pose){
   const m=S.machine,tl=toolById(S.moves[pose.i]?.tid),fd=feedsCalc(tl);const axes=KIN_AXES[m.kin];const tcp=useTCP();
   const mm=kinMats(m.kin,pose.ang||[]);const pm=linearOut({p:pose.p,R:mm.R,ha:mm.ha},m,tl,tcp);
-  const rows=[['X',pm[0]],['Y',pm[1]],['Z',pm[2]],...axes.map((a,q)=>[a,(pose.ang?.[q]||0)*(m.inv[q]?-1:1)])];
+  const ry=rotYOn(); // las coordenadas se muestran como salen en el programa
+  const rows=[['X',ry?-pm[1]:pm[0]],['Y',ry?pm[0]:pm[1]],['Z',pm[2]],...axes.map((a,q)=>[ry?(m.rotLetter==='B'?'B':'A'):a,(pose.ang?.[q]||0)*(m.inv[q]?-1:1)])];
   const mv=S.moves[pose.i];const F=mv?.t==='R'?'RÁPIDO':(mv?.t==='P'?fd.plunge:fd.feed);
   rows.push(['F',F],['S',fd.rpm]);
   $('#droTable').innerHTML=rows.map(([k,v])=>`<tr><td class="ax">${k}</td><td class="v">${typeof v==='number'?(k==='F'||k==='S'?v:v.toFixed(3)):v}</td></tr>`).join('');
