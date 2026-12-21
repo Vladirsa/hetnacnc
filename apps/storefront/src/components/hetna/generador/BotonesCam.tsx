@@ -49,7 +49,7 @@ export function BotonesCam({ nombre, dxf, stl, compacto = false, espesor }: { no
         )}
         {stl && (
           <button type="button" disabled={!!enviando} onClick={() => ir("3d")} className={`${clase} bg-[#2A1C12] text-[#FFD2B0] hover:bg-[#3A2616]`}>
-            {enviando === "3d" ? "Abriendo…" : "Laboratorio CAM 3-5 ejes"}
+            {enviando === "3d" ? "Abriendo…" : "Laboratorio CAM 3 y 4 ejes"}
             {!compacto && <span className="block text-[11px] font-normal text-[#D6A989]"><T>Router: desbaste y acabado en 3D</T></span>}
           </button>
         )}

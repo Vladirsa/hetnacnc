@@ -9,9 +9,9 @@ import { esLocaleUsd, soloUsd } from "@/lib/moneda/formato"
 
 const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/cam/lab" },
-  title: "CAM Studio 3D: 3, 4 y 5 ejes",
+  title: "CAM Studio 3D: 3 y 4 ejes",
   description:
-    "Sube tu STL, OBJ o STEP, configura tu máquina y genera trayectorias de 3, 4 y 5 ejes con anticolisión, simulación y G-code para Mach3, LinuxCNC, GRBL, Fanuc y más.",
+    "Sube tu STL, OBJ o STEP, configura tu máquina y genera trayectorias de 3 ejes y de 4.º eje simultáneo con revisión de choques, simulación y G-code para Mach3, LinuxCNC, GRBL, Fanuc y más.",
 }
 
 // Con el código de moneda ("MXN 450", "USD 100"): con "$" solo no se sabía si eran pesos o dólares (ronda 3)

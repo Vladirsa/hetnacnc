@@ -252,7 +252,7 @@ export function GeneradorParametrico() {
           </div>
         </TarjetaExport>
       </div>
-      <TarjetaExport titulo="Maquinar en tu router" nota="Se abre en el CAM de HETNA (3 a 5 ejes): eliges máquina y herramienta y bajas el G-code.">
+      <TarjetaExport titulo="Maquinar en tu router" nota="Se abre en el CAM de HETNA (3 y 4 ejes): eliges máquina y herramienta y bajas el G-code.">
         <BotonesCam nombre={archivo} stl={() => mallaSTL({ tris: r!.tris, avisos: [] })} />
       </TarjetaExport>
       <div className="flex flex-col gap-2 rounded-[12px] border border-[#C2560A]/50 bg-[#C2560A]/10 p-4">

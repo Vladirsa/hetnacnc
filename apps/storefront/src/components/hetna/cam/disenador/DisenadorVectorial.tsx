@@ -2650,7 +2650,7 @@ export function DisenadorVectorial() {
       } catch {
         // sin almacenamiento: el diseño sigue abierto en esta pestaña
       }
-      if (!(await mandarALaboratorio(`${nombreArchivo}-relieve.stl`, stl, locale))) setAviso("No se pudo pasar a 3, 4 y 5 ejes. Intenta de nuevo.")
+      if (!(await mandarALaboratorio(`${nombreArchivo}-relieve.stl`, stl, locale))) setAviso("No se pudo pasar a 3 y 4 ejes. Intenta de nuevo.")
     } catch {
       setAviso("No se pudo preparar el relieve. Revisa que las formas estén cerradas.")
     } finally {
@@ -2672,7 +2672,7 @@ export function DisenadorVectorial() {
                 type="button"
                 onClick={maquinarRelieve}
                 disabled={mandandoRelieve}
-                title={t("Pasa el relieve a 3, 4 y 5 ejes para generar su G-code (desbaste y acabado)")}
+                title={t("Pasa el relieve a 3 y 4 ejes para generar su G-code (desbaste y acabado)")}
                 style={{ backgroundColor: "#2563EB", color: "#fff" }}
                 className="flex h-8 items-center whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110 disabled:opacity-60"
               >
