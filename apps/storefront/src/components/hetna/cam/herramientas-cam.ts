@@ -6,7 +6,7 @@
 export const PESTANAS: { href: string; corto: string; nombre: string; icono: string; grupo: string; tambien?: string[] }[] = [
   { href: "/cam/disenar", corto: "Diseñar", nombre: "dibuja vectores, texto y formas", icono: "disenar", grupo: "Diseñar" },
   { href: "/cam/muebles", corto: "Muebles", nombre: "cocinas, muebles y accesorios", icono: "muebles", grupo: "Diseñar", tambien: ["/cam/accesorios"] },
-  { href: "/cam/subir", corto: "Maquinar", nombre: "genera el G-code y simúlalo", icono: "3d", grupo: "Maquinar", tambien: ["/cam/relieve", "/cam/lab", "/cam/torno", "/cam/simulador"] },
+  { href: "/cam/subir", corto: "Maquinar", nombre: "genera el G-code y simúlalo", icono: "3d", grupo: "Maquinar", tambien: ["/cam/lab", "/cam/torno", "/cam/simulador"] },
 ]
 
 /** ¿Esta entrada del menú es la de la ruta actual? (cuenta también las ligas unidas dentro de ella) */
@@ -16,11 +16,10 @@ export function entradaActiva(p: { href: string; tambien?: string[] }, ruta: str
 }
 
 /** Pantallas unidas: una sola entrada del menú con varias secciones adentro. */
-export type SeccionUnida = { href: string; herramienta: "subir" | "lab" | "torno" | "simulador" | "relieve" | "muebles" | "accesorios"; titulo: string; nota: string }
+export type SeccionUnida = { href: string; herramienta: "subir" | "lab" | "torno" | "simulador" | "muebles" | "accesorios"; titulo: string; nota: string }
 export const SECCIONES_MAQUINAR: SeccionUnida[] = [
   { href: "/cam/subir", herramienta: "subir", titulo: "Router, láser y plasma", nota: "corte y grabado 2D → G-code" },
-  { href: "/cam/relieve", herramienta: "relieve", titulo: "Relieve 3D", nota: "el relieve de Diseñar → STL, desbaste y acabado" },
-  { href: "/cam/lab", herramienta: "lab", titulo: "3, 4 y 5 ejes", nota: "piezas 3D: STL, STEP u OBJ → G-code" },
+  { href: "/cam/lab", herramienta: "lab", titulo: "3, 4 y 5 ejes", nota: "relieves y piezas 3D: STL, STEP u OBJ → G-code" },
   { href: "/cam/torno", herramienta: "torno", titulo: "Torno", nota: "eje rotativo → G-code" },
   { href: "/cam/simulador", herramienta: "simulador", titulo: "Simulador", nota: "prueba tu G-code antes de cortar" },
 ]

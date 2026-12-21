@@ -204,7 +204,7 @@ PROGRAMAS.push(
     meta: "Convierte tu logo o dibujo en relieve 3D: perfil de domo, redondo, ángulo o plano por cada forma, en 4 vistas. Descarga el STL o mándalo al CAM 3D.",
     intro:
       "Toma las formas cerradas de tu diseño y levanta cada una con su perfil: domo, redondo (bordes de cuarto de círculo), ángulo (bisel o letra en V) o plano. Las letras agrupadas suben con sus huecos. Combinas formas sumando, quedándote con lo más alto o restando para grabar, y lo ves en 4 vistas antes de tallarlo.",
-    herramienta: { nombre: "Relieve 3D", href: "/cam/relieve", boton: "Hacer mi relieve gratis" },
+    herramienta: { nombre: "Relieve 3D", href: "/cam/disenar", boton: "Hacer mi relieve gratis" },
     pasos: [
       { t: "Trae tu diseño", d: "Desde el diseñador de vectores o abriendo un DXF, SVG o .hetna con formas cerradas." },
       { t: "Dale perfil a cada forma", d: "Domo, redondo, ángulo o plano; altura, base y cómo se combina con lo demás. Espesor del bloque, suavizado y calidad." },
