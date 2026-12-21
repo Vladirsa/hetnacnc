@@ -2,6 +2,7 @@
 
 import { T } from "@/components/hetna/i18n/Idioma"
 import HitosProduccion from "./HitosProduccion"
+import PlanoAprobacion from "./PlanoAprobacion"
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 
@@ -205,6 +206,7 @@ export default function SeguimientoSolicitud({ token, s }: { token: string; s: V
         </div>
       )}
 
+      <PlanoAprobacion token={token} planos={s.planos || []} />
       <HitosProduccion hitos={s.hitos || []} />
 
       {(s.historial || []).length > 0 && (

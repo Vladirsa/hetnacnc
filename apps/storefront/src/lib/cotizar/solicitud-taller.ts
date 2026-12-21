@@ -119,6 +119,21 @@ export type HitoProduccion = {
   fotos: { clave: string; nombre: string; url: string | null }[]
 }
 
+// Plano del taller que el cliente aprueba antes de fabricar (una entrada por versión)
+export type PlanoPedido = {
+  id: string
+  version: number
+  nombre: string
+  es_pdf: boolean
+  url: string | null
+  nota: string | null
+  estado: "pendiente" | "aprobado" | "cambios" | "reemplazado"
+  comentario: string | null
+  subido_en: string
+  respondido_en: string | null
+  vigente: boolean
+}
+
 export type Propuesta = {
   id: string
   precio: number
@@ -212,6 +227,7 @@ export type VistaSolicitud = {
   historial?: { fecha: string; quien: string; nota: string }[]
   /** Hitos de producción: fecha planeada contra la real, nota y fotos del taller */
   hitos?: HitoProduccion[]
+  planos?: PlanoPedido[]
   envio?: { paqueteria: string; guia: string } | null
   puede_confirmar?: boolean
   // Problema reportado por el cliente (cancelar | retraso | defecto | otro):
@@ -318,6 +334,24 @@ export async function confirmarRecibido(token: string): Promise<{ ok: true } | {
     return { ok: true }
   } catch {
     return { ok: false, mensaje: "No se pudo confirmar. Intenta de nuevo." }
+  }
+}
+
+/** El cliente aprueba el plano del taller o pide cambios (sólo la versión vigente). */
+export async function responderPlano(
+  token: string, planoId: string, accion: "aprobar" | "cambios", comentario = ""
+): Promise<{ ok: true } | { ok: false; mensaje: string }> {
+  try {
+    const res = await fetch(`${MEDUSA_BACKEND_URL}/store/solicitudes-taller/${encodeURIComponent(token)}/plano`, {
+      method: "POST",
+      headers: cabeceras(),
+      body: JSON.stringify({ plano_id: planoId, accion, comentario }),
+    })
+    const body = await res.json().catch(() => ({}))
+    if (!res.ok) return { ok: false, mensaje: body.message || "No se pudo guardar tu respuesta. Intenta de nuevo." }
+    return { ok: true }
+  } catch {
+    return { ok: false, mensaje: "No se pudo guardar tu respuesta. Intenta de nuevo." }
   }
 }
 
