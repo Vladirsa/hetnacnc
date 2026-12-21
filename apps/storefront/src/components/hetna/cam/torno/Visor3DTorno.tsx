@@ -10,6 +10,7 @@ import * as THREE from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
 import { longitudTotal, radioMaximo, radioTalladoEn, type Segmento, type Tallados } from "@/lib/torno/pieza"
+import { estadoPista, type PistaTorno } from "@/lib/torno/pista"
 
 type Props = {
   segmentos: Segmento[]
@@ -18,6 +19,8 @@ type Props = {
   bloque: number
   /** cambia cada vez que se abre otro ejemplo o diseño: vuelve a encuadrar la cámara */
   encuadre: number
+  /** simulación del corte: la pista que mandó el servidor y el avance de 0 a 1 (null = se ve la pieza terminada) */
+  sim?: { pista: PistaTorno; avance: number } | null
 }
 
 function construirMalla(segmentos: Segmento[], tallados: Tallados, anchoFresa: number) {
@@ -54,6 +57,38 @@ function construirMalla(segmentos: Segmento[], tallados: Tallados, anchoFresa: n
   return { geo, largo }
 }
 
+/* ---- Simulación del corte ----
+   El bloque es una barra cuadrada que la fresa va redondeando: en cada posición a lo largo, el radio es el menor
+   entre lo que ya cortó la fresa y la forma cuadrada del bloque. La malla se crea una vez y sólo se mueven sus puntos. */
+const SIM_NY = 240, SIM_NT = 64
+function mallaSim() {
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array((SIM_NY + 1) * (SIM_NT + 1) * 3), 3))
+  const indices: number[] = []
+  for (let iy = 0; iy < SIM_NY; iy++) for (let it = 0; it < SIM_NT; it++) { const a = iy * (SIM_NT + 1) + it, b = a + SIM_NT + 1; indices.push(a, b, a + 1, b, b + 1, a + 1) }
+  geo.setIndex(indices)
+  return geo
+}
+function ponerSim(geo: THREE.BufferGeometry, pista: PistaTorno, radios: Float32Array) {
+  const pos = geo.getAttribute("position") as THREE.BufferAttribute
+  const arr = pos.array as Float32Array
+  const medio = pista.bloque / 2
+  let i = 0
+  for (let iy = 0; iy <= SIM_NY; iy++) {
+    const x = pista.desde + ((pista.hasta - pista.desde) * iy) / SIM_NY - pista.largo / 2
+    const corte = radios[iy]
+    for (let it = 0; it <= SIM_NT; it++) {
+      const th = (2 * Math.PI * it) / SIM_NT
+      const r = Math.min(corte, medio / Math.max(Math.abs(Math.sin(th)), Math.abs(Math.cos(th))))
+      arr[i++] = x
+      arr[i++] = r * Math.cos(th)
+      arr[i++] = r * Math.sin(th)
+    }
+  }
+  pos.needsUpdate = true
+  geo.computeVertexNormals()
+}
+
 // Tapas de los extremos (para que la pieza no se vea hueca)
 function tapas(segmentos: Segmento[], largo: number, material: THREE.Material) {
   const grupo = new THREE.Group()
@@ -70,7 +105,7 @@ function tapas(segmentos: Segmento[], largo: number, material: THREE.Material) {
   return grupo
 }
 
-export default function Visor3DTorno({ segmentos, tallados, anchoFresa, bloque, encuadre }: Props) {
+export default function Visor3DTorno({ segmentos, tallados, anchoFresa, bloque, encuadre, sim }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const escena = useRef<{
     scene: THREE.Scene
@@ -78,6 +113,7 @@ export default function Visor3DTorno({ segmentos, tallados, anchoFresa, bloque, 
     controls: OrbitControls
     pieza: THREE.Group | null
     encuadre: number | null
+    sim: { grupo: THREE.Group; bloque: THREE.Mesh; fresa: THREE.Mesh; pista: PistaTorno } | null
   } | null>(null)
 
   // Escena, cámara y renderizador: una sola vez
@@ -113,7 +149,7 @@ export default function Visor3DTorno({ segmentos, tallados, anchoFresa, bloque, 
 
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enableDamping = true
-    escena.current = { scene, camera, controls, pieza: null, encuadre: null }
+    escena.current = { scene, camera, controls, pieza: null, encuadre: null, sim: null }
 
     let activo = true
     const animar = () => {
@@ -198,6 +234,40 @@ export default function Visor3DTorno({ segmentos, tallados, anchoFresa, bloque, 
     }, 150)
     return () => clearTimeout(t)
   }, [segmentos, tallados, anchoFresa, bloque, encuadre])
+
+  // Simulación: mientras hay pista se esconde la pieza terminada y se ve el bloque adelgazando con la fresa encima
+  useEffect(() => {
+    const e = escena.current
+    if (!e) return
+    const quitar = () => {
+      if (!e.sim) return
+      e.scene.remove(e.sim.grupo)
+      e.sim.grupo.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } })
+      e.sim = null
+    }
+    if (!sim) {
+      quitar()
+      if (e.pieza) e.pieza.visible = true
+      return
+    }
+    if (e.sim && e.sim.pista !== sim.pista) quitar()
+    if (!e.sim) {
+      const grupo = new THREE.Group()
+      const bloqueM = new THREE.Mesh(mallaSim(), new THREE.MeshStandardMaterial({ color: 0xd9a46a, roughness: 0.8, metalness: 0.02, side: THREE.DoubleSide, flatShading: false }))
+      const largoFresa = Math.max(30, sim.pista.bloque * 0.7)
+      const fresa = new THREE.Mesh(new THREE.CylinderGeometry(sim.pista.fresa / 2, sim.pista.fresa / 2, largoFresa, 24), new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.35, metalness: 0.7 }))
+      fresa.userData.largo = largoFresa
+      grupo.add(bloqueM, fresa)
+      e.scene.add(grupo)
+      e.sim = { grupo, bloque: bloqueM, fresa, pista: sim.pista }
+    }
+    if (e.pieza) e.pieza.visible = false
+    const st = estadoPista(sim.pista, sim.avance, SIM_NY)
+    ponerSim(e.sim.bloque.geometry, sim.pista, st.radios)
+    // la fresa baja derecho hacia el eje de giro (en la vista, el eje Y); la pieza gira debajo de ella
+    e.sim.fresa.position.set(st.fresa[0] - sim.pista.largo / 2, st.fresa[1] + (e.sim.fresa.userData.largo as number) / 2, 0)
+    e.sim.bloque.rotation.x = sim.avance * Math.PI * 40
+  }, [sim])
 
   return (
     <div
