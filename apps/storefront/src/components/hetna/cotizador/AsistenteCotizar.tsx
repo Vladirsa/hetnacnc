@@ -35,6 +35,8 @@ import {
   mmACm,
   preguntas,
   procesoDe,
+  queDePagina,
+  respuestasEscribirYo,
   resumen,
 } from "@/lib/cotizador/asistente"
 import { PLAZOS, type Plazo } from "@/lib/cotizador/rapido"
@@ -151,9 +153,11 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
   // Lo contestado no se pierde si recarga o regresa (2 h)
   useEffect(() => {
     let idea = ""
+    let conAvance = false
     try {
       const g = JSON.parse(sessionStorage.getItem(CLAVE) || "null")
       if (g && Date.now() - g.t < 7_200_000) {
+        conAvance = !!g.r?.que
         // El archivo no se guarda al recargar: las medidas quedan, pero se vuelve a preguntar el tamaño
         setR({ ...RESPUESTAS_INICIALES, ...g.r, medidasArchivo: false })
         setPaso(Number(g.paso) || 0)
@@ -161,6 +165,13 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
       }
     } catch {}
     if (ideaInicial && !idea.trim()) setR((x) => ({ ...x, idea: ideaInicial.slice(0, 1500) }))
+    // La página de entrada ya dice qué quiere (impresión 3D, plasma): se salta la primera pregunta
+    const previa = queDePagina(servicio)
+    if (previa && !conAvance) {
+      setR((x) => (x.que ? x : { ...x, que: previa }))
+      setPaso(1)
+      contarPaso("que", servicio)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   useEffect(() => {
@@ -174,7 +185,20 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
   const total = lista.length
   // Embudo: a qué pregunta llega la gente (una vez por sesión y página de entrada)
   useEffect(() => {
-    if (actual) contarPaso(actual, servicio)
+    if (actual && actual !== "que") contarPaso(actual, servicio)
+  }, [actual, servicio])
+  // «Abrieron el cotizador» sólo cuenta a quien toca, teclea o baja la página: antes
+  // contaba también robots y vistas previas, y por eso parecía que el 99% se iba aquí.
+  useEffect(() => {
+    if (actual !== "que") return
+    const eventos = ["pointerdown", "keydown", "scroll", "touchstart"] as const
+    const contar = () => {
+      contarPaso("que", servicio)
+      quitar()
+    }
+    const quitar = () => eventos.forEach((e) => window.removeEventListener(e, contar))
+    eventos.forEach((e) => window.addEventListener(e, contar, { passive: true }))
+    return quitar
   }, [actual, servicio])
   const ir = (n: number) => {
     setPaso(Math.max(0, Math.min(n, total - 1)))
@@ -185,6 +209,14 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
     })
   }
   const siguiente = () => ir(paso + 1)
+  // «Mejor lo escribo yo»: salta las preguntas técnicas y va directo a contarlo con sus palabras
+  const escribirYo = () => {
+    const n = respuestasEscribirYo(r)
+    setR(n)
+    contarPaso("que", servicio)
+    setPaso(Math.max(0, preguntas(n).indexOf("idea")))
+    requestAnimationFrame(() => arriba.current?.scrollIntoView({ behavior: "smooth", block: "start" }))
+  }
   const elegir = (cambio: Partial<Respuestas>) => {
     setR((x) => {
       const n = { ...x, ...cambio }
@@ -303,6 +335,10 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
       <div className="mt-5">
         {actual === "que" && (
           <>
+            <p className="mb-3 text-[16px] font-semibold text-[#17633A]" data-testid="asistente-promesa">✓ <T>Gratis, toma 1 minuto y sin compromiso. Los talleres te mandan su precio.</T></p>
+            <button type="button" onClick={escribirYo} className="mb-4 min-h-[56px] w-full rounded-[18px] border-2 border-[#C2560A] bg-[#FFF4EA] px-4 text-[17px] font-bold text-[#8A3D07]" data-testid="asistente-escribir">
+              ✍️ <T>Mejor lo escribo con mis palabras</T>
+            </button>
             <div className="grid gap-3 sm:grid-cols-2">
               {OPCIONES_QUE.map((o) => (
                 <Opcion key={o.clave} activo={r.que === o.clave} onClick={() => elegir({ que: o.clave })} dibujo={<DibujoQue q={o.clave} />} titulo={o.titulo} texto={o.texto} testid={`que-${o.clave}`} />

@@ -36,8 +36,6 @@ export default async function PanelLicitaciones({ params, searchParams }: { para
               {s.trabajo?.descripcion && <p className="mt-0.5 line-clamp-2 text-[12px] text-[#6B675C]"><TS>{s.trabajo.descripcion}</TS></p>}
               <p className="mt-1 text-[11px] text-[#9A968B]">{hace(s.creada)} · <TS>{s.propuestas}</TS> <TS>propuesta(s)</TS><TS>{s.pago_monto ? ` · pago ${pesos(s.pago_monto)} ${s.pago_estado || ""}` : ""}</TS><TS>{s.trabajo?.archivos?.length ? ` · ${s.trabajo.archivos.length} archivo(s)` : ""}</TS></p>
               <div className="mt-1.5 flex gap-3 text-[12px] font-semibold">
-                {s.contacto?.telefono && <a className="text-[#0F7A4A]" href={`https://wa.me/${String(s.contacto.telefono).replace(/\D/g, "").replace(/^(\d{10})$/, "52$1")}`} target="_blank" rel="noreferrer"><TS>WhatsApp</TS></a>}
-                {s.contacto?.correo && <a className="text-[#40403A]" href={`mailto:${s.contacto.correo}`}><TS>Correo</TS></a>}
                 {s.liga_cliente && <a className="text-[#1D4F8C]" href={s.liga_cliente} target="_blank" rel="noreferrer"><TS>Ver como cliente</TS></a>}
                 <a className="text-[#C2560A]" href={`${ADMIN}/solicitudes`} target="_blank" rel="noreferrer"><TS>Dashboard</TS></a>
               </div>

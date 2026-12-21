@@ -127,6 +127,9 @@ export default defineMiddlewares({
             matcher: "/api/auth/*",
             middlewares: [],
         },
+        // El dashboard de admin tampoco muestra correo ni teléfono del comprador: todo va por la plataforma
+        { method: ["GET"], matcher: "/admin/orders*", middlewares: [escudoContacto] },
+        { method: ["GET"], matcher: "/admin/order-groups*", middlewares: [escudoContacto] },
         { method: ["GET"], matcher: "/vendor/customers*", middlewares: [escudoContacto] },
         { method: ["GET", "POST"], matcher: "/vendor/customer-groups*", middlewares: [escudoContacto] },
         { method: ["GET"], matcher: "/vendor/orders*", middlewares: [escudoContacto] },

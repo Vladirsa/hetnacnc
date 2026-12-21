@@ -5,7 +5,7 @@ import { Etiqueta, Pestanas, Tarjeta, Titulo, Vacio } from "@/components/hetna/p
 import { etiquetaEnvio, etiquetaPago, porSurtir } from "@/lib/panel/pedidos"
 import { adminFetch, exigirPagina, fechaCorta, hace, pesos } from "@/lib/panel/sesion"
 
-type Orden = { id: string; display_id: number; status: string; payment_status: string; fulfillment_status: string; total: number; currency_code: string; created_at: string; email?: string; customer?: { first_name?: string; last_name?: string } | null; items?: { title: string; quantity: number }[] }
+type Orden = { id: string; display_id: number; status: string; payment_status: string; fulfillment_status: string; total: number; currency_code: string; created_at: string; customer?: { first_name?: string; last_name?: string } | null; items?: { title: string; quantity: number }[] }
 
 export default async function PanelPedidos({ params, searchParams }: { params: Promise<{ locale: string }>; searchParams: Promise<{ f?: string }> }) {
   const { locale } = await params
@@ -13,7 +13,7 @@ export default async function PanelPedidos({ params, searchParams }: { params: P
   const { f } = await searchParams
   let ordenes: Orden[] = [], error = ""
   try {
-    const r = await adminFetch<{ orders: Orden[] }>("/admin/orders?limit=100&order=-created_at&fields=id,display_id,status,payment_status,fulfillment_status,total,currency_code,created_at,email,*customer,*items")
+    const r = await adminFetch<{ orders: Orden[] }>("/admin/orders?limit=100&order=-created_at&fields=id,display_id,status,payment_status,fulfillment_status,total,currency_code,created_at,*customer,*items")
     ordenes = r.orders || []
   } catch (e) { error = (e as Error).message }
   const pendientes = ordenes.filter(porSurtir)
@@ -31,7 +31,7 @@ export default async function PanelPedidos({ params, searchParams }: { params: P
           {lista.map((o) => {
             const p = etiquetaPago(o.payment_status)
             const e = etiquetaEnvio(o.fulfillment_status)
-            const cliente = [o.customer?.first_name, o.customer?.last_name].filter(Boolean).join(" ") || o.email || ""
+            const cliente = [o.customer?.first_name, o.customer?.last_name].filter(Boolean).join(" ") || ""
             return (
               <li key={o.id}>
                 <a href={`/${locale}/panel/pedidos/${o.id}`} className="block py-3 active:bg-[#F8F7F2]">

@@ -213,6 +213,34 @@ export function preguntas(r: Respuestas): Pregunta[] {
   return p
 }
 
+/**
+ * Si la página por donde entró ya dice qué quiere (impresión 3D, plasma), no se
+ * le vuelve a preguntar «¿Qué quieres hacer?»: es la pantalla donde se perdía
+ * casi toda la gente (dic 2026). En láser, router o maquinado hay varias
+ * respuestas posibles, así que se sigue preguntando.
+ */
+export function queDePagina(servicio?: string | null): Que | null {
+  const s = String(servicio || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  if (/impresion\s*3d/.test(s)) return "impresion3d"
+  if (/plasma/.test(s)) return "metal"
+  return null
+}
+
+/**
+ * «Mejor lo escribo yo»: contesta con «No sé» lo que falta (el taller lo confirma)
+ * para llegar directo a la descripción. Lo ya elegido se respeta.
+ */
+export function respuestasEscribirYo(r: Respuestas): Respuestas {
+  return {
+    ...r,
+    que: r.que ?? "otro",
+    forma: r.forma ?? "no_se",
+    material: r.material ?? "no_se",
+    grosor: r.grosor ?? "no_se",
+    tamano: r.tamano ?? "no_se",
+  }
+}
+
 /** Material que va a la solicitud: el elegido o el recomendado si dijo «No sé» */
 export function materialFinal(r: Respuestas): Material | null {
   if (r.que === "impresion3d") return "plastico"
