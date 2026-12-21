@@ -990,3 +990,36 @@ test("curvas de nivel: un cono da un círculo cerrado del radio correcto", () =>
   assert.ok(Math.abs(r.rMin - 6) < 0.06 && Math.abs(r.rMax - 6) < 0.06, `radio entre ${r.rMin} y ${r.rMax}`)
   assert.equal(r.vacio, 0, "arriba de la pieza no hay curva")
 })
+
+// ---------- Portaherramienta contra el material sin cortar ----------
+test("porta contra material: una ranura honda con la fresa poco salida choca; con más voladizo o abriendo antes, no", () => {
+  const r = enLab<Record<string, { checked: boolean; hits: number; depth: number; why: Record<string, number> }>>(`
+    S.machine = JSON.parse(JSON.stringify(MACHINES.r3)); S.frame = "top";
+    S.stock = { type: "box", min: [-40, -40, -30], max: [40, 40, 0] };
+    const tl = tool(); tl.type = "flat"; tl.D = 6; tl.fluteLen = 10; tl.shankD = 6; tl.holderD = 30; tl.holderLen = 40;
+    const ranura = (z) => [{ p: [-30, 0, 10], a: [0, 0, 1], t: "R", tid: tl.id }, { p: [-30, 0, z], a: [0, 0, 1], t: "P", tid: tl.id }, { p: [30, 0, z], a: [0, 0, 1], t: "F", tid: tl.id }];
+    // abrir primero un canal de 56 mm de ancho hasta 12 mm de hondo (ahí el porta todavía libra) y luego la ranura de 20 por el centro
+    const abierto = (z) => { const m = [{ p: [-30, -25, 10], a: [0, 0, 1], t: "R", tid: tl.id }]; for (let zz = -4; zz >= z; zz -= 4) for (let y = -25; y <= 25; y += 4) m.push({ p: [-45, y, zz], a: [0, 0, 1], t: "F", tid: tl.id }, { p: [45, y, zz], a: [0, 0, 1], t: "F", tid: tl.id }, { p: [45, y, 5], a: [0, 0, 1], t: "F", tid: tl.id }, { p: [-45, y + 4, 5], a: [0, 0, 1], t: "F", tid: tl.id }); return m.concat(ranura(-20).slice(1)); };
+    const medir = (stick, moves) => { tl.stickout = stick; const h = holderStockCheck(moves); return { checked: h.checked, hits: h.hits, depth: h.depth, why: h.why }; };
+    return { corto: medir(12, ranura(-20)), largo: medir(25, ranura(-20)), somero: medir(12, ranura(-10)), abierto: medir(12, abierto(-12)) };`)
+  assert.equal(r.corto.checked, true)
+  assert.ok(r.corto.hits >= 1 && r.corto.why.holder >= 1, "ranura de 20 mm con la fresa salida 12: el porta choca")
+  assert.ok(Math.abs(r.corto.depth - 8) < 0.2, `se mete 8 mm (${r.corto.depth})`)
+  assert.equal(r.largo.hits, 0, "con 25 mm de voladizo el porta pasa por arriba del material")
+  assert.equal(r.somero.hits, 0, "una ranura de 10 mm no llega al porta")
+  assert.equal(r.abierto.hits, 0, "si antes se abrió un canal ancho, el porta ya tiene lugar")
+})
+
+test("porta contra material: también en 4.º eje (fresa hacia el eje de giro)", () => {
+  const r = enLab<Record<string, { checked: boolean; hits: number; depth: number }>>(`
+    S.machine = JSON.parse(JSON.stringify(MACHINES.r4)); S.frame = "rot";
+    S.stock = { type: "cyl", r: 30, x0: -40, x1: 40 };
+    const tl = tool(); tl.type = "flat"; tl.D = 6; tl.fluteLen = 10; tl.shankD = 6; tl.holderD = 30; tl.holderLen = 40;
+    const ranura = (radio) => [{ p: [-30, 0, 40], a: [0, 0, 1], t: "R", tid: tl.id }, { p: [-30, 0, radio], a: [0, 0, 1], t: "P", tid: tl.id }, { p: [30, 0, radio], a: [0, 0, 1], t: "F", tid: tl.id }];
+    const medir = (stick, moves) => { tl.stickout = stick; const h = holderStockCheck(moves); return { checked: h.checked, hits: h.hits, depth: h.depth }; };
+    return { corto: medir(12, ranura(14)), largo: medir(25, ranura(14)) };`)
+  assert.equal(r.corto.checked, true)
+  assert.ok(r.corto.hits >= 1, "ranura de 16 mm de hondo con 12 de voladizo: choca")
+  assert.ok(r.corto.depth > 2.5 && r.corto.depth < 4.2, `se mete cerca de 4 mm, menos lo que curva el cilindro (${r.corto.depth})`)
+  assert.equal(r.largo.hits, 0)
+})

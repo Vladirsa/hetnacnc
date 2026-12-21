@@ -730,6 +730,48 @@ function rapidStockCheck(moves){
   }
   return out;
 }
+/* Zanco, portaherramienta y husillo contra el MATERIAL que todavía no se corta. La revisión de arriba (checker) los
+   compara con la pieza terminada; pero en una cavidad honda lo que estorba es la pared de material en bruto que la fresa
+   aún no ha quitado alrededor: la fresa cabe, el porta no. Se repite el programa sobre el material y, en cada punto, se
+   mira si dentro del radio del zanco, del porta o del husillo queda material más alto que su cara de abajo.
+   Sólo con la fresa derecha (3 ejes y 4.º eje radial); con la fresa inclinada no se revisa. */
+function holderStockCheck(moves){
+  const out={checked:false,hits:0,depth:0,first:-1,why:{},skipped:0};if(!moves||!moves.length||!S.stock)return out;
+  const cyl=S.stock.type==='cyl';if(cyl!==(S.frame!=='top'))return out;
+  const B=stockTracker(S.stock);if(!B)return out;const G=B.grid(),H=G.H,nx=G.nx,nv=cyl?G.nt:G.ny,cell=G.cell;
+  for(const mv of moves)if(mv.t!=='R'&&!B.aligned(mv.p,mv.a))return out; // con la fresa inclinada en algún corte no se revisa (indexado, 3+2, 5 ejes)
+  // rejilla gruesa con la altura máxima de cada bloque de casillas: revisar un disco de 80 mm casilla por casilla sería lentísimo
+  const K=4,bx=Math.ceil(nx/K),bv=Math.ceil(nv/K),C=new Float32Array(bx*bv),bs=K*cell;
+  const block=(bi,bj)=>{let m=-1e9;const i1=Math.min(nx,(bi+1)*K),j1=Math.min(nv,(bj+1)*K);for(let j=bj*K;j<j1;j++)for(let i=bi*K;i<i1;i++){const h=H[j*nx+i];if(h>m)m=h;}C[bj*bx+bi]=m;};
+  for(let bj=0;bj<bv;bj++)for(let bi=0;bi<bx;bi++)block(bi,bj);
+  const wrap=j=>cyl?((j%bv)+bv)%bv:j;
+  // coordenadas de la punta en la rejilla: u a lo largo de X; v es Y (bloque) o el ángulo (cilindro). base = altura de la punta
+  const at=p=>cyl?{u:(p[0]-G.x0)/cell,v:Math.atan2(p[1],p[2])/G.dT,base:Math.hypot(p[1],p[2])}:{u:(p[0]-G.x0)/cell,v:(p[1]-G.y0)/cell,base:p[2]};
+  const vcell=q=>cyl?G.dT*Math.max(q.base,1):cell; // cuánto mide una casilla en la dirección v (en el cilindro depende del radio)
+  const refresh=(q,r)=>{const du=r/cell+1,dv=r/vcell(q)+1;const b0=Math.max(0,Math.floor((q.u-du)/K)),b1=Math.min(bx-1,Math.floor((q.u+du)/K));
+    const c0=Math.floor((q.v-dv)/K),c1=Math.floor((q.v+dv)/K);for(let cj=c0;cj<=c1;cj++){if(!cyl&&(cj<0||cj>=bv))continue;const bj=wrap(cj);for(let bi=b0;bi<=b1;bi++)block(bi,bj);}};
+  // material dentro de un disco de radio r cuya cara de abajo está a `h0` sobre la punta: cuánto se mete (mm)
+  const probe=(q,r,h0)=>{const rr=r-bs*0.75;if(rr<=0)return 0;const hv=vcell({base:q.base+h0}),du=rr/cell,dv=rr/hv;let worst=0;
+    const b0=Math.max(0,Math.floor((q.u-du)/K)),b1=Math.min(bx-1,Math.floor((q.u+du)/K)),c0=Math.floor((q.v-dv)/K),c1=Math.floor((q.v+dv)/K);
+    for(let cj=c0;cj<=c1;cj++){if(!cyl&&(cj<0||cj>=bv))continue;const bj=wrap(cj),dy=((cj+0.5)*K-q.v)*hv;
+      for(let bi=b0;bi<=b1;bi++){const dx=((bi+0.5)*K-q.u)*cell;if(dx*dx+dy*dy>rr*rr)continue;
+        let top=C[bj*bx+bi];if(cyl)top*=Math.cos(Math.min(1.4,Math.abs(dy)/Math.max(q.base+h0,1))); // altura medida a lo largo de la fresa
+        const pen=top-(q.base+h0);if(pen>worst)worst=pen;}}
+    return worst;};
+  const m=S.machine||{},spR=(m.spD===undefined?80:+m.spD||0)/2,spL=m.spL===undefined?120:+m.spL||0;const tol=0.3;
+  out.checked=true;
+  for(let i=1;i<moves.length;i++){const mv=moves[i],pv=moves[i-1];if(mv.shold)delete mv.shold;if(mv.t==='R'||pv.tid!==mv.tid)continue;const tl=toolById(mv.tid);
+    const lejos=!cyl||(B.height(mv.p)>=tl.D&&B.height(pv.p)>=tl.D);
+    if(!(lejos&&B.aligned(mv.p,mv.a)&&B.aligned(pv.p,pv.a))){cutTiltedSeg(B,pv.p,pv.a,mv.p,mv.a,tl);refresh(at(pv.p),tl.D*2+4);refresh(at(mv.p),tl.D*2+4);out.skipped++;continue;}
+    const R=tl.D/2,fl=tl.fluteLen,so=Math.max(tl.stickout,fl),shR=tl.shankD/2,hR=tl.holderD/2,hL=tl.holderLen;
+    const parts=[];if(shR>R+0.05&&so>fl+0.01)parts.push(['shank',shR,fl]);parts.push(['holder',hR,so]);if(spR>hR&&spL>0)parts.push(['spindle',spR,so+hL]);
+    const n=Math.max(1,Math.ceil(V.dist(pv.p,mv.p)/1));let a=pv.p,worst=0,who='';
+    for(let q=1;q<=n;q++){const b=q===n?mv.p:V.lerp(pv.p,mv.p,q/n);B.cutSeg(a,b,tl);const g=at(b);refresh(g,R+cell);a=b;
+      for(const [name,r,h0] of parts){const pen=probe(g,r,h0);if(pen>worst){worst=pen;who=name;}}}
+    if(worst>tol){out.hits++;if(out.first<0)out.first=i;if(worst>out.depth)out.depth=worst;out.why[who]=(out.why[who]||0)+1;mv.shold=worst;}
+  }
+  return out;
+}
 /* Lo cortado contra la pieza (3 ejes, bloque, fresa vertical): se corre el programa completo sobre el material y
    se compara lo que queda con la pieza, casilla por casilla.
      gouge  = el programa cortó MÁS ABAJO que la pieza (se la comió): es lo grave.
