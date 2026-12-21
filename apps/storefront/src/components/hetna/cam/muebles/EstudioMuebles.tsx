@@ -39,7 +39,7 @@ import { estadoDesdeItem, itemDesdeMueble } from "@/lib/generador/muebleACuarto"
 import { creditosDescarga } from "@/lib/hetna/precios-diseno"
 import { cobrarDescargaMueble, disenarMuebleDesdeTexto, permisoPresupuesto } from "@/lib/muebles/acciones"
 import { DISENOS } from "@/lib/muebles/disenos"
-import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, grosorDe, numerosDePiezas, divisionesDe, maxDivisiones, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
+import { ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, grosorDe, numerosDePiezas, divisionesDe, maxDivisiones, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
 import { trackHerramienta } from "@/lib/analytics/events"
 import { RevisorDiseno } from "./RevisorDiseno"
 import { BarraPasos, type PasoMueble, SiguientePaso, espacioDePaso, pasoDeEspacio } from "./BarraPasos"
@@ -52,6 +52,7 @@ import { RetazosTrabajo } from "./RetazosTrabajo"
 import { HojasAcomodadas } from "./HojasAcomodadas"
 import { useRetazos } from "./useRetazos"
 import { retazosDeAcomodo } from "@/lib/muebles/retazos"
+import { CatalogoMuebles } from "./CatalogoMuebles"
 import { GrosorReal } from "./GrosorReal"
 import { useInterior } from "./useInterior"
 import { ListaCorte } from "./ListaCorte"
@@ -163,8 +164,6 @@ export function EstudioMuebles() {
   useEffect(() => {
     if ((MODOS as readonly string[]).includes(modoLiga || "")) setModo(modoLiga as Modo)
   }, [modoLiga])
-  const [categoria, setCategoria] = useState<Categoria>(() => plantillaDe(estado.plantilla).categoria)
-  const [busca, setBusca] = useState("")
   const [pedido, setPedido] = useState("")
   const [pensando, setPensando] = useState(false)
   const [respuestaIA, setRespuestaIA] = useState<{ texto: string; error?: boolean; login?: boolean } | null>(null)
@@ -219,7 +218,6 @@ export function EstudioMuebles() {
     const e = d ? estadoValido({ ...estadoDe(d.plantilla), ...d.cambios, nombre: d.nombre }) : null
     if (!e) return
     setEstado(e)
-    setCategoria(plantillaDe(e.plantilla).categoria)
     setSel(null)
     setExplotar(0)
     confirmar(d!.nombre, "inicio", e)
@@ -236,7 +234,6 @@ export function EstudioMuebles() {
     const e = estadoDesdeIA(r.mueble)
     if (!e) return setRespuestaIA({ texto: "No encontré un mueble del catálogo para eso. Prueba con otras palabras.", error: true })
     setEstado(e)
-    setCategoria(plantillaDe(e.plantilla).categoria)
     setSel(null)
     setExplotar(0)
     confirmar(e.nombre, "inicio", e)
@@ -262,7 +259,6 @@ export function EstudioMuebles() {
       const pedido = liga?.get("mueble")
       if (e && (!pedido || pedido !== inicial || e.plantilla === inicial)) {
         setEstado(e)
-        setCategoria(plantillaDe(e.plantilla).categoria)
         setPasos([{ estado: e, etiqueta: e.nombre, tipo: "inicio" }])
         setPos(0)
       }
@@ -489,7 +485,6 @@ export function EstudioMuebles() {
     const e = estadoDesdeItem(item, materialDoc)
     if (!e) return
     setEstado(e)
-    setCategoria(plantillaDe(e.plantilla).categoria)
     setSel(null)
     setExplotar(0)
     confirmar(e.nombre, "inicio", e)
@@ -666,78 +661,7 @@ export function EstudioMuebles() {
             )}
           </section>
 
-          <section>
-            <Titulo>Mueble</Titulo>
-            <div role="tablist" aria-label={t("Categorías")} className="mb-2.5 grid grid-cols-3 gap-1 rounded-[10px] bg-white/[0.04] p-1 lg:grid-cols-2">
-              {CATEGORIAS.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={categoria === c.id}
-                  onClick={() => setCategoria(c.id)}
-                  className={`rounded-[7px] px-1.5 py-1.5 text-[11px] font-semibold tracking-wide transition ${categoria === c.id ? "bg-white/[0.1] text-white" : "text-white/45 hover:text-white/80"}`}
-                >
-                  <T>{c.nombre}</T>
-                </button>
-              ))}
-            </div>
-            <div className="grid grid-cols-3 gap-1.5 lg:grid-cols-2">
-              {PLANTILLAS.filter((p) => p.categoria === categoria).map((p) => {
-                const activa = estado.plantilla === p.id
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    aria-pressed={activa}
-                    title={t(p.nota)}
-                    onClick={() => elegirPlantilla(p.id)}
-                    className={`group flex flex-col items-center gap-1.5 rounded-[10px] border px-2 py-2.5 transition ${activa ? "border-[#F07A1A] bg-[#F07A1A]/[0.08] text-white" : "border-white/[0.08] text-white/60 hover:border-white/25 hover:text-white"}`}
-                  >
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={activa ? NAR : "currentColor"} strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d={p.icono} />
-                    </svg>
-                    <span className="text-center text-[11.5px] font-medium leading-tight tracking-wide">
-                      <T>{p.nombre}</T>
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </section>
-
-          <section>
-            <Titulo>{`Diseños listos · ${DISENOS.length}`}</Titulo>
-            <input
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-              placeholder={t("Buscar: cocina, cama, mostrador…")}
-              aria-label={t("Buscar diseños")}
-              className="mb-2 w-full rounded-[8px] border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[12.5px] text-white outline-none placeholder:text-white/35 focus:border-[#F07A1A]"
-            />
-            <ul className="flex max-h-[260px] flex-col overflow-y-auto pr-1">
-              {DISENOS.filter((d) => {
-                const q = busca.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-                if (q) return d.nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q)
-                return plantillaDe(d.plantilla).categoria === categoria
-              }).map((d) => (
-                <li key={d.id}>
-                  <button
-                    type="button"
-                    onClick={() => abrirDiseno(d.id)}
-                    className={`flex w-full items-center gap-2 rounded-[6px] px-2 py-1.5 text-left text-[12.5px] transition hover:bg-white/[0.05] ${estado.nombre === d.nombre ? "text-[#F7A45C]" : "text-white/70"}`}
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 opacity-70">
-                      <path d={plantillaDe(d.plantilla).icono} />
-                    </svg>
-                    <span className="truncate">
-                      <T>{d.nombre}</T>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <CatalogoMuebles plantilla={estado.plantilla} nombre={estado.nombre} alBlanco={elegirPlantilla} alDiseno={abrirDiseno} />
 
           <section className="min-h-0">
             <Titulo>Estructura del mueble</Titulo>

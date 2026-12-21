@@ -58,7 +58,8 @@ export function SalidasMueble({ ok, plantilla, locale, cobrando, pagado, costo, 
       {!pagado && !aviso && (
         // Se avisa antes de tocar, no hasta el error (prueba 2 con 20 celulares, dic 2026)
         <p className="m-0 text-[11.5px] leading-snug text-white/55">
-          <T>Diseñar es libre. Los archivos de corte se descargan con tu cuenta gratis y créditos.</T>
+          <T>Diseñar es libre. Los archivos de corte se descargan con tu cuenta gratis y créditos.</T>{" "}
+          <T>«Abrir en el CAM» se activa cuando ya tienes esos archivos.</T>
         </p>
       )}
       {aviso && (
