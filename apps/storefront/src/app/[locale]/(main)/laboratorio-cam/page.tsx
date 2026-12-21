@@ -9,7 +9,7 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 import { CtaHerramienta } from "@/components/hetna/CtaHerramienta"
 
 // Página del Laboratorio CAM: qué es, para quién, qué se puede hacer hoy y cómo
-// se usa. Las herramientas viven en /cam/lab (3, 4 y 5 ejes), /cam/subir
+// se usa. Las herramientas viven en /cam/lab (3 y 4 ejes), /cam/subir
 // (DXF a G-code) y /cam/torno; esta página las explica y lleva a ellas.
 //
 // Todo lo que promete aquí existe hoy. Lo que todavía no se dice tal cual en
@@ -23,13 +23,13 @@ const URL = `${SITIO}/mx/laboratorio-cam`
 const metadataEs: Metadata = {
   title: "Laboratorio CAM gratis: simula y genera G-code",
   description:
-    "Simula trayectorias CNC de 3 a 5 ejes, revisa colisiones y tiempo, y descarga G-code para Mach3, GRBL, LinuxCNC o Fanuc. Gratis y en el navegador.",
+    "Simula trayectorias CNC de 3 ejes y de 4.º eje simultáneo, revisa colisiones y tiempo, y descarga G-code para Mach3, GRBL, LinuxCNC o Fanuc. Gratis y en el navegador.",
   alternates: { canonical: URL },
   openGraph: {
     title: "Laboratorio CAM: aprende, prueba y prepara tus procesos CNC",
     description: "Simula trayectorias, revisa estrategias de corte y valida tu pieza antes de fabricarla. Simular es gratis y sin cuenta.",
     url: URL,
-    images: [{ url: `${SITIO}/laboratorio-cam/laboratorio-alabe-5-ejes.webp`, width: 1400, height: 860 }],
+    images: [{ url: `${SITIO}/laboratorio-cam/laboratorio-columna-4-ejes.webp`, width: 1440, height: 800 }],
   },
 }
 
@@ -37,7 +37,7 @@ const CONTROLADORES = ["Mach3", "Mach4", "LinuxCNC", "GRBL", "Fanuc", "Haas", "S
 
 const PUEDES = [
   { t: "Simular la trayectoria en 3D", d: "Ves por dónde pasa la fresa y cómo se va quitando el material, con reproducción de 5× a 600×." },
-  { t: "Detectar colisiones y límites", d: "Marca en rojo donde la herramienta o el portaherramientas chocan, y reorienta en 5 ejes para librar la pieza." },
+  { t: "Detectar colisiones y límites", d: "Marca en rojo donde la herramienta o el portaherramientas chocan, y te dice en qué línea del programa pasa." },
   { t: "Estimar el tiempo de maquinado", d: "Tiempo, metros de corte y líneas de G-code antes de prender la máquina: sirve para cotizar." },
   { t: "Probar estrategias de corte", d: "Paralela en 3 ejes, rotativa en 4, normal a la superficie y envolvente en 5, con desbaste previo." },
   { t: "Elegir material, herramienta y máquina", d: "9 materiales, fresas plana, de bola, toroidal, en V y broca, y la cinemática de tu máquina." },
@@ -64,7 +64,7 @@ const MODOS = [
   {
     t: "Aprender",
     icono: "aprender" as const,
-    puntos: ["Piezas de muestra listas: álabe de turbina, columna salomónica y relieve", "Cada aviso te dice la causa y cómo corregirlo", "Guías CNC y el foro para tus dudas"],
+    puntos: ["Piezas de muestra listas: columna salomónica y relieve", "Cada aviso te dice la causa y cómo corregirlo", "Guías CNC y el foro para tus dudas"],
     cta: "Abrir una pieza de muestra",
     href: "/cam/lab",
   },
@@ -86,9 +86,9 @@ const MODOS = [
 
 const HERRAMIENTAS = [
   {
-    t: "CAM en 3, 4 y 5 ejes",
+    t: "CAM en 3 y 4 ejes",
     acepta: "STL, OBJ, STEP e IGES",
-    hace: "Trayectoria 3D con simulación, anticolisión, desbaste y acabado",
+    hace: "Trayectoria 3D con simulación, revisión de choques, desbaste y acabado",
     entrega: "G-code para 8 controladores, posprocesador Fusion 360 y Vectric",
     cta: "Entrar al laboratorio",
     href: "/cam/lab",
@@ -114,7 +114,7 @@ const HERRAMIENTAS = [
 const PREGUNTAS = [
   {
     p: "¿Es gratis?",
-    r: "Subir tu pieza, calcular y simular es gratis y sin cuenta. Para descargar el programa necesitas tu cuenta: con el plan Gratis bajas 5 programas al mes de 2D y 3D de 3 ejes. El plan Taller quita ese límite y agrega el torno; el Pro agrega el grabado en el torno; el Industrial, los programas de 4 y 5 ejes. Aparte, puedes pedir que un especialista te haga el programa.",
+    r: "Subir tu pieza, calcular y simular es gratis y sin cuenta. Para descargar el programa necesitas tu cuenta: con el plan Gratis bajas 5 programas al mes de 2D y 3D de 3 ejes. El plan Taller quita ese límite y agrega el torno; el Pro agrega el grabado en el torno; el Industrial, los programas de 4 ejes. Aparte, puedes pedir que un especialista te haga el programa.",
   },
   {
     p: "¿Necesito experiencia previa?",
@@ -167,8 +167,8 @@ export default function LaboratorioCam() {
         applicationCategory: "DesignApplication",
         operatingSystem: "Navegador web",
         inLanguage: "es-MX",
-        description: "Simulador CAM en línea para 3, 4 y 5 ejes y convertidor de DXF a G-code.",
-        image: `${SITIO}/laboratorio-cam/laboratorio-alabe-5-ejes.webp`,
+        description: "Simulador CAM en línea para 3 y 4 ejes y convertidor de DXF a G-code.",
+        image: `${SITIO}/laboratorio-cam/laboratorio-columna-4-ejes.webp`,
         offers: { "@type": "Offer", price: "0", priceCurrency: "MXN" },
       },
       {
@@ -218,21 +218,21 @@ export default function LaboratorioCam() {
             <Chip><TS>Gratis</TS></Chip>
             <Chip><TS>Simula sin crear cuenta</TS></Chip>
             <Chip><TS>Nada que instalar</TS></Chip>
-            <Chip><TS>3, 4 y 5 ejes</TS></Chip>
+            <Chip><TS>3 y 4 ejes</TS></Chip>
           </div>
         </div>
         <figure className="m-0">
           <Image
-            src="/laboratorio-cam/laboratorio-alabe-5-ejes.webp"
-            alt="Laboratorio CAM simulando un álabe de turbina en 5 ejes, con tiempo estimado y verificación de colisiones"
-            width={1400}
-            height={860}
+            src="/laboratorio-cam/laboratorio-columna-4-ejes.webp"
+            alt="Laboratorio CAM con una columna salomónica en 4.º eje simultáneo, con tiempo estimado y verificación de choques"
+            width={1440}
+            height={800}
             priority
             sizes="(min-width: 1024px) 640px, 100vw"
             className="h-auto w-full rounded-[14px] border border-[#E7E4DC] shadow-[0_12px_40px_rgba(20,32,51,0.12)]"
           />
           <figcaption className="mt-2 text-[12.5px] text-[#6B6A63]">
-            <TS>Captura real: álabe de turbina en 5 ejes, con 5:29 min estimados y cero colisiones sin resolver.</TS>
+            <TS>Captura real: columna salomónica en 4.º eje simultáneo, con 22:13 min estimados y ningún choque detectado.</TS>
           </figcaption>
         </figure>
       </section>
@@ -360,13 +360,13 @@ export default function LaboratorioCam() {
             <Image src="/laboratorio-cam/simulacion-relieve-3-ejes.webp" alt="Simulación de desbaste de un relieve en 3 ejes, a la mitad del proceso" width={820} height={927} className="h-56 w-full rounded-[12px] object-cover object-center" sizes="(min-width: 1024px) 400px, 100vw" />
           </Ejemplo>
           <Ejemplo
-            titulo="Álabe de turbina · 5 ejes"
-            texto="Acabado normal a la superficie con reorientación automática para librar la pieza."
-            href="/cam/lab?muestra=blade"
+            titulo="Columna salomónica · 4.º eje simultáneo"
+            texto="La pieza gira mientras la fresa avanza: desbaste y acabado en espiral. 22:13 min estimados."
+            href="/cam/lab?muestra=column"
             cta="Abrir esta pieza"
             real
           >
-            <Image src="/laboratorio-cam/trayectoria-alabe-5-ejes.webp" alt="Trayectoria de acabado en 5 ejes sobre un álabe de turbina" width={820} height={927} className="h-56 w-full rounded-[12px] object-cover object-center" sizes="(min-width: 1024px) 400px, 100vw" />
+            <Image src="/laboratorio-cam/trayectoria-columna-4-ejes.webp" alt="Trayectoria en espiral de 4.º eje simultáneo sobre una columna salomónica" width={820} height={927} className="h-56 w-full rounded-[12px] object-cover object-center" sizes="(min-width: 1024px) 400px, 100vw" />
           </Ejemplo>
           <Ejemplo titulo="Corte de contorno en MDF · 2.5D" texto="Contorno por fuera, barrenos por dentro, compensado a tu fresa y con pestañas para que no se suelte." href="/cam/subir" cta="Subir mi DXF">
             <VistaContornoMdf />
@@ -397,7 +397,7 @@ export default function LaboratorioCam() {
             <ul className="m-0 mt-2 flex list-none flex-col gap-1.5 p-0 text-[14px] text-[#1B1B18]">
               {[
                 "Simulación 3D con remoción de material y colisiones",
-                "Estrategias de 3, 4 y 5 ejes con desbaste previo",
+                "Estrategias de 3 ejes y 4.º eje simultáneo con desbaste previo",
                 "Tiempo estimado, metros de corte y líneas de G-code",
                 "CAM 2D: contornos, cajeado, grabado en V, barrenado y láser, desde DXF o SVG",
                 "Tus máquinas y fresas guardadas en tu cuenta",
