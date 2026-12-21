@@ -839,7 +839,7 @@ export function EstudioMuebles() {
                 </label>
               </div>
               {acomodo?.noCaben.length ? <p className="mb-3 rounded-[8px] bg-[#3A1F12] px-3 py-2 text-[12.5px] text-[#FBD3B5]"><T>No caben en esta hoja:</T> {acomodo.noCaben.join(", ")}</p> : null}
-              {acomodo && <HojasAcomodadas acomodo={acomodo} hoja={hoja} retazos={retazos} sel={sel} alElegir={setSel} />}
+              {acomodo && <HojasAcomodadas acomodo={acomodo} hoja={hoja} retazos={retazos} sel={sel} alElegir={setSel} tablero={(i) => materialDe(m.piezas[i]?.material || "")} />}
               <p className="mt-4 text-[12px] text-white/40">
                 <T>El número de cada pieza es el de la lista de corte y va grabado en la hoja. Separación de 8 mm entre piezas (fresa de 1/4″) y 10 mm de margen.</T>
               </p>
