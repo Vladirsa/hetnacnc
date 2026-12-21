@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { HERRAMIENTAS_CAM, herramientaDeRuta, irAHerramientaCam } from "./activa-cam"
-import { PESTANAS, SECCIONES_MAQUINAR, SECCIONES_MUEBLES, entradaActiva, seccionesDe } from "./herramientas-cam"
+import { PESTANAS, SECCIONES_DISENAR, SECCIONES_MAQUINAR, entradaActiva, seccionesDe } from "./herramientas-cam"
 
 describe("programa único del CAM", () => {
   test("cada liga de siempre abre su herramienta", () => {
@@ -17,7 +17,7 @@ describe("programa único del CAM", () => {
   test("sin programa abierto no pide cambiar de herramienta (se navega normal)", () => {
     expect(irAHerramientaCam("subir")).toBe(false)
   })
-  test("Maquinar junta el 2D, los 3-4-5 ejes, el torno y el simulador; Diseñar va solo", () => {
+  test("Maquinar junta el 2D, los 3-4-5 ejes, el torno y el simulador", () => {
     const entradas = (ruta: string) => PESTANAS.filter((p) => entradaActiva(p, ruta)).map((p) => p.corto)
     expect(entradas("/mx/cam/disenar")).toEqual(["Diseñar"])
     for (const r of ["/mx/cam/subir", "/us/cam/subir/", "/mx/cam/lab", "/mx/cam/torno", "/mx/cam/simulador"]) expect(entradas(r)).toEqual(["Maquinar"])
@@ -29,21 +29,21 @@ describe("programa único del CAM", () => {
     const maquinar = PESTANAS.find((p) => p.corto === "Maquinar")!
     expect(SECCIONES_MAQUINAR.map((s) => s.href).sort()).toEqual([maquinar.href, ...(maquinar.tambien || [])].sort())
   })
-  test("Relieve ya no existe como pantalla (se maquina desde Diseñar); Accesorios va con Muebles y su liga sigue viva", () => {
+  test("Relieve ya no existe como pantalla (se maquina desde Diseñar); Accesorios va con Diseñar y su liga sigue viva", () => {
     const entradas = (ruta: string) => PESTANAS.filter((p) => entradaActiva(p, ruta)).map((p) => p.corto)
     expect(PESTANAS.some((p) => p.corto === "Relieve")).toBe(false)
     expect(herramientaDeRuta("/mx/cam/relieve")).toBeNull()
     expect(SECCIONES_MAQUINAR.some((s) => s.href === "/cam/relieve")).toBe(false)
     expect(entradas("/mx/cam/muebles")).toEqual(["Muebles"])
-    expect(entradas("/mx/cam/accesorios")).toEqual(["Muebles"])
+    expect(entradas("/mx/cam/accesorios")).toEqual(["Diseñar"])
     expect(herramientaDeRuta("/mx/cam/accesorios")).toBe("accesorios")
-    expect(SECCIONES_MUEBLES.map((s) => s.herramienta)).toEqual(["muebles", "accesorios"])
+    expect(SECCIONES_DISENAR.map((s) => s.herramienta)).toEqual(["disenar", "accesorios"])
   })
   test("cada herramienta unida sabe a qué pantalla pertenece", () => {
-    expect(seccionesDe("accesorios")).toBe(SECCIONES_MUEBLES)
-    expect(seccionesDe("muebles")).toBe(SECCIONES_MUEBLES)
+    expect(seccionesDe("accesorios")).toBe(SECCIONES_DISENAR)
+    expect(seccionesDe("disenar")).toBe(SECCIONES_DISENAR)
+    expect(seccionesDe("muebles")).toBeNull()
     for (const h of ["subir", "lab", "torno", "simulador"]) expect(seccionesDe(h)).toBe(SECCIONES_MAQUINAR)
-    expect(seccionesDe("disenar")).toBeNull()
     expect(seccionesDe(null)).toBeNull()
   })
 })
