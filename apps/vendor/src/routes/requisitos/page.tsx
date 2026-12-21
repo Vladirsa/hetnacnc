@@ -8,6 +8,7 @@
 // Backend: /vendor/hetna-requisitos (packages/api/src/lib/requisitos-vendedor.ts)
 import { T } from "../../lib/idioma"
 import { useEffect, useState } from "react"
+import { Link } from "react-router-dom"
 import { Badge, Button, Container, Heading, Text, toast } from "@medusajs/ui"
 import { ShieldCheck } from "@medusajs/icons"
 import type { RouteConfig } from "@mercurjs/dashboard-sdk"
@@ -197,6 +198,21 @@ export default function RequisitosPage() {
             )}
           </div>
         )}
+      </Container>
+
+      <Container className="mt-4 flex flex-col gap-3 p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <Heading level="h2"><T>3. Pon tus precios (para que el cliente vea tu estimado)</T></Heading>
+            <Text className="text-ui-fg-subtle">
+              <T>No es obligatorio, pero es lo que hace que un cliente te elija: tu precio por material, tu pedido mínimo y tus descuentos. Trae una referencia para empezar y lo cambias cuando quieras.</T>
+            </Text>
+          </div>
+          <Badge color="orange"><T>Recomendado</T></Badge>
+        </div>
+        <div>
+          <Link to="/mis-precios"><Button variant="secondary"><T>Poner mis precios</T></Button></Link>
+        </div>
       </Container>
     </div>
   )

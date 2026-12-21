@@ -146,7 +146,7 @@ export default function MisPreciosPage() {
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j.message || "No se pudo guardar. Intenta de nuevo.")
       setDatos((d) => ({ ...d, tarifas: j.tarifas }))
-      setMsg({ ok: true, t: Object.keys(j.tarifas).length ? "Precios guardados. Los clientes ya ven tu estimado al cotizar." : "Guardado. Sin precios, el cliente no ve estimado junto a tu taller." })
+      setMsg({ ok: true, t: Object.keys(j.tarifas).length ? "Precios guardados. En corte, el cliente que sube su archivo ya ve tu estimado." : "Guardado. Sin precios, el cliente no ve estimado junto a tu taller." })
     } catch (e) {
       setMsg({ ok: false, t: e.message })
     } finally {
@@ -157,9 +157,9 @@ export default function MisPreciosPage() {
   if (error) return <div style={S.page}><p style={{ color: "#B3261E" }}><T>{error}</T></p></div>
   if (!datos) return <div style={S.page}><p style={S.hint}><T>Cargando…</T></p></div>
 
-  const todos = [...datos.procesos_corte, ...datos.procesos_3d]
-  const hace = todos.filter((p) => datos.servicios.includes(p))
-  const lista = hace.length ? hace : todos
+  // El estimado junto al taller sale hoy en corte (con el archivo del cliente): eso se cuenta
+  const hace = datos.procesos_corte.filter((p) => datos.servicios.includes(p))
+  const lista = hace.length ? hace : datos.procesos_corte
   const listos = lista.filter(conPrecio).length
 
   return (
@@ -172,7 +172,7 @@ export default function MisPreciosPage() {
       <div style={{ ...S.card, background: listos ? "#E7F5EC" : "#FDEEE1", display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
         <div style={{ fontSize: 26, fontWeight: 800, color: listos ? "#0F7A4A" : "#B34D07", lineHeight: 1 }}>{listos}/{lista.length}</div>
         <div style={{ flex: 1, minWidth: 220, fontSize: 14 }}>
-          <b>{hace.length ? <T>Procesos que haces con precio puesto</T> : <T>Procesos con precio puesto</T>}</b>
+          <b>{hace.length ? <T>Procesos de corte que haces con precio puesto</T> : <T>Procesos de corte con precio puesto</T>}</b>
           <div style={{ color: "#4A473F" }}>
             {listos ? <T>En los que no tienen precio, el cliente sólo ve "pide propuesta".</T> : <T>Sin precios, el cliente ve un estimado general de HETNA o ninguno. Llena al menos el proceso que más vendes.</T>}
           </div>
@@ -228,7 +228,7 @@ export default function MisPreciosPage() {
 
       <section style={S.card}>
         <h2 style={S.h2}><span style={S.num}>2</span><T>Piezas 3D: maquinado, torno e impresión</T></h2>
-        <p style={S.hint}><T>Con el archivo 3D del cliente HETNA calcula el volumen y el tiempo de máquina; tú pones cuánto cobras. Deja en blanco lo que no haces.</T></p>
+        <p style={S.hint}><T>Se guardan para el estimado de piezas 3D (volumen y tiempo de máquina del archivo del cliente). Hoy el estimado junto a tu taller sale sólo en corte; el de piezas 3D todavía no se le muestra al cliente. Deja en blanco lo que no haces.</T></p>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 12 }}>
           {datos.procesos_3d.map((p) => (
             <div key={p} style={{ border: "1px solid #E7E4DC", borderRadius: 10, padding: 12 }}>

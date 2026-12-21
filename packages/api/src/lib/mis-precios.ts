@@ -39,9 +39,19 @@ const num = (v: unknown) => {
   return Number.isFinite(n) && n > 0 ? Math.min(Math.round(n * 100) / 100, TOPE) : 0
 }
 
-/** Material de referencia de una familia para una máquina (el primero de la lista), o null si esa máquina no lo corta. */
+// Espesor más común de cada material por máquina (los mismos de la cotización
+// rápida de la tienda, lib/cotizador/rapido.ts). Sin esto la referencia salía
+// con la hoja más delgada (MDF 3 mm en router) y quedaba baja.
+const ESPESOR_COMUN: Partial<Record<TipoMaquina, Partial<Record<Familia, number>>>> = {
+  laser_co2: { mdf: 3, madera: 6, acrilico: 3 },
+  router: { mdf: 6, madera: 12, acrilico: 6, aluminio: 3 },
+  plasma: { acero: 3.2, aluminio: 3 },
+}
+
+/** Material de referencia de una familia para una máquina (su espesor más común), o null si esa máquina no lo corta. */
 export function materialRef(servicio: TipoMaquina, f: Familia): MaterialRef | null {
-  return materialesPara(servicio).find((m) => m.clave === CLAVE_REF[f]) || null
+  const lista = materialesPara(servicio).filter((m) => m.clave === CLAVE_REF[f])
+  return lista.find((m) => m.espesor === ESPESOR_COMUN[servicio]?.[f]) || lista[0] || null
 }
 
 export type Sugerido = { familia: Familia; nombre: string; con: string; m2: number }
@@ -104,9 +114,9 @@ export async function leerMisPrecios(knex: any, sellerId: string, cfg?: ConfigPr
   const perfil = meta(s?.metadata).perfil || {}
   const tarifas = perfil.tarifas && typeof perfil.tarifas === "object" ? perfil.tarifas : {}
   const servicios: string[] = Array.isArray(perfil.servicios) ? perfil.servicios : []
-  const todos = [...PROCESOS_CORTE.map((p) => p.proceso), ...PROCESOS_3D]
-  // De lo que dice que hace (y se puede estimar), a cuánto le puso precio
-  const hace = todos.filter((p) => servicios.includes(p))
+  // El estimado junto al taller sale hoy sólo en corte: el avance cuenta esos procesos
+  const corte = PROCESOS_CORTE.map((p) => p.proceso)
+  const hace = corte.filter((p) => servicios.includes(p))
   return {
     handle: s?.handle || null,
     tarifas,
@@ -114,7 +124,8 @@ export async function leerMisPrecios(knex: any, sellerId: string, cfg?: ConfigPr
     procesos_corte: PROCESOS_CORTE.map((p) => p.proceso),
     procesos_3d: [...PROCESOS_3D],
     sugeridos: sugeridos(cfg),
-    avance: { con_precio: (hace.length ? hace : todos).filter((p) => tarifas[p]).length, de: hace.length },
+    // de = procesos de corte que dice que hace; perfil_vacio = todavía no dice qué hace (taller nuevo)
+    avance: { con_precio: (hace.length ? hace : corte).filter((p) => tarifas[p]).length, de: hace.length, perfil_vacio: servicios.length === 0 },
   }
 }
 

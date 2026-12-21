@@ -1352,18 +1352,19 @@ function TuComision() {
 
 /** Si al taller le faltan precios en "Mis precios", el cliente ve un estimado general o ninguno: se le avisa aquí. */
 function TusPrecios() {
-  const [a, setA] = useState<{ con_precio: number; de: number } | null>(null)
+  const [a, setA] = useState<{ con_precio: number; de: number; perfil_vacio?: boolean } | null>(null)
   useEffect(() => {
     fetch("/vendor/hetna-mis-precios", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => setA(d?.avance || null))
       .catch(() => {})
   }, [])
-  // Completo (todo lo que hace tiene precio): no estorba
-  if (!a || (a.de > 0 ? a.con_precio >= a.de : a.con_precio > 0)) return null
+  // Sólo a quien corta (láser, router, plasma) y le falta precio, o al taller nuevo que
+  // todavía no dice qué hace. A proveedores y a quien ya puso todo, no se les estorba.
+  if (!a || a.con_precio >= Math.max(a.de, 1) || (a.de === 0 && !a.perfil_vacio)) return null
   return (
     <div style={{ ...S.card, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, background: "#FDEEE1" }}>
-      <div style={{ fontSize: 28, fontWeight: 700, color: "#B34D07", lineHeight: 1 }}>{a.con_precio}/{a.de || 6}</div>
+      <div style={{ fontSize: 28, fontWeight: 700, color: "#B34D07", lineHeight: 1 }}>{a.con_precio}/{a.de || 3}</div>
       <div style={{ flex: 1, minWidth: 220, fontSize: 14 }}>
         <b><T>Pon tus precios para que el cliente vea TU estimado</T></b>
         <div><T>Hoy, al cotizar, el cliente ve junto a tu taller un precio general o ninguno. Con tus precios por material ve el tuyo.</T></div>
