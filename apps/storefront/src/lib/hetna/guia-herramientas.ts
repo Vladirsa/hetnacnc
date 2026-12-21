@@ -74,6 +74,14 @@ export const GUIAS: Record<string, GuiaHerramienta> = {
       { titulo: "Nombre para boda", texto: "Letras para centro de mesa o letrero de recepción.", href: "/disenar/vectorizador?ejemplo=nombre", imagen: "/ejemplos/nombre-boda.png" },
     ],
   },
+  "imagen-multicapa": {
+    que: "Separa una imagen en 2 a 5 capas para cortarlas y pegarlas una sobre otra: lo más oscuro queda al fondo y lo más claro al frente.",
+    pasos: ["Sube tu imagen o prueba con un ejemplo", "Elige cuántas capas, la forma y, si quieres, el efecto mandala", "Descarga cada capa por separado y pégalas en orden con los barrenos alineados"],
+    ejemplos: [
+      { titulo: "Paisaje en capas", texto: "Montañas con profundidad para un cuadro de pared.", href: "/disenar/imagen-multicapa?ejemplo=montanas", imagen: "/ejemplos/montanas.png" },
+      { titulo: "Logo con volumen", texto: "Tu logo en capas para la recepción.", href: "/disenar/imagen-multicapa?ejemplo=logo", imagen: "/ejemplos/logo-nopal.png" },
+    ],
+  },
   "grabado-foto": {
     que: "Convierte una foto en un archivo para grabarla con láser en madera, MDF, piel o acrílico, con tonos de gris o puntos.",
     pasos: ["Sube tu foto o prueba con un ejemplo", "Elige el material y ajusta brillo y contraste", "Descarga la imagen lista para tu láser"],

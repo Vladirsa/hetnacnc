@@ -2,6 +2,7 @@
 // Un mismo diseño sirve para varias máquinas; lo que cambia es el material, el
 // grueso (en plasma, el calibre), la holgura de los encastres y si la máquina
 // puede grabar. Las cifras son de referencia de taller: cada máquina tiene su kerf.
+import { ACERO_COTIZADOR, ACERO_PRECIO, type ContextoCotizacion, calibrePlasmaPrecio, contextoMDF, precioMDF } from "./aCotizador"
 import type { Dibujo } from "./vectores"
 
 export type ProcesoCorte = "co2" | "fibra" | "router" | "plasma" | "3d"
@@ -52,6 +53,7 @@ export const PROCESOS_DE: Record<string, ProcesoCorte[]> = {
   cruz: ["co2", "fibra", "router", "plasma", "3d"],
   laberinto: ["co2", "fibra", "router"],
   soporte: ["co2", "router", "3d"],
+  multicapa: ["co2", "fibra", "router", "plasma", "3d"],
 }
 
 export const mmDeCalibre = (cal: string) => CALIBRES_ACERO.find((c) => c.cal === cal)?.mm ?? 1.9
@@ -66,4 +68,28 @@ export function ajustarAProceso(dibujo: Dibujo, avisos: string[], proceso: Proce
       ? "El plasma no graba: el nombre y los detalles grabados se quitaron. Si los quieres, usa láser de fibra o pégalos aparte; en plasma el contorno sale limpio."
       : "En impresión 3D el grabado no aplica: usa el contorno y dale el grueso en tu programa de impresión."
   return { dibujo: { ...dibujo, trazos: dibujo.trazos.filter((t) => t.capa !== "grabado") }, avisos: [...avisos, extra] }
+}
+
+export const esMetal = (p: ProcesoCorte) => p === "plasma" || p === "fibra"
+
+/** Con qué se abre el Cotizador (claves de hetna/cotizador/datos.json). */
+export function contextoProceso(p: ProcesoCorte, espesor: number): ContextoCotizacion {
+  if (p === "plasma") return { servicio: "plasma", tipo: "Celosía/Calado", material: ACERO_COTIZADOR }
+  if (p === "fibra") return { servicio: "laser_fibra" }
+  if (p === "3d") return { servicio: "impresion_3d", material: "PLA" }
+  return contextoMDF(p === "router" ? "router" : "laser", espesor)
+}
+
+/** Servicio y material del precio en vivo. En 3D no hay: se cobra por volumen, no por corte. */
+export function precioProceso(p: ProcesoCorte, espesor: number) {
+  if (p === "3d") return undefined
+  if (p === "plasma" || p === "fibra") return { servicio: p === "plasma" ? ("plasma" as const) : ("laser_fibra" as const), material: ACERO_PRECIO, calibre: calibrePlasmaPrecio(espesor) }
+  return precioMDF(p === "router" ? "router" : "laser", espesor)
+}
+
+/** Material como lo lee el taller. */
+export function materialProceso(p: ProcesoCorte, espesor: number, calibre: string): string {
+  if (esMetal(p)) return `Lámina de acero ${calibre.includes('"') ? `de ${calibre}` : `calibre ${calibre}`} (${espesor} mm)`
+  if (p === "3d") return "PLA o PETG"
+  return `MDF de ${espesor} mm`
 }

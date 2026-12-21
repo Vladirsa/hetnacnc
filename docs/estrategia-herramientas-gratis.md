@@ -16,7 +16,8 @@ picado, corona de Reyes, lámpara LED, separador de libro, regla con nombre, rom
 litofanía, celosías, Voronoi, desarrollo de lámina, modelos 3D, relojes, marcos, mapa topográfico.
 
 Agregado en esta ronda (mesa y casa): **posavasos con nombre, cruz con nombre y base, laberinto,
-soporte de celular**.
+soporte de celular**. Después: **imagen multicapa** (una foto o dibujo en 2 a 5 capas, con efecto
+mandala), para las cinco máquinas.
 
 Pendiente, en orden de prioridad (demanda observada en vendedores, no en volúmenes):
 
@@ -82,8 +83,7 @@ Hipótesis a probar (no hay dato propio todavía); medir 4 semanas y dejar lo qu
 - **Reel/TikTok de 15 s «antes/después»:** escribes un nombre en la herramienta → el láser/plasma
   corta la pieza. Gancho: «Escribe tu nombre y sale listo para cortar».
 - **Carrusel «5 formas de…»:** posavasos, llaveros, etc., con el link a la herramienta.
-- **Plasma por calibre:** «¿Calibre 14 o 11? Así cambia el corte» (el selector de calibre es la
-  novedad que ningún generador gratis en español ofrece).
+- **Plasma por calibre:** «¿Calibre 14 o 11? Así cambia el corte».
 - **Pinterest:** un pin por herramienta y variante (vende el archivo, enlaza a la herramienta).
 - **WhatsApp de talleres:** aviso de la herramienta nueva a los talleres afiliados para que la usen
   con sus clientes.

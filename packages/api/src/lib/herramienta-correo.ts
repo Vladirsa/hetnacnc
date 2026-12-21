@@ -29,6 +29,7 @@ export const HERRAMIENTAS: Record<string, [string, boolean]> = {
   "muebles-ensamble": ["Muebles de ensamble sin tornillos", true],
   "despiece-muebles": ["Cocina y muebles de melamina a la medida", true],
   "plantillas-empaque": ["Plantillas de empaque", false],
+  "imagen-multicapa": ["Imagen multicapa", false],
   "grabado-foto": ["Foto para grabado láser", false],
   "litofania-relieve": ["Litofanías y relieves 3D", false],
   "patrones-radiales": ["Patrones radiales", false],
