@@ -734,6 +734,12 @@ label.c input{width:17px;height:17px}
           <label class="c"><input type="checkbox" id="s_skip">Omitir del G-code los puntos que siguen en colisión</label>
           <label class="f">Holgura de seguridad del portaherramienta (mm)<input id="s_clear" type="number" step="0.5" min="0"></label>
         </div></div>
+        <div class="group" id="w_detail">
+          <h2>Repaso de restos</h2>
+          <label class="c"><input type="checkbox" id="s_detail">Repasar con una fresa más chica donde la del acabado no cupo</label>
+          <label class="f" id="w_dtool">Fresa de repaso<select id="s_dtool"></select></label>
+          <p class="hint" id="o_detail"></p>
+        </div>
         <div class="group" id="w_rough">
           <h2>Desbaste</h2>
           <label class="c"><input type="checkbox" id="s_rough">Incluir desbaste previo por niveles</label>
@@ -884,11 +890,11 @@ label.c input{width:17px;height:17px}
 <script src="vendor/three-r128/OrbitControls.js"></script>
 <script src="vendor/three-r128/STLLoader.js"></script>
 <script src="vendor/three-r128/OBJLoader.js"></script>
-<script src="lab-01-motor.js?v=r8"></script>
-<script src="lab-02-estrategias.js?v=r18"></script>
-<script src="lab-04-escena.js?v=r19"></script>
+<script src="lab-01-motor.js?v=r9"></script>
+<script src="lab-02-estrategias.js?v=r19"></script>
+<script src="lab-04-escena.js?v=r20"></script>
 <script src="lab-05-interfaz.js?v=r17"></script>
-<script src="lab-06-bibliotecas.js?v=r12"></script>
+<script src="lab-06-bibliotecas.js?v=r13"></script>
 <script src="lab-07-proyectos.js?v=r4"></script>
 <script>
 /* Apariencia: tema claro u oscuro y paneles que se pueden esconder para ver más visor. */

@@ -901,3 +901,45 @@ test("comparar con la pieza: también revisa programas con la fresa inclinada (3
   assert.ok(r.excessP95 < 0.15, `ni deja sobrante de más (${r.excessP95})`)
   assert.ok(Math.abs(r.hondo - 1.5) < 0.1, `1.5 mm más hondo se reporta como 1.5 mm cortados de más (${r.hondo})`)
 })
+
+// ---------- Repaso de restos con una fresa más chica (3 ejes) ----------
+test("repaso de restos: la fresa chica entra sólo a la ranura donde la grande no cupo y la deja limpia", async () => {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance, setTimeout })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  // pieza: una base con dos bloques encima separados por una ranura de 3 mm de ancho y 6 de hondo; acabado con bola de 6, repaso con plana de 2
+  const r = JSON.parse(await vm.runInContext(`(async function(){
+  globalThis.progressYield = async()=>{};
+  S.machine = JSON.parse(JSON.stringify(MACHINES.r3)); S.frame = "top"; S.fixtures = [];
+  S.stock = { type: "box", min: [-22, -12, -10], max: [22, 12, 0] }; S.zero = { top: "tc", rot: "c" };
+  const tris = [[[-20,-10,-10],[20,10,-8]],[[-20,-10,-8],[-1.5,10,-2]],[[1.5,-10,-8],[20,10,-2]]].flatMap(b => Array.from(boxTris(b[0], b[1])));
+  S.M = buildMesh(tris);
+  { const sp = surfacePoints(S.M); S.cloudSpacing = sp.spacing; S.cloudF = buildPointGrid(sp.pts, Math.max(sp.spacing * 3, 1.2)); S.cloudC = buildPointGrid(sp.pts, Math.max(6, S.M.diag / 18)); S.cloudN = sp.pts.length / 3 | 0; }
+  const tl = tool(); tl.type = "ball"; tl.D = 6;
+  const dt = JSON.parse(JSON.stringify(tl)); dt.id = 9901; dt.num = 9; dt.type = "flat"; dt.D = 2; S.tools.push(dt);
+  const st = { ...S.strat, kind: "top3", pat3: "par", ang: 0, stepover: 0.6, step: 0.5, allow: 0, rough: false, cutdir: "zig", area: { on: false } };
+  const rf = await genTop3(tl, st, { keepLeft: true });
+  const dso = 0.25;
+  const rd = await genTop3(dt, { ...st, stepover: dso, step: 0.25 }, { rest: { left: rf.left, thr: 0.1, dd: 1 } });
+  rd.passes.forEach(p => { p.tid = dt.id; p.lk = rd.linkOK; });
+  let xmin=1e9,xmax=-1e9,zmin=1e9,n=0; for (const p of rd.passes) for (const q of p.pts) { xmin=Math.min(xmin,q.p[0]); xmax=Math.max(xmax,q.p[0]); zmin=Math.min(zmin,q.p[2]); n++; }
+  const m1 = buildMoves({ ...rf }, st), m2 = buildMoves({ ...rf, passes: rf.passes.concat(rd.passes) }, st);
+  const c1 = cutCompare(m1), c2 = cutCompare(m2);
+  return JSON.stringify({ fin: rf.passes.length, det: rd.passes.length, rest: { cells: rd.rest.cells, pct: rd.rest.pct, maxLeft: rd.rest.maxLeft, levels: rd.rest.levels }, xmin, xmax, zmin, n,
+    antes: { g: c1.gougeMax, max: c1.excessMax, p95: c1.excessP95, within: c1.within }, despues: { g: c2.gougeMax, max: c2.excessMax, p95: c2.excessP95, within: c2.within }, rs: rapidStockCheck(m2), cambios: m2.filter((x,i)=>i&&x.tid!==m2[i-1].tid).length });
+})()`, ctx)) as {
+    fin: number; det: number; rest: { cells: number; pct: number; maxLeft: number; levels: number }; xmin: number; xmax: number; zmin: number
+    antes: { g: number; max: number; within: number }; despues: { g: number; max: number; within: number }; rs: { hits: number }; cambios: number
+  }
+  assert.ok(r.rest.cells > 0 && r.rest.pct < 15, `el resto es sólo la ranura (${r.rest.pct} % del área)`)
+  assert.ok(Math.abs(r.rest.maxLeft - 5.8) < 0.3, `la bola de 6 deja casi toda la ranura (${r.rest.maxLeft} mm)`)
+  assert.equal(r.rest.levels, 6, "baja de 1 en 1 mm (medio diámetro de la fresa de 2)")
+  assert.ok(r.xmin > -3 && r.xmax < 3, `el repaso no sale de la zona de la ranura (X ${r.xmin} a ${r.xmax})`)
+  assert.ok(Math.abs(r.zmin + 8) < 0.01, "llega al fondo de la ranura")
+  assert.ok(r.antes.max > 5 && r.antes.g === 0)
+  assert.ok(r.despues.max < 0.15, `después del repaso no queda material (${r.despues.max} mm)`)
+  assert.equal(r.despues.g, 0, "y no corta de más")
+  assert.equal(r.despues.within, 100)
+  assert.equal(r.rs.hits, 0, "ningún rápido entra al material")
+  assert.equal(r.cambios, 1, "un solo cambio de fresa")
+})
