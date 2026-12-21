@@ -13,9 +13,9 @@
 // Ejes del mueble: X ancho, Y fondo (0 = frente), Z alto. three usa Y arriba:
 // (x, y, z) del mueble → (x, z, -y).
 
-import type { Apertura, Aperturas } from "@/lib/muebles/aperturas"
+import { type Apertura, type Aperturas, type PiezaQueAbre, aperturasDePiezas } from "@/lib/muebles/aperturas"
 import { T } from "@/components/hetna/i18n/Idioma"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
 import { hexValido } from "@/lib/generador/accesorios"
 import * as THREE from "three"
@@ -250,12 +250,17 @@ function colocarAbiertas(s: { abierto: number; mallas: THREE.Mesh[]; extras: THR
       o.quaternion.copy(q0 || q.identity())
       return
     }
+    // en un cuarto, el tramo del mueble está girado: el movimiento se lleva a su lugar con la misma matriz
+    const M: THREE.Matrix4 | undefined = o.userData.M
+    const cero = M ? new THREE.Vector3().applyMatrix4(M) : null
+    const flecha = (v: THREE.Vector3) => (M && cero ? v.applyMatrix4(M).sub(cero) : v)
     if (a.tipo === "corre") {
-      o.position.copy(p0).add(aThree(a.mover).multiplyScalar(t))
+      o.position.copy(p0).add(flecha(aThree(a.mover)).multiplyScalar(t))
       o.quaternion.copy(q0 || q.identity())
       return
     }
-    const eje = aThree(a.eje).normalize(), pivote = aThree(a.pivote)
+    const eje = flecha(aThree(a.eje)).normalize(), pivote = aThree(a.pivote)
+    if (M) pivote.applyMatrix4(M)
     q.setFromAxisAngle(eje, a.angulo * t)
     o.position.copy(p0).sub(pivote).applyQuaternion(q).add(pivote)
     o.quaternion.copy(q)
@@ -285,8 +290,9 @@ export default function Mueble3D({
   seleccion,
   explotar = 0,
   realista = false,
-  abrir = 0,
-  aperturas,
+  abrir: abrirDeFuera,
+  aperturas: aperturasDeFuera,
+  sinAbrir = false,
   rayosX = false,
   cotas = true,
   editable = false,
@@ -310,7 +316,8 @@ export default function Mueble3D({
   explotar?: number // 0 a 1
   realista?: boolean // vista para enseñar el mueble: piso, luz cálida y sin rejilla ni marcas de trabajo
   abrir?: number // 0 = cerrado, 1 = puertas y cajones abiertos (se anima)
-  aperturas?: Aperturas // cómo se abre cada pieza y accesorio (sólo muebles derechos, sin tramos girados)
+  aperturas?: Aperturas // cómo se abre cada pieza y accesorio; sin `abrir` ni esto, el 3D las saca de las piezas y pone su propio botón «Abrir»
+  sinAbrir?: boolean // no poner el botón propio de abrir
   rayosX?: boolean
   cotas?: boolean // líneas de medida del mueble y de la pieza seleccionada
   editable?: boolean
@@ -349,6 +356,20 @@ export default function Mueble3D({
     abierto: number // qué tan abiertas van puertas y cajones ahora (0 a 1)
     sucio: number // cuadros que faltan por dibujar (sólo se dibuja cuando algo cambia)
   } | null>(null)
+  // abrir puertas y cajones: lo maneja quien usa el 3D (pasa `abrir`) o, si no, el 3D con su propio botón
+  const propio = abrirDeFuera === undefined && !editable && !sinAbrir
+  const [abiertoPropio, setAbiertoPropio] = useState(false)
+  const aperturasPropias = useMemo(() => {
+    if (!propio) return undefined
+    const a = aperturasDePiezas(piezas as PiezaQueAbre[], accesorios as { tipo: string; a?: [number, number, number]; b?: [number, number, number] }[])
+    if (!a.piezas.some(Boolean)) return undefined
+    // el 3D busca cada pieza por su `indice`, que no siempre es su lugar en la lista
+    const porIndice: Aperturas["piezas"] = []
+    piezas.forEach((p, k) => (porIndice[p.indice] = a.piezas[k]))
+    return { piezas: porIndice, accesorios: a.accesorios }
+  }, [propio, piezas, accesorios])
+  const aperturas = propio ? aperturasPropias : aperturasDeFuera
+  const abrir = propio ? (abiertoPropio ? 1 : 0) : abrirDeFuera || 0
   const props = useRef({ seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar, resaltar, arrastreMueble, abrir, aperturas, realista })
   props.current = { seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar, resaltar, arrastreMueble, abrir, aperturas, realista }
   const [etiqueta, setEtiqueta] = useState<{ x: number; y: number; texto: string } | null>(null)
@@ -716,7 +737,10 @@ export default function Mueble3D({
           if (M) h.applyMatrix4(M)
           m.add(h)
         }
-        if (M) m.userData.inv = M.clone().invert()
+        if (M) {
+          m.userData.inv = M.clone().invert()
+          m.userData.M = M
+        }
         m.castShadow = true
         m.receiveShadow = true
         s.grupo.add(m)
@@ -754,7 +778,10 @@ export default function Mueble3D({
       if (matrices.length)
         for (const o of s.extras.children.slice(antes)) {
           const M = colocar(o.position.x)
-          if (M) o.applyMatrix4(M)
+          if (M) {
+            o.applyMatrix4(M)
+            o.userData.M = M
+          }
         }
       const caja = new THREE.Box3().setFromObject(s.grupo)
       s.centro = caja.getCenter(new THREE.Vector3())
@@ -975,7 +1002,7 @@ export default function Mueble3D({
         mat?.dispose?.()
       })
     }
-    if (!cotas || explotar > 0 || !s.mallas.length) return
+    if (!cotas || explotar > 0 || (propio && abiertoPropio) || !s.mallas.length) return
     const caja = new THREE.Box3().setFromObject(s.grupo)
     if (s.extras.children.length) caja.union(new THREE.Box3().setFromObject(s.extras))
     const tam = caja.getSize(new THREE.Vector3())
@@ -1021,7 +1048,7 @@ export default function Mueble3D({
         cota(a.clone().add(t), z.clone().add(t), hacia, mm(e[k]), matS)
       }
     }
-  }, [cotas, explotar, seleccion, listo])
+  }, [cotas, explotar, seleccion, listo, propio, abiertoPropio])
 
   // selección, rayos X y explosión: sólo materiales y posiciones
   useEffect(() => {
@@ -1105,6 +1132,11 @@ export default function Mueble3D({
   return (
     <div className="relative h-full w-full">
       <div ref={ref} className="h-full min-h-[260px] w-full cursor-grab overflow-hidden active:cursor-grabbing" />
+      {propio && aperturasPropias && explotar === 0 && (
+        <button type="button" onClick={() => setAbiertoPropio((v) => !v)} aria-pressed={abiertoPropio} data-testid="abrir-3d" className={`absolute bottom-3 left-3 min-h-[36px] rounded-full border px-3.5 text-[12px] font-semibold backdrop-blur transition ${abiertoPropio ? "border-[#F07A1A] bg-[#F07A1A] text-white" : "border-white/25 bg-black/55 text-white hover:border-white/60"}`}>
+          <T>{abiertoPropio ? "Cerrar puertas" : "Abrir puertas"}</T>
+        </button>
+      )}
       {etiqueta && (
         <span className="pointer-events-none absolute rounded-[6px] bg-black/75 px-2 py-1 text-[12px] font-semibold text-white" style={{ left: etiqueta.x + 14, top: etiqueta.y - 10 }}>
           <T>{etiqueta.texto}</T>
