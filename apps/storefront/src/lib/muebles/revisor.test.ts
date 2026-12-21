@@ -141,3 +141,16 @@ test("avisa qué piezas sí hay que voltear en la máquina, y sólo esas", () =>
   assert.ok(v.detalle.startsWith("Piso: lleva"), v.detalle)
   assert.ok(!revisarRapido(entrada(estadoDe("librero"))).some((x) => x.id === "voltear"), "el librero sale todo sin voltear")
 })
+
+test("avisa qué frentes se cortan juntos para seguir la veta", () => {
+  const conVeta = (material: string) => {
+    const e = entrada({ ...estadoDe("comoda"), material })
+    return { ...e, conVeta: true, acomodo: acomodarMueble(e.mueble, { ...opciones(e.hoja), conVeta: true }) }
+  }
+  const v = revisarRapido(conVeta("melamina-nogal")).find((x) => x.id === "veta-continua")
+  assert.ok(v)
+  assert.equal(v.nivel, "info")
+  assert.equal(v.titulo, "La veta sigue de un frente al otro")
+  assert.ok(/^Cajón 1: frente, Cajón 2: frente y Cajón 3: frente y 1 más: se cortan juntos/.test(v.detalle), v.detalle)
+  assert.ok(!revisarRapido(conVeta("melamina-blanca")).some((x) => x.id === "veta-continua"))
+})

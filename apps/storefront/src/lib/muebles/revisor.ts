@@ -196,7 +196,20 @@ export function revisarRapido(e: EntradaRevisor): Sugerencia[] {
     })
   }
 
-  // 7. avisos del generador
+  // 7. veta continua: frentes que se cortan juntos para que el dibujo de la madera siga de uno al otro
+  const conVeta = e.acomodo?.vetaContinua || []
+  if (conVeta.length) {
+    const grupos = conVeta.map((g) => listaNombres(g.map((i) => e.mueble.piezas[i]?.nombre || "")))
+    s.push({
+      id: "veta-continua",
+      nivel: "info",
+      titulo: conVeta.length === 1 ? "La veta sigue de un frente al otro" : `La veta sigue de un frente al otro en ${conVeta.length} grupos`,
+      detalle: `${grupos.join("; ")}: se cortan juntos en la hoja, en el orden en que van en el mueble. Al armar, respeta ese orden.`,
+      revisar: { pieza: conVeta[0][0], espacio: "hojas" },
+    })
+  }
+
+  // 8. avisos del generador
   e.avisos.forEach((a, i) => s.push({ id: `aviso-${i}`, nivel: AVISO_PIDE_ACCION.test(a) ? "atencion" : "info", titulo: "Nota del diseño", detalle: a }))
 
   return s.sort((a, b) => ORDEN[a.nivel] - ORDEN[b.nivel])
