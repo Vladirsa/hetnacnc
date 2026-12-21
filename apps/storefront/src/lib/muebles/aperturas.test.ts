@@ -4,7 +4,7 @@ import { test } from "node:test"
 
 import { aMueble } from "@/lib/generador/ensamble"
 
-import { aperturasDeMueble, puntoAbierto } from "./aperturas"
+import { aperturasDeMueble, aperturasDePiezas, ladoDeBisagra, puntoAbierto } from "./aperturas"
 import { PLANTILLAS, armar, estadoDe } from "./estudio"
 
 type Pt = [number, number, number]
@@ -72,4 +72,19 @@ test("en todas las plantillas: sólo se mueven puertas y cajones, y nada se mete
     if (a.piezas.some(Boolean)) conAlgo++
   }
   assert.ok(conAlgo >= 15, `sólo ${conAlgo} plantillas con algo que abrir`)
+})
+
+test("sin el mueble armado, el lado de la bisagra se lee de las cazoletas y da las mismas aperturas", () => {
+  let puertas = 0
+  const lados = new Set<string>()
+  for (const pl of PLANTILLAS) for (const frente of [undefined, ...(pl.frentes || [])]) {
+    const { mueble } = armar({ ...estadoDe(pl.id), ...(frente ? { frente } : {}) } as ReturnType<typeof estadoDe>)
+    assert.deepEqual(aperturasDePiezas(mueble.piezas, mueble.accesorios), aperturasDeMueble(mueble), `${pl.id} ${frente || ""}`)
+    for (const p of mueble.piezas) if (p.rol === "puerta" && p.plano === "frontal") {
+      puertas++
+      lados.add(ladoDeBisagra(p))
+    }
+  }
+  assert.ok(puertas > 60, `${puertas} puertas revisadas`)
+  assert.deepEqual([...lados].sort(), ["arriba", "der", "izq"])
 })
