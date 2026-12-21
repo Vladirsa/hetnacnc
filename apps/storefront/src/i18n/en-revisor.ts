@@ -27,6 +27,7 @@ export const EN_REVISOR: Record<string, string> = {
   "Una pieza se maquina por las dos caras": "One part is machined on both faces",
   "La veta sigue de un frente al otro": "The grain runs on from one front to the next",
   Operaciones: "Operations",
+  Realista: "Realistic",
   Barrenos: "Holes",
   "Cazoletas de bisagra": "Hinge cups",
   "Barrenos pasados": "Through holes",
