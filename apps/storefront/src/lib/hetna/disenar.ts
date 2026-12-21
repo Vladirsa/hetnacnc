@@ -448,6 +448,50 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     meta: "Reglas escolares con nombre para láser: milímetros y centímetros exactos, una por alumno, con barreno. Regreso a clases. DXF y SVG gratis.",
   },
   {
+    slug: "posavasos-nombre",
+    nombre: "Posavasos con nombre",
+    texto: "Un posavasos por invitado, con su nombre grabado: redondo, cuadrado, hexagonal o corazón.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Posavasos con nombre para corte láser, router o plasma (DXF gratis)",
+    descripcion:
+      "Escribe los nombres, uno por renglón, y elige la forma y el tamaño: sale un posavasos por cada invitado, con un aro y el nombre grabados, todos en el mismo archivo. Elige tu máquina: láser CO₂ en MDF o acrílico, láser de fibra en lámina, router, plasma con el calibre de la lámina (el plasma no graba, así que sale el contorno limpio) o impresión 3D. DXF, SVG o PDF.",
+    meta: "Posavasos con nombre para láser, router o plasma por calibre: bodas, XV años, bautizos y recuerdos. DXF y SVG gratis.",
+  },
+  {
+    slug: "cruz-nombre",
+    nombre: "Cruz con nombre y base",
+    texto: "Una cruz con el nombre grabado a lo largo del palo y una base de encastre.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Cruz con nombre y base para corte láser o plasma (DXF gratis)",
+    descripcion:
+      "Elige el alto y el ancho del palo, escribe el nombre y sale la cruz con esquinas redondeadas, el nombre grabado y una base con ranura donde se encastra. Para recuerdos de bautizo, primera comunión o en memoria de alguien. En láser CO₂ (MDF, acrílico), láser de fibra, router o plasma por calibre: la holgura de la ranura se ajusta al ancho del corte de cada máquina. DXF, SVG o PDF.",
+    meta: "Cruz con nombre y base de encastre para láser, router o plasma por calibre. Bautizo, comunión, recuerdo. DXF y SVG gratis.",
+  },
+  {
+    slug: "laberinto",
+    nombre: "Laberinto para cortar",
+    texto: "Un laberinto distinto cada vez, con entrada y salida, para regalo o para jugar.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Laberinto para corte láser o router: generador gratis (DXF y SVG)",
+    descripcion:
+      "Elige el lado y las celdas y sale un laberinto de camino único, con entrada arriba a la izquierda y salida abajo a la derecha, con las paredes grabadas y el marco cortado. Con el botón «Otro laberinto» sale uno distinto. Para láser CO₂, láser de fibra o router. DXF, SVG o PDF.",
+    meta: "Generador de laberintos para láser o router: camino único, entrada y salida, distinto cada vez. DXF y SVG gratis.",
+  },
+  {
+    slug: "soporte-celular",
+    nombre: "Soporte de celular por capas",
+    texto: "Escribe el grueso de tu celular con funda y el ángulo: sale el perfil para cortar y pegar por capas.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Soporte de celular para corte láser o router (DXF gratis)",
+    descripcion:
+      "Pon el grueso de tu celular con funda, el ancho del soporte y el ángulo: sale el perfil del soporte con la ranura inclinada y un labio al frente, y cuántas piezas iguales cortar para pegarlas una sobre otra. En MDF o acrílico de 3 a 6 mm, o impresión 3D. DXF, SVG o PDF.",
+    meta: "Soporte de celular por capas para láser o router: a la medida de tu funda y tu ángulo. DXF y SVG gratis.",
+  },
+  {
     slug: "adornos-apellido",
     nombre: "Adornos navideños con apellido",
     texto: "Escribe \"Rivera\" o \"Sánchez\" y elige la forma: una pieza por familia, lista para cortar.",
@@ -702,6 +746,9 @@ export const PESTANA_DE_MODO: Record<string, string> = {
   "separador-libro": "letreros-fiesta",
   "papel-picado": "letreros-fiesta",
   "regla-nombre": "letreros-fiesta",
+  "cruz-nombre": "posavasos-nombre",
+  laberinto: "posavasos-nombre",
+  "soporte-celular": "posavasos-nombre",
   // Navidad
   "esferas-navidad": "adornos-apellido",
   "copos-nieve": "adornos-apellido",
