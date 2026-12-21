@@ -65,10 +65,21 @@ import { type Accion, type Sugerencia, buscarAhorroHoja, revisarRapido } from "@
 const ProgramaMuebles = dynamic(() => import("@/components/hetna/generador/programa/ProgramaMuebles").then((x) => x.ProgramaMuebles), { ssr: false })
 import type { ItemEscena } from "@/lib/generador/escenaMuebles"
 import type { EntradaMueble } from "@/components/hetna/generador/programa/ProgramaMuebles"
-const MODOS = ["cuarto", "guiado", "avanzado", "foto"] as const
+const MODOS = ["cuarto", "guiado", "avanzado", "libre", "foto"] as const
 type Modo = (typeof MODOS)[number]
 // En el menú solo hay 3 modos: «Editar pieza por pieza» (avanzado) es parte de Un mueble.
-const MODOS_MENU = ["cuarto", "guiado", "foto"] as const satisfies readonly Modo[]
+const MODOS_MENU = ["cuarto", "guiado", "libre", "foto"] as const satisfies readonly Modo[]
+// Diseño libre: se empieza con un cajón sencillo (dos costados, piso y techo) y se arma tablero por tablero
+const CAJON_LIBRE = (() => {
+  const ancho = 800, fondo = 400, alto = 720, e = 18
+  const tableros = [
+    { nombre: "Costado izquierdo", plano: "lateral" as const, x0: 0, x1: e, y0: 0, y1: fondo, z0: 0, z1: alto },
+    { nombre: "Costado derecho", plano: "lateral" as const, x0: ancho - e, x1: ancho, y0: 0, y1: fondo, z0: 0, z1: alto },
+    { nombre: "Piso", plano: "horizontal" as const, x0: e, x1: ancho - e, y0: 0, y1: fondo, z0: 0, z1: e },
+    { nombre: "Techo", plano: "horizontal" as const, x0: e, x1: ancho - e, y0: 0, y1: fondo, z0: alto - e, z1: alto },
+  ]
+  return { nombre: "Mi diseño", tableros, grosor: e, union: "confirmat" as const, material: "melamina-blanca", tirador: "jaladera" as const, disenoFrente: "liso" as const }
+})()
 const enMenu = (x: Modo) => (x === "avanzado" ? "guiado" : x)
 const Mueble3D = dynamic(() => import("@/components/hetna/generador/Mueble3D"), { ssr: false })
 // Modo Avanzado: el editor pieza por pieza (cocinas en su cuarto, huecos, molduras de frente, planos, presupuesto)
@@ -516,7 +527,7 @@ export function EstudioMuebles() {
     if (x === "avanzado" && modo !== "avanzado") setVueltaAvanzado((n) => n + 1)
     setModo(x)
   }
-  const nombreModo = (x: Modo) => (x === "cuarto" ? "Cuarto completo" : x === "guiado" || x === "avanzado" ? "Un mueble" : "Desde una foto")
+  const nombreModo = (x: Modo) => (x === "cuarto" ? "Cuarto completo" : x === "guiado" || x === "avanzado" ? "Un mueble" : x === "libre" ? "Diseño libre 3D" : "Desde una foto")
 
   // el cuarto completo trae su propia barra: el selector de modos va en ella (en lugar de la marca)
   const cuarto = cuartoMontado && (
@@ -594,6 +605,13 @@ export function EstudioMuebles() {
         // Foto, plano o catálogo de caja y espiga (antes vivía en el 2D Studio, /disenar/muebles-desde-imagen)
         <div className="min-h-0 flex-1 overflow-y-auto">
           <GeneradorTableros key="foto" enfoque="imagen" />
+        </div>
+      ) : modo === "libre" ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="border-b border-white/[0.08] px-4 py-2 text-[12.5px] text-white/70" data-testid="guia-libre">
+            <T>Diseño libre: arrastra para girar el mueble. Toca una pieza y jala sus caras para cambiarle la medida, o usa «+ Agregar» para poner repisas, divisiones, puertas y cajones. El despiece de cada tablero está en «Piezas 2D».</T>
+          </div>
+          <GeneradorTableros key="libre" enfoque="cocina" inicial={CAJON_LIBRE} />
         </div>
       ) : modo === "avanzado" ? (
         <div className="min-h-0 flex-1 overflow-y-auto">
