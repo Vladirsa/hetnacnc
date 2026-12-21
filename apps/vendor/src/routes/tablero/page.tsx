@@ -1350,6 +1350,29 @@ function TuComision() {
   )
 }
 
+/** Si al taller le faltan precios en "Mis precios", el cliente ve un estimado general o ninguno: se le avisa aquí. */
+function TusPrecios() {
+  const [a, setA] = useState<{ con_precio: number; de: number } | null>(null)
+  useEffect(() => {
+    fetch("/vendor/hetna-mis-precios", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setA(d?.avance || null))
+      .catch(() => {})
+  }, [])
+  // Completo (todo lo que hace tiene precio): no estorba
+  if (!a || (a.de > 0 ? a.con_precio >= a.de : a.con_precio > 0)) return null
+  return (
+    <div style={{ ...S.card, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, background: "#FDEEE1" }}>
+      <div style={{ fontSize: 28, fontWeight: 700, color: "#B34D07", lineHeight: 1 }}>{a.con_precio}/{a.de || 6}</div>
+      <div style={{ flex: 1, minWidth: 220, fontSize: 14 }}>
+        <b><T>Pon tus precios para que el cliente vea TU estimado</T></b>
+        <div><T>Hoy, al cotizar, el cliente ve junto a tu taller un precio general o ninguno. Con tus precios por material ve el tuyo.</T></div>
+      </div>
+      <Link to="/mis-precios" style={{ color: "#B34D07", fontSize: 14, fontWeight: 700 }}><T>Poner mis precios</T></Link>
+    </div>
+  )
+}
+
 function Tarifas() {
   const [grupos, setGrupos] = useState<GrupoTarifas[] | null>(null)
   const [mia, setMia] = useState<MiComision | null>(null)
@@ -1481,6 +1504,7 @@ export default function TableroPage() {
       <ResumenInicio datos={datos} />
 
       <TuComision />
+      <TusPrecios />
 
       <AvisoAlta onEstado={(a) => setPuedePublicar(!!a?.puede_publicar)} />
       <AvisoRequisitos />

@@ -341,7 +341,9 @@ export default function FormSolicitudTaller({
   const [cantidadTexto, setCantidadTexto] = useState<string>(prellenado?.cantidad || "1")
   const avisarPieza = (cantidadTexto?: string) => {
     const cantidad = leerCantidad(cantidadTexto ?? cantidadRef.current?.value ?? "1")
-    window.dispatchEvent(new CustomEvent("hetna:pieza", { detail: { medida: medida.current, cantidad } }))
+    // El material va también: el taller puede tener un precio distinto para cada uno ("Mis precios")
+    const material = (document.getElementById("material") as HTMLInputElement | null)?.value || ""
+    window.dispatchEvent(new CustomEvent("hetna:pieza", { detail: { medida: medida.current, cantidad, material } }))
   }
   // el archivo que llegó de una herramienta: con él se buscan precios firmes (pagar ya)
   const [archivoHerramienta, setArchivoHerramienta] = useState<File | null>(null)
@@ -959,7 +961,7 @@ export default function FormSolicitudTaller({
           </div>
           <div>
             <label className={ETIQUETA} htmlFor="material"><T>Material</T></label>
-            <input id="material" name="material" className={CAMPO} placeholder={/impresi[oó]n 3d/i.test(`${prellenado?.proceso || ""} ${servicioInicial || ""}`) ? "PLA, PETG, ABS, resina…" : "MDF 6 mm, acrílico, acero, aluminio…"} defaultValue={prellenado?.material ?? materialInicial} />
+            <input id="material" name="material" className={CAMPO} onChange={() => avisarPieza()} placeholder={/impresi[oó]n 3d/i.test(`${prellenado?.proceso || ""} ${servicioInicial || ""}`) ? "PLA, PETG, ABS, resina…" : "MDF 6 mm, acrílico, acero, aluminio…"} defaultValue={prellenado?.material ?? materialInicial} />
           </div>
           <div>
             <label className={ETIQUETA} htmlFor="cantidad"><T>Cantidad</T></label>

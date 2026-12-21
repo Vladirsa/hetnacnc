@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { CreditoIp, TuUbicacion } from "@/components/hetna/ubicacion/TuUbicacion"
-import { type MedidaPieza, esTarifa2D, estimar, pesos } from "@/lib/hetna/estimado"
+import { type MedidaPieza, esTarifa2D, estimar, familiaMaterial, pesos } from "@/lib/hetna/estimado"
 import { textoRespuesta, type Taller } from "@/lib/hetna/talleres"
 import { claveOrden, compararClaves, desdeHoja } from "@/lib/hetna/orden-talleres"
 import { ETIQUETA_NIVEL, conNivel, hayCerca, kmEntreEstados, textoUbicacion, type Nivel } from "@/lib/ubicacion/cercania"
@@ -27,7 +27,7 @@ import { avisarTallerElegido } from "@/lib/cotizar/elegir-taller"
 // Si la pieza viene de "Fabrícamelo" (evento "hetna:pieza": medidas del archivo
 // y cantidad), cada taller que publicó tarifas muestra un precio estimado.
 
-type Pieza = { medida: MedidaPieza | null; cantidad: number }
+type Pieza = { medida: MedidaPieza | null; cantidad: number; material?: string }
 
 const ETIQUETA_OFRECE: Record<string, string> = {
   diseno: "Diseño incluido",
@@ -74,7 +74,8 @@ export const TalleresCerca = ({ talleres, proceso, query, procesos, limite = 5, 
     )
     const precio = (t: Taller) => {
       const tarifa = proceso ? t.perfil.tarifas[proceso] : undefined
-      return tarifa && esTarifa2D(tarifa) && pieza?.medida ? estimar(tarifa, pieza.medida, pieza.cantidad) : null
+      // 0 = el taller no tiene precio para esta pieza (p. ej. sólo cotiza otro material)
+      return (tarifa && esTarifa2D(tarifa) && pieza?.medida ? estimar(tarifa, pieza.medida, pieza.cantidad, familiaMaterial(pieza.material)) : 0) || null
     }
     // del más cercano al más lejano; más allá de los estados vecinos, primero
     // los que envían a todo México; luego (lib/hetna/orden-talleres.ts) los que hacen
