@@ -24,7 +24,8 @@ import { type Barreno, type MuebleTableros, type OpcionesTableros, type PiezaTab
 export type Rol = "estructura" | "puerta" | "frente" | "cajon" | "fondo" | "cubierta" | "repisa" | "tubo"
 export type Bisagra = "izq" | "der" | "arriba"
 // muesca: esquina de atrás y abajo que se quita a un costado para pasar sobre el zoclo de la pared (mm)
-export type TableroC = Tablero & { rol?: Rol; material?: string; bisagra?: Bisagra; jaladera?: number; enRanura?: boolean; muesca?: { atras: number; abajo: number } }
+// muescaFrente: lo mismo en la esquina de adelante, para que quepa la punta del pie
+export type TableroC = Tablero & { rol?: Rol; material?: string; bisagra?: Bisagra; jaladera?: number; enRanura?: boolean; muesca?: { atras: number; abajo: number }; muescaFrente?: { frente: number; abajo: number } }
 
 export type Material = { id: string; nombre: string; color: string; veta: boolean; grosores: number[]; canto: boolean }
 export const MATERIALES: Material[] = [
@@ -120,27 +121,33 @@ const r1 = (v: number) => Math.round(v * 10) / 10
 export const esEstructura = (t: TableroC) => !t.rol || t.rol === "estructura"
 
 /**
- * Quita a un costado rectangular la esquina de atrás y abajo (atras × abajo mm) para que pase
- * sobre el zoclo de la pared. Devuelve cuántos barrenos quedaron dentro de la muesca (se quitan),
+ * Quita a un costado rectangular la esquina de abajo de atrás (para que pase sobre el zoclo de la
+ * pared) o de adelante (para la punta del pie): prof × abajo mm. El costado puede traer ya
+ * recortada la otra esquina. Devuelve cuántos barrenos quedaron dentro de la muesca (se quitan),
  * o null si el contorno no es un rectángulo (con espigas o esquinas) y no se toca.
  */
-export function muescaEnContorno(p: PiezaMueble, atras: number, abajo: number): number | null {
-  const c = p.contorno
-  if (c.length !== 4) return null
+export function muescaEnContorno(p: PiezaMueble, prof: number, abajo: number, lado: "atras" | "frente" = "atras"): number | null {
+  const c = p.contorno, n = c.length
+  if (n !== 4 && n !== 6) return null
   const us = c.map((q) => q[0]), vs = c.map((q) => q[1])
   const u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs)
-  if (!c.every(([u, v]) => (Math.abs(u - u0) < 0.01 || Math.abs(u - u1) < 0.01) && (Math.abs(v - v0) < 0.01 || Math.abs(v - v1) < 0.01))) return null
-  if (atras <= 0 || abajo <= 0 || atras >= u1 - u0 - 20 || abajo >= v1 - v0 - 20) return null
-  const i = c.findIndex(([u, v]) => Math.abs(u - u1) < 0.01 && Math.abs(v - v0) < 0.01)
+  const igual = (a: number, b: number) => Math.abs(a - b) < 0.01
+  if (n === 4 && !c.every(([u, v]) => (igual(u, u0) || igual(u, u1)) && (igual(v, v0) || igual(v, v1)))) return null
+  if (!c.every(([u, v], k) => igual(u, c[(k + 1) % n][0]) || igual(v, c[(k + 1) % n][1]))) return null
+  const uEsq = lado === "atras" ? u1 : u0, s = lado === "atras" ? -1 : 1
+  const i = c.findIndex(([u, v]) => igual(u, uEsq) && igual(v, v0))
   if (i < 0) return null
-  const C = c[i], prev = c[(i + 3) % 4], next = c[(i + 1) % 4]
-  // de la esquina hacia cada vecino: el que va a lo largo de u se corta "atras"; el que va en v, "abajo"
-  const hacia = (q: P): P => (Math.abs(q[1] - C[1]) < 0.01 ? [C[0] - atras, C[1]] : [C[0], C[1] + abajo])
+  const C = c[i], prev = c[(i + n - 1) % n], next = c[(i + 1) % n]
+  // lo que mide cada orilla que sale de la esquina: tiene que sobrar material después del corte
+  const largo = (eje: 0 | 1) => Math.max(Math.abs(prev[eje] - C[eje]), Math.abs(next[eje] - C[eje]))
+  if (prof <= 0 || abajo <= 0 || prof >= largo(0) - 20 || abajo >= largo(1) - 20) return null
+  // de la esquina hacia cada vecino: el que va a lo largo de u se corta "prof"; el que va en v, "abajo"
+  const hacia = (q: P): P => (Math.abs(q[1] - C[1]) < 0.01 ? [C[0] + s * prof, C[1]] : [C[0], C[1] + abajo])
   const a = hacia(prev), b = hacia(next)
-  const dentro: P = [C[0] - atras, C[1] + abajo]
+  const dentro: P = [C[0] + s * prof, C[1] + abajo]
   p.contorno = [...c.slice(0, i), a, dentro, b, ...c.slice(i + 1)]
   const antes = p.barrenos.length
-  p.barrenos = p.barrenos.filter((bz) => !(bz.u > u1 - atras - bz.d / 2 && bz.v < v0 + abajo + bz.d / 2))
+  p.barrenos = p.barrenos.filter((bz) => !(s * (bz.u - uEsq) < prof + bz.d / 2 && bz.v < v0 + abajo + bz.d / 2))
   return antes - p.barrenos.length
 }
 
@@ -203,16 +210,17 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
   // piezas de estructura: con su material y el índice en la lista completa
   const piezas: PiezaMueble[] = m.piezas.map((p) => ({ ...p, origen: idxE[p.origen] ?? p.origen, rol: "estructura" as Rol, material: materialDe(todos[idxE[p.origen] ?? p.origen]?.material || matE).id, barrenos: [...p.barrenos], ranuras: [] }))
   // muesca para el zoclo de la pared: esquina de atrás (u mayor = Y) y abajo (v menor = Z) del costado
+  // (y la de adelante, u menor, si se pidió hueco para el pie)
   let sinMuesca = 0, barrenosQuitados = 0
   for (const p of piezas) {
-    const mu = todos[p.origen]?.muesca
-    if (!mu || p.plano !== "lateral") continue
-    const r = muescaEnContorno(p, mu.atras, mu.abajo)
-    if (r === null) sinMuesca++
-    else barrenosQuitados += r
+    const t = todos[p.origen]
+    if (p.plano !== "lateral" || (!t?.muesca && !t?.muescaFrente)) continue
+    const cortes = [t.muesca ? muescaEnContorno(p, t.muesca.atras, t.muesca.abajo) : 0, t.muescaFrente ? muescaEnContorno(p, t.muescaFrente.frente, t.muescaFrente.abajo, "frente") : 0]
+    if (cortes.includes(null)) sinMuesca++
+    for (const r of cortes) barrenosQuitados += r ?? 0
   }
-  if (sinMuesca) avisos.push(`${sinMuesca} costado(s) no se pudieron recortar para el zoclo de la pared: hazles la muesca a mano.`)
-  if (barrenosQuitados) avisos.push(`La muesca del zoclo quitó ${barrenosQuitados} barreno(s) de los costados: revisa la unión de atrás, abajo.`)
+  if (sinMuesca) avisos.push(`${sinMuesca} costado(s) no se pudieron recortar en el zoclo: hazles la muesca a mano.`)
+  if (barrenosQuitados) avisos.push(`La muesca del zoclo quitó ${barrenosQuitados} barreno(s) de los costados: revisa la unión de abajo.`)
   const accesorios: Accesorio[] = []
   let bisagras = 0, jaladeras = 0, golaMm = 0, pushes = 0
   const vidrios: string[] = []
