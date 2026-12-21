@@ -53,6 +53,8 @@ import { HojasAcomodadas } from "./HojasAcomodadas"
 import { useRetazos } from "./useRetazos"
 import { retazosDeAcomodo } from "@/lib/muebles/retazos"
 import { GrosorReal } from "./GrosorReal"
+import { ReglasDelTaller, useReglasTaller } from "./ReglasTaller"
+import { reglasDeInicio, reglasValidas } from "@/lib/generador/reglasTaller"
 import { ArbolEstructura } from "./ArbolEstructura"
 import { arbolEstructura, nodoDe } from "@/lib/muebles/arbolEstructura"
 import { CuboVistas, Dato, Deslizador, Opcion, Pastilla, Titulo } from "./PiezasUi"
@@ -274,7 +276,10 @@ export function EstudioMuebles() {
   }, [])
 
   // ---------------- el mueble ----------------
-  const calculado = useDeferredValue(estado)
+  // las reglas del taller (de este navegador) entran al armar; el diseño guardado no las lleva
+  const taller = useReglasTaller()
+  const diferido = useDeferredValue(estado)
+  const calculado = useMemo(() => (reglasDeInicio(taller.reglas) ? diferido : { ...diferido, reglas: reglasValidas(taller.reglas) }), [diferido, taller.reglas])
   const plantilla = plantillaDe(estado.plantilla)
   const { mueble: m, avisos, escena } = useMemo(() => armar(calculado), [calculado])
   const ok = m.piezas.length > 0 && !m.errores.length
@@ -295,7 +300,7 @@ export function EstudioMuebles() {
   // retazos guardados: si se pide, el acomodo los llena primero
   const misRetazos = useRetazos()
   const [usarRetazos, setUsarRetazos] = useState(false)
-  const opHojas = useMemo(() => ({ largo: hoja.largo, ancho: hoja.ancho, separacion: 8.35, margen: 10, conVeta, etiquetas: true }), [hoja.largo, hoja.ancho, conVeta])
+  const opHojas = useMemo(() => ({ largo: hoja.largo, ancho: hoja.ancho, separacion: taller.reglas.separacionCorte, margen: 10, conVeta, etiquetas: true }), [hoja.largo, hoja.ancho, conVeta, taller.reglas.separacionCorte])
   const acomodoBase = useMemo(() => (ok ? acomodarMueble(m, opHojas) : null), [m, ok, opHojas])
   // los recién guardados de este trabajo no cuentan: aún no existen
   const retazosListos = useMemo(() => misRetazos.inventario.filter((r) => !misRetazos.recientes.includes(r.id)), [misRetazos.inventario, misRetazos.recientes])
@@ -312,7 +317,7 @@ export function EstudioMuebles() {
   const recorte = useMemo(() => (ok && danadas.length ? acomodarMueble(m, { ...opHojas, solo: danadas, numero, retazos: misRetazos.inventario.filter((r) => !acomodo?.enRetazos.some((u) => u.id === r.id)) }) : null), [m, ok, danadas, opHojas, numero, misRetazos.inventario, acomodo])
   const fichaPieza = (i: number) => ({ indice: i, numero: numero(i), nombre: m.piezas[i].nombre, medida: `${medidasPieza(m.piezas[i]).largo} × ${medidasPieza(m.piezas[i]).ancho}` })
   const area = useMemo(() => (ok ? areaM2(m) : 0), [m, ok])
-  const retazos = useMemo(() => (acomodo ? retazosDeAcomodo(acomodo.grupos, { largo: hoja.largo, ancho: hoja.ancho, separacion: 8.35 }) : []), [acomodo, hoja.largo, hoja.ancho])
+  const retazos = useMemo(() => (acomodo ? retazosDeAcomodo(acomodo.grupos, { largo: hoja.largo, ancho: hoja.ancho, separacion: opHojas.separacion }) : []), [acomodo, hoja.largo, hoja.ancho, opHojas.separacion])
   const hojasTxt = acomodoBase ? acomodoBase.grupos.filter((g) => g.hojas.length).map((g) => `${g.hojas.length} ${g.hojas.length === 1 ? "hoja" : "hojas"} de ${g.nombre}`) : []
 
   // (el revisor mira el acomodo sin retazos)
@@ -333,7 +338,7 @@ export function EstudioMuebles() {
     let vigente = true
     setBuscandoAhorro(true)
     const espera = setTimeout(async () => {
-      const r = await buscarAhorroHoja({ estado: entradaRevisor.estado, hoja: entradaRevisor.hoja, conVeta: entradaRevisor.conVeta, hojasActuales: acomodoBase.hojas.length }, { cede: () => new Promise((f) => setTimeout(f, 0)), cancelado: () => !vigente })
+      const r = await buscarAhorroHoja({ estado: entradaRevisor.estado, hoja: entradaRevisor.hoja, conVeta: entradaRevisor.conVeta, hojasActuales: acomodoBase.hojas.length, separacion: opHojas.separacion }, { cede: () => new Promise((f) => setTimeout(f, 0)), cancelado: () => !vigente })
       if (!vigente) return
       setAhorroHoja(r)
       setBuscandoAhorro(false)
@@ -997,6 +1002,7 @@ export function EstudioMuebles() {
 
             {paso === 2 && (
             <>
+            <ReglasDelTaller reglas={taller.reglas} guardar={taller.guardar} />
             {frentes && (
               <section className="flex flex-col gap-2">
                 <Titulo>Jaladera</Titulo>
