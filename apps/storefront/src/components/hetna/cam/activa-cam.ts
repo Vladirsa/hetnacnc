@@ -8,7 +8,7 @@ import { createContext, useContext } from "react"
 export const ActivaCamCtx = createContext(true)
 export const useHerramientaActiva = () => useContext(ActivaCamCtx)
 
-export type HerramientaCam = "disenar" | "muebles" | "relieve" | "accesorios" | "subir" | "lab" | "torno" | "simulador"
+export type HerramientaCam = "disenar" | "muebles" | "accesorios" | "subir" | "lab" | "torno" | "simulador"
 
 /** Pedirle al programa que cambie de herramienta sin recargar la página. Devuelve false si no hay programa abierto. */
 export function irAHerramientaCam(herramienta: HerramientaCam, extra?: { consulta?: string; reiniciar?: boolean }): boolean {
@@ -17,7 +17,7 @@ export function irAHerramientaCam(herramienta: HerramientaCam, extra?: { consult
   return true
 }
 
-export const HERRAMIENTAS_CAM: HerramientaCam[] = ["disenar", "muebles", "relieve", "accesorios", "subir", "lab", "torno", "simulador"]
+export const HERRAMIENTAS_CAM: HerramientaCam[] = ["disenar", "muebles", "accesorios", "subir", "lab", "torno", "simulador"]
 
 /** Qué herramienta corresponde a una ruta (con o sin país): /mx/cam/subir → "subir". Otra ruta (p. ej. la constancia) → null. */
 export function herramientaDeRuta(ruta: string): HerramientaCam | null {

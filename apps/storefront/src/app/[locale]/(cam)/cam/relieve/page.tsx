@@ -1,18 +1,8 @@
-import { metaEnIdioma } from "@/i18n/servidor"
-import type { Metadata } from "next"
+import { permanentRedirect } from "next/navigation"
 
-
-const metadataEs: Metadata = {
-  alternates: { canonical: "https://hetnacnc.com/mx/cam/relieve" },
-  title: "Relieves 3D desde vectores para CNC: domo, redondo, bisel y grabado",
-  description:
-    "Convierte tus vectores en relieve 3D: perfil de domo, redondo, ángulo o plano por cada forma, en 4 vistas. Descarga el STL o mándalo al CAM 3D para desbaste y acabado.",
-}
-
-export default function Relieve() {
-  return null // la herramienta vive en el programa único del CAM (components/hetna/cam/ProgramaCam.tsx)
-}
-
-export async function generateMetadata() {
-  return metaEnIdioma(metadataEs)
+// La pestaña «Relieve 3D» se quitó (21 dic 2026): el relieve se hace en Diseñar y de ahí pasa directo a
+// «3, 4 y 5 ejes» con el botón «Maquinar relieve». Esta dirección queda viva y lleva a Diseñar.
+export default async function Relieve({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params
+  permanentRedirect(`/${locale}/cam/disenar`)
 }

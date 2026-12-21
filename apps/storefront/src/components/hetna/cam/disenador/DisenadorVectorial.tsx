@@ -22,9 +22,10 @@ import { T, useT } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
 import { createPortal } from "react-dom"
 import { PanelRelieve, imagenGrises, levantar, useRelieveVivo } from "./ModeladoRelieve"
-import { llaveRelieve } from "@/lib/relieve/pasos"
+import { componentesDePasos, llaveRelieve } from "@/lib/relieve/pasos"
+import { calcularRelieve, relieveSTL, resolucion } from "@/lib/relieve/relieve"
 import { mandarPaqueteACotizador, materialRouterMDF, slugArchivo } from "@/lib/generador/aCotizador"
-import { mandarACam2D } from "@/lib/generador/aLaboratorio"
+import { mandarACam2D, mandarALaboratorio } from "@/lib/generador/aLaboratorio"
 import { FUENTES, cargarFuente } from "@/lib/generador/fuentes"
 import { textoATrazos } from "@/lib/generador/textoTrazos"
 import { GADGETS, type Valores, valoresIniciales } from "@/lib/disenador/gadgets"
@@ -2598,6 +2599,30 @@ export function DisenadorVectorial() {
   const grises = useMemo(() => (verAlturas && verModo !== "3d" ? imagenGrises(malla) : null), [malla, verAlturas, verModo])
   const llavesElegidas = useMemo(() => [...new Set(doc.formas.filter((f) => f.cerrada && sel.includes(f.id)).map(llaveRelieve))], [doc.formas, sel])
 
+  // El relieve pasa directo a «3, 4 y 5 ejes»: ahí se generan el desbaste, el acabado y el G-code.
+  // Se calcula aparte, en calidad normal (250 mil puntos), no con la malla ligera de la vista en vivo.
+  const [mandandoRelieve, setMandandoRelieve] = useState(false)
+  const maquinarRelieve = async () => {
+    if (!doc.relieve?.pasos.length || mandandoRelieve) return
+    setMandandoRelieve(true)
+    try {
+      await new Promise((r) => setTimeout(r, 30)) // deja pintar «Preparando…» antes del cálculo
+      const comp = componentesDePasos(doc.formas, doc.relieve)
+      const m = calcularRelieve(comp, doc.hoja, { res: resolucion(doc.hoja.ancho, doc.hoja.alto, 250_000), suavizado: doc.relieve.suavizado ?? 1, molde: doc.relieve.molde === true })
+      const stl = relieveSTL(m, doc.hoja.espesor, Math.max(1, Math.round(Math.max(m.nx, m.ny) / 700)))
+      try {
+        localStorage.setItem(LLAVE, JSON.stringify(doc))
+      } catch {
+        // sin almacenamiento: el diseño sigue abierto en esta pestaña
+      }
+      if (!(await mandarALaboratorio(`${nombreArchivo}-relieve.stl`, stl, locale))) setAviso("No se pudo pasar a 3, 4 y 5 ejes. Intenta de nuevo.")
+    } catch {
+      setAviso("No se pudo preparar el relieve. Revisa que las formas estén cerradas.")
+    } finally {
+      setMandandoRelieve(false)
+    }
+  }
+
   // ---------------- interfaz ----------------
   useEffect(() => {
     if (cinta === "relieve" && !hayRelieve) setCinta("estandar")
@@ -2607,23 +2632,18 @@ export function DisenadorVectorial() {
       <button type="button" onClick={mandarAlCam} title={t("Mandar al CAM")} style={{ backgroundColor: "#C2560A", color: "#fff" }} className="h-8 whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110">
               <T>Maquinar</T> →
             </button>
-            <a
-              href={`/${locale}/cam/relieve`}
-              title={t("Maquinar el relieve: STL, desbaste y acabado")}
-              onClick={(ev) => {
-                try {
-                  localStorage.setItem(LLAVE, JSON.stringify(doc))
-                } catch {
-                  // sin almacenamiento: el relieve no podrá traer el diseño
-                }
-                // dentro del programa único del CAM se pasa a Relieve sin recargar (con el diseño nuevo)
-                if (irAHerramientaCam("relieve", { reiniciar: true })) ev.preventDefault()
-              }}
-              style={{ backgroundColor: "#2563EB", color: "#fff" }}
-              className="flex h-8 items-center whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110"
-            >
-              <T>Relieve 3D</T> →
-            </a>
+            {hayRelieve && (
+              <button
+                type="button"
+                onClick={maquinarRelieve}
+                disabled={mandandoRelieve}
+                title={t("Pasa el relieve a 3, 4 y 5 ejes para generar su G-code (desbaste y acabado)")}
+                style={{ backgroundColor: "#2563EB", color: "#fff" }}
+                className="flex h-8 items-center whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110 disabled:opacity-60"
+              >
+                {mandandoRelieve ? <T>Preparando…</T> : <><T>Maquinar relieve</T> →</>}
+              </button>
+            )}
             <button type="button" onClick={mandarAMaquilar} title={t("Mandar a maquilar")} style={{ backgroundColor: "#16794F", color: "#fff" }} className="h-8 whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110">
               <T>Maquilar</T>
             </button>
