@@ -60,6 +60,8 @@ export function itemDesdeMueble(e: EstadoMueble, materialProyecto?: string): Ite
     ...(llevaCajones && e.cajones > 0 ? { cajones: Math.round(e.cajones) } : {}),
     ...(repisasAMano(e) ? { repisasEn: repisasAMano(e)!.map((z) => Math.round(z)) } : {}),
     ...(e.repisasMovibles ? { movibles: true } : {}),
+    ...(e.recorteFrente ? { recorteFrente: true } : {}),
+    ...(e.recorteAtras ? { recorteAtras: true } : {}),
     ...(divisiones?.length ? { divisionesX: divisiones } : {}),
     ...(e.material && e.material !== materialProyecto ? { material: e.material } : {}),
   }
@@ -125,6 +127,9 @@ export function estadoDesdeItem(it: ItemEscena, materialProyecto?: string): Esta
     ...(repisas !== undefined ? { repisas } : {}),
     ...(cajones ? { cajones } : {}),
     repisasMovibles: !!it.movibles,
+    // en el cuarto un mueble sin este dato lleva los costados rectos: así regresa
+    recorteFrente: it.recorteFrente,
+    recorteAtras: it.recorteAtras,
     ...(it.repisasEn?.length ? { repisasEn: it.repisasEn } : {}),
     ...(it.divisionesX?.length ? { divisiones: it.divisionesX.length, divisionesEn: it.divisionesX } : {}),
     material: it.material || materialProyecto || base.material,
