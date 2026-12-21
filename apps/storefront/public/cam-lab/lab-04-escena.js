@@ -290,11 +290,19 @@ async function compute(){
     const tl=tool(),st=S.strat;let res;const t0=now();
     // desbaste con otra fresa: cada una calcula su trayectoria con su propia forma
     const rt=st.rough&&st.roughTool&&st.roughTool!==tl.id?S.tools.find(t=>t.id===st.roughTool):null;S.rtool=rt||null;
+    // repaso de restos: sólo en 3 ejes y con una fresa más delgada que la del acabado
+    const dt0=st.detail&&st.detailTool&&st.kind==='top3'?S.tools.find(t=>t.id===st.detailTool):null;const dt=dt0&&dt0.id!==tl.id&&dt0.D<tl.D-1e-6?dt0:null;
     if(st.kind==='top5'||st.kind==='rot5')res=await gen5(tl,st);
     else{const gen=st.kind==='top3'?genTop3:st.kind==='idx4'?genIdx4:st.kind==='pos5'?genPos5:genRot4;
       if(rt){const rr=await gen(rt,st,{roughOnly:true}),rf=await gen(tl,{...st,rough:false});rr.passes.forEach(p=>{p.tid=rt.id;p.lk=p.lk||rr.linkOK;});
         res={...rf,passes:rr.passes.concat(rf.passes),maxDepth:Math.max(rr.maxDepth,rf.maxDepth)};}
-      else res=await gen(tl,st);}
+      else res=await gen(tl,st,dt?{keepLeft:true}:{});
+      /* Repaso de restos (3 ejes): una fresa más chica entra sólo donde la del acabado no cupo. */
+      if(dt){const left=res.left||(await gen(tl,{...st,rough:false},{keepLeft:true})).left; // con otra fresa de desbaste, el acabado se midió aparte
+        const dso=clamp(st.stepover/tl.D*dt.D,0.08,dt.D*0.5);
+        const rd=await genTop3(dt,{...st,rough:false,stepover:dso,step:Math.min(st.step,dso)},{rest:{left,thr:0.1,dd:dt.D*0.5}});
+        rd.passes.forEach(p=>{p.tid=dt.id;p.lk=rd.linkOK;p.detail=true;});
+        res={...res,passes:res.passes.concat(rd.passes),rest:{...rd.rest,tool:dt.id,passes:rd.passes.length},left:null};}}
     setBusy('Enlazando pasadas y resolviendo ejes de máquina…',0.97);await tick();
     const moves=buildMoves(res,st);S.moves=moves;S.job={res,kind:st.kind,ms:now()-t0,toolId:tl.id};
     S.jobStats=annotateMoves(moves);S.jobStats.rapid=rapidCheck(moves,st);
@@ -323,6 +331,7 @@ function renderReport(){
   k.push({l:'Puntos de corte',v:feedPts.toLocaleString('es-MX')});
   k.push({l:'Líneas G-code',v:S.gcode?S.gcode.total.toLocaleString('es-MX'):'…'});
   if(js.rapid)k.push({l:'Rápidos contra pieza',v:js.rapid.hits?String(js.rapid.hits):'Libre',c:js.rapid.hits?'bad':'ok'});
+  if(res.rest){const r=res.rest;k.push({l:'Restos repasados',v:r.cells?`${nf(r.pct,1)} % · hasta ${nf(r.maxLeft,1)} mm`:'No había',c:'ok'});}
   const cmp=S.cmp;
   if(cmp&&cmp.checked){k.push({l:'Cortó de más',v:cmp.gougeMax>0?`${nf(cmp.gougeMax,1)} mm`:'No',c:cmp.gougeMax>0?'bad':'ok'});k.push({l:'Sobrante (95 %)',v:`${nf(cmp.excessP95,2)} mm`,c:cmp.excessP95>Math.max(0.5,(st.allow||0)+0.5)?'warn':'ok'});}
   if(js.rapid&&js.rapid.stock&&js.rapid.stock.checked)k.push({l:'Rápidos contra material',v:js.rapid.stock.hits?String(js.rapid.stock.hits):'Libre',c:js.rapid.stock.hits?'bad':'ok'});

@@ -170,6 +170,15 @@ function syncExtrasUI(){
   $('#s_rtool').value=String(st.roughTool||0);$('#w_rtool').hidden=!st.rough;
   const rtl=st.rough&&st.roughTool?S.tools.find(t=>t.id===st.roughTool):null;
   $('#o_rtool').textContent=rtl?`El programa desbasta con T${rtl.num}, se retira, pide el cambio a T${tool().num} y hace el acabado. Avance de desbaste: ${feedsCalc(rtl).feed.toLocaleString('es-MX')} mm/min a ${feedsCalc(rtl).rpm.toLocaleString('es-MX')} RPM. Mide el largo de las dos fresas en tu máquina antes de correrlo.`:'';
+  // repaso de restos: sólo 3 ejes; se ofrecen las fresas más delgadas que la del acabado
+  {const t0=tool(),chicas=S.tools.filter(t=>t.id!==S.toolId&&t.type!=='drill'&&t.D<t0.D-1e-6);
+    $('#w_detail').hidden=st.kind!=='top3';
+    if(st.detailTool&&!chicas.some(t=>t.id===st.detailTool))st.detailTool=0;
+    $('#s_detail').checked=!!st.detail;$('#w_dtool').hidden=!st.detail;
+    $('#s_dtool').innerHTML=(chicas.length?'<option value="0">Elige la fresa…</option>':'<option value="0">No tienes una fresa más delgada en tu biblioteca</option>')+chicas.map(t=>`<option value="${t.id}">T${+t.num||0} · ${esc(t.name)} · Ø${+t.D||0}</option>`).join('');
+    $('#s_dtool').value=String(st.detailTool||0);
+    const d=st.detail&&st.detailTool?chicas.find(t=>t.id===st.detailTool):null;
+    $('#o_detail').textContent=!st.detail?'':d?`Después del acabado con T${t0.num} (Ø${t0.D}), el programa pide el cambio a T${d.num} (Ø${d.D}) y repasa sólo los rincones y ranuras donde quedó material, bajando de ${nf(d.D*0.5,1)} en ${nf(d.D*0.5,1)} mm. Mide el largo de las dos fresas en tu máquina antes de correrlo.`:'Elige una fresa más delgada que la del acabado.';}
   $('#o_rough5').textContent=five?'En 5 ejes el desbaste se hace con la herramienta recta (como en 3 o 4 ejes) y después entra el acabado inclinado.':'';
   const a=st.area;$('#s_area').checked=a.on;$('#w_areay').hidden=rot;['x0','x1','y0','y1'].forEach(q=>{$('#s_a'+q).value=a[q];$('#s_a'+q).disabled=!a.on;});
 }
@@ -190,6 +199,8 @@ function initExtrasUI(){
   seg('s_pat3',v=>{S.strat.pat3=v;stale();});seg('s_cutdir',v=>{S.strat.cutdir=v;stale();});seg('s_angq',v=>{S.strat.ang=+v;stale();});
   numIn('s_ang',v=>S.strat.ang=v,stale,-180,180);
   $('#s_rtool').addEventListener('change',e=>{S.strat.roughTool=+e.target.value||0;stale();});
+  $('#s_detail').addEventListener('change',e=>{S.strat.detail=e.target.checked;stale();});
+  $('#s_dtool').addEventListener('change',e=>{S.strat.detailTool=+e.target.value||0;stale();});
   $('#s_rpat').addEventListener('change',e=>{S.strat.rpat=e.target.value;stale();});$('#s_rrot').addEventListener('change',e=>{S.strat.rrot=e.target.value;stale();});
   const fit=()=>{const M=S.M;if(!M)return;Object.assign(S.strat.area,{x0:Math.floor(M.bmin[0]),x1:Math.ceil(M.bmax[0]),y0:Math.floor(M.bmin[1]),y1:Math.ceil(M.bmax[1])});};
   $('#s_area').addEventListener('change',e=>{S.strat.area.on=e.target.checked;if(e.target.checked&&!S.strat.area.set){fit();S.strat.area.set=true;}stale();});

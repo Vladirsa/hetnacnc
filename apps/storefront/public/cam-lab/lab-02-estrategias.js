@@ -180,14 +180,39 @@ async function genTop3(tl,st,opt={}){
       if(st.cutdir==='zig')rev=!rev;}
   };
   let minTall=Infinity;for(let i=0;i<T.length;i++)if(T[i]<minTall)minTall=T[i];
-  if(st.rough){const minT=minTall;const dA=st.rallow-st.allow;let prev=stock.max[2],lvN=0;
+  /* Lo que esta fresa DEJA: la superficie que queda después de pasarla por todos lados (sin contar crestas).
+     Donde queda arriba de la pieza es un resto: un rincón o una ranura donde la fresa no cupo. */
+  let left=null;
+  if(opt.keepLeft){const E=new Float32Array(nx*ny);
+    for(let j=0;j<ny;j++){for(let i=0;i<nx;i++){let best=1e9;for(let k=0;k<ker.length;k+=3){const ii=i-ker[k],jj=j-ker[k+1];if(ii<0||jj<0||ii>=nx||jj>=ny)continue;const v=T[jj*nx+ii]+ker[k+2];if(v<best)best=v;}E[j*nx+i]=best;}
+      await progressYield(ps,0.8,'Midiendo lo que deja la fresa…');}
+    left={E,H,nx,ny,res,gx0,gy0,floor,allow:st.allow};}
+  /* Repaso de restos: esta fresa (más chica) sólo entra donde la anterior dejó material, y baja por niveles desde ese resto. */
+  let rest=null;
+  if(opt.rest){const L=opt.rest.left,thr=opt.rest.thr,dd=opt.rest.dd;
+    const cellL=(x,y)=>{const i=Math.round((x-L.gx0)/L.res),j=Math.round((y-L.gy0)/L.res);return i<0||j<0||i>=L.nx||j>=L.ny?-1:j*L.nx+i;};
+    const Eat=(x,y)=>{const c=cellL(x,y);return c<0?-1e9:L.E[c];};
+    const raw=new Uint8Array(nx*ny);let nRaw=0,maxLeft=0,area=0;
+    for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const c=cellL(gx0+i*res,gy0+j*res);if(c<0||L.H[c]<=L.floor+0.01)continue;area++;const d=L.E[c]-L.H[c]-L.allow;if(d>thr){raw[j*nx+i]=1;nRaw++;if(d>maxLeft)maxLeft=d;}}
+    // la fresa debe pasar por todo punto desde el que alcance un resto: se abre la zona un radio
+    const need=new Uint8Array(nx*ny);
+    for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){if(!raw[j*nx+i])continue;for(let k=0;k<ker.length;k+=3){const ii=i+ker[k],jj=j+ker[k+1];if(ii>=0&&jj>=0&&ii<nx&&jj<ny)need[jj*nx+ii]=1;}}
+    const needAt=(x,y)=>{const i=Math.round((x-gx0)/res),j=Math.round((y-gy0)/res);return i>=0&&j>=0&&i<nx&&j<ny&&need[j*nx+i]===1;};
+    const levels=nRaw?clamp(Math.ceil(maxLeft/dd),1,12):0;
+    rest={cells:nRaw,pct:area?nRaw/area*100:0,maxLeft,levels,needAt,Eat,dd};}
+  if(st.rough&&!opt.rest){const minT=minTall;const dA=st.rallow-st.allow;let prev=stock.max[2],lvN=0;
     for(let L=stock.max[2]-st.rsd;L>minT+dA-st.rsd;L-=st.rsd){const lv=Math.max(L,minT+dA);const pv=prev;
       lineSet(rasterXY(rc,st.rso,st.ang+(st.rpat==='alt'&&lvN%2?90:0),res),(x,y)=>{const z=Math.max(lv,Tat(x,y)+dA);return z<pv-0.01?z:null;},true);prev=lv;lvN++;if(lv<=minT+dA)break;}}
-  if(!opt.roughOnly){const fin=(x,y)=>Tat(x,y);
+  if(rest){
+    for(let k=1;k<=rest.levels;k++){const last=k===rest.levels;
+      lineSet(rasterXY(rc,st.stepover,st.ang,res),(x,y)=>{if(!rest.needAt(x,y))return null;const t=Tat(x,y);if(last)return t;
+        const z=rest.Eat(x,y)-k*rest.dd;return z>t+0.02?z:null;},false);} // niveles intermedios: sólo donde todavía hay resto que bajar
+  }else if(!opt.roughOnly){const fin=(x,y)=>Tat(x,y);
     if(st.pat3==='circ')lineSet(circXY(rc,st.stepover,res),fin,false);
     else if(st.pat3==='rad')lineSet(radXY(rc,st.stepover,res),fin,false);
     else if(st.pat3==='spi')lineSet(spiralXY(rc,st.stepover,res),fin,false);
     else{lineSet(rasterXY(rc,st.stepover,st.ang,res),fin,false);if(st.pat3==='cross')lineSet(rasterXY(rc,st.stepover,st.ang+90,res),fin,false);}}
+  if(!passes.length&&rest)return{passes:[],linkOK:()=>false,unreachedPct:0,maxDepth:0,rest}; // no quedó ningún resto que repasar
   if(!passes.length)throw new Error(opt.roughOnly?'El desbaste no generó pasadas.':'No hay nada que maquinar con estos parámetros.');
   // verificación de zanco y porta (herramienta vertical)
   let n=0;const tot=passes.reduce((s,p)=>s+p.pts.length,0);
@@ -196,7 +221,9 @@ async function genTop3(tl,st,opt={}){
   passes.forEach(p=>p.pts=simplify(p.pts));
   const dAl=st.rallow-st.allow;
   const linkOK=(A,B,rough)=>{for(let s=1;s<12;s++){const u=s/12;const x=A[0]+(B[0]-A[0])*u,y=A[1]+(B[1]-A[1])*u,z=A[2]+(B[2]-A[2])*u;if(z<Tat(x,y)+(rough?dAl:0)-0.01)return false;}return true;};
-  return {passes,linkOK,unreachedPct:cells?unreached/cells*100:0,maxDepth:stock.max[2]-minTall};
+  // en el repaso, un enlace directo tampoco puede atravesar el resto que todavía no se ha bajado
+  const linkRest=rest?(A,B)=>{if(!linkOK(A,B,false))return false;for(let q=1;q<12;q++){const u=q/12;if(A[2]+(B[2]-A[2])*u<rest.Eat(A[0]+(B[0]-A[0])*u,A[1]+(B[1]-A[1])*u)-0.01)return false;}return true;}:null;
+  return {passes,linkOK:linkRest||linkOK,unreachedPct:cells?unreached/cells*100:0,maxDepth:stock.max[2]-minTall,left,rest};
 }
 // ---- 4 ejes: mapa radial + dilatación en coordenadas cilíndricas
 async function genRot4(tl,st,opt={}){
