@@ -14,7 +14,7 @@ import { esPedidoDigital } from "./whatsapp-pedidos"
 
 type Metodo = { name?: string | null; shipping_option_id?: string | null }
 type Cantidad = number | string | { value?: unknown; numeric_?: unknown } | null | undefined
-type Renglon = { id: string; quantity?: Cantidad; detail?: { fulfilled_quantity?: Cantidad } | null }
+type Renglon = { id: string; quantity?: Cantidad; detail?: { quantity?: Cantidad; fulfilled_quantity?: Cantidad } | null }
 
 /** Medusa a veces entrega las cantidades como número, texto o {value}: todo a número (lo ilegible vale 0). */
 export const aNumero = (v: unknown): number => {
@@ -30,7 +30,7 @@ export const aNumero = (v: unknown): number => {
 /** Renglones con piezas todavía sin cumplir. */
 export const renglonesSinCumplir = (items: Renglon[]) =>
   items
-    .map((i) => ({ id: i.id, quantity: aNumero(i.quantity) - aNumero(i.detail?.fulfilled_quantity) }))
+    .map((i) => ({ id: i.id, quantity: (aNumero(i.detail?.quantity) || aNumero(i.quantity)) - aNumero(i.detail?.fulfilled_quantity) }))
     .filter((i) => i.quantity > 0)
 
 /** Sólo si TODOS los métodos de envío son "Entrega digital" y hay uno al cual ligar el cumplimiento. */
@@ -47,7 +47,7 @@ export async function cerrarCumplimientoDigital(c: MedusaContainer, orderId: str
     const query = c.resolve(ContainerRegistrationKeys.QUERY)
     const { data } = await query.graph({
       entity: "order",
-      fields: ["id", "display_id", "status", "items.id", "items.quantity", "items.detail.fulfilled_quantity", "shipping_methods.name", "shipping_methods.shipping_option_id"],
+      fields: ["id", "display_id", "status", "items.id", "items.quantity", "items.detail.quantity", "items.detail.fulfilled_quantity", "shipping_methods.name", "shipping_methods.shipping_option_id"],
       filters: { id: orderId },
     })
     const o = data?.[0] as any
