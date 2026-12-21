@@ -1,4 +1,10 @@
-import { pendientesEn, piezasDeArticulos, piezasDeHerramientas, rotar, tokenMuseValido, validarRegistro } from "../muse"
+import { existsSync, readFileSync } from "fs"
+import { join } from "path"
+
+import { FECHAS } from "../fabrica/calendario"
+import { HERRAMIENTAS } from "../herramienta-correo"
+import { IMAGENES_HERRAMIENTA } from "../muse-imagenes"
+import { conImagenPrimero, NO_PROMOVER, pendientesEn, piezasDeArticulos, piezasDeHerramientas, porTemporada, rotar, TEMPORADA_HERRAMIENTA, tokenMuseValido, validarRegistro } from "../muse"
 
 const TOKEN = "t".repeat(32)
 const req = (h: Record<string, string> = {}, query: Record<string, string> = {}) => ({ headers: h, query })
@@ -88,5 +94,55 @@ describe("Contenido para publicar", () => {
     expect(resto).toHaveLength(0)
     expect(a.liga).toMatch(/\/mx\/foro-cnc\/blog\/afilar-fresas$/)
     expect(a.texto).toContain("Pasos cortos")
+  })
+})
+
+describe("Temporadas, exclusiones e imágenes", () => {
+  const el = (fecha: string) => {
+    const { temporada, resto } = porTemporada(piezasDeHerramientas(), new Date(fecha))
+    return { temporada, ids: temporada.map((p) => p.id.replace("herramienta:", "")), resto: resto.map((p) => p.id.replace("herramienta:", "")) }
+  }
+
+  it("Navidad sale hasta el 24 de diciembre a medianoche de México, y no después", () => {
+    const antes = el("2026-12-25T05:30:00Z") // 24 dic, 23:30 en México
+    expect(antes.ids).toContain("arbol-encastre")
+    expect(antes.temporada[0].publicar_hasta).toBe("2026-12-24")
+    expect(el("2026-12-25T06:30:00Z").ids).toEqual([])
+  })
+  it("la corona de Reyes va del 26 de diciembre al 6 de enero", () => {
+    expect(el("2026-12-21T18:00:00Z").ids).not.toContain("corona-reyes")
+    expect(el("2026-12-26T18:00:00Z").ids).toEqual(["corona-reyes"])
+    expect(el("2027-01-06T18:00:00Z").temporada[0]).toMatchObject({ id: "herramienta:corona-reyes", publicar_hasta: "2027-01-06" })
+    expect(el("2027-01-07T18:00:00Z").ids).toEqual([])
+  })
+  it("el papel picado sale en Fiestas Patrias y en Día de Muertos", () => {
+    expect(el("2027-09-10T18:00:00Z").ids).toContain("papel-picado")
+    expect(el("2027-10-25T18:00:00Z").ids).toContain("papel-picado")
+    expect(el("2027-07-01T18:00:00Z").ids).toEqual([])
+  })
+  it("lo de temporada nunca aparece entre lo de todo el año", () => {
+    const { resto } = el("2027-07-01T18:00:00Z")
+    for (const slug of Object.keys(TEMPORADA_HERRAMIENTA)) expect(resto).not.toContain(slug)
+    expect(resto).toContain("engranes")
+  })
+  it("las férulas no se ofrecen nunca", () => {
+    expect(piezasDeHerramientas().map((p) => p.id)).not.toContain("herramienta:ferulas-3d")
+  })
+  it("todo lo que se ofrece sigue en el catálogo de la tienda", () => {
+    const catalogo = readFileSync(join(__dirname, "../../../../../apps/storefront/src/lib/hetna/disenar.ts"), "utf8")
+    const enTienda = new Set([...catalogo.matchAll(/^\s{4}slug: "([^"]+)",/gm)].map((m) => m[1]).concat("imagen-a-3d"))
+    expect(piezasDeHerramientas().map((p) => p.id.replace("herramienta:", "")).filter((s) => !enTienda.has(s))).toEqual([])
+  })
+  it("los slugs y las fechas de las listas existen (un error de dedo las dejaría sin efecto)", () => {
+    for (const s of [...NO_PROMOVER, ...Object.keys(TEMPORADA_HERRAMIENTA), ...IMAGENES_HERRAMIENTA]) expect(HERRAMIENTAS).toHaveProperty([s])
+    for (const f of Object.values(TEMPORADA_HERRAMIENTA).flat()) expect(FECHAS.map((x) => x.clave)).toContain(f)
+  })
+  it("cada imagen anunciada existe en la tienda, y todas las de temporada tienen", () => {
+    const carpeta = join(__dirname, "../../../../../apps/storefront/public/img/estudio")
+    for (const s of IMAGENES_HERRAMIENTA) expect([s, existsSync(join(carpeta, `${s}.jpg`))]).toEqual([s, true])
+    for (const s of Object.keys(TEMPORADA_HERRAMIENTA)) expect(IMAGENES_HERRAMIENTA.has(s)).toBe(true)
+  })
+  it("lo que no tiene imagen queda al final", () => {
+    expect(conImagenPrimero([{ id: 1, imagen: null }, { id: 2, imagen: "x" }, { id: 3, imagen: "y" }]).map((x) => x.id)).toEqual([2, 3, 1])
   })
 })

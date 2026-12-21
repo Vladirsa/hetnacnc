@@ -9,7 +9,7 @@ import { anunciosAbiertos } from "../../../../lib/anuncios-solicitudes"
 import { servicioBlog } from "../../../../lib/blog"
 import { adaptarSinIa, REDES, type Red } from "../../../../lib/social-hub"
 import {
-  asegurarMuse, destinosPor, pendientesEn, piezasDeArticulos, piezasDeHerramientas, REGLAS_MUSE, rotar, T_MUSE, tokenMuseValido, type FilaRegistro,
+  asegurarMuse, conImagenPrimero, destinosPor, pendientesEn, piezasDeArticulos, piezasDeHerramientas, porTemporada, REGLAS_MUSE, rotar, T_MUSE, tokenMuseValido, type FilaRegistro,
 } from "../../../../lib/muse"
 
 export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
@@ -26,7 +26,9 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
   const articulos = (await servicioBlog(req.scope)
     .listLearningArticles({ published_at: { $ne: null } }, { take: 12, order: { published_at: "DESC" }, select: ["slug", "title", "excerpt", "cover_image_url"] })
     .catch(() => [])) as any[]
-  const contenido = rotar([...piezasDeArticulos(articulos), ...piezasDeHerramientas()])
+  // Primero lo de temporada (hasta 4, para dejar lugar al resto); lo que está fuera de fecha no sale
+  const { temporada, resto } = porTemporada(piezasDeHerramientas())
+  const evergreen = conImagenPrimero(rotar([...piezasDeArticulos(articulos), ...resto]))
 
   const donde = destinosPor(registros)
   const dar = <T extends { id: string; texto: string }>(xs: T[], evergreen: boolean) =>
@@ -43,6 +45,6 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
     // Solicitudes abiertas y métricas del mes: traen talleres y proveedores
     solicitudes: dar(solicitudes, false),
     // Herramientas y artículos: traen clientes y comunidad
-    contenido: dar(contenido, true).slice(0, 12),
+    contenido: [...dar(rotar(temporada), true).slice(0, 4), ...dar(evergreen, true)].slice(0, 12),
   })
 }
