@@ -785,3 +785,26 @@ test("espiral de 3 ejes: una sola pasada continua cubre lo que el patrón circul
   assert.ok(r.hueco <= 1.01, `sin huecos mayores al paso lateral (${r.hueco})`)
   assert.ok(r.nCir >= 30, `el circular levanta la fresa en cada círculo (${r.nCir} pasadas)`)
 })
+
+// ---------- Ir a la línea del programa ----------
+test("mapa de líneas: se desempaca y «ir a la línea» cae en el movimiento que escribe esa línea", () => {
+  const fuente = readFileSync(path.join(RAIZ, "public", "cam-lab", "lab-05-interfaz.js"), "utf-8")
+  const trozo = (nombre: string) => { const i = fuente.indexOf(`function ${nombre}(`); assert.ok(i >= 0, nombre); return fuente.slice(i, fuente.indexOf("\n}", i) + 2) }
+  const ctx = vm.createContext({})
+  vm.runInContext(`${trozo("unpackLineMap")}\n${trozo("timeOfLine")}`, ctx)
+  // 12 líneas de encabezado, 5 movimientos de una línea, uno que ocupa 3 (cambio de modo) y 4 más de una
+  const r = JSON.parse(vm.runInContext(`JSON.stringify((function(){
+    const lo = unpackLineMap([13, 1, 1, 4, 3, 1, 1, 4], 10);
+    S = { gcode: { lineOf: lo, total: 30 }, moves: Array.from({ length: 10 }, (_, i) => ({ cum: i * 2 })) };
+    return { lo: Array.from(lo), t13: timeOfLine(13), t1: timeOfLine(1), t18: timeOfLine(18), t19: timeOfLine(19), t20: timeOfLine(20), t99: timeOfLine(99), corto: unpackLineMap([13, 1], 10), nada: unpackLineMap(undefined, 10) };
+  })())`, ctx)) as { lo: number[]; t13: number; t1: number; t18: number; t19: number; t20: number; t99: number; corto: unknown; nada: unknown }
+  assert.deepEqual(r.lo, [12, 13, 14, 15, 16, 19, 20, 21, 22, 23])
+  assert.equal(r.t1, 0, "una línea del encabezado lleva al primer movimiento")
+  assert.equal(r.t13, 0, "la línea 13 es el primer movimiento")
+  assert.equal(r.t18, 10, "una línea intermedia de un movimiento de varias líneas lleva a ese movimiento")
+  assert.equal(r.t19, 10)
+  assert.equal(r.t20, 10)
+  assert.equal(r.t99, 18, "una línea más allá del final lleva al último movimiento")
+  assert.equal(r.corto, null, "un mapa que no cuadra con los movimientos se descarta")
+  assert.equal(r.nada, null)
+})
