@@ -3,6 +3,7 @@
 // Vista del relieve en 4 ventanas, como en los programas de CAD: Superior,
 // Frontal, Derecha (ortogonales) y Perspectiva (se gira con el ratón). Con
 // "una vista" sólo la perspectiva, a pantalla completa. Ejes: X ancho, Y fondo, Z alto.
+import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useRef } from "react"
 import { temaClaro } from "@/lib/hetna/tema-estudio"
 import { alCambiarTema } from "@/lib/hetna/tema-escena"
@@ -11,9 +12,40 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 
 import type { Malla } from "@/lib/relieve/relieve"
 
-export default function Relieve4Vistas({ malla, espesor, cuatro }: { malla: Malla | null; espesor: number; cuatro: boolean }) {
+type Estado3D = { persp: THREE.PerspectiveCamera; orto: THREE.OrthographicCamera[]; ctl: OrbitControls; caja: { cx: number; cy: number; L: number; alto: number } }
+/** Acomoda las cámaras a la pieza. La de perspectiva sólo la primera vez, para no mover la vista mientras se dibuja. */
+function encuadrar(s: Estado3D, ancho: number, alto: number, altoPieza: number, espesor: number) {
+  const cx = ancho / 2, cy = alto / 2, L = Math.max(ancho, alto)
+  s.caja = { cx, cy, L, alto: altoPieza }
+  s.persp.near = Math.max(0.5, L / 200)
+  s.persp.far = L * 50
+  if (!s.persp.userData.encuadrada) {
+    s.persp.position.set(cx - L * 0.7, cy - L * 1.3, L * 1.15)
+    s.ctl.target.set(cx, cy, espesor)
+    s.persp.userData.encuadrada = true
+  }
+  const [sup, fre, der] = s.orto
+  sup.position.set(cx, cy, 10000)
+  sup.lookAt(cx, cy, 0)
+  sup.userData.ancho = ancho
+  sup.userData.alto = alto
+  fre.position.set(cx, -10000, altoPieza / 2)
+  fre.lookAt(cx, 0, altoPieza / 2)
+  fre.userData.ancho = ancho
+  fre.userData.alto = altoPieza * 1.6
+  der.position.set(10000, cy, altoPieza / 2)
+  der.lookAt(0, cy, altoPieza / 2)
+  der.userData.ancho = alto
+  der.userData.alto = altoPieza * 1.6
+}
+
+/** Un vector del dibujo para verlo sobre el material en 3D. */
+export type Trazo3D = { pts: [number, number][]; cerrada: boolean; color: string }
+type Mirada = "iso" | "superior" | "frontal" | "derecha" | "atras" | "abajo"
+
+export default function Relieve4Vistas({ malla, espesor, cuatro, hoja, trazos }: { malla: Malla | null; espesor: number; cuatro: boolean; /** sin relieve: se ve la hoja de material con los vectores encima */ hoja?: { ancho: number; alto: number }; trazos?: Trazo3D[] }) {
   const ref = useRef<HTMLDivElement>(null)
-  const st = useRef<{ r: THREE.WebGLRenderer; escena: THREE.Scene; persp: THREE.PerspectiveCamera; orto: THREE.OrthographicCamera[]; ctl: OrbitControls; malla: THREE.Mesh | null; bloque: THREE.Mesh | null; sucio: boolean } | null>(null)
+  const st = useRef<{ r: THREE.WebGLRenderer; escena: THREE.Scene; persp: THREE.PerspectiveCamera; orto: THREE.OrthographicCamera[]; ctl: OrbitControls; malla: THREE.Mesh | null; bloque: THREE.Mesh | null; lineas: THREE.Group | null; caja: { cx: number; cy: number; L: number; alto: number }; sucio: boolean } | null>(null)
   const cuatroRef = useRef(cuatro)
   cuatroRef.current = cuatro
 
@@ -39,7 +71,14 @@ export default function Relieve4Vistas({ malla, espesor, cuatro }: { malla: Mall
     orto[0].up.set(0, 1, 0)
     const ctl = new OrbitControls(persp, r.domElement)
     ctl.enableDamping = true
-    st.current = { r, escena, persp, orto, ctl, malla: null, bloque: null, sucio: true }
+    // giro libre en los 360°: izquierdo gira, derecho (o dos dedos) mueve, rueda acerca
+    ctl.minPolarAngle = 0
+    ctl.maxPolarAngle = Math.PI
+    ctl.minAzimuthAngle = -Infinity
+    ctl.maxAzimuthAngle = Infinity
+    ctl.screenSpacePanning = true
+    ctl.zoomToCursor = true
+    st.current = { r, escena, persp, orto, ctl, malla: null, bloque: null, lineas: null, caja: { cx: 0, cy: 0, L: 100, alto: 10 }, sucio: true }
     ctl.addEventListener("change", () => st.current && (st.current.sucio = true))
     const ro = new ResizeObserver(() => st.current && (st.current.sucio = true))
     ro.observe(el)
@@ -115,6 +154,14 @@ export default function Relieve4Vistas({ malla, espesor, cuatro }: { malla: Mall
     }
     s.malla = s.bloque = null
     if (!malla) {
+      if (hoja) {
+        // sólo vectores: la hoja de material tal cual, para girarla y ver el dibujo encima
+        const bloque = new THREE.Mesh(new THREE.BoxGeometry(hoja.ancho, hoja.alto, Math.max(0.1, espesor)), new THREE.MeshStandardMaterial({ color: 0xc9a26b, roughness: 0.7 }))
+        bloque.position.set(hoja.ancho / 2, hoja.alto / 2, espesor / 2)
+        s.bloque = bloque
+        s.escena.add(bloque)
+        encuadrar(s, hoja.ancho, hoja.alto, espesor, espesor)
+      }
       s.sucio = true
       return
     }
@@ -141,34 +188,62 @@ export default function Relieve4Vistas({ malla, espesor, cuatro }: { malla: Mall
     bloque.position.set(malla.ancho / 2, malla.alto / 2, (espesor - hueco) / 2)
     s.bloque = bloque
     s.escena.add(bloque)
-    // cámaras encuadradas
-    const cx = malla.ancho / 2, cy = malla.alto / 2, L = Math.max(malla.ancho, malla.alto)
-    s.persp.near = Math.max(0.5, L / 200)
-    s.persp.far = L * 50
     let zmax = 0
     for (let i = 0; i < malla.z.length; i++) if (malla.z[i] > zmax) zmax = malla.z[i]
-    const altoPieza = espesor + zmax
-    const nueva = !s.persp.userData.encuadrada
-    if (nueva) {
-      s.persp.position.set(cx - L * 0.55, cy - L * 1.0, L * 0.9)
-      s.ctl.target.set(cx, cy, espesor)
-      s.persp.userData.encuadrada = true
-    }
-    const [sup, fre, der] = s.orto
-    sup.position.set(cx, cy, 10000)
-    sup.lookAt(cx, cy, 0)
-    sup.userData.ancho = malla.ancho
-    sup.userData.alto = malla.alto
-    fre.position.set(cx, -10000, altoPieza / 2)
-    fre.lookAt(cx, 0, altoPieza / 2)
-    fre.userData.ancho = malla.ancho
-    fre.userData.alto = altoPieza * 1.6
-    der.position.set(10000, cy, altoPieza / 2)
-    der.lookAt(0, cy, altoPieza / 2)
-    der.userData.ancho = malla.alto
-    der.userData.alto = altoPieza * 1.6
+    encuadrar(s, malla.ancho, malla.alto, espesor + zmax, espesor)
     s.sucio = true
-  }, [malla, espesor])
+  }, [malla, espesor, hoja?.ancho, hoja?.alto])
+
+  // los vectores del dibujo, pintados sobre la cara de arriba del material
+  useEffect(() => {
+    const s = st.current
+    if (!s) return
+    if (s.lineas) {
+      s.escena.remove(s.lineas)
+      s.lineas.traverse((o) => { if (o instanceof THREE.Line) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } })
+      s.lineas = null
+    }
+    if (trazos?.length && !malla) {
+      const g = new THREE.Group()
+      const mats = new Map<string, THREE.LineBasicMaterial>()
+      for (const tr of trazos) {
+        if (tr.pts.length < 2) continue
+        const v: number[] = []
+        for (const [x, y] of tr.pts) v.push(x, y, 0)
+        const geo = new THREE.BufferGeometry()
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(v, 3))
+        let m = mats.get(tr.color)
+        if (!m) mats.set(tr.color, (m = new THREE.LineBasicMaterial({ color: new THREE.Color(tr.color) })))
+        g.add(tr.cerrada ? new THREE.LineLoop(geo, m) : new THREE.Line(geo, m))
+      }
+      // un pelo arriba de la cara para que la línea no se pelee con el material
+      g.position.z = espesor + Math.max(0.05, s.caja.L * 0.0006)
+      s.lineas = g
+      s.escena.add(g)
+    }
+    s.sucio = true
+  }, [trazos, malla, espesor])
+
+  const mirar = (m: Mirada) => {
+    const s = st.current
+    if (!s) return
+    const { cx, cy, L, alto } = s.caja
+    const d = L * 2.3 // con el lente de 35° la pieza entera cabe con margen
+    const desde: Record<Mirada, [number, number, number]> = {
+      iso: [cx - L * 0.7, cy - L * 1.3, L * 1.15],
+      // la superior y la de abajo llevan un pelo de inclinación: justo en el polo la cámara no sabe hacia dónde es «arriba»
+      superior: [cx, cy - d * 0.001, d],
+      abajo: [cx, cy - d * 0.001, -d],
+      frontal: [cx, cy - d, alto / 2],
+      atras: [cx, cy + d, alto / 2],
+      derecha: [cx + d, cy, alto / 2],
+    }
+    s.persp.position.set(...desde[m])
+    s.ctl.target.set(cx, cy, m === "iso" ? alto : alto / 2)
+    s.ctl.update()
+    s.sucio = true
+  }
+
 
   const etiqueta = "pointer-events-none absolute rounded-[6px] bg-black/55 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-white/85"
   return (
@@ -184,7 +259,16 @@ export default function Relieve4Vistas({ malla, espesor, cuatro }: { malla: Mall
           <span className="pointer-events-none absolute left-0 top-1/2 h-px w-full bg-white/15" />
         </>
       ) : (
-        <span className={`${etiqueta} left-2 top-2`}>Perspectiva</span>
+        <>
+          <div className="absolute left-2 top-2 flex flex-wrap gap-1" data-testid="miradas-3d">
+            {([["iso", "Isométrica"], ["superior", "Arriba"], ["frontal", "Frente"], ["derecha", "Derecha"], ["atras", "Atrás"], ["abajo", "Abajo"]] as const).map(([m, n]) => (
+              <button key={m} type="button" onClick={() => mirar(m)} className="rounded-[6px] bg-black/60 px-2 py-1 text-[11.5px] font-semibold text-white/90 hover:bg-[#F07A1A] hover:text-white">
+                <T>{n}</T>
+              </button>
+            ))}
+          </div>
+          <span className={`${etiqueta} bottom-2 left-2`}><T>Arrastra: girar · Botón derecho: mover · Rueda: acercar</T></span>
+        </>
       )}
     </div>
   )
