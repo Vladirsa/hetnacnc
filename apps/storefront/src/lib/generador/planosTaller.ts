@@ -232,6 +232,8 @@ export type DatosPresupuesto = {
   nota: string
   desglose: boolean // mostrar materiales al cliente
   partidas?: { concepto: string; importe: number }[] // desglose de materiales
+  /** foto del mueble en 3D como lo dejó el taller (data:image/…): va grande arriba, para enseñárselo al cliente */
+  imagen?: string
 }
 /** Las mismas partidas (antes de IVA) que enseña el PDF del presupuesto, para registrarlo en el Cotizador. */
 export function partidasPresupuesto(nombre: string, p: DatosPresupuesto): { concepto: string; cantidad: number; precio: number }[] {
@@ -269,7 +271,10 @@ export function htmlPresupuesto(d: DatosDoc, p: DatosPresupuesto): string {
   let c = barra("Presupuesto")
   c += `<section class="hoja"><div style="display:flex;justify-content:space-between;gap:10px"><div><h1>${esc(p.taller || "Presupuesto")}</h1>${p.telefono ? `<div class="gris">${esc(p.telefono)}</div>` : ""}</div><div style="text-align:right"><b>PRESUPUESTO</b><br>Folio ${folio}<br>${esc(d.fecha || new Date().toLocaleDateString("es-MX"))}</div></div>`
   if (p.cliente) c += `<p style="margin-top:12px"><b>Cliente:</b> ${esc(p.cliente)}</p>`
-  c += `<h2>${esc(d.nombre)}</h2><div class="fila"><div>${svgVista(m.tablerosFinales, "frente", 300)}</div><div><table>`
+  c += `<h2>${esc(d.nombre)}</h2>`
+  // sólo imágenes generadas aquí mismo (data:image), nunca una dirección de fuera
+  if (p.imagen && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(p.imagen)) c += `<img src="${p.imagen}" alt="" style="display:block;width:100%;max-height:105mm;object-fit:contain;margin:4px 0 10px;border:0.2mm solid #ddd;border-radius:2mm">`
+  c += `<div class="fila"><div>${svgVista(m.tablerosFinales, "frente", 300)}</div><div><table>`
   c += `<tr><th>Medidas</th><td>${fmt(m.medidas.ancho)} × ${fmt(m.medidas.fondo)} × ${fmt(m.medidas.alto)} mm<div class="nota">ancho × fondo × alto</div></td></tr>`
   c += `<tr><th>Material</th><td>${mats.map(esc).join(", ")}</td></tr><tr><th>Armado</th><td>${esc(d.union)}</td></tr>`
   const incl = m.compras.filter((x) => !/^Canto|^Tornillo para madera|^Clavo|^Pija/.test(x.nombre))
