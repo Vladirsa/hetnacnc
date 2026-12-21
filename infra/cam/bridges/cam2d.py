@@ -582,6 +582,133 @@ def con_cero_z_en_cama(lineas: list[str], espesor: float) -> list[str]:
     return salida
 
 
+_G1_XY = re.compile(r"^G1 X(-?\d+\.\d+) Y(-?\d+\.\d+) F(\d+)$")
+_POS_XY = re.compile(r"(?<![A-Za-z])([XY])(-?\d+(?:\.\d+)?)")
+
+
+def _circulo(a, b, c):
+    """Centro y radio del círculo que pasa por tres puntos; None si están en línea."""
+    d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]))
+    if abs(d) < 1e-9:
+        return None
+    a2, b2, c2 = a[0] ** 2 + a[1] ** 2, b[0] ** 2 + b[1] ** 2, c[0] ** 2 + c[1] ** 2
+    cx = (a2 * (b[1] - c[1]) + b2 * (c[1] - a[1]) + c2 * (a[1] - b[1])) / d
+    cy = (a2 * (c[0] - b[0]) + b2 * (a[0] - c[0]) + c2 * (b[0] - a[0])) / d
+    return cx, cy, math.hypot(a[0] - cx, a[1] - cy)
+
+
+def _es_arco(pts, tol: float):
+    """Si los puntos (5 o más) caen sobre un mismo arco devuelve (cx, cy, r, horario).
+    Condiciones: todos los puntos a menos de `tol` del círculo, siempre girando
+    hacia el mismo lado, cada tramo corto frente al radio (un hexágono no es un
+    círculo) y el arco completo de media vuelta o menos."""
+    if len(pts) < 5:
+        return None
+    c = _circulo(pts[0], pts[len(pts) // 2], pts[-1])
+    if not c:
+        return None
+    cx, cy, r = c
+    if r < 0.3 or r > 5000:
+        return None
+    giro = 0.0
+    lado = 0
+    for i, p in enumerate(pts):
+        if abs(math.hypot(p[0] - cx, p[1] - cy) - r) > tol:
+            return None
+        if i == 0:
+            continue
+        q = pts[i - 1]
+        cuerda = math.hypot(p[0] - q[0], p[1] - q[1])
+        if cuerda > 2 * r:
+            return None
+        paso = 2 * math.asin(min(1.0, cuerda / (2 * r)))
+        # flecha del tramo: lo que la recta se mete respecto al arco verdadero
+        if paso > math.radians(30) or r * (1 - math.cos(paso / 2)) > 0.1:
+            return None
+        cruz = (q[0] - cx) * (p[1] - cy) - (q[1] - cy) * (p[0] - cx)
+        s = 1 if cruz > 0 else -1
+        if lado and s != lado:
+            return None
+        lado = s
+        giro += paso
+        if giro > math.pi + 1e-6:
+            return None
+    return cx, cy, r, lado < 0
+
+
+def con_arcos(lineas: list[str], tol: float = 0.01) -> tuple[list[str], int]:
+    """Cambia las tiras de tramos rectos cortos que forman una curva por arcos
+    G2/G3 (plano XY, centro con I J medidos desde el punto de inicio). El
+    programa sale más corto y la máquina recorre la curva de un jalón en vez de
+    frenar en cada tramito. Sólo toca tramos en XY al mismo avance y sin Z: las
+    bajadas, rampas, pestañas y traslados quedan igual. Devuelve las líneas y
+    cuántos arcos escribió."""
+    salida: list[str] = []
+    arcos = 0
+    x = y = 0.0
+    i = 0
+    n = len(lineas)
+    while i < n:
+        m = _G1_XY.match(lineas[i])
+        if not m:
+            l = lineas[i]
+            if not l.startswith(("(", ";")):
+                for eje, v in _POS_XY.findall(l.partition("(")[0]):
+                    if eje == "X":
+                        x = float(v)
+                    else:
+                        y = float(v)
+            salida.append(l)
+            i += 1
+            continue
+        # tira de G1 X Y seguidos con el mismo avance
+        f = m.group(3)
+        j = i
+        pts = [(x, y)]
+        while j < n:
+            mj = _G1_XY.match(lineas[j])
+            if not mj or mj.group(3) != f:
+                break
+            pts.append((float(mj.group(1)), float(mj.group(2))))
+            j += 1
+        k = 0  # pts[k] es donde está la fresa; lineas[i + k] lleva a pts[k + 1]
+        while k < len(pts) - 1:
+            fin = None
+            if k + 4 < len(pts) and _es_arco(pts[k:k + 5], tol):
+                e = k + 4
+                arco = _es_arco(pts[k:e + 1], tol)
+                while e + 1 < len(pts) and e - k < 400:
+                    sig = _es_arco(pts[k:e + 2], tol)
+                    if not sig:
+                        break
+                    e += 1
+                    arco = sig
+                fin = e
+            if fin is None:
+                salida.append(lineas[i + k])
+                k += 1
+                continue
+            cx, cy, r, horario = arco
+            ini, ult = pts[k], pts[fin]
+            # centro sobre la mediatriz de inicio y fin (ya redondeados a milésimas):
+            # así el radio medido desde los dos extremos es el mismo y el control no lo rechaza
+            mx, my = (ini[0] + ult[0]) / 2, (ini[1] + ult[1]) / 2
+            dx, dy = ult[0] - ini[0], ult[1] - ini[1]
+            media = math.hypot(dx, dy) / 2
+            alto = math.sqrt(max(r * r - media * media, 0.0))
+            nx, ny = -dy / (2 * media), dx / (2 * media)
+            if (mx + nx * alto - cx) ** 2 + (my + ny * alto - cy) ** 2 > (mx - nx * alto - cx) ** 2 + (my - ny * alto - cy) ** 2:
+                alto = -alto
+            cx, cy = mx + nx * alto, my + ny * alto
+            ij = [f"{v:.3f}".replace("-0.000", "0.000") for v in (cx - ini[0], cy - ini[1])]
+            salida.append(f"{'G2' if horario else 'G3'} X{ult[0]:.3f} Y{ult[1]:.3f} I{ij[0]} J{ij[1]} F{f}")
+            arcos += 1
+            k = fin
+        x, y = pts[-1]
+        i = j
+    return salida, arcos
+
+
 def texto_para_maquina(lineas: list[str], post: str) -> str:
     """El programa como lo lee el controlador: sin comentarios si no los
     acepta, con "%" y número de programa si los pide, y con fin de línea de
@@ -1777,10 +1904,20 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
         # aparte va la versión con comentarios para la simulación (trae el
         # diámetro de cada fresa)
         lineas_maquina = con_cero_z_en_cama(g.lineas, espesor) if cero_z_cama else g.lineas
+        # Arcos G2/G3 (opcional, apagado de fábrica): las curvas salen como arcos y no como cientos de rectas
+        con_arcos_g = bool(config.get("arcos")) and not perfil.get("formato")
+        n_arcos = 0
+        if config.get("arcos") and perfil.get("formato"):
+            avisos.append("Los arcos G2/G3 no aplican a este formato de archivo: el programa salió con tramos rectos.")
+        if con_arcos_g:
+            antes = len(lineas_maquina)
+            lineas_maquina, n_arcos = con_arcos(lineas_maquina)
+            if n_arcos:
+                avisos.append(f"Curvas con arcos G2/G3: {n_arcos} arcos, {antes - len(lineas_maquina)} líneas menos. El centro va con I J medidos desde el inicio del arco (incremental): en Mach3 revisa que «IJ Mode» esté en «Inc». Corre primero un corte en el aire.")
         with open(ruta_salida, "w", encoding="utf-8", newline="") as f:
             f.write(texto_para_maquina(lineas_maquina, post))
         # la vista previa y el simulador siempre trabajan con Z0 arriba del material
-        if not perfil["comentarios"] or cero_z_cama:
+        if not perfil["comentarios"] or cero_z_cama or n_arcos:
             with open(ruta_salida + ".sim", "w", encoding="utf-8") as f:
                 f.write("\n".join(g.lineas) + "\n")
         todos = [p for t in trazos for p in t.pts]

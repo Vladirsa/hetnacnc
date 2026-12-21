@@ -107,6 +107,7 @@ export const EN: Record<string, string> = {
   "Abriendo…": "Opening…",
   "Abriendo herramienta…": "Opening tool…",
   "Mi proyecto": "My project",
+  "Curvas con arcos G2/G3 (programa más corto)": "Curves as G2/G3 arcs (shorter program)",
   "Tu lienzo está vacío. Elige una herramienta de dibujo a la izquierda o abre un archivo para empezar.": "Your canvas is empty. Pick a drawing tool on the left or open a file to start.",
   "Abrir DXF, SVG, PDF o AI": "Open DXF, SVG, PDF or AI",
   "CAM 2D y 3D sin límite, corte por plasma y 30 programas de torno al mes.": "Unlimited 2D and 3D CAM, plasma cutting and 30 lathe programs per month.",

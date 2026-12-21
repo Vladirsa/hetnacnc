@@ -368,6 +368,9 @@ export function EstudioCam2D() {
   // Entrada en rampa: la fresa baja avanzando por el contorno (o en hélice) en
   // vez de entrar de punta. El motor usa 3 × el diámetro (rampa_entrada: -1).
   const [rampa, setRampa] = useState(true)
+  // Curvas con arcos G2/G3 en vez de tramos rectos cortos. Apagado de fábrica: cada control lee los arcos a su
+  // manera (en Mach3 depende de «IJ Mode»), así que el dueño lo enciende cuando ya lo probó en el aire.
+  const [arcos, setArcos] = useState(false)
   // Orden de corte: por defecto el más corto (menos recorrido en vacío); en láser, lo de adentro primero
   const [ordenOptimo, setOrdenOptimo] = useState(true)
   // cambiador automático de herramientas (M6 con el número T de cada fresa)
@@ -622,6 +625,7 @@ export function EstudioCam2D() {
         rpm_max: maquina.rpmMax || 0, avance_max: maquina.avanceMax || 0,
       },
       rampa_entrada: maquina.tipo === "router" && rampa ? -1 : 0,
+      arcos,
       orden_corte: ordenOptimo ? "optimo" : "archivo",
       operaciones: ops.map((o) => ({
         tipo: o.tipo,
@@ -1057,6 +1061,15 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
             }}
           />
         )}
+        <Interruptor
+          etiqueta="Curvas con arcos G2/G3 (programa más corto)"
+          activo={arcos}
+          cambiar={(v) => {
+            setArcos(v)
+            setPlan(null)
+            setGcode(null)
+          }}
+        />
         {!plasma && (
           <Interruptor
             etiqueta="Ordenar los cortes (recorrido más corto)"
