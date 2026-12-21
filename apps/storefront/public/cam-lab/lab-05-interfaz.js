@@ -3,7 +3,7 @@
    INTERFAZ
    ========================================================= */
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function fillSelect(sel,obj,val){sel.innerHTML=Object.entries(obj).map(([k,v])=>`<option value="${esc(k)}">${esc(v.name)}</option>`).join('');if(val)sel.value=val;}
+function fillSelect(sel,obj,val){sel.innerHTML=Object.entries(obj).map(([k,v])=>`<option value="${esc(k)}">${esc(v.name)}</option>`).join('');if(sel.id==='m_preset'&&SOLO_3_Y_4)[...sel.options].forEach(o=>{const m=obj[o.value];if(m&&m.kin!=='xyz'&&m.kin!=='xyza')o.remove();});if(val)sel.value=val;}
 function bindNum(id,get,set,onChange){const el=$('#'+id);el.value=get();el.addEventListener('change',()=>{const v=parseFloat(el.value);if(!Number.isFinite(v)){el.value=get();return;}set(v);onChange&&onChange();});return el;}
 function bindChk(id,get,set,onChange){const el=$('#'+id);el.checked=get();el.addEventListener('change',()=>{set(el.checked);onChange&&onChange();});return el;}
 function syncMachineUI(){
@@ -422,16 +422,39 @@ function initPiezaExterna(){
   window.parent.postMessage({type:'hetna-cam:ready'},location.origin);
 }
 
+/* ---------------- Sólo 3 y 4 ejes (dic 2026) ----------------
+   Decisión del dueño: por ahora el laboratorio se enfoca en 3 ejes y en 4.º eje simultáneo. Los 5 ejes no se borran
+   (el motor y sus pruebas siguen ahí): sólo dejan de ofrecerse. Para regresarlos: SOLO_3_Y_4=false. */
+const SOLO_3_Y_4=true;
+const ES_5_EJES_KIN=k=>k!=='xyz'&&k!=='xyza',ES_5_EJES_EST=k=>k==='top5'||k==='pos5'||k==='rot5';
+function ocultar5Ejes(){
+  if(!SOLO_3_Y_4)return;
+  $$('#stratCards .card').forEach(c=>{if(ES_5_EJES_EST(c.dataset.kind))c.remove();});
+  $$('#m_kin option').forEach(o=>{if(ES_5_EJES_KIN(o.value))o.remove();});
+  $$('#m_preset option').forEach(o=>{const m=MACHINES[o.value];if(m&&ES_5_EJES_KIN(m.kin))o.remove();});
+  $$('#samples [data-sample]').forEach(c=>{const sm=SAMPLES[c.dataset.sample];if(sm&&ES_5_EJES_EST(sm.strat.kind))c.remove();});
+}
+/* Un proyecto guardado o una liga vieja pueden traer 5 ejes: se pasa a lo más parecido que sí se ofrece.
+   Devuelve true si tuvo que cambiar algo (para avisarle a la persona). */
+function asegurar3y4(){
+  if(!SOLO_3_Y_4)return false;
+  let cambio=false;const rot=frameOf(S.strat.kind)==='rot';
+  if(ES_5_EJES_EST(S.strat.kind)){S.strat.kind=rot?'rot4':'top3';S.partDirty=true;cambio=true;}
+  if(ES_5_EJES_KIN(S.machine.kin)){applyPreset(rot?'r4':'r3');cambio=true;}
+  if(cambio)syncStratUI();
+  return cambio;
+}
 /* ---------------- Arranque ---------------- */
 function boot(){
   if(!window.THREE||!THREE.OrbitControls){document.body.insertAdjacentHTML('afterbegin','<p style="padding:16px">No se pudo cargar el motor 3D. Revisa tu conexión.</p>');return;}
   libInit();init3D();initChrome();initMachineUI();initToolUI();initStratUI();initPostUI();initOrderUI();initExtrasUI();buildToolMesh();
+  ocultar5Ejes();
   // ?muestra=relief|column|blade (de la página del marco o de la propia): los ejemplos de /laboratorio-cam abren su pieza
   let muestra=null;try{muestra=new URLSearchParams(window.parent.location.search).get('muestra');}catch(e){}
   muestra=muestra||QS.get('muestra');
   // Ronda 9 (Sam): el ejemplo de entrada era de 5 ejes y «Descargar» llevaba directo al plan Industrial.
   // Ahora abre el relieve de 3 ejes, que se descarga con la cuenta gratis.
-  loadSample(muestra&&SAMPLES[muestra]?muestra:'relief');
+  loadSample(muestra&&SAMPLES[muestra]&&!(SOLO_3_Y_4&&ES_5_EJES_EST(SAMPLES[muestra].strat.kind))?muestra:'relief');
   // Enlaces fijos del HTML a /mx: al país de la página (en /us no deben saltar a /mx)
   if(PAIS_LAB!=='/mx')document.querySelectorAll('a[href^="/mx/"]').forEach(a=>a.setAttribute('href',PAIS_LAB+a.getAttribute('href').slice(3)));
   initPiezaExterna();

@@ -95,6 +95,7 @@ async function projApply(d){
   S.strat.roughTool=d.roughTool?(projTool(d.roughTool)||0):0;if(S.strat.roughTool===S.toolId)S.strat.roughTool=0;
   $('#p_units').value=String(S.units);$('#p_scale').value=S.scale;$('#jobName').textContent=S.partName;
   $('#stk_margin').value=num(d.margin,3,0,500);$('#stk_top').value=num(d.top,0,0,500);
+  if(typeof asegurar3y4==='function'&&asegurar3y4())toast('Este proyecto era de 5 ejes: se abrió con la estrategia de 3 o 4 ejes más parecida');
   $('#m_preset').value=S.presetKey;$$('#samples .chip').forEach(c=>c.classList.toggle('on',c.dataset.sample===S.sampleKey));
   syncMachineUI();syncPostUI();syncPostExtras();renderToolList();syncToolForm();updateFeedsUI();syncStratUI();syncExtrasUI();buildToolMesh();libSave();
   S.M=null;S.moves=null;S.gcode=null;await compute();

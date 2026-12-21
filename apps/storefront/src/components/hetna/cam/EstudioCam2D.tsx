@@ -1698,9 +1698,9 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
             <ProbadoCam herramienta="2d" controlador={maquina.post} nombreControl={POSTS.find((p) => p.id === maquina.post)?.nombre || maquina.post} maquina={maquina.nombre} material={material} bajado={bajado} oscuro />
           </Seccion>
         )}
-        <Seccion titulo="¿Necesitas más?" nota="3D, 4 o 5 ejes, o que un taller te lo corte.">
+        <Seccion titulo="¿Necesitas más?" nota="3D, 4.º eje, o que un taller te lo corte.">
           <div className="flex flex-col gap-2">
-            <Boton href={conPais(pais, "/mx/cam/lab")}><T>CAM 3, 4 y 5 ejes</T></Boton>
+            <Boton href={conPais(pais, "/mx/cam/lab")}><T>CAM 3 y 4 ejes</T></Boton>
             <Boton tipo="verde" href={conPais(pais, "/mx/fabricacion")}>
               <T>Que un taller lo corte</T>
             </Boton>

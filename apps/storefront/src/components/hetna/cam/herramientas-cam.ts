@@ -19,7 +19,7 @@ export function entradaActiva(p: { href: string; tambien?: string[] }, ruta: str
 export type SeccionUnida = { href: string; herramienta: "subir" | "lab" | "torno" | "simulador" | "disenar" | "accesorios" | "armar3d"; titulo: string; nota: string }
 export const SECCIONES_MAQUINAR: SeccionUnida[] = [
   { href: "/cam/subir", herramienta: "subir", titulo: "Router, láser y plasma", nota: "corte y grabado 2D → G-code" },
-  { href: "/cam/lab", herramienta: "lab", titulo: "3, 4 y 5 ejes", nota: "relieves y piezas 3D: STL, STEP u OBJ → G-code" },
+  { href: "/cam/lab", herramienta: "lab", titulo: "3 y 4 ejes", nota: "relieves y piezas 3D: STL, STEP u OBJ → G-code" },
   { href: "/cam/torno", herramienta: "torno", titulo: "Torno", nota: "eje rotativo → G-code" },
   { href: "/cam/simulador", herramienta: "simulador", titulo: "Simulador", nota: "prueba tu G-code antes de cortar" },
 ]
