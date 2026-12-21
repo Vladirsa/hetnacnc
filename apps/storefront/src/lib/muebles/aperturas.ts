@@ -29,18 +29,46 @@ export function puntoAbierto(a: Apertura, t: number, p: Pt): Pt {
   return [g[0] + a.pivote[0], g[1] + a.pivote[1], g[2] + a.pivote[2]]
 }
 
+/** Lo que se necesita de una pieza para saber cómo abre (las del mueble ya lo traen). */
+export type PiezaQueAbre = { nombre: string; plano: string; desfase: number; contorno: [number, number][]; rol?: string; barrenos?: { u: number; v: number; d: number }[] }
+type AccesorioQueAbre = { tipo: string; a?: Pt; b?: Pt }
+type Lado = "izq" | "der" | "arriba"
+
+/** De qué lado va la bisagra, leído de la propia puerta: donde están sus cazoletas (barrenos de 26 mm o más). */
+export function ladoDeBisagra(p: PiezaQueAbre): Lado {
+  const us = p.contorno.map((q) => q[0]), vs = p.contorno.map((q) => q[1])
+  const u0 = Math.min(...us), u1 = Math.max(...us), v1 = Math.max(...vs)
+  const caz = (p.barrenos || []).filter((b) => b.d >= 26)
+  if (!caz.length) return "izq"
+  const u = caz.reduce((t, b) => t + b.u, 0) / caz.length, v = caz.reduce((t, b) => t + b.v, 0) / caz.length
+  const aIzq = u - u0, aDer = u1 - u, aArriba = v1 - v
+  // en fila a lo ancho y pegadas a la orilla de arriba: puerta abatible
+  const enFila = caz.length > 1 && Math.max(...caz.map((b) => b.v)) - Math.min(...caz.map((b) => b.v)) < 1
+  if (enFila && aArriba < Math.min(aIzq, aDer)) return "arriba"
+  return aIzq <= aDer ? "izq" : "der"
+}
+
 /** Las aperturas de un mueble: una por pieza (null = no se mueve) y una por accesorio (las jaladeras siguen a su frente). */
 export function aperturasDeMueble(m: MuebleCompleto): Aperturas {
+  const bisagra = new Map(m.tablerosFinales.filter((t) => t.rol === "puerta").map((t) => [t.nombre, (t.bisagra || "izq") as Lado]))
+  return aperturasDePiezas(m.piezas, m.accesorios, (p) => bisagra.get(p.nombre))
+}
+
+/**
+ * Lo mismo a partir de las puras piezas (un cuarto completo, donde no se tiene el mueble armado a la mano):
+ * el lado de la bisagra se lee de las cazoletas de cada puerta, salvo que `bisagraDe` lo diga.
+ */
+export function aperturasDePiezas(todas: PiezaQueAbre[], accs: AccesorioQueAbre[] = [], bisagraDe?: (p: PiezaQueAbre) => Lado | undefined): Aperturas {
+  const m = { piezas: todas, accesorios: accs }
   const piezas: (Apertura | null)[] = m.piezas.map(() => null)
   const caja = (i: number) => {
     const us = m.piezas[i].contorno.map((q) => q[0]), vs = m.piezas[i].contorno.map((q) => q[1])
     return { u0: Math.min(...us), u1: Math.max(...us), v0: Math.min(...vs), v1: Math.max(...vs) }
   }
   // puertas: giran sobre la orilla de su bisagra, hacia el frente
-  const bisagra = new Map(m.tablerosFinales.filter((t) => t.rol === "puerta").map((t) => [t.nombre, t.bisagra || "izq"]))
   m.piezas.forEach((p, i) => {
     if (p.rol !== "puerta" || p.plano !== "frontal") return
-    const c = caja(i), lado = bisagra.get(p.nombre) || "izq"
+    const c = caja(i), lado = bisagraDe?.(p) || ladoDeBisagra(p)
     if (lado === "arriba") piezas[i] = { tipo: "giro", pivote: [c.u0, p.desfase, c.v1], eje: [1, 0, 0], angulo: -rad(REGLAS_ABRIR.abatible) }
     else piezas[i] = { tipo: "giro", pivote: [lado === "izq" ? c.u0 : c.u1, p.desfase, c.v0], eje: [0, 0, 1], angulo: (lado === "izq" ? -1 : 1) * rad(REGLAS_ABRIR.puerta) }
   })
@@ -72,12 +100,12 @@ export function aperturasDeMueble(m: MuebleCompleto): Aperturas {
   }
   // jaladeras: la del frente que tienen detrás
   const accesorios = m.accesorios.map((ac) => {
-    if (ac.tipo !== "jaladera") return null
-    const x = (ac.a[0] + ac.b[0]) / 2, z = (ac.a[2] + ac.b[2]) / 2
+    if (ac.tipo !== "jaladera" || !ac.a || !ac.b) return null
+    const x = (ac.a[0] + ac.b[0]) / 2, z = (ac.a[2] + ac.b[2]) / 2, ya = ac.a[1]
     const i = m.piezas.findIndex((p, k) => {
       if (!piezas[k] || p.plano !== "frontal" || (p.rol !== "puerta" && p.rol !== "frente")) return false
       const c = caja(k)
-      return x >= c.u0 && x <= c.u1 && z >= c.v0 && z <= c.v1 && Math.abs(ac.a[1] - p.desfase) < 60
+      return x >= c.u0 && x <= c.u1 && z >= c.v0 && z <= c.v1 && Math.abs(ya - p.desfase) < 60
     })
     return i < 0 ? null : piezas[i]
   })
