@@ -1,4 +1,4 @@
-import { normalizarTarifas, sugeridos } from "../mis-precios"
+import { normalizarDiseno, normalizarTarifas, sugeridos } from "../mis-precios"
 
 describe("Mis precios del taller", () => {
   it("los sugeridos salen del estimador de referencia y sólo de materiales que esa máquina corta", () => {
@@ -33,5 +33,13 @@ describe("Mis precios del taller", () => {
   it("sin precios no guarda nada raro", () => {
     expect(normalizarTarifas({ tarifas: {} })).toEqual({})
     expect(() => normalizarTarifas({})).toThrow()
+  })
+
+  it("cobro del dibujo: sólo valores conocidos y sin monto si no cobra", () => {
+    expect(normalizarDiseno(undefined)).toBeNull()
+    expect(normalizarDiseno({ cobra: "tal vez" })).toBeNull()
+    expect(normalizarDiseno({ cobra: "no", desde: 500 })).toEqual({ cobra: "no" })
+    expect(normalizarDiseno({ cobra: "descuenta", desde: "1,500" })).toEqual({ cobra: "descuenta", desde: 1500 })
+    expect(normalizarDiseno({ cobra: "si" })).toEqual({ cobra: "si" })
   })
 })
