@@ -53,6 +53,7 @@ import { HojasAcomodadas } from "./HojasAcomodadas"
 import { useRetazos } from "./useRetazos"
 import { retazosDeAcomodo } from "@/lib/muebles/retazos"
 import { GrosorReal } from "./GrosorReal"
+import { useInterior } from "./useInterior"
 import { ListaCorte } from "./ListaCorte"
 import { ligaPieza } from "@/lib/muebles/ligaPieza"
 import { ReglasDelTaller, useReglasTaller } from "./ReglasTaller"
@@ -302,6 +303,7 @@ export function EstudioMuebles() {
   const ok = m.piezas.length > 0 && !m.errores.length
   // abrir puertas y cajones en el 3D (sólo si el mueble trae alguno y va derecho, sin tramos girados)
   const aperturas = useMemo(() => { const a = aperturasDeMueble(m); return a.piezas.some(Boolean) && !escena?.colocacion?.length ? a : undefined }, [m, escena])
+  const interior = useInterior({ estado: calculado, m, sel, setSel, cambiar, alPoner: () => { setRama(null); setExplotar(0); if (aperturas) setAbierto(true) } })
   const piezas3D = useMemo(() => m.piezas.map((p) => ({ ...p, color: materialDe(p.material).color, veta: materialDe(p.material).veta })), [m])
   // árbol de estructura: tocar una rama (una sección, las repisas, un cajón…) la pinta completa en el 3D
   const raizArbol = useMemo(() => arbolEstructura(calculado.nombre, m.piezas), [m, calculado.nombre])
@@ -504,7 +506,7 @@ export function EstudioMuebles() {
         valor={estado[k]}
         limite={limite}
         sufijo={sufijo}
-        cambiar={(v) => setEstado((e) => ({ ...e, [k]: v }))}
+        cambiar={(v) => setEstado((e) => ({ ...e, [k]: v, ...(k === "repisas" ? { repisasEn: undefined } : {}) }))}
         soltar={() => confirmar(`${nombre} ${mm(vivo.current[k])}`)}
       />
     )
@@ -746,7 +748,7 @@ export function EstudioMuebles() {
             <div className={`relative flex min-h-0 flex-1 flex-col bg-[#0F151E] ${partido ? "hidden min-w-0 overflow-hidden lg:flex lg:w-1/2 lg:flex-none lg:border-r lg:border-white/[0.08]" : ""}`}>
               <div className="relative min-h-[320px] flex-1">
               {ok ? (
-                <Mueble3D piezas={piezas3D} accesorios={m.accesorios} colocacion={escena?.colocacion} ambiente={escena?.ambiente} seleccion={sel} resaltar={resaltadas} explotar={explotar} abrir={abierto ? 1 : 0} aperturas={aperturas} capturar={captura} rayosX={rayosX} realista={realista} cotas={cotas && !realista && !abierto} editable={false} ajustar={ajustar} vista={vista} alSeleccionar={(i) => { setRama(null); setSel(i) }} />
+                <Mueble3D piezas={piezas3D} accesorios={m.accesorios} colocacion={escena?.colocacion} ambiente={escena?.ambiente} seleccion={sel} resaltar={resaltadas} explotar={explotar} abrir={abierto ? 1 : 0} aperturas={aperturas} capturar={captura} rayosX={rayosX} realista={realista} cotas={cotas && !realista && !abierto} editable={false} ajustar={ajustar} vista={vista} punto={interior.punto} tirable={interior.tirable} alSeleccionar={(i, p) => { setRama(null); setSel(i); interior.alTocar(i, p) }} />
               ) : (
                 <div className="grid h-full place-items-center px-6 text-center text-[14px] text-white/55">
                   <T>{m.errores[0] || "Elige un mueble."}</T>
@@ -755,11 +757,13 @@ export function EstudioMuebles() {
               {/* viñeta: funde la vista con el resto de la pantalla */}
               <div className="vineta-estudio pointer-events-none absolute inset-0" />
 
+              {(interior.aviso || interior.punto) && <p role="status" className="absolute left-3 right-[104px] top-3 m-0 w-fit max-w-[420px] lg:inset-x-4 lg:bottom-3 lg:top-auto lg:mx-auto rounded-[10px] bg-[#0B0E13]/90 px-3.5 py-2 text-center text-[12.5px] text-white/90"><T>{interior.aviso || "Toca «+ Repisa» para ponerla en este punto."}</T></p>}
+
               {/* cubo de vistas */}
               <CuboVistas actual={vista.cual} elegir={(cual) => setVista((v) => ({ cual, n: v.n + 1 }))} />
 
               {/* pieza elegida */}
-              {piezaSel && medSel && <TarjetaPieza numero={numero(sel!)} nombre={piezaSel.nombre} medida={`${medSel.largo} × ${medSel.ancho} · ${medSel.grosor} mm`} material={materialDe(piezaSel.material).nombre} canto={medSel.canto} operaciones={operacionesDePieza(piezaSel)} alCam={pagado ? () => alCam(sel!) : undefined} danada={danadas.includes(sel!)} alMarcarDanada={() => marcarDanada(sel!)} />}
+              {piezaSel && medSel && <TarjetaPieza numero={numero(sel!)} nombre={piezaSel.nombre} medida={`${medSel.largo} × ${medSel.ancho} · ${medSel.grosor} mm`} material={materialDe(piezaSel.material).nombre} canto={medSel.canto} operaciones={operacionesDePieza(piezaSel)} alCam={pagado ? () => alCam(sel!) : undefined} lugar={interior.lugar} danada={danadas.includes(sel!)} alMarcarDanada={() => marcarDanada(sel!)} />}
 
               </div>
 
@@ -771,6 +775,7 @@ export function EstudioMuebles() {
                   <input type="range" min={0} max={1} step={0.01} value={explotar} onChange={(e) => setExplotar(Number(e.target.value))} className="hs-rango w-[92px] sm:w-[130px]" style={{ ["--p" as string]: `${explotar * 100}%` }} aria-label={t("Separar las piezas")} />
                 </label>
                 <span className="hidden h-4 w-px bg-white/12 sm:block" />
+                {interior.puedePoner && <Pastilla activo={!!interior.punto} onClick={interior.ponerRepisa}>+ Repisa</Pastilla>}
                 {aperturas && <Pastilla activo={abierto} onClick={() => setAbierto(!abierto)}>Abrir</Pastilla>}
                 <Pastilla activo={realista} onClick={() => setRealista(!realista)}>Realista</Pastilla>
                 <Pastilla activo={rayosX} onClick={() => setRayosX(!rayosX)}>Rayos X</Pastilla>
@@ -864,7 +869,7 @@ export function EstudioMuebles() {
               {deslizador("fondo")}
               {deslizador("alto")}
               {conCajones ? deslizador("cajones") : deslizador("repisas")}
-              {maxDivisiones(estado) > 0 && <Deslizador key={`${plantilla.id}-div`} etiqueta="Divisiones" valor={divisionesDe(estado)} limite={{ min: 0, max: maxDivisiones(estado), paso: 1 }} sufijo="" cambiar={(v) => setEstado((e) => ({ ...e, divisiones: v || undefined }))} soltar={() => confirmar(`Divisiones ${divisionesDe(vivo.current)}`)} />}
+              {maxDivisiones(estado) > 0 && <Deslizador key={`${plantilla.id}-div`} etiqueta="Divisiones" valor={divisionesDe(estado)} limite={{ min: 0, max: maxDivisiones(estado), paso: 1 }} sufijo="" cambiar={(v) => setEstado((e) => ({ ...e, divisiones: v || undefined, divisionesEn: undefined }))} soltar={() => confirmar(`Divisiones ${divisionesDe(vivo.current)}`)} />}
               {deslizador("zoclo")}
               {plantilla.cocina && (
                 <div className="flex flex-wrap gap-1.5 pt-1">
