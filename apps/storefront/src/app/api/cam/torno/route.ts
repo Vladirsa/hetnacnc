@@ -12,6 +12,7 @@
 // al calcular se devuelven los datos y las primeras líneas, para revisar.
 import { NextResponse } from "next/server"
 
+import { verificarPrograma } from "@/lib/torno/verificar"
 import { autorizarDescarga, huella } from "@/lib/cam/cupo-servidor"
 import { generarGCode, validarEntrada } from "@/lib/torno/gcode"
 
@@ -49,7 +50,15 @@ export async function POST(req: Request) {
     const { gcode, ...datos } = generarGCode(revisado.entrada)
     if (!descargar) {
       const lineas = gcode.split("\n")
-      return NextResponse.json({ ...datos, vista: lineas.slice(0, LINEAS_DE_VISTA).join("\n"), lineasOcultas: Math.max(0, lineas.length - LINEAS_DE_VISTA) })
+      // Verificación: se corre el programa completo sobre el bloque (cortó de más, sobrante, rápidos).
+      // Son sólo números; si la revisión falla por lo que sea, el programa se entrega igual.
+      let verificacion = null
+      try {
+        verificacion = verificarPrograma(gcode, revisado.entrada)
+      } catch {
+        verificacion = null
+      }
+      return NextResponse.json({ ...datos, verificacion, vista: lineas.slice(0, LINEAS_DE_VISTA).join("\n"), lineasOcultas: Math.max(0, lineas.length - LINEAS_DE_VISTA) })
     }
     // Con grabado o relieve sobre la pieza se necesita el plan que los incluye
     const t = revisado.entrada.tallados
