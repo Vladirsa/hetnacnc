@@ -433,7 +433,7 @@ export function acomodarMueble(m: MuebleCompleto, o: OpcionesAcomodo): AcomodoMu
   // cada bloque (retazo o grupo de hojas) se dibuja debajo del anterior: `piso` es hasta dónde llegó lo ya dibujado
   let dy = 0, piso = o.ancho, n0 = 0, piezas = 0
   const cajas = m.piezas.map((p) => medidasPieza(p))
-  const piezaHoja = (i: number) => ({ id: `p${i}`, nombre: m.piezas[i].nombre, trazos: piezasTendidas([m.piezas[i]]), veta: o.veta ? o.veta(m.piezas[i].nombre) : ("largo" as Veta), cantidad: copias, numero: o.numero?.(i) })
+  const piezaHoja = (i: number) => ({ id: `p${i}`, nombre: m.piezas[i].nombre, trazos: piezasTendidas([m.piezas[i]], { caraArriba: true }), veta: o.veta ? o.veta(m.piezas[i].nombre) : ("largo" as Veta), cantidad: copias, numero: o.numero?.(i) })
   const solo = o.solo ? new Set(o.solo) : null
   const dibuja = (ts: Trazo[]) => {
     for (const t of ts) trazos.push({ ...t, pts: t.pts.map(([x, y]) => [x, y + dy] as [number, number]) })

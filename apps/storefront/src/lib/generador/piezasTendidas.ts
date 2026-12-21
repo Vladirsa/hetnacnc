@@ -3,12 +3,16 @@
 import type { PiezaEnsamble } from "@/lib/generador/ensamble"
 import type { Trazo } from "@/lib/generador/geo2d"
 
+import { conCaraArriba } from "./caraArriba"
+
 // piezas tendidas en renglones para la vista 2D (Y hacia arriba)
 // barrenos de herraje (si la pieza los trae): de cara en capas BARRENO_D{diámetro}_P{profundidad}_{ARRIBA|ABAJO}
 // (ABAJO = en la cara de abajo: se voltea la pieza) y de canto como marca en la orilla (capa CANTO_D{d}_P{prof})
 type ConBarrenos = PiezaEnsamble & { ranuras?: { u0: number; v0: number; u1: number; v1: number; prof: number; cara: 0 | 1 }[]; barrenos?: { u: number; v: number; d: number; prof: number; cara: 0 | 1; capa?: string }[]; cantos?: { u: number; v: number; du: number; dv: number; d: number; prof: number; capa?: string }[] }
 const fmt = (n: number) => String(Math.round(n * 10) / 10).replace(".", "_")
-export function piezasTendidas(piezas: ConBarrenos[]): Trazo[] {
+/** `caraArriba`: acomoda en espejo las piezas que sólo traen trabajo en la cara de abajo, para no voltearlas (caraArriba.ts). */
+export function piezasTendidas(piezas0: ConBarrenos[], o: { caraArriba?: boolean } = {}): Trazo[] {
+  const piezas = o.caraArriba ? piezas0.map((p) => conCaraArriba(p)) : piezas0
   const trazos: Trazo[] = []
   let x = 0
   let y = 0

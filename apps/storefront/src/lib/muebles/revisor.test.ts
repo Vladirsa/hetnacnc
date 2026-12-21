@@ -132,3 +132,12 @@ test("los muebles de inicio no estrenan avisos de más (sólo el de fijar a la p
     assert.deepEqual(s.filter((x) => nuevos.includes(x.id)).map((x) => x.id), [], p.id)
   }
 })
+
+test("avisa qué piezas sí hay que voltear en la máquina, y sólo esas", () => {
+  const v = revisarRapido(entrada(estadoDe("ropero"))).find((x) => x.id === "voltear")
+  assert.ok(v)
+  assert.equal(v.nivel, "info")
+  assert.equal(v.titulo, "Una pieza se maquina por las dos caras")
+  assert.ok(v.detalle.startsWith("Piso: lleva"), v.detalle)
+  assert.ok(!revisarRapido(entrada(estadoDe("librero"))).some((x) => x.id === "voltear"), "el librero sale todo sin voltear")
+})

@@ -9,6 +9,7 @@
 //      una hoja menos (esta es lenta: se calcula aparte, sin trabar la pantalla).
 //
 // Todo es una sugerencia: nada se cambia hasta que el usuario toca «Aplicar».
+import { seVoltea } from "@/lib/generador/caraArriba"
 import { HOJAS_TABLERO } from "@/lib/generador/acomodoHojas"
 import { type MuebleCompleto, materialDe } from "@/lib/generador/componentes"
 import { medidasPieza } from "@/lib/generador/planosTaller"
@@ -182,7 +183,20 @@ export function revisarRapido(e: EntradaRevisor): Sugerencia[] {
       detalle: `Mide ${Math.round(alto)} mm de alto y sólo ${Math.round(fondo)} mm de fondo: cargado o con un niño colgándose se puede volcar. Atorníllalo a la pared con dos escuadras arriba, o dale una base más ancha.`,
     })
 
-  // 6. avisos del generador
+  // 6. piezas que sí hay que voltear en la máquina (trabajo por las dos caras)
+  const volteadas = e.mueble.piezas.map((p, i) => ({ p, i })).filter((x) => seVoltea(x.p))
+  if (volteadas.length) {
+    const una = volteadas.length === 1
+    s.push({
+      id: "voltear",
+      nivel: "info",
+      titulo: una ? "Una pieza se maquina por las dos caras" : `${volteadas.length} piezas se maquinan por las dos caras`,
+      detalle: `${listaNombres([...new Set(volteadas.map((x) => x.p.nombre))])}: ${una ? "lleva" : "llevan"} barrenos o ranuras por arriba y por abajo. Se ${una ? "corta, se voltea y se termina" : "cortan, se voltean y se terminan"}; en el archivo, lo de abajo va en las capas «ABAJO». Las demás piezas salen sin voltear.`,
+      revisar: { pieza: volteadas[0].i, espacio: "diseno" },
+    })
+  }
+
+  // 7. avisos del generador
   e.avisos.forEach((a, i) => s.push({ id: `aviso-${i}`, nivel: AVISO_PIDE_ACCION.test(a) ? "atencion" : "info", titulo: "Nota del diseño", detalle: a }))
 
   return s.sort((a, b) => ORDEN[a.nivel] - ORDEN[b.nivel])
