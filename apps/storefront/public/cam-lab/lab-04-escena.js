@@ -311,6 +311,7 @@ async function compute(){
       const B=cutCompareReady()?stockTracker(S.stock):null;let tilted=0,t1=now();
       if(B)for(let q=1;q<moves.length;q+=1500){tilted+=cutReplay(B,moves,q,q+1500);if(now()-t1>120){setBusy('Comparando lo cortado contra la pieza…',0.9+0.09*q/moves.length);await tick();t1=now();}}
       S.cmp=cutCompare(moves,B?{B,tilted}:undefined);}
+    setBusy('Revisando el portaherramienta contra el material…',0.995);await tick();S.hold=holderStockCheck(moves);
     buildCompareMesh();{const bt=document.querySelector('#viewToggles [data-v="compare"]');if(bt)bt.hidden=!(S.cmp&&S.cmp.checked);}
     S.gcode=null;S.outs={};
     buildPathObjects();buildToolMesh();resetStockCut();stockSolid(false);SIM.t=0;
@@ -334,6 +335,7 @@ function renderReport(){
   if(res.rest){const r=res.rest;k.push({l:'Restos repasados',v:r.cells?`${nf(r.pct,1)} % · hasta ${nf(r.maxLeft,1)} mm`:'No había',c:'ok'});}
   const cmp=S.cmp;
   if(cmp&&cmp.checked){k.push({l:'Cortó de más',v:cmp.gougeMax>0?`${nf(cmp.gougeMax,1)} mm`:'No',c:cmp.gougeMax>0?'bad':'ok'});k.push({l:'Sobrante (95 %)',v:`${nf(cmp.excessP95,2)} mm`,c:cmp.excessP95>Math.max(0.5,(st.allow||0)+0.5)?'warn':'ok'});}
+  if(S.hold&&S.hold.checked)k.push({l:'Porta contra material',v:S.hold.hits?String(S.hold.hits):'Libre',c:S.hold.hits?'bad':'ok'});
   if(js.rapid&&js.rapid.stock&&js.rapid.stock.checked)k.push({l:'Rápidos contra material',v:js.rapid.stock.hits?String(js.rapid.stock.hits):'Libre',c:js.rapid.stock.hits?'bad':'ok'});
   if(s5){k.push({l:'Reorientados',v:s5.adjusted.toLocaleString('es-MX'),c:s5.adjusted?'warn':'ok'});k.push({l:'Colisión sin resolver',v:(s5.coll).toLocaleString('es-MX'),c:s5.coll?'bad':'ok'});}
   else{const cc=S.job.res.passes.reduce((s,p)=>s+p.pts.filter(q=>q.st>=2).length,0);k.push({l:'Zanco / porta',v:cc?`${cc} pts`:'Libre',c:cc?'bad':'ok'});k.push({l:'Sin alcanzar',v:`${nf(res.unreachedPct,1)} %`,c:res.unreachedPct>2?'warn':'ok'});}
@@ -350,6 +352,9 @@ function renderReport(){
     if(res.unreachedPct>0.5)I.push({sev:'warn',title:`${nf(res.unreachedPct,1)} % de la superficie no se alcanza`,cause:`El diámetro de ${tl.D} mm no cabe en detalles más finos.`,fix:'Programa un repaso con una herramienta de menor diámetro o cónica de bola.'});}
   if(res.maxDepth>tl.fluteLen+0.1)I.push({sev:'warn',title:`Profundidad de ${nf(res.maxDepth,1)} mm mayor que la longitud de corte (${tl.fluteLen} mm)`,cause:'El zanco puede rozar las paredes en zonas profundas.',fix:'Usa desbaste por niveles y una herramienta con más longitud de corte.'});
   if(js.rapid&&js.rapid.hits)I.push({sev:'err',title:`${js.rapid.hits} movimientos rápidos atraviesan la pieza`,cause:`En un rápido (G0) la máquina no corta: ${Object.entries(js.rapid.why).map(([k,v])=>`${WHY[k]||k} (${v})`).join(', ')} pasan por dentro de la pieza terminada.`,fix:'Sube la altura segura, usa enlaces con retiro completo o revisa el cero de pieza. No cortes hasta que desaparezca este aviso.'});
+  if(S.hold&&S.hold.hits){const h=S.hold,N={shank:'el zanco de la fresa',holder:'el portaherramienta',spindle:'el cuerpo del husillo'};
+    const lo=S.gcode&&S.gcode.lineOf,ln=lo&&lo.length===S.moves.length&&h.first>=0?lo[h.first]+1:0;
+    I.push({sev:'err',title:`${h.hits} movimientos donde el porta pega con material sin cortar`,cause:`La fresa cabe en el corte, pero ${Object.keys(h.why).map(k=>N[k]||k).join(', ')} es más ancho y choca con el material en bruto que todavía queda alrededor (hasta ${nf(h.depth,1)} mm).${ln?` La primera vez es en la línea ${ln.toLocaleString('es-MX')}: escríbela en «Línea» para verla.`:''}`,fix:'Saca más la fresa del porta (más voladizo) o usa una fresa más larga; o desbasta primero más ancho con una fresa de filo largo. Revisa en Herramienta que el voladizo y el diámetro del porta sean los reales.'});}
   if(js.rapid&&js.rapid.stock&&js.rapid.stock.hits)I.push({sev:'err',title:`${js.rapid.stock.hits} movimientos rápidos entran en material sin cortar`,cause:`Un rápido (G0) baja hasta ${nf(js.rapid.stock.depth,1)} mm dentro del material en bruto que todavía no se ha quitado.`,fix:'Activa el desbaste, sube la altura segura o revisa las medidas y el cero del material. No cortes hasta que desaparezca este aviso.'});
   if(cmp&&cmp.checked&&cmp.gougeMax>0)I.push({sev:'err',title:`El programa corta ${nf(cmp.gougeMax,1)} mm más abajo que la pieza`,cause:`En ${nf(cmp.gougePct,1)} % de la superficie lo cortado queda por debajo de la pieza${cmp.gougeAt?` (el peor punto está cerca de X ${nf(cmp.gougeAt[0],0)}, ${cmp.cyl?`a ${nf(cmp.gougeAt[1],0)}° de giro`:`Y ${nf(cmp.gougeAt[1],0)}`})`:''}.`,fix:'Revisa la fresa elegida (forma y diámetro), el sobrematerial y el cero de pieza. No cortes hasta que desaparezca este aviso.'});
   if(cmp&&cmp.checked&&!cmp.gougeMax&&cmp.excessMax>Math.max(1,(st.allow||0)+1))I.push({sev:'info',title:`Queda material sobrante de hasta ${nf(cmp.excessMax,1)} mm`,cause:`El 95 % de la superficie queda a ${nf(cmp.excessP95,2)} mm o menos de la pieza; el resto son rincones y paredes donde esta fresa no cabe.`,fix:'Si necesitas esos detalles, programa un repaso con una fresa más delgada o cónica de bola.'});
