@@ -179,6 +179,26 @@ class FichaDeLaHerramienta(unittest.TestCase):
         self.assertTrue(r["ok"], r)
         return [l for l in txt.splitlines() if l]
 
+    def test_el_husillo_espera_antes_de_bajar(self):
+        l = self._prog([{"tipo": "corte", "diametro": 6, "profundidad": 18}])
+        i = next(k for k, x in enumerate(l) if x.startswith("M3 S"))
+        self.assertEqual(l[i + 1], "G4 P3")
+        # la pausa va antes del primer movimiento de corte
+        self.assertLess(i + 1, next(k for k, x in enumerate(l) if x.startswith("G1")))
+        self.assertEqual(sum(1 for x in l if x.startswith("G4")), 1)
+
+    def test_la_espera_va_despues_del_refrigerante_y_se_puede_quitar(self):
+        l = self._prog([{"tipo": "corte", "diametro": 6, "profundidad": 18, "refrigerante": "m8"}])
+        self.assertEqual(l[l.index("M8") + 1], "G4 P3")
+        r, txt = _correr("mach3", ops=[{"tipo": "corte", "diametro": 6, "profundidad": 18}], extra={"espera_husillo": 0})
+        self.assertTrue(r["ok"], r)
+        self.assertNotIn("G4", txt)
+
+    def test_en_controladores_tipo_fanuc_no_se_pone_la_pausa(self):
+        # ahí «G4 P3» serían 3 milisegundos: mejor no dar una falsa seguridad
+        l = self._prog([{"tipo": "corte", "diametro": 6, "profundidad": 18}], post="fanuc")
+        self.assertFalse([x for x in l if x.startswith("G4")])
+
     def test_sin_refrigerante_no_sale_m7_ni_m8(self):
         l = self._prog([{"tipo": "corte", "diametro": 6, "profundidad": 18}])
         self.assertFalse([x for x in l if x in ("M7", "M8", "M9")])

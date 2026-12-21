@@ -278,6 +278,9 @@ def _largo(pts) -> float:
 #   - Richauto DSP no acepta comentarios ni pausa a mitad del programa: el
 #     archivo sale sin comentarios y con una sola herramienta.
 #   - Syntec es tipo Fanuc: "%" al principio y al final y número de programa.
+# Controladores donde «G4 P3» espera 3 segundos (en Mach3 es así de fábrica; si alguien marcó «G04 Dwell in ms»
+# en su configuración, la pausa dura 3 milésimas: no estorba, pero tampoco protege).
+POSTS_G4_SEGUNDOS = {"mach3", "grbl", "linuxcnc", "centroid", "centroid_pulg", "shopbot", "shopbot_pulg"}
 POSTS = {
     "mach3": {"inicio": ["G21 G90 G17 G94"], "fin": "M30", "pausa": "M0", "comentarios": True, "envolver": False, "programa": None, "crlf": False},
     "grbl": {"inicio": ["G21 G90 G17 G94"], "fin": "M30", "pausa": "M0", "comentarios": True, "envolver": False, "programa": None, "crlf": False},
@@ -1715,6 +1718,17 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
             # cero con la fresa tocando el material.
             g.emitir(f"G0 Z{seguridad:.3f}")
         herramienta_actual = None
+        # Pausa para que el husillo tome velocidad después de M3 (segundos; 0 = sin pausa). Sólo en los
+        # controladores donde «G4 P» va en segundos: en los tipo Fanuc la P son milisegundos y la pausa no serviría.
+        espera_pendiente = False
+        try:
+            espera_husillo = float(maquina.get("espera_husillo", config.get("espera_husillo", 3)))  # es dato de la máquina
+        except (TypeError, ValueError):
+            espera_husillo = 3.0
+        if not (math.isfinite(espera_husillo) and 0 <= espera_husillo <= 30):
+            return error("entrada_invalida", "La espera del husillo no es válida.", "Captúrala en segundos, entre 0 y 30 (0 = sin espera).")
+        if post not in POSTS_G4_SEGUNDOS or tipo_maquina != "router":
+            espera_husillo = 0.0
         refri_actual = None  # "M7" o "M8" mientras esté prendido
         rpm_actual = None
         herramientas_t: list = []  # (herramienta, número T) con cambiador automático
@@ -1805,6 +1819,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                     g.emitir(f"M3 S{receta['rpm']}")
                     herramienta_actual = herramienta
                     rpm_actual = receta["rpm"]
+                    espera_pendiente = True
                 elif herramienta_actual != herramienta:
                     if herramienta_actual is not None:
                         if not perfil["pausa"]:
@@ -1821,6 +1836,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                     g.emitir(f"M3 S{receta['rpm']}")
                     herramienta_actual = herramienta
                     rpm_actual = receta["rpm"]
+                    espera_pendiente = True
                 elif rpm_actual != receta["rpm"]:
                     g.emitir(f"S{receta['rpm']}")
                     rpm_actual = receta["rpm"]
@@ -1832,6 +1848,11 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                     if refri:
                         g.emitir(refri)
                     refri_actual = refri
+                # el husillo acaba de encender: se le da tiempo de tomar velocidad antes de bajar a cortar
+                if espera_pendiente:
+                    if espera_husillo > 0:
+                        g.emitir(f"G4 P{_num_g(espera_husillo)}")
+                    espera_pendiente = False
                 if tipo in ("corte", "fuera", "dentro"):
                     largo_pest = float(op.get("largo_pestana", 6.0))
                     if not (math.isfinite(largo_pest) and 1 <= largo_pest <= 50):
