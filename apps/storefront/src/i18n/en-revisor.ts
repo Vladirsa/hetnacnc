@@ -27,6 +27,8 @@ export const EN_REVISOR: Record<string, string> = {
   "Una pieza se maquina por las dos caras": "One part is machined on both faces",
   "La veta sigue de un frente al otro": "The grain runs on from one front to the next",
   Operaciones: "Operations",
+  "Abrir puertas": "Open doors",
+  "Cerrar puertas": "Close doors",
   Dividir: "Split",
   "Ver el mueble en 3D junto al despiece": "See the furniture in 3D next to the cut list",
   "Mostrar el panel de muebles": "Show the furniture panel",
