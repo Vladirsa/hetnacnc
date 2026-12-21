@@ -5,6 +5,7 @@
 //   estado → plantilla (gabinete, cocina o tableros) → muebleCompleto() → vista 3D,
 //   lista de corte, hojas y maquila
 // Cambiar una medida vuelve a calcular todo: no hay nada dibujado a mano que se pierda.
+import { type ReglasTaller, conReglas } from "@/lib/generador/reglasTaller"
 import { bloquesDeVeta } from "./vetaContinua"
 import { type HojaAcomodada, type Veta, acomodarEnTablero } from "@/lib/generador/acomodoHojas"
 import { type PaqueteCotizacion, materialRouterDePiezas } from "@/lib/generador/aCotizador"
@@ -66,6 +67,8 @@ export type EstadoMueble = {
   grosor: number
   /** Grosor que de verdad mide el tablero (con vernier). Si falta, se usa el nominal. */
   grosorReal?: number
+  /** reglas del taller con las que se arma (sin ellas, las de inicio) */
+  reglas?: Partial<ReglasTaller>
   /** Divisiones verticales por dentro, repartidas parejo (0 = un solo hueco). Cada sección lleva sus repisas. */
   divisiones?: number
   material: string
@@ -378,9 +381,12 @@ export type MuebleArmado = { mueble: MuebleCompleto; avisos: string[]; escena?: 
 export function armar(e: EstadoMueble): MuebleArmado {
   // todo se calcula con el grosor medido del tablero (si lo hay), no con el nominal
   const grosor = grosorDe(e)
-  const g = plantillaDe(e.plantilla).generar(grosor === e.grosor ? e : { ...e, grosor })
-  // sin ancho/fondo/alto: las medidas las da la plantilla (ponerlas aquí reescalaría el mueble)
-  const mueble = muebleCompleto(g.tableros, { ...TABLEROS_INICIO, grosor, union: e.union, material: e.material, tirador: e.tirador, disenoFrente: e.disenoFrente, varios: g.varios })
+  // las reglas del taller (holguras y orilla de la cazoleta) valen mientras se arma este mueble
+  const { g, mueble } = conReglas(e.reglas, () => {
+    const g = plantillaDe(e.plantilla).generar(grosor === e.grosor ? e : { ...e, grosor })
+    // sin ancho/fondo/alto: las medidas las da la plantilla (ponerlas aquí reescalaría el mueble)
+    return { g, mueble: muebleCompleto(g.tableros, { ...TABLEROS_INICIO, grosor, union: e.union, material: e.material, tirador: e.tirador, disenoFrente: e.disenoFrente, varios: g.varios }) }
+  })
   return { mueble, avisos: [...new Set([...g.avisos, ...mueble.avisos])], escena: g.escena }
 }
 

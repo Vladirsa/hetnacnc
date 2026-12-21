@@ -15,7 +15,8 @@
 // material del mueble. Patas y jaladeras son de catálogo: se compran, se ven en
 // el 3D y salen en la lista de compra.
 
-import { ORILLA_CAZOLETA, posicionesBisagras } from "./bisagras"
+import { orillaCazoleta, posicionesBisagras } from "./bisagras"
+import { reglasTaller } from "./reglasTaller"
 import { aMueble, esquinasExteriores, type P } from "./ensamble"
 import { type DefSoporte, SOPORTE_BASE } from "./herrajes"
 import { type Barreno, type MuebleTableros, type OpcionesTableros, type PiezaTablero, type Tablero, muebleDeTableros, type LadoCanto } from "./tableros"
@@ -269,8 +270,8 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
       // la cara de atrás de la puerta (hacia el mueble) es la de w = grosor
       const atras: 0 | 1 = 1
       for (const s of pos) {
-        const cu = vertical ? (lado === "izq" ? u0 + ORILLA_CAZOLETA : u1 - ORILLA_CAZOLETA) : u0 + s
-        const cv = vertical ? v0 + s : v1 - ORILLA_CAZOLETA
+        const cu = vertical ? (lado === "izq" ? u0 + orillaCazoleta() : u1 - orillaCazoleta()) : u0 + s
+        const cv = vertical ? v0 + s : v1 - orillaCazoleta()
         barrenos.push({ u: cu, v: cv, d: 35, prof: Math.min(12.5, g - 3), cara: atras, tipo: "cazoleta" })
         bisagras++
         // base de la bisagra en el costado de ese lado: dos barrenos de 5 mm a 37 mm de la orilla del frente
@@ -483,7 +484,7 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
     for (const [l, n] of porLargo) {
       const pares = Math.max(1, Math.round(n / 2))
       paresCorredera += pares
-      compras.push({ nombre: `Corredera telescópica de ${l} mm (par)`, cantidad: pares, nota: "Holgura de 12.7 mm por lado; las pijas van en la lista (12 por par)." })
+      compras.push({ nombre: `Corredera telescópica de ${l} mm (par)`, cantidad: pares, nota: `Holgura de ${reglasTaller().holguraCorredera} mm por lado; las pijas van en la lista (12 por par).` })
     }
   }
   if (extras.some((t) => t.rol === "fondo" && !t.enRanura)) compras.push({ nombre: "Clavo o grapa para fondo", cantidad: 1, nota: "Una caja: clavo de 1 in (25 mm) o grapa de 1/2 in, cada 15 cm. También se puede atornillar con pija de 3.5 × 16 mm." })
@@ -618,7 +619,7 @@ const nombreLibre = (ts: Tablero[], base: string) => {
 export type TipoComponente = "puerta" | "puertas" | "cajon" | "fondo" | "cubierta" | "repisa-movil"
 export function agregarComponente(ts: TableroC[], tipo: TipoComponente, punto: Pt | null, gEstructura: number): { tableros: TableroC[]; indice: number } {
   const h = huecoEn(ts, punto)
-  const holgura = 2 // entre puertas y orillas
+  const holgura = reglasTaller().holguraFrentes // entre puertas y orillas
   // cuánto se sobrepone la puerta: completa en las orillas del mueble, a media en divisiones
   const sobre = (b: { grosor: number; orilla: boolean }) => (b.grosor ? (b.orilla ? b.grosor - holgura / 2 : b.grosor / 2 - holgura / 2) : 0)
   const nuevos: TableroC[] = []
@@ -640,7 +641,7 @@ export function agregarComponente(ts: TableroC[], tipo: TipoComponente, punto: P
     // caja: 12.7 mm de holgura por lado para la corredera
     const g = PREDETERMINADO.cajon.grosor || 15
     const largo = [550, 500, 450, 400, 350, 300, 250].find((l) => l <= fondoHueco - 20) || Math.max(150, fondoHueco - 20)
-    const bx0 = x0 + 12.7, bx1 = x1 - 12.7
+    const bx0 = x0 + reglasTaller().holguraCorredera, bx1 = x1 - reglasTaller().holguraCorredera
     const bz0 = z0 + 15, bz1 = Math.max(bz0 + 60, z1 - 25)
     const by0 = h.y0, by1 = h.y0 + largo
     const base = nombreLibre(ts, "Cajón")
@@ -652,7 +653,7 @@ export function agregarComponente(ts: TableroC[], tipo: TipoComponente, punto: P
   } else if (tipo === "repisa-movil") {
     // repisa sobre pines: 1 mm de holgura por lado y 5 mm menos de fondo
     const z = Math.max(h.z0.val + 30, Math.min(h.z1.val - 30, (punto ? punto[2] : (h.z0.val + h.z1.val) / 2) - gEstructura / 2))
-    nuevos.push({ nombre: nombreLibre(ts, "Repisa movible"), plano: "horizontal", rol: "repisa", x0: h.x0.val + 1, x1: h.x1.val - 1, y0: h.y0, y1: h.y1 - 5, z0: z, z1: z + gEstructura })
+    nuevos.push({ nombre: nombreLibre(ts, "Repisa movible"), plano: "horizontal", rol: "repisa", x0: h.x0.val + reglasTaller().holguraRepisa, x1: h.x1.val - reglasTaller().holguraRepisa, y0: h.y0, y1: h.y1 - 5, z0: z, z1: z + gEstructura })
   } else if (tipo === "fondo") {
     const [cx, , cz] = h.caja
     const g = PREDETERMINADO.fondo.grosor || 3
