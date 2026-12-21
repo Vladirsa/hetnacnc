@@ -1,5 +1,5 @@
 // Cada día: reenvía la liga de confirmar a talleres que no confirmaron su
-// correo (días 1, 3 y 7), felicita a quien publicó su primer producto y manda
+// correo (días 1, 3 y 7), recuerda activar la cuenta (términos y tarjeta, días 3, 7 y 14), felicita a quien publicó su primer producto y manda
 // al dueño por Telegram la lista de talleres a medio registro. También da la
 // insignia de Taller embajador (lib/referidos.ts).
 // Ver lib/alta-recordatorios.ts
@@ -13,8 +13,8 @@ export default async function altaRecordatoriosJob(container: MedusaContainer) {
   const logger = container.resolve("logger")
   try {
     const r = await correrAltaRecordatorios(container)
-    if (r.confirmar || r.felicitados || r.fallidos || r.atorados.length)
-      logger.info(`[alta-recordatorios] confirmar ${r.confirmar}, felicitados ${r.felicitados}, fallidos ${r.fallidos}, atorados ${r.atorados.length}`)
+    if (r.confirmar || r.requisitos || r.felicitados || r.fallidos || r.atorados.length)
+      logger.info(`[alta-recordatorios] confirmar ${r.confirmar}, requisitos ${r.requisitos}, felicitados ${r.felicitados}, fallidos ${r.fallidos}, atorados ${r.atorados.length}`)
   } catch (e) {
     logger.error(`[alta-recordatorios] falló la corrida: ${(e as Error).message}`)
   }
