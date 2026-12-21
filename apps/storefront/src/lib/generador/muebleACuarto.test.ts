@@ -110,7 +110,15 @@ describe("Cuarto completo → Un mueble (camino de vuelta)", () => {
     const it = itemDesdeMueble(estadoDe("ropero"))!
     expect(puedeEditarSolo({ modelo: "refri" })).toBe(false)
     expect(estadoDesdeItem({ ...it, modelo: "refri" })).toBeNull()
-    expect(perdidasAlEditarSolo({ ...it, repisasEn: [300], divisionesX: [400] })).toEqual(["las alturas de repisa a mano", "el lugar exacto de las divisiones (quedan repartidas parejo)"])
+    // las repisas y divisiones puestas a mano sí viajan, de ida y de vuelta, con su lugar
+    const conLugar = { ...it, repisasEn: [300], divisionesX: [400] }
+    expect(perdidasAlEditarSolo(conLugar)).toEqual([])
+    const e = estadoDesdeItem(conLugar)!
+    expect([e.repisas, e.repisasEn, e.divisiones, e.divisionesEn]).toEqual([1, [300], 1, [400]])
+    const otra = itemDesdeMueble(e)!
+    expect([otra.repisasEn, otra.divisionesX]).toEqual([[300], [400]])
+    // a la cajonera no le caben divisiones: eso sí se avisa
+    expect(perdidasAlEditarSolo({ ...itemDesdeMueble(estadoDe("comoda"))!, divisionesX: [400] })).toEqual(["las divisiones verticales"])
     expect(perdidasAlEditarSolo(it)).toEqual([])
   })
 
