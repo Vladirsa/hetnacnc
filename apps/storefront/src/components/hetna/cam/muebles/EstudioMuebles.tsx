@@ -47,6 +47,7 @@ import { SalidasMueble } from "./SalidasMueble"
 import { RecortePiezas } from "./RecortePiezas"
 import { TarjetaPieza } from "./TarjetaPieza"
 import { operacionesDePieza } from "@/lib/muebles/operaciones"
+import { aperturasDeMueble } from "@/lib/muebles/aperturas"
 import { RetazosTrabajo } from "./RetazosTrabajo"
 import { HojasAcomodadas } from "./HojasAcomodadas"
 import { useRetazos } from "./useRetazos"
@@ -144,6 +145,7 @@ export function EstudioMuebles() {
   const [sel, setSel] = useState<number | null>(null)
   const [explotar, setExplotar] = useState(0)
   const [rayosX, setRayosX] = useState(false)
+  const [abierto, setAbierto] = useState(false)
   const [cotas, setCotas] = useState(true)
   const [vista, setVista] = useState<{ cual: VistaEstandar; n: number }>({ cual: "iso", n: 0 })
   const [ajustar, setAjustar] = useState(0)
@@ -275,6 +277,8 @@ export function EstudioMuebles() {
   const plantilla = plantillaDe(estado.plantilla)
   const { mueble: m, avisos, escena } = useMemo(() => armar(calculado), [calculado])
   const ok = m.piezas.length > 0 && !m.errores.length
+  // abrir puertas y cajones en el 3D (sólo si el mueble trae alguno y va derecho, sin tramos girados)
+  const aperturas = useMemo(() => { const a = aperturasDeMueble(m); return a.piezas.some(Boolean) && !escena?.colocacion?.length ? a : undefined }, [m, escena])
   const piezas3D = useMemo(() => m.piezas.map((p) => ({ ...p, color: materialDe(p.material).color, veta: materialDe(p.material).veta })), [m])
   // árbol de estructura: tocar una rama (una sección, las repisas, un cajón…) la pinta completa en el 3D
   const raizArbol = useMemo(() => arbolEstructura(calculado.nombre, m.piezas), [m, calculado.nombre])
@@ -715,7 +719,7 @@ export function EstudioMuebles() {
             <div className="relative flex min-h-0 flex-1 flex-col bg-[#0F151E]">
               <div className="relative min-h-[320px] flex-1">
               {ok ? (
-                <Mueble3D piezas={piezas3D} accesorios={m.accesorios} colocacion={escena?.colocacion} ambiente={escena?.ambiente} seleccion={sel} resaltar={resaltadas} explotar={explotar} rayosX={rayosX} cotas={cotas} editable={false} ajustar={ajustar} vista={vista} alSeleccionar={(i) => { setRama(null); setSel(i) }} />
+                <Mueble3D piezas={piezas3D} accesorios={m.accesorios} colocacion={escena?.colocacion} ambiente={escena?.ambiente} seleccion={sel} resaltar={resaltadas} explotar={explotar} abrir={abierto ? 1 : 0} aperturas={aperturas} rayosX={rayosX} cotas={cotas} editable={false} ajustar={ajustar} vista={vista} alSeleccionar={(i) => { setRama(null); setSel(i) }} />
               ) : (
                 <div className="grid h-full place-items-center px-6 text-center text-[14px] text-white/55">
                   <T>{m.errores[0] || "Elige un mueble."}</T>
@@ -740,6 +744,7 @@ export function EstudioMuebles() {
                   <input type="range" min={0} max={1} step={0.01} value={explotar} onChange={(e) => setExplotar(Number(e.target.value))} className="hs-rango w-[92px] sm:w-[130px]" style={{ ["--p" as string]: `${explotar * 100}%` }} aria-label={t("Separar las piezas")} />
                 </label>
                 <span className="hidden h-4 w-px bg-white/12 sm:block" />
+                {aperturas && <Pastilla activo={abierto} onClick={() => setAbierto(!abierto)}>Abrir</Pastilla>}
                 <Pastilla activo={rayosX} onClick={() => setRayosX(!rayosX)}>Rayos X</Pastilla>
                 <Pastilla activo={cotas} onClick={() => setCotas(!cotas)}>Cotas</Pastilla>
                 <Pastilla activo={false} onClick={() => setAjustar((n) => n + 1)}>Encuadrar</Pastilla>
