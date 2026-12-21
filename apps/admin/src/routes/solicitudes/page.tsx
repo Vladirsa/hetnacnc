@@ -10,6 +10,8 @@
 import { useCallback, useEffect, useState } from "react"
 import type { CSSProperties } from "react"
 
+import { ordenarDescripcion } from "../../lib/descripcion-solicitud"
+
 type Solicitud = {
   id: string
   folio: string
@@ -125,6 +127,8 @@ const area: CSSProperties = {
   width: "100%", minHeight: 60, borderRadius: 8, border: `1px solid ${C.borde}`, padding: 8, fontSize: 13,
   background: C.fondo, color: C.texto, boxSizing: "border-box", fontFamily: "inherit",
 }
+const casilla: CSSProperties = { background: C.suave, borderRadius: 10, padding: "8px 10px" }
+const rotulo: CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing: 0.4, textTransform: "uppercase", color: C.tenue, marginBottom: 2 }
 const soloDigitos = (t?: string) => (t || "").replace(/\D/g, "")
 
 function Tarjeta({ s, alCambiar }: { s: Solicitud; alCambiar: () => void }) {
@@ -141,6 +145,11 @@ function Tarjeta({ s, alCambiar }: { s: Solicitud; alCambiar: () => void }) {
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null)
   const t = s.trabajo || {}
   const wa = soloDigitos(s.contacto?.whatsapp || s.contacto?.telefono)
+  // Datos de la solicitud y lo que el asistente puso en la descripción, sin repetir
+  const campos = CAMPOS.filter(([k]) => t[k]).map(([k, l]) => ({ clave: l, valor: String(t[k]) }))
+  const desc = ordenarDescripcion(t.descripcion, Object.fromEntries(campos.map((c) => [c.clave, c.valor])))
+  const datos = [...campos, ...desc.datos]
+  const ligaCliente = /^https?:\/\//i.test(String(t.archivo || ""))
 
   const cargarDetalle = useCallback(() => {
     api<Detalle>(`/${s.id}`).then(setDet).catch((e) => setMsg({ ok: false, t: e.message }))
@@ -183,29 +192,79 @@ function Tarjeta({ s, alCambiar }: { s: Solicitud; alCambiar: () => void }) {
         </a>
       </div>
 
-      <p style={{ whiteSpace: "pre-line", margin: "10px 0", color: C.texto, fontSize: 14 }}>{t.descripcion}</p>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", fontSize: 13 }}>
-        {CAMPOS.filter(([k]) => t[k]).map(([k, l]) => (
-          <span key={k}><span style={{ color: C.tenue }}>{l}:</span> <strong>{String(t[k])}</strong></span>
-        ))}
-        {(t.ciudad || t.estado_mx) && (
-          <span><span style={{ color: C.tenue }}>Entrega:</span> <strong>{[t.ciudad, t.estado_mx].filter(Boolean).join(", ")}</strong></span>
-        )}
-        {(t.archivos || []).length > 0 && <span>📎 {(t.archivos || []).length} archivo(s)</span>}
-        {/^https?:\/\//i.test(String(t.archivo || "")) && <a href={t.archivo} target="_blank" rel="noreferrer" style={{ color: C.naranja }}>Liga del cliente ↗</a>}
-      </div>
-      <div style={{ marginTop: 8, fontSize: 13, color: C.tenue }}>
-        Cliente: <strong style={{ color: C.texto }}>{s.contacto?.nombre || "—"}</strong> · {s.contacto?.email}
-        {wa && (
-          <>
-            {" "}·{" "}
-            <a href={`https://wa.me/${wa.length === 10 ? `52${wa}` : wa}`} target="_blank" rel="noreferrer" style={{ color: C.verde, fontWeight: 600 }}>
+      {desc.titulo && <p style={{ margin: "10px 0 0", fontSize: 17, fontWeight: 800, color: C.texto }}>{desc.titulo}</p>}
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 12, marginTop: 10, alignItems: "start" }}>
+        {/* Qué piden: un dato por casilla, no renglones corridos */}
+        <div style={{ gridColumn: "span 2", minWidth: 0 }} data-testid="sol-datos">
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 8 }}>
+            {datos.map((d) => (
+              <div key={d.clave} style={casilla}>
+                <div style={rotulo}>{d.clave}</div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: C.texto, overflowWrap: "anywhere" }}>{d.valor}</div>
+              </div>
+            ))}
+          </div>
+          {desc.libre.length > 0 && (
+            <div style={{ ...casilla, marginTop: 8 }}>
+              <div style={rotulo}>Lo que escribió el cliente</div>
+              <p style={{ whiteSpace: "pre-line", margin: 0, fontSize: 14, color: C.texto }}>{desc.libre.join("\n")}</p>
+            </div>
+          )}
+          {((t.archivos || []).length > 0 || ligaCliente) && (
+            <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 8, fontSize: 13 }}>
+              {(t.archivos || []).length > 0 && <span>📎 {(t.archivos || []).length} archivo(s)</span>}
+              {ligaCliente && <a href={t.archivo} target="_blank" rel="noreferrer" style={{ color: C.naranja }}>Liga del cliente ↗</a>}
+            </div>
+          )}
+          {desc.notas.length > 0 && (
+            <details style={{ marginTop: 8 }} data-testid="sol-notas">
+              <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 600, color: C.tenue }}>
+                Notas técnicas del asistente ({desc.notas.length})
+              </summary>
+              <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+                {desc.notas.map((n, i) => (
+                  <div key={i} style={{ ...casilla, fontSize: 13 }}>
+                    <div style={rotulo}>{n.titulo}</div>
+                    <span style={{ color: C.texto }}>{n.texto}</span>
+                    {n.liga && <> <a href={n.liga} target="_blank" rel="noreferrer" style={{ color: C.naranja, fontWeight: 600, whiteSpace: "nowrap" }}>Abrir liga ↗</a></>}
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+        </div>
+
+        {/* Quién lo pide y cómo va el dinero */}
+        <div style={{ ...casilla, minWidth: 0 }} data-testid="sol-cliente">
+          <div style={rotulo}>Cliente</div>
+          <div style={{ fontSize: 14, fontWeight: 700, color: C.texto }}>{s.contacto?.nombre || "—"}</div>
+          {s.contacto?.email && <div style={{ fontSize: 13, color: C.tenue, overflowWrap: "anywhere" }}>{s.contacto.email}</div>}
+          {wa && (
+            <a href={`https://wa.me/${wa.length === 10 ? `52${wa}` : wa}`} target="_blank" rel="noreferrer"
+              style={{ display: "block", marginTop: 2, fontSize: 13, color: C.verde, fontWeight: 600 }}>
               WhatsApp {s.contacto?.whatsapp || s.contacto?.telefono}
             </a>
-          </>
-        )}
-        {s.pago_monto ? ` · Pago ${s.pago_estado || "—"} ${pesos(s.pago_monto)}` : ""}
-        {s.guia ? ` · Guía ${s.paqueteria || ""} ${s.guia}` : ""}
+          )}
+          {(t.ciudad || t.estado_mx) && (
+            <>
+              <div style={{ ...rotulo, marginTop: 8 }}>Entrega</div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: C.texto }}>{[t.ciudad, t.estado_mx].filter(Boolean).join(", ")}</div>
+            </>
+          )}
+          {s.pago_monto ? (
+            <>
+              <div style={{ ...rotulo, marginTop: 8 }}>Pago</div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: C.texto }}>{s.pago_estado || "—"} · {pesos(s.pago_monto)}</div>
+            </>
+          ) : null}
+          {s.guia ? (
+            <>
+              <div style={{ ...rotulo, marginTop: 8 }}>Guía</div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: C.texto, overflowWrap: "anywhere" }}>{s.paqueteria || ""} {s.guia}</div>
+            </>
+          ) : null}
+        </div>
       </div>
 
       {s.se_puede_difundir && (
