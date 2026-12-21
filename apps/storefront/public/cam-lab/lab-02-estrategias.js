@@ -511,6 +511,43 @@ function stockTrackerCyl(stock){
     grid(){return{H,nx,nt,cell,dT,x0:stock.x0};}};
   return T;
 }
+/* Corte con la fresa en cualquier dirección (4.º eje indexado, 3+2 y 5 ejes) sobre el mismo mapa de alturas o de radios.
+   Cada casilla es un rayo (hacia arriba en el bloque, del eje hacia afuera en el cilindro). Si la fresa contiene el punto
+   donde hoy está la superficie de esa casilla, se baja la superficie hasta donde el rayo sale de la fresa. Si la fresa pasa
+   por debajo sin tocar la superficie (un socavado) el mapa no lo puede guardar y se deja como está: en el peor caso se
+   reporta sobrante de más, nunca un «cortó de más» falso. */
+function cutTilted(T,p,a,tl){
+  const G=T.grid(),H=G.H,nx=G.nx,cell=G.cell,cyl=G.nt!==undefined,R=tl.D/2,R2=R*R+1e-9;
+  const step=cell*0.5;let px=p[0],py=p[1],pz=p[2];const ax=a[0],ay=a[1],az=a[2];
+  // dónde buscar: la huella de la fresa sobre la superficie. Inclinada, la huella se alarga (R/cos) y se corre hacia donde
+  // apunta el zanco según lo hondo que va la punta; se centra a media profundidad y se abre lo necesario.
+  const rt0=Math.hypot(py,pz),cosT=cyl?(rt0>1e-6?(ay*py+az*pz)/rt0:1):az,cT=Math.max(0.3,Math.abs(cosT));
+  let c0;{const i0=Math.min(nx-1,Math.max(0,Math.floor((px-G.x0)/cell)));
+    if(cyl){const j0=((Math.round(Math.atan2(py,pz)/G.dT)%G.nt)+G.nt)%G.nt;c0=j0*nx+i0;}else{const j0=Math.min(G.ny-1,Math.max(0,Math.floor((py-G.y0)/cell)));c0=j0*nx+i0;}}
+  const dep=clamp(H[c0]-(cyl?rt0:pz),0,3*R),sT=Math.sqrt(Math.max(0,1-cT*cT)),off=dep*sT/cT;
+  const reach=R/cT+off/2+2*cell,n=Math.ceil(reach/cell);
+  const mx=px+ax*dep/(2*cT),my=py+ay*dep/(2*cT),mz=pz+az*dep/(2*cT); // centro de la búsqueda
+  let ox,oy,oz,ux,uy,uz;
+  const ins=r=>{const vx=ox+r*ux-px,vy=oy+r*uy-py,vz=oz+r*uz-pz;const h=vx*ax+vy*ay+vz*az;if(h<0)return false;
+    const d2=vx*vx+vy*vy+vz*vz-h*h;if(d2>R2)return false;return h>=toolH(tl,Math.min(R,Math.sqrt(Math.max(0,d2))))-1e-9;};
+  const lower=(c,rmin)=>{let r=H[c];if(!ins(r))return;let q=0;while(r-step>rmin&&ins(r-step)&&q++<600)r-=step;
+    let lo=Math.max(rmin,r-step),hi=r;if(ins(lo)){H[c]=lo;return;}
+    for(q=0;q<5;q++){const m=(lo+hi)/2;if(ins(m))hi=m;else lo=m;}H[c]=hi;};
+  const ci=Math.floor((mx-G.x0)/cell);
+  if(cyl){const nt=G.nt,dT=G.dT,rt=Math.hypot(my,mz),cj=Math.round(Math.atan2(my,mz)/dT);
+    const mt=Math.min(nt>>1,Math.ceil(reach/(dT*Math.max(rt,0.5)))+1);
+    for(let b=-mt;b<=mt;b++){const j=((cj+b)%nt+nt)%nt,th=j*dT;ux=0;uy=Math.sin(th);uz=Math.cos(th);oy=0;oz=0;
+      for(let i=Math.max(0,ci-n);i<=Math.min(nx-1,ci+n);i++){ox=G.x0+(i+0.5)*cell;lower(j*nx+i,0);}}
+  }else{const ny=G.ny,cj=Math.floor((my-G.y0)/cell);ux=0;uy=0;uz=1;oz=0;
+    for(let j=Math.max(0,cj-n);j<=Math.min(ny-1,cj+n);j++){oy=G.y0+(j+0.5)*cell;
+      for(let i=Math.max(0,ci-n);i<=Math.min(nx-1,ci+n);i++){ox=G.x0+(i+0.5)*cell;lower(j*nx+i,-1e6);}}
+  }
+}
+// un tramo con la fresa inclinada: se recorre a pasos cortos, girando la fresa de una orientación a la otra
+function cutTiltedSeg(T,p0,a0,p1,a1,tl){
+  const ang=Math.acos(clamp(V.dot(a0,a1),-1,1));const n=Math.max(1,Math.ceil(V.dist(p0,p1)/Math.max(T.cell*0.7,0.2)),Math.ceil(ang/(2*DEG)));
+  for(let q=1;q<=n;q++){const f=q/n;cutTilted(T,V.lerp(p0,p1,f),V.norm(V.lerp(a0,a1,f)),tl);}
+}
 function stockTracker(stock){
   if(stock&&stock.type==='cyl')return stockTrackerCyl(stock);
   if(!stock||stock.type!=='box')return null;
@@ -633,12 +670,24 @@ function rapidStockCheck(moves){
      excess = material que quedó ARRIBA de la pieza (sobrante: crestas, rincones donde la fresa no cabe).
    Para no dar falsas alarmas en paredes inclinadas, cada casilla se compara con la pieza en ella y en sus
    vecinas: sólo cuenta si se sale del rango de todas. */
-function cutCompare(moves){
+/* Repite el programa sobre el material, del movimiento `from` al `to`. Devuelve cuántos tramos fueron con la fresa inclinada. */
+function cutReplay(B,moves,from,to){
+  const cyl=S.stock.type==='cyl';let tilted=0;
+  for(let i=Math.max(1,from);i<Math.min(moves.length,to);i++){const mv=moves[i],pv=moves[i-1];if(mv.t==='R'||pv.tid!==mv.tid)continue;const tl=toolById(mv.tid);
+    // camino rápido: fresa derecha. En el cilindro sólo vale lejos del eje de giro; cerca (a menos de un diámetro) la fresa
+    // abarca muchos ángulos a la vez y hay que calcularla con su forma verdadera
+    const lejos=!cyl||(B.height(mv.p)>=tl.D&&B.height(pv.p)>=tl.D);
+    if(lejos&&B.aligned(mv.p,mv.a)&&B.aligned(pv.p,pv.a))B.cutSeg(pv.p,mv.p,tl);
+    else{cutTiltedSeg(B,pv.p,pv.a,mv.p,mv.a,tl);tilted++;}} // fresa inclinada (indexado, 3+2, 5 ejes)
+  return tilted;
+}
+const cutCompareReady=()=>!!(S.M&&S.stock&&(S.stock.type==='cyl')===(S.frame!=='top'));
+/* `pre` (opcional): {B, tilted} con el material ya cortado por tandas con cutReplay, para no congelar la pantalla. */
+function cutCompare(moves,pre){
   const out={checked:false};if(!moves||!moves.length||!S.M||!S.stock)return out;
-  const cyl=S.stock.type==='cyl';if(cyl!==(S.frame!=='top'))return out;
-  const B=stockTracker(S.stock);if(!B)return out;
-  for(const mv of moves)if(mv.t!=='R'&&!B.aligned(mv.p,mv.a))return out; // con la fresa inclinada este modelo no sirve
-  for(let i=1;i<moves.length;i++){const mv=moves[i],pv=moves[i-1];if(mv.t!=='R'&&pv.tid===mv.tid)B.cutSeg(pv.p,mv.p,toolById(mv.tid));}
+  const cyl=S.stock.type==='cyl';if(!cutCompareReady())return out;
+  const B=pre?pre.B:stockTracker(S.stock);if(!B)return out;
+  const tilted=pre?pre.tilted:cutReplay(B,moves,1,moves.length);
   const M=S.M,G=B.grid(),H=G.H,nx=G.nx,nv=cyl?G.nt:G.ny,cell=G.cell;
   const k=Math.max(1,Math.ceil(Math.sqrt(nx*nv/60000)));const gx=Math.floor((nx-1)/k)+1,gy=Math.floor((nv-1)/k)+1;
   // la pieza en la misma cuadrícula (NaN = ahí no hay pieza): vista desde arriba, o su radio visto desde afuera hacia el eje
@@ -665,7 +714,7 @@ function cutCompare(moves){
   }
   if(!n)return out;
   ex.sort((a,b)=>a-b);
-  const res={checked:true,cyl,cells:n,within:ok/n*100,tol,gougeMax,gougePct:gougeN/n*100,gougeAt,excessMax,excessP95:ex[Math.min(ex.length-1,Math.floor(ex.length*0.95))]};
+  const res={checked:true,cyl,tilted,cells:n,within:ok/n*100,tol,gougeMax,gougePct:gougeN/n*100,gougeAt,excessMax,excessP95:ex[Math.min(ex.length-1,Math.floor(ex.length*0.95))]};
   Object.defineProperty(res,'map',{enumerable:false,value:{cyl,gx,gy,dev,alt,x0:G.x0,y0:G.y0,step:cell*k,off:cell*0.5,dT:cyl?G.dT*k:0}});
   return res;
 }
