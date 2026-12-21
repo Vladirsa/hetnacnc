@@ -19,21 +19,27 @@ export default async function arreglar({ container }: ExecArgs) {
   const knex = container.resolve(ContainerRegistrationKeys.PG_CONNECTION)
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
 
-  // 1. Pedidos digitales entregados pero sin cumplir
-  const { data } = await query.graph({
-    entity: "order",
-    fields: ["id", "display_id", "status", "fulfillment_status", "metadata"],
-    filters: { status: "pending" } as any,
-  })
-  const pendientes = (data as any[]).filter(
-    (o) => o.metadata?.digital_delivery_sent_at && ["not_fulfilled", "partially_fulfilled"].includes(String(o.fulfillment_status))
-  )
-  console.log(`Pedidos digitales entregados y sin cumplir: ${pendientes.length}`)
+  // 1. Pedidos digitales entregados pero sin cumplir. Esta consulta no trae
+  // fulfillment_status: se cuentan los cumplimientos activos del pedido.
+  const candidatos: any[] = []
+  for (let skip = 0; ; skip += 200) {
+    const { data } = await query.graph({
+      entity: "order",
+      fields: ["id", "display_id", "status", "metadata", "fulfillments.id", "fulfillments.canceled_at"],
+      pagination: { skip, take: 200 },
+    })
+    for (const o of data as any[]) {
+      const activos = (o.fulfillments || []).filter((f: any) => !f.canceled_at)
+      if (o.status !== "canceled" && o.metadata?.digital_delivery_sent_at && !activos.length) candidatos.push(o)
+    }
+    if ((data as any[]).length < 200) break
+  }
+  console.log(`Pedidos digitales entregados y sin cumplir: ${candidatos.length}`)
   let cerrados = 0
-  for (const o of pendientes) {
+  for (const o of candidatos) {
     if (!aplicar) { console.log(`  · #${o.display_id} se cerraría`); continue }
     const ok = await cerrarCumplimientoDigital(container as any, o.id)
-    console.log(`  · #${o.display_id} ${ok ? "cerrado ✔" : "no se pudo (ver log) o no era 100% digital"}`)
+    console.log(`  · #${o.display_id} ${ok ? "cerrado ✔" : "no se pudo (ver el aviso de arriba) o no era 100% digital"}`)
     if (ok) cerrados++
   }
 
