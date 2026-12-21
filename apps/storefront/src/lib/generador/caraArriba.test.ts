@@ -68,10 +68,13 @@ test("el ropero: de cuatro piezas marcadas para voltear queda sólo la que de ve
   assert.equal(enArchivo, deLaPieza, "en el archivo sólo quedan abajo los trabajos del Piso")
 })
 
-test("sin la opción, las piezas tendidas salen exactamente como antes", () => {
+test("las piezas de un mueble se tienden cara arriba aunque no se pida; con `false` salen como vienen", () => {
   const { mueble } = armar(estadoDe("closet"))
-  assert.deepEqual(piezasTendidas(mueble.piezas, {}), piezasTendidas(mueble.piezas))
-  assert.notDeepEqual(piezasTendidas(mueble.piezas, { caraArriba: true }), piezasTendidas(mueble.piezas))
+  assert.deepEqual(piezasTendidas(mueble.piezas), piezasTendidas(mueble.piezas, { caraArriba: true }))
+  assert.notDeepEqual(piezasTendidas(mueble.piezas, { caraArriba: false }), piezasTendidas(mueble.piezas))
+  // las piezas sin herrajes (ensambles, exhibidores) no cambian
+  const sinHerrajes = mueble.piezas.map(({ barrenos: _b, ranuras: _r, cantos: _c, ...p }) => p)
+  assert.deepEqual(piezasTendidas(sinHerrajes as never), piezasTendidas(sinHerrajes as never, { caraArriba: false }))
 })
 
 // ---- lo físico: la pieza que sale de la máquina tiene que ser la del mueble, no su espejo ----

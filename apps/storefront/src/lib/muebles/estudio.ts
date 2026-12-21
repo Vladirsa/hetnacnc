@@ -517,7 +517,7 @@ const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 export function paqueteMaquila(m: MuebleCompleto, nombre: string, hojasTxt: string[], grosorNominal?: number): PaqueteCotizacion {
   const piezas = listaCorte(m).map((f) => {
     const p = m.piezas[f.nums[0] - 1]
-    const dib = dibujo(piezasTendidas([p]).filter((t) => t.capa === "corte"))
+    const dib = dibujo(piezasTendidas([p], { caraArriba: true }).filter((t) => t.capa === "corte"))
     return { nombre: `${slug(f.nombres[0])}-${f.largo}x${f.ancho}x${f.grosor}.dxf`, contenido: dibujoDXF(dib), cantidad: f.nums.length }
   })
   const herr = m.compras.filter((c) => !/^Canto/.test(c.nombre)).slice(0, 6).map((c) => `${c.cantidad} ${c.nombre}`)
