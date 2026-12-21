@@ -13,6 +13,7 @@
 // Ejes del mueble: X ancho, Y fondo (0 = frente), Z alto. three usa Y arriba:
 // (x, y, z) del mueble → (x, z, -y).
 
+import type { Apertura, Aperturas } from "@/lib/muebles/aperturas"
 import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useRef, useState } from "react"
 import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
@@ -230,12 +231,60 @@ const SIN_ACCESORIOS: AccesorioVista[] = []
 /** Opciones de la captura grande (render). */
 export type OpcionCaptura = { ancho: number }
 
+/**
+ * Pone puertas, cajones y sus jaladeras donde van con el mueble abierto un tanto `s.abierto`.
+ * Cada objeto guarda su lugar de origen; al explotar el mueble no se abre (cada pieza va a lo suyo).
+ */
+function colocarAbiertas(s: { abierto: number; mallas: THREE.Mesh[]; extras: THREE.Group }, aperturas: Aperturas | undefined, explotado: boolean) {
+  const t = explotado ? 0 : s.abierto
+  const q = new THREE.Quaternion()
+  const mover = (o: THREE.Object3D, a: Apertura | null | undefined, conOrigen: boolean) => {
+    if (conOrigen && !o.userData.p0) {
+      o.userData.p0 = o.position.clone()
+      o.userData.q0 = o.quaternion.clone()
+    }
+    const p0: THREE.Vector3 = conOrigen ? o.userData.p0 : new THREE.Vector3(), q0: THREE.Quaternion | null = conOrigen ? o.userData.q0 : null
+    if (!a || t === 0) {
+      if (conOrigen) o.position.copy(p0)
+      o.quaternion.copy(q0 || q.identity())
+      return
+    }
+    if (a.tipo === "corre") {
+      o.position.copy(p0).add(aThree(a.mover).multiplyScalar(t))
+      o.quaternion.copy(q0 || q.identity())
+      return
+    }
+    const eje = aThree(a.eje).normalize(), pivote = aThree(a.pivote)
+    q.setFromAxisAngle(eje, a.angulo * t)
+    o.position.copy(p0).sub(pivote).applyQuaternion(q).add(pivote)
+    o.quaternion.copy(q)
+    if (q0) o.quaternion.multiply(q0)
+  }
+  // las piezas viven en el origen; al explotar cada una trae su propio desplazamiento y no se abre
+  for (const m of s.mallas) {
+    const a = aperturas?.piezas[m.userData.indice]
+    if (explotado || !a || t === 0) {
+      if (m.userData.abierta) {
+        m.quaternion.identity()
+        if (!explotado) m.position.set(0, 0, 0)
+        m.userData.abierta = false
+      }
+      continue
+    }
+    mover(m, a, false)
+    m.userData.abierta = true
+  }
+  for (const o of s.extras.children) if (o.userData.accesorio !== undefined) mover(o, aperturas?.accesorios[o.userData.accesorio], true)
+}
+
 export default function Mueble3D({
   piezas,
   sueltos = SIN_SUELTOS,
   accesorios = SIN_ACCESORIOS,
   seleccion,
   explotar = 0,
+  abrir = 0,
+  aperturas,
   rayosX = false,
   cotas = true,
   editable = false,
@@ -257,6 +306,8 @@ export default function Mueble3D({
   accesorios?: AccesorioVista[]
   seleccion: number | null // índice de la pieza
   explotar?: number // 0 a 1
+  abrir?: number // 0 = cerrado, 1 = puertas y cajones abiertos (se anima)
+  aperturas?: Aperturas // cómo se abre cada pieza y accesorio (sólo muebles derechos, sin tramos girados)
   rayosX?: boolean
   cotas?: boolean // líneas de medida del mueble y de la pieza seleccionada
   editable?: boolean
@@ -291,10 +342,11 @@ export default function Mueble3D({
     luz: THREE.DirectionalLight
     piso: THREE.Mesh
     cotasG: THREE.Group
+    abierto: number // qué tan abiertas van puertas y cajones ahora (0 a 1)
     sucio: number // cuadros que faltan por dibujar (sólo se dibuja cuando algo cambia)
   } | null>(null)
-  const props = useRef({ seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar, resaltar, arrastreMueble })
-  props.current = { seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar, resaltar, arrastreMueble }
+  const props = useRef({ seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar, resaltar, arrastreMueble, abrir, aperturas })
+  props.current = { seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar, resaltar, arrastreMueble, abrir, aperturas }
   const [etiqueta, setEtiqueta] = useState<{ x: number; y: number; texto: string } | null>(null)
   const [listo, setListo] = useState(0)
 
@@ -345,7 +397,7 @@ export default function Mueble3D({
     scene.add(marca)
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enableDamping = true
-    st.current = { scene, camera, renderer, controls, grupo, extras, fantasma, marca, rejilla: null, mallas: [], lineas: [], centro: new THREE.Vector3(), encuadrado: false, luz, piso, cotasG, sucio: 3 }
+    st.current = { abierto: 0, scene, camera, renderer, controls, grupo, extras, fantasma, marca, rejilla: null, mallas: [], lineas: [], centro: new THREE.Vector3(), encuadrado: false, luz, piso, cotasG, sucio: 3 }
 
     let activo = true
     // se dibuja sólo cuando la cámara se mueve o algo cambió: con el mueble quieto
@@ -354,6 +406,16 @@ export default function Mueble3D({
       if (!activo) return
       const s = st.current
       const movio = controls.update()
+      // puertas y cajones: se acercan poco a poco a abierto o cerrado
+      if (s) {
+        const meta = props.current.explotar > 0 || !props.current.aperturas ? 0 : Math.max(0, Math.min(1, props.current.abrir))
+        if (Math.abs(meta - s.abierto) > 0.002) {
+          s.abierto += (meta - s.abierto) * 0.16
+          if (Math.abs(meta - s.abierto) <= 0.002) s.abierto = meta
+          colocarAbiertas(s, props.current.aperturas, props.current.explotar > 0)
+          s.sucio = Math.max(s.sucio, 1)
+        }
+      }
       if (s && (movio || s.sucio > 0)) {
         // los muros que quedan entre la cámara y los muebles se esconden (como en los programas de cocinas)
         const amb = scene.getObjectByName("ambiente")
@@ -663,7 +725,8 @@ export default function Mueble3D({
       }
       // patas y jaladeras
       const antes = s.extras.children.length
-      for (const ac of accesorios) {
+      accesorios.forEach((ac, nAc) => {
+        const desde = s.extras.children.length
         if (ac.tipo === "pata") s.extras.add(cilindroEntre(aThree([ac.x, ac.y, ac.z0]), aThree([ac.x, ac.y, ac.z1]), ac.d / 2, MAT_PATA))
         else if (ac.tipo === "tubo") s.extras.add(cilindroEntre(aThree(ac.a), aThree(ac.b), ac.d / 2, MAT_METAL))
         else {
@@ -675,7 +738,8 @@ export default function Mueble3D({
           const ext = largo.clone().normalize().multiplyScalar(25)
           s.extras.add(cilindroEntre(a2.clone().sub(ext), b2.clone().add(ext), 6, MAT_METAL))
         }
-      }
+        for (const o of s.extras.children.slice(desde)) o.userData.accesorio = nAc
+      })
       // patas y jaladeras de los tramos girados
       if (matrices.length)
         for (const o of s.extras.children.slice(antes)) {
@@ -986,7 +1050,9 @@ export default function Mueble3D({
         m.position[eje] = explotar * (d[eje] * 0.7 + lado * t * 0.12)
       }
     }
-  }, [seleccion, rayosX, explotar, listo, resaltar])
+    colocarAbiertas(s, aperturas, explotar > 0)
+    s.sucio = Math.max(s.sucio, 2)
+  }, [seleccion, rayosX, explotar, listo, resaltar, aperturas])
 
   // punto tocado (donde se agrega una repisa o se abre un hueco)
   useEffect(() => {
