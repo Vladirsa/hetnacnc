@@ -2597,6 +2597,22 @@ export function DisenadorVectorial() {
   const hayRelieve = !!doc.relieve?.pasos.length
   const { malla, fina } = useRelieveVivo(doc, hayRelieve)
   const grises = useMemo(() => (verAlturas && verModo !== "3d" ? imagenGrises(malla) : null), [malla, verAlturas, verModo])
+  // sin relieve, la vista 3D enseña la hoja con los vectores visibles encima
+  const trazos3D = useMemo(() => {
+    if (verModo === "2d" || hayRelieve) return undefined
+    const capas = new Map(doc.capas.map((c) => [c.id, c]))
+    return doc.formas.filter((f) => capas.get(f.capa)?.visible !== false).map((f) => ({ pts: aplanar(f), cerrada: !!f.cerrada, color: capas.get(f.capa)?.color ?? "#1B1B18" }))
+  }, [doc.formas, doc.capas, verModo, hayRelieve])
+  // al partir o juntar la pantalla el lienzo cambia de ancho: se vuelve a encuadrar el dibujo para no dejarlo fuera
+  const modoVisto = useRef(verModo)
+  useEffect(() => {
+    if (modoVisto.current === verModo) return
+    modoVisto.current = verModo
+    if (verModo === "3d") return
+    const id = window.setTimeout(() => ajustarVista(), 60)
+    return () => window.clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [verModo])
   const llavesElegidas = useMemo(() => [...new Set(doc.formas.filter((f) => f.cerrada && sel.includes(f.id)).map(llaveRelieve))], [doc.formas, sel])
 
   // El relieve pasa directo a «3, 4 y 5 ejes»: ahí se generan el desbaste, el acabado y el G-code.
@@ -2756,6 +2772,14 @@ export function DisenadorVectorial() {
         </div>
         </div>
         <div className="flex items-center gap-1 overflow-x-auto border-b border-[#1F2937] bg-[#0F141C] px-2 py-1.5 text-[12.5px]">
+  {/* vista: siempre a la mano, con o sin relieve (como las pestañas 2D / 3D de Vectric y ArtCAM) */}
+  <div role="group" aria-label={t("Vista del diseño")} data-testid="selector-vista" className="sticky left-0 z-10 mr-1 flex shrink-0 items-center gap-0.5 rounded-[8px] bg-[#0B0F15] p-0.5">
+    {([["2d", "2D"], ["ambos", "2D + 3D"], ["3d", "3D"]] as const).map(([m, n]) => (
+      <button key={m} type="button" aria-pressed={verModo === m} onClick={() => setVerModo(m)} title={t(m === "2d" ? "Dibujar en plano" : m === "3d" ? "Ver la pieza en 3D y girarla" : "Dibujo y 3D lado a lado")} className={`h-7 shrink-0 whitespace-nowrap rounded-[6px] px-2.5 text-[12px] font-bold ${verModo === m ? "bg-[#F07A1A] text-white" : "bg-[#1A2230] text-[#C5CEDB] hover:text-white"}`}>
+        {n}
+      </button>
+    ))}
+  </div>
           <BotonBarra onClick={deshacer} disabled={!pasado.current.length} titulo="Deshacer (Ctrl+Z)" color="#3B82F6">↶</BotonBarra>
           <BotonBarra onClick={rehacer} disabled={!futuro.current.length} titulo="Rehacer (Ctrl+Y)" color="#3B82F6">↷</BotonBarra>
           <span className="mx-1 h-5 w-px bg-white/10" />
@@ -2832,22 +2856,13 @@ export function DisenadorVectorial() {
             <IcoBarra color="#3B82F6" titulo="Quitar la selección (Esc)" onClick={() => setSel([])} disabled={!sel.length} d="M5 5l14 14M19 5L5 19" />
             </>
           )}
-          {cinta === "relieve" && hayRelieve && (
-            <>
-              {([["2d", "2D"], ["ambos", "2D + 3D"], ["3d", "3D"]] as const).map(([m, n]) => (
-                <button key={m} type="button" aria-pressed={verModo === m} onClick={() => setVerModo(m)} className={`h-7 shrink-0 whitespace-nowrap rounded-[6px] px-2 text-[12px] font-bold ${verModo === m ? "bg-[#F07A1A] text-white" : "text-[#C9D2E0] hover:bg-white/10"}`}>
-                  {n}
-                </button>
-              ))}
-            </>
-          )}
           {/* envío del diseño: vive en la franja del proyecto; si esa franja no está, queda aquí a la derecha */}
           {!destinoEnvio && <div className="sticky right-0 z-10 ml-auto flex shrink-0 items-center gap-1 bg-[#0F141C] pl-2">{botonesEnvio}</div>}
         </div>
         {destinoEnvio && createPortal(botonesEnvio, destinoEnvio)}
 
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className={`relative min-h-0 min-w-0 flex-1 ${hayRelieve && verModo === "3d" ? "hidden" : ""}`}>
+        <div className={`relative min-h-0 min-w-0 flex-1 ${verModo === "3d" ? "hidden" : ""}`}>
           <svg
             ref={svgRef}
             className="absolute inset-0 h-full w-full touch-none select-none"
@@ -3106,9 +3121,9 @@ export function DisenadorVectorial() {
             </div>
           )}
         </div>
-        {hayRelieve && verModo !== "2d" && (
+        {verModo !== "2d" && (
           <div className="relative min-h-[300px] min-w-0 flex-1 border-t border-[#1F2937] lg:border-l lg:border-t-0">
-            <div className="absolute inset-0"><Vista3D malla={malla} espesor={doc.hoja.espesor} cuatro={false} /></div>
+            <div className="absolute inset-0"><Vista3D malla={hayRelieve ? malla : null} espesor={doc.hoja.espesor} cuatro={false} hoja={doc.hoja} trazos={trazos3D} /></div>
           </div>
         )}
         </div>
