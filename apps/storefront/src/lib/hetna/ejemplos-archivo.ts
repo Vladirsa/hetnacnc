@@ -21,6 +21,11 @@ export const EJEMPLOS_ARCHIVO: Record<string, EjemploArchivo[]> = {
     { id: "montanas", nombre: "Paisaje", archivo: "/ejemplos/montanas.png", tipo: "image/png" },
     { id: "nombre", nombre: "Nombre", archivo: "/ejemplos/nombre-boda.png", tipo: "image/png" },
   ],
+  "imagen-multicapa": [
+    { id: "taller", nombre: "Foto de taller", archivo: "/img/relieve-ia/laser-foto.webp", tipo: "image/webp" },
+    { id: "montanas", nombre: "Paisaje", archivo: "/ejemplos/montanas.png", tipo: "image/png" },
+    { id: "logo", nombre: "Logo", archivo: "/ejemplos/logo-nopal.png", tipo: "image/png" },
+  ],
   "grabado-foto": [
     { id: "taller", nombre: "Foto de taller", archivo: "/img/relieve-ia/laser-foto.webp", tipo: "image/webp" },
     { id: "impresora", nombre: "Foto de máquina", archivo: "/img/relieve-ia/impresora-foto.webp", tipo: "image/webp" },

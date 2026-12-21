@@ -170,6 +170,17 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     imagen: "/img/relieve-ia/laser-relieve-ia.webp",
   },
   {
+    slug: "imagen-multicapa",
+    nombre: "Imagen multicapa",
+    texto: "Tu foto o dibujo separado en 2 a 5 capas para cortar y apilar, también en forma de mandala.",
+    icono: "vector",
+    acceso: "gratis",
+    titulo: "Arte multicapa desde una imagen: de 2 a 5 capas para láser (DXF y SVG gratis)",
+    descripcion:
+      "Sube una foto, un logo o un dibujo y sale separado en 2, 3, 4 o 5 capas vectorizadas para cortar y pegar una sobre otra. Con el efecto mandala, la imagen se repite en espejo alrededor del centro. Trae barrenos para alinear las capas y, grabado, el lugar de cada pieza suelta. Para láser CO₂, láser de fibra, router, plasma por calibre o impresión 3D. Descarga cada capa por separado en DXF y SVG. La imagen no sale de tu equipo.",
+    meta: "Convierte una imagen en arte multicapa de 2 a 5 capas para láser, router, plasma o 3D. Efecto mandala, barrenos para alinear. DXF y SVG gratis.",
+  },
+  {
     slug: "patrones-radiales",
     nombre: "Patrones radiales",
     texto: "Mandalas y arte de pared en capas, listos para cortar.",
@@ -701,6 +712,7 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
     herramientas: [
       { slug: "adornos-apellido", corto: "Navidad" }, // con apellido + esfera con nombre + copo + discos + árbol; temporada
       { slug: "letreros-fiesta", corto: "Fiestas" }, // letreros y toppers de cada temporada + corona de Reyes
+      { slug: "posavasos-nombre", corto: "Mesa y casa" }, // posavasos + cruz + laberinto + soporte de celular
       { slug: "caja-con-juntas", corto: "Cajas" },
       { slug: "vectorizador", corto: "Imagen" }, // vectorizador + foto a grabado + litofanía
       { slug: "letreros", corto: "Letreros y placas" }, // letreros + esténcil + código QR
@@ -728,6 +740,7 @@ export const PESTANA_DE_MODO: Record<string, string> = {
   "placa-redonda": "letreros",
   incrustaciones: "letreros",
   // Imagen
+  "imagen-multicapa": "vectorizador",
   "grabado-foto": "vectorizador",
   "litofania-relieve": "vectorizador",
   "organizador-herramientas": "vectorizador",
@@ -780,7 +793,7 @@ export type Modulo = { id: string; nombre: string; pestanas: string[] }
 export const MODULOS_2D: Modulo[] = [
   { id: "productos", nombre: "Productos", pestanas: ["caja-con-juntas", "plantillas-empaque", "relojes"] },
   { id: "letreros", nombre: "Letreros y gráficos", pestanas: ["letreros", "vectorizador", "celosias"] },
-  { id: "temporada", nombre: "Temporada y regalos", pestanas: ["adornos-apellido", "letreros-fiesta", "rompecabezas"] },
+  { id: "temporada", nombre: "Temporada y regalos", pestanas: ["adornos-apellido", "letreros-fiesta", "posavasos-nombre", "rompecabezas"] },
   { id: "archivos", nombre: "Archivos y producción", pestanas: ["convertidor"] },
 ]
 
@@ -809,6 +822,6 @@ export const moduloDe = (slug: string) => {
 // La barra les aparta la tercera fila desde el primer pintado para que no
 // brinque al cargar.
 export const ABRE_CON_VARIANTES = new Set([
-  "adornos-apellido", "letreros-fiesta", "vectorizador", "letreros", "rompecabezas",
+  "adornos-apellido", "letreros-fiesta", "posavasos-nombre", "vectorizador", "letreros", "rompecabezas",
   "convertidor", "celosias", "relojes", "llaveros",
 ])

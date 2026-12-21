@@ -9,7 +9,6 @@ import { useDeferredValue, useMemo, useState } from "react"
 
 import { CampoNum, Opciones, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
 import { Estudio2D } from "@/components/hetna/estudio/Estudio2D"
-import { ACERO_COTIZADOR, ACERO_PRECIO, calibrePlasmaPrecio, contextoMDF, precioMDF, type ContextoCotizacion } from "@/lib/generador/aCotizador"
 import { FUENTES } from "@/lib/generador/fuentes"
 import {
   CRUZ_INICIO,
@@ -24,8 +23,9 @@ import {
   hacerPosavasos,
   hacerSoporte,
 } from "@/lib/generador/mesa"
-import { CALIBRES_ACERO, PROCESOS_CORTE, PROCESOS_DE, REGLAS_PROCESO, type ProcesoCorte, ajustarAProceso, mmDeCalibre } from "@/lib/generador/procesoCorte"
+import { REGLAS_PROCESO, type ProcesoCorte, ajustarAProceso } from "@/lib/generador/procesoCorte"
 
+import { SelectorMaquina, useMaquina } from "./SelectorMaquina"
 import { SelectorModos, type Modo } from "./SelectorModos"
 import { useFuente } from "./useFuente"
 
@@ -45,14 +45,12 @@ const num = (t: string, d: number) => {
   return Number.isFinite(v) && t.trim() !== "" ? v : d
 }
 const TITULO: Record<ModoMesa, string> = { posavasos: "Posavasos con nombre", cruz: "Cruz con nombre", laberinto: "Laberinto", soporte: "Soporte de celular" }
-const ESPESOR_MDF = ["3", "4", "6"]
 
 export function GeneradorMesa({ modoInicial = "posavasos" }: { modoInicial?: ModoMesa }) {
   const t = useT()
   const [modo, setModo] = useState<ModoMesa>(modoInicial)
-  const [proceso, setProceso] = useState<ProcesoCorte>("co2")
-  const [espesorT, setEspesorT] = useState("3")
-  const [calibre, setCalibre] = useState("14")
+  const maquina = useMaquina(modo)
+  const { proceso: procesoOk, espesor, reglas } = maquina
   const [letra, setLetra] = useState("pacifico")
   // posavasos
   const [nombresP, setNombresP] = useState(POSAVASOS_INICIO.nombres.join("\n"))
@@ -74,11 +72,6 @@ export function GeneradorMesa({ modoInicial = "posavasos" }: { modoInicial?: Mod
   const [anguloS, setAnguloS] = useState(String(SOPORTE_INICIO.angulo))
   const [altoS, setAltoS] = useState(String(SOPORTE_INICIO.alto))
 
-  const permitidos = PROCESOS_DE[modo]
-  const procesoOk: ProcesoCorte = permitidos.includes(proceso) ? proceso : permitidos[0]
-  const esMetal = procesoOk === "plasma" || procesoOk === "fibra"
-  const espesor = procesoOk === "plasma" ? mmDeCalibre(calibre) : num(espesorT, 3)
-  const reglas = REGLAS_PROCESO[procesoOk]
   const usaTexto = modo === "posavasos" || modo === "cruz"
   const { fuente, error } = useFuente(letra, usaTexto)
 
@@ -98,37 +91,11 @@ export function GeneradorMesa({ modoInicial = "posavasos" }: { modoInicial?: Mod
   }, [fuente, clave])
   const listo = !!r && !r.errores.length && r.piezas.length > 0
 
-  // Cotizador y precio en vivo según el proceso (calibre en plasma)
-  const cotizar: ContextoCotizacion | undefined =
-    procesoOk === "plasma" ? { servicio: "plasma", tipo: "Corte de figuras", material: ACERO_COTIZADOR }
-    : procesoOk === "fibra" ? { servicio: "laser_fibra", material: "Acero" }
-    : procesoOk === "3d" ? { servicio: "impresion_3d" }
-    : contextoMDF(procesoOk === "router" ? "router" : "laser", espesor)
-  const precio = procesoOk === "plasma" ? { servicio: "plasma" as const, material: ACERO_PRECIO, calibre: calibrePlasmaPrecio(espesor) }
-    : esMetal || procesoOk === "3d" ? undefined
-    : precioMDF(procesoOk === "router" ? "router" : "laser", espesor)
-
   const cabecera = <SelectorModos titulo="Mesa y casa" modos={MODOS} modo={modo} cambiar={setModo} />
   const proc = (
-    <Seccion titulo="¿En qué máquina?" nota={PROCESOS_CORTE.find((p) => p.id === procesoOk)?.nota}>
-      <Opciones opciones={PROCESOS_CORTE.filter((p) => permitidos.includes(p.id)).map((p) => ({ id: p.id, nombre: p.nombre }))} valor={procesoOk} cambiar={setProceso} columnas={2} />
-      {procesoOk === "plasma" ? (
-        <label className="flex flex-col gap-1 text-[12.5px] text-[#C9D2E0]">
-          <span><T>Calibre de la lámina</T> · {mmDeCalibre(calibre)} mm</span>
-          <select value={calibre} onChange={(e) => setCalibre(e.target.value)} className={campo}>
-            {CALIBRES_ACERO.map((c) => <option key={c.cal} value={c.cal}>{c.cal.includes('"') ? c.cal : `Cal. ${c.cal}`} ({c.mm} mm)</option>)}
-          </select>
-        </label>
-      ) : procesoOk === "3d" ? null : modo === "laberinto" ? null : (
-        <div className="flex flex-col gap-2">
-          <CampoNum etiqueta={esMetal ? "Grueso de la lámina" : "Grueso del material"} valor={espesorT} cambiar={setEspesorT} />
-          {!esMetal && <Opciones opciones={ESPESOR_MDF.map((e) => ({ id: e, nombre: `${e} mm` }))} valor={ESPESOR_MDF.includes(espesorT) ? espesorT : ""} cambiar={setEspesorT} columnas={3} />}
-        </div>
-      )}
-      <p className="text-[12px] text-[#8A97AB]">
-        <T>{`Material: ${reglas.materiales}. Detalle mínimo: ${reglas.minimoMm(espesor).toFixed(1)} mm. ${esMetal ? "Los encastres llevan holgura de " + reglas.holgura + " mm por el ancho del corte." : ""}${procesoOk === "3d" ? "Descarga el SVG, ábrelo en «SVG a STL», dale el grueso y rebánalo en tu programa de impresión." : ""}`}</T>
-      </p>
-    </Seccion>
+    <SelectorMaquina m={maquina} sinGrueso={modo === "laberinto"}>
+      <span className="text-[12px] text-[#8A97AB]"><T>Detalle mínimo</T>: {reglas.minimoMm(espesor).toFixed(1)} mm</span>
+    </SelectorMaquina>
   )
   const Letra = (
     <Seccion titulo="Letra">
@@ -200,7 +167,6 @@ export function GeneradorMesa({ modoInicial = "posavasos" }: { modoInicial?: Mod
   const nPiezas = r?.piezas.length || 0
   const archivo = modo === "posavasos" ? `posavasos-${formaP}-${Math.round(num(tamP, 100))}mm` : modo === "cruz" ? `cruz-${Math.round(num(altoC, 250))}mm` : modo === "laberinto" ? `laberinto-${Math.round(num(ladoL, 150))}mm` : `soporte-celular-${espesor}mm`
   const pieza = modo === "posavasos" ? `${nPiezas || 1} posavasos con nombre` : modo === "cruz" ? `Cruz con nombre${nombreC.trim() ? ` «${nombreC.trim()}»` : ""}` : modo === "laberinto" ? "Laberinto de madera" : "Soporte de celular"
-  const material = procesoOk === "plasma" ? `Lámina de acero ${calibre.includes('"') ? calibre : "calibre " + calibre} (${espesor} mm)` : procesoOk === "fibra" ? `Lámina de metal de ${espesor} mm` : procesoOk === "3d" ? "PLA o PETG" : procesoOk === "router" ? `MDF de ${espesor} mm` : `MDF o acrílico de ${espesor} mm`
 
   return (
     <Estudio2D
@@ -213,10 +179,10 @@ export function GeneradorMesa({ modoInicial = "posavasos" }: { modoInicial?: Mod
       avisos={r ? [...r.errores, ...r.avisos] : []}
       archivo={archivo}
       pieza={pieza}
-      material={material}
-      cotizar={cotizar}
-      precio={precio}
-      datos={[["Piezas", String(nPiezas)], ["Máquina", PROCESOS_CORTE.find((p) => p.id === procesoOk)?.nombre ?? ""]]}
+      material={maquina.material}
+      cotizar={maquina.cotizar}
+      precio={maquina.precio}
+      datos={[["Piezas", String(nPiezas)], ["Máquina", maquina.nombre]]}
       vacio={usaTexto && !fuente && !error ? <span className="text-[13px] text-[#8A97AB]"><T>Cargando la letra…</T></span> : undefined}
     />
   )
