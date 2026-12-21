@@ -2565,6 +2565,8 @@ export const EN: Record<string, string> = {
  "Pediste:": "You asked:",
  "El taller sube la versión corregida y te avisamos.": "The workshop uploads the corrected version and we'll notify you.",
  "Versiones anteriores": "Previous versions",
+ "Ej. el largo debe ser 120 cm, no 102; falta el barreno de la esquina": "E.g. the length must be 120 cm, not 102; the corner hole is missing",
+ "Qué hay que cambiar en el plano": "What needs to change in the drawing",
  "¿Quién pone el material?": "Who supplies the material?",
  "¿Dónde va a estar la pieza?": "Where will the part be?",
  "¿Para qué se usa?": "What is it used for?",

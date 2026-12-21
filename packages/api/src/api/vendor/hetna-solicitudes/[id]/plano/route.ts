@@ -66,9 +66,10 @@ export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse)
   }
   res.json({ ok: true, planos: await planosConLigas(knex, s.id) })
 
-  // Aviso al cliente: tiene un plano por revisar
+  // Aviso al cliente: tiene un plano por revisar. Se anota como "sistema": subir el
+  // plano no cuenta como que el taller ya empezó a fabricar (lib/disputa.ts, tallerEmpezo)
   const folio = folioTexto(s.folio)
-  await anotar(knex, s.id, "taller", `El taller subió el plano (versión ${plano.version}) para que lo apruebes antes de fabricar.${plano.nota ? ` ${plano.nota}` : ""}`).catch(() => null)
+  await anotar(knex, s.id, "sistema", `El taller subió el plano (versión ${plano.version}) para que lo apruebes antes de fabricar.${plano.nota ? ` ${plano.nota}` : ""}`).catch(() => null)
   await pushACliente(knex, { customerId: s.cliente_id, email: s.contacto?.email }, {
     titulo: "Revisa el plano de tu pedido",
     cuerpo: `${folio}: el taller subió el plano con medidas. Apruébalo o pide cambios antes de que fabrique.`,

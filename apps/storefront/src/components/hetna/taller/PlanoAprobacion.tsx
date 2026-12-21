@@ -1,6 +1,6 @@
 "use client"
 
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { useRouter } from "next/navigation"
 import { useState, useTransition } from "react"
 
@@ -38,6 +38,7 @@ function Archivo({ p, grande }: { p: PlanoPedido; grande?: boolean }) {
 
 export default function PlanoAprobacion({ token, planos }: { token: string; planos: PlanoPedido[] }) {
   const router = useRouter()
+  const t = useT()
   const [pendiente, iniciar] = useTransition()
   const [pidiendo, setPidiendo] = useState(false)
   const [comentario, setComentario] = useState("")
@@ -87,8 +88,8 @@ export default function PlanoAprobacion({ token, planos }: { token: string; plan
           ) : (
             <div className="mt-2 grid gap-2">
               <textarea value={comentario} onChange={(ev) => setComentario(ev.target.value)} maxLength={1000} rows={3}
-                placeholder="Ej. el largo debe ser 120 cm, no 102; falta el barreno de la esquina"
-                aria-label="Qué hay que cambiar en el plano"
+                placeholder={t("Ej. el largo debe ser 120 cm, no 102; falta el barreno de la esquina")}
+                aria-label={t("Qué hay que cambiar en el plano")}
                 className="w-full rounded-lg border border-[#E7E4DC] bg-white p-2 text-sm" />
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => responder("cambios")} disabled={pendiente}

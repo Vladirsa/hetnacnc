@@ -832,6 +832,7 @@ function Hitos({ sol }) {
 
 function Pedido({ sol, alGuardar }) {
   const [modo, setModo] = useState(null) // "avance" | "entregada"
+  const [vueltaHitos, setVueltaHitos] = useState(0)
   const [f, setF] = useState({ nota: "", paqueteria: "", guia: "" })
   const [msg, setMsg] = useState(null)
   const [enviando, setEnviando] = useState(false)
@@ -885,8 +886,8 @@ function Pedido({ sol, alGuardar }) {
             : `Cobra HETNA · pagado ${pesos(pagado)}. Te transferimos el pago completo al confirmar la entrega.`}</T>
         </p>
       )}
-      <Plano sol={sol} />
-      <Hitos sol={sol} />
+      <Plano sol={sol} alCambiar={() => setVueltaHitos((n) => n + 1)} />
+      <Hitos key={vueltaHitos} sol={sol} />
       {!modo && (
         <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
           <button type="button" style={S.btn2} onClick={() => setModo("avance")}><T>Contar un avance al cliente</T></button>

@@ -6,7 +6,7 @@ import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/frame
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { accesosDe, ligaArchivo } from "../../../../lib/archivo-acceso"
-import { planosConLigas } from "../../../../lib/licitacion-plano"
+import { planosConLigas, planosDe } from "../../../../lib/licitacion-plano"
 import { T_PROPUESTA, T_SOLICITUD, folioTexto } from "../../../../lib/licitacion"
 import { NOMBRE_ETAPA, T_EVENTO, asegurarSeguimiento, type Etapa } from "../../../../lib/seguimiento"
 
@@ -36,7 +36,10 @@ export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) 
     folio: folioTexto(s.folio),
     archivos,
     // Planos del taller y qué respondió el cliente: la prueba si hay reclamo
-    planos: await planosConLigas(knex, s.id).catch(() => []),
+    planos: await (async () => {
+      const crudo = new Map(((await planosDe(knex, s.id)) as any[]).map((f) => [f.id, f]))
+      return (await planosConLigas(knex, s.id)).map((p) => ({ ...p, sha256: crudo.get(p.id)?.sha256 || null, ip: crudo.get(p.id)?.ip || null }))
+    })().catch(() => []),
     archivos_borrados_en: s.trabajo?.archivos_borrados_en || null,
     accesos: (accesos as any[]).map((x) => ({
       fecha: x.created_at, archivo: x.nombre, quien: x.actor_nombre || x.actor, actor: x.actor, accion: x.accion, ip: x.ip,

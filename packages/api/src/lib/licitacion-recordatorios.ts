@@ -13,6 +13,7 @@
 import { T_PROPUESTA, T_SOLICITUD, folioTexto } from "./licitacion"
 import { T_CONTRA } from "./licitacion-versiones"
 import { T_HITO } from "./licitacion-hitos"
+import { HITO_PLANO, T_PLANO } from "./licitacion-plano"
 
 export const T_RECORDATORIO = "hetna_recordatorio"
 const DIA = 86_400_000
@@ -139,9 +140,16 @@ export async function pendientes(knex: any, ahora = new Date()): Promise<Pendien
       .where("s.etapa", "en_produccion")
       .orderBy("h.orden")
       .limit(500)
-      .select("h.id as hito_id", "h.nombre as hito_nombre", "h.fecha_plan", "p.seller_id", ...sel.map((k) => `s.${k} as s_${k}`))) as any[]
+      .select("h.id as hito_id", "h.clave as hito_clave", "h.nombre as hito_nombre", "h.fecha_plan", "p.seller_id", ...sel.map((k) => `s.${k} as s_${k}`))) as any[]
+    // "Archivo aprobado" no es atraso del taller mientras su plano espera al cliente
+    const esperan = new Set<string>(
+      (await knex.schema.hasTable(T_PLANO))
+        ? ((await knex(T_PLANO).where({ estado: "pendiente" }).select("solicitud_id")) as any[]).map((x) => x.solicitud_id)
+        : []
+    )
     const grupos = new Map<string, Extract<Pendiente, { tipo: "hitos" }>>()
     for (const f of filas) {
+      if (f.hito_clave === HITO_PLANO && esperan.has(f.s_id)) continue
       const plan = new Date(f.fecha_plan).toISOString().slice(0, 10)
       const dias = Math.floor((t - new Date(`${plan}T23:59:59Z`).getTime()) / DIA) + 1
       if (dias < 1) continue
