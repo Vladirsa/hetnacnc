@@ -943,3 +943,50 @@ test("repaso de restos: la fresa chica entra sólo a la ranura donde la grande n
   assert.equal(r.rs.hits, 0, "ningún rápido entra al material")
   assert.equal(r.cambios, 1, "un solo cambio de fresa")
 })
+
+// ---------- Acabado por niveles de Z (3 ejes) ----------
+test("Z constante: rodea las paredes nivel por nivel, termina los planos y no corta de más", async () => {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance, setTimeout })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  type M = { pasadas: number; niveles: number[]; cerradas: number; enPared: number; g: number; p95: number; max: number; within: number; rs: number }
+  const r = JSON.parse(await vm.runInContext(`(async function(){
+  globalThis.progressYield = async()=>{};
+  S.machine = JSON.parse(JSON.stringify(MACHINES.r3)); S.frame = "top"; S.fixtures = [];
+  S.stock = { type: "box", min: [-25, -20, -12], max: [25, 20, 0] }; S.zero = { top: "tc", rot: "c" };
+  // un bloque de paredes paradas (30 x 20, 8 de alto) sobre una base
+  S.M = buildMesh([[[-25,-20,-12],[25,20,-10]],[[-15,-10,-10],[15,10,-2]]].flatMap(b => Array.from(boxTris(b[0], b[1]))));
+  { const sp = surfacePoints(S.M); S.cloudSpacing = sp.spacing; S.cloudF = buildPointGrid(sp.pts, Math.max(sp.spacing * 3, 1.2)); S.cloudC = buildPointGrid(sp.pts, Math.max(6, S.M.diag / 18)); S.cloudN = sp.pts.length / 3 | 0; }
+  const tl = tool(); tl.type = "flat"; tl.D = 6;
+  const base = { ...S.strat, kind: "top3", ang: 0, stepover: 1, step: 0.5, allow: 0, rough: false, cutdir: "zig", area: { on: false } };
+  const medir = async (pat3) => { const st = { ...base, pat3 }; const r = await genTop3(tl, st); const m = buildMoves(r, st); const c = cutCompare(m);
+    // pasadas a una sola altura que rodean el bloque (cerradas)
+    const niveles = new Set(); let cerradas = 0, enPared = 0;
+    for (const p of r.passes) { const z0 = p.pts[0].p[2]; const plana = p.pts.every(q => Math.abs(q.p[2] - z0) < 1e-6); const a = p.pts[0].p, b = p.pts[p.pts.length - 1].p;
+      const rodea = plana && z0 > -9.9 && z0 < -2.1 && p.pts.length > 4;
+      if (rodea) { niveles.add(Math.round(z0 * 100) / 100); if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.01) cerradas++; }
+      // puntos de acabado a media altura de la pared (ni arriba ni en la base)
+      for (const q of p.pts) if (q.p[2] > -9.5 && q.p[2] < -2.5) enPared++; }
+    return { pasadas: r.passes.length, niveles: [...niveles].sort((x, y) => y - x), cerradas, enPared, g: c.gougeMax, p95: c.excessP95, max: c.excessMax, within: c.within, rs: rapidStockCheck(m).hits }; };
+  return JSON.stringify({ zc: await medir("zc"), par: await medir("par") });})()`, ctx)) as { zc: M; par: M }
+  assert.deepEqual(r.zc.niveles, [-2.5, -3.5, -4.5, -5.5, -6.5, -7.5, -8.5, -9.5], "un nivel cada «paso lateral» (1 mm) a lo alto de la pared")
+  assert.equal(r.zc.cerradas, 8, "cada nivel da la vuelta completa al bloque")
+  assert.equal(r.par.niveles.length, 0, "las pasadas rectas no rodean la pared")
+  assert.equal(r.zc.g, 0, "no corta de más")
+  assert.equal(r.zc.rs, 0, "ningún rápido entra al material")
+  assert.ok(r.zc.within >= r.par.within - 0.01, `termina los planos igual que las pasadas rectas (${r.zc.within} % contra ${r.par.within} %)`)
+  assert.ok(r.zc.max <= 0.5 + 1e-6)
+})
+
+test("curvas de nivel: un cono da un círculo cerrado del radio correcto", () => {
+  const r = enLab<{ n: number; cerrada: boolean; rMin: number; rMax: number; vacio: number }>(`
+    const nx = 81, ny = 81, res = 0.5, T = new Float32Array(nx * ny);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) T[j * nx + i] = 10 - Math.hypot((i - 40) * res, (j - 40) * res); // cono: altura 10 en el centro
+    const c = contourXY(T, nx, ny, res, -20, -20, 4), pl = c[0]; // a la altura 4 el radio es 6
+    let rMin = 1e9, rMax = 0; for (const [x, y] of pl) { const d = Math.hypot(x, y); rMin = Math.min(rMin, d); rMax = Math.max(rMax, d); }
+    return { n: c.length, cerrada: Math.hypot(pl[0][0] - pl[pl.length - 1][0], pl[0][1] - pl[pl.length - 1][1]) < 1e-9, rMin, rMax, vacio: contourXY(T, nx, ny, res, -20, -20, 11).length };`)
+  assert.equal(r.n, 1)
+  assert.equal(r.cerrada, true)
+  assert.ok(Math.abs(r.rMin - 6) < 0.06 && Math.abs(r.rMax - 6) < 0.06, `radio entre ${r.rMin} y ${r.rMax}`)
+  assert.equal(r.vacio, 0, "arriba de la pieza no hay curva")
+})

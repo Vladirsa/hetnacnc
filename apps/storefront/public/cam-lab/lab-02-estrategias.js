@@ -129,6 +129,26 @@ function circXY(rc,so,res){
       if(x<rc[0]-1e-9||x>rc[1]+1e-9||y<rc[2]-1e-9||y>rc[3]+1e-9){if(pl.length>1)out.push(pl);pl=[];}else pl.push([x,y]);}
     if(pl.length>1)out.push(pl);}
   return out;}
+/* Curvas de nivel de una rejilla de alturas (marching squares): por dónde va el centro de la fresa para que su punta,
+   a la altura L, vaya tocando la pieza. Devuelve polilíneas [x,y]; las cerradas repiten el primer punto al final. */
+function contourXY(T,nx,ny,res,gx0,gy0,L){
+  const segs=new Map(); // extremo → [otro extremo, …]; los extremos se nombran por la arista de la rejilla donde caen
+  const add=(a,b)=>{let q=segs.get(a);if(!q)segs.set(a,q=[]);q.push(b);q=segs.get(b);if(!q)segs.set(b,q=[]);q.push(a);};
+  const eH=(i,j)=>j*nx+i,eV=(i,j)=>nx*ny+j*nx+i; // arista horizontal (i,j)-(i+1,j) y vertical (i,j)-(i,j+1)
+  for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){
+    const a=T[j*nx+i]>L,b=T[j*nx+i+1]>L,c=T[(j+1)*nx+i+1]>L,d=T[(j+1)*nx+i]>L;const k=(a?1:0)|(b?2:0)|(c?4:0)|(d?8:0);if(k===0||k===15)continue;
+    const S0=eH(i,j),E0=eV(i+1,j),N0=eH(i,j+1),W0=eV(i,j);
+    switch(k){case 1:case 14:add(W0,S0);break;case 2:case 13:add(S0,E0);break;case 4:case 11:add(E0,N0);break;case 8:case 7:add(N0,W0);break;
+      case 3:case 12:add(W0,E0);break;case 6:case 9:add(S0,N0);break;case 5:add(W0,S0);add(E0,N0);break;case 10:add(S0,E0);add(N0,W0);break;}}
+  const pos=e=>{const v=e>=nx*ny,q=v?e-nx*ny:e,i=q%nx,j=(q-i)/nx,t0=T[j*nx+i],t1=v?T[(j+1)*nx+i]:T[j*nx+i+1],u=clamp((L-t0)/((t1-t0)||1e-9),0,1);
+    return v?[gx0+i*res,gy0+(j+u)*res]:[gx0+(i+u)*res,gy0+j*res];};
+  const out=[];const take=(a,b)=>{const q=segs.get(a);const k=q.indexOf(b);q.splice(k,1);const r=segs.get(b);r.splice(r.indexOf(a),1);};
+  const walk=(start)=>{const ids=[start];let cur=start;for(;;){const q=segs.get(cur);if(!q||!q.length)break;const nxt=q[0];take(cur,nxt);ids.push(nxt);cur=nxt;if(cur===start)break;}return ids;};
+  // primero las abiertas (empiezan en un extremo suelto), luego las cerradas
+  for(const [e,q] of segs)if(q.length===1){const ids=walk(e);if(ids.length>1)out.push(ids.map(pos));}
+  for(const [e,q] of segs)while(q.length){const ids=walk(e);if(ids.length>2)out.push(ids.map(pos));}
+  return out;
+}
 /* Espiral continua desde el centro: una sola pasada sin levantar la fresa mientras la vuelta quepa en el área
    (no deja la marca de entrada y salida de cada círculo). Las esquinas, donde la vuelta ya se sale, quedan como arcos sueltos. */
 function spiralXY(rc,so,res){
@@ -211,6 +231,25 @@ async function genTop3(tl,st,opt={}){
     if(st.pat3==='circ')lineSet(circXY(rc,st.stepover,res),fin,false);
     else if(st.pat3==='rad')lineSet(radXY(rc,st.stepover,res),fin,false);
     else if(st.pat3==='spi')lineSet(spiralXY(rc,st.stepover,res),fin,false);
+    else if(st.pat3==='zc'){
+      /* Z constante: la fresa rodea la pieza nivel por nivel (ideal en paredes paradas, donde las pasadas paralelas dejan
+         escalones). Las zonas casi planas no tienen curvas de nivel, así que ésas se terminan con pasadas paralelas. */
+      let maxT=-Infinity;for(let i=0;i<T.length;i++)if(T[i]>maxT)maxT=T[i];
+      const dz=Math.max(0.05,st.stepover),inRc=(x,y)=>x>=rc[0]-1e-6&&x<=rc[1]+1e-6&&y>=rc[2]-1e-6&&y<=rc[3]+1e-6;
+      let last=null;
+      for(let L=maxT-dz*0.5,n=0;L>minTall+0.02&&n<2000;L-=dz,n++){
+        const loops=contourXY(T,nx,ny,res,gx0,gy0,L).filter(pl=>pl.length>3);
+        // se recorren empezando por la más cercana a donde quedó la fresa
+        while(loops.length){let bi=0,bd=Infinity;if(last)for(let q=0;q<loops.length;q++){const d=Math.hypot(loops[q][0][0]-last[0],loops[q][0][1]-last[1]);if(d<bd){bd=d;bi=q;}}
+          const pl=loops.splice(bi,1)[0];last=pl[pl.length-1];
+          const parts=[];let pts=[];for(const [x,y] of pl){if(!inRc(x,y)){if(pts.length>1)parts.push(pts);pts=[];continue;}pts.push({p:[x,y,Math.max(L,Tat(x,y))],a:[0,0,1],st:0});}
+          if(pts.length>1)parts.push(pts);for(const q of parts)passes.push({pts:q,rough:false});}
+        await progressYield(ps,0.8,'Trazando niveles…');}
+      // zonas casi planas (menos de 45°): pasadas paralelas sólo ahí
+      // pendiente medida hacia el lado más suave: así el pie y el borde de una pared cuentan como plano y no queda una tira sin terminar
+      const flat=(x,y)=>{const e=res,t=Tat(x,y),gx=Math.min(Math.abs(Tat(x+e,y)-t),Math.abs(t-Tat(x-e,y)))/e,gy=Math.min(Math.abs(Tat(x,y+e)-t),Math.abs(t-Tat(x,y-e)))/e;return gx*gx+gy*gy<1;};
+      lineSet(rasterXY(rc,Math.min(st.stepover,tl.D*0.25),st.ang,res),(x,y)=>flat(x,y)?Tat(x,y):null,false);
+    }
     else{lineSet(rasterXY(rc,st.stepover,st.ang,res),fin,false);if(st.pat3==='cross')lineSet(rasterXY(rc,st.stepover,st.ang+90,res),fin,false);}}
   if(!passes.length&&rest)return{passes:[],linkOK:()=>false,unreachedPct:0,maxDepth:0,rest}; // no quedó ningún resto que repasar
   if(!passes.length)throw new Error(opt.roughOnly?'El desbaste no generó pasadas.':'No hay nada que maquinar con estos parámetros.');

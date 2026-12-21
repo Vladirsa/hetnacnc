@@ -158,10 +158,10 @@ function syncExtrasUI(){
   $('#sup_l').checked=sup.l.on;$('#sup_r').checked=sup.r.on;$('#sup_tabs').checked=sup.tabs.on;$('#w_sup_rot').hidden=!rot;$('#w_sup_top').hidden=rot;
   $('#w_ztop').hidden=rot;$('#w_zrot').hidden=!rot;$('#z_top').value=S.zero.top;$('#z_rot').value=S.zero.rot;
   // estrategia
-  if(five&&(st.pat3==='circ'||st.pat3==='rad'||st.pat3==='spi'))st.pat3='par';
-  $$('#s_pat3 button').forEach(b=>{b.classList.toggle('on',b.dataset.v===st.pat3);b.hidden=five&&(b.dataset.v==='circ'||b.dataset.v==='rad'||b.dataset.v==='spi');});
+  if(five&&(st.pat3==='circ'||st.pat3==='rad'||st.pat3==='spi'||st.pat3==='zc'))st.pat3='par';
+  $$('#s_pat3 button').forEach(b=>{b.classList.toggle('on',b.dataset.v===st.pat3);b.hidden=five&&(b.dataset.v==='circ'||b.dataset.v==='rad'||b.dataset.v==='spi'||b.dataset.v==='zc');});
   const lin=st.pat3==='par'||st.pat3==='cross';$('#w_sang').hidden=!lin;$('#s_ang').value=st.ang;$$('#s_angq button').forEach(b=>b.classList.toggle('on',+b.dataset.v===st.ang));
-  $('#o_pat3').textContent={par:'Pasadas rectas, una junto a otra.',cross:'Dos juegos de pasadas a 90°: borra las crestas, tarda el doble.',circ:'Círculos concéntricos desde el centro del área: buen acabado en platos y medallones.',rad:'Rayos desde el centro hacia afuera: útil en piezas con forma de domo.',spi:'Una sola pasada en espiral desde el centro, sin levantar la fresa: no deja la marca de entrada de cada círculo. Ideal en medallones, platos y relieves redondos.'}[st.pat3];
+  $('#o_pat3').textContent={par:'Pasadas rectas, una junto a otra.',cross:'Dos juegos de pasadas a 90°: borra las crestas, tarda el doble.',circ:'Círculos concéntricos desde el centro del área: buen acabado en platos y medallones.',rad:'Rayos desde el centro hacia afuera: útil en piezas con forma de domo.',spi:'Una sola pasada en espiral desde el centro, sin levantar la fresa: no deja la marca de entrada de cada círculo. Ideal en medallones, platos y relieves redondos.',zc:'Z constante: la fresa rodea la pieza nivel por nivel, bajando el «paso lateral» cada vuelta. Deja lisas las paredes paradas, donde las pasadas rectas marcan escalones. Las zonas casi planas se terminan con pasadas rectas.'}[st.pat3];
   $$('#s_cutdir button').forEach(b=>b.classList.toggle('on',b.dataset.v===st.cutdir));
   $('#w_rpat').hidden=rot;$('#w_rrot').hidden=!rot||st.kind==='idx4';$('#s_rpat').value=st.rpat;$('#s_rrot').value=st.rrot;
   // fresa de desbaste: la del acabado u otra de la biblioteca (las de grabado y las brocas no desbastan)
