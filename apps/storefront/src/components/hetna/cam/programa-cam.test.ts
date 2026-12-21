@@ -37,7 +37,10 @@ describe("programa único del CAM", () => {
     expect(entradas("/mx/cam/muebles")).toEqual(["Muebles"])
     expect(entradas("/mx/cam/accesorios")).toEqual(["Diseñar"])
     expect(herramientaDeRuta("/mx/cam/accesorios")).toBe("accesorios")
-    expect(SECCIONES_DISENAR.map((s) => s.herramienta)).toEqual(["disenar", "accesorios"])
+    // la tercera es sólo una liga: lleva al Diseño libre 3D de Muebles (la pantalla sigue siendo Muebles)
+    expect(SECCIONES_DISENAR.map((s) => s.herramienta)).toEqual(["disenar", "accesorios", "armar3d"])
+    expect(SECCIONES_DISENAR[2].href).toBe("/cam/muebles?modo=libre")
+    expect(seccionesDe("armar3d")).toBe(SECCIONES_DISENAR)
   })
   test("cada herramienta unida sabe a qué pantalla pertenece", () => {
     expect(seccionesDe("accesorios")).toBe(SECCIONES_DISENAR)
