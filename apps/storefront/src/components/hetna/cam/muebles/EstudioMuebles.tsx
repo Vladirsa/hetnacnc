@@ -30,7 +30,7 @@ import { CAPAS_INICIO, capaFinal } from "@/lib/generador/capas"
 import { DISENOS_FRENTE, MATERIALES, TIRADORES, materialDe } from "@/lib/generador/componentes"
 import type { Frente } from "@/lib/generador/gabinete"
 import { dibujo } from "@/lib/generador/geo2d"
-import { claveDiseno } from "@/lib/generador/piezasTendidas"
+import { claveDiseno, piezasTendidas } from "@/lib/generador/piezasTendidas"
 import { abrirDocumento, abrirPestana, escribirDocumento, htmlEtiquetas, htmlPlanos, htmlPresupuesto, listaCorte, medidasPieza } from "@/lib/generador/planosTaller"
 import { PRECIOS_GUARDADOS, PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO, datosPresupuestoMueble, leerGuardado } from "@/lib/generador/presupuestoMueble"
 import { esAnotacion } from "@/lib/generador/rotulo"
@@ -46,6 +46,7 @@ import { BarraPasos, type PasoMueble, SiguientePaso, espacioDePaso, pasoDeEspaci
 import { SalidasMueble } from "./SalidasMueble"
 import { RecortePiezas } from "./RecortePiezas"
 import { TarjetaPieza } from "./TarjetaPieza"
+import { operacionesDePieza } from "@/lib/muebles/operaciones"
 import { RetazosTrabajo } from "./RetazosTrabajo"
 import { HojasAcomodadas } from "./HojasAcomodadas"
 import { useRetazos } from "./useRetazos"
@@ -389,10 +390,12 @@ export function EstudioMuebles() {
     const dxf = dxfHojas()
     if (dxf) bajar(`${nombreArchivo}-hojas.dxf`, dxf)
   }
-  const alCam = async () => {
-    const dxf = pagado ? dxfHojas(false) : null
+  /** Al CAM 2D: todas las hojas o, con `pieza`, sólo esa pieza (ya con los archivos de corte) */
+  const alCam = async (pieza?: number) => {
+    const una = pieza === undefined ? null : dibujo(piezasTendidas([m.piezas[pieza]]))
+    const dxf = !pagado ? null : una ? dibujoDXF({ ...una, trazos: una.trazos.map((x) => ({ ...x, capa: capaFinal(x.capa, CAPAS_INICIO) })) }) : dxfHojas(false)
     if (!dxf) return
-    const bien = await mandarACam2D(`${nombreArchivo}-hojas.dxf`, dxf, locale, { espesor: grosorDe(estado) })
+    const bien = await mandarACam2D(`${nombreArchivo}-${una ? `pieza-${numero(pieza!)}` : "hojas"}.dxf`, dxf, locale, { espesor: grosorDe(estado) })
     if (!bien) setAviso({ texto: "No se pudo pasar al CAM. Descarga el DXF y súbelo en el CAM 2D." })
   }
   // ---------------- PDF: presupuesto, planos y etiquetas (los mismos que en los otros modos) ----------------
@@ -725,7 +728,7 @@ export function EstudioMuebles() {
               <CuboVistas actual={vista.cual} elegir={(cual) => setVista((v) => ({ cual, n: v.n + 1 }))} />
 
               {/* pieza elegida */}
-              {piezaSel && medSel && <TarjetaPieza numero={numero(sel!)} nombre={piezaSel.nombre} medida={`${medSel.largo} × ${medSel.ancho} · ${medSel.grosor} mm`} material={materialDe(piezaSel.material).nombre} canto={medSel.canto} barrenos={piezaSel.barrenos.length + piezaSel.cantos.length} danada={danadas.includes(sel!)} alMarcarDanada={() => marcarDanada(sel!)} />}
+              {piezaSel && medSel && <TarjetaPieza numero={numero(sel!)} nombre={piezaSel.nombre} medida={`${medSel.largo} × ${medSel.ancho} · ${medSel.grosor} mm`} material={materialDe(piezaSel.material).nombre} canto={medSel.canto} operaciones={operacionesDePieza(piezaSel)} alCam={pagado ? () => alCam(sel!) : undefined} danada={danadas.includes(sel!)} alMarcarDanada={() => marcarDanada(sel!)} />}
 
               </div>
 
@@ -1041,7 +1044,7 @@ export function EstudioMuebles() {
 
           {/* salida: completa en el paso 4; antes, el botón que lleva al paso que sigue */}
           {paso === 4 ? (
-            <SalidasMueble ok={ok} plantilla={estado.plantilla} locale={locale} cobrando={cobrando} pagado={pagado} costo={costo} revisandoPresu={revisandoPresu} aviso={aviso} maquilar={maquilar} descargar={descargar} alCam={alCam} verPresupuesto={verPresupuesto} alPlanos={() => abrirDoc(htmlPlanos(datosDoc()))} alEtiquetas={() => abrirDoc(htmlEtiquetas(datosDoc(), 1))} alCuarto={alCuarto} alAvanzado={() => { setVueltaAvanzado((n) => n + 1); setModo("avanzado") }} />
+            <SalidasMueble ok={ok} plantilla={estado.plantilla} locale={locale} cobrando={cobrando} pagado={pagado} costo={costo} revisandoPresu={revisandoPresu} aviso={aviso} maquilar={maquilar} descargar={descargar} alCam={() => alCam()} verPresupuesto={verPresupuesto} alPlanos={() => abrirDoc(htmlPlanos(datosDoc()))} alEtiquetas={() => abrirDoc(htmlEtiquetas(datosDoc(), 1))} alCuarto={alCuarto} alAvanzado={() => { setVueltaAvanzado((n) => n + 1); setModo("avanzado") }} />
           ) : (
             <SiguientePaso paso={paso} alIr={irAPaso} />
           )}
