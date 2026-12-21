@@ -71,6 +71,10 @@ export type EstadoMueble = {
   reglas?: Partial<ReglasTaller>
   /** Divisiones verticales por dentro, repartidas parejo (0 = un solo hueco). Cada sección lleva sus repisas. */
   divisiones?: number
+  /** Repisas puestas a mano: cara de abajo de cada una, en mm desde la base. Sólo valen si son tantas como `repisas`; si no, se reparten parejo. */
+  repisasEn?: number[]
+  /** Divisiones puestas a mano: centro de cada una, en mm desde el costado izquierdo (igual: tantas como `divisiones`). */
+  divisionesEn?: number[]
   material: string
   union: TipoUnion
   tirador: Tirador
@@ -111,15 +115,28 @@ export function maxDivisiones(e: Pick<EstadoMueble, "plantilla" | "frente" | "an
 export const divisionesDe = (e: Pick<EstadoMueble, "plantilla" | "frente" | "ancho" | "grosor" | "grosorReal" | "divisiones">): number => Math.max(0, Math.min(maxDivisiones(e), Math.round(e.divisiones || 0)))
 
 /** Centro de cada división (mm desde la cara de afuera del costado izquierdo): todas las secciones del mismo ancho. `e.grosor` es el grosor con que se arma. */
-export function centrosDivisiones(e: Pick<EstadoMueble, "plantilla" | "frente" | "ancho" | "grosor" | "divisiones">): number[] | undefined {
+export function centrosDivisiones(e: Pick<EstadoMueble, "plantilla" | "frente" | "ancho" | "grosor" | "divisiones" | "divisionesEn">): number[] | undefined {
   const n = divisionesDe({ ...e, grosorReal: undefined })
   if (!n) return undefined
+  if (e.divisionesEn?.length === n) return e.divisionesEn
   const g = e.grosor
   const seccion = (e.ancho - 2 * g - n * g) / (n + 1)
   return Array.from({ length: n }, (_, k) => g + (k + 1) * seccion + k * g + g / 2)
 }
 
-const deGabinete =
+/** Las alturas puestas a mano, si corresponden a las repisas que lleva el mueble. */
+export const repisasAMano = (e: Pick<EstadoMueble, "repisas" | "repisasEn">): number[] | undefined => (e.repisas > 0 && e.repisasEn?.length === e.repisas ? e.repisasEn : undefined)
+
+// plantillas que salen del gabinete paramétrico: en ésas se pueden mover repisas y divisiones
+const GABINETES = new WeakSet<Plantilla["generar"]>()
+export const admiteInterior = (e: Pick<EstadoMueble, "plantilla">): boolean => GABINETES.has(plantillaDe(e.plantilla).generar)
+
+const deGabinete = (tipo: TipoGabinete, extra: Partial<OpcionesGabinete> = {}): Plantilla["generar"] => {
+  const generar = gabineteDe(tipo, extra)
+  GABINETES.add(generar)
+  return generar
+}
+const gabineteDe =
   (tipo: TipoGabinete, extra: Partial<OpcionesGabinete> = {}) =>
   (e: EstadoMueble): Generado => {
     const g = gabinete({
@@ -137,6 +154,7 @@ const deGabinete =
       gFrente: e.grosor,
       repisasMovibles: e.repisasMovibles,
       divisionesX: centrosDivisiones(e),
+      repisasZ: repisasAMano(e),
     })
     // dos repisas fijas a la misma altura, una a cada lado de la división: el confirmat de una entra por donde apoya la otra
     const chocan = !e.repisasMovibles && e.union === "confirmat" && e.repisas > 0 && divisionesDe({ ...e, grosorReal: undefined }) > 0
@@ -330,6 +348,14 @@ export function grosorRealValido(nominal: number, medido: unknown): number | und
   return v
 }
 
+/** Repisas y divisiones puestas a mano que traiga un diseño guardado o una liga (lo que no sirva se ignora: quedan parejas). */
+function aMano(e: Partial<EstadoMueble>, repisas: number, alto: number, ancho: number): Pick<EstadoMueble, "repisasEn" | "divisionesEn"> {
+  const lista = (v: unknown, n: number, max: number) =>
+    n > 0 && Array.isArray(v) && v.length === n && v.every((x) => typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= max) ? [...(v as number[])].sort((a, b) => a - b) : undefined
+  const r = lista(e.repisasEn, repisas, alto), d = lista(e.divisionesEn, Math.round(Number(e.divisiones) || 0), ancho)
+  return { ...(r ? { repisasEn: r } : {}), ...(d ? { divisionesEn: d } : {}) }
+}
+
 /** Deja el estado dentro de los límites de su plantilla (lo que llegue del navegador o de un guardado). */
 export function estadoValido(x: unknown): EstadoMueble | null {
   const e = x as Partial<EstadoMueble>
@@ -356,6 +382,7 @@ export function estadoValido(x: unknown): EstadoMueble | null {
     grosor: GROSORES_NOMINALES.includes(e.grosor as number) ? (e.grosor as number) : 18,
     divisiones: typeof e.divisiones === "number" && Number.isFinite(e.divisiones) ? Math.max(0, Math.min(DIVISIONES.max, Math.round(e.divisiones))) || undefined : undefined,
     grosorReal: grosorRealValido(GROSORES_NOMINALES.includes(e.grosor as number) ? (e.grosor as number) : 18, e.grosorReal),
+    ...aMano(e, param("repisas", true), param("alto"), param("ancho")),
     material: typeof e.material === "string" && materialDe(e.material).id === e.material ? e.material : b.material,
     union: UNIONES_VALIDAS.includes(e.union as TipoUnion) ? (e.union as TipoUnion) : b.union,
     tirador: TIRADORES_VALIDOS.includes(e.tirador as Tirador) ? (e.tirador as Tirador) : b.tirador,
