@@ -1,7 +1,7 @@
 // «Un mueble» y «Cuarto completo» usan el mismo mueble: aquí se traduce un mueble de «Un mueble»
 // (plantilla + medidas + frente) al mueble equivalente de la biblioteca del cuarto, para meterlo
 // ahí y seguirlo editando con todo (piezas, colores, herrajes, paso 2, exportación).
-import { type EstadoMueble, PLANTILLAS, centrosDivisiones, divisionesDe, estadoDe, estadoValido } from "@/lib/muebles/estudio"
+import { type EstadoMueble, PLANTILLAS, centrosDivisiones, divisionesDe, estadoDe, estadoValido, repisasAMano } from "@/lib/muebles/estudio"
 import { type ItemEscena, idNuevo, modeloDe } from "./escenaMuebles"
 
 /** Plantilla de «Un mueble» → modelo de la biblioteca del cuarto. Lo que no está aquí no tiene equivalente todavía. */
@@ -42,12 +42,12 @@ export function itemDesdeMueble(e: EstadoMueble, materialProyecto?: string): Ite
   if (e.plantilla === "alacena") modelo = ALTO_POR_FRENTE[e.frente] || "alto-2p"
   // el librero con puertas tiene su propio modelo
   if (e.plantilla === "librero" && e.frente !== "nada") modelo = "librero-puertas"
-  // el clóset con divisiones va al de repisas: el de colgar lleva tubo y ahí no caben divisiones
-  if (e.plantilla === "closet" && centrosDivisiones(e)?.length) modelo = "closet-repisas"
+  // el clóset con divisiones (o repisas puestas a mano) va al de repisas: el de colgar lleva tubo y ahí no caben
+  if (e.plantilla === "closet" && (centrosDivisiones(e)?.length || repisasAMano(e))) modelo = "closet-repisas"
   const base = modelo ? modeloDe(modelo) : undefined
   if (!modelo || !base) return null
   const llevaCajones = e.frente === "cajones" || e.frente === "cajon-puertas"
-  // las divisiones viajan con su lugar (repartidas parejo); el cuarto las acomoda con el grosor de su proyecto
+  // las divisiones y las repisas puestas a mano viajan con su lugar; el cuarto las acomoda con el grosor de su proyecto
   const divisiones = centrosDivisiones(e)?.map((x) => Math.round(x))
   return {
     id: idNuevo(),
@@ -58,6 +58,7 @@ export function itemDesdeMueble(e: EstadoMueble, materialProyecto?: string): Ite
     frente: e.frente,
     repisas: Math.max(0, Math.round(e.repisas)),
     ...(llevaCajones && e.cajones > 0 ? { cajones: Math.round(e.cajones) } : {}),
+    ...(repisasAMano(e) ? { repisasEn: repisasAMano(e)!.map((z) => Math.round(z)) } : {}),
     ...(e.repisasMovibles ? { movibles: true } : {}),
     ...(divisiones?.length ? { divisionesX: divisiones } : {}),
     ...(e.material && e.material !== materialProyecto ? { material: e.material } : {}),
@@ -96,8 +97,9 @@ export const puedeEditarSolo = (it: Pick<ItemEscena, "modelo">) => !!PLANTILLA_D
 /** Lo que «Un mueble» no guarda de una pieza del cuarto (se avisa antes de llevarla). */
 export function perdidasAlEditarSolo(it: ItemEscena): string[] {
   const x: string[] = []
-  if (it.repisasEn?.length) x.push("las alturas de repisa a mano")
-  if (it.divisionesX?.length) x.push(estadoDesdeItem(it)?.divisiones ? "el lugar exacto de las divisiones (quedan repartidas parejo)" : "las divisiones verticales")
+  const e = estadoDesdeItem(it)
+  if (it.repisasEn?.length && !e?.repisasEn) x.push("las alturas de repisa a mano")
+  if (it.divisionesX?.length && !e?.divisionesEn) x.push(e?.divisiones ? "el lugar exacto de las divisiones (quedan repartidas parejo)" : "las divisiones verticales")
   if (it.piezas && Object.keys(it.piezas).length) x.push("los cambios a piezas sueltas")
   if (it.cajonesInt) x.push("los cajones interiores")
   if (it.herraje) x.push("el herraje propio")
@@ -112,7 +114,7 @@ export function estadoDesdeItem(it: ItemEscena, materialProyecto?: string): Esta
   // la pieza nueva del cuarto no trae frente, repisas ni cajones: son los de la receta de su modelo
   const r = modeloDe(it.modelo)?.receta
   const frente = it.frente ?? r?.frente
-  const repisas = it.repisas ?? r?.repisas
+  const repisas = it.repisasEn?.length ?? it.repisas ?? r?.repisas
   const cajones = it.cajones ?? r?.cajones
   const e = estadoValido({
     ...base,
@@ -123,11 +125,14 @@ export function estadoDesdeItem(it: ItemEscena, materialProyecto?: string): Esta
     ...(repisas !== undefined ? { repisas } : {}),
     ...(cajones ? { cajones } : {}),
     repisasMovibles: !!it.movibles,
-    // de vuelta viaja cuántas son; en «Un mueble» quedan repartidas parejo
-    ...(it.divisionesX?.length ? { divisiones: it.divisionesX.length } : {}),
+    ...(it.repisasEn?.length ? { repisasEn: it.repisasEn } : {}),
+    ...(it.divisionesX?.length ? { divisiones: it.divisionesX.length, divisionesEn: it.divisionesX } : {}),
     material: it.material || materialProyecto || base.material,
   })
   // sólo se queda con las divisiones que este mueble sí puede llevar
-  if (e) e.divisiones = divisionesDe(e) || undefined
+  if (e) {
+    e.divisiones = divisionesDe(e) || undefined
+    if (e.divisionesEn?.length !== e.divisiones) delete e.divisionesEn
+  }
   return e
 }
