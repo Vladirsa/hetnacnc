@@ -28,6 +28,7 @@ import { mandarPaqueteACotizador, materialRouterMDF, slugArchivo } from "@/lib/g
 import { mandarACam2D, mandarALaboratorio } from "@/lib/generador/aLaboratorio"
 import { FUENTES, cargarFuente } from "@/lib/generador/fuentes"
 import { textoATrazos } from "@/lib/generador/textoTrazos"
+import { solidosDeDibujo } from "@/lib/disenador/solidos"
 import { GADGETS, type Valores, valoresIniciales } from "@/lib/disenador/gadgets"
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
 import { BIBLIOTECA, IMANES, type TipoIman, cortarPorLimite, formasDeVector, fraccionar, imanEn, recortar, reparar } from "@/lib/disenador/herramientas"
@@ -2597,12 +2598,30 @@ export function DisenadorVectorial() {
   const hayRelieve = !!doc.relieve?.pasos.length
   const { malla, fina } = useRelieveVivo(doc, hayRelieve)
   const grises = useMemo(() => (verAlturas && verModo !== "3d" ? imagenGrises(malla) : null), [malla, verAlturas, verModo])
-  // sin relieve, la vista 3D enseña la hoja con los vectores visibles encima
-  const trazos3D = useMemo(() => {
-    if (verModo === "2d" || hayRelieve) return undefined
+  // sin relieve, la vista 3D enseña lo que saldrá de la máquina: las piezas con cuerpo (cortes, cajeados, barrenos)
+  // y, como líneas sobre la cara, lo que no quita material a fondo (grabados, guías, vectores abiertos)
+  const vista3D = useMemo(() => {
+    if (verModo === "2d" || hayRelieve) return null
     const capas = new Map(doc.capas.map((c) => [c.id, c]))
-    return doc.formas.filter((f) => capas.get(f.capa)?.visible !== false).map((f) => ({ pts: aplanar(f), cerrada: !!f.cerrada, color: capas.get(f.capa)?.color ?? "#1B1B18" }))
-  }, [doc.formas, doc.capas, verModo, hayRelieve])
+    const visibles = doc.formas.filter((f) => capas.get(f.capa)?.visible !== false)
+    const planas = visibles.map((f) => {
+      const c = capas.get(f.capa)
+      return { pts: aplanar(f), cerrada: !!f.cerrada, op: c && c.maquinar !== false ? operacionDe(c) : "guia", color: c?.color ?? "#1B1B18" }
+    })
+    const r = solidosDeDibujo(planas, doc.hoja)
+    const usadas = new Set(r.usadas)
+    return { ...r, trazos: planas.filter((_, i) => !usadas.has(i)).map((p) => ({ pts: p.pts, cerrada: p.cerrada, color: p.color })) }
+  }, [doc.formas, doc.capas, doc.hoja, verModo, hayRelieve])
+  const nota3D = useMemo(() => {
+    if (!vista3D) return undefined
+    const partes = [
+      vista3D.piezas ? `${vista3D.piezas} ${t(vista3D.piezas === 1 ? "pieza" : "piezas")}` : t("La hoja completa (sin cortes cerrados)"),
+      vista3D.cajeados ? `${vista3D.cajeados} ${t(vista3D.cajeados === 1 ? "cajeado" : "cajeados")} (${(doc.hoja.espesor / 3).toFixed(1)} mm; ${t("la profundidad real se fija en Maquinar")})` : "",
+      vista3D.barrenos ? `${vista3D.barrenos} ${t(vista3D.barrenos === 1 ? "barreno" : "barrenos")}` : "",
+    ]
+    return partes.filter(Boolean).join(" · ")
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vista3D, doc.hoja.espesor])
   // al partir o juntar la pantalla el lienzo cambia de ancho: se vuelve a encuadrar el dibujo para no dejarlo fuera
   const modoVisto = useRef(verModo)
   useEffect(() => {
@@ -3123,7 +3142,7 @@ export function DisenadorVectorial() {
         </div>
         {verModo !== "2d" && (
           <div className="relative min-h-[300px] min-w-0 flex-1 border-t border-[#1F2937] lg:border-l lg:border-t-0">
-            <div className="absolute inset-0"><Vista3D malla={hayRelieve ? malla : null} espesor={doc.hoja.espesor} cuatro={false} hoja={doc.hoja} trazos={trazos3D} /></div>
+            <div className="absolute inset-0"><Vista3D malla={hayRelieve ? malla : null} espesor={doc.hoja.espesor} cuatro={false} hoja={doc.hoja} trazos={vista3D?.trazos} solidos={vista3D?.solidos} nota={nota3D} /></div>
           </div>
         )}
         </div>
