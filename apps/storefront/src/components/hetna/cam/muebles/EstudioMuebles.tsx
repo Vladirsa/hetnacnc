@@ -108,11 +108,21 @@ export function EstudioMuebles() {
   // los 4 pasos (Diseño, Herrajes, Despiece y hojas, Corte y cotizar) y lo que se ve en el centro
   const [paso, setPaso] = useState<PasoMueble>(1)
   const [espacio, setEspacioSolo] = useState<Espacio>("diseno")
+  // la vista 3D como la dejó el usuario, para la propuesta del cliente (el 3D se desmonta al salir de Diseño)
+  const refClave = useRef("")
+  const captura = useRef<((o?: { ancho: number }) => string | null) | null>(null)
+  const foto = useRef<{ de: string; img: string } | null>(null)
+  const tomarFoto = (de: string) => {
+    const img = captura.current?.({ ancho: 1400 })
+    if (img) foto.current = { de, img }
+  }
   const setEspacio = (e: Espacio) => {
+    if (e !== "diseno") tomarFoto(refClave.current)
     setEspacioSolo(e)
     setPaso((p) => pasoDeEspacio(e, p))
   }
   const irAPaso = (n: PasoMueble) => {
+    if (n > 2) tomarFoto(refClave.current)
     setPaso(n)
     setEspacioSolo((e) => espacioDePaso(n, e))
   }
@@ -367,6 +377,7 @@ export function EstudioMuebles() {
 
   // ---------------- salidas ----------------
   const clave = claveDiseno(JSON.stringify({ ...calculado, nombre: "", divisiones: undefined, hoja: hojaId, veta: conVeta, ...(divisionesDe(calculado) ? { div: divisionesDe(calculado) } : {}) }))
+  refClave.current = clave
   const pagado = !!pagados[clave]
   const costo = creditosDescarga("mueble", m.piezas.length)
   const nombreArchivo = (estado.nombre || plantilla.nombre).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "mueble"
@@ -436,7 +447,9 @@ export function EstudioMuebles() {
         w.close()
         return setAviso({ texto: r.noAutenticado ? "Inicia sesión para ver el presupuesto: con tu cuenta gratis tienes 1 al mes." : r.mensaje, login: r.noAutenticado, creditos: r.cupo })
       }
-      escribirDocumento(w, htmlPresupuesto(datosDoc(), p))
+      if (espacio === "diseno") tomarFoto(clave)
+      // la foto sólo vale si es de este mismo diseño
+      escribirDocumento(w, htmlPresupuesto(datosDoc(), { ...p, imagen: foto.current?.de === clave ? foto.current.img : undefined }))
     } catch {
       w.close()
       setAviso({ texto: "No se pudo armar el presupuesto. Intenta de nuevo." })
@@ -726,7 +739,7 @@ export function EstudioMuebles() {
             <div className="relative flex min-h-0 flex-1 flex-col bg-[#0F151E]">
               <div className="relative min-h-[320px] flex-1">
               {ok ? (
-                <Mueble3D piezas={piezas3D} accesorios={m.accesorios} colocacion={escena?.colocacion} ambiente={escena?.ambiente} seleccion={sel} resaltar={resaltadas} explotar={explotar} abrir={abierto ? 1 : 0} aperturas={aperturas} rayosX={rayosX} realista={realista} cotas={cotas && !realista && !abierto} editable={false} ajustar={ajustar} vista={vista} alSeleccionar={(i) => { setRama(null); setSel(i) }} />
+                <Mueble3D piezas={piezas3D} accesorios={m.accesorios} colocacion={escena?.colocacion} ambiente={escena?.ambiente} seleccion={sel} resaltar={resaltadas} explotar={explotar} abrir={abierto ? 1 : 0} aperturas={aperturas} capturar={captura} rayosX={rayosX} realista={realista} cotas={cotas && !realista && !abierto} editable={false} ajustar={ajustar} vista={vista} alSeleccionar={(i) => { setRama(null); setSel(i) }} />
               ) : (
                 <div className="grid h-full place-items-center px-6 text-center text-[14px] text-white/55">
                   <T>{m.errores[0] || "Elige un mueble."}</T>
