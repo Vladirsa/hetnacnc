@@ -63,6 +63,10 @@ export type EstadoMueble = {
   repisas: number
   cajones: number
   zoclo: number
+  /** Costados recortados adelante, hasta el zoclo, para que quepa la punta del pie. */
+  recorteFrente?: boolean
+  /** Costados recortados atrás, para arrimar el mueble a una pared con zoclo. */
+  recorteAtras?: boolean
   frente: Frente
   grosor: number
   /** Grosor que de verdad mide el tablero (con vernier). Si falta, se usa el nominal. */
@@ -155,6 +159,8 @@ const gabineteDe =
       repisasMovibles: e.repisasMovibles,
       divisionesX: centrosDivisiones(e),
       repisasZ: repisasAMano(e),
+      // con espiga, la mortaja del zoclo quedaría abierta en la orilla del recorte: se le deja material
+      recorteCostados: { frente: e.recorteFrente, atras: e.recorteAtras, deja: e.union === "espiga" ? 12 : 0 },
     })
     // dos repisas fijas a la misma altura, una a cada lado de la división: el confirmat de una entra por donde apoya la otra
     const chocan = !e.repisasMovibles && e.union === "confirmat" && e.repisas > 0 && divisionesDe({ ...e, grosorReal: undefined }) > 0
@@ -296,6 +302,9 @@ export const ESTILOS: { id: string; nombre: string; nota: string; material: stri
   { id: "rustico", nombre: "Rústico", nota: "Triplay de pino con su veta", material: "triplay-pino", tirador: "jaladera", disenoFrente: "liso" },
 ]
 
+/** Desde este fondo (mm) el mueble nuevo nace con espacio para el pie. */
+const FONDO_PARA_PIE = 450
+
 export const plantillaDe = (id: string) => PLANTILLAS.find((p) => p.id === id) || PLANTILLAS[0]
 
 export function estadoDe(id: string): EstadoMueble {
@@ -309,6 +318,9 @@ export function estadoDe(id: string): EstadoMueble {
     repisas: p.inicio.repisas ?? 0,
     cajones: p.inicio.cajones ?? 3,
     zoclo: p.inicio.zoclo ?? 0,
+    // un mueble nuevo con zoclo nace con el espacio de atrás; el de adelante, sólo si es hondo: en
+    // uno angosto y alto le quita apoyo y se puede ir de frente
+    ...(GABINETES.has(p.generar) && p.inicio.zoclo ? { recorteAtras: true, ...(p.inicio.fondo >= FONDO_PARA_PIE ? { recorteFrente: true } : {}) } : {}),
     frente: p.inicio.frente ?? "nada",
     grosor: 18,
     material: p.material,
@@ -378,6 +390,11 @@ export function estadoValido(x: unknown): EstadoMueble | null {
     repisas: param("repisas", true),
     cajones: param("cajones", true),
     zoclo: param("zoclo"),
+    // lo guardado antes de que existiera el recorte se queda como se diseñó: costados rectos. Sin
+    // recorte no se escribe el dato: así su clave de cobro es la de siempre y no se vuelve a cobrar
+    recorteFrente: undefined,
+    recorteAtras: undefined,
+    ...(GABINETES.has(p.generar) && p.limites.zoclo ? { ...(e.recorteFrente === true ? { recorteFrente: true } : {}), ...(e.recorteAtras === true ? { recorteAtras: true } : {}) } : {}),
     frente: p.frentes.includes(e.frente as Frente) ? (e.frente as Frente) : b.frente,
     grosor: GROSORES_NOMINALES.includes(e.grosor as number) ? (e.grosor as number) : 18,
     divisiones: typeof e.divisiones === "number" && Number.isFinite(e.divisiones) ? Math.max(0, Math.min(DIVISIONES.max, Math.round(e.divisiones))) || undefined : undefined,
@@ -605,8 +622,8 @@ export function catalogoParaIA() {
 
 /** Respuesta de la IA → estado del estudio (acotado a la plantilla; el estilo pone material y frentes). */
 export function estadoDesdeIA(r: { plantilla: string; nombre: string; ancho: number; alto: number; fondo: number; repisas: number; cajones: number; frente: string; estilo: string }): EstadoMueble | null {
-  const base = estadoValido({ plantilla: r.plantilla })
-  if (!base) return null
+  if (!PLANTILLAS.some((p) => p.id === r.plantilla)) return null
+  const base = estadoDe(r.plantilla)
   const p = plantillaDe(r.plantilla)
   const estilo = ESTILOS.find((x) => x.id === r.estilo)
   const medida = (k: Param, v: number) => (p.limites[k] && v > 0 ? v : base[k])

@@ -24,12 +24,16 @@ export function codigoDiseno(e: EstadoMueble): string {
   const limpio = (estadoValido(e) || estadoDe(e.plantilla)) as Record<string, unknown>
   const c: Record<string, unknown> = {}
   for (const k of new Set([...Object.keys(base), ...Object.keys(limpio)])) {
-    if (k === "plantilla" || k === "reglas") continue
+    if (["plantilla", "reglas", "recorteFrente", "recorteAtras"].includes(k)) continue
     if (JSON.stringify(limpio[k]) !== JSON.stringify(base[k])) c[k] = limpio[k] ?? null
   }
   // el nombre del mueble sólo es el título de la pantalla: se recorta para que el QR no se haga fino
   if (typeof c.nombre === "string") c.nombre = c.nombre.slice(0, NOMBRE_MAX)
-  const d: { p: string; c?: Record<string, unknown>; r?: ReglasTaller } = { p: e.plantilla }
+  const d: { p: string; z?: number; c?: Record<string, unknown>; r?: ReglasTaller } = { p: e.plantilla }
+  // z = recorte de los costados en el zoclo (1 adelante, 2 atrás). Siempre se escribe si lo hay: una
+  // etiqueta impresa antes de que existiera no lo trae, y así se sabe que esa pieza se cortó recta
+  const z = (limpio.recorteFrente ? 1 : 0) + (limpio.recorteAtras ? 2 : 0)
+  if (z) d.z = z
   if (Object.keys(c).length) d.c = c
   if (!reglasDeInicio(e.reglas)) d.r = reglasValidas(e.reglas)
   return aTexto64(new TextEncoder().encode(JSON.stringify(d)))
@@ -38,10 +42,11 @@ export function codigoDiseno(e: EstadoMueble): string {
 /** El diseño que trae un código (o null si el código no sirve). Todo pasa por los mismos límites que un diseño guardado. */
 export function disenoDeCodigo(codigo: string): EstadoMueble | null {
   try {
-    const d = JSON.parse(new TextDecoder().decode(deTexto64(codigo))) as { p?: unknown; c?: Record<string, unknown>; r?: unknown }
+    const d = JSON.parse(new TextDecoder().decode(deTexto64(codigo))) as { p?: unknown; z?: unknown; c?: Record<string, unknown>; r?: unknown }
     if (typeof d.p !== "string") return null
     const cambios = Object.fromEntries(Object.entries(d.c && typeof d.c === "object" ? d.c : {}).map(([k, v]) => [k, v === null ? undefined : v]))
-    const e = estadoValido({ ...cambios, plantilla: d.p })
+    const z = typeof d.z === "number" ? d.z : 0
+    const e = estadoValido({ ...cambios, plantilla: d.p, recorteFrente: (z & 1) > 0, recorteAtras: (z & 2) > 0 })
     if (!e) return null
     return d.r && typeof d.r === "object" && !reglasDeInicio(d.r as Partial<ReglasTaller>) ? { ...e, reglas: reglasValidas(d.r as Partial<ReglasTaller>) } : e
   } catch {
