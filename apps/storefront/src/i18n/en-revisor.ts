@@ -2,6 +2,17 @@
 // y lib/muebles/revisor.ts). Las frases con números se traducen con reglas.
 export const EN_REVISOR: Record<string, string> = {
   "Revisor del diseño": "Design reviewer",
+  "Espacio en los costados": "Side panel notches",
+  "Adelante (pie)": "Front (toe space)",
+  "Atrás (pared)": "Back (wall)",
+  "Recorta los costados adelante para que quepa la punta del pie": "Notches the sides at the front so your toes fit",
+  "Recorta los costados atrás para arrimar el mueble a una pared con zoclo": "Notches the sides at the back so the unit sits against a wall with a baseboard",
+  "Los costados llevan el mismo hueco que el zoclo.": "The sides are notched to match the toe kick.",
+  "Los costados bajan rectos hasta el piso.": "The sides run straight down to the floor.",
+  "Espacio adelante": "Front notch",
+  "Sin espacio adelante": "No front notch",
+  "Espacio atrás": "Back notch",
+  "Sin espacio atrás": "No back notch",
   "Urgente": "Urgent",
   "Conviene revisar": "Worth checking",
   "Sugerencia": "Suggestion",
