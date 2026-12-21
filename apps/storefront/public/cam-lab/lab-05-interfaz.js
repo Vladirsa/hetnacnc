@@ -177,6 +177,21 @@ async function askPost(clase,descargar){
   if(!r.ok&&!d.candado&&!d.mensaje)d.mensaje=r.status===413?'El trabajo es demasiado grande para posprocesarlo. Sube el paso lateral o simplifica la pieza.':'No se pudo armar el programa (error '+r.status+').';
   return d;
 }
+/* Mapa movimiento → línea del archivo (llega comprimido en pares [salto, cuántos]). Con él la simulación dice en qué
+   línea va y «Ir a la línea» lleva la fresa al punto donde la máquina se detuvo. */
+function unpackLineMap(mapa,n){
+  if(!Array.isArray(mapa)||!n)return null;const out=new Int32Array(n);let i=0,l=-1;
+  for(let q=0;q+1<mapa.length;q+=2){const d=mapa[q]|0;for(let c=mapa[q+1]|0;c>0&&i<n;c--){l+=d;out[i++]=l;}}
+  return i===n?out:null;
+}
+// línea del archivo (1 = primera) → tiempo de simulación; null si no hay mapa
+function timeOfLine(line){
+  const lo=S.gcode&&S.gcode.lineOf;if(!lo||!S.moves||lo.length!==S.moves.length)return null;
+  const want=Math.max(0,Math.min(S.gcode.total,line|0)-1);let a=0,b=lo.length-1;
+  while(a<b){const m=(a+b)>>1;if(lo[m]<want)a=m+1;else b=m;} // primer movimiento que termina en esa línea o después
+  return S.moves[a].cum;
+}
+function gotoLine(line){const t=timeOfLine(line);if(t===null)return false;setPlaying(false);if(t<SIM.t-1e-9)resetStockCut();SIM.t=t;stockSolid(true);return true;} // igual que mover la barra: hacia atrás se rehace el material
 let previewSeq=0,previewTimer=0;
 function askPreview(){
   clearTimeout(previewTimer);const clase=outKind();if(S.post.out==='json'||(clase==='gcode'&&(!S.moves||S.stale)))return;
@@ -184,7 +199,7 @@ function askPreview(){
   previewTimer=setTimeout(async()=>{
     let d;try{d=await askPost(clase,false);}catch(e){d={mensaje:'No se pudo conectar para armar el programa. Revisa tu conexión.'};}
     if(seq!==previewSeq)return;
-    const o=d.ok?{vista:d.vista,total:d.total,kb:d.kb}:{error:d.mensaje||'No se pudo armar el programa.',vista:'',total:0,kb:0};
+    const o=d.ok?{vista:d.vista,total:d.total,kb:d.kb,lineOf:unpackLineMap(d.mapa,S.moves?S.moves.length:0)}:{error:d.mensaje||'No se pudo armar el programa.',vista:'',total:0,kb:0};
     if(clase==='gcode')S.gcode=o;else S.outs[clase]=o;
     refreshOutputs();if(clase==='gcode'&&S.moves&&!S.stale)renderReport();
   },350);
@@ -277,6 +292,12 @@ function initChrome(){
   $('#simPlay').addEventListener('click',()=>{if(!S.moves)return;if(SIM.t>=simTotal())SIM.t=0,resetStockCut();setPlaying(!SIM.playing);});
   $('#simReset').addEventListener('click',()=>{setPlaying(false);SIM.t=0;resetStockCut();});
   $('#simEnd').addEventListener('click',async()=>{if(!S.moves)return;setPlaying(false);stockSolid(true);SIM.t=simTotal();setBusy('Simulando remoción de material…',0);const pose=poseAt(SIM.t);let guard=0;while(!advanceCut(pose.i,pose.f,20000)&&guard++<5000){setBusy('Simulando remoción de material…',SIM.cutIdx/S.moves.length);await tick();}setBusy(null);});
+  // «Ir a la línea»: el número que marca el control o el editor de texto cuando el programa se detiene
+  const gl=$('#simLine');const irLinea=()=>{const v=parseInt(String(gl.value).replace(/[^0-9]/g,''),10);if(!v)return;gl.classList.toggle('bad',!gotoLine(v));};
+  gl.addEventListener('change',irLinea);gl.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();irLinea();gl.blur();}});
+  // clic en una línea de la vista previa: la simulación salta a ese punto
+  $('#outText').addEventListener('click',e=>{if(S.post.out!=='gcode'||!S.gcode||!S.gcode.vista)return;const ta=e.target;if(ta.selectionStart!==ta.selectionEnd)return;
+    const ln=ta.value.slice(0,ta.selectionStart).split('\n').length;if(ln<=S.gcode.vista.split('\n').length&&gotoLine(ln))gl.value=ln;});
   const sc=$('#simScrub');sc.addEventListener('pointerdown',()=>SIM.scrubbing=true);sc.addEventListener('pointerup',()=>SIM.scrubbing=false);
   sc.addEventListener('input',()=>{if(!S.moves)return;const t=sc.value/1000*simTotal();if(t<SIM.t-1e-9){resetStockCut();}SIM.t=t;stockSolid(true);});
   $('#simSpeed').addEventListener('change',e=>SIM.mult=+e.target.value);

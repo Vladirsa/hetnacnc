@@ -29,6 +29,8 @@ const MAX_BYTES = 40 * 1024 * 1024
 const MAX_MOVIMIENTOS = 600_000
 const MAX_ESTADO = 60_000
 const LINEAS_DE_VISTA = 80
+// tope del mapa movimiento → línea que viaja con la vista previa (si un trabajo lo rebasa, simplemente no se manda)
+const MAX_MAPA = 400_000
 const descomprimir = promisify(gunzip)
 const EJES_ROTATIVOS: Record<string, number> = { xyz: 0, xyza: 1, ab_mixed: 2, ac_table: 2, bc_table: 2, bc_head: 2 }
 
@@ -69,7 +71,17 @@ const CORRER = new vm.Script(`(function (e) {
     mv.pm = linearOut(mv, m, tl, tcp); moves[i] = mv; prev = p;
   }
   S.moves = moves;
-  return postProcess().text;
+  const r = postProcess();
+  // En qué línea del archivo queda cada movimiento, comprimido: pares [salto de línea, cuántos movimientos seguidos].
+  // Son sólo números de línea (no el texto), así que la vista previa puede llevarlos sin entregar el programa.
+  const mapa = [];
+  let antes = -1, d0 = null, cuenta = 0;
+  for (let i = 0; i < n; i++) {
+    const d = r.lineOf[i] - antes; antes = r.lineOf[i];
+    if (d === d0) cuenta++; else { if (cuenta) mapa.push(d0, cuenta); d0 = d; cuenta = 1; }
+  }
+  if (cuenta) mapa.push(d0, cuenta);
+  return { text: r.text, mapa };
 })`)
 
 // Ronda 9 (Sam, /us): los comentarios del G-code salían en español. Si la
@@ -152,12 +164,15 @@ export async function POST(req: Request) {
   if (clase === "gcode" && !cab.n) return mal("No hay trayectoria que posprocesar.")
 
   let texto: string
+  let mapa: number[] | undefined
   try {
     const scripts = await cargarMotor()
     const contexto = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
     for (const s of scripts) s.runInContext(contexto, { timeout: 5000 })
-    const correr = CORRER.runInContext(contexto) as (e: unknown) => string
-    texto = vm.runInContext("f(e)", Object.assign(contexto, { f: correr, e: { estado: cab.estado, clase, n: cab.n, rot: cab.rot, P, A, T } }), { timeout: 25_000 })
+    const correr = CORRER.runInContext(contexto) as (e: unknown) => string | { text: string; mapa: number[] }
+    const salida = vm.runInContext("f(e)", Object.assign(contexto, { f: correr, e: { estado: cab.estado, clase, n: cab.n, rot: cab.rot, P, A, T } }), { timeout: 25_000 }) as string | { text: string; mapa: number[] }
+    if (typeof salida === "string") texto = salida
+    else { texto = salida.text; mapa = Array.from(salida.mapa) }
   } catch (e) {
     const m = e instanceof Error ? e.message : ""
     if (m !== "entrada") console.error("[cam] falló el posprocesado 3D", e)
@@ -168,7 +183,7 @@ export async function POST(req: Request) {
 
   const lineas = texto.split("\n")
   if (!cab.descargar) {
-    return NextResponse.json({ ok: true, vista: lineas.slice(0, LINEAS_DE_VISTA).join("\n"), total: lineas.length, kb: Math.round(texto.length / 102.4) / 10 })
+    return NextResponse.json({ ok: true, vista: lineas.slice(0, LINEAS_DE_VISTA).join("\n"), total: lineas.length, kb: Math.round(texto.length / 102.4) / 10, ...(mapa && mapa.length <= MAX_MAPA ? { mapa } : {}) })
   }
   // Los ejes salen de la máquina declarada, no de lo que diga el navegador
   const kin = String((cab.estado as { machine?: { kin?: unknown } })?.machine?.kin)

@@ -153,6 +153,9 @@ dl.kv dd{margin:0;font:500 12.5px/1.5 var(--f-mono);text-align:right;font-varian
 .simbar{position:absolute;left:10px;right:10px;bottom:10px;z-index:2;display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:10px;padding:7px 10px;backdrop-filter:blur(6px)}
 .simbar .ib{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;flex:none}
 .simbar .ib svg{width:15px;height:15px}
+.simbar .goline{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--ink-3);flex:none}
+.simbar .goline input{width:64px;padding:5px 6px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:inherit;font:inherit;font-variant-numeric:tabular-nums;text-align:right}
+.simbar .goline input.bad{border-color:var(--bad)}
 .simbar .ib.play{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .simbar input[type=range]{flex:1;accent-color:var(--accent);min-width:60px}
 .simbar .time{font:500 12px/1 var(--f-mono);color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -352,7 +355,7 @@ label.c input{width:17px;height:17px}
   body.noreport{--R:0px}body.noreport .report{display:none}
 }
 @media (max-width:1240px){.icob.lay{display:none}.topbar{margin-top:10px}.steps button{font-size:10.5px;letter-spacing:0;white-space:nowrap}}
-@media (max-width:860px){.topbar{border-radius:14px}.dro{top:auto;bottom:84px}.simbar{gap:8px;padding:8px 10px}.simbar #simEnd{display:none}.simbar .ib.play{width:38px;height:38px}.simbar select{padding:6px 4px}}
+@media (max-width:860px){.topbar{border-radius:14px}.dro{top:auto;bottom:84px}.simbar{gap:8px;padding:8px 10px}.simbar #simEnd{display:none}.simbar .goline{font-size:0}.simbar .goline input{font-size:12px;width:54px}.simbar .ib.play{width:38px;height:38px}.simbar select{padding:6px 4px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* coordenadas: casi opacas y encima de todo, para que la pieza o el porta de atrás no las tapen */
 .hud.dro{z-index:4;background:color-mix(in srgb,var(--panel) 97%,transparent);-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -862,6 +865,7 @@ label.c input{width:17px;height:17px}
       <button class="ib" id="simEnd" aria-label="Ir al final"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M11 2h2v12h-2zM2 2l8 6-8 6z"/></svg></button>
       <input type="range" id="simScrub" min="0" max="1000" value="0" aria-label="Posición de la simulación">
       <select id="simSpeed" aria-label="Velocidad"><option value="5">×5</option><option value="20">×20</option><option value="60" selected>×60</option><option value="200">×200</option><option value="600">×600</option></select>
+      <label class="goline" title="Escribe el número de línea donde se detuvo el programa y la simulación salta a ese punto">Línea<input id="simLine" inputmode="numeric" autocomplete="off" aria-label="Ir a la línea del programa"></label>
       <span class="time" id="simTime">0:00 / 0:00</span>
     </div>
     <div class="busy" id="busy" hidden><div class="box"><span id="busyText">Calculando…</span><div class="bar"><i id="busyBar"></i></div></div></div>
@@ -882,8 +886,8 @@ label.c input{width:17px;height:17px}
 <script src="vendor/three-r128/OBJLoader.js"></script>
 <script src="lab-01-motor.js?v=r8"></script>
 <script src="lab-02-estrategias.js?v=r17"></script>
-<script src="lab-04-escena.js?v=r17"></script>
-<script src="lab-05-interfaz.js?v=r16"></script>
+<script src="lab-04-escena.js?v=r18"></script>
+<script src="lab-05-interfaz.js?v=r17"></script>
 <script src="lab-06-bibliotecas.js?v=r12"></script>
 <script src="lab-07-proyectos.js?v=r4"></script>
 <script>
