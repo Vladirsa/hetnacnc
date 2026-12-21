@@ -1053,3 +1053,41 @@ test("espacio de la máquina: avisa si el material no pasa bajo el puente o pega
   assert.equal(r.cuadradaPega.problems[0].k, "table", "pero con 43 ya no (cuenta la diagonal, no el lado)")
   assert.equal(r.mesaBasculante.checked, false)
 })
+
+// ---------- Repaso de restos en 4.º eje ----------
+test("repaso de restos en 4.º eje: la fresa chica limpia el canal que la grande no alcanzó, y sólo ahí", async () => {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance, setTimeout })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  const r = JSON.parse(await vm.runInContext(`(async function(){
+  globalThis.progressYield = async()=>{};
+  S.machine = JSON.parse(JSON.stringify(MACHINES.r4)); S.frame = "rot"; S.fixtures = [];
+  // barra cuadrada de 20 con un canal de 3 mm de ancho y 4 de hondo todo alrededor
+  S.M = buildMesh([[[-20,-6,-6],[20,6,6]],[[-20,-10,-10],[-1.5,10,10]],[[1.5,-10,-10],[20,10,10]]].flatMap(b => Array.from(boxTris(b[0], b[1]))));
+  S.stock = { type: "cyl", r: 15, x0: -20, x1: 20, rPart: Math.hypot(10, 10) }; S.zero = { top: "tc", rot: "c" };
+  { const sp = surfacePoints(S.M); S.cloudSpacing = sp.spacing; S.cloudF = buildPointGrid(sp.pts, Math.max(sp.spacing * 3, 1.2)); S.cloudC = buildPointGrid(sp.pts, Math.max(6, S.M.diag / 18)); S.cloudN = sp.pts.length / 3 | 0; }
+  const tl = tool(); tl.type = "ball"; tl.D = 6;
+  const dt = JSON.parse(JSON.stringify(tl)); dt.id = 9901; dt.num = 9; dt.type = "flat"; dt.D = 2; S.tools.push(dt);
+  const st = { ...S.strat, kind: "rot4", pattern: "spiral", stepover: 0.8, step: 0.5, allow: 0, rough: false, cutdir: "zig", area: { on: false } };
+  const rf = await genRot4(tl, st, { keepLeft: true });
+  const rd = await genRot4(dt, { ...st, stepover: 0.3, step: 0.3 }, { rest: { left: rf.left, thr: 0.1, dd: 1 } });
+  rd.passes.forEach(p => { p.tid = dt.id; });
+  let xmin = 1e9, xmax = -1e9, rmin = 1e9, n = 0; for (const p of rd.passes) for (const q of p.pts) { xmin = Math.min(xmin, q.p[0]); xmax = Math.max(xmax, q.p[0]); rmin = Math.min(rmin, Math.hypot(q.p[1], q.p[2])); n++; }
+  const m1 = buildMoves({ ...rf }, st), m2 = buildMoves({ ...rf, passes: rf.passes.concat(rd.passes) }, st);
+  const c1 = cutCompare(m1), c2 = cutCompare(m2);
+  return JSON.stringify({ fin: rf.passes.length, det: rd.passes.length, rest: { cells: rd.rest.cells, pct: rd.rest.pct, maxLeft: rd.rest.maxLeft, levels: rd.rest.levels }, xmin, xmax, rmin, n,
+    antes: { g: c1.gougeMax, max: c1.excessMax, within: c1.within }, despues: { g: c2.gougeMax, max: c2.excessMax, within: c2.within }, rs: rapidStockCheck(m2).hits, cambios: m2.filter((x, i) => i && x.tid !== m2[i - 1].tid).length });})()`, ctx)) as {
+    det: number; rest: { cells: number; pct: number; maxLeft: number; levels: number }; xmin: number; xmax: number; rmin: number
+    antes: { g: number; max: number }; despues: { g: number; max: number; within: number }; rs: number; cambios: number
+  }
+  assert.ok(r.rest.cells > 0 && r.rest.pct < 15, `el resto es sólo el canal (${r.rest.pct} %)`)
+  assert.ok(r.rest.maxLeft > 3.5 && r.rest.maxLeft < 5.2, `la bola de 6 deja casi todo el canal (${r.rest.maxLeft} mm)`)
+  assert.ok(r.xmin > -3 && r.xmax < 3, `el repaso no sale de la zona del canal (X ${r.xmin} a ${r.xmax})`)
+  assert.ok(Math.abs(r.rmin - 6) < 0.05, `llega al fondo del canal, radio 6 (${r.rmin})`)
+  assert.ok(r.antes.max > 4 && r.antes.g === 0)
+  assert.ok(r.despues.max < 0.15, `después no queda material (${r.despues.max} mm)`)
+  assert.equal(r.despues.g, 0, "y no corta de más")
+  assert.equal(r.despues.within, 100)
+  assert.equal(r.rs, 0, "ningún rápido entra al material")
+  assert.equal(r.cambios, 1)
+})

@@ -170,9 +170,9 @@ function syncExtrasUI(){
   $('#s_rtool').value=String(st.roughTool||0);$('#w_rtool').hidden=!st.rough;
   const rtl=st.rough&&st.roughTool?S.tools.find(t=>t.id===st.roughTool):null;
   $('#o_rtool').textContent=rtl?`El programa desbasta con T${rtl.num}, se retira, pide el cambio a T${tool().num} y hace el acabado. Avance de desbaste: ${feedsCalc(rtl).feed.toLocaleString('es-MX')} mm/min a ${feedsCalc(rtl).rpm.toLocaleString('es-MX')} RPM. Mide el largo de las dos fresas en tu máquina antes de correrlo.`:'';
-  // repaso de restos: sólo 3 ejes; se ofrecen las fresas más delgadas que la del acabado
+  // repaso de restos: 3 ejes y 4.º eje continuo; se ofrecen las fresas más delgadas que la del acabado
   {const t0=tool(),chicas=S.tools.filter(t=>t.id!==S.toolId&&t.type!=='drill'&&t.D<t0.D-1e-6);
-    $('#w_detail').hidden=st.kind!=='top3';
+    $('#w_detail').hidden=st.kind!=='top3'&&st.kind!=='rot4';
     if(st.detailTool&&!chicas.some(t=>t.id===st.detailTool))st.detailTool=0;
     $('#s_detail').checked=!!st.detail;$('#w_dtool').hidden=!st.detail;
     $('#s_dtool').innerHTML=(chicas.length?'<option value="0">Elige la fresa…</option>':'<option value="0">No tienes una fresa más delgada en tu biblioteca</option>')+chicas.map(t=>`<option value="${t.id}">T${+t.num||0} · ${esc(t.name)} · Ø${+t.D||0}</option>`).join('');

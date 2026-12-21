@@ -304,16 +304,46 @@ async function genRot4(tl,st,opt={}){
     for(let k=0;k<=n;k++){const th=k*dth;const x=px0+th/(2*Math.PI)*so;if(x>px1)break;pts.push(pt(x,th,rfn(x,th)));}passes.push({pts,rough});};
   const lines=(so,rfn,rough)=>{const nL=Math.max(8,Math.round(2*Math.PI*rT/so));let rev=st.cutdir==='rev';const n=Math.ceil((px1-px0)/resx);
     for(let l=0;l<nL;l++){const th=2*Math.PI*l/nL;const pts=[];for(let k=0;k<=n;k++){const x=px0+(px1-px0)*k/n;pts.push(pt(x,th,rfn(x,th)));}if(rev)pts.reverse();if(st.cutdir==='zig')rev=!rev;passes.push({pts,rough});}};
-  if(st.rough){let minT=Infinity;for(let i=0;i<Tm.length;i+=5)if(Tm[i]<minT)minT=Tm[i];const dA=st.rallow-st.allow;
+  /* Lo que esta fresa DEJA (radio de la superficie que queda en cada punto de la pieza) y, con otra fresa más chica,
+     el repaso sólo donde quedó resto. Misma idea que en 3 ejes, sobre la rejilla (X, ángulo). */
+  let left=null,rest=null;
+  if(opt.keepLeft){const E=new Float32Array(nx*nt);
+    for(let ix=0;ix<nx;ix++){for(let it=0;it<nt;it++){const r0=Rm[ix*nt+it];if(r0<=0){E[ix*nt+it]=0;continue;}let best=1e9;
+        for(let dx=-krx;dx<=krx;dx++){const jx=ix+dx;if(jx<0||jx>=nx)continue;const dxm=dx*resx;if(Math.abs(dxm)>R)continue;const row=jx*nt;
+          for(let dt=-w;dt<=w;dt++){let jt=it-dt;if(jt<0)jt+=nt;else if(jt>=nt)jt-=nt;const y=r0*sinT[dt+w];if(y>R||y<-R)continue;const d=Math.hypot(dxm,y);if(d>R)continue;
+            const v=(Tm[row+jt]+hOf(d))/cosT[dt+w];if(v<best)best=v;}}
+        E[ix*nt+it]=best;}
+      await progressYield(ps,0.8,'Midiendo lo que deja la fresa…');}
+    left={E,Rm,nx,nt,resx,dT,gx0,allow:st.allow};}
+  if(opt.rest){const L=opt.rest.left,thr=opt.rest.thr,dd=opt.rest.dd;
+    const cellL=(x,th)=>{const i=Math.round((x-L.gx0)/L.resx);if(i<0||i>=L.nx)return -1;let j=Math.round(th/L.dT)%L.nt;if(j<0)j+=L.nt;return i*L.nt+j;};
+    const Eat=(x,th)=>{const c=cellL(x,th);return c<0?0:L.E[c];};
+    const raw=new Uint8Array(nx*nt);let nRaw=0,maxLeft=0,area=0;
+    for(let ix=0;ix<nx;ix++)for(let it=0;it<nt;it++){const c=cellL(gx0+ix*resx,it*dT);if(c<0||L.Rm[c]<=0)continue;area++;const d=L.E[c]-L.Rm[c]-L.allow;if(d>thr){raw[ix*nt+it]=1;nRaw++;if(d>maxLeft)maxLeft=d;}}
+    const need=new Uint8Array(nx*nt);
+    for(let ix=0;ix<nx;ix++)for(let it=0;it<nt;it++){if(!raw[ix*nt+it])continue;for(let dx=-krx;dx<=krx;dx++){const jx=ix+dx;if(jx<0||jx>=nx)continue;for(let dt=-w;dt<=w;dt++){let jt=it+dt;if(jt<0)jt+=nt;else if(jt>=nt)jt-=nt;need[jx*nt+jt]=1;}}}
+    const needAt=(x,th)=>{const i=Math.round((x-gx0)/resx);if(i<0||i>=nx)return false;let j=Math.round(th/dT)%nt;if(j<0)j+=nt;return need[i*nt+j]===1;};
+    const levels=nRaw?clamp(Math.ceil(maxLeft/dd),1,12):0;
+    rest={cells:nRaw,pct:area?nRaw/area*100:0,maxLeft,levels,needAt,Eat,dd};
+    // espiral alrededor de la pieza, cortada en tramos: sólo se queda donde hay resto
+    const so=st.stepover,dth=Math.max(resx,0.2)/rT,turns=(px1-px0)/so,n=Math.min(400000,Math.ceil(turns*2*Math.PI/dth));
+    for(let k=1;k<=levels;k++){const last=k===levels;let pts=[];const flush=()=>{if(pts.length>1)passes.push({pts,rough:false});pts=[];};
+      for(let q=0;q<=n;q++){const th=q*dth,x=px0+th/(2*Math.PI)*so;if(x>px1)break;if(!needAt(x,th)){flush();continue;}
+        const t=Tat(x,th);let r=t;if(!last){r=Eat(x,th)-k*dd;if(r<=t+0.02){flush();continue;}}
+        pts.push(pt(x,th,r));}
+      flush();}
+  }
+  if(st.rough&&!opt.rest){let minT=Infinity;for(let i=0;i<Tm.length;i+=5)if(Tm[i]<minT)minT=Tm[i];const dA=st.rallow-st.allow;
     for(let L=stock.r-st.rsd;;L-=st.rsd){const lv=Math.max(L,minT+dA);const rf=(x,th)=>Math.max(lv,Tat(x,th)+dA);if(st.rrot==='lines')lines(st.rso,rf,true);else spiral(st.rso,Math.max(resx*3,1.2),rf,true);if(lv<=minT+dA)break;}}
-  if(!opt.roughOnly){if(st.pattern==='lines')lines(st.stepover,Tat,false);else spiral(st.stepover,Math.max(resx,0.2),Tat,false);}
+  if(!opt.roughOnly&&!opt.rest){if(st.pattern==='lines')lines(st.stepover,Tat,false);else spiral(st.stepover,Math.max(resx,0.2),Tat,false);}
+  if(!passes.length&&rest)return{passes:[],unreachedPct:0,maxDepth:0,rest};
   if(!passes.length)throw new Error('El desbaste no generó pasadas.');
   const chk=checker(tl,st);let n=0;const tot=passes.reduce((s,p)=>s+p.pts.length,0);
   for(const p2 of passes){for(let i=0;i<p2.pts.length;i+=3){const q=p2.pts[i];if(chk(q.p,q.a,true)){for(let k=Math.max(0,i-2);k<=Math.min(p2.pts.length-1,i+2);k++)p2.pts[k].st=2;}}
     n+=p2.pts.length;await progressYield(ps,0.8+0.2*n/tot,'Verificando zanco, porta y sujeción…');}
   passes.forEach(p=>p.pts=simplify(p.pts));
   let minT=Infinity;for(let i=0;i<Tm.length;i+=3)if(Tm[i]<minT)minT=Tm[i];
-  return {passes,unreachedPct:cells?unreached/cells*100:0,maxDepth:stock.r-minT};
+  return {passes,unreachedPct:cells?unreached/cells*100:0,maxDepth:stock.r-minT,left,rest};
 }
 // ---- 4º eje indexado: la pieza gira a un ángulo fijo por cara y cada cara se maquina en 3 ejes ----
 // En cada cara la herramienta apunta al eje de giro (dirección d) y barre líneas a lo largo de X,
