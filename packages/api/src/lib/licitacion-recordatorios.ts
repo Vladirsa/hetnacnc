@@ -3,7 +3,7 @@
 //
 //   1. Cliente con propuestas que no ha elegido (la solicitud ya cerró): a los
 //      2 y a los 5 días del cierre.
-//   2. Cliente que eligió y no ha pagado: a 1 y a 3 días de elegir.
+//   2. Cliente que eligió y no ha pagado: a 1, 3, 7 y 14 días de elegir.
 //   3. Taller con una contraoferta sin responder: a las 24 y a las 72 horas.
 //   4. Taller con hitos de producción atrasados: al día de atraso y luego cada
 //      3 días mientras siga atrasado (si mueve la fecha, la cuenta empieza de nuevo).
@@ -18,6 +18,8 @@ import { HITO_PLANO, T_PLANO } from "./licitacion-plano"
 export const T_RECORDATORIO = "hetna_recordatorio"
 const DIA = 86_400_000
 const HORA = 3_600_000
+/** Días desde que el cliente eligió taller en que se le recuerda el pago. */
+export const PASOS_PAGO = [DIA, 3 * DIA, 7 * DIA, 14 * DIA]
 
 let listo = false
 export async function asegurarRecordatorios(knex: any) {
@@ -95,17 +97,17 @@ export async function pendientes(knex: any, ahora = new Date()): Promise<Pendien
     }
   }
 
-  // 2. Eligió y no ha pagado (hasta 7 días)
+  // 2. Eligió y no ha pagado (hasta 21 días)
   if ("etapa_desde" in cols) {
     const sinPagar = (await knex(T_SOLICITUD)
       .where({ estado: "elegida" })
       .where((q: any) => q.whereNull("pago_estado").orWhereNot({ pago_estado: "pagado" }))
-      .where("etapa_desde", ">=", new Date(t - 7 * DIA))
+      .where("etapa_desde", ">=", new Date(t - 21 * DIA))
       .where("etapa_desde", "<=", new Date(t - DIA))
       .limit(200)
       .select([...sel, "etapa_desde"])) as any[]
     for (const s of sinPagar) {
-      const n = paso(t - new Date(s.etapa_desde).getTime(), [DIA, 3 * DIA])
+      const n = paso(t - new Date(s.etapa_desde).getTime(), PASOS_PAGO)
       if (n) out.push({ tipo: "pagar", clave: `pagar:${s.id}:${n}`, n, s })
     }
   }
