@@ -63,7 +63,7 @@ export const AHORRO_PASO_MM = 2
 
 const SEPARACION = 8.35
 const MARGEN = 10
-const opcionesHoja = (h: { largo: number; ancho: number }, conVeta: boolean) => ({ largo: h.largo, ancho: h.ancho, separacion: SEPARACION, margen: MARGEN, conVeta, etiquetas: false })
+const opcionesHoja = (h: { largo: number; ancho: number }, conVeta: boolean, separacion = SEPARACION) => ({ largo: h.largo, ancho: h.ancho, separacion, margen: MARGEN, conVeta, etiquetas: false })
 const r1 = (n: number) => Math.round(n * 10) / 10
 const ORDEN: Record<Nivel, number> = { urgente: 0, atencion: 1, info: 2 }
 
@@ -231,9 +231,9 @@ export type AyudaBusqueda = {
  * Prueba bajar el ancho, el alto o el fondo de 2 en 2 mm (hasta 30) y devuelve la
  * bajada más chica con la que el mueble cabe en menos hojas. null si no hay.
  */
-export async function buscarAhorroHoja(e: Pick<EntradaRevisor, "estado" | "hoja" | "conVeta"> & { hojasActuales: number }, ayuda: AyudaBusqueda = {}): Promise<Sugerencia | null> {
+export async function buscarAhorroHoja(e: Pick<EntradaRevisor, "estado" | "hoja" | "conVeta"> & { hojasActuales: number; /** separación de corte del taller (si no, la de inicio) */ separacion?: number }, ayuda: AyudaBusqueda = {}): Promise<Sugerencia | null> {
   const limites = plantillaDe(e.estado.plantilla).limites
-  const opciones = opcionesHoja(e.hoja, e.conVeta)
+  const opciones = opcionesHoja(e.hoja, e.conVeta, e.separacion)
   let mejor: { medida: MedidaAjustable; baja: number; nuevo: number; hojas: number } | null = null
 
   for (const medida of MEDIDAS) {
