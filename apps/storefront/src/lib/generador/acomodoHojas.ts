@@ -18,7 +18,7 @@ import { largoRotulo, rotulo } from "./rotulo"
 
 type P = [number, number]
 export type Veta = "largo" | "ancho" | "libre"
-export type PiezaHoja = { id: string; nombre: string; trazos: Trazo[]; veta: Veta; cantidad: number; /** número fijo de la pieza (sólo con cantidad 1): para volver a cortarla con el mismo número que ya lleva */ numero?: number }
+export type PiezaHoja = { id: string; nombre: string; trazos: Trazo[]; veta: Veta; cantidad: number; /** número fijo de la pieza (sólo con cantidad 1): para volver a cortarla con el mismo número que ya lleva */ numero?: number; /** veta continua: la pieza va pegada a otras, como un solo bloque; `x`, `y` = dónde queda su esquina dentro del bloque (sólo con cantidad 1) */ bloque?: { id: string; x: number; y: number } }
 export type OpcionesHoja = {
   largo: number
   ancho: number
@@ -45,7 +45,7 @@ export const HOJAS_TABLERO: { id: string; nombre: string; largo: number; ancho: 
 ]
 
 type R = { x: number; y: number; w: number; h: number }
-type Item = { id: string; nombre: string; n: number; w: number; h: number; veta: Veta }
+type Item = { id: string; nombre: string; n: number; w: number; h: number; veta: Veta; /** bloque de veta continua: sus piezas, y si va girado a fuerza */ partes?: { it: Item; x: number; y: number }[]; fija?: boolean }
 
 const caja = (ts: Trazo[]) => {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
@@ -62,6 +62,7 @@ const caja = (ts: Trazo[]) => {
 function orientaciones(it: Item, conVeta: boolean): [number, number, boolean][] {
   const normal: [number, number, boolean] = [it.w, it.h, false]
   const girada: [number, number, boolean] = [it.h, it.w, true]
+  if (it.fija !== undefined) return [it.fija ? girada : normal]
   if (!conVeta || it.veta === "libre") return [normal, girada]
   const largoEnX = it.veta === "largo"
   // el lado largo de la pieza en X (veta a lo largo) o en Y (atravesada)
@@ -144,16 +145,38 @@ export function acomodarEnTablero(piezas: PiezaHoja[], o: OpcionesHoja): Acomodo
     (a, b) => b.w + b.h - (a.w + a.h),
     (a, b) => Math.min(b.w, b.h) - Math.min(a.w, a.h) || b.w * b.h - a.w * a.h,
   ]
+  // veta continua: las piezas de un bloque se acomodan como una sola, pegadas y en su orden
+  const sueltos = [...items]
+  const deBloque = new Map<string, { it: Item; x: number; y: number }[]>()
+  for (const p of piezas) {
+    if (!p.bloque || Math.round(p.cantidad) !== 1) continue
+    const it = items.find((x) => x.id === p.id)!
+    deBloque.set(p.bloque.id, [...(deBloque.get(p.bloque.id) || []), { it, x: p.bloque.x, y: p.bloque.y }])
+  }
+  for (const [id, partes] of deBloque) {
+    if (partes.length < 2) continue
+    // todas deben pedir el mismo giro (si no, la veta no correría igual en todas)
+    const giros = partes.map((q) => orientaciones(q.it, o.conVeta))
+    const fija = giros.every((g) => g.length === 1) ? giros[0][0][2] : undefined
+    if (fija !== undefined && giros.some((g) => g[0][2] !== fija)) continue
+    if (fija === undefined && giros.some((g) => g.length === 1)) continue
+    const w = Math.max(...partes.map((q) => q.x + q.it.w)), h = Math.max(...partes.map((q) => q.y + q.it.h))
+    const bloque: Item = { id: `bloque:${id}`, nombre: partes.map((q) => q.it.nombre).join(" + "), n: 0, w, h, veta: partes[0].it.veta, partes, fija }
+    // un bloque que no cabe en la hoja se deshace: sus piezas van sueltas
+    if (!orientaciones(bloque, o.conVeta).some(([a, b]) => a + s <= W + 1e-6 && b + s <= H + 1e-6)) continue
+    sueltos.splice(sueltos.indexOf(partes[0].it), 1, bloque)
+    for (const q of partes.slice(1)) sueltos.splice(sueltos.indexOf(q.it), 1)
+  }
   let mejor: ReturnType<typeof empacar> | null = null
   let puntaje = Infinity
   // órdenes fijos y, además, varios órdenes revueltos (con semilla: siempre da lo mismo)
   let semilla = 12345
   const azar = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647
-  const intentos: Item[][] = ordenes.map((orden) => [...items].sort(orden))
-  const vueltas = items.length > 150 ? 6 : 24
+  const intentos: Item[][] = ordenes.map((orden) => [...sueltos].sort(orden))
+  const vueltas = sueltos.length > 150 ? 6 : 24
   for (let k = 0; k < vueltas; k++) {
     // el orden por área, con algunos cambios de lugar
-    const base = [...items].sort(ordenes[k % ordenes.length])
+    const base = [...sueltos].sort(ordenes[k % ordenes.length])
     for (let c = 0; c < Math.max(2, base.length / 4); c++) {
       const i = Math.floor(azar() * base.length), j = Math.min(base.length - 1, i + 1 + Math.floor(azar() * 4))
       ;[base[i], base[j]] = [base[j], base[i]]
@@ -172,6 +195,17 @@ export function acomodarEnTablero(piezas: PiezaHoja[], o: OpcionesHoja): Acomodo
       }
     }
   const res = mejor || { hojas: [], noCaben: [] }
+  // cada bloque se abre en sus piezas, ya en su lugar (girado completo, si el bloque se giró)
+  const porBloque = new Map(sueltos.filter((x) => x.partes).map((x) => [x.id, x]))
+  for (const hj of res.hojas) {
+    hj.col = hj.col.flatMap((c) => {
+      const b = porBloque.get(c.id)
+      if (!b) return [c]
+      return b.partes!.map((q) => (c.girada ? { id: q.it.id, nombre: q.it.nombre, n: q.it.n, x: c.x + b.h - q.y - q.it.h, y: c.y + q.x, w: q.it.h, h: q.it.w, girada: true } : { id: q.it.id, nombre: q.it.nombre, n: q.it.n, x: c.x + q.x, y: c.y + q.y, w: q.it.w, h: q.it.h, girada: false }))
+    })
+    hj.usado = hj.col.reduce((t, c) => t + c.w * c.h, 0)
+  }
+  res.noCaben = res.noCaben.flatMap((it) => (it.partes ? it.partes.map((q) => q.it) : [it]))
 
   // dibujo: hojas una debajo de otra, cada pieza en su lugar (Y del dibujo hacia arriba)
   const trazos: Trazo[] = []
