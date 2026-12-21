@@ -53,6 +53,7 @@ import { HojasAcomodadas } from "./HojasAcomodadas"
 import { useRetazos } from "./useRetazos"
 import { retazosDeAcomodo } from "@/lib/muebles/retazos"
 import { GrosorReal } from "./GrosorReal"
+import { ligaPieza } from "@/lib/muebles/ligaPieza"
 import { ReglasDelTaller, useReglasTaller } from "./ReglasTaller"
 import { reglasDeInicio, reglasValidas } from "@/lib/generador/reglasTaller"
 import { ArbolEstructura } from "./ArbolEstructura"
@@ -413,7 +414,7 @@ export function EstudioMuebles() {
   const nombreUnion = UNIONES_MUEBLE.find((u) => u.id === estado.union)?.nombre || estado.union
   const datosDoc = () => {
     const ajustes = leerGuardado(PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO)
-    return { nombre: estado.nombre || plantilla.nombre, m, union: nombreUnion, taller: String(ajustes.taller || "") || undefined, vetaLarga: () => conVeta, numero, caraArriba: true }
+    return { nombre: estado.nombre || plantilla.nombre, m, union: nombreUnion, taller: String(ajustes.taller || "") || undefined, vetaLarga: () => conVeta, numero, caraArriba: true, ligaPieza: (i: number) => ligaPieza(window.location.origin, locale, calculado, i, numero(i)) }
   }
   const abrirDoc = (html: string) => {
     setAviso(abrirDocumento(html) ? null : { texto: "Permite las ventanas emergentes para ver el documento." })

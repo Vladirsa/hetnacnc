@@ -136,6 +136,8 @@ export type DatosDoc = {
   caraArriba?: boolean
   /** Número que lleva grabado cada pieza en la hoja (índice de m.piezas → número). Sin él, su lugar en la lista + 1. */
   numero?: (indice: number) => number
+  /** Liga que abre la pieza en el celular (va en el QR de su etiqueta). Sin ella, el QR lleva sólo el texto de la pieza. */
+  ligaPieza?: (indice: number) => string
 }
 
 /** El número de la pieza en planos y etiquetas: el mismo que va grabado en la hoja de corte. */
@@ -197,7 +199,7 @@ export function htmlPlanos(d: DatosDoc): string {
 export function htmlEtiquetas(d: DatosDoc, copias = 1): string {
   const css = `@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font:9px/1.2 Arial,sans-serif;color:#111}
 .hoja{width:210mm;height:296mm;display:grid;grid-template-columns:repeat(3,70mm);grid-auto-rows:37mm;page-break-after:always;overflow:hidden}.hoja:last-child{page-break-after:auto}
-.e{display:flex;gap:2mm;padding:2.5mm 3mm;overflow:hidden;border:0.1mm dashed #ccc}.e svg{width:24mm;height:24mm;flex:none}.t{min-width:0;display:flex;flex-direction:column;gap:0.6mm}
+.e{display:flex;gap:2mm;padding:2.5mm 3mm;overflow:hidden;border:0.1mm dashed #ccc}.e svg{width:24mm;height:24mm;flex:none}.e.q svg{width:30mm;height:30mm}.t{min-width:0;display:flex;flex-direction:column;gap:0.6mm}
 .n{font-size:13px;font-weight:700}.p{font-size:10.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m{font-size:12px;font-weight:700}.g{color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media screen{body{background:#e9e6df}.hoja{background:#fff;margin:10px auto;box-shadow:0 1px 4px #0002}.barra{position:sticky;top:0;background:#1d1d1b;color:#fff;padding:8px 12px;text-align:center;font:13px Arial}.barra button{font:600 13px Arial;padding:6px 14px;margin-left:8px;cursor:pointer}}
 @media print{.barra{display:none}.e{border-color:transparent}}`
@@ -208,9 +210,9 @@ export function htmlEtiquetas(d: DatosDoc, copias = 1): string {
       const mat = materialDe(p.material).nombre
       const veta = materialDe(p.material).veta ? (d.vetaLarga?.(p.nombre) === false ? " · veta ↕" : " · veta ↔") : ""
       const texto = `HETNA|${d.nombre.slice(0, 40)}|#${numeroDePieza(d, i)}|${p.nombre.slice(0, 40)}|${md.largo}x${md.ancho}x${md.grosor}|${mat}|canto ${md.canto}`
-      ets.push(`<div class="e">${svgQR(texto, 90)}<div class="t"><span class="n">#${numeroDePieza(d, i)}${copias > 1 ? ` <span class="g">(${c + 1}/${copias})</span>` : ""}</span><span class="p">${esc(p.nombre)}</span><span class="m">${md.largo} × ${md.ancho}</span><span class="g">${md.grosor} mm · ${esc(mat)}</span><span class="g">Canto ${md.canto}${veta}${p.barrenos.length ? ` · ${p.barrenos.length} barr.` : ""}</span><span class="g">${esc(d.nombre)}</span></div></div>`)
+      ets.push(`<div class="e${d.ligaPieza ? " q" : ""}">${svgQR(d.ligaPieza ? d.ligaPieza(i) : texto, d.ligaPieza ? 114 : 90)}<div class="t"><span class="n">#${numeroDePieza(d, i)}${copias > 1 ? ` <span class="g">(${c + 1}/${copias})</span>` : ""}</span><span class="p">${esc(p.nombre)}</span><span class="m">${md.largo} × ${md.ancho}</span><span class="g">${md.grosor} mm · ${esc(mat)}</span><span class="g">Canto ${md.canto}${veta}${p.barrenos.length ? ` · ${p.barrenos.length} barr.` : ""}</span><span class="g">${esc(d.nombre)}</span></div></div>`)
     })
-  let c = `<div class="barra">${ets.length} etiquetas de 70 × 37 mm (hoja A4 de 24) <button onclick="print()">Imprimir</button></div>`
+  let c = `<div class="barra">${ets.length} etiquetas de 70 × 37 mm (hoja A4 de 24)${d.ligaPieza ? " · escanea el QR con el celular para abrir la pieza" : ""} <button onclick="print()">Imprimir</button></div>`
   for (let i = 0; i < ets.length; i += 24) c += `<section class="hoja">${ets.slice(i, i + 24).join("")}</section>`
   return envolver(`Etiquetas ${d.nombre}`, c, css)
 }
