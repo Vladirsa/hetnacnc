@@ -1023,3 +1023,33 @@ test("porta contra material: también en 4.º eje (fresa hacia el eje de giro)",
   assert.ok(r.corto.depth > 2.5 && r.corto.depth < 4.2, `se mete cerca de 4 mm, menos lo que curva el cilindro (${r.corto.depth})`)
   assert.equal(r.largo.hits, 0)
 })
+
+// ---------- ¿Cabe el material en la máquina? ----------
+test("espacio de la máquina: avisa si el material no pasa bajo el puente o pega con la mesa al girar", () => {
+  type C = { checked: boolean; problems: { k: string; need: number; have: number }[] }
+  const r = enLab<Record<string, C>>(`
+    const caja = { type: "box", min: [0, 0, -60], max: [100, 100, 0] }, barra = { type: "cyl", r: 40, x0: 0, x1: 300 }, cuadrada = { type: "cyl", r: 50, sq: 30, x0: 0, x1: 300 };
+    const m3 = (o) => ({ kin: "xyz", ...o }), m4 = (o) => ({ kin: "xyza", ...o });
+    return {
+      sinMedidas: clearanceCheck(m3({}), caja, "top"),
+      cabe: clearanceCheck(m3({ gantryZ: 120 }), caja, "top"),
+      noPasa: clearanceCheck(m3({ gantryZ: 61 }), caja, "top"),
+      rotSinAltura: clearanceCheck(m4({ gantryZ: 200 }), barra, "rot"),
+      rotCabe: clearanceCheck(m4({ gantryZ: 200, axisH: 90 }), barra, "rot"),
+      pegaMesa: clearanceCheck(m4({ axisH: 41 }), barra, "rot"),
+      pegaPuente: clearanceCheck(m4({ gantryZ: 130, axisH: 90 }), barra, "rot"),
+      cuadradaLibre: clearanceCheck(m4({ axisH: 45 }), cuadrada, "rot"),
+      cuadradaPega: clearanceCheck(m4({ axisH: 43 }), cuadrada, "rot"),
+      mesaBasculante: clearanceCheck({ kin: "ac_table", gantryZ: 10, axisH: 10 }, barra, "rot"),
+    };`)
+  assert.equal(r.sinMedidas.checked, false, "sin medidas capturadas no se revisa ni se avisa")
+  assert.deepEqual(r.cabe, { checked: true, problems: [] })
+  assert.deepEqual(r.noPasa.problems.map((p) => p.k), ["gantry"], "60 de alto con 61 de claro: falta la holgura de 2 mm")
+  assert.equal(r.rotSinAltura.checked, false, "en rotativo hace falta la altura del centro")
+  assert.equal(r.rotCabe.problems.length, 0)
+  assert.deepEqual(r.pegaMesa.problems.map((p) => p.k), ["table"], "radio 40 con el centro a 41")
+  assert.deepEqual(r.pegaPuente.problems.map((p) => [p.k, p.need]), [["gantry", 130]], "90 + 40 = 130 no pasa bajo 130")
+  assert.equal(r.cuadradaLibre.problems.length, 0, "barra cuadrada de 60: barre 42.4 mm de radio, con 45 libra")
+  assert.equal(r.cuadradaPega.problems[0].k, "table", "pero con 43 ya no (cuenta la diagonal, no el lado)")
+  assert.equal(r.mesaBasculante.checked, false)
+})

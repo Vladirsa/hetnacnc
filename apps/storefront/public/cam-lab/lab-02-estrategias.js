@@ -730,6 +730,21 @@ function rapidStockCheck(moves){
   }
   return out;
 }
+/* ¿Cabe el material en la máquina? Dos medidas que se toman con flexómetro:
+     gantryZ = claro bajo el puente (de la mesa a la parte más baja del puente)
+     axisH   = altura del centro del rotativo sobre la mesa
+   Con ellas se avisa, antes de calcular nada, si el material no pasa bajo el puente o si pega con la mesa al girar.
+   0 = medida sin capturar: esa parte no se revisa. Se pide una holgura de 2 mm. */
+function clearanceCheck(m=S.machine,st=S.stock,frame=S.frame){
+  const out={checked:false,problems:[]};if(!m||!st)return out;const g=+m.gantryZ||0,h=+m.axisH||0,gap=2;
+  if(st.type==='box'&&frame==='top'){if(!g)return out;out.checked=true;const H=st.max[2]-st.min[2];
+    if(H>g-gap)out.problems.push({k:'gantry',need:H,have:g});return out;}
+  if(st.type!=='cyl'||(m.kin!=='xyza'&&m.kin!=='ab_mixed'))return out; // mesas basculantes: la pieza se inclina, no aplica esta cuenta
+  const R=st.sq?st.sq*Math.SQRT2:st.r; // una barra cuadrada barre su diagonal al girar
+  if(h){out.checked=true;if(R>h-gap)out.problems.push({k:'table',need:R,have:h});
+    if(g&&h+R>g-gap)out.problems.push({k:'gantry',need:h+R,have:g});}
+  out.sweep=R;return out;
+}
 /* Zanco, portaherramienta y husillo contra el MATERIAL que todavía no se corta. La revisión de arriba (checker) los
    compara con la pieza terminada; pero en una cavidad honda lo que estorba es la pared de material en bruto que la fresa
    aún no ha quitado alrededor: la fresa cabe, el porta no. Se repite el programa sobre el material y, en cada punto, se

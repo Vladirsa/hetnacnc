@@ -604,6 +604,12 @@ label.c input{width:17px;height:17px}
             <label class="f">Largo<input id="m_spL" type="number" min="0" max="600" step="5"></label>
           </div>
           <p class="hint">El motor que va arriba del porta. Se revisa que no pegue contra la pieza, el plato ni el contrapunto. Los husillos de router miden 65, 80, 100 o 125 mm de diámetro. Con 0 no se revisa.</p>
+          <h2>Espacio de tu máquina (mm)</h2>
+          <div class="row">
+            <label class="f">Claro bajo el puente<input id="m_gantryZ" type="number" min="0" max="2000" step="1"></label>
+            <label class="f" id="w_axisH">Altura del centro del rotativo<input id="m_axisH" type="number" min="0" max="1000" step="1"></label>
+          </div>
+          <p class="hint">Se miden con flexómetro: de la mesa a la parte más baja del puente, y de la mesa al centro del mandril del rotativo. Con ellas se avisa si el material no pasa bajo el puente o pega con la mesa al girar. Con 0 no se revisa.</p>
         </div>
       </section>
 
@@ -891,9 +897,9 @@ label.c input{width:17px;height:17px}
 <script src="vendor/three-r128/STLLoader.js"></script>
 <script src="vendor/three-r128/OBJLoader.js"></script>
 <script src="lab-01-motor.js?v=r9"></script>
-<script src="lab-02-estrategias.js?v=r21"></script>
-<script src="lab-04-escena.js?v=r21"></script>
-<script src="lab-05-interfaz.js?v=r17"></script>
+<script src="lab-02-estrategias.js?v=r22"></script>
+<script src="lab-04-escena.js?v=r22"></script>
+<script src="lab-05-interfaz.js?v=r18"></script>
 <script src="lab-06-bibliotecas.js?v=r14"></script>
 <script src="lab-07-proyectos.js?v=r4"></script>
 <script>
