@@ -20,6 +20,44 @@ export type Tarifa = {
   gramo?: number
   // Descuentos por volumen (dic 2026): desde N piezas, pct % menos (1–50)
   descuentos?: { desde: number; pct: number }[]
+  // "Mis precios" (dic 2026): $ por m² según el material (mdf, acrilico, acero…).
+  // Si el cliente dice su material y el taller le puso precio, manda sobre m2.
+  materiales?: Partial<Record<FamiliaMaterial, number>>
+}
+
+/** Familias de material con precio propio en "Mis precios" (corte plano). */
+export const FAMILIAS_MATERIAL = ["mdf", "madera", "melamina", "acrilico", "pvc", "aluminio", "acero", "inox"] as const
+export type FamiliaMaterial = (typeof FAMILIAS_MATERIAL)[number]
+
+/** "MDF 6 mm", "acrílico blanco", "lámina de acero inoxidable"… → familia, o null si no se reconoce. */
+export function familiaMaterial(texto: unknown): FamiliaMaterial | null {
+  const t = String(texto || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  if (!t.trim()) return null
+  if (/\bmdf\b|fibracel/.test(t)) return "mdf"
+  if (/melamina/.test(t)) return "melamina"
+  if (/acrilico|acrylic|plexi/.test(t)) return "acrilico"
+  if (/\bpvc\b|trovicel|sintra/.test(t)) return "pvc"
+  if (/inox/.test(t)) return "inox"
+  if (/aluminio|aluminum/.test(t)) return "aluminio"
+  if (/acero|lamina negra|placa|fierro|hierro|steel/.test(t)) return "acero"
+  if (/triplay|madera|pino|cedro|parota|encino|contrachapad|plywood|wood/.test(t)) return "madera"
+  return null
+}
+
+/** $/m² que aplica: el del material del cliente si el taller lo puso; si no, el general. */
+export function m2DeTarifa(t: Tarifa, material?: FamiliaMaterial | null): number {
+  const propio = material ? t.materiales?.[material] || 0 : 0
+  return propio > 0 ? propio : t.m2
+}
+
+const leerMateriales = (v: unknown): Partial<Record<FamiliaMaterial, number>> => {
+  const out: Partial<Record<FamiliaMaterial, number>> = {}
+  if (!v || typeof v !== "object") return out
+  for (const k of FAMILIAS_MATERIAL) {
+    const n = num((v as Record<string, unknown>)[k])
+    if (n > 0) out[k] = n
+  }
+  return out
 }
 
 // Clave: el proceso tal cual aparece en SERVICIOS_SOLICITUD ("Corte láser"…)
@@ -30,7 +68,7 @@ export const PROCESOS_TARIFA = ["Corte láser", "Corte CNC", "Corte plasma"] as 
 export const PROCESOS_TARIFA_3D = ["Maquinado CNC", "Torno CNC", "Impresión 3D"] as const
 
 /** ¿La tarifa sirve para piezas planas (corte)? */
-export const esTarifa2D = (t: Tarifa) => t.m2 > 0 || (t.metro || 0) > 0
+export const esTarifa2D = (t: Tarifa) => t.m2 > 0 || (t.metro || 0) > 0 || Object.values(t.materiales || {}).some((n) => (n || 0) > 0)
 
 export type MedidaPieza = { ancho: number; alto: number; largo: number } // mm
 
@@ -77,7 +115,9 @@ export const leerTarifas = (v: unknown): Tarifas => {
     const cm3 = num(o.cm3)
     const gramo = num(o.gramo)
     const descuentos = leerDescuentos(o.descuentos)
-    if (m2 > 0 || metro > 0 || hora > 0 || cm3 > 0 || gramo > 0)
+    const materiales = leerMateriales(o.materiales)
+    const hayMateriales = Object.keys(materiales).length > 0
+    if (m2 > 0 || metro > 0 || hora > 0 || cm3 > 0 || gramo > 0 || hayMateriales)
       out[k] = {
         m2,
         metro: metro || undefined,
@@ -87,6 +127,7 @@ export const leerTarifas = (v: unknown): Tarifas => {
         ...(cm3 > 0 ? { cm3 } : {}),
         ...(gramo > 0 ? { gramo } : {}),
         ...(descuentos.length ? { descuentos } : {}),
+        ...(hayMateriales ? { materiales } : {}),
       }
   }
   return out
@@ -110,12 +151,15 @@ export async function medirArchivo(f: File): Promise<MedidaPieza | null> {
   }
 }
 
-// Estimado en pesos para `cantidad` piezas, redondeado a decenas.
-export function estimar(t: Tarifa, m: MedidaPieza, cantidad: number): number {
+// Estimado en pesos para `cantidad` piezas, redondeado a decenas. Con el
+// material del cliente se usa el $/m² que el taller puso para ese material.
+// 0 = el taller no tiene precio que aplique a esta pieza.
+export function estimar(t: Tarifa, m: MedidaPieza, cantidad: number, material?: FamiliaMaterial | null): number {
   if (!esTarifa2D(t)) return 0
   const area = (m.ancho * m.alto) / 1e6 // m²
   const largo = m.largo / 1000 // m
-  const porPieza = area * t.m2 + largo * (t.metro || 0)
+  const porPieza = area * m2DeTarifa(t, material) + largo * (t.metro || 0)
+  if (!(porPieza > 0)) return 0
   const total = Math.max(t.minimo, conDescuento(t, porPieza * Math.max(1, cantidad), cantidad))
   return Math.round(total / 10) * 10
 }

@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { T, traducir } from "../../lib/idioma"
+import { Link } from "react-router-dom"
 import { useEffect, useState } from "react"
 import type { RouteConfig } from "@mercurjs/dashboard-sdk"
 
@@ -105,7 +106,6 @@ const ACABADOS = [
 // Procesos con tarifa para el estimado rápido de "Fabrícamelo" (mismo nombre
 // que en SERVICIOS). El cliente ve "~$X" junto al taller antes de pedir.
 const PROCESOS_TARIFA = ["Corte láser", "Corte CNC", "Corte plasma"]
-const TARIFA_VACIA = { m2: "", metro: "", minimo: "" }
 // Piezas 3D (dic 2026): el cotizador rápido estima con el volumen del archivo
 const PROCESOS_TARIFA_3D = [
   { k: "Maquinado CNC", campos: [["hora", "$ por hora de máquina", "Ej. 650"], ["preparacion", "Preparación por lote $", "Ej. 800"], ["minimo", "Pedido mínimo $", "Ej. 1500"]] },
@@ -359,6 +359,10 @@ export default function PerfilTallerPage() {
     setGuardando(true)
     setMsg(null)
     const otros = f.otrosMateriales.split(",").map((x) => x.trim()).filter(Boolean)
+    const tarifasVigentes = await fetch("/vendor/hetna-mis-precios", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => (d && d.tarifas) || (metaBase.perfil || {}).tarifas)
+      .catch(() => (metaBase.perfil || {}).tarifas)
     const perfil = {
       ...(metaBase.perfil || {}),
       lema: f.lema.trim(),
@@ -421,32 +425,8 @@ export default function PerfilTallerPage() {
           urgentes: !!t.urgentes, confidencialidad: !!t.confidencialidad,
         }
       })(),
-      tarifas: ((tar) => {
-        // Escalones válidos: desde ≥ 2 piezas y 1–50 % menos, ordenados y sin repetir
-        const ds = []
-        for (const d of f.descuentos || []) {
-          const desde = Math.floor(Number(String(d.desde ?? "").replace(/[^\d.]/g, "")) || 0)
-          const pct = Number(String(d.pct ?? "").replace(/[^\d.]/g, "")) || 0
-          if (desde >= 2 && pct >= 1 && pct <= 50 && !ds.some((x) => x.desde === desde)) ds.push({ desde, pct })
-        }
-        ds.sort((a, b) => a.desde - b.desde)
-        return ds.length ? Object.fromEntries(Object.entries(tar).map(([k, v]) => [k, { ...v, descuentos: ds }])) : tar
-      })(Object.fromEntries(
-        PROCESOS_TARIFA.flatMap((k) => {
-          const t = f.tarifas[k] || TARIFA_VACIA
-          const n = (v) => Math.max(0, Number(String(v).replace(/[^\d.]/g, "")) || 0)
-          const m2 = n(t.m2), metro = n(t.metro), minimo = n(t.minimo)
-          return m2 > 0 || metro > 0 ? [[k, { m2, metro: metro || undefined, minimo }]] : []
-        }).concat(
-          PROCESOS_TARIFA_3D.flatMap(({ k }) => {
-            const t = f.tarifas[k] || {}
-            const n = (v) => Math.max(0, Number(String(v ?? "").replace(/[^\d.]/g, "")) || 0)
-            const v = Object.fromEntries(CAMPOS_3D.map((c) => [c, n(t[c])]))
-            if (!(v.hora > 0 || v.cm3 > 0 || v.gramo > 0)) return []
-            return [[k, { m2: 0, minimo: v.minimo, ...Object.fromEntries(CAMPOS_3D.filter((c) => c !== "minimo" && v[c] > 0).map((c) => [c, v[c]])) }]]
-          })
-        )
-      )),
+      // Las edita "Mis precios" (/vendor/hetna-mis-precios): aquí sólo se conservan las vigentes
+      tarifas: tarifasVigentes,
     }
     try {
       const r = await fetch("/vendor/sellers/me", {
@@ -772,87 +752,12 @@ export default function PerfilTallerPage() {
         <button type="button" style={S.btn2} onClick={() => set("maquinas", [...f.maquinas, { tipo: "", nombre: "", marca: "", x: "", y: "", z: "", potencia: "", controlador: "", detalle: "" }])}><T>+ Agregar máquina</T></button>
       </section>
 
-      <section style={S.card}>
-        <h2 style={S.h2}><T>Tarifas para estimado rápido</T></h2>
-        <p style={{ ...S.hint, marginTop: 0, marginBottom: 12 }}>
-          <T>Cuando un cliente diseña una pieza en HETNA y pide "Fabrícamelo", ve junto a tu taller un precio estimado calculado con estas
-          tarifas y las medidas de su archivo. Es orientativo: el precio formal lo pones tú en la propuesta. Deja en blanco los procesos que no haces.</T>
-        </p>
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 13 }}>
-            <thead>
-              <tr style={{ color: "#6B675C", textAlign: "left" }}>
-                <th style={{ padding: "4px 8px 4px 0", fontWeight: 600 }}><T>Proceso</T></th>
-                <th style={{ padding: "4px 8px", fontWeight: 600 }}><T>$ por m² de material</T></th>
-                <th style={{ padding: "4px 8px", fontWeight: 600 }}><T>$ por metro de corte (opcional)</T></th>
-                <th style={{ padding: "4px 8px", fontWeight: 600 }}><T>Pedido mínimo $</T></th>
-              </tr>
-            </thead>
-            <tbody>
-              {PROCESOS_TARIFA.map((k) => {
-                const t = f.tarifas[k] || TARIFA_VACIA
-                const pon = (campo) => (e) => setF((x) => ({ ...x, tarifas: { ...x.tarifas, [k]: { ...(x.tarifas[k] || TARIFA_VACIA), [campo]: e.target.value } } }))
-                return (
-                  <tr key={k}>
-                    <td style={{ padding: "4px 8px 4px 0", fontWeight: 600, whiteSpace: "nowrap" }}><T>{k}</T></td>
-                    <td style={{ padding: 4 }}><input style={S.input} inputMode="decimal" placeholder={traducir("Ej. 650")} value={t.m2} onChange={pon("m2")} /></td>
-                    <td style={{ padding: 4 }}><input style={S.input} inputMode="decimal" placeholder={traducir("Ej. 12")} value={t.metro} onChange={pon("metro")} /></td>
-                    <td style={{ padding: 4 }}><input style={S.input} inputMode="decimal" placeholder={traducir("Ej. 150")} value={t.minimo} onChange={pon("minimo")} /></td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+      <section style={{ ...S.card, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+        <div style={{ flex: 1, minWidth: 240 }}>
+          <h2 style={{ ...S.h2, margin: 0 }}><T>Tus precios para el estimado</T></h2>
+          <p style={{ ...S.hint, margin: "4px 0 0" }}><T>Los precios por material, por hora y los descuentos por cantidad ahora se ponen en "Mis precios", con una vista de cómo los ve el cliente.</T></p>
         </div>
-        <p style={S.hint}>
-          <T>Estimado = (área de la pieza × $/m²) + (metros de corte × $/m), por la cantidad; nunca menor al pedido mínimo. Incluye material si lo pones tú.</T>
-        </p>
-        <h3 style={{ fontSize: 14, fontWeight: 600, margin: "18px 0 6px" }}><T>Piezas 3D: maquinado, torno e impresión 3D</T></h3>
-        <p style={{ ...S.hint, marginTop: 0, marginBottom: 12 }}>
-          <T>Cuando el cliente sube un STL, OBJ o STEP, el cotizador rápido mide la pieza y calcula con estas tarifas. Deja en blanco lo que no haces.</T>
-        </p>
-        <div style={{ display: "grid", gap: 12 }}>
-          {PROCESOS_TARIFA_3D.map(({ k, campos }) => {
-            const t = f.tarifas[k] || {}
-            const pon = (campo) => (e) => setF((x) => ({ ...x, tarifas: { ...x.tarifas, [k]: { ...(x.tarifas[k] || {}), [campo]: e.target.value } } }))
-            return (
-              <div key={k}>
-                <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 4 }}><T>{k}</T></div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8 }}>
-                  {campos.map(([c, etiqueta, ej]) => (
-                    <label key={c} style={{ fontSize: 12, color: "#6B675C" }}>
-                      <T>{etiqueta}</T>
-                      <input style={S.input} inputMode="decimal" placeholder={traducir(ej)} value={t[c] ?? ""} onChange={pon(c)} />
-                    </label>
-                  ))}
-                </div>
-              </div>
-            )
-          })}
-        </div>
-        <p style={S.hint}>
-          <T>Maquinado y torno: tiempo de máquina estimado por HETNA según el tamaño de la pieza × tu $/hora, por la cantidad, más la preparación; pon un $/hora que ya incluya tu material promedio. Impresión 3D: volumen de la pieza × $/cm³ (o gramos de PLA × $/g). Nunca menor al pedido mínimo.</T>
-        </p>
-      </section>
-
-      <section style={S.card}>
-        <h2 style={S.h2}><T>Descuentos por volumen</T></h2>
-        <p style={S.hint}><T>Se aplican solos en el cotizador; el pedido mínimo sigue contando.</T></p>
-        {(f.descuentos || []).map((d, i) => {
-          const pon = (campo) => (e) => setF((x) => ({ ...x, descuentos: x.descuentos.map((y, j) => (j === i ? { ...y, [campo]: e.target.value } : y)) }))
-          const pct = Number(d.pct) || 0
-          const malo = String(d.pct).trim() !== "" && (pct < 1 || pct > 50)
-          return (
-            <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-              <span><T>Desde</T></span>
-              <input style={{ ...S.input, width: 110 }} inputMode="numeric" value={d.desde} onChange={pon("desde")} placeholder={traducir("Ej. 100")} />
-              <span><T>piezas →</T></span>
-              <input style={{ ...S.input, width: 80 }} inputMode="decimal" value={d.pct} onChange={pon("pct")} placeholder={traducir("Ej. 10")} />
-              <span><T>% menos</T></span>
-              {malo ? <span style={{ color: "#B42318", fontSize: 12 }}><T>Entre 1 y 50 %</T></span> : null}
-            </div>
-          )
-        })}
+        <Link to="/mis-precios" style={{ ...S.btn2, textDecoration: "none" }}><T>Ir a Mis precios</T></Link>
       </section>
 
       <section style={S.card}>

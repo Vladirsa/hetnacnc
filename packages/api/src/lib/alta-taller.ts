@@ -221,14 +221,15 @@ export async function avisarAprobado(t: TallerAlta, scope?: { resolve: (k: strin
         `<p style="margin:0 0 4px;color:#142033;font-weight:700">Para recibir trabajo esta semana (unos 15 minutos):</p>` +
         `<table style="border-collapse:collapse;font-size:14px;line-height:1.45">` +
         paso(1, "Completen su perfil", "Municipio, servicios, máquinas, materiales y 3 a 5 fotos de trabajos terminados. Así los clientes los encuentran y confían.", `${VENDOR_URL}/perfil-taller`, "Completar mi perfil") +
+        paso(2, "Pongan sus precios", "Su precio por material (MDF, acrílico, acero…), por hora y su pedido mínimo. Con eso, el cliente que cotiza ve junto a su taller un estimado con SUS precios y no uno general. Traen una referencia para empezar.", `${VENDOR_URL}/mis-precios`, "Poner mis precios") +
         paso(
-          2,
+          3,
           "Pidan su lugar de taller fundador",
           `Los primeros ${CUPO_FUNDADORES} talleres verificados reciben la insignia de Taller fundador para siempre, <b>3 meses del plan Pro gratis</b> (sus propuestas salen primero), después el plan Taller a $299 al mes congelado de por vida, y <b>1 % de comisión durante 6 meses</b> en la tienda y en licitaciones (los demás talleres, 3 meses; después, 5 %).${quedan !== null ? ` Quedan <b>${quedan}</b> lugares.` : ""} Sólo revisamos que el taller sea real.`,
           `${VENDOR_URL}/verificacion`,
           "Verificar mi taller"
         ) +
-        paso(3, "Publiquen su primer producto o servicio", "Publicar es gratis: sólo pagan 1 % de comisión por venta sus primeros meses (6 si son fundadores, 3 los demás) y después 5 %.", `${VENDOR_URL}/publicar`, "Publicar ahora") +
+        paso(4, "Publiquen su primer producto o servicio", "Publicar es gratis: sólo pagan 1 % de comisión por venta sus primeros meses (6 si son fundadores, 3 los demás) y después 5 %.", `${VENDOR_URL}/publicar`, "Publicar ahora") +
         `</table>` +
         `<div style="margin:18px 0;padding:14px 16px;border:2px solid #C2560A;border-radius:12px;background:#FDEEE1">` +
         `<p style="margin:0 0 6px;color:#142033;font-weight:700">🧮 Prueben el Cotizador CNC 14 días sin límite</p>` +
