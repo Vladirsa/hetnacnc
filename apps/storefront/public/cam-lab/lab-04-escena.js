@@ -298,7 +298,12 @@ async function compute(){
     setBusy('Enlazando pasadas y resolviendo ejes de máquina…',0.97);await tick();
     const moves=buildMoves(res,st);S.moves=moves;S.job={res,kind:st.kind,ms:now()-t0,toolId:tl.id};
     S.jobStats=annotateMoves(moves);S.jobStats.rapid=rapidCheck(moves,st);
-    setBusy('Comparando lo cortado contra la pieza…',0.99);await tick();S.cmp=cutCompare(moves);buildCompareMesh();{const bt=document.querySelector('#viewToggles [data-v="compare"]');if(bt)bt.hidden=!(S.cmp&&S.cmp.checked);}
+    setBusy('Comparando lo cortado contra la pieza…',0.99);await tick();
+    {// por tandas: con la fresa inclinada y muchos movimientos tarda, y así la pantalla sigue viva
+      const B=cutCompareReady()?stockTracker(S.stock):null;let tilted=0,t1=now();
+      if(B)for(let q=1;q<moves.length;q+=1500){tilted+=cutReplay(B,moves,q,q+1500);if(now()-t1>120){setBusy('Comparando lo cortado contra la pieza…',0.9+0.09*q/moves.length);await tick();t1=now();}}
+      S.cmp=cutCompare(moves,B?{B,tilted}:undefined);}
+    buildCompareMesh();{const bt=document.querySelector('#viewToggles [data-v="compare"]');if(bt)bt.hidden=!(S.cmp&&S.cmp.checked);}
     S.gcode=null;S.outs={};
     buildPathObjects();buildToolMesh();resetStockCut();stockSolid(false);SIM.t=0;
     S.stale=false;refreshOutputs();renderReport();askPreview();

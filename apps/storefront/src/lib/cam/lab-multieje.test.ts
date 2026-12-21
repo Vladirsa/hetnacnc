@@ -808,3 +808,96 @@ test("mapa de líneas: se desempaca y «ir a la línea» cae en el movimiento qu
   assert.equal(r.corto, null, "un mapa que no cuadra con los movimientos se descarta")
   assert.equal(r.nada, null)
 })
+
+// ---------- Material cortado con la fresa inclinada (indexado, 3+2 y 5 ejes) ----------
+function enLab<T>(cuerpo: string): T {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  return JSON.parse(vm.runInContext(`JSON.stringify((function(){${cuerpo}})())`, ctx)) as T
+}
+
+test("fresa inclinada: con la fresa derecha quita lo mismo que el modelo rápido (bloque y cilindro)", () => {
+  // Los dos modelos sólo difieren en la orilla de la fresa (una casilla), donde la pared es vertical:
+  // se compara el volumen quitado y el punto más hondo.
+  const r = enLab<{ caja: number[]; cil: number[] }>(`
+    const medir = (stock, a, b, tl, tope) => {
+      const A = stockTracker(stock), B = stockTracker(stock);
+      A.cutSeg(a, b, tl); cutTiltedSeg(B, a, [0, 0, 1], b, [0, 0, 1], tl);
+      const ha = A.grid().H, hb = B.grid().H; let va = 0, vb = 0, ma = 1e9, mb = 1e9;
+      for (let i = 0; i < ha.length; i++) { va += tope(i) - ha[i]; vb += tope(i) - hb[i]; ma = Math.min(ma, ha[i]); mb = Math.min(mb, hb[i]); }
+      return [va, vb, ma, mb];
+    };
+    const bola = { id: "b", type: "ball", D: 6, fluteLen: 30 };
+    return {
+      caja: medir({ type: "box", min: [-20, -20, -20], max: [20, 20, 0] }, [-10, 0, -4], [10, 3, -6], bola, () => 0),
+      cil: medir({ type: "cyl", r: 30, x0: -20, x1: 20 }, [-10, 0, 24], [10, 0, 22], bola, () => 30),
+    };`)
+  for (const [nombre, [va, vb, ma, mb]] of Object.entries(r)) {
+    // el modelo rápido redondea la fresa a casillas y se lleva de más la orilla; el exacto nunca quita más que él
+    assert.ok(va > 100 && vb <= va * 1.02 && vb > va * 0.7, `${nombre}: volumen ${va} contra ${vb}`)
+    assert.ok(Math.abs(ma - mb) < 0.05, `${nombre}: fondo ${ma} contra ${mb}`)
+  }
+})
+
+test("fresa inclinada: una bola a 30° deja el fondo donde toca su esfera, y la huella se corre hacia el zanco", () => {
+  const r = enLab<{ min: number; xMin: number; intacto: number }>(`
+    const B = stockTracker({ type: "box", min: [-20, -20, -20], max: [20, 20, 0] }), G = B.grid();
+    const a = [Math.sin(30 * DEG), 0, Math.cos(30 * DEG)], p = [0, 0, -5];
+    cutTilted(B, p, a, { id: "b", type: "ball", D: 6, fluteLen: 30 });
+    let min = 1e9, xMin = 0;
+    for (let j = 0; j < G.ny; j++) for (let i = 0; i < G.nx; i++) { const h = G.H[j * G.nx + i]; if (h < min) { min = h; xMin = G.x0 + (i + 0.5) * G.cell; } }
+    return { min, xMin, intacto: G.H[0] };`)
+  // centro de la esfera = punta + 3·eje; su punto más bajo queda 3 mm debajo del centro
+  const zFondo = -5 + 3 * Math.cos((30 * Math.PI) / 180) - 3
+  assert.ok(Math.abs(r.min - zFondo) < 0.06, `fondo ${r.min}, esperado ${zFondo}`)
+  assert.ok(Math.abs(r.xMin - 1.5) < 0.5, `el punto más bajo queda bajo el centro de la esfera (x ${r.xMin})`)
+  assert.equal(r.intacto, 0, "lejos de la fresa el material no cambia")
+})
+
+test("fresa inclinada: si pasa por debajo sin tocar la superficie (socavado) el mapa no inventa un corte", () => {
+  const r = enLab<{ tocadas: number }>(`
+    const B = stockTracker({ type: "box", min: [-20, -20, -20], max: [20, 20, 0] }), G = B.grid();
+    // fresa acostada entrando por un costado, 10 mm debajo de la cara de arriba
+    cutTiltedSeg(B, [25, 0, -10], [1, 0, 0], [5, 0, -10], [1, 0, 0], { id: "p", type: "flat", D: 6, fluteLen: 30 });
+    let tocadas = 0; for (let i = 0; i < G.H.length; i++) if (G.H[i] < -0.01) tocadas++;
+    return { tocadas };`)
+  assert.equal(r.tocadas, 0)
+})
+
+test("cilindro: una fresa junto al eje de giro no borra el material de los otros ángulos", () => {
+  const r = enLab<{ enfrente: number; costado: number; opuesto: number; inclinados: number }>(`
+    S.stock = { type: "cyl", r: 20, x0: -10, x1: 10 };
+    const tl = tool(); tl.type = "ball"; tl.D = 6;
+    const B = stockTracker(S.stock), G = B.grid();
+    // la fresa baja derecho por arriba (0°) hasta quedar a 2 mm del eje: más cerca que su propio radio
+    const moves = [{ p: [0, 0, 30], a: [0, 0, 1], t: "R", tid: tl.id }, { p: [0, 0, 22], a: [0, 0, 1], t: "F", tid: tl.id }, { p: [0, 0, 2], a: [0, 0, 1], t: "F", tid: tl.id }];
+    const inclinados = cutReplay(B, moves, 1, moves.length);
+    const en = (grados) => G.H[(Math.round(grados * DEG / G.dT) % G.nt) * G.nx + Math.floor((0 - G.x0) / G.cell)];
+    return { enfrente: en(0), costado: en(90), opuesto: en(180), inclinados };`)
+  assert.ok(r.enfrente < 2.1, `donde entra la fresa sí corta hasta la punta (${r.enfrente})`)
+  assert.equal(r.costado, 20, "a 90° el material de afuera sigue ahí")
+  assert.equal(r.opuesto, 20, "del lado opuesto también")
+  assert.ok(r.inclinados >= 1, "cerca del eje se usa el modelo con la forma verdadera de la fresa")
+})
+
+test("comparar con la pieza: también revisa programas con la fresa inclinada (3+2)", () => {
+  const r = enLab<{ checked: boolean; tilted: number; gougeMax: number; excessP95: number; hondo: number }>(`
+    S.machine = JSON.parse(JSON.stringify(MACHINES.r3)); S.frame = "top"; S.fixtures = [];
+    S.stock = { type: "box", min: [-30, -30, -20], max: [30, 30, 0] }; S.zero = { top: "tc", rot: "c" };
+    S.M = buildMesh(boxTris([-20, -20, -20], [20, 20, -5]));
+    const tl = tool(); tl.type = "ball"; tl.D = 6;
+    const a = [Math.sin(20 * DEG), 0, Math.cos(20 * DEG)];
+    // bola inclinada 20° tocando el plano Z −5: la punta va donde el fondo de la esfera queda en −5
+    const punta = (x, y, z) => [x - 3 * a[0], y, z + 3 - 3 * a[2]];
+    const pasada = (z) => { const m = [{ p: [-40, -32, 20], a, t: "R", tid: tl.id }]; let ida = true;
+      for (let y = -32; y <= 32; y += 0.5) { m.push({ p: punta(ida ? -34 : 34, y, z), a, t: "F", tid: tl.id }, { p: punta(ida ? 34 : -34, y, z), a, t: "F", tid: tl.id }); ida = !ida; }
+      return m; };
+    const bien = cutCompare(pasada(-5)), mal = cutCompare(pasada(-6.5));
+    return { checked: bien.checked, tilted: bien.tilted, gougeMax: bien.gougeMax, excessP95: bien.excessP95, hondo: mal.gougeMax };`)
+  assert.equal(r.checked, true)
+  assert.ok(r.tilted > 100)
+  assert.equal(r.gougeMax, 0, "a la altura correcta no corta de más")
+  assert.ok(r.excessP95 < 0.15, `ni deja sobrante de más (${r.excessP95})`)
+  assert.ok(Math.abs(r.hondo - 1.5) < 0.1, `1.5 mm más hondo se reporta como 1.5 mm cortados de más (${r.hondo})`)
+})
