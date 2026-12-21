@@ -1,6 +1,10 @@
 import { aNumero, puedeCerrarseDigital, renglonesSinCumplir } from "../cumplimiento-digital"
 
 describe("cumplimiento digital", () => {
+  it("lee la cantidad de detail.quantity cuando el renglón no trae quantity", () => {
+    expect(renglonesSinCumplir([{ id: "x", detail: { quantity: 1, fulfilled_quantity: 0 } }])).toEqual([{ id: "x", quantity: 1 }])
+  })
+
   it("sólo cierra pedidos con entrega digital y una opción de envío", () => {
     expect(puedeCerrarseDigital([{ name: "Entrega digital", shipping_option_id: "so_1" }])).toBe(true)
     expect(puedeCerrarseDigital([])).toBe(false)
