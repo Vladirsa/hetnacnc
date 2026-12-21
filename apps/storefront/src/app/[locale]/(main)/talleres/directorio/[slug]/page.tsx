@@ -192,6 +192,25 @@ export default async function PerfilDirectorioPage({ params }: Props) {
         </p>
       </header>
 
+      {/* ¿Es tu empresa? Pegado al encabezado: quien llega buscando el nombre del negocio
+          suele ser el dueño y antes esto quedaba al final (a ~75% de la página). */}
+      <section className="mt-6 rounded-2xl border-2 border-[#C2560A] bg-[#FDEEE1] p-6">
+        <h2 className="text-lg font-extrabold text-[#142033]"><TS>¿Es tu empresa?</TS></h2>
+        <p className="mt-1 text-sm text-[#40403A]">
+          <TS>Reclama tu perfil gratis: recibe las solicitudes de clientes que te buscan, cotiza sólo lo que te conviene, publica
+          tus productos y cobra seguro dentro de HETNA. Pon tus propias fotos, máquinas y servicios.</TS>{" "}
+          <strong><TS>Al reclamarlo tienes 14 días del plan Pro gratis: propuestas sin límite.</TS></strong>
+        </p>
+        <LocalizedClientLink
+          href={reclamar}
+          data-evento="clic_reclamar_perfil"
+          data-evento-detalle="caja"
+          className="mt-3 inline-flex min-h-[44px] items-center rounded-xl bg-[#C2560A] px-5 py-3 font-semibold text-white hover:brightness-110"
+        >
+          <TS>Reclamar mi perfil</TS>
+        </LocalizedClientLink>
+      </section>
+
       {(lista.length > 0 || tipos.length > 0) && (
         <section className={`${CAJA} mt-6`}>
           <h2 className="text-xl font-extrabold text-[#142033]"><TS>Qué hace</TS> <TS>{e.empresa}</TS></h2>
@@ -273,24 +292,9 @@ export default async function PerfilDirectorioPage({ params }: Props) {
         </p>
       )}
 
-      <section className="mt-6 rounded-2xl border-2 border-[#C2560A] bg-[#FDEEE1] p-6">
-        <h2 className="text-lg font-extrabold text-[#142033]"><TS>¿Es tu empresa?</TS></h2>
-        <p className="mt-1 text-sm text-[#40403A]">
-          <TS>Reclama tu perfil gratis: recibe las solicitudes de clientes que te buscan, cotiza sólo lo que te conviene, publica
-          tus productos y cobra seguro dentro de HETNA. Pon tus propias fotos, máquinas y servicios.</TS>
-        </p>
-        <LocalizedClientLink
-          href={reclamar}
-          data-evento="clic_reclamar_perfil"
-          data-evento-detalle="abajo"
-          className="mt-3 inline-flex rounded-xl bg-[#C2560A] px-5 py-3 font-semibold text-white hover:brightness-110"
-        >
-          <TS>Reclamar mi perfil</TS>
-        </LocalizedClientLink>
-        <div className="mt-4">
-          <QuitarPerfil slug={e.slug} />
-        </div>
-      </section>
+      <div className="mt-6">
+        <QuitarPerfil slug={e.slug} />
+      </div>
     </main>
   )
 }
