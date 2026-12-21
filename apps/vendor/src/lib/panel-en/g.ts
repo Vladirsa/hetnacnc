@@ -80,4 +80,9 @@ export const PANEL_EN_G: Record<string, string> = {
   "Subir plano": "Upload drawing",
   "Plano enviado. Le avisamos al cliente para que lo apruebe.": "Drawing sent. We've notified the customer to approve it.",
   "El cliente todavía no aprueba el plano que le mandaste. Se marca solo cuando lo apruebe.": "The customer hasn't approved the drawing you sent yet. It is ticked automatically once approved.",
+  "Lo que escribió el cliente": "What the customer wrote",
+  "Notas para fabricar": "Fabrication notes",
+  "Abrir en la calculadora ↗": "Open in the calculator ↗",
+  "Cómo": "How",
+  "Máquina": "Machine",
 }

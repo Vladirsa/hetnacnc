@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { T, traducir } from "../../lib/idioma"
+import { ordenarDescripcion } from "../../lib/descripcion-solicitud"
 import { useEffect, useId, useState } from "react"
 import type { RouteConfig } from "@mercurjs/dashboard-sdk"
 
@@ -79,6 +80,53 @@ const CAMPOS = [
   ["necesidad", "Necesita"], ["tiene_archivo", "Archivo"], ["servicio", "Servicio"], ["material", "Material"], ["cantidad", "Cantidad"], ["medidas", "Medidas"],
   ["personalizacion", "Grabado / personalización"], ["marca", "Marca preferida"], ["unidad", "Unidad"], ["acabado", "Acabado"], ["tolerancia", "Tolerancia"], ["medidas_archivo", "Leído del archivo"], ["fecha", "Para cuándo"], ["frecuencia", "Frecuencia"], ["presupuesto", "Presupuesto"], ["acepta_envio", "Acepta envío"],
 ]
+
+// Ficha del trabajo: lo que pide el cliente, un dato por casilla, en vez de la
+// descripción en renglones corridos. Las notas del asistente (hojas que caben,
+// parámetros de corte) van aparte, con la liga larga como un enlace corto.
+const FICHA = {
+  casilla: { background: "#F8F7F3", border: "1px solid #EEEBE3", borderRadius: 10, padding: "8px 10px", minWidth: 0 },
+  rotulo: { fontSize: 11, fontWeight: 700, letterSpacing: 0.4, textTransform: "uppercase", color: "#6B675C", marginBottom: 2 },
+}
+function FichaTrabajo({ t, sinTitulo }) {
+  const campos = CAMPOS.filter(([k]) => t[k]).map(([k, l]) => ({ clave: l, valor: String(t[k]) }))
+  const desc = ordenarDescripcion(t.descripcion, Object.fromEntries(campos.map((c) => [c.clave, c.valor])))
+  const datos = [...campos, ...desc.datos]
+  return (
+    <div data-testid="ficha-trabajo" style={{ margin: "10px 0" }}>
+      {desc.titulo && !sinTitulo && <p style={{ margin: "0 0 8px", fontSize: 17, fontWeight: 800, color: "#142033" }}><T>{desc.titulo}</T></p>}
+      {datos.length > 0 && (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 8 }}>
+          {datos.map((d) => (
+            <div key={d.clave} style={FICHA.casilla}>
+              <div style={FICHA.rotulo}><T>{d.clave}</T></div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: "#142033", overflowWrap: "anywhere" }}><T>{d.valor}</T></div>
+            </div>
+          ))}
+        </div>
+      )}
+      {desc.libre.length > 0 && (
+        <div style={{ ...FICHA.casilla, marginTop: 8 }}>
+          <div style={FICHA.rotulo}><T>Lo que escribió el cliente</T></div>
+          <p style={{ whiteSpace: "pre-line", margin: 0, fontSize: 14, color: "#40403A" }}><T>{desc.libre.join("\n")}</T></p>
+        </div>
+      )}
+      {desc.notas.length > 0 && (
+        <div style={{ ...FICHA.casilla, marginTop: 8, background: "#FFF8EF", borderColor: "#F6E3CC" }} data-testid="ficha-notas">
+          <div style={FICHA.rotulo}><T>Notas para fabricar</T></div>
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: "#40403A", display: "grid", gap: 4 }}>
+            {desc.notas.map((n, i) => (
+              <li key={i}>
+                <strong style={{ color: "#142033" }}><T>{n.titulo}</T>:</strong> <T>{n.texto}</T>
+                {n.liga && <> <a href={n.liga} target="_blank" rel="noopener noreferrer" style={{ color: "#C2560A", fontWeight: 700, whiteSpace: "nowrap" }}><T>Abrir en la calculadora ↗</T></a></>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
 
 const pesos = (n) => "$" + Number(n).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
@@ -1625,17 +1673,15 @@ export default function SolicitudesPage() {
                 <PedirAcceso sol={s} />
               </div>
             ) : (
-              <p style={{ whiteSpace: "pre-line", margin: "10px 0", color: "#40403A" }}><T>{t.descripcion}</T></p>
+              <FichaTrabajo t={t} />
             )}
+            {t.descripcion_restringida && <FichaTrabajo t={{ ...t, descripcion: "" }} />}
             {t.presupuesto_confidencial && <p style={{ margin: "0 0 8px", fontSize: 13, color: "#6B675C" }}><T>Presupuesto: confidencial</T></p>}
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px", fontSize: 13 }}>
-              {CAMPOS.filter(([k]) => t[k]).map(([k, l]) => (
-                <span key={k}><span style={{ color: "#6B675C" }}><T>{l}</T>:</span> <strong>{t[k]}</strong></span>
-              ))}
-              {/^https?:\/\//i.test(String(t.archivo || "")) && (
+            {/^https?:\/\//i.test(String(t.archivo || "")) && (
+              <p style={{ margin: "0 0 8px", fontSize: 13 }}>
                 <a href={t.archivo} target="_blank" rel="noopener noreferrer" style={{ color: "#C2560A", fontWeight: 600 }}><T>Ver archivos</T></a>
-              )}
-            </div>
+              </p>
+            )}
 
             <ArchivosCliente sol={s} />
 
@@ -1713,9 +1759,7 @@ export default function SolicitudesPage() {
           alCerrar={() => setAbierta(null)}
         >
           {solAbierta.trabajo?.descripcion && !solAbierta.trabajo?.descripcion_restringida && (
-            <p style={{ whiteSpace: "pre-line", margin: "0 0 12px", color: "#40403A", fontSize: 13.5, background: "#F8F7F3", borderRadius: 10, padding: "10px 12px" }}>
-              <T>{solAbierta.trabajo.descripcion}</T>
-            </p>
+            <FichaTrabajo t={solAbierta.trabajo} />
           )}
           <FormPropuesta sol={solAbierta} cobroTaller={cobroTaller} alGuardar={() => { cargar(); setAbierta(null) }} />
         </PanelLateral>
