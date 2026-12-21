@@ -10,9 +10,13 @@ import { conCaraArriba } from "./caraArriba"
 // (ABAJO = en la cara de abajo: se voltea la pieza) y de canto como marca en la orilla (capa CANTO_D{d}_P{prof})
 type ConBarrenos = PiezaEnsamble & { ranuras?: { u0: number; v0: number; u1: number; v1: number; prof: number; cara: 0 | 1 }[]; barrenos?: { u: number; v: number; d: number; prof: number; cara: 0 | 1; capa?: string }[]; cantos?: { u: number; v: number; du: number; dv: number; d: number; prof: number; capa?: string }[] }
 const fmt = (n: number) => String(Math.round(n * 10) / 10).replace(".", "_")
-/** `caraArriba`: acomoda en espejo las piezas que sólo traen trabajo en la cara de abajo, para no voltearlas (caraArriba.ts). */
+/**
+ * Las piezas con herrajes (las de un mueble) se tienden con su cara de trabajo hacia arriba y, si hace
+ * falta, en espejo (caraArriba.ts): así no se voltean de más ni salen «de la otra mano».
+ * `caraArriba: false` las deja tal cual vienen. Las piezas sin herrajes (ensambles) no cambian.
+ */
 export function piezasTendidas(piezas0: ConBarrenos[], o: { caraArriba?: boolean } = {}): Trazo[] {
-  const piezas = o.caraArriba ? piezas0.map((p) => conCaraArriba(p)) : piezas0
+  const piezas = o.caraArriba === false ? piezas0 : piezas0.map((p) => (p.barrenos ? conCaraArriba(p) : p))
   const trazos: Trazo[] = []
   let x = 0
   let y = 0
