@@ -3,6 +3,7 @@ import { ndasDe } from "../../../../lib/licitacion-nda"
 import { capacidadVigente } from "../../../../lib/capacidad-libre"
 import { asegurarVersiones, historialDe } from "../../../../lib/licitacion-versiones"
 import { hitosConFotos } from "../../../../lib/licitacion-hitos-pedido"
+import { planosConLigas } from "../../../../lib/licitacion-plano"
 import { AuthenticatedMedusaRequest, MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
@@ -160,6 +161,8 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
   const hitos = ["en_produccion", "entregada", "cerrada"].includes(etapa) || s.estado === "pagada" || s.pago_estado === "pagado"
     ? await hitosConFotos(knex, s, cuando["en_produccion"] || null).catch(() => [])
     : []
+  // Plano del taller que el cliente aprueba antes de fabricar (todas sus versiones)
+  const planos = hitos.length ? await planosConLigas(knex, s.id).catch(() => []) : []
   const posicion = CAMINO.indexOf(etapa)
   const linea = CAMINO
     // Si no hubo revisión, ese paso no se enseña.
@@ -232,6 +235,7 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
     etapa_explica: EXPLICA_ETAPA[etapa],
     linea,
     hitos,
+    planos,
     historial: eventos
       .filter((e) => e.nota)
       .map((e) => ({ fecha: e.created_at, quien: e.actor, nota: ocultarContacto(e.nota) })),

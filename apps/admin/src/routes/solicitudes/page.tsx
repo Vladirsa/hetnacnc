@@ -39,6 +39,7 @@ type Detalle = {
   archivos: { clave: string; nombre: string; tamano: number; url: string | null }[]
   archivos_borrados_en?: string | null
   accesos?: { fecha: string; archivo: string; quien: string; actor: string; accion: string; ip: string | null }[]
+  planos?: { id: string; version: number; nombre: string; url: string | null; nota: string | null; estado: string; comentario: string | null; subido_en: string; respondido_en: string | null; sha256?: string | null; ip?: string | null }[]
   eventos: { fecha: string; etapa: string | null; etapa_nombre: string | null; actor: string; nota: string | null; visible_cliente: boolean }[]
   propuestas: { id: string; precio: number; dias: number; incluye_envio: string; condiciones: string; estado: string; taller: string; taller_email: string }[]
 }
@@ -339,6 +340,20 @@ function Tarjeta({ s, alCambiar }: { s: Solicitud; alCambiar: () => void }) {
                   {det.propuestas.map((p) => (
                     <div key={p.id} style={{ color: p.estado === "elegida" ? C.verde : C.texto }}>
                       {p.estado === "elegida" ? "★ " : ""}{p.taller}: {pesos(p.precio)} · {p.dias} días{p.incluye_envio === "si" ? " · con envío" : ""} · {p.taller_email}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {(det.planos || []).length > 0 && (
+                <div style={{ marginBottom: 12, fontSize: 13 }}>
+                  <strong>Plano que aprobó el cliente (prueba para reclamos)</strong>
+                  {(det.planos || []).map((p) => (
+                    <div key={p.id} style={{ color: p.estado === "aprobado" ? C.verde : C.texto }}>
+                      Versión {p.version} · {p.estado === "aprobado" ? "aprobado" : p.estado === "cambios" ? "pidió cambios" : p.estado === "pendiente" ? "sin respuesta" : "reemplazado"}
+                      {p.respondido_en ? ` el ${fecha(p.respondido_en)}` : ""} · subido {fecha(p.subido_en)}
+                      {p.url && <> · <a href={p.url} target="_blank" rel="noreferrer" style={{ color: C.naranja }}>{p.nombre}</a></>}
+                      {p.comentario && <em style={{ color: C.tenue }}> “{p.comentario}”</em>}
+                      {(p.ip || p.sha256) && <span style={{ color: C.tenue }}>{p.ip ? ` · IP ${p.ip}` : ""}{p.sha256 ? ` · huella ${p.sha256.slice(0, 12)}…` : ""}</span>}
                     </div>
                   ))}
                 </div>

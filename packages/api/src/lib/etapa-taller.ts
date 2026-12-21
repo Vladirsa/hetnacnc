@@ -11,6 +11,7 @@ import { pushACliente } from "./push"
 import { sendEmail } from "./resend"
 import { boton, esc, folioTexto, ligaPropuestas, marco } from "./licitacion"
 import { actualizarHito, hitosDe } from "./licitacion-hitos"
+import { HITO_PLANO, esperaAlCliente, planosDe } from "./licitacion-plano"
 import { anotar } from "./seguimiento"
 
 export const T_ETAPA_TALLER = "hetna_etapa_taller"
@@ -80,7 +81,10 @@ export async function avanzarEtapa(knex: any, s: any, inicio: any, logger?: any)
   // Hitos que ve el cliente en su liga (si el pedido ya los tiene)
   try {
     await hitosDe(knex, s, inicio)
+    // Con un plano que el cliente no ha aprobado, "Archivo aprobado" no se marca solo
+    const espera = esperaAlCliente(await planosDe(knex, s.id).catch(() => []))
     for (const clave of HITOS_AL_LLEGAR[nueva]) {
+      if (espera && clave === HITO_PLANO) continue
       await actualizarHito(knex, s, clave, { hecho: true }).catch(() => null)
     }
   } catch (e: any) {

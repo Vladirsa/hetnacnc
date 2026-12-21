@@ -8,7 +8,7 @@ describe("llaveDeProductoValida", () => {
     expect(llaveDeProductoValida("fabrica/diseno-123.dxf")).toBe(true)
   })
   it("rechaza planos y documentos privados", () => {
-    for (const k of ["solicitudes/abc/plano.dxf", "propuestas/x.pdf", "facturas/1.xml", "cloud/s/1.stl", "certificaciones/c.pdf", "avances/f.jpg", "guias/g.pdf"]) {
+    for (const k of ["solicitudes/abc/plano.dxf", "propuestas/x.pdf", "facturas/1.xml", "cloud/s/1.stl", "certificaciones/c.pdf", "avances/f.jpg", "planos/s/p.pdf", "guias/g.pdf"]) {
       expect(llaveDeProductoValida(k)).toBe(false)
     }
   })

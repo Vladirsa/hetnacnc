@@ -290,6 +290,12 @@ export default defineMiddlewares({
           matcher: "/vendor/hetna-solicitudes/:id/adjunto",
           middlewares: [leerMultipart({ campos: { archivo: 1 }, maxMb: 25 })],
         },
+        // Plano con medidas que el cliente aprueba antes de fabricar
+        {
+          method: ["POST"],
+          matcher: "/vendor/hetna-solicitudes/:id/plano",
+          middlewares: [leerMultipart({ campos: { archivo: 1 }, maxMb: 15 })],
+        },
         // Seguimiento: foto del avance de un hito de producción
         {
           method: ["POST"],

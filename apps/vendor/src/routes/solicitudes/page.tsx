@@ -651,6 +651,95 @@ function EvaluarCliente({ sol }) {
   )
 }
 
+// Plano con medidas que el cliente aprueba antes de fabricar. El taller sube PDF o
+// imagen; cada subida es una versión nueva y la respuesta del cliente queda guardada.
+const ESTADO_PLANO = {
+  pendiente: ["Esperando al cliente", "#FFF6E0", "#8A5A00"],
+  aprobado: ["Aprobado por el cliente", "#E6F4EA", "#1E7B3A"],
+  cambios: ["El cliente pidió cambios", "#FDECEA", "#B3261E"],
+  reemplazado: ["Reemplazado", "#F3F1EA", "#6B675C"],
+}
+function Plano({ sol, alCambiar }) {
+  const [planos, setPlanos] = useState(null)
+  const [nota, setNota] = useState("")
+  const [msg, setMsg] = useState(null)
+  const [subiendo, setSubiendo] = useState(false)
+  const base = "/vendor/hetna-solicitudes/" + sol.id + "/plano"
+  useEffect(() => {
+    fetch(base, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => setPlanos(d.planos || []))
+      .catch(() => setPlanos([]))
+  }, [sol.id])
+  const subir = async (archivo) => {
+    if (!archivo) return
+    setSubiendo(true)
+    setMsg(null)
+    try {
+      const fd = new FormData()
+      fd.append("archivo", archivo)
+      fd.append("nota", nota)
+      const r = await fetch(base, { method: "POST", credentials: "include", body: fd })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(d.message || String(r.status))
+      setPlanos(d.planos || [])
+      setNota("")
+      setMsg({ ok: true, t: "Plano enviado. Le avisamos al cliente para que lo apruebe." })
+      alCambiar && alCambiar()
+    } catch (e) {
+      setMsg({ ok: false, t: e.message })
+    } finally {
+      setSubiendo(false)
+    }
+  }
+  if (!planos) return null
+  const actual = planos.find((p) => p.vigente)
+  const pideDibujo = String(sol.trabajo?.medidas || "").includes("Sin medidas")
+  const cerrado = sol.etapa === "entregada" || sol.etapa === "cerrada"
+  if (cerrado && !actual) return null
+  const e = actual ? ESTADO_PLANO[actual.estado] : null
+  return (
+    <div data-testid="plano-taller" style={{ marginTop: 10, borderTop: "1px solid #E7E4DC", paddingTop: 10 }}>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "#142033" }}><T>Plano con medidas para aprobar</T></p>
+        {actual && <span style={S.tag(e[1], e[2])}><T>{e[0]}</T></span>}
+        {actual && <span style={{ fontSize: 12, color: "#6B675C" }}><T>Versión</T> <T>{String(actual.version)}</T></span>}
+        {actual?.url && <a href={actual.url} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: "#C2560A", fontWeight: 700 }}><T>Ver plano</T></a>}
+      </div>
+      {!actual && (
+        <p style={{ margin: "4px 0 0", fontSize: 12, color: pideDibujo ? "#B34D07" : "#6B675C" }}>
+          <T>{pideDibujo
+            ? "Este cliente pidió sin medidas: sube tu dibujo con medidas y espera su aprobación antes de fabricar."
+            : "Sube tu dibujo con medidas (PDF o imagen). El cliente lo aprueba con un clic y queda guardado por si hay un reclamo."}</T>
+        </p>
+      )}
+      {actual?.estado === "cambios" && (
+        <p style={{ margin: "6px 0 0", fontSize: 13, color: "#B3261E", background: "#FDECEA", borderRadius: 8, padding: "6px 10px" }}>
+          <T>El cliente pide:</T> “<T>{actual.comentario || ""}</T>”. <T>Sube la versión corregida.</T>
+        </p>
+      )}
+      {actual?.estado === "pendiente" && (
+        <p style={{ margin: "4px 0 0", fontSize: 12, color: "#6B675C" }}><T>No fabriques todavía: espera a que el cliente lo apruebe. “Archivo aprobado” se marca solo.</T></p>
+      )}
+      {actual?.estado === "aprobado" && (
+        <p style={{ margin: "4px 0 0", fontSize: 12, color: "#1E7B3A" }}><T>Fabrica con esta versión. Si cambias el plano, sube una versión nueva y el cliente la vuelve a aprobar.</T></p>
+      )}
+      {!cerrado && (
+        <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", marginTop: 6 }}>
+          <input style={{ ...S.input, height: 32, flex: "1 1 220px" }} value={nota} onChange={(ev) => setNota(ev.target.value)} maxLength={600}
+            placeholder={traducir("Nota del plano (opcional): qué cambió, qué debe revisar")} />
+          <label style={{ ...S.btn2, padding: "5px 10px", fontSize: 12, cursor: subiendo ? "wait" : "pointer", opacity: subiendo ? 0.6 : 1 }}>
+            <T>{subiendo ? "Subiendo…" : actual ? "Subir versión nueva" : "Subir plano"}</T>
+            <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" style={{ display: "none" }} disabled={subiendo}
+              onChange={(ev) => { subir(ev.target.files && ev.target.files[0]); ev.target.value = "" }} />
+          </label>
+        </div>
+      )}
+      {msg && <p style={{ margin: "6px 0 0", fontSize: 12, color: msg.ok ? "#1E7B3A" : "#B3261E" }}><T>{msg.t}</T></p>}
+    </div>
+  )
+}
+
 // Hitos de producción del pedido ganado: fecha planeada (se puede mover), "Listo"
 // con nota y fotos. El cliente ve todo en su liga y le avisamos al terminar cada uno.
 function Hitos({ sol }) {
@@ -743,6 +832,7 @@ function Hitos({ sol }) {
 
 function Pedido({ sol, alGuardar }) {
   const [modo, setModo] = useState(null) // "avance" | "entregada"
+  const [vueltaHitos, setVueltaHitos] = useState(0)
   const [f, setF] = useState({ nota: "", paqueteria: "", guia: "" })
   const [msg, setMsg] = useState(null)
   const [enviando, setEnviando] = useState(false)
@@ -796,7 +886,8 @@ function Pedido({ sol, alGuardar }) {
             : `Cobra HETNA · pagado ${pesos(pagado)}. Te transferimos el pago completo al confirmar la entrega.`}</T>
         </p>
       )}
-      <Hitos sol={sol} />
+      <Plano sol={sol} alCambiar={() => setVueltaHitos((n) => n + 1)} />
+      <Hitos key={vueltaHitos} sol={sol} />
       {!modo && (
         <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
           <button type="button" style={S.btn2} onClick={() => setModo("avance")}><T>Contar un avance al cliente</T></button>
