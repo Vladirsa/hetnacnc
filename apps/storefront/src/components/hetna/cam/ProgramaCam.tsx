@@ -96,7 +96,9 @@ export function ProgramaCam({ locale, publishableKey, children }: { locale: stri
       <div
         key={`${id}-${claves[id] || ""}`}
         data-herramienta={id}
-        className={activa === id ? "flex min-h-0 flex-1 flex-col" : "hidden"}
+        // El simulador lleva texto debajo (cómo se usa, códigos, preguntas): no debe encogerse para dejarle
+        // lugar, o ese texto se le encima. Crece a su alto y la página se desplaza.
+        className={activa === id ? (id === "simulador" ? "flex shrink-0 flex-col" : "flex min-h-0 flex-1 flex-col") : "hidden"}
         aria-hidden={activa === id ? undefined : true}
       >
         <ActivaCamCtx.Provider value={activa === id}>{contenido}</ActivaCamCtx.Provider>
