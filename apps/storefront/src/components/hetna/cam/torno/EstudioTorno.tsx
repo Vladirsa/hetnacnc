@@ -21,6 +21,7 @@ import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
 import type { FresaCam } from "@/lib/data/cam-maquinas"
 import { FRESAS_BASE, leerBase, porGrupo } from "@/lib/hetna/base-herramientas"
 
+import type { VerificacionTorno } from "@/lib/torno/verificar"
 import { GrabadoTorno } from "./GrabadoTorno"
 import {
   ESPIRAL_INICIAL,
@@ -303,6 +304,8 @@ export function EstudioTorno() {
   const [error, setError] = useState<string | null>(null)
   const [generando, setGenerando] = useState(false)
   const [avisos, setAvisos] = useState<string[]>([])
+  // Verificación del programa: el servidor lo corre completo sobre el bloque y devuelve sólo los números
+  const [verif, setVerif] = useState<VerificacionTorno | null>(null)
 
   const [estrias, setEstrias] = useState<Estrias>(ESTRIAS_INICIALES)
   const [espiral, setEspiral] = useState<Espiral>(ESPIRAL_INICIAL)
@@ -472,6 +475,7 @@ export function EstudioTorno() {
     setGcode(null)
     setInfo(null)
     setAvisos([])
+    setVerif(null)
   }
 
   function cargarEjemplo(i: number) {
@@ -537,6 +541,7 @@ export function EstudioTorno() {
       setGcode(data.vista ?? "")
       setLineasOcultas(data.lineasOcultas ?? 0)
       setAvisos(data.avisos ?? [])
+      setVerif(data.verificacion?.revisado ? data.verificacion : null)
       setInfo(
         `${data.longitudTotalMm.toFixed(0)} mm de largo · Ø máximo ${(data.radioMaximoMm * 2).toFixed(1)} mm · ` +
           `${data.totalLineas.toLocaleString("es-MX")} líneas · unos ${Math.max(1, Math.round(data.minutosEstimados))} min de corte`
@@ -768,6 +773,39 @@ export function EstudioTorno() {
               <p className="mt-3 rounded-[10px] bg-[#FDECEC] px-3 py-2 text-[14px] text-[#9B1C1C]"><Tr>{error}</Tr></p>
             )}
             {info && <p className="mt-3 text-[14px] font-semibold text-[#16794F]"><Tr>{info}</Tr></p>}
+            {verif && (
+              <div className="mt-3" data-testid="verificacion-torno">
+                <p className="m-0 text-[13px] font-bold text-[#1B1B18]"><T>Revisión del programa</T> <span className="font-normal text-[#6B6A63]"><T>(lo corrimos completo sobre tu bloque)</T></span></p>
+                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {([
+                    ["Cortó de más", verif.cortoDeMas > 0 ? `${verif.cortoDeMas.toFixed(1)} mm` : "No", verif.cortoDeMas > 0],
+                    ["Rápidos contra material", verif.rapidos > 0 ? String(verif.rapidos) : "Libre", verif.rapidos > 0],
+                    ["Sobrante (95 %)", `${verif.sobrante95.toFixed(2)} mm`, false],
+                  ] as [string, string, boolean][]).map(([nombre, valor, mal]) => (
+                    <div key={nombre} className={`rounded-[10px] border px-3 py-2 ${mal ? "border-[#E5484D] bg-[#FDECEC]" : "border-[#E7E4DC] bg-[#FAF9F6]"}`}>
+                      <p className="m-0 text-[11.5px] uppercase tracking-[0.06em] text-[#6B6A63]"><Tr>{nombre}</Tr></p>
+                      <p className={`m-0 text-[17px] font-bold ${mal ? "text-[#9B1C1C]" : "text-[#16794F]"}`}><Tr>{valor}</Tr></p>
+                    </div>
+                  ))}
+                </div>
+                {verif.cortoDeMas > 0 && (
+                  <p className="mt-2 rounded-[10px] bg-[#FDECEC] px-3 py-2 text-[13px] text-[#9B1C1C]">
+                    <Tr>{`El programa se mete ${verif.cortoDeMas.toFixed(1)} mm por debajo de tu pieza${verif.cortoDeMasEn ? `, cerca de los ${verif.cortoDeMasEn[0]} mm a lo largo` : ""}. No lo cortes así: revisa los radios de ese tramo y la profundidad de los tallados.`}</Tr>
+                  </p>
+                )}
+                {verif.rapidos > 0 && (
+                  <p className="mt-2 rounded-[10px] bg-[#FDECEC] px-3 py-2 text-[13px] text-[#9B1C1C]">
+                    <Tr>{`${verif.rapidos} movimientos rápidos entran hasta ${verif.rapidoHondo.toFixed(1)} mm en material sin cortar (el primero, en la línea ${verif.rapidoLinea.toLocaleString("es-MX")} del archivo). Sube la altura segura o revisa el ancho del bloque.`}</Tr>
+                  </p>
+                )}
+                {verif.sobranteMax > 1 && verif.cortoDeMas === 0 && (
+                  <p className="mt-2 text-[12.5px] text-[#6B6A63]">
+                    <Tr>{`Junto a los escalones queda material de hasta ${verif.sobranteMax.toFixed(1)} mm: es donde la fresa no cabe.`}</Tr>
+                  </p>
+                )}
+                {verif.motivo && <p className="mt-1 text-[12px] text-[#6B6A63]"><Tr>{verif.motivo}</Tr></p>}
+              </div>
+            )}
             {avisos.map((a, i) => (
               <p key={i} className="mt-2 rounded-[10px] bg-[#FFF8EC] px-3 py-2 text-[13px] text-[#7A4A06]">
                 ⚠ <Tr>{a}</Tr>
