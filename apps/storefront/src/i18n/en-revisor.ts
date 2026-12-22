@@ -10,6 +10,7 @@ export const EN_REVISOR: Record<string, string> = {
   "Entra a tu cuenta para no perderlos": "Sign in so you don’t lose them",
   "Quita el retazo cuando lo uses.": "Remove an offcut once you use it.",
   "Guardados en tu cuenta: los ves en cualquier equipo donde entres. Quita el retazo cuando lo uses.": "Saved to your account: you’ll see them on any device you sign in on. Remove an offcut once you use it.",
+  "Encuadrar": "Fit view",
   "Espacio en los costados": "Side panel notches",
   "Adelante (pie)": "Front (toe space)",
   "Atrás (pared)": "Back (wall)",
