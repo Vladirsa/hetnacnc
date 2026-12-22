@@ -111,7 +111,7 @@ export function GeneradorRompecabezas({ cabecera }: { cabecera?: React.ReactNode
             <div className="grid grid-cols-3 gap-1.5">
               {MODELOS.map((m) => (
                 <button key={m.id} type="button" onClick={() => elegirModelo(m)} className="rounded-[10px] border border-[#E7E4DC] bg-white px-1.5 py-2 text-left leading-tight hover:border-[#C2560A]">
-                  <span className="block text-[11.5px] font-semibold text-[#1B1B18]">{m.nombre}</span>
+                  <span className="block text-[11.5px] font-semibold text-[#1B1B18]"><T>{m.nombre}</T></span>
                   <span className="block text-[10.5px] text-[#6B6A63]"><T>{m.detalle}</T></span>
                 </button>
               ))}
@@ -156,7 +156,7 @@ export function GeneradorRompecabezas({ cabecera }: { cabecera?: React.ReactNode
         <section className="flex flex-col gap-4 min-w-0">
           {r.errores.length > 0 && (
             <div className="bg-[#FDECEC] border border-[#F2B8B5] text-[#8A1C1C] rounded-[12px] px-4 py-3 text-[14px]">
-              {r.errores.map((e) => <p key={e} className="m-0">{e}</p>)}
+              {r.errores.map((e) => <p key={e} className="m-0"><T>{e}</T></p>)}
             </div>
           )}
           {/* las líneas de corte son abiertas (de orilla a orilla): sólo simulación, sin revisión ni kerf */}
@@ -178,14 +178,14 @@ export function GeneradorRompecabezas({ cabecera }: { cabecera?: React.ReactNode
                   ["Placa", `${ancho} × ${alto} mm`],
                 ].map(([k, v]) => (
                   <div key={k} className="bg-white border border-[#E7E4DC] rounded-[12px] px-3 py-2.5">
-                    <dt className="text-[12px] text-[#6B6A63]">{k}</dt>
-                    <dd className="m-0 text-[14px] font-semibold text-[#1B1B18]">{v}</dd>
+                    <dt className="text-[12px] text-[#6B6A63]"><T>{k}</T></dt>
+                    <dd className="m-0 text-[14px] font-semibold text-[#1B1B18]"><T>{v}</T></dd>
                   </div>
                 ))}
               </dl>
               {r.avisos.length > 0 && (
                 <ul className="m-0 pl-5 text-[13.5px] text-[#5A3A12] bg-[#FFF6E8] border border-[#F2C98F] rounded-[12px] py-3 pr-4">
-                  {r.avisos.map((a) => <li key={a}>{a}</li>)}
+                  {r.avisos.map((a) => <li key={a}><T>{a}</T></li>)}
                 </ul>
               )}
             </>
@@ -214,7 +214,7 @@ export function GeneradorRompecabezas({ cabecera }: { cabecera?: React.ReactNode
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z" /><path d="M9 20v-6h6v6" /></svg>
                 <T>Fabrícamelo: que un taller lo corte</T>
               </button>
-              {aviso && <p className="m-0 text-[13px] text-[#8A1C1C]">{aviso}</p>}
+              {aviso && <p className="m-0 text-[13px] text-[#8A1C1C]"><T>{aviso}</T></p>}
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => descargar(`${archivo}.dxf`, dibujoDXF(r.dibujo), "application/dxf")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
                   <T>Descargar DXF</T>

@@ -1,7 +1,7 @@
 // "Para qué sirve" de Partir modelo 3D (se ve antes de subir un modelo): usos,
 // ejemplos REALES hechos con esta misma herramienta (antes → después) y por qué
 // conviene. Imágenes en public/img/partir-3d (renders de la vista del generador).
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 const R = "/img/partir-3d"
 
 const USOS = [
@@ -47,13 +47,16 @@ const PORQUE = [
   ["Todo listo para imprimir", "ZIP con cada pieza en STL, los pernos y las instrucciones."],
 ]
 
-const Figura = ({ src, et, alt }: { src: string; et: string; alt: string }) => (
+const Figura = ({ src, et, alt }: { src: string; et: string; alt: string }) => {
+  const tr = useT()
+  return (
   <figure className="relative m-0 overflow-hidden rounded-[10px] border border-[#E7E4DC] bg-[#0F151E]">
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={src} alt={alt} width={800} height={600} loading="lazy" className="block h-auto w-full" />
-    <figcaption className="absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[11.5px] font-semibold text-white">{et}</figcaption>
+    <img src={src} alt={tr(alt)} width={800} height={600} loading="lazy" className="block h-auto w-full" />
+    <figcaption className="absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[11.5px] font-semibold text-white"><T>{et}</T></figcaption>
   </figure>
-)
+  )
+}
 
 export function EjemplosPartir() {
   return (
@@ -66,8 +69,8 @@ export function EjemplosPartir() {
             <li key={u.t} className="flex gap-2.5 rounded-[10px] border border-[#E7E4DC] p-3">
               <span className="text-[22px] leading-none" aria-hidden="true">{u.i}</span>
               <span className="flex flex-col">
-                <span className="text-[14px] font-semibold text-[#1B1B18]">{u.t}</span>
-                <span className="text-[12.5px] text-[#6B6A63]">{u.d}</span>
+                <span className="text-[14px] font-semibold text-[#1B1B18]"><T>{u.t}</T></span>
+                <span className="text-[12.5px] text-[#6B6A63]"><T>{u.d}</T></span>
               </span>
             </li>
           ))}
@@ -84,8 +87,8 @@ export function EjemplosPartir() {
                 {e.antes && <Figura src={e.antes.img} et={e.antes.et} alt={`${e.t}: cortes y uniones`} />}
                 <Figura src={e.despues.img} et={e.despues.et} alt={`${e.t}: piezas partidas`} />
               </div>
-              <h3 className="m-0 text-[15px] font-semibold text-[#1B1B18]">{e.t}</h3>
-              <p className="m-0 text-[13px] text-[#6B6A63]">{e.d}</p>
+              <h3 className="m-0 text-[15px] font-semibold text-[#1B1B18]"><T>{e.t}</T></h3>
+              <p className="m-0 text-[13px] text-[#6B6A63]"><T>{e.d}</T></p>
             </article>
           ))}
         </div>
@@ -102,8 +105,8 @@ export function EjemplosPartir() {
         <ul className="m-0 mt-4 grid list-none gap-2 p-0 sm:grid-cols-2">
           {PORQUE.map(([t, d]) => (
             <li key={t} className="rounded-[10px] bg-[#E6F4EC] p-3">
-              <span className="block text-[13.5px] font-semibold text-[#16794F]">✓ {t}</span>
-              <span className="block text-[12.5px] text-[#4A4943]">{d}</span>
+              <span className="block text-[13.5px] font-semibold text-[#16794F]">✓ <T>{t}</T></span>
+              <span className="block text-[12.5px] text-[#4A4943]"><T>{d}</T></span>
             </li>
           ))}
         </ul>

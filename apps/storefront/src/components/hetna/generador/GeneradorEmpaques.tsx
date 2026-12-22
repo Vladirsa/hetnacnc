@@ -3,8 +3,7 @@
 import { ColumnaExportar, REJILLA_ESTUDIO } from "@/components/hetna/estudio/ColumnaExportar"
 import { CentroFabricacion, useFabricacion } from "@/components/hetna/estudio/FabricacionPropia"
 import { EmpaqueArmado } from "@/components/hetna/generador/EmpaqueArmado"
-import { T as Tr } from "@/components/hetna/i18n/Idioma"
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useMemo, useState } from "react"
 import { useParams } from "next/navigation"
 
@@ -83,6 +82,7 @@ const PERFORADOS = [
 ]
 
 export function GeneradorEmpaques() {
+  const tr = useT()
   const { locale } = useParams<{ locale: string }>()
   const [avisoCotizar, setAvisoCotizar] = useState("")
   const [forma, setForma] = useState<Forma>("caja")
@@ -224,14 +224,14 @@ export function GeneradorEmpaques() {
   const imprimir = () => {
     const w = window.open("", "_blank")
     if (!w) return
-    const nota = `Imprime al 100% (sin "ajustar a la página"). ${dob.modo === "perforado" ? "Negro: corte · Magenta: perforado para doblar." : "Negro: corte · Azul punteado: doblez."}`
+    const nota = `${tr('Imprime al 100% (sin "ajustar a la página").')} ${tr(dob.modo === "perforado" ? "Negro: corte · Magenta: perforado para doblar." : "Negro: corte · Azul punteado: doblez.")}`
     if (medidaHoja && hojas.length) {
       // una página por hoja, del tamaño de la hoja elegida (sirve para guardar como PDF)
       w.document.write(
         `<!doctype html><title>${nombreArchivo}</title><style>@page{size:${r1(medidaHoja.w)}mm ${r1(medidaHoja.h)}mm;margin:0}body{margin:0}` +
           `.h{width:${r1(medidaHoja.w)}mm;height:${r1(medidaHoja.h)}mm;break-after:page;overflow:hidden}.h:last-child{break-after:auto}.h svg{display:block}` +
           `.n{font:12px sans-serif;padding:8px}@media print{.n{display:none}}</style>` +
-          `<p class="n">${nota} Elige el tamaño ${nombreHoja} en el cuadro de impresión.</p>` +
+          `<p class="n">${nota} ${tr(`Elige el tamaño ${nombreHoja} en el cuadro de impresión.`)}</p>` +
           hojas.map((h) => `<div class="h">${hojaSVG(h, "imprimir", dob)}</div>`).join("")
       )
     } else {
@@ -248,7 +248,7 @@ export function GeneradorEmpaques() {
 
   // Plantillas grandes en hojas de impresora: una página por pedazo, más un mapa de armado
   const papel = TAMANOS_HOJA.find((t) => t.id === papelMosaico) || TAMANOS_HOJA[0]
-  const mosaico = useMemo(() => (listo ? paginasMosaico(hojaAjustada(r.piezas, 0), papel.ancho, papel.alto, dob) : null), [r, listo, papel, dob])
+  const mosaico = useMemo(() => (listo ? paginasMosaico(hojaAjustada(r.piezas, 0), papel.ancho, papel.alto, dob, undefined, undefined, tr) : null), [r, listo, papel, dob, tr])
   const imprimirMosaico = () => {
     if (!mosaico) return
     const w = window.open("", "_blank")
@@ -257,7 +257,7 @@ export function GeneradorEmpaques() {
       `<!doctype html><title>${nombreArchivo}-mosaico</title><style>@page{size:${papel.ancho}mm ${papel.alto}mm;margin:0}body{margin:0}` +
         `.h{width:${papel.ancho}mm;height:${papel.alto}mm;break-after:page;overflow:hidden}.h:last-child{break-after:auto}.h svg{display:block}` +
         `.n{font:12px sans-serif;padding:8px}@media print{.n{display:none}}</style>` +
-        `<p class="n">Imprime al 100% (sin "ajustar a la página") en hojas ${papel.nombre}. La primera página es el mapa de armado.</p>` +
+        `<p class="n">${tr(`Imprime al 100% (sin "ajustar a la página") en hojas ${papel.nombre}. La primera página es el mapa de armado.`)}</p>` +
         [mosaico.mapa, ...mosaico.paginas.map((x) => x.svg)].map((x) => `<div class="h">${x}</div>`).join("")
     )
     w.document.close()
@@ -293,8 +293,8 @@ export function GeneradorEmpaques() {
                     onClick={() => setGrupoAbierto(abierto ? "" : g)}
                     className={`w-full flex items-center justify-between px-3 py-2 text-[13px] font-bold ${abierto ? "bg-[#142033] text-white" : "bg-[#FFFFFF] text-[#1B1B18]"}`}
                   >
-                    <span>{g} <span className={`font-normal ${abierto ? "text-white/70" : "text-[#6B6A63]"}`}>({lista.length})</span></span>
-                    <span aria-hidden="true"><Tr>{abierto ? "−" : "+"}</Tr></span>
+                    <span><T>{g}</T> <span className={`font-normal ${abierto ? "text-white/70" : "text-[#6B6A63]"}`}>({lista.length})</span></span>
+                    <span aria-hidden="true"><T>{abierto ? "−" : "+"}</T></span>
                   </button>
                   {abierto && (
                     <div className="grid grid-cols-3 gap-1.5 p-2">
@@ -303,7 +303,7 @@ export function GeneradorEmpaques() {
                           key={f.id}
                           type="button"
                           onClick={() => elegirForma(f)}
-                          title={f.detalle}
+                          title={f.detalle && tr(f.detalle)}
                           className={`flex flex-col items-center gap-1 rounded-[10px] border px-1.5 py-2 text-[11.5px] leading-tight font-semibold text-center ${
                             forma === f.id ? "border-[#C2560A] bg-[#FDEEE1] text-[#8A3D06]" : "border-[#E7E4DC] bg-white text-[#1B1B18] hover:border-[#C2560A]"
                           }`}
@@ -325,7 +325,7 @@ export function GeneradorEmpaques() {
             <div className="flex gap-2">
               {(["mm", "cm", "in"] as Unidad[]).map((u) => (
                 <Opcion key={u} activa={unidad === u} onClick={() => cambiarUnidad(u)}>
-                  <Tr>{u === "in" ? "pulgadas" : u}</Tr>
+                  <T>{u === "in" ? "pulgadas" : u}</T>
                 </Opcion>
               ))}
             </div>
@@ -334,7 +334,7 @@ export function GeneradorEmpaques() {
           <div className="grid grid-cols-2 gap-2">
             {campos.map((c) => (
               <label key={c} className="flex flex-col gap-1">
-                <span className="text-[13px] font-semibold text-[#1B1B18]">{ETIQUETAS[forma][c]}</span>
+                <span className="text-[13px] font-semibold text-[#1B1B18]"><T>{ETIQUETAS[forma][c]}</T></span>
                 <span className="flex items-center bg-white border border-[#E7E4DC] rounded-[10px] focus-within:border-[#C2560A]">
                   <input
                     type="text"
@@ -352,7 +352,7 @@ export function GeneradorEmpaques() {
           {def.campos.includes("conBase") && (
             <label className="flex items-center gap-2 text-[14px] text-[#1B1B18]">
               <input type="checkbox" checked={conBase} onChange={(e) => setConBase(e.target.checked)} className="w-4 h-4 accent-[#C2560A]" />
-              <Tr>{ETIQUETAS[forma].conBase || "Con base"}</Tr> <T>(pestañas y tapa redonda)</T>
+              <T>{ETIQUETAS[forma].conBase || "Con base"}</T> <T>(pestañas y tapa redonda)</T>
             </label>
           )}
 
@@ -380,16 +380,16 @@ export function GeneradorEmpaques() {
               <Opcion activa={modoDoblez === "ninguno"} onClick={() => setModoDoblez("ninguno")}><T>Sin líneas</T></Opcion>
             </div>
             <p className="m-0 text-[12.5px] text-[#6B6A63]">
-              {modoDoblez === "marcar" && "Línea continua para marcar con plotter o grabar con láser a baja potencia."}
-              {modoDoblez === "perforado" && "La máquina corta el doblez por distancias: un tramo de corte y un puente sin cortar, repetidos. Cada doblez empieza y termina con puente para que la solapa no se desprenda."}
-              {modoDoblez === "ninguno" && "Sólo el contorno de corte; los dobleces los haces a mano."}
+              <T>{modoDoblez === "marcar" && "Línea continua para marcar con plotter o grabar con láser a baja potencia."}</T>
+              <T>{modoDoblez === "perforado" && "La máquina corta el doblez por distancias: un tramo de corte y un puente sin cortar, repetidos. Cada doblez empieza y termina con puente para que la solapa no se desprenda."}</T>
+              <T>{modoDoblez === "ninguno" && "Sólo el contorno de corte; los dobleces los haces a mano."}</T>
             </p>
             {modoDoblez === "perforado" && (
               <>
                 <div className="grid grid-cols-2 gap-2">
                   {([["Corte", corteDoblez, setCorteDoblez], ["Puente (sin cortar)", puenteDoblez, setPuenteDoblez]] as const).map(([t, val, set]) => (
                     <label key={t} className="flex flex-col gap-1">
-                      <span className="text-[13px] font-semibold text-[#1B1B18]">{t}</span>
+                      <span className="text-[13px] font-semibold text-[#1B1B18]"><T>{t}</T></span>
                       <span className="flex items-center bg-white border border-[#E7E4DC] rounded-[10px] focus-within:border-[#C2560A]">
                         <input type="text" inputMode="decimal" value={val} onChange={(e) => set(e.target.value)} className="w-full min-w-0 px-3 py-2.5 text-[16px] text-[#1B1B18] bg-transparent outline-none" />
                         <span className="pr-3 text-[13px] text-[#9A978C]"><T>mm</T></span>
@@ -405,7 +405,7 @@ export function GeneradorEmpaques() {
                       onClick={() => { setCorteDoblez(String(pr.corte)); setPuenteDoblez(String(pr.puente)) }}
                       className={`rounded-full border px-2.5 py-1 text-[12px] font-semibold ${numero(corteDoblez) === pr.corte && numero(puenteDoblez) === pr.puente ? "border-[#C2560A] bg-[#FDEEE1] text-[#8A3D06]" : "border-[#E7E4DC] bg-white text-[#1B1B18] hover:border-[#C2560A]"}`}
                     >
-                      {pr.nombre} · {pr.corte}/{pr.puente}
+                      <T>{pr.nombre}</T> · {pr.corte}/{pr.puente}
                     </button>
                   ))}
                 </div>
@@ -421,17 +421,17 @@ export function GeneradorEmpaques() {
               onChange={(e) => setTamano(e.target.value)}
               className="w-full bg-white border border-[#E7E4DC] rounded-[10px] px-3 py-2.5 text-[15px] text-[#1B1B18] outline-none focus:border-[#C2560A]"
             >
-              <option value="ajustar">Ajustar al dibujo</option>
+              <option value="ajustar"><T>Ajustar al dibujo</T></option>
               {[...new Set(TAMANOS_HOJA.map((t) => t.grupo))].map((g) => (
-                <optgroup key={g} label={g}>
+                <optgroup key={g} label={tr(g)}>
                   {TAMANOS_HOJA.filter((t) => t.grupo === g).map((t) => (
                     <option key={t.id} value={t.id}>
-                      {t.nombre} ({r1(t.ancho)} × {r1(t.alto)} mm)
+                      <T>{t.nombre}</T> ({r1(t.ancho)} × {r1(t.alto)} <T>mm)</T>
                     </option>
                   ))}
                 </optgroup>
               ))}
-              <option value="medida">Medida propia</option>
+              <option value="medida"><T>Medida propia</T></option>
             </select>
             {tamano !== "ajustar" && (
               <>
@@ -447,7 +447,7 @@ export function GeneradorEmpaques() {
                     : ([["Margen", margenHoja, setMargenHoja]] as const)
                   ).map(([t, val, set]) => (
                     <label key={t} className="flex flex-col gap-1">
-                      <span className="text-[13px] font-semibold text-[#1B1B18]">{t}</span>
+                      <span className="text-[13px] font-semibold text-[#1B1B18]"><T>{t}</T></span>
                       <span className="flex items-center bg-white border border-[#E7E4DC] rounded-[10px] focus-within:border-[#C2560A]">
                         <input type="text" inputMode="decimal" value={val} onChange={(e) => set(e.target.value)} className="w-full min-w-0 px-3 py-2.5 text-[16px] text-[#1B1B18] bg-transparent outline-none" />
                         <span className="pr-3 text-[13px] text-[#9A978C]">{unidad}</span>
@@ -466,7 +466,7 @@ export function GeneradorEmpaques() {
         <section className="flex flex-col gap-4 min-w-0">
           {r.errores.length > 0 && (
             <div className="bg-[#FDECEC] border border-[#F2B8B5] text-[#8A1C1C] rounded-[12px] px-4 py-3 text-[14px]">
-              {r.errores.map((e) => <p key={e} className="m-0">{e}</p>)}
+              {r.errores.map((e) => <p key={e} className="m-0"><T>{e}</T></p>)}
             </div>
           )}
 
@@ -475,7 +475,7 @@ export function GeneradorEmpaques() {
               gen={def.gen}
               lados={numero(v.lados) || def.inicio.lados}
               medidas={def.inicio}
-              titulo={`${def.nombre} armada`}
+              titulo={tr(`${def.nombre} armada`)}
               className="h-28 w-32 lg:h-36 lg:w-40 shrink-0 text-[#1B1B18]"
             />
             <div className="min-w-0 flex flex-col gap-1">
@@ -501,7 +501,7 @@ export function GeneradorEmpaques() {
                     {hoja && !medidaHoja && <span><T>Hoja necesaria:</T> {r1(hoja.ancho)} × {r1(hoja.alto)} <T>mm</T></span>}
                     {medidaHoja && hojas.length > 0 && (
                       <span>
-                        <Tr>{hojas.length === 1 ? "1 hoja" : `${hojas.length} hojas`}</Tr> {nombreHoja} <T>de</T> {r1(medidaHoja.w)} × {r1(medidaHoja.h)} <T>mm · aprovechamiento</T> {usoHojas}%
+                        <T>{hojas.length === 1 ? "1 hoja" : `${hojas.length} hojas`}</T> <T>{nombreHoja}</T> <T>de</T> {r1(medidaHoja.w)} × {r1(medidaHoja.h)} <T>mm · aprovechamiento</T> {usoHojas}%
                       </span>
                     )}
                   </div>
@@ -510,12 +510,12 @@ export function GeneradorEmpaques() {
 
               {acomodo.noCaben.length > 0 && (
                 <p className="m-0 text-[13.5px] text-[#8A1C1C] bg-[#FDECEC] border border-[#F2B8B5] rounded-[12px] px-4 py-3">
-                  <T>No cabe en la hoja</T> {nombreHoja} <T>ni girándola:</T> <Tr>{acomodo.noCaben.join(", ")}</Tr><T>. Elige una hoja más grande, baja las medidas o usa &quot;Ajustar al dibujo&quot;.</T>
+                  <T>No cabe en la hoja</T> <T>{nombreHoja}</T> <T>ni girándola:</T> {acomodo.noCaben.map(tr).join(", ")}<T>. Elige una hoja más grande, baja las medidas o usa &quot;Ajustar al dibujo&quot;.</T>
                 </p>
               )}
               {sinPerforar > 0 && (
                 <p className="m-0 text-[13.5px] text-[#5A3A12] bg-[#FFF6E8] border border-[#F2C98F] rounded-[12px] px-4 py-3">
-                  <Tr>{sinPerforar === 1 ? "1 doblez es muy corto" : `${sinPerforar} dobleces son muy cortos`}</Tr> <T>para</T> {r1(dob.corte)} <T>mm de corte y</T> {r1(dob.puente)} <T>mm de puente, y quedan sin perforar. Baja las medidas del perforado o márcalos a mano.</T>
+                  <T>{sinPerforar === 1 ? "1 doblez es muy corto" : `${sinPerforar} dobleces son muy cortos`}</T> <T>para</T> {r1(dob.corte)} <T>mm de corte y</T> {r1(dob.puente)} <T>mm de puente, y quedan sin perforar. Baja las medidas del perforado o márcalos a mano.</T>
                 </p>
               )}
               {r.avisos.length > 0 && (
@@ -547,7 +547,7 @@ export function GeneradorEmpaques() {
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z" /><path d="M9 20v-6h6v6" /></svg>
                 <T>Fabrícamelo: que un taller la corte</T>
               </button>
-              {avisoCotizar && <p className="m-0 text-[13px] text-[#8A1C1C]">{avisoCotizar}</p>}
+              {avisoCotizar && <p className="m-0 text-[13px] text-[#8A1C1C]"><T>{avisoCotizar}</T></p>}
               <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2">
                 <button
                   type="button"
@@ -576,11 +576,11 @@ export function GeneradorEmpaques() {
                 <select
                   value={papelMosaico}
                   onChange={(e) => setPapelMosaico(e.target.value)}
-                  aria-label="Papel para imprimir en mosaico"
+                  aria-label={tr("Papel para imprimir en mosaico")}
                   className="bg-white border border-[#E7E4DC] rounded-[8px] px-2 py-1.5 text-[14px] text-[#1B1B18] outline-none focus:border-[#C2560A]"
                 >
                   {TAMANOS_HOJA.filter((t) => t.grupo === "Impresora").map((t) => (
-                    <option key={t.id} value={t.id}>{t.nombre}</option>
+                    <option key={t.id} value={t.id}><T>{t.nombre}</T></option>
                   ))}
                 </select>
                 <button
@@ -588,18 +588,18 @@ export function GeneradorEmpaques() {
                   onClick={imprimirMosaico}
                   className="bg-white border border-[#142033] text-[#142033] font-semibold px-3 py-1.5 rounded-[8px] text-[14px]"
                 >
-                  <T>Imprimir en mosaico</T><Tr>{mosaico ? ` (${mosaico.paginas.length} ${mosaico.paginas.length === 1 ? "página" : "páginas"} + mapa)` : ""}</Tr>
+                  <T>Imprimir en mosaico</T><T>{mosaico ? ` (${mosaico.paginas.length} ${mosaico.paginas.length === 1 ? "página" : "páginas"} + mapa)` : ""}</T>
                 </button>
                 <span className="basis-full text-[12px] text-[#6B6A63]">
-                  <T>Parte la plantilla en hojas</T> {papel.nombre} <T>que se recortan y se pegan encimadas 10 mm, con un mapa para armarlas.</T>
+                  <T>{`Parte la plantilla en hojas ${papel.nombre} que se recortan y se pegan encimadas 10 mm, con un mapa para armarlas.`}</T>
                 </span>
               </div>
               <p className="m-0 text-[12.5px] text-[#6B6A63]">
-                <Tr>{dob.modo === "perforado"
+                <T>{dob.modo === "perforado"
                   ? "En el DXF y el SVG, la capa CORTE (rojo) es el contorno y la capa PERFORADO (magenta) son los cortes cortos de los dobleces. Las dos se cortan; puedes darle a PERFORADO otra velocidad o potencia."
                   : dob.modo === "marcar"
                     ? "En el DXF y el SVG, la capa CORTE (rojo) es la línea de corte y la capa DOBLEZ (azul) se marca o se graba a baja potencia. En plotter (Cricut, Silhouette) usa DOBLEZ como línea de marcado."
-                    : "El archivo sólo trae la capa CORTE (rojo), sin líneas de doblez."}</Tr>
+                    : "El archivo sólo trae la capa CORTE (rojo), sin líneas de doblez."}</T>
               </p>
               {fab.usarKerf && <p className="m-0 text-[12.5px] text-[#6B6A63]"><T>{`Con kerf compensado (${fab.kerf} mm) en DXF y SVG. Al Cotizador, al taller y al imprimir va sin compensar.`}</T></p>}
               {fab.panel}

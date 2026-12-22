@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 
 import { AvisoBeta } from "@/components/hetna/comun/InsigniaBeta"
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 
 // Ronda 8 (dic 2026, decisión del dueño): las herramientas de IA se prueban
 // sin cuenta. Se elige la foto y se ve en pantalla (sólo en el navegador, no
@@ -45,6 +45,7 @@ export function PruebaIaSinCuenta({
   /** Dentro de una página de venta (fondo blanco): sólo la tarjeta para elegir la foto. */
   incrustado?: boolean
 }) {
+  const tr = useT()
   const [foto, setFoto] = useState<string | null>(null)
   useEffect(() => () => { if (foto) URL.revokeObjectURL(foto) }, [foto])
   const volver = encodeURIComponent(`/${locale}${ruta}`)
@@ -59,7 +60,7 @@ export function PruebaIaSinCuenta({
         <label className="mt-4 flex min-h-[200px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-[18px] border-2 border-dashed border-[#E3B992] bg-[#FFFAF5] p-5 text-center">
           {foto ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={foto} alt="Tu foto" className="max-h-[320px] w-full object-contain" />
+            <img src={foto} alt={tr("Tu foto")} className="max-h-[320px] w-full object-contain" />
           ) : (
             <>
               <span className="grid h-16 w-16 place-items-center rounded-[18px] bg-[#B34D07] text-[28px] text-white" aria-hidden="true">📷</span>
@@ -83,7 +84,7 @@ export function PruebaIaSinCuenta({
           <li className="rounded-[12px] bg-[#F7F8FA] px-2 py-2.5"><T>Fondo liso</T></li>
           <li className="rounded-[12px] bg-[#F7F8FA] px-2 py-2.5"><T>Buena luz</T></li>
         </ul>
-        {costo && <p className="m-0 mt-3 rounded-[12px] bg-[#F0F7EC] px-3.5 py-2.5 text-[14px] font-semibold text-[#2F5A23]">{costo}</p>}
+        {costo && <p className="m-0 mt-3 rounded-[12px] bg-[#F0F7EC] px-3.5 py-2.5 text-[14px] font-semibold text-[#2F5A23]"><T>{costo}</T></p>}
         <a
           href={`/${locale}/register?volver=${volver}`}
           className="mt-4 flex min-h-[52px] w-full items-center justify-center rounded-[12px] bg-[#B34D07] px-5 py-3 text-center text-[16px] font-bold leading-tight text-white hover:bg-[#9A4206]"
@@ -102,16 +103,16 @@ export function PruebaIaSinCuenta({
     <div className="flex flex-1 bg-[#0D1015] px-4 py-8 text-white lg:px-10" data-testid="prueba-ia-sin-cuenta">
       <div className="mx-auto grid w-full max-w-[1100px] gap-6 lg:grid-cols-2">
         <div>
-          <h1 className="text-[26px] font-bold leading-tight">{nombre}</h1>
+          <h1 className="text-[26px] font-bold leading-tight"><T>{nombre}</T></h1>
           <AvisoBeta className="mt-2" />
           <p className="mt-2 text-[15px] text-white/75">
             <T>Pruébala sin cuenta: elige tu foto y mira el ejemplo de lo que obtienes. La cuenta (gratis) se pide sólo al procesar con IA.</T>
           </p>
-          {costo && <p className="mt-2 text-[14px] text-[#F59A4A]">{costo}</p>}
+          {costo && <p className="mt-2 text-[14px] text-[#F59A4A]"><T>{costo}</T></p>}
           <label className="mt-5 flex min-h-[180px] cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-[#2B3648] bg-[#12161D] text-center text-[14px] text-white/70">
             {foto ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={foto} alt="Tu foto" className="max-h-[320px] w-full object-contain" />
+              <img src={foto} alt={tr("Tu foto")} className="max-h-[320px] w-full object-contain" />
             ) : (
               <span className="px-4"><T>Toca para elegir una foto (se queda en tu teléfono, no se sube)</T></span>
             )}

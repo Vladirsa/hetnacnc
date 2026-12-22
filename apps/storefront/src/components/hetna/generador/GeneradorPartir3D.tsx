@@ -3,7 +3,7 @@
 // Partir modelo 3D (hetnacnc.com/mx/disenar/partir-3d): un modelo que no cabe
 // en la impresora se parte en piezas con conectores (pernos, perno integrado o
 // imanes) y se descargan las piezas en STL o en un ZIP. Todo en el navegador.
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useParams } from "next/navigation"
@@ -72,6 +72,7 @@ const Numero = ({ etiqueta, valor, cambiar, sufijo = "mm" }: { etiqueta: string;
 )
 
 export function GeneradorPartir3D() {
+  const tr = useT()
   const { locale } = useParams<{ locale: string }>()
   const [nombre, setNombre] = useState("")
   const [malla, setMalla] = useState<Malla | null>(null)
@@ -316,8 +317,8 @@ export function GeneradorPartir3D() {
             <input type="file" accept=".stl,.obj,.step,.stp" className="hidden" onChange={(e) => abrir(e.target.files?.[0])} />
           </label>
           {!malla && <ProbarEjemplo slug="partir-3d" abrir={abrir} />}
-          {cargando && <p className="m-0 text-[13px] text-[#6B6A63]">{cargando}</p>}
-          {error && <p className="m-0 text-[13.5px] text-[#8A1C1C]">{error}</p>}
+          {cargando && <p className="m-0 text-[13px] text-[#6B6A63]"><T>{cargando}</T></p>}
+          {error && <p className="m-0 text-[13.5px] text-[#8A1C1C]"><T>{error}</T></p>}
 
           {malla && med && (
             <>
@@ -329,7 +330,7 @@ export function GeneradorPartir3D() {
                   className="w-full px-3 py-2.5 rounded-[10px] border border-[#E7E4DC] bg-white text-[14px] text-[#1B1B18] outline-none focus:border-[#C2560A]"
                 >
                   {IMPRESORAS.map((p, i) => <option key={p.nombre} value={i}>{p.nombre} · {p.cama.join("×")} mm</option>)}
-                  <option value={IMPRESORAS.length}>Otra (escribe la medida)</option>
+                  <option value={IMPRESORAS.length}><T>Otra (escribe la medida)</T></option>
                 </select>
                 <div className="grid grid-cols-3 gap-2">
                   {EJES.map((e, i) => <Numero key={e} etiqueta={`Cama ${e}`} valor={cama[i]} cambiar={(v) => {
@@ -358,7 +359,7 @@ export function GeneradorPartir3D() {
                       value={c.pos}
                       onChange={(e) => moverCorte(i, e.target.value)}
                       className="flex-1 accent-[#C2560A]"
-                      aria-label={`Posición del corte en ${EJES[c.eje]}`}
+                      aria-label={tr(`Posición del corte en ${EJES[c.eje]}`)}
                     />
                     <input
                       key={`${i}-${c.pos}`}
@@ -368,9 +369,9 @@ export function GeneradorPartir3D() {
                       onBlur={(e) => moverCorte(i, e.target.value)}
                       onKeyDown={(e) => { if (e.key === "Enter") moverCorte(i, (e.target as HTMLInputElement).value) }}
                       className="w-[72px] px-2 py-1.5 text-[13px] bg-white text-[#1B1B18] border border-[#E7E4DC] rounded-[8px] outline-none focus:border-[#C2560A]"
-                      aria-label="Posición en mm"
+                      aria-label={tr("Posición en mm")}
                     />
-                    <button type="button" onClick={() => quitarCorte(i)} className="w-7 h-7 rounded-[8px] border border-[#E7E4DC] text-[#6B6A63] hover:border-[#8A1C1C] hover:text-[#8A1C1C]" aria-label="Quitar corte">×</button>
+                    <button type="button" onClick={() => quitarCorte(i)} className="w-7 h-7 rounded-[8px] border border-[#E7E4DC] text-[#6B6A63] hover:border-[#8A1C1C] hover:text-[#8A1C1C]" aria-label={tr("Quitar corte")}>×</button>
                   </div>
                 ))}
                 <div className="flex flex-wrap gap-2">
@@ -385,12 +386,12 @@ export function GeneradorPartir3D() {
               <div className="flex flex-col gap-2">
                 <span className="text-[13px] font-semibold text-[#1B1B18]"><T>Cómo se unen</T></span>
                 <div className="flex flex-wrap gap-2">
-                  {CONECTORES.map((c) => <Opcion key={c.id} activa={conector === c.id} onClick={() => setConector(c.id)}>{c.nombre}</Opcion>)}
+                  {CONECTORES.map((c) => <Opcion key={c.id} activa={conector === c.id} onClick={() => setConector(c.id)}><T como="Unión">{c.nombre}</T></Opcion>)}
                 </div>
                 <span className="text-[12.5px] text-[#6B6A63]"><T>{CONECTORES.find((c) => c.id === conector)?.nota}</T></span>
                 {conector !== "ninguno" && (
                   <div className="flex flex-col gap-1.5">
-                    <span className="text-[12px] font-semibold text-[#6B6A63]"><T>{conector === "imanes" ? "Imanes" : "Pernos"}</T> <T>por unión</T></span>
+                    <span className="text-[12px] font-semibold text-[#6B6A63]"><T como="Unión">{conector === "imanes" ? "Imanes" : "Pernos"}</T> <T>por unión</T></span>
                     <div className="flex flex-wrap gap-1.5">
                       {[0, 1, 2, 3, 4, 6].map((n) => (
                         <Opcion key={n} activa={porUnion === n} onClick={() => setPorUnion(n)}><T>{n === 0 ? "Automático" : n}</T></Opcion>
@@ -431,7 +432,7 @@ export function GeneradorPartir3D() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Opcion activa={vista === "piezas"} onClick={() => setVista("piezas")}><T>Piezas</T></Opcion>
-                <Opcion activa={vista === "cortes"} onClick={() => setVista("cortes")}><T>Cortes y</T> <T>{conector === "imanes" ? "imanes" : "pernos"}</T></Opcion>
+                <Opcion activa={vista === "cortes"} onClick={() => setVista("cortes")}><T>{conector === "imanes" ? "Cortes y imanes" : "Cortes y pernos"}</T></Opcion>
                 {vista === "cortes" && (
                   <span className="flex flex-wrap items-center gap-1.5 text-[13px] text-[#6B6A63]">
                     <span className="ml-1"><T>Toca el modelo para cortar en</T></span>
@@ -457,17 +458,17 @@ export function GeneradorPartir3D() {
                   ["Caben en la cama", res ? (noCaben ? `${res.piezas.length - noCaben} de ${res.piezas.length}` : "Todas ✓") : "—"],
                 ].map(([t, v]) => (
                   <div key={t} className="bg-white border border-[#E7E4DC] rounded-[12px] px-3 py-2.5">
-                    <dt className="text-[12px] text-[#6B6A63]">{t}</dt>
-                    <dd className="m-0 text-[14px] font-semibold text-[#1B1B18]">{v}</dd>
+                    <dt className="text-[12px] text-[#6B6A63]"><T como="Unión">{t}</T></dt>
+                    <dd className="m-0 text-[14px] font-semibold text-[#1B1B18]"><T>{v}</T></dd>
                   </div>
                 ))}
               </dl>
 
               {res && (
                 <>
-                  {res.avisos.map((a) => <p key={a} className="m-0 text-[13.5px] text-[#B34D07]">{a}</p>)}
+                  {res.avisos.map((a) => <p key={a} className="m-0 text-[13.5px] text-[#B34D07]"><T>{a}</T></p>)}
                   {noCaben > 0 && <p className="m-0 text-[13.5px] text-[#8A1C1C]"><T>{noCaben === 1 ? "Una pieza no cabe" : `${noCaben} piezas no caben`}</T> <T>en la cama de</T> <T>{camaN.join("×")}</T> <T>mm. Agrega cortes o pulsa “Repartir cortes para esta cama”.</T></p>}
-                  {aviso && <p className="m-0 text-[13px] text-[#8A1C1C]">{aviso}</p>}
+                  {aviso && <p className="m-0 text-[13px] text-[#8A1C1C]"><T>{aviso}</T></p>}
 
                   <button type="button" onClick={cotizar} className="w-full bg-[#16794F] hover:bg-[#12623F] text-white font-semibold py-3.5 rounded-[10px] text-[15px] flex items-center justify-center gap-2">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5M9 13h7M9 17h4" /></svg>

@@ -67,7 +67,7 @@ export function GeneradorQR({ cabecera }: { cabecera?: React.ReactNode }) {
         <div className="flex flex-wrap gap-1.5">
           {EJEMPLOS.map((e) => (
             <button key={e.nombre} type="button" onClick={() => setEtiqueta(e.etiqueta)} className="rounded-full bg-[#1C2431] px-2.5 py-1 text-[12px] text-[#C9D2E0] hover:bg-[#232D3D]">
-              {e.nombre}
+              <T>{e.nombre}</T>
             </button>
           ))}
         </div>
