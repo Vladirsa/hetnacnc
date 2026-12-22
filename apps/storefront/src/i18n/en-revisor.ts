@@ -1,6 +1,17 @@
 // Inglés del «Revisor del diseño» y del árbol de estructura de Un mueble (components/hetna/cam/muebles/RevisorDiseno.tsx
 // y lib/muebles/revisor.ts). Las frases con números se traducen con reglas.
 export const EN_REVISOR: Record<string, string> = {
+  "Costo del material": "Material cost",
+  "Ver y cambiar precios": "See and change prices",
+  "Ocultar precios": "Hide prices",
+  "sin precio": "no price",
+  "Usar referencia": "Use reference",
+  "Precio de": "Price of",
+  "Cambiar de mueble": "Change furniture",
+  "Costo aproximado del material. Toca para ver y cambiar los precios.": "Approximate material cost. Tap to see and change prices.",
+  "Estimado de referencia, el taller da el precio final.": "Reference estimate; the shop gives the final price.",
+  "Pon los precios una vez: se guardan en este equipo y sirven para todos tus muebles y para el presupuesto. No incluye corte, mano de obra ni IVA.": "Set the prices once: they are saved on this device and used for all your furniture and for the quote. Cutting, labor and tax are not included.",
+  "Faltan precios para armar el presupuesto. Ponlos en «Costo del material», aquí mismo: se guardan para todos tus muebles.": "Some prices are missing for the quote. Set them in “Material cost”, right here: they are saved for all your furniture.",
   "Cada hoja es un programa. Se abre con barrenos, ranuras y cortes ya puestos a su profundidad.": "Each sheet is one program. It opens with drilling, grooves and cuts already set to their depth.",
   "Al CAM": "To CAM",
   "Abriendo…": "Opening…",
@@ -207,6 +218,8 @@ export const EN_REVISOR: Record<string, string> = {
 }
 
 export const REGLAS_REVISOR: [RegExp, string][] = [
+  [/^1 cosa no tiene precio y no está sumada\.$/, "1 item has no price and is not included."],
+  [/^(\d+) cosas no tienen precio y no están sumadas\.$/, "$1 items have no price and are not included."],
   [/^Hoja (\d+) de (\d+)$/, "Sheet $1 of $2"],
   [/^Retazo (\d+) × (\d+)$/, "Offcut $1 × $2"],
   [/^Pieza (\d+) · (.+)$/, "Part $1 · $2"],
