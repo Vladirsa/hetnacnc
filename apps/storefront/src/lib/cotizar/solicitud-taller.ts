@@ -241,6 +241,8 @@ export type VistaSolicitud = {
     borrados: string[]
     puede_borrar: boolean
     dias_conservacion: number
+    /** Cuántos archivos más puede agregar */
+    libres?: number
   }
   disputa?: { tipo: string; nombre: string; desde: string | null } | null
   // Licitaciones 2.0
@@ -371,6 +373,11 @@ async function postar(ruta: string, cuerpo: unknown, porDefecto: string): Promis
 /** Borra para siempre los archivos de una solicitud cerrada o cancelada. */
 export async function borrarArchivosSolicitud(token: string) {
   return postar(`/store/solicitudes-taller/${encodeURIComponent(token)}/borrar-archivos`, {}, "No se pudieron borrar. Intenta de nuevo.")
+}
+
+/** Agrega a su solicitud archivos que el cliente acaba de subir (lib/subir-archivo). */
+export async function agregarArchivosSolicitud(token: string, archivos: ArchivoSubido[]) {
+  return postar(`/store/solicitudes-taller/${encodeURIComponent(token)}/archivos`, { archivos }, "No se pudo agregar tu archivo. Intenta de nuevo.")
 }
 
 export type TipoProblema = "cancelar" | "retraso" | "defecto" | "otro"

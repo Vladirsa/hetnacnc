@@ -9,7 +9,7 @@ import { retrieveCustomer } from "@/lib/data/customer"
 
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { diasRestantes, lugarTrabajo, tituloTrabajo, trabajoPorFolio, type TrabajoPublico } from "@/lib/trabajos/datos"
-import { FICHA_RESERVADA, partirDescripcion, type FichaFila } from "@/lib/trabajos/descripcion"
+import { FICHA_RESERVADA, ideaPublica, partirDescripcion, type FichaFila } from "@/lib/trabajos/descripcion"
 
 // Con sesión (5 dic 2026): el detalle depende de quién lo ve, ya no se guarda en caché
 // Ronda 20 (gaby): el marcador interno no se muestra tal cual
@@ -45,7 +45,7 @@ async function generateMetadataEs({
   const lugar = lugarTrabajo(t)
   return {
     title: `${tituloTrabajo(t)}${lugar ? ` en ${lugar}` : ""} · ${t.folio}`,
-    description: (partirDescripcion(sinMarcas(t.descripcion || "")).idea || [t.servicio, t.material, t.ciudad || t.estado_mx].filter(Boolean).join(" · ")).replace(/\s+/g, " ").slice(0, 155),
+    description: (ideaPublica(partirDescripcion(sinMarcas(t.descripcion || "")).idea) || [t.servicio, t.material, t.ciudad || t.estado_mx].filter(Boolean).join(" · ")).replace(/\s+/g, " ").slice(0, 155),
     // Un trabajo cerrado ya no le sirve a nadie que llegue de Google: se
     // sigue viendo (para no romper ligas compartidas) pero sale del índice.
     robots: t.estado === "abierta" ? { index: true, follow: true } : { index: false, follow: true },
@@ -73,6 +73,8 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
   const lugar = lugarTrabajo(t)
   const abierta = t.estado === "abierta"
   const d = partirDescripcion(sinMarcas(t.descripcion || ""))
+  // Sin cuenta, las medidas y la cantidad siguen reservadas aunque el cliente las haya escrito en su texto
+  const idea = conSesion ? d.idea : ideaPublica(d.idea)
 
   // Ficha: lo que contestó el cliente en el asistente o, si escribió a mano, los campos del formulario
   const ficha: FichaFila[] = d.ficha.length
@@ -155,9 +157,9 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
           {/* Lo que pidió el cliente, con sus palabras */}
           <section className="rounded-3xl border border-[#E7E4DC] bg-white p-6 sm:p-7">
             <h2 className="text-xs font-bold uppercase tracking-wider text-[#C2560A]"><TS>Lo que necesita el cliente</TS></h2>
-            {d.idea ? (
+            {idea ? (
               <blockquote className="mt-3 border-l-4 border-[#C2560A] pl-4 text-lg leading-relaxed text-[#142033] whitespace-pre-line">
-                <TS>{d.idea}</TS>
+                <TS>{idea}</TS>
               </blockquote>
             ) : (
               <p className="mt-3 text-[#44433D]">
@@ -197,10 +199,16 @@ export default async function TrabajoPage({ params }: { params: Promise<{ folio:
           )}
 
           {/* Notas técnicas del asistente: sólo para quien tiene cuenta */}
-          {conSesion && (d.hojas || d.parametros) && (
+          {conSesion && (d.hojas || d.parametros || d.archivos.length > 0) && (
             <section className="rounded-3xl border border-[#E7E4DC] bg-white p-6 sm:p-7">
               <h2 className="text-xs font-bold uppercase tracking-wider text-[#C2560A]"><TS>Notas técnicas para el taller</TS></h2>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {d.archivos.map((a) => (
+                  <div key={a.etiqueta} className="rounded-2xl bg-[#F3F6FA] p-4">
+                    <p className="break-all text-sm font-extrabold text-[#142033]">📄 {a.etiqueta}</p>
+                    <p className="mt-1 text-sm text-[#40403A]">{a.valor}</p>
+                  </div>
+                ))}
                 {d.hojas && (
                   <div className="rounded-2xl bg-[#F3F6FA] p-4">
                     <p className="text-sm font-extrabold text-[#142033]"><TS>📐 Material en hoja</TS></p>

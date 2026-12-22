@@ -15,6 +15,8 @@ export type DescripcionPartes = {
   hojas: string
   /** Parámetros de arranque de la Calculadora CNC, sin la liga */
   parametros: { maquina: string; valores: string } | null
+  /** Medidas leídas de cada archivo del cliente: nombre y datos */
+  archivos: FichaFila[]
   /** El asistente avisó que el cliente no es técnico */
   clienteNoTecnico: boolean
 }
@@ -26,10 +28,19 @@ const ETIQUETAS_FICHA = ["Qué es", "Cómo", "Dónde va", "Material", "Medidas",
 const sinPunto = (x: string) => x.trim().replace(/\.$/, "")
 
 export function partirDescripcion(texto: string | null | undefined): DescripcionPartes {
-  const partes: DescripcionPartes = { idea: "", ficha: [], hojas: "", parametros: null, clienteNoTecnico: false }
+  const partes: DescripcionPartes = { idea: "", ficha: [], hojas: "", parametros: null, archivos: [], clienteNoTecnico: false }
   const idea: string[] = []
-  for (const linea of String(texto || "").split(/\r?\n/)) {
+  const lineas = String(texto || "").split(/\r?\n/)
+  // El asistente pone primero lo que escribió el cliente y luego su ficha, que
+  // empieza en «Qué es:». Si el cliente escribió «Material: acrílico…», es su
+  // texto y ahí se queda: no se mezcla con la ficha.
+  const inicio = lineas.reduce((n, l, i) => (/^\s*Qué es:\s/.test(l) ? i : n), -1)
+  for (const [i, linea] of lineas.entries()) {
     const l = linea.trim()
+    if (i < inicio) {
+      idea.push(l)
+      continue
+    }
     if (!l) {
       idea.push("")
       continue
@@ -54,6 +65,12 @@ export function partirDescripcion(texto: string | null | undefined): Descripcion
       partes.ficha.push({ etiqueta: fila[1].trim(), valor: sinPunto(fila[2]) })
       continue
     }
+    // Lo que se leyó de cada archivo, después de la ficha
+    const archivo = inicio >= 0 && l.match(/^Archivo (.+\.\w{2,4}): (.+)$/)
+    if (archivo) {
+      partes.archivos.push({ etiqueta: archivo[1], valor: sinPunto(archivo[2]) })
+      continue
+    }
     idea.push(l)
   }
   partes.idea = idea.join("\n").replace(/\n{3,}/g, "\n\n").trim()
@@ -62,3 +79,25 @@ export function partirDescripcion(texto: string | null | undefined): Descripcion
 
 /** Etiquetas de la ficha que sólo ven clientes y talleres con cuenta */
 export const FICHA_RESERVADA = new Set(["Medidas", "Cantidad"])
+
+/** El texto del cliente para quien no tiene cuenta: sin los renglones donde escribió los datos reservados */
+export const ideaPublica = (idea: string) =>
+  idea.split("\n").filter((l) => !/^\s*(medidas?|cantidad|lo necesita para|frecuencia)\b[^:]{0,20}:/i.test(l)).join("\n").trim()
+
+/** Ficha para la liga del cliente: lo del asistente y los campos del formulario, sin repetir. */
+export function fichaCliente(descripcion: string | undefined, campos: FichaFila[]): { idea: string; ficha: (FichaFila & { nota?: string })[] } {
+  const p = partirDescripcion(descripcion)
+  const llave = (x: string) => x.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "")
+  const ficha: (FichaFila & { nota?: string })[] = p.ficha.map((f) => {
+    // «40 × 60 cm aprox. (confirmar con…)»: lo del paréntesis va en letra chica
+    const m = f.valor.match(/^(.{2,}?)\s*\((.{12,})\)$/)
+    return m ? { etiqueta: f.etiqueta, valor: m[1], nota: m[2] } : f
+  })
+  for (const c of campos) {
+    if (!c.valor) continue
+    // El proceso y la máquina dicen lo mismo («Router CNC»)
+    const igual = ficha.some((f) => llave(f.etiqueta) === llave(c.etiqueta) || (c.etiqueta === "Servicio" && f.etiqueta === "Máquina"))
+    if (!igual) ficha.push(c)
+  }
+  return { idea: p.idea, ficha }
+}

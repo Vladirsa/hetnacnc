@@ -12,6 +12,7 @@ import ResenaTaller from "@/components/hetna/taller/ResenaTaller"
 import SeguimientoSolicitud from "@/components/hetna/taller/SeguimientoSolicitud"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { verSolicitud } from "@/lib/cotizar/solicitud-taller"
+import { fichaCliente } from "@/lib/trabajos/descripcion"
 
 export const dynamic = "force-dynamic"
 
@@ -47,8 +48,11 @@ export default async function PropuestasPage({
   if (!s) notFound()
 
   const t = s.trabajo || {}
-  const archivos = s.trabajo?.archivos || []
   const entrega = [t.ciudad, t.estado_mx].filter(Boolean).join(", ")
+  const { idea, ficha } = fichaCliente(t.descripcion, [
+    ...ETIQUETAS.map(([k, etiqueta]) => ({ etiqueta, valor: String(t[k] || "") })),
+    { etiqueta: "Entrega en", valor: entrega },
+  ])
   const cierra = s.cierra_en ? new Date(s.cierra_en).toLocaleDateString("es-MX", { day: "numeric", month: "long" }) : ""
 
   return (
@@ -107,31 +111,26 @@ export default async function PropuestasPage({
 
       {s.propuesta_elegida && <AcuerdoSafeDeal token={token} />}
 
-      <ArchivosProtegidos token={token} s={s} />
-
-      <section className="mt-6 rounded-2xl border border-[#E7E4DC] bg-white p-5 sm:p-6">
+      <section className="mt-6 rounded-2xl border border-[#E7E4DC] bg-white p-5 sm:p-6" data-testid="tu-solicitud">
         <h2 className="text-lg font-extrabold text-[#142033]"><TS>Tu solicitud</TS></h2>
-        <p className="mt-2 whitespace-pre-line text-[#40403A]"><TS>{t.descripcion}</TS></p>
-        <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-          {ETIQUETAS.filter(([k]) => t[k]).map(([k, label]) => (
-            <div key={k}>
-              <dt className="text-[#6B675C]"><TS>{label}</TS></dt>
-              <dd className="font-semibold text-[#142033]"><TS>{t[k]}</TS></dd>
+        {idea && (
+          <blockquote className="mt-3 whitespace-pre-line border-l-4 border-[#C2560A] pl-4 leading-relaxed text-[#142033]"><TS>{idea}</TS></blockquote>
+        )}
+        {/* Se estiran para llenar el renglón: sin huecos al final */}
+        <dl className="mt-4 flex flex-wrap gap-2.5">
+          {ficha.map((f) => (
+            <div key={f.etiqueta} className="min-w-0 flex-1 basis-[140px] rounded-xl border border-[#EFEDE6] bg-[#FBFAF6] px-3.5 py-3 sm:basis-[180px]">
+              <dt className="text-[11px] font-semibold uppercase tracking-wider text-[#6B675C]"><TS>{f.etiqueta}</TS></dt>
+              <dd className="mt-0.5 font-bold leading-snug text-[#142033]">
+                <TS>{f.valor}</TS>
+                {f.nota && <span className="mt-0.5 block text-xs font-normal text-[#6B675C]"><TS>{f.nota}</TS></span>}
+              </dd>
             </div>
           ))}
-          {entrega && (
-            <div>
-              <dt className="text-[#6B675C]"><TS>Entrega en</TS></dt>
-              <dd className="font-semibold text-[#142033]"><TS>{entrega}</TS></dd>
-            </div>
-          )}
         </dl>
-        {archivos.length > 0 && (
-          <p className="mt-4 text-sm text-[#6B675C]">
-            <TS>Archivos que subiste:</TS> <span className="font-semibold text-[#142033]"><TS>{archivos.map((a) => a.nombre).join(", ")}</TS></span>
-          </p>
-        )}
       </section>
+
+      <ArchivosProtegidos token={token} s={s} />
 
       <AccesosSolicitud token={token} s={s} />
 
