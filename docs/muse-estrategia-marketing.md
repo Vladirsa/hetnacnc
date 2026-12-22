@@ -50,7 +50,7 @@ Reglas de lectura: una publicación "funcionó" sólo si, en los 7 días siguien
 
 ## 5. Orden de arranque
 
-1. **Semana 0** (el dueño): fusionar los PR de Muse, crear `MUSE_TOKEN` en `.env`, pegar el prompt actualizado (`muse-prompt-grupos.md`) y quitarle a Muse el acceso al panel.
+1. **Semana 0** (el dueño): fusionar los PR de Muse, crear `MUSE_TOKEN` en `packages/api/.env`, pegar el prompt actualizado (`muse-prompt-grupos.md`) y quitarle a Muse el acceso al panel.
 2. **Semanas 1 y 2**: sólo solicitudes y herramientas en 10 grupos, con el registro encendido. Sin metas: sólo línea base.
 3. **Semana 3**: con la línea base, se fijan metas por indicador y se descartan los grupos que no dieron nada.
 4. **Después**: añadir artículos y una segunda red (LinkedIn para proveedores y compradores industriales; Reddit sólo con aportes técnicos, sin tono de anuncio).

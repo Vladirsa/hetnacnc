@@ -2,7 +2,7 @@
 
 ## Antes de pegarlo (lo haces tú, una vez)
 
-1. Crea un token propio para Muse: una clave larga (mínimo 24 caracteres) distinta de las demás. Ponla en el `.env` del servidor como `MUSE_TOKEN=...` y reinicia con `./scripts/desplegar.sh`. No la pegues en el chat. Sin `MUSE_TOKEN` el acceso de Muse queda apagado.
+1. Crea un token propio para Muse: una clave larga (mínimo 24 caracteres) distinta de las demás. Ponla en `packages/api/.env` del servidor (no en el `.env` de la raíz: ese no lo lee la API) como `MUSE_TOKEN=...` y reinicia con `./scripts/desplegar.sh`. No la pegues en el chat. Sin `MUSE_TOKEN` el acceso de Muse queda apagado.
 2. En el prompt de abajo, Muse manda el token en la cabecera `x-muse-token`. Si no puede mandar cabeceras, puede usar `?token=` al final de la liga, pero esa forma queda en los registros del servidor; úsala sólo si no hay otra.
 3. Cuando Muse ya lea de aquí, **quítale el acceso a tu panel de administrador**. Ya no lo necesita: el token de Muse sólo da el contenido para publicar y el registro de lo publicado. Para cortarle el acceso basta con borrar o cambiar `MUSE_TOKEN`.
 
@@ -15,6 +15,7 @@ FUENTE (lo único que publicas)
 - Revisa cada hora: https://hetnacnc.com/api/muse/publicaciones?destino=NOMBRE DEL GRUPO&red=grupos_facebook
   Manda siempre la cabecera x-muse-token con tu token. Sin ella responde 401.
 - Trae dos listas: "solicitudes" (trabajos de clientes que buscan taller o proveedor, y el anuncio de métricas del mes) y "contenido" (herramientas del diseñador y artículos del blog, para atraer clientes y comunidad). Con "destino" ya no vienen las piezas que ahí se publicaron antes.
+- Las piezas de temporada traen "publicar_hasta": publícalas primero y nunca después de esa fecha.
 - Usa "texto_red" cuando venga: ya está adaptado a la red.
 - "reglas" trae los límites que debes respetar; mandan sobre este texto.
 - (Respaldo sin token, sólo solicitudes: https://hetnacnc.com/api/anuncios-talleres)

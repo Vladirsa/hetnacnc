@@ -9,7 +9,9 @@
 //     mismo grupo" vive aquí, no en la memoria de Muse.
 import { timingSafeEqual } from "crypto"
 
+import { FECHAS, hoyMx, proxima } from "./fabrica/calendario"
 import { HERRAMIENTAS, urlHerramienta } from "./herramienta-correo"
+import { IMAGENES_HERRAMIENTA } from "./muse-imagenes"
 import { STORE_URL } from "./licitacion"
 
 export const T_MUSE = "hetna_muse_publicacion"
@@ -27,6 +29,7 @@ export const REGLAS_MUSE = {
   solo_grupos_que_permiten_ofertas: true,
   no_repetir_id_en_el_mismo_grupo: true,
   no_agregar_precios_ni_datos_del_cliente: true,
+  no_publicar_despues_de_publicar_hasta: true,
 }
 
 const limpio = (v: string) => String(v || "").trim().replace(/^["']|["']$/g, "")
@@ -98,22 +101,71 @@ export type Pieza = {
   texto: string
   liga: string
   imagen: string | null
+  /** Fechas especiales de la pieza (claves de lib/fabrica/calendario). Sin ellas, sirve todo el año. */
+  temporada?: string[]
+  /** Último día para publicarla (AAAA-MM-DD, hora de México). Sólo en piezas de temporada. */
+  publicar_hasta?: string
+}
+
+/** Herramientas que Muse no ofrece en grupos. */
+export const NO_PROMOVER = new Set([
+  // De salud: las debe revisar el profesional que las indicó
+  "ferulas-3d",
+  // Se mudaron al CAM (su liga redirige) y el texto de aquí ya no las describe
+  "costillas-desde-imagen", "despiece-muebles", "molduras-tallados", "muebles-desde-imagen", "muebles-ensamble",
+])
+
+/** Herramientas de una sola fecha: fuera de su temporada no se ofrecen. */
+export const TEMPORADA_HERRAMIENTA: Record<string, string[]> = {
+  "esferas-navidad": ["navidad"],
+  "adornos-apellido": ["navidad"],
+  "copos-nieve": ["navidad"],
+  "esfera-discos": ["navidad"],
+  "arbol-encastre": ["navidad"],
+  "navidad-3d": ["navidad"],
+  "corona-reyes": ["reyes"],
+  "papel-picado": ["patrio", "muertos"],
 }
 
 const quitaNombre = (s: string) => s.replace(/\s+/g, " ").trim()
 
 /** Una pieza por herramienta del diseñador. Sin precios ni promesas: sólo qué hace y dónde probarla. */
 export function piezasDeHerramientas(): Pieza[] {
-  return Object.entries(HERRAMIENTAS).map(([slug, [nombre]]) => ({
-    id: `herramienta:${slug}`,
-    tipo: "herramienta",
-    para: "clientes",
-    titulo: nombre,
-    texto: `🛠️ ${nombre}: diseña tu archivo para CNC, corte láser o impresión 3D desde el navegador, sin instalar nada.\n\nPruébala aquí: ${urlHerramienta(slug)}`,
-    liga: urlHerramienta(slug),
-    imagen: null,
-  }))
+  return Object.entries(HERRAMIENTAS)
+    .filter(([slug]) => !NO_PROMOVER.has(slug))
+    .map(([slug, [nombre]]) => ({
+      id: `herramienta:${slug}`,
+      tipo: "herramienta" as const,
+      para: "clientes" as const,
+      titulo: nombre,
+      texto: `🛠️ ${nombre}: diseña tu archivo para CNC, corte láser o impresión 3D desde el navegador, sin instalar nada.\n\nPruébala aquí: ${urlHerramienta(slug)}`,
+      liga: urlHerramienta(slug),
+      imagen: IMAGENES_HERRAMIENTA.has(slug) ? `${STORE_URL}/img/estudio/${slug}.jpg` : null,
+      ...(TEMPORADA_HERRAMIENTA[slug] ? { temporada: TEMPORADA_HERRAMIENTA[slug] } : {}),
+    }))
 }
+
+const dos = (n: number) => String(n).padStart(2, "0")
+
+/**
+ * Separa lo de temporada del resto, con las fechas del calendario de la casa
+ * (lib/fabrica/calendario): lo que está en temporada va primero (la fecha más
+ * cercana gana) y lleva `publicar_hasta`; lo que está fuera no sale.
+ * Reyes empieza el 26 de diciembre, para no encimarse con Navidad.
+ */
+export function porTemporada(piezas: Pieza[], ahora = new Date()): { temporada: Pieza[]; resto: Pieza[] } {
+  const hoy = hoyMx(ahora)
+  const activas = FECHAS.map((f) => ({ f, x: proxima(f, ahora) }))
+    .filter(({ f, x }) => x && x.faltan <= f.anticipacion && !(f.clave === "reyes" && hoy.mes === 12 && hoy.dia < 26))
+    .sort((a, b) => a.x!.faltan - b.x!.faltan)
+  const temporada = activas.flatMap(({ f, x }) =>
+    piezas.filter((p) => p.temporada?.includes(f.clave)).map((p) => ({ ...p, publicar_hasta: `${x!.anio}-${dos(x!.mes)}-${dos(x!.dia)}` }))
+  )
+  return { temporada, resto: piezas.filter((p) => !p.temporada) }
+}
+
+/** Primero lo que lleva imagen: sin ella, Facebook muestra el logo y la publicación no luce. */
+export const conImagenPrimero = <T extends { imagen: string | null }>(xs: T[]): T[] => [...xs.filter((x) => x.imagen), ...xs.filter((x) => !x.imagen)]
 
 export type ArticuloBlog = { slug: string; title: string; excerpt?: string | null; cover_image_url?: string | null }
 
