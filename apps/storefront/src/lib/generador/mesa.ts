@@ -12,7 +12,7 @@ type Pieza = ResultadoFiesta["piezas"][number]
 const redondear = (c: P[][], r: number) => desplazarC(desplazarC(c, -r), r)
 
 /** Un renglón o dos (separados por "/"): el de arriba 55 % y el de abajo 45 % de la zona. */
-function renglones(fuente: Fuente, texto: string, z: { x0: number; x1: number; y0: number; y1: number }): { pts: P[][]; alto: number } {
+export function renglones(fuente: Fuente, texto: string, z: { x0: number; x1: number; y0: number; y1: number }): { pts: P[][]; alto: number } {
   const partes = texto.split("/").map(visible).filter(Boolean).slice(0, 2)
   if (partes.length < 2) return textoEnCaja(fuente, partes[0] || "", z)
   const H = z.y1 - z.y0

@@ -7,11 +7,12 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react"
 import { Estudio2D } from "@/components/hetna/estudio/Estudio2D"
 import { CampoNum, Interruptor, Opciones, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
 import { T, useT } from "@/components/hetna/i18n/Idioma"
-import { CALENDARIO_INICIO as I, type ModeloCalendario, type OpcionesCalendario, TAM_CALENDARIO, type VistaCalendario, hacerCalendario, vistaCalendario } from "@/lib/generador/calendario"
+import { CALENDARIO_INICIO as I, type ModeloCalendario, type OpcionesCalendario, TAM_CALENDARIO, hacerCalendario, vistaCalendario } from "@/lib/generador/calendario"
 import { FUENTES } from "@/lib/generador/fuentes"
 
 import { SelectorMaquina, useMaquina } from "./SelectorMaquina"
 import { useFuente } from "./useFuente"
+import { VistaArmada } from "./VistaArmada"
 
 const campo = "rounded-[8px] bg-[#1C2431] px-3 py-2.5 text-[15px] font-semibold text-white outline-none focus:ring-1 focus:ring-[#C2560A]"
 const LETRAS = FUENTES.filter((f) => f.grupo === "Molde") // con las cursivas el 6 de cabeza no se lee como 9
@@ -22,26 +23,6 @@ const NOTA: Record<ModeloCalendario, string> = {
   fichas: "Placas que cuelgan de tornillos. Es el modelo para plasma y para impresión 3D.",
 }
 const MEDIDA: Record<ModeloCalendario, string> = { cubos: "Lado del cubo", ventana: "Casilla de cada día", fichas: "Ancho de la ficha" }
-
-const MADERA = { fondo: "#D9DEE6", madera: "#B98A56", frente: "#ECD3A8", tinta: "#3A2415", metal: "#7D8794" }
-const LAMINA = { fondo: "#E3E7EC", madera: "#66707D", frente: "#B9C1CB", tinta: "#20262E", metal: "#3E4753" }
-
-function VistaArmada({ v, metal }: { v: VistaCalendario; metal: boolean }) {
-  const t = useT()
-  const color = metal ? LAMINA : MADERA
-  return (
-    <div className="flex min-h-0 flex-1 items-start justify-center overflow-clip p-3 lg:min-h-[320px] lg:p-6">
-      <svg role="img" aria-label={t("El calendario armado")} viewBox={`-2 -2 ${v.ancho + 4} ${v.alto + 4}`} className="h-full max-h-full w-full max-w-full lg:sticky lg:top-44 lg:h-[60vh]">
-        {v.figuras.map((f, i) => (
-          <path
-            key={i} fill={color[f.tono]} fillRule="evenodd" stroke={f.tono === "tinta" ? "none" : "rgba(0,0,0,.35)"} strokeWidth={v.ancho / 700}
-            d={f.pts.map((p) => "M" + p.map(([x, y]) => `${x.toFixed(2)} ${(v.alto - y).toFixed(2)}`).join("L") + "Z").join("")}
-          />
-        ))}
-      </svg>
-    </div>
-  )
-}
 
 export function GeneradorCalendario({ cabecera }: { cabecera?: React.ReactNode }) {
   const t = useT()
@@ -121,7 +102,7 @@ export function GeneradorCalendario({ cabecera }: { cabecera?: React.ReactNode }
       panel={panel}
       dibujo={listo ? r!.dibujo : null}
       avisos={r ? [...r.errores, ...r.avisos] : []}
-      vista3D={vista ? <VistaArmada v={vista} metal={metal} /> : <div className="flex flex-1 items-center justify-center p-6">{vacio}</div>}
+      vista3D={vista ? <VistaArmada v={vista} metal={metal} etiqueta="El calendario armado" /> : <div className="flex flex-1 items-center justify-center p-6">{vacio}</div>}
       nombre3D="Armado"
       archivo={`calendario-${modelo}-${Math.round(numero(tam) || 0)}mm`}
       pieza={`Calendario perpetuo de ${modelo}`}
