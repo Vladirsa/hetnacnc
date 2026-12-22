@@ -756,13 +756,13 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller }: 
       )}
       <nav className="flex items-center gap-1" aria-label="Pasos">
         {([[1, "1 · Diseñar", "Diseñar"], [2, "2 · Piezas y fabricar", "Piezas"]] as const).map(([n, t, corto]) => (
-          <button key={n} type="button" onClick={() => setPaso(n)} disabled={n === 2 && !nMuebles} aria-current={paso === n ? "step" : undefined} className={`whitespace-nowrap rounded-[8px] px-2.5 py-1.5 text-[13px] font-semibold sm:px-3 ${paso === n ? "max-sm:hidden " : ""}${paso === n ? "bg-[#FF6A1A] text-black" : "text-[#C9D2E0] hover:bg-[#1C2431]"} disabled:opacity-40`}>
+          <button key={n} type="button" onClick={() => setPaso(n)} disabled={n === 2 && !nMuebles} aria-current={paso === n ? "step" : undefined} className={`whitespace-nowrap rounded-[8px] px-2.5 py-1.5 text-[13px] font-semibold sm:px-3 max-sm:min-h-[40px] ${paso === n || n === 2 ? "max-sm:hidden " : ""}${paso === n ? "bg-[#FF6A1A] text-black" : "text-[#C9D2E0] hover:bg-[#1C2431]"} disabled:opacity-40`}>
             <span className="xl:hidden">{n === 2 && paso === 1 ? <><span className="sm:hidden">{corto} →</span><span className="hidden sm:inline">{corto}</span></> : n === 1 && paso === 2 ? <><span className="sm:hidden">← {corto}</span><span className="hidden sm:inline">{corto}</span></> : corto}</span>
             <span className="hidden xl:inline">{t}</span>
           </button>
         ))}
       </nav>
-      <button type="button" onClick={descargarPdf} disabled={!nMuebles || haciendoPdf} className="whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40" title="Descarga un PDF con el 3D, los muebles, acabados y el precio aproximado">
+      <button type="button" onClick={descargarPdf} disabled={!nMuebles || haciendoPdf} className="whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40 max-sm:min-h-[40px]" title="Descarga un PDF con el 3D, los muebles, acabados y el precio aproximado">
         {haciendoPdf ? "PDF…" : "PDF ↓"}
       </button>
       <button type="button" data-testid="descargar-render" onClick={descargarRender} disabled={!nMuebles || haciendoRender} className="hidden whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[13px] font-semibold text-[#C9D2E0] hover:bg-[#1C2431] disabled:opacity-40 lg:block" title="Descarga una imagen PNG grande del 3D, limpia, para mostrar el diseño">
@@ -776,13 +776,13 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller }: 
       <div className="ml-auto flex items-center gap-3">
         {paso === 1 && (
           <div className="text-right leading-tight" title={LEYENDA_REFERENCIA}>
-            <div className="hidden whitespace-nowrap text-[10px] font-semibold uppercase tracking-wide text-[#8A97AB] xl:block">Tableros y herrajes, aprox.</div>
+            <div className="hidden whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB] xl:block">Tableros y herrajes, aprox.</div>
             <div className="whitespace-nowrap text-[14px] font-black text-white sm:text-[16px]" data-precio>{pesos(precio.total)}</div>
           </div>
         )}
-        {avisoMaquila && <span className="max-w-[16rem] text-[11px] leading-tight text-[#FFCF9E]" role="status">{avisoMaquila}</span>}
+        {avisoMaquila && <span className={`${paso === 1 ? "max-sm:hidden " : ""}max-w-[16rem] text-[11px] leading-tight text-[#FFCF9E]`} role="status">{avisoMaquila}</span>}
         {paso === 1 && (
-          <button type="button" onClick={mandarAMaquilar} disabled={!nMuebles || m.errores.length > 0 || armandoArchivos} className="whitespace-nowrap rounded-[10px] border border-[#19B374] px-3 py-2 text-[13px] font-bold text-[#5FE0A6] hover:bg-[#0F2A1E] disabled:opacity-40" title={m.errores.length ? "Corrige los avisos del proyecto para mandarlo" : "Manda tu proyecto acomodado en hojas a los talleres de tu ciudad: te mandan su precio y eliges"}>
+          <button type="button" onClick={mandarAMaquilar} disabled={!nMuebles || m.errores.length > 0 || armandoArchivos} className="whitespace-nowrap max-sm:hidden rounded-[10px] border border-[#19B374] px-3 py-2 text-[13px] font-bold text-[#5FE0A6] hover:bg-[#0F2A1E] disabled:opacity-40" title={m.errores.length ? "Corrige los avisos del proyecto para mandarlo" : "Manda tu proyecto acomodado en hojas a los talleres de tu ciudad: te mandan su precio y eliges"}>
             {armandoArchivos ? "Preparando…" : "Mandar a maquilar"}
           </button>
         )}
@@ -808,8 +808,8 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller }: 
 
   return (
     // dentro del CAM: toda la pantalla menos su barra de arriba (57 px). En celular esa barra trae los
-    // modos del CAM en dos renglones (138 px), y debajo de md queda la barra del sitio abajo (~60 px).
-    <div className="flex h-[calc(100dvh-200px)] min-h-[480px] flex-col overflow-hidden sm:h-[calc(100dvh-120px)] md:h-[calc(100dvh-57px)]">
+    // modos del CAM en dos renglones (105 px), y debajo de md queda la barra del sitio abajo (~60 px).
+    <div className="flex h-[calc(100dvh-166px)] min-h-[460px] sm:min-h-[480px] flex-col overflow-hidden sm:h-[calc(100dvh-120px)] md:h-[calc(100dvh-57px)]">
       {barra}
       {inicialPaso2 && (
         <div className={paso === 2 ? "min-h-0 flex-1 overflow-auto" : "hidden"}>
@@ -862,7 +862,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller }: 
         {/* 3D y planos */}
         <div
           ref={visor}
-          className={`relative order-1 h-[42vh] shrink-0 md:h-[58vh] bg-[#0D1015] lg:order-none lg:h-auto ${arrastrando ? "outline outline-2 -outline-offset-2 outline-[#FF6A1A]" : ""}`}
+          className={`relative order-1 h-[34vh] min-h-[200px] shrink-0 [&_.cursor-grab]:!min-h-0 sm:h-[42vh] md:h-[58vh] bg-[#0D1015] lg:order-none lg:h-auto ${arrastrando ? "outline outline-2 -outline-offset-2 outline-[#FF6A1A]" : ""}`}
           onDragOver={(e) => {
             if (!e.dataTransfer.types.includes("text/x-modelo")) return
             e.preventDefault()
@@ -889,7 +889,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller }: 
           <div className="absolute left-2 top-2 z-[2] flex flex-col items-start gap-1">
             <div className="flex gap-1 rounded-[10px] bg-[#0B0F15]/90 p-1" role="tablist" aria-label="Vista">
               {VISTAS.map(([v, t]) => (
-                <button key={v} type="button" role="tab" aria-selected={vista === v} onClick={() => setVista(v)} className={`rounded-[7px] px-2.5 py-1 text-[12px] font-semibold ${vista === v ? "bg-[#1C2431] text-white" : "text-[#8A97AB] hover:text-white"}`}>
+                <button key={v} type="button" role="tab" aria-selected={vista === v} onClick={() => setVista(v)} className={`rounded-[7px] px-2.5 py-1 text-[12px] font-semibold max-sm:min-h-[36px] ${vista === v ? "bg-[#1C2431] text-white" : "text-[#8A97AB] hover:text-white"}`}>
                   {t}
                 </button>
               ))}
@@ -953,6 +953,19 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller }: 
 
         {/* propiedades */}
         <PanelPropiedades {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
+      </div>
+
+      {/* en el celular, lo principal a la mano: arriba no cabía y quedaba fuera de la pantalla */}
+      <div className="shrink-0 border-t border-[#1F2937] bg-[#0B0F15] px-3 py-2 sm:hidden" data-testid="acciones-cuarto">
+        {avisoMaquila && <p className="m-0 mb-1.5 text-[12px] leading-snug text-[#FFCF9E]" role="status">{avisoMaquila}</p>}
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={mandarAMaquilar} disabled={!nMuebles || m.errores.length > 0 || armandoArchivos} className="min-h-[44px] rounded-[10px] border border-[#19B374] px-2 text-[13px] font-bold text-[#5FE0A6] disabled:opacity-40">
+            {armandoArchivos ? "Preparando…" : "Mandar a maquilar"}
+          </button>
+          <button type="button" onClick={() => setPaso(2)} disabled={!nMuebles} className="min-h-[44px] rounded-[10px] bg-[#FF6A1A] px-2 text-[13px] font-bold text-black disabled:opacity-40">
+            Piezas y descarga →
+          </button>
+        </div>
       </div>
 
       {/* barra de estado */}

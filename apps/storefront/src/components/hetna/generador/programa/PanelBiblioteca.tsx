@@ -85,7 +85,7 @@ export function PanelBiblioteca({ paneles, setPaneles, estirar, estirarTecla, ch
       />
       <div className="flex flex-wrap gap-1 border-b border-[#1F2937] p-2" role="tablist" aria-label="Tipo de mueble">
         {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id && !buscar} onClick={() => { setTab(t.id); setBuscar("") }} className={`flex-1 whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[12px] font-semibold ${tab === t.id && !buscar ? "bg-[#1C2431] text-white" : "text-[#8A97AB] hover:text-white"}`}>
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id && !buscar} onClick={() => { setTab(t.id); setBuscar("") }} className={`flex-1 whitespace-nowrap rounded-[8px] px-2 py-1.5 text-[12px] max-sm:min-h-[38px] font-semibold ${tab === t.id && !buscar ? "bg-[#1C2431] text-white" : "text-[#8A97AB] hover:text-white"}`}>
             {t.nombre}
           </button>
         ))}
@@ -145,7 +145,7 @@ export function PanelBiblioteca({ paneles, setPaneles, estirar, estirarTecla, ch
                   <button key={a.id} type="button" draggable onDragStart={(e) => e.dataTransfer.setData("text/x-modelo", a.id)} onClick={() => agregar(a.id)} className="flex flex-col items-center gap-1 rounded-[10px] border border-dashed border-[#2A3546] p-2 text-center hover:border-[#FF6A1A]" title={`${a.nombre}: ${a.medidas.ancho} × ${a.medidas.alto} × ${a.medidas.fondo} mm. Sólo para ver el cuarto amueblado: no se fabrica ni se cobra.`}>
                     <span className="h-5 w-5 rounded-full border border-[#2A3546]" style={{ background: a.color }} aria-hidden />
                     <span className="text-[11px] font-semibold leading-tight text-white">{a.nombre}</span>
-                    <span className="text-[10px] text-[#8A97AB]">{a.medidas.ancho / 10} × {a.medidas.fondo / 10} cm · {tamanoDe(a)}</span>
+                    <span className="text-[11px] text-[#8A97AB]">{a.medidas.ancho / 10} × {a.medidas.fondo / 10} cm · {tamanoDe(a)}</span>
                   </button>
                 ))}
               </div>
@@ -184,7 +184,7 @@ export function PanelBiblioteca({ paneles, setPaneles, estirar, estirarTecla, ch
                   >
                     <IconoModelo m={x} />
                     <span className="text-[11px] font-semibold leading-tight text-white">{x.nombre}</span>
-                    <span className="text-[10px] text-[#8A97AB]">{x.medidas.ancho / 10} cm</span>
+                    <span className="text-[11px] text-[#8A97AB]">{x.medidas.ancho / 10} cm</span>
                   </button>
                 )
               })}
