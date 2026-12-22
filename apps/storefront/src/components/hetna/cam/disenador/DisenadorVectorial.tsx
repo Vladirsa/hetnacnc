@@ -28,6 +28,7 @@ import { mandarPaqueteACotizador, materialRouterMDF, slugArchivo } from "@/lib/g
 import { mandarACam2D, mandarALaboratorio } from "@/lib/generador/aLaboratorio"
 import { FUENTES, cargarFuente } from "@/lib/generador/fuentes"
 import { textoATrazos } from "@/lib/generador/textoTrazos"
+import { type Pantalla, PANTALLA_DE_FABRICA, guardarPantalla, leerPantalla } from "@/lib/disenador/pantalla"
 import { solidosDeDibujo } from "@/lib/disenador/solidos"
 import { GADGETS, type Valores, valoresIniciales } from "@/lib/disenador/gadgets"
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
@@ -2406,13 +2407,34 @@ export function DisenadorVectorial() {
   const [pestana, setPestana] = useState<Pestana>("objeto")
   // Panel de la derecha: se puede esconder para que el dibujo ocupe todo el ancho (se recuerda en este navegador)
   const [panelOculto, setPanelOculto] = useState(false)
+  const alternarPanel = (oculto: boolean) => setPanelOculto(oculto)
+  // La pantalla se recuerda en este navegador: vista 2D/3D, rejilla y su paso, imanes, orto, alturas y panel.
+  // Se lee una vez al abrir (después del primer dibujo, para no desfasar lo que mandó el servidor) y se guarda al cambiar.
+  const pantallaLista = useRef(false)
   useEffect(() => {
-    try { setPanelOculto(localStorage.getItem("hetna_disenador_panel_oculto") === "1") } catch {}
+    let p = leerPantalla(typeof localStorage === "undefined" ? null : localStorage)
+    if (!p) {
+      // quien ya había escondido el panel con la versión anterior lo conserva
+      try { if (localStorage.getItem("hetna_disenador_panel_oculto") === "1") p = { ...PANTALLA_DE_FABRICA, panelOculto: true } } catch {}
+    }
+    if (p) aplicarPantalla(p)
+    pantallaLista.current = true
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const alternarPanel = (oculto: boolean) => {
-    setPanelOculto(oculto)
-    try { localStorage.setItem("hetna_disenador_panel_oculto", oculto ? "1" : "0") } catch {}
+  const aplicarPantalla = (p: Pantalla) => {
+    setVerModo(p.verModo)
+    setVerAlturas(p.verAlturas)
+    setCuadricula(p.cuadricula)
+    setPaso(p.paso)
+    setIman(p.iman)
+    setImanes(new Set(p.imanes))
+    setOrto(p.orto)
+    setPanelOculto(p.panelOculto)
   }
+  useEffect(() => {
+    if (!pantallaLista.current) return
+    guardarPantalla(localStorage, { verModo, verAlturas, cuadricula, paso, iman, imanes: [...imanes], orto, panelOculto })
+  }, [verModo, verAlturas, cuadricula, paso, iman, imanes, orto, panelOculto])
   // cinta de herramientas con pestañas (como Rhino, Vectric o ArtCAM) y destino de los botones de envío en la franja del proyecto
   // copiar / mover / girar tomando un punto como referencia (se toca el punto base y luego el destino)
   const [modoBase, setModoBase] = useState<null | "copiar" | "mover" | "girar">(null)
@@ -2873,6 +2895,10 @@ export function DisenadorVectorial() {
             <IcoBarra color="#22C55E" titulo="Ver todo (F)" onClick={() => ajustarVista()} d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
             <IcoBarra color="#F59E0B" titulo="Elegir todo (Ctrl+A)" onClick={() => setSel(seleccionables.map((x) => x.id))} d="M4 4h16v16H4zM8 12l3 3 5-6" />
             <IcoBarra color="#3B82F6" titulo="Quitar la selección (Esc)" onClick={() => setSel([])} disabled={!sel.length} d="M5 5l14 14M19 5L5 19" />
+            <span className="mx-1 h-5 w-px shrink-0 bg-white/10" />
+            <button type="button" data-testid="pantalla-de-fabrica" onClick={() => { aplicarPantalla({ ...PANTALLA_DE_FABRICA, imanes: [...PANTALLA_DE_FABRICA.imanes] }); setAviso("La pantalla volvió a como viene de fábrica.") }} title={t("Tu pantalla se recuerda en este navegador (vista 2D/3D, rejilla, imanes y panel). Este botón la regresa a como viene de fábrica.")} className="h-8 shrink-0 whitespace-nowrap rounded-[7px] bg-[#1A2230] px-2.5 text-[12px] font-semibold text-[#C5CEDB] hover:text-white">
+              <T>Pantalla de fábrica</T>
+            </button>
             </>
           )}
           {/* envío del diseño: vive en la franja del proyecto; si esa franja no está, queda aquí a la derecha */}
