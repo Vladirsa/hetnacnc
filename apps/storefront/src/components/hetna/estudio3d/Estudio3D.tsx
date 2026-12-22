@@ -757,7 +757,7 @@ export function Estudio3D({
                 }`}
               >
                 <span className="w-3.5 h-3.5 rounded-full" style={{ background: m.muestra || `#${m.color.toString(16).padStart(6, "0")}` }} />
-                {m.nombre}
+                <T>{m.nombre}</T>
               </button>
             ))}
           </div>
@@ -856,7 +856,7 @@ export function Estudio3D({
                   pestana === id ? "bg-[#C2560A]/20 text-[#F28A3C] ring-1 ring-[#C2560A]/50" : "text-[#C9D2E0] hover:bg-[#1C2431]"
                 }`}
               >
-                {txt}
+                <T>{txt}</T>
               </button>
             ))}
           </div>

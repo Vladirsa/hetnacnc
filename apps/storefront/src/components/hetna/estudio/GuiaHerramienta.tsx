@@ -1,6 +1,7 @@
 // Qué hace la herramienta, cómo se usa y ejemplos listos (src/lib/hetna/guia-herramientas.ts).
 // Componentes de servidor: el texto sale en el HTML (también para Google).
 import { TS } from "@/i18n/TS"
+import { traductor } from "@/i18n/servidor"
 import type { GuiaHerramienta } from "@/lib/hetna/guia-herramientas"
 import { EmpaqueArmado } from "@/components/hetna/generador/EmpaqueArmado"
 import { DibujoEjemplo } from "./DibujoEjemplo"
@@ -8,7 +9,7 @@ import { DibujoEjemplo } from "./DibujoEjemplo"
 // Franja corta arriba de la herramienta: una frase y los 3 pasos, sin empujar la herramienta.
 // Con imagen de ejemplo (3D Studio) y etiqueta de precio: el usuario sabe qué hace y
 // si es gratis antes de empezar (Vlado, 16 dic 2026).
-export function IntroGuia({
+export async function IntroGuia({
   guia,
   nombre,
   acceso,
@@ -19,13 +20,14 @@ export function IntroGuia({
   acceso?: "gratis" | "creditos"
   muestra?: { imagen: string; alt: string }
 }) {
+  const tr = await traductor()
   return (
-    <section aria-label={`Qué hace: ${nombre}`} className="border-b border-[#1F2937] bg-[#0F151E] px-4 py-2.5 text-[#C9D2E0] lg:px-6">
+    <section aria-label={tr(`Qué hace: ${nombre}`)} className="border-b border-[#1F2937] bg-[#0F151E] px-4 py-2.5 text-[#C9D2E0] lg:px-6">
       <div className="mx-auto flex max-w-[1400px] flex-col gap-2 xl:flex-row xl:items-center xl:gap-6">
         <div className="flex items-center gap-3 xl:max-w-[640px]">
           {muestra && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={muestra.imagen} alt={muestra.alt} width={88} height={66} className="h-[66px] w-[88px] shrink-0 rounded-[10px] bg-white object-contain p-1" />
+            <img src={muestra.imagen} alt={tr(muestra.alt)} width={88} height={66} className="h-[66px] w-[88px] shrink-0 rounded-[10px] bg-white object-contain p-1" />
           )}
           <div className="min-w-0">
             {acceso && (

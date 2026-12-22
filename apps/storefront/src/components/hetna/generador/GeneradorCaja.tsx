@@ -8,7 +8,7 @@
 // le pueden poner divisores, asas y (cerrada) ranura de alcancía. El ancho
 // de dedo va en automático (4 × espesor) para que al cambiar de material la
 // caja siga saliendo; a mano se puede fijar.
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useMemo, useRef, useState } from "react"
 
 import { useCamposGuardados } from "@/lib/hetna/useFormularioGuardado"
@@ -258,20 +258,23 @@ const leerProporciones = (texto: string) => {
 
 // Definidos fuera del generador: un componente creado dentro del render se
 // vuelve a montar en cada tecla y el campo pierde el foco.
-const Contador = ({ etiqueta, valor, cambiar }: { etiqueta: string; valor: number; cambiar: (n: number) => void }) => (
+const Contador = ({ etiqueta, valor, cambiar }: { etiqueta: string; valor: number; cambiar: (n: number) => void }) => {
+  const tr = useT()
+  return (
   <div className="flex min-w-0 flex-col gap-1">
     <span className="text-[12.5px] text-[#C9D2E0]"><T>{etiqueta}</T></span>
     <div className="flex items-center rounded-[8px] bg-[#1C2431]">
-      <button type="button" aria-label={`Menos: ${etiqueta}`} onClick={() => cambiar(Math.max(1, valor - 1))} className="px-3 py-2 text-[16px] text-[#C9D2E0] hover:text-white">
+      <button type="button" aria-label={tr(`Menos: ${etiqueta}`)} onClick={() => cambiar(Math.max(1, valor - 1))} className="px-3 py-2 text-[16px] text-[#C9D2E0] hover:text-white">
         −
       </button>
       <span className="flex-1 text-center text-[14px] font-semibold text-white"><T>{valor}</T></span>
-      <button type="button" aria-label={`Más: ${etiqueta}`} onClick={() => cambiar(Math.min(12, valor + 1))} className="px-3 py-2 text-[16px] text-[#C9D2E0] hover:text-white">
+      <button type="button" aria-label={tr(`Más: ${etiqueta}`)} onClick={() => cambiar(Math.min(12, valor + 1))} className="px-3 py-2 text-[16px] text-[#C9D2E0] hover:text-white">
         +
       </button>
     </div>
   </div>
-)
+  )
+}
 
 const Paso = ({ n, titulo, children }: { n: number; titulo: string; children: React.ReactNode }) => (
   <section className="flex flex-col gap-2.5 rounded-[12px] border border-[#1F2937] bg-[#0F151E] p-3">
@@ -290,6 +293,7 @@ export function GeneradorOrganizadorCaja() {
 
 export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
   const sep0 = tipoInicial === "separadores"
+  const tr = useT()
   const { locale } = useParams<{ locale: string }>()
   const [aviso, setAviso] = useState("")
   const [unidad, setUnidad] = useState<Unidad>("mm")
@@ -582,7 +586,7 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
       // ancho; al imprimir vuelve a tamaño real (mm).
       `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>${nombreArchivo}</title>` +
         `<style>@page{margin:5mm}body{margin:0;padding:8px;overflow-x:hidden}@media screen{svg{max-width:100%;height:auto}}</style>` +
-        `<p style="font:13px sans-serif">Vista para imprimir. En pantalla se ve reducida; al imprimir sale a tamaño real (100%, sin "ajustar a la página"). Medidas en mm.</p>` +
+        `<p style="font:13px sans-serif">${tr('Vista para imprimir. En pantalla se ve reducida; al imprimir sale a tamaño real (100%, sin "ajustar a la página"). Medidas en mm.')}</p>` +
         aSVG(r.piezas, "corte")
     )
     w.document.close()
@@ -633,7 +637,7 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
   const panel = (
     <div className="flex flex-col gap-3">
       <Paso n={1} titulo="Tipo de caja">
-        <div role="group" aria-label="¿Para qué la quieres?" className="flex flex-wrap gap-1.5">
+        <div role="group" aria-label={tr("¿Para qué la quieres?")} className="flex flex-wrap gap-1.5">
           {USOS_CAJA.map((u) => (
             <button
               key={u.id}
@@ -734,7 +738,7 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
                 if (!g || g.horizontal) e.cambiar(ev.target.value)
                 else if (!g.vertical) g.pendiente = ev.target.value
               }}
-              aria-label={`${e.nombre} (${unidad})`}
+              aria-label={`${tr(e.nombre)} (${unidad})`}
               className="w-full touch-pan-y"
               style={{ accentColor: e.color }}
             />
@@ -744,7 +748,7 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
                 inputMode="decimal"
                 value={e.valor}
                 onChange={(ev) => e.cambiar(ev.target.value)}
-                aria-label={e.nombre}
+                aria-label={tr(e.nombre)}
                 className="w-full min-w-0 bg-transparent py-1.5 pl-2 text-right text-[14px] font-semibold text-white outline-none"
               />
               <span className="pl-1 pr-2 text-[11px] text-[#8A97AB]"><T>{unidad}</T></span>
@@ -841,7 +845,7 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
           <span className="text-[12.5px] font-semibold text-[#C9D2E0]"><T>Ver cómo se arma</T></span>
           <span className="text-[12px] font-semibold text-[#F28A3C]"><T>{despiece === 0 ? "Armada" : `${despiece}%`}</T></span>
         </div>
-        <div className="flex gap-1.5" role="group" aria-label="Vistas del armado">
+        <div className="flex gap-1.5" role="group" aria-label={tr("Vistas del armado")}>
           {([["Armada", 0], ["Abierta", 35], ["Separada", 100]] as const).map(([nombre, valor]) => (
             <button
               key={nombre}
@@ -854,7 +858,7 @@ export function GeneradorCaja({ tipoInicial }: { tipoInicial?: TipoCaja }) {
             </button>
           ))}
         </div>
-        <input type="range" min={0} max={100} value={despiece} onChange={(e) => setDespiece(Number(e.target.value))} aria-label="Separar las piezas en la vista 3D" className="touch-pan-y" style={{ accentColor: "#F28A3C" }} />
+        <input type="range" min={0} max={100} value={despiece} onChange={(e) => setDespiece(Number(e.target.value))} aria-label={tr("Separar las piezas en la vista 3D")} className="touch-pan-y" style={{ accentColor: "#F28A3C" }} />
       </section>
 
       <details className="group rounded-[12px] border border-[#1F2937] bg-[#0F151E] p-3">
