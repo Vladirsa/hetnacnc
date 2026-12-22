@@ -180,6 +180,7 @@ function syncExtrasUI(){
     const d=st.detail&&st.detailTool?chicas.find(t=>t.id===st.detailTool):null;
     $('#o_detail').textContent=!st.detail?'':d?`Después del acabado con T${t0.num} (Ø${t0.D}), el programa pide el cambio a T${d.num} (Ø${d.D}) y repasa sólo los rincones y ranuras donde quedó material, bajando de ${nf(d.D*0.5,1)} en ${nf(d.D*0.5,1)} mm. Mide el largo de las dos fresas en tu máquina antes de correrlo.`:'Elige una fresa más delgada que la del acabado.';}
   $('#o_rough5').textContent=five?'En 5 ejes el desbaste se hace con la herramienta recta (como en 3 o 4 ejes) y después entra el acabado inclinado.':'';
+  {const q=st.sector||(st.sector={on:false,a0:-60,a1:60});$('#w_sector').hidden=st.kind!=='rot4';$('#s_sector').checked=!!q.on;$('#s_sec0').value=q.a0;$('#s_sec1').value=q.a1;$('#s_sec0').disabled=$('#s_sec1').disabled=!q.on;}
   const a=st.area;$('#s_area').checked=a.on;$('#w_areay').hidden=rot;['x0','x1','y0','y1'].forEach(q=>{$('#s_a'+q).value=a[q];$('#s_a'+q).disabled=!a.on;});
 }
 function initExtrasUI(){
@@ -206,6 +207,10 @@ function initExtrasUI(){
   $('#s_area').addEventListener('change',e=>{S.strat.area.on=e.target.checked;if(e.target.checked&&!S.strat.area.set){fit();S.strat.area.set=true;}stale();});
   ['x0','x1','y0','y1'].forEach(q=>numIn('s_a'+q,v=>S.strat.area[q]=v,stale));
   $('#s_areaFit').addEventListener('click',()=>{fit();stale();});
+  // sector de la vuelta (sólo 4.º eje simultáneo)
+  const sector=()=>S.strat.sector||(S.strat.sector={on:false,a0:-60,a1:60});
+  $('#s_sector').addEventListener('change',e=>{sector().on=e.target.checked;stale();});
+  [['s_sec0','a0'],['s_sec1','a1']].forEach(([id,k])=>$('#'+id).addEventListener('change',e=>{const v=parseFloat(e.target.value);if(Number.isFinite(v))sector()[k]=clamp(v,-360,360);stale();}));
   $('#f_plunge').addEventListener('change',e=>{S.feeds.plungePct=clamp(+e.target.value||30,5,100);updateFeedsUI();refreshPostIfAny();});
   // bibliotecas
   const save=fn=>function(){const r=fn.apply(this,arguments);libSave();return r;};
