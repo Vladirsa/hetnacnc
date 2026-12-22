@@ -481,6 +481,17 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     meta: "Marcalugares con nombre, servilleteros, marcacopas y números de mesa para láser, router, plasma o 3D. Pega tu lista. DXF y SVG gratis.",
   },
   {
+    slug: "numero-centro-mesa",
+    nombre: "Número para centro de mesa",
+    texto: "15, XV, 18, 50… de pie, en aro o con palitos para las flores, con nombre y adorno.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Número 15 para centro de mesa en láser, router o plasma (DXF gratis)",
+    descripcion:
+      "Haz el número para el centro de mesa de XV años, bautizo, boda de oro, primer año o graduación. Escribe 15, XV, 18, 50 o el que quieras, con el nombre y un adorno: corona, corazón, estrella, cruz, birrete o flor. De pie con su base, adentro de un aro o con dos palitos para clavarlo en las flores o en el pastel. Elige cuántos necesitas y salen todos en el mismo archivo. Para láser CO₂, láser de fibra, router, plasma por calibre o impresión 3D. DXF, SVG o PDF.",
+    meta: "Número 15, XV, 18 o 50 para centro de mesa, con nombre y corona. De pie, en aro o para flores. Láser, router, plasma o 3D. DXF y SVG gratis.",
+  },
+  {
     slug: "cruz-nombre",
     nombre: "Cruz con nombre y base",
     texto: "Una cruz con el nombre grabado a lo largo del palo y una base de encastre.",
@@ -734,7 +745,7 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
     herramientas: [
       { slug: "adornos-apellido", corto: "Navidad" }, // con apellido + esfera con nombre + copo + discos + árbol; temporada
       { slug: "letreros-fiesta", corto: "Fiestas" }, // letreros y toppers de cada temporada + corona de Reyes
-      { slug: "posavasos-nombre", corto: "Mesa y casa" }, // posavasos + cruz + laberinto + soporte de celular + calendario perpetuo + marcalugares
+      { slug: "posavasos-nombre", corto: "Mesa y casa" }, // posavasos + cruz + laberinto + soporte de celular + calendario perpetuo + marcalugares + número de centro de mesa
       { slug: "caja-con-juntas", corto: "Cajas" },
       { slug: "vectorizador", corto: "Imagen" }, // vectorizador + foto a grabado + litofanía
       { slug: "letreros", corto: "Letreros y placas" }, // letreros + esténcil + código QR
@@ -786,6 +797,7 @@ export const PESTANA_DE_MODO: Record<string, string> = {
   "soporte-celular": "posavasos-nombre",
   "calendario-perpetuo": "posavasos-nombre",
   marcalugares: "posavasos-nombre",
+  "numero-centro-mesa": "posavasos-nombre",
   // Navidad
   "esferas-navidad": "adornos-apellido",
   "copos-nieve": "adornos-apellido",

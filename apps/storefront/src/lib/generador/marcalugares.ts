@@ -68,8 +68,8 @@ export const TAM_MARCALUGAR: Record<ModeloMarcalugar | "mesas", { inicio: number
 }
 
 type Pieza = ResultadoFiesta["piezas"][number]
-const redondear = (c: P[][], r: number) => desplazarC(desplazarC(c, -r), r)
-const conHueso = (o: OpcionesMarcalugar) => (o.fresa ? "hueso" : "ninguno")
+export const redondear = (c: P[][], r: number) => desplazarC(desplazarC(c, -r), r)
+export const conHueso = (o: { fresa: number }) => (o.fresa ? "hueso" : "ninguno")
 
 /** Adorno sólido de ancho `w` centrado en (cx, cy). */
 export function motivo(m: MotivoMesa, cx: number, cy: number, w: number): P[][] {
@@ -122,7 +122,7 @@ function calarUno(tx: P[][], minimo: number): P[][] | null {
 }
 
 /** Pone texto y adorno en una silueta, grabados o calados. */
-function marcar(nombre: string, sil: P[][], textos: P[][][], ad: P[][], o: OpcionesMarcalugar, perdidos: Set<string>): Pieza {
+export function marcar(nombre: string, sil: P[][], textos: P[][][], ad: P[][], o: { calado: boolean; minimo: number }, perdidos: Set<string>): Pieza {
   const llenos = textos.filter((t) => t.length)
   if (!o.calado) return { nombre, corte: sil, grabado: [...llenos.flat(), ...ad] }
   const quitar: P[][] = []
@@ -183,10 +183,27 @@ function placas(f: Fuente, o: OpcionesMarcalugar, textos: string[], perdidos: Se
 
 // ───────────────────────── Nombre calado ─────────────────────────
 const ANCHO_LETRAS = 230
+/**
+ * El nombre recortado en una sola pieza: letras engrosadas, unidas por un riel, sin islas sueltas.
+ * `extra` agrega lo que va pegado al riel (adorno, patas) antes de amarrar las islas.
+ */
+export function nombreUnido(f: Fuente, t: string, z: { ancho: number; alto: number }, puente: number, riel: number, extra?: (m: { x0: number; x1: number; base: number; piso: number; orilla: number }) => { partes: P[][]; x1: number }): { corte: P[][]; x0: number; x1: number; piso: number; entero: boolean } {
+  const engrosa = Math.min(0.6, puente * 0.25)
+  const tc = textoCalado(f, t, { x0: -z.ancho / 2 - engrosa, x1: z.ancho / 2 + engrosa, y0: -engrosa, y1: z.alto + engrosa }, engrosa)
+  const c = caja(tc.letras), orilla = riel * 0.5
+  const x0 = c.x0 - orilla, piso = Math.min(tc.base - riel, c.y0)
+  const mas = extra?.({ x0, x1: c.x1, base: tc.base, piso, orilla })
+  const x1 = mas ? mas.x1 : c.x1 + orilla
+  let corte = unirC([...tc.letras, ...(mas ? mas.partes : []), rect(x0, tc.base - riel, x1, tc.base + Math.max(1.2, 2 * engrosa + 0.6))])
+  corte = puentearIslas(corte, z.alto * 2, puente * 0.8, puente)
+  corte = puentearIslas(corte, z.alto * 2, 0.1, puente, 1.2)
+  // rendijas en las que no cabe el corte: se rellenan
+  corte = corte.filter((q) => area(q) > 0 || desplazarC([[...q].reverse()], -0.4).some((y) => area(y) > 0.01))
+  return { corte, x0, x1, piso, entero: exteriores(corte).length === 1 }
+}
 function letras(f: Fuente, o: OpcionesMarcalugar, textos: string[], partidos: Set<string>): { frentes: Pieza[]; bases: Pieza[] } {
   const h = o.holgura, e = o.espesor
   const puente = Math.max(1.6, o.minimo)
-  const engrosa = Math.min(0.6, puente * 0.25)
   const riel = Math.max(2.4, puente * 1.3, o.tam * 0.09)
   const pata = Math.max(7, 2 * puente)
   const caben = textos.map((t) => textoEnCaja(f, t, { x0: -ANCHO_LETRAS / 2, x1: ANCHO_LETRAS / 2, y0: 0, y1: o.tam }).alto)
@@ -194,34 +211,33 @@ function letras(f: Fuente, o: OpcionesMarcalugar, textos: string[], partidos: Se
   const frentes: Pieza[] = [], bases: Pieza[] = []
   textos.forEach((t, i) => {
     const k = caben[i] > tope ? tope / caben[i] : 1
-    const tc = textoCalado(f, t, { x0: -(ANCHO_LETRAS / 2) * k - engrosa, x1: (ANCHO_LETRAS / 2) * k + engrosa, y0: -engrosa, y1: o.tam * k + engrosa }, engrosa)
-    const c = caja(tc.letras)
-    const orilla = riel * 0.5
-    let x1 = c.x1 + orilla
-    const partes = [...tc.letras]
-    // el adorno va en la punta del riel, al final del nombre
-    if (o.motivo !== "ninguno") {
-      const w = Math.max(9, o.tam * 0.42)
-      const ad = motivo(o.motivo, 0, 0, w), a = caja(ad)
-      partes.push(...moverC(ad, c.x1 + 1.5 - a.x0, tc.base - a.y0 - 0.4))
-      x1 = c.x1 + 1.5 + (a.x1 - a.x0)
-    }
-    const x0 = c.x0 - orilla, piso = Math.min(tc.base - riel, c.y0)
-    // dos patas que bajan del riel y entran en la base, a una distancia de 10 en 10 mm
-    const sep = Math.max(pata + 6, Math.floor(((x1 - x0) * 0.55) / 10) * 10), cx = (x0 + x1) / 2
-    const patas = [-1, 1].map((s) => rect(cx + (s * sep) / 2 - pata / 2, piso - e, cx + (s * sep) / 2 + pata / 2, tc.base))
-    let corte = unirC([...partes, rect(x0, tc.base - riel, x1, tc.base + Math.max(1.2, 2 * engrosa + 0.6)), ...patas])
-    corte = puentearIslas(corte, o.tam * 2, puente * 0.8, puente)
-    corte = puentearIslas(corte, o.tam * 2, 0.1, puente, 1.2)
-    // rendijas en las que no cabe el corte: se rellenan
-    corte = corte.filter((q) => area(q) > 0 || desplazarC([[...q].reverse()], -0.4).some((y) => area(y) > 0.01))
-    if (exteriores(corte).length !== 1) partidos.add(t)
-    frentes.push({ nombre: t, corte: moverC(corte, -cx, -piso), grabado: [] })
-    const L = Math.max(sep + pata + 16, Math.round((x1 - x0) * 0.85)), D = Math.round(Math.max(26, o.tam * 0.9))
-    const ranuras = [-1, 1].map((s) => mortaja((s * sep) / 2 - pata / 2 - h, D / 2 - e / 2 - h, (s * sep) / 2 + pata / 2 + h, D / 2 + e / 2 + h, o.fresa / 2, conHueso(o)))
-    bases.push({ nombre: `Base ${t}`, corte: restarC(redondear([rect(-L / 2, 0, L / 2, D)], 4), ranuras), grabado: [] })
+    let sep = 0, cx = 0
+    const u = nombreUnido(f, t, { ancho: ANCHO_LETRAS * k, alto: o.tam * k }, puente, riel, (m) => {
+      const partes: P[][] = []
+      let x1 = m.x1 + m.orilla
+      // el adorno va en la punta del riel, al final del nombre
+      if (o.motivo !== "ninguno") {
+        const ad = motivo(o.motivo, 0, 0, Math.max(9, o.tam * 0.42)), a = caja(ad)
+        partes.push(...moverC(ad, m.x1 + 1.5 - a.x0, m.base - a.y0 - 0.4))
+        x1 = m.x1 + 1.5 + (a.x1 - a.x0)
+      }
+      // dos patas que bajan del riel y entran en la base, a una distancia de 10 en 10 mm
+      sep = Math.max(pata + 6, Math.floor(((x1 - m.x0) * 0.55) / 10) * 10)
+      cx = (m.x0 + x1) / 2
+      partes.push(...[-1, 1].map((s) => rect(cx + (s * sep) / 2 - pata / 2, m.piso - e, cx + (s * sep) / 2 + pata / 2, m.base)))
+      return { partes, x1 }
+    })
+    if (!u.entero) partidos.add(t)
+    frentes.push({ nombre: t, corte: moverC(u.corte, -cx, -u.piso), grabado: [] })
+    const L = Math.max(sep + pata + 16, Math.round((u.x1 - u.x0) * 0.85)), D = Math.round(Math.max(26, o.tam * 0.9))
+    bases.push({ nombre: `Base ${t}`, corte: baseDosPatas(L, D, sep, pata, e, h, o), grabado: [] })
   })
   return { frentes, bases }
+}
+/** Base con dos ranuras para las patas (a `sep` entre centros). */
+export function baseDosPatas(L: number, D: number, sep: number, pata: number, e: number, h: number, o: { fresa: number }): P[][] {
+  const ranuras = [-1, 1].map((s) => mortaja((s * sep) / 2 - pata / 2 - h, D / 2 - e / 2 - h, (s * sep) / 2 + pata / 2 + h, D / 2 + e / 2 + h, o.fresa / 2, conHueso(o)))
+  return restarC(redondear([rect(-L / 2, 0, L / 2, D)], 4), ranuras)
 }
 
 // ───────────────────────── Servilletero ─────────────────────────

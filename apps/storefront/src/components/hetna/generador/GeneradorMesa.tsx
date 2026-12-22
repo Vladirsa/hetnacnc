@@ -1,7 +1,7 @@
 "use client"
 
 // Mesa y casa (2D Studio): posavasos con nombre, cruz con nombre, laberinto,
-// soporte de celular, calendario perpetuo (GeneradorCalendario) y marcalugares (GeneradorMarcalugares). Cada uno sirve para láser CO₂, láser de fibra, router,
+// soporte de celular, calendario perpetuo (GeneradorCalendario), marcalugares (GeneradorMarcalugares) y número de centro de mesa (GeneradorNumeroMesa). Cada uno sirve para láser CO₂, láser de fibra, router,
 // plasma (por calibre) o impresión 3D (SVG → STL). Motor: lib/generador/mesa.ts;
 // reglas por proceso: lib/generador/procesoCorte.ts.
 import { T, useT } from "@/components/hetna/i18n/Idioma"
@@ -32,13 +32,15 @@ import { useFuente } from "./useFuente"
 
 const GeneradorCalendario = dynamic(() => import("./GeneradorCalendario").then((x) => x.GeneradorCalendario))
 const GeneradorMarcalugares = dynamic(() => import("./GeneradorMarcalugares").then((x) => x.GeneradorMarcalugares))
+const GeneradorNumeroMesa = dynamic(() => import("./GeneradorNumeroMesa").then((x) => x.GeneradorNumeroMesa))
 
-export type ModoMesa = "posavasos" | "marcalugar" | "cruz" | "laberinto" | "soporte" | "calendario"
-type ModoSimple = Exclude<ModoMesa, "calendario" | "marcalugar">
+export type ModoMesa = "posavasos" | "marcalugar" | "numero" | "cruz" | "laberinto" | "soporte" | "calendario"
+type ModoSimple = Exclude<ModoMesa, "calendario" | "marcalugar" | "numero">
 
 const MODOS: Modo<ModoMesa>[] = [
   { id: "posavasos", slug: "posavasos-nombre", nombre: "Posavasos", nota: "Uno por invitado, con su nombre", icono: <><circle cx="20" cy="20" r="13" /><circle cx="20" cy="20" r="9" /></> },
   { id: "marcalugar", slug: "marcalugares", nombre: "Marcalugares", nota: "Placa de mesa, servilletero o marcacopas por invitado", icono: <path d="M7 10h26v17H7zM12 18h16M4 31h32" /> },
+  { id: "numero", slug: "numero-centro-mesa", nombre: "Número 15", nota: "Número de centro de mesa: 15, XV, 50… con nombre", icono: <path d="M8 13l5-3v18M31 10h-9v8c7-2 10 1 10 5s-5 7-11 4M5 34h30" /> },
   { id: "cruz", slug: "cruz-nombre", nombre: "Cruz con nombre", nota: "Bautizo, comunión o recuerdo, con base", icono: <path d="M17 5h6v10h10v6H23v14h-6V21H7v-6h10z" /> },
   { id: "laberinto", slug: "laberinto", nombre: "Laberinto", nota: "Distinto cada vez, con entrada y salida", icono: <path d="M6 6h28v28H6zM6 14h16M14 14v12M22 22h12M22 22v12M30 14v8" /> },
   { id: "soporte", slug: "soporte-celular", nombre: "Soporte de celular", nota: "Capas que se pegan, a tu ángulo", icono: <path d="M10 34h22M14 34L24 8l6 3-8 23" /> },
@@ -58,6 +60,7 @@ export function GeneradorMesa({ modoInicial = "posavasos" }: { modoInicial?: Mod
   const cabecera = <SelectorModos titulo="Mesa y casa" modos={MODOS} modo={modo} cambiar={setModo} />
   if (modo === "calendario") return <GeneradorCalendario cabecera={cabecera} />
   if (modo === "marcalugar") return <GeneradorMarcalugares cabecera={cabecera} />
+  if (modo === "numero") return <GeneradorNumeroMesa cabecera={cabecera} />
   return <MesaSimple modo={modo} cabecera={cabecera} />
 }
 

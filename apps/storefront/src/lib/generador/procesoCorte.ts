@@ -60,6 +60,7 @@ export const PROCESOS_DE: Record<string, ProcesoCorte[]> = {
   "marcalugar-letras": ["co2", "fibra", "3d"],
   "marcalugar-servilletero": ["co2", "fibra", "router", "plasma", "3d"],
   "marcalugar-copa": ["co2", "fibra", "router", "plasma", "3d"],
+  "numero-mesa": ["co2", "fibra", "router", "plasma", "3d"],
   multicapa: ["co2", "fibra", "router", "plasma", "3d"],
 }
 

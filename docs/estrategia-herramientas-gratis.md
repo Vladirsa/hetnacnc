@@ -20,13 +20,13 @@ soporte de celular**. Después: **imagen multicapa** (una foto o dibujo en 2 a 5
 mandala), para las cinco máquinas. Y **calendario perpetuo** en tres modelos: cubos de escritorio
 (CO₂ y router), ventana con el mes completo (CO₂, fibra y router) y fichas que cuelgan (las cinco
 máquinas; en plasma y 3D con los números calados). Y **marcalugares**: placa de pie, nombre
-calado, servilletero, marcacopas y números de mesa (lo que mejor sale en plasma), hasta 60 por archivo.
+calado, servilletero, marcacopas y números de mesa (lo que mejor sale en plasma), hasta 60 por archivo. Y **número de centro de mesa**: 15, XV, 18, 50…
+de pie, en aro o con palitos para flores, con nombre y adorno.
 
 Pendiente, en orden de prioridad (demanda observada en vendedores, no en volúmenes):
 
 | # | Herramienta | Temporada | Máquinas | Nota |
 |---|-------------|-----------|----------|------|
-| 3 | Número «15» / XV años de centro de mesa | todo el año | láser, router | Parcial en letreros |
 | 4 | Calavera / catrina de encastre | ago–oct | láser, router, plasma | Muertos ≈2.5× Halloween en MX (Think with Google) |
 | 5 | Altar de Muertos en miniatura (escalones) | sep–oct | láser | Encastre por capas |
 | 6 | Calendario de adviento | oct–nov | láser | 24 cajoncitos |
@@ -103,6 +103,6 @@ Hipótesis a probar (no hay dato propio todavía); medir 4 semanas y dejar lo qu
 ## 6. Qué sigue (en orden)
 
 1. Revisar en producción las 4 herramientas nuevas (móvil, plasma con calibre).
-2. Número «15» de centro de mesa y placa de casa por calibre. Calendario perpetuo y marcalugares ya están.
+2. Placa de casa por calibre. Calendario perpetuo, marcalugares y número «15» ya están.
 3. Conectar el selector de máquina a más herramientas que hoy sólo salen para láser.
 4. Medir 4 semanas y decidir las siguientes con datos.
