@@ -785,6 +785,11 @@ label.c input{width:17px;height:17px}
           <div class="row" id="w_areax"><label class="f">X desde<input id="s_ax0" type="number" step="1"></label><label class="f">X hasta<input id="s_ax1" type="number" step="1"></label></div>
           <div class="row" id="w_areay"><label class="f">Y desde<input id="s_ay0" type="number" step="1"></label><label class="f">Y hasta<input id="s_ay1" type="number" step="1"></label></div>
           <div class="codebar"><button class="btn sm" id="s_areaFit">Tomar las medidas de la pieza</button></div>
+          <div id="w_sector">
+            <label class="c"><input type="checkbox" id="s_sector">Maquinar solo un sector de la vuelta</label>
+            <div class="row"><label class="f">Desde (°)<input id="s_sec0" type="number" step="5" min="-360" max="360"></label><label class="f">Hasta (°)<input id="s_sec1" type="number" step="5" min="-360" max="360"></label></div>
+            <p class="hint">Para repasar solo una cara, por ejemplo el rostro de una escultura. El 0° es la cara que queda hacia la fresa con el eje rotativo en cero; −60 a 60 cubre un tercio de la vuelta alrededor de esa cara. La fresa va y viene en arcos sin levantarse.</p>
+          </div>
           <p class="hint">Coordenadas medidas desde el centro del material, como en la vista 3D. En trabajos rotativos solo cuenta el tramo en X.</p>
         </div>
         <button class="btn primary" id="btnCompute2">Calcular trayectoria</button>
@@ -909,11 +914,11 @@ label.c input{width:17px;height:17px}
 <script src="vendor/three-r128/OrbitControls.js"></script>
 <script src="vendor/three-r128/STLLoader.js"></script>
 <script src="vendor/three-r128/OBJLoader.js"></script>
-<script src="lab-01-motor.js?v=r10"></script>
-<script src="lab-02-estrategias.js?v=r25"></script>
+<script src="lab-01-motor.js?v=r11"></script>
+<script src="lab-02-estrategias.js?v=r26"></script>
 <script src="lab-04-escena.js?v=r23"></script>
-<script src="lab-05-interfaz.js?v=r21"></script>
-<script src="lab-06-bibliotecas.js?v=r16"></script>
+<script src="lab-05-interfaz.js?v=r22"></script>
+<script src="lab-06-bibliotecas.js?v=r17"></script>
 <script src="lab-07-proyectos.js?v=r5"></script>
 <script>
 /* Apariencia: tema claro u oscuro y paneles que se pueden esconder para ver más visor. */

@@ -318,8 +318,20 @@ async function genRot4(tl,st,opt={}){
       for(let k=0;k<n0;k++){pts.push(pt(x,th,rfn(x,th)));th+=dth;}
       if(r<nR){const x2=Math.min(px1,px0+(r+1)*so);for(let k=1;k<nP;k++){const xx=x+(x2-x)*k/nP;pts.push(pt(xx,th,rfn(xx,th)));th+=dth;}}}
     pts.push(pt(px1,th,rfn(px1,th)));passes.push({pts,rough});};
+  /* Sector: sólo un tramo de la vuelta (por ejemplo, el rostro de una escultura). El ángulo 0 es la cara que queda hacia
+     la fresa con el eje rotativo en 0. La fresa va y viene en arcos dentro del sector y se corre un paso en cada orilla,
+     sin levantarse: una sola pasada en zigzag. No aplica al repaso de restos, que ya va sólo donde hace falta. */
+  const sec=(()=>{const q=st.sector;if(!q||!q.on||opt.rest)return null;let a0=+q.a0*DEG,a1=+q.a1*DEG;if(!Number.isFinite(a0)||!Number.isFinite(a1))return null;if(a1<a0)[a0,a1]=[a1,a0];const w=a1-a0;
+    if(w>=2*Math.PI-1e-3)return null;if(w<5*DEG)throw new Error('El sector es muy angosto: deja al menos 5° entre «Desde» y «Hasta», o apaga «Maquinar solo un sector».');return{a0,a1,w};})();
+  const enSector=th=>!sec||(((th-sec.a0)%(2*Math.PI))+2*Math.PI)%(2*Math.PI)<=sec.w+1e-9;
+  const arcs=(so,step,rfn,rough)=>{const nA=Math.max(2,Math.ceil(sec.w/(step/rT))),nR=Math.max(1,Math.ceil((px1-px0)/so));const pts=[];let ida=true;
+    for(let r=0;r<=nR&&pts.length<400000;r++){const x=Math.min(px1,px0+r*so);
+      for(let k=0;k<=nA;k++){const th=ida?sec.a0+sec.w*k/nA:sec.a1-sec.w*k/nA;pts.push(pt(x,th,rfn(x,th)));}
+      if(r<nR){const x2=Math.min(px1,px0+(r+1)*so),th=ida?sec.a1:sec.a0,nP=Math.max(1,Math.ceil((x2-x)/Math.max(step,0.05)));for(let k=1;k<nP;k++){const xx=x+(x2-x)*k/nP;pts.push(pt(xx,th,rfn(xx,th)));}}
+      ida=!ida;}
+    passes.push({pts,rough});};
   const lines=(so,rfn,rough)=>{const nL=Math.max(8,Math.round(2*Math.PI*rT/so));let rev=st.cutdir==='rev';const n=Math.ceil((px1-px0)/resx);
-    for(let l=0;l<nL;l++){const th=2*Math.PI*l/nL;const pts=[];for(let k=0;k<=n;k++){const x=px0+(px1-px0)*k/n;pts.push(pt(x,th,rfn(x,th)));}if(rev)pts.reverse();if(st.cutdir==='zig')rev=!rev;passes.push({pts,rough});}};
+    for(let l=0;l<nL;l++){const th=2*Math.PI*l/nL;if(!enSector(th))continue;const pts=[];for(let k=0;k<=n;k++){const x=px0+(px1-px0)*k/n;pts.push(pt(x,th,rfn(x,th)));}if(rev)pts.reverse();if(st.cutdir==='zig')rev=!rev;passes.push({pts,rough});}};
   /* Lo que esta fresa DEJA (radio de la superficie que queda en cada punto de la pieza) y, con otra fresa más chica,
      el repaso sólo donde quedó resto. Misma idea que en 3 ejes, sobre la rejilla (X, ángulo). */
   let left=null,rest=null;
@@ -350,8 +362,8 @@ async function genRot4(tl,st,opt={}){
       flush();}
   }
   if(st.rough&&!opt.rest){let minT=Infinity;for(let i=0;i<Tm.length;i+=5)if(Tm[i]<minT)minT=Tm[i];const dA=st.rallow-st.allow;
-    for(let L=stock.r-st.rsd;;L-=st.rsd){const lv=Math.max(L,minT+dA);const rf=(x,th)=>Math.max(lv,Tat(x,th)+dA);if(st.rrot==='lines')lines(st.rso,rf,true);else spiral(st.rso,Math.max(resx*3,1.2),rf,true);if(lv<=minT+dA)break;}}
-  if(!opt.roughOnly&&!opt.rest){if(st.pattern==='lines')lines(st.stepover,Tat,false);else if(st.pattern==='rings')rings(st.stepover,Math.max(resx,0.2),Tat,false);else spiral(st.stepover,Math.max(resx,0.2),Tat,false);}
+    for(let L=stock.r-st.rsd;;L-=st.rsd){const lv=Math.max(L,minT+dA);const rf=(x,th)=>Math.max(lv,Tat(x,th)+dA);if(st.rrot==='lines')lines(st.rso,rf,true);else if(sec)arcs(st.rso,Math.max(resx*3,1.2),rf,true);else spiral(st.rso,Math.max(resx*3,1.2),rf,true);if(lv<=minT+dA)break;}}
+  if(!opt.roughOnly&&!opt.rest){if(st.pattern==='lines')lines(st.stepover,Tat,false);else if(sec)arcs(st.stepover,Math.max(resx,0.2),Tat,false);else if(st.pattern==='rings')rings(st.stepover,Math.max(resx,0.2),Tat,false);else spiral(st.stepover,Math.max(resx,0.2),Tat,false);}
   if(!passes.length&&rest)return{passes:[],unreachedPct:0,maxDepth:0,rest};
   if(!passes.length)throw new Error('El desbaste no generó pasadas.');
   const chk=checker(tl,st);let n=0;const tot=passes.reduce((s,p)=>s+p.pts.length,0);

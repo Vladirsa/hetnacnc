@@ -1168,3 +1168,34 @@ test("4.º eje por anillos: vueltas completas a X fija, en una sola pasada y sig
   assert.ok(Math.abs(r.lomo[0] - 10) < 0.15 && Math.abs(r.lomo[1] - 10) < 0.15, `en el lomo va a radio 10 (${r.lomo})`)
   assert.ok(r.saltoMax < 0.6, `el paso entre anillos es gradual (${r.saltoMax})`)
 })
+
+test("4.º eje por sector: sólo corta el tramo de vuelta pedido, en zigzag y sin levantarse", async () => {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance, setTimeout })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  const r = JSON.parse(await vm.runInContext(`(async function(){${PIEZA_CON_GARGANTA}
+  const grados = p => vuelta(p) * 180 / Math.PI, rad = p => Math.hypot(p.p[1], p.p[2]);
+  const medir = g => { const pts = g.passes.flatMap(p => p.pts), a = pts.map(grados); return { pasadas: g.passes.length, min: Math.min(...a), max: Math.max(...a), x0: Math.min(...pts.map(p => p.p[0])), x1: Math.max(...pts.map(p => p.p[0])), n: pts.length,
+    fondo: pts.filter(p => Math.abs(p.p[0]) < 1).map(rad), lomo: pts.filter(p => Math.abs(p.p[0] + 12) < 1).map(rad) }; };
+  const todo = medir(await genRot4(tl, { ...base, pattern: "spiral" }));
+  const s = medir(await genRot4(tl, { ...base, pattern: "spiral", sector: { on: true, a0: -45, a1: 45 } }));
+  const alReves = medir(await genRot4(tl, { ...base, pattern: "rings", sector: { on: true, a0: 45, a1: -45 } }));
+  const lineas = medir(await genRot4(tl, { ...base, pattern: "lines", sector: { on: true, a0: -45, a1: 45 } }));
+  const conDesbaste = await genRot4(tl, { ...base, pattern: "spiral", rough: true, rsd: 1, rso: 2, rallow: 0.3, rrot: "spiral", sector: { on: true, a0: -45, a1: 45 } });
+  const desb = conDesbaste.passes.filter(p => p.rough).flatMap(p => p.pts).map(grados);
+  let angosto = ""; try { await genRot4(tl, { ...base, sector: { on: true, a0: 0, a1: 2 } }); } catch (e) { angosto = e.message; }
+  const vueltaEntera = medir(await genRot4(tl, { ...base, pattern: "spiral", sector: { on: true, a0: -180, a1: 180 } }));
+  return JSON.stringify({ todo, s: { ...s, fondo: [Math.min(...s.fondo), Math.max(...s.fondo)], lomo: [Math.min(...s.lomo), Math.max(...s.lomo)] }, alReves, lineas, desb: [Math.min(...desb), Math.max(...desb), desb.length], angosto, vueltaEntera: [vueltaEntera.min, vueltaEntera.max] });
+  })()`, ctx)) as { todo: { n: number }; s: { pasadas: number; min: number; max: number; x0: number; x1: number; n: number; fondo: number[]; lomo: number[] }; alReves: { min: number; max: number; pasadas: number }; lineas: { min: number; max: number; pasadas: number }; desb: number[]; angosto: string; vueltaEntera: number[] }
+  assert.equal(r.s.pasadas, 1, "una sola pasada en zigzag")
+  assert.ok(r.s.min >= -45.01 && r.s.max <= 45.01, `no sale del sector (${r.s.min.toFixed(1)} a ${r.s.max.toFixed(1)})`)
+  assert.ok(r.s.min < -44.5 && r.s.max > 44.5, "llega a las dos orillas del sector")
+  assert.deepEqual([r.s.x0, r.s.x1], [-20, 20], "recorre todo el largo")
+  assert.ok(r.s.n < r.todo.n * 0.45, `un cuarto de vuelta lleva mucho menos corte que la vuelta entera (${r.s.n} contra ${r.todo.n})`)
+  assert.ok(Math.abs(r.s.fondo[0] - 7) < 0.15 && Math.abs(r.s.lomo[1] - 10) < 0.15, "sigue la garganta y el lomo igual que la vuelta entera")
+  assert.ok(r.alReves.min >= -45.01 && r.alReves.max <= 45.01 && r.alReves.pasadas === 1, "«Desde» y «Hasta» invertidos dan el mismo sector, y con Anillos también")
+  assert.ok(r.lineas.min >= -45.01 && r.lineas.max <= 45.01 && r.lineas.pasadas > 1, "las líneas a lo largo del eje sólo salen dentro del sector")
+  assert.ok(r.desb[2] > 0 && r.desb[0] >= -45.01 && r.desb[1] <= 45.01, "el desbaste respeta el mismo sector")
+  assert.match(r.angosto, /muy angosto/)
+  assert.ok(r.vueltaEntera[0] < -170 && r.vueltaEntera[1] > 170, "un sector de 360° equivale a no limitar")
+})
