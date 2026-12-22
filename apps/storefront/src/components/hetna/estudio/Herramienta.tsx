@@ -27,13 +27,13 @@ const GeneradorDecoracion = dynamic(() => import("@/components/hetna/generador/G
 const MODO_DECORACION: Record<string, ModoDecoracion> = { relojes: "reloj", "marcos-portarretratos": "marco", "lamparas-capas": "lampara", "reloj-palabras": "palabras", "mapa-topografico": "mapa" }
 // Navidad: esfera con nombre, copo de nieve, esfera de discos y árbol de encastre
 const GeneradorNavidad = dynamic(() => import("@/components/hetna/generador/GeneradorNavidad").then((m) => m.GeneradorNavidad))
-const MODO_NAVIDAD: Record<string, ModoNavidad> = { "adornos-apellido": "apellido", "esferas-navidad": "esfera", "copos-nieve": "copo", "esfera-discos": "discos", "arbol-encastre": "arbol" }
-// Fiestas: letreros y toppers calados de cada temporada, corona de Reyes, lámpara LED con nombres, separadores de libro, papel picado y reglas
+const MODO_NAVIDAD: Record<string, ModoNavidad> = { "adornos-apellido": "apellido", "esferas-navidad": "esfera", "copos-nieve": "copo", "esfera-discos": "discos", "arbol-encastre": "arbol", nacimiento: "nacimiento", "calendario-adviento": "adviento" }
+// Fiestas: letreros y toppers calados de cada temporada, corona de Reyes, lámpara LED con nombres, separadores de libro, papel picado, reglas, calavera y altar de Muertos
 const GeneradorFiestas = dynamic(() => import("@/components/hetna/generador/GeneradorFiestas").then((m) => m.GeneradorFiestas))
-const MODO_FIESTAS: Record<string, ModoFiestas> = { "letreros-fiesta": "letrero", "corona-reyes": "corona", "lampara-led": "lampara", "separador-libro": "separador", "papel-picado": "picado", "regla-nombre": "regla" }
-// Mesa y casa: posavasos, cruz con nombre, laberinto, soporte de celular, calendario perpetuo y marcalugares (láser, fibra, router, plasma por calibre o 3D)
+const MODO_FIESTAS: Record<string, ModoFiestas> = { "letreros-fiesta": "letrero", "corona-reyes": "corona", "lampara-led": "lampara", "separador-libro": "separador", "papel-picado": "picado", "regla-nombre": "regla", "calavera-catrina": "calavera", "altar-muertos": "altar" }
+// Mesa y casa: posavasos, cruz con nombre, laberinto, soporte de celular, calendario perpetuo, marcalugares, servilleteros, número de centro de mesa, número de casa, maceta de lámina y tabla de quesos (láser, fibra, router, plasma por calibre o 3D)
 const GeneradorMesa = dynamic(() => import("@/components/hetna/generador/GeneradorMesa").then((m) => m.GeneradorMesa))
-const MODO_MESA: Record<string, ModoMesa> = { "posavasos-nombre": "posavasos", "cruz-nombre": "cruz", laberinto: "laberinto", "soporte-celular": "soporte", "calendario-perpetuo": "calendario", marcalugares: "marcalugar" }
+const MODO_MESA: Record<string, ModoMesa> = { "posavasos-nombre": "posavasos", "cruz-nombre": "cruz", laberinto: "laberinto", "soporte-celular": "soporte", "calendario-perpetuo": "calendario", marcalugares: "marcalugar", servilleteros: "servilletero", "numero-centro-mesa": "numero", "numero-casa": "placa-casa", "maceta-lamina": "maceta-lamina", "tabla-quesos": "tabla-quesos" }
 // Navidad en el 3D Studio: los modelos navideños de Modelos a tu medida
 const GeneradorNavidad3D = dynamic(() =>
   import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {

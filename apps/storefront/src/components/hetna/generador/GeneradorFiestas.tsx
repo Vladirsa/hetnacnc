@@ -1,9 +1,10 @@
 "use client"
 
 // Fiestas del año (2D Studio): letreros y toppers calados con texto de cada
-// temporada, corona de Reyes para niños y lámpara LED con nombres.
+// temporada, corona de Reyes para niños, lámpara LED con nombres, y calavera y altar de Muertos (GeneradorArmado).
 // Motores: lib/generador/fiestas.ts y lib/generador/lamparaLed.ts.
 import { T, useT } from "@/components/hetna/i18n/Idioma"
+import dynamic from "next/dynamic"
 import { useDeferredValue, useEffect, useMemo, useState } from "react"
 
 import { CampoNum, Opciones, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
@@ -15,6 +16,7 @@ import {
   LETRERO_FIESTA_INICIO,
   type AdornoFiesta,
   type FormaCorona,
+  type ResultadoFiesta,
   hacerCoronaReyes,
   hacerLetreroFiesta,
   temporadasEnOrden,
@@ -25,10 +27,18 @@ import { MOTIVOS_PICADO, ORILLAS_PICADO, PICADO_INICIO, type MotivoPicado, type 
 import { ADORNOS_SEPARADOR, FORMAS_SEPARADOR, MAX_SEPARADORES, SEPARADOR_INICIO, type AdornoSeparador, type FormaSeparador, hacerSeparadores } from "@/lib/generador/separador"
 import { FORMAS_LAMPARA, LAMPARA_INICIO, SEPARADORES_LAMPARA, type FormaLampara, type SeparadorLampara, hacerLampara } from "@/lib/generador/lamparaLed"
 
+import { avisoMinimos, avisosDeMaterial } from "@/lib/generador/ajusteMaquina"
+import type { Fuente } from "@/lib/generador/letreros"
+import type { ProcesoCorte } from "@/lib/generador/procesoCorte"
+
+import { SelectorMaquina, useMaquina } from "./SelectorMaquina"
 import { SelectorModos, type Modo } from "./SelectorModos"
 import { useFuente } from "./useFuente"
 
-export type ModoFiestas = "letrero" | "corona" | "lampara" | "separador" | "picado" | "regla"
+const GeneradorArmado = dynamic(() => import("./GeneradorArmado").then((x) => x.GeneradorArmado))
+
+export type ModoFiestas = "calavera" | "altar" | ModoFiestaSimple
+type ModoFiestaSimple = "letrero" | "corona" | "lampara" | "separador" | "picado" | "regla"
 
 const MODOS: Modo<ModoFiestas>[] = [
   {
@@ -83,6 +93,27 @@ const MODOS: Modo<ModoFiestas>[] = [
     ),
   },
   {
+    id: "calavera",
+    slug: "calavera-catrina",
+    nombre: "Calavera o catrina",
+    nota: "De pie con base o cruzada",
+    icono: (
+      <>
+        <path d="M20 5c8 0 13 5 13 12 0 5-2 7-5 9v8H12v-8c-3-2-5-4-5-9C7 10 12 5 20 5z" />
+        <circle cx="15" cy="18" r="3" />
+        <circle cx="25" cy="18" r="3" />
+        <path d="M17 29v5M23 29v5" />
+      </>
+    ),
+  },
+  {
+    id: "altar",
+    slug: "altar-muertos",
+    nombre: "Altar de Muertos",
+    nota: "En miniatura, de 2, 3 o 7 niveles",
+    icono: <path d="M4 34h32v-8h-6v-8h-6v-8h-8v8h-6v8H4zM20 10V5" />,
+  },
+  {
     id: "regla",
     slug: "regla-nombre",
     nombre: "Regla con nombre",
@@ -106,6 +137,28 @@ const num = (t: string, d: number) => {
 
 export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: ModoFiestas }) {
   const [modo, setModo] = useState<ModoFiestas>(modoInicial)
+  const cabecera = <SelectorModos titulo="Fiestas" modos={MODOS} modo={modo} cambiar={setModo} />
+  if (modo === "calavera" || modo === "altar") return <GeneradorArmado key={modo} que={modo} cabecera={cabecera} />
+  return <FiestaSimple modo={modo} cabecera={cabecera} />
+}
+
+/** `o`: lo que se escribió en el panel, tal cual (ver `clave`). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function hacerFiesta(fuente: Fuente, o: any): ResultadoFiesta {
+  if (o.modo === "regla")
+    return hacerReglas(fuente, { ...RE, nombres: String(o.nombresR).split("\n"), largo: num(o.largoR, RE.largo), ancho: num(o.anchoR, RE.ancho), barreno: o.barrenoR })
+  if (o.modo === "picado")
+    return hacerPapelPicado(fuente, { ...PI, texto: o.textoP, motivo: o.motivo, orilla: o.orilla, ancho: num(o.anchoP, PI.ancho), alto: num(o.altoP, PI.alto), figura: num(o.figura, PI.figura), puente: Math.min(8, Math.max(o.minimo, num(o.puenteP, PI.puente))) })
+  if (o.modo === "separador")
+    return hacerSeparadores(fuente, { ...SE, nombres: String(o.nombresSep).split("\n"), frase: o.frase, forma: o.formaS, adorno: o.adornoS, ancho: num(o.anchoS, SE.ancho), largo: num(o.largoS, SE.largo), barreno: num(o.barreno, SE.barreno) })
+  if (o.modo === "lampara")
+    return hacerLampara(fuente, { ...LA, forma: o.formaL, nombre1: o.nombre1, nombre2: o.nombre2, separador: o.separador, fecha: o.fecha, ancho: num(o.anchoL, LA.ancho), alto: num(o.altoL, LA.alto), largoRanura: num(o.largoRanura, LA.largoRanura), fondoRanura: num(o.fondoRanura, LA.fondoRanura), espejo: o.espejo })
+  if (o.modo === "corona")
+    return hacerCoronaReyes(fuente, { ...C, cabeza: num(o.cabeza, C.cabeza / 10) * 10, alto: num(o.alto, C.alto), puntas: num(o.puntas, C.puntas), forma: o.forma, nombre: o.nombre, hoja: num(o.hoja, C.hoja / 10) * 10 })
+  return hacerLetreroFiesta(fuente, { ...L, texto: o.texto, adorno: o.adorno, ancho: num(o.ancho, L.ancho), palitos: num(o.palitos, L.palitos), largoPalito: num(o.largo, L.largoPalito), puente: Math.min(8, Math.max(L.puente, o.minimo)) })
+}
+
+function FiestaSimple({ modo, cabecera }: { modo: ModoFiestaSimple; cabecera: React.ReactNode }) {
   // el orden depende de la fecha y la zona del navegador: se calcula ya en el navegador (en el
   // servidor puede ser otro día y la página no coincidiría al cargar)
   const [temporadas, setTemporadas] = useState(() => temporadasEnOrden(new Date(2000, 11, 1)))
@@ -164,6 +217,11 @@ export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: Mo
   const [letra, setLetra] = useState("pacifico")
   const t = useT()
   const { fuente, error } = useFuente(letra)
+  // la corona va en cartulina y la lámpara en acrílico: ahí no se elige máquina
+  const conMaquina = modo !== "corona" && modo !== "lampara"
+  const maquina = useMaquina(conMaquina ? modo : "letrero")
+  const proceso: ProcesoCorte = conMaquina ? maquina.proceso : "co2"
+  const minimo = conMaquina ? maquina.reglas.minimoMm(maquina.espesor) : 0
 
   const elegirTemporada = (id: string) => {
     const t = temporadas.find((x) => x.id === id)
@@ -174,24 +232,15 @@ export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: Mo
   }
 
   // se difiere un texto (no un objeto nuevo en cada render): el cálculo corre sólo cuando algo cambió
-  const clave = useDeferredValue(JSON.stringify({ modo, texto, adorno, ancho, palitos, largo, cabeza, alto, puntas, forma, nombre, hoja, formaL, nombre1, nombre2, separador, fecha, anchoL, altoL, largoRanura, fondoRanura, espejo, nombresSep, frase, formaS, adornoS, anchoS, largoS, barreno, textoP, motivo, orilla, anchoP, altoP, figura, puenteP, nombresR, largoR, anchoR, barrenoR }))
+  const clave = useDeferredValue(JSON.stringify({ modo, texto, adorno, ancho, palitos, largo, cabeza, alto, puntas, forma, nombre, hoja, formaL, nombre1, nombre2, separador, fecha, anchoL, altoL, largoRanura, fondoRanura, espejo, nombresSep, frase, formaS, adornoS, anchoS, largoS, barreno, textoP, motivo, orilla, anchoP, altoP, figura, puenteP, nombresR, largoR, anchoR, barrenoR, proceso, minimo }))
   const r = useMemo(() => {
     if (!fuente) return null
     const o = JSON.parse(clave)
-    if (o.modo === "regla")
-      return hacerReglas(fuente, { ...RE, nombres: String(o.nombresR).split("\n"), largo: num(o.largoR, RE.largo), ancho: num(o.anchoR, RE.ancho), barreno: o.barrenoR })
-    if (o.modo === "picado")
-      return hacerPapelPicado(fuente, { ...PI, texto: o.textoP, motivo: o.motivo, orilla: o.orilla, ancho: num(o.anchoP, PI.ancho), alto: num(o.altoP, PI.alto), figura: num(o.figura, PI.figura), puente: num(o.puenteP, PI.puente) })
-    if (o.modo === "separador")
-      return hacerSeparadores(fuente, { ...SE, nombres: String(o.nombresSep).split("\n"), frase: o.frase, forma: o.formaS, adorno: o.adornoS, ancho: num(o.anchoS, SE.ancho), largo: num(o.largoS, SE.largo), barreno: num(o.barreno, SE.barreno) })
-    if (o.modo === "lampara")
-      return hacerLampara(fuente, { ...LA, forma: o.formaL, nombre1: o.nombre1, nombre2: o.nombre2, separador: o.separador, fecha: o.fecha, ancho: num(o.anchoL, LA.ancho), alto: num(o.altoL, LA.alto), largoRanura: num(o.largoRanura, LA.largoRanura), fondoRanura: num(o.fondoRanura, LA.fondoRanura), espejo: o.espejo })
-    if (o.modo === "corona")
-      return hacerCoronaReyes(fuente, { ...C, cabeza: num(o.cabeza, C.cabeza / 10) * 10, alto: num(o.alto, C.alto), puntas: num(o.puntas, C.puntas), forma: o.forma, nombre: o.nombre, hoja: num(o.hoja, C.hoja / 10) * 10 })
-    return hacerLetreroFiesta(fuente, { ...L, texto: o.texto, adorno: o.adorno, ancho: num(o.ancho, L.ancho), palitos: num(o.palitos, L.palitos), largoPalito: num(o.largo, L.largoPalito) })
+    const res = hacerFiesta(fuente, o)
+    if (res.errores.length || o.modo === "corona" || o.modo === "lampara") return res
+    return { ...res, avisos: [...avisosDeMaterial(res.avisos, o.proceso), ...(o.modo === "letrero" || o.modo === "picado" ? avisoMinimos(res.piezas.map((p) => p.corte), o.minimo, o.proceso) : [])] }
   }, [fuente, clave])
   const listo = !!r && !r.errores.length && r.piezas.length > 0
-  const cabecera = <SelectorModos titulo="Fiestas" modos={MODOS} modo={modo} cambiar={setModo} />
 
   const panel =
     modo === "regla" ? (
@@ -334,14 +383,17 @@ export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: Mo
         <>
           {cabecera}
           {panel}
+          {conMaquina && <SelectorMaquina m={maquina} />}
         </>
       }
       dibujo={listo ? r!.dibujo : null}
       avisos={r ? [...r.errores, ...r.avisos] : []}
       archivo={modo === "regla" ? `reglas-${Math.round(num(largoR, RE.largo))}cm` : modo === "picado" ? `papel-picado-${motivo}-${Math.round(num(anchoP, PI.ancho))}x${Math.round(num(altoP, PI.alto))}mm` : modo === "letrero" ? `letrero-${temporada}-${Math.round(num(ancho, L.ancho))}mm` : modo === "separador" ? `separadores-${formaS}-${Math.round(num(anchoS, SE.ancho))}x${Math.round(num(largoS, SE.largo))}mm` : modo === "lampara" ? `lampara-led-${formaL}-${Math.round(num(anchoL, LA.ancho))}mm` : `corona-reyes-${Math.round(num(cabeza, C.cabeza / 10))}cm`}
       pieza={modo === "regla" ? `${r?.piezas.length || 1} regla${(r?.piezas.length || 1) === 1 ? "" : "s"} de ${Math.round(num(largoR, RE.largo))} cm con nombre` : modo === "picado" ? (textoP.trim() ? `Papel picado «${textoP.trim()}»` : "Papel picado") : modo === "letrero" ? `Letrero calado «${texto}»` : modo === "separador" ? `${r?.piezas.length || 1} separador${(r?.piezas.length || 1) === 1 ? "" : "es"} de libro con nombre` : modo === "lampara" ? `Lámpara LED «${[nombre1.trim(), nombre2.trim()].filter(Boolean).join(" y ")}»` : `Corona de Reyes de ${num(cabeza, C.cabeza / 10)} cm${nombre.trim() ? ` con el nombre ${nombre.trim()}` : ""}`}
-      material={modo === "picado" ? "MDF de 3 mm, cartulina o vinil" : modo === "letrero" || modo === "separador" || modo === "regla" ? "MDF de 3 mm o acrílico" : modo === "lampara" ? "Acrílico transparente del grueso de la ranura" : "Cartulina o foami"}
-      datos={[["Piezas", String(r?.piezas.length || 0)]]}
+      material={conMaquina ? maquina.material : modo === "lampara" ? "Acrílico transparente del grueso de la ranura" : "Cartulina o foami"}
+      cotizar={conMaquina ? maquina.cotizar : undefined}
+      precio={conMaquina ? maquina.precio : undefined}
+      datos={[["Piezas", String(r?.piezas.length || 0)], ...(conMaquina ? ([["Máquina", maquina.nombre]] as [string, string][]) : [])]}
       vacio={!fuente && !error ? <span className="text-[13px] text-[#8A97AB]"><T>Cargando la letra…</T></span> : undefined}
     />
   )

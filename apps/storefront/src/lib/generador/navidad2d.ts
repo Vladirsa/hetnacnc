@@ -31,7 +31,8 @@ function azar(semilla: number) {
 /** Argolla para colgar: aro con hueco de `d` mm centrado en (cx, cy). */
 const argolla = (cx: number, cy: number, d: number, pared: number) => ({ aro: circulo(cx, cy, d / 2 + pared), hueco: circulo(cx, cy, d / 2, 24).reverse() })
 
-export type Herramienta2D = { tipo: "laser" } | { tipo: "fresa"; diametro: number }
+/** "directa": plasma y 3D, la ranura se dibuja del grueso más la holgura (sin kerf ni hueso). */
+export type Herramienta2D = { tipo: "laser" } | { tipo: "directa" } | { tipo: "fresa"; diametro: number }
 
 /** Ranura recta de ancho `s` de y0 a y1 (x centrado en cx); con fresa, hueso en las dos esquinas del fondo (y = fondo). */
 function ranura(cx: number, s: number, y0: number, y1: number, fondo: number, h: Herramienta2D): P[][] {
@@ -136,7 +137,7 @@ export const anchoRanura = (espesor: number, kerf: number, holgura: number, h: H
   Math.max(0.5, espesor - (h.tipo === "laser" ? kerf : 0) + holgura)
 
 function validarEncastre(espesor: number, kerf: number, holgura: number, h: Herramienta2D): string | null {
-  if (!(espesor >= 1 && espesor <= 25)) return "El espesor del material va de 1 a 25 mm."
+  if (!(espesor >= 0.5 && espesor <= 25)) return "El espesor del material va de 0.5 a 25 mm."
   if (h.tipo === "laser" && !(kerf >= 0 && kerf <= 1)) return "El kerf va de 0 a 1 mm (mídelo con la prueba de kerf)."
   if (!(holgura >= -0.3 && holgura <= 1)) return "La holgura va de −0.3 a 1 mm."
   if (h.tipo === "fresa" && !(h.diametro > 0 && h.diametro <= anchoRanura(espesor, kerf, holgura, h))) return "La fresa debe ser más delgada que la ranura (el espesor del material)."

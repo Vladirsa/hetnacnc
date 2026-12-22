@@ -36,6 +36,7 @@ export function SelectorModos<T extends string>({
   }
   const [fila, setFila] = useState<HTMLElement | null>(null)
   useEffect(() => setFila(document.getElementById("fila-modos")), [])
+  const muchas = modos.length > 6
   const nota = modos.find((m) => m.id === modo)?.nota
   return (
     <>
@@ -43,7 +44,8 @@ export function SelectorModos<T extends string>({
       createPortal(
         <div role="group" aria-label={titulo} className="flex min-w-0 items-center gap-3">
           <span className="shrink-0 text-[11px] font-bold uppercase tracking-wide text-[#8A97AB]">{titulo}</span>
-          <div className="flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {/* con muchas herramientas se acomodan en dos renglones: en una fila las últimas quedaban fuera de la vista */}
+          <div className={`flex min-w-0 gap-1 ${muchas ? "flex-wrap" : "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"}`}>
             {modos.map((m) => (
               <button
                 key={m.id}
@@ -61,7 +63,7 @@ export function SelectorModos<T extends string>({
               </button>
             ))}
           </div>
-          {nota && <span className="ml-auto hidden min-w-0 truncate text-[12px] text-[#8A97AB] xl:block"><T>{nota}</T></span>}
+          {nota && !muchas && <span className="ml-auto hidden min-w-0 truncate text-[12px] text-[#8A97AB] xl:block"><T>{nota}</T></span>}
         </div>,
         fila,
       )}

@@ -18,6 +18,10 @@ import { mallaSTL } from "@/lib/generador/vectores"
 import { personalizadoALaVenta } from "@/lib/data/personalizados"
 import { ADORNO_CALADO_PERSONALIZADO, idDeOpcion } from "@/lib/impresion/personalizados-laser"
 
+import { avisoMinimos, avisosDeMaterial } from "@/lib/generador/ajusteMaquina"
+import type { ProcesoCorte } from "@/lib/generador/procesoCorte"
+
+import { SelectorMaquina, useMaquina } from "./SelectorMaquina"
 import { useFuente } from "./useFuente"
 
 const MAX_APELLIDOS = 20
@@ -40,7 +44,10 @@ export function GeneradorAdornos({ cabecera }: { cabecera?: React.ReactNode }) {
   const letra = estilo === "calado" ? letraCalado : letraGrabado
   const setLetra = estilo === "calado" ? setLetraCalado : setLetraGrabado
   const [ancho, setAncho] = useState(String(ADORNO_INICIO.ancho))
-  const [grosor, setGrosor] = useState("3")
+  // el calado sale en cualquier máquina; el texto grabado, sólo en las que graban
+  const maquina = useMaquina(estilo === "calado" ? "adorno-calado" : "adorno-grabado")
+  const { proceso, espesor, grueso: grosor, setGrueso: setGrosor } = maquina
+  const minimo = maquina.reglas.minimoMm(espesor)
   // Se conserva al recargar o volver (ronda 5)
   useCamposGuardados("gen:adornos", {
     estilo: [estilo, setEstilo], marco: [marco, setMarco], adorno: [adorno, setAdorno], forma: [forma, setForma], apellidos: [apellidos, setApellidos],
@@ -80,16 +87,20 @@ export function GeneradorAdornos({ cabecera }: { cabecera?: React.ReactNode }) {
   const sobran = lineas.length > MAX_APELLIDOS
   // se difiere un texto (no un objeto nuevo en cada render): el cálculo corre sólo cuando algo cambió
   const molde = LETRAS.find((f) => f.id === letra)?.grupo === "Molde"
-  const clave = useDeferredValue(JSON.stringify({ estilo, marco, adorno, forma, lista: lineas.slice(0, MAX_APELLIDOS).join("\n"), arriba, abajo, ancho, molde }))
-  const pedido = useMemo(() => JSON.parse(clave) as { estilo: "calado" | "grabado"; marco: MarcoCalado; adorno: AdornoCalado; forma: FormaAdorno; lista: string; arriba: string; abajo: string; ancho: string; molde: boolean }, [clave])
+  const clave = useDeferredValue(JSON.stringify({ estilo, marco, adorno, forma, lista: lineas.slice(0, MAX_APELLIDOS).join("\n"), arriba, abajo, ancho, molde, proceso, minimo }))
+  const pedido = useMemo(() => JSON.parse(clave) as { estilo: "calado" | "grabado"; marco: MarcoCalado; adorno: AdornoCalado; forma: FormaAdorno; lista: string; arriba: string; abajo: string; ancho: string; molde: boolean; proceso: ProcesoCorte; minimo: number }, [clave])
   const r = useMemo(() => {
     if (!fuente) return null
     const W = numero(pedido.ancho)
     const o = { ...ADORNO_INICIO, forma: pedido.forma, arriba: pedido.arriba, abajo: pedido.abajo, ancho: Number.isFinite(W) ? W : ADORNO_INICIO.ancho }
-    return hacerAdornos(fuente, pedido.lista.split("\n"), o, pedido.estilo === "calado" ? { ...CALADO_INICIO, marco: pedido.marco, adorno: pedido.adorno, molde: pedido.molde } : undefined)
+    // (nada queda más delgado de lo que la máquina puede cortar)
+    const puente = Math.max(CALADO_INICIO.puente, pedido.minimo)
+    const res = hacerAdornos(fuente, pedido.lista.split("\n"), o, pedido.estilo === "calado" ? { ...CALADO_INICIO, puente, marco: pedido.marco, adorno: pedido.adorno, molde: pedido.molde } : undefined)
+    if (res.errores.length) return res
+    return { ...res, avisos: [...avisosDeMaterial(res.avisos, pedido.proceso), ...(pedido.estilo === "calado" ? avisoMinimos(res.piezas.map((p) => p.corte), pedido.minimo, pedido.proceso) : [])] }
   }, [fuente, pedido])
   const listo = !!r && !r.errores.length && r.piezas.length > 0
-  const G = Math.max(1, Math.min(20, numero(grosor) || 3))
+  const G = Math.max(0.5, Math.min(20, espesor))
   const nombreForma = estilo === "calado" ? `${MARCOS_CALADO.find((m) => m.id === marco)?.nombre || "Aro"} calado` : FORMAS_ADORNO.find((f) => f.id === forma)?.nombre || "Adorno"
 
   const panel = (
@@ -157,12 +168,10 @@ export function GeneradorAdornos({ cabecera }: { cabecera?: React.ReactNode }) {
         {estilo === "calado" && <span className="text-[12px] text-[#8A97AB]"><T>En calado van mejor las cursivas (letras unidas). Con letra de molde se agrega una línea fina que une las letras.</T></span>}
         {error && <span className="text-[12px] text-[#F6B8AE]"><T>No se pudo cargar la letra. Revisa tu conexión o elige otra.</T></span>}
       </Seccion>
-      <Seccion titulo="Tamaño" nota={estilo === "calado" ? "El grosor sólo cambia el STL." : "El grosor sólo cambia el STL: placa del grosor y el texto en relieve de 1 mm (para imprimir a dos colores)."}>
-        <div className="grid grid-cols-2 gap-2">
-          <CampoNum etiqueta="Ancho de cada pieza" valor={ancho} cambiar={setAncho} />
-          <CampoNum etiqueta="Grosor" valor={grosor} cambiar={setGrosor} />
-        </div>
+      <Seccion titulo="Tamaño" nota={estilo === "calado" ? undefined : "El STL lleva la placa y el texto en relieve de 1 mm (para imprimir a dos colores)."}>
+        <CampoNum etiqueta="Ancho de cada pieza" valor={ancho} cambiar={setAncho} />
       </Seccion>
+      <SelectorMaquina m={maquina} />
     </div>
   )
 
@@ -194,10 +203,13 @@ export function GeneradorAdornos({ cabecera }: { cabecera?: React.ReactNode }) {
       archivo={`adornos-${estilo === "calado" ? `calado-${marco}` : forma}-${Math.round(numero(ancho) || 90)}mm`}
       textoFabricar={apellidos.split("\n").map((x) => x.trim()).filter(Boolean).join(", ")}
       pieza={`${r?.piezas.length || 1} adorno${(r?.piezas.length || 1) === 1 ? "" : "s"} navideño${(r?.piezas.length || 1) === 1 ? "" : "s"} (${nombreForma}) con apellido`}
-      material={estilo === "calado" ? "MDF de 3 mm" : "MDF de 3 mm, texto grabado"}
+      material={estilo === "calado" ? maquina.material : `${maquina.material}, texto grabado`}
+      cotizar={maquina.cotizar}
+      precio={maquina.precio}
       datos={[
         ["Piezas", String(r?.piezas.length || 0)],
         ["Forma", nombreForma],
+        ["Máquina", maquina.nombre],
       ]}
       stl={async () => {
         if (!listo) return null

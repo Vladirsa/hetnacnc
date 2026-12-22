@@ -39,7 +39,6 @@ export const EN_FASE4_B: Record<string, string> = {
   "Acrílico dorado": "Gold acrylic",
   "Acrílico blanco": "White acrylic",
   "Ver en 3D": "View in 3D",
-  "El grosor y el material sólo cambian la vista 3D y el STL; el DXF y el SVG siguen siendo el corte en 2D.": "Thickness and material only change the 3D view and the STL; the DXF and SVG remain the 2D cut.",
   "Medida de cada esfera": "Size of each ornament",
   "Generador de esferas de Navidad personalizadas: elige el diseño (copos, estrellas, pinos, regalos…), escribe uno o varios nombres y descarga las esferas de una sola pieza, con las letras unidas, en DXF, SVG o PDF para corte láser, plotter o cartulina.": "Custom Christmas ornament generator: pick the design (snowflakes, stars, pines, gifts…), type one or more names, and download single-piece ornaments, with connected letters, as DXF, SVG, or PDF for laser cutting, plotter, or cardstock.",
   "Pasa tu archivo de DXF a SVG (o al revés), de STEP a STL u OBJ y de STL a STEP, cambia su tamaño o ajústalo a otro espesor de material. Tu archivo no se sube a ningún servidor: todo se hace en tu navegador.": "Convert your file from DXF to SVG (or vice versa), STEP to STL or OBJ, and STL to STEP, resize it, or adjust it to a different material thickness. Your file isn't uploaded to any server: everything happens in your browser.",

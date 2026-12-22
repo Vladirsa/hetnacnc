@@ -1,7 +1,7 @@
 "use client"
 
 // Navidad (2D Studio): adornos con apellido, esfera plana con nombre, copo de
-// nieve, esfera de discos encastrados y árbol de encastre, en una sola herramienta con modos. Cada modo
+// nieve, esfera de discos encastrados, árbol de encastre, nacimiento y calendario de adviento, en una sola herramienta con modos. Cada modo
 // tiene su dirección (/disenar/<slug>) y la liga compartida abre el mismo.
 import dynamic from "next/dynamic"
 import { useState } from "react"
@@ -12,8 +12,9 @@ import { SelectorModos, type Modo } from "./SelectorModos"
 const GeneradorAdornos = dynamic(() => import("./GeneradorAdornos").then((x) => x.GeneradorAdornos))
 const GeneradorEsferas = dynamic(() => import("./GeneradorEsferas").then((x) => x.GeneradorEsferas))
 const GeneradorNavidad2D = dynamic(() => import("./GeneradorNavidad2D").then((x) => x.GeneradorNavidad2D))
+const GeneradorArmado = dynamic(() => import("./GeneradorArmado").then((x) => x.GeneradorArmado))
 
-export type ModoNavidad = "apellido" | "esfera" | ModoNavidad2D
+export type ModoNavidad = "nacimiento" | "adviento" | "apellido" | "esfera" | ModoNavidad2D
 
 const MODOS: Modo<ModoNavidad>[] = [
   {
@@ -67,6 +68,20 @@ const MODOS: Modo<ModoNavidad>[] = [
     nota: "Dos pinos que se paran solos",
     icono: <path d="M20 4l-9 12h5l-8 11h24l-8-11h5zM18 27h4v8h-4z" />,
   },
+  {
+    id: "nacimiento",
+    slug: "nacimiento",
+    nombre: "Nacimiento",
+    nota: "Portal de una pieza o figuras con base",
+    icono: <path d="M5 18L20 7l15 11M9 16v18h22V16M16 34v-8a4 4 0 0 1 8 0v8" />,
+  },
+  {
+    id: "adviento",
+    slug: "calendario-adviento",
+    nombre: "Calendario de adviento",
+    nota: "24 cajoncitos o árbol con fichas",
+    icono: <path d="M6 6h28v28H6zM6 15.3h28M6 24.6h28M15.3 6v28M24.6 6v28" />,
+  },
 ]
 
 export function GeneradorNavidad({ modoInicial = "apellido" }: { modoInicial?: ModoNavidad }) {
@@ -74,6 +89,7 @@ export function GeneradorNavidad({ modoInicial = "apellido" }: { modoInicial?: M
   const cabecera = <SelectorModos titulo="Navidad" modos={MODOS} modo={modo} cambiar={setModo} />
   if (modo === "apellido") return <GeneradorAdornos cabecera={cabecera} />
   if (modo === "esfera") return <GeneradorEsferas cabecera={cabecera} />
+  if (modo === "nacimiento" || modo === "adviento") return <GeneradorArmado key={modo} que={modo} cabecera={cabecera} />
   // key: cada modo arranca con sus medidas de partida
   return <GeneradorNavidad2D key={modo} modo={modo} cabecera={cabecera} />
 }

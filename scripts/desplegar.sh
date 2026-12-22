@@ -56,6 +56,64 @@ exec 9>/tmp/hetna-desplegar.lock
 flock -n 9 || abortar "Ya hay otro despliegue corriendo." \
   "Espera a que termine; para verlo: ps aux | grep desplegar | grep -v grep"
 
+# --- Que el sitio no se aliente mientras se construye ---
+#
+# El build corre en la misma máquina que la tienda y el API. El 22 dic 2026, con
+# un despliegue al parecer en marcha, las páginas tardaban de 4 a 10 s.
+#
+# `nice` solo NO basta: Linux reparte el procesador por sesión (autogroup), y el
+# build (SSH o cron) y el sitio (pm2) están en sesiones distintas. Medido con el
+# sitio exigido: 65 % del procesador sin nada, 64 % con nice, 99 % bajando la
+# sesión completa. Por eso se bajan las dos cosas, y al terminar se regresa.
+# Nada de esto detiene el despliegue si el sistema no lo permite.
+prioridad_sesion() { { echo "$1" > /proc/self/autogroup; } 2>/dev/null || true; }
+
+despacio() {
+  if ionice -c3 true 2>/dev/null; then nice -n 15 ionice -c3 "$@"; else nice -n 15 "$@"; fi
+}
+
+# Anota cada 5 s, mientras se construye, cuánto tarda el sitio en contestar y
+# cómo está la máquina; al terminar lo dice en un renglón. Sólo lee.
+MEDICION="" MEDIDOR=""
+medir_empieza() {
+  MEDICION="$(mktemp 2>/dev/null)" || { MEDICION=""; return 0; }
+  # 9>&-: si no, el medidor se quedaría con el candado del despliegue
+  (
+    set +e
+    while :; do
+      t="$(LC_ALL=C curl -s -o /dev/null -w '%{time_total}' --max-time 20 http://127.0.0.1:3000/robots.txt 2>/dev/null)" || t=falla
+      awk -v t="${t:-falla}" '
+        /^MemTotal:/ { mt = $2 } /^MemAvailable:/ { ma = $2 } /^SwapTotal:/ { st = $2 } /^SwapFree:/ { sf = $2 }
+        /^cpu / { for (i = 2; i <= 9; i++) c += $i; robo = $9 }
+        END { printf "%s %d %d %d %.0f %.0f\n", t, ma / 1024, mt / 1024, (st - sf) / 1024, robo, c }
+      ' /proc/meminfo /proc/stat >> "$MEDICION" 2>/dev/null
+      sleep 5
+    done
+  ) 9>&- >/dev/null 2>&1 &
+  MEDIDOR=$!
+}
+medir_termina() {
+  [ -n "$MEDIDOR" ] && { kill "$MEDIDOR"; wait "$MEDIDOR"; } 2>/dev/null
+  MEDIDOR=""
+  [ -n "$MEDICION" ] || return 0
+  LC_ALL=C sort -g "$MEDICION" 2>/dev/null | LC_ALL=C awk '
+    $1 == "falla" { fallas++ } $1 != "falla" { v[++n] = $1 }
+    { if (!m || $2 < m) m = $2; mt = $3; if ($4 > sw) sw = $4
+      if (!c0 || $6 < c0) { c0 = $6; r0 = $5 } if ($6 > c1) { c1 = $6; r1 = $5 } }
+    END {
+      if (!NR) exit
+      robo = (c1 > c0) ? 100 * (r1 - r0) / (c1 - c0) : 0
+      printf "   medición: "
+      if (n) printf "el sitio contestó en %.2f s (lo normal) y %.2f s (lo peor)", v[int((n + 1) / 2)], v[n]
+      if (n && fallas) printf "; "
+      if (fallas) printf "%d de %d veces no contestó", fallas, NR
+      printf " · memoria libre mínima %d de %d MB · swap %d MB · procesador que quitó el proveedor %.0f %%\n", m, mt, sw, robo
+    }' || true
+  rm -f "$MEDICION"; MEDICION=""
+}
+# También si el build falla o se cancela: ni medidor suelto ni sesión lenta
+trap 'medir_termina || true; prioridad_sesion 0' EXIT
+
 # --- 1. ¿Estamos donde debemos? ---
 
 paso "Revisando el estado del repositorio"
@@ -134,6 +192,8 @@ fi
 
 # --- 3. Construir. Si truena, aquí se acaba. ---
 
+prioridad_sesion 15
+
 paso "Revisando que no falte ningún import de componente"
 # Barato y antes de todo lo demás: este repo publica con
 # `typescript: { ignoreBuildErrors: true }`, así que un <Componente> sin
@@ -144,7 +204,7 @@ paso "Instalando dependencias"
 # El lockfile bueno es el de GitHub: si la corrida anterior lo tocó, se vuelve
 # a dejar como viene del repositorio antes de instalar.
 git checkout -- bun.lock 2>/dev/null || true
-bun install
+despacio bun install
 
 # Relieves con "Profundidad con IA" (packages/api/src/lib/relieve-ia): modelo
 # Depth Anything V2 Small (Apache-2.0, ~95 MB), versión fija y revisada por su
@@ -291,7 +351,18 @@ if [ "$DIST_ACTUAL" = ".next-a" ]; then DIST_NUEVA=".next-b"; else DIST_NUEVA=".
 rm -rf "apps/storefront/$DIST_NUEVA"
 export NEXT_DIST_DIR="$DIST_NUEVA"
 echo "   tienda: sirviendo desde $DIST_ACTUAL, construyendo en $DIST_NUEVA"
-bun run build
+# turbo construye a la vez el panel, el de vendedores y la tienda. Medido el 22
+# dic 2026: juntos piden 6.9 GB de memoria; el más pesado solo, 3.7 GB. Si no
+# sobra memoria la máquina se pone a usar el disco y todo se alenta, así que con
+# menos de 10 GB libres van uno por uno (tarda más, pero no lo sienten los
+# clientes). DESPLIEGUE_A_LA_VEZ=2 lo fija a mano.
+libre_mb="$(awk '/^MemAvailable:/ { printf "%d", $2 / 1024 }' /proc/meminfo 2>/dev/null || true)"
+a_la_vez="${DESPLIEGUE_A_LA_VEZ:-}"
+[ -n "$a_la_vez" ] || { [ "${libre_mb:-0}" -lt 10000 ] && a_la_vez=1 || a_la_vez=10; }
+echo "   memoria libre: ${libre_mb:-?} MB; paquetes a la vez: $a_la_vez"
+medir_empieza
+despacio bun run build --concurrency="$a_la_vez"
+medir_termina || true
 # Las fotos ya optimizadas (AVIF/WebP de /_next/image) viven en <dist>/cache/images.
 # Al construir en la otra carpeta se perdían en cada despliegue y el primer
 # visitante de cada producto esperaba a que el servidor las volviera a hacer
@@ -301,6 +372,9 @@ if [ -d "apps/storefront/$DIST_ACTUAL/cache/images" ]; then
   cp -a "apps/storefront/$DIST_ACTUAL/cache/images" "apps/storefront/$DIST_NUEVA/cache/" 2>/dev/null \
     && verde "   ✓ fotos optimizadas conservadas" || rojo "   ! no se pudieron copiar las fotos optimizadas (se rehacen solas)"
 fi
+
+# De aquí en adelante, a velocidad normal: mientras menos dure el reinicio, mejor
+prioridad_sesion 0
 
 # --- 4. Base de datos ---
 

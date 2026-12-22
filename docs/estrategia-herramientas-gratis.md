@@ -20,20 +20,28 @@ soporte de celular**. Después: **imagen multicapa** (una foto o dibujo en 2 a 5
 mandala), para las cinco máquinas. Y **calendario perpetuo** en tres modelos: cubos de escritorio
 (CO₂ y router), ventana con el mes completo (CO₂, fibra y router) y fichas que cuelgan (las cinco
 máquinas; en plasma y 3D con los números calados). Y **marcalugares**: placa de pie, nombre
-calado, servilletero, marcacopas y números de mesa (lo que mejor sale en plasma), hasta 60 por archivo.
+calado, servilletero, marcacopas y números de mesa (lo que mejor sale en plasma), hasta 60 por archivo. Y **número de centro de mesa**: 15, XV, 18, 50…
+de pie, en aro o con palitos para flores, con nombre y adorno. Y **servilleteros con imagen**: se sube la temática, se vectoriza sola, lleva el
+nombre y ranuras al grueso del MDF (lo pidieron clientes del taller).
 
-Pendiente, en orden de prioridad (demanda observada en vendedores, no en volúmenes):
+Con esto se cerró la lista que había quedado pendiente (motores en `lib/generador/casa.ts` y
+`temporada.ts`; todas comparten la pantalla `GeneradorArmado` y sólo cambia su ficha en
+`armados.ts`):
 
-| # | Herramienta | Temporada | Máquinas | Nota |
-|---|-------------|-----------|----------|------|
-| 3 | Número «15» / XV años de centro de mesa | todo el año | láser, router | Parcial en letreros |
-| 4 | Calavera / catrina de encastre | ago–oct | láser, router, plasma | Muertos ≈2.5× Halloween en MX (Think with Google) |
-| 5 | Altar de Muertos en miniatura (escalones) | sep–oct | láser | Encastre por capas |
-| 6 | Calendario de adviento | oct–nov | láser | 24 cajoncitos |
-| 7 | Nacimiento | oct–dic | láser, plasma | Siluetas |
-| 8 | Tabla de quesos con nombre | nov–dic, bodas | láser, router | Regalo de empresa |
-| 9 | Placa de casa / número de calle | todo el año | plasma, fibra, láser | Plasma por calibre vende solo |
-| 10 | Maceta / jardinera de lámina | feb–may | plasma | Calibre 14–11 |
+| Herramienta | Dirección | Temporada | Máquinas |
+|-------------|-----------|-----------|----------|
+| Número de casa (placa, silueta o dos capas) | `/disenar/numero-casa` | todo el año | las cinco; plasma por calibre |
+| Maceta de lámina (doblada o soldada) | `/disenar/maceta-lamina` | feb–may | plasma y fibra, por calibre |
+| Tabla de quesos con nombre | `/disenar/tabla-quesos` | nov–dic, bodas | router, CO₂ |
+| Calavera / catrina de encastre | `/disenar/calavera-catrina` | ago–oct | las cinco |
+| Altar de Muertos en miniatura | `/disenar/altar-muertos` | sep–oct | CO₂, router |
+| Nacimiento (portal o figuras) | `/disenar/nacimiento` | oct–dic | las cinco |
+| Calendario de adviento (24 cajoncitos o árbol) | `/disenar/calendario-adviento` | oct–nov | cajoncitos: CO₂; árbol: las cinco |
+
+Para agregar otra: el motor devuelve `ResultadoArmado`, se escribe su ficha en `armados.ts`, sus
+máquinas en `PROCESOS_DE`, y se registra en `disenar.ts`, `disenar-catalogo.ts`, `Herramienta.tsx`,
+`herramienta-correo.ts`, el inglés y, si es de temporada, en `muse.ts` con su imagen de
+`public/img/estudio`.
 
 ## 2. Matriz por máquina (qué se maneja en cada una)
 
@@ -102,7 +110,12 @@ Hipótesis a probar (no hay dato propio todavía); medir 4 semanas y dejar lo qu
 
 ## 6. Qué sigue (en orden)
 
-1. Revisar en producción las 4 herramientas nuevas (móvil, plasma con calibre).
-2. Número «15» de centro de mesa y placa de casa por calibre. Calendario perpetuo y marcalugares ya están.
-3. Conectar el selector de máquina a más herramientas que hoy sólo salen para láser.
-4. Medir 4 semanas y decidir las siguientes con datos.
+1. Revisar en producción las herramientas nuevas (móvil, plasma con calibre) y hacer un corte de prueba
+   de las que encastran o se doblan (servilletero, calavera, maceta).
+2. Medir 4 semanas y decidir las siguientes con datos.
+
+Hecho: la lista de motores completa, y el selector de máquina y calibre en las herramientas de Fiestas y
+Navidad que sólo salían para láser (letrero, papel picado, separador, regla, adornos con apellido,
+esferas, copo, esfera de discos y árbol). Lo que cambia por máquina está en
+`lib/generador/ajusteMaquina.ts`. La corona de Reyes (cartulina) y la lámpara LED (acrílico) siguen con
+su material fijo.

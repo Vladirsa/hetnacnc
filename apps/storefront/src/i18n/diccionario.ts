@@ -19,6 +19,7 @@ import { EN_FASE4_D } from "./en-fase4-d"
 import { EN_FASE4_E } from "./en-fase4-e"
 import { EN_FASE4_F, REGLAS_FASE4_F } from "./en-fase4-f"
 import { EN_NAVIDAD, REGLAS_NAVIDAD } from "./en-navidad"
+import { EN_ARMADOS, REGLAS_ARMADOS } from "./en-armados"
 import { REGLAS_HERRAMIENTAS } from "./en-herramientas"
 import { EN_LIBROS } from "./en-libros"
 import { EN_REVISOR, REGLAS_REVISOR } from "./en-revisor"
@@ -41,7 +42,7 @@ export const EN: Record<string, string> = {
   ...EN_FASE4_D,
   ...EN_FASE4_E,
   ...EN_FASE4_F,
-  ...EN_NAVIDAD,
+  ...EN_ARMADOS, ...EN_NAVIDAD,
   ...EN_PROMO,
   ...EN_ANUAL,
   ...EN_OFERTAS,
@@ -51,4 +52,4 @@ export const EN: Record<string, string> = {
   ...EN_BASE,
 }
 
-export const REGLAS: [RegExp, string][] = [...REGLAS_BASE, ...REGLAS_FASE1, ...REGLAS_FASE3, ...REGLAS_FASE4_F, ...REGLAS_NAVIDAD, ...REGLAS_HERRAMIENTAS, ...REGLAS_REVISOR]
+export const REGLAS: [RegExp, string][] = [...REGLAS_BASE, ...REGLAS_FASE1, ...REGLAS_FASE3, ...REGLAS_FASE4_F, ...REGLAS_ARMADOS, ...REGLAS_NAVIDAD, ...REGLAS_HERRAMIENTAS, ...REGLAS_REVISOR]

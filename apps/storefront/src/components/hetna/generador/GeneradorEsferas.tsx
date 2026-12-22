@@ -29,6 +29,9 @@ import { FUENTES } from "@/lib/generador/fuentes"
 import { type Trazo, dibujo } from "@/lib/generador/geo2d"
 import { type Dibujo, mallaSTL } from "@/lib/generador/vectores"
 
+import { avisoEsfera } from "@/lib/generador/ajusteMaquina"
+
+import { SelectorMaquina, useMaquina } from "./SelectorMaquina"
 import { useFuente } from "./useFuente"
 import { Visor3D } from "./Visor3D"
 
@@ -80,7 +83,8 @@ export function GeneradorEsferas({ cabecera }: { cabecera?: React.ReactNode }) {
   const [letra, setLetra] = useState("anton")
   const [mayusculas, setMayusculas] = useState(true)
   const [ancho, setAncho] = useState("75")
-  const [grosor, setGrosor] = useState("3")
+  const maquina = useMaquina("esferas")
+  const { grueso: grosor, setGrueso: setGrosor } = maquina
   const [material, setMaterial] = useState<(typeof MATERIALES)[number]["id"]>("abedul")
   const [copias, setCopias] = useState("1")
   const [hojaId, setHojaId] = useState<(typeof HOJAS)[number]["id"]>("600x400")
@@ -241,7 +245,7 @@ export function GeneradorEsferas({ cabecera }: { cabecera?: React.ReactNode }) {
   }, [fuente, listaIni, D, ramitas, cacheIni, sep, hojaClave])
   const r = modo === "inicial" ? rIni : rNom
 
-  const G = Math.max(1, Math.min(20, numero(grosor) || 3))
+  const G = Math.max(0.5, Math.min(20, maquina.espesor))
   useEffect(() => {
     if (!ver3D || !r.d) return
     let vivo = true
@@ -393,9 +397,9 @@ export function GeneradorEsferas({ cabecera }: { cabecera?: React.ReactNode }) {
           {Math.round(D)} × {Math.round(modo === "inicial" ? r.alto : marco.medidas.alto)} <T>mm con la argolla. De 40 a 300 mm.</T>
         </span>
       </Seccion>
+      <SelectorMaquina m={maquina} />
       <Seccion titulo="3D e impresión 3D">
-        <div className="grid grid-cols-2 gap-2">
-          <CampoNum etiqueta="Grosor" valor={grosor} cambiar={setGrosor} sufijo="mm" />
+        <div className="grid gap-2">
           <label className="flex min-w-0 flex-col gap-1">
             <span className="text-[12.5px] text-[#C9D2E0]"><T>Material</T></span>
             <select
@@ -429,7 +433,7 @@ export function GeneradorEsferas({ cabecera }: { cabecera?: React.ReactNode }) {
             <T>Descargar STL</T>
           </button>
         </div>
-        <span className="text-[12px] text-[#8A97AB]"><T>El grosor y el material sólo cambian la vista 3D y el STL; el DXF y el SVG siguen siendo el corte en 2D.</T></span>
+        <span className="text-[12px] text-[#8A97AB]"><T>El grueso y el material sólo cambian la vista 3D y el STL; el DXF y el SVG siguen siendo el corte en 2D.</T></span>
         {aviso3D && <span className="text-[12px] text-[#F6B8AE]">{aviso3D}</span>}
       </Seccion>
     </div>
@@ -485,13 +489,16 @@ export function GeneradorEsferas({ cabecera }: { cabecera?: React.ReactNode }) {
         </>
       }
       dibujo={r.d}
-      avisos={r.avisos}
+      avisos={[...r.avisos, ...(r.d ? avisoEsfera(D, maquina.reglas.minimoMm(maquina.espesor)) : [])]}
       archivo={modo === "inicial" ? `esferas-inicial-${Math.round(D)}mm` : `esferas-${diseno}-${Math.round(D)}mm`}
       pieza={`${r.n || 1} esfera${r.n === 1 ? "" : "s"} navideña${r.n === 1 ? "" : "s"} de ${Math.round(D)} mm con ${modo === "inicial" ? "inicial" : "nombre"}`}
-      material="MDF de 3 mm"
+      material={maquina.material}
+      cotizar={maquina.cotizar}
+      precio={maquina.precio}
       datos={[
         ["Medida de cada esfera", modo === "inicial" ? `${Math.round(D)} mm de aro (${Math.round(r.alto)} mm con la argolla)` : `${Math.round(D)} × ${Math.round(r.alto)} mm`],
         ["Esferas", String(r.n)],
+        ["Máquina", maquina.nombre],
         ...(r.hojas ? ([["Hojas", `${r.hojas} (${r.porHoja} por hoja, ${r.patron.toLowerCase()})`]] as [string, string][]) : []),
         ...(r.soportes ? ([["Soportes agregados", String(r.soportes)]] as [string, string][]) : []),
       ]}
