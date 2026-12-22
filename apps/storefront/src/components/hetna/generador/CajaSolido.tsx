@@ -162,17 +162,17 @@ export default function CajaSolido({ piezas, espesor, exterior, nombreArchivo }:
           disabled={estado === "cargando-motor" || estado === "calculando"}
           className="bg-[#142033] hover:bg-[#0F1826] disabled:opacity-60 text-white font-semibold py-2.5 px-4 rounded-[10px] text-[14px]"
         >
-          {estado === "cargando-motor" && "Cargando motor 3D…"}
-          {estado === "calculando" && "Calculando sólido…"}
-          {(estado === "inactivo" || estado === "listo" || estado === "error") && "Generar y descargar STEP"}
+          {estado === "cargando-motor" && <T>Cargando motor 3D…</T>}
+          {estado === "calculando" && <T>Calculando sólido…</T>}
+          {(estado === "inactivo" || estado === "listo" || estado === "error") && <T>Generar y descargar STEP</T>}
         </button>
       </div>
       <p className="m-0 text-[12.5px] text-[#6B6A63]">
         <T>Máximo recomendado para esta pieza:</T> {maximoChaflan.toFixed(2)} <T>mm.</T>
-        {parseFloat(chaflan.replace(",", ".")) > 0 && " Con chaflán activo, generar el sólido puede tardar 10-30 segundos (más dedos = más tiempo)."}
+        {parseFloat(chaflan.replace(",", ".")) > 0 && <T>{" Con chaflán activo, generar el sólido puede tardar 10-30 segundos (más dedos = más tiempo)."}</T>}
       </p>
 
-      {error && <p className="m-0 text-[13px] text-[#8A1C1C]">{error}</p>}
+      {error && <p className="m-0 text-[13px] text-[#8A1C1C]"><T>{error}</T></p>}
 
       <div className="relative w-full h-[380px] rounded-[12px] overflow-hidden bg-[#FFFFFF]">
         <div ref={ref} className="absolute inset-0" />

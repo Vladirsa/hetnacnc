@@ -182,8 +182,8 @@ export const Datos = ({ filas }: { filas: [string, string][] }) => (
   <dl className="m-0 grid grid-cols-2 gap-2">
     {filas.map(([t, v]) => (
       <div key={t} className="rounded-[10px] bg-[#1C2431] px-3 py-2">
-        <dt className="text-[11px] text-[#8A97AB]">{t}</dt>
-        <dd className="m-0 text-[13px] font-semibold text-white">{v}</dd>
+        <dt className="text-[11px] text-[#8A97AB]"><T>{t}</T></dt>
+        <dd className="m-0 text-[13px] font-semibold text-white"><T>{v}</T></dd>
       </div>
     ))}
   </dl>

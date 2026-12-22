@@ -161,7 +161,7 @@ export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, es
             {geo.largo > 0 && (
               <p className="m-0 rounded-[8px] bg-white px-3 py-2 text-[13px] text-[#1B1B18]">
                 <b className="text-[#1B1B18]"><T>Material:</T></b><T>{" "}</T>
-                {textoHojas(calcularHojas({ pzL: geo.largo, pzA: geo.ancho, piezas: cantidad, ...SEPARACION[servicio] }))}.
+                <T>{textoHojas(calcularHojas({ pzL: geo.largo, pzA: geo.ancho, piezas: cantidad, ...SEPARACION[servicio] }))}</T>.
               </p>
             )}
             <RevisionArchivo geo={geo} proceso={maquina} espesor_mm={espesorMm} />
@@ -177,7 +177,7 @@ export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, es
         >
           <T>Mandar a fabricar</T>
         </button>
-        {aviso && <p className="m-0 w-full text-[12.5px] text-[#F6B8AE]">{aviso}</p>}
+        {aviso && <p className="m-0 w-full text-[12.5px] text-[#F6B8AE]"><T>{aviso}</T></p>}
       </div>
     )
   }
@@ -213,7 +213,7 @@ export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, es
       {geo.largo > 0 && (
         <p className="m-0 rounded-[8px] bg-white px-3 py-2 text-[12.5px] text-[#40403A]">
           <b className="text-[#1B1B18]"><T>Material:</T></b><T>{" "}</T>
-          {textoHojas(calcularHojas({ pzL: geo.largo, pzA: geo.ancho, piezas: cantidad, ...SEPARACION[servicio] }))}.
+          <T>{textoHojas(calcularHojas({ pzL: geo.largo, pzA: geo.ancho, piezas: cantidad, ...SEPARACION[servicio] }))}</T>.
         </p>
       )}
       <RevisionArchivo geo={geo} proceso={maquina} espesor_mm={espesorMm} />
@@ -224,7 +224,7 @@ export function PrecioFabricar({ dxf, nombreArchivo, pieza, medidas, maquina, es
       >
         <T>Mandar a fabricar</T>
       </button>
-      {aviso && <p className="m-0 text-[13px] text-[#8A1C1C]">{aviso}</p>}
+      {aviso && <p className="m-0 text-[13px] text-[#8A1C1C]"><T>{aviso}</T></p>}
       <p className="m-0 text-[11.5px] text-[#7A776E]">
         <T>Estimado de referencia en</T> {materialLegible}<T>, sin envío. Al mandarlo, el archivo va cargado y los talleres te dan su precio final; tú eliges.</T>
       </p>

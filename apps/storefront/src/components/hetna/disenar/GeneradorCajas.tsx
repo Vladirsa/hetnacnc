@@ -2,7 +2,7 @@
 
 import { mensajeAmable } from "@/lib/hetna/accion-vieja"
 import { T as Tr } from "@/components/hetna/i18n/Idioma"
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 
@@ -120,17 +120,18 @@ const campoOscuro =
   "w-full rounded-[8px] bg-[#1C2431] px-2.5 py-2 text-[14px] font-semibold text-white outline-none focus:ring-1 focus:ring-[#C2560A]"
 
 const Campo = ({ a, valor, cambiar }: { a: ArgCajas; valor: string | number | boolean | undefined; cambiar: (v: string | number | boolean) => void }) => {
+  const tr = useT()
   const id = `arg-${a.nombre}`
   if (a.tipo === "bool") return <Interruptor etiqueta={a.etiqueta} activo={Boolean(valor)} cambiar={cambiar} />
   if (a.opciones) {
     return (
-      <label htmlFor={id} className="flex flex-col gap-1 text-[12.5px] text-[#C9D2E0]" title={a.ayuda}>
+      <label htmlFor={id} className="flex flex-col gap-1 text-[12.5px] text-[#C9D2E0]" title={a.ayuda && tr(a.ayuda)}>
         <T>{a.etiqueta}</T>
         <select id={id} value={String(valor ?? "")} onChange={(e) => cambiar(e.target.value)} className={campoOscuro + " text-ellipsis pr-8 text-[13px]"}>
           {a.opciones.map((o) => (
             // sin la letra de código de Boxes.py ("h Canto…" -> "Canto…")
             <option key={o.valor} value={o.valor} className="bg-[#1C2431]">
-              {String(o.valor).length === 1 && String(o.nombre).startsWith(`${o.valor} `) ? String(o.nombre).slice(2) : o.nombre}
+              {String(o.valor).length === 1 && String(o.nombre).startsWith(`${o.valor} `) ? tr(String(o.nombre).slice(2)) : tr(o.nombre)}
             </option>
           ))}
         </select>
@@ -139,7 +140,7 @@ const Campo = ({ a, valor, cambiar }: { a: ArgCajas; valor: string | number | bo
   }
   const esNum = a.tipo === "int" || a.tipo === "float"
   return (
-    <label htmlFor={id} className="flex min-w-0 flex-col gap-1 text-[12.5px] text-[#C9D2E0]" title={a.ayuda}>
+    <label htmlFor={id} className="flex min-w-0 flex-col gap-1 text-[12.5px] text-[#C9D2E0]" title={a.ayuda && tr(a.ayuda)}>
       <T>{a.etiqueta}</T>
       <input
         id={id}
@@ -167,6 +168,7 @@ const Boton = ({ href, children, tipo = "secundario", titulo, descarga }: { href
 )
 
 export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; locale: string }) => {
+  const tr = useT()
   const [valores, setValores] = useState<Valores>(() => inicial(esquema))
   const [material, setMaterial] = useState<string>("")
   const [vista, setVista] = useState<string>("")
@@ -455,7 +457,7 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
         <div className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-auto flex flex-col lg:hidden gap-2 border-t border-[#1F2937] bg-[#111722] px-4 pb-4 pt-3 shadow-[0_-8px_16px_rgba(0,0,0,0.35)]">
           <div className="grid grid-cols-4 gap-1.5">
             {FORMATOS.map((f) => (
-              <Boton key={f.id} tipo="secundario" titulo={f.para} descarga href={rutaArchivo(locale, "generar", esquema.id, `formato=${f.id}&descargar=1&${query}`)}>
+              <Boton key={f.id} tipo="secundario" titulo={tr(f.para)} descarga href={rutaArchivo(locale, "generar", esquema.id, `formato=${f.id}&descargar=1&${query}`)}>
                 <Tr>{f.nombre}</Tr>
               </Boton>
             ))}
@@ -506,7 +508,7 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
                 ["−", () => zoomEn(cam.k / 1.3, 0, 0)],
               ] as const
             ).map(([t, fn]) => (
-              <button key={t} type="button" onClick={fn} aria-label={t === "+" ? "Acercar" : t === "−" ? "Alejar" : t} className="rounded-[7px] px-2.5 py-1 hover:bg-[#1C2431] hover:text-white">
+              <button key={t} type="button" onClick={fn} aria-label={tr(t === "+" ? "Acercar" : t === "−" ? "Alejar" : t)} className="rounded-[7px] px-2.5 py-1 hover:bg-[#1C2431] hover:text-white">
                 <Tr>{t}</Tr>
               </button>
             ))}
@@ -570,7 +572,7 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={vista}
-              alt={`Plano de corte de ${esquema.nombre}`}
+              alt={tr(`Plano de corte de ${esquema.nombre}`)}
               draggable={false}
               className={`pointer-events-none absolute inset-0 h-full w-full object-contain p-6 transition-opacity ${cargando ? "opacity-50" : "opacity-100"}`}
               style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.k})`, transformOrigin: "center" }}
@@ -602,7 +604,7 @@ export const GeneradorCajas = ({ esquema, locale }: { esquema: EsquemaCajas; loc
 
       {/* Exportar y fabricar */}
       <aside
-        aria-label="Exportar y fabricar"
+        aria-label={tr("Exportar y fabricar")}
         className="order-3 flex w-full flex-col gap-4 border-t border-[#1F2937] bg-[#111722] p-4 lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:order-none lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))] lg:w-[280px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-t-0 xl:w-[300px]"
       >
         <h2 className="m-0 text-[12px] font-bold uppercase tracking-[0.08em] text-[#8A97AB]"><T>Exportar y fabricar</T></h2>
