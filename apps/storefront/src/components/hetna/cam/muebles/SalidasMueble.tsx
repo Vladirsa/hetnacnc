@@ -4,11 +4,15 @@
 // de corte, CAM, presupuesto, planos, etiquetas y el paso al Cuarto completo.
 // Salió tal cual de EstudioMuebles.tsx; los cobros y descargas siguen viviendo allá.
 import Link from "next/link"
+import { useState } from "react"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { NOTA_EQUIVALENCIA, tieneEquivalenteEnCuarto } from "@/lib/generador/muebleACuarto"
 import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 import { textoCreditos } from "@/lib/hetna/precios-diseno"
+import type { HojaCam } from "@/lib/muebles/hojasCam"
+
+import { HojasAlCam } from "./HojasAlCam"
 
 type Props = {
   ok: boolean
@@ -21,7 +25,10 @@ type Props = {
   aviso: { texto: string; login?: boolean; creditos?: boolean } | null
   maquilar: () => void
   descargar: () => void
-  alCam: () => void
+  /** las hojas para maquinarlas una por una (vacío hasta tener los archivos de corte) */
+  hojasCam: HojaCam[]
+  nombreArchivo: string
+  fresa: number
   verPresupuesto: () => void
   alPlanos: () => void
   alEtiquetas: () => void
@@ -29,10 +36,11 @@ type Props = {
   alAvanzado: () => void
 }
 
-export function SalidasMueble({ ok, plantilla, locale, cobrando, pagado, costo, revisandoPresu, aviso, maquilar, descargar, alCam, verPresupuesto, alPlanos, alEtiquetas, alCuarto, alAvanzado }: Props) {
+export function SalidasMueble({ ok, plantilla, locale, cobrando, pagado, costo, revisandoPresu, aviso, maquilar, descargar, hojasCam, nombreArchivo, fresa, verPresupuesto, alPlanos, alEtiquetas, alCuarto, alAvanzado }: Props) {
   const t = useT()
+  const [verHojas, setVerHojas] = useState(false)
   return (
-    <div className="flex flex-col gap-2 border-t border-white/[0.08] p-4">
+    <div className="flex flex-col gap-2 border-b border-white/[0.08] p-4">
       <button type="button" onClick={maquilar} disabled={!ok} className="rounded-[10px] bg-[#F07A1A] px-4 py-3 text-[13px] font-bold uppercase tracking-[0.18em] text-[#0B0E13] shadow-[0_0_24px_rgba(240,122,26,.35)] transition hover:bg-[#FF8B2E] disabled:opacity-40">
         <T>Mandar a maquilar</T>
       </button>
@@ -40,10 +48,11 @@ export function SalidasMueble({ ok, plantilla, locale, cobrando, pagado, costo, 
         <button type="button" onClick={descargar} disabled={!ok || cobrando} className="rounded-[10px] border border-white/15 px-3 py-2.5 text-[12px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-40">
           {cobrando ? t("Cobrando…") : pagado ? t("Descargar DXF") : `${t("Archivos de corte")} · ${textoCreditos(costo)} (${precioCreditosTexto(costo)})`}
         </button>
-        <button type="button" onClick={alCam} disabled={!pagado} title={pagado ? undefined : t("Se activa al descargar los archivos de corte.")} className="rounded-[10px] border border-white/15 px-3 py-2.5 text-[12px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-35">
-          <T>Abrir en el CAM</T> →
+        <button type="button" onClick={() => setVerHojas(!verHojas)} aria-expanded={verHojas} disabled={!pagado || !hojasCam.length} title={pagado ? undefined : t("Se activa al descargar los archivos de corte.")} className="rounded-[10px] border border-white/15 px-3 py-2.5 text-[12px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-35">
+          <T>Abrir en el CAM</T> {verHojas ? "▴" : "▾"}
         </button>
       </div>
+      {pagado && verHojas && <HojasAlCam hojas={hojasCam} nombre={nombreArchivo} fresa={fresa} />}
       <div className="grid grid-cols-3 gap-2">
         <button type="button" onClick={verPresupuesto} disabled={!ok || revisandoPresu} className="rounded-[10px] border border-white/15 px-2 py-2 text-[11.5px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-40">
           {revisandoPresu ? t("Preparando…") : t("Presupuesto PDF")}

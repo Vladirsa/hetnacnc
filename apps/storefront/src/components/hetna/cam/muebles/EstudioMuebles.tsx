@@ -25,15 +25,13 @@ import { T, useT } from "@/components/hetna/i18n/Idioma"
 import type { VistaEstandar } from "@/components/hetna/generador/Mueble3D"
 import { HOJAS_TABLERO } from "@/lib/generador/acomodoHojas"
 import { mandarPaqueteACotizador } from "@/lib/generador/aCotizador"
-import { mandarACam2D } from "@/lib/generador/aLaboratorio"
 import { CAPAS_INICIO, capaFinal } from "@/lib/generador/capas"
 import { DISENOS_FRENTE, MATERIALES, TIRADORES, materialDe } from "@/lib/generador/componentes"
 import type { Frente } from "@/lib/generador/gabinete"
 import { dibujo } from "@/lib/generador/geo2d"
-import { claveDiseno, piezasTendidas } from "@/lib/generador/piezasTendidas"
+import { claveDiseno } from "@/lib/generador/piezasTendidas"
 import { abrirDocumento, abrirPestana, escribirDocumento, htmlEtiquetas, htmlPlanos, htmlPresupuesto, listaCorte, medidasPieza } from "@/lib/generador/planosTaller"
-import { PRECIOS_GUARDADOS, PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO, datosPresupuestoMueble, leerGuardado } from "@/lib/generador/presupuestoMueble"
-import { esAnotacion } from "@/lib/generador/rotulo"
+import { PRECIOS_GUARDADOS, PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO, datosPresupuestoMueble, leerGuardado, renglonesCosto } from "@/lib/generador/presupuestoMueble"
 import { dibujoDXF } from "@/lib/generador/vectores"
 import { estadoDesdeItem, itemDesdeMueble } from "@/lib/generador/muebleACuarto"
 import { creditosDescarga } from "@/lib/hetna/precios-diseno"
@@ -52,7 +50,11 @@ import { RetazosTrabajo } from "./RetazosTrabajo"
 import { HojasAcomodadas } from "./HojasAcomodadas"
 import { useRetazos } from "./useRetazos"
 import { retazosDeAcomodo } from "@/lib/muebles/retazos"
+import { mandarHojaAlCam } from "@/lib/muebles/hojaAlCam"
+import { hojasParaCam, piezaParaCam } from "@/lib/muebles/hojasCam"
+import { fresaDeSeparacion } from "@/lib/muebles/trabajoCam"
 import { CatalogoMuebles } from "./CatalogoMuebles"
+import { CostoMueble, pesos, sinPrecio, totalCosto, usePrecios } from "./CostoMueble"
 import { ControlesVista } from "./ControlesVista"
 import { GrosorReal } from "./GrosorReal"
 import { type Debajo, FilaCelular } from "./FilaCelular"
@@ -350,6 +352,18 @@ export function EstudioMuebles() {
   useEffect(() => setDanadas([]), [disenoCorte])
   const marcarDanada = (i: number) => setDanadas((d) => (d.includes(i) ? d.filter((x) => x !== i) : [...d, i]))
   const recorte = useMemo(() => (ok && danadas.length ? acomodarMueble(m, { ...opHojas, solo: danadas, numero, retazos: misRetazos.inventario.filter((r) => !acomodo?.enRetazos.some((u) => u.id === r.id)) }) : null), [m, ok, danadas, opHojas, numero, misRetazos.inventario, acomodo])
+  // costo del material: las hojas nuevas que pide el mueble (sin contar retazos), como en el presupuesto
+  const { precios, poner: ponerPrecio } = usePrecios(modo)
+  const [verPrecios, setVerPrecios] = useState(false)
+  const verCosto = () => {
+    setVerPrecios(true)
+    setTimeout(() => document.getElementById("costo-material")?.scrollIntoView({ block: "start", behavior: "smooth" }), 80)
+  }
+  const cambiarPrecio = (k: string, v: string) => {
+    ponerPrecio(k, v)
+    setAviso(null)
+  }
+  const costos = useMemo(() => (acomodoBase ? renglonesCosto(m, Object.fromEntries(acomodoBase.grupos.map((g) => [g.nombre, g.hojas.length])), m.cantoMetros || 0, precios, calculado.grosor) : []), [m, acomodoBase, precios, calculado.grosor])
   const fichaPieza = (i: number) => ({ indice: i, numero: numero(i), nombre: m.piezas[i].nombre, medida: `${medidasPieza(m.piezas[i]).largo} × ${medidasPieza(m.piezas[i]).ancho}` })
   const area = useMemo(() => (ok ? areaM2(m) : 0), [m, ok])
   const retazos = useMemo(() => (acomodo ? retazosDeAcomodo(acomodo.grupos, { largo: hoja.largo, ancho: hoja.ancho, separacion: opHojas.separacion }) : []), [acomodo, hoja.largo, hoja.ancho, opHojas.separacion])
@@ -405,10 +419,9 @@ export function EstudioMuebles() {
   const pagado = !!pagados[clave]
   const costo = creditosDescarga("mueble", m.piezas.length)
   const nombreArchivo = (estado.nombre || plantilla.nombre).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "mueble"
-  // conRotulo: el material escrito al costado de cada hoja (en la descarga sí; al CAM no, ahí no se maquina)
-  const dxfHojas = (conRotulo = true, a = acomodo) => {
+  const dxfHojas = (a = acomodo) => {
     if (!a) return null
-    const d = dibujo(conRotulo ? a.trazos : a.trazos.filter((t) => !esAnotacion(t.capa)))
+    const d = dibujo(a.trazos)
     return dibujoDXF({ ...d, trazos: d.trazos.map((x) => ({ ...x, capa: capaFinal(x.capa, CAPAS_INICIO) })) })
   }
   const bajar = (nombre: string, contenido: string) => {
@@ -436,12 +449,14 @@ export function EstudioMuebles() {
     const dxf = dxfHojas()
     if (dxf) bajar(`${nombreArchivo}-hojas.dxf`, dxf)
   }
-  /** Al CAM 2D: todas las hojas o, con `pieza`, sólo esa pieza (ya con los archivos de corte) */
-  const alCam = async (pieza?: number) => {
-    const una = pieza === undefined ? null : dibujo(piezasTendidas([m.piezas[pieza]]))
-    const dxf = !pagado ? null : una ? dibujoDXF({ ...una, trazos: una.trazos.map((x) => ({ ...x, capa: capaFinal(x.capa, CAPAS_INICIO) })) }) : dxfHojas(false)
-    if (!dxf) return
-    const bien = await mandarACam2D(`${nombreArchivo}-${una ? `pieza-${numero(pieza!)}` : "hojas"}.dxf`, dxf, locale, { espesor: grosorDe(estado) })
+  // las hojas una por una para el CAM (ya con los archivos de corte): cada una es un programa
+  const hojasCam = useMemo(() => (pagado && acomodo ? hojasParaCam(m, acomodo) : []), [pagado, m, acomodo])
+  const hojasRecorte = useMemo(() => (pagado && recorte ? hojasParaCam(m, recorte) : []), [pagado, m, recorte])
+  const fresa = fresaDeSeparacion(taller.reglas.separacionCorte)
+  /** Una sola pieza al CAM 2D, con sus operaciones */
+  const alCam = async (pieza: number) => {
+    if (!pagado) return
+    const bien = await mandarHojaAlCam(piezaParaCam(m, pieza, numero(pieza)), { nombre: nombreArchivo, fresa, parada: false })
     if (!bien) setAviso({ texto: "No se pudo pasar al CAM. Descarga el DXF y súbelo en el CAM 2D." })
   }
   // ---------------- PDF: presupuesto, planos y etiquetas (los mismos que en los otros modos) ----------------
@@ -460,7 +475,10 @@ export function EstudioMuebles() {
     // primero los precios: si faltan, no se gasta el presupuesto gratis del mes en un PDF incompleto
     const hojas = Object.fromEntries((acomodoBase?.grupos || []).map((g) => [g.nombre, g.hojas.length]))
     const p = datosPresupuestoMueble(m, hojas, m.cantoMetros || 0, leerGuardado<Record<string, unknown>>(PRECIOS_GUARDADOS, {}), leerGuardado(PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO), "", calculado.grosor)
-    if (p.faltan) return setAviso({ texto: "Faltan precios (canto, herrajes o material) para armar el presupuesto. Ponlos una vez en «Editar pieza por pieza»: se guardan para todos tus muebles." })
+    if (p.faltan) {
+      verCosto()
+      return setAviso({ texto: "Faltan precios para armar el presupuesto. Ponlos en «Costo del material», aquí mismo: se guardan para todos tus muebles." })
+    }
     const w = abrirPestana()
     if (!w) return setAviso({ texto: "Permite las ventanas emergentes para ver el documento." })
     w.document.write("<p style='font-family:sans-serif;padding:20px'>Preparando tu presupuesto…</p>")
@@ -567,7 +585,7 @@ export function EstudioMuebles() {
     {otrosMontado && (
     <div className={`hs flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0B0E13] text-[#E6ECF5] lg:h-[calc(100dvh-3.5rem)] ${modo === "cuarto" ? "hidden" : ""}`}>
       {/* barra del estudio */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-white/[0.08] px-3 py-2 sm:gap-x-6 sm:gap-y-2 sm:px-4 sm:py-2.5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-white/[0.08] px-3 py-2 sm:gap-x-6 sm:gap-y-2 sm:px-4 sm:py-2.5 lg:gap-x-3 2xl:gap-x-6">
         <select value={enMenu(modo)} onChange={(e) => elegirModo(e.target.value as Modo)} aria-label={t("Modo")} className="min-h-[40px] min-w-0 flex-[1_1_104px] cursor-pointer rounded-[9px] border border-[#F07A1A]/60 bg-[#121822] px-2 text-[13px] font-semibold text-white outline-none focus:border-[#F07A1A] sm:hidden">
           {MODOS_MENU.map((x) => (
             <option key={x} value={x}>
@@ -595,20 +613,25 @@ export function EstudioMuebles() {
           onChange={(e) => setEstado((s) => ({ ...s, nombre: e.target.value.slice(0, 60) }))}
           onBlur={() => confirmar("Nombre", "opcion")}
           aria-label={t("Nombre del mueble")}
-          className="order-3 min-h-[36px] w-0 min-w-0 flex-[1_1_30%] rounded-[6px] border border-transparent bg-transparent px-1.5 py-1 text-[14px] font-semibold sm:order-none sm:w-[190px] sm:flex-none text-white outline-none hover:border-white/15 focus:border-[#F07A1A]"
+          className="order-3 min-h-[36px] w-0 min-w-0 flex-[1_1_30%] rounded-[6px] border border-transparent bg-transparent px-1.5 py-1 text-[14px] font-semibold sm:order-none sm:w-[190px] sm:flex-none lg:w-[120px] 2xl:w-[190px] text-white outline-none hover:border-white/15 focus:border-[#F07A1A]"
         />
         )}
         {modo === "guiado" && (
         <>
         <BarraPasos paso={paso} alIr={irAPaso} espacio={espacio} alEspacio={setEspacio} avisos={sugerencias.filter((x) => x.nivel !== "info").length} />
         <div className="order-4 flex shrink-0 items-center gap-2 font-mono text-[11.5px] sm:order-none text-white/60 sm:gap-3 sm:tracking-wider">
-          <span title={m.medidas.fondo > estado.fondo ? t(`Fondo total con puertas y frentes. El cuerpo mide ${mm(estado.fondo)} mm de fondo.`) : undefined}>
+          <span className={paso === 3 ? "lg:hidden 2xl:inline" : ""} title={m.medidas.fondo > estado.fondo ? t(`Fondo total con puertas y frentes. El cuerpo mide ${mm(estado.fondo)} mm de fondo.`) : undefined}>
             {mm(m.medidas.ancho)} × {mm(m.medidas.fondo)} × {mm(m.medidas.alto)} mm
           </span>
-          <span className="h-3 w-px bg-white/15" />
-          <span>
+          <span className="h-3 w-px bg-white/15 lg:hidden 2xl:block" />
+          <span className="lg:hidden 2xl:inline">
             {m.piezas.length} <T>piezas</T>
           </span>
+          {costos.length > 0 && (
+            <button type="button" onClick={() => { irAPaso(4); verCosto() }} title={t("Costo aproximado del material. Toca para ver y cambiar los precios.")} className="min-h-[36px] whitespace-nowrap rounded-[8px] border border-white/15 px-2.5 font-bold text-[#F07A1A] transition hover:border-[#F07A1A]" data-testid="costo-barra">
+              ≈ {pesos(totalCosto(costos))}{sinPrecio(costos) > 0 && "+"}
+            </button>
+          )}
         </div>
         </>
         )}
@@ -647,9 +670,17 @@ export function EstudioMuebles() {
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* izquierda: plantillas y componentes */}
         <aside className={`order-3 w-full shrink-0 flex-col gap-5 p-4 lg:order-none lg:w-[248px] lg:overflow-y-auto border-white/[0.08] lg:border-r ${paso === 1 && debajo === "muebles" ? "flex" : "hidden lg:flex"} ${sinIzq ? "lg:!hidden" : ""}`}>
-          <PedirConIA pedido={pedido} alEscribir={setPedido} pensando={pensando} respuesta={respuestaIA} crear={disenarConIA} locale={locale} />
-
-          <CatalogoMuebles plantilla={estado.plantilla} nombre={estado.nombre} alBlanco={elegirPlantilla} alDiseno={abrirDiseno} />
+          {/* el catálogo es del paso 1; después estorba: ahí van las piezas del mueble */}
+          {paso === 1 ? (
+            <>
+              <PedirConIA pedido={pedido} alEscribir={setPedido} pensando={pensando} respuesta={respuestaIA} crear={disenarConIA} locale={locale} />
+              <CatalogoMuebles plantilla={estado.plantilla} nombre={estado.nombre} alBlanco={elegirPlantilla} alDiseno={abrirDiseno} />
+            </>
+          ) : (
+            <button type="button" onClick={() => irAPaso(1)} className="min-h-[38px] rounded-[9px] border border-white/15 px-3 text-left text-[12.5px] font-semibold text-white/85 transition hover:border-[#F07A1A]">
+              ← <T>Cambiar de mueble</T>
+            </button>
+          )}
 
           <section className="min-h-0">
             <Titulo>Estructura del mueble</Titulo>
@@ -660,7 +691,8 @@ export function EstudioMuebles() {
               alTocarPieza={(i) => {
                 setRama(null)
                 setSel(sel === i ? null : i)
-                setEspacio("diseno")
+                // en la lista y en las hojas la pieza se marca ahí mismo, sin regresar al diseño
+                if (paso <= 2) setEspacio("diseno")
               }}
               alTocarRama={(id) => {
                 setSel(null)
@@ -738,7 +770,7 @@ export function EstudioMuebles() {
               <p className="mt-4 text-[12px] text-white/40">
                 <T>El número de cada pieza es el de la lista de corte y va grabado en la hoja. Separación de 8 mm entre piezas (fresa de 1/4″) y 10 mm de margen.</T>
               </p>
-              {ok && acomodo && <RecortePiezas marcadas={danadas.filter((i) => i < m.piezas.length).map(fichaPieza)} elegida={sel !== null && sel < m.piezas.length && !danadas.includes(sel) ? fichaPieza(sel) : null} alMarcar={marcarDanada} alQuitar={marcarDanada} alLimpiar={() => setDanadas([])} recorte={recorte} hoja={hoja} sel={sel} alElegir={setSel} pagado={pagado} dxf={(r) => (pagado ? dxfHojas(r, recorte) : null)} nombreArchivo={nombreArchivo} alCam={(dxf) => mandarACam2D(`${nombreArchivo}-recorte.dxf`, dxf, locale, { espesor: grosorDe(estado) })} />}
+              {ok && acomodo && <RecortePiezas marcadas={danadas.filter((i) => i < m.piezas.length).map(fichaPieza)} elegida={sel !== null && sel < m.piezas.length && !danadas.includes(sel) ? fichaPieza(sel) : null} alMarcar={marcarDanada} alQuitar={marcarDanada} alLimpiar={() => setDanadas([])} recorte={recorte} hoja={hoja} sel={sel} alElegir={setSel} pagado={pagado} dxf={() => (pagado ? dxfHojas(recorte) : null)} hojasCam={hojasRecorte} fresa={fresa} nombreArchivo={nombreArchivo} />}
               {ok && acomodo && <RetazosTrabajo retazos={retazos} origen={estado.nombre || plantilla.nombre} inventario={misRetazos.inventario} cambiar={misRetazos.cambiar} fallo={misRetazos.fallo} cuenta={misRetazos.cuenta} locale={locale} recientes={misRetazos.recientes} usar={usarRetazos && retazosListos.length > 0} alUsar={setUsarRetazos} usados={[...acomodo.enRetazos, ...(recorte?.enRetazos || [])].map((r) => r.id)} hojasAhorradas={Math.max(0, (acomodoBase?.hojas.length || 0) - acomodo.hojas.length)} />}
             </div>
           )}
@@ -752,8 +784,8 @@ export function EstudioMuebles() {
         </section>
 
         {/* derecha: parámetros y salida */}
-        <aside className={`contents lg:flex lg:w-[328px] lg:shrink-0 lg:flex-col border-white/[0.08] lg:border-l ${sinDer ? "lg:!hidden" : ""}`}>
-          <div className={`order-4 min-h-0 flex-col gap-5 p-4 lg:order-none lg:flex lg:flex-1 lg:overflow-y-auto ${paso === 1 && debajo === "muebles" ? "hidden" : "flex"}`}>
+        <aside className={`contents lg:flex lg:w-[328px] lg:shrink-0 lg:flex-col border-white/[0.08] lg:border-l ${paso === 4 ? "lg:overflow-y-auto" : ""} ${sinDer ? "lg:!hidden" : ""}`}>
+          <div className={`order-4 min-h-0 flex-col gap-5 p-4 lg:order-none lg:flex ${paso === 4 ? "" : "lg:flex-1 lg:overflow-y-auto"} ${paso === 1 && debajo === "muebles" ? "hidden" : "flex"}`}>
             {paso === 1 && (
             <>
             <section className="flex flex-col gap-3">
@@ -914,15 +946,17 @@ export function EstudioMuebles() {
               {herrajes.slice(0, 4).map((c, i) => <Dato key={i} nombre={c.nombre} valor={`×${c.cantidad}`} />)}
             </section>
 
+            <CostoMueble renglones={costos} poner={cambiarPrecio} abierto={verPrecios} alAbrir={setVerPrecios} />
+
             <RevisorDiseno sugerencias={sugerencias} buscando={buscandoAhorro} alAplicar={aplicarSugerencia} alRevisar={revisarSugerencia} />
             </>
             )}
           </div>
 
-          {/* salida: completa en el paso 4; antes, el botón que lleva al paso que sigue */}
-          <div className="order-5 lg:order-none">
+          {/* salida: en el paso 4 va completa y primero (es a lo que se vino); antes, el botón que lleva al paso que sigue */}
+          <div className={paso === 4 ? "order-first" : "order-5 lg:order-none"}>
           {paso === 4 ? (
-            <SalidasMueble ok={ok} plantilla={estado.plantilla} locale={locale} cobrando={cobrando} pagado={pagado} costo={costo} revisandoPresu={revisandoPresu} aviso={aviso} maquilar={maquilar} descargar={descargar} alCam={() => alCam()} verPresupuesto={verPresupuesto} alPlanos={() => abrirDoc(htmlPlanos(datosDoc()))} alEtiquetas={() => abrirDoc(htmlEtiquetas(datosDoc(), 1))} alCuarto={alCuarto} alAvanzado={() => { setVueltaAvanzado((n) => n + 1); setModo("avanzado") }} />
+            <SalidasMueble ok={ok} plantilla={estado.plantilla} locale={locale} cobrando={cobrando} pagado={pagado} costo={costo} revisandoPresu={revisandoPresu} aviso={aviso} maquilar={maquilar} descargar={descargar} hojasCam={hojasCam} nombreArchivo={nombreArchivo} fresa={fresa} verPresupuesto={verPresupuesto} alPlanos={() => abrirDoc(htmlPlanos(datosDoc()))} alEtiquetas={() => abrirDoc(htmlEtiquetas(datosDoc(), 1))} alCuarto={alCuarto} alAvanzado={() => { setVueltaAvanzado((n) => n + 1); setModo("avanzado") }} />
           ) : (
             <SiguientePaso paso={paso} alIr={irAPaso} />
           )}
