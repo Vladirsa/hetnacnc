@@ -220,6 +220,15 @@ export function DisenadorVectorial() {
   // Modelado del relieve dentro del dibujo: qué se ve (2D, los dos o 3D), el paso abierto y las alturas en grises
   const [verModo, setVerModo] = useState<"2d" | "ambos" | "3d">("2d")
   const completa = usePantallaCompleta()
+  // «Sólo el lienzo» (F9): dentro de la pantalla completa esconde también las herramientas y el panel.
+  // Las herramientas se siguen eligiendo con su letra (V, L, R…). Al salir de la pantalla completa todo regresa.
+  const [soloLienzo, setSoloLienzo] = useState(false)
+  const completaRef = useRef(completa)
+  completaRef.current = completa
+  useEffect(() => {
+    if (!completa) setSoloLienzo(false)
+  }, [completa])
+  const sinPaneles = completa && soloLienzo
   const [pasoSel, setPasoSel] = useState<string | null>(null)
   const [verAlturas, setVerAlturas] = useState(true)
   const [herr, setHerr] = useState<Herramienta>("seleccionar")
@@ -2173,6 +2182,11 @@ export function DisenadorVectorial() {
         setOrto((v) => !v)
         return
       }
+      if (e.key === "F9" && completaRef.current) {
+        e.preventDefault()
+        setSoloLienzo((v) => !v)
+        return
+      }
       if (ctrl && k === "y") {
         e.preventDefault()
         rehacer()
@@ -2711,7 +2725,7 @@ export function DisenadorVectorial() {
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0D1015] text-white lg:min-h-0 lg:flex-1 lg:flex-row">
       {/* Herramientas: cuadrícula por grupos, sin barra de desplazamiento */}
-      <nav aria-label={t("Herramientas de dibujo")} className="flex shrink-0 gap-2 overflow-x-auto border-b border-[#1F2937] bg-[#111722] p-1.5 lg:w-[132px] lg:flex-col lg:gap-2.5 lg:overflow-x-hidden lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-2">
+      <nav aria-label={t("Herramientas de dibujo")} className={`flex shrink-0 gap-2 overflow-x-auto border-b border-[#1F2937] bg-[#111722] p-1.5 lg:w-[132px] lg:flex-col lg:gap-2.5 lg:overflow-x-hidden lg:overflow-y-auto lg:border-b-0 lg:border-r lg:p-2 ${sinPaneles ? "lg:hidden" : ""}`}>
         {GRUPOS_BARRA.map((g) => (
           <div key={g.nombre} className="flex shrink-0 flex-col gap-1">
             <span className="hidden items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] lg:flex" style={{ color: g.color }}>
@@ -2826,6 +2840,11 @@ export function DisenadorVectorial() {
   <button type="button" data-testid="pantalla-completa" aria-pressed={completa} onClick={alternarCompleta} title={t(completa ? "Salir de pantalla completa (Ctrl+Mayús+F)" : "Pantalla completa: esconde las barras de arriba y deja todo el espacio al dibujo (Ctrl+Mayús+F)")} aria-label={t(completa ? "Salir de pantalla completa" : "Pantalla completa")} className={`mr-1 h-7 min-w-7 shrink-0 rounded-[7px] px-1.5 text-[15px] font-bold ${completa ? "bg-[#F07A1A] text-white" : "bg-[#1A2230] text-[#C5CEDB] hover:text-white"}`}>
     {completa ? "⤡" : "⛶"}
   </button>
+  {completa && (
+    <button type="button" data-testid="solo-lienzo" aria-pressed={soloLienzo} onClick={() => setSoloLienzo((v) => !v)} title={t(soloLienzo ? "Mostrar las herramientas y el panel (F9)" : "Sólo el lienzo: esconde las herramientas y el panel; las herramientas se eligen con su letra (F9)")} aria-label={t(soloLienzo ? "Mostrar las herramientas y el panel" : "Sólo el lienzo")} className={`mr-1 hidden h-7 shrink-0 whitespace-nowrap rounded-[7px] px-2 text-[12px] font-bold lg:block ${soloLienzo ? "bg-[#F07A1A] text-white" : "bg-[#1A2230] text-[#C5CEDB] hover:text-white"}`}>
+      {t(soloLienzo ? "Mostrar paneles" : "Sólo lienzo")}
+    </button>
+  )}
           <BotonBarra onClick={deshacer} disabled={!pasado.current.length} titulo="Deshacer (Ctrl+Z)" color="#3B82F6">↶</BotonBarra>
           <BotonBarra onClick={rehacer} disabled={!futuro.current.length} titulo="Rehacer (Ctrl+Y)" color="#3B82F6">↷</BotonBarra>
           <span className="mx-1 h-5 w-px bg-white/10" />
@@ -3309,11 +3328,11 @@ export function DisenadorVectorial() {
         aria-expanded={!panelOculto}
         aria-label={t(panelOculto ? "Mostrar el panel" : "Esconder el panel")}
         title={t(panelOculto ? "Mostrar el panel" : "Esconder el panel para ver más dibujo")}
-        className="hidden w-[18px] shrink-0 items-center justify-center border-l border-[#1F2937] bg-[#0F141C] text-[18px] font-bold leading-none text-[#F28A3C] hover:bg-[#F07A1A]/20 lg:flex"
+        className={`hidden w-[18px] shrink-0 items-center justify-center border-l border-[#1F2937] bg-[#0F141C] text-[18px] font-bold leading-none text-[#F28A3C] hover:bg-[#F07A1A]/20 ${sinPaneles ? "" : "lg:flex"}`}
       >
         <span aria-hidden="true">{panelOculto ? "‹" : "›"}</span>
       </button>
-      <aside className={`flex w-full flex-col gap-1.5 border-t border-[#1F2937] bg-[#111722] p-3 lg:min-h-0 lg:w-[310px] lg:shrink-0 lg:overflow-hidden lg:border-l lg:border-t-0 lg:!gap-0 lg:!p-0 ${panelOculto ? "lg:hidden" : ""}`}>
+      <aside className={`flex w-full flex-col gap-1.5 border-t border-[#1F2937] bg-[#111722] p-3 lg:min-h-0 lg:w-[310px] lg:shrink-0 lg:overflow-hidden lg:border-l lg:border-t-0 lg:!gap-0 lg:!p-0 ${panelOculto || sinPaneles ? "lg:hidden" : ""}`}>
         <div className="relative z-10 flex shrink-0 flex-col gap-1.5 border-b border-[#F07A1A]/40 bg-[#111722] px-3 pb-2 pt-3" style={{ backgroundImage: "linear-gradient(rgba(96,165,250,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(96,165,250,0.07) 1px, transparent 1px)", backgroundSize: "14px 14px" }}>
           <div className="relative">
             <input
