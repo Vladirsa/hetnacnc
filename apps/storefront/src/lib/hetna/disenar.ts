@@ -470,6 +470,17 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     meta: "Posavasos con nombre para láser, router o plasma por calibre: bodas, XV años, bautizos y recuerdos. DXF y SVG gratis.",
   },
   {
+    slug: "marcalugares",
+    nombre: "Marcalugares y números de mesa",
+    texto: "Pega tu lista de invitados y sale uno por persona: placa de pie, nombre calado, servilletero o marcacopas.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Marcalugares y números de mesa para corte láser, router o plasma (DXF gratis)",
+    descripcion:
+      "Pega la lista de invitados, uno por renglón, y salen todos los marcalugares en el mismo archivo. Elige placa de pie con su base, el nombre calado, servilletero con hueco para la servilleta o marcacopas que entra en el tallo. También hace números de mesa del 1 al que quieras. Con adorno de boda, XV años, bautizo, graduación o Navidad. Para láser CO₂, láser de fibra, router, plasma por calibre o impresión 3D. DXF, SVG o PDF.",
+    meta: "Marcalugares con nombre, servilleteros, marcacopas y números de mesa para láser, router, plasma o 3D. Pega tu lista. DXF y SVG gratis.",
+  },
+  {
     slug: "cruz-nombre",
     nombre: "Cruz con nombre y base",
     texto: "Una cruz con el nombre grabado a lo largo del palo y una base de encastre.",
@@ -723,7 +734,7 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
     herramientas: [
       { slug: "adornos-apellido", corto: "Navidad" }, // con apellido + esfera con nombre + copo + discos + árbol; temporada
       { slug: "letreros-fiesta", corto: "Fiestas" }, // letreros y toppers de cada temporada + corona de Reyes
-      { slug: "posavasos-nombre", corto: "Mesa y casa" }, // posavasos + cruz + laberinto + soporte de celular + calendario perpetuo
+      { slug: "posavasos-nombre", corto: "Mesa y casa" }, // posavasos + cruz + laberinto + soporte de celular + calendario perpetuo + marcalugares
       { slug: "caja-con-juntas", corto: "Cajas" },
       { slug: "vectorizador", corto: "Imagen" }, // vectorizador + foto a grabado + litofanía
       { slug: "letreros", corto: "Letreros y placas" }, // letreros + esténcil + código QR
@@ -774,6 +785,7 @@ export const PESTANA_DE_MODO: Record<string, string> = {
   laberinto: "posavasos-nombre",
   "soporte-celular": "posavasos-nombre",
   "calendario-perpetuo": "posavasos-nombre",
+  marcalugares: "posavasos-nombre",
   // Navidad
   "esferas-navidad": "adornos-apellido",
   "copos-nieve": "adornos-apellido",

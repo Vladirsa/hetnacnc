@@ -84,15 +84,15 @@ function texto(f: Fuente, t: string, z: Zona, grupo: string[] = []): P[][] {
   return propio.pts.map((p) => p.map(([x, y]) => [cx + x * k, cy + y * k] as P))
 }
 
-/** Corta el texto con una franja vertical por el centro de cada hueco (0, 4, 6, 8, A, D…) para que no se caiga. */
-export function conPuentes(tx: P[][], ancho: number): P[][] {
+/** Corta el texto con una franja vertical por el centro de cada hueco (0, 4, 6, 8, A, D…) para que no se caiga; con `soloArriba`, un puente por hueco (en letra chica, dos la vuelven ilegible). */
+export function conPuentes(tx: P[][], ancho: number, soloArriba = false): P[][] {
   const fuera = tx.filter((p) => area(p) > 0).map((p) => caja([p]))
   const franjas: P[][] = []
   for (const h of tx.filter((p) => area(p) < 0)) {
     const k = caja([h])
     const x = (k.x0 + k.x1) / 2
     const g = fuera.find((c) => c.x0 <= k.x0 && c.x1 >= k.x1 && c.y0 <= k.y0 && c.y1 >= k.y1)
-    if (g) franjas.push(rect(x - ancho / 2, g.y0 - 1, x + ancho / 2, g.y1 + 1))
+    if (g) franjas.push(rect(x - ancho / 2, soloArriba ? (k.y0 + k.y1) / 2 : g.y0 - 1, x + ancho / 2, g.y1 + 1))
   }
   return restarC(tx, franjas)
 }
@@ -342,7 +342,7 @@ function fichas(f: Fuente, o: OpcionesCalendario): { piezas: Pieza[]; avisos: st
 
 // ───────────────────────── Entrada ─────────────────────────
 /** Piezas en renglones de hasta `ancho` mm; cada renglón mide lo que su pieza más alta. */
-function acomodar(piezas: Pieza[], avisos: string[], ancho = 600, sep = 6): ResultadoFiesta {
+export function acomodar(piezas: Pieza[], avisos: string[], ancho = 600, sep = 6): ResultadoFiesta {
   const filas: { p: Pieza; k: ReturnType<typeof caja> }[][] = [[]]
   let x = 0
   for (const p of piezas) {
@@ -397,7 +397,7 @@ export function hacerCalendario(f: Fuente, o: OpcionesCalendario): ResultadoFies
 }
 
 // ───────────────────────── Vista armada ─────────────────────────
-export type FiguraVista = { pts: P[][]; tono: "fondo" | "madera" | "frente" | "tinta" | "metal" }
+export type FiguraVista = { pts: P[][]; tono: "fondo" | "madera" | "frente" | "tinta" | "metal" | "tela" }
 export type VistaCalendario = { ancho: number; alto: number; figuras: FiguraVista[] }
 
 /** El calendario ya armado y visto de frente, puesto en una fecha. */
