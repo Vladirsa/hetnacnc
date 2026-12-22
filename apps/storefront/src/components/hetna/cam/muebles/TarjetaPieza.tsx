@@ -52,11 +52,11 @@ function Lugar({ division, valor, libre, alPoner, alPaso, alQuitar, extra }: Lug
         <input type="text" inputMode="decimal" value={texto ?? String(valor)} onChange={(e) => setTexto(e.target.value)} onBlur={aplicar} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} aria-label={t(division ? "Posición en milímetros" : "Altura en milímetros")} className="h-[36px] w-[62px] rounded-[8px] border border-white/15 bg-transparent px-1.5 text-center font-mono text-[12.5px] text-white outline-none focus:border-[#F07A1A]" />
         <button type="button" className={boton} onClick={() => alPaso(1)} aria-label={t(division ? "Mover a la derecha" : "Subir la repisa")}>{division ? "→" : "↑"}</button>
       </div>
-      <p className="m-0 mt-1.5 flex justify-between font-mono text-[10.5px] text-white/55">
+      <p className="m-0 mt-1.5 flex justify-between font-mono text-[11px] text-white/55">
         <span><T>{division ? "Izquierda" : "Abajo"}</T> {Math.round(libre[0])}</span>
         <span><T>{division ? "Derecha" : "Arriba"}</T> {Math.round(libre[1])} mm</span>
       </p>
-      <p className={`m-0 mt-1 text-[10.5px] leading-snug text-white/45 ${extra}`}><T>Jala la orilla naranja para moverla.</T></p>
+      <p className={`m-0 mt-1 text-[11px] leading-snug text-white/45 ${extra}`}><T>Jala la orilla naranja para moverla.</T></p>
       <button type="button" onClick={alQuitar} className={`mt-1.5 min-h-[36px] w-full rounded-[8px] border border-white/20 text-[11.5px] font-semibold text-white/75 transition hover:border-[#F25C54] hover:text-[#FF9A94] ${extra}`}>
         <T>{division ? "Quitar esta división" : "Quitar esta repisa"}</T>
       </button>
@@ -72,7 +72,7 @@ export function TarjetaPieza({ numero, nombre, medida, material, canto, operacio
     <div className="absolute inset-x-2 bottom-2 max-h-[calc(100%-1rem)] overflow-y-auto rounded-[12px] border border-[#F07A1A]/50 bg-[#0B0E13]/85 p-3 backdrop-blur lg:inset-x-auto lg:bottom-auto lg:left-4 lg:top-4 lg:max-h-[calc(100%-2rem)] lg:w-[232px]">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#F07A1A]">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#F07A1A]">
             <T>Pieza</T> {String(numero).padStart(2, "0")}
           </span>
           <p className="m-0 mt-1 text-[14px] font-semibold text-white">
@@ -93,7 +93,7 @@ export function TarjetaPieza({ numero, nombre, medida, material, canto, operacio
       </dl>
       {lugar && <Lugar key={`${lugar.division}`} {...lugar} extra={extra} />}
       <div className={extra}>
-      <p className="m-0 mt-2.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/45"><T>Operaciones</T></p>
+      <p className="m-0 mt-2.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-white/45"><T>Operaciones</T></p>
       <ol className="m-0 mt-1 max-h-[150px] list-none space-y-1 overflow-y-auto p-0 text-[11.5px]">
         {operaciones.map((o, i) => (
           <li key={i} className="flex gap-2">
@@ -101,7 +101,7 @@ export function TarjetaPieza({ numero, nombre, medida, material, canto, operacio
             <span className="min-w-0">
               <span className="text-white/90"><T>{o.titulo}</T></span>
               {o.donde !== "arriba" && <span className={o.donde === "abajo" ? "text-[#F2C14E]" : "text-white/55"}> · <T>{o.donde === "abajo" ? "voltear" : "a mano"}</T></span>}
-              <span className="block font-mono text-[10.5px] text-white/55">{o.detalle}</span>
+              <span className="block font-mono text-[11px] text-white/55">{o.detalle}</span>
             </span>
           </li>
         ))}
@@ -111,7 +111,7 @@ export function TarjetaPieza({ numero, nombre, medida, material, canto, operacio
           <T>Abrir esta pieza en el CAM</T> →
         </button>
       ) : (
-        <p className="m-0 mt-2 text-[10.5px] leading-snug text-white/45"><T>Con los archivos de corte podrás abrir esta pieza en el CAM.</T></p>
+        <p className="m-0 mt-2 text-[11px] leading-snug text-white/45"><T>Con los archivos de corte podrás abrir esta pieza en el CAM.</T></p>
       )}
       <button type="button" onClick={alMarcarDanada} aria-pressed={danada} className={`mt-2.5 min-h-[34px] w-full rounded-[8px] border px-2 text-[11.5px] font-semibold transition ${danada ? "border-[#F25C54] bg-[#F25C54]/15 text-[#FF9A94]" : "border-white/20 text-white/75 hover:border-white/50 hover:text-white"}`}>
         <T>{danada ? "Marcada para volver a cortar" : "Se dañó: volver a cortar"}</T>
