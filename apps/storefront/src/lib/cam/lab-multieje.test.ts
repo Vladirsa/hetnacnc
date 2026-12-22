@@ -1091,3 +1091,25 @@ test("repaso de restos en 4.º eje: la fresa chica limpia el canal que la grande
   assert.equal(r.rs, 0, "ningún rápido entra al material")
   assert.equal(r.cambios, 1)
 })
+
+test("avances propios de la fresa: mandan sobre el material, y la máquina los recorta parejo", () => {
+  const correr = motor()
+  type R = { rpm: number; feed: number; plunge: number; own: boolean; clampedRPM: boolean; clampedFeed: boolean }
+  const base = `const t={...DEFAULT_TOOLS[0],id:99,D:12,r:6,flutes:2,...e.t};S.tools=[t];S.toolId=99;S.machine=JSON.parse(JSON.stringify(MACHINES.r4));Object.assign(S.machine,e.m||{});`
+  // sin avances propios: sale del material (rpm = Vc·1000 / π·D)
+  const porMaterial = correr<R>(base + `return feedsCalc()`, { t: {} })
+  assert.equal(porMaterial.own, false)
+  // con avances propios: salen tal cual, cambie lo que cambie el material
+  const propios = correr<R>(base + `S.feeds.mat='aluminio';S.feeds.vc=150;return feedsCalc()`, { t: { rpm: 16500, feed: 3000, plunge: 900 }, m: { maxRPM: 24000, maxFeed: 6000 } })
+  assert.deepEqual([propios.rpm, propios.feed, propios.plunge, propios.own], [16500, 3000, 900, true])
+  // el husillo no da tanto: rpm al tope y el avance baja en la misma proporción (misma viruta por filo)
+  const husilloCorto = correr<R>(base + `return feedsCalc()`, { t: { rpm: 20000, feed: 2500, plunge: 900 }, m: { maxRPM: 10000, maxFeed: 6000 } })
+  assert.deepEqual([husilloCorto.rpm, husilloCorto.feed, husilloCorto.clampedRPM], [10000, 1250, true])
+  assert.ok(husilloCorto.plunge <= husilloCorto.feed)
+  // la máquina no da ese avance: se recorta y la bajada nunca queda por encima
+  const lenta = correr<R>(base + `return feedsCalc()`, { t: { rpm: 16500, feed: 3000, plunge: 2800 }, m: { maxRPM: 24000, maxFeed: 1500 } })
+  assert.deepEqual([lenta.feed, lenta.clampedFeed], [1500, true])
+  assert.ok(lenta.plunge <= 1500)
+  // datos raros (texto, negativos) no cuentan como avances propios
+  for (const t of [{ rpm: "abc", feed: 3000 }, { rpm: -5, feed: 3000 }, { rpm: 16500, feed: 0 }]) assert.equal(correr<R>(base + `return feedsCalc()`, { t }).own, false)
+})

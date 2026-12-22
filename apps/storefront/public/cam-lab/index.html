@@ -653,6 +653,12 @@ label.c input{width:17px;height:17px}
             <label class="f">Voladizo (fuera del collet)<input id="t_so" type="number" step="0.5" min="1"></label>
             <label class="f">Ø zanco (collet)<input id="t_shank" type="number" step="0.1" min="0.5"></label>
           </div>
+          <div class="row3">
+            <label class="f">RPM propias<input id="t_rpm" type="number" step="100" min="0" placeholder="por material"></label>
+            <label class="f">Avance propio (mm/min)<input id="t_feed" type="number" step="50" min="0" placeholder="por material"></label>
+            <label class="f">Bajada propia (mm/min)<input id="t_plunge" type="number" step="50" min="0" placeholder="% del avance"></label>
+          </div>
+          <p class="hint">Opcional. Si capturas RPM y avance, esta fresa los usa siempre, sin importar el material elegido (como la ficha de avances de una herramienta en RhinoCAM). Vacíos = se calculan por material.</p>
           <div class="row">
             <label class="f">Largo total<input id="t_total" type="number" step="0.5" min="1"></label>
             <label class="f">Material de la fresa<select id="t_mat"><option value="carburo">Carburo</option><option value="carburo_rec">Carburo recubierto</option><option value="hss">HSS (acero rápido)</option></select></label>
@@ -689,6 +695,13 @@ label.c input{width:17px;height:17px}
       <!-- ESTRATEGIA -->
       <section class="pane" data-pane="strat" hidden>
         <div class="guide" data-guide="strat"></div>
+        <details class="group" id="plantillas">
+          <summary><b>Plantilla: escultura en 4 ejes</b> · desbaste con bola de 12 mm y acabado en espiral con bola de 3 mm</summary>
+          <label class="f">Madera<select id="pl_madera"></select></label>
+          <p class="hint" id="pl_nota"></p>
+          <button type="button" class="btn" id="pl_aplicar">Aplicar la plantilla</button>
+          <p class="hint">Crea o actualiza las dos fresas con sus avances, elige «4 ejes · simultáneo» en espiral, activa el desbaste previo y deja 12 mm de material de sobra en cada extremo, para que la bola de 12 mm no llegue al plato ni al contrapunto. Si tu pieza no trae espigas de agarre, actívalas en «Material». Después puedes cambiar cualquier valor.</p>
+        </details>
         <div class="cards" id="stratCards">
           <button class="card" data-kind="top3"><b>3 ejes · paralelo</b><span>Relieves y superficies vistas desde arriba</span></button>
           <button class="card" data-kind="rot4"><b>4 ejes · simultáneo</b><span>La pieza gira mientras la fresa corta: columnas, patas, esculturas</span></button>
@@ -896,11 +909,11 @@ label.c input{width:17px;height:17px}
 <script src="vendor/three-r128/OrbitControls.js"></script>
 <script src="vendor/three-r128/STLLoader.js"></script>
 <script src="vendor/three-r128/OBJLoader.js"></script>
-<script src="lab-01-motor.js?v=r9"></script>
+<script src="lab-01-motor.js?v=r10"></script>
 <script src="lab-02-estrategias.js?v=r23"></script>
 <script src="lab-04-escena.js?v=r23"></script>
-<script src="lab-05-interfaz.js?v=r19"></script>
-<script src="lab-06-bibliotecas.js?v=r15"></script>
+<script src="lab-05-interfaz.js?v=r20"></script>
+<script src="lab-06-bibliotecas.js?v=r16"></script>
 <script src="lab-07-proyectos.js?v=r5"></script>
 <script>
 /* Apariencia: tema claro u oscuro y paneles que se pueden esconder para ver más visor. */

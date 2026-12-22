@@ -16,7 +16,7 @@ function cleanTool(t,id){
   if(!t||typeof t!=='object'||!TOOL_TYPES.includes(t.type))return null;const D=num(t.D,0,0.05,200);if(!D)return null;const b=DEFAULT_TOOLS[0];
   return{id,num:Math.round(num(t.num,id,1,999)),name:txt(t.name,'Herramienta'),type:t.type,D,r:t.type==='ball'?D/2:num(t.r,0,0,D/2),angle:num(t.angle,90,1,179),tipD:num(t.tipD,1,0,D),taper:num(t.taper,3,0.1,45),
     flutes:Math.round(num(t.flutes,2,1,12)),fluteLen:num(t.fluteLen,b.fluteLen,0.5,400),stickout:num(t.stickout,b.stickout,1,600),shankD:num(t.shankD,D,0.5,200),holderD:num(t.holderD,b.holderD,1,400),holderLen:num(t.holderLen,b.holderLen,1,400),
-    totalLen:num(t.totalLen,0,0,800),mat:TOOL_MATS.includes(t.mat)?t.mat:'carburo',notes:txt(t.notes,'',120),group:txt(t.group,'',30)};
+    totalLen:num(t.totalLen,0,0,800),rpm:Math.round(num(t.rpm,0,0,200000)),feed:Math.round(num(t.feed,0,0,200000)),plunge:Math.round(num(t.plunge,0,0,200000)),mat:TOOL_MATS.includes(t.mat)?t.mat:'carburo',notes:txt(t.notes,'',120),group:txt(t.group,'',30)};
 }
 function cleanMachine(m){
   if(!m||typeof m!=='object'||!KIN_AXES[m.kin]||!CTRL[m.ctrl])return null;const b=MACHINES.r3;

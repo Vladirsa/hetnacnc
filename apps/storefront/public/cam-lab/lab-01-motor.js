@@ -400,10 +400,17 @@ function feedsCalc(tl=tool()){
     const d0=Db*Math.sin(base);const beta=(S.strat.kind==='top5'||S.strat.kind==='rot5')?Math.abs(S.strat.lead)*DEG:0;const d1=Db*Math.sin(clamp(base+beta,0,Math.PI/2));
     deffInfo={d0,d1,beta:beta*RAD};if(f.deff)Dc=Math.max(d1,0.05);
   }
-  let rpm=f.vc*1000/(Math.PI*Dc);let clampedRPM=false;if(rpm>m.maxRPM){rpm=m.maxRPM;clampedRPM=true;}
-  let feed=rpm*tl.flutes*f.fz;let clampedFeed=false;if(feed>m.maxFeed){feed=m.maxFeed;clampedFeed=true;}
-  const plunge=feed*clamp(f.plungePct||30,5,100)/100;
-  return {rpm:Math.round(rpm),feed:Math.round(feed),plunge:Math.round(plunge),clampedRPM,clampedFeed,deffInfo,vcReal:Math.PI*Dc*rpm/1000};
+  // Avances propios de la fresa (como en la ficha «Feeds & Speeds» de una herramienta): si trae rpm y avance, mandan
+  // sobre el cálculo por material. La máquina sigue teniendo la última palabra: si se recortan las rpm, el avance baja igual.
+  const own=Number.isFinite(+tl.rpm)&&+tl.rpm>0&&Number.isFinite(+tl.feed)&&+tl.feed>0;
+  let rpm=own?clamp(+tl.rpm,100,200000):f.vc*1000/(Math.PI*Dc);let clampedRPM=false;
+  let feed=own?clamp(+tl.feed,1,200000):0;
+  if(rpm>m.maxRPM){if(own)feed*=m.maxRPM/rpm;rpm=m.maxRPM;clampedRPM=true;}
+  if(!own)feed=rpm*tl.flutes*f.fz;
+  let clampedFeed=false;if(feed>m.maxFeed){feed=m.maxFeed;clampedFeed=true;}
+  const ownPl=own&&Number.isFinite(+tl.plunge)&&+tl.plunge>0;
+  const plunge=ownPl?Math.min(+tl.plunge,feed):feed*clamp(f.plungePct||30,5,100)/100;
+  return {rpm:Math.round(rpm),feed:Math.round(feed),plunge:Math.round(plunge),clampedRPM,clampedFeed,deffInfo,vcReal:Math.PI*Dc*rpm/1000,own};
 }
 
 /* =========================================================
