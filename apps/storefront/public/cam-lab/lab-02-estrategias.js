@@ -300,8 +300,15 @@ async function genRot4(tl,st,opt={}){
     return Tm[i*nt+j]*(1-u)*(1-v)+Tm[i*nt+j2]*(1-u)*v+Tm[(i+1)*nt+j]*u*(1-v)+Tm[(i+1)*nt+j2]*u*v;};
   const pt=(x,th,r)=>{const s=Math.sin(th),c=Math.cos(th);return{p:[x,r*s,r*c],a:[0,s,c],st:0};};
   const passes=[];const rT=Math.max(stock.rPart,1);
+  /* Espiral a lo largo del eje con un anillo completo en cada extremo. Sin esos anillos la espiral toca el principio y
+     el final de la pieza en un solo ángulo, y en el resto de la vuelta deja una cuña sin cortar (en un polín cuadrado,
+     esquinas enteras junto a la orilla, que después golpean el zanco de la fresa fina). */
   const spiral=(so,step,rfn,rough)=>{const turns=(px1-px0)/so;const dth=step/rT;const n=Math.min(400000,Math.ceil(turns*2*Math.PI/dth));const pts=[];
-    for(let k=0;k<=n;k++){const th=k*dth;const x=px0+th/(2*Math.PI)*so;if(x>px1)break;pts.push(pt(x,th,rfn(x,th)));}passes.push({pts,rough});};
+    const n0=Math.ceil(2*Math.PI/dth),T0=n0*dth;
+    for(let k=0;k<n0;k++){const th=k*dth;pts.push(pt(px0,th,rfn(px0,th)));}
+    let thF=T0;for(let k=0;k<=n;k++){const th=T0+k*dth;const x=px0+(k*dth)/(2*Math.PI)*so;if(x>px1)break;pts.push(pt(x,th,rfn(x,th)));thF=th;}
+    for(let k=1;k<=n0;k++){const th=thF+k*dth;pts.push(pt(px1,th,rfn(px1,th)));}
+    passes.push({pts,rough});};
   const lines=(so,rfn,rough)=>{const nL=Math.max(8,Math.round(2*Math.PI*rT/so));let rev=st.cutdir==='rev';const n=Math.ceil((px1-px0)/resx);
     for(let l=0;l<nL;l++){const th=2*Math.PI*l/nL;const pts=[];for(let k=0;k<=n;k++){const x=px0+(px1-px0)*k/n;pts.push(pt(x,th,rfn(x,th)));}if(rev)pts.reverse();if(st.cutdir==='zig')rev=!rev;passes.push({pts,rough});}};
   /* Lo que esta fresa DEJA (radio de la superficie que queda en cada punto de la pieza) y, con otra fresa más chica,
