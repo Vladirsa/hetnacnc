@@ -139,7 +139,7 @@ export function Opciones<T extends string>({
             valor === o.id ? "bg-[#243045] text-white ring-1 ring-[#C2560A]" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]"
           }`}
         >
-          {o.nombre}
+          <T>{o.nombre}</T>
         </button>
       ))}
     </div>
@@ -156,7 +156,7 @@ export const Chips = ({ items, onClick, activo }: { items: { id: string; nombre:
         aria-pressed={activo === undefined ? undefined : activo === i.id}
         className={`min-h-[36px] rounded-full px-3 py-1.5 text-[12.5px] font-semibold ${activo === i.id ? "bg-[#C2560A] text-white" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045] hover:text-white"}`}
       >
-        {i.nombre}
+        <T>{i.nombre}</T>
       </button>
     ))}
   </div>

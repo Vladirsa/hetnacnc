@@ -358,7 +358,7 @@ export default function SimulacionCorte({
       <select value={valor} onChange={(e) => cambiar(e.target.value)} className="rounded-[8px] border border-[#2B3648] bg-[#0D1015] px-2 py-1.5 text-[13px] text-white">
         {opciones.map(([v, t]) => (
           <option key={v} value={v}>
-            {t}
+            <T>{t}</T>
           </option>
         ))}
       </select>

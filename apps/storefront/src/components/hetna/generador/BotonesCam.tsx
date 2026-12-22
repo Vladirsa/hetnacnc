@@ -43,18 +43,18 @@ export function BotonesCam({ nombre, dxf, stl, compacto = false, espesor }: { no
       <div className="flex flex-wrap gap-2">
         {dxf && (
           <button type="button" disabled={!!enviando} onClick={() => ir("2d")} className={`${clase} bg-[#142A3D] text-[#BFE0FF] hover:bg-[#1A3650]`}>
-            {enviando === "2d" ? "Abriendo…" : "Maquinar en CAM 2D"}
+            <T>{enviando === "2d" ? "Abriendo…" : "Maquinar en CAM 2D"}</T>
             {!compacto && <span className="block text-[11px] font-normal text-[#8FB4D6]"><T>Láser o router: corte, cajas, barrenos</T></span>}
           </button>
         )}
         {stl && (
           <button type="button" disabled={!!enviando} onClick={() => ir("3d")} className={`${clase} bg-[#2A1C12] text-[#FFD2B0] hover:bg-[#3A2616]`}>
-            {enviando === "3d" ? "Abriendo…" : "Laboratorio CAM 3 y 4 ejes"}
+            <T>{enviando === "3d" ? "Abriendo…" : "Laboratorio CAM 3 y 4 ejes"}</T>
             {!compacto && <span className="block text-[11px] font-normal text-[#D6A989]"><T>Router: desbaste y acabado en 3D</T></span>}
           </button>
         )}
       </div>
-      {aviso && <span className="text-[11.5px] text-[#F6B8AE]">{aviso}</span>}
+      {aviso && <span className="text-[11.5px] text-[#F6B8AE]"><T>{aviso}</T></span>}
     </div>
   )
 }

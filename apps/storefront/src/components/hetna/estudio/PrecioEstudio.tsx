@@ -48,7 +48,7 @@ export function PrecioEstudio({ entrada, unidad = "piezas" }: { entrada: Entrada
   return (
     <div ref={caja} className={`mb-2 rounded-[10px] bg-[#121923] px-3 py-2 ${cargando ? "opacity-60" : ""}`} data-testid="precio-estudio">
       <span className="block text-[11px] font-semibold uppercase tracking-wide text-[#9AA6B8]">
-        <T>Precio aprox. de corte</T>{entrada && entrada.cantidad > 1 ? ` (${entrada.cantidad} ${unidad})` : ""}
+        <T>Precio aprox. de corte</T>{entrada && entrada.cantidad > 1 ? <T>{` (${entrada.cantidad} ${unidad})`}</T> : null}
       </span>
       {precio ? (
         <>
@@ -61,10 +61,10 @@ export function PrecioEstudio({ entrada, unidad = "piezas" }: { entrada: Entrada
           <span className="mt-0.5 block text-[11.5px] text-[#8A97AB]"><T>Referencia sin envío. Los talleres te mandan su precio final y tú eliges.</T></span>
           {/* Diseños de tamaños muy distintos daban la misma cifra sin explicar por qué (dic 2026):
               el backend avisa cuando el trabajo no llega al pedido mínimo */}
-          {minimo && <span className="mt-1 block rounded-[6px] bg-[#C2560A]/15 px-2 py-1 text-[11.5px] text-[#F2D29B]" data-testid="pedido-minimo">{minimo}</span>}
+          {minimo && <span className="mt-1 block rounded-[6px] bg-[#C2560A]/15 px-2 py-1 text-[11.5px] text-[#F2D29B]" data-testid="pedido-minimo"><T>{minimo}</T></span>}
         </>
       ) : (
-        <span className="block text-[13px] text-[#9AA6B8]">{cargando ? "Calculando…" : "Sin estimado para este trabajo: cotízalo abajo."}</span>
+        <span className="block text-[13px] text-[#9AA6B8]"><T>{cargando ? "Calculando…" : "Sin estimado para este trabajo: cotízalo abajo."}</T></span>
       )}
     </div>
   )

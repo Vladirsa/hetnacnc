@@ -7,7 +7,7 @@
 // 1) los módulos, 2) las pestañas del módulo y 3) las variantes de la
 // herramienta abierta (SelectorModos las manda a #fila-modos). En el celular
 // queda como antes: una tira con todas las pestañas.
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useRef } from "react"
 import { useParams, usePathname } from "next/navigation"
 
@@ -21,6 +21,7 @@ import { ESCANEAR, ESTUDIOS, MODULOS, ABRE_CON_VARIANTES, estudioDe, moduloDe, p
 const INICIO_ESTUDIO: Record<Estudio, string> = { "3d": ESCANEAR, "2d": "caja-con-juntas" }
 
 export function BarraEstudio() {
+  const tr = useT()
   const params = useParams()
   const ruta = usePathname() || ""
   // el catálogo de cajas (/disenar/cajas y /disenar/cajas/<Id>) cuenta como "Cajas"
@@ -76,7 +77,7 @@ export function BarraEstudio() {
       <div className="flex h-14 min-w-0 items-center gap-2 px-3 sm:gap-3 lg:px-4">
         {/* Logo oficial de HetNa CNC (pedido de Vlado, 16 dic 2026: nada de letras sueltas).
             En celular sólo el hexágono, para que la barra no se salga de la pantalla. */}
-        <LocalizedClientLink href="/" className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center" aria-label="Ir a HETNA CNC">
+        <LocalizedClientLink href="/" className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center" aria-label={tr("Ir a HETNA CNC")}>
           <span className="block h-8 w-[31px] overflow-hidden sm:hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-hetna.webp" alt="HetNa CNC" width={120} height={32} className="h-8 w-auto max-w-none" />
@@ -85,7 +86,7 @@ export function BarraEstudio() {
           <img src="/logo-hetna.webp" alt="HetNa CNC" width={135} height={36} className="hidden h-9 w-auto sm:block" />
         </LocalizedClientLink>
 
-        <nav aria-label="Estudio" className="flex shrink-0 rounded-[10px] bg-white/[0.06] p-1">
+        <nav aria-label={tr("Estudio")} className="flex shrink-0 rounded-[10px] bg-white/[0.06] p-1">
           {(["3d", "2d"] as const).map((e) => (
             <LocalizedClientLink
               key={e}
@@ -101,7 +102,7 @@ export function BarraEstudio() {
         </nav>
 
         {/* Módulos de los dos estudios (el 3D juntó sus 11 pestañas en 5, opción A, 16 dic 2026) */}
-        <nav aria-label="Módulos" className="hidden min-w-0 flex-1 lg:block">
+        <nav aria-label={tr("Módulos")} className="hidden min-w-0 flex-1 lg:block">
           <Modulos estudio={estudio} activo={modulo.id} />
         </nav>
 
@@ -118,16 +119,16 @@ export function BarraEstudio() {
       {/* Celular: el 2D sigue con todas sus pestañas en una tira; el 3D enseña sus
           5 módulos y abajo las herramientas del módulo. */}
       {estudio === "3d" ? (
-        <nav aria-label="Módulos" className="border-t border-white/5 px-3 pb-2 pt-1 lg:hidden">
+        <nav aria-label={tr("Módulos")} className="border-t border-white/5 px-3 pb-2 pt-1 lg:hidden">
           <Modulos estudio={estudio} activo={modulo.id} />
         </nav>
       ) : (
-        <nav aria-label="Herramientas" className="border-t border-white/5 px-3 pb-2 pt-1 lg:hidden">
+        <nav aria-label={tr("Herramientas")} className="border-t border-white/5 px-3 pb-2 pt-1 lg:hidden">
           <Pestanas estudio={estudio} actual={actual} />
         </nav>
       )}
       {modulo.pestanas.length > 1 && (
-        <nav aria-label="Herramientas del módulo" className={`border-t border-white/5 px-3 py-1.5 lg:block lg:px-4 ${estudio === "3d" ? "" : "hidden"}`}>
+        <nav aria-label={tr("Herramientas del módulo")} className={`border-t border-white/5 px-3 py-1.5 lg:block lg:px-4 ${estudio === "3d" ? "" : "hidden"}`}>
           <Pestanas estudio={estudio} actual={actual} slugs={modulo.pestanas} />
         </nav>
       )}

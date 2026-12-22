@@ -783,7 +783,7 @@ export function Estudio2D({
           )}
           {datos.map(([t, v]) => (
             <span key={t} className={completa && sinDer ? undefined : "lg:hidden"}>
-              {t}: <b className="text-white">{v}</b>
+              <T>{t}</T>: <b className="text-white"><T>{v}</T></b>
             </span>
           ))}
         </div>
@@ -811,14 +811,14 @@ export function Estudio2D({
             <dl className="m-0 mt-2 flex flex-col gap-1.5">
               {datos.map(([t, v]) => (
                 <div key={t} className="flex flex-col">
-                  <dt className="text-[11.5px]">{t}</dt>
-                  <dd className="m-0 font-semibold leading-snug text-white">{v}</dd>
+                  <dt className="text-[11.5px]"><T>{t}</T></dt>
+                  <dd className="m-0 font-semibold leading-snug text-white"><T>{v}</T></dd>
                 </div>
               ))}
             </dl>
           </details>
         )}
-        {aviso && <Aviso tipo="error">{aviso}</Aviso>}
+        {aviso && <Aviso tipo="error"><T>{aviso}</T></Aviso>}
 
         <section className={`flex flex-col gap-2 rounded-[12px] border border-[#1F2937] bg-[#0F151E] p-3 ${sinAcomodo ? "hidden" : ""}`}>
           <Interruptor etiqueta="Acomodar en hojas" activo={acomodo} cambiar={setAcomodo} />
@@ -833,7 +833,7 @@ export function Estudio2D({
                     onClick={() => setHojaSel(i)}
                     className={`rounded-[8px] px-2 py-1.5 text-[11.5px] font-semibold ${hojaSel === i ? "bg-[#243045] text-white ring-1 ring-[#C2560A]" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]"}`}
                   >
-                    {h.nombre}
+                    <T>{h.nombre}</T>
                   </button>
                 ))}
               </div>

@@ -8,7 +8,7 @@
 // En la computadora, dentro del 2D/3D Studio, las variantes se pasan a la
 // tercera fila de la barra de arriba (#fila-modos, en BarraEstudio) y el panel
 // izquierdo queda sólo para las medidas. En el celular siguen en el panel.
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import { useParams } from "next/navigation"
@@ -29,6 +29,7 @@ export function SelectorModos<T extends string>({
   // dirección que se muestra al elegir un modo (sin el idioma); por defecto la del Estudio: /disenar/<slug>
   ruta?: (m: Modo<T>) => string
 }) {
+  const tr = useT()
   const { locale } = useParams<{ locale: string }>()
   const elegir = (m: Modo<T>) => {
     cambiar(m.id)
@@ -42,8 +43,8 @@ export function SelectorModos<T extends string>({
     <>
     {fila &&
       createPortal(
-        <div role="group" aria-label={titulo} className="flex min-w-0 items-center gap-3">
-          <span className="shrink-0 text-[11px] font-bold uppercase tracking-wide text-[#8A97AB]">{titulo}</span>
+        <div role="group" aria-label={tr(titulo)} className="flex min-w-0 items-center gap-3">
+          <span className="shrink-0 text-[11px] font-bold uppercase tracking-wide text-[#8A97AB]"><T>{titulo}</T></span>
           {/* con muchas herramientas se acomodan en dos renglones: en una fila las últimas quedaban fuera de la vista */}
           <div className={`flex min-w-0 gap-1 ${muchas ? "flex-wrap" : "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"}`}>
             {modos.map((m) => (
@@ -59,7 +60,7 @@ export function SelectorModos<T extends string>({
                 <svg viewBox="0 0 40 40" className="h-5 w-5" fill="none" stroke={modo === m.id ? "#F28A3C" : "#8A97AB"} strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
                   {m.icono}
                 </svg>
-                {m.nombre}
+                <T>{m.nombre}</T>
               </button>
             ))}
           </div>
@@ -68,7 +69,7 @@ export function SelectorModos<T extends string>({
         fila,
       )}
     <section className={`flex flex-col gap-2 rounded-[12px] border border-[#1F2937] bg-[#0F151E] p-3 lg:[.zona-estudio:has(#fila-modos)_&]:hidden`}>
-      <span className="text-[12px] font-bold uppercase tracking-wide text-[#8A97AB]">{titulo}</span>
+      <span className="text-[12px] font-bold uppercase tracking-wide text-[#8A97AB]"><T>{titulo}</T></span>
       <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.min(modos.length, 3)}, minmax(0, 1fr))` }}>
         {modos.map((m) => (
           <button
@@ -83,7 +84,7 @@ export function SelectorModos<T extends string>({
             <svg viewBox="0 0 40 40" className="h-7 w-7" fill="none" stroke={modo === m.id ? "#F28A3C" : "#8A97AB"} strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
               {m.icono}
             </svg>
-            {m.nombre}
+            <T>{m.nombre}</T>
           </button>
         ))}
       </div>
