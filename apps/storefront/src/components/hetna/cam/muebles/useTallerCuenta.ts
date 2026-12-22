@@ -5,10 +5,14 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 
 import { guardarTallerEnCuenta, leerTallerDeCuenta } from "@/lib/muebles/accionesTaller"
-import { LLAVE_NOTA, type Nota, decidirReglas, notaValida } from "@/lib/muebles/tallerCuenta"
+import { LLAVE_NOTA, type Nota, type RespuestaTaller, decidirReglas, notaValida } from "@/lib/muebles/tallerCuenta"
 
 /** sin-cuenta: no ha entrado · guardado: la cuenta está al día · guardando · fallo: se reintenta al volver a abrir */
 export type EstadoCuenta = "leyendo" | "sin-cuenta" | "guardando" | "guardado" | "fallo"
+
+let enCamino: Promise<RespuestaTaller> | null = null
+/** Lee la cuenta. Al abrir la piden a la vez las reglas y los retazos: con una vuelta alcanza. */
+export const leerCuenta = () => (enCamino ??= leerTallerDeCuenta().finally(() => (enCamino = null)))
 
 const leerNota = (): Nota => {
   try {
@@ -53,7 +57,7 @@ export function useReglasEnCuenta<R extends Record<string, number>>(o: { leer: (
     let vivo = true
     void (async () => {
       const n = cambio.current
-      const r = await leerTallerDeCuenta()
+      const r = await leerCuenta()
       if (!vivo) return
       if (!r.ok) return setEstado(r.sinCuenta ? "sin-cuenta" : "fallo")
       cuenta.current = r.cuenta
