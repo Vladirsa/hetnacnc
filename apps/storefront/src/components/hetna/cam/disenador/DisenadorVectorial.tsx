@@ -32,6 +32,7 @@ import { type Pantalla, PANTALLA_DE_FABRICA, guardarPantalla, leerPantalla } fro
 import { solidosDeDibujo } from "@/lib/disenador/solidos"
 import { GADGETS, type Valores, valoresIniciales } from "@/lib/disenador/gadgets"
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
+import { alternarCompleta, usePantallaCompleta } from "@/components/hetna/cam/PantallaCompletaCam"
 import { BIBLIOTECA, IMANES, type TipoIman, cortarPorLimite, formasDeVector, fraccionar, imanEn, recortar, reparar } from "@/lib/disenador/herramientas"
 import { anidar, hojasComoDibujo, separarPiezas } from "@/lib/generador/anidado"
 import { gris, umbralAutomatico, vectorizar } from "@/lib/generador/trazado"
@@ -218,6 +219,7 @@ export function DisenadorVectorial() {
   const [sel, setSel] = useState<string[]>([])
   // Modelado del relieve dentro del dibujo: qué se ve (2D, los dos o 3D), el paso abierto y las alturas en grises
   const [verModo, setVerModo] = useState<"2d" | "ambos" | "3d">("2d")
+  const completa = usePantallaCompleta()
   const [pasoSel, setPasoSel] = useState<string | null>(null)
   const [verAlturas, setVerAlturas] = useState(true)
   const [herr, setHerr] = useState<Herramienta>("seleccionar")
@@ -2821,6 +2823,9 @@ export function DisenadorVectorial() {
       </button>
     ))}
   </div>
+  <button type="button" data-testid="pantalla-completa" aria-pressed={completa} onClick={alternarCompleta} title={t(completa ? "Salir de pantalla completa (Ctrl+Mayús+F)" : "Pantalla completa: esconde las barras de arriba y deja todo el espacio al dibujo (Ctrl+Mayús+F)")} aria-label={t(completa ? "Salir de pantalla completa" : "Pantalla completa")} className={`mr-1 h-7 min-w-7 shrink-0 rounded-[7px] px-1.5 text-[15px] font-bold ${completa ? "bg-[#F07A1A] text-white" : "bg-[#1A2230] text-[#C5CEDB] hover:text-white"}`}>
+    {completa ? "⤡" : "⛶"}
+  </button>
           <BotonBarra onClick={deshacer} disabled={!pasado.current.length} titulo="Deshacer (Ctrl+Z)" color="#3B82F6">↶</BotonBarra>
           <BotonBarra onClick={rehacer} disabled={!futuro.current.length} titulo="Rehacer (Ctrl+Y)" color="#3B82F6">↷</BotonBarra>
           <span className="mx-1 h-5 w-px bg-white/10" />
@@ -2901,10 +2906,10 @@ export function DisenadorVectorial() {
             </button>
             </>
           )}
-          {/* envío del diseño: vive en la franja del proyecto; si esa franja no está, queda aquí a la derecha */}
-          {!destinoEnvio && <div className="sticky right-0 z-10 ml-auto flex shrink-0 items-center gap-1 bg-[#0F141C] pl-2">{botonesEnvio}</div>}
+          {/* envío del diseño: vive en la franja del proyecto; si esa franja no está (o va escondida por la pantalla completa), queda aquí a la derecha */}
+          {(!destinoEnvio || completa) && <div className="sticky right-0 z-10 ml-auto flex shrink-0 items-center gap-1 bg-[#0F141C] pl-2">{botonesEnvio}</div>}
         </div>
-        {destinoEnvio && createPortal(botonesEnvio, destinoEnvio)}
+        {destinoEnvio && !completa && createPortal(botonesEnvio, destinoEnvio)}
 
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className={`relative min-h-0 min-w-0 flex-1 ${verModo === "3d" ? "hidden" : ""}`}>

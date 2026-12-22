@@ -14,6 +14,7 @@
 // calcular piezas, barrenos, canto, hojas y herrajes con los motores del sitio.
 // Ver y medir es gratis; los archivos de corte y el paso al CAM se cobran igual
 // que en /disenar/despiece-muebles (créditos); mandar a maquilar no cuesta.
+import { usePantallaCompleta } from "@/components/hetna/cam/PantallaCompletaCam"
 import dynamic from "next/dynamic"
 import { ActivaCamCtx, useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
 import { cobrarSinTrabarse } from "@/lib/muebles/cobro-seguro"
@@ -112,6 +113,7 @@ const MATERIALES_MUEBLE = MATERIALES.filter((m) => m.grosores.includes(18) && m.
 const mm = (n: number) => `${Math.round(n)}`
 
 export function EstudioMuebles() {
+  const sinBarras = usePantallaCompleta() // pantalla completa del CAM: sin barra arriba, todo el alto
   const activaRef = useRef(true)
   activaRef.current = useHerramientaActiva()
   const t = useT()
@@ -585,7 +587,7 @@ export function EstudioMuebles() {
     <>
     {cuarto}
     {otrosMontado && (
-    <div className={`hs flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0B0E13] text-[#E6ECF5] lg:h-[calc(100dvh-3.5rem)] ${modo === "cuarto" ? "hidden" : ""}`}>
+    <div className={`hs flex flex-col bg-[#0B0E13] text-[#E6ECF5] ${sinBarras ? "min-h-[100dvh] lg:h-[100dvh]" : "min-h-[calc(100dvh-3.5rem)] lg:h-[calc(100dvh-3.5rem)]"} ${modo === "cuarto" ? "hidden" : ""}`}>
       {/* barra del estudio */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-white/[0.08] px-3 py-2 sm:gap-x-6 sm:gap-y-2 sm:px-4 sm:py-2.5 lg:gap-x-3 2xl:gap-x-6">
         <select value={enMenu(modo)} onChange={(e) => elegirModo(e.target.value as Modo)} aria-label={t("Modo")} className="min-h-[40px] min-w-0 flex-[1_1_104px] cursor-pointer rounded-[9px] border border-[#F07A1A]/60 bg-[#121822] px-2 text-[13px] font-semibold text-white outline-none focus:border-[#F07A1A] sm:hidden">

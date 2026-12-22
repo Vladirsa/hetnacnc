@@ -11,6 +11,7 @@
 // anterior; en los planos se arrastra y se pega solo (imán). El paso 2 abre el
 // editor de siempre (GeneradorTableros) con todos los tableros de la escena:
 // piezas, acomodo en hojas, descargas y cotizar.
+import { usePantallaCompleta } from "@/components/hetna/cam/PantallaCompletaCam"
 import dynamic from "next/dynamic"
 import { useParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -77,6 +78,7 @@ function precioHoja(material: string, grosor: number) {
 export type EntradaMueble = { n: number; item: ItemEscena }
 
 export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller }: { modos?: React.ReactNode; /** las reglas del taller de «Un mueble»: aquí se usan si el proyecto lo pide */ reglasTaller?: ReglasTaller; entrada?: EntradaMueble | null; alEditarSolo?: (it: ItemEscena, materialDoc: string) => void } = {}) {
+  const sinBarras = usePantallaCompleta() // pantalla completa del CAM: sin barra arriba, todo el alto
   const activa = useHerramientaActiva() // en el CAM, oculta mientras se usa otra herramienta
   const [doc, setDoc] = useState<Doc>(DOC_INICIO)
   const [pasado, setPasado] = useState<Doc[]>([])
@@ -809,7 +811,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller }: 
   return (
     // dentro del CAM: toda la pantalla menos su barra de arriba (57 px). En celular esa barra trae los
     // modos del CAM en dos renglones (105 px), y debajo de md queda la barra del sitio abajo (~60 px).
-    <div className="flex h-[calc(100dvh-166px)] min-h-[460px] sm:min-h-[480px] flex-col overflow-hidden sm:h-[calc(100dvh-120px)] md:h-[calc(100dvh-57px)]">
+    <div className={`flex min-h-[460px] sm:min-h-[480px] flex-col overflow-hidden ${sinBarras ? "h-[100dvh]" : "h-[calc(100dvh-166px)] sm:h-[calc(100dvh-120px)] md:h-[calc(100dvh-57px)]"}`}>
       {barra}
       {inicialPaso2 && (
         <div className={paso === 2 ? "min-h-0 flex-1 overflow-auto" : "hidden"}>

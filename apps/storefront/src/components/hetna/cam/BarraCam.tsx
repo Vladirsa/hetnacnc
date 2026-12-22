@@ -10,6 +10,7 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 import { BotonTema } from "@/components/hetna/estudio/BotonTema"
 
 import { InstalarApp } from "./InstalarApp"
+import { BotonPantallaCompleta, GuardiaPantallaCompleta, usePantallaCompleta } from "./PantallaCompletaCam"
 import { PESTANAS, entradaActiva } from "./herramientas-cam"
 
 export function BarraCam() {
@@ -17,13 +18,16 @@ export function BarraCam() {
   // Ronda 8 (Héctor): en celular la pestaña «Di…» salía cortada y un toque sacaba del diseño de muebles.
   // Ronda 14 (Irene): en celular la barra deslizable se movía al tocar y el segundo toque caía en otra
   // pestaña. Ahora en celular va en su propio renglón, sin deslizar, y todas caben (se acomodan en dos líneas si hace falta).
+  const completa = usePantallaCompleta()
   const nav = useRef<HTMLElement>(null)
   useEffect(() => {
     const el = nav.current?.querySelector<HTMLElement>('[aria-current="page"]')
     if (el && nav.current) nav.current.scrollLeft = Math.max(0, el.offsetLeft - 8)
   }, [ruta])
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0A0C10]/95 text-white backdrop-blur">
+    <>
+    <GuardiaPantallaCompleta />
+    <header data-barra-cam className={`sticky top-0 z-40 border-b border-white/10 bg-[#0A0C10]/95 text-white backdrop-blur ${completa ? "hidden" : ""}`}>
       <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex-nowrap sm:py-0 lg:px-4">
         {/* Logo oficial de HetNa CNC, igual que en el Estudio (nada de punto y letras sueltas) */}
         <LocalizedClientLink href="/" className="flex min-h-[44px] shrink-0 items-center gap-2 text-[15px] font-extrabold tracking-wide" aria-label="Ir a HETNA CNC">
@@ -66,10 +70,12 @@ export function BarraCam() {
           <LocalizedClientLink href="/user/cam" className="hidden rounded-[8px] px-2.5 py-1.5 text-white/65 min-[420px]:block hover:bg-white/10 hover:text-white">
             <T>Mis trabajos</T>
           </LocalizedClientLink>
+          <BotonPantallaCompleta />
           <InstalarApp />
           <BotonTema />
         </div>
       </div>
     </header>
+    </>
   )
 }
