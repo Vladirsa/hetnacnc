@@ -112,7 +112,75 @@ medir_termina() {
   rm -f "$MEDICION"; MEDICION=""
 }
 # También si el build falla o se cancela: ni medidor suelto ni sesión lenta
-trap 'medir_termina || true; prioridad_sesion 0' EXIT
+trap 'medir_termina || true; ensayo_termina || true; prioridad_sesion 0' EXIT
+
+# --- La tienda nueva se ensaya en un puerto privado antes de publicarla ---
+#
+# El 22 dic 2026, al cambiar de versión: un archivo dio 502 y, durante unos 10
+# minutos, el inicio tardó hasta 25 s, porque la tienda nueva arrancaba vacía y
+# armaba el catálogo y las fotos mientras atendía clientes. Ahora eso se hace
+# antes, en 127.0.0.1:3001 y con prioridad baja; lo que arma queda en su carpeta
+# (cache/) y al publicarla ya está hecho.
+PUERTO_ENSAYO="${DESPLIEGUE_PUERTO_ENSAYO:-3001}"
+ENSAYO=""
+GALLETA_ENSAYO='Cookie: _medusa_cache_id=despliegue; hetna_lang=es'
+ensayo_empieza() {
+  ( cd apps/storefront && exec node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$PUERTO_ENSAYO" ) \
+    9>&- > /tmp/hetna-ensayo.log 2>&1 &
+  ENSAYO=$!
+  renice -n 15 -p "$ENSAYO" >/dev/null 2>&1 || true
+}
+ensayo_termina() {
+  [ -n "$ENSAYO" ] || return 0
+  { kill "$ENSAYO"; wait "$ENSAYO"; } 2>/dev/null
+  ENSAYO=""
+}
+
+# Espera a que una tienda conteste 200 en /mx: espera_tienda <puerto> <segundos>
+espera_tienda() {
+  local desde codigo
+  desde="$(date +%s)"
+  while :; do
+    codigo="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -H "$GALLETA_ENSAYO" "http://127.0.0.1:$1/mx" 2>/dev/null || true)"
+    [ "$codigo" = "200" ] && return 0
+    [ $(( $(date +%s) - desde )) -ge "$2" ] && { echo "   (contestó ${codigo:-000})"; return 1; }
+    sleep 1
+  done
+}
+
+# --- Cómo corre la tienda en pm2 ---
+#
+# En modo "cluster" pm2 prende la versión nueva y sólo entonces apaga la
+# anterior: nadie se queda sin respuesta. En modo "fork" (como estaba) la apaga
+# primero. Medido con 1,700 peticiones seguidas durante el cambio: 146 fallas en
+# fork, 0 en cluster.
+dato_tienda() { # dato_tienda exec_mode | status
+  pm2 jlist 2>/dev/null | DATO="$1" node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{try{const p=JSON.parse(d.slice(d.indexOf("[{"))).find(x=>x.name==="hetna-web");process.stdout.write(String((p&&p.pm2_env[process.env.DATO])||""))}catch{}})' || true
+}
+# Las variables que el proceso de la tienda tiene en pm2 (en memoria; ni se
+# imprimen ni se guardan). Se leen antes de tocarlo: si algo falla y hay que
+# prenderla otra vez, no se pierde ninguna.
+VARIABLES_TIENDA=""
+variables_tienda() {
+  pm2 jlist 2>/dev/null | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const v={};try{const p=JSON.parse(d.slice(d.indexOf("[{"))).find(x=>x.name==="hetna-web");for(const [k,x] of Object.entries((p&&p.pm2_env&&p.pm2_env.env)||{}))if(typeof x==="string")v[k]=x}catch{}process.stdout.write(Buffer.from(JSON.stringify(v)).toString("base64"))})' || true
+}
+# Prende la tienda desde cero, con esas variables y las de esta sesión.
+prender_tienda() { # prender_tienda cluster | fork
+  MODO="$1" VARIABLES="$VARIABLES_TIENDA" node -e '
+    const { spawnSync } = require("child_process")
+    let antes = {}
+    try { antes = JSON.parse(Buffer.from(process.env.VARIABLES || "", "base64").toString()) } catch {}
+    for (const k of ["PM2_USAGE", "NODE_APP_INSTANCE", "PM2_INTERACTOR_PROCESSING", "unique_id", "INIT_CWD"]) delete antes[k]
+    const env = { ...antes, ...process.env }
+    delete env.MODO
+    delete env.VARIABLES
+    spawnSync("pm2", ["delete", "hetna-web"], { env, stdio: "ignore" })
+    const args = process.env.MODO === "cluster"
+      ? ["start", "node_modules/next/dist/bin/next", "--name", "hetna-web", "-i", "1", "--kill-timeout", "15000", "--", "start"]
+      : ["start", "bun run start", "--name", "hetna-web", "--kill-timeout", "15000"]
+    process.exit(spawnSync("pm2", args, { env, cwd: "apps/storefront", stdio: ["ignore", "ignore", "inherit"] }).status ?? 1)
+  ' 9>&-
+}
 
 # --- 1. ¿Estamos donde debemos? ---
 
@@ -193,6 +261,9 @@ fi
 # --- 3. Construir. Si truena, aquí se acaba. ---
 
 prioridad_sesion 15
+# Si las fotos del despliegue anterior siguen optimizándose, se dejan: éste las
+# retoma al final, y así no compiten las dos cosas por la máquina.
+pkill -f 'scripts/calentar-fotos.mjs' 2>/dev/null || true
 
 paso "Revisando que no falte ningún import de componente"
 # Barato y antes de todo lo demás: este repo publica con
@@ -373,8 +444,13 @@ if [ -d "apps/storefront/$DIST_ACTUAL/cache/images" ]; then
     && verde "   ✓ fotos optimizadas conservadas" || rojo "   ! no se pudieron copiar las fotos optimizadas (se rehacen solas)"
 fi
 
-# De aquí en adelante, a velocidad normal: mientras menos dure el reinicio, mejor
-prioridad_sesion 0
+# Los archivos de las páginas (JavaScript y estilos) llevan su huella en el
+# nombre. Quien ya tiene una página abierta sigue pidiendo los de la versión
+# anterior: se guardan los de los últimos 2 días para que no le den 404.
+if [ -d "apps/storefront/$DIST_ACTUAL/static" ]; then
+  (cd "apps/storefront/$DIST_ACTUAL" && find static -type f -mtime -2 -print0 \
+    | xargs -0 -r cp -a -n --parents -t "$RAIZ/apps/storefront/$DIST_NUEVA") 2>/dev/null || true
+fi
 
 # --- 4. Base de datos ---
 
@@ -404,8 +480,29 @@ paso "Reiniciando los procesos"
 # esa página llega cortada (el "sin respuesta" de la medición k6 del 11 nov a
 # las 20:30:55). Con 15 s terminan y salen solos; sólo tardan más si hay
 # peticiones pendientes. pm2 guarda el valor en el proceso.
-pm2 restart hetna-api --update-env --kill-timeout 15000
-echo "   esperando a que el API conteste antes de reiniciar la tienda…"
+#
+# Si nada del API cambió desde la última vez que se reinició (código, paneles,
+# dependencias ni sus .env), se deja como está: reiniciarlo deja decenas de
+# segundos sin carrito, cuentas ni pagos. DESPLIEGUE_API=1 lo obliga.
+huella_api() {
+  {
+    git rev-parse HEAD:packages HEAD:apps/admin HEAD:apps/vendor HEAD:package.json HEAD:bun.lock
+    find packages/api -maxdepth 1 -type f -name '.env*' -print0 | sort -z | xargs -0 -r sha256sum
+    # los paneles se sirven del disco, pero su página de entrada se lee al arrancar
+    find packages/api/.medusa apps/admin/dist apps/vendor/dist -type f -name '*.html' -print0 2>/dev/null | sort -z | xargs -0 -r sha256sum
+  } | sha256sum | cut -d' ' -f1
+}
+MARCA_API="$(git rev-parse --git-dir)/hetna-api-desplegada"
+huella_nueva="$(huella_api || true)"
+salud_api="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:9000/health 2>/dev/null || true)"
+if [ "${DESPLIEGUE_API:-0}" != "1" ] && [ -n "$huella_nueva" ] && [ "$salud_api" = "200" ] \
+  && [ "$(cat "$MARCA_API" 2>/dev/null || true)" = "$huella_nueva" ]; then
+  verde "   ✓ El API no cambió: sigue atendiendo, no se reinicia"
+else
+  rm -f "$MARCA_API"
+  pm2 restart hetna-api --update-env --kill-timeout 15000
+fi
+echo "   esperando a que el API conteste antes de cambiar la tienda…"
 inicio_api="$(date +%s)"
 while :; do
   codigo_api="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:9000/health 2>/dev/null || true)"
@@ -420,11 +517,78 @@ while :; do
 done
 if [ "$codigo_api" = "200" ]; then
   verde "   ✓ API arriba en $(( $(date +%s) - inicio_api ))s"
+  [ -z "$huella_nueva" ] || echo "$huella_nueva" > "$MARCA_API"
 else
   rojo "   ✗ El API no contestó (${codigo_api:-000}); se reinicia la tienda de todos modos"
 fi
+
+# --- Ensayo: la tienda nueva, en su puerto privado ---
+libre_mb="$(awk '/^MemAvailable:/ { printf "%d", $2 / 1024 }' /proc/meminfo 2>/dev/null || true)"
+AVISOS="apps/storefront/.avisos-cache"
+: > "$AVISOS" 2>/dev/null || true
+if [ "${DESPLIEGUE_ENSAYO:-1}" = "0" ]; then
+  echo "   ensayo omitido (DESPLIEGUE_ENSAYO=0)"
+elif [ "${libre_mb:-0}" -lt 1500 ]; then
+  rojo "   ! sólo ${libre_mb:-?} MB de memoria libre: se publica sin ensayar"
+elif [ "$codigo_api" != "200" ]; then
+  rojo "   ! sin API no se puede ensayar: se publica directo"
+else
+  paso "Ensayando la tienda nueva (los clientes siguen en la anterior)"
+  ensayo_empieza
+  if ! espera_tienda "$PUERTO_ENSAYO" 90; then
+    tail -5 /tmp/hetna-ensayo.log 2>/dev/null | sed 's/^/     /' || true
+    abortar "La tienda nueva no contesta bien. NO se publicó: el sitio sigue con la anterior." \
+      "Bitácora: /tmp/hetna-ensayo.log. Para publicar sin ensayo: DESPLIEGUE_ENSAYO=0 bash scripts/desplegar.sh"
+  fi
+  verde "   ✓ la tienda nueva contesta"
+  if command -v bun >/dev/null 2>&1; then JS=bun; else JS=node; fi
+  echo "   armando catálogo y fotos (hasta ${DESPLIEGUE_ENSAYO_SEGUNDOS:-240}s)…"
+  CALENTAR_BASE="http://127.0.0.1:$PUERTO_ENSAYO" CALENTAR_LIMITE="${DESPLIEGUE_ENSAYO_SEGUNDOS:-240}" CALENTAR_PAUSA="${DESPLIEGUE_ENSAYO_PAUSA:-0.3}" \
+    "$JS" scripts/calentar-fotos.mjs "$SITIO" 2>&1 | sed 's/^/   /' || rojo "   ! no se pudo armar todo; se arma con las visitas"
+  ensayo_termina || true
+fi
+# De aquí en adelante, a velocidad normal
+prioridad_sesion 0
+
+paso "Cambiando a la tienda nueva"
 # NEXT_DIST_DIR va en el entorno: hetna-web arranca ya desde la carpeta nueva
-pm2 restart hetna-web --update-env --kill-timeout 15000
+VARIABLES_TIENDA="$(variables_tienda)"
+if [ "$(dato_tienda exec_mode)" = "cluster_mode" ] && [ "$(dato_tienda status)" = "online" ]; then
+  pm2 reload hetna-web --update-env --kill-timeout 15000 || true
+  if espera_tienda 3000 60; then verde "   ✓ cambiada sin apagarla"; else
+    rojo "   ! no quedó bien con reload: se prende desde cero"
+    prender_tienda cluster || true
+  fi
+else
+  echo "   primera vez en modo sin corte: se apaga y se prende (unos segundos, sólo ahora)"
+  prender_tienda cluster || true
+fi
+if ! espera_tienda 3000 60; then
+  rojo "   ! la tienda no contesta en modo cluster: se regresa al modo de antes"
+  prender_tienda fork || true
+  espera_tienda 3000 60 || true
+fi
+
+# Un cambio de precio o producto hecho durante el ensayo le llegó sólo a la
+# tienda anterior: se le repite a la nueva.
+if [ -s "$AVISOS" ]; then
+  node -e '
+    const fs = require("fs"), path = require("path"), dir = "apps/storefront"
+    const etiquetas = [...new Set(fs.readFileSync(process.argv[1], "utf8").split("\n").filter(Boolean).flatMap((l) => { try { return JSON.parse(l).tags } catch { return [] } }))]
+    let secreto = process.env.REVALIDATE_SECRET || ""
+    for (const f of [".env.production.local", ".env.local", ".env.production", ".env"]) {
+      if (secreto) break
+      try {
+        const m = /^\s*(?:export\s+)?REVALIDATE_SECRET\s*=\s*(.*)$/m.exec(fs.readFileSync(path.join(dir, f), "utf8"))
+        if (m) secreto = m[1].trim().replace(/^(["\x27])(.*)\1$/, "$2")
+      } catch {}
+    }
+    if (!etiquetas.length || !secreto) process.exit(etiquetas.length ? 1 : 0)
+    fetch("http://127.0.0.1:3000/api/revalidate", { method: "POST", headers: { "content-type": "application/json", "x-revalidate-secret": secreto }, body: JSON.stringify({ tags: etiquetas }) })
+      .then((r) => { if (!r.ok) throw 0; console.log(`   ✓ ${etiquetas.length} cambio(s) de catálogo hechos durante el ensayo, pasados a la tienda nueva`) })
+      .catch(() => process.exit(1))
+  ' "$AVISOS" || rojo "   ! no se pudieron pasar los cambios de catálogo del ensayo: vuelve a guardar el producto que hayas cambiado en estos minutos"
+fi
 # Microcaché de nginx (infra/nginx/CACHE-PAGINAS.md): las copias guardadas
 # apuntan a los archivos /_next/static del build anterior y hay que tirarlas,
 # pero SÓLO cuando la tienda nueva ya contesta. Mientras Next arranca, esas
@@ -569,7 +733,7 @@ if [ "$fallas" -gt 0 ]; then
   # volver a una incompleta deja el sitio peor que como está.
   if [ -f "apps/storefront/$DIST_ACTUAL/BUILD_ID" ]; then
     echo "  La tienda anterior sigue intacta en $DIST_ACTUAL. Volver a ella al instante:"
-    echo "    cd $RAIZ && echo $DIST_ACTUAL > apps/storefront/.dist-actual && NEXT_DIST_DIR=$DIST_ACTUAL pm2 restart hetna-web --update-env && pm2 save"
+    echo "    cd $RAIZ && echo $DIST_ACTUAL > apps/storefront/.dist-actual && NEXT_DIST_DIR=$DIST_ACTUAL pm2 reload hetna-web --update-env && pm2 save"
   else
     echo "  No hay una tienda anterior completa en $DIST_ACTUAL (falta BUILD_ID): no vuelvas a ella."
   fi
@@ -581,7 +745,7 @@ fi
 # --- 7. Calentar la caché de productos y categorías ---
 #
 # Cada despliegue arranca la tienda con la caché de fetch vacía (vive dentro de
-# .next-a / .next-b). Visitar una vez cada ficha y categoría la llena, y la
+# .next-a / .next-b); el ensayo ya llenó casi toda. Visitar una vez cada ficha y categoría la llena, y la
 # tienda guarda además la última copia buena de cada ficha en memoria
 # (lib/data/products.ts). Así, la próxima vez que el API se reinicie, esas
 # páginas se sirven igual en vez de dar error. Una por una, sin prisa: es
@@ -601,7 +765,10 @@ if [ "${DESPLIEGUE_CALENTAR:-1}" != "0" ]; then
     galleta="_medusa_cache_id=calentar-cache"
     case "$url" in */us|*/us/*) ;; *) galleta="$galleta; hetna_lang=es" ;; esac
     pagina="$(mktemp)"
-    codigo="$(curl -s -o "$pagina" -w '%{http_code}' --max-time 30 -A 'Mozilla/5.0 (hetna-calentar)' -H "Cookie: $galleta" "$url" 2>/dev/null || true)"
+    respuesta="$(LC_ALL=C curl -s -o "$pagina" -w '%{http_code} %{time_total}' --max-time 30 -A 'Mozilla/5.0 (hetna-calentar)' -H "Cookie: $galleta" "$url" 2>/dev/null || true)"
+    codigo="${respuesta%% *}"
+    # Descansa lo mismo que tardó: así a los clientes les queda media máquina
+    sleep "$(LC_ALL=C awk -v t="${respuesta##* }" 'BEGIN { t += 0; print (t > 3 ? 3 : t) }')" || true
     if [ "$codigo" = "200" ]; then ok=$((ok + 1)); else mal=$((mal + 1)); echo "   ✗ $codigo $url"; fi
     rm -f "$pagina"
   done
@@ -617,7 +784,9 @@ fi
 # la primera vez; después sólo hace las fotos nuevas). DESPLIEGUE_FOTOS=0 lo salta.
 if [ "${DESPLIEGUE_FOTOS:-1}" != "0" ]; then
   if command -v bun >/dev/null 2>&1; then JS=bun; else JS=node; fi
-  nohup "$JS" scripts/calentar-fotos.mjs "$SITIO" > /tmp/hetna-calentar-fotos.log 2>&1 &
+  # 9>&-: si no, se quedaba con el candado y un despliegue en esos minutos decía
+  # "Ya hay otro despliegue corriendo"
+  nohup "$JS" scripts/calentar-fotos.mjs "$SITIO" > /tmp/hetna-calentar-fotos.log 2>&1 9>&- &
   verde "   ✓ optimizando fotos en segundo plano (resultado en /tmp/hetna-calentar-fotos.log)"
 fi
 
