@@ -22,11 +22,14 @@ import { T, useT } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
 import { createPortal } from "react-dom"
 import { PanelRelieve, imagenGrises, levantar, useRelieveVivo } from "./ModeladoRelieve"
-import { llaveRelieve } from "@/lib/relieve/pasos"
+import { componentesDePasos, llaveRelieve } from "@/lib/relieve/pasos"
+import { calcularRelieve, relieveSTL, resolucion } from "@/lib/relieve/relieve"
 import { mandarPaqueteACotizador, materialRouterMDF, slugArchivo } from "@/lib/generador/aCotizador"
-import { mandarACam2D } from "@/lib/generador/aLaboratorio"
+import { mandarACam2D, mandarALaboratorio } from "@/lib/generador/aLaboratorio"
 import { FUENTES, cargarFuente } from "@/lib/generador/fuentes"
 import { textoATrazos } from "@/lib/generador/textoTrazos"
+import { type Pantalla, PANTALLA_DE_FABRICA, guardarPantalla, leerPantalla } from "@/lib/disenador/pantalla"
+import { solidosDeDibujo } from "@/lib/disenador/solidos"
 import { GADGETS, type Valores, valoresIniciales } from "@/lib/disenador/gadgets"
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
 import { BIBLIOTECA, IMANES, type TipoIman, cortarPorLimite, formasDeVector, fraccionar, imanEn, recortar, reparar } from "@/lib/disenador/herramientas"
@@ -659,7 +662,7 @@ export function DisenadorVectorial() {
     return () => clearTimeout(id)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // medida del lienzo (para la cuadrícula) al cambiar la ventana
-  const [, setTamVersion] = useState(0)
+  const [tamVersion, setTamVersion] = useState(0)
   useEffect(() => {
     const el = svgRef.current
     if (!el || typeof ResizeObserver === "undefined") return
@@ -2320,7 +2323,50 @@ export function DisenadorVectorial() {
       ls.push(<line key={`y${i}`} x1={0} y1={py} x2={w} y2={py} className={Math.abs(y) < 1e-6 ? "reja-eje" : "reja-linea"} stroke={Math.abs(y) < 1e-6 ? "#3B4A61" : "#1A2230"} strokeWidth={1} />)
     }
     return ls
-  }, [cuadricula, pasoMm, vista]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cuadricula, pasoMm, vista, tamVersion]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Reglas graduadas (arriba y a la izquierda), en mm, que siguen al zoom y al origen (0,0) del dibujo
+  const reglas = useMemo(() => {
+    const { w, h } = tam.current
+    if (!(w > 0 && h > 0)) return null
+    const G = 16 // grosor de la regla, en px
+    let paso = 1
+    for (const c of [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000]) { paso = c; if (c * vista.z >= 55) break }
+    const menor = paso / 5
+    const xs: React.ReactNode[] = [], ys: React.ReactNode[] = []
+    const x0 = Math.floor(-vista.tx / vista.z / menor) * menor, x1 = (w - vista.tx) / vista.z
+    for (let x = x0, i = 0; x <= x1 && i < 800; x += menor, i++) {
+      const px = x * vista.z + vista.tx
+      if (px < G) continue
+      const mayor = Math.abs(x / paso - Math.round(x / paso)) < 1e-6
+      xs.push(<line key={`a${i}`} x1={px} y1={mayor ? 0 : G - 4} x2={px} y2={G} className="regla-marca" stroke="#55627A" strokeWidth={1} />)
+      if (mayor) xs.push(<text key={`b${i}`} x={px + 2} y={9} className="regla-texto" fill="#9AA6BA" fontSize={9} fontFamily="monospace">{Math.round(x)}</text>)
+    }
+    const y1 = Math.ceil(vista.ty / vista.z / menor) * menor, y0 = -(h - vista.ty) / vista.z
+    for (let y = y1, i = 0; y >= y0 && i < 800; y -= menor, i++) {
+      const py = -y * vista.z + vista.ty
+      if (py < G) continue
+      const mayor = Math.abs(y / paso - Math.round(y / paso)) < 1e-6
+      ys.push(<line key={`c${i}`} x1={mayor ? 0 : G - 4} y1={py} x2={G} y2={py} className="regla-marca" stroke="#55627A" strokeWidth={1} />)
+      if (mayor) ys.push(<text key={`d${i}`} x={9} y={py - 2} className="regla-texto" fill="#9AA6BA" fontSize={9} fontFamily="monospace" transform={`rotate(-90 9 ${py - 2})`}>{Math.round(y)}</text>)
+    }
+    return (
+      <g pointerEvents="none" aria-hidden="true">
+        <rect x={0} y={0} width={w} height={G} className="regla-fondo" fill="#0F141C" opacity={0.94} />
+        <rect x={0} y={0} width={G} height={h} className="regla-fondo" fill="#0F141C" opacity={0.94} />
+        {xs}
+        {ys}
+        <rect x={0} y={0} width={G} height={G} className="regla-fondo" fill="#0F141C" />
+        <text x={2} y={11} className="regla-texto" fill="#9AA6BA" fontSize={8} fontFamily="monospace">mm</text>
+      </g>
+    )
+  }, [vista, tamVersion]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Diagnóstico rápido para la barra de abajo: cuántos vectores hay y cuántos quedaron abiertos (no se pueden vaciar ni levantar)
+  const cuentaVectores = useMemo(() => {
+    const abiertos = visibles.filter((f) => !f.cerrada)
+    return { total: visibles.length, abiertos: abiertos.length, idsAbiertos: abiertos.filter((f) => !capasPorId[f.capa]?.bloqueada).map((f) => f.id) }
+  }, [visibles, capasPorId])
 
   const borrador = useMemo(() => {
     const ref = puntos.length ? puntos[puntos.length - 1].p : null
@@ -2361,13 +2407,34 @@ export function DisenadorVectorial() {
   const [pestana, setPestana] = useState<Pestana>("objeto")
   // Panel de la derecha: se puede esconder para que el dibujo ocupe todo el ancho (se recuerda en este navegador)
   const [panelOculto, setPanelOculto] = useState(false)
+  const alternarPanel = (oculto: boolean) => setPanelOculto(oculto)
+  // La pantalla se recuerda en este navegador: vista 2D/3D, rejilla y su paso, imanes, orto, alturas y panel.
+  // Se lee una vez al abrir (después del primer dibujo, para no desfasar lo que mandó el servidor) y se guarda al cambiar.
+  const pantallaLista = useRef(false)
   useEffect(() => {
-    try { setPanelOculto(localStorage.getItem("hetna_disenador_panel_oculto") === "1") } catch {}
+    let p = leerPantalla(typeof localStorage === "undefined" ? null : localStorage)
+    if (!p) {
+      // quien ya había escondido el panel con la versión anterior lo conserva
+      try { if (localStorage.getItem("hetna_disenador_panel_oculto") === "1") p = { ...PANTALLA_DE_FABRICA, panelOculto: true } } catch {}
+    }
+    if (p) aplicarPantalla(p)
+    pantallaLista.current = true
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const alternarPanel = (oculto: boolean) => {
-    setPanelOculto(oculto)
-    try { localStorage.setItem("hetna_disenador_panel_oculto", oculto ? "1" : "0") } catch {}
+  const aplicarPantalla = (p: Pantalla) => {
+    setVerModo(p.verModo)
+    setVerAlturas(p.verAlturas)
+    setCuadricula(p.cuadricula)
+    setPaso(p.paso)
+    setIman(p.iman)
+    setImanes(new Set(p.imanes))
+    setOrto(p.orto)
+    setPanelOculto(p.panelOculto)
   }
+  useEffect(() => {
+    if (!pantallaLista.current) return
+    guardarPantalla(localStorage, { verModo, verAlturas, cuadricula, paso, iman, imanes: [...imanes], orto, panelOculto })
+  }, [verModo, verAlturas, cuadricula, paso, iman, imanes, orto, panelOculto])
   // cinta de herramientas con pestañas (como Rhino, Vectric o ArtCAM) y destino de los botones de envío en la franja del proyecto
   // copiar / mover / girar tomando un punto como referencia (se toca el punto base y luego el destino)
   const [modoBase, setModoBase] = useState<null | "copiar" | "mover" | "girar">(null)
@@ -2553,7 +2620,65 @@ export function DisenadorVectorial() {
   const hayRelieve = !!doc.relieve?.pasos.length
   const { malla, fina } = useRelieveVivo(doc, hayRelieve)
   const grises = useMemo(() => (verAlturas && verModo !== "3d" ? imagenGrises(malla) : null), [malla, verAlturas, verModo])
+  // sin relieve, la vista 3D enseña lo que saldrá de la máquina: las piezas con cuerpo (cortes, cajeados, barrenos)
+  // y, como líneas sobre la cara, lo que no quita material a fondo (grabados, guías, vectores abiertos)
+  const vista3D = useMemo(() => {
+    if (verModo === "2d" || hayRelieve) return null
+    const capas = new Map(doc.capas.map((c) => [c.id, c]))
+    const visibles = doc.formas.filter((f) => capas.get(f.capa)?.visible !== false)
+    const planas = visibles.map((f) => {
+      const c = capas.get(f.capa)
+      return { pts: aplanar(f), cerrada: !!f.cerrada, op: c && c.maquinar !== false ? operacionDe(c) : "guia", color: c?.color ?? "#1B1B18" }
+    })
+    const r = solidosDeDibujo(planas, doc.hoja)
+    const usadas = new Set(r.usadas)
+    return { ...r, trazos: planas.filter((_, i) => !usadas.has(i)).map((p) => ({ pts: p.pts, cerrada: p.cerrada, color: p.color })) }
+  }, [doc.formas, doc.capas, doc.hoja, verModo, hayRelieve])
+  const nota3D = useMemo(() => {
+    if (!vista3D) return undefined
+    const partes = [
+      vista3D.piezas ? `${vista3D.piezas} ${t(vista3D.piezas === 1 ? "pieza" : "piezas")}` : t("La hoja completa (sin cortes cerrados)"),
+      vista3D.cajeados ? `${vista3D.cajeados} ${t(vista3D.cajeados === 1 ? "cajeado" : "cajeados")} (${(doc.hoja.espesor / 3).toFixed(1)} mm; ${t("la profundidad real se fija en Maquinar")})` : "",
+      vista3D.barrenos ? `${vista3D.barrenos} ${t(vista3D.barrenos === 1 ? "barreno" : "barrenos")}` : "",
+    ]
+    return partes.filter(Boolean).join(" · ")
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vista3D, doc.hoja.espesor])
+  // al partir o juntar la pantalla el lienzo cambia de ancho: se vuelve a encuadrar el dibujo para no dejarlo fuera
+  const modoVisto = useRef(verModo)
+  useEffect(() => {
+    if (modoVisto.current === verModo) return
+    modoVisto.current = verModo
+    if (verModo === "3d") return
+    const id = window.setTimeout(() => ajustarVista(), 60)
+    return () => window.clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [verModo])
   const llavesElegidas = useMemo(() => [...new Set(doc.formas.filter((f) => f.cerrada && sel.includes(f.id)).map(llaveRelieve))], [doc.formas, sel])
+
+  // El relieve pasa directo a «3, 4 y 5 ejes»: ahí se generan el desbaste, el acabado y el G-code.
+  // Se calcula aparte, en calidad normal (250 mil puntos), no con la malla ligera de la vista en vivo.
+  const [mandandoRelieve, setMandandoRelieve] = useState(false)
+  const maquinarRelieve = async () => {
+    if (!doc.relieve?.pasos.length || mandandoRelieve) return
+    setMandandoRelieve(true)
+    try {
+      await new Promise((r) => setTimeout(r, 30)) // deja pintar «Preparando…» antes del cálculo
+      const comp = componentesDePasos(doc.formas, doc.relieve)
+      const m = calcularRelieve(comp, doc.hoja, { res: resolucion(doc.hoja.ancho, doc.hoja.alto, 250_000), suavizado: doc.relieve.suavizado ?? 1, molde: doc.relieve.molde === true })
+      const stl = relieveSTL(m, doc.hoja.espesor, Math.max(1, Math.round(Math.max(m.nx, m.ny) / 700)))
+      try {
+        localStorage.setItem(LLAVE, JSON.stringify(doc))
+      } catch {
+        // sin almacenamiento: el diseño sigue abierto en esta pestaña
+      }
+      if (!(await mandarALaboratorio(`${nombreArchivo}-relieve.stl`, stl, locale))) setAviso("No se pudo pasar a 3 y 4 ejes. Intenta de nuevo.")
+    } catch {
+      setAviso("No se pudo preparar el relieve. Revisa que las formas estén cerradas.")
+    } finally {
+      setMandandoRelieve(false)
+    }
+  }
 
   // ---------------- interfaz ----------------
   useEffect(() => {
@@ -2562,25 +2687,20 @@ export function DisenadorVectorial() {
   const botonesEnvio = (
     <>
       <button type="button" onClick={mandarAlCam} title={t("Mandar al CAM")} style={{ backgroundColor: "#C2560A", color: "#fff" }} className="h-8 whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110">
-              <T>Al CAM</T> →
+              <T>Maquinar</T> →
             </button>
-            <a
-              href={`/${locale}/cam/relieve`}
-              title={t("Relieve 3D (tallado)")}
-              onClick={(ev) => {
-                try {
-                  localStorage.setItem(LLAVE, JSON.stringify(doc))
-                } catch {
-                  // sin almacenamiento: el relieve no podrá traer el diseño
-                }
-                // dentro del programa único del CAM se pasa a Relieve sin recargar (con el diseño nuevo)
-                if (irAHerramientaCam("relieve", { reiniciar: true })) ev.preventDefault()
-              }}
-              style={{ backgroundColor: "#2563EB", color: "#fff" }}
-              className="flex h-8 items-center whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110"
-            >
-              <T>Relieve 3D</T> →
-            </a>
+            {hayRelieve && (
+              <button
+                type="button"
+                onClick={maquinarRelieve}
+                disabled={mandandoRelieve}
+                title={t("Pasa el relieve a 3 y 4 ejes para generar su G-code (desbaste y acabado)")}
+                style={{ backgroundColor: "#2563EB", color: "#fff" }}
+                className="flex h-8 items-center whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110 disabled:opacity-60"
+              >
+                {mandandoRelieve ? <T>Preparando…</T> : <><T>Maquinar relieve</T> →</>}
+              </button>
+            )}
             <button type="button" onClick={mandarAMaquilar} title={t("Mandar a maquilar")} style={{ backgroundColor: "#16794F", color: "#fff" }} className="h-8 whitespace-nowrap rounded-[7px] px-3 text-[12.5px] font-bold hover:brightness-110">
               <T>Maquilar</T>
             </button>
@@ -2693,6 +2813,14 @@ export function DisenadorVectorial() {
         </div>
         </div>
         <div className="flex items-center gap-1 overflow-x-auto border-b border-[#1F2937] bg-[#0F141C] px-2 py-1.5 text-[12.5px]">
+  {/* vista: siempre a la mano, con o sin relieve (como las pestañas 2D / 3D de Vectric y ArtCAM) */}
+  <div role="group" aria-label={t("Vista del diseño")} data-testid="selector-vista" className="sticky left-0 z-10 mr-1 flex shrink-0 items-center gap-0.5 rounded-[8px] bg-[#0B0F15] p-0.5">
+    {([["2d", "2D"], ["ambos", "2D + 3D"], ["3d", "3D"]] as const).map(([m, n]) => (
+      <button key={m} type="button" aria-pressed={verModo === m} onClick={() => setVerModo(m)} title={t(m === "2d" ? "Dibujar en plano" : m === "3d" ? "Ver la pieza en 3D y girarla" : "Dibujo y 3D lado a lado")} className={`h-7 shrink-0 whitespace-nowrap rounded-[6px] px-2.5 text-[12px] font-bold ${verModo === m ? "bg-[#F07A1A] text-white" : "bg-[#1A2230] text-[#C5CEDB] hover:text-white"}`}>
+        {n}
+      </button>
+    ))}
+  </div>
           <BotonBarra onClick={deshacer} disabled={!pasado.current.length} titulo="Deshacer (Ctrl+Z)" color="#3B82F6">↶</BotonBarra>
           <BotonBarra onClick={rehacer} disabled={!futuro.current.length} titulo="Rehacer (Ctrl+Y)" color="#3B82F6">↷</BotonBarra>
           <span className="mx-1 h-5 w-px bg-white/10" />
@@ -2767,15 +2895,10 @@ export function DisenadorVectorial() {
             <IcoBarra color="#22C55E" titulo="Ver todo (F)" onClick={() => ajustarVista()} d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
             <IcoBarra color="#F59E0B" titulo="Elegir todo (Ctrl+A)" onClick={() => setSel(seleccionables.map((x) => x.id))} d="M4 4h16v16H4zM8 12l3 3 5-6" />
             <IcoBarra color="#3B82F6" titulo="Quitar la selección (Esc)" onClick={() => setSel([])} disabled={!sel.length} d="M5 5l14 14M19 5L5 19" />
-            </>
-          )}
-          {cinta === "relieve" && hayRelieve && (
-            <>
-              {([["2d", "2D"], ["ambos", "2D + 3D"], ["3d", "3D"]] as const).map(([m, n]) => (
-                <button key={m} type="button" aria-pressed={verModo === m} onClick={() => setVerModo(m)} className={`h-7 shrink-0 whitespace-nowrap rounded-[6px] px-2 text-[12px] font-bold ${verModo === m ? "bg-[#F07A1A] text-white" : "text-[#C9D2E0] hover:bg-white/10"}`}>
-                  {n}
-                </button>
-              ))}
+            <span className="mx-1 h-5 w-px shrink-0 bg-white/10" />
+            <button type="button" data-testid="pantalla-de-fabrica" onClick={() => { aplicarPantalla({ ...PANTALLA_DE_FABRICA, imanes: [...PANTALLA_DE_FABRICA.imanes] }); setAviso("La pantalla volvió a como viene de fábrica.") }} title={t("Tu pantalla se recuerda en este navegador (vista 2D/3D, rejilla, imanes y panel). Este botón la regresa a como viene de fábrica.")} className="h-8 shrink-0 whitespace-nowrap rounded-[7px] bg-[#1A2230] px-2.5 text-[12px] font-semibold text-[#C5CEDB] hover:text-white">
+              <T>Pantalla de fábrica</T>
+            </button>
             </>
           )}
           {/* envío del diseño: vive en la franja del proyecto; si esa franja no está, queda aquí a la derecha */}
@@ -2784,7 +2907,7 @@ export function DisenadorVectorial() {
         {destinoEnvio && createPortal(botonesEnvio, destinoEnvio)}
 
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className={`relative min-h-0 min-w-0 flex-1 ${hayRelieve && verModo === "3d" ? "hidden" : ""}`}>
+        <div className={`relative min-h-0 min-w-0 flex-1 ${verModo === "3d" ? "hidden" : ""}`}>
           <svg
             ref={svgRef}
             className="absolute inset-0 h-full w-full touch-none select-none"
@@ -2983,7 +3106,24 @@ export function DisenadorVectorial() {
                 </g>
               )
             })()}
+            {reglas}
           </svg>
+
+          {/* lienzo vacío: una guía corta con el paso que sigue (se quita al elegir una herramienta o al haber un dibujo) */}
+          {doc.formas.length === 0 && herr === "seleccionar" && !appVector && (
+            <div className="pointer-events-none absolute inset-0 grid place-items-center px-6">
+              <div className="pointer-events-auto flex max-w-[380px] flex-col items-center gap-2.5 rounded-[12px] border border-[#2B3648] bg-[#111722]/95 p-4 text-center shadow-xl">
+                <p className="m-0 text-[14px] text-white/85"><T>Tu lienzo está vacío. Elige una herramienta de dibujo a la izquierda o abre un archivo para empezar.</T></p>
+                <label className="cursor-pointer rounded-[8px] bg-[#F07A1A] px-4 py-2 text-[13.5px] font-bold hover:bg-[#D96A10]" style={{ color: "#fff" }}>
+                  <T>Abrir DXF, SVG, PDF o AI</T>
+                  <input type="file" accept=".dxf,.svg,.pdf,.ai" className="hidden" onChange={(e) => {
+                    importar(e.target.files?.[0])
+                    e.target.value = ""
+                  }} />
+                </label>
+              </div>
+            </div>
+          )}
 
           {appVector && (
             <PanelAplicacion
@@ -3026,9 +3166,9 @@ export function DisenadorVectorial() {
             </div>
           )}
         </div>
-        {hayRelieve && verModo !== "2d" && (
+        {verModo !== "2d" && (
           <div className="relative min-h-[300px] min-w-0 flex-1 border-t border-[#1F2937] lg:border-l lg:border-t-0">
-            <div className="absolute inset-0"><Vista3D malla={malla} espesor={doc.hoja.espesor} cuatro={false} /></div>
+            <div className="absolute inset-0"><Vista3D malla={hayRelieve ? malla : null} espesor={doc.hoja.espesor} cuatro={false} hoja={doc.hoja} trazos={vista3D?.trazos} solidos={vista3D?.solidos} nota={nota3D} /></div>
           </div>
         )}
         </div>
@@ -3082,7 +3222,7 @@ export function DisenadorVectorial() {
               e.preventDefault()
               ejecutar(comando)
             }}
-            className="order-last flex w-full min-w-0 items-center gap-1.5 lg:order-none lg:w-[180px] lg:shrink-0"
+            className="order-last flex w-full min-w-0 items-center gap-1.5 lg:order-none lg:w-[120px] lg:shrink-0"
           >
             <label htmlFor="comando-disenador" className="font-mono text-[11.5px] font-semibold text-[#8A97AB] lg:sr-only">
               <T>Comando:</T>
@@ -3102,6 +3242,15 @@ export function DisenadorVectorial() {
               ))}
             </datalist>
           </form>
+          <button
+            type="button"
+            onClick={() => cuentaVectores.idsAbiertos.length && setSel(cuentaVectores.idsAbiertos)}
+            disabled={!cuentaVectores.abiertos}
+            title={t(cuentaVectores.abiertos ? "Hay vectores abiertos: no se pueden vaciar ni levantar en relieve. Toca para seleccionarlos y ciérralos con «cerrar» o «unir»." : "Todos los vectores están cerrados")}
+            className={`shrink-0 whitespace-nowrap rounded-[6px] border px-1.5 py-0.5 font-mono text-[11.5px] ${cuentaVectores.abiertos ? "border-[#F07A1A] text-[#F7B27A] hover:bg-[#F07A1A]/15" : "border-transparent text-[#8A97AB]"}`}
+          >
+            {cuentaVectores.total} <T>vectores</T>{cuentaVectores.abiertos > 0 && <> · {cuentaVectores.abiertos} <T>abiertos</T></>}
+          </button>
           {AYUDA[herr] && (
             <span className="hidden min-w-0 flex-1 truncate px-2 text-[12px] text-[#8A97AB] md:block" title={t(AYUDA[herr]!)}>
               <T>{AYUDA[herr]!}</T>
@@ -3140,7 +3289,7 @@ export function DisenadorVectorial() {
               placeholder={modoMedida === "mover" ? t("distancia, X,Y o dist<ángulo") : t("escribe y Enter")}
               inputMode="text"
               aria-label={t("Medidas")}
-              className="w-[170px] lg:w-[125px] lg:focus:w-[190px] rounded-[5px] bg-[#1C2431] px-1.5 py-0.5 font-mono text-[12.5px] text-white outline-none placeholder:text-white/30 focus:ring-1 focus:ring-[#C2560A]"
+              className="w-[170px] lg:w-[100px] lg:focus:w-[190px] rounded-[5px] bg-[#1C2431] px-1.5 py-0.5 font-mono text-[12.5px] text-white outline-none placeholder:text-white/30 focus:ring-1 focus:ring-[#C2560A]"
             />
           </label>
         </div>

@@ -21,6 +21,8 @@ import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
 import type { FresaCam } from "@/lib/data/cam-maquinas"
 import { FRESAS_BASE, leerBase, porGrupo } from "@/lib/hetna/base-herramientas"
 
+import { estadoPista, type PistaTorno } from "@/lib/torno/pista"
+import type { VerificacionTorno } from "@/lib/torno/verificar"
 import { GrabadoTorno } from "./GrabadoTorno"
 import {
   ESPIRAL_INICIAL,
@@ -303,6 +305,30 @@ export function EstudioTorno() {
   const [error, setError] = useState<string | null>(null)
   const [generando, setGenerando] = useState(false)
   const [avisos, setAvisos] = useState<string[]>([])
+  // Verificación del programa: el servidor lo corre completo sobre el bloque y devuelve sólo los números
+  const [verif, setVerif] = useState<VerificacionTorno | null>(null)
+  // Simulación del corte: la pista llega con la vista previa; `avance` va de 0 a 1
+  const [pista, setPista] = useState<PistaTorno | null>(null)
+  const [avanceSim, setAvanceSim] = useState<number | null>(null) // null = se ve la pieza terminada
+  const [corriendo, setCorriendo] = useState(false)
+  const [velSim, setVelSim] = useState(1)
+  useEffect(() => {
+    if (!corriendo) return
+    let id = 0, antes = performance.now()
+    const paso = (ahora: number) => {
+      const dt = (ahora - antes) / 1000
+      antes = ahora
+      setAvanceSim((v) => {
+        const n = Math.min(1, (v ?? 0) + (dt * velSim) / 24) // 24 s a velocidad normal
+        if (n >= 1) setCorriendo(false)
+        return n
+      })
+      id = requestAnimationFrame(paso)
+    }
+    id = requestAnimationFrame(paso)
+    return () => cancelAnimationFrame(id)
+  }, [corriendo, velSim])
+  const simVisor = useMemo(() => (pista && avanceSim !== null ? { pista, avance: avanceSim } : null), [pista, avanceSim])
 
   const [estrias, setEstrias] = useState<Estrias>(ESTRIAS_INICIALES)
   const [espiral, setEspiral] = useState<Espiral>(ESPIRAL_INICIAL)
@@ -472,6 +498,10 @@ export function EstudioTorno() {
     setGcode(null)
     setInfo(null)
     setAvisos([])
+    setVerif(null)
+    setPista(null)
+    setAvanceSim(null)
+    setCorriendo(false)
   }
 
   function cargarEjemplo(i: number) {
@@ -537,6 +567,8 @@ export function EstudioTorno() {
       setGcode(data.vista ?? "")
       setLineasOcultas(data.lineasOcultas ?? 0)
       setAvisos(data.avisos ?? [])
+      setVerif(data.verificacion?.revisado ? data.verificacion : null)
+      setPista(data.simulacion?.etapas?.length ? data.simulacion : null)
       setInfo(
         `${data.longitudTotalMm.toFixed(0)} mm de largo · Ø máximo ${(data.radioMaximoMm * 2).toFixed(1)} mm · ` +
           `${data.totalLineas.toLocaleString("es-MX")} líneas · unos ${Math.max(1, Math.round(data.minutosEstimados))} min de corte`
@@ -590,7 +622,7 @@ export function EstudioTorno() {
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_340px]">
       <div className="flex min-w-0 flex-col gap-5">
-        <section className={caja}>
+        <section id="pieza-torno" className={`${caja} scroll-mt-[120px]`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[17px] font-bold text-[#1B1B18]"><T>Tu pieza</T></h2>
             <div className="flex flex-wrap gap-1.5">
@@ -622,8 +654,58 @@ export function EstudioTorno() {
           <div className="mt-3">
             {vista === "3d" ? (
               <>
-                <Visor3DTorno segmentos={segmentos} tallados={tallados} anchoFresa={toolDiameterMm} bloque={stockWidthMm} encuadre={encuadre} />
+                <Visor3DTorno segmentos={segmentos} tallados={tallados} anchoFresa={toolDiameterMm} bloque={stockWidthMm} encuadre={encuadre} sim={simVisor} />
                 <p className="mt-2 text-[12px] text-[#6B6A63]"><T>Arrastra para girar, pellizca o usa la rueda para acercar.</T></p>
+                {pista && (
+                  <div className="mt-3 rounded-[10px] border border-[#E7E4DC] bg-[#FAF9F6] p-3" data-testid="simulacion-torno">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (corriendo) return setCorriendo(false)
+                          if (avanceSim === null || avanceSim >= 1) setAvanceSim(0)
+                          setCorriendo(true)
+                        }}
+                        className="rounded-[8px] bg-[#C2560A] px-3 py-1.5 text-[13.5px] font-bold text-white hover:brightness-110"
+                      >
+                        <Tr>{corriendo ? "⏸ Pausa" : avanceSim === null ? "▶ Ver el corte" : avanceSim >= 1 ? "↺ Repetir" : "▶ Seguir"}</Tr>
+                      </button>
+                      <input
+                        type="range"
+                        min={0}
+                        max={1000}
+                        value={Math.round((avanceSim ?? 0) * 1000)}
+                        onChange={(ev) => {
+                          setCorriendo(false)
+                          setAvanceSim(Number(ev.target.value) / 1000)
+                        }}
+                        aria-label="Avance de la simulación"
+                        className="min-w-[120px] flex-1 accent-[#C2560A]"
+                      />
+                      <select value={velSim} onChange={(ev) => setVelSim(Number(ev.target.value))} aria-label="Velocidad de la simulación" className="rounded-[8px] border border-[#D9D4C8] bg-white px-2 py-1.5 text-[13px] text-[#1B1B18]">
+                        <option value={0.5}>×0.5</option>
+                        <option value={1}>×1</option>
+                        <option value={3}>×3</option>
+                        <option value={8}>×8</option>
+                      </select>
+                      {avanceSim !== null && (
+                        <button type="button" onClick={() => { setCorriendo(false); setAvanceSim(null) }} className="rounded-[8px] border border-[#D9D4C8] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#1B1B18]">
+                          <T>Ver pieza terminada</T>
+                        </button>
+                      )}
+                    </div>
+                    <p className="m-0 mt-2 text-[12.5px] text-[#4A4943]">
+                      {avanceSim === null ? (
+                        <T>Mira cómo la fresa va redondeando y bajando el bloque, pasada por pasada.</T>
+                      ) : (
+                        <Tr>{`Pasada ${estadoPista(pista, avanceSim, 8).etapa + 1} de ${pista.etapas.length}: ${estadoPista(pista, avanceSim, 8).titulo}`}</Tr>
+                      )}
+                    </p>
+                    <p className="m-0 mt-1 text-[12px] text-[#6B6A63]">
+                      <Tr>{pista.tallados ? "Es una vista para entender el orden del corte, no el tiempo real. Las estrías, espirales, grabados y relieves no se animan: se ven en la pieza terminada." : "Es una vista para entender el orden del corte, no el tiempo real de máquina."}</Tr>
+                    </p>
+                  </div>
+                )}
               </>
             ) : (
               <Perfil segmentos={segmentos} bloque={stockWidthMm} />
@@ -768,6 +850,53 @@ export function EstudioTorno() {
               <p className="mt-3 rounded-[10px] bg-[#FDECEC] px-3 py-2 text-[14px] text-[#9B1C1C]"><Tr>{error}</Tr></p>
             )}
             {info && <p className="mt-3 text-[14px] font-semibold text-[#16794F]"><Tr>{info}</Tr></p>}
+            {pista && (
+              <button
+                type="button"
+                onClick={() => {
+                  setVista("3d")
+                  setAvanceSim(0)
+                  setCorriendo(true)
+                  document.getElementById("pieza-torno")?.scrollIntoView({ behavior: "smooth", block: "start" })
+                }}
+                className="mt-3 rounded-[8px] border border-[#C2560A] bg-white px-3 py-1.5 text-[13.5px] font-bold text-[#B34D07] hover:bg-[#FFF1E6]"
+              >
+                <T>▶ Ver el corte en 3D</T>
+              </button>
+            )}
+            {verif && (
+              <div className="mt-3" data-testid="verificacion-torno">
+                <p className="m-0 text-[13px] font-bold text-[#1B1B18]"><T>Revisión del programa</T> <span className="font-normal text-[#6B6A63]"><T>(lo corrimos completo sobre tu bloque)</T></span></p>
+                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {([
+                    ["Cortó de más", verif.cortoDeMas > 0 ? `${verif.cortoDeMas.toFixed(1)} mm` : "No", verif.cortoDeMas > 0],
+                    ["Rápidos contra material", verif.rapidos > 0 ? String(verif.rapidos) : "Libre", verif.rapidos > 0],
+                    ["Sobrante (95 %)", `${verif.sobrante95.toFixed(2)} mm`, false],
+                  ] as [string, string, boolean][]).map(([nombre, valor, mal]) => (
+                    <div key={nombre} className={`rounded-[10px] border px-3 py-2 ${mal ? "border-[#E5484D] bg-[#FDECEC]" : "border-[#E7E4DC] bg-[#FAF9F6]"}`}>
+                      <p className="m-0 text-[11.5px] uppercase tracking-[0.06em] text-[#6B6A63]"><Tr>{nombre}</Tr></p>
+                      <p className={`m-0 text-[17px] font-bold ${mal ? "text-[#9B1C1C]" : "text-[#16794F]"}`}><Tr>{valor}</Tr></p>
+                    </div>
+                  ))}
+                </div>
+                {verif.cortoDeMas > 0 && (
+                  <p className="mt-2 rounded-[10px] bg-[#FDECEC] px-3 py-2 text-[13px] text-[#9B1C1C]">
+                    <Tr>{`El programa se mete ${verif.cortoDeMas.toFixed(1)} mm por debajo de tu pieza${verif.cortoDeMasEn ? `, cerca de los ${verif.cortoDeMasEn[0]} mm a lo largo` : ""}. No lo cortes así: revisa los radios de ese tramo y la profundidad de los tallados.`}</Tr>
+                  </p>
+                )}
+                {verif.rapidos > 0 && (
+                  <p className="mt-2 rounded-[10px] bg-[#FDECEC] px-3 py-2 text-[13px] text-[#9B1C1C]">
+                    <Tr>{`${verif.rapidos} movimientos rápidos entran hasta ${verif.rapidoHondo.toFixed(1)} mm en material sin cortar (el primero, en la línea ${verif.rapidoLinea.toLocaleString("es-MX")} del archivo). Sube la altura segura o revisa el ancho del bloque.`}</Tr>
+                  </p>
+                )}
+                {verif.sobranteMax > 1 && verif.cortoDeMas === 0 && (
+                  <p className="mt-2 text-[12.5px] text-[#6B6A63]">
+                    <Tr>{`Junto a los escalones queda material de hasta ${verif.sobranteMax.toFixed(1)} mm: es donde la fresa no cabe.`}</Tr>
+                  </p>
+                )}
+                {verif.motivo && <p className="mt-1 text-[12px] text-[#6B6A63]"><Tr>{verif.motivo}</Tr></p>}
+              </div>
+            )}
             {avisos.map((a, i) => (
               <p key={i} className="mt-2 rounded-[10px] bg-[#FFF8EC] px-3 py-2 text-[13px] text-[#7A4A06]">
                 ⚠ <Tr>{a}</Tr>

@@ -138,7 +138,7 @@ export function MarcoLaboratorio({
         <iframe
           ref={marco}
           src={src}
-          title="Laboratorio CAM 3, 4 y 5 ejes"
+          title="Laboratorio CAM 3 y 4 ejes"
           className={`block w-full border-0 bg-[#0F1115] ${pantallaCompleta ? "h-[calc(100dvh-3.5rem)] min-h-[560px]" : "h-[calc(100vh-64px)] min-h-[720px]"}`}
           allow="fullscreen; clipboard-write"
           // En /us (o con EN elegido) el laboratorio se traduce con el diccionario del sitio

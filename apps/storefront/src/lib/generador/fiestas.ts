@@ -128,7 +128,7 @@ const huevo = (cx: number, cy: number, h: number): P[] =>
     return [cx + (h / 2) * k * Math.cos(t), cy + (h / 2) * y] as P
   })
 /** Birrete sólido de ancho `w`: tapa en rombo, gorro abajo y la borla colgando junto al gorro. */
-const birrete = (cx: number, y: number, w: number): P[] => {
+export const birrete = (cx: number, y: number, w: number): P[] => {
   const h = w * 0.28
   const tapa: P[] = [[cx - w / 2, y + h], [cx, y + h * 1.6], [cx + w / 2, y + h], [cx, y + h * 0.4]]
   const gorro: P[] = [[cx - w * 0.3, y + h * 0.75], [cx - w * 0.3, y], [cx, y - h * 0.25], [cx + w * 0.3, y], [cx + w * 0.3, y + h * 0.75]]
@@ -169,7 +169,7 @@ export const calabaza = (cx: number, cy: number, w: number): P[] => {
 }
 
 /** Corona de rey sólida (adorno), de ancho w con la base en (cx, y). */
-const coronita = (cx: number, y: number, w: number): P[] => {
+export const coronita = (cx: number, y: number, w: number): P[] => {
   const h = w * 0.7
   return [[cx - w / 2, y], [cx + w / 2, y], [cx + w / 2, y + h], [cx + w / 4, y + h * 0.55], [cx, y + h], [cx - w / 4, y + h * 0.55], [cx - w / 2, y + h]]
 }

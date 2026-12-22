@@ -278,6 +278,9 @@ def _largo(pts) -> float:
 #   - Richauto DSP no acepta comentarios ni pausa a mitad del programa: el
 #     archivo sale sin comentarios y con una sola herramienta.
 #   - Syntec es tipo Fanuc: "%" al principio y al final y número de programa.
+# Controladores donde «G4 P3» espera 3 segundos (en Mach3 es así de fábrica; si alguien marcó «G04 Dwell in ms»
+# en su configuración, la pausa dura 3 milésimas: no estorba, pero tampoco protege).
+POSTS_G4_SEGUNDOS = {"mach3", "grbl", "linuxcnc", "centroid", "centroid_pulg", "shopbot", "shopbot_pulg"}
 POSTS = {
     "mach3": {"inicio": ["G21 G90 G17 G94"], "fin": "M30", "pausa": "M0", "comentarios": True, "envolver": False, "programa": None, "crlf": False},
     "grbl": {"inicio": ["G21 G90 G17 G94"], "fin": "M30", "pausa": "M0", "comentarios": True, "envolver": False, "programa": None, "crlf": False},
@@ -580,6 +583,133 @@ def con_cero_z_en_cama(lineas: list[str], espesor: float) -> list[str]:
         codigo = re.sub(r"(?<![A-Za-z])Z(-?\d+(?:\.\d+)?)", lambda m: "Z" + _num_g(float(m.group(1)) + espesor), codigo)
         salida.append(codigo + sep + nota)
     return salida
+
+
+_G1_XY = re.compile(r"^G1 X(-?\d+\.\d+) Y(-?\d+\.\d+) F(\d+)$")
+_POS_XY = re.compile(r"(?<![A-Za-z])([XY])(-?\d+(?:\.\d+)?)")
+
+
+def _circulo(a, b, c):
+    """Centro y radio del círculo que pasa por tres puntos; None si están en línea."""
+    d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]))
+    if abs(d) < 1e-9:
+        return None
+    a2, b2, c2 = a[0] ** 2 + a[1] ** 2, b[0] ** 2 + b[1] ** 2, c[0] ** 2 + c[1] ** 2
+    cx = (a2 * (b[1] - c[1]) + b2 * (c[1] - a[1]) + c2 * (a[1] - b[1])) / d
+    cy = (a2 * (c[0] - b[0]) + b2 * (a[0] - c[0]) + c2 * (b[0] - a[0])) / d
+    return cx, cy, math.hypot(a[0] - cx, a[1] - cy)
+
+
+def _es_arco(pts, tol: float):
+    """Si los puntos (5 o más) caen sobre un mismo arco devuelve (cx, cy, r, horario).
+    Condiciones: todos los puntos a menos de `tol` del círculo, siempre girando
+    hacia el mismo lado, cada tramo corto frente al radio (un hexágono no es un
+    círculo) y el arco completo de media vuelta o menos."""
+    if len(pts) < 5:
+        return None
+    c = _circulo(pts[0], pts[len(pts) // 2], pts[-1])
+    if not c:
+        return None
+    cx, cy, r = c
+    if r < 0.3 or r > 5000:
+        return None
+    giro = 0.0
+    lado = 0
+    for i, p in enumerate(pts):
+        if abs(math.hypot(p[0] - cx, p[1] - cy) - r) > tol:
+            return None
+        if i == 0:
+            continue
+        q = pts[i - 1]
+        cuerda = math.hypot(p[0] - q[0], p[1] - q[1])
+        if cuerda > 2 * r:
+            return None
+        paso = 2 * math.asin(min(1.0, cuerda / (2 * r)))
+        # flecha del tramo: lo que la recta se mete respecto al arco verdadero
+        if paso > math.radians(30) or r * (1 - math.cos(paso / 2)) > 0.1:
+            return None
+        cruz = (q[0] - cx) * (p[1] - cy) - (q[1] - cy) * (p[0] - cx)
+        s = 1 if cruz > 0 else -1
+        if lado and s != lado:
+            return None
+        lado = s
+        giro += paso
+        if giro > math.pi + 1e-6:
+            return None
+    return cx, cy, r, lado < 0
+
+
+def con_arcos(lineas: list[str], tol: float = 0.01) -> tuple[list[str], int]:
+    """Cambia las tiras de tramos rectos cortos que forman una curva por arcos
+    G2/G3 (plano XY, centro con I J medidos desde el punto de inicio). El
+    programa sale más corto y la máquina recorre la curva de un jalón en vez de
+    frenar en cada tramito. Sólo toca tramos en XY al mismo avance y sin Z: las
+    bajadas, rampas, pestañas y traslados quedan igual. Devuelve las líneas y
+    cuántos arcos escribió."""
+    salida: list[str] = []
+    arcos = 0
+    x = y = 0.0
+    i = 0
+    n = len(lineas)
+    while i < n:
+        m = _G1_XY.match(lineas[i])
+        if not m:
+            l = lineas[i]
+            if not l.startswith(("(", ";")):
+                for eje, v in _POS_XY.findall(l.partition("(")[0]):
+                    if eje == "X":
+                        x = float(v)
+                    else:
+                        y = float(v)
+            salida.append(l)
+            i += 1
+            continue
+        # tira de G1 X Y seguidos con el mismo avance
+        f = m.group(3)
+        j = i
+        pts = [(x, y)]
+        while j < n:
+            mj = _G1_XY.match(lineas[j])
+            if not mj or mj.group(3) != f:
+                break
+            pts.append((float(mj.group(1)), float(mj.group(2))))
+            j += 1
+        k = 0  # pts[k] es donde está la fresa; lineas[i + k] lleva a pts[k + 1]
+        while k < len(pts) - 1:
+            fin = None
+            if k + 4 < len(pts) and _es_arco(pts[k:k + 5], tol):
+                e = k + 4
+                arco = _es_arco(pts[k:e + 1], tol)
+                while e + 1 < len(pts) and e - k < 400:
+                    sig = _es_arco(pts[k:e + 2], tol)
+                    if not sig:
+                        break
+                    e += 1
+                    arco = sig
+                fin = e
+            if fin is None:
+                salida.append(lineas[i + k])
+                k += 1
+                continue
+            cx, cy, r, horario = arco
+            ini, ult = pts[k], pts[fin]
+            # centro sobre la mediatriz de inicio y fin (ya redondeados a milésimas):
+            # así el radio medido desde los dos extremos es el mismo y el control no lo rechaza
+            mx, my = (ini[0] + ult[0]) / 2, (ini[1] + ult[1]) / 2
+            dx, dy = ult[0] - ini[0], ult[1] - ini[1]
+            media = math.hypot(dx, dy) / 2
+            alto = math.sqrt(max(r * r - media * media, 0.0))
+            nx, ny = -dy / (2 * media), dx / (2 * media)
+            if (mx + nx * alto - cx) ** 2 + (my + ny * alto - cy) ** 2 > (mx - nx * alto - cx) ** 2 + (my - ny * alto - cy) ** 2:
+                alto = -alto
+            cx, cy = mx + nx * alto, my + ny * alto
+            ij = [f"{v:.3f}".replace("-0.000", "0.000") for v in (cx - ini[0], cy - ini[1])]
+            salida.append(f"{'G2' if horario else 'G3'} X{ult[0]:.3f} Y{ult[1]:.3f} I{ij[0]} J{ij[1]} F{f}")
+            arcos += 1
+            k = fin
+        x, y = pts[-1]
+        i = j
+    return salida, arcos
 
 
 def texto_para_maquina(lineas: list[str], post: str) -> str:
@@ -1035,6 +1165,26 @@ def forma_incrustable(polys, r: float, holgura: float):
     return [p for p in getattr(forma, "geoms", [forma]) if isinstance(p, Polygon) and p.area > 0.5]
 
 
+def _enlazar_en_el_fondo(g, anillo, z: float, alcance: float, permitida):
+    """Si la fresa ya está cortando a la profundidad `z` y el anillo queda cerca, devuelve los puntos para
+    pasar a él y recorrerlo sin subir (el primero es el enlace). Devuelve None si hay que subir como siempre:
+    la fresa está arriba, el anillo queda lejos o el camino recto tocaría la pared o una isla.
+    En un anillo cerrado se entra por su punto más cercano, para que el enlace sea lo más corto posible."""
+    if g.sinz or g.laser or not g.ubicado or abs(g.z - z) > 1e-4 or z >= 0:
+        return None
+    pts = list(anillo)
+    cerrado = len(pts) > 3 and math.hypot(pts[0][0] - pts[-1][0], pts[0][1] - pts[-1][1]) < 1e-3
+    if cerrado:
+        k = min(range(len(pts) - 1), key=lambda i: math.hypot(pts[i][0] - g.x, pts[i][1] - g.y))
+        pts = pts[k:-1] + pts[:k] + [pts[k]]
+    d = math.hypot(pts[0][0] - g.x, pts[0][1] - g.y)
+    if d > alcance + 1e-6:
+        return None
+    if d > 1e-4 and not LineString([(g.x, g.y), pts[0]]).within(permitida):
+        return None
+    return pts
+
+
 def op_cajeado(g, polys, r, prof, receta, traslape, avisos, sobre=0.0, alivio="ninguno"):
     region = aliviar(_region(polys), r, False, alivio)
     if region.is_empty:
@@ -1075,11 +1225,20 @@ def op_cajeado(g, polys, r, prof, receta, traslape, avisos, sobre=0.0, alivio="n
                 if repaso:
                     anillos_por_nivel.append(repaso)
         hechas += 1
+        # Por dónde puede andar el centro de la fresa sin tocar la pared (con su sobrematerial)
+        permitida = parte.buffer(-(r + max(0.0, sobre)) + 1e-4, join_style=1, quad_segs=8)
         for z in _profundidades(prof, receta["profundidad_pasada"]):
             # de adentro hacia afuera: la orilla queda al final, más limpia
             for nivel in reversed(anillos_por_nivel):
                 for anillo in nivel:
-                    if len(anillo) >= 2:
+                    if len(anillo) < 2:
+                        continue
+                    enlazado = _enlazar_en_el_fondo(g, anillo, z, 2 * paso, permitida)
+                    if enlazado:
+                        # la fresa ya está abajo y el anillo queda a un paso: se pasa cortando, sin subir ni volver a entrar
+                        for x, y in enlazado:
+                            g.mover(x, y, receta["avance"])
+                    else:
                         _recorrer(g, anillo, z, receta["avance"], receta["penetracion"] * 0.5)
             g.subir()
         if sobre > 0:
@@ -1588,6 +1747,18 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
             # cero con la fresa tocando el material.
             g.emitir(f"G0 Z{seguridad:.3f}")
         herramienta_actual = None
+        # Pausa para que el husillo tome velocidad después de M3 (segundos; 0 = sin pausa). Sólo en los
+        # controladores donde «G4 P» va en segundos: en los tipo Fanuc la P son milisegundos y la pausa no serviría.
+        topes: dict[str, float] = {}  # lo que hubo que recortar a la ficha de la máquina (para avisarlo una vez)
+        espera_pendiente = False
+        try:
+            espera_husillo = float(maquina.get("espera_husillo", config.get("espera_husillo", 3)))  # es dato de la máquina
+        except (TypeError, ValueError):
+            espera_husillo = 3.0
+        if not (math.isfinite(espera_husillo) and 0 <= espera_husillo <= 30):
+            return error("entrada_invalida", "La espera del husillo no es válida.", "Captúrala en segundos, entre 0 y 30 (0 = sin espera).")
+        if post not in POSTS_G4_SEGUNDOS or tipo_maquina != "router":
+            espera_husillo = 0.0
         refri_actual = None  # "M7" o "M8" mientras esté prendido
         rpm_actual = None
         herramientas_t: list = []  # (herramienta, número T) con cambiador automático
@@ -1629,6 +1800,20 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                         if not (math.isfinite(v) and lo <= v <= hi):
                             return error("entrada_invalida", f"Operación {i}: el valor de {campo} no es válido.", f"Captúralo entre {lo} y {hi}.")
                         receta[llave] = int(round(v)) if campo == "rpm" else v
+                # La ficha de la máquina manda: el programa nunca pide más rpm ni más avance de lo que da.
+                # Si se bajan las rpm, el avance baja en la misma proporción (misma viruta por filo: no se fuerza la fresa).
+                if tipo_maquina == "router":
+                    rpm_tope, av_tope = _positivo(maquina.get("rpm_max")), _positivo(maquina.get("avance_max"))
+                    if rpm_tope and receta["rpm"] > rpm_tope:
+                        k = rpm_tope / receta["rpm"]
+                        receta["rpm"] = int(rpm_tope)
+                        receta["avance"] = max(10.0, round(receta["avance"] * k))
+                        receta["penetracion"] = max(5.0, round(receta["penetracion"] * k))
+                        topes["rpm"] = rpm_tope
+                    if av_tope and (receta["avance"] > av_tope or receta["penetracion"] > av_tope):
+                        receta["avance"] = min(receta["avance"], av_tope)
+                        receta["penetracion"] = min(receta["penetracion"], av_tope)
+                        topes["avance"] = av_tope
                 sobre = float(op.get("sobrematerial") or 0)
                 if not (math.isfinite(sobre) and 0 <= sobre <= 5):
                     return error("entrada_invalida", f"Operación {i}: el sobrematerial no es válido.", "Captúralo en mm, entre 0 y 5.")
@@ -1678,6 +1863,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                     g.emitir(f"M3 S{receta['rpm']}")
                     herramienta_actual = herramienta
                     rpm_actual = receta["rpm"]
+                    espera_pendiente = True
                 elif herramienta_actual != herramienta:
                     if herramienta_actual is not None:
                         if not perfil["pausa"]:
@@ -1694,6 +1880,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                     g.emitir(f"M3 S{receta['rpm']}")
                     herramienta_actual = herramienta
                     rpm_actual = receta["rpm"]
+                    espera_pendiente = True
                 elif rpm_actual != receta["rpm"]:
                     g.emitir(f"S{receta['rpm']}")
                     rpm_actual = receta["rpm"]
@@ -1705,6 +1892,11 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                     if refri:
                         g.emitir(refri)
                     refri_actual = refri
+                # el husillo acaba de encender: se le da tiempo de tomar velocidad antes de bajar a cortar
+                if espera_pendiente:
+                    if espera_husillo > 0:
+                        g.emitir(f"G4 P{_num_g(espera_husillo)}")
+                    espera_pendiente = False
                 if tipo in ("corte", "fuera", "dentro"):
                     largo_pest = float(op.get("largo_pestana", 6.0))
                     if not (math.isfinite(largo_pest) and 1 <= largo_pest <= 50):
@@ -1777,10 +1969,20 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
         # aparte va la versión con comentarios para la simulación (trae el
         # diámetro de cada fresa)
         lineas_maquina = con_cero_z_en_cama(g.lineas, espesor) if cero_z_cama else g.lineas
+        # Arcos G2/G3 (opcional, apagado de fábrica): las curvas salen como arcos y no como cientos de rectas
+        con_arcos_g = bool(config.get("arcos")) and not perfil.get("formato")
+        n_arcos = 0
+        if config.get("arcos") and perfil.get("formato"):
+            avisos.append("Los arcos G2/G3 no aplican a este formato de archivo: el programa salió con tramos rectos.")
+        if con_arcos_g:
+            antes = len(lineas_maquina)
+            lineas_maquina, n_arcos = con_arcos(lineas_maquina)
+            if n_arcos:
+                avisos.append(f"Curvas con arcos G2/G3: {n_arcos} arcos, {antes - len(lineas_maquina)} líneas menos. El centro va con I J medidos desde el inicio del arco (incremental): en Mach3 revisa que «IJ Mode» esté en «Inc». Corre primero un corte en el aire.")
         with open(ruta_salida, "w", encoding="utf-8", newline="") as f:
             f.write(texto_para_maquina(lineas_maquina, post))
         # la vista previa y el simulador siempre trabajan con Z0 arriba del material
-        if not perfil["comentarios"] or cero_z_cama:
+        if not perfil["comentarios"] or cero_z_cama or n_arcos:
             with open(ruta_salida + ".sim", "w", encoding="utf-8") as f:
                 f.write("\n".join(g.lineas) + "\n")
         todos = [p for t in trazos for p in t.pts]
@@ -1789,6 +1991,10 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
         if (min(xs) < -0.01 or min(ys) < -0.01) and origen_xy == "bi":
             avisos.append("El dibujo tiene partes con X o Y negativas: revisa el origen antes de cortar.")
         avisos.extend(avisos_de_maquina(maquina, tipo_maquina, g.lineas, xs, ys, espesor, seguridad))
+        if "rpm" in topes:
+            avisos.append(f"Las rpm se bajaron a {topes['rpm']:.0f}, el tope de tu husillo, y el avance en la misma proporción para no forzar la fresa.")
+        if "avance" in topes:
+            avisos.append(f"El avance se limitó a {topes['avance']:.0f} mm/min, el tope de tu máquina: el programa ya sale con ese avance.")
         return {
             "ok": True,
             "plan": {

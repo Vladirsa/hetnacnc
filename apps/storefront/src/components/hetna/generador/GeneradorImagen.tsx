@@ -13,10 +13,11 @@ import { SelectorModos, type Modo } from "./SelectorModos"
 const GeneradorGrabado = dynamic(() => import("./GeneradorGrabado").then((x) => x.GeneradorGrabado))
 const GeneradorRelieve = dynamic(() => import("./GeneradorRelieve").then((x) => x.GeneradorRelieve))
 const GeneradorVectorizador = dynamic(() => import("./GeneradorVectorizador").then((x) => x.GeneradorVectorizador))
+const GeneradorMulticapa = dynamic(() => import("./GeneradorMulticapa").then((x) => x.GeneradorMulticapa))
 const GeneradorOrganizadorFoto = dynamic(() => import("./GeneradorOrganizadorFoto").then((x) => x.GeneradorOrganizadorFoto))
 
 
-export type ModoImagen = "vectorizar" | "grabado" | "relieve" | "organizador"
+export type ModoImagen = "vectorizar" | "multicapa" | "grabado" | "relieve" | "organizador"
 
 const MODOS: Modo<ModoImagen>[] = [
   {
@@ -29,6 +30,18 @@ const MODOS: Modo<ModoImagen>[] = [
         <path d="M8 32c6-2 9-8 11-14M32 8c-8 2-12 7-13 10" />
         <circle cx="8" cy="32" r="3" />
         <circle cx="32" cy="8" r="3" />
+      </>
+    ),
+  },
+  {
+    id: "multicapa",
+    slug: "imagen-multicapa",
+    nombre: "Multicapa",
+    nota: "Tu imagen en 2 a 5 capas, o en mandala",
+    icono: (
+      <>
+        <path d="M20 5l15 8-15 8-15-8z" />
+        <path d="M5 20l15 8 15-8M5 27l15 8 15-8" />
       </>
     ),
   },
@@ -75,6 +88,7 @@ export function GeneradorImagen({ modoInicial = "vectorizar" }: { modoInicial?: 
   const [modo, setModo] = useState<ModoImagen>(modoInicial)
   const cabecera = <SelectorModos titulo="Imagen" modos={MODOS} modo={modo} cambiar={setModo} />
   if (modo === "vectorizar") return <GeneradorVectorizador cabecera={cabecera} />
+  if (modo === "multicapa") return <GeneradorMulticapa cabecera={cabecera} />
   if (modo === "organizador") return <GeneradorOrganizadorFoto cabecera={cabecera} />
   // grabado y relieve tienen su propia pantalla: se pintan con el tema oscuro del estudio
   return <div className="tema-estudio flex-1">{modo === "grabado" ? <GeneradorGrabado cabecera={cabecera} /> : <GeneradorRelieve cabecera={cabecera} />}</div>

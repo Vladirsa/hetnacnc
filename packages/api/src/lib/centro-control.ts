@@ -52,6 +52,26 @@ export function estadoRespaldo(ahora = Date.now(), leer: (f: string) => string =
 
 export const ADMIN = (process.env.ADMIN_PANEL_URL || `${STORE_URL}/dashboard`).replace(/\/$/, "")
 const HORAS_SIN_ENVIAR = () => Number(process.env.CONTROL_HORAS_SIN_ENVIAR ?? 48)
+/** Horas que se espera a que salga solo el correo con el archivo antes de avisar que no se entregó. */
+const HORAS_ENTREGA_DIGITAL = () => Number(process.env.CONTROL_HORAS_ENTREGA_DIGITAL ?? 6)
+
+/**
+ * Qué avisar de un pedido pagado y sin envío marcado:
+ *  - "ninguno": es un pedido digital cuyo archivo ya salió solo (no hay nada que enviar).
+ *  - "entrega_digital": digital con archivo propio (se entrega solo) que no se pudo entregar.
+ *  - "sin_enviar": lo demás (físicos y servicios que entrega el taller): la regla de siempre.
+ */
+export function tipoDeSinEnviar(o: any): "ninguno" | "entrega_digital" | "sin_enviar" {
+  const metodos = o?.shipping_methods || []
+  // Sólo cuenta como digital con métodos de envío y todos "Entrega digital"
+  const digital = metodos.length > 0 && metodos.every((m) => /entrega digital/i.test(String(m?.name || "")))
+  if (!digital) return "sin_enviar"
+  const meta = o?.metadata || {}
+  // Digital pero sin archivo propio (un servicio): lo entrega el taller, aplica la regla de siempre
+  if (meta.digital_no_aplica) return "sin_enviar"
+  if (meta.digital_delivery_sent_at) return "ninguno"
+  return "entrega_digital"
+}
 
 /** Día (AAAA-MM-DD) en hora del centro de México: "Ventas por día" agrupa por
  *  el día de México, no el de UTC (una venta a las 19:00 ya era "mañana" en UTC). */
@@ -60,7 +80,7 @@ export const diaMx = (d: Date | string | number) => new Date(d).toLocaleDateStri
 export type Nivel = "rojo" | "ambar" | "azul"
 export type Aviso = {
   nivel: Nivel
-  tipo: string // pedido_sin_enviar | guia_error | saldo_envios | saldo_servicio | limite_servicio | vencimiento | servicio_sin_leer | resena_mala | reclamo | devolucion | cancelacion | sobrepeso | evidencia | verificacion | taller_por_aprobar | cotizador | sin_pagar
+  tipo: string // pedido_sin_enviar | entrega_digital | guia_error | saldo_envios | saldo_servicio | limite_servicio | vencimiento | servicio_sin_leer | resena_mala | reclamo | devolucion | cancelacion | sobrepeso | evidencia | verificacion | taller_por_aprobar | cotizador | sin_pagar
   titulo: string
   detalle?: string
   url?: string
@@ -121,6 +141,8 @@ export async function calcularCentroControl(container, { dias = 30 }: { dias?: n
             "created_at",
             "canceled_at",
             "email",
+            "metadata",
+            "shipping_methods.name",
             ...CAMPOS_PAGO,
             "fulfillments.id",
             "fulfillments.shipped_at",
@@ -268,7 +290,18 @@ export async function calcularCentroControl(container, { dias = 30 }: { dias?: n
     if (o.status === "canceled" || !pagada(o)) continue
     const enviado = (o.fulfillments || []).some((f) => f?.shipped_at && !f?.canceled_at)
     const edad = ahora - new Date(o.created_at).getTime()
-    if (!enviado && edad > limite && edad < 60 * DIA) {
+    const que = enviado ? "ninguno" : tipoDeSinEnviar(o)
+    if (que === "entrega_digital" && edad > HORAS_ENTREGA_DIGITAL() * HORA && edad < 60 * DIA) {
+      avisos.push({
+        nivel: "rojo",
+        tipo: "entrega_digital",
+        titulo: `Pedido #${o.display_id}: el archivo no se pudo entregar`,
+        detalle: `Pagado hace ${horas(edad)} y el cliente aún no recibe su archivo · Taller: ${taller(o.id)} · ${pesos(o.total)} · ${(o.items || []).map((i) => i.title).slice(0, 2).join(", ")}${o.metadata?.digital_delivery_error ? ` · ${String(o.metadata.digital_delivery_error).slice(0, 160)}` : ""}`,
+        url: pedidoUrl(o.id),
+        cuando: o.created_at,
+        clave: `digital:${o.id}`,
+      })
+    } else if (que === "sin_enviar" && edad > limite && edad < 60 * DIA) {
       avisos.push({
         nivel: "rojo",
         tipo: "pedido_sin_enviar",

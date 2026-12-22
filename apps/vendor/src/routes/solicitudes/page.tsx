@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { T, traducir } from "../../lib/idioma"
+import { ordenarDescripcion } from "../../lib/descripcion-solicitud"
 import { useEffect, useId, useState } from "react"
 import type { RouteConfig } from "@mercurjs/dashboard-sdk"
 
@@ -79,6 +80,53 @@ const CAMPOS = [
   ["necesidad", "Necesita"], ["tiene_archivo", "Archivo"], ["servicio", "Servicio"], ["material", "Material"], ["cantidad", "Cantidad"], ["medidas", "Medidas"],
   ["personalizacion", "Grabado / personalización"], ["marca", "Marca preferida"], ["unidad", "Unidad"], ["acabado", "Acabado"], ["tolerancia", "Tolerancia"], ["medidas_archivo", "Leído del archivo"], ["fecha", "Para cuándo"], ["frecuencia", "Frecuencia"], ["presupuesto", "Presupuesto"], ["acepta_envio", "Acepta envío"],
 ]
+
+// Ficha del trabajo: lo que pide el cliente, un dato por casilla, en vez de la
+// descripción en renglones corridos. Las notas del asistente (hojas que caben,
+// parámetros de corte) van aparte, con la liga larga como un enlace corto.
+const FICHA = {
+  casilla: { background: "#F8F7F3", border: "1px solid #EEEBE3", borderRadius: 10, padding: "8px 10px", minWidth: 0 },
+  rotulo: { fontSize: 11, fontWeight: 700, letterSpacing: 0.4, textTransform: "uppercase", color: "#6B675C", marginBottom: 2 },
+}
+function FichaTrabajo({ t, sinTitulo }) {
+  const campos = CAMPOS.filter(([k]) => t[k]).map(([k, l]) => ({ clave: l, valor: String(t[k]) }))
+  const desc = ordenarDescripcion(t.descripcion, Object.fromEntries(campos.map((c) => [c.clave, c.valor])))
+  const datos = [...campos, ...desc.datos]
+  return (
+    <div data-testid="ficha-trabajo" style={{ margin: "10px 0" }}>
+      {desc.titulo && !sinTitulo && <p style={{ margin: "0 0 8px", fontSize: 17, fontWeight: 800, color: "#142033" }}><T>{desc.titulo}</T></p>}
+      {datos.length > 0 && (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 8 }}>
+          {datos.map((d) => (
+            <div key={d.clave} style={FICHA.casilla}>
+              <div style={FICHA.rotulo}><T>{d.clave}</T></div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: "#142033", overflowWrap: "anywhere" }}><T>{d.valor}</T></div>
+            </div>
+          ))}
+        </div>
+      )}
+      {desc.libre.length > 0 && (
+        <div style={{ ...FICHA.casilla, marginTop: 8 }}>
+          <div style={FICHA.rotulo}><T>Lo que escribió el cliente</T></div>
+          <p style={{ whiteSpace: "pre-line", margin: 0, fontSize: 14, color: "#40403A" }}><T>{desc.libre.join("\n")}</T></p>
+        </div>
+      )}
+      {desc.notas.length > 0 && (
+        <div style={{ ...FICHA.casilla, marginTop: 8, background: "#FFF8EF", borderColor: "#F6E3CC" }} data-testid="ficha-notas">
+          <div style={FICHA.rotulo}><T>Notas para fabricar</T></div>
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: "#40403A", display: "grid", gap: 4 }}>
+            {desc.notas.map((n, i) => (
+              <li key={i}>
+                <strong style={{ color: "#142033" }}><T>{n.titulo}</T>:</strong> <T>{n.texto}</T>
+                {n.liga && <> <a href={n.liga} target="_blank" rel="noopener noreferrer" style={{ color: "#C2560A", fontWeight: 700, whiteSpace: "nowrap" }}><T>Abrir en la calculadora ↗</T></a></>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
 
 const pesos = (n) => "$" + Number(n).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
@@ -651,6 +699,95 @@ function EvaluarCliente({ sol }) {
   )
 }
 
+// Plano con medidas que el cliente aprueba antes de fabricar. El taller sube PDF o
+// imagen; cada subida es una versión nueva y la respuesta del cliente queda guardada.
+const ESTADO_PLANO = {
+  pendiente: ["Esperando al cliente", "#FFF6E0", "#8A5A00"],
+  aprobado: ["Aprobado por el cliente", "#E6F4EA", "#1E7B3A"],
+  cambios: ["El cliente pidió cambios", "#FDECEA", "#B3261E"],
+  reemplazado: ["Reemplazado", "#F3F1EA", "#6B675C"],
+}
+function Plano({ sol, alCambiar }) {
+  const [planos, setPlanos] = useState(null)
+  const [nota, setNota] = useState("")
+  const [msg, setMsg] = useState(null)
+  const [subiendo, setSubiendo] = useState(false)
+  const base = "/vendor/hetna-solicitudes/" + sol.id + "/plano"
+  useEffect(() => {
+    fetch(base, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => setPlanos(d.planos || []))
+      .catch(() => setPlanos([]))
+  }, [sol.id])
+  const subir = async (archivo) => {
+    if (!archivo) return
+    setSubiendo(true)
+    setMsg(null)
+    try {
+      const fd = new FormData()
+      fd.append("archivo", archivo)
+      fd.append("nota", nota)
+      const r = await fetch(base, { method: "POST", credentials: "include", body: fd })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(d.message || String(r.status))
+      setPlanos(d.planos || [])
+      setNota("")
+      setMsg({ ok: true, t: "Plano enviado. Le avisamos al cliente para que lo apruebe." })
+      alCambiar && alCambiar()
+    } catch (e) {
+      setMsg({ ok: false, t: e.message })
+    } finally {
+      setSubiendo(false)
+    }
+  }
+  if (!planos) return null
+  const actual = planos.find((p) => p.vigente)
+  const pideDibujo = String(sol.trabajo?.medidas || "").includes("Sin medidas")
+  const cerrado = sol.etapa === "entregada" || sol.etapa === "cerrada"
+  if (cerrado && !actual) return null
+  const e = actual ? ESTADO_PLANO[actual.estado] : null
+  return (
+    <div data-testid="plano-taller" style={{ marginTop: 10, borderTop: "1px solid #E7E4DC", paddingTop: 10 }}>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "#142033" }}><T>Plano con medidas para aprobar</T></p>
+        {actual && <span style={S.tag(e[1], e[2])}><T>{e[0]}</T></span>}
+        {actual && <span style={{ fontSize: 12, color: "#6B675C" }}><T>Versión</T> <T>{String(actual.version)}</T></span>}
+        {actual?.url && <a href={actual.url} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: "#C2560A", fontWeight: 700 }}><T>Ver plano</T></a>}
+      </div>
+      {!actual && (
+        <p style={{ margin: "4px 0 0", fontSize: 12, color: pideDibujo ? "#B34D07" : "#6B675C" }}>
+          <T>{pideDibujo
+            ? "Este cliente pidió sin medidas: sube tu dibujo con medidas y espera su aprobación antes de fabricar."
+            : "Sube tu dibujo con medidas (PDF o imagen). El cliente lo aprueba con un clic y queda guardado por si hay un reclamo."}</T>
+        </p>
+      )}
+      {actual?.estado === "cambios" && (
+        <p style={{ margin: "6px 0 0", fontSize: 13, color: "#B3261E", background: "#FDECEA", borderRadius: 8, padding: "6px 10px" }}>
+          <T>El cliente pide:</T> “<T>{actual.comentario || ""}</T>”. <T>Sube la versión corregida.</T>
+        </p>
+      )}
+      {actual?.estado === "pendiente" && (
+        <p style={{ margin: "4px 0 0", fontSize: 12, color: "#6B675C" }}><T>No fabriques todavía: espera a que el cliente lo apruebe. “Archivo aprobado” se marca solo.</T></p>
+      )}
+      {actual?.estado === "aprobado" && (
+        <p style={{ margin: "4px 0 0", fontSize: 12, color: "#1E7B3A" }}><T>Fabrica con esta versión. Si cambias el plano, sube una versión nueva y el cliente la vuelve a aprobar.</T></p>
+      )}
+      {!cerrado && (
+        <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", marginTop: 6 }}>
+          <input style={{ ...S.input, height: 32, flex: "1 1 220px" }} value={nota} onChange={(ev) => setNota(ev.target.value)} maxLength={600}
+            placeholder={traducir("Nota del plano (opcional): qué cambió, qué debe revisar")} />
+          <label style={{ ...S.btn2, padding: "5px 10px", fontSize: 12, cursor: subiendo ? "wait" : "pointer", opacity: subiendo ? 0.6 : 1 }}>
+            <T>{subiendo ? "Subiendo…" : actual ? "Subir versión nueva" : "Subir plano"}</T>
+            <input type="file" accept="application/pdf,image/png,image/jpeg,image/webp" style={{ display: "none" }} disabled={subiendo}
+              onChange={(ev) => { subir(ev.target.files && ev.target.files[0]); ev.target.value = "" }} />
+          </label>
+        </div>
+      )}
+      {msg && <p style={{ margin: "6px 0 0", fontSize: 12, color: msg.ok ? "#1E7B3A" : "#B3261E" }}><T>{msg.t}</T></p>}
+    </div>
+  )
+}
+
 // Hitos de producción del pedido ganado: fecha planeada (se puede mover), "Listo"
 // con nota y fotos. El cliente ve todo en su liga y le avisamos al terminar cada uno.
 function Hitos({ sol }) {
@@ -743,6 +880,7 @@ function Hitos({ sol }) {
 
 function Pedido({ sol, alGuardar }) {
   const [modo, setModo] = useState(null) // "avance" | "entregada"
+  const [vueltaHitos, setVueltaHitos] = useState(0)
   const [f, setF] = useState({ nota: "", paqueteria: "", guia: "" })
   const [msg, setMsg] = useState(null)
   const [enviando, setEnviando] = useState(false)
@@ -796,7 +934,8 @@ function Pedido({ sol, alGuardar }) {
             : `Cobra HETNA · pagado ${pesos(pagado)}. Te transferimos el pago completo al confirmar la entrega.`}</T>
         </p>
       )}
-      <Hitos sol={sol} />
+      <Plano sol={sol} alCambiar={() => setVueltaHitos((n) => n + 1)} />
+      <Hitos key={vueltaHitos} sol={sol} />
       {!modo && (
         <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
           <button type="button" style={S.btn2} onClick={() => setModo("avance")}><T>Contar un avance al cliente</T></button>
@@ -1534,17 +1673,15 @@ export default function SolicitudesPage() {
                 <PedirAcceso sol={s} />
               </div>
             ) : (
-              <p style={{ whiteSpace: "pre-line", margin: "10px 0", color: "#40403A" }}><T>{t.descripcion}</T></p>
+              <FichaTrabajo t={t} />
             )}
+            {t.descripcion_restringida && <FichaTrabajo t={{ ...t, descripcion: "" }} />}
             {t.presupuesto_confidencial && <p style={{ margin: "0 0 8px", fontSize: 13, color: "#6B675C" }}><T>Presupuesto: confidencial</T></p>}
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px", fontSize: 13 }}>
-              {CAMPOS.filter(([k]) => t[k]).map(([k, l]) => (
-                <span key={k}><span style={{ color: "#6B675C" }}><T>{l}</T>:</span> <strong>{t[k]}</strong></span>
-              ))}
-              {/^https?:\/\//i.test(String(t.archivo || "")) && (
+            {/^https?:\/\//i.test(String(t.archivo || "")) && (
+              <p style={{ margin: "0 0 8px", fontSize: 13 }}>
                 <a href={t.archivo} target="_blank" rel="noopener noreferrer" style={{ color: "#C2560A", fontWeight: 600 }}><T>Ver archivos</T></a>
-              )}
-            </div>
+              </p>
+            )}
 
             <ArchivosCliente sol={s} />
 
@@ -1622,9 +1759,7 @@ export default function SolicitudesPage() {
           alCerrar={() => setAbierta(null)}
         >
           {solAbierta.trabajo?.descripcion && !solAbierta.trabajo?.descripcion_restringida && (
-            <p style={{ whiteSpace: "pre-line", margin: "0 0 12px", color: "#40403A", fontSize: 13.5, background: "#F8F7F3", borderRadius: 10, padding: "10px 12px" }}>
-              <T>{solAbierta.trabajo.descripcion}</T>
-            </p>
+            <FichaTrabajo t={solAbierta.trabajo} />
           )}
           <FormPropuesta sol={solAbierta} cobroTaller={cobroTaller} alGuardar={() => { cargar(); setAbierta(null) }} />
         </PanelLateral>

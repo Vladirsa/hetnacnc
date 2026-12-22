@@ -4,6 +4,8 @@ import { leerDXF } from "./vectores"
 import { armarEscena, ESCENA_INICIO, escenaInicio } from "./escenaMuebles"
 import { muebleCompleto } from "./componentes"
 import { TABLEROS_INICIO } from "./tableros"
+import { piezasTendidas } from "./piezasTendidas"
+import { seVoltea } from "./caraArriba"
 import { avisosHojas, hojasParaFabricar, materialReferencia, textoHojas } from "./hojasFabricar"
 import { estimadoDeParams } from "@/lib/cotizador/datos-3d"
 
@@ -13,6 +15,16 @@ const cocina = () => {
 }
 
 describe("mandar a maquilar por hojas", () => {
+  test("las hojas llevan cada pieza con su cara de trabajo arriba: sólo se voltean las de dos caras", () => {
+    const m = cocina()
+    const abajo = (capas: string[]) => capas.filter((c) => /_ABAJO/.test(c)).length
+    const hp = hojasParaFabricar(m.piezas, { proyecto: "Mi cocina" })
+    const enHojas = abajo(hp.archivos.flatMap((a) => leerDXF(a.contenido).trazos.map((t) => t.capa)))
+    const esperado = abajo(m.piezas.filter(seVoltea).flatMap((p) => piezasTendidas([p], { caraArriba: true }).map((t) => t.capa)))
+    const antes = abajo(piezasTendidas(m.piezas, { caraArriba: false }).map((t) => t.capa))
+    expect(enHojas).toBe(esperado)
+    expect(antes).toBeGreaterThan(esperado)
+  })
   test("un DXF por hoja, cada uno del tamaño de su hoja (no una tira de metros)", () => {
     const m = cocina()
     const hp = hojasParaFabricar(m.piezas, { proyecto: "Mi cocina" })

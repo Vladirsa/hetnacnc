@@ -42,9 +42,19 @@ function puntaEnPieza(cin: Cin, cmd: V3, ang: number[], cero: V3, largoPivote: n
   if (deCabezal(cin)) { const h = husillo(cin, ang); q = [q[0] - h[0] * largoPivote, q[1] - h[1] * largoPivote, q[2] - (h[2] - 1) * largoPivote] }
   return mesaInversa(cin, ang, q)
 }
-/** Minutos de corte reales del trabajo: cada tramo entre puntos programados, a su avance (penetración o corte). */
-const minutosReales = (t: { puntos: V3[]; tipos: string[]; avance: number; penetracion: number }) =>
-  t.puntos.reduce((s, p, i) => (i === 0 || t.tipos[i] === "R" ? s : s + dist(t.puntos[i - 1], p) / (t.tipos[i] === "P" ? t.penetracion : t.avance)), 0)
+/** Giro máximo de los ejes rotativos que respeta el posprocesador, en grados por minuto. */
+const GIRO_MAX = 10800
+/**
+ * Minutos que debe durar el trabajo: cada tramo entre puntos programados, a su avance (penetración o corte),
+ * pero nunca menos de lo que el eje que más gira necesita a su giro máximo.
+ */
+const minutosReales = (t: { puntos: V3[]; angulos: number[][]; tipos: string[]; avance: number; penetracion: number }) =>
+  t.puntos.reduce((s, p, i) => {
+    if (i === 0 || t.tipos[i] === "R") return s
+    const corte = dist(t.puntos[i - 1], p) / (t.tipos[i] === "P" ? t.penetracion : t.avance)
+    const giro = Math.max(0, ...t.angulos[i].map((v, q) => Math.abs(v - t.angulos[i - 1][q]))) / GIRO_MAX
+    return s + Math.max(corte, giro)
+  }, 0)
 const dist = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 const medio = (a: number[], b: number[]) => a.map((v, i) => (v + b[i]) / 2)
 function distASegmento(p: V3, a: V3, b: V3) {
@@ -59,12 +69,12 @@ const PRESET: Record<Cin, string> = { xyza: "r4", ab_mixed: "ab", ac_table: "ac"
 const CINES = Object.keys(EJES) as Cin[]
 
 type Trabajo = { texto: string; cero: V3; largoPivote: number; avance: number; penetracion: number; puntos: V3[]; angulos: number[][]; tipos: string[] }
-function trabajo(cin: Cin, ctrl: string, opciones: { tcp?: boolean; inv?: boolean; pivote?: number } = {}): Trabajo {
+function trabajo(cin: Cin, ctrl: string, opciones: { tcp?: boolean; inv?: boolean; pivote?: number; rotY?: boolean; letra?: string; espera?: number } = {}): Trabajo {
   const correr = motor()
   return correr<Trabajo>(
     `
-    const m = JSON.parse(JSON.stringify(MACHINES[e.preset])); m.tcp = !!e.tcp; if (e.pivote !== null) m.pivot = e.pivote;
-    S.machine = m; S.post.ctrl = e.ctrl; S.post.inv = !!e.inv; S.post.dec = 4; S.partName = "prueba";
+    const m = JSON.parse(JSON.stringify(MACHINES[e.preset])); m.tcp = !!e.tcp; if (e.pivote !== null) m.pivot = e.pivote; m.rotY = e.rotY; m.rotLetter = e.letra;
+    S.machine = m; S.post.ctrl = e.ctrl; S.post.inv = !!e.inv; S.post.dec = 4; S.partName = "prueba"; if (e.espera !== null) S.post.dwell = e.espera;
     S.stock = { type: "box", min: [-60, -40, -20], max: [60, 40, 15] }; S.zero = { top: "tc", rot: "c" };
     const tl = tool(), tcp = useTCP(), N = 60, moves = [], puntos = [], angulos = [], tipos = [];
     let prev = null, antes = null;
@@ -82,7 +92,7 @@ function trabajo(cin: Cin, ctrl: string, opciones: { tcp?: boolean; inv?: boolea
     S.moves = moves; const fd = feedsCalc(tl);
     return { texto: postProcess().text, cero: zeroOff(), largoPivote: m.pivot + tl.stickout + tl.holderLen, avance: fd.feed, penetracion: fd.plunge, puntos, angulos, tipos };
   `,
-    { preset: PRESET[cin], ctrl, tcp: opciones.tcp ?? false, inv: opciones.inv ?? false, pivote: opciones.pivote ?? null }
+    { preset: PRESET[cin], ctrl, tcp: opciones.tcp ?? false, inv: opciones.inv ?? false, pivote: opciones.pivote ?? null, rotY: opciones.rotY ?? false, letra: opciones.letra ?? "A", espera: opciones.espera ?? null }
   )
 }
 
@@ -242,4 +252,842 @@ test("DSP de mano: sin comentarios, sin G43 y sin cambio de herramienta", () => 
   assert.doesNotMatch(t.texto, /[(;]/)
   assert.doesNotMatch(t.texto, /G43|M6|G54|M8/)
   assert.match(t.texto, /^G21 G90 G17$/m)
+})
+
+// Un trabajo que en un tramo casi no avanza pero gira mucho (reorientar la fresa en un punto)
+function trabajoConGiroEnSitio(ctrl: string, inv: boolean) {
+  const correr = motor()
+  return correr<{ texto: string; giro: number }>(
+    `
+    const m = JSON.parse(JSON.stringify(MACHINES.r4)); m.tcp = false;
+    S.machine = m; S.post.ctrl = e.ctrl; S.post.inv = e.inv; S.post.dec = 4; S.partName = "giro";
+    S.stock = { type: "box", min: [-60, -40, -20], max: [60, 40, 15] }; S.zero = { top: "tc", rot: "c" };
+    const tl = tool(), moves = []; let prev = null, antes = null;
+    const pts = [[0, 0, 30, 0, "R"], [0, 0, 5, 0, "P"], [10, 0, 5, 0, "F"], [10.002, 0, 5, 60, "F"], [20, 0, 5, 60, "F"]];
+    for (const [x, y, z, grados, t] of pts) {
+      const p = [x, y, z], a = [0, Math.sin(grados * DEG), Math.cos(grados * DEG)], k = kinSolve(m, a, prev); prev = k.ang;
+      const mv = { p, a, ang: k.ang, R: k.R, ha: k.ha, t, kfail: false, len: antes ? V.dist(antes, p) : 0, tid: tl.id };
+      mv.pm = linearOut(mv, m, tl, false); moves.push(mv); antes = p;
+    }
+    S.moves = moves;
+    return { texto: postProcess().text, giro: 60 };`,
+    { ctrl, inv }
+  )
+}
+
+test("un giro casi en el sitio no sale a toda velocidad: se respeta el giro máximo del eje (10 800 °/min)", () => {
+  for (const [ctrl, inv] of [["mach3", false], ["linuxcnc", true]] as [string, boolean][]) {
+    const t = trabajoConGiroEnSitio(ctrl, inv)
+    const bloques = leer(t.texto, ["A"])
+    assert.doesNotMatch(t.texto, /F99999/, `${ctrl}: avance desbocado`)
+    assert.match(t.texto, /BLOQUES CON EL AVANCE BAJADO/, `${ctrl}: debe avisar en el programa`)
+    // tiempo total de los bloques en que A va de 0 a 60 grados
+    let minutos = 0
+    for (let i = 1; i < bloques.length; i++) {
+      const a = bloques[i - 1], b = bloques[i], dA = Math.abs(b.ang[0] - a.ang[0])
+      if (b.g !== 1 || dA < 1e-6 || b.f === null) continue
+      minutos += b.g93 ? 1 / b.f : Math.hypot(dist(a.pos, b.pos), dA) / b.f
+    }
+    assert.ok(minutos >= (t.giro / GIRO_MAX) * 0.97, `${ctrl}: 60 grados en ${(minutos * 60).toFixed(3)} s (mínimo ${((t.giro / GIRO_MAX) * 60).toFixed(3)} s)`)
+  }
+})
+
+// ---------- 4.º eje paralelo a Y ----------
+/** Cinemática aparte: la pieza va a lo largo de Y de la máquina y gira sobre Y. De un bloque a la punta sobre la pieza. */
+function puntaConRotativoEnY(cmd: V3, grados: number, cero: V3): V3 {
+  // el cero, que se midió sobre la pieza (a lo largo de X), visto en la máquina (girado +90° sobre Z)
+  const q: V3 = [cmd[0] - cero[1], cmd[1] + cero[0], cmd[2] + cero[2]]
+  const sinGiro = girar("y", -grados, q)
+  return girar("z", -90, sinGiro) // de la máquina a la pieza
+}
+const girar = giro
+
+for (const letra of ["A", "B"]) {
+  test(`4.º eje paralelo a Y con giro en ${letra} (Mach3): la punta queda donde se programó y no se sale de la recta`, () => {
+    const t = trabajo("xyza", "mach3", { rotY: true, letra })
+    assert.match(t.texto, new RegExp(`ROTATIVO PARALELO A Y - GIRO EN LETRA ${letra}`))
+    if (letra === "A") assert.doesNotMatch(t.texto.replace(/\(.*?\)/g, ""), /B-?\d/, "no debe salir la letra B")
+    const bloques = leer(t.texto, [letra])
+    const puntas = bloques.map((b) => puntaConRotativoEnY(b.pos, b.ang[0], t.cero))
+    let j = 0
+    for (const p of t.puntos) {
+      while (j < puntas.length && dist(puntas[j], p) > 0.005) j++
+      assert.ok(j < puntas.length, `el punto ${p} no aparece en el programa`)
+    }
+    let peor = 0
+    for (let i = 1; i < bloques.length; i++) {
+      if (bloques[i].g !== 1) continue
+      const a = bloques[i - 1], b = bloques[i]
+      const mitad = puntaConRotativoEnY(medio(a.pos, b.pos) as V3, (a.ang[0] + b.ang[0]) / 2, t.cero)
+      peor = Math.max(peor, distASegmento(mitad, puntas[i - 1], puntas[i]))
+    }
+    assert.ok(peor <= 0.015, `la punta se sale ${peor.toFixed(4)} mm de la recta`)
+    // la pieza corre a lo largo de Y: el recorrido en Y es el largo de la pasada (60 mm) y X queda corto
+    const ys = bloques.filter((b) => b.g === 1).map((b) => b.pos[1])
+    assert.ok(Math.max(...ys) - Math.min(...ys) > 55, "el avance largo debe ir en Y")
+  })
+}
+
+test("sin la opción, el 4.º eje sigue saliendo a lo largo de X (nada cambia)", () => {
+  const a = trabajo("xyza", "mach3"), b = trabajo("xyza", "mach3", { rotY: false, letra: "B" })
+  assert.equal(a.texto, b.texto)
+  assert.doesNotMatch(a.texto, /ROTATIVO PARALELO A Y/)
+})
+
+// ---------- Rápidos contra la pieza ----------
+const ESTRATEGIAS = new vm.Script(readFileSync(path.join(RAIZ, "public", "cam-lab", "lab-02-estrategias.js"), "utf-8"), { filename: "lab-02-estrategias.js" })
+
+/** Un bloque de 40 × 40 × 10 mm (de Z −10 a 0) como pieza, y un rápido de lado a lado a la altura que se pida. */
+function rapidoSobreBloque(preset: string, alturaZ: number, tcp: boolean, gira: boolean) {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  return JSON.parse(
+    vm.runInContext(
+      `JSON.stringify((function(e){
+      const m = JSON.parse(JSON.stringify(MACHINES[e.preset])); m.tcp = e.tcp; S.machine = m; S.post.ctrl = "linuxcnc";
+      S.stock = { type: "box", min: [-30, -30, -10], max: [30, 30, 0] }; S.zero = { top: "tc", rot: "c" };
+      const pts = []; const paso = 0.5;
+      for (let x = -20; x <= 20; x += paso) for (let y = -20; y <= 20; y += paso) { pts.push(x, y, 0, x, y, -10); }
+      for (let t = -20; t <= 20; t += paso) for (let z = -10; z <= 0; z += paso) { pts.push(t, -20, z, t, 20, z, -20, t, z, 20, t, z); }
+      const nube = new Float32Array(pts); S.cloudF = buildPointGrid(nube, 1.5); S.cloudC = buildPointGrid(nube, 6);
+      const tl = tool(), moves = []; let prev = null;
+      const eje = (g) => m.kin === "xyz" ? [0, 0, 1] : [Math.sin(g * DEG), 0, Math.cos(g * DEG)];
+      const lista = [[[-45, 0, 40], 0, "R"], [[-45, 0, e.z], 0, "R"], [[45, 0, e.z], e.gira ? 25 : 0, "R"], [[45, 0, 40], e.gira ? 25 : 0, "R"]];
+      for (const [p, g, t] of lista) { moves.push({ p, a: eje(g), t, st: 0, rough: false, tid: tl.id }); }
+      annotateMoves(moves);
+      const r = rapidCheck(moves, S.strat);
+      return { hits: r.hits, first: r.first, why: r.why };
+    })(${JSON.stringify({ preset, z: alturaZ, tcp, gira })}))`,
+      ctx
+    )
+  ) as { hits: number; first: number; why: Record<string, number> }
+}
+
+test("un rápido que cruza por dentro de la pieza se detecta; por arriba, libre", () => {
+  for (const [preset, tcp, gira] of [["r3", false, false], ["bc", true, true], ["bc", false, false], ["hh", false, false], ["hh", true, true]] as [string, boolean, boolean][]) {
+    const dentro = rapidoSobreBloque(preset, -5, tcp, gira)
+    assert.equal(dentro.hits, 1, `${preset} tcp=${tcp}: debe chocar al cruzar a Z −5 (${JSON.stringify(dentro)})`)
+    assert.equal(dentro.first, 2)
+    const arriba = rapidoSobreBloque(preset, 25, tcp, gira)
+    assert.equal(arriba.hits, 0, `${preset} tcp=${tcp}: a Z +25 va libre (${JSON.stringify(arriba)})`)
+  }
+})
+
+test("sin TCP, un rápido que gira no va en línea recta: se revisa por donde de verdad pasa la punta", () => {
+  // Mesa BC sin TCP girando 25° durante el rápido: cada eje se mueve por su lado y la punta hace un arco
+  // que pasa casi 5 mm POR ENCIMA del bloque. Con TCP el mismo rápido va recto y lo atraviesa.
+  assert.equal(rapidoSobreBloque("bc", -5, false, true).hits, 0)
+  assert.equal(rapidoSobreBloque("bc", -5, true, true).hits, 1)
+})
+
+// ---------- Prueba de sentido de giro ----------
+type PruebaGiro = { error?: string; text?: string; name?: string; steps?: { axis: string; angle: number; expect: string; q?: number }[] }
+const pruebaGiro = (preset: string, ctrl: string, cambios: Record<string, unknown> = {}) =>
+  motor()<PruebaGiro>(`const m = JSON.parse(JSON.stringify(MACHINES[e.preset])); Object.assign(m, e.cambios); return rotTestProgram(m, e.ctrl);`, { preset, ctrl, cambios })
+
+test("prueba de giro: lo que se le dice al dueño coincide con el sentido que usa el motor", () => {
+  // Para cada máquina se gira cada eje +30° con las matrices del motor y se mira hacia dónde se va lo de arriba,
+  // el frente o el husillo; el texto que ve el dueño debe decir justo eso.
+  const correr = motor()
+  const mov = (cin: Cin, ang: number[]) => correr<{ arriba: V3; frenteX: V3; husillo: V3 }>(`const k = kinMats(e.cin, e.ang); return { arriba: m3v(k.R, [0, 0, 1]), frenteX: m3v(k.R, [1, 0, 0]), husillo: k.ha };`, { cin, ang })
+  const texto = (preset: string, q: number) => pruebaGiro(preset, "mach3").steps![q].expect
+  assert.ok(mov("xyza", [30]).arriba[1] < -0.4); assert.match(texto("r4", 0), /ARRIBA.*Y negativo/)
+  assert.ok(mov("ab_mixed", [30, 0]).arriba[1] < -0.4); assert.match(texto("ab", 0), /ARRIBA.*Y negativo/)
+  assert.ok(mov("ab_mixed", [0, 30]).husillo[0] > 0.4); assert.match(texto("ab", 1), /inclinarse hacia X positivo/)
+  assert.ok(mov("ac_table", [30, 0]).arriba[1] < -0.4); assert.match(texto("ac", 0), /ARRIBA.*Y negativo/)
+  assert.ok(mov("ac_table", [0, 30]).frenteX[1] > 0.4); assert.match(texto("ac", 1), /en contra de las manecillas/)
+  assert.ok(mov("bc_table", [30, 0]).arriba[0] > 0.4); assert.match(texto("bc", 0), /ARRIBA.*X positivo/)
+  assert.ok(mov("bc_table", [0, 30]).frenteX[1] > 0.4); assert.match(texto("bc", 1), /en contra de las manecillas/)
+  assert.ok(mov("bc_head", [30, 0]).husillo[0] > 0.4); assert.match(texto("hh", 0), /inclinarse hacia X positivo/)
+  assert.ok(mov("bc_head", [30, 30]).husillo[1] > 0.2); assert.match(texto("hh", 1), /en contra de las manecillas/)
+  // rotativo paralelo a Y: el programa sale girado +90° sobre Z, así que lo de arriba se va a X positivo
+  assert.ok(giro("y", 30, [0, 0, 1])[0] > 0.4); assert.match(pruebaGiro("r4", "mach3", { rotY: true }).steps![0].expect, /ARRIBA.*X positivo/)
+})
+
+test("prueba de giro: programa seguro (sin husillo, sin Z) y respeta «Invertir», la letra y el control", () => {
+  const p = pruebaGiro("r4", "mach3")
+  assert.match(p.text!, /SIN FRESA, SIN PIEZA Y CON EL HUSILLO APAGADO/)
+  assert.doesNotMatch(p.text!.replace(/\(.*?\)/g, ""), /\bM0?3\b|\bS\d|[XYZ]-?\d/, "no debe encender el husillo ni mover X, Y o Z")
+  assert.match(p.text!, /^G1 A30\.000 F600$/m)
+  assert.match(p.text!, /^M30$/m)
+  assert.doesNotMatch(p.text!, /\bG0?0\b/, "ningún rápido: no se sabe dónde quedó el eje")
+  assert.match(pruebaGiro("r4", "mach3", { inv: [true, false] }).text!, /^G1 A-30\.000 F600$/m)
+  assert.match(pruebaGiro("r4", "mach3", { rotY: true, rotLetter: "B" }).text!, /^G1 B30\.000 F600$/m)
+  // dos ejes, cada uno con su letra
+  const cinco = pruebaGiro("bc", "linuxcnc")
+  assert.match(cinco.text!, /^G1 B30\.000 F600$/m); assert.match(cinco.text!, /^G1 C30\.000 F600$/m); assert.match(cinco.text!, /^M2$/m)
+  // límite corto: mesa AC con A de −30 a 120 va a +30; si sólo llegara a 20, va a 20
+  assert.match(pruebaGiro("ac", "linuxcnc", { rot: [[-30, 20], [-1e9, 1e9]] }).text!, /^G1 A20\.000 F600$/m)
+  // DSP de mano: sin comentarios ni pausas
+  const dsp = pruebaGiro("r4", "dsp")
+  assert.doesNotMatch(dsp.text!, /[(;]|M0/)
+  assert.match(dsp.text!, /^G1 A30\.000 F600$/m)
+  // sin ejes rotativos o con Heidenhain: se explica, no se inventa un programa
+  assert.ok(pruebaGiro("r3", "mach3").error)
+  assert.ok(pruebaGiro("bc", "heidenhain").error)
+})
+
+// ---------- Tallado limpio: velocidad constante y husillo a velocidad antes de entrar ----------
+test("Mach3: velocidad constante (G64) y pausa del husillo justo después de encenderlo", () => {
+  const t = trabajo("xyza", "mach3").texto, l = t.split("\n")
+  assert.ok(l.includes("G64"), "falta G64")
+  const i = l.findIndex((x) => /^S\d+ M3$/.test(x))
+  assert.ok(i > 0 && /^G4 P3 \(PAUSA/.test(l[i + 1]), `tras el M3 debe ir la pausa: ${l[i + 1]}`)
+  assert.ok(l.indexOf("G64") < i, "G64 va antes de arrancar")
+  // la pausa va antes del primer movimiento
+  assert.ok(i + 1 < l.findIndex((x) => /^G0 /.test(x)))
+})
+test("la pausa se puede cambiar o quitar, y cada control recibe sólo lo que entiende", () => {
+  assert.match(trabajo("xyza", "mach3", { espera: 5.5 }).texto, /^G4 P5\.5 /m)
+  assert.doesNotMatch(trabajo("xyza", "mach3", { espera: 0 }).texto, /^G4 /m)
+  const linux = trabajo("ac_table", "linuxcnc", { tcp: true }).texto
+  assert.match(linux, /^G64 P0\.02$/m); assert.match(linux, /^G4 P3 /m)
+  // industriales y mandos de mano: ni G64 ni pausa (esperan solos la velocidad, o no se conoce su sintaxis)
+  for (const [cin, ctrl, tcp] of [["bc_table", "fanuc", true], ["bc_table", "haas", true], ["bc_head", "siemens", true], ["xyza", "dsp", false], ["xyza", "ncstudio", false]] as [Cin, string, boolean][]) {
+    const x = trabajo(cin, ctrl, { tcp }).texto
+    assert.doesNotMatch(x, /^G4\b/m, `${ctrl}: no debe llevar pausa`)
+    assert.doesNotMatch(x, /^G64/m, `${ctrl}: no debe llevar G64`)
+  }
+})
+
+// ---------- Rápidos contra el material en bruto ----------
+/** Arma un programa con buildMoves a partir de pasadas dadas (bloque de Z −20 a 0) y lo revisa. */
+function programaSobreBloque(pasadas: { pts: V3[] }[], forzarRapidoA?: V3) {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  return JSON.parse(
+    vm.runInContext(
+      `JSON.stringify((function(e){
+      S.machine = JSON.parse(JSON.stringify(MACHINES.r3)); S.frame = "top"; S.fixtures = [];
+      S.stock = { type: "box", min: [-50, -50, -20], max: [50, 50, 0] }; S.zero = { top: "tc", rot: "c" };
+      const st = { ...S.strat, safe: 8, skip: false, stepover: 1, rso: 3 };
+      const res = { passes: e.pasadas.map((p) => ({ pts: p.pts.map((q) => ({ p: q, a: [0, 0, 1], st: 0 })) })) };
+      const moves = buildMoves(res, st);
+      if (e.forzar) moves.splice(2, 0, { p: e.forzar, a: [0, 0, 1], t: "R", st: 0, rough: false, tid: moves[0].tid });
+      annotateMoves(moves);
+      const r = rapidStockCheck(moves);
+      return { r, moves: moves.map((m) => ({ t: m.t, p: m.p })) };
+    })(${JSON.stringify({ pasadas, forzar: forzarRapidoA ?? null })}))`,
+      ctx
+    )
+  ) as { r: { checked: boolean; hits: number; first: number; depth: number }; moves: { t: string; p: V3 }[] }
+}
+const linea = (y: number, z: number): V3[] => Array.from({ length: 41 }, (_, i) => [-20 + i, y, z] as V3)
+
+test("acabado sin desbaste: el rápido de acercamiento ya no baja dentro del material sin cortar", () => {
+  // una pasada a 8 mm de profundidad en un bloque intacto: antes el rápido bajaba hasta 4 mm arriba del primer
+  // punto (o sea, 4 mm DENTRO de la madera). Ahora se detiene arriba del material y baja cortando.
+  const { r, moves } = programaSobreBloque([{ pts: linea(0, -8) }])
+  assert.equal(r.checked, true)
+  assert.equal(r.hits, 0, `ningún rápido debe entrar al material: ${JSON.stringify(r)}`)
+  const rapidos = moves.filter((m) => m.t === "R")
+  assert.ok(Math.min(...rapidos.map((m) => m.p[2])) >= 0.99, "todos los rápidos quedan por encima de la cara del material")
+  const baja = moves.find((m) => m.t === "P")!
+  assert.deepEqual(baja.p, [-20, 0, -8]) // la bajada al primer punto es cortando, no en rápido
+})
+
+test("donde el material ya se quitó, el rápido sí aprovecha y baja más (no se pierde tiempo)", () => {
+  // dos pasadas iguales una tras otra: la segunda encuentra el canal ya hecho
+  const { r, moves } = programaSobreBloque([{ pts: linea(0, -8) }, { pts: linea(0, -8).reverse() }])
+  assert.equal(r.hits, 0)
+  const zs = moves.filter((m) => m.t === "R").map((m) => m.p[2])
+  assert.ok(Math.min(...zs) < -3, `en el canal ya cortado el rápido debe bajar cerca del fondo (mínimo ${Math.min(...zs)})`)
+})
+
+test("la revisión detecta un rápido metido a la fuerza en material sin cortar", () => {
+  const { r } = programaSobreBloque([{ pts: linea(0, -8) }], [30, 30, -5])
+  assert.equal(r.hits >= 1, true)
+  assert.ok(r.depth > 4.5 && r.depth < 5.6, `profundidad ${r.depth}`)
+})
+
+// ---------- Rápidos contra el material en bruto: cilindro (4.º eje) ----------
+function programaSobreCilindro(vueltas: number, forzarRapidoA?: V3) {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  return JSON.parse(
+    vm.runInContext(
+      `JSON.stringify((function(e){
+      S.machine = JSON.parse(JSON.stringify(MACHINES.r4)); S.frame = "rot"; S.fixtures = [];
+      S.stock = { type: "cyl", r: 30, sq: 0, x0: -40, x1: 40 }; S.zero = { top: "tc", rot: "c" };
+      const st = { ...S.strat, safe: 8, skip: false, stepover: 1, rso: 3 };
+      // un anillo a radio 22 (8 mm de profundidad) dando la vuelta completa en X = 0
+      const anillo = () => { const pts = []; for (let g = 0; g <= 360; g += 3) { const t = g * DEG; pts.push({ p: [0, 22 * Math.sin(t), 22 * Math.cos(t)], a: [0, Math.sin(t), Math.cos(t)], st: 0 }); } return { pts }; };
+      const moves = buildMoves({ passes: Array.from({ length: e.vueltas }, anillo) }, st);
+      if (e.forzar) moves.splice(2, 0, { p: e.forzar, a: V.norm([0, e.forzar[1], e.forzar[2]]), t: "R", st: 0, rough: false, tid: moves[0].tid });
+      annotateMoves(moves);
+      const r = rapidStockCheck(moves);
+      return { r, radios: moves.filter((m) => m.t === "R").map((m) => Math.hypot(m.p[1], m.p[2])) };
+    })(${JSON.stringify({ vueltas, forzar: forzarRapidoA ?? null })}))`,
+      ctx
+    )
+  ) as { r: { checked: boolean; hits: number; depth: number }; radios: number[] }
+}
+
+test("4.º eje, acabado sin desbaste: el rápido ya no se mete en el cilindro sin cortar", () => {
+  const { r, radios } = programaSobreCilindro(1)
+  assert.equal(r.checked, true)
+  assert.equal(r.hits, 0, JSON.stringify(r))
+  assert.ok(Math.min(...radios) >= 30.9, `el rápido más cercano al eje queda fuera del material (radio ${Math.min(...radios).toFixed(2)}, el cilindro mide 30)`)
+})
+test("4.º eje: en la ranura ya cortada el rápido sí baja, y la revisión detecta un rápido metido a la fuerza", () => {
+  const dos = programaSobreCilindro(2)
+  assert.equal(dos.r.hits, 0)
+  assert.ok(Math.min(...dos.radios) < 27, `en la ranura ya hecha debe bajar (radio mínimo ${Math.min(...dos.radios).toFixed(2)})`)
+  const malo = programaSobreCilindro(1, [20, 0, 25]) // punta a radio 25 en una zona intacta: 5 mm adentro
+  assert.ok(malo.r.hits >= 1)
+  assert.ok(malo.r.depth > 4.5 && malo.r.depth < 5.6, `profundidad ${malo.r.depth}`)
+})
+
+// ---------- Choque del cuerpo del husillo ----------
+/** Una pared vertical a 30 mm del eje de la fresa, de la altura dada; ¿qué parte de la herramienta la toca? */
+function contraPared(alturaPared: number, husilloD: number | null) {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  return JSON.parse(
+    vm.runInContext(
+      `JSON.stringify((function(e){
+      const m = JSON.parse(JSON.stringify(MACHINES.r3)); if (e.d !== null) m.spD = e.d; S.machine = m;
+      const pts = []; for (let y = -60; y <= 60; y += 1) for (let z = 0; z <= e.h; z += 1) pts.push(30, y, z);
+      const nube = new Float32Array(pts); S.cloudF = buildPointGrid(nube, 1.5); S.cloudC = buildPointGrid(nube, 6);
+      const tl = tool();
+      return { toca: checker(tl, S.strat)([0, 0, 0], [0, 0, 1], false), inicioHusillo: Math.max(tl.stickout, tl.fluteLen) + tl.holderLen, porta: tl.holderD };
+    })(${JSON.stringify({ h: alturaPared, d: husilloD })}))`,
+      ctx
+    )
+  ) as { toca: string | 0; inicioHusillo: number; porta: number }
+}
+
+test("el cuerpo del husillo (Ø80 por omisión) se revisa contra una pared alta; si la pared no llega, libre", () => {
+  const alta = contraPared(200, null)
+  assert.ok(alta.porta / 2 < 26, "el porta de la fresa de prueba no alcanza la pared: lo que pega es el husillo")
+  assert.equal(alta.toca, "spindle")
+  assert.equal(contraPared(Math.floor(alta.inicioHusillo) - 6, null).toca, 0) // la pared termina abajo del husillo
+  assert.equal(contraPared(200, 0).toca, 0) // con diámetro 0 no se revisa
+  assert.equal(contraPared(200, 50).toca, 0) // un husillo de Ø50 (radio 25) no llega a la pared a 30 mm
+})
+
+// ---------- Fresa inclinada sin desbaste: entrar y salir por su propio eje ----------
+function inclinadaSobreBloque(desbaste: boolean) {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  return JSON.parse(
+    vm.runInContext(
+      `JSON.stringify((function(e){
+      S.machine = JSON.parse(JSON.stringify(MACHINES.bc)); S.frame = "top"; S.fixtures = [];
+      S.stock = { type: "box", min: [-50, -50, -20], max: [50, 50, 0] }; S.zero = { top: "tc", rot: "c" };
+      const st = { ...S.strat, safe: 8, skip: false, stepover: 1, rso: 3, rough: e.desbaste };
+      const a = V.norm([Math.sin(30 * DEG), 0, Math.cos(30 * DEG)]); // fresa inclinada 30° hacia +X
+      const pts = []; for (let i = 0; i <= 30; i++) pts.push({ p: [-15 + i, 0, -8], a, st: 0 });
+      const moves = buildMoves({ passes: [{ pts }] }, st);
+      return moves.map((m) => ({ t: m.t, p: m.p }));
+    })(${JSON.stringify({ desbaste })}))`,
+      ctx
+    )
+  ) as { t: string; p: V3[] | V3 }[]
+}
+const dentroDelBloque = (p: V3) => Math.abs(p[0]) < 50 && Math.abs(p[1]) < 50 && p[2] < -0.01 && p[2] > -20
+
+test("5 ejes sin desbaste: ningún rápido lleva la punta por dentro del material en bruto", () => {
+  const mv = inclinadaSobreBloque(false) as { t: string; p: V3 }[]
+  let rapidos = 0
+  for (let i = 1; i < mv.length; i++) {
+    if (mv[i].t !== "R") continue
+    rapidos++
+    for (let q = 0; q <= 20; q++) {
+      const u = q / 20, a = mv[i - 1].p, b = mv[i].p
+      const p: V3 = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]
+      // se permite el tramo de salida por el canal que abrió la propia fresa (sobre su eje desde el último punto)
+      const porSuCanal = Math.abs(p[1]) < 1e-6 && Math.abs((p[0] - 15) - (p[2] + 8) * Math.tan(30 * G)) < 1e-6
+      assert.ok(!dentroDelBloque(p) || porSuCanal, `rápido ${i} pasa por dentro del material en ${p.map((v) => v.toFixed(2))}`)
+    }
+  }
+  assert.ok(rapidos >= 3)
+  // la entrada al primer punto es cortando y viene de fuera del material, a lo largo del eje de la fresa
+  const k = mv.findIndex((m) => m.t === "P"), desde = mv[k - 1].p, hasta = mv[k].p
+  assert.deepEqual(hasta, [-15, 0, -8])
+  assert.ok(!dentroDelBloque(desde), "la bajada cortando empieza fuera del material")
+  const dir: V3 = [desde[0] - hasta[0], desde[1] - hasta[1], desde[2] - hasta[2]], largo = Math.hypot(...dir)
+  assert.ok(Math.abs(dir[0] / largo - Math.sin(30 * G)) < 1e-6 && Math.abs(dir[2] / largo - Math.cos(30 * G)) < 1e-6, "entra por el eje de la fresa")
+})
+test("5 ejes con desbaste: el acercamiento queda como estaba (el desbaste ya quitó el material)", () => {
+  const mv = inclinadaSobreBloque(true) as { t: string; p: V3 }[]
+  const k = mv.findIndex((m) => m.t === "P")
+  assert.equal(mv[k - 1].t, "R")
+  assert.ok(dist(mv[k - 1].p, mv[k].p) <= 4.01, "el rápido llega hasta unos milímetros del primer punto")
+})
+
+test("4.º/5.º eje sobre cilindro, inclinada y sin desbaste: la bajada cortando empieza fuera del material y por el eje de la fresa", () => {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  const mv = JSON.parse(
+    vm.runInContext(
+      `JSON.stringify((function(){
+      S.machine = JSON.parse(JSON.stringify(MACHINES.ab)); S.frame = "rot"; S.fixtures = [];
+      S.stock = { type: "cyl", r: 30, sq: 0, x0: -40, x1: 40 }; S.zero = { top: "tc", rot: "c" };
+      const st = { ...S.strat, safe: 8, skip: false, stepover: 1, rso: 3, rough: false };
+      const pts = []; for (let g = 0; g <= 180; g += 3) { const t = g * DEG, rad = [0, Math.sin(t), Math.cos(t)]; pts.push({ p: [0, 22 * rad[1], 22 * rad[2]], a: V.norm([0.5, rad[1], rad[2]]), st: 0 }); }
+      return buildMoves({ passes: [{ pts }] }, st).map((m) => ({ t: m.t, p: m.p, a: m.a }));
+    })())`,
+      ctx
+    )
+  ) as { t: string; p: V3; a: V3 }[]
+  const k = mv.findIndex((m) => m.t === "P"), desde = mv[k - 1].p, hasta = mv[k].p, eje = mv[k].a
+  assert.ok(Math.hypot(desde[1], desde[2]) >= 30, `empieza a bajar a radio ${Math.hypot(desde[1], desde[2]).toFixed(1)} (el cilindro mide 30)`)
+  const dir: V3 = [desde[0] - hasta[0], desde[1] - hasta[1], desde[2] - hasta[2]], largo = Math.hypot(...dir)
+  assert.ok(dist([dir[0] / largo, dir[1] / largo, dir[2] / largo], eje) < 1e-6, "entra por el eje de la fresa")
+  // y ningún rápido ANTES de esa bajada lleva la punta dentro del cilindro
+  for (let i = 1; i < k; i++) for (let q = 0; q <= 20; q++) {
+    const u = q / 20, a = mv[i - 1].p, b = mv[i].p
+    assert.ok(Math.hypot(a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u) >= 29.99, `rápido ${i} entra al cilindro`)
+  }
+})
+
+// ---------- Lo cortado contra la pieza ----------
+/** Pieza: bloque de 40 × 40 con su cara de arriba en Z −5, dentro de material de Z −20 a 0. Fresa plana barriendo a la Z dada. */
+function compararConPieza(zCorte: number, hasta = 30, zProfundo: number | null = null) {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  return JSON.parse(
+    vm.runInContext(
+      `JSON.stringify((function(e){
+      S.machine = JSON.parse(JSON.stringify(MACHINES.r3)); S.frame = "top"; S.fixtures = [];
+      S.stock = { type: "box", min: [-30, -30, -20], max: [30, 30, 0] }; S.zero = { top: "tc", rot: "c" };
+      S.M = buildMesh(boxTris([-20, -20, -20], [20, 20, -5]));
+      const tl = tool(); tl.type = "flat"; tl.D = 6;
+      const moves = [{ p: [-30, -30, 10], a: [0, 0, 1], t: "R", tid: tl.id }];
+      let ida = true;
+      for (let y = -30; y <= e.hasta; y += 2) {
+        const z = e.zProfundo !== null && Math.abs(y) < 1 ? e.zProfundo : e.z; // una pasada, en medio, puede ir más honda
+        const a = [ida ? -30 : 30, y, z], b = [ida ? 30 : -30, y, z];
+        moves.push({ p: a, a: [0, 0, 1], t: "F", tid: tl.id }, { p: b, a: [0, 0, 1], t: "F", tid: tl.id }); ida = !ida;
+      }
+      const r = cutCompare(moves), m = r.map; // el mapa no viaja en el JSON: aquí se resume para probarlo
+      let igual = 0, sobra = 0, deMas = 0, yDeMas = [1e9, -1e9], altoDeMas = 0, sobraMax = 0;
+      for (let j = 0; j < m.gy; j++) for (let i = 0; i < m.gx; i++) {
+        const d = m.dev[j * m.gx + i]; if (Number.isNaN(d)) continue;
+        if (d === 0) igual++; else if (d > 0) { sobra++; sobraMax = Math.max(sobraMax, d); }
+        else { deMas++; const y = m.y0 + j * m.step + m.off; yDeMas = [Math.min(yDeMas[0], y), Math.max(yDeMas[1], y)]; altoDeMas = m.alt[j * m.gx + i]; }
+      }
+      return Object.assign({}, r, { mapa: { igual, sobra, deMas, yDeMas, altoDeMas, sobraMax, enJson: JSON.stringify(r).includes("dev") } });
+    })(${JSON.stringify({ z: zCorte, hasta, zProfundo })}))`,
+      ctx
+    )
+  ) as { checked: boolean; within: number; gougeMax: number; gougePct: number; excessMax: number; excessP95: number; gougeAt: [number, number] | null; mapa: { igual: number; sobra: number; deMas: number; yDeMas: [number, number]; altoDeMas: number; sobraMax: number; enJson: boolean } }
+}
+
+test("comparar con la pieza: un programa que deja la cara justo a su altura sale limpio", () => {
+  const r = compararConPieza(-5)
+  assert.equal(r.checked, true)
+  assert.equal(r.gougeMax, 0)
+  assert.ok(r.excessMax < 0.05, `sobrante ${r.excessMax}`)
+  assert.ok(r.within > 99.9)
+})
+test("comparar con la pieza: una pasada 2 mm más honda se detecta como «cortó de más», y dice dónde", () => {
+  const r = compararConPieza(-5, 30, -7)
+  assert.ok(Math.abs(r.gougeMax - 2) < 0.05, `cortó de más ${r.gougeMax}`)
+  assert.ok(r.gougePct > 5 && r.gougePct < 30)
+  assert.ok(Math.abs(r.gougeAt![1]) < 4, `el peor punto está en la pasada de en medio (Y ${r.gougeAt![1]})`)
+})
+test("mapa de colores: cada casilla dice si quedó igual, sobra o se cortó de más, y dónde", () => {
+  const limpio = compararConPieza(-5).mapa
+  assert.ok(limpio.igual > 100 && limpio.sobra === 0 && limpio.deMas === 0, JSON.stringify(limpio))
+  assert.equal(limpio.enJson, false, "el mapa no se manda junto con el resumen")
+  const hondo = compararConPieza(-5, 30, -7).mapa // la pasada de en medio va 2 mm más honda
+  assert.ok(hondo.deMas > 0 && hondo.igual > hondo.deMas)
+  assert.ok(hondo.yDeMas[0] > -5 && hondo.yDeMas[1] < 5, `lo rojo queda en la franja de en medio (Y ${hondo.yDeMas})`)
+  assert.ok(Math.abs(hondo.altoDeMas + 7) < 0.05, `y se dibuja a la altura cortada (Z ${hondo.altoDeMas})`)
+  const mitad = compararConPieza(-5, 0).mapa // sólo barrió la mitad
+  assert.ok(mitad.sobra > 50 && mitad.igual > 50 && mitad.deMas === 0)
+  assert.ok(Math.abs(mitad.sobraMax - 5) < 0.05)
+})
+test("comparar con la pieza: si el programa se queda corto o no termina, se ve como sobrante", () => {
+  const alto = compararConPieza(-3) // 2 mm arriba de la pieza en todos lados
+  assert.equal(alto.gougeMax, 0)
+  assert.ok(Math.abs(alto.excessP95 - 2) < 0.05 && Math.abs(alto.excessMax - 2) < 0.05)
+  const mitad = compararConPieza(-5, 0) // sólo barrió la mitad: la otra mitad sigue con sus 5 mm de material
+  assert.equal(mitad.gougeMax, 0)
+  assert.ok(Math.abs(mitad.excessMax - 5) < 0.05)
+  assert.ok(mitad.within > 40 && mitad.within < 62, `dentro de tolerancia ${mitad.within}`)
+})
+
+// ---------- Lo cortado contra la pieza: 4.º eje (cilindro) ----------
+/** Pieza: cilindro de radio 20 dentro de material de radio 30. Fresa plana dando anillos al radio dado. */
+function compararCilindro(radio: number, radioEnMedio: number | null = null, hastaX = 34) {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  return JSON.parse(
+    vm.runInContext(
+      `JSON.stringify((function(e){
+      S.machine = JSON.parse(JSON.stringify(MACHINES.r4)); S.frame = "rot"; S.fixtures = [];
+      S.stock = { type: "cyl", r: 30, sq: 0, x0: -40, x1: 40 }; S.zero = { top: "tc", rot: "c" };
+      S.M = buildMesh(cylTris(-30, 30, 20, 96));
+      const tl = tool(); tl.type = "flat"; tl.D = 6;
+      const moves = [{ p: [-34, 0, 45], a: [0, 0, 1], t: "R", tid: tl.id }];
+      for (let x = -34; x <= e.hastaX; x += 2) {
+        const r = e.enMedio !== null && Math.abs(x) < 1 ? e.enMedio : e.radio;
+        for (let g = 0; g <= 360; g += 3) { const t = g * DEG; moves.push({ p: [x, r * Math.sin(t), r * Math.cos(t)], a: [0, Math.sin(t), Math.cos(t)], t: "F", tid: tl.id }); }
+      }
+      return cutCompare(moves);
+    })(${JSON.stringify({ radio, enMedio: radioEnMedio, hastaX })}))`,
+      ctx
+    )
+  ) as { checked: boolean; cyl: boolean; within: number; gougeMax: number; excessMax: number; excessP95: number; gougeAt: [number, number] | null }
+}
+
+test("4.º eje, comparar con la pieza: limpio, cortó de más y sobrante", () => {
+  const limpio = compararCilindro(20)
+  assert.equal(limpio.checked, true); assert.equal(limpio.cyl, true)
+  assert.equal(limpio.gougeMax, 0)
+  assert.ok(limpio.excessP95 < 0.25, `sobrante ${limpio.excessP95}`) // el cilindro de prueba es un polígono de 96 lados
+  const hondo = compararCilindro(20, 18) // el anillo de en medio va 2 mm más adentro
+  assert.ok(hondo.gougeMax > 1.7 && hondo.gougeMax < 2.05, `cortó de más ${hondo.gougeMax}`)
+  assert.ok(Math.abs(hondo.gougeAt![0]) < 4, `el peor punto está en el anillo de en medio (X ${hondo.gougeAt![0]})`)
+  const corto = compararCilindro(20, null, 0) // sólo se hizo la mitad del largo: el resto sigue a radio 30
+  assert.equal(corto.gougeMax, 0)
+  assert.ok(Math.abs(corto.excessMax - 10) < 0.3, `sobrante ${corto.excessMax}`)
+})
+
+// ---------- Acabado en espiral (3 ejes) ----------
+test("espiral de 3 ejes: una sola pasada continua cubre lo que el patrón circular hace en decenas de círculos", () => {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  const r = JSON.parse(vm.runInContext(`JSON.stringify((function(){
+    const rc = [-50, 50, -30, 30], so = 1, res = 0.5;
+    const esp = spiralXY(rc, so, res), cir = circXY(rc, so, res);
+    let salto = 0, fuera = 0;
+    for (const pl of esp) for (let i = 0; i < pl.length; i++) {
+      const [x, y] = pl[i];
+      if (x < rc[0] - 1e-6 || x > rc[1] + 1e-6 || y < rc[2] - 1e-6 || y > rc[3] + 1e-6) fuera++;
+      if (i) salto = Math.max(salto, Math.hypot(x - pl[i - 1][0], y - pl[i - 1][1]));
+    }
+    // radio hasta donde llega la primera pasada sin cortarse
+    const p0 = esp[0], fin = p0[p0.length - 1];
+    // cobertura: ningún punto del área queda a más de un paso lateral de la trayectoria
+    const pts = esp.flat(); let hueco = 0;
+    for (let y = rc[2]; y <= rc[3]; y += 3) for (let x = rc[0]; x <= rc[1]; x += 3) {
+      let d = 1e9; for (const q of pts) { const e = Math.hypot(q[0] - x, q[1] - y); if (e < d) d = e; } hueco = Math.max(hueco, d);
+    }
+    return { nEsp: esp.length, nCir: cir.length, salto, fuera, rContinuo: Math.hypot(fin[0], fin[1]), inicio: Math.hypot(p0[0][0], p0[0][1]), hueco };
+  })())`, ctx)) as { nEsp: number; nCir: number; salto: number; fuera: number; rContinuo: number; inicio: number; hueco: number }
+  assert.equal(r.fuera, 0, "ningún punto fuera del área")
+  assert.ok(r.inicio < 0.01, "arranca en el centro")
+  assert.ok(Math.abs(r.rContinuo - 30) < 1, `la primera pasada llega sin cortarse hasta el borde más cercano (radio ${r.rContinuo})`)
+  assert.ok(r.salto <= 0.55, `puntos seguidos a no más del paso pedido (${r.salto})`)
+  assert.ok(r.hueco <= 1.01, `sin huecos mayores al paso lateral (${r.hueco})`)
+  assert.ok(r.nCir >= 30, `el circular levanta la fresa en cada círculo (${r.nCir} pasadas)`)
+})
+
+// ---------- Ir a la línea del programa ----------
+test("mapa de líneas: se desempaca y «ir a la línea» cae en el movimiento que escribe esa línea", () => {
+  const fuente = readFileSync(path.join(RAIZ, "public", "cam-lab", "lab-05-interfaz.js"), "utf-8")
+  const trozo = (nombre: string) => { const i = fuente.indexOf(`function ${nombre}(`); assert.ok(i >= 0, nombre); return fuente.slice(i, fuente.indexOf("\n}", i) + 2) }
+  const ctx = vm.createContext({})
+  vm.runInContext(`${trozo("unpackLineMap")}\n${trozo("timeOfLine")}`, ctx)
+  // 12 líneas de encabezado, 5 movimientos de una línea, uno que ocupa 3 (cambio de modo) y 4 más de una
+  const r = JSON.parse(vm.runInContext(`JSON.stringify((function(){
+    const lo = unpackLineMap([13, 1, 1, 4, 3, 1, 1, 4], 10);
+    S = { gcode: { lineOf: lo, total: 30 }, moves: Array.from({ length: 10 }, (_, i) => ({ cum: i * 2 })) };
+    return { lo: Array.from(lo), t13: timeOfLine(13), t1: timeOfLine(1), t18: timeOfLine(18), t19: timeOfLine(19), t20: timeOfLine(20), t99: timeOfLine(99), corto: unpackLineMap([13, 1], 10), nada: unpackLineMap(undefined, 10) };
+  })())`, ctx)) as { lo: number[]; t13: number; t1: number; t18: number; t19: number; t20: number; t99: number; corto: unknown; nada: unknown }
+  assert.deepEqual(r.lo, [12, 13, 14, 15, 16, 19, 20, 21, 22, 23])
+  assert.equal(r.t1, 0, "una línea del encabezado lleva al primer movimiento")
+  assert.equal(r.t13, 0, "la línea 13 es el primer movimiento")
+  assert.equal(r.t18, 10, "una línea intermedia de un movimiento de varias líneas lleva a ese movimiento")
+  assert.equal(r.t19, 10)
+  assert.equal(r.t20, 10)
+  assert.equal(r.t99, 18, "una línea más allá del final lleva al último movimiento")
+  assert.equal(r.corto, null, "un mapa que no cuadra con los movimientos se descarta")
+  assert.equal(r.nada, null)
+})
+
+// ---------- Material cortado con la fresa inclinada (indexado, 3+2 y 5 ejes) ----------
+function enLab<T>(cuerpo: string): T {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  return JSON.parse(vm.runInContext(`JSON.stringify((function(){${cuerpo}})())`, ctx)) as T
+}
+
+test("fresa inclinada: con la fresa derecha quita lo mismo que el modelo rápido (bloque y cilindro)", () => {
+  // Los dos modelos sólo difieren en la orilla de la fresa (una casilla), donde la pared es vertical:
+  // se compara el volumen quitado y el punto más hondo.
+  const r = enLab<{ caja: number[]; cil: number[] }>(`
+    const medir = (stock, a, b, tl, tope) => {
+      const A = stockTracker(stock), B = stockTracker(stock);
+      A.cutSeg(a, b, tl); cutTiltedSeg(B, a, [0, 0, 1], b, [0, 0, 1], tl);
+      const ha = A.grid().H, hb = B.grid().H; let va = 0, vb = 0, ma = 1e9, mb = 1e9;
+      for (let i = 0; i < ha.length; i++) { va += tope(i) - ha[i]; vb += tope(i) - hb[i]; ma = Math.min(ma, ha[i]); mb = Math.min(mb, hb[i]); }
+      return [va, vb, ma, mb];
+    };
+    const bola = { id: "b", type: "ball", D: 6, fluteLen: 30 };
+    return {
+      caja: medir({ type: "box", min: [-20, -20, -20], max: [20, 20, 0] }, [-10, 0, -4], [10, 3, -6], bola, () => 0),
+      cil: medir({ type: "cyl", r: 30, x0: -20, x1: 20 }, [-10, 0, 24], [10, 0, 22], bola, () => 30),
+    };`)
+  for (const [nombre, [va, vb, ma, mb]] of Object.entries(r)) {
+    // el modelo rápido redondea la fresa a casillas y se lleva de más la orilla; el exacto nunca quita más que él
+    assert.ok(va > 100 && vb <= va * 1.02 && vb > va * 0.7, `${nombre}: volumen ${va} contra ${vb}`)
+    assert.ok(Math.abs(ma - mb) < 0.05, `${nombre}: fondo ${ma} contra ${mb}`)
+  }
+})
+
+test("fresa inclinada: una bola a 30° deja el fondo donde toca su esfera, y la huella se corre hacia el zanco", () => {
+  const r = enLab<{ min: number; xMin: number; intacto: number }>(`
+    const B = stockTracker({ type: "box", min: [-20, -20, -20], max: [20, 20, 0] }), G = B.grid();
+    const a = [Math.sin(30 * DEG), 0, Math.cos(30 * DEG)], p = [0, 0, -5];
+    cutTilted(B, p, a, { id: "b", type: "ball", D: 6, fluteLen: 30 });
+    let min = 1e9, xMin = 0;
+    for (let j = 0; j < G.ny; j++) for (let i = 0; i < G.nx; i++) { const h = G.H[j * G.nx + i]; if (h < min) { min = h; xMin = G.x0 + (i + 0.5) * G.cell; } }
+    return { min, xMin, intacto: G.H[0] };`)
+  // centro de la esfera = punta + 3·eje; su punto más bajo queda 3 mm debajo del centro
+  const zFondo = -5 + 3 * Math.cos((30 * Math.PI) / 180) - 3
+  assert.ok(Math.abs(r.min - zFondo) < 0.06, `fondo ${r.min}, esperado ${zFondo}`)
+  assert.ok(Math.abs(r.xMin - 1.5) < 0.5, `el punto más bajo queda bajo el centro de la esfera (x ${r.xMin})`)
+  assert.equal(r.intacto, 0, "lejos de la fresa el material no cambia")
+})
+
+test("fresa inclinada: si pasa por debajo sin tocar la superficie (socavado) el mapa no inventa un corte", () => {
+  const r = enLab<{ tocadas: number }>(`
+    const B = stockTracker({ type: "box", min: [-20, -20, -20], max: [20, 20, 0] }), G = B.grid();
+    // fresa acostada entrando por un costado, 10 mm debajo de la cara de arriba
+    cutTiltedSeg(B, [25, 0, -10], [1, 0, 0], [5, 0, -10], [1, 0, 0], { id: "p", type: "flat", D: 6, fluteLen: 30 });
+    let tocadas = 0; for (let i = 0; i < G.H.length; i++) if (G.H[i] < -0.01) tocadas++;
+    return { tocadas };`)
+  assert.equal(r.tocadas, 0)
+})
+
+test("cilindro: una fresa junto al eje de giro no borra el material de los otros ángulos", () => {
+  const r = enLab<{ enfrente: number; costado: number; opuesto: number; inclinados: number }>(`
+    S.stock = { type: "cyl", r: 20, x0: -10, x1: 10 };
+    const tl = tool(); tl.type = "ball"; tl.D = 6;
+    const B = stockTracker(S.stock), G = B.grid();
+    // la fresa baja derecho por arriba (0°) hasta quedar a 2 mm del eje: más cerca que su propio radio
+    const moves = [{ p: [0, 0, 30], a: [0, 0, 1], t: "R", tid: tl.id }, { p: [0, 0, 22], a: [0, 0, 1], t: "F", tid: tl.id }, { p: [0, 0, 2], a: [0, 0, 1], t: "F", tid: tl.id }];
+    const inclinados = cutReplay(B, moves, 1, moves.length);
+    const en = (grados) => G.H[(Math.round(grados * DEG / G.dT) % G.nt) * G.nx + Math.floor((0 - G.x0) / G.cell)];
+    return { enfrente: en(0), costado: en(90), opuesto: en(180), inclinados };`)
+  assert.ok(r.enfrente < 2.1, `donde entra la fresa sí corta hasta la punta (${r.enfrente})`)
+  assert.equal(r.costado, 20, "a 90° el material de afuera sigue ahí")
+  assert.equal(r.opuesto, 20, "del lado opuesto también")
+  assert.ok(r.inclinados >= 1, "cerca del eje se usa el modelo con la forma verdadera de la fresa")
+})
+
+test("comparar con la pieza: también revisa programas con la fresa inclinada (3+2)", () => {
+  const r = enLab<{ checked: boolean; tilted: number; gougeMax: number; excessP95: number; hondo: number }>(`
+    S.machine = JSON.parse(JSON.stringify(MACHINES.r3)); S.frame = "top"; S.fixtures = [];
+    S.stock = { type: "box", min: [-30, -30, -20], max: [30, 30, 0] }; S.zero = { top: "tc", rot: "c" };
+    S.M = buildMesh(boxTris([-20, -20, -20], [20, 20, -5]));
+    const tl = tool(); tl.type = "ball"; tl.D = 6;
+    const a = [Math.sin(20 * DEG), 0, Math.cos(20 * DEG)];
+    // bola inclinada 20° tocando el plano Z −5: la punta va donde el fondo de la esfera queda en −5
+    const punta = (x, y, z) => [x - 3 * a[0], y, z + 3 - 3 * a[2]];
+    const pasada = (z) => { const m = [{ p: [-40, -32, 20], a, t: "R", tid: tl.id }]; let ida = true;
+      for (let y = -32; y <= 32; y += 0.5) { m.push({ p: punta(ida ? -34 : 34, y, z), a, t: "F", tid: tl.id }, { p: punta(ida ? 34 : -34, y, z), a, t: "F", tid: tl.id }); ida = !ida; }
+      return m; };
+    const bien = cutCompare(pasada(-5)), mal = cutCompare(pasada(-6.5));
+    return { checked: bien.checked, tilted: bien.tilted, gougeMax: bien.gougeMax, excessP95: bien.excessP95, hondo: mal.gougeMax };`)
+  assert.equal(r.checked, true)
+  assert.ok(r.tilted > 100)
+  assert.equal(r.gougeMax, 0, "a la altura correcta no corta de más")
+  assert.ok(r.excessP95 < 0.15, `ni deja sobrante de más (${r.excessP95})`)
+  assert.ok(Math.abs(r.hondo - 1.5) < 0.1, `1.5 mm más hondo se reporta como 1.5 mm cortados de más (${r.hondo})`)
+})
+
+// ---------- Repaso de restos con una fresa más chica (3 ejes) ----------
+test("repaso de restos: la fresa chica entra sólo a la ranura donde la grande no cupo y la deja limpia", async () => {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance, setTimeout })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  // pieza: una base con dos bloques encima separados por una ranura de 3 mm de ancho y 6 de hondo; acabado con bola de 6, repaso con plana de 2
+  const r = JSON.parse(await vm.runInContext(`(async function(){
+  globalThis.progressYield = async()=>{};
+  S.machine = JSON.parse(JSON.stringify(MACHINES.r3)); S.frame = "top"; S.fixtures = [];
+  S.stock = { type: "box", min: [-22, -12, -10], max: [22, 12, 0] }; S.zero = { top: "tc", rot: "c" };
+  const tris = [[[-20,-10,-10],[20,10,-8]],[[-20,-10,-8],[-1.5,10,-2]],[[1.5,-10,-8],[20,10,-2]]].flatMap(b => Array.from(boxTris(b[0], b[1])));
+  S.M = buildMesh(tris);
+  { const sp = surfacePoints(S.M); S.cloudSpacing = sp.spacing; S.cloudF = buildPointGrid(sp.pts, Math.max(sp.spacing * 3, 1.2)); S.cloudC = buildPointGrid(sp.pts, Math.max(6, S.M.diag / 18)); S.cloudN = sp.pts.length / 3 | 0; }
+  const tl = tool(); tl.type = "ball"; tl.D = 6;
+  const dt = JSON.parse(JSON.stringify(tl)); dt.id = 9901; dt.num = 9; dt.type = "flat"; dt.D = 2; S.tools.push(dt);
+  const st = { ...S.strat, kind: "top3", pat3: "par", ang: 0, stepover: 0.6, step: 0.5, allow: 0, rough: false, cutdir: "zig", area: { on: false } };
+  const rf = await genTop3(tl, st, { keepLeft: true });
+  const dso = 0.25;
+  const rd = await genTop3(dt, { ...st, stepover: dso, step: 0.25 }, { rest: { left: rf.left, thr: 0.1, dd: 1 } });
+  rd.passes.forEach(p => { p.tid = dt.id; p.lk = rd.linkOK; });
+  let xmin=1e9,xmax=-1e9,zmin=1e9,n=0; for (const p of rd.passes) for (const q of p.pts) { xmin=Math.min(xmin,q.p[0]); xmax=Math.max(xmax,q.p[0]); zmin=Math.min(zmin,q.p[2]); n++; }
+  const m1 = buildMoves({ ...rf }, st), m2 = buildMoves({ ...rf, passes: rf.passes.concat(rd.passes) }, st);
+  const c1 = cutCompare(m1), c2 = cutCompare(m2);
+  return JSON.stringify({ fin: rf.passes.length, det: rd.passes.length, rest: { cells: rd.rest.cells, pct: rd.rest.pct, maxLeft: rd.rest.maxLeft, levels: rd.rest.levels }, xmin, xmax, zmin, n,
+    antes: { g: c1.gougeMax, max: c1.excessMax, p95: c1.excessP95, within: c1.within }, despues: { g: c2.gougeMax, max: c2.excessMax, p95: c2.excessP95, within: c2.within }, rs: rapidStockCheck(m2), cambios: m2.filter((x,i)=>i&&x.tid!==m2[i-1].tid).length });
+})()`, ctx)) as {
+    fin: number; det: number; rest: { cells: number; pct: number; maxLeft: number; levels: number }; xmin: number; xmax: number; zmin: number
+    antes: { g: number; max: number; within: number }; despues: { g: number; max: number; within: number }; rs: { hits: number }; cambios: number
+  }
+  assert.ok(r.rest.cells > 0 && r.rest.pct < 15, `el resto es sólo la ranura (${r.rest.pct} % del área)`)
+  assert.ok(Math.abs(r.rest.maxLeft - 5.8) < 0.3, `la bola de 6 deja casi toda la ranura (${r.rest.maxLeft} mm)`)
+  assert.equal(r.rest.levels, 6, "baja de 1 en 1 mm (medio diámetro de la fresa de 2)")
+  assert.ok(r.xmin > -3 && r.xmax < 3, `el repaso no sale de la zona de la ranura (X ${r.xmin} a ${r.xmax})`)
+  assert.ok(Math.abs(r.zmin + 8) < 0.01, "llega al fondo de la ranura")
+  assert.ok(r.antes.max > 5 && r.antes.g === 0)
+  assert.ok(r.despues.max < 0.15, `después del repaso no queda material (${r.despues.max} mm)`)
+  assert.equal(r.despues.g, 0, "y no corta de más")
+  assert.equal(r.despues.within, 100)
+  assert.equal(r.rs.hits, 0, "ningún rápido entra al material")
+  assert.equal(r.cambios, 1, "un solo cambio de fresa")
+})
+
+// ---------- Acabado por niveles de Z (3 ejes) ----------
+test("Z constante: rodea las paredes nivel por nivel, termina los planos y no corta de más", async () => {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance, setTimeout })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  type M = { pasadas: number; niveles: number[]; cerradas: number; enPared: number; g: number; p95: number; max: number; within: number; rs: number }
+  const r = JSON.parse(await vm.runInContext(`(async function(){
+  globalThis.progressYield = async()=>{};
+  S.machine = JSON.parse(JSON.stringify(MACHINES.r3)); S.frame = "top"; S.fixtures = [];
+  S.stock = { type: "box", min: [-25, -20, -12], max: [25, 20, 0] }; S.zero = { top: "tc", rot: "c" };
+  // un bloque de paredes paradas (30 x 20, 8 de alto) sobre una base
+  S.M = buildMesh([[[-25,-20,-12],[25,20,-10]],[[-15,-10,-10],[15,10,-2]]].flatMap(b => Array.from(boxTris(b[0], b[1]))));
+  { const sp = surfacePoints(S.M); S.cloudSpacing = sp.spacing; S.cloudF = buildPointGrid(sp.pts, Math.max(sp.spacing * 3, 1.2)); S.cloudC = buildPointGrid(sp.pts, Math.max(6, S.M.diag / 18)); S.cloudN = sp.pts.length / 3 | 0; }
+  const tl = tool(); tl.type = "flat"; tl.D = 6;
+  const base = { ...S.strat, kind: "top3", ang: 0, stepover: 1, step: 0.5, allow: 0, rough: false, cutdir: "zig", area: { on: false } };
+  const medir = async (pat3) => { const st = { ...base, pat3 }; const r = await genTop3(tl, st); const m = buildMoves(r, st); const c = cutCompare(m);
+    // pasadas a una sola altura que rodean el bloque (cerradas)
+    const niveles = new Set(); let cerradas = 0, enPared = 0;
+    for (const p of r.passes) { const z0 = p.pts[0].p[2]; const plana = p.pts.every(q => Math.abs(q.p[2] - z0) < 1e-6); const a = p.pts[0].p, b = p.pts[p.pts.length - 1].p;
+      const rodea = plana && z0 > -9.9 && z0 < -2.1 && p.pts.length > 4;
+      if (rodea) { niveles.add(Math.round(z0 * 100) / 100); if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.01) cerradas++; }
+      // puntos de acabado a media altura de la pared (ni arriba ni en la base)
+      for (const q of p.pts) if (q.p[2] > -9.5 && q.p[2] < -2.5) enPared++; }
+    return { pasadas: r.passes.length, niveles: [...niveles].sort((x, y) => y - x), cerradas, enPared, g: c.gougeMax, p95: c.excessP95, max: c.excessMax, within: c.within, rs: rapidStockCheck(m).hits }; };
+  return JSON.stringify({ zc: await medir("zc"), par: await medir("par") });})()`, ctx)) as { zc: M; par: M }
+  assert.deepEqual(r.zc.niveles, [-2.5, -3.5, -4.5, -5.5, -6.5, -7.5, -8.5, -9.5], "un nivel cada «paso lateral» (1 mm) a lo alto de la pared")
+  assert.equal(r.zc.cerradas, 8, "cada nivel da la vuelta completa al bloque")
+  assert.equal(r.par.niveles.length, 0, "las pasadas rectas no rodean la pared")
+  assert.equal(r.zc.g, 0, "no corta de más")
+  assert.equal(r.zc.rs, 0, "ningún rápido entra al material")
+  assert.ok(r.zc.within >= r.par.within - 0.01, `termina los planos igual que las pasadas rectas (${r.zc.within} % contra ${r.par.within} %)`)
+  assert.ok(r.zc.max <= 0.5 + 1e-6)
+})
+
+test("curvas de nivel: un cono da un círculo cerrado del radio correcto", () => {
+  const r = enLab<{ n: number; cerrada: boolean; rMin: number; rMax: number; vacio: number }>(`
+    const nx = 81, ny = 81, res = 0.5, T = new Float32Array(nx * ny);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) T[j * nx + i] = 10 - Math.hypot((i - 40) * res, (j - 40) * res); // cono: altura 10 en el centro
+    const c = contourXY(T, nx, ny, res, -20, -20, 4), pl = c[0]; // a la altura 4 el radio es 6
+    let rMin = 1e9, rMax = 0; for (const [x, y] of pl) { const d = Math.hypot(x, y); rMin = Math.min(rMin, d); rMax = Math.max(rMax, d); }
+    return { n: c.length, cerrada: Math.hypot(pl[0][0] - pl[pl.length - 1][0], pl[0][1] - pl[pl.length - 1][1]) < 1e-9, rMin, rMax, vacio: contourXY(T, nx, ny, res, -20, -20, 11).length };`)
+  assert.equal(r.n, 1)
+  assert.equal(r.cerrada, true)
+  assert.ok(Math.abs(r.rMin - 6) < 0.06 && Math.abs(r.rMax - 6) < 0.06, `radio entre ${r.rMin} y ${r.rMax}`)
+  assert.equal(r.vacio, 0, "arriba de la pieza no hay curva")
+})
+
+// ---------- Portaherramienta contra el material sin cortar ----------
+test("porta contra material: una ranura honda con la fresa poco salida choca; con más voladizo o abriendo antes, no", () => {
+  const r = enLab<Record<string, { checked: boolean; hits: number; depth: number; why: Record<string, number> }>>(`
+    S.machine = JSON.parse(JSON.stringify(MACHINES.r3)); S.frame = "top";
+    S.stock = { type: "box", min: [-40, -40, -30], max: [40, 40, 0] };
+    const tl = tool(); tl.type = "flat"; tl.D = 6; tl.fluteLen = 10; tl.shankD = 6; tl.holderD = 30; tl.holderLen = 40;
+    const ranura = (z) => [{ p: [-30, 0, 10], a: [0, 0, 1], t: "R", tid: tl.id }, { p: [-30, 0, z], a: [0, 0, 1], t: "P", tid: tl.id }, { p: [30, 0, z], a: [0, 0, 1], t: "F", tid: tl.id }];
+    // abrir primero un canal de 56 mm de ancho hasta 12 mm de hondo (ahí el porta todavía libra) y luego la ranura de 20 por el centro
+    const abierto = (z) => { const m = [{ p: [-30, -25, 10], a: [0, 0, 1], t: "R", tid: tl.id }]; for (let zz = -4; zz >= z; zz -= 4) for (let y = -25; y <= 25; y += 4) m.push({ p: [-45, y, zz], a: [0, 0, 1], t: "F", tid: tl.id }, { p: [45, y, zz], a: [0, 0, 1], t: "F", tid: tl.id }, { p: [45, y, 5], a: [0, 0, 1], t: "F", tid: tl.id }, { p: [-45, y + 4, 5], a: [0, 0, 1], t: "F", tid: tl.id }); return m.concat(ranura(-20).slice(1)); };
+    const medir = (stick, moves) => { tl.stickout = stick; const h = holderStockCheck(moves); return { checked: h.checked, hits: h.hits, depth: h.depth, why: h.why }; };
+    return { corto: medir(12, ranura(-20)), largo: medir(25, ranura(-20)), somero: medir(12, ranura(-10)), abierto: medir(12, abierto(-12)) };`)
+  assert.equal(r.corto.checked, true)
+  assert.ok(r.corto.hits >= 1 && r.corto.why.holder >= 1, "ranura de 20 mm con la fresa salida 12: el porta choca")
+  assert.ok(Math.abs(r.corto.depth - 8) < 0.2, `se mete 8 mm (${r.corto.depth})`)
+  assert.equal(r.largo.hits, 0, "con 25 mm de voladizo el porta pasa por arriba del material")
+  assert.equal(r.somero.hits, 0, "una ranura de 10 mm no llega al porta")
+  assert.equal(r.abierto.hits, 0, "si antes se abrió un canal ancho, el porta ya tiene lugar")
+})
+
+test("porta contra material: también en 4.º eje (fresa hacia el eje de giro)", () => {
+  const r = enLab<Record<string, { checked: boolean; hits: number; depth: number }>>(`
+    S.machine = JSON.parse(JSON.stringify(MACHINES.r4)); S.frame = "rot";
+    S.stock = { type: "cyl", r: 30, x0: -40, x1: 40 };
+    const tl = tool(); tl.type = "flat"; tl.D = 6; tl.fluteLen = 10; tl.shankD = 6; tl.holderD = 30; tl.holderLen = 40;
+    const ranura = (radio) => [{ p: [-30, 0, 40], a: [0, 0, 1], t: "R", tid: tl.id }, { p: [-30, 0, radio], a: [0, 0, 1], t: "P", tid: tl.id }, { p: [30, 0, radio], a: [0, 0, 1], t: "F", tid: tl.id }];
+    const medir = (stick, moves) => { tl.stickout = stick; const h = holderStockCheck(moves); return { checked: h.checked, hits: h.hits, depth: h.depth }; };
+    return { corto: medir(12, ranura(14)), largo: medir(25, ranura(14)) };`)
+  assert.equal(r.corto.checked, true)
+  assert.ok(r.corto.hits >= 1, "ranura de 16 mm de hondo con 12 de voladizo: choca")
+  assert.ok(r.corto.depth > 2.5 && r.corto.depth < 4.2, `se mete cerca de 4 mm, menos lo que curva el cilindro (${r.corto.depth})`)
+  assert.equal(r.largo.hits, 0)
+})
+
+// ---------- ¿Cabe el material en la máquina? ----------
+test("espacio de la máquina: avisa si el material no pasa bajo el puente o pega con la mesa al girar", () => {
+  type C = { checked: boolean; problems: { k: string; need: number; have: number }[] }
+  const r = enLab<Record<string, C>>(`
+    const caja = { type: "box", min: [0, 0, -60], max: [100, 100, 0] }, barra = { type: "cyl", r: 40, x0: 0, x1: 300 }, cuadrada = { type: "cyl", r: 50, sq: 30, x0: 0, x1: 300 };
+    const m3 = (o) => ({ kin: "xyz", ...o }), m4 = (o) => ({ kin: "xyza", ...o });
+    return {
+      sinMedidas: clearanceCheck(m3({}), caja, "top"),
+      cabe: clearanceCheck(m3({ gantryZ: 120 }), caja, "top"),
+      noPasa: clearanceCheck(m3({ gantryZ: 61 }), caja, "top"),
+      rotSinAltura: clearanceCheck(m4({ gantryZ: 200 }), barra, "rot"),
+      rotCabe: clearanceCheck(m4({ gantryZ: 200, axisH: 90 }), barra, "rot"),
+      pegaMesa: clearanceCheck(m4({ axisH: 41 }), barra, "rot"),
+      pegaPuente: clearanceCheck(m4({ gantryZ: 130, axisH: 90 }), barra, "rot"),
+      cuadradaLibre: clearanceCheck(m4({ axisH: 45 }), cuadrada, "rot"),
+      cuadradaPega: clearanceCheck(m4({ axisH: 43 }), cuadrada, "rot"),
+      mesaBasculante: clearanceCheck({ kin: "ac_table", gantryZ: 10, axisH: 10 }, barra, "rot"),
+    };`)
+  assert.equal(r.sinMedidas.checked, false, "sin medidas capturadas no se revisa ni se avisa")
+  assert.deepEqual(r.cabe, { checked: true, problems: [] })
+  assert.deepEqual(r.noPasa.problems.map((p) => p.k), ["gantry"], "60 de alto con 61 de claro: falta la holgura de 2 mm")
+  assert.equal(r.rotSinAltura.checked, false, "en rotativo hace falta la altura del centro")
+  assert.equal(r.rotCabe.problems.length, 0)
+  assert.deepEqual(r.pegaMesa.problems.map((p) => p.k), ["table"], "radio 40 con el centro a 41")
+  assert.deepEqual(r.pegaPuente.problems.map((p) => [p.k, p.need]), [["gantry", 130]], "90 + 40 = 130 no pasa bajo 130")
+  assert.equal(r.cuadradaLibre.problems.length, 0, "barra cuadrada de 60: barre 42.4 mm de radio, con 45 libra")
+  assert.equal(r.cuadradaPega.problems[0].k, "table", "pero con 43 ya no (cuenta la diagonal, no el lado)")
+  assert.equal(r.mesaBasculante.checked, false)
+})
+
+// ---------- Repaso de restos en 4.º eje ----------
+test("repaso de restos en 4.º eje: la fresa chica limpia el canal que la grande no alcanzó, y sólo ahí", async () => {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance, setTimeout })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  const r = JSON.parse(await vm.runInContext(`(async function(){
+  globalThis.progressYield = async()=>{};
+  S.machine = JSON.parse(JSON.stringify(MACHINES.r4)); S.frame = "rot"; S.fixtures = [];
+  // barra cuadrada de 20 con un canal de 3 mm de ancho y 4 de hondo todo alrededor
+  S.M = buildMesh([[[-20,-6,-6],[20,6,6]],[[-20,-10,-10],[-1.5,10,10]],[[1.5,-10,-10],[20,10,10]]].flatMap(b => Array.from(boxTris(b[0], b[1]))));
+  S.stock = { type: "cyl", r: 15, x0: -20, x1: 20, rPart: Math.hypot(10, 10) }; S.zero = { top: "tc", rot: "c" };
+  { const sp = surfacePoints(S.M); S.cloudSpacing = sp.spacing; S.cloudF = buildPointGrid(sp.pts, Math.max(sp.spacing * 3, 1.2)); S.cloudC = buildPointGrid(sp.pts, Math.max(6, S.M.diag / 18)); S.cloudN = sp.pts.length / 3 | 0; }
+  const tl = tool(); tl.type = "ball"; tl.D = 6;
+  const dt = JSON.parse(JSON.stringify(tl)); dt.id = 9901; dt.num = 9; dt.type = "flat"; dt.D = 2; S.tools.push(dt);
+  const st = { ...S.strat, kind: "rot4", pattern: "spiral", stepover: 0.8, step: 0.5, allow: 0, rough: false, cutdir: "zig", area: { on: false } };
+  const rf = await genRot4(tl, st, { keepLeft: true });
+  const rd = await genRot4(dt, { ...st, stepover: 0.3, step: 0.3 }, { rest: { left: rf.left, thr: 0.1, dd: 1 } });
+  rd.passes.forEach(p => { p.tid = dt.id; });
+  let xmin = 1e9, xmax = -1e9, rmin = 1e9, n = 0; for (const p of rd.passes) for (const q of p.pts) { xmin = Math.min(xmin, q.p[0]); xmax = Math.max(xmax, q.p[0]); rmin = Math.min(rmin, Math.hypot(q.p[1], q.p[2])); n++; }
+  const m1 = buildMoves({ ...rf }, st), m2 = buildMoves({ ...rf, passes: rf.passes.concat(rd.passes) }, st);
+  const c1 = cutCompare(m1), c2 = cutCompare(m2);
+  return JSON.stringify({ fin: rf.passes.length, det: rd.passes.length, rest: { cells: rd.rest.cells, pct: rd.rest.pct, maxLeft: rd.rest.maxLeft, levels: rd.rest.levels }, xmin, xmax, rmin, n,
+    antes: { g: c1.gougeMax, max: c1.excessMax, within: c1.within }, despues: { g: c2.gougeMax, max: c2.excessMax, within: c2.within }, rs: rapidStockCheck(m2).hits, cambios: m2.filter((x, i) => i && x.tid !== m2[i - 1].tid).length });})()`, ctx)) as {
+    det: number; rest: { cells: number; pct: number; maxLeft: number; levels: number }; xmin: number; xmax: number; rmin: number
+    antes: { g: number; max: number }; despues: { g: number; max: number; within: number }; rs: number; cambios: number
+  }
+  assert.ok(r.rest.cells > 0 && r.rest.pct < 15, `el resto es sólo el canal (${r.rest.pct} %)`)
+  assert.ok(r.rest.maxLeft > 3.5 && r.rest.maxLeft < 5.2, `la bola de 6 deja casi todo el canal (${r.rest.maxLeft} mm)`)
+  assert.ok(r.xmin > -3 && r.xmax < 3, `el repaso no sale de la zona del canal (X ${r.xmin} a ${r.xmax})`)
+  assert.ok(Math.abs(r.rmin - 6) < 0.05, `llega al fondo del canal, radio 6 (${r.rmin})`)
+  assert.ok(r.antes.max > 4 && r.antes.g === 0)
+  assert.ok(r.despues.max < 0.15, `después no queda material (${r.despues.max} mm)`)
+  assert.equal(r.despues.g, 0, "y no corta de más")
+  assert.equal(r.despues.within, 100)
+  assert.equal(r.rs, 0, "ningún rápido entra al material")
+  assert.equal(r.cambios, 1)
 })

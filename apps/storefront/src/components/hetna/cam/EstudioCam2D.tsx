@@ -44,6 +44,7 @@ import { esAnotacion } from "@/lib/generador/rotulo"
 import { abrirDocumento } from "@/lib/generador/planosTaller"
 import { mandarPaqueteACotizador, materialRouterMDF } from "@/lib/generador/aCotizador"
 import { useTinta } from "@/lib/hetna/tema-estudio"
+import { guardarInicio, leerInicio, maquinaDeInicio } from "@/lib/cam/inicio-cam2d"
 import { leerProyecto, useCampoProyecto, useProyectoCam } from "@/components/hetna/cam/proyecto-cam"
 import { avisosTablero, mideSobreTablero, referenciaAbsoluta } from "@/lib/cam/origen-tablero"
 import { NOMBRE_ORIGEN_XY, NOMBRE_TIPO_TRABAJO, fraccionOrigen, resumenMedidas } from "@/lib/cam/proyecto-campos"
@@ -368,6 +369,9 @@ export function EstudioCam2D() {
   // Entrada en rampa: la fresa baja avanzando por el contorno (o en hélice) en
   // vez de entrar de punta. El motor usa 3 × el diámetro (rampa_entrada: -1).
   const [rampa, setRampa] = useState(true)
+  // Curvas con arcos G2/G3 en vez de tramos rectos cortos. Apagado de fábrica: cada control lee los arcos a su
+  // manera (en Mach3 depende de «IJ Mode»), así que el dueño lo enciende cuando ya lo probó en el aire.
+  const [arcos, setArcos] = useState(false)
   // Orden de corte: por defecto el más corto (menos recorrido en vacío); en láser, lo de adentro primero
   const [ordenOptimo, setOrdenOptimo] = useState(true)
   // cambiador automático de herramientas (M6 con el número T de cada fresa)
@@ -437,9 +441,24 @@ export function EstudioCam2D() {
       setSesion(r.sesion)
       setSesionLista(true)
       setMias(r.datos)
-      if (r.datos.maquinas[0]) setMaquinaId(r.datos.maquinas[0].id)
+      // abre con la máquina que usó la última vez (si aún existe); si no, con la primera de su cuenta
+      const recordado = leerInicio(typeof localStorage === "undefined" ? null : localStorage)
+      if (recordado) {
+        setRampa(recordado.rampa)
+        setArcos(recordado.arcos)
+        setOrdenOptimo(recordado.ordenOptimo)
+      }
+      // (si un trabajo a medias ya trajo su máquina, por ejemplo al volver de iniciar sesión, esa se respeta)
+      setMaquinaId((actual) => (actual !== "base-mach3" && [...r.datos.maquinas, ...MAQUINAS_BASE].some((m) => m.id === actual) ? actual : maquinaDeInicio(recordado?.maquinaId, r.datos.maquinas, MAQUINAS_BASE)))
+      inicioListo.current = true
     })
   }, [])
+  // …y recuerda en este navegador la máquina y los interruptores con los que trabaja
+  const inicioListo = useRef(false)
+  useEffect(() => {
+    if (!inicioListo.current) return
+    guardarInicio(localStorage, { maquinaId, rampa, arcos, ordenOptimo })
+  }, [maquinaId, rampa, arcos, ordenOptimo])
 
   const guardarMias = async (d: DatosCam) => {
     setMias(d)
@@ -620,8 +639,11 @@ export function EstudioCam2D() {
         // ficha de la máquina: el motor avisa si la pieza no cabe o si pide más de lo que da
         ejes: maquina.ejes || 3, mesa_x: maquina.mesaX || 0, mesa_y: maquina.mesaY || 0, mesa_z: maquina.mesaZ || 0,
         rpm_max: maquina.rpmMax || 0, avance_max: maquina.avanceMax || 0,
+        // segundos de espera tras encender el husillo (sin dato en la ficha, los 3 de fábrica)
+        espera_husillo: maquina.esperaHusillo ?? 3,
       },
       rampa_entrada: maquina.tipo === "router" && rampa ? -1 : 0,
+      arcos,
       orden_corte: ordenOptimo ? "optimo" : "archivo",
       operaciones: ops.map((o) => ({
         tipo: o.tipo,
@@ -1057,6 +1079,15 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
             }}
           />
         )}
+        <Interruptor
+          etiqueta="Curvas con arcos G2/G3 (programa más corto)"
+          activo={arcos}
+          cambiar={(v) => {
+            setArcos(v)
+            setPlan(null)
+            setGcode(null)
+          }}
+        />
         {!plasma && (
           <Interruptor
             etiqueta="Ordenar los cortes (recorrido más corto)"
@@ -1685,9 +1716,9 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
             <ProbadoCam herramienta="2d" controlador={maquina.post} nombreControl={POSTS.find((p) => p.id === maquina.post)?.nombre || maquina.post} maquina={maquina.nombre} material={material} bajado={bajado} oscuro />
           </Seccion>
         )}
-        <Seccion titulo="¿Necesitas más?" nota="3D, 4 o 5 ejes, o que un taller te lo corte.">
+        <Seccion titulo="¿Necesitas más?" nota="3D, 4.º eje, o que un taller te lo corte.">
           <div className="flex flex-col gap-2">
-            <Boton href={conPais(pais, "/mx/cam/lab")}><T>CAM 3, 4 y 5 ejes</T></Boton>
+            <Boton href={conPais(pais, "/mx/cam/lab")}><T>CAM 3 y 4 ejes</T></Boton>
             <Boton tipo="verde" href={conPais(pais, "/mx/fabricacion")}>
               <T>Que un taller lo corte</T>
             </Boton>

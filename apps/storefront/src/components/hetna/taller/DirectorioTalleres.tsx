@@ -264,7 +264,7 @@ export default function DirectorioTalleres({
                     </span>
                   ))}
                 </div>
-                <div className="mt-3 flex gap-2">
+                <div className="mt-3 flex flex-wrap gap-2">
                   <LocalizedClientLink
                     href={`/talleres/${t.handle}`}
                     className="rounded-lg border border-[#142033] px-3 py-1.5 text-sm font-semibold text-[#142033] hover:bg-[#142033] hover:text-white"

@@ -27,12 +27,14 @@ const OPCIONES: Record<"planos" | "cnc", { titulo: string; opciones: Opcion[] }>
   },
 }
 
+// «oscuro» es para las pantallas de los estudios: usa los grises del estudio, que el tema claro sí voltea a blanco
+// (con los azules marino fijos el texto se perdía al elegir fondo blanco).
 export function CtaHerramienta({ tipo, oscuro = false }: { tipo: keyof typeof OPCIONES; oscuro?: boolean }) {
   const { titulo, opciones } = OPCIONES[tipo]
   return (
     <section
       aria-label={titulo}
-      className={`mt-8 rounded-2xl border p-5 sm:p-6 ${oscuro ? "border-[#2B3648] bg-[#142033]" : "border-[#E7E4DC] bg-[#FAF9F6]"}`}
+      className={`mt-8 rounded-2xl border p-5 sm:p-6 ${oscuro ? "border-[#2B3648] bg-[#111722]" : "border-[#E7E4DC] bg-[#FAF9F6]"}`}
     >
       <h2 className={`m-0 text-[18px] font-bold ${oscuro ? "text-white" : "text-[#142033]"}`}><TS>{titulo}</TS></h2>
       <ul className="mt-3 grid list-none gap-3 p-0 sm:grid-cols-3">
@@ -43,7 +45,7 @@ export function CtaHerramienta({ tipo, oscuro = false }: { tipo: keyof typeof OP
               data-evento="clic_cta_herramienta"
               data-evento-detalle={`${tipo}:${o.href}`}
               className={`flex h-full flex-col rounded-xl border p-4 transition ${
-                oscuro ? "border-[#2B3648] bg-[#0F1826] hover:border-[#F28A3C]" : "border-[#E7E4DC] bg-white hover:border-[#C2560A]"
+                oscuro ? "border-[#2B3648] bg-[#0D1015] hover:border-[#F28A3C]" : "border-[#E7E4DC] bg-white hover:border-[#C2560A]"
               }`}
             >
               <span className={`font-bold ${oscuro ? "text-[#F28A3C]" : "text-[#B34D07]"}`}><TS>{o.titulo}</TS> →</span>

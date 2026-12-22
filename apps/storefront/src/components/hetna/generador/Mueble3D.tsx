@@ -13,8 +13,9 @@
 // Ejes del mueble: X ancho, Y fondo (0 = frente), Z alto. three usa Y arriba:
 // (x, y, z) del mueble → (x, z, -y).
 
+import { type Apertura, type Aperturas, type PiezaQueAbre, aperturasDePiezas } from "@/lib/muebles/aperturas"
 import { T } from "@/components/hetna/i18n/Idioma"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
 import { hexValido } from "@/lib/generador/accesorios"
 import * as THREE from "three"
@@ -82,6 +83,7 @@ function herrajes(p: PiezaVista): THREE.Object3D[] {
 export type CajaVista = { lo: Pt; hi: Pt }
 // patas y jaladeras (de catálogo): sólo se dibujan
 export type AccesorioVista = { tipo: "pata"; x: number; y: number; z0: number; z1: number; d: number } | { tipo: "jaladera"; a: Pt; b: Pt; sale: Pt } | { tipo: "tubo"; a: Pt; b: Pt; d: number }
+const FONDO_REALISTA = 0xece8e1 // pared clara y cálida de la vista realista
 const MAT_METAL = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.7, roughness: 0.35 })
 const MAT_PATA = new THREE.MeshStandardMaterial({ color: 0x2a2d31, metalness: 0.3, roughness: 0.6 })
 function cilindroEntre(a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE.Material) {
@@ -97,6 +99,15 @@ const COLOR: Record<string, number> = { lateral: 0xd6b48a, horizontal: 0xe8cfa6,
 const SELECCION = 0xff8a3d
 const TINTE_SELECCION = new THREE.Color(SELECCION)
 export type ModoArrastre = "mover" | "inicio" | "fin"
+/** Una pieza que se mueve con la mano (repisa, división): se toma de su orilla, que se pinta en naranja. */
+export type PiezaTirable = {
+  piezas: number[] // se mueven juntas
+  eje: Eje
+  borde: [Pt, Pt] // la orilla, en mm del mueble
+  /** a cuánto queda de su lugar si se jala `delta` mm (con sus topes), y qué se lee mientras tanto */
+  medir: (delta: number, fino: boolean) => { ds: number; texto: string }
+  soltar: (ds: number) => void
+}
 export type ArrastreMueble = {
   dir: [number, number] // hacia dónde crece "s" del mueble, en la planta del cuarto
   empezar: (punto: Pt) => ModoArrastre | null // qué hace el arrastre según dónde se tomó (punto en el cuarto)
@@ -230,12 +241,67 @@ const SIN_ACCESORIOS: AccesorioVista[] = []
 /** Opciones de la captura grande (render). */
 export type OpcionCaptura = { ancho: number }
 
+/**
+ * Pone puertas, cajones y sus jaladeras donde van con el mueble abierto un tanto `s.abierto`.
+ * Cada objeto guarda su lugar de origen; al explotar el mueble no se abre (cada pieza va a lo suyo).
+ */
+function colocarAbiertas(s: { abierto: number; mallas: THREE.Mesh[]; extras: THREE.Group }, aperturas: Aperturas | undefined, explotado: boolean) {
+  const t = explotado ? 0 : s.abierto
+  const q = new THREE.Quaternion()
+  const mover = (o: THREE.Object3D, a: Apertura | null | undefined, conOrigen: boolean) => {
+    if (conOrigen && !o.userData.p0) {
+      o.userData.p0 = o.position.clone()
+      o.userData.q0 = o.quaternion.clone()
+    }
+    const p0: THREE.Vector3 = conOrigen ? o.userData.p0 : new THREE.Vector3(), q0: THREE.Quaternion | null = conOrigen ? o.userData.q0 : null
+    if (!a || t === 0) {
+      if (conOrigen) o.position.copy(p0)
+      o.quaternion.copy(q0 || q.identity())
+      return
+    }
+    // en un cuarto, el tramo del mueble está girado: el movimiento se lleva a su lugar con la misma matriz
+    const M: THREE.Matrix4 | undefined = o.userData.M
+    const cero = M ? new THREE.Vector3().applyMatrix4(M) : null
+    const flecha = (v: THREE.Vector3) => (M && cero ? v.applyMatrix4(M).sub(cero) : v)
+    if (a.tipo === "corre") {
+      o.position.copy(p0).add(flecha(aThree(a.mover)).multiplyScalar(t))
+      o.quaternion.copy(q0 || q.identity())
+      return
+    }
+    const eje = flecha(aThree(a.eje)).normalize(), pivote = aThree(a.pivote)
+    if (M) pivote.applyMatrix4(M)
+    q.setFromAxisAngle(eje, a.angulo * t)
+    o.position.copy(p0).sub(pivote).applyQuaternion(q).add(pivote)
+    o.quaternion.copy(q)
+    if (q0) o.quaternion.multiply(q0)
+  }
+  // las piezas viven en el origen; al explotar cada una trae su propio desplazamiento y no se abre
+  for (const m of s.mallas) {
+    const a = aperturas?.piezas[m.userData.indice]
+    if (explotado || !a || t === 0) {
+      if (m.userData.abierta) {
+        m.quaternion.identity()
+        if (!explotado) m.position.set(0, 0, 0)
+        m.userData.abierta = false
+      }
+      continue
+    }
+    mover(m, a, false)
+    m.userData.abierta = true
+  }
+  for (const o of s.extras.children) if (o.userData.accesorio !== undefined) mover(o, aperturas?.accesorios[o.userData.accesorio], true)
+}
+
 export default function Mueble3D({
   piezas,
   sueltos = SIN_SUELTOS,
   accesorios = SIN_ACCESORIOS,
   seleccion,
   explotar = 0,
+  realista = false,
+  abrir: abrirDeFuera,
+  aperturas: aperturasDeFuera,
+  sinAbrir = false,
   rayosX = false,
   cotas = true,
   editable = false,
@@ -247,6 +313,7 @@ export default function Mueble3D({
   alSeleccionar,
   alDobleClic,
   arrastreMueble,
+  tirable = null,
   alEmpujar,
   cajaDe,
   resaltar,
@@ -257,6 +324,10 @@ export default function Mueble3D({
   accesorios?: AccesorioVista[]
   seleccion: number | null // índice de la pieza
   explotar?: number // 0 a 1
+  realista?: boolean // vista para enseñar el mueble: piso, luz cálida y sin rejilla ni marcas de trabajo
+  abrir?: number // 0 = cerrado, 1 = puertas y cajones abiertos (se anima)
+  aperturas?: Aperturas // cómo se abre cada pieza y accesorio; sin `abrir` ni esto, el 3D las saca de las piezas y pone su propio botón «Abrir»
+  sinAbrir?: boolean // no poner el botón propio de abrir
   rayosX?: boolean
   cotas?: boolean // líneas de medida del mueble y de la pieza seleccionada
   editable?: boolean
@@ -268,6 +339,7 @@ export default function Mueble3D({
   alSeleccionar?: (indice: number | null, punto: Pt | null) => void
   alDobleClic?: (indice: number) => void // doble clic en una pieza (p. ej. para elegir todo su mueble)
   arrastreMueble?: ArrastreMueble | null // con un mueble resaltado: arrastrarlo lo mueve por su pared o lo estira de una orilla
+  tirable?: PiezaTirable | null // la pieza elegida, si se puede mover de su orilla
   alEmpujar?: (indice: number, eje: Eje, lado: 0 | 1, delta: number) => void
   cajaDe?: (indice: number) => CajaVista | null // caja del tablero (para la vista previa al arrastrar)
   resaltar?: number[] // piezas que se pintan como elegidas además de la seleccionada (un mueble entero)
@@ -283,6 +355,7 @@ export default function Mueble3D({
     extras: THREE.Group
     fantasma: THREE.Mesh
     marca: THREE.Mesh
+    orilla: THREE.Mesh // la orilla de donde se toma la pieza que se puede mover
     rejilla: THREE.GridHelper | null
     mallas: THREE.Mesh[]
     lineas: THREE.LineSegments[]
@@ -290,11 +363,27 @@ export default function Mueble3D({
     encuadrado: boolean
     luz: THREE.DirectionalLight
     piso: THREE.Mesh
+    suelo: THREE.Mesh // piso de verdad, sólo en la vista realista
     cotasG: THREE.Group
+    abierto: number // qué tan abiertas van puertas y cajones ahora (0 a 1)
     sucio: number // cuadros que faltan por dibujar (sólo se dibuja cuando algo cambia)
   } | null>(null)
-  const props = useRef({ seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar, resaltar, arrastreMueble })
-  props.current = { seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar, resaltar, arrastreMueble }
+  // abrir puertas y cajones: lo maneja quien usa el 3D (pasa `abrir`) o, si no, el 3D con su propio botón
+  const propio = abrirDeFuera === undefined && !editable && !sinAbrir
+  const [abiertoPropio, setAbiertoPropio] = useState(false)
+  const aperturasPropias = useMemo(() => {
+    if (!propio) return undefined
+    const a = aperturasDePiezas(piezas as PiezaQueAbre[], accesorios as { tipo: string; a?: [number, number, number]; b?: [number, number, number] }[])
+    if (!a.piezas.some(Boolean)) return undefined
+    // el 3D busca cada pieza por su `indice`, que no siempre es su lugar en la lista
+    const porIndice: Aperturas["piezas"] = []
+    piezas.forEach((p, k) => (porIndice[p.indice] = a.piezas[k]))
+    return { piezas: porIndice, accesorios: a.accesorios }
+  }, [propio, piezas, accesorios])
+  const aperturas = propio ? aperturasPropias : aperturasDeFuera
+  const abrir = propio ? (abiertoPropio ? 1 : 0) : abrirDeFuera || 0
+  const props = useRef({ seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar, resaltar, arrastreMueble, abrir, aperturas, realista, tirable })
+  props.current = { seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar, resaltar, arrastreMueble, abrir, aperturas, realista, tirable }
   const [etiqueta, setEtiqueta] = useState<{ x: number; y: number; texto: string } | null>(null)
   const [listo, setListo] = useState(0)
 
@@ -309,6 +398,7 @@ export default function Mueble3D({
     pintarEscena(scene) // fondo blanco o negro según el botón de la barra
     const quitarTema = alCambiarTema(() => {
       pintarEscena(scene)
+      if (props.current.realista) scene.background = new THREE.Color(FONDO_REALISTA)
       if (st.current) st.current.sucio = Math.max(st.current.sucio, 2)
     })
     renderer.shadowMap.enabled = true
@@ -328,6 +418,11 @@ export default function Mueble3D({
     piso.rotation.x = -Math.PI / 2
     piso.receiveShadow = true
     scene.add(piso)
+    const suelo = new THREE.Mesh(new THREE.CircleGeometry(0.5, 64), new THREE.MeshStandardMaterial({ color: 0xd8d2c8, roughness: 0.95, metalness: 0 }))
+    suelo.rotation.x = -Math.PI / 2
+    suelo.receiveShadow = true
+    suelo.visible = false
+    scene.add(suelo)
     const cotasG = new THREE.Group()
     scene.add(cotasG)
     const luz2 = new THREE.DirectionalLight(0xffffff, 0.4)
@@ -343,9 +438,14 @@ export default function Mueble3D({
     const marca = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0x4fd1ff }))
     marca.visible = false
     scene.add(marca)
+    // la orilla de la pieza que se puede mover: se ve aunque las puertas estén cerradas
+    const orilla = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 12), new THREE.MeshBasicMaterial({ color: SELECCION, depthTest: false, transparent: true }))
+    orilla.renderOrder = 10
+    orilla.visible = false
+    scene.add(orilla)
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enableDamping = true
-    st.current = { scene, camera, renderer, controls, grupo, extras, fantasma, marca, rejilla: null, mallas: [], lineas: [], centro: new THREE.Vector3(), encuadrado: false, luz, piso, cotasG, sucio: 3 }
+    st.current = { abierto: 0, scene, camera, renderer, controls, grupo, extras, fantasma, marca, orilla, rejilla: null, mallas: [], lineas: [], centro: new THREE.Vector3(), encuadrado: false, luz, piso, suelo, cotasG, sucio: 3 }
 
     let activo = true
     // se dibuja sólo cuando la cámara se mueve o algo cambió: con el mueble quieto
@@ -354,6 +454,16 @@ export default function Mueble3D({
       if (!activo) return
       const s = st.current
       const movio = controls.update()
+      // puertas y cajones: se acercan poco a poco a abierto o cerrado
+      if (s) {
+        const meta = props.current.explotar > 0 || !props.current.aperturas ? 0 : Math.max(0, Math.min(1, props.current.abrir))
+        if (Math.abs(meta - s.abierto) > 0.002) {
+          s.abierto += (meta - s.abierto) * 0.16
+          if (Math.abs(meta - s.abierto) <= 0.002) s.abierto = meta
+          colocarAbiertas(s, props.current.aperturas, props.current.explotar > 0)
+          s.sucio = Math.max(s.sucio, 1)
+        }
+      }
       if (s && (movio || s.sucio > 0)) {
         // los muros que quedan entre la cámara y los muebles se esconden (como en los programas de cocinas)
         const amb = scene.getObjectByName("ambiente")
@@ -466,8 +576,72 @@ export default function Mueble3D({
       if (a.movio && a.ds) props.current.arrastreMueble?.soltar(a.modo, a.ds)
       return a.movio
     }
+    // ---- mover una repisa o división tomándola de su orilla (o de cualquier parte de la pieza ya elegida) ----
+    let tiron: { t: PiezaTirable; dir3: THREE.Vector3; dirPx: THREE.Vector2; mmPorPx: number; mallas: THREE.Mesh[]; orilla0: THREE.Vector3; ds: number; movio: boolean } | null = null
+    const tocaTirable = (e: PointerEvent): THREE.Vector3 | null => {
+      const t = props.current.tirable
+      if (!t || props.current.explotar > 0) return null
+      const r = renderer.domElement.getBoundingClientRect()
+      const q = new THREE.Vector2(e.clientX - r.left, e.clientY - r.top)
+      const A = aThree(t.borde[0]), B = aThree(t.borde[1])
+      const a = aPantalla(A), b = aPantalla(B), ab = b.clone().sub(a)
+      const k = Math.max(0, Math.min(1, q.clone().sub(a).dot(ab) / Math.max(1, ab.lengthSq())))
+      // el dedo es más gordo que el puntero
+      if (q.distanceTo(a.clone().add(ab.multiplyScalar(k))) <= (e.pointerType === "touch" ? 24 : 12)) return A.lerp(B, k)
+      const g = golpe(e)
+      return g && t.piezas.includes(g.object.userData.indice as number) ? g.point.clone() : null
+    }
+    const empezarTiron = (e: PointerEvent) => {
+      if (e.button !== 0) return false
+      const p0 = tocaTirable(e)
+      if (!p0) return false
+      const t = props.current.tirable!
+      const u: Pt = [0, 0, 0]
+      u[t.eje] = 1
+      const dir3 = aThree(u)
+      const d = aPantalla(p0.clone().add(dir3.clone().multiplyScalar(100))).sub(aPantalla(p0))
+      if (d.length() < 4) return false // de frente al eje no se puede medir: que gire la vista
+      tiron = { t, dir3, dirPx: d.clone().normalize(), mmPorPx: 100 / d.length(), mallas: st.current!.mallas.filter((m) => t.piezas.includes(m.userData.indice as number)), orilla0: orilla.position.clone(), ds: 0, movio: false }
+      controls.enabled = false
+      renderer.domElement.setPointerCapture(e.pointerId)
+      return true
+    }
+    const seguirTiron = (e: PointerEvent) => {
+      if (!tiron || !inicio) return
+      const m = new THREE.Vector2(e.clientX - inicio.x, e.clientY - inicio.y)
+      if (!tiron.movio && m.length() < 5) return
+      tiron.movio = true
+      const x = tiron.t.medir(m.dot(tiron.dirPx) * tiron.mmPorPx, e.shiftKey)
+      tiron.ds = x.ds
+      const v = tiron.dir3.clone().multiplyScalar(x.ds)
+      for (const o of tiron.mallas) o.position.copy(v)
+      orilla.position.copy(tiron.orilla0).add(v)
+      if (st.current) st.current.sucio = 3
+      const r = renderer.domElement.getBoundingClientRect()
+      setEtiqueta({ x: e.clientX - r.left, y: e.clientY - r.top, texto: x.texto })
+    }
+    const soltarTiron = (vale: boolean) => {
+      const a = tiron
+      tiron = null
+      if (!a) return false
+      for (const o of a.mallas) o.position.set(0, 0, 0)
+      orilla.position.copy(a.orilla0)
+      controls.enabled = true
+      setEtiqueta(null)
+      if (st.current) st.current.sucio = 3
+      if (vale && a.movio && a.ds) a.t.soltar(a.ds)
+      return a.movio
+    }
+    const cancela = () => {
+      if (tiron) {
+        soltarTiron(false)
+        inicio = null
+      }
+    }
     const abajo = (e: PointerEvent) => {
+      if (tiron) return // un segundo dedo no estorba
       inicio = { x: e.clientX, y: e.clientY }
+      if (empezarTiron(e)) return
       if (empezarGrupo(e)) return
       const pr = props.current
       if (!pr.editable || pr.seleccion === null || pr.explotar > 0 || !pr.cajaDe) return
@@ -496,6 +670,12 @@ export default function Mueble3D({
       renderer.domElement.setPointerCapture(e.pointerId)
     }
     const mueve = (e: PointerEvent) => {
+      if (tiron) return seguirTiron(e)
+      // sobre la orilla, el puntero avisa que se puede jalar
+      if (!inicio && e.pointerType === "mouse") {
+        const t = props.current.tirable
+        renderer.domElement.style.cursor = t && tocaTirable(e) ? (t.eje === 2 ? "ns-resize" : "ew-resize") : ""
+      }
       if (grupoArr) return moverGrupo(e)
       if (!arrastre || !inicio) return
       const m = new THREE.Vector2(e.clientX - inicio.x, e.clientY - inicio.y)
@@ -515,6 +695,10 @@ export default function Mueble3D({
     }
     const arriba = (e: PointerEvent) => {
       const movido = inicio ? Math.hypot(e.clientX - inicio.x, e.clientY - inicio.y) : 0
+      if (tiron && soltarTiron(true)) {
+        inicio = null
+        return
+      }
       if (grupoArr && soltarGrupo()) {
         inicio = null
         return
@@ -543,6 +727,7 @@ export default function Mueble3D({
     renderer.domElement.addEventListener("pointerdown", abajo)
     renderer.domElement.addEventListener("pointermove", mueve)
     renderer.domElement.addEventListener("pointerup", arriba)
+    renderer.domElement.addEventListener("pointercancel", cancela)
     // dibujar y copiar en el mismo paso: así no hace falta guardar cada cuadro (preserveDrawingBuffer)
     if (capturar)
       capturar.current = (opc) => {
@@ -561,7 +746,7 @@ export default function Mueble3D({
         const k = Math.min(tope / Math.max(w0, h0), Math.max(1, opc.ancho / w0))
         const ancho = Math.round(w0 * k), alto = Math.round(h0 * k)
         const ocultar: THREE.Object3D[] = []
-        for (const o of [s.fantasma, s.marca, s.rejilla, s.cotasG]) if (o) ocultar.push(o)
+        for (const o of [s.fantasma, s.marca, s.orilla, s.rejilla, s.cotasG]) if (o) ocultar.push(o)
         const visibles = ocultar.map((o) => o.visible)
         const sombra = (n: number) => {
           s.luz.shadow.mapSize.set(n, n)
@@ -593,6 +778,7 @@ export default function Mueble3D({
       renderer.domElement.removeEventListener("pointerdown", abajo)
       renderer.domElement.removeEventListener("pointermove", mueve)
       renderer.domElement.removeEventListener("pointerup", arriba)
+      renderer.domElement.removeEventListener("pointercancel", cancela)
       controls.dispose()
       renderer.dispose()
       if (renderer.domElement.parentNode === el) el.removeChild(renderer.domElement)
@@ -644,7 +830,10 @@ export default function Mueble3D({
           if (M) h.applyMatrix4(M)
           m.add(h)
         }
-        if (M) m.userData.inv = M.clone().invert()
+        if (M) {
+          m.userData.inv = M.clone().invert()
+          m.userData.M = M
+        }
         m.castShadow = true
         m.receiveShadow = true
         s.grupo.add(m)
@@ -663,7 +852,8 @@ export default function Mueble3D({
       }
       // patas y jaladeras
       const antes = s.extras.children.length
-      for (const ac of accesorios) {
+      accesorios.forEach((ac, nAc) => {
+        const desde = s.extras.children.length
         if (ac.tipo === "pata") s.extras.add(cilindroEntre(aThree([ac.x, ac.y, ac.z0]), aThree([ac.x, ac.y, ac.z1]), ac.d / 2, MAT_PATA))
         else if (ac.tipo === "tubo") s.extras.add(cilindroEntre(aThree(ac.a), aThree(ac.b), ac.d / 2, MAT_METAL))
         else {
@@ -675,12 +865,16 @@ export default function Mueble3D({
           const ext = largo.clone().normalize().multiplyScalar(25)
           s.extras.add(cilindroEntre(a2.clone().sub(ext), b2.clone().add(ext), 6, MAT_METAL))
         }
-      }
+        for (const o of s.extras.children.slice(desde)) o.userData.accesorio = nAc
+      })
       // patas y jaladeras de los tramos girados
       if (matrices.length)
         for (const o of s.extras.children.slice(antes)) {
           const M = colocar(o.position.x)
-          if (M) o.applyMatrix4(M)
+          if (M) {
+            o.applyMatrix4(M)
+            o.userData.M = M
+          }
         }
       const caja = new THREE.Box3().setFromObject(s.grupo)
       s.centro = caja.getCenter(new THREE.Vector3())
@@ -844,6 +1038,8 @@ export default function Mueble3D({
     const lado = Math.max(tam.x, tam.z) * 4
     s.piso.scale.set(lado, lado, 1)
     s.piso.position.set(centro.x, pisoY - 0.2, centro.z)
+    s.suelo.scale.set(lado * 2.5, lado * 2.5, 1)
+    s.suelo.position.set(centro.x, pisoY - 0.6, centro.z)
     // la luz que da sombra sigue al mueble
     const r2 = tam.length()
     s.luz.position.copy(centro.clone().add(new THREE.Vector3(0.45, 1.3, 0.7).normalize().multiplyScalar(r2 * 1.5)))
@@ -899,7 +1095,7 @@ export default function Mueble3D({
         mat?.dispose?.()
       })
     }
-    if (!cotas || explotar > 0 || !s.mallas.length) return
+    if (!cotas || explotar > 0 || (propio && abiertoPropio) || !s.mallas.length) return
     const caja = new THREE.Box3().setFromObject(s.grupo)
     if (s.extras.children.length) caja.union(new THREE.Box3().setFromObject(s.extras))
     const tam = caja.getSize(new THREE.Vector3())
@@ -945,7 +1141,7 @@ export default function Mueble3D({
         cota(a.clone().add(t), z.clone().add(t), hacia, mm(e[k]), matS)
       }
     }
-  }, [cotas, explotar, seleccion, listo])
+  }, [cotas, explotar, seleccion, listo, propio, abiertoPropio])
 
   // selección, rayos X y explosión: sólo materiales y posiciones
   useEffect(() => {
@@ -986,7 +1182,49 @@ export default function Mueble3D({
         m.position[eje] = explotar * (d[eje] * 0.7 + lado * t * 0.12)
       }
     }
-  }, [seleccion, rayosX, explotar, listo, resaltar])
+    colocarAbiertas(s, aperturas, explotar > 0)
+    s.sucio = Math.max(s.sucio, 2)
+  }, [seleccion, rayosX, explotar, listo, resaltar, aperturas])
+
+  // vista realista: el mueble como se verá puesto (piso, luz cálida, sin rejilla ni marcas de trabajo)
+  useEffect(() => {
+    const s = st.current
+    if (!s) return
+    if (s.rejilla) s.rejilla.visible = !realista
+    s.piso.visible = !realista
+    s.suelo.visible = realista
+    for (const m of s.mallas) {
+      for (const h of m.children) if (h.userData.herraje) h.visible = !realista
+      // las aristas se quedan, muy tenues: separan un tablero del otro sin verse a dibujo técnico
+      const l = (m.children[0] as THREE.LineSegments).material as THREE.LineBasicMaterial
+      l.transparent = realista
+      l.opacity = realista ? 0.22 : 1
+      l.needsUpdate = true
+    }
+    s.renderer.toneMapping = realista ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping
+    s.renderer.toneMappingExposure = realista ? 1.12 : 1
+    if (realista) s.scene.background = new THREE.Color(FONDO_REALISTA)
+    else pintarEscena(s.scene)
+    s.sucio = Math.max(s.sucio, 3)
+  }, [realista, listo])
+
+  // la orilla de la pieza que se puede mover
+  const clave = tirable && explotar === 0 ? JSON.stringify([tirable.borde, tirable.eje]) : ""
+  useEffect(() => {
+    const s = st.current
+    if (!s) return
+    s.orilla.visible = !!clave
+    if (clave) {
+      const [a, b] = (JSON.parse(clave)[0] as [Pt, Pt]).map(aThree)
+      const caja = new THREE.Box3().setFromObject(s.grupo)
+      const r = Math.max(4, Math.min(9, caja.getSize(new THREE.Vector3()).length() / 330))
+      const d = b.clone().sub(a)
+      s.orilla.position.copy(a).add(b).multiplyScalar(0.5)
+      s.orilla.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())
+      s.orilla.scale.set(r, d.length(), r)
+    }
+    s.sucio = Math.max(s.sucio, 3)
+  }, [clave, listo])
 
   // punto tocado (donde se agrega una repisa o se abre un hueco)
   useEffect(() => {
@@ -1005,6 +1243,11 @@ export default function Mueble3D({
   return (
     <div className="relative h-full w-full">
       <div ref={ref} className="h-full min-h-[260px] w-full cursor-grab overflow-hidden active:cursor-grabbing" />
+      {propio && aperturasPropias && explotar === 0 && (
+        <button type="button" onClick={() => setAbiertoPropio((v) => !v)} aria-pressed={abiertoPropio} data-testid="abrir-3d" className={`absolute bottom-3 left-3 min-h-[36px] rounded-full border px-3.5 text-[12px] font-semibold backdrop-blur transition ${abiertoPropio ? "border-[#F07A1A] bg-[#F07A1A] text-white" : "border-white/25 bg-black/55 text-white hover:border-white/60"}`}>
+          <T>{abiertoPropio ? "Cerrar puertas" : "Abrir puertas"}</T>
+        </button>
+      )}
       {etiqueta && (
         <span className="pointer-events-none absolute rounded-[6px] bg-black/75 px-2 py-1 text-[12px] font-semibold text-white" style={{ left: etiqueta.x + 14, top: etiqueta.y - 10 }}>
           <T>{etiqueta.texto}</T>

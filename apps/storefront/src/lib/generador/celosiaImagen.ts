@@ -198,14 +198,14 @@ export function distancia2(m: Uint8Array, w: number, h: number): Float64Array {
   return D
 }
 
-const dilatar = (m: Uint8Array, w: number, h: number, r: number) => {
+export const dilatar = (m: Uint8Array, w: number, h: number, r: number) => {
   if (r <= 0) return m.slice()
   const D = distancia2(m, w, h)
   const r2 = r * r
   return Uint8Array.from(D, (x) => (x <= r2 ? 1 : 0))
 }
-const negar = (m: Uint8Array) => Uint8Array.from(m, (x) => (x ? 0 : 1))
-const erosionar = (m: Uint8Array, w: number, h: number, r: number) => (r <= 0 ? m.slice() : negar(dilatar(negar(m), w, h, r)))
+export const negar = (m: Uint8Array) => Uint8Array.from(m, (x) => (x ? 0 : 1))
+export const erosionar = (m: Uint8Array, w: number, h: number, r: number) => (r <= 0 ? m.slice() : negar(dilatar(negar(m), w, h, r)))
 export const abrir = (m: Uint8Array, w: number, h: number, r: number) => dilatar(erosionar(m, w, h, r), w, h, r)
 
 /** Componentes conexas (4 vecinos) de m = 1. Devuelve la etiqueta de cada píxel (0 = fondo). */
@@ -245,7 +245,7 @@ function disco(m: Uint8Array, w: number, h: number, cx: number, cy: number, r: n
  * unida por el puente más corto a lo que ya está unido.
  * Invariante: el píxel 0 es el marco de 1 px, siempre material principal.
  */
-function puentesAIslas(material: Uint8Array, w: number, h: number, r: number): { puestos: number; quedan: number } {
+export function puentesAIslas(material: Uint8Array, w: number, h: number, r: number): { puestos: number; quedan: number } {
   const N = w * h
   const { etiqueta, n } = componentes(material, w, h)
   if (n <= 1) return { puestos: 0, quedan: 0 }

@@ -15,7 +15,8 @@
 // material del mueble. Patas y jaladeras son de catálogo: se compran, se ven en
 // el 3D y salen en la lista de compra.
 
-import { ORILLA_CAZOLETA, posicionesBisagras } from "./bisagras"
+import { orillaCazoleta, posicionesBisagras } from "./bisagras"
+import { reglasTaller } from "./reglasTaller"
 import { aMueble, esquinasExteriores, type P } from "./ensamble"
 import { type DefSoporte, SOPORTE_BASE } from "./herrajes"
 import { type Barreno, type MuebleTableros, type OpcionesTableros, type PiezaTablero, type Tablero, muebleDeTableros, type LadoCanto } from "./tableros"
@@ -23,7 +24,8 @@ import { type Barreno, type MuebleTableros, type OpcionesTableros, type PiezaTab
 export type Rol = "estructura" | "puerta" | "frente" | "cajon" | "fondo" | "cubierta" | "repisa" | "tubo"
 export type Bisagra = "izq" | "der" | "arriba"
 // muesca: esquina de atrás y abajo que se quita a un costado para pasar sobre el zoclo de la pared (mm)
-export type TableroC = Tablero & { rol?: Rol; material?: string; bisagra?: Bisagra; jaladera?: number; enRanura?: boolean; muesca?: { atras: number; abajo: number } }
+// muescaFrente: lo mismo en la esquina de adelante, para que quepa la punta del pie
+export type TableroC = Tablero & { rol?: Rol; material?: string; bisagra?: Bisagra; jaladera?: number; enRanura?: boolean; muesca?: { atras: number; abajo: number }; muescaFrente?: { frente: number; abajo: number } }
 
 export type Material = { id: string; nombre: string; color: string; veta: boolean; grosores: number[]; canto: boolean }
 export const MATERIALES: Material[] = [
@@ -119,27 +121,33 @@ const r1 = (v: number) => Math.round(v * 10) / 10
 export const esEstructura = (t: TableroC) => !t.rol || t.rol === "estructura"
 
 /**
- * Quita a un costado rectangular la esquina de atrás y abajo (atras × abajo mm) para que pase
- * sobre el zoclo de la pared. Devuelve cuántos barrenos quedaron dentro de la muesca (se quitan),
+ * Quita a un costado rectangular la esquina de abajo de atrás (para que pase sobre el zoclo de la
+ * pared) o de adelante (para la punta del pie): prof × abajo mm. El costado puede traer ya
+ * recortada la otra esquina. Devuelve cuántos barrenos quedaron dentro de la muesca (se quitan),
  * o null si el contorno no es un rectángulo (con espigas o esquinas) y no se toca.
  */
-export function muescaEnContorno(p: PiezaMueble, atras: number, abajo: number): number | null {
-  const c = p.contorno
-  if (c.length !== 4) return null
+export function muescaEnContorno(p: PiezaMueble, prof: number, abajo: number, lado: "atras" | "frente" = "atras"): number | null {
+  const c = p.contorno, n = c.length
+  if (n !== 4 && n !== 6) return null
   const us = c.map((q) => q[0]), vs = c.map((q) => q[1])
   const u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs)
-  if (!c.every(([u, v]) => (Math.abs(u - u0) < 0.01 || Math.abs(u - u1) < 0.01) && (Math.abs(v - v0) < 0.01 || Math.abs(v - v1) < 0.01))) return null
-  if (atras <= 0 || abajo <= 0 || atras >= u1 - u0 - 20 || abajo >= v1 - v0 - 20) return null
-  const i = c.findIndex(([u, v]) => Math.abs(u - u1) < 0.01 && Math.abs(v - v0) < 0.01)
+  const igual = (a: number, b: number) => Math.abs(a - b) < 0.01
+  if (n === 4 && !c.every(([u, v]) => (igual(u, u0) || igual(u, u1)) && (igual(v, v0) || igual(v, v1)))) return null
+  if (!c.every(([u, v], k) => igual(u, c[(k + 1) % n][0]) || igual(v, c[(k + 1) % n][1]))) return null
+  const uEsq = lado === "atras" ? u1 : u0, s = lado === "atras" ? -1 : 1
+  const i = c.findIndex(([u, v]) => igual(u, uEsq) && igual(v, v0))
   if (i < 0) return null
-  const C = c[i], prev = c[(i + 3) % 4], next = c[(i + 1) % 4]
-  // de la esquina hacia cada vecino: el que va a lo largo de u se corta "atras"; el que va en v, "abajo"
-  const hacia = (q: P): P => (Math.abs(q[1] - C[1]) < 0.01 ? [C[0] - atras, C[1]] : [C[0], C[1] + abajo])
+  const C = c[i], prev = c[(i + n - 1) % n], next = c[(i + 1) % n]
+  // lo que mide cada orilla que sale de la esquina: tiene que sobrar material después del corte
+  const largo = (eje: 0 | 1) => Math.max(Math.abs(prev[eje] - C[eje]), Math.abs(next[eje] - C[eje]))
+  if (prof <= 0 || abajo <= 0 || prof >= largo(0) - 20 || abajo >= largo(1) - 20) return null
+  // de la esquina hacia cada vecino: el que va a lo largo de u se corta "prof"; el que va en v, "abajo"
+  const hacia = (q: P): P => (Math.abs(q[1] - C[1]) < 0.01 ? [C[0] + s * prof, C[1]] : [C[0], C[1] + abajo])
   const a = hacia(prev), b = hacia(next)
-  const dentro: P = [C[0] - atras, C[1] + abajo]
+  const dentro: P = [C[0] + s * prof, C[1] + abajo]
   p.contorno = [...c.slice(0, i), a, dentro, b, ...c.slice(i + 1)]
   const antes = p.barrenos.length
-  p.barrenos = p.barrenos.filter((bz) => !(bz.u > u1 - atras - bz.d / 2 && bz.v < v0 + abajo + bz.d / 2))
+  p.barrenos = p.barrenos.filter((bz) => !(s * (bz.u - uEsq) < prof + bz.d / 2 && bz.v < v0 + abajo + bz.d / 2))
   return antes - p.barrenos.length
 }
 
@@ -202,16 +210,17 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
   // piezas de estructura: con su material y el índice en la lista completa
   const piezas: PiezaMueble[] = m.piezas.map((p) => ({ ...p, origen: idxE[p.origen] ?? p.origen, rol: "estructura" as Rol, material: materialDe(todos[idxE[p.origen] ?? p.origen]?.material || matE).id, barrenos: [...p.barrenos], ranuras: [] }))
   // muesca para el zoclo de la pared: esquina de atrás (u mayor = Y) y abajo (v menor = Z) del costado
+  // (y la de adelante, u menor, si se pidió hueco para el pie)
   let sinMuesca = 0, barrenosQuitados = 0
   for (const p of piezas) {
-    const mu = todos[p.origen]?.muesca
-    if (!mu || p.plano !== "lateral") continue
-    const r = muescaEnContorno(p, mu.atras, mu.abajo)
-    if (r === null) sinMuesca++
-    else barrenosQuitados += r
+    const t = todos[p.origen]
+    if (p.plano !== "lateral" || (!t?.muesca && !t?.muescaFrente)) continue
+    const cortes = [t.muesca ? muescaEnContorno(p, t.muesca.atras, t.muesca.abajo) : 0, t.muescaFrente ? muescaEnContorno(p, t.muescaFrente.frente, t.muescaFrente.abajo, "frente") : 0]
+    if (cortes.includes(null)) sinMuesca++
+    for (const r of cortes) barrenosQuitados += r ?? 0
   }
-  if (sinMuesca) avisos.push(`${sinMuesca} costado(s) no se pudieron recortar para el zoclo de la pared: hazles la muesca a mano.`)
-  if (barrenosQuitados) avisos.push(`La muesca del zoclo quitó ${barrenosQuitados} barreno(s) de los costados: revisa la unión de atrás, abajo.`)
+  if (sinMuesca) avisos.push(`${sinMuesca} costado(s) no se pudieron recortar en el zoclo: hazles la muesca a mano.`)
+  if (barrenosQuitados) avisos.push(`La muesca del zoclo quitó ${barrenosQuitados} barreno(s) de los costados: revisa la unión de abajo.`)
   const accesorios: Accesorio[] = []
   let bisagras = 0, jaladeras = 0, golaMm = 0, pushes = 0
   const vidrios: string[] = []
@@ -269,8 +278,8 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
       // la cara de atrás de la puerta (hacia el mueble) es la de w = grosor
       const atras: 0 | 1 = 1
       for (const s of pos) {
-        const cu = vertical ? (lado === "izq" ? u0 + ORILLA_CAZOLETA : u1 - ORILLA_CAZOLETA) : u0 + s
-        const cv = vertical ? v0 + s : v1 - ORILLA_CAZOLETA
+        const cu = vertical ? (lado === "izq" ? u0 + orillaCazoleta() : u1 - orillaCazoleta()) : u0 + s
+        const cv = vertical ? v0 + s : v1 - orillaCazoleta()
         barrenos.push({ u: cu, v: cv, d: 35, prof: Math.min(12.5, g - 3), cara: atras, tipo: "cazoleta" })
         bisagras++
         // base de la bisagra en el costado de ese lado: dos barrenos de 5 mm a 37 mm de la orilla del frente
@@ -331,7 +340,7 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
     }
     // ---- diseño del frente: rebajes en la cara de afuera (cara 0) ----
     const diseno = o.disenoFrente || "liso"
-    if (diseno !== "liso" && k === 1 && (t.rol === "puerta" || (t.rol === "frente" && diseno !== "vidrio")) && g >= 15) {
+    if (diseno !== "liso" && k === 1 && (t.rol === "puerta" || (t.rol === "frente" && diseno !== "vidrio")) && g >= 13.5) {
       const w = u1 - u0, h = v1 - v0
       const marco = Math.max(50, Math.min(75, Math.min(w, h) * 0.12))
       if (diseno === "shaker" && w - 2 * marco >= 80 && h - 2 * marco >= 60) pz.ranuras.push({ u0: u0 + marco, u1: u1 - marco, v0: v0 + marco, v1: v1 - marco, prof: 5, cara: 0, decor: true })
@@ -377,36 +386,69 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
   const sop = o.soporte || SOPORTE_BASE
   const filasPuestas = new Set<string>()
   let pines = 0
-  extras.forEach((t) => {
-    if (t.rol !== "repisa" || ejeDelgado(t) !== 2) return
+  // costado (o división) de la estructura cuya cara toca ese extremo de la repisa
+  const soporteDe = (t: TableroC, lado: 0 | 1): PiezaMueble | null => {
+    const xBorde = lado === 0 ? t.x0 : t.x1
+    let mejor: { p: PiezaMueble; d: number } | null = null
+    for (const p of piezas) {
+      if (p.rol !== "estructura" || p.plano !== "lateral") continue
+      const cara = lado === 0 ? p.desfase + p.grosor : p.desfase
+      const d = Math.abs(cara - xBorde)
+      const vs = p.contorno.map((q) => q[1])
+      if (d < 6 && t.z0 > Math.min(...vs) && t.z1 < Math.max(...vs) && (!mejor || d < mejor.d)) mejor = { p, d }
+    }
+    return mejor ? mejor.p : null
+  }
+  const repisasMov = extras.filter((t) => t.rol === "repisa" && ejeDelgado(t) === 2)
+  // Las piezas que comparten una repisa (costado · división · costado) usan la misma retícula de 32 mm,
+  // la de la que empieza más abajo: así los pines de los dos extremos de una repisa quedan a la misma altura.
+  const grupoDe = new Map<number, number>()
+  const raiz = (i: number): number => {
+    const g = grupoDe.get(i)
+    return g === undefined || g === i ? i : raiz(g)
+  }
+  for (const t of repisasMov) {
+    const a = soporteDe(t, 0), b = soporteDe(t, 1)
+    for (const x of [a, b]) if (x && !grupoDe.has(x.indice)) grupoDe.set(x.indice, x.indice)
+    if (a && b && raiz(a.indice) !== raiz(b.indice)) grupoDe.set(raiz(a.indice), raiz(b.indice))
+  }
+  const baseDe = new Map<number, number>()
+  for (const p of piezas) {
+    if (!grupoDe.has(p.indice)) continue
+    const v0 = Math.min(...p.contorno.map((q) => q[1])), r = raiz(p.indice)
+    baseDe.set(r, Math.min(baseDe.get(r) ?? Infinity, v0))
+  }
+  repisasMov.forEach((t) => {
     pines += 4
     for (const lado of [0, 1] as const) {
-      const xBorde = lado === 0 ? t.x0 : t.x1
-      // costado (o división) de la estructura cuya cara toca ese extremo de la repisa
-      let mejor: { p: PiezaMueble; d: number } | null = null
-      for (const p of piezas) {
-        if (p.rol !== "estructura" || p.plano !== "lateral") continue
-        const cara = lado === 0 ? p.desfase + p.grosor : p.desfase
-        const d = Math.abs(cara - xBorde)
-        const vs = p.contorno.map((q) => q[1])
-        if (d < 6 && t.z0 > Math.min(...vs) && t.z1 < Math.max(...vs) && (!mejor || d < mejor.d)) mejor = { p, d }
-      }
-      if (!mejor) continue
-      const p = mejor.p
+      const p = soporteDe(t, lado)
+      if (!p) continue
       const clave = `${p.indice}:${lado}`
       if (filasPuestas.has(clave)) continue
       filasPuestas.add(clave)
       const us = p.contorno.map((q) => q[0]), vs = p.contorno.map((q) => q[1])
       const u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs)
       const cara: 0 | 1 = lado === 0 ? 1 : 0 // la repisa está del lado de la cara mayor del costado izquierdo
+      const prof = Math.min(sop.prof, p.grosor - 3)
+      // primer punto de la retícula común que queda dentro de esta pieza
+      const inicio = (baseDe.get(raiz(p.indice)) ?? v0) + sop.margen
+      const v00 = inicio + Math.max(0, Math.ceil((v0 + sop.margen - inicio) / sop.paso - 1e-9)) * sop.paso
       for (const u of [u0 + sop.delFrente, u1 - sop.deAtras]) {
-        for (let v = v0 + sop.margen; v <= v1 - sop.margen; v += sop.paso) {
+        for (let v = v00; v <= v1 - sop.margen + 1e-9; v += sop.paso) {
+          // una división sostiene repisas por sus dos caras: si del otro lado ya está el barreno de ese pin,
+          // se hace pasado (uno solo sirve a las dos secciones; dos ciegos no caben en el grosor)
+          const gemelo = p.barrenos.find((b) => b.tipo === "soporte-repisa" && b.cara !== cara && Math.abs(b.u - u) < 0.5 && Math.abs(b.v - v) < 0.5)
+          if (gemelo) {
+            gemelo.prof = p.grosor
+            gemelo.cara = 1 // pasado: se barrena desde arriba, sin voltear la pieza
+            continue
+          }
           // no encima de otro barreno ni de una mortaja
           const libre = p.barrenos.every((b) => Math.hypot(b.u - u, b.v - v) > (b.d + sop.d) / 2 + 2) && p.huecos.every((h) => {
             const hu = h.map((q) => q[0]), hv = h.map((q) => q[1])
             return u + sop.d < Math.min(...hu) || u - sop.d > Math.max(...hu) || v + sop.d < Math.min(...hv) || v - sop.d > Math.max(...hv)
           })
-          if (libre) p.barrenos.push({ u, v, d: sop.d, prof: Math.min(sop.prof, p.grosor - 3), cara, tipo: "soporte-repisa" })
+          if (libre) p.barrenos.push({ u, v, d: sop.d, prof, cara, tipo: "soporte-repisa" })
         }
       }
     }
@@ -450,7 +492,7 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
     for (const [l, n] of porLargo) {
       const pares = Math.max(1, Math.round(n / 2))
       paresCorredera += pares
-      compras.push({ nombre: `Corredera telescópica de ${l} mm (par)`, cantidad: pares, nota: "Holgura de 12.7 mm por lado; las pijas van en la lista (12 por par)." })
+      compras.push({ nombre: `Corredera telescópica de ${l} mm (par)`, cantidad: pares, nota: `Holgura de ${reglasTaller().holguraCorredera} mm por lado; las pijas van en la lista (12 por par).` })
     }
   }
   if (extras.some((t) => t.rol === "fondo" && !t.enRanura)) compras.push({ nombre: "Clavo o grapa para fondo", cantidad: 1, nota: "Una caja: clavo de 1 in (25 mm) o grapa de 1/2 in, cada 15 cm. También se puede atornillar con pija de 3.5 × 16 mm." })
@@ -585,7 +627,7 @@ const nombreLibre = (ts: Tablero[], base: string) => {
 export type TipoComponente = "puerta" | "puertas" | "cajon" | "fondo" | "cubierta" | "repisa-movil"
 export function agregarComponente(ts: TableroC[], tipo: TipoComponente, punto: Pt | null, gEstructura: number): { tableros: TableroC[]; indice: number } {
   const h = huecoEn(ts, punto)
-  const holgura = 2 // entre puertas y orillas
+  const holgura = reglasTaller().holguraFrentes // entre puertas y orillas
   // cuánto se sobrepone la puerta: completa en las orillas del mueble, a media en divisiones
   const sobre = (b: { grosor: number; orilla: boolean }) => (b.grosor ? (b.orilla ? b.grosor - holgura / 2 : b.grosor / 2 - holgura / 2) : 0)
   const nuevos: TableroC[] = []
@@ -607,7 +649,7 @@ export function agregarComponente(ts: TableroC[], tipo: TipoComponente, punto: P
     // caja: 12.7 mm de holgura por lado para la corredera
     const g = PREDETERMINADO.cajon.grosor || 15
     const largo = [550, 500, 450, 400, 350, 300, 250].find((l) => l <= fondoHueco - 20) || Math.max(150, fondoHueco - 20)
-    const bx0 = x0 + 12.7, bx1 = x1 - 12.7
+    const bx0 = x0 + reglasTaller().holguraCorredera, bx1 = x1 - reglasTaller().holguraCorredera
     const bz0 = z0 + 15, bz1 = Math.max(bz0 + 60, z1 - 25)
     const by0 = h.y0, by1 = h.y0 + largo
     const base = nombreLibre(ts, "Cajón")
@@ -619,7 +661,7 @@ export function agregarComponente(ts: TableroC[], tipo: TipoComponente, punto: P
   } else if (tipo === "repisa-movil") {
     // repisa sobre pines: 1 mm de holgura por lado y 5 mm menos de fondo
     const z = Math.max(h.z0.val + 30, Math.min(h.z1.val - 30, (punto ? punto[2] : (h.z0.val + h.z1.val) / 2) - gEstructura / 2))
-    nuevos.push({ nombre: nombreLibre(ts, "Repisa movible"), plano: "horizontal", rol: "repisa", x0: h.x0.val + 1, x1: h.x1.val - 1, y0: h.y0, y1: h.y1 - 5, z0: z, z1: z + gEstructura })
+    nuevos.push({ nombre: nombreLibre(ts, "Repisa movible"), plano: "horizontal", rol: "repisa", x0: h.x0.val + reglasTaller().holguraRepisa, x1: h.x1.val - reglasTaller().holguraRepisa, y0: h.y0, y1: h.y1 - 5, z0: z, z1: z + gEstructura })
   } else if (tipo === "fondo") {
     const [cx, , cz] = h.caja
     const g = PREDETERMINADO.fondo.grosor || 3
@@ -651,7 +693,7 @@ export function pijaHerrajes(grosores: number[], n: { bisagras: number; paresCor
   if (!total) return null
   const validos = grosores.filter((g) => g > 0)
   const delgado = validos.length ? Math.min(...validos) : 16
-  const [largo, medida] = delgado >= 18 ? [16, "3.5 × 16 mm (#6 × 5/8 in)"] : delgado >= 15 ? [13, "3.5 × 13 mm (#6 × 1/2 in)"] : [10, "3.5 × 10 mm (#6 × 3/8 in)"]
+  const [largo, medida] = delgado >= 17 ? [16, "3.5 × 16 mm (#6 × 5/8 in)"] : delgado >= 14 ? [13, "3.5 × 13 mm (#6 × 1/2 in)"] : [10, "3.5 × 10 mm (#6 × 3/8 in)"]
   const g = Math.round(delgado * 10) / 10
   return {
     nombre: `Pija para madera ${medida}, cabeza plana`,

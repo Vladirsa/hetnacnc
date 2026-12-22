@@ -3,7 +3,7 @@
 //
 //   1. Cliente con propuestas que no ha elegido (la solicitud ya cerró): a los
 //      2 y a los 5 días del cierre.
-//   2. Cliente que eligió y no ha pagado: a 1 y a 3 días de elegir.
+//   2. Cliente que eligió y no ha pagado: a 1, 3, 7 y 14 días de elegir.
 //   3. Taller con una contraoferta sin responder: a las 24 y a las 72 horas.
 //   4. Taller con hitos de producción atrasados: al día de atraso y luego cada
 //      3 días mientras siga atrasado (si mueve la fecha, la cuenta empieza de nuevo).
@@ -13,10 +13,13 @@
 import { T_PROPUESTA, T_SOLICITUD, folioTexto } from "./licitacion"
 import { T_CONTRA } from "./licitacion-versiones"
 import { T_HITO } from "./licitacion-hitos"
+import { HITO_PLANO, T_PLANO } from "./licitacion-plano"
 
 export const T_RECORDATORIO = "hetna_recordatorio"
 const DIA = 86_400_000
 const HORA = 3_600_000
+/** Días desde que el cliente eligió taller en que se le recuerda el pago. */
+export const PASOS_PAGO = [DIA, 3 * DIA, 7 * DIA, 14 * DIA]
 
 let listo = false
 export async function asegurarRecordatorios(knex: any) {
@@ -94,17 +97,17 @@ export async function pendientes(knex: any, ahora = new Date()): Promise<Pendien
     }
   }
 
-  // 2. Eligió y no ha pagado (hasta 7 días)
+  // 2. Eligió y no ha pagado (hasta 21 días)
   if ("etapa_desde" in cols) {
     const sinPagar = (await knex(T_SOLICITUD)
       .where({ estado: "elegida" })
       .where((q: any) => q.whereNull("pago_estado").orWhereNot({ pago_estado: "pagado" }))
-      .where("etapa_desde", ">=", new Date(t - 7 * DIA))
+      .where("etapa_desde", ">=", new Date(t - 21 * DIA))
       .where("etapa_desde", "<=", new Date(t - DIA))
       .limit(200)
       .select([...sel, "etapa_desde"])) as any[]
     for (const s of sinPagar) {
-      const n = paso(t - new Date(s.etapa_desde).getTime(), [DIA, 3 * DIA])
+      const n = paso(t - new Date(s.etapa_desde).getTime(), PASOS_PAGO)
       if (n) out.push({ tipo: "pagar", clave: `pagar:${s.id}:${n}`, n, s })
     }
   }
@@ -139,9 +142,16 @@ export async function pendientes(knex: any, ahora = new Date()): Promise<Pendien
       .where("s.etapa", "en_produccion")
       .orderBy("h.orden")
       .limit(500)
-      .select("h.id as hito_id", "h.nombre as hito_nombre", "h.fecha_plan", "p.seller_id", ...sel.map((k) => `s.${k} as s_${k}`))) as any[]
+      .select("h.id as hito_id", "h.clave as hito_clave", "h.nombre as hito_nombre", "h.fecha_plan", "p.seller_id", ...sel.map((k) => `s.${k} as s_${k}`))) as any[]
+    // "Archivo aprobado" no es atraso del taller mientras su plano espera al cliente
+    const esperan = new Set<string>(
+      (await knex.schema.hasTable(T_PLANO))
+        ? ((await knex(T_PLANO).where({ estado: "pendiente" }).select("solicitud_id")) as any[]).map((x) => x.solicitud_id)
+        : []
+    )
     const grupos = new Map<string, Extract<Pendiente, { tipo: "hitos" }>>()
     for (const f of filas) {
+      if (f.hito_clave === HITO_PLANO && esperan.has(f.s_id)) continue
       const plan = new Date(f.fecha_plan).toISOString().slice(0, 10)
       const dias = Math.floor((t - new Date(`${plan}T23:59:59Z`).getTime()) / DIA) + 1
       if (dias < 1) continue

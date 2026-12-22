@@ -1,5 +1,6 @@
 import { sdk } from "@/lib/client"
 import { type Tarifas, leerTarifas } from "@/lib/hetna/estimado"
+import { type CobroDiseno, leerCobroDiseno } from "@/lib/cotizar/medidas-obligatorias"
 import { type AcabadoTaller, leerAcabados } from "@/lib/hetna/acabados"
 import { capacidadVigente, type CapacidadLibre } from "@/lib/hetna/capacidad-libre"
 import { urlPropia } from "@/lib/hetna/ficha-tecnica"
@@ -56,6 +57,8 @@ export type Perfil = {
   ofrece: string[]
   // Tarifas por proceso para el estimado rápido de "Fabrícamelo"
   tarifas: Tarifas
+  // Si cobra el dibujo o diseño de la pieza (lo declara en "Mis precios")
+  diseno?: CobroDiseno | null
   lema?: string
   servicios: string[]
   capacidades: string[]
@@ -218,6 +221,7 @@ export const leerPerfil = (metadata?: Record<string, unknown> | null): Perfil =>
     cp: texto(p.cp),
     ofrece: lista(p.ofrece),
     tarifas: leerTarifas(p.tarifas),
+    diseno: leerCobroDiseno(p.diseno),
     lema: texto(p.lema),
     servicios: lista(p.servicios),
     capacidades: lista(p.capacidades),

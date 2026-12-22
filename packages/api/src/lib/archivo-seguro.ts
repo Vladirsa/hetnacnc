@@ -241,7 +241,7 @@ export async function asegurarSubidas(knex: any) {
 // Thermos del 15 nov 2026: un producto con archivo_storage_key apuntando aquí
 // servía para bajar archivos ajenos.
 const PREFIJOS_PRIVADOS = [
-  "solicitudes/", "propuestas/", "avances/", "guias/", "facturas/", "certificaciones/", "cloud/",
+  "solicitudes/", "propuestas/", "avances/", "planos/", "guias/", "facturas/", "certificaciones/", "cloud/",
   "contratos/", "cotizaciones-pdf/", "escaneos3d/", "pruebas/", "verificacion", "talleres/", "envios/",
   // Fotos/STL de Escanear, audios de WhatsApp y textos de personalización: son de clientes
   "escanear/", "whatsapp/", "personalizacion/",

@@ -6,6 +6,7 @@ import { createHash } from "node:crypto"
 
 import { getAuthHeaders } from "@/lib/data/cookies"
 import { PRECIO_PLAN } from "@/lib/hetna/app-taller"
+import { type OfertaPlan, ofertaDePlan } from "./oferta-plan"
 
 const BACKEND = process.env.MEDUSA_BACKEND_URL || "http://localhost:9000"
 const PK = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY as string
@@ -13,7 +14,7 @@ const PK = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY as string
 export type TipoCam = "2d" | "3d" | "plasma" | "torno" | "torno_grabado" | "multieje"
 export type Cupo = { incluido: boolean; limite: number | null; usadas: number; restantes: number | null }
 export type EstadoCam = { plan: string; plan_nombre: string; mes: string; basico: Cupo; torno: Cupo; plasma: boolean; grabado: boolean; multieje: boolean }
-export type Negado = { ok: false; candado: true; codigo: "sesion" | "plan" | "cupo" | "servicio"; mensaje: string; plan_necesario?: string; estado?: EstadoCam }
+export type Negado = { ok: false; candado: true; codigo: "sesion" | "plan" | "cupo" | "servicio"; mensaje: string; plan_necesario?: string; estado?: EstadoCam; oferta?: OfertaPlan | null }
 
 /** Huella del programa: volver a bajar el mismo no gasta otro del cupo. */
 export const huella = (texto: string) => createHash("sha1").update(texto).digest("hex")
@@ -58,7 +59,7 @@ export async function autorizarDescarga(tipo: TipoCam, ref: string): Promise<{ n
   const c = (await r.json().catch(() => ({}))) as { codigo?: string; message?: string; plan_necesario?: string; estado?: EstadoCam }
   if (r.status === 401) return { status: 401, negado: { ok: false, candado: true, codigo: "sesion", mensaje: "Tu sesión expiró. Vuelve a entrar para descargar el programa." } }
   if (r.status === 402 || r.status === 429) {
-    return { status: r.status, negado: { ok: false, candado: true, codigo: r.status === 402 ? "plan" : "cupo", mensaje: c.message || "Tu plan no incluye esta descarga.", plan_necesario: c.plan_necesario, estado: c.estado } }
+    return { status: r.status, negado: { ok: false, candado: true, codigo: r.status === 402 ? "plan" : "cupo", mensaje: c.message || "Tu plan no incluye esta descarga.", plan_necesario: c.plan_necesario, estado: c.estado, oferta: ofertaDePlan(c.plan_necesario) } }
   }
   return { status: 503, negado: { ok: false, candado: true, codigo: "servicio", mensaje: "No pudimos revisar tu plan en este momento. Intenta de nuevo en un minuto." } }
 }

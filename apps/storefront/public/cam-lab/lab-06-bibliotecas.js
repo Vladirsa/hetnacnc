@@ -23,12 +23,12 @@ function cleanMachine(m){
   const pair=(v,d,lo,hi)=>Array.isArray(v)&&v.length===2?[num(v[0],d[0],lo,hi),num(v[1],d[1],lo,hi)]:d.slice();
   return{name:txt(m.name,'Mi máquina'),kin:m.kin,ctrl:m.ctrl,user:true,
     lim:{x:pair(m.lim?.x,b.lim.x,-1e5,1e5),y:pair(m.lim?.y,b.lim.y,-1e5,1e5),z:pair(m.lim?.z,b.lim.z,-1e5,1e5)},
-    rot:[pair(m.rot?.[0],[-INF,INF],-INF,INF),pair(m.rot?.[1],[-INF,INF],-INF,INF)],inv:[!!m.inv?.[0],!!m.inv?.[1]],
+    rot:[pair(m.rot?.[0],[-INF,INF],-INF,INF),pair(m.rot?.[1],[-INF,INF],-INF,INF)],inv:[!!m.inv?.[0],!!m.inv?.[1]],spD:num(m.spD,80,0,400),spL:num(m.spL,120,0,600),rotY:m.kin==='xyza'&&!!m.rotY,rotLetter:m.rotLetter==='B'?'B':'A',
     pivot:num(m.pivot,0,0,2000),tcp:!!m.tcp,rc:[0,1,2].map(q=>num(m.rc?.[q],0,-1e4,1e4)),maxRPM:num(m.maxRPM,24000,100,200000),maxFeed:num(m.maxFeed,5000,10,200000),rapid:num(m.rapid,5000,10,200000)};
 }
 function cleanPost(p){
   if(!p||typeof p!=='object'||!CTRL[p.ctrl])return null;
-  return{ctrl:p.ctrl,cool:['M8','M7','none'].includes(p.cool)?p.cool:'M8',dec:Math.round(num(p.dec,3,1,5)),prog:Math.round(num(p.prog,1000,1,99999)),lines:!!p.lines,inv:!!p.inv,pre:cleanLines(p.pre),end:cleanLines(p.end)};
+  return{ctrl:p.ctrl,cool:['M8','M7','none'].includes(p.cool)?p.cool:'M8',dec:Math.round(num(p.dec,3,1,5)),dwell:num(p.dwell,3,0,30),prog:Math.round(num(p.prog,1000,1,99999)),lines:!!p.lines,inv:!!p.inv,pre:cleanLines(p.pre),end:cleanLines(p.end)};
 }
 // Los comandos extra van tal cual al programa: solo caracteres de G-code, sin saltos raros.
 function cleanLines(t){return String(t||'').split(/\r?\n/).map(l=>l.replace(/[^\x20-\x7E]/g,'').trim().slice(0,80)).filter(Boolean).slice(0,12).join('\n');}
@@ -158,10 +158,10 @@ function syncExtrasUI(){
   $('#sup_l').checked=sup.l.on;$('#sup_r').checked=sup.r.on;$('#sup_tabs').checked=sup.tabs.on;$('#w_sup_rot').hidden=!rot;$('#w_sup_top').hidden=rot;
   $('#w_ztop').hidden=rot;$('#w_zrot').hidden=!rot;$('#z_top').value=S.zero.top;$('#z_rot').value=S.zero.rot;
   // estrategia
-  if(five&&(st.pat3==='circ'||st.pat3==='rad'))st.pat3='par';
-  $$('#s_pat3 button').forEach(b=>{b.classList.toggle('on',b.dataset.v===st.pat3);b.hidden=five&&(b.dataset.v==='circ'||b.dataset.v==='rad');});
+  if(five&&(st.pat3==='circ'||st.pat3==='rad'||st.pat3==='spi'||st.pat3==='zc'))st.pat3='par';
+  $$('#s_pat3 button').forEach(b=>{b.classList.toggle('on',b.dataset.v===st.pat3);b.hidden=five&&(b.dataset.v==='circ'||b.dataset.v==='rad'||b.dataset.v==='spi'||b.dataset.v==='zc');});
   const lin=st.pat3==='par'||st.pat3==='cross';$('#w_sang').hidden=!lin;$('#s_ang').value=st.ang;$$('#s_angq button').forEach(b=>b.classList.toggle('on',+b.dataset.v===st.ang));
-  $('#o_pat3').textContent={par:'Pasadas rectas, una junto a otra.',cross:'Dos juegos de pasadas a 90°: borra las crestas, tarda el doble.',circ:'Círculos concéntricos desde el centro del área: buen acabado en platos y medallones.',rad:'Rayos desde el centro hacia afuera: útil en piezas con forma de domo.'}[st.pat3];
+  $('#o_pat3').textContent={par:'Pasadas rectas, una junto a otra.',cross:'Dos juegos de pasadas a 90°: borra las crestas, tarda el doble.',circ:'Círculos concéntricos desde el centro del área: buen acabado en platos y medallones.',rad:'Rayos desde el centro hacia afuera: útil en piezas con forma de domo.',spi:'Una sola pasada en espiral desde el centro, sin levantar la fresa: no deja la marca de entrada de cada círculo. Ideal en medallones, platos y relieves redondos.',zc:'Z constante: la fresa rodea la pieza nivel por nivel, bajando el «paso lateral» cada vuelta. Deja lisas las paredes paradas, donde las pasadas rectas marcan escalones. Las zonas casi planas se terminan con pasadas rectas.'}[st.pat3];
   $$('#s_cutdir button').forEach(b=>b.classList.toggle('on',b.dataset.v===st.cutdir));
   $('#w_rpat').hidden=rot;$('#w_rrot').hidden=!rot||st.kind==='idx4';$('#s_rpat').value=st.rpat;$('#s_rrot').value=st.rrot;
   // fresa de desbaste: la del acabado u otra de la biblioteca (las de grabado y las brocas no desbastan)
@@ -170,6 +170,15 @@ function syncExtrasUI(){
   $('#s_rtool').value=String(st.roughTool||0);$('#w_rtool').hidden=!st.rough;
   const rtl=st.rough&&st.roughTool?S.tools.find(t=>t.id===st.roughTool):null;
   $('#o_rtool').textContent=rtl?`El programa desbasta con T${rtl.num}, se retira, pide el cambio a T${tool().num} y hace el acabado. Avance de desbaste: ${feedsCalc(rtl).feed.toLocaleString('es-MX')} mm/min a ${feedsCalc(rtl).rpm.toLocaleString('es-MX')} RPM. Mide el largo de las dos fresas en tu máquina antes de correrlo.`:'';
+  // repaso de restos: 3 ejes y 4.º eje continuo; se ofrecen las fresas más delgadas que la del acabado
+  {const t0=tool(),chicas=S.tools.filter(t=>t.id!==S.toolId&&t.type!=='drill'&&t.D<t0.D-1e-6);
+    $('#w_detail').hidden=st.kind!=='top3'&&st.kind!=='rot4';
+    if(st.detailTool&&!chicas.some(t=>t.id===st.detailTool))st.detailTool=0;
+    $('#s_detail').checked=!!st.detail;$('#w_dtool').hidden=!st.detail;
+    $('#s_dtool').innerHTML=(chicas.length?'<option value="0">Elige la fresa…</option>':'<option value="0">No tienes una fresa más delgada en tu biblioteca</option>')+chicas.map(t=>`<option value="${t.id}">T${+t.num||0} · ${esc(t.name)} · Ø${+t.D||0}</option>`).join('');
+    $('#s_dtool').value=String(st.detailTool||0);
+    const d=st.detail&&st.detailTool?chicas.find(t=>t.id===st.detailTool):null;
+    $('#o_detail').textContent=!st.detail?'':d?`Después del acabado con T${t0.num} (Ø${t0.D}), el programa pide el cambio a T${d.num} (Ø${d.D}) y repasa sólo los rincones y ranuras donde quedó material, bajando de ${nf(d.D*0.5,1)} en ${nf(d.D*0.5,1)} mm. Mide el largo de las dos fresas en tu máquina antes de correrlo.`:'Elige una fresa más delgada que la del acabado.';}
   $('#o_rough5').textContent=five?'En 5 ejes el desbaste se hace con la herramienta recta (como en 3 o 4 ejes) y después entra el acabado inclinado.':'';
   const a=st.area;$('#s_area').checked=a.on;$('#w_areay').hidden=rot;['x0','x1','y0','y1'].forEach(q=>{$('#s_a'+q).value=a[q];$('#s_a'+q).disabled=!a.on;});
 }
@@ -190,6 +199,8 @@ function initExtrasUI(){
   seg('s_pat3',v=>{S.strat.pat3=v;stale();});seg('s_cutdir',v=>{S.strat.cutdir=v;stale();});seg('s_angq',v=>{S.strat.ang=+v;stale();});
   numIn('s_ang',v=>S.strat.ang=v,stale,-180,180);
   $('#s_rtool').addEventListener('change',e=>{S.strat.roughTool=+e.target.value||0;stale();});
+  $('#s_detail').addEventListener('change',e=>{S.strat.detail=e.target.checked;stale();});
+  $('#s_dtool').addEventListener('change',e=>{S.strat.detailTool=+e.target.value||0;stale();});
   $('#s_rpat').addEventListener('change',e=>{S.strat.rpat=e.target.value;stale();});$('#s_rrot').addEventListener('change',e=>{S.strat.rrot=e.target.value;stale();});
   const fit=()=>{const M=S.M;if(!M)return;Object.assign(S.strat.area,{x0:Math.floor(M.bmin[0]),x1:Math.ceil(M.bmax[0]),y0:Math.floor(M.bmin[1]),y1:Math.ceil(M.bmax[1])});};
   $('#s_area').addEventListener('change',e=>{S.strat.area.on=e.target.checked;if(e.target.checked&&!S.strat.area.set){fit();S.strat.area.set=true;}stale();});

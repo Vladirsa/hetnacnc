@@ -9,7 +9,8 @@ import { useEffect, useState } from "react"
 
 export type CupoVista = { incluido: boolean; limite: number | null; usadas: number; restantes: number | null }
 export type EstadoCamVista = { plan: string; plan_nombre: string; basico: CupoVista; torno: CupoVista; plasma?: boolean; grabado: boolean; multieje: boolean }
-export type NegadoCam = { codigo: "sesion" | "plan" | "cupo" | "servicio"; mensaje: string; plan_necesario?: string; estado?: EstadoCamVista }
+export type OfertaVista = { clave: string; nombre: string; precio: string; nota: string; anual?: string; incluye: string }
+export type NegadoCam = { codigo: "sesion" | "plan" | "cupo" | "servicio"; mensaje: string; plan_necesario?: string; estado?: EstadoCamVista; oferta?: OfertaVista | null }
 
 const PLANES = "/mx/servicios/cotizador-cnc#planes"
 
@@ -55,9 +56,19 @@ export function CandadoCam({ negado, oscuro = false, regreso }: { negado: Negado
           <T>Entrar o crear mi cuenta</T>
         </a>
       )}
+      {(negado.codigo === "plan" || negado.codigo === "cupo") && negado.oferta && (
+        // qué plan lo abre, cuánto cuesta y qué trae: sin tener que ir a buscarlo
+        <div className={`rounded-[8px] border px-3 py-2 ${oscuro ? "border-[#6a3a14] bg-black/20" : "border-[#F2A65A] bg-white/60"}`}>
+          <p className="m-0 text-[14.5px] font-bold">
+            <T>Plan</T> {negado.oferta.nombre} · {negado.oferta.precio} <T>{negado.oferta.nota}</T>
+          </p>
+          {negado.oferta.anual && <p className="m-0 text-[12px] opacity-80"><T>{negado.oferta.anual}</T></p>}
+          <p className="m-0 mt-1 text-[13px]"><T>{negado.oferta.incluye}</T></p>
+        </div>
+      )}
       {(negado.codigo === "plan" || negado.codigo === "cupo") && (
         <a href={conPais(pais, PLANES)} className={boton}>
-          <T>Ver los planes</T>
+          {negado.oferta ? <><T>Ver el plan</T> {negado.oferta.nombre}</> : <T>Ver los planes</T>}
         </a>
       )}
     </div>

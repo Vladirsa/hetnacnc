@@ -1,6 +1,7 @@
 // Documentos para el taller y para el cliente, hechos en el navegador e impresos
 // a PDF (sin servidor): planos de taller (vistas acotadas, lista de corte y un
 // plano por pieza con sus barrenos), etiquetas con QR por pieza y presupuesto.
+import { conCaraArriba } from "./caraArriba"
 import { type MuebleCompleto, type PiezaMueble, type TableroC, materialDe } from "./componentes"
 import { svgQR } from "./qr"
 
@@ -131,7 +132,16 @@ export type DatosDoc = {
   taller?: string
   fecha?: string
   vetaLarga?: (nombre: string) => boolean // la veta corre a lo largo (si el material tiene veta)
+  /** Las piezas se dibujan como van en la hoja de corte (cara de trabajo arriba). `false`: tal cual vienen. */
+  caraArriba?: boolean
+  /** Número que lleva grabado cada pieza en la hoja (índice de m.piezas → número). Sin él, su lugar en la lista + 1. */
+  numero?: (indice: number) => number
+  /** Liga que abre la pieza en el celular (va en el QR de su etiqueta). Sin ella, el QR lleva sólo el texto de la pieza. */
+  ligaPieza?: (indice: number) => string
 }
+
+/** El número de la pieza en planos y etiquetas: el mismo que va grabado en la hoja de corte. */
+const numeroDePieza = (d: DatosDoc, indice: number) => d.numero?.(indice) ?? indice + 1
 
 const encabezado = (d: DatosDoc, sub: string) =>
   `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px"><div><h1>${esc(d.nombre)}</h1><div class="gris">${esc(sub)}</div></div><div class="gris" style="text-align:right">${d.taller ? `<b>${esc(d.taller)}</b><br>` : ""}${esc(d.fecha || new Date().toLocaleDateString("es-MX"))}</div></div>`
@@ -150,17 +160,20 @@ export function htmlPlanos(d: DatosDoc): string {
   c += `</div></div><p class="nota">Medidas en milímetros. Colores: estructura, puertas y frentes (azul), fondo (café), cubierta (gris).</p></section>`
   // hoja 2: lista de corte
   c += `<section class="hoja">${encabezado(d, "Lista de corte")}<table style="margin-top:8px"><tr><th>#</th><th>Pieza</th><th>Cant.</th><th>Largo</th><th>Ancho</th><th>Grosor</th><th>Material</th><th>Canto</th><th>Barr.</th></tr>`
-  c += lista.map((f) => `<tr><td>${f.nums.join(", ")}</td><td>${esc(f.nombres.join(" / "))}<div class="nota">${esc(ROL[f.rol] || f.rol)}</div></td><td class="n">${f.nums.length}</td><td class="n">${f.largo}</td><td class="n">${f.ancho}</td><td class="n">${f.grosor}</td><td>${esc(f.material)}</td><td>${f.canto}</td><td class="n">${f.barrenos || ""}</td></tr>`).join("")
+  c += lista.map((f) => `<tr><td>${f.nums.map((n) => numeroDePieza(d, n - 1)).sort((a, b) => a - b).join(", ")}</td><td>${esc(f.nombres.join(" / "))}<div class="nota">${esc(ROL[f.rol] || f.rol)}</div></td><td class="n">${f.nums.length}</td><td class="n">${f.largo}</td><td class="n">${f.ancho}</td><td class="n">${f.grosor}</td><td>${esc(f.material)}</td><td>${f.canto}</td><td class="n">${f.barrenos || ""}</td></tr>`).join("")
   c += `</table><p class="nota">Canto: L = orillas largas, C = orillas cortas con canto. Las medidas son finales (sin descontar el grueso del canto). El número de pieza (#) es el de las etiquetas y los planos.</p></section>`
   // planos por pieza (dos por hoja)
   for (let i = 0; i < m.piezas.length; i += 2) {
     c += `<section class="hoja">${i === 0 ? encabezado(d, "Plano de cada pieza") : ""}`
     for (const k of [i, i + 1]) {
-      const p = m.piezas[k]
-      if (!p) continue
-      const md = medidasPieza(p)
+      const p0 = m.piezas[k]
+      if (!p0) continue
+      // tal como va en la hoja de corte
+      const p = d.caraArriba === false ? p0 : conCaraArriba(p0)
+      const md = medidasPieza(p0)
       const veta = materialDe(p.material).veta ? (d.vetaLarga?.(p.nombre) === false ? "a lo ancho" : "a lo largo") : ""
-      c += `<div class="pieza"><h3>#${k + 1} · ${esc(p.nombre)} <span class="gris">— ${md.largo} × ${md.ancho} × ${md.grosor} mm · ${esc(materialDe(p.material).nombre)} · canto ${md.canto}${veta ? ` · veta ${veta}` : ""}</span></h3>${svgPieza(p, 560)}`
+      c += `<div class="pieza"><h3>#${numeroDePieza(d, k)} · ${esc(p.nombre)} <span class="gris">— ${md.largo} × ${md.ancho} × ${md.grosor} mm · ${esc(materialDe(p.material).nombre)} · canto ${md.canto}${veta ? ` · veta ${veta}` : ""}</span></h3>${svgPieza(p, 560)}`
+      if (d.caraArriba !== false) c += `<p class="nota">Dibujada como va en la hoja de corte, vista desde arriba.</p>`
       if (p.barrenos.length) {
         const grupos = new Map<string, { n: number; pts: string[] }>()
         const us = p.contorno.map((q) => q[0]), vs = p.contorno.map((q) => q[1])
@@ -186,7 +199,7 @@ export function htmlPlanos(d: DatosDoc): string {
 export function htmlEtiquetas(d: DatosDoc, copias = 1): string {
   const css = `@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font:9px/1.2 Arial,sans-serif;color:#111}
 .hoja{width:210mm;height:296mm;display:grid;grid-template-columns:repeat(3,70mm);grid-auto-rows:37mm;page-break-after:always;overflow:hidden}.hoja:last-child{page-break-after:auto}
-.e{display:flex;gap:2mm;padding:2.5mm 3mm;overflow:hidden;border:0.1mm dashed #ccc}.e svg{width:24mm;height:24mm;flex:none}.t{min-width:0;display:flex;flex-direction:column;gap:0.6mm}
+.e{display:flex;gap:2mm;padding:2.5mm 3mm;overflow:hidden;border:0.1mm dashed #ccc}.e svg{width:24mm;height:24mm;flex:none}.e.q svg{width:30mm;height:30mm}.t{min-width:0;display:flex;flex-direction:column;gap:0.6mm}
 .n{font-size:13px;font-weight:700}.p{font-size:10.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.m{font-size:12px;font-weight:700}.g{color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media screen{body{background:#e9e6df}.hoja{background:#fff;margin:10px auto;box-shadow:0 1px 4px #0002}.barra{position:sticky;top:0;background:#1d1d1b;color:#fff;padding:8px 12px;text-align:center;font:13px Arial}.barra button{font:600 13px Arial;padding:6px 14px;margin-left:8px;cursor:pointer}}
 @media print{.barra{display:none}.e{border-color:transparent}}`
@@ -196,10 +209,10 @@ export function htmlEtiquetas(d: DatosDoc, copias = 1): string {
       const md = medidasPieza(p)
       const mat = materialDe(p.material).nombre
       const veta = materialDe(p.material).veta ? (d.vetaLarga?.(p.nombre) === false ? " · veta ↕" : " · veta ↔") : ""
-      const texto = `HETNA|${d.nombre.slice(0, 40)}|#${i + 1}|${p.nombre.slice(0, 40)}|${md.largo}x${md.ancho}x${md.grosor}|${mat}|canto ${md.canto}`
-      ets.push(`<div class="e">${svgQR(texto, 90)}<div class="t"><span class="n">#${i + 1}${copias > 1 ? ` <span class="g">(${c + 1}/${copias})</span>` : ""}</span><span class="p">${esc(p.nombre)}</span><span class="m">${md.largo} × ${md.ancho}</span><span class="g">${md.grosor} mm · ${esc(mat)}</span><span class="g">Canto ${md.canto}${veta}${p.barrenos.length ? ` · ${p.barrenos.length} barr.` : ""}</span><span class="g">${esc(d.nombre)}</span></div></div>`)
+      const texto = `HETNA|${d.nombre.slice(0, 40)}|#${numeroDePieza(d, i)}|${p.nombre.slice(0, 40)}|${md.largo}x${md.ancho}x${md.grosor}|${mat}|canto ${md.canto}`
+      ets.push(`<div class="e${d.ligaPieza ? " q" : ""}">${svgQR(d.ligaPieza ? d.ligaPieza(i) : texto, d.ligaPieza ? 114 : 90)}<div class="t"><span class="n">#${numeroDePieza(d, i)}${copias > 1 ? ` <span class="g">(${c + 1}/${copias})</span>` : ""}</span><span class="p">${esc(p.nombre)}</span><span class="m">${md.largo} × ${md.ancho}</span><span class="g">${md.grosor} mm · ${esc(mat)}</span><span class="g">Canto ${md.canto}${veta}${p.barrenos.length ? ` · ${p.barrenos.length} barr.` : ""}</span><span class="g">${esc(d.nombre)}</span></div></div>`)
     })
-  let c = `<div class="barra">${ets.length} etiquetas de 70 × 37 mm (hoja A4 de 24) <button onclick="print()">Imprimir</button></div>`
+  let c = `<div class="barra">${ets.length} etiquetas de 70 × 37 mm (hoja A4 de 24)${d.ligaPieza ? " · escanea el QR con el celular para abrir la pieza" : ""} <button onclick="print()">Imprimir</button></div>`
   for (let i = 0; i < ets.length; i += 24) c += `<section class="hoja">${ets.slice(i, i + 24).join("")}</section>`
   return envolver(`Etiquetas ${d.nombre}`, c, css)
 }
@@ -219,6 +232,8 @@ export type DatosPresupuesto = {
   nota: string
   desglose: boolean // mostrar materiales al cliente
   partidas?: { concepto: string; importe: number }[] // desglose de materiales
+  /** foto del mueble en 3D como lo dejó el taller (data:image/…): va grande arriba, para enseñárselo al cliente */
+  imagen?: string
 }
 /** Las mismas partidas (antes de IVA) que enseña el PDF del presupuesto, para registrarlo en el Cotizador. */
 export function partidasPresupuesto(nombre: string, p: DatosPresupuesto): { concepto: string; cantidad: number; precio: number }[] {
@@ -256,7 +271,10 @@ export function htmlPresupuesto(d: DatosDoc, p: DatosPresupuesto): string {
   let c = barra("Presupuesto")
   c += `<section class="hoja"><div style="display:flex;justify-content:space-between;gap:10px"><div><h1>${esc(p.taller || "Presupuesto")}</h1>${p.telefono ? `<div class="gris">${esc(p.telefono)}</div>` : ""}</div><div style="text-align:right"><b>PRESUPUESTO</b><br>Folio ${folio}<br>${esc(d.fecha || new Date().toLocaleDateString("es-MX"))}</div></div>`
   if (p.cliente) c += `<p style="margin-top:12px"><b>Cliente:</b> ${esc(p.cliente)}</p>`
-  c += `<h2>${esc(d.nombre)}</h2><div class="fila"><div>${svgVista(m.tablerosFinales, "frente", 300)}</div><div><table>`
+  c += `<h2>${esc(d.nombre)}</h2>`
+  // sólo imágenes generadas aquí mismo (data:image), nunca una dirección de fuera
+  if (p.imagen && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(p.imagen)) c += `<img src="${p.imagen}" alt="" style="display:block;width:100%;max-height:105mm;object-fit:contain;margin:4px 0 10px;border:0.2mm solid #ddd;border-radius:2mm">`
+  c += `<div class="fila"><div>${svgVista(m.tablerosFinales, "frente", 300)}</div><div><table>`
   c += `<tr><th>Medidas</th><td>${fmt(m.medidas.ancho)} × ${fmt(m.medidas.fondo)} × ${fmt(m.medidas.alto)} mm<div class="nota">ancho × fondo × alto</div></td></tr>`
   c += `<tr><th>Material</th><td>${mats.map(esc).join(", ")}</td></tr><tr><th>Armado</th><td>${esc(d.union)}</td></tr>`
   const incl = m.compras.filter((x) => !/^Canto|^Tornillo para madera|^Clavo|^Pija/.test(x.nombre))

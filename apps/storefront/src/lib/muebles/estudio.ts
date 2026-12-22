@@ -5,6 +5,8 @@
 //   estado → plantilla (gabinete, cocina o tableros) → muebleCompleto() → vista 3D,
 //   lista de corte, hojas y maquila
 // Cambiar una medida vuelve a calcular todo: no hay nada dibujado a mano que se pierda.
+import { type ReglasTaller, conReglas } from "@/lib/generador/reglasTaller"
+import { bloquesDeVeta } from "./vetaContinua"
 import { type HojaAcomodada, type Veta, acomodarEnTablero } from "@/lib/generador/acomodoHojas"
 import { type PaqueteCotizacion, materialRouterDePiezas } from "@/lib/generador/aCotizador"
 import { type Aparato, type CajaAmbiente, type Colocacion, type FormaCocina, HABITACION_INICIO, habitacion } from "@/lib/generador/cocina"
@@ -12,7 +14,7 @@ import { type DisenoFrente, type MuebleCompleto, type TableroC, type Tirador, ma
 import { type Frente, GABINETE_INICIO, type OpcionesGabinete, type TipoGabinete, gabinete } from "@/lib/generador/gabinete"
 import { type Trazo, dibujo } from "@/lib/generador/geo2d"
 import { piezasTendidas } from "@/lib/generador/piezasTendidas"
-import { listaCorte } from "@/lib/generador/planosTaller"
+import { listaCorte, medidasPieza } from "@/lib/generador/planosTaller"
 import { TABLEROS_INICIO, type TipoUnion } from "@/lib/generador/tableros"
 import { dibujoDXF } from "@/lib/generador/vectores"
 
@@ -47,6 +49,8 @@ export type Plantilla = {
   etiquetas?: Partial<Record<Param, string>>
   inicio: { ancho: number; alto: number; fondo: number; repisas?: number; cajones?: number; zoclo?: number; frente?: Frente; disenoFrente?: DisenoFrente }
   cocina?: boolean
+  /** ¿se le pueden poner divisiones verticales por dentro (secciones)? */
+  divisiones?: boolean
   generar: (e: EstadoMueble) => Generado
 }
 
@@ -59,8 +63,22 @@ export type EstadoMueble = {
   repisas: number
   cajones: number
   zoclo: number
+  /** Costados recortados adelante, hasta el zoclo, para que quepa la punta del pie. */
+  recorteFrente?: boolean
+  /** Costados recortados atrás, para arrimar el mueble a una pared con zoclo. */
+  recorteAtras?: boolean
   frente: Frente
   grosor: number
+  /** Grosor que de verdad mide el tablero (con vernier). Si falta, se usa el nominal. */
+  grosorReal?: number
+  /** reglas del taller con las que se arma (sin ellas, las de inicio) */
+  reglas?: Partial<ReglasTaller>
+  /** Divisiones verticales por dentro, repartidas parejo (0 = un solo hueco). Cada sección lleva sus repisas. */
+  divisiones?: number
+  /** Repisas puestas a mano: cara de abajo de cada una, en mm desde la base. Sólo valen si son tantas como `repisas`; si no, se reparten parejo. */
+  repisasEn?: number[]
+  /** Divisiones puestas a mano: centro de cada una, en mm desde el costado izquierdo (igual: tantas como `divisiones`). */
+  divisionesEn?: number[]
   material: string
   union: TipoUnion
   tirador: Tirador
@@ -78,7 +96,51 @@ const CAJONES = L(1, 6, 1)
 const ZOCLO = L(0, 200, 10)
 
 // Gabinete del asistente (gabinete.ts) con las medidas del estado
-const deGabinete =
+// ---------------------------------------------------------------------
+// Secciones: divisiones verticales repartidas parejo entre los costados
+// ---------------------------------------------------------------------
+
+/** Reglas de las divisiones: cuántas como máximo y el ancho libre mínimo de cada sección (mm). */
+export const DIVISIONES = { max: 3, seccionMin: 200 }
+const FRENTES_CON_DIVISION: Frente[] = ["puerta", "puertas", "nada"]
+
+/** ¿Este mueble, con el frente que tiene, admite divisiones por dentro? */
+export const admiteDivisiones = (e: Pick<EstadoMueble, "plantilla" | "frente">): boolean => !!plantillaDe(e.plantilla).divisiones && FRENTES_CON_DIVISION.includes(e.frente)
+
+/** Cuántas divisiones caben dejando secciones de al menos `seccionMin` (con el grosor con que se arma). */
+export function maxDivisiones(e: Pick<EstadoMueble, "plantilla" | "frente" | "ancho" | "grosor" | "grosorReal">): number {
+  if (!admiteDivisiones(e)) return 0
+  const g = e.grosorReal ?? e.grosor
+  const interior = e.ancho - 2 * g
+  return Math.max(0, Math.min(DIVISIONES.max, Math.floor((interior + g) / (DIVISIONES.seccionMin + g)) - 1))
+}
+
+/** Las divisiones que de verdad lleva el mueble (lo pedido, acotado a lo que cabe). */
+export const divisionesDe = (e: Pick<EstadoMueble, "plantilla" | "frente" | "ancho" | "grosor" | "grosorReal" | "divisiones">): number => Math.max(0, Math.min(maxDivisiones(e), Math.round(e.divisiones || 0)))
+
+/** Centro de cada división (mm desde la cara de afuera del costado izquierdo): todas las secciones del mismo ancho. `e.grosor` es el grosor con que se arma. */
+export function centrosDivisiones(e: Pick<EstadoMueble, "plantilla" | "frente" | "ancho" | "grosor" | "divisiones" | "divisionesEn">): number[] | undefined {
+  const n = divisionesDe({ ...e, grosorReal: undefined })
+  if (!n) return undefined
+  if (e.divisionesEn?.length === n) return e.divisionesEn
+  const g = e.grosor
+  const seccion = (e.ancho - 2 * g - n * g) / (n + 1)
+  return Array.from({ length: n }, (_, k) => g + (k + 1) * seccion + k * g + g / 2)
+}
+
+/** Las alturas puestas a mano, si corresponden a las repisas que lleva el mueble. */
+export const repisasAMano = (e: Pick<EstadoMueble, "repisas" | "repisasEn">): number[] | undefined => (e.repisas > 0 && e.repisasEn?.length === e.repisas ? e.repisasEn : undefined)
+
+// plantillas que salen del gabinete paramétrico: en ésas se pueden mover repisas y divisiones
+const GABINETES = new WeakSet<Plantilla["generar"]>()
+export const admiteInterior = (e: Pick<EstadoMueble, "plantilla">): boolean => GABINETES.has(plantillaDe(e.plantilla).generar)
+
+const deGabinete = (tipo: TipoGabinete, extra: Partial<OpcionesGabinete> = {}): Plantilla["generar"] => {
+  const generar = gabineteDe(tipo, extra)
+  GABINETES.add(generar)
+  return generar
+}
+const gabineteDe =
   (tipo: TipoGabinete, extra: Partial<OpcionesGabinete> = {}) =>
   (e: EstadoMueble): Generado => {
     const g = gabinete({
@@ -95,8 +157,14 @@ const deGabinete =
       grosor: e.grosor,
       gFrente: e.grosor,
       repisasMovibles: e.repisasMovibles,
+      divisionesX: centrosDivisiones(e),
+      repisasZ: repisasAMano(e),
+      // con espiga, la mortaja del zoclo quedaría abierta en la orilla del recorte: se le deja material
+      recorteCostados: { frente: e.recorteFrente, atras: e.recorteAtras, deja: e.union === "espiga" ? 12 : 0 },
     })
-    return { tableros: g.tableros, avisos: g.avisos }
+    // dos repisas fijas a la misma altura, una a cada lado de la división: el confirmat de una entra por donde apoya la otra
+    const chocan = !e.repisasMovibles && e.union === "confirmat" && e.repisas > 0 && divisionesDe({ ...e, grosorReal: undefined }) > 0
+    return { tableros: g.tableros, avisos: chocan ? [...g.avisos, "Con divisiones y repisas fijas, el tornillo confirmat de una repisa choca con la repisa del otro lado de la división: usa repisas movibles, o une con minifix o taquete."] : g.avisos }
   }
 
 // Cocina en su cuarto (cocina.ts): recta, en L o en U, con isla, refri y alacena
@@ -171,24 +239,24 @@ export const PLANTILLAS: Plantilla[] = [
   { ...COCINA, id: "cocina-l", nombre: "Cocina en L", nota: "Dos paredes con esquinero", icono: ICONOS.cocinaL, limites: { ancho: L(2400, 5000, 50), fondo: L(1800, 4000, 50) }, etiquetas: ET_COCINA, inicio: { ancho: 3200, alto: 2170, fondo: 2400 }, generar: deCocina("L", false) },
   { ...COCINA, id: "cocina-u", nombre: "Cocina en U", nota: "Tres paredes", icono: ICONOS.cocinaU, limites: { ancho: L(3000, 5000, 50), fondo: L(1800, 4000, 50) }, etiquetas: ET_COCINA, inicio: { ancho: 3600, alto: 2170, fondo: 2400 }, generar: deCocina("U", false) },
   { ...COCINA, id: "cocina-isla", nombre: "Cocina con isla", nota: "En L con isla al centro", icono: ICONOS.cocinaIsla, limites: { ancho: L(3000, 5000, 50), fondo: L(2200, 4000, 50) }, etiquetas: ET_COCINA, inicio: { ancho: 3600, alto: 2170, fondo: 2600 }, generar: deCocina("L", true) },
-  { ...COCINA, cocina: false, id: "alacena", nombre: "Alacena", nota: "Gabinete alto de pared", icono: ICONOS.alacena, frentes: ["puertas", "puerta", "abatible", "nada"], limites: { ancho: L(300, 1200), alto: L(300, 1200), fondo: L(250, 450), repisas: REPISAS(4) }, inicio: { ancho: 800, alto: 720, fondo: 320, frente: "puertas", repisas: 1 }, generar: deGabinete("alto") },
+  { ...COCINA, cocina: false, id: "alacena", nombre: "Alacena", nota: "Gabinete alto de pared", icono: ICONOS.alacena, frentes: ["puertas", "puerta", "abatible", "nada"], limites: { ancho: L(300, 1200), alto: L(300, 1200), fondo: L(250, 450), repisas: REPISAS(4) }, inicio: { ancho: 800, alto: 720, fondo: 320, frente: "puertas", repisas: 1 }, divisiones: true, generar: deGabinete("alto") },
   { ...COCINA, cocina: false, id: "gabinete", nombre: "Gabinete bajo", nota: "Cocina, baño o taller", icono: ICONOS.gabinete, frentes: ["puertas", "puerta", "cajones", "cajon-puertas", "nada"], limites: { ancho: L(300, 1200), alto: L(500, 950), fondo: L(300, 700), repisas: REPISAS(3), cajones: CAJONES, zoclo: ZOCLO }, inicio: { ancho: 800, alto: 720, fondo: 560, frente: "puertas", repisas: 1, zoclo: 100 }, generar: deGabinete("bajo") },
   { ...COCINA, cocina: false, id: "bano", nombre: "Mueble de baño", nota: "Bajo lavabo, con puertas", icono: ICONOS.bano, material: "melamina-blanca", tirador: "jaladera", frentes: ["puertas", "puerta", "cajon-puertas"], limites: { ancho: L(400, 1200), alto: L(600, 900), fondo: L(350, 550), zoclo: ZOCLO }, inicio: { ancho: 800, alto: 800, fondo: 450, frente: "puertas", zoclo: 80 }, generar: deGabinete("bajo", { fondoTipo: "sin", techo: "travesanos", repisas: 0 }) },
   // ---- recámara ----
-  { ...RECAMARA, id: "ropero", nombre: "Ropero", nota: "2 puertas, con repisas", icono: ICONOS.ropero, material: "melamina-blanca", frentes: ["puertas", "puerta", "nada"], limites: { ancho: L(400, 1200), alto: L(1200, 2400), fondo: L(350, 700), repisas: REPISAS(), zoclo: ZOCLO }, inicio: { ancho: 1000, alto: 2000, fondo: 580, frente: "puertas", repisas: 3, zoclo: 80 }, generar: deGabinete("columna") },
+  { ...RECAMARA, id: "ropero", nombre: "Ropero", nota: "2 puertas, con repisas", icono: ICONOS.ropero, material: "melamina-blanca", frentes: ["puertas", "puerta", "nada"], limites: { ancho: L(400, 1200), alto: L(1200, 2400), fondo: L(350, 700), repisas: REPISAS(), zoclo: ZOCLO }, inicio: { ancho: 1000, alto: 2000, fondo: 580, frente: "puertas", repisas: 3, zoclo: 80 }, divisiones: true, generar: deGabinete("columna") },
   { ...RECAMARA, id: "cama", nombre: "Cama", nota: "Cabecera, piecera y base para colchón", icono: ICONOS.cama, material: "melamina-nogal", frentes: [], limites: { ancho: L(900, 2000), fondo: L(1900, 2100), alto: L(700, 1200) }, etiquetas: { ancho: "Ancho del colchón", fondo: "Largo del colchón", alto: "Alto de la cabecera" }, inicio: { ancho: 1350, alto: 1050, fondo: 1900 }, generar: (e) => ({ tableros: cama({ colchonAncho: e.ancho, colchonLargo: e.fondo, altoCabecera: e.alto, e: e.grosor }), avisos: [] }) },
   { ...RECAMARA, id: "cama-cajones", nombre: "Cama con cajones", nota: "Cajones grandes bajo los pies", icono: ICONOS.cama, material: "melamina-roble", frentes: [], limites: { ancho: L(900, 2000), fondo: L(1900, 2100), alto: L(700, 1200), cajones: L(1, 3, 1) }, etiquetas: { ancho: "Ancho del colchón", fondo: "Largo del colchón", alto: "Alto de la cabecera" }, inicio: { ancho: 1350, alto: 1050, fondo: 1900, cajones: 2 }, generar: (e) => ({ tableros: camaCajones({ colchonAncho: e.ancho, colchonLargo: e.fondo, altoCabecera: e.alto, cajones: e.cajones, e: e.grosor }), avisos: ["Usa correderas de extensión total de 50 cm o más; el cajón pesa con ropa de cama."] }) },
   { ...RECAMARA, id: "litera", nombre: "Litera", nota: "Dos camas, una sobre otra", icono: ICONOS.litera, material: "triplay-pino", frentes: [], limites: { ancho: L(900, 1050), fondo: L(1900, 2000), alto: L(1500, 1800) }, etiquetas: { ancho: "Ancho del colchón", fondo: "Largo del colchón", alto: "Alto total" }, inicio: { ancho: 990, alto: 1650, fondo: 1900 }, generar: (e) => ({ tableros: litera({ colchonAncho: e.ancho, colchonLargo: e.fondo, alto: e.alto, e: e.grosor }), avisos: ["La escalera se hace aparte o se compra; atorníllala a la piecera."] }) },
   { ...RECAMARA, id: "comoda", nombre: "Cómoda", nota: "Cajonera de recámara", icono: ICONOS.comoda, material: "melamina-roble", frentes: ["cajones", "cajon-puertas", "puertas"], limites: { ancho: L(400, 1200), alto: L(500, 1300), fondo: L(300, 600), cajones: CAJONES, repisas: REPISAS(3), zoclo: ZOCLO }, inicio: { ancho: 900, alto: 850, fondo: 450, frente: "cajones", cajones: 4, repisas: 0, zoclo: 80 }, generar: deGabinete("bajo", { techo: "completo" }) },
   { ...RECAMARA, id: "buro", nombre: "Buró", nota: "Mesa de noche con cajones", icono: ICONOS.buro, material: "melamina-nogal", frentes: ["cajones", "cajon-puertas", "puerta"], limites: { ancho: L(300, 700), alto: L(350, 800), fondo: L(300, 550), cajones: CAJONES, repisas: REPISAS(2), zoclo: ZOCLO }, inicio: { ancho: 450, alto: 550, fondo: 400, frente: "cajones", cajones: 2, repisas: 0, zoclo: 60 }, generar: deGabinete("bajo", { techo: "completo" }) },
-  { ...RECAMARA, id: "zapatera", nombre: "Zapatera", nota: "Con puertas y repisas", icono: ICONOS.zapatera, material: "melamina-gris", frentes: ["puertas", "puerta", "nada"], limites: { ancho: L(400, 1200), alto: L(600, 1400), fondo: L(250, 450), repisas: REPISAS(6), zoclo: ZOCLO }, inicio: { ancho: 800, alto: 1000, fondo: 350, frente: "puertas", repisas: 3, zoclo: 60 }, generar: deGabinete("bajo", { techo: "completo" }) },
-  { ...RECAMARA, id: "closet", nombre: "Clóset", nota: "Columna ancha con puertas y repisas", icono: ICONOS.closet, material: "melamina-roble", frentes: ["puertas", "nada"], limites: { ancho: L(800, 1200), alto: L(1800, 2400), fondo: L(450, 650), repisas: REPISAS(), zoclo: ZOCLO }, inicio: { ancho: 1200, alto: 2200, fondo: 600, frente: "puertas", repisas: 5, zoclo: 80 }, generar: deGabinete("columna") },
+  { ...RECAMARA, id: "zapatera", nombre: "Zapatera", nota: "Con puertas y repisas", icono: ICONOS.zapatera, material: "melamina-gris", frentes: ["puertas", "puerta", "nada"], limites: { ancho: L(400, 1200), alto: L(600, 1400), fondo: L(250, 450), repisas: REPISAS(6), zoclo: ZOCLO }, inicio: { ancho: 800, alto: 1000, fondo: 350, frente: "puertas", repisas: 3, zoclo: 60 }, divisiones: true, generar: deGabinete("bajo", { techo: "completo" }) },
+  { ...RECAMARA, id: "closet", nombre: "Clóset", nota: "Columna ancha con puertas y repisas", icono: ICONOS.closet, material: "melamina-roble", frentes: ["puertas", "nada"], limites: { ancho: L(800, 1200), alto: L(1800, 2400), fondo: L(450, 650), repisas: REPISAS(), zoclo: ZOCLO }, inicio: { ancho: 1200, alto: 2200, fondo: 600, frente: "puertas", repisas: 5, zoclo: 80 }, divisiones: true, generar: deGabinete("columna") },
   { ...RECAMARA, id: "tocador", nombre: "Tocador", nota: "Cajonera baja ancha", icono: ICONOS.tocador, material: "melamina-blanca", frentes: ["cajones", "cajon-puertas"], limites: { ancho: L(700, 1200), alto: L(700, 900), fondo: L(350, 500), cajones: L(2, 4, 1), zoclo: ZOCLO }, inicio: { ancho: 1000, alto: 780, fondo: 420, frente: "cajones", cajones: 3, zoclo: 60 }, generar: deGabinete("bajo", { techo: "completo" }) },
   // ---- sala y estudio ----
-  { ...SALA, id: "librero", nombre: "Librero", nota: "Abierto o con puertas", icono: ICONOS.librero, material: "melamina-roble", frentes: ["nada", "puertas"], limites: { ancho: L(300, 1200), alto: L(600, 2400), fondo: L(200, 500), repisas: REPISAS(), zoclo: ZOCLO }, inicio: { ancho: 800, alto: 1800, fondo: 300, frente: "nada", repisas: 4, zoclo: 60 }, generar: deGabinete("columna") },
+  { ...SALA, id: "librero", nombre: "Librero", nota: "Abierto o con puertas", icono: ICONOS.librero, material: "melamina-roble", frentes: ["nada", "puertas"], limites: { ancho: L(300, 1200), alto: L(600, 2400), fondo: L(200, 500), repisas: REPISAS(), zoclo: ZOCLO }, inicio: { ancho: 800, alto: 1800, fondo: 300, frente: "nada", repisas: 4, zoclo: 60 }, divisiones: true, generar: deGabinete("columna") },
   { ...SALA, id: "centro-tv", nombre: "Centro de TV", nota: "Mueble bajo para pantalla", icono: ICONOS.tv, material: "melamina-nogal", frentes: ["puertas", "cajones", "nada"], limites: { ancho: L(800, 1200), alto: L(350, 700), fondo: L(300, 550), repisas: REPISAS(2), cajones: L(1, 3, 1), zoclo: ZOCLO }, inicio: { ancho: 1200, alto: 500, fondo: 420, frente: "puertas", repisas: 1, cajones: 2, zoclo: 60 }, generar: deGabinete("bajo", { techo: "completo" }) },
   { ...SALA, id: "escritorio", nombre: "Escritorio", nota: "Con pedestal y repisa", icono: ICONOS.escritorio, material: "melamina-blanca", frentes: [], limites: { ancho: L(900, 1800), fondo: L(450, 800), alto: L(700, 780) }, inicio: { ancho: 1200, alto: 750, fondo: 600 }, generar: (e) => ({ tableros: escritorio({ ancho: e.ancho, fondo: e.fondo, alto: e.alto, e: e.grosor }), avisos: [] }) },
-  { ...SALA, id: "vitrina", nombre: "Vitrina", nota: "Puertas con vidrio y repisas", icono: ICONOS.vitrina, material: "mdf", frentes: ["puertas", "puerta"], limites: { ancho: L(400, 1200), alto: L(1200, 2200), fondo: L(300, 500), repisas: REPISAS(6), zoclo: ZOCLO }, inicio: { ancho: 800, alto: 1800, fondo: 380, frente: "puertas", repisas: 4, zoclo: 80, disenoFrente: "vidrio" }, generar: deGabinete("columna") },
+  { ...SALA, id: "vitrina", nombre: "Vitrina", nota: "Puertas con vidrio y repisas", icono: ICONOS.vitrina, material: "mdf", frentes: ["puertas", "puerta"], limites: { ancho: L(400, 1200), alto: L(1200, 2200), fondo: L(300, 500), repisas: REPISAS(6), zoclo: ZOCLO }, inicio: { ancho: 800, alto: 1800, fondo: 380, frente: "puertas", repisas: 4, zoclo: 80, disenoFrente: "vidrio" }, divisiones: true, generar: deGabinete("columna") },
   { ...SALA, id: "aparador", nombre: "Aparador · bufetero", nota: "Cajón y puertas para el comedor", icono: ICONOS.aparador, material: "melamina-nogal", frentes: ["cajon-puertas", "puertas", "cajones"], limites: { ancho: L(800, 1200), alto: L(700, 950), fondo: L(350, 500), repisas: REPISAS(2), cajones: L(1, 4, 1), zoclo: ZOCLO }, inicio: { ancho: 1200, alto: 850, fondo: 450, frente: "cajon-puertas", repisas: 1, cajones: 2, zoclo: 80 }, generar: deGabinete("bajo", { techo: "completo" }) },
   { ...SALA, id: "esquinero", nombre: "Esquinero", nota: "Repisas para una esquina", icono: ICONOS.esquinero, material: "melamina-roble", frentes: [], limites: { ancho: L(300, 600), alto: L(600, 2200), repisas: L(2, 8, 1) }, etiquetas: { ancho: "Lado" }, inicio: { ancho: 400, alto: 1600, fondo: 400, repisas: 5 }, generar: (e) => ({ tableros: esquinero({ lado: e.ancho, alto: e.alto, repisas: e.repisas, e: e.grosor }), avisos: [] }) },
   { ...SALA, id: "mesa-centro", nombre: "Mesa de centro", nota: "Con repisa baja", icono: ICONOS.mesaCentro, material: "melamina-nogal", frentes: [], limites: { ancho: L(700, 1400), fondo: L(400, 800), alto: L(350, 500) }, inicio: { ancho: 1000, alto: 420, fondo: 550 }, generar: (e) => ({ tableros: mesaCentro({ ancho: e.ancho, fondo: e.fondo, alto: e.alto, e: e.grosor }), avisos: [] }) },
@@ -210,7 +278,7 @@ export const PLANTILLAS: Plantilla[] = [
   // ---- taller y carpintería ----
   { categoria: "taller", material: "triplay-pino", union: "confirmat", tirador: "jaladera", frentes: [], id: "banco", nombre: "Banco de trabajo", nota: "Mesa de taller con repisa", icono: ICONOS.banco, limites: { ancho: L(1000, 2000), fondo: L(500, 800), alto: L(800, 1000) }, inicio: { ancho: 1500, alto: 900, fondo: 700 }, generar: (e) => ({ tableros: bancoTrabajo({ ancho: e.ancho, fondo: e.fondo, alto: e.alto, e: e.grosor }), avisos: [] }) },
   { categoria: "taller", material: "melamina-gris", union: "confirmat", tirador: "jaladera", id: "herramientas", nombre: "Gabinete de herramientas", nota: "Cajonera de taller", icono: ICONOS.herramientas, frentes: ["cajones", "cajon-puertas", "puertas"], limites: { ancho: L(500, 1200), alto: L(700, 1000), fondo: L(450, 650), cajones: CAJONES, repisas: REPISAS(2), zoclo: ZOCLO }, inicio: { ancho: 800, alto: 900, fondo: 550, frente: "cajones", cajones: 5, zoclo: 80 }, generar: deGabinete("bajo", { techo: "completo" }) },
-  { categoria: "taller", material: "triplay-pino", union: "confirmat", tirador: "jaladera", id: "anaquel", nombre: "Anaquel de bodega", nota: "Repisas abiertas para material", icono: ICONOS.librero, frentes: ["nada"], limites: { ancho: L(600, 1200), alto: L(1200, 2400), fondo: L(300, 700), repisas: REPISAS(), zoclo: ZOCLO }, inicio: { ancho: 1200, alto: 2000, fondo: 500, frente: "nada", repisas: 4, zoclo: 60 }, generar: deGabinete("columna") },
+  { categoria: "taller", material: "triplay-pino", union: "confirmat", tirador: "jaladera", id: "anaquel", nombre: "Anaquel de bodega", nota: "Repisas abiertas para material", icono: ICONOS.librero, frentes: ["nada"], limites: { ancho: L(600, 1200), alto: L(1200, 2400), fondo: L(300, 700), repisas: REPISAS(), zoclo: ZOCLO }, inicio: { ancho: 1200, alto: 2000, fondo: 500, frente: "nada", repisas: 4, zoclo: 60 }, divisiones: true, generar: deGabinete("columna") },
   { categoria: "taller", material: "mdf", union: "espiga", tirador: "jaladera", frentes: [], id: "panel", nombre: "Panel de herramientas", nota: "Tablero de pie para colgar herramienta", icono: ICONOS.panel, limites: { ancho: L(600, 1200), alto: L(1500, 2200) }, inicio: { ancho: 1200, alto: 1800, fondo: 518 }, generar: (e) => ({ tableros: mampara({ ancho: e.ancho, alto: e.alto, e: e.grosor }), avisos: [] }) },
 ]
 
@@ -234,6 +302,9 @@ export const ESTILOS: { id: string; nombre: string; nota: string; material: stri
   { id: "rustico", nombre: "Rústico", nota: "Triplay de pino con su veta", material: "triplay-pino", tirador: "jaladera", disenoFrente: "liso" },
 ]
 
+/** Desde este fondo (mm) el mueble nuevo nace con espacio para el pie. */
+const FONDO_PARA_PIE = 450
+
 export const plantillaDe = (id: string) => PLANTILLAS.find((p) => p.id === id) || PLANTILLAS[0]
 
 export function estadoDe(id: string): EstadoMueble {
@@ -247,6 +318,9 @@ export function estadoDe(id: string): EstadoMueble {
     repisas: p.inicio.repisas ?? 0,
     cajones: p.inicio.cajones ?? 3,
     zoclo: p.inicio.zoclo ?? 0,
+    // un mueble nuevo con zoclo nace con el espacio de atrás; el de adelante, sólo si es hondo: en
+    // uno angosto y alto le quita apoyo y se puede ir de frente
+    ...(GABINETES.has(p.generar) && p.inicio.zoclo ? { recorteAtras: true, ...(p.inicio.fondo >= FONDO_PARA_PIE ? { recorteFrente: true } : {}) } : {}),
     frente: p.inicio.frente ?? "nada",
     grosor: 18,
     material: p.material,
@@ -264,6 +338,35 @@ const acotar = (v: number, l: Limite) => (Number.isFinite(v) ? Math.min(l.max, M
 const UNIONES_VALIDAS: TipoUnion[] = ["minifix", "confirmat", "taquete", "espiga"]
 const TIRADORES_VALIDOS: Tirador[] = ["jaladera", "gola", "unero", "push"]
 const DISENOS_VALIDOS: DisenoFrente[] = ["liso", "shaker", "estriado", "vidrio"]
+
+// ---------------------------------------------------------------------
+// Grosor real: el tablero «de 18» casi nunca mide 18.0. Con el grosor medido,
+// pisos, repisas, ranuras y barrenos salen para el tablero que de verdad se corta.
+// ---------------------------------------------------------------------
+
+export const GROSORES_NOMINALES = [15, 16, 18]
+/** Cuánto se puede apartar el grosor medido del nominal (mm) y con qué paso se captura. */
+export const GROSOR_REAL = { tolerancia: 1.5, paso: 0.1 }
+
+/** El grosor con el que se calcula el mueble: el medido si lo hay, si no el nominal. */
+export const grosorDe = (e: Pick<EstadoMueble, "grosor" | "grosorReal">): number => e.grosorReal ?? e.grosor
+
+/** Un grosor medido válido para ese nominal (redondeado a décimas), o undefined si no sirve o es igual al nominal. */
+export function grosorRealValido(nominal: number, medido: unknown): number | undefined {
+  if (typeof medido !== "number" || !Number.isFinite(medido)) return undefined
+  const r = Math.round(medido / GROSOR_REAL.paso) * GROSOR_REAL.paso
+  const v = Math.round(r * 10) / 10
+  if (Math.abs(v - nominal) > GROSOR_REAL.tolerancia + 1e-9 || v === nominal) return undefined
+  return v
+}
+
+/** Repisas y divisiones puestas a mano que traiga un diseño guardado o una liga (lo que no sirva se ignora: quedan parejas). */
+function aMano(e: Partial<EstadoMueble>, repisas: number, alto: number, ancho: number): Pick<EstadoMueble, "repisasEn" | "divisionesEn"> {
+  const lista = (v: unknown, n: number, max: number) =>
+    n > 0 && Array.isArray(v) && v.length === n && v.every((x) => typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= max) ? [...(v as number[])].sort((a, b) => a - b) : undefined
+  const r = lista(e.repisasEn, repisas, alto), d = lista(e.divisionesEn, Math.round(Number(e.divisiones) || 0), ancho)
+  return { ...(r ? { repisasEn: r } : {}), ...(d ? { divisionesEn: d } : {}) }
+}
 
 /** Deja el estado dentro de los límites de su plantilla (lo que llegue del navegador o de un guardado). */
 export function estadoValido(x: unknown): EstadoMueble | null {
@@ -287,8 +390,16 @@ export function estadoValido(x: unknown): EstadoMueble | null {
     repisas: param("repisas", true),
     cajones: param("cajones", true),
     zoclo: param("zoclo"),
+    // lo guardado antes de que existiera el recorte se queda como se diseñó: costados rectos. Sin
+    // recorte no se escribe el dato: así su clave de cobro es la de siempre y no se vuelve a cobrar
+    recorteFrente: undefined,
+    recorteAtras: undefined,
+    ...(GABINETES.has(p.generar) && p.limites.zoclo ? { ...(e.recorteFrente === true ? { recorteFrente: true } : {}), ...(e.recorteAtras === true ? { recorteAtras: true } : {}) } : {}),
     frente: p.frentes.includes(e.frente as Frente) ? (e.frente as Frente) : b.frente,
-    grosor: [15, 16, 18].includes(e.grosor as number) ? (e.grosor as number) : 18,
+    grosor: GROSORES_NOMINALES.includes(e.grosor as number) ? (e.grosor as number) : 18,
+    divisiones: typeof e.divisiones === "number" && Number.isFinite(e.divisiones) ? Math.max(0, Math.min(DIVISIONES.max, Math.round(e.divisiones))) || undefined : undefined,
+    grosorReal: grosorRealValido(GROSORES_NOMINALES.includes(e.grosor as number) ? (e.grosor as number) : 18, e.grosorReal),
+    ...aMano(e, param("repisas", true), param("alto"), param("ancho")),
     material: typeof e.material === "string" && materialDe(e.material).id === e.material ? e.material : b.material,
     union: UNIONES_VALIDAS.includes(e.union as TipoUnion) ? (e.union as TipoUnion) : b.union,
     tirador: TIRADORES_VALIDOS.includes(e.tirador as Tirador) ? (e.tirador as Tirador) : b.tirador,
@@ -312,9 +423,14 @@ export type MuebleArmado = { mueble: MuebleCompleto; avisos: string[]; escena?: 
 
 /** Estado → mueble completo (piezas con uniones, barrenos, canto, herrajes y compras). */
 export function armar(e: EstadoMueble): MuebleArmado {
-  const g = plantillaDe(e.plantilla).generar(e)
-  // sin ancho/fondo/alto: las medidas las da la plantilla (ponerlas aquí reescalaría el mueble)
-  const mueble = muebleCompleto(g.tableros, { ...TABLEROS_INICIO, grosor: e.grosor, union: e.union, material: e.material, tirador: e.tirador, disenoFrente: e.disenoFrente, varios: g.varios })
+  // todo se calcula con el grosor medido del tablero (si lo hay), no con el nominal
+  const grosor = grosorDe(e)
+  // las reglas del taller (holguras y orilla de la cazoleta) valen mientras se arma este mueble
+  const { g, mueble } = conReglas(e.reglas, () => {
+    const g = plantillaDe(e.plantilla).generar(grosor === e.grosor ? e : { ...e, grosor })
+    // sin ancho/fondo/alto: las medidas las da la plantilla (ponerlas aquí reescalaría el mueble)
+    return { g, mueble: muebleCompleto(g.tableros, { ...TABLEROS_INICIO, grosor, union: e.union, material: e.material, tirador: e.tirador, disenoFrente: e.disenoFrente, varios: g.varios }) }
+  })
   return { mueble, avisos: [...new Set([...g.avisos, ...mueble.avisos])], escena: g.escena }
 }
 
@@ -343,9 +459,14 @@ export function arbol(m: MuebleCompleto): GrupoArbol[] {
 // Hojas: un acomodo por material y grosor (no se mezclan en la misma hoja)
 // ---------------------------------------------------------------------
 
-export type OpcionesAcomodo = { largo: number; ancho: number; separacion: number; margen: number; conVeta: boolean; etiquetas: boolean; copias?: number; veta?: (nombre: string) => Veta }
+/** Un retazo guardado del taller que se puede usar antes de abrir hoja nueva (`material` = nombre del grupo: «Melamina blanca 18 mm»). */
+export type RetazoDisponible = { id: string; material: string; largo: number; ancho: number; /** ¿la veta corre por su lado largo? (sin el dato, no se usa cuando se respeta la veta) */ vetaLargo?: boolean }
+/** Las piezas que se cortan en un retazo guardado, acomodadas en él. `largo` va en el sentido de la veta de la hoja (puede ser el lado corto del retazo). */
+export type RetazoUsado = { id: string; material: string; largo: number; ancho: number; hoja: HojaAcomodada }
+export type OpcionesAcomodo = { largo: number; ancho: number; separacion: number; margen: number; conVeta: boolean; etiquetas: boolean; copias?: number; veta?: (nombre: string) => Veta; /** `false`: no juntar frentes vecinos para seguir la veta */ vetaContinua?: boolean; /** retazos guardados: se llenan primero, del más chico al más grande */ retazos?: RetazoDisponible[]; /** sólo estas piezas (índices de mueble.piezas): para volver a cortar las que se dañaron */ solo?: number[]; /** número que ya lleva cada pieza (índice → número): el recorte la graba igual */ numero?: (indice: number) => number }
 export type GrupoHojas = { nombre: string; hojas: HojaAcomodada[]; aprovechamiento: number }
-export type AcomodoMueble = { grupos: GrupoHojas[]; hojas: HojaAcomodada[]; piezas: number; noCaben: string[]; aprovechamiento: number; trazos: Trazo[] }
+/** `hojas` son sólo las hojas nuevas; lo que va en retazos guardados está en `enRetazos`. */
+export type AcomodoMueble = { grupos: GrupoHojas[]; hojas: HojaAcomodada[]; piezas: number; noCaben: string[]; aprovechamiento: number; trazos: Trazo[]; enRetazos: RetazoUsado[]; /** frentes que se cortan juntos para que la veta siga de uno al otro (índices de mueble.piezas) */ vetaContinua: number[][] }
 
 export function acomodarMueble(m: MuebleCompleto, o: OpcionesAcomodo): AcomodoMueble {
   const grupos = new Map<string, { nombre: string; idx: number[] }>()
@@ -358,22 +479,99 @@ export function acomodarMueble(m: MuebleCompleto, o: OpcionesAcomodo): AcomodoMu
   const res: GrupoHojas[] = []
   const trazos: Trazo[] = []
   const noCaben: string[] = []
-  let dy = 0, n0 = 0, piezas = 0
+  const enRetazos: RetazoUsado[] = []
+  const copias = Math.max(1, o.copias || 1)
+  // cada bloque (retazo o grupo de hojas) se dibuja debajo del anterior: `piso` es hasta dónde llegó lo ya dibujado
+  let dy = 0, piso = o.ancho, n0 = 0, piezas = 0
+  const cajas = m.piezas.map((p) => medidasPieza(p))
+  // veta continua: los frentes vecinos van juntos en la hoja (no en recortes ni con varias copias)
+  const bloques = o.conVeta && o.vetaContinua !== false && copias === 1 && !o.solo ? bloquesDeVeta(m, o.separacion, o.veta) : []
+  const bloqueDe = new Map<number, { id: string; x: number; y: number }>()
+  bloques.forEach((b, k) => b.idx.forEach((i, j) => bloqueDe.set(i, { id: `v${k}`, ...b.pos[j] })))
+  const vetaContinua: number[][] = []
+  const piezaSuelta = (i: number) => ({ id: `p${i}`, nombre: m.piezas[i].nombre, trazos: piezasTendidas([m.piezas[i]], { caraArriba: true }), veta: o.veta ? o.veta(m.piezas[i].nombre) : ("largo" as Veta), cantidad: copias, numero: o.numero?.(i) })
+  const piezaHoja = (i: number) => ({ ...piezaSuelta(i), bloque: bloqueDe.get(i) })
+  /** ¿quedaron pegadas, en su orden, las piezas de cada bloque? (un bloque que no cupo se deshace) */
+  const juntos = (hojas: HojaAcomodada[], idx: number[]) => bloques.filter((b) => b.idx.every((i) => idx.includes(i)) && hojas.some((h) => b.idx.every((i) => h.colocadas.some((c) => c.id === `p${i}`)))).filter((b) => {
+    const h = hojas.find((x) => x.colocadas.some((c) => c.id === `p${b.idx[0]}`))!
+    const cs = b.idx.map((i) => h.colocadas.find((c) => c.id === `p${i}`)!)
+    return cs.every((c, j) => j === 0 || Math.abs(Math.hypot(c.x - cs[0].x, c.y - cs[0].y) - Math.hypot(b.pos[j].x - b.pos[0].x, b.pos[j].y - b.pos[0].y)) < 0.01)
+  }).map((b) => b.idx)
+  const solo = o.solo ? new Set(o.solo) : null
+  const dibuja = (ts: Trazo[]) => {
+    for (const t of ts) trazos.push({ ...t, pts: t.pts.map(([x, y]) => [x, y + dy] as [number, number]) })
+  }
   for (const g of grupos.values()) {
-    const r = acomodarEnTablero(
-      g.idx.map((i) => ({ id: `p${i}`, nombre: m.piezas[i].nombre, trazos: piezasTendidas([m.piezas[i]]), veta: o.veta ? o.veta(m.piezas[i].nombre) : "largo", cantidad: Math.max(1, o.copias || 1) })),
-      { largo: o.largo, ancho: o.ancho, separacion: o.separacion, margen: o.margen, conVeta: o.conVeta, etiquetas: o.etiquetas, desde: n0, rotulo: g.nombre }
-    )
+    let quedan = solo ? g.idx.filter((i) => solo.has(i)) : g.idx
+    // en un recorte, el material que no tiene piezas dañadas no aparece
+    if (solo && !quedan.length) continue
+    // 1. los retazos guardados de este material, del más chico al más grande (el grande se guarda para lo que no quepa en otro)
+    const suyos = copias === 1 ? (o.retazos || []).filter((r) => r.material === g.nombre && (!o.conVeta || r.vetaLargo !== undefined)).sort((a, b) => a.largo * a.ancho - b.largo * b.ancho) : []
+    for (const rz of suyos) {
+      if (!quedan.length) break
+      // con veta, el «largo» que ve el acomodo es el lado por donde corre la veta del retazo
+      const alReves = o.conVeta && rz.vetaLargo === false
+      const largo = alReves ? rz.ancho : rz.largo, ancho = alReves ? rz.largo : rz.ancho
+      // si ninguna pieza cabe por medidas, ni se intenta (ahorra el cálculo con muchos retazos guardados)
+      const utilL = Math.max(largo, ancho) - 2 * o.margen, utilA = Math.min(largo, ancho) - 2 * o.margen
+      if (!quedan.some((i) => Math.max(cajas[i].largo, cajas[i].ancho) <= utilL && Math.min(cajas[i].largo, cajas[i].ancho) <= utilA)) continue
+      const op = { largo, ancho, separacion: o.separacion, margen: o.margen, conVeta: o.conVeta }
+      const prueba = acomodarEnTablero(quedan.map(piezaHoja), { ...op, etiquetas: false })
+      const caben = new Set((prueba.hojas[0]?.colocadas || []).map((c) => Number(c.id.slice(1))))
+      if (!caben.size) continue
+      // sólo lo que cupo en el retazo: acomodado solo da la misma colocación, en una sola «hoja»
+      const idx = quedan.filter((i) => caben.has(i))
+      const r = acomodarEnTablero(idx.map(piezaHoja), { ...op, etiquetas: o.etiquetas, desde: n0, rotulo: `${g.nombre} · retazo ${rz.largo} × ${rz.ancho}` })
+      if (r.hojas.length !== 1 || r.noCaben.length) continue
+      n0 += r.piezas
+      piezas += r.piezas
+      dy = piso - ancho
+      dibuja(r.trazos)
+      piso = dy - 150
+      enRetazos.push({ id: rz.id, material: g.nombre, largo, ancho, hoja: r.hojas[0] })
+      vetaContinua.push(...juntos(r.hojas, idx))
+      quedan = quedan.filter((i) => !caben.has(i))
+    }
+    if (!quedan.length) {
+      // todo cupo en retazos: este material no abre hoja nueva
+      res.push({ nombre: g.nombre, hojas: [], aprovechamiento: 0 })
+      continue
+    }
+    // 2. lo demás, en hojas nuevas
+    const opHoja = { largo: o.largo, ancho: o.ancho, separacion: o.separacion, margen: o.margen, conVeta: o.conVeta, etiquetas: o.etiquetas, desde: n0, rotulo: g.nombre }
+    let r = acomodarEnTablero(quedan.map(piezaHoja), opHoja)
+    if (quedan.some((i) => bloqueDe.has(i))) {
+      // la veta continua no debe costar otra hoja ni dejar piezas fuera: si pasa, van sueltas
+      const suelto = acomodarEnTablero(quedan.map(piezaSuelta), opHoja)
+      if (r.hojas.length > suelto.hojas.length || r.noCaben.length > suelto.noCaben.length) r = suelto
+      else vetaContinua.push(...juntos(r.hojas, quedan))
+    }
     n0 += r.piezas
     piezas += r.piezas
     noCaben.push(...r.noCaben)
-    for (const t of r.trazos) trazos.push({ ...t, pts: t.pts.map(([x, y]) => [x, y + dy] as [number, number]) })
-    dy -= r.hojas.length * (o.ancho + 150) + (r.hojas.length ? 250 : 0)
+    dy = piso - o.ancho
+    dibuja(r.trazos)
+    if (r.hojas.length) piso = dy - (r.hojas.length - 1) * (o.ancho + 150) - 400
     res.push({ nombre: g.nombre, hojas: r.hojas, aprovechamiento: r.aprovechamiento })
   }
   const hojas = res.flatMap((x) => x.hojas)
   const area = res.reduce((t, x) => t + x.aprovechamiento * x.hojas.length, 0)
-  return { grupos: res, hojas, piezas, noCaben, aprovechamiento: hojas.length ? area / hojas.length : 0, trazos }
+  return { grupos: res, hojas, piezas, noCaben, aprovechamiento: hojas.length ? area / hojas.length : 0, trazos, enRetazos, vetaContinua }
+}
+
+/**
+ * El número de cada pieza (índice de mueble.piezas → número): el que le da el acomodo en hojas
+ * nuevas, sin retazos. Pasándolo a `acomodarMueble` como `numero`, la pieza lleva el mismo
+ * número con o sin retazos y en un recorte. Las que no caben en la hoja siguen después de la última.
+ */
+export function numerosDePiezas(m: MuebleCompleto, base: AcomodoMueble | null): (indice: number) => number {
+  const n = new Map<number, number>()
+  for (const h of base?.hojas || []) for (const c of h.colocadas) n.set(Number(c.id.slice(1)), c.n)
+  let ultimo = Math.max(0, ...n.values())
+  m.piezas.forEach((_, i) => {
+    if (!n.has(i)) n.set(i, ++ultimo)
+  })
+  return (indice) => n.get(indice) ?? indice + 1
 }
 
 /** Metros cuadrados de tablero de las piezas (sin desperdicio). */
@@ -387,10 +585,10 @@ export function areaM2(m: MuebleCompleto) {
 
 const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "pieza"
 
-export function paqueteMaquila(m: MuebleCompleto, nombre: string, hojasTxt: string[]): PaqueteCotizacion {
+export function paqueteMaquila(m: MuebleCompleto, nombre: string, hojasTxt: string[], grosorNominal?: number): PaqueteCotizacion {
   const piezas = listaCorte(m).map((f) => {
     const p = m.piezas[f.nums[0] - 1]
-    const dib = dibujo(piezasTendidas([p]).filter((t) => t.capa === "corte"))
+    const dib = dibujo(piezasTendidas([p], { caraArriba: true }).filter((t) => t.capa === "corte"))
     return { nombre: `${slug(f.nombres[0])}-${f.largo}x${f.ancho}x${f.grosor}.dxf`, contenido: dibujoDXF(dib), cantidad: f.nums.length }
   })
   const herr = m.compras.filter((c) => !/^Canto/.test(c.nombre)).slice(0, 6).map((c) => `${c.cantidad} ${c.nombre}`)
@@ -402,7 +600,7 @@ export function paqueteMaquila(m: MuebleCompleto, nombre: string, hojasTxt: stri
   ]
     .filter(Boolean)
     .join(" ")
-  const material = materialRouterDePiezas(m.piezas)
+  const material = materialRouterDePiezas(m.piezas, grosorNominal)
   // El Cotizador no tiene melamina: se avisa en vez de inventar un precio (ronda 5)
   const avisoMel = m.piezas.some((p) => /^melamina/.test(p.material)) ? "Ojo: la lista del Cotizador no tiene melamina; va como MDF del mismo grosor. Ajusta el precio del material en Mi taller. " : ""
   return { proyecto: nombre, origen: "muebles", servicio: "router", ...(material ? { material } : {}), nota: (avisoMel + nota).slice(0, 900), piezas }
@@ -424,8 +622,8 @@ export function catalogoParaIA() {
 
 /** Respuesta de la IA → estado del estudio (acotado a la plantilla; el estilo pone material y frentes). */
 export function estadoDesdeIA(r: { plantilla: string; nombre: string; ancho: number; alto: number; fondo: number; repisas: number; cajones: number; frente: string; estilo: string }): EstadoMueble | null {
-  const base = estadoValido({ plantilla: r.plantilla })
-  if (!base) return null
+  if (!PLANTILLAS.some((p) => p.id === r.plantilla)) return null
+  const base = estadoDe(r.plantilla)
   const p = plantillaDe(r.plantilla)
   const estilo = ESTILOS.find((x) => x.id === r.estilo)
   const medida = (k: Param, v: number) => (p.limites[k] && v > 0 ? v : base[k])
@@ -444,6 +642,7 @@ export function estadoDesdeIA(r: { plantilla: string; nombre: string; ancho: num
 
 /** Los tableros de la plantilla (sin uniones) para abrirlos en el editor avanzado pieza por pieza. */
 export function tablerosDe(e: EstadoMueble) {
-  const g = plantillaDe(e.plantilla).generar(e)
+  const grosor = grosorDe(e)
+  const g = plantillaDe(e.plantilla).generar(grosor === e.grosor ? e : { ...e, grosor })
   return { tableros: g.tableros, varios: !!g.varios }
 }

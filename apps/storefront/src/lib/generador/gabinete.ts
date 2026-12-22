@@ -4,12 +4,16 @@
 //
 // Ejes: X ancho, Y fondo (0 = frente), Z alto (0 = piso). Medidas en mm.
 
+import { reglasTaller } from "./reglasTaller"
 import { DIAM_TUBO, type TableroC } from "./componentes"
 
 export type TipoGabinete = "bajo" | "alto" | "columna"
 export type Techo = "completo" | "travesanos" | "sin"
 export type FondoGabinete = "ranura" | "clavado" | "sin"
 export type Frente = "nada" | "puerta" | "puertas" | "cajones" | "cajon-puertas" | "esquinero" | "abatible"
+
+/** Cuánto se mete el zoclo de atrás desde la orilla de los costados (mm). */
+export const REMETIDO_ATRAS = 40
 
 export type OpcionesGabinete = {
   tipo: TipoGabinete
@@ -35,6 +39,9 @@ export type OpcionesGabinete = {
   ciego?: number
   // zoclo de la pared: muesca atrás y abajo en los costados (sólo si queda abajo del piso del mueble)
   muescaZoclo?: { atras: number; abajo: number }
+  // recorte de los costados hasta donde está el zoclo: adelante cabe la punta del pie; atrás, el
+  // zoclo de la pared. deja: material que se respeta junto al zoclo (mortajas que quedarían abiertas)
+  recorteCostados?: { frente?: boolean; atras?: boolean; deja?: number }
 }
 
 export const GABINETE_INICIO: Record<TipoGabinete, Omit<OpcionesGabinete, "grosor" | "gFrente">> = {
@@ -64,17 +71,26 @@ export function gabinete(o0: OpcionesGabinete): { tableros: TableroC[]; avisos: 
   const t: TableroC[] = []
   const xi0 = e, xi1 = A - e // caras de adentro de los costados
   // costados: del piso hasta arriba (el zoclo va entre ellos)
+  const rc = o.tipo !== "alto" && o.zoclo > 0 ? o.recorteCostados : undefined
+  const deja = rc?.deja ?? 0, altoRecorte = o.zoclo - deja
+  // que al costado le quede en el piso dónde pararse
+  const cabe = altoRecorte >= 20 && F - (rc?.frente ? o.zocloRemetido : 0) - (rc?.atras ? REMETIDO_ATRAS : 0) >= 100
+  if (rc && (rc.frente || rc.atras) && !cabe) avisos.push("El recorte del zoclo no cabe en estos costados: quedan rectos hasta el piso.")
+  const recortes = {
+    ...(rc?.atras && cabe ? { muesca: { atras: REMETIDO_ATRAS - deja, abajo: altoRecorte } } : {}),
+    ...(rc?.frente && cabe && o.zocloRemetido - deja >= 10 ? { muescaFrente: { frente: o.zocloRemetido - deja, abajo: altoRecorte } } : {}),
+  }
   const mz = o.muescaZoclo && o.tipo !== "alto" && o.muescaZoclo.abajo < o.zoclo && o.muescaZoclo.atras < 40 ? { muesca: o.muescaZoclo } : {}
   if (o.muescaZoclo && !("muesca" in mz)) avisos.push("El zoclo de la pared no pasa con muesca en este mueble: sepáralo de la pared.")
-  t.push({ nombre: "Costado izquierdo", plano: "lateral", rol: "estructura", x0: 0, x1: e, y0: 0, y1: F, z0: 0, z1: H, ...mz })
-  t.push({ nombre: "Costado derecho", plano: "lateral", rol: "estructura", x0: A - e, x1: A, y0: 0, y1: F, z0: 0, z1: H, ...mz })
+  t.push({ nombre: "Costado izquierdo", plano: "lateral", rol: "estructura", x0: 0, x1: e, y0: 0, y1: F, z0: 0, z1: H, ...recortes, ...mz })
+  t.push({ nombre: "Costado derecho", plano: "lateral", rol: "estructura", x0: A - e, x1: A, y0: 0, y1: F, z0: 0, z1: H, ...recortes, ...mz })
   // piso
   const zPiso = o.zoclo > 0 ? o.zoclo : 0
   t.push({ nombre: "Piso", plano: "horizontal", rol: "estructura", x0: xi0, x1: xi1, y0: 0, y1: F, z0: zPiso, z1: zPiso + e })
   // zoclo al frente (remetido) y atrás
   if (o.zoclo > 0) {
     t.push({ nombre: "Zoclo", plano: "frontal", rol: "estructura", x0: xi0, x1: xi1, y0: o.zocloRemetido, y1: o.zocloRemetido + e, z0: 0, z1: zPiso })
-    t.push({ nombre: "Zoclo trasero", plano: "frontal", rol: "estructura", x0: xi0, x1: xi1, y0: F - 40 - e, y1: F - 40, z0: 0, z1: zPiso })
+    t.push({ nombre: "Zoclo trasero", plano: "frontal", rol: "estructura", x0: xi0, x1: xi1, y0: F - REMETIDO_ATRAS - e, y1: F - REMETIDO_ATRAS, z0: 0, z1: zPiso })
   }
   // fondo en ranura: su plano va a 11 mm de la orilla de atrás
   const yFondo0 = F - RANURA.desde - RANURA.ancho + (RANURA.ancho - RANURA.gFondo) / 2
@@ -124,7 +140,7 @@ export function gabinete(o0: OpcionesGabinete): { tableros: TableroC[]; avisos: 
           t.push({ nombre: "Calza derecha de cajones", plano: "lateral", rol: "estructura", x0: xi1 - calza, x1: xi1, y0: yInt, y1: yInt + largoInt + 5, z0: zInt0, z1: zZona })
         }
         t.push({ nombre: "Repisa sobre cajones", plano: "horizontal", rol: "estructura", x0: xi0, x1: xi1, y0: 0, y1: fondoRepisa, z0: zZona, z1: zZona + e })
-        for (let i = 0; i < nInt; i++) cajaCajon(nInt > 1 ? `Cajón interior ${i + 1}` : "Cajón interior", xi0 + calza + 12.7, xi1 - calza - 12.7, zInt0 + i * hZ + 15, zInt0 + (i + 1) * hZ - 30, yInt, largoInt)
+        for (let i = 0; i < nInt; i++) cajaCajon(nInt > 1 ? `Cajón interior ${i + 1}` : "Cajón interior", xi0 + calza + reglasTaller().holguraCorredera, xi1 - calza - reglasTaller().holguraCorredera, zInt0 + i * hZ + 15, zInt0 + (i + 1) * hZ - 30, yInt, largoInt)
         zBase = zZona + e
       }
     }
@@ -170,7 +186,7 @@ export function gabinete(o0: OpcionesGabinete): { tableros: TableroC[]; avisos: 
         const i = k + 1
         t.push(
           o.repisasMovibles
-            ? { nombre: (zs.length > 1 ? `Repisa movible ${i}` : "Repisa movible") + sufijo, plano: "horizontal", rol: "repisa", x0: sx0 + 1, x1: sx1 - 1, y0: 0, y1: fondoRepisa - 5, z0: z, z1: z + e }
+            ? { nombre: (zs.length > 1 ? `Repisa movible ${i}` : "Repisa movible") + sufijo, plano: "horizontal", rol: "repisa", x0: sx0 + reglasTaller().holguraRepisa, x1: sx1 - reglasTaller().holguraRepisa, y0: 0, y1: fondoRepisa - 5, z0: z, z1: z + e }
             : { nombre: (zs.length > 1 ? `Repisa ${i}` : "Repisa") + sufijo, plano: "horizontal", rol: "estructura", x0: sx0, x1: sx1, y0: 0, y1: fondoRepisa, z0: z, z1: z + e },
         )
       })
@@ -184,53 +200,54 @@ export function gabinete(o0: OpcionesGabinete): { tableros: TableroC[]; avisos: 
     t.push({ nombre: "Fondo", plano: "frontal", rol: "fondo", material: "hdf", x0: 0, x1: A, y0: F, y1: F + RANURA.gFondo, z0: zPiso, z1: H })
   }
   // frentes: sobrepuestos sobre los costados y el piso/techo (holgura de 2 mm a las orillas, 3 mm entre frentes)
-  const h = 2
+  const h = reglasTaller().holguraFrentes
+  const entre = h + 1 // entre dos frentes
   const fx0 = h / 2, fx1 = A - h / 2
   const fz0 = zPiso + h / 2, fz1 = H - h / 2
   const yF1 = 0, yF0 = -o.gFrente
   if (o.frente === "puerta" || o.frente === "puertas") {
     if (o.frente === "puertas" && A >= 400) {
       const m = A / 2
-      t.push({ nombre: "Puerta izquierda", plano: "frontal", rol: "puerta", bisagra: "izq", jaladera: 128, x0: fx0, x1: m - 1.5, y0: yF0, y1: yF1, z0: fz0, z1: fz1 })
-      t.push({ nombre: "Puerta derecha", plano: "frontal", rol: "puerta", bisagra: "der", jaladera: 128, x0: m + 1.5, x1: fx1, y0: yF0, y1: yF1, z0: fz0, z1: fz1 })
+      t.push({ nombre: "Puerta izquierda", plano: "frontal", rol: "puerta", bisagra: "izq", jaladera: 128, x0: fx0, x1: m - entre / 2, y0: yF0, y1: yF1, z0: fz0, z1: fz1 })
+      t.push({ nombre: "Puerta derecha", plano: "frontal", rol: "puerta", bisagra: "der", jaladera: 128, x0: m + entre / 2, x1: fx1, y0: yF0, y1: yF1, z0: fz0, z1: fz1 })
     } else t.push({ nombre: "Puerta", plano: "frontal", rol: "puerta", bisagra: "izq", jaladera: 128, x0: fx0, x1: fx1, y0: yF0, y1: yF1, z0: fz0, z1: fz1 })
   } else if (o.frente === "abatible") {
     t.push({ nombre: "Puerta abatible", plano: "frontal", rol: "puerta", bisagra: "arriba", jaladera: 128, x0: fx0, x1: fx1, y0: yF0, y1: yF1, z0: fz0, z1: fz1 })
   } else if (o.frente === "esquinero") {
     // esquinero ciego: la puerta de un lado y un panel fijo donde llega el otro tramo de la cocina
-    if (o.ciego && fx1 - fx0 - o.ciego - 3 < 250)
+    if (o.ciego && fx1 - fx0 - o.ciego - entre < 250)
       avisos.push(`El esquinero es muy angosto para la esquina: la puerta queda tapada por el mueble de al lado. Dale al menos ${Math.ceil(o.ciego + 260)} mm de ancho.`)
-    const anchoPuerta = Math.min(fx1 - fx0, o.ciego ? Math.max(250, Math.min(600, fx1 - fx0 - o.ciego - 3)) : Math.min(500, Math.max(300, A - 450)))
-    const conPanel = fx1 - fx0 - anchoPuerta - 3 >= 50
+    const anchoPuerta = Math.min(fx1 - fx0, o.ciego ? Math.max(250, Math.min(600, fx1 - fx0 - o.ciego - entre)) : Math.min(500, Math.max(300, A - 450)))
+    const conPanel = fx1 - fx0 - anchoPuerta - entre >= 50
     if (o.ciegoLado === "izq") {
-      if (conPanel) t.push({ nombre: "Panel ciego", plano: "frontal", rol: "frente", jaladera: 0, x0: fx0, x1: fx1 - anchoPuerta - 3, y0: yF0, y1: yF1, z0: fz0, z1: fz1 })
+      if (conPanel) t.push({ nombre: "Panel ciego", plano: "frontal", rol: "frente", jaladera: 0, x0: fx0, x1: fx1 - anchoPuerta - entre, y0: yF0, y1: yF1, z0: fz0, z1: fz1 })
       t.push({ nombre: "Puerta", plano: "frontal", rol: "puerta", bisagra: "der", jaladera: 128, x0: conPanel ? fx1 - anchoPuerta : fx0, x1: fx1, y0: yF0, y1: yF1, z0: fz0, z1: fz1 })
     } else {
       t.push({ nombre: "Puerta", plano: "frontal", rol: "puerta", bisagra: "izq", jaladera: 128, x0: fx0, x1: conPanel ? fx0 + anchoPuerta : fx1, y0: yF0, y1: yF1, z0: fz0, z1: fz1 })
-      if (conPanel) t.push({ nombre: "Panel ciego", plano: "frontal", rol: "frente", jaladera: 0, x0: fx0 + anchoPuerta + 3, x1: fx1, y0: yF0, y1: yF1, z0: fz0, z1: fz1 })
+      if (conPanel) t.push({ nombre: "Panel ciego", plano: "frontal", rol: "frente", jaladera: 0, x0: fx0 + anchoPuerta + entre, x1: fx1, y0: yF0, y1: yF1, z0: fz0, z1: fz1 })
     }
   } else if (o.frente === "cajon-puertas") {
     const fSep = fz1 - altoCajonArriba
-    t.push({ nombre: "Cajón: frente", plano: "frontal", rol: "frente", jaladera: 128, x0: fx0, x1: fx1, y0: yF0, y1: yF1, z0: fSep + 1.5, z1: fz1 })
+    t.push({ nombre: "Cajón: frente", plano: "frontal", rol: "frente", jaladera: 128, x0: fx0, x1: fx1, y0: yF0, y1: yF1, z0: fSep + entre / 2, z1: fz1 })
     if (A >= 500) {
       const mm = A / 2
-      t.push({ nombre: "Puerta izquierda", plano: "frontal", rol: "puerta", bisagra: "izq", jaladera: 128, x0: fx0, x1: mm - 1.5, y0: yF0, y1: yF1, z0: fz0, z1: fSep - 1.5 })
-      t.push({ nombre: "Puerta derecha", plano: "frontal", rol: "puerta", bisagra: "der", jaladera: 128, x0: mm + 1.5, x1: fx1, y0: yF0, y1: yF1, z0: fz0, z1: fSep - 1.5 })
-    } else t.push({ nombre: "Puerta", plano: "frontal", rol: "puerta", bisagra: "izq", jaladera: 128, x0: fx0, x1: fx1, y0: yF0, y1: yF1, z0: fz0, z1: fSep - 1.5 })
+      t.push({ nombre: "Puerta izquierda", plano: "frontal", rol: "puerta", bisagra: "izq", jaladera: 128, x0: fx0, x1: mm - entre / 2, y0: yF0, y1: yF1, z0: fz0, z1: fSep - entre / 2 })
+      t.push({ nombre: "Puerta derecha", plano: "frontal", rol: "puerta", bisagra: "der", jaladera: 128, x0: mm + entre / 2, x1: fx1, y0: yF0, y1: yF1, z0: fz0, z1: fSep - entre / 2 })
+    } else t.push({ nombre: "Puerta", plano: "frontal", rol: "puerta", bisagra: "izq", jaladera: 128, x0: fx0, x1: fx1, y0: yF0, y1: yF1, z0: fz0, z1: fSep - entre / 2 })
     // caja del cajón entre el separador y el techo
     const bz0 = zSep + e + 10
-    cajaCajon("Cajón", xi0 + 12.7, xi1 - 12.7, bz0, Math.max(bz0 + 60, zInt1 - 20))
+    cajaCajon("Cajón", xi0 + reglasTaller().holguraCorredera, xi1 - reglasTaller().holguraCorredera, bz0, Math.max(bz0 + 60, zInt1 - 20))
   } else if (o.frente === "cajones") {
     // cajones iguales en el hueco; cada uno con su frente y su caja sobre correderas
     const n = o.cajones
-    const altoF = (fz1 - fz0 - 3 * (n - 1)) / n
-    const bx0 = xi0 + 12.7, bx1 = xi1 - 12.7
+    const altoF = (fz1 - fz0 - entre * (n - 1)) / n
+    const bx0 = xi0 + reglasTaller().holguraCorredera, bx1 = xi1 - reglasTaller().holguraCorredera
     // separadores entre cajones: no hay; las cajas van en el hueco completo, una sobre otra
     const huecoZ0 = zInt0, huecoZ1 = zInt1
     const altoCaja = (huecoZ1 - huecoZ0) / n
     for (let i = 0; i < n; i++) {
       const nom = n > 1 ? `Cajón ${i + 1}` : "Cajón"
-      const fz = fz0 + i * (altoF + 3)
+      const fz = fz0 + i * (altoF + entre)
       t.push({ nombre: `${nom}: frente`, plano: "frontal", rol: "frente", jaladera: 128, x0: fx0, x1: fx1, y0: yF0, y1: yF1, z0: fz, z1: fz + altoF })
       const bz0 = huecoZ0 + i * altoCaja + 12, bz1 = huecoZ0 + (i + 1) * altoCaja - 25
       if (bz1 - bz0 < 60) {

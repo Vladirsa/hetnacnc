@@ -352,8 +352,9 @@ function simplificarCerrado(pts: Pt[], tol: number): Pt[] {
 
 const ESQUINA = (50 * Math.PI) / 180 // vuelta mayor a 50° se queda como esquina
 
-// Curvas suaves (Catmull–Rom a cúbicas) que respetan las esquinas marcadas
-function curvaDe(p: Pt[], hueco: boolean, suave: boolean): Curva {
+// Curvas suaves (Catmull–Rom a cúbicas) que respetan las esquinas marcadas y se separan de
+// cada tramo recto apenas un poco más que la tolerancia con la que se simplificó
+function curvaDe(p: Pt[], hueco: boolean, suave: boolean, tolerancia: number): Curva {
   const n = p.length
   if (!suave || n < 4) return { inicio: p[0], tramos: [...p.slice(1), p[0]].map((q) => ({ p: q })), hueco }
   const esquina = p.map((b, i) => {
@@ -365,6 +366,9 @@ function curvaDe(p: Pt[], hueco: boolean, suave: boolean): Curva {
     if (v > Math.PI) v = 2 * Math.PI - v
     return v > ESQUINA
   })
+  // El contorno real está a menos de una tolerancia del tramo. En un arco así, la manija queda
+  // a 4/3 de esa distancia; con 1.5 los arcos no cambian y un lado largo ya no se abomba.
+  const tope = 1.5 * tolerancia
   const tramos: Tramo[] = []
   for (let i = 0; i < n; i++) {
     const p0 = p[(i - 1 + n) % n]
@@ -383,11 +387,14 @@ function curvaDe(p: Pt[], hueco: boolean, suave: boolean): Curva {
       const d1 = Math.hypot(c[0] - b[0], c[1] - b[1]) || 1
       return [((b[0] - a[0]) * d1) / d0 + ((c[0] - b[0]) * d0) / d1, ((b[1] - a[1]) * d1) / d0 + ((c[1] - b[1]) * d0) / d1]
     }
+    const recta: Pt = [p2[0] - p1[0], p2[1] - p1[1]]
+    // se acorta en vez de girarse: la dirección en el nodo es la misma de los dos lados
     const manija = (v: Pt): Pt => {
       const m = Math.hypot(v[0], v[1]) || 1
-      return [(v[0] / m) * (L / 3), (v[1] / m) * (L / 3)]
+      const seno = Math.abs(v[0] * recta[1] - v[1] * recta[0]) / (m * (L || 1))
+      const largo = Math.min(L / 3, seno > 1e-9 ? tope / seno : Infinity)
+      return [(v[0] / m) * largo, (v[1] / m) * largo]
     }
-    const recta: Pt = [p2[0] - p1[0], p2[1] - p1[1]]
     const t1 = manija(esquina[i] ? recta : tangente(p0, p1, p2))
     const t2 = manija(esquina[(i + 1) % n] ? recta : tangente(p1, p2, p3))
     tramos.push({ c1: [p1[0] + t1[0], p1[1] + t1[1]], c2: [p2[0] - t2[0], p2[1] - t2[1]], p: p2 })
@@ -397,7 +404,7 @@ function curvaDe(p: Pt[], hueco: boolean, suave: boolean): Curva {
 
 // Máscara (1 = tinta) a curvas cerradas; también la usan los letreros
 export function curvasDeMascara(m: Uint8Array, w: number, h: number, o: Pick<OpcionesVector, "tolerancia" | "manchas" | "suave">): Curva[] {
-  return contornos(m, w, h, o.manchas).map((l) => curvaDe(simplificarCerrado(sinEscalones(l.pts), o.tolerancia), l.area < 0, o.suave))
+  return contornos(m, w, h, o.manchas).map((l) => curvaDe(simplificarCerrado(sinEscalones(l.pts), o.tolerancia), l.area < 0, o.suave, o.tolerancia))
 }
 
 // ---------------------------------------------------------------------

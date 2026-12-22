@@ -39,6 +39,7 @@ import { PrecioFirmeDeArchivo } from "@/components/hetna/cotizador/PrecioFirmeDe
 import { tomarArchivoGrandeParaFabricar, tomarArchivoParaFabricar, tomarArchivosParaFabricar } from "@/lib/generador/aCotizador"
 import { type MedidaPieza, leerCantidad, medirArchivo } from "@/lib/hetna/estimado"
 import { subirArchivo } from "@/lib/subir-archivo"
+import { DONDE_VA, QUIEN_MATERIAL, SIN_MEDIDAS, faltaParaCotizar, medidasCompletas, textoDatosTecnicos } from "@/lib/cotizar/medidas-obligatorias"
 import { DIAS_CONSERVACION_ARCHIVOS, DIAS_SOLICITUD_ABIERTA, PLAZO_PRIMERA_RESPUESTA } from "@/lib/hetna/promesas"
 import { SERVICIOS_SOLICITUD } from "@/lib/trabajos/servicios"
 import { claveDe } from "@/lib/hetna/formulario-guardado"
@@ -341,7 +342,9 @@ export default function FormSolicitudTaller({
   const [cantidadTexto, setCantidadTexto] = useState<string>(prellenado?.cantidad || "1")
   const avisarPieza = (cantidadTexto?: string) => {
     const cantidad = leerCantidad(cantidadTexto ?? cantidadRef.current?.value ?? "1")
-    window.dispatchEvent(new CustomEvent("hetna:pieza", { detail: { medida: medida.current, cantidad } }))
+    // El material va también: el taller puede tener un precio distinto para cada uno ("Mis precios")
+    const material = (document.getElementById("material") as HTMLInputElement | null)?.value || ""
+    window.dispatchEvent(new CustomEvent("hetna:pieza", { detail: { medida: medida.current, cantidad, material } }))
   }
   // el archivo que llegó de una herramienta: con él se buscan precios firmes (pagar ya)
   const [archivoHerramienta, setArchivoHerramienta] = useState<File | null>(null)
@@ -436,6 +439,11 @@ export default function FormSolicitudTaller({
   // Ya hay archivo (traído del estimado o de una herramienta): no se vuelve a
   // preguntar "¿tienes archivo?" ni se muestra la zona grande para subir
   const conArchivo = archivos.some((a) => !a.error)
+  // Medidas obligatorias (dic 2026): si ningún archivo se pudo medir, el cliente da
+  // sus medidas y material, o pide el dibujo al taller. Lo que viene de una
+  // herramienta de HETNA (prellenado) ya trae sus datos.
+  const archivoMedido = Boolean(prellenado) || archivos.some((a) => a.geo && !a.error)
+  const [pideDibujo, setPideDibujo] = useState(false)
   const archivoTraido = Boolean(prellenado) && conArchivo
   const subiendo = archivos.some((a) => !a.subido && !a.error)
   // Ronda 13 (Ana, Kevin, Mariana, Paola): «Tu archivo» salía vacío porque la
@@ -537,6 +545,19 @@ export default function FormSolicitudTaller({
     }
     const fd = new FormData(e.currentTarget)
     const v = (k: string) => String(fd.get(k) || "").trim()
+    const falta = faltaParaCotizar({ medidas: v("medidas"), material: v("material"), archivoMedido, pideDibujo })
+    if (falta) {
+      setEstado("error")
+      setMensaje(
+        falta === "medidas"
+          ? "Faltan las medidas: escribe largo y ancho con su unidad (ej. 30 x 20 cm, espesor 6 mm). Si no las sabes, marca «No sé las medidas»."
+          : "Falta el material (ej. MDF 6 mm, acrílico, acero). Si no lo sabes, escribe «no sé» y el taller te recomienda."
+      )
+      const campo = document.getElementById(falta) as HTMLInputElement | null
+      campo?.scrollIntoView({ block: "center", behavior: "smooth" })
+      campo?.focus({ preventScroll: true })
+      return
+    }
     setEstado("enviando")
     const rastreo = permiteRastreo()
     const r = await enviarSolicitudTaller({
@@ -554,7 +575,8 @@ export default function FormSolicitudTaller({
       ciudad: v("ciudad"),
       estado_mx: v("estado_mx"),
       cp,
-      medidas: v("medidas"),
+      // Sin medidas y pidió el dibujo: el taller lo ve escrito y sabe que primero va el plano
+      medidas: pideDibujo && !archivoMedido && !medidasCompletas(v("medidas")) ? [v("medidas"), SIN_MEDIDAS].filter(Boolean).join(" · ") : v("medidas"),
       acabado: v("acabado"),
       tolerancia: v("tolerancia"),
       orden_compra: v("orden_compra") || undefined,
@@ -575,7 +597,7 @@ export default function FormSolicitudTaller({
       material: v("material"),
       cantidad: v("cantidad"),
       fecha: v("fecha"),
-      descripcion: descripcionCon(v("descripcion"), [textoDePartes(), facturaInvitado && !conSesion ? textoFactura(v("rfc"), v("razon_social"), { regimen: v("regimen_fiscal"), uso: v("uso_cfdi"), cp: v("cp_fiscal") }) : ""]),
+      descripcion: descripcionCon(v("descripcion"), [textoDePartes(), textoDatosTecnicos({ material_de: v("dt_material_de"), lugar: v("dt_lugar"), uso: v("dt_uso"), detalles: v("dt_detalles") }), facturaInvitado && !conSesion ? textoFactura(v("rfc"), v("razon_social"), { regimen: v("regimen_fiscal"), uso: v("uso_cfdi"), cp: v("cp_fiscal") }) : ""]),
       archivo_url: v("archivo_url"),
       sitio_web: v("sitio_web"),
       // Licitaciones 3.0: privacidad y modalidad (PrivacidadSolicitud)
@@ -958,16 +980,25 @@ export default function FormSolicitudTaller({
             />
           </div>
           <div>
-            <label className={ETIQUETA} htmlFor="material"><T>Material</T></label>
-            <input id="material" name="material" className={CAMPO} placeholder={/impresi[oó]n 3d/i.test(`${prellenado?.proceso || ""} ${servicioInicial || ""}`) ? "PLA, PETG, ABS, resina…" : "MDF 6 mm, acrílico, acero, aluminio…"} defaultValue={prellenado?.material ?? materialInicial} />
+            <label className={ETIQUETA} htmlFor="material"><T>Material</T>{!archivoMedido && !pideDibujo && <span className="text-[#B3261E]"> *</span>}</label>
+            <input id="material" name="material" className={CAMPO} onChange={() => avisarPieza()} placeholder={/impresi[oó]n 3d/i.test(`${prellenado?.proceso || ""} ${servicioInicial || ""}`) ? "PLA, PETG, ABS, resina…" : "MDF 6 mm, acrílico, acero, aluminio…"} defaultValue={prellenado?.material ?? materialInicial} />
           </div>
           <div>
             <label className={ETIQUETA} htmlFor="cantidad"><T>Cantidad</T></label>
             <input ref={cantidadRef} id="cantidad" name="cantidad" className={CAMPO} placeholder="Ej. 1 pieza, 50 piezas" defaultValue={prellenado ? prellenado.cantidad || "1 pieza" : undefined} onChange={(e) => { setCantidadTexto(e.target.value); avisarPieza(e.target.value) }} />
           </div>
           <div>
-            <label className={ETIQUETA} htmlFor="medidas"><T>Medidas aproximadas</T></label>
-            <input ref={medidasRef} id="medidas" name="medidas" className={CAMPO} placeholder="Ej. 30 x 20 cm, espesor 6 mm" defaultValue={prellenado?.medidas} />
+            <label className={ETIQUETA} htmlFor="medidas"><T>{archivoMedido ? "Medidas" : "Medidas: largo × ancho × espesor"}</T>{!archivoMedido && !pideDibujo && <span className="text-[#B3261E]"> *</span>}</label>
+            <input ref={medidasRef} id="medidas" name="medidas" className={CAMPO} placeholder="Ej. 30 x 20 cm, espesor 6 mm" defaultValue={prellenado?.medidas} aria-required={!archivoMedido && !pideDibujo} />
+            {!archivoMedido && (
+              <>
+                <span className="mt-1 block text-xs text-[#6B675C]"><T>Con medidas exactas el taller te da un precio real, no al tanteo. De una foto sola no se pueden sacar.</T></span>
+                <label className="mt-1.5 flex cursor-pointer items-start gap-2 text-[13px] text-[#142033]">
+                  <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#C2560A]" checked={pideDibujo} onChange={(e) => setPideDibujo(e.target.checked)} />
+                  <span><T>No sé las medidas: necesito que el taller me haga el dibujo con medidas antes de fabricar</T></span>
+                </label>
+              </>
+            )}
           </div>
           <div>
             <label className={ETIQUETA} htmlFor="servicio"><T>Proceso (si lo sabes)</T></label>
@@ -990,6 +1021,37 @@ export default function FormSolicitudTaller({
               ))}
             </select>
           </div>
+          {/* Sin archivo medible (foto, boceto o nada): lo que el taller necesita saber y la
+              imagen no dice. Opcional; va al final de la descripción (textoDatosTecnicos). */}
+          {!archivoMedido && (
+            <fieldset className="sm:col-span-2 rounded-xl border border-[#E7E4DC] bg-[#FBFAF7] p-4">
+              <legend className="px-1 text-sm font-bold text-[#142033]"><T>Datos para que el taller cotice bien (opcional)</T></legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className={ETIQUETA} htmlFor="dt_material_de"><T>¿Quién pone el material?</T></label>
+                  <select id="dt_material_de" name="dt_material_de" className={CAMPO} defaultValue="">
+                    <option value="">Selecciona</option>
+                    {QUIEN_MATERIAL.map((x) => <option key={x} value={x}>{x}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className={ETIQUETA} htmlFor="dt_lugar"><T>¿Dónde va a estar la pieza?</T></label>
+                  <select id="dt_lugar" name="dt_lugar" className={CAMPO} defaultValue="">
+                    <option value="">Selecciona</option>
+                    {DONDE_VA.map((x) => <option key={x} value={x}>{x}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className={ETIQUETA} htmlFor="dt_uso"><T>¿Para qué se usa?</T></label>
+                  <input id="dt_uso" name="dt_uso" className={CAMPO} maxLength={160} placeholder="Ej. decoración, soporte que carga 20 kg, pieza de máquina" />
+                </div>
+                <div>
+                  <label className={ETIQUETA} htmlFor="dt_detalles"><T>¿Lleva perforaciones, roscas, dobleces o grabado?</T></label>
+                  <input id="dt_detalles" name="dt_detalles" className={CAMPO} maxLength={160} placeholder='Ej. 4 perforaciones de 1/4", logo grabado' />
+                </div>
+              </div>
+            </fieldset>
+          )}
           {/* Lo opcional, plegado: con todo abierto la solicitud después del estimado
               medía ~10 000 px en celular (prueba 2 con 20 celulares, dic 2026).
               Los campos plegados se envían igual. */}

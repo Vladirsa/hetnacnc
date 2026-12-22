@@ -2,11 +2,13 @@
 // de color, filtrables por máquina. Cada tarjeta lleva a una herramienta o a
 // un modelo concreto (una caja de Boxes.py, una plantilla de empaque).
 
-export type Proceso = "laser" | "router" | "3d" | "papel"
+export type Proceso = "laser" | "fibra" | "router" | "plasma" | "3d" | "papel"
 
 export const PROCESOS: { id: Proceso; nombre: string; color: string }[] = [
   { id: "laser", nombre: "Láser", color: "#FF6A1A" },
+  { id: "fibra", nombre: "Láser de fibra", color: "#E11D48" },
   { id: "router", nombre: "Router", color: "#19B374" },
+  { id: "plasma", nombre: "Plasma", color: "#7C3AED" },
   { id: "3d", nombre: "Impresión 3D", color: "#0EA5E9" },
   { id: "papel", nombre: "Papel", color: "#7C3AED" },
 ]
@@ -85,6 +87,7 @@ export const SECCIONES: SeccionDiseno[] = [
       { nombre: "Etiquetas para cajas", texto: "Muchas de una vez; Gridfinity 36 × 11.", href: "/disenar/etiquetas-cajas", icono: "llavero", color: "#DB2777", acceso: "gratis", para: ["3d", "laser"], claves: "etiqueta label gridfinity cajon tornilleria organizador stl" },
       { nombre: "Organizador desde foto", texto: "La silueta de tus herramientas en espuma o MDF.", href: "/disenar/organizador-herramientas", icono: "vector", color: AZUL, acceso: "gratis", para: ["laser", "router", "3d"], claves: "shadow board foam espuma eva caja herramientas inserto kaizen silueta foto" },
       { nombre: "Vectorizar un logo", texto: "De JPG o PNG a DXF/SVG limpio.", href: "/disenar/vectorizador", icono: "vector", color: AZUL, acceso: "gratis", para: ["laser", "router"], claves: "imagen foto" },
+      { nombre: "Imagen multicapa", texto: "Tu foto o dibujo en 2 a 5 capas, o en mandala.", href: "/disenar/imagen-multicapa", icono: "vector", color: AZUL, acceso: "gratis", para: ["laser", "fibra", "router", "plasma", "3d"], claves: "multicapa capas layered mandala 3d cuadro foto imagen arte pared sombras shadow box" },
       { nombre: "Foto para grabado láser", texto: "Tramada al tamaño y DPI de tu láser.", href: "/disenar/grabado-foto", icono: "grabado", color: AZUL2, acceso: "gratis", para: ["laser"] },
       { nombre: "Foto a relieve o litofanía", texto: "STL para tallar o imprimir.", href: "/disenar/litofania-relieve", icono: "relieve", color: AZUL2, acceso: "gratis", para: ["3d", "router"], claves: "lámpara" },
       { nombre: "Partir modelo 3D", texto: "No cabe en tu impresora: en piezas con pernos.", href: "/disenar/partir-3d", icono: "partir", color: AZUL, acceso: "gratis", para: ["3d"], claves: "dividir cortar stl grande piezas pernos imanes split cama impresora" },
@@ -128,12 +131,18 @@ export const SECCIONES: SeccionDiseno[] = [
       { nombre: "Mueble desde una imagen", texto: "Foto o plano → piezas listas, vistas armadas.", href: "/cam/muebles?modo=foto", icono: "mueble", color: "#C2560A", acceso: "creditos", beta: true, para: ["router", "laser"], claves: "foto plano imagen ia mueble mesa librero banco repisa ranura espiga" },
       { nombre: "Muebles de ensamble", texto: "Exhibidores y libreros sin tornillos, del catálogo.", href: "/cam/muebles?modo=foto", icono: "mueble", color: "#C2560A", acceso: "gratis", para: ["router", "laser"], claves: "exhibidor repisa estante librero ranura espiga sin tornillos stand" },
       { nombre: "Cocina y muebles de melamina", texto: "Gabinetes, libreros, roperos y cómodas a tu medida, con despiece y hojas.", href: "/cam/muebles", icono: "mueble", color: "#C2560A", acceso: "gratis", para: ["router"], claves: "gabinete closet ropero librero comoda buro zapatera mueble tv cocina melamina planos despiece" },
+      { nombre: "Posavasos con nombre", texto: "Uno por invitado: redondo, cuadrado, hexagonal o corazón.", href: "/disenar/posavasos-nombre", icono: "generador", color: AMARILLO, acceso: "gratis", para: ["laser", "fibra", "router", "plasma", "3d"], claves: "posavasos coaster boda xv bautizo recuerdo nombre calibre lamina" },
+      { nombre: "Marcalugares", texto: "Placa, servilletero, marcacopas o números de mesa.", href: "/disenar/marcalugares", icono: "generador", color: AMARILLO, acceso: "gratis", para: ["laser", "fibra", "router", "plasma", "3d"], claves: "marcalugares marcalugar servilletero marcacopas numero de mesa invitado boda xv bautizo graduacion place card" },
+      { nombre: "Cruz con nombre", texto: "Con base de encastre, para bautizo, comunión o recuerdo.", href: "/disenar/cruz-nombre", icono: "generador", color: AMARILLO, acceso: "gratis", para: ["laser", "fibra", "router", "plasma", "3d"], claves: "cruz bautizo comunion funeral recuerdo nombre calibre lamina plasma" },
+      { nombre: "Laberinto", texto: "Distinto cada vez, con entrada y salida.", href: "/disenar/laberinto", icono: "rompecabezas", color: AMARILLO, acceso: "gratis", para: ["laser", "fibra", "router"], claves: "laberinto maze juego niños regalo" },
+      { nombre: "Soporte de celular", texto: "Capas que se pegan, a tu ángulo y tu funda.", href: "/disenar/soporte-celular", icono: "generador", color: VERDE, acceso: "gratis", para: ["laser", "router", "3d"], claves: "soporte celular telefono base escritorio tablet" },
+      { nombre: "Calendario perpetuo", texto: "Cubos, ventana o fichas. Sirve todos los años.", href: "/disenar/calendario-perpetuo", icono: "generador", color: AMARILLO, acceso: "gratis", para: ["laser", "fibra", "router", "plasma", "3d"], claves: "calendario perpetuo escritorio cubos fecha mes dia año nuevo oficina regalo calibre lamina" },
       { nombre: "Anidado de piezas", texto: "Tus DXF acomodados en la hoja.", href: "/disenar/anidado-piezas", icono: "anidado", color: MARINO, acceso: "gratis", para: ["laser", "router"], claves: "nesting hoja" },
       { nombre: "Rompecabezas", texto: "Piezas a tu medida, con marco y base.", href: "/disenar/rompecabezas", icono: "rompecabezas", color: AMARILLO, acceso: "gratis", para: ["laser"], claves: "puzzle juego regalo foto" },
       { nombre: "Patrones y mandalas", texto: "Arte de pared en capas.", href: "/disenar/patrones-radiales", icono: "generador", color: ROSA, acceso: "gratis", para: ["laser", "router"] },
-      { nombre: "Celosía desde imagen", texto: "Tu foto de celosía → panel para plasma o láser.", href: "/disenar/celosia-desde-imagen", icono: "generador", color: ROSA, acceso: "gratis", para: ["laser", "router"], claves: "celosia foto imagen plasma panel pinterest copiar dxf" },
+      { nombre: "Celosía desde imagen", texto: "Tu foto de celosía → panel para plasma o láser.", href: "/disenar/celosia-desde-imagen", icono: "generador", color: ROSA, acceso: "gratis", para: ["laser", "router", "plasma"], claves: "celosia foto imagen plasma panel pinterest copiar dxf" },
       { nombre: "Patrón Voronoi", texto: "Celdas irregulares: celosías, lámparas y mosaicos.", href: "/disenar/patron-voronoi", icono: "generador", color: ROSA, acceso: "gratis", para: ["laser", "router"] },
-      { nombre: "Desarrollo de lámina", texto: "Conos, cuadrado a redondo y boca de pescado.", href: "/disenar/desarrollo-lamina", icono: "convertir", color: MARINO, acceso: "gratis", para: ["laser", "router"], claves: "plasma paileria lamina cono reduccion transicion cuadrado redondo boca pescado tubo plantilla" },
+      { nombre: "Desarrollo de lámina", texto: "Conos, cuadrado a redondo y boca de pescado.", href: "/disenar/desarrollo-lamina", icono: "convertir", color: MARINO, acceso: "gratis", para: ["laser", "fibra", "plasma"], claves: "plasma paileria lamina cono reduccion transicion cuadrado redondo boca pescado tubo plantilla" },
       { nombre: "Pruebas de kerf y material", texto: "Calibra tu láser: kerf, ajuste y potencia.", href: "/disenar/pruebas-maquina", icono: "generador", color: MARINO, acceso: "gratis", para: ["laser"], claves: "kerf prueba calibrar ajuste ranura potencia velocidad lightburn matriz material" },
       { nombre: "Mapa topográfico por capas", texto: "Montañas reales de México en capas.", href: "/disenar/mapa-topografico", icono: "generador", color: VERDE, acceso: "gratis", para: ["laser", "router"], claves: "mapa topografico relieve montaña volcan capas regalo decoracion" },
       { nombre: "Reloj de palabras", texto: "La hora escrita con letras que se iluminan.", href: "/disenar/reloj-palabras", icono: "generador", color: AMARILLO, acceso: "gratis", para: ["laser"], claves: "reloj palabras word clock led arduino esp32 decoracion" },

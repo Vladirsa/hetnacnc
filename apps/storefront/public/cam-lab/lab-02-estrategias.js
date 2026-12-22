@@ -92,6 +92,9 @@ function updateMeshInfo(){
 function checker(tl,st){
   const G=S.cloudF,Gc=S.cloudC;const {R:Re,r:re}=cutterRadii(tl);
   const tol=Math.max(0.03,Re*0.012);const fl=tl.fluteLen,so=Math.max(tl.stickout,fl),shR=tl.shankD/2,hR=tl.holderD/2,hL=tl.holderLen,clr=st.clear;
+  // cuerpo del husillo, arriba del porta: el motor de un router mide 65 a 125 mm de diámetro y es lo primero que
+  // pega contra una pared alta, el plato o la pieza cuando la fresa va inclinada. 0 = no revisarlo.
+  const m=S.machine||{};const spR=(m.spD===undefined?80:+m.spD||0)/2,spL=m.spL===undefined?120:+m.spL||0;
   const slices=[];const hStart=(tl.type==='ball'||tl.type==='taperball')?re:(tl.type==='bull'?re:0);
   const nS=5;for(let s=0;s<nS;s++){const h0=hStart+tol+(fl-hStart-tol)*s/nS,h1=hStart+tol+(fl-hStart-tol)*(s+1)/nS;const r=toolRadiusAt(tl,h0)-tol;if(r>0.05&&h1>h0)slices.push([h0,h1,r]);}
   return function(T,a,vertical){
@@ -101,6 +104,7 @@ function checker(tl,st){
     }
     if(so>fl+0.01&&cylHit(G,T,a,fl+0.01,so,shR+clr*0.5))return 'shank';
     if(cylHit(Gc,T,a,so,so+hL,hR+clr))return 'holder';
+    if(spR>hR&&spL>0&&cylHit(Gc,T,a,so+hL,so+hL+spL,spR+clr))return 'spindle';
     return 0;
   };
 }
@@ -124,6 +128,36 @@ function circXY(rc,so,res){
     for(let q=0;q<=m;q++){const a=2*Math.PI*q/m,x=cx+r*Math.cos(a),y=cy+r*Math.sin(a);
       if(x<rc[0]-1e-9||x>rc[1]+1e-9||y<rc[2]-1e-9||y>rc[3]+1e-9){if(pl.length>1)out.push(pl);pl=[];}else pl.push([x,y]);}
     if(pl.length>1)out.push(pl);}
+  return out;}
+/* Curvas de nivel de una rejilla de alturas (marching squares): por dónde va el centro de la fresa para que su punta,
+   a la altura L, vaya tocando la pieza. Devuelve polilíneas [x,y]; las cerradas repiten el primer punto al final. */
+function contourXY(T,nx,ny,res,gx0,gy0,L){
+  const segs=new Map(); // extremo → [otro extremo, …]; los extremos se nombran por la arista de la rejilla donde caen
+  const add=(a,b)=>{let q=segs.get(a);if(!q)segs.set(a,q=[]);q.push(b);q=segs.get(b);if(!q)segs.set(b,q=[]);q.push(a);};
+  const eH=(i,j)=>j*nx+i,eV=(i,j)=>nx*ny+j*nx+i; // arista horizontal (i,j)-(i+1,j) y vertical (i,j)-(i,j+1)
+  for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){
+    const a=T[j*nx+i]>L,b=T[j*nx+i+1]>L,c=T[(j+1)*nx+i+1]>L,d=T[(j+1)*nx+i]>L;const k=(a?1:0)|(b?2:0)|(c?4:0)|(d?8:0);if(k===0||k===15)continue;
+    const S0=eH(i,j),E0=eV(i+1,j),N0=eH(i,j+1),W0=eV(i,j);
+    switch(k){case 1:case 14:add(W0,S0);break;case 2:case 13:add(S0,E0);break;case 4:case 11:add(E0,N0);break;case 8:case 7:add(N0,W0);break;
+      case 3:case 12:add(W0,E0);break;case 6:case 9:add(S0,N0);break;case 5:add(W0,S0);add(E0,N0);break;case 10:add(S0,E0);add(N0,W0);break;}}
+  const pos=e=>{const v=e>=nx*ny,q=v?e-nx*ny:e,i=q%nx,j=(q-i)/nx,t0=T[j*nx+i],t1=v?T[(j+1)*nx+i]:T[j*nx+i+1],u=clamp((L-t0)/((t1-t0)||1e-9),0,1);
+    return v?[gx0+i*res,gy0+(j+u)*res]:[gx0+(i+u)*res,gy0+j*res];};
+  const out=[];const take=(a,b)=>{const q=segs.get(a);const k=q.indexOf(b);q.splice(k,1);const r=segs.get(b);r.splice(r.indexOf(a),1);};
+  const walk=(start)=>{const ids=[start];let cur=start;for(;;){const q=segs.get(cur);if(!q||!q.length)break;const nxt=q[0];take(cur,nxt);ids.push(nxt);cur=nxt;if(cur===start)break;}return ids;};
+  // primero las abiertas (empiezan en un extremo suelto), luego las cerradas
+  for(const [e,q] of segs)if(q.length===1){const ids=walk(e);if(ids.length>1)out.push(ids.map(pos));}
+  for(const [e,q] of segs)while(q.length){const ids=walk(e);if(ids.length>2)out.push(ids.map(pos));}
+  return out;
+}
+/* Espiral continua desde el centro: una sola pasada sin levantar la fresa mientras la vuelta quepa en el área
+   (no deja la marca de entrada y salida de cada círculo). Las esquinas, donde la vuelta ya se sale, quedan como arcos sueltos. */
+function spiralXY(rc,so,res){
+  const cx=(rc[0]+rc[1])/2,cy=(rc[2]+rc[3])/2,Rm=Math.hypot(rc[1]-cx,rc[3]-cy);const out=[];let pl=[];
+  const k=so/(2*Math.PI),thMax=(Rm+so)/k;let th=0;
+  for(let n=0;n<600000&&th<=thMax;n++){const r=k*th,x=cx+r*Math.cos(th),y=cy+r*Math.sin(th);
+    if(x<rc[0]-1e-9||x>rc[1]+1e-9||y<rc[2]-1e-9||y>rc[3]+1e-9){if(pl.length>1)out.push(pl);pl=[];}else pl.push([x,y]);
+    th+=Math.min(0.35,res/Math.hypot(r,k));} // paso de ángulo para avanzar ~res sobre la curva (el largo de arco cuenta también lo que crece el radio)
+  if(pl.length>1)out.push(pl);
   return out;}
 function radXY(rc,so,res){
   const cx=(rc[0]+rc[1])/2,cy=(rc[2]+rc[3])/2,Rm=Math.hypot(rc[1]-cx,rc[3]-cy);const n=Math.max(8,Math.ceil(2*Math.PI*Rm/so));const out=[];
@@ -166,13 +200,58 @@ async function genTop3(tl,st,opt={}){
       if(st.cutdir==='zig')rev=!rev;}
   };
   let minTall=Infinity;for(let i=0;i<T.length;i++)if(T[i]<minTall)minTall=T[i];
-  if(st.rough){const minT=minTall;const dA=st.rallow-st.allow;let prev=stock.max[2],lvN=0;
+  /* Lo que esta fresa DEJA: la superficie que queda después de pasarla por todos lados (sin contar crestas).
+     Donde queda arriba de la pieza es un resto: un rincón o una ranura donde la fresa no cupo. */
+  let left=null;
+  if(opt.keepLeft){const E=new Float32Array(nx*ny);
+    for(let j=0;j<ny;j++){for(let i=0;i<nx;i++){let best=1e9;for(let k=0;k<ker.length;k+=3){const ii=i-ker[k],jj=j-ker[k+1];if(ii<0||jj<0||ii>=nx||jj>=ny)continue;const v=T[jj*nx+ii]+ker[k+2];if(v<best)best=v;}E[j*nx+i]=best;}
+      await progressYield(ps,0.8,'Midiendo lo que deja la fresa…');}
+    left={E,H,nx,ny,res,gx0,gy0,floor,allow:st.allow};}
+  /* Repaso de restos: esta fresa (más chica) sólo entra donde la anterior dejó material, y baja por niveles desde ese resto. */
+  let rest=null;
+  if(opt.rest){const L=opt.rest.left,thr=opt.rest.thr,dd=opt.rest.dd;
+    const cellL=(x,y)=>{const i=Math.round((x-L.gx0)/L.res),j=Math.round((y-L.gy0)/L.res);return i<0||j<0||i>=L.nx||j>=L.ny?-1:j*L.nx+i;};
+    const Eat=(x,y)=>{const c=cellL(x,y);return c<0?-1e9:L.E[c];};
+    const raw=new Uint8Array(nx*ny);let nRaw=0,maxLeft=0,area=0;
+    for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const c=cellL(gx0+i*res,gy0+j*res);if(c<0||L.H[c]<=L.floor+0.01)continue;area++;const d=L.E[c]-L.H[c]-L.allow;if(d>thr){raw[j*nx+i]=1;nRaw++;if(d>maxLeft)maxLeft=d;}}
+    // la fresa debe pasar por todo punto desde el que alcance un resto: se abre la zona un radio
+    const need=new Uint8Array(nx*ny);
+    for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){if(!raw[j*nx+i])continue;for(let k=0;k<ker.length;k+=3){const ii=i+ker[k],jj=j+ker[k+1];if(ii>=0&&jj>=0&&ii<nx&&jj<ny)need[jj*nx+ii]=1;}}
+    const needAt=(x,y)=>{const i=Math.round((x-gx0)/res),j=Math.round((y-gy0)/res);return i>=0&&j>=0&&i<nx&&j<ny&&need[j*nx+i]===1;};
+    const levels=nRaw?clamp(Math.ceil(maxLeft/dd),1,12):0;
+    rest={cells:nRaw,pct:area?nRaw/area*100:0,maxLeft,levels,needAt,Eat,dd};}
+  if(st.rough&&!opt.rest){const minT=minTall;const dA=st.rallow-st.allow;let prev=stock.max[2],lvN=0;
     for(let L=stock.max[2]-st.rsd;L>minT+dA-st.rsd;L-=st.rsd){const lv=Math.max(L,minT+dA);const pv=prev;
       lineSet(rasterXY(rc,st.rso,st.ang+(st.rpat==='alt'&&lvN%2?90:0),res),(x,y)=>{const z=Math.max(lv,Tat(x,y)+dA);return z<pv-0.01?z:null;},true);prev=lv;lvN++;if(lv<=minT+dA)break;}}
-  if(!opt.roughOnly){const fin=(x,y)=>Tat(x,y);
+  if(rest){
+    for(let k=1;k<=rest.levels;k++){const last=k===rest.levels;
+      lineSet(rasterXY(rc,st.stepover,st.ang,res),(x,y)=>{if(!rest.needAt(x,y))return null;const t=Tat(x,y);if(last)return t;
+        const z=rest.Eat(x,y)-k*rest.dd;return z>t+0.02?z:null;},false);} // niveles intermedios: sólo donde todavía hay resto que bajar
+  }else if(!opt.roughOnly){const fin=(x,y)=>Tat(x,y);
     if(st.pat3==='circ')lineSet(circXY(rc,st.stepover,res),fin,false);
     else if(st.pat3==='rad')lineSet(radXY(rc,st.stepover,res),fin,false);
+    else if(st.pat3==='spi')lineSet(spiralXY(rc,st.stepover,res),fin,false);
+    else if(st.pat3==='zc'){
+      /* Z constante: la fresa rodea la pieza nivel por nivel (ideal en paredes paradas, donde las pasadas paralelas dejan
+         escalones). Las zonas casi planas no tienen curvas de nivel, así que ésas se terminan con pasadas paralelas. */
+      let maxT=-Infinity;for(let i=0;i<T.length;i++)if(T[i]>maxT)maxT=T[i];
+      const dz=Math.max(0.05,st.stepover),inRc=(x,y)=>x>=rc[0]-1e-6&&x<=rc[1]+1e-6&&y>=rc[2]-1e-6&&y<=rc[3]+1e-6;
+      let last=null;
+      for(let L=maxT-dz*0.5,n=0;L>minTall+0.02&&n<2000;L-=dz,n++){
+        const loops=contourXY(T,nx,ny,res,gx0,gy0,L).filter(pl=>pl.length>3);
+        // se recorren empezando por la más cercana a donde quedó la fresa
+        while(loops.length){let bi=0,bd=Infinity;if(last)for(let q=0;q<loops.length;q++){const d=Math.hypot(loops[q][0][0]-last[0],loops[q][0][1]-last[1]);if(d<bd){bd=d;bi=q;}}
+          const pl=loops.splice(bi,1)[0];last=pl[pl.length-1];
+          const parts=[];let pts=[];for(const [x,y] of pl){if(!inRc(x,y)){if(pts.length>1)parts.push(pts);pts=[];continue;}pts.push({p:[x,y,Math.max(L,Tat(x,y))],a:[0,0,1],st:0});}
+          if(pts.length>1)parts.push(pts);for(const q of parts)passes.push({pts:q,rough:false});}
+        await progressYield(ps,0.8,'Trazando niveles…');}
+      // zonas casi planas (menos de 45°): pasadas paralelas sólo ahí
+      // pendiente medida hacia el lado más suave: así el pie y el borde de una pared cuentan como plano y no queda una tira sin terminar
+      const flat=(x,y)=>{const e=res,t=Tat(x,y),gx=Math.min(Math.abs(Tat(x+e,y)-t),Math.abs(t-Tat(x-e,y)))/e,gy=Math.min(Math.abs(Tat(x,y+e)-t),Math.abs(t-Tat(x,y-e)))/e;return gx*gx+gy*gy<1;};
+      lineSet(rasterXY(rc,Math.min(st.stepover,tl.D*0.25),st.ang,res),(x,y)=>flat(x,y)?Tat(x,y):null,false);
+    }
     else{lineSet(rasterXY(rc,st.stepover,st.ang,res),fin,false);if(st.pat3==='cross')lineSet(rasterXY(rc,st.stepover,st.ang+90,res),fin,false);}}
+  if(!passes.length&&rest)return{passes:[],linkOK:()=>false,unreachedPct:0,maxDepth:0,rest}; // no quedó ningún resto que repasar
   if(!passes.length)throw new Error(opt.roughOnly?'El desbaste no generó pasadas.':'No hay nada que maquinar con estos parámetros.');
   // verificación de zanco y porta (herramienta vertical)
   let n=0;const tot=passes.reduce((s,p)=>s+p.pts.length,0);
@@ -181,7 +260,9 @@ async function genTop3(tl,st,opt={}){
   passes.forEach(p=>p.pts=simplify(p.pts));
   const dAl=st.rallow-st.allow;
   const linkOK=(A,B,rough)=>{for(let s=1;s<12;s++){const u=s/12;const x=A[0]+(B[0]-A[0])*u,y=A[1]+(B[1]-A[1])*u,z=A[2]+(B[2]-A[2])*u;if(z<Tat(x,y)+(rough?dAl:0)-0.01)return false;}return true;};
-  return {passes,linkOK,unreachedPct:cells?unreached/cells*100:0,maxDepth:stock.max[2]-minTall};
+  // en el repaso, un enlace directo tampoco puede atravesar el resto que todavía no se ha bajado
+  const linkRest=rest?(A,B)=>{if(!linkOK(A,B,false))return false;for(let q=1;q<12;q++){const u=q/12;if(A[2]+(B[2]-A[2])*u<rest.Eat(A[0]+(B[0]-A[0])*u,A[1]+(B[1]-A[1])*u)-0.01)return false;}return true;}:null;
+  return {passes,linkOK:linkRest||linkOK,unreachedPct:cells?unreached/cells*100:0,maxDepth:stock.max[2]-minTall,left,rest};
 }
 // ---- 4 ejes: mapa radial + dilatación en coordenadas cilíndricas
 async function genRot4(tl,st,opt={}){
@@ -223,16 +304,46 @@ async function genRot4(tl,st,opt={}){
     for(let k=0;k<=n;k++){const th=k*dth;const x=px0+th/(2*Math.PI)*so;if(x>px1)break;pts.push(pt(x,th,rfn(x,th)));}passes.push({pts,rough});};
   const lines=(so,rfn,rough)=>{const nL=Math.max(8,Math.round(2*Math.PI*rT/so));let rev=st.cutdir==='rev';const n=Math.ceil((px1-px0)/resx);
     for(let l=0;l<nL;l++){const th=2*Math.PI*l/nL;const pts=[];for(let k=0;k<=n;k++){const x=px0+(px1-px0)*k/n;pts.push(pt(x,th,rfn(x,th)));}if(rev)pts.reverse();if(st.cutdir==='zig')rev=!rev;passes.push({pts,rough});}};
-  if(st.rough){let minT=Infinity;for(let i=0;i<Tm.length;i+=5)if(Tm[i]<minT)minT=Tm[i];const dA=st.rallow-st.allow;
+  /* Lo que esta fresa DEJA (radio de la superficie que queda en cada punto de la pieza) y, con otra fresa más chica,
+     el repaso sólo donde quedó resto. Misma idea que en 3 ejes, sobre la rejilla (X, ángulo). */
+  let left=null,rest=null;
+  if(opt.keepLeft){const E=new Float32Array(nx*nt);
+    for(let ix=0;ix<nx;ix++){for(let it=0;it<nt;it++){const r0=Rm[ix*nt+it];if(r0<=0){E[ix*nt+it]=0;continue;}let best=1e9;
+        for(let dx=-krx;dx<=krx;dx++){const jx=ix+dx;if(jx<0||jx>=nx)continue;const dxm=dx*resx;if(Math.abs(dxm)>R)continue;const row=jx*nt;
+          for(let dt=-w;dt<=w;dt++){let jt=it-dt;if(jt<0)jt+=nt;else if(jt>=nt)jt-=nt;const y=r0*sinT[dt+w];if(y>R||y<-R)continue;const d=Math.hypot(dxm,y);if(d>R)continue;
+            const v=(Tm[row+jt]+hOf(d))/cosT[dt+w];if(v<best)best=v;}}
+        E[ix*nt+it]=best;}
+      await progressYield(ps,0.8,'Midiendo lo que deja la fresa…');}
+    left={E,Rm,nx,nt,resx,dT,gx0,allow:st.allow};}
+  if(opt.rest){const L=opt.rest.left,thr=opt.rest.thr,dd=opt.rest.dd;
+    const cellL=(x,th)=>{const i=Math.round((x-L.gx0)/L.resx);if(i<0||i>=L.nx)return -1;let j=Math.round(th/L.dT)%L.nt;if(j<0)j+=L.nt;return i*L.nt+j;};
+    const Eat=(x,th)=>{const c=cellL(x,th);return c<0?0:L.E[c];};
+    const raw=new Uint8Array(nx*nt);let nRaw=0,maxLeft=0,area=0;
+    for(let ix=0;ix<nx;ix++)for(let it=0;it<nt;it++){const c=cellL(gx0+ix*resx,it*dT);if(c<0||L.Rm[c]<=0)continue;area++;const d=L.E[c]-L.Rm[c]-L.allow;if(d>thr){raw[ix*nt+it]=1;nRaw++;if(d>maxLeft)maxLeft=d;}}
+    const need=new Uint8Array(nx*nt);
+    for(let ix=0;ix<nx;ix++)for(let it=0;it<nt;it++){if(!raw[ix*nt+it])continue;for(let dx=-krx;dx<=krx;dx++){const jx=ix+dx;if(jx<0||jx>=nx)continue;for(let dt=-w;dt<=w;dt++){let jt=it+dt;if(jt<0)jt+=nt;else if(jt>=nt)jt-=nt;need[jx*nt+jt]=1;}}}
+    const needAt=(x,th)=>{const i=Math.round((x-gx0)/resx);if(i<0||i>=nx)return false;let j=Math.round(th/dT)%nt;if(j<0)j+=nt;return need[i*nt+j]===1;};
+    const levels=nRaw?clamp(Math.ceil(maxLeft/dd),1,12):0;
+    rest={cells:nRaw,pct:area?nRaw/area*100:0,maxLeft,levels,needAt,Eat,dd};
+    // espiral alrededor de la pieza, cortada en tramos: sólo se queda donde hay resto
+    const so=st.stepover,dth=Math.max(resx,0.2)/rT,turns=(px1-px0)/so,n=Math.min(400000,Math.ceil(turns*2*Math.PI/dth));
+    for(let k=1;k<=levels;k++){const last=k===levels;let pts=[];const flush=()=>{if(pts.length>1)passes.push({pts,rough:false});pts=[];};
+      for(let q=0;q<=n;q++){const th=q*dth,x=px0+th/(2*Math.PI)*so;if(x>px1)break;if(!needAt(x,th)){flush();continue;}
+        const t=Tat(x,th);let r=t;if(!last){r=Eat(x,th)-k*dd;if(r<=t+0.02){flush();continue;}}
+        pts.push(pt(x,th,r));}
+      flush();}
+  }
+  if(st.rough&&!opt.rest){let minT=Infinity;for(let i=0;i<Tm.length;i+=5)if(Tm[i]<minT)minT=Tm[i];const dA=st.rallow-st.allow;
     for(let L=stock.r-st.rsd;;L-=st.rsd){const lv=Math.max(L,minT+dA);const rf=(x,th)=>Math.max(lv,Tat(x,th)+dA);if(st.rrot==='lines')lines(st.rso,rf,true);else spiral(st.rso,Math.max(resx*3,1.2),rf,true);if(lv<=minT+dA)break;}}
-  if(!opt.roughOnly){if(st.pattern==='lines')lines(st.stepover,Tat,false);else spiral(st.stepover,Math.max(resx,0.2),Tat,false);}
+  if(!opt.roughOnly&&!opt.rest){if(st.pattern==='lines')lines(st.stepover,Tat,false);else spiral(st.stepover,Math.max(resx,0.2),Tat,false);}
+  if(!passes.length&&rest)return{passes:[],unreachedPct:0,maxDepth:0,rest};
   if(!passes.length)throw new Error('El desbaste no generó pasadas.');
   const chk=checker(tl,st);let n=0;const tot=passes.reduce((s,p)=>s+p.pts.length,0);
   for(const p2 of passes){for(let i=0;i<p2.pts.length;i+=3){const q=p2.pts[i];if(chk(q.p,q.a,true)){for(let k=Math.max(0,i-2);k<=Math.min(p2.pts.length-1,i+2);k++)p2.pts[k].st=2;}}
     n+=p2.pts.length;await progressYield(ps,0.8+0.2*n/tot,'Verificando zanco, porta y sujeción…');}
   passes.forEach(p=>p.pts=simplify(p.pts));
   let minT=Infinity;for(let i=0;i<Tm.length;i+=3)if(Tm[i]<minT)minT=Tm[i];
-  return {passes,unreachedPct:cells?unreached/cells*100:0,maxDepth:stock.r-minT};
+  return {passes,unreachedPct:cells?unreached/cells*100:0,maxDepth:stock.r-minT,left,rest};
 }
 // ---- 4º eje indexado: la pieza gira a un ángulo fijo por cara y cada cara se maquina en 3 ejes ----
 // En cada cara la herramienta apunta al eje de giro (dirección d) y barre líneas a lo largo de X,
@@ -466,18 +577,127 @@ function simplify(pts,tol=0.004){
 /* =========================================================
    ENLACES Y DATOS DE MÁQUINA
    ========================================================= */
+/* Material en bruto visto desde arriba (bloque, fresa vertical): un mapa de alturas que va bajando con cada
+   corte, en el orden del programa. Sirve para dos cosas: que el acercamiento en rápido se detenga ANTES de
+   tocar material que todavía no se ha cortado (y de ahí baje cortando), y para revisar al final que ningún
+   rápido atraviese material. La forma de la fresa (bola, plana, tórica, cónica) sale de toolH. */
+/* Lo mismo para material cilíndrico (4.º eje) con la fresa apuntando al eje de giro: un mapa del RADIO que
+   queda en cada ángulo y posición a lo largo del eje. "Altura" aquí es radio: floor() devuelve el radio más
+   chico al que puede estar la punta sin tocar material. */
+function stockTrackerCyl(stock){
+  if(!stock||stock.type!=='cyl'||!(stock.r>0)||!(stock.x1>stock.x0))return null;
+  const w=stock.x1-stock.x0,per=2*Math.PI*stock.r;const cell=Math.max(0.4,Math.sqrt(w*per/360000));
+  const nx=Math.max(1,Math.ceil(w/cell)),nt=Math.max(8,Math.ceil(per/cell)),dT=2*Math.PI/nt;
+  const H=new Float32Array(nx*nt);
+  for(let j=0;j<nt;j++){const th=j*dT;const r=stock.sq?stock.sq/Math.max(Math.abs(Math.sin(th)),Math.abs(Math.cos(th))):stock.r;for(let i=0;i<nx;i++)H[j*nx+i]=r;}
+  const each=(p,tl,fn)=>{const R=tl.D/2,rt=Math.hypot(p[1],p[2]);const th=Math.atan2(p[1],p[2]);
+    const ci=Math.floor((p[0]-stock.x0)/cell),cj=Math.round(th/dT);const n=Math.ceil(R/cell)+1;
+    const arc=dT*Math.max(rt,0.5);const mt=Math.min(nt>>1,Math.ceil(R/arc)+1); // casillas de ángulo que tapa la fresa a ese radio
+    for(let b=-mt;b<=mt;b++)for(let a=-n;a<=n;a++){const i=ci+a;if(i<0||i>=nx)continue;
+      const d=Math.hypot(a*cell,b*arc);if(d>R+cell*0.5)continue;const j=((cj+b)%nt+nt)%nt;fn(j*nx+i,rt+toolH(tl,Math.min(d,R)));}};
+  const T={cell,
+    cut(p,tl){each(p,tl,(c,z)=>{if(z<H[c])H[c]=z;});},
+    cutSeg(a,b,tl){const n=Math.max(1,Math.ceil(V.dist(a,b)/Math.max(cell*0.7,0.2)));for(let q=1;q<=n;q++)T.cut(V.lerp(a,b,q/n),tl);},
+    depth(p,tl){let d=0;each(p,tl,(c,z)=>{const e=H[c]-z;if(e>d)d=e;});return d;},
+    floor(p,tl){const rt=Math.hypot(p[1],p[2]);let z=-Infinity;each(p,tl,(c,zc)=>{const e=H[c]-(zc-rt);if(e>z)z=e;});return z;},
+    // ¿la fresa apunta al eje de giro en ese punto? (si no, este modelo no sirve)
+    aligned(p,a){const r=Math.hypot(p[1],p[2]);return r>0.2&&Math.abs(a[0])<0.02&&(a[1]*p[1]+a[2]*p[2])/r>0.9995;},
+    // el mismo punto, llevado al radio dado
+    atHeight(p,z){const r=Math.hypot(p[1],p[2])||1;return[p[0],p[1]/r*z,p[2]/r*z];},height(p){return Math.hypot(p[1],p[2]);},
+    grid(){return{H,nx,nt,cell,dT,x0:stock.x0};}};
+  return T;
+}
+/* Corte con la fresa en cualquier dirección (4.º eje indexado, 3+2 y 5 ejes) sobre el mismo mapa de alturas o de radios.
+   Cada casilla es un rayo (hacia arriba en el bloque, del eje hacia afuera en el cilindro). Si la fresa contiene el punto
+   donde hoy está la superficie de esa casilla, se baja la superficie hasta donde el rayo sale de la fresa. Si la fresa pasa
+   por debajo sin tocar la superficie (un socavado) el mapa no lo puede guardar y se deja como está: en el peor caso se
+   reporta sobrante de más, nunca un «cortó de más» falso. */
+function cutTilted(T,p,a,tl){
+  const G=T.grid(),H=G.H,nx=G.nx,cell=G.cell,cyl=G.nt!==undefined,R=tl.D/2,R2=R*R+1e-9;
+  const step=cell*0.5;let px=p[0],py=p[1],pz=p[2];const ax=a[0],ay=a[1],az=a[2];
+  // dónde buscar: la huella de la fresa sobre la superficie. Inclinada, la huella se alarga (R/cos) y se corre hacia donde
+  // apunta el zanco según lo hondo que va la punta; se centra a media profundidad y se abre lo necesario.
+  const rt0=Math.hypot(py,pz),cosT=cyl?(rt0>1e-6?(ay*py+az*pz)/rt0:1):az,cT=Math.max(0.3,Math.abs(cosT));
+  let c0;{const i0=Math.min(nx-1,Math.max(0,Math.floor((px-G.x0)/cell)));
+    if(cyl){const j0=((Math.round(Math.atan2(py,pz)/G.dT)%G.nt)+G.nt)%G.nt;c0=j0*nx+i0;}else{const j0=Math.min(G.ny-1,Math.max(0,Math.floor((py-G.y0)/cell)));c0=j0*nx+i0;}}
+  const dep=clamp(H[c0]-(cyl?rt0:pz),0,3*R),sT=Math.sqrt(Math.max(0,1-cT*cT)),off=dep*sT/cT;
+  const reach=R/cT+off/2+2*cell,n=Math.ceil(reach/cell);
+  const mx=px+ax*dep/(2*cT),my=py+ay*dep/(2*cT),mz=pz+az*dep/(2*cT); // centro de la búsqueda
+  let ox,oy,oz,ux,uy,uz;
+  const ins=r=>{const vx=ox+r*ux-px,vy=oy+r*uy-py,vz=oz+r*uz-pz;const h=vx*ax+vy*ay+vz*az;if(h<0)return false;
+    const d2=vx*vx+vy*vy+vz*vz-h*h;if(d2>R2)return false;return h>=toolH(tl,Math.min(R,Math.sqrt(Math.max(0,d2))))-1e-9;};
+  const lower=(c,rmin)=>{let r=H[c];if(!ins(r))return;let q=0;while(r-step>rmin&&ins(r-step)&&q++<600)r-=step;
+    let lo=Math.max(rmin,r-step),hi=r;if(ins(lo)){H[c]=lo;return;}
+    for(q=0;q<5;q++){const m=(lo+hi)/2;if(ins(m))hi=m;else lo=m;}H[c]=hi;};
+  const ci=Math.floor((mx-G.x0)/cell);
+  if(cyl){const nt=G.nt,dT=G.dT,rt=Math.hypot(my,mz),cj=Math.round(Math.atan2(my,mz)/dT);
+    const mt=Math.min(nt>>1,Math.ceil(reach/(dT*Math.max(rt,0.5)))+1);
+    for(let b=-mt;b<=mt;b++){const j=((cj+b)%nt+nt)%nt,th=j*dT;ux=0;uy=Math.sin(th);uz=Math.cos(th);oy=0;oz=0;
+      for(let i=Math.max(0,ci-n);i<=Math.min(nx-1,ci+n);i++){ox=G.x0+(i+0.5)*cell;lower(j*nx+i,0);}}
+  }else{const ny=G.ny,cj=Math.floor((my-G.y0)/cell);ux=0;uy=0;uz=1;oz=0;
+    for(let j=Math.max(0,cj-n);j<=Math.min(ny-1,cj+n);j++){oy=G.y0+(j+0.5)*cell;
+      for(let i=Math.max(0,ci-n);i<=Math.min(nx-1,ci+n);i++){ox=G.x0+(i+0.5)*cell;lower(j*nx+i,-1e6);}}
+  }
+}
+// un tramo con la fresa inclinada: se recorre a pasos cortos, girando la fresa de una orientación a la otra
+function cutTiltedSeg(T,p0,a0,p1,a1,tl){
+  const ang=Math.acos(clamp(V.dot(a0,a1),-1,1));const n=Math.max(1,Math.ceil(V.dist(p0,p1)/Math.max(T.cell*0.7,0.2)),Math.ceil(ang/(2*DEG)));
+  for(let q=1;q<=n;q++){const f=q/n;cutTilted(T,V.lerp(p0,p1,f),V.norm(V.lerp(a0,a1,f)),tl);}
+}
+function stockTracker(stock){
+  if(stock&&stock.type==='cyl')return stockTrackerCyl(stock);
+  if(!stock||stock.type!=='box')return null;
+  const x0=stock.min[0],y0=stock.min[1],w=stock.max[0]-x0,h=stock.max[1]-y0;if(!(w>0&&h>0))return null;
+  const cell=Math.max(0.4,Math.sqrt(w*h/360000));const nx=Math.max(1,Math.ceil(w/cell)),ny=Math.max(1,Math.ceil(h/cell));
+  const H=new Float32Array(nx*ny).fill(stock.max[2]);const forms={};
+  const form=tl=>{let f=forms[tl.id];if(f)return f;const R=tl.D/2,n=Math.max(1,Math.ceil(R/cell))+1;const k=[];
+    // casillas bajo la fresa y a qué altura sobre la punta está su superficie ahí
+    for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++){const d=Math.hypot(i,j)*cell;if(d<=R+cell*0.5)k.push(i,j,toolH(tl,Math.min(d,R)));}
+    return forms[tl.id]=f={k,step:Math.max(cell*0.7,0.2)};};
+  const each=(p,tl,fn)=>{const f=form(tl),k=f.k;const ci=Math.floor((p[0]-x0)/cell),cj=Math.floor((p[1]-y0)/cell);
+    for(let q=0;q<k.length;q+=3){const i=ci+k[q],j=cj+k[q+1];if(i<0||j<0||i>=nx||j>=ny)continue;fn(j*nx+i,p[2]+k[q+2]);}};
+  const T={cell,
+    cut(p,tl){each(p,tl,(c,z)=>{if(z<H[c])H[c]=z;});},
+    cutSeg(a,b,tl){const n=Math.max(1,Math.ceil(V.dist(a,b)/form(tl).step));for(let q=1;q<=n;q++)T.cut(V.lerp(a,b,q/n),tl);},
+    // cuánto se mete la fresa en material sin cortar si su punta está en p (0 = libre)
+    depth(p,tl){let d=0;each(p,tl,(c,z)=>{const e=H[c]-z;if(e>d)d=e;});return d;},
+    // la altura más baja a la que puede estar la punta en ese XY sin tocar material
+    floor(p,tl){let z=-Infinity;const q=[p[0],p[1],0];each(q,tl,(c,dz)=>{const e=H[c]-dz;if(e>z)z=e;});return z;},
+    aligned(p,a){return a[2]>0.9995;},atHeight(p,z){return[p[0],p[1],z];},height(p){return p[2];},
+    grid(){return{H,nx,ny,cell,x0,y0};}};
+  return T;
+}
 function buildMoves(res,st){
   const moves=[];const frame=S.frame,stock=S.stock;let tid=tool().id; // cada movimiento lleva la herramienta con la que se hace
-  const push=(p,a,t,s=0,rough=false)=>moves.push({p,a,t,st:s,rough,tid});
-  const safeTop=stock.type==='box'?stock.max[2]+st.safe:0;const safeR=stock.type==='cyl'?Math.max(stock.r+st.safe,(S.fixtures[0]?.r||0)+4):0;
   const clr=Math.max(1,Math.min(st.safe,4));
+  // material en bruto (sólo bloque con fresa vertical): cada corte lo va bajando, en el orden del programa
+  const bruto=stockTracker(stock);let antes=null;
+  const push=(p,a,t,s=0,rough=false)=>{
+    if(bruto&&t!=='R'&&antes&&bruto.aligned(p,a)&&bruto.aligned(antes.p,antes.a))bruto.cutSeg(antes.p,p,toolById(tid));
+    const mv={p,a,t,st:s,rough,tid};moves.push(mv);antes=mv;};
+  // acercamiento: el rápido baja sólo hasta quedar libre del material que sigue ahí; el resto se baja cortando
+  const acercar=(a1,a,m2)=>{
+    if(m2&&sinDesbaste&&!(frame==='top'?a[2]>0.9995:alEje(a1,a)))return; // inclinada sin desbaste: desde fuera del material se baja cortando
+    if(bruto&&bruto.aligned(a1,a)){const z=bruto.floor(a1,toolById(tid))+clr,tope=frame==='top'?safeTop:safeR;
+      if(z>bruto.height(a1)+1e-6){push(bruto.atHeight(a1,Math.min(z,Math.max(tope,bruto.height(a1)))),a,'R');return;}}
+    push(a1,a,'R');};
+  const safeTop=stock.type==='box'?stock.max[2]+st.safe:0;const safeR=stock.type==='cyl'?Math.max(stock.r+st.safe,(S.fixtures[0]?.r||0)+4):0;
   // separar tramos en colisión si se pide omitir
   let passes=[];for(const p of res.passes){if(!st.skip){passes.push(p);continue;}let cur=[];for(const q of p.pts){if(q.st>=2){if(cur.length>1)passes.push({...p,pts:cur});cur=[];}else cur.push(q);}if(cur.length>1)passes.push({...p,pts:cur});}
   // Con la herramienta inclinada fija (3+2) primero se sale a lo largo de su eje hasta librar el material y
   // luego se sube: subir en vertical desde la pieza haría pasar el zanco por dentro del bloque.
   const salidaEje=(p,a)=>{let t=0;const bmin=stock.min,bmax=stock.max;for(let q=0;q<3;q++){if(Math.abs(a[q])<1e-9)continue;const tq=((a[q]>0?bmax[q]:bmin[q])-p[q])/a[q];if(tq>t)t=tq;}return V.madd(p,a,t+st.safe);};
+  // Fresa inclinada y SIN desbaste: nada ha quitado el material que rodea a la fresa, así que subir en vertical
+  // (o hacia afuera en el 4.º eje) la haría atravesar material en rápido. Se entra y se sale a lo largo de su
+  // propio eje, por el canal que ella misma abre, hasta librar el material en bruto.
+  const sinDesbaste=!st.rough;
+  const alEje=(p,a)=>{const r=Math.hypot(p[1],p[2]);return r>0.2&&Math.abs(a[0])<0.02&&(a[1]*p[1]+a[2]*p[2])/r>0.9995;};
+  const salidaCil=(p,a)=>{const R=stock.r,A=a[1]*a[1]+a[2]*a[2];if(A<1e-9)return null; // paralela al eje de giro: no sale por el costado
+    const B=2*(p[1]*a[1]+p[2]*a[2]),C=p[1]*p[1]+p[2]*p[2]-R*R,D=B*B-4*A*C;const t=D>0?Math.max(0,(-B+Math.sqrt(D))/(2*A)):0;return V.madd(p,a,t+st.safe);};
   const toSafe=(p,a)=>{ // punto de retracción seguro
-    if(frame==='top'&&res.salidaEje&&a[2]<0.999){const l=V.madd(p,a,clr),s=salidaEje(p,a);return[l,[s[0],s[1],Math.max(safeTop,s[2])],s];}
+    if(frame!=='top'&&sinDesbaste&&stock.type==='cyl'&&!alEje(p,a)){const s=salidaCil(p,a);
+      if(s){const l=V.madd(p,a,clr),rs=Math.hypot(s[1],s[2])||1,k=Math.max(safeR,rs)/rs;return[l,[s[0],s[1]*k,s[2]*k],s];}}
+    if(frame==='top'&&(res.salidaEje||sinDesbaste)&&a[2]<0.999){const l=V.madd(p,a,clr),s=salidaEje(p,a);return[l,[s[0],s[1],Math.max(safeTop,s[2])],s];}
     if(frame==='top'){const l=V.madd(p,a,clr);return[l,[l[0],l[1],Math.max(safeTop,l[2])]];}
     const l=V.madd(p,a,clr);const r=Math.hypot(l[1],l[2])||1;const th=Math.atan2(l[1],l[2]);return[l,[l[0],safeR*Math.sin(th),safeR*Math.cos(th)]];
   };
@@ -499,8 +719,8 @@ function buildMoves(res,st){
     if(direct){push(first.p,first.a,'F',first.st,rough);}
     else{
       if(last){const [l1,l2,m1]=toSafe(last.p,last.a);push(l1,last.a,'P',0,rough);if(m1)push(m1,last.a,'R');push(l2,last.a,'R');tid=ptid; // el cambio de herramienta ocurre ya retirado, en la zona segura
-        const [a1,a2,m2]=toSafe(first.p,first.a);travel(l2,last.a,a2,first.a);if(m2)push(m2,first.a,'R');push(a1,first.a,'R');}
-      else{const [a1,a2,m2]=toSafe(first.p,first.a);travel(home,f0.a,a2,first.a);if(m2)push(m2,first.a,'R');push(a1,first.a,'R');}
+        const [a1,a2,m2]=toSafe(first.p,first.a);travel(l2,last.a,a2,first.a);if(m2)push(m2,first.a,'R');acercar(a1,first.a,m2);}
+      else{const [a1,a2,m2]=toSafe(first.p,first.a);travel(home,f0.a,a2,first.a);if(m2)push(m2,first.a,'R');acercar(a1,first.a,m2);}
       push(first.p,first.a,'P',first.st,rough);
     }
     for(let i=1;i<pts.length;i++)push(pts[i].p,pts[i].a,'F',pts[i].st,rough);
@@ -508,6 +728,161 @@ function buildMoves(res,st){
   }
   const [l1,l2,m1]=toSafe(last.p,last.a);push(l1,last.a,'P');if(m1)push(m1,last.a,'R');push(l2,last.a,'R');
   return moves;
+}
+/* Rápidos contra la pieza: un G0 no corta, así que si la fresa, el zanco o el porta pasan por dentro de la
+   pieza terminada es un choque seguro. Se recorre cada rápido por donde de verdad va la punta: en línea recta
+   con TCP o sin giro; si la máquina no tiene TCP y el rápido gira, cada eje se mueve por su lado y la punta
+   hace una curva, que aquí se reconstruye. Devuelve cuántos rápidos chocan y dónde está el primero. */
+function tipOnRapid(pv,mv,u,m,tl,tcp){
+  const rot=KIN_AXES[m.kin].length;const turns=rot&&mv.ang.some((v,q)=>Math.abs(v-pv.ang[q])>0.01);
+  if(tcp||!turns)return{p:V.lerp(pv.p,mv.p,u),a:V.norm(V.lerp(pv.a,mv.a,u))};
+  const ang=mv.ang.map((v,q)=>pv.ang[q]+(v-pv.ang[q])*u);const k=kinMats(m.kin,ang);const z=zeroOff();const c=m.rc;
+  let q=V.add(V.lerp(pv.pm,mv.pm,u),z);
+  if(isHeadKin(m.kin)){const Lp=m.pivot+tl.stickout+tl.holderLen;q=[q[0]-k.ha[0]*Lp,q[1]-k.ha[1]*Lp,q[2]-(k.ha[2]-1)*Lp];}
+  const R=k.R,d=V.sub(q,c);const Rt=v=>[R[0]*v[0]+R[3]*v[1]+R[6]*v[2],R[1]*v[0]+R[4]*v[1]+R[7]*v[2],R[2]*v[0]+R[5]*v[1]+R[8]*v[2]]; // la inversa de un giro es su transpuesta
+  return{p:V.add(Rt(d),c),a:V.norm(Rt(k.ha))};
+}
+/* Rápidos contra el material en bruto: se vuelve a recorrer el programa ya armado, bajando el material con
+   cada corte, y se mira si algún rápido mete la fresa en material que todavía está ahí. Sólo para bloque con
+   la fresa siempre vertical; con la fresa inclinada no se puede saber con este modelo y se dice. */
+function rapidStockCheck(moves){
+  const out={checked:false,hits:0,first:-1,depth:0};if(!moves||!moves.length)return out;
+  const B=stockTracker(S.stock);if(!B||(S.stock.type==='box')!==(S.frame==='top'))return out;
+  for(const mv of moves)if(mv.t!=='R'&&!B.aligned(mv.p,mv.a))return out; // fresa inclinada (o fuera del eje) en algún corte: no se revisa
+  out.checked=true;const tol=Math.max(0.3,B.cell*0.6);
+  for(let i=1;i<moves.length;i++){
+    const mv=moves[i],pv=moves[i-1];const tl=toolById(mv.tid);
+    if(mv.t!=='R'){if(pv.tid===mv.tid)B.cutSeg(pv.p,mv.p,tl);continue;}
+    if(pv.tid!==mv.tid)continue; // el cambio de fresa ocurre retirado
+    const n=Math.max(1,Math.ceil(V.dist(pv.p,mv.p)/Math.max(B.cell,tl.D*0.25)));let worst=0;
+    for(let q=1;q<=n;q++){const d=B.depth(V.lerp(pv.p,mv.p,q/n),tl);if(d>worst)worst=d;}
+    if(worst>tol){out.hits++;if(out.first<0)out.first=i;if(worst>out.depth)out.depth=worst;mv.shit=worst;}else if(mv.shit)delete mv.shit;
+  }
+  return out;
+}
+/* ¿Cabe el material en la máquina? Dos medidas que se toman con flexómetro:
+     gantryZ = claro bajo el puente (de la mesa a la parte más baja del puente)
+     axisH   = altura del centro del rotativo sobre la mesa
+   Con ellas se avisa, antes de calcular nada, si el material no pasa bajo el puente o si pega con la mesa al girar.
+   0 = medida sin capturar: esa parte no se revisa. Se pide una holgura de 2 mm. */
+function clearanceCheck(m=S.machine,st=S.stock,frame=S.frame){
+  const out={checked:false,problems:[]};if(!m||!st)return out;const g=+m.gantryZ||0,h=+m.axisH||0,gap=2;
+  if(st.type==='box'&&frame==='top'){if(!g)return out;out.checked=true;const H=st.max[2]-st.min[2];
+    if(H>g-gap)out.problems.push({k:'gantry',need:H,have:g});return out;}
+  if(st.type!=='cyl'||(m.kin!=='xyza'&&m.kin!=='ab_mixed'))return out; // mesas basculantes: la pieza se inclina, no aplica esta cuenta
+  const R=st.sq?st.sq*Math.SQRT2:st.r; // una barra cuadrada barre su diagonal al girar
+  if(h){out.checked=true;if(R>h-gap)out.problems.push({k:'table',need:R,have:h});
+    if(g&&h+R>g-gap)out.problems.push({k:'gantry',need:h+R,have:g});}
+  out.sweep=R;return out;
+}
+/* Zanco, portaherramienta y husillo contra el MATERIAL que todavía no se corta. La revisión de arriba (checker) los
+   compara con la pieza terminada; pero en una cavidad honda lo que estorba es la pared de material en bruto que la fresa
+   aún no ha quitado alrededor: la fresa cabe, el porta no. Se repite el programa sobre el material y, en cada punto, se
+   mira si dentro del radio del zanco, del porta o del husillo queda material más alto que su cara de abajo.
+   Sólo con la fresa derecha (3 ejes y 4.º eje radial); con la fresa inclinada no se revisa. */
+function holderStockCheck(moves){
+  const out={checked:false,hits:0,depth:0,first:-1,why:{},skipped:0};if(!moves||!moves.length||!S.stock)return out;
+  const cyl=S.stock.type==='cyl';if(cyl!==(S.frame!=='top'))return out;
+  const B=stockTracker(S.stock);if(!B)return out;const G=B.grid(),H=G.H,nx=G.nx,nv=cyl?G.nt:G.ny,cell=G.cell;
+  for(const mv of moves)if(mv.t!=='R'&&!B.aligned(mv.p,mv.a))return out; // con la fresa inclinada en algún corte no se revisa (indexado, 3+2, 5 ejes)
+  // rejilla gruesa con la altura máxima de cada bloque de casillas: revisar un disco de 80 mm casilla por casilla sería lentísimo
+  const K=4,bx=Math.ceil(nx/K),bv=Math.ceil(nv/K),C=new Float32Array(bx*bv),bs=K*cell;
+  const block=(bi,bj)=>{let m=-1e9;const i1=Math.min(nx,(bi+1)*K),j1=Math.min(nv,(bj+1)*K);for(let j=bj*K;j<j1;j++)for(let i=bi*K;i<i1;i++){const h=H[j*nx+i];if(h>m)m=h;}C[bj*bx+bi]=m;};
+  for(let bj=0;bj<bv;bj++)for(let bi=0;bi<bx;bi++)block(bi,bj);
+  const wrap=j=>cyl?((j%bv)+bv)%bv:j;
+  // coordenadas de la punta en la rejilla: u a lo largo de X; v es Y (bloque) o el ángulo (cilindro). base = altura de la punta
+  const at=p=>cyl?{u:(p[0]-G.x0)/cell,v:Math.atan2(p[1],p[2])/G.dT,base:Math.hypot(p[1],p[2])}:{u:(p[0]-G.x0)/cell,v:(p[1]-G.y0)/cell,base:p[2]};
+  const vcell=q=>cyl?G.dT*Math.max(q.base,1):cell; // cuánto mide una casilla en la dirección v (en el cilindro depende del radio)
+  const refresh=(q,r)=>{const du=r/cell+1,dv=r/vcell(q)+1;const b0=Math.max(0,Math.floor((q.u-du)/K)),b1=Math.min(bx-1,Math.floor((q.u+du)/K));
+    const c0=Math.floor((q.v-dv)/K),c1=Math.floor((q.v+dv)/K);for(let cj=c0;cj<=c1;cj++){if(!cyl&&(cj<0||cj>=bv))continue;const bj=wrap(cj);for(let bi=b0;bi<=b1;bi++)block(bi,bj);}};
+  // material dentro de un disco de radio r cuya cara de abajo está a `h0` sobre la punta: cuánto se mete (mm)
+  const probe=(q,r,h0)=>{const rr=r-bs*0.75;if(rr<=0)return 0;const hv=vcell({base:q.base+h0}),du=rr/cell,dv=rr/hv;let worst=0;
+    const b0=Math.max(0,Math.floor((q.u-du)/K)),b1=Math.min(bx-1,Math.floor((q.u+du)/K)),c0=Math.floor((q.v-dv)/K),c1=Math.floor((q.v+dv)/K);
+    for(let cj=c0;cj<=c1;cj++){if(!cyl&&(cj<0||cj>=bv))continue;const bj=wrap(cj),dy=((cj+0.5)*K-q.v)*hv;
+      for(let bi=b0;bi<=b1;bi++){const dx=((bi+0.5)*K-q.u)*cell;if(dx*dx+dy*dy>rr*rr)continue;
+        let top=C[bj*bx+bi];if(cyl)top*=Math.cos(Math.min(1.4,Math.abs(dy)/Math.max(q.base+h0,1))); // altura medida a lo largo de la fresa
+        const pen=top-(q.base+h0);if(pen>worst)worst=pen;}}
+    return worst;};
+  const m=S.machine||{},spR=(m.spD===undefined?80:+m.spD||0)/2,spL=m.spL===undefined?120:+m.spL||0;const tol=0.3;
+  out.checked=true;
+  for(let i=1;i<moves.length;i++){const mv=moves[i],pv=moves[i-1];if(mv.shold)delete mv.shold;if(mv.t==='R'||pv.tid!==mv.tid)continue;const tl=toolById(mv.tid);
+    const lejos=!cyl||(B.height(mv.p)>=tl.D&&B.height(pv.p)>=tl.D);
+    if(!(lejos&&B.aligned(mv.p,mv.a)&&B.aligned(pv.p,pv.a))){cutTiltedSeg(B,pv.p,pv.a,mv.p,mv.a,tl);refresh(at(pv.p),tl.D*2+4);refresh(at(mv.p),tl.D*2+4);out.skipped++;continue;}
+    const R=tl.D/2,fl=tl.fluteLen,so=Math.max(tl.stickout,fl),shR=tl.shankD/2,hR=tl.holderD/2,hL=tl.holderLen;
+    const parts=[];if(shR>R+0.05&&so>fl+0.01)parts.push(['shank',shR,fl]);parts.push(['holder',hR,so]);if(spR>hR&&spL>0)parts.push(['spindle',spR,so+hL]);
+    const n=Math.max(1,Math.ceil(V.dist(pv.p,mv.p)/1));let a=pv.p,worst=0,who='';
+    for(let q=1;q<=n;q++){const b=q===n?mv.p:V.lerp(pv.p,mv.p,q/n);B.cutSeg(a,b,tl);const g=at(b);refresh(g,R+cell);a=b;
+      for(const [name,r,h0] of parts){const pen=probe(g,r,h0);if(pen>worst){worst=pen;who=name;}}}
+    if(worst>tol){out.hits++;if(out.first<0)out.first=i;if(worst>out.depth)out.depth=worst;out.why[who]=(out.why[who]||0)+1;mv.shold=worst;}
+  }
+  return out;
+}
+/* Lo cortado contra la pieza (3 ejes, bloque, fresa vertical): se corre el programa completo sobre el material y
+   se compara lo que queda con la pieza, casilla por casilla.
+     gouge  = el programa cortó MÁS ABAJO que la pieza (se la comió): es lo grave.
+     excess = material que quedó ARRIBA de la pieza (sobrante: crestas, rincones donde la fresa no cabe).
+   Para no dar falsas alarmas en paredes inclinadas, cada casilla se compara con la pieza en ella y en sus
+   vecinas: sólo cuenta si se sale del rango de todas. */
+/* Repite el programa sobre el material, del movimiento `from` al `to`. Devuelve cuántos tramos fueron con la fresa inclinada. */
+function cutReplay(B,moves,from,to){
+  const cyl=S.stock.type==='cyl';let tilted=0;
+  for(let i=Math.max(1,from);i<Math.min(moves.length,to);i++){const mv=moves[i],pv=moves[i-1];if(mv.t==='R'||pv.tid!==mv.tid)continue;const tl=toolById(mv.tid);
+    // camino rápido: fresa derecha. En el cilindro sólo vale lejos del eje de giro; cerca (a menos de un diámetro) la fresa
+    // abarca muchos ángulos a la vez y hay que calcularla con su forma verdadera
+    const lejos=!cyl||(B.height(mv.p)>=tl.D&&B.height(pv.p)>=tl.D);
+    if(lejos&&B.aligned(mv.p,mv.a)&&B.aligned(pv.p,pv.a))B.cutSeg(pv.p,mv.p,tl);
+    else{cutTiltedSeg(B,pv.p,pv.a,mv.p,mv.a,tl);tilted++;}} // fresa inclinada (indexado, 3+2, 5 ejes)
+  return tilted;
+}
+const cutCompareReady=()=>!!(S.M&&S.stock&&(S.stock.type==='cyl')===(S.frame!=='top'));
+/* `pre` (opcional): {B, tilted} con el material ya cortado por tandas con cutReplay, para no congelar la pantalla. */
+function cutCompare(moves,pre){
+  const out={checked:false};if(!moves||!moves.length||!S.M||!S.stock)return out;
+  const cyl=S.stock.type==='cyl';if(!cutCompareReady())return out;
+  const B=pre?pre.B:stockTracker(S.stock);if(!B)return out;
+  const tilted=pre?pre.tilted:cutReplay(B,moves,1,moves.length);
+  const M=S.M,G=B.grid(),H=G.H,nx=G.nx,nv=cyl?G.nt:G.ny,cell=G.cell;
+  const k=Math.max(1,Math.ceil(Math.sqrt(nx*nv/60000)));const gx=Math.floor((nx-1)/k)+1,gy=Math.floor((nv-1)/k)+1;
+  // la pieza en la misma cuadrícula (NaN = ahí no hay pieza): vista desde arriba, o su radio visto desde afuera hacia el eje
+  const P=new Float32Array(gx*gy);
+  if(cyl){const Ro=S.stock.r+5;
+    for(let j=0;j<gy;j++){const th=(j*k)*G.dT,sy=Math.sin(th),cz=Math.cos(th);for(let i=0;i<gx;i++){const x=G.x0+(i*k+0.5)*cell;P[j*gx+i]=raycast(M,x,Ro*sy,Ro*cz,0,-sy,-cz,Ro)?Ro-HIT.t:NaN;}}
+  }else{const zTop=M.bmax[2]+5;
+    for(let j=0;j<gy;j++)for(let i=0;i<gx;i++){const x=G.x0+(i*k+0.5)*cell,y=G.y0+(j*k+0.5)*cell;P[j*gx+i]=raycast(M,x,y,zTop,0,0,-1,1e6)?zTop-HIT.t:NaN;}}
+  const tol=0.2;let n=0,ok=0,gougeMax=0,gougeN=0,excessMax=0;const ex=[];let gougeAt=null;
+  const dev=new Float32Array(gx*gy).fill(NaN),alt=new Float32Array(gx*gy); // desviación por casilla (+ sobra, − cortó de más) y altura cortada
+  for(let j=0;j<gy;j++)for(let i=0;i<gx;i++)alt[j*gx+i]=H[(j*k)*nx+i*k];
+  // en el cilindro el ángulo da la vuelta: la última fila es vecina de la primera
+  const j0=cyl?0:1,j1=cyl?gy:gy-1;
+  for(let j=j0;j<j1;j++)for(let i=1;i<gx-1;i++){
+    const zp=P[j*gx+i];if(Number.isNaN(zp))continue;
+    let lo=zp,hi=zp,edge=false;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const jj=cyl?((j+b)%gy+gy)%gy:j+b;const v=P[jj*gx+i+a];if(Number.isNaN(v)){edge=true;continue;}if(v<lo)lo=v;if(v>hi)hi=v;}
+    if(edge)continue; // orilla de la pieza: al lado no hay nada con qué comparar
+    const h=H[(j*k)*nx+i*k];n++;
+    const g=lo-h,e=h-hi; // cuánto más adentro que la pieza / cuánto por fuera de ella
+    if(g>tol){gougeN++;if(g>gougeMax){gougeMax=g;gougeAt=cyl?[G.x0+(i*k+0.5)*cell,(j*k)*G.dT*RAD]:[G.x0+(i*k+0.5)*cell,G.y0+(j*k+0.5)*cell];}}
+    if(e>0){ex.push(e);if(e>excessMax)excessMax=e;}else ex.push(0);
+    if(g<=tol&&e<=tol)ok++;
+    dev[j*gx+i]=g>tol?-g:e>tol?e:0;
+  }
+  if(!n)return out;
+  ex.sort((a,b)=>a-b);
+  const res={checked:true,cyl,tilted,cells:n,within:ok/n*100,tol,gougeMax,gougePct:gougeN/n*100,gougeAt,excessMax,excessP95:ex[Math.min(ex.length-1,Math.floor(ex.length*0.95))]};
+  Object.defineProperty(res,'map',{enumerable:false,value:{cyl,gx,gy,dev,alt,x0:G.x0,y0:G.y0,step:cell*k,off:cell*0.5,dT:cyl?G.dT*k:0}});
+  return res;
+}
+function rapidCheck(moves,st){
+  const out={hits:0,first:-1,why:{},stock:rapidStockCheck(moves)};if(!moves||!S.cloudF||!S.cloudC)return out;
+  const m=S.machine,tcp=useTCP();const chks={};
+  for(let i=1;i<moves.length;i++){
+    const mv=moves[i],pv=moves[i-1];if(mv.t!=='R'||pv.tid!==mv.tid||mv.kfail||pv.kfail)continue;
+    const tl=toolById(mv.tid);const chk=chks[tl.id]||(chks[tl.id]=checker(tl,st));
+    const d=Math.max(V.dist(pv.p,mv.p),V.dist(pv.pm,mv.pm));if(d<0.05)continue;
+    const n=clamp(Math.ceil(d/Math.max(tl.D*0.5,1)),2,48);let w=0;
+    for(let q=1;q<n&&!w;q++){const t=tipOnRapid(pv,mv,q/n,m,tl,tcp);w=chk(t.p,t.a,false);}
+    if(w){out.hits++;out.why[w]=(out.why[w]||0)+1;mv.rhit=w;if(out.first<0)out.first=i;}else if(mv.rhit)delete mv.rhit;
+  }
+  return out;
 }
 function annotateMoves(moves){
   const m=S.machine;let prev=null,jumps=0,cum=0,lenCut=0,limFail=0,changes=0;const tcp=useTCP();

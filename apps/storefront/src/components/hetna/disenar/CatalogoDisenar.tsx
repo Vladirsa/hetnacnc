@@ -12,7 +12,7 @@ import { PROCESOS, type Proceso, SECCIONES, type TarjetaDiseno } from "@/lib/het
 // tarjetas de color. Entre la segunda y la tercera sección va la franja del
 // escaneo 3D (servicio de pago), que se pasa como `franja`.
 
-const TEXTO: Record<Proceso, string> = { laser: "#B34D07", router: "#0F7A4A", "3d": "#0369A1", papel: "#5B21B6" }
+const TEXTO: Record<Proceso, string> = { laser: "#B34D07", fibra: "#BE123C", router: "#0F7A4A", plasma: "#5B21B6", "3d": "#0369A1", papel: "#5B21B6" }
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
 

@@ -30,26 +30,59 @@ import { CAPAS_INICIO, capaFinal } from "@/lib/generador/capas"
 import { DISENOS_FRENTE, MATERIALES, TIRADORES, materialDe } from "@/lib/generador/componentes"
 import type { Frente } from "@/lib/generador/gabinete"
 import { dibujo } from "@/lib/generador/geo2d"
-import { claveDiseno } from "@/lib/generador/piezasTendidas"
+import { claveDiseno, piezasTendidas } from "@/lib/generador/piezasTendidas"
 import { abrirDocumento, abrirPestana, escribirDocumento, htmlEtiquetas, htmlPlanos, htmlPresupuesto, listaCorte, medidasPieza } from "@/lib/generador/planosTaller"
 import { PRECIOS_GUARDADOS, PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO, datosPresupuestoMueble, leerGuardado } from "@/lib/generador/presupuestoMueble"
 import { esAnotacion } from "@/lib/generador/rotulo"
 import { dibujoDXF } from "@/lib/generador/vectores"
-import { NOTA_EQUIVALENCIA, estadoDesdeItem, itemDesdeMueble, tieneEquivalenteEnCuarto } from "@/lib/generador/muebleACuarto"
-import { creditosDescarga, textoCreditos } from "@/lib/hetna/precios-diseno"
-import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
+import { estadoDesdeItem, itemDesdeMueble } from "@/lib/generador/muebleACuarto"
+import { creditosDescarga } from "@/lib/hetna/precios-diseno"
 import { cobrarDescargaMueble, disenarMuebleDesdeTexto, permisoPresupuesto } from "@/lib/muebles/acciones"
 import { DISENOS } from "@/lib/muebles/disenos"
-import { CATEGORIAS, type Categoria, ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, arbol, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
+import { ESTILOS, type EstadoMueble, NOMBRE_FRENTE, PLANTILLAS, type Param, acomodarMueble, catalogoParaIA, estadoDesdeIA, tablerosDe, grosorDe, numerosDePiezas, divisionesDe, maxDivisiones, areaM2, armar, estadoDe, estadoValido, llevaFrentes, paqueteMaquila, plantillaDe, tieneCajones } from "@/lib/muebles/estudio"
 import { trackHerramienta } from "@/lib/analytics/events"
+import { RevisorDiseno } from "./RevisorDiseno"
+import { BarraPasos, type PasoMueble, SiguientePaso, espacioDePaso, pasoDeEspacio } from "./BarraPasos"
+import { SalidasMueble } from "./SalidasMueble"
+import { RecortePiezas } from "./RecortePiezas"
+import { TarjetaPieza } from "./TarjetaPieza"
+import { operacionesDePieza } from "@/lib/muebles/operaciones"
+import { aperturasDeMueble } from "@/lib/muebles/aperturas"
+import { RetazosTrabajo } from "./RetazosTrabajo"
+import { HojasAcomodadas } from "./HojasAcomodadas"
+import { useRetazos } from "./useRetazos"
+import { retazosDeAcomodo } from "@/lib/muebles/retazos"
+import { CatalogoMuebles } from "./CatalogoMuebles"
+import { GrosorReal } from "./GrosorReal"
+import { RecorteZoclo } from "./RecorteZoclo"
+import { useInterior } from "./useInterior"
+import { ListaCorte } from "./ListaCorte"
+import { ligaPieza } from "@/lib/muebles/ligaPieza"
+import { ReglasDelTaller, useReglasTaller } from "./ReglasTaller"
+import { reglasDeInicio, reglasValidas } from "@/lib/generador/reglasTaller"
+import { ArbolEstructura } from "./ArbolEstructura"
+import { arbolEstructura, nodoDe } from "@/lib/muebles/arbolEstructura"
+import { CuboVistas, Dato, Deslizador, Opcion, Pastilla, Titulo, BotonesPaneles } from "./PiezasUi"
+import { type Accion, type Sugerencia, buscarAhorroHoja, revisarRapido } from "@/lib/muebles/revisor"
 
 const ProgramaMuebles = dynamic(() => import("@/components/hetna/generador/programa/ProgramaMuebles").then((x) => x.ProgramaMuebles), { ssr: false })
 import type { ItemEscena } from "@/lib/generador/escenaMuebles"
 import type { EntradaMueble } from "@/components/hetna/generador/programa/ProgramaMuebles"
-const MODOS = ["cuarto", "guiado", "avanzado", "foto"] as const
+const MODOS = ["cuarto", "guiado", "avanzado", "libre", "foto"] as const
 type Modo = (typeof MODOS)[number]
 // En el menú solo hay 3 modos: «Editar pieza por pieza» (avanzado) es parte de Un mueble.
-const MODOS_MENU = ["cuarto", "guiado", "foto"] as const satisfies readonly Modo[]
+const MODOS_MENU = ["cuarto", "guiado", "libre", "foto"] as const satisfies readonly Modo[]
+// Diseño libre: se empieza con un cajón sencillo (dos costados, piso y techo) y se arma tablero por tablero
+const CAJON_LIBRE = (() => {
+  const ancho = 800, fondo = 400, alto = 720, e = 18
+  const tableros = [
+    { nombre: "Costado izquierdo", plano: "lateral" as const, x0: 0, x1: e, y0: 0, y1: fondo, z0: 0, z1: alto },
+    { nombre: "Costado derecho", plano: "lateral" as const, x0: ancho - e, x1: ancho, y0: 0, y1: fondo, z0: 0, z1: alto },
+    { nombre: "Piso", plano: "horizontal" as const, x0: e, x1: ancho - e, y0: 0, y1: fondo, z0: 0, z1: e },
+    { nombre: "Techo", plano: "horizontal" as const, x0: e, x1: ancho - e, y0: 0, y1: fondo, z0: alto - e, z1: alto },
+  ]
+  return { nombre: "Mi diseño", tableros, grosor: e, union: "confirmat" as const, material: "melamina-blanca", tirador: "jaladera" as const, disenoFrente: "liso" as const }
+})()
 const enMenu = (x: Modo) => (x === "avanzado" ? "guiado" : x)
 const Mueble3D = dynamic(() => import("@/components/hetna/generador/Mueble3D"), { ssr: false })
 // Modo Avanzado: el editor pieza por pieza (cocinas en su cuarto, huecos, molduras de frente, planos, presupuesto)
@@ -60,11 +93,6 @@ const NAR = "#F07A1A"
 type Espacio = "diseno" | "despiece" | "hojas"
 type Paso = { estado: EstadoMueble; etiqueta: string; tipo: "inicio" | "medida" | "opcion" }
 
-const ESPACIOS: { id: Espacio; nombre: string }[] = [
-  { id: "diseno", nombre: "Diseño" },
-  { id: "despiece", nombre: "Despiece" },
-  { id: "hojas", nombre: "Hojas" },
-]
 const UNIONES_MUEBLE = [
   { id: "minifix", nombre: "Minifix", nota: "Se arma y desarma" },
   { id: "confirmat", nombre: "Confirmat", nota: "Tornillo 7 × 50" },
@@ -92,7 +120,27 @@ export function EstudioMuebles() {
   const [estado, setEstado] = useState<EstadoMueble>(() => estadoDe(inicial))
   const [pasos, setPasos] = useState<Paso[]>(() => [{ estado: estadoDe(inicial), etiqueta: plantillaDe(inicial).nombre, tipo: "inicio" }])
   const [pos, setPos] = useState(0)
-  const [espacio, setEspacio] = useState<Espacio>("diseno")
+  // los 4 pasos (Diseño, Herrajes, Despiece y hojas, Corte y cotizar) y lo que se ve en el centro
+  const [paso, setPaso] = useState<PasoMueble>(1)
+  const [espacio, setEspacioSolo] = useState<Espacio>("diseno")
+  // la vista 3D como la dejó el usuario, para la propuesta del cliente (el 3D se desmonta al salir de Diseño)
+  const refClave = useRef("")
+  const captura = useRef<((o?: { ancho: number }) => string | null) | null>(null)
+  const foto = useRef<{ de: string; img: string } | null>(null)
+  const tomarFoto = (de: string) => {
+    const img = captura.current?.({ ancho: 1400 })
+    if (img) foto.current = { de, img }
+  }
+  const setEspacio = (e: Espacio) => {
+    if (e !== "diseno") tomarFoto(refClave.current)
+    setEspacioSolo(e)
+    setPaso((p) => pasoDeEspacio(e, p))
+  }
+  const irAPaso = (n: PasoMueble) => {
+    if (n > 2) tomarFoto(refClave.current)
+    setPaso(n)
+    setEspacioSolo((e) => espacioDePaso(n, e))
+  }
   // Cuarto completo (el Estudio de Muebles: varias paredes, plantillas, proyectos y PDF),
   // Un mueble (plantillas y parámetros), Avanzado (el editor pieza por pieza con el mueble de aquí) o Desde una foto
   // ?modo=guiado, avanzado o foto: se abre directo en ese modo (sin montar antes el cuarto completo); el
@@ -117,14 +165,19 @@ export function EstudioMuebles() {
   useEffect(() => {
     if ((MODOS as readonly string[]).includes(modoLiga || "")) setModo(modoLiga as Modo)
   }, [modoLiga])
-  const [categoria, setCategoria] = useState<Categoria>(() => plantillaDe(estado.plantilla).categoria)
-  const [busca, setBusca] = useState("")
   const [pedido, setPedido] = useState("")
   const [pensando, setPensando] = useState(false)
   const [respuestaIA, setRespuestaIA] = useState<{ texto: string; error?: boolean; login?: boolean } | null>(null)
   const [sel, setSel] = useState<number | null>(null)
   const [explotar, setExplotar] = useState(0)
   const [rayosX, setRayosX] = useState(false)
+  const [abierto, setAbierto] = useState(false)
+  const [realista, setRealista] = useState(false)
+  // paneles: el centro partido en dos (3D + despiece u hojas) y los laterales escondidos, en pantalla grande
+  const [dividir, setDividir] = useState(false)
+  const [sinIzq, setSinIzq] = useState(false)
+  const [sinDer, setSinDer] = useState(false)
+  const partido = dividir && espacio !== "diseno"
   const [cotas, setCotas] = useState(true)
   const [vista, setVista] = useState<{ cual: VistaEstandar; n: number }>({ cual: "iso", n: 0 })
   const [ajustar, setAjustar] = useState(0)
@@ -166,7 +219,6 @@ export function EstudioMuebles() {
     const e = d ? estadoValido({ ...estadoDe(d.plantilla), ...d.cambios, nombre: d.nombre }) : null
     if (!e) return
     setEstado(e)
-    setCategoria(plantillaDe(e.plantilla).categoria)
     setSel(null)
     setExplotar(0)
     confirmar(d!.nombre, "inicio", e)
@@ -183,7 +235,6 @@ export function EstudioMuebles() {
     const e = estadoDesdeIA(r.mueble)
     if (!e) return setRespuestaIA({ texto: "No encontré un mueble del catálogo para eso. Prueba con otras palabras.", error: true })
     setEstado(e)
-    setCategoria(plantillaDe(e.plantilla).categoria)
     setSel(null)
     setExplotar(0)
     confirmar(e.nombre, "inicio", e)
@@ -209,7 +260,6 @@ export function EstudioMuebles() {
       const pedido = liga?.get("mueble")
       if (e && (!pedido || pedido !== inicial || e.plantilla === inicial)) {
         setEstado(e)
-        setCategoria(plantillaDe(e.plantilla).categoria)
         setPasos([{ estado: e, etiqueta: e.nombre, tipo: "inicio" }])
         setPos(0)
       }
@@ -252,26 +302,88 @@ export function EstudioMuebles() {
   }, [])
 
   // ---------------- el mueble ----------------
-  const calculado = useDeferredValue(estado)
+  // las reglas del taller (de este navegador o de su cuenta) entran al armar; el diseño guardado no las lleva
+  const taller = useReglasTaller()
+  const diferido = useDeferredValue(estado)
+  const calculado = useMemo(() => (reglasDeInicio(taller.reglas) ? diferido : { ...diferido, reglas: reglasValidas(taller.reglas) }), [diferido, taller.reglas])
   const plantilla = plantillaDe(estado.plantilla)
   const { mueble: m, avisos, escena } = useMemo(() => armar(calculado), [calculado])
   const ok = m.piezas.length > 0 && !m.errores.length
+  // abrir puertas y cajones en el 3D (sólo si el mueble trae alguno y va derecho, sin tramos girados)
+  const aperturas = useMemo(() => { const a = aperturasDeMueble(m); return a.piezas.some(Boolean) && !escena?.colocacion?.length ? a : undefined }, [m, escena])
+  const interior = useInterior({ estado: calculado, m, sel, setSel, cambiar, alPoner: () => { setRama(null); setExplotar(0); if (aperturas) setAbierto(true) } })
   const piezas3D = useMemo(() => m.piezas.map((p) => ({ ...p, color: materialDe(p.material).color, veta: materialDe(p.material).veta })), [m])
-  const grupos = useMemo(() => arbol(m), [m])
+  // árbol de estructura: tocar una rama (una sección, las repisas, un cajón…) la pinta completa en el 3D
+  const raizArbol = useMemo(() => arbolEstructura(calculado.nombre, m.piezas), [m, calculado.nombre])
+  const [rama, setRama] = useState<string | null>(null)
+  const resaltadas = useMemo(() => (rama && sel === null ? nodoDe(raizArbol, rama)?.piezas : undefined), [rama, sel, raizArbol])
+  useEffect(() => {
+    if (rama && !nodoDe(raizArbol, rama)) setRama(null)
+  }, [raizArbol, rama])
   const filas = useMemo(() => (ok ? listaCorte(m) : []), [m, ok])
   const hoja = HOJAS_TABLERO.find((h) => h.id === hojaId) || HOJAS_TABLERO[0]
   const tieneVeta = materialDe(calculado.material).veta
   const conVeta = vetaElegida ?? tieneVeta
-  const acomodo = useMemo(() => (ok ? acomodarMueble(m, { largo: hoja.largo, ancho: hoja.ancho, separacion: 8.35, margen: 10, conVeta, etiquetas: true }) : null), [m, ok, hoja.largo, hoja.ancho, conVeta])
-  // número de cada pieza: el que el acomodo graba en la hoja (por material), no su lugar en la lista
-  const numeroDe = useMemo(() => {
-    const n = new Map<number, number>()
-    for (const h of acomodo?.hojas || []) for (const c of h.colocadas) n.set(Number(c.id.slice(1)), c.n)
-    return n
-  }, [acomodo])
-  const numero = (indice: number) => numeroDe.get(indice) ?? indice + 1
+  // retazos guardados: si se pide, el acomodo los llena primero
+  const misRetazos = useRetazos()
+  const [usarRetazos, setUsarRetazos] = useState(false)
+  const opHojas = useMemo(() => ({ largo: hoja.largo, ancho: hoja.ancho, separacion: taller.reglas.separacionCorte, margen: 10, conVeta, etiquetas: true }), [hoja.largo, hoja.ancho, conVeta, taller.reglas.separacionCorte])
+  const acomodoBase = useMemo(() => (ok ? acomodarMueble(m, opHojas) : null), [m, ok, opHojas])
+  // los recién guardados de este trabajo no cuentan: aún no existen
+  const retazosListos = useMemo(() => misRetazos.inventario.filter((r) => !misRetazos.recientes.includes(r.id)), [misRetazos.inventario, misRetazos.recientes])
+  const olvidarRecientes = misRetazos.olvidarRecientes
+  useEffect(() => olvidarRecientes(), [estado.plantilla, olvidarRecientes])
+  // número de cada pieza: el del acomodo en hojas nuevas (igual con o sin retazos y en un recorte)
+  const numero = useMemo(() => numerosDePiezas(m, acomodoBase), [m, acomodoBase])
+  const acomodo = useMemo(() => (ok && usarRetazos && retazosListos.length ? acomodarMueble(m, { ...opHojas, retazos: retazosListos, numero }) : acomodoBase), [m, ok, opHojas, usarRetazos, retazosListos, acomodoBase, numero])
+  // piezas dañadas: se vuelven a cortar sólo ellas, con su número y en retazos libres
+  const [danadas, setDanadas] = useState<number[]>([])
+  const disenoCorte = useMemo(() => JSON.stringify({ ...calculado, nombre: "", divisiones: divisionesDe(calculado) }), [calculado])
+  useEffect(() => setDanadas([]), [disenoCorte])
+  const marcarDanada = (i: number) => setDanadas((d) => (d.includes(i) ? d.filter((x) => x !== i) : [...d, i]))
+  const recorte = useMemo(() => (ok && danadas.length ? acomodarMueble(m, { ...opHojas, solo: danadas, numero, retazos: misRetazos.inventario.filter((r) => !acomodo?.enRetazos.some((u) => u.id === r.id)) }) : null), [m, ok, danadas, opHojas, numero, misRetazos.inventario, acomodo])
+  const fichaPieza = (i: number) => ({ indice: i, numero: numero(i), nombre: m.piezas[i].nombre, medida: `${medidasPieza(m.piezas[i]).largo} × ${medidasPieza(m.piezas[i]).ancho}` })
   const area = useMemo(() => (ok ? areaM2(m) : 0), [m, ok])
-  const hojasTxt = acomodo ? acomodo.grupos.map((g) => `${g.hojas.length} ${g.hojas.length === 1 ? "hoja" : "hojas"} de ${g.nombre}`) : []
+  const retazos = useMemo(() => (acomodo ? retazosDeAcomodo(acomodo.grupos, { largo: hoja.largo, ancho: hoja.ancho, separacion: opHojas.separacion }) : []), [acomodo, hoja.largo, hoja.ancho, opHojas.separacion])
+  const hojasTxt = acomodoBase ? acomodoBase.grupos.filter((g) => g.hojas.length).map((g) => `${g.hojas.length} ${g.hojas.length === 1 ? "hoja" : "hojas"} de ${g.nombre}`) : []
+
+  // (el revisor mira el acomodo sin retazos)
+  // ---------------- revisor del diseño ----------------
+  // Lo rápido (avisos, piezas que no caben, repisas que se pandean) sale al momento;
+  // «ahorrar una hoja» prueba varias medidas, así que se calcula aparte y sin trabar la pantalla.
+  const entradaRevisor = useMemo(() => (ok && modo === "guiado" ? { estado: calculado, mueble: m, avisos, acomodo: acomodoBase, hoja: { id: hoja.id, largo: hoja.largo, ancho: hoja.ancho }, conVeta } : null), [ok, modo, calculado, m, avisos, acomodoBase, hoja.id, hoja.largo, hoja.ancho, conVeta])
+  const sugerenciasRapidas = useMemo(() => (entradaRevisor ? revisarRapido(entradaRevisor) : []), [entradaRevisor])
+  const [ahorroHoja, setAhorroHoja] = useState<Sugerencia | null>(null)
+  const [buscandoAhorro, setBuscandoAhorro] = useState(false)
+  useEffect(() => {
+    // al cambiar el diseño se borra la sugerencia vieja: no se puede aplicar una medida calculada para otro diseño
+    setAhorroHoja(null)
+    if (!entradaRevisor || !acomodoBase || acomodoBase.noCaben.length) {
+      setBuscandoAhorro(false)
+      return
+    }
+    let vigente = true
+    setBuscandoAhorro(true)
+    const espera = setTimeout(async () => {
+      const r = await buscarAhorroHoja({ estado: entradaRevisor.estado, hoja: entradaRevisor.hoja, conVeta: entradaRevisor.conVeta, hojasActuales: acomodoBase.hojas.length, separacion: opHojas.separacion }, { cede: () => new Promise((f) => setTimeout(f, 0)), cancelado: () => !vigente })
+      if (!vigente) return
+      setAhorroHoja(r)
+      setBuscandoAhorro(false)
+    }, 500)
+    return () => {
+      vigente = false
+      clearTimeout(espera)
+    }
+  }, [entradaRevisor, acomodoBase])
+  const sugerencias = useMemo(() => (ahorroHoja ? [...sugerenciasRapidas.filter((x) => x.nivel !== "info"), ahorroHoja, ...sugerenciasRapidas.filter((x) => x.nivel === "info")] : sugerenciasRapidas), [sugerenciasRapidas, ahorroHoja])
+  const aplicarSugerencia = (a: Accion) => {
+    if (a.tipo === "estado") cambiar(a.cambio, a.etiqueta)
+    else setHojaId(a.id)
+  }
+  const revisarSugerencia = (r: NonNullable<Sugerencia["revisar"]>) => {
+    setEspacio(r.espacio)
+    if (r.pieza !== undefined) setSel(r.pieza)
+  }
   const herrajes = m.compras.filter((c) => !/^Canto/.test(c.nombre))
   useEffect(() => {
     if (sel !== null && sel >= m.piezas.length) setSel(null)
@@ -280,14 +392,15 @@ export function EstudioMuebles() {
   const medSel = piezaSel ? medidasPieza(piezaSel) : null
 
   // ---------------- salidas ----------------
-  const clave = claveDiseno(JSON.stringify({ ...calculado, nombre: "", hoja: hojaId, veta: conVeta }))
+  const clave = claveDiseno(JSON.stringify({ ...calculado, nombre: "", divisiones: undefined, hoja: hojaId, veta: conVeta, ...(divisionesDe(calculado) ? { div: divisionesDe(calculado) } : {}) }))
+  refClave.current = clave
   const pagado = !!pagados[clave]
   const costo = creditosDescarga("mueble", m.piezas.length)
   const nombreArchivo = (estado.nombre || plantilla.nombre).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "mueble"
   // conRotulo: el material escrito al costado de cada hoja (en la descarga sí; al CAM no, ahí no se maquina)
-  const dxfHojas = (conRotulo = true) => {
-    if (!acomodo) return null
-    const d = dibujo(conRotulo ? acomodo.trazos : acomodo.trazos.filter((t) => !esAnotacion(t.capa)))
+  const dxfHojas = (conRotulo = true, a = acomodo) => {
+    if (!a) return null
+    const d = dibujo(conRotulo ? a.trazos : a.trazos.filter((t) => !esAnotacion(t.capa)))
     return dibujoDXF({ ...d, trazos: d.trazos.map((x) => ({ ...x, capa: capaFinal(x.capa, CAPAS_INICIO) })) })
   }
   const bajar = (nombre: string, contenido: string) => {
@@ -305,7 +418,7 @@ export function EstudioMuebles() {
       setAviso(null)
       // Nunca se queda en "Cobrando…": cualquier falla regresa un aviso (ronda 4)
       const r = await cobrarSinTrabarse(() =>
-        cobrarDescargaMueble(clave, `${estado.nombre} ${mm(m.medidas.ancho)} × ${mm(m.medidas.fondo)} × ${mm(m.medidas.alto)} mm, ${estado.grosor} mm`, "mueble", m.piezas.length)
+        cobrarDescargaMueble(clave, `${estado.nombre} ${mm(m.medidas.ancho)} × ${mm(m.medidas.fondo)} × ${mm(m.medidas.alto)} mm, ${grosorDe(estado)} mm`, "mueble", m.piezas.length)
       )
       setCobrando(false)
       if (!r.ok) return setAviso({ texto: r.mensaje, login: r.noAutenticado, creditos: r.saldoInsuficiente })
@@ -315,10 +428,12 @@ export function EstudioMuebles() {
     const dxf = dxfHojas()
     if (dxf) bajar(`${nombreArchivo}-hojas.dxf`, dxf)
   }
-  const alCam = async () => {
-    const dxf = pagado ? dxfHojas(false) : null
+  /** Al CAM 2D: todas las hojas o, con `pieza`, sólo esa pieza (ya con los archivos de corte) */
+  const alCam = async (pieza?: number) => {
+    const una = pieza === undefined ? null : dibujo(piezasTendidas([m.piezas[pieza]]))
+    const dxf = !pagado ? null : una ? dibujoDXF({ ...una, trazos: una.trazos.map((x) => ({ ...x, capa: capaFinal(x.capa, CAPAS_INICIO) })) }) : dxfHojas(false)
     if (!dxf) return
-    const bien = await mandarACam2D(`${nombreArchivo}-hojas.dxf`, dxf, locale, { espesor: estado.grosor })
+    const bien = await mandarACam2D(`${nombreArchivo}-${una ? `pieza-${numero(pieza!)}` : "hojas"}.dxf`, dxf, locale, { espesor: grosorDe(estado) })
     if (!bien) setAviso({ texto: "No se pudo pasar al CAM. Descarga el DXF y súbelo en el CAM 2D." })
   }
   // ---------------- PDF: presupuesto, planos y etiquetas (los mismos que en los otros modos) ----------------
@@ -326,7 +441,7 @@ export function EstudioMuebles() {
   const nombreUnion = UNIONES_MUEBLE.find((u) => u.id === estado.union)?.nombre || estado.union
   const datosDoc = () => {
     const ajustes = leerGuardado(PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO)
-    return { nombre: estado.nombre || plantilla.nombre, m, union: nombreUnion, taller: String(ajustes.taller || "") || undefined, vetaLarga: () => conVeta }
+    return { nombre: estado.nombre || plantilla.nombre, m, union: nombreUnion, taller: String(ajustes.taller || "") || undefined, vetaLarga: () => conVeta, numero, caraArriba: true, ligaPieza: (i: number) => ligaPieza(window.location.origin, locale, calculado, i, numero(i)) }
   }
   const abrirDoc = (html: string) => {
     setAviso(abrirDocumento(html) ? null : { texto: "Permite las ventanas emergentes para ver el documento." })
@@ -335,8 +450,8 @@ export function EstudioMuebles() {
     if (!ok || revisandoPresu) return
     setAviso(null)
     // primero los precios: si faltan, no se gasta el presupuesto gratis del mes en un PDF incompleto
-    const hojas = Object.fromEntries((acomodo?.grupos || []).map((g) => [g.nombre, g.hojas.length]))
-    const p = datosPresupuestoMueble(m, hojas, m.cantoMetros || 0, leerGuardado<Record<string, unknown>>(PRECIOS_GUARDADOS, {}), leerGuardado(PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO))
+    const hojas = Object.fromEntries((acomodoBase?.grupos || []).map((g) => [g.nombre, g.hojas.length]))
+    const p = datosPresupuestoMueble(m, hojas, m.cantoMetros || 0, leerGuardado<Record<string, unknown>>(PRECIOS_GUARDADOS, {}), leerGuardado(PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO), "", calculado.grosor)
     if (p.faltan) return setAviso({ texto: "Faltan precios (canto, herrajes o material) para armar el presupuesto. Ponlos una vez en «Editar pieza por pieza»: se guardan para todos tus muebles." })
     const w = abrirPestana()
     if (!w) return setAviso({ texto: "Permite las ventanas emergentes para ver el documento." })
@@ -348,7 +463,9 @@ export function EstudioMuebles() {
         w.close()
         return setAviso({ texto: r.noAutenticado ? "Inicia sesión para ver el presupuesto: con tu cuenta gratis tienes 1 al mes." : r.mensaje, login: r.noAutenticado, creditos: r.cupo })
       }
-      escribirDocumento(w, htmlPresupuesto(datosDoc(), p))
+      if (espacio === "diseno") tomarFoto(clave)
+      // la foto sólo vale si es de este mismo diseño
+      escribirDocumento(w, htmlPresupuesto(datosDoc(), { ...p, imagen: foto.current?.de === clave ? foto.current.img : undefined }))
     } catch {
       w.close()
       setAviso({ texto: "No se pudo armar el presupuesto. Intenta de nuevo." })
@@ -369,7 +486,6 @@ export function EstudioMuebles() {
     const e = estadoDesdeItem(item, materialDoc)
     if (!e) return
     setEstado(e)
-    setCategoria(plantillaDe(e.plantilla).categoria)
     setSel(null)
     setExplotar(0)
     confirmar(e.nombre, "inicio", e)
@@ -379,7 +495,7 @@ export function EstudioMuebles() {
   }
   const maquilar = () => {
     if (!ok) return
-    const bien = mandarPaqueteACotizador(paqueteMaquila(m, estado.nombre || plantilla.nombre, hojasTxt), locale)
+    const bien = mandarPaqueteACotizador(paqueteMaquila(m, estado.nombre || plantilla.nombre, hojasTxt, calculado.grosor), locale)
     if (!bien) setAviso({ texto: "El mueble es muy grande para mandarlo así. Descarga los archivos y súbelos en el cotizador." })
   }
 
@@ -397,7 +513,7 @@ export function EstudioMuebles() {
         valor={estado[k]}
         limite={limite}
         sufijo={sufijo}
-        cambiar={(v) => setEstado((e) => ({ ...e, [k]: v }))}
+        cambiar={(v) => setEstado((e) => ({ ...e, [k]: v, ...(k === "repisas" ? { repisasEn: undefined } : {}) }))}
         soltar={() => confirmar(`${nombre} ${mm(vivo.current[k])}`)}
       />
     )
@@ -409,7 +525,7 @@ export function EstudioMuebles() {
     if (x === "avanzado" && modo !== "avanzado") setVueltaAvanzado((n) => n + 1)
     setModo(x)
   }
-  const nombreModo = (x: Modo) => (x === "cuarto" ? "Cuarto completo" : x === "guiado" || x === "avanzado" ? "Un mueble" : "Desde una foto")
+  const nombreModo = (x: Modo) => (x === "cuarto" ? "Cuarto completo" : x === "guiado" || x === "avanzado" ? "Un mueble" : x === "libre" ? "Diseño libre 3D" : "Desde una foto")
 
   // el cuarto completo trae su propia barra: el selector de modos va en ella (en lugar de la marca)
   const cuarto = cuartoMontado && (
@@ -469,20 +585,7 @@ export function EstudioMuebles() {
         )}
         {modo === "guiado" && (
         <>
-        <nav aria-label={t("Espacio de trabajo")} className="mx-auto flex items-center gap-1">
-          {ESPACIOS.map((x) => (
-            <button
-              key={x.id}
-              type="button"
-              aria-pressed={espacio === x.id}
-              onClick={() => setEspacio(x.id)}
-              className={`relative px-4 py-1.5 text-[11.5px] font-semibold uppercase tracking-[0.28em] transition ${espacio === x.id ? "text-white" : "text-white/40 hover:text-white/75"}`}
-            >
-              <T>{x.nombre}</T>
-              {espacio === x.id && <span className="absolute inset-x-4 -bottom-0.5 h-[2px] bg-[#F07A1A] shadow-[0_0_10px_#F07A1A] lg:-bottom-[11px]" />}
-            </button>
-          ))}
-        </nav>
+        <BarraPasos paso={paso} alIr={irAPaso} espacio={espacio} alEspacio={setEspacio} avisos={sugerencias.filter((x) => x.nivel !== "info").length} />
         <div className="flex items-center gap-3 font-mono text-[11.5px] tracking-wider text-white/55">
           <span title={m.medidas.fondo > estado.fondo ? t(`Fondo total con puertas y frentes. El cuerpo mide ${mm(estado.fondo)} mm de fondo.`) : undefined}>
             {mm(m.medidas.ancho)} × {mm(m.medidas.fondo)} × {mm(m.medidas.alto)} mm
@@ -501,6 +604,13 @@ export function EstudioMuebles() {
         <div className="min-h-0 flex-1 overflow-y-auto">
           <GeneradorTableros key="foto" enfoque="imagen" />
         </div>
+      ) : modo === "libre" ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="border-b border-white/[0.08] px-4 py-2 text-[12.5px] text-white/70" data-testid="guia-libre">
+            <T>Diseño libre: arrastra para girar el mueble. Toca una pieza y jala sus caras para cambiarle la medida, o usa «+ Agregar» para poner repisas, divisiones, puertas y cajones. El despiece de cada tablero está en «Piezas 2D».</T>
+          </div>
+          <GeneradorTableros key="libre" enfoque="cocina" inicial={CAJON_LIBRE} />
+        </div>
       ) : modo === "avanzado" ? (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="flex flex-wrap items-center gap-3 border-b border-white/[0.08] px-4 py-2 text-[12.5px] text-white/65">
@@ -514,13 +624,13 @@ export function EstudioMuebles() {
           <GeneradorTableros
             key={vueltaAvanzado}
             enfoque="cocina"
-            inicial={{ nombre: estado.nombre, ...tablerosDe(estado), grosor: estado.grosor, union: estado.union, material: estado.material, tirador: estado.tirador, disenoFrente: estado.disenoFrente }}
+            inicial={{ nombre: estado.nombre, ...tablerosDe(estado), grosor: grosorDe(estado), union: estado.union, material: estado.material, tirador: estado.tirador, disenoFrente: estado.disenoFrente }}
           />
         </div>
       ) : (
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* izquierda: plantillas y componentes */}
-        <aside className="flex w-full shrink-0 flex-col gap-5 border-b border-white/[0.08] p-4 lg:w-[248px] lg:overflow-y-auto lg:border-b-0 lg:border-r">
+        <aside className={`flex w-full shrink-0 flex-col gap-5 border-b border-white/[0.08] p-4 lg:w-[248px] lg:overflow-y-auto lg:border-b-0 lg:border-r ${sinIzq ? "lg:hidden" : ""}`}>
           <section>
             <Titulo>Diseña con IA</Titulo>
             <textarea
@@ -552,121 +662,36 @@ export function EstudioMuebles() {
             )}
           </section>
 
-          <section>
-            <Titulo>Mueble</Titulo>
-            <div role="tablist" aria-label={t("Categorías")} className="mb-2.5 grid grid-cols-3 gap-1 rounded-[10px] bg-white/[0.04] p-1 lg:grid-cols-2">
-              {CATEGORIAS.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={categoria === c.id}
-                  onClick={() => setCategoria(c.id)}
-                  className={`rounded-[7px] px-1.5 py-1.5 text-[11px] font-semibold tracking-wide transition ${categoria === c.id ? "bg-white/[0.1] text-white" : "text-white/45 hover:text-white/80"}`}
-                >
-                  <T>{c.nombre}</T>
-                </button>
-              ))}
-            </div>
-            <div className="grid grid-cols-3 gap-1.5 lg:grid-cols-2">
-              {PLANTILLAS.filter((p) => p.categoria === categoria).map((p) => {
-                const activa = estado.plantilla === p.id
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    aria-pressed={activa}
-                    title={t(p.nota)}
-                    onClick={() => elegirPlantilla(p.id)}
-                    className={`group flex flex-col items-center gap-1.5 rounded-[10px] border px-2 py-2.5 transition ${activa ? "border-[#F07A1A] bg-[#F07A1A]/[0.08] text-white" : "border-white/[0.08] text-white/60 hover:border-white/25 hover:text-white"}`}
-                  >
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={activa ? NAR : "currentColor"} strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d={p.icono} />
-                    </svg>
-                    <span className="text-center text-[11.5px] font-medium leading-tight tracking-wide">
-                      <T>{p.nombre}</T>
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </section>
+          <CatalogoMuebles plantilla={estado.plantilla} nombre={estado.nombre} alBlanco={elegirPlantilla} alDiseno={abrirDiseno} />
 
-          <section>
-            <Titulo>{`Diseños listos · ${DISENOS.length}`}</Titulo>
-            <input
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-              placeholder={t("Buscar: cocina, cama, mostrador…")}
-              aria-label={t("Buscar diseños")}
-              className="mb-2 w-full rounded-[8px] border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[12.5px] text-white outline-none placeholder:text-white/35 focus:border-[#F07A1A]"
+          <section className="min-h-0">
+            <Titulo>Estructura del mueble</Titulo>
+            <ArbolEstructura
+              raiz={raizArbol}
+              pieza={sel}
+              rama={sel === null ? rama : null}
+              alTocarPieza={(i) => {
+                setRama(null)
+                setSel(sel === i ? null : i)
+                setEspacio("diseno")
+              }}
+              alTocarRama={(id) => {
+                setSel(null)
+                setRama(rama === id && sel === null ? null : id)
+                setEspacio("diseno")
+              }}
             />
-            <ul className="flex max-h-[260px] flex-col overflow-y-auto pr-1">
-              {DISENOS.filter((d) => {
-                const q = busca.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-                if (q) return d.nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q)
-                return plantillaDe(d.plantilla).categoria === categoria
-              }).map((d) => (
-                <li key={d.id}>
-                  <button
-                    type="button"
-                    onClick={() => abrirDiseno(d.id)}
-                    className={`flex w-full items-center gap-2 rounded-[6px] px-2 py-1.5 text-left text-[12.5px] transition hover:bg-white/[0.05] ${estado.nombre === d.nombre ? "text-[#F7A45C]" : "text-white/70"}`}
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 opacity-70">
-                      <path d={plantillaDe(d.plantilla).icono} />
-                    </svg>
-                    <span className="truncate">
-                      <T>{d.nombre}</T>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="hidden min-h-0 lg:block">
-            <Titulo>Componentes</Titulo>
-            <ul className="flex flex-col gap-3">
-              {grupos.map((g) => (
-                <li key={g.id}>
-                  <span className="mb-1 flex items-center justify-between text-[12px] font-semibold text-white/75">
-                    <T>{g.nombre}</T>
-                    <span className="font-mono text-[10.5px] text-white/35">{g.piezas.length}</span>
-                  </span>
-                  <ul className="ml-1 border-l border-white/10">
-                    {g.piezas.map((p) => (
-                      <li key={p.indice}>
-                        <button
-                          type="button"
-                          aria-pressed={sel === p.indice}
-                          onClick={() => {
-                            setSel(sel === p.indice ? null : p.indice)
-                            setEspacio("diseno")
-                          }}
-                          className={`flex w-full items-center gap-2 py-1 pl-3 text-left text-[12.5px] transition ${sel === p.indice ? "text-white" : "text-white/50 hover:text-white/85"}`}
-                        >
-                          <span className={`h-[7px] w-[7px] shrink-0 border ${sel === p.indice ? "border-[#F07A1A] bg-[#F07A1A]" : "border-white/35"}`} />
-                          <span className="truncate">
-                            <T>{p.nombre}</T>
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ul>
           </section>
         </aside>
 
         {/* centro */}
         <section className="relative flex min-h-[62vh] min-w-0 flex-1 flex-col lg:min-h-0">
-          {espacio === "diseno" && (
-            <div className="relative flex min-h-0 flex-1 flex-col bg-[#0F151E]">
+          <div className={partido ? "flex min-h-0 flex-1 flex-col lg:flex-row" : "contents"}>
+          {(espacio === "diseno" || dividir) && (
+            <div className={`relative flex min-h-0 flex-1 flex-col bg-[#0F151E] ${partido ? "hidden min-w-0 overflow-hidden lg:flex lg:w-1/2 lg:flex-none lg:border-r lg:border-white/[0.08]" : ""}`}>
               <div className="relative min-h-[320px] flex-1">
               {ok ? (
-                <Mueble3D piezas={piezas3D} accesorios={m.accesorios} colocacion={escena?.colocacion} ambiente={escena?.ambiente} seleccion={sel} explotar={explotar} rayosX={rayosX} cotas={cotas} editable={false} ajustar={ajustar} vista={vista} alSeleccionar={(i) => setSel(i)} />
+                <Mueble3D piezas={piezas3D} accesorios={m.accesorios} colocacion={escena?.colocacion} ambiente={escena?.ambiente} seleccion={sel} resaltar={resaltadas} explotar={explotar} abrir={abierto ? 1 : 0} aperturas={aperturas} capturar={captura} rayosX={rayosX} realista={realista} cotas={cotas && !realista && !abierto} editable={false} ajustar={ajustar} vista={vista} punto={interior.punto} tirable={interior.tirable} alSeleccionar={(i, p) => { setRama(null); setSel(i); interior.alTocar(i, p) }} />
               ) : (
                 <div className="grid h-full place-items-center px-6 text-center text-[14px] text-white/55">
                   <T>{m.errores[0] || "Elige un mueble."}</T>
@@ -675,32 +700,13 @@ export function EstudioMuebles() {
               {/* viñeta: funde la vista con el resto de la pantalla */}
               <div className="vineta-estudio pointer-events-none absolute inset-0" />
 
+              {(interior.aviso || interior.punto) && <p role="status" className="absolute left-3 right-[104px] top-3 m-0 w-fit max-w-[420px] lg:inset-x-4 lg:bottom-3 lg:top-auto lg:mx-auto rounded-[10px] bg-[#0B0E13]/90 px-3.5 py-2 text-center text-[12.5px] text-white/90"><T>{interior.aviso || "Toca «+ Repisa» para ponerla en este punto."}</T></p>}
+
               {/* cubo de vistas */}
               <CuboVistas actual={vista.cual} elegir={(cual) => setVista((v) => ({ cual, n: v.n + 1 }))} />
 
               {/* pieza elegida */}
-              {piezaSel && medSel && (
-                <div className="absolute left-4 top-4 w-[220px] rounded-[12px] border border-[#F07A1A]/50 bg-[#0B0E13]/85 p-3 backdrop-blur">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#F07A1A]">
-                    <T>Pieza</T> {String(numero(sel!)).padStart(2, "0")}
-                  </span>
-                  <p className="m-0 mt-1 text-[14px] font-semibold text-white">
-                    <T>{piezaSel.nombre}</T>
-                  </p>
-                  <dl className="m-0 mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12px]">
-                    <dt className="text-white/45"><T>Medida</T></dt>
-                    <dd className="m-0 text-right font-mono text-white/90">
-                      {medSel.largo} × {medSel.ancho} · {medSel.grosor} mm
-                    </dd>
-                    <dt className="text-white/45"><T>Material</T></dt>
-                    <dd className="m-0 truncate text-right text-white/90"><T>{materialDe(piezaSel.material).nombre}</T></dd>
-                    <dt className="text-white/45"><T>Canto</T></dt>
-                    <dd className="m-0 text-right font-mono text-white/90">{medSel.canto}</dd>
-                    <dt className="text-white/45"><T>Barrenos</T></dt>
-                    <dd className="m-0 text-right font-mono text-white/90">{piezaSel.barrenos.length + piezaSel.cantos.length}</dd>
-                  </dl>
-                </div>
-              )}
+              {piezaSel && medSel && <TarjetaPieza numero={numero(sel!)} nombre={piezaSel.nombre} medida={`${medSel.largo} × ${medSel.ancho} · ${medSel.grosor} mm`} material={materialDe(piezaSel.material).nombre} canto={medSel.canto} operaciones={operacionesDePieza(piezaSel)} alCam={pagado ? () => alCam(sel!) : undefined} lugar={interior.lugar} danada={danadas.includes(sel!)} alMarcarDanada={() => marcarDanada(sel!)} />}
 
               </div>
 
@@ -712,6 +718,9 @@ export function EstudioMuebles() {
                   <input type="range" min={0} max={1} step={0.01} value={explotar} onChange={(e) => setExplotar(Number(e.target.value))} className="hs-rango w-[92px] sm:w-[130px]" style={{ ["--p" as string]: `${explotar * 100}%` }} aria-label={t("Separar las piezas")} />
                 </label>
                 <span className="hidden h-4 w-px bg-white/12 sm:block" />
+                {interior.puedePoner && <Pastilla activo={!!interior.punto} onClick={interior.ponerRepisa}>+ Repisa</Pastilla>}
+                {aperturas && <Pastilla activo={abierto} onClick={() => setAbierto(!abierto)}>Abrir</Pastilla>}
+                <Pastilla activo={realista} onClick={() => setRealista(!realista)}>Realista</Pastilla>
                 <Pastilla activo={rayosX} onClick={() => setRayosX(!rayosX)}>Rayos X</Pastilla>
                 <Pastilla activo={cotas} onClick={() => setCotas(!cotas)}>Cotas</Pastilla>
                 <Pastilla activo={false} onClick={() => setAjustar((n) => n + 1)}>Encuadrar</Pastilla>
@@ -721,71 +730,13 @@ export function EstudioMuebles() {
           )}
 
           {espacio === "despiece" && (
-            <div className="min-h-0 flex-1 overflow-auto p-5">
-              <Titulo>Lista de corte</Titulo>
-              <table className="w-full min-w-[620px] border-collapse text-[13px]">
-                <thead>
-                  <tr className="text-left text-[10px] uppercase tracking-[0.2em] text-white/40">
-                    {["#", "Pieza", "Largo", "Ancho", "Grosor", "Cant.", "Material", "Canto", "Barrenos"].map((h) => (
-                      <th key={h} className="border-b border-white/10 px-2 py-2 font-semibold">
-                        <T>{h}</T>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {filas.map((f, i) => {
-                    const elegida = sel !== null && f.nums.includes(sel + 1)
-                    const nums = f.nums.map((n) => numero(n - 1)).sort((a, b) => a - b)
-                    return (
-                      <tr key={i} onClick={() => setSel(f.nums[0] - 1)} className={`cursor-pointer border-b border-white/[0.06] transition hover:bg-white/[0.04] ${elegida ? "bg-[#F07A1A]/[0.08]" : ""}`}>
-                        <td className="whitespace-nowrap px-2 py-2 font-mono text-[11.5px] text-white/40" title={nums.join(" ")}>
-                          {nums.slice(0, 3).join(" ")}
-                          {nums.length > 3 ? " …" : ""}
-                        </td>
-                        <td className="px-2 py-2 text-white/90" title={f.nombres.join(", ")}>
-                          <T>{f.nombres[0]}</T>
-                          {f.nombres.length > 1 && <span className="text-white/45"> +{f.nombres.length - 1}</span>}
-                        </td>
-                        <td className="px-2 py-2 font-mono text-white">{f.largo}</td>
-                        <td className="px-2 py-2 font-mono text-white">{f.ancho}</td>
-                        <td className="px-2 py-2 font-mono text-white/70">{f.grosor}</td>
-                        <td className="px-2 py-2 font-mono text-[#F7A45C]">×{f.nums.length}</td>
-                        <td className="whitespace-nowrap px-2 py-2 text-white/70"><T>{f.material}</T></td>
-                        <td className="px-2 py-2 font-mono text-white/70">{f.canto}</td>
-                        <td className="px-2 py-2 font-mono text-white/70">{f.barrenos || "—"}</td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-              <p className="mt-3 text-[12px] text-white/40">
-                <T>Canto: L = orillas largas, C = orillas cortas. Medidas en mm. «+2» junto al nombre: hay otras piezas iguales (pasa el cursor para verlas).</T>
-              </p>
-              {m.medidas.fondo > estado.fondo && (
-                <p className="mt-1.5 text-[12px] text-white/40">
-                  <T>{`El fondo que eliges (${mm(estado.fondo)} mm) es el del cuerpo: costados y piso miden eso. Arriba dice ${mm(m.medidas.fondo)} mm porque las puertas y frentes suman su grueso al frente.`}</T>
-                </p>
-              )}
-              {herrajes.length > 0 && (
-                <>
-                  <div className="mt-7" />
-                  <Titulo>Herrajes y compras</Titulo>
-                  <ul className="grid gap-x-8 gap-y-1.5 text-[13px] sm:grid-cols-2">
-                    {herrajes.map((c, i) => (
-                      <li key={i} className="flex items-baseline justify-between gap-3 border-b border-white/[0.06] py-1.5">
-                        <span className="text-white/80"><T>{c.nombre}</T></span>
-                        <span className="font-mono text-[#F7A45C]">×{c.cantidad}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
+            <div className="min-h-0 min-w-0 flex-1 overflow-auto p-5">
+              <ListaCorte filas={filas} sel={sel} setSel={setSel} numero={numero} herrajes={herrajes} notaFondo={m.medidas.fondo > estado.fondo ? `El fondo que eliges (${mm(estado.fondo)} mm) es el del cuerpo: costados y piso miden eso. Arriba dice ${mm(m.medidas.fondo)} mm porque las puertas y frentes suman su grueso al frente.` : null} />
             </div>
           )}
 
           {espacio === "hojas" && (
-            <div className="min-h-0 flex-1 overflow-auto p-5">
+            <div className="min-h-0 min-w-0 flex-1 overflow-auto p-5">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 [&>h2]:mb-0">
                 <Titulo>Acomodo en hojas</Titulo>
                 <label className="ml-auto flex cursor-pointer items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-white/45" title={t("Con veta, las piezas no se giran en la hoja: se ve pareja, pero puede usar más hojas.")}>
@@ -804,43 +755,15 @@ export function EstudioMuebles() {
                 </label>
               </div>
               {acomodo?.noCaben.length ? <p className="mb-3 rounded-[8px] bg-[#3A1F12] px-3 py-2 text-[12.5px] text-[#FBD3B5]"><T>No caben en esta hoja:</T> {acomodo.noCaben.join(", ")}</p> : null}
-              <div className="flex flex-col gap-7">
-                {acomodo?.grupos.map((g) => (
-                  <div key={g.nombre}>
-                    <span className="mb-2 flex items-baseline justify-between text-[12.5px] text-white/75">
-                      <T>{g.nombre}</T>
-                      <span className="font-mono text-[11.5px] text-white/45">
-                        {g.hojas.length} × {hoja.largo} × {hoja.ancho} · {Math.round(g.aprovechamiento * 100)}%
-                      </span>
-                    </span>
-                    <div className="grid gap-4 xl:grid-cols-2">
-                      {g.hojas.map((h, i) => (
-                        <svg key={i} viewBox={`-6 -6 ${hoja.largo + 12} ${hoja.ancho + 12}`} className="w-full rounded-[6px] bg-[#0F151E]" role="img" aria-label={`${t("Hoja")} ${i + 1}`}>
-                          <rect x={0} y={0} width={hoja.largo} height={hoja.ancho} fill="none" stroke="#E6ECF5" strokeOpacity={0.35} strokeWidth={3} />
-                          {h.colocadas.map((c) => {
-                            const elegida = sel !== null && c.id === `p${sel}`
-                            return (
-                              <g key={`${c.id}-${c.n}`} onClick={() => setSel(Number(c.id.slice(1)))} style={{ cursor: "pointer" }}>
-                                <rect x={c.x} y={hoja.ancho - c.y - c.h} width={c.w} height={c.h} fill={elegida ? NAR : "#E6ECF5"} fillOpacity={elegida ? 0.3 : 0.07} stroke={elegida ? NAR : "#E6ECF5"} strokeOpacity={elegida ? 1 : 0.6} strokeWidth={3} />
-                                {Math.min(c.w, c.h) > 90 && (
-                                  <text x={c.x + c.w / 2} y={hoja.ancho - c.y - c.h / 2 + 16} textAnchor="middle" fontSize={46} fontFamily="ui-monospace, monospace" fill="#E6ECF5" fillOpacity={0.6}>
-                                    {c.n}
-                                  </text>
-                                )}
-                              </g>
-                            )
-                          })}
-                        </svg>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
+              {acomodo && <HojasAcomodadas acomodo={acomodo} hoja={hoja} retazos={retazos} sel={sel} alElegir={setSel} tablero={(i) => materialDe(m.piezas[i]?.material || "")} />}
               <p className="mt-4 text-[12px] text-white/40">
                 <T>El número de cada pieza es el de la lista de corte y va grabado en la hoja. Separación de 8 mm entre piezas (fresa de 1/4″) y 10 mm de margen.</T>
               </p>
+              {ok && acomodo && <RecortePiezas marcadas={danadas.filter((i) => i < m.piezas.length).map(fichaPieza)} elegida={sel !== null && sel < m.piezas.length && !danadas.includes(sel) ? fichaPieza(sel) : null} alMarcar={marcarDanada} alQuitar={marcarDanada} alLimpiar={() => setDanadas([])} recorte={recorte} hoja={hoja} sel={sel} alElegir={setSel} pagado={pagado} dxf={(r) => (pagado ? dxfHojas(r, recorte) : null)} nombreArchivo={nombreArchivo} alCam={(dxf) => mandarACam2D(`${nombreArchivo}-recorte.dxf`, dxf, locale, { espesor: grosorDe(estado) })} />}
+              {ok && acomodo && <RetazosTrabajo retazos={retazos} origen={estado.nombre || plantilla.nombre} inventario={misRetazos.inventario} cambiar={misRetazos.cambiar} fallo={misRetazos.fallo} cuenta={misRetazos.cuenta} locale={locale} recientes={misRetazos.recientes} usar={usarRetazos && retazosListos.length > 0} alUsar={setUsarRetazos} usados={[...acomodo.enRetazos, ...(recorte?.enRetazos || [])].map((r) => r.id)} hojasAhorradas={Math.max(0, (acomodoBase?.hojas.length || 0) - acomodo.hojas.length)} />}
             </div>
           )}
+          </div>
 
           {/* historial */}
           <div className="flex items-center gap-4 border-t border-white/[0.08] px-4 py-2.5">
@@ -870,6 +793,7 @@ export function EstudioMuebles() {
                 )
               })}
             </ol>
+            <BotonesPaneles sinIzq={sinIzq} sinDer={sinDer} dividir={dividir} puedeDividir={espacio !== "diseno"} alIzq={() => setSinIzq(!sinIzq)} alDer={() => setSinDer(!sinDer)} alDividir={() => setDividir(!dividir)} />
             <span className="shrink-0 font-mono text-[11px] tracking-wider text-white/45">
               <span className="hidden text-white/70 md:inline"><T>{pasos[pos]?.etiqueta || ""}</T> · </span>
               {String(pos + 1).padStart(2, "0")} / {String(pasos.length).padStart(2, "0")}
@@ -878,15 +802,19 @@ export function EstudioMuebles() {
         </section>
 
         {/* derecha: parámetros y salida */}
-        <aside className="flex w-full shrink-0 flex-col border-t border-white/[0.08] lg:w-[328px] lg:border-l lg:border-t-0">
+        <aside className={`flex w-full shrink-0 flex-col border-t border-white/[0.08] lg:w-[328px] lg:border-l lg:border-t-0 ${sinDer ? "lg:hidden" : ""}`}>
           <div className="flex min-h-0 flex-1 flex-col gap-5 p-4 lg:overflow-y-auto">
+            {paso === 1 && (
+            <>
             <section className="flex flex-col gap-3">
               <Titulo>Parámetros</Titulo>
               {deslizador("ancho")}
               {deslizador("fondo")}
               {deslizador("alto")}
               {conCajones ? deslizador("cajones") : deslizador("repisas")}
+              {maxDivisiones(estado) > 0 && <Deslizador key={`${plantilla.id}-div`} etiqueta="Divisiones" valor={divisionesDe(estado)} limite={{ min: 0, max: maxDivisiones(estado), paso: 1 }} sufijo="" cambiar={(v) => setEstado((e) => ({ ...e, divisiones: v || undefined, divisionesEn: undefined }))} soltar={() => confirmar(`Divisiones ${divisionesDe(vivo.current)}`)} />}
               {deslizador("zoclo")}
+              <RecorteZoclo estado={estado} cambiar={cambiar} />
               {plantilla.cocina && (
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   <Opcion activo={estado.conAltos} onClick={() => cambiar({ conAltos: !estado.conAltos }, estado.conAltos ? "Sin altos" : "Con altos")}>
@@ -943,13 +871,6 @@ export function EstudioMuebles() {
                 {frentes && (
                   <>
                     <div className="mt-1 flex flex-wrap gap-1.5">
-                      {TIRADORES.map((x) => (
-                        <Opcion key={x.id} activo={estado.tirador === x.id} titulo={x.nota} onClick={() => cambiar({ tirador: x.id }, x.nombre)}>
-                          {x.nombre}
-                        </Opcion>
-                      ))}
-                    </div>
-                    <div className="mt-1 flex flex-wrap gap-1.5">
                       {DISENOS_FRENTE.map((x) => (
                         <Opcion key={x.id} activo={estado.disenoFrente === x.id} titulo={x.nota} onClick={() => cambiar({ disenoFrente: x.id }, x.nombre)}>
                           {x.nombre}
@@ -978,17 +899,36 @@ export function EstudioMuebles() {
                 ))}
               </div>
               <span className="text-[12.5px] text-white/65">
-                <T>{materialDe(estado.material).nombre}</T> · {estado.grosor} mm
+                <T>{materialDe(estado.material).nombre}</T> · {grosorDe(estado)} mm
               </span>
               <div className="flex gap-1.5">
                 {[15, 16, 18].map((g) => (
-                  <Opcion key={g} activo={estado.grosor === g} onClick={() => cambiar({ grosor: g }, `Grosor ${g}`)}>
+                  <Opcion key={g} activo={estado.grosor === g} onClick={() => cambiar({ grosor: g, grosorReal: undefined }, `Grosor ${g}`)}>
                     {`${g} mm`}
                   </Opcion>
                 ))}
               </div>
+              <GrosorReal nominal={estado.grosor} real={estado.grosorReal} alCambiar={(real) => cambiar({ grosorReal: real }, real === undefined ? `Grosor ${estado.grosor}` : `Grosor real ${real}`)} />
             </section>
 
+            </>
+            )}
+
+            {paso === 2 && (
+            <>
+            <ReglasDelTaller reglas={taller.reglas} guardar={taller.guardar} cuenta={taller.cuenta} locale={locale} />
+            {frentes && (
+              <section className="flex flex-col gap-2">
+                <Titulo>Jaladera</Titulo>
+                <div className="flex flex-wrap gap-1.5">
+                  {TIRADORES.map((x) => (
+                    <Opcion key={x.id} activo={estado.tirador === x.id} titulo={x.nota} onClick={() => cambiar({ tirador: x.id }, x.nombre)}>
+                      {x.nombre}
+                    </Opcion>
+                  ))}
+                </div>
+              </section>
+            )}
             <section className="flex flex-col gap-2">
               <Titulo>Unión</Titulo>
               <div className="flex flex-wrap gap-1.5">
@@ -1006,70 +946,35 @@ export function EstudioMuebles() {
             </section>
 
             <section className="flex flex-col gap-1.5">
+              <Titulo>Herrajes y compras</Titulo>
+              {herrajes.length ? herrajes.map((c, i) => <Dato key={i} nombre={c.nombre} valor={`×${c.cantidad}`} />) : <p className="m-0 text-[12.5px] text-white/50"><T>Este mueble no lleva herrajes.</T></p>}
+              {m.cantoMetros > 0 && <Dato nombre="Canto" valor={`${m.cantoMetros} m`} />}
+            </section>
+            </>
+            )}
+
+            {paso >= 3 && (
+            <>
+            <section className="flex flex-col gap-1.5">
               <Titulo>Resumen</Titulo>
               <Dato nombre="Tablero" valor={`${area.toFixed(2)} m²`} />
-              {acomodo?.grupos.map((g) => <Dato key={g.nombre} nombre={g.nombre} valor={`${g.hojas.length} ${g.hojas.length === 1 ? t("hoja") : t("hojas")}`} />)}
-              {acomodo && <Dato nombre="Aprovechamiento" valor={`${Math.round(acomodo.aprovechamiento * 100)}%`} acento />}
+              {acomodo?.grupos.filter((g) => g.hojas.length).map((g) => <Dato key={g.nombre} nombre={g.nombre} valor={`${g.hojas.length} ${g.hojas.length === 1 ? t("hoja") : t("hojas")}`} />)}
+              {acomodo && acomodo.hojas.length > 0 && <Dato nombre="Aprovechamiento" valor={`${Math.round(acomodo.aprovechamiento * 100)}%`} acento />}
               {m.cantoMetros > 0 && <Dato nombre="Canto" valor={`${m.cantoMetros} m`} />}
               {herrajes.slice(0, 4).map((c, i) => <Dato key={i} nombre={c.nombre} valor={`×${c.cantidad}`} />)}
-              {avisos.slice(0, 2).map((a, i) => (
-                <p key={i} className="m-0 mt-1 text-[11.5px] leading-snug text-[#F7B27A]">
-                  <T>{a}</T>
-                </p>
-              ))}
             </section>
+
+            <RevisorDiseno sugerencias={sugerencias} buscando={buscandoAhorro} alAplicar={aplicarSugerencia} alRevisar={revisarSugerencia} />
+            </>
+            )}
           </div>
 
-          {/* salida */}
-          <div className="flex flex-col gap-2 border-t border-white/[0.08] p-4">
-            <button type="button" onClick={maquilar} disabled={!ok} className="rounded-[10px] bg-[#F07A1A] px-4 py-3 text-[13px] font-bold uppercase tracking-[0.18em] text-[#0B0E13] shadow-[0_0_24px_rgba(240,122,26,.35)] transition hover:bg-[#FF8B2E] disabled:opacity-40">
-              <T>Mandar a maquilar</T>
-            </button>
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={descargar} disabled={!ok || cobrando} className="rounded-[10px] border border-white/15 px-3 py-2.5 text-[12px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-40">
-                {cobrando ? t("Cobrando…") : pagado ? t("Descargar DXF") : `${t("Archivos de corte")} · ${textoCreditos(costo)} (${precioCreditosTexto(costo)})`}
-              </button>
-              <button type="button" onClick={alCam} disabled={!pagado} title={pagado ? undefined : t("Se activa al descargar los archivos de corte.")} className="rounded-[10px] border border-white/15 px-3 py-2.5 text-[12px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-35">
-                <T>Abrir en el CAM</T> →
-              </button>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <button type="button" onClick={verPresupuesto} disabled={!ok || revisandoPresu} className="rounded-[10px] border border-white/15 px-2 py-2 text-[11.5px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-40">
-                {revisandoPresu ? t("Preparando…") : t("Presupuesto PDF")}
-              </button>
-              <button type="button" onClick={() => abrirDoc(htmlPlanos(datosDoc()))} disabled={!ok} className="rounded-[10px] border border-white/15 px-2 py-2 text-[11.5px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-40">
-                <T>Planos PDF</T>
-              </button>
-              <button type="button" onClick={() => abrirDoc(htmlEtiquetas(datosDoc(), 1))} disabled={!ok} className="rounded-[10px] border border-white/15 px-2 py-2 text-[11.5px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-40">
-                <T>Etiquetas PDF</T>
-              </button>
-            </div>
-            {!pagado && !aviso && (
-              // Se avisa antes de tocar, no hasta el error (prueba 2 con 20 celulares, dic 2026)
-              <p className="m-0 text-[11.5px] leading-snug text-white/55">
-                <T>Diseñar es libre. Los archivos de corte se descargan con tu cuenta gratis y créditos.</T>
-              </p>
-            )}
-            {aviso && (
-              <p role="status" className="m-0 text-[12px] leading-snug text-[#F6B8AE]">
-                <T>{aviso.texto}</T>{" "}
-                {aviso.login && <Link href={`/${locale}/login?volver=${encodeURIComponent(typeof window !== "undefined" ? window.location.pathname + window.location.search : `/${locale}/cam/muebles`)}`} className="underline"><T>Iniciar sesión</T></Link>}
-                {aviso.creditos && <Link href={`/${locale}/user/creditos`} className="underline"><T>Comprar créditos</T></Link>}
-              </p>
-            )}
-            {tieneEquivalenteEnCuarto(estado.plantilla) && (
-              <button type="button" onClick={alCuarto} disabled={!ok} className="rounded-[10px] border border-white/15 px-3 py-2 text-[12px] font-semibold text-white/85 transition hover:border-white/40 disabled:opacity-40" title={t("Lo pasa al Cuarto completo con sus medidas, frente, repisas, cajones y color. Ahí lo mueves, le cambias piezas y lo juntas con otros muebles. El zoclo, el grosor y el diseño del frente son los del proyecto del cuarto.")}>
-                <T>Meterlo al Cuarto completo</T> <span aria-hidden="true">→</span>
-              </button>
-            )}
-            {tieneEquivalenteEnCuarto(estado.plantilla) && NOTA_EQUIVALENCIA[estado.plantilla] && (
-              <p className="m-0 text-[11.5px] leading-snug text-white/50"><T>{NOTA_EQUIVALENCIA[estado.plantilla]}</T></p>
-            )}
-            <p className="m-0 text-[11.5px] leading-snug text-white/40">
-              <T>Diseñar y cotizar con talleres es gratis.</T>{" "}
-              <button type="button" onClick={() => { setVueltaAvanzado((n) => n + 1); setModo("avanzado") }} className="text-white/60 underline hover:text-white"><T>Editar pieza por pieza</T></button>
-            </p>
-          </div>
+          {/* salida: completa en el paso 4; antes, el botón que lleva al paso que sigue */}
+          {paso === 4 ? (
+            <SalidasMueble ok={ok} plantilla={estado.plantilla} locale={locale} cobrando={cobrando} pagado={pagado} costo={costo} revisandoPresu={revisandoPresu} aviso={aviso} maquilar={maquilar} descargar={descargar} alCam={() => alCam()} verPresupuesto={verPresupuesto} alPlanos={() => abrirDoc(htmlPlanos(datosDoc()))} alEtiquetas={() => abrirDoc(htmlEtiquetas(datosDoc(), 1))} alCuarto={alCuarto} alAvanzado={() => { setVueltaAvanzado((n) => n + 1); setModo("avanzado") }} />
+          ) : (
+            <SiguientePaso paso={paso} alIr={irAPaso} />
+          )}
         </aside>
       </div>
 
@@ -1086,131 +991,5 @@ export function EstudioMuebles() {
     </div>
     )}
     </>
-  )
-}
-
-// ---------------------------------------------------------------------
-// Piezas de la interfaz
-// ---------------------------------------------------------------------
-
-function Titulo({ children }: { children: string }) {
-  return (
-    <h2 className="m-0 mb-2.5 text-[10px] font-semibold uppercase tracking-[0.3em] text-white/40">
-      <T>{children}</T>
-    </h2>
-  )
-}
-
-function Deslizador({ etiqueta, valor, limite, sufijo, cambiar, soltar }: { etiqueta: string; valor: number; limite: { min: number; max: number; paso: number }; sufijo: string; cambiar: (v: number) => void; soltar: () => void }) {
-  const t = useT()
-  const [texto, setTexto] = useState<string | null>(null)
-  const p = ((valor - limite.min) / (limite.max - limite.min)) * 100
-  const aplicarTexto = () => {
-    if (texto === null) return
-    const v = parseFloat(texto.replace(",", "."))
-    if (Number.isFinite(v)) cambiar(Math.min(limite.max, Math.max(limite.min, Math.round(v))))
-    setTexto(null)
-    // el historial lee el estado ya actualizado
-    setTimeout(soltar, 0)
-  }
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between">
-        <span className="text-[13px] text-white/70">
-          <T>{etiqueta}</T>
-        </span>
-        <span className="flex items-baseline gap-1 font-mono text-[13px] text-white">
-          <input
-            type="text"
-            inputMode="numeric"
-            value={texto ?? String(valor)}
-            onChange={(e) => setTexto(e.target.value)}
-            onBlur={aplicarTexto}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") (e.target as HTMLInputElement).blur()
-            }}
-            aria-label={`${t(etiqueta)} (${sufijo || t("cantidad")})`}
-            className="w-[58px] rounded-[5px] border border-transparent bg-transparent px-1 py-0.5 text-right outline-none hover:border-white/15 focus:border-[#F07A1A]"
-          />
-          {sufijo && <span className="text-[11px] text-white/40">{sufijo}</span>}
-        </span>
-      </div>
-      <input
-        type="range"
-        min={limite.min}
-        max={limite.max}
-        step={limite.paso}
-        value={valor}
-        onChange={(e) => cambiar(Number(e.target.value))}
-        onPointerUp={soltar}
-        onKeyUp={soltar}
-        onBlur={soltar}
-        className="hs-rango w-full"
-        style={{ ["--p" as string]: `${p}%` }}
-        aria-label={t(etiqueta)}
-      />
-      <div className="flex justify-between font-mono text-[9.5px] text-white/25">
-        <span>{limite.min}</span>
-        <span>{limite.max}</span>
-      </div>
-    </div>
-  )
-}
-
-function Opcion({ activo, onClick, children, titulo }: { activo: boolean; onClick: () => void; children: string; titulo?: string }) {
-  const t = useT()
-  return (
-    <button type="button" aria-pressed={activo} title={titulo ? t(titulo) : undefined} onClick={onClick} className={`rounded-[8px] border px-2.5 py-1.5 text-[12px] font-medium transition ${activo ? "border-[#F07A1A] bg-[#F07A1A]/[0.1] text-white" : "border-white/12 text-white/60 hover:border-white/35 hover:text-white"}`}>
-      <T>{children}</T>
-    </button>
-  )
-}
-
-function Pastilla({ activo, onClick, children }: { activo: boolean; onClick: () => void; children: string }) {
-  return (
-    <button type="button" aria-pressed={activo} onClick={onClick} className={`text-[10.5px] font-semibold uppercase py-1 tracking-[0.12em] transition sm:tracking-[0.22em] ${activo ? "text-[#F07A1A]" : "text-white/55 hover:text-white"}`}>
-      <T>{children}</T>
-    </button>
-  )
-}
-
-function Dato({ nombre, valor, acento }: { nombre: string; valor: string; acento?: boolean }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 text-[12.5px]">
-      <span className="truncate text-white/55">
-        <T>{nombre}</T>
-      </span>
-      <span className={`shrink-0 font-mono ${acento ? "text-[#F07A1A]" : "text-white/90"}`}>{valor}</span>
-    </div>
-  )
-}
-
-// Cubo de vistas: tres caras que se tocan (arriba, frente, derecha) y el regreso a la vista en ángulo
-function CuboVistas({ actual, elegir }: { actual: VistaEstandar; elegir: (v: VistaEstandar) => void }) {
-  const t = useT()
-  const c = 0.866 * 30, s = 0.5 * 30, cx = 44, cy = 42, h = 30
-  const P = (x: number, y: number, z: number) => `${cx + (x - y) * c},${cy + (x + y) * s - z * h}`
-  const caras: { id: VistaEstandar; pts: string; nombre: string; tx: number; ty: number; letra: string }[] = [
-    { id: "arriba", pts: [P(-0.5, -0.5, 0.5), P(0.5, -0.5, 0.5), P(0.5, 0.5, 0.5), P(-0.5, 0.5, 0.5)].join(" "), nombre: "Arriba", tx: cx, ty: cy - h / 2 + 3, letra: "A" },
-    { id: "frente", pts: [P(-0.5, 0.5, -0.5), P(0.5, 0.5, -0.5), P(0.5, 0.5, 0.5), P(-0.5, 0.5, 0.5)].join(" "), nombre: "Frente", tx: cx - c / 2, ty: cy + s / 2 + 5, letra: "F" },
-    { id: "derecha", pts: [P(0.5, -0.5, -0.5), P(0.5, 0.5, -0.5), P(0.5, 0.5, 0.5), P(0.5, -0.5, 0.5)].join(" "), nombre: "Derecha", tx: cx + c / 2, ty: cy + s / 2 + 5, letra: "D" },
-  ]
-  return (
-    <div className="absolute right-4 top-4 flex flex-col items-center gap-1">
-      <svg width="88" height="86" viewBox="0 0 88 86" role="group" aria-label={t("Vistas")}>
-        {caras.map((k) => (
-          <g key={k.id} onClick={() => elegir(k.id)} style={{ cursor: "pointer" }} role="button" aria-label={t(k.nombre)}>
-            <title>{t(k.nombre)}</title>
-            <polygon points={k.pts} fill={actual === k.id ? NAR : "#1A2230"} fillOpacity={actual === k.id ? 0.35 : 0.85} stroke={actual === k.id ? NAR : "#E6ECF5"} strokeOpacity={actual === k.id ? 1 : 0.45} strokeLinejoin="round" />
-            <text x={k.tx} y={k.ty} textAnchor="middle" fontSize="9" fontFamily="ui-monospace, monospace" fill="#E6ECF5" fillOpacity={0.7} pointerEvents="none">
-              {k.letra}
-            </text>
-          </g>
-        ))}
-      </svg>
-      <button type="button" onClick={() => elegir("iso")} aria-pressed={actual === "iso"} className={`text-[9.5px] font-semibold uppercase tracking-[0.28em] ${actual === "iso" ? "text-[#F07A1A]" : "text-white/45 hover:text-white"}`}>
-        <T>Ángulo</T>
-      </button>
-    </div>
   )
 }

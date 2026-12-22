@@ -52,8 +52,8 @@ export function SimuladorModos() {
   }, [activa]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const volverAlCam = () => {
-    const aRelieve = desdeCam?.desde === "relieve"
-    const dest = aRelieve ? "relieve" : "subir"
+    // el barrido de un relieve viene de Diseñar (la pestaña Relieve 3D ya no existe)
+    const dest = desdeCam?.desde === "relieve" ? "disenar" : "subir"
     if (!irAHerramientaCam(dest)) window.location.href = `/${window.location.pathname.split("/")[1] || "mx"}/cam/${dest}`
   }
 
@@ -102,7 +102,7 @@ export function SimuladorModos() {
         </p>
       )}
       <button type="button" onClick={volverAlCam} className="mt-2 block font-semibold text-[#F28A3C] hover:underline">
-        {desdeCam.desde === "relieve" ? <T>← Volver a Relieve</T> : <T>← Volver al CAM 2D</T>}
+        {desdeCam.desde === "relieve" ? <T>← Volver a Diseñar</T> : <T>← Volver al CAM 2D</T>}
       </button>
     </div>
   )

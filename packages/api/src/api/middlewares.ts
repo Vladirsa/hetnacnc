@@ -127,6 +127,9 @@ export default defineMiddlewares({
             matcher: "/api/auth/*",
             middlewares: [],
         },
+        // El dashboard de admin tampoco muestra correo ni teléfono del comprador: todo va por la plataforma
+        { method: ["GET"], matcher: "/admin/orders*", middlewares: [escudoContacto] },
+        { method: ["GET"], matcher: "/admin/order-groups*", middlewares: [escudoContacto] },
         { method: ["GET"], matcher: "/vendor/customers*", middlewares: [escudoContacto] },
         { method: ["GET", "POST"], matcher: "/vendor/customer-groups*", middlewares: [escudoContacto] },
         { method: ["GET"], matcher: "/vendor/orders*", middlewares: [escudoContacto] },
@@ -286,6 +289,12 @@ export default defineMiddlewares({
           method: ["POST"],
           matcher: "/vendor/hetna-solicitudes/:id/adjunto",
           middlewares: [leerMultipart({ campos: { archivo: 1 }, maxMb: 25 })],
+        },
+        // Plano con medidas que el cliente aprueba antes de fabricar
+        {
+          method: ["POST"],
+          matcher: "/vendor/hetna-solicitudes/:id/plano",
+          middlewares: [leerMultipart({ campos: { archivo: 1 }, maxMb: 15 })],
         },
         // Seguimiento: foto del avance de un hito de producción
         {

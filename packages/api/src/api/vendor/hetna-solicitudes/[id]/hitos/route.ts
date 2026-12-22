@@ -12,6 +12,7 @@ import { boton, esc, folioTexto, ligaPropuestas, marco } from "../../../../../li
 import { anotar } from "../../../../../lib/seguimiento"
 import { ErrorHito, actualizarHito, hitosDe } from "../../../../../lib/licitacion-hitos"
 import { hitosConFotos, pedidoDelTaller } from "../../../../../lib/licitacion-hitos-pedido"
+import { HITO_PLANO, esperaAlCliente, planosDe } from "../../../../../lib/licitacion-plano"
 
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
   const knex = req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
@@ -31,6 +32,10 @@ export const POST = async (req: AuthenticatedMedusaRequest<{ clave?: string; fec
   if (!r.ok) return res.status(r.error[0]).json({ message: r.error[1] })
   const b = (req.body || {}) as any
   await hitosDe(knex, r.s, r.inicio)
+  // Con un plano mandado al cliente, "Archivo aprobado" lo marca su aprobación, no el taller
+  if (String(b.clave || "") === HITO_PLANO && (b.hecho === true || b.hecho === "true") && esperaAlCliente(await planosDe(knex, r.s.id))) {
+    return res.status(409).json({ message: "El cliente todavía no aprueba el plano que le mandaste. Se marca solo cuando lo apruebe." })
+  }
   let out
   try {
     out = await actualizarHito(knex, r.s, String(b.clave || ""), b)

@@ -44,7 +44,7 @@ export const EMPRESA = {
     { nombre: "TikTok", url: "https://www.tiktok.com/@hetna_cnc" },
     { nombre: "X", url: "https://x.com/CncHetna" },
     { nombre: "YouTube", url: "https://www.youtube.com/channel/UCw3eWFopDZAzKa4mRIM8YoQ" },
-    { nombre: "LinkedIn", url: "https://www.linkedin.com/in/roberto-vladimir-rivera-sanchez-armas-9531a117b/" },
+    { nombre: "LinkedIn", url: "https://www.linkedin.com/in/roberto-rivera-cnc/" },
     { nombre: "Grupo Router CNC México", url: "https://www.facebook.com/groups/routercncmexico" },
   ],
   // Política de devoluciones. DEBE coincidir con Google Merchant Center
@@ -56,9 +56,8 @@ export const EMPRESA = {
   entregaPreparacion: "3 a 5", // días hábiles para que el taller prepare el pedido
   entregaTransporte: "2 a 5", // días hábiles de paquetería
   entregaTotal: "5 a 10", // días hábiles en total
-  // Envío estándar de la tienda (debe coincidir con packages/api/src/lib/envio-hetna.ts)
-  envioEstandar: 199,
-  envioGratisDesde: 3000,
+  // Envío estándar de la tienda: se cotiza en vivo con el código postal, sin tarifa
+  // fija ni «gratis desde» (packages/api/src/lib/envio-hetna.ts). Igual en Merchant Center.
   actualizado: "7 de octubre de 2026",
   // Aviso de privacidad: versión y fecha en que entra en vigor (cambiar ambas al modificarlo)
   privacidadVersion: "2.9",

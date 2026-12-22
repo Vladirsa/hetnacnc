@@ -161,12 +161,13 @@ export function grosorRecomendado(m: Material, que: Que | null, lugar: Lugar): G
 }
 
 export const OPCIONES_TAMANO: { clave: Tamano; titulo: string; texto: string; cm?: [number, number] }[] = [
+  // Primero las medidas exactas (dic 2026): con un tamaño "al tanteo" el taller cotiza al tanteo
+  { clave: "medidas", titulo: "Yo sé las medidas", texto: "Lo mejor: el taller te da un precio real" },
   { clave: "chico", titulo: "Chico", texto: "Como una hoja carta", cm: [22, 28] },
   { clave: "mediano", titulo: "Mediano", texto: "Como una charola o un cuadro", cm: [40, 60] },
   { clave: "grande", titulo: "Grande", texto: "Como la puerta de un clóset", cm: [60, 120] },
   { clave: "muy_grande", titulo: "Muy grande", texto: "Como una puerta completa", cm: [90, 200] },
-  { clave: "medidas", titulo: "Yo sé las medidas", texto: "Escribe ancho y alto" },
-  { clave: "no_se", titulo: "No sé", texto: "Lo platicas con el taller" },
+  { clave: "no_se", titulo: "No sé", texto: "El taller te hace el dibujo con medidas" },
 ]
 
 export type Respuestas = {
@@ -211,6 +212,34 @@ export function preguntas(r: Respuestas): Pregunta[] {
   if (r.que !== "grabado" && !(r.medidasArchivo && medidasCm(r))) p.push("tamano")
   p.push("cantidad", "idea", "datos")
   return p
+}
+
+/**
+ * Si la página por donde entró ya dice qué quiere (impresión 3D, plasma), no se
+ * le vuelve a preguntar «¿Qué quieres hacer?»: es la pantalla donde se perdía
+ * casi toda la gente (dic 2026). En láser, router o maquinado hay varias
+ * respuestas posibles, así que se sigue preguntando.
+ */
+export function queDePagina(servicio?: string | null): Que | null {
+  const s = String(servicio || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  if (/impresion\s*3d/.test(s)) return "impresion3d"
+  if (/plasma/.test(s)) return "metal"
+  return null
+}
+
+/**
+ * «Mejor lo escribo yo»: contesta con «No sé» lo que falta (el taller lo confirma)
+ * para llegar directo a la descripción. Lo ya elegido se respeta.
+ */
+export function respuestasEscribirYo(r: Respuestas): Respuestas {
+  return {
+    ...r,
+    que: r.que ?? "otro",
+    forma: r.forma ?? "no_se",
+    material: r.material ?? "no_se",
+    grosor: r.grosor ?? "no_se",
+    tamano: r.tamano ?? "no_se",
+  }
 }
 
 /** Material que va a la solicitud: el elegido o el recomendado si dijo «No sé» */
@@ -310,7 +339,7 @@ export function resumen(r: Respuestas): { etiqueta: string; valor: string }[] {
   add("Cómo", r.forma && r.forma !== "no_se" ? nombreDe(OPCIONES_FORMA, r.forma) : esRelieve(r) ? "Tallado con volumen (3D)" : r.que === "grabado" ? "Grabado encima" : r.que ? "Recortado (2D)" : undefined)
   add("Dónde va", r.lugar && r.lugar !== "no_se" ? nombreDe(OPCIONES_LUGAR, r.lugar) : undefined)
   add("Material", materialTexto(r) ? `${materialTexto(r)}${r.material === "no_se" ? " (recomendado)" : ""}` : r.material === "no_se" ? "Que el taller recomiende" : undefined)
-  add("Medidas", cm ? `${cm[0]} × ${cm[1]} cm${r.medidasArchivo ? " (de su archivo)" : r.tamano !== "medidas" ? " aprox." : ""}` : r.tamano === "no_se" ? "Por definir con el taller" : undefined)
+  add("Medidas", cm ? `${cm[0]} × ${cm[1]} cm${r.medidasArchivo ? " (de su archivo)" : r.tamano !== "medidas" ? " aprox. (confirmar con un dibujo con medidas antes de fabricar)" : ""}` : r.tamano === "no_se" ? "Sin medidas: el taller hace el dibujo con medidas antes de fabricar" : undefined)
   add("Cantidad", `${r.cantidad} ${r.cantidad === 1 ? "pieza" : "piezas"}`)
   add("Máquina", p.maquina)
   add("Material a usar", m && hojasDe(r) ? hojasDe(r) : undefined)

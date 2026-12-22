@@ -8,6 +8,7 @@ import type { ModoArchivos } from "@/components/hetna/generador/GeneradorArchivo
 import type { ModoDecoracion } from "@/components/hetna/generador/GeneradorDecoracion"
 import type { ModoNavidad } from "@/components/hetna/generador/GeneradorNavidad"
 import type { ModoFiestas } from "@/components/hetna/generador/GeneradorFiestas"
+import type { ModoMesa } from "@/components/hetna/generador/GeneradorMesa"
 import type { ModoImagen } from "@/components/hetna/generador/GeneradorImagen"
 import type { ModoLetrero } from "@/components/hetna/generador/GeneradorLetrerosPlacas"
 import type { ModoLlaveroPlaca } from "@/components/hetna/generador/GeneradorLlaverosPlacas"
@@ -19,7 +20,7 @@ const GeneradorLetrerosPlacas = dynamic(() => import("@/components/hetna/generad
 // Imagen (vectorizador + grabado + relieve) y Archivos (convertidor + anidado + rebanado + SVG a STL)
 const GeneradorImagen = dynamic(() => import("@/components/hetna/generador/GeneradorImagen").then((m) => m.GeneradorImagen))
 const GeneradorArchivos = dynamic(() => import("@/components/hetna/generador/GeneradorArchivos").then((m) => m.GeneradorArchivos))
-const MODO_IMAGEN: Record<string, ModoImagen> = { vectorizador: "vectorizar", "grabado-foto": "grabado", "litofania-relieve": "relieve", "organizador-herramientas": "organizador" }
+const MODO_IMAGEN: Record<string, ModoImagen> = { vectorizador: "vectorizar", "imagen-multicapa": "multicapa", "grabado-foto": "grabado", "litofania-relieve": "relieve", "organizador-herramientas": "organizador" }
 const MODO_ARCHIVOS: Record<string, ModoArchivos> = { convertidor: "convertir", "anidado-piezas": "anidar", "rebanado-capas": "rebanar", "svg-a-stl": "extruir", "pruebas-maquina": "pruebas", "desarrollo-lamina": "lamina" }
 // relojes, marcos y lámparas: Decoración
 const GeneradorDecoracion = dynamic(() => import("@/components/hetna/generador/GeneradorDecoracion").then((m) => m.GeneradorDecoracion))
@@ -30,6 +31,9 @@ const MODO_NAVIDAD: Record<string, ModoNavidad> = { "adornos-apellido": "apellid
 // Fiestas: letreros y toppers calados de cada temporada, corona de Reyes, lámpara LED con nombres, separadores de libro, papel picado y reglas
 const GeneradorFiestas = dynamic(() => import("@/components/hetna/generador/GeneradorFiestas").then((m) => m.GeneradorFiestas))
 const MODO_FIESTAS: Record<string, ModoFiestas> = { "letreros-fiesta": "letrero", "corona-reyes": "corona", "lampara-led": "lampara", "separador-libro": "separador", "papel-picado": "picado", "regla-nombre": "regla" }
+// Mesa y casa: posavasos, cruz con nombre, laberinto, soporte de celular, calendario perpetuo y marcalugares (láser, fibra, router, plasma por calibre o 3D)
+const GeneradorMesa = dynamic(() => import("@/components/hetna/generador/GeneradorMesa").then((m) => m.GeneradorMesa))
+const MODO_MESA: Record<string, ModoMesa> = { "posavasos-nombre": "posavasos", "cruz-nombre": "cruz", laberinto: "laberinto", "soporte-celular": "soporte", "calendario-perpetuo": "calendario", marcalugares: "marcalugar" }
 // Navidad en el 3D Studio: los modelos navideños de Modelos a tu medida
 const GeneradorNavidad3D = dynamic(() =>
   import("@/components/hetna/generador/GeneradorModelos3D").then((m) => {
@@ -73,7 +77,7 @@ const GENERADORES: Record<string, React.ComponentType> = {
   "navidad-3d": GeneradorNavidad3D,
 }
 
-export const HAY_HERRAMIENTA = new Set([...Object.keys(GENERADORES), ...Object.keys(MODO_NAVIDAD), ...Object.keys(MODO_FIESTAS), ...Object.keys(MODO_PATRON), ...Object.keys(MODO_LETRERO), ...Object.keys(MODO_IMAGEN), ...Object.keys(MODO_ARCHIVOS), ...Object.keys(MODO_DECORACION), ...Object.keys(MODO_JUEGOS), ...Object.keys(MODO_LLAVERO)])
+export const HAY_HERRAMIENTA = new Set([...Object.keys(GENERADORES), ...Object.keys(MODO_NAVIDAD), ...Object.keys(MODO_FIESTAS), ...Object.keys(MODO_MESA), ...Object.keys(MODO_PATRON), ...Object.keys(MODO_LETRERO), ...Object.keys(MODO_IMAGEN), ...Object.keys(MODO_ARCHIVOS), ...Object.keys(MODO_DECORACION), ...Object.keys(MODO_JUEGOS), ...Object.keys(MODO_LLAVERO)])
 
 export function Herramienta({ slug }: { slug: string }) {
   if (MODO_PATRON[slug]) return <GeneradorPatronesCorte modoInicial={MODO_PATRON[slug]} />
@@ -81,6 +85,7 @@ export function Herramienta({ slug }: { slug: string }) {
   if (MODO_IMAGEN[slug]) return <GeneradorImagen modoInicial={MODO_IMAGEN[slug]} />
   if (MODO_ARCHIVOS[slug]) return <GeneradorArchivos modoInicial={MODO_ARCHIVOS[slug]} />
   if (MODO_FIESTAS[slug]) return <GeneradorFiestas modoInicial={MODO_FIESTAS[slug]} />
+  if (MODO_MESA[slug]) return <GeneradorMesa modoInicial={MODO_MESA[slug]} />
   if (MODO_NAVIDAD[slug]) return <GeneradorNavidad modoInicial={MODO_NAVIDAD[slug]} />
   if (MODO_DECORACION[slug]) return <GeneradorDecoracion modoInicial={MODO_DECORACION[slug]} />
   if (MODO_JUEGOS[slug]) return <GeneradorJuegos modoInicial={MODO_JUEGOS[slug]} />

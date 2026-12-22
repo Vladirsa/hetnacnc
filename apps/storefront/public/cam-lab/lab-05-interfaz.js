@@ -3,7 +3,7 @@
    INTERFAZ
    ========================================================= */
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function fillSelect(sel,obj,val){sel.innerHTML=Object.entries(obj).map(([k,v])=>`<option value="${esc(k)}">${esc(v.name)}</option>`).join('');if(val)sel.value=val;}
+function fillSelect(sel,obj,val){sel.innerHTML=Object.entries(obj).map(([k,v])=>`<option value="${esc(k)}">${esc(v.name)}</option>`).join('');if(sel.id==='m_preset'&&SOLO_3_Y_4)[...sel.options].forEach(o=>{const m=obj[o.value];if(m&&m.kin!=='xyz'&&m.kin!=='xyza')o.remove();});if(val)sel.value=val;}
 function bindNum(id,get,set,onChange){const el=$('#'+id);el.value=get();el.addEventListener('change',()=>{const v=parseFloat(el.value);if(!Number.isFinite(v)){el.value=get();return;}set(v);onChange&&onChange();});return el;}
 function bindChk(id,get,set,onChange){const el=$('#'+id);el.checked=get();el.addEventListener('change',()=>{set(el.checked);onChange&&onChange();});return el;}
 function syncMachineUI(){
@@ -14,8 +14,10 @@ function syncMachineUI(){
   ['#r2a','#r2b','#r2c'].forEach(s=>$(s).hidden=ax.length<2);
   $('#m_r1min').value=m.rot[0][0];$('#m_r1max').value=m.rot[0][1];$('#m_r2min').value=m.rot[1][0];$('#m_r2max').value=m.rot[1][1];
   $('#m_r1inv').checked=m.inv[0];$('#m_r2inv').checked=m.inv[1];$('#m_pivot').value=m.pivot;$('#pivotWrap').hidden=!isHeadKin(m.kin);$('#m_tcp').checked=m.tcp;
+  if($('#rotTest')&&$('#rotTest').open)setTimeout(renderRotTest,0);
+  $('#rotYWrap').hidden=m.kin!=='xyza';$('#m_rotY').checked=!!m.rotY;$('#m_rotLetter').value=m.rotLetter==='B'?'B':'A';$('#rotLetterWrap').hidden=!m.rotY;
   $('#m_cx').value=m.rc[0];$('#m_cy').value=m.rc[1];$('#m_cz').value=m.rc[2];
-  $('#m_rpm').value=m.maxRPM;$('#m_feed').value=m.maxFeed;$('#m_rapid').value=m.rapid;$('#p_ctrl').value=S.post.ctrl;
+  $('#m_rpm').value=m.maxRPM;$('#m_feed').value=m.maxFeed;$('#m_rapid').value=m.rapid;$('#m_spD').value=m.spD===undefined?80:m.spD;$('#m_spL').value=m.spL===undefined?120:m.spL;$('#m_gantryZ').value=+m.gantryZ||0;$('#m_axisH').value=+m.axisH||0;$('#w_axisH').hidden=m.kin!=='xyza'&&m.kin!=='ab_mixed';$('#p_ctrl').value=S.post.ctrl;
 }
 function initMachineUI(){
   fillSelect($('#m_preset'),MACHINES,S.presetKey);fillSelect($('#m_ctrl'),CTRL,S.post.ctrl);fillSelect($('#p_ctrl'),CTRL,S.post.ctrl);
@@ -27,14 +29,28 @@ function initMachineUI(){
   ['x','y','z'].forEach(a=>{[0,1].forEach(q=>{const el=$(`#m_${a}${q?'max':'min'}`);el.addEventListener('change',()=>{const v=parseFloat(el.value);if(Number.isFinite(v)){m().lim[a][q]=v;refreshPostIfAny();}});});});
   [['m_r1min',0,0],['m_r1max',0,1],['m_r2min',1,0],['m_r2max',1,1]].forEach(([id,a,q])=>{const el=$('#'+id);el.addEventListener('change',()=>{const v=parseFloat(el.value);if(Number.isFinite(v)){m().rot[a][q]=v;markStale();}});});
   $('#m_r1inv').addEventListener('change',e=>{m().inv[0]=e.target.checked;refreshPostIfAny();});$('#m_r2inv').addEventListener('change',e=>{m().inv[1]=e.target.checked;refreshPostIfAny();});
+  $('#m_rotY').addEventListener('change',e=>{m().rotY=e.target.checked;$('#rotLetterWrap').hidden=!e.target.checked;refreshPostIfAny();});$('#m_rotLetter').addEventListener('change',e=>{m().rotLetter=e.target.value==='B'?'B':'A';refreshPostIfAny();});
+  $('#rotTest').addEventListener('toggle',e=>{if(e.target.open)renderRotTest();});
+  $('#rotTestGet').addEventListener('click',()=>{const r=rotTestProgram(S.machine,S.post.ctrl);if(r.error){toast(r.error);return;}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([r.text],{type:'text/plain'}));a.download=r.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},800);});
   $('#m_pivot').addEventListener('change',e=>{m().pivot=+e.target.value||0;refreshPostIfAny();});$('#m_tcp').addEventListener('change',e=>{m().tcp=e.target.checked;refreshPostIfAny();syncPostUI();});
   ['cx','cy','cz'].forEach((k,q)=>$('#m_'+k).addEventListener('change',e=>{m().rc[q]=+e.target.value||0;refreshPostIfAny();}));
   $('#m_rpm').addEventListener('change',e=>{m().maxRPM=+e.target.value||24000;updateFeedsUI();refreshPostIfAny();});
   $('#m_feed').addEventListener('change',e=>{m().maxFeed=+e.target.value||5000;updateFeedsUI();refreshPostIfAny();});
   $('#m_rapid').addEventListener('change',e=>{m().rapid=+e.target.value||5000;refreshPostIfAny();});
+  [['m_gantryZ','gantryZ',2000],['m_axisH','axisH',1000]].forEach(([id,k,mx])=>$('#'+id).addEventListener('change',e=>{const v=parseFloat(e.target.value);m()[k]=clamp(Number.isFinite(v)?v:0,0,mx);e.target.value=m()[k];renderReport();}));
+  [['m_spD','spD',80,400],['m_spL','spL',120,600]].forEach(([id,k,d,mx])=>$('#'+id).addEventListener('change',e=>{const v=parseFloat(e.target.value);m()[k]=clamp(Number.isFinite(v)?v:d,0,mx);e.target.value=m()[k];buildToolMesh();markStale();}));
   syncMachineUI();
 }
 function applyPreset(k){S.presetKey=k;S.machine=JSON.parse(JSON.stringify(MACHINES[k]));S.post.ctrl=MACHINES[k].ctrl;S.post.inv=KIN_AXES[S.machine.kin].length>0&&!g94Rot(S.post.ctrl);$('#m_preset').value=k;syncMachineUI();syncPostUI();updateFeedsUI();}
+/* Prueba de sentido de giro: se descarga el programa y, por cada eje, el dueño dice si giró como se esperaba */
+function renderRotTest(){
+  const host=$('#rotTestSteps');if(!host)return;const m=S.machine;const r=rotTestProgram(m,S.post.ctrl);
+  if(r.error){host.innerHTML=`<p class="hint">${r.error}</p>`;$('#rotTestGet').disabled=true;return;}
+  $('#rotTestGet').disabled=false;
+  host.innerHTML=r.steps.map(s=>`<div class="rot-step"><b>Eje ${s.axis}${s.angle?` · ${s.angle>0?'+':''}${s.angle}°`:''}</b><p class="hint">${s.expect}</p>${s.q===undefined?'':`<div class="row"><button type="button" class="btn" data-rot-ok="${s.q}">Giró así ✓</button><button type="button" class="btn" data-rot-inv="${s.q}">Giró al revés</button></div>`}</div>`).join('');
+  host.querySelectorAll('[data-rot-ok]').forEach(b=>b.addEventListener('click',()=>toast(`Eje ${KIN_AXES[m.kin][+b.dataset.rotOk]}: correcto, no cambies nada.`)));
+  host.querySelectorAll('[data-rot-inv]').forEach(b=>b.addEventListener('click',()=>{const q=+b.dataset.rotInv;m.inv[q]=!m.inv[q];$(q?'#m_r2inv':'#m_r1inv').checked=m.inv[q];refreshPostIfAny();renderRotTest();toast(`Listo: «Invertir» quedó ${m.inv[q]?'marcado':'desmarcado'} en ese eje. Descarga la prueba otra vez y confirma que ya gira bien.`);}));
+}
 function refreshPostIfAny(){if(S.moves&&!S.busy){refreshPost();}}
 /* herramientas */
 function renderToolList(){
@@ -137,7 +153,7 @@ function genJSON(){
   const m=S.machine,c=S.post,tl=tool(),fd=feedsCalc();
   return JSON.stringify({generator:'Hetna CAM Lab',version:1,date:new Date().toISOString(),
     controller:{id:c.ctrl,dialect:dialOf(c.ctrl),name:CTRL[c.ctrl].name,tcp:useTCP(),inverseTime:c.inv,decimals:c.dec,lineNumbers:c.lines,coolant:c.cool,program:c.prog},
-    machine:{kinematics:m.kin,axes:['X','Y','Z',...KIN_AXES[m.kin]],travel:m.lim,rotary:KIN_AXES[m.kin].map((a,q)=>({axis:a,range:m.rot[q],continuous:m.rot[q][1]-m.rot[q][0]>=720,inverted:m.inv[q]})),
+    machine:{kinematics:m.kin,rotaryAlongY:m.kin==='xyza'&&!!m.rotY,axes:['X','Y','Z',...(m.kin==='xyza'&&m.rotY?[m.rotLetter==='B'?'B':'A']:KIN_AXES[m.kin])],travel:m.lim,rotary:KIN_AXES[m.kin].map((a,q)=>({axis:a,range:m.rot[q],continuous:m.rot[q][1]-m.rot[q][0]>=720,inverted:m.inv[q]})),
       pivotToSpindleNose:m.pivot,rotationCenter:m.rc,maxRPM:m.maxRPM,maxFeed:m.maxFeed,rapid:m.rapid},
     tool:{number:tl.num,name:tl.name,type:tl.type,diameter:tl.D,cornerRadius:tl.r,flutes:tl.flutes,fluteLength:tl.fluteLen,stickout:tl.stickout,shankDiameter:tl.shankD,holder:{diameter:tl.holderD,length:tl.holderLen}},
     cutting:{material:MATERIALS[S.feeds.mat].name,vc:S.feeds.vc,fz:S.feeds.fz,rpm:fd.rpm,feed:fd.feed,plunge:fd.plunge},
@@ -162,6 +178,21 @@ async function askPost(clase,descargar){
   if(!r.ok&&!d.candado&&!d.mensaje)d.mensaje=r.status===413?'El trabajo es demasiado grande para posprocesarlo. Sube el paso lateral o simplifica la pieza.':'No se pudo armar el programa (error '+r.status+').';
   return d;
 }
+/* Mapa movimiento → línea del archivo (llega comprimido en pares [salto, cuántos]). Con él la simulación dice en qué
+   línea va y «Ir a la línea» lleva la fresa al punto donde la máquina se detuvo. */
+function unpackLineMap(mapa,n){
+  if(!Array.isArray(mapa)||!n)return null;const out=new Int32Array(n);let i=0,l=-1;
+  for(let q=0;q+1<mapa.length;q+=2){const d=mapa[q]|0;for(let c=mapa[q+1]|0;c>0&&i<n;c--){l+=d;out[i++]=l;}}
+  return i===n?out:null;
+}
+// línea del archivo (1 = primera) → tiempo de simulación; null si no hay mapa
+function timeOfLine(line){
+  const lo=S.gcode&&S.gcode.lineOf;if(!lo||!S.moves||lo.length!==S.moves.length)return null;
+  const want=Math.max(0,Math.min(S.gcode.total,line|0)-1);let a=0,b=lo.length-1;
+  while(a<b){const m=(a+b)>>1;if(lo[m]<want)a=m+1;else b=m;} // primer movimiento que termina en esa línea o después
+  return S.moves[a].cum;
+}
+function gotoLine(line){const t=timeOfLine(line);if(t===null)return false;setPlaying(false);if(t<SIM.t-1e-9)resetStockCut();SIM.t=t;stockSolid(true);return true;} // igual que mover la barra: hacia atrás se rehace el material
 let previewSeq=0,previewTimer=0;
 function askPreview(){
   clearTimeout(previewTimer);const clase=outKind();if(S.post.out==='json'||(clase==='gcode'&&(!S.moves||S.stale)))return;
@@ -169,7 +200,7 @@ function askPreview(){
   previewTimer=setTimeout(async()=>{
     let d;try{d=await askPost(clase,false);}catch(e){d={mensaje:'No se pudo conectar para armar el programa. Revisa tu conexión.'};}
     if(seq!==previewSeq)return;
-    const o=d.ok?{vista:d.vista,total:d.total,kb:d.kb}:{error:d.mensaje||'No se pudo armar el programa.',vista:'',total:0,kb:0};
+    const o=d.ok?{vista:d.vista,total:d.total,kb:d.kb,lineOf:unpackLineMap(d.mapa,S.moves?S.moves.length:0)}:{error:d.mensaje||'No se pudo armar el programa.',vista:'',total:0,kb:0};
     if(clase==='gcode')S.gcode=o;else S.outs[clase]=o;
     refreshOutputs();if(clase==='gcode'&&S.moves&&!S.stale)renderReport();
   },350);
@@ -192,7 +223,10 @@ function paginaActual(){try{const l=window.top.location;return l.pathname+l.sear
 function showGate(d){
   const el=$('#o_gate');if(!d){el.hidden=true;el.innerHTML='';return;}
   el.hidden=false;el.textContent=d.mensaje||'No se pudo entregar el programa.';
-  const link=d.codigo==='sesion'?[PAIS_LAB+'/login?volver='+encodeURIComponent(paginaActual()),'Entrar o crear mi cuenta gratis']:(d.codigo==='plan'||d.codigo==='cupo')?[PLANES_URL,'Ver los planes']:null;
+  // qué plan lo abre, cuánto cuesta y qué trae (lo manda el servidor con el precio de la página de planes)
+  const of=(d.codigo==='plan'||d.codigo==='cupo')?d.oferta:null;
+  if(of&&of.nombre){const b=document.createElement('div');b.style.cssText='margin:8px 0;padding:8px 10px;border:1px solid var(--accent);border-radius:8px';const t=document.createElement('b');t.textContent=`Plan ${of.nombre} · ${of.precio} ${of.nota||''}`;const p=document.createElement('div');p.style.cssText='font-size:12.5px;margin-top:4px';p.textContent=(of.anual?of.anual+'. ':'')+(of.incluye||'');b.appendChild(t);b.appendChild(p);el.appendChild(b);}
+  const link=d.codigo==='sesion'?[PAIS_LAB+'/login?volver='+encodeURIComponent(paginaActual()),'Entrar o crear mi cuenta gratis']:(d.codigo==='plan'||d.codigo==='cupo')?[PLANES_URL,of&&of.nombre?'Ver el plan '+of.nombre:'Ver los planes']:null;
   if(link){const a=document.createElement('a');a.href=link[0];a.target='_top';a.className='btn sm primary';a.style.marginLeft='8px';a.textContent=link[1];el.appendChild(a);}
 }
 async function refreshCupo(){
@@ -221,7 +255,7 @@ async function deliverOutput(copy){
   if(k==='gcode')askVerify();
 }
 function syncPostUI(){
-  const c=S.post,m=S.machine,ctrl=CTRL[c.ctrl];$('#p_cool').value=c.cool;$('#p_dec').value=c.dec;$('#p_prog').value=c.prog;$('#p_lines').checked=c.lines;$('#p_inv').checked=c.inv;
+  const c=S.post,m=S.machine,ctrl=CTRL[c.ctrl];$('#p_cool').value=c.cool;$('#p_dec').value=c.dec;$('#p_dwell').value=c.dwell===undefined?3:c.dwell;$('#p_dwellWrap').hidden=!ctrl.dwell;$('#p_prog').value=c.prog;$('#p_lines').checked=c.lines;$('#p_inv').checked=c.inv;
   const axes=KIN_AXES[m.kin];let note='';
   if(!axes.length)note='Trabajo de 3 ejes: salida XYZ estándar.';
   else if(useTCP())note=`${ctrl.name} con TCP: el programa lleva coordenadas de pieza y el control compensa la rotación (${{fanuc:'G43.4',haas:'G234',siemens:'TRAORI',heidenhain:'M128',linuxcnc:'cinemática TCP de LinuxCNC, p. ej. xyzac-trt-kins'}[dialOf(c.ctrl)]||'TCP'}).`;
@@ -234,6 +268,7 @@ function syncPostUI(){
 function initPostUI(){
   syncPostUI();
   $('#p_cool').addEventListener('change',e=>{S.post.cool=e.target.value;refreshPostIfAny();refreshOutputs();});
+  $('#p_dwell').addEventListener('change',e=>{const v=parseFloat(e.target.value);S.post.dwell=clamp(Number.isFinite(v)?v:3,0,30);e.target.value=S.post.dwell;refreshPostIfAny();refreshOutputs();});
   $('#p_dec').addEventListener('change',e=>{S.post.dec=clamp(parseInt(e.target.value)||3,1,5);e.target.value=S.post.dec;refreshPostIfAny();refreshOutputs();});
   $('#p_prog').addEventListener('change',e=>{S.post.prog=parseInt(e.target.value)||1000;refreshPostIfAny();refreshOutputs();});
   $('#p_lines').addEventListener('change',e=>{S.post.lines=e.target.checked;refreshPostIfAny();refreshOutputs();});
@@ -251,11 +286,19 @@ function initChrome(){
     // Ronda 4: llevaba al formulario de servicio de pago; ahora va directo al código
     {const c=document.querySelector('#outText');const p=(c&&c.closest('.codebox'))||document.querySelector('.pane[data-pane="post"]');if(p)requestAnimationFrame(()=>p.scrollIntoView({behavior:'smooth',block:'center'}));}});
   $('#btnCompute').addEventListener('click',compute);$('#btnCompute2').addEventListener('click',compute);
+  // ?ver=comparar abre el laboratorio con el mapa de colores encendido (sirve para mandar la liga a soporte)
+  if(QS.get('ver')==='comparar'){VIS.compare=true;VIS.path=false;$$('#viewToggles button').forEach(b=>b.classList.toggle('on',!!VIS[b.dataset.v]));}
   $('#viewToggles').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.v;VIS[k]=!VIS[k];b.classList.toggle('on',VIS[k]);applyVisibility();});
   $$('[data-cam]').forEach(b=>b.addEventListener('click',()=>fitView(b.dataset.cam)));
   $('#simPlay').addEventListener('click',()=>{if(!S.moves)return;if(SIM.t>=simTotal())SIM.t=0,resetStockCut();setPlaying(!SIM.playing);});
   $('#simReset').addEventListener('click',()=>{setPlaying(false);SIM.t=0;resetStockCut();});
   $('#simEnd').addEventListener('click',async()=>{if(!S.moves)return;setPlaying(false);stockSolid(true);SIM.t=simTotal();setBusy('Simulando remoción de material…',0);const pose=poseAt(SIM.t);let guard=0;while(!advanceCut(pose.i,pose.f,20000)&&guard++<5000){setBusy('Simulando remoción de material…',SIM.cutIdx/S.moves.length);await tick();}setBusy(null);});
+  // «Ir a la línea»: el número que marca el control o el editor de texto cuando el programa se detiene
+  const gl=$('#simLine');const irLinea=()=>{const v=parseInt(String(gl.value).replace(/[^0-9]/g,''),10);if(!v)return;gl.classList.toggle('bad',!gotoLine(v));};
+  gl.addEventListener('change',irLinea);gl.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();irLinea();gl.blur();}});
+  // clic en una línea de la vista previa: la simulación salta a ese punto
+  $('#outText').addEventListener('click',e=>{if(S.post.out!=='gcode'||!S.gcode||!S.gcode.vista)return;const ta=e.target;if(ta.selectionStart!==ta.selectionEnd)return;
+    const ln=ta.value.slice(0,ta.selectionStart).split('\n').length;if(ln<=S.gcode.vista.split('\n').length&&gotoLine(ln))gl.value=ln;});
   const sc=$('#simScrub');sc.addEventListener('pointerdown',()=>SIM.scrubbing=true);sc.addEventListener('pointerup',()=>SIM.scrubbing=false);
   sc.addEventListener('input',()=>{if(!S.moves)return;const t=sc.value/1000*simTotal();if(t<SIM.t-1e-9){resetStockCut();}SIM.t=t;stockSolid(true);});
   $('#simSpeed').addEventListener('change',e=>SIM.mult=+e.target.value);
@@ -379,16 +422,39 @@ function initPiezaExterna(){
   window.parent.postMessage({type:'hetna-cam:ready'},location.origin);
 }
 
+/* ---------------- Sólo 3 y 4 ejes (dic 2026) ----------------
+   Decisión del dueño: por ahora el laboratorio se enfoca en 3 ejes y en 4.º eje simultáneo. Los 5 ejes no se borran
+   (el motor y sus pruebas siguen ahí): sólo dejan de ofrecerse. Para regresarlos: SOLO_3_Y_4=false. */
+const SOLO_3_Y_4=true;
+const ES_5_EJES_KIN=k=>k!=='xyz'&&k!=='xyza',ES_5_EJES_EST=k=>k==='top5'||k==='pos5'||k==='rot5';
+function ocultar5Ejes(){
+  if(!SOLO_3_Y_4)return;
+  $$('#stratCards .card').forEach(c=>{if(ES_5_EJES_EST(c.dataset.kind))c.remove();});
+  $$('#m_kin option').forEach(o=>{if(ES_5_EJES_KIN(o.value))o.remove();});
+  $$('#m_preset option').forEach(o=>{const m=MACHINES[o.value];if(m&&ES_5_EJES_KIN(m.kin))o.remove();});
+  $$('#samples [data-sample]').forEach(c=>{const sm=SAMPLES[c.dataset.sample];if(sm&&ES_5_EJES_EST(sm.strat.kind))c.remove();});
+}
+/* Un proyecto guardado o una liga vieja pueden traer 5 ejes: se pasa a lo más parecido que sí se ofrece.
+   Devuelve true si tuvo que cambiar algo (para avisarle a la persona). */
+function asegurar3y4(){
+  if(!SOLO_3_Y_4)return false;
+  let cambio=false;const rot=frameOf(S.strat.kind)==='rot';
+  if(ES_5_EJES_EST(S.strat.kind)){S.strat.kind=rot?'rot4':'top3';S.partDirty=true;cambio=true;}
+  if(ES_5_EJES_KIN(S.machine.kin)){applyPreset(rot?'r4':'r3');cambio=true;}
+  if(cambio)syncStratUI();
+  return cambio;
+}
 /* ---------------- Arranque ---------------- */
 function boot(){
   if(!window.THREE||!THREE.OrbitControls){document.body.insertAdjacentHTML('afterbegin','<p style="padding:16px">No se pudo cargar el motor 3D. Revisa tu conexión.</p>');return;}
   libInit();init3D();initChrome();initMachineUI();initToolUI();initStratUI();initPostUI();initOrderUI();initExtrasUI();buildToolMesh();
+  ocultar5Ejes();
   // ?muestra=relief|column|blade (de la página del marco o de la propia): los ejemplos de /laboratorio-cam abren su pieza
   let muestra=null;try{muestra=new URLSearchParams(window.parent.location.search).get('muestra');}catch(e){}
   muestra=muestra||QS.get('muestra');
   // Ronda 9 (Sam): el ejemplo de entrada era de 5 ejes y «Descargar» llevaba directo al plan Industrial.
   // Ahora abre el relieve de 3 ejes, que se descarga con la cuenta gratis.
-  loadSample(muestra&&SAMPLES[muestra]?muestra:'relief');
+  loadSample(muestra&&SAMPLES[muestra]&&!(SOLO_3_Y_4&&ES_5_EJES_EST(SAMPLES[muestra].strat.kind))?muestra:'relief');
   // Enlaces fijos del HTML a /mx: al país de la página (en /us no deben saltar a /mx)
   if(PAIS_LAB!=='/mx')document.querySelectorAll('a[href^="/mx/"]').forEach(a=>a.setAttribute('href',PAIS_LAB+a.getAttribute('href').slice(3)));
   initPiezaExterna();

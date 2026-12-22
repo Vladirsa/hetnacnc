@@ -98,7 +98,7 @@ export function hojasParaFabricar(
     const largo = o.largo || hojaRef.largo
     const ancho = o.ancho || hojaRef.ancho
     const r = acomodarEnTablero(
-      g.idx.map((i) => ({ id: `p${i}`, nombre: piezas[i].nombre, trazos: piezasTendidas([piezas[i]]), veta: o.vetaDe ? o.vetaDe(piezas[i].nombre) : ("largo" as const), cantidad: copias })),
+      g.idx.map((i) => ({ id: `p${i}`, nombre: piezas[i].nombre, trazos: piezasTendidas([piezas[i]], { caraArriba: true }), veta: o.vetaDe ? o.vetaDe(piezas[i].nombre) : ("largo" as const), cantidad: copias })),
       { largo, ancho, separacion: o.separacion ?? 8, margen: o.margen ?? 10, conVeta: typeof o.conVeta === "function" ? o.conVeta(material) : !!o.conVeta, etiquetas: !!o.numeros, desde },
     )
     // la lista de corte con los mismos números que acomodarEnTablero dibujó
@@ -113,7 +113,7 @@ export function hojasParaFabricar(
       const i = g.idx.find((j) => piezas[j].nombre === nom.replace(/ \(\d+ × \d+ mm\)$/, ""))
       if (i === undefined) continue
       noCaben.push(nom)
-      archivos.push({ nombre: `${base}-${slug(g.nombre)}-no-cabe-${slug(piezas[i].nombre)}.dxf`, contenido: dibujoDXF(dibujo(piezasTendidas([piezas[i]]))) })
+      archivos.push({ nombre: `${base}-${slug(g.nombre)}-no-cabe-${slug(piezas[i].nombre)}.dxf`, contenido: dibujoDXF(dibujo(piezasTendidas([piezas[i]], { caraArriba: true }))) })
     }
     const porHoja = separarHojas(r.trazos, r.hojas.length, ancho)
     porHoja.forEach((tr, k) => {

@@ -50,17 +50,20 @@ const MATERIALS={
   cera:{name:'Cera / espuma de modelado',vc:[300,600],fz6:[0.10,0.30]},
 };
 const CTRL={
-  mach3:{name:'Mach3',tcp:false,maxAxes:6,style:'iso',comment:'paren'},
-  mach4:{name:'Mach4',tcp:false,maxAxes:6,style:'iso',comment:'paren'},
-  linuxcnc:{name:'LinuxCNC',tcp:true,maxAxes:9,style:'iso',comment:'paren'},
-  grbl:{name:'GRBL (3 ejes)',tcp:false,maxAxes:3,style:'iso',comment:'paren'},
+  // cv: el control acepta G64 (velocidad constante: no frena en cada punto y el tallado no queda marcado).
+  // dwell: acepta G4 P en segundos, para esperar a que el husillo tome velocidad antes de entrar al material.
+  // Sólo se marcan los controles donde se conoce la sintaxis; los industriales esperan solos la señal de velocidad.
+  mach3:{name:'Mach3',cv:true,dwell:true,tcp:false,maxAxes:6,style:'iso',comment:'paren'},
+  mach4:{name:'Mach4',cv:true,dwell:true,tcp:false,maxAxes:6,style:'iso',comment:'paren'},
+  linuxcnc:{name:'LinuxCNC',dwell:true,tcp:true,maxAxes:9,style:'iso',comment:'paren'},
+  grbl:{name:'GRBL (3 ejes)',dwell:true,tcp:false,maxAxes:3,style:'iso',comment:'paren'},
   fanuc:{name:'Fanuc (G43.4)',tcp:true,maxAxes:9,style:'iso',comment:'paren'},
   haas:{name:'Haas (G234)',tcp:true,maxAxes:9,style:'iso',comment:'paren'},
   siemens:{name:'Siemens 840D (TRAORI)',tcp:true,maxAxes:9,style:'iso',comment:'semi'},
   heidenhain:{name:'Heidenhain TNC (M128)',tcp:true,maxAxes:9,style:'heid',comment:'semi'},
   // Perfiles que parten de uno de los dialectos de arriba (base) y cambian lo que su control no acepta.
   // Son puntos de partida: cada uno se confirma en máquina con el registro de "programas probados".
-  uccnc:{name:'UCCNC',base:'mach3',ext:'nc',tcp:false,maxAxes:6,style:'iso',comment:'paren'},
+  uccnc:{name:'UCCNC',cv:true,dwell:true,base:'mach3',ext:'nc',tcp:false,maxAxes:6,style:'iso',comment:'paren'},
   planetcnc:{name:'PlanetCNC',base:'mach3',ext:'nc',tcp:false,maxAxes:6,style:'iso',comment:'paren'},
   eding:{name:'EdingCNC',base:'mach3',ext:'nc',tcp:false,maxAxes:6,style:'iso',comment:'paren'},
   masso:{name:'MASSO G3',base:'mach3',ext:'nc',tcp:false,maxAxes:5,style:'iso',comment:'paren'},
@@ -69,7 +72,7 @@ const CTRL={
   ncstudio:{name:'Weihong NcStudio',base:'mach3',ext:'nc',tcp:false,maxAxes:4,style:'iso',comment:'paren',noG43:true,manualTC:true},
   dsp:{name:'DSP de mano: RichAuto A11 / B11 / A18, Weihong NK105',base:'grbl',ext:'nc',tcp:false,maxAxes:4,style:'iso',comment:'paren',noComments:true,noCool:true,header:'G21 G90 G17',noG54:true,
     note:'Formato mínimo: sin comentarios, sin cambio de herramienta, sin G43 ni refrigerante. Estos controles fijan la velocidad de los rápidos en el mando, y algunos ignoran la F del programa: revisa el avance en el mando.'},
-  fluidnc:{name:'FluidNC / grblHAL (4 ejes o más)',base:'grbl',ext:'nc',tcp:false,maxAxes:6,style:'iso',comment:'paren'},
+  fluidnc:{name:'FluidNC / grblHAL (4 ejes o más)',dwell:true,base:'grbl',ext:'nc',tcp:false,maxAxes:6,style:'iso',comment:'paren'},
   marlin:{name:'Marlin (MPCNC, LowRider, impresora convertida)',base:'grbl',ext:'gcode',tcp:false,maxAxes:3,style:'iso',comment:'semi',noCool:true,header:'G21 G90',noG54:true,end:'',
     note:'Marlin no conoce M6 ni M30: el programa termina apagando el husillo. Si tu husillo no se controla desde la tarjeta, enciéndelo a mano.'},
   rrf:{name:'Duet / RepRapFirmware (modo CNC)',base:'grbl',ext:'gcode',tcp:false,maxAxes:4,style:'iso',comment:'semi',header:'G21 G90 G17',end:'',
@@ -122,7 +125,7 @@ const S={
   tools:JSON.parse(JSON.stringify(DEFAULT_TOOLS)), toolId:1,
   feeds:{mat:'mdf',vc:450,fz:0.15,deff:false,plungePct:30},
   scl:[1,1,1], stk:null, sup:null, zero:{top:'tc',rot:'c'},
-  strat:{kind:'rot5',pattern:'spiral',dir:'x',stepover:1.0,step:0.8,allow:0,lead:8,tilt:0,maxTilt:70,avoid:true,smooth:true,skip:true,clear:2,rough:false,rsd:3,rso:3,rallow:0.4,safe:8,
+  strat:{kind:'rot5',pattern:'spiral',dir:'x',stepover:1.0,step:0.8,allow:0,lead:8,tilt:0,maxTilt:70,avoid:true,smooth:true,skip:true,clear:2,rough:false,rsd:3,rso:3,rallow:0.4,detail:false,detailTool:0,safe:8,
     pat3:'par',ang:0,cutdir:'zig',rpat:'same',rrot:'spiral',roughTool:0,faces:4,posCaras:4,posTilt:45,area:{on:false,x0:-50,x1:50,y0:-50,y1:50}},
   post:{ctrl:'mach3',cool:'M8',dec:3,prog:1000,lines:false,inv:false,out:'gcode',pre:'',end:''},
   job:null, moves:null, gcode:null, gcodeLines:null, stale:true, busy:false,
@@ -449,6 +452,47 @@ function kinSolve(m,a,prev){
 }
 const isHeadKin=k=>k==='ab_mixed'||k==='bc_head';
 function useTCP(){const m=S.machine;return m.kin!=='xyz'&&m.tcp&&CTRL[S.post.ctrl].tcp;}
+/* =========================================================
+   PRUEBA DE SENTIDO DE GIRO
+   Un programa corto, sin husillo y sin cortar, que mueve cada eje rotativo 30° para que el dueño de la
+   máquina vea hacia dónde gira y lo compare con lo que este CAM espera (el sentido que usa kinMats).
+   Si gira al revés, se marca «Invertir» en ese eje y listo: no hay que adivinar con una pieza montada.
+   ========================================================= */
+const ROT_EXPECT={
+  xyza:['La parte de ARRIBA de la pieza debe moverse hacia Y negativo (en casi todas las máquinas, hacia el frente, hacia ti).'],
+  xyza_y:['La parte de ARRIBA de la pieza debe moverse hacia X positivo.'],
+  ab_mixed:['La parte de ARRIBA de la pieza debe moverse hacia Y negativo.','El cabezal debe inclinarse hacia X positivo: la punta de la fresa se va hacia X negativo.'],
+  ac_table:['La mesa se inclina: su parte de ARRIBA debe moverse hacia Y negativo.','Vista desde arriba, la mesa debe girar en contra de las manecillas del reloj.'],
+  bc_table:['La mesa se inclina: su parte de ARRIBA debe moverse hacia X positivo.','Vista desde arriba, la mesa debe girar en contra de las manecillas del reloj.'],
+  bc_head:['El cabezal debe inclinarse hacia X positivo: la punta de la fresa se va hacia X negativo.','Visto desde arriba, el cabezal debe girar en contra de las manecillas del reloj.'],
+};
+function rotTestProgram(m,ctrlKey){
+  const axes=KIN_AXES[m.kin]||[];const ctrl=CTRL[ctrlKey];
+  if(!axes.length)return{error:'Esta máquina no tiene ejes rotativos.'};
+  if(!ctrl)return{error:'Elige primero el control de tu máquina.'};
+  if(ctrl.style==='heid')return{error:'Para Heidenhain haz la prueba a mano: gira cada eje 30° en positivo desde el control y compara con lo que dice aquí.'};
+  const rotY=m.kin==='xyza'&&!!m.rotY;const letters=rotY?[m.rotLetter==='B'?'B':'A']:axes;const expect=ROT_EXPECT[rotY?'xyza_y':m.kin];
+  const cm=s=>ctrl.noComments?null:ctrl.comment==='paren'?`(${s})`:`; ${s}`;const pause=ctrl.noComments?null:'M0';
+  const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[():;]/g,' ').replace(/\s+/g,' ').trim();
+  const L=[];const out=s=>{if(s)L.push(s);};const steps=[];
+  out(cm('HETNA CNC - PRUEBA DE SENTIDO DE GIRO'));out(cm('SIN FRESA, SIN PIEZA Y CON EL HUSILLO APAGADO'));out(cm('MESA DESPEJADA. MANO EN EL PARO DE EMERGENCIA'));
+  out('G21 G90 G94');
+  axes.forEach((a,q)=>{
+    const lim=m.rot[q],dir=m.inv[q]?-1:1;
+    // 30° en positivo; si el límite no deja, lo más que se pueda (o en negativo, y se avisa)
+    let ang=30;if(lim[1]<30)ang=lim[1]>=5?lim[1]:(lim[0]<=-5?Math.max(lim[0],-30):0);
+    if(!ang){steps.push({axis:letters[q],angle:0,expect:'Este eje no tiene recorrido para la prueba.'});return;}
+    const txt=ang>0?expect[q]:'Giro en NEGATIVO (el límite no deja ir a positivo): debe verse AL REVÉS de esto → '+expect[q];
+    steps.push({axis:letters[q],angle:ang,expect:txt,q});
+    const w=v=>`${letters[q]}${(v*dir).toFixed(3)}`;
+    out(`G1 ${w(0)} F600`); // a cero despacio, nunca en rápido: no se sabe dónde quedó el eje
+    if(pause)out(`${pause} ${cm(`EJE ${letters[q]} EN CERO. PULSA INICIO Y MIRA HACIA DONDE GIRA`)}`);
+    out(`G1 ${w(ang)} F600`);if(pause)out(`${pause} ${cm(plain(`EJE ${letters[q]} ${ang>0?'+':''}${ang} GRADOS. ${txt}`).slice(0,150))}`);
+    out(`G1 ${w(0)} F600`);
+  });
+  out(ctrl.end!==undefined?ctrl.end:dialOf(ctrlKey)==='linuxcnc'?'M2':'M30');
+  return{text:L.join('\n')+'\n',steps,name:`prueba-giro.${ctrl.ext||'nc'}`};
+}
 function linearOut(mv,m,tl,tcp){
   const z=zeroOff();
   if(tcp||m.kin==='xyz')return V.sub(mv.p,z);

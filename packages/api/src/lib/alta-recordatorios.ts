@@ -6,7 +6,10 @@
 //   2. Felicitación por su primer producto: cuando un taller publica algo por
 //      primera vez le manda un correo con la liga de su perfil para compartirla.
 //      Marca metadata.felicitado_primer_producto.
-//   3. Resumen para el dueño por Telegram: quién está atorado y en qué paso,
+//   3. Recordatorio de activar la cuenta: al taller aprobado y con correo
+//      confirmado al que le faltan los Términos o la tarjeta (sin ellos no puede
+//      cotizar) al día 3, 7 y 14 de su registro. Avance en metadata.aviso_requisitos.
+//   4. Resumen para el dueño por Telegram: quién está atorado y en qué paso,
 //      con liga de WhatsApp cuando el taller dejó teléfono.
 //
 // Variables:
@@ -20,12 +23,16 @@ import { ALTA_DESDE, type TallerAlta, correoConfirmado, mandarConfirmacion } fro
 import { estaDeBaja, ligaBaja } from "./baja"
 import { correosDeLaCasa } from "./cuentas-casa"
 import { STORE_URL, VENDOR_URL, boton, esc, marco } from "./licitacion"
+import { estadoRequisitos } from "./requisitos-vendedor"
 import { sendEmail } from "./resend"
 import { mandarPrivado } from "./social-telegram"
 
 const DIA = 86_400_000
+const PAGINA_REQUISITOS = `${VENDOR_URL}/requisitos`
 /** Días desde el registro en que se reenvía la liga de confirmar. */
 export const DIAS_CONFIRMAR = [1, 3, 7]
+/** Días desde el registro en que se recuerda activar la cuenta (términos y tarjeta). */
+export const DIAS_REQUISITOS = [3, 7, 14]
 
 type Avance = { n: number; ultimo?: string }
 
@@ -47,11 +54,24 @@ export function tocaConfirmar(t: TallerAlta, ahora = new Date()): number | null 
   return avance.n
 }
 
+/** ¿Le toca hoy el recordatorio de activar la cuenta? Devuelve el número de recordatorio o null. */
+export function tocaRequisitos(t: TallerAlta, ahora = new Date()): number | null {
+  if (!t.email || !correoConfirmado(t) || t.status !== "open") return null
+  if (t.created_at && new Date(t.created_at).getTime() < ALTA_DESDE().getTime()) return null
+  if (estadoRequisitos(t).completo) return null
+  const avance = (t.metadata?.aviso_requisitos as Avance | undefined) || { n: 0 }
+  if (avance.n >= DIAS_REQUISITOS.length) return null
+  if (diasDesde(t.created_at, ahora) < DIAS_REQUISITOS[avance.n]) return null
+  if (avance.ultimo && diasDesde(avance.ultimo, ahora) < 0.9) return null
+  return avance.n
+}
+
 /** El paso en el que va el taller, en palabras, o null si ya terminó el alta. */
 export function pasoAtorado(t: TallerAlta, tieneProductos: boolean): string | null {
   if (!correoConfirmado(t)) return "no ha confirmado su correo"
   if (t.status !== "open") return "espera tu aprobación"
   if (!tieneProductos) return "aprobado, sin productos"
+  if (!estadoRequisitos(t).completo) return "sin activar su cuenta (términos o tarjeta)"
   return null
 }
 
@@ -64,6 +84,8 @@ export function ligaWhatsapp(telefono: string | null | undefined, nombre: string
   const texto =
     paso === "no ha confirmado su correo"
       ? `Hola, soy Vladimir de HETNA CNC. Vi que registraron ${nombre} y falta confirmar su correo para activar el taller. ¿Les llegó el correo? Si quieren se lo reenvío.`
+      : paso === "sin activar su cuenta (términos o tarjeta)"
+        ? `Hola, soy Vladimir de HETNA CNC. ${nombre} ya está aprobado, pero le falta activar la cuenta (aceptar términos y verificar una tarjeta, sin costo) para poder cotizar trabajos. ¿Les ayudo? Son 2 minutos.`
       : paso === "aprobado, sin productos"
         ? `Hola, soy Vladimir de HETNA CNC. ${nombre} ya está activo. ¿Les ayudo a subir su primer producto o servicio? Toma 2 minutos.`
         : `Hola, soy Vladimir de HETNA CNC. Recibimos el registro de ${nombre}. ¿Les ayudo a terminar de configurar su taller?`
@@ -89,6 +111,19 @@ function correoFelicitacion(t: TallerAlta) {
   )
 }
 
+export function correoRequisitos(t: TallerAlta, n: number) {
+  const e = estadoRequisitos(t)
+  const falta = [!e.terminos.ok && "aceptar los Términos para vendedores", !e.tarjeta.ok && "verificar una tarjeta de débito o crédito"].filter(Boolean) as string[]
+  const p = (x: string) => `<p style="margin:0 0 12px;color:#40403A;line-height:1.55">${x}</p>`
+  return marco(
+    "Activen su cuenta para recibir trabajos",
+    p(`Equipo de <strong>${esc(t.name || "su taller")}</strong>: su taller ya está aprobado en HETNA CNC. Para poder mandar cotizaciones a los clientes sólo les falta ${falta.map(esc).join(" y ")}.`) +
+      p(e.tarjeta.ok ? "Es un clic." : e.metodos.stripe ? "Verificar la tarjeta no cuesta nada: sólo comprobamos que es real. HETNA nunca ve el número." : "La tarjeta sólo se verifica con un cargo de $10 que se devuelve al momento. HETNA nunca ve el número.") +
+      p(n >= 2 ? "Hay clientes pidiendo cotización cada semana y los talleres que ya están activos se las llevan." : "Toma unos 2 minutos.") +
+      boton("Activar mi cuenta", PAGINA_REQUISITOS)
+  )
+}
+
 type Seller = TallerAlta
 
 export async function correrAltaRecordatorios(container: MedusaContainer, o: { probar?: boolean; ahora?: Date } = {}) {
@@ -97,7 +132,7 @@ export async function correrAltaRecordatorios(container: MedusaContainer, o: { p
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const sellers = container.resolve(MercurModules.SELLER) as any
   const tope = Math.max(1, Number(process.env.ALTA_RECORDATORIOS_TOPE) || 40)
-  const r = { confirmar: 0, felicitados: 0, fallidos: 0, atorados: [] as string[] }
+  const r = { confirmar: 0, requisitos: 0, felicitados: 0, fallidos: 0, atorados: [] as string[] }
 
   const { data } = await query.graph({
     entity: "seller",
@@ -135,7 +170,31 @@ export async function correrAltaRecordatorios(container: MedusaContainer, o: { p
       enviados++
       continue
     }
-    // 2. Felicitación por el primer producto (una sola vez)
+    // 2. Activar la cuenta: términos y tarjeta (sin ellos no puede cotizar)
+    const nr = tocaRequisitos(t, ahora)
+    if (nr !== null) {
+      if (o.probar) { r.requisitos++; continue }
+      if (await estaDeBaja(knex, String(t.email))) {
+        await marcar(t, { aviso_requisitos: { n: DIAS_REQUISITOS.length, ultimo: ahora.toISOString() } })
+        continue
+      }
+      const envio = await sendEmail({
+        to: String(t.email),
+        subject: `${t.name || "Su taller"}: falta un paso para recibir trabajos en HETNA CNC`,
+        html: correoRequisitos(t, nr),
+        bajaUrl: ligaBaja(String(t.email)),
+      })
+      if (!envio.sent) {
+        r.fallidos++
+        if (envio.configuracion) break
+        continue
+      }
+      await marcar(t, { aviso_requisitos: { n: nr + 1, ultimo: ahora.toISOString() } })
+      r.requisitos++
+      enviados++
+      continue
+    }
+    // 3. Felicitación por el primer producto (una sola vez)
     if (t.status === "open" && conProductos.has(t.id) && !t.metadata?.felicitado_primer_producto) {
       if (o.probar) { r.felicitados++; continue }
       if (await estaDeBaja(knex, String(t.email))) {
@@ -159,7 +218,7 @@ export async function correrAltaRecordatorios(container: MedusaContainer, o: { p
     }
   }
 
-  // 3. Resumen de atorados (sólo los de los últimos 30 días, para no repetir eternamente)
+  // 4. Resumen de atorados (sólo los de los últimos 30 días, para no repetir eternamente)
   const lineas: string[] = []
   for (const t of talleres) {
     if (diasDesde(t.created_at, ahora) > 30) continue

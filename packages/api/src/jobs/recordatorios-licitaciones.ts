@@ -54,6 +54,7 @@ export function redactar(x: Pendiente): Mensaje {
       html:
         p(`${hola(x.s)}, ya elegiste taller para <strong>${esc(folio)}</strong>. En cuanto confirmes el pago, el taller empieza y ves el avance por etapas, con fotos.`) +
         p("El pago queda protegido dentro de HETNA: al taller se le libera hasta que confirmas que recibiste tu pedido.") +
+        (x.n >= 3 ? p("Tu taller sigue reservado, pero no podemos mantenerlo indefinidamente. Si ya no lo necesitas, ignora este correo; si tienes dudas del precio o el plazo, responde y te ayudamos.") : "") +
         boton("Pagar y empezar", ligaPropuestas(x.s.token)),
       push: `${folio}: confirma el pago para que el taller empiece.`,
       url: ligaPropuestas(x.s.token),

@@ -15,7 +15,7 @@ import { caracteristicasDe } from "@/components/hetna/fichas/LoMasImportante"
 import { faq } from "@/lib/helpers/product-metadata"
 import { esquemaDe, svgEsquema } from "@/lib/hetna/plano-diseno"
 import { REGLAS_COMUNES, licenciaDe } from "@/lib/hetna/licencias"
-import { datosDigital } from "@/lib/hetna/tipo-ficha"
+import { datosDigital, esLibro } from "@/lib/hetna/tipo-ficha"
 import { formatosDe, programasPara } from "@/lib/hetna/formatos"
 import { fotosFabricadaDe, coloresVistaDe, vistaPreviaDe } from "@/lib/hetna/ficha-tecnica"
 import { htmlSeguro } from "@/lib/seguridad/html-seguro"
@@ -164,6 +164,8 @@ const PASOS = [
   { n: "02", t: "Descargas", d: "" }, // su texto lleva liga, va abajo
   { n: "03", t: "Cortas", d: "Lo abres en tu CAM (Vectric, Fusion, ArtCAM…), eliges herramienta y material, y a la máquina." },
 ]
+// Un libro no se corta: se lee
+const PASO_LEER = { n: "03", t: "Lees", d: "En tu celular, tu computadora o impreso, a tu ritmo." }
 
 /** Lo que va debajo: cómo funciona, pestañas y preguntas frecuentes. */
 export function AbajoDescarga({
@@ -187,9 +189,11 @@ export function AbajoDescarga({
   // Ronda 8 (Paola): en un diseño gratis no se habla de pago, Mercado Pago ni devoluciones.
   const gratis = m.archivo_gratis === true
   const cuando = gratis ? "en cuanto entras con tu cuenta gratis." : "en cuanto se confirma el pago."
+  const libro = esLibro(product as never)
+  const base = libro ? [...PASOS.slice(0, 2), PASO_LEER] : PASOS
   const pasos = gratis
-    ? [{ n: "01", t: "Entras", d: "Con tu cuenta gratis de HETNA. No pagas nada." }, ...PASOS.slice(1)]
-    : PASOS
+    ? [{ n: "01", t: "Entras", d: "Con tu cuenta gratis de HETNA. No pagas nada." }, ...base.slice(1)]
+    : base
 
   return (
     <div className="flex min-w-0 max-w-full flex-col gap-6">
@@ -235,6 +239,12 @@ export function AbajoDescarga({
             titulo: "Licencia",
             contenido: (
               <div className="text-[14px] text-[#2E333A]">
+                {libro ? (
+                  <p className="m-0">
+                    <TS>Uso personal: puedes leerlo e imprimirlo para ti. No se permite revenderlo, compartirlo ni publicarlo.</TS>
+                  </p>
+                ) : (
+                <>
                 <p className="m-0">
                   <strong><TS>Licencia</TS> <TS>{licencia.nombre}</TS>.</strong> <TS>{licencia.resumen}</TS>
                 </p>
@@ -255,6 +265,8 @@ export function AbajoDescarga({
                     <li key={r}><TS>{r}</TS></li>
                   ))}
                 </ul>
+                </>
+                )}
                 <p className="m-0 mt-3 text-[13px] text-[#5B6370]">
                   {!gratis && (
                     <>
@@ -262,12 +274,14 @@ export function AbajoDescarga({
                       <LocalizedClientLink href="/devoluciones" className="underline">
                         <TS>Ver política</TS>
                       </LocalizedClientLink><TS>{" "}</TS>
-                      ·<TS>{" "}</TS>
+                      {!libro && <>·<TS>{" "}</TS></>}
                     </>
                   )}
-                  <LocalizedClientLink href="/licencias-disenos" className="underline">
-                    <TS>Comparar las tres licencias</TS>
-                  </LocalizedClientLink>
+                  {!libro && (
+                    <LocalizedClientLink href="/licencias-disenos" className="underline">
+                      <TS>Comparar las tres licencias</TS>
+                    </LocalizedClientLink>
+                  )}
                 </p>
               </div>
             ),
@@ -283,7 +297,11 @@ export function AbajoDescarga({
             <ul className="mt-2 grid gap-1.5 text-[13.5px] text-[#1E2329]">
               <li className="flex gap-2">
                 <Marca si />
-                <span><TS>{fmt ? `El archivo en ${fmt}` : "El archivo del diseño"}</TS><TS>, listo para tu CAM.</TS></span>
+                {libro ? (
+                  <span><TS>El libro completo en PDF, para leer en pantalla o imprimir.</TS></span>
+                ) : (
+                  <span><TS>{fmt ? `El archivo en ${fmt}` : "El archivo del diseño"}</TS><TS>, listo para tu CAM.</TS></span>
+                )}
               </li>
               {programas.length > 0 && (
                 <li className="flex gap-2">

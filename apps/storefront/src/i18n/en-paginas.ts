@@ -1437,6 +1437,28 @@ export const EN_PAGINAS: Record<string, string> = {
   "Sube una imagen y en segundos tienes contornos cerrados en DXF o SVG, listos para láser, router o plasma.": "Upload an image and in seconds you get closed contours in DXF or SVG, ready for laser, router, or plasma.",
   "Subir mi archivo →": "Upload my file →",
   "Subir mi archivo": "Upload my file",
+  "Subir tu pieza, calcular y simular es gratis y sin cuenta. Para descargar el programa necesitas tu cuenta: con el plan Gratis bajas 5 programas al mes de 2D y 3D de 3 ejes. El plan Taller quita ese límite y agrega el torno; el Pro agrega el grabado en el torno; el Industrial, los programas de 4 ejes. Aparte, puedes pedir que un especialista te haga el programa.":
+    "Uploading your part, calculating and simulating are free and need no account. To download the program you need an account: the Free plan lets you download 5 2D and 3-axis 3D programs a month. The Shop plan removes that limit and adds the lathe; Pro adds lathe engraving; Industrial adds 4-axis programs. You can also ask a specialist to make the program for you.",
+  "Captura real: columna salomónica en 4.º eje simultáneo, con 22:13 min estimados y ningún choque detectado.":
+    "Actual screenshot: barley-twist column on a simultaneous 4th axis, 22:13 min estimated, no collisions detected.",
+  "Columna salomónica · 4.º eje simultáneo":
+    "Barley-twist column · simultaneous 4th axis",
+  "La pieza gira mientras la fresa avanza: desbaste y acabado en espiral. 22:13 min estimados.":
+    "The part turns while the cutter advances: spiral roughing and finishing. 22:13 min estimated.",
+  "Trayectoria 3D con simulación, revisión de choques, desbaste y acabado":
+    "3D toolpath with simulation, collision checking, roughing and finishing",
+  "Estrategias de 3 ejes y 4.º eje simultáneo con desbaste previo":
+    "3-axis and simultaneous 4th-axis strategies with pre-roughing",
+  "Piezas de muestra listas: columna salomónica y relieve":
+    "Sample parts ready: barley-twist column and relief",
+  "Marca en rojo donde la herramienta o el portaherramientas chocan, y te dice en qué línea del programa pasa.":
+    "It highlights in red where the tool or tool holder collides, and tells you on which program line it happens.",
+  "Laboratorio CAM con una columna salomónica en 4.º eje simultáneo, con tiempo estimado y verificación de choques":
+    "CAM Lab with a barley-twist column on a simultaneous 4th axis, with estimated time and collision checking",
+  "Trayectoria en espiral de 4.º eje simultáneo sobre una columna salomónica":
+    "Spiral simultaneous 4th-axis toolpath on a barley-twist column",
+  "Simula trayectorias CNC de 3 ejes y de 4.º eje simultáneo, revisa colisiones y tiempo, y descarga G-code para Mach3, GRBL, LinuxCNC o Fanuc. Gratis y en el navegador.":
+    "Simulate 3-axis and simultaneous 4th-axis CNC toolpaths, check collisions and time, and download G-code for Mach3, GRBL, LinuxCNC or Fanuc. Free, in your browser.",
   "Subir tu pieza, calcular y simular es gratis y sin cuenta. Para descargar el programa necesitas tu cuenta: con el plan Gratis bajas 5 programas al mes de 2D y 3D de 3 ejes. El plan Taller quita ese límite y agrega el torno; el Pro agrega el grabado en el torno; el Industrial, los programas de 4 y 5 ejes. Aparte, puedes pedir que un especialista te haga el programa.": "Uploading your part, calculating and simulating are free and need no account. To download the program you need an account: the Free plan lets you download 5 2D and 3-axis 3D programs a month. The Shop plan removes that limit and adds the lathe; Pro adds lathe engraving; Industrial adds 4- and 5-axis programs. You can also ask a specialist to make the program for you.",
   "Subir un DXF": "Upload a DXF",
   "Superficie sólida (Corian, Krion)": "Solid surface (Corian, Krion)",

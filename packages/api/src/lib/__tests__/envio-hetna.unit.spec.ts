@@ -1,24 +1,20 @@
-import { precioEstandar, pesoFacturable, totalDelCarrito, ENVIO_ESTANDAR } from "../envio-hetna"
+import { ENVIO_RESPALDO, pesoFacturable, respaldoEstandar, totalDelCarrito } from "../envio-hetna"
 
-describe("envío estándar HETNA", () => {
+describe("envío estándar HETNA: respaldo cuando la paquetería no cotiza", () => {
   const chico = { largo: 30, ancho: 20, alto: 10, peso: 1.5 }
 
-  it("cobra $199 por paquete chico con carrito menor a $3,000", () => {
-    expect(precioEstandar(chico, 2999)).toBe(ENVIO_ESTANDAR)
+  it("paquete de hasta 10 kg: se cobra el respaldo", () => {
+    expect(respaldoEstandar(chico)).toBe(ENVIO_RESPALDO)
   })
 
-  it("es gratis con carrito desde $3,000", () => {
-    expect(precioEstandar(chico, 3000)).toBe(0)
+  it("más de 10 kg reales no tiene respaldo", () => {
+    expect(respaldoEstandar({ ...chico, peso: 12 })).toBeNull()
   })
 
-  it("más de 10 kg reales se cotiza en vivo", () => {
-    expect(precioEstandar({ ...chico, peso: 12 }, 500)).toBeNull()
-  })
-
-  it("más de 10 kg volumétricos se cotiza en vivo aunque pese poco", () => {
+  it("más de 10 kg volumétricos no tiene respaldo aunque pese poco", () => {
     const caja = { largo: 60, ancho: 50, alto: 40, peso: 3 } // 24 kg volumétricos
     expect(pesoFacturable(caja)).toBe(24)
-    expect(precioEstandar(caja, 5000)).toBeNull()
+    expect(respaldoEstandar(caja)).toBeNull()
   })
 
   it("suma el carrito con subtotal o con precio × cantidad", () => {

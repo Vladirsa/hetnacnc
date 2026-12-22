@@ -9,7 +9,10 @@
 function postProcess(){
   const moves=S.moves;if(!moves||!moves.length)return{text:'',lines:[]};
   let tl=toolById(moves[0].tid),fd=feedsCalc(tl);const used=[...new Set(moves.map(q=>q.tid))].map(toolById); // fresas del trabajo, en el orden en que entran
-  const m=S.machine,ctrl=CTRL[S.post.ctrl],c={...S.post,ctrl:dialOf(S.post.ctrl)};const axes=KIN_AXES[m.kin];const tcp=useTCP(); // c.ctrl es el dialecto; ctrl, el perfil elegido con sus excepciones
+  const m=S.machine,ctrl=CTRL[S.post.ctrl],c={...S.post,ctrl:dialOf(S.post.ctrl)};const axes=KIN_AXES[m.kin];const tcp=useTCP();
+  // 4.º eje paralelo a Y (routers 1325 largos): la trayectoria se calcula con el rotativo a lo largo de X y aquí se gira
+  // 90° sobre Z: X sale como −Y, Y como X, y el giro (ISO B) con la letra que pida el control (A en Mach3 y DSP).
+  const rotY=m.kin==='xyza'&&!!m.rotY;const ejes=rotY?[m.rotLetter==='B'?'B':'A']:axes;const xy=p=>rotY?[-p[1],p[0],p[2]]:p; // c.ctrl es el dialecto; ctrl, el perfil elegido con sus excepciones
   const dec=clamp(c.dec|0,1,5);const heid=ctrl.style==='heid';
   const fmt=v=>{let s=(Math.abs(v)<0.5*10**-dec?0:v).toFixed(dec);if(heid&&!s.startsWith('-'))s='+'+s;return s;};
   const cm=s=>ctrl.noComments?null:ctrl.comment==='paren'?`(${String(s).replace(/[()]/g,'')})`:`; ${s}`;
@@ -17,15 +20,24 @@ function postProcess(){
   const out=(s,num=true)=>{if(s===null||s==='')return;if(heid){L.push(`${L.length} ${s}`);return;}if(c.lines&&num&&!/^[(%;]/.test(s)){s=`N${N} ${s}`;N+=10;}L.push(s);};
   const inv=c.inv&&axes.length>0&&!tcp&&c.ctrl!=='heidenhain';
   const dirs=[m.inv[0]?-1:1,m.inv[1]?-1:1];
+  // Pausa tras encender el husillo (segundos; 0 la quita): un husillo de router tarda en tomar velocidad y, si la
+  // fresa entra antes, quema o se rompe. Sólo en los controles que aceptan G4 P en segundos.
+  const espera=ctrl.dwell?clamp(c.dwell===undefined?3:+c.dwell||0,0,30):0;
+  const husillo=()=>{out(`S${fd.rpm} M3`);if(espera)out(`G4 P${+espera.toFixed(1)} ${cm('PAUSA: EL HUSILLO TOMA VELOCIDAD')||''}`.trim());};
+  // Giro máximo de los ejes rotativos (grados/min). Sin este tope, un bloque que casi no avanza pero sí gira
+  // (reorientar la fresa en un punto) saldría con una F altísima y el eje giraría de golpe a todo lo que da.
+  const wMax=m.rotVel>0?m.rotVel:10800;let limitados=0;
   const name=(S.partName||'PIEZA').replace(/\.[^.]+$/,'').toUpperCase().replace(/[^A-Z0-9_-]/g,'_').slice(0,20)||'PIEZA';
   const dt=new Date().toISOString().slice(0,10);
   let tn=tl.num|0||1;const cool=c.cool==='none'||ctrl.noCool?null:c.cool;
   const z0=zeroOff();const zs=S.stock;const stk=zs.type==='box'?{type:'box',min:V.sub(zs.min,z0),max:V.sub(zs.max,z0)}:{type:'cyl',x0:zs.x0-z0[0],x1:zs.x1-z0[0],r:zs.r};
+  if(rotY&&stk.type==='box'){const a=xy(stk.min),b=xy(stk.max);stk.min=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),a[2]];stk.max=[Math.max(a[0],b[0]),Math.max(a[1],b[1]),b[2]];}
   const extra=t=>String(t||'').split('\n').map(x=>x.trim()).filter(Boolean).forEach(x=>out(x,!heid));
   // encabezado
   if(heid){
-    out(`BEGIN PGM ${name} MM`);out(`; HETNA CAM LAB ${dt} - ${KIN_NAME[m.kin]}`);used.forEach(u=>out(`; T${u.num|0||1} ${u.name}`));out('; CERO DE PIEZA: '+ZERO_NAME[zeroKey()]);out('; VERIFICAR EN VACIO ANTES DE CORTAR');
+    out(`BEGIN PGM ${name} MM`);out(`; HETNA CAM LAB ${dt} - ${KIN_NAME[m.kin]}`);used.forEach(u=>out(`; T${u.num|0||1} ${u.name}`));out('; CERO DE PIEZA: '+ZERO_NAME[zeroKey()]);if(rotY)out(`; ROTATIVO PARALELO A Y - GIRO EN LETRA ${ejes[0]}`);out('; VERIFICAR EN VACIO ANTES DE CORTAR');
     if(stk.type==='box'){out(`BLK FORM 0.1 Z X${fmt(stk.min[0])} Y${fmt(stk.min[1])} Z${fmt(stk.min[2])}`);out(`BLK FORM 0.2 X${fmt(stk.max[0])} Y${fmt(stk.max[1])} Z${fmt(stk.max[2])}`);}
+    else if(rotY){out(`BLK FORM 0.1 Y X${fmt(-stk.r)} Y${fmt(stk.x0)} Z${fmt(-stk.r)}`);out(`BLK FORM 0.2 X${fmt(stk.r)} Y${fmt(stk.x1)} Z${fmt(stk.r)}`);}
     else{out(`BLK FORM 0.1 X X${fmt(stk.x0)} Y${fmt(-stk.r)} Z${fmt(-stk.r)}`);out(`BLK FORM 0.2 X${fmt(stk.x1)} Y${fmt(stk.r)} Z${fmt(stk.r)}`);}
     out(`TOOL CALL ${tn} Z S${fd.rpm}`);if(tcp&&axes.length)out('M128');
   }else{
@@ -38,12 +50,13 @@ function postProcess(){
     if(used.length>1)out(cm(`${used.length} HERRAMIENTAS: MIDE EL LARGO DE CADA UNA ANTES DE CORRER`),false);
     if(tcp&&axes.length&&c.ctrl==='linuxcnc')out(cm('TCP: ACTIVA LA CINEMATICA TCP DE TU CONFIGURACION LINUXCNC ANTES DE EJECUTAR'),false);
     out(cm('CERO DE PIEZA: '+ZERO_NAME[zeroKey()]),false);
+    if(rotY)out(cm(`ROTATIVO PARALELO A Y - GIRO EN LETRA ${ejes[0]} - LA PIEZA CORRE A LO LARGO DE Y`),false);
     out(cm('VERIFICAR EN VACIO CON AVANCE REDUCIDO ANTES DE CORTAR'),false);
     if(c.ctrl==='siemens'){out('G17 G90 G71 G94');out('G54');out(`T${tn} D1`);out('M6');}
     else if(c.ctrl==='grbl'||ctrl.manualTC){out(ctrl.header||(c.ctrl==='grbl'?'G21 G90 G94 G17':'G21 G90 G94 G17 G40 G49 G80'));if(!ctrl.noG54)out('G54');out(cm(`CAMBIO MANUAL DE HERRAMIENTA T${tn}`),false);}
     else{out('G21 G90 G94 G17 G40 G49 G80');out('G54');out(`T${tn} M6`);}
-    if(c.ctrl==='linuxcnc')out('G64 P0.02');
-    out(`S${fd.rpm} M3`);if(cool)out(cool);
+    if(c.ctrl==='linuxcnc')out('G64 P0.02');else if(ctrl.cv)out('G64'); // velocidad constante: sin esto, en modo de parada exacta el tallado 3D sale a tirones y marcado
+    husillo();if(cool)out(cool);
     if(tcp&&axes.length){if(c.ctrl==='siemens')out('TRAORI');}
   }
   extra(c.pre);
@@ -60,7 +73,7 @@ function postProcess(){
     if(c.ctrl==='siemens'){out(`T${tn} D1`);out('M6');}
     else if(c.ctrl==='grbl'||ctrl.manualTC){out(cm(`CAMBIO MANUAL: MONTA T${tn}, VUELVE A MEDIR EL CERO EN Z Y CONTINUA`),false);out('M0');}
     else{if(!ctrl.noG43)out('G49');out(`T${tn} M6`);}
-    out(`S${fd.rpm} M3`);if(cool)out(cool);
+    husillo();if(cool)out(cool);
     if(tcp&&axes.length){if(c.ctrl==='siemens')out('TRAORI');else if(c.ctrl==='fanuc')out('G43.4 H'+tn);else if(c.ctrl==='haas')out('G234 H'+tn);else if(c.ctrl==='linuxcnc')out('G43 H'+tn);}
     else if(c.ctrl!=='siemens'&&c.ctrl!=='grbl'&&!ctrl.noG43&&!ctrl.manualTC)out('G43 H'+tn);
     last={};lastG=null;lastF=null;split=true;
@@ -76,14 +89,14 @@ function postProcess(){
     const st=[];for(let q=1;q<n;q++)st.push(at(q/n));st.push({pm:mv.pm,ang:mv.ang});return st;
   };
   const block=(i,mv,sp,pv,len)=>{
-    const pm=sp.pm;const words=[];const W={X:pm[0],Y:pm[1],Z:pm[2]};axes.forEach((a,q)=>W[a]=sp.ang[q]*dirs[q]);
+    const pm=sp.pm;const words=[];const o=xy(pm);const W={X:o[0],Y:o[1],Z:o[2]};ejes.forEach((a,q)=>W[a]=sp.ang[q]*dirs[q]);
     const rapid=mv.t==='R';
     if(heid){
-      const parts=['X','Y','Z',...axes].map(k=>`${k}${fmt(W[k])}`);const f=rapid?'FMAX':`F${mv.t==='P'?fd.plunge:fd.feed}`;
+      const parts=['X','Y','Z',...ejes].map(k=>`${k}${fmt(W[k])}`);const f=rapid?'FMAX':`F${mv.t==='P'?fd.plunge:fd.feed}`;
       let extra='';if(needM3){needM3=false;extra=' M3'+(cool?(cool==='M8'?' M8':' M7'):'');}
       out(`L ${parts.join(' ')} R0 ${f}${extra}`);return;
     }
-    for(const k of ['X','Y','Z',...axes]){const s=fmt(W[k]);if(last[k]!==s){words.push(k+s);last[k]=s;}}
+    for(const k of ['X','Y','Z',...ejes]){const s=fmt(W[k]);if(last[k]!==s){words.push(k+s);last[k]=s;}}
     const g=rapid?'G0':'G1';
     // tras un cambio de fresa: primero se coloca en XY (y giros) y luego baja a la altura segura
     if(split){split=false;const zw=words.filter(w=>w[0]==='Z'),ow=words.filter(w=>w[0]!=='Z');if(rapid&&zw.length&&ow.length){out('G0 '+ow.join(' '));out('G0 '+zw.join(' '));lastG='G0';return;}}
@@ -94,13 +107,17 @@ function postProcess(){
     if(!rapid){
       const f=mv.t==='P'?fd.plunge:fd.feed;
       const dAng=pv?Math.hypot(...axes.map((a,q)=>sp.ang[q]-pv.ang[q])):0;const multi=pv&&dAng>1e-4;
-      if(multi&&inv){const Fi=Math.min(f/Math.max(len,1e-3),99999);if(!g93){pre+='G93 ';g93=true;}feedWord=' F'+Fi.toFixed(3);lastF=null;}
+      // minutos que debe durar el bloque: lo que tarda la punta en recorrerlo, pero nunca menos de lo que
+      // el eje que más gira necesita a su giro máximo
+      const tCorte=Math.max(len,1e-3)/f;const tGiro=pv?Math.max(...axes.map((a,q)=>Math.abs(sp.ang[q]-pv.ang[q])),0)/wMax:0;
+      const t=Math.max(tCorte,tGiro);if(multi&&tGiro>tCorte*1.001)limitados++;
+      if(multi&&inv){const Fi=Math.min(1/t,99999);if(!g93){pre+='G93 ';g93=true;}feedWord=' F'+Fi.toFixed(3);lastF=null;}
       else if(multi){
         // G94 con eje rotativo: Mach3/Mach4/GRBL miden el bloque como hipot(mm, grados).
         // Para que dure lo que dura el corte real (len / f), la F del bloque es esa
         // "distancia" entre ese tiempo. Es lo mismo que hacen los posts "wrap" de Vectric.
         if(g93){pre+='G94 ';g93=false;}
-        const dLin=Math.hypot(pm[0]-pv.pm[0],pm[1]-pv.pm[1],pm[2]-pv.pm[2]);const t=Math.max(len,1e-3)/f;
+        const dLin=Math.hypot(pm[0]-pv.pm[0],pm[1]-pv.pm[1],pm[2]-pv.pm[2]);
         const Fe=Math.round(Math.min(99999,Math.max(1,Math.hypot(dLin,dAng)/t)));
         if(lastF!==Fe){feedWord=' F'+Fe;lastF=Fe;}
       }
@@ -121,6 +138,7 @@ function postProcess(){
   }
   // pie
   extra(c.end);
+  if(limitados&&!heid)out(cm(`${limitados} BLOQUES CON EL AVANCE BAJADO PARA NO PASAR DE ${wMax} GRADOS/MIN DE GIRO`),false);
   if(heid){if(tcp&&axes.length)out('M129');out('M5');if(cool)out('M9');out('M30');out(`END PGM ${name} MM`);}
   else{
     if(g93)out('G94');

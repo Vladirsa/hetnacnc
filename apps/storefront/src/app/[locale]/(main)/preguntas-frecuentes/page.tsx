@@ -30,7 +30,7 @@ const PREGUNTAS: Pregunta[] = [
   },
   {
     p: "¿Cuánto cuesta el envío y cuánto tarda?",
-    r: `Envío estándar a todo México: $${EMPRESA.envioEstandar} por paquete, gratis en compras desde $${EMPRESA.envioGratisDesde.toLocaleString("es-MX")}. Los paquetes de más de 10 kg se cotizan en el checkout con tu código postal. Entrega en ${EMPRESA.entregaTotal} días hábiles en total.`,
+    r: `El envío estándar se calcula con tu código postal y con el peso y las medidas del paquete: pagas lo que cotiza la paquetería y lo ves antes de pagar. Cada taller manda su propio paquete. Entrega en ${EMPRESA.entregaTotal} días hábiles en total.`,
     enlace: { texto: "Ver envíos HETNA", href: "/servicios/envios-hetna" },
   },
   {

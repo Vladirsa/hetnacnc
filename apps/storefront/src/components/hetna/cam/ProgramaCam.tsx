@@ -11,7 +11,7 @@
 import { T } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
 import { usePathname, useRouter } from "next/navigation"
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
+import { type ReactNode, useCallback, useEffect, useState } from "react"
 
 import { BarraProyecto } from "./BarraProyecto"
 import { SeccionesCam } from "./SeccionesCam"
@@ -28,23 +28,10 @@ const Cargando = () => (
 const DisenadorVectorial = dynamic(() => import("./disenador/DisenadorVectorial").then((m) => m.DisenadorVectorial), { loading: Cargando })
 const EstudioMuebles = dynamic(() => import("./muebles/EstudioMuebles").then((m) => m.EstudioMuebles), { loading: Cargando })
 const EstudioAccesorios = dynamic(() => import("./accesorios/EstudioAccesorios").then((m) => m.EstudioAccesorios), { loading: Cargando })
-const EstudioRelieve = dynamic(() => import("./relieve/EstudioRelieve").then((m) => m.EstudioRelieve), { loading: Cargando })
 const EstudioCam2D = dynamic(() => import("./EstudioCam2D").then((m) => m.EstudioCam2D), { loading: Cargando })
 const MarcoLaboratorio = dynamic(() => import("./lab/MarcoLaboratorio").then((m) => m.MarcoLaboratorio), { loading: Cargando })
 const EstudioTorno = dynamic(() => import("./torno/EstudioTorno").then((m) => m.EstudioTorno), { loading: Cargando })
 const SimuladorModos = dynamic(() => import("@/components/hetna/simulador/SimuladorModos").then((m) => m.SimuladorModos), { loading: Cargando })
-
-// Huella corta del diseño de Diseñar (para saber si cambió desde que Relieve lo leyó)
-const huellaDiseno = () => {
-  try {
-    const t = localStorage.getItem("hetna_disenador_v1") || ""
-    let h = t.length
-    for (let i = 0; i < t.length; i += 7) h = (h * 31 + t.charCodeAt(i)) | 0
-    return String(h)
-  } catch {
-    return "0"
-  }
-}
 
 export function ProgramaCam({ locale, publishableKey, children }: { locale: string; publishableKey: string; children: ReactNode }) {
   const ruta = usePathname() || ""
@@ -53,7 +40,6 @@ export function ProgramaCam({ locale, publishableKey, children }: { locale: stri
   const [montadas, setMontadas] = useState<HerramientaCam[]>(activa ? [activa] : [])
   // Claves para volver a abrir una herramienta desde cero cuando algo nuevo le llega (otro diseño, otra pieza)
   const [claves, setClaves] = useState<Record<string, string>>({})
-  const huellaRelieve = useRef<string>("")
 
   useEffect(() => {
     ;(window as unknown as { __programaCam?: boolean }).__programaCam = true
@@ -67,12 +53,6 @@ export function ProgramaCam({ locale, publishableKey, children }: { locale: stri
     if (!activa) return
     setMontadas((m) => (m.includes(activa) ? m : [...m, activa]))
     window.scrollTo(0, 0)
-    // Relieve toma el diseño de Diseñar al abrirse: si el diseño cambió desde la última vez, se vuelve a abrir
-    if (activa === "relieve") {
-      const h = huellaDiseno()
-      if (huellaRelieve.current && huellaRelieve.current !== h) setClaves((c) => ({ ...c, relieve: h }))
-      huellaRelieve.current = h
-    }
   }, [activa])
 
   // Pasar piezas entre herramientas sin recargar: Diseñar → 2D / Relieve, generadores → 2D
@@ -96,7 +76,9 @@ export function ProgramaCam({ locale, publishableKey, children }: { locale: stri
       <div
         key={`${id}-${claves[id] || ""}`}
         data-herramienta={id}
-        className={activa === id ? "flex min-h-0 flex-1 flex-col" : "hidden"}
+        // El simulador lleva texto debajo (cómo se usa, códigos, preguntas): no debe encogerse para dejarle
+        // lugar, o ese texto se le encima. Crece a su alto y la página se desplaza.
+        className={activa === id ? (id === "simulador" ? "flex shrink-0 flex-col" : "flex min-h-0 flex-1 flex-col") : "hidden"}
         aria-hidden={activa === id ? undefined : true}
       >
         <ActivaCamCtx.Provider value={activa === id}>{contenido}</ActivaCamCtx.Provider>
@@ -108,10 +90,9 @@ export function ProgramaCam({ locale, publishableKey, children }: { locale: stri
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {/* Diseñar + CAM 2D y Relieve + Accesorios son pantallas unidas, cada una con dos secciones */}
       {seccionesDe(activa) && <SeccionesCam secciones={seccionesDe(activa)!} activa={activa} />}
-      {(activa === "disenar" || activa === "relieve" || activa === "subir") && <BarraProyecto />}
+      {(activa === "disenar" || activa === "subir") && <BarraProyecto />}
       {panel("disenar", <DisenadorVectorial />)}
       {panel("muebles", <EstudioMuebles />)}
-      {panel("relieve", <EstudioRelieve />)}
       {panel("accesorios", <EstudioAccesorios />)}
       {panel("subir", <EstudioCam2D />)}
       {panel("lab", <MarcoLaboratorio locale={locale} publishableKey={publishableKey} pantallaCompleta />)}
