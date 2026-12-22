@@ -837,6 +837,10 @@ label.c input{width:17px;height:17px}
         <div class="group">
           <div class="seg" id="outTabs"><button data-v="gcode" class="on">G-code</button><button data-v="cps">Fusion .cps</button><button data-v="pp">Vectric .pp</button><button data-v="json">Hetna .json</button></div>
           <p class="hint" id="outDesc"></p>
+          <div id="w_parte" hidden>
+            <label class="f">Archivo<select id="g_parte"></select></label>
+            <p class="hint">Este trabajo usa más de una fresa. Puedes bajarlo en un solo archivo, que se detiene para el cambio, o un archivo por fresa: corres el primero, cambias la fresa, vuelves a tocar el cero en Z y corres el siguiente. Bajar las partes cuenta como un solo programa.</p>
+          </div>
           <div class="codebox"><textarea id="outText" spellcheck="false" readonly aria-label="Salida"></textarea></div>
           <div class="codebar"><button class="btn sm" id="btnCopy">Copiar</button><button class="btn sm primary" id="btnDl">Descargar</button><span class="sp"></span><span class="hint" id="outSize"></span></div>
           <p class="hint" id="o_cupo"></p>
@@ -917,7 +921,7 @@ label.c input{width:17px;height:17px}
 <script src="lab-01-motor.js?v=r11"></script>
 <script src="lab-02-estrategias.js?v=r26"></script>
 <script src="lab-04-escena.js?v=r23"></script>
-<script src="lab-05-interfaz.js?v=r22"></script>
+<script src="lab-05-interfaz.js?v=r23"></script>
 <script src="lab-06-bibliotecas.js?v=r17"></script>
 <script src="lab-07-proyectos.js?v=r5"></script>
 <script>

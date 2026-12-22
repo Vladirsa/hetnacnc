@@ -71,6 +71,24 @@ const CORRER = new vm.Script(`(function (e) {
     mv.pm = linearOut(mv, m, tl, tcp); moves[i] = mv; prev = p;
   }
   S.moves = moves;
+  // Un archivo por fresa: el mismo trabajo, pero sólo con los movimientos de una herramienta. Cada parte es un programa
+  // completo (encabezado, husillo, fin). La trayectoria deja cada fresa retirada a la altura segura antes del cambio,
+  // así que cada parte empieza y termina arriba; si no empezara con un traslado, no se entrega.
+  if (e.solo !== undefined) {
+    const dueno = tls[e.solo];
+    if (!dueno) throw new Error("entrada");
+    const completo = postProcess().text;
+    const parte = moves.filter(function (mv) { return mv.tid === dueno.id; });
+    if (!parte.length || parte[0].t !== "R") throw new Error("entrada");
+    // En el 4.º eje el giro se va acumulando (la segunda fresa puede arrancar en A28731°). Como archivo aparte se corre
+    // con el eje recién puesto en cero, así que se le quitan las vueltas enteras: misma posición, sin desenrollar 80 vueltas.
+    if (m.kin === "xyza") {
+      const vueltas = Math.round(parte[0].ang[0] / 360) * 360;
+      if (vueltas) for (let i = 0; i < parte.length; i++) parte[i].ang = [parte[i].ang[0] - vueltas];
+    }
+    S.moves = parte;
+    return { text: postProcess().text, mapa: [], completo: completo };
+  }
   const r = postProcess();
   // En qué línea del archivo queda cada movimiento, comprimido: pares [salto de línea, cuántos movimientos seguidos].
   // Son sólo números de línea (no el texto), así que la vista previa puede llevarlos sin entregar el programa.
@@ -136,7 +154,7 @@ export async function POST(req: Request) {
   }
 
   // Formato: [uint32 largo del JSON][JSON][Float32 x,y,z por movimiento][Float64 ángulos][Uint8 tipo]
-  let cab: { clase?: string; descargar?: boolean; n?: number; rot?: number; estado?: unknown }
+  let cab: { clase?: string; descargar?: boolean; n?: number; rot?: number; estado?: unknown; soloFresa?: unknown }
   let P: Float32Array, A: Float64Array, T: Uint8Array
   try {
     const largo = crudo.readUInt32LE(0)
@@ -165,14 +183,17 @@ export async function POST(req: Request) {
 
   let texto: string
   let mapa: number[] | undefined
+  // con «un archivo por fresa», el programa del trabajo entero: su huella es la que cuenta para el cupo
+  let trabajoCompleto: string | undefined
+  const solo = Number.isInteger(cab.soloFresa) && (cab.soloFresa as number) >= 0 && (cab.soloFresa as number) < 8 && clase === "gcode" ? (cab.soloFresa as number) : undefined
   try {
     const scripts = await cargarMotor()
     const contexto = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance })
     for (const s of scripts) s.runInContext(contexto, { timeout: 5000 })
-    const correr = CORRER.runInContext(contexto) as (e: unknown) => string | { text: string; mapa: number[] }
-    const salida = vm.runInContext("f(e)", Object.assign(contexto, { f: correr, e: { estado: cab.estado, clase, n: cab.n, rot: cab.rot, P, A, T } }), { timeout: 25_000 }) as string | { text: string; mapa: number[] }
+    const correr = CORRER.runInContext(contexto) as (e: unknown) => string | { text: string; mapa: number[]; completo?: string }
+    const salida = vm.runInContext("f(e)", Object.assign(contexto, { f: correr, e: { estado: cab.estado, clase, n: cab.n, rot: cab.rot, P, A, T, solo } }), { timeout: 25_000 }) as string | { text: string; mapa: number[]; completo?: string }
     if (typeof salida === "string") texto = salida
-    else { texto = salida.text; mapa = Array.from(salida.mapa) }
+    else { texto = salida.text; mapa = Array.from(salida.mapa); if (typeof salida.completo === "string") trabajoCompleto = salida.completo }
   } catch (e) {
     const m = e instanceof Error ? e.message : ""
     if (m !== "entrada") console.error("[cam] falló el posprocesado 3D", e)
@@ -188,7 +209,9 @@ export async function POST(req: Request) {
   // Los ejes salen de la máquina declarada, no de lo que diga el navegador
   const kin = String((cab.estado as { machine?: { kin?: unknown } })?.machine?.kin)
   const multieje = (EJES_ROTATIVOS[kin] ?? 2) > 0
-  const no = await autorizarDescarga(multieje ? "multieje" : "3d", huella(texto))
+  // las partes de un mismo trabajo llevan la huella del trabajo completo: bajar desbaste y acabado por separado
+  // es el mismo programa, no dos
+  const no = await autorizarDescarga(multieje ? "multieje" : "3d", huella(trabajoCompleto ?? texto))
   if (no) return NextResponse.json(no.negado, { status: no.status })
   return NextResponse.json({ ok: true, texto, total: lineas.length })
 }
