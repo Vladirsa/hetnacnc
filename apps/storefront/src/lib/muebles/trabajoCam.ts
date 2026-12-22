@@ -1,6 +1,6 @@
 // Una hoja de un mueble como trabajo completo del CAM 2D (sin pantalla ni red): el dibujo desde la
 // esquina de la hoja, su grosor y sus operaciones. Lo manda hojaAlCam.ts.
-import { type OpDeCapa, anchoDeRanura, operacionesDeCapas } from "@/lib/cam/operaciones-de-capas"
+import { type OpDeCapa, anchoDeRanura, operacionesDeCapas, perforados } from "@/lib/cam/operaciones-de-capas"
 import { dibujo } from "@/lib/generador/geo2d"
 import { dibujoDXF } from "@/lib/generador/vectores"
 
@@ -15,7 +15,8 @@ export const fresaDeSeparacion = (separacion: number) => Math.round(Math.max(3, 
 export type TrabajoCam = { version: 1; archivo: string; dxf: string; material: string; espesor: string; maquinaId?: string; origen: false; ops: OpDeCapa[]; anidar: false; extras: [] }
 
 export function trabajoDeHoja(h: HojaCam, o: { nombre: string; fresa: number; parada: boolean; maquinaId?: string }): TrabajoCam {
-  const v = o.parada && h.largo > h.ancho ? hojaParada(h) : h
+  const h1 = { ...h, trazos: perforados(h.trazos) }
+  const v = o.parada && h.largo > h.ancho ? hojaParada(h1) : h1
   const { ops } = operacionesDeCapas(v.trazos.map((t) => t.capa || ""), h.grosor, { fresa: o.fresa, ranura: anchoDeRanura(v.trazos), deMueble: true })
   return {
     version: 1,

@@ -7,7 +7,7 @@ import { leerDXF } from "@/lib/generador/vectores"
 
 import { PLANTILLAS, acomodarMueble, armar, estadoDe } from "./estudio"
 import { MAX_OPS, fresaDeSeparacion, trabajoDeHoja } from "./trabajoCam"
-import { hojaParada, hojasParaCam, piezaParaCam } from "./hojasCam"
+import { hojaParada, hojasDeDibujo, hojasParaCam, piezaParaCam } from "./hojasCam"
 
 const OP = { largo: 2440, ancho: 1220, separacion: 8.35, margen: 10, conVeta: false, etiquetas: true }
 const de = (id: string, cambio = {}) => {
@@ -58,6 +58,17 @@ test("lo de la cara de abajo y los cantos no entran al programa", () => {
   assert.deepEqual([p.abajo.length, p.canto.length], [2, 1])
 })
 
+test("los barrenos pasados del confirmat van como barrenos, no como contornos con pestañas", () => {
+  const { mueble, a } = de("ropero", { union: "confirmat" })
+  for (const h of hojasParaCam(mueble, a)) {
+    const t = trabajoDeHoja(h, { nombre: "x", fresa: 6, parada: true })
+    const chicos = leerDXF(t.dxf).trazos.filter((x) => x.capa === "corte" && Math.max(...x.pts.map((p) => p[0])) - Math.min(...x.pts.map((p) => p[0])) < 40 && x.pts.length > 9)
+    assert.equal(chicos.length, 0, h.nombre)
+  }
+  const ops = hojasParaCam(mueble, a).flatMap((h) => trabajoDeHoja(h, { nombre: "x", fresa: 6, parada: true }).ops)
+  assert.ok(ops.some((o) => o.tipo === "barrenado" && o.diametro === "7" && o.profundidad === "18"))
+})
+
 test("un dibujo cualquiera no se toca; una profundidad mayor que el tablero se topa", () => {
   assert.deepEqual(operacionesDeCapas(["corte", "0", "grabado"], 18).ops, [])
   assert.equal(operacionesDeCapas(["BARRENO_D8_P30_ARRIBA"], 15).ops[0].profundidad, "15")
@@ -80,4 +91,13 @@ test("una pieza sola queda a 10 mm del cero; la fresa sale de la separación del
   const xs = h.trazos.flatMap((t) => t.pts.map((p) => p[0]))
   assert.ok(Math.abs(Math.min(...xs) - 10) < 0.01)
   assert.deepEqual([fresaDeSeparacion(8.35), fresaDeSeparacion(8), fresaDeSeparacion(1)], [6.35, 6, 3])
+})
+
+test("del dibujo solo (Cuarto completo, Diseño libre) salen las mismas hojas que del mueble", () => {
+  for (const pl of PLANTILLAS) {
+    const { mueble, a } = de(pl.id)
+    assert.deepEqual(hojasDeDibujo(a.trazos), hojasParaCam(mueble, a), pl.id)
+  }
+  // sin acomodo no hay hojas que mandar
+  assert.deepEqual(hojasDeDibujo([{ pts: [[0, 0], [10, 0], [10, 10]], cerrado: true, capa: "corte" }]), [])
 })

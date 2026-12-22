@@ -30,6 +30,8 @@ export type OpcionesHoja = {
   /** material de estas hojas ("Melamina blanca 16 mm"): se escribe al costado izquierdo de cada hoja, en la capa MATERIAL (no se corta) */
   rotulo?: string
 }
+/** La orilla de una hoja acomodada dice qué hoja es («Melamina blanca 18 mm · hoja 1 de 4») y cuántas piezas lleva. */
+export type OrillaHoja = Trazo & { hoja?: { nombre: string; piezas: number } }
 export type Colocada = { id: string; nombre: string; n: number; x: number; y: number; w: number; h: number; girada: boolean }
 export type HojaAcomodada = { colocadas: Colocada[]; usado: number }
 /** Cada pieza (y copia) con el número que lleva dibujado; hoja: índice de su hoja, null si no cupo. */
@@ -213,7 +215,7 @@ export function acomodarEnTablero(piezas: PiezaHoja[], o: OpcionesHoja): Acomodo
   const porId = new Map(piezas.map((p) => [p.id, p]))
   res.hojas.forEach((hj, k) => {
     const oy = -k * (o.ancho + sepHojas)
-    trazos.push({ pts: [[0, oy], [o.largo, oy], [o.largo, oy + o.ancho], [0, oy + o.ancho]], cerrado: true, capa: "hoja" })
+    trazos.push({ pts: [[0, oy], [o.largo, oy], [o.largo, oy + o.ancho], [0, oy + o.ancho]], cerrado: true, capa: "hoja", ...(o.rotulo ? { hoja: { nombre: `${o.rotulo} · hoja ${k + 1} de ${res.hojas.length}`, piezas: hj.col.length } } : {}) })
     if (o.rotulo) {
       // de abajo hacia arriba, pegado al costado izquierdo (fuera de la hoja), centrado en su alto
       const txt = `${o.rotulo} · Hoja ${k + 1} de ${res.hojas.length}`
