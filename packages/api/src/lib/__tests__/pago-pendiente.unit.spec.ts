@@ -31,7 +31,9 @@ describe("Pago pendiente de Mercado Pago (OXXO, SPEI, tarjeta en revisión)", ()
   })
 
   it("lo aprobado gana; vencido o rechazado no es pendiente", () => {
-    expect(resumirPagos([{ id: 2, status: "pending" }, { id: 1, status: "approved" }])).toEqual({ estado: "aprobado" })
+    expect(resumirPagos([{ id: 2, status: "pending" }, { id: 1, status: "approved" }])).toEqual({ estado: "confirmando" })
+    expect(resumirPagos([{ id: 1, status: "approved", external_reference: "a" }], "a")).toEqual({ estado: "aprobado" })
+    expect(resumirPagos([{ id: 1, status: "approved", external_reference: "a" }], "b")).toEqual({ estado: "confirmando" })
     expect(resumirPagos([{ id: 1, status: "cancelled" }, { id: 2, status: "rejected" }])).toEqual({ estado: "ninguno" })
     expect(resumirPagos([])).toEqual({ estado: "ninguno" })
   })
@@ -113,6 +115,7 @@ describe("Proveedor Mercado Pago con pagos diferidos", () => {
   it("al cambiar el método o el total se cancela sólo lo pendiente", async () => {
     pagos = [{ id: 7, status: "pending" }, { id: 8, status: "in_process" }, { id: 9, status: "approved" }, { id: 10, status: "rejected" }]
     await nuevo().deletePayment({ data: datos } as any)
+    await new Promise((ok) => setTimeout(ok, 10))
     expect(canceladas()).toEqual([["7", "cancelled"], ["8", "cancelled"]])
   })
 

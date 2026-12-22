@@ -754,6 +754,13 @@ export const EN_US_COMPLETO: Record<string, string> = {
   "Envíos fuera de México: escríbenos antes de pedir.": "Shipping outside Mexico: contact us before ordering.",
   "Contáctanos": "Contact us",
   "ZIP de 5 dígitos.": "5-digit ZIP code.",
+  "La ficha venció o se canceló. Si ya pagaste, no vuelvas a pagar: escríbenos por WhatsApp con tu comprobante.": "The slip expired or was canceled. If you already paid, don't pay again: message us on WhatsApp with your receipt.",
+  "Recibimos tu pago": "We received your payment",
+  "Estamos creando tu pedido y te avisamos por correo. No vuelvas a pagar.": "We're creating your order and will email you. Don't pay again.",
+  "Abre tu ficha desde el correo que te mandó Mercado Pago.": "Open your slip from the email Mercado Pago sent you.",
+  "Cancelar esta ficha y pagar de otra forma": "Cancel this slip and pay another way",
+  "Si ya pagaste, no la canceles. ¿Cancelar esta ficha y elegir otra forma de pago?": "If you already paid, don't cancel it. Cancel this slip and choose another payment method?",
+  "No pudimos cancelar tu ficha. Intenta de nuevo en un momento.": "We couldn't cancel your slip. Try again in a moment.",
   "Efectivo en OXXO y transferencia SPEI": "Cash at OXXO and SPEI bank transfer",
   "Transferencia a la cuenta de HETNA": "Transfer to HETNA's account",
   "Elige Mercado Pago al pagar y ahí escoge OXXO o transferencia. Te da una ficha o los datos para transferir, con su fecha límite. Tu pedido se crea solo cuando se confirma el pago: con SPEI casi siempre en minutos y con OXXO puede tardar unas horas.": "Choose Mercado Pago at checkout, then pick OXXO or bank transfer. You'll get a payment slip or the transfer details, with a deadline. Your order is created automatically once the payment is confirmed: usually within minutes with SPEI, and it can take a few hours with OXXO.",
@@ -768,7 +775,6 @@ export const EN_US_COMPLETO: Record<string, string> = {
   "Ver mi pago": "View my payment",
   "Revisando tu pago…": "Checking your payment…",
   "No hay un pago pendiente": "There's no pending payment",
-  "La ficha venció o se canceló, y no se te cobró nada. Tu carrito sigue guardado.": "The slip expired or was canceled, and you weren't charged. Your cart is still saved.",
   "Volver a mi carrito": "Back to my cart",
   "Tu pago está en proceso": "Your payment is being processed",
   "No pudimos consultar a Mercado Pago. No vuelvas a pagar: revisa otra vez en un momento.": "We couldn't reach Mercado Pago. Don't pay again: check back in a moment.",
@@ -776,8 +782,6 @@ export const EN_US_COMPLETO: Record<string, string> = {
   "Paga antes del": "Pay by",
   "Tu pedido se crea solo en cuanto se confirme el pago y te avisamos por correo. No tienes que dejar esta página abierta.": "Your order is created automatically once the payment is confirmed, and we'll email you. You don't need to keep this page open.",
   "Ya pagué, revisar": "I've paid, check now",
-  "¿Prefieres pagar de otra forma? Hazlo sólo si no has pagado: la ficha se cancela.": "Prefer to pay another way? Only do this if you haven't paid: the slip will be canceled.",
-  "Cambiar forma de pago": "Change payment method",
 }
 
 export const REGLAS_US_COMPLETO: [RegExp, string][] = [

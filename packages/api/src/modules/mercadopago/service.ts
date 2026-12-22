@@ -44,6 +44,8 @@ import type {
   WebhookActionResult,
 } from "@medusajs/framework/types"
 
+import { PENDIENTES } from "../../lib/pago-pendiente"
+
 type Opciones = {
   accessToken: string
   // Dirección pública de la tienda, p. ej. https://hetnacnc.com
@@ -86,7 +88,6 @@ const API = "https://api.mercadopago.com"
 // OXXO, SPEI y tarjetas en revisión: el dinero se confirma después de salir de
 // Mercado Pago. MP_PAGO_DIFERIDO=off regresa a sólo tarjeta y saldo al momento.
 const pagoDiferido = () => String(process.env.MP_PAGO_DIFERIDO || "").trim().toLowerCase() !== "off"
-const PENDIENTES = ["pending", "in_process"]
 
 // Medusa puede mandar el monto como número, texto o BigNumber
 const aNumero = (monto: unknown): number => {
@@ -187,7 +188,8 @@ class MercadoPagoProviderService extends AbstractPaymentProvider<Opciones> {
 
   // Cancela las fichas sin pagar de esta sesión. Se llama al cambiar el total o el
   // método y al aprobarse otro pago: si no, el cliente podría pagar la ficha vieja en
-  // OXXO además de la compra nueva. Si falla, lo detecta la revisión de cobros.
+  // OXXO además de la compra nueva. No se espera (void): el checkout no debe tardar más
+  // por esto, y si falla el cobro doble lo detecta la revisión de cobros.
   private async cancelarPendientes(datos: DatosSesion): Promise<void> {
     if (!datos.referencia) return
     try {
@@ -300,7 +302,7 @@ class MercadoPagoProviderService extends AbstractPaymentProvider<Opciones> {
     }
 
     const nuevos = await this.crearPreferencia(monto, moneda, datos, datos.session_id)
-    await this.cancelarPendientes(datos)
+    void this.cancelarPendientes(datos)
     return { data: nuevos, status: PaymentSessionStatus.PENDING }
   }
 
@@ -381,7 +383,7 @@ class MercadoPagoProviderService extends AbstractPaymentProvider<Opciones> {
   }
 
   async deletePayment(input: DeletePaymentInput): Promise<DeletePaymentOutput> {
-    await this.cancelarPendientes((input.data || {}) as DatosSesion)
+    void this.cancelarPendientes((input.data || {}) as DatosSesion)
     return { data: input.data || {} }
   }
 

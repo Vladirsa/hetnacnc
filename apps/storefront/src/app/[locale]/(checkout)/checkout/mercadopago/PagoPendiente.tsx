@@ -7,15 +7,17 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useParams } from "next/navigation"
 
-import { T, useIdioma } from "@/components/hetna/i18n/Idioma"
+import { T, useIdioma, useT } from "@/components/hetna/i18n/Idioma"
 import { trackPagoPendiente } from "@/lib/analytics/events"
-import { consultarPagoPendiente, type EstadoPago } from "@/lib/data/pago-pendiente"
+import { cambiarFormaDePago, consultarPagoPendiente, type EstadoPago } from "@/lib/data/pago-pendiente"
 import { EMPRESA } from "@/lib/hetna/empresa"
 
 const PRINCIPAL =
   "inline-flex items-center justify-center bg-[#C2560A] hover:bg-[#A84A08] text-white font-semibold px-5 h-11 rounded-full disabled:opacity-60"
 const SECUNDARIO =
   "inline-flex items-center justify-center border border-[#C9C5BA] text-[#142033] font-semibold px-5 h-11 rounded-full disabled:opacity-60"
+
+const SIN_RESPUESTA: EstadoPago = { estado: "sin-respuesta", carrito: null, propia: false }
 
 const TEXTOS = {
   efectivo: {
@@ -38,15 +40,32 @@ const TEXTOS = {
 export function PagoPendiente({ referencia, alAprobarse }: { referencia: string | null; alAprobarse: (carrito: string) => void }) {
   const { locale } = useParams<{ locale: string }>()
   const idioma = useIdioma()
+  const t = useT()
   const [pago, setPago] = useState<EstadoPago | null>(null)
   const [revisando, setRevisando] = useState(false)
+  const [aviso, setAviso] = useState("")
   const ultima = useRef(0)
   const medido = useRef(false)
+
+  const recibir = useCallback(
+    (r: EstadoPago) => {
+      if (r.estado === "aprobado" && r.carrito) return alAprobarse(r.carrito)
+      if (r.estado === "pedido") return window.location.replace(`/${locale}/user/orders/${r.pedido}`)
+      if (r.estado === "pendiente" && !medido.current) {
+        medido.current = true
+        trackPagoPendiente(r.tipo, r.monto ?? 0)
+      }
+      // Un tropiezo de red no borra los datos de la ficha que ya se ven
+      setPago((antes) => (r.estado === "sin-respuesta" && antes?.estado === "pendiente" ? antes : r))
+    },
+    [locale, alAprobarse]
+  )
 
   const revisar = useCallback(async () => {
     ultima.current = Date.now()
     setRevisando(true)
-    const consultar = () => consultarPagoPendiente(referencia).catch(() => ({ estado: "sin-respuesta" }) as const)
+    setAviso("")
+    const consultar = () => consultarPagoPendiente(referencia).catch(() => SIN_RESPUESTA)
     let r: EstadoPago = await consultar()
     // Mercado Pago tarda unos segundos en encontrar una ficha recién creada
     for (let i = 0; i < 2 && r.estado === "ninguno"; i++) {
@@ -54,15 +73,19 @@ export function PagoPendiente({ referencia, alAprobarse }: { referencia: string 
       r = await consultar()
     }
     setRevisando(false)
-    if (r.estado === "aprobado") return alAprobarse(r.carrito)
-    if (r.estado === "pedido") return window.location.replace(`/${locale}/user/orders/${r.pedido}`)
-    if (r.estado === "pendiente" && !medido.current) {
-      medido.current = true
-      trackPagoPendiente(r.tipo, r.monto ?? 0)
-    }
-    // Un tropiezo de red no borra los datos de la ficha que ya se ven
-    setPago((antes) => (r.estado === "sin-respuesta" && antes?.estado === "pendiente" ? antes : r))
-  }, [referencia, locale, alAprobarse])
+    recibir(r)
+  }, [referencia, recibir])
+
+  const cambiar = async () => {
+    if (!window.confirm(t("Si ya pagaste, no la canceles. ¿Cancelar esta ficha y elegir otra forma de pago?"))) return
+    setRevisando(true)
+    setAviso("")
+    const r = await cambiarFormaDePago(referencia).catch(() => SIN_RESPUESTA)
+    if (r.estado === "ninguno" && r.carrito) return window.location.assign(`/${locale}/checkout?step=payment`)
+    setRevisando(false)
+    if (r.estado === "sin-respuesta") setAviso("No pudimos cancelar tu ficha. Intenta de nuevo en un momento.")
+    recibir(r)
+  }
 
   useEffect(() => {
     if (!ultima.current) revisar()
@@ -76,24 +99,46 @@ export function PagoPendiente({ referencia, alAprobarse }: { referencia: string 
 
   if (!pago) return <p className="text-secondary"><T>Revisando tu pago…</T></p>
 
-  const otraForma = (carrito: string, clase: string, texto: string) => (
-    // <a> y no Link: esta ruta cambia el carrito del navegador y Link la abriría por adelantado
-    <a href={`/${locale}/cart/recuperar?id=${carrito}`} className={clase}>
-      <T>{texto}</T>
-    </a>
-  )
   const botonRevisar = (clase: string, texto: string) => (
     <button type="button" onClick={revisar} disabled={revisando} className={clase} data-testid="revisar-pago">
       <T>{revisando ? "Revisando tu pago…" : texto}</T>
     </button>
   )
 
+  const whatsapp = (
+    <a
+      href={`https://wa.me/${EMPRESA.whatsapp}?text=${encodeURIComponent("Hola HETNA CNC, tengo una duda con el pago pendiente de mi compra.")}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-sm underline text-[#17803F]"
+    >
+      <T>Escribir por WhatsApp</T>
+    </a>
+  )
+
+  if (pago.estado === "confirmando") {
+    return (
+      <>
+        <h1 className="heading-md text-primary"><T>Recibimos tu pago</T></h1>
+        <p className="text-secondary"><T>Estamos creando tu pedido y te avisamos por correo. No vuelvas a pagar.</T></p>
+        {botonRevisar(SECUNDARIO, "Revisar otra vez")}
+        {whatsapp}
+      </>
+    )
+  }
+
   if (pago.estado === "ninguno") {
     return (
       <>
         <h1 className="heading-md text-primary"><T>No hay un pago pendiente</T></h1>
-        <p className="text-secondary"><T>La ficha venció o se canceló, y no se te cobró nada. Tu carrito sigue guardado.</T></p>
-        {pago.carrito && otraForma(pago.carrito, PRINCIPAL, "Volver a mi carrito")}
+        <p className="text-secondary"><T>La ficha venció o se canceló. Si ya pagaste, no vuelvas a pagar: escríbenos por WhatsApp con tu comprobante.</T></p>
+        {pago.carrito && pago.propia && (
+          // <a> y no Link: esta ruta cambia el carrito del navegador y Link la abriría por adelantado
+          <a href={`/${locale}/cart/recuperar?id=${pago.carrito}`} className={PRINCIPAL}>
+            <T>Volver a mi carrito</T>
+          </a>
+        )}
+        {whatsapp}
       </>
     )
   }
@@ -143,20 +188,16 @@ export function PagoPendiente({ referencia, alAprobarse }: { referencia: string 
         </a>
       )}
       {botonRevisar(SECUNDARIO, pago.tipo === "revision" ? "Revisar otra vez" : "Ya pagué, revisar")}
-      {pago.tipo !== "revision" && (
-        <p className="m-0 text-sm text-secondary">
-          <T>¿Prefieres pagar de otra forma? Hazlo sólo si no has pagado: la ficha se cancela.</T>{" "}
-          {otraForma(pago.carrito, "underline", "Cambiar forma de pago")}
-        </p>
+      {!pago.propia && pago.tipo !== "revision" && (
+        <p className="m-0 text-sm text-secondary"><T>Abre tu ficha desde el correo que te mandó Mercado Pago.</T></p>
       )}
-      <a
-        href={`https://wa.me/${EMPRESA.whatsapp}?text=${encodeURIComponent("Hola HETNA CNC, tengo una duda con el pago pendiente de mi compra.")}`}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-sm underline text-[#17803F]"
-      >
-        <T>Escribir por WhatsApp</T>
-      </a>
+      {pago.propia && pago.tipo !== "revision" && (
+        <button type="button" onClick={cambiar} disabled={revisando} className="text-sm underline text-secondary disabled:opacity-60" data-testid="cambiar-forma-de-pago">
+          <T>Cancelar esta ficha y pagar de otra forma</T>
+        </button>
+      )}
+      {aviso && <p role="alert" className="m-0 text-sm text-[#B42318]"><T>{aviso}</T></p>}
+      {whatsapp}
     </div>
   )
 }

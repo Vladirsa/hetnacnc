@@ -18,6 +18,7 @@ import {
   setCartId
 } from './cookies';
 import { getRegion } from './regions';
+import { fichaViva } from '@/lib/hetna/pago-diferido';
 import { eventoSocial } from '@/lib/hetna/social-evento';
 
 // Lo que el carrito necesita siempre. Si algo de aquí falta, la página no se
@@ -51,13 +52,23 @@ export async function retrieveCart(cartId?: string) {
   // Carrito del navegador que ya es pedido (el cliente cerró la pestaña al pagar
   // y el pedido lo creó la revisión de cobros): seguía apareciendo lleno y no se
   // podía pagar ni volver a usar. Se trata como si no hubiera carrito.
-  if (cartId || !cart?.completed_at) return cart;
+  if (cartId || !cart) return cart;
+  // Con ficha de OXXO o SPEI sin pagar el carrito queda apartado: lo que se agregue va
+  // a uno nuevo, porque cambiar el total cancelaría la ficha. El id se conserva para
+  // que /cart y /checkout lleven a la página de espera (fichaDelNavegador).
+  if (!cart.completed_at) return fichaViva(cart.metadata) ? null : cart;
   try {
     // Se olvida, para no volver a pedirlo en cada página. Al dibujar una página
     // Next no deja escribir cookies: lo hará la siguiente lectura del navegador.
     await removeCartId();
   } catch {}
   return null;
+}
+
+/** Referencia de la ficha sin pagar del carrito de este navegador, si tiene. */
+export async function fichaDelNavegador(): Promise<string | null> {
+  const cart = await leerCarrito();
+  return cart && !cart.completed_at ? fichaViva(cart.metadata) : null;
 }
 
 async function leerCarrito(cartId?: string) {

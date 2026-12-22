@@ -26,20 +26,15 @@ import { correosDeLaCasa } from "./cuentas-casa"
 import { esCuponHetna, motivoCupon } from "./cupones"
 import { marcarDigitalesSinEnvio } from "./envio-digital"
 import { STORE_URL, esc, fila, marco } from "./licitacion"
-import { marcarPendiente, tipoDePago, type PagoMP } from "./pago-pendiente"
+import { buscarPagosMP, carritoDeReferencia, marcarPendiente, tipoDePago, type PagoMP } from "./pago-pendiente"
 import { sendEmail } from "./resend"
 
-const API = "https://api.mercadopago.com"
+export { carritoDeReferencia }
+
 const DIAS_CREADO = 35
 const DIAS_APROBADO = 3
 const ESPERA_MIN = 10
 const MAX_PAGINAS = 5
-
-/** "hetna_cart_01ABC_1712345678901" → "cart_01ABC" (null si no es de un carrito). */
-export function carritoDeReferencia(ref: string | null | undefined): string | null {
-  const m = /^hetna_(cart_[A-Za-z0-9]+)_\d+$/.exec(String(ref || ""))
-  return m ? m[1] : null
-}
 
 /** ¿Ya toca revisarlo? Aprobado hace más de ESPERA_MIN minutos y menos de DIAS_APROBADO días. */
 export function listoParaRevisar(pago: PagoMP, ahora = Date.now()): boolean {
@@ -51,23 +46,14 @@ export function listoParaRevisar(pago: PagoMP, ahora = Date.now()): boolean {
 async function buscarPagos(token: string, status: string, dias: number): Promise<PagoMP[]> {
   const pagos: PagoMP[] = []
   for (let pagina = 0; pagina < MAX_PAGINAS; pagina++) {
-    const q = new URLSearchParams({
+    const lote = await buscarPagosMP(token, {
       status,
-      sort: "date_created",
-      criteria: "desc",
       range: "date_created",
       begin_date: `NOW-${dias}DAYS`,
       end_date: "NOW",
       limit: "100",
       offset: String(pagina * 100),
     })
-    const r = await fetch(`${API}/v1/payments/search?${q}`, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(20_000),
-    })
-    if (!r.ok) throw new Error(`Mercado Pago respondió ${r.status}`)
-    const d = (await r.json()) as { results?: PagoMP[] }
-    const lote = d.results || []
     pagos.push(...lote)
     if (lote.length < 100) break
   }
@@ -84,7 +70,8 @@ async function marcarPendientes(token: string, knex: any): Promise<void> {
   }
 }
 
-async function avisar(asunto: string, filas: [string, string][], texto: string) {
+/** Correo a la casa. Regresa si salió al menos uno. */
+async function avisar(asunto: string, filas: [string, string][], texto: string): Promise<boolean> {
   const para = String(process.env.CONTROL_AVISOS_PARA || correosDeLaCasa()[0] || "")
     .split(",")
     .map((s) => s.trim())
@@ -94,7 +81,28 @@ async function avisar(asunto: string, filas: [string, string][], texto: string) 
     `<p style="margin:0 0 12px;color:#40403A;line-height:1.5">${esc(texto)}</p>` +
       `<table style="border-collapse:collapse;font-size:14px">${filas.map(([a, b]) => fila(a, b)).join("")}</table>`
   )
-  for (const to of para) await sendEmail({ to, subject: asunto, html }).catch(() => undefined)
+  let salio = false
+  for (const to of para) {
+    const r = await sendEmail({ to, subject: asunto, html }).catch(() => null)
+    salio = salio || !!r?.sent
+  }
+  return salio
+}
+
+// Pagó y no se le pudo crear su pedido (se agotó, cambió el envío…). Con OXXO y SPEI
+// pasan días y no hay ninguna página abierta que se lo diga.
+async function avisarAlCliente(email: string | null, pago: PagoMP) {
+  if (!email) return
+  const asunto = "Recibimos tu pago; estamos revisando tu pedido"
+  await sendEmail({
+    to: email,
+    subject: asunto,
+    html: marco(
+      asunto,
+      `<p style="margin:0 0 12px;color:#40403A;line-height:1.5">Mercado Pago nos confirmó tu pago de <b>$${Number(pago.transaction_amount || 0).toFixed(2)}</b>, pero tu pedido necesita que lo revisemos a mano antes de confirmarlo.</p>` +
+        `<p style="margin:0 0 12px;color:#40403A;line-height:1.5">No vuelvas a pagar. Te escribimos con la solución o el reembolso. Tu número de pago es <b>${esc(String(pago.id))}</b>.</p>`
+    ),
+  }).catch(() => undefined)
 }
 
 export async function conciliarMercadoPago(
@@ -129,6 +137,13 @@ export async function conciliarMercadoPago(
         JSON.stringify({ mp_conciliacion_aviso: String(pago.id) }),
         cartId,
       ])
+    // Sólo se da por avisado si el correo salió; si no, se intenta en la siguiente vuelta
+    const avisarSinPedido = async (motivo: string, texto: string) => {
+      salida.avisos++
+      if (!(await avisar("Cobro de Mercado Pago SIN pedido: revisa y decide el reembolso", [...filas, ["Motivo", motivo]], texto))) return
+      await marcarAvisado()
+      await avisarAlCliente(cart.email, pago)
+    }
 
     const { rows: grupo } = await knex.raw(`select 1 from order_group where cart_id = ? and deleted_at is null limit 1`, [cartId])
     if (grupo.length) {
@@ -143,12 +158,12 @@ export async function conciliarMercadoPago(
       const usados = new Set((sesiones as { payment_id: string | null }[]).map((s) => String(s.payment_id || "")).filter(Boolean))
       if (!sesiones.length || (usados.size && !usados.has(String(pago.id)))) {
         salida.avisos++
-        await marcarAvisado()
-        await avisar(
+        const salio = await avisar(
           "Posible cobro DOBLE en Mercado Pago",
           filas,
           "Este carrito ya tiene pedido con otro pago, y Mercado Pago tiene este segundo pago aprobado. Revísalo en tu cuenta de Mercado Pago y, si es doble, reembólsalo desde ahí."
         )
+        if (salio) await marcarAvisado()
       }
       continue
     }
@@ -161,17 +176,13 @@ export async function conciliarMercadoPago(
     })
     const carrito = carritos[0] as any
     let cuponMal: string | null = null
+    // Vale el cupón que estaba vigente cuando sacó su ficha, aunque pague días después
+    const fechaPago = pago.date_created ? new Date(pago.date_created) : new Date()
     for (const codigo of ((carrito?.promotions || []) as { code?: string | null }[]).map((p) => p?.code || "").filter(esCuponHetna)) {
-      cuponMal = cuponMal || (await motivoCupon(container as any, carrito, codigo))
+      cuponMal = cuponMal || (await motivoCupon(container as any, carrito, codigo, fechaPago))
     }
     if (cuponMal) {
-      salida.avisos++
-      await marcarAvisado()
-      await avisar(
-        "Cobro de Mercado Pago SIN pedido: revisa y decide el reembolso",
-        [...filas, ["Motivo", `Cupón: ${cuponMal}`]],
-        "Mercado Pago cobró, pero el cupón del carrito ya no aplica, así que el pedido no se creó solo. Decide si lo surtes o lo reembolsas desde Mercado Pago."
-      )
+      await avisarSinPedido(`Cupón: ${cuponMal}`, "Mercado Pago cobró, pero el cupón del carrito ya no aplica, así que el pedido no se creó solo. Decide si lo surtes o lo reembolsas desde Mercado Pago.")
       continue
     }
 
@@ -205,13 +216,10 @@ export async function conciliarMercadoPago(
       continue
     }
     const motivo = (errors[0] as { error?: { message?: string } })?.error?.message || "error desconocido"
-    salida.avisos++
     logger.warn(`[conciliar-mp] ${cartId} (pago ${pago.id}) no se pudo completar: ${motivo}`)
-    await marcarAvisado()
-    await avisar(
-      "Cobro de Mercado Pago SIN pedido: revisa y decide el reembolso",
-      [...filas, ["Motivo", motivo]],
-      `Mercado Pago cobró y el pedido no se pudo crear solo. Revisa el pago en tu cuenta de Mercado Pago y escríbele al cliente; si no se puede surtir, reembólsalo desde Mercado Pago. Tienda: ${STORE_URL}`
+    await avisarSinPedido(
+      motivo,
+      `Mercado Pago cobró y el pedido no se pudo crear solo. Al cliente ya le avisamos que recibimos su pago y lo estamos revisando. Revisa el pago en tu cuenta de Mercado Pago y escríbele; si no se puede surtir, reembólsalo desde Mercado Pago. Tienda: ${STORE_URL}`
     )
   }
   return salida

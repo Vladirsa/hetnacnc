@@ -1,54 +1,53 @@
 'use server';
 
-// ¿Cómo va un pago de Mercado Pago que se confirma después (OXXO, SPEI, tarjeta
-// en revisión)? El API lo pregunta a Mercado Pago (store/pago-pendiente).
+// Acciones de la página de espera (/checkout/mercadopago) para OXXO, SPEI y tarjetas en revisión.
+import { cookies as nextCookies } from 'next/headers';
 import { revalidateTag } from 'next/cache';
 
 import { carritoDeReferencia } from '@/lib/hetna/pago-diferido';
 
-import { getCacheTag, getCartId, removeCartId } from './cookies';
+import { getCacheTag, getCartId, removeCartId, setCartId } from './cookies';
+import { leerPagoPendiente, type RespuestaPago } from './leer-pago-pendiente';
 
-const BACKEND = process.env.MEDUSA_BACKEND_URL || 'http://localhost:9000';
-const LLAVE = process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY as string;
+/** `propia`: la ficha la sacó este navegador. Si no, no se enseña su liga de pago. */
+export type EstadoPago = RespuestaPago & { carrito: string | null; propia: boolean };
 
-export type EstadoPago =
-  | { estado: 'pedido'; pedido: string }
-  | { estado: 'aprobado'; carrito: string }
-  | {
-      estado: 'pendiente';
-      carrito: string;
-      tipo: 'efectivo' | 'transferencia' | 'revision';
-      liga: string | null;
-      vence: string | null;
-      monto: number | null;
-    }
-  | { estado: 'ninguno'; carrito: string | null }
-  | { estado: 'sin-respuesta' };
+const COOKIE_FICHA = 'hetna_ficha';
 
 export async function consultarPagoPendiente(referencia: string | null): Promise<EstadoPago> {
+  const cookies = await nextCookies();
   const delNavegador = await getCartId();
   const carrito = carritoDeReferencia(referencia) || delNavegador || null;
-  if (!carrito) return { estado: 'ninguno', carrito: null };
+  if (!carrito) return { estado: 'ninguno', carrito: null, propia: false };
+  const propia = carrito === delNavegador || carrito === cookies.get(COOKIE_FICHA)?.value;
 
-  let r: any;
-  try {
-    const res = await fetch(`${BACKEND}/store/pago-pendiente/${encodeURIComponent(carrito)}`, {
-      headers: { 'x-publishable-api-key': LLAVE },
-      cache: 'no-store',
-      signal: AbortSignal.timeout(20_000)
+  const r = await leerPagoPendiente(carrito, referencia);
+
+  // Con la ficha en la mano el carrito se aparta del navegador (ver retrieveCart). Se
+  // recuerda cuál es para reconocer al cliente cuando vuelva a esta página.
+  if (carrito === delNavegador && ['pendiente', 'confirmando', 'pedido'].includes(r.estado)) {
+    cookies.set(COOKIE_FICHA, carrito, {
+      maxAge: 60 * 60 * 24 * 15,
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production'
     });
-    if (!res.ok) return { estado: 'sin-respuesta' };
-    r = await res.json();
-  } catch {
-    return { estado: 'sin-respuesta' };
-  }
-
-  // Con la ficha en la mano el carrito se aparta del navegador: si el cliente lo
-  // cambiara, el total ya no sería el de su ficha y habría que cancelarla. Para
-  // pagar de otra forma lo recupera desde la página de espera.
-  if ((r.estado === 'pendiente' || r.estado === 'pedido') && carrito === delNavegador) {
     await removeCartId();
     revalidateTag(await getCacheTag('carts'));
   }
-  return r.estado === 'pedido' ? r : { ...r, carrito };
+  // Alguien pudo mandar la liga de SU ficha para que otro la pague
+  if (r.estado === 'pendiente' && !propia) return { ...r, liga: null, carrito, propia };
+  return { ...r, carrito, propia };
+}
+
+/** Cancela la ficha y regresa el carrito al navegador. Si ya se pagó, no cancela y dice cómo va. */
+export async function cambiarFormaDePago(referencia: string | null): Promise<EstadoPago> {
+  const actual = await consultarPagoPendiente(referencia);
+  if (!actual.carrito || !actual.propia || actual.estado !== 'pendiente') return actual;
+  const r = await leerPagoPendiente(actual.carrito, referencia, { cancelar: true });
+  if (r.estado === 'ninguno') {
+    await setCartId(actual.carrito);
+    revalidateTag(await getCacheTag('carts'));
+  }
+  return { ...r, carrito: actual.carrito, propia: true };
 }
