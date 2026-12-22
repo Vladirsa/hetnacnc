@@ -100,7 +100,7 @@ export function Num({ etiqueta, valor, min, max, cambiar }: { etiqueta: string; 
   }
   return (
     <label className="block">
-      <span className="block text-[10px] font-semibold uppercase tracking-wide text-[#8A97AB]">{etiqueta}</span>
+      <span className="block text-[11px] font-semibold uppercase tracking-wide text-[#8A97AB]">{etiqueta}</span>
       <input value={txt} inputMode="numeric" onChange={(e) => setTxt(e.target.value)} onBlur={aplicar} onKeyDown={(e) => e.key === "Enter" && aplicar()} className={`${CAMPO} px-1.5 py-1`} aria-label={`${etiqueta} en milímetros`} />
     </label>
   )
