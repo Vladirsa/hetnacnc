@@ -22,6 +22,9 @@ import {
   isTarjeta as isTarjetaFunc
 } from '../../../lib/constants';
 import { paymentInfoMap } from '../../../lib/pagos';
+import { itemsDeCarrito, trackPagoElegido } from '@/lib/analytics/events';
+import { ligaWhatsApp } from '@/lib/hetna/empresa';
+import { ligaVencida } from '@/lib/hetna/sesion-pago';
 import { PasoCheckout } from '../CartAddressSection/PasoCheckout';
 import PaymentContainer, {
   StripeCardContainer
@@ -73,6 +76,7 @@ const CartPaymentSection = ({
   const setPaymentMethod = async (method: string) => {
     setError(null);
     setSelectedPaymentMethod(method);
+    trackPagoElegido(itemsDeCarrito(cart), cart?.total ?? 0, cart?.currency_code || 'mxn', method);
     if (isStripeFunc(method)) {
       await initiatePaymentSession(cart, {
         provider_id: method
@@ -105,7 +109,7 @@ const CartPaymentSection = ({
   // La sesión sirve sólo si es del método elegido y por el total de hoy
   const enviosCompletos = (cart?.shipping_methods?.length ?? 0) >= Math.max(1, talleres);
   const montoSesion = Number(activeSession?.amount ?? cart?.payment_collection?.amount ?? NaN);
-  const sesionAlDia = !!activeSession && activeSession.provider_id === selectedPaymentMethod && Math.abs(montoSesion - Number(cart?.total ?? 0)) < 0.01;
+  const sesionAlDia = !!activeSession && !ligaVencida(activeSession) && activeSession.provider_id === selectedPaymentMethod && Math.abs(montoSesion - Number(cart?.total ?? 0)) < 0.01;
 
   // Abre (o renueva) la sesión de pago del método elegido, por el monto actual
   // del carrito. Al terminar de pagar, el cliente regresa a /checkout/mercadopago,
@@ -239,6 +243,27 @@ const CartPaymentSection = ({
             </div>
           ))}
         </RadioGroup>
+      ) : !paidByGiftcard ? (
+        // Antes quedaba el título solo, sin decir qué hacer (el servidor no
+        // respondió la lista o ninguna forma de pago está activa).
+        <div className="rounded-[10px] border border-[#F2C9A8] bg-[#FFF6EC] px-3 py-2.5" role="alert" data-testid="sin-formas-de-pago">
+          <p className="text-[13px] font-semibold text-[#44433D]">
+            <T>No pudimos cargar las formas de pago. Tu carrito sigue guardado.</T>
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <button type="button" onClick={() => router.refresh()} className="min-h-[44px] rounded-[10px] bg-[#C2560A] px-4 text-[14px] font-bold text-white">
+              <T>Reintentar</T>
+            </button>
+            <a
+              href={ligaWhatsApp('Hola HETNA CNC, no me aparecen las formas de pago de mi compra. ¿Me ayudan?')}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[13px] font-semibold text-[#17803F] underline"
+            >
+              <T>Escríbenos por WhatsApp</T>
+            </a>
+          </div>
+        </div>
       ) : null}
 
       {paidByGiftcard && (

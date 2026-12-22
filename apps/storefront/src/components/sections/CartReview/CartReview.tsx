@@ -11,6 +11,7 @@ import { PromoCode } from "@/components/organisms/PromoCode/PromoCode"
 import { filterValidCartItems } from "@/lib/helpers/filter-valid-cart-items"
 import { convertToLocale } from "@/lib/helpers/money"
 
+import { direccionCompleta, ligaVencida } from "@/lib/hetna/sesion-pago"
 import PaymentButton from "./PaymentButton"
 import { ahorroPaquete } from "@/lib/paquetes/ahorro"
 
@@ -41,12 +42,14 @@ const datosDe = (cart: any, soloDigital: boolean, talleres = 0) => {
   // cambia el envío o el cupón, la forma de pago la renueva sola)
   const sesion = cart.payment_collection?.payment_sessions?.find((s: any) => s.status === "pending")
   const montoSesion = Number(sesion?.amount ?? cart.payment_collection?.amount ?? NaN)
-  const pagoAlDia = paidByGiftcard || (!!sesion && Math.abs(montoSesion - Number(cart.total ?? 0)) < 0.01)
-  const previousStepsCompleted = cart.shipping_address && allSellersHaveShipping && pagoAlDia
+  const pagoAlDia = paidByGiftcard || (!!sesion && !ligaVencida(sesion) && Math.abs(montoSesion - Number(cart.total ?? 0)) < 0.01)
+  // Medusa crea la dirección con sólo el país: antes nunca se avisaba que faltaba
+  const hayDireccion = soloDigital ? !!cart.shipping_address : direccionCompleta(cart.shipping_address)
+  const previousStepsCompleted = hayDireccion && allSellersHaveShipping && pagoAlDia
 
   const falta: { paso: string; texto: string }[] = []
   if (soloDigital && (!cart.email || !allSellersHaveShipping)) falta.push({ paso: "address", texto: "Escribe tu correo y tu nombre" })
-  else if (!cart.shipping_address) falta.push({ paso: "address", texto: "Captura tu dirección de entrega" })
+  else if (!hayDireccion) falta.push({ paso: "address", texto: "Captura tu dirección de entrega" })
   if (!soloDigital && !allSellersHaveShipping)
     falta.push({ paso: "delivery", texto: cartSellerCount > 1 ? "Elige cómo te envía cada taller" : "Elige cómo te lo enviamos" })
   if (!pagoAlDia) falta.push({ paso: "payment", texto: sesion ? "Actualizando tu pago al total nuevo…" : "Elige tu forma de pago" })

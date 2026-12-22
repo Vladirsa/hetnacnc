@@ -13,6 +13,13 @@ const MEDUSA_BACKEND_URL = process.env.MEDUSA_BACKEND_URL || 'http://localhost:9
 // página hace varias seguidas, así que el límite por consulta se suma.
 const LIMITE_API_MS = 5000;
 
+// Preparar un pago, cotizar o elegir envío y crear el pedido no son consultas:
+// el API espera a su vez a Mercado Pago, Stripe, PayPal o la paquetería. Con los
+// 5 s de arriba la tienda decía «no pudimos crear el pedido» con el pago ya hecho
+// mientras el API seguía trabajando. Se usa: fetchOptions: { headers, ...conCalma() }
+const LIMITE_PAGO_MS = 40_000;
+export const conCalma = () => ({ signal: AbortSignal.timeout(LIMITE_PAGO_MS) });
+
 export const sdk: InferClient<Routes> = createClient({
   baseUrl: MEDUSA_BACKEND_URL,
   fetchOptions: {

@@ -17,15 +17,18 @@ describe("embudo de compra", () => {
     expect(mayorPerdida([{ id: "a", nombre: "A", n: 3 }, { id: "b", nombre: "B", n: 0 }])).toBeNull()
   })
 
-  it("cuenta la tienda: carritos con productos, al pago, pedidos y pagados", () => {
+  it("cuenta la tienda: carritos, datos, envío, forma de pago, pedidos y pagados", () => {
     const carritos = [
-      { items: [{}], email: "a@x.mx", shipping_address: { id: "d1" } },
-      { items: [{}], email: "b@x.mx", shipping_address: null },
-      { items: [], email: "c@x.mx", shipping_address: { id: "d2" } },
+      { items: [{}], email: "a@x.mx", shipping_address: { address_1: "Calle 1" }, shipping_methods: [{}], payment_collection: { payment_sessions: [{}] } },
+      { items: [{}], email: "d@x.mx", shipping_address: { address_1: "Calle 2" }, shipping_methods: [{}], payment_collection: null },
+      { items: [{}], email: "e@x.mx", shipping_address: { address_1: "Calle 3" }, shipping_methods: [] },
+      // Cliente con sesión que sólo agregó al carrito: Medusa le puso correo y país
+      { items: [{}], email: "b@x.mx", shipping_address: { id: "d1", country_code: "mx" } },
+      { items: [], email: "c@x.mx", shipping_address: { address_1: "Calle 4" } },
       { items: [{}, {}] },
     ]
     const pagado = { status: "pending", payment_collections: [{ status: "completed", payments: [{ provider_id: "pp_mercadopago_x" }] }] }
     const e = embudoTienda(carritos, [pagado, { status: "pending", payment_collections: [{ status: "not_paid" }] }, { status: "canceled" }])
-    expect(e.pasos.map((p) => p.n)).toEqual([3, 1, 2, 1])
+    expect(e.pasos.map((p) => p.n)).toEqual([5, 3, 2, 1, 2, 1])
   })
 })

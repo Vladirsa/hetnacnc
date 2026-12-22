@@ -16,7 +16,7 @@ Advertencia sobre los datos: son cifras chicas (263 usuarios, 349 clics), así q
 
 | # | Fuga | Dato | Qué se hace |
 |---|---|---|---|
-| 1 | **Pago de la tienda** | 135 carritos, 82 llegaron al pago con correo y dirección, **1 pedido** (1%) | Prueba de compra completa de punta a punta; recuperar los carritos con correo |
+| 1 | **Pago de la tienda** | 135 carritos, **1 pedido**. El «82 llegaron al pago» estaba inflado (ver nota) | Trabas del checkout corregidas (22 dic); falta la compra de prueba real con cada método |
 | 2 | **Cotizador, primer paso** | 315 lo abrieron, **3** llegaron a «Cantidad» (1%). Entradas: corte láser 140, plasma 64 | Revisar que los eventos se registren; entrar directo con el servicio ya elegido y subir archivo o foto |
 | 3 | **Herramientas a fabricación** | 857 aperturas, 72 diseñan, 39 descargan o mandan, **0 solicitudes de fabricación** | «Mandar a fabricar» visible tras descargar, con captura de correo |
 | 4 | **Talleres que no responden** | 11 solicitudes, 3 con propuesta, **2%** de talleres respondió, 5.2 avisados en promedio | Avisar solo a talleres que trabajan ese material; recordatorios; seguimiento a mano |
@@ -44,7 +44,7 @@ Advertencia sobre los datos: son cifras chicas (263 usuarios, 349 clics), así q
 ## Plan por semanas
 
 **Semana 1 (urgente, pocas horas cada uno)**
-1. Prueba de compra completa con cada método de pago y revisión del pago. Recuperar carritos abandonados con correo.
+1. Prueba de compra completa con cada método de pago y revisión del pago. El recordatorio por correo ya es automático (a las 3 h y al día siguiente).
 2. Seguimiento a HET-00009 y a las tres abiertas.
 3. Excluir `accounts.google.com` como referente y filtrar bots en Analytics.
 
@@ -70,8 +70,25 @@ Advertencia sobre los datos: son cifras chicas (263 usuarios, 349 clics), así q
 
 ## Cómo saber si funciona (metas a 30 días)
 
-- Pago: de 1% a 5% de los que llegan al pago.
+- Pago: fijar la meta cuando el embudo corregido junte 2 semanas de datos.
 - Cotizador: de 1% a 15% que pasan del primer paso.
 - Talleres que responden: de 2% a 20%.
 - Solicitudes de fabricación desde herramientas: de 0 a 10.
 - Clics de Google: de 281 a 500 al mes.
+
+## Nota: revisión del pago (22 dic 2026)
+
+**El 82 no eran 82 personas pagando.** Medusa le pone a cada carrito nuevo una dirección con sólo el país, y el correo de la cuenta si el cliente tiene sesión. El embudo contaba eso como «llegó al pago». Analytics vio 5 usuarios en «Finalizar compra» en un periodo parecido. Todo apunta a que el problema grande está antes: la gente agrega al carrito y no abre el checkout (Analytics sólo ve a quien acepta cookies, así que es una pista, no un conteo exacto). No hay 82 correos de compradores por recuperar.
+
+Trabas reales que se encontraron y corrigieron en el código:
+
+1. Las ligas de tarjeta y PayPal vencen, y el checkout las reutilizaba: quien volvía por el correo de carrito abandonado podía caer en una página vencida.
+2. La tienda esperaba 5 s al API también para preparar el pago, elegir envío y crear el pedido. Si tardaba más, mostraba error aunque el pago estuviera hecho.
+3. El teléfono del checkout casi nunca se guardaba, así que el aviso por WhatsApp no tenía a quién escribir.
+4. Si no cargaban las formas de pago, la sección salía vacía sin explicación.
+5. Si faltaba la dirección, el resumen no lo decía.
+6. Un carrito ya comprado podía seguir apareciendo lleno.
+
+No se sabe cuántas ventas costó cada una: no había registro de esos pasos. Desde ahora el panel separa datos, envío y forma de pago, y Analytics recibe `add_shipping_info`, `add_payment_info` e `ir_a_pagar`.
+
+Pendiente de decidir: aceptar OXXO y SPEI con Mercado Pago. Hoy están apagados a propósito porque se confirman después.

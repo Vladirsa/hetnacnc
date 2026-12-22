@@ -20,6 +20,7 @@ import { removeShippingMethod, setShippingMethod } from '@/lib/data/cart';
 import { mensajeAmable } from '@/lib/hetna/accion-vieja';
 import { ligaWhatsApp } from '@/lib/hetna/empresa';
 import { recargarSiEsVersionVieja } from '@/lib/hetna/recarga-version';
+import { itemsDeCarrito, trackEnvioElegido } from '@/lib/analytics/events';
 import { calculatePriceForShippingOption } from '@/lib/data/fulfillment';
 import { convertToLocale } from '@/lib/helpers/money';
 
@@ -210,6 +211,7 @@ const EnvioFisico = ({ cart, availableShippingMethods }: ShippingProps) => {
       // Ronda 21: la barra fija seguía en «Elegir envío» hasta que el servidor
       // refrescaba. Se avisa al momento.
       window.dispatchEvent(new CustomEvent('hetna:envio-elegido', { detail: id }));
+      trackEnvioElegido(itemsDeCarrito(cart), cart?.total ?? 0, cart?.currency_code || 'mxn');
       return true;
     } catch (error: any) {
       if (!recargarSiEsVersionVieja(error)) {

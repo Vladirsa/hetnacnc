@@ -3,7 +3,7 @@
 import { HttpTypes } from '@medusajs/types';
 import { revalidateTag } from 'next/cache';
 
-import { sdk } from '../client';
+import { conCalma, sdk } from '../client';
 import { getAuthHeaders, getCacheTag } from './cookies';
 
 // Crea (o renueva) la sesión de pago de Mercado Pago del carrito.
@@ -23,7 +23,7 @@ export async function iniciarMercadoPago(
     if (!paymentCollection) {
       const { payment_collection } = await (sdk.store.paymentCollections.mutate({
         cart_id: cart.id,
-        fetchOptions: { headers }
+        fetchOptions: { headers, ...conCalma() }
       } as never) as unknown as Promise<{ payment_collection: HttpTypes.StorePaymentCollection }>);
       paymentCollection = payment_collection;
     }
@@ -36,7 +36,7 @@ export async function iniciarMercadoPago(
         email: cart.email,
         return_url: returnUrl
       },
-      fetchOptions: { headers }
+      fetchOptions: { headers, ...conCalma() }
     } as never) as unknown as Promise<unknown>);
 
     const cartCacheTag = await getCacheTag('carts');

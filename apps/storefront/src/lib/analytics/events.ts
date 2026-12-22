@@ -227,6 +227,45 @@ export function trackBeginCheckout(items: AnalyticsItem[], value: number, curren
   });
 }
 
+/** Renglones del carrito de Medusa como los pide GA4. */
+export function itemsDeCarrito(cart: { items?: unknown[] | null } | null | undefined): AnalyticsItem[] {
+  return ((cart?.items ?? []) as Record<string, any>[]).map((i) => ({
+    item_id: i.product_id ?? i.id,
+    item_name: i.product_title ?? i.title ?? '',
+    price: i.unit_price ?? 0,
+    quantity: i.quantity
+  }));
+}
+
+// Pasos de en medio del checkout (dic 2026): sin ellos GA4 sólo decía «empezó a
+// pagar» y «compró», y no se sabía en cuál se iba la gente. El envío y la forma
+// de pago cuentan una vez por visita a la página aunque se cambien.
+const pasosContados = new Set<string>();
+function pasoCheckout(evento: string, items: AnalyticsItem[], value: number, currency: string, extra: Record<string, unknown> = {}) {
+  if (pasosContados.has(evento)) return false;
+  pasosContados.add(evento);
+  gtagEvent(evento, { currency: currency.toUpperCase(), value: toGa4Amount(value), items: items.map(paraGoogle), ...extra });
+  return true;
+}
+
+export function trackEnvioElegido(items: AnalyticsItem[], value: number, currency: string) {
+  pasoCheckout('add_shipping_info', items, value, currency);
+}
+
+export function trackPagoElegido(items: AnalyticsItem[], value: number, currency: string, metodo: string) {
+  if (!pasoCheckout('add_payment_info', items, value, currency, { payment_type: metodo })) return;
+  fbqEvent('AddPaymentInfo', {
+    content_ids: items.map((i) => i.item_id),
+    currency: currency.toUpperCase(),
+    value: toGa4Amount(value)
+  });
+}
+
+/** Salió hacia la página de Mercado Pago, PayPal o Stripe. */
+export function trackIrAPagar(metodo: string, value: number, currency: string) {
+  gtagEvent('ir_a_pagar', { payment_type: metodo, currency: currency.toUpperCase(), value: toGa4Amount(value) });
+}
+
 export function trackPurchase(
   orderId: string,
   items: AnalyticsItem[],
