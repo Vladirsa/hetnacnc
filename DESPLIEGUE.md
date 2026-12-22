@@ -24,6 +24,24 @@ sabe que lo es.
 anterior, que funciona. Un sitio con el código de ayer es infinitamente mejor
 que un sitio caído.
 
+**La tienda nueva se ensaya antes de publicarla** (22 dic 2026). Se prende en
+un puerto privado (3001), se revisa que conteste y arma ahí el catálogo y las
+fotos con prioridad baja. Si no contesta bien, no se publica. Después pm2 cambia
+de una a otra sin apagarla (modo "cluster", `pm2 reload`): nadie ve un error.
+
+**El API sólo se reinicia si cambió** (código, paneles, dependencias o su
+`.env`). Mientras se reinicia no hay carrito, cuentas ni pagos.
+
+Para casos especiales, antes del comando:
+
+| Variable | Qué hace |
+|---|---|
+| `DESPLIEGUE_ENSAYO=0` | Publica sin ensayar |
+| `DESPLIEGUE_ENSAYO_SEGUNDOS=120` | Tiempo para armar catálogo y fotos (de fábrica 240) |
+| `DESPLIEGUE_API=1` | Reinicia el API aunque no haya cambiado |
+
+Para reiniciar la tienda a mano sin corte: `pm2 reload hetna-web`.
+
 ## Cómo trabajar sin romper esto
 
 1. El trabajo se hace en una rama, no en `main` directo.
