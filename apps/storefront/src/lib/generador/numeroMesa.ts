@@ -45,10 +45,10 @@ type Pieza = ResultadoFiesta["piezas"][number]
 export type ResultadoNumero = ResultadoFiesta & { frente?: Pieza; base?: Pieza; encima?: { pieza: Pieza; dx: number; dy: number } }
 
 /** Una sola pieza y sin cuellos más delgados que `cuello`. */
-const firme = (c: P[][], cuello: number) => exteriores(c).length === 1 && exteriores(redondear(c, cuello / 2)).length === 1
+export const firme = (c: P[][], cuello: number) => exteriores(c).length === 1 && exteriores(redondear(c, cuello / 2)).length === 1
 
 /** Une `agregar(d)` a `pieza` metiéndolo cada vez más hasta que quede bien agarrado. Null si no se puede. */
-function pegar(pieza: P[][], cuello: number, pasos: number[], agregar: (d: number) => P[][]): P[][] | null {
+export function pegar(pieza: P[][], cuello: number, pasos: number[], agregar: (d: number) => P[][]): P[][] | null {
   for (const d of pasos) {
     const c = unirC([...pieza, ...unirFiguras(agregar(d))])
     if (firme(c, cuello)) return c

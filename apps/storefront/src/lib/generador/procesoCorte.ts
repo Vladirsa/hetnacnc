@@ -61,6 +61,14 @@ export const PROCESOS_DE: Record<string, ProcesoCorte[]> = {
   "marcalugar-servilletero": ["co2", "fibra", "router", "plasma", "3d"],
   "marcalugar-copa": ["co2", "fibra", "router", "plasma", "3d"],
   "numero-mesa": ["co2", "fibra", "router", "plasma", "3d"],
+  "placa-casa": ["co2", "fibra", "router", "plasma", "3d"],
+  "maceta-lamina": ["fibra", "plasma"],
+  "tabla-quesos": ["co2", "router"],
+  calavera: ["co2", "fibra", "router", "plasma", "3d"],
+  altar: ["co2", "router"],
+  "adviento-cajonera": ["co2"],
+  "adviento-arbol": ["co2", "fibra", "router", "plasma", "3d"],
+  nacimiento: ["co2", "fibra", "router", "plasma", "3d"],
   multicapa: ["co2", "fibra", "router", "plasma", "3d"],
 }
 

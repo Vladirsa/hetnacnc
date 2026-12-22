@@ -152,7 +152,7 @@ export function marcar(nombre: string, sil: P[][], textos: P[][][], ad: P[][], o
 
 // ───────────────────────── Placa de pie ─────────────────────────
 const altoPlaca = (o: OpcionesMarcalugar) => Math.round(o.tam * (o.mesas ? 1.25 : 0.6))
-function siluetaPlaca(forma: FormaPlaca, W: number, H: number): P[][] {
+export function siluetaPlaca(forma: FormaPlaca, W: number, H: number): P[][] {
   if (forma === "arco") {
     const b = Math.min(W / 2, H * 0.45) // alto de la curva
     const arco = Array.from({ length: 65 }, (_, i) => { const a = (i / 64) * Math.PI; return [(W / 2) * Math.cos(a), H - b + b * Math.sin(a)] as P })

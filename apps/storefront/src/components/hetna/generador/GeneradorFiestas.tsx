@@ -1,9 +1,10 @@
 "use client"
 
 // Fiestas del año (2D Studio): letreros y toppers calados con texto de cada
-// temporada, corona de Reyes para niños y lámpara LED con nombres.
+// temporada, corona de Reyes para niños, lámpara LED con nombres, y calavera y altar de Muertos (GeneradorArmado).
 // Motores: lib/generador/fiestas.ts y lib/generador/lamparaLed.ts.
 import { T, useT } from "@/components/hetna/i18n/Idioma"
+import dynamic from "next/dynamic"
 import { useDeferredValue, useEffect, useMemo, useState } from "react"
 
 import { CampoNum, Opciones, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
@@ -28,7 +29,10 @@ import { FORMAS_LAMPARA, LAMPARA_INICIO, SEPARADORES_LAMPARA, type FormaLampara,
 import { SelectorModos, type Modo } from "./SelectorModos"
 import { useFuente } from "./useFuente"
 
-export type ModoFiestas = "letrero" | "corona" | "lampara" | "separador" | "picado" | "regla"
+const GeneradorArmado = dynamic(() => import("./GeneradorArmado").then((x) => x.GeneradorArmado))
+
+export type ModoFiestas = "calavera" | "altar" | ModoFiestaSimple
+type ModoFiestaSimple = "letrero" | "corona" | "lampara" | "separador" | "picado" | "regla"
 
 const MODOS: Modo<ModoFiestas>[] = [
   {
@@ -83,6 +87,27 @@ const MODOS: Modo<ModoFiestas>[] = [
     ),
   },
   {
+    id: "calavera",
+    slug: "calavera-catrina",
+    nombre: "Calavera o catrina",
+    nota: "De pie con base o cruzada",
+    icono: (
+      <>
+        <path d="M20 5c8 0 13 5 13 12 0 5-2 7-5 9v8H12v-8c-3-2-5-4-5-9C7 10 12 5 20 5z" />
+        <circle cx="15" cy="18" r="3" />
+        <circle cx="25" cy="18" r="3" />
+        <path d="M17 29v5M23 29v5" />
+      </>
+    ),
+  },
+  {
+    id: "altar",
+    slug: "altar-muertos",
+    nombre: "Altar de Muertos",
+    nota: "En miniatura, de 2, 3 o 7 niveles",
+    icono: <path d="M4 34h32v-8h-6v-8h-6v-8h-8v8h-6v8H4zM20 10V5" />,
+  },
+  {
     id: "regla",
     slug: "regla-nombre",
     nombre: "Regla con nombre",
@@ -106,6 +131,12 @@ const num = (t: string, d: number) => {
 
 export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: ModoFiestas }) {
   const [modo, setModo] = useState<ModoFiestas>(modoInicial)
+  const cabecera = <SelectorModos titulo="Fiestas" modos={MODOS} modo={modo} cambiar={setModo} />
+  if (modo === "calavera" || modo === "altar") return <GeneradorArmado key={modo} que={modo} cabecera={cabecera} />
+  return <FiestaSimple modo={modo} cabecera={cabecera} />
+}
+
+function FiestaSimple({ modo, cabecera }: { modo: ModoFiestaSimple; cabecera: React.ReactNode }) {
   // el orden depende de la fecha y la zona del navegador: se calcula ya en el navegador (en el
   // servidor puede ser otro día y la página no coincidiría al cargar)
   const [temporadas, setTemporadas] = useState(() => temporadasEnOrden(new Date(2000, 11, 1)))
@@ -191,7 +222,6 @@ export function GeneradorFiestas({ modoInicial = "letrero" }: { modoInicial?: Mo
     return hacerLetreroFiesta(fuente, { ...L, texto: o.texto, adorno: o.adorno, ancho: num(o.ancho, L.ancho), palitos: num(o.palitos, L.palitos), largoPalito: num(o.largo, L.largoPalito) })
   }, [fuente, clave])
   const listo = !!r && !r.errores.length && r.piezas.length > 0
-  const cabecera = <SelectorModos titulo="Fiestas" modos={MODOS} modo={modo} cambiar={setModo} />
 
   const panel =
     modo === "regla" ? (

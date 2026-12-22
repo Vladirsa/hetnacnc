@@ -503,6 +503,83 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     meta: "Número 15, XV, 18 o 50 para centro de mesa, con nombre y corona. De pie, en aro o para flores. Láser, router, plasma o 3D. DXF y SVG gratis.",
   },
   {
+    slug: "numero-casa",
+    nombre: "Número de casa",
+    texto: "Placa, silueta o dos capas, con calle o apellido y barrenos. Por calibre, listo para plasma.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Número de casa en lámina o madera: placa para plasma y láser (DXF gratis)",
+    descripcion:
+      "Escribe el número y la calle o el apellido, y elige el modelo: placa recta, de arco, clásica u ovalada; las cifras en silueta sobre un riel; o dos capas para que el número haga sombra. En plasma y 3D el número sale calado, con puentes para que no se caiga el centro del 0 o del 8. Lleva barrenos para colgarla. Eliges el calibre de la lámina o el grueso de la madera. Para plasma, láser de fibra, láser CO₂, router o impresión 3D. DXF, SVG o PDF.",
+    meta: "Diseña el número de tu casa con calle o apellido: placa, silueta o dos capas, por calibre. Para plasma, láser o router. DXF y SVG gratis.",
+  },
+  {
+    slug: "maceta-lamina",
+    nombre: "Maceta de lámina",
+    texto: "Jardinera a tu medida: una pieza para doblar o cinco para soldar, por calibre.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Maceta o jardinera de lámina a tu medida: plantilla para plasma (DXF gratis)",
+    descripcion:
+      "Pon ancho, fondo, alto y cuánto se abre arriba, y sale la plantilla de la maceta. Doblada: una sola pieza con sus líneas de doblez, alivios en las esquinas y el descuento del doblez según el calibre. Soldada: cinco placas listas para puntear, para calibres gruesos. Con barrenos para el agua, cuántos litros de tierra le caben y el número de la casa o un nombre calado al frente. Para plasma o láser de fibra. DXF, SVG o PDF.",
+    meta: "Plantilla de maceta o jardinera de lámina a tu medida, para doblar o soldar, con el calibre que uses. Para plasma o láser. DXF gratis.",
+  },
+  {
+    slug: "tabla-quesos",
+    nombre: "Tabla de quesos con nombre",
+    texto: "Con mango, rectangular o redonda, con el nombre grabado, ranura y hoyo.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Tabla de quesos o para picar con nombre, para router y láser (DXF gratis)",
+    descripcion:
+      "Elige la forma (con mango, rectangular o redonda), las medidas, y escribe el nombre o apellido y la fecha. Sale el contorno para cortar, el nombre para grabar y la ranura alrededor para que no escurra, como una sola línea para fresa de bola. Con hoyo para agarrarla o colgarla. Un regalo de boda o de casa nueva que se vende bien. Para router, o para grabar en láser CO₂. DXF, SVG o PDF.",
+    meta: "Haz tablas de quesos o para picar con nombre, ranura y mango, a tu medida. Para router CNC y láser. Descarga el DXF o SVG gratis.",
+  },
+  {
+    slug: "calavera-catrina",
+    nombre: "Calavera o catrina de encastre",
+    texto: "De pie en su base o cruzada, con flores o sombrero de catrina.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Calavera y catrina de encastre para Día de Muertos (DXF gratis)",
+    descripcion:
+      "Calavera mexicana con flores, sombrero de catrina o sencilla. De pie, con dos patas que entran en su base y el nombre al frente; o dos que se cruzan a media madera y se paran solas. Los detalles que tu máquina no puede cortar a ese tamaño se quitan solos. Sale calada o grabada, con las ranuras al grueso de tu material. Para láser CO₂, láser de fibra, router, plasma por calibre o impresión 3D. DXF, SVG o PDF.",
+    meta: "Calavera o catrina de encastre para Día de Muertos, con nombre y base. Para láser, router, plasma por calibre o 3D. DXF y SVG gratis.",
+  },
+  {
+    slug: "altar-muertos",
+    nombre: "Altar de Muertos en miniatura",
+    texto: "Con escalones de encastre de 2, 3 o 7 niveles, arco con el nombre y papel picado.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Altar de Muertos en miniatura para corte láser: 2, 3 o 7 niveles (DXF gratis)",
+    descripcion:
+      "Un altar de Día de Muertos que se arma sin clavos: dos costados en escalera, una repisa y un frente por nivel, y el arco de flores con el nombre de quien se recuerda. Elige 2, 3 o 7 niveles, el adorno (calaveras, flores o rombos) y las medidas de cada escalón. Todas las ranuras salen al grueso de tu material. Para láser CO₂ o router. DXF, SVG o PDF.",
+    meta: "Altar de Día de Muertos en miniatura con escalones de encastre, de 2, 3 o 7 niveles y con nombre. Para láser o router. DXF y SVG gratis.",
+  },
+  {
+    slug: "nacimiento",
+    nombre: "Nacimiento de encastre",
+    texto: "Portal de una pieza con el apellido, o figuras sueltas con su base.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Nacimiento navideño para corte láser, plasma o router (DXF gratis)",
+    descripcion:
+      "Dos modelos. Portal: San José, María, el Niño Jesús y la estrella en una sola pieza, con el apellido de la familia y su base. Figuras sueltas: cada una con su base, con Reyes Magos, ángel y oveja si los quieres. Los detalles salen grabados o calados según tu máquina, y las ranuras al grueso de tu material. Para láser CO₂, láser de fibra, router, plasma por calibre o impresión 3D. DXF, SVG o PDF.",
+    meta: "Nacimiento navideño de encastre: portal con apellido o figuras con base. Para láser, router, plasma por calibre o 3D. DXF y SVG gratis.",
+  },
+  {
+    slug: "calendario-adviento",
+    nombre: "Calendario de adviento",
+    texto: "24 cajoncitos numerados en su cajonera, o un árbol con 24 fichas.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Calendario de adviento para corte láser: 24 cajoncitos o árbol (DXF gratis)",
+    descripcion:
+      "Dos modelos. Cajonera: 24 cajoncitos con dedos y su número, en una rejilla que se cruza a media madera, en 3, 4, 6 u 8 columnas. Árbol: un pino de pie con 24 fichas numeradas que se cuelgan, una por día. Los números van en orden o revueltos. Tú pones el tamaño y el grueso del material. La cajonera es para láser CO₂; el árbol, para cualquier máquina. DXF, SVG o PDF.",
+    meta: "Calendario de adviento con 24 cajoncitos numerados o árbol con fichas, a tu medida. Para láser, router, plasma o 3D. DXF y SVG gratis.",
+  },
+  {
     slug: "cruz-nombre",
     nombre: "Cruz con nombre y base",
     texto: "Una cruz con el nombre grabado a lo largo del palo y una base de encastre.",
@@ -756,7 +833,7 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
     herramientas: [
       { slug: "adornos-apellido", corto: "Navidad" }, // con apellido + esfera con nombre + copo + discos + árbol; temporada
       { slug: "letreros-fiesta", corto: "Fiestas" }, // letreros y toppers de cada temporada + corona de Reyes
-      { slug: "posavasos-nombre", corto: "Mesa y casa" }, // posavasos + cruz + laberinto + soporte de celular + calendario perpetuo + marcalugares + servilleteros + número de centro de mesa
+      { slug: "posavasos-nombre", corto: "Mesa y casa" }, // posavasos + cruz + laberinto + soporte de celular + calendario perpetuo + marcalugares + servilleteros + número de centro de mesa + número de casa + maceta de lámina + tabla de quesos
       { slug: "caja-con-juntas", corto: "Cajas" },
       { slug: "vectorizador", corto: "Imagen" }, // vectorizador + foto a grabado + litofanía
       { slug: "letreros", corto: "Letreros y placas" }, // letreros + esténcil + código QR
@@ -803,6 +880,8 @@ export const PESTANA_DE_MODO: Record<string, string> = {
   "separador-libro": "letreros-fiesta",
   "papel-picado": "letreros-fiesta",
   "regla-nombre": "letreros-fiesta",
+  "calavera-catrina": "letreros-fiesta",
+  "altar-muertos": "letreros-fiesta",
   "cruz-nombre": "posavasos-nombre",
   laberinto: "posavasos-nombre",
   "soporte-celular": "posavasos-nombre",
@@ -810,8 +889,13 @@ export const PESTANA_DE_MODO: Record<string, string> = {
   marcalugares: "posavasos-nombre",
   servilleteros: "posavasos-nombre",
   "numero-centro-mesa": "posavasos-nombre",
+  "numero-casa": "posavasos-nombre",
+  "maceta-lamina": "posavasos-nombre",
+  "tabla-quesos": "posavasos-nombre",
   // Navidad
   "esferas-navidad": "adornos-apellido",
+  nacimiento: "adornos-apellido",
+  "calendario-adviento": "adornos-apellido",
   "copos-nieve": "adornos-apellido",
   "esfera-discos": "adornos-apellido",
   "arbol-encastre": "adornos-apellido",

@@ -12,17 +12,18 @@ import { CALIBRES_ACERO, PROCESOS_CORTE, PROCESOS_DE, REGLAS_PROCESO, type Proce
 const GRUESOS = ["3", "4", "6"]
 
 /** Máquina y grueso elegidos, ya limitados a lo que la herramienta admite. */
-export function useMaquina(herramienta: keyof typeof PROCESOS_DE) {
-  const [elegido, setProceso] = useState<ProcesoCorte>("co2")
-  const [grueso, setGrueso] = useState("3")
-  const [calibre, setCalibre] = useState("14")
+/** `inicio`: con qué máquina y grueso arranca, y los gruesos de los botones (tablas de madera). */
+export function useMaquina(herramienta: keyof typeof PROCESOS_DE, inicio: { proceso?: ProcesoCorte; grueso?: string; calibre?: string; gruesos?: string[] } = {}) {
+  const [elegido, setProceso] = useState<ProcesoCorte>(inicio.proceso ?? "co2")
+  const [grueso, setGrueso] = useState(inicio.grueso ?? "3")
+  const [calibre, setCalibre] = useState(inicio.calibre ?? "14")
   const permitidos = PROCESOS_DE[herramienta]
   const proceso = permitidos.includes(elegido) ? elegido : permitidos[0]
   const metal = esMetal(proceso)
   const v = numero(grueso)
   const espesor = metal ? mmDeCalibre(calibre) : v > 0 ? v : 3
   return {
-    proceso, setProceso, permitidos, metal, grueso, setGrueso, calibre, setCalibre, espesor,
+    proceso, setProceso, permitidos, metal, grueso, setGrueso, calibre, setCalibre, espesor, gruesos: inicio.gruesos ?? GRUESOS,
     reglas: REGLAS_PROCESO[proceso],
     nombre: PROCESOS_CORTE.find((p) => p.id === proceso)!.nombre,
     material: materialProceso(proceso, espesor, calibre),
@@ -49,7 +50,7 @@ export function SelectorMaquina({ m, sinGrueso = false, children }: { m: ReturnT
       ) : sinGrueso ? null : (
         <>
           <CampoNum etiqueta="Grueso del material" valor={m.grueso} cambiar={m.setGrueso} />
-          {m.proceso !== "3d" && <Opciones opciones={GRUESOS.map((e) => ({ id: e, nombre: `${e} mm` }))} valor={m.grueso} cambiar={m.setGrueso} columnas={3} />}
+          {m.proceso !== "3d" && <Opciones opciones={m.gruesos.map((e) => ({ id: e, nombre: `${e} mm` }))} valor={m.grueso} cambiar={m.setGrueso} columnas={3} />}
         </>
       )}
       {children}

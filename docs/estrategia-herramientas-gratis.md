@@ -24,17 +24,24 @@ calado, servilletero, marcacopas y números de mesa (lo que mejor sale en plasma
 de pie, en aro o con palitos para flores, con nombre y adorno. Y **servilleteros con imagen**: se sube la temática, se vectoriza sola, lleva el
 nombre y ranuras al grueso del MDF (lo pidieron clientes del taller).
 
-Pendiente, en orden de prioridad (demanda observada en vendedores, no en volúmenes):
+Con esto se cerró la lista que había quedado pendiente (motores en `lib/generador/casa.ts` y
+`temporada.ts`; todas comparten la pantalla `GeneradorArmado` y sólo cambia su ficha en
+`armados.ts`):
 
-| # | Herramienta | Temporada | Máquinas | Nota |
-|---|-------------|-----------|----------|------|
-| 4 | Calavera / catrina de encastre | ago–oct | láser, router, plasma | Muertos ≈2.5× Halloween en MX (Think with Google) |
-| 5 | Altar de Muertos en miniatura (escalones) | sep–oct | láser | Encastre por capas |
-| 6 | Calendario de adviento | oct–nov | láser | 24 cajoncitos |
-| 7 | Nacimiento | oct–dic | láser, plasma | Siluetas |
-| 8 | Tabla de quesos con nombre | nov–dic, bodas | láser, router | Regalo de empresa |
-| 9 | Placa de casa / número de calle | todo el año | plasma, fibra, láser | Plasma por calibre vende solo |
-| 10 | Maceta / jardinera de lámina | feb–may | plasma | Calibre 14–11 |
+| Herramienta | Dirección | Temporada | Máquinas |
+|-------------|-----------|-----------|----------|
+| Número de casa (placa, silueta o dos capas) | `/disenar/numero-casa` | todo el año | las cinco; plasma por calibre |
+| Maceta de lámina (doblada o soldada) | `/disenar/maceta-lamina` | feb–may | plasma y fibra, por calibre |
+| Tabla de quesos con nombre | `/disenar/tabla-quesos` | nov–dic, bodas | router, CO₂ |
+| Calavera / catrina de encastre | `/disenar/calavera-catrina` | ago–oct | las cinco |
+| Altar de Muertos en miniatura | `/disenar/altar-muertos` | sep–oct | CO₂, router |
+| Nacimiento (portal o figuras) | `/disenar/nacimiento` | oct–dic | las cinco |
+| Calendario de adviento (24 cajoncitos o árbol) | `/disenar/calendario-adviento` | oct–nov | cajoncitos: CO₂; árbol: las cinco |
+
+Para agregar otra: el motor devuelve `ResultadoArmado`, se escribe su ficha en `armados.ts`, sus
+máquinas en `PROCESOS_DE`, y se registra en `disenar.ts`, `disenar-catalogo.ts`, `Herramienta.tsx`,
+`herramienta-correo.ts`, el inglés y, si es de temporada, en `muse.ts` con su imagen de
+`public/img/estudio`.
 
 ## 2. Matriz por máquina (qué se maneja en cada una)
 
