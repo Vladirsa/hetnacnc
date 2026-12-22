@@ -302,7 +302,7 @@ export function EstudioMuebles() {
   }, [])
 
   // ---------------- el mueble ----------------
-  // las reglas del taller (de este navegador) entran al armar; el diseño guardado no las lleva
+  // las reglas del taller (de este navegador o de su cuenta) entran al armar; el diseño guardado no las lleva
   const taller = useReglasTaller()
   const diferido = useDeferredValue(estado)
   const calculado = useMemo(() => (reglasDeInicio(taller.reglas) ? diferido : { ...diferido, reglas: reglasValidas(taller.reglas) }), [diferido, taller.reglas])
@@ -916,7 +916,7 @@ export function EstudioMuebles() {
 
             {paso === 2 && (
             <>
-            <ReglasDelTaller reglas={taller.reglas} guardar={taller.guardar} />
+            <ReglasDelTaller reglas={taller.reglas} guardar={taller.guardar} cuenta={taller.cuenta} locale={locale} />
             {frentes && (
               <section className="flex flex-col gap-2">
                 <Titulo>Jaladera</Titulo>
