@@ -28,6 +28,8 @@ export type MaquinaCam = {
   rpmMax?: number
   avanceMax?: number // mm/min
   rapido?: number // mm/min
+  /** segundos que espera el husillo tras encender, antes de bajar a cortar (0 = sin espera; sin dato = 3) */
+  esperaHusillo?: number
   atc?: boolean // cambiador automático de herramientas
   posicionesAtc?: number
 }
@@ -125,6 +127,8 @@ function limpiarFicha(m: any): Partial<MaquinaCam> {
     const v = num(m?.[k], 0, 1000000, 0)
     if (v > 0) f[k] = v
   }
+  // la espera del husillo sí guarda el 0 (alguien que no quiere pausa); sin dato se queda con la de fábrica
+  if (m?.esperaHusillo !== undefined && m?.esperaHusillo !== null && m?.esperaHusillo !== "" && Number.isFinite(Number(m.esperaHusillo))) f.esperaHusillo = num(m.esperaHusillo, 0, 30, 3)
   if (m?.atc === true) f.atc = true
   const pos = Math.round(Number(m?.posicionesAtc))
   if (pos >= 1 && pos <= 99) f.posicionesAtc = pos

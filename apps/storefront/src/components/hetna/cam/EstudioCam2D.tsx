@@ -639,6 +639,8 @@ export function EstudioCam2D() {
         // ficha de la máquina: el motor avisa si la pieza no cabe o si pide más de lo que da
         ejes: maquina.ejes || 3, mesa_x: maquina.mesaX || 0, mesa_y: maquina.mesaY || 0, mesa_z: maquina.mesaZ || 0,
         rpm_max: maquina.rpmMax || 0, avance_max: maquina.avanceMax || 0,
+        // segundos de espera tras encender el husillo (sin dato en la ficha, los 3 de fábrica)
+        espera_husillo: maquina.esperaHusillo ?? 3,
       },
       rampa_entrada: maquina.tipo === "router" && rampa ? -1 : 0,
       arcos,
