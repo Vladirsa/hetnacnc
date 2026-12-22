@@ -18,6 +18,16 @@ const PAGINAS: Record<string, string> = {
   "Calendario de adviento para corte láser: 24 cajoncitos o árbol (DXF gratis)": "Laser-cut Advent calendar: 24 little drawers or a tree (free DXF)",
 }
 export const EN_ARMADOS: Record<string, string> = {
+  "Con este grueso una pieza queda en partes: agranda el diseño, usa lámina más delgada o cambia la letra.": "At this thickness a piece ends up in parts: make the design bigger, use thinner sheet or change the font.",
+  "Para pastel: usa acero inoxidable 304 y quita la rebaba. La lámina negra se oxida y no es apta para alimentos.": "For cakes: use 304 stainless steel and deburr it. Mild steel rusts and isn't food safe.",
+  "Para pastel: la impresión guarda residuos entre capas; pon una base (oblea o papel) entre el palito y el pastel.": "For cakes: 3D prints trap residue between layers; put a base (wafer or paper) between the stick and the cake.",
+  "Corta la silueta y marca el nombre. Quita la rebaba de la orilla para que no maltrate las hojas; el listón pasa por el barreno.": "Cut the outline and mark the name. Deburr the edge so it doesn't damage the pages; the ribbon goes through the hole.",
+  "Encastre": "Slot fit",
+  "Pasa un cordón por los barrenos de arriba y cuelga varios en fila.": "Run a cord through the top holes and hang several in a row.",
+  "La ranura se dibuja del espesor menos el kerf más la holgura (mide tu kerf con la prueba de kerf en Archivos › Pruebas). Corta primero un par de piezas.": "The slot is drawn as the thickness minus the kerf plus the clearance (measure your kerf with the kerf test in Files › Tests). Cut a couple of pieces first.",
+  "La ranura se dibuja del espesor más la holgura. Corta primero un par de piezas.": "The slot is drawn as the thickness plus the clearance. Cut a couple of pieces first.",
+  "El espesor del material va de 0.5 a 25 mm.": "Material thickness goes from 0.5 to 25 mm.",
+  "El grueso y el material sólo cambian la vista 3D y el STL; el DXF y el SVG siguen siendo el corte en 2D.": "Thickness and material only change the 3D view and the STL; the DXF and SVG are still the 2D cut.",
   ...PAGINAS,
   ...Object.fromEntries(Object.entries(PAGINAS).map(([es, en]) => [es + P, en + P])),
   // Número de casa
@@ -175,6 +185,10 @@ export const EN_ARMADOS: Record<string, string> = {
 const N = "([\\d.]+)"
 const re = (s: string) => new RegExp("^" + s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/#/g, N) + "$")
 export const REGLAS_ARMADOS: [RegExp, string][] = [
+  [re("Hay 1 hueco de menos de # mm, lo mínimo de tu máquina: se van a cerrar. Agranda la pieza o usa una letra más abierta."), "There is 1 opening under $1 mm, your machine's minimum: it will close up. Make the piece bigger or use a more open font."],
+  [re("Hay # huecos de menos de # mm, lo mínimo de tu máquina: se van a cerrar. Agranda la pieza o usa una letra más abierta."), "There are $1 openings under $2 mm, your machine's minimum: they will close up. Make the piece bigger or use a more open font."],
+  [re("Hay partes de menos de # mm de ancho, lo mínimo de tu máquina: pueden quemarse o romperse. Agranda la pieza o usa una letra más gruesa."), "Some parts are under $1 mm wide, your machine's minimum: they may burn or break. Make the piece bigger or use a bolder font."],
+  [re("Tu máquina corta detalles de # mm o más: haz la esfera de # mm de ancho o más para que salgan los calados."), "Your machine cuts details of $1 mm or more: make the ornament $2 mm wide or more so the cutouts come out."],
   [re("El barreno de # mm es chico para tu máquina: márcalo y ábrelo con broca."), "The $1 mm hole is small for your machine: mark it and open it with a drill bit."],
   [re("El texto no sale: sus trazos quedan de menos de # mm, lo mínimo de tu máquina. Hazlo más grande o usa una letra más gruesa."), "The text is left out: its strokes are under $1 mm, your machine's minimum. Make it bigger or use a bolder font."],
   [re("El desarrollo ya descuenta # mm por doblez, con radio interior de # mm. Si tu dobladora hace otro radio, dobla primero un retazo."), "The flat pattern already deducts $1 mm per bend, with a $2 mm inside radius. If your brake makes a different radius, bend a scrap piece first."],

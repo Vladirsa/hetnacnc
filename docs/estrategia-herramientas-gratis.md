@@ -110,7 +110,12 @@ Hipótesis a probar (no hay dato propio todavía); medir 4 semanas y dejar lo qu
 
 ## 6. Qué sigue (en orden)
 
-1. Revisar en producción las 4 herramientas nuevas (móvil, plasma con calibre).
-2. Placa de casa por calibre. Calendario perpetuo, marcalugares y número «15» ya están.
-3. Conectar el selector de máquina a más herramientas que hoy sólo salen para láser.
-4. Medir 4 semanas y decidir las siguientes con datos.
+1. Revisar en producción las herramientas nuevas (móvil, plasma con calibre) y hacer un corte de prueba
+   de las que encastran o se doblan (servilletero, calavera, maceta).
+2. Medir 4 semanas y decidir las siguientes con datos.
+
+Hecho: la lista de motores completa, y el selector de máquina y calibre en las herramientas de Fiestas y
+Navidad que sólo salían para láser (letrero, papel picado, separador, regla, adornos con apellido,
+esferas, copo, esfera de discos y árbol). Lo que cambia por máquina está en
+`lib/generador/ajusteMaquina.ts`. La corona de Reyes (cartulina) y la lámpara LED (acrílico) siguen con
+su material fijo.

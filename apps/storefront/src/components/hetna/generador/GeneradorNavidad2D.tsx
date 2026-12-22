@@ -22,8 +22,11 @@ import {
   hacerCopo,
   hacerDiscos,
 } from "@/lib/generador/navidad2d"
+import { ENCASTRE_DE, avisoMinimos, avisosDeMaterial } from "@/lib/generador/ajusteMaquina"
+import type { ProcesoCorte } from "@/lib/generador/procesoCorte"
 import { mallaSTL } from "@/lib/generador/vectores"
 
+import { SelectorMaquina, useMaquina } from "./SelectorMaquina"
 import { Visor3D } from "./Visor3D"
 
 const Malla3D = dynamic(() => import("./Malla3D"), { ssr: false })
@@ -56,51 +59,66 @@ export function GeneradorNavidad2D({ modo, cabecera }: { modo: ModoNavidad2D; ca
   const [adornos, setAdornos] = useState(true)
   const [patron, setPatron] = useState<PatronDisco>("copos")
   // material y encastre
-  const [espesor, setEspesor] = useState("3")
+  const maquina = useMaquina("navidad-2d")
+  const { proceso, espesor, metal } = maquina
+  const minimo = maquina.reglas.minimoMm(espesor)
   const [kerf, setKerf] = useState("0.15")
   const [holgura, setHolgura] = useState("0.1")
-  const [maquina, setMaquina] = useState<"laser" | "fresa">("laser")
   const [fresa, setFresa] = useState("3.175")
   const [puente, setPuente] = useState("3")
+  // cada máquina arranca con sus holguras; después se ajustan a mano
+  const elegirMaquina = (p: ProcesoCorte) => {
+    maquina.setProceso(p)
+    setKerf(ENCASTRE_DE[p].kerf)
+    setHolgura(ENCASTRE_DE[p].holgura)
+    setPuente(ENCASTRE_DE[p].puente)
+  }
 
   // se difiere un texto (no un objeto nuevo en cada render): así el cálculo corre sólo cuando algo cambió
-  const clave = useDeferredValue(JSON.stringify({ modo, semilla, ramas, trazo, argolla, diametro, alto, ancho, niveles, adornos, patron, espesor, kerf, holgura, maquina, fresa, puente }))
-  const opciones = useMemo(() => JSON.parse(clave) as { modo: ModoNavidad2D; semilla: string; ramas: string; trazo: string; argolla: boolean; diametro: string; alto: string; ancho: string; niveles: string; adornos: boolean; patron: PatronDisco; espesor: string; kerf: string; holgura: string; maquina: "laser" | "fresa"; fresa: string; puente: string }, [clave])
-  const herramientaDe = (o: typeof opciones): Herramienta2D => (o.maquina === "laser" ? { tipo: "laser" } : { tipo: "fresa", diametro: num(o.fresa, 3.175) })
+  const clave = useDeferredValue(JSON.stringify({ modo, semilla, ramas, trazo, argolla, diametro, alto, ancho, niveles, adornos, patron, espesor, kerf, holgura, proceso, minimo, fresa, puente }))
+  const opciones = useMemo(() => JSON.parse(clave) as { modo: ModoNavidad2D; semilla: string; ramas: string; trazo: string; argolla: boolean; diametro: string; alto: string; ancho: string; niveles: string; adornos: boolean; patron: PatronDisco; espesor: number; kerf: string; holgura: string; proceso: ProcesoCorte; minimo: number; fresa: string; puente: string }, [clave])
+  const herramientaDe = (o: typeof opciones): Herramienta2D => (o.proceso === "router" ? { tipo: "fresa", diametro: num(o.fresa, 3.175) } : o.proceso === "co2" || o.proceso === "fibra" ? { tipo: "laser" } : { tipo: "directa" })
   const r = useMemo(() => {
     const o = opciones
     const h = herramientaDe(o)
-    const enc = { espesor: num(o.espesor, 3), kerf: num(o.kerf, 0.15), holgura: num(o.holgura, 0.1), puente: num(o.puente, 3), herramienta: h }
-    if (o.modo === "copo") return hacerCopo({ diametro: num(o.diametro, 90), trazo: num(o.trazo, 3), ramas: num(o.ramas, 3), semilla: num(o.semilla, 7), argolla: o.argolla })
+    // (nada queda más delgado de lo que la máquina puede cortar)
+    const enc = { espesor: o.espesor, kerf: num(o.kerf, 0.15), holgura: num(o.holgura, 0.1), puente: Math.max(o.minimo, num(o.puente, 3)), herramienta: h }
+    if (o.modo === "copo") return hacerCopo({ diametro: num(o.diametro, 90), trazo: Math.max(o.minimo, num(o.trazo, 3)), ramas: num(o.ramas, 3), semilla: num(o.semilla, 7), argolla: o.argolla })
     if (o.modo === "discos") return hacerDiscos({ ...enc, diametro: num(o.diametro, 90), patron: o.patron })
     return hacerArbol({ ...enc, alto: num(o.alto, 200), ancho: num(o.ancho, 140), niveles: num(o.niveles, 4), adornos: o.adornos })
   }, [opciones])
 
   const listo = !r.errores.length && r.piezas.length > 0
   // todo lo que se muestra sale del mismo valor diferido que el dibujo
-  const G = num(opciones.espesor, 3)
+  const G = opciones.espesor
   // armado en 3D (encastres): se arma al momento, es liviano
   const tris3D = useMemo(() => (listo && modo !== "copo" ? armado3D(r, G, extruirEn) : null), [r, listo, modo, G])
-  const colorMat = modo === "arbol" ? 0x2f7d4a : 0xd8b98e
+  const colorMat = metal ? 0x8b95a3 : modo === "arbol" ? 0x2f7d4a : 0xd8b98e
   const t = TITULOS[modo]
-  const s = anchoRanura(num(opciones.espesor, 3), num(opciones.kerf, 0.15), num(opciones.holgura, 0.1), herramientaDe(opciones))
+  const s = anchoRanura(opciones.espesor, num(opciones.kerf, 0.15), num(opciones.holgura, 0.1), herramientaDe(opciones))
   const nuevoCopo = () => setSemilla(String(1 + Math.floor(Math.random() * 9999)))
 
+  const conRanura = modo !== "copo"
   const encastre = (
-    <Seccion titulo="Material y encastre" nota="Con láser la ranura se dibuja del espesor menos el kerf más la holgura (mide tu kerf con la prueba de kerf en Archivos › Pruebas); con router, del espesor más la holgura. Corta primero un par de piezas.">
-      <div className="grid grid-cols-2 gap-2">
-        <CampoNum etiqueta="Espesor del material" valor={espesor} cambiar={setEspesor} />
-        {maquina === "laser" && <CampoNum etiqueta="Kerf (lo que se come el corte)" valor={kerf} cambiar={setKerf} />}
-        <CampoNum etiqueta="Holgura" valor={holgura} cambiar={setHolgura} />
-        <CampoNum etiqueta="Puente mínimo" valor={puente} cambiar={setPuente} />
-      </div>
-      <Opciones opciones={[{ id: "laser", nombre: "Láser" }, { id: "fresa", nombre: "Router (fresa)" }]} valor={maquina} cambiar={setMaquina} />
-      {maquina === "fresa" && <CampoNum etiqueta="Diámetro de la fresa" valor={fresa} cambiar={setFresa} />}
-      <span className="text-[12px] text-[#8A97AB]">
-        <T>Ranura dibujada:</T> {s.toFixed(2)} mm{maquina === "fresa" ? <> · <T>con hueso en las esquinas</T></> : null}
-      </span>
-    </Seccion>
+    <>
+      <SelectorMaquina m={{ ...maquina, setProceso: elegirMaquina }}>
+        {proceso === "router" && conRanura && <CampoNum etiqueta="Diámetro de la fresa" valor={fresa} cambiar={setFresa} />}
+      </SelectorMaquina>
+      {conRanura && (
+        <Seccion titulo="Encastre" nota={proceso === "co2" || proceso === "fibra" ? "La ranura se dibuja del espesor menos el kerf más la holgura (mide tu kerf con la prueba de kerf en Archivos › Pruebas). Corta primero un par de piezas." : "La ranura se dibuja del espesor más la holgura. Corta primero un par de piezas."}>
+          <div className="grid grid-cols-2 gap-2">
+            {(proceso === "co2" || proceso === "fibra") && <CampoNum etiqueta="Kerf (lo que se come el corte)" valor={kerf} cambiar={setKerf} />}
+            <CampoNum etiqueta="Holgura" valor={holgura} cambiar={setHolgura} />
+            <CampoNum etiqueta="Puente mínimo" valor={puente} cambiar={setPuente} />
+          </div>
+          <span className="text-[12px] text-[#8A97AB]">
+            <T>Ranura dibujada:</T> {s.toFixed(2)} mm{proceso === "router" ? <> · <T>con hueso en las esquinas</T></> : null}
+          </span>
+        </Seccion>
+      )}
+    </>
   )
+  const avisos = useMemo(() => [...r.errores, ...avisosDeMaterial(r.avisos, opciones.proceso), ...(r.errores.length ? [] : avisoMinimos(r.piezas.map((p) => p.contornos), opciones.minimo, opciones.proceso))], [r, opciones])
 
   const panel = (
     <div className="flex flex-col gap-4">
@@ -122,6 +140,7 @@ export function GeneradorNavidad2D({ modo, cabecera }: { modo: ModoNavidad2D; ca
             </div>
             <Opciones opciones={[{ id: "si", nombre: "Con argolla" }, { id: "no", nombre: "Sin argolla" }]} valor={argolla ? "si" : "no"} cambiar={(v) => setArgolla(v === "si")} />
           </Seccion>
+          {encastre}
         </>
       )}
       {modo === "discos" && (
@@ -167,13 +186,16 @@ export function GeneradorNavidad2D({ modo, cabecera }: { modo: ModoNavidad2D; ca
         </>
       }
       dibujo={listo ? r.dibujo : null}
-      avisos={[...r.errores, ...r.avisos]}
+      avisos={avisos}
       archivo={modo === "copo" ? `copo-nieve-${num(semilla, 7)}-${Math.round(num(diametro, 90))}mm` : modo === "discos" ? `esfera-discos-${Math.round(num(diametro, 90))}mm` : `arbol-encastre-${Math.round(num(alto, 200))}mm`}
       pieza={t.pieza}
-      material={`MDF de ${G} mm`}
+      material={maquina.material}
+      cotizar={maquina.cotizar}
+      precio={maquina.precio}
       datos={[
         ["Piezas", String(r.piezas.length)],
         ...(modo !== "copo" ? ([["Ranura", `${s.toFixed(2)} mm`]] as [string, string][]) : []),
+        ["Máquina", maquina.nombre],
       ]}
       stl={async () => {
         if (!listo) return null

@@ -32,7 +32,7 @@ export function useMaquina(herramienta: keyof typeof PROCESOS_DE, inicio: { proc
   }
 }
 
-export function SelectorMaquina({ m, sinGrueso = false, children }: { m: ReturnType<typeof useMaquina>; sinGrueso?: boolean; children?: React.ReactNode }) {
+export function SelectorMaquina({ m, sinGrueso = false, children }: { m: Omit<ReturnType<typeof useMaquina>, "setProceso"> & { setProceso: (p: ProcesoCorte) => void }; sinGrueso?: boolean; children?: React.ReactNode }) {
   return (
     <Seccion titulo="¿En qué máquina?" nota={PROCESOS_CORTE.find((p) => p.id === m.proceso)?.nota}>
       <Opciones opciones={PROCESOS_CORTE.filter((p) => m.permitidos.includes(p.id)).map((p) => ({ id: p.id, nombre: <T>{p.nombre}</T> }))} valor={m.proceso} cambiar={m.setProceso} columnas={2} />
