@@ -44,6 +44,7 @@ import { esAnotacion } from "@/lib/generador/rotulo"
 import { abrirDocumento } from "@/lib/generador/planosTaller"
 import { mandarPaqueteACotizador, materialRouterMDF } from "@/lib/generador/aCotizador"
 import { useTinta } from "@/lib/hetna/tema-estudio"
+import { guardarInicio, leerInicio, maquinaDeInicio } from "@/lib/cam/inicio-cam2d"
 import { leerProyecto, useCampoProyecto, useProyectoCam } from "@/components/hetna/cam/proyecto-cam"
 import { avisosTablero, mideSobreTablero, referenciaAbsoluta } from "@/lib/cam/origen-tablero"
 import { NOMBRE_ORIGEN_XY, NOMBRE_TIPO_TRABAJO, fraccionOrigen, resumenMedidas } from "@/lib/cam/proyecto-campos"
@@ -440,9 +441,24 @@ export function EstudioCam2D() {
       setSesion(r.sesion)
       setSesionLista(true)
       setMias(r.datos)
-      if (r.datos.maquinas[0]) setMaquinaId(r.datos.maquinas[0].id)
+      // abre con la máquina que usó la última vez (si aún existe); si no, con la primera de su cuenta
+      const recordado = leerInicio(typeof localStorage === "undefined" ? null : localStorage)
+      if (recordado) {
+        setRampa(recordado.rampa)
+        setArcos(recordado.arcos)
+        setOrdenOptimo(recordado.ordenOptimo)
+      }
+      // (si un trabajo a medias ya trajo su máquina, por ejemplo al volver de iniciar sesión, esa se respeta)
+      setMaquinaId((actual) => (actual !== "base-mach3" && [...r.datos.maquinas, ...MAQUINAS_BASE].some((m) => m.id === actual) ? actual : maquinaDeInicio(recordado?.maquinaId, r.datos.maquinas, MAQUINAS_BASE)))
+      inicioListo.current = true
     })
   }, [])
+  // …y recuerda en este navegador la máquina y los interruptores con los que trabaja
+  const inicioListo = useRef(false)
+  useEffect(() => {
+    if (!inicioListo.current) return
+    guardarInicio(localStorage, { maquinaId, rampa, arcos, ordenOptimo })
+  }, [maquinaId, rampa, arcos, ordenOptimo])
 
   const guardarMias = async (d: DatosCam) => {
     setMias(d)
