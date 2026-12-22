@@ -122,7 +122,7 @@ export function GeneradorAdornos({ cabecera }: { cabecera?: React.ReactNode }) {
             <Opciones opciones={MARCOS_CALADO} valor={marco} cambiar={setMarco} columnas={4} />
           </Seccion>
           <Seccion titulo="Adorno">
-            <Opciones opciones={ADORNOS_CALADO} valor={adorno} cambiar={setAdorno} columnas={3} />
+            <Opciones opciones={ADORNOS_CALADO} como="Adorno" valor={adorno} cambiar={setAdorno} columnas={3} />
           </Seccion>
         </>
       ) : (

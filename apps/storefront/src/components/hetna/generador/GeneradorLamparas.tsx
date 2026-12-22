@@ -3,6 +3,7 @@
 // Lámparas por capas (2D Studio): costillas que se encastran en anillos, con
 // el hueco del socket en la base.
 import { SugerenciaHolgura } from "@/components/hetna/estudio/SugerenciaHolgura"
+import { T } from "@/components/hetna/i18n/Idioma"
 import { useMemo, useState } from "react"
 
 import { CampoNum, Interruptor, Opciones, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
@@ -64,7 +65,7 @@ export function GeneradorLamparas({ cabecera }: { cabecera?: React.ReactNode }) 
     <div className="flex flex-col gap-4">
       <Seccion titulo="Forma">
         <Opciones
-          opciones={FORMAS.map((f) => ({ id: f.id, nombre: <span className="flex flex-col gap-1"><Silueta forma={f.id} />{f.nombre}</span> }))}
+          opciones={FORMAS.map((f) => ({ id: f.id, nombre: <span className="flex flex-col gap-1"><Silueta forma={f.id} /><T como="Forma">{f.nombre}</T></span> }))}
           valor={forma}
           cambiar={setForma}
         />

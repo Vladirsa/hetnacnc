@@ -108,7 +108,7 @@ export function GeneradorMapaTopo({ cabecera }: { cabecera?: React.ReactNode }) 
         <div className="grid grid-cols-2 gap-1.5">
           {LUGARES.map((l) => (
             <button key={l.nombre} type="button" onClick={() => (carga.current++, setCargando(false), setLat(String(l.lat)), setLon(String(l.lon)), setKm(String(l.km)), setAlturas(null))} className="rounded-[8px] bg-[#1C2431] px-2 py-1.5 text-left text-[11.5px] font-semibold text-[#C9D2E0] hover:bg-[#243045]">
-              {l.nombre}
+              <T>{l.nombre}</T>
             </button>
           ))}
         </div>
@@ -136,17 +136,17 @@ export function GeneradorMapaTopo({ cabecera }: { cabecera?: React.ReactNode }) 
       </Seccion>
       <Interruptor etiqueta="Profundidad (lagos y mar) en vez de altura" activo={invertir} cambiar={setInvertir} />
       {error && <Aviso tipo="error">{error}</Aviso>}
-      {r && <span className="text-[12px] text-[#F2D29B]">{r.niveles.length} capas de {Math.round(r.niveles[0] || 0)} a {Math.round(r.niveles[r.niveles.length - 1] || 0)} m · {r.hojas} <T>{r.hojas === 1 ? "hoja" : "hojas"}</T></span>}
+      {r && <span className="text-[12px] text-[#F2D29B]"><T>{`${r.niveles.length} capas de ${Math.round(r.niveles[0] || 0)} a ${Math.round(r.niveles[r.niveles.length - 1] || 0)} m · ${r.hojas} ${r.hojas === 1 ? "hoja" : "hojas"}`}</T></span>}
       {r && !r.errores.length && !invertir && (
         <>
           <Boton onClick={bajarSTL}>Bajar STL para impresora 3D</Boton>
           <span className="text-[11.5px] leading-snug text-[#8A97AB]">
-            Para impresora sale en una sola pieza: base de {OPCIONES_MAPA_3D.base} mm y capas de {OPCIONES_MAPA_3D.grosorCapa} mm (la cumbre puede ir de otro color).
+            <T>{`Para impresora sale en una sola pieza: base de ${OPCIONES_MAPA_3D.base} mm y capas de ${OPCIONES_MAPA_3D.grosorCapa} mm (la cumbre puede ir de otro color).`}</T>
             <T>{mm > 250 ? ` Sale de ${mm} mm: para la mayoría de las impresoras pon 250 mm o menos en «Tamaño del mapa».` : ""}</T>
           </span>
         </>
       )}
-      <span className="text-[11.5px] leading-snug text-[#8A97AB]">Cada pieza trae rayada (línea punteada) la silueta de la que va encima: pégalas en orden sobre la base. {CREDITO_GLOBAL}</span>
+      <span className="text-[11.5px] leading-snug text-[#8A97AB]"><T>Cada pieza trae rayada (línea punteada) la silueta de la que va encima: pégalas en orden sobre la base.</T> <T>{CREDITO_GLOBAL}</T></span>
     </div>
   )
 

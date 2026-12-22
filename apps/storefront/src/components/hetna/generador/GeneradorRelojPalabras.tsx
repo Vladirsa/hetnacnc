@@ -1,6 +1,7 @@
 "use client"
 
 // Reloj de palabras (2D Studio · Decoración). Motor: lib/generador/relojPalabras.ts.
+import { T } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useMemo, useState } from "react"
 
 import { Boton, CampoNum, Seccion, descargar, numero } from "@/components/hetna/estudio3d/Controles"
@@ -45,7 +46,7 @@ export function GeneradorRelojPalabras({ cabecera }: { cabecera?: React.ReactNod
         <CampoNum etiqueta="Letra" valor={letra} cambiar={setLetra} sufijo="%" />
       </div>
       <span className="text-[11.5px] leading-snug text-[#8A97AB]">
-        Salen 3 capas: el frente con las letras caladas (letra esténcil), la rejilla que separa la luz de cada letra (córtala en MDF de 6 a 9 mm) y el fondo para pegar una tira de LEDs direccionables (WS2812) por letra. Detrás del frente pon papel albanene o acrílico opalino.
+        <T>Salen 3 capas: el frente con las letras caladas (letra esténcil), la rejilla que separa la luz de cada letra (córtala en MDF de 6 a 9 mm) y el fondo para pegar una tira de LEDs direccionables (WS2812) por letra. Detrás del frente pon papel albanene o acrílico opalino.</T>
       </span>
       <Boton onClick={() => descargar("reloj-palabras-leds.csv", "﻿" + r.tabla.join("\r\n"), "text/csv")}>Bajar la tabla de LEDs (CSV)</Boton>
     </div>
