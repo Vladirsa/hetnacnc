@@ -236,6 +236,7 @@ export function Estudio2D({
   const gesto = useRef<{ dist: number; k: number; cx: number; cy: number; vx: number; vy: number } | null>(null)
   const vistaRef = useRef(vista)
   vistaRef.current = vista
+  const tr = useT()
   const [aviso, setAviso] = useState("")
   const [pestana, setPestana] = useState<"3d" | "2d" | "plano" | "sim">(vista3D && vistaInicial !== "2d" ? "3d" : "2d")
 
@@ -734,7 +735,7 @@ export function Estudio2D({
               className="absolute inset-0 h-full w-full p-6"
               style={{ transform: `translate(${vista.x}px, ${vista.y}px) scale(${vista.k})`, transformOrigin: "center" }}
               role="img"
-              aria-label={`Vista previa: ${titulo}`}
+              aria-label={tr(`Vista previa: ${titulo}`)}
             >
               {rejillaSvg}
               {reglaSvg}
@@ -790,7 +791,7 @@ export function Estudio2D({
           )}
           {datos.map(([t, v]) => (
             <span key={t} className={completa && sinDer ? undefined : "lg:hidden"}>
-              {t}: <b className="text-white">{v}</b>
+              <T>{t}</T>: <b className="text-white"><T>{v}</T></b>
             </span>
           ))}
         </div>
@@ -818,14 +819,14 @@ export function Estudio2D({
             <dl className="m-0 mt-2 flex flex-col gap-1.5">
               {datos.map(([t, v]) => (
                 <div key={t} className="flex flex-col">
-                  <dt className="text-[11.5px]">{t}</dt>
-                  <dd className="m-0 font-semibold leading-snug text-white">{v}</dd>
+                  <dt className="text-[11.5px]"><T>{t}</T></dt>
+                  <dd className="m-0 font-semibold leading-snug text-white"><T>{v}</T></dd>
                 </div>
               ))}
             </dl>
           </details>
         )}
-        {aviso && <Aviso tipo="error">{aviso}</Aviso>}
+        {aviso && <Aviso tipo="error"><T>{aviso}</T></Aviso>}
 
         <section className={`flex flex-col gap-2 rounded-[12px] border border-[#1F2937] bg-[#0F151E] p-3 ${sinAcomodo ? "hidden" : ""}`}>
           <Interruptor etiqueta="Acomodar en hojas" activo={acomodo} cambiar={setAcomodo} />
@@ -840,7 +841,7 @@ export function Estudio2D({
                     onClick={() => setHojaSel(i)}
                     className={`rounded-[8px] px-2 py-1.5 text-[11.5px] font-semibold ${hojaSel === i ? "bg-[#243045] text-white ring-1 ring-[#C2560A]" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]"}`}
                   >
-                    {h.nombre}
+                    <T>{h.nombre}</T>
                   </button>
                 ))}
               </div>

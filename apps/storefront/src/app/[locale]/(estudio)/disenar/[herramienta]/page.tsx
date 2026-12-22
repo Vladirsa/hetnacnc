@@ -1,4 +1,4 @@
-import { metaEnIdioma } from "@/i18n/servidor"
+import { metaEnIdioma, traductor } from "@/i18n/servidor"
 import { AvisoBeta, HERRAMIENTAS_BETA } from "@/components/hetna/comun/InsigniaBeta"
 import { TS } from "@/i18n/TS"
 import type { Metadata } from "next"
@@ -117,7 +117,8 @@ const GUIA_DE_HERRAMIENTA: Record<string, [string, string]> = {
 // Texto visible debajo de la herramienta (sale en el HTML del servidor): qué hace
 // y las demás herramientas del mismo estudio. Para quien llega desde el buscador
 // y para los buscadores e IA, que no ven lo que dibuja el navegador.
-function AcercaDe({ h }: { h: HerramientaDiseno }) {
+async function AcercaDe({ h }: { h: HerramientaDiseno }) {
+  const tr = await traductor()
   const otras = ESTUDIOS[estudioDe(h.slug)].herramientas.filter((o) => o.slug !== h.slug)
   return (
     <section aria-labelledby="acerca-herramienta" className="border-t border-[#2B3648] bg-[#0D1015] px-4 py-6 text-[#C9CED6] lg:px-8">
@@ -150,7 +151,7 @@ function AcercaDe({ h }: { h: HerramientaDiseno }) {
           <TS>Herramienta</TS> <TS>{h.acceso === "gratis" ? "gratis" : "con créditos"}</TS> <TS>de HETNA CNC, el marketplace mexicano de CNC. Funciona en el navegador, sin instalar nada.</TS>
         </p>
         {otras.length > 0 && (
-          <nav aria-label="Más herramientas" className="mt-3 flex flex-wrap gap-2 text-[13px]">
+          <nav aria-label={tr("Más herramientas")} className="mt-3 flex flex-wrap gap-2 text-[13px]">
             {otras.map((o) => (
               <LocalizedClientLink key={o.slug} href={`/disenar/${o.slug}`} className="rounded-full border border-[#2B3648] px-3 py-1 hover:border-[#FF6A1A] hover:text-white">
                 <TS>{o.corto}</TS>

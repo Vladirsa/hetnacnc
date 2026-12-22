@@ -3,7 +3,7 @@
 // «Revisión para fabricar» del 2D Studio (columna derecha): material y grueso
 // real, zonas delgadas, agujeros chicos, holgura de encastre y compensación de
 // kerf. El motor está en lib/generador/fabricacion.
-import { T } from "@/components/hetna/i18n/Idioma"
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 
 import { Interruptor } from "@/components/hetna/estudio3d/Controles"
 import { type Maquina2D, MATERIALES_FAB, type Revision, TOPE_ZONAS } from "@/lib/generador/fabricacion"
@@ -40,10 +40,11 @@ export function RevisionFabricacion({
   cambiarVerZonas: (v: boolean) => void
   enAcomodo: boolean
 }) {
+  const tr = useT()
   const r = revision
   const problemas = r.delgadas.length + r.chicos.length
   return (
-    <section className="flex flex-col gap-2 rounded-[12px] border border-[#1F2937] bg-[#0F151E] p-3" aria-label="Revisión para fabricar">
+    <section className="flex flex-col gap-2 rounded-[12px] border border-[#1F2937] bg-[#0F151E] p-3" aria-label={tr("Revisión para fabricar")}>
       <h3 className="m-0 flex flex-wrap items-center justify-between gap-1 text-[12px] font-bold uppercase tracking-wide text-[#8A97AB]">
         <T>Revisión para fabricar</T>
         <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] normal-case tracking-normal ${problemas ? "bg-[#3A2A12] text-[#F5C451]" : "bg-[#12301F] text-[#9BE3B8]"}`}>
@@ -54,7 +55,7 @@ export function RevisionFabricacion({
         <select value={r.material.id} onChange={(e) => cambiarMaterial(e.target.value)} aria-label="Material" className="min-w-0 rounded-[8px] border border-[#2B3648] bg-[#0D1015] px-2 py-1.5 text-[13px] text-white">
           {MATERIALES_FAB.map((m) => (
             <option key={m.id} value={m.id}>
-              {m.nombre}
+              <T>{m.nombre}</T>
             </option>
           ))}
         </select>
@@ -64,7 +65,7 @@ export function RevisionFabricacion({
             min={0.5}
             step={0.5}
             value={r.espesor}
-            aria-label="Espesor nominal en mm"
+            aria-label={tr("Espesor nominal en mm")}
             onChange={(e) => {
               const v = Number(e.target.value)
               if (v > 0) cambiarEspesor(v)
