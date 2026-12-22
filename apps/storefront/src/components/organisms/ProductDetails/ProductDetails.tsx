@@ -161,7 +161,8 @@ export const ProductDetails = async ({ product, locale, offers = [], vistas = 0,
       {/* "Vendido por" va en las pestañas de abajo (borrador aprobado, 23 nov 2026) */}
 
       {/* Publicidad (talleres, proveedores, marcas): se compra en /anunciate */}
-      <AnunciosEspacio espacio="ficha_producto" titulo="Patrocinado" invitar />
+      {/* En libros no van las promos propias de HETNA: hablan de fabricar piezas */}
+      <AnunciosEspacio espacio="ficha_producto" titulo="Patrocinado" invitar={!esLibro(product as never)} />
     </div>
   )
 }

@@ -450,7 +450,7 @@ export const ProductDetailsPage = async ({
             <AnunciosEspacio
               espacio="ficha_lateral"
               titulo="Patrocinado"
-              invitar
+              invitar={!libro}
               frase="¿Vendes material, fresas o máquinas? Anúncialo aquí"
               className="hidden lg:block"
             />
