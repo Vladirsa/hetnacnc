@@ -16,6 +16,7 @@ import { CompraAccesorio } from "./AccesoriosProveedor"
 import CantoPieza from "./CantoPieza"
 import { CAMPO, Chip, Contador, Medida, Num, SUBTITULO } from "./controles"
 import { type Doc, FRENTES, grosorPara } from "./docEstudio"
+import { RecorteCostados } from "./RecorteCostados"
 import type { CambiarDoc, ChipsPared, Estirar, EstirarTecla, Paneles } from "./panelesTipos"
 
 export const CORTO_PARED: Record<Pared, string> = { A: "Fondo", izq: "Izquierda", der: "Derecha", isla: "Isla" }
@@ -258,6 +259,7 @@ export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, c
               {selModelo.grupo === "Closet" && selModelo.base === "columna" && ["puerta", "puertas", "nada"].includes(efectivo!.frente) && (
                 <Contador etiqueta="Cajones por dentro" valor={efectivo!.cajonesInt} min={0} max={4} cambiar={(n) => editar({ cajonesInt: n })} />
               )}
+              <RecorteCostados sel={sel} items={doc.items} editar={editar} cambiarDoc={cambiarDoc} />
               <label className="block">
                 <span className={SUBTITULO}>Herraje de este mueble</span>
                 <select
