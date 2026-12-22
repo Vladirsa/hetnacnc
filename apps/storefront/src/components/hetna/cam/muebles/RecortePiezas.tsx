@@ -7,8 +7,10 @@ import { useState } from "react"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import type { AcomodoMueble } from "@/lib/muebles/estudio"
+import type { HojaCam } from "@/lib/muebles/hojasCam"
 
 import { HojasAcomodadas } from "./HojasAcomodadas"
+import { HojasAlCam } from "./HojasAlCam"
 
 type Marcada = { indice: number; numero: number; nombre: string; medida: string }
 
@@ -26,18 +28,19 @@ type Props = {
   alElegir: (indice: number) => void
   /** ¿ya se pagaron los archivos de corte de este diseño? */
   pagado: boolean
-  /** el DXF del recorte (con o sin el rótulo del material) */
-  dxf: (conRotulo: boolean) => string | null
+  /** el DXF del recorte */
+  dxf: () => string | null
   nombreArchivo: string
-  /** manda el DXF al CAM; devuelve si se pudo */
-  alCam: (dxf: string) => Promise<boolean>
+  /** las hojas del recorte, para maquinarlas una por una */
+  hojasCam: HojaCam[]
+  fresa: number
 }
 
-export function RecortePiezas({ marcadas, elegida, alMarcar, alQuitar, alLimpiar, recorte, hoja, sel, alElegir, pagado, dxf, nombreArchivo, alCam }: Props) {
+export function RecortePiezas({ marcadas, elegida, alMarcar, alQuitar, alLimpiar, recorte, hoja, sel, alElegir, pagado, dxf, nombreArchivo, hojasCam, fresa }: Props) {
   const t = useT()
-  const [aviso, setAviso] = useState<string | null>(null)
+  const [verHojas, setVerHojas] = useState(false)
   const descargar = () => {
-    const contenido = dxf(true)
+    const contenido = dxf()
     if (!contenido) return
     const url = URL.createObjectURL(new Blob([contenido], { type: "application/dxf" }))
     const a = document.createElement("a")
@@ -45,11 +48,6 @@ export function RecortePiezas({ marcadas, elegida, alMarcar, alQuitar, alLimpiar
     a.download = `${nombreArchivo}-recorte.dxf`
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 2000)
-  }
-  const cam = async () => {
-    const contenido = dxf(false)
-    if (!contenido) return
-    setAviso((await alCam(contenido)) ? null : "No se pudo pasar al CAM. Descarga el DXF y súbelo en el CAM 2D.")
   }
   const enRetazos = recorte?.enRetazos.length || 0
   const hojasNuevas = recorte?.hojas.length || 0
@@ -115,18 +113,14 @@ export function RecortePiezas({ marcadas, elegida, alMarcar, alQuitar, alLimpiar
                 <button type="button" onClick={descargar} disabled={!pagado} className="min-h-[40px] rounded-[9px] bg-[#F07A1A] px-3.5 text-[12.5px] font-bold text-[#0B0E13] transition hover:bg-[#FF8B2E] disabled:bg-white/10 disabled:text-white/45">
                   <T>Descargar el recorte (DXF)</T>
                 </button>
-                <button type="button" onClick={cam} disabled={!pagado} className="min-h-[40px] rounded-[9px] border border-white/20 px-3.5 text-[12.5px] font-semibold text-white/85 transition hover:border-white/50 disabled:opacity-40">
+                <button type="button" onClick={() => setVerHojas(!verHojas)} aria-expanded={verHojas} disabled={!pagado} className="min-h-[40px] rounded-[9px] border border-white/20 px-3.5 text-[12.5px] font-semibold text-white/85 transition hover:border-white/50 disabled:opacity-40">
                   <T>Abrir el recorte en el CAM</T>
                 </button>
               </div>
               <p className="m-0 mt-2 text-[11px] leading-snug text-white/40">
                 <T>{pagado ? "El recorte no se cobra: es del diseño que ya pagaste." : "Primero descarga los archivos de corte de este diseño; el recorte sale sin costo extra."}</T>
               </p>
-              {aviso && (
-                <p className="m-0 mt-2 text-[12px] text-[#FBD3B5]" role="alert">
-                  <T>{aviso}</T>
-                </p>
-              )}
+              {pagado && verHojas && <div className="mt-3"><HojasAlCam hojas={hojasCam} nombre={`${nombreArchivo}-recorte`} fresa={fresa} /></div>}
             </>
           )}
         </>
