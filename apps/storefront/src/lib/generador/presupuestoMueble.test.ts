@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { costoMaterial, datosPresupuestoMueble, grupoHoja, precioInicialHoja } from "./presupuestoMueble"
+import { costoMaterial, datosPresupuestoMueble, grupoHoja, precioInicialHoja, renglonesCosto } from "./presupuestoMueble"
 
 const m = {
   piezas: [
@@ -50,5 +50,22 @@ describe("presupuesto de Un mueble", () => {
     expect(p.anticipo).toBe(100)
     expect(p.manoObra).toBe(800)
     expect(p.iva).toBe(true)
+  })
+
+  test("los renglones de la pantalla suman lo mismo que el presupuesto", () => {
+    const blanca = grupoHoja(m.piezas[0]).nombre
+    const hojas = { [blanca]: 2, [grupoHoja(m.piezas[2]).nombre]: 1 }
+    for (const p of [{}, { canto: "5" }, { "mdf|3": "$300", "h:Jaladera": "40" }, { "melamina-blanca|16": "0" }, { "melamina-blanca|16": "1,000", "mdf|3": "300", canto: "5", "h:Jaladera": "40" }] as Record<string, string>[]) {
+      const r = renglonesCosto(m, hojas, 12, p)
+      const c = costoMaterial(m, hojas, 12, p)
+      expect(r.reduce((s, x) => s + x.importe, 0)).toBe(c.total)
+      expect(r.some((x) => x.origen === "falta")).toBe(c.faltan)
+    }
+    // tablero medido (17.6 de un «18»): el precio se guarda y se lee en la hoja «de 18»
+    const medido = { piezas: [{ material: "mdf", grosor: 17.6 }], compras: [] }
+    const h = { [grupoHoja(medido.piezas[0]).nombre]: 3 }
+    const [x] = renglonesCosto(medido, h, 0, { "mdf|18": "700" }, 18)
+    expect([x.k, x.importe]).toEqual(["mdf|18", 2100])
+    expect(costoMaterial(medido, h, 0, { "mdf|18": "700" }, 18).total).toBe(2100)
   })
 })
