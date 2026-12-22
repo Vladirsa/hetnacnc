@@ -1,13 +1,24 @@
 "use client"
 
 // Retazos (Un mueble → Hojas): lo que sobra de cada hoja de este trabajo y el
-// inventario «Mis retazos» del taller. Se guarda en este navegador.
+// inventario «Mis retazos» del taller. Se guarda en este navegador y, con sesión, en su cuenta.
+import Link from "next/link"
 import { useMemo, useState } from "react"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { type Retazo, type RetazoGuardado, agregarRetazos, areaRetazosM2, quitarRetazo } from "@/lib/muebles/retazos"
 
+import type { EstadoCuenta } from "./useTallerCuenta"
+
 const VERDE = "#19B374"
+
+const NOTA_CUENTA: Record<EstadoCuenta, string> = {
+  leyendo: "Quita el retazo cuando lo uses.",
+  "sin-cuenta": "Se guardan en este navegador. Quita el retazo cuando lo uses.",
+  guardando: "Guardando en tu cuenta…",
+  guardado: "Guardados en tu cuenta: los ves en cualquier equipo donde entres. Quita el retazo cuando lo uses.",
+  fallo: "No se pudo llegar a tu cuenta. Quedaron en este navegador y se vuelve a intentar al abrir.",
+}
 
 /** Los retazos de una hoja, dibujados dentro de su SVG (mismas unidades: mm, con el origen abajo). */
 export function RetazosEnHoja({ retazos, altoHoja }: { retazos: Retazo[]; altoHoja: number }) {
@@ -32,6 +43,9 @@ type Props = {
   inventario: RetazoGuardado[]
   cambiar: (hacer: (actual: RetazoGuardado[]) => RetazoGuardado[]) => void
   fallo: boolean
+  /** ¿están guardados en la cuenta? */
+  cuenta: EstadoCuenta
+  locale: string
   /** ids guardados desde este trabajo: aún no existen, no se pueden usar en él */
   recientes: string[]
   /** ¿el acomodo llena primero los retazos guardados? */
@@ -43,7 +57,7 @@ type Props = {
   hojasAhorradas: number
 }
 
-export function RetazosTrabajo({ retazos, origen, inventario, cambiar, fallo, recientes, usar, alUsar, usados, hojasAhorradas }: Props) {
+export function RetazosTrabajo({ retazos, origen, inventario, cambiar, fallo, cuenta, locale, recientes, usar, alUsar, usados, hojasAhorradas }: Props) {
   const t = useT()
   const [guardado, setGuardado] = useState<string | null>(null)
   // la «firma» del trabajo: si el acomodo cambia, se puede volver a guardar
@@ -142,8 +156,17 @@ export function RetazosTrabajo({ retazos, origen, inventario, cambiar, fallo, re
             <T>Todavía no guardas ninguno.</T>
           </p>
         )}
-        <p className={`m-0 mt-2 text-[11px] leading-snug ${fallo ? "text-[#F25C54]" : "text-white/35"}`}>
-          <T>{fallo ? "No se pudo guardar: el navegador no deja escribir (¿modo privado?)." : "Se guardan en este navegador. Quita el retazo cuando lo uses."}</T>
+        {/* con cuenta, aunque el navegador no deje escribir, los retazos no se pierden */}
+        <p data-testid="retazos-cuenta" aria-live="polite" className={`m-0 mt-2 text-[11px] leading-snug ${fallo && cuenta !== "guardado" ? "text-[#F25C54]" : "text-white/45"}`}>
+          <T>{fallo && cuenta !== "guardado" ? "No se pudo guardar: el navegador no deja escribir (¿modo privado?)." : NOTA_CUENTA[cuenta]}</T>
+          {cuenta === "sin-cuenta" && (
+            <>
+              {" "}
+              <Link href={`/${locale}/login?volver=${encodeURIComponent(`/${locale}/cam/muebles?modo=guiado`)}`} className="underline">
+                <T>Entra a tu cuenta para no perderlos</T>
+              </Link>
+            </>
+          )}
         </p>
       </div>
     </section>
