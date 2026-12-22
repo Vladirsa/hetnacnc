@@ -17,12 +17,14 @@ import { ListaCompacta } from '@/components/sections/CartReview/ListaCompacta';
 import { CuponCompra, PagarCompra, ResumenCompra } from '@/components/sections/CartReview/CartReview';
 import { ConfianzaCompra, PasosCompra } from '@/components/sections/CartReview/PasosCompra';
 import CartShippingMethodsSection from '@/components/sections/CartShippingMethodsSection/CartShippingMethodsSection';
-import { retrieveCart } from '@/lib/data/cart';
+import { fichaDelNavegador, retrieveCart } from '@/lib/data/cart';
 import { retrieveCustomer } from '@/lib/data/customer';
 import { listCartShippingMethods } from '@/lib/data/fulfillment';
 import { listCartPaymentMethods } from '@/lib/data/payment';
+import { leerPagoPendiente } from '@/lib/data/leer-pago-pendiente';
 import { carritoConDigital, carritoSoloDigital } from '@/lib/hetna/tipo-ficha';
-import { isPaypal } from '@/lib/constants';
+import { isMercadoPago, isPaypal } from '@/lib/constants';
+import { rutaDeEspera } from '@/lib/hetna/pago-diferido';
 import { direccionCompleta } from '@/lib/hetna/sesion-pago';
 
 const metadataEs: Metadata = {
@@ -50,15 +52,22 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
   // Sin carrito o vacío (ya se compró, se venció o la liga es vieja): al carrito,
   // que explica y ofrece productos. Antes salía la página de error 404.
   if (!cart?.items?.length) {
-    redirect(`/${locale}/cart`);
+    const ficha = cart ? null : await fichaDelNavegador();
+    redirect(ficha ? rutaDeEspera(locale, ficha) : `/${locale}/cart`);
   }
+  // Sacó su ficha (o ya pagó) y cerró Mercado Pago sin volver: a la página de espera.
+  // Si siguiera aquí, cambiar algo cancelaría la ficha que ya tiene en la mano.
+  const sesiones = ((cart.payment_collection as any)?.payment_sessions ?? []) as { provider_id?: string; data?: { referencia?: string } }[];
+  const refMP = sesiones.find((s) => isMercadoPago(s.provider_id))?.data?.referencia ?? null;
 
   // En paralelo: antes iban una tras otra y el cliente veía "Cargando..." más tiempo
-  const [shippingMethods, paymentMethods, customer] = await Promise.all([
+  const [shippingMethods, paymentMethods, customer, pagoMP] = await Promise.all([
     listCartShippingMethods(cart.id, false),
     listCartPaymentMethods(cart.region?.id ?? ''),
     retrieveCustomer(),
+    refMP ? leerPagoPendiente(cart.id, refMP, { ms: 4000 }) : null,
   ]);
+  if (refMP && pagoMP && !['ninguno', 'sin-respuesta'].includes(pagoMP.estado)) redirect(rutaDeEspera(locale, refMP));
   // Los diseños digitales se compran con cuenta (se entregan en Mis descargas):
   // sin sesión, a iniciar sesión y de regreso aquí. Sólo físico: como invitado.
   if (!customer && carritoConDigital(cart.items as any)) {

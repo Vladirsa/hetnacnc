@@ -91,4 +91,4 @@ Trabas reales que se encontraron y corrigieron en el código:
 
 No se sabe cuántas ventas costó cada una: no había registro de esos pasos. Desde ahora el panel separa datos, envío y forma de pago, y Analytics recibe `add_shipping_info`, `add_payment_info` e `ir_a_pagar`.
 
-Pendiente de decidir: aceptar OXXO y SPEI con Mercado Pago. Hoy están apagados a propósito porque se confirman después.
+OXXO y SPEI con Mercado Pago: encendidos el 22 dic 2026. El pedido se crea al confirmarse el pago (revisión cada 10 minutos o cuando el cliente vuelve a su página de espera). Para apagarlos sin cambiar código: `MP_PAGO_DIFERIDO=off` en el servidor y reiniciar `hetna-api`.

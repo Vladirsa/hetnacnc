@@ -6,6 +6,7 @@ import { Modules } from "@medusajs/framework/utils"
 import { estaDeBaja, ligaBaja } from "../lib/baja"
 import { DIAS_BUSQUEDA, correoDeCarrito } from "../lib/carritos-correo"
 import { abandonedCartSegundoEmailHtml } from "../lib/email-templates"
+import { tienePagoPendiente } from "../lib/pago-pendiente"
 import { pushACliente } from "../lib/push"
 import { sendEmail } from "../lib/resend"
 import { sendAbandonedCartEmailWorkflow } from "../workflows/send-abandoned-cart-email"
@@ -88,6 +89,8 @@ export default async function abandonedCartReminder(container: MedusaContainer) 
       // Ya pagó y el pedido no se pudo crear solo (lib/conciliar-mercadopago.ts):
       // no se le dice "dejaste algo en tu carrito" a quien ya pagó
       if (cart.metadata?.mp_conciliacion_aviso) return false
+      // Tiene su ficha de OXXO o SPEI por pagar
+      if (tienePagoPendiente(cart.metadata, now)) return false
 
       const updatedAt = new Date(cart.updated_at).getTime()
       return updatedAt <= upperBound.getTime() && updatedAt >= lowerBound.getTime()
@@ -136,6 +139,8 @@ export default async function abandonedCartReminder(container: MedusaContainer) 
       const primero = cart.metadata?.abandoned_email_sent_at
       if (!cart.email || !cart.items?.length || !primero || cart.metadata?.abandoned_second_sent_at) return false
       if (cart.metadata?.mp_conciliacion_aviso) return false
+      // Tiene su ficha de OXXO o SPEI por pagar
+      if (tienePagoPendiente(cart.metadata, now)) return false
       const desdePrimero = now - new Date(String(primero)).getTime()
       const desdeCambio = now - new Date(cart.updated_at).getTime()
       return desdePrimero >= SEGUNDO_HORAS * 3_600_000 && desdeCambio <= SEGUNDO_MAX_DIAS * 86_400_000

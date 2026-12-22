@@ -98,7 +98,7 @@ export const EN_META_D: Record<string, string> = {
   "Organizador de llaves Allen: STL gratis a tu medida para imprimir en 3D | HETNA CNC": "Allen key organizer: Free Custom-Fit STL for 3D Printing | HETNA CNC",
   "Organizador de pilas: STL gratis a tu medida para imprimir en 3D": "Battery organizer: Free Custom-Fit STL for 3D Printing",
   "Organizador de pilas: STL gratis a tu medida para imprimir en 3D | HETNA CNC": "Battery organizer: Free Custom-Fit STL for 3D Printing | HETNA CNC",
-  "Paga tus compras en HETNA CNC con Mercado Pago o transferencia SPEI para pedidos grandes y trabajos cotizados.": "Pay for your orders on HETNA CNC with Mercado Pago or SPEI transfer for large orders and quoted jobs.",
+  "Paga tus compras en HETNA CNC con tarjeta, efectivo en OXXO, transferencia SPEI o saldo de Mercado Pago.": "Pay for your orders on HETNA CNC by card, cash at OXXO, SPEI bank transfer or Mercado Pago balance.",
   "Panel de pared de 1.20 × 0.90 m con listones a 45° para colgar y mover soportes. Plano con lista de corte, acomodo en la hoja, pasos de armado y DXF para router CNC.": "1.20 × 0.90 m wall panel with 45° slats for hanging and moving holders. Plan with cut list, sheet layout, assembly steps and DXF for CNC router.",
   "Pared paramétrica y banca de costillas desde una imagen para CNC": "Parametric Wall and Rib Bench from an Image for CNC",
   "Pared paramétrica y banca de costillas desde una imagen para CNC | HETNA CNC": "Parametric Wall and Rib Bench from an Image for CNC | HETNA CNC",

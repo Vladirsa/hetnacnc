@@ -184,8 +184,11 @@ export async function yaCompro(scope: Scope, clienteId: string, email?: string |
   return false
 }
 
-/** Mensaje de por qué no aplica el cupón, o null si sí aplica. */
-export async function motivoCupon(scope: Scope, carrito: CarritoCupon, code: string): Promise<string | null> {
+/**
+ * Mensaje de por qué no aplica el cupón, o null si sí aplica. `fecha`: contra qué día
+ * se revisa la vigencia (el de la ficha de OXXO o SPEI, que se paga días después).
+ */
+export async function motivoCupon(scope: Scope, carrito: CarritoCupon, code: string, fecha = new Date()): Promise<string | null> {
   const codigo = code.trim().toUpperCase()
   if (!carrito.customer_id) return `Inicia sesión para usar el cupón ${codigo}.`
 
@@ -203,9 +206,9 @@ export async function motivoCupon(scope: Scope, carrito: CarritoCupon, code: str
     const m = promo.metadata || {}
     if (m.cliente_id !== cliente.id) return `El cupón ${codigo} es de otra cuenta.`
     if (typeof promo.limit === "number" && Number(promo.used || 0) >= promo.limit) return `El cupón ${codigo} ya se usó.`
-    if (m.vence && new Date(String(m.vence)).getTime() < Date.now()) return `El cupón ${codigo} ya venció.`
+    if (m.vence && new Date(String(m.vence)).getTime() < fecha.getTime()) return `El cupón ${codigo} ya venció.`
   } else if (esCuponMes(codigo)) {
-    const c = cuponDelMes()
+    const c = cuponDelMes(fecha)
     if (codigo !== c.code) return `El cupón ${codigo} ya no está vigente. El de este mes es ${c.code}.`
     const promo = await buscarPromo(scope, codigo)
     if (promo && typeof promo.limit === "number" && Number(promo.used || 0) >= promo.limit) return `Ya se agotaron los cupones ${codigo} de este mes.`

@@ -5,6 +5,7 @@ import {
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { prepararCarritos } from "../../../lib/carritos-whatsapp"
+import { tienePagoPendiente } from "../../../lib/pago-pendiente"
 import { asegurarWhatsapp, normalizarNumero, T_WA } from "../../../lib/whatsapp"
 
 // Medusa no expone un "listar todos los carritos" en su Admin API (solo
@@ -26,7 +27,7 @@ export const GET = async (
 ) => {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
 
-  const { data: carts } = await query.graph({
+  const { data } = await query.graph({
     entity: "cart",
     fields: [
       "id",
@@ -46,6 +47,9 @@ export const GET = async (
       updated_at: { $gte: new Date(Date.now() - VENTANA_MS) },
     },
   })
+
+  // A quien ya tiene su ficha de OXXO o SPEI no se le escribe «dejaste algo en tu carrito»
+  const carts = (data as any[]).filter((c) => !tienePagoPendiente(c.metadata))
 
   const bajas = new Set<string>()
   const verificados = new Map<string, string>()
