@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { existsSync, readFileSync } from "node:fs"
 import { test } from "node:test"
 
+import { hacerFigura } from "./figuraImagen"
 import type { P } from "./geo2d"
 import { MARCALUGAR_INICIO as I, MAX_MARCALUGARES, TAM_MARCALUGAR, hacerMarcalugares, vistaMarcalugares, type OpcionesMarcalugar } from "./marcalugares"
 import { area, caja, exteriores, restarC } from "./poligonos"
@@ -105,4 +106,63 @@ test("vista armada adentro de su cuadro", { skip }, () => {
     const k = caja(v.figuras.flatMap((x) => x.pts))
     assert.ok(k.x0 >= 0 && k.x1 <= v.ancho && k.y0 >= 0 && k.y1 <= v.alto, modelo)
   }
+})
+
+// ── figura de una imagen ──
+/** Dibujo de prueba: cabeza con orejas y cuerpo, orilla negra, ojos negros con brillo blanco. */
+function mono(fondo: [number, number, number, number] = [255, 255, 255, 255], w = 300, h = 360) {
+  const data = new Uint8ClampedArray(w * h * 4)
+  const disco = (x: number, y: number, cx: number, cy: number, r: number) => Math.hypot(x - cx, y - cy) <= r
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let c: number[] = fondo
+    const partes = [[90, 70, 40], [210, 70, 40], [150, 130, 95], [150, 265, 75]]
+    if (partes.some(([a, b, r]) => disco(x, y, a, b, r))) c = partes.some(([a, b, r]) => disco(x, y, a, b, r - 7)) ? [205, 150, 90, 255] : [20, 15, 10, 255]
+    for (const cx of [115, 185]) if (disco(x, y, cx, 120, 14)) c = disco(x, y, cx + 4, 116, 5) ? [255, 255, 255, 255] : [20, 15, 10, 255]
+    data.set(c, (y * w + x) * 4)
+  }
+  return { data, width: w, height: h }
+}
+
+test("figura de una imagen: una pieza, con detalles, sobre blanco o transparente", () => {
+  for (const im of [mono(), mono([0, 0, 0, 0]), mono([90, 170, 230, 255])]) {
+    const { figura, error } = hacerFigura(im, { umbral: null })
+    assert.equal(error, undefined)
+    assert.equal(figura!.silueta.length, 1, "los ojos no son agujeros")
+    assert.ok(Math.abs(figura!.ancho - 204) < 6 && Math.abs(figura!.alto - 312) < 8, `${figura!.ancho} × ${figura!.alto}`)
+    assert.ok(figura!.lineas.length >= 4)
+  }
+  // foto sin fondo liso, imagen vacía
+  const w = 80, ruido = new Uint8ClampedArray(w * w * 4)
+  for (let i = 0; i < ruido.length; i++) ruido[i] = i % 4 === 3 ? 255 : (i * 7919) % 251
+  assert.match(hacerFigura({ data: ruido, width: w, height: w }, { umbral: null }).error!, /fondo liso/)
+  assert.match(hacerFigura({ data: new Uint8ClampedArray(w * w * 4).fill(255), width: w, height: w }, { umbral: null }).error!, /ninguna figura/)
+})
+
+test("servilletero con figura: entero en las cinco máquinas y la argolla entra en sus ranuras", { skip }, () => {
+  const f = fuente(), figura = hacerFigura(mono(), { umbral: null }).figura
+  for (const [p, espesor, fresa] of [["co2", 3, 0], ["fibra", 1.52, 0], ["3d", 3, 0], ["plasma", 1.9, 0], ["router", 6, 3.175]] as const) for (const argolla of [true, false]) {
+    const g = REGLAS_PROCESO[p]
+    const o: OpcionesMarcalugar = { ...I, modelo: "servilletero", nombres: ["Mateo", "Safari / Sofía"], figura, argolla, tam: p === "co2" || p === "fibra" ? 75 : 130, calado: !g.graba, detalles: g.graba, espesor, fresa, holgura: g.holgura, minimo: g.minimoMm(espesor) }
+    const r = hacerMarcalugares(f, o)
+    sanas(r, `${p} argolla ${argolla}`)
+    assert.equal(r.piezas.length, argolla ? 4 : 2)
+    if (!argolla) continue
+    const aro = r.bases[0].corte, y = caja(aro).y0
+    assert.ok(Math.abs(y + espesor) < 0.01, "la lengüeta mide el grueso")
+    const xs = aro.flat().filter((q) => q[1] < y + 0.01).map((q) => q[0]).sort((a, b) => a - b)
+    // con fresa, los alivios de las esquinas agrandan la ranura menos que un diámetro
+    const justa = (mide: number, debe: number) => mide > debe - 0.01 && mide < debe + 0.01 + fresa
+    const ran = r.frentes[0].corte.filter((q) => area(q) < 0).map((q) => caja([q])).filter((k) => justa(k.y1 - k.y0, espesor + 2 * o.holgura) && justa(k.x1 - k.x0, xs[1] - xs[0] + 2 * o.holgura)).sort((a, b) => a.x0 - b.x0)
+    assert.equal(ran.length, 2, `${p}: dos ranuras a la medida`)
+    assert.ok(Math.abs(ran[1].x0 - ran[0].x0 - (xs[2] - xs[0])) < 0.01, "misma distancia")
+  }
+})
+
+test("copias por nombre", { skip }, () => {
+  const f = fuente(), b = { ...I, modelo: "servilletero" as const, tam: 75 }
+  assert.equal(hacerMarcalugares(f, { ...b, nombres: ["Mateo"], copias: 20 }).piezas.length, 20)
+  const r = hacerMarcalugares(f, { ...b, nombres: ["Ana", "Leo", "Eva"], copias: 25 })
+  assert.equal(r.piezas.length, 50)
+  assert.match(r.avisos.join(" "), /caben 2 nombres/)
+  assert.ok(hacerMarcalugares(f, { ...b, copias: 0 }).errores.length)
 })

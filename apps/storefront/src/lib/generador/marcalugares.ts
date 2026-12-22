@@ -1,12 +1,14 @@
 // Marcalugares (2D Studio › Mesa y casa), uno por invitado:
 //   placa        — placa de pie con el nombre (o el número de mesa) y su base
 //   letras       — el nombre recortado, con las letras unidas por un riel, en su base
-//   servilletero — placa con el nombre y el hueco por donde pasa la servilleta
+//   servilletero — placa con el nombre y el hueco por donde pasa la servilleta; o la figura de
+//                  una imagen con el nombre abajo y una argolla que entra en sus ranuras
 //   copa         — disco que entra de lado en el tallo de la copa
 // Pura (sin DOM). Medidas en mm.
 import { avisoFaltan, puentearIslas, revisarLetras, separarSinLetras, textoCalado, textoEnCaja, visible, type Zona } from "./adornosApellido"
 import { type VistaCalendario, acomodar, cabeTrazo, conPuentes } from "./calendario"
 import { mortaja } from "./ensamble"
+import type { FiguraImagen } from "./figuraImagen"
 import { type ResultadoFiesta, birrete, coronita, fallo, florecita } from "./fiestas"
 import type { P } from "./geo2d"
 import type { Fuente } from "./letreros"
@@ -44,6 +46,16 @@ export type OpcionesMarcalugar = {
   tam: number
   /** servilletero: diámetro del hueco */
   hueco: number
+  /** servilletero: la figura de una imagen, arriba del nombre */
+  figura?: FiguraImagen | null
+  /** material que se deja alrededor de la figura */
+  orilla: number
+  /** la figura lleva sus detalles grabados */
+  detalles: boolean
+  /** la argolla es otra pieza que entra en las ranuras de la figura; si no, todo es una pieza */
+  argolla: boolean
+  /** cuántas piezas iguales de cada nombre */
+  copias: number
   /** copa: grueso del tallo */
   tallo: number
   calado: boolean
@@ -55,7 +67,7 @@ export type OpcionesMarcalugar = {
 }
 export const MARCALUGAR_INICIO: OpcionesMarcalugar = {
   modelo: "placa", nombres: ["Ana Sofía", "Luis", "Abuela Carmen", "Diego"], mesas: false, desde: 1, hasta: 10, palabra: "Mesa",
-  forma: "recta", formaCopa: "redonda", motivo: "corazon", tam: 90, hueco: 38, tallo: 9, calado: false, espesor: 3, holgura: 0.1, minimo: 1.5, fresa: 0,
+  forma: "recta", formaCopa: "redonda", motivo: "corazon", tam: 90, hueco: 38, orilla: 2, detalles: true, argolla: true, copias: 1, tallo: 9, calado: false, espesor: 3, holgura: 0.1, minimo: 1.5, fresa: 0,
 }
 export const MAX_MARCALUGARES = 60
 /** Tamaños de cada modelo; `mesas` es la placa con número. */
@@ -258,6 +270,66 @@ function servilleteros(f: Fuente, o: OpcionesMarcalugar, textos: string[], perdi
   return textos.map((n, i) => marcar(n, sil, [tx[i].pts], ad, o, perdidos))
 }
 
+/** La figura de la imagen con el nombre en una banda abajo; con argolla aparte, dos ranuras al grueso del material. */
+function conFigura(f: Fuente, o: OpcionesMarcalugar, fig: FiguraImagen, textos: string[], perdidos: Set<string>, avisos: string[]): { frentes: Pieza[]; bases: Pieza[] } | string {
+  const W = o.tam, m = Math.max(3.5, o.minimo), e = o.espesor, h = o.holgura
+  const k = Math.min((W - 2 * o.orilla) / fig.ancho, (W * 1.15 - 2 * o.orilla) / fig.alto)
+  const escala = (c: P[][]) => c.map((p) => p.map(([x, y]) => [(x - fig.ancho / 2) * k, y * k] as P))
+  // las puntas y rendijas en las que no cabe el corte se redondean
+  const r = Math.max(0.4, o.minimo * 0.4)
+  const sil = exteriores(redondear(desplazarC(desplazarC(escala(fig.silueta), o.orilla + r), -r), r))
+  const c = caja(sil), alto = Math.max(15, W * 0.22) * (textos.some((t) => t.includes("/")) ? 1.5 : 1)
+  const ancho = Math.min(W, Math.max((c.x1 - c.x0) * 0.95, W * 0.7)) / 2
+  const { R, yc, y0: arribaAro } = medidasServilletero(o)
+  const y0 = o.argolla ? 0 : arribaAro
+  const banda = redondear([rect(-ancho, y0, ancho, y0 + alto)], Math.min(5, alto * 0.25))
+  // la figura baja sobre la banda hasta quedar bien agarrada (patas o puntas delgadas necesitan más)
+  let cuerpo: P[][] = [], dy = 0
+  for (const mete of [0.03, 0.08, 0.14, 0.2, 0.3]) {
+    dy = y0 + alto - c.y0 - mete * (c.y1 - c.y0)
+    cuerpo = unirC([...moverC(sil, 0, dy), ...banda])
+    if (exteriores(redondear(cuerpo, Math.max(3, 1.5 * o.minimo))).length === 1) break
+  }
+  // de una pieza: aro con pie abajo; las esquinas de adentro se rellenan para que no truene ahí
+  if (!o.argolla) cuerpo = restarC(desplazarC(desplazarC(unirC([...cuerpo, circulo(0, yc, R, 96), rect(-R * 0.75, 0, R * 0.75, yc)]), 4), -4), [circulo(0, yc, o.hueco / 2, 96)])
+  if (exteriores(cuerpo).length !== 1) return "La figura no queda en una sola pieza: sube la orilla o usa otra imagen."
+
+  const bases: Pieza[] = []
+  let ranuras: P[][] = []
+  if (o.argolla) {
+    const lengua = Math.max(8, 2.5 * o.minimo), aire = Math.max(3, 1.5 * o.minimo)
+    const k2 = caja(cuerpo), centro = (k2.y0 + k2.y1) / 2, piso = y0 + alto + aire + e / 2 + h
+    const cabe = (c: P[][]) => restarC(desplazarC(c, aire), cuerpo).reduce((s, p) => s + Math.abs(area(p)), 0) < 0.01
+    // lo más al centro que se pueda, sin tocar el nombre ni salirse de la figura
+    let mejor = { sep: 0, d: Infinity }
+    for (const sep of [0.6, 0.45, 0.35].map((x) => Math.max(lengua + 2 * aire, o.hueco * x))) {
+      for (let y = piso; y < k2.y1; y += 1.5) for (const x of [0, -0.08, 0.08, -0.16, 0.16].map((v) => v * W)) {
+        const d = Math.hypot(x * 1.5, y - centro)
+        if (d >= mejor.d) continue
+        const rs = [-1, 1].map((s) => mortaja(x + (s * sep) / 2 - lengua / 2 - h, y - e / 2 - h, x + (s * sep) / 2 + lengua / 2 + h, y + e / 2 + h, o.fresa / 2, conHueso(o)))
+        if (cabe(rs)) { mejor = { sep, d }; ranuras = rs }
+      }
+      if (mejor.sep) break
+    }
+    if (!mejor.sep) return "En esta figura no caben las ranuras de la argolla: hazla más grande o elige «Una sola pieza»."
+    cuerpo = restarC(cuerpo, ranuras)
+    // argolla: aro con un lado plano que pega atrás de la figura y dos lengüetas al grueso del material
+    const pared = R - o.hueco / 2, sep = mejor.sep
+    const aro = restarC(redondear(unirC([circulo(0, R, R, 96), rect(-R * 0.9, 0, R * 0.9, R)]), 1.5), [circulo(0, R, R - pared, 96)])
+    const corte = unirC([...aro, ...[-1, 1].map((s) => rect((s * sep) / 2 - lengua / 2, -e, (s * sep) / 2 + lengua / 2, pared * 0.6))])
+    bases.push(...textos.map((n) => ({ nombre: `Argolla ${n}`, corte, grabado: [] })))
+  }
+  // los detalles no pisan la banda del nombre, el hueco ni las ranuras
+  const lineas = o.detalles && fig.lineas.length ? restarC(unirTexto(moverC(escala(fig.lineas), 0, dy)), [...desplazarC(banda, 0.8), ...ranuras.map((p) => (area(p) < 0 ? [...p].reverse() : p))]) : []
+  const tx = escribir(f, textos, { x0: -ancho + m, x1: ancho - m, y0: y0 + m, y1: y0 + alto - m })
+  const frentes = textos.map((n, i) => {
+    const p = marcar(n, cuerpo, [tx[i].pts], [], o, perdidos)
+    return { ...p, grabado: [...p.grabado, ...lineas] }
+  })
+  if (!o.detalles && fig.lineas.length > 1) avisos.push("De la imagen sale sólo el contorno, sin los detalles de adentro.")
+  return { frentes, bases }
+}
+
 // ───────────────────────── Marcacopas ─────────────────────────
 const siluetaCopa = (forma: FormaCopa, W: number): P[][] => {
   if (forma === "corazon") return [corazon(0, 0, W)]
@@ -287,6 +359,9 @@ function construir(f: Fuente, o0: OpcionesMarcalugar): Hecho | string {
   if (!(o.espesor >= 0.7 && o.espesor <= 12)) return "El grueso del material va de 0.7 a 12 mm."
   if (o.modelo === "servilletero" && !(o.hueco >= 25 && o.hueco <= 60)) return "El hueco de la servilleta va de 25 a 60 mm."
   if (o.modelo === "copa" && !(o.tallo >= 5 && o.tallo <= 16 && o.tallo <= o.tam * 0.2)) return `El tallo de la copa va de 5 a ${Math.floor(Math.min(16, o.tam * 0.2))} mm para este tamaño.`
+  if (!(o.copias >= 1 && o.copias <= MAX_MARCALUGARES)) return `Las copias van de 1 a ${MAX_MARCALUGARES}.`
+  const figura = o.modelo === "servilletero" ? o.figura : null
+  if (figura && !(o.orilla >= 0 && o.orilla <= 10)) return "La orilla de la figura va de 0 a 10 mm."
   const avisos: string[] = []
   let textos: string[]
   if (o.mesas) {
@@ -304,11 +379,18 @@ function construir(f: Fuente, o0: OpcionesMarcalugar): Hecho | string {
     // el nombre calado va en un solo renglón
     textos = s.lista.slice(0, MAX_MARCALUGARES).map((t) => (o.modelo === "letras" ? t.replace(/\s*\/\s*/g, " ").trim() : t))
   }
+  if (o.copias > 1) {
+    const caben = Math.max(1, Math.floor(MAX_MARCALUGARES / o.copias))
+    if (textos.length > caben) avisos.push(`Con ${o.copias} de cada uno caben ${caben} nombres por archivo (hasta ${MAX_MARCALUGARES} piezas): haz los demás en otro.`)
+    textos = textos.slice(0, caben).flatMap((t) => Array<string>(o.copias).fill(t))
+  }
   const faltan = revisarLetras(f, [...textos.flatMap((t) => t.split("/")), ...(o.mesas ? [o.palabra] : [])]).faltan
   if (faltan.length) avisos.push(avisoFaltan(faltan))
 
   const perdidos = new Set<string>(), partidos = new Set<string>()
-  const { frentes, bases } = o.modelo === "placa" ? placas(f, o, textos, perdidos) : o.modelo === "letras" ? letras(f, o, textos, partidos) : { frentes: o.modelo === "servilletero" ? servilleteros(f, o, textos, perdidos) : copas(f, o, textos, perdidos), bases: [] }
+  const deFigura = figura ? conFigura(f, o, figura, textos, perdidos, avisos) : null
+  if (typeof deFigura === "string") return deFigura
+  const { frentes, bases } = deFigura ? deFigura : o.modelo === "placa" ? placas(f, o, textos, perdidos) : o.modelo === "letras" ? letras(f, o, textos, partidos) : { frentes: o.modelo === "servilletero" ? servilleteros(f, o, textos, perdidos) : copas(f, o, textos, perdidos), bases: [] }
 
   const min = Math.round(o.minimo * 10) / 10
   if (perdidos.size) avisos.push(o.mesas
@@ -322,6 +404,7 @@ function construir(f: Fuente, o0: OpcionesMarcalugar): Hecho | string {
   avisos.push(
     o.modelo === "placa" ? `Mete la lengüeta de cada placa en la ranura de su base. Si tu material no mide ${o.espesor} mm, cámbialo arriba para que entre justo.`
     : o.modelo === "letras" ? `Las dos patas de cada nombre entran en su base, y cada base es para su nombre: están en el mismo orden. Si tu material no mide ${o.espesor} mm, cámbialo arriba.`
+    : figura && o.argolla ? `Mete las dos lengüetas de cada argolla por atrás, en las ranuras de la figura, con poquito pegamento. Si tu material no mide ${o.espesor} mm, cámbialo arriba para que entren justas.`
     : o.modelo === "servilletero" ? "Enrolla la servilleta y pásala por el hueco: el nombre queda arriba y la pieza se para sola. Lija la orilla del hueco para que no jale la tela."
     : "Entra de lado en el tallo de la copa y descansa sobre su pie. Mide el tallo en su parte más delgada.",
   )
@@ -338,9 +421,11 @@ export function hacerMarcalugares(f: Fuente, o: OpcionesMarcalugar): ResultadoMa
 /** Los primeros cuatro, armados y vistos de frente (la copa, desde arriba). */
 export function vistaMarcalugares(hecho: ResultadoMarcalugares, o: OpcionesMarcalugar): VistaCalendario | null {
   if (!hecho.frentes.length) return null
-  const r = { frentes: hecho.frentes.slice(0, 4), bases: hecho.bases.slice(0, 4) }
+  const uno = (_: Pieza, i: number) => i % o.copias === 0 // uno de cada nombre
+  const r = { frentes: hecho.frentes.filter(uno).slice(0, 4), bases: hecho.bases.filter(uno).slice(0, 4) }
+  const conArgolla = o.modelo === "servilletero" && r.bases.length > 0
   const figuras: VistaCalendario["figuras"] = []
-  const cajas = r.frentes.map((p, i) => { const a = caja(p.corte), b = r.bases[i] ? caja(r.bases[i].corte) : a; return { ...a, ancho: Math.max(a.x1 - a.x0, b.x1 - b.x0), y0: r.bases[i] ? -o.espesor : a.y0 } })
+  const cajas = r.frentes.map((p, i) => { if (conArgolla) { const a = caja(p.corte); return { ...a, ancho: (a.x1 - a.x0) * 1.5 } } const a = caja(p.corte), b = r.bases[i] ? caja(r.bases[i].corte) : a; return { ...a, ancho: Math.max(a.x1 - a.x0, b.x1 - b.x0), y0: r.bases[i] ? -o.espesor : a.y0 } })
   const aire = 12
   const cw = Math.max(...cajas.map((c) => c.ancho)) + aire, ch = Math.max(...cajas.map((c) => c.y1 - c.y0)) + aire
   const cols = r.frentes.length > 1 && o.modelo !== "letras" ? 2 : 1, filas = Math.ceil(r.frentes.length / cols)
@@ -348,11 +433,13 @@ export function vistaMarcalugares(hecho: ResultadoMarcalugares, o: OpcionesMarca
     const c = cajas[i], enFila = Math.floor(i / cols)
     const dx = ((i % cols) + 0.5) * cw - (c.x0 + c.x1) / 2, dy = (filas - 1 - enFila) * ch + aire / 2 - c.y0
     const pon = (tono: VistaCalendario["figuras"][number]["tono"], pts: P[][]) => pts.length && figuras.push({ tono, pts: moverC(pts, dx, dy) })
-    if (o.modelo === "servilletero") pon("tela", [circulo(0, medidasServilletero(o).yc, o.hueco / 2, 64)])
+    // con argolla, la servilleta pasa enrollada por atrás de la figura
+    if (conArgolla) pon("tela", redondear([rect((c.x0 + c.x1) / 2 - (c.x1 - c.x0) * 0.74, (c.y0 + c.y1) / 2 - o.hueco * 0.4, (c.x0 + c.x1) / 2 + (c.x1 - c.x0) * 0.74, (c.y0 + c.y1) / 2 + o.hueco * 0.4)], 4))
+    else if (o.modelo === "servilletero") pon("tela", [circulo(0, medidasServilletero(o).yc, o.hueco / 2, 64)])
     pon("frente", p.corte)
     pon("tinta", p.grabado)
     if (o.modelo === "copa") pon("metal", [circulo(0, medidasCopa(o).yc, o.tallo / 2, 48)])
-    if (r.bases[i]) { const b = caja(r.bases[i].corte); pon("madera", [rect(b.x0, -o.espesor, b.x1, 0)]) }
+    if (r.bases[i] && !conArgolla) { const b = caja(r.bases[i].corte); pon("madera", [rect(b.x0, -o.espesor, b.x1, 0)]) }
   })
   return { ancho: cols * cw, alto: filas * ch, figuras }
 }

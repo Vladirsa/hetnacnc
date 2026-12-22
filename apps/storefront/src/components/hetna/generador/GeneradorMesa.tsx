@@ -34,12 +34,13 @@ const GeneradorCalendario = dynamic(() => import("./GeneradorCalendario").then((
 const GeneradorMarcalugares = dynamic(() => import("./GeneradorMarcalugares").then((x) => x.GeneradorMarcalugares))
 const GeneradorNumeroMesa = dynamic(() => import("./GeneradorNumeroMesa").then((x) => x.GeneradorNumeroMesa))
 
-export type ModoMesa = "posavasos" | "marcalugar" | "numero" | "cruz" | "laberinto" | "soporte" | "calendario"
-type ModoSimple = Exclude<ModoMesa, "calendario" | "marcalugar" | "numero">
+export type ModoMesa = "posavasos" | "marcalugar" | "servilletero" | "numero" | "cruz" | "laberinto" | "soporte" | "calendario"
+type ModoSimple = Exclude<ModoMesa, "calendario" | "marcalugar" | "servilletero" | "numero">
 
 const MODOS: Modo<ModoMesa>[] = [
   { id: "posavasos", slug: "posavasos-nombre", nombre: "Posavasos", nota: "Uno por invitado, con su nombre", icono: <><circle cx="20" cy="20" r="13" /><circle cx="20" cy="20" r="9" /></> },
   { id: "marcalugar", slug: "marcalugares", nombre: "Marcalugares", nota: "Placa de mesa, servilletero o marcacopas por invitado", icono: <path d="M7 10h26v17H7zM12 18h16M4 31h32" /> },
+  { id: "servilletero", slug: "servilleteros", nombre: "Servilleteros", nota: "Con la imagen de tu temática y el nombre", icono: <path d="M20 22a7 7 0 1 0 .01 0M9 8h22v14H9zM14 15h12" /> },
   { id: "numero", slug: "numero-centro-mesa", nombre: "Número 15", nota: "Número de centro de mesa: 15, XV, 50… con nombre", icono: <path d="M8 13l5-3v18M31 10h-9v8c7-2 10 1 10 5s-5 7-11 4M5 34h30" /> },
   { id: "cruz", slug: "cruz-nombre", nombre: "Cruz con nombre", nota: "Bautizo, comunión o recuerdo, con base", icono: <path d="M17 5h6v10h10v6H23v14h-6V21H7v-6h10z" /> },
   { id: "laberinto", slug: "laberinto", nombre: "Laberinto", nota: "Distinto cada vez, con entrada y salida", icono: <path d="M6 6h28v28H6zM6 14h16M14 14v12M22 22h12M22 22v12M30 14v8" /> },
@@ -59,7 +60,8 @@ export function GeneradorMesa({ modoInicial = "posavasos" }: { modoInicial?: Mod
   const [modo, setModo] = useState<ModoMesa>(modoInicial)
   const cabecera = <SelectorModos titulo="Mesa y casa" modos={MODOS} modo={modo} cambiar={setModo} />
   if (modo === "calendario") return <GeneradorCalendario cabecera={cabecera} />
-  if (modo === "marcalugar") return <GeneradorMarcalugares cabecera={cabecera} />
+  if (modo === "marcalugar") return <GeneradorMarcalugares key="marcalugar" cabecera={cabecera} />
+  if (modo === "servilletero") return <GeneradorMarcalugares key="servilletero" cabecera={cabecera} inicial="servilletero" />
   if (modo === "numero") return <GeneradorNumeroMesa cabecera={cabecera} />
   return <MesaSimple modo={modo} cabecera={cabecera} />
 }

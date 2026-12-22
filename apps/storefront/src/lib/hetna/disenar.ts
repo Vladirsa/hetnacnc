@@ -481,6 +481,17 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     meta: "Marcalugares con nombre, servilleteros, marcacopas y números de mesa para láser, router, plasma o 3D. Pega tu lista. DXF y SVG gratis.",
   },
   {
+    slug: "servilleteros",
+    nombre: "Servilleteros con imagen y nombre",
+    texto: "Sube la imagen de tu temática, ponle el nombre y sale el servilletero con sus ranuras al grueso del MDF.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Servilleteros personalizados en MDF con imagen y nombre (DXF gratis)",
+    descripcion:
+      "Sube el dibujo de la temática de la fiesta y la herramienta le quita el fondo, saca el contorno para cortar y los detalles para grabar. Escribe el nombre de la niña o el niño, o la temática, y elige cuántos necesitas. La argolla entra en ranuras hechas al grueso de tu material, o sale todo en una sola pieza. También sin imagen, con placa y nombre. Para láser CO₂, láser de fibra, router, plasma por calibre o impresión 3D. DXF, SVG o PDF.",
+    meta: "Haz servilleteros de MDF para fiestas infantiles, baby shower o bautizo: sube tu imagen, pon el nombre y descarga el DXF o SVG gratis.",
+  },
+  {
     slug: "numero-centro-mesa",
     nombre: "Número para centro de mesa",
     texto: "15, XV, 18, 50… de pie, en aro o con palitos para las flores, con nombre y adorno.",
@@ -745,7 +756,7 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
     herramientas: [
       { slug: "adornos-apellido", corto: "Navidad" }, // con apellido + esfera con nombre + copo + discos + árbol; temporada
       { slug: "letreros-fiesta", corto: "Fiestas" }, // letreros y toppers de cada temporada + corona de Reyes
-      { slug: "posavasos-nombre", corto: "Mesa y casa" }, // posavasos + cruz + laberinto + soporte de celular + calendario perpetuo + marcalugares + número de centro de mesa
+      { slug: "posavasos-nombre", corto: "Mesa y casa" }, // posavasos + cruz + laberinto + soporte de celular + calendario perpetuo + marcalugares + servilleteros + número de centro de mesa
       { slug: "caja-con-juntas", corto: "Cajas" },
       { slug: "vectorizador", corto: "Imagen" }, // vectorizador + foto a grabado + litofanía
       { slug: "letreros", corto: "Letreros y placas" }, // letreros + esténcil + código QR
@@ -797,6 +808,7 @@ export const PESTANA_DE_MODO: Record<string, string> = {
   "soporte-celular": "posavasos-nombre",
   "calendario-perpetuo": "posavasos-nombre",
   marcalugares: "posavasos-nombre",
+  servilleteros: "posavasos-nombre",
   "numero-centro-mesa": "posavasos-nombre",
   // Navidad
   "esferas-navidad": "adornos-apellido",

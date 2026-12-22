@@ -21,7 +21,8 @@ mandala), para las cinco máquinas. Y **calendario perpetuo** en tres modelos: c
 (CO₂ y router), ventana con el mes completo (CO₂, fibra y router) y fichas que cuelgan (las cinco
 máquinas; en plasma y 3D con los números calados). Y **marcalugares**: placa de pie, nombre
 calado, servilletero, marcacopas y números de mesa (lo que mejor sale en plasma), hasta 60 por archivo. Y **número de centro de mesa**: 15, XV, 18, 50…
-de pie, en aro o con palitos para flores, con nombre y adorno.
+de pie, en aro o con palitos para flores, con nombre y adorno. Y **servilleteros con imagen**: se sube la temática, se vectoriza sola, lleva el
+nombre y ranuras al grueso del MDF (lo pidieron clientes del taller).
 
 Pendiente, en orden de prioridad (demanda observada en vendedores, no en volúmenes):
 
