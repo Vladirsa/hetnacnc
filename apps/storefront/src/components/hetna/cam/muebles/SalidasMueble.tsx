@@ -40,7 +40,7 @@ export function SalidasMueble({ ok, plantilla, locale, cobrando, pagado, costo, 
   const t = useT()
   const [verHojas, setVerHojas] = useState(false)
   return (
-    <div className="flex flex-col gap-2 border-t border-white/[0.08] p-4">
+    <div className="flex flex-col gap-2 border-b border-white/[0.08] p-4">
       <button type="button" onClick={maquilar} disabled={!ok} className="rounded-[10px] bg-[#F07A1A] px-4 py-3 text-[13px] font-bold uppercase tracking-[0.18em] text-[#0B0E13] shadow-[0_0_24px_rgba(240,122,26,.35)] transition hover:bg-[#FF8B2E] disabled:opacity-40">
         <T>Mandar a maquilar</T>
       </button>

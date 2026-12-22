@@ -93,6 +93,47 @@ export function costoMaterial(m: MuebleParaPrecio, hojas: Record<string, number>
   return { partidas, total, faltan }
 }
 
+/** Un renglón del costo, para verlo y ponerle precio sin salir del mueble. */
+export type RenglonCosto = {
+  /** con esta clave se guarda el precio (la misma del editor pieza por pieza) */
+  k: string
+  nombre: string
+  cantidad: number
+  unidad: "hoja" | "m" | "pieza"
+  precio: number
+  importe: number
+  /** guardado: lo puso la persona · inicio: el de HETNA · herraje: viene con el herraje (no se cambia aquí) · falta */
+  origen: "guardado" | "inicio" | "herraje" | "falta"
+}
+
+/** Lo mismo que suma costoMaterial, renglón por renglón. */
+export function renglonesCosto(m: MuebleParaPrecio, hojas: Record<string, number>, metrosCanto: number, precios: Record<string, unknown>, grosorNominal?: number): RenglonCosto[] {
+  const lista: RenglonCosto[] = []
+  const poner = (k: string, nombre: string, cantidad: number, unidad: RenglonCosto["unidad"], guardado: number, otro: number, deOtro: "inicio" | "herraje") => {
+    const precio = guardado || otro
+    lista.push({ k, nombre, cantidad, unidad, precio, importe: cantidad * precio, origen: guardado ? "guardado" : otro ? deOtro : "falta" })
+  }
+  const vistos = new Set<string>()
+  for (const p of m.piezas) {
+    const { k, nombre } = grupoHoja(p)
+    if (vistos.has(k)) continue
+    vistos.add(k)
+    const kn = claveNominal(k, grosorNominal)
+    const clave = precios[k] !== undefined ? k : (kn ?? k)
+    const puesto = precios[clave] !== undefined
+    poner(clave, nombre, hojas[nombre] || 0, "hoja", numero(precios[clave]), puesto ? 0 : numero(precioInicialHoja(kn ?? k)), "inicio")
+  }
+  const metros = m.compras.find((c) => c.nombre.startsWith("Canto de PVC"))?.cantidad ?? metrosCanto
+  if (metros > 0) poner("canto", "Canto", metros, "m", numero(precios.canto), 0, "inicio")
+  for (const c of m.compras) {
+    if (/^Canto/.test(c.nombre)) continue
+    const k = `h:${c.nombre}`
+    // el precio que trae el herraje manda, igual que en el presupuesto
+    poner(k, c.nombre, c.cantidad, "pieza", c.precio ? 0 : numero(precios[k]), c.precio || 0, "herraje")
+  }
+  return lista
+}
+
 /** Lee del navegador lo que la persona guardó; si no hay nada, los valores de inicio. */
 export function leerGuardado<T extends object>(clave: string, inicio: T): T {
   try {
