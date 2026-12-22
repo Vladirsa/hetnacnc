@@ -26,7 +26,8 @@ describe("panel del 2D Studio en inglés", () => {
       ["Marcando (paso 2 de 14)…", "Marking (step 2 of 14)…"],
       ["Para madera sólida con láser:", "For solid wood with a laser:"],
       ["Para mdf con router:", "For MDF with a router:"],
-      ["(12 piezas)", "(12 pieces)"],
+      [" (12 piezas)", " (12 pieces)"],
+      ["Pedido mínimo: $150. Con más piezas aprovechas mejor ese mínimo.", "Minimum order: $150. With more parts you make better use of that minimum."],
     ]
     for (const [es, ing] of casos) expect(en(es)).toBe(ing)
     const sin = [

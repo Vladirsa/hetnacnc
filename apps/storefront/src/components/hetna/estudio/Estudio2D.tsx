@@ -233,6 +233,7 @@ export function Estudio2D({
   const gesto = useRef<{ dist: number; k: number; cx: number; cy: number; vx: number; vy: number } | null>(null)
   const vistaRef = useRef(vista)
   vistaRef.current = vista
+  const tr = useT()
   const [aviso, setAviso] = useState("")
   const [pestana, setPestana] = useState<"3d" | "2d" | "plano" | "sim">(vista3D && vistaInicial !== "2d" ? "3d" : "2d")
 
@@ -727,7 +728,7 @@ export function Estudio2D({
               className="absolute inset-0 h-full w-full p-6"
               style={{ transform: `translate(${vista.x}px, ${vista.y}px) scale(${vista.k})`, transformOrigin: "center" }}
               role="img"
-              aria-label={`Vista previa: ${titulo}`}
+              aria-label={tr(`Vista previa: ${titulo}`)}
             >
               {rejillaSvg}
               {reglaSvg}

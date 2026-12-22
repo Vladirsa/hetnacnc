@@ -173,7 +173,6 @@ export const REGLAS_ESTUDIO: [RegExp, string][] = [
   [/^Para (mdf|triplay|acrílico|madera sólida|cartón) con láser:$/, "For ⟪$1⟫ with a laser:"],
   [/^\((\d+) piezas\)$/, "($1 pieces)"],
   [/^\((\d+) hojas\)$/, "($1 sheets)"],
-  [/^Pedido mínimo: (\$[\d,.]+)\. Con más piezas aprovechas mejor ese mínimo\.$/, "Minimum order: $1. More pieces make better use of that minimum."],
   [/^Vista previa: (.+)$/, "Preview: ⟪$1⟫"],
   [/^Qué hace: (.+)$/, "What it does: ⟪$1⟫"],
 ]
