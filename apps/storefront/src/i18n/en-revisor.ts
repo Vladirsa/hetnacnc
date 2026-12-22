@@ -1,6 +1,7 @@
 // Inglés del «Revisor del diseño» y del árbol de estructura de Un mueble (components/hetna/cam/muebles/RevisorDiseno.tsx
 // y lib/muebles/revisor.ts). Las frases con números se traducen con reglas.
 export const EN_REVISOR: Record<string, string> = {
+  "Prende «Acomodar las piezas en hojas» y aquí sale cada hoja lista para el CAM, con sus barrenos y ranuras a su profundidad.": "Turn on “Acomodar las piezas en hojas” (nest parts on sheets) and each sheet appears here ready for the CAM, with holes and grooves at their depth.",
   "Descontar el grueso del canto": "Deduct edge band thickness",
   "En 0 se corta a medida final. Con canto de 1 o 2 mm, la pieza se corta más chica en cada orilla que lo lleva.": "At 0 parts are cut to final size. With 1 or 2 mm banding, each banded edge is cut smaller.",
   "El número de cada pieza es el de la lista de corte y va grabado en la hoja, con 10 mm de margen.": "Each part number matches the cut list and is engraved on the sheet, with a 10 mm margin.",
