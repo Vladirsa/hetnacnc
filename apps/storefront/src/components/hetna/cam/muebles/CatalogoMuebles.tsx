@@ -42,7 +42,7 @@ export function CatalogoMuebles({ plantilla, nombre, alBlanco, alDiseno }: Props
         onChange={(e) => setTexto(e.target.value)}
         placeholder={t("Buscar: cocina, cama, mostrador…")}
         aria-label={t("Buscar muebles")}
-        className="mb-2.5 min-h-[38px] w-full rounded-[8px] border border-white/10 bg-white/[0.04] px-2.5 text-[12.5px] text-white outline-none placeholder:text-white/35 focus:border-[#F07A1A]"
+        className="mb-2.5 min-h-[38px] w-full rounded-[8px] border border-white/10 bg-white/[0.04] px-2.5 text-[16px] text-white outline-none placeholder:text-[13px] placeholder:text-white/35 lg:text-[12.5px] focus:border-[#F07A1A]"
       />
       {!buscando && (
         <>
@@ -90,7 +90,7 @@ export function CatalogoMuebles({ plantilla, nombre, alBlanco, alDiseno }: Props
                 <span className="text-[11.5px] font-medium leading-tight">
                   <T>{x.nombre}</T>
                 </span>
-                <span className="text-[10px] leading-tight text-white/45">{x.blanco ? <T>A tu medida</T> : `${Math.round(x.ancho / 10)} × ${Math.round(x.alto / 10)} cm`}</span>
+                <span className="text-[11px] leading-tight text-white/45">{x.blanco ? <T>A tu medida</T> : `${Math.round(x.ancho / 10)} × ${Math.round(x.alto / 10)} cm`}</span>
               </button>
             )
           })}

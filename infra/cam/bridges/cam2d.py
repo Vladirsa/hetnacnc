@@ -1165,6 +1165,26 @@ def forma_incrustable(polys, r: float, holgura: float):
     return [p for p in getattr(forma, "geoms", [forma]) if isinstance(p, Polygon) and p.area > 0.5]
 
 
+def _enlazar_en_el_fondo(g, anillo, z: float, alcance: float, permitida):
+    """Si la fresa ya está cortando a la profundidad `z` y el anillo queda cerca, devuelve los puntos para
+    pasar a él y recorrerlo sin subir (el primero es el enlace). Devuelve None si hay que subir como siempre:
+    la fresa está arriba, el anillo queda lejos o el camino recto tocaría la pared o una isla.
+    En un anillo cerrado se entra por su punto más cercano, para que el enlace sea lo más corto posible."""
+    if g.sinz or g.laser or not g.ubicado or abs(g.z - z) > 1e-4 or z >= 0:
+        return None
+    pts = list(anillo)
+    cerrado = len(pts) > 3 and math.hypot(pts[0][0] - pts[-1][0], pts[0][1] - pts[-1][1]) < 1e-3
+    if cerrado:
+        k = min(range(len(pts) - 1), key=lambda i: math.hypot(pts[i][0] - g.x, pts[i][1] - g.y))
+        pts = pts[k:-1] + pts[:k] + [pts[k]]
+    d = math.hypot(pts[0][0] - g.x, pts[0][1] - g.y)
+    if d > alcance + 1e-6:
+        return None
+    if d > 1e-4 and not LineString([(g.x, g.y), pts[0]]).within(permitida):
+        return None
+    return pts
+
+
 def op_cajeado(g, polys, r, prof, receta, traslape, avisos, sobre=0.0, alivio="ninguno"):
     region = aliviar(_region(polys), r, False, alivio)
     if region.is_empty:
@@ -1205,11 +1225,20 @@ def op_cajeado(g, polys, r, prof, receta, traslape, avisos, sobre=0.0, alivio="n
                 if repaso:
                     anillos_por_nivel.append(repaso)
         hechas += 1
+        # Por dónde puede andar el centro de la fresa sin tocar la pared (con su sobrematerial)
+        permitida = parte.buffer(-(r + max(0.0, sobre)) + 1e-4, join_style=1, quad_segs=8)
         for z in _profundidades(prof, receta["profundidad_pasada"]):
             # de adentro hacia afuera: la orilla queda al final, más limpia
             for nivel in reversed(anillos_por_nivel):
                 for anillo in nivel:
-                    if len(anillo) >= 2:
+                    if len(anillo) < 2:
+                        continue
+                    enlazado = _enlazar_en_el_fondo(g, anillo, z, 2 * paso, permitida)
+                    if enlazado:
+                        # la fresa ya está abajo y el anillo queda a un paso: se pasa cortando, sin subir ni volver a entrar
+                        for x, y in enlazado:
+                            g.mover(x, y, receta["avance"])
+                    else:
                         _recorrer(g, anillo, z, receta["avance"], receta["penetracion"] * 0.5)
             g.subir()
         if sobre > 0:
@@ -1720,6 +1749,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
         herramienta_actual = None
         # Pausa para que el husillo tome velocidad después de M3 (segundos; 0 = sin pausa). Sólo en los
         # controladores donde «G4 P» va en segundos: en los tipo Fanuc la P son milisegundos y la pausa no serviría.
+        topes: dict[str, float] = {}  # lo que hubo que recortar a la ficha de la máquina (para avisarlo una vez)
         espera_pendiente = False
         try:
             espera_husillo = float(maquina.get("espera_husillo", config.get("espera_husillo", 3)))  # es dato de la máquina
@@ -1770,6 +1800,20 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                         if not (math.isfinite(v) and lo <= v <= hi):
                             return error("entrada_invalida", f"Operación {i}: el valor de {campo} no es válido.", f"Captúralo entre {lo} y {hi}.")
                         receta[llave] = int(round(v)) if campo == "rpm" else v
+                # La ficha de la máquina manda: el programa nunca pide más rpm ni más avance de lo que da.
+                # Si se bajan las rpm, el avance baja en la misma proporción (misma viruta por filo: no se fuerza la fresa).
+                if tipo_maquina == "router":
+                    rpm_tope, av_tope = _positivo(maquina.get("rpm_max")), _positivo(maquina.get("avance_max"))
+                    if rpm_tope and receta["rpm"] > rpm_tope:
+                        k = rpm_tope / receta["rpm"]
+                        receta["rpm"] = int(rpm_tope)
+                        receta["avance"] = max(10.0, round(receta["avance"] * k))
+                        receta["penetracion"] = max(5.0, round(receta["penetracion"] * k))
+                        topes["rpm"] = rpm_tope
+                    if av_tope and (receta["avance"] > av_tope or receta["penetracion"] > av_tope):
+                        receta["avance"] = min(receta["avance"], av_tope)
+                        receta["penetracion"] = min(receta["penetracion"], av_tope)
+                        topes["avance"] = av_tope
                 sobre = float(op.get("sobrematerial") or 0)
                 if not (math.isfinite(sobre) and 0 <= sobre <= 5):
                     return error("entrada_invalida", f"Operación {i}: el sobrematerial no es válido.", "Captúralo en mm, entre 0 y 5.")
@@ -1947,6 +1991,10 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
         if (min(xs) < -0.01 or min(ys) < -0.01) and origen_xy == "bi":
             avisos.append("El dibujo tiene partes con X o Y negativas: revisa el origen antes de cortar.")
         avisos.extend(avisos_de_maquina(maquina, tipo_maquina, g.lineas, xs, ys, espesor, seguridad))
+        if "rpm" in topes:
+            avisos.append(f"Las rpm se bajaron a {topes['rpm']:.0f}, el tope de tu husillo, y el avance en la misma proporción para no forzar la fresa.")
+        if "avance" in topes:
+            avisos.append(f"El avance se limitó a {topes['avance']:.0f} mm/min, el tope de tu máquina: el programa ya sale con ese avance.")
         return {
             "ok": True,
             "plan": {

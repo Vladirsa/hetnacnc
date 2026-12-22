@@ -26,7 +26,7 @@ export function ListaCorte({ filas, sel, setSel, numero, herrajes, notaFondo }: 
       <Titulo>Lista de corte</Titulo>
       <table className="w-full min-w-[620px] border-collapse text-[13px]">
         <thead>
-          <tr className="text-left text-[10px] uppercase tracking-[0.2em] text-white/40">
+          <tr className="text-left text-[11px] uppercase tracking-[0.12em] text-white/55">
             {["#", "Pieza", "Largo", "Ancho", "Grosor", "Cant.", "Material", "Canto", "Barrenos"].map((h) => (
               <th key={h} className="border-b border-white/10 px-2 py-2 font-semibold">
                 <T>{h}</T>

@@ -53,7 +53,11 @@ import { HojasAcomodadas } from "./HojasAcomodadas"
 import { useRetazos } from "./useRetazos"
 import { retazosDeAcomodo } from "@/lib/muebles/retazos"
 import { CatalogoMuebles } from "./CatalogoMuebles"
+import { ControlesVista } from "./ControlesVista"
 import { GrosorReal } from "./GrosorReal"
+import { type Debajo, FilaCelular } from "./FilaCelular"
+import { HistorialMueble } from "./HistorialMueble"
+import { PedirConIA } from "./PedirConIA"
 import { RecorteZoclo } from "./RecorteZoclo"
 import { useInterior } from "./useInterior"
 import { ListaCorte } from "./ListaCorte"
@@ -62,7 +66,7 @@ import { ReglasDelTaller, useReglasTaller } from "./ReglasTaller"
 import { reglasDeInicio, reglasValidas } from "@/lib/generador/reglasTaller"
 import { ArbolEstructura } from "./ArbolEstructura"
 import { arbolEstructura, nodoDe } from "@/lib/muebles/arbolEstructura"
-import { CuboVistas, Dato, Deslizador, Opcion, Pastilla, Titulo, BotonesPaneles } from "./PiezasUi"
+import { CuboVistas, Dato, Deslizador, Opcion, Titulo, BotonesPaneles } from "./PiezasUi"
 import { type Accion, type Sugerencia, buscarAhorroHoja, revisarRapido } from "@/lib/muebles/revisor"
 
 const ProgramaMuebles = dynamic(() => import("@/components/hetna/generador/programa/ProgramaMuebles").then((x) => x.ProgramaMuebles), { ssr: false })
@@ -140,6 +144,8 @@ export function EstudioMuebles() {
     if (n > 2) tomarFoto(refClave.current)
     setPaso(n)
     setEspacioSolo((e) => espacioDePaso(n, e))
+    // en el celular la página es larga: cada paso empieza desde arriba
+    window.scrollTo({ top: 0 })
   }
   // Cuarto completo (el Estudio de Muebles: varias paredes, plantillas, proyectos y PDF),
   // Un mueble (plantillas y parámetros), Avanzado (el editor pieza por pieza con el mueble de aquí) o Desde una foto
@@ -165,6 +171,8 @@ export function EstudioMuebles() {
   useEffect(() => {
     if ((MODOS as readonly string[]).includes(modoLiga || "")) setModo(modoLiga as Modo)
   }, [modoLiga])
+  // en el celular, debajo del 3D se ve una cosa a la vez: el catálogo o las medidas
+  const [debajo, setDebajo] = useState<Debajo>("muebles")
   const [pedido, setPedido] = useState("")
   const [pensando, setPensando] = useState(false)
   const [respuestaIA, setRespuestaIA] = useState<{ texto: string; error?: boolean; login?: boolean } | null>(null)
@@ -302,7 +310,7 @@ export function EstudioMuebles() {
   }, [])
 
   // ---------------- el mueble ----------------
-  // las reglas del taller (de este navegador) entran al armar; el diseño guardado no las lleva
+  // las reglas del taller (de este navegador o de su cuenta) entran al armar; el diseño guardado no las lleva
   const taller = useReglasTaller()
   const diferido = useDeferredValue(estado)
   const calculado = useMemo(() => (reglasDeInicio(taller.reglas) ? diferido : { ...diferido, reglas: reglasValidas(taller.reglas) }), [diferido, taller.reglas])
@@ -559,8 +567,15 @@ export function EstudioMuebles() {
     {otrosMontado && (
     <div className={`hs flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#0B0E13] text-[#E6ECF5] lg:h-[calc(100dvh-3.5rem)] ${modo === "cuarto" ? "hidden" : ""}`}>
       {/* barra del estudio */}
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-white/[0.08] px-4 py-2.5">
-        <div role="tablist" aria-label={t("Modo")} className="flex rounded-[10px] bg-white/[0.05] p-1">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-white/[0.08] px-3 py-2 sm:gap-x-6 sm:gap-y-2 sm:px-4 sm:py-2.5">
+        <select value={enMenu(modo)} onChange={(e) => elegirModo(e.target.value as Modo)} aria-label={t("Modo")} className="min-h-[40px] min-w-0 flex-[1_1_104px] cursor-pointer rounded-[9px] border border-[#F07A1A]/60 bg-[#121822] px-2 text-[13px] font-semibold text-white outline-none focus:border-[#F07A1A] sm:hidden">
+          {MODOS_MENU.map((x) => (
+            <option key={x} value={x}>
+              {t(nombreModo(x))}
+            </option>
+          ))}
+        </select>
+        <div role="tablist" aria-label={t("Modo")} className="hidden rounded-[10px] bg-white/[0.05] p-1 sm:flex">
           {MODOS_MENU.map((x) => (
             <button
               key={x}
@@ -568,7 +583,7 @@ export function EstudioMuebles() {
               role="tab"
               aria-selected={enMenu(modo) === x}
               onClick={() => elegirModo(x)}
-              className={`rounded-[7px] px-3 py-1.5 text-[12px] font-semibold transition ${enMenu(modo) === x ? "bg-[#F07A1A] text-[#0B0E13]" : "text-white/55 hover:text-white"}`}
+              className={`rounded-[7px] px-3 py-2 text-[12.5px] font-semibold transition ${enMenu(modo) === x ? "bg-[#F07A1A] text-[#0B0E13]" : "text-white/55 hover:text-white"}`}
             >
               <T>{nombreModo(x)}</T>
             </button>
@@ -580,13 +595,13 @@ export function EstudioMuebles() {
           onChange={(e) => setEstado((s) => ({ ...s, nombre: e.target.value.slice(0, 60) }))}
           onBlur={() => confirmar("Nombre", "opcion")}
           aria-label={t("Nombre del mueble")}
-          className="w-[190px] rounded-[6px] border border-transparent bg-transparent px-1.5 py-1 text-[14px] font-semibold tracking-wide text-white outline-none hover:border-white/15 focus:border-[#F07A1A]"
+          className="order-3 min-h-[36px] w-0 min-w-0 flex-[1_1_30%] rounded-[6px] border border-transparent bg-transparent px-1.5 py-1 text-[14px] font-semibold sm:order-none sm:w-[190px] sm:flex-none text-white outline-none hover:border-white/15 focus:border-[#F07A1A]"
         />
         )}
         {modo === "guiado" && (
         <>
         <BarraPasos paso={paso} alIr={irAPaso} espacio={espacio} alEspacio={setEspacio} avisos={sugerencias.filter((x) => x.nivel !== "info").length} />
-        <div className="flex items-center gap-3 font-mono text-[11.5px] tracking-wider text-white/55">
+        <div className="order-4 flex shrink-0 items-center gap-2 font-mono text-[11.5px] sm:order-none text-white/60 sm:gap-3 sm:tracking-wider">
           <span title={m.medidas.fondo > estado.fondo ? t(`Fondo total con puertas y frentes. El cuerpo mide ${mm(estado.fondo)} mm de fondo.`) : undefined}>
             {mm(m.medidas.ancho)} × {mm(m.medidas.fondo)} × {mm(m.medidas.alto)} mm
           </span>
@@ -628,39 +643,11 @@ export function EstudioMuebles() {
           />
         </div>
       ) : (
+      // en el celular: arriba el 3D (fijo mientras se diseña), abajo el catálogo o las medidas
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* izquierda: plantillas y componentes */}
-        <aside className={`flex w-full shrink-0 flex-col gap-5 border-b border-white/[0.08] p-4 lg:w-[248px] lg:overflow-y-auto lg:border-b-0 lg:border-r ${sinIzq ? "lg:hidden" : ""}`}>
-          <section>
-            <Titulo>Diseña con IA</Titulo>
-            <textarea
-              value={pedido}
-              onChange={(e) => setPedido(e.target.value.slice(0, 600))}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault()
-                  disenarConIA()
-                }
-              }}
-              rows={3}
-              placeholder={t("Ej.: ropero de 1.20 m de ancho con 2 puertas, estilo colonial")}
-              aria-label={t("Describe tu mueble")}
-              className="w-full resize-none rounded-[10px] border border-white/10 bg-white/[0.04] px-2.5 py-2 text-[12.5px] leading-snug text-white outline-none placeholder:text-white/35 focus:border-[#F07A1A]"
-            />
-            <button type="button" onClick={disenarConIA} disabled={pensando || pedido.trim().length < 3} className="mt-1.5 w-full rounded-[8px] bg-white/[0.08] px-3 py-2 text-[12px] font-semibold uppercase tracking-[0.16em] text-white transition hover:bg-[#F07A1A] hover:text-[#0B0E13] disabled:opacity-40">
-              {pensando ? t("Diseñando…") : t("Crear mueble")}
-            </button>
-            {respuestaIA && (
-              <p role="status" className={`m-0 mt-1.5 text-[11.5px] leading-snug ${respuestaIA.error ? "text-[#F6B8AE]" : "text-[#9FE0B5]"}`}>
-                <T>{respuestaIA.texto}</T>{" "}
-                {respuestaIA.login && (
-                  <Link href={`/${locale}/login`} className="underline">
-                    <T>Iniciar sesión</T>
-                  </Link>
-                )}
-              </p>
-            )}
-          </section>
+        <aside className={`order-3 w-full shrink-0 flex-col gap-5 p-4 lg:order-none lg:w-[248px] lg:overflow-y-auto border-white/[0.08] lg:border-r ${paso === 1 && debajo === "muebles" ? "flex" : "hidden lg:flex"} ${sinIzq ? "lg:!hidden" : ""}`}>
+          <PedirConIA pedido={pedido} alEscribir={setPedido} pensando={pensando} respuesta={respuestaIA} crear={disenarConIA} locale={locale} />
 
           <CatalogoMuebles plantilla={estado.plantilla} nombre={estado.nombre} alBlanco={elegirPlantilla} alDiseno={abrirDiseno} />
 
@@ -685,11 +672,11 @@ export function EstudioMuebles() {
         </aside>
 
         {/* centro */}
-        <section className="relative flex min-h-[62vh] min-w-0 flex-1 flex-col lg:min-h-0">
+        <section className={`order-1 flex min-w-0 flex-col lg:relative lg:order-none lg:min-h-0 lg:flex-1 ${espacio === "diseno" ? "sticky top-[104px] z-20 border-b border-white/[0.08] bg-[#0B0E13] sm:top-14 lg:top-auto lg:z-auto lg:border-b-0" : ""}`}>
           <div className={partido ? "flex min-h-0 flex-1 flex-col lg:flex-row" : "contents"}>
           {(espacio === "diseno" || dividir) && (
             <div className={`relative flex min-h-0 flex-1 flex-col bg-[#0F151E] ${partido ? "hidden min-w-0 overflow-hidden lg:flex lg:w-1/2 lg:flex-none lg:border-r lg:border-white/[0.08]" : ""}`}>
-              <div className="relative min-h-[320px] flex-1">
+              <div className="relative h-[34svh] min-h-[190px] [&_.cursor-grab]:!min-h-0 lg:h-auto lg:min-h-[320px] lg:flex-1">
               {ok ? (
                 <Mueble3D piezas={piezas3D} accesorios={m.accesorios} colocacion={escena?.colocacion} ambiente={escena?.ambiente} seleccion={sel} resaltar={resaltadas} explotar={explotar} abrir={abierto ? 1 : 0} aperturas={aperturas} capturar={captura} rayosX={rayosX} realista={realista} cotas={cotas && !realista && !abierto} editable={false} ajustar={ajustar} vista={vista} punto={interior.punto} tirable={interior.tirable} alSeleccionar={(i, p) => { setRama(null); setSel(i); interior.alTocar(i, p) }} />
               ) : (
@@ -710,22 +697,14 @@ export function EstudioMuebles() {
 
               </div>
 
-              {/* controles de la vista: en su franja, debajo del mueble */}
-              <div className="flex justify-center bg-[#0B0E13] px-3 pb-3 pt-1">
-              <div className="flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-2 rounded-[18px] border border-white/10 bg-white/[0.03] px-2.5 py-2 sm:gap-x-4 sm:rounded-full sm:px-4">
-                <label className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-white/55 sm:gap-2.5 sm:tracking-[0.22em]">
-                  <T>Explotar</T>
-                  <input type="range" min={0} max={1} step={0.01} value={explotar} onChange={(e) => setExplotar(Number(e.target.value))} className="hs-rango w-[92px] sm:w-[130px]" style={{ ["--p" as string]: `${explotar * 100}%` }} aria-label={t("Separar las piezas")} />
-                </label>
-                <span className="hidden h-4 w-px bg-white/12 sm:block" />
-                {interior.puedePoner && <Pastilla activo={!!interior.punto} onClick={interior.ponerRepisa}>+ Repisa</Pastilla>}
-                {aperturas && <Pastilla activo={abierto} onClick={() => setAbierto(!abierto)}>Abrir</Pastilla>}
-                <Pastilla activo={realista} onClick={() => setRealista(!realista)}>Realista</Pastilla>
-                <Pastilla activo={rayosX} onClick={() => setRayosX(!rayosX)}>Rayos X</Pastilla>
-                <Pastilla activo={cotas} onClick={() => setCotas(!cotas)}>Cotas</Pastilla>
-                <Pastilla activo={false} onClick={() => setAjustar((n) => n + 1)}>Encuadrar</Pastilla>
-              </div>
-              </div>
+              <ControlesVista explotar={explotar} alExplotar={setExplotar} deshacer={pos > 0 ? () => irA(pos - 1) : null} rehacer={pos < pasos.length - 1 ? () => irA(pos + 1) : null} botones={[
+                ...(interior.puedePoner ? [{ nombre: "+ Repisa", activo: !!interior.punto, tocar: interior.ponerRepisa }] : []),
+                ...(aperturas ? [{ nombre: "Abrir", activo: abierto, tocar: () => setAbierto(!abierto) }] : []),
+                { nombre: "Realista", activo: realista, tocar: () => setRealista(!realista) },
+                { nombre: "Rayos X", activo: rayosX, tocar: () => setRayosX(!rayosX) },
+                { nombre: "Cotas", activo: cotas, tocar: () => setCotas(!cotas) },
+                { nombre: "Encuadrar", activo: false, tocar: () => setAjustar((n) => n + 1) },
+              ]} />
             </div>
           )}
 
@@ -760,50 +739,21 @@ export function EstudioMuebles() {
                 <T>El número de cada pieza es el de la lista de corte y va grabado en la hoja. Separación de 8 mm entre piezas (fresa de 1/4″) y 10 mm de margen.</T>
               </p>
               {ok && acomodo && <RecortePiezas marcadas={danadas.filter((i) => i < m.piezas.length).map(fichaPieza)} elegida={sel !== null && sel < m.piezas.length && !danadas.includes(sel) ? fichaPieza(sel) : null} alMarcar={marcarDanada} alQuitar={marcarDanada} alLimpiar={() => setDanadas([])} recorte={recorte} hoja={hoja} sel={sel} alElegir={setSel} pagado={pagado} dxf={(r) => (pagado ? dxfHojas(r, recorte) : null)} nombreArchivo={nombreArchivo} alCam={(dxf) => mandarACam2D(`${nombreArchivo}-recorte.dxf`, dxf, locale, { espesor: grosorDe(estado) })} />}
-              {ok && acomodo && <RetazosTrabajo retazos={retazos} origen={estado.nombre || plantilla.nombre} inventario={misRetazos.inventario} cambiar={misRetazos.cambiar} fallo={misRetazos.fallo} recientes={misRetazos.recientes} usar={usarRetazos && retazosListos.length > 0} alUsar={setUsarRetazos} usados={[...acomodo.enRetazos, ...(recorte?.enRetazos || [])].map((r) => r.id)} hojasAhorradas={Math.max(0, (acomodoBase?.hojas.length || 0) - acomodo.hojas.length)} />}
+              {ok && acomodo && <RetazosTrabajo retazos={retazos} origen={estado.nombre || plantilla.nombre} inventario={misRetazos.inventario} cambiar={misRetazos.cambiar} fallo={misRetazos.fallo} cuenta={misRetazos.cuenta} locale={locale} recientes={misRetazos.recientes} usar={usarRetazos && retazosListos.length > 0} alUsar={setUsarRetazos} usados={[...acomodo.enRetazos, ...(recorte?.enRetazos || [])].map((r) => r.id)} hojasAhorradas={Math.max(0, (acomodoBase?.hojas.length || 0) - acomodo.hojas.length)} />}
             </div>
           )}
           </div>
 
-          {/* historial */}
-          <div className="flex items-center gap-4 border-t border-white/[0.08] px-4 py-2.5">
-            <span className="hidden text-[10px] font-semibold uppercase tracking-[0.28em] text-white/35 sm:block">
-              <T>Historial</T>
-            </span>
-            <button type="button" onClick={() => irA(pos - 1)} disabled={pos === 0} title={t("Deshacer (Ctrl+Z)")} aria-label={t("Deshacer")} className="text-[16px] text-white/60 hover:text-white disabled:opacity-25">
-              ↶
-            </button>
-            <button type="button" onClick={() => irA(pos + 1)} disabled={pos >= pasos.length - 1} title={t("Rehacer (Ctrl+Y)")} aria-label={t("Rehacer")} className="text-[16px] text-white/60 hover:text-white disabled:opacity-25">
-              ↷
-            </button>
-            <ol className="flex min-w-0 flex-1 items-center overflow-x-auto py-1" aria-label={t("Pasos del diseño")}>
-              {pasos.map((p, i) => {
-                const actual = i === pos, futuro = i > pos
-                return (
-                  <li key={i} className="flex shrink-0 items-center">
-                    {i > 0 && <span className={`h-px w-5 ${futuro ? "bg-white/10" : "bg-white/25"}`} />}
-                    <button type="button" onClick={() => irA(i)} title={`${i + 1}. ${t(p.etiqueta)}`} aria-label={`${t("Paso")} ${i + 1}: ${t(p.etiqueta)}`} aria-current={actual ? "step" : undefined} className="group relative grid h-5 w-5 place-items-center">
-                      <span
-                        className={`block h-[9px] w-[9px] border transition group-hover:scale-125 ${p.tipo === "inicio" ? "" : p.tipo === "opcion" ? "rotate-45" : "rounded-full"} ${
-                          actual ? "border-[#F07A1A] bg-[#F07A1A] shadow-[0_0_10px_#F07A1A]" : futuro ? "border-white/20" : "border-white/55"
-                        }`}
-                      />
-                    </button>
-                  </li>
-                )
-              })}
-            </ol>
+          <FilaCelular paso={paso} debajo={debajo} alDebajo={setDebajo} alIr={irAPaso} />
+
+          <HistorialMueble pasos={pasos} pos={pos} irA={irA}>
             <BotonesPaneles sinIzq={sinIzq} sinDer={sinDer} dividir={dividir} puedeDividir={espacio !== "diseno"} alIzq={() => setSinIzq(!sinIzq)} alDer={() => setSinDer(!sinDer)} alDividir={() => setDividir(!dividir)} />
-            <span className="shrink-0 font-mono text-[11px] tracking-wider text-white/45">
-              <span className="hidden text-white/70 md:inline"><T>{pasos[pos]?.etiqueta || ""}</T> · </span>
-              {String(pos + 1).padStart(2, "0")} / {String(pasos.length).padStart(2, "0")}
-            </span>
-          </div>
+          </HistorialMueble>
         </section>
 
         {/* derecha: parámetros y salida */}
-        <aside className={`flex w-full shrink-0 flex-col border-t border-white/[0.08] lg:w-[328px] lg:border-l lg:border-t-0 ${sinDer ? "lg:hidden" : ""}`}>
-          <div className="flex min-h-0 flex-1 flex-col gap-5 p-4 lg:overflow-y-auto">
+        <aside className={`contents lg:flex lg:w-[328px] lg:shrink-0 lg:flex-col border-white/[0.08] lg:border-l ${sinDer ? "lg:!hidden" : ""}`}>
+          <div className={`order-4 min-h-0 flex-col gap-5 p-4 lg:order-none lg:flex lg:flex-1 lg:overflow-y-auto ${paso === 1 && debajo === "muebles" ? "hidden" : "flex"}`}>
             {paso === 1 && (
             <>
             <section className="flex flex-col gap-3">
@@ -916,7 +866,7 @@ export function EstudioMuebles() {
 
             {paso === 2 && (
             <>
-            <ReglasDelTaller reglas={taller.reglas} guardar={taller.guardar} />
+            <ReglasDelTaller reglas={taller.reglas} guardar={taller.guardar} cuenta={taller.cuenta} locale={locale} />
             {frentes && (
               <section className="flex flex-col gap-2">
                 <Titulo>Jaladera</Titulo>
@@ -970,11 +920,13 @@ export function EstudioMuebles() {
           </div>
 
           {/* salida: completa en el paso 4; antes, el botón que lleva al paso que sigue */}
+          <div className="order-5 lg:order-none">
           {paso === 4 ? (
             <SalidasMueble ok={ok} plantilla={estado.plantilla} locale={locale} cobrando={cobrando} pagado={pagado} costo={costo} revisandoPresu={revisandoPresu} aviso={aviso} maquilar={maquilar} descargar={descargar} alCam={() => alCam()} verPresupuesto={verPresupuesto} alPlanos={() => abrirDoc(htmlPlanos(datosDoc()))} alEtiquetas={() => abrirDoc(htmlEtiquetas(datosDoc(), 1))} alCuarto={alCuarto} alAvanzado={() => { setVueltaAvanzado((n) => n + 1); setModo("avanzado") }} />
           ) : (
             <SiguientePaso paso={paso} alIr={irAPaso} />
           )}
+          </div>
         </aside>
       </div>
 

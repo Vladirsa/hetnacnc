@@ -46,14 +46,14 @@ export function BarraPasos({ paso, alIr, espacio, alEspacio, avisos }: Props) {
               title={t(x.nombre)}
               className={`relative flex min-h-[36px] items-center gap-1.5 rounded-[9px] border px-2 text-[11.5px] font-semibold transition sm:px-2.5 ${aqui ? "border-[#F07A1A] bg-[#F07A1A]/[0.1] text-white" : "border-white/12 text-white/55 hover:border-white/35 hover:text-white"}`}
             >
-              <span className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full text-[10.5px] font-bold ${aqui ? "bg-[#F07A1A] text-[#0B0E13]" : paso > x.n ? "bg-white/25 text-white" : "bg-white/10 text-white/60"}`}>{x.n}</span>
+              <span className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full text-[11px] font-bold ${aqui ? "bg-[#F07A1A] text-[#0B0E13]" : paso > x.n ? "bg-white/25 text-white" : "bg-white/10 text-white/60"}`}>{x.n}</span>
               {/* en el celular sólo el paso activo lleva nombre: caben los cuatro en una fila */}
               <span className={aqui ? "" : "hidden sm:inline"}>
                 <span className="2xl:hidden"><T>{x.corto}</T></span>
                 <span className="hidden 2xl:inline"><T>{x.nombre}</T></span>
               </span>
               {x.n === 3 && avisos > 0 && (
-                <span className="rounded-full bg-[#F25C54] px-1.5 py-px text-[10px] font-bold text-white" aria-label={`${avisos} ${t(avisos === 1 ? "aviso del Revisor" : "avisos del Revisor")}`}>
+                <span className="rounded-full bg-[#F25C54] px-1.5 py-px text-[11px] font-bold text-white" aria-label={`${avisos} ${t(avisos === 1 ? "aviso del Revisor" : "avisos del Revisor")}`}>
                   {avisos}
                 </span>
               )}

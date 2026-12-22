@@ -16,6 +16,13 @@ export const storeMueblesMiddlewares: MiddlewareRoute[] = [
     middlewares: [soloClientes],
   },
   {
+    // reglas del taller y retazos en la cuenta (lib/taller-muebles.ts): 200 retazos caben de sobra
+    method: ["GET", "POST"],
+    matcher: "/store/muebles/taller",
+    bodyParser: { sizeLimit: "200kb" },
+    middlewares: [soloClientes],
+  },
+  {
     method: ["POST"],
     matcher: "/store/muebles/descarga",
     middlewares: conCorreo,

@@ -1,12 +1,16 @@
 "use client"
 
 // «Reglas de mi taller» (Un mueble → Herrajes): las cinco medidas que cada taller ajusta a su
-// forma de trabajar. Se guardan en este navegador y valen para todos sus muebles.
+// forma de trabajar. Se guardan en este navegador y, con sesión, en su cuenta (useTallerCuenta.ts).
 // Cada una tiene mínimo y máximo: fuera de ahí el mueble dejaría de armar bien.
 import { useCallback, useEffect, useState } from "react"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
+import Link from "next/link"
+
 import { LIMITES_REGLAS, REGLAS_TALLER_INICIO, type ReglasTaller, reglasValidas } from "@/lib/generador/reglasTaller"
+
+import { type EstadoCuenta, useReglasEnCuenta } from "./useTallerCuenta"
 
 export const LLAVE_REGLAS = "hetna_reglas_taller_v1"
 /** Separación de corte entre piezas en la hoja (fresa de 6.35 mm + 2 mm): es del acomodo, no del mueble. */
@@ -29,7 +33,7 @@ function leer(): ReglasGuardadas {
   }
 }
 
-/** Las reglas del taller guardadas en este navegador. Antes de leerlas (y en el servidor) valen las de inicio. */
+/** Las reglas del taller: las de este navegador o, con sesión, las de su cuenta. Antes de leerlas (y en el servidor) valen las de inicio. */
 export function useReglasTaller() {
   const [reglas, setReglas] = useState<ReglasGuardadas>(INICIO)
   useEffect(() => {
@@ -40,7 +44,7 @@ export function useReglasTaller() {
     window.addEventListener("storage", alCambiar)
     return () => window.removeEventListener("storage", alCambiar)
   }, [])
-  const guardar = useCallback((r: ReglasGuardadas) => {
+  const poner = useCallback((r: unknown) => {
     const ok = validas(r)
     setReglas(ok)
     try {
@@ -49,7 +53,20 @@ export function useReglasTaller() {
       // sin permiso de guardar: valen mientras la página siga abierta
     }
   }, [])
-  return { reglas, guardar }
+  const { estado, cambiaron } = useReglasEnCuenta({ leer, aplicar: poner, inicio: INICIO })
+  const guardar = useCallback((r: ReglasGuardadas) => {
+    poner(r)
+    cambiaron()
+  }, [poner, cambiaron])
+  return { reglas, guardar, cuenta: estado }
+}
+
+const NOTA_CUENTA: Record<EstadoCuenta, string> = {
+  leyendo: "Valen para todos tus muebles de «Un mueble».",
+  "sin-cuenta": "Se guardan en este navegador y valen para todos tus muebles de «Un mueble».",
+  guardando: "Guardando en tu cuenta…",
+  guardado: "Guardadas en tu cuenta: valen en cualquier equipo donde entres.",
+  fallo: "No se pudo llegar a tu cuenta. Quedaron en este navegador y se vuelve a intentar al abrir.",
 }
 
 const FILAS: { k: keyof ReglasGuardadas; nombre: string; nota: string }[] = [
@@ -60,7 +77,7 @@ const FILAS: { k: keyof ReglasGuardadas; nombre: string; nota: string }[] = [
   { k: "separacionCorte", nombre: "Separación entre piezas en la hoja", nota: "El diámetro de tu fresa más 2 mm." },
 ]
 
-export function ReglasDelTaller({ reglas, guardar }: { reglas: ReglasGuardadas; guardar: (r: ReglasGuardadas) => void }) {
+export function ReglasDelTaller({ reglas, guardar, cuenta, locale }: { reglas: ReglasGuardadas; guardar: (r: ReglasGuardadas) => void; cuenta: EstadoCuenta; locale: string }) {
   const t = useT()
   const [abierto, setAbierto] = useState(false)
   const cambiadas = FILAS.filter((f) => reglas[f.k] !== INICIO[f.k]).length
@@ -73,7 +90,7 @@ export function ReglasDelTaller({ reglas, guardar }: { reglas: ReglasGuardadas; 
   return (
     <section>
       <button type="button" onClick={() => setAbierto(!abierto)} aria-expanded={abierto} className="flex min-h-[40px] w-full items-center justify-between gap-2 text-left">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-white/40">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/55">
           <T>Reglas de mi taller</T>
         </span>
         <span className="font-mono text-[11px] text-white/50">
@@ -102,8 +119,16 @@ export function ReglasDelTaller({ reglas, guardar }: { reglas: ReglasGuardadas; 
               </div>
             )
           })}
-          <p className="m-0 text-[11px] leading-snug text-white/45">
-            <T>Se guardan en este navegador y valen para todos tus muebles de «Un mueble».</T>
+          <p className="m-0 text-[11px] leading-snug text-white/45" aria-live="polite" data-testid="reglas-cuenta">
+            <T>{NOTA_CUENTA[cuenta]}</T>
+            {cuenta === "sin-cuenta" && (
+              <>
+                {" "}
+                <Link href={`/${locale}/login?volver=${encodeURIComponent(`/${locale}/cam/muebles?modo=guiado`)}`} className="underline">
+                  <T>Entra a tu cuenta para no perderlas</T>
+                </Link>
+              </>
+            )}
           </p>
           {cambiadas > 0 && (
             <button type="button" onClick={() => guardar(INICIO)} className="min-h-[36px] self-start rounded-[8px] border border-white/15 px-3 text-[12px] text-white/75 transition hover:border-white/40">

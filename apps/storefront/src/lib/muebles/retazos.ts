@@ -67,7 +67,7 @@ export function retazosDeAcomodo(grupos: { nombre: string; hojas: HojaAcomodada[
 export const areaRetazosM2 = (rs: { largo: number; ancho: number }[]) => rs.reduce((t, r) => t + (r.largo * r.ancho) / 1e6, 0)
 
 // ---------------------------------------------------------------------
-// Inventario «Mis retazos» (se guarda en el navegador del taller)
+// Inventario «Mis retazos» (en el navegador del taller y, con sesión, en su cuenta)
 // ---------------------------------------------------------------------
 
 export const LLAVE_RETAZOS = "hetna_retazos_v1"
