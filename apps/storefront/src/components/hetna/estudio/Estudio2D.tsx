@@ -29,6 +29,9 @@ import { compensarKerf, type Maquina2D, materialDeTexto, materialFab, revisar } 
 import { RevisionFabricacion } from "@/components/hetna/estudio/RevisionFabricacion"
 import { CAPA_OPERACION, dibujoPorOperacion, esDeRouter, MAQUINA_INICIO, velocidadesDe } from "@/lib/generador/simulacion"
 import { BotonesCam } from "@/components/hetna/generador/BotonesCam"
+import { HojasAlCam } from "@/components/hetna/cam/muebles/HojasAlCam"
+import { esCapaDeMueble } from "@/lib/cam/operaciones-de-capas"
+import { hojasDeDibujo } from "@/lib/muebles/hojasCam"
 import { useTemaClaro, useTinta } from "@/lib/hetna/tema-estudio"
 import { ReglaMm } from "@/components/hetna/estudio/ReglaMm"
 import { useDeshacerPanel } from "@/lib/hetna/deshacer-panel"
@@ -269,6 +272,10 @@ export function Estudio2D({
     () => (paraArchivo && paraArchivo.trazos.some((t) => esAnotacion(t.capa)) ? { ...paraArchivo, trazos: paraArchivo.trazos.filter((t) => !esAnotacion(t.capa)) } : paraArchivo),
     [paraArchivo],
   )
+
+  // las hojas de un mueble, una por una, para el CAM
+  const hojasMueble = useMemo(() => (dibujo && !camBloqueado ? hojasDeDibujo(dibujo.trazos) : []), [dibujo, camBloqueado])
+  const muebleSinHojas = !camBloqueado && !hojasMueble.length && !!dibujo?.trazos.some((t) => esCapaDeMueble((t.capa || "").split("@")[0]) || t.capa?.startsWith("CANTO_D"))
 
   // Simulación del corte: sólo para trabajos de láser (no con barrenos o ranuras de router)
   const conSimulacion = !!paraExportar?.trazos.length && !esDeRouter(paraExportar)
@@ -955,8 +962,17 @@ export function Estudio2D({
           {camBloqueado ? (
             <span className="text-[12px] text-[#8A97AB]">{camBloqueado}</span>
           ) : (
-            // al CAM no va el rótulo del material: es para leerlo, no para maquinarlo
-            <BotonesCam nombre={archivo} dxf={() => (alCam?.trazos.length ? dxf(alCam) : null)} stl={stl} />
+            <>
+              {/* un mueble va hoja por hoja, con sus operaciones puestas: todo junto, el CAM lo cortaría como contornos */}
+              {hojasMueble.length > 0 && <HojasAlCam hojas={hojasMueble} nombre={archivo} fresa={6} />}
+              {muebleSinHojas && (
+                <p className="m-0 text-[12.5px] leading-snug text-[#C9D2E0]" data-testid="cam-pide-hojas">
+                  <T>Prende «Acomodar las piezas en hojas» y aquí sale cada hoja lista para el CAM, con sus barrenos y ranuras a su profundidad.</T>
+                </p>
+              )}
+              {/* al CAM no va el rótulo del material: es para leerlo, no para maquinarlo */}
+              <BotonesCam nombre={archivo} dxf={hojasMueble.length > 0 || muebleSinHojas ? undefined : () => (alCam?.trazos.length ? dxf(alCam) : null)} stl={stl} />
+            </>
           )}
         </Seccion>
         <p className="m-0 mt-auto text-[11.5px] text-[#5B6880]"><T>Todo se calcula en tu navegador. Medidas en milímetros.</T></p>

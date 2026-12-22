@@ -13,6 +13,7 @@ import { type Aparato, type CajaAmbiente, type Colocacion, type FormaCocina, HAB
 import { type DisenoFrente, type MuebleCompleto, type TableroC, type Tirador, materialDe, muebleCompleto } from "@/lib/generador/componentes"
 import { type Frente, GABINETE_INICIO, type OpcionesGabinete, type TipoGabinete, gabinete } from "@/lib/generador/gabinete"
 import { type Trazo, dibujo } from "@/lib/generador/geo2d"
+import { muebleSinCanto } from "@/lib/generador/descuentoCanto"
 import { piezasTendidas } from "@/lib/generador/piezasTendidas"
 import { listaCorte, medidasPieza } from "@/lib/generador/planosTaller"
 import { TABLEROS_INICIO, type TipoUnion } from "@/lib/generador/tableros"
@@ -463,12 +464,14 @@ export function arbol(m: MuebleCompleto): GrupoArbol[] {
 export type RetazoDisponible = { id: string; material: string; largo: number; ancho: number; /** ¿la veta corre por su lado largo? (sin el dato, no se usa cuando se respeta la veta) */ vetaLargo?: boolean }
 /** Las piezas que se cortan en un retazo guardado, acomodadas en él. `largo` va en el sentido de la veta de la hoja (puede ser el lado corto del retazo). */
 export type RetazoUsado = { id: string; material: string; largo: number; ancho: number; hoja: HojaAcomodada }
-export type OpcionesAcomodo = { largo: number; ancho: number; separacion: number; margen: number; conVeta: boolean; etiquetas: boolean; copias?: number; veta?: (nombre: string) => Veta; /** `false`: no juntar frentes vecinos para seguir la veta */ vetaContinua?: boolean; /** retazos guardados: se llenan primero, del más chico al más grande */ retazos?: RetazoDisponible[]; /** sólo estas piezas (índices de mueble.piezas): para volver a cortar las que se dañaron */ solo?: number[]; /** número que ya lleva cada pieza (índice → número): el recorte la graba igual */ numero?: (indice: number) => number }
+export type OpcionesAcomodo = { largo: number; ancho: number; separacion: number; margen: number; conVeta: boolean; etiquetas: boolean; copias?: number; veta?: (nombre: string) => Veta; /** `false`: no juntar frentes vecinos para seguir la veta */ vetaContinua?: boolean; /** retazos guardados: se llenan primero, del más chico al más grande */ retazos?: RetazoDisponible[]; /** sólo estas piezas (índices de mueble.piezas): para volver a cortar las que se dañaron */ solo?: number[]; /** número que ya lleva cada pieza (índice → número): el recorte la graba igual */ numero?: (indice: number) => number; /** grueso del canto que se descuenta en cada orilla enchapada (0: no se descuenta) */ canto?: number }
 export type GrupoHojas = { nombre: string; hojas: HojaAcomodada[]; aprovechamiento: number }
 /** `hojas` son sólo las hojas nuevas; lo que va en retazos guardados está en `enRetazos`. */
 export type AcomodoMueble = { grupos: GrupoHojas[]; hojas: HojaAcomodada[]; piezas: number; noCaben: string[]; aprovechamiento: number; trazos: Trazo[]; enRetazos: RetazoUsado[]; /** frentes que se cortan juntos para que la veta siga de uno al otro (índices de mueble.piezas) */ vetaContinua: number[][] }
 
-export function acomodarMueble(m: MuebleCompleto, o: OpcionesAcomodo): AcomodoMueble {
+export function acomodarMueble(terminado: MuebleCompleto, o: OpcionesAcomodo): AcomodoMueble {
+  // en la hoja van las piezas a su medida de corte
+  const m = muebleSinCanto(terminado, o.canto)
   const grupos = new Map<string, { nombre: string; idx: number[] }>()
   m.piezas.forEach((p, i) => {
     const g = Math.round(p.grosor * 10) / 10

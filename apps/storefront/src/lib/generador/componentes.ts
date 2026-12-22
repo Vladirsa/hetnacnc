@@ -521,6 +521,10 @@ export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleComp
     if (p.rol === "puerta" || p.rol === "frente" || p.rol === "cubierta") {
       canto += 2 * (a + b)
       p.cantoLados = ["u0", "u1", "v0", "v1"]
+    } else if (p.rol === "repisa" && p.plano === "horizontal") {
+      // la orilla del frente de la repisa se ve (sobre todo sin puertas)
+      canto += a
+      p.cantoLados = ["v0"]
     } else if (p.rol === "estructura") {
       // la orilla del frente: lateral (u = Y) y horizontal (v = Y) tocan el frente con su lado de largo b o a
       if (p.plano === "lateral" && Math.abs(Math.min(...us) - yFrente) < 25) {

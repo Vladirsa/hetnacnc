@@ -1,5 +1,6 @@
 // Las hojas de un mueble, una por una, para maquinarlas: cada una desde su esquina (0, 0), con su
 // material y su grosor. En el dibujo completo van una debajo de otra y así no caben en la máquina.
+import type { OrillaHoja } from "@/lib/generador/acomodoHojas"
 import type { MuebleCompleto } from "@/lib/generador/componentes"
 import type { Trazo } from "@/lib/generador/geo2d"
 import { piezasTendidas } from "@/lib/generador/piezasTendidas"
@@ -31,20 +32,40 @@ export function hojasParaCam(m: MuebleCompleto, a: AcomodoMueble): HojaCam[] {
     return [...rz.map((r) => ({ nombre: `${g.nombre} · retazo ${Math.round(r.largo)} × ${Math.round(r.ancho)}`, colocadas: r.hoja.colocadas })), ...g.hojas.map((h, i) => ({ nombre: `${g.nombre} · hoja ${i + 1} de ${g.hojas.length}`, colocadas: h.colocadas }))]
   })
   if (lista.length !== orillas.length) return []
-  const eps = 0.5
   return lista.map((h, k) => {
     const o = orillas[k]
     const trazos: Trazo[] = []
     for (const t of a.trazos) {
       if (t.capa === "hoja" || !t.pts.length) continue
-      const c = caja(t.pts as P[])
-      // lo que está dentro de la hoja; el rótulo del material va afuera y no se maquina
-      if (c.x0 < o.x0 - eps || c.x1 > o.x1 + eps || c.y0 < o.y0 - eps || c.y1 > o.y1 + eps) continue
+      if (!dentro(t, o)) continue
       // el nombre que el taller le puso a un herraje no cambia lo que es el barreno
       trazos.push({ ...t, capa: t.capa?.split("@")[0], pts: (t.pts as P[]).map(([x, y]) => [x - o.x0, y - o.y0] as P) })
     }
     const g = m.piezas[Number(h.colocadas[0]?.id.slice(1))]?.grosor ?? 0
     return { nombre: h.nombre, clave: slug(h.nombre), grosor: Math.round(g * 10) / 10, largo: o.x1 - o.x0, ancho: o.y1 - o.y0, piezas: h.colocadas.length, trazos }
+  })
+}
+
+/** ¿El trazo es de esta hoja? Lo que va afuera (el rótulo del material) no se maquina. */
+const dentro = (t: Trazo, o: ReturnType<typeof caja>, eps = 0.5) => {
+  const c = caja(t.pts as P[])
+  return c.x0 >= o.x0 - eps && c.x1 <= o.x1 + eps && c.y0 >= o.y0 - eps && c.y1 <= o.y1 + eps
+}
+
+/**
+ * Las hojas de un dibujo ya acomodado (Cuarto completo, Diseño libre, Desde una foto): cada orilla
+ * trae escrito su material y cuántas piezas lleva (acomodoHojas.ts). Sin orillas con nombre, ninguna.
+ */
+export function hojasDeDibujo(trazos: Trazo[]): HojaCam[] {
+  const orillas = trazos.filter((t) => t.capa === "hoja") as OrillaHoja[]
+  return orillas.flatMap((h) => {
+    if (!h.hoja) return []
+    const o = caja(h.pts as P[]), nombre = h.hoja.nombre
+    // «Melamina blanca 18 mm · hoja 1 de 4»: el grosor es lo último antes de «mm»
+    const grosor = Number(/([\d.]+) mm · /.exec(nombre)?.[1])
+    if (!(grosor > 0)) return []
+    const suyos = trazos.filter((t) => t.capa !== "hoja" && t.pts.length > 0 && dentro(t, o))
+    return [{ nombre, clave: slug(nombre), grosor, largo: o.x1 - o.x0, ancho: o.y1 - o.y0, piezas: h.hoja.piezas, trazos: suyos.map((t) => ({ ...t, capa: t.capa?.split("@")[0], pts: (t.pts as P[]).map(([x, y]) => [x - o.x0, y - o.y0] as P) })) }]
   })
 }
 

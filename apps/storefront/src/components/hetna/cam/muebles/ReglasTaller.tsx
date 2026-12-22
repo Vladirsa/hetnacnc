@@ -1,6 +1,6 @@
 "use client"
 
-// «Reglas de mi taller» (Un mueble → Herrajes): las cinco medidas que cada taller ajusta a su
+// «Reglas de mi taller» (Un mueble → Herrajes): las medidas que cada taller ajusta a su
 // forma de trabajar. Se guardan en este navegador y, con sesión, en su cuenta (useTallerCuenta.ts).
 // Cada una tiene mínimo y máximo: fuera de ahí el mueble dejaría de armar bien.
 import { useCallback, useEffect, useState } from "react"
@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react"
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import Link from "next/link"
 
+import { GRUESO_CANTO } from "@/lib/generador/descuentoCanto"
 import { LIMITES_REGLAS, REGLAS_TALLER_INICIO, type ReglasTaller, reglasValidas } from "@/lib/generador/reglasTaller"
 
 import { type EstadoCuenta, useReglasEnCuenta } from "./useTallerCuenta"
@@ -16,13 +17,17 @@ export const LLAVE_REGLAS = "hetna_reglas_taller_v1"
 /** Separación de corte entre piezas en la hoja (fresa de 6.35 mm + 2 mm): es del acomodo, no del mueble. */
 export const SEPARACION_CORTE = { inicio: 8.35, min: 5, max: 14, paso: 0.25 }
 
-export type ReglasGuardadas = ReglasTaller & { separacionCorte: number }
-const INICIO: ReglasGuardadas = { ...REGLAS_TALLER_INICIO, separacionCorte: SEPARACION_CORTE.inicio }
+export type ReglasGuardadas = ReglasTaller & { separacionCorte: number; gruesoCanto: number }
+const INICIO: ReglasGuardadas = { ...REGLAS_TALLER_INICIO, separacionCorte: SEPARACION_CORTE.inicio, gruesoCanto: GRUESO_CANTO.inicio }
 
+// las dos son del corte, no del mueble: cambiarlas no cobra otra vez un diseño ya pagado
+const enLimite = (x: unknown, l: { inicio: number; min: number; max: number }) => {
+  const n = Number(x ?? NaN)
+  return Number.isFinite(n) ? Math.round(Math.max(l.min, Math.min(l.max, n)) * 100) / 100 : l.inicio
+}
 const validas = (r: unknown): ReglasGuardadas => {
   const o = (r && typeof r === "object" ? r : {}) as Partial<ReglasGuardadas>
-  const s = Number(o.separacionCorte)
-  return { ...reglasValidas(o), separacionCorte: Number.isFinite(s) ? Math.round(Math.max(SEPARACION_CORTE.min, Math.min(SEPARACION_CORTE.max, s)) * 100) / 100 : SEPARACION_CORTE.inicio }
+  return { ...reglasValidas(o), separacionCorte: enLimite(o.separacionCorte, SEPARACION_CORTE), gruesoCanto: enLimite(o.gruesoCanto, GRUESO_CANTO) }
 }
 
 function leer(): ReglasGuardadas {
@@ -75,13 +80,14 @@ const FILAS: { k: keyof ReglasGuardadas; nombre: string; nota: string }[] = [
   { k: "orillaCazoleta", nombre: "Cazoleta a la orilla", nota: "Del centro del barreno de 35 mm a la orilla de la puerta." },
   { k: "holguraRepisa", nombre: "Juego de repisa movible (por lado)", nota: "Para que la repisa entre y salga sin forzar." },
   { k: "separacionCorte", nombre: "Separación entre piezas en la hoja", nota: "El diámetro de tu fresa más 2 mm." },
+  { k: "gruesoCanto", nombre: "Descontar el grueso del canto", nota: "En 0 se corta a medida final. Con canto de 1 o 2 mm, la pieza se corta más chica en cada orilla que lo lleva." },
 ]
 
 export function ReglasDelTaller({ reglas, guardar, cuenta, locale }: { reglas: ReglasGuardadas; guardar: (r: ReglasGuardadas) => void; cuenta: EstadoCuenta; locale: string }) {
   const t = useT()
   const [abierto, setAbierto] = useState(false)
   const cambiadas = FILAS.filter((f) => reglas[f.k] !== INICIO[f.k]).length
-  const limite = (k: keyof ReglasGuardadas) => (k === "separacionCorte" ? SEPARACION_CORTE : LIMITES_REGLAS[k])
+  const limite = (k: keyof ReglasGuardadas) => (k === "separacionCorte" ? SEPARACION_CORTE : k === "gruesoCanto" ? GRUESO_CANTO : LIMITES_REGLAS[k])
   const mover = (k: keyof ReglasGuardadas, d: number) => {
     const l = limite(k)
     guardar({ ...reglas, [k]: Math.round(Math.max(l.min, Math.min(l.max, reglas[k] + d * l.paso)) * 100) / 100 })

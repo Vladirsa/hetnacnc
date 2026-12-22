@@ -18,9 +18,12 @@ type Props = {
   herrajes: { nombre: string; cantidad: number }[]
   /** aclaración cuando el fondo total no es el que se eligió (puertas y frentes suman) */
   notaFondo: string | null
+  /** medida a la que se corta una pieza cuando el taller descuenta el canto (null: igual que la final) */
+  corte: ((indice: number) => { largo: number; ancho: number }) | null
+  gruesoCanto: number
 }
 
-export function ListaCorte({ filas, sel, setSel, numero, herrajes, notaFondo }: Props) {
+export function ListaCorte({ filas, sel, setSel, numero, herrajes, notaFondo, corte, gruesoCanto }: Props) {
   return (
     <>
       <Titulo>Lista de corte</Titulo>
@@ -37,6 +40,7 @@ export function ListaCorte({ filas, sel, setSel, numero, herrajes, notaFondo }: 
         <tbody>
           {filas.map((f, i) => {
             const elegida = sel !== null && f.nums.includes(sel + 1)
+            const mc = corte?.(f.nums[0] - 1)
             const nums = f.nums.map((n) => numero(n - 1)).sort((a, b) => a - b)
             return (
               <tr key={i} onClick={() => setSel(f.nums[0] - 1)} className={`cursor-pointer border-b border-white/[0.06] transition hover:bg-white/[0.04] ${elegida ? "bg-[#F07A1A]/[0.08]" : ""}`}>
@@ -48,8 +52,8 @@ export function ListaCorte({ filas, sel, setSel, numero, herrajes, notaFondo }: 
                   <T>{f.nombres[0]}</T>
                   {f.nombres.length > 1 && <span className="text-white/45"> +{f.nombres.length - 1}</span>}
                 </td>
-                <td className="px-2 py-2 font-mono text-white">{f.largo}</td>
-                <td className="px-2 py-2 font-mono text-white">{f.ancho}</td>
+                <td className="px-2 py-2 font-mono text-white">{f.largo}{mc && mc.largo !== f.largo && <span className="block text-[11px] text-[#F7A45C]">{mc.largo}</span>}</td>
+                <td className="px-2 py-2 font-mono text-white">{f.ancho}{mc && mc.ancho !== f.ancho && <span className="block text-[11px] text-[#F7A45C]">{mc.ancho}</span>}</td>
                 <td className="px-2 py-2 font-mono text-white/70">{f.grosor}</td>
                 <td className="px-2 py-2 font-mono text-[#F7A45C]">×{f.nums.length}</td>
                 <td className="whitespace-nowrap px-2 py-2 text-white/70"><T>{f.material}</T></td>
@@ -63,6 +67,11 @@ export function ListaCorte({ filas, sel, setSel, numero, herrajes, notaFondo }: 
       <p className="mt-3 text-[12px] text-white/40">
         <T>Canto: L = orillas largas, C = orillas cortas. Medidas en mm. «+2» junto al nombre: hay otras piezas iguales (pasa el cursor para verlas).</T>
       </p>
+      {corte && (
+        <p className="mt-1.5 text-[12px] text-[#F7A45C]">
+          <T>{`En naranja, la medida de corte: ya se descontaron ${gruesoCanto} mm en cada orilla con canto.`}</T>
+        </p>
+      )}
       {notaFondo && (
         <p className="mt-1.5 text-[12px] text-white/40">
           <T>{notaFondo}</T>

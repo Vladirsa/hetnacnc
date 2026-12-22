@@ -2,6 +2,7 @@
 // a PDF (sin servidor): planos de taller (vistas acotadas, lista de corte y un
 // plano por pieza con sus barrenos), etiquetas con QR por pieza y presupuesto.
 import { conCaraArriba } from "./caraArriba"
+import { piezaSinCanto } from "./descuentoCanto"
 import { type MuebleCompleto, type PiezaMueble, type TableroC, materialDe } from "./componentes"
 import { svgQR } from "./qr"
 
@@ -136,12 +137,20 @@ export type DatosDoc = {
   caraArriba?: boolean
   /** Número que lleva grabado cada pieza en la hoja (índice de m.piezas → número). Sin él, su lugar en la lista + 1. */
   numero?: (indice: number) => number
+  /** Milímetros que se descuentan en cada orilla con canto al cortar (0 o sin dato: no se descuenta). */
+  gruesoCanto?: number
   /** Liga que abre la pieza en el celular (va en el QR de su etiqueta). Sin ella, el QR lleva sólo el texto de la pieza. */
   ligaPieza?: (indice: number) => string
 }
 
 /** El número de la pieza en planos y etiquetas: el mismo que va grabado en la hoja de corte. */
 const numeroDePieza = (d: DatosDoc, indice: number) => d.numero?.(indice) ?? indice + 1
+
+/** La medida de corte debajo de la final, cuando el taller descuenta el canto. */
+const deCorte = (d: DatosDoc, f: { nums: number[]; largo: number; ancho: number }, k: "largo" | "ancho") => {
+  const v = d.gruesoCanto ? medidasPieza(piezaSinCanto(d.m.piezas[f.nums[0] - 1], d.gruesoCanto))[k] : f[k]
+  return v === f[k] ? "" : `<div class="nota">corte ${v}</div>`
+}
 
 const encabezado = (d: DatosDoc, sub: string) =>
   `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px"><div><h1>${esc(d.nombre)}</h1><div class="gris">${esc(sub)}</div></div><div class="gris" style="text-align:right">${d.taller ? `<b>${esc(d.taller)}</b><br>` : ""}${esc(d.fecha || new Date().toLocaleDateString("es-MX"))}</div></div>`
@@ -160,8 +169,8 @@ export function htmlPlanos(d: DatosDoc): string {
   c += `</div></div><p class="nota">Medidas en milímetros. Colores: estructura, puertas y frentes (azul), fondo (café), cubierta (gris).</p></section>`
   // hoja 2: lista de corte
   c += `<section class="hoja">${encabezado(d, "Lista de corte")}<table style="margin-top:8px"><tr><th>#</th><th>Pieza</th><th>Cant.</th><th>Largo</th><th>Ancho</th><th>Grosor</th><th>Material</th><th>Canto</th><th>Barr.</th></tr>`
-  c += lista.map((f) => `<tr><td>${f.nums.map((n) => numeroDePieza(d, n - 1)).sort((a, b) => a - b).join(", ")}</td><td>${esc(f.nombres.join(" / "))}<div class="nota">${esc(ROL[f.rol] || f.rol)}</div></td><td class="n">${f.nums.length}</td><td class="n">${f.largo}</td><td class="n">${f.ancho}</td><td class="n">${f.grosor}</td><td>${esc(f.material)}</td><td>${f.canto}</td><td class="n">${f.barrenos || ""}</td></tr>`).join("")
-  c += `</table><p class="nota">Canto: L = orillas largas, C = orillas cortas con canto. Las medidas son finales (sin descontar el grueso del canto). El número de pieza (#) es el de las etiquetas y los planos.</p></section>`
+  c += lista.map((f) => `<tr><td>${f.nums.map((n) => numeroDePieza(d, n - 1)).sort((a, b) => a - b).join(", ")}</td><td>${esc(f.nombres.join(" / "))}<div class="nota">${esc(ROL[f.rol] || f.rol)}</div></td><td class="n">${f.nums.length}</td><td class="n">${f.largo}${deCorte(d, f, "largo")}</td><td class="n">${f.ancho}${deCorte(d, f, "ancho")}</td><td class="n">${f.grosor}</td><td>${esc(f.material)}</td><td>${f.canto}</td><td class="n">${f.barrenos || ""}</td></tr>`).join("")
+  c += `</table><p class="nota">Canto: L = orillas largas, C = orillas cortas con canto. ${d.gruesoCanto ? `Las medidas son finales; «corte» es la medida a la que se corta, ya con ${d.gruesoCanto} mm menos en cada orilla con canto (así van los archivos de corte).` : "Las medidas son finales (sin descontar el grueso del canto)."} El número de pieza (#) es el de las etiquetas y los planos.</p></section>`
   // planos por pieza (dos por hoja)
   for (let i = 0; i < m.piezas.length; i += 2) {
     c += `<section class="hoja">${i === 0 ? encabezado(d, "Plano de cada pieza") : ""}`
