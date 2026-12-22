@@ -1,6 +1,10 @@
 // Inglés del «Revisor del diseño» y del árbol de estructura de Un mueble (components/hetna/cam/muebles/RevisorDiseno.tsx
 // y lib/muebles/revisor.ts). Las frases con números se traducen con reglas.
 export const EN_REVISOR: Record<string, string> = {
+  "Descontar el grueso del canto": "Deduct edge band thickness",
+  "En 0 se corta a medida final. Con canto de 1 o 2 mm, la pieza se corta más chica en cada orilla que lo lleva.": "At 0 parts are cut to final size. With 1 or 2 mm banding, each banded edge is cut smaller.",
+  "El número de cada pieza es el de la lista de corte y va grabado en la hoja, con 10 mm de margen.": "Each part number matches the cut list and is engraved on the sheet, with a 10 mm margin.",
+  "Separación entre piezas": "Spacing between parts",
   "Costo del material": "Material cost",
   "Ver y cambiar precios": "See and change prices",
   "Ocultar precios": "Hide prices",
@@ -218,6 +222,8 @@ export const EN_REVISOR: Record<string, string> = {
 }
 
 export const REGLAS_REVISOR: [RegExp, string][] = [
+  [/^Ya se descontaron ([\d.]+) mm en cada orilla con canto\.$/, "$1 mm already deducted on each banded edge."],
+  [/^En naranja, la medida de corte: ya se descontaron ([\d.]+) mm en cada orilla con canto\.$/, "In orange, the cut size: $1 mm already deducted on each banded edge."],
   [/^1 cosa no tiene precio y no está sumada\.$/, "1 item has no price and is not included."],
   [/^(\d+) cosas no tienen precio y no están sumadas\.$/, "$1 items have no price and are not included."],
   [/^Hoja (\d+) de (\d+)$/, "Sheet $1 of $2"],
