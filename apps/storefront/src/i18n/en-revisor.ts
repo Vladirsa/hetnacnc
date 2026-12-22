@@ -1,6 +1,15 @@
 // Inglés del «Revisor del diseño» y del árbol de estructura de Un mueble (components/hetna/cam/muebles/RevisorDiseno.tsx
 // y lib/muebles/revisor.ts). Las frases con números se traducen con reglas.
 export const EN_REVISOR: Record<string, string> = {
+  "Cada hoja es un programa. Se abre con barrenos, ranuras y cortes ya puestos a su profundidad.": "Each sheet is one program. It opens with drilling, grooves and cuts already set to their depth.",
+  "Al CAM": "To CAM",
+  "Abriendo…": "Opening…",
+  "Mi mesa recibe la hoja acostada (el largo en X)": "My table takes the sheet sideways (length along X)",
+  "El cero va en la esquina de la hoja.": "Zero goes at the corner of the sheet.",
+  "Revisa la fresa y simula antes de cortar.": "Check the bit and simulate before cutting.",
+  "Los barrenos de la cara de abajo no van en el programa: voltea esas piezas y hazlos aparte.": "Holes on the bottom face are not in the program: flip those parts and drill them separately.",
+  "Los barrenos del canto se hacen con taladro y guía.": "Edge holes are made with a drill and a jig.",
+  "No se pudo pasar al CAM. Descarga el DXF y súbelo en el CAM 2D.": "Could not send it to the CAM. Download the DXF and upload it in the 2D CAM.",
   "Revisor del diseño": "Design reviewer",
   "Valen para todos tus muebles de «Un mueble».": "Used for all your “One piece” furniture.",
   "Guardando en tu cuenta…": "Saving to your account…",
@@ -198,6 +207,9 @@ export const EN_REVISOR: Record<string, string> = {
 }
 
 export const REGLAS_REVISOR: [RegExp, string][] = [
+  [/^Hoja (\d+) de (\d+)$/, "Sheet $1 of $2"],
+  [/^Retazo (\d+) × (\d+)$/, "Offcut $1 × $2"],
+  [/^Pieza (\d+) · (.+)$/, "Part $1 · $2"],
   [/^Repisa a (\d+) mm$/, "Shelf at $1 mm"],
   [/^División a (\d+) mm$/, "Divider at $1 mm"],
   [/^La veta sigue de un frente al otro en (\d+) grupos$/, "The grain runs on from one front to the next in $1 groups"],
