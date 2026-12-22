@@ -8,7 +8,15 @@ import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { mandarHojaAlCam } from "@/lib/muebles/hojaAlCam"
 import type { HojaCam } from "@/lib/muebles/hojasCam"
 
-type Props = { hojas: HojaCam[]; nombre: string; fresa: number }
+type Props = {
+  hojas: HojaCam[]
+  nombre: string
+  fresa: number
+  /** Lo que va arriba del botón de cada hoja (su grosor, cuando el archivo no lo trae) */
+  antes?: (i: number) => React.ReactNode
+  /** Hojas que todavía no se pueden abrir */
+  espera?: (i: number) => boolean
+}
 
 const LLAVE = "hetna_hoja_cam_acostada"
 const leerAcostada = () => {
@@ -19,7 +27,7 @@ const leerAcostada = () => {
   }
 }
 
-export function HojasAlCam({ hojas, nombre, fresa }: Props) {
+export function HojasAlCam({ hojas, nombre, fresa, antes, espera }: Props) {
   const t = useT()
   const [acostada, setAcostada] = useState(leerAcostada)
   const [abriendo, setAbriendo] = useState<number | null>(null)
@@ -52,7 +60,8 @@ export function HojasAlCam({ hojas, nombre, fresa }: Props) {
           const esHoja = /^(hoja|retazo)/.test(cual)
           return (
           <li key={i}>
-            <button type="button" onClick={() => void abrir(i)} disabled={abriendo !== null} className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[8px] border border-white/15 px-3 py-1.5 text-left transition hover:border-[#F07A1A] disabled:opacity-50">
+            {antes?.(i)}
+            <button type="button" onClick={() => void abrir(i)} disabled={abriendo !== null || !!espera?.(i)} className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[8px] border border-white/15 px-3 py-1.5 text-left transition hover:border-[#F07A1A] disabled:opacity-50">
               <span className="min-w-0">
                 <span className="block text-[12.5px] font-semibold text-white"><T>{esHoja ? cual[0].toUpperCase() + cual.slice(1) : h.nombre}</T></span>
                 <span className="block text-[11px] text-white/55">{esHoja && <><T>{material}</T> · </>}{h.piezas} {t(h.piezas === 1 ? "pieza" : "piezas")}</span>

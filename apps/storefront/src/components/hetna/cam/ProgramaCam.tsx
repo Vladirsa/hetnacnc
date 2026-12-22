@@ -29,6 +29,7 @@ const DisenadorVectorial = dynamic(() => import("./disenador/DisenadorVectorial"
 const EstudioMuebles = dynamic(() => import("./muebles/EstudioMuebles").then((m) => m.EstudioMuebles), { loading: Cargando })
 const EstudioAccesorios = dynamic(() => import("./accesorios/EstudioAccesorios").then((m) => m.EstudioAccesorios), { loading: Cargando })
 const EstudioCam2D = dynamic(() => import("./EstudioCam2D").then((m) => m.EstudioCam2D), { loading: Cargando })
+const GuardiaDxfMueble = dynamic(() => import("./muebles/GuardiaDxfMueble").then((m) => m.GuardiaDxfMueble), { loading: Cargando })
 const MarcoLaboratorio = dynamic(() => import("./lab/MarcoLaboratorio").then((m) => m.MarcoLaboratorio), { loading: Cargando })
 const EstudioTorno = dynamic(() => import("./torno/EstudioTorno").then((m) => m.EstudioTorno), { loading: Cargando })
 const SimuladorModos = dynamic(() => import("@/components/hetna/simulador/SimuladorModos").then((m) => m.SimuladorModos), { loading: Cargando })
@@ -94,7 +95,7 @@ export function ProgramaCam({ locale, publishableKey, children }: { locale: stri
       {panel("disenar", <DisenadorVectorial />)}
       {panel("muebles", <EstudioMuebles />)}
       {panel("accesorios", <EstudioAccesorios />)}
-      {panel("subir", <EstudioCam2D />)}
+      {panel("subir", <GuardiaDxfMueble><EstudioCam2D /></GuardiaDxfMueble>)}
       {panel("lab", <MarcoLaboratorio locale={locale} publishableKey={publishableKey} pantallaCompleta />)}
       {panel(
         "torno",
