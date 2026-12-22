@@ -503,6 +503,17 @@ export const HERRAMIENTAS_DISENO: HerramientaDiseno[] = [
     meta: "Soporte de celular por capas para láser o router: a la medida de tu funda y tu ángulo. DXF y SVG gratis.",
   },
   {
+    slug: "calendario-perpetuo",
+    nombre: "Calendario perpetuo",
+    texto: "Se corta una vez y sirve todos los años: cubos de escritorio, ventana con el mes completo o fichas que cuelgan.",
+    icono: "generador",
+    acceso: "gratis",
+    titulo: "Calendario perpetuo para corte láser, router o plasma (DXF gratis)",
+    descripcion:
+      "Elige entre tres modelos: cubos de escritorio con sus barras de meses, el mes completo con una regla que corre detrás de una ventana, o fichas grandes que cuelgan de tornillos. Pon el nombre, el tamaño y el grueso de tu material y salen todas las piezas listas para cortar, con la vista del calendario armado en la fecha que quieras. Las fichas también salen con los números calados para plasma, por calibre, y para impresión 3D. DXF, SVG o PDF.",
+    meta: "Calendario perpetuo de cubos, ventana o fichas para láser, router, plasma por calibre o 3D. Con tu nombre. DXF y SVG gratis.",
+  },
+  {
     slug: "adornos-apellido",
     nombre: "Adornos navideños con apellido",
     texto: "Escribe \"Rivera\" o \"Sánchez\" y elige la forma: una pieza por familia, lista para cortar.",
@@ -712,7 +723,7 @@ export const ESTUDIOS: Record<Estudio, { nombre: string; herramientas: { slug: s
     herramientas: [
       { slug: "adornos-apellido", corto: "Navidad" }, // con apellido + esfera con nombre + copo + discos + árbol; temporada
       { slug: "letreros-fiesta", corto: "Fiestas" }, // letreros y toppers de cada temporada + corona de Reyes
-      { slug: "posavasos-nombre", corto: "Mesa y casa" }, // posavasos + cruz + laberinto + soporte de celular
+      { slug: "posavasos-nombre", corto: "Mesa y casa" }, // posavasos + cruz + laberinto + soporte de celular + calendario perpetuo
       { slug: "caja-con-juntas", corto: "Cajas" },
       { slug: "vectorizador", corto: "Imagen" }, // vectorizador + foto a grabado + litofanía
       { slug: "letreros", corto: "Letreros y placas" }, // letreros + esténcil + código QR
@@ -762,6 +773,7 @@ export const PESTANA_DE_MODO: Record<string, string> = {
   "cruz-nombre": "posavasos-nombre",
   laberinto: "posavasos-nombre",
   "soporte-celular": "posavasos-nombre",
+  "calendario-perpetuo": "posavasos-nombre",
   // Navidad
   "esferas-navidad": "adornos-apellido",
   "copos-nieve": "adornos-apellido",

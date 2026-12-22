@@ -17,13 +17,14 @@ litofanía, celosías, Voronoi, desarrollo de lámina, modelos 3D, relojes, marc
 
 Agregado en esta ronda (mesa y casa): **posavasos con nombre, cruz con nombre y base, laberinto,
 soporte de celular**. Después: **imagen multicapa** (una foto o dibujo en 2 a 5 capas, con efecto
-mandala), para las cinco máquinas.
+mandala), para las cinco máquinas. Y **calendario perpetuo** en tres modelos: cubos de escritorio
+(CO₂ y router), ventana con el mes completo (CO₂, fibra y router) y fichas que cuelgan (las cinco
+máquinas; en plasma y 3D con los números calados).
 
 Pendiente, en orden de prioridad (demanda observada en vendedores, no en volúmenes):
 
 | # | Herramienta | Temporada | Máquinas | Nota |
 |---|-------------|-----------|----------|------|
-| 1 | Calendario perpetuo / de escritorio | ene–feb | láser, router | Urgente: se vende en enero |
 | 2 | Marcalugares / servilletero | XV años, bodas, Navidad | láser, fibra | Mismo motor que posavasos |
 | 3 | Número «15» / XV años de centro de mesa | todo el año | láser, router | Parcial en letreros |
 | 4 | Calavera / catrina de encastre | ago–oct | láser, router, plasma | Muertos ≈2.5× Halloween en MX (Think with Google) |
@@ -63,7 +64,7 @@ tarda en indexar. Navidad empieza a buscarse en octubre (Think with Google).
 
 | Lanzar en | Para | Herramientas |
 |-----------|------|--------------|
-| ene 2027 | San Valentín (14 feb), Día del Niño | calendario perpetuo, posavasos y marcalugares con corazón, soporte de celular |
+| ene 2027 | San Valentín (14 feb), Día del Niño | calendario perpetuo (ya), posavasos y marcalugares con corazón, soporte de celular |
 | feb | Día de las Madres, graduaciones | placa de casa, macetas de lámina, tabla de quesos |
 | mar–abr | Día del Padre, regreso a clases | regla con nombre (ya), laberinto, soporte de celular |
 | may–jun | Fiestas Patrias, vacaciones | papel picado (ya), maceta, letreros |
@@ -102,6 +103,6 @@ Hipótesis a probar (no hay dato propio todavía); medir 4 semanas y dejar lo qu
 ## 6. Qué sigue (en orden)
 
 1. Revisar en producción las 4 herramientas nuevas (móvil, plasma con calibre).
-2. Calendario perpetuo y marcalugares (urgentes para enero).
+2. Marcalugares / servilletero (urgente para enero). El calendario perpetuo ya está.
 3. Conectar el selector de máquina a más herramientas que hoy sólo salen para láser.
 4. Medir 4 semanas y decidir las siguientes con datos.

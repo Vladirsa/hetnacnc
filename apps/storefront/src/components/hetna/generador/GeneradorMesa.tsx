@@ -1,10 +1,11 @@
 "use client"
 
-// Mesa y casa (2D Studio): posavasos con nombre, cruz con nombre, laberinto y
-// soporte de celular. Cada uno sirve para láser CO₂, láser de fibra, router,
+// Mesa y casa (2D Studio): posavasos con nombre, cruz con nombre, laberinto,
+// soporte de celular y calendario perpetuo (GeneradorCalendario). Cada uno sirve para láser CO₂, láser de fibra, router,
 // plasma (por calibre) o impresión 3D (SVG → STL). Motor: lib/generador/mesa.ts;
 // reglas por proceso: lib/generador/procesoCorte.ts.
 import { T, useT } from "@/components/hetna/i18n/Idioma"
+import dynamic from "next/dynamic"
 import { useDeferredValue, useMemo, useState } from "react"
 
 import { CampoNum, Opciones, Seccion, numero } from "@/components/hetna/estudio3d/Controles"
@@ -29,13 +30,17 @@ import { SelectorMaquina, useMaquina } from "./SelectorMaquina"
 import { SelectorModos, type Modo } from "./SelectorModos"
 import { useFuente } from "./useFuente"
 
-export type ModoMesa = "posavasos" | "cruz" | "laberinto" | "soporte"
+const GeneradorCalendario = dynamic(() => import("./GeneradorCalendario").then((x) => x.GeneradorCalendario))
+
+export type ModoMesa = "posavasos" | "cruz" | "laberinto" | "soporte" | "calendario"
+type ModoSimple = Exclude<ModoMesa, "calendario">
 
 const MODOS: Modo<ModoMesa>[] = [
   { id: "posavasos", slug: "posavasos-nombre", nombre: "Posavasos", nota: "Uno por invitado, con su nombre", icono: <><circle cx="20" cy="20" r="13" /><circle cx="20" cy="20" r="9" /></> },
   { id: "cruz", slug: "cruz-nombre", nombre: "Cruz con nombre", nota: "Bautizo, comunión o recuerdo, con base", icono: <path d="M17 5h6v10h10v6H23v14h-6V21H7v-6h10z" /> },
   { id: "laberinto", slug: "laberinto", nombre: "Laberinto", nota: "Distinto cada vez, con entrada y salida", icono: <path d="M6 6h28v28H6zM6 14h16M14 14v12M22 22h12M22 22v12M30 14v8" /> },
   { id: "soporte", slug: "soporte-celular", nombre: "Soporte de celular", nota: "Capas que se pegan, a tu ángulo", icono: <path d="M10 34h22M14 34L24 8l6 3-8 23" /> },
+  { id: "calendario", slug: "calendario-perpetuo", nombre: "Calendario perpetuo", nota: "Sirve todos los años: cubos, ventana o fichas", icono: <path d="M6 9h28v25H6zM6 16h28M13 5v7M27 5v7M13 22h5v6h-5zM23 22h5v6h-5z" /> },
 ]
 
 const campo = "rounded-[8px] bg-[#1C2431] px-3 py-2.5 text-[15px] font-semibold text-white outline-none focus:ring-1 focus:ring-[#C2560A]"
@@ -44,11 +49,16 @@ const num = (t: string, d: number) => {
   const v = numero(t)
   return Number.isFinite(v) && t.trim() !== "" ? v : d
 }
-const TITULO: Record<ModoMesa, string> = { posavasos: "Posavasos con nombre", cruz: "Cruz con nombre", laberinto: "Laberinto", soporte: "Soporte de celular" }
+const TITULO: Record<ModoSimple, string> = { posavasos: "Posavasos con nombre", cruz: "Cruz con nombre", laberinto: "Laberinto", soporte: "Soporte de celular" }
 
 export function GeneradorMesa({ modoInicial = "posavasos" }: { modoInicial?: ModoMesa }) {
-  const t = useT()
   const [modo, setModo] = useState<ModoMesa>(modoInicial)
+  const cabecera = <SelectorModos titulo="Mesa y casa" modos={MODOS} modo={modo} cambiar={setModo} />
+  return modo === "calendario" ? <GeneradorCalendario cabecera={cabecera} /> : <MesaSimple modo={modo} cabecera={cabecera} />
+}
+
+function MesaSimple({ modo, cabecera }: { modo: ModoSimple; cabecera: React.ReactNode }) {
+  const t = useT()
   const maquina = useMaquina(modo)
   const { proceso: procesoOk, espesor, reglas } = maquina
   const [letra, setLetra] = useState("pacifico")
@@ -91,7 +101,6 @@ export function GeneradorMesa({ modoInicial = "posavasos" }: { modoInicial?: Mod
   }, [fuente, clave])
   const listo = !!r && !r.errores.length && r.piezas.length > 0
 
-  const cabecera = <SelectorModos titulo="Mesa y casa" modos={MODOS} modo={modo} cambiar={setModo} />
   const proc = (
     <SelectorMaquina m={maquina} sinGrueso={modo === "laberinto"}>
       <span className="text-[12px] text-[#8A97AB]"><T>Detalle mínimo</T>: {reglas.minimoMm(espesor).toFixed(1)} mm</span>

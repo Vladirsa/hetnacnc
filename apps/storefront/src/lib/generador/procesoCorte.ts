@@ -53,6 +53,9 @@ export const PROCESOS_DE: Record<string, ProcesoCorte[]> = {
   cruz: ["co2", "fibra", "router", "plasma", "3d"],
   laberinto: ["co2", "fibra", "router"],
   soporte: ["co2", "router", "3d"],
+  "calendario-cubos": ["co2", "router"],
+  "calendario-ventana": ["co2", "fibra", "router"],
+  "calendario-fichas": ["co2", "fibra", "router", "plasma", "3d"],
   multicapa: ["co2", "fibra", "router", "plasma", "3d"],
 }
 
