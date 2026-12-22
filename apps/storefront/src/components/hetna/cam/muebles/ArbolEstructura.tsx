@@ -92,7 +92,7 @@ export function ArbolEstructura({ raiz, pieza, rama, alTocarPieza, alTocarRama }
             <span className="truncate">
               <T>{n.nombre}</T>
             </span>
-            <span className={`shrink-0 font-mono text-[10.5px] ${elegida ? "text-[#F07A1A]" : "text-white/35"}`}>{n.piezas.length}</span>
+            <span className={`shrink-0 font-mono text-[11px] ${elegida ? "text-[#F07A1A]" : "text-white/35"}`}>{n.piezas.length}</span>
           </button>
         </div>
         {abierta && (

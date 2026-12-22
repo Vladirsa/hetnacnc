@@ -28,10 +28,10 @@ export function RevisorDiseno({ sugerencias, buscando, alAplicar, alRevisar }: P
 
   return (
     <section className="flex flex-col gap-2" aria-label={t("Revisor del diseño")}>
-      <h2 className="m-0 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.3em] text-white/40">
+      <h2 className="m-0 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/55">
         <T>Revisor del diseño</T>
         {tarjetas.length > 0 && (
-          <span className={`rounded-full px-1.5 py-px text-[10px] font-bold tracking-normal text-[#0B0E13] ${urgentes ? "bg-[#F25C54]" : "bg-[#F07A1A]"}`} aria-label={`${tarjetas.length}`}>
+          <span className={`rounded-full px-1.5 py-px text-[11px] font-bold tracking-normal text-[#0B0E13] ${urgentes ? "bg-[#F25C54]" : "bg-[#F07A1A]"}`} aria-label={`${tarjetas.length}`}>
             {tarjetas.length}
           </span>
         )}
@@ -40,7 +40,7 @@ export function RevisorDiseno({ sugerencias, buscando, alAplicar, alRevisar }: P
       <div className="flex flex-col gap-2" aria-live="polite">
         {tarjetas.map((s) => (
           <div key={s.id} className="rounded-[10px] border border-white/10 bg-white/[0.03] p-2.5" style={{ borderLeft: `3px solid ${COLOR[s.nivel]}` }}>
-            <p className="m-0 text-[10px] font-semibold uppercase tracking-[0.18em]" style={{ color: COLOR[s.nivel] }}>
+            <p className="m-0 text-[11px] font-semibold uppercase tracking-[0.18em]" style={{ color: COLOR[s.nivel] }}>
               <T>{ETIQUETA_NIVEL[s.nivel]}</T>
             </p>
             <p className="m-0 mt-0.5 text-[12.5px] font-semibold leading-snug text-white">
