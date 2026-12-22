@@ -31,6 +31,7 @@ import type { Frente } from "@/lib/generador/gabinete"
 import { dibujo } from "@/lib/generador/geo2d"
 import { claveDiseno } from "@/lib/generador/piezasTendidas"
 import { abrirDocumento, abrirPestana, escribirDocumento, htmlEtiquetas, htmlPlanos, htmlPresupuesto, listaCorte, medidasPieza } from "@/lib/generador/planosTaller"
+import { muebleSinCanto, piezaSinCanto } from "@/lib/generador/descuentoCanto"
 import { PRECIOS_GUARDADOS, PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO, datosPresupuestoMueble, leerGuardado, renglonesCosto } from "@/lib/generador/presupuestoMueble"
 import { dibujoDXF } from "@/lib/generador/vectores"
 import { estadoDesdeItem, itemDesdeMueble } from "@/lib/generador/muebleACuarto"
@@ -337,7 +338,7 @@ export function EstudioMuebles() {
   // retazos guardados: si se pide, el acomodo los llena primero
   const misRetazos = useRetazos()
   const [usarRetazos, setUsarRetazos] = useState(false)
-  const opHojas = useMemo(() => ({ largo: hoja.largo, ancho: hoja.ancho, separacion: taller.reglas.separacionCorte, margen: 10, conVeta, etiquetas: true }), [hoja.largo, hoja.ancho, conVeta, taller.reglas.separacionCorte])
+  const opHojas = useMemo(() => ({ largo: hoja.largo, ancho: hoja.ancho, separacion: taller.reglas.separacionCorte, margen: 10, conVeta, etiquetas: true, canto: taller.reglas.gruesoCanto }), [hoja.largo, hoja.ancho, conVeta, taller.reglas.separacionCorte, taller.reglas.gruesoCanto])
   const acomodoBase = useMemo(() => (ok ? acomodarMueble(m, opHojas) : null), [m, ok, opHojas])
   // los recién guardados de este trabajo no cuentan: aún no existen
   const retazosListos = useMemo(() => misRetazos.inventario.filter((r) => !misRetazos.recientes.includes(r.id)), [misRetazos.inventario, misRetazos.recientes])
@@ -456,7 +457,7 @@ export function EstudioMuebles() {
   /** Una sola pieza al CAM 2D, con sus operaciones */
   const alCam = async (pieza: number) => {
     if (!pagado) return
-    const bien = await mandarHojaAlCam(piezaParaCam(m, pieza, numero(pieza)), { nombre: nombreArchivo, fresa, parada: false })
+    const bien = await mandarHojaAlCam(piezaParaCam(muebleSinCanto(m, opHojas.canto), pieza, numero(pieza)), { nombre: nombreArchivo, fresa, parada: false })
     if (!bien) setAviso({ texto: "No se pudo pasar al CAM. Descarga el DXF y súbelo en el CAM 2D." })
   }
   // ---------------- PDF: presupuesto, planos y etiquetas (los mismos que en los otros modos) ----------------
@@ -464,7 +465,7 @@ export function EstudioMuebles() {
   const nombreUnion = UNIONES_MUEBLE.find((u) => u.id === estado.union)?.nombre || estado.union
   const datosDoc = () => {
     const ajustes = leerGuardado(PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO)
-    return { nombre: estado.nombre || plantilla.nombre, m, union: nombreUnion, taller: String(ajustes.taller || "") || undefined, vetaLarga: () => conVeta, numero, caraArriba: true, ligaPieza: (i: number) => ligaPieza(window.location.origin, locale, calculado, i, numero(i)) }
+    return { nombre: estado.nombre || plantilla.nombre, m, union: nombreUnion, taller: String(ajustes.taller || "") || undefined, vetaLarga: () => conVeta, numero, caraArriba: true, gruesoCanto: opHojas.canto, ligaPieza: (i: number) => ligaPieza(window.location.origin, locale, calculado, i, numero(i)) }
   }
   const abrirDoc = (html: string) => {
     setAviso(abrirDocumento(html) ? null : { texto: "Permite las ventanas emergentes para ver el documento." })
@@ -742,7 +743,7 @@ export function EstudioMuebles() {
 
           {espacio === "despiece" && (
             <div className="min-h-0 min-w-0 flex-1 overflow-auto p-5">
-              <ListaCorte filas={filas} sel={sel} setSel={setSel} numero={numero} herrajes={herrajes} notaFondo={m.medidas.fondo > estado.fondo ? `El fondo que eliges (${mm(estado.fondo)} mm) es el del cuerpo: costados y piso miden eso. Arriba dice ${mm(m.medidas.fondo)} mm porque las puertas y frentes suman su grueso al frente.` : null} />
+              <ListaCorte corte={opHojas.canto ? (i) => medidasPieza(piezaSinCanto(m.piezas[i], opHojas.canto)) : null} gruesoCanto={opHojas.canto} filas={filas} sel={sel} setSel={setSel} numero={numero} herrajes={herrajes} notaFondo={m.medidas.fondo > estado.fondo ? `El fondo que eliges (${mm(estado.fondo)} mm) es el del cuerpo: costados y piso miden eso. Arriba dice ${mm(m.medidas.fondo)} mm porque las puertas y frentes suman su grueso al frente.` : null} />
             </div>
           )}
 
@@ -768,7 +769,7 @@ export function EstudioMuebles() {
               {acomodo?.noCaben.length ? <p className="mb-3 rounded-[8px] bg-[#3A1F12] px-3 py-2 text-[12.5px] text-[#FBD3B5]"><T>No caben en esta hoja:</T> {acomodo.noCaben.join(", ")}</p> : null}
               {acomodo && <HojasAcomodadas acomodo={acomodo} hoja={hoja} retazos={retazos} sel={sel} alElegir={setSel} tablero={(i) => materialDe(m.piezas[i]?.material || "")} />}
               <p className="mt-4 text-[12px] text-white/40">
-                <T>El número de cada pieza es el de la lista de corte y va grabado en la hoja. Separación de 8 mm entre piezas (fresa de 1/4″) y 10 mm de margen.</T>
+                <T>El número de cada pieza es el de la lista de corte y va grabado en la hoja, con 10 mm de margen.</T> <T>Separación entre piezas</T>: {taller.reglas.separacionCorte} mm. {opHojas.canto > 0 && <T>{`Ya se descontaron ${opHojas.canto} mm en cada orilla con canto.`}</T>}
               </p>
               {ok && acomodo && <RecortePiezas marcadas={danadas.filter((i) => i < m.piezas.length).map(fichaPieza)} elegida={sel !== null && sel < m.piezas.length && !danadas.includes(sel) ? fichaPieza(sel) : null} alMarcar={marcarDanada} alQuitar={marcarDanada} alLimpiar={() => setDanadas([])} recorte={recorte} hoja={hoja} sel={sel} alElegir={setSel} pagado={pagado} dxf={() => (pagado ? dxfHojas(recorte) : null)} hojasCam={hojasRecorte} fresa={fresa} nombreArchivo={nombreArchivo} />}
               {ok && acomodo && <RetazosTrabajo retazos={retazos} origen={estado.nombre || plantilla.nombre} inventario={misRetazos.inventario} cambiar={misRetazos.cambiar} fallo={misRetazos.fallo} cuenta={misRetazos.cuenta} locale={locale} recientes={misRetazos.recientes} usar={usarRetazos && retazosListos.length > 0} alUsar={setUsarRetazos} usados={[...acomodo.enRetazos, ...(recorte?.enRetazos || [])].map((r) => r.id)} hojasAhorradas={Math.max(0, (acomodoBase?.hojas.length || 0) - acomodo.hojas.length)} />}
