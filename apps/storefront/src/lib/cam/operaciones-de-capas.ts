@@ -66,6 +66,26 @@ export function operacionesDeCapas(capas: Iterable<string>, espesor: number, o: 
   return plan
 }
 
+/** Hasta este diámetro un círculo del perfil se barrena o se vacía completo: con pestañas quedaría a medio cortar. */
+export const PERFORADO_MAXIMO = 40
+
+/**
+ * Los agujeros redondos y chicos que vienen como perfil (los pasados del confirmat y de las jaladeras)
+ * pasan a ser barrenos pasados. Si se cortaran como contorno llevarían pestañas y no saldrían.
+ */
+export function perforados<T extends { pts: [number, number][]; cerrado: boolean; capa?: string }>(trazos: T[]): T[] {
+  return trazos.map((x) => {
+    if (x.capa !== "corte" || !x.cerrado || x.pts.length < 10) return x
+    const xs = x.pts.map((p) => p[0]), ys = x.pts.map((p) => p[1])
+    const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys)
+    if (w > PERFORADO_MAXIMO || Math.abs(w - h) > 0.05 * w) return x
+    const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2
+    const radios = x.pts.map(([a, b]) => Math.hypot(a - cx, b - cy)), r = Math.max(...radios)
+    if (Math.min(...radios) < 0.95 * r) return x
+    return { ...x, capa: `BARRENO_D${String(Math.round(r * 20) / 10).replace(".", "_")}_P0_ARRIBA` }
+  })
+}
+
 /** Ancho de la ranura más angosta de un dibujo (el lado corto de su rectángulo), o undefined si no lleva. */
 export function anchoDeRanura(trazos: { pts: [number, number][]; capa?: string }[]): number | undefined {
   let min = Infinity
