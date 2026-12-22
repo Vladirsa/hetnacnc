@@ -11,12 +11,14 @@ import { ANCHO_MIN_RELLENO, type Abertura, type AjustePieza, type Cuarto, type E
 import type { Frente } from "@/lib/generador/gabinete"
 import type { DefHerraje } from "@/lib/generador/herrajes"
 import { perdidasAlEditarSolo, puedeEditarSolo } from "@/lib/generador/muebleACuarto"
+import type { ReglasTaller } from "@/lib/generador/reglasTaller"
 import { BibliotecaHerrajes, useHerrajes } from "../BibliotecaHerrajes"
 import { CompraAccesorio } from "./AccesoriosProveedor"
 import CantoPieza from "./CantoPieza"
 import { CAMPO, Chip, Contador, Medida, Num, SUBTITULO } from "./controles"
 import { type Doc, FRENTES, grosorPara } from "./docEstudio"
 import { RecorteCostados } from "./RecorteCostados"
+import { ReglasCuarto } from "./ReglasCuarto"
 import type { CambiarDoc, ChipsPared, Estirar, EstirarTecla, Paneles } from "./panelesTipos"
 
 export const CORTO_PARED: Record<Pared, string> = { A: "Fondo", izq: "Izquierda", der: "Derecha", isla: "Isla" }
@@ -73,9 +75,10 @@ type Props = {
   herrajesLista: ReturnType<typeof useHerrajes>
   cubierta: boolean
   alturaAltos: number
+  reglasTaller?: ReglasTaller
 }
 
-export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos }: Props) {
+export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }: Props) {
   return (
     <aside className={`relative order-4 shrink-0 border-[#1F2937] bg-[#0F141C] lg:order-none lg:min-h-0 lg:border-l ${paneles.verDer ? "" : "lg:hidden"}`} aria-label="Propiedades">
       <div
@@ -475,6 +478,7 @@ export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, c
           <BibliotecaHerrajes valor={herrajeProyecto} lista={herrajesLista} cambiar={(h) => cambiarDoc(() => ({ herraje: h }))} />
           <p className="mt-1 text-[11px] leading-snug text-[#8A97AB]">Los barrenos salen en el 3D y en el archivo; el herraje va en la lista de compra y en el precio. Cada mueble puede llevar otro.</p>
         </div>
+        <ReglasCuarto delTaller={reglasTaller} delProyecto={doc.reglas} cambiar={(reglas) => cambiarDoc(() => ({ reglas }))} />
         <label className="flex items-center gap-2 text-[13px] text-[#C9D2E0]">
           <input type="checkbox" checked={cubierta} onChange={(e) => cambiarDoc(() => ({ cubierta: e.target.checked }))} className="h-4 w-4 accent-[#FF6A1A]" />
           Cubierta de madera sobre los bajos
