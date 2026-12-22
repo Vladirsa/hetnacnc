@@ -63,6 +63,7 @@ export const HERRAMIENTAS: Record<string, [string, boolean]> = {
   "cruz-nombre": ["Cruz con nombre y base", false],
   laberinto: ["Laberinto para cortar", false],
   "soporte-celular": ["Soporte de celular por capas", false],
+  "calendario-perpetuo": ["Calendario perpetuo", false],
   "copos-nieve": ["Copos de nieve para láser", false],
   "esfera-discos": ["Esfera de discos encastrados", false],
   "arbol-encastre": ["Árbol de Navidad de encastre", false],
