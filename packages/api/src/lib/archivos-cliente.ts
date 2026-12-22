@@ -69,9 +69,11 @@ export async function agregarArchivosCliente(knex: any, token: string, entrada: 
       .whereNull("borrado_en")
       .update({ usado_en: s.id })
     if (Number(apartados) !== nuevos.length) throw new ErrorArchivos("Vuelve a subir tu archivo: no lo encontramos o ya se usó.")
+    // Si pidió que sus archivos los vea sólo el taller elegido, los que agrega van igual
+    const reservados = antes.length > 0 && antes.every((a) => a.solo_elegido)
     const trabajo = {
       ...t,
-      archivos: [...antes, ...nuevos],
+      archivos: [...antes, ...nuevos.map((a) => (reservados ? { ...a, solo_elegido: true } : a))],
       ...(nuevos.some((a) => ES_DISENO.test(a.nombre)) ? { tiene_archivo: "Tengo archivo profesional" } : {}),
     }
     await trx(T_SOLICITUD).where({ id: s.id }).update({ trabajo: JSON.stringify(trabajo), updated_at: trx.fn.now() })

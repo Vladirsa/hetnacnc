@@ -46,6 +46,13 @@ describe("agregar archivos desde la liga del cliente", () => {
     expect(notas).toEqual(["Agregó el archivo «divisor.dxf»."])
     expect(avisados).toEqual([["A", "B"]])
   })
+  it("si lo anterior era sólo para el taller elegido, lo nuevo también", async () => {
+    const sol = abierta()
+    sol.trabajo.archivos = sol.trabajo.archivos.map((a) => ({ ...a, solo_elegido: true }))
+    const { knex, guardado } = base(sol, [clave(1)])
+    await agregarArchivosCliente(knex, TOKEN, [{ clave: clave(1) }])
+    expect(guardado.trabajo.archivos.map((a: any) => a.solo_elegido)).toEqual([true, true])
+  })
   it("con taller elegido sólo le avisa a él", async () => {
     const { knex } = base({ ...abierta(), propuesta_elegida: "p2" }, [clave(1)], { propuestas: [{ id: "p1", seller_id: "A" }, { id: "p2", seller_id: "B" }] })
     await agregarArchivosCliente(knex, TOKEN, [{ clave: clave(1) }])

@@ -80,8 +80,9 @@ export function partirDescripcion(texto: string | null | undefined): Descripcion
 /** Etiquetas de la ficha que sólo ven clientes y talleres con cuenta */
 export const FICHA_RESERVADA = new Set(["Medidas", "Cantidad"])
 
-/** El texto del cliente para quien no tiene cuenta: sin sus renglones de medidas y cantidad */
-export const ideaPublica = (idea: string) => idea.split("\n").filter((l) => !/^\s*(medidas?|cantidad)\b[^:]{0,20}:/i.test(l)).join("\n").trim()
+/** El texto del cliente para quien no tiene cuenta: sin los renglones donde escribió los datos reservados */
+export const ideaPublica = (idea: string) =>
+  idea.split("\n").filter((l) => !/^\s*(medidas?|cantidad|lo necesita para|frecuencia)\b[^:]{0,20}:/i.test(l)).join("\n").trim()
 
 /** Ficha para la liga del cliente: lo del asistente y los campos del formulario, sin repetir. */
 export function fichaCliente(descripcion: string | undefined, campos: FichaFila[]): { idea: string; ficha: (FichaFila & { nota?: string })[] } {

@@ -15,7 +15,9 @@ export const EN_UN_COTIZADOR: Record<string, string> = {
   "Seguir sin ellos": "Continue without them",
   "Falta volver a adjuntar tus archivos. Si ya no los necesitas, toca «Seguir sin ellos».": "Your files need to be attached again. If you no longer need them, tap «Continue without them».",
   "Subiendo tus archivos…": "Uploading your files…",
+  "archivos": "files",
   // Liga del cliente: agregar archivos
+  "Entrega en": "Deliver to",
   "¿Te faltó algún archivo?": "Missing a file?",
   "¿Tienes tu diseño o una foto?": "Do you have your design or a photo?",
   "Súbelo aquí (DXF, DWG, PDF, STL, STEP, fotos o ZIP): con él los talleres te cotizan con más precisión. Hasta": "Upload it here (DXF, DWG, PDF, STL, STEP, photos or ZIP): shops can quote more accurately with it. Up to",
