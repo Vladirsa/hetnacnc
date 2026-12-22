@@ -164,6 +164,13 @@ export const carritoSoloDigital = (items?: { product?: ProductoParaTipo | null }
 export const carritoConDigital = (items?: { product?: ProductoParaTipo | null }[] | null): boolean =>
   !!items?.some((i) => !!i.product && tipoFicha(i.product) === "digital")
 
+/** Libro, manual o guía en PDF de la Academia (packages/api/src/lib/publicar-libro.ts).
+ *  Se descarga como un diseño, pero no se fabrica: su ficha no lleva
+ *  "Fabrícalo con un taller" ni "¿Lo quieres ya fabricado?". */
+export function esLibro(p: ProductoParaTipo | null | undefined): boolean {
+  return si(p?.metadata?.es_libro) || (p?.tags || []).some((t) => String(t?.value || "").toLowerCase() === "libro")
+}
+
 /** Diseño para descargar (la ficha con galería de vistas, licencia y "Cómo
  *  funciona"). Los paquetes de créditos y los cursos también son digitales,
  *  pero no se descargan: conservan su ficha. */

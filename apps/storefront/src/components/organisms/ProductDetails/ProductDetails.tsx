@@ -20,7 +20,7 @@ import { packsDeTalleres } from "@/lib/packs/acciones"
 import { AdditionalAttributeProps } from "@/types/product"
 import { HttpTypes } from "@medusajs/types"
 import { FichaDigital, FichaServicio, ResumenServicio } from "@/components/hetna/fichas/FichaPorTipo"
-import { esFichaDescarga, tipoFicha } from "@/lib/hetna/tipo-ficha"
+import { esFichaDescarga, esLibro, tipoFicha } from "@/lib/hetna/tipo-ficha"
 import { ColumnaDescarga } from "@/components/hetna/fichas/descarga/FichaDescarga"
 import AnunciosEspacio from "@/components/hetna/publicidad/AnunciosEspacio"
 import { LoMasImportante } from "@/components/hetna/fichas/LoMasImportante"
@@ -156,7 +156,7 @@ export const ProductDetails = async ({ product, locale, offers = [], vistas = 0,
 
       <ConfianzaProducto tipo={tipo} gratis={(product.metadata as Record<string, unknown> | null)?.archivo_gratis === true} creditos={["true", true].includes((product.metadata as Record<string, unknown> | null)?.producto_creditos_3d as never)} />
 
-      <VenderMas titulo={product.title} handle={product.handle} locale={locale} vistas={vistas} />
+      <VenderMas titulo={product.title} handle={product.handle} locale={locale} vistas={vistas} libro={esLibro(product as never)} />
 
       {/* "Vendido por" va en las pestañas de abajo (borrador aprobado, 23 nov 2026) */}
 

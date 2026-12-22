@@ -4,7 +4,7 @@ import { baseSitio } from "@/lib/hetna/schema"
 // Debajo del bloque de confianza: interés real de otros compradores, compartir
 // por WhatsApp y la opción de mandarlo hacer a la medida con talleres de HETNA.
 // Sólo datos ciertos: las vistas son aperturas reales de la ficha esta semana.
-export function VenderMas({ titulo, handle, locale, vistas }: { titulo: string; handle: string; locale: string; vistas: number }) {
+export function VenderMas({ titulo, handle, locale, vistas, libro = false }: { titulo: string; handle: string; locale: string; vistas: number; /** un libro no se manda a hacer a la medida */ libro?: boolean }) {
   const url = `${baseSitio()}/${locale}/products/${handle}`
   const whats = `https://wa.me/?text=${encodeURIComponent(`${titulo} en HETNA CNC: ${url}`)}`
   const medida = `/${locale}/cotizar?desde=producto&pieza=${encodeURIComponent(titulo.slice(0, 120))}`
@@ -24,9 +24,9 @@ export function VenderMas({ titulo, handle, locale, vistas }: { titulo: string; 
         >
           <TS>Compártelo por WhatsApp</TS>
         </a>
-        <a href={medida} className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#C2560A] px-3 py-2 text-sm font-bold text-[#C2560A] hover:bg-[#C2560A]/10" data-testid="product-cotizar-similar">
+        {!libro && <a href={medida} className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#C2560A] px-3 py-2 text-sm font-bold text-[#C2560A] hover:bg-[#C2560A]/10" data-testid="product-cotizar-similar">
           <TS>Cotizar algo similar o a tu medida</TS>
-        </a>
+        </a>}
       </div>
     </div>
   )

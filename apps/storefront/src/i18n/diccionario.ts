@@ -20,6 +20,7 @@ import { EN_FASE4_E } from "./en-fase4-e"
 import { EN_FASE4_F, REGLAS_FASE4_F } from "./en-fase4-f"
 import { EN_NAVIDAD, REGLAS_NAVIDAD } from "./en-navidad"
 import { REGLAS_HERRAMIENTAS } from "./en-herramientas"
+import { EN_LIBROS } from "./en-libros"
 import { EN_REVISOR, REGLAS_REVISOR } from "./en-revisor"
 import { EN_PROMO } from "./en-promo"
 import { EN_ANUAL } from "./en-anual"
@@ -44,6 +45,7 @@ export const EN: Record<string, string> = {
   ...EN_PROMO,
   ...EN_ANUAL,
   ...EN_OFERTAS,
+  ...EN_LIBROS,
   ...EN_REVISOR,
   // Lo de en.ts manda si una frase está en los dos
   ...EN_BASE,

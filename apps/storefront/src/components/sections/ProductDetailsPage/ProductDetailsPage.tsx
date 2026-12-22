@@ -21,9 +21,10 @@ import { notFound, permanentRedirect } from "next/navigation"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { productoExtra } from "@/lib/hetna/producto-extra"
 import { VideoProducto } from "@/components/hetna/VenderMas"
-import { esFichaDescarga } from "@/lib/hetna/tipo-ficha"
+import { esFichaDescarga, esLibro } from "@/lib/hetna/tipo-ficha"
 import { GaleriaDescarga } from "@/components/hetna/fichas/descarga/GaleriaDescarga"
 import { AbajoDescarga, ModificarDiseno, vistasGaleria } from "@/components/hetna/fichas/descarga/FichaDescarga"
+import { LibroLateral } from "@/components/hetna/fichas/descarga/LibroLateral"
 import { ProductDetailsSeller } from "@/components/cells/ProductDetailsSeller/ProductDetailsSeller"
 import { AvisoImportacion } from "@/components/hetna/AvisoImportacion"
 import { tipoFicha } from "@/lib/hetna/tipo-ficha"
@@ -144,7 +145,8 @@ export const ProductDetailsPage = async ({
   const esImpresion = esImpresionBajoPedido(prod.metadata)
   const metaTemprana = (prod.metadata || {}) as Record<string, unknown>
   const esPlano = metaTemprana.origen === "plano" && typeof metaTemprana.plano_slug === "string" && !!metaTemprana.plano_slug
-  const pideTalleres = !esPlano && tipoProducto(prod as never) !== "servicio"
+  const libro = esLibro(prod as never)
+  const pideTalleres = !libro && !esPlano && tipoProducto(prod as never) !== "servicio"
   const [{ offers }, resenas, pendientes, candidatos, extra, recientes, delTaller, impresionPedida, talleresTodos] = await Promise.all([
     listOffers({ productId: prod.id, countryCode: locale }),
     resenasDeProducto(prod.id),
@@ -248,7 +250,7 @@ export const ProductDetailsPage = async ({
   // fabrican, los talleres con ese proceso (celosía → láser, router o plasma…).
   // La lista va completa y el navegador la ordena por cercanía al cliente: la
   // ficha está en caché y no puede llevar la ubicación de quien la ve.
-  const procesosProd = impresion || planoSlug || tipoProd === "servicio" ? [] : procesosDeProducto(prod as never)
+  const procesosProd = libro || impresion || planoSlug || tipoProd === "servicio" ? [] : procesosDeProducto(prod as never)
   const talleresQueLoHacen = procesosProd.length
     ? talleresTodos.filter((t) => t.id !== vendedor?.id && tallerHace(t, procesosProd)).slice(0, 300).map(tallerLigero)
     : []
@@ -266,7 +268,10 @@ export const ProductDetailsPage = async ({
   })()
   // Paquetes de créditos (ronda 5): no se fabrican, sin "Fabrícalo".
   const esPaqueteCreditos = !!precioPaqueteCreditos(prod as never)
-  const fabricar = esPaqueteCreditos ? null : impresion ? (
+  // Libros y PDF (21 dic 2026, Vlado): no se fabrican; ahí va la muestra gratis.
+  const fabricar = esPaqueteCreditos ? null : libro ? (
+    <LibroLateral product={prod as never} />
+  ) : impresion ? (
     <>
       <TalleresImpresion datos={impresion} locale={locale} />
       <FabricarDiseno
@@ -330,7 +335,7 @@ export const ProductDetailsPage = async ({
     : relacionados.length
       ? {
           clave: "similares" as const,
-          titulo: descarga ? "Otros diseños" : "Productos similares",
+          titulo: libro ? "Otros libros" : descarga ? "Otros diseños" : "Productos similares",
           productos: relacionados.slice(0, 8),
           verTodos: catPrincipal?.handle ? `/categories/${catPrincipal.handle}` : "/categories",
         }
@@ -439,7 +444,7 @@ export const ProductDetailsPage = async ({
         <div className="order-3 flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-2 lg:self-start">
             <TS>{fabricar}</TS>
             {/* Diseños: pedir una modificación o cotizar la fabricación */}
-            {descarga && <ModificarDiseno product={prod as never} vendedor={vendedor ? { handle: vendedor.handle, name: vendedor.name } : null} />}
+            {descarga && !libro && <ModificarDiseno product={prod as never} vendedor={vendedor ? { handle: vendedor.handle, name: vendedor.name } : null} />}
             {/* Publicidad en el hueco de la izquierda (solo computadora: en
                 celular ya sale la de "Patrocinado" en la columna de compra) */}
             <AnunciosEspacio
