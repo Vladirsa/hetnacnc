@@ -181,7 +181,7 @@ export const EN_NAVIDAD: Record<string, string> = {
   "Huella (mascota)": "Paw print (pet)",
   "Sin adorno": "No decoration",
   "Moño": "Bow",
-  "Hojas": "Holly",
+  "Adorno¦Hojas": "Holly",
   "Con nombre o apellido": "With a name",
   "Calado o grabado: escribe \"Rivera\" y listo": "Cut-out or engraved: type \"Rivera\" and done",
   "De adorno de mesa (8 a 30 cm, MDF de 3 mm) a pino de jardín (hasta 1.8 m, triplay de 15 mm con router).": "From a table decoration (8 to 30 cm, 3 mm MDF) to a garden pine (up to 1.8 m, 15 mm plywood with a router).",

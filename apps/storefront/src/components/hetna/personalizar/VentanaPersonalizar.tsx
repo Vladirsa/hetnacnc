@@ -296,7 +296,7 @@ export function VentanaPersonalizar({ config, inicial, cerrar, guardar, foto, ad
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={o.imagen} alt="" className="h-[72px] w-[72px] rounded-[6px] object-cover" loading="lazy" />
                           )}
-                          <span className="px-1.5 py-0.5"><T>{o.nombre}</T></span>
+                          <span className="px-1.5 py-0.5"><T como={c.etiqueta}>{o.nombre}</T></span>
                         </button>
                       )
                     })}

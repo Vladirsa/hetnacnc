@@ -34,9 +34,16 @@ export function useT(): (texto: string) => string {
   return useMemo(() => t, [t])
 }
 
-/** Texto traducible: <T>Agregar al carrito</T> */
-export function T({ children }: { children?: ReactNode }) {
+/** Texto traducible: <T>Agregar al carrito</T>
+ *  Con `como`, para palabras con dos significados: <T como="Patrón">Hojas</T> busca antes
+ *  "Patrón¦Hojas" ("Leaves") y, si no está, "Hojas" ("Sheets"). */
+export function T({ children, como }: { children?: ReactNode; como?: string }) {
   const t = useT()
+  if (como && typeof children === "string") {
+    const clave = `${como}¦${children}`
+    const propio = t(clave)
+    if (propio !== clave) return <>{propio}</>
+  }
   if (typeof children === "string") return <>{t(children)}</>
   if (typeof children === "number") return <>{children}</>
   return <>{children}</>

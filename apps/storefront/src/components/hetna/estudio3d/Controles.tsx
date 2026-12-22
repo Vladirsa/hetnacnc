@@ -104,28 +104,34 @@ export const CampoTexto = ({
   max?: number
   grande?: boolean
   placeholder?: string
-}) => (
-  <input
-    value={valor}
-    maxLength={max}
-    placeholder={placeholder}
-    onChange={(e) => cambiar(e.target.value)}
-    className={`w-full rounded-[8px] bg-[#1C2431] px-3 py-2.5 text-white outline-none placeholder:text-[#5B6880] focus:ring-1 focus:ring-[#C2560A] ${
-      grande ? "text-[16px] font-semibold" : "text-[14px]"
-    }`}
-  />
-)
+}) => {
+  const tr = useT()
+  return (
+    <input
+      value={valor}
+      maxLength={max}
+      placeholder={placeholder && tr(placeholder)}
+      onChange={(e) => cambiar(e.target.value)}
+      className={`w-full rounded-[8px] bg-[#1C2431] px-3 py-2.5 text-white outline-none placeholder:text-[#5B6880] focus:ring-1 focus:ring-[#C2560A] ${
+        grande ? "text-[16px] font-semibold" : "text-[14px]"
+      }`}
+    />
+  )
+}
 
 export function Opciones<T extends string>({
   opciones,
   valor,
   cambiar,
   columnas,
+  como,
 }: {
   opciones: { id: T; nombre: React.ReactNode }[]
   valor: T
   cambiar: (v: T) => void
   columnas?: number
+  /** para nombres con dos significados en inglés (ver <T como>) */
+  como?: string
 }) {
   return (
     <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${columnas || opciones.length}, minmax(0, 1fr))` }}>
@@ -139,7 +145,7 @@ export function Opciones<T extends string>({
             valor === o.id ? "bg-[#243045] text-white ring-1 ring-[#C2560A]" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#243045]"
           }`}
         >
-          <T>{o.nombre}</T>
+          <T como={como}>{o.nombre}</T>
         </button>
       ))}
     </div>
@@ -199,7 +205,7 @@ export const Aviso = ({ tipo = "info", children }: { tipo?: "info" | "error" | "
           : "bg-[#2E2717] text-[#F2D29B]"
     }`}
   >
-    {children}
+    <T>{children}</T>
   </div>
 )
 
@@ -241,11 +247,11 @@ export const Boton = ({
   }`
   return href ? (
     <a href={href} target="_blank" rel="noopener noreferrer" className={clase}>
-      {children}
+      <T>{children}</T>
     </a>
   ) : (
     <button type="button" onClick={onClick} disabled={disabled} className={clase}>
-      {children}
+      <T>{children}</T>
     </button>
   )
 }

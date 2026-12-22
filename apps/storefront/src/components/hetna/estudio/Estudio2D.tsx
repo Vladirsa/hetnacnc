@@ -800,7 +800,7 @@ export function Estudio2D({
       {/* Derecha (computadora): exportar y fabricar, como el panel de salida de un
           programa de dibujo. En el celular va después de los parámetros, como antes. */}
       <aside
-        aria-label="Exportar y fabricar"
+        aria-label={tr("Exportar y fabricar")}
         className={`${completa && sinDer ? "lg:hidden " : ""}order-3 flex w-full flex-col gap-4 [&_button]:scroll-mt-[40vh] [&_select]:scroll-mt-[40vh] bg-[#111722] px-4 pb-4 lg:order-none lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))] lg:w-[280px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-[#1F2937] lg:pt-4 xl:w-[300px]`}
       >
         <h2 className="m-0 hidden text-[12px] font-bold uppercase tracking-wide text-[#8A97AB] lg:block"><T>Exportar y fabricar</T></h2>

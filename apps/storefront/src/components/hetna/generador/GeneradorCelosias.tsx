@@ -55,7 +55,7 @@ export function GeneradorCelosias({ cabecera }: { cabecera?: React.ReactNode }) 
               aria-pressed={patron === p.id}
               className={`rounded-[8px] px-2.5 py-2 text-left text-[13px] font-semibold ${patron === p.id ? "bg-[#C2560A] text-white" : "bg-[#1C2431] text-[#C9D2E0] hover:bg-[#232D3D]"}`}
             >
-              <T>{p.nombre}</T>
+              <T como="Patrón">{p.nombre}</T>
             </button>
           ))}
         </div>
