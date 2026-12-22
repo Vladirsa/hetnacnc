@@ -118,7 +118,8 @@ export function hojasParaFabricar(
     const porHoja = separarHojas(r.trazos, r.hojas.length, ancho)
     porHoja.forEach((tr, k) => {
       if (!tr.length) return
-      archivos.push({ nombre: `${base}-${slug(g.nombre)}-hoja-${k + 1}-de-${porHoja.length}.dxf`, contenido: dibujoDXF(dibujo(tr)) })
+      // desde la esquina de la hoja: si se midiera desde la primera pieza, se perdería el margen y el taller cortaría fuera del tablero
+      archivos.push({ nombre: `${base}-${slug(g.nombre)}-hoja-${k + 1}-de-${porHoja.length}.dxf`, contenido: dibujoDXF(dibujo(tr), undefined, [0, 0], [0, 0]) })
     })
     resumen.push({ nombre: g.nombre, hojas: r.hojas.length, piezas: r.piezas, largo, ancho })
     if (r.hojas.length) {
