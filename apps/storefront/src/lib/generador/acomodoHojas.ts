@@ -213,7 +213,7 @@ export function acomodarEnTablero(piezas: PiezaHoja[], o: OpcionesHoja): Acomodo
   const porId = new Map(piezas.map((p) => [p.id, p]))
   res.hojas.forEach((hj, k) => {
     const oy = -k * (o.ancho + sepHojas)
-    trazos.push({ pts: [[0, oy], [o.largo, oy], [o.largo, oy + o.ancho], [0, oy + o.ancho]], cerrado: true, capa: "hoja" })
+    trazos.push({ pts: [[0, oy], [o.largo, oy], [o.largo, oy + o.ancho], [0, oy + o.ancho]], cerrado: true, capa: "hoja", ...(o.rotulo ? { hoja: { nombre: `${o.rotulo} · hoja ${k + 1} de ${res.hojas.length}`, piezas: hj.col.length } } : {}) })
     if (o.rotulo) {
       // de abajo hacia arriba, pegado al costado izquierdo (fuera de la hoja), centrado en su alto
       const txt = `${o.rotulo} · Hoja ${k + 1} de ${res.hojas.length}`
