@@ -5,6 +5,7 @@ import { ANCHO_MIN_RELLENO, CUARTO_INICIO, ESCENA_INICIO, escenaInicio, esRellen
 import { esAccesorio, hexValido, leerOfertaItem } from "@/lib/generador/accesorios"
 import type { Frente } from "@/lib/generador/gabinete"
 import { type DefHerraje, leerHerraje } from "@/lib/generador/herrajes"
+import { type ReglasTaller, reglasDeInicio, reglasValidas } from "@/lib/generador/reglasTaller"
 
 export const FRENTES: { id: Frente; nombre: string }[] = [
   { id: "puertas", nombre: "2 puertas" },
@@ -40,7 +41,7 @@ function leerPiezas(v: unknown): Record<string, AjustePieza> | undefined {
 }
 
 // herraje: el de las uniones de todo el proyecto; herrajes: los del cliente que piden sus muebles (por id)
-export type Doc = { items: ItemEscena[]; material: string; tirador: Tirador; disenoFrente: DisenoFrente; cubierta: boolean; alturaAltos: number; cuarto: Cuarto; herraje?: DefHerraje; herrajes?: DefHerraje[]; grosor?: number /* de la estructura; sin dato: el más cercano a 16 que tenga el material */ }
+export type Doc = { items: ItemEscena[]; material: string; tirador: Tirador; disenoFrente: DisenoFrente; cubierta: boolean; alturaAltos: number; cuarto: Cuarto; herraje?: DefHerraje; herrajes?: DefHerraje[]; grosor?: number /* de la estructura; sin dato: el más cercano a 16 que tenga el material */; reglas?: ReglasTaller /* las del taller con las que se arma; sin dato: las de fábrica */ }
 export const DOC_INICIO = (): Doc => ({ items: escenaInicio(), material: "melamina-blanca", tirador: "jaladera", disenoFrente: "liso", cubierta: true, alturaAltos: ESCENA_INICIO.alturaAltos, cuarto: CUARTO_INICIO })
 export const GUARDADO = "hetna-programa-doc"
 const num = (v: unknown, min: number, max: number, def: number) => (typeof v === "number" && isFinite(v) ? Math.max(min, Math.min(max, Math.round(v))) : def)
@@ -134,6 +135,7 @@ export function leerDoc(g: unknown): Doc | null {
     ...(Array.isArray(d.herrajes) ? { herrajes: d.herrajes.map(leerHerraje).filter((h): h is DefHerraje => !!h).slice(0, 12) } : {}),
     // al final, como lo deja cambiarDoc (la firma de «sin guardar» compara el texto)
     ...(typeof d.grosor === "number" && GROSORES_PROYECTO.includes(d.grosor) ? { grosor: d.grosor } : {}),
+    ...(d.reglas && typeof d.reglas === "object" && !reglasDeInicio(d.reglas) ? { reglas: reglasValidas(d.reglas) } : {}),
   }
 }
 
@@ -148,8 +150,9 @@ export const NOMBRE_NUEVO = "Proyecto nuevo"
 export const limpiarNombre = (n: unknown) => (typeof n === "string" ? n.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 60) : "") || "Mi proyecto"
 
 // el diseño sin sus ids (cambian al leerlo): sirve para saber si hay cambios sin guardar
-export const firma = (d: Doc) =>
-  JSON.stringify({ ...d, items: d.items.map(({ id: _i, ...r }) => r), cuarto: { ...d.cuarto, aberturas: d.cuarto.aberturas.map(({ id: _a, ...r }) => r) } })
+export const firma = ({ grosor, reglas, ...d }: Doc) =>
+  // los opcionales, siempre al final y en el mismo orden: si no, un proyecto igual parecería «sin guardar»
+  JSON.stringify({ ...d, items: d.items.map(({ id: _i, ...r }) => r), cuarto: { ...d.cuarto, aberturas: d.cuarto.aberturas.map(({ id: _a, ...r }) => r) }, grosor, reglas })
 
 export function leerProyectos(): Proyecto[] {
   try {
