@@ -25,15 +25,13 @@ import { T, useT } from "@/components/hetna/i18n/Idioma"
 import type { VistaEstandar } from "@/components/hetna/generador/Mueble3D"
 import { HOJAS_TABLERO } from "@/lib/generador/acomodoHojas"
 import { mandarPaqueteACotizador } from "@/lib/generador/aCotizador"
-import { mandarACam2D } from "@/lib/generador/aLaboratorio"
 import { CAPAS_INICIO, capaFinal } from "@/lib/generador/capas"
 import { DISENOS_FRENTE, MATERIALES, TIRADORES, materialDe } from "@/lib/generador/componentes"
 import type { Frente } from "@/lib/generador/gabinete"
 import { dibujo } from "@/lib/generador/geo2d"
-import { claveDiseno, piezasTendidas } from "@/lib/generador/piezasTendidas"
+import { claveDiseno } from "@/lib/generador/piezasTendidas"
 import { abrirDocumento, abrirPestana, escribirDocumento, htmlEtiquetas, htmlPlanos, htmlPresupuesto, listaCorte, medidasPieza } from "@/lib/generador/planosTaller"
 import { PRECIOS_GUARDADOS, PRESUPUESTO_GUARDADO, PRESUPUESTO_INICIO, datosPresupuestoMueble, leerGuardado } from "@/lib/generador/presupuestoMueble"
-import { esAnotacion } from "@/lib/generador/rotulo"
 import { dibujoDXF } from "@/lib/generador/vectores"
 import { estadoDesdeItem, itemDesdeMueble } from "@/lib/generador/muebleACuarto"
 import { creditosDescarga } from "@/lib/hetna/precios-diseno"
@@ -52,6 +50,9 @@ import { RetazosTrabajo } from "./RetazosTrabajo"
 import { HojasAcomodadas } from "./HojasAcomodadas"
 import { useRetazos } from "./useRetazos"
 import { retazosDeAcomodo } from "@/lib/muebles/retazos"
+import { mandarHojaAlCam } from "@/lib/muebles/hojaAlCam"
+import { hojasParaCam, piezaParaCam } from "@/lib/muebles/hojasCam"
+import { fresaDeSeparacion } from "@/lib/muebles/trabajoCam"
 import { CatalogoMuebles } from "./CatalogoMuebles"
 import { ControlesVista } from "./ControlesVista"
 import { GrosorReal } from "./GrosorReal"
@@ -405,10 +406,9 @@ export function EstudioMuebles() {
   const pagado = !!pagados[clave]
   const costo = creditosDescarga("mueble", m.piezas.length)
   const nombreArchivo = (estado.nombre || plantilla.nombre).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "mueble"
-  // conRotulo: el material escrito al costado de cada hoja (en la descarga sí; al CAM no, ahí no se maquina)
-  const dxfHojas = (conRotulo = true, a = acomodo) => {
+  const dxfHojas = (a = acomodo) => {
     if (!a) return null
-    const d = dibujo(conRotulo ? a.trazos : a.trazos.filter((t) => !esAnotacion(t.capa)))
+    const d = dibujo(a.trazos)
     return dibujoDXF({ ...d, trazos: d.trazos.map((x) => ({ ...x, capa: capaFinal(x.capa, CAPAS_INICIO) })) })
   }
   const bajar = (nombre: string, contenido: string) => {
@@ -436,12 +436,14 @@ export function EstudioMuebles() {
     const dxf = dxfHojas()
     if (dxf) bajar(`${nombreArchivo}-hojas.dxf`, dxf)
   }
-  /** Al CAM 2D: todas las hojas o, con `pieza`, sólo esa pieza (ya con los archivos de corte) */
-  const alCam = async (pieza?: number) => {
-    const una = pieza === undefined ? null : dibujo(piezasTendidas([m.piezas[pieza]]))
-    const dxf = !pagado ? null : una ? dibujoDXF({ ...una, trazos: una.trazos.map((x) => ({ ...x, capa: capaFinal(x.capa, CAPAS_INICIO) })) }) : dxfHojas(false)
-    if (!dxf) return
-    const bien = await mandarACam2D(`${nombreArchivo}-${una ? `pieza-${numero(pieza!)}` : "hojas"}.dxf`, dxf, locale, { espesor: grosorDe(estado) })
+  // las hojas una por una para el CAM (ya con los archivos de corte): cada una es un programa
+  const hojasCam = useMemo(() => (pagado && acomodo ? hojasParaCam(m, acomodo) : []), [pagado, m, acomodo])
+  const hojasRecorte = useMemo(() => (pagado && recorte ? hojasParaCam(m, recorte) : []), [pagado, m, recorte])
+  const fresa = fresaDeSeparacion(taller.reglas.separacionCorte)
+  /** Una sola pieza al CAM 2D, con sus operaciones */
+  const alCam = async (pieza: number) => {
+    if (!pagado) return
+    const bien = await mandarHojaAlCam(piezaParaCam(m, pieza, numero(pieza)), { nombre: nombreArchivo, fresa, parada: false })
     if (!bien) setAviso({ texto: "No se pudo pasar al CAM. Descarga el DXF y súbelo en el CAM 2D." })
   }
   // ---------------- PDF: presupuesto, planos y etiquetas (los mismos que en los otros modos) ----------------
@@ -738,7 +740,7 @@ export function EstudioMuebles() {
               <p className="mt-4 text-[12px] text-white/40">
                 <T>El número de cada pieza es el de la lista de corte y va grabado en la hoja. Separación de 8 mm entre piezas (fresa de 1/4″) y 10 mm de margen.</T>
               </p>
-              {ok && acomodo && <RecortePiezas marcadas={danadas.filter((i) => i < m.piezas.length).map(fichaPieza)} elegida={sel !== null && sel < m.piezas.length && !danadas.includes(sel) ? fichaPieza(sel) : null} alMarcar={marcarDanada} alQuitar={marcarDanada} alLimpiar={() => setDanadas([])} recorte={recorte} hoja={hoja} sel={sel} alElegir={setSel} pagado={pagado} dxf={(r) => (pagado ? dxfHojas(r, recorte) : null)} nombreArchivo={nombreArchivo} alCam={(dxf) => mandarACam2D(`${nombreArchivo}-recorte.dxf`, dxf, locale, { espesor: grosorDe(estado) })} />}
+              {ok && acomodo && <RecortePiezas marcadas={danadas.filter((i) => i < m.piezas.length).map(fichaPieza)} elegida={sel !== null && sel < m.piezas.length && !danadas.includes(sel) ? fichaPieza(sel) : null} alMarcar={marcarDanada} alQuitar={marcarDanada} alLimpiar={() => setDanadas([])} recorte={recorte} hoja={hoja} sel={sel} alElegir={setSel} pagado={pagado} dxf={() => (pagado ? dxfHojas(recorte) : null)} hojasCam={hojasRecorte} fresa={fresa} nombreArchivo={nombreArchivo} />}
               {ok && acomodo && <RetazosTrabajo retazos={retazos} origen={estado.nombre || plantilla.nombre} inventario={misRetazos.inventario} cambiar={misRetazos.cambiar} fallo={misRetazos.fallo} cuenta={misRetazos.cuenta} locale={locale} recientes={misRetazos.recientes} usar={usarRetazos && retazosListos.length > 0} alUsar={setUsarRetazos} usados={[...acomodo.enRetazos, ...(recorte?.enRetazos || [])].map((r) => r.id)} hojasAhorradas={Math.max(0, (acomodoBase?.hojas.length || 0) - acomodo.hojas.length)} />}
             </div>
           )}
@@ -922,7 +924,7 @@ export function EstudioMuebles() {
           {/* salida: completa en el paso 4; antes, el botón que lleva al paso que sigue */}
           <div className="order-5 lg:order-none">
           {paso === 4 ? (
-            <SalidasMueble ok={ok} plantilla={estado.plantilla} locale={locale} cobrando={cobrando} pagado={pagado} costo={costo} revisandoPresu={revisandoPresu} aviso={aviso} maquilar={maquilar} descargar={descargar} alCam={() => alCam()} verPresupuesto={verPresupuesto} alPlanos={() => abrirDoc(htmlPlanos(datosDoc()))} alEtiquetas={() => abrirDoc(htmlEtiquetas(datosDoc(), 1))} alCuarto={alCuarto} alAvanzado={() => { setVueltaAvanzado((n) => n + 1); setModo("avanzado") }} />
+            <SalidasMueble ok={ok} plantilla={estado.plantilla} locale={locale} cobrando={cobrando} pagado={pagado} costo={costo} revisandoPresu={revisandoPresu} aviso={aviso} maquilar={maquilar} descargar={descargar} hojasCam={hojasCam} nombreArchivo={nombreArchivo} fresa={fresa} verPresupuesto={verPresupuesto} alPlanos={() => abrirDoc(htmlPlanos(datosDoc()))} alEtiquetas={() => abrirDoc(htmlEtiquetas(datosDoc(), 1))} alCuarto={alCuarto} alAvanzado={() => { setVueltaAvanzado((n) => n + 1); setModo("avanzado") }} />
           ) : (
             <SiguientePaso paso={paso} alIr={irAPaso} />
           )}
