@@ -44,6 +44,8 @@ export function FichaMaquina({
   const [t, setT] = useState({
     tarifa: s(base.tarifa), mesaX: s(base.mesaX), mesaY: s(base.mesaY), mesaZ: s(base.mesaZ), rpmMin: s(base.rpmMin), rpmMax: s(base.rpmMax),
     avanceMax: s(base.avanceMax), rapido: s(base.rapido), posicionesAtc: s(base.posicionesAtc),
+    // la espera sí enseña el 0 (sin pausa); vacío = los 3 segundos de fábrica
+    esperaHusillo: base.esperaHusillo === undefined ? "" : String(base.esperaHusillo),
   })
   const pon = (k: keyof typeof t) => (v: string) => setT((x) => ({ ...x, [k]: v }))
   const n = (k: keyof typeof t) => Math.max(0, numero(t[k]) || 0)
@@ -56,6 +58,7 @@ export function FichaMaquina({
     mesaX: n("mesaX"), mesaY: n("mesaY"), mesaZ: n("mesaZ"),
     rpmMin: router ? n("rpmMin") : 0, rpmMax: router ? n("rpmMax") : 0,
     avanceMax: n("avanceMax"), rapido: n("rapido"),
+    esperaHusillo: router && t.esperaHusillo.trim() !== "" && Number.isFinite(numero(t.esperaHusillo)) ? Math.min(30, Math.max(0, numero(t.esperaHusillo))) : undefined,
     atc: router && !!m.atc, posicionesAtc: router && m.atc ? Math.round(n("posicionesAtc")) : 0,
     ejes: router ? m.ejes : 3,
     cinematica: router ? m.cinematica : "xyz",
@@ -172,6 +175,14 @@ export function FichaMaquina({
         <CampoNum etiqueta="Avance máximo" valor={t.avanceMax} cambiar={pon("avanceMax")} sufijo="mm/min" />
         <CampoNum etiqueta="Avance rápido" valor={t.rapido} cambiar={pon("rapido")} sufijo="mm/min" />
       </div>
+      {router && (
+        <div>
+          <CampoNum etiqueta="Espera del husillo al encender" valor={t.esperaHusillo} cambiar={pon("esperaHusillo")} sufijo="segundos" />
+          <p className="m-0 mt-1 text-[11.5px] leading-snug text-[#8A97AB]">
+            <T>Tiempo que el programa espera después de encender el husillo, para que tome velocidad antes de bajar a cortar. Vacío = 3 segundos; 0 = sin espera. Sube el número si tu husillo tarda en arrancar.</T>
+          </p>
+        </div>
+      )}
       {router && (
         <>
           <Interruptor etiqueta="Cambiador automático de herramientas" activo={!!m.atc} cambiar={(v) => setM({ ...m, atc: v })} />
