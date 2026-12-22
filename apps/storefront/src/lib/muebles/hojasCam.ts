@@ -1,5 +1,6 @@
 // Las hojas de un mueble, una por una, para maquinarlas: cada una desde su esquina (0, 0), con su
 // material y su grosor. En el dibujo completo van una debajo de otra y así no caben en la máquina.
+import type { OrillaHoja } from "@/lib/generador/acomodoHojas"
 import type { MuebleCompleto } from "@/lib/generador/componentes"
 import type { Trazo } from "@/lib/generador/geo2d"
 import { piezasTendidas } from "@/lib/generador/piezasTendidas"
@@ -56,14 +57,15 @@ const dentro = (t: Trazo, o: ReturnType<typeof caja>, eps = 0.5) => {
  * trae escrito su material y cuántas piezas lleva (acomodoHojas.ts). Sin orillas con nombre, ninguna.
  */
 export function hojasDeDibujo(trazos: Trazo[]): HojaCam[] {
-  const orillas = trazos.filter((t) => t.capa === "hoja" && t.hoja)
+  const orillas = trazos.filter((t) => t.capa === "hoja") as OrillaHoja[]
   return orillas.flatMap((h) => {
-    const o = caja(h.pts as P[]), nombre = h.hoja!.nombre
+    if (!h.hoja) return []
+    const o = caja(h.pts as P[]), nombre = h.hoja.nombre
     // «Melamina blanca 18 mm · hoja 1 de 4»: el grosor es lo último antes de «mm»
     const grosor = Number(/([\d.]+) mm · /.exec(nombre)?.[1])
     if (!(grosor > 0)) return []
     const suyos = trazos.filter((t) => t.capa !== "hoja" && t.pts.length > 0 && dentro(t, o))
-    return [{ nombre, clave: slug(nombre), grosor, largo: o.x1 - o.x0, ancho: o.y1 - o.y0, piezas: h.hoja!.piezas, trazos: suyos.map((t) => ({ ...t, capa: t.capa?.split("@")[0], pts: (t.pts as P[]).map(([x, y]) => [x - o.x0, y - o.y0] as P) })) }]
+    return [{ nombre, clave: slug(nombre), grosor, largo: o.x1 - o.x0, ancho: o.y1 - o.y0, piezas: h.hoja.piezas, trazos: suyos.map((t) => ({ ...t, capa: t.capa?.split("@")[0], pts: (t.pts as P[]).map(([x, y]) => [x - o.x0, y - o.y0] as P) })) }]
   })
 }
 
