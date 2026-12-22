@@ -56,8 +56,8 @@ export function AccesoriosProveedor({ locale, filtro, onElegir }: { locale: stri
                 <span className="h-12 w-12 rounded-[6px] bg-[#1C2431]" aria-hidden />
               )}
               <span className="line-clamp-2 text-[11px] font-semibold leading-tight text-white">{a.titulo}</span>
-              {a.marca && <span className="text-[10px] text-[#FF8A3D]">{a.marca}</span>}
-              <span className="text-[10px] text-[#8A97AB]">{a.ancho / 10} × {a.fondo / 10} cm · {pesos(a.precio)}</span>
+              {a.marca && <span className="text-[11px] text-[#FF8A3D]">{a.marca}</span>}
+              <span className="text-[11px] text-[#8A97AB]">{a.ancho / 10} × {a.fondo / 10} cm · {pesos(a.precio)}</span>
             </button>
           ))}
         </div>
