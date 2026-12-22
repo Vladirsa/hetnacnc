@@ -309,6 +309,15 @@ async function genRot4(tl,st,opt={}){
     let thF=T0;for(let k=0;k<=n;k++){const th=T0+k*dth;const x=px0+(k*dth)/(2*Math.PI)*so;if(x>px1)break;pts.push(pt(x,th,rfn(x,th)));thF=th;}
     for(let k=1;k<=n0;k++){const th=thF+k*dth;pts.push(pt(px1,th,rfn(px1,th)));}
     passes.push({pts,rough});};
+  /* Anillos: vueltas completas perpendiculares al eje, una junto a otra (el «R-Level» de un torno fresador). Cada anillo
+     se corta a X fija, así una garganta o un filete quedan con la orilla limpia; para pasar al siguiente la fresa se corre
+     un paso sin dejar de girar ni levantarse, en un tramo corto de vuelta. Sale en una sola pasada continua. */
+  const rings=(so,step,rfn,rough)=>{const nR=Math.max(1,Math.ceil((px1-px0)/so));const dth=step/rT,n0=Math.ceil(2*Math.PI/dth);
+    const nP=Math.max(2,Math.min(n0>>2,Math.ceil(so/Math.max(step,0.05))));const pts=[];let th=0;
+    for(let r=0;r<=nR&&pts.length<400000;r++){const x=Math.min(px1,px0+r*so);
+      for(let k=0;k<n0;k++){pts.push(pt(x,th,rfn(x,th)));th+=dth;}
+      if(r<nR){const x2=Math.min(px1,px0+(r+1)*so);for(let k=1;k<nP;k++){const xx=x+(x2-x)*k/nP;pts.push(pt(xx,th,rfn(xx,th)));th+=dth;}}}
+    pts.push(pt(px1,th,rfn(px1,th)));passes.push({pts,rough});};
   const lines=(so,rfn,rough)=>{const nL=Math.max(8,Math.round(2*Math.PI*rT/so));let rev=st.cutdir==='rev';const n=Math.ceil((px1-px0)/resx);
     for(let l=0;l<nL;l++){const th=2*Math.PI*l/nL;const pts=[];for(let k=0;k<=n;k++){const x=px0+(px1-px0)*k/n;pts.push(pt(x,th,rfn(x,th)));}if(rev)pts.reverse();if(st.cutdir==='zig')rev=!rev;passes.push({pts,rough});}};
   /* Lo que esta fresa DEJA (radio de la superficie que queda en cada punto de la pieza) y, con otra fresa más chica,
@@ -342,7 +351,7 @@ async function genRot4(tl,st,opt={}){
   }
   if(st.rough&&!opt.rest){let minT=Infinity;for(let i=0;i<Tm.length;i+=5)if(Tm[i]<minT)minT=Tm[i];const dA=st.rallow-st.allow;
     for(let L=stock.r-st.rsd;;L-=st.rsd){const lv=Math.max(L,minT+dA);const rf=(x,th)=>Math.max(lv,Tat(x,th)+dA);if(st.rrot==='lines')lines(st.rso,rf,true);else spiral(st.rso,Math.max(resx*3,1.2),rf,true);if(lv<=minT+dA)break;}}
-  if(!opt.roughOnly&&!opt.rest){if(st.pattern==='lines')lines(st.stepover,Tat,false);else spiral(st.stepover,Math.max(resx,0.2),Tat,false);}
+  if(!opt.roughOnly&&!opt.rest){if(st.pattern==='lines')lines(st.stepover,Tat,false);else if(st.pattern==='rings')rings(st.stepover,Math.max(resx,0.2),Tat,false);else spiral(st.stepover,Math.max(resx,0.2),Tat,false);}
   if(!passes.length&&rest)return{passes:[],unreachedPct:0,maxDepth:0,rest};
   if(!passes.length)throw new Error('El desbaste no generó pasadas.');
   const chk=checker(tl,st);let n=0;const tot=passes.reduce((s,p)=>s+p.pts.length,0);

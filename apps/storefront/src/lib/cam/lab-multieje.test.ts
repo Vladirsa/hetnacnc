@@ -1113,3 +1113,58 @@ test("avances propios de la fresa: mandan sobre el material, y la máquina los r
   // datos raros (texto, negativos) no cuentan como avances propios
   for (const t of [{ rpm: "abc", feed: 3000 }, { rpm: -5, feed: 3000 }, { rpm: 16500, feed: 0 }]) assert.equal(correr<R>(base + `return feedsCalc()`, { t }).own, false)
 })
+
+/** Pieza de prueba para los patrones del 4.º eje: un cilindro de radio 10 con una garganta de radio 7 en medio. */
+const PIEZA_CON_GARGANTA = `
+  globalThis.progressYield = async()=>{};
+  S.machine = JSON.parse(JSON.stringify(MACHINES.r4)); S.frame = "rot"; S.fixtures = [];
+  S.M = buildMesh([cylTris(-20,-4,10), cylTris(-4,4,7), cylTris(4,20,10)].flatMap(t => Array.from(t)));
+  S.stock = { type: "cyl", r: 12, x0: -20, x1: 20, rPart: 10 }; S.zero = { top: "tc", rot: "c" };
+  { const sp = surfacePoints(S.M); S.cloudSpacing = sp.spacing; S.cloudF = buildPointGrid(sp.pts, Math.max(sp.spacing * 3, 1.2)); S.cloudC = buildPointGrid(sp.pts, Math.max(6, S.M.diag / 18)); S.cloudN = sp.pts.length / 3 | 0; }
+  const tl = tool(); tl.type = "ball"; tl.D = 4; tl.r = 2;
+  const base = { ...S.strat, kind: "rot4", stepover: 1, step: 0.5, allow: 0, rough: false, cutdir: "zig", area: { on: false } };
+  const vuelta = p => Math.atan2(p.p[1], p.p[2]);
+`
+
+test("4.º eje en espiral: da una vuelta completa al entrar y otra al salir", async () => {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance, setTimeout })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  const r = JSON.parse(await vm.runInContext(`(async function(){${PIEZA_CON_GARGANTA}
+  const g = await genRot4(tl, { ...base, pattern: "spiral" });
+  const pts = g.passes[0].pts;
+  // sectores de 30° que la fresa visita justo en cada orilla de la pieza
+  const sect = x => new Set(pts.filter(p => Math.abs(p.p[0] - x) < 1e-6).map(p => Math.round((vuelta(p) + Math.PI) / (Math.PI / 6)) % 12)).size;
+  return JSON.stringify({ pasadas: g.passes.length, inicio: sect(-20), fin: sect(20), x0: pts[0].p[0], x1: pts[pts.length - 1].p[0] });
+  })()`, ctx)) as { pasadas: number; inicio: number; fin: number; x0: number; x1: number }
+  assert.equal(r.pasadas, 1)
+  assert.equal(r.inicio, 12, "la orilla de entrada se recorre en toda la vuelta")
+  assert.equal(r.fin, 12, "la orilla de salida se recorre en toda la vuelta")
+  assert.deepEqual([r.x0, r.x1], [-20, 20])
+})
+
+test("4.º eje por anillos: vueltas completas a X fija, en una sola pasada y siguiendo la garganta", async () => {
+  const ctx = vm.createContext({ location: { search: "" }, window: {}, console, URLSearchParams, performance, setTimeout })
+  for (const s of FUENTES) s.runInContext(ctx)
+  ESTRATEGIAS.runInContext(ctx)
+  const r = JSON.parse(await vm.runInContext(`(async function(){${PIEZA_CON_GARGANTA}
+  const g = await genRot4(tl, { ...base, pattern: "rings" });
+  const pts = g.passes[0].pts, rad = p => Math.hypot(p.p[1], p.p[2]);
+  // puntos por posición a lo largo del eje (redondeada a la centésima)
+  const porX = new Map(); for (const p of pts) { const k = Math.round(p.p[0] * 100) / 100; porX.set(k, (porX.get(k) || 0) + 1); }
+  const anillos = [...porX.entries()].filter(e => e[1] > 20).map(e => e[0]).sort((a, b) => a - b);
+  const enAnillo = pts.filter(p => anillos.includes(Math.round(p.p[0] * 100) / 100)).length;
+  const fondo = pts.filter(p => Math.abs(p.p[0]) < 1).map(rad), lomo = pts.filter(p => Math.abs(p.p[0] + 12) < 1).map(rad);
+  let saltoMax = 0; for (let i = 1; i < pts.length; i++) saltoMax = Math.max(saltoMax, Math.abs(pts[i].p[0] - pts[i - 1].p[0]));
+  return JSON.stringify({ pasadas: g.passes.length, anillos: anillos.length, primero: anillos[0], ultimo: anillos[anillos.length - 1],
+    paso: +(anillos[1] - anillos[0]).toFixed(2), fraccionEnAnillo: enAnillo / pts.length,
+    fondo: [Math.min(...fondo), Math.max(...fondo)], lomo: [Math.min(...lomo), Math.max(...lomo)], saltoMax });
+  })()`, ctx)) as { pasadas: number; anillos: number; primero: number; ultimo: number; paso: number; fraccionEnAnillo: number; fondo: number[]; lomo: number[]; saltoMax: number }
+  assert.equal(r.pasadas, 1, "sale en una sola pasada, sin levantar la fresa entre anillos")
+  assert.equal(r.anillos, 41, "un anillo por milímetro de -20 a 20")
+  assert.deepEqual([r.primero, r.ultimo, r.paso], [-20, 20, 1])
+  assert.ok(r.fraccionEnAnillo > 0.75, `casi todo el corte va a X fija (${r.fraccionEnAnillo.toFixed(2)})`)
+  assert.ok(Math.abs(r.fondo[0] - 7) < 0.15 && Math.abs(r.fondo[1] - 7) < 0.15, `en la garganta la punta va a radio 7 (${r.fondo})`)
+  assert.ok(Math.abs(r.lomo[0] - 10) < 0.15 && Math.abs(r.lomo[1] - 10) < 0.15, `en el lomo va a radio 10 (${r.lomo})`)
+  assert.ok(r.saltoMax < 0.6, `el paso entre anillos es gradual (${r.saltoMax})`)
+})
