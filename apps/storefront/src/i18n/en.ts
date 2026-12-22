@@ -2634,7 +2634,7 @@ export const EN: Record<string, string> = {
  "Lo pone el taller": "The shop supplies it",
  "Lo llevo yo": "I'll bring it",
  "No sé": "Not sure",
- "Interior": "Indoors",
+ "Interior": "Interior",
  "Exterior (sol y lluvia)": "Outdoors (sun and rain)",
  "Dibujo sin costo": "Drawing at no charge",
  "El dibujo se cobra aparte": "The drawing is charged separately",

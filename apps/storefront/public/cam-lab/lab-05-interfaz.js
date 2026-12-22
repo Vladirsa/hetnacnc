@@ -166,12 +166,29 @@ function genJSON(){
 }
 const outKind=()=>S.post.out==='cps'||S.post.out==='pp'?S.post.out:'gcode';
 const outExt=()=>S.post.out==='cps'?'cps':S.post.out==='pp'?'pp':S.post.out==='json'?'json':extOf(S.post.ctrl);
+/* Un archivo por fresa. `parteG` es la fresa elegida en «Archivo» (0 = todo el trabajo en un solo programa).
+   Las partes van en el orden en que la trayectoria usa cada fresa: 01 desbaste, 02 acabado, 03 repaso… */
+let parteG=0;
+function partesDelTrabajo(){
+  if(!S.moves||S.stale)return[];const vistos=[];for(const q of S.moves)if(q.tid!==undefined&&!vistos.includes(q.tid))vistos.push(q.tid);
+  if(vistos.length<2)return[];const st=S.strat;
+  return vistos.map((tid,i)=>{const t=toolById(tid);const rol=st.rough&&st.roughTool===tid?'Desbaste':st.detail&&st.detailTool===tid?'Repaso':tid===S.toolId?'Acabado':'Fresa';
+    return{tid,n:String(i+1).padStart(2,'0'),rol,nombre:`${String(i+1).padStart(2,'0')} · ${rol} · T${+t.num||0} ${t.name}`};});
+}
+function syncPartes(){
+  const sel=$('#g_parte'),w=$('#w_parte');if(!sel||!w)return;const ps=S.post.out==='gcode'?partesDelTrabajo():[];
+  if(parteG&&!ps.some(p=>p.tid===parteG))parteG=0;
+  w.hidden=!ps.length;if(!ps.length)return;
+  sel.innerHTML='<option value="0">Todo el trabajo en un solo archivo (con pausa para cambiar de fresa)</option>'+ps.map(p=>`<option value="${p.tid}">${esc(p.nombre)}</option>`).join('');
+  sel.value=String(parteG);
+}
 async function packJob(clase,descargar){
   const m=S.machine,rot=KIN_AXES[m.kin].length,mv=clase==='gcode'?S.moves:[],n=mv.length;
   // fresas que usa el trabajo: la del acabado primero; cada movimiento lleva el índice de la suya
   const tls=[tool()],ix=new Map([[tool().id,0]]);
   for(const q of mv)if(q.tid!==undefined&&!ix.has(q.tid)&&tls.length<8){ix.set(q.tid,tls.length);tls.push(toolById(q.tid));}
-  const head=new TextEncoder().encode(JSON.stringify({clase,descargar,n,rot,estado:{machine:m,tool:tool(),tools:tls,feeds:S.feeds,strat:{kind:S.strat.kind,stepover:S.strat.stepover,lead:S.strat.lead},post:S.post,stock:S.stock,zero:S.zero,partName:S.partName}}));
+  const soloFresa=clase==='gcode'&&parteG&&ix.has(parteG)?ix.get(parteG):undefined;
+  const head=new TextEncoder().encode(JSON.stringify({clase,descargar,n,rot,soloFresa,estado:{machine:m,tool:tool(),tools:tls,feeds:S.feeds,strat:{kind:S.strat.kind,stepover:S.strat.stepover,lead:S.strat.lead},post:S.post,stock:S.stock,zero:S.zero,partName:S.partName}}));
   const P=new Float32Array(n*3),A=new Float64Array(n*rot),T=new Uint8Array(n);
   for(let i=0;i<n;i++){const q=mv[i];P[i*3]=q.p[0];P[i*3+1]=q.p[1];P[i*3+2]=q.p[2];for(let k=0;k<rot;k++)A[i*rot+k]=q.ang[k];T[i]=(q.t==='R'?0:q.t==='P'?1:2)|(q.kfail?4:0)|((ix.get(q.tid)||0)<<3);}
   const raw=new Blob([new Uint32Array([head.length]),head,P,A,T]);
@@ -211,6 +228,7 @@ function askPreview(){
   },350);
 }
 function refreshOutputs(){
+  syncPartes();
   const ta=$('#outText'),k=S.post.out;$('#outDesc').textContent=OUT_DESC[k];$$('#outTabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===k));
   if(k==='json'){const t=genJSON();ta.value=t;$('#outSize').textContent=`${(t.length/1024).toFixed(1)} KB`;return;}
   const o=k==='gcode'?S.gcode:(S.outs||{})[k];
@@ -244,7 +262,8 @@ async function refreshCupo(){
   else el.textContent=`Plan ${st.plan_nombre}: te quedan ${c.restantes} de ${c.limite} programas este mes.`;
 }
 async function deliverOutput(copy){
-  const k=S.post.out,name=(S.partName||'hetna').replace(/\.[^.]+$/,'')+'.'+outExt();showGate(null);let text;
+  const k=S.post.out,pz=(S.partName||'hetna').replace(/\.[^.]+$/,''),pt=k==='gcode'&&parteG?partesDelTrabajo().find(p=>p.tid===parteG):null;
+  const name=(pt?`${pt.n}_${pt.rol}_`:'')+pz+'.'+outExt();showGate(null);let text;
   if(k==='json')text=genJSON();
   else{
     if(k==='gcode'&&(!S.moves||S.stale)){toast('Calcula la trayectoria primero');return;}
@@ -427,6 +446,8 @@ function initPiezaExterna(){
   window.parent.postMessage({type:'hetna-cam:ready'},location.origin);
 }
 
+function initPartes(){const sel=$('#g_parte');if(!sel)return;sel.addEventListener('change',()=>{parteG=+sel.value||0;S.gcode=null;refreshOutputs();askPreview();});}
+
 /* ---------------- Plantilla «Escultura en 4 ejes» ----------------
    Deja listo el flujo de taller de una escultura: desbaste con bola de 12 mm y acabado en espiral con bola de 3 mm,
    con las rpm, avances, bajadas y pasos de la tabla del dueño para cada grupo de madera (husillo de 24,000 rpm).
@@ -495,7 +516,7 @@ function asegurar3y4(){
 function boot(){
   if(!window.THREE||!THREE.OrbitControls){document.body.insertAdjacentHTML('afterbegin','<p style="padding:16px">No se pudo cargar el motor 3D. Revisa tu conexión.</p>');return;}
   libInit();init3D();initChrome();initMachineUI();initToolUI();initStratUI();initPostUI();initOrderUI();initExtrasUI();buildToolMesh();
-  initPlantillas();
+  initPlantillas();initPartes();
   ocultar5Ejes();
   // ?muestra=relief|column|blade (de la página del marco o de la propia): los ejemplos de /laboratorio-cam abren su pieza
   let muestra=null;try{muestra=new URLSearchParams(window.parent.location.search).get('muestra');}catch(e){}
