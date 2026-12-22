@@ -4,6 +4,7 @@ import { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { T_SUBIDA, asegurarSubidas } from "../../../lib/archivo-seguro"
+import { leerArchivos } from "../../../lib/archivos-cliente"
 import { leerEmpresa } from "../../../lib/cliente-empresa"
 import { avisarPorAprobar, clientesDelEquipo, necesitaAprobacion } from "../../../lib/empresa-equipo"
 import { afiliar, ligaActivar, tieneCuenta } from "../../../lib/afiliacion"
@@ -17,11 +18,9 @@ import { asegurarPropuestaFormal } from "../../../lib/licitacion-propuesta"
 import { esMiembroEmpresarial } from "../../../lib/confianza"
 import {
   type ArchivoSolicitud,
-  MAX_ARCHIVOS_SOLICITUD,
   T_SOLICITUD,
   type Trabajo,
   boton,
-  esClaveDeSolicitud,
   esc,
   fila,
   folioTexto,
@@ -95,29 +94,6 @@ const SITIO = process.env.NEXT_PUBLIC_SITE_NAME || "HETNA CNC"
 const corto = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max)
 const DIAS_ABIERTA = 7
 const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms))
-
-// Sólo se aceptan claves que generó /store/solicitud-archivos: así nadie
-// cuelga a su solicitud un archivo ajeno del bucket.
-function leerArchivos(v: Body["archivos"]): ArchivoSolicitud[] {
-  let lista: unknown = v
-  if (typeof v === "string") {
-    try {
-      lista = JSON.parse(v)
-    } catch {
-      lista = []
-    }
-  }
-  if (!Array.isArray(lista)) return []
-  return lista
-    .filter((a) => a && esClaveDeSolicitud(a.clave))
-    .slice(0, MAX_ARCHIVOS_SOLICITUD)
-    .map((a) => ({
-      clave: String(a.clave),
-      nombre: corto(a.nombre || String(a.clave).split("/").pop(), 120),
-      tamano: Math.max(0, Math.round(Number(a.tamano) || 0)),
-      ...(a.solo_elegido === true ? { solo_elegido: true } : {}),
-    }))
-}
 
 // Correo de HETNA: sólo los nombres. Antes llevaba ligas firmadas de 7 días
 // que cualquiera con el correo podía abrir sin quedar registrado; ahora se

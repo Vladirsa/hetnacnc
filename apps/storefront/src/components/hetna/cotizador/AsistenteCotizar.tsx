@@ -48,15 +48,14 @@ import { reducir } from "@/components/hetna/taller/LeerFotoIA"
 import { permiteRastreo } from "@/lib/hetna/consentimiento"
 import { leerOrigen } from "@/lib/hetna/origen-visita"
 import { trackSolicitudFabricacion } from "@/lib/analytics/events"
-import { MAX_MB_ARCHIVO } from "@/lib/fabricacion/opciones"
+import { EXTENSIONES_ARCHIVO, MAX_ARCHIVOS, MAX_MB_ARCHIVO } from "@/lib/fabricacion/opciones"
+import { agregarArchivos, esCad, esImagen, faltanPorAdjuntar, principalDe, type Adjunto } from "@/lib/cotizador/lista-archivos"
 import type { GeoCad } from "@/lib/cotizador/archivo-cad"
 import { parametrosTaller, piezaParaTaller, textoParametros } from "@/lib/cotizador/parametros-taller"
 import { DibujoForma, DibujoQue, DibujoTamano, MuestraMaterial } from "./Dibujos"
 import { VistaMaterial } from "./VistaMaterial"
 
 const VisorCad = dynamic(() => import("@/components/hetna/visor/VisorCad").then((m) => m.VisorCad), { ssr: false })
-const ACEPTA_ARCHIVO = ".dxf,.svg,.stl,.obj,.step,.stp,.pdf,.dwg"
-const ES_CAD = /\.(dxf|svg|stl|obj|step|stp|dwg)$/i
 const num = (n: number, d = 1) => n.toLocaleString("es-MX", { maximumFractionDigits: d })
 
 /** Lo que el taller necesita saber del archivo, en renglones (sin precio) */
@@ -127,14 +126,18 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
   const t = useT()
   const [r, setR] = useState<Respuestas>(RESPUESTAS_INICIALES)
   const [paso, setPaso] = useState(0)
-  const [foto, setFoto] = useState<File | null>(null)
+  // Hasta MAX_ARCHIVOS diseños y fotos; las medidas salen del primer diseño que se pudo leer
+  const [adjuntos, setAdjuntos] = useState<Adjunto[]>([])
+  const listaRef = useRef<Adjunto[]>([])
+  const [guardados, setGuardados] = useState<string[]>([]) // nombres de antes de recargar
+  const [restaurado, setRestaurado] = useState(false)
+  const medidasDeArchivo = useRef(false)
+  const fotoLeida = useRef("")
   const [lectura, setLectura] = useState<LecturaFoto | null>(null)
   const [leyendoFoto, setLeyendoFoto] = useState(false)
   const [lecturaUsada, setLecturaUsada] = useState(false)
   const vueltaFoto = useRef(0)
-  const [archivo, setArchivo] = useState<File | null>(null)
-  const [geo, setGeo] = useState<GeoCad | null>(null)
-  const [leyendo, setLeyendo] = useState(false)
+  const [leyendo, setLeyendo] = useState(0)
   const [avisoArchivo, setAvisoArchivo] = useState("")
   const selArchivo = useRef<HTMLInputElement>(null)
   const [nombre, setNombre] = useState(nombreInicial || "")
@@ -145,10 +148,20 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
   const [plazo, setPlazo] = useState<Plazo>("Este mes")
   const [envio, setEnvio] = useState<"listo" | "enviando" | "ok" | "error">("listo")
   const [mensaje, setMensaje] = useState("")
+  const [subiendo, setSubiendo] = useState("")
   const [folio, setFolio] = useState("")
   const arriba = useRef<HTMLDivElement>(null)
   const camara = useRef<HTMLInputElement>(null)
   const galeria = useRef<HTMLInputElement>(null)
+
+  const principal = principalDe(adjuntos)
+  const geo = principal?.geo || null
+  const perdidos = faltanPorAdjuntar(guardados, adjuntos)
+  // La referencia va al día aunque se elijan archivos mientras otro se lee
+  const ponerAdjuntos = (xs: Adjunto[]) => {
+    listaRef.current = xs
+    setAdjuntos(xs)
+  }
 
   // Lo contestado no se pierde si recarga o regresa (2 h)
   useEffect(() => {
@@ -158,7 +171,9 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
       const g = JSON.parse(sessionStorage.getItem(CLAVE) || "null")
       if (g && Date.now() - g.t < 7_200_000) {
         conAvance = !!g.r?.que
-        // El archivo no se guarda al recargar: las medidas quedan, pero se vuelve a preguntar el tamaño
+        // Los archivos no se guardan al recargar: quedan sus nombres para pedirlos otra vez,
+        // y las medidas, pero se vuelve a preguntar el tamaño
+        setGuardados(faltanPorAdjuntar(g.archivos, []))
         setR({ ...RESPUESTAS_INICIALES, ...g.r, medidasArchivo: false })
         setPaso(Number(g.paso) || 0)
         idea = String(g.r?.idea || "")
@@ -172,13 +187,16 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
       setPaso(1)
       contarPaso("que", servicio)
     }
+    setRestaurado(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  const nombresArchivos = JSON.stringify([...adjuntos.map((a) => a.file.name), ...perdidos])
   useEffect(() => {
+    if (!restaurado || envio === "ok") return
     try {
-      sessionStorage.setItem(CLAVE, JSON.stringify({ r, paso, t: Date.now() }))
+      sessionStorage.setItem(CLAVE, JSON.stringify({ r, paso, archivos: JSON.parse(nombresArchivos), t: Date.now() }))
     } catch {}
-  }, [r, paso])
+  }, [r, paso, nombresArchivos, restaurado, envio])
 
   const lista = useMemo(() => preguntas(r), [r])
   const actual = lista[Math.min(paso, lista.length - 1)]
@@ -246,12 +264,17 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
       setEnvio("error")
       return setMensaje("Escribe un correo válido: ahí te llega la liga para ver las propuestas.")
     }
+    if (perdidos.length) {
+      setEnvio("error")
+      return setMensaje("Falta volver a adjuntar tus archivos. Si ya no los necesitas, toca «Seguir sin ellos».")
+    }
     setEnvio("enviando")
     setMensaje("")
     try {
-      const subidos = (await Promise.all([archivo, foto].filter((f): f is File => !!f).map((f) => subirArchivo(f, () => {}))))
+      const subidos = await subirTodos()
+      const medidos = adjuntos.filter((a) => a.geo)
       const extra =
-        (geo && archivo ? `\nArchivo ${archivo.name}: ${datosArchivo(geo).map((f) => `${f.etiqueta.toLowerCase()} ${f.valor}`).join(", ")}.` : "") +
+        medidos.map((a) => `\nArchivo ${a.file.name}: ${datosArchivo(a.geo!).map((f) => `${f.etiqueta.toLowerCase()} ${f.valor}`).join(", ")}.`).join("") +
         (parametros ? `\n${textoParametros(parametros)}` : "")
       const cm = medidasCm(r)
       const res = await enviarSolicitudTaller({
@@ -270,9 +293,9 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
         cantidad: `${r.cantidad} ${r.cantidad === 1 ? "pieza" : "piezas"}`,
         fecha: plazo,
         necesidad: necesidad || "Pieza terminada",
-        tiene_archivo: archivo ? "Tengo archivo profesional" : foto ? "Tengo boceto o foto" : "No tengo archivo, necesito diseño",
+        tiene_archivo: adjuntos.some((a) => !esImagen(a.file)) ? "Tengo archivo profesional" : adjuntos.length ? "Tengo boceto o foto" : "No tengo archivo, necesito diseño",
         archivos: subidos.length ? subidos : undefined,
-        medidas_archivo: geo && archivo ? `${archivo.name}: ${datosArchivo(geo).map((f) => `${f.etiqueta} ${f.valor}`).join(" · ")}`.slice(0, 400) : undefined,
+        medidas_archivo: medidos.length ? medidos.map((a) => `${a.file.name}: ${datosArchivo(a.geo!).map((f) => `${f.etiqueta} ${f.valor}`).join(" · ")}`).join(" | ").slice(0, 400) : undefined,
         // En números, para que el taller cotice con su simulador en la app (sin precio aquí)
         pieza: piezaParaTaller(rp, geo, proceso.maquina),
         descripcion: (descripcionSolicitud(rp) + extra).slice(0, 3000),
@@ -287,6 +310,8 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
         } catch {}
       } else {
         contarPaso("error_envio", servicio)
+        // El servidor ya no reconoce lo subido: al reintentar se sube otra vez
+        if (/^Vuelve a subir/.test(res.mensaje)) ponerAdjuntos(listaRef.current.map((a) => ({ ...a, subido: undefined })))
         setEnvio("error")
         setMensaje(res.mensaje)
       }
@@ -294,7 +319,27 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
       contarPaso("error_envio", servicio)
       setEnvio("error")
       setMensaje((err as Error)?.message || "No se pudo enviar. Intenta de nuevo.")
+    } finally {
+      setSubiendo("")
     }
+  }
+
+  /** Sube los que falten, uno por uno y con avance. Si uno falla, los que ya subieron no se repiten. */
+  async function subirTodos() {
+    const total = listaRef.current.length
+    for (const [i, a] of [...listaRef.current].entries()) {
+      if (a.subido) continue
+      const avance = (n: number) => setSubiendo(`${i + 1}/${total} · ${a.file.name} · ${n}%`)
+      avance(0)
+      let subido: NonNullable<Adjunto["subido"]>
+      try {
+        subido = await subirArchivo(a.file, avance)
+      } catch (e) {
+        throw new Error(`«${a.file.name}»: ${(e as Error)?.message || "No se pudo subir."}`)
+      }
+      ponerAdjuntos(listaRef.current.map((x) => (x.id === a.id ? { ...x, subido } : x)))
+    }
+    return listaRef.current.flatMap((a) => (a.subido ? [a.subido] : []))
   }
 
   if (envio === "ok")
@@ -328,6 +373,18 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
       <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#ECE8DF]" aria-hidden="true">
         <div className="h-full rounded-full bg-[#C2560A] transition-all" style={{ width: `${((paso + 1) / total) * 100}%` }} />
       </div>
+
+      <input ref={selArchivo} type="file" multiple accept={EXTENSIONES_ARCHIVO.join(",")} className="hidden" onChange={alElegir} data-testid="asistente-archivo-input" />
+      {perdidos.length > 0 && (
+        <div className="mt-4 rounded-[16px] border-2 border-[#E0A458] bg-[#FFF6E8] p-4 text-[16px] text-[#5A3206]" role="alert" data-testid="asistente-perdidos">
+          <p className="font-bold"><T>La página se recargó y hay que volver a adjuntar:</T></p>
+          <p className="mt-1 break-all">{perdidos.join(" · ")}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" onClick={() => selArchivo.current?.click()} className="min-h-[48px] rounded-full bg-[#C2560A] px-5 font-bold text-white"><T>Volver a adjuntar</T></button>
+            <button type="button" onClick={() => { setGuardados([]); setMensaje("") }} className="min-h-[48px] rounded-full border-2 border-[#E0A458] bg-white px-5 font-semibold" data-testid="asistente-sin-ellos"><T>Seguir sin ellos</T></button>
+          </div>
+        </div>
+      )}
 
       <h2 className="mt-5 text-[26px] font-extrabold leading-tight text-[#142033] sm:text-[30px]" data-testid="asistente-pregunta"><T>{TITULOS[actual]}</T></h2>
       {AYUDA[actual] && <p className="mt-1 text-[16px] text-[#5E5A50]"><T>{AYUDA[actual]!}</T></p>}
@@ -455,26 +512,15 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
         )}
 
         {actual === "idea" && (
-          <div className="grid gap-4">
-            <input ref={camara} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => tomarFoto(e.target.files?.[0])} />
-            <input ref={galeria} type="file" accept="image/*,.pdf,.dxf,.svg,.stl" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f && ES_CAD.test(f.name)) void elegirArchivo(f); else tomarFoto(f) }} />
-            <div className="grid gap-3 sm:grid-cols-2">
-              <button type="button" onClick={() => camara.current?.click()} className="min-h-[72px] rounded-[18px] border-2 border-dashed border-[#C2560A]/50 bg-white text-[18px] font-bold text-[#142033]">📷 <T>Tomar foto</T></button>
-              <button type="button" onClick={() => galeria.current?.click()} className="min-h-[72px] rounded-[18px] border-2 border-dashed border-[#C2560A]/50 bg-white text-[18px] font-bold text-[#142033]">🖼️ <T>Elegir de mi galería</T></button>
+          <div className="grid grid-cols-1 gap-4">
+            <input ref={camara} type="file" accept="image/*" capture="environment" className="hidden" onChange={alElegir} />
+            <input ref={galeria} type="file" multiple accept="image/*" className="hidden" onChange={alElegir} />
+            <div className="grid gap-3 sm:grid-cols-3">
+              {([["📷", "Tomar foto", camara], ["🖼️", "Elegir de mi galería", galeria], ["📐", "Subir mi diseño", selArchivo]] as const).map(([icono, texto, ref]) => (
+                <button key={texto} type="button" onClick={() => ref.current?.click()} className="min-h-[72px] rounded-[18px] border-2 border-dashed border-[#C2560A]/50 bg-white px-3 text-[18px] font-bold text-[#142033]">{icono} <T>{texto}</T></button>
+              ))}
             </div>
-            {archivo && (
-              <p className="flex items-center justify-between gap-3 rounded-[14px] bg-[#EEF7F0] px-4 py-3 text-[16px] text-[#17633A]">
-                <span className="min-w-0 truncate">📐 {archivo.name}{geo ? ` · ${datosArchivo(geo)[0].valor}` : ""}</span>
-                <button type="button" onClick={quitarArchivo} className="min-h-[44px] shrink-0 font-semibold underline"><T>Quitar</T></button>
-              </p>
-            )}
-            {leyendo && <p className="text-[15px] text-[#5E5A50]"><T>Leyendo tu archivo…</T></p>}
-            {foto && (
-              <p className="flex items-center justify-between gap-3 rounded-[14px] bg-[#EEF7F0] px-4 py-3 text-[16px] text-[#17633A]">
-                <span className="min-w-0 truncate">✓ {foto.name}</span>
-                <button type="button" onClick={() => { vueltaFoto.current++; setFoto(null); setLectura(null); setLeyendoFoto(false) }} className="min-h-[44px] shrink-0 font-semibold underline"><T>Quitar</T></button>
-              </p>
-            )}
+            {listaAdjuntos()}
             {leyendoFoto && <p className="text-[15px] text-[#5E5A50]" data-testid="foto-leyendo"><T>Estamos viendo tu foto…</T></p>}
             {lectura && !lectura.es_pieza && (
               <p className="rounded-[14px] bg-[#FFF8F1] px-4 py-3 text-[15px] text-[#8A3D06]"><T>No vimos una pieza en esa foto. La mandamos igual al taller; cuéntanos abajo qué quieres.</T></p>
@@ -524,26 +570,15 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
                     <dd className="text-[#142033]"><T>{f.valor}</T></dd>
                   </div>
                 ))}
-                {archivo && (
-                  <div className="grid grid-cols-[120px_1fr] gap-3 text-[15.5px] sm:grid-cols-[150px_1fr]">
-                    <dt className="font-semibold text-[#6B675C]"><T>Archivo</T></dt>
-                    <dd className="truncate text-[#142033]">{archivo.name}</dd>
-                  </div>
-                )}
-                {geo && archivo && datosArchivo(geo).slice(1).map((f) => (
+                {geo && datosArchivo(geo).slice(1).map((f) => (
                   <div key={f.etiqueta} className="grid grid-cols-[120px_1fr] gap-3 text-[15.5px] sm:grid-cols-[150px_1fr]">
                     <dt className="font-semibold text-[#6B675C]"><T>{f.etiqueta}</T></dt>
                     <dd className="text-[#142033]">{f.valor}</dd>
                   </div>
                 ))}
-                {foto && (
-                  <div className="grid grid-cols-[120px_1fr] gap-3 text-[15.5px] sm:grid-cols-[150px_1fr]">
-                    <dt className="font-semibold text-[#6B675C]"><T>Foto</T></dt>
-                    <dd className="truncate text-[#142033]">{foto.name}</dd>
-                  </div>
-                )}
               </dl>
-              <VistaMaterial material={materialFinal(r)} geo={archivo ? geo : null} cm={medidasCm(r)} />
+              <VistaMaterial material={materialFinal(r)} geo={geo} cm={medidasCm(r)} />
+              <div className="mt-3" data-testid="asistente-archivos-resumen">{listaAdjuntos(true)}</div>
               {parametros && (
                 <details className="mt-3 rounded-[12px] bg-[#F4F2EC] px-3 py-2" data-testid="asistente-parametros">
                   <summary className="cursor-pointer text-[14.5px] font-semibold text-[#142033]"><T>Datos técnicos para el taller (Calculadora CNC)</T></summary>
@@ -596,8 +631,9 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
             </div>
             {mensaje && <p className="text-[15px] text-[#B42318]" role="alert" data-testid="asistente-error"><T>{mensaje}</T></p>}
             <button type="submit" disabled={envio === "enviando"} className="min-h-[60px] w-full rounded-full bg-[#1E7B3A] px-6 text-[19px] font-bold text-white hover:bg-[#17633A] disabled:opacity-60" data-testid="asistente-enviar">
-              {envio === "enviando" ? <T>Enviando…</T> : <T>Recibir propuestas de talleres</T>}
+              {envio === "enviando" ? <T>{subiendo ? "Subiendo tus archivos…" : "Enviando…"}</T> : <T>Recibir propuestas de talleres</T>}
             </button>
+            {subiendo && <p className="-mt-2 truncate text-center text-[14px] font-semibold text-[#17633A]" data-testid="asistente-subiendo">{subiendo}</p>}
             <p className="-mt-2 text-center text-[14px] text-[#5E5A50]"><T>Gratis y sin cuenta. Los talleres te escriben y cotizan aquí en HETNA; tú comparas, eliges y pagas protegido.</T></p>
           </form>
         )}
@@ -605,26 +641,48 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
     </section>
   )
 
+  /** Lo que ya adjuntó, con su botón para quitarlo, y cuántos más caben */
+  function listaAdjuntos(alFinal = false) {
+    return (
+      <div className="grid grid-cols-1 gap-2" data-testid="asistente-lista">
+        {adjuntos.map((a) => (
+          <p key={a.id} className="m-0 flex items-center justify-between gap-3 rounded-[14px] bg-[#EEF7F0] px-4 py-1.5 text-[16px] text-[#17633A]">
+            <span className="min-w-0 truncate">{esImagen(a.file) ? "🖼️" : "📐"} {a.file.name}{a.geo ? ` · ${datosArchivo(a.geo)[0].valor}` : ""}</span>
+            <button type="button" disabled={envio === "enviando"} onClick={() => quitarAdjunto(a.id)} className="min-h-[44px] shrink-0 font-semibold underline" aria-label={`${t("Quitar")} ${a.file.name}`}><T>Quitar</T></button>
+          </p>
+        ))}
+        {leyendo > 0 && <p className="m-0 text-[15px] text-[#5E5A50]"><T>Leyendo tu archivo…</T></p>}
+        {avisoArchivo && <p className="m-0 text-[14.5px] text-[#8A3D07]" role="status" data-testid="asistente-aviso-archivo"><T>{avisoArchivo}</T></p>}
+        {(adjuntos.length > 0 || alFinal) && (
+          <p className="m-0 flex flex-wrap items-center justify-between gap-x-3 text-[14.5px] text-[#5E5A50]">
+            <span>{adjuntos.length ? <>{adjuntos.length} <T>de</T> {MAX_ARCHIVOS} <T>archivos</T></> : <b><T>No adjuntaste ningún archivo ni foto</T></b>}</span>
+            {adjuntos.length < MAX_ARCHIVOS && (
+              <button type="button" disabled={envio === "enviando"} onClick={() => selArchivo.current?.click()} className="min-h-[44px] font-semibold text-[#B34D07] underline" data-testid="asistente-otro-archivo">+ <T>{adjuntos.length ? "Agregar otro archivo" : "Agregar archivo"}</T></button>
+            )}
+          </p>
+        )}
+      </div>
+    )
+  }
+
   // Ya tiene su archivo: se lee aquí mismo (no se sube hasta que envía)
   function panelArchivo() {
     return (
       <div className="mt-4 rounded-[18px] border-2 border-dashed border-[#142033]/25 bg-white p-4" data-testid="asistente-archivo">
-        <input ref={selArchivo} type="file" accept={ACEPTA_ARCHIVO} className="hidden" onChange={(e) => elegirArchivo(e.target.files?.[0])} data-testid="asistente-archivo-input" />
-        {!archivo ? (
-          <button type="button" onClick={() => selArchivo.current?.click()} className="flex min-h-[64px] w-full items-center gap-3 text-left">
-            <span className="text-[32px]" aria-hidden="true">📐</span>
-            <span>
-              <span className="block text-[17px] font-bold text-[#142033]"><T>¿Ya tienes tu archivo? Súbelo aquí</T></span>
-              <span className="block text-[14.5px] text-[#5E5A50]"><T>DXF, SVG, STL, STEP, PDF o DWG. Leemos las medidas, el corte y las perforaciones para el taller.</T></span>
-            </span>
-          </button>
+        {!adjuntos.length ? (
+          <>
+            <button type="button" onClick={() => selArchivo.current?.click()} className="flex min-h-[64px] w-full items-center gap-3 text-left">
+              <span className="text-[32px]" aria-hidden="true">📐</span>
+              <span>
+                <span className="block text-[17px] font-bold text-[#142033]"><T>¿Ya tienes tu archivo? Súbelo aquí</T></span>
+                <span className="block text-[14.5px] text-[#5E5A50]"><T>DXF, SVG, STL, STEP, PDF, DWG o fotos. Leemos las medidas, el corte y las perforaciones para el taller.</T> <T>Hasta</T> {MAX_ARCHIVOS} <T>archivos de</T> {MAX_MB_ARCHIVO} MB.</span>
+              </span>
+            </button>
+            {listaAdjuntos()}
+          </>
         ) : (
-          <div className="grid gap-3">
-            <div className="flex items-center justify-between gap-3">
-              <p className="min-w-0 truncate text-[16px] font-bold text-[#17633A]">✓ {archivo.name}</p>
-              <button type="button" onClick={quitarArchivo} className="min-h-[44px] shrink-0 text-[15px] font-semibold text-[#142033] underline"><T>Quitar</T></button>
-            </div>
-            {leyendo && <p className="text-[15px] text-[#5E5A50]"><T>Leyendo tu archivo…</T></p>}
+          <div className="grid grid-cols-1 gap-3">
+            {listaAdjuntos()}
             {geo && (
               <>
                 <VisorCad geo={geo} alto={240} />
@@ -638,7 +696,6 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
                 </dl>
               </>
             )}
-            {avisoArchivo && <p className="text-[14.5px] text-[#8A3D07]"><T>{avisoArchivo}</T></p>}
             {r.que === null && <p className="text-[15px] font-semibold text-[#142033]"><T>Ahora toca arriba qué es tu pieza y seguimos.</T></p>}
           </div>
         )}
@@ -646,51 +703,87 @@ export function AsistenteCotizar({ servicio, necesidad, ideaInicial, nombreInici
     )
   }
 
-  async function elegirArchivo(f: File | undefined) {
-    if (selArchivo.current) selArchivo.current.value = ""
-    if (!f) return
-    if (f.size > MAX_MB_ARCHIVO * 1024 * 1024) return setAvisoArchivo(`El archivo pasa de ${MAX_MB_ARCHIVO} MB.`)
-    setArchivo(f)
-    setGeo(null)
-    setAvisoArchivo("")
-    setLeyendo(true)
+  function alElegir(e: React.ChangeEvent<HTMLInputElement>) {
+    const elegidos = Array.from(e.target.files || [])
+    e.target.value = "" // para poder elegir otra vez el mismo
+    if (!elegidos.length) return
+    const { lista: juntos, nuevos, aviso } = agregarArchivos(listaRef.current, elegidos, () => `${Date.now()}-${Math.random().toString(36).slice(2)}`)
+    ponerAdjuntos(juntos)
+    setAvisoArchivo(aviso)
+    setMensaje("")
+    if (envio === "error") setEnvio("listo")
+    const fotos = nuevos.filter((a) => esImagen(a.file))
+    if (fotos.length) {
+      contarPaso("foto", servicio)
+      // Se lee una foto a la vez: la primera; las demás van adjuntas
+      if (!fotoLeida.current) void leerFoto(fotos[0])
+    }
+    for (const a of nuevos) if (!esImagen(a.file)) void medir(a, aviso)
+  }
+
+  async function medir(a: Adjunto, avisoPrevio: string) {
+    const avisar = (x: string) => setAvisoArchivo([avisoPrevio, `«${a.file.name}»: ${x}`].filter(Boolean).join(" "))
+    if (!esCad(a.file.name)) return avisar("no lo podemos medir aquí, pero va adjunto y el taller lo revisa.")
+    setLeyendo((n) => n + 1)
     try {
       const { leerArchivoCad } = await import("@/lib/cotizador/archivo-cad")
-      const g = await leerArchivoCad(f)
-      if (g && g.largo > 0 && g.ancho > 0) {
-        contarPaso("archivo", servicio)
-        setGeo(g)
-        // Desde el primer paso se salta la pregunta del tamaño; más adelante no se
-        // quita un paso de la lista (movería al cliente de pregunta)
-        const enPrimerPaso = actual === "que"
-        setR((x) => ({ ...x, tamano: "medidas", ancho: mmACm(g.largo), alto: mmACm(g.ancho), medidasArchivo: enPrimerPaso }))
-        if (g.avisos[0]) setAvisoArchivo(g.avisos[0])
-      } else setAvisoArchivo("Este archivo no lo podemos medir aquí, pero va adjunto y el taller lo revisa.")
+      const g = await leerArchivoCad(a.file)
+      // Lo quitaron mientras se leía
+      if (!listaRef.current.some((x) => x.id === a.id)) return
+      if (!g || !(g.largo > 0 && g.ancho > 0)) return avisar("no lo podemos medir aquí, pero va adjunto y el taller lo revisa.")
+      contarPaso("archivo", servicio)
+      ponerAdjuntos(listaRef.current.map((x) => (x.id === a.id ? { ...x, geo: g } : x)))
+      if (principalDe(listaRef.current)?.id === a.id) usarMedidas(g)
+      if (g.avisos[0]) avisar(g.avisos[0])
     } catch {
-      setAvisoArchivo("No pudimos leer el archivo, pero va adjunto y el taller lo revisa.")
+      avisar("no lo pudimos leer, pero va adjunto y el taller lo revisa.")
     } finally {
-      setLeyendo(false)
+      setLeyendo((n) => n - 1)
     }
   }
 
-  function quitarArchivo() {
-    setArchivo(null)
-    setGeo(null)
-    setAvisoArchivo("")
-    if (actual === "que") setR((x) => ({ ...x, medidasArchivo: false }))
+  function usarMedidas(g: GeoCad) {
+    // Desde el primer paso se salta la pregunta del tamaño; más adelante no se
+    // quita un paso de la lista (movería al cliente de pregunta)
+    const enPrimerPaso = actual === "que"
+    setR((x) => {
+      // Las medidas que escribió él mismo mandan sobre las del archivo
+      if (!enPrimerPaso && x.tamano === "medidas" && !medidasDeArchivo.current && medidasCm(x)) return x
+      medidasDeArchivo.current = true
+      return { ...x, tamano: "medidas", ancho: mmACm(g.largo), alto: mmACm(g.ancho), medidasArchivo: enPrimerPaso || x.medidasArchivo }
+    })
   }
 
-  function tomarFoto(f: File | undefined) {
-    if (!f) return
-    if (f.size > MAX_MB_ARCHIVO * 1024 * 1024) return setMensaje(`La foto pasa de ${MAX_MB_ARCHIVO} MB.`)
-    setMensaje("")
-    setFoto(f)
-    contarPaso("foto", servicio)
-    void leerFoto(f)
+  function quitarAdjunto(id: string) {
+    const antes = principalDe(listaRef.current)?.id
+    const quitado = listaRef.current.find((a) => a.id === id)?.file.name
+    setGuardados((xs) => xs.filter((n) => n !== quitado))
+    ponerAdjuntos(listaRef.current.filter((a) => a.id !== id))
+    setAvisoArchivo("")
+    if (fotoLeida.current === id) {
+      vueltaFoto.current++
+      fotoLeida.current = ""
+      setLectura(null)
+      setLeyendoFoto(false)
+      const otra = listaRef.current.find((a) => esImagen(a.file))
+      if (otra) void leerFoto(otra)
+    }
+    if (antes !== id) return
+    const queda = principalDe(listaRef.current)
+    if (queda?.geo) return usarMedidas(queda.geo)
+    // Ya no hay archivo del que salgan las medidas: se vuelve a preguntar el tamaño,
+    // sin mover al cliente de la pregunta en la que está
+    if (r.medidasArchivo) {
+      const n = { ...r, medidasArchivo: false }
+      setR(n)
+      setPaso(Math.max(0, preguntas(n).indexOf(actual)))
+    }
   }
 
   /** La IA ve la foto o el boceto y propone lo que lee; el cliente decide si lo agrega. */
-  async function leerFoto(f: File) {
+  async function leerFoto(a: Adjunto) {
+    const f = a.file
+    fotoLeida.current = a.id
     const vuelta = ++vueltaFoto.current
     setLectura(null)
     setLecturaUsada(false)

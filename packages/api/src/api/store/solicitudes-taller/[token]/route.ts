@@ -7,7 +7,7 @@ import { planosConLigas } from "../../../../lib/licitacion-plano"
 import { AuthenticatedMedusaRequest, MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
-import { T_PROPUESTA, T_SOLICITUD, asegurarTablas, folioTexto, ocultarContacto, pesoPlan } from "../../../../lib/licitacion"
+import { MAX_ARCHIVOS_SOLICITUD, T_PROPUESTA, T_SOLICITUD, asegurarTablas, folioTexto, ocultarContacto, pesoPlan } from "../../../../lib/licitacion"
 import { asegurarCobro, estadoCobro } from "../../../../lib/licitacion-cobro"
 import { T_ACCESO, T_INVITADO, asegurarPrivacidad, modalidadDe, privacidadDe } from "../../../../lib/licitacion-privacidad"
 import { ligarCliente, preguntasDe, resenaDe } from "../../../../lib/licitacion-extra"
@@ -249,6 +249,8 @@ export const GET = async (req: MedusaRequest, res: MedusaResponse) => {
       borrados: (s.trabajo?.archivos_borrados || []).map((a: any) => a.nombre),
       puede_borrar: nArchivos > 0 && etapaTerminada(s) && !s.disputa,
       dias_conservacion: DIAS_CONSERVACION,
+      // Cuántos archivos más puede agregar (lib/archivos-cliente)
+      libres: etapaTerminada(s) || s.trabajo?.archivos_borrados_en ? 0 : Math.max(0, MAX_ARCHIVOS_SOLICITUD - nArchivos),
     },
     // true = el cliente le paga directo a la cuenta del taller: HETNA no retiene nada.
     cobro_directo: s.cobro === "taller",
