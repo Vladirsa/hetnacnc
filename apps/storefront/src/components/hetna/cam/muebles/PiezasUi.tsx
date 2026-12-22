@@ -11,7 +11,7 @@ const NAR = "#F07A1A"
 
 export function Titulo({ children }: { children: string }) {
   return (
-    <h2 className="m-0 mb-2.5 text-[10px] font-semibold uppercase tracking-[0.3em] text-white/40">
+    <h2 className="m-0 mb-2.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/55">
       <T>{children}</T>
     </h2>
   )
@@ -65,7 +65,7 @@ export function Deslizador({ etiqueta, valor, limite, sufijo, cambiar, soltar }:
         style={{ ["--p" as string]: `${p}%` }}
         aria-label={t(etiqueta)}
       />
-      <div className="flex justify-between font-mono text-[9.5px] text-white/25">
+      <div className="flex justify-between font-mono text-[11px] text-white/45">
         <span>{limite.min}</span>
         <span>{limite.max}</span>
       </div>
@@ -76,15 +76,7 @@ export function Deslizador({ etiqueta, valor, limite, sufijo, cambiar, soltar }:
 export function Opcion({ activo, onClick, children, titulo }: { activo: boolean; onClick: () => void; children: string; titulo?: string }) {
   const t = useT()
   return (
-    <button type="button" aria-pressed={activo} title={titulo ? t(titulo) : undefined} onClick={onClick} className={`rounded-[8px] border px-2.5 py-1.5 text-[12px] font-medium transition ${activo ? "border-[#F07A1A] bg-[#F07A1A]/[0.1] text-white" : "border-white/12 text-white/60 hover:border-white/35 hover:text-white"}`}>
-      <T>{children}</T>
-    </button>
-  )
-}
-
-export function Pastilla({ activo, onClick, children }: { activo: boolean; onClick: () => void; children: string }) {
-  return (
-    <button type="button" aria-pressed={activo} onClick={onClick} className={`text-[10.5px] font-semibold uppercase py-1 tracking-[0.12em] transition sm:tracking-[0.22em] ${activo ? "text-[#F07A1A]" : "text-white/55 hover:text-white"}`}>
+    <button type="button" aria-pressed={activo} title={titulo ? t(titulo) : undefined} onClick={onClick} className={`min-h-[40px] rounded-[8px] border px-3 py-1.5 text-[13px] font-medium transition lg:min-h-[34px] lg:px-2.5 lg:text-[12.5px] ${activo ? "border-[#F07A1A] bg-[#F07A1A]/[0.1] text-white" : "border-white/12 text-white/60 hover:border-white/35 hover:text-white"}`}>
       <T>{children}</T>
     </button>
   )
@@ -124,7 +116,7 @@ export function CuboVistas({ actual, elegir }: { actual: VistaEstandar; elegir: 
           </g>
         ))}
       </svg>
-      <button type="button" onClick={() => elegir("iso")} aria-pressed={actual === "iso"} className={`text-[9.5px] font-semibold uppercase tracking-[0.28em] ${actual === "iso" ? "text-[#F07A1A]" : "text-white/45 hover:text-white"}`}>
+      <button type="button" onClick={() => elegir("iso")} aria-pressed={actual === "iso"} className={`hidden text-[11px] font-semibold lg:block ${actual === "iso" ? "text-[#F07A1A]" : "text-white/45 hover:text-white"}`}>
         <T>Ángulo</T>
       </button>
     </div>

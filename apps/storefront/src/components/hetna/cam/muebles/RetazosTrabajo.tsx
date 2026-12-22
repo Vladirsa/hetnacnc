@@ -73,7 +73,7 @@ export function RetazosTrabajo({ retazos, origen, inventario, cambiar, fallo, cu
   return (
     <section className="mt-6 grid gap-5 rounded-[12px] border border-white/10 bg-white/[0.02] p-4 lg:grid-cols-2" aria-label={t("Retazos")}>
       <div>
-        <h3 className="m-0 mb-2 text-[10px] font-semibold uppercase tracking-[0.3em] text-white/40">
+        <h3 className="m-0 mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/55">
           <T>Retazos de este trabajo</T>
         </h3>
         {retazos.length ? (
@@ -103,7 +103,7 @@ export function RetazosTrabajo({ retazos, origen, inventario, cambiar, fallo, cu
       </div>
 
       <div>
-        <h3 className="m-0 mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.3em] text-white/40">
+        <h3 className="m-0 mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/55">
           <T>Mis retazos</T>
           <span className="font-mono tracking-normal text-white/55">{inventario.length}</span>
         </h3>
@@ -135,12 +135,12 @@ export function RetazosTrabajo({ retazos, origen, inventario, cambiar, fallo, cu
                 <span className="min-w-0 flex-1 truncate text-white/60" title={`${r.origen} · ${r.fecha}`}>
                   <span className="font-mono text-white/90">{medida(r)}</span> · <T>{r.material}</T>
                   {recientes.includes(r.id) && (
-                    <span className="ml-1.5 rounded-full bg-white/10 px-1.5 py-px text-[10px] font-semibold text-white/60" title={t("Sale de las hojas de este trabajo: se podrá usar en el siguiente.")}>
+                    <span className="ml-1.5 rounded-full bg-white/10 px-1.5 py-px text-[11px] font-semibold text-white/60" title={t("Sale de las hojas de este trabajo: se podrá usar en el siguiente.")}>
                       <T>de este trabajo</T>
                     </span>
                   )}
                   {usados.includes(r.id) && (
-                    <span className="ml-1.5 rounded-full bg-[#19B374]/20 px-1.5 py-px text-[10px] font-semibold text-[#5FE0A6]">
+                    <span className="ml-1.5 rounded-full bg-[#19B374]/20 px-1.5 py-px text-[11px] font-semibold text-[#5FE0A6]">
                       <T>en uso</T>
                     </span>
                   )}

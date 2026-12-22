@@ -90,7 +90,7 @@ export function ReglasDelTaller({ reglas, guardar, cuenta, locale }: { reglas: R
   return (
     <section>
       <button type="button" onClick={() => setAbierto(!abierto)} aria-expanded={abierto} className="flex min-h-[40px] w-full items-center justify-between gap-2 text-left">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-white/40">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/55">
           <T>Reglas de mi taller</T>
         </span>
         <span className="font-mono text-[11px] text-white/50">

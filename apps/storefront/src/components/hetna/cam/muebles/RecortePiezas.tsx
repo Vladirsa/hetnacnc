@@ -57,7 +57,7 @@ export function RecortePiezas({ marcadas, elegida, alMarcar, alQuitar, alLimpiar
   return (
     <section className="mt-6 rounded-[12px] border border-[#F25C54]/30 bg-[#F25C54]/[0.04] p-4" aria-label={t("Volver a cortar piezas dañadas")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="m-0 text-[10px] font-semibold uppercase tracking-[0.3em] text-[#FF9A94]">
+        <h3 className="m-0 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#FF9A94]">
           <T>¿Se dañó una pieza?</T>
         </h3>
         {marcadas.length > 0 && (
