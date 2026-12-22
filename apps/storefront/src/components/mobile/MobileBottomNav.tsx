@@ -1,4 +1,5 @@
 'use client';
+import { usePantallaCompleta } from '@/components/hetna/cam/PantallaCompletaCam';
 import { T } from "@/components/hetna/i18n/Idioma"
 import { usePathname } from 'next/navigation';
 
@@ -27,6 +28,7 @@ const Icon = ({ d }: { d: string }) => (
 );
 
 export function MobileBottomNav() {
+  const completa = usePantallaCompleta();
   const pathname = usePathname() || '/';
   // La primera parte de la ruta es el idioma/región: /mx/cart -> /cart
   const rest = '/' + pathname.split('/').filter(Boolean).slice(1).join('/');
@@ -57,6 +59,8 @@ export function MobileBottomNav() {
   // pie fijo con DXF/SVG/Fabrícamelo; el menú de abajo se comía esos toques
   // (ronda 10: Paola, Ana, Kevin en la cajonera).
   if (/^\/(disenar\/.+|visor)/.test(rest)) return null;
+  // Ni con la pantalla completa del CAM (Diseñar, Muebles): ahí todo el alto es para el trabajo
+  if (completa) return null;
 
   return (
     <>

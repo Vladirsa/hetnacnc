@@ -7,6 +7,7 @@ import { T } from "@/components/hetna/i18n/Idioma"
 import { NOMBRE_ORIGEN_XY, NOMBRE_TIPO_TRABAJO as NOMBRE_TIPO, ORIGENES_XY, TIPOS_TRABAJO, resumenMedidas, type CeroZ, type TipoTrabajo } from "@/lib/cam/proyecto-campos"
 import { useEffect, useState } from "react"
 
+import { usePantallaCompleta } from "./PantallaCompletaCam"
 import { publicarProyecto, useProyectoCam } from "./proyecto-cam"
 
 const MATERIALES = [
@@ -52,6 +53,7 @@ function CampoMedida({ etiqueta, mm, pulgadas, cambiar, permitirCero }: { etique
 }
 
 export function BarraProyecto() {
+  const completa = usePantallaCompleta()
   const p = useProyectoCam()
   const [texto, setTexto] = useState("")
   const [abierto, setAbierto] = useState(false)
@@ -60,7 +62,7 @@ export function BarraProyecto() {
   const tipo: TipoTrabajo = p.tipoTrabajo ?? "un_lado"
   const sobreTablero = (p.origenSobre ?? "pieza") === "tablero"
   return (
-    <div className="relative border-b border-white/10 bg-[#111722] text-[12.5px] text-white/80">
+    <div data-barra-proyecto className={`relative border-b border-white/10 bg-[#111722] text-[12.5px] text-white/80 ${completa ? "hidden" : ""}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-1.5 lg:px-4">
         <b className="text-[#F28A3C]"><T>Mi proyecto</T></b>
         <label className="flex items-center gap-1.5">

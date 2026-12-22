@@ -11,6 +11,7 @@ import { tomarPiezaParaLaboratorio } from "@/lib/generador/aLaboratorio"
 import { guardarBase, leerBase } from "@/lib/hetna/base-herramientas"
 import { maquinasParaElLaboratorio } from "@/lib/cam/maquinas-ejes"
 import { traducirDocumento } from "@/components/hetna/Traductor"
+import { usePantallaCompleta } from "@/components/hetna/cam/PantallaCompletaCam"
 
 type TrabajoCreado = {
   type: "hetna-cam:job-created"
@@ -36,6 +37,8 @@ export function MarcoLaboratorio({
   // En el CAM Studio el marco llena la pantalla debajo de su barra (3.5rem)
   pantallaCompleta?: boolean
 }) {
+  // Con la pantalla completa del CAM las barras de arriba se esconden y el marco toma todo el alto
+  const sinBarras = usePantallaCompleta()
   const marco = useRef<HTMLIFrameElement>(null)
   const soltarTraduccion = useRef<(() => void) | null>(null)
   useEffect(() => () => soltarTraduccion.current?.(), [])
@@ -139,7 +142,7 @@ export function MarcoLaboratorio({
           ref={marco}
           src={src}
           title="Laboratorio CAM 3 y 4 ejes"
-          className={`block w-full border-0 bg-[#0F1115] ${pantallaCompleta ? "h-[calc(100dvh-3.5rem)] min-h-[560px]" : "h-[calc(100vh-64px)] min-h-[720px]"}`}
+          className={`block w-full border-0 bg-[#0F1115] ${sinBarras ? "h-[100dvh] min-h-[560px]" : pantallaCompleta ? "h-[calc(100dvh-3.5rem)] min-h-[560px]" : "h-[calc(100vh-64px)] min-h-[720px]"}`}
           allow="fullscreen; clipboard-write"
           // En /us (o con EN elegido) el laboratorio se traduce con el diccionario del sitio
           onLoad={() => {
