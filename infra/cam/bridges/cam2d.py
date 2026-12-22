@@ -1720,6 +1720,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
         herramienta_actual = None
         # Pausa para que el husillo tome velocidad después de M3 (segundos; 0 = sin pausa). Sólo en los
         # controladores donde «G4 P» va en segundos: en los tipo Fanuc la P son milisegundos y la pausa no serviría.
+        topes: dict[str, float] = {}  # lo que hubo que recortar a la ficha de la máquina (para avisarlo una vez)
         espera_pendiente = False
         try:
             espera_husillo = float(maquina.get("espera_husillo", config.get("espera_husillo", 3)))  # es dato de la máquina
@@ -1770,6 +1771,20 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                         if not (math.isfinite(v) and lo <= v <= hi):
                             return error("entrada_invalida", f"Operación {i}: el valor de {campo} no es válido.", f"Captúralo entre {lo} y {hi}.")
                         receta[llave] = int(round(v)) if campo == "rpm" else v
+                # La ficha de la máquina manda: el programa nunca pide más rpm ni más avance de lo que da.
+                # Si se bajan las rpm, el avance baja en la misma proporción (misma viruta por filo: no se fuerza la fresa).
+                if tipo_maquina == "router":
+                    rpm_tope, av_tope = _positivo(maquina.get("rpm_max")), _positivo(maquina.get("avance_max"))
+                    if rpm_tope and receta["rpm"] > rpm_tope:
+                        k = rpm_tope / receta["rpm"]
+                        receta["rpm"] = int(rpm_tope)
+                        receta["avance"] = max(10.0, round(receta["avance"] * k))
+                        receta["penetracion"] = max(5.0, round(receta["penetracion"] * k))
+                        topes["rpm"] = rpm_tope
+                    if av_tope and (receta["avance"] > av_tope or receta["penetracion"] > av_tope):
+                        receta["avance"] = min(receta["avance"], av_tope)
+                        receta["penetracion"] = min(receta["penetracion"], av_tope)
+                        topes["avance"] = av_tope
                 sobre = float(op.get("sobrematerial") or 0)
                 if not (math.isfinite(sobre) and 0 <= sobre <= 5):
                     return error("entrada_invalida", f"Operación {i}: el sobrematerial no es válido.", "Captúralo en mm, entre 0 y 5.")
@@ -1947,6 +1962,10 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
         if (min(xs) < -0.01 or min(ys) < -0.01) and origen_xy == "bi":
             avisos.append("El dibujo tiene partes con X o Y negativas: revisa el origen antes de cortar.")
         avisos.extend(avisos_de_maquina(maquina, tipo_maquina, g.lineas, xs, ys, espesor, seguridad))
+        if "rpm" in topes:
+            avisos.append(f"Las rpm se bajaron a {topes['rpm']:.0f}, el tope de tu husillo, y el avance en la misma proporción para no forzar la fresa.")
+        if "avance" in topes:
+            avisos.append(f"El avance se limitó a {topes['avance']:.0f} mm/min, el tope de tu máquina: el programa ya sale con ese avance.")
         return {
             "ok": True,
             "plan": {

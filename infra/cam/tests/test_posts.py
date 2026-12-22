@@ -164,6 +164,27 @@ class FichaDeLaMaquina(unittest.TestCase):
         self.assertTrue(any("rpm" in x and "husillo" in x for x in a))
         self.assertTrue(any("mm/min" in x for x in a))
 
+    def test_el_programa_no_pide_mas_avance_ni_rpm_que_la_ficha(self):
+        import re
+        r, txt = _correr("mach3", extra={"rpm_max": 12000, "avance_max": 900})
+        self.assertTrue(r["ok"], r)
+        self.assertLessEqual(max(float(x) for x in re.findall(r"F(\d+(?:\.\d+)?)", txt)), 900)
+        self.assertLessEqual(max(int(x) for x in re.findall(r"S(\d+)", txt)), 12000)
+        self.assertTrue(any("se limitó a 900" in x for x in r["plan"]["advertencias"]))
+
+    def test_al_bajar_las_rpm_el_avance_baja_en_la_misma_proporcion(self):
+        import re
+        _, libre = _correr("mach3")
+        _, topado = _correr("mach3", extra={"rpm_max": 8000})
+        f = lambda t: max(float(x) for x in re.findall(r"F(\d+(?:\.\d+)?)", t))
+        s0 = max(int(x) for x in re.findall(r"S(\d+)", libre))
+        self.assertAlmostEqual(f(topado) / f(libre), 8000 / s0, places=2)
+
+    def test_sin_topes_en_la_ficha_el_programa_no_cambia(self):
+        _, a = _correr("mach3")
+        _, b = _correr("mach3", extra={"rpm_max": 60000, "avance_max": 30000})
+        self.assertEqual(a, b)
+
     def test_maquina_de_mas_de_tres_ejes_avisa_que_el_2d_programa_xyz(self):
         a = self._avisos(ejes=5)
         self.assertTrue(any("5 ejes" in x and "CAM 3D" in x for x in a))
