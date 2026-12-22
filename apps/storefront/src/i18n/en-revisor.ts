@@ -1,6 +1,14 @@
 // Inglés del «Revisor del diseño» y del árbol de estructura de Un mueble (components/hetna/cam/muebles/RevisorDiseno.tsx
 // y lib/muebles/revisor.ts). Las frases con números se traducen con reglas.
 export const EN_REVISOR: Record<string, string> = {
+  "Este archivo es de un mueble": "This file is a piece of furniture",
+  "Grosor del tablero": "Board thickness",
+  "sin barrenos (¿el fondo?)": "no holes (the back?)",
+  "Sus piezas vienen en fila, sin acomodar en hojas, y no caben así en la mesa. Regresa a Muebles, prende «Acomodar las piezas en hojas» y descárgalo otra vez.": "Its parts are in a row, not nested on sheets, so they won't fit the table. Go back to Furniture, turn on “Acomodar las piezas en hojas” (nest parts on sheets) and download it again.",
+  "Escribe el grosor real del tablero y abre la hoja que vas a cortar: llega con cada barreno y ranura a su profundidad.": "Enter the real board thickness and open the sheet you will cut: every hole and groove comes at its depth.",
+  "Estas capas no las reconozco y van sin operación; ponla tú en el CAM:": "These layers are not recognized and have no operation; set it yourself in the CAM:",
+  "Seguir con el dibujo completo": "Continue with the whole drawing",
+  "Con el dibujo completo, «Todas las capas» corta también los barrenos de lado a lado. Pon una operación por capa.": "With the whole drawing, “All layers” also cuts the holes all the way through. Set one operation per layer.",
   "Prende «Acomodar las piezas en hojas» y aquí sale cada hoja lista para el CAM, con sus barrenos y ranuras a su profundidad.": "Turn on “Acomodar las piezas en hojas” (nest parts on sheets) and each sheet appears here ready for the CAM, with holes and grooves at their depth.",
   "Descontar el grueso del canto": "Deduct edge band thickness",
   "En 0 se corta a medida final. Con canto de 1 o 2 mm, la pieza se corta más chica en cada orilla que lo lleva.": "At 0 parts are cut to final size. With 1 or 2 mm banding, each banded edge is cut smaller.",
@@ -223,6 +231,7 @@ export const EN_REVISOR: Record<string, string> = {
 }
 
 export const REGLAS_REVISOR: [RegExp, string][] = [
+  [/^Esta hoja lleva barrenos de ([\d.]+) mm de hondo: no caben en ese grosor\.$/, "This sheet has holes $1 mm deep: they don't fit that thickness."],
   [/^Ya se descontaron ([\d.]+) mm en cada orilla con canto\.$/, "$1 mm already deducted on each banded edge."],
   [/^En naranja, la medida de corte: ya se descontaron ([\d.]+) mm en cada orilla con canto\.$/, "In orange, the cut size: $1 mm already deducted on each banded edge."],
   [/^1 cosa no tiene precio y no está sumada\.$/, "1 item has no price and is not included."],
