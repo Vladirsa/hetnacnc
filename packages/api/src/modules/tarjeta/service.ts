@@ -126,6 +126,19 @@ class TarjetaProviderService extends AbstractPaymentProvider<Opciones> {
     return this.api<SesionStripe>(`/checkout/sessions/${encodeURIComponent(id)}`)
   }
 
+  // Medusa borra la sesión anterior al cambiar de método o de total, pero la liga
+  // de Stripe seguía viva hasta 24 h: alguien con esa pestaña abierta podía pagarla
+  // y luego pagar también la nueva. Si ya se pagó o venció, Stripe lo rechaza y no
+  // pasa nada (la revisión de cobros, lib/conciliar-tarjeta.ts, se encarga).
+  private async vencer(datos?: DatosSesion): Promise<void> {
+    if (!datos?.stripe_session_id || !stripeListo()) return
+    try {
+      await stripe(`/checkout/sessions/${encodeURIComponent(datos.stripe_session_id)}/expire`, { metodo: "POST" })
+    } catch (e) {
+      this.logger_?.info?.(`Stripe (tienda): no se venció ${datos.stripe_session_id}: ${(e as Error).message}`)
+    }
+  }
+
   private intentDe(s: SesionStripe): string | undefined {
     return typeof s.payment_intent === "string" ? s.payment_intent : s.payment_intent?.id
   }
@@ -228,7 +241,7 @@ class TarjetaProviderService extends AbstractPaymentProvider<Opciones> {
   }
 
   async cancelPayment(input: CancelPaymentInput): Promise<CancelPaymentOutput> {
-    // Una sesión de Checkout sin pagar se vence sola (24 horas)
+    await this.vencer(input.data as DatosSesion | undefined)
     return { data: input.data || {} }
   }
 
@@ -253,6 +266,7 @@ class TarjetaProviderService extends AbstractPaymentProvider<Opciones> {
   }
 
   async deletePayment(input: DeletePaymentInput): Promise<DeletePaymentOutput> {
+    await this.vencer(input.data as DatosSesion | undefined)
     return { data: input.data || {} }
   }
 

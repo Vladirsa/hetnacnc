@@ -7,7 +7,7 @@ import { redirect } from 'next/navigation';
 import medusaError from '@/lib/helpers/medusa-error';
 import { parseVariantIdsFromError } from '@/lib/helpers/parse-variant-error';
 
-import { sdk } from '../client';
+import { conCalma, sdk } from '../client';
 import { avisarIdiomaCorreo } from './idioma-correo';
 import {
   getAuthHeaders,
@@ -47,6 +47,20 @@ const CAMPOS_CON_EXISTENCIAS =
 let extrasDisponibles = true;
 
 export async function retrieveCart(cartId?: string) {
+  const cart = await leerCarrito(cartId);
+  // Carrito del navegador que ya es pedido (el cliente cerró la pestaña al pagar
+  // y el pedido lo creó la revisión de cobros): seguía apareciendo lleno y no se
+  // podía pagar ni volver a usar. Se trata como si no hubiera carrito.
+  if (cartId || !cart?.completed_at) return cart;
+  try {
+    // Se olvida, para no volver a pedirlo en cada página. Al dibujar una página
+    // Next no deja escribir cookies: lo hará la siguiente lectura del navegador.
+    await removeCartId();
+  } catch {}
+  return null;
+}
+
+async function leerCarrito(cartId?: string) {
   const id = cartId || (await getCartId());
 
   if (!id) {
@@ -148,7 +162,7 @@ export async function updateCart(data: HttpTypes.StoreUpdateCart) {
   };
 
   return await sdk.store.carts.$id
-    .mutate({ $id: cartId, ...data, fetchOptions: { headers } })
+    .mutate({ $id: cartId, ...data, fetchOptions: { headers, ...conCalma() } })
     .then(async ({ cart }) => {
       const cartCacheTag = await getCacheTag('carts');
       await revalidateTag(cartCacheTag);
@@ -185,8 +199,15 @@ export async function guardarContactoCarrito(datos: { email?: string; telefono?:
 
     const cambios: HttpTypes.StoreUpdateCart = {};
     if (emailValido && cart.email !== email) cambios.email = email;
-    if (telefonoValido && !cart.shipping_address) {
-      cambios.shipping_address = { phone: telefono } as HttpTypes.StoreAddAddress;
+    // Medusa crea la dirección con sólo el país, así que «si no hay dirección»
+    // nunca pasaba y el teléfono no se guardaba. Con calle ya escrita no se toca:
+    // la dirección completa la guarda el formulario.
+    const dir = cart.shipping_address;
+    if (telefonoValido && !dir?.address_1 && dir?.phone !== telefono) {
+      cambios.shipping_address = {
+        phone: telefono,
+        ...(dir?.country_code ? { country_code: dir.country_code } : {})
+      } as HttpTypes.StoreAddAddress;
     }
     if (Object.keys(cambios).length) await updateCart(cambios);
     return true;
@@ -353,7 +374,7 @@ export async function setShippingMethod({
   };
 
   const res = await sdk.store.carts.$id.shippingMethods
-    .mutate({ $id: cartId, option_id: shippingMethodId, fetchOptions: { headers } })
+    .mutate({ $id: cartId, option_id: shippingMethodId, fetchOptions: { headers, ...conCalma() } })
     .then(data => ({ ok: true, error: null, data }))
     .catch(error => ({ ok: false, error, data: null }));
 
@@ -380,7 +401,7 @@ export async function initiatePaymentSession(
     if (!paymentCollection) {
       const { payment_collection } = await sdk.store.paymentCollections.mutate({
         cart_id: cart.id,
-        fetchOptions: { headers }
+        fetchOptions: { headers, ...conCalma() }
       });
       paymentCollection = payment_collection;
     }
@@ -389,7 +410,7 @@ export async function initiatePaymentSession(
       $id: paymentCollection.id,
       provider_id: data.provider_id,
       ...(data.context ? { context: data.context } : {}),
-      fetchOptions: { headers }
+      fetchOptions: { headers, ...conCalma() }
     });
 
     const cartCacheTag = await getCacheTag('carts');
@@ -487,7 +508,7 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
     if (!formData) {
       throw new Error('No form data found when setting addresses');
     }
-    const cartId = getCartId();
+    const cartId = await getCartId();
     if (!cartId) {
       throw new Error('No existing cart found when setting addresses');
     }
@@ -532,7 +553,7 @@ export async function placeOrder(cartId?: string) {
   };
 
   const res = await sdk.store.carts.$id.complete
-    .mutate({ $id: id, fetchOptions: { headers } })
+    .mutate({ $id: id, fetchOptions: { headers, ...conCalma() } })
     .then(data => ({ ok: true, error: null, data: data as any }))
     .catch(error => ({ ok: false, error, data: null as any }));
 

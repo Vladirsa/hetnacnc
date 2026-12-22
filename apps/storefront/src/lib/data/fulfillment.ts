@@ -1,7 +1,7 @@
 'use server';
 
 import { StoreCardShippingMethod } from '@/components/sections/CartShippingMethodsSection/CartShippingMethodsSection';
-import { sdk } from '@/lib/client';
+import { conCalma, sdk } from '@/lib/client';
 
 import { getAuthHeaders, getCacheOptions } from './cookies';
 
@@ -80,7 +80,8 @@ export const calculatePriceForShippingOption = async (
       ...(data ? { data } : {}),
       fetchOptions: {
         headers: { ...(await getAuthHeaders()) },
-        next
+        next,
+        ...conCalma()
       }
     })
     .then(({ shipping_option }) => shipping_option)

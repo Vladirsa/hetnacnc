@@ -248,7 +248,7 @@ export function EmbudoCompra({ d }: { d: DatosCompra }) {
           <p style={h2}>Tienda (carritos)</p>
           {d.tienda ? (
             <Barras e={d.tienda}
-              nota="Carritos creados en el periodo. «Llegaron al pago» = ya dejaron correo y dirección de envío." />
+              nota="Carritos creados en el periodo. «Escribieron sus datos» = guardaron correo y dirección (o correo y nombre, si es digital). Hasta el 22 dic 2026 este paso contaba de más: incluía carritos de clientes con sesión que nunca abrieron el checkout." />
           ) : <p style={tenue}>No se pudo leer la tienda.</p>}
         </div>
       </div>

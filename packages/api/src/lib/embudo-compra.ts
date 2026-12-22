@@ -4,8 +4,8 @@
 //  - Herramientas del Estudio (hetna_herramienta_uso, lo cuenta el navegador
 //    una vez por herramienta y sesión): abren → diseñan → ven precio →
 //    descargan / mandan a cotizar o fabricar → solicitudes de fabricación.
-//  - Tienda (carritos de Medusa): carrito con productos → llegó al pago (dejó
-//    correo y dirección) → pedido hecho → pedido pagado.
+//  - Tienda (carritos de Medusa): carrito con productos → escribió sus datos →
+//    eligió envío → eligió forma de pago → pedido hecho → pedido pagado.
 //
 // No se guarda nada personal: son conteos.
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
@@ -43,14 +43,35 @@ export function embudoHerramientas(filas: FilaUso[]): Embudo {
   return { pasos, perdida: mayorPerdida(pasos) }
 }
 
-type Carrito = { email?: string | null; completed_at?: unknown; items?: unknown[] | null; shipping_address?: { id?: string | null } | null }
+type Carrito = {
+  email?: string | null
+  completed_at?: unknown
+  items?: unknown[] | null
+  shipping_address?: { address_1?: string | null } | null
+  shipping_methods?: unknown[] | null
+  payment_collection?: { payment_sessions?: unknown[] | null } | null
+}
+
+/**
+ * ¿El cliente escribió sus datos en el checkout? No basta con que haya correo y
+ * dirección: Medusa le pone a cada carrito nuevo una dirección con sólo el país,
+ * y el correo de la cuenta si hay sesión. Antes eso contaba como «llegó al pago»
+ * y el número salía inflado. La calle sólo existe si guardó el formulario
+ * (en compras digitales el checkout escribe «Entrega digital»).
+ */
+const escribioDatos = (c: Carrito) => !!c.email && !!c.shipping_address?.address_1
 
 /** Embudo de la tienda a partir de los carritos y pedidos del periodo. */
 export function embudoTienda(carritos: Carrito[], pedidos: any[]): Embudo {
   const conProductos = carritos.filter((c) => (c.items || []).length > 0)
+  const conDatos = conProductos.filter(escribioDatos)
+  const conEnvio = conDatos.filter((c) => (c.shipping_methods || []).length > 0)
+  const conPago = conEnvio.filter((c) => (c.payment_collection?.payment_sessions || []).length > 0)
   const pasos: Paso[] = [
     { id: "carrito", nombre: "Carritos con productos", n: conProductos.length },
-    { id: "pago", nombre: "Llegaron al pago (correo y dirección)", n: conProductos.filter((c) => !!c.email && !!c.shipping_address?.id).length },
+    { id: "datos", nombre: "Escribieron sus datos en el checkout", n: conDatos.length },
+    { id: "envio", nombre: "Eligieron envío", n: conEnvio.length },
+    { id: "pago", nombre: "Eligieron forma de pago", n: conPago.length },
     { id: "pedido", nombre: "Pedidos hechos", n: pedidos.filter((o) => o.status !== "canceled").length },
     { id: "pagado", nombre: "Pedidos pagados", n: pedidos.filter((o) => o.status !== "canceled" && pedidoPagado(o)).length },
   ]
@@ -88,7 +109,7 @@ export async function calcularEmbudo(scope: any, dias: number, logger?: any) {
   try {
     const { data: carritos } = await query.graph({
       entity: "cart",
-      fields: ["id", "email", "completed_at", "items.id", "shipping_address.id"],
+      fields: ["id", "email", "completed_at", "items.id", "shipping_address.address_1", "shipping_methods.id", "payment_collection.payment_sessions.id"],
       filters: { created_at: { $gte: desde } },
       pagination: { take: 20000 },
     })

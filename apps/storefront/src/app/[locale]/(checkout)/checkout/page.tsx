@@ -5,7 +5,7 @@ import { TS } from "@/i18n/TS"
 import { Suspense } from 'react';
 
 import { Metadata } from 'next';
-import { notFound, redirect } from 'next/navigation';
+import { redirect } from 'next/navigation';
 
 import { TrackEvent } from '@/components/analytics/TrackEvent';
 import PaymentWrapper from '@/components/organisms/PaymentContainer/PaymentWrapper';
@@ -23,6 +23,7 @@ import { listCartShippingMethods } from '@/lib/data/fulfillment';
 import { listCartPaymentMethods } from '@/lib/data/payment';
 import { carritoConDigital, carritoSoloDigital } from '@/lib/hetna/tipo-ficha';
 import { isPaypal } from '@/lib/constants';
+import { direccionCompleta } from '@/lib/hetna/sesion-pago';
 
 const metadataEs: Metadata = {
   title: 'Finalizar compra',
@@ -46,8 +47,10 @@ export default async function CheckoutPage({ params }: Props) {
 async function CheckoutPageContent({ locale }: { locale: string }) {
   const cart = await retrieveCart();
 
-  if (!cart) {
-    return notFound();
+  // Sin carrito o vacío (ya se compró, se venció o la liga es vieja): al carrito,
+  // que explica y ofrece productos. Antes salía la página de error 404.
+  if (!cart?.items?.length) {
+    redirect(`/${locale}/cart`);
   }
 
   // En paralelo: antes iban una tras otra y el cliente veía "Cargando..." más tiempo
@@ -71,13 +74,11 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
   // celulares: "Total $180 · Realizar pedido" antes de elegir envío confundía)
   const envioListo = soloDigital || ((cart.shipping_methods?.length ?? 0) > 0 && (cart.shipping_methods?.length ?? 0) >= talleres);
   // Barra de avance (diseño del checkout, 7 dic 2026)
-  // Medusa crea la dirección con sólo el país: lista es con calle y código postal
-  const dir = cart.shipping_address as { address_1?: string | null; postal_code?: string | null } | null | undefined;
-  const direccionLista = soloDigital ? !!(cart.email && (cart.shipping_methods?.length ?? 0) > 0) : !!(dir?.address_1 && dir?.postal_code);
+  const direccionLista = soloDigital ? !!(cart.email && (cart.shipping_methods?.length ?? 0) > 0) : direccionCompleta(cart.shipping_address);
   const pagoListo = !!(cart.payment_collection as any)?.payment_sessions?.some((s: any) => s?.status === 'pending');
 
   return (
-    <PaymentWrapper cart={cart}>
+    <PaymentWrapper cart={cart} horaServidor={Date.now()}>
       <TrackEvent
         event="begin_checkout"
         currency={cart.currency_code}

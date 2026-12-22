@@ -32,6 +32,8 @@ import React, { useEffect, useState } from "react"
 import { Button } from "@/components/atoms/Button/Button"
 import { orderErrorFormatter } from "@/lib/helpers/order-error-formatter"
 import { toast } from "@/lib/helpers/toast"
+import { trackIrAPagar } from "@/lib/analytics/events"
+import { ligaVencida } from "@/lib/hetna/sesion-pago"
 
 type PaymentButtonProps = {
   cart: HttpTypes.StoreCart
@@ -49,12 +51,17 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
     !cart.email ||
     (cart.shipping_methods?.length ?? 0) < 1
 
-  const paymentSession = cart.payment_collection?.payment_sessions?.[0]
+  // La que está viva: la misma que miran la forma de pago y el resumen
+  const sesiones = cart.payment_collection?.payment_sessions
+  const paymentSession = sesiones?.find((s) => s.status === "pending") ?? sesiones?.[0]
 
   switch (true) {
     case isMercadoPago(paymentSession?.provider_id):
       return (
-        <MercadoPagoPaymentButton
+        <BotonPagoExterno
+          esDelProveedor={isMercadoPago}
+          etiqueta="Pagar con Mercado Pago"
+          proveedor="mercadopago"
           notReady={notReady}
           cart={cart}
           data-testid={dataTestId}
@@ -62,7 +69,10 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
       )
     case isPaypal(paymentSession?.provider_id):
       return (
-        <PayPalPaymentButton
+        <BotonPagoExterno
+          esDelProveedor={isPaypal}
+          etiqueta="Pagar con PayPal"
+          proveedor="paypal"
           notReady={notReady}
           cart={cart}
           data-testid={dataTestId}
@@ -70,7 +80,10 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
       )
     case isTarjeta(paymentSession?.provider_id):
       return (
-        <TarjetaPaymentButton
+        <BotonPagoExterno
+          esDelProveedor={isTarjeta}
+          etiqueta="Pagar con tarjeta"
+          proveedor="tarjeta"
           notReady={notReady}
           cart={cart}
           data-testid={dataTestId}
@@ -97,34 +110,54 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
   }
 }
 
-// Manda al cliente a la página segura de Mercado Pago. Al terminar, Mercado Pago
-// lo regresa a /checkout/mercadopago, donde se crea el pedido.
-const MercadoPagoPaymentButton = ({
+// Manda al cliente a la página segura del proveedor. Al terminar, lo regresa a
+// /checkout/mercadopago, /checkout/paypal o /checkout/tarjeta, donde se crea el pedido.
+const BotonPagoExterno = ({
   cart,
   notReady,
+  esDelProveedor,
+  etiqueta,
+  proveedor,
   "data-testid": dataTestId,
 }: {
   cart: HttpTypes.StoreCart
   notReady: boolean
+  esDelProveedor: (providerId?: string) => boolean | undefined
+  etiqueta: string
+  proveedor: string
   "data-testid"?: string
 }) => {
   const [submitting, setSubmitting] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const session = cart.payment_collection?.payment_sessions?.find(
-    (s) => isMercadoPago(s.provider_id) && s.status === "pending"
+    (s) => esDelProveedor(s.provider_id) && s.status === "pending"
   )
   const checkoutUrl = (session?.data as Record<string, unknown> | undefined)
     ?.checkout_url as string | undefined
 
+  // Llegó una liga nueva: el aviso anterior ya no aplica
+  useEffect(() => setErrorMessage(null), [checkoutUrl])
+
+  // Si el cliente regresa con «atrás» desde la página de pago, el celular
+  // muestra esta página tal como quedó y el botón seguía cargando para siempre.
+  useEffect(() => {
+    const alVolver = (e: PageTransitionEvent) => {
+      if (e.persisted) setSubmitting(false)
+    }
+    window.addEventListener("pageshow", alVolver)
+    return () => window.removeEventListener("pageshow", alVolver)
+  }, [])
+
   const handlePayment = () => {
-    if (!checkoutUrl) {
-      setErrorMessage(
-        "No se pudo preparar el pago. Regresa al paso de Pago y pulsa «Continuar a revisión» otra vez."
-      )
+    // La página pudo quedarse abierta hasta que la liga venció
+    if (!checkoutUrl || ligaVencida(session)) {
+      window.dispatchEvent(new CustomEvent("hetna:reintentar-pago"))
+      setErrorMessage("Estamos preparando de nuevo tu pago. Espera unos segundos y vuelve a tocar el botón.")
       return
     }
     setSubmitting(true)
+    trackIrAPagar(proveedor, cart.total ?? 0, cart.currency_code)
     window.location.href = checkoutUrl
   }
 
@@ -137,111 +170,11 @@ const MercadoPagoPaymentButton = ({
         className="w-full rounded-full !bg-[#E5322D] py-3.5 text-[16px] font-bold !text-white shadow-sm hover:!bg-[#C9221D]"
         data-testid={dataTestId}
       >
-        <T>Pagar con Mercado Pago</T>
+        <T>{etiqueta}</T>
       </Button>
       <ErrorMessage
         error={errorMessage}
-        data-testid="mercadopago-payment-error-message"
-      />
-    </>
-  )
-}
-
-// Manda al cliente a la página segura de PayPal. Al terminar, PayPal
-// lo regresa a /checkout/paypal, donde se cobra y se crea el pedido.
-const PayPalPaymentButton = ({
-  cart,
-  notReady,
-  "data-testid": dataTestId,
-}: {
-  cart: HttpTypes.StoreCart
-  notReady: boolean
-  "data-testid"?: string
-}) => {
-  const [submitting, setSubmitting] = useState(false)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
-
-  const session = cart.payment_collection?.payment_sessions?.find(
-    (s) => isPaypal(s.provider_id) && s.status === "pending"
-  )
-  const checkoutUrl = (session?.data as Record<string, unknown> | undefined)
-    ?.checkout_url as string | undefined
-
-  const handlePayment = () => {
-    if (!checkoutUrl) {
-      setErrorMessage(
-        "No se pudo preparar el pago. Regresa al paso de Pago y pulsa «Continuar a revisión» otra vez."
-      )
-      return
-    }
-    setSubmitting(true)
-    window.location.href = checkoutUrl
-  }
-
-  return (
-    <>
-      <Button
-        disabled={notReady}
-        onClick={handlePayment}
-        loading={submitting}
-        className="w-full rounded-full !bg-[#E5322D] py-3.5 text-[16px] font-bold !text-white shadow-sm hover:!bg-[#C9221D]"
-        data-testid={dataTestId}
-      >
-        <T>Pagar con PayPal</T>
-      </Button>
-      <ErrorMessage
-        error={errorMessage}
-        data-testid="paypal-payment-error-message"
-      />
-    </>
-  )
-}
-
-// Manda al cliente a la página segura de Stripe (tarjeta, Apple Pay o Google Pay).
-// Al terminar, Stripe lo regresa a /checkout/tarjeta, donde se crea el pedido.
-const TarjetaPaymentButton = ({
-  cart,
-  notReady,
-  "data-testid": dataTestId,
-}: {
-  cart: HttpTypes.StoreCart
-  notReady: boolean
-  "data-testid"?: string
-}) => {
-  const [submitting, setSubmitting] = useState(false)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
-
-  const session = cart.payment_collection?.payment_sessions?.find(
-    (s) => isTarjeta(s.provider_id) && s.status === "pending"
-  )
-  const checkoutUrl = (session?.data as Record<string, unknown> | undefined)
-    ?.checkout_url as string | undefined
-
-  const handlePayment = () => {
-    if (!checkoutUrl) {
-      setErrorMessage(
-        "No se pudo preparar el pago. Regresa al paso de Pago y pulsa «Continuar a revisión» otra vez."
-      )
-      return
-    }
-    setSubmitting(true)
-    window.location.href = checkoutUrl
-  }
-
-  return (
-    <>
-      <Button
-        disabled={notReady}
-        onClick={handlePayment}
-        loading={submitting}
-        className="w-full rounded-full !bg-[#E5322D] py-3.5 text-[16px] font-bold !text-white shadow-sm hover:!bg-[#C9221D]"
-        data-testid={dataTestId}
-      >
-        <T>Pagar con tarjeta</T>
-      </Button>
-      <ErrorMessage
-        error={errorMessage}
-        data-testid="tarjeta-payment-error-message"
+        data-testid={`${proveedor}-payment-error-message`}
       />
     </>
   )
