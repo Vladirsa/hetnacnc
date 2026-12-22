@@ -114,6 +114,12 @@ const CartPaymentSection = ({
   // Abre (o renueva) la sesión de pago del método elegido, por el monto actual
   // del carrito. Al terminar de pagar, el cliente regresa a /checkout/mercadopago,
   // /checkout/paypal o /checkout/tarjeta.
+  // «Reintentar» llega por un evento registrado al elegir el método: con el
+  // carrito de ese momento volvía a pedir una colección de pago que ya existe y
+  // Medusa la rechazaba. Siempre se usa el carrito de hoy.
+  const cartHoy = useRef(cart);
+  cartHoy.current = cart;
+
   const prepararPago = async (method: string) => {
     setIsLoading(true);
     setError(null);
@@ -121,10 +127,10 @@ const CartPaymentSection = ({
       if (isMercadoPagoFunc(method) || isPaypalFunc(method) || isTarjetaFunc(method)) {
         const locale = pathname.split('/')[1] || 'mx';
         const rutaRetorno = isPaypalFunc(method) ? 'paypal' : isTarjetaFunc(method) ? 'tarjeta' : 'mercadopago';
-        const res = await iniciarMercadoPago(cart, method, `${window.location.origin}/${locale}/checkout/${rutaRetorno}`);
+        const res = await iniciarMercadoPago(cartHoy.current, method, `${window.location.origin}/${locale}/checkout/${rutaRetorno}`);
         if (!res.ok) throw new Error(res.error);
       } else if (activeSession?.provider_id !== method || !sesionAlDia) {
-        await initiatePaymentSession(cart, { provider_id: method });
+        await initiatePaymentSession(cartHoy.current, { provider_id: method });
       }
       router.refresh();
     } catch (err: any) {

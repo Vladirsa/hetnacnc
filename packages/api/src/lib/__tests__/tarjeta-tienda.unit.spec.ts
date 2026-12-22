@@ -69,6 +69,14 @@ describe("Tarjeta (Stripe Checkout) en la tienda", () => {
     expect(r.status).toBe("pending")
   })
 
+  it("al borrar la sesión vence su liga, y si Stripe lo rechaza no estorba", async () => {
+    await nuevo().deletePayment({ data: { stripe_session_id: "cs_1" } } as any)
+    expect(llamadas[0].url).toContain("/checkout/sessions/cs_1/expire")
+
+    ;(global as any).fetch = jest.fn(async () => ({ ok: false, status: 400, json: async () => ({ error: { message: "already complete" } }) }))
+    await expect(nuevo().deletePayment({ data: { stripe_session_id: "cs_1" } } as any)).resolves.toEqual({ data: { stripe_session_id: "cs_1" } })
+  })
+
   it("reembolsa por el payment intent en centavos", async () => {
     respuesta = { id: "re_1" }
     await nuevo().refundPayment({ amount: 99.99, data: { payment_intent: "pi_1" } } as any)

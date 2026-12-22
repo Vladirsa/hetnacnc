@@ -12,6 +12,19 @@ const HORA = 3_600_000
 
 type SesionPago = { provider_id?: string; data?: unknown } | null | undefined
 
+// La hora de la liga la pone el servidor. Un celular con el reloj adelantado vería
+// vencida una liga recién hecha y nunca podría pagar: se corrige con la hora del
+// servidor que manda la página del checkout.
+let desfase = 0
+let ultimaHora = 0
+
+export function ajustarReloj(horaServidor: number, ahora = Date.now()) {
+  // Sólo al llegar una hora nueva: repetir la misma más tarde la atrasaría
+  if (!horaServidor || horaServidor === ultimaHora) return
+  ultimaHora = horaServidor
+  desfase = horaServidor - ahora
+}
+
 /** Con margen: la liga se renueva antes de que el proveedor la venza. */
 function vidaDeLaLiga(providerId?: string): number | null {
   if (isTarjeta(providerId)) return 23 * HORA
@@ -24,7 +37,7 @@ function vidaDeLaLiga(providerId?: string): number | null {
  * (packages/api/src/modules/*): de ahí sale cuándo se creó la liga.
  * Sin referencia legible no se puede saber: se da por buena.
  */
-export function ligaVencida(sesion: SesionPago, ahora = Date.now()): boolean {
+export function ligaVencida(sesion: SesionPago, ahora = Date.now() + desfase): boolean {
   const vida = vidaDeLaLiga(sesion?.provider_id)
   if (!vida) return false
   const referencia = (sesion?.data as { referencia?: unknown } | undefined)?.referencia

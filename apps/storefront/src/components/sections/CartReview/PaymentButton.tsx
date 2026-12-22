@@ -122,7 +122,7 @@ const BotonPagoExterno = ({
 }: {
   cart: HttpTypes.StoreCart
   notReady: boolean
-  esDelProveedor: (providerId?: string) => boolean
+  esDelProveedor: (providerId?: string) => boolean | undefined
   etiqueta: string
   proveedor: string
   "data-testid"?: string

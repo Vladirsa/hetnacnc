@@ -51,7 +51,13 @@ export async function retrieveCart(cartId?: string) {
   // Carrito del navegador que ya es pedido (el cliente cerró la pestaña al pagar
   // y el pedido lo creó la revisión de cobros): seguía apareciendo lleno y no se
   // podía pagar ni volver a usar. Se trata como si no hubiera carrito.
-  return !cartId && cart?.completed_at ? null : cart;
+  if (cartId || !cart?.completed_at) return cart;
+  try {
+    // Se olvida, para no volver a pedirlo en cada página. Al dibujar una página
+    // Next no deja escribir cookies: lo hará la siguiente lectura del navegador.
+    await removeCartId();
+  } catch {}
+  return null;
 }
 
 async function leerCarrito(cartId?: string) {

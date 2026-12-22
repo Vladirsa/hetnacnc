@@ -78,7 +78,7 @@ async function CheckoutPageContent({ locale }: { locale: string }) {
   const pagoListo = !!(cart.payment_collection as any)?.payment_sessions?.some((s: any) => s?.status === 'pending');
 
   return (
-    <PaymentWrapper cart={cart}>
+    <PaymentWrapper cart={cart} horaServidor={Date.now()}>
       <TrackEvent
         event="begin_checkout"
         currency={cart.currency_code}
