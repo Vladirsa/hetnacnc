@@ -125,7 +125,9 @@ function syncStratUI(){
   const idx=st.kind==='idx4';$('#w_pattern').hidden=!rot||idx;$('#w_dir').hidden=rot;$('#w_5ax').hidden=!five;$('#w_faces').hidden=!idx;$('#s_faces').value=String(st.faces||4);const pos=st.kind==='pos5';$('#w_pos5').hidden=!pos;$('#s_posCaras').value=String(st.posCaras??4);$('#s_posTilt').value=st.posTilt??45;$('#w_dir').hidden=rot||pos;
   $('#o_pos5').textContent=pos?`Los ejes giratorios se fijan en ${(st.posCaras??4)+1} orientaciones (arriba${st.posCaras?` y ${st.posCaras} lados inclinados ${st.posTilt}°`:''}) y cada una se maquina en 3 ejes: los giros sólo se mueven entre caras, con la herramienta retirada.`:'';
   $('#o_faces').textContent=idx?`La pieza gira ${st.faces>1?'cada '+(360/st.faces).toFixed(st.faces===7||st.faces===9||st.faces===11?1:0)+'°':'una sola vez'} y se queda fija mientras se maquina cada cara en 3 ejes; el eje A no se mueve durante el corte. Cada cara baja hasta el centro de la barra.`:'';
-  $$('#s_pattern button').forEach(b=>b.classList.toggle('on',b.dataset.v===st.pattern));syncExtrasUI();
+  $$('#s_pattern button').forEach(b=>b.classList.toggle('on',b.dataset.v===st.pattern));
+  {const o=$('#o_pattern');if(o)o.textContent={spiral:'Una sola espiral alrededor de la pieza, sin costuras. La mejor para esculturas y formas orgánicas.',rings:'Vueltas completas, una junto a otra a lo largo del eje. Deja limpias las gargantas, filetes y molduras de columnas, balaustres y copas.',lines:'Pasadas rectas a lo largo del eje, girando un poco entre cada una. Útil en piezas con estrías o caras largas.'}[st.pattern]||'';}
+  syncExtrasUI();
   const ids={s_stepover:'stepover',s_step:'step',s_allow:'allow',s_lead:'lead',s_tilt:'tilt',s_maxtilt:'maxTilt',s_clear:'clear',s_rsd:'rsd',s_rso:'rso',s_rallow:'rallow',s_safe:'safe'};
   for(const [id,k] of Object.entries(ids))$('#'+id).value=st[k];
   $('#s_avoid').checked=st.avoid;$('#s_smooth').checked=st.smooth;$('#s_skip').checked=st.skip;$('#s_rough').checked=st.rough;
