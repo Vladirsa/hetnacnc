@@ -1497,6 +1497,7 @@ export function paginasMosaico(
   dob: OpcionesDoblez = DOBLEZ_MARCAR,
   margen = 10,
   traslape = 10,
+  tr: (s: string) => string = (s) => s, // textos impresos en el idioma de la página
 ) {
   const aw = papelAncho - 2 * margen
   const ah = papelAlto - 2 * margen
@@ -1522,14 +1523,14 @@ export function paginasMosaico(
       if (c < cols - 1) partes.push(`<line x1="${f(margen + aw)}" y1="${f(margen)}" x2="${f(margen + aw)}" y2="${f(margen + ah)}" ${guia}/>`)
       if (r < filas - 1) partes.push(`<line x1="${f(margen)}" y1="${f(margen + ah)}" x2="${f(margen + aw)}" y2="${f(margen + ah)}" ${guia}/>`)
       // líneas de recorte (izquierda y arriba)
-      if (c > 0) partes.push(`<line x1="${f(margen + traslape)}" y1="${f(margen)}" x2="${f(margen + traslape)}" y2="${f(margen + ah)}" ${guia} stroke-dasharray="2 1.5"/>`, texto(margen + traslape + 1.5, margen + ah / 2, `✂ recorta y encima sobre ${nombre(r, c - 1)}`, 2.8))
-      if (r > 0) partes.push(`<line x1="${f(margen)}" y1="${f(margen + traslape)}" x2="${f(margen + aw)}" y2="${f(margen + traslape)}" ${guia} stroke-dasharray="2 1.5"/>`, texto(margen + aw / 2, margen + traslape - 1.5, `✂ recorta y encima sobre ${nombre(r - 1, c)}`, 2.8, "middle"))
+      if (c > 0) partes.push(`<line x1="${f(margen + traslape)}" y1="${f(margen)}" x2="${f(margen + traslape)}" y2="${f(margen + ah)}" ${guia} stroke-dasharray="2 1.5"/>`, texto(margen + traslape + 1.5, margen + ah / 2, tr(`✂ recorta y encima sobre ${nombre(r, c - 1)}`), 2.8))
+      if (r > 0) partes.push(`<line x1="${f(margen)}" y1="${f(margen + traslape)}" x2="${f(margen + aw)}" y2="${f(margen + traslape)}" ${guia} stroke-dasharray="2 1.5"/>`, texto(margen + aw / 2, margen + traslape - 1.5, tr(`✂ recorta y encima sobre ${nombre(r - 1, c)}`), 2.8, "middle"))
       // etiqueta y escala de comprobación
-      partes.push(texto(margen, margen - 3, `Página ${nombre(r, c)} · fila ${fila(r)}, columna ${c + 1} · ${filas * cols} páginas (${filas} × ${cols})`, 3.2))
+      partes.push(texto(margen, margen - 3, tr(`Página ${nombre(r, c)} · fila ${fila(r)}, columna ${c + 1} · ${filas * cols} páginas (${filas} × ${cols})`), 3.2))
       if (r === 0 && c === 0)
         partes.push(
           `<line x1="${f(papelAncho - margen - 50)}" y1="${f(papelAlto - margen / 2)}" x2="${f(papelAncho - margen)}" y2="${f(papelAlto - margen / 2)}" stroke="#000" stroke-width="0.4"/>`,
-          texto(papelAncho - margen - 52, papelAlto - margen / 2 + 1, "Esta línea debe medir 50 mm", 2.8, "end"),
+          texto(papelAncho - margen - 52, papelAlto - margen / 2 + 1, tr("Esta línea debe medir 50 mm"), 2.8, "end"),
         )
       paginas.push({
         nombre: nombre(r, c),
@@ -1553,8 +1554,8 @@ export function paginasMosaico(
     }
   const mapa =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${f(papelAncho)}mm" height="${f(papelAlto)}mm" viewBox="0 0 ${f(papelAncho)} ${f(papelAlto)}">\n` +
-    texto(margen, margen + 4, `Mapa de armado: ${filas * cols === 1 ? "1 página" : `${filas * cols} páginas`} (${filas} ${filas === 1 ? "fila" : "filas"} × ${cols} ${cols === 1 ? "columna" : "columnas"})`, 4.5) +
-    texto(margen, margen + 10, `Imprime todo al 100%, recorta por la línea punteada de cada página y encímala sobre la anterior. Traslape: ${f(traslape)} mm.`, 2.8) +
+    texto(margen, margen + 4, tr(`Mapa de armado: ${filas * cols === 1 ? "1 página" : `${filas * cols} páginas`} (${filas} ${filas === 1 ? "fila" : "filas"} × ${cols} ${cols === 1 ? "columna" : "columnas"})`), 4.5) +
+    texto(margen, margen + 10, tr(`Imprime todo al 100%, recorta por la línea punteada de cada página y encímala sobre la anterior. Traslape: ${f(traslape)} mm.`), 2.8) +
     `<g transform="translate(${f(margen)} ${f(margen + 16)}) scale(${f(esc)})">${cuerpo.corte.join("")}${cuerpo.doblez.join("")}${cuerpo.perforado.join("")}${celdas.join("")}</g>\n</svg>\n`
   return { filas, cols, paginas, mapa }
 }

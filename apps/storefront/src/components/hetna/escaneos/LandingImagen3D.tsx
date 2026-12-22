@@ -1,4 +1,5 @@
 import { TS } from "@/i18n/TS"
+import { traductor } from "@/i18n/servidor"
 import { JsonLd } from "@/components/hetna/JsonLd"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { CREDITOS_MODELO_IA, MODELOS_IA_GRATIS_MES, PRECIO_CREDITO_MXN, precioCreditosTexto } from "@/lib/hetna/precio-credito"
@@ -81,6 +82,7 @@ function Encabezado({ chip, h2, p }: { chip: string; h2: string; p?: string }) {
 }
 
 export async function LandingImagen3D({ herramienta, conSesion }: { herramienta: React.ReactNode; conSesion: boolean }) {
+  const t = await traductor()
   const lista = await muestras()
   const principal = lista[0]
   // las que traen GLB se pueden girar en el visor
@@ -106,20 +108,20 @@ export async function LandingImagen3D({ herramienta, conSesion }: { herramienta:
                 <div className="mt-6 flex w-full items-center justify-center gap-3.5 rounded-[18px] border border-[#ECEAE4] bg-white p-3.5 shadow-[0_14px_30px_-22px_rgba(20,32,51,0.4)] sm:w-fit">
                   <figure className="m-0 text-center">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={principal.foto} alt={`Foto original: ${principal.titulo}`} className="h-[116px] w-[116px] rounded-[12px] bg-white object-contain lg:h-[132px] lg:w-[132px]" />
+                    <img src={principal.foto} alt={`${t("Foto original:")} ${t(principal.titulo)}`} className="h-[116px] w-[116px] rounded-[12px] bg-white object-contain lg:h-[132px] lg:w-[132px]" />
                     <figcaption className="mt-1.5 text-[11.5px] font-semibold text-[#5C5B55]"><TS>Tu foto</TS></figcaption>
                   </figure>
                   <span className="text-[24px] font-extrabold text-[#B34D07]" aria-hidden="true">→</span>
                   <figure className="m-0 text-center">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={principal.modelo} alt={`Modelo 3D generado: ${principal.titulo}`} className="h-[116px] w-[116px] rounded-[12px] object-contain lg:h-[132px] lg:w-[132px]" style={{ background: "radial-gradient(#26354E, #142033)" }} />
+                    <img src={principal.modelo} alt={`${t("Modelo 3D generado:")} ${t(principal.titulo)}`} className="h-[116px] w-[116px] rounded-[12px] object-contain lg:h-[132px] lg:w-[132px]" style={{ background: "radial-gradient(#26354E, #142033)" }} />
                     <figcaption className="mt-1.5 text-[11.5px] font-semibold text-[#5C5B55]"><TS>Modelo 3D</TS></figcaption>
                   </figure>
                 </div>
               ) : (
                 <figure className="relative m-0 mt-6 w-full max-w-[340px] overflow-hidden rounded-[18px] bg-[#0B0F15] shadow-[0_14px_30px_-22px_rgba(20,32,51,0.4)]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={EJEMPLO_FIJO} alt="Ejemplo de modelo 3D con textura hecho con Imagen a 3D" className="aspect-[4/3] w-full object-contain" />
+                  <img src={EJEMPLO_FIJO} alt={t("Ejemplo de modelo 3D con textura hecho con Imagen a 3D")} className="aspect-[4/3] w-full object-contain" />
                   <figcaption className="absolute left-3 top-3 rounded-full bg-[#E8792B] px-2.5 py-1 text-[11px] font-extrabold tracking-[0.05em] text-white"><TS>EJEMPLO REAL</TS></figcaption>
                 </figure>
               )}
@@ -188,11 +190,11 @@ export async function LandingImagen3D({ herramienta, conSesion }: { herramienta:
                   <div className="relative grid grid-cols-2">
                     <figure className="m-0 aspect-square bg-white">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={m.foto} alt={`Foto original: ${m.titulo}`} loading="lazy" className="h-full w-full object-contain" />
+                      <img src={m.foto} alt={`${t("Foto original:")} ${t(m.titulo)}`} loading="lazy" className="h-full w-full object-contain" />
                     </figure>
                     <figure className="m-0 aspect-square" style={{ background: "radial-gradient(#26354E, #142033)" }}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={m.modelo} alt={`Modelo 3D generado: ${m.titulo}`} loading="lazy" className="h-full w-full object-contain" />
+                      <img src={m.modelo} alt={`${t("Modelo 3D generado:")} ${t(m.titulo)}`} loading="lazy" className="h-full w-full object-contain" />
                     </figure>
                     <span className="absolute left-1/2 top-1/2 grid h-10 w-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#B34D07] font-extrabold text-white" aria-hidden="true">→</span>
                   </div>
@@ -203,7 +205,7 @@ export async function LandingImagen3D({ herramienta, conSesion }: { herramienta:
           ) : (
             <figure className="relative mx-auto m-0 max-w-[560px] overflow-hidden rounded-[20px] bg-[#0B0F15]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={EJEMPLO_FIJO} alt="Ejemplo de modelo 3D con textura hecho con Imagen a 3D" loading="lazy" className="w-full object-contain" />
+              <img src={EJEMPLO_FIJO} alt={t("Ejemplo de modelo 3D con textura hecho con Imagen a 3D")} loading="lazy" className="w-full object-contain" />
               <figcaption className="absolute left-3 top-3 rounded-full bg-[#E8792B] px-3 py-1 text-[12px] font-bold text-white"><TS>Así queda tu modelo 3D</TS></figcaption>
             </figure>
           )}

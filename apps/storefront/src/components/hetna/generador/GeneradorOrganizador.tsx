@@ -75,7 +75,7 @@ export function GeneradorOrganizador() {
               }}
               className="rounded-full bg-[#1C2431] px-2.5 py-1 text-[12px] text-[#C9D2E0] hover:bg-[#232D3D]"
             >
-              {u.nombre}
+              <T>{u.nombre}</T>
             </button>
           ))}
         </div>

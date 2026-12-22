@@ -1,5 +1,6 @@
 "use client"
 
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { useEffect, useRef, useState } from "react"
 import { alCambiarTema, pintarEscena } from "@/lib/hetna/tema-escena"
 import * as THREE from "three"
@@ -31,6 +32,7 @@ type Props = {
 const SIN_MARCAS: Marca[] = []
 
 export default function Partir3DVista({ modelo, piezas, cortes, marcas = SIN_MARCAS, modo = "piezas", separar, alto = 460, alTocar }: Props) {
+  const tr = useT()
   const ref = useRef<HTMLDivElement>(null)
   // piezas escondidas en la vista explotada (para ver los pernos o coples de las de atrás)
   const [ocultas, setOcultas] = useState<number[]>([])
@@ -247,7 +249,7 @@ export default function Partir3DVista({ modelo, piezas, cortes, marcas = SIN_MAR
       <div ref={ref} className={`w-full rounded-[12px] overflow-hidden border border-[#2B3648] ${alTocar && modo === "cortes" ? "cursor-crosshair" : ""}`} style={{ height: alto }} />
       {explotada && (
         // ocultar o mostrar cada pieza (Vlado, 28 nov 2026): así se ven los pernos y coples
-        <div className="absolute bottom-2 left-2 right-2 flex gap-1.5 overflow-x-auto rounded-[10px] bg-[#0B0F15]/85 p-1.5" role="group" aria-label="Mostrar u ocultar piezas">
+        <div className="absolute bottom-2 left-2 right-2 flex gap-1.5 overflow-x-auto rounded-[10px] bg-[#0B0F15]/85 p-1.5" role="group" aria-label={tr("Mostrar u ocultar piezas")}>
           {piezas!.map((p, i) => {
             const oculta = ocultas.includes(i)
             return (
@@ -257,16 +259,16 @@ export default function Partir3DVista({ modelo, piezas, cortes, marcas = SIN_MAR
                 aria-pressed={!oculta}
                 onClick={() => setOcultas((o) => (oculta ? o.filter((x) => x !== i) : [...o, i]))}
                 className={`flex shrink-0 items-center gap-1.5 rounded-[7px] px-2 py-1 text-[12px] font-semibold ${oculta ? "bg-[#1C2431] text-[#6B778A] line-through" : "bg-[#243045] text-white"}`}
-                title={oculta ? "Mostrar pieza" : "Ocultar pieza"}
+                title={tr(oculta ? "Mostrar pieza" : "Ocultar pieza")}
               >
                 <span className="h-2.5 w-2.5 rounded-full" style={{ background: `#${COLORES[i % COLORES.length].toString(16).padStart(6, "0")}`, opacity: oculta ? 0.35 : 1 }} />
-                {p.nombre || `Pieza ${i + 1}`}
+                <T>{p.nombre || `Pieza ${i + 1}`}</T>
               </button>
             )
           })}
           {ocultas.length > 0 && (
             <button type="button" onClick={() => setOcultas([])} className="shrink-0 rounded-[7px] px-2 py-1 text-[12px] font-semibold text-[#F28A3C] underline">
-              Ver todas
+              <T>Ver todas</T>
             </button>
           )}
         </div>

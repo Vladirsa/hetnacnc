@@ -198,13 +198,13 @@ export function GeneradorConvertidor({ cabecera }: { cabecera?: React.ReactNode 
             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#C2560A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4" />
             </svg>
-            <span className="text-[14px] font-semibold text-[#1B1B18]">{archivo ? archivo.nombre : "Sube tu archivo"}</span>
+            <span className="text-[14px] font-semibold text-[#1B1B18]">{archivo ? archivo.nombre : <T>Sube tu archivo</T>}</span>
             <span className="text-[12px] text-[#6B6A63]"><T>DXF, SVG, STL, OBJ o STEP · hasta 30 MB</T></span>
             <input type="file" accept=".dxf,.svg,.stl,.obj,.step,.stp" className="hidden" onChange={(e) => abrir(e.target.files?.[0])} />
           </label>
           <ProbarEjemplo slug="convertidor" abrir={abrir} />
-          {cargando && <p className="m-0 text-[13px] text-[#6B6A63]">{avisoCarga || "Leyendo archivo..."}</p>}
-          {error && <p className="m-0 text-[13.5px] text-[#8A1C1C]">{error}</p>}
+          {cargando && <p className="m-0 text-[13px] text-[#6B6A63]"><T>{avisoCarga || "Leyendo archivo..."}</T></p>}
+          {error && <p className="m-0 text-[13.5px] text-[#8A1C1C]"><T>{error}</T></p>}
 
           {archivo && (
             <>
@@ -269,7 +269,7 @@ export function GeneradorConvertidor({ cabecera }: { cabecera?: React.ReactNode 
             <>
               {archivo.dibujo.avisos.length > 0 && (
                 <ul className="m-0 pl-5 text-[13.5px] text-[#5A3A12] bg-[#FFF6E8] border border-[#F2C98F] rounded-[12px] py-3 pr-4">
-                  {archivo.dibujo.avisos.map((a) => <li key={a}>{a}</li>)}
+                  {archivo.dibujo.avisos.map((a) => <li key={a}><T>{a}</T></li>)}
                 </ul>
               )}
               {vista && (
@@ -292,15 +292,15 @@ export function GeneradorConvertidor({ cabecera }: { cabecera?: React.ReactNode 
                     ["Contornos", `${med.cerrados} cerrados · ${med.abiertos} abiertos`],
                   ].map(([t, v]) => (
                     <div key={t} className="bg-white border border-[#E7E4DC] rounded-[12px] px-3 py-2.5">
-                      <dt className="text-[12px] text-[#6B6A63]">{t}</dt>
-                      <dd className="m-0 text-[14px] font-semibold text-[#1B1B18]">{v}</dd>
+                      <dt className="text-[12px] text-[#6B6A63]"><T>{t}</T></dt>
+                      <dd className="m-0 text-[14px] font-semibold text-[#1B1B18]"><T>{v}</T></dd>
                     </div>
                   ))}
                 </dl>
               )}
               {med && med.abiertos > 0 && (
                 <p className="m-0 text-[13px] text-[#5A3A12]">
-                  <T>Hay</T> {med.abiertos} <T>líneas abiertas (en azul): en el CAM no podrás hacer corte por dentro o por fuera en ellas. Si deben cerrar, revisa el dibujo o pide el servicio de Preparación para CAM.</T>
+                  <T>{`Hay ${med.abiertos} líneas abiertas (en azul): en el CAM no podrás hacer corte por dentro o por fuera en ellas. Si deben cerrar, revisa el dibujo o pide el servicio de Preparación para CAM.`}</T>
                 </p>
               )}
             </>
@@ -326,8 +326,8 @@ export function GeneradorConvertidor({ cabecera }: { cabecera?: React.ReactNode 
                   ["Triángulos", med3d.triangulos.toLocaleString("es-MX")],
                 ].map(([t, v]) => (
                   <div key={t} className="bg-white border border-[#E7E4DC] rounded-[12px] px-3 py-2.5">
-                    <dt className="text-[12px] text-[#6B6A63]">{t}</dt>
-                    <dd className="m-0 text-[14px] font-semibold text-[#1B1B18]">{v}</dd>
+                    <dt className="text-[12px] text-[#6B6A63]"><T>{t}</T></dt>
+                    <dd className="m-0 text-[14px] font-semibold text-[#1B1B18]"><T>{v}</T></dd>
                   </div>
                 ))}
               </dl>
@@ -355,7 +355,7 @@ export function GeneradorConvertidor({ cabecera }: { cabecera?: React.ReactNode 
               <T>Fabrícamelo: que un taller la corte</T>
             </button>
             <BotonesCam nombre={raiz} dxf={() => dibujoDXF(salida2d)} />
-            {avisoCotizar && <p className="m-0 text-[13px] text-[#8A1C1C]">{avisoCotizar}</p>}
+            {avisoCotizar && <p className="m-0 text-[13px] text-[#8A1C1C]"><T>{avisoCotizar}</T></p>}
             <div className="grid grid-cols-2 gap-2">
               <button type="button" onClick={() => descargar(`${raiz}.dxf`, dibujoDXF(paraBajar(salida2d)), "application/dxf")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
                 <T>Descargar DXF</T>
@@ -386,7 +386,7 @@ export function GeneradorConvertidor({ cabecera }: { cabecera?: React.ReactNode 
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z" /><path d="M9 20v-6h6v6" /></svg>
               <T>Fabrícamelo: que un taller la corte</T>
             </button>
-            {avisoCotizar && <p className="m-0 text-[13px] text-[#8A1C1C]">{avisoCotizar}</p>}
+            {avisoCotizar && <p className="m-0 text-[13px] text-[#8A1C1C]"><T>{avisoCotizar}</T></p>}
             <BotonesCam nombre={raiz} stl={() => mallaSTL(salida3d)} />
             <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2">
               <button type="button" onClick={() => descargar(`${raiz}.stl`, mallaSTL(salida3d), "model/stl")} className="bg-[#142033] hover:bg-[#0F1826] text-white font-semibold py-3 rounded-[10px] text-[14px]">
@@ -396,13 +396,13 @@ export function GeneradorConvertidor({ cabecera }: { cabecera?: React.ReactNode 
                 <T>Descargar OBJ</T>
               </button>
               <button type="button" disabled={haciendoStep} onClick={bajarSTEP} className="bg-[#142033] hover:bg-[#0F1826] disabled:opacity-60 text-white font-semibold py-3 rounded-[10px] text-[14px]">
-                {haciendoStep ? "Preparando..." : "Descargar STEP"}
+                <T>{haciendoStep ? "Preparando..." : "Descargar STEP"}</T>
               </button>
             </div>
             {archivo.formato !== "step" && (
               <p className="m-0 text-[12.5px] text-[#6B6A63]">
                 <T>El STEP desde STL u OBJ sale con caras planas (los mismos triángulos): lo abren SolidWorks, Fusion, FreeCAD o tu CAM, pero no recupera las curvas originales.</T>
-                {salida3d.tris.length / 9 > 100000 ? " Esta malla es muy grande: el STEP puede pesar decenas de MB y tardar en abrir." : ""}
+                <T>{salida3d.tris.length / 9 > 100000 ? " Esta malla es muy grande: el STEP puede pesar decenas de MB y tardar en abrir." : ""}</T>
               </p>
             )}
             </>

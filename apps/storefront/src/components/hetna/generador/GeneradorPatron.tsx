@@ -4,6 +4,7 @@
 // una figura escaladas y rotadas con una fórmula. Ahora usa la misma pantalla
 // que celosías y bisagra viva (Estudio2D), así gana zoom, descargas,
 // Fabrícamelo y "Acomodar en hojas".
+import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { useMemo, useState } from "react"
 
 import { CampoNum, CampoTexto, Opciones, Seccion } from "@/components/hetna/estudio3d/Controles"
@@ -21,6 +22,7 @@ const EJEMPLOS: { nombre: string; escala: string; rotacion: string }[] = [
 ]
 
 export function GeneradorPatron({ cabecera }: { cabecera?: React.ReactNode }) {
+  const tr = useT()
   const [forma, setForma] = useState<FormaPatron>("poligono")
   const [lados, setLados] = useState("5")
   const [capas, setCapas] = useState("25")
@@ -83,7 +85,7 @@ export function GeneradorPatron({ cabecera }: { cabecera?: React.ReactNode }) {
         <CampoNum etiqueta="Ángulo final" valor={anguloMax} cambiar={setAnguloMax} sufijo="°" />
       </div>
       <Seccion titulo="Redondeo de esquinas">
-        <input type="range" min={0} max={1} step={0.05} value={redondeo} onChange={(e) => setRedondeo(parseFloat(e.target.value))} aria-label="Redondeo de esquinas" style={{ accentColor: "#F28A3C" }} />
+        <input type="range" min={0} max={1} step={0.05} value={redondeo} onChange={(e) => setRedondeo(parseFloat(e.target.value))} aria-label={tr("Redondeo de esquinas")} style={{ accentColor: "#F28A3C" }} />
       </Seccion>
       {forma === "organico" && <CampoNum etiqueta="Semilla (para repetir el mismo patrón)" valor={semilla} cambiar={setSemilla} sufijo="" />}
       <Seccion titulo="Fórmula de escala (i = número de capa)">
@@ -104,7 +106,7 @@ export function GeneradorPatron({ cabecera }: { cabecera?: React.ReactNode }) {
               }}
               className="rounded-full bg-[#1C2431] px-2.5 py-1 text-[11.5px] font-semibold text-[#C9D2E0] hover:bg-[#243045] hover:text-white"
             >
-              {e.nombre}
+              <T>{e.nombre}</T>
             </button>
           ))}
         </div>
