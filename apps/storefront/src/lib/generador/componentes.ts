@@ -16,7 +16,7 @@
 // el 3D y salen en la lista de compra.
 
 import { orillaCazoleta, posicionesBisagras } from "./bisagras"
-import { reglasTaller } from "./reglasTaller"
+import { type ReglasTaller, conReglas, reglasTaller } from "./reglasTaller"
 import { aMueble, esquinasExteriores, type P } from "./ensamble"
 import { type DefSoporte, SOPORTE_BASE } from "./herrajes"
 import { type Barreno, type MuebleTableros, type OpcionesTableros, type PiezaTablero, type Tablero, muebleDeTableros, type LadoCanto } from "./tableros"
@@ -25,7 +25,7 @@ export type Rol = "estructura" | "puerta" | "frente" | "cajon" | "fondo" | "cubi
 export type Bisagra = "izq" | "der" | "arriba"
 // muesca: esquina de atrás y abajo que se quita a un costado para pasar sobre el zoclo de la pared (mm)
 // muescaFrente: lo mismo en la esquina de adelante, para que quepa la punta del pie
-export type TableroC = Tablero & { rol?: Rol; material?: string; bisagra?: Bisagra; jaladera?: number; enRanura?: boolean; muesca?: { atras: number; abajo: number }; muescaFrente?: { frente: number; abajo: number } }
+export type TableroC = Tablero & { rol?: Rol; material?: string; bisagra?: Bisagra; jaladera?: number; enRanura?: boolean; muesca?: { atras: number; abajo: number }; muescaFrente?: { frente: number; abajo: number }; /** las reglas del taller con las que se armó (sólo si no son las de fábrica): así los barrenos salen igual en otra pantalla */ reglas?: ReglasTaller }
 
 export type Material = { id: string; nombre: string; color: string; veta: boolean; grosores: number[]; canto: boolean }
 export const MATERIALES: Material[] = [
@@ -152,6 +152,11 @@ export function muescaEnContorno(p: PiezaMueble, prof: number, abajo: number, la
 }
 
 export function muebleCompleto(todos: TableroC[], o: OpcionesMueble): MuebleCompleto {
+  const reglas = todos.find((t) => t.reglas)?.reglas
+  return reglas ? conReglas(reglas, () => armarCompleto(todos, o)) : armarCompleto(todos, o)
+}
+
+function armarCompleto(todos: TableroC[], o: OpcionesMueble): MuebleCompleto {
   const idxE: number[] = [], idxX: number[] = []
   todos.forEach((t, i) => (esEstructura(t) ? idxE : idxX).push(i))
   const estructura = idxE.map((i) => todos[i])

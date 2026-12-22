@@ -559,6 +559,7 @@ export function EstudioMuebles() {
     <div className={modo === "cuarto" ? "contents" : "hidden"}>
       <ActivaCamCtx.Provider value={activaRef.current && modo === "cuarto"}>
       <ProgramaMuebles
+        reglasTaller={taller.reglas}
         entrada={entrada}
         alEditarSolo={editarSolo}
         modos={

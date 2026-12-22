@@ -16,6 +16,7 @@ import { useParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { claveDiseno as huellaDiseno } from "@/lib/generador/piezasTendidas"
+import { type ReglasTaller, conReglas } from "@/lib/generador/reglasTaller"
 import { permisoPresupuesto } from "@/lib/muebles/acciones"
 
 import { useHerramientaActiva } from "@/components/hetna/cam/activa-cam"
@@ -75,12 +76,12 @@ function precioHoja(material: string, grosor: number) {
 /** Un mueble que llega de «Un mueble» para meterse al cuarto (n cambia con cada envío). */
 export type EntradaMueble = { n: number; item: ItemEscena }
 
-export function ProgramaMuebles({ modos, entrada, alEditarSolo }: { modos?: React.ReactNode; entrada?: EntradaMueble | null; alEditarSolo?: (it: ItemEscena, materialDoc: string) => void } = {}) {
+export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller }: { modos?: React.ReactNode; /** las reglas del taller de «Un mueble»: aquí se usan si el proyecto lo pide */ reglasTaller?: ReglasTaller; entrada?: EntradaMueble | null; alEditarSolo?: (it: ItemEscena, materialDoc: string) => void } = {}) {
   const activa = useHerramientaActiva() // en el CAM, oculta mientras se usa otra herramienta
   const [doc, setDoc] = useState<Doc>(DOC_INICIO)
   const [pasado, setPasado] = useState<Doc[]>([])
   const [futuro, setFuturo] = useState<Doc[]>([])
-  const { items, material, tirador, disenoFrente, cubierta, alturaAltos, cuarto } = doc
+  const { items, material, tirador, disenoFrente, cubierta, alturaAltos, cuarto, reglas } = doc
   // grosor de la estructura: el escogido, si el material lo tiene (si no, el más cercano)
   const grosor = grosorPara(material, doc.grosor ?? ESCENA_INICIO.grosor)
   const grosoresMat = materialDe(material).grosores.filter((g) => GROSORES_PROYECTO.includes(g))
@@ -191,7 +192,11 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo }: { modos?: Reac
   }
 
   // ---- escena, piezas y precio ----
-  const escena = useMemo(() => armarEscena(items, { ...ESCENA_INICIO, grosor, cubierta, alturaAltos, cuarto }), [items, grosor, cubierta, alturaAltos, cuarto])
+  const escena = useMemo(() => {
+    const e = conReglas(reglas, () => armarEscena(items, { ...ESCENA_INICIO, grosor, cubierta, alturaAltos, cuarto }))
+    // los tableros llevan las reglas: el paso 2 rearma los barrenos con las mismas
+    return reglas ? { ...e, tableros: e.tableros.map((x) => ({ ...x, reglas })) } : e
+  }, [items, grosor, cubierta, alturaAltos, cuarto, reglas])
   const paredes = escena.paredes
   const paredAgregar: Pared = paredes.includes(paredActiva) ? paredActiva : "A"
   const m = useMemo(
@@ -947,7 +952,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo }: { modos?: Reac
         </div>
 
         {/* propiedades */}
-        <PanelPropiedades {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos }} />
+        <PanelPropiedades {...{ paneles, setPaneles, estirar, estirarTecla, chipsPared, paredes, setParedActiva, cambiarDoc, locale, setParedFrente, doc, cuarto, cambiarCuarto, verReales, setVerReales, cambiarReal, agregarAbertura, editarAbertura, escena, m, avisosGrosor, sel, selModelo, efectivo, editar, alEditarSolo, pzSel, setPzSel, piezaSel, tableroSel, ajustarPieza, material, grosor, grosoresMat, coloresGrosor, tirador, disenoFrente, herrajeProyecto, herrajesDoc, herrajesLista, cubierta, alturaAltos, reglasTaller }} />
       </div>
 
       {/* barra de estado */}
