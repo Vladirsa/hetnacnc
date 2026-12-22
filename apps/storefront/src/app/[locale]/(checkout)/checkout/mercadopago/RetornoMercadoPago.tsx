@@ -1,17 +1,21 @@
 "use client"
 
-// Mercado Pago regresa aquí después del pago (?status=approved|rejected|null).
+// Mercado Pago regresa aquí después del pago (?status=approved|pending|in_process|rejected|null).
 // Si se aprobó, completamos el carrito: placeOrder valida el pago con Mercado Pago,
-// crea los pedidos por vendedor y redirige al detalle del pedido.
+// crea los pedidos por vendedor y redirige al detalle del pedido. Con OXXO, SPEI o una
+// tarjeta en revisión se enseña la página de espera (PagoPendiente).
 import { T } from "@/components/hetna/i18n/Idioma"
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 
 import { EMPRESA } from "@/lib/hetna/empresa"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 import { placeOrder } from "@/lib/data/cart"
+import { regresoDeMercadoPago } from "@/lib/hetna/pago-diferido"
 
-type Estado = "procesando" | "error" | "no-pagado"
+import { PagoPendiente } from "./PagoPendiente"
+
+type Estado = "procesando" | "pendiente" | "error" | "no-pagado"
 
 const esRedireccion = (e: unknown) => {
   const err = e as { message?: string; digest?: string } | undefined
@@ -21,17 +25,19 @@ const esRedireccion = (e: unknown) => {
 export function RetornoMercadoPago() {
   const params = useSearchParams()
   const estadoMP = params.get("status") || params.get("collection_status") || ""
-  const aprobado = estadoMP === "approved"
+  const regreso = regresoDeMercadoPago(estadoMP)
 
-  const [estado, setEstado] = useState<Estado>(aprobado ? "procesando" : "no-pagado")
+  const [estado, setEstado] = useState<Estado>(regreso === "aprobado" ? "procesando" : regreso)
   const [detalle, setDetalle] = useState("")
   const iniciado = useRef(false)
 
-  useEffect(() => {
-    if (!aprobado || iniciado.current) return
+  // Sin carrito se usa el del navegador; la página de espera manda el de la ficha
+  const crearPedido = useCallback((carrito?: string) => {
+    if (iniciado.current) return
     iniciado.current = true
+    setEstado("procesando")
 
-    placeOrder()
+    placeOrder(carrito)
       .then((res) => {
         if (res && !res.ok) {
           setEstado("error")
@@ -43,7 +49,11 @@ export function RetornoMercadoPago() {
         setEstado("error")
         setDetalle((e as Error)?.message || "")
       })
-  }, [aprobado])
+  }, [])
+
+  useEffect(() => {
+    if (regreso === "aprobado") crearPedido()
+  }, [regreso, crearPedido])
 
   return (
     <main className="container max-w-xl mx-auto py-16 px-4 text-center flex flex-col items-center gap-4">
@@ -53,6 +63,8 @@ export function RetornoMercadoPago() {
           <p className="text-secondary"><T>Estamos creando tu pedido. No cierres esta página.</T></p>
         </>
       )}
+
+      {estado === "pendiente" && <PagoPendiente referencia={params.get("external_reference")} alAprobarse={crearPedido} />}
 
       {estado === "no-pagado" && (
         <>

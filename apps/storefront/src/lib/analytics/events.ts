@@ -266,6 +266,11 @@ export function trackIrAPagar(metodo: string, value: number, currency: string) {
   gtagEvent('ir_a_pagar', { payment_type: metodo, currency: currency.toUpperCase(), value: toGa4Amount(value) });
 }
 
+/** Se quedó con ficha de OXXO, transferencia SPEI o tarjeta en revisión. */
+export function trackPagoPendiente(tipo: string, value: number) {
+  gtagEvent('pago_pendiente', { payment_type: tipo, currency: 'MXN', value: toGa4Amount(value) });
+}
+
 export function trackPurchase(
   orderId: string,
   items: AnalyticsItem[],

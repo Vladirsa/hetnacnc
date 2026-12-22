@@ -563,7 +563,8 @@ export async function placeOrder(cartId?: string) {
   if (res.data?.order_group) {
     revalidatePath('/user/reviews');
     revalidatePath('/user/orders');
-    removeCartId();
+    // Un pago de OXXO o SPEI puede confirmarse cuando el cliente ya tiene otro carrito
+    if (id === (await getCartId())) await removeCartId();
     // Social Hub: venta atribuida a una publicación de redes (si llegó por una liga /r/)
     const og: any = res.data.order_group;
     await eventoSocial('venta', String(og.id), Number(og.total ?? og.summary?.current_order_total ?? 0) || undefined);

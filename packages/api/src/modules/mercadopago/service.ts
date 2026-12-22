@@ -3,8 +3,10 @@
 // Flujo:
 // 1. initiatePayment crea una "preferencia" en Mercado Pago y guarda la liga de pago
 //    (checkout_url) en los datos de la sesión.
-// 2. El storefront manda al cliente a esa liga. El cliente paga con tarjeta o saldo.
+// 2. El storefront manda al cliente a esa liga. Paga con tarjeta, saldo, OXXO o SPEI.
 // 3. Mercado Pago lo regresa a /checkout/mercadopago y el storefront completa el carrito.
+//    OXXO y SPEI se confirman después: la tienda enseña una página de espera y el pedido
+//    lo crea la revisión de cobros (lib/conciliar-mercadopago.ts) al llegar el dinero.
 // 4. authorizePayment busca el pago y lo da por autorizado sólo si está aprobado, cubre el
 //    total y su external_reference es la de esta sesión.
 //
@@ -80,6 +82,11 @@ type PagoMP = {
 }
 
 const API = "https://api.mercadopago.com"
+
+// OXXO, SPEI y tarjetas en revisión: el dinero se confirma después de salir de
+// Mercado Pago. MP_PAGO_DIFERIDO=off regresa a sólo tarjeta y saldo al momento.
+const pagoDiferido = () => String(process.env.MP_PAGO_DIFERIDO || "").trim().toLowerCase() !== "off"
+const PENDIENTES = ["pending", "in_process"]
 
 // Medusa puede mandar el monto como número, texto o BigNumber
 const aNumero = (monto: unknown): number => {
@@ -161,15 +168,44 @@ class MercadoPagoProviderService extends AbstractPaymentProvider<Opciones> {
   }
 
   private async buscarPago(datos: DatosSesion): Promise<PagoMP | null> {
-    if (datos.payment_id) {
-      return this.mp<PagoMP>(`/v1/payments/${datos.payment_id}`)
-    }
-    if (!datos.referencia) return null
+    const directo = datos.payment_id ? await this.mp<PagoMP>(`/v1/payments/${datos.payment_id}`) : null
+    // Una ficha sin pagar o un intento rechazado no es la última palabra: el cliente
+    // pudo pagar después con otro método en la misma liga.
+    if (directo && ![...PENDIENTES, "rejected", "cancelled"].includes(directo.status)) return directo
+    if (!datos.referencia) return directo
+    const pagos = await this.pagosDe(datos.referencia)
+    return pagos.find((p) => p.status === "approved") || directo || pagos[0] || null
+  }
+
+  private async pagosDe(referencia: string, init: RequestInit = {}): Promise<PagoMP[]> {
     const r = await this.mp<{ results?: PagoMP[] }>(
-      `/v1/payments/search?external_reference=${encodeURIComponent(datos.referencia)}&sort=date_created&criteria=desc`
+      `/v1/payments/search?external_reference=${encodeURIComponent(referencia)}&sort=date_created&criteria=desc`,
+      init
     )
-    const pagos = r.results || []
-    return pagos.find((p) => p.status === "approved") || pagos[0] || null
+    return r.results || []
+  }
+
+  // Cancela las fichas sin pagar de esta sesión. Se llama al cambiar el total o el
+  // método y al aprobarse otro pago: si no, el cliente podría pagar la ficha vieja en
+  // OXXO además de la compra nueva. Si falla, lo detecta la revisión de cobros.
+  private async cancelarPendientes(datos: DatosSesion): Promise<void> {
+    if (!datos.referencia) return
+    try {
+      const pagos = await this.pagosDe(datos.referencia, { signal: AbortSignal.timeout(4000) })
+      await Promise.all(
+        pagos
+          .filter((p) => PENDIENTES.includes(p.status))
+          .map((p) =>
+            this.mp(`/v1/payments/${p.id}`, {
+              method: "PUT",
+              body: JSON.stringify({ status: "cancelled" }),
+              signal: AbortSignal.timeout(4000),
+            })
+          )
+      )
+    } catch (e) {
+      this.logger_?.warn(`Mercado Pago: no se pudo cancelar la ficha de ${datos.referencia}: ${(e as Error).message}`)
+    }
   }
 
   private async crearPreferencia(
@@ -201,13 +237,14 @@ class MercadoPagoProviderService extends AbstractPaymentProvider<Opciones> {
           metadata: { session_id: sessionId, cart_id: datos.cart_id },
           back_urls: { success: retorno, failure: retorno, pending: retorno },
           auto_return: "approved",
-          // Solo aprobado o rechazado: sin pagos "en proceso"
-          binary_mode: true,
+          // true = sólo aprobado o rechazado; OXXO y SPEI necesitan quedar pendientes
+          binary_mode: !pagoDiferido(),
           statement_descriptor: (this.opciones_.statementDescriptor || "HETNA CNC").slice(0, 22),
-          // Primera versión: tarjeta y saldo de Mercado Pago. OXXO y SPEI quedan
-          // pendientes porque se pagan después y necesitan confirmación por webhook.
+          // OXXO es «ticket» y SPEI «bank_transfer». El depósito en cajero («atm») no se ofrece.
           payment_methods: {
-            excluded_payment_types: [{ id: "ticket" }, { id: "atm" }, { id: "bank_transfer" }],
+            excluded_payment_types: pagoDiferido()
+              ? [{ id: "atm" }]
+              : [{ id: "ticket" }, { id: "atm" }, { id: "bank_transfer" }],
             // Pago a meses con tarjeta de crédito (decidido por Vlado el 30 nov 2026):
             // hasta 12, con el costo de financiamiento a cargo del comprador (no se
             // configura «sin intereses»: eso lo pagaría HETNA). MP_MESES lo cambia; 1 lo quita.
@@ -263,6 +300,7 @@ class MercadoPagoProviderService extends AbstractPaymentProvider<Opciones> {
     }
 
     const nuevos = await this.crearPreferencia(monto, moneda, datos, datos.session_id)
+    await this.cancelarPendientes(datos)
     return { data: nuevos, status: PaymentSessionStatus.PENDING }
   }
 
@@ -301,6 +339,9 @@ class MercadoPagoProviderService extends AbstractPaymentProvider<Opciones> {
       status = PaymentSessionStatus.ERROR
     }
 
+    // Pagó con tarjeta después de generar una ficha: la ficha ya no se debe poder pagar
+    if (status === PaymentSessionStatus.AUTHORIZED) void this.cancelarPendientes(datos)
+
     return {
       status,
       data: { ...datos, payment_id: pago.id, mp_status: pago.status, mp_status_detail: pago.status_detail },
@@ -314,17 +355,7 @@ class MercadoPagoProviderService extends AbstractPaymentProvider<Opciones> {
 
   async cancelPayment(input: CancelPaymentInput): Promise<CancelPaymentOutput> {
     const datos = (input.data || {}) as DatosSesion
-    try {
-      const pago = await this.buscarPago(datos)
-      if (pago && (pago.status === "pending" || pago.status === "in_process")) {
-        await this.mp(`/v1/payments/${pago.id}`, {
-          method: "PUT",
-          body: JSON.stringify({ status: "cancelled" }),
-        })
-      }
-    } catch (e) {
-      this.logger_?.warn(`Mercado Pago: no se pudo cancelar el pago: ${(e as Error).message}`)
-    }
+    await this.cancelarPendientes(datos)
     return { data: datos }
   }
 
@@ -350,6 +381,7 @@ class MercadoPagoProviderService extends AbstractPaymentProvider<Opciones> {
   }
 
   async deletePayment(input: DeletePaymentInput): Promise<DeletePaymentOutput> {
+    await this.cancelarPendientes((input.data || {}) as DatosSesion)
     return { data: input.data || {} }
   }
 
@@ -362,7 +394,8 @@ class MercadoPagoProviderService extends AbstractPaymentProvider<Opciones> {
   async getWebhookActionAndData(
     _payload: ProviderWebhookPayload["payload"]
   ): Promise<WebhookActionResult> {
-    // Primera versión sin webhooks: el pedido se crea cuando el cliente regresa a la tienda.
+    // Sin webhooks: el pedido se crea cuando el cliente regresa a la tienda o, si no
+    // regresa o pagó después (OXXO, SPEI), en la revisión de cobros de cada 10 minutos.
     // No usamos el flujo automático de Medusa porque completaría el carrito sin la
     // división por vendedor de Mercur.
     return { action: PaymentActions.NOT_SUPPORTED }

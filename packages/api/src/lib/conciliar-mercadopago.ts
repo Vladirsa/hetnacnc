@@ -13,6 +13,11 @@
 //   - si no se puede, avisa por correo a la casa UNA vez. No reembolsa sola:
 //     un reembolso no se deshace, lo decide el dueño.
 // Los pagos de menos de 10 minutos se dejan: el regreso del navegador gana.
+//
+// OXXO y SPEI: el pago se crea al generar la ficha y se aprueba días después, así
+// que se buscan los creados en DIAS_CREADO y se atienden los aprobados hace menos
+// de DIAS_APROBADO. Los que siguen pendientes sólo marcan su carrito
+// (lib/pago-pendiente.ts) para que no le llegue el recordatorio de carrito abandonado.
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { completeCartWithSplitOrdersWorkflow } from "@mercurjs/core/workflows"
@@ -21,20 +26,14 @@ import { correosDeLaCasa } from "./cuentas-casa"
 import { esCuponHetna, motivoCupon } from "./cupones"
 import { marcarDigitalesSinEnvio } from "./envio-digital"
 import { STORE_URL, esc, fila, marco } from "./licitacion"
+import { marcarPendiente, tipoDePago, type PagoMP } from "./pago-pendiente"
 import { sendEmail } from "./resend"
 
 const API = "https://api.mercadopago.com"
-const DIAS = 3
+const DIAS_CREADO = 35
+const DIAS_APROBADO = 3
 const ESPERA_MIN = 10
 const MAX_PAGINAS = 5
-
-type PagoMP = {
-  id: number | string
-  status?: string
-  external_reference?: string | null
-  date_approved?: string | null
-  transaction_amount?: number
-}
 
 /** "hetna_cart_01ABC_1712345678901" → "cart_01ABC" (null si no es de un carrito). */
 export function carritoDeReferencia(ref: string | null | undefined): string | null {
@@ -42,22 +41,22 @@ export function carritoDeReferencia(ref: string | null | undefined): string | nu
   return m ? m[1] : null
 }
 
-/** ¿Ya toca revisarlo? Aprobado y con más de ESPERA_MIN minutos. */
+/** ¿Ya toca revisarlo? Aprobado hace más de ESPERA_MIN minutos y menos de DIAS_APROBADO días. */
 export function listoParaRevisar(pago: PagoMP, ahora = Date.now()): boolean {
   if (pago.status !== "approved" || !pago.date_approved) return false
   const t = new Date(pago.date_approved).getTime()
-  return Number.isFinite(t) && t <= ahora - ESPERA_MIN * 60_000
+  return Number.isFinite(t) && t <= ahora - ESPERA_MIN * 60_000 && t >= ahora - DIAS_APROBADO * 86_400_000
 }
 
-async function pagosAprobados(token: string): Promise<PagoMP[]> {
+async function buscarPagos(token: string, status: string, dias: number): Promise<PagoMP[]> {
   const pagos: PagoMP[] = []
   for (let pagina = 0; pagina < MAX_PAGINAS; pagina++) {
     const q = new URLSearchParams({
-      status: "approved",
+      status,
       sort: "date_created",
       criteria: "desc",
       range: "date_created",
-      begin_date: `NOW-${DIAS}DAYS`,
+      begin_date: `NOW-${dias}DAYS`,
       end_date: "NOW",
       limit: "100",
       offset: String(pagina * 100),
@@ -73,6 +72,16 @@ async function pagosAprobados(token: string): Promise<PagoMP[]> {
     if (lote.length < 100) break
   }
   return pagos
+}
+
+/** Carritos con ficha sin pagar o tarjeta en revisión. Si falla, no detiene la revisión de cobros. */
+async function marcarPendientes(token: string, knex: any): Promise<void> {
+  for (const status of ["pending", "in_process"]) {
+    for (const pago of await buscarPagos(token, status, 4)) {
+      const cartId = carritoDeReferencia(pago.external_reference)
+      if (cartId) await marcarPendiente(knex, cartId, pago)
+    }
+  }
 }
 
 async function avisar(asunto: string, filas: [string, string][], texto: string) {
@@ -97,7 +106,9 @@ export async function conciliarMercadoPago(
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const knex = container.resolve(ContainerRegistrationKeys.PG_CONNECTION) as any
 
-  for (const pago of await pagosAprobados(token)) {
+  await marcarPendientes(token, knex).catch((e) => logger.warn(`[conciliar-mp] no se revisaron los pendientes: ${(e as Error).message}`))
+
+  for (const pago of await buscarPagos(token, "approved", DIAS_CREADO)) {
     const cartId = carritoDeReferencia(pago.external_reference)
     if (!cartId || !listoParaRevisar(pago)) continue
     salida.revisados++
@@ -121,7 +132,8 @@ export async function conciliarMercadoPago(
 
     const { rows: grupo } = await knex.raw(`select 1 from order_group where cart_id = ? and deleted_at is null limit 1`, [cartId])
     if (grupo.length) {
-      // Ya hay pedido. Si la sesión quedó con OTRO pago aprobado, este es un cobro doble.
+      // Ya hay pedido. Si la sesión quedó con OTRO pago aprobado, o el pedido se pagó
+      // con otro proveedor (tarjeta, PayPal) y aparte se pagó la ficha, es un cobro doble.
       const { rows: sesiones } = await knex.raw(
         `select ps.data->>'payment_id' as payment_id from payment_session ps
          join cart_payment_collection cpc on cpc.payment_collection_id = ps.payment_collection_id and cpc.deleted_at is null
@@ -129,7 +141,7 @@ export async function conciliarMercadoPago(
         [cartId]
       )
       const usados = new Set((sesiones as { payment_id: string | null }[]).map((s) => String(s.payment_id || "")).filter(Boolean))
-      if (usados.size && !usados.has(String(pago.id))) {
+      if (!sesiones.length || (usados.size && !usados.has(String(pago.id)))) {
         salida.avisos++
         await marcarAvisado()
         await avisar(
@@ -185,7 +197,10 @@ export async function conciliarMercadoPago(
       await avisar(
         "Pedido creado por la revisión de Mercado Pago",
         [...filas, ["Grupo de pedidos", String((result as { order_group_id?: string } | undefined)?.order_group_id || "")]],
-        "El cliente pagó pero no regresó a la tienda. La revisión automática creó su pedido; ya aparece en el panel y les llega a los talleres."
+        (tipoDePago(pago) === "revision"
+          ? "El cliente pagó pero no regresó a la tienda."
+          : "Se confirmó un pago en OXXO o por transferencia SPEI.") +
+          " La revisión automática creó su pedido; ya aparece en el panel y les llega a los talleres."
       )
       continue
     }

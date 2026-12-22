@@ -8,7 +8,7 @@ import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedL
 const metadataEs: Metadata = {
   alternates: { canonical: "https://hetnacnc.com/mx/formas-de-pago" },
   title: "Formas de pago",
-  description: "Paga tus compras en HETNA CNC con Mercado Pago o transferencia SPEI para pedidos grandes y trabajos cotizados.",
+  description: "Paga tus compras en HETNA CNC con tarjeta, efectivo en OXXO, transferencia SPEI o saldo de Mercado Pago.",
 }
 
 export default function FormasDePago() {
@@ -27,7 +27,12 @@ export default function FormasDePago() {
         página segura de Stripe. HETNA no ve ni guarda el número de tu tarjeta.</TS>
       </p>
 
-      <h2><TS>Transferencia SPEI</TS></h2>
+      <h2><TS>Efectivo en OXXO y transferencia SPEI</TS></h2>
+      <p>
+        <TS>Elige Mercado Pago al pagar y ahí escoge OXXO o transferencia. Te da una ficha o los datos para transferir, con su fecha límite. Tu pedido se crea solo cuando se confirma el pago: con SPEI casi siempre en minutos y con OXXO puede tardar unas horas.</TS>
+      </p>
+
+      <h2><TS>Transferencia a la cuenta de HETNA</TS></h2>
       <p>
         <TS>Para compras grandes (por ejemplo, máquinas) y trabajos cotizados, también puedes pagar por transferencia SPEI.
         Escríbenos y te damos los datos de la cuenta de HETNA CNC. Paga siempre a la cuenta que te indique HETNA dentro de

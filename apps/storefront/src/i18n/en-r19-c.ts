@@ -23,7 +23,7 @@ export const EN_R19_C: Record<string, string> = {
   "Con tu cuenta PayPal o las tarjetas que tengas en ella.": "With your PayPal account or the cards saved in it.",
   "Visa, Mastercard, American Express, Apple Pay o Google Pay. Pago seguro con Stripe.": "Visa, Mastercard, American Express, Apple Pay or Google Pay. Secure payment with Stripe.",
   "Se pagan con Mercado Pago y se acreditan en tu cuenta.": "Paid with Mercado Pago and credited to your account.",
-  "Tarjeta de crédito o débito y saldo de Mercado Pago. Con tarjeta de crédito puedes pagar a meses (con el costo de financiamiento que te muestre Mercado Pago).": "Credit or debit card and Mercado Pago balance. With a credit card you can pay in installments (with the financing cost Mercado Pago shows you).",
+  "Tarjeta de crédito o débito, efectivo en OXXO, transferencia SPEI y saldo de Mercado Pago. Con tarjeta de crédito puedes pagar a meses (con el costo de financiamiento que te muestre Mercado Pago).": "Credit or debit card, cash at OXXO, SPEI bank transfer and Mercado Pago balance. With a credit card you can pay in installments (with the financing cost Mercado Pago shows you).",
   "Descarga inmediata al confirmar el pago y copia de tus archivos por correo.": "Instant download once payment is confirmed, plus a copy of your files by email.",
   "Sin envío · descarga inmediata": "No shipping · instant download",
   "Avísame por WhatsApp": "Notify me on WhatsApp",
