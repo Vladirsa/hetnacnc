@@ -60,7 +60,7 @@ function renderToolList(){
 }
 function syncToolForm(){
   const t=tool();$('#t_name').value=t.name;$('#t_type').value=t.type;$('#t_num').value=t.num;$('#t_D').value=t.D;$('#t_r').value=t.r;$('#t_angle').value=t.angle;$('#t_tipD').value=t.tipD;$('#t_taper').value=t.taper;
-  $('#t_flutes').value=t.flutes;$('#t_fl').value=t.fluteLen;$('#t_so').value=t.stickout;$('#t_shank').value=t.shankD;$('#t_hd').value=t.holderD;$('#t_hl').value=t.holderLen;
+  $('#t_rpm').value=t.rpm||'';$('#t_feed').value=t.feed||'';$('#t_plunge').value=t.plunge||'';$('#t_flutes').value=t.flutes;$('#t_fl').value=t.fluteLen;$('#t_so').value=t.stickout;$('#t_shank').value=t.shankD;$('#t_hd').value=t.holderD;$('#t_hl').value=t.holderLen;
   $('#w_r').hidden=t.type!=='bull';$('#w_ang').hidden=!(t.type==='vbit'||t.type==='drill');$('#w_tip').hidden=$('#w_taper').hidden=t.type!=='taperball';
   drawToolSvg();updateFeedsUI();
 }
@@ -89,6 +89,8 @@ function initToolUI(){
   $('#toolList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.toolId=+b.dataset.id;renderToolList();syncToolForm();buildToolMesh();markStale();});
   const t=()=>tool();
   const map=[['t_D','D'],['t_r','r'],['t_angle','angle'],['t_tipD','tipD'],['t_taper','taper'],['t_flutes','flutes'],['t_fl','fluteLen'],['t_so','stickout'],['t_shank','shankD'],['t_hd','holderD'],['t_hl','holderLen'],['t_num','num']];
+  // avances propios de la fresa: vacío o 0 = se calculan por material
+  [['t_rpm','rpm'],['t_feed','feed'],['t_plunge','plunge']].forEach(([id,k])=>$('#'+id).addEventListener('change',e=>{const v=parseFloat(e.target.value);t()[k]=Number.isFinite(v)&&v>0?Math.round(v):0;syncToolForm();markStale();libSave();}));
   map.forEach(([id,k])=>$('#'+id).addEventListener('change',e=>{const v=parseFloat(e.target.value);if(!Number.isFinite(v)||v<0){e.target.value=t()[k];return;}t()[k]=v;if(k==='D'&&t().type==='ball')t().r=v/2;renderToolList();syncToolForm();buildToolMesh();markStale();}));
   $('#t_name').addEventListener('change',e=>{t().name=e.target.value||'Herramienta';renderToolList();});
   $('#t_type').addEventListener('change',e=>{t().type=e.target.value;if(t().type==='ball')t().r=t().D/2;syncToolForm();buildToolMesh();markStale();});
@@ -106,6 +108,7 @@ function updateFeedsUI(){
   $('#o_rpm').textContent=fd.rpm.toLocaleString('es-MX');$('#o_feed').textContent=fd.feed.toLocaleString('es-MX');$('#o_plunge').textContent=fd.plunge.toLocaleString('es-MX');
   const s=clamp(t.D/6,0.3,2);
   $('#o_matnote').textContent=`Referencia orientativa para ${M.name} con carburo: Vc ${M.vc[0]}–${M.vc[1]} m/min, fz ${(M.fz6[0]*s).toFixed(3)}–${(M.fz6[1]*s).toFixed(3)} mm para Ø${t.D}. Confirma con el fabricante de tu herramienta.${fd.clampedRPM?` RPM limitadas por el husillo (${S.machine.maxRPM}).`:''}`;
+  if(fd.own)$('#o_matnote').textContent=`Esta fresa usa sus avances propios (${(+t.rpm).toLocaleString('es-MX')} rpm y ${(+t.feed).toLocaleString('es-MX')} mm/min, capturados en su ficha). Para volver al cálculo por material, borra esos tres campos.`+(fd.clampedRPM||fd.clampedFeed?' Se recortaron al tope de tu máquina.':'');
   const di=fd.deffInfo;$('#o_deff').textContent=di?`Diámetro efectivo en el contacto: ${nf(di.d0,2)} mm sin inclinación${di.beta>0?` → ${nf(di.d1,2)} mm con ${nf(di.beta,0)}° de avance`:''}. Con bola, la punta gira casi a velocidad cero: inclinarla mejora el acabado.`:'';
   updateScallop();
 }
@@ -422,6 +425,48 @@ function initPiezaExterna(){
   window.parent.postMessage({type:'hetna-cam:ready'},location.origin);
 }
 
+/* ---------------- Plantilla «Escultura en 4 ejes» ----------------
+   Deja listo el flujo de taller de una escultura: desbaste con bola de 12 mm y acabado en espiral con bola de 3 mm,
+   con las rpm, avances, bajadas y pasos de la tabla del dueño para cada grupo de madera (husillo de 24,000 rpm).
+   d = desbaste 12 mm [rpm, avance, bajada, paso radial mm, paso lateral %]; a = acabado 3 mm [rpm, avance, bajada, paso lateral %]. */
+const MADERAS_ESCULTURA={
+  mdf:{name:'MDF / aglomerado',mat:'mdf',d:[16000,3800,1200,6,45],a:[18500,3000,1000,10]},
+  blanda:{name:'Pino / cedro rojo (madera blanda)',mat:'pino',d:[16500,3200,1000,5,45],a:[19500,2600,900,9]},
+  media:{name:'Caoba / nogal (dureza media)',mat:'dura',d:[16000,2600,850,4,40],a:[20000,2200,800,8]},
+  dura:{name:'Parota / tzalam / encino (madera dura)',mat:'dura',d:[14500,2000,700,3,35],a:[18000,1800,650,8]},
+};
+function plantillaEscultura(k){
+  const w=MADERAS_ESCULTURA[k];if(!w)return null;
+  const poner=(nombre,D,rec)=>{
+    let t=S.tools.find(x=>x.name===nombre);
+    if(!t){const id=Math.max(0,...S.tools.map(x=>x.id))+1;t={...DEFAULT_TOOLS[0],id,num:id,name:nombre,totalLen:0,notes:'',group:'Escultura'};S.tools.push(t);}
+    Object.assign(t,{type:'ball',D,r:D/2,flutes:2,shankD:Math.max(D,6),fluteLen:Math.max(t.fluteLen||0,D*2.5),stickout:Math.max(t.stickout||0,D*4),rpm:rec[0],feed:rec[1],plunge:rec[2]});
+    return t;
+  };
+  const gruesa=poner('Bola 12 mm · desbaste escultura',12,w.d),fina=poner('Bola 3 mm · acabado escultura',3,w.a);
+  if(S.machine.kin!=='xyza')applyPreset('r4');
+  const antes=frameOf(S.strat.kind);
+  Object.assign(S.strat,{kind:'rot4',pattern:'spiral',stepover:+(3*w.a[3]/100).toFixed(2),rough:true,roughTool:gruesa.id,rsd:w.d[3],rso:+(12*w.d[4]/100).toFixed(1),rallow:1.2});
+  if(frameOf(S.strat.kind)!==antes)S.partDirty=true;
+  S.toolId=fina.id;S.feeds.mat=w.mat;
+  // Material sobrante en los extremos: la bola de 12 mm sale un radio más allá de la pieza para terminar bien sus caras,
+  // y el plato queda a 2 mm del material. Con menos de 12 mm de sobra la bola llegaría al plato o al contrapunto.
+  const mg=$('#stk_margin');if(mg&&(+mg.value||0)<12){mg.value=12;S.partDirty=true;}
+  return{w,gruesa,fina};
+}
+function initPlantillas(){
+  const sel=$('#pl_madera'),btn=$('#pl_aplicar');if(!sel||!btn)return;
+  sel.innerHTML=Object.entries(MADERAS_ESCULTURA).map(([k,v])=>`<option value="${k}">${esc(v.name)}</option>`).join('');sel.value='blanda';
+  const nota=()=>{const w=MADERAS_ESCULTURA[sel.value];$('#pl_nota').textContent=`Desbaste con bola de 12 mm: ${w.d[0].toLocaleString('es-MX')} rpm, ${w.d[1].toLocaleString('es-MX')} mm/min, ${w.d[3]} mm por capa y ${w.d[4]} % de paso. Acabado en espiral con bola de 3 mm: ${w.a[0].toLocaleString('es-MX')} rpm, ${w.a[1].toLocaleString('es-MX')} mm/min y ${w.a[3]} % de paso. Sobremedida del desbaste: 1.2 mm.`;};
+  sel.addEventListener('change',nota);nota();
+  btn.addEventListener('click',()=>{
+    if(S.busy)return;const r=plantillaEscultura(sel.value);if(!r)return;
+    renderToolList();syncToolForm();syncStratUI();if(typeof syncExtrasUI==='function')syncExtrasUI();updateFeedsUI();buildToolMesh();libSave();markStale();
+    if(S.rawPos&&S.partDirty)reprep();
+    toast(`Plantilla de escultura lista para ${r.w.name}. El material deja 12 mm de sobra en cada extremo. Revisa las fresas y pulsa «Calcular trayectoria».`);
+  });
+}
+
 /* ---------------- Sólo 3 y 4 ejes (dic 2026) ----------------
    Decisión del dueño: por ahora el laboratorio se enfoca en 3 ejes y en 4.º eje simultáneo. Los 5 ejes no se borran
    (el motor y sus pruebas siguen ahí): sólo dejan de ofrecerse. Para regresarlos: SOLO_3_Y_4=false. */
@@ -448,6 +493,7 @@ function asegurar3y4(){
 function boot(){
   if(!window.THREE||!THREE.OrbitControls){document.body.insertAdjacentHTML('afterbegin','<p style="padding:16px">No se pudo cargar el motor 3D. Revisa tu conexión.</p>');return;}
   libInit();init3D();initChrome();initMachineUI();initToolUI();initStratUI();initPostUI();initOrderUI();initExtrasUI();buildToolMesh();
+  initPlantillas();
   ocultar5Ejes();
   // ?muestra=relief|column|blade (de la página del marco o de la propia): los ejemplos de /laboratorio-cam abren su pieza
   let muestra=null;try{muestra=new URLSearchParams(window.parent.location.search).get('muestra');}catch(e){}
