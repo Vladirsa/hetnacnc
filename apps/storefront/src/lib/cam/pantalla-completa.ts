@@ -18,6 +18,20 @@ export function suscribirCompleta(f: Oyente) {
 export function ponerCompleta(valor: boolean) {
   if (valor === activa) return
   activa = valor
+  proyectoALaVista = false // cada entrada empieza con todas las barras escondidas
+  oyentes.forEach((f) => f())
+}
+
+// Dentro de la pantalla completa, la franja «Mi proyecto» (material, espesor, medidas) se puede asomar
+// un momento para cambiar un dato sin salir. Fuera de la pantalla completa no significa nada.
+let proyectoALaVista = false
+
+export const proyectoVisible = () => activa && proyectoALaVista
+
+export function asomarProyecto(valor: boolean) {
+  const nuevo = activa && valor
+  if (nuevo === proyectoALaVista) return
+  proyectoALaVista = nuevo
   oyentes.forEach((f) => f())
 }
 
