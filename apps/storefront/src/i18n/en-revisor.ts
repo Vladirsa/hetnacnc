@@ -2,6 +2,11 @@
 // y lib/muebles/revisor.ts). Las frases con números se traducen con reglas.
 export const EN_REVISOR: Record<string, string> = {
   "Revisor del diseño": "Design reviewer",
+  "Valen para todos tus muebles de «Un mueble».": "Used for all your “One piece” furniture.",
+  "Guardando en tu cuenta…": "Saving to your account…",
+  "Guardadas en tu cuenta: valen en cualquier equipo donde entres.": "Saved to your account: they apply on any device you sign in on.",
+  "No se pudo llegar a tu cuenta. Quedaron en este navegador y se vuelve a intentar al abrir.": "Could not reach your account. They are kept in this browser and we will try again next time you open it.",
+  "Entra a tu cuenta para no perderlas": "Sign in so you don’t lose them",
   "Espacio en los costados": "Side panel notches",
   "Adelante (pie)": "Front (toe space)",
   "Atrás (pared)": "Back (wall)",
