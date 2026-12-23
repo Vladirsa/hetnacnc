@@ -15,7 +15,7 @@ import { precioCreditosTexto } from "@/lib/hetna/precio-credito"
 import { trackHerramienta } from "@/lib/analytics/events"
 
 import { TABLERO } from "./editor/base"
-import { PestanasCelular } from "./editor/Celular"
+import { PestanasCelular, PestanasEscritorio } from "./editor/Celular"
 import { PanelCorte } from "./editor/PanelCorte"
 import { PanelEditar } from "./editor/PanelEditar"
 import { PanelElegir } from "./editor/PanelElegir"
@@ -54,6 +54,7 @@ export function GeneradorTableros(p: PropsEditor) {
       panel={
         <>
           {cabecera}
+          <PestanasEscritorio g={g} />
           {panel}
         </>
       }
