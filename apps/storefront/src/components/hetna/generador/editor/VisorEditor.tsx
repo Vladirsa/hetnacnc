@@ -6,10 +6,11 @@ import { duplicar, empujar, quitar } from "@/lib/generador/editorTableros"
 import { Visor3D } from "../Visor3D"
 
 import { Mueble3D, cajaVista, VISTAS, BTN_ATAJO } from "./base"
+import { MedidaJalada } from "./MedidaJalada"
 import type { EditorMueble } from "./useEditorMueble"
 
 export function VisorEditor({ g }: { g: EditorMueble }) {
-  const { alJalar, jalar, siguen, setSiguen, agregarComp, agregarTablero, ajustar, aplicar, base, conEscena, controles, deshacer, enHabitacion, esHabitacion, explotar, futuro, habVista, m, marca3D, menuAgregar, moverSel, pasado, piezas3D, punto, rayosX, rehacer, sel, setAjustar, setControles, setExplotar, setMenuAgregar, setPunto, setRayosX, setSel, setVerCotas, setVerHab, setVista, verCotas, verHab, vista } = g
+  const { jalado, corregirJalon, cerrarJalon, cuadroMedida, alJalar, jalar, siguen, setSiguen, agregarComp, agregarTablero, ajustar, aplicar, base, conEscena, controles, deshacer, enHabitacion, esHabitacion, explotar, futuro, habVista, m, marca3D, menuAgregar, moverSel, pasado, piezas3D, punto, rayosX, rehacer, sel, setAjustar, setControles, setExplotar, setMenuAgregar, setPunto, setRayosX, setSel, setVerCotas, setVerHab, setVista, verCotas, verHab, vista } = g
   return (
     <Visor3D oscuro alto="h-full min-h-[260px]">
       {m.piezas.length ? (
@@ -76,6 +77,7 @@ export function VisorEditor({ g }: { g: EditorMueble }) {
         {m.sueltos.length > 0 && <span className="text-[#FF9A9A]">En rojo: tableros que no tocan al mueble</span>}
       </div>
       )}
+      {jalado && !enHabitacion && <MedidaJalada key={jalado.vez} cuadro={cuadroMedida} jalado={jalado} corregir={corregirJalon} cerrar={cerrarJalon} />}
       {/* Barra de atajos (dic 2026): agregar, mover, duplicar y quitar sin bajar al panel,
           como la barra de herramientas de un programa de dibujo. Sólo en computadora. */}
       {m.piezas.length > 0 && !enHabitacion && <span ref={marca3D} hidden />}
