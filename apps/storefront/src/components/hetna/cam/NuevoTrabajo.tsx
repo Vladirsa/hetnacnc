@@ -7,6 +7,7 @@ import { useParams } from "next/navigation"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
 import { NOMBRE_VOLTEO, VOLTEOS } from "@/lib/cam/doble-cara"
+import { CARAS, GIROS_Z, escalaParaMaterial, loQueNoCabe, medidasDeSTL, medidasGiradas, secuenciaDeGiro, type CaraArriba, type MaterialModelo } from "@/lib/cam/orientar-modelo"
 import { mandarALaboratorio, trabajoLabDe } from "@/lib/generador/aLaboratorio"
 import { lienzoDesplegado, radioDeGiro, type ProyectoCam, type TipoTrabajo } from "@/lib/cam/proyecto-campos"
 
@@ -45,14 +46,35 @@ export function NuevoTrabajo({ hayDibujo, alCerrar, alEmpezar }: { hayDibujo: bo
   const { locale } = useParams<{ locale: string }>()
   const entradaModelo = useRef<HTMLInputElement>(null)
   const [estadoModelo, setEstadoModelo] = useState("")
-  const importarModelo = async (archivo: File | undefined) => {
+  const [modelo, setModelo] = useState<{ archivo: File; datos: ArrayBuffer; medidas: [number, number, number] | null } | null>(null)
+  const [cara, setCara] = useState<CaraArriba>("arriba")
+  const [giroZ, setGiroZ] = useState(0)
+  const [escala, setEscala] = useState(1)
+  const giros = secuenciaDeGiro(cara, giroZ)
+  const material: MaterialModelo = (() => {
+    const w = trabajoLabDe({ ...b, tipoTrabajo: tipo })
+    return w.tipo === "giratorio" ? { tipo: "giratorio", diametro: w.cuadrado ? undefined : w.diametro, largo: w.largo } : { tipo: "plano", ancho: w.ancho, alto: w.alto, espesor: w.espesor }
+  })()
+  // medidas del modelo ya girado y escalado, en mm (los STL no guardan unidades: se toman como mm)
+  const girado = modelo?.medidas ? medidasGiradas(modelo.medidas, giros) : null
+  const final = girado ? (girado.map((v) => v * escala) as [number, number, number]) : null
+  const sobra = final ? loQueNoCabe(final, material) : []
+  const paraAjustar = girado ? escalaParaMaterial(girado, material) : null
+  const elegirModelo = async (archivo: File | undefined) => {
     if (!archivo) return
     if (!/\.(stl|obj|step|stp|iges|igs)$/i.test(archivo.name)) return setEstadoModelo("Ese archivo no es un modelo 3D. Usa STL, OBJ o STEP.")
     if (archivo.size > 80 * 1024 * 1024) return setEstadoModelo("El modelo pesa más de 80 MB. Redúcelo antes de subirlo.")
+    const datos = await archivo.arrayBuffer()
+    setModelo({ archivo, datos, medidas: /\.stl$/i.test(archivo.name) ? medidasDeSTL(datos) : null })
+    setCara("arriba"); setGiroZ(0); setEscala(1); setEstadoModelo("")
+  }
+  const abrirModelo = async () => {
+    if (!modelo) return
     setEstadoModelo("Abriendo el modelo…")
     const proyecto = { ...b, tipoTrabajo: tipo, ...(lienzo ? { ancho: lienzo.ancho, alto: lienzo.alto } : {}) }
     if (!falta) publicarProyecto(proyecto)
-    const ok = await mandarALaboratorio(archivo.name, await archivo.arrayBuffer(), locale || "mx", falta ? { tipo: tipo === "giratorio" ? "giratorio" : "plano" } : trabajoLabDe({ ...b, tipoTrabajo: tipo }))
+    const base = falta ? { tipo: tipo === "giratorio" ? ("giratorio" as const) : ("plano" as const) } : trabajoLabDe({ ...b, tipoTrabajo: tipo })
+    const ok = await mandarALaboratorio(modelo.archivo.name, modelo.datos.slice(0), locale || "mx", { ...base, giros, escala })
     if (!ok) setEstadoModelo("No se pudo abrir el modelo. Intenta de nuevo.")
   }
 
@@ -175,11 +197,63 @@ export function NuevoTrabajo({ hayDibujo, alCerrar, alEmpezar }: { hayDibujo: bo
         <div data-testid="nt-modelo3d" className="mt-3 flex flex-col gap-1.5 rounded-[10px] border border-[#2B3648] bg-[#0D1015] p-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <b className="text-[13px]"><T>¿Ya tienes un modelo 3D?</T></b>
-            <input ref={entradaModelo} type="file" accept=".stl,.obj,.step,.stp,.iges,.igs" className="hidden" data-testid="nt-archivo-modelo" onChange={(e) => { void importarModelo(e.target.files?.[0]); e.target.value = "" }} />
+            <input ref={entradaModelo} type="file" accept=".stl,.obj,.step,.stp,.iges,.igs" className="hidden" data-testid="nt-archivo-modelo" onChange={(e) => { void elegirModelo(e.target.files?.[0]); e.target.value = "" }} />
             <button type="button" data-testid="nt-importar-modelo" onClick={() => entradaModelo.current?.click()} className="min-h-[34px] rounded-[8px] border border-[#F28A3C] px-3 text-[12.5px] font-bold text-[#F6B27A] hover:bg-[#F28A3C]/15">
-              <T>Importar modelo 3D (STL, OBJ, STEP)</T>
+              <T>{modelo ? "Cambiar de modelo" : "Importar modelo 3D (STL, OBJ, STEP)"}</T>
             </button>
+            {modelo && <span data-testid="nt-modelo-nombre" className="min-w-0 truncate font-mono text-[12px] text-white/80">{modelo.archivo.name}</span>}
           </div>
+          {modelo && (
+            <div data-testid="nt-orientar" className="mt-1 grid grid-cols-1 gap-3 border-t border-[#2B3648] pt-2.5 md:grid-cols-2">
+              <div className="flex flex-col gap-2">
+                <div>
+                  <span className="mb-1 block text-[12px] text-white/60"><T>Orientación inicial: ¿qué cara del modelo ve hacia arriba?</T></span>
+                  <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("Orientación inicial")}>
+                    {CARAS.map((c) => (
+                      <button key={c.cara} type="button" role="radio" aria-checked={cara === c.cara} data-testid={`nt-cara-${c.cara}`} onClick={() => setCara(c.cara)} className={boton(cara === c.cara)}><T>{c.nombre}</T></button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <span className="mb-1 block text-[12px] text-white/60"><T>Rotación sobre el eje Z</T></span>
+                  <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("Rotación sobre el eje Z")}>
+                    {GIROS_Z.map((g) => (
+                      <button key={g} type="button" role="radio" aria-checked={giroZ === g} data-testid={`nt-giro-${g}`} onClick={() => setGiroZ(g)} className={`${boton(giroZ === g)} font-mono`}>{g > 0 ? `+${g}` : g}°</button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-col gap-2">
+                {final && girado ? (
+                  <>
+                    <span className="block text-[12px] text-white/60"><T>Tamaño del modelo (las tres medidas cambian juntas)</T></span>
+                    <div className="flex flex-wrap items-end gap-2">
+                      {(tipo === "giratorio" ? ["Largo (X)", "Y", "Z"] : ["X", "Y", "Z"]).map((n, k) => (
+                        <label key={n} className="flex flex-col text-[11.5px] text-white/60">
+                          <T>{n}</T>
+                          <input type="number" min={0.01} step="any" data-testid={`nt-tam-${k}`} disabled={!(girado[k] > 0)} value={+final[k].toFixed(3)} onChange={(e) => { const v = Number(e.target.value); if (v > 0 && girado[k] > 0) setEscala(Math.max(0.001, Math.min(1000, v / girado[k]))) }} className="h-[34px] w-[92px] rounded-[6px] border border-[#2B3648] bg-[#111722] px-2 font-mono text-[12.5px] text-white" />
+                        </label>
+                      ))}
+                      <span className="pb-2 text-[12px] text-white/50">mm</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button type="button" data-testid="nt-ajustar" disabled={!paraAjustar} onClick={() => paraAjustar && setEscala(paraAjustar)} className={`${boton(false)} disabled:opacity-40`}><T>Ajustar al material</T></button>
+                      <button type="button" data-testid="nt-original" onClick={() => setEscala(1)} className={boton(false)}><T>Tamaño original</T></button>
+                      <span className="font-mono text-[12px] text-white/60">{(escala * 100).toFixed(1)} %</span>
+                    </div>
+                    {tipo === "giratorio" && <span data-testid="nt-ocupa" className="text-[12px] text-white/70"><T>Diámetro que ocupa al girar (como máximo):</T> <b className="font-mono">{Math.hypot(final[1], final[2]).toFixed(1)} mm</b></span>}
+                    {sobra.length > 0 && <span data-testid="nt-no-cabe" role="alert" className="text-[12px] text-[#F6C79B]"><T>No cabe en el material por:</T> {sobra.map((x) => t(x)).join(", ")}. <T>Pulsa «Ajustar al material» o cambia las medidas de arriba.</T></span>}
+                  </>
+                ) : (
+                  <span className="text-[12px] leading-snug text-white/65"><T>De este formato no se pueden leer las medidas aquí: el tamaño se ajusta en la pantalla siguiente.</T></span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 md:col-span-2">
+                <button type="button" data-testid="nt-abrir-modelo" onClick={() => void abrirModelo()} className="min-h-[38px] rounded-[8px] bg-[#F07A1A] px-4 text-[13px] font-bold text-white hover:bg-[#D96A10]"><T>Abrir el modelo y maquinar →</T></button>
+                <span className="text-[12px] text-white/55"><T>Los STL no guardan unidades: se toman como milímetros.</T></span>
+              </div>
+            </div>
+          )}
           <span className="text-[12px] leading-snug text-white/65">
             <T>{tipo === "giratorio" ? "Se monta en la barra con el diámetro y el largo de arriba y se maquina girando (4.º eje). Ahí lo orientas, lo escalas y eliges el eje de giro." : tipo === "doble_cara" ? "Se abre para maquinarlo por arriba con el bloque de arriba (3 ejes). El maquinado 3D por las dos caras todavía no está: por ahora se hace una cara." : "Se coloca en el bloque de arriba y se maquina por arriba (3 ejes). Ahí lo orientas, lo escalas y eliges qué tan hondo queda."}</T>
           </span>
