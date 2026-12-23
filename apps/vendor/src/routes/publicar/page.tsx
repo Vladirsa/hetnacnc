@@ -234,7 +234,7 @@ const PublicarPage = () => {
   }, [])
 
   // Publicar desde WhatsApp (packages/api/src/lib/producto-whatsapp.ts)
-  const [wa, setWa] = useState(null) // { verificado, numero_hetna }
+  const [wa, setWa] = useState(null) // { verificado, numero_hetna, publicar_productos }
   useEffect(() => {
     fetch("/vendor/hetna-whatsapp", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
@@ -480,7 +480,7 @@ const PublicarPage = () => {
           <T>¿Tienes muchos productos?</T> <Link to="/publicar-excel" style={{ color: "#C2560A", fontWeight: 700 }}><T>Súbelos de una vez con Excel</T></Link>.
         </p>
       )}
-      {paso === 0 && !avisoAlta && wa?.numero_hetna && (
+      {paso === 0 && !avisoAlta && wa?.publicar_productos && wa.numero_hetna && (
         <div data-testid="publicar-whatsapp" style={{ ...S.ok, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 16, padding: "12px 14px", fontSize: 14 }}>
           <span style={{ flex: "1 1 260px" }}>
             <b><T>Más fácil: publícalo por WhatsApp.</T></b> <T>Manda las fotos, dinos el precio y nosotros escribimos el título y la descripción. Tú das el visto bueno.</T>

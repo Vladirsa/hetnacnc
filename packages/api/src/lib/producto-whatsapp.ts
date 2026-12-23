@@ -27,7 +27,7 @@ import { ErrorPublicar, categoriasParaPublicar, publicarRapido, validar } from "
 import { motivoRequisitos } from "./requisitos-vendedor"
 import { solicitudAbierta } from "./solicitud-archivo-whatsapp"
 import { T_WA, bajarMediaWhatsapp, enviarTexto, enviosQueQuedanHoy, normalizarNumero } from "./whatsapp"
-import { asegurar as asegurarChat, guardarMsg } from "./whatsapp-bot"
+import { T_CHAT, asegurar as asegurarChat, botActivo, guardarMsg } from "./whatsapp-bot"
 import { PREFIJO_AUDIO } from "./whatsapp-voz"
 
 export const T_WA_PRODUCTO = "hetna_wa_producto"
@@ -231,6 +231,13 @@ async function decir(knex: any, numero: string, texto: string) {
 }
 const anotarEntrada = (knex: any, numero: string, texto: string) => asegurarChat(knex).then(() => guardarMsg(knex, numero, "cliente", texto)).catch(() => null)
 
+/** false si el Agente está apagado o una persona del equipo tomó el chat. */
+async function agenteAtiende(knex: any, numero: string) {
+  if (!(await botActivo(knex).catch(() => false))) return false
+  const chat = await knex(T_CHAT).where({ numero }).first().catch(() => null)
+  return !(chat?.pausa_hasta && new Date(chat.pausa_hasta).getTime() > Date.now())
+}
+
 /** Por qué este taller no puede publicar ahora, o null. Los mismos requisitos del panel. */
 async function impedimento(scope: any, knex: any, sellerId: string): Promise<string | null> {
   const taller = await servicioTalleres(scope).retrieveSeller(sellerId).catch(() => null)
@@ -259,8 +266,9 @@ async function paso(scope: any, knex: any, logger: any, m: Mensaje, numero: stri
     // Segundo SÍ mientras se publicaba, o una foto que llegó tarde
     if (!pide && !(m.tipo === "imagen" && !texto)) return false
     const no = await impedimento(scope, knex, sellerId)
-    // Mandó una foto sin decir para qué: sólo se pregunta si puede vender y no es para una solicitud suya
-    if (!pide && (no || (await solicitudAbierta(knex, numero).catch(() => null)))) return false
+    // Mandó una foto sin decir para qué: sólo se pregunta si puede vender, no es para una
+    // solicitud suya y nadie de HETNA está atendiendo ese chat
+    if (!pide && (no || !(await agenteAtiende(knex, numero)) || (await solicitudAbierta(knex, numero).catch(() => null)))) return false
     if (pide && no) {
       await anotarEntrada(knex, numero, texto)
       await decir(knex, numero, no)
@@ -430,10 +438,11 @@ async function continuar(scope: any, knex: any, logger: any, s: Sesion, m: Mensa
   const d = s.datos
   const responder = async (texto: string, paso: Sesion["paso"]) => {
     if (m) await anotarEntrada(knex, numero, String(m.texto))
-    s.paso = paso
+    // «confirmar» hasta que el resumen salió: si no se pudo mandar, un SÍ no publica lo que no vio
+    s.paso = paso === "confirmar" ? "datos" : paso
     await guardar(knex, s)
     await decir(knex, numero, texto)
-    await knex(T_WA_PRODUCTO).where({ numero }).update({ updated_at: new Date() }) // ya lo tiene a la vista
+    await knex(T_WA_PRODUCTO).where({ numero }).update({ paso, updated_at: new Date() })
     return true
   }
   if (!d.fotos.length) return responder("No pude guardar tus fotos. Mándamelas otra vez, por favor, o escribe CANCELAR.", "fotos")

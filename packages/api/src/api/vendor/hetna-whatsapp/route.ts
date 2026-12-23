@@ -1,5 +1,5 @@
 // Verificar el WhatsApp del taller (panel del vendedor).
-// GET  /vendor/hetna-whatsapp -> { verificado, numero?, avisos?, fotos? }
+// GET  /vendor/hetna-whatsapp -> { verificado, numero?, avisos?, fotos?, publicar_productos }
 // POST /vendor/hetna-whatsapp { accion: "iniciar" | "codigo" | "confirmar", numero, codigo? }
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
@@ -9,7 +9,8 @@ import { cambiarAvisos, confirmarCodigo, estadoDe, iniciarVerificacion, mandarCo
 export const GET = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {
   const sellerId = (req as any).seller_context?.seller_id as string | undefined
   if (!sellerId) return res.status(401).json({ message: "Sin taller." })
-  res.json(await estadoDe(req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION), { seller_id: sellerId }))
+  const estado = await estadoDe(req.scope.resolve(ContainerRegistrationKeys.PG_CONNECTION), { seller_id: sellerId })
+  res.json({ ...estado, publicar_productos: process.env.PRODUCTO_WHATSAPP !== "0" })
 }
 
 export const POST = async (req: AuthenticatedMedusaRequest, res: MedusaResponse) => {

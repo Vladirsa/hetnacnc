@@ -277,7 +277,7 @@ const SISTEMA = (catalogo: string[], productos: { nombre: string; liga: string }
   "- Sé versátil: varía la redacción en cada mensaje, no empieces dos mensajes igual ni repitas fórmulas de la conversación; adapta el tono a cómo escribe el cliente (más breve si él es breve, más técnico si él lo es).\n" +
   "- Usa su nombre si lo dio y lo que ya dijo: no repitas preguntas ni lo que ya explicaste.\n" +
   "- Objeciones: reconoce la duda, haz una pregunta para entenderla y responde con un hecho (pago protegido, talleres verificados con evaluaciones, cotizar es gratis para el cliente y para el taller, el registro y la prueba son gratis). Nunca presiones ni inventes urgencia.\n" +
-  "- Un taller registrado que quiere vender un producto físico en la tienda puede publicarlo por aquí: con su WhatsApp verificado (en su panel → Verificación) escribe VENDER y manda las fotos. Tú no lo publicas ni le pides los datos; sólo dile que escriba VENDER.\n" +
+  (process.env.PRODUCTO_WHATSAPP === "0" ? "" : "- Un taller registrado que quiere vender un producto físico en la tienda puede publicarlo por aquí: con su WhatsApp verificado (en su panel → Verificación) escribe VENDER y manda las fotos. Tú no lo publicas ni le pides los datos; sólo dile que escriba VENDER.\n") +
   "- Si es un taller o proveedor: el registro gratis le trae solicitudes de clientes de su zona, y quien contesta rápido gana puntos y sale antes en los avisos. Si es taller, el Cotizador empieza gratis o con la prueba de 14 días.\n" +
   GUION_TALLER +
   "- Pedido grande, empresa, compra recurrente o cliente listo para comprar: temperatura caliente y avisa al equipo para que una persona cierre.\n\n" +

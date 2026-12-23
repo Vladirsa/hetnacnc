@@ -2,14 +2,19 @@
 process.env.PRODUCTO_WHATSAPP_ESPERA_MS = "60"
 const enviados: string[] = []
 let quedan = 200
+let sinEnvio: RegExp | null = null
+let bot = true
 jest.mock("../whatsapp", () => ({
   T_WA: "hetna_whatsapp",
-  enviarTexto: jest.fn(async (_n: string, t: string) => void enviados.push(t)),
+  enviarTexto: jest.fn(async (_n: string, t: string) => {
+    if (sinEnvio?.test(t)) throw new Error("Tope diario")
+    enviados.push(t)
+  }),
   enviosQueQuedanHoy: () => quedan,
   normalizarNumero: (n: string) => n,
   bajarMediaWhatsapp: async () => fotoB64,
 }))
-jest.mock("../whatsapp-bot", () => ({ asegurar: async () => null, guardarMsg: async () => null }))
+jest.mock("../whatsapp-bot", () => ({ T_CHAT: "hetna_whatsapp_chat", botActivo: async () => bot, asegurar: async () => null, guardarMsg: async () => null }))
 let solicitud: any = null
 jest.mock("../solicitud-archivo-whatsapp", () => ({ solicitudAbierta: async () => solicitud }))
 let taller: any
@@ -97,6 +102,8 @@ beforeEach(() => {
   taller = { status: "open" }
   solicitud = falla = null
   quedan = 200
+  sinEnvio = null
+  bot = true
   lectura = () => lee()
 })
 
@@ -134,6 +141,11 @@ describe("lo que entiende (puras)", () => {
     expect(t.length).toBeLessThan(3500)
     expect(t).toContain("d".repeat(1500))
   })
+})
+
+it("lo que arma el chat pasa la revisión real de Publicar producto", () => {
+  const { validar } = jest.requireActual("../publicar-rapido")
+  expect(validar({ ...BORRADOR, fotos: ["https://archivos.prueba/f1.jpg"] })).toMatchObject({ precio: 450, existencias: 5, condicion: "nuevo", peso_kg: 3 })
 })
 
 describe("la plática", () => {
@@ -194,6 +206,34 @@ describe("la plática", () => {
     await manda({ texto: "sí" })
     await espera()
     expect(publicados[0].precio).toBe(500)
+  })
+
+  it("si el resumen no se pudo mandar, un SÍ no publica: se lo vuelve a enseñar", async () => {
+    await hastaResumen()
+    sinEnvio = /Así quedaría/
+    lectura = () => lee({ precio: 900 })
+    await manda({ texto: "precio 900" })
+    await espera()
+    sinEnvio = null
+    await manda({ texto: "sí" })
+    await espera()
+    expect(publicados).toHaveLength(0)
+    expect(enviados.at(-1)).toContain("$900.00")
+    await manda({ texto: "sí" })
+    await espera()
+    expect(publicados[0].precio).toBe(900)
+  })
+
+  it("una foto suelta no interrumpe si alguien de HETNA tomó el chat o el Agente está apagado", async () => {
+    tablas.hetna_whatsapp_chat = [{ numero: N, pausa_hasta: new Date(Date.now() + 3_600_000) }]
+    await manda({ tipo: "imagen", mensaje_id: "m1" })
+    tablas.hetna_whatsapp_chat = []
+    bot = false
+    await espera(50)
+    await manda({ tipo: "imagen", mensaje_id: "m2" })
+    await espera()
+    expect(enviados).toHaveLength(0)
+    expect(alAgente).toEqual(["imagen", "imagen"])
   })
 
   it("foto sin texto: pregunta primero; SÍ empieza y otra cosa la suelta al Agente", async () => {
