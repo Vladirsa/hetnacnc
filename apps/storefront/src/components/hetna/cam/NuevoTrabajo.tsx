@@ -3,6 +3,7 @@
 // «Nuevo trabajo»: lo primero que se define es qué se va a hacer (una cara, dos caras o giratorio) y con
 // qué material. Es un borrador: nada cambia en el proyecto hasta pulsar «Empezar».
 import { useEffect, useRef, useState } from "react"
+import dynamic from "next/dynamic"
 import { useParams } from "next/navigation"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
@@ -14,6 +15,8 @@ import { lienzoDesplegado, radioDeGiro, type ProyectoCam, type TipoTrabajo } fro
 import { CampoMedida } from "./BarraProyecto"
 import { DibujoGiratorio } from "./DibujoGiratorio"
 import { leerProyecto, publicarProyecto } from "./proyecto-cam"
+
+const VistaModelo3D = dynamic(() => import("./VistaModelo3D"), { ssr: false })
 
 const TARJETAS: { tipo: TipoTrabajo; nombre: string; nota: string; icono: string }[] = [
   { tipo: "un_lado", nombre: "Placa plana (1 lado)", nota: "MDF, triplay, acrílico: corte y tallado por una cara", icono: "M3 9l9-4 9 4-9 4zM3 9v4l9 4 9-4V9" },
@@ -248,6 +251,12 @@ export function NuevoTrabajo({ hayDibujo, alCerrar, alEmpezar }: { hayDibujo: bo
                   <span className="text-[12px] leading-snug text-white/65"><T>De este formato no se pueden leer las medidas aquí: el tamaño se ajusta en la pantalla siguiente.</T></span>
                 )}
               </div>
+              {modelo.medidas && (
+                <div className="md:col-span-2">
+                  <div className="h-[260px] overflow-hidden rounded-[10px] border border-[#2B3648] bg-[#0D1015]"><VistaModelo3D datos={modelo.datos} giros={giros} escala={escala} material={material} /></div>
+                  <span className="mt-1 block text-[11.5px] text-white/55"><T>{tipo === "giratorio" ? "Azul: tu modelo. Naranja: la barra. Rojo: el eje de giro. Arrastra para girar la vista." : "Azul: tu modelo. Naranja: el bloque de material. Arrastra para girar la vista."}</T></span>
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-2 md:col-span-2">
                 <button type="button" data-testid="nt-abrir-modelo" onClick={() => void abrirModelo()} className="min-h-[38px] rounded-[8px] bg-[#F07A1A] px-4 text-[13px] font-bold text-white hover:bg-[#D96A10]"><T>Abrir el modelo y maquinar →</T></button>
                 <span className="text-[12px] text-white/55"><T>Los STL no guardan unidades: se toman como milímetros.</T></span>
