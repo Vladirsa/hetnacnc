@@ -35,6 +35,18 @@ export type ProyectoCam = {
   diametro?: number
   /** Giratorio: a lo largo de qué eje de la mesa va montado el rotativo. Por omisión, Y. */
   ejeGiro?: "X" | "Y"
+  /** Giratorio: forma del material antes de tornear. Por omisión, redondo (del diámetro capturado). */
+  tocho?: "redondo" | "cuadrado" | "rectangular"
+  /** Giratorio: lado del tocho cuadrado, o ancho del rectangular, en mm */
+  tochoLado?: number
+  /** Giratorio: alto del tocho rectangular, en mm */
+  tochoLado2?: number
+  /** Giratorio: en qué extremo del eje queda el mandril. inicio = lado negativo (izquierda en X, frente en Y); fin = lado positivo. */
+  mandril?: "inicio" | "fin"
+  /** Giratorio: dónde queda el cero a lo largo del eje */
+  ceroLargo?: "mandril" | "medio" | "contrapunto"
+  /** Giratorio: cero Z en el eje de giro (por omisión, lo seguro) o en la superficie del cilindro */
+  ceroZGiro?: "eje" | "superficie"
 }
 
 export const TIPOS_TRABAJO: readonly TipoTrabajo[] = ["un_lado", "doble_cara", "giratorio"]
@@ -111,6 +123,24 @@ export function normalizarCampo<K extends keyof ProyectoCam>(campo: K, valor: un
       if (Number.isFinite(n) && n > 0 && n <= (campo === "diametro" ? 2000 : MEDIDA_MAX_MM)) r = redondear(n)
       break
     }
+    case "tochoLado":
+    case "tochoLado2": {
+      const n = Number(valor)
+      if (Number.isFinite(n) && n > 0 && n <= 2000) r = redondear(n)
+      break
+    }
+    case "tocho":
+      if (valor === "redondo" || valor === "cuadrado" || valor === "rectangular") r = valor
+      break
+    case "mandril":
+      if (valor === "inicio" || valor === "fin") r = valor
+      break
+    case "ceroLargo":
+      if (valor === "mandril" || valor === "medio" || valor === "contrapunto") r = valor
+      break
+    case "ceroZGiro":
+      if (valor === "eje" || valor === "superficie") r = valor
+      break
     case "ejeGiro":
       if (valor === "X" || valor === "Y") r = valor
       break
@@ -124,7 +154,7 @@ export function normalizarCampo<K extends keyof ProyectoCam>(campo: K, valor: un
   return r as ProyectoCam[K] | undefined
 }
 
-export const CAMPOS_PROYECTO: readonly (keyof ProyectoCam)[] = ["espesor", "material", "ancho", "alto", "unidades", "tipoTrabajo", "origenXY", "origenSobre", "piezaX", "piezaY", "ceroZ", "volteo", "ceroZB", "largoCilindro", "diametro", "ejeGiro"]
+export const CAMPOS_PROYECTO: readonly (keyof ProyectoCam)[] = ["espesor", "material", "ancho", "alto", "unidades", "tipoTrabajo", "origenXY", "origenSobre", "piezaX", "piezaY", "ceroZ", "volteo", "ceroZB", "largoCilindro", "diametro", "ejeGiro", "tocho", "tochoLado", "tochoLado2", "mandril", "ceroLargo", "ceroZGiro"]
 
 /** Texto corto con las medidas del material, p. ej. "1220 × 2440 × 18 mm" (siempre en mm). */
 export function resumenMedidas(p: ProyectoCam): string {
@@ -142,4 +172,33 @@ export function lienzoDesplegado(p: ProyectoCam): { ancho: number; alto: number;
   if (!(L > 0 && D > 0)) return null
   const perimetro = redondear(Math.PI * D)
   return (p.ejeGiro ?? "Y") === "Y" ? { ancho: perimetro, alto: redondear(L), perimetro } : { ancho: redondear(L), alto: perimetro, perimetro }
+}
+
+/**
+ * Giratorio: hacia dónde se mueve la parte de ARRIBA de la pieza cuando el eje A gira en positivo, según
+ * la regla de la mano derecha sobre el eje de la mesa al que va paralelo el rotativo (es el sentido que
+ * usa el Laboratorio de 3 y 4 ejes y su prueba de giro). Con el rotativo a lo largo de X: hacia Y negativo.
+ * A lo largo de Y: hacia X positivo. No depende de qué lado esté el mandril.
+ *
+ * `vista` describe el dibujo de frente al eje, mirando DESDE EL CONTRAPUNTO HACIA EL MANDRIL: qué queda a la
+ * izquierda y a la derecha, y hacia qué lado se va la parte de arriba. Ahí sí cuenta el lado del mandril,
+ * porque cambia desde dónde se mira.
+ */
+export function sentidoDeGiro(eje: "X" | "Y", mandril: "inicio" | "fin"): { cruzado: "X" | "Y"; arribaHacia: string; vista: { izquierda: string; derecha: string; arribaVaA: "izquierda" | "derecha" } } {
+  const cruzado = eje === "X" ? "Y" : "X"
+  const signoArriba = eje === "X" ? -1 : 1 // (eje) × (arriba) = Y− con el eje en X, X+ con el eje en Y
+  // mirando hacia el extremo positivo del eje: con el eje en X, Y+ queda a la izquierda; con el eje en Y, X+ a la derecha
+  const masALaDerecha = (eje === "Y") === (mandril === "fin")
+  const derecha = `${cruzado}${masALaDerecha ? "+" : "−"}`
+  const izquierda = `${cruzado}${masALaDerecha ? "−" : "+"}`
+  const arribaVaA = (signoArriba > 0) === masALaDerecha ? "derecha" : "izquierda"
+  return { cruzado, arribaHacia: `${cruzado}${signoArriba > 0 ? "+" : "−"}`, vista: { izquierda, derecha, arribaVaA } }
+}
+
+/** Giratorio: radio que barre el tocho al girar (la esquina, si es cuadrado o rectangular). Null si faltan medidas. */
+export function radioDeGiro(p: ProyectoCam): number | null {
+  const forma = p.tocho ?? "redondo"
+  if (forma === "redondo") return Number(p.diametro) > 0 ? redondear(Number(p.diametro) / 2) : null
+  const a = Number(p.tochoLado), b = forma === "cuadrado" ? a : Number(p.tochoLado2)
+  return a > 0 && b > 0 ? redondear(Math.hypot(a, b) / 2) : null
 }

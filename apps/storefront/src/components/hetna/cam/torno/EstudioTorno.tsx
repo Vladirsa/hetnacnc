@@ -10,6 +10,7 @@
 // Etapa 2: vista 3D, estrías, espiral (salomónica) y "Mis diseños", que se
 // guardan en este navegador y se pueden bajar / subir como archivo .json.
 
+import { useProyectoCam } from "@/components/hetna/cam/proyecto-cam"
 import { T as Tr } from "@/components/hetna/i18n/Idioma"
 import { T } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
@@ -272,6 +273,7 @@ export function EstudioTorno() {
   const [ejeLargo, setEjeLargo] = useState<"X" | "Y">("X")
   // +A gira al revés en esta máquina: el programa sale con el giro invertido
   const [invertirGiro, setInvertirGiro] = useState(false)
+  const proyectoCam = useProyectoCam() // «Mi proyecto» del CAM: en Giratorio trae eje, cero y material
   // G94 es lo que corre Mach3/Mach4 sin problema; G93 (tiempo inverso) es para LinuxCNC.
   const [avance, setAvance] = useState<"G94" | "G93">("G94")
 
@@ -1023,6 +1025,24 @@ export function EstudioTorno() {
               <Numero texto="Margen fin (mm)" valor={endOffsetMm} min={0} onChange={setEndOffsetMm} />
             </div>
             <Numero texto="Retiro seguro en Z (mm)" valor={safeZClearanceMm} min={1} onChange={setSafeZClearanceMm} />
+            {proyectoCam.tipoTrabajo === "giratorio" && (
+              <button
+                type="button"
+                data-testid="usar-proyecto-torno"
+                onClick={() => {
+                  const q = proyectoCam
+                  setEjeLargo(q.ejeGiro === "X" ? "X" : "Y")
+                  if (q.ceroLargo === "mandril" || q.ceroLargo === "contrapunto") setOrigenPunto(q.ceroLargo)
+                  const bloque = (q.tocho ?? "redondo") === "redondo" ? Number(q.diametro) : Math.max(Number(q.tochoLado) || 0, Number(q.tochoLado2) || 0)
+                  if (bloque > 0) setStockWidthMm(bloque)
+                  limpiarResultado()
+                }}
+                className="rounded-[10px] border border-[#C2560A] px-3 py-2 text-left text-[13px] font-semibold text-[#B34D07] hover:bg-[#FDEEE1]"
+              >
+                <T>Usar las medidas de Mi proyecto</T>
+                <span className="block text-[11.5px] font-normal text-[#6B6A63]"><T>Toma el eje, el cero y el ancho del material que capturaste en «Configuración del material» (Giratorio).</T></span>
+              </button>
+            )}
             <label className={etiqueta}>
               <T>Origen del recorrido</T>
               <select
@@ -1052,7 +1072,7 @@ export function EstudioTorno() {
               <input type="checkbox" data-testid="invertir-giro" className="mt-0.5 h-4 w-4 accent-[#C2560A]" checked={invertirGiro} onChange={(e) => { setInvertirGiro(e.target.checked); limpiarResultado() }} />
               <span>
                 <b><T>Invertir el giro del eje A</T></b>
-                <span className="block text-[12px] leading-snug text-[#6B6A63]"><T>Enciéndelo sólo si en tu máquina la espiral o el texto salen en espejo. Prueba antes con G0 A90: visto desde el contrapunto hacia el mandril, la pieza debe girar contra el reloj. No lo inviertas aquí y en Mach3 a la vez.</T></span>
+                <span className="block text-[12px] leading-snug text-[#6B6A63]"><T>Enciéndelo sólo si en tu máquina la espiral sale hacia el otro lado o el grabado sale en espejo. Compruébalo con una prueba corta en un retazo. No lo inviertas aquí y en Mach3 a la vez.</T></span>
               </span>
             </label>
             <label className={etiqueta}>

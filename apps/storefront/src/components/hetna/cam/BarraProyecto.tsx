@@ -4,11 +4,13 @@
 // de trabajo se capturan aquí una vez y los usan Diseñar, Relieve y 2D. Sólo aparece en las herramientas
 // que los ocupan. El botón «Configuración del material» abre el panel completo (como el de Vectric).
 import { T, useT } from "@/components/hetna/i18n/Idioma"
-import { NOMBRE_ORIGEN_XY, NOMBRE_TIPO_TRABAJO as NOMBRE_TIPO, ORIGENES_XY, TIPOS_TRABAJO, lienzoDesplegado, resumenMedidas, type CeroZ, type TipoTrabajo } from "@/lib/cam/proyecto-campos"
+import { NOMBRE_ORIGEN_XY, NOMBRE_TIPO_TRABAJO as NOMBRE_TIPO, ORIGENES_XY, TIPOS_TRABAJO, lienzoDesplegado, radioDeGiro, resumenMedidas, type CeroZ, type TipoTrabajo } from "@/lib/cam/proyecto-campos"
 import { useEffect, useState } from "react"
 
 import { alternarProyectoAsomado, usePantallaCompleta, useProyectoAsomado } from "./PantallaCompletaCam"
 import { NOMBRE_VOLTEO, VOLTEOS } from "@/lib/cam/doble-cara"
+
+import { DibujoGiratorio } from "./DibujoGiratorio"
 
 import { publicarProyecto, useProyectoCam } from "./proyecto-cam"
 
@@ -172,6 +174,21 @@ export function BarraProyecto() {
                   <CampoMedida etiqueta="Largo (L)" mm={p.largoCilindro} pulgadas={pulgadas} cambiar={(v) => publicarProyecto({ largoCilindro: v })} />
                   <CampoMedida etiqueta="Diámetro (D)" mm={p.diametro} pulgadas={pulgadas} cambiar={(v) => publicarProyecto({ diametro: v })} />
                 </div>
+                <div className="mb-1 text-[12px] text-white/60"><T>Forma del material antes de tornear</T></div>
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {([["redondo", "Redondo"], ["cuadrado", "Cuadrado (polín)"], ["rectangular", "Rectangular"]] as const).map(([f, nombre]) => (
+                    <button key={f} type="button" onClick={() => publicarProyecto({ tocho: f })} aria-pressed={(p.tocho ?? "redondo") === f} className={`min-h-[34px] rounded-[6px] border px-2.5 ${(p.tocho ?? "redondo") === f ? "border-[#F28A3C] bg-[#F28A3C]/15 text-white" : "border-[#2B3648] bg-[#111722] text-white/80"}`}>
+                      <T>{nombre}</T>
+                    </button>
+                  ))}
+                </div>
+                {(p.tocho ?? "redondo") !== "redondo" && (
+                  <div className="mb-2 flex flex-wrap items-end gap-3">
+                    <CampoMedida etiqueta={p.tocho === "cuadrado" ? "Lado del polín" : "Ancho del material"} mm={p.tochoLado} pulgadas={pulgadas} cambiar={(v) => publicarProyecto({ tochoLado: v })} />
+                    {p.tocho === "rectangular" && <CampoMedida etiqueta="Alto del material" mm={p.tochoLado2} pulgadas={pulgadas} cambiar={(v) => publicarProyecto({ tochoLado2: v })} />}
+                    {radioDeGiro(p) !== null && <span data-testid="radio-giro" className="pb-1.5 text-[11.5px] text-white/60"><T>Al girar, la esquina barre un radio de</T> <b className="font-mono text-white">{radioDeGiro(p)} mm</b></span>}
+                  </div>
+                )}
                 <div className="mb-1 text-[12px] text-white/60"><T>El eje rotativo va montado</T></div>
                 <div className="mb-2 flex flex-wrap gap-1.5">
                   {([["Y", "A lo largo de Y (a lo largo de la mesa)"], ["X", "A lo largo de X (paralelo al puente)"]] as const).map(([e, nombre]) => (
@@ -179,6 +196,36 @@ export function BarraProyecto() {
                       <T>{nombre}</T>
                     </button>
                   ))}
+                </div>
+                <div className="mb-1 text-[12px] text-white/60"><T>El mandril queda</T></div>
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {((p.ejeGiro ?? "Y") === "X" ? [["inicio", "A la izquierda"], ["fin", "A la derecha"]] : [["inicio", "Al frente"], ["fin", "Al fondo"]] as const).map(([m, nombre]) => (
+                    <button key={m} type="button" onClick={() => publicarProyecto({ mandril: m as "inicio" | "fin" })} aria-pressed={(p.mandril ?? "fin") === m} className={`min-h-[34px] rounded-[6px] border px-2.5 ${(p.mandril ?? "fin") === m ? "border-[#F28A3C] bg-[#F28A3C]/15 text-white" : "border-[#2B3648] bg-[#111722] text-white/80"}`}>
+                      <T>{nombre}</T>
+                    </button>
+                  ))}
+                </div>
+                <div className="mb-1 text-[12px] text-white/60"><T>Cero a lo largo del eje</T></div>
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {([["mandril", "En el mandril"], ["medio", "En el medio"], ["contrapunto", "En el contrapunto"]] as const).map(([c, nombre]) => (
+                    <button key={c} type="button" onClick={() => publicarProyecto({ ceroLargo: c })} aria-pressed={(p.ceroLargo ?? "contrapunto") === c} className={`min-h-[34px] rounded-[6px] border px-2.5 ${(p.ceroLargo ?? "contrapunto") === c ? "border-[#F28A3C] bg-[#F28A3C]/15 text-white" : "border-[#2B3648] bg-[#111722] text-white/80"}`}>
+                      <T>{nombre}</T>
+                    </button>
+                  ))}
+                </div>
+                <div className="mb-1 text-[12px] text-white/60"><T>Cero Z del giratorio</T></div>
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {([["eje", "En el centro del eje"], ["superficie", "En la superficie del cilindro"]] as const).map(([z, nombre]) => (
+                    <button key={z} type="button" onClick={() => publicarProyecto({ ceroZGiro: z })} aria-pressed={(p.ceroZGiro ?? "eje") === z} className={`min-h-[34px] rounded-[6px] border px-2.5 ${(p.ceroZGiro ?? "eje") === z ? "border-[#F28A3C] bg-[#F28A3C]/15 text-white" : "border-[#2B3648] bg-[#111722] text-white/80"}`}>
+                      <T>{nombre}</T>
+                    </button>
+                  ))}
+                </div>
+                {(p.ceroZGiro ?? "eje") === "superficie" && (p.tocho ?? "redondo") !== "redondo" && (
+                  <p className="mb-2 rounded-[6px] bg-[#2a1a0c] px-2 py-1.5 text-[11.5px] text-[#F6C79B]"><T>Con un polín cuadrado o rectangular no pongas el cero Z en la superficie: las esquinas sobresalen y la fresa se clavaría en ellas. Usa el centro del eje.</T></p>
+                )}
+                <div className="mb-2 rounded-[8px] border border-[#2B3648] bg-[#111722] p-2">
+                  <DibujoGiratorio p={p} />
                 </div>
                 {lienzo ? (
                   <div className="flex flex-wrap items-center gap-2">
@@ -192,7 +239,7 @@ export function BarraProyecto() {
                 ) : (
                   <p className="text-[11.5px] text-white/50"><T>Captura el largo y el diámetro para ver el tamaño del cilindro desenrollado.</T></p>
                 )}
-                <p className="mt-1.5 text-[11.5px] text-white/50"><T>En Giratorio el cero Z va en el eje del cilindro (la punta del contrapunto), no en la superficie: es lo seguro cuando partes de un polín cuadrado.</T></p>
+                <p className="mt-1.5 text-[11.5px] text-white/50"><T>Estos datos los toma el Torno con su botón «Usar las medidas de Mi proyecto».</T></p>
               </div>
             )
           })()}
