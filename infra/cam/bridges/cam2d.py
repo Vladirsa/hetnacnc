@@ -10,6 +10,8 @@ profundidad:
     cajeado        vaciar el área a una profundidad
     grabado_v      grabado en V (profundidad según el ancho, como un V-carve)
     barrenado      barrenos en el centro de cada círculo
+    planeado       rectificar la cara: pasadas paralelas de ida y vuelta sobre el área
+    chaflan        bisel en la orilla con fresa en V, del ancho que se pida
     laser_corte    láser: cortar el contorno
     laser_linea    láser: marcar la línea
     laser_relleno  láser: rellenar el área con líneas (grabado)
@@ -45,7 +47,7 @@ TOL = 0.05  # mm al pasar curvas a rectas
 UNIR = 0.02  # mm para unir trazos sueltos punta con punta
 MAX_LINEAS = 400_000  # G-code demasiado grande = algo salió mal (relleno o V muy finos)
 
-TIPOS_ROUTER = {"corte", "fuera", "dentro", "linea", "cajeado", "grabado_v", "barrenado", "roscado", "acanalado", "textura", "incrustacion_hembra", "incrustacion_macho"}
+TIPOS_ROUTER = {"corte", "fuera", "dentro", "linea", "cajeado", "grabado_v", "barrenado", "roscado", "acanalado", "textura", "incrustacion_hembra", "incrustacion_macho", "planeado", "chaflan"}
 TIPOS_LASER = {"laser_corte", "laser_linea", "laser_relleno"}
 TIPOS_PLASMA = {"plasma_corte"}
 
@@ -62,6 +64,8 @@ NOMBRES = {
     "textura": "Textura",
     "incrustacion_hembra": "Incrustación: caja",
     "incrustacion_macho": "Incrustación: pieza",
+    "planeado": "Planeado",
+    "chaflan": "Chaflán",
     "laser_corte": "Láser: corte",
     "laser_linea": "Láser: línea",
     "laser_relleno": "Láser: relleno",
@@ -1155,6 +1159,87 @@ def op_textura(g, polys, prof, receta, separacion, angulo, onda, avisos):
     return 1 if hechos else 0
 
 
+def op_planeado(g, polys, r, prof, receta, traslape, angulo, pasar_borde, avisos):
+    """Rectificar una cara (la cama de sacrificio o un tablón): pasadas
+    paralelas de ida y vuelta sobre toda el área, enlazadas sin subir la fresa.
+    Con `pasar_borde` el centro de la fresa llega hasta la orilla del área, así
+    no queda un escalón en el contorno; sin él la fresa se queda adentro."""
+    region = _region(polys)
+    if region.is_empty:
+        return 0
+    zona = region if pasar_borde else region.buffer(-r, join_style=1, quad_segs=6)
+    if zona.is_empty:
+        avisos.append("Planeado: la fresa no cabe en el área sin pasarse del borde.")
+        return 0
+    paso = max(0.2, 2 * r * (1 - traslape))
+    a = math.radians(angulo)
+    d, nrm = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+    x0, y0, x1, y1 = zona.bounds
+    esquinas = [(x0, y0), (x1, y0), (x0, y1), (x1, y1)]
+    bs = [px * nrm[0] + py * nrm[1] for px, py in esquinas]
+    ts = [px * d[0] + py * d[1] for px, py in esquinas]
+    # las líneas se reparten parejo de orilla a orilla: la primera y la última caen sobre el borde de la zona
+    ancho = max(bs) - min(bs)
+    cuantas = max(1, math.ceil(ancho / paso - 1e-9))
+    lineas = []
+    for k in range(cuantas + 1):
+        b = min(bs) + ancho * k / cuantas
+        b = min(max(b, min(bs) + 1e-4), max(bs) - 1e-4)
+        corte = LineString([(nrm[0] * b + d[0] * (min(ts) - 1), nrm[1] * b + d[1] * (min(ts) - 1)),
+                            (nrm[0] * b + d[0] * (max(ts) + 1), nrm[1] * b + d[1] * (max(ts) + 1))])
+        tramos = [t for t in _anillos(corte.intersection(zona)) if _largo(t) > 0.05]
+        tramos.sort(key=lambda t: t[0][0] * d[0] + t[0][1] * d[1])
+        lineas.append([[t[0], t[-1]] if (t[0][0] * d[0] + t[0][1] * d[1]) <= (t[-1][0] * d[0] + t[-1][1] * d[1]) else [t[-1], t[0]] for t in tramos])
+    if not any(lineas):
+        return 0
+    permitida = zona.buffer(0.05)
+    for z in _profundidades(prof, receta["profundidad_pasada"]):
+        ida = True
+        for tramos in lineas:
+            for tramo in (tramos if ida else [t[::-1] for t in tramos[::-1]]):
+                (ax, ay), (bx, by) = tramo
+                enlace = LineString([(g.x, g.y), (ax, ay)])
+                # de una línea a la siguiente se pasa cortando si el puente queda dentro del área; si no, se sube
+                if g.z == z and enlace.length <= 2.5 * paso + 1e-6 and permitida.covers(enlace):
+                    g.mover(ax, ay, receta["avance"])
+                else:
+                    g.ir(ax, ay)
+                    g.bajar(z, receta["penetracion"])
+                g.mover(bx, by, receta["avance"])
+            if tramos:
+                ida = not ida
+        g.subir()
+    return 1
+
+
+def op_chaflan(g, polys, diam, angulo, ancho, punta_afuera, espesor, receta, avisos):
+    """Bisel en la orilla de cada figura con fresa en V. La punta sigue la
+    línea desplazada `punta_afuera` mm hacia el lado que se va a quitar y baja
+    lo necesario para que el bisel mida `ancho` mm (medido en horizontal).
+    Con la punta afuera corta el filo de la V y no la punta, que no tiene
+    velocidad de corte. Devuelve (figuras, profundidad)."""
+    region = _region(polys)
+    if region.is_empty:
+        return 0, 0.0
+    t = math.tan(math.radians(max(10, min(150, angulo)) / 2))
+    z = (ancho + punta_afuera) / t
+    if z > espesor + 1e-6:
+        avisos.append(f"Chaflán: para {ancho:g} mm de bisel la V bajaría {z:.2f} mm, más que el espesor ({espesor:g} mm). Se limitó al espesor: el bisel sale más angosto.")
+        z = espesor
+    if ancho + punta_afuera > diam / 2 + 1e-6:
+        avisos.append(f"Chaflán: el bisel ({ancho:g} mm) más la punta afuera ({punta_afuera:g} mm) no caben en una V de Ø{diam:g} mm: quedaría un escalón. Usa una V más ancha o un bisel menor.")
+    camino = region.buffer(punta_afuera, join_style=1, quad_segs=8) if punta_afuera > 0 else region
+    hechos = 0
+    for anillo in _anillos(camino):
+        if len(anillo) < 2:
+            continue
+        for zz in _profundidades(z, receta["profundidad_pasada"]):
+            _recorrer(g, anillo, zz, receta["avance"] * 0.8, receta["penetracion"])
+        g.subir()
+        hechos += 1
+    return hechos, z
+
+
 def forma_incrustable(polys, r: float, holgura: float):
     """La figura tal como la deja una fresa de radio r al vaciarla (esquinas
     interiores redondeadas), reducida por la holgura: es la pieza que embona."""
@@ -1780,8 +1865,10 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
             g.c(nombre + (f" - capa {capa}" if capa else ""))
             if tipo in TIPOS_ROUTER:
                 diam = float(op.get("diametro", 6))
-                if not (0.1 <= diam <= 30):
-                    return error("entrada_invalida", f"Operación {i}: diámetro de fresa no válido.", "Captúralo en mm, entre 0.1 y 30.")
+                # las fresas de planear y las V anchas pasan de los 30 mm de una fresa común
+                diam_max = 80 if tipo in ("planeado", "chaflan") else 30
+                if not (0.1 <= diam <= diam_max):
+                    return error("entrada_invalida", f"Operación {i}: diámetro de fresa no válido.", f"Captúralo en mm, entre 0.1 y {diam_max}.")
                 # Para la simulación del material quitado (leer-gcode.ts)
                 g.c(f"HETNA D={diam:.3f}")
                 # Rampa de entrada: en perfilados y cajeados (el grabado en V,
@@ -1829,11 +1916,11 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                     largo_filo = float(op.get("largo_corte") or 0)
                 except (TypeError, ValueError):
                     largo_filo = 0
-                if tipo != "grabado_v" and math.isfinite(largo_filo) and 0 < largo_filo < prof - 0.01:
+                if tipo not in ("grabado_v", "chaflan") and math.isfinite(largo_filo) and 0 < largo_filo < prof - 0.01:
                     avisos.append(f"{nombre}: la profundidad ({prof:g} mm) es mayor que el largo de corte de la fresa ({largo_filo:g} mm): el zanco rozaría el material. Usa una fresa de filo más largo.")
                 # La herramienta es el diámetro y si es recta o en V (no las
                 # rpm: una recta de 8 y una V de 12 giran igual en la tabla).
-                en_v = tipo == "grabado_v"
+                en_v = tipo in ("grabado_v", "chaflan")
                 herramienta = (round(diam, 3), "v", float(op.get("angulo", 90))) if en_v else (round(diam, 3), "recta")
                 try:
                     num_t = int(op.get("numero") or 0)
@@ -1933,6 +2020,21 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                     if not (math.isfinite(paso) and 0.2 <= paso <= 10):
                         return error("entrada_invalida", f"Operación {i}: el paso de la rosca no es válido.", "Captúralo en mm, entre 0.2 y 10 (M6 = 1, M8 = 1.25, M10 = 1.5).")
                     figuras = op_roscado(g, polys, diam, prof, receta, paso, bool(op.get("rosca_izquierda")), avisos, bool(op.get("rosca_exterior")))
+                elif tipo == "planeado":
+                    ang = float(op.get("angulo_pasadas", 0))
+                    if not math.isfinite(ang):
+                        return error("entrada_invalida", f"Operación {i}: el ángulo de las pasadas no es válido.", "Captúralo en grados: 0 = a lo largo de X, 90 = a lo largo de Y.")
+                    figuras = op_planeado(g, polys, diam / 2, prof, receta, traslape, ang, bool(op.get("pasar_borde", True)), avisos)
+                elif tipo == "chaflan":
+                    ancho_ch = float(op.get("ancho_chaflan") or 0)
+                    punta = float(op.get("punta_afuera") or 0)
+                    if not (math.isfinite(ancho_ch) and 0.1 <= ancho_ch <= 30):
+                        return error("entrada_invalida", f"Operación {i}: el ancho del chaflán no es válido.", "Captúralo en mm, entre 0.1 y 30.")
+                    if not (math.isfinite(punta) and 0 <= punta <= 10):
+                        return error("entrada_invalida", f"Operación {i}: la distancia de la punta afuera no es válida.", "Captúrala en mm, entre 0 y 10.")
+                    figuras, z_ch = op_chaflan(g, polys, diam, float(op.get("angulo", 90)), ancho_ch, punta, espesor, receta, avisos)
+                    if figuras:
+                        g.c(f"Chaflan de {ancho_ch:g} mm: la V baja {z_ch:.3f} mm")
                 elif tipo == "grabado_v":
                     figuras = op_grabado_v(g, polys, float(op.get("angulo", 90)), prof, receta, avisos)
                 else:

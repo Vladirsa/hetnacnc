@@ -108,7 +108,7 @@ const POSTS_PLASMA: MaquinaCam["post"][] = ["mach3", "linuxcnc", "grbl", "mach3_
 const postValido = (tipo: MaquinaCam["tipo"], post: MaquinaCam["post"]) =>
   tipo === "laser" ? post === "laser_grbl" || post === "grbl" || post === "hpgl" : tipo === "plasma" ? POSTS_PLASMA.includes(post) : post !== "laser_grbl" && post !== "plasma_codigos_m"
 
-type TipoOp = "corte" | "fuera" | "dentro" | "linea" | "cajeado" | "grabado_v" | "barrenado" | "roscado" | "acanalado" | "textura" | "incrustacion_hembra" | "incrustacion_macho" | "laser_corte" | "laser_linea" | "laser_relleno" | "plasma_corte"
+type TipoOp = "corte" | "fuera" | "dentro" | "linea" | "cajeado" | "grabado_v" | "barrenado" | "roscado" | "acanalado" | "textura" | "incrustacion_hembra" | "incrustacion_macho" | "planeado" | "chaflan" | "laser_corte" | "laser_linea" | "laser_relleno" | "plasma_corte"
 const OPS_ROUTER: { id: TipoOp; nombre: string; nota: string }[] = [
   { id: "corte", nombre: "Corte de pieza", nota: "Barrenos por dentro y borde por fuera, con pestañas" },
   { id: "fuera", nombre: "Perfilado por fuera", nota: "La fresa va por fuera de la línea" },
@@ -122,6 +122,8 @@ const OPS_ROUTER: { id: TipoOp; nombre: string; nota: string }[] = [
   { id: "textura", nombre: "Textura", nota: "Surcos en ondas, como tallado a mano; mejor con fresa de bola" },
   { id: "incrustacion_hembra", nombre: "Incrustación: caja", nota: "Vacía la figura donde va a embonar la pieza" },
   { id: "incrustacion_macho", nombre: "Incrustación: pieza", nota: "Corta la pieza que embona en la caja, con holgura" },
+  { id: "planeado", nombre: "Planeado (rectificar la cara)", nota: "Pasadas paralelas sobre toda el área: cama de sacrificio o tablón" },
+  { id: "chaflan", nombre: "Chaflán", nota: "Bisel en la orilla con fresa en V, del ancho que pidas" },
 ]
 const OPS_LASER: { id: TipoOp; nombre: string; nota: string }[] = [
   { id: "laser_corte", nombre: "Corte", nota: "Corta los contornos cerrados" },
@@ -167,6 +169,12 @@ type Op = {
   onda: string
   anguloTextura: string
   holgura: string
+  // planeado: ángulo de las pasadas y si el centro de la fresa llega hasta la orilla
+  anguloPasadas?: string
+  pasarBorde?: boolean
+  // chaflán: ancho del bisel y cuánto va la punta de la V fuera de la línea
+  anchoChaflan?: string
+  puntaAfuera?: string
   // roscado
   paso: string
   roscaIzq: boolean
@@ -197,6 +205,8 @@ const OPS_POR_CAPA: [string, TipoOp][] = [
 const CON_ACABADO: TipoOp[] = ["corte", "fuera", "dentro", "cajeado", "incrustacion_hembra", "incrustacion_macho"]
 const CON_PESTANAS: TipoOp[] = ["corte", "fuera", "incrustacion_macho"]
 const CON_ALIVIO: TipoOp[] = ["corte", "fuera", "dentro", "cajeado", "incrustacion_hembra"]
+/** Operaciones que trabajan con fresa en V */
+const esV = (t: TipoOp) => t === "grabado_v" || t === "chaflan"
 const sinCero = (v?: number) => (v && v > 0 ? String(v) : "")
 
 /** Quita el rótulo de material (se lee, no se maquina). Devuelve el mismo dibujo si no lo trae. */
@@ -207,9 +217,9 @@ const nuevaOp = (tipo: TipoOp, espesor: string): Op => ({
   id: `op${++contador}`,
   tipo,
   capa: "",
-  diametro: tipo === "grabado_v" ? "12" : "6",
+  diametro: esV(tipo) ? "12" : tipo === "planeado" ? "25" : "6",
   angulo: "90",
-  profundidad: tipo === "cajeado" || tipo === "acanalado" || tipo === "incrustacion_hembra" ? "3" : tipo === "grabado_v" ? "4" : tipo === "linea" ? "1" : tipo === "textura" ? "2" : espesor,
+  profundidad: tipo === "cajeado" || tipo === "acanalado" || tipo === "incrustacion_hembra" ? "3" : tipo === "grabado_v" ? "4" : tipo === "linea" || tipo === "planeado" ? "1" : tipo === "textura" ? "2" : espesor,
   pestanas: CON_PESTANAS.includes(tipo),
   numPestanas: "4",
   largoPestana: "6",
@@ -243,6 +253,10 @@ const nuevaOp = (tipo: TipoOp, espesor: string): Op => ({
   paso: "1.5",
   roscaIzq: false,
   roscaExt: false,
+  anguloPasadas: "0",
+  pasarBorde: true,
+  anchoChaflan: "2",
+  puntaAfuera: "0",
 })
 
 type OpPlan = { tipo: TipoOp; nombre: string; capa: string | null; figuras: number; largo_mm: number; minutos: number }
@@ -668,6 +682,8 @@ export function EstudioCam2D() {
         ...(o.fresa ? { herramienta: o.fresa, largo_corte: o.largoCorte } : {}),
         ...(o.tipo === "acanalado" ? { rampa: Math.max(0, numero(o.rampa) || 0) } : {}),
         ...(o.tipo === "textura" ? { separacion_textura: numero(o.sepTextura) || 5, onda: numero(o.onda) || 30, angulo_textura: numero(o.anguloTextura) || 0 } : {}),
+        ...(o.tipo === "planeado" ? { angulo_pasadas: numero(o.anguloPasadas ?? "0") || 0, pasar_borde: o.pasarBorde !== false } : {}),
+        ...(o.tipo === "chaflan" ? { ancho_chaflan: numero(o.anchoChaflan ?? "2") || 2, punta_afuera: Math.max(0, numero(o.puntaAfuera ?? "0") || 0) } : {}),
         ...(o.tipo === "roscado" ? { paso: numero(o.paso) || 0, rosca_izquierda: o.roscaIzq, rosca_exterior: o.roscaExt } : {}),
         ...(o.tipo === "incrustacion_macho" ? { holgura: Math.max(0, numero(o.holgura) || 0) } : {}),
         ...(CON_ALIVIO.includes(o.tipo) && o.alivio && o.alivio !== "ninguno" ? { alivio: o.alivio } : {}),
@@ -956,7 +972,7 @@ export function EstudioCam2D() {
     const nombreMat = nombreDeMaterial(material)
     const filas = plan.operaciones.map((po, i) => {
       const o = ops[i]
-      const herr = o ? (o.fresa || (o.tipo === "grabado_v" ? `V ${o.angulo}° · Ø${o.diametro}` : laser ? tr("Láser") : plasma ? tr("Plasma") : `${tr("Fresa")} Ø${o.diametro} mm`)) : ""
+      const herr = o ? (o.fresa || (esV(o.tipo) ? `V ${o.angulo}° · Ø${o.diametro}` : laser ? tr("Láser") : plasma ? tr("Plasma") : `${tr("Fresa")} Ø${o.diametro} mm`)) : ""
       const t = o?.numero && atc ? ` (T${o.numero})` : ""
       const datos = o && plasma ? [`${o.velocidad} mm/min`, `kerf ${o.kerf || "1.5"} mm`, `${tr("perforar a")} ${o.alturaPerf || "3.5"} mm`, `${tr("cortar a")} ${o.alturaCorte || "1.5"} mm`].join(" · ") : o && !laser ? [`${tr("prof.")} ${o.profundidad || espesor} mm`, o.rpm ? `${o.rpm} rpm` : "", o.avance ? `${o.avance} mm/min` : "", o.alivio && o.alivio !== "ninguno" ? `${tr(o.alivio === "t" ? "alivio en T" : "alivio hueso")}` : "", o.pestanas && CON_PESTANAS.includes(o.tipo) ? tr("con pestañas") : ""].filter(Boolean).join(" · ") : o ? `${o.potencia}% · ${o.velocidad} mm/min · ${o.pasadas} ${tr("pasada(s)")}` : ""
       return `<tr><td>${i + 1}</td><td>${esc(tr(NOMBRE_OP[po.tipo] || po.nombre))}</td><td>${esc(po.capa || tr("todas"))}</td><td>${esc(tr(herr) + t)}</td><td>${esc(datos)}</td><td class="n">${po.figuras}</td><td class="n">${reloj(po.minutos)}</td></tr>`
@@ -968,7 +984,7 @@ export function EstudioCam2D() {
     // cambios de herramienta en orden
     const cambios: string[] = []
     ops.forEach((o) => {
-      const h = laser ? tr("Láser") : plasma ? tr("Plasma") : tr(o.fresa || "") || (o.tipo === "grabado_v" ? `V ${o.angulo}° Ø${o.diametro}` : `${tr("Fresa")} Ø${o.diametro} mm`)
+      const h = laser ? tr("Láser") : plasma ? tr("Plasma") : tr(o.fresa || "") || (esV(o.tipo) ? `V ${o.angulo}° Ø${o.diametro}` : `${tr("Fresa")} Ø${o.diametro} mm`)
       if (cambios[cambios.length - 1] !== h) cambios.push(h)
     })
     const html = `<!doctype html><html lang="${enIngles ? "en" : "es"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${tr("Hoja de trabajo")} · ${esc(archivo?.name || "pieza")}</title><style>
@@ -1344,8 +1360,8 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
                           })
                       }}
                     >
-                      <option value="">{o.fresa ? tr(o.fresa) : o.tipo === "grabado_v" ? `V ${o.angulo}° · Ø${o.diametro}` : `Ø${o.diametro} mm`} {tr("(cambiar…)")}</option>
-                      {porGrupo(fresas.filter((x) => (o.tipo === "grabado_v" ? x.tipo === "v" : x.tipo !== "v" && x.tipo !== "broca"))).map(([g, lista]) => (
+                      <option value="">{o.fresa ? tr(o.fresa) : esV(o.tipo) ? `V ${o.angulo}° · Ø${o.diametro}` : `Ø${o.diametro} mm`} {tr("(cambiar…)")}</option>
+                      {porGrupo(fresas.filter((x) => (esV(o.tipo) ? x.tipo === "v" : x.tipo !== "v" && x.tipo !== "broca"))).map(([g, lista]) => (
                         <optgroup key={g} label={tr(g || "Sin grupo")}>
                           {lista.map((x) => (
                             <option key={x.id} value={x.id}>
@@ -1356,15 +1372,45 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
                       ))}
                     </Select>
                     <div className="grid grid-cols-2 gap-2">
-                      <CampoNum etiqueta={o.tipo === "grabado_v" ? "Ø de la V" : "Ø fresa"} valor={o.diametro} cambiar={(v) => cambiarOp(i, { diametro: v, fresa: "", largoCorte: 0, numero: undefined, refrigerante: undefined, ajuste: undefined })} />
-                      <CampoNum etiqueta={o.tipo === "grabado_v" ? "Prof. máxima" : "Profundidad"} valor={o.profundidad} cambiar={(v) => cambiarOp(i, { profundidad: v })} />
-                      {o.tipo === "grabado_v" && <CampoNum etiqueta="Ángulo" valor={o.angulo} cambiar={(v) => cambiarOp(i, { angulo: v })} sufijo="°" />}
+                      <CampoNum etiqueta={esV(o.tipo) ? "Ø de la V" : "Ø fresa"} valor={o.diametro} cambiar={(v) => cambiarOp(i, { diametro: v, fresa: "", largoCorte: 0, numero: undefined, refrigerante: undefined, ajuste: undefined })} />
+                      {o.tipo !== "chaflan" && <CampoNum etiqueta={o.tipo === "grabado_v" ? "Prof. máxima" : o.tipo === "planeado" ? "Cuánto rebajar" : "Profundidad"} valor={o.profundidad} cambiar={(v) => cambiarOp(i, { profundidad: v })} />}
+                      {esV(o.tipo) && <CampoNum etiqueta="Ángulo" valor={o.angulo} cambiar={(v) => cambiarOp(i, { angulo: v })} sufijo="°" />}
                     </div>
-                    {o.tipo !== "grabado_v" && o.largoCorte > 0 && numero(o.profundidad) > o.largoCorte && (
+                    {!esV(o.tipo) && o.largoCorte > 0 && numero(o.profundidad) > o.largoCorte && (
                       <span className="rounded-[8px] bg-[#2a1a0c] px-2.5 py-1.5 text-[12px] leading-snug text-[#F6C79B]">
                         <T>La profundidad es mayor que el largo de corte de esta fresa (</T><T>{o.largoCorte}</T> <T>mm): el zanco rozaría el material.</T>
                       </span>
                     )}
+                    {o.tipo === "planeado" && (
+                      <>
+                        <div className="grid grid-cols-2 gap-2">
+                          <CampoNum etiqueta="Ángulo de las pasadas" valor={o.anguloPasadas ?? "0"} cambiar={(v) => cambiarOp(i, { anguloPasadas: v })} sufijo="°" />
+                        </div>
+                        <Interruptor etiqueta="Llegar hasta la orilla del área" activo={o.pasarBorde !== false} cambiar={(v) => cambiarOp(i, { pasarBorde: v })} />
+                        <span className="text-[11.5px] leading-snug text-[#8A97AB]">
+                          <T>{o.pasarBorde !== false
+                            ? "Dibuja un rectángulo del tamaño del área a rectificar. La fresa sale medio diámetro por fuera de ese rectángulo: revisa que no haya prensas ni topes en la orilla."
+                            : "La fresa se queda dentro del rectángulo: queda un escalón en la orilla. Úsalo cuando hay prensas o topes pegados al borde."}</T><T>{" "}</T>
+                          <T>Ángulo 0 = pasadas a lo largo de X; 90 = a lo largo de Y. El traslape entre pasadas se cambia en los parámetros de corte.</T>
+                        </span>
+                      </>
+                    )}
+                    {o.tipo === "chaflan" && (() => {
+                      const medio = Math.tan(((Math.min(150, Math.max(10, numero(o.angulo) || 90)) / 2) * Math.PI) / 180)
+                      const fondo = ((numero(o.anchoChaflan ?? "2") || 0) + Math.max(0, numero(o.puntaAfuera ?? "0") || 0)) / medio
+                      return (
+                        <>
+                          <div className="grid grid-cols-2 gap-2">
+                            <CampoNum etiqueta="Ancho del bisel" valor={o.anchoChaflan ?? "2"} cambiar={(v) => cambiarOp(i, { anchoChaflan: v })} />
+                            <CampoNum etiqueta="Punta fuera de la línea" valor={o.puntaAfuera ?? "0"} cambiar={(v) => cambiarOp(i, { puntaAfuera: v })} />
+                          </div>
+                          <span className="text-[11.5px] leading-snug text-[#8A97AB]">
+                            <T>La V baja</T> <b className="text-[#E6ECF5]">{fondo.toFixed(2)} mm</b><T>{". "}</T>
+                            <T>Con la punta fuera de la línea (0.5 a 1 mm) corta el filo de la V y no la punta, y el bisel sale más limpio; haz antes el corte de la pieza para que la punta vaya en el aire.</T>
+                          </span>
+                        </>
+                      )
+                    })()}
                     {o.tipo === "acanalado" && <CampoNum etiqueta="Largo de la rampa en cada punta" valor={o.rampa} cambiar={(v) => cambiarOp(i, { rampa: v })} />}
                     {o.tipo === "textura" && (
                       <div className="grid grid-cols-2 gap-2">
