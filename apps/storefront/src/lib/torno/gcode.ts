@@ -475,6 +475,7 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
     aAcum = 0;
     let zPrev = radioFn(Math.max(0, yIni));
     lines.push(`G1 Z${zPrev.toFixed(3)} F250 (hundir)`);
+    minutos += Math.abs(zSeguro - zPrev) / 250; // la bajada también tarda: sin contarla el tiempo salía ~8 % corto
     if (g93) lines.push("G93 (avance en tiempo inverso)");
 
     let yPrev = yIni;
@@ -640,6 +641,7 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
           aActual = ang;
           lines.push(`G0 ${L}${yMaq(ys[0]).toFixed(3)}`);
           lines.push(`G1 Z${(radioEn(ys[0], segmentos) - d).toFixed(3)} F250`);
+          minutos += Math.abs(zSeguro - (radioEn(ys[0], segmentos) - d)) / 250;
           let yPrev = ys[0];
           for (const y of ys.slice(1)) {
             lines.push(`G1 ${L}${yMaq(y).toFixed(3)} Z${(radioEn(y, segmentos) - d).toFixed(3)} F${feedTallado.toFixed(0)}`);
@@ -674,6 +676,7 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
           lines.push(`G0 ${L}${yMaq(ys[0]).toFixed(3)}`);
           let rPrev = radioEn(ys[0], segmentos) - d;
           lines.push(`G1 Z${rPrev.toFixed(3)} F250`);
+          minutos += Math.abs(zSeguro - rPrev) / 250;
           if (g93) lines.push("G93 (avance en tiempo inverso)");
           let yPrev = ys[0];
           for (const y of ys.slice(1)) {
@@ -709,6 +712,7 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
       aActual = a0;
       lines.push(`G0 ${L}${yMaq(pts[0].y).toFixed(3)}`);
       lines.push(`G1 Z${pts[0].z.toFixed(3)} F250`);
+      minutos += Math.abs(zSeguro - pts[0].z) / 250;
       if (g93) lines.push("G93 (avance en tiempo inverso)");
       for (let i = 1; i < pts.length; i++) {
         const p = pts[i], q = pts[i - 1];
