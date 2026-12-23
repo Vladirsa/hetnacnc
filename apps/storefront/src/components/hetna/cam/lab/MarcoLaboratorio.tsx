@@ -63,7 +63,7 @@ export function MarcoLaboratorio({
         const pieza = await tomarPiezaParaLaboratorio()
         if (pieza) {
           setAviso({ tono: "info", texto: `Abriendo ${pieza.nombre} en el laboratorio…` })
-          marco.current?.contentWindow?.postMessage({ type: "hetna-cam:load-file", nombre: pieza.nombre, datos: pieza.datos }, window.location.origin, [pieza.datos])
+          marco.current?.contentWindow?.postMessage({ type: "hetna-cam:load-file", nombre: pieza.nombre, datos: pieza.datos, trabajo: pieza.trabajo }, window.location.origin, [pieza.datos])
           setTimeout(() => setAviso(null), 4000)
         }
         return

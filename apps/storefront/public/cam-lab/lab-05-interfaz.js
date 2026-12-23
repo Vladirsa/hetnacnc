@@ -433,6 +433,25 @@ function initOrderUI(){
   });
 }
 
+/* «Nuevo trabajo» del Diseñador: el modelo 3D llega con el tipo de trabajo y las medidas del material.
+   Plano = 3 ejes con el bloque capturado; giratorio = 4.º eje con la barra (diámetro y largo) capturada. */
+function aplicarTrabajo(w){
+  if(!w||typeof w!=='object')return;
+  const n=(v,max)=>{v=Number(v);return Number.isFinite(v)&&v>0&&v<=max?v:0;};
+  if(w.tipo==='giratorio'){
+    S.strat.kind='rot4';if(!['xyza','ab_mixed'].includes(S.machine.kin))applyPreset('r4');
+    const sd=n(w.diametro,2000);S.stk=Object.assign(STK_DEF(),sd?{mode:'manual',sd,sl:n(w.largo,6000),bar:w.cuadrado?'square':'round'}:{});
+    toast(sd?`Trabajo giratorio: barra de ${nf(sd,1)} mm`+(n(w.largo,6000)?` × ${nf(n(w.largo,6000),0)} mm`:''):'Trabajo giratorio (4.º eje)');
+  }else if(w.tipo==='plano'){
+    S.strat.kind='top3';if(S.machine.kin!=='xyz')applyPreset('r3');
+    const sx=n(w.ancho,6000),sy=n(w.alto,6000),sz=n(w.espesor,1000);
+    S.stk=Object.assign(STK_DEF(),sx&&sy&&sz?{mode:'manual',sx,sy,sz}:{});
+    if(sx&&sy&&sz)toast(`Placa de ${nf(sx,0)} × ${nf(sy,0)} × ${nf(sz,1)} mm`);
+  }else return;
+  S.partDirty=true;
+  try{syncStratUI();if(typeof syncExtrasUI==='function')syncExtrasUI();}catch(e){console.error(e);}
+}
+
 /* ---------------- Pieza que manda otra herramienta del sitio (molduras, tallados…) ---------------- */
 function initPiezaExterna(){
   if(window.parent===window)return;
@@ -441,7 +460,7 @@ function initPiezaExterna(){
     if(d.type!=='hetna-cam:load-file'||!d.datos||!d.nombre)return;
     const file=new File([d.datos],String(d.nombre).slice(0,120),{type:'application/octet-stream'});
     // espera a que termine de cargar la pieza de muestra
-    let intentos=0;const t=setInterval(()=>{if(!S.busy||++intentos>80){clearInterval(t);loadFile(file);}},250);
+    let intentos=0;const t=setInterval(()=>{if(!S.busy||++intentos>80){clearInterval(t);aplicarTrabajo(d.trabajo);loadFile(file);}},250);
   });
   window.parent.postMessage({type:'hetna-cam:ready'},location.origin);
 }
