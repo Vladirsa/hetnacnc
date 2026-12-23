@@ -112,10 +112,11 @@ beforeEach(() => {
 
 describe("lo que entiende (puras)", () => {
   it("reconoce cuándo quiere vender y cuándo no", () => {
-    for (const t of ["VENDER", "Vender.", "🎤 Quiero publicar un producto", "subir productos", "quiero vender mis productos", "Hola quiero vender en HETNA"]) expect([t, quiereVender(t)]).toEqual([t, true])
-    for (const t of ["¿Cuánto cobran por vender?", "quiero publicar una solicitud", "vender piezas de aluminio cuánto cuesta", "hola", "1500, 3 días"]) expect([t, quiereVender(t)]).toEqual([t, false])
+    for (const t of ["VENDER", "Vender.", "🎤 Quiero publicar un producto", "subir productos", "quiero vender mis productos", "Hola quiero vender en HETNA", "vender", "vEnDeR", "Vendo", "vender 👍", "*vender*", "«Vender»", "Quiero vender algo", "bender", "buenas tardes, quisiera vender aquí por favor", "me gustaría vender un artículo nuevo"]) expect([t, quiereVender(t)]).toEqual([t, true])
+    for (const t of ["¿Cuánto cobran por vender?", "quiero publicar una solicitud", "vender piezas de aluminio cuánto cuesta", "hola", "1500, 3 días", "vendo repisas a 450 pesos", "publicar", "¿se puede vender?", "no quiero vender"]) expect([t, quiereVender(t)]).toEqual([t, false])
     expect(diceSi("🎤 Sí.")).toBe(true)
-    expect(diceSi("sí pero cambia el precio")).toBe(false)
+    for (const t of ["sí", "SI", "Si 👍", "sí, por favor", "Sí, está bien", "de acuerdo"]) expect([t, diceSi(t)]).toEqual([t, true])
+    for (const t of ["sí pero cambia el precio", "si no", "no", "sí, precio 480", "👍"]) expect([t, diceSi(t)]).toEqual([t, false])
     expect(esDeCuenta("BAJA") && esDeCuenta("Hola HETNA, mi código de verificación es 123456")).toBe(true)
   })
   it("lee números con cifra y con letra", () => {

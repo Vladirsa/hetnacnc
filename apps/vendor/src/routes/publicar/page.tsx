@@ -486,7 +486,7 @@ const PublicarPage = () => {
             <b><T>Más fácil: publícalo por WhatsApp.</T></b> <T>Manda las fotos, dinos el precio y nosotros escribimos el título y la descripción. Tú das el visto bueno.</T>
           </span>
           {wa.verificado ? (
-            <a href={`https://wa.me/${wa.numero_hetna}?text=VENDER`} target="_blank" rel="noreferrer" style={{ ...S.btn, background: "#14683F", textDecoration: "none", fontSize: 14, padding: "10px 16px" }}>
+            <a href={`https://wa.me/${wa.numero_hetna}?text=Vender`} target="_blank" rel="noreferrer" style={{ ...S.btn, background: "#14683F", textDecoration: "none", fontSize: 14, padding: "10px 16px" }}>
               <T>Publicar por WhatsApp</T>
             </a>
           ) : (

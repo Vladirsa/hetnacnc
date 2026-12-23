@@ -59,12 +59,16 @@ type Sesion = { numero: string; seller_id: string; paso: "preguntar" | "fotos" |
 // ── Textos y reglas (puras) ──────────────────────────────────────────────────
 
 const llano = (t: string) =>
-  String(t || "").replace(PREFIJO_AUDIO, "").replace(PREFIJO_AUDIO.trim(), "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[¡!¿?.,*"]/g, " ").replace(/\s+/g, " ").trim()
+  String(t || "").replace(PREFIJO_AUDIO, "").replace(PREFIJO_AUDIO.trim(), "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9ñ]+/g, " ").replace(/\s+/g, " ").trim()
 
-/** "vender", "quiero publicar un producto", "subir producto". No "¿cuánto cobran por vender?". Pura. */
-export const quiereVender = (t: string) =>
-  /^(hola )?(quiero |quisiera |voy a |para |necesito )?(vender|(publicar|subir|agregar)( (un|otro|mi|mis|unos|nuevo|nuevos|mas))*( nuevos?)? (productos?|articulos?))( (en hetna|en la tienda|por aqui|por favor))*$|^(quiero |voy a )?vender( (un|otro|mi|mis|unos))*( nuevos?)? (productos?|articulos?)$/.test(llano(t))
-export const diceSi = (t: string) => /^(si|sip|claro|confirmo|ok|va|dale|publicalo|si publicalo|publicar|esta bien|asi esta bien|perfecto)$/.test(llano(t))
+const COSAS = "(( (un|otro|mi|mis|unos|nuevo|nuevos|mas))*( nuevos?)? (productos?|articulos?)( nuevos?)?| (algo|esto|uno|otro))"
+const QUIERE_VENDER = new RegExp(
+  "^((hola|buenas|buenos dias|buenas tardes|buenas noches) )?((quiero|quisiera|me gustaria|deseo|voy a|para|necesito) )?" +
+    `((vender|vendo|venderlo|bender|vemder|vander)${COSAS}?|(publicar|subir|agregar)${COSAS})( (en hetna|en la tienda|por aqui|aqui|por whatsapp|por favor))*$`
+)
+/** "vender", "Vendo", "quiero publicar un producto", en mayúsculas o minúsculas. No "¿cuánto cobran por vender?". Pura. */
+export const quiereVender = (t: string) => QUIERE_VENDER.test(llano(t))
+export const diceSi = (t: string) => /^((si )?(si|sip|claro|claro que si|confirmo|ok|va|dale|publicalo|publicar|esta bien|asi esta bien|perfecto|correcto|de acuerdo)( (por favor|gracias))?)$/.test(llano(t))
 export const diceNo = (t: string) => /^(no|todavia no|no gracias|espera)$/.test(llano(t))
 export const cancela = (t: string) => /^(cancelar|cancela|cancelalo|salir|olvidalo|ya no quiero)$/.test(llano(t))
 /** BAJA, ALTA y el código de verificación los atiende lib/whatsapp aunque haya un producto a medias. Pura. */
@@ -99,7 +103,7 @@ export function textoPregunta(b: Borrador | null | undefined, fotos: number): st
   return (
     `${b ? "Ya casi. Me falta:" : `📸 Recibí ${cuantasFotos(fotos)}. Dime en un mensaje, escrito o de voz:`}\n\n${falta.map((f) => PEDIR[f]).join("\n")}` +
     (b ? "" : "\n\nYo escribo el título y la descripción, y te los enseño antes de publicar.") +
-    "\n\nPara dejarlo, escribe CANCELAR."
+    "\n\nPara dejarlo, escribe *cancelar*."
   )
 }
 
@@ -115,7 +119,7 @@ export function textoResumen(b: Borrador, fotos: { blanco: boolean | null }[]): 
     `📦 ${b.existencias} ${b.existencias === 1 ? "pieza" : "piezas"} · ${b.condicion[0].toUpperCase()}${b.condicion.slice(1)}\n` +
     `🚚 Paquete de ${b.largo_cm} × ${b.ancho_cm} × ${b.alto_cm} cm, ${b.peso_kg} kg\n📸 ${cuantasFotos(fotos.length)}\n\n${b.descripcion}` +
     (consejos.length ? `\n\n${consejos.map((c) => `💡 ${c}`).join("\n")}` : "") +
-    "\n\nResponde *SÍ* para publicarlo, escribe qué cambio (por ejemplo: precio 450) o CANCELAR."
+    "\n\nResponde *sí* para publicarlo, escribe qué cambio (por ejemplo: precio 450) o *cancelar*."
   )
 }
 
@@ -277,7 +281,7 @@ async function paso(scope: any, knex: any, logger: any, m: Mensaje, numero: stri
     if (enviosQueQuedanHoy() < RESERVA_ENVIOS()) {
       logger?.warn?.(`[producto-whatsapp] frenado: quedan ${enviosQueQuedanHoy()} mensajes de ${TOPE_DIA()} hoy y se reservan ${RESERVA_ENVIOS()}`)
       if (!pide) return false
-      await decir(knex, numero, `Hoy ya no puedo ayudarte a publicar por aquí. Hazlo en tu panel, o escríbeme VENDER mañana: ${PANEL}`)
+      await decir(knex, numero, `Hoy ya no puedo ayudarte a publicar por aquí. Hazlo en tu panel, o escríbeme *vender* mañana: ${PANEL}`)
       return true
     }
     await limpiarViejas(scope, knex).catch(() => null)
@@ -291,7 +295,7 @@ async function paso(scope: any, knex: any, logger: any, m: Mensaje, numero: stri
     await anotarEntrada(knex, numero, texto)
     await guardar(knex, s)
     if (esFoto) return agregarFoto(scope, knex, logger, s, m)
-    await decir(knex, numero, `¡Vamos a publicar tu producto! 📸 Mándame sus fotos (de 1 a ${MAX_FOTOS}). La primera es la principal; se ven mejor con fondo blanco.\n\nPara dejarlo, escribe CANCELAR.`)
+    await decir(knex, numero, `¡Vamos a publicar tu producto! 📸 Mándame sus fotos (de 1 a ${MAX_FOTOS}). La primera es la principal; se ven mejor con fondo blanco.\n\nPara dejarlo, escribe *cancelar*. Mayúsculas o minúsculas, da igual.`)
     return true
   }
 
@@ -335,12 +339,12 @@ async function paso(scope: any, knex: any, logger: any, m: Mensaje, numero: stri
     clearTimeout(esperas.get(numero))
     await anotarEntrada(knex, numero, texto)
     if (await knex(T_WA_PRODUCTO).where({ numero }).del()) await borrarFotos(scope, s)
-    await decir(knex, numero, "Listo, no publiqué nada. Cuando quieras, escríbeme VENDER.")
+    await decir(knex, numero, "Listo, no publiqué nada. Cuando quieras, escríbeme *vender*.")
     return true
   }
   if (quiereVender(texto)) {
     await anotarEntrada(knex, numero, texto)
-    await decir(knex, numero, s.datos.fotos.length ? "Tienes un producto a medias. Dime qué falta o qué cambio, o escribe CANCELAR para empezar otro." : `Mándame las fotos del producto (de 1 a ${MAX_FOTOS}).`)
+    await decir(knex, numero, s.datos.fotos.length ? "Tienes un producto a medias. Dime qué falta o qué cambio, o escribe *cancelar* para empezar otro." : `Mándame las fotos del producto (de 1 a ${MAX_FOTOS}).`)
     return true
   }
   if (s.paso === "confirmar" && diceSi(texto)) {
@@ -352,14 +356,14 @@ async function paso(scope: any, knex: any, logger: any, m: Mensaje, numero: stri
   if (s.paso === "confirmar" && diceNo(texto)) {
     await anotarEntrada(knex, numero, texto)
     await guardar(knex, s)
-    await decir(knex, numero, "Todavía no lo publico. Dime qué cambio (título, precio, descripción, fotos…) o escribe CANCELAR.")
+    await decir(knex, numero, "Todavía no lo publico. Dime qué cambio (título, precio, descripción, fotos…) o escribe *cancelar*.")
     return true
   }
   s.datos.textos = [...s.datos.textos, limpio.slice(0, 1000)].slice(-30)
   await guardar(knex, s)
   if (!s.datos.fotos.length) {
     await anotarEntrada(knex, numero, texto)
-    await decir(knex, numero, `Lo anoto. Ahora mándame las fotos del producto (de 1 a ${MAX_FOTOS}), o escribe CANCELAR.`)
+    await decir(knex, numero, `Lo anoto. Ahora mándame las fotos del producto (de 1 a ${MAX_FOTOS}), o escribe *cancelar*.`)
     return true
   }
   clearTimeout(esperas.get(numero))
@@ -419,7 +423,7 @@ function cuandoTerminen(scope: any, knex: any, logger: any, numero: string) {
         const s = await leer(knex, numero)
         if (!s) return
         if (s.paso === "preguntar") {
-          return decir(knex, numero, `📸 Recibí ${cuantasFotos(s.datos.pendientes?.length || 1)}. ¿Es un producto que quieres vender en HETNA? Responde *SÍ* y te ayudo a publicarlo. Si es para otra cosa, dime qué necesitas.`)
+          return decir(knex, numero, `📸 Recibí ${cuantasFotos(s.datos.pendientes?.length || 1)}. ¿Es un producto que quieres vender en HETNA? Responde *sí* y te ayudo a publicarlo. Si es para otra cosa, dime qué necesitas.`)
         }
         if (s.datos.fotos.length) await continuar(scope, knex, logger, s, null, async () => null)
       }).catch((e: Error) => logger?.warn?.(`[producto-whatsapp] ${e.message}`))
@@ -446,7 +450,7 @@ async function continuar(scope: any, knex: any, logger: any, s: Sesion, m: Mensa
     await knex(T_WA_PRODUCTO).where({ numero }).update({ paso, updated_at: new Date() })
     return true
   }
-  if (!d.fotos.length) return responder("No pude guardar tus fotos. Mándamelas otra vez, por favor, o escribe CANCELAR.", "fotos")
+  if (!d.fotos.length) return responder("No pude guardar tus fotos. Mándamelas otra vez, por favor, o escribe *cancelar*.", "fotos")
   if (!d.textos.length) return responder(textoPregunta(null, d.fotos.length), "datos")
   // Sólo agregó fotos a un borrador completo: no hace falta volver a redactar
   if (!m && d.borrador && !faltaEn(d.borrador).length) return responder(textoResumen(d.borrador, d.fotos), "confirmar")
@@ -509,7 +513,7 @@ async function publicar(scope: any, knex: any, logger: any, s: Sesion): Promise<
     const r = await publicarRapido(scope, sellerId, undefined, datos, "whatsapp")
     await sumarUso(knex, sellerId, "publicados").catch(() => null)
     logger?.info?.(`[producto-whatsapp] ${r.handle} del taller ${sellerId}`)
-    await decir(knex, numero, `✅ ¡Listo! Tu producto ya está a la venta:\n${STORE_URL}/mx/products/${r.handle}\n\nCompártelo con tus clientes. Para cambiar precio o existencias entra a tu panel. Para publicar otro, escribe VENDER.`).catch(() => null)
+    await decir(knex, numero, `✅ ¡Listo! Tu producto ya está a la venta:\n${STORE_URL}/mx/products/${r.handle}\n\nCompártelo con tus clientes. Para cambiar precio o existencias entra a tu panel. Para publicar otro, escribe *vender*.`).catch(() => null)
   } catch (e) {
     const conocido = e instanceof ErrorPublicar
     if (!conocido) logger?.error?.(`[producto-whatsapp] publicar ${sellerId}: ${(e as Error).message}`)
@@ -519,7 +523,7 @@ async function publicar(scope: any, knex: any, logger: any, s: Sesion): Promise<
       numero,
       conocido
         ? `${(e as Error).message} Dime el dato y lo corrijo.`
-        : `No pude terminar de publicarlo. Revisa en tu panel si ya aparece en Productos: ${VENDOR_URL}/products\nSi no está, responde SÍ y lo intento otra vez.`
+        : `No pude terminar de publicarlo. Revisa en tu panel si ya aparece en Productos: ${VENDOR_URL}/products\nSi no está, responde *sí* y lo intento otra vez.`
     )
   }
   return true
