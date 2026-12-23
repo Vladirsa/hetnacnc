@@ -6,6 +6,7 @@
 export const OPS_DE_CAPA: readonly (readonly [string, string])[] = [
   ["barrenos", "barrenado"],
   ["semitono", "puntos_v"],
+  ["foto", "foto_v"],
   ["grabado", "grabado_v"],
   ["cajeado", "cajeado"],
   ["corte", "corte"],
@@ -18,6 +19,7 @@ export function operacionesDeCapas(capas: string[], espesor: number): OpMotor[] 
   const hay = new Set(capas)
   const e = espesor > 0 ? espesor : 18
   return OPS_DE_CAPA.filter(([capa]) => hay.has(capa)).map(([capa, tipo]) => {
+    if (tipo === "foto_v") return { tipo, capa, diametro: 12, angulo: 90, profundidad: Math.min(4, e) }
     if (tipo === "puntos_v") return { tipo, capa, diametro: 12, angulo: 90, profundidad: Math.min(4, e) }
     if (tipo === "grabado_v") return { tipo, capa, diametro: 12, angulo: 90, profundidad: Math.min(4, e) }
     if (tipo === "cajeado") return { tipo, capa, diametro: 6, profundidad: Math.min(3, e) }

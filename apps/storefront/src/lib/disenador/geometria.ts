@@ -25,7 +25,7 @@ export type TextoMeta = { contenido: string; alto: number; fuente: string; espac
 export type Grosor = { pts: { t: number; w: number }[]; remate: "redondo" | "plano" | "cuadrado"; esquina: "redonda" | "recta" | "bisel" }
 export type Forma = { id: string; nodos: Nodo[]; cerrada: boolean; capa: string; grupo?: string; texto?: TextoMeta; inst?: { b: string }; grosor?: Grosor; relleno?: string; degradado?: { c2: string; angulo: number } }
 /** operacion: qué hace el CAM con esta capa (si falta, la operación es el id de la capa: corte, cajeado...). bloqueada: no se puede elegir ni editar. */
-export type Operacion = "corte" | "cajeado" | "grabado" | "barrenos" | "semitono" | "guia"
+export type Operacion = "corte" | "cajeado" | "grabado" | "barrenos" | "semitono" | "foto" | "guia"
 export type Capa = { id: string; nombre: string; color: string; visible: boolean; maquinar: boolean; bloqueada?: boolean; operacion?: Operacion }
 export const operacionDe = (c: Capa): string => c.operacion ?? c.id
 export type Hoja = { ancho: number; alto: number; espesor: number }

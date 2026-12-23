@@ -113,7 +113,7 @@ const POSTS_PLASMA: MaquinaCam["post"][] = ["mach3", "linuxcnc", "grbl", "mach3_
 const postValido = (tipo: MaquinaCam["tipo"], post: MaquinaCam["post"]) =>
   tipo === "laser" ? post === "laser_grbl" || post === "grbl" || post === "hpgl" : tipo === "plasma" ? POSTS_PLASMA.includes(post) : post !== "laser_grbl" && post !== "plasma_codigos_m"
 
-type TipoOp = "corte" | "fuera" | "dentro" | "linea" | "cajeado" | "grabado_v" | "barrenado" | "roscado" | "acanalado" | "textura" | "incrustacion_hembra" | "incrustacion_macho" | "planeado" | "chaflan" | "v_fondo" | "prisma" | "puntos_v" | "laser_corte" | "laser_linea" | "laser_relleno" | "plasma_corte"
+type TipoOp = "corte" | "fuera" | "dentro" | "linea" | "cajeado" | "grabado_v" | "barrenado" | "roscado" | "acanalado" | "textura" | "incrustacion_hembra" | "incrustacion_macho" | "planeado" | "chaflan" | "v_fondo" | "prisma" | "puntos_v" | "foto_v" | "laser_corte" | "laser_linea" | "laser_relleno" | "plasma_corte"
 const OPS_ROUTER: { id: TipoOp; nombre: string; nota: string }[] = [
   { id: "corte", nombre: "Corte de pieza", nota: "Barrenos por dentro y borde por fuera, con pestañas" },
   { id: "fuera", nombre: "Perfilado por fuera", nota: "La fresa va por fuera de la línea" },
@@ -131,6 +131,7 @@ const OPS_ROUTER: { id: TipoOp; nombre: string; nota: string }[] = [
   { id: "chaflan", nombre: "Chaflán", nota: "Bisel en la orilla con fresa en V, del ancho que pidas" },
   { id: "prisma", nombre: "Prisma (letras con lomo)", nota: "Letras y figuras en relieve con lomo afilado, talladas con fresa en V" },
   { id: "puntos_v", nombre: "Semitono: puntos con V", nota: "Un piquete de fresa en V por cada círculo; baja lo que pide su diámetro" },
+  { id: "foto_v", nombre: "Foto en V: líneas de ancho variable", nota: "La V sigue el centro de cada línea y baja más donde es ancha" },
 ]
 const OPS_LASER: { id: TipoOp; nombre: string; nota: string }[] = [
   { id: "laser_corte", nombre: "Corte", nota: "Corta los contornos cerrados" },
@@ -217,6 +218,7 @@ type Op = {
 const OPS_POR_CAPA: [string, TipoOp][] = [
   ["barrenos", "barrenado"],
   ["semitono", "puntos_v"],
+  ["foto", "foto_v"],
   ["grabado", "grabado_v"],
   ["cajeado", "cajeado"],
   ["corte", "corte"],
@@ -225,7 +227,7 @@ const CON_ACABADO: TipoOp[] = ["corte", "fuera", "dentro", "cajeado", "incrustac
 const CON_PESTANAS: TipoOp[] = ["corte", "fuera", "incrustacion_macho"]
 const CON_ALIVIO: TipoOp[] = ["corte", "fuera", "dentro", "cajeado", "incrustacion_hembra"]
 /** Operaciones que trabajan con fresa en V */
-const esV = (t: TipoOp) => t === "grabado_v" || t === "chaflan" || t === "prisma" || t === "puntos_v"
+const esV = (t: TipoOp) => t === "grabado_v" || t === "chaflan" || t === "prisma" || t === "puntos_v" || t === "foto_v"
 const sinCero = (v?: number) => (v && v > 0 ? String(v) : "")
 
 /** Quita el rótulo de material (se lee, no se maquina). Devuelve el mismo dibujo si no lo trae. */
@@ -238,7 +240,7 @@ const nuevaOp = (tipo: TipoOp, espesor: string): Op => ({
   capa: "",
   diametro: tipo === "prisma" ? "20" : esV(tipo) ? "12" : tipo === "planeado" ? "25" : "6",
   angulo: "90",
-  profundidad: tipo === "cajeado" || tipo === "acanalado" || tipo === "incrustacion_hembra" ? "3" : tipo === "grabado_v" || tipo === "prisma" || tipo === "puntos_v" ? "4" : tipo === "linea" || tipo === "planeado" ? "1" : tipo === "textura" ? "2" : espesor,
+  profundidad: tipo === "cajeado" || tipo === "acanalado" || tipo === "incrustacion_hembra" ? "3" : tipo === "grabado_v" || tipo === "prisma" || tipo === "puntos_v" || tipo === "foto_v" ? "4" : tipo === "linea" || tipo === "planeado" ? "1" : tipo === "textura" ? "2" : espesor,
   pestanas: CON_PESTANAS.includes(tipo),
   numPestanas: "4",
   piel: "",
@@ -1523,7 +1525,7 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
                     </Select>
                     <div className="grid grid-cols-2 gap-2">
                       <CampoNum etiqueta={esV(o.tipo) ? "Ø de la V" : "Ø fresa"} valor={o.diametro} cambiar={(v) => cambiarOp(i, { diametro: v, fresa: "", largoCorte: 0, numero: undefined, refrigerante: undefined, ajuste: undefined })} />
-                      {o.tipo !== "chaflan" && !(o.tipo === "prisma" && o.prismaCompleto !== false) && <CampoNum etiqueta={o.tipo === "grabado_v" || o.tipo === "puntos_v" ? "Prof. máxima" : o.tipo === "planeado" ? "Cuánto rebajar" : "Profundidad"} valor={o.profundidad} cambiar={(v) => cambiarOp(i, { profundidad: v })} />}
+                      {o.tipo !== "chaflan" && !(o.tipo === "prisma" && o.prismaCompleto !== false) && <CampoNum etiqueta={o.tipo === "grabado_v" || o.tipo === "puntos_v" || o.tipo === "foto_v" ? "Prof. máxima" : o.tipo === "planeado" ? "Cuánto rebajar" : "Profundidad"} valor={o.profundidad} cambiar={(v) => cambiarOp(i, { profundidad: v })} />}
                       {esV(o.tipo) && <CampoNum etiqueta="Ángulo" valor={o.angulo} cambiar={(v) => cambiarOp(i, { angulo: v })} sufijo="°" />}
                     </div>
                     {!esV(o.tipo) && o.largoCorte > 0 && numero(o.profundidad) > o.largoCorte && (
@@ -1531,9 +1533,14 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
                         <T>La profundidad es mayor que el largo de corte de esta fresa (</T><T>{o.largoCorte}</T> <T>mm): el zanco rozaría el material.</T>
                       </span>
                     )}
+                    {o.tipo === "foto_v" && (
+                      <span data-testid="nota-foto-v" className="text-[11.5px] leading-snug text-[#8A97AB]">
+                        <T>La V recorre el centro de cada línea y sube o baja para que el surco mida lo que la línea en cada punto. Las líneas se generan en Diseñar → Crear → Foto tallada. Si giras el dibujo, se tallan igual.</T>
+                      </span>
+                    )}
                     {o.tipo === "puntos_v" && (
                       <span data-testid="nota-semitono" className="text-[11.5px] leading-snug text-[#8A97AB]">
-                        <T>Cada círculo del dibujo es un piquete: la V baja justo lo necesario para que el punto mida lo que el círculo. Si un punto pide más que la profundidad máxima o que el ancho de la V, sale más chico y te lo aviso. Los puntos se generan en Diseñar → Crear → Semitono.</T>
+                        <T>Cada círculo del dibujo es un piquete: la V baja justo lo necesario para que el punto mida lo que el círculo. Si un punto pide más que la profundidad máxima o que el ancho de la V, sale más chico y te lo aviso. Los puntos se generan en Diseñar → Crear → Foto tallada.</T>
                       </span>
                     )}
                     {o.tipo === "grabado_v" && (

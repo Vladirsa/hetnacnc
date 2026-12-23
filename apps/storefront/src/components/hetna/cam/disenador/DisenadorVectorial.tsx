@@ -36,6 +36,7 @@ import { GADGETS, type Valores, valoresIniciales } from "@/lib/disenador/gadgets
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
 import { atajoVectric, type AccionVectric } from "@/lib/disenador/atajos-vectric"
 import { capasSinOperacion, configMecanizado, rutasDeTrayectoria } from "@/lib/disenador/mecanizado"
+import { formasDeFotoLineas, fotoLineas, type OpcionesFotoLineas } from "@/lib/disenador/fotoLineas"
 import { MAX_PUNTOS_SEMITONO, formasDeSemitono, profundidadDePunto, rejillaSemitono, semitono, type OpcionesSemitono } from "@/lib/disenador/semitono"
 import { leerProyecto } from "@/components/hetna/cam/proyecto-cam"
 import { alternarCompleta, usePantallaCompleta } from "@/components/hetna/cam/PantallaCompletaCam"
@@ -148,7 +149,7 @@ const PESTANAS: { id: Pestana; nombre: string; color: string; icono: string }[] 
 const TAB_DE: Record<string, Pestana> = {
   "Proyecto": "proyecto", "Información del modelo": "proyecto", "Capas": "proyecto", "Trayectorias": "proyecto",
   "Selección": "objeto", "Restricciones": "objeto", "Trazo (grosor)": "objeto", "Pincel": "objeto", "Color y regiones": "objeto", "Editar objetos": "objeto", "Alinear": "objeto",
-  "Biblioteca de formas": "crear", "Letra de una línea y plantilla (stencil)": "crear", "Gadgets": "crear", "Semitono (foto a puntos)": "crear", "Bloques reutilizables": "crear", "Copias a lo largo, dividir e inclinar": "crear", "Copias en fila": "crear", "Copias en rejilla": "crear", "Copias en círculo": "crear",
+  "Biblioteca de formas": "crear", "Letra de una línea y plantilla (stencil)": "crear", "Gadgets": "crear", "Foto tallada (puntos o líneas)": "crear", "Bloques reutilizables": "crear", "Copias a lo largo, dividir e inclinar": "crear", "Copias en fila": "crear", "Copias en rejilla": "crear", "Copias en círculo": "crear",
   "Combinar": "combinar", "Contorno paralelo (offset)": "combinar", "Fabricación": "combinar",
   "Diseño": "diseno", "Cotas y guías": "diseno", "Medidas con nombre (parámetros)": "diseno", "Imagen para calcar": "diseno",
   "Guardar y abrir": "archivo", "Historial de cambios": "archivo", "Archivo": "archivo",
@@ -369,6 +370,9 @@ export function DisenadorVectorial() {
   const fotoSemitono = useRef<{ g: Uint8Array; w: number; h: number } | null>(null)
   const [semiFoto, setSemiFoto] = useState<{ nombre: string; w: number; h: number } | null>(null)
   const [semi, setSemi] = useState({ ancho: "300", paso: "4", puntoMax: "3.6", puntoMin: "0.4", invertir: false, tresbolillo: true })
+  // modo de la foto tallada: puntos (semitono) o líneas de ancho variable (foto en V)
+  const [fotoModo, setFotoModo] = useState<"puntos" | "lineas">("puntos")
+  const [fotoLin, setFotoLin] = useState({ separacion: "3", anchoMax: "2.6", anchoMin: "0.25" })
 
   const svgRef = useRef<SVGSVGElement>(null)
   const arrastre = useRef<null | {
@@ -572,6 +576,28 @@ export function DisenadorVectorial() {
     ancho: Math.max(10, deU(semi.ancho) || 0), paso: Math.max(0.5, deU(semi.paso) || 0), puntoMax: Math.max(0.2, deU(semi.puntoMax) || 0),
     puntoMin: Math.max(0, deU(semi.puntoMin) || 0), invertir: semi.invertir, tresbolillo: semi.tresbolillo,
   })
+  const opcionesFotoLineas = (): OpcionesFotoLineas => ({
+    ancho: Math.max(10, deU(semi.ancho) || 0), separacion: Math.max(0.5, deU(fotoLin.separacion) || 0), anchoMax: Math.max(0.2, deU(fotoLin.anchoMax) || 0),
+    anchoMin: Math.max(0.06, deU(fotoLin.anchoMin) || 0), invertir: semi.invertir,
+  })
+  const generarFotoLineas = () => {
+    const foto = fotoSemitono.current
+    if (!foto) return setAviso("Primero elige una foto.")
+    const r = fotoLineas(foto.g, foto.w, foto.h, opcionesFotoLineas())
+    if (r.demasiado) return setAviso("La foto da demasiado detalle para tallarla en líneas. Sube la separación entre líneas o baja el ancho.")
+    if (!r.cintas.length) return setAviso("No salió ninguna línea: la foto es muy clara. Prueba con «Tallar lo claro» o baja el ancho mínimo.")
+    const existente = doc.capas.find((c) => operacionDe(c) === "foto")
+    const id = existente ? existente.id : `c${Date.now().toString(36)}`
+    const puestas = formasDeFotoLineas(r.cintas, id, nuevoId(), doc.hoja.ancho / 2 - r.ancho / 2, doc.hoja.alto / 2 - r.alto / 2)
+    cambiar((d) => ({
+      ...d,
+      capas: existente ? d.capas : [...d.capas, { id, nombre: t("Foto en V"), color: "#FB7185", visible: true, maquinar: true, operacion: "foto" as const }],
+      formas: [...d.formas, ...puestas],
+    }))
+    setSel(puestas.map((f) => f.id))
+    setAviso(`${t("Foto lista")}: ${puestas.length} ${t("líneas en la capa Foto en V. En Maquinar se tallan con «Foto en V».")}`)
+    setTimeout(() => ajustarVista(cajaDe(puestas)), 30)
+  }
   const generarSemitono = () => {
     const foto = fotoSemitono.current
     if (!foto) return setAviso("Primero elige una foto.")
@@ -1860,6 +1886,7 @@ export function DisenadorVectorial() {
     { op: "grabado", nombre: "Grabado en V", color: "#A855F7", icono: "M3 5l9 14 9-14M7 5l5 8 5-8", ayuda: "Marca líneas con fresa en V" },
     { op: "barrenos", nombre: "Barrenos", color: "#38BDF8", icono: "M12 12m-3 0a3 3 0 106 0 3 3 0 10-6 0M12 3v3M12 18v3M3 12h3M18 12h3", ayuda: "Hace agujeros en el centro de círculos" },
     { op: "semitono", nombre: "Semitono", color: "#F472B6", icono: "M6 6m-2 0a2 2 0 104 0 2 2 0 10-4 0M15 7m-3 0a3 3 0 106 0 3 3 0 10-6 0M7 16m-3 0a3 3 0 106 0 3 3 0 10-6 0M17 17m-1.500 0a1.500 1.500 0 103 0 1.500 1.500 0 10-3 0", ayuda: "Cada círculo es un piquete de fresa en V" },
+    { op: "foto", nombre: "Foto en V", color: "#FB7185", icono: "M3 7c4-2 6 2 9 0s5-2 9 0M3 12c4-3 6 3 9 0s5-3 9 0M3 17c4-1 6 1 9 0s5-1 9 0", ayuda: "Líneas de ancho variable: la V baja más donde son anchas" },
     { op: "guia", nombre: "Guía", color: "#94A3B8", icono: "M3 12h18M12 3v18", ayuda: "Solo de referencia: no se maquina" },
   ]
   const asignarOperacion = (op: Operacion) => {
@@ -3739,26 +3766,47 @@ export function DisenadorVectorial() {
         </Bloque>
 
         {/* opciones de la herramienta */}
-        <Bloque titulo="Semitono (foto a puntos)">
+        <Bloque titulo="Foto tallada (puntos o líneas)">
           <div data-testid="semitono" className="flex flex-col gap-1.5">
-            <Nota>Convierte una foto en puntos: donde la foto es oscura el punto es grande. Se tallan con fresa en V, un piquete por punto. Luce en tablero pintado o melamina de color con centro de otro tono.</Nota>
+            <Nota>Convierte una foto en puntos o en líneas: donde la foto es oscura el punto es grande o la línea ancha. Se tallan con fresa en V. Luce en tablero pintado o melamina de color con centro de otro tono.</Nota>
             <input ref={entradaSemitono} type="file" accept="image/*" className="hidden" onChange={(e) => { cargarFotoSemitono(e.target.files?.[0]); e.target.value = "" }} />
             <BotonPanel onClick={() => entradaSemitono.current?.click()}>{semiFoto ? "Cambiar la foto" : "Elegir una foto"}</BotonPanel>
             {semiFoto && (
               <>
                 <span className="truncate text-[11.5px] text-[#8A97AB]">{semiFoto.nombre}</span>
+                <div className="grid grid-cols-2 gap-1" data-testid="foto-modo">
+                  {(["puntos", "lineas"] as const).map((m) => (
+                    <button key={m} type="button" data-testid={`foto-modo-${m}`} onClick={() => setFotoModo(m)} className={`rounded-[7px] border px-2 py-1.5 text-[12px] font-semibold ${fotoModo === m ? "border-[#F07A1A] bg-[#F07A1A]/15 text-white" : "border-[#2B3648] text-[#C9D2E0] hover:border-[#F28A3C]"}`}>
+                      <T>{m === "puntos" ? "Puntos (semitono)" : "Líneas (foto en V)"}</T>
+                    </button>
+                  ))}
+                </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   <Num etiqueta="Ancho final" valor={semi.ancho} sufijo={sufijo} cambiar={(v) => setSemi({ ...semi, ancho: v })} />
-                  <Num etiqueta="Separación entre puntos" valor={semi.paso} sufijo={sufijo} cambiar={(v) => setSemi({ ...semi, paso: v })} />
-                  <Num etiqueta="Punto más grande" valor={semi.puntoMax} sufijo={sufijo} cambiar={(v) => setSemi({ ...semi, puntoMax: v })} />
-                  <Num etiqueta="Punto más chico" valor={semi.puntoMin} sufijo={sufijo} cambiar={(v) => setSemi({ ...semi, puntoMin: v })} />
+                  {fotoModo === "puntos" ? (
+                    <>
+                      <Num etiqueta="Separación entre puntos" valor={semi.paso} sufijo={sufijo} cambiar={(v) => setSemi({ ...semi, paso: v })} />
+                      <Num etiqueta="Punto más grande" valor={semi.puntoMax} sufijo={sufijo} cambiar={(v) => setSemi({ ...semi, puntoMax: v })} />
+                      <Num etiqueta="Punto más chico" valor={semi.puntoMin} sufijo={sufijo} cambiar={(v) => setSemi({ ...semi, puntoMin: v })} />
+                    </>
+                  ) : (
+                    <>
+                      <Num etiqueta="Separación entre líneas" valor={fotoLin.separacion} sufijo={sufijo} cambiar={(v) => setFotoLin({ ...fotoLin, separacion: v })} />
+                      <Num etiqueta="Surco más ancho" valor={fotoLin.anchoMax} sufijo={sufijo} cambiar={(v) => setFotoLin({ ...fotoLin, anchoMax: v })} />
+                      <Num etiqueta="Surco más delgado" valor={fotoLin.anchoMin} sufijo={sufijo} cambiar={(v) => setFotoLin({ ...fotoLin, anchoMin: v })} />
+                    </>
+                  )}
                 </div>
-                <Casilla activo={semi.tresbolillo} cambiar={(v) => setSemi({ ...semi, tresbolillo: v })}>
-                  <T>Renglones alternados (se ve más parejo)</T>
-                </Casilla>
+                {fotoModo === "puntos" && (
+                  <Casilla activo={semi.tresbolillo} cambiar={(v) => setSemi({ ...semi, tresbolillo: v })}>
+                    <T>Renglones alternados (se ve más parejo)</T>
+                  </Casilla>
+                )}
                 <Casilla activo={semi.invertir} cambiar={(v) => setSemi({ ...semi, invertir: v })}>
                   <T>Tallar lo claro (material oscuro con centro claro)</T>
                 </Casilla>
+                {fotoModo === "puntos" ? (
+                  <>
                 {(() => {
                   const o = opcionesSemitono()
                   const r = rejillaSemitono(semiFoto.w, semiFoto.h, o)
@@ -3771,7 +3819,23 @@ export function DisenadorVectorial() {
                     </span>
                   )
                 })()}
-                <BotonPanel onClick={generarSemitono}>Generar los puntos</BotonPanel>
+                    <BotonPanel onClick={generarSemitono}>Generar los puntos</BotonPanel>
+                  </>
+                ) : (
+                  <>
+                    {(() => {
+                      const o = opcionesFotoLineas()
+                      const alto = (o.ancho * semiFoto.h) / semiFoto.w
+                      const hondo = profundidadDePunto(Math.min(o.anchoMax, o.separacion), 90)
+                      return (
+                        <span data-testid="foto-lineas-resumen" className="rounded-[6px] bg-[#151C27] px-2 py-1 text-[11.5px] leading-snug text-[#C9D2E0]">
+                          {`${enU(o.ancho)} × ${enU(+alto.toFixed(1))} ${sufijo} · ${Math.max(1, Math.floor(alto / o.separacion))} ${t("renglones")} · ${t("con V de 90° el surco más ancho baja")} ${hondo.toFixed(1)} mm`}
+                        </span>
+                      )
+                    })()}
+                    <BotonPanel onClick={generarFotoLineas}>Generar las líneas</BotonPanel>
+                  </>
+                )}
               </>
             )}
           </div>
@@ -4280,7 +4344,7 @@ export function DisenadorVectorial() {
                   aria-label={t("Qué hace en el CAM")}
                   className="h-6 min-w-0 rounded-[4px] border border-white/10 bg-[#0D1015] px-0.5 text-[11px] text-white"
                 >
-                  {([["corte", "Corte"], ["cajeado", "Cajeado"], ["grabado", "Grabado"], ["barrenos", "Barrenos"], ["semitono", "Semitono"], ["guia", "Guía"]] as const).map(([v, n]) => (
+                  {([["corte", "Corte"], ["cajeado", "Cajeado"], ["grabado", "Grabado"], ["barrenos", "Barrenos"], ["semitono", "Semitono"], ["foto", "Foto en V"], ["guia", "Guía"]] as const).map(([v, n]) => (
                     <option key={v} value={v}>{t(n)}</option>
                   ))}
                 </select>
@@ -4323,7 +4387,7 @@ export function DisenadorVectorial() {
                     }}
                     className="campo"
                   >
-                    {([["corte", "Corte (perfil)"], ["cajeado", "Cajeado"], ["grabado", "Grabado"], ["barrenos", "Barrenos"], ["semitono", "Semitono"], ["guia", "Guía (no se maquina)"]] as const).map(([v, n]) => (
+                    {([["corte", "Corte (perfil)"], ["cajeado", "Cajeado"], ["grabado", "Grabado"], ["barrenos", "Barrenos"], ["semitono", "Semitono"], ["foto", "Foto en V"], ["guia", "Guía (no se maquina)"]] as const).map(([v, n]) => (
                       <option key={v} value={v}>
                         {t(n)}
                       </option>

@@ -48,7 +48,7 @@ TOL = 0.05  # mm al pasar curvas a rectas
 UNIR = 0.02  # mm para unir trazos sueltos punta con punta
 MAX_LINEAS = 400_000  # G-code demasiado grande = algo salió mal (relleno o V muy finos)
 
-TIPOS_ROUTER = {"corte", "fuera", "dentro", "linea", "cajeado", "grabado_v", "barrenado", "roscado", "acanalado", "textura", "incrustacion_hembra", "incrustacion_macho", "planeado", "chaflan", "v_fondo", "prisma", "puntos_v"}
+TIPOS_ROUTER = {"corte", "fuera", "dentro", "linea", "cajeado", "grabado_v", "barrenado", "roscado", "acanalado", "textura", "incrustacion_hembra", "incrustacion_macho", "planeado", "chaflan", "v_fondo", "prisma", "puntos_v", "foto_v"}
 TIPOS_LASER = {"laser_corte", "laser_linea", "laser_relleno"}
 TIPOS_PLASMA = {"plasma_corte"}
 
@@ -70,6 +70,7 @@ NOMBRES = {
     "v_fondo": "Grabado en V: vaciar el fondo",
     "prisma": "Prisma",
     "puntos_v": "Semitono: puntos con V",
+    "foto_v": "Foto en V: líneas de ancho variable",
     "laser_corte": "Láser: corte",
     "laser_linea": "Láser: línea",
     "laser_relleno": "Láser: relleno",
@@ -1512,6 +1513,111 @@ def op_grabado_v(g, polys, angulo, prof_max, receta, avisos, r_desbaste=0.0):
     return 1 if niveles else 0
 
 
+def _eje_de_cinta(pts):
+    """Eje de una «cinta» (figura larga y simétrica respecto a su línea central): la lista de
+    (x, y, ancho) a lo largo de su centro. Cada estación del eje tiene un punto de cada lado de la
+    cinta; el ancho es la distancia entre ellos. None si la figura no tiene esa forma."""
+    n = len(pts)
+    if n < 4:
+        return None
+    mx, my = sum(p[0] for p in pts) / n, sum(p[1] for p in pts) / n
+    sxx = sum((p[0] - mx) ** 2 for p in pts)
+    syy = sum((p[1] - my) ** 2 for p in pts)
+    sxy = sum((p[0] - mx) * (p[1] - my) for p in pts)
+    a = 0.5 * math.atan2(2 * sxy, sxx - syy)  # dirección en la que la figura es más larga
+    dx, dy = math.cos(a), math.sin(a)
+    # Estaciones: los puntos que caen a la misma distancia a lo largo del eje (uno de cada orilla).
+    # Se agrupan por cercanía, no redondeando: redondear separa a dos puntos que caen justo en .xx5
+    proyectados = sorted(((x - mx) * dx + (y - my) * dy, -(x - mx) * dy + (y - my) * dx) for x, y in pts)
+    estaciones: dict[float, list[float]] = {}
+    inicio = None
+    for s_, t_ in proyectados:
+        if inicio is None or s_ - inicio > 0.02:
+            inicio = s_
+        estaciones.setdefault(inicio, []).append(t_)
+    if len(estaciones) < 2:
+        return None
+    # una cinta tiene uno o dos puntos por estación; si hay muchas con más, es otra figura
+    if sum(1 for v in estaciones.values() if len(v) > 2) > len(estaciones) / 4:
+        return None
+    largo = max(estaciones) - min(estaciones)
+    ancho = max(max(v) - min(v) for v in estaciones.values())
+    # una cinta es larga (al menos 3 veces su ancho), casi todas sus estaciones tienen sus dos orillas
+    # y su centro es una recta: un contorno cualquiera no pasa estas tres pruebas
+    if largo < 3 * ancho:
+        return None
+    if sum(1 for v in estaciones.values() if len(v) == 2) < 0.6 * len(estaciones):
+        return None
+    centros = [(max(v) + min(v)) / 2 for v in estaciones.values()]
+    if max(centros) - min(centros) > 0.05:
+        return None
+    eje = []
+    for s_ in sorted(estaciones):
+        v = estaciones[s_]
+        tc = (max(v) + min(v)) / 2
+        eje.append((mx + s_ * dx - tc * dy, my + s_ * dy + tc * dx, max(v) - min(v)))
+    return eje
+
+
+def op_foto_v(g, trazos, diam, angulo, prof_max, receta, avisos):
+    """Foto en V: cada «cinta» del dibujo (línea de ancho variable generada de una foto) se talla
+    siguiendo su centro con la fresa en V; la profundidad sube y baja para que el surco mida lo
+    que la cinta en cada punto (h = medio ancho / tan(ángulo/2)): zona oscura = surco ancho.
+    Devuelve (surcos hechos, profundidad del más hondo)."""
+    t = _tan_v(angulo)
+    h_tope = min(prof_max, (diam / 2) / t)
+    ejes, otros = [], 0
+    for tr in trazos:
+        eje = _eje_de_cinta(tr.pts) if tr.cerrado else None
+        if not eje:
+            otros += 1
+            continue
+        ejes.append(eje)
+    if otros:
+        avisos.append(f"Foto en V: {otros} figura(s) no son líneas de foto y se omitieron. Las líneas se generan en Diseñar → Foto tallada.")
+    if not ejes:
+        return 0, 0.0
+    recortado = False
+    # Zigzag por renglones (en la dirección de las líneas): se ordena con el marco de la primera cinta
+    x0, y0, _ = ejes[0][0]
+    x1, y1, _ = ejes[0][-1]
+    L = math.hypot(x1 - x0, y1 - y0) or 1.0
+    dx, dy = (x1 - x0) / L, (y1 - y0) / L
+    a_lo_largo = lambda p: p[0] * dx + p[1] * dy  # noqa: E731
+    de_lado = lambda p: -p[0] * dy + p[1] * dx  # noqa: E731
+    renglones: dict[float, list] = {}
+    for eje in ejes:
+        if a_lo_largo(eje[0]) > a_lo_largo(eje[-1]):
+            eje = eje[::-1]
+        renglones.setdefault(round(sum(de_lado(p) for p in eje) / len(eje), 1), []).append(eje)
+    hondo_max, hechos = 0.0, 0
+    for n, k in enumerate(sorted(renglones)):
+        fila = sorted(renglones[k], key=lambda e: a_lo_largo(e[0]))
+        if n % 2:
+            fila = [e[::-1] for e in fila[::-1]]
+        for eje in fila:
+            zs = []
+            for _, _, w in eje:
+                h = (w / 2) / t
+                if h > h_tope + 1e-6:
+                    recortado = True
+                    h = h_tope
+                zs.append(-h)
+            g.ir(eje[0][0], eje[0][1])
+            if not g.sinz and g.z > 0.5:
+                g.emitir("G0 Z0.500")
+                g.z = 0.5
+            g.bajar(min(0.0, zs[0]), receta["penetracion"])
+            for (x, y, _), z in zip(eje[1:], zs[1:]):
+                g.mover(x, y, receta["avance"], z)
+            g.subir()
+            hondo_max = max(hondo_max, -min(zs))
+            hechos += 1
+    if recortado:
+        avisos.append(f"Foto en V: hay surcos que piden más de lo que da la fresa o la profundidad máxima ({h_tope:.2f} mm): salen más angostos que en el dibujo. Usa una V más ancha, sube la profundidad o baja el ancho máximo de las líneas.")
+    return hechos, hondo_max
+
+
 def op_puntos_v(g, polys, diam, angulo, prof_max, receta, avisos):
     """Semitono: cada círculo del dibujo se vuelve un piquete de la fresa en V. La V baja justo
     lo necesario para que el punto mida lo que el círculo (h = radio / tan(ángulo/2)): círculos
@@ -1536,7 +1642,7 @@ def op_puntos_v(g, polys, diam, angulo, prof_max, receta, avisos):
         c = p.centroid
         puntos.append((c.x, c.y, h))
     if otros:
-        avisos.append(f"Semitono: {otros} figura(s) no son círculos y se omitieron. Los puntos se generan en Diseñar → Semitono.")
+        avisos.append(f"Semitono: {otros} figura(s) no son círculos y se omitieron. Los puntos se generan en Diseñar → Foto tallada.")
     if recortados:
         avisos.append(f"Semitono: {recortados} punto(s) piden más de lo que da la fresa o la profundidad máxima ({h_tope:.2f} mm): salen más chicos que en el dibujo. Usa una V más ancha, sube la profundidad o baja el diámetro máximo de los puntos.")
     if not puntos:
@@ -2091,7 +2197,7 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
             if tipo in TIPOS_ROUTER:
                 diam = float(op.get("diametro", 6))
                 # las fresas de planear y las V anchas pasan de los 30 mm de una fresa común
-                diam_max = 80 if tipo in ("planeado", "chaflan", "prisma", "puntos_v") else 30
+                diam_max = 80 if tipo in ("planeado", "chaflan", "prisma", "puntos_v", "foto_v") else 30
                 if not (0.1 <= diam <= diam_max):
                     return error("entrada_invalida", f"Operación {i}: diámetro de fresa no válido.", f"Captúralo en mm, entre 0.1 y {diam_max}.")
                 # Para la simulación del material quitado (leer-gcode.ts)
@@ -2142,11 +2248,11 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                     largo_filo = float(op.get("largo_corte") or 0)
                 except (TypeError, ValueError):
                     largo_filo = 0
-                if tipo not in ("grabado_v", "chaflan", "prisma", "puntos_v") and math.isfinite(largo_filo) and 0 < largo_filo < prof - 0.01:
+                if tipo not in ("grabado_v", "chaflan", "prisma", "puntos_v", "foto_v") and math.isfinite(largo_filo) and 0 < largo_filo < prof - 0.01:
                     avisos.append(f"{nombre}: la profundidad ({prof:g} mm) es mayor que el largo de corte de la fresa ({largo_filo:g} mm): el zanco rozaría el material. Usa una fresa de filo más largo.")
                 # La herramienta es el diámetro y si es recta o en V (no las
                 # rpm: una recta de 8 y una V de 12 giran igual en la tabla).
-                en_v = tipo in ("grabado_v", "chaflan", "prisma", "puntos_v")
+                en_v = tipo in ("grabado_v", "chaflan", "prisma", "puntos_v", "foto_v")
                 herramienta = (round(diam, 3), "v", float(op.get("angulo", 90))) if en_v else (round(diam, 3), "recta")
                 try:
                     num_t = int(op.get("numero") or 0)
@@ -2276,6 +2382,10 @@ def generar(ruta_dxf: str, ruta_salida: str, config: dict) -> dict:
                     if not (math.isfinite(r_des) and 0 <= r_des <= 15):
                         return error("entrada_invalida", f"Operación {i}: el diámetro de la fresa de desbaste no es válido.", "Captúralo en mm, entre 1 y 30, o deja apagado el vaciado del fondo.")
                     figuras = op_grabado_v(g, polys, float(op.get("angulo", 90)), prof, receta, avisos, r_des)
+                elif tipo == "foto_v":
+                    figuras, nota_foto = op_foto_v(g, sel, diam, float(op.get("angulo", 90)), prof, receta, avisos)
+                    if figuras:
+                        g.c(f"Foto en V: {figuras} surcos; el mas hondo baja {nota_foto:.3f} mm")
                 elif tipo == "puntos_v":
                     figuras, nota_puntos = op_puntos_v(g, polys, diam, float(op.get("angulo", 90)), prof, receta, avisos)
                     if figuras:
