@@ -328,7 +328,9 @@ function renderReport(){
   const s5=res.stats5;const axes=KIN_AXES[m.kin];const feedPts=S.moves.filter(x=>x.t==='F').length;
   const collPts=S.moves.filter(x=>x.t!=='R'&&x.st>=2).length+ (st.skip&&s5?s5.coll:0);
   const k=[];
-  k.push({l:'Tiempo estimado',v:fmtTime(js.total)});
+  if(typeof syncDinUI==='function')syncDinUI();
+  k.push({l:'Tiempo real estimado',v:fmtTime(js.total)});
+  if(js.totalPapel>0)k.push({l:'Distancia ÷ avance',v:fmtTime(js.totalPapel)});
   if(js.changes)k.push({l:'Cambios de fresa',v:String(js.changes)});
   k.push({l:'Corte',v:`${nf(js.lenCut/1000,1)} m`});
   k.push({l:'Puntos de corte',v:feedPts.toLocaleString('es-MX')});
