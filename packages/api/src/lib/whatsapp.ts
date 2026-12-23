@@ -436,7 +436,7 @@ export async function resumenWhatsapp(knex: any) {
       conexion = `sin respuesta (${(e as Error).message.slice(0, 60)})`
     }
   }
-  return { configurado: whatsappListo(), numero_hetna: numeroHetna() || null, conexion, verificados: Number(r.verificados), talleres: Number(r.talleres), clientes: Number(r.clientes), bajas: Number(r.bajas), tope_dia: TOPE_DIA() }
+  return { configurado: whatsappListo(), numero_hetna: numeroHetna() || null, conexion, verificados: Number(r.verificados), talleres: Number(r.talleres), clientes: Number(r.clientes), bajas: Number(r.bajas), tope_dia: TOPE_DIA(), enviados_hoy: TOPE_DIA() - enviosQueQuedanHoy() }
 }
 
 // ---------------------------------------------------------------------
