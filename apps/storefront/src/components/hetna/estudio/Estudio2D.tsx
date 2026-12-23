@@ -106,6 +106,7 @@ export function Estudio2D({
   sinDeshacer,
   textoFabricar,
   kerfPropio = false,
+  celular,
 }: {
   titulo: string
   acento?: string
@@ -162,6 +163,9 @@ export function Estudio2D({
   cantidadFabricar?: string
   /** la herramienta trae su propio deshacer (p. ej. Tableros): no se pone el de la barra */
   sinDeshacer?: boolean
+  /** Celular: la herramienta parte su panel en pestañas. `fila` va pegada a la vista (que se queda
+   *  fija arriba, más alta) y `exportar` dice si se ve lo de descargar y mandar a fabricar. */
+  celular?: { fila: React.ReactNode; exportar: boolean }
 }) {
   // herramienta: el slug de /disenar/[herramienta], para "Mándamelo por correo"
   // (el servidor rechaza un slug que no está en su lista)
@@ -596,7 +600,7 @@ export function Estudio2D({
       className={`flex flex-col bg-[#0D1015] text-white lg:flex-row ${completa ? "fixed inset-0 z-[45] h-dvh overflow-hidden overscroll-contain" : "min-h-[calc(100dvh-3.5rem)]"}`}
     >
       <aside ref={asideRef} className={`${completa && sinIzq ? "lg:hidden " : ""}order-2 flex w-full flex-col gap-4 [&_button]:scroll-mt-[40vh] [&_select]:scroll-mt-[40vh] border-t border-[#1F2937] lg:order-none lg:border-t-0 bg-[#111722] p-4 lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))] lg:w-[300px] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r xl:w-[330px]`}>
-        <div className="flex items-center gap-3">
+        <div className={`items-center gap-3 ${celular ? "hidden lg:flex" : "flex"}`}>
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-[#C2560A]/20 text-[#F28A3C]">{icono}</span>
           <div className="min-w-0">
             <h1 className="m-0 text-[16px] font-bold">
@@ -615,7 +619,7 @@ export function Estudio2D({
 
       {/* En el celular la vista va arriba y fija: se ve cada cambio del panel */}
       {/* Ronda 21 (kevin): la vista fija de 34vh tapaba «Maquinar en CAM 2D» y la cama al bajar; más baja en el celular */}
-      <section className={`order-1 flex flex-col bg-[#0D1015] lg:[&_[data-visor-completa]]:hidden lg:static lg:order-none lg:h-auto lg:max-h-none lg:min-h-[60vh] lg:min-w-0 lg:flex-1 ${enSim ? "relative" : "sticky top-14 z-10 h-[26vh] max-h-[230px] sm:h-[34vh] sm:max-h-[300px]"}`}>
+      <section data-visor-celular={celular ? "" : undefined} className={`order-1 flex flex-col bg-[#0D1015] lg:[&_[data-visor-completa]]:hidden lg:static lg:order-none lg:h-auto lg:max-h-none lg:min-h-[60vh] lg:min-w-0 lg:flex-1 ${enSim ? "relative" : celular ? "sticky top-[var(--tope-visor,3.5rem)] z-10 h-[42dvh] max-h-[400px] min-h-[270px]" : "sticky top-14 z-10 h-[26vh] max-h-[230px] sm:h-[34vh] sm:max-h-[300px]"}`}>
         <div className="flex items-center gap-1 overflow-x-auto border-b border-[#1F2937] bg-[#0F141C] px-3 py-2 text-[12.5px] text-[#8A97AB]">
           {pestanas.length > 1 ? (
             <div className="mr-auto flex gap-1" role="tablist">
@@ -768,7 +772,7 @@ export function Estudio2D({
           )}
         </div>
         {/* en el celular, un solo renglón deslizable: con varios renglones la vista se quedaba sin alto */}
-        <div className="flex gap-x-5 gap-y-1 overflow-x-auto whitespace-nowrap border-t border-[#1F2937] bg-[#0F141C] px-4 py-2 text-[12.5px] text-[#8A97AB] lg:flex-wrap lg:overflow-visible lg:whitespace-normal">
+        <div className={`${celular ? "hidden lg:flex" : "flex"} gap-x-5 gap-y-1 overflow-x-auto whitespace-nowrap border-t border-[#1F2937] bg-[#0F141C] px-4 py-2 text-[12.5px] text-[#8A97AB] lg:flex-wrap lg:overflow-visible lg:whitespace-normal`}>
           {medidas && (
             <span>
               <T>Medidas:</T> <b className="text-white">{Math.round(ancho * 10) / 10} × {Math.round(alto * 10) / 10} <T>mm</T></b>
@@ -795,18 +799,19 @@ export function Estudio2D({
             </span>
           ))}
         </div>
+        {celular?.fila}
       </section>
 
       {/* Derecha (computadora): exportar y fabricar, como el panel de salida de un
           programa de dibujo. En el celular va después de los parámetros, como antes. */}
       <aside
         aria-label={tr("Exportar y fabricar")}
-        className={`${completa && sinDer ? "lg:hidden " : ""}order-3 flex w-full flex-col gap-4 [&_button]:scroll-mt-[40vh] [&_select]:scroll-mt-[40vh] bg-[#111722] px-4 pb-4 lg:order-none lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))] lg:w-[280px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-[#1F2937] lg:pt-4 xl:w-[300px]`}
+        className={`${completa && sinDer ? "lg:hidden " : ""}${celular ? (celular.exportar ? "order-1 flex pt-4" : "order-3 hidden lg:flex") : "order-3 flex"} w-full flex-col gap-4 [&_button]:scroll-mt-[40vh] [&_select]:scroll-mt-[40vh] bg-[#111722] px-4 pb-4 lg:order-none lg:sticky lg:top-[var(--alto-barra,3.5rem)] lg:max-h-[calc(100dvh-var(--alto-barra,3.5rem))] lg:w-[280px] lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-[#1F2937] lg:pt-4 xl:w-[300px]`}
       >
         <h2 className="m-0 hidden text-[12px] font-bold uppercase tracking-wide text-[#8A97AB] lg:block"><T>Exportar y fabricar</T></h2>
         {/* Resumen del diseño: antes iba abajo de la vista y le quitaba alto al dibujo */}
         {datos.length > 0 && (
-          <details className="hidden rounded-[12px] border border-[#1F2937] bg-[#0F151E] p-3 text-[12.5px] text-[#8A97AB] lg:block" ref={(el) => {
+          <details className={`${celular ? "" : "hidden lg:block"} rounded-[12px] border border-[#1F2937] bg-[#0F151E] p-3 text-[12.5px] text-[#8A97AB]`} ref={(el) => {
             // abierto o cerrado sólo al aparecer: después manda el cliente
             if (el && !el.dataset.listo) {
               el.dataset.listo = "1"

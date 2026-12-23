@@ -15,12 +15,15 @@ import { BibliotecaHerrajes } from "../BibliotecaHerrajes"
 import { precioInicialHoja } from "@/lib/generador/presupuestoMueble"
 
 import { medidaTablero } from "./base"
+import { BarraCelular, EnCelular } from "./Celular"
 import type { EditorMueble } from "./useEditorMueble"
 
 export function PanelEditar({ g }: { g: EditorMueble }) {
   const { siguen, setSiguen, moverSel, abrir, acomodar, acomodo, agregarComp, agregarTablero, aplicar, avisoCotiz, avisoDoc, avisoPrecios, avisoPresu, avisoRegistro, base, cambiar, cambiarGrosor, clave, cliente, copias, costo, cotizarMueble, datosDoc, deshacer, enviandoCotiz, esEjemplo, futuro, herraje, herrajes, hueco, locale, m, material, nombre, nombreUnion, pagados, pasado, pesos, precios, presu, punto, registrarEnCotizador, registro, rehacer, revisandoPresu, sel, selT, setAcomodar, setCliente, setHerraje, setHueco, setPrecios, setPresu, setUnion, setWhatsCliente, traerPreciosCotizador, union, v, verPresupuesto, whatsCliente } = g
   return (
     <>
+      <EnCelular g={g} en="editar">
+      <BarraCelular g={g} />
       <div className="rounded-[10px] border border-[#2A3546] bg-[#141B26] p-3 text-[12.5px] text-[#C9D2E0]">
         <b className="text-white">{nombre}.</b> {m.piezas.length} piezas, {m.uniones} uniones {union === "espiga" ? "de caja y espiga, sin tornillos" : union === "dedos" ? "de dedos en las esquinas (y caja y espiga en las T), sin tornillos" : `con ${nombreUnion.toLowerCase()}`}.
         {esEjemplo && " Es un ejemplo: sube tu imagen para reemplazarlo."}
@@ -30,11 +33,11 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
         <span className="text-[12px] text-[#8A97AB]">
           Toca una pieza para seleccionarla. Arrastra una de sus caras para estirarla; la cara grande la mueve completa. Se pega sola al acercarla a otra (con Shift no se pega y avanza de 1 en 1 mm). El punto azul marca dónde se agrega o se abre un hueco.
         </span>
-        <div className="flex gap-2">
+        <div className="flex gap-2 max-lg:hidden">
           <button type="button" disabled={!pasado.length} onClick={deshacer} className="flex-1 rounded-[8px] bg-[#1C2431] px-2 py-2 text-[12.5px] font-semibold text-[#C9D2E0] hover:bg-[#243045] disabled:opacity-40">↶ Deshacer</button>
           <button type="button" disabled={!futuro.length} onClick={rehacer} className="flex-1 rounded-[8px] bg-[#1C2431] px-2 py-2 text-[12.5px] font-semibold text-[#C9D2E0] hover:bg-[#243045] disabled:opacity-40">↷ Rehacer</button>
         </div>
-        <label className="flex min-h-[40px] items-center justify-between gap-2 rounded-[8px] bg-[#141B26] px-2.5 py-1.5 text-[12.5px] text-[#C9D2E0]">
+        <label className="flex min-h-[40px] items-center justify-between gap-2 rounded-[8px] max-lg:hidden bg-[#141B26] px-2.5 py-1.5 text-[12.5px] text-[#C9D2E0]">
           <span>
             <b className="text-white">Las piezas vecinas siguen</b>
             <span className="block text-[11.5px] text-[#8A97AB]">Al mover un costado, techo, piso, división o repisa, lo que llega a él se estira.</span>
@@ -113,14 +116,14 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
                 ))}
               </div>
             )}
-            <div className="grid grid-cols-3 gap-1.5 text-[12px]">
+            <div className="grid grid-cols-3 gap-1.5 text-[12px] max-lg:hidden">
               {([[0, "←", -10], [0, "→", 10], [2, "↑", 10], [2, "↓", -10], [1, "Al frente", -10], [1, "Atrás", 10]] as const).map(([eje, t, d]) => (
                 <button key={t} type="button" onClick={() => moverSel(eje, d)} className="rounded-[7px] bg-[#1C2431] px-1.5 py-1.5 font-semibold text-[#C9D2E0] hover:bg-[#243045]" title={`Mover 10 mm`}>
                   {t}
                 </button>
               ))}
             </div>
-            <div className="flex gap-1.5">
+            <div className="flex gap-1.5 max-lg:hidden">
               <button type="button" onClick={() => aplicar((ts) => duplicar(ts, sel), base().length)} className="flex-1 rounded-[7px] bg-[#1C2431] px-2 py-1.5 text-[12.5px] font-semibold text-[#C9D2E0] hover:bg-[#243045]">Duplicar</button>
               <button type="button" onClick={() => aplicar((ts) => quitar(ts, sel), null)} className="flex-1 rounded-[7px] bg-[#2A1C1C] px-2 py-1.5 text-[12.5px] font-semibold text-[#F6B8AE] hover:bg-[#3A2222]">Quitar</button>
             </div>
@@ -154,6 +157,9 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
         </span>
       </Seccion>
 
+      </EnCelular>
+
+      <EnCelular g={g} en="material">
       <Seccion titulo="Uniones">
         <div className="grid grid-cols-2 gap-2">
           {UNIONES.map((x) => (
@@ -200,6 +206,9 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
         )}
       </Seccion>
 
+      </EnCelular>
+
+      <EnCelular g={g} en="costo">
       <div id="costo-mueble" className="scroll-mt-20" />
       <Seccion titulo="Costo del mueble">
         <span className="text-[11.5px] text-[#8A97AB]">
@@ -377,6 +386,7 @@ export function PanelEditar({ g }: { g: EditorMueble }) {
         </div>
         {avisoDoc && <span className="text-[12px] text-[#F6D58E]">{avisoDoc}</span>}
       </Seccion>
+      </EnCelular>
     </>
   )
 }

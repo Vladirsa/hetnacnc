@@ -10,9 +10,9 @@ import { MedidaJalada } from "./MedidaJalada"
 import type { EditorMueble } from "./useEditorMueble"
 
 export function VisorEditor({ g }: { g: EditorMueble }) {
-  const { jalado, corregirJalon, cerrarJalon, cuadroMedida, alJalar, jalar, siguen, setSiguen, agregarComp, agregarTablero, ajustar, aplicar, base, conEscena, controles, deshacer, enHabitacion, esHabitacion, explotar, futuro, habVista, m, marca3D, menuAgregar, moverSel, pasado, piezas3D, punto, rayosX, rehacer, sel, setAjustar, setControles, setExplotar, setMenuAgregar, setPunto, setRayosX, setSel, setVerCotas, setVerHab, setVista, verCotas, verHab, vista } = g
+  const { setPestanaCel, jalado, corregirJalon, cerrarJalon, cuadroMedida, alJalar, jalar, siguen, setSiguen, agregarComp, agregarTablero, ajustar, aplicar, base, conEscena, controles, deshacer, enHabitacion, esHabitacion, explotar, futuro, habVista, m, marca3D, menuAgregar, moverSel, pasado, piezas3D, punto, rayosX, rehacer, sel, setAjustar, setControles, setExplotar, setMenuAgregar, setPunto, setRayosX, setSel, setVerCotas, setVerHab, setVista, verCotas, verHab, vista } = g
   return (
-    <Visor3D oscuro alto="h-full min-h-[260px]">
+    <Visor3D oscuro fijo alto="h-full min-h-0 lg:min-h-[260px]">
       {m.piezas.length ? (
         <Mueble3D
           piezas={piezas3D}
@@ -31,6 +31,7 @@ export function VisorEditor({ g }: { g: EditorMueble }) {
           alSeleccionar={(i, p) => {
             setSel(i)
             setPunto(p)
+            if (i !== null) setPestanaCel("editar") // celular: ahí están sus botones
           }}
           alEmpujar={jalar}
           alJalar={alJalar}
