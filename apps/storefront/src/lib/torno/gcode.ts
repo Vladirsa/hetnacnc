@@ -83,6 +83,12 @@ export interface EntradaGCode {
   avance?: ModoAvance;
   /** Control de destino: decide el avance (G94/G93) y el formato del archivo que se entrega */
   control?: ControlTorno;
+  /**
+   * Mach3 con «Use Radius for Feedrate» ENCENDIDO: el radio (mm) capturado en Mach3 como
+   * «Rotation Radius» del eje A. Con él, Mach3 mide el giro como arco (radio × ángulo) y la F se
+   * calcula igual. Sin dato o 0 = apagado: los grados se cuentan como milímetros.
+   */
+  radioMach3?: number;
   numPasadasDesbaste?: number;
   /** Estrías y espiral, que se cortan después del acabado */
   tallados?: Tallados;
@@ -200,6 +206,12 @@ export function validarEntrada(body: unknown): { ok: true; entrada: EntradaGCode
   const ejeLargo: EjeLargo = b.ejeLargo === "Y" ? "Y" : "X";
   // con un control elegido, el avance es el de ese control; sin él, el que venga (compatibilidad)
   const control = controlTornoDe(b.control, b.avance);
+  let radioMach3: number | undefined;
+  if (control === "mach3" && b.radioMach3 !== undefined && b.radioMach3 !== null && b.radioMach3 !== 0 && b.radioMach3 !== "") {
+    const r = Number(b.radioMach3);
+    if (!Number.isFinite(r) || r < 0.001 || r > 500) return { ok: false, error: "El radio de giro de Mach3 (Rotation Radius) debe estar entre 0.001 y 500 mm." };
+    radioMach3 = r;
+  }
   const avance: ModoAvance = CONTROLES_TORNO.find((c) => c.id === control)!.avance;
   const numPasadasDesbaste = finito(b.numPasadasDesbaste)
     ? Math.min(LIMITES.maxPasadasDesbaste, Math.max(1, Math.round(num(b.numPasadasDesbaste))))
@@ -302,7 +314,7 @@ export function validarEntrada(body: unknown): { ok: true; entrada: EntradaGCode
 
   return {
     ok: true,
-    entrada: { segmentos, material, maquina, herramienta, rpm, origenPunto, ejeLargo, avance, control, numPasadasDesbaste, tallados },
+    entrada: { segmentos, material, maquina, herramienta, rpm, origenPunto, ejeLargo, avance, control, ...(radioMach3 ? { radioMach3 } : {}), numPasadasDesbaste, tallados },
   };
 }
 
@@ -330,8 +342,16 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
   const g93 = entrada.avance === "G93";
   // F equivalente en G94: Mach3/Mach4 miden el bloque como hipot(mm, grados),
   // así que para que dure `tMin` minutos la F debe ser esa "distancia" / tMin.
-  const fEquivalente = (dLargo: number, dRadio: number, dAng: number, tMin: number) =>
-    Math.min(99999, Math.max(1, Math.round(Math.hypot(dLargo, dRadio, dAng) / Math.max(tMin, 1e-6))));
+  // Con «Use Radius for Feedrate» encendido, Mach3 mide el giro como arco sobre su «Rotation Radius»:
+  // la "distancia" del bloque es hipot(mm, radio × ángulo en radianes) y la F se calcula con esa misma.
+  const rMach3 = entrada.control !== "mach3" ? 0 : entrada.radioMach3 ?? 0;
+  const fEquivalente = (dLargo: number, dRadio: number, dAng: number, tMin: number) => {
+    if (rMach3 > 0) {
+      const f = Math.hypot(dLargo, dRadio, (rMach3 * dAng * Math.PI) / 180) / Math.max(tMin, 1e-6);
+      return Math.min(99999, Math.max(0.0001, f)).toFixed(f < 100 ? 4 : 1);
+    }
+    return Math.min(99999, Math.max(1, Math.round(Math.hypot(dLargo, dRadio, dAng) / Math.max(tMin, 1e-6))));
+  };
 
   const avisos: string[] = [];
   const preset = MATERIAL_PRESETS[material] ?? MATERIAL_PRESETS.generico;
@@ -513,7 +533,9 @@ export function generarGCode(entrada: EntradaGCode): ResultadoGCode {
   lines.push(
     g93
       ? "(*** Avance G93 tiempo inverso: LinuxCNC, grblHAL o Syntec. En Mach3 usa G94 ***)"
-      : "(*** Avance G94 en mm/min, con los grados de A contados como mm: Mach3 / Mach4 ***)"
+      : rMach3 > 0
+        ? `(*** Avance G94 para Mach3 con Use Radius for Feedrate ENCENDIDO y Rotation Radius del eje A = ${rMach3} mm ***)`
+        : "(*** Avance G94 en mm/min, con los grados de A contados como mm: Mach3 / Mach4 con Use Radius for Feedrate APAGADO ***)"
   );
   lines.push("(*** PRUEBA PRIMERO EN AIRE o con material de descarte ***)");
   lines.push("");

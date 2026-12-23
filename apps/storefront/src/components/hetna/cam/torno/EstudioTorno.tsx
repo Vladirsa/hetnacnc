@@ -282,6 +282,10 @@ export function EstudioTorno() {
   // El control decide el avance: Mach3 → G94; LinuxCNC, grblHAL y Syntec → tiempo inverso (G93)
   const [control, setControl] = useState<ControlTorno>("mach3")
   const avance = CONTROLES_TORNO.find((c) => c.id === control)!.avance
+  // Mach3 con «Use Radius for Feedrate» encendido (así trabaja el taller): el programa se calcula con el
+  // «Rotation Radius» que esté puesto en Mach3. Campo vacío = el radio máximo de la pieza.
+  const [usarRadioMach3, setUsarRadioMach3] = useState(true)
+  const [radioMach3Txt, setRadioMach3Txt] = useState("")
 
   const [stockWidthMm, setStockWidthMm] = useState(EJEMPLOS[0].bloque)
   const [startOffsetMm, setStartOffsetMm] = useState(20)
@@ -377,6 +381,8 @@ export function EstudioTorno() {
     return v.length ? radioMaximo(v) : 0
   }, [segmentos])
 
+  const radioMach3 = control === "mach3" && usarRadioMach3 ? (Number(radioMach3Txt) > 0 ? Number(radioMach3Txt) : Math.round(radioMaxPieza * 100) / 100) : 0
+
   // Al encender un tallado sin tramo, se propone del 15 % al 85 % de la pieza
   const tramoInicial = () => ({
     yDesde: Math.round(largoPieza * 0.15),
@@ -421,6 +427,8 @@ export function EstudioTorno() {
     invertirGiro,
     avance,
     control,
+    usarRadioMach3,
+    radioMach3Txt,
     maquina: { stockWidthMm, startOffsetMm, endOffsetMm, safeZClearanceMm },
     herramienta: { toolDiameterMm, feed, tipo: tipoFresa },
     rpm: { rpmCilindrado, rpmDesbaste, rpmAcabado },
@@ -446,6 +454,8 @@ export function EstudioTorno() {
     setEjeLargo(d.ejeLargo === "Y" ? "Y" : "X")
     setInvertirGiro(d.invertirGiro === true)
     setControl(controlTornoDe(d.control, d.avance))
+    if (typeof d.usarRadioMach3 === "boolean") setUsarRadioMach3(d.usarRadioMach3)
+    if (typeof d.radioMach3Txt === "string") setRadioMach3Txt(d.radioMach3Txt.slice(0, 8))
     setStockWidthMm(n(d.maquina?.stockWidthMm, 60))
     setStartOffsetMm(n(d.maquina?.startOffsetMm, 20))
     setEndOffsetMm(n(d.maquina?.endOffsetMm, 20))
@@ -601,6 +611,7 @@ export function EstudioTorno() {
     invertirGiro,
     avance,
     control,
+    radioMach3: radioMach3 || undefined,
     maquina: { stockWidthMm, startOffsetMm, endOffsetMm, safeZClearanceMm },
     herramienta: { toolDiameterMm, feed, tipo: tipoFresa },
     rpm: { rpmCilindrado, rpmDesbaste, rpmAcabado },
@@ -674,6 +685,7 @@ export function EstudioTorno() {
         origen: origenPunto,
         invertirGiro,
         control,
+        radioMach3: radioMach3 || undefined,
         avisos,
         perfil,
       },
@@ -1214,7 +1226,27 @@ export function EstudioTorno() {
                   <option key={c.id} value={c.id}>{t(c.nombre)}</option>
                 ))}
               </select>
-              <span data-testid="nota-control" className="mt-1 block text-[12px] font-normal leading-snug text-[#6B6A63]"><T>{CONTROLES_TORNO.find((c) => c.id === control)!.nota}</T></span>
+              <span data-testid="nota-control" className="mt-1 block text-[12px] font-normal leading-snug text-[#6B6A63]"><T>{control === "mach3" && usarRadioMach3 ? "El avance se calcula para Mach3 con «Use Radius for Feedrate» encendido." : CONTROLES_TORNO.find((c) => c.id === control)!.nota}</T></span>
+              {control === "mach3" && (
+                <span data-testid="radio-mach3" className="mt-2 flex flex-col gap-1.5 rounded-[8px] bg-[#FBFAF7] p-2.5 font-normal">
+                  <span className="flex items-center gap-2 text-[13px] text-[#1B1B18]">
+                    <input type="checkbox" className="h-4 w-4 accent-[#C2560A]" checked={usarRadioMach3} onChange={(e) => { setUsarRadioMach3(e.target.checked); limpiarResultado() }} />
+                    <T>Mi Mach3 tiene encendido «Use Radius for Feedrate»</T>
+                  </span>
+                  {usarRadioMach3 && (
+                    <>
+                      <span className="flex items-center gap-2 text-[13px]">
+                        <T>Rotation Radius del eje A en Mach3</T>
+                        <input inputMode="decimal" value={radioMach3Txt} placeholder={String(Math.round(radioMaxPieza * 100) / 100)} onChange={(e) => { setRadioMach3Txt(e.target.value.replace(/[^0-9.]/g, "").slice(0, 8)); limpiarResultado() }} className="h-[34px] w-[90px] rounded-[8px] border border-[#D9D5CB] bg-white px-2 text-[14px]" />
+                        mm
+                      </span>
+                      <span className="text-[12px] leading-snug text-[#6B6A63]">
+                        <T>Escribe aquí el mismo número que tienes en Mach3 (Config → Toolpath → Rotation Radius). Vacío = el radio máximo de esta pieza:</T> <b data-testid="radio-mach3-valor">{radioMach3} mm</b>. <T>El programa se calcula con ese radio; si en Mach3 hay otro, el avance sale distinto.</T>
+                      </span>
+                    </>
+                  )}
+                </span>
+              )}
             </label>
           </div>
         </section>

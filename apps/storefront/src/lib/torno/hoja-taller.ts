@@ -26,6 +26,8 @@ export type DatosHojaTorno = {
   origen: "mandril" | "contrapunto"
   invertirGiro: boolean
   control: ControlTorno
+  /** Mach3 con «Use Radius for Feedrate» encendido: el Rotation Radius con el que se calculó el programa (mm) */
+  radioMach3?: number
   avisos: string[]
   /** media silueta: [posición a lo largo, radio] en mm */
   perfil: [number, number][]
@@ -47,8 +49,15 @@ export function etapasEjeA(rpm: DatosHojaTorno["rpm"]): { etapa: string; rpm: nu
 }
 
 /** Lo que hay que revisar en el control según cuál sea. */
-export function ajustesDeControl(control: ControlTorno, radioMax: number, radioMin: number, gradosMax: number): string[] {
+export function ajustesDeControl(control: ControlTorno, radioMax: number, radioMin: number, gradosMax: number, radioMach3 = 0): string[] {
   const comun = `Velocidad máxima del eje A que pide el programa: ${gradosMax.toLocaleString("es-MX")} °/min. Revisa que tu eje A la alcance; si no, la máquina irá más lento y el trabajo tardará más de lo estimado.`
+  if (control === "mach3" && radioMach3 > 0)
+    return [
+      `«Use Radius for Feedrate»: ENCENDIDO, con «Rotation Radius» del eje A = ${radioMach3} mm (Config → Toolpath). El programa se calculó con ese radio exacto: si en Mach3 hay otro número, el avance sale más rápido o más lento.`,
+      `Radio de la pieza terminada: de ${radioMin.toFixed(2)} a ${radioMax.toFixed(2)} mm.`,
+      comun,
+      "Toma el tiempo de la primera pasada: si tarda muy distinto a lo estimado, revisa que el radio en Mach3 sea el mismo de esta hoja.",
+    ]
   if (control === "mach3")
     return [
       "«Use Radius for Feedrate»: APAGADO (o radio de giro del eje A en 0). El programa ya trae el avance calculado contando los grados como milímetros.",
@@ -87,7 +96,7 @@ export function htmlHojaTorno(d: DatosHojaTorno, tr: (s: string) => string = (s)
   const control = CONTROLES_TORNO.find((c) => c.id === d.control) ?? CONTROLES_TORNO[0]
   const etapas = etapasEjeA(d.rpm)
   const gradosMax = Math.max(...etapas.map((e) => e.gradosMin))
-  const ajustes = ajustesDeControl(d.control, d.radioMax, d.radioMin, gradosMax)
+  const ajustes = ajustesDeControl(d.control, d.radioMax, d.radioMin, gradosMax, d.radioMach3 ?? 0)
   const lista = (t: string[]) => t.map((x) => `<div><span class="check"></span>${esc(tr(x))}</div>`).join("")
   const antes = [
     "Pieza centrada y apretada en el mandril",

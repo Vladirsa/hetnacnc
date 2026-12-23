@@ -106,3 +106,49 @@ describe("controles del torno: G94 y tiempo inverso (G93)", () => {
     expect(v).toBeTruthy()
   })
 })
+
+describe("Mach3 con «Use Radius for Feedrate» encendido", () => {
+  const bloques = (g: string) => {
+    let y = 0, z = 0, a = 0
+    const sal: { dl: number; dz: number; da: number; f: number }[] = []
+    for (const l of codigo(g)) {
+      if (/^G92 A0/.test(l)) a = 0
+      const m = /^G[01] (?:Y(-?[\d.]+))? ?(?:Z(-?[\d.]+))? ?(?:A(-?[\d.]+))? ?(?:F([\d.]+))?/.exec(l)
+      if (!m) continue
+      const ny = m[1] !== undefined ? Number(m[1]) : y, nz = m[2] !== undefined ? Number(m[2]) : z, na = m[3] !== undefined ? Number(m[3]) : a
+      if (l.startsWith("G1") && m[3] !== undefined && m[4] !== undefined) sal.push({ dl: ny - y, dz: nz - z, da: na - a, f: Number(m[4]) })
+      y = ny; z = nz; a = na
+    }
+    return sal
+  }
+  test("cada bloque dura lo mismo que con el ajuste apagado: sólo cambia la F", () => {
+    const apagado = bloques(generar({ control: "mach3" }).gcode)
+    const R = 25
+    const encendido = bloques(generar({ control: "mach3", radioMach3: R }).gcode)
+    expect(encendido.length).toBe(apagado.length)
+    expect(encendido.length).toBeGreaterThan(50)
+    let revisados = 0
+    for (let i = 0; i < apagado.length; i++) {
+      const a = apagado[i], e = encendido[i]
+      // minutos según cada forma de medir de Mach3
+      const tApagado = Math.hypot(a.dl, a.dz, a.da) / a.f
+      const tEncendido = Math.hypot(e.dl, e.dz, (R * e.da * Math.PI) / 180) / e.f
+      if (a.f >= 200) { expect(Math.abs(tEncendido / tApagado - 1)).toBeLessThan(0.01); revisados++ } // F entera chica redondea más
+    }
+    expect(revisados).toBeGreaterThan(30)
+  })
+  test("la velocidad en la superficie de la pieza es la F cuando el radio de Mach3 es el de la pieza", () => {
+    // cilindro de radio 25 girando a 60 rpm: la superficie corre a 2π·25·60 ≈ 9,425 mm/min
+    const g = generar({ control: "mach3", radioMach3: 25, segmentos: [{ id: "a", tipo: "cilindro", inicioY: 0, finY: 100, radioInicio: 25, radioFin: 25 }], maquina: { stockWidthMm: 50, startOffsetMm: 10, endOffsetMm: 10, safeZClearanceMm: 20 } }).gcode
+    const fs = bloques(g).map((b) => b.f)
+    expect(Math.max(...fs)).toBeLessThan(2 * Math.PI * 25 * 60 * 1.02)
+    expect(g).toContain("Use Radius for Feedrate ENCENDIDO y Rotation Radius del eje A = 25 mm")
+  })
+  test("sin radio (o con otro control) no cambia nada; un radio absurdo se rechaza", () => {
+    expect(generar({ control: "mach3", radioMach3: 0 }).gcode).toBe(generar({ control: "mach3" }).gcode)
+    expect(generar({ control: "linuxcnc", radioMach3: 25 }).gcode).toBe(generar({ control: "linuxcnc" }).gcode)
+    expect(generar({ control: "mach3" }).gcode).toContain("Use Radius for Feedrate APAGADO")
+    expect(validarEntrada(pedido({ control: "mach3", radioMach3: 9000 })).ok).toBe(false)
+    expect(validarEntrada(pedido({ control: "mach3", radioMach3: 0.001 })).ok).toBe(true)
+  })
+})
