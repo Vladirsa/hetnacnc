@@ -49,3 +49,34 @@ export function guardarVenta(antes: unknown, a: AjustesVenta): Record<string, un
   const base = antes && typeof antes === "object" && !Array.isArray(antes) ? (antes as Record<string, unknown>) : {}
   return { ...base, manoObra: a.manoObra, manoObraTxt: a.manoObra ? String(a.manoObra) : "", margen: a.margen, margenTxt: String(a.margen), iva: a.iva }
 }
+
+/** ¿El taller pidió que el PDF de Cuarto completo lleve el precio al cliente? De inicio no. */
+export const ventaEnPdf = (x: unknown): boolean => !!x && typeof x === "object" && (x as Record<string, unknown>).enPdf === true
+
+/** Lo que el PDF del proyecto enseña cuando lleva el precio al cliente (sin costo del material ni ganancia a la vista). */
+export type VentaPdf = { subtotal: number; iva: number; total: number; conIva: boolean; taller: string; telefono: string; condiciones: string[] }
+
+const corto = (x: unknown, n: number) => (typeof x === "string" ? x.trim().slice(0, n) : "")
+
+/**
+ * Del presupuesto guardado y el costo del material, lo que va en el PDF; undefined si el taller
+ * no lo pidió o no hay material que cobrar (el PDF sale como antes, sólo con el material).
+ */
+export function ventaPdf(guardado: unknown, material: number): VentaPdf | undefined {
+  if (!ventaEnPdf(guardado) || !(material > 0)) return undefined
+  const g = guardado as Record<string, unknown>
+  const a = ventaValida(g)
+  const p = precioCliente(material, a)
+  const anticipo = Math.min(100, Math.max(0, Math.round(numeroEscrito(g.anticipo))))
+  const vigencia = Math.min(365, Math.round(numeroEscrito(g.vigencia)))
+  const entrega = corto(g.entrega, 40)
+  return {
+    subtotal: p.subtotal,
+    iva: p.iva,
+    total: p.total,
+    conIva: a.iva,
+    taller: corto(g.taller, 60),
+    telefono: corto(g.telefono, 30),
+    condiciones: [anticipo ? `Anticipo: ${anticipo}%` : "", entrega ? `Entrega: ${entrega}` : "", vigencia ? `Vigencia: ${vigencia} días` : ""].filter(Boolean),
+  }
+}
