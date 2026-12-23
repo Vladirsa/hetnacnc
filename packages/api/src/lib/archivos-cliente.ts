@@ -6,8 +6,10 @@
 import { T_SUBIDA, asegurarSubidas } from "./archivo-seguro"
 import { T_ACCESO_ARCHIVO, asegurarAccesos } from "./archivo-acceso"
 import { etapaTerminada } from "./conservacion-archivos"
-import { MAX_ARCHIVOS_SOLICITUD, T_PROPUESTA, T_SOLICITUD, esClaveDeSolicitud, folioTexto, type ArchivoSolicitud } from "./licitacion"
+import { MAX_ARCHIVOS_SOLICITUD, T_PROPUESTA, T_SOLICITUD, boton, esClaveDeSolicitud, esc, folioTexto, ligaCotizarTaller, marco, type ArchivoSolicitud } from "./licitacion"
+import { T_AVISO, asegurarAvisos } from "./difusion"
 import { pushATalleres } from "./push"
+import { sendEmail } from "./resend"
 import { anotar } from "./seguimiento"
 
 const ES_DISENO = /\.(dxf|dwg|svg|ai|eps|pdf|cdr|stl|step|stp|iges|igs|3mf|obj|f3d|skp|zip|rar|7z)$/i
@@ -58,7 +60,7 @@ async function agregar(knex: any, cual: { token: string } | { id: string }, quie
   if (!nuevos.length) throw new ErrorArchivos("No llegó ningún archivo.")
   await asegurarSubidas(knex)
 
-  const { s, total } = await knex.transaction(async (trx: any) => {
+  const { s, total, reservados } = await knex.transaction(async (trx: any) => {
     const s = await trx(T_SOLICITUD).where(cual).forUpdate().first()
     if (!s) throw new ErrorArchivos("Solicitud no encontrada.", 404)
     const t = s.trabajo || {}
@@ -88,36 +90,83 @@ async function agregar(knex: any, cual: { token: string } | { id: string }, quie
       ...(nuevos.some((a) => ES_DISENO.test(a.nombre)) ? { tiene_archivo: "Tengo archivo profesional" } : {}),
     }
     await trx(T_SOLICITUD).where({ id: s.id }).update({ trabajo: JSON.stringify(trabajo), updated_at: trx.fn.now() })
-    return { s, total: trabajo.archivos.length }
+    return { s, total: trabajo.archivos.length, reservados }
   })
 
   const nombres = nuevos.map((a) => a.nombre)
   await anotar(knex, s.id, quien, `${quien === "hetna" ? "HETNA agregó" : "Agregó"} ${nombres.length === 1 ? "el archivo" : "los archivos"} ${nombres.map((n) => `«${n}»`).join(", ")}.`, true).catch(() => null)
-  const avisados = await avisarATalleres(knex, s, quien, nombres, logger).catch((e: Error) => {
+  const avisados = await avisarATalleres(knex, s, quien, nombres, reservados, logger).catch((e: Error) => {
     logger?.warn?.(`[archivos-cliente] aviso: ${e.message}`)
     return 0
   })
   return { agregados: nombres, total, avisados }
 }
 
-/** Con taller elegido, sólo a él; si no, a los que ya bajaron archivos o cotizaron (ya vieron la versión anterior). */
-async function avisarATalleres(knex: any, s: any, quien: "cliente" | "hetna", nombres: string[], logger?: any): Promise<number> {
+/**
+ * Con taller elegido, sólo a él. Si no: cuando lo agrega el cliente, a los que ya
+ * bajaron archivos o cotizaron (vieron la versión anterior); cuando lo agrega
+ * HETNA, a todos los que recibieron la solicitud, también por correo: muchos no
+ * cotizaron porque faltaba el dibujo. Devuelve a cuántos talleres.
+ */
+async function avisarATalleres(knex: any, s: any, quien: "cliente" | "hetna", nombres: string[], reservados: boolean, logger?: any): Promise<number> {
   const propuestas = (await knex(T_PROPUESTA).where({ solicitud_id: s.id }).select("id", "seller_id")) as { id: string; seller_id: string }[]
   const elegida = s.propuesta_elegida && propuestas.find((p) => p.id === s.propuesta_elegida)
+  // Los archivos reservados al taller elegido no se anuncian a quien no puede abrirlos
+  const aTodos = quien === "hetna" && !s.propuesta_elegida && !reservados
   let ids: string[]
   if (s.propuesta_elegida) ids = elegida ? [elegida.seller_id] : []
   else {
     await asegurarAccesos(knex)
     const bajaron = (await knex(T_ACCESO_ARCHIVO).where({ solicitud_id: s.id, actor: "taller" }).whereNot({ accion: "negada" }).distinct("actor_id")) as { actor_id: string }[]
     ids = [...propuestas.map((p) => p.seller_id), ...bajaron.map((b) => b.actor_id)]
+    if (aTodos) {
+      await asegurarAvisos(knex)
+      const recibieron = (await knex(T_AVISO).where({ solicitud_id: s.id }).distinct("seller_id")) as { seller_id: string }[]
+      ids.push(...recibieron.map((r) => r.seller_id))
+    }
   }
   ids = [...new Set(ids.filter(Boolean))]
   if (!ids.length) return 0
+  const folio = folioTexto(s.folio)
+  if (!aTodos) {
+    await pushATalleres(
+      knex,
+      ids,
+      { titulo: quien === "hetna" ? "HETNA agregó archivos" : "El cliente agregó archivos", cuerpo: `${folio}: ${nombres.join(", ")}`.slice(0, 180), url: "/seller/solicitudes", etiqueta: `sol-${s.id}` },
+      logger
+    )
+    return ids.length
+  }
+
+  // Quien pausó las solicitudes o ya no está en HETNA no recibe el aviso
+  const talleres = ((await knex("seller").whereIn("id", ids).whereNull("deleted_at").select("id", "email", "metadata")) as { id: string; email: string | null; metadata: any }[]).filter(
+    (t) => t.metadata?.recibe_solicitudes !== false
+  )
+  if (!talleres.length) return 0
+  // Sin nombres de archivo: aquí va también a quien todavía no tiene permiso de verlos
+  const que = nombres.some((n) => ES_DISENO.test(n)) ? "ya está el archivo de diseño" : nombres.length === 1 ? "hay un archivo nuevo" : "hay archivos nuevos"
   await pushATalleres(
     knex,
-    ids,
-    { titulo: quien === "hetna" ? "HETNA agregó archivos" : "El cliente agregó archivos", cuerpo: `${folioTexto(s.folio)}: ${nombres.join(", ")}`.slice(0, 180), url: "/seller/solicitudes", etiqueta: `sol-${s.id}` },
+    talleres.map((t) => t.id),
+    { titulo: `${folio}: ${que}`, cuerpo: "Revísalo en tu panel y manda tu precio y tiempo de entrega.", url: `/seller/solicitudes?cotizar=${encodeURIComponent(s.id)}`, etiqueta: `sol-${s.id}` },
     logger
   )
-  return ids.length
+  // Los correos salen en segundo plano: el panel no espera a que terminen
+  void (async () => {
+    for (const t of talleres) {
+      if (!t.email) continue
+      const r = await sendEmail({
+        to: t.email,
+        subject: `[${folio}] ${que[0].toUpperCase()}${que.slice(1)}`,
+        html: marco(
+          "La solicitud ya tiene archivo",
+          `<p style="margin:0 0 12px;color:#40403A">En la solicitud <strong>${esc(folio)}</strong> ${que}. Revísalo en tu panel de HETNA y manda tu precio y tiempo de entrega. Si ya cotizaste y esto cambia tu precio, puedes corregir tu propuesta mientras el cliente no elija.</p>` +
+            boton("Ver la solicitud", ligaCotizarTaller(s.id))
+        ),
+      })
+      if (!r.sent) logger?.info?.(`[archivos-cliente] correo no enviado: ${r.reason}`)
+      await new Promise((ok) => setTimeout(ok, 600))
+    }
+  })().catch((e: Error) => logger?.warn?.(`[archivos-cliente] correos: ${e.message}`))
+  return talleres.length
 }

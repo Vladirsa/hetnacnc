@@ -14,6 +14,7 @@ import { STORE_URL, nuevoId } from "./licitacion"
 import { MERCADOS, T_POST, asegurarSocial, enviarAN8n, iaSocial, leerConfig } from "./social-hub"
 import { mandarPrivado } from "./social-telegram"
 import { IA_MODELO_RAPIDO, modeloIA } from "./ia-modelo"
+import { atenderEnEspera, atenderPalabra, enviadasHoy, leerPalabras, reglaPara } from "./social-palabras"
 
 export const T_COMENTARIO = "hetna_social_comentario"
 // La misma página que usan los anuncios (lib/anuncios.ts): META_PAGE_ID, o la de HETNA por omisión
@@ -21,6 +22,7 @@ const PAGINA_FB = () => process.env.META_PAGE_ID || "109722907076187"
 const USUARIO_IG = "hetna_cnc"
 
 let listo = false
+export const asegurarComentarios = (knex: any) => asegurar(knex)
 async function asegurar(knex: any) {
   if (listo) return
   await asegurarSocial(knex)
@@ -39,6 +41,15 @@ async function asegurar(knex: any) {
       t.text("error")
       t.timestamp("respondido_en", { useTz: true })
       t.timestamp("created_at", { useTz: true }).defaultTo(knex.fn.now())
+    })
+  }
+  // Palabras clave («Comenta GUÍA y te la mando», lib/social-palabras.ts): qué regla aplicó y cómo se respondió
+  if (!(await knex.schema.hasColumn(T_COMENTARIO, "regla"))) {
+    await knex.schema.alterTable(T_COMENTARIO, (t: any) => {
+      t.text("regla").index() // id de la regla
+      t.text("regla_via") // privado | publico | fallo | pendiente | espera | vencido | repetido | inactiva
+      t.boolean("regla_publica") // salió una respuesta pública
+      t.text("regla_motivo") // por qué no salió el mensaje privado
     })
   }
   listo = true
@@ -97,6 +108,14 @@ export async function enviarRespuesta(knex: any, id: string, texto?: string) {
   const c = await knex(T_COMENTARIO).where({ id }).first()
   if (!c) return { ok: false, error: "No encontré ese comentario." }
   if (c.estado === "respondido") return { ok: false, error: "Ese comentario ya se respondió." }
+  // Palabra clave que esperaba aprobación: al aprobar sale el mensaje privado con la liga, no una respuesta escrita
+  if (c.regla && c.regla_via === "pendiente") {
+    const pal = await leerPalabras(knex)
+    const regla = pal.reglas.find((r) => r.id === c.regla && r.destino)
+    if (!regla) return { ok: false, error: "La palabra clave de este comentario ya no existe." }
+    const a = await atenderPalabra(knex, c, regla, { auto: true, aprobado: true, enCorrida: 0, hoy: 0, topes: pal })
+    return a === "enviar" ? { ok: true } : { ok: false, error: a === "vencido" ? "El comentario tiene más de 7 días: ya no se le puede responder." : a === "repetido" ? "A esa persona ya se le mandó." : "No se pudo enviar (revisa «Con error»)." }
+  }
   const msg = String(texto || c.respuesta || "").trim().slice(0, 1500)
   if (!msg) return { ok: false, error: "No hay respuesta que enviar." }
   const r: any = await enviarAN8n({ red: c.red === "instagram" ? "instagram_responder" : "comentar", objeto: c.externo, texto: msg })
@@ -124,6 +143,13 @@ export async function revisarComentarios(knex: any, logger?: any) {
   await asegurar(knex)
   const cfg = await leerConfig(knex)
   const posts = await knex(T_POST).whereIn("estado", ["publicada", "parcial"]).where("publicada_en", ">=", knex.raw("now() - interval '14 days'")).select("id", "titulo", "texto_base", "resultado", "mercado").limit(60)
+  // Palabras clave: sin reglas activas no hace nada
+  const pal = await leerPalabras(knex)
+  const ctx = { auto: !!cfg.auto_respuestas, enCorrida: 0, hoy: 0, topes: pal }
+  if (pal.reglas.some((r) => r.activa)) {
+    ctx.hoy = await enviadasHoy(knex)
+    await atenderEnEspera(knex, pal, ctx).catch((e) => logger?.warn?.(`[social] palabras en espera: ${(e as Error).message}`))
+  }
   let nuevos = 0
   for (const p of posts) {
     for (const red of ["instagram", "facebook"]) {
@@ -141,6 +167,17 @@ export async function revisarComentarios(knex: any, logger?: any) {
         nuevos++
         const id = ins[0].id || ins[0]
         try {
+          const regla = reglaPara(texto, pal.reglas)
+          if (regla) {
+            const a = await atenderPalabra(knex, { id, externo: String(k.id), red, post_id: p.id, autor: autor || null, fecha: k.timestamp || k.created_time || null }, regla, ctx)
+            if (a === "aprobar") {
+              await mandarPrivado(knex, {
+                texto: `🔑 ${red === "instagram" ? "Instagram" : "Facebook"} · ${autor || "alguien"} comentó la palabra ${regla.palabra} en "${String(p.titulo).slice(0, 60)}":\n"${texto.slice(0, 300)}"\n\nAl aprobar se le manda la liga por mensaje privado:\n${regla.mensaje}`,
+                comentario: id,
+              })
+            }
+            continue
+          }
           const prop = await proponer({ texto, red, autor }, p.texto_base || p.titulo, p.mercado || "mx")
           if (!prop) {
             await mandarPrivado(knex, { texto: `💬 Comentario nuevo en ${red === "instagram" ? "Instagram" : "Facebook"} (${autor || "alguien"}):\n"${texto.slice(0, 500)}"\n\nSin IA configurada: respóndelo en la app.` })

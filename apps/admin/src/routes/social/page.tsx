@@ -9,6 +9,7 @@ import { Resultados } from "../../lib/social/resultados"
 import { CampanasAds, Estrategia, Fabrica, Puntaje, Radar } from "../../lib/social/estudio"
 import { CalendarioSemanal } from "../../lib/social/calendario"
 import { Resumen } from "../../lib/social/resumen"
+import { PalabrasClave } from "../../lib/social/palabras"
 
 function Chips({ redes, todas, alCambiar }: { redes: string[]; todas: RedInfo[]; alCambiar: (r: string[]) => void }) {
   return (
@@ -641,7 +642,7 @@ function Conversaciones() {
     }
     setOcupado("")
   }
-  const CAT: Record<string, string> = { pregunta_frecuente: "❓ pregunta frecuente", pregunta: "❓ pregunta", elogio: "👏 elogio", queja: "⚠️ queja", spam: "🚫 spam", otro: "💬 otro" }
+  const CAT: Record<string, string> = { palabra_clave: "🔑 palabra clave", pregunta_frecuente: "❓ pregunta frecuente", pregunta: "❓ pregunta", elogio: "👏 elogio", queja: "⚠️ queja", spam: "🚫 spam", otro: "💬 otro" }
   return (
     <section style={caja}>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginBottom: 8 }}>
@@ -1096,7 +1097,10 @@ export default function SocialHubPage() {
       ) : vista === "referencias" ? (
         <Referencias />
       ) : vista === "conversaciones" ? (
-        <Conversaciones />
+        <>
+          <PalabrasClave />
+          <Conversaciones />
+        </>
       ) : vista === "resultados" ? (
         <Resultados />
       ) : vista === "campanas" ? (

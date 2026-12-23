@@ -233,6 +233,15 @@ const PublicarPage = () => {
       .catch(() => undefined)
   }, [])
 
+  // Publicar desde WhatsApp (packages/api/src/lib/producto-whatsapp.ts)
+  const [wa, setWa] = useState(null) // { verificado, numero_hetna, publicar_productos }
+  useEffect(() => {
+    fetch("/vendor/hetna-whatsapp", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setWa)
+      .catch(() => undefined)
+  }, [])
+
   useEffect(() => {
     setD(leerBorrador())
     fetch("/vendor/hetna-publicar", { credentials: "include" })
@@ -470,6 +479,20 @@ const PublicarPage = () => {
         <p style={{ ...S.sub, marginTop: -10 }}>
           <T>¿Tienes muchos productos?</T> <Link to="/publicar-excel" style={{ color: "#C2560A", fontWeight: 700 }}><T>Súbelos de una vez con Excel</T></Link>.
         </p>
+      )}
+      {paso === 0 && !avisoAlta && wa?.publicar_productos && wa.numero_hetna && (
+        <div data-testid="publicar-whatsapp" style={{ ...S.ok, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 16, padding: "12px 14px", fontSize: 14 }}>
+          <span style={{ flex: "1 1 260px" }}>
+            <b><T>Más fácil: publícalo por WhatsApp.</T></b> <T>Manda las fotos, dinos el precio y nosotros escribimos el título y la descripción. Tú das el visto bueno.</T>
+          </span>
+          {wa.verificado ? (
+            <a href={`https://wa.me/${wa.numero_hetna}?text=VENDER`} target="_blank" rel="noreferrer" style={{ ...S.btn, background: "#14683F", textDecoration: "none", fontSize: 14, padding: "10px 16px" }}>
+              <T>Publicar por WhatsApp</T>
+            </a>
+          ) : (
+            <Link to="/verificacion" style={{ ...S.btn2, textDecoration: "none" }}><T>Primero verifica tu WhatsApp</T></Link>
+          )}
+        </div>
       )}
       {avisoAlta && (
         <div role="status" style={{ background: "#FFF6DB", border: "1px solid #F0D58A", borderRadius: 12, padding: "12px 14px", marginBottom: 16, fontSize: 14, lineHeight: 1.5 }}>

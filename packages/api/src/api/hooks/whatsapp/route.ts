@@ -14,6 +14,7 @@ import { ponerAlDiaPedidos } from "../../../lib/whatsapp-pedidos"
 import { T_CHAT, botActivo, fijarContenedor, intentarResponder, numeroChat, pausarChat } from "../../../lib/whatsapp-bot"
 import { tokenValido } from "../../../lib/social-hub-token"
 import { atenderPropuestaWhatsapp } from "../../../lib/propuesta-whatsapp"
+import { atenderProductoWhatsapp, haySesionProducto } from "../../../lib/producto-whatsapp"
 import { atenderSolicitud } from "../../../lib/solicitud-conversacion"
 import { atenderClienteConTaller, ligaDeSolicitud } from "../../../lib/conversacion-whatsapp"
 import { atenderRespuestaPregunta } from "../../../lib/respuesta-whatsapp"
@@ -71,7 +72,9 @@ async function vale(knex: any, numeroCrudo: string, interruptor: string) {
 
 async function atenderAudio(scope: any, knex: any, logger: any, m: any) {
   try {
-    if (!(await vale(knex, m.numero, "WHATSAPP_AUDIOS"))) {
+    // Quien está publicando un producto puede contestar con audio aunque el Agente esté en pausa
+    const publicando = (process.env.WHATSAPP_AUDIOS || "").toLowerCase() !== "off" && (await haySesionProducto(knex, m.numero))
+    if (!publicando && !(await vale(knex, m.numero, "WHATSAPP_AUDIOS"))) {
       logger.info("[whatsapp-voz] audio sin procesar (Agente apagado, chat en manos del equipo o WHATSAPP_AUDIOS=off)")
       return
     }
@@ -101,6 +104,15 @@ async function atenderAudio(scope: any, knex: any, logger: any, m: any) {
 
 /** El camino de cada mensaje (escrito o audio ya transcrito). */
 async function procesarMensaje(scope: any, knex: any, logger: any, m: any): Promise<any> {
+  // Taller que publica un producto por WhatsApp (lib/producto-whatsapp). Va primero:
+  // sus fotos no son de su verificación ni de una solicitud.
+  const resto = (x: any) => procesarNormal(scope, knex, logger, x)
+  if (await atenderProductoWhatsapp(scope, knex, logger, m, resto).catch((e: Error) => { logger.warn(`[producto-whatsapp] ${e.message}`); return false }))
+    return { manejado: true, accion: "producto" }
+  return resto(m)
+}
+
+async function procesarNormal(scope: any, knex: any, logger: any, m: any): Promise<any> {
   {
     const r = await mensajeEntrante(scope, m, logger)
     // Recién verificado: si es cliente, le mandamos cómo van sus pedidos abiertos (después de la bienvenida)
