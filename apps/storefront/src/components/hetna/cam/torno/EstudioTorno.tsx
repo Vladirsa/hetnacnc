@@ -16,6 +16,7 @@ import { T, useIdioma, useT } from "@/components/hetna/i18n/Idioma"
 import dynamic from "next/dynamic"
 import { useEffect, useMemo, useState } from "react"
 
+import { BarraEstadoCam, EsqueletoCam } from "@/components/hetna/cam/BarraEstadoCam"
 import { CandadoCam, type NegadoCam, textoCupo, useCupoCam } from "@/components/hetna/cam/CandadoCam"
 import { ProbadoCam } from "@/components/hetna/cam/ProbadoCam"
 import { ProyectosCam } from "@/components/hetna/cam/ProyectosCam"
@@ -50,11 +51,7 @@ import {
 // three.js sólo en el navegador, y sólo cuando se abre la pestaña 3D
 const Visor3DTorno = dynamic(() => import("./Visor3DTorno"), {
   ssr: false,
-  loading: () => (
-    <div className="flex h-[260px] items-center justify-center rounded-[10px] bg-[#FFFFFF] text-[13px] text-[#6B6A63] sm:h-[320px]">
-      <T>Cargando la vista 3D…</T>
-    </div>
-  ),
+  loading: () => <EsqueletoCam alto="h-[260px] sm:h-[320px]" texto="Cargando la vista 3D…" />,
 })
 
 const TIPOS: { valor: TipoSegmento; etiqueta: string }[] = [
@@ -373,6 +370,11 @@ export function EstudioTorno() {
   const largoPieza = useMemo(() => {
     const v = segmentos.filter((x) => Number.isFinite(x.finY))
     return v.length ? longitudTotal(v) : 0
+  }, [segmentos])
+
+  const radioMaxPieza = useMemo(() => {
+    const v = segmentos.filter((x) => Number.isFinite(x.inicioY) && Number.isFinite(x.finY) && Number.isFinite(x.radioInicio) && Number.isFinite(x.radioFin) && x.finY > x.inicioY)
+    return v.length ? radioMaximo(v) : 0
   }, [segmentos])
 
   // Al encender un tallado sin tramo, se propone del 15 % al 85 % de la pieza
@@ -1286,6 +1288,22 @@ export function EstudioTorno() {
           &quot;Rot 360 rollover&quot; apagado. Prueba el programa primero en aire o con material de descarte.</T>
         </p>
       </aside>
+      </div>
+      {/* barra de estado: los números de la pieza siempre a la vista, abajo, como en las demás herramientas */}
+      <div className="sticky bottom-0 z-20 lg:col-span-2">
+        <BarraEstadoCam
+          testid="estado-torno"
+          datos={[
+            { rotulo: "Largo", valor: `${largoPieza.toFixed(0)} mm` },
+            { rotulo: "Ø máximo", valor: `${(radioMaxPieza * 2).toFixed(1)} mm`, alerta: radioMaxPieza * 2 > stockWidthMm + 0.01 },
+            { rotulo: "Bloque", valor: `${stockWidthMm} mm`, alerta: radioMaxPieza * 2 > stockWidthMm + 0.01 },
+            { rotulo: "Eje del largo", valor: ejeLargo },
+            { rotulo: "Control", valor: control === "mach3" ? "Mach3 · G94" : control === "linuxcnc" ? "LinuxCNC · G93" : control === "grblhal" ? "grblHAL · G93" : "Syntec · G93" },
+            { rotulo: "Tiempo", valor: resumen ? `${Math.max(1, Math.round(resumen.minutos))} min` : "" },
+            { rotulo: "Líneas", valor: resumen ? resumen.lineas.toLocaleString("es-MX") : "" },
+          ]}
+          nota={generando ? "Generando…" : resumen ? "" : radioMaxPieza * 2 > stockWidthMm + 0.01 ? "La pieza no cabe en el bloque" : "Sin programa: toca «Generar G-code»"}
+        />
       </div>
     </div>
   )

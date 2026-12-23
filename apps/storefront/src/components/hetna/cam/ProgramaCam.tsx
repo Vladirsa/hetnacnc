@@ -13,17 +13,15 @@ import dynamic from "next/dynamic"
 import { usePathname, useRouter } from "next/navigation"
 import { type ReactNode, useCallback, useEffect, useState } from "react"
 
+import { EsqueletoCam } from "./BarraEstadoCam"
 import { BarraProyecto } from "./BarraProyecto"
 import { SeccionesCam } from "./SeccionesCam"
 import { seccionesDe } from "./herramientas-cam"
 import { ActivaCamCtx, type HerramientaCam, herramientaDeRuta } from "./activa-cam"
 import LocalizedClientLink from "@/components/molecules/LocalizedLink/LocalizedLink"
 
-const Cargando = () => (
-  <div className="flex flex-1 items-center justify-center p-10 text-[13px] text-[#8A97AB]" role="status">
-    <T>Abriendo herramienta…</T>
-  </div>
-)
+// mientras una herramienta abre: un esqueleto que late, sin texto fijo en pantalla
+const Cargando = () => <EsqueletoCam />
 
 const DisenadorVectorial = dynamic(() => import("./disenador/DisenadorVectorial").then((m) => m.DisenadorVectorial), { loading: Cargando })
 const EstudioMuebles = dynamic(() => import("./muebles/EstudioMuebles").then((m) => m.EstudioMuebles), { loading: Cargando })
