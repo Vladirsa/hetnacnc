@@ -1,9 +1,10 @@
 // Fichas de las herramientas de una pieza armada: qué se le pregunta a la persona y qué motor lo
-// hace. Las dibuja GeneradorArmado.tsx. Motores: lib/generador/casa.ts y temporada.ts.
+// hace. Las dibuja GeneradorArmado.tsx. Motores: lib/generador/casa.ts, temporada.ts y sanValentin.ts.
 import { numero } from "@/components/hetna/estudio3d/Controles"
 import type { Maquina, ResultadoArmado } from "@/lib/generador/armada"
 import { MACETA_INICIO, PLACA_CASA_INICIO, TABLA_INICIO, hacerMaceta, hacerPlacaCasa, hacerTablaQuesos } from "@/lib/generador/casa"
 import type { Fuente } from "@/lib/generador/letreros"
+import { CAJA_REGALO_INICIO, CORAZON_INICIO, PORTARRETRATO_INICIO, hacerCajaRegalo, hacerCorazon, hacerPortarretrato } from "@/lib/generador/sanValentin"
 import type { ProcesoCorte } from "@/lib/generador/procesoCorte"
 import { ADVIENTO_INICIO, ALTAR_INICIO, CALAVERA_INICIO, NACIMIENTO_INICIO, hacerAdviento, hacerAltar, hacerCalavera, hacerNacimiento } from "@/lib/generador/temporada"
 
@@ -40,7 +41,7 @@ const s = (v: Valores, k: string) => String(v[k])
 const limpio = (x: string) => x.trim().toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
 const GRUESOS_MADERA = ["12", "18", "25"]
 
-export type Armado = "placa-casa" | "maceta-lamina" | "tabla-quesos" | "calavera" | "altar" | "adviento" | "nacimiento"
+export type Armado = "placa-casa" | "maceta-lamina" | "tabla-quesos" | "calavera" | "altar" | "adviento" | "nacimiento" | "corazon-nombres" | "caja-rosas" | "portarretrato-pareja"
 
 export const FICHAS: Record<Armado, Ficha> = {
   "placa-casa": {
@@ -201,5 +202,98 @@ export const FICHAS: Record<Armado, Ficha> = {
     etiquetaVista: "El nacimiento armado",
     archivo: (v) => `nacimiento-${v.modelo}`,
     pieza: "Nacimiento de encastre",
+  },
+  "corazon-nombres": {
+    titulo: "Corazón con dos nombres",
+    subtitulo: "Partido en dos, de pie o cruzado",
+    icono: "M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11zM12 8v4l2 2-2 2v4",
+    maquina: () => "corazon-nombres",
+    inicio: { modelo: CORAZON_INICIO.modelo, union: CORAZON_INICIO.union, nombre1: CORAZON_INICIO.nombre1, nombre2: CORAZON_INICIO.nombre2, fecha: CORAZON_INICIO.fecha, ancho: "160", barreno: false },
+    secciones: [
+      {
+        titulo: "Modelo",
+        nota: (v) => ({ mitades: "Un corazón partido en dos, un nombre en cada mitad: cada quien se queda la suya.", pie: "Un corazón con los dos nombres, parado en su base con la fecha.", cruzado: "Dos corazones que se cruzan a media madera sobre una base redonda." })[s(v, "modelo")]!,
+        campos: [
+          { clave: "modelo", tipo: "opciones", columnas: 3, opciones: [{ id: "mitades", nombre: "Dos mitades" }, { id: "pie", nombre: "De pie" }, { id: "cruzado", nombre: "Dos cruzados" }] },
+          { clave: "union", tipo: "opciones", si: (v) => v.modelo === "mitades", opciones: [{ id: "rompecabezas", nombre: "Rompecabezas" }, { id: "latido", nombre: "Latido" }] },
+        ],
+      },
+      { titulo: "Nombres", campos: [{ clave: "nombre1", tipo: "texto", etiqueta: "Primer nombre", largo: 20 }, { clave: "nombre2", tipo: "texto", etiqueta: "Segundo nombre", largo: 20 }, { clave: "fecha", tipo: "texto", etiqueta: "Fecha o frase en la base (opcional)", largo: 28, si: (v) => v.modelo !== "mitades" }] },
+      { titulo: "Tamaño", nota: (v) => (v.modelo === "mitades" ? "Para llavero, de 60 a 80 mm. Para la pared o la mesa, 160 mm o más." : ""), campos: [{ clave: "ancho", tipo: "numero", etiqueta: "Ancho del corazón" }, { clave: "barreno", tipo: "interruptor", etiqueta: "Barreno para llavero o para colgarlo", si: (v) => v.modelo === "mitades" }] },
+    ],
+    caladoOpcional: () => true,
+    letras: [{ etiqueta: "Letra", inicio: "lobster", primero: "Cursiva" }],
+    hacer: (v, m, f) => hacerCorazon(f, { ...m, modelo: v.modelo as "pie", union: v.union as "latido", nombre1: s(v, "nombre1"), nombre2: s(v, "nombre2"), fecha: s(v, "fecha"), ancho: n(v, "ancho"), barreno: !!v.barreno }),
+    etiquetaVista: "El corazón armado",
+    archivo: (v) => `corazon-${limpio(`${s(v, "nombre1")} ${s(v, "nombre2")}`) || "nombres"}-${v.modelo}`,
+    pieza: "Corazón con dos nombres",
+  },
+  "caja-rosas": {
+    titulo: "Caja para rosas o chocolates",
+    subtitulo: "Con charola, tapa de corazón y nombres",
+    icono: "M4 9h16v11H4zM3 5h18v4H3zM12 17s-3-2-3-4a1.5 1.5 0 0 1 3 0 1.5 1.5 0 0 1 3 0c0 2-3 4-3 4z",
+    maquina: () => "caja-rosas",
+    inicio: { para: CAJA_REGALO_INICIO.para, forma: CAJA_REGALO_INICIO.forma, columnas: "4", filas: "3", ancho: "300", alto: "110", pieza: "50", tallo: "8", tapa: CAJA_REGALO_INICIO.tapa, nombres: CAJA_REGALO_INICIO.nombres },
+    secciones: [
+      {
+        titulo: "¿Qué va adentro?",
+        nota: (v) => (v.para === "rosas" ? "Rosas naturales, eternas o de papel: el tallo pasa por la charola y la flor descansa encima." : "Cada chocolate en su hueco, para que no se golpeen."),
+        campos: [{ clave: "para", tipo: "opciones", opciones: [{ id: "rosas", nombre: "Rosas" }, { id: "chocolates", nombre: "Chocolates" }], pone: { rosas: { pieza: "50", alto: "110" }, chocolates: { pieza: "35", alto: "36" } } }],
+      },
+      {
+        titulo: "Forma",
+        nota: (v) => (v.forma === "corazon" ? "Se arma por capas: aros en forma de corazón que se pegan uno sobre otro." : "Las paredes se unen con dedos, sin clavos."),
+        campos: [
+          { clave: "forma", tipo: "opciones", opciones: [{ id: "rectangular", nombre: "Rectangular" }, { id: "corazon", nombre: "Corazón" }] },
+          { clave: "tapa", tipo: "opciones", columnas: 3, opciones: [{ id: "ventana", nombre: "Tapa con ventana" }, { id: "lisa", nombre: "Tapa lisa" }, { id: "sin", nombre: "Sin tapa" }] },
+        ],
+      },
+      { titulo: "Nombres", campos: [{ clave: "nombres", tipo: "texto", etiqueta: "Nombres o frase (opcional)", largo: 28 }] },
+      {
+        titulo: "Medidas",
+        nota: "Mide una pieza y pon su diámetro: la caja sale a la medida.",
+        campos: [
+          { clave: "columnas", tipo: "numero", etiqueta: "Columnas", sufijo: "", si: (v) => v.forma !== "corazon" },
+          { clave: "filas", tipo: "numero", etiqueta: "Renglones", sufijo: "", si: (v) => v.forma !== "corazon" },
+          { clave: "ancho", tipo: "numero", etiqueta: "Ancho del corazón", si: (v) => v.forma === "corazon" },
+          { clave: "pieza", tipo: "numero", etiqueta: "Diámetro de la rosa", si: (v) => v.para === "rosas" },
+          { clave: "pieza", tipo: "numero", etiqueta: "Diámetro del chocolate", si: (v) => v.para !== "rosas" },
+          { clave: "tallo", tipo: "numero", etiqueta: "Hoyo para el tallo", si: (v) => v.para === "rosas" },
+          { clave: "alto", tipo: "numero", etiqueta: "Alto por dentro" },
+        ],
+      },
+    ],
+    caladoOpcional: () => true,
+    letras: [{ etiqueta: "Letra", inicio: "lobster", primero: "Cursiva" }],
+    hacer: (v, m, f) => hacerCajaRegalo(f, { ...m, para: v.para as "rosas", forma: v.forma as "corazon", columnas: n(v, "columnas"), filas: n(v, "filas"), ancho: n(v, "ancho"), alto: n(v, "alto"), pieza: n(v, "pieza"), tallo: n(v, "tallo"), tapa: v.tapa as "lisa", nombres: s(v, "nombres") }),
+    etiquetaVista: "La caja vista desde arriba",
+    archivo: (v) => `caja-${v.para}-${v.forma}`,
+    pieza: "Caja para rosas o chocolates",
+  },
+  "portarretrato-pareja": {
+    titulo: "Portarretrato de pareja",
+    subtitulo: "Con ventana de corazón, nombres y fecha",
+    icono: "M5 3h14v16H5zM3 21h18M12 14s-4-2.5-4-5a2 2 0 0 1 4 0 2 2 0 0 1 4 0c0 2.5-4 5-4 5z",
+    maquina: () => "portarretrato-pareja",
+    inicio: { modelo: PORTARRETRATO_INICIO.modelo, ventana: PORTARRETRATO_INICIO.ventana, adorno: PORTARRETRATO_INICIO.adorno, fotoAncho: "100", fotoAlto: "100", nombres: PORTARRETRATO_INICIO.nombres, fecha: PORTARRETRATO_INICIO.fecha },
+    secciones: [
+      {
+        titulo: "Modelo",
+        nota: (v) => ({ una: "Una foto de los dos.", dos: "Dos fotos lado a lado, una de cada quien.", tira: "Una tira de tres fotos, como las de cabina." })[s(v, "modelo")]!,
+        campos: [
+          { clave: "modelo", tipo: "opciones", columnas: 3, opciones: [{ id: "una", nombre: "Una foto" }, { id: "dos", nombre: "Dos fotos" }, { id: "tira", nombre: "Tira de tres" }], pone: { una: { fotoAncho: "100", fotoAlto: "100" }, dos: { fotoAncho: "100", fotoAlto: "100" }, tira: { fotoAncho: "50", fotoAlto: "150" } } },
+          { clave: "ventana", tipo: "opciones", si: (v) => v.modelo !== "tira", opciones: [{ id: "corazon", nombre: "Ventana de corazón" }, { id: "recta", nombre: "Ventana recta" }] },
+        ],
+      },
+      { titulo: "Nombres", campos: [{ clave: "nombres", tipo: "texto", etiqueta: "Nombres (opcional)", largo: 28 }, { clave: "fecha", tipo: "texto", etiqueta: "Fecha o frase (opcional)", largo: 32 }] },
+      { titulo: "Adorno", campos: [{ clave: "adorno", tipo: "opciones", columnas: 3, opciones: [{ id: "arriba", nombre: "Corazones arriba" }, { id: "orilla", nombre: "Corazones en la orilla" }, { id: "ninguno", nombre: "Sencillo" }] }] },
+      { titulo: "Tamaño de la foto", nota: "Entra por arriba y se cambia cuando quieras.", campos: [{ clave: "fotoAncho", tipo: "numero", etiqueta: "Ancho" }, { clave: "fotoAlto", tipo: "numero", etiqueta: "Alto" }] },
+    ],
+    caladoOpcional: () => true,
+    letras: [{ etiqueta: "Letra", inicio: "lobster", primero: "Cursiva" }],
+    hacer: (v, m, f) => hacerPortarretrato(f, { ...m, modelo: v.modelo as "dos", ventana: v.ventana as "recta", adorno: v.adorno as "orilla", fotoAncho: n(v, "fotoAncho"), fotoAlto: n(v, "fotoAlto"), nombres: s(v, "nombres"), fecha: s(v, "fecha") }),
+    etiquetaVista: "El portarretrato armado",
+    archivo: (v) => `portarretrato-${v.modelo}-${limpio(s(v, "nombres")) || "pareja"}`,
+    pieza: "Portarretrato de pareja",
   },
 }

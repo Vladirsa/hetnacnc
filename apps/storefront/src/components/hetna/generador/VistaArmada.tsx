@@ -4,8 +4,8 @@
 import { useT } from "@/components/hetna/i18n/Idioma"
 import type { VistaCalendario } from "@/lib/generador/calendario"
 
-const MADERA = { fondo: "#D9DEE6", madera: "#B98A56", frente: "#ECD3A8", tinta: "#3A2415", metal: "#7D8794", tela: "#F4F1EA" }
-const LAMINA = { fondo: "#E3E7EC", madera: "#66707D", frente: "#B9C1CB", tinta: "#20262E", metal: "#3E4753", tela: "#F4F1EA" }
+const MADERA = { fondo: "#D9DEE6", madera: "#B98A56", frente: "#ECD3A8", tinta: "#3A2415", metal: "#7D8794", tela: "#F4F1EA", rosa: "#C93A4E", petalo: "#8E2235" }
+const LAMINA = { fondo: "#E3E7EC", madera: "#66707D", frente: "#B9C1CB", tinta: "#20262E", metal: "#3E4753", tela: "#F4F1EA", rosa: "#C93A4E", petalo: "#8E2235" }
 
 export function VistaArmada({ v, metal, etiqueta }: { v: VistaCalendario; metal: boolean; etiqueta: string }) {
   const t = useT()

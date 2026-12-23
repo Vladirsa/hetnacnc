@@ -3,6 +3,17 @@
 // avisos y errores de sus motores (lib/generador).
 
 export const EN_GENERADORES: Record<string, string> = {
+  // Galería de Imagen a 3D (VisorMuestras3D es de cliente)
+  "Gíralo en 3D": "Rotate it in 3D",
+  "Con color": "With color",
+  "Solo forma": "Shape only",
+  "Foto de entrada": "Input photo",
+  "Modelo con IA": "AI model",
+  "MODELO 3D REAL": "REAL 3D MODEL",
+  "Cargando el modelo 3D…": "Loading the 3D model…",
+  "No se pudo cargar el modelo. Intenta con otro ejemplo.": "The model couldn't be loaded. Try another example.",
+  "Arrastra para girar · rueda para acercar": "Drag to rotate · scroll to zoom",
+  "Una sola foto → modelo con color y su forma lista para imprimir o maquinar.": "A single photo → a color model and its shape, ready to print or machine.",
   // Comunes
   "El archivo es muy grande para pasarlo al Cotizador. Descárgalo y súbelo ahí.": "The file is too large to send to the Quoter. Download it and upload it there.",
   "Esquinas redondas": "Rounded corners",
