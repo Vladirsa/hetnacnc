@@ -3,6 +3,8 @@
 // «Costo del material» de Un mueble: cuánto cuesta lo que hay que comprar, con las hojas reales
 // del acomodo, y el precio de cada cosa a la mano para cambiarlo. Son las mismas cuentas y los
 // mismos precios guardados que usa el Presupuesto PDF (lib/generador/presupuestoMueble.ts).
+import Link from "next/link"
+import { useParams } from "next/navigation"
 import { useCallback, useEffect, useState } from "react"
 
 import { T, useT } from "@/components/hetna/i18n/Idioma"
@@ -11,14 +13,18 @@ import { materialReferencia } from "@/lib/generador/hojasFabricar"
 import { PRECIOS_GUARDADOS, type RenglonCosto, leerGuardado } from "@/lib/generador/presupuestoMueble"
 
 import { Titulo } from "./PiezasUi"
+import { alCambiarPrecios, preciosCambiaron, useCuentaPrecios } from "./usePreciosCuenta"
+import type { EstadoCuenta } from "./useTallerCuenta"
 
 type Precios = Record<string, unknown>
 export const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`
 
-/** Los precios del taller. `al` cambia cuando se regresa de otro modo: ahí también se pueden cambiar. */
+/** Los precios del taller: los de este navegador y, con sesión, los de su cuenta. `al` cambia cuando se regresa de otro modo: ahí también se pueden cambiar. */
 export function usePrecios(al: string) {
   const [precios, setPrecios] = useState<Precios>({})
   useEffect(() => setPrecios(leerGuardado<Precios>(PRECIOS_GUARDADOS, {})), [al])
+  // llegaron de la cuenta o los cambió otra pestaña
+  useEffect(() => alCambiarPrecios(() => setPrecios(leerGuardado<Precios>(PRECIOS_GUARDADOS, {}))), [])
   const poner = useCallback((k: string, v: string) => {
     // se lee otra vez: el editor pieza por pieza guarda en el mismo lugar
     const x = { ...leerGuardado<Precios>(PRECIOS_GUARDADOS, {}) }
@@ -30,6 +36,7 @@ export function usePrecios(al: string) {
     } catch {
       // sin permiso de guardar: vale mientras la página siga abierta
     }
+    preciosCambiaron()
   }, [])
   return { precios, poner }
 }
@@ -96,7 +103,17 @@ function Lista({ renglones, poner }: { renglones: RenglonCosto[]; poner: (k: str
   return <ul className="m-0 list-none p-0">{orden.map((r) => <Renglon key={r.k} r={r} poner={poner} />)}</ul>
 }
 
+const NOTA_CUENTA: Record<EstadoCuenta, string> = {
+  leyendo: "Sirven para todos tus muebles y para el presupuesto.",
+  "sin-cuenta": "Se guardan en este navegador.",
+  guardando: "Guardando en tu cuenta…",
+  guardado: "Guardados en tu cuenta: salen en cualquier equipo donde entres.",
+  fallo: "No se pudo llegar a tu cuenta. Quedaron en este navegador y se vuelve a intentar al abrir.",
+}
+
 export function CostoMueble({ renglones, poner, abierto, alAbrir }: { renglones: RenglonCosto[]; poner: (k: string, v: string) => void; abierto: boolean; alAbrir: (v: boolean) => void }) {
+  const cuenta = useCuentaPrecios()
+  const { locale } = useParams<{ locale: string }>()
   if (!renglones.length) return null
   const faltan = sinPrecio(renglones)
   return (
@@ -114,7 +131,11 @@ export function CostoMueble({ renglones, poner, abierto, alAbrir }: { renglones:
       {abierto && (
         <>
           <Lista renglones={renglones} poner={poner} />
-          <p className="m-0 text-[11px] leading-snug text-white/55"><T>Pon los precios una vez: se guardan en este equipo y sirven para todos tus muebles y para el presupuesto. No incluye corte, mano de obra ni IVA.</T> <T>{LEYENDA_REFERENCIA}</T></p>
+          <p role="status" data-testid="precios-cuenta" className={`m-0 text-[12px] leading-snug ${cuenta === "fallo" ? "text-[#F6B8AE]" : "text-white/75"}`}>
+            <T>{NOTA_CUENTA[cuenta]}</T>{" "}
+            {cuenta === "sin-cuenta" && <Link href={`/${locale}/login?volver=${encodeURIComponent(`/${locale}/cam/muebles?modo=guiado`)}`} className="font-semibold text-[#F7A45C] underline underline-offset-2"><T>Entra a tu cuenta para no perderlos</T></Link>}
+          </p>
+          <p className="m-0 text-[11px] leading-snug text-white/55"><T>Pon los precios una vez: sirven para todos tus muebles y para el presupuesto. No incluye corte, mano de obra ni IVA.</T> <T>{LEYENDA_REFERENCIA}</T></p>
         </>
       )}
     </section>
