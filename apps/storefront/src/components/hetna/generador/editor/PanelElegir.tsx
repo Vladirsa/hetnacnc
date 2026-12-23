@@ -7,15 +7,16 @@ import { CampoNum, Seccion, numero } from "@/components/hetna/estudio3d/Controle
 import { GRUPOS_MODELO } from "@/lib/generador/bibliotecaCocina"
 import { type Abertura, COCINA_INICIO, MODULOS, type TipoModulo, cocina, habitacion, proponerModulos } from "@/lib/generador/cocina"
 import { GABINETE_INICIO, type TipoGabinete, gabinete } from "@/lib/generador/gabinete"
+import { EnCelular } from "./Celular"
 import type { EditorMueble } from "./useEditorMueble"
 
 export function PanelElegir({ g }: { g: EditorMueble }) {
   const { abrirModelo, alturaAltos, aplicar, buscarBib, campoGab, catalogo, conAltos, conColumna, conCubierta, costo, enfoque, foto, gab, grupoBib, hab, habTxt, interruptorMovibles, lectura, leyendo, locale, m, medModelo, modeloActual, modeloSel, modelos, modulos, movibles, numHab, opciones, panelCuenta, pared, pesos, setAb, setAjustar, setAlturaAltos, setBuscarBib, setConAltos, setConColumna, setConCubierta, setGab, setGabTxt, setGrupoBib, setHab, setHabTxt, setHabVista, setLectura, setMaterial, setMedModelo, setModeloSel, setModulos, setNombre, setPared, setPunto, setUnion, setVarios, setVerHab, setVista, sinBiblioteca, subirImagen, sumaModulos, union } = g
   return (
-    <>
+    <EnCelular g={g} en="muebles">
       {/* Ronda 8 (Héctor): la página mide ~8,500 px y Descargar quedaba al fondo */}
       {/* Ronda 9 (Héctor): el costo quedaba a ~6,000 px de arriba */}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="hidden grid-cols-2 gap-2 lg:grid">
         <button
           type="button"
           onClick={() => document.getElementById("costo-mueble")?.scrollIntoView({ behavior: "smooth", block: "start" })}
@@ -32,7 +33,8 @@ export function PanelElegir({ g }: { g: EditorMueble }) {
           Ir a descargar ↓
         </button>
       </div>
-      {panelCuenta}
+      {/* celular: los créditos van al final; primero lo que se vino a escoger */}
+      <div className="order-last flex flex-col gap-4 lg:contents">{panelCuenta}</div>
       {enfoque === "imagen" && (
         <>
       <Seccion titulo="Sube la imagen de tu mueble">
@@ -391,6 +393,6 @@ export function PanelElegir({ g }: { g: EditorMueble }) {
 
         </>
       )}
-    </>
+    </EnCelular>
   )
 }
