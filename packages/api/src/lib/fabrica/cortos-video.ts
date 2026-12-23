@@ -24,6 +24,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { nuevoId } from "../licitacion"
 import { T_CONFIG_S } from "../social-hub"
 import { carpetaFuentes } from "./render"
+import { MARCA, colorAss } from "./marca-video"
 import { ffmpegBin, ffmpegDisponible } from "./video"
 
 // ---------------------------------------------------------------------
@@ -46,19 +47,20 @@ export type Plantilla = {
 }
 export const PLANTILLA: Plantilla = {
   id: "hetna",
-  fondo: "0E1A2B",
-  acento: "FFD21F",
-  fuente: "Archivo ExtraBold",
+  // Colores, letra y cierre salen de la marca central (marca-video.ts)
+  fondo: MARCA.colores.fondo,
+  acento: MARCA.colores.acento,
+  fuente: MARCA.fuentes.titular,
   gancho_seg: 2,
-  cierre_seg: 2.6,
-  fundido_cierre: 0.4,
+  cierre_seg: MARCA.tiempos.cierre,
+  fundido_cierre: MARCA.tiempos.fundido_cierre,
   zoom_horizontal: 1.3,
   punch: [1, 1.1, 1.04, 1.12],
   tramo_seg: 4.5,
   apoyo: { dura: 2.2, cada: 8, desde: 4.5, min: 1.5, max: 3, max_fraccion: 0.35 },
-  barra_alto: 12,
+  barra_alto: MARCA.barra_alto,
 }
-const FPS = 30
+const FPS = MARCA.fps
 export const CTA_CORTO = "Cotiza tu pieza gratis"
 
 export const MIN_SEG = 20
@@ -242,8 +244,7 @@ export function elegirCuadros(cands: { t: number; peso: number }[], seg: Tramo, 
 
 const tAss = (s: number) => { const cs = Math.max(0, Math.round(s * 100)); return `0:${String(Math.floor(cs / 6000)).padStart(2, "0")}:${String(Math.floor((cs % 6000) / 100)).padStart(2, "0")}.${String(cs % 100).padStart(2, "0")}` }
 const limpio = (x: string) => String(x || "").replace(/[{}\\\n]/g, " ").replace(/\s+/g, " ").trim()
-/** Color RRGGBB a ASS (&H00BBGGRR). */
-export const colorAss = (hex: string) => `&H00${hex.slice(4, 6)}${hex.slice(2, 4)}${hex.slice(0, 2)}`.toUpperCase()
+export { colorAss }
 
 /**
  * Textos quemados del corto: gancho arriba (primeros 2 s), subtítulos amarillos

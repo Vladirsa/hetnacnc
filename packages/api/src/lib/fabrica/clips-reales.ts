@@ -215,7 +215,9 @@ export async function videoReal(scope: any, logger?: any, o: { tipo?: "educativo
     let voces: string[] = []
     let durs: number[] = []
     // Voz y duración de la apertura de cada variante extra (lo único que se graba de más)
-    const vozGancho: Record<string, { archivo: string; seg: number }> = {}
+    const vozGancho: Record<string, { archivo: string; seg: number; palabras?: any[] }> = {}
+    // Tiempo de cada palabra por escena (de ElevenLabs): el motor de diseño resalta la palabra que se dice
+    let tiempos: (any[] | null)[] = []
     if (V.proveedorVozVideo(cfg.voz) === "elevenlabs") {
       try {
         for (const [i, n] of narr.entries()) {
@@ -224,11 +226,13 @@ export async function videoReal(scope: any, logger?: any, o: { tipo?: "educativo
           fs.writeFileSync(a, v.audio)
           voces.push(a)
           durs.push(v.segundos || n.split(/\s+/).length * 0.42)
+          tiempos.push(v.palabras?.length ? v.palabras : null)
         }
       } catch (e) {
         logger?.warn?.(`[estudio-real] ElevenLabs: ${(e as Error).message}; uso la voz de la Fábrica`)
         voces = []
         durs = []
+        tiempos = []
       }
       if (voces.length) {
         for (const va of variantes.slice(1)) {
@@ -236,7 +240,7 @@ export async function videoReal(scope: any, logger?: any, o: { tipo?: "educativo
             const v = await V.ttsEleven(paraVoz(va.linea), { velocidad: 1.05 })
             const a = path.join(dir, `h${va.id}.mp3`)
             fs.writeFileSync(a, v.audio)
-            vozGancho[va.id] = { archivo: a, seg: v.segundos || va.linea.split(/\s+/).length * 0.42 }
+            vozGancho[va.id] = { archivo: a, seg: v.segundos || va.linea.split(/\s+/).length * 0.42, palabras: v.palabras }
           } catch (e) {
             fallas[va.id] = `No se pudo grabar la voz de este gancho: ${(e as Error).message}`
           }
@@ -267,6 +271,11 @@ export async function videoReal(scope: any, logger?: any, o: { tipo?: "educativo
     // 3. Clips: uno por escena, del tema del guion (si faltan, de otros temas). Se cortan UNA vez,
     //    con el largo de la variante que más dura, y los comparten todas.
     const tema = g.tema_clip || temaClipDe(`${g.tema} ${g.titulo_seo}`)
+    // Motor de diseño (plantilla con animaciones): prendido salvo que se apague en el panel
+    const M = require("./motor-diseno")
+    let motor = cfg.motor_diseno !== false
+    const plantilla = M.plantillaPara(tema)
+    let motivoDiseno: string | null = null
     const elegidos = elegirClips(banco, tema, narr.length)
     if (elegidos.length < MIN_CLIPS) throw new Error(MSG_SIN_CLIPS)
     const clips: string[] = []
@@ -275,7 +284,8 @@ export async function videoReal(scope: any, logger?: any, o: { tipo?: "educativo
       const c = elegidos[i % elegidos.length]
       const origen = rutaLocal(c.url) || path.join(dir, `o${i}.mp4`)
       if (!fs.existsSync(origen)) await bajar(c.url, origen)
-      const tr = tramoDe(c.segundos, d + 0.3)
+      // Con el motor de diseño cada clip entra un momento antes (la transición)
+      const tr = tramoDe(c.segundos, d + 0.3 + (motor ? 0.4 : 0))
       const corte = path.join(dir, `c${i}.mp4`)
       await correr(["-ss", String(tr.desde), "-i", origen, "-t", String(tr.dura), "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", corte], 5 * 60_000)
       clips.push(corte)
@@ -293,18 +303,49 @@ export async function videoReal(scope: any, logger?: any, o: { tipo?: "educativo
         let t = 0
         const subs = frases.map((n, i) => { const s = { texto: n, inicio: t + 0.1, fin: t + ds[i] }; t += ds[i]; return s })
         const ultimo = t - ds[ds.length - 1]
-        const ass = E.assEstudio(subs.slice(0, -1).filter((s) => s.fin > s.inicio), va.pantalla, { texto: g.cta, inicio: ultimo, fin: t })
-          .replace(/(Style: Sub,[^,]+,\d+,)&H[0-9A-F]{8}/, `$1${AMARILLO_ASS}`)
-        const nSubs = (ass.match(/^Dialogue: 0,/gm) || []).length
         const voz = voces.length ? (vozGancho[va.id] ? [vozGancho[va.id].archivo, ...voces.slice(1)] : voces) : vozUna
-        const mp4 = await E.armar(clips, ds, voz, musica, ass, dir, { desde: ultimo, hasta: t })
-        // Revisión antes de guardarlo como listo
-        const final = path.join(dir, `final-${va.id}.mp4`)
-        fs.writeFileSync(final, mp4)
-        const malas = validarSalida(infoArchivo(final, { subtitulos: nSubs, clips: nClips }))
-        fs.rmSync(final, { force: true })
-        if (malas.length) fallas[va.id] = `No pasó la revisión: ${malas.join("; ")}.`
-        else archivos[va.id] = mp4
+        const revisar = (mp4: Buffer, nSubs: number) => {
+          const final = path.join(dir, `final-${va.id}.mp4`)
+          fs.writeFileSync(final, mp4)
+          const malas = validarSalida(infoArchivo(final, { subtitulos: nSubs, clips: nClips }))
+          fs.rmSync(final, { force: true })
+          return malas
+        }
+        // Primero con el motor de diseño; si falla o no pasa la revisión, con el armado de
+        // antes (y queda anotado por qué): el video del día no se pierde por el diseño.
+        let mp4: Buffer | null = null
+        if (motor) {
+          let error: string | null = null
+          let malas: string[] = []
+          let r: any = null
+          try {
+            let t0 = 0
+            const escenas = frases.map((n, i) => { const e = { texto: n, inicio: t0, fin: t0 + ds[i], palabras: i === 0 && vozGancho[va.id] ? vozGancho[va.id].palabras : tiempos[i], rotulo: g.escenas[i]?.rotulo }; t0 += ds[i]; return e })
+            r = await M.renderDiseno({ clips, ds, textos: { gancho: va.pantalla, escenas, cta: g.cta, comoVoz: paraVoz }, dir, nombre: `diseno-${va.id}`, plantilla, audio: (idx: number) => E.audioArmado(voz, musica, ds, idx) })
+            malas = revisar(r.mp4, r.subtitulos)
+          } catch (e) {
+            error = (e as Error).message
+          }
+          const dec = M.decidirArmado({ motor: true, error, fallas: malas })
+          if (dec.usar === "diseno") { mp4 = r.mp4; va.plantilla = plantilla.id }
+          else {
+            motivoDiseno ||= dec.motivo
+            logger?.warn?.(`[estudio-real] ${dec.motivo}`)
+            // Si el motor tronó (no es cosa de este gancho), los demás ganchos ya no lo intentan
+            if (error) motor = false
+          }
+        }
+        if (!mp4) {
+          const ass = E.assEstudio(subs.slice(0, -1).filter((s) => s.fin > s.inicio), va.pantalla, { texto: g.cta, inicio: ultimo, fin: t })
+            .replace(/(Style: Sub,[^,]+,\d+,)&H[0-9A-F]{8}/, `$1${AMARILLO_ASS}`)
+          const nSubs = (ass.match(/^Dialogue: 0,/gm) || []).length
+          const viejo = await E.armar(clips, ds, voz, musica, ass, dir, { desde: ultimo, hasta: t })
+          // Revisión antes de guardarlo como listo
+          const malas = revisar(viejo, nSubs)
+          if (malas.length) fallas[va.id] = `No pasó la revisión: ${malas.join("; ")}.`
+          else mp4 = viejo
+        }
+        if (mp4) archivos[va.id] = mp4
       } catch (e) {
         fallas[va.id] = `No se pudo armar: ${(e as Error).message}`.slice(0, 300)
       }
@@ -323,6 +364,11 @@ export async function videoReal(scope: any, logger?: any, o: { tipo?: "educativo
       if (va.id === reparto.principal) videoUrl = va.video_url
     }
     if (variantes.length > 1) g.variantes = reparto.variantes
+    // Con qué plantilla salió el video principal (para aprender después cuál rinde) y, si el
+    // diseño no se pudo, por qué
+    const principal = reparto.variantes.find((v: any) => v.id === reparto.principal)
+    if (principal?.plantilla) g.plantilla = principal.plantilla
+    if (motivoDiseno) g.plantilla_motivo = motivoDiseno
     for (const va of reparto.variantes) if (va.motivo) logger?.warn?.(`[estudio-real] gancho ${va.id} (${va.estilo}): ${va.motivo}`)
     await knex(E.T_ESTUDIO).where({ id }).update({ guion: JSON.stringify(g), video_url: videoUrl, costo_usd: 0, updated_at: new Date() })
     const { post, hora } = await E.publicarVideoEstudio(knex, { id, tipo: "real", guion: g, video_url: videoUrl }, logger)

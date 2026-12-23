@@ -397,6 +397,46 @@ export function filtroLogo(entrada: number, logo: { ancho: number; alto: number 
   ]
 }
 
+/**
+ * Audio del video del Estudio: una pista de voz por escena (o una sola), y la música
+ * por debajo, que baja cuando hay voz. `idx` = número de la primera entrada de audio.
+ * Lo comparten el armado de siempre y el motor de diseño.
+ */
+export function audioArmado(voz: string | string[] | null, musica: string | null, durs: number[], idx: number) {
+  const entradas: string[] = []
+  const total = durs.reduce((a, b) => a + b, 0)
+  const audio: string[] = []
+  if (musica) {
+    entradas.push("-stream_loop", "-1", "-i", musica)
+    audio.push(`[${idx}:a]atrim=0:${total.toFixed(2)},asetpts=PTS-STARTPTS,volume=${(Array.isArray(voz) ? voz.length : voz) ? 0.14 : 0.6},afade=t=in:d=0.4,afade=t=out:st=${Math.max(0, total - 1.5).toFixed(2)}:d=1.5[mus]`)
+    idx++
+  }
+  if (Array.isArray(voz) && voz.length) {
+    // Una pista por escena: cada una se rellena con silencio hasta lo que dura su escena y se pegan
+    const partes: string[] = []
+    voz.forEach((v, k) => {
+      entradas.push("-i", v)
+      audio.push(`[${idx}:a]aresample=48000,aformat=channel_layouts=mono,apad,atrim=0:${durs[k].toFixed(2)},asetpts=PTS-STARTPTS[vz${k}]`)
+      partes.push(`[vz${k}]`)
+      idx++
+    })
+    audio.push(`${partes.join("")}concat=n=${partes.length}:v=0:a=1,volume=1.15[voz]`)
+  } else if (voz) {
+    entradas.push("-i", voz as string)
+    audio.push(`[${idx}:a]apad,atrim=0:${total.toFixed(2)},volume=1.0[voz]`)
+  }
+  let mapa: string[] = []
+  const hayVoz = Array.isArray(voz) ? voz.length > 0 : !!voz
+  if (musica && hayVoz) {
+    // La voz se usa dos veces (para bajar la música y en la mezcla): hay que duplicarla,
+    // FFmpeg no deja conectar la misma salida a dos filtros
+    audio.push(`[voz]asplit=2[vzA][vzB]`, `[mus][vzA]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[musb]`, `[musb][vzB]amix=inputs=2:duration=first:dropout_transition=0[aout]`)
+    mapa = ["-map", "[aout]"]
+  } else if (musica) mapa = ["-map", "[mus]"]
+  else if (hayVoz) mapa = ["-map", "[voz]"]
+  return { entradas, filtros: audio, mapa }
+}
+
 export async function armar(clips: string[], durs: number[], voz: string | string[] | null, musica: string | null, ass: string, dir: string, tarjeta?: { desde: number; hasta: number } | null) {
   const fps = 30
   const entradas: string[] = []
@@ -429,33 +469,8 @@ export async function armar(clips: string[], durs: number[], voz: string | strin
     filtros.push(...filtroLogo(idx, logo, tarjeta!.desde, tarjeta!.hasta))
     idx++
   }
-  const audio: string[] = []
-  if (musica) {
-    entradas.push("-stream_loop", "-1", "-i", musica)
-    audio.push(`[${idx}:a]atrim=0:${total.toFixed(2)},asetpts=PTS-STARTPTS,volume=${(Array.isArray(voz) ? voz.length : voz) ? 0.14 : 0.6},afade=t=in:d=0.4,afade=t=out:st=${Math.max(0, total - 1.5).toFixed(2)}:d=1.5[mus]`)
-    idx++
-  }
-  if (Array.isArray(voz) && voz.length) {
-    // Una pista por escena: cada una se rellena con silencio hasta lo que dura su escena y se pegan
-    const partes: string[] = []
-    voz.forEach((v, k) => {
-      entradas.push("-i", v)
-      audio.push(`[${idx}:a]aresample=48000,aformat=channel_layouts=mono,apad,atrim=0:${durs[k].toFixed(2)},asetpts=PTS-STARTPTS[vz${k}]`)
-      partes.push(`[vz${k}]`)
-      idx++
-    })
-    audio.push(`${partes.join("")}concat=n=${partes.length}:v=0:a=1,volume=1.15[voz]`)
-  } else if (voz) {
-    entradas.push("-i", voz as string)
-    audio.push(`[${idx}:a]apad,atrim=0:${total.toFixed(2)},volume=1.0[voz]`)
-  }
-  let mapa: string[] = []
-  const hayVoz = Array.isArray(voz) ? voz.length > 0 : !!voz
-  if (musica && hayVoz) {
-    audio.push(`[mus][voz]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[musb]`, `[musb][voz]amix=inputs=2:duration=first:dropout_transition=0[aout]`)
-    mapa = ["-map", "[aout]"]
-  } else if (musica) mapa = ["-map", "[mus]"]
-  else if (hayVoz) mapa = ["-map", "[voz]"]
+  const { entradas: entAudio, filtros: audio, mapa } = audioArmado(voz, musica, durs, idx)
+  entradas.push(...entAudio)
   const salida = path.join(dir, "estudio.mp4")
   await correr([
     ...entradas, "-filter_complex", [...filtros, ...audio].join(";"), "-map", "[vout]", ...mapa,
@@ -739,6 +754,9 @@ export async function resumenEstudio(knex: any) {
     aprendizaje_ganchos: A.resumenGanchos(pubs),
     // Tres ganchos por video (clips reales): prendido salvo que se apague
     tres_ganchos: (await leerEstudioCfg(knex)).tres_ganchos !== false,
+    // Motor de diseño del video del día (plantilla con animaciones): prendido salvo que se apague
+    motor_diseno: (await leerEstudioCfg(knex)).motor_diseno !== false,
+    plantillas: require("./motor-diseno").listaPlantillas(),
     listo: estudioRealListo(),
     especial_listo: estudioListo(),
     tope_fal_mes: require("./clips-reales").TOPE_FAL_MES(),
@@ -761,7 +779,7 @@ export async function resumenEstudio(knex: any) {
     gasto_mes: +Number(mes?.s || 0).toFixed(2),
     toca_hoy: tocaNovela() ? "novela" : "educativo",
     personajes: PERSONAJES.map((p) => ({ nombre: p.nombre, rol: p.rol })),
-    videos: videos.map((v: any) => ({ id: v.id, dia: v.dia, tipo: v.tipo, estado: v.estado, costo: Number(v.costo_usd || 0), video: v.video_url, post: v.post_id, error: v.error, tema: v.guion?.tema || null, titulo: v.guion?.titulo_seo || null, publicable: !!(v.video_url && !v.post_id && v.guion?.titulo_seo),
+    videos: videos.map((v: any) => ({ id: v.id, dia: v.dia, tipo: v.tipo, estado: v.estado, costo: Number(v.costo_usd || 0), video: v.video_url, post: v.post_id, error: v.error, tema: v.guion?.tema || null, titulo: v.guion?.titulo_seo || null, plantilla: require("./motor-diseno").nombrePlantilla(v.guion?.plantilla), plantilla_motivo: v.guion?.plantilla_motivo || null, publicable: !!(v.video_url && !v.post_id && v.guion?.titulo_seo),
       // Liga medida por red (para el perfil o un comentario) y lo que ha traído; null = sin datos
       ligas: v.video_url && v.guion?.titulo_seo && !["explicativo", "explicativo_largo"].includes(v.tipo) ? Object.fromEntries(A.REDES_VIDEO.map((r: string) => [r, A.ligaVideo(v.id, r)])) : null,
       medicion: medidos.find((m: any) => m.id === v.id) || null,
