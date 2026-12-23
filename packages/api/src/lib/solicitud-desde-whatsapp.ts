@@ -12,6 +12,7 @@
 // llegan por WhatsApp.
 import { T_SOLICITUD, folioTexto, ligaPropuestas, nuevoId, nuevoToken } from "./licitacion"
 import { difundirSolicitud } from "./difusion"
+import { estadoEnTexto } from "./estado-mx"
 import { asegurarPrivacidad, leerPrivacidad } from "./licitacion-privacidad"
 import { asegurarPropuestaFormal } from "./licitacion-propuesta"
 import { asegurarSeguimiento, cambiarEtapa, revisionActiva } from "./seguimiento"
@@ -65,6 +66,9 @@ export async function crearSolicitudWhatsapp(knex: any, logger: any, numero: str
     medidas: corto(d.medidas, 200),
     cantidad: corto(d.cantidad, 60),
     ciudad: corto(d.ciudad, 120),
+    // Si la ciudad que dijo trae su estado («Apizaco, Tlaxcala»), se guarda: con él
+    // se ordenan los talleres por cercanía
+    estado_mx: estadoEnTexto(d.ciudad) || "",
     fecha: corto(d.fecha, 40),
     origen: { medio: "whatsapp", fuente: "agente", campana: "", contenido: "" },
   }

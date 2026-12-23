@@ -11,6 +11,7 @@ import { afiliar, ligaActivar, tieneCuenta } from "../../../lib/afiliacion"
 import { bloqueAfiliacion } from "../../../lib/afiliacion-correos"
 import { sendEmail } from "../../../lib/resend"
 import { difundirSolicitud } from "../../../lib/difusion"
+import { estadoPorCp } from "../../../lib/estado-mx"
 import { ADMIN_URL, asegurarSeguimiento, cambiarEtapa, horasRevision, revisionActiva } from "../../../lib/seguimiento"
 import { ligarCliente } from "../../../lib/licitacion-extra"
 import { asegurarPrivacidad, invitarTalleres, leerModalidad, leerPrivacidad } from "../../../lib/licitacion-privacidad"
@@ -162,7 +163,7 @@ export const POST = async (req: MedusaRequest<Body>, res: MedusaResponse) => {
     medidas: corto(b.medidas, 120),
     fecha: corto(b.fecha, 40),
     ciudad: corto(b.ciudad, 120),
-    estado_mx: corto(b.estado_mx, 60),
+    estado_mx: corto(b.estado_mx, 60) || estadoPorCp(b.cp) || "",
     cp: /^\d{5}$/.test(String(b.cp || "")) ? String(b.cp) : "",
     frecuencia: corto(b.frecuencia, 60),
     presupuesto: corto(b.presupuesto, 60),

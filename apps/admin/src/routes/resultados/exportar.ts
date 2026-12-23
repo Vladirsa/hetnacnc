@@ -37,6 +37,7 @@ export function filasDeResultados(dias: number, compra: any | null, lic: any | n
         ["Talleres: periodo", "Avisos a la app", num(p.avisos)],
         ["Talleres", "Suspendidos (no cuentan)", num(t.suspendidos)]
       )
+      if (t.app) f.push(["Talleres", "Talleres en la app del Cotizador", t.app.talleres, t.app.problema || `se sabe el estado de ${t.app.con_estado}`])
     }
     const a = compra.asistente
     if (a) {
