@@ -968,9 +968,46 @@ function rapidCheck(moves,st){
   }
   return out;
 }
+/* ---------------- Tiempo real de máquina ----------------
+   Distancia ÷ avance supone que la máquina va siempre a la velocidad pedida. No es cierto: acelera y frena en cada tramo,
+   cada eje tiene su tope y en las esquinas baja la velocidad. Aquí se planea el movimiento como lo hace el control:
+   tope de velocidad y de aceleración por eje, velocidad de paso por cada esquina y rampas de aceleración y frenado. */
+const DIN_DEF=()=>({vxy:6000,axy:500,vz:3500,az:400,va:4500,aa:450,cv:true,tol:0.05,k:1});
+const DIN_LLAVE='hetna_lab_dinamica_v1';
+function dinLeer(){const d=DIN_DEF();try{const g=JSON.parse(localStorage.getItem(DIN_LLAVE)||'null');if(g&&typeof g==='object')for(const k of Object.keys(d)){if(k==='cv'){if(typeof g.cv==='boolean')d.cv=g.cv;}else{const v=Number(g[k]);if(Number.isFinite(v)&&v>0)d[k]=v;}}}catch(e){}
+  d.vxy=clamp(d.vxy,100,200000);d.vz=clamp(d.vz,50,200000);d.va=clamp(d.va,50,2000000);d.axy=clamp(d.axy,5,50000);d.az=clamp(d.az,5,50000);d.aa=clamp(d.aa,5,500000);d.tol=clamp(d.tol,0.001,5);d.k=clamp(d.k,0.2,5);return d;}
+function dinGuardar(d){try{localStorage.setItem(DIN_LLAVE,JSON.stringify(d));}catch(e){}}
+/* Tiempo (min) de un tramo de largo s: entra a ve, sale a vx, tope v, aceleración a. Perfil trapecio (o triángulo si no alcanza el tope). */
+function tiempoTramo(s,ve,vx,v,a){if(!(s>0))return 0;const vp=Math.max(ve,vx,Math.min(v,Math.sqrt(Math.max(0,(2*a*s+ve*ve+vx*vx)/2))));
+  const sAcc=(vp*vp-ve*ve)/(2*a),sDec=(vp*vp-vx*vx)/(2*a),sCru=Math.max(0,s-sAcc-sDec);return(vp-ve)/a+(vp-vx)/a+sCru/Math.max(vp,1e-9);}
+/* Planea todos los movimientos. dur0[i] = minutos «de papel» del movimiento i (distancia ÷ avance). Devuelve los minutos reales por movimiento. */
+function planearTiempos(moves,dur0,din,paro){
+  const n=moves.length,out=new Float64Array(n),L=new Float64Array(n),V=new Float64Array(n),A=new Float64Array(n),U=new Array(n).fill(null);
+  const vmax=[din.vxy,din.vxy,din.vz],amax=[din.axy*3600,din.axy*3600,din.az*3600]; // a mm/min²
+  for(let i=1;i<n;i++){if(paro[i]||!(dur0[i]>0))continue;const a=moves[i-1],b=moves[i],d=[b.pm[0]-a.pm[0],b.pm[1]-a.pm[1],b.pm[2]-a.pm[2]];
+    const nr=b.ang?b.ang.length:0;for(let q=0;q<nr;q++)d.push(b.ang[q]-a.ang[q]);
+    const len=Math.hypot(...d);if(!(len>1e-9))continue;let v=len/dur0[i],ac=Infinity;
+    for(let c=0;c<d.length;c++){const r=Math.abs(d[c])/len;if(r<1e-9)continue;const vm=c<3?vmax[c]:din.va,am=c<3?amax[c]:din.aa*3600;if(vm/r<v)v=vm/r;if(am/r<ac)ac=am/r;}
+    L[i]=len;V[i]=v;A[i]=ac;U[i]=d.map(x=>x/len);}
+  // velocidad de paso en cada unión (entre el tramo i y el siguiente con largo)
+  const sig=new Int32Array(n).fill(-1);{let nx=-1;for(let i=n-1;i>=1;i--){sig[i]=nx;if(paro[i])nx=-1;else if(L[i]>0)nx=i;if(paro[i]&&L[i]>0){/* no ocurre: los paros no llevan largo */}}}
+  const vj=new Float64Array(n); // vj[i] = velocidad al terminar el tramo i
+  for(let i=1;i<n;i++){if(!(L[i]>0))continue;const j=sig[i];if(j<0||!din.cv){vj[i]=0;continue;}
+    // si entre i y j hay un paro (cambio de fresa), sig ya lo cortó
+    let cs=0;const u=U[i],w=U[j],m=Math.max(u.length,w.length);for(let c=0;c<m;c++)cs+=(u[c]||0)*(w[c]||0);
+    let v=Math.min(V[i],V[j]);if(cs<0.999999){if(cs<=-0.999999)v=0;else{const s2=Math.sqrt(0.5*(1+cs)); // seno de media esquina (1 = recto, 0 = regreso)
+        v=Math.min(v,Math.sqrt(Math.min(A[i],A[j])*din.tol*s2/(1-s2)));}}
+    vj[i]=v;}
+  // de atrás hacia adelante: que siempre alcance a frenar; de adelante hacia atrás: que alcance a acelerar
+  const idx=[];for(let i=1;i<n;i++)if(L[i]>0)idx.push(i);
+  for(let q=idx.length-2;q>=0;q--){const i=idx[q],j=idx[q+1];const lim=Math.sqrt(vj[j]*vj[j]+2*A[j]*L[j]);if(vj[i]>lim)vj[i]=lim;}
+  let ve=0;for(let q=0;q<idx.length;q++){const i=idx[q];const lim=Math.sqrt(ve*ve+2*A[i]*L[i]);if(vj[i]>lim)vj[i]=lim;out[i]=tiempoTramo(L[i],ve,vj[i],V[i],A[i]);ve=vj[i];}
+  for(let i=1;i<n;i++)if(paro[i])out[i]=dur0[i];
+  return out;}
 function annotateMoves(moves){
   const m=S.machine;let prev=null,jumps=0,cum=0,lenCut=0,limFail=0,changes=0;const tcp=useTCP();
   const fds={};const fdOf=id=>fds[id]||(fds[id]=feedsCalc(toolById(id)));const TOOL_CHANGE_MIN=0.5;
+  const dur0=new Float64Array(moves.length),paro=new Uint8Array(moves.length);
   const rot=KIN_AXES[m.kin].length;const rng=[[Infinity,-Infinity],[Infinity,-Infinity]];const lin=[[Infinity,-Infinity],[Infinity,-Infinity],[Infinity,-Infinity]];
   for(let i=0;i<moves.length;i++){
     const mv=moves[i];let k=kinSolve(m,mv.a,prev);
@@ -983,11 +1020,13 @@ function annotateMoves(moves){
     mv.pm=linearOut(mv,m,tl,tcp);for(let c=0;c<3;c++){lin[c][0]=Math.min(lin[c][0],mv.pm[c]);lin[c][1]=Math.max(lin[c][1],mv.pm[c]);}
     let dur=0;if(i>0){const pv=moves[i-1];const d=V.dist(pv.p,mv.p);mv.len=d;
       const dAng=rot?Math.max(...mv.ang.map((v,q)=>Math.abs(v-pv.ang[q]))):0;
-      if(pv.tid!==mv.tid){changes++;dur=TOOL_CHANGE_MIN;} // el cambio de fresa también es tiempo de máquina
+      if(pv.tid!==mv.tid){changes++;dur=TOOL_CHANGE_MIN;paro[i]=1;} // el cambio de fresa también es tiempo de máquina
       else if(mv.t==='R')dur=Math.max(V.dist(pv.pm,mv.pm)/m.rapid,dAng/5400);
       else{const f=mv.t==='P'?fd.plunge:fd.feed;dur=Math.max(d/f,dAng/5400);if(mv.t==='F')lenCut+=d;}}
     else mv.len=0;
-    cum+=dur;mv.cum=cum;
+    dur0[i]=dur;cum+=dur;mv.cum=cum;
   }
-  return {jumps,total:cum,lenCut,limFail,rng,lin,rot,changes};
+  // tiempo real: con aceleración, topes por eje y esquinas; el factor k lo ajusta el usuario con un trabajo cronometrado
+  const din=S.din||(S.din=dinLeer()),real=planearTiempos(moves,dur0,din,paro);let cr=0;for(let i=0;i<moves.length;i++){cr+=real[i]*din.k;moves[i].cum=cr;}
+  return {jumps,total:cr,totalPapel:cum,totalSinAjuste:din.k?cr/din.k:cr,lenCut,limFail,rng,lin,rot,changes};
 }

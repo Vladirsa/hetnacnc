@@ -519,7 +519,7 @@ export function PanelPropiedades({ paneles, setPaneles, estirar, estirarTecla, c
             <div className="flex justify-between gap-2"><dt>Piezas</dt><dd className="font-semibold text-white">{m.piezas.length}</dd></div>
           </dl>
           {precio.aparte.length > 0 && <p className="rounded-[8px] bg-[#2A1A0E] px-2 py-1.5 text-[12px] leading-snug text-[#FFCF9E]">Sin precio, se cotiza aparte: {precio.aparte.join(", ")}.</p>}
-          <PrecioCliente material={precio.total} />
+          <PrecioCliente material={precio.total} conPdf />
           <p className="text-[11px] leading-snug text-[#8A97AB]">Las hojas se cuentan con 20% de desperdicio; el acomodo exacto sale en «Piezas y descarga».</p>
           <button type="button" onClick={alDescargar} disabled={!nMuebles} className="min-h-[44px] w-full rounded-[10px] bg-[#FF6A1A] px-3 max-sm:hidden text-[13px] font-bold text-black disabled:opacity-40">Piezas y descarga →</button>
         </section>
