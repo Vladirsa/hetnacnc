@@ -76,7 +76,7 @@ export function NuevoTrabajo({ hayDibujo, alCerrar, alEmpezar }: { hayDibujo: bo
     setEstadoModelo("Abriendo el modelo…")
     const proyecto = { ...b, tipoTrabajo: tipo, ...(lienzo ? { ancho: lienzo.ancho, alto: lienzo.alto } : {}) }
     if (!falta) publicarProyecto(proyecto)
-    const base = falta ? { tipo: tipo === "giratorio" ? ("giratorio" as const) : ("plano" as const) } : trabajoLabDe({ ...b, tipoTrabajo: tipo })
+    const base = falta ? { tipo: tipo === "giratorio" ? ("giratorio" as const) : ("plano" as const), ...(tipo === "doble_cara" ? { dosCaras: true } : {}) } : trabajoLabDe({ ...b, tipoTrabajo: tipo })
     const ok = await mandarALaboratorio(modelo.archivo.name, modelo.datos.slice(0), locale || "mx", { ...base, giros, escala })
     if (!ok) setEstadoModelo("No se pudo abrir el modelo. Intenta de nuevo.")
   }
@@ -264,7 +264,7 @@ export function NuevoTrabajo({ hayDibujo, alCerrar, alEmpezar }: { hayDibujo: bo
             </div>
           )}
           <span className="text-[12px] leading-snug text-white/65">
-            <T>{tipo === "giratorio" ? "Se monta en la barra con el diámetro y el largo de arriba y se maquina girando (4.º eje). Ahí lo orientas, lo escalas y eliges el eje de giro." : tipo === "doble_cara" ? "Se abre para maquinarlo por arriba con el bloque de arriba (3 ejes). El maquinado 3D por las dos caras todavía no está: por ahora se hace una cara." : "Se coloca en el bloque de arriba y se maquina por arriba (3 ejes). Ahí lo orientas, lo escalas y eliges qué tan hondo queda."}</T>
+            <T>{tipo === "giratorio" ? "Se monta en la barra con el diámetro y el largo de arriba y se maquina girando (4.º eje). Ahí lo orientas, lo escalas y eliges el eje de giro." : tipo === "doble_cara" ? "Se abre para maquinarlo por las dos caras (3 ejes): primero la cara A, volteas el material y después la cara B. La pieza queda colgada de un marco con puentes." : "Se coloca en el bloque de arriba y se maquina por arriba (3 ejes). Ahí lo orientas, lo escalas y eliges qué tan hondo queda."}</T>
           </span>
           {estadoModelo && <span role="status" className="text-[12px] text-[#F6C79B]"><T>{estadoModelo}</T></span>}
         </div>

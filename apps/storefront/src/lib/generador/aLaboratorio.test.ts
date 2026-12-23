@@ -6,6 +6,9 @@ describe("trabajoLabDe: de «Nuevo trabajo» a lo que abre el laboratorio", () =
   test("placa plana lleva ancho, alto y espesor", () => {
     expect(trabajoLabDe({ tipoTrabajo: "un_lado", ancho: 600, alto: 400, espesor: 18 })).toEqual({ tipo: "plano", ancho: 600, alto: 400, espesor: 18 })
   })
+  test("frente y reverso abre la placa en dos caras", () => {
+    expect(trabajoLabDe({ tipoTrabajo: "doble_cara", ancho: 600, alto: 400, espesor: 18 })).toEqual({ tipo: "plano", ancho: 600, alto: 400, espesor: 18, dosCaras: true })
+  })
   test("giratorio redondo lleva diámetro y largo", () => {
     expect(trabajoLabDe({ tipoTrabajo: "giratorio", diametro: 40, largoCilindro: 300 })).toEqual({ tipo: "giratorio", diametro: 40, largo: 300, cuadrado: false })
   })

@@ -446,6 +446,7 @@ function aplicarTrabajo(w){
     toast(sd?`Trabajo giratorio: barra de ${nf(sd,1)} mm`+(n(w.largo,6000)?` × ${nf(n(w.largo,6000),0)} mm`:''):'Trabajo giratorio (4.º eje)');
   }else if(w.tipo==='plano'){
     S.strat.kind='top3';if(S.machine.kin!=='xyz')applyPreset('r3');
+    if(S.strat.dos)S.strat.dos.on=!!w.dosCaras;if(w.dosCaras&&S.strat.dos){S.strat.dos.lado='A';toast('Trabajo de frente y reverso: empieza por la cara A');}
     const sx=n(w.ancho,6000),sy=n(w.alto,6000),sz=n(w.espesor,1000);
     S.stk=Object.assign(STK_DEF(),sx&&sy&&sz?{mode:'manual',sx,sy,sz}:{});
     // el bloque es el del usuario: sin margen superior extra, para que un modelo ajustado al espesor quepa

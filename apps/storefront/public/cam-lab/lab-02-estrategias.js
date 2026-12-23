@@ -4,11 +4,17 @@
    ========================================================= */
 const frameOf=k=>(k==='rot4'||k==='rot5'||k==='idx4')?'rot':'top';
 const esCincoEjes=k=>k==='top5'||k==='rot5'||k==='pos5';
+/* Dos caras (frente y reverso) en 3 ejes: la pieza queda centrada en el espesor, colgada de un marco con puentes.
+   Cada cara baja hasta el plano de unión (más un traslape) y la otra cara termina lo que falta al voltear el material. */
+function dosOf(st){const d=st&&st.dos;if(!d||!d.on||st.kind!=='top3')return null;const n=(v,def,lo,hi)=>{v=Number(v);return Number.isFinite(v)?clamp(v,lo,hi):def;};
+  return{lado:d.lado==='B'?'B':'A',eje:d.eje==='y'?'y':'x',plano:n(d.plano,50,0,100),pasa:n(d.pasa,1,0,20),n:[0,2,4].includes(+d.n)?+d.n:4,pa:n(d.pa,6,1,60),pg:n(d.pg,3,0.5,30),calle:n(d.calle,10,1,100),marco:n(d.marco,12,2,200)};}
 function orientedPositions(){
   const src=S.rawPos;const out=new Float32Array(src.length);const sc=S.units*S.scale;
   for(let i=0;i<src.length;i+=3){let x=src[i]*sc,y=src[i+1]*sc,z=src[i+2]*sc;
     for(const r of S.rotSeq){if(r==='x'){const t=y;y=-z;z=t;}else if(r==='y'){const t=z;z=-x;x=t;}else{const t=x;x=-y;y=t;}}
     out[i]=x*S.scl[0];out[i+1]=y*S.scl[1];out[i+2]=z*S.scl[2];}
+  // reverso: el material se voltea media vuelta sobre el eje elegido
+  const dos=dosOf(S.strat);if(dos&&dos.lado==='B'){const a=dos.eje==='x'?1:0;for(let i=0;i<out.length;i+=3){out[i+a]=-out[i+a];out[i+2]=-out[i+2];}}
   return out;
 }
 async function preparePart(){
@@ -21,7 +27,9 @@ async function preparePart(){
   const mg=+$('#stk_margin').value||0,tm=+$('#stk_top').value||0;
   const k=S.stk,man=k.mode==='manual',sup=S.sup;S.stockWarn=null;
   let off;
-  if(frame==='top')off=[-(bmin[0]+bmax[0])/2+k.ox,-(bmin[1]+bmax[1])/2+k.oy,-bmax[2]-tm];
+  const dos=frame==='top'?dosOf(S.strat):null,hP=bmax[2]-bmin[2],tDos=dos?(man&&k.sz>0?k.sz:hP+2*tm):0;S.dosInfo=null;
+  if(frame==='top'){const vx=dos&&dos.lado==='B'&&dos.eje==='y'?-1:1,vy=dos&&dos.lado==='B'&&dos.eje==='x'?-1:1; // al voltear, el descentrado también se voltea
+    off=[-(bmin[0]+bmax[0])/2+k.ox*vx,-(bmin[1]+bmax[1])/2+k.oy*vy,-bmax[2]-(dos?Math.max(0,(tDos-hP)/2):tm)];}
   else{ // eje de giro por el centroide de superficie (queda dentro de la pieza en piezas torcidas)
     let cy=0,cz=0,aw=0;for(let i=0;i<pos.length;i+=9){const ux=pos[i+3]-pos[i],uy=pos[i+4]-pos[i+1],uz=pos[i+5]-pos[i+2],wx=pos[i+6]-pos[i],wy=pos[i+7]-pos[i+1],wz=pos[i+8]-pos[i+2];
       const ar=Math.hypot(uy*wz-uz*wy,uz*wx-ux*wz,ux*wy-uy*wx);cy+=ar*(pos[i+1]+pos[i+4]+pos[i+7])/3;cz+=ar*(pos[i+2]+pos[i+5]+pos[i+8])/3;aw+=ar;}
@@ -33,8 +41,12 @@ async function preparePart(){
   let stock;
   if(frame==='top'){
     const hx=man&&k.sx>0?k.sx/2:null,hy=man&&k.sy>0?k.sy/2:null;
-    stock={type:'box',min:[hx?-hx:pb0[0]-mg,hy?-hy:pb0[1]-mg,Math.min(pb0[2],man&&k.sz>0?-k.sz:pb0[2])],max:[hx?hx:pb1[0]+mg,hy?hy:pb1[1]+mg,0]};
-    if(pb0[0]<stock.min[0]-0.01||pb1[0]>stock.max[0]+0.01||pb0[1]<stock.min[1]-0.01||pb1[1]>stock.max[1]+0.01||(man&&k.sz>0&&pb1[2]-pb0[2]+tm>k.sz+0.01))S.stockWarn='La pieza no cabe en el material: revisa las medidas del bloque o mueve la pieza.';
+    const mgx=dos?Math.max(mg,dos.calle+dos.marco):mg;
+    stock={type:'box',min:[hx?-hx:pb0[0]-mgx,hy?-hy:pb0[1]-mgx,dos?-Math.max(tDos,hP):Math.min(pb0[2],man&&k.sz>0?-k.sz:pb0[2])],max:[hx?hx:pb1[0]+mgx,hy?hy:pb1[1]+mgx,0]};
+    if(pb0[0]<stock.min[0]-0.01||pb1[0]>stock.max[0]+0.01||pb0[1]<stock.min[1]-0.01||pb1[1]>stock.max[1]+0.01||(man&&k.sz>0&&pb1[2]-pb0[2]+(dos?0:tm)>k.sz+0.01))S.stockWarn='La pieza no cabe en el material: revisa las medidas del bloque o mueve la pieza.';
+    if(dos){const d=hP*dos.plano/100,c=dos.calle,f=c+Math.min(dos.marco,4);
+      S.dosInfo={zPlane:dos.lado==='A'?pb1[2]-d:pb1[2]-(hP-d),box:[pb0[0]-c,pb1[0]+c,pb0[1]-c,pb1[1]+c],c:[(pb0[0]+pb1[0])/2,(pb0[1]+pb1[1])/2],top:pb1[2]};
+      if(!S.stockWarn&&(pb0[0]-f<stock.min[0]-0.01||pb1[0]+f>stock.max[0]+0.01||pb0[1]-f<stock.min[1]-0.01||pb1[1]+f>stock.max[1]+0.01))S.stockWarn=`En dos caras el material debe sobrar al menos ${nf(f,0)} mm por cada lado de la pieza: de ahí sale el marco que la sostiene al voltearla.`;}
   }else{
     const need=rPart+tm+0.5;let r=man&&k.sd>0?k.sd/2:need;const sq=k.bar==='square';
     if(r<rPart-0.01)S.stockWarn=`La pieza no cabe en la barra: necesita al menos ${sq?'un lado':'un diámetro'} de ${nf(rPart*2,1)} mm sobre el eje de giro elegido.`;
@@ -174,10 +186,30 @@ async function genTop3(tl,st,opt={}){
   let res=clamp(Math.min(st.step,st.stepover/2,tl.D/8),0.08,3);
   let nx,ny,kr;
   for(let it=0;it<60;it++){nx=Math.ceil((x1-x0+2*R)/res)+1;ny=Math.ceil((y1-y0+2*R)/res)+1;kr=Math.ceil(R/res);if(nx*ny<=420000&&nx*ny*Math.PI*kr*kr<=6e7)break;res*=1.12;}
-  const gx0=x0-R,gy0=y0-R;const H=new Float32Array(nx*ny);const zTop=M.bmax[2]+5,floor=Math.max(stock.min[2],M.bmin[2]); // nunca por debajo de la pieza: un bloque más grueso no se corta hasta la mesa
+  const gx0=x0-R,gy0=y0-R;const H=new Float32Array(nx*ny);const zTop=M.bmax[2]+5,dos=S.dosInfo?dosOf(st):null,di=S.dosInfo,floor0=Math.max(stock.min[2],M.bmin[2]),floor=dos?Math.max(floor0,di.zPlane-dos.pasa):floor0; // nunca por debajo de la pieza: un bloque más grueso no se corta hasta la mesa
   const ps={t:now()};
   for(let j=0;j<ny;j++){const y=gy0+j*res;for(let i=0;i<nx;i++){const x=gx0+i*res;H[j*nx+i]=raycast(M,x,y,zTop,0,0,-1,1e6)?zTop-HIT.t:floor;}
     await progressYield(ps,0.05+0.35*j/ny,'Leyendo la superficie…');}
+  if(dos){
+    if(dos.calle<tl.D+1)throw new Error(`Dos caras: la calle alrededor de la pieza (${nf(dos.calle,1)} mm) debe medir al menos el diámetro de la fresa más 1 mm (${nf(tl.D+1,1)} mm).`);
+    /* Orilla fina: en el plano de unión la pared de la pieza es vertical y un error de una celda se vuelve una mordida de lado.
+       Las celdas vacías pegadas a la pieza se vuelven a medir en 8 puntos alrededor de su centro. */
+    {const hay=new Uint8Array(nx*ny);for(let c=0;c<H.length;c++)hay[c]=H[c]>floor+1e-6?1:0;const o=res*0.35,pts=[[o,0],[-o,0],[0,o],[0,-o],[o,o],[o,-o],[-o,o],[-o,-o]];
+      for(let j=1;j<ny-1;j++)for(let i=1;i<nx-1;i++){const c=j*nx+i;if(hay[c])continue;
+        if(!(hay[c-1]||hay[c+1]||hay[c-nx]||hay[c+nx]||hay[c-nx-1]||hay[c-nx+1]||hay[c+nx-1]||hay[c+nx+1]))continue;
+        const x=gx0+i*res,y=gy0+j*res;let best=H[c];for(const [ax,ay] of pts)if(raycast(M,x+ax,y+ay,zTop,0,0,-1,1e6)){const z=zTop-HIT.t;if(z>best)best=z;}
+        H[c]=best;}}
+    const [bx0,bx1,by0,by1]=di.box,top=stock.max[2],esPieza=new Uint8Array(nx*ny);
+    for(let c=0;c<H.length;c++)esPieza[c]=H[c]>floor+1e-6?1:0;
+    // el marco: fuera de la calle el material no se toca
+    for(let j=0;j<ny;j++){const y=gy0+j*res;for(let i=0;i<nx;i++){const x=gx0+i*res;if(x<bx0||x>bx1||y<by0||y>by1)H[j*nx+i]=top;}}
+    // los puentes: tiras a la altura del plano de unión, del marco hasta tocar la pieza
+    const zt=Math.min(di.zPlane+dos.pg/2,di.top),dirs=dos.n>=4?[[1,0],[-1,0],[0,1],[0,-1]]:dos.n>=2?[[1,0],[-1,0]]:[],extra=Math.ceil(2/res);
+    for(const [dx,dy] of dirs){const largo=(dx?(bx1-bx0)/2:(by1-by0)/2)+2*res;
+      for(let w=-dos.pa/2;w<=dos.pa/2+1e-9;w+=res*0.5){let dentro=-1;
+        for(let s=largo;s>=0;s-=res*0.5){const x=di.c[0]+dx*s-dy*w,y=di.c[1]+dy*s+dx*w,i=Math.round((x-gx0)/res),j=Math.round((y-gy0)/res);if(i<0||j<0||i>=nx||j>=ny)continue;const c=j*nx+i;
+          if(dentro<0&&esPieza[c])dentro=0;if(dentro>=0&&++dentro>extra*2)break;if(H[c]<zt)H[c]=zt;}}}
+  }
   const ker=[];for(let dj=-kr;dj<=kr;dj++)for(let di=-kr;di<=kr;di++){const d=Math.hypot(di,dj)*res;if(d<=R+1e-9)ker.push(di,dj,toolH(tl,d));}
   const T=new Float32Array(nx*ny);let unreached=0,cells=0;
   for(let j=0;j<ny;j++){for(let i=0;i<nx;i++){let best=-1e9;for(let k=0;k<ker.length;k+=3){const ii=i+ker[k],jj=j+ker[k+1];if(ii<0||jj<0||ii>=nx||jj>=ny)continue;const v=H[jj*nx+ii]-ker[k+2];if(v>best)best=v;}
@@ -190,7 +222,7 @@ async function genTop3(tl,st,opt={}){
     await progressYield(ps,0.7+0.1*j/ny,'Revisando zonas sin alcanzar…');}
   const Tat=(x,y)=>{const fx=clamp((x-gx0)/res,0,nx-1.001),fy=clamp((y-gy0)/res,0,ny-1.001);const i=Math.floor(fx),j=Math.floor(fy),u=fx-i,v=fy-j;
     return T[j*nx+i]*(1-u)*(1-v)+T[j*nx+i+1]*u*(1-v)+T[(j+1)*nx+i]*(1-u)*v+T[(j+1)*nx+i+1]*u*v;};
-  const chk=checker(tl,st);const passes=[];const rc=workRect(st);
+  const chk=checker(tl,st);const passes=[];let rc=workRect(st);if(dos)rc=[Math.max(rc[0],di.box[0]),Math.min(rc[1],di.box[1]),Math.max(rc[2],di.box[2]),Math.min(rc[3],di.box[3])];
   const lineSet=(paths,zfn,rough)=>{let rev=st.cutdir==='rev';
     for(const pl of paths){const parts=[];let pts=[];
       for(const [x,y] of pl){const z=zfn(x,y);if(z===null){if(pts.length>1)parts.push(pts);pts=[];continue;}pts.push({p:[x,y,z],a:[0,0,1],st:0});}
