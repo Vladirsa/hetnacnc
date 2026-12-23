@@ -46,6 +46,7 @@ import { mandarPaqueteACotizador, materialRouterMDF } from "@/lib/generador/aCot
 import { useTinta } from "@/lib/hetna/tema-estudio"
 import { guardarInicio, leerInicio, maquinaDeInicio } from "@/lib/cam/inicio-cam2d"
 import { leerProyecto, useCampoProyecto, useProyectoCam } from "@/components/hetna/cam/proyecto-cam"
+import { avisosDobleCara, cajaDe, ceroZDeCara, opsDeCara, proyectoDeCaraB, reflejarDibujo, NOMBRE_VOLTEO, type Cara } from "@/lib/cam/doble-cara"
 import { avisosTablero, mideSobreTablero, referenciaAbsoluta } from "@/lib/cam/origen-tablero"
 import { NOMBRE_ORIGEN_XY, NOMBRE_TIPO_TRABAJO, fraccionOrigen, resumenMedidas } from "@/lib/cam/proyecto-campos"
 
@@ -175,6 +176,8 @@ type Op = {
   // chaflán: ancho del bisel y cuánto va la punta de la V fuera de la línea
   anchoChaflan?: string
   puntaAfuera?: string
+  // doble cara: en cuál se hace (sin dato = cara A)
+  cara?: "A" | "B"
   // roscado
   paso: string
   roscaIzq: boolean
@@ -257,6 +260,7 @@ const nuevaOp = (tipo: TipoOp, espesor: string): Op => ({
   pasarBorde: true,
   anchoChaflan: "2",
   puntaAfuera: "0",
+  cara: "A",
 })
 
 type OpPlan = { tipo: TipoOp; nombre: string; capa: string | null; figuras: number; largo_mm: number; minutos: number }
@@ -342,7 +346,7 @@ export function EstudioCam2D() {
     if (!anidado || !anidado.hojas.length || !pieza) return null
     return { ...pieza, trazos: anidado.hojas[hojaActual].trazos.filter((t) => t.capa !== "HOJA") }
   }, [anidado, hojaActual, pieza])
-  const dibujo = dibujoAnidado ?? acomodo?.dibujo ?? null
+  const dibujoCaraA = dibujoAnidado ?? acomodo?.dibujo ?? null // tal como se dibujó: visto desde la cara A
   const variasCopias = Boolean(dibujoAnidado) || (acomodo?.puestas ?? 1) > 1
   const [origen, setOrigen] = useState(true)
   const [material, setMaterial] = useState<Material>("mdf")
@@ -352,9 +356,20 @@ export function EstudioCam2D() {
   useCampoProyecto("espesor", numero(espesor) > 0 ? numero(espesor) : undefined, (v) => setEspesor(String(v)))
   useCampoProyecto("material", material, (v) => ES_MATERIAL(v) && setMaterial(v as Material))
   // Origen X/Y (9 puntos) y cero Z del proyecto («Configuración del material»)
-  const proyecto = useProyectoCam()
+  const proyectoBase = useProyectoCam()
+  // Doble cara: se elige qué cara se va a maquinar. En la B el dibujo sale reflejado según el volteo, la
+  // pieza cambia de orilla sobre el tablero y sólo entran las operaciones anotadas para esa cara.
+  const dobleCara = proyectoBase.tipoTrabajo === "doble_cara"
+  const [caraElegida, setCara] = useState<Cara>("A")
+  const cara: Cara = dobleCara ? caraElegida : "A"
+  const volteo = proyectoBase.volteo ?? "horizontal"
+  const dibujo = useMemo(() => (cara === "B" && dibujoCaraA ? reflejarDibujo(dibujoCaraA, volteo) : dibujoCaraA), [cara, dibujoCaraA, volteo])
+  const proyecto = useMemo(() => {
+    const c = cara === "B" && dibujoCaraA ? cajaDe(dibujoCaraA) : null
+    return c ? proyectoDeCaraB(proyectoBase, c, volteo) : proyectoBase
+  }, [cara, dibujoCaraA, proyectoBase, volteo])
   const origenXY = proyecto.origenXY ?? "ai"
-  const ceroZ = proyecto.ceroZ ?? "superficie"
+  const ceroZ = ceroZDeCara(proyecto, cara)
   const [mias, setMias] = useState<DatosCam>({ maquinas: [], fresas: [], materiales: [] })
   const [sesion, setSesion] = useState(false)
   const [sesionLista, setSesionLista] = useState(false)
@@ -616,6 +631,8 @@ export function EstudioCam2D() {
     return true
   }
 
+  // en doble cara sólo se calculan las operaciones de la cara elegida; el resultado se lee contra esta lista
+  const opsCara = dobleCara ? opsDeCara(ops, cara) : ops
   const cambiarOp = (i: number, cambio: Partial<Op>) => setOps((l) => l.map((o, j) => (j === i ? { ...o, ...cambio } : o)))
   const moverOp = (i: number, d: number) =>
     setOps((l) => {
@@ -628,7 +645,7 @@ export function EstudioCam2D() {
 
   const generar = async () => {
     if (!archivo || !dibujo) return setError({ mensaje: "Falta el archivo.", remedio: "Sube el DXF o SVG que quieres cortar." })
-    if (!ops.length) return setError({ mensaje: "No hay operaciones.", remedio: "Agrega al menos una." })
+    if (!opsCara.length) return setError(dobleCara && ops.length ? { mensaje: `No hay operaciones para la cara ${cara}.`, remedio: "En cada operación elige en qué cara va, o cambia de cara arriba de la lista." } : { mensaje: "No hay operaciones.", remedio: "Agrega al menos una." })
     if (grosorPorConfirmar) return setError({ mensaje: `Confirma el grosor del material (${espesor} mm).`, remedio: "El archivo llegó de un generador sin grosor: si no coincide con tu hoja, el G-code cortaría a otra profundidad." })
     setTrabajando(true)
     setError(null)
@@ -637,7 +654,7 @@ export function EstudioCam2D() {
     // deja pintar «Calculando…» antes del trabajo síncrono del DXF (en celular parecía que no hacía nada)
     await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)))
     // con varias copias siempre se manda el dibujo ya acomodado, no el archivo original
-    const cuerpo = esSVG || origen || variasCopias ? new Blob([dibujoDXF(dibujo, undefined, referencia, absoluta)], { type: "application/dxf" }) : archivo
+    const cuerpo = esSVG || origen || variasCopias || cara === "B" ? new Blob([dibujoDXF(dibujo, undefined, referencia, absoluta)], { type: "application/dxf" }) : archivo
     // material de tu biblioteca: su tabla de corte viaja con la petición
     const propio = esMaterialPropio(material) ? mias.materiales.find((m) => m.id === idPropio(material)) : undefined
     if (esMaterialPropio(material) && !propio) {
@@ -659,7 +676,7 @@ export function EstudioCam2D() {
       rampa_entrada: maquina.tipo === "router" && rampa ? -1 : 0,
       arcos,
       orden_corte: ordenOptimo ? "optimo" : "archivo",
-      operaciones: ops.map((o) => ({
+      operaciones: opsCara.map((o) => ({
         tipo: o.tipo,
         capa: o.capa || null,
         diametro: numero(o.diametro) || 6,
@@ -791,7 +808,7 @@ export function EstudioCam2D() {
     setBajando(false)
     setVersionCupo((v) => v + 1)
     if (!texto) return
-    const nombre = (archivo?.name || "pieza").replace(/\.(dxf|svg)$/i, "") + "." + EXTENSION[maquina.post]
+    const nombre = (archivo?.name || "pieza").replace(/\.(dxf|svg)$/i, "") + (dobleCara ? `_cara${cara}` : "") + "." + EXTENSION[maquina.post]
     ultimoGcode.current = { texto, nombre }
     setNube({ estado: "", texto: "" })
     const url = URL.createObjectURL(new Blob([texto], { type: "text/plain" }))
@@ -971,7 +988,7 @@ export function EstudioCam2D() {
     const tipoTrabajoProyecto = proy.tipoTrabajo ?? "un_lado"
     const nombreMat = nombreDeMaterial(material)
     const filas = plan.operaciones.map((po, i) => {
-      const o = ops[i]
+      const o = opsCara[i]
       const herr = o ? (o.fresa || (esV(o.tipo) ? `V ${o.angulo}° · Ø${o.diametro}` : laser ? tr("Láser") : plasma ? tr("Plasma") : `${tr("Fresa")} Ø${o.diametro} mm`)) : ""
       const t = o?.numero && atc ? ` (T${o.numero})` : ""
       const datos = o && plasma ? [`${o.velocidad} mm/min`, `kerf ${o.kerf || "1.5"} mm`, `${tr("perforar a")} ${o.alturaPerf || "3.5"} mm`, `${tr("cortar a")} ${o.alturaCorte || "1.5"} mm`].join(" · ") : o && !laser ? [`${tr("prof.")} ${o.profundidad || espesor} mm`, o.rpm ? `${o.rpm} rpm` : "", o.avance ? `${o.avance} mm/min` : "", o.alivio && o.alivio !== "ninguno" ? `${tr(o.alivio === "t" ? "alivio en T" : "alivio hueso")}` : "", o.pestanas && CON_PESTANAS.includes(o.tipo) ? tr("con pestañas") : ""].filter(Boolean).join(" · ") : o ? `${o.potencia}% · ${o.velocidad} mm/min · ${o.pasadas} ${tr("pasada(s)")}` : ""
@@ -994,7 +1011,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:4p
 svg{max-width:100%;height:auto;max-height:360px;display:block;margin:0 auto}.barra{background:#1d1d1b;color:#fff;padding:8px;text-align:center}.barra button{font:600 13px Arial;padding:6px 14px;margin-left:8px}@media print{.barra{display:none}}.tabla{overflow-x:auto}@media (max-width:640px){.fila{flex-direction:column}.pag{padding:12px!important}th,td{padding:3px 4px;font-size:11px}h1{font-size:16px}}
 </style></head><body><div class="barra">${tr("Hoja de trabajo")} <button onclick="print()">${tr("Imprimir")}</button></div><div class="pag" style="padding:10mm">
 <h1>${tr("Hoja de trabajo")} · ${esc(archivo?.name || "pieza")}</h1><div>${new Date().toLocaleString(enIngles ? "en-US" : "es-MX")} · HETNA CAM Studio 2D</div>
-<div class="fila" style="margin-top:10px"><div class="caja"><b>${tr("Material:")}</b> ${esc(tr(nombreMat))} · ${esc(espesor)} mm<br><b>${tr("Medidas del trabajo:")}</b> ${plan.medidas[0]} × ${plan.medidas[1]} mm${medidasProyecto ? `<br><b>${tr("Material del proyecto:")}</b> ${esc(medidasProyecto)} · ${esc(tr(NOMBRE_TIPO_TRABAJO[tipoTrabajoProyecto]))}` : ""}<br><b>${tr("Máquina:")}</b> ${esc(tr(maquina.nombre))} · ${esc(POSTS.find((p) => p.id === maquina.post)?.nombre || maquina.post)}${atc ? ` · ${tr("cambiador automático")}` : ""}</div>
+<div class="fila" style="margin-top:10px"><div class="caja"><b>${tr("Material:")}</b> ${esc(tr(nombreMat))} · ${esc(espesor)} mm<br><b>${tr("Medidas del trabajo:")}</b> ${plan.medidas[0]} × ${plan.medidas[1]} mm${medidasProyecto ? `<br><b>${tr("Material del proyecto:")}</b> ${esc(medidasProyecto)} · ${esc(tr(NOMBRE_TIPO_TRABAJO[tipoTrabajoProyecto]))}` : ""}${dobleCara ? `<br><b>${tr("Cara de este programa:")}</b> ${cara} · ${tr("volteo")}: ${esc(tr(NOMBRE_VOLTEO[volteo]))} · ${tr("cero Z en")} ${tr(ceroZ === "cama" ? "cama de la máquina" : "superficie del material")}` : ""}<br><b>${tr("Máquina:")}</b> ${esc(tr(maquina.nombre))} · ${esc(POSTS.find((p) => p.id === maquina.post)?.nombre || maquina.post)}${atc ? ` · ${tr("cambiador automático")}` : ""}</div>
 <div class="caja"><b>${tr("Tiempo estimado:")}</b> ${reloj(plan.tiempo_estimado_min)}${plan.tiempo_estimado_min >= 60 ? " min" : " min"}<br><b>${tr("Corte:")}</b> ${(plan.largo_corte_mm / 1000).toFixed(2)} m<br><b>${tr("Origen:")}</b> ${tr(origen ? (sobreTablero ? `${NOMBRE_ORIGEN_XY[origenXY]} del tablero` : origenXY === "ai" ? "esquina de abajo a la izquierda del dibujo" : NOMBRE_ORIGEN_XY[origenXY]) : "el del archivo")} · <b>Z0</b> ${tr(!laser && !plasma && ceroZ === "cama" ? "en la cama de la máquina" : "en la cara del material")}</div></div>
 <div class="fila" style="margin-top:10px"><div class="caja"><b>${tr("Programa:")}</b> ${esc(nombreDelPrograma(archivo?.name, EXTENSION[maquina.post]))}<br><b>${tr("Altura de seguridad:")}</b> ${seguridadHoja} mm${hojaAnidada ? `<br><b>${tr("Hoja:")}</b> ${esc(hojaAnidada)}` : ""}${costo ? `<br><b>${tr("Costo de máquina:")}</b> $${Math.round(costo)} MXN` : ""}</div>
 <div class="caja">${["Folio", "Operador", "Fecha de corrida"].map((c) => `<div style="margin-bottom:6px"><b>${tr(c)}:</b> <span style="display:inline-block;border-bottom:1px solid #333;width:60%">&nbsp;</span></div>`).join("")}</div></div>
@@ -1198,6 +1215,7 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
           )}
           {!anidarHojas && acomodo?.aviso && <Aviso><T>{acomodo.aviso}</T></Aviso>}
           {avisosDelTablero.map((a) => <Aviso key={a}><T>{a}</T></Aviso>)}
+          {dobleCara && avisosDobleCara(proyectoBase).map((a) => <Aviso key={a}><T>{a}</T></Aviso>)}
           <div className="flex flex-col gap-2 rounded-[10px] border border-[#2B3648] bg-[#0F151E] p-2.5">
             <Interruptor
               etiqueta="Anidar en varias hojas"
@@ -1297,6 +1315,29 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
               </button>
             )}
           </div>
+          {dobleCara && (
+            <div data-testid="doble-cara" className="flex flex-col gap-1.5 rounded-[10px] border border-[#F28A3C]/50 bg-[#F28A3C]/10 p-2.5">
+              <div className="flex items-center gap-2">
+                <b className="text-[12.5px] text-white"><T>Doble cara · vas a maquinar la</T></b>
+                <div className="flex gap-1" role="group" aria-label={tr("Cara que vas a maquinar")}>
+                  {(["A", "B"] as Cara[]).map((c) => (
+                    <button key={c} type="button" data-testid={`cara-${c}`} aria-pressed={cara === c} onClick={() => { setCara(c); setPlan(null); setGcode(null); setMovimientos([]); setVista("pieza") }} className={`whitespace-nowrap min-h-[30px] rounded-[6px] border px-2.5 text-[12.5px] font-bold ${cara === c ? "border-[#F28A3C] bg-[#F28A3C] text-white" : "border-[#2B3648] bg-[#0D1015] text-white/80"}`}>
+                      <T>Cara</T> {c}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <span className="text-[11.5px] leading-snug text-[#C5CEDB]">
+                <T>{cara === "A"
+                  ? "Todo se dibuja visto desde la cara A. Aquí sólo entran las operaciones marcadas «Cara A»."
+                  : volteo === "horizontal"
+                    ? "El dibujo ya está reflejado de izquierda a derecha, como queda al voltear el tablero igual que la página de un libro. Sólo entran las operaciones marcadas «Cara B»."
+                    : "El dibujo ya está reflejado de abajo hacia arriba, como queda al voltear el tablero hacia ti. Sólo entran las operaciones marcadas «Cara B»."}</T>{" "}
+                <T>Cero Z de esta cara:</T> <b className="text-white"><T>{ceroZ === "cama" ? "cama de la máquina" : "superficie del material"}</T></b><T>{". "}</T>
+                <T>El volteo y el cero Z de la cara B se cambian en «Configuración del material».</T>
+              </span>
+            </div>
+          )}
           {ops.map((o, i) => {
             const info = catalogo.find((c) => c.id === o.tipo)
             const router = !o.tipo.startsWith("laser") && !o.tipo.startsWith("plasma")
@@ -1307,7 +1348,7 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
                   <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#C2560A] text-[11px] font-bold">{i + 1}</span>
                   <select
                     value={o.tipo}
-                    onChange={(e) => cambiarOp(i, { ...nuevaOp(e.target.value as TipoOp, espesor), id: o.id, capa: o.capa })}
+                    onChange={(e) => cambiarOp(i, { ...nuevaOp(e.target.value as TipoOp, espesor), id: o.id, capa: o.capa, cara: o.cara ?? "A" })}
                     className="min-w-0 flex-1 rounded-[6px] bg-transparent text-[13px] font-semibold text-white outline-none"
                     aria-label={tr("Tipo de operación")}
                   >
@@ -1328,6 +1369,17 @@ ${avisosHoja.length ? `<h2>${tr("Avisos")}</h2><ul>${avisosHoja.map((a) => `<li>
                   </button>
                 </div>
                 {info && <span className="text-[11.5px] text-[#8A97AB]"><T>{info.nota}</T></span>}
+                {dobleCara && (
+                  <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#C5CEDB]">
+                    <T>Se hace en la</T>
+                    {(["A", "B"] as Cara[]).map((c) => (
+                      <button key={c} type="button" aria-pressed={(o.cara ?? "A") === c} onClick={() => cambiarOp(i, { cara: c })} className={`whitespace-nowrap min-h-[26px] rounded-[6px] border px-2 font-semibold ${(o.cara ?? "A") === c ? "border-[#F28A3C] bg-[#F28A3C]/20 text-white" : "border-[#2B3648] bg-[#0D1015] text-white/70"}`}>
+                        <T>Cara</T> {c}
+                      </button>
+                    ))}
+                    {(o.cara ?? "A") !== cara && <span className="text-[11.5px] text-[#8A97AB]"><T>(no entra en este programa)</T></span>}
+                  </div>
+                )}
                 <Select etiqueta="Capa" valor={o.capa} cambiar={(v) => cambiarOp(i, { capa: v })}>
                   <option value="">{tr("Todas las capas")}</option>
                   {capas.map((c) => (
