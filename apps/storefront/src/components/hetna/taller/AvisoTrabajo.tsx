@@ -16,7 +16,7 @@ export function AvisoTrabajo() {
 
   useEffect(() => {
     if (!folio) return
-    fetch("/api/trabajos-abiertos")
+    fetch("/api/taller/trabajos-abiertos")
       .then((r) => (r.ok ? r.json() : { trabajos: [] }))
       .then((d: { trabajos: TrabajoPublico[] }) => setTrabajo(d.trabajos.find((t) => t.folio === folio) || null))
       .catch(() => {})

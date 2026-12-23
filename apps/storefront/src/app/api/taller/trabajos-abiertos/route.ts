@@ -1,7 +1,8 @@
 // Trabajos que hoy reciben propuestas, con lo mismo que ya se ve sin cuenta en
 // /trabajos: ni la descripción, ni medidas, cantidad o presupuesto del cliente.
 // La usan el aviso de /talleres/unete?trabajo=<folio> y el flujo de n8n que
-// invita talleres (scripts/prospectos/n8n/invitaciones).
+// invita talleres (scripts/prospectos/n8n/invitaciones). Va dentro de /api/taller
+// porque nginx sólo manda a la tienda las carpetas de infra/nginx/hetna-api-tienda.conf.
 import type { TrabajoPublico } from "@/lib/trabajos/datos"
 
 const BACKEND = process.env.MEDUSA_BACKEND_URL || "http://localhost:9000"

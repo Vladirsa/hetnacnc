@@ -52,7 +52,7 @@ const trabajos = node({
     waitBetweenTries: 3000,
     parameters: {
       method: 'GET',
-      url: expr('{{ $env.STOREFRONT_URL || "https://hetnacnc.com" }}/api/trabajos-abiertos'),
+      url: expr('{{ $env.STOREFRONT_URL || "https://hetnacnc.com" }}/api/taller/trabajos-abiertos'),
       options: { timeout: 30000 },
     },
   },

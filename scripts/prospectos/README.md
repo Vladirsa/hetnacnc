@@ -224,7 +224,7 @@ Si regeneras el flujo de la campaña con `generar_flujo.py`, vuelve a agregar en
 
 L-V 11:10 (hora de México). En la semana del 16 dic 2026 salieron 142 correos que hablaban de la
 plataforma y llegó 1 registro, mientras 3 solicitudes de clientes seguían sin propuestas. Este flujo
-manda el trabajo: toma los abiertos de `hetnacnc.com/api/trabajos-abiertos` con menos de 3
+manda el trabajo: toma los abiertos de `hetnacnc.com/api/taller/trabajos-abiertos` con menos de 3
 propuestas y más de 36 h por delante, y busca en la hoja talleres de ese servicio en el mismo estado,
 luego en los vecinos, y en el resto del país **sólo si el cliente contestó que acepta envío**.
 
