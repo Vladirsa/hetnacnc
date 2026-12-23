@@ -270,6 +270,8 @@ export function EstudioTorno() {
   const [origenPunto, setOrigenPunto] = useState<"mandril" | "contrapunto">("mandril")
   // X: el eje A va paralelo a X (lo usual en routers). Y: el rotativo va atravesado.
   const [ejeLargo, setEjeLargo] = useState<"X" | "Y">("X")
+  // +A gira al revés en esta máquina: el programa sale con el giro invertido
+  const [invertirGiro, setInvertirGiro] = useState(false)
   // G94 es lo que corre Mach3/Mach4 sin problema; G93 (tiempo inverso) es para LinuxCNC.
   const [avance, setAvance] = useState<"G94" | "G93">("G94")
 
@@ -390,6 +392,7 @@ export function EstudioTorno() {
     material,
     origenPunto,
     ejeLargo,
+    invertirGiro,
     avance,
     maquina: { stockWidthMm, startOffsetMm, endOffsetMm, safeZClearanceMm },
     herramienta: { toolDiameterMm, feed, tipo: tipoFresa },
@@ -414,6 +417,7 @@ export function EstudioTorno() {
     if (typeof d.material === "string") setMaterial(d.material)
     setOrigenPunto(d.origenPunto === "contrapunto" ? "contrapunto" : "mandril")
     setEjeLargo(d.ejeLargo === "Y" ? "Y" : "X")
+    setInvertirGiro(d.invertirGiro === true)
     setAvance(d.avance === "G93" ? "G93" : "G94")
     setStockWidthMm(n(d.maquina?.stockWidthMm, 60))
     setStartOffsetMm(n(d.maquina?.startOffsetMm, 20))
@@ -541,6 +545,7 @@ export function EstudioTorno() {
     material,
     origenPunto,
     ejeLargo,
+    invertirGiro,
     avance,
     maquina: { stockWidthMm, startOffsetMm, endOffsetMm, safeZClearanceMm },
     herramienta: { toolDiameterMm, feed, tipo: tipoFresa },
@@ -620,8 +625,9 @@ export function EstudioTorno() {
   }, [gcode, lineasOcultas])
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_340px]">
-      <div className="flex min-w-0 flex-col gap-5">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)]">
+      {/* Izquierda: la pieza siempre a la vista mientras se editan los controles de la derecha */}
+      <div data-testid="visor-fijo" className="min-w-0 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-5rem)] lg:self-start lg:overflow-y-auto">
         <section id="pieza-torno" className={`${caja} scroll-mt-[120px]`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[17px] font-bold text-[#1B1B18]"><T>Tu pieza</T></h2>
@@ -712,6 +718,9 @@ export function EstudioTorno() {
             )}
           </div>
         </section>
+      </div>
+
+      <div data-testid="controles-torno" className="flex min-w-0 flex-col gap-5">
 
         <section className={caja}>
           <h2 className="text-[17px] font-bold text-[#1B1B18]"><T>Segmentos</T></h2>
@@ -928,8 +937,6 @@ export function EstudioTorno() {
             )}
           </section>
         )}
-      </div>
-
       <aside className="flex flex-col gap-5">
         {/* En la cuenta: se retoman en cualquier equipo y se comparten con una liga */}
         <ProyectosCam
@@ -1041,6 +1048,13 @@ export function EstudioTorno() {
                 <option value="Y">Y: el eje A va paralelo a Y</option>
               </select>
             </label>
+            <label className="flex items-start gap-2 text-[13px] text-[#1B1B18]">
+              <input type="checkbox" data-testid="invertir-giro" className="mt-0.5 h-4 w-4 accent-[#C2560A]" checked={invertirGiro} onChange={(e) => { setInvertirGiro(e.target.checked); limpiarResultado() }} />
+              <span>
+                <b><T>Invertir el giro del eje A</T></b>
+                <span className="block text-[12px] leading-snug text-[#6B6A63]"><T>Enciéndelo sólo si en tu máquina la espiral o el texto salen en espejo. Prueba antes con G0 A90: visto desde el contrapunto hacia el mandril, la pieza debe girar contra el reloj. No lo inviertas aquí y en Mach3 a la vez.</T></span>
+              </span>
+            </label>
             <label className={etiqueta}>
               <T>Avance</T>
               <select
@@ -1122,11 +1136,12 @@ export function EstudioTorno() {
         </button>
 
         <p className="rounded-[10px] border border-[#F0D9B5] bg-[#FFF8EC] px-3 py-2.5 text-[12px] leading-relaxed text-[#7A4A06]">
-          <T>Ejes: A gira la pieza,</T> <Tr>{ejeLargo}</Tr> <T>recorre el largo y Z es el radio de corte, con Z0 en el centro
+          <T>{invertirGiro ? "Ejes: A gira la pieza (giro invertido)," : "Ejes: A gira la pieza,"}</T> <Tr>{ejeLargo}</Tr> <T>recorre el largo y Z es el radio de corte, con Z0 en el centro
           del eje rotativo. En Mach3 revisa que el eje A esté habilitado, sin límites de giro y con
           &quot;Rot 360 rollover&quot; apagado. Prueba el programa primero en aire o con material de descarte.</T>
         </p>
       </aside>
+      </div>
     </div>
   )
 }
