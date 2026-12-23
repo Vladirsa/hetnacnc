@@ -19,7 +19,7 @@ const abrir = () =>
   })
 
 /** Cómo debe abrir el laboratorio la pieza: tipo de trabajo y medidas del material (mm). */
-export type TrabajoLab = { tipo: "plano" | "giratorio"; ancho?: number; alto?: number; espesor?: number; diametro?: number; largo?: number; cuadrado?: boolean }
+export type TrabajoLab = { tipo: "plano" | "giratorio"; ancho?: number; alto?: number; espesor?: number; diametro?: number; largo?: number; cuadrado?: boolean; /** cuartos de vuelta para orientar el modelo y escala pareja (1 = tamaño original en mm) */ giros?: ("x" | "y" | "z")[]; escala?: number }
 
 /** De «Mi proyecto» (Nuevo trabajo) a lo que entiende el laboratorio. */
 export function trabajoLabDe(p: { tipoTrabajo?: string; ancho?: unknown; alto?: unknown; espesor?: unknown; diametro?: unknown; largoCilindro?: unknown; tocho?: unknown; tochoLado?: unknown }): TrabajoLab {
