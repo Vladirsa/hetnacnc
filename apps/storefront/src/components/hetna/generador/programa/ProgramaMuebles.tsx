@@ -814,7 +814,7 @@ export function ProgramaMuebles({ modos, entrada, alEditarSolo, reglasTaller }: 
     <div className={`flex min-h-[460px] sm:min-h-[480px] flex-col overflow-hidden ${sinBarras ? "h-[100dvh]" : "h-[calc(100dvh-166px)] sm:h-[calc(100dvh-120px)] md:h-[calc(100dvh-57px)]"}`}>
       {barra}
       {inicialPaso2 && (
-        <div className={paso === 2 ? "min-h-0 flex-1 overflow-auto" : "hidden"}>
+        <div className={paso === 2 ? "min-h-0 flex-1 overflow-auto [--tope-visor:0px]" : "hidden"}>
           <GeneradorTableros
             key={clavePaso2}
             alPagar={alPagarPaso2}
