@@ -7,6 +7,7 @@ import { CampoNum, Seccion, numero } from "@/components/hetna/estudio3d/Controle
 import { GRUPOS_MODELO } from "@/lib/generador/bibliotecaCocina"
 import { type Abertura, COCINA_INICIO, MODULOS, type TipoModulo, cocina, habitacion, proponerModulos } from "@/lib/generador/cocina"
 import { GABINETE_INICIO, type TipoGabinete, gabinete } from "@/lib/generador/gabinete"
+import { FiltroCatalogo } from "./FiltroCatalogo"
 import { EnCelular } from "./Celular"
 import type { EditorMueble } from "./useEditorMueble"
 
@@ -60,8 +61,8 @@ export function PanelElegir({ g }: { g: EditorMueble }) {
       </Seccion>
 
       <Seccion titulo="Catálogo de muebles">
-        <div className="grid grid-cols-3 gap-1.5">
-          {catalogo.map((c) => (
+        <FiltroCatalogo catalogo={catalogo}>
+          {(c) => (
             <button
               key={c.id}
               type="button"
@@ -83,8 +84,8 @@ export function PanelElegir({ g }: { g: EditorMueble }) {
               <span className="text-[11px] font-semibold leading-tight text-white">{c.nombre}</span>
               <span className="text-[10px] leading-tight text-[#8A97AB]">{c.nota}</span>
             </button>
-          ))}
-        </div>
+          )}
+        </FiltroCatalogo>
         <span className="text-[11.5px] text-[#8A97AB]">Elige uno y modifícalo: medidas totales, material, uniones, puertas, cajones, repisas y huecos. Reemplaza el mueble actual (puedes deshacer).</span>
       </Seccion>
 
