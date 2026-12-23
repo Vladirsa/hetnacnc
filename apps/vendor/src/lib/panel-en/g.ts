@@ -85,4 +85,8 @@ export const PANEL_EN_G: Record<string, string> = {
   "Abrir en la calculadora ↗": "Open in the calculator ↗",
   "Cómo": "How",
   "Máquina": "Machine",
+  "Más fácil: publícalo por WhatsApp.": "Easier: publish it on WhatsApp.",
+  "Manda las fotos, dinos el precio y nosotros escribimos el título y la descripción. Tú das el visto bueno.": "Send the photos and tell us the price; we write the title and description. You approve it.",
+  "Publicar por WhatsApp": "Publish on WhatsApp",
+  "Primero verifica tu WhatsApp": "Verify your WhatsApp first",
 }

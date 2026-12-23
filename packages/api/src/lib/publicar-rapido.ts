@@ -266,7 +266,9 @@ export async function publicarRapido(
   container: MedusaContainer,
   sellerId: string,
   memberId: string | undefined,
-  d: DatosPublicar
+  d: DatosPublicar,
+  // De dónde se publicó (metadata del producto): la pantalla del panel o "whatsapp"
+  publicadoCon = "publicar-facil"
 ): Promise<{ product_id: string; handle: string; offer_id: string | null; ofertas: { id: string; valor: string }[] }> {
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
@@ -333,7 +335,7 @@ export async function publicarRapido(
           sales_channels: (canales as { id: string }[]).map((c) => ({ id: c.id })),
           ...medidas,
           // seller_id: el suscriptor de redes lo lee sin esperar el vínculo producto↔taller
-          metadata: { condicion, publicado_con: "publicar-facil", seller_id: sellerId },
+          metadata: { condicion, publicado_con: publicadoCon, seller_id: sellerId },
           options: [{ title: opcion, values: lista.map((m) => m.valor) }],
           variants: lista.map((m, i) => ({
             title: m.valor,
