@@ -94,7 +94,7 @@ const CAJON_LIBRE = (() => {
 const enMenu = (x: Modo) => (x === "avanzado" ? "guiado" : x)
 const Mueble3D = dynamic(() => import("@/components/hetna/generador/Mueble3D"), { ssr: false })
 // Modo Avanzado: el editor pieza por pieza (cocinas en su cuarto, huecos, molduras de frente, planos, presupuesto)
-const GeneradorTableros = dynamic(() => import("@/components/hetna/generador/GeneradorTableros").then((x) => x.GeneradorTableros), { ssr: false })
+const GeneradorTableros = dynamic(() => import("@/components/hetna/generador/GeneradorConPrecios").then((x) => x.GeneradorConPrecios), { ssr: false })
 
 const LLAVE = "hetna_estudio_muebles_v1"
 const NAR = "#F07A1A"
