@@ -315,6 +315,7 @@ export default function Mueble3D({
   arrastreMueble,
   tirable = null,
   alEmpujar,
+  alJalar,
   cajaDe,
   resaltar,
   capturar,
@@ -341,6 +342,8 @@ export default function Mueble3D({
   arrastreMueble?: ArrastreMueble | null // con un mueble resaltado: arrastrarlo lo mueve por su pared o lo estira de una orilla
   tirable?: PiezaTirable | null // la pieza elegida, si se puede mover de su orilla
   alEmpujar?: (indice: number, eje: Eje, lado: 0 | 1, delta: number) => void
+  /** mientras se jala la cara grande: cuánto se puede mover y cuántas piezas van con ella */
+  alJalar?: (indice: number, eje: Eje, delta: number) => { delta: number; siguen: number }
   cajaDe?: (indice: number) => CajaVista | null // caja del tablero (para la vista previa al arrastrar)
   resaltar?: number[] // piezas que se pintan como elegidas además de la seleccionada (un mueble entero)
   capturar?: { current: ((opc?: OpcionCaptura) => string | null) | null } // aquí se deja una función que dibuja la vista y la regresa como JPEG (PDF) o, con opciones, como PNG grande y limpio (render)
@@ -382,8 +385,8 @@ export default function Mueble3D({
   }, [propio, piezas, accesorios])
   const aperturas = propio ? aperturasPropias : aperturasDeFuera
   const abrir = propio ? (abiertoPropio ? 1 : 0) : abrirDeFuera || 0
-  const props = useRef({ seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar, resaltar, arrastreMueble, abrir, aperturas, realista, tirable })
-  props.current = { seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, cajaDe, explotar, resaltar, arrastreMueble, abrir, aperturas, realista, tirable }
+  const props = useRef({ seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, alJalar, cajaDe, explotar, resaltar, arrastreMueble, abrir, aperturas, realista, tirable })
+  props.current = { seleccion, editable, alSeleccionar, alDobleClic, alEmpujar, alJalar, cajaDe, explotar, resaltar, arrastreMueble, abrir, aperturas, realista, tirable }
   const [etiqueta, setEtiqueta] = useState<{ x: number; y: number; texto: string } | null>(null)
   const [listo, setListo] = useState(0)
 
@@ -680,7 +683,9 @@ export default function Mueble3D({
       if (!arrastre || !inicio) return
       const m = new THREE.Vector2(e.clientX - inicio.x, e.clientY - inicio.y)
       const paso = e.shiftKey ? 1 : 5
-      const delta = Math.round((m.dot(arrastre.dir) * arrastre.mmPorPx) / paso) * paso
+      const pide = Math.round((m.dot(arrastre.dir) * arrastre.mmPorPx) / paso) * paso
+      const j = arrastre.delgada ? props.current.alJalar?.(arrastre.indice, arrastre.eje, pide) : undefined
+      const delta = j ? j.delta : pide
       arrastre.delta = delta
       const c: CajaVista = { lo: [...arrastre.base.lo] as Pt, hi: [...arrastre.base.hi] as Pt }
       if (arrastre.delgada) {
@@ -691,7 +696,7 @@ export default function Mueble3D({
       ponerFantasma(c)
       const r = renderer.domElement.getBoundingClientRect()
       const ejeTxt = ["ancho", "fondo", "alto"][arrastre.eje]
-      setEtiqueta({ x: e.clientX - r.left, y: e.clientY - r.top, texto: `${arrastre.delgada ? "Mover" : "Estirar"} ${delta > 0 ? "+" : ""}${delta} mm (${ejeTxt})${arrastre.delgada ? "" : ` · ${Math.round(c.hi[arrastre.eje] - c.lo[arrastre.eje])} mm`}` })
+      setEtiqueta({ x: e.clientX - r.left, y: e.clientY - r.top, texto: `${arrastre.delgada ? "Mover" : "Estirar"} ${delta > 0 ? "+" : ""}${delta} mm (${ejeTxt})${arrastre.delgada ? (j?.siguen ? ` · ${j.siguen} ${j.siguen === 1 ? "pieza sigue" : "piezas siguen"}` : "") : ` · ${Math.round(c.hi[arrastre.eje] - c.lo[arrastre.eje])} mm`}` })
     }
     const arriba = (e: PointerEvent) => {
       const movido = inicio ? Math.hypot(e.clientX - inicio.x, e.clientY - inicio.y) : 0
