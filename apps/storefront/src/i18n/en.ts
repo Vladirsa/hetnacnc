@@ -133,7 +133,7 @@ export const EN: Record<string, string> = {
   "¿Ya tienes un modelo 3D?": "Already have a 3D model?",
   "Importar modelo 3D (STL, OBJ, STEP)": "Import 3D model (STL, OBJ, STEP)",
   "Se monta en la barra con el diámetro y el largo de arriba y se maquina girando (4.º eje). Ahí lo orientas, lo escalas y eliges el eje de giro.": "It is mounted on the bar with the diameter and length above and machined while rotating (4th axis). There you orient it, scale it and choose the rotation axis.",
-  "Se abre para maquinarlo por arriba con el bloque de arriba (3 ejes). El maquinado 3D por las dos caras todavía no está: por ahora se hace una cara.": "It opens to be machined from the top with the block above (3 axes). Two-sided 3D machining is not available yet: for now one side is done.",
+  "Se abre para maquinarlo por las dos caras (3 ejes): primero la cara A, volteas el material y después la cara B. La pieza queda colgada de un marco con puentes.": "It opens to be machined on both sides (3 axes): side A first, flip the material, then side B. The part hangs from a frame by tabs.",
   "Se coloca en el bloque de arriba y se maquina por arriba (3 ejes). Ahí lo orientas, lo escalas y eliges qué tan hondo queda.": "It is placed in the block above and machined from the top (3 axes). There you orient it, scale it and choose how deep it sits.",
   "Ese archivo no es un modelo 3D. Usa STL, OBJ o STEP.": "That file is not a 3D model. Use STL, OBJ or STEP.",
   "El modelo pesa más de 80 MB. Redúcelo antes de subirlo.": "The model is over 80 MB. Reduce it before uploading.",

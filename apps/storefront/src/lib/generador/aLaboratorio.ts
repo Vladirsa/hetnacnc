@@ -19,7 +19,7 @@ const abrir = () =>
   })
 
 /** Cómo debe abrir el laboratorio la pieza: tipo de trabajo y medidas del material (mm). */
-export type TrabajoLab = { tipo: "plano" | "giratorio"; ancho?: number; alto?: number; espesor?: number; diametro?: number; largo?: number; cuadrado?: boolean; /** cuartos de vuelta para orientar el modelo y escala pareja (1 = tamaño original en mm) */ giros?: ("x" | "y" | "z")[]; escala?: number }
+export type TrabajoLab = { tipo: "plano" | "giratorio"; ancho?: number; alto?: number; espesor?: number; diametro?: number; largo?: number; cuadrado?: boolean; /** placa que se maquina por las dos caras (frente y reverso) */ dosCaras?: boolean; /** cuartos de vuelta para orientar el modelo y escala pareja (1 = tamaño original en mm) */ giros?: ("x" | "y" | "z")[]; escala?: number }
 
 /** De «Mi proyecto» (Nuevo trabajo) a lo que entiende el laboratorio. */
 export function trabajoLabDe(p: { tipoTrabajo?: string; ancho?: unknown; alto?: unknown; espesor?: unknown; diametro?: unknown; largoCilindro?: unknown; tocho?: unknown; tochoLado?: unknown }): TrabajoLab {
@@ -28,7 +28,7 @@ export function trabajoLabDe(p: { tipoTrabajo?: string; ancho?: unknown; alto?: 
     const cuadrado = p.tocho === "cuadrado" || p.tocho === "rectangular"
     return { tipo: "giratorio", diametro: cuadrado ? n(p.tochoLado) ?? n(p.diametro) : n(p.diametro), largo: n(p.largoCilindro), cuadrado }
   }
-  return { tipo: "plano", ancho: n(p.ancho), alto: n(p.alto), espesor: n(p.espesor) }
+  return { tipo: "plano", ancho: n(p.ancho), alto: n(p.alto), espesor: n(p.espesor), ...(p.tipoTrabajo === "doble_cara" ? { dosCaras: true } : {}) }
 }
 
 export async function mandarALaboratorio(nombre: string, stl: ArrayBuffer, locale: string, trabajo?: TrabajoLab): Promise<boolean> {
