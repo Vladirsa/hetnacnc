@@ -14,10 +14,22 @@
 //   bun scripts/calentar-fotos.mjs https://hetnacnc.com
 //   (o node; sin dependencias)
 //
-// Lo corre scripts/desplegar.sh en segundo plano al final de cada despliegue.
+// Lo corre scripts/desplegar.sh dos veces: antes de publicar, contra la tienda
+// nueva en su puerto de ensayo (CALENTAR_BASE), y al final en segundo plano.
+//
+//   CALENTAR_BASE=http://127.0.0.1:3001  a dónde se piden las páginas y fotos
+//   CALENTAR_LIMITE=240                  segundos; al llegar se detiene (0 = sin límite)
+//   CALENTAR_PAUSA=1                     descanso: veces lo que tardó cada petición.
+//       Con 1 usa a lo más la mitad del procesador. El 22 dic 2026, sin pausas,
+//       el inicio tardó hasta 25 s mientras corría.
 
 const SITIO = (process.argv[2] || "https://hetnacnc.com").replace(/\/$/, "")
-const PARALELO = Number(process.env.CALENTAR_PARALELO || 2) // fotos a la vez (CPU del VPS)
+const PARALELO = Number(process.env.CALENTAR_PARALELO || 1) // fotos a la vez (CPU del VPS)
+const BASE = (process.env.CALENTAR_BASE || SITIO).replace(/\/$/, "")
+const LIMITE = Number(process.env.CALENTAR_LIMITE || 0) * 1000
+const PAUSA = Number(process.env.CALENTAR_PAUSA ?? 1)
+const EMPEZO = Date.now()
+const seAcabo = () => LIMITE > 0 && Date.now() - EMPEZO > LIMITE
 const PERFILES = [
   { ancho: 390, dpr: 3 }, // celular
   { ancho: 1440, dpr: 1 }, // computadora
@@ -35,13 +47,28 @@ const pedir = async (url, opciones = {}) => {
   }
 }
 
+/** Descansa según lo que tardó la petición; lo que ya estaba listo no hace esperar. */
+const descansar = async (desde) => {
+  const ms = Date.now() - desde
+  if (PAUSA > 0 && ms > 150) await new Promise((r) => setTimeout(r, Math.min(5000, ms * PAUSA)))
+}
+
 const texto = async (url, cookie = GALLETA) => {
+  const desde = Date.now()
   try {
     const r = await pedir(url, { headers: { Cookie: cookie } })
     return r.ok ? await r.text() : ""
   } catch {
     return ""
+  } finally {
+    await descansar(desde)
   }
+}
+
+/** La misma ruta, pero en BASE (el mapa del sitio trae el dominio público). */
+export const enBase = (url, base = BASE) => {
+  const u = new URL(url, base)
+  return base + u.pathname + u.search
 }
 
 const desescapar = (s) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;/g, "'")
@@ -95,20 +122,27 @@ export function fotosDeHtml(html) {
 }
 
 async function main() {
-  const t0 = Date.now()
-  const mapa = (await texto(`${SITIO}/sitemaps/productos.xml`)) + (await texto(`${SITIO}/sitemaps/categorias.xml`))
-  const paginas = [`${SITIO}/mx`, ...new Set([...mapa.matchAll(/<loc>([^<]+\/(?:products|categories)(?:\/[^<]*)?)<\/loc>/g)].map((m) => m[1]))]
-  if (paginas.length === 1) console.log(`aviso: no se pudo leer el mapa del sitio de ${SITIO}; sólo se revisa el inicio`)
+  const mapa = (await texto(`${BASE}/sitemaps/categorias.xml`)) + (await texto(`${BASE}/sitemaps/productos.xml`))
+  const paginas = [`${BASE}/mx`, `${BASE}/us`, ...new Set([...mapa.matchAll(/<loc>([^<]+\/(?:products|categories)(?:\/[^<]*)?)<\/loc>/g)].map((m) => enBase(m[1])))]
+  if (paginas.length === 2) console.log(`aviso: no se pudo leer el mapa del sitio de ${BASE}; sólo se revisa el inicio`)
   const fotos = new Set()
-  for (const url of paginas) for (const f of fotosDeHtml(await texto(url))) fotos.add(f)
+  let vistas = 0, vacias = 0
+  for (const url of paginas) {
+    if (seAcabo()) break
+    const html = await texto(url)
+    if (!html) vacias++
+    vistas++
+    for (const f of fotosDeHtml(html)) fotos.add(f)
+  }
 
   let hechas = 0, nuevas = 0, mal = 0
   const lista = [...fotos]
   const trabajador = async () => {
-    while (lista.length) {
+    while (lista.length && !seAcabo()) {
       const f = lista.shift()
+      const desde = Date.now()
       try {
-        const r = await pedir(f.startsWith("http") ? f : SITIO + f, { headers: { Accept: "image/avif,image/webp,*/*" } })
+        const r = await pedir(f.startsWith("http") ? f : BASE + f, { headers: { Accept: "image/avif,image/webp,*/*" } })
         await r.arrayBuffer()
         if (!r.ok) mal++
         else if (r.headers.get("x-nextjs-cache") === "MISS") nuevas++
@@ -116,10 +150,11 @@ async function main() {
       } catch {
         mal++
       }
+      await descansar(desde)
     }
   }
   await Promise.all(Array.from({ length: PARALELO }, trabajador))
-  console.log(`fotos: ${paginas.length} páginas, ${hechas} fotos revisadas, ${nuevas} recién optimizadas, ${mal} con error, ${Math.round((Date.now() - t0) / 1000)} s`)
+  console.log(`${vistas} de ${paginas.length} páginas${vacias ? ` (${vacias} con error)` : ""}, ${hechas} de ${fotos.size} fotos revisadas, ${nuevas} recién optimizadas, ${mal} con error, ${Math.round((Date.now() - EMPEZO) / 1000)} s${seAcabo() ? " (se llegó al límite; lo demás se hace después)" : ""}`)
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main()

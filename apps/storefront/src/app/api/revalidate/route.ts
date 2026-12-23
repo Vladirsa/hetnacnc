@@ -1,8 +1,16 @@
+import { appendFile } from 'node:fs/promises';
+import path from 'node:path';
+
 import { revalidateTag } from 'next/cache';
 import { secretoIgual } from '@/lib/seguridad/secreto-igual';
 import { NextRequest, NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
+
+// Lista de avisos recibidos (hora y etiquetas). En un despliegue la tienda nueva se
+// ensaya aparte mientras ésta atiende: scripts/desplegar.sh le repite los avisos que
+// llegaron en ese rato, para que no se quede con un precio viejo.
+const AVISOS = path.join(process.cwd(), '.avisos-cache');
 
 type RevalidatePayload = {
   tags?: string[];
@@ -49,6 +57,9 @@ export async function POST(request: NextRequest) {
   for (const tag of tags) {
     revalidateTag(tag);
   }
+
+  // Un renglón por aviso; si no se puede escribir, el aviso ya se atendió igual
+  await appendFile(AVISOS, `${JSON.stringify({ t: Date.now(), tags })}\n`).catch(() => {});
 
   return NextResponse.json({ revalidated: true, tags });
 }
