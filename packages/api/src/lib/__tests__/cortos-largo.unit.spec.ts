@@ -4,7 +4,7 @@ import os from "os"
 import path from "path"
 
 import {
-  LARGOS, conVideoCompleto, cuerpoLargo, datosLargo, idYoutube, leerFuentes, ligaLargo, nuevaFuente, publicarLargo, quitarFuente, resultadoLargo, resumenCortos, siguienteLargo, textoConLargo, urlYoutube,
+  LARGOS, avisoLargo, conVideoCompleto, cuerpoLargo, datosLargo, idYoutube, leerFuentes, ligaLargo, nuevaFuente, publicarLargo, quitarFuente, resultadoLargo, resumenCortos, siguienteLargo, textoConLargo, urlYoutube,
 } from "../fabrica/cortos-video"
 
 const YT = "dQw4w9WgXcQ"
@@ -93,7 +93,7 @@ describe("video completo: nunca se sube dos veces", () => {
     soltar({ ok: true, id: YT, url: `https://youtube.com/shorts/${YT}` })
     expect((await uno.fin).estado).toBe("publicado")
     expect(envios.length).toBe(1)
-    expect(envios[0].cuerpo).toEqual({ red: "youtube", video: "https://hetnacnc.com/static/1-videolargo-a.mp4", titulo: "Cómo cortar acero", texto: "Cómo cortar acero", largo: true, visibilidad: "unlisted" })
+    expect(envios[0].cuerpo).toEqual({ red: "youtube", video: "https://hetnacnc.com/static/1-videolargo-a.mp4", titulo: "Cómo cortar acero", texto: "Cómo cortar acero", largo: true, visibilidad: "unlisted", aviso: expect.stringMatching(/^fuente_1\.\d{13}$/) })
     expect(envios[0].o.topeMs).toBe(30 * 60_000)
     expect((await leer(knex))[0].largo).toMatchObject({ estado: "publicado", id: YT, url: `https://www.youtube.com/watch?v=${YT}` })
     await expect(publicarLargo(scope, "fuente_1", null, { enviar })).rejects.toThrow(/ya está en YouTube/)
@@ -115,6 +115,12 @@ describe("video completo: nunca se sube dos veces", () => {
     let n = 0
     const enviar = async () => { n++; throw new Error("The operation was aborted due to timeout") }
     await (await publicarLargo(scope, "fuente_1", null, { enviar })).fin
+    // El corte del proxy no es un fallo: sigue «subiendo» hasta que n8n avise o venza el tope
+    expect((await leer(knex))[0].largo.estado).toBe("subiendo")
+    expect((await resumenCortos(knex)).fuentes[0].largo?.estado).toBe("subiendo")
+    const reloj = jest.spyOn(Date, "now").mockReturnValue(Date.now() + 31 * 60_000)
+    await resumenCortos(knex)
+    reloj.mockRestore()
     expect((await leer(knex))[0].largo).toMatchObject({ estado: "error", dudoso: true })
     await expect(publicarLargo(scope, "fuente_1", null, { enviar })).rejects.toThrow(/YouTube Studio/)
     expect(n).toBe(1)
@@ -145,8 +151,34 @@ describe("video completo: nunca se sube dos veces", () => {
     await Promise.all(r.map((x) => x.fin))
     expect((await leer(knex)).map((f) => f.largo.estado)).toEqual(["publicado", "publicado"])
   })
+  it("el aviso de n8n cierra la subida aunque se haya cortado la espera", async () => {
+    const { knex, scope } = knexFalso([fuente()])
+    let aviso = ""
+    const enviar = async (c: any) => { aviso = c.aviso; return { ok: false, sin_respuesta: true, error: "n8n respondió 524" } }
+    await (await publicarLargo(scope, "fuente_1", null, { enviar })).fin
+    // Un fallo de otro intento no cuenta
+    expect(await avisoLargo(knex, "fuente_1.1", { ok: false, error: "viejo" })).toBe(false)
+    expect((await leer(knex))[0].largo.estado).toBe("subiendo")
+    expect(await avisoLargo(knex, aviso, { ok: true, id: YT })).toBe(true)
+    expect((await leer(knex))[0].largo).toMatchObject({ estado: "publicado", id: YT })
+    // Ya publicado: un aviso repetido o de fallo no lo cambia
+    expect(await avisoLargo(knex, aviso, { ok: false, error: "x" })).toBe(false)
+    expect((await leer(knex))[0].largo.estado).toBe("publicado")
+    expect(await avisoLargo(knex, "no_existe.1", { ok: true, id: YT })).toBe(false)
+  })
+  it("un aviso de fallo deja el motivo y permite reintentar; uno tardío de éxito quita la duda", async () => {
+    const { knex, scope } = knexFalso([fuente()])
+    let aviso = ""
+    const enviar = async (c: any) => { aviso = c.aviso; return { ok: false, sin_respuesta: true } }
+    await (await publicarLargo(scope, "fuente_1", null, { enviar })).fin
+    await avisoLargo(knex, aviso, { ok: false, error: "YouTube: quotaExceeded" })
+    expect((await leer(knex))[0].largo).toMatchObject({ estado: "error", dudoso: false, error: "YouTube: quotaExceeded" })
+    const tarde = knexFalso([fuente({ largo: { ...datosLargo({ titulo: "a" }), estado: "error", dudoso: true } })])
+    expect(await avisoLargo(tarde.knex, "fuente_1.5", { ok: true, id: YT })).toBe(true)
+    expect((await leer(tarde.knex))[0].largo).toMatchObject({ estado: "publicado", dudoso: false })
+  })
   it("una subida que se quedó a medias por un reinicio queda en duda, no «subiendo» para siempre", async () => {
-    const hace = new Date(Date.now() - 10 * 60_000).toISOString()
+    const hace = new Date(Date.now() - 31 * 60_000).toISOString()
     const { knex } = knexFalso([fuente({ largo: { ...datosLargo({ titulo: "a" }), estado: "subiendo", desde: hace } })])
     const r = await resumenCortos(knex)
     expect(r.fuentes[0].largo).toMatchObject({ estado: "error", dudoso: true })

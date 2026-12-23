@@ -717,6 +717,8 @@ export const LARGOS = new Set<string>()
  * la subida sigue en segundo plano (`fin` termina con ella). Nunca manda dos
  * veces el mismo video: sólo sale de «pendiente» o de «error», y si el error fue
  * por falta de respuesta (pudo haberse subido) pide `confirmado`.
+ * Cloudflare corta la espera a n8n cerca de los 100 s, así que un corte no cuenta
+ * como fallo: se queda «subiendo» hasta que n8n avise (avisoLargo) o venza el tope.
  */
 export async function publicarLargo(scope: any, id: string, logger?: any, o: { confirmado?: boolean; enviar?: (cuerpo: any, o: { topeMs: number }) => Promise<any> } = {}) {
   const knex = scope.resolve(ContainerRegistrationKeys.PG_CONNECTION)
@@ -731,7 +733,7 @@ export async function publicarLargo(scope: any, id: string, logger?: any, o: { c
       if (x.largo.dudoso && o.confirmado !== true) throw new Error("La subida anterior pudo haber llegado a YouTube. Revisa YouTube Studio: si ya está, pega su liga; si no, confirma el reintento.")
       if (!/^https:\/\//.test(x.url)) throw new Error("n8n sólo puede bajar el video por https (revisa FILE_BACKEND_URL en el servidor).")
       Object.assign(x.largo, { estado: s, error: null, dudoso: false, desde: new Date().toISOString() })
-      cuerpo = cuerpoLargo(x.largo, x.url)
+      cuerpo = { ...cuerpoLargo(x.largo, x.url), aviso: claveAviso(x.id, x.largo.desde) }
     }, { tocar: false })
     if (!f) throw new Error("No encontré ese video.")
   } catch (e) {
@@ -742,6 +744,7 @@ export async function publicarLargo(scope: any, id: string, logger?: any, o: { c
   const fin = (async () => {
     let r: any
     try { r = await enviar(cuerpo, { topeMs: topeLargoMin() * 60_000 }) } catch (e) { r = { ok: false, sin_respuesta: true, error: (e as Error).message } }
+    if (r?.sin_respuesta) return { estado: "subiendo" as EstadoLargo }
     const nuevo = resultadoLargo(r)
     await cambiar(knex, id, (x) => { if (x.largo?.estado === "subiendo") Object.assign(x.largo, nuevo) }, { tocar: false }).catch((e) => logger?.warn?.(`[cortos] no pude guardar el resultado del video largo: ${(e as Error).message}`))
     if (nuevo.estado !== "publicado") logger?.warn?.(`[cortos] video largo ${id}: ${nuevo.error}`)
@@ -749,6 +752,26 @@ export async function publicarLargo(scope: any, id: string, logger?: any, o: { c
   })().finally(() => LARGOS.delete(id))
   fin.catch(() => {})
   return { estado: "subiendo" as EstadoLargo, fin }
+}
+
+/** Identifica un intento de subida: el video y la hora en que empezó. */
+export const claveAviso = (id: string, desde?: string | null) => `${id}.${Date.parse(String(desde || "")) || 0}`
+
+/**
+ * n8n avisa cómo terminó la subida (llega aunque se haya cortado la espera). Si
+ * se subió, cuenta siempre; un fallo sólo cuenta si es del intento en curso.
+ */
+export async function avisoLargo(knex: any, clave: string, r: { ok?: boolean; id?: string | null; url?: string | null; error?: string | null }) {
+  const id = String(clave || "").split(".")[0]
+  let aplicado = false
+  const f = await cambiar(knex, id, (x) => {
+    if (!x.largo || x.largo.estado === "publicado") return
+    const nuevo = resultadoLargo(r)
+    if (nuevo.estado !== "publicado" && (claveAviso(x.id, x.largo.desde) !== clave || (x.largo.estado !== "subiendo" && !x.largo.dudoso))) return
+    Object.assign(x.largo, nuevo)
+    aplicado = true
+  }, { tocar: false })
+  return !!f && aplicado
 }
 
 /** El dueño pega la liga de YouTube a mano (lo subió por su cuenta, o la subida se quedó sin respuesta). */
@@ -1019,10 +1042,10 @@ export async function resumenCortos(knex: any) {
     for (const f of colgadas) await cambiar(knex, f.id, (x) => { x.estado = x.cortos.some((c) => c.estado === "listo") ? "listo" : "error"; x.error = "Se interrumpió (se reinició el servidor). Vuelve a subirlo o rehaz los cortos con error."; x.paso = "Interrumpido"; for (const c of x.cortos) if (c.estado === "procesando") Object.assign(c, { estado: "error", error: "Se interrumpió." }) })
     fuentes = await leerFuentes(knex)
   }
-  // Una subida a YouTube que se quedó a medias (reinicio del servidor): no se sabe si llegó
-  const sueltas = fuentes.filter((f) => f.largo?.estado === "subiendo" && !LARGOS.has(f.id) && Date.now() - Date.parse(f.largo.desde || f.created_at) > 2 * 60_000)
+  // Una subida a YouTube de la que n8n nunca avisó: no se sabe si llegó
+  const sueltas = fuentes.filter((f) => f.largo?.estado === "subiendo" && !LARGOS.has(f.id) && Date.now() - Date.parse(f.largo.desde || f.created_at) > topeLargoMin() * 60_000)
   if (sueltas.length) {
-    for (const f of sueltas) await cambiar(knex, f.id, (x) => { if (x.largo?.estado === "subiendo" && !LARGOS.has(x.id)) Object.assign(x.largo, resultadoLargo({ ok: false, sin_respuesta: true, error: "se reinició el servidor a media subida" })) }, { tocar: false })
+    for (const f of sueltas) await cambiar(knex, f.id, (x) => { if (x.largo?.estado === "subiendo" && !LARGOS.has(x.id)) Object.assign(x.largo, resultadoLargo({ ok: false, sin_respuesta: true, error: `n8n no avisó en ${topeLargoMin()} minutos` })) }, { tocar: false })
     fuentes = await leerFuentes(knex)
   }
   // Lo que ha traído cada corto ya programado (misma medición que los videos del Estudio)
