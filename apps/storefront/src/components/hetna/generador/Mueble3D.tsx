@@ -1258,7 +1258,7 @@ export default function Mueble3D({
 
   return (
     <div className="relative h-full w-full">
-      <div ref={ref} className="h-full min-h-[260px] w-full cursor-grab overflow-hidden active:cursor-grabbing" />
+      <div ref={ref} className="h-full min-h-[var(--min-visor,260px)] w-full cursor-grab overflow-hidden active:cursor-grabbing" />
       {propio && aperturasPropias && explotar === 0 && (
         <button type="button" onClick={() => setAbiertoPropio((v) => !v)} aria-pressed={abiertoPropio} data-testid="abrir-3d" className={`absolute bottom-3 left-3 min-h-[36px] rounded-full border px-3.5 text-[12px] font-semibold backdrop-blur transition ${abiertoPropio ? "border-[#F07A1A] bg-[#F07A1A] text-white" : "border-white/25 bg-black/55 text-white hover:border-white/60"}`}>
           <T>{abiertoPropio ? "Cerrar puertas" : "Abrir puertas"}</T>
